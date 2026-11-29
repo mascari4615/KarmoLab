@@ -175,13 +175,17 @@ test('emitted filenames and textual content do not contain private source materi
   }
 });
 
-test('optional browser: navigation, mobile overflow and wiki search survive reload/back', { skip: !base }, async () => {
+async function launchPortalBrowser() {
   const requireTooling = createRequire(new URL('../../karmolab/package.json', import.meta.url));
   const installed = process.env.PORTAL_PLAYWRIGHT_PATH || requireTooling.resolve('playwright');
   assert.ok(existsSync(installed), 'Playwright unavailable; set PORTAL_PLAYWRIGHT_PATH');
   const playwright = await import(pathToFileURL(installed).href);
   const { chromium } = playwright.default ?? playwright;
-  const browser = await chromium.launch({ headless: true, ...(process.env.PORTAL_BROWSER_CHANNEL ? { channel: process.env.PORTAL_BROWSER_CHANNEL } : {}) });
+  return chromium.launch({ headless: true, ...(process.env.PORTAL_BROWSER_CHANNEL ? { channel: process.env.PORTAL_BROWSER_CHANNEL } : {}) });
+}
+
+test('optional browser: navigation, mobile overflow and wiki search survive reload/back', { skip: !base }, async () => {
+  const browser = await launchPortalBrowser();
   const layoutFailures = [];
   try {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
@@ -277,8 +281,7 @@ test('optional live routing: root, compatibility redirect, game, atlas and WebSo
     assert.fail('Live routing mode requires PORTAL_PLAY_WEBSOCKET_URL; handshake is not silently skipped');
   }
   assert.match(endpoint, /^wss?:\/\//, 'Expected WebSocket endpoint');
-  const { chromium } = await import(pathToFileURL(process.env.PORTAL_PLAYWRIGHT_PATH || createRequire(new URL('../../karmolab/package.json', import.meta.url)).resolve('playwright')).href);
-  const browser = await chromium.launch({ headless: true, ...(process.env.PORTAL_BROWSER_CHANNEL ? { channel: process.env.PORTAL_BROWSER_CHANNEL } : {}) });
+  const browser = await launchPortalBrowser();
   try {
     const page = await browser.newPage();
     const runtimeErrors = [];
