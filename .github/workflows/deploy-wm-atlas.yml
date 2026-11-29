@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/wm/**'
+      - '!apps/wm/official/**'
       - '.github/workflows/deploy-wm-atlas.yml'
   workflow_dispatch: {}
 

@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { routeRequest } from './router.mjs';
+
+const host = 'https://wm.mascari4615.com';
+function setup() {
+  const calls = [];
+  const env = { ASSETS: { fetch: async (request) => { calls.push(['asset', request]); return new Response('official'); } } };
+  const origin = async (request) => {
+    calls.push(['origin', request]);
+    return new Response('<!doctype html><html><head><title>world</title></head><body><script type="module">import "./walk.mjs"</script></body></html>', {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: 'original', 'Content-Length': '100', 'Content-Encoding': 'gzip', 'Last-Modified': 'old' },
+    });
+  };
+  return { calls, env, origin };
+}
+
+test('root serves official assets without an origin request, including arbitrary query and HEAD', async () => {
+  for (const [path, method] of [['/', 'GET'], ['/?utm_source=share&gclid=x', 'GET'], ['/?invite=x&q=test&ref=friend', 'GET'], ['/', 'HEAD']]) {
+    const { calls, env, origin } = setup();
+    const response = await routeRequest(new Request(host + path, { method }), env, origin);
+    assert.equal(await response.text(), 'official');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0], 'asset');
+    assert.equal(calls[0][1].url, host + '/official/' + new URL(host + path).search);
+    assert.equal(calls[0][1].method, method);
+  }
+});
+
+test('old official home aliases redirect to root and preserve arbitrary query', async () => {
+  for (const path of ['/official', '/official/', '/official/index.html']) {
+    const { calls, env, origin } = setup();
+    const query = '?invite=a%2Fb&room=one&room=two';
+    const response = await routeRequest(new Request(host + path + query), env, origin);
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get('Location'), host + '/' + query);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('play without trailing slash retains query', async () => {
+  const { env, origin } = setup();
+  const response = await routeRequest(new Request(host + '/play?code=x'), env, origin);
+  assert.equal(response.headers.get('Location'), host + '/play/?code=x');
+});
+
+test('play fetches exact origin index and rewrites relative module base without stale body headers', async () => {
+  for (const path of ['/play/', '/play/index.html']) {
+    const { calls, env, origin } = setup();
+    const response = await routeRequest(new Request(host + path + '?invite=x', { headers: { 'If-None-Match': 'old', 'If-Modified-Since': 'old', Cookie: 'session=owned' } }), env, origin);
+    const forwarded = calls[0][1];
+    assert.equal(forwarded.url, host + '/index.html?invite=x');
+    assert.equal(forwarded.redirect, 'manual');
+    assert.equal(forwarded.headers.get('Cookie'), 'session=owned');
+    assert.equal(forwarded.headers.get('If-None-Match'), null);
+    assert.equal(forwarded.headers.get('If-Modified-Since'), null);
+    assert.match(await response.text(), /<head><base href="\/">/);
+    for (const header of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) assert.equal(response.headers.get(header), null);
+    assert.equal(new URL('./walk.mjs', host + '/').pathname, '/walk.mjs');
+  }
+});
+
+test('origin errors and redirects are returned without fetching recursively or masking failure', async () => {
+  for (const status of [302, 404, 502]) {
+    const { env } = setup();
+    let count = 0;
+    const response = await routeRequest(new Request(host + '/play/'), env, async () => { count++; return new Response('origin', { status, headers: { Location: '/' } }); });
+    assert.equal(response.status, status);
+    assert.equal(count, 1);
+  }
+});
+
+test('official paths use assets; legacy and atlas paths fall through byte-for-byte request', async () => {
+  for (const path of ['/official/wiki/', '/official/site.css', '/official/missing']) {
+    const { calls, env, origin } = setup();
+    const request = new Request(host + path);
+    await routeRequest(request, env, origin);
+    assert.equal(calls[0][0], 'asset');
+    assert.equal(calls[0][1], request);
+  }
+  for (const path of ['/ws?token=x', '/vs?room=friend', '/versus.html?room=friend', '/atlas/?world=undo', '/index.html', '/walk.mjs', '/health', '/playground']) {
+    const { calls, env, origin } = setup();
+    const request = new Request(host + path, { headers: { Authorization: 'Bearer test' } });
+    await routeRequest(request, env, origin);
+    assert.equal(calls[0][0], 'origin');
+    assert.equal(calls[0][1], request);
+  }
+});
+
+test('unknown play-prefixed requests preserve origin path, query, and access headers', async () => {
+  for (const path of ['/play/vendor/three.module.min.js?v=1', '/play/admin', '/play/api/save?key=x']) {
+    const { calls, env, origin } = setup();
+    const request = new Request(host + path, { headers: { Authorization: 'Bearer test' } });
+    await routeRequest(request, env, origin);
+    assert.equal(calls[0][1], request);
+    assert.equal(calls[0][1].url, host + path);
+  }
+});
+
+test('upgrades and POST are forwarded as original request and original response', async () => {
+  for (const request of [new Request(host + '/ws', { headers: { Upgrade: 'websocket' } }), new Request(host + '/', { method: 'POST', body: 'unchanged' })]) {
+    const { env } = setup();
+    const sentinel = { status: 101, webSocket: {} };
+    let forwarded;
+    const response = await routeRequest(request, env, async (value) => { forwarded = value; return sentinel; });
+    assert.equal(response, sentinel);
+    assert.equal(forwarded, request);
+  }
+});
+
+test('Cloudflare context argument is not treated as origin fetch dependency', async () => {
+  const { env } = setup();
+  const response = await worker.fetch(new Request(host + '/'), env, { waitUntil() {} });
+  assert.equal(await response.text(), 'official');
+});
+
+test('play HEAD uses the same origin path without a response body or invalid entity headers', async () => {
+  const { calls, env, origin } = setup();
+  const response = await routeRequest(new Request(host + '/play/?x=1', { method: 'HEAD' }), env, origin);
+  assert.equal(calls[0][1].method, 'HEAD');
+  assert.equal(calls[0][1].url, host + '/index.html?x=1');
+  assert.equal(await response.text(), '');
+  assert.equal(response.headers.get('Content-Length'), null);
+  assert.equal(response.headers.get('ETag'), null);
+});
+
+test('game HTML range and conditional headers cannot produce partial rewritten representation', async () => {
+  for (const method of ['GET', 'HEAD']) {
+    const { env } = setup();
+    const conditionals = ['Range', 'If-Range', 'If-Match', 'If-Unmodified-Since', 'If-None-Match', 'If-Modified-Since'];
+    const response = await routeRequest(new Request(host + '/play/', { method, headers: Object.fromEntries(conditionals.map(h => [h, 'test'])) }), env, async (request) => {
+      for (const header of conditionals) assert.equal(request.headers.get(header), null, header);
+      return new Response('<html><head></head><body>complete</body></html>', { headers: { 'Content-Type': 'text/html', 'Accept-Ranges': 'bytes', 'Content-Range': 'bytes 0-5/100' } });
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Content-Range'), null);
+    assert.equal(response.headers.get('Accept-Ranges'), 'none');
+    const text = await response.text();
+    if (method === 'GET') assert.match(text, /<base href="\/">.*complete/);
+    else assert.equal(text, '');
+  }
+});
+
+test('unexpected partial origin game HTML fails closed rather than serving broken game script', async () => {
+  const { env } = setup();
+  const response = await routeRequest(new Request(host + '/play/'), env, async () => new Response('<html><he', { status: 206, headers: { 'Content-Type': 'text/html', 'Content-Range': 'bytes 0-8/100' } }));
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('Content-Range'), null);
+});

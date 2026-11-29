@@ -20,7 +20,15 @@ npm test
 npm run build
 ```
 
-## 편집과 저장
+## 공식 게임 사이트
+
+공식 게임 사이트는 `official/`에서 정적 페이지를 생성한다. 앱 폴더에서 `npm run build:official` 뒤 `npm run test:official`로 문서와 링크를 검사한다. `dist-official`을 정적 서버의 루트로 열고 `/`에서 확인할 수 있다.
+
+공개 버전이 바뀌면 `official/news.mjs`의 릴리스와 파일 정보를 갱신하고 `node official/check-release.mjs`로 실제 자산과 대조한다. 위키 수치의 기준은 `official/sync-gameplay.mjs`의 태그와 커밋이다. `node official/sync-gameplay.mjs <게임 저장소>`가 해당 버전의 자료를 추출한다.
+
+지도와 공식 사이트는 독립 Worker다. 공식 사이트 공개는 main에서 `Deploy WM official site`를 수동으로 실행한다.
+
+## 지도 편집과 저장
 
 - `세계 편집`에서 행성 생성, 복제, 높이와 생물군계 칠하기, 장소 기록, 실행 취소, 다시 실행.
 - 행성에서 회전은 카메라 이동이다. 가마를 향한 방향과 낮, 밤은 행성에 고정된다.
@@ -42,7 +50,7 @@ npm run build
 
 ## 배포
 
-`https://wm.mascari4615.com/atlas/` 전용 정적 앱. 기존 WM 게임의 루트와 서버 연결은 유지한다. `wrangler.toml`의 경로와 Vite의 base를 함께 유지해야 한다.
+`https://wm.mascari4615.com/atlas/` 전용 정적 앱. 공식 홈은 `/`, 실시간 게임은 `/play/`에서 열린다. 게임 서버와 WebSocket은 같은 도메인을 사용한다. `wrangler.toml`의 경로와 Vite의 base를 함께 유지해야 한다.
 
 `Deploy WM atlas` workflow는 이 앱 변경 시 테스트와 빌드 후 정적 파일을 배포한다. 인증은 저장소의 `CLOUDFLARE_API_TOKEN`을 사용하며 브라우저 앱에는 포함하지 않는다.
 

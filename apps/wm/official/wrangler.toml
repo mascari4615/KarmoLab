@@ -1,0 +1,16 @@
+name = "wm-official"
+main = "router.mjs"
+compatibility_date = "2026-11-17"
+compatibility_flags = ["global_fetch_private_origin"]
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "wm.mascari4615.com/*", zone_name = "mascari4615.com" }
+]
+
+[assets]
+binding = "ASSETS"
+run_worker_first = true
+directory = "../dist-official"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"

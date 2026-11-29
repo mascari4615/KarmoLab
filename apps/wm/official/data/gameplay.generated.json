@@ -1,0 +1,1711 @@
+{
+  "provenance": {
+    "tag": "v0.0.9",
+    "commit": "f2cec0686c7d2c18d07befeda5bd8755cd3abbf9",
+    "repository": "https://github.com/Mascari4615/Witch-Mendokusai",
+    "scope": "Release source records; availability and runtime overrides may differ."
+  },
+  "items": [
+    {
+      "id": 17450,
+      "name": "치유 물약",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 9000000,
+      "name": "나무 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000001,
+      "name": "가죽 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000002,
+      "name": "금 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000003,
+      "name": "철 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000004,
+      "name": "강철 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000005,
+      "name": "흑요석 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000007,
+      "name": "에메랄드 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 9000008,
+      "name": "사파이어 갑옷",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 10000000,
+      "name": "빈 플라스크 (소)",
+      "maxAmount": 9999,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10000001,
+      "name": "빈 플라스크 (중)",
+      "maxAmount": 9999,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10000002,
+      "name": "빈 병",
+      "maxAmount": 9999,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10001000,
+      "name": "빨간 포션 (소)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10001001,
+      "name": "빨간 포션 (중)",
+      "maxAmount": 9999,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10002000,
+      "name": "파란 포션 (소)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10002001,
+      "name": "파란 포션 (중)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10003000,
+      "name": "보라빛 포션 (소)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10003001,
+      "name": "보라빛 포션 (중)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10004000,
+      "name": "초록빛 포션 (소)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10004001,
+      "name": "초록빛 포션 (중)",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10100000,
+      "name": "하얀 포션",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10100001,
+      "name": "고동빛 포션",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 10100002,
+      "name": "분홍빛 포션",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 11000000,
+      "name": "연두빛 사탕",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 11000001,
+      "name": "커피맛 사탕",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 11000002,
+      "name": "레몬맛 사탕",
+      "maxAmount": 500,
+      "type": 1,
+      "grade": 0
+    },
+    {
+      "id": 20000000,
+      "name": "자석",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000001,
+      "name": "도깨비불",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000002,
+      "name": "정령",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000003,
+      "name": "도끼",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000004,
+      "name": "단추",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000005,
+      "name": "포탑",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000006,
+      "name": "커피",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000007,
+      "name": "작은 망치",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000008,
+      "name": "기어",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000009,
+      "name": "검",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000010,
+      "name": "큐브",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000011,
+      "name": "폭탄",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 20000012,
+      "name": "낚싯대",
+      "maxAmount": 1,
+      "type": 2,
+      "grade": 0
+    },
+    {
+      "id": 0,
+      "name": "나무",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 1,
+      "name": "나무 판자",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 2,
+      "name": "나뭇가지",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 3,
+      "name": "뼈다귀",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 4,
+      "name": "석탄",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 5,
+      "name": "철광석",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 6,
+      "name": "짙은 나무",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 7,
+      "name": "짙은 나무 판자",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 8,
+      "name": "자작 나무",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 9,
+      "name": "자작 나무 판자",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 15,
+      "name": "벽돌",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 20,
+      "name": "무지개빛 보석",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 21,
+      "name": "에메랄드",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 22,
+      "name": "자수정",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 23,
+      "name": "흑요석",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 25,
+      "name": "사파이어",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 26,
+      "name": "루비",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 28,
+      "name": "금광석",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 29,
+      "name": "조약돌",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 30,
+      "name": "구리광석",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 36,
+      "name": "화약",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 37,
+      "name": "동화",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 38,
+      "name": "금조각",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 39,
+      "name": "은조각",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 40,
+      "name": "동조각",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 42,
+      "name": "철조각",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 47,
+      "name": "은화",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 48,
+      "name": "금괴",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 49,
+      "name": "은괴",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 50,
+      "name": "동괴",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 51,
+      "name": "석탄괴",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 52,
+      "name": "돌괴",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 53,
+      "name": "철괴",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 57,
+      "name": "금화",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 58,
+      "name": "양송이 버섯",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 59,
+      "name": "고추",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 60,
+      "name": "매실",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 61,
+      "name": "밀",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 62,
+      "name": "종이",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 63,
+      "name": "빵조각",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 64,
+      "name": "우유",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 65,
+      "name": "달걀",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 66,
+      "name": "사탕수수",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 67,
+      "name": "딸기우유",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 68,
+      "name": "초코우유",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 69,
+      "name": "꿀",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 70,
+      "name": "소고기",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 71,
+      "name": "잘린생선",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 72,
+      "name": "닭고기",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 73,
+      "name": "햄",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 74,
+      "name": "심장",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 75,
+      "name": "깃털",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 76,
+      "name": "양털",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 87,
+      "name": "이파리",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 88,
+      "name": "잡초",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 89,
+      "name": "쑥",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 90,
+      "name": "튤립",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 91,
+      "name": "민들레",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 92,
+      "name": "목화",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 93,
+      "name": "끈끈이주걱",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 18211,
+      "name": "마수 고기",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 18212,
+      "name": "거친 가죽",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 18213,
+      "name": "마수 뼈",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 30000000,
+      "name": "나무씨앗",
+      "maxAmount": 99,
+      "type": 0,
+      "grade": 0
+    },
+    {
+      "id": 90000167,
+      "name": "달빛이끼 잎",
+      "maxAmount": 500,
+      "type": 0,
+      "grade": 0
+    }
+  ],
+  "crafts": [
+    {
+      "id": 9000000,
+      "name": "나무 갑옷",
+      "resultItemId": 9000000,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 0,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 9000001,
+      "name": "가죽 갑옷",
+      "resultItemId": 9000001,
+      "resultAmount": 1,
+      "percentage": 90,
+      "items": [
+        {
+          "itemId": 9000000,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 9000002,
+      "name": "금 갑옷",
+      "resultItemId": 9000002,
+      "resultAmount": 1,
+      "percentage": 80,
+      "items": [
+        {
+          "itemId": 9000001,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 9000003,
+      "name": "철 갑옷",
+      "resultItemId": 9000003,
+      "resultAmount": 1,
+      "percentage": 70,
+      "items": [
+        {
+          "itemId": 9000002,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 9000004,
+      "name": "강철 갑옷",
+      "resultItemId": 9000004,
+      "resultAmount": 1,
+      "percentage": 60,
+      "items": [
+        {
+          "itemId": 9000003,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 9000005,
+      "name": "흑요석 갑옷",
+      "resultItemId": 9000005,
+      "resultAmount": 1,
+      "percentage": 50,
+      "items": [
+        {
+          "itemId": 9000004,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 9000008,
+      "name": "사파이어 갑옷",
+      "resultItemId": 9000008,
+      "resultAmount": 1,
+      "percentage": 20,
+      "items": [
+        {
+          "itemId": 9000007,
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": 10001000,
+      "name": "빨간 포션 (소)",
+      "resultItemId": 10001000,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 10000000,
+          "amount": 1
+        },
+        {
+          "itemId": 90,
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": 10001001,
+      "name": "빨간 포션 (중)",
+      "resultItemId": 10001001,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 10000001,
+          "amount": 1
+        },
+        {
+          "itemId": 90,
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": 10002000,
+      "name": "파란 포션 (소)",
+      "resultItemId": 10002000,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 10000000,
+          "amount": 1
+        },
+        {
+          "itemId": 89,
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": 10002001,
+      "name": "파란 포션 (중)",
+      "resultItemId": 10002001,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 10000001,
+          "amount": 1
+        },
+        {
+          "itemId": 89,
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": 10003000,
+      "name": "보라빛 포션 (소)",
+      "resultItemId": 10003000,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 10000000,
+          "amount": 1
+        },
+        {
+          "itemId": 93,
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": 10003001,
+      "name": "보라빛 포션 (중)",
+      "resultItemId": 10003001,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 10000001,
+          "amount": 1
+        },
+        {
+          "itemId": 93,
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "금광석",
+      "resultItemId": 28,
+      "resultAmount": 1,
+      "percentage": 100,
+      "items": [
+        {
+          "itemId": 48,
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "buildings": [
+    {
+      "id": 0,
+      "name": "가문의 나무",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 1,
+      "name": "마녀의 집",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 4000,
+      "name": "솥",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 4002,
+      "name": "용광로",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 4003,
+      "name": "제작대",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 4004,
+      "name": "연구소",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 4005,
+      "name": "보관 상자",
+      "w": 1,
+      "l": 1,
+      "slots": 30,
+      "costItemId": 0,
+      "costAmount": 2
+    },
+    {
+      "id": 5000,
+      "name": "밭",
+      "w": 1,
+      "l": 1,
+      "slots": 0,
+      "costItemId": 0,
+      "costAmount": 2
+    }
+  ],
+  "weapons": [
+    {
+      "id": 20000000,
+      "name": "자석",
+      "description": "주위에 있는 경험의 오브를 당겨온다",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000001,
+      "name": "도깨비불",
+      "description": "주위를 회전하는 도깨비불을 소환한다",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000002,
+      "name": "정령",
+      "description": "인형을 도와 투사체 공격을 한다",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000003,
+      "name": "도끼",
+      "description": "산도끼",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000004,
+      "name": "단추",
+      "description": "인형을 강화합니다",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000005,
+      "name": "포탑",
+      "description": "적을 공격하는 작은 포탑을 설치합니다",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000006,
+      "name": "커피",
+      "description": "한 잔의 여유, 몇 시간의 각성.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000007,
+      "name": "작은 망치",
+      "description": "기계는 때려야 강해지지",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000008,
+      "name": "기어",
+      "description": "",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000009,
+      "name": "검",
+      "description": "",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000010,
+      "name": "큐브",
+      "description": "",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000011,
+      "name": "폭탄",
+      "description": "폭탄이다",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000012,
+      "name": "낚싯대",
+      "description": "튼튼한 낚싯대",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000013,
+      "name": "바늘 쌈지",
+      "description": "조준 방향으로 바늘을 연달아 찌른다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000014,
+      "name": "귀찮은 벼락",
+      "description": "주변 적 머리 위로 벼락이 떨어진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000015,
+      "name": "책갈피 빔",
+      "description": "가장 가까운 적을 향해 관통 빛줄기를 쏜다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000016,
+      "name": "빈 플라스크",
+      "description": "주위에 병을 던져 고인 약물이 적을 태운다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000017,
+      "name": "되돌아오는 빗자루",
+      "description": "던진 빗자루가 적을 쓸고 돌아온다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000018,
+      "name": "낮잠 베개",
+      "description": "멈춰 있을수록 주위 졸음 구역이 넓고 강해진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000019,
+      "name": "시침핀",
+      "description": "주변에 핀을 꽂아 밟은 적을 터뜨린다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000020,
+      "name": "터지는 물약",
+      "description": "적에게 물약을 던져 터뜨린다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000021,
+      "name": "사탕 병",
+      "description": "병에서 쏟아진 사탕이 아무 적에게나 날아간다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000022,
+      "name": "룬 쪽지",
+      "description": "쪽지가 화면 끝에서 튕기며 적을 벤다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000023,
+      "name": "솥 김",
+      "description": "주위에 뜨거운 김을 둘러 적을 데운다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000024,
+      "name": "실타래",
+      "description": "맞은 적에서 주변 적으로 실이 번진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000025,
+      "name": "잉크 웅덩이",
+      "description": "적 발밑에 잉크를 쏟아 느리게 만든다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000026,
+      "name": "떨어진 페이지",
+      "description": "페이지가 주위를 돌고 이따금 낱장이 떨어진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000027,
+      "name": "종이 인형 편대",
+      "description": "종이 인형이 따라다니며 적에게 작은 폭탄을 던진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000028,
+      "name": "재단 가위",
+      "description": "앞뒤를 동시에 벤다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000029,
+      "name": "먼지떨이",
+      "description": "앞쪽 적을 멀리 털어낸다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000030,
+      "name": "저주 페이지",
+      "description": "주기적으로 화면의 적과 떨어진 보석을 함께 지운다. 보스는 피해만.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000031,
+      "name": "시계 바늘",
+      "description": "바늘이 시계 방향으로 돌며 맞은 적을 거의 멈춘다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000032,
+      "name": "골무 방패",
+      "description": "맞으면 주위 적을 밀쳐 내며 되받아친다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000033,
+      "name": "집안일 수첩",
+      "description": "움직인 만큼 쌓였다가 멈추는 순간 주위를 쓸어 낸다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000034,
+      "name": "끌리는 실",
+      "description": "떨어진 보석을 더 멀리서 끌어온다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    }
+  ],
+  "evolutions": [
+    {
+      "id": 420,
+      "name": "검 진화 2",
+      "description": "검 수 +2, 검 데미지 +20, 검 공격속도 +2\n검 진화와 검 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "requirements": [
+        {
+          "id": 410,
+          "name": "검 진화",
+          "count": 1
+        },
+        {
+          "id": 402,
+          "name": "검 공격속도 증가",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": 120,
+      "name": "도깨비불 진화 2",
+      "description": "도깨비불 수 +2, 데미지 +12, 속도 +2\n불꽃 고리와 도깨비불 속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "requirements": [
+        {
+          "id": 110,
+          "name": "불꽃 고리",
+          "count": 1
+        },
+        {
+          "id": 101,
+          "name": "도깨비 불 속도 증가",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": 1740,
+      "name": "빗자루 진화 2",
+      "description": "빗자루 수 +2, 빗자루 데미지 +12, 빗자루 공격속도 +2\n돌아오기 귀찮아와 빗자루 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "requirements": [
+        {
+          "id": 749,
+          "name": "돌아오기 귀찮아",
+          "count": 1
+        },
+        {
+          "id": 742,
+          "name": "되돌아오는 빗자루 공격속도 증가",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": 1890,
+      "name": "골무 방패 진화 2",
+      "description": "골무 크기 +2, 골무 데미지 +24, 골무 재사용 감소 +2\n두꺼운 골무와 골무 재사용 감소 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "requirements": [
+        {
+          "id": 899,
+          "name": "두꺼운 골무",
+          "count": 1
+        },
+        {
+          "id": 891,
+          "name": "골무 방패 재사용 감소",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": 1900,
+      "name": "집안일 수첩 진화 2",
+      "description": "수첩 크기 +2, 수첩 데미지 +20, 수첩 충전 속도 +2\n밀린 집안일과 수첩 충전 속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "requirements": [
+        {
+          "id": 909,
+          "name": "밀린 집안일",
+          "count": 1
+        },
+        {
+          "id": 901,
+          "name": "집안일 수첩 충전 속도 증가",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": 1910,
+      "name": "끌리는 실 진화 2",
+      "description": "흡수 범위 +6\n한 올도 안 놓쳐와 흡수 범위 증가 5회 뒤 상자에서 획득. 한 판에 1회.",
+      "requirements": [
+        {
+          "id": 919,
+          "name": "한 올도 안 놓쳐",
+          "count": 1
+        },
+        {
+          "id": 910,
+          "name": "끌리는 실 흡수 범위 증가",
+          "count": 5
+        }
+      ]
+    }
+  ],
+  "enemies": [
+    {
+      "id": 1,
+      "name": "슬라임 왕",
+      "description": "",
+      "type": 1
+    },
+    {
+      "id": 3,
+      "name": "Wisp",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 0,
+      "name": "Slime",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 2,
+      "name": "Slime2",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 4,
+      "name": "Slime4",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 5,
+      "name": "Slime5",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 6,
+      "name": "Slime6",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 7,
+      "name": "Slime7",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 8,
+      "name": "Slime8",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 9,
+      "name": "Slime9",
+      "description": "",
+      "type": 0
+    }
+  ],
+  "waves": [
+    {
+      "start": 600,
+      "end": 3600,
+      "enemyIds": [
+        1
+      ]
+    },
+    {
+      "start": 0,
+      "end": 600,
+      "enemyIds": [
+        3
+      ]
+    },
+    {
+      "start": 0,
+      "end": 60,
+      "enemyIds": [
+        0
+      ]
+    },
+    {
+      "start": 60,
+      "end": 120,
+      "enemyIds": [
+        0,
+        2
+      ]
+    },
+    {
+      "start": 120,
+      "end": 180,
+      "enemyIds": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "start": 180,
+      "end": 240,
+      "enemyIds": [
+        0,
+        4,
+        5
+      ]
+    },
+    {
+      "start": 240,
+      "end": 300,
+      "enemyIds": [
+        0,
+        5,
+        6
+      ]
+    },
+    {
+      "start": 300,
+      "end": 360,
+      "enemyIds": [
+        0,
+        6,
+        7
+      ]
+    },
+    {
+      "start": 300,
+      "end": 360,
+      "enemyIds": [
+        6,
+        7
+      ]
+    },
+    {
+      "start": 360,
+      "end": 420,
+      "enemyIds": [
+        0,
+        7,
+        8
+      ]
+    },
+    {
+      "start": 420,
+      "end": 480,
+      "enemyIds": [
+        0,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "start": 420,
+      "end": 480,
+      "enemyIds": [
+        8,
+        9
+      ]
+    },
+    {
+      "start": 480,
+      "end": 540,
+      "enemyIds": [
+        0,
+        8,
+        9
+      ]
+    },
+    {
+      "start": 540,
+      "end": 600,
+      "enemyIds": [
+        0,
+        8,
+        9
+      ]
+    },
+    {
+      "start": 540,
+      "end": 600,
+      "enemyIds": [
+        8,
+        9
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seconds": 120,
+      "type": 0,
+      "enemyId": 4,
+      "count": 1,
+      "guaranteedChest": false
+    },
+    {
+      "seconds": 240,
+      "type": 1,
+      "enemyId": 6,
+      "count": 24,
+      "guaranteedChest": false
+    },
+    {
+      "seconds": 240,
+      "type": 0,
+      "enemyId": 6,
+      "count": 1,
+      "guaranteedChest": true
+    },
+    {
+      "seconds": 360,
+      "type": 0,
+      "enemyId": 8,
+      "count": 1,
+      "guaranteedChest": false
+    },
+    {
+      "seconds": 420,
+      "type": 0,
+      "enemyId": 8,
+      "count": 1,
+      "guaranteedChest": true
+    },
+    {
+      "seconds": 480,
+      "type": 0,
+      "enemyId": 9,
+      "count": 2,
+      "guaranteedChest": false
+    },
+    {
+      "seconds": 540,
+      "type": 1,
+      "enemyId": 9,
+      "count": 30,
+      "guaranteedChest": false
+    }
+  ],
+  "bossSeconds": 600,
+  "controls": [
+    "w",
+    "upArrow",
+    "s",
+    "downArrow",
+    "a",
+    "leftArrow",
+    "d",
+    "rightArrow"
+  ],
+  "charges": {
+    "RerollCharges": 3,
+    "SkipCharges": 2,
+    "BanCharges": 2
+  },
+  "editorial": {
+    "excludedItemIds": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      18,
+      19,
+      24,
+      27,
+      31,
+      32,
+      33,
+      34,
+      35,
+      41,
+      43,
+      44,
+      45,
+      46,
+      54,
+      55,
+      56,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      9000006
+    ],
+    "excludedCraftIds": [
+      9000006,
+      9000007
+    ],
+    "excludedBuildingIds": [
+      2,
+      3,
+      4001
+    ]
+  }
+}
