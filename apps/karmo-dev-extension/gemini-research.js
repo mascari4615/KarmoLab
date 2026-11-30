@@ -17,7 +17,9 @@ function researchPage(action, text, expected) {
   if (expected && location.origin + location.pathname !== expected) return {error: 'Gemini 작업 대화가 바뀜'};
   const visible = (e) => !!e.getClientRects().length && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
   const buttons = () => [...document.querySelectorAll('button,[role=menuitem],[role=menuitemcheckbox],[role=option]')].filter(visible);
-  const label = (e) => [e.getAttribute('aria-label'), e.getAttribute('title'), e.innerText].filter(Boolean).map(s => s.trim());
+  const label = (e) => [e.getAttribute('aria-label'), e.getAttribute('title'), e.innerText,
+    ...[...e.querySelectorAll('span')].filter(node => !node.children.length).map(node => node.innerText),
+  ].filter(Boolean).map(s => s.trim());
   const match = (pattern) => buttons().filter(e => label(e).some(l => pattern.test(l)));
   const click = (pattern) => {
     const hits = match(pattern);
@@ -25,26 +27,33 @@ function researchPage(action, text, expected) {
     hits[0].click();
     return {ok: true};
   };
+  const removeMode = /^(?:(?:딥 리서치|Deep Research) 선택 해제|Remove Deep Research)$/i;
   if (action === 'mode') {
-    if (match(/^(?:딥 리서치 선택 해제|Remove Deep Research)$/i).length === 1) return {ok: true};
+    if (match(removeMode).length === 1) return {ok: true};
     const mode = match(/^(?:딥 리서치|Deep Research)$/i);
     if (mode.length === 1 && mode[0].getAttribute('aria-pressed') === 'true') return {ok: true};
     if (mode.length === 1 && mode[0].getAttribute('role')?.startsWith('menuitem')) {
       mode[0].click();
-      return {ok: true};
+      return {};
     }
-    return click(/^(?:업로드 및 도구|도구|파일 추가|Upload files and more|Tools|Add files)$/i).ok ? {opened: true} : {};
+    const more = match(/^(?:도구 더보기|More tools)$/i);
+    if (more.length === 1) {
+      if (more[0].getAttribute('aria-expanded') !== 'true') more[0].click();
+      return {};
+    }
+    const menu = match(/^(?:업로드 및 도구|도구|파일 추가|Upload files and more|Tools|Add files)$/i);
+    if (menu.length === 1 && menu[0].getAttribute('aria-expanded') !== 'true') menu[0].click();
+    return {};
   }
-  if (action === 'select') return click(/^(?:딥 리서치|Deep Research)$/i);
   if (action === 'prompt') {
     const editors = [...document.querySelectorAll('[contenteditable=true][role=textbox]')].filter(visible);
     if (editors.length !== 1) return {};
     const editor = editors[0];
-    const mode = match(/^(?:딥 리서치(?: 선택 해제)?|(?:Remove )?Deep Research)$/i);
+    const mode = match(/^(?:(?:딥 리서치|Deep Research)(?: 선택 해제)?|Remove Deep Research)$/i);
     const placeholder = editor.getAttribute('data-placeholder') || editor.getAttribute('aria-label') || '';
     const selected = mode.some(e =>
       ['aria-pressed', 'aria-checked', 'aria-selected'].some(attr => e.getAttribute(attr) === 'true') ||
-      label(e).some(l => /^(?:딥 리서치 선택 해제|Remove Deep Research)$/i.test(l)));
+      label(e).some(l => removeMode.test(l)));
     if (!selected && !/딥 리서치|deep research/i.test(placeholder)) return {};
     if (editor.innerText.trim()) return {error:'Gemini 입력에 기존 내용이 있음'};
     editor.focus();
@@ -110,13 +119,7 @@ async function runGeminiResearch(msg) {
       if (!report.ok && (await step('open')).ok) report = await waitFor(() => step('report'), 5500);
       return report?.ok ? {...report, url:expected} : {ok:true, pending:true, url:expected};
     }
-    let opened = false;
-    if (!await waitFor(async () => {
-      if (opened) return step('select');
-      const result = await step('mode');
-      opened = result.opened === true;
-      return result;
-    }, 12000)) throw new Error('Gemini Deep Research 도구를 찾지 못함');
+    if (!await waitFor(() => step('mode'), 12000)) throw new Error('Gemini Deep Research 도구를 찾지 못함');
     if (!await waitFor(() => step('prompt', msg.prompt), 8000)) throw new Error('Deep Research 모드 선택을 확인하지 못함');
     if (!await waitFor(() => step('send'), 5000)) throw new Error('Deep Research 질문 제출 버튼 없음');
     submitted = true;
