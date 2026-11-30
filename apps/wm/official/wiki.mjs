@@ -3,6 +3,7 @@ import {
   validateGameplay,
   validateEditorial,
   validateCharacters,
+  recordDisplayNames,
 } from "./wiki-data.mjs";
 
 const readJson = (path) =>
@@ -64,7 +65,42 @@ export function buildWikiData(input = {}) {
     substitute(text, (key) =>
       key.split(".").reduce((value, part) => value?.[part], data),
     );
-  const link = (path, title) => `<a href="${route(path)}">${esc(title)}</a>`;
+  const displayByPath = new Map();
+  for (const category of [
+    "items",
+    "crafts",
+    "buildings",
+    "weapons",
+    "evolutions",
+    "enemies",
+  ]) {
+    const names = recordDisplayNames(
+      data[category],
+      (name, id) => label("duplicateName", { name, id }),
+      [categories.find(([id]) => id === category)?.[1] ?? category],
+    );
+    for (const record of data[category])
+      displayByPath.set(`wiki/${category}/${record.id}/`, {
+        name: record.name,
+        display: names.get(record.id),
+      });
+  }
+  const characterNames = recordDisplayNames(
+    characters,
+    (name, id) => label("duplicateName", { name, id }),
+    [label("world")],
+  );
+  for (const character of characters)
+    displayByPath.set(`wiki/world/${character.id}/`, {
+      name: character.name,
+      display: characterNames.get(character.id),
+    });
+  const displayTitle = (path, title) =>
+    displayByPath.get(path)?.name === title
+      ? displayByPath.get(path).display
+      : title;
+  const link = (path, title) =>
+    `<a href="${route(path)}">${esc(displayTitle(path, title))}</a>`;
   const table = (heads, rows) =>
     `<div class="wiki-table-scroll" tabindex="0" aria-label="${esc(label("table"))}"><table><thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   const definition = (rows) =>
@@ -138,6 +174,7 @@ export function buildWikiData(input = {}) {
   const pages = [];
   function add(path, title, description, body, category) {
     route(path);
+    title = displayTitle(path, title);
     if (path === "wiki/")
       body = body.replace(
         "<form ",
@@ -278,13 +315,17 @@ export function buildWikiData(input = {}) {
     add(a.path, articleTitle(a), factText(a.description), body, a.category);
   }
   for (const c of characters) {
-    const portrait = existsSync(new URL(`./assets/${c.id}.webp`, import.meta.url));
+    const portrait = existsSync(
+      new URL(`./assets/${c.id}.webp`, import.meta.url),
+    );
     const introduction = `<div><p>${esc(c.summary)}</p>${c.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`;
     add(
       `wiki/world/${c.id}/`,
       c.name,
       c.line,
-      portrait ? `<div class="wiki-character"><img src="/official/assets/${c.id}.webp" alt="${esc(label("bust", { name: c.name }))}" width="520" height="520">${introduction}</div>` : introduction,
+      portrait
+        ? `<div class="wiki-character"><img src="/official/assets/${c.id}.webp" alt="${esc(label("bust", { name: c.name }))}" width="520" height="520">${introduction}</div>`
+        : introduction,
       "world",
     );
   }

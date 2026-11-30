@@ -1,8 +1,64 @@
 {
   "schemaVersion": 1,
   "repository": "mascari4615/Witch-Mendokusai",
-  "fetchedAt": "2026-11-30T04:07:56.248Z",
+  "fetchedAt": "2026-11-30T05:36:16.782Z",
   "releases": [
+    {
+      "id": 462955036,
+      "version": "v0.0.10-dev.1",
+      "tag": "v0.0.10-dev.1",
+      "title": "마녀: 귀찮아! v0.0.10-dev.1 개발판",
+      "publishedAt": "2026-11-30T05:34:52Z",
+      "updatedAt": "2026-11-30T05:34:52Z",
+      "date": "2026-11-30",
+      "prerelease": true,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.10-dev.1",
+      "commit": "849fb0ff3753a6209f18085ed971cdea2448e722",
+      "notes": "Windows 개발판 v0.0.10-dev.1입니다.\r\n\r\n이전 공개판 v0.0.9와 비교해 무기 도감의 등록 항목이 35종에서 40종으로 늘었습니다.\r\n\r\n개발 중인 테스트 버전입니다. 플레이 중 발견한 문제는 문의 게시판에 알려 주세요.",
+      "notesStatus": "published",
+      "assets": [
+        {
+          "id": 811294975,
+          "name": "WitchMendokusai-v0.0.10-dev.1-windows.manifest.json",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.10-dev.1/WitchMendokusai-v0.0.10-dev.1-windows.manifest.json",
+          "bytes": 1891,
+          "sha256": "dd13f195fa0d8800befed96883abf4f83520e01a4b966d11108498db5e9720b8",
+          "platform": null
+        },
+        {
+          "id": 811294976,
+          "name": "WitchMendokusai-v0.0.10-dev.1-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.10-dev.1/WitchMendokusai-v0.0.10-dev.1-windows.zip",
+          "bytes": 184167747,
+          "sha256": "01980be364653641561487f7b5d87f33cf7c2eefe8ca6421669d8ab012ce7f19",
+          "platform": "windows-x64"
+        }
+      ],
+      "developmentManifest": {
+        "schemaVersion": 1,
+        "version": "0.0.10-dev.1",
+        "tag": "v0.0.10-dev.1",
+        "status": "ready",
+        "channel": "development",
+        "platform": "windows-x64",
+        "development": true,
+        "source": {
+          "repository": "mascari4615/Witch-Mendokusai",
+          "commit": "849fb0ff3753a6209f18085ed971cdea2448e722",
+          "ref": "refs/tags/v0.0.10-dev.1",
+          "baseRef": "main"
+        },
+        "ci": {
+          "runUrl": "https://github.com/mascari4615/Witch-Mendokusai/actions/runs/46352051419"
+        },
+        "asset": {
+          "name": "WitchMendokusai-v0.0.10-dev.1-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.10-dev.1/WitchMendokusai-v0.0.10-dev.1-windows.zip",
+          "bytes": 184167747,
+          "sha256": "01980be364653641561487f7b5d87f33cf7c2eefe8ca6421669d8ab012ce7f19"
+        }
+      }
+    },
     {
       "id": 443050821,
       "version": "v0.0.9",

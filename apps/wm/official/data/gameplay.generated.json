@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "provenance": {
-    "ref": "v0.0.9",
-    "tag": "v0.0.9",
-    "commit": "f2cec0686c7d2c18d07befeda5bd8755cd3abbf9",
+    "ref": "v0.0.10-dev.1",
+    "tag": "v0.0.10-dev.1",
+    "commit": "849fb0ff3753a6209f18085ed971cdea2448e722",
     "repository": "https://github.com/Mascari4615/Witch-Mendokusai",
     "scope": "Release source records; availability and runtime overrides may differ."
   },
@@ -1299,18 +1299,58 @@
       "maxAmount": 1,
       "purchasePrice": 50,
       "salePrice": 20
+    },
+    {
+      "id": 20000035,
+      "name": "반짇고리",
+      "description": "앞쪽을 가위로 싹둑 벤다. 바늘과 실은 카드로 꺼낸다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000070,
+      "name": "누비 방패",
+      "description": "한 번 막는 방패. 있는 동안 피해를 막고 힘이 오르고, 깨지면 주변을 밀어낸다. 맞을수록 빨리 다시 기워진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000071,
+      "name": "짚인형 소환",
+      "description": "쿨마다 짚인형을 꺼낸다. 머리 위 막대가 줄어드는 동안 곁에서 종이 폭탄을 던진다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000072,
+      "name": "깨우는 종",
+      "description": "레벨이 오르는 순간 종이 울려 주변을 밀친다. 쿨이 돌아도 울린다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
+    },
+    {
+      "id": 20000073,
+      "name": "털뭉치 동료",
+      "description": "곁을 따라다니다 쿨마다 가까운 적 옆으로 달려가 돌진한다. 너무 멀어지면 끌려온다.",
+      "maxAmount": 1,
+      "purchasePrice": 50,
+      "salePrice": 20
     }
   ],
   "evolutions": [
     {
       "id": 420,
-      "name": "검 진화 2",
-      "description": "검 수 +2, 검 데미지 +20, 검 공격속도 +2\n검 진화와 검 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "name": "검무",
+      "description": "검 수 +2, 검 데미지 +20, 검 공격속도 +2\n참격과 검 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
       "maxStack": 1,
       "requirements": [
         {
           "id": 410,
-          "name": "검 진화",
+          "name": "참격",
           "count": 1
         },
         {
@@ -1322,7 +1362,7 @@
     },
     {
       "id": 120,
-      "name": "도깨비불 진화 2",
+      "name": "불바퀴",
       "description": "도깨비불 수 +2, 데미지 +12, 속도 +2\n불꽃 고리와 도깨비불 속도 최대 뒤 상자에서 획득. 한 판에 1회.",
       "maxStack": 1,
       "requirements": [
@@ -1333,14 +1373,14 @@
         },
         {
           "id": 101,
-          "name": "도깨비 불 속도 증가",
+          "name": "도깨비불 속도 증가",
           "count": 5
         }
       ]
     },
     {
       "id": 1740,
-      "name": "빗자루 진화 2",
+      "name": "알아서 쓸고 와",
       "description": "빗자루 수 +2, 빗자루 데미지 +12, 빗자루 공격속도 +2\n돌아오기 귀찮아와 빗자루 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
       "maxStack": 1,
       "requirements": [
@@ -1358,7 +1398,7 @@
     },
     {
       "id": 1890,
-      "name": "골무 방패 진화 2",
+      "name": "반격",
       "description": "골무 크기 +2, 골무 데미지 +24, 골무 재사용 감소 +2\n두꺼운 골무와 골무 재사용 감소 최대 뒤 상자에서 획득. 한 판에 1회.",
       "maxStack": 1,
       "requirements": [
@@ -1376,7 +1416,7 @@
     },
     {
       "id": 1900,
-      "name": "집안일 수첩 진화 2",
+      "name": "빼곡한 수첩",
       "description": "수첩 크기 +2, 수첩 데미지 +20, 수첩 충전 속도 +2\n밀린 집안일과 수첩 충전 속도 최대 뒤 상자에서 획득. 한 판에 1회.",
       "maxStack": 1,
       "requirements": [
@@ -1394,7 +1434,7 @@
     },
     {
       "id": 1910,
-      "name": "끌리는 실 진화 2",
+      "name": "실그물",
       "description": "흡수 범위 +6\n한 올도 안 놓쳐와 흡수 범위 증가 5회 뒤 상자에서 획득. 한 판에 1회.",
       "maxStack": 1,
       "requirements": [
@@ -1414,61 +1454,115 @@
   "enemies": [
     {
       "id": 1,
-      "name": "슬라임 왕",
+      "name": "아쿠아쿠",
       "description": "",
       "type": 1
     },
     {
       "id": 3,
-      "name": "Wisp",
+      "name": "마나 위스프",
       "description": "",
       "type": 0
     },
     {
       "id": 0,
-      "name": "Slime",
+      "name": "들풀 슬라임",
       "description": "",
       "type": 0
     },
     {
       "id": 2,
-      "name": "Slime2",
+      "name": "진흙 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 15,
+      "name": "생크림",
       "description": "",
       "type": 0
     },
     {
       "id": 4,
-      "name": "Slime4",
+      "name": "햇살 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 16,
+      "name": "포자 버섯",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 17,
+      "name": "식인 꽃",
       "description": "",
       "type": 0
     },
     {
       "id": 5,
-      "name": "Slime5",
+      "name": "솔방울 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 27,
+      "name": "마나 위스프",
       "description": "",
       "type": 0
     },
     {
       "id": 6,
-      "name": "Slime6",
+      "name": "이슬 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 18,
+      "name": "가시 선인장",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 23,
+      "name": "트리거 덩굴",
       "description": "",
       "type": 0
     },
     {
       "id": 7,
-      "name": "Slime7",
+      "name": "가시덤불 슬라임",
       "description": "",
       "type": 0
     },
     {
       "id": 8,
-      "name": "Slime8",
+      "name": "낙엽 슬라임",
       "description": "",
       "type": 0
     },
     {
       "id": 9,
-      "name": "Slime9",
+      "name": "그늘 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 12,
+      "name": "물총 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 13,
+      "name": "박치기 슬라임",
+      "description": "",
+      "type": 0
+    },
+    {
+      "id": 14,
+      "name": "씨앗 슬라임",
       "description": "",
       "type": 0
     }
@@ -1500,7 +1594,8 @@
       "end": 120,
       "enemyIds": [
         0,
-        2
+        2,
+        15
       ]
     },
     {
@@ -1509,7 +1604,9 @@
       "enemyIds": [
         0,
         2,
-        4
+        4,
+        16,
+        17
       ]
     },
     {
@@ -1518,7 +1615,8 @@
       "enemyIds": [
         0,
         4,
-        5
+        5,
+        27
       ]
     },
     {
@@ -1527,7 +1625,9 @@
       "enemyIds": [
         0,
         5,
-        6
+        6,
+        18,
+        23
       ]
     },
     {
@@ -1599,6 +1699,15 @@
         8,
         9
       ]
+    },
+    {
+      "start": 150,
+      "end": 600,
+      "enemyIds": [
+        12,
+        13,
+        14
+      ]
     }
   ],
   "events": [
@@ -1655,29 +1764,29 @@
   "bossSeconds": 600,
   "dungeon": {
     "id": 0,
-    "name": "슬라임 숲 (10분)",
+    "name": "슬라임 숲",
     "description": "10분을 버티고 숲의 주인을 쓰러뜨려라.",
     "duration": 600,
     "objectiveType": 3,
     "clearValue": 1
   },
   "progression": {
-    "base": 30,
+    "base": 40,
     "bands": [
       {
         "fromLevel": 1,
-        "increment": 30,
+        "increment": 45,
         "barrierExtra": 0
       },
       {
-        "fromLevel": 15,
-        "increment": 60,
+        "fromLevel": 10,
+        "increment": 90,
         "barrierExtra": 1500
       },
       {
-        "fromLevel": 30,
-        "increment": 90,
-        "barrierExtra": 4300
+        "fromLevel": 20,
+        "increment": 150,
+        "barrierExtra": 2500
       }
     ]
   },

@@ -206,3 +206,42 @@ export function validateCharacters(data) {
   }
   return data;
 }
+
+export function recordDisplayNames(
+  records,
+  formatDuplicate,
+  reservedNames = [],
+) {
+  const reserved = new Set(
+    reservedNames.map((name) => name.normalize("NFKC").trim()),
+  );
+  const groups = new Map();
+  for (const record of records) {
+    const key = record.name.normalize("NFKC").trim();
+    const group = groups.get(key) || [];
+    group.push(record);
+    groups.set(key, group);
+  }
+  const names = new Map();
+  for (const group of groups.values())
+    for (const record of group)
+      names.set(
+        record.id,
+        group.length > 1 || reserved.has(record.name.normalize("NFKC").trim())
+          ? formatDuplicate(record.name, record.id)
+          : record.name,
+      );
+  for (let attempt = 0; attempt <= records.length; attempt++) {
+    const collisions = new Map();
+    for (const [id, name] of names) {
+      const ids = collisions.get(name) || [];
+      ids.push(id);
+      collisions.set(name, ids);
+    }
+    const duplicate = [...collisions.values()].filter((ids) => ids.length > 1);
+    if (!duplicate.length) return names;
+    for (const ids of duplicate)
+      for (const id of ids) names.set(id, formatDuplicate(names.get(id), id));
+  }
+  throw new Error("Record display names remain ambiguous");
+}

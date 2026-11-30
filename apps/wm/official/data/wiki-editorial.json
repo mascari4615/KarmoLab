@@ -18,6 +18,7 @@
     ["enemies", "던전의 적"]
   ],
   "labels": {
+    "duplicateName": "{{name}} (도감 {{id}})",
     "home": "도감",
     "all": "전체 도감",
     "guide": "공략",
