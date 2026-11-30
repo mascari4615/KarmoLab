@@ -35,7 +35,7 @@ test('기본은 self, 이벤트 핸들러 속성 없음', () => {
 });
 
 test('번들이 부르는 바깥 API 가 connect-src 에 있다', () => {
-  for (const o of ['https://api.github.com', 'https://mydash-relay.mascari4615.com', 'https://bot.mascari4615.com', 'https://laptop.mascari4615.com', 'https://www.googleapis.com', 'https://tasks.googleapis.com']) {
+  for (const o of ['https://api.github.com', 'https://mydash-relay.mascari4615.com', 'https://bot.mascari4615.com', 'https://laptop.mascari4615.com', 'https://mois1.mascari4615.com', 'https://www.googleapis.com', 'https://tasks.googleapis.com']) {
     assert.ok(directive('connect-src').includes(o), o);
   }
 });

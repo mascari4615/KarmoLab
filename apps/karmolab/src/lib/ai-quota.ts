@@ -1,3 +1,4 @@
+import { googleCreditsPanel, serviceKeysPanel } from './dash-service-keys';
 /**
  * AI 구독 할당량 카드 (내 AI 의 현황). lab 도구 `my-ai` 와 dash AI 사용 방의 구독 탭이 같이 씀.
  *
@@ -35,6 +36,7 @@ type QuotaWindow = {
 type QuotaCount = {
   key: string;
   remaining: number;
+  observed_at?: number;
 };
 
 type VendorQuota = {
@@ -296,10 +298,11 @@ function countHtml(c: QuotaCount): string {
   const label =
     c.key === 'images'
       ? t('my-ai.count.images', undefined, '이미지 생성 남은 장수')
-      : c.key;
+      : c.key === 'google_one_ai_credits' ? 'Google One 충전 크레딧 잔액' : c.key;
+  const observed = c.observed_at ? ' (' + ago(c.observed_at) + ' 관측)' : '';
   return `
     <div class="myai-count">
-      <span class="myai-count-label">${esc(label)}</span>
+      <span class="myai-count-label">${esc(label + observed)}</span>
       <strong class="myai-count-value">${esc(String(c.remaining))}</strong>
     </div>`;
 }
@@ -651,6 +654,7 @@ export function buildQuota(
     wrap.append(top, cards, updated);
   }
 
+  if (dashToken) wrap.append(googleCreditsPanel(), serviceKeysPanel(dashToken, onDispose));
   container.appendChild(wrap);
 
   let cards_data: VendorCard[] = [];
