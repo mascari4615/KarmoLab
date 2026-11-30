@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   validateGameplay,
   validateEditorial,
@@ -277,14 +277,17 @@ export function buildWikiData(input = {}) {
     }
     add(a.path, articleTitle(a), factText(a.description), body, a.category);
   }
-  for (const c of characters)
+  for (const c of characters) {
+    const portrait = existsSync(new URL(`./assets/${c.id}.webp`, import.meta.url));
+    const introduction = `<div><p>${esc(c.summary)}</p>${c.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`;
     add(
       `wiki/world/${c.id}/`,
       c.name,
       c.line,
-      `<div class="wiki-character"><img src="/official/assets/${c.id}.webp" alt="${esc(label("bust", { name: c.name }))}" width="520" height="520"><div><p>${esc(c.summary)}</p>${c.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div></div>`,
+      portrait ? `<div class="wiki-character"><img src="/official/assets/${c.id}.webp" alt="${esc(label("bust", { name: c.name }))}" width="520" height="520">${introduction}</div>` : introduction,
       "world",
     );
+  }
   add(
     "wiki/world/",
     label("world"),

@@ -22,7 +22,7 @@ npm run build
 
 ## 공식 게임 사이트
 
-`official/data/site.json`은 홈 구성과 화면 문구, `news.json`은 공지, `wiki-editorial.json`은 위키 편집과 표현 규칙을 관리한다. 화면 템플릿은 이 자료를 읽는다. 생성된 HTML과 `*.generated.json`은 편집 대상이 아니다. 인물 소개와 대표 대사는 memo의 인물 문서 한 곳에서 홈과 위키로 전달된다. 검색 색인과 장면 선택 자료는 별도 JSON 파일로 제공한다.
+`official/data/site.json`은 홈 구성과 화면 문구, `news.json`은 공지, `wiki-editorial.json`은 위키 편집과 표현 규칙을 관리한다. 화면 템플릿은 이 자료를 읽는다. 생성된 HTML과 `*.generated.json`은 편집 대상이 아니다. 정본 인물 문서에 공개 소개와 대표 대사를 지정하면 위키와 검색에 자동으로 등장한다. 홈 장면은 같은 기록을 읽으며, 삽화를 준비한 인물만 홈에 배치한다. 검색 색인과 장면 선택 자료는 별도 JSON 파일로 제공한다.
 
 다운로드의 정본은 WM GitHub Releases다. 새 개발판은 공개된 prerelease, ZIP, 빌드 manifest, 태그 커밋과 해시가 일치해야 선택된다. 과거 파일의 빌드 종류는 원래대로 보존한다. 위키는 현재 다운로드의 정확한 태그와 커밋에서 Unity 자료를 읽는다.
 

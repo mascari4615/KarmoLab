@@ -1,7 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const site = JSON.parse(readFileSync(new URL('./data/site.json', import.meta.url)));
 const output = new URL('./data/characters.generated.json', import.meta.url);
 const plain = (text) => Boolean(text?.trim()) && !/[<>{}\r\n]/u.test(text);
 
@@ -21,11 +20,11 @@ export function readPublicCharacter(id, source) {
 
 export function syncCharacters(worldbook, target = output) {
   const {docs} = JSON.parse(readFileSync(worldbook, 'utf8'));
-  const pages = new Map(docs.filter(doc => doc.visibility === 'public').map(doc => [doc.id, doc]));
-  const characters = site.home.scenes.flatMap(({id}) => {
-    const doc = pages.get('characters/' + id);
-    return doc ? [readPublicCharacter(id, doc.body)] : [];
-  });
+  const characters = docs
+    .filter(doc => doc.visibility === 'public' && doc.id.startsWith('characters/')
+      && /<!-- wm-public-quote -->|^## 공식 사이트 소개$|<!-- \/wm-public-profile -->/m.test(doc.body))
+    .map(doc => readPublicCharacter(doc.id.slice('characters/'.length), doc.body))
+    .sort((a, b) => a.id.localeCompare(b.id, 'en'));
   if (new Set(characters.map(c => c.id)).size !== characters.length) throw new Error('Duplicate character');
   const next = new URL(target.href + '.tmp');
   writeFileSync(next, JSON.stringify(characters, null, 2) + '\n');

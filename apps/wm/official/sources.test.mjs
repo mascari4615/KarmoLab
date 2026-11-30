@@ -29,6 +29,9 @@ test('one public character source edit reaches the homepage, interactive scene a
     const secretDraft = 'local-draft-field-must-stay-private';
     record.visibility = 'public';
     record.body = ['# ' + name, secretDraft, '"' + line + '" <!-- wm-public-quote -->', '## 공식 사이트 소개', 'Reader', 'Collects pressed leaves.', '<!-- /wm-public-profile -->', secretDraft].join('\n');
+    const newcomer = 'new-public-character';
+    source.docs.push({ ...record, id: 'characters/' + newcomer, body: record.body.replace(name, 'New Archivist') });
+    source.docs.push({ id: 'characters/draft-only', visibility: 'public', body: '# Draft only' });
     writeFileSync(book, JSON.stringify(source));
     const profiles = pathToFileURL(join(dest, 'data/characters.generated.json'));
     syncCharacters(book, profiles);
@@ -41,6 +44,11 @@ test('one public character source edit reaches the homepage, interactive scene a
     assert.ok(read(join(output,'wiki-search.json')).entries.some(entry => entry.title.includes(name)));
     assert.equal(read(join(output,'scenes.json')).find(scene => scene.id === id).line,line);
     assert.ok(![home,article,readFileSync(profiles,'utf8')].some(text => text.includes(secretDraft)));
+    const newcomerPage = readFileSync(join(output, 'wiki/world', newcomer, 'index.html'), 'utf8');
+    assert.ok(newcomerPage.includes('New Archivist') && !newcomerPage.includes(newcomer + '.webp'));
+    assert.ok(read(join(output,'wiki-search.json')).entries.some(entry => entry.title.includes('New Archivist')));
+    assert.ok(!read(join(output,'scenes.json')).some(scene => scene.id === newcomer));
+    assert.ok(!read(profiles).some(character => character.id === 'draft-only'));
     record.visibility = 'private';
     writeFileSync(book, JSON.stringify(source));
     syncCharacters(book, profiles);
