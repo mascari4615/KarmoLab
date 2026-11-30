@@ -358,28 +358,33 @@ function dashBrandHtml(card: VendorCard): string {
   return `<span class="myai-brand">${mark}<span>${esc(card.label)}</span></span>`;
 }
 
-type DashReading = { window: QuotaWindow; period: string };
-
-function dashReadingsHtml(readings: DashReading[], stale: boolean): string {
-  const firstReset = readings[0]?.window.resets_at;
-  const shared = readings.length > 1 && firstReset && readings.every(({ window }) => window.resets_at === firstReset)
-    ? firstReset : null;
-  const items = readings.map(({ window, period }) => dashLimitHtml(window, stale, period, !shared)).join('');
-  return shared
-    ? `<span class="myai-reading-cluster">${items}<span class="myai-shared-reset"><span aria-hidden="true">◷</span>${resetHtml(shared, stale, true)}</span></span>`
-    : items;
-}
-
-function dashLimitHtml(window: QuotaWindow, stale: boolean, period: string, showReset: boolean): string {
+function dashLimitHtml(window: QuotaWindow | undefined, stale: boolean, showReset: boolean, compare: boolean): string {
+  const empty = '<span class="myai-quota-empty" aria-hidden="true">&ndash;</span><span class="myai-visually-hidden">수치 없음</span>';
+  if (!window) return empty;
   const reset = showReset && window.resets_at ? resetHtml(window.resets_at, stale, true) : '';
-  let amount = '<strong class="myai-limit-number myai-limit-number--unknown">수치 없음</strong>';
+  let amount = empty;
+  let scale = '';
   if (window.used_percent !== null && Number.isFinite(window.used_percent)) {
     const used = Math.round(Math.max(0, Math.min(100, window.used_percent)) * 10) / 10;
     const showingUse = meterMode === 'used';
     const value = showingUse ? used : Math.round((100 - used) * 10) / 10;
     amount = `<strong class="myai-limit-number myai-limit-number--${gaugeTone(used)}">${value}<small>%</small><span class="myai-visually-hidden"> ${showingUse ? '사용' : '남음'}</span></strong>`;
+    if (compare) scale = `<span class="myai-quota-scale myai-quota-scale--${gaugeTone(used)}" aria-hidden="true"><span style="width:${value}%"></span></span>`;
   }
-  return `<span class="myai-reading"><span class="myai-reading-period">${esc(period)}</span>${amount}${reset}</span>`;
+  return `<span class="myai-reading">${amount}${scale}${reset}</span>`;
+}
+
+function dashComparisonRow(label: string, name: string, readings: QuotaWindow[], stale: boolean, status = '', model = false): string {
+  const five = readings.find(({ key }) => key === 'five_hour');
+  const seven = readings.find(({ key }) => key === 'seven_day');
+  const shared = five?.resets_at && five.resets_at === seven?.resets_at ? five.resets_at : null;
+  const time = shared ? `<span class="myai-shared-reset"><span aria-hidden="true">◷</span><span class="myai-visually-hidden">두 기간 초기화 </span>${resetHtml(shared, stale, true)}</span>` : '';
+  const badge = status ? `<span class="myai-service-status">${status}</span>` : '';
+  const extras = readings.filter((window) => window !== five && window !== seven).map((window) => {
+    const period = window.key === 'current' ? '현재' : windowLabel(window.key);
+    return `<tr class="myai-quota-extra"><td colspan="3"><span class="myai-extra-reading"><span class="myai-extra-period"><span class="myai-visually-hidden">${esc(name)} </span>${esc(period)}</span>${dashLimitHtml(window, stale, true, false)}</span></td></tr>`;
+  }).join('');
+  return `<tr class="myai-quota-comparison${model ? ' myai-quota-model' : ''}"><th scope="row">${label}${badge}${time}</th><td data-period="five_hour">${dashLimitHtml(five, stale, !shared, true)}</td><td data-period="seven_day">${dashLimitHtml(seven, stale, !shared, true)}</td></tr>${extras}`;
 }
 
 function dashCollectionHtml(card: VendorCard): string {
@@ -402,30 +407,35 @@ function renderDashOverview(cards: VendorCard[]): string {
   const vendorList = cards.map((card) => {
     const quota = card.quota;
     const stale = !quota?.live;
-    const limits: DashReading[] = [];
-    const models = new Map<string, DashReading[]>();
+    const limits: QuotaWindow[] = [];
+    const models = new Map<string, QuotaWindow[]>();
     for (const window of quota?.windows ?? []) {
       const variant = card.id === 'antigravity' ? /^antigravity_(gemini|claude_gpt)_(.+)$/.exec(window.key) : null;
       if (variant) {
         const label = variant[1] === 'gemini' ? 'Gemini' : 'Claude / GPT';
         const modelLimits = models.get(label) ?? [];
-        modelLimits.push({ window, period: windowLabel(variant[2]) });
+        modelLimits.push({ ...window, key: variant[2] });
         models.set(label, modelLimits);
       } else {
-        limits.push({ window, period: window.key === 'current' ? '현재' : windowLabel(window.key) });
+        limits.push(window);
       }
     }
-    const readings = limits.length ? [dashReadingsHtml(limits, stale)] : [];
-    for (const [name, modelLimits] of models) {
-      readings.push(`<span class="myai-model-limits"><span class="myai-model-title">${name}</span>${dashReadingsHtml(modelLimits, stale)}</span>`);
-    }
-    for (const count of quota?.counts ?? []) readings.push(countHtml(count));
+    const counts = (quota?.counts ?? []).map(countHtml).join('');
+    const hasReadings = Boolean(limits.length || models.size || counts);
     const older = quota && stale && (!quota.observed_at || nowSecs() - quota.observed_at > 900);
     const status = card.error === 'antigravity-manual-check' ? '수동 확인'
-      : card.error || older ? (readings.length ? '지난 기록' : '조회 실패') : readings.length ? '' : '수치 없음';
-    return `<li class="myai-service"><h3>${dashBrandHtml(card)}</h3><div class="myai-service-values">${readings.join('')}${status ? `<span class="myai-service-status">${status}</span>` : ''}</div></li>`;
+      : card.error || older ? (hasReadings ? '지난 기록' : '조회 실패') : hasReadings ? '' : '수치 없음';
+    const brand = dashBrandHtml(card);
+    const primary = models.size && !limits.length
+      ? `<tr class="myai-quota-group"><th scope="rowgroup" colspan="3">${brand}${status ? `<span class="myai-service-status">${status}</span>` : ''}</th></tr>`
+      : dashComparisonRow(brand, card.label, limits, stale, status);
+    const modelRows = Array.from(models, ([name, windows]) => dashComparisonRow(
+      `<span class="myai-visually-hidden">${esc(card.label)} </span>${esc(name)}`, `${card.label} ${name}`, windows, stale, '', true
+    )).join('');
+    const countRow = counts ? `<tr class="myai-quota-extra"><td colspan="3">${counts}</td></tr>` : '';
+    return `<tbody>${primary}${modelRows}${countRow}</tbody>`;
   }).join('');
-  return `<ul class="myai-quota-list">${vendorList}</ul>`;
+  return `<table class="myai-quota-list" aria-label="구독 한도 비교"><colgroup><col><col><col></colgroup><thead><tr><th scope="col">서비스 / 모델</th><th scope="col">5시간</th><th scope="col">7일</th></tr></thead>${vendorList}</table>`;
 }
 
 function renderCard(card: VendorCard): string {
@@ -544,26 +554,36 @@ export function buildQuota(
     .myai-wrap--dash .myai-mode--on { color: var(--text-primary); background: var(--accent-subtle); box-shadow: inset 0 -2px var(--accent); }
     .myai-wrap--dash :is(.myai-mode, .myai-refresh, summary):focus-visible { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; }
     .myai-wrap--dash .myai-cards { display: block; }
-    .myai-quota-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--accent); background: var(--bg-secondary); font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
-    .myai-service { min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; padding: 8px 10px; }
-    .myai-service + .myai-service { border-top: 1px solid var(--border); }
-    .myai-service h3 { flex: 0 0 120px; margin: 0; color: var(--text-primary); font-size: var(--font-size-sm); line-height: 26px; font-weight: 700; }
+    .myai-quota-list { width: 100%; table-layout: fixed; border-collapse: collapse; border-top: 2px solid var(--accent); background: var(--bg-secondary); font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+    .myai-quota-list col:first-child { width: 36%; }
+    .myai-quota-list th, .myai-quota-list td { padding: 7px 12px; text-align: start; vertical-align: top; }
+    .myai-quota-list thead { background: var(--bg-tertiary); color: var(--text-secondary); font-size: var(--font-size-xs); }
+    .myai-quota-list tbody { border-top: 1px solid var(--border); }
+    .myai-quota-list :is(th, td):not(:first-child) { border-inline-start: 1px solid var(--border); }
+    .myai-quota-list tbody th { color: var(--text-primary); font-size: var(--font-size-sm); line-height: 1.3; overflow-wrap: anywhere; }
+    .myai-quota-list .myai-quota-model th { padding-inline-start: 37px; font-size: var(--font-size-xs); }
+    .myai-quota-model + .myai-quota-model, .myai-quota-extra { border-top: 1px solid var(--border); }
+    .myai-quota-list .myai-quota-group th { padding-block-end: 3px; }
+    .myai-extra-reading, .myai-quota-extra .myai-reading { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+    .myai-extra-reading { padding-inline-start: 25px; }
+    .myai-extra-period { font-size: var(--font-size-xs); color: var(--text-secondary); }
+    .myai-quota-extra .myai-limit-number { font-size: var(--font-size-sm); }
     .myai-brand { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; }
     .myai-provider-icon { flex: none; object-fit: contain; }
     html[data-theme="dark"] .myai-provider-icon--mono { filter: invert(1); }
-    .myai-service-values, .myai-model-limits, .myai-reading-cluster { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
-    .myai-service-values { flex: 1 1 164px; }
-    .myai-reading { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
-    .myai-reading-period { color: var(--text-primary); font-size: var(--font-size-xs); line-height: 1.25; padding: 2px 5px; background: var(--bg-tertiary); }
-    .myai-model-title { color: var(--text-primary); font-size: var(--font-size-xs); font-weight: 700; }
-    .myai-limit-number { color: var(--text-primary); font-size: var(--font-size-display-sm); line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .myai-reading { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+    .myai-quota-extra .myai-reading { flex-direction: row; }
+    .myai-quota-empty { display: inline-block; color: var(--text-secondary); line-height: 26px; }
+    .myai-quota-scale { display: block; width: min(100%, 10rem); height: 3px; background: var(--bg-tertiary); }
+    .myai-quota-scale > span { display: block; height: 100%; background: var(--accent-ink, var(--accent)); }
+    .myai-quota-scale--danger > span { background: var(--error); }
+    .myai-limit-number { color: var(--text-primary); font-size: var(--font-size-display-sm); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .myai-limit-number small { font-size: var(--font-size-xs); margin-inline-start: 1px; }
     .myai-limit-number--danger { color: color-mix(in srgb, var(--error) 70%, var(--text-primary)); }
-    .myai-limit-number--unknown, .myai-service-status { color: var(--text-primary); font-size: var(--font-size-xs); }
+    .myai-service-status { display: block; margin-block-start: 3px; color: var(--text-secondary); font-size: var(--font-size-xs); font-weight: 400; }
     .myai-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .myai-service-values .myai-reset, .myai-shared-reset { color: var(--text-secondary); font-size: var(--font-size-xs); }
-    .myai-shared-reset { display: inline-flex; align-items: baseline; gap: 5px; }
-    .myai-model-limits + .myai-model-limits { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
+    .myai-quota-list .myai-reset, .myai-shared-reset { color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.25; font-weight: 400; white-space: normal; }
+    .myai-shared-reset { display: flex; align-items: baseline; gap: 4px; margin-block-start: 3px; }
     .myai-collection { position: relative; }
     .myai-collection summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; list-style: none; cursor: pointer; color: var(--text-secondary); font-size: var(--font-size-lg); }
     .myai-collection summary:hover, .myai-collection[open] summary { color: var(--text-primary); background: var(--bg-hover); }
@@ -578,15 +598,11 @@ export function buildQuota(
     .myai-collection-plan { margin-inline-start: 6px; color: var(--text-secondary); text-transform: uppercase; font-weight: normal; }
     .myai-collection :is(.myai-note, .myai-wall) { color: var(--text-secondary); }
     @container quota (max-width: 560px) {
-      .myai-service h3 { flex-basis: 100px; }
-      .myai-service { gap: 5px 10px; padding-inline: 7px; }
-      .myai-service-values, .myai-model-limits, .myai-reading-cluster { gap: 6px 10px; }
-      .myai-reading { gap: 6px; }
-      .myai-model-limits { flex: 1 1 100%; }
-      .myai-model-limits + .myai-model-limits { border-inline-start: 0; padding-inline-start: 0; }
-    }
-    @container quota (max-width: 320px) {
-      .myai-service-values { flex-basis: 100%; }
+      .myai-quota-list col:first-child { width: 39%; }
+      .myai-quota-list th, .myai-quota-list td { padding-inline: 7px; }
+      .myai-quota-list .myai-quota-model th { padding-inline-start: 18px; }
+      .myai-extra-reading { padding-inline-start: 11px; }
+      .myai-brand { gap: 5px; }
     }
     @media (prefers-reduced-motion: reduce) { .myai-bar-fill { transition: none; } }
     `
