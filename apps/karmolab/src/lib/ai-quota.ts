@@ -230,14 +230,19 @@ function resetClock(epoch: number): string {
 }
 
 /** 리셋 표기 = 남은 시간 + 실제 시각. 7일 뒤만으로는 언제 풀리는지 안 잡힌다. */
-function resetHtml(epoch: number): string {
-  const full = new Date(epoch * 1000).toLocaleString();
+function resetHtml(epoch: number, stale = false): string {
+  const date = new Date(epoch * 1000);
+  if (!Number.isFinite(date.getTime())) return '';
+  const full = date.toLocaleString();
+  if (stale && epoch <= nowSecs()) {
+    return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">기록상 초기화 ${esc(resetClock(epoch))}</time>`;
+  }
   const text = t(
     'my-ai.time.reset_at',
     { rel: until(epoch), clock: resetClock(epoch) },
     `${until(epoch)}, ${resetClock(epoch)}`
   );
-  return `<span class="myai-reset" title="${esc(full)}">${esc(text)}</span>`;
+  return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">${esc(text)}</time>`;
 }
 
 /** 게이지 색. 아직 여유 / 슬슬 / 곧 벽. 수치를 색으로 한 번 더 말한다. */
@@ -247,9 +252,9 @@ function gaugeTone(percent: number): string {
   return 'ok';
 }
 
-function gaugeHtml(w: QuotaWindow): string {
-  const label = esc(windowLabel(w.key));
-  const reset = w.resets_at ? resetHtml(w.resets_at) : '';
+function gaugeHtml(w: QuotaWindow, stale: boolean, name = windowLabel(w.key)): string {
+  const label = esc(name);
+  const reset = w.resets_at ? resetHtml(w.resets_at, stale) : '';
   if (w.used_percent === null || !Number.isFinite(w.used_percent)) {
     return `
       <div class="myai-gauge">
@@ -293,16 +298,39 @@ function countHtml(c: QuotaCount): string {
     </div>`;
 }
 
-function cardBodyHtml(data: VendorQuota, excludeLoginNote = false): string {
+function quotaWindowsHtml(windows: QuotaWindow[], stale: boolean, groupAntigravity: boolean): string {
+  if (!groupAntigravity) return windows.map((window) => gaugeHtml(window, stale)).join('');
+  const groups = [
+    { prefix: 'antigravity_gemini_', label: 'Gemini 모델군' },
+    { prefix: 'antigravity_claude_gpt_', label: 'Claude/GPT 모델군' },
+  ];
+  const modelGroups = groups.map(({ prefix, label }) => {
+    const members = windows.filter((window) => window.key.startsWith(prefix));
+    if (!members.length) return '';
+    return `<section class="myai-model-group"><h4>${label}</h4>${members.map((window) => gaugeHtml(window, stale, windowLabel(window.key.slice(prefix.length)))).join('')}</section>`;
+  }).join('');
+  const other = windows.filter((window) => !groups.some(({ prefix }) => window.key.startsWith(prefix)));
+  return (modelGroups ? `<div class="myai-model-groups">${modelGroups}</div>` : '')
+    + other.map((window) => gaugeHtml(window, stale)).join('');
+}
+
+function cardBodyHtml(data: VendorQuota, excludeLoginNote = false, dashMode = false, antigravity = false): string {
   const parts: string[] = [];
+  const notes: string[] = [];
   for (const note of data.notes) {
     if (note === 'claude-cli-login-required') {
-      if (!excludeLoginNote) parts.push('<p class="myai-note">Claude CLI 로그인 필요. 사용량은 웹에서 가져왔습니다. CLI를 다시 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>');
+      if (!excludeLoginNote) notes.push(dashMode
+        ? '<details class="myai-note"><summary>웹에서 수집함</summary><p>CLI를 연결하려면 수집 PC에서 <code>claude auth login</code>을 실행하세요.</p></details>'
+        : '<p class="myai-note">Claude CLI 로그인 필요. 사용량은 웹에서 가져왔습니다. CLI를 다시 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>');
+    } else if (dashMode && note.startsWith('from:')) {
+      notes.push(`<p class="myai-note">수집 PC ${esc(note.slice(5).toUpperCase())}</p>`);
     } else {
-      parts.push(`<p class="myai-note">${esc(noteText(note))}</p>`);
+      notes.push(`<p class="myai-note">${esc(noteText(note))}</p>`);
     }
   }
-  parts.push(...data.windows.map(gaugeHtml));
+  const windows = quotaWindowsHtml(data.windows, !data.live, dashMode && antigravity);
+  if (!dashMode) parts.push(...notes);
+  if (windows) parts.push(windows);
   parts.push(...data.counts.map(countHtml));
   if (data.last_rate_limited_at) {
     parts.push(
@@ -314,6 +342,7 @@ function cardBodyHtml(data: VendorQuota, excludeLoginNote = false): string {
   if (parts.length === 0) {
     parts.push(`<p class="myai-note">${esc(t('my-ai.t14', undefined, '표시할 값이 없다.'))}</p>`);
   }
+  if (dashMode && notes.length) parts.push(`<footer class="myai-meta">${notes.join('')}</footer>`);
   return parts.join('');
 }
 
@@ -347,26 +376,30 @@ function renderCard(card: VendorCard, dashMode: boolean): string {
   const webFailed = card.error === 'claude-login-and-web-unavailable' || card.error === 'claude-web-unavailable';
   const cliLoginNeeded = card.error === 'claude-login-and-web-unavailable' || (card.error !== null && isLoginCode(card.error));
   let issue = '';
+  let recovery = '';
   if (manualInfo) {
     issue =
       '<p class="myai-note">Antigravity CLI의 <code>/usage</code>에서 할당량을 확인하세요.</p>';
   } else if (browserClaude && (cliLoginNeeded || webFailed)) {
     const title = [cliLoginNeeded ? 'Claude CLI 로그인 필요.' : '', webFailed ? '웹 사용량을 가져오지 못했습니다.' : ''].filter(Boolean).join(' ');
     issue = `<p class="myai-error">${title}${card.quota ? ' 마지막 기록을 표시합니다.' : ''}</p>`;
-    if (cliLoginNeeded) issue += '<p class="myai-note">CLI를 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>';
+    if (cliLoginNeeded) recovery += '<p class="myai-note">CLI를 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>';
     if (webFailed) {
       const retry = dashMode ? '강제 새로고침하세요.' : 'Dash 구독 탭에서 강제 새로고침하세요.';
-      issue += `<p class="myai-note">수집 PC의 Edge에서 <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude 사용량</a>을 열어 로그인 상태를 확인한 뒤 ${retry}</p>`;
+      recovery += `<p class="myai-note">수집 PC의 Edge에서 <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude 사용량</a>을 열어 로그인 상태를 확인한 뒤 ${retry}</p>`;
     }
   } else if (card.error) {
     issue = `<p class="myai-error">${esc(errorText(card.error))}</p>`;
   }
-  const body = (issue + (card.quota ? cardBodyHtml(card.quota, Boolean(card.error)) : '') + login)
+  if (recovery) issue += dashMode && card.quota
+    ? `<details class="myai-note myai-recovery"><summary>복구 방법</summary>${recovery}</details>`
+    : recovery;
+  const body = (issue + (card.quota ? cardBodyHtml(card.quota, Boolean(card.error), dashMode, card.id === 'antigravity') : '') + login)
     || `<p class="myai-note">${esc(t('my-ai.t19', undefined, '읽는 중...'))}</p>`;
 
   const showErrorStyle = Boolean(card.error) && !manualInfo;
   return `
-    <section class="myai-card${showErrorStyle ? ' myai-card--error' : ''}" style="--myai-accent:${esc(card.accent)}">
+    <section class="myai-card${showErrorStyle ? ' myai-card--error' : ''}${dashMode && card.id === 'antigravity' && card.quota ? ' myai-card--wide' : ''}" style="--myai-accent:${esc(card.accent)}">
       <header class="myai-card-head">
         <h3 class="myai-vendor">${esc(card.label)}</h3>
         <div class="myai-chips">${chips.join('')}</div>
@@ -431,11 +464,58 @@ export function buildQuota(
     .myai-updated { font-size: var(--font-size-2xs); color: var(--text-tertiary); }
     .myai-keyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .myai-key { flex: 1 1 160px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
+    .myai-wrap--dash { container: quota / inline-size; gap: 16px; }
+    .myai-wrap--dash .myai-top { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .myai-wrap--dash .myai-actions { margin-inline-start: auto; }
+    .myai-wrap--dash .myai-updated { flex: 1 1 180px; color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.5; }
+    .myai-wrap--dash .myai-modes { border-radius: 0; }
+    .myai-wrap--dash .myai-mode { min-height: 44px; padding-inline: 14px; font-size: var(--font-size-xs); }
+    .myai-wrap--dash .myai-refresh { min-width: 44px; min-height: 44px; border-radius: 0; font-size: var(--font-size-lg); }
+    .myai-wrap--dash .myai-mode:focus-visible,
+    .myai-wrap--dash .myai-refresh:focus-visible,
+    .myai-wrap--dash summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .myai-wrap--dash .myai-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
+    .myai-wrap--dash .myai-card {
+      min-width: 0; border-left: 1px solid var(--border); border-top: 2px solid var(--myai-accent);
+      border-radius: 0; padding: 0; gap: 0; background: var(--bg-secondary);
+    }
+    .myai-wrap--dash .myai-card--error { border-top-color: var(--error); }
+    .myai-wrap--dash .myai-card--wide { grid-column: 1 / -1; }
+    .myai-wrap--dash .myai-card-head { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .myai-wrap--dash .myai-vendor { font-size: var(--font-size-lg); letter-spacing: 0; }
+    .myai-wrap--dash .myai-chip { padding: 2px 0; border: 0; border-radius: 0; color: var(--text-secondary); }
+    .myai-wrap--dash .myai-chip--live { color: var(--success); }
+    .myai-wrap--dash .myai-chip--plan { padding-inline-end: 8px; border-inline-end: 1px solid var(--border); }
+    .myai-wrap--dash .myai-card-body { flex: 1; gap: 0; padding: 0 16px; }
+    .myai-wrap--dash .myai-card-body--stale { opacity: 1; }
+    .myai-wrap--dash .myai-gauge { padding-block: 12px; gap: 7px; }
+    .myai-wrap--dash .myai-gauge + .myai-gauge { border-top: 1px solid var(--border); }
+    .myai-wrap--dash .myai-left { font-size: var(--font-size-lg); white-space: nowrap; }
+    .myai-wrap--dash .myai-bar { height: 5px; border-radius: 0; }
+    .myai-wrap--dash .myai-bar-fill { border-radius: 0; }
+    .myai-wrap--dash .myai-gauge-foot { flex-wrap: wrap; color: var(--text-secondary); }
+    .myai-wrap--dash .myai-reset { color: var(--text-secondary); white-space: normal; }
+    .myai-wrap--dash .myai-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--border); margin-block-start: auto; }
+    .myai-wrap--dash .myai-note { color: var(--text-secondary); }
+    .myai-wrap--dash .myai-note > p { margin: 5px 0 0; }
+    .myai-wrap--dash summary { cursor: pointer; min-height: 24px; }
+    .myai-wrap--dash .myai-card-body > .myai-note,
+    .myai-wrap--dash .myai-card-body > .myai-error,
+    .myai-wrap--dash .myai-wall,
+    .myai-wrap--dash .myai-count { padding-block: 10px; }
+    .myai-model-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    .myai-model-group { min-width: 0; }
+    .myai-model-group h4 { margin: 0; padding-block-start: 12px; font-size: var(--font-size-sm); color: var(--text-secondary); }
+    @container quota (max-width: 620px) {
+      .myai-wrap--dash .myai-cards, .myai-model-groups { grid-template-columns: minmax(0, 1fr); }
+      .myai-model-group + .myai-model-group { border-top: 1px solid var(--border); }
+    }
+    @media (prefers-reduced-motion: reduce) { .myai-bar-fill { transition: none; } }
     `
   );
 
   const wrap = document.createElement('div');
-  wrap.className = 'myai-wrap';
+  wrap.className = dashToken ? 'myai-wrap myai-wrap--dash' : 'myai-wrap';
 
   const top = document.createElement('div');
   top.className = 'myai-top';
@@ -467,18 +547,27 @@ export function buildQuota(
 
   const refreshBtn = document.createElement('button');
   refreshBtn.type = 'button';
-  refreshBtn.className = 'btn btn-secondary btn-sm';
-  refreshBtn.textContent = dashToken ? '강제 새로고침' : t('my-ai.t02', undefined, '새로고침');
+  refreshBtn.className = 'btn btn-secondary btn-sm myai-refresh';
+  refreshBtn.textContent = dashToken ? '↻' : t('my-ai.t02', undefined, '새로고침');
+  refreshBtn.setAttribute('aria-label', '구독 사용량 새로고침');
+  refreshBtn.title = '구독 사용량 새로고침';
   actions.append(modeGroup, refreshBtn);
-  top.append(lede, actions);
 
   const cards = document.createElement('div');
   cards.className = 'myai-cards';
 
   const updated = document.createElement('div');
   updated.className = 'myai-updated';
+  updated.setAttribute('role', 'status');
+  if (dashToken) {
+    updated.textContent = '구독 사용량 불러오는 중';
+    top.append(updated, actions);
+    wrap.append(top, cards);
+  } else {
+    top.append(lede, actions);
+    wrap.append(top, cards, updated);
+  }
 
-  wrap.append(top, cards, updated);
   container.appendChild(wrap);
 
   let cards_data: VendorCard[] = [];
