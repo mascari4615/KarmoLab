@@ -49,8 +49,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /wm/design/characters/*.md
-            /wm/design/world/*.md
+            /wm/design/**/*.md
             /wm/design/web-policy.json
             /dotfiles/git-hooks/private-names.txt
       - name: Select public records

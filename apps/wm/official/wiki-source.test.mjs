@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
+import { runInNewContext } from 'node:vm';
 import { buildWikiData } from "./wiki.mjs";
 
 const read = (path) =>
@@ -95,57 +95,50 @@ test("untrusted data stays text and no search corpus is serialized in HTML", () 
 });
 
 test("external search supports initial URL, history, no results and failed-index browsing", async () => {
-  const require = createRequire(
-    new URL("../../karmolab/package.json", import.meta.url),
-  );
-  const { JSDOM } = require("jsdom");
   const result = buildWikiData(fixture()),
     home = result.pages.find((p) => p.path === "wiki/");
   const script = readFileSync(new URL("./wiki.js", import.meta.url), "utf8");
   const first = result.searchIndex.entries[0];
-  const dom = new JSDOM(home.body, {
-    url: `https://example.test/official/wiki/?q=${encodeURIComponent(first.title)}`,
-    runScripts: "outside-only",
-  });
-  dom.window.fetch = async () => ({
-    ok: true,
-    json: async () => result.searchIndex,
-  });
-  dom.window.eval(script);
+  assert.match(home.body, /id="wiki-browse"/);
+  class Node {
+    constructor(){this.children=[];this.events=new Map();this.hidden=false;this.value='';this.dataset={};}
+    append(...children){this.children.push(...children);}
+    replaceChildren(...children){this.children=[...children];}
+    addEventListener(name,fn){this.events.set(name,fn);}
+  }
+  function execute(offline=false){
+    const nodes=Object.fromEntries(['form','wiki-query','wiki-category','wiki-search-results','wiki-search-status','wiki-browse'].map(id=>[id,new Node()]));
+    nodes.form.dataset.searchError=fixture().editorial.labels.searchError;
+    const location={href:`https://example.test/official/wiki/?q=${encodeURIComponent(first.title)}`};
+    const window=new Node();
+    const requests=[];
+    const context={URL,location,window,document:{querySelector:selector=>selector==='.wiki-search'?nodes.form:null,getElementById:id=>nodes[id],createElement:()=>new Node()},history:{pushState:(_,__,url)=>{location.href=String(url);}},fetch:async(url)=>{
+      requests.push(url);
+      if(offline)throw new Error('offline');
+      return {ok:true,json:async()=>result.searchIndex};
+    }};
+    runInNewContext(script,context);
+    return {nodes,location,window,requests};
+  }
+  const dom=execute();
   await new Promise((resolve) => setImmediate(resolve));
-  const doc = dom.window.document;
-  assert.ok(doc.querySelector("#wiki-search-results a"));
-  doc.querySelector("#wiki-query").value = "no-match-48297";
-  doc
-    .querySelector("form")
-    .dispatchEvent(new dom.window.Event("submit", { cancelable: true }));
-  assert.equal(doc.querySelectorAll("#wiki-search-results a").length, 0);
-  dom.window.history.replaceState(
-    null,
-    "",
-    `?q=${encodeURIComponent(first.title)}`,
-  );
-  dom.window.dispatchEvent(new dom.window.PopStateEvent("popstate"));
-  assert.ok(doc.querySelector("#wiki-search-results a"));
-  const failed = new JSDOM(home.body, {
-    url: "https://example.test/official/wiki/?q=test",
-    runScripts: "outside-only",
-  });
-  failed.window.fetch = async () => {
-    throw new Error("offline");
-  };
-  failed.window.eval(script);
+  const results=dom.nodes['wiki-search-results'];
+  assert.deepEqual(dom.requests,['/official/wiki-search.json']);
+  assert.ok(results.children[0]?.children.length);
+  dom.nodes['wiki-query'].value='no-match-48297';
+  dom.nodes.form.events.get('submit')({preventDefault(){}});
+  assert.equal(results.children[0].children.length,0);
+  assert.ok(dom.location.href.includes('no-match-48297'));
+  dom.location.href=`https://example.test/official/wiki/?q=${encodeURIComponent(first.title)}`;
+  dom.window.events.get('popstate')();
+  assert.ok(results.children[0]?.children.length);
+  const failed=execute(true);
   await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(failed.nodes['wiki-browse'].hidden,false);
   assert.equal(
-    failed.window.document.querySelector("#wiki-browse").hidden,
-    false,
-  );
-  assert.equal(
-    failed.window.document.querySelector("#wiki-search-status").textContent,
+    failed.nodes['wiki-search-status'].textContent,
     fixture().editorial.labels.searchError,
   );
-  dom.window.close();
-  failed.window.close();
 });
 
 test(
