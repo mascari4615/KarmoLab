@@ -272,7 +272,7 @@ function gaugeHtml(w: QuotaWindow, stale: boolean, name = windowLabel(w.key)): s
   const footline = meterMode === 'used' ? leftText : usedText;
   const fill = meterMode === 'used' ? used : left;
   return `
-    <div class="myai-gauge">
+    <div class="myai-gauge myai-gauge--${tone}">
       <div class="myai-gauge-head">
         <span>${label}</span>
         <strong class="myai-left">${esc(headline)}</strong>
@@ -463,11 +463,12 @@ export function buildQuota(
     .myai-error { color: var(--error); }
     .myai-updated { font-size: var(--font-size-2xs); color: var(--text-tertiary); }
     .myai-keyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .myai-keyrow[hidden] { display: none; }
     .myai-key { flex: 1 1 160px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
     .myai-wrap--dash { container: quota / inline-size; gap: 16px; }
     .myai-wrap--dash .myai-top { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
     .myai-wrap--dash .myai-actions { margin-inline-start: auto; }
-    .myai-wrap--dash .myai-updated { flex: 1 1 180px; color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.5; }
+    .myai-wrap--dash .myai-updated { flex: 1 1 128px; color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.5; }
     .myai-wrap--dash .myai-modes { border-radius: 0; }
     .myai-wrap--dash .myai-mode { min-height: 44px; padding-inline: 14px; font-size: var(--font-size-xs); }
     .myai-wrap--dash .myai-refresh { min-width: 44px; min-height: 44px; border-radius: 0; font-size: var(--font-size-lg); }
@@ -491,8 +492,9 @@ export function buildQuota(
     .myai-wrap--dash .myai-gauge { padding-block: 12px; gap: 7px; }
     .myai-wrap--dash .myai-gauge + .myai-gauge { border-top: 1px solid var(--border); }
     .myai-wrap--dash .myai-left { font-size: var(--font-size-lg); white-space: nowrap; }
+    .myai-wrap--dash .myai-gauge--danger .myai-left { color: var(--error); }
     .myai-wrap--dash .myai-bar { height: 5px; border-radius: 0; }
-    .myai-wrap--dash .myai-bar-fill { border-radius: 0; }
+    .myai-wrap--dash .myai-bar-fill { border-radius: 0; transition: none; }
     .myai-wrap--dash .myai-gauge-foot { flex-wrap: wrap; color: var(--text-secondary); }
     .myai-wrap--dash .myai-reset { color: var(--text-secondary); white-space: normal; }
     .myai-wrap--dash .myai-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--border); margin-block-start: auto; }
@@ -560,7 +562,7 @@ export function buildQuota(
   updated.className = 'myai-updated';
   updated.setAttribute('role', 'status');
   if (dashToken) {
-    updated.textContent = '구독 사용량 불러오는 중';
+    updated.textContent = '구독 사용량 조회 중';
     top.append(updated, actions);
     wrap.append(top, cards);
   } else {
@@ -595,7 +597,7 @@ export function buildQuota(
   const keyWhy = document.createElement('span');
   keyWhy.className = 'myai-note';
   keyRow.append(keyInput, keyBtn, forgetBtn, keyWhy);
-  wrap.insertBefore(keyRow, cards);
+  if (!dashToken) wrap.insertBefore(keyRow, cards);
 
   function askKey(why: string): void {
     keyRow.hidden = false;
