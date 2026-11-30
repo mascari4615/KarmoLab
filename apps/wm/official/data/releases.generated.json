@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "mascari4615/Witch-Mendokusai",
-  "fetchedAt": "2026-11-30T05:36:16.782Z",
+  "fetchedAt": "2026-11-30T05:48:30.347Z",
   "releases": [
     {
       "id": 462955036,
@@ -9,12 +9,12 @@
       "tag": "v0.0.10-dev.1",
       "title": "마녀: 귀찮아! v0.0.10-dev.1 개발판",
       "publishedAt": "2026-11-30T05:34:52Z",
-      "updatedAt": "2026-11-30T05:34:52Z",
+      "updatedAt": "2026-11-30T05:48:07Z",
       "date": "2026-11-30",
       "prerelease": true,
       "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.10-dev.1",
       "commit": "849fb0ff3753a6209f18085ed971cdea2448e722",
-      "notes": "Windows 개발판 v0.0.10-dev.1입니다.\r\n\r\n이전 공개판 v0.0.9와 비교해 무기 도감의 등록 항목이 35종에서 40종으로 늘었습니다.\r\n\r\n개발 중인 테스트 버전입니다. 플레이 중 발견한 문제는 문의 게시판에 알려 주세요.",
+      "notes": "Windows 개발판 v0.0.10-dev.1입니다.\r\n\r\n이전 공개판 v0.0.9와 비교해 무기 도감의 등록 항목이 35종에서 40종으로 늘었습니다.\r\n\r\n생존 던전에서 첫 레벨업에 필요한 기본 경험치를 30에서 40으로 조정했습니다.\r\n\r\n개발 중인 테스트 버전입니다. 플레이 중 발견한 문제는 문의 게시판에 알려 주세요.",
       "notesStatus": "published",
       "assets": [
         {
