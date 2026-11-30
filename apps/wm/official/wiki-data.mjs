@@ -101,10 +101,11 @@ export function validateGameplay(data) {
       number(r.count, "card.count", true);
     }
   }
-  for (const value of Object.values(data.charges || {}))
-    number(value, "charges", true);
+  for (const key of ["RerollCharges", "SkipCharges", "BanCharges"])
+    number(data.charges?.[key], "charges", true);
   number(data.progression?.base, "progression.base");
-  if (!Array.isArray(data.progression.bands)) fail("progression.bands");
+  if (!Array.isArray(data.progression.bands) || !data.progression.bands.length)
+    fail("progression.bands");
   for (const band of data.progression.bands)
     for (const key of ["fromLevel", "increment", "barrierExtra"])
       number(band[key], `progression.${key}`);
@@ -121,15 +122,66 @@ export function validateEditorial(data) {
   )
     throw new Error("Invalid wiki editorial source");
   const paths = new Set();
+  if (Object.values(data.labels).some((value) => typeof value !== "string"))
+    throw new Error("Invalid wiki label");
+  for (const [id, title] of data.categories)
+    if (
+      ![
+        "items",
+        "crafts",
+        "buildings",
+        "weapons",
+        "evolutions",
+        "enemies",
+      ].includes(id) ||
+      typeof title !== "string"
+    )
+      throw new Error("Invalid wiki category");
   for (const article of data.articles) {
     if (
       !/^wiki\/(?:[a-z0-9-]+\/)+$/.test(article.path) ||
       paths.has(article.path) ||
+      (typeof article.title !== "string" &&
+        typeof article.titleSource !== "string") ||
+      typeof article.description !== "string" ||
       !["guide", "world"].includes(article.category) ||
       !Array.isArray(article.blocks)
     )
       throw new Error("Invalid wiki editorial article");
     paths.add(article.path);
+    for (const block of article.blocks) {
+      if (
+        ![
+          "heading",
+          "paragraph",
+          "links",
+          "image",
+          "controls",
+          "charges",
+          "dungeonObjective",
+          "progression",
+          "timeline",
+          "worldSection",
+        ].includes(block.type)
+      )
+        throw new Error("Invalid editorial block");
+      if (
+        ["heading", "paragraph"].includes(block.type) &&
+        typeof block.text !== "string"
+      )
+        throw new Error("Invalid editorial text");
+      if (
+        block.type === "links" &&
+        (!Array.isArray(block.paths) ||
+          block.paths.some((path) => typeof path !== "string"))
+      )
+        throw new Error("Invalid editorial relations");
+      if (
+        block.type === "worldSection" &&
+        (typeof block.doc !== "string" || typeof block.section !== "string")
+      )
+        throw new Error("Invalid world selector");
+    }
   }
   return data;
 }
@@ -139,6 +191,7 @@ export function validateCharacters(data) {
   const ids = new Set();
   for (const character of data) {
     if (
+      typeof character.id !== "string" ||
       !/^[a-z0-9-]+$/.test(character.id) ||
       ids.has(character.id) ||
       typeof character.name !== "string" ||

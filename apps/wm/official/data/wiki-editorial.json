@@ -211,7 +211,7 @@
     {
       "path": "wiki/world/undo/",
       "category": "world",
-      "title": "천체",
+      "titleSource": "world/celestial-bodies",
       "description": "세계의 하늘.",
       "blocks": [
         {

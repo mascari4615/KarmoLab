@@ -105,8 +105,7 @@
     })
     .catch(() => {
       status.textContent =
-        form.dataset.searchError ||
-        "Search is unavailable. Browse the categories below.";
+        form.dataset.searchError;
       browse.hidden = false;
     });
 })();

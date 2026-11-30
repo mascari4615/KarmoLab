@@ -11,10 +11,14 @@ if (!repository || !tag || tag.startsWith("-"))
     "Usage: node sync-gameplay.mjs <public-game-checkout> <ref> [expectedCommit]",
   );
 const git = (...args) =>
-  execFileSync("git", ["-C", repository, '-c', 'core.quotepath=false', ...args], {
-    encoding: "utf8",
-    maxBuffer: 16 * 1024 * 1024,
-  });
+  execFileSync(
+    "git",
+    ["-C", repository, "-c", "core.quotepath=false", ...args],
+    {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    },
+  );
 const commit = git(
   "rev-parse",
   "--verify",

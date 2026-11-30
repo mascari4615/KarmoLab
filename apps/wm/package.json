@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:official": "node official/build.mjs",
-    "test:official": "node --test official/test-portal.mjs",
+    "build:official": "node official/refresh.mjs",
+    "build:official:cached": "node official/build.mjs",
+    "test:official": "node --test official/*.test.mjs official/test-portal.mjs",
     "dev": "vite --host 127.0.0.1 --port 8874 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",

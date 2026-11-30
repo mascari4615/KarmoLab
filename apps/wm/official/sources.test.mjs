@@ -4,9 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { syncCharacters } from './sync-characters.mjs';
-import { pathToFileURL } from 'node:url';
 
 const official = fileURLToPath(new URL('.', import.meta.url));
 const read = path => JSON.parse(readFileSync(path, 'utf8'));

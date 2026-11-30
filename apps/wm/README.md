@@ -28,16 +28,7 @@ npm run build
 
 메인 브랜치의 사이트 변경과 서명된 WM 릴리스 또는 memo 편집 이벤트로 `Deploy WM official site`를 실행한다. 15분 일정이 누락된 신호를 다시 확인한다. 소스가 동일하면 배포를 생략하고 추출이나 검증 실패 시 직전 성공본이 계속 제공된다. 운영 자료가 가리키는 빌드는 `/official/source-state.json`에서 확인한다.
 
-로컬 재현은 `apps/wm`에서 아래 순서로 실행한다. `KARMODDRINE_MEMO_PATH`는 memo 작업 사본의 절대경로이며 공개 범위 검사용 `PORTAL_FORBIDDEN_LIST`는 해당 폴더의 `dotfiles/git-hooks/private-names.txt`다.
-
-```sh
-node ../karmolab/scripts/build-worldbook.mjs
-node official/sync-characters.mjs ../karmolab/data/worldbook.json
-node official/sync-releases.mjs --github-output
-node official/sync-gameplay.mjs <게임-저장소> <출력된-tag> <출력된-commit>
-node official/build.mjs
-node --test official/*.test.mjs official/test-portal.mjs
-```
+로컬에서 `npm run build:official`을 실행하면 정본을 갱신하고 게임 자료를 다시 추출해 빌드한다. 작업공간 밖에서는 `KARMODDRINE_MEMO_PATH`에 memo, `PORTAL_GAME_CHECKOUT`에 게임 저장소 절대 경로를 지정한다. 그 뒤 `npm run test:official`로 검사한다. 네트워크 없이 마지막으로 받은 자료를 재현하는 명령은 `npm run build:official:cached`다.
 
 ## 지도 편집과 저장
 

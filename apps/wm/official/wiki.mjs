@@ -101,10 +101,17 @@ export function buildWikiData(input = {}) {
       },
     ]),
   );
+  const articleTitle = (article) =>
+    article.titleSource
+      ? (worldbook.docs.find(
+          (doc) =>
+            doc.id === article.titleSource && doc.visibility === "public",
+        )?.title ?? label("world"))
+      : factText(article.title);
   for (const a of editorial.articles)
     catalog.set(a.path, {
       ...a,
-      title: factText(a.title),
+      title: articleTitle(a),
       description: factText(a.description),
     });
   for (const c of characters)
@@ -254,14 +261,21 @@ export function buildWikiData(input = {}) {
     throw new Error(`Unsupported wiki block: ${b.type}`);
   }
   for (const a of editorial.articles) {
-    const rendered=a.blocks.map(renderBlock);
+    const rendered = a.blocks.map(renderBlock);
     const body = rendered.join("");
-    const hasPublicSource=a.blocks.some((block,index)=>block.type==='worldSection'&&rendered[index]);
-    if (a.category === "world" && (!body||(a.blocks.some(block=>block.type==='worldSection')&&!hasPublicSource))) {
+    const hasPublicSource = a.blocks.some(
+      (block, index) => block.type === "worldSection" && rendered[index],
+    );
+    if (
+      a.category === "world" &&
+      (!body ||
+        (a.blocks.some((block) => block.type === "worldSection") &&
+          !hasPublicSource))
+    ) {
       catalog.delete(a.path);
       continue;
     }
-    add(a.path, factText(a.title), factText(a.description), body, a.category);
+    add(a.path, articleTitle(a), factText(a.description), body, a.category);
   }
   for (const c of characters)
     add(
