@@ -230,12 +230,15 @@ function resetClock(epoch: number): string {
 }
 
 /** 리셋 표기 = 남은 시간 + 실제 시각. 7일 뒤만으로는 언제 풀리는지 안 잡힌다. */
-function resetHtml(epoch: number, stale = false): string {
+function resetHtml(epoch: number, stale = false, compact = false): string {
   const date = new Date(epoch * 1000);
   if (!Number.isFinite(date.getTime())) return '';
   const full = date.toLocaleString();
   if (stale && epoch <= nowSecs()) {
     return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">기록상 초기화 ${esc(resetClock(epoch))}</time>`;
+  }
+  if (compact) {
+    return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">${esc(epoch <= nowSecs() ? until(epoch) : resetClock(epoch))}${epoch > nowSecs() ? ' 초기화' : ''}</time>`;
   }
   const text = t(
     'my-ai.time.reset_at',
@@ -298,20 +301,45 @@ function countHtml(c: QuotaCount): string {
     </div>`;
 }
 
-function quotaWindowsHtml(windows: QuotaWindow[], stale: boolean, groupAntigravity: boolean): string {
-  if (!groupAntigravity) return windows.map((window) => gaugeHtml(window, stale)).join('');
+function summaryMetricHtml(window: QuotaWindow, stale: boolean, label: string, comparison = false): string {
+  const reset = window.resets_at ? resetHtml(window.resets_at, stale, true) : '';
+  if (window.used_percent === null || !Number.isFinite(window.used_percent)) {
+    return `<div class="myai-summary-metric"><span>${esc(label)}</span><strong>수치 없음</strong>${reset}</div>`;
+  }
+  const used = Math.round(Math.max(0, Math.min(100, window.used_percent)) * 10) / 10;
+  const value = meterMode === 'used' ? used : Math.round((100 - used) * 10) / 10;
+  const tone = gaugeTone(used);
+  const meaning = meterMode === 'used' ? `${value}% 사용` : `${value}% 남음`;
+  const track = comparison
+    ? `<span class="myai-bar myai-comparison" aria-hidden="true"><span class="myai-bar-fill myai-bar-fill--${tone}" style="width:${value}%"></span></span>`
+    : '';
+  return `<div class="myai-summary-metric myai-summary-metric--${tone}"><span>${esc(label)}</span><strong aria-label="${meaning}">${value}<span>%</span></strong>${reset}${track}</div>`;
+}
+
+function quotaWindowsHtml(windows: QuotaWindow[], stale: boolean, dashMode: boolean, antigravity: boolean): string {
+  if (!windows.length) return '';
+  if (!dashMode) return windows.map((window) => gaugeHtml(window, stale)).join('');
+  if (!antigravity) {
+    return `<div class="myai-summary">${windows.map((window) => summaryMetricHtml(window, stale, windowLabel(window.key))).join('')}</div>`;
+  }
   const groups = [
     { prefix: 'antigravity_gemini_', label: 'Gemini 모델군' },
     { prefix: 'antigravity_claude_gpt_', label: 'Claude/GPT 모델군' },
   ];
+  const compareFiveHour = groups.every(({ prefix }) => windows.some((window) =>
+    window.key === prefix + 'five_hour' && Number.isFinite(window.used_percent)));
   const modelGroups = groups.map(({ prefix, label }) => {
     const members = windows.filter((window) => window.key.startsWith(prefix));
     if (!members.length) return '';
-    return `<section class="myai-model-group"><h4>${label}</h4>${members.map((window) => gaugeHtml(window, stale, windowLabel(window.key.slice(prefix.length)))).join('')}</section>`;
+    const metrics = members.map((window) => {
+      const period = window.key.slice(prefix.length);
+      return summaryMetricHtml(window, stale, windowLabel(period), compareFiveHour && period === 'five_hour');
+    }).join('');
+    return `<section class="myai-model-group"><h4>${label}</h4><div class="myai-summary">${metrics}</div></section>`;
   }).join('');
   const other = windows.filter((window) => !groups.some(({ prefix }) => window.key.startsWith(prefix)));
   return (modelGroups ? `<div class="myai-model-groups">${modelGroups}</div>` : '')
-    + other.map((window) => gaugeHtml(window, stale)).join('');
+    + (other.length ? `<div class="myai-summary">${other.map((window) => summaryMetricHtml(window, stale, windowLabel(window.key))).join('')}</div>` : '');
 }
 
 function cardBodyHtml(data: VendorQuota, excludeLoginNote = false, dashMode = false, antigravity = false): string {
@@ -328,7 +356,7 @@ function cardBodyHtml(data: VendorQuota, excludeLoginNote = false, dashMode = fa
       notes.push(`<p class="myai-note">${esc(noteText(note))}</p>`);
     }
   }
-  const windows = quotaWindowsHtml(data.windows, !data.live, dashMode && antigravity);
+  const windows = quotaWindowsHtml(data.windows, !data.live, dashMode, antigravity);
   if (!dashMode) parts.push(...notes);
   if (windows) parts.push(windows);
   parts.push(...data.counts.map(countHtml));
@@ -489,14 +517,14 @@ export function buildQuota(
     .myai-wrap--dash .myai-chip--plan { padding-inline-end: 8px; border-inline-end: 1px solid var(--border); }
     .myai-wrap--dash .myai-card-body { flex: 1; gap: 0; padding: 0 16px; }
     .myai-wrap--dash .myai-card-body--stale { opacity: 1; }
-    .myai-wrap--dash .myai-gauge { padding-block: 12px; gap: 7px; }
-    .myai-wrap--dash .myai-gauge + .myai-gauge { border-top: 1px solid var(--border); }
-    .myai-wrap--dash .myai-left { font-size: var(--font-size-lg); white-space: nowrap; }
-    .myai-wrap--dash .myai-gauge--danger .myai-left { color: var(--error); }
-    .myai-wrap--dash .myai-bar { height: 5px; border-radius: 0; }
-    .myai-wrap--dash .myai-bar-fill { border-radius: 0; transition: none; }
-    .myai-wrap--dash .myai-gauge-foot { flex-wrap: wrap; color: var(--text-secondary); }
-    .myai-wrap--dash .myai-reset { color: var(--text-secondary); white-space: normal; }
+    .myai-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 12px 20px; padding-block: 16px; }
+    .myai-summary-metric { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); font-size: var(--font-size-xs); }
+    .myai-summary-metric > strong { color: var(--text-primary); font-size: var(--font-size-display-md); line-height: 1.12; font-variant-numeric: tabular-nums; }
+    .myai-summary-metric > strong > span { font-size: var(--font-size-md); margin-inline-start: 2px; }
+    .myai-summary-metric--danger > strong { color: var(--error); }
+    .myai-summary-metric .myai-reset { color: var(--text-secondary); white-space: normal; line-height: 1.4; }
+    .myai-comparison { height: 4px; border-radius: 0; margin-block-start: 2px; }
+    .myai-comparison .myai-bar-fill { border-radius: 0; transition: none; }
     .myai-wrap--dash .myai-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--border); margin-block-start: auto; }
     .myai-wrap--dash .myai-note { color: var(--text-secondary); }
     .myai-wrap--dash .myai-note > p { margin: 5px 0 0; }
@@ -507,10 +535,11 @@ export function buildQuota(
     .myai-wrap--dash .myai-count { padding-block: 10px; }
     .myai-model-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
     .myai-model-group { min-width: 0; }
-    .myai-model-group h4 { margin: 0; padding-block-start: 12px; font-size: var(--font-size-sm); color: var(--text-secondary); }
+    .myai-model-group h4 { margin: 0; padding-block-start: 16px; font-size: var(--font-size-sm); color: var(--text-primary); }
     @container quota (max-width: 620px) {
       .myai-wrap--dash .myai-cards, .myai-model-groups { grid-template-columns: minmax(0, 1fr); }
       .myai-model-group + .myai-model-group { border-top: 1px solid var(--border); }
+      .myai-comparison { display: none; }
     }
     @media (prefers-reduced-motion: reduce) { .myai-bar-fill { transition: none; } }
     `
