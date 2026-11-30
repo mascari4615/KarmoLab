@@ -1,4 +1,4 @@
-importScripts("schedule.js", "userlists.js", "block-store.js", "gemini-music.js", "gemini-video.js");
+importScripts("schedule.js", "userlists.js", "block-store.js", "gemini-music.js", "gemini-video.js", "gemini-research.js", "google-flow.js");
 
 /**
  * MV3 service worker. 배지, 알림, 메시지 중계 등은 여기에 추가.
@@ -526,7 +526,7 @@ async function jobTick() {
  * 워커가 30초 무활동 종료에 걸리지 않게 함. 한 바퀴는 `QUEUE_TICK_MS` 까지, 다음 알람이 이어받음. 수신기가 없으면 한 번 묻고 끝
  */
 const QUEUE_BASE = "http://127.0.0.1:17378";
-const QUEUE_TYPES = ["ext.version", "page.text", "dash.inspect", "collect.progress", "collect.status", "pinterest.last", "gcp.last", "gcp.read", "youtube.list", "youtube.remove", "x.bookmarks", "x.bookmarksRemove", "x.preview", "gemini.music", "gemini.video", "gemini.resumeMusic", "gemini.resumeVideo"];
+const QUEUE_TYPES = ["ext.version", "page.text", "dash.inspect", "collect.progress", "collect.status", "pinterest.last", "gcp.last", "gcp.read", "youtube.list", "youtube.remove", "x.bookmarks", "x.bookmarksRemove", "x.preview", "gemini.music", "gemini.video", "gemini.resumeMusic", "gemini.resumeVideo", "gemini.research.start", "gemini.research.read", "flow.video", "flow.music"];
 
 async function xPreview(handle, id) {
   if (typeof handle !== "string" || !/^\w{1,15}$/.test(handle) || typeof id !== "string" || !/^\d{1,20}$/.test(id)) {
@@ -614,6 +614,10 @@ async function runQueueJob(job) {
       result = { ok: false, error: "큐로 못 부르는 종류 " + job.kind + " " + (msg.type || "") };
     } else if (msg.type === "x.preview") {
       result = await xPreview(msg.handle, msg.id);
+    } else if (msg.type === 'flow.video' || msg.type === 'flow.music') {
+      result = await runFlowMedia(msg);
+    } else if (msg.type === 'gemini.research.start' || msg.type === 'gemini.research.read') {
+      result = await runGeminiResearch(msg);
     } else if (msg.type === 'gemini.resumeMusic' || msg.type === 'gemini.resumeVideo') {
       if (!Number.isSafeInteger(msg.tabId)) throw new Error('Gemini 작업 탭 확인 필요');
       const tab = await chrome.tabs.get(msg.tabId);

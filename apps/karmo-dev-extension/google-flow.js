@@ -1,0 +1,195 @@
+/* Google Flow 구독 생성 작업. 표시된 화면과 브라우저 다운로드만 사용 */
+const FLOW_MUSIC_ROOT = 'https://www.flowmusic.app';
+
+function flowProject(value) {
+  return typeof value === 'string' && /^https:\/\/flow\.google\.com\/project\/[A-Za-z0-9_-]{8,96}$/.test(value);
+}
+
+function flowMediaPage(action, kind, prompt, previous = []) {
+  const flow = kind === 'video';
+  if (flow ? location.origin !== 'https://flow.google.com' : !['https://www.flowmusic.app','https://flowmusic.app'].includes(location.origin)) {
+    return {error:'Flow 계정 로그인 확인 필요'};
+  }
+  const visible = e => !!e.getClientRects().length && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+  const buttons = () => [...document.querySelectorAll('button,[role=tab],[role=radio],[role=checkbox],[role=menuitem],[role=menuitemradio],[role=option]')].filter(visible);
+  const labels = e => [
+    e.getAttribute('aria-label'), e.getAttribute('title'), e.innerText,
+    ...[...e.querySelectorAll('span')].filter(n=>!n.children.length).map(n=>n.innerText),
+  ].filter(Boolean).map(s=>s.trim());
+  const find = (pattern, list = buttons()) => list.filter(e=>labels(e).some(s=>pattern.test(s)));
+  const click = (list) => {
+    if (list.length !== 1) return {};
+    list[0].click();
+    return {ok:true};
+  };
+  if (!flow && find(/^(?:로그인|Sign in|Log in|Google로 계속하기|Continue with Google)$/i).length) {
+    return {error:'Flow Music에 Google AI Pro 계정으로 먼저 로그인하세요'};
+  }
+  if (!flow && find(/^(?:Agree|동의)$/i).length) return {error:'Flow Music 첫 이용 동의를 브라우저에서 완료하세요'};
+  if (action === 'settings') {
+    const agent = find(/^(?:Flow 에이전트|Flow Agent)$/i);
+    if (agent.length === 1 && (agent[0].checked || agent[0].getAttribute('aria-checked') === 'true')) {
+      agent[0].click();
+      return {};
+    }
+    return click(find(/^(?:설정 트리거|Generation settings|Settings trigger)$/i));
+  }
+  if (action === 'lowResolution') return click(find(/^360p(?:\s|$)/i));
+  if (action === 'verifiedComposer') {
+    const controls = find(/^(?:설정 트리거|Generation settings|Settings trigger)$/i);
+    return controls.length === 1 && /(?:동영상|Video)/i.test(controls[0].innerText) &&
+      /(?:^|\s)x1(?:$|\s)/i.test(controls[0].innerText) ? {ok:true} : {};
+  }
+  const radios = () => buttons().filter(e=>e.getAttribute('role') === 'radio');
+  if (action === 'video') return click(find(/^(?:동영상|영상|Video|videocam\s+(?:동영상|Video))$/i, radios()));
+  if (action === 'one') {
+    const one = find(/^(?:x1|1x|1개|1 output|1)$/i,radios());
+    if (one.length !== 1) return {};
+    const selected = ['aria-checked','aria-selected','aria-pressed'].some(a=>one[0].getAttribute(a)==='true') ||
+      ['on','active','checked'].includes(one[0].getAttribute('data-state'));
+    if (!selected) one[0].click();
+    return {ok:true, selected};
+  }
+  if (action === 'closeSettings') {
+    if (!find(/^(?:동영상|Video)$/i,radios()).length) return {ok:true};
+    return click(find(/^(?:설정 트리거|Generation settings|Settings trigger)$/i));
+  }
+  const media = () => flow
+    ? [...document.querySelectorAll('flow-video-tile')].map(element => ({
+        element, href: element.querySelector('img')?.src || '',
+      })).filter(row=>row.href)
+    : [...document.querySelectorAll('audio')].map(element => ({
+        element, href:element.currentSrc || element.getAttribute('src') || element.querySelector('source[src]')?.src || '',
+      })).filter(row=>row.href);
+  if (action === 'snapshot') return {ok:true,existing:[...new Set(media().map(r=>r.href))]};
+  if (action === 'fill') {
+    const selectors = flow
+      ? '[contenteditable=true][role=textbox], [contenteditable=true][data-slate-editor], [contenteditable=true][aria-label="무엇을 만들고 싶으신가요?"], textarea[placeholder]'
+      : 'textarea[aria-label="Chat message"], textarea[placeholder], [contenteditable=true][role=textbox]';
+    const inputs = [...new Set(document.querySelectorAll(selectors))].filter(visible);
+    if (inputs.length !== 1) return {};
+    const el = inputs[0];
+    if ((el.value || el.innerText || '').trim()) return {error:'제공자 입력에 기존 내용이 있음'};
+    el.focus();
+    document.execCommand('insertText', false, prompt);
+    el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:prompt}));
+    return (el.value || el.innerText || '').trim() === prompt.trim() ? {ok:true} : {error:'생성 설명을 입력하지 못함'};
+  }
+  if (action === 'send') return click(find(flow ? /^(?:생성 시작|Start generation|Generate)$/i : /^(?:Send message|메시지 보내기)$/i));
+  if (action === 'asset') {
+    const candidates=media().filter(r=>!previous.includes(r.href));
+    const unique=[...new Map(candidates.map(r=>[r.href,r])).values()];
+    if (unique.length !== 1) return {};
+    const mediaUrl=unique[0].href;
+    if (flow) {
+      const overflow = unique[0].element.querySelector('button[aria-label="옵션 더보기"], button[aria-label="More options"]');
+      if (!overflow || overflow.disabled) return {};
+      overflow.click();
+      return {ok:true,mediaUrl,menu:true};
+    }
+    let item=unique[0].element;
+    for (let i=0;item&&i<8;i++,item=item.parentElement) {
+      const scope=buttons().filter(e=>item.contains(e));
+      const download=find(/^(?:다운로드|Download|Download track|트랙 다운로드)$/i,scope);
+      if (download.length===1){
+        download[0].click();
+        return {ok:true,mediaUrl};
+      }
+      const options=find(/^(?:더보기|옵션 더보기|More options|More actions|Track options)$/i,scope);
+      if (options.length===1){
+        options[0].click();
+        return {ok:true,mediaUrl,menu:true};
+      }
+    }
+    return {};
+  }
+  if (action === 'download') return click(find(/^(?:다운로드|Download|Download track|MP3|동영상 다운로드)$/i));
+  if (action === 'original') return click(find(/^(?:(?:360p|720p|1080p|4K)\s+)?(?:원본 크기|Original size|Original)$/i));
+  return {error:'지원하지 않는 Flow 작업'};
+}
+
+async function runFlowMedia(msg) {
+  const kind = msg.type === 'flow.video' ? 'video' : 'music';
+  const flow = kind === 'video';
+  if (flow && !flowProject(msg.project)) throw new Error('Flow 프로젝트 주소를 확인하세요');
+  const prompt = typeof msg.prompt === 'string' ? msg.prompt.trim() : '';
+  if (!prompt || prompt.length > (flow ? 4000 : 12000)) throw new Error('생성할 내용을 확인하세요');
+  const win = await chrome.windows.create({url:flow ? msg.project : FLOW_MUSIC_ROOT + '/session?t=true',focused:false});
+  const tab = win.tabs?.[0];
+  if (!tab?.id) throw new Error('Flow 작업 창 열기 실패');
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const run = async (action, previous) => {
+    const current = (await chrome.tabs.get(tab.id)).url || '';
+    if (flow && current !== msg.project) throw new Error('요청한 Flow 프로젝트를 열지 못함');
+    if ((await chrome.windows.get(win.id)).focused) throw new Error('Flow 작업 창을 사용 중이어서 중단함');
+    const [reply] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:flowMediaPage,args:[action,kind,prompt,previous||[]]});
+    const value = reply?.result || {};
+    if (value.error) throw new Error(value.error);
+    return value;
+  };
+  const wait = async (action, timeout, previous) => {
+    const until=Date.now()+timeout;
+    do {
+      const result=await run(action,previous);
+      if(result.ok) return result;
+      await sleep(500);
+    } while(Date.now()<until);
+    throw new Error('Flow 화면에서 ' + action + ' 단계 확인 실패');
+  };
+  let submitted=false;
+  let saved=false;
+  const downloads = new Set();
+  let downloadUntil = 0;
+  const onCreated = item => {
+    if (Date.now() < downloadUntil) downloads.add(item.id);
+  };
+  try {
+    await waitLoaded(tab.id);
+    if (flow) {
+      await wait('settings',14000);
+      await wait('video',11000);
+      await wait('one',8000);
+      if (!(await wait('one',5000)).selected) throw new Error('Flow 영상 1개 설정이 확인되지 않음');
+      await wait('lowResolution',5000);
+      await wait('closeSettings',4000);
+      await wait('verifiedComposer',4000);
+    }
+    const {existing} = await wait('snapshot',5000);
+    await wait('fill',18000);
+    await wait('send',9000);
+    submitted=true;
+    if (!flow) {
+      downloadUntil = Number.POSITIVE_INFINITY;
+      chrome.downloads.onCreated.addListener(onCreated);
+    }
+    const asset=await wait('asset',330000,existing);
+    if (asset.menu) await wait('download',9000);
+    if (flow) {
+      downloadUntil = Date.now() + 22000;
+      chrome.downloads.onCreated.addListener(onCreated);
+      await wait('original',9000);
+    }
+    const page=(await chrome.tabs.get(tab.id)).url || '';
+    const suffix=flow ? /\.mp4$/i : /\.mp3$/i;
+    const until=Date.now()+65000;
+    while(Date.now()<until){
+      const eligible=[];
+      for(const id of downloads){
+        const [item]=await chrome.downloads.search({id});
+        if(!item||item.byExtensionId) continue;
+        const urlMatch=item.url===asset.mediaUrl||item.finalUrl===asset.mediaUrl;
+        const sameProject = item.referrer === page;
+        if ((urlMatch || sameProject) && suffix.test(item.filename || '')) eligible.push(item);
+      }
+      if(eligible.length>1) throw new Error('Flow 다운로드 결과를 하나로 대조할 수 없음');
+      if(eligible[0]?.state==='interrupted') throw new Error('Flow 다운로드 중단');
+      if(eligible[0]?.state==='complete') { saved=true; return {ok:true,url:page,filename:eligible[0].filename}; }
+      await sleep(500);
+    }
+    throw new Error('Flow 다운로드를 제출한 작업과 대조하지 못함');
+  } finally {
+    chrome.downloads.onCreated.removeListener(onCreated);
+    if (!submitted || saved) await chrome.windows.remove(win.id).catch(()=>{});
+  }
+}
+
