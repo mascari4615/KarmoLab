@@ -138,6 +138,16 @@ try {
   await nextRead;
   assert.match(await page.locator('[data-error]').textContent(), /다시 전송/);
   assert.equal(await page.locator('[data-prompt]').inputValue(), '작업자 혼잡 시험');
+  windowed.state = 'running';
+  windowed.activity = 'tool';
+  windowed.activityAt = new Date(Date.now() - 125000).toISOString();
+  await page.locator('[data-refresh]').click();
+  await page.waitForFunction(() => document.querySelector('[data-state]').textContent.includes('2분간 새 활동 없음'));
+  windowed.activity = 'responding';
+  windowed.activityAt = new Date().toISOString();
+  await page.locator('[data-refresh]').click();
+  await page.waitForFunction(() => document.querySelector('[data-state]').textContent.includes('답변 작성 중'));
+  assert.doesNotMatch(await page.locator('[data-state]').textContent(), /새 활동 없음/);
   await page.evaluate(() => window.cleanup.forEach(fn => fn()));
   assert.deepEqual(errors, []);
   console.log('PASS mobile sessions: optimistic receipt, id-only acknowledgement, draft recovery, switch, approval, stop, safe official link, truncated history, 320/390/1280px actions and disposal');

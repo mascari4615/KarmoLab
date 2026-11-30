@@ -187,10 +187,14 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     let state = saved.selected && !session ? detailLoading ? '이전 대화 확인 중' : '대화를 불러오지 못했습니다.' : '요청을 보내면 MOIS에서 작업을 시작합니다.';
     if (session) {
       const eventAt = session.activityAt || session.turnStartedAt || session.updatedAt;
-      const stale = Date.now() - Date.parse(eventAt) > 90000;
+      const quietFor = Date.now() - Date.parse(eventAt);
+      const awaitingSignal = active && session.state !== 'approval' && quietFor >= 90000;
       const work = session.state === 'approval' ? '승인이 필요합니다' : active ? activityLabels[session.activity || ''] || labels[session.state] : labels[session.state] || session.state;
       state = `${session.project} | ${!connected && networkError ? '연결 끊김, 마지막 상태: ' : ''}${work}`;
-      if (active && stale && connected) state += ' | 최근 진행 확인 필요';
+      if (awaitingSignal && connected) {
+        const minutes = Math.floor(quietFor / 60000);
+        state = `${session.project} | ${minutes}분간 새 활동 없음 | 마지막 신호: ${work}`;
+      }
       if (eventAt) state += ' | 마지막 작업 ' + shortDate(eventAt);
     }
     if (ownOptimistic?.phase === 'sending') state = '요청 전송 중, MOIS 접수 확인 중';
