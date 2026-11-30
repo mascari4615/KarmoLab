@@ -127,6 +127,8 @@ export interface DashPanelCtx<R extends DashRepoRead = DashRepoRead> {
    */
   root: HTMLElement;
   repo: R;
+  /** 같은 로그인에서 방을 다시 열 때만 메모리 캐시를 이어 쓴다. */
+  sessionCacheScope?: object;
   /** 링크 조립용 저장소 이름 셋. 옛 셸이 안 채웠을 수도 있어 쓰는 쪽에서 없음을 견딜 것 */
   repoInfo: DashRepoInfo;
   /** 머리말 오른쪽에 한 줄. 굽는 중, 언제 구운 것인가 같은 말. 지난 패널이 부르면 셸이 무시. */

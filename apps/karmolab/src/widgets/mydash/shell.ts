@@ -1474,6 +1474,7 @@ import { startPlannerSync } from '../planner/sync-store';
     /* ── 로그인 뒤 ── */
     async function showDashboard(cfg: Config): Promise<void> {
       stopPlannerSync?.();
+      const sessionScope = {};
       root.classList.remove('myd--gate');
       /* 뒤에서 받은 새 판이 다르면 보던 방을 다시 그림. 여러 파일이 연달아 와도 한 번만.
          ★ 그 파일을 **지금 방이 읽었을 때만.** 다른 방 파일로 다시 그리면 판정 초안, 거름, 스크롤이 사라짐.
@@ -1600,6 +1601,7 @@ import { startPlannerSync } from '../planner/sync-store';
         const ctx: DashPanelCtx<DashRepoWrite> = {
           root: mine,
           repo: roomRepo,
+          sessionCacheScope: sessionScope,
           /* 링크 조립용 이름 셋. 패널이 근거에서 원본 파일로 내려갈 때 씀 */
           repoInfo: { owner: cfg.owner, repo: cfg.repo, branch: cfg.branch || 'main' },
           status,
