@@ -11,6 +11,7 @@
  * 그림은 Canvas 2D 로 직접 그린다 (memo-atlas 와 같은 손. 새 의존성 없음).
  */
 import { dashRegistry, esc, hours, short, usd } from './kit';
+import { buildWorkSessions } from './work-sessions';
 import { buildQuota } from '../../lib/ai-quota';
 import { loadNamespace } from '../../lib/i18n';
 import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
@@ -153,7 +154,7 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
     el.textContent = [
       '.au{display:flex;flex-direction:column;gap:14px}',
       /* 탭 (사용량, 구독, 환경). 플래너 세로줄 단추와 같은 결: 켜진 것만 먹색 */
-      '.au-tabs{display:flex;gap:4px;margin-bottom:14px}',
+      '.au-tabs{display:flex;gap:4px;margin-bottom:14px;overflow-x:auto}',
       '.au-tab{min-height:36px;padding:0 16px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-secondary);font-weight:700;cursor:pointer}',
       '.au-tab[aria-selected="true"]{background:var(--text-primary);color:var(--bg-secondary);border-color:var(--text-primary)}',
       /* 폰이 기본. 두 칸이면 큰 숫자가 안 줄어든다. 넓어지면 넷. */
@@ -546,12 +547,14 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
 
   /* 탭 셋. 사용량 (rollups), 구독 (laptop-ops 카드), 환경 (하네스 표, data/ai-env).
      2026-09-26 사용자: 표는 Dash, KarmoLab 내 AI 는 목록에서 내림 */
-  type Tab = 'usage' | 'quota' | 'env';
+  type Tab = 'usage' | 'quota' | 'env' | 'sessions';
   const TAB_KEY = 'karmolab.dash.ai.tab';
   function savedTab(): Tab {
     try {
+      const linked = decodeURIComponent(location.hash).split('/')[1];
+      if (linked === 'usage' || linked === 'quota' || linked === 'env' || linked === 'sessions') return linked;
       const v = localStorage.getItem(TAB_KEY);
-      if (v === 'quota' || v === 'env') return v;
+      if (v === 'quota' || v === 'env' || v === 'sessions') return v;
       return 'usage';
     } catch {
       return 'usage';
@@ -678,7 +681,8 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
       '<button type="button" role="tab" class="au-tab" data-tab="usage">사용량</button>' +
       '<button type="button" role="tab" class="au-tab" data-tab="quota">구독</button>' +
       '<button type="button" role="tab" class="au-tab" data-tab="env">환경</button>' +
-      '</div><div class="au-pane" data-pane="usage"></div><div class="au-pane" data-pane="quota" hidden></div><div class="au-pane" data-pane="env" hidden></div>';
+      '<button type="button" role="tab" class="au-tab" data-tab="sessions">작업 세션</button>' +
+      '</div><div class="au-pane" data-pane="sessions" hidden></div><div class="au-pane" data-pane="usage"></div><div class="au-pane" data-pane="quota" hidden></div><div class="au-pane" data-pane="env" hidden></div>';
     ctx.root.innerHTML = '';
     ctx.root.appendChild(shell);
     const pane = (id: Tab): HTMLElement => shell.querySelector('[data-pane="' + id + '"]') as HTMLElement;
@@ -704,10 +708,13 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
       pane('usage').hidden = id !== 'usage';
       pane('quota').hidden = id !== 'quota';
       pane('env').hidden = id !== 'env';
+      pane('sessions').hidden = id !== 'sessions';
+      history.replaceState({}, '', location.pathname + '#ai/' + id);
       if (built.has(id)) return;
       built.add(id);
       try {
         if (id === 'usage') await renderUsage({ ...ctx, root: pane('usage') });
+        else if (id === 'sessions') buildWorkSessions({ ...ctx, root: pane('sessions') });
         else if (id === 'env') await renderEnv({ ...ctx, root: pane('env') });
         else {
           await loadNamespace('my-ai').catch(() => undefined);
