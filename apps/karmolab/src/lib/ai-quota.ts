@@ -319,7 +319,7 @@ function summaryMetricHtml(window: QuotaWindow, stale: boolean, label: string): 
 function dashWindowsHtml(windows: QuotaWindow[], stale: boolean, antigravity: boolean): string {
   if (!windows.length) return '';
   if (!antigravity) {
-    return `<div class="myai-summary">${windows.map((window) => summaryMetricHtml(window, stale, windowLabel(window.key))).join('')}</div>`;
+    return `<div class="myai-summary">${windows.map((window) => summaryMetricHtml(window, stale, window.key === 'current' ? '현재' : windowLabel(window.key))).join('')}</div>`;
   }
   const groups = [
     { prefix: 'antigravity_gemini_', label: 'Gemini' },
@@ -406,7 +406,7 @@ function renderDashRow(card: VendorCard): string {
   const details = time + (error ? `<p class="myai-note">${esc(error)}</p>` : '')
     + recovery + (quota ? quotaNotesHtml(quota, Boolean(card.error)).join('') : '');
   const label = esc(card.label);
-  return `<section class="myai-row">
+  return `<section class="myai-row${card.id === 'antigravity' ? ' myai-row--models' : ''}">
     <header class="myai-provider">${mark}<div><h3>${label}</h3>${plan}${status ? `<span class="myai-row-status">${status}</span>` : ''}</div></header>
     <div class="myai-row-values">${limits}${counts}${limits || counts || status ? '' : '<span class="myai-empty">수치 없음</span>'}</div>
     ${details ? `<details class="myai-row-details" data-vendor="${esc(card.id)}"><summary aria-label="${label} 수집 정보" title="${label} 수집 정보">⋯</summary><div>${details}</div></details>` : ''}
@@ -532,10 +532,10 @@ export function buildQuota(
     .myai-wrap--dash .myai-cards { display: block; }
     .myai-wrap--dash > .myai-cards > .myai-error { padding: 12px; }
     .myai-row {
-      display: grid; grid-template-columns: 150px minmax(0, 1fr) 36px; gap: 16px;
-      align-items: center; padding: 8px 12px; min-width: 0;
+      display: grid; grid-template-columns: 128px minmax(0, 1fr) 36px; gap: 10px;
+      align-items: center; padding: 6px 9px; min-width: 0; border-bottom: 1px solid var(--border);
     }
-    .myai-row + .myai-row { border-top: 1px solid var(--border); }
+    .myai-row:last-child { border-bottom: 0; }
     .myai-provider { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .myai-provider-icon { flex: 0 0 auto; object-fit: contain; }
     html[data-theme="dark"] .myai-provider-icon--mono { filter: invert(1); }
@@ -574,15 +574,28 @@ export function buildQuota(
     .myai-model-group { min-width: 0; }
     .myai-model-group + .myai-model-group { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
     .myai-model-group h4 { margin: 0 0 4px; font-size: var(--font-size-2xs); color: var(--accent-ink, var(--text-secondary)); }
+    @container quota (min-width: 850px) {
+      .myai-wrap--dash .myai-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+      .myai-row:nth-child(even):not(.myai-row--models) { border-inline-start: 1px solid var(--border); }
+      .myai-row--models { grid-column: 1 / -1; }
+    }
     @container quota (max-width: 690px) {
-      .myai-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 3px 8px; padding-block: 3px 9px; }
-      .myai-provider { grid-column: 1; grid-row: 1; }
-      .myai-row-details { grid-column: 2; grid-row: 1; }
+      .myai-row { grid-template-columns: minmax(88px, 28%) minmax(0, 1fr) 44px; gap: 4px 6px; padding: 4px 4px 4px 8px; }
+      .myai-provider { grid-column: 1; grid-row: 1; gap: 5px; }
+      .myai-provider-icon { width: 20px; height: 20px; }
+      .myai-provider h3 { overflow-wrap: anywhere; }
+      .myai-row-plan { display: block; margin-inline-start: 0; }
+      .myai-row-details { grid-column: 3; grid-row: 1; }
       .myai-row-details summary { min-height: 44px; }
-      .myai-row-values { grid-column: 1 / -1; grid-row: 2; padding-inline-start: 32px; }
+      .myai-row-values { grid-column: 2; grid-row: 1; }
+      .myai-summary { gap: 4px 8px; }
+      .myai-summary-metric { column-gap: 4px; }
+      .myai-row--models .myai-provider { grid-column: 1 / 3; }
+      .myai-row--models .myai-row-values { grid-column: 1 / -1; grid-row: 2; padding-bottom: 5px; }
       .myai-model-group .myai-summary-metric { grid-template-columns: minmax(0, 1fr); }
     }
     @container quota (max-width: 330px) {
+      .myai-row:not(.myai-row--models) .myai-summary-metric { grid-template-columns: minmax(0, 1fr); }
       .myai-model-groups { grid-template-columns: minmax(0, 1fr); }
       .myai-model-group + .myai-model-group { border-inline-start: 0; padding-inline-start: 0; }
     }
