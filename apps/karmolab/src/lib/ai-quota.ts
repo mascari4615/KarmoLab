@@ -304,41 +304,6 @@ function countHtml(c: QuotaCount): string {
     </div>`;
 }
 
-function summaryMetricHtml(window: QuotaWindow, stale: boolean, label: string): string {
-  const reset = window.resets_at ? resetHtml(window.resets_at, stale, true) : '';
-  if (window.used_percent === null || !Number.isFinite(window.used_percent)) {
-    return `<div class="myai-summary-metric"><span>${esc(label)}</span><strong class="myai-missing">수치 없음</strong>${reset}</div>`;
-  }
-  const used = Math.round(Math.max(0, Math.min(100, window.used_percent)) * 10) / 10;
-  const value = meterMode === 'used' ? used : Math.round((100 - used) * 10) / 10;
-  const tone = gaugeTone(used);
-  const meaning = meterMode === 'used' ? `${value}% 사용` : `${value}% 남음`;
-  return `<div class="myai-summary-metric myai-summary-metric--${tone}"><span>${esc(label)}</span><strong aria-label="${meaning}">${value}<span>%</span></strong>${reset}</div>`;
-}
-
-function dashWindowsHtml(windows: QuotaWindow[], stale: boolean, antigravity: boolean): string {
-  if (!windows.length) return '';
-  if (!antigravity) {
-    return `<div class="myai-summary">${windows.map((window) => summaryMetricHtml(window, stale, window.key === 'current' ? '현재' : windowLabel(window.key))).join('')}</div>`;
-  }
-  const groups = [
-    { prefix: 'antigravity_gemini_', label: 'Gemini' },
-    { prefix: 'antigravity_claude_gpt_', label: 'Claude / GPT' },
-  ];
-  const modelGroups = groups.map(({ prefix, label }) => {
-    const members = windows.filter((window) => window.key.startsWith(prefix));
-    if (!members.length) return '';
-    const metrics = members.map((window) => {
-      const period = window.key.slice(prefix.length);
-      return summaryMetricHtml(window, stale, windowLabel(period));
-    }).join('');
-    return `<section class="myai-model-group"><h4>${label}</h4><div class="myai-summary">${metrics}</div></section>`;
-  }).join('');
-  const other = windows.filter((window) => !groups.some(({ prefix }) => window.key.startsWith(prefix)));
-  return (modelGroups ? `<div class="myai-model-groups">${modelGroups}</div>` : '')
-    + (other.length ? `<div class="myai-summary">${other.map((window) => summaryMetricHtml(window, stale, windowLabel(window.key))).join('')}</div>` : '');
-}
-
 function quotaNotesHtml(data: VendorQuota, excludeLoginNote: boolean): string[] {
   const notes: string[] = [];
   for (const note of data.notes) {
@@ -384,19 +349,27 @@ const DASH_PROVIDER_ICONS: ReadonlyMap<string, string> = new Map([
   ['antigravity', 'antigravity-color'],
 ]);
 
-function renderDashRow(card: VendorCard): string {
+function dashBrandHtml(card: VendorCard): string {
+  const icon = DASH_PROVIDER_ICONS.get(card.id);
+  const mark = icon ? `<img class="myai-provider-icon${card.id === 'grok' ? ' myai-provider-icon--mono' : ''}" src="/apps/karmolab/img/widgets/mydash/quota/${icon}.svg" alt="" width="18" height="18">` : '';
+  return `<span class="myai-brand">${mark}<span>${esc(card.label)}</span></span>`;
+}
+
+function dashLimitHtml(card: VendorCard, window: QuotaWindow, context: string): string {
+  const reset = window.resets_at ? resetHtml(window.resets_at, !card.quota?.live, true) : '';
+  let amount = '<strong class="myai-limit-number myai-limit-number--unknown">수치 없음</strong>';
+  if (window.used_percent !== null && Number.isFinite(window.used_percent)) {
+    const used = Math.round(Math.max(0, Math.min(100, window.used_percent)) * 10) / 10;
+    const showingUse = meterMode === 'used';
+    const value = showingUse ? used : Math.round((100 - used) * 10) / 10;
+    amount = `<strong class="myai-limit-number myai-limit-number--${gaugeTone(used)}">${value}<small>%</small><span class="myai-visually-hidden"> ${showingUse ? '사용' : '남음'}</span></strong>`;
+  }
+  return `<li class="myai-limit"><span class="myai-limit-label">${dashBrandHtml(card)}${context ? `<span class="myai-limit-context">${esc(context)}</span>` : ''}</span>${amount}${reset}</li>`;
+}
+
+function dashCollectionHtml(card: VendorCard): string {
   const quota = card.quota;
   const observed = quota?.observed_at;
-  const manual = card.error === 'antigravity-manual-check';
-  const older = Boolean(quota && !quota.live && (!observed || nowSecs() - observed > 900));
-  const status = card.error
-    ? (manual ? '수동 확인' : quota ? '마지막 기록' : '조회 실패')
-    : older ? '지난 기록' : '';
-  const icon = DASH_PROVIDER_ICONS.get(card.id);
-  const mark = icon ? `<img class="myai-provider-icon${card.id === 'grok' ? ' myai-provider-icon--mono' : ''}" src="/apps/karmolab/img/widgets/mydash/quota/${icon}.svg" alt="" width="24" height="24">` : '';
-  const plan = quota?.plan ? `<span class="myai-row-plan">${esc(quota.plan)}</span>` : '';
-  const limits = quota ? dashWindowsHtml(quota.windows, !quota.live, card.id === 'antigravity') : '';
-  const counts = quota?.counts.map(countHtml).join('') ?? '';
   const time = observed ? `<p class="myai-note">관측 ${esc(ago(observed))}</p>` : '';
   const error = card.error === 'claude-login-and-web-unavailable' ? 'Claude CLI 로그인과 웹 사용량 확인이 필요합니다.'
     : card.error === 'claude-web-unavailable' ? 'Claude 웹 사용량 조회에 실패했습니다.'
@@ -405,12 +378,48 @@ function renderDashRow(card: VendorCard): string {
     ? '<p class="myai-note"><a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude 사용량</a> 로그인 확인 후 새로고침</p>' : '';
   const details = time + (error ? `<p class="myai-note">${esc(error)}</p>` : '')
     + recovery + (quota ? quotaNotesHtml(quota, Boolean(card.error)).join('') : '');
-  const label = esc(card.label);
-  return `<section class="myai-row${card.id === 'antigravity' ? ' myai-row--models' : ''}">
-    <header class="myai-provider">${mark}<div><h3>${label}</h3>${plan}${status ? `<span class="myai-row-status">${status}</span>` : ''}</div></header>
-    <div class="myai-row-values">${limits}${counts}${limits || counts || status ? '' : '<span class="myai-empty">수치 없음</span>'}</div>
-    ${details ? `<details class="myai-row-details" data-vendor="${esc(card.id)}"><summary aria-label="${label} 수집 정보" title="${label} 수집 정보">⋯</summary><div>${details}</div></details>` : ''}
-  </section>`;
+  const plan = quota?.plan ? `<span class="myai-collection-plan">${esc(quota.plan)}</span>` : '';
+  return details || plan ? `<section><h4>${esc(card.label)}${plan}</h4>${details}</section>` : '';
+}
+
+function renderDashOverview(cards: VendorCard[]): string {
+  if (!cards.length) return '';
+  const short: string[] = [];
+  const weekly: string[] = [];
+  const additional: string[] = [];
+  const outdated: string[] = [];
+  const unavailable: string[] = [];
+  for (const card of cards) {
+    const quota = card.quota;
+    if (!quota || (!quota.windows.length && !quota.counts.length)) {
+      unavailable.push(esc(card.label));
+      continue;
+    }
+    if (card.error || (!quota.live && (!quota.observed_at || nowSecs() - quota.observed_at > 900))) {
+      outdated.push(esc(card.label));
+    }
+    for (const window of quota.windows) {
+      const variant = card.id === 'antigravity' ? /^antigravity_(gemini|claude_gpt)_(.+)$/.exec(window.key) : null;
+      const period = variant?.[2] ?? window.key;
+      const isShort = period === 'five_hour';
+      const group = isShort ? short : period === 'seven_day' ? weekly : additional;
+      const submodel = variant ? (variant[1] === 'gemini' ? 'Gemini' : 'Claude / GPT') : '';
+      const label = isShort || period === 'seven_day' ? '' : period === 'current' ? '현재' : windowLabel(period);
+      group.push(dashLimitHtml(card, window, [submodel, label].filter(Boolean).join(' / ')));
+    }
+    for (const count of quota.counts) {
+      additional.push(`<li class="myai-count-limit">${dashBrandHtml(card)}${countHtml(count)}</li>`);
+    }
+  }
+  const band = (kind: string, label: string, items: string[]): string => items.length
+    ? `<section class="myai-period myai-period--${kind}"><h3>${label}</h3><ul>${items.join('')}</ul></section>`
+    : '';
+  const notices = [
+    outdated.length ? `<span>지난 기록 <strong>${outdated.join(', ')}</strong></span>` : '',
+    unavailable.length ? `<span>수치 없음 <strong>${unavailable.join(', ')}</strong></span>` : '',
+  ].join('');
+  return `<div class="myai-period-board">${band('short', '5시간', short)}${band('weekly', '7일', weekly)}${band('additional', '추가 한도', additional)}</div>
+    ${notices ? `<footer class="myai-overview-footer">${notices}</footer>` : ''}`;
 }
 
 function renderCard(card: VendorCard): string {
@@ -519,85 +528,68 @@ export function buildQuota(
     .myai-keyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .myai-keyrow[hidden] { display: none; }
     .myai-key { flex: 1 1 160px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
-    .myai-wrap--dash { container: quota / inline-size; gap: 0; border: 1px solid var(--border); background: var(--bg-secondary); }
-    .myai-wrap--dash .myai-top { border-bottom: 1px solid var(--border); padding: 6px 12px; }
+    .myai-wrap--dash { container: quota / inline-size; gap: 8px; }
+    .myai-wrap--dash .myai-top { min-height: 44px; }
     .myai-wrap--dash .myai-actions { margin-inline-start: auto; }
-    .myai-wrap--dash .myai-updated { flex: 1 1 128px; color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.5; }
-    .myai-wrap--dash .myai-updated:empty::before { content: "◷ 초기화"; }
-    .myai-wrap--dash .myai-modes { border-radius: 0; }
-    .myai-wrap--dash .myai-mode { min-height: 44px; padding-inline: 14px; font-size: var(--font-size-xs); }
-    .myai-wrap--dash .myai-refresh { min-width: 44px; min-height: 44px; border-radius: 0; font-size: var(--font-size-lg); }
+    .myai-wrap--dash .myai-updated { flex: 1 1 100px; color: var(--text-secondary); font-size: var(--font-size-2xs); }
+    .myai-wrap--dash .myai-updated:empty::before { content: "◷ 초기화 시각"; }
+    .myai-wrap--dash .myai-mode { min-height: 44px; padding-inline: 12px; font-size: var(--font-size-xs); }
+    .myai-wrap--dash .myai-refresh { min-width: 44px; min-height: 44px; font-size: var(--font-size-lg); }
     .myai-wrap--dash .myai-mode--on { color: var(--text-primary); background: var(--accent-subtle); box-shadow: inset 0 -2px var(--accent); }
     .myai-wrap--dash :is(.myai-mode, .myai-refresh, summary):focus-visible { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; }
     .myai-wrap--dash .myai-cards { display: block; }
-    .myai-wrap--dash > .myai-cards > .myai-error { padding: 12px; }
-    .myai-row {
-      display: grid; grid-template-columns: 128px minmax(0, 1fr) 36px; gap: 10px;
-      align-items: center; padding: 6px 9px; min-width: 0; border-bottom: 1px solid var(--border);
-    }
-    .myai-row:last-child { border-bottom: 0; }
-    .myai-provider { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .myai-period-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 14px; }
+    .myai-period { min-width: 0; background: var(--bg-secondary); border-top: 2px solid var(--accent); }
+    .myai-period--additional { grid-column: 1 / -1; border-top: 1px solid var(--border); }
+    .myai-period > h3 { margin: 0; padding: 6px 8px; color: var(--text-primary); font-size: var(--font-size-sm); border-bottom: 1px solid var(--border); }
+    .myai-period > ul { list-style: none; margin: 0; padding: 0; }
+    .myai-period--additional > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+    .myai-limit { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) max-content 88px; align-items: center; gap: 8px; padding: 4px 8px; min-height: 32px; }
+    .myai-limit + .myai-limit, .myai-count-limit + .myai-count-limit { border-top: 1px solid var(--border); }
+    .myai-period--additional .myai-limit { border-top: 0; }
+    .myai-limit-label, .myai-brand { display: flex; align-items: center; min-width: 0; gap: 5px; font-size: var(--font-size-xs); }
     .myai-provider-icon { flex: 0 0 auto; object-fit: contain; }
     html[data-theme="dark"] .myai-provider-icon--mono { filter: invert(1); }
-    .myai-provider h3 { display: inline; margin: 0; font-size: var(--font-size-sm); }
-    .myai-row-plan { margin-inline-start: 6px; color: var(--text-secondary); font-size: var(--font-size-2xs); text-transform: uppercase; }
-    .myai-row-status { display: block; color: var(--accent-ink, var(--text-secondary)); font-size: var(--font-size-2xs); margin-block-start: 3px; }
-    .myai-row-values { min-width: 0; }
-    .myai-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
-    .myai-summary-metric {
-      min-width: 0; display: grid; grid-template-columns: minmax(0, max-content) auto; align-items: baseline;
-      gap: 2px 7px; color: var(--text-secondary); font-size: var(--font-size-2xs);
+    .myai-limit-context { color: var(--text-secondary); font-size: var(--font-size-3xs); line-height: 1.15; white-space: nowrap; }
+    .myai-limit-number { grid-column: 2; color: var(--text-primary); font-size: var(--font-size-lg); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .myai-limit-number small { font-size: var(--font-size-2xs); margin-inline-start: 1px; }
+    .myai-limit-number--danger { color: var(--error); }
+    .myai-limit-number--unknown { font-size: var(--font-size-2xs); font-weight: normal; }
+    .myai-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .myai-limit .myai-reset { grid-column: 3; text-align: end; color: var(--text-secondary); white-space: nowrap; }
+    .myai-limit .myai-reset--past { text-decoration: line-through; }
+    .myai-count-limit { padding: 6px 8px; }
+    .myai-overview-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--text-secondary); font-size: var(--font-size-2xs); }
+    .myai-overview-footer > span { color: var(--accent-ink, var(--text-secondary)); }
+    .myai-collection { position: relative; }
+    .myai-collection summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; list-style: none; cursor: pointer; color: var(--text-secondary); font-size: var(--font-size-lg); }
+    .myai-collection summary:hover, .myai-collection[open] summary { color: var(--text-primary); background: var(--bg-hover); }
+    .myai-collection summary::-webkit-details-marker { display: none; }
+    .myai-collection > div {
+      position: absolute; z-index: 3; inset-inline-end: 0; width: min(540px, 95cqw); max-height: min(60vh, 400px);
+      box-sizing: border-box; overflow: auto; padding: 12px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px;
+      border: 1px solid var(--border); background: var(--dash-page, var(--bg-secondary)); box-shadow: var(--dash-shadow);
     }
-    .myai-summary-metric > strong { color: var(--text-primary); font-size: var(--font-size-lg); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .myai-summary-metric > span { overflow-wrap: anywhere; }
-    .myai-summary-metric > strong > span { font-size: var(--font-size-xs); margin-inline-start: 1px; }
-    .myai-summary-metric--danger > strong { color: var(--error); }
-    .myai-summary-metric > .myai-missing { font-size: inherit; font-weight: normal; white-space: normal; }
-    .myai-summary-metric .myai-reset { grid-column: 1 / -1; color: var(--text-secondary); white-space: normal; line-height: 1.35; }
-    .myai-summary-metric .myai-reset::before { content: "◷"; margin-inline-end: 4px; }
-    .myai-summary-metric .myai-reset--past { text-decoration: line-through; }
-    .myai-empty { color: var(--text-secondary); font-size: var(--font-size-xs); }
-    .myai-row-details { position: relative; grid-column: 3; }
-    .myai-row-details summary {
-      display: grid; place-items: center; list-style: none; cursor: pointer;
-      min-width: 36px; min-height: 36px; color: var(--text-secondary); font-size: var(--font-size-lg);
+    .myai-collection h4 { margin: 0 0 4px; color: var(--text-primary); }
+    .myai-collection-plan { margin-inline-start: 6px; color: var(--text-secondary); text-transform: uppercase; font-weight: normal; }
+    .myai-collection :is(.myai-note, .myai-wall) { color: var(--text-secondary); }
+    @container quota (min-width: 681px) {
+      .myai-period-board:has(.myai-period--short):has(.myai-period--weekly):has(.myai-period--additional) { grid-template-areas: "short weekly" "extra weekly"; }
+      .myai-period-board:has(.myai-period--weekly):has(.myai-period--additional) .myai-period--short { grid-area: short; }
+      .myai-period-board:has(.myai-period--short):has(.myai-period--additional) .myai-period--weekly { grid-area: weekly; }
+      .myai-period-board:has(.myai-period--short):has(.myai-period--weekly) .myai-period--additional { grid-area: extra; }
     }
-    .myai-row-details summary::-webkit-details-marker { display: none; }
-    .myai-row-details summary:hover, .myai-row-details[open] summary { background: var(--bg-hover); color: var(--text-primary); }
-    .myai-row-details > div {
-      position: absolute; z-index: 2; inset-inline-end: 0; width: min(324px, calc(100cqw - 24px));
-      display: grid; gap: 6px; padding: 10px; box-sizing: border-box;
-      background: var(--dash-page, var(--bg-secondary)); border: 1px solid var(--border-hover); box-shadow: var(--dash-shadow);
+    @container quota (max-width: 680px) {
+      .myai-period-board, .myai-period--additional > ul { grid-template-columns: minmax(0, 1fr); }
+      .myai-period--additional .myai-limit + .myai-limit { border-top: 1px solid var(--border); }
+      .myai-limit { grid-template-columns: minmax(0, 1fr) max-content 78px; }
     }
-    .myai-row-details :is(.myai-note, .myai-wall) { color: var(--text-primary); }
-    .myai-model-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .myai-model-group { min-width: 0; }
-    .myai-model-group + .myai-model-group { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
-    .myai-model-group h4 { margin: 0 0 4px; font-size: var(--font-size-2xs); color: var(--accent-ink, var(--text-secondary)); }
-    @container quota (min-width: 850px) {
-      .myai-wrap--dash .myai-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-      .myai-row:nth-child(even):not(.myai-row--models) { border-inline-start: 1px solid var(--border); }
-      .myai-row--models { grid-column: 1 / -1; }
-    }
-    @container quota (max-width: 690px) {
-      .myai-row { grid-template-columns: minmax(88px, 28%) minmax(0, 1fr) 44px; gap: 4px 6px; padding: 4px 4px 4px 8px; }
-      .myai-provider { grid-column: 1; grid-row: 1; gap: 5px; }
-      .myai-provider-icon { width: 20px; height: 20px; }
-      .myai-provider h3 { overflow-wrap: anywhere; }
-      .myai-row-plan { display: block; margin-inline-start: 0; }
-      .myai-row-details { grid-column: 3; grid-row: 1; }
-      .myai-row-details summary { min-height: 44px; }
-      .myai-row-values { grid-column: 2; grid-row: 1; }
-      .myai-summary { gap: 4px 8px; }
-      .myai-summary-metric { column-gap: 4px; }
-      .myai-row--models .myai-provider { grid-column: 1 / 3; }
-      .myai-row--models .myai-row-values { grid-column: 1 / -1; grid-row: 2; padding-bottom: 5px; }
-      .myai-model-group .myai-summary-metric { grid-template-columns: minmax(0, 1fr); }
-    }
-    @container quota (max-width: 330px) {
-      .myai-row:not(.myai-row--models) .myai-summary-metric { grid-template-columns: minmax(0, 1fr); }
-      .myai-model-groups { grid-template-columns: minmax(0, 1fr); }
-      .myai-model-group + .myai-model-group { border-inline-start: 0; padding-inline-start: 0; }
+    @container quota (max-width: 350px) {
+      .myai-limit { gap: 5px; grid-template-columns: minmax(0, 1fr) max-content 70px; padding-inline: 6px; }
+      .myai-limit-label, .myai-brand { gap: 4px; font-size: var(--font-size-2xs); }
+      .myai-provider-icon { width: 16px; height: 16px; }
+      .myai-limit .myai-reset { font-size: var(--font-size-3xs); }
     }
     @media (prefers-reduced-motion: reduce) { .myai-bar-fill { transition: none; } }
     `
@@ -641,6 +633,18 @@ export function buildQuota(
   refreshBtn.setAttribute('aria-label', '구독 사용량 새로고침');
   refreshBtn.title = '구독 사용량 새로고침';
   actions.append(modeGroup, refreshBtn);
+  const collection = dashToken ? document.createElement('details') : null;
+  const collectionContent = collection ? document.createElement('div') : null;
+  if (collection && collectionContent) {
+    collection.className = 'myai-collection';
+    collection.hidden = true;
+    const summary = document.createElement('summary');
+    summary.textContent = '⋯';
+    summary.setAttribute('aria-label', '수집 정보');
+    summary.title = '수집 정보';
+    collection.append(summary, collectionContent);
+    actions.appendChild(collection);
+  }
 
   const cards = document.createElement('div');
   cards.className = 'myai-cards';
@@ -784,14 +788,18 @@ export function buildQuota(
     syncModeButtons();
     if (fatal) {
       cards.innerHTML = `<p class="myai-error">${esc(errorText(fatal))}</p>`;
+      if (collection) collection.hidden = true;
       return;
     }
-    const openDetails = new Set(Array.from(cards.querySelectorAll<HTMLDetailsElement>('.myai-row-details[open]'), (el) => el.dataset.vendor));
-    const focusedDetails = document.activeElement?.closest<HTMLDetailsElement>('.myai-row-details')?.dataset.vendor;
-    cards.innerHTML = cards_data.map(dashToken ? renderDashRow : renderCard).join('');
-    for (const detail of cards.querySelectorAll<HTMLDetailsElement>('.myai-row-details')) {
-      detail.open = openDetails.has(detail.dataset.vendor);
-      if (detail.dataset.vendor === focusedDetails) detail.querySelector('summary')?.focus({ preventScroll: true });
+    if (dashToken) {
+      cards.innerHTML = renderDashOverview(cards_data);
+      if (collection && collectionContent) {
+        const notes = cards_data.map(dashCollectionHtml).join('');
+        if (notes !== collectionContent.innerHTML) collectionContent.innerHTML = notes;
+        collection.hidden = !notes;
+      }
+    } else {
+      cards.innerHTML = cards_data.map(renderCard).join('');
     }
     cards.querySelector<HTMLButtonElement>('[data-claude-login]')?.addEventListener('click', startLogin);
   }
