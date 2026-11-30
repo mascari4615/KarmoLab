@@ -110,6 +110,14 @@ function windowLabel(key: string): string {
       return t('my-ai.win.seven_day_opus', undefined, '7일, Opus');
     case 'seven_day_sonnet':
       return t('my-ai.win.seven_day_sonnet', undefined, '7일, Sonnet');
+    case 'antigravity_gemini_five_hour':
+      return 'Gemini 모델군 5시간';
+    case 'antigravity_gemini_seven_day':
+      return 'Gemini 모델군 7일';
+    case 'antigravity_claude_gpt_five_hour':
+      return 'Claude/GPT 모델군 5시간';
+    case 'antigravity_claude_gpt_seven_day':
+      return 'Claude/GPT 모델군 7일';
     case 'one_day':
       return t('my-ai.win.one_day', undefined, '1일');
     case 'primary':
@@ -155,7 +163,9 @@ function errorText(code: string): string {
   if (code === 'no-signal' || code === 'no-log')
     return t('my-ai.err.no_signal', undefined, '로그에 할당량 신호가 없다.');
   if (code === 'antigravity-manual-check')
-    return 'Gemini Web과 별도 할당량, 개인용 공식 조회 API 없음. Antigravity 앱 Settings > Models 또는 agy /usage에서 확인.';
+    return 'Antigravity CLI의 /usage에서 할당량을 확인하세요.';
+  if (code === 'antigravity-cli-unavailable')
+    return '수집 PC에서 Antigravity CLI 할당량을 읽지 못했습니다. agy /usage를 확인하세요.';
   if (code.startsWith('http-'))
     return t('my-ai.err.http', { code }, `조회 실패 (${code})`);
   return code;
@@ -339,8 +349,7 @@ function renderCard(card: VendorCard, dashMode: boolean): string {
   let issue = '';
   if (manualInfo) {
     issue =
-      '<p class="myai-note">Gemini Web과 할당량이 다르며 개인용 공식 조회 API가 없음.</p>' +
-      '<p class="myai-note">Antigravity 앱 <code>Settings &gt; Models</code> 또는 <code>agy</code> CLI <code>/usage</code>에서 확인.</p>';
+      '<p class="myai-note">Antigravity CLI의 <code>/usage</code>에서 할당량을 확인하세요.</p>';
   } else if (browserClaude && (cliLoginNeeded || webFailed)) {
     const title = [cliLoginNeeded ? 'Claude CLI 로그인 필요.' : '', webFailed ? '웹 사용량을 가져오지 못했습니다.' : ''].filter(Boolean).join(' ');
     issue = `<p class="myai-error">${title}${card.quota ? ' 마지막 기록을 표시합니다.' : ''}</p>`;
@@ -668,7 +677,7 @@ export function buildQuota(
         if (refreshAbort.signal.aborted) return;
         cards_data = await loadFromDash(dashToken);
         const names = cards_data
-          .filter((card) => result?.missed.includes(card.id) && !card.quota?.live && card.id !== 'antigravity')
+          .filter((card) => result?.missed.includes(card.id) && !card.quota?.live)
           .map((card) => card.label);
         updated.textContent = !result ? '데스크톱 응답 없음. 마지막 기록을 표시합니다.'
           : names.length ? `새 기록을 받지 못함: ${names.join(', ')}` : '구독 사용량 갱신됨';

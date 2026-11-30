@@ -106,9 +106,27 @@ function bootWidget({ key, fetchImpl }) {
   check('② 출처 노트에 mois', notes.some((n) => n.includes('mois')), notes.join(' | '));
   check('② 브라우저에는 로그인 버튼 없음', !rootEl.querySelector('[data-claude-login]'));
   check('② Codex 는 오류 문구 (수동 안내 카드는 오류 스타일 제외)', rootEl.querySelectorAll('.myai-card--error').length === 1);
-  check('② Antigravity 수동 확인 안내', notes.some((n) => n.includes('Settings > Models')), notes.join(' | '));
+  check('② Antigravity 수동 확인 안내', notes.some((n) => n.includes('/usage')), notes.join(' | '));
   check('② 비밀번호 줄은 숨김', rootEl.querySelector('.myai-keyrow').hidden === true);
   check('② 등록에 desktopOnly 없음', tool.desktopOnly !== true);
+}
+
+{
+  const antigravity = {
+    ...laptopBody.cards[2],
+    error: null,
+    quota: {
+      ...laptopBody.cards[0].quota,
+      windows: [
+        { key: 'antigravity_gemini_five_hour', used_percent: 100, resets_at: null },
+        { key: 'antigravity_claude_gpt_seven_day', used_percent: 50, resets_at: null },
+      ],
+    },
+  };
+  const { rootEl } = bootWidget({ key: 'pw', fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ ...laptopBody, cards: [antigravity] }) }) });
+  await tick();
+  const labels = Array.from(rootEl.querySelectorAll('.myai-gauge-head > span'), (el) => el.textContent);
+  check('Antigravity 모델군과 기간 표시', labels.join(' | ') === 'Gemini 모델군 5시간 | Claude/GPT 모델군 7일', labels.join(' | '));
 }
 
 /* ③ 401 */
