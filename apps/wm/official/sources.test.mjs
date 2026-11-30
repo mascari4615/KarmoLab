@@ -21,7 +21,9 @@ test('one public character source edit reaches the homepage, interactive scene a
     mkdirSync(join(folder, 'apps/karmolab/data'), {recursive:true});
     const source = read(new URL('../../karmolab/data/worldbook.json', import.meta.url));
     const id = read(join(dest, 'data/site.json')).home.scenes[0].id;
-    const record = source.docs.find(doc => doc.id === 'characters/' + id);
+    source.docs = source.docs.filter(doc => !doc.id.startsWith('characters/'));
+    const record = { id: 'characters/' + id };
+    source.docs.push(record);
     const name = 'Archive Keeper';
     const line = 'Only one source & one line.';
     const secretDraft = 'local-draft-field-must-stay-private';
