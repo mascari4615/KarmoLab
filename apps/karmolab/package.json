@@ -379,6 +379,7 @@
     "test:meong": "node scripts/smoke-meong.mjs",
     "test:mesh3d": "node scripts/smoke-mesh3d.mjs",
     "test:mp3": "node scripts/test-mp3.mjs",
+    "test:mobile-cli": "node scripts/test-mobile-cli.mjs",
     "test:gauth": "node scripts/test-gauth-refresh.mjs",
     "test:my-ai-web": "node scripts/test-my-ai-web.mjs",
     "test:bookmark-controls": "node scripts/test-bookmark-controls.mjs",
