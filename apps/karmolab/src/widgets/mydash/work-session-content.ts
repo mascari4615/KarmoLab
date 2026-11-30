@@ -1,9 +1,10 @@
+import { retainBlobUrl } from '../../lib/blob-url';
 import '../../../js/vendor/marked.min.js';
 import { renderMarkdown } from '../../lib/markdown/render';
 import type { MarkedNamespace } from '../../lib/markdown/render';
 
 export type SessionImage = { id: string; source: string; alt?: string };
-type ImageEntry = { url: string; bytes: number };
+type ImageEntry = ReturnType<typeof retainBlobUrl> & { bytes: number };
 type MessageView = { source: string; body: HTMLElement; raw: HTMLPreElement; cards: Map<string, HTMLElement>; blocks: Map<string, Node[]>; imagesKey: string; attachments: HTMLElement; rendered: string; inline: Set<string>; local: Map<string, SessionImage>; sessionId: string };
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PIXELS = 32000000;
@@ -126,9 +127,9 @@ export function createSessionContent(options: { api: string; token: () => Promis
         bitmap.close();
         if (!allowed) throw new Error('이미지 해상도가 너무 큽니다. 최대 3200만 화소');
         if (disposed || epoch !== generation) throw new Error('대화가 변경되었습니다.');
-        const entry = { url: URL.createObjectURL(blob), bytes: length };
+        const entry = { ...retainBlobUrl(blob), bytes: length };
         urls.set(key, entry);
-        while (urls.size > 8 || [...urls.values()].reduce((sum, item) => sum + item.bytes, 0) > 32 * 1024 * 1024) { const oldest = urls.entries().next().value as [string, ImageEntry]; URL.revokeObjectURL(oldest[1].url); urls.delete(oldest[0]); }
+        while (urls.size > 8 || [...urls.values()].reduce((sum, item) => sum + item.bytes, 0) > 32 * 1024 * 1024) { const oldest = urls.entries().next().value as [string, ImageEntry]; oldest[1].release(); urls.delete(oldest[0]); }
         return entry;
       } finally { clearTimeout(timeout); controllers.delete(controller); }
     })();
@@ -246,7 +247,7 @@ export function createSessionContent(options: { api: string; token: () => Promis
     view.blocks = nextBlocks;
     view.body.querySelectorAll<HTMLElement>('[data-image-slot]').forEach(slot => { const card = view.cards.get(slot.dataset.imageSlot || ''); if (card) slot.replaceWith(card); });
   }
-  function reset(): void { generation++; observer?.disconnect(); autoQueue.length = 0; imageCancels.forEach(cancel => cancel()); imageCancels.clear(); controllers.forEach(controller => controller.abort()); controllers.clear(); pending.clear(); urls.forEach(entry => URL.revokeObjectURL(entry.url)); urls.clear(); dialog?.close(); dialog?.remove(); dialog = undefined; }
+  function reset(): void { generation++; observer?.disconnect(); autoQueue.length = 0; imageCancels.forEach(cancel => cancel()); imageCancels.clear(); controllers.forEach(controller => controller.abort()); controllers.clear(); pending.clear(); urls.forEach(entry => entry.release()); urls.clear(); dialog?.close(); dialog?.remove(); dialog = undefined; }
   return {
     render(node, source, images, sessionId): void {
       let view = views.get(node);
