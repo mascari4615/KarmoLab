@@ -5,6 +5,16 @@ function flowProject(value) {
   return typeof value === 'string' && /^https:\/\/flow\.google\.com\/project\/[A-Za-z0-9_-]{8,96}$/.test(value);
 }
 
+function flowDownloadMatches(item, assetUrl, page, allowWorkerBlob) {
+  if (!item || item.byExtensionId) return false;
+  if (item.url === assetUrl || item.finalUrl === assetUrl || item.referrer === page) return true;
+  // Flow's worker download has only the origin as referrer. The server still
+  // requires the exact project, completed file, and byte count in Edge history.
+  return allowWorkerBlob && flowProject(page) && item.mime === 'video/mp4' &&
+    /^https:\/\/flow\.google\.com\/?$/.test(item.referrer || '') &&
+    /^blob:https:\/\/flow\.google\.com\//.test(item.url || '');
+}
+
 function flowMediaPage(action, kind, prompt, previous = []) {
   const flow = kind === 'video';
   if (flow ? location.origin !== 'https://flow.google.com' : !['https://www.flowmusic.app','https://flowmusic.app'].includes(location.origin)) {
@@ -122,7 +132,14 @@ async function runFlowMedia(msg) {
     const current = (await chrome.tabs.get(tab.id)).url || '';
     if (flow && current !== msg.project) throw new Error('요청한 Flow 프로젝트를 열지 못함');
     if ((await chrome.windows.get(win.id)).focused) throw new Error('Flow 작업 창을 사용 중이어서 중단함');
-    const [reply] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:flowMediaPage,args:[action,kind,prompt,previous||[]]});
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Flow 화면이 응답하지 않음 (' + action + ')')), 12000);
+    });
+    const [reply] = await Promise.race([
+      chrome.scripting.executeScript({target:{tabId:tab.id},func:flowMediaPage,args:[action,kind,prompt,previous||[]]}),
+      timeout,
+    ]).finally(() => clearTimeout(timer));
     const value = reply?.result || {};
     if (value.error) throw new Error(value.error);
     return value;
@@ -140,6 +157,7 @@ async function runFlowMedia(msg) {
   let saved=false;
   const downloads = new Set();
   let downloadUntil = 0;
+  let downloadStarted = 0;
   const onCreated = item => {
     if (Date.now() < downloadUntil) downloads.add(item.id);
   };
@@ -156,8 +174,8 @@ async function runFlowMedia(msg) {
     }
     const {existing} = await wait('snapshot',5000);
     await wait('fill',18000);
-    await wait('send',9000);
     submitted=true;
+    await wait('send',9000);
     if (!flow) {
       downloadUntil = Number.POSITIVE_INFINITY;
       chrome.downloads.onCreated.addListener(onCreated);
@@ -165,7 +183,8 @@ async function runFlowMedia(msg) {
     const asset=await wait('asset',330000,existing);
     if (asset.menu) await wait('download',9000);
     if (flow) {
-      downloadUntil = Date.now() + 22000;
+      downloadStarted = Date.now();
+      downloadUntil = downloadStarted + 22000;
       chrome.downloads.onCreated.addListener(onCreated);
       await wait('original',9000);
     }
@@ -176,10 +195,8 @@ async function runFlowMedia(msg) {
       const eligible=[];
       for(const id of downloads){
         const [item]=await chrome.downloads.search({id});
-        if(!item||item.byExtensionId) continue;
-        const urlMatch=item.url===asset.mediaUrl||item.finalUrl===asset.mediaUrl;
-        const sameProject = item.referrer === page;
-        if ((urlMatch || sameProject) && suffix.test(item.filename || '')) eligible.push(item);
+        const allowWorkerBlob = flow && downloads.size === 1 && Date.now() - downloadStarted >= 8000;
+        if (flowDownloadMatches(item, asset.mediaUrl, page, allowWorkerBlob) && suffix.test(item.filename || '')) eligible.push(item);
       }
       if(eligible.length>1) throw new Error('Flow 다운로드 결과를 하나로 대조할 수 없음');
       if(eligible[0]?.state==='interrupted') throw new Error('Flow 다운로드 중단');

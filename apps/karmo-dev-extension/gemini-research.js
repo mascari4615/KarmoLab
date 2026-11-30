@@ -33,17 +33,27 @@ function researchPage(action, text, expected) {
     const mode = match(/^(?:딥 리서치|Deep Research)$/i);
     if (mode.length === 1 && mode[0].getAttribute('aria-pressed') === 'true') return {ok: true};
     if (mode.length === 1 && mode[0].getAttribute('role')?.startsWith('menuitem')) {
-      mode[0].click();
-      return {};
+      const option = mode[0];
+      if (option.localName === 'gem-menu-item' && document.activeElement !== option) {
+        option.focus();
+        option.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', code:'Enter', bubbles:true, cancelable:true}));
+      } else option.click();
+      return {stage:'mode option'};
     }
     const more = match(/^(?:도구 더보기|More tools)$/i);
     if (more.length === 1) {
-      if (more[0].getAttribute('aria-expanded') !== 'true') more[0].click();
-      return {};
+      const submenu = more[0];
+      if (submenu.getAttribute('aria-expanded') !== 'true') {
+        if (submenu.localName === 'gem-menu-item') {
+          submenu.dispatchEvent(new MouseEvent('mouseenter', {view:window}));
+        }
+        if (submenu.getAttribute('aria-expanded') !== 'true') submenu.click();
+      }
+      return {stage:'tools submenu'};
     }
     const menu = match(/^(?:업로드 및 도구|도구|파일 추가|Upload files and more|Tools|Add files)$/i);
     if (menu.length === 1 && menu[0].getAttribute('aria-expanded') !== 'true') menu[0].click();
-    return {};
+    return {stage:menu.length === 1 ? 'tools menu' : 'tools menu unavailable'};
   }
   if (action === 'prompt') {
     const editors = [...document.querySelectorAll('[contenteditable=true][role=textbox]')].filter(visible);
@@ -119,7 +129,12 @@ async function runGeminiResearch(msg) {
       if (!report.ok && (await step('open')).ok) report = await waitFor(() => step('report'), 5500);
       return report?.ok ? {...report, url:expected} : {ok:true, pending:true, url:expected};
     }
-    if (!await waitFor(() => step('mode'), 12000)) throw new Error('Gemini Deep Research 도구를 찾지 못함');
+    let modeStage;
+    if (!await waitFor(async () => {
+      const result = await step('mode');
+      modeStage = result.stage;
+      return result;
+    }, 12000)) throw new Error('Gemini Deep Research 도구를 찾지 못함 (' + modeStage + ')');
     if (!await waitFor(() => step('prompt', msg.prompt), 8000)) throw new Error('Deep Research 모드 선택을 확인하지 못함');
     if (!await waitFor(() => step('send'), 5000)) throw new Error('Deep Research 질문 제출 버튼 없음');
     submitted = true;
