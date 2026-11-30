@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { checkSessionMessage } from './lib/check-session-message.mjs';
 const compiled = await build({ entryPoints: ['src/widgets/mydash/work-sessions.ts'], bundle: true, format: 'iife', globalName: 'WorkSessions', write: false });
 const browser = await chromium.launch({ ...(process.platform === 'win32' ? { channel: 'msedge' } : {}), headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -91,7 +92,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-title]').textContent === '첫 작업');
   assert.equal(await page.locator('[data-history]').isVisible(), false);
   assert.equal(data.length, 2);
-  await page.locator('summary').click();
+  await page.locator('.ws-settings > summary').click();
   await page.locator('[data-remote]').fill('https://antigravity.google.com.evil.test/a');
   await page.locator('[data-remote-form] button').click();
   assert.match(await page.locator('[data-remote-error]').textContent(), /공식 링크만/);
@@ -149,6 +150,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-state]').textContent.includes('답변 작성 중'));
   assert.doesNotMatch(await page.locator('[data-state]').textContent(), /새 활동 없음/);
   await page.evaluate(() => window.cleanup.forEach(fn => fn()));
+  await checkSessionMessage(page, data, mount);
   assert.deepEqual(errors, []);
-  console.log('PASS mobile sessions: optimistic receipt, id-only acknowledgement, draft recovery, switch, approval, stop, safe official link, truncated history, 320/390/1280px actions and disposal');
+  console.log('PASS mobile sessions: message lifecycle, Markdown links, copy, remote and authenticated local images, preview focus, streaming, mobile widths and disposal');
 } finally { await browser.close(); }

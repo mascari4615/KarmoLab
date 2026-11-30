@@ -1,9 +1,11 @@
 import { esc } from './kit';
+import { createSessionContent } from './work-session-content';
+import type { SessionImage } from './work-session-content';
 import type { DashPanelCtx } from './kit';
 
 const API = 'https://sessions.mascari4615.com/dash/mobile-cli/sessions';
 const KEY = 'karmolab.dash.mobile-cli.v1';
-type Session = { id: string; title: string; project: string; state: string; updatedAt: string; messages?: { role: string; text: string }[]; approval?: { id: string; title: string; detail: string }; error?: string; activity?: string; activityAt?: string; turnStartedAt?: string };
+type Session = { id: string; title: string; project: string; state: string; updatedAt: string; messages?: { role: string; text: string; images?: SessionImage[] }[]; approval?: { id: string; title: string; detail: string }; error?: string; activity?: string; activityAt?: string; turnStartedAt?: string };
 type Pending = { path: string; body: Record<string, unknown>; draftKey?: string; prompt?: string };
 type Saved = { selected: string; drafts: Record<string, string>; project: string; pending?: Pending; remote?: string };
 const historyCache = new WeakMap<object, Map<string, Session>>();
@@ -74,6 +76,39 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     .ws-message + .ws-message { border-top: 1px solid var(--border); }
     .ws-message strong { display: block; margin-bottom: 2px; }
     .ws-message[data-role="user"] { padding-left: 12px; background: var(--bg-tertiary); }
+    .ws-rich, .ws-message-tools, .ws-attachment { min-width: 0; white-space: normal; }
+    .ws-rich { line-height: 1.55; overflow-wrap: anywhere; }
+    .ws .ws-rich > :first-child { margin-top: 0; }
+    .ws .ws-rich > :last-child { margin-bottom: 0; }
+    .ws .ws-rich :is(p, ul, ol, blockquote, pre, table, figure) { margin: .5em 0; }
+    .ws .ws-rich :is(h1, h2, h3, h4, h5, h6) { margin: .8em 0 .25em; font-size: 1.06em; line-height: 1.35; }
+    .ws .ws-rich strong { display: inline; margin: 0; font-size: inherit; color: inherit; }
+    .ws-rich :is(ol, ul) { padding-inline-start: 1.5em; }
+    .ws-rich blockquote { border-inline-start: 3px solid var(--border); padding-inline: .75em; color: var(--text-secondary); }
+    .ws-rich a, [data-image-viewer] a { color: var(--accent, var(--text-primary)); text-decoration: underline; text-underline-offset: .15em; }
+    .ws-rich code { padding: .08em .25em; background: var(--bg-tertiary); font-family: ui-monospace, monospace; }
+    .ws-rich pre { max-width: 100%; overflow-x: auto; background: var(--bg-primary); padding: 10px; tab-size: 4; white-space: pre; }
+    .ws-rich pre code { background: transparent; padding: 0; white-space: inherit; }
+    .ws [data-message-source] { min-width: 0; max-width: 100%; }
+    .ws [data-message-source] pre { max-width: 100%; overflow-x: auto; white-space: pre; }
+    .ws-rich table { border-collapse: collapse; }
+    .ws-rich th, .ws-rich td { border: 1px solid var(--border); padding: .3em .55em; text-align: start; }
+    .ws-rich .ws-table-scroll { max-width: 100%; overflow-x: auto; }
+    .ws .ws-message-tools { display: flex; align-items: center; justify-content: end; gap: 6px; }
+    .ws-message > .ws-message-tools { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; }
+    .ws-message > .ws-message-tools > details { grid-area: 1 / 1 / 2 / -1; }
+    .ws-message > .ws-message-tools > button { grid-area: 1 / 2; z-index: 1; }
+    .ws [data-message-source] > summary { width: fit-content; min-height: 44px; padding: 10px 0; }
+    .ws-rich pre > button[data-copy-code] { display: block; position: sticky; left: 0; }
+    .ws :is([data-copy-source], [data-copy-code]) { font-size: var(--font-size-xs); color: var(--text-secondary); }
+    .ws .ws-attachment { margin: 8px 0; }
+    .ws .ws-attachment img { display: block; max-width: 100%; max-height: min(38dvh, 20rem); object-fit: contain; }
+    .ws button[data-image-preview] { display: block; max-width: 100%; padding: 0; overflow: hidden; }
+    .ws [data-image-status] { font-size: var(--font-size-xs); color: var(--text-secondary); }
+    dialog[data-image-viewer] { width: min(96vw, 60rem); max-height: 94dvh; overflow: auto; padding: 12px; color: var(--text-primary); background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+    dialog[data-image-viewer]::backdrop { background: var(--bg-primary); opacity: .86; }
+    [data-image-viewer] img { display: block; max-width: 100%; max-height: 74dvh; margin: auto; object-fit: contain; }
+    [data-image-viewer] :is(button,a) { display: inline-flex; align-items: center; min-height: 44px; font: inherit; }
     .ws [data-approval]:not([hidden]) { margin: 8px 0; padding: 10px; border: 1px solid var(--accent, var(--border)); }
     .ws [data-approval] .ws-message { max-height: 18dvh; overflow-y: auto; overflow-wrap: anywhere; }
     .ws [data-form] { margin-top: 10px; }
@@ -121,6 +156,7 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
   const prompt = el<HTMLTextAreaElement>('[data-prompt]');
   const project = el<HTMLSelectElement>('[data-project]');
   const output = el('[data-output]');
+  const content = createSessionContent({ api: API, token: () => ctx.ghToken(), changed: () => render(), output });
   const text = (selector: string, value: string): void => { const node = el(selector); if (node.textContent !== value) node.textContent = value; };
   project.value = saved.project;
   const persist = (): void => {
@@ -208,7 +244,7 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     el('[data-state]').setAttribute('data-kind', ownOptimistic?.phase === 'sending' ? 'sending' : !connected && networkError ? 'offline' : ownOptimistic?.phase === 'unknown' ? 'offline' : session?.state || 'idle');
     el('[data-state]').setAttribute('data-active', String((active || ownOptimistic?.phase === 'received') && connected));
     const bottom = atBottom();
-    if (displayedSession !== saved.selected) { output.replaceChildren(); displayedSession = saved.selected; }
+    if (displayedSession !== saved.selected) { content.reset(); output.replaceChildren(); displayedSession = saved.selected; }
     const messages = [...(session?.messages || [])];
     if (ownOptimistic) messages.push({ role: 'user', text: ownOptimistic.text });
     messages.forEach((message, index) => {
@@ -219,7 +255,7 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
       const optimisticMessage = !!ownOptimistic && index === messages.length - 1;
       const heading = label + (optimisticMessage ? ownOptimistic.phase === 'sending' ? ' | 전송 중' : ownOptimistic.phase === 'unknown' ? ' | 접수 확인 필요' : ' | 접수됨' : '');
       if (node.children[0].textContent !== heading) node.children[0].textContent = heading;
-      if (node.children[1].textContent !== message.text) node.children[1].textContent = message.text;
+      content.render(node, message.text, message.images || [], saved.selected);
     });
     while (output.children.length > messages.length) output.lastElementChild?.remove();
     if (bottom) output.scrollTop = output.scrollHeight;
@@ -396,6 +432,6 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
   const onVisible = (): void => { if (!document.hidden) refresh(true); };
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onVisible);
-  ctx.onDispose(() => { disposed = true; clearTimeout(timer); controllers.forEach(c => c.abort()); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible); });
+  ctx.onDispose(() => { disposed = true; content.dispose(); clearTimeout(timer); controllers.forEach(c => c.abort()); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', onVisible); });
   render(); refresh(true); schedulePoll();
 }
