@@ -1,0 +1,117 @@
+{
+  "origin": "https://wm.mascari4615.com",
+  "base": "/official/",
+  "name": "마녀: 귀찮아!",
+  "wordmark": "Witch: Mendokusai!",
+  "language": "ko",
+  "locale": "ko_KR",
+  "sections": [
+    [
+      "home",
+      "",
+      "홈"
+    ],
+    [
+      "news",
+      "news/",
+      "공지사항"
+    ],
+    [
+      "updates",
+      "updates/",
+      "업데이트"
+    ],
+    [
+      "wiki",
+      "wiki/",
+      "게임 위키"
+    ],
+    [
+      "download",
+      "download/",
+      "다운로드"
+    ]
+  ],
+  "links": {
+    "game": "/play/",
+    "atlas": "/atlas/",
+    "releases": "https://github.com/mascari4615/Witch-Mendokusai/releases"
+  },
+  "art": {
+    "logo": "title-ko.webp",
+    "icon": "tree-icon.webp",
+    "news": "forest.webp"
+  },
+  "labels": {
+    "official": "공식 사이트",
+    "menu": "주 메뉴",
+    "related": "관련 사이트",
+    "skip": "본문으로",
+    "game": "웹 세계 입장",
+    "atlas": "세계 지도",
+    "releases": "빌드 기록",
+    "notFound": "페이지를 찾을 수 없습니다",
+    "missingHelp": "주소를 확인하거나 게임 위키에서 문서를 찾아보세요.",
+    "toHome": "홈으로",
+    "toWiki": "위키 열기",
+    "choose": "인물 장면 선택",
+    "show": "장면 보기",
+    "play": "장면 이어보기",
+    "pause": "장면 이어보기 정지",
+    "profile": "인물 소개 보기",
+    "updates": "업데이트 기록",
+    "development": "개발 중인 게임",
+    "devDownload": "Windows 개발 빌드",
+    "legacyDownload": "Windows 다운로드",
+    "news": "게임 소식",
+    "guide": "던전 공략",
+    "captures": "개발 중 촬영한 게임 화면"
+  },
+  "home": {
+    "premise": "숲속 마녀 욘과 인형들의 이야기",
+    "description": "게임 소개, 공지사항, 업데이트, Windows 빌드와 게임 위키.",
+    "scenes": [
+      {
+        "id": "yawn",
+        "file": "yawn-night",
+        "alt": "등불을 켠 숲속 집에서 담요를 덮고 책을 읽는 욘",
+        "focusX": "45%",
+        "focusY": "43%",
+        "tint": "#ffdfa6"
+      },
+      {
+        "id": "ring",
+        "file": "ring-return",
+        "alt": "지도와 돌을 양손에 들고 집으로 돌아온 인형 링",
+        "focusX": "49%",
+        "focusY": "37%",
+        "tint": "#f9afa1"
+      },
+      {
+        "id": "alisa",
+        "file": "alisa-tea",
+        "alt": "햇살이 드는 서재에서 찻잔을 건네는 인형 알리사",
+        "focusX": "53%",
+        "focusY": "39%",
+        "tint": "#e1d3fa"
+      }
+    ],
+    "guides": [
+      {
+        "art": "entrance",
+        "path": "wiki/guide/survival/",
+        "alt": "알리사와 던전 입장 메뉴"
+      },
+      {
+        "art": "survival",
+        "path": "wiki/guide/timeline/",
+        "alt": "슬라임 무리를 피하며 싸우는 화면"
+      },
+      {
+        "art": "chest",
+        "path": "wiki/evolutions/",
+        "alt": "정예의 상자에서 보상 카드를 확인하는 장면"
+      }
+    ]
+  }
+}

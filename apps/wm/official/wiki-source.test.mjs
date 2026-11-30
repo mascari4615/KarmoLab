@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { buildWikiData } from './wiki.mjs';
+
+const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
+const fixture = () => ({gameplay:read('./data/gameplay.generated.json'),editorial:read('./data/wiki-editorial.json'),characters:read('./data/characters.generated.json'),worldbook:read('../../karmolab/data/worldbook.json')});
+
+test('authored and source mutations propagate without template changes',()=>{
+  const input=fixture();
+  input.gameplay.items[0].name='SOURCE_ITEM_MUTATION';
+  input.gameplay.controls=['SOURCE_MOVE'];
+  input.gameplay.charges.RerollCharges=927;
+  input.gameplay.progression.base=936;
+  input.gameplay.events[0].seconds=487;
+  input.characters[0].name='SOURCE_CHARACTER_MUTATION';
+  input.characters[0].line='SOURCE_LINE_MUTATION';
+  input.editorial.articles.find(a=>a.path==='wiki/guide/').title='EDITORIAL_TITLE_MUTATION';
+  const {pages,searchIndex}=buildWikiData(input);
+  const page=path=>pages.find(p=>p.path===path);
+  assert.match(page(`wiki/items/${input.gameplay.items[0].id}/`).body,/<h1>SOURCE_ITEM_MUTATION<\/h1>/);
+  assert.match(page(`wiki/world/${input.characters[0].id}/`).body,/SOURCE_CHARACTER_MUTATION/);
+  assert.match(page('wiki/guide/survival/').body,/SOURCE_MOVE/);
+  assert.match(page('wiki/guide/survival/').body,/927/);
+  assert.match(page('wiki/guide/progression/').body,/936/);
+  assert.match(page('wiki/guide/timeline/').body,/8:07/);
+  assert.match(page('wiki/guide/').body,/<h1>EDITORIAL_TITLE_MUTATION<\/h1>/);
+  assert.ok(searchIndex.entries.some(e=>e.title==='SOURCE_ITEM_MUTATION'));
+});
+
+test('private or removed canon disappears and empty character hub remains safe',()=>{
+  const input=fixture();input.characters=[];
+  input.worldbook.docs=input.worldbook.docs.map(d=>({...d,visibility:'private'}));
+  const {pages,searchIndex}=buildWikiData(input);
+  assert.ok(pages.some(p=>p.path==='wiki/world/'));
+  assert.equal(pages.filter(p=>p.path.startsWith('wiki/world/')&&p.path!=='wiki/world/').length,0);
+  assert.equal(searchIndex.entries.filter(e=>e.category==='world').length,0);
+});
+
+test('untrusted data stays text and no search corpus is serialized in HTML',()=>{
+  const input=fixture(),attack='</script><img src=x onerror=alert(1)>';
+  input.gameplay.items[0].name=attack;input.characters[0].paragraphs=[attack];
+  input.editorial.labels.placeholder='" autofocus onfocus="alert(1)';
+  const {pages,searchIndex}=buildWikiData(input);
+  assert.ok(pages.every(p=>!p.body.includes(attack)));
+  assert.ok(pages.some(p=>p.body.includes('&lt;/script&gt;')));
+  const home=pages.find(p=>p.path==='wiki/');
+  assert.doesNotMatch(home.body,/<script\b/);
+  assert.ok(home.body.includes('&quot; autofocus onfocus=&quot;'));
+  assert.ok(JSON.parse(JSON.stringify(searchIndex)).entries.some(e=>e.title===attack));
+  input.gameplay.events[0].seconds=NaN;
+  assert.throws(()=>buildWikiData(input),/Invalid gameplay source/);
+});
+
+test('selected immutable release and development ref both extract and render', {skip:!process.env.WM_GAME_SOURCE},()=>{
+  const script=fileURLToPath(new URL('./sync-gameplay.mjs',import.meta.url));
+  const refs=[process.env.WM_WIKI_OLD_REF||'v0.0.9',process.env.WM_WIKI_NEW_REF||'origin/main'];
+  for(const ref of refs){
+    const gameplay=JSON.parse(execFileSync(process.execPath,[script,process.env.WM_GAME_SOURCE,ref,'--stdout'],{encoding:'utf8',maxBuffer:32*1024*1024}));
+    const input=fixture();input.gameplay=gameplay;
+    const {pages}=buildWikiData(input);
+    assert.equal(gameplay.provenance.ref,ref);
+    assert.match(gameplay.provenance.commit,/^[a-f0-9]{40}$/);
+    assert.ok(pages.find(p=>p.path==='wiki/guide/progression/').body.includes(String(gameplay.progression.base)));
+    assert.ok(pages.find(p=>p.path==='wiki/weapons/').body.includes(gameplay.weapons[0].name.replace(/&/g,'&amp;').replace(/</g,'&lt;')));
+    const hidden=input.editorial.policy.hiddenNamePatterns.map(pattern=>new RegExp(pattern,'i'));
+    assert.ok([...gameplay.items,...gameplay.weapons,...gameplay.buildings].every(r=>hidden.every(pattern=>!pattern.test(r.name))));
+  }
+  assert.throws(()=>execFileSync(process.execPath,[script,process.env.WM_GAME_SOURCE,refs[0],'0000000000000000000000000000000000000000','--stdout'],{stdio:'pipe'}));
+});

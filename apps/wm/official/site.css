@@ -144,3 +144,5 @@ button {cursor:pointer}
 @media(prefers-reduced-motion:reduce) {
   .scene-controls button {transition:none}.scene-leaf:after {animation:none}
 }
+
+.build-channel {margin:.4rem 0 0;color:#fff3d4;font-size:.9rem;font-weight:700;text-shadow:0 1px 4px #28171a}

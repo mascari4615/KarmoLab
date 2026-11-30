@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { syncCharacters } from './sync-characters.mjs';
+import { pathToFileURL } from 'node:url';
+
+const official = fileURLToPath(new URL('.', import.meta.url));
+const read = path => JSON.parse(readFileSync(path, 'utf8'));
+
+test('one public character source edit reaches the homepage, interactive scene and wiki in the normal build', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'wm-source-build-'));
+  try {
+    const app = join(folder, 'apps/wm');
+    const dest = join(app, 'official');
+    cpSync(official, dest, {recursive: true, filter: path => !/(?:^|[/\\])\.wrangler(?:[/\\]|$)/.test(path)});
+    cpSync(new URL('../public/fonts', import.meta.url), join(app, 'public/fonts'), {recursive: true});
+    const book = join(folder,'apps/karmolab/data/worldbook.json');
+    mkdirSync(join(folder, 'apps/karmolab/data'), {recursive:true});
+    const source = read(new URL('../../karmolab/data/worldbook.json', import.meta.url));
+    const id = read(join(dest, 'data/site.json')).home.scenes[0].id;
+    const record = source.docs.find(doc => doc.id === 'characters/' + id);
+    const name = 'Archive Keeper';
+    const line = 'Only one source & one line.';
+    const secretDraft = 'local-draft-field-must-stay-private';
+    record.visibility = 'public';
+    record.body = ['# ' + name, secretDraft, '"' + line + '" <!-- wm-public-quote -->', '## 공식 사이트 소개', 'Reader', 'Collects pressed leaves.', '<!-- /wm-public-profile -->', secretDraft].join('\n');
+    writeFileSync(book, JSON.stringify(source));
+    const profiles = pathToFileURL(join(dest, 'data/characters.generated.json'));
+    syncCharacters(book, profiles);
+    execFileSync(process.execPath,[join(dest,'build.mjs')],{stdio:'pipe'});
+    const output = join(app,'dist-official/official');
+    const home = readFileSync(join(output,'index.html'),'utf8');
+    const article = readFileSync(join(output,'wiki/world',id,'index.html'),'utf8');
+    assert.ok(home.includes(name) && home.includes('Only one source &amp; one line.'));
+    assert.ok(article.includes(name) && article.includes('Collects pressed leaves.'));
+    assert.ok(read(join(output,'wiki-search.json')).entries.some(entry => entry.title.includes(name)));
+    assert.equal(read(join(output,'scenes.json')).find(scene => scene.id === id).line,line);
+    assert.ok(![home,article,readFileSync(profiles,'utf8')].some(text => text.includes(secretDraft)));
+    record.visibility = 'private';
+    writeFileSync(book, JSON.stringify(source));
+    syncCharacters(book, profiles);
+    assert.ok(!read(profiles).some(character => character.id === id));
+  } finally { rmSync(folder,{recursive:true,force:true}); }
+});
+
+test('presentation modules do not contain authored Korean content or embedded release facts', () => {
+  for (const file of ['build.mjs','home.mjs','site.js','news.mjs','wiki.mjs','wiki.js']) {
+    const source = readFileSync(join(official,file),'utf8');
+    assert.doesNotMatch(source, /[가-힣]|\bv\d+\.\d+\.\d+\b/i, file);
+  }
+});

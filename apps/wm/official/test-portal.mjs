@@ -144,9 +144,8 @@ test('key destinations are discoverable and download points to an actual release
   assert.ok(zipLinks.length > 0, 'No release asset ZIP download; a release landing URL is insufficient');
   assert.match(visibleText(download), /\b[a-f0-9]{64}\b/i, 'No SHA-256 release checksum');
   const wiki = byPath.get('wiki/index.html').html;
-  const searchData = wiki.match(/<script\b[^>]*id=["']wiki-search-data["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
-  assert.ok(searchData, 'Missing searchable public wiki records');
-  const entries = JSON.parse(searchData);
+  assert.ok(!wiki.includes('id="wiki-search-data"'), 'Search records should be served as an independent data file');
+  const { entries } = JSON.parse(readFileSync(path.join(root, 'wiki-search.json'), 'utf8'));
   assert.ok(Array.isArray(entries) && entries.length >= 12, 'Search index lacks real entries');
   for (const entry of entries) {
     assert.ok(entry.title && entry.category && entry.path, 'Incomplete search record');
@@ -218,7 +217,9 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
       await art.evaluate(image => image.decode());
       await page.locator('main a[href="/official/wiki/"]').first().click();
       await page.locator('#wiki-query').waitFor();
-      const entry = await page.locator('#wiki-search-data').evaluate(el => JSON.parse(el.textContent)[0]);
+      const index = await page.request.get(new URL('/official/wiki-search.json', base).href);
+      assert.equal(index.status(), 200);
+      const [entry] = (await index.json()).entries;
       await page.locator('#wiki-query').fill(entry.title);
       await page.locator('.wiki-search button[type="submit"]').click();
       await page.locator('#wiki-search-results a').first().waitFor();

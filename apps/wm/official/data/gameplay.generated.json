@@ -1,5 +1,7 @@
 {
+  "schemaVersion": 2,
   "provenance": {
+    "ref": "v0.0.9",
     "tag": "v0.0.9",
     "commit": "f2cec0686c7d2c18d07befeda5bd8755cd3abbf9",
     "repository": "https://github.com/Mascari4615/Witch-Mendokusai",
@@ -1304,6 +1306,7 @@
       "id": 420,
       "name": "검 진화 2",
       "description": "검 수 +2, 검 데미지 +20, 검 공격속도 +2\n검 진화와 검 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "maxStack": 1,
       "requirements": [
         {
           "id": 410,
@@ -1321,6 +1324,7 @@
       "id": 120,
       "name": "도깨비불 진화 2",
       "description": "도깨비불 수 +2, 데미지 +12, 속도 +2\n불꽃 고리와 도깨비불 속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "maxStack": 1,
       "requirements": [
         {
           "id": 110,
@@ -1338,6 +1342,7 @@
       "id": 1740,
       "name": "빗자루 진화 2",
       "description": "빗자루 수 +2, 빗자루 데미지 +12, 빗자루 공격속도 +2\n돌아오기 귀찮아와 빗자루 공격속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "maxStack": 1,
       "requirements": [
         {
           "id": 749,
@@ -1355,6 +1360,7 @@
       "id": 1890,
       "name": "골무 방패 진화 2",
       "description": "골무 크기 +2, 골무 데미지 +24, 골무 재사용 감소 +2\n두꺼운 골무와 골무 재사용 감소 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "maxStack": 1,
       "requirements": [
         {
           "id": 899,
@@ -1372,6 +1378,7 @@
       "id": 1900,
       "name": "집안일 수첩 진화 2",
       "description": "수첩 크기 +2, 수첩 데미지 +20, 수첩 충전 속도 +2\n밀린 집안일과 수첩 충전 속도 최대 뒤 상자에서 획득. 한 판에 1회.",
+      "maxStack": 1,
       "requirements": [
         {
           "id": 909,
@@ -1389,6 +1396,7 @@
       "id": 1910,
       "name": "끌리는 실 진화 2",
       "description": "흡수 범위 +6\n한 올도 안 놓쳐와 흡수 범위 증가 5회 뒤 상자에서 획득. 한 판에 1회.",
+      "maxStack": 1,
       "requirements": [
         {
           "id": 919,
@@ -1645,6 +1653,34 @@
     }
   ],
   "bossSeconds": 600,
+  "dungeon": {
+    "id": 0,
+    "name": "슬라임 숲 (10분)",
+    "description": "10분을 버티고 숲의 주인을 쓰러뜨려라.",
+    "duration": 600,
+    "objectiveType": 3,
+    "clearValue": 1
+  },
+  "progression": {
+    "base": 30,
+    "bands": [
+      {
+        "fromLevel": 1,
+        "increment": 30,
+        "barrierExtra": 0
+      },
+      {
+        "fromLevel": 15,
+        "increment": 60,
+        "barrierExtra": 1500
+      },
+      {
+        "fromLevel": 30,
+        "increment": 90,
+        "barrierExtra": 4300
+      }
+    ]
+  },
   "controls": [
     "w",
     "upArrow",

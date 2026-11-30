@@ -1,7 +1,11 @@
 const controls = document.querySelector('.scene-controls');
 
-if (controls) {
-  const scenes = JSON.parse(document.getElementById('scene-list').textContent);
+if (controls) loadScenes(controls).catch(() => {});
+
+async function loadScenes(controls) {
+  const response = await fetch(controls.dataset.source);
+  if (!response.ok) return;
+  const scenes = await response.json();
   const opening = document.querySelector('.opening');
   const stage = document.getElementById('scene');
   const art = document.getElementById('scene-art');
@@ -10,9 +14,6 @@ if (controls) {
   const tabs = [...controls.querySelectorAll('[data-scene]')];
   const playback = document.getElementById('scene-play');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const focusX = ['45%', '49%', '53%'];
-  const focusY = ['43%', '37%', '39%'];
-  const tint = ['#ffdfa6', '#f9afa1', '#e1d3fa'];
   const cache = new Map();
   let current = 0;
   let generation = 0;
@@ -53,7 +54,7 @@ if (controls) {
   function setPlayback(on) {
     running = on;
     playback.setAttribute('aria-pressed', String(on));
-    const name = on ? '장면 이어보기 정지' : '장면 이어보기';
+    const name = on ? controls.dataset.pause : controls.dataset.play;
     playback.setAttribute('aria-label', name);
     playback.title = name;
     schedule();
@@ -78,13 +79,13 @@ if (controls) {
     const forward = index === (current + 1) % scenes.length;
     current = index;
     opening.dataset.changed = '';
-    opening.style.setProperty('--focus-x', focusX[index]);
-    opening.style.setProperty('--focus-y', focusY[index]);
-    opening.style.setProperty('--character-color', tint[index]);
+    opening.style.setProperty('--focus-x', scene.focusX);
+    opening.style.setProperty('--focus-y', scene.focusY);
+    opening.style.setProperty('--character-color', scene.tint);
     Object.assign(art, source(scene));
     art.alt = scene.alt;
     speaker.firstChild.textContent = scene.name + ' ';
-    speaker.href = '/official/wiki/world/' + scene.id + '/';
+    speaker.href = scene.href;
     line.textContent = scene.line;
     tabs.forEach((button, n) => button.setAttribute('aria-pressed', String(n === index)));
     if (!motion.matches) {
@@ -108,6 +109,7 @@ if (controls) {
     schedule();
   }
 
+  if (!scenes.length || scenes.length !== tabs.length) return;
   controls.hidden = false;
   tabs.forEach((button, index) => {
     button.addEventListener('pointerenter', () => { prepare(index).catch(()=>{}); }, {once:true});

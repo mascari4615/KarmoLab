@@ -1,31 +1,26 @@
 (() => {
-  const source = document.getElementById("wiki-search-data");
   const form = document.querySelector(".wiki-search");
-  if (!source || !form) return;
-  let entries;
-  try {
-    entries = JSON.parse(source.textContent);
-  } catch {
-    return;
-  }
+  if (!form) return;
   const query = document.getElementById("wiki-query");
   const category = document.getElementById("wiki-category");
   const results = document.getElementById("wiki-search-results");
   const status = document.getElementById("wiki-search-status");
   const browse = document.getElementById("wiki-browse");
+  let index = null;
   const normalize = (value) =>
     value.normalize("NFKC").toLocaleLowerCase("ko").replace(/\s+/g, " ").trim();
   function render() {
-    const words = normalize(query.value).split(" ").filter(Boolean);
-    const selected = category.value;
+    const words = normalize(query.value).split(" ").filter(Boolean),
+      selected = category.value;
     const active = words.length > 0 || selected !== "";
     results.replaceChildren();
-    browse.hidden = active;
+    browse.hidden = active && index !== null;
+    if (!index) return;
     if (!active) {
       status.textContent = "";
       return;
     }
-    const matches = entries.filter(
+    const matches = index.entries.filter(
       (entry) =>
         (!selected || entry.category === selected) &&
         words.every((word) =>
@@ -34,29 +29,32 @@
           ).includes(word),
         ),
     );
+    const phrase = normalize(query.value);
     matches.sort(
       (a, b) =>
-        Number(normalize(b.title).includes(normalize(query.value))) -
-        Number(normalize(a.title).includes(normalize(query.value))),
+        Number(normalize(b.title).includes(phrase)) -
+        Number(normalize(a.title).includes(phrase)),
     );
-    status.textContent = `${matches.length}건`;
+    status.textContent = index.labels.count.replace(
+      "{{count}}",
+      String(matches.length),
+    );
     if (!matches.length) {
-      const message = document.createElement("p");
-      message.textContent =
-        "검색 결과가 없습니다. 단어를 줄이거나 다른 분류를 선택하세요.";
-      results.append(message);
+      const p = document.createElement("p");
+      p.textContent = index.labels.empty;
+      results.append(p);
       return;
     }
     const list = document.createElement("ul");
     list.className = "wiki-cards wiki-results";
     for (const entry of matches) {
-      const row = document.createElement("li");
-      const anchor = document.createElement("a");
-      anchor.href = entry.path;
-      anchor.textContent = entry.title;
-      const description = document.createElement("p");
-      description.textContent = entry.description;
-      row.append(anchor, description);
+      const row = document.createElement("li"),
+        a = document.createElement("a"),
+        p = document.createElement("p");
+      a.href = entry.path;
+      a.textContent = entry.title;
+      p.textContent = entry.description;
+      row.append(a, p);
       list.append(row);
     }
     results.append(list);
@@ -80,4 +78,35 @@
   category.addEventListener("change", submit);
   window.addEventListener("popstate", fromUrl);
   fromUrl();
+  fetch("/official/wiki-search.json", { cache: "no-cache" })
+    .then((response) => {
+      if (!response.ok) throw new Error("Search index unavailable");
+      return response.json();
+    })
+    .then((value) => {
+      if (
+        !Array.isArray(value?.entries) ||
+        value.entries.length > 10000 ||
+        typeof value.labels?.count !== "string" ||
+        typeof value.labels?.empty !== "string"
+      )
+        throw new Error("Invalid search index");
+      for (const entry of value.entries) {
+        if (
+          !/^\/official\/wiki\/(?:[a-z0-9-]+\/)*$/.test(entry.path) ||
+          ["title", "description", "text", "category"].some(
+            (key) => typeof entry[key] !== "string",
+          )
+        )
+          throw new Error("Invalid search record");
+      }
+      index = value;
+      render();
+    })
+    .catch(() => {
+      status.textContent =
+        form.dataset.searchError ||
+        "Search is unavailable. Browse the categories below.";
+      browse.hidden = false;
+    });
 })();

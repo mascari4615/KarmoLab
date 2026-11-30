@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "repository": "mascari4615/Witch-Mendokusai",
+  "fetchedAt": "2026-11-30T04:07:56.248Z",
+  "releases": [
+    {
+      "id": 443050821,
+      "version": "v0.0.9",
+      "tag": "v0.0.9",
+      "title": "v0.0.9",
+      "publishedAt": "2026-11-12T14:21:59Z",
+      "updatedAt": "2026-11-12T14:36:53Z",
+      "date": "2026-11-12",
+      "prerelease": false,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.9",
+      "commit": "f2cec0686c7d2c18d07befeda5bd8755cd3abbf9",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 739822726,
+          "name": "WitchMendokusai-v0.0.9-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.9/WitchMendokusai-v0.0.9-windows.zip",
+          "bytes": 131522195,
+          "sha256": "820eb473ba280fa09eb70c3b2fe3be5012c59fca92764eedc682a993c2ed5319",
+          "platform": "windows"
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 434487266,
+      "version": "v0.0.8",
+      "tag": "v0.0.8",
+      "title": "v0.0.8",
+      "publishedAt": "2026-11-04T21:42:11Z",
+      "updatedAt": "2026-11-04T22:28:28Z",
+      "date": "2026-11-05",
+      "prerelease": false,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.8",
+      "commit": "312c33d3f79e541f0964f9852cb01198d26a9e10",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 711163370,
+          "name": "WitchMendokusai-v0.0.8-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.8/WitchMendokusai-v0.0.8-windows.zip",
+          "bytes": 659188614,
+          "sha256": "f25357bcc4b3662a7250ca6138513d5e4149c01a116cd550f6fcb506a0302060",
+          "platform": "windows"
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 433796746,
+      "version": "v0.0.7",
+      "tag": "v0.0.7",
+      "title": "v0.0.7",
+      "publishedAt": "2026-11-04T10:47:16Z",
+      "updatedAt": "2026-11-04T11:05:28Z",
+      "date": "2026-11-04",
+      "prerelease": false,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.7",
+      "commit": "988fd7dabb15daf09f3db73862469e58906260b0",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 709187915,
+          "name": "WitchMendokusai-v0.0.7-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.7/WitchMendokusai-v0.0.7-windows.zip",
+          "bytes": 600759145,
+          "sha256": "be1465c7f82c138cab760ca85992797466c44ac8ecd4984c2e4183fc4b6b3917",
+          "platform": "windows"
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 432611883,
+      "version": "v0.0.6",
+      "tag": "v0.0.6",
+      "title": "v0.0.6",
+      "publishedAt": "2026-11-03T11:32:35Z",
+      "updatedAt": "2026-11-03T12:00:14Z",
+      "date": "2026-11-03",
+      "prerelease": false,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.6",
+      "commit": "5e79181a3c931dfa493911dc92579e16c8073375",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 705444255,
+          "name": "WitchMendokusai-v0.0.6-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.6/WitchMendokusai-v0.0.6-windows.zip",
+          "bytes": 601024366,
+          "sha256": "6193f7f23768dc38d8f1af8044c8bc3c85c32ede592f608cdf5cf6eb110ac04c",
+          "platform": "windows"
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 432504076,
+      "version": "v0.0.5",
+      "tag": "v0.0.5",
+      "title": "v0.0.5",
+      "publishedAt": "2026-11-03T09:40:46Z",
+      "updatedAt": "2026-11-03T09:53:24Z",
+      "date": "2026-11-03",
+      "prerelease": false,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.5",
+      "commit": "8fbe78c4250c59182646744f11fbc1b014df0232",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 705097549,
+          "name": "WitchMendokusai-v0.0.5-windows.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.5/WitchMendokusai-v0.0.5-windows.zip",
+          "bytes": 600525669,
+          "sha256": "d6231ef54abe2fbf4f335d6e214f4aa076e25bfe60bc292334073d6a3f534679",
+          "platform": "windows"
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 319886953,
+      "version": "v0.0.4",
+      "tag": "v0.0.4",
+      "title": "v0.0.4",
+      "publishedAt": "2026-05-09T08:24:10Z",
+      "updatedAt": "2026-05-09T08:24:10Z",
+      "date": "2026-05-09",
+      "prerelease": false,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.4",
+      "commit": "714c8643a9f17d18c167b329f1eaf1f61db498e4",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [],
+      "developmentManifest": null
+    },
+    {
+      "id": 203274387,
+      "version": "v0.0.3",
+      "tag": "v0.0.3",
+      "title": "v0.0.3 : Wake Up !",
+      "publishedAt": "2025-03-03T06:30:20Z",
+      "updatedAt": "2025-03-03T06:31:02Z",
+      "date": "2025-03-03",
+      "prerelease": true,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.3",
+      "commit": "46fa1fc685af322fedd19ab1a2ebafbf29e6fbb3",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 234094751,
+          "name": "WM_v0.0.3.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.3/WM_v0.0.3.zip",
+          "bytes": 98069622,
+          "sha256": null,
+          "platform": null
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 161183112,
+      "version": "v0.0.2",
+      "tag": "v0.0.2",
+      "title": "v0.0.2 : 테스트 빌드",
+      "publishedAt": "2024-06-19T00:56:14Z",
+      "updatedAt": "2024-06-19T00:56:14Z",
+      "date": "2024-06-19",
+      "prerelease": true,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.2",
+      "commit": "364a614d1a88ffc922b318b6deeee5f72923eb8c",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 174599136,
+          "name": "WM.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.2/WM.zip",
+          "bytes": 87717646,
+          "sha256": null,
+          "platform": null
+        }
+      ],
+      "developmentManifest": null
+    },
+    {
+      "id": 158914569,
+      "version": "v0.0.1",
+      "tag": "v0.0.1",
+      "title": "v0.0.1 : 테스트 빌드",
+      "publishedAt": "2024-06-05T04:36:30Z",
+      "updatedAt": "2024-06-19T00:56:46Z",
+      "date": "2024-06-05",
+      "prerelease": true,
+      "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/tag/v0.0.1",
+      "commit": "730935a0a8082ccfde8ee6c417e17d03f0ad5be3",
+      "notes": null,
+      "notesStatus": "source-only",
+      "assets": [
+        {
+          "id": 174599834,
+          "name": "WitchMendokusai.zip",
+          "url": "https://github.com/mascari4615/Witch-Mendokusai/releases/download/v0.0.1/WitchMendokusai.zip",
+          "bytes": 83306704,
+          "sha256": null,
+          "platform": null
+        }
+      ],
+      "developmentManifest": null
+    }
+  ]
+}

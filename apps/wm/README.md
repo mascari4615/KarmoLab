@@ -22,11 +22,22 @@ npm run build
 
 ## 공식 게임 사이트
 
-공식 게임 사이트는 `official/`에서 정적 페이지를 생성한다. 앱 폴더에서 `npm run build:official` 뒤 `npm run test:official`로 문서와 링크를 검사한다. `dist-official`을 정적 서버의 루트로 열고 `/`에서 확인할 수 있다.
+`official/data/site.json`은 홈 구성과 화면 문구, `news.json`은 공지, `wiki-editorial.json`은 위키 편집과 표현 규칙을 관리한다. 화면 템플릿은 이 자료를 읽는다. 생성된 HTML과 `*.generated.json`은 편집 대상이 아니다. 인물 소개와 대표 대사는 memo의 인물 문서 한 곳에서 홈과 위키로 전달된다. 검색 색인과 장면 선택 자료는 별도 JSON 파일로 제공한다.
 
-공개 버전이 바뀌면 `official/news.mjs`의 릴리스와 파일 정보를 갱신하고 `node official/check-release.mjs`로 실제 자산과 대조한다. 위키 수치의 기준은 `official/sync-gameplay.mjs`의 태그와 커밋이다. `node official/sync-gameplay.mjs <게임 저장소>`가 해당 버전의 자료를 추출한다.
+다운로드의 정본은 WM GitHub Releases다. 새 개발판은 공개된 prerelease, ZIP, 빌드 manifest, 태그 커밋과 해시가 일치해야 선택된다. 과거 파일의 빌드 종류는 원래대로 보존한다. 위키는 현재 다운로드의 정확한 태그와 커밋에서 Unity 자료를 읽는다.
 
-지도와 공식 사이트는 독립 Worker다. 공식 사이트 공개는 main에서 `Deploy WM official site`를 수동으로 실행한다.
+메인 브랜치의 사이트 변경과 서명된 WM 릴리스 또는 memo 편집 이벤트로 `Deploy WM official site`를 실행한다. 15분 일정이 누락된 신호를 다시 확인한다. 소스가 동일하면 배포를 생략하고 추출이나 검증 실패 시 직전 성공본이 계속 제공된다. 운영 자료가 가리키는 빌드는 `/official/source-state.json`에서 확인한다.
+
+로컬 재현은 `apps/wm`에서 아래 순서로 실행한다. `KARMODDRINE_MEMO_PATH`는 memo 작업 사본의 절대경로이며 공개 범위 검사용 `PORTAL_FORBIDDEN_LIST`는 해당 폴더의 `dotfiles/git-hooks/private-names.txt`다.
+
+```sh
+node ../karmolab/scripts/build-worldbook.mjs
+node official/sync-characters.mjs ../karmolab/data/worldbook.json
+node official/sync-releases.mjs --github-output
+node official/sync-gameplay.mjs <게임-저장소> <출력된-tag> <출력된-commit>
+node official/build.mjs
+node --test official/*.test.mjs official/test-portal.mjs
+```
 
 ## 지도 편집과 저장
 

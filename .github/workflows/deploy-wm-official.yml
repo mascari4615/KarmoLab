@@ -1,7 +1,17 @@
 name: Deploy WM official site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/wm/official/**'
+      - 'apps/wm/public/fonts/**'
+      - 'apps/karmolab/scripts/build-worldbook.mjs'
+      - 'apps/karmolab/scripts/lib/worldbook-compat.mjs'
+      - '.github/workflows/deploy-wm-official.yml'
   workflow_dispatch: {}
+  schedule:
+    - cron: '8,23,38,53 * * * *'
 
 permissions:
   contents: read
@@ -14,18 +24,78 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: apps/wm
+    env:
+      PORTAL_FORBIDDEN_LIST: ${{ github.workspace }}/canon/dotfiles/git-hooks/private-names.txt
+      KARMODDRINE_MEMO_PATH: ${{ github.workspace }}/canon
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - run: node official/build.mjs
-      - run: node --test official/router.test.mjs official/test-portal.mjs
-      - run: node official/check-release.mjs
-      - name: Publish official site
+      - name: Read editorial sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mascari4615/memo
+          ref: main
+          path: canon
+          token: ${{ secrets.MEMO_GITHUB_PAT }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /wm/design/characters/*.md
+            /wm/design/world/*.md
+            /wm/design/web-policy.json
+            /dotfiles/git-hooks/private-names.txt
+      - name: Select public records
+        run: |
+          node ../karmolab/scripts/build-worldbook.mjs > "$RUNNER_TEMP/worldbook.log" 2>&1 || { echo 'Worldbook projection failed'; exit 1; }
+          node official/sync-characters.mjs ../karmolab/data/worldbook.json
+      - name: Read published game builds
+        id: game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node official/sync-releases.mjs --github-output
+      - name: Compare public source revision
+        id: state
+        run: node official/source-state.mjs
+      - name: Read matching Unity records
+        if: steps.state.outputs.changed == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mascari4615/Witch-Mendokusai
+          ref: refs/tags/${{ steps.game.outputs.tag }}
+          path: game
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Assets/_WitchMendokusai/**/*.meta
+            /Assets/_WitchMendokusai/Resources/*.json
+            /Assets/_WitchMendokusai/Core/Input/*.inputactions
+            /Assets/_WitchMendokusai/Domain/**/*.asset
+      - name: Compile site from the selected build
+        if: steps.state.outputs.changed == 'true'
+        env:
+          PORTAL_GAME_TAG: ${{ steps.game.outputs.tag }}
+          PORTAL_GAME_COMMIT: ${{ steps.game.outputs.commit }}
+        run: |
+          node official/sync-gameplay.mjs "$GITHUB_WORKSPACE/game" "$PORTAL_GAME_TAG" "$PORTAL_GAME_COMMIT"
+          node official/build.mjs
+          node official/source-state.mjs --write
+          node --test official/*.test.mjs official/test-portal.mjs
+      - name: Check the release is still current
+        if: steps.state.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node official/check-release.mjs
+      - name: Publish verified sources
+        if: steps.state.outputs.changed == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4.164.0 deploy --config official/wrangler.toml

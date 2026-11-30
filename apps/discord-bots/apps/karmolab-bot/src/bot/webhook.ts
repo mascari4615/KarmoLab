@@ -8,6 +8,7 @@ import { getChannelsForRepo } from '../services/webhook-routes';
 import { isDigestCommit, handleDigestCommit, type GitHubCommit } from '../services/digest-webhook';
 import { syncTaskStatusOnPrMerge } from '../services/task-status-sync';
 import { githubWebhookSecret, isValidGithubSignature } from './github-signature';
+import { refreshWmPortalFromWebhook } from '../services/wm-portal-refresh';
 
 type RawBodyRequest = express.Request & { rawBody?: Buffer };
 
@@ -60,7 +61,8 @@ export function createGithubWebhookApp(client: Client, gameData: GameDataService
 
   app.post('/webhook/github', async (req, res) => {
     const webhookSecret = githubWebhookSecret();
-    if (webhookSecret && !isValidGithubSignature((req as RawBodyRequest).rawBody, req.headers['x-hub-signature-256'], webhookSecret)) {
+    const signatureVerified = Boolean(webhookSecret) && isValidGithubSignature((req as RawBodyRequest).rawBody, req.headers['x-hub-signature-256'], webhookSecret);
+    if (webhookSecret && !signatureVerified) {
       console.warn('[Webhook] 서명 불일치로 거절');
       res.sendStatus(401);
       return;
@@ -68,6 +70,11 @@ export function createGithubWebhookApp(client: Client, gameData: GameDataService
     try {
       const event = req.headers['x-github-event'];
       const payload = req.body;
+      void refreshWmPortalFromWebhook({ event, payload, signatureVerified,
+        deliveryId: typeof req.headers['x-github-delivery'] === 'string' ? req.headers['x-github-delivery'] : undefined,
+      }).then(result => {
+        if (result.outcome !== 'ignored') console.log(`[wm-portal-refresh] ${result.outcome}${result.httpStatus ? ` HTTP ${result.httpStatus}` : ''}`);
+      }).catch(() => console.error('[wm-portal-refresh] failed'));
       console.log(`[Webhook] Received: ${event}`);
 
       const repoFullName: string | undefined = payload.repository?.full_name;

@@ -1,28 +1,68 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { validateGameplay, validateEditorial } from "./wiki-data.mjs";
 
-const repository = process.argv[2];
-if (!repository)
-  throw new Error("Usage: node sync-gameplay.mjs <public-game-checkout>");
-const tag = "v0.0.9";
-const commit = "f2cec0686c7d2c18d07befeda5bd8755cd3abbf9";
+const stdout = process.argv.includes("--stdout");
+const [repository, tag, expectedCommit] = process.argv
+  .slice(2)
+  .filter((arg) => arg !== "--stdout");
+if (!repository || !tag || tag.startsWith("-"))
+  throw new Error(
+    "Usage: node sync-gameplay.mjs <public-game-checkout> <ref> [expectedCommit]",
+  );
 const git = (...args) =>
-  execFileSync("git", ["-C", repository, ...args], {
+  execFileSync("git", ["-C", repository, '-c', 'core.quotepath=false', ...args], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
   });
-if (git("rev-parse", `${tag}^{commit}`).trim() !== commit)
+const commit = git(
+  "rev-parse",
+  "--verify",
+  "--end-of-options",
+  `${tag}^{commit}`,
+).trim();
+if (
+  !/^[a-f0-9]{40}$/.test(commit) ||
+  (expectedCommit && expectedCommit !== commit)
+)
   throw new Error("Release commit mismatch");
 const root = "Assets/_WitchMendokusai/";
+const editorial = validateEditorial(
+  JSON.parse(
+    readFileSync(
+      new URL("./data/wiki-editorial.json", import.meta.url),
+      "utf8",
+    ),
+  ),
+);
+const policy = editorial.policy;
 const source = (path) => git("show", `${commit}:${root}${path}`);
 const resolveCache = new Map();
+const guidPaths = new Map(
+  git(
+    "-c",
+    "core.quotepath=false",
+    "grep",
+    "-n",
+    "^guid: ",
+    commit,
+    "--",
+    `:(glob)${root}**/*.meta`,
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const match = line.match(
+        /^[a-f0-9]{40}:(.*)\.meta:\d+:guid: ([a-f0-9]{32})$/,
+      );
+      if (!match) throw new Error("Invalid asset GUID index");
+      return [match[2], match[1]];
+    }),
+);
 function resolveGuid(guid) {
   if (!resolveCache.has(guid)) {
-    const match = git("grep", "-l", `guid: ${guid}`, commit, "--", "*.meta")
-      .trim()
-      .split("\n")[0];
-    if (!match) throw new Error(`Missing release reference ${guid}`);
-    const path = match.slice(commit.length + 1, -5);
+    const path = guidPaths.get(guid);
+    if (!path) throw new Error(`Missing release reference ${guid}`);
     resolveCache.set(guid, git("show", `${commit}:${path}`));
   }
   return resolveCache.get(guid);
@@ -65,7 +105,9 @@ const weapons = paths
   .filter((w) => Number.isInteger(w.iD))
   .map(({ iD, ...w }) => ({ id: iD, ...w }));
 const data = {
+  schemaVersion: 2,
   provenance: {
+    ref: tag,
     tag,
     commit,
     repository: "https://github.com/Mascari4615/Witch-Mendokusai",
@@ -101,16 +143,33 @@ data.evolutions = [
     id: field(text, "ID"),
     name: field(text, "Name"),
     description: field(text, "Description"),
+    maxStack: field(text, "MaxStack"),
     requirements,
   };
 });
-const dungeon = source("Domain/Dungeon/Dungeon/D_0_슬라임숲.asset");
-const eventText = source("Domain/Dungeon/Survival/SET_SlimeForest10.asset");
+const dungeonPaths = git(
+  "ls-tree",
+  "-r",
+  "--name-only",
+  commit,
+  `${root}Domain/Dungeon/Dungeon/`,
+)
+  .split("\n")
+  .filter((path) => path.endsWith(".asset"));
+const dungeons = dungeonPaths.map((path) => git("show", `${commit}:${path}`));
+const dungeon = dungeons.find((text) => field(text, "ID") === policy.dungeonId);
+if (!dungeon)
+  throw new Error("Configured dungeon is absent from selected source");
+const eventGuid = dungeon.match(
+  /<EventTable>k__BackingField:.*guid: ([a-f0-9]{32})/,
+)?.[1];
+if (!eventGuid) throw new Error("Dungeon has no event table reference");
+const eventText = resolveGuid(eventGuid);
 const enemyGuids = new Set(
   [
     ...dungeon
       .split("<MonsterWaves>k__BackingField:")[1]
-      .split("<Survival")[0]
+      .split("  <ResourceNodeWaves>")[0]
       .matchAll(/guid: ([a-f0-9]{32})/g),
   ].map((m) => m[1]),
 );
@@ -157,6 +216,29 @@ data.events = eventText
     guaranteedChest: block.includes("<GuaranteedChest>k__BackingField: 1"),
   }));
 data.bossSeconds = field(dungeon, "TimeBySecond");
+data.dungeon = {
+  id: field(dungeon, "ID"),
+  name: field(dungeon, "Name"),
+  description: field(dungeon, "Description"),
+  duration: field(dungeon, "TimeBySecond"),
+  objectiveType: field(dungeon, "ObjectiveType"),
+  clearValue: field(dungeon, "ClearValue"),
+};
+data.progression = {
+  base: Number(rules.match(/ExpBaseRequired: ([\d.]+)/)?.[1]),
+  bands: [
+    ...(
+      rules.split("ExpCurveBands:")[1]?.split("ExpBarrierGainMultiplier:")[0] ||
+      ""
+    ).matchAll(
+      /FromLevel: ([\d.]+)\s+Increment: ([\d.]+)\s+BarrierExtra: ([\d.]+)/g,
+    ),
+  ].map(([, level, increment, extra]) => ({
+    fromLevel: Number(level),
+    increment: Number(increment),
+    barrierExtra: Number(extra),
+  })),
+};
 data.controls = JSON.parse(source("Core/Input/WMInput.inputactions"))
   .maps.filter((m) => m.name === "Player")
   .flatMap((m) => m.bindings)
@@ -169,11 +251,19 @@ data.charges = Object.fromEntries(
   ]),
 );
 for (const enemy of data.enemies) delete enemy.guid;
+const hiddenPatterns = policy.hiddenNamePatterns.map(
+  (pattern) => new RegExp(pattern, "i"),
+);
+const hidden = (record) =>
+  hiddenPatterns.some((pattern) => pattern.test(record.name));
 const excludedItemIds = new Set([
-  10, 11, 12, 13, 14, 16, 17, 18, 19, 24, 27, 31, 32, 33, 34, 35, 41, 43, 44,
-  45, 46, 54, 55, 56, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 9000006,
+  ...policy.excludedItemIds,
+  ...data.items.filter(hidden).map((r) => r.id),
 ]);
-const excludedBuildingIds = new Set([2, 3]);
+const excludedBuildingIds = new Set([
+  ...policy.excludedBuildingIds,
+  ...data.buildings.filter(hidden).map((r) => r.id),
+]);
 const excludedCraftIds = new Set(
   data.crafts
     .filter(
@@ -192,26 +282,35 @@ data.weapons = data.weapons.map((w) => ({
   ...w,
   description: w.description
     .split(/(?<=[.!?。])\s*/)
-    .filter((s) => !/(임시|테스트|TODO|TBD|TEMP|placeholder)/i.test(s))
+    .filter(
+      (s) =>
+        !policy.omitDescriptionSentences.some((term) =>
+          s.toLowerCase().includes(term.toLowerCase()),
+        ),
+    )
     .join(" "),
 }));
+data.weapons = data.weapons.filter((w) => !hidden(w));
 data.editorial = {
   excludedItemIds: [...excludedItemIds],
   excludedCraftIds: [...excludedCraftIds],
   excludedBuildingIds: [...excludedBuildingIds],
 };
-mkdirSync(new URL("./data/", import.meta.url), { recursive: true });
-writeFileSync(
-  new URL("./data/gameplay.generated.json", import.meta.url),
-  JSON.stringify(data, null, 2) + "\n",
-);
-console.log(
-  JSON.stringify(
-    Object.fromEntries(
-      ["items", "crafts", "buildings", "weapons"].map((k) => [
-        k,
-        data[k].length,
-      ]),
+validateGameplay(data);
+if (!stdout) {
+  mkdirSync(new URL("./data/", import.meta.url), { recursive: true });
+  writeFileSync(
+    new URL("./data/gameplay.generated.json", import.meta.url),
+    JSON.stringify(data, null, 2) + "\n",
+  );
+  console.log(
+    JSON.stringify(
+      Object.fromEntries(
+        ["items", "crafts", "buildings", "weapons"].map((k) => [
+          k,
+          data[k].length,
+        ]),
+      ),
     ),
-  ),
-);
+  );
+} else process.stdout.write(JSON.stringify(data));
