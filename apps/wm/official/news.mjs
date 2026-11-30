@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { site, html as escape } from './presentation.mjs';
 import { selectDownload, repositoryUrl } from './release-data.mjs';
 
 const catalogue = JSON.parse(readFileSync(new URL('./data/releases.generated.json', import.meta.url), 'utf8'));
 const content = JSON.parse(readFileSync(new URL('./data/news.json', import.meta.url), 'utf8'));
 if (catalogue.schemaVersion !== 1 || !catalogue.releases?.length || content.schemaVersion !== 1) throw new Error('Missing valid portal release/content data');
 const L = content.labels;
-const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const slug = release => /^[a-zA-Z0-9._-]+$/.test(release.tag) && !['.', '..'].includes(release.tag) ? release.tag : 'release-' + release.id;
-const internal = (path, text) => '<a href="/official/' + path + '">' + escape(text) + '</a>';
+const internal = (path, text) => '<a href="' + escape(site.base + path) + '">' + escape(text) + '</a>';
 const external = (url, text) => '<a href="' + escape(url) + '" rel="noopener noreferrer">' + escape(text) + '</a>';
 const shell = body => '<div class="wm-news">' + body + '</div>';
 const heading = (label, title, description = '') => '<header class="wm-news-heading">' + (label ? '<p class="wm-news-kicker">' + escape(label) + '</p>' : '') + '<h1>' + escape(title) + '</h1>' + (description ? '<p>' + escape(description) + '</p>' : '') + '</header>';
@@ -19,11 +19,11 @@ const steps = () => '<ol class="wm-news-install">' + content.installation.map(st
 export const releases = catalogue.releases;
 export const currentDownload = selectDownload(catalogue);
 const latest = releases[0];
-const releaseHref = release => '/official/updates/' + slug(release) + '/';
+const releaseHref = release => site.base + 'updates/' + slug(release) + '/';
 const kindLabel = release => release.developmentManifest ? L.development : release.prerelease ? L.prerelease : L.release;
 
 export const homeNews = [
-  ...content.notices.map(notice => ({ kind: 'news', id: notice.id, href: '/official/news/' + notice.id + '/', title: notice.title, date: notice.updatedAt, category: L.guide, summary: notice.summary })),
+  ...content.notices.map(notice => ({ kind: 'news', id: notice.id, href: site.base + 'news/' + notice.id + '/', title: notice.title, date: notice.updatedAt, category: L.guide, summary: notice.summary })),
   ...releases.map(release => ({ kind: 'update', id: release.id, href: releaseHref(release), title: release.title, date: release.date, category: L.updates, summary: release.notes?.split(/\r?\n/).find(line => line.trim()) || '' })),
 ].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -31,7 +31,7 @@ function rows(entries) {
   return '<div class="wm-news-list">' + entries.map(entry => '<a class="wm-news-row" href="' + escape(entry.href) + '"><span class="wm-news-meta"><span>' + escape(entry.category) + '</span>' + date(entry.date) + '</span><span class="wm-news-row-content"><strong>' + escape(entry.title) + '</strong>' + (entry.summary ? '<span>' + escape(entry.summary) + '</span>' : '') + '</span></a>').join('') + '</div>';
 }
 function releaseLead() {
-  return '<a class="wm-news-lead" href="' + releaseHref(latest) + '"><img src="/official/assets/forest.webp" alt="" width="1120" height="630" fetchpriority="high"><div><p class="wm-news-kicker">' + escape(kindLabel(latest)) + '</p><h2>' + escape(latest.title) + '</h2>' + date(latest.publishedAt) + '</div></a>';
+  return '<a class="wm-news-lead" href="' + releaseHref(latest) + '"><img src="' + escape(site.base + 'assets/' + site.art.news) + '" alt="" width="1120" height="630" fetchpriority="high"><div><p class="wm-news-kicker">' + escape(kindLabel(latest)) + '</p><h2>' + escape(latest.title) + '</h2>' + date(latest.publishedAt) + '</div></a>';
 }
 function assetFacts(asset) {
   return '<dl>' + fact(L.fileName, asset.name) + fact(L.platform, asset.platform || L.unknownPlatform) + fact(L.bytes, asset.bytes.toLocaleString('en-US') + ' bytes') + fact(L.digest, asset.sha256 || L.digestUnknown) + '</dl>';
@@ -53,8 +53,8 @@ function downloadBody() {
   const status = isDevelopment ? L.development : L.legacy;
   const checksum = asset.sha256 ? '<details><summary>' + escape(L.shaCommand) + '</summary><code class="wm-news-checksum">' + asset.sha256 + '</code><pre><code>' + escape('Get-FileHash -LiteralPath "' + asset.name.replaceAll('"', '""') + '" -Algorithm SHA256') + '</code></pre></details>' : '';
   return shell(heading('', L.download, L.downloadDescription) +
-    '<p class="wm-news-note">' + escape(isDevelopment ? L.developmentWarning : L.developmentUnavailable) + '</p>' +
-    '<section class="wm-news-download" aria-label="' + escape(L.download) + '"><div class="wm-news-download-art"><img src="/official/assets/forest.webp" alt="' + escape(L.downloadArtAlt) + '" width="1120" height="630" fetchpriority="high"></div><div class="wm-news-download-content"><p class="wm-news-kicker">' + escape(status) + '</p><h2>' + escape(release.title) + '</h2><p class="wm-news-version">' + escape(release.tag) + ' <span>' + escape(L.published) + ' ' + date(release.publishedAt) + '</span></p><p>' + escape(isDevelopment ? L.developmentWarning : L.legacyWarning) + '</p><a class="wm-news-download-button" href="' + escape(asset.url) + '">' + escape(L.zip) + '<span>' + (asset.bytes / 1000000).toFixed(1) + ' MB</span></a><p>' + internal('updates/' + slug(release) + '/', L.updates) + '</p></div></section>' +
+    (isDevelopment ? '' : '<p class="wm-news-note">' + escape(L.developmentUnavailable) + '</p>') +
+    '<section class="wm-news-download" aria-label="' + escape(L.download) + '"><div class="wm-news-download-art"><img src="' + escape(site.base + 'assets/' + site.art.news) + '" alt="' + escape(L.downloadArtAlt) + '" width="1120" height="630" fetchpriority="high"></div><div class="wm-news-download-content"><p class="wm-news-kicker">' + escape(status) + '</p><h2>' + escape(release.title) + '</h2><p class="wm-news-version">' + escape(release.tag) + ' <span>' + escape(L.published) + ' ' + date(release.publishedAt) + '</span></p><p>' + escape(isDevelopment ? L.developmentWarning : L.legacyWarning) + '</p><a class="wm-news-download-button" href="' + escape(asset.url) + '">' + escape(L.zip) + '<span>' + (asset.bytes / 1000000).toFixed(1) + ' MB</span></a><p>' + internal('updates/' + slug(release) + '/', L.updates) + '</p></div></section>' +
     '<div class="wm-news-download-layout"><section class="wm-news-article"><h2>' + escape(L.install) + '</h2>' + steps() + '<p>' + internal('news/download-guide/', L.installHelp) + '</p><h2>' + escape(L.support) + '</h2>' + external(repositoryUrl + '/issues', L.support) + '</section><aside class="wm-news-file"><h2>' + escape(L.fileInfo) + '</h2>' + assetFacts(asset) + '<p>' + escape(L.checked) + ' ' + date(catalogue.fetchedAt) + '</p>' + (commit ? '<p>' + escape(L.sourceCommit) + ' ' + external(repositoryUrl + '/tree/' + commit, commit) + '</p>' : '') + external(release.url, L.source) + checksum + '</aside></div>');
 }
 export function buildNews() {
