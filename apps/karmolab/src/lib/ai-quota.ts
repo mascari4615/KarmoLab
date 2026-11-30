@@ -240,7 +240,7 @@ function resetHtml(epoch: number, stale = false, compact = false): string {
   if (compact) {
     const caption = passed && !stale ? until(epoch) : resetClock(epoch);
     const label = stale && passed ? '기록상 초기화' : '초기화';
-    return `<time class="myai-reset${stale && passed ? ' myai-reset--past' : ''}" datetime="${date.toISOString()}" title="${esc(label + ' ' + full)}" aria-label="${esc(label + ' ' + caption)}">${esc(caption)}</time>`;
+    return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(label + ' ' + full)}" aria-label="${esc(label + ' ' + caption)}">${esc(stale && passed ? '기록 ' + caption : caption)}</time>`;
   }
   if (stale && passed) {
     return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">기록상 초기화 ${esc(resetClock(epoch))}</time>`;
@@ -365,7 +365,9 @@ function dashReadingsHtml(readings: DashReading[], stale: boolean): string {
   const shared = readings.length > 1 && firstReset && readings.every(({ window }) => window.resets_at === firstReset)
     ? firstReset : null;
   const items = readings.map(({ window, period }) => dashLimitHtml(window, stale, period, !shared)).join('');
-  return items + (shared ? `<span class="myai-shared-reset">${resetHtml(shared, stale, true)}</span>` : '');
+  return shared
+    ? `<span class="myai-reading-cluster">${items}<span class="myai-shared-reset"><span aria-hidden="true">◷</span>${resetHtml(shared, stale, true)}</span></span>`
+    : items;
 }
 
 function dashLimitHtml(window: QuotaWindow, stale: boolean, period: string, showReset: boolean): string {
@@ -535,34 +537,33 @@ export function buildQuota(
     .myai-wrap--dash { container: quota / inline-size; gap: 8px; }
     .myai-wrap--dash .myai-top { min-height: 44px; }
     .myai-wrap--dash .myai-actions { margin-inline-start: auto; }
-    .myai-wrap--dash .myai-updated { flex: 1 1 100px; color: var(--text-secondary); font-size: var(--font-size-2xs); }
+    .myai-wrap--dash .myai-updated { flex: 1 1 100px; color: var(--text-secondary); font-size: var(--font-size-xs); }
     .myai-wrap--dash .myai-updated:empty::before { content: "◷ 초기화 시각"; }
     .myai-wrap--dash .myai-mode { min-height: 44px; padding-inline: 12px; font-size: var(--font-size-xs); }
     .myai-wrap--dash .myai-refresh { min-width: 44px; min-height: 44px; font-size: var(--font-size-lg); }
     .myai-wrap--dash .myai-mode--on { color: var(--text-primary); background: var(--accent-subtle); box-shadow: inset 0 -2px var(--accent); }
     .myai-wrap--dash :is(.myai-mode, .myai-refresh, summary):focus-visible { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; }
     .myai-wrap--dash .myai-cards { display: block; }
-    .myai-quota-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--accent); background: var(--bg-secondary); }
-    .myai-service { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 8px; }
+    .myai-quota-list { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--accent); background: var(--bg-secondary); font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+    .myai-service { min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; padding: 8px 10px; }
     .myai-service + .myai-service { border-top: 1px solid var(--border); }
-    .myai-service h3 { flex: 0 0 114px; margin: 0; font-size: var(--font-size-sm); }
-    .myai-brand { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+    .myai-service h3 { flex: 0 0 120px; margin: 0; color: var(--text-primary); font-size: var(--font-size-sm); line-height: 26px; font-weight: 700; }
+    .myai-brand { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; }
     .myai-provider-icon { flex: none; object-fit: contain; }
     html[data-theme="dark"] .myai-provider-icon--mono { filter: invert(1); }
-    .myai-service-values, .myai-model-limits { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; }
+    .myai-service-values, .myai-model-limits, .myai-reading-cluster { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
     .myai-service-values { flex: 1 1 164px; }
-    .myai-reading { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-    .myai-reading-period { color: var(--text-secondary); font-size: var(--font-size-2xs); }
-    .myai-reading + .myai-reading { border-inline-start: 1px solid var(--border); padding-inline-start: 8px; }
-    .myai-model-title { color: var(--accent-ink, var(--text-secondary)); font-size: var(--font-size-2xs); font-weight: 700; }
-    .myai-model-limits + .myai-model-limits { margin-inline-start: 1px; }
-    .myai-limit-number { color: var(--text-primary); font-size: var(--font-size-lg); line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .myai-limit-number small { font-size: var(--font-size-2xs); }
-    .myai-limit-number--danger { color: var(--error); }
-    .myai-limit-number--unknown, .myai-service-status { color: var(--accent-ink, var(--text-secondary)); font-size: var(--font-size-2xs); }
+    .myai-reading { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+    .myai-reading-period { color: var(--text-primary); font-size: var(--font-size-xs); line-height: 1.25; padding: 2px 5px; background: var(--bg-tertiary); }
+    .myai-model-title { color: var(--text-primary); font-size: var(--font-size-xs); font-weight: 700; }
+    .myai-limit-number { color: var(--text-primary); font-size: var(--font-size-display-sm); line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .myai-limit-number small { font-size: var(--font-size-xs); margin-inline-start: 1px; }
+    .myai-limit-number--danger { color: color-mix(in srgb, var(--error) 70%, var(--text-primary)); }
+    .myai-limit-number--unknown, .myai-service-status { color: var(--text-primary); font-size: var(--font-size-xs); }
     .myai-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .myai-service-values .myai-reset { color: var(--text-secondary); font-size: var(--font-size-3xs); }
-    .myai-service-values .myai-reset--past { text-decoration: line-through; }
+    .myai-service-values .myai-reset, .myai-shared-reset { color: var(--text-secondary); font-size: var(--font-size-xs); }
+    .myai-shared-reset { display: inline-flex; align-items: baseline; gap: 5px; }
+    .myai-model-limits + .myai-model-limits { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
     .myai-collection { position: relative; }
     .myai-collection summary { min-width: 44px; min-height: 44px; display: grid; place-items: center; list-style: none; cursor: pointer; color: var(--text-secondary); font-size: var(--font-size-lg); }
     .myai-collection summary:hover, .myai-collection[open] summary { color: var(--text-primary); background: var(--bg-hover); }
@@ -577,12 +578,15 @@ export function buildQuota(
     .myai-collection-plan { margin-inline-start: 6px; color: var(--text-secondary); text-transform: uppercase; font-weight: normal; }
     .myai-collection :is(.myai-note, .myai-wall) { color: var(--text-secondary); }
     @container quota (max-width: 560px) {
-      .myai-service h3 { flex-basis: 94px; font-size: var(--font-size-xs); }
-      .myai-service { gap: 3px 7px; padding-inline: 5px; }
-      .myai-service-values, .myai-model-limits { gap: 3px 6px; }
-      .myai-reading { gap: 3px; }
-      .myai-reading + .myai-reading { padding-inline-start: 5px; }
-      .myai-limit-number { font-size: var(--font-size-md); }
+      .myai-service h3 { flex-basis: 100px; }
+      .myai-service { gap: 5px 10px; padding-inline: 7px; }
+      .myai-service-values, .myai-model-limits, .myai-reading-cluster { gap: 6px 10px; }
+      .myai-reading { gap: 6px; }
+      .myai-model-limits { flex: 1 1 100%; }
+      .myai-model-limits + .myai-model-limits { border-inline-start: 0; padding-inline-start: 0; }
+    }
+    @container quota (max-width: 320px) {
+      .myai-service-values { flex-basis: 100%; }
     }
     @media (prefers-reduced-motion: reduce) { .myai-bar-fill { transition: none; } }
     `
