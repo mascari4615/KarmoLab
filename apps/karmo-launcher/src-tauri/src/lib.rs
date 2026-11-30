@@ -670,8 +670,21 @@ fn local_path(handle: &AppHandle, app: &Value) -> Result<PathBuf, String> {
 
 const VERSION_FILE: &str = ".karmo-version";
 
-/// 로컬 서버 항목의 포트 (`local.port`). 떠 있으면 다시 안 켜고 브라우저만 엶
+/// 로컬 열기와 상태 판정에서 공유하는 루프백 주소
+fn local_open_url(app: &Value) -> Option<reqwest::Url> {
+    let url = reqwest::Url::parse(str_at(app, &["local", "open"])?).ok()?;
+    (url.scheme() == "http"
+        && matches!(url.host_str(), Some("127.0.0.1" | "localhost"))
+        && url.username().is_empty()
+        && url.password().is_none())
+    .then_some(url)
+}
+
+/// URL이 없는 이전 항목은 목록의 별도 포트 사용
 fn local_port(app: &Value) -> Option<u16> {
+    if let Some(url) = local_open_url(app) {
+        return url.port_or_known_default();
+    }
     app.get("local")?.get("port")?.as_u64().and_then(|p| u16::try_from(p).ok())
 }
 
@@ -680,18 +693,32 @@ fn port_open(port: u16) -> bool {
     std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(150)).is_ok()
 }
 
+#[cfg(test)]
+#[test]
+fn local_endpoint_uses_one_url_for_open_and_port() {
+    let mut app = serde_json::json!({"local": {"open": "http://127.0.0.1:18273/studio.html"}});
+    assert_eq!(local_port(&app), Some(18273));
+    assert_eq!(local_open_url(&app).unwrap().path(), "/studio.html");
+    app["local"]["open"] = serde_json::json!("http://localhost:18274/studio.html");
+    assert_eq!(local_port(&app), Some(18274));
+    app["local"] = serde_json::json!({"port": 18275});
+    assert_eq!(local_port(&app), Some(18275));
+    app["local"]["open"] = serde_json::json!("http://localhost.example:18274/");
+    assert!(local_open_url(&app).is_none());
+}
+
 /// `local.open` 주소를 포트가 열리면 엶 (최대 30초). 이 PC 주소만
 fn open_when_ready(app: &Value) {
-    let (Some(url), Some(port)) = (str_at(app, &["local", "open"]).map(String::from), local_port(app)) else {
+    let Some(url) = local_open_url(app) else {
         return;
     };
-    if !url.starts_with("http://127.0.0.1:") && !url.starts_with("http://localhost:") {
+    let Some(port) = url.port_or_known_default() else {
         return;
-    }
+    };
     std::thread::spawn(move || {
         for _ in 0..150 {
             if port_open(port) {
-                let _ = open::that(&url);
+                let _ = open::that(url.as_str());
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(200));
