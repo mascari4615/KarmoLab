@@ -234,11 +234,14 @@ function resetHtml(epoch: number, stale = false, compact = false): string {
   const date = new Date(epoch * 1000);
   if (!Number.isFinite(date.getTime())) return '';
   const full = date.toLocaleString();
-  if (stale && epoch <= nowSecs()) {
-    return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">기록상 초기화 ${esc(resetClock(epoch))}</time>`;
-  }
+  const passed = epoch <= nowSecs();
   if (compact) {
-    return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">${esc(epoch <= nowSecs() ? until(epoch) : resetClock(epoch))}${epoch > nowSecs() ? ' 초기화' : ''}</time>`;
+    const caption = passed && !stale ? until(epoch) : resetClock(epoch);
+    const label = stale && passed ? '기록상 초기화' : '초기화';
+    return `<time class="myai-reset${stale && passed ? ' myai-reset--past' : ''}" datetime="${date.toISOString()}" title="${esc(label + ' ' + full)}" aria-label="${esc(label + ' ' + caption)}">${esc(caption)}</time>`;
+  }
+  if (stale && passed) {
+    return `<time class="myai-reset" datetime="${date.toISOString()}" title="${esc(full)}">기록상 초기화 ${esc(resetClock(epoch))}</time>`;
   }
   const text = t(
     'my-ai.time.reset_at',
@@ -301,39 +304,33 @@ function countHtml(c: QuotaCount): string {
     </div>`;
 }
 
-function summaryMetricHtml(window: QuotaWindow, stale: boolean, label: string, comparison = false): string {
+function summaryMetricHtml(window: QuotaWindow, stale: boolean, label: string): string {
   const reset = window.resets_at ? resetHtml(window.resets_at, stale, true) : '';
   if (window.used_percent === null || !Number.isFinite(window.used_percent)) {
-    return `<div class="myai-summary-metric"><span>${esc(label)}</span><strong>수치 없음</strong>${reset}</div>`;
+    return `<div class="myai-summary-metric"><span>${esc(label)}</span><strong class="myai-missing">수치 없음</strong>${reset}</div>`;
   }
   const used = Math.round(Math.max(0, Math.min(100, window.used_percent)) * 10) / 10;
   const value = meterMode === 'used' ? used : Math.round((100 - used) * 10) / 10;
   const tone = gaugeTone(used);
   const meaning = meterMode === 'used' ? `${value}% 사용` : `${value}% 남음`;
-  const track = comparison
-    ? `<span class="myai-bar myai-comparison" aria-hidden="true"><span class="myai-bar-fill myai-bar-fill--${tone}" style="width:${value}%"></span></span>`
-    : '';
-  return `<div class="myai-summary-metric myai-summary-metric--${tone}"><span>${esc(label)}</span><strong aria-label="${meaning}">${value}<span>%</span></strong>${reset}${track}</div>`;
+  return `<div class="myai-summary-metric myai-summary-metric--${tone}"><span>${esc(label)}</span><strong aria-label="${meaning}">${value}<span>%</span></strong>${reset}</div>`;
 }
 
-function quotaWindowsHtml(windows: QuotaWindow[], stale: boolean, dashMode: boolean, antigravity: boolean): string {
+function dashWindowsHtml(windows: QuotaWindow[], stale: boolean, antigravity: boolean): string {
   if (!windows.length) return '';
-  if (!dashMode) return windows.map((window) => gaugeHtml(window, stale)).join('');
   if (!antigravity) {
     return `<div class="myai-summary">${windows.map((window) => summaryMetricHtml(window, stale, windowLabel(window.key))).join('')}</div>`;
   }
   const groups = [
-    { prefix: 'antigravity_gemini_', label: 'Gemini 모델군' },
-    { prefix: 'antigravity_claude_gpt_', label: 'Claude/GPT 모델군' },
+    { prefix: 'antigravity_gemini_', label: 'Gemini' },
+    { prefix: 'antigravity_claude_gpt_', label: 'Claude / GPT' },
   ];
-  const compareFiveHour = groups.every(({ prefix }) => windows.some((window) =>
-    window.key === prefix + 'five_hour' && Number.isFinite(window.used_percent)));
   const modelGroups = groups.map(({ prefix, label }) => {
     const members = windows.filter((window) => window.key.startsWith(prefix));
     if (!members.length) return '';
     const metrics = members.map((window) => {
       const period = window.key.slice(prefix.length);
-      return summaryMetricHtml(window, stale, windowLabel(period), compareFiveHour && period === 'five_hour');
+      return summaryMetricHtml(window, stale, windowLabel(period));
     }).join('');
     return `<section class="myai-model-group"><h4>${label}</h4><div class="myai-summary">${metrics}</div></section>`;
   }).join('');
@@ -342,36 +339,31 @@ function quotaWindowsHtml(windows: QuotaWindow[], stale: boolean, dashMode: bool
     + (other.length ? `<div class="myai-summary">${other.map((window) => summaryMetricHtml(window, stale, windowLabel(window.key))).join('')}</div>` : '');
 }
 
-function cardBodyHtml(data: VendorQuota, excludeLoginNote = false, dashMode = false, antigravity = false): string {
-  const parts: string[] = [];
+function quotaNotesHtml(data: VendorQuota, excludeLoginNote: boolean): string[] {
   const notes: string[] = [];
   for (const note of data.notes) {
     if (note === 'claude-cli-login-required') {
-      if (!excludeLoginNote) notes.push(dashMode
-        ? '<details class="myai-note"><summary>웹에서 수집함</summary><p>CLI를 연결하려면 수집 PC에서 <code>claude auth login</code>을 실행하세요.</p></details>'
-        : '<p class="myai-note">Claude CLI 로그인 필요. 사용량은 웹에서 가져왔습니다. CLI를 다시 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>');
-    } else if (dashMode && note.startsWith('from:')) {
-      notes.push(`<p class="myai-note">수집 PC ${esc(note.slice(5).toUpperCase())}</p>`);
+      if (!excludeLoginNote) notes.push('<p class="myai-note">Claude CLI 로그인 필요. 사용량은 웹에서 가져왔습니다. CLI를 다시 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>');
     } else {
       notes.push(`<p class="myai-note">${esc(noteText(note))}</p>`);
     }
   }
-  const windows = quotaWindowsHtml(data.windows, !data.live, dashMode, antigravity);
-  if (!dashMode) parts.push(...notes);
-  if (windows) parts.push(windows);
-  parts.push(...data.counts.map(countHtml));
   if (data.last_rate_limited_at) {
-    parts.push(
+    notes.push(
       `<p class="myai-wall">${esc(
         t('my-ai.t13', { when: ago(data.last_rate_limited_at) }, `마지막으로 한도에 막힌 때: ${ago(data.last_rate_limited_at)}`)
       )}</p>`
     );
   }
-  if (parts.length === 0) {
-    parts.push(`<p class="myai-note">${esc(t('my-ai.t14', undefined, '표시할 값이 없다.'))}</p>`);
-  }
-  if (dashMode && notes.length) parts.push(`<footer class="myai-meta">${notes.join('')}</footer>`);
-  return parts.join('');
+  return notes;
+}
+
+function cardBodyHtml(data: VendorQuota, excludeLoginNote = false): string {
+  return [
+    ...quotaNotesHtml(data, excludeLoginNote),
+    ...data.windows.map((window) => gaugeHtml(window, !data.live)),
+    ...data.counts.map(countHtml),
+  ].join('') || `<p class="myai-note">${esc(t('my-ai.t14', undefined, '표시할 값이 없다.'))}</p>`;
 }
 
 function freshnessHtml(data: VendorQuota): string {
@@ -384,7 +376,44 @@ function freshnessHtml(data: VendorQuota): string {
   )}">${esc(t('my-ai.t18', { when }, `${when} 관측`))}</span>`;
 }
 
-function renderCard(card: VendorCard, dashMode: boolean): string {
+const DASH_PROVIDER_ICONS: ReadonlyMap<string, string> = new Map([
+  ['claude', 'claude-color'],
+  ['codex', 'codex-color'],
+  ['grok', 'grok'],
+  ['gemini', 'gemini-color'],
+  ['antigravity', 'antigravity-color'],
+]);
+
+function renderDashRow(card: VendorCard): string {
+  const quota = card.quota;
+  const observed = quota?.observed_at;
+  const manual = card.error === 'antigravity-manual-check';
+  const older = Boolean(quota && !quota.live && (!observed || nowSecs() - observed > 900));
+  const status = card.error
+    ? (manual ? '수동 확인' : quota ? '마지막 기록' : '조회 실패')
+    : older ? '지난 기록' : '';
+  const icon = DASH_PROVIDER_ICONS.get(card.id);
+  const mark = icon ? `<img class="myai-provider-icon${card.id === 'grok' ? ' myai-provider-icon--mono' : ''}" src="/apps/karmolab/img/widgets/mydash/quota/${icon}.svg" alt="" width="24" height="24">` : '';
+  const plan = quota?.plan ? `<span class="myai-row-plan">${esc(quota.plan)}</span>` : '';
+  const limits = quota ? dashWindowsHtml(quota.windows, !quota.live, card.id === 'antigravity') : '';
+  const counts = quota?.counts.map(countHtml).join('') ?? '';
+  const time = observed ? `<p class="myai-note">관측 ${esc(ago(observed))}</p>` : '';
+  const error = card.error === 'claude-login-and-web-unavailable' ? 'Claude CLI 로그인과 웹 사용량 확인이 필요합니다.'
+    : card.error === 'claude-web-unavailable' ? 'Claude 웹 사용량 조회에 실패했습니다.'
+    : card.error ? errorText(card.error) : '';
+  const recovery = card.id === 'claude' && card.error
+    ? '<p class="myai-note"><a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude 사용량</a> 로그인 확인 후 새로고침</p>' : '';
+  const details = time + (error ? `<p class="myai-note">${esc(error)}</p>` : '')
+    + recovery + (quota ? quotaNotesHtml(quota, Boolean(card.error)).join('') : '');
+  const label = esc(card.label);
+  return `<section class="myai-row">
+    <header class="myai-provider">${mark}<div><h3>${label}</h3>${plan}${status ? `<span class="myai-row-status">${status}</span>` : ''}</div></header>
+    <div class="myai-row-values">${limits}${counts}${limits || counts || status ? '' : '<span class="myai-empty">수치 없음</span>'}</div>
+    ${details ? `<details class="myai-row-details" data-vendor="${esc(card.id)}"><summary aria-label="${label} 수집 정보" title="${label} 수집 정보">⋯</summary><div>${details}</div></details>` : ''}
+  </section>`;
+}
+
+function renderCard(card: VendorCard): string {
   const manualInfo = card.id === 'antigravity' && card.error === 'antigravity-manual-check' && !card.quota;
   const chips: string[] = [];
   if (manualInfo) {
@@ -413,21 +442,18 @@ function renderCard(card: VendorCard, dashMode: boolean): string {
     issue = `<p class="myai-error">${title}${card.quota ? ' 마지막 기록을 표시합니다.' : ''}</p>`;
     if (cliLoginNeeded) recovery += '<p class="myai-note">CLI를 연결하려면 수집 PC의 터미널에서 <code>claude auth login</code>을 실행하세요.</p>';
     if (webFailed) {
-      const retry = dashMode ? '강제 새로고침하세요.' : 'Dash 구독 탭에서 강제 새로고침하세요.';
+      const retry = 'Dash 구독 탭에서 강제 새로고침하세요.';
       recovery += `<p class="myai-note">수집 PC의 Edge에서 <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude 사용량</a>을 열어 로그인 상태를 확인한 뒤 ${retry}</p>`;
     }
   } else if (card.error) {
     issue = `<p class="myai-error">${esc(errorText(card.error))}</p>`;
   }
-  if (recovery) issue += dashMode && card.quota
-    ? `<details class="myai-note myai-recovery"><summary>복구 방법</summary>${recovery}</details>`
-    : recovery;
-  const body = (issue + (card.quota ? cardBodyHtml(card.quota, Boolean(card.error), dashMode, card.id === 'antigravity') : '') + login)
+  const body = (issue + recovery + (card.quota ? cardBodyHtml(card.quota, Boolean(card.error)) : '') + login)
     || `<p class="myai-note">${esc(t('my-ai.t19', undefined, '읽는 중...'))}</p>`;
 
   const showErrorStyle = Boolean(card.error) && !manualInfo;
   return `
-    <section class="myai-card${showErrorStyle ? ' myai-card--error' : ''}${dashMode && card.id === 'antigravity' && card.quota ? ' myai-card--wide' : ''}" style="--myai-accent:${esc(card.accent)}">
+    <section class="myai-card${showErrorStyle ? ' myai-card--error' : ''}" style="--myai-accent:${esc(card.accent)}">
       <header class="myai-card-head">
         <h3 class="myai-vendor">${esc(card.label)}</h3>
         <div class="myai-chips">${chips.join('')}</div>
@@ -493,53 +519,72 @@ export function buildQuota(
     .myai-keyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .myai-keyrow[hidden] { display: none; }
     .myai-key { flex: 1 1 160px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
-    .myai-wrap--dash { container: quota / inline-size; gap: 16px; }
-    .myai-wrap--dash .myai-top { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .myai-wrap--dash { container: quota / inline-size; gap: 0; border: 1px solid var(--border); background: var(--bg-secondary); }
+    .myai-wrap--dash .myai-top { border-bottom: 1px solid var(--border); padding: 6px 12px; }
     .myai-wrap--dash .myai-actions { margin-inline-start: auto; }
     .myai-wrap--dash .myai-updated { flex: 1 1 128px; color: var(--text-secondary); font-size: var(--font-size-xs); line-height: 1.5; }
+    .myai-wrap--dash .myai-updated:empty::before { content: "◷ 초기화"; }
     .myai-wrap--dash .myai-modes { border-radius: 0; }
     .myai-wrap--dash .myai-mode { min-height: 44px; padding-inline: 14px; font-size: var(--font-size-xs); }
     .myai-wrap--dash .myai-refresh { min-width: 44px; min-height: 44px; border-radius: 0; font-size: var(--font-size-lg); }
-    .myai-wrap--dash .myai-mode:focus-visible,
-    .myai-wrap--dash .myai-refresh:focus-visible,
-    .myai-wrap--dash summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-    .myai-wrap--dash .myai-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
-    .myai-wrap--dash .myai-card {
-      min-width: 0; border-left: 1px solid var(--border); border-top: 2px solid var(--myai-accent);
-      border-radius: 0; padding: 0; gap: 0; background: var(--bg-secondary);
+    .myai-wrap--dash .myai-mode--on { color: var(--text-primary); background: var(--accent-subtle); box-shadow: inset 0 -2px var(--accent); }
+    .myai-wrap--dash :is(.myai-mode, .myai-refresh, summary):focus-visible { outline: 2px solid var(--accent-ink, var(--accent)); outline-offset: -2px; }
+    .myai-wrap--dash .myai-cards { display: block; }
+    .myai-wrap--dash > .myai-cards > .myai-error { padding: 12px; }
+    .myai-row {
+      display: grid; grid-template-columns: 150px minmax(0, 1fr) 36px; gap: 16px;
+      align-items: center; padding: 8px 12px; min-width: 0;
     }
-    .myai-wrap--dash .myai-card--error { border-top-color: var(--error); }
-    .myai-wrap--dash .myai-card--wide { grid-column: 1 / -1; }
-    .myai-wrap--dash .myai-card-head { padding: 12px 16px; border-bottom: 1px solid var(--border); }
-    .myai-wrap--dash .myai-vendor { font-size: var(--font-size-lg); letter-spacing: 0; }
-    .myai-wrap--dash .myai-chip { padding: 2px 0; border: 0; border-radius: 0; color: var(--text-secondary); }
-    .myai-wrap--dash .myai-chip--live { color: var(--success); }
-    .myai-wrap--dash .myai-chip--plan { padding-inline-end: 8px; border-inline-end: 1px solid var(--border); }
-    .myai-wrap--dash .myai-card-body { flex: 1; gap: 0; padding: 0 16px; }
-    .myai-wrap--dash .myai-card-body--stale { opacity: 1; }
-    .myai-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 12px 20px; padding-block: 16px; }
-    .myai-summary-metric { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); font-size: var(--font-size-xs); }
-    .myai-summary-metric > strong { color: var(--text-primary); font-size: var(--font-size-display-md); line-height: 1.12; font-variant-numeric: tabular-nums; }
-    .myai-summary-metric > strong > span { font-size: var(--font-size-md); margin-inline-start: 2px; }
+    .myai-row + .myai-row { border-top: 1px solid var(--border); }
+    .myai-provider { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .myai-provider-icon { flex: 0 0 auto; object-fit: contain; }
+    html[data-theme="dark"] .myai-provider-icon--mono { filter: invert(1); }
+    .myai-provider h3 { display: inline; margin: 0; font-size: var(--font-size-sm); }
+    .myai-row-plan { margin-inline-start: 6px; color: var(--text-secondary); font-size: var(--font-size-2xs); text-transform: uppercase; }
+    .myai-row-status { display: block; color: var(--accent-ink, var(--text-secondary)); font-size: var(--font-size-2xs); margin-block-start: 3px; }
+    .myai-row-values { min-width: 0; }
+    .myai-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+    .myai-summary-metric {
+      min-width: 0; display: grid; grid-template-columns: minmax(0, max-content) auto; align-items: baseline;
+      gap: 2px 7px; color: var(--text-secondary); font-size: var(--font-size-2xs);
+    }
+    .myai-summary-metric > strong { color: var(--text-primary); font-size: var(--font-size-lg); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .myai-summary-metric > span { overflow-wrap: anywhere; }
+    .myai-summary-metric > strong > span { font-size: var(--font-size-xs); margin-inline-start: 1px; }
     .myai-summary-metric--danger > strong { color: var(--error); }
-    .myai-summary-metric .myai-reset { color: var(--text-secondary); white-space: normal; line-height: 1.4; }
-    .myai-comparison { height: 4px; border-radius: 0; margin-block-start: 2px; }
-    .myai-comparison .myai-bar-fill { border-radius: 0; transition: none; }
-    .myai-wrap--dash .myai-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--border); margin-block-start: auto; }
-    .myai-wrap--dash .myai-note { color: var(--text-secondary); }
-    .myai-wrap--dash .myai-note > p { margin: 5px 0 0; }
-    .myai-wrap--dash summary { cursor: pointer; min-height: 24px; }
-    .myai-wrap--dash .myai-card-body > .myai-note,
-    .myai-wrap--dash .myai-card-body > .myai-error,
-    .myai-wrap--dash .myai-wall,
-    .myai-wrap--dash .myai-count { padding-block: 10px; }
-    .myai-model-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    .myai-summary-metric > .myai-missing { font-size: inherit; font-weight: normal; white-space: normal; }
+    .myai-summary-metric .myai-reset { grid-column: 1 / -1; color: var(--text-secondary); white-space: normal; line-height: 1.35; }
+    .myai-summary-metric .myai-reset::before { content: "◷"; margin-inline-end: 4px; }
+    .myai-summary-metric .myai-reset--past { text-decoration: line-through; }
+    .myai-empty { color: var(--text-secondary); font-size: var(--font-size-xs); }
+    .myai-row-details { position: relative; grid-column: 3; }
+    .myai-row-details summary {
+      display: grid; place-items: center; list-style: none; cursor: pointer;
+      min-width: 36px; min-height: 36px; color: var(--text-secondary); font-size: var(--font-size-lg);
+    }
+    .myai-row-details summary::-webkit-details-marker { display: none; }
+    .myai-row-details summary:hover, .myai-row-details[open] summary { background: var(--bg-hover); color: var(--text-primary); }
+    .myai-row-details > div {
+      position: absolute; z-index: 2; inset-inline-end: 0; width: min(324px, calc(100cqw - 24px));
+      display: grid; gap: 6px; padding: 10px; box-sizing: border-box;
+      background: var(--dash-page, var(--bg-secondary)); border: 1px solid var(--border-hover); box-shadow: var(--dash-shadow);
+    }
+    .myai-row-details :is(.myai-note, .myai-wall) { color: var(--text-primary); }
+    .myai-model-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .myai-model-group { min-width: 0; }
-    .myai-model-group h4 { margin: 0; padding-block-start: 16px; font-size: var(--font-size-sm); color: var(--text-primary); }
-    @container quota (max-width: 620px) {
-      .myai-wrap--dash .myai-cards, .myai-model-groups { grid-template-columns: minmax(0, 1fr); }
-      .myai-model-group + .myai-model-group { border-top: 1px solid var(--border); }
-      .myai-comparison { display: none; }
+    .myai-model-group + .myai-model-group { border-inline-start: 1px solid var(--border); padding-inline-start: 12px; }
+    .myai-model-group h4 { margin: 0 0 4px; font-size: var(--font-size-2xs); color: var(--accent-ink, var(--text-secondary)); }
+    @container quota (max-width: 690px) {
+      .myai-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 3px 8px; padding-block: 3px 9px; }
+      .myai-provider { grid-column: 1; grid-row: 1; }
+      .myai-row-details { grid-column: 2; grid-row: 1; }
+      .myai-row-details summary { min-height: 44px; }
+      .myai-row-values { grid-column: 1 / -1; grid-row: 2; padding-inline-start: 32px; }
+      .myai-model-group .myai-summary-metric { grid-template-columns: minmax(0, 1fr); }
+    }
+    @container quota (max-width: 330px) {
+      .myai-model-groups { grid-template-columns: minmax(0, 1fr); }
+      .myai-model-group + .myai-model-group { border-inline-start: 0; padding-inline-start: 0; }
     }
     @media (prefers-reduced-motion: reduce) { .myai-bar-fill { transition: none; } }
     `
@@ -728,7 +773,13 @@ export function buildQuota(
       cards.innerHTML = `<p class="myai-error">${esc(errorText(fatal))}</p>`;
       return;
     }
-    cards.innerHTML = cards_data.map((card) => renderCard(card, Boolean(dashToken))).join('');
+    const openDetails = new Set(Array.from(cards.querySelectorAll<HTMLDetailsElement>('.myai-row-details[open]'), (el) => el.dataset.vendor));
+    const focusedDetails = document.activeElement?.closest<HTMLDetailsElement>('.myai-row-details')?.dataset.vendor;
+    cards.innerHTML = cards_data.map(dashToken ? renderDashRow : renderCard).join('');
+    for (const detail of cards.querySelectorAll<HTMLDetailsElement>('.myai-row-details')) {
+      detail.open = openDetails.has(detail.dataset.vendor);
+      if (detail.dataset.vendor === focusedDetails) detail.querySelector('summary')?.focus({ preventScroll: true });
+    }
     cards.querySelector<HTMLButtonElement>('[data-claude-login]')?.addEventListener('click', startLogin);
   }
 
@@ -803,7 +854,7 @@ export function buildQuota(
           : names.length ? `새 기록을 받지 못함: ${names.join(', ')}` : '구독 사용량 갱신됨';
       } else {
         cards_data = await load();
-        updated.textContent = cards_data.length ? t('my-ai.t04', undefined, '방금 읽음') : '';
+        updated.textContent = cards_data.length && !dashToken ? t('my-ai.t04', undefined, '방금 읽음') : '';
       }
       fatal = '';
     } catch (e: unknown) {
