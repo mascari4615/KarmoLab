@@ -2,11 +2,46 @@
   "source": "Mascari4615/Witch-Mendokusai",
   "windowDays": 120,
   "counts": {
-    "commits": 2407,
+    "commits": 2355,
     "days": 12,
     "shown": 60
   },
   "days": [
+    {
+      "date": "2026-11-30",
+      "entries": [
+        {
+          "sha": "188a53c48",
+          "type": "fix",
+          "typeLabel": "고친 것",
+          "scope": "release",
+          "text": "handle missing prerelease lookup safely on PS5.1"
+        },
+        {
+          "sha": "cf4f50d23",
+          "type": "fix",
+          "typeLabel": "고친 것",
+          "scope": "release",
+          "text": "separate Korean player notes from build metadata"
+        },
+        {
+          "sha": "8d75adbbb",
+          "type": "fix",
+          "typeLabel": "고친 것",
+          "scope": "build",
+          "text": "isolate tagged player source from runner leftovers"
+        },
+        {
+          "sha": "849fb0ff3",
+          "type": "feat",
+          "typeLabel": "새로 생긴 것",
+          "scope": "build",
+          "text": "publish verified public Development prereleases"
+        }
+      ],
+      "quiet": 2,
+      "more": 0
+    },
     {
       "date": "2026-11-25",
       "entries": [
@@ -471,45 +506,10 @@
           "typeLabel": "고친 것",
           "scope": "time",
           "text": "시작 시각이 하루 길이를 넘지 않게"
-        },
-        {
-          "sha": "cd72c66d7",
-          "type": "fix",
-          "typeLabel": "고친 것",
-          "scope": "time",
-          "text": "세계 흐름 속도와 기본 달력을 한 곳에서"
-        },
-        {
-          "sha": "11be712c9",
-          "type": "fix",
-          "typeLabel": "고친 것",
-          "scope": "time",
-          "text": "시작 시각을 WorldClockSO 한 곳에서"
-        },
-        {
-          "sha": "0fee47eec",
-          "type": "feat",
-          "typeLabel": "새로 생긴 것",
-          "scope": "doll",
-          "text": "인형별 임시 2D 머리와 몸 (공유 시험 그림 색 바꿈)"
         }
       ],
       "quiet": 0,
-      "more": 0
-    },
-    {
-      "date": "2026-11-14",
-      "entries": [
-        {
-          "sha": "2f2b4c97b",
-          "type": "feat",
-          "typeLabel": "새로 생긴 것",
-          "scope": "doll",
-          "text": "캐릭터 3D 모델 표시 끄기 (기본 꺼짐)"
-        }
-      ],
-      "quiet": 0,
-      "more": 2
+      "more": 3
     }
   ]
 }
