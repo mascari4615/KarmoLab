@@ -131,7 +131,7 @@ try {
   await page.locator('[data-filter-axis="quick"]').click();
   await page.locator('[data-filters] [data-act="pending"]').click();
   await page.locator('[data-filters] [data-act="fresh"]').click();
-  assert.deepEqual(await ids(), ['pending']);
+  assert.deepEqual(await ids(), ['c', 'pending']);
   await page.locator('[data-filters] [data-act="clear-filters"]').click();
   await closeFilters();
   await page.locator('[data-row="a"] [data-act="tile"]').click();

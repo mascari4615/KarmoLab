@@ -39,6 +39,13 @@
       ]
     },
     {
+      "name": "test:bookmark-judge",
+      "watch": [
+        "src/widgets/mydash/bookmark-judge.ts",
+        "scripts/dash-bookmark-judge.test.mjs"
+      ]
+    },
+    {
       "name": "test:deploy-health",
       "watch": [
         "scripts/audit-deploy-health.mjs",

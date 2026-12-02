@@ -35,6 +35,7 @@ import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { createMediaViewer, nextItem, type MediaItem } from '../../../../../packages/media-browser/index.js';
 import gridCss from './bookmark-grid.css';
+import { isPending as judgePending } from './bookmark-judge';
 
 (function (): void {
   'use strict';
@@ -736,11 +737,9 @@ import gridCss from './bookmark-grid.css';
       return !!d && d >= freshSince;
     }
 
+    /** 판정 대기 규칙은 bookmark-judge.ts (순수 함수, 시험 `scripts/dash-bookmark-judge.test.mjs`) */
     function isPending(it: Item): boolean {
-      if (!text(it.pending)) return false;
-      const s = stateOf(it);
-      if (s.intent.length || s.topicByUser) return false;
-      return s.status !== 'dropped' && s.status !== 'promoted';
+      return judgePending(it, stateOf(it));
     }
 
     const groups: Group[] = [];
