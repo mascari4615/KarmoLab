@@ -1,0 +1,60 @@
+/*
+ * 움직임 규약 (motion.ts 와 한 벌, memo projects/dash/features/motion-settings.md)
+ *
+ * 스위치: html 속성 data-motion (full, reduced, off), data-fx-off (끈 id 를 공백으로 나열)
+ *
+ * 새 CSS 연출 규약
+ * 1. off 단계: animation, transition 모두 none
+ *    아래 전역 안전망이 모든 animation 과 transition 을 0초로 만듦 (등록 전, 남의 것 포함).
+ *    평소 따로 쓸 일 없음. JS 타이머와 rAF 는 안 꺼지므로 effectOn(id) 확인 (motion.ts)
+ * 2. reduced: 이동, 확대, 회전, 시차 없이 투명도 전환만.
+ *    이동량은 calc(var(--fx-move) * 12px) 처럼 곱함 (full 1, reduced 와 off 0).
+ *    transform 규칙은 reduced 단계 선택자로 transform: none 덮어쓰기
+ * 3. 연출 하나만 끄기: MOTION_EFFECTS 에 id 등록 후
+ *      html[data-fx-off~="내-id"] .내-선택자 { animation: none; transition: none; }
+ *    앞의 html[...] 로 특이도가 높아 파일 순서와 무관하게 적용
+ * 4. min full 연출 (이동 있음): reduced 단계에서도 꺼야 하므로 reduced 선택자 병행
+ *
+ * 삽입: shell.ts ensureStyle 이 다른 dash 스타일 뒤에 붙임
+ */
+
+:root { --fx-move: 1; }
+html[data-motion="reduced"], html[data-motion="off"] { --fx-move: 0; }
+
+/* 전역 안전망: 끔에서 animation, transition, 부드러운 스크롤 즉시 종료.
+   animation 은 끝 상태로 바로 감 (fill 없는 것은 원래 모습) */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* ── 등록된 연출 (id 는 motion.ts MOTION_EFFECTS 와 같다) ─────────── */
+
+/* ui-color-fade: 버튼, 칸, 메뉴 칸의 색 전환 (dash.css .btn, machines .mc-col, esc-menu .esc-cell) */
+html[data-fx-off~="ui-color-fade"] .btn,
+html[data-fx-off~="ui-color-fade"] .mc-col,
+html[data-fx-off~="ui-color-fade"] .esc-menu .esc-cell { transition: none; }
+
+/* bookmark-tile-fade: 북마크 칸 테두리와 체크, 편집 버튼 (bookmark-grid.css) */
+html[data-fx-off~="bookmark-tile-fade"] .bm-tile,
+html[data-fx-off~="bookmark-tile-fade"] .bm-check-hit,
+html[data-fx-off~="bookmark-tile-fade"] .bm-tile-edit { transition: none; }
+
+/* goals-banner-rotate: 배경 그림 교체 페이드 (교체 타이머는 goals.ts 가 effectOn 으로 멈춤) */
+html[data-fx-off~="goals-banner-rotate"] .gl-bn { transition: none; }
+
+/* goals-progress-bar: 진행 막대 (길이 변화라 reduced 에서도 끔) */
+html[data-motion="reduced"] .gl-bar i,
+html[data-fx-off~="goals-progress-bar"] .gl-bar i { transition: none; }
+
+/* goals-character-bump: 캐릭터 클릭 시 튐 (min full) */
+html[data-motion="reduced"] .gl-ch,
+html[data-fx-off~="goals-character-bump"] .gl-ch { transition: none; }
+html[data-motion="reduced"] .gl-ch.bump,
+html[data-fx-off~="goals-character-bump"] .gl-ch.bump { transform: none; }

@@ -25,7 +25,10 @@ import './widgets/mydash/shell';
 /* 메뉴 버튼이 여는 판. lab 과 같은 ESC 메뉴에 칸만 대시보드 방으로 (shell.ts setMenuCells) */
 import './lib/esc-menu';
 import { desktopConnect } from './widgets/mydash/desktop-connect';
+import { initMotion } from './widgets/mydash/motion';
 
+/* 셸이 그리기 전에. <html data-motion> 이 먼저 있어야 첫 화면의 움직임도 설정을 따른다 */
+initMotion();
 const mount = document.getElementById('dash');
 const api = (window as unknown as { KarmoDashShell?: { render: (el: HTMLElement) => void } }).KarmoDashShell;
 if (mount && desktopConnect(mount)) { /* 기본 브라우저에서 명시적으로 연결 전달 */ }
