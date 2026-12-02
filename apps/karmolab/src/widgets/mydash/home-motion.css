@@ -1,0 +1,119 @@
+/* 홈의 움직임과 연출. 계약은 home-motion.ts 맨 위 주석과 memo projects/dash/features/lobby-appearance.md 홈 연출 절.
+   - 움직임은 transform, translate, rotate, scale, opacity 만. 위치와 크기 속성은 건드리지 않는다
+   - html[data-motion="off"] 에서는 animation, transition 이 없고, reduced 에서는 이동, 확대 없이 투명도만
+   - 연출 하나씩 끄기는 html[data-fx-off~="id"]
+   - 색은 아래 토큰 (--mydh-lt-*) 으로만 적는다. 선언은 토큰 한 줄, 쓰는 곳은 var() */
+/* 움직임 곡선 하나. 다른 곳에서 :root 로 같은 이름을 정하면 그것이 이긴다 (:where 는 우선순위 0) */
+:where(:root) { --dash-ease: cubic-bezier(0.22, 0.8, 0.28, 1); }
+.mydh {
+  --mydh-lt-night-top: rgba(8, 14, 52, 0.62);
+  --mydh-lt-night-mid: rgba(14, 20, 58, 0.4);
+  --mydh-lt-night-low: rgba(6, 10, 34, 0.5);
+  --mydh-lt-dawn-core: rgba(255, 150, 112, 0.85);
+  --mydh-lt-dawn-edge: rgba(255, 196, 150, 0.32);
+  --mydh-lt-dawn-sky: rgba(150, 140, 210, 0.22);
+  --mydh-lt-day-core: rgba(255, 236, 190, 0.3);
+  --mydh-lt-day-edge: rgba(255, 244, 214, 0.1);
+  --mydh-lt-dusk-core: rgba(255, 112, 52, 0.58);
+  --mydh-lt-dusk-edge: rgba(214, 70, 104, 0.24);
+  --mydh-lt-dusk-sky: rgba(70, 40, 110, 0.2);
+  --mydh-lt-sun-core: rgba(255, 244, 210, 0.85);
+  --mydh-lt-sun-mid: rgba(255, 212, 140, 0.42);
+  --mydh-lt-sun-edge: rgba(255, 176, 104, 0.14);
+  --mydh-lt-moon-core: rgba(215, 230, 255, 0.5);
+  --mydh-lt-moon-mid: rgba(170, 195, 255, 0.2);
+  --mydh-lt-moon-edge: rgba(140, 170, 255, 0.07);
+  --mydh-lt-clear: transparent;
+}
+
+/* ── 시간대 조명 (home-daylight) ─────────────────────────────
+   배경 그림 위, 캐릭터 아래. 밤, 새벽, 낮, 저녁 네 층의 투명도를 JS 가 시각에서 정하고 해와 달의 빛무리가 하늘을 가른다 */
+.mydh-light {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+[data-theme="dark"] .mydh-light { opacity: 0.92; }
+.mydh-lt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.mydh-light[data-ready] .mydh-lt { transition: opacity 4s ease; }
+.mydh-lt--night {
+  background: linear-gradient(180deg, var(--mydh-lt-night-top) 0%, var(--mydh-lt-night-mid) 55%, var(--mydh-lt-night-low) 100%);
+}
+.mydh-lt--dawn {
+  background:
+    radial-gradient(140% 85% at 30% 105%, var(--mydh-lt-dawn-core), var(--mydh-lt-dawn-edge) 50%, var(--mydh-lt-clear) 76%),
+    linear-gradient(180deg, var(--mydh-lt-dawn-sky), var(--mydh-lt-clear) 55%);
+  mix-blend-mode: screen;
+}
+.mydh-lt--day {
+  background: radial-gradient(120% 95% at 40% 0%, var(--mydh-lt-day-core), var(--mydh-lt-day-edge) 55%, var(--mydh-lt-clear) 85%);
+  mix-blend-mode: screen;
+}
+.mydh-lt--dusk {
+  background:
+    radial-gradient(140% 80% at 70% 105%, var(--mydh-lt-dusk-core), var(--mydh-lt-dusk-edge) 52%, var(--mydh-lt-clear) 76%),
+    linear-gradient(180deg, var(--mydh-lt-dusk-sky), var(--mydh-lt-clear) 60%);
+  mix-blend-mode: screen;
+}
+/* 해와 달. 길 (way) 이 배경 크기 비율로 옮겨 가고, 빛무리 (body) 는 길의 왼쪽 위 모서리가 중심 */
+.mydh-way {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+}
+.mydh-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46cqw;
+  height: 46cqw;
+  margin: -23cqw 0 0 -23cqw;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+}
+.mydh-body--sun {
+  background: radial-gradient(circle, var(--mydh-lt-sun-core) 0%, var(--mydh-lt-sun-mid) 22%, var(--mydh-lt-sun-edge) 48%, var(--mydh-lt-clear) 70%);
+}
+.mydh-body--moon {
+  width: 30cqw;
+  height: 30cqw;
+  margin: -15cqw 0 0 -15cqw;
+  background: radial-gradient(circle, var(--mydh-lt-moon-core) 0%, var(--mydh-lt-moon-mid) 24%, var(--mydh-lt-moon-edge) 50%, var(--mydh-lt-clear) 70%);
+}
+/* 줄임: 이동 없이 색만. 빛무리는 숨김 */
+html[data-motion="reduced"] .mydh-way { display: none; }
+html[data-motion="off"] .mydh-lt { transition: none; }
+
+/* ── 시계 숫자 굴리기 (home-clock-roll) ─────────────────────
+   바뀐 자리만 굴리는 동안 글자를 감싼다. 감싼 칸은 clip-path 로 자르고 (overflow 는 기준선을 옮겨 쓰지 않음) 끝나면 보통 글자로 돌아간다 */
+.mydh-dg {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0);
+}
+.mydh-dg i { font-style: normal; }
+.mydh-dg--roll > i:first-child { animation: mydh-roll-in 420ms var(--dash-ease) both; }
+.mydh-dg-old {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: mydh-roll-out 420ms var(--dash-ease) both;
+}
+@keyframes mydh-roll-in {
+  from { transform: translateY(70%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes mydh-roll-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-70%); opacity: 0; }
+}
+.mydh-fadein { animation: mydh-fade 600ms ease both; }
+@keyframes mydh-fade { from { opacity: 0; } to { opacity: 1; } }
+html[data-motion="off"] .mydh-dg--roll > i:first-child,
+html[data-motion="off"] .mydh-dg-old,
+html[data-motion="off"] .mydh-fadein { animation: none; }

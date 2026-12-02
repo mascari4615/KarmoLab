@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom';
 const app = fileURLToPath(new URL('../', import.meta.url));
 const bundle = await build({
   stdin: { contents: `import './src/widgets/mydash/home'; import './src/widgets/mydash/daily'; import './src/widgets/mydash/appearance'; export * from './src/widgets/mydash/lobby-look';`, resolveDir: app },
-  bundle: true, write: false, format: 'iife', globalName: 'Look', logLevel: 'silent',
+  bundle: true, write: false, format: 'iife', globalName: 'Look', logLevel: 'silent', loader: { '.css': 'text' },
   plugins: [{ name: 'test-google', setup(context) { context.onLoad({ filter: /[\\/]planner[\\/]gauth\.ts$/ }, () => ({ contents: 'export async function ensureToken(){return null} export function notificationRefreshToken(){return null}', loader: 'js' })); } }],
 });
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));

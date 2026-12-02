@@ -20,6 +20,7 @@ import { fetchCalendars, fetchEvents } from '../planner/gcal';
 import { applyLobbyLook, setLobbyRepo } from './lobby-look';
 import { ROOM_ICON_BASE, roomIcon } from './room-icons';
 import { listTasks } from '../planner/local-store';
+import { setClockText, setDayHtml, startHomeMotion } from './home-motion';
 
 (function (): void {
   'use strict';
@@ -307,6 +308,7 @@ import { listTasks } from '../planner/local-store';
     root.innerHTML = frameHtml();
     setLobbyRepo(repo);
     applyLobbyLook();
+    startHomeMotion(root, ctx);
     const changedLook = (): void => { if (ctx.isCurrent()) applyLobbyLook(); };
     window.addEventListener('dash-lobby-change', changedLook);
     window.addEventListener('storage', changedLook);
@@ -325,28 +327,35 @@ import { listTasks } from '../planner/local-store';
     window.addEventListener('planner-local-change', repaintTasks);
     window.addEventListener('planner-remote-change', repaintTasks);
     window.addEventListener('storage', repaintTasks);
-    /* 시계. 분이 바뀌는 것만 보이면 되니 20초마다. 숨은 탭에서는 멈추고 돌아오면 바로 다시 그린다 */
-    const paintClock = (): void => {
+    /* 시계. 분 경계 타이머 하나, 숨은 탭은 정지하고 복귀 시 즉시 재그림
+       분 변경 때 숫자가 굴러서 바뀜 (`home-clock-roll`, 첫 그림과 복귀 직후는 굴리지 않음) */
+    const paintClock = (animate: boolean): void => {
       if (!ctx.isCurrent()) return;
       const c = clockText();
-      const clock = root.querySelector('.mydh-clock');
-      const day = root.querySelector('.mydh-day');
-      if (clock) clock.textContent = c.time;
-      if (day) day.innerHTML = esc(c.date) + '<br>' + esc(c.day);
+      const clock = root.querySelector<HTMLElement>('.mydh-clock');
+      const day = root.querySelector<HTMLElement>('.mydh-day');
+      if (clock) setClockText(clock, c.time, animate);
+      if (day) setDayHtml(day, esc(c.date) + '<br>' + esc(c.day), animate);
     };
     let tick = 0;
     const armClock = (): void => {
-      window.clearInterval(tick);
+      window.clearTimeout(tick);
       tick = 0;
       if (document.hidden) return;
-      paintClock();
-      tick = window.setInterval(paintClock, 20000);
+      paintClock(false);
+      const next = (): void => {
+        tick = window.setTimeout(() => {
+          paintClock(true);
+          next();
+        }, 60000 - (Date.now() % 60000) + 50);
+      };
+      next();
     };
     document.addEventListener('visibilitychange', armClock);
     armClock();
     ctx.onDispose(() => {
       document.removeEventListener('visibilitychange', armClock);
-      window.clearInterval(tick);
+      window.clearTimeout(tick);
       window.removeEventListener('planner-local-change', repaintTasks);
       window.removeEventListener('planner-remote-change', repaintTasks);
       window.removeEventListener('storage', repaintTasks);
