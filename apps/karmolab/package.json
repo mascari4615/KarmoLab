@@ -383,6 +383,7 @@
     "test:gauth": "node scripts/test-gauth-refresh.mjs",
     "test:my-ai-web": "node scripts/test-my-ai-web.mjs",
     "test:dash-bookmarks": "node --test scripts/dash-bookmarks.test.mjs",
+    "test:dash-bookmarks-shell": "node --test scripts/dash-bookmarks-shell.test.mjs",
     "test:bookmark-judge": "node --test scripts/dash-bookmark-judge.test.mjs",
     "test:names": "node scripts/check-input-names.mjs",
     "test:navigation": "node scripts/smoke-navigation.mjs",

@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { extname, join, normalize } from 'node:path';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+import { APP_BASE } from './lib/site-base.mjs';
+
+/* 북마크 방을 진짜 셸 안에서 (Edge): 셸 윗줄 숨김과 메뉴 아이콘 하나, 방에서 판정한 수가 홈 칸에 이어짐, 없는 날짜 주소
+   로그인은 가짜 토큰, GitHub 은 summary 와 axes 만 주고 쓰기는 201 (dash-history.test.mjs 와 같은 틀) */
+const app = fileURLToPath(new URL('../', import.meta.url));
+const bundle = await build({
+  entryPoints: [join(app, 'src/dash-app.ts')],
+  bundle: true, write: false, format: 'iife', platform: 'browser', target: ['es2020'], logLevel: 'silent',
+  loader: { '.css': 'text' },
+  define: { __KARMOLAB_BUILD__: '"test"', __KARMOLAB_APP_BASE__: JSON.stringify(APP_BASE), __KARMOLAB_COMMIT__: '"test"', __KARMOLAB_GOOGLE_CLIENT_ID__: '""' },
+});
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/apps/karmolab/js/dash-app.js') { res.setHeader('content-type', TYPES['.js']); res.end(bundle.outputFiles[0].text); return; }
+  const rel = url.pathname === '/' || url.pathname.endsWith('/dash/index.html') ? 'dash/index.html' : normalize(url.pathname.replace(/^\/apps\/karmolab\//, '')).replace(/^(\.\.[\\/])+/, '');
+  try {
+    const body = await readFile(join(app, rel));
+    res.setHeader('content-type', TYPES[extname(rel)] || 'application/octet-stream');
+    res.end(body);
+  } catch { res.statusCode = 404; res.end(''); }
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const base = `http://127.0.0.1:${server.address().port}/apps/karmolab/dash/index.html`;
+const browser = await chromium.launch({ ...(process.platform === 'win32' ? { channel: 'msedge' } : {}), headless: true });
+test.after(async () => { await browser.close(); server.close(); });
+
+const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const item = (id, over) => ({ id, src: 'x', url: 'https://x.com/a/status/' + id.replace(/\D/g, ''), label: id, recordedAt: today, addedAt: today, axes: { intent: [], status: 'unsorted' }, ...over });
+const summary = { schema: 'bookmarks/1', generatedAt: new Date().toISOString(), data: { items: [
+  item('x1', { addedAt: '2026-08-28', pending: 'visual' }), item('x2', { addedAt: '2026-08-28', pending: 'visual' }),
+  item('kg1', { src: 'kakao-group', subhead: '사람이 공유', url: 'https://example.com/kg1' }),
+  item('kg2', { src: 'kakao-group', subhead: '사람이 공유', url: 'https://example.com/kg2', axes: { intent: ['learn'], status: 'tagged' } }),
+] } };
+const axes = { axes: [{ key: 'priority', label: '우선순위', cap: { now: 8 }, values: [{ key: 'now', label: '지금' }, { key: 'soon', label: '곧' }, { key: 'someday', label: '언젠가' }] }] };
+const TOKEN = JSON.stringify({ token: 'fixture', expiresAt: null, refresh: null, refreshExpiresAt: null });
+
+async function open(t, { hash = '', width = 1440 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  t.after(() => context.close());
+  await context.addInitScript((v) => { try { if (!localStorage.getItem('karmolab.mydash.gh')) localStorage.setItem('karmolab.mydash.gh', v); } catch { /* 시험 밖 */ } }, TOKEN);
+  await context.route('**/*', (route) => {
+    const u = route.request().url();
+    if (u.startsWith('http://127.0.0.1')) return route.continue();
+    const api = new URL(u);
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+    if (api.hostname === 'api.github.com') {
+      if (route.request().method() === 'PUT') return json(201, { content: {} });
+      if (api.pathname.endsWith('/contents/data/bookmarks/summary.json')) return json(200, summary);
+      if (api.pathname.endsWith('/contents/data/bookmarks/axes.json')) return json(200, axes);
+      return json(404, { message: 'Not Found' });
+    }
+    return route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + hash);
+  await page.waitForSelector('.myd-item.on', { state: 'attached' });
+  return { page, errors };
+}
+const homeCount = (page) => page.locator('.mydh-cell[data-item="bookmarks"] .mydh-n').textContent();
+
+test('북마크 방에서는 셸의 윗줄과 셸 메뉴 버튼이 숨고 메뉴 아이콘은 방의 것 하나', async (t) => {
+  const { page, errors } = await open(t, { hash: '#bookmarks' });
+  await page.waitForSelector('.bm-card');
+  assert.equal(await page.locator('.myd-head').isVisible(), false);
+  assert.equal(await page.locator('.myd-menu').isVisible(), false);
+  assert.equal(await page.locator('.bm-mbtn').isVisible(), true);
+  const visibleMenus = await page.evaluate(() => [...document.querySelectorAll('.myd-menu, .bm-mbtn')].filter((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).display !== 'none').length);
+  assert.equal(visibleMenus, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('다른 방에서는 셸 윗줄이 그대로', async (t) => {
+  const { page } = await open(t, { hash: '#planner' });
+  assert.equal(await page.locator('.myd-head').count(), 1);
+  assert.notEqual(await page.locator('.myd-head').evaluate((el) => getComputedStyle(el).display), 'none');
+});
+
+test('방에서 판정한 대기 수가 홈 칸에 이어짐', async (t) => {
+  const { page } = await open(t, { width: 390 });
+  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '3');
+  await page.click('.myd-item[data-item="bookmarks"]');
+  await page.waitForSelector('.bm-card');
+  assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), '3');
+  await page.locator('.bm-card .bm-jb[data-j="soon"]').first().click();
+  await page.waitForFunction(() => document.querySelector('[data-chip="s:pending"] .bm-n')?.textContent === '2');
+  await page.click('.myd-item[data-item="today"]');
+  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '2', null, { timeout: 8000 });
+});
+
+test('없는 날짜 주소는 방을 죽이지 않고 날짜 없는 방으로', async (t) => {
+  const direct = await open(t, { hash: '#bookmarks/2026-13-45' });
+  await direct.page.waitForSelector('.bm-card');
+  assert.equal(await direct.page.evaluate(() => location.hash), '#bookmarks');
+  assert.equal(await direct.page.locator('text=Invalid time value').count(), 0);
+  assert.deepEqual(direct.errors, []);
+  const alias = await open(t, { hash: '#kakao-daily/2026-13-45' });
+  await alias.page.waitForSelector('.bm-card');
+  assert.equal(await alias.page.evaluate(() => location.hash), '#bookmarks');
+  assert.equal(await alias.page.locator('text=Invalid time value').count(), 0);
+  assert.deepEqual(alias.errors, []);
+});

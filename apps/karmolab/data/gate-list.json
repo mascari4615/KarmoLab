@@ -41,6 +41,22 @@
       ]
     },
     {
+      "name": "test:dash-bookmarks-shell",
+      "watch": [
+        "src/widgets/mydash/bookmarks.ts",
+        "src/widgets/mydash/bookmark-*.ts",
+        "src/widgets/mydash/bookmark-grid.css",
+        "src/widgets/mydash/shell.ts",
+        "src/widgets/mydash/home.ts",
+        "src/widgets/mydash/kit.ts",
+        "src/widgets/mydash/room-alias.ts",
+        "src/widgets/mydash/dash.css",
+        "src/widgets/mydash/mydash.css",
+        "src/dash-app.ts",
+        "scripts/dash-bookmarks-shell.test.mjs"
+      ]
+    },
+    {
       "name": "test:bookmark-judge",
       "watch": [
         "src/widgets/mydash/bookmark-judge.ts",
