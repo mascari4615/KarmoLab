@@ -37,9 +37,12 @@ test('home is navigation and character only, without capture or notification pan
   const ui = await screen(t, 'home');
   assert.equal(ui.get('.mydq'), null);
   assert.equal(ui.get('.pl-notifications'), null);
-  ui.get('[data-open="daily"]').click();
+  ui.get('[data-open="planner"]').click();
   ui.get('[data-open="appearance"]').click();
-  assert.deepEqual(ui.opened, ['daily', 'appearance']);
+  assert.deepEqual(ui.opened, ['planner', 'appearance']);
+  /* 오늘과 목표는 플래너의 보기로 합쳐져 홈 칸이 없다 (2026-12-02) */
+  assert.equal(ui.get('[data-open="daily"]'), null);
+  assert.equal(ui.get('[data-open="goals"]'), null);
   assert.ok(ui.get('.mydh-yawn'));
 });
 

@@ -26,7 +26,6 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
   'use strict';
 
   const BOOKMARKS_PATH = 'data/bookmarks/summary.json';
-  const GOALS_PATH = 'data/goals/goals.json';
   const AI_DIR = 'data/ai-usage';
   const PC_DIR = 'data/pc-vitals';
   /** 수집기가 올리는 브랜치. 머신 방 VITALS_BRANCH, AI 방 DATA_BRANCH 와 같은 것 */
@@ -77,16 +76,6 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
   function bmCounts(repo: DashRepoRead): Promise<Counts> {
     if (!bmOnce) bmOnce = repo.readJson<{ counts?: Counts }>(BOOKMARKS_PATH);
     return bmOnce.then((j) => j.counts || {});
-  }
-
-  /** 목표 방의 작은 수는 가장 가까운 D-day (가지의 due 중 오늘 이후 첫 날) */
-  async function goalsCount(repo: DashRepoRead): Promise<string> {
-    const j = await repo.readJson<{ branches?: Array<{ due?: string | null }> }>(GOALS_PATH);
-    const left = (j.branches || [])
-      .map((b) => daysUntil(b.due || undefined))
-      .filter((n): n is number => n !== null && n >= 0)
-      .sort((a, b) => a - b)[0];
-    return left === undefined ? '-' : 'D-' + left;
   }
 
   /** AI 방과 같은 순서. 수집기 브랜치 (매시) 먼저, 비었거나 못 읽으면 main. auth 는 그대로 던짐 */
@@ -196,6 +185,17 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
     return Promise.race([calendarCountRaw(), late]).finally(() => window.clearTimeout(timer));
   }
 
+  /**
+   * 플래너 칸의 작은 수는 오늘 일정 수 + 열린 할 일 수 (오늘 방이 플래너로 합쳐져 칸의 수도 하나로, 2026-12-02).
+   * 캘린더가 안 이어졌으면 일정은 0. 읽기 전에는 null 이고 그동안은 할 일만 바뀌어도 칸을 안 건드림 (수가 두 번 튀지 않게)
+   */
+  let plannerEvents: number | null = null;
+  async function plannerCount(): Promise<string> {
+    const raw = await calendarCount();
+    plannerEvents = raw === null ? 0 : Number(raw) || 0;
+    return String(plannerEvents + openTasks().length);
+  }
+
   /** 커리어 방의 작은 수는 작성 중이거나 제출한 지원서 중 가장 가까운 마감 D-day */
   type CareerApp = { company?: string; status?: string; deadline?: string };
   async function careerNext(repo: DashRepoRead): Promise<{ left: number; company: string } | null> {
@@ -215,21 +215,19 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
     return n ? 'D-' + n.left : null;
   }
 
-  /** 홈 칸 순서. S5 시안 (memo notes/mydash/design/redesign-20261111/drafts3/body.js, 2026-11-12 통과) */
+  /** 홈 칸 순서. 오늘과 목표 칸은 플래너의 보기로 합쳐져 뺐다 (2026-12-02). 흰 판 셋은 앞 셋, 파랑은 수가 있는 머신과 AI. S5 시안 (memo notes/mydash/design/redesign-20261111/drafts3/body.js, 2026-11-12 통과) */
   function tiles(): Tile[] {
     const none = async (): Promise<string | null> => null;
     return [
       { item: 'career', title: '커리어', kind: 'big', count: careerCount },
-      { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: calendarCount },
-      { item: 'goals', title: t('mydash.nav.goals', undefined, '목표'), count: goalsCount },
-      { item: 'daily', title: '오늘', kind: 'blue', count: async () => String(openTasks().length) },
+      { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: plannerCount },
       /* 판정 대기와 북마크는 한 방 (사용자 2026-09-23). 방이 판정 대기부터 열려 목록 수도 대기 수 */
-      { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), kind: 'blue', count: async (r) => short(num((await bmCounts(r)).pending)) },
+      { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(num((await bmCounts(r)).pending)) },
+      { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'blue', count: pcCount },
+      { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'blue', count: aiCount },
       { item: 'kakao-daily', title: '카톡 정리', count: none },
       { item: 'discord-channels', title: '디코 채널', count: none },
       { item: 'discovery', title: '행사와 AI 소식', count: none },
-      { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), count: pcCount },
-      { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), count: aiCount },
       { item: 'automations', title: '자동화', count: none },
       { item: 'byeoru', title: '벼루 관리', count: none },
       { item: 'user-presence', title: '내 상태', count: none },
@@ -286,8 +284,8 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
     }
   }
 
-  /** 왼쪽 위 오늘 판은 넷까지, 오늘 칸의 수는 전부 */
-  function paintTasks(root: HTMLElement): void {
+  /** 왼쪽 위 오늘 판은 넷까지, 플래너 칸의 수는 일정 수와 할 일 전부 */
+  function paintTasks(root: HTMLElement, setPlannerCount: (value: string) => void): void {
     const open = openTasks();
     const ul = root.querySelector('.mydh-tasks');
     if (ul) {
@@ -295,14 +293,19 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
         ? open.slice(0, 4).map((x) => '<li>' + esc(x.title) + '</li>').join('')
         : '<li class="mydh-empty">남은 할 일이 없어요</li>';
     }
-    const n = root.querySelector('[data-item="daily"] .mydh-n');
-    if (n) setCountText(n as HTMLElement, 'daily', String(open.length));
+    const n = root.querySelector('[data-item="planner"] .mydh-n');
+    if (n && plannerEvents !== null) {
+      const total = String(plannerEvents + open.length);
+      setCountText(n as HTMLElement, 'planner', total);
+      setPlannerCount(total);
+    }
   }
 
   async function render(ctx: DashPanelCtx): Promise<void> {
     await loadNamespace('mydash').catch(() => undefined);
     const { root, repo } = ctx;
     bmOnce = null;
+    plannerEvents = null;
 
     root.className += ' mydh';
     root.innerHTML = frameHtml();
@@ -322,7 +325,7 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
     });
 
     /* 왼쪽 위 오늘 판과 아래 할 일 수. 다른 탭이나 오늘 방에서 바뀌면 다시 */
-    const repaintTasks = (): void => { if (ctx.isCurrent()) paintTasks(root); };
+    const repaintTasks = (): void => { if (ctx.isCurrent()) paintTasks(root, (v) => ctx.setCount('planner', v)); };
     repaintTasks();
     window.addEventListener('planner-local-change', repaintTasks);
     window.addEventListener('planner-remote-change', repaintTasks);
@@ -398,7 +401,11 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
         if (ctx.isCurrent() && value) {
           ctx.setCount(j.item, value);
           const n = root.querySelector('[data-item="' + j.item + '"] .mydh-n');
-          if (n) setCountText(n as HTMLElement, j.item, value);
+          if (n) {
+            setCountText(n as HTMLElement, j.item, value);
+            /* 파랑 판의 큰 수는 짧은 수 (대기 452, 72%) 용. 긴 글자 (Mois3 8일, $412.55) 는 작은 크기로 칸 안에 */
+            n.classList.toggle('mydh-n--long', value.length > 5);
+          }
         }
         return true;
       })
@@ -413,7 +420,7 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
       return t('mydash.nav.home', undefined, '홈');
     },
     access: 'read',
-    paths: [BOOKMARKS_PATH, GOALS_PATH, CAREER_PATH, AI_DIR + '/<host>/rollups.json', PC_DIR + '/<host>/summary.json'],
+    paths: [BOOKMARKS_PATH, CAREER_PATH, AI_DIR + '/<host>/rollups.json', PC_DIR + '/<host>/summary.json'],
     render,
   });
 })();

@@ -635,6 +635,7 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   font-weight: 600;
   color: var(--mydh-text);
 }
+.mydh-cell--blue .mydh-n.mydh-n--long { font-size: var(--mydh-fs-n); font-weight: 500; }
 .mydh-bad {
   position: absolute;
   right: calc(12 * var(--u));
