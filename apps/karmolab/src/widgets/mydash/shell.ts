@@ -37,6 +37,8 @@ import discordChannelsCss from './discord-channels.css';
 import byeoruCss from './byeoru.css';
 import automationsCss from './automations.css';
 import careerCss from './career.css';
+import motionCss from './motion.css';
+import { MOTION_LEVELS, motionLevel, setMotionLevel } from './motion';
 import { t, loadNamespace } from '../../lib/i18n';
 import { startPlannerSync } from '../planner/sync-store';
 
@@ -929,7 +931,7 @@ import { startPlannerSync } from '../planner/sync-store';
     /* 오락실(`arcade.css`)과 같은 방식. 위젯 옆의 `.css` 를 글자로 묶어 여기서 삽입
        위젯이 지연 로드라 셸의 캐시 목록을 안 건드리고 같이 실려 온다. */
     /* dash 장은 셸 CSS 가 없어 토큰과 공용 부품을 dash.css 가 채운다 */
-    el.textContent = mydashCss + dashCss + kakaoDailyCss + discordChannelsCss + byeoruCss + automationsCss + careerCss;
+    el.textContent = mydashCss + dashCss + kakaoDailyCss + discordChannelsCss + byeoruCss + automationsCss + careerCss + motionCss;
     document.head.appendChild(el);
   }
 
@@ -1080,6 +1082,14 @@ import { startPlannerSync } from '../planner/sync-store';
         const i = BGS.findIndex((b) => b.id === lookBg());
         writeKey(BG_KEY, BGS[(i + 1) % BGS.length].id);
         applyLook();
+      },
+    },
+    {
+      /* 켬, 줄임, 끔을 한 번 누를 때마다 돈다. 꾸미기 방에서 연출별로 끌 수 있음 (motion.ts) */
+      label: () => '움직임 ' + (MOTION_LEVELS.find((m) => m.id === motionLevel()) || MOTION_LEVELS[0]).label,
+      pick: () => {
+        const i = MOTION_LEVELS.findIndex((m) => m.id === motionLevel());
+        setMotionLevel(MOTION_LEVELS[(i + 1) % MOTION_LEVELS.length].id);
       },
     },
   ];
