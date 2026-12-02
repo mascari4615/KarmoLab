@@ -178,3 +178,17 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-event-dot { border-
 /* 목록 보기 점, 왼쪽 판 오늘 목록 점 */
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-list-event-dot { border-color: var(--pl-tone) !important; }
 html[data-site="dash"] .pl-root .pl-today-dot { background: var(--pl-tone); }
+
+/* ── 보기 전환 (달력, 오늘, 목표. 2026-12-02 오늘, 목표 방을 플래너로 병합) ─────────────
+   오늘과 목표 보기는 달력 틀 (종이 한 장) 안이 아니라 칸 전체를 쓴다 */
+/* 오늘 보기: 종이 한 장 위에 칸이 또 종이와 선을 두르지 않게 */
+html[data-site="dash"] .pl-root[data-view="today"] .mydd-agenda,
+html[data-site="dash"] .pl-root[data-view="today"] .mydd-notifications { background: transparent; border: 0; }
+html[data-site="dash"] .pl-root[data-view="today"] .mydd-notifications { margin-top: 0; padding: 0; border-top: 1px solid var(--border); }
+/* 목표 보기: 종이 없이 하늘 위에 캐릭터와 로비 (옛 목표 방과 같은 모습) */
+html[data-site="dash"] .pl-root[data-view="goals"] .pl-body { background: transparent; border: 0; box-shadow: none; }
+@media (max-width: 899px) {
+  /* 폰은 로비 없이 버튼 줄. 칸 높이를 안 고정하고 내용만큼 */
+  .pl-root[data-view="goals"] .pl-pane { overflow: auto; min-height: 0; }
+  .pl-view-host--goals { position: static; }
+}

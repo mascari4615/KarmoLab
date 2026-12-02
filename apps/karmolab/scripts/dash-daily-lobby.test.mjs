@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 const app = fileURLToPath(new URL('../', import.meta.url));
 const bundle = await build({
-  stdin: { contents: `import './src/widgets/mydash/home'; import './src/widgets/mydash/daily'; import './src/widgets/mydash/appearance'; export * from './src/widgets/mydash/lobby-look';`, resolveDir: app },
+  stdin: { contents: `import './src/widgets/mydash/home'; import './src/widgets/mydash/appearance'; export * from './src/widgets/mydash/daily'; export * from './src/widgets/mydash/room-alias'; export * from './src/widgets/mydash/lobby-look';`, resolveDir: app },
   bundle: true, write: false, format: 'iife', globalName: 'Look', logLevel: 'silent', loader: { '.css': 'text' },
   plugins: [{ name: 'test-google', setup(context) { context.onLoad({ filter: /[\\/]planner[\\/]gauth\.ts$/ }, () => ({ contents: 'export async function ensureToken(){return null} export function notificationRefreshToken(){return null}', loader: 'js' })); } }],
 });
@@ -24,7 +24,9 @@ async function screen(t, panel, { tasks = [], reportTasks = [], reportEvents = [
   const root = window.document.querySelector('main');
   let current = true;
   const ctx = { root, repo: { readJson: async () => ({}), list: async () => [] }, repoInfo: { owner: 'fixture', repo: 'fixture', branch: 'main' }, ghToken: async () => 'fixture-only', status() {}, setCount() {}, isCurrent: () => current, onDispose: fn => disposers.push(fn), openItem: item => opened.push(item) };
-  await window.KarmoDash.panels.find(item => item.id === panel).render(ctx);
+  /* 오늘 방은 플래너의 보기로 합쳐져 패널 등록이 없다. 보기를 직접 그리고, 머리 줄이 여는 플래너 보기는 opened 에 모은다 */
+  if (panel === 'daily') window.Look.mountDaily(ctx, { open: target => opened.push('planner:' + target) });
+  else await window.KarmoDash.panels.find(item => item.id === panel).render(ctx);
   await tick(); await tick();
   const dispose = () => { current = false; disposers.forEach(fn => fn()); };
   t.after(() => { dispose(); dom.window.close(); });
@@ -73,6 +75,39 @@ test('daily agenda uses current local tasks once and includes remote tasks', asy
   assert.equal(JSON.parse(ui.window.localStorage.getItem('karmolab_planner_tasks'))[0].column, 'done');
   ui.get('[data-undo]').click();
   assert.equal(JSON.parse(ui.window.localStorage.getItem('karmolab_planner_tasks'))[0].column, 'inProgress');
+});
+
+test('today view heads open the planner views and the compact capture drops explanatory text', async t => {
+  const ui = await screen(t, 'daily');
+  assert.deepEqual([...ui.root.querySelectorAll('.mydd-section-head')].map(item => item.dataset.open), ['kanban', 'calendar', 'anime']);
+  for (const head of ui.root.querySelectorAll('.mydd-section-head')) { assert.ok(head.getAttribute('aria-label'), 'icon-first heads keep an accessible name'); head.click(); }
+  assert.deepEqual(ui.opened, ['planner:kanban', 'planner:calendar', 'planner:anime']);
+  assert.equal(ui.get('.mydq-open'), null);
+  assert.equal(ui.get('.mydq-head'), null);
+  assert.equal(ui.get('.mydq-save').textContent, '+');
+  assert.equal(ui.get('.mydq-save').getAttribute('aria-label'), '일기에 추가');
+  assert.equal(ui.get('textarea').placeholder, '');
+  assert.doesNotMatch(ui.get('.mydd-agenda').textContent, /바로 남겨보세요|정해진 약속|확인해요|전체 보기|캘린더 보기/);
+});
+
+test('old room names resolve to planner views from one alias table', async t => {
+  const ui = await screen(t, 'daily');
+  const { resolveRoom, roomUrlName, aliasesToView, ROOM_ALIASES } = ui.window.Look;
+  assert.deepEqual({ ...resolveRoom('daily') }, { room: 'planner', to: 'planner/today' });
+  assert.deepEqual({ ...resolveRoom('goals') }, { room: 'planner', to: 'planner/goals' });
+  assert.equal(resolveRoom('goals/anything').to, 'planner/goals');
+  assert.equal(roomUrlName('daily', 'planner'), 'planner/today');
+  assert.equal(roomUrlName('goals', 'planner'), 'planner/goals');
+  assert.equal(roomUrlName('planner', 'planner'), 'planner');
+  assert.equal(roomUrlName('calendar', 'planner'), 'planner');
+  assert.equal(aliasesToView('daily'), true);
+  assert.equal(aliasesToView('calendar'), false);
+  assert.equal(resolveRoom('machines/Mois2').room, 'machines');
+  assert.equal(resolveRoom('judge').room, 'bookmarks');
+  assert.equal(resolveRoom('me').room, 'today');
+  assert.equal(resolveRoom('constructor').room, 'constructor');
+  assert.equal(ROOM_ALIASES.daily, 'planner/today');
+  assert.equal(ROOM_ALIASES.goals, 'planner/goals');
 });
 
 test('character, outfit and background choices persist and update the home sprite', async t => {

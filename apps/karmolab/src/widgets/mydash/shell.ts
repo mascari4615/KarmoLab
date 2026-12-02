@@ -31,6 +31,7 @@ import { cachedEtag, cachedRead, clearReads, saveRead } from './read-cache';
 import mydashCss from './mydash.css';
 import { LOBBY_BACKGROUNDS, applyLobbyLook } from './lobby-look';
 import { roomIcon } from './room-icons';
+import { aliasesToView, resolveRoom, roomUrlName } from './room-alias';
 import dashCss from './dash.css';
 import kakaoDailyCss from './kakao-daily.css';
 import discordChannelsCss from './discord-channels.css';
@@ -71,8 +72,9 @@ import { startPlannerSync } from '../planner/sync-store';
   const DEVICE_KEY = 'karmolab.mydash.device';
   const CONFIG_URL = '/apps/karmolab/data/mydash-config.json';
   const DEFAULT_EVENTS_BRANCH = 'karmolab-dashboard';
-  /* 사람 손이 머무는 방 (판정, 목표 기록). 뒤에서 새 판이 와도 강제로 다시 안 그림 */
-  const WRITE_PANELS = ['bookmarks', 'goals', 'user-presence'];
+  /* 사람 손이 머무는 방 (판정, 내 상태). 뒤에서 새 판이 와도 강제로 다시 안 그림.
+     방 안의 한 보기만 그런 경우 (플래너의 목표 보기) 는 패널 칸에 `data-busy` 를 달아 알림 (roomBusy) */
+  const WRITE_PANELS = ['bookmarks', 'user-presence'];
   /* 쓰기가 403, 404 로 막혔을 때 사람이 손볼 곳. 토큰을 다시 받아도 안 풀림 */
   const PERM_MSG = 'GitHub App 권한 Contents 를 Read & write 로 바꾸고 설치 화면에서 승인';
 
@@ -960,7 +962,6 @@ import { startPlannerSync } from '../planner/sync-store';
         label: t('mydash.nav.now', undefined, '지금'),
         items: [
           { id: 'today', label: t('mydash.nav.home', undefined, '홈'), panel: 'home' },
-          { id: 'daily', label: '오늘', panel: 'daily' },
           { id: 'appearance', label: '꾸미기', panel: 'appearance' },
           { id: 'user-presence', label: '내 상태', panel: 'user-presence' },
           { id: 'byeoru', label: '벼루 관리', panel: 'byeoru' },
@@ -983,11 +984,10 @@ import { startPlannerSync } from '../planner/sync-store';
           { id: 'ai', label: t('mydash.nav.ai', undefined, 'AI 사용'), panel: 'ai-usage' },
           /* 머신 방. 옛 PC 성능 자리 (change.dash-machines, 2026-09-25) */
           { id: 'machines', label: t('mydash.nav.machines', undefined, '머신'), panel: 'machines' },
-          /* 목표 방. 옛 커리어 방 자리 (사용자 2026-09-25 "커리어 대신 내 인생 목표", 2026-09-26 로비 L4) */
-          { id: 'goals', label: t('mydash.nav.goals', undefined, '목표'), panel: 'goals' },
           /* 커리어 방. 지원서별 자소서 시안과 합격 사례 (사용자 2026-11-11). 정본 memo data/career */
           { id: 'career', label: '커리어', panel: 'career' },
-          /* 플래너 (캘린더, 일기, 칸반, 연속일). 옛 캘린더 방 자리 (사용자 2026-09-23) */
+          /* 플래너 (캘린더, 일기, 칸반, 연속일). 옛 캘린더 방 자리 (사용자 2026-09-23).
+             오늘 방 (`daily`) 과 목표 방 (`goals`) 은 플래너의 보기로 합침 (사용자 2026-12-02). 옛 주소는 room-alias.ts */
           { id: 'planner', label: t('widgets.planner.title', undefined, '플래너'), panel: 'planner' },
           { id: 'discovery', label: '행사와 AI 소식', panel: 'discovery' },
         ],
@@ -1020,7 +1020,7 @@ import { startPlannerSync } from '../planner/sync-store';
     try {
       const cur = urlItem();
       if (keepSub && id && cur.indexOf(id + '/') === 0) return;
-      const want = !id || id === 'today' ? location.pathname : location.pathname + '#' + encodeURIComponent(id);
+      const want = !id || id === 'today' ? location.pathname : location.pathname + '#' + id.split('/').map(encodeURIComponent).join('/');
       history.replaceState({}, '', want);
     } catch {
       /* 주소를 못 고쳐도 화면은 바뀐다. 새로고침 때 첫 항목으로 돌아갈 뿐 */
@@ -1192,16 +1192,8 @@ import { startPlannerSync } from '../planner/sync-store';
 
     /** 목록에 있는 그 항목. 없으면 null */
     function itemById(id: string): NavItem | null {
-      /* 옛 주소. 판정 대기 (#judge) 와 카톡 메모 (#kakao) 는 북마크 방, 캘린더 (#calendar) 는 플래너,
-         나 (#me) 는 홈. 나 방은 2026-09-24 뺌 (사용자 "나 가 의미가 없는 것 같은데 각 곳에서 보면 되는 거") */
-      /* 방 안의 자리 (`machines/Mois2`) 는 방 이름만. PC 성능 (#pc) 은 머신 방 */
-      const base = id.split('/')[0];
-      const want =
-        base === 'judge' || base === 'kakao' ? 'bookmarks'
-        : base === 'calendar' ? 'planner'
-        : base === 'me' ? 'today'
-        : base === 'pc' ? 'machines'
-        : base;
+      /* 옛 주소는 room-alias.ts. 방 안의 자리 (`machines/Mois2`) 는 방 이름만 보고 자리는 패널이 읽음 */
+      const want = resolveRoom(id).room;
       return navItems().filter((x) => x.id === want)[0] || null;
     }
     /** 그 항목이 열 패널. 코드가 아직 안 실렸으면 null */
@@ -1302,7 +1294,7 @@ import { startPlannerSync } from '../planner/sync-store';
         if (!it) return;
         currentItem = it.id;
         markNav();
-        setUrlItem(it.id);
+        setUrlItem(roomUrlName(id, it.id));
         titleEl.textContent = it.label;
         const panel = panelFor(it);
         disposePanel();
@@ -1316,8 +1308,8 @@ import { startPlannerSync } from '../planner/sync-store';
       };
 
       paintNav(true);
-      const want = itemById(urlItem());
-      openItem(want ? want.id : 'today');
+      const raw = urlItem();
+      openItem(itemById(raw) ? raw : 'today');
       /* 로그인 전 dash front 는 목록도 제목도 없다. 문 하나 */
       titleEl.textContent = '';
       root.classList.add('myd--gate');
@@ -1509,7 +1501,7 @@ import { startPlannerSync } from '../planner/sync-store';
       /** 지금 방을 다시 그리면 입력이 사라지는 판. 쓰는 방, 또는 입력 칸에 커서 */
       function roomBusy(): boolean {
         const id = panelBox?.getAttribute('data-panel-box') || '';
-        if (WRITE_PANELS.includes(id)) return true;
+        if (WRITE_PANELS.includes(id) || panelBox?.hasAttribute('data-busy')) return true;
         const el = document.activeElement as HTMLElement | null;
         if (!el || !bodyEl.contains(el)) return false;
         return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
@@ -1658,7 +1650,8 @@ import { startPlannerSync } from '../planner/sync-store';
         if (!it) return;
         currentItem = it.id;
         markNav();
-        setUrlItem(it.id);
+        /* 별칭이 방 안의 보기를 가리키면 (`daily` -> `planner/today`) 주소에 그 보기까지 적어 패널이 읽게 */
+        setUrlItem(roomUrlName(id, it.id));
         roomKeys = new Set<string>();
         reopen = (): void => {
           currentItem = '';
@@ -1678,15 +1671,18 @@ import { startPlannerSync } from '../planner/sync-store';
 
       paintNav(true);
       /* 새로고침해도 같은 화면. 주소에 남은 자리가 먼저고, 없거나 모르는 이름이면 오늘 */
-      const want = itemById(urlItem());
-      openItem(want ? want.id : 'today');
+      const raw = urlItem();
+      openItem(itemById(raw) ? raw : 'today');
       /* 주소창에서 해시만 고친 판. 화면이 쓰는 replaceState 는 이 사건을 안 냄. 다시 로그인해도 한 번만 붙임 */
       if (!hashBound) {
         hashBound = true;
         window.addEventListener('hashchange', () => {
-          const it = itemById(urlItem());
+          const raw = urlItem();
+          const it = itemById(raw);
           const id = it ? it.id : 'today';
-          if (id !== currentItem) openItem(id);
+          /* 별칭 (#daily) 은 같은 방 안에서도 보기가 바뀌므로 다시 연다 */
+          const aliased = it !== null && aliasesToView(raw);
+          if (id !== currentItem || aliased) openItem(it ? raw : id);
         });
       }
     }

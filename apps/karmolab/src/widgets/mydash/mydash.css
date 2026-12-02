@@ -816,3 +816,12 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
 }
 /* ESC 메뉴가 뜨면 판의 욘이 있어 홈의 욘은 숨긴다 (첫 화면과 같은 규칙) */
 html[data-esc-menu="1"] .mydh-yawn { visibility: hidden; }
+
+/* 플래너 오늘 보기 (daily.ts). 머리 줄이 곧 플래너 보기를 여는 버튼, 글자는 짧은 이름과 수만 */
+.mydd-agenda .mydd-section-head { width: 100%; padding: 0 4px; border: 0; background: transparent; text-align: left; }
+.mydd-agenda .mydd-section-head:hover { background: var(--bg-tertiary); }
+.mydd-go { font-size: var(--font-size-title); color: var(--text-secondary); }
+.mydd-agenda .mydd-done, .mydd-agenda .mydd-undo { min-width: 44px; padding: 0; font-size: var(--font-size-md); }
+.mydq--embedded .mydq-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mydq--embedded .mydq-hint { display: none; }
+.mydq--embedded .mydq-save { min-width: 44px; padding: 6px 14px; font-size: var(--font-size-md); }

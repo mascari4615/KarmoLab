@@ -14,11 +14,18 @@
  *   calendar-view   달력 (FullCalendar 틀 없는 판)
  *   kanban-view     할 일 세 칸
  *   streaks-view    연속일, 레벨
+ *
+ * 보기 셋 (2026-12-02 사용자 "목표, 오늘 페이지는 플래너로 병합"): 달력 (기본, 위 구성), 오늘 (`mydash/daily.ts`),
+ * 목표 (`mydash/goals.ts`). 맨 위 아이콘 줄이 전환. 오늘과 목표는 옛 방 `daily`, `goals` 였고 옛 주소는 셸의 별칭표가
+ * `#planner/today`, `#planner/goals` 로 보냄. 오른쪽 세로줄과 판 (칸반, 애니, 일기, 연속일) 은 달력 보기에서만.
  */
 import { toast } from './toast';
 import { t, loadNamespace } from '../../lib/i18n';
 import { dashRegistry } from '../mydash/kit';
-import type { DashPanelCtx } from '../mydash/kit';
+import type { DashPanelCtx, DashRepoWrite } from '../mydash/kit';
+import { mountDaily, type DailyOpenTarget } from '../mydash/daily';
+import { mountGoals, GOALS_PATHS } from '../mydash/goals';
+import { ROOM_ICON_BASE, roomIcon } from '../mydash/room-icons';
 import { mountNotifications, type NotificationHandle } from './notifications';
 import { buildAnimeHomework } from './anime-homework';
 import { GOOGLE_CLIENT_ID, ensureToken, forgetToken, requestToken, storedToken } from './gauth';
@@ -39,6 +46,19 @@ import plannerCss from './planner.css';
 
     const CSS = `
         .pl-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+        .pl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 10px; }
+        .pl-top .pl-bar { margin-left: auto; padding: 0 4px; }
+        .pl-views { display: flex; gap: 4px; }
+        .pl-view-btn { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; }
+        .pl-view-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+        .pl-view-btn[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-secondary); border-color: var(--text-primary); }
+        .pl-view-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .pl-view-ic { width: 26px; height: 26px; background: currentColor; -webkit-mask: var(--pl-ic) center / contain no-repeat; mask: var(--pl-ic) center / contain no-repeat; }
+        .pl-view-host { min-height: 100%; }
+        .pl-view-host--today { padding: 16px; }
+        .pl-view-host--goals { position: absolute; inset: 0; }
+        .pl-root:not([data-view="calendar"]) .pl-rail, .pl-root:not([data-view="calendar"]) .pl-drawer { display: none; }
+        .pl-root[data-view="goals"] .pl-pane { overflow: hidden; min-height: 620px; }
         .pl-bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 4px 10px; }
         .pl-bar-right { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-xs); color: var(--text-tertiary); }
         .pl-body { flex: 1; min-height: 0; display: flex; }
@@ -302,6 +322,31 @@ import plannerCss from './planner.css';
 
     /* 오른쪽 세로줄에서 여는 판 (Google 캘린더의 오른쪽 할 일, Keep 자리. 사용자 2026-09-24 "구글 캘린더를 벤치마킹, 양쪽에 뭐가 있자나") */
     type SideId = 'kanban' | 'diary' | 'streaks' | 'anime';
+    /* 보기. 달력이 기본 첫 화면이고 오늘, 목표는 주소 `#planner/today`, `#planner/goals` 로만 정해진다 (마지막 보기를 기억하지 않음) */
+    type ViewId = 'calendar' | 'today' | 'goals';
+    const VIEWS: { id: ViewId; room: string; label: () => string; sub: string }[] = [
+        { id: 'calendar', room: 'planner', label: () => t('planner.t07'), sub: '' },
+        { id: 'today', room: 'daily', label: () => '오늘', sub: 'today' },
+        { id: 'goals', room: 'goals', label: () => t('mydash.nav.goals', undefined, '목표'), sub: 'goals' },
+    ];
+    function viewFromHash(): ViewId {
+        try {
+            const [room, sub] = decodeURIComponent(location.hash.replace(/^#/, '')).split('/');
+            return room === 'planner' ? (VIEWS.find((v) => v.sub && v.sub === sub)?.id ?? 'calendar') : 'calendar';
+        } catch {
+            return 'calendar';
+        }
+    }
+    function writeViewUrl(v: ViewId): void {
+        try {
+            const cur = decodeURIComponent(location.hash.replace(/^#/, ''));
+            const sub = VIEWS.find((x) => x.id === v)!.sub;
+            if (!sub && !/^planner\/(today|goals)$/.test(cur)) return;
+            history.replaceState({}, '', location.pathname + '#planner' + (sub ? '/' + sub : ''));
+        } catch {
+            /* 주소를 못 고쳐도 화면은 바뀐다 */
+        }
+    }
     const SIDES: { id: SideId; key: string; label?: string }[] = [
         { id: 'kanban', key: 'planner.t08' },
         { id: 'anime', key: '', label: '애니' },
@@ -335,7 +380,10 @@ import plannerCss from './planner.css';
         document.head.appendChild(el);
     }
 
-    function build(container: HTMLElement, onDispose: (fn: () => void) => void, notifications: NotificationHandle, loadFollowups?: () => Promise<Followup[]>, loadDiscovery?: () => Promise<DiscoveryFeed | null>): void {
+    /** 보기 안에서 달력 쪽 판을 여는 길. 알림 상자의 애니 버튼처럼 플래너 밖 코드가 부름 (build 가 채움) */
+    type PlannerOpen = { fromSaved: () => void };
+
+    function build(ctx: DashPanelCtx<DashRepoWrite>, container: HTMLElement, onDispose: (fn: () => void) => void, notifications: NotificationHandle, open: PlannerOpen, loadFollowups?: () => Promise<Followup[]>, loadDiscovery?: () => Promise<DiscoveryFeed | null>): void {
         ensureStyle();
         Object.assign(container.style, { height: '100%', display: 'flex', flexDirection: 'column', minHeight: '0', padding: '0' });
         container.innerHTML = `<div class="pl-root"></div>`;
@@ -353,7 +401,7 @@ import plannerCss from './planner.css';
             const bar = root.querySelector<HTMLElement>('.pl-bar');
             if (!bar) return;
             if (mobileHeader.matches) root.appendChild(bar);
-            else root.prepend(bar);
+            else root.querySelector('.pl-top')?.appendChild(bar);
         };
         mobileHeader.addEventListener('change', placeConnection);
         onDispose(() => mobileHeader.removeEventListener('change', placeConnection));
@@ -362,16 +410,58 @@ import plannerCss from './planner.css';
         let side: SideId | null = savedSide();
         let cal: CalendarViewHandle | null = null;
         let sideLive: KanbanViewHandle | DiaryViewHandle | null = null;
+        let view: ViewId = viewFromHash();
         const beforeCloseSide = (): boolean => !sideLive || !('beforeClose' in sideLive) || sideLive.beforeClose();
 
         const disposeSide = (): void => {
             sideLive?.destroy();
             sideLive = null;
         };
+        /* 오늘, 목표 보기가 맡긴 치울 것 (타이머, 이벤트). 보기를 바꾸면 비움. 번호가 바뀌면 이미 떠난 보기의 늦은 호출은 무시 */
+        let viewCleanups: Array<() => void> = [];
+        let viewSeq = 0;
+        const disposeView = (): void => {
+            viewSeq++;
+            const fns = viewCleanups;
+            viewCleanups = [];
+            for (const fn of fns) {
+                try {
+                    fn();
+                } catch {
+                    /* 치우다 죽어도 다음 것은 치운다 */
+                }
+            }
+        };
+        function viewCtx(host: HTMLElement): DashPanelCtx<DashRepoWrite> {
+            const seq = viewSeq;
+            const alive = (): boolean => !disposed && seq === viewSeq && ctx.isCurrent();
+            return {
+                ...ctx,
+                root: host,
+                isCurrent: alive,
+                onDispose: (fn) => {
+                    if (alive()) viewCleanups.push(fn);
+                    else {
+                        try {
+                            fn();
+                        } catch {
+                            /* 이미 떠난 보기 */
+                        }
+                    }
+                },
+                /* 보기 안의 "플래너 열기" 류는 방을 다시 열지 않고 달력 쪽으로 */
+                openItem: (id) => {
+                    if (!alive()) return;
+                    if (id === 'planner') open.fromSaved();
+                    else ctx.openItem(id);
+                },
+            };
+        }
         const dispose = (): void => {
             disposeSide();
             cal?.destroy();
             cal = null;
+            disposeView();
         };
         /* 첫 그리기는 비동기 뒤. 그 전에 화면을 떠나면 그리지 않음 (안 지운 달력이 남지 않게) */
         let disposed = false;
@@ -422,6 +512,71 @@ import plannerCss from './planner.css';
             );
         }
 
+        /** 칸에 지금 보기를 그린다. 달력은 오른쪽 판까지 복원, 오늘과 목표는 칸 하나를 통째로 */
+        function applyView(): void {
+            const paneEl = root.querySelector<HTMLElement>('.pl-pane');
+            if (!paneEl) return;
+            mountSeq++;
+            cal?.destroy();
+            cal = null;
+            disposeView();
+            /* 머리말 한 줄은 셸 하나를 같이 씀. 목표 보기가 남긴 "기록 N개" 가 다른 보기에 남지 않게 */
+            ctx.status('');
+            root.dataset.view = view;
+            /* 목표 보기는 쓰는 방이라 뒤에서 새 판이 와도 셸이 강제로 다시 안 그림 (shell.ts roomBusy) */
+            container.toggleAttribute('data-busy', view === 'goals');
+            root.querySelectorAll<HTMLElement>('[data-view-id]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewId === view)));
+            if (view === 'calendar') {
+                mountCalendar(paneEl);
+                openSide(side);
+                return;
+            }
+            disposeSide();
+            const drawer = root.querySelector<HTMLElement>('.pl-drawer');
+            if (drawer) drawer.hidden = true;
+            paneEl.innerHTML = '';
+            const host = document.createElement('div');
+            host.className = 'pl-view-host pl-view-host--' + view;
+            paneEl.appendChild(host);
+            const scoped = viewCtx(host);
+            if (view === 'today') {
+                mountDaily(scoped, {
+                    notifications,
+                    open: (target: DailyOpenTarget) => {
+                        /* 달력은 판 없이, 나머지는 그 판을 열어 달력과 함께 */
+                        side = target === 'calendar' ? null : target;
+                        saveSide(side);
+                        setView('calendar');
+                    },
+                });
+            } else {
+                void mountGoals(scoped).catch((error: unknown) => {
+                    if (!scoped.isCurrent()) return;
+                    host.textContent = error instanceof Error ? error.message : '목표를 읽지 못했어요';
+                });
+            }
+        }
+        /** 보기 바꾸기. 달력 쪽 판에 저장 안 한 것이 있으면 막음. 주소도 같이 */
+        function setView(next: ViewId): void {
+            if (next === view && root.dataset.view === next) return;
+            if (view === 'calendar' && !beforeCloseSide()) return;
+            view = next;
+            writeViewUrl(view);
+            applyView();
+        }
+        open.fromSaved = (): void => {
+            side = savedSide();
+            view = 'calendar';
+            writeViewUrl(view);
+            applyView();
+        };
+        const onHash = (): void => {
+            const next = viewFromHash();
+            if (next !== view && root.isConnected) setView(next);
+        };
+        window.addEventListener('hashchange', onHash);
+        onDispose(() => window.removeEventListener('hashchange', onHash));
+
         function render(): void {
             dispose();
             /* 구글은 **선택**이다. 연동 전에도 세 칸이 전부 돈다(이 브라우저에 적힌다).
@@ -435,8 +590,14 @@ import plannerCss from './planner.css';
 
             /* Google 캘린더 틀. 왼쪽 판 (만들기, 작은 달력, 캘린더 목록) 은 달력 안, 가운데 달력,
                오른쪽 세로줄과 그 옆에 여는 판 (칸반, 일기, 연속일) */
+            /* 맨 위 줄: 보기 전환 (방 아이콘만, 이름은 툴팁과 접근성 이름) 과 구글 연결 */
             root.innerHTML = `
-                <div class="pl-bar"><div class="pl-bar-right">${right}</div></div>
+                <div class="pl-top">
+                    <nav class="pl-views" aria-label="${esc(t('widgets.planner.title', undefined, '플래너'))}">
+                        ${VIEWS.map((v) => `<button type="button" class="pl-view-btn" data-view-id="${v.id}" aria-pressed="false" title="${esc(v.label())}" aria-label="${esc(v.label())}"><i class="pl-view-ic" style="--pl-ic:url(${ROOM_ICON_BASE}${roomIcon(v.room)}.png)"></i></button>`).join('')}
+                    </nav>
+                    <div class="pl-bar"><div class="pl-bar-right">${right}</div></div>
+                </div>
                 <div class="pl-body">
                     <div class="pl-pane"></div>
                     <aside class="pl-drawer" hidden>
@@ -451,11 +612,12 @@ import plannerCss from './planner.css';
                     </nav>
                 </div>`;
 
-            const paneEl = root.querySelector<HTMLElement>('.pl-pane')!;
             placeConnection();
-            mountCalendar(paneEl);
-            openSide(side);
+            applyView();
 
+            root.querySelectorAll<HTMLElement>('[data-view-id]').forEach((btn) => {
+                btn.addEventListener('click', () => setView(btn.dataset.viewId as ViewId));
+            });
             root.querySelectorAll<HTMLElement>('[data-side]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const id = btn.dataset.side as SideId;
@@ -495,12 +657,14 @@ import plannerCss from './planner.css';
         get title(): string {
             return t('widgets.planner.title', undefined, '플래너');
         },
-        /* 저장소의 AI 후속 일정과 공통 행사 목록, 나머지는 구글과 이 브라우저 저장소 */
-        access: 'read',
-        paths: [FOLLOWUPS_PATH, DISCOVERY_PATH],
-        render: async (ctx: DashPanelCtx): Promise<void> => {
-            const notifications = mountNotifications(ctx, { visible: false });
-            build(ctx.root, (fn) => ctx.onDispose(fn), notifications, async () => {
+        /* 저장소의 AI 후속 일정과 공통 행사 목록, 목표 보기의 목표 데이터와 이벤트 (쓰기). 나머지는 구글과 이 브라우저 저장소 */
+        access: 'write',
+        paths: [FOLLOWUPS_PATH, DISCOVERY_PATH, ...GOALS_PATHS],
+        render: async (ctx: DashPanelCtx<DashRepoWrite>): Promise<void> => {
+            /* 알림 상자의 "애니 숙제" 버튼이 방을 다시 열지 않고 이 플래너의 달력 쪽 판을 열게 */
+            const open = { fromSaved: (): void => ctx.openItem('planner') };
+            const notifications = mountNotifications({ ...ctx, openItem: (id) => (id === 'planner' ? open.fromSaved() : ctx.openItem(id)) }, { visible: false, compact: true });
+            build(ctx, ctx.root, (fn) => ctx.onDispose(fn), notifications, open, async () => {
                 /* 파일이 없거나 못 읽어도 달력은 뜬다. AI 칸만 빈다 */
                 try {
                     const data = await ctx.repo.readJson<{ items?: Followup[] }>(FOLLOWUPS_PATH);

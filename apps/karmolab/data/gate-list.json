@@ -237,7 +237,12 @@
       "name": "test:planner",
       "watch": [
         "src/widgets/planner/**",
+        "src/widgets/mydash/daily.ts",
+        "src/widgets/mydash/goals.ts",
+        "src/widgets/mydash/room-alias.ts",
         "scripts/test-planner-core.mjs",
+        "scripts/dash-daily-lobby.test.mjs",
+        "scripts/dash-goals-view.test.mjs",
         "src/toolbox.ts",
         "src/widgets-lazy-meta.ts",
         "src/lib/**",

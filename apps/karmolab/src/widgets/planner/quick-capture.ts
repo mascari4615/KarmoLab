@@ -29,16 +29,20 @@ function checkStorage(kind: Kind): void {
     if (!valid) throw new Error('기존 저장 내용을 읽을 수 없어요. 플래너에서 확인해 주세요.');
 }
 
-export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {}): void {
+/**
+ * `embedded`: 플래너 오늘 보기 안. 그 보기가 이미 머리 줄과 동기화 상태를 가지므로 제목, "플래너 열기", 안내 문장,
+ * 입력 칸 예시, 저장 성공 문구는 뺌 (아이콘 우선, 글자 줄이기). 동작과 저장 형식은 그대로
+ */
+export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true, embedded = false } = {}): void {
     const box = document.createElement('section');
     box.className = 'mydq';
     box.setAttribute('aria-label', '빠른 기록');
     box.innerHTML = `<form class="mydq-form">
-        <div class="mydq-head"><h2>지금 한 줄</h2><button type="button" class="mydq-open">플래너 열기</button></div>
+        ${embedded ? '' : '<div class="mydq-head"><h2>지금 한 줄</h2><button type="button" class="mydq-open">플래너 열기</button></div>'}
         <div class="mydq-kinds" role="group" aria-label="저장할 곳">${(['diary', 'task', 'event'] as const).map(kind => `<button type="button" data-kind="${kind}" aria-pressed="${kind === 'diary'}">${labels[kind]}</button>`).join('')}</div>
         <label class="mydq-label" for="mydq-text">오늘 남기고 싶은 것</label>
-        <textarea id="mydq-text" name="quick-text" rows="2" required maxlength="10000" placeholder="한 일이나 생각을 짧게 적어도 괜찮아요"></textarea>
-        <div class="mydq-controls"><label class="mydq-date-label">날짜 <input name="quick-date" type="date" required aria-label="기록 날짜"></label><label class="mydq-time-label" hidden>시각 <input name="quick-time" type="time" aria-label="일정 시작 시각"></label><button type="submit" class="mydq-save">일기에 추가</button></div>
+        <textarea id="mydq-text" name="quick-text" rows="2" required maxlength="10000" placeholder="${embedded ? '' : '한 일이나 생각을 짧게 적어도 괜찮아요'}"></textarea>
+        <div class="mydq-controls"><label class="mydq-date-label">${embedded ? '' : '날짜 '}<input name="quick-date" type="date" required aria-label="기록 날짜"></label><label class="mydq-time-label" hidden>${embedded ? '' : '시각 '}<input name="quick-time" type="time" aria-label="일정 시작 시각"></label><button type="submit" class="mydq-save" aria-label="일기에 추가" title="일기에 추가">${embedded ? '+' : '일기에 추가'}</button></div>
         <p class="mydq-hint" role="status"></p>
         <p class="mydq-status" role="status" aria-live="polite"></p>
         <button type="button" class="mydq-undo" hidden>할 일 완료 되돌리기</button>
@@ -51,6 +55,9 @@ export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {})
     const save = box.querySelector<HTMLButtonElement>('.mydq-save')!;
     const undo = box.querySelector<HTMLButtonElement>('.mydq-undo')!;
     box.classList.toggle('mydq--diary-only', !showAgenda);
+    box.classList.toggle('mydq--embedded', embedded);
+    /** 저장 성공 문구. 목록과 수가 바로 바뀌어 보이므로 embedded 에서는 뺌 */
+    const ok = (value: string): string => embedded ? '' : value;
     let kind: Kind = 'diary';
     let lastDone: { id: string; column: 'todo' | 'inProgress' } | null = null;
     date.value = today();
@@ -72,8 +79,11 @@ export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {})
         date.required = kind !== 'task';
         box.querySelector<HTMLElement>('.mydq-time-label')!.hidden = kind !== 'event';
         text.labels![0].textContent = kind === 'diary' ? '오늘 남기고 싶은 것' : kind === 'task' ? '해야 할 일' : '어떤 약속인가요?';
-        text.placeholder = kind === 'diary' ? '한 일이나 생각을 짧게 적어도 괜찮아요' : kind === 'task' ? '예: 병원 예약하기' : '예: 친구와 저녁';
-        save.textContent = kind === 'diary' ? '일기에 추가' : `${labels[kind]} 추가`;
+        text.placeholder = embedded ? '' : kind === 'diary' ? '한 일이나 생각을 짧게 적어도 괜찮아요' : kind === 'task' ? '예: 병원 예약하기' : '예: 친구와 저녁';
+        const saveName = kind === 'diary' ? '일기에 추가' : `${labels[kind]} 추가`;
+        save.textContent = embedded ? '+' : saveName;
+        save.setAttribute('aria-label', saveName);
+        save.title = saveName;
     }
     try {
         const raw = localStorage.getItem(DRAFT_KEY);
@@ -95,7 +105,7 @@ export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {})
             const from = new Date(today() + 'T00:00:00+09:00');
             const to = new Date(from.getTime() + 7 * 86400000);
             const events = listEvents('이 브라우저', from, to).filter(event => Date.parse(event.end.length === 10 ? event.end + 'T00:00:00+09:00' : event.end) > from.getTime() && Date.parse(event.start.length === 10 ? event.start + 'T00:00:00+09:00' : event.start) < to.getTime()).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
-            box.querySelector<HTMLElement>('.mydq-recent')!.innerHTML = `<div class="mydq-summary"><section><h3>남은 할 일 <span>${tasks.length}</span></h3>${tasks.length ? `<ul>${tasks.slice(0, 3).map(task => `<li><button type="button" data-done="${esc(task.id)}" aria-label="완료: ${esc(task.title)}">완료</button><span>${esc(task.title)}</span></li>`).join('')}</ul>` : '<p>해야 할 일을 한 줄로 남겨보세요.</p>'}</section><section><h3>다가오는 7일</h3>${events.length ? `<ul>${events.map(event => `<li><span>${esc(event.title)}<small>${esc(event.allDay ? event.start + ' 종일' : new Date(event.start).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</small></span></li>`).join('')}</ul>` : '<p>이 브라우저에 저장한 일정이 없어요.</p>'}</section></div><section class="mydq-diary"><h3>최근 일기</h3>${diaries.length ? diaries.map(entry => `<details><summary>${esc(entry.date)} <span>${esc(entry.text.split('\n').find(line => line.trim())?.slice(0, 70) || '')}</span></summary><p>${esc(entry.text)}</p></details>`).join('') : '<p>첫 기록은 한 문장이면 충분해요.</p>'}</section>`;
+            box.querySelector<HTMLElement>('.mydq-recent')!.innerHTML = `<div class="mydq-summary"><section><h3>남은 할 일 <span>${tasks.length}</span></h3>${tasks.length ? `<ul>${tasks.slice(0, 3).map(task => `<li><button type="button" data-done="${esc(task.id)}" aria-label="완료: ${esc(task.title)}">완료</button><span>${esc(task.title)}</span></li>`).join('')}</ul>` : '<p>해야 할 일을 한 줄로 남겨보세요.</p>'}</section><section><h3>다가오는 7일</h3>${events.length ? `<ul>${events.map(event => `<li><span>${esc(event.title)}<small>${esc(event.allDay ? event.start + ' 종일' : new Date(event.start).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</small></span></li>`).join('')}</ul>` : '<p>이 브라우저에 저장한 일정이 없어요.</p>'}</section></div><section class="mydq-diary"${embedded ? ' aria-label="최근 일기"' : ''}>${embedded ? '' : '<h3>최근 일기</h3>'}${diaries.length ? diaries.map(entry => `<details><summary>${esc(entry.date)} <span>${esc(entry.text.split('\n').find(line => line.trim())?.slice(0, 70) || '')}</span></summary><p>${esc(entry.text)}</p></details>`).join('') : embedded ? '' : '<p>첫 기록은 한 문장이면 충분해요.</p>'}</section>`;
         } catch { box.querySelector<HTMLElement>('.mydq-recent')!.textContent = '기록을 읽지 못했어요. 기존 내용은 그대로 두었어요.'; }
     }
     const consumeDraft = (): void => {
@@ -126,7 +136,7 @@ export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {})
                 if (!listEvents('이 브라우저').some(item => item.id === id)) throw new Error('저장 공간이나 브라우저 설정을 확인해 주세요.');
             }
             consumeDraft();
-            message(kind === 'diary' ? `${date.value} 일기에 추가했어요.` : kind === 'task' ? '할 일에 추가했어요.' : `${date.value} 일정에 추가했어요.${time.value ? ' 1시간 일정으로 저장.' : ' 종일 일정으로 저장.'}`);
+            message(ok(kind === 'diary' ? `${date.value} 일기에 추가했어요.` : kind === 'task' ? '할 일에 추가했어요.' : `${date.value} 일정에 추가했어요.${time.value ? ' 1시간 일정으로 저장.' : ' 종일 일정으로 저장.'}`));
             recent();
             text.focus();
         } catch (error) {
@@ -160,7 +170,7 @@ export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {})
                 if (!listTasks().done.some(task => task.id === button.dataset.done)) throw new Error('완료 상태를 저장하지 못했어요.');
                 lastDone = { id: button.dataset.done, column };
                 undo.hidden = false;
-                message('할 일을 완료했어요.');
+                message(ok('할 일을 완료했어요.'));
                 recent();
             } catch { message('완료 상태를 저장하지 못했어요. 다시 시도해 주세요.', true); }
         }
@@ -179,7 +189,7 @@ export function mountQuickCapture(ctx: DashPanelCtx, { showAgenda = true } = {})
             recent();
         } catch { message('되돌리지 못했어요. 다시 시도해 주세요.', true); }
     });
-    box.querySelector('.mydq-open')!.addEventListener('click', () => {
+    box.querySelector('.mydq-open')?.addEventListener('click', () => {
         try {
             if (kind === 'event') localStorage.removeItem('karmolab.planner.side');
             else localStorage.setItem('karmolab.planner.side', kind === 'diary' ? 'diary' : 'kanban');

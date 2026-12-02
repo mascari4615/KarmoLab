@@ -16,6 +16,8 @@ export interface NotificationReport {
     homework?: AnimeEpisode[];
 }
 export interface NotificationHandle {
+    /** 알림 설정 펼침 상자. 플래너 오늘 보기가 보일 때 자기 칸에 붙임 (`visible: false` 로 만든 것도 같은 상자) */
+    element: HTMLDetailsElement;
     report(): NotificationReport | null;
     subscribe(listener: (report: NotificationReport) => void): () => void;
     reload(): Promise<NotificationReport>;
@@ -35,7 +37,7 @@ export function mountNotifications(ctx: DashPanelCtx, { visible = true, compact 
         <div class="pl-notify-report"></div></div>`;
     if (compact) {
         box.classList.add('pl-notifications--compact');
-        box.querySelector('summary')!.firstChild!.textContent = '디코 알림 설정 ';
+        box.querySelector('summary')!.firstChild!.textContent = '디코 알림 ';
         box.querySelector<HTMLElement>('.pl-notify-count')!.hidden = true;
         box.querySelector<HTMLElement>('.pl-notify-report')!.hidden = true;
         box.querySelector<HTMLElement>('.pl-notify-body > p:not(.pl-notify-status)')!.textContent = '연결한 디스코드 채널의 아침 요약과 일정 전 알림을 관리합니다.';
@@ -138,6 +140,7 @@ export function mountNotifications(ctx: DashPanelCtx, { visible = true, compact 
     ctx.onDispose(() => { disposed = true; listeners.clear(); if (timer) clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('focus', focused); window.removeEventListener('planner-local-change', changed); updateAnimeCalendar([]); });
     void run(async () => { paint(await call()); if (connected) await sync(); });
     return {
+        element: box,
         report: () => latest,
         subscribe(listener) { listeners.add(listener); if (latest) listener(latest); return () => listeners.delete(listener); },
         async reload() { const report = await call(); paint(report); return report; },
