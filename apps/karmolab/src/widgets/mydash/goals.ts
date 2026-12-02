@@ -28,6 +28,7 @@
 import { dashRegistry, esc } from "./kit";
 import type { DashPanelCtx, DashRepoWrite } from "./kit";
 import { t, loadNamespace } from "../../lib/i18n";
+import { effectOn } from "./motion";
 
 (function (): void {
   "use strict";
@@ -1020,6 +1021,8 @@ import { t, loadNamespace } from "../../lib/i18n";
     function tick(): void {
       clock();
       refreshWeek();
+      /* 배경 자동 교체. 움직임 설정이 끄면 첫 그림에 머묾 (motion.ts) */
+      if (!effectOn("goals-banner-rotate")) return;
       const bn = lobby.querySelectorAll(".gl-bn");
       if (bn.length < 2) return;
       const dots = lobby.querySelectorAll(".gl-dots i");
