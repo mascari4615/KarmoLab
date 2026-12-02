@@ -22,6 +22,7 @@ import { dashRegistry, esc } from './kit';
 import type { DashPanelCtx, DashRepoRead } from './kit';
 import { createLocalServers } from './local-servers';
 import { createMachineEnv } from './machine-env';
+import { hashParts, writeHash, type UrlWrite } from './nav-url';
 
 (function (): void {
   'use strict';
@@ -554,20 +555,12 @@ import { createMachineEnv } from './machine-env';
 
     /** 지금 상세로 보는 기계. 주소 `#machines/<host>` 에서 읽는다 */
     function hostFromUrl(): string {
-      try {
-        const h = decodeURIComponent(location.hash.replace(/^#/, ''));
-        const sub = h.split('/')[1] || '';
-        return byId(sub) ? sub : '';
-      } catch {
-        return '';
-      }
+      const [room, sub] = hashParts();
+      return room === 'machines' && byId(sub || '') ? sub : '';
     }
-    function setUrl(host: string): void {
-      try {
-        history.replaceState({}, '', location.pathname + '#machines' + (host ? '/' + encodeURIComponent(host) : ''));
-      } catch {
-        /* 주소를 못 고쳐도 화면은 바뀐다 */
-      }
+    /** 목록에서 상세로, 상세에서 목록으로는 다른 화면이라 항목을 쌓는다. 주소를 따라온 것은 안 씀 */
+    function setUrl(host: string, how: UrlWrite = 'push'): void {
+      writeHash('machines' + (host ? '/' + host : ''), how);
     }
     let detail = hostFromUrl();
     ls.setDetail(!!detail);
@@ -947,9 +940,9 @@ import { createMachineEnv } from './machine-env';
       paintStatus();
     }
 
-    function openDetail(id: string): void {
+    function openDetail(id: string, how: UrlWrite = 'push'): void {
       detail = id;
-      setUrl(id);
+      setUrl(id, how);
       stopFollow();
       ls.setDetail(true);
       logSvc = '';
@@ -959,13 +952,21 @@ import { createMachineEnv } from './machine-env';
       if (logSvc) void pullLog();
       window.scrollTo(0, 0);
     }
-    function closeDetail(): void {
+    function closeDetail(how: UrlWrite = 'push'): void {
       detail = '';
-      setUrl('');
+      setUrl('', how);
       stopFollow();
       ls.setDetail(false);
       paint();
     }
+    /* 뒤로 가기, 앞으로 가기로 주소의 기계가 바뀌면 그 화면으로. 방이 바뀐 해시는 셸이 이 패널을 치우므로 건드리지 않음 */
+    const onHash = (): void => {
+      if (!ctx.isCurrent() || hashParts()[0] !== 'machines') return;
+      const want = hostFromUrl();
+      if (want === detail) return;
+      if (want) openDetail(want, 'replace');
+      else closeDetail('replace');
+    };
 
     function onRestart(name: string): void {
       if (busy[name]) return;
@@ -1080,6 +1081,9 @@ import { createMachineEnv } from './machine-env';
     );
     if (!ctx.isCurrent()) return;
     paint();
+    /* 첫 화면이 그려진 뒤부터 주소를 따라간다 (받는 중에 그리면 빈 목록이 덮음) */
+    window.addEventListener('hashchange', onHash);
+    ctx.onDispose(() => window.removeEventListener('hashchange', onHash));
     if (detail) {
       /* 새로고침으로 상세에 바로 들어온 판. 로그는 서비스 목록이 온 뒤 */
       void pullLive().then(() => {

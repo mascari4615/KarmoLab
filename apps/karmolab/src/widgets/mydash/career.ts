@@ -13,6 +13,7 @@
  * 화면 결은 홈 S5 (memo `notes/mydash/design/redesign-20261111/drafts4/career-C1.html`)
  */
 import { dashRegistry, esc, safeLinkUrl, type DashPanelCtx, type DashRepoWrite } from './kit';
+import { hashParts, writeHashParts, type UrlWrite } from './nav-url';
 
 interface Question {
   id: number;
@@ -212,7 +213,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     return;
   }
 
-  const sub = decodeURIComponent(location.hash.replace(/^#/, '')).split('/');
+  const sub = hashParts();
   let app = apps.find((a) => a.id === sub[1]) || apps[0];
   let tab: Tab = asTab(sub[2]);
   let qid = 0;
@@ -265,12 +266,9 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     }
   }
 
-  function setHash(): void {
-    try {
-      history.replaceState({}, '', location.pathname + '#' + ['career', app.id, tab].map(encodeURIComponent).join('/'));
-    } catch {
-      /* 주소를 못 바꿔도 화면은 바뀐다 */
-    }
+  /** 지원서와 탭을 주소에 적는다. 단추를 누른 것은 `push` (다른 화면), 그 밖의 다시 그리기와 처음은 `replace` */
+  function setHash(how: UrlWrite): void {
+    writeHashParts(['career', app.id, tab], how);
   }
 
   async function loadVariants(q: Question): Promise<Variant[] | Error> {
@@ -513,8 +511,8 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     await copyText(button, parts.join('\n\n\n'));
   }
 
-  async function paint(): Promise<void> {
-    setHash();
+  async function paint(how: UrlWrite = 'replace'): Promise<void> {
+    setHash(how);
     const picks = picksOf(app);
     ctx.status(app.company + ' ' + daysLeft(app.deadline).big);
     if (tab === 'intel') {
@@ -565,20 +563,25 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
       const cur = picksOf(app)[String(q.id)];
       const next = cur === t.dataset.pick ? null : t.dataset.pick;
       t.disabled = true;
-      void savePick(q, next).then(paint, () => paint());
+      void savePick(q, next).then(() => paint(), () => paint());
       return;
     }
     note = '';
-    if (t.dataset.tab) tab = asTab(t.dataset.tab);
-    else if (t.dataset.ig) intelGroup = Number(t.dataset.ig) || 0;
+    /* 탭을 옮기거나 질문을 눌러 시안 탭으로 가는 것은 다른 화면이라 항목을 쌓는다. 안의 고르기와 접기는 안 쌓음 */
+    let how: UrlWrite = 'replace';
+    if (t.dataset.tab) {
+      tab = asTab(t.dataset.tab);
+      how = 'push';
+    } else if (t.dataset.ig) intelGroup = Number(t.dataset.ig) || 0;
     else if (t.dataset.il !== undefined) intelLevel = t.dataset.il;
     else if (t.dataset.q) {
       qid = Number(t.dataset.q) || 0;
       tab = 'drafts';
+      how = 'push';
       show = picksOf(app)[String(app.questions[qid].id)] || '';
     } else if (t.dataset.show) show = t.dataset.show;
     else return;
-    void paint();
+    void paint(how);
   });
   ctx.root.addEventListener('change', (e) => {
     const s = e.target as HTMLSelectElement;
@@ -587,11 +590,31 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     qid = 0;
     intelGroup = -1;
     show = '';
-    void paint();
+    void paint('push');
   });
   await loadPickEvents();
   show = picksOf(app)[String(app.questions[0]?.id)] || '';
   await paint();
+  /* 뒤로 가기, 앞으로 가기로 주소의 지원서나 탭이 바뀌면 그 화면으로. 방이 바뀐 해시는 셸이 이 패널을 치움 */
+  const onHash = (): void => {
+    if (!ctx.isCurrent()) return;
+    const s = hashParts();
+    if (s[0] !== 'career') return;
+    const nextApp = apps.find((a) => a.id === s[1]) || apps[0];
+    const nextTab = asTab(s[2]);
+    if (nextApp === app && nextTab === tab) return;
+    if (nextApp !== app) {
+      app = nextApp;
+      qid = 0;
+      intelGroup = -1;
+      show = '';
+    }
+    tab = nextTab;
+    note = '';
+    void paint('replace');
+  };
+  window.addEventListener('hashchange', onHash);
+  ctx.onDispose(() => window.removeEventListener('hashchange', onHash));
 }
 
 dashRegistry().register({ id: 'career', title: '커리어', access: 'write', paths: [APPS, CASES, INTEL, 'career/goal/research/', PICKS_DIR + '/'], render: renderCareer });

@@ -36,3 +36,8 @@ export function roomUrlName(id: string, room: string): string {
 export function aliasesToView(id: string): boolean {
   return resolveRoom(id).to.indexOf('/') > 0;
 }
+
+/** 주소의 방 이름이 옛 별칭인가 (`#judge`, `#daily/x`). 맞으면 새 주소로 바꿔 적어야 함 */
+export function isAliasName(id: string): boolean {
+  return Object.prototype.hasOwnProperty.call(ROOM_ALIASES, id.split('/')[0]);
+}

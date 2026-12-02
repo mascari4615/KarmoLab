@@ -1,5 +1,6 @@
 import { dashRegistry, esc, safeLinkUrl } from './kit';
 import type { DashPanelCtx } from './kit';
+import { hashParts, writeHash } from './nav-url';
 
 type Occurrence = { room: string; at: string; order: number; bot: boolean };
 type Link = { url: string; label: string; title?: string; description?: string; site?: string; image?: string; rooms: string[]; dates?: string[]; topic?: string; bot?: boolean; occurrences?: Occurrence[] };
@@ -38,7 +39,7 @@ async function render(ctx: DashPanelCtx): Promise<void> {
   }
   let date = '';
   const fromHash = (): string => {
-    const value = location.hash.replace(/^#/, '').split('/')[1] || '';
+    const value = hashParts()[1] || '';
     return validDate(value) ? value : days[0].date;
   };
   async function show(selected: string): Promise<void> {
@@ -72,7 +73,8 @@ async function render(ctx: DashPanelCtx): Promise<void> {
   }
   function navigate(selected: string): void {
     if (!validDate(selected)) return;
-    history.replaceState({}, '', location.pathname + '#' + ROUTE + '/' + selected);
+    /* 날짜마다 따로 주소가 있는 다른 보고서라 항목을 쌓는다. 지금 주소가 가리키는 날이면 안 쌓음 */
+    if (selected !== fromHash()) writeHash(ROUTE + '/' + selected, 'push');
     void show(selected);
   }
   function paint(content: HTMLElement, daily: Daily, conversations: Conversation[]): void {
@@ -142,7 +144,7 @@ async function render(ctx: DashPanelCtx): Promise<void> {
     search.oninput = renderReading; sort.onchange = renderReading; bots.onchange = renderReading;
     renderReading();
   }
-  const onHash = (): void => { if (location.hash.startsWith('#' + ROUTE + '/') && fromHash() !== date) void show(fromHash()); };
+  const onHash = (): void => { if (hashParts()[0] === ROUTE && fromHash() !== date) void show(fromHash()); };
   window.addEventListener('hashchange', onHash);
   ctx.onDispose(() => { window.removeEventListener('hashchange', onHash); });
   await show(fromHash());

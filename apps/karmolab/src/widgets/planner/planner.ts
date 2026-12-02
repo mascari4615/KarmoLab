@@ -26,6 +26,7 @@ import type { DashPanelCtx, DashRepoWrite } from '../mydash/kit';
 import { mountDaily, type DailyOpenTarget } from '../mydash/daily';
 import { mountGoals, GOALS_PATHS } from '../mydash/goals';
 import { ROOM_ICON_BASE, roomIcon } from '../mydash/room-icons';
+import { hashParts, hashPath, writeHash, type UrlWrite } from '../mydash/nav-url';
 import { mountNotifications, type NotificationHandle } from './notifications';
 import { buildAnimeHomework } from './anime-homework';
 import { GOOGLE_CLIENT_ID, ensureToken, forgetToken, requestToken, storedToken } from './gauth';
@@ -330,22 +331,15 @@ import plannerCss from './planner.css';
         { id: 'goals', room: 'goals', label: () => t('mydash.nav.goals', undefined, '목표'), sub: 'goals' },
     ];
     function viewFromHash(): ViewId {
-        try {
-            const [room, sub] = decodeURIComponent(location.hash.replace(/^#/, '')).split('/');
-            return room === 'planner' ? (VIEWS.find((v) => v.sub && v.sub === sub)?.id ?? 'calendar') : 'calendar';
-        } catch {
-            return 'calendar';
-        }
+        const [room, sub] = hashParts();
+        return room === 'planner' ? (VIEWS.find((v) => v.sub && v.sub === sub)?.id ?? 'calendar') : 'calendar';
     }
-    function writeViewUrl(v: ViewId): void {
-        try {
-            const cur = decodeURIComponent(location.hash.replace(/^#/, ''));
-            const sub = VIEWS.find((x) => x.id === v)!.sub;
-            if (!sub && !/^planner\/(today|goals)$/.test(cur)) return;
-            history.replaceState({}, '', location.pathname + '#planner' + (sub ? '/' + sub : ''));
-        } catch {
-            /* 주소를 못 고쳐도 화면은 바뀐다 */
-        }
+    /** 보기를 주소에 적는다. `push` 는 보기 단추를 누른 것 (뒤로 가기로 돌아올 항목), `replace` 는 처음과 뒤로 가기에서 돌아온 것 */
+    function writeViewUrl(v: ViewId, how: UrlWrite = 'replace'): void {
+        const cur = hashPath();
+        const sub = VIEWS.find((x) => x.id === v)!.sub;
+        if (!sub && !/^planner\/(today|goals)$/.test(cur)) return;
+        writeHash('planner' + (sub ? '/' + sub : ''), how);
     }
     const SIDES: { id: SideId; key: string; label?: string }[] = [
         { id: 'kanban', key: 'planner.t08' },
@@ -556,12 +550,12 @@ import plannerCss from './planner.css';
                 });
             }
         }
-        /** 보기 바꾸기. 달력 쪽 판에 저장 안 한 것이 있으면 막음. 주소도 같이 */
-        function setView(next: ViewId): void {
+        /** 보기 바꾸기. 달력 쪽 판에 저장 안 한 것이 있으면 막음. 주소도 같이 (단추는 항목을 쌓고, 주소를 따라온 것은 안 쌓음) */
+        function setView(next: ViewId, how: UrlWrite = 'push'): void {
             if (next === view && root.dataset.view === next) return;
             if (view === 'calendar' && !beforeCloseSide()) return;
             view = next;
-            writeViewUrl(view);
+            writeViewUrl(view, how);
             applyView();
         }
         open.fromSaved = (): void => {
@@ -572,7 +566,10 @@ import plannerCss from './planner.css';
         };
         const onHash = (): void => {
             const next = viewFromHash();
-            if (next !== view && root.isConnected) setView(next);
+            if (next === view || !root.isConnected) return;
+            setView(next, 'replace');
+            /* 저장 안 한 것 때문에 못 옮겼으면 주소를 보던 보기에 맞춰 둔다 (주소와 화면이 어긋나지 않게) */
+            if (view !== next) writeViewUrl(view, 'replace');
         };
         window.addEventListener('hashchange', onHash);
         onDispose(() => window.removeEventListener('hashchange', onHash));

@@ -31,7 +31,8 @@ import { cachedEtag, cachedRead, clearReads, saveRead } from './read-cache';
 import mydashCss from './mydash.css';
 import { LOBBY_BACKGROUNDS, applyLobbyLook } from './lobby-look';
 import { roomIcon } from './room-icons';
-import { aliasesToView, resolveRoom, roomUrlName } from './room-alias';
+import { isAliasName, resolveRoom, roomUrlName } from './room-alias';
+import { writeHash, type UrlWrite } from './nav-url';
 import dashCss from './dash.css';
 import kakaoDailyCss from './kakao-daily.css';
 import discordChannelsCss from './discord-channels.css';
@@ -1003,7 +1004,9 @@ import { startPlannerSync } from '../planner/sync-store';
 
   /* ── 주소 ───────────────────────────────────────────────────────
      이 장 (`dash/index.html`) 이 곧 대시보드. 방은 해시로, 기본 방 (오늘) 은 주소를 비운다.
-     `replaceState` 다. 목록을 훑는 동안 뒤로 가기가 스무 번 쌓이지 않게. */
+     방 이동은 `pushState` 로 항목을 쌓는다 (사용자 2026-12-02 "KarmoLab 처럼 뒤로 가기, 앞으로 가기가 되게").
+     옛 결정 ("목록을 훑는 동안 뒤로 가기가 스무 번 쌓이지 않게 replaceState") 은 뒤집음.
+     같은 주소는 안 쌓고 (nav-url.ts), 처음 열기와 뒤로 가기에서 돌아온 열기는 `replace` 라 항목을 안 늘린다. */
   function urlItem(): string {
     try {
       return decodeURIComponent(location.hash.replace(/^#/, ''));
@@ -1011,20 +1014,18 @@ import { startPlannerSync } from '../planner/sync-store';
       return '';
     }
   }
+  /** 지금 `setUrlItem` 이 쓸 방식. 기본은 쌓기. 처음 열기와 뒤로 가기 처리는 `openFromUrl` 이 잠깐 `replace` 로 */
+  let urlHow: UrlWrite = 'push';
   /**
    * 방 이름 뒤 `/` 는 방 안의 자리 (`#machines/Mois2`). 적고 읽는 쪽은 패널
    * 같은 방 다시 열기 (뒤에서 새 판을 받아 다시 그리기) 는 그 자리 유지
    * 목록에서 누르면 `keepSub` 거짓으로 방의 첫 화면
    */
   function setUrlItem(id: string, keepSub = true): void {
-    try {
-      const cur = urlItem();
-      if (keepSub && id && cur.indexOf(id + '/') === 0) return;
-      const want = !id || id === 'today' ? location.pathname : location.pathname + '#' + id.split('/').map(encodeURIComponent).join('/');
-      history.replaceState({}, '', want);
-    } catch {
-      /* 주소를 못 고쳐도 화면은 바뀐다. 새로고침 때 첫 항목으로 돌아갈 뿐 */
-    }
+    const cur = urlItem();
+    if (keepSub && id && cur.indexOf(id + '/') === 0) return;
+    /* 주소를 못 고쳐도 화면은 바뀐다. 새로고침 때 첫 항목으로 돌아갈 뿐 (writeHash 가 삼킴) */
+    writeHash(id, urlHow);
   }
 
   type EscMenuCells = {
@@ -1166,7 +1167,6 @@ import { startPlannerSync } from '../planner/sync-store';
     let panelGen = 0;
     /** 지금 열린 목록 항목 id */
     let currentItem = '';
-    let hashBound = false;
     /** 목록의 작은 수. 홈이 채운다. 목록을 다시 그려도 남게 여기 든다 */
     const counts: Record<string, string> = {};
 
@@ -1228,8 +1228,7 @@ import { startPlannerSync } from '../planner/sync-store';
           b.appendChild(label);
           b.appendChild(n);
           b.addEventListener('click', () => {
-            setUrlItem(it.id, false);
-            openItem(it.id);
+            pickRoom(it.id);
           });
           box.appendChild(b);
         }
@@ -1309,7 +1308,7 @@ import { startPlannerSync } from '../planner/sync-store';
 
       paintNav(true);
       const raw = urlItem();
-      openItem(itemById(raw) ? raw : 'today');
+      openFromUrl(itemById(raw) ? raw : 'today');
       /* 로그인 전 dash front 는 목록도 제목도 없다. 문 하나 */
       titleEl.textContent = '';
       root.classList.add('myd--gate');
@@ -1469,7 +1468,7 @@ import { startPlannerSync } from '../planner/sync-store';
       /* 토큰이 없으면 보낼 수도 없음. 남은 outbox 는 안 지움. 다시 로그인하면 그때 감 */
       stopOnline?.();
       for (const k of Object.keys(counts)) delete counts[k];
-      setUrlItem('');
+      writeHash('', 'replace');
       showLoggedOut(cfg);
     }
 
@@ -1537,10 +1536,7 @@ import { startPlannerSync } from '../planner/sync-store';
         setMenuCells({
           title: t('shell.menu.dashboard', undefined, '대시보드'),
           cells: navItems().map((it) => ({ id: it.id, icon: roomIcon(it.id), label: it.label })),
-          pick: (id) => {
-            setUrlItem(id, false);
-            openItem(id);
-          },
+          pick: (id) => pickRoom(id),
           tools: lookTools(),
           foot: { label: outBtn.textContent || '', pick: () => logout(cfg) },
         });
@@ -1670,21 +1666,9 @@ import { startPlannerSync } from '../planner/sync-store';
       };
 
       paintNav(true);
-      /* 새로고침해도 같은 화면. 주소에 남은 자리가 먼저고, 없거나 모르는 이름이면 오늘 */
+      /* 새로고침해도 같은 화면. 주소에 남은 자리가 먼저고, 없거나 모르는 이름이면 오늘. 처음 열기는 항목을 안 쌓는다 */
       const raw = urlItem();
-      openItem(itemById(raw) ? raw : 'today');
-      /* 주소창에서 해시만 고친 판. 화면이 쓰는 replaceState 는 이 사건을 안 냄. 다시 로그인해도 한 번만 붙임 */
-      if (!hashBound) {
-        hashBound = true;
-        window.addEventListener('hashchange', () => {
-          const raw = urlItem();
-          const it = itemById(raw);
-          const id = it ? it.id : 'today';
-          /* 별칭 (#daily) 은 같은 방 안에서도 보기가 바뀌므로 다시 연다 */
-          const aliased = it !== null && aliasesToView(raw);
-          if (id !== currentItem || aliased) openItem(it ? raw : id);
-        });
-      }
+      openFromUrl(itemById(raw) ? raw : 'today');
     }
 
     /**
@@ -1737,6 +1721,46 @@ import { startPlannerSync } from '../planner/sync-store';
         else void showDashboard(cfg);
       });
     }
+
+    /**
+     * 목록, ESC 메뉴에서 방 고르기 (다른 화면으로 가는 이동이라 항목을 쌓음).
+     * 지금 방을 다시 누르면 그 방의 자리 (`#planner/goals`) 는 두고 다시 그리기만.
+     * 첫 화면 주소로 되돌려 쌓으면 AI 사용, 커리어처럼 첫 화면 주소를 제 손으로 다듬는 방에서
+     * 같은 화면이 항목으로 두 번 쌓임 (`#ai` 를 쌓고 곧 `#ai/usage` 로 바뀜). 방 안의 이동은 방 안 버튼 몫
+     */
+    function pickRoom(id: string): void {
+      setUrlItem(id, id === currentItem);
+      openItem(id);
+    }
+
+    /**
+     * 주소를 따라 방 열기 (처음 열기, 뒤로 가기, 앞으로 가기, 주소창의 해시 수정). 항목은 안 쌓음.
+     * 돌아온 항목이 별칭이면 새 주소로 바꿔 적되 (`replace`) 항목 수는 그대로. 같은 주소는 nav-url 이 거름
+     */
+    function openFromUrl(id: string): void {
+      const prev = urlHow;
+      urlHow = 'replace';
+      try {
+        openItem(id);
+      } finally {
+        urlHow = prev;
+      }
+    }
+
+    /* `popstate` 와 `hashchange` 둘 다 듣는다. 뒤로 가기는 둘 다 오고 (같은 일은 두 번째가 헛돎: 이미 그 방),
+       해시만 고친 것은 `hashchange`. `pushState` 와 `replaceState` 는 둘 다 안 냄. 방 안의 자리 (`#planner/goals`) 는
+       그 방의 패널이 `hashchange` 로 따라감. 로그인 문 (`.myd--gate`) 에서는 문 그대로, 주소만 둔다 (로그인하면 주소를 읽음) */
+    const syncFromUrl = (): void => {
+      if (!root.isConnected || root.classList.contains('myd--gate')) return;
+      const raw = urlItem();
+      const it = itemById(raw);
+      const id = it ? it.id : 'today';
+      /* 별칭 (#daily, #judge) 은 같은 방 안에서도 보기가 바뀌고 주소도 새로 적어야 하므로 다시 연다 */
+      const aliased = it !== null && isAliasName(raw);
+      if (id !== currentItem || aliased || (!it && raw !== '')) openFromUrl(it ? raw : id);
+    };
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
 
     /* ── 첫 진입 ── */
     paintNav(false);

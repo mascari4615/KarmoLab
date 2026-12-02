@@ -15,6 +15,7 @@ import { buildWorkSessions } from './work-sessions';
 import { buildQuota } from '../../lib/ai-quota';
 import { loadNamespace } from '../../lib/i18n';
 import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
+import { hashParts, writeHash, type UrlWrite } from './nav-url';
 
 (function (): void {
   'use strict';
@@ -698,7 +699,11 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
     /* 첫 탭이 받는 중에 거부되거나 첫 탭이 먼저 던진 판의 처리 안 된 거부 경고 방지. await 는 그대로 거부 */
     held.catch(() => undefined);
     ctx.onDispose(() => done());
-    async function show(id: Tab): Promise<void> {
+    /** 지금 보이는 탭. 주소를 따라온 탭과 견주는 데 씀 */
+    let shownTab: Tab | null = null;
+    /** 탭 단추는 `push` (다른 화면), 처음과 다시 시도와 주소를 따라온 것은 `replace` */
+    async function show(id: Tab, how: UrlWrite = 'replace'): Promise<void> {
+      shownTab = id;
       try {
         localStorage.setItem(TAB_KEY, id);
       } catch {
@@ -709,7 +714,7 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
       pane('quota').hidden = id !== 'quota';
       pane('env').hidden = id !== 'env';
       pane('sessions').hidden = id !== 'sessions';
-      history.replaceState({}, '', location.pathname + '#ai/' + id);
+      writeHash('ai/' + id, how);
       if (built.has(id)) return;
       built.add(id);
       try {
@@ -746,11 +751,21 @@ import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
     shell.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
         const id = b.dataset.tab as Tab;
-        void show(id).catch((e: unknown) => failInPane(id, e));
+        void show(id, 'push').catch((e: unknown) => failInPane(id, e));
       })
     );
     /* 첫 탭 실패는 그대로 render 거부. 셸 오류 카드로 */
     await show(savedTab());
+    /* 뒤로 가기, 앞으로 가기로 주소의 탭이 바뀌면 그 탭으로. 방이 바뀐 해시는 셸이 이 패널을 치움 */
+    const onHash = (): void => {
+      if (!ctx.isCurrent()) return;
+      const [room, tab] = hashParts();
+      if (room !== 'ai' || tab === shownTab) return;
+      if (tab !== 'usage' && tab !== 'quota' && tab !== 'env' && tab !== 'sessions') return;
+      void show(tab, 'replace').catch((e: unknown) => failInPane(tab, e));
+    };
+    window.addEventListener('hashchange', onHash);
+    ctx.onDispose(() => window.removeEventListener('hashchange', onHash));
     await held;
   }
 
