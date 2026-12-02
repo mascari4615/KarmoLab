@@ -12,7 +12,7 @@
  * ★ **목록의 작은 수는 여기서 채운다.** 목록이 제 숫자를 따로 받아 오면 같은 파일을 두 번 읽고
  * 두 값이 갈리는 순간이 생긴다. 읽는 자리는 하나
  */
-import { dashRegistry, esc, short, usd } from './kit';
+import { dashRegistry, esc, getBookmarkPending, short, usd } from './kit';
 import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { ensureToken } from '../planner/gauth';
@@ -21,7 +21,7 @@ import { applyLobbyLook, setLobbyRepo } from './lobby-look';
 import { ROOM_ICON_BASE, roomIcon } from './room-icons';
 import { listTasks } from '../planner/local-store';
 import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-motion';
-import { isPending as judgePending } from './bookmark-judge';
+import { isPending as judgePending, judgeStateOf } from './bookmark-judge';
 
 (function (): void {
   'use strict';
@@ -85,13 +85,11 @@ import { isPending as judgePending } from './bookmark-judge';
     if (!bmOnce) bmOnce = repo.readJson<BmSummary>(BOOKMARKS_PATH);
     const j = await bmOnce;
     const list = (j.data && j.data.items) || j.items || [];
-    const first = (v: unknown): string | null => (typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null);
+    /* 방을 연 적이 있으면 방이 센 값 (이벤트를 덮음). 없으면 summary 만으로 */
+    const fromRoom = getBookmarkPending();
+    if (fromRoom !== null) return fromRoom;
     let n = 0;
-    for (const it of list) {
-      const ax = it.axes || {};
-      const intent = Array.isArray(ax.intent) ? (ax.intent as unknown[]).filter((x): x is string => typeof x === 'string') : [];
-      if (judgePending(it, { intent, priority: first(ax.priority), status: first(ax.status) || 'unsorted', tagged: false, topicByUser: false })) n++;
-    }
+    for (const it of list) if (judgePending(it, judgeStateOf(it.axes))) n++;
     return n;
   }
 

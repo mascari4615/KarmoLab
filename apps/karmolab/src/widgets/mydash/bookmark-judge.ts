@@ -100,3 +100,19 @@ export function planRestore(now: Pick<JudgeState, 'priority' | 'status'>, before
 export function nowBlocked(s: Pick<JudgeState, 'priority'>, kind: Judge, nowCount: number, cap: number): boolean {
   return kind === 'now' && s.priority !== 'now' && nowCount >= cap;
 }
+
+/** 접힌 항목의 축 값에서 판정 상태. status 가 unsorted 가 아니면 사람이 tag 나 판정을 낸 것 (생성기가 이벤트를 접을 때만 올림) */
+export function judgeStateOf(axes: Record<string, unknown> | null | undefined): JudgeState {
+  const ax = axes || {};
+  const first = (v: unknown): string | null => (typeof v === 'string' && v ? v : Array.isArray(v) && typeof v[0] === 'string' && v[0] ? v[0] : null);
+  const intent = Array.isArray(ax.intent) ? (ax.intent as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+  const status = first(ax.status) || 'unsorted';
+  return { intent, priority: first(ax.priority), status, tagged: status !== 'unsorted', topicByUser: false };
+}
+
+/** YYYY-MM-DD 이고 실제 있는 날인지 (13월이나 2월 30일은 거절, 던지지 않음) */
+export function validDay(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(s + 'T00:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
+}

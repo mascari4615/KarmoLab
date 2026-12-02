@@ -94,3 +94,22 @@ test('지금 8칸 상한: 이미 지금인 것은 세지 않고 새로 지금이
   assert.equal(J.nowBlocked(state(), 'now', 8, 8), true);
   assert.equal(J.nowBlocked(state(), 'soon', 8, 8), false);
 });
+
+test('생성기가 접은 항목: status 가 tagged 면 사람이 분류한 것이라 새 링크도 대기가 아니다', () => {
+  const link2 = (axes) => ({ src: 'kakao-group', addedAt: '2026-12-03', subhead: '사람이 공유', axes });
+  const folded = J.judgeStateOf({ intent: ['learn'], status: 'tagged' });
+  assert.equal(folded.tagged, true);
+  assert.equal(J.isPending(link2({ intent: ['learn'], status: 'tagged' }), folded), false);
+  const fresh = J.judgeStateOf({ intent: ['learn'], status: 'unsorted' });
+  assert.equal(fresh.tagged, false);
+  assert.equal(J.isPending(link2({ intent: ['learn'], status: 'unsorted' }), fresh), true);
+  assert.deepEqual(J.judgeStateOf(undefined), { intent: [], priority: null, status: 'unsorted', tagged: false, topicByUser: false });
+  assert.equal(J.judgeStateOf({ status: ['dropped'], priority: ['soon'] }).priority, 'soon');
+});
+
+test('날짜 검사는 13월 같은 없는 날짜를 던지지 않고 거절한다', () => {
+  assert.equal(J.validDay('2026-12-03'), true);
+  assert.equal(J.validDay('2026-13-45'), false);
+  assert.equal(J.validDay('2026-02-30'), false);
+  assert.equal(J.validDay('abc'), false);
+});

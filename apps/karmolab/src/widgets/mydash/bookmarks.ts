@@ -594,7 +594,7 @@ import type { TagGroup } from './bookmark-detail';
         priority: axisValues(it, 'priority')[0] || null,
         status: axisValues(it, 'status')[0] || 'unsorted',
         note: text(it.note),
-        tagged: false,
+        tagged: (axisValues(it, 'status')[0] || 'unsorted') !== 'unsorted',
         topicByUser: false,
       };
     }

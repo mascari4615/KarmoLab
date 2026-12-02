@@ -11,6 +11,8 @@
  * - 카톡 정리 (#kakao-daily, #kakao-daily/<날짜>) 는 북마크 방의 그 날짜 보기 (2026-12-02 사용자 "북마크에 카톡정리 병합").
  *   디스코드 카드가 매 실행마다 이 주소를 보내므로 별칭은 영구, 날짜 조각은 뒤에 붙여 보냄
  */
+import { validDay } from './bookmark-judge';
+
 export const ROOM_ALIASES: Readonly<Record<string, string>> = {
   judge: 'bookmarks',
   kakao: 'bookmarks',
@@ -24,14 +26,13 @@ export const ROOM_ALIASES: Readonly<Record<string, string>> = {
 
 /** 뒤에 붙은 날짜 조각을 새 주소로 넘기는 별칭 (옛 주소 `kakao-daily/2026-12-02`) */
 const DATED_ALIASES: ReadonlySet<string> = new Set(['kakao-daily']);
-const DATE_PART = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 주소 이름 하나를 지금 방으로. `to` 는 방 이름 (+ `/보기`), 별칭이 아니면 앞부분 그대로. `room` 은 방 이름만 */
 export function resolveRoom(id: string): { room: string; to: string } {
   const parts = id.split('/');
   const base = parts[0];
   let to = Object.prototype.hasOwnProperty.call(ROOM_ALIASES, base) ? ROOM_ALIASES[base] : base;
-  if (DATED_ALIASES.has(base) && DATE_PART.test(parts[1] || '')) to += '/' + parts[1];
+  if (DATED_ALIASES.has(base) && validDay(parts[1] || '')) to += '/' + parts[1];
   return { room: to.split('/')[0], to };
 }
 

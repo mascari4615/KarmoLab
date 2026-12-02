@@ -277,3 +277,16 @@ export function esc(s: string): string {
     c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
   );
 }
+
+/**
+ * 북마크 방이 센 판정 대기 수를 홈이 이어받는 자리 (이벤트를 덮은 값, 같은 탭 수명)
+ * 홈은 summary 만 읽어 방에서 판정한 것을 모르므로 방이 마지막 값을 여기 둠
+ */
+const PENDING_KEY = 'KarmoDashBookmarkPending';
+export function setBookmarkPending(n: number): void {
+  (window as unknown as Record<string, unknown>)[PENDING_KEY] = n;
+}
+export function getBookmarkPending(): number | null {
+  const v = (window as unknown as Record<string, unknown>)[PENDING_KEY];
+  return typeof v === 'number' ? v : null;
+}
