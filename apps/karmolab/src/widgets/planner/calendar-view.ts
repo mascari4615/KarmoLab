@@ -209,12 +209,23 @@ export function buildCalendarView(
         dayHeaderContent: (arg) =>
             arg.view.type.startsWith('timeGrid')
                 ? { html: `<span class="pl-dh-dow">${esc(arg.date.toLocaleDateString('ko-KR', { weekday: 'short' }))}</span> <span class="pl-dh-num">${arg.date.getDate()}</span>` }
-                : arg.date.toLocaleDateString('ko-KR', { weekday: 'short' }),
+                : arg.view.type.startsWith('list')
+                    /* 목록 머리는 날짜가 있어야 어느 날인지 안다. 요일만 나오던 것 (2026-12-02 사용자 "가독성") */
+                    ? arg.date.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
+                    : arg.date.toLocaleDateString('ko-KR', { weekday: 'short' }),
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+        /* 주 보기는 칸이 좁아 "09:00 - 09:30" 이 제목을 밀어냄. 시작 시각만, 끝은 칸 높이와 풍선에서 */
+        views: { timeGridWeek: { displayEventEnd: false } },
         slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
         nowIndicator: true,
         scrollTime: '08:00:00',
         dayMaxEvents: true,
+        /* "+7 개" 의 띄어쓰기가 좁은 칸에서 줄을 가름. 숫자와 개를 붙임 */
+        moreLinkContent: (arg) => `+${arg.num}개`,
+        /* 폰의 월 칸은 풍선이 들어갈 폭이 없다. 일 보기로 */
+        moreLinkClick: () => (mobile.matches ? 'timeGridDay' : 'popover'),
+        /* 45분 일정도 제목이 보이게. 이 높이 아래는 시각과 제목을 한 줄로 (기본 30px 은 45분 일정이 잘림) */
+        eventShortHeight: 40,
         /* 달마다 필요한 주만 (5주면 5줄). 6줄 고정이면 칸이 낮아져 일정이 "+N 개" 뒤로 숨음 (2026-09-25 사용자 "일정 하나도 안 보이고") */
         fixedWeekCount: false,
         selectable: true,

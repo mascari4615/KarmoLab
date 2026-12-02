@@ -15,7 +15,7 @@ const stubs = {
 };
 const bundle = await build({
   stdin: { resolveDir: root, contents: "import './src/widgets/planner/planner';export {dashRegistry} from './src/widgets/mydash/kit';export {PlannerJournal} from './src/widgets/planner/sync-store';export {materializePlanner} from './src/widgets/planner/sync-model';export {buildDiaryView} from './src/widgets/planner/diary-view';" },
-  bundle: true, write: false, format: 'iife', globalName: 'Lifecycle', logLevel: 'silent',
+  bundle: true, write: false, format: 'iife', globalName: 'Lifecycle', logLevel: 'silent', loader: { '.css': 'text' },
   plugins: [{ name: 'offline-neighbors', setup(builder) {
     if (process.env.PLANNER_TEST_STRIP_DELETE_GUARD === '1') {
       builder.onLoad({ filter: /planner[\\/]diary-view\.ts$/ }, async ({ path }) => {

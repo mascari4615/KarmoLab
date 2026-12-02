@@ -30,6 +30,8 @@ import { buildKanbanView, type KanbanViewHandle } from './kanban-view';
 import { buildStreaksView } from './streaks-view';
 import { buildDiaryView, type DiaryViewHandle } from './diary-view';
 import { plannerSyncState } from './sync-store';
+/* 달력 가독성, 오늘 표식, 다크 일정 색 (dash 장). 위젯 옆 .css 는 글자로 묶임 (build.mjs loader) */
+import plannerCss from './planner.css';
 
 (function (): void {
     const esc = (v: string): string =>
@@ -329,7 +331,7 @@ import { plannerSyncState } from './sync-store';
         if (document.getElementById(STYLE_ID)) return;
         const el = document.createElement('style');
         el.id = STYLE_ID;
-        el.textContent = CSS;
+        el.textContent = CSS + plannerCss;
         document.head.appendChild(el);
     }
 
