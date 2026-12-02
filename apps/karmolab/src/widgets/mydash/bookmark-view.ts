@@ -105,7 +105,7 @@ export function stripHtml(s: StripData): string {
     '<button type="button" class="bm-arr' + (c.bot ? ' bot' : '') + '" data-arr="' + c.key + '" aria-pressed="' + c.on + '" aria-label="' + esc(c.label) + ' ' + c.n + '" title="' + esc(c.label) + '">' + srcIcon(c.src, 's24', c.bot) +
     (c.noLabel ? '' : '<span class="bm-lb">' + esc(c.label) + '</span>') + '<span class="bm-n">' + c.n + '</span></button>').join('') + '</div>';
   if (s.warn) h += '<button type="button" class="bm-warnb" data-act="convo" aria-label="마지막 실행 실패" title="마지막 실행 실패"><span class="bm-wm" aria-hidden="true">!</span>실행 실패</button>';
-  h += '<button type="button" class="bm-cvbtn" data-act="convo" aria-pressed="' + s.convoOn + '" aria-label="대화 요약과 원문" title="대화 요약과 원문"><span class="bm-pl s24 flat">' + ic('talk') + '</span>대화</button>';
+  h += '<button type="button" class="bm-cvbtn" data-act="convo" aria-pressed="' + s.convoOn + '" aria-label="대화 요약과 원문" title="대화 요약과 원문"><span class="bm-pl s24">' + ic('talk') + '</span>대화</button>';
   return h;
 }
 

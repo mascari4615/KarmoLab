@@ -27,8 +27,9 @@ html[data-theme="dark"] .bm {
 @media (min-width: 900px) { html[data-site="dash"] .myd-main:has(.bm) { padding: var(--dash-top) 8px 8px; } }
 .bm, .bm * { box-sizing: border-box; border-radius: 0; }
 .bm [hidden] { display: none !important; }
-.bm button, .bm input { font: inherit; color: inherit; }
-.bm button { background: none; border: 0; padding: 0; cursor: pointer; }
+/* 초기화는 :where 로 낮춰 둠 (.bm-chip 같은 클래스 규칙이 이기게) */
+:where(.bm) button, :where(.bm) input { font: inherit; color: inherit; }
+:where(.bm) button { background: none; border: 0; padding: 0; cursor: pointer; }
 .bm button:disabled { cursor: default; opacity: 0.4; }
 .bm button:focus-visible, .bm input:focus-visible, .bm summary:focus-visible, .bm a:focus-visible, .bm .bm-dpic:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bm-white), 0 0 0 4px var(--bm-navy); }
 .bm h3 { margin: 0; }
@@ -48,7 +49,6 @@ html[data-theme="dark"] .bm {
 .bm-pl { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; background: var(--bm-plate); border: 1px solid var(--bm-plate-line); color: var(--bm-ink); }
 .bm-pl .bm-ic { width: 72%; height: 72%; }
 .bm-pl.s24 { width: 24px; height: 24px; }
-.bm-pl.flat { border: 0; background: transparent; }
 .bm-pl.dot { border-style: dashed; }
 .bm-sg { font-weight: 800; font-size: var(--f1); line-height: 1; color: var(--bm-ink); }
 .bm-sg-yt { position: relative; width: 62%; height: 44%; border: 2px solid var(--bm-ink); }
@@ -176,7 +176,6 @@ button.bm-dpic { cursor: zoom-in; }
 .bm-fold { border-top: 1px solid var(--bm-line); }
 .bm-fold summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; cursor: pointer; list-style: none; font-size: var(--f1); font-weight: 700; color: var(--bm-text); }
 .bm-fold summary::-webkit-details-marker { display: none; }
-.bm-fold summary .bm-ic { width: 24px; height: 24px; }
 .bm-ar { margin-left: auto; color: var(--bm-text2); }
 .bm-in { padding: 0 16px 16px; display: grid; gap: 8px; }
 .bm-tg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -186,7 +185,6 @@ button.bm-dpic { cursor: zoom-in; }
 
 /* 대화 패널 */
 .bm-cvh { display: flex; align-items: center; gap: 8px; padding: 16px; border-bottom: 1px solid var(--bm-line); font-size: var(--f2); font-weight: 800; font-variant-numeric: tabular-nums; }
-.bm-cvh .bm-ic, .bm-rh .bm-ic { width: 24px; height: 24px; }
 .bm-room { margin: 16px 16px 0; border: 1px solid var(--bm-line); background: var(--bm-card); }
 .bm-rh { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid var(--bm-line); font-size: var(--f1); font-weight: 800; }
 .bm-topic { border-bottom: 1px solid var(--bm-line); }

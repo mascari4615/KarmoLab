@@ -158,7 +158,7 @@ function runsHtml(day: Day): string {
   const lines = runLines(day);
   const bad = lines.filter((l) => !l.ok).reduce((n, l) => n + l.count, 0);
   const failed = lastRunFailed(day);
-  return '<details class="bm-fold"' + (failed ? ' open' : '') + '><summary><i class="bm-ic bm-ic-stat" aria-hidden="true"></i>실행 기록' + (bad ? ' (실패 ' + bad + '회)' : '') + '<span class="bm-ar" aria-hidden="true">▼</span></summary><div class="bm-runs">' +
+  return '<details class="bm-fold"' + (failed ? ' open' : '') + '><summary><span class="bm-pl s24" aria-hidden="true"><i class="bm-ic bm-ic-stat"></i></span>실행 기록' + (bad ? ' (실패 ' + bad + '회)' : '') + '<span class="bm-ar" aria-hidden="true">▼</span></summary><div class="bm-runs">' +
     (lines.length ? lines.map((l) => '<div class="bm-run">' + (l.ok ? '' : warnMark()) + '<b>' + esc(l.label) + '</b><span>' + l.count + '회' + (l.times ? ', ' + esc(l.times) : '') + '</span></div>').join('') : '<div class="bm-run"><span>기록 없음</span></div>') +
     '</div></details>';
 }
@@ -167,15 +167,15 @@ function runsHtml(day: Day): string {
 export function convoHtml(day: Day | null, date: string, view: ConvoView, opts: { head: boolean; failed?: boolean }): string {
   const md = date.slice(5).replace('-', '.');
   if (opts.failed || !day) {
-    return (opts.head ? '<div class="bm-cvh"><i class="bm-ic bm-ic-talk" aria-hidden="true"></i><span>' + md + ' 대화</span></div>' : '') +
+    return (opts.head ? '<div class="bm-cvh"><span class="bm-pl s24" aria-hidden="true"><i class="bm-ic bm-ic-talk"></i></span><span>' + md + ' 대화</span></div>' : '') +
       '<div class="bm-failbox">' + warnMark() + '<span class="bm-t">' + md + ' 대화를 읽지 못했습니다</span><button type="button" class="bm-btn" data-act="retry">다시 읽기</button></div>';
   }
-  let h = opts.head ? '<div class="bm-cvh"><i class="bm-ic bm-ic-talk" aria-hidden="true"></i><span>' + md + ' 대화</span></div>' : '';
+  let h = opts.head ? '<div class="bm-cvh"><span class="bm-pl s24" aria-hidden="true"><i class="bm-ic bm-ic-talk"></i></span><span>' + md + ' 대화</span></div>' : '';
   if (!day.daily || !day.rooms.length) {
     h += '<div class="bm-failbox"><span class="bm-t">' + md + (day.daily ? ' 대화 내용이 없습니다' : ' 보고서가 없습니다') + '</span></div>';
   }
   day.rooms.forEach((room, ri) => {
-    h += '<div class="bm-room"><div class="bm-rh"><i class="bm-ic bm-ic-talk" aria-hidden="true"></i><span>' + esc(room.room) + '</span></div>';
+    h += '<div class="bm-room"><div class="bm-rh"><span class="bm-pl s24" aria-hidden="true"><i class="bm-ic bm-ic-talk"></i></span><span>' + esc(room.room) + '</span></div>';
     const topics = room.summary.topics || [];
     if (room.summary.status !== 'ready' && !topics.length) {
       h += '<div class="bm-failrow">' + warnMark() + '<span>요약 실패</span><button type="button" class="bm-btn" data-act="retry">다시 시도</button></div>';
