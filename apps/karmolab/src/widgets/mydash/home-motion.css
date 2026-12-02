@@ -24,6 +24,7 @@
   --mydh-lt-moon-mid: rgba(170, 195, 255, 0.2);
   --mydh-lt-moon-edge: rgba(140, 170, 255, 0.07);
   --mydh-lt-clear: transparent;
+  --mydh-hv-glow: rgba(245, 166, 35, 0.42);
 }
 
 /* ── 시간대 조명 (home-daylight) ─────────────────────────────
@@ -117,3 +118,49 @@ html[data-motion="off"] .mydh-lt { transition: none; }
 html[data-motion="off"] .mydh-dg--roll > i:first-child,
 html[data-motion="off"] .mydh-dg-old,
 html[data-motion="off"] .mydh-fadein { animation: none; }
+
+/* ── 카드 호버와 눌림 (home-hover) ───────────────────────────
+   켬: 들어올림 + 테두리 빛 + 큰 아이콘 이동, 줄임: 테두리 빛과 아이콘 밝기만, 끔: 기존 윤곽선만
+   테두리 빛은 ::before 의 투명도 전환 (GPU). 기존 호버 윤곽선은 빛으로 대체 */
+.mydh-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--mydh-acc), inset 0 0 calc(24 * var(--u)) var(--mydh-hv-glow);
+}
+html:is([data-motion="full"], [data-motion="reduced"]):not([data-fx-off~="home-hover"]) .mydh-cell {
+  transition: transform 150ms var(--dash-ease);
+}
+html:is([data-motion="full"], [data-motion="reduced"]):not([data-fx-off~="home-hover"]) .mydh-cell::before {
+  transition: opacity 150ms var(--dash-ease);
+}
+html:is([data-motion="full"], [data-motion="reduced"]):not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible) {
+  outline-color: transparent;
+}
+html:is([data-motion="full"], [data-motion="reduced"]):not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+html:is([data-motion="full"], [data-motion="reduced"]):not([data-fx-off~="home-hover"]) .mydh-ic--wm {
+  transition: transform 220ms var(--dash-ease), opacity 220ms var(--dash-ease);
+}
+html:is([data-motion="full"], [data-motion="reduced"]):not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible) .mydh-ic--wm {
+  opacity: 0.14;
+}
+html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible) {
+  transform: translate(calc(-3 * var(--u)), calc(-5 * var(--u)));
+}
+html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:active {
+  transform: translate(calc(2 * var(--u)), calc(2 * var(--u))) scale(0.97);
+  transition-duration: 80ms;
+}
+html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible) .mydh-ic--wm {
+  transform: translate(calc(-8 * var(--u)), calc(-8 * var(--u))) rotate(-5deg);
+}
+html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-ic:not(.mydh-ic--wm) {
+  transition: transform 180ms var(--dash-ease);
+}
+html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible) .mydh-ic:not(.mydh-ic--wm) {
+  transform: scale(1.14);
+}
