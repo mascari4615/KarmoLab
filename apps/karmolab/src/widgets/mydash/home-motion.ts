@@ -11,14 +11,18 @@
 import { effectOn, initMotion, onMotionChange, registerMotionEffects } from './motion';
 import type { MotionEffect } from './motion';
 import { startDaylight } from './home-daylight';
+import { startParallax } from './home-parallax';
 import motionCss from './home-motion.css';
 
 export { setClockText, setDayHtml } from './home-daylight';
 
 /** 홈 연출 목록. 라벨이 꾸미기 방에 그대로 노출 */
 export const HOME_EFFECTS: MotionEffect[] = [
-  { id: 'home-daylight', label: '시간대에 따라 배경 색과 빛이 바뀜', group: '홈', min: 'reduced' },
-  { id: 'home-clock-roll', label: '시계 숫자가 굴러서 바뀜', group: '홈', min: 'full' },
+  { id: 'home-daylight', label: '시간대 조명', group: '홈', min: 'reduced' },
+  { id: 'home-clock-roll', label: '시계 숫자 굴러가기', group: '홈', min: 'full' },
+  { id: 'home-parallax', label: '마우스 시차', group: '홈', min: 'full' },
+  { id: 'home-hover', label: '카드 호버', group: '홈', min: 'reduced' },
+  { id: 'home-idle', label: '캐릭터 숨쉬기', group: '홈', min: 'full' },
 ];
 registerMotionEffects(HOME_EFFECTS);
 
@@ -35,6 +39,12 @@ function ensureStyle(): void {
 type Runner = (root: HTMLElement) => () => void;
 const RUNNERS: Record<string, Runner> = {
   'home-daylight': startDaylight,
+  'home-parallax': startParallax,
+  /* 캐릭터 숨쉬기는 CSS 애니메이션 하나. 속성 하나로 켜고 끔 (숨은 탭과 방 이탈 시 매니저가 제거) */
+  'home-idle': (root) => {
+    root.setAttribute('data-home-idle', '');
+    return () => root.removeAttribute('data-home-idle');
+  },
 };
 
 /** 홈이 그려진 직후 한 번 호출. 설정과 가시 상태에 맞춰 연출을 켜고 끄며, 방 이탈 시 전부 정지 */

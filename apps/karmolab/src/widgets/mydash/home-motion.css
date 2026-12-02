@@ -164,3 +164,36 @@ html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-ic:not(.mydh-ic-
 html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, :focus-visible) .mydh-ic:not(.mydh-ic--wm) {
   transform: scale(1.14);
 }
+
+/* ── 마우스 시차 (home-parallax) ─────────────────────────────
+   JS 가 층마다 translate 와 변수만 기록, 부드러운 추적은 여기 전환. 켜진 동안만 [data-home-px]
+   배경은 5% 확대한 채 안에서 이동 (모서리 잘림 방지). 메뉴 판은 기존 기울기에 포인터 기울기를 더함 (넓은 화면만) */
+.mydh[data-home-px] .mydh-bg::before {
+  transform: scale(1.05) translate(var(--mydh-bgx, 0px), var(--mydh-bgy, 0px));
+  transition: transform 600ms var(--dash-ease);
+}
+.mydh[data-home-px] .mydh-yawn {
+  transform-origin: 50% 100%;
+  transition: translate 520ms var(--dash-ease), rotate 520ms var(--dash-ease);
+}
+.mydh[data-home-px] :is(.mydh-today, .mydh-plate) {
+  transition: translate 520ms var(--dash-ease);
+}
+@media (min-width: 1100px) {
+  .mydh[data-home-px] .mydh-side {
+    transform: translateY(-50%) perspective(calc(1600 * var(--u))) rotateY(calc(-11deg + var(--mydh-ry, 0) * 1deg)) rotateX(calc(var(--mydh-rx, 0) * 1deg));
+    transition: translate 520ms var(--dash-ease), transform 520ms var(--dash-ease);
+  }
+}
+
+/* ── 캐릭터 숨쉬기 (home-idle) ───────────────────────────────
+   발끝 기준 세로로 1.2% 늘었다 줄어듦. 한 층의 scale 만 (GPU). 켜진 동안만 [data-home-idle] */
+.mydh[data-home-idle] .mydh-yawn:not([hidden]) {
+  transform-origin: 50% 100%;
+  animation: mydh-breathe 5.2s ease-in-out infinite alternate;
+}
+@keyframes mydh-breathe {
+  from { scale: 1 1; }
+  to { scale: 1 1.012; }
+}
+html[data-motion="off"] .mydh[data-home-idle] .mydh-yawn { animation: none; }
