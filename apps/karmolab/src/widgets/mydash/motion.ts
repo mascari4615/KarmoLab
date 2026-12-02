@@ -32,6 +32,9 @@ const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 /** 지금 화면에 있는 연출 전수 (2026-12-02 조사). 새 항목은 여기에 한 줄 더하거나 registerMotionEffects 로 */
 export const MOTION_EFFECTS: MotionEffect[] = [
   { id: 'ui-color-fade', label: '버튼, 칸, 메뉴 색이 부드럽게 바뀜', group: '공통', min: 'reduced' },
+  { id: 'esc-menu-open', label: 'ESC 메뉴가 열리고 닫힐 때 바탕이 흐려지고 판이 미끄러짐', group: '메뉴', min: 'reduced' },
+  { id: 'esc-menu-stagger', label: 'ESC 메뉴 칸이 차례로 나타남', group: '메뉴', min: 'full' },
+  { id: 'esc-menu-hover', label: 'ESC 메뉴 칸에 올리면 떠오르고 누르면 눌림', group: '메뉴', min: 'full' },
   { id: 'bookmark-tile-fade', label: '북마크 칸 테두리와 버튼이 서서히 바뀜', group: '북마크', min: 'reduced' },
   { id: 'goals-banner-rotate', label: '목표 방 배경 그림이 5초마다 저절로 바뀜', group: '목표 방', min: 'reduced' },
   { id: 'goals-progress-bar', label: '목표 진행 막대가 늘어남', group: '목표 방', min: 'full' },

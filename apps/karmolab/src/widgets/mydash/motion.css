@@ -38,8 +38,7 @@ html[data-motion="off"] *::after {
 
 /* ui-color-fade: 버튼, 칸, 메뉴 칸의 색 전환 (dash.css .btn, machines .mc-col, esc-menu .esc-cell) */
 html[data-fx-off~="ui-color-fade"] .btn,
-html[data-fx-off~="ui-color-fade"] .mc-col,
-html[data-fx-off~="ui-color-fade"] .esc-menu .esc-cell { transition: none; }
+html[data-fx-off~="ui-color-fade"] .mc-col { transition: none; }
 
 /* bookmark-tile-fade: 북마크 칸 테두리와 체크, 편집 버튼 (bookmark-grid.css) */
 html[data-fx-off~="bookmark-tile-fade"] .bm-tile,
@@ -58,6 +57,92 @@ html[data-motion="reduced"] .gl-ch,
 html[data-fx-off~="goals-character-bump"] .gl-ch { transition: none; }
 html[data-motion="reduced"] .gl-ch.bump,
 html[data-fx-off~="goals-character-bump"] .gl-ch.bump { transform: none; }
+
+/* ── ESC 메뉴 열고 닫기 (dash 한정. lib/esc-menu.css 와 esc-menu.ts 는 손대지 않음) ──
+   닫힘 연출은 display 를 transition 에 태워 (allow-discrete) 판이 hidden 이 된 뒤에도 잠시 그려 둠.
+   열기는 @starting-style. 미지원 브라우저는 연출 없이 바로 열고 닫힘.
+   id: esc-menu-open (바탕 흐림, 판 미끄러짐), esc-menu-stagger (칸 차례 등장), esc-menu-hover (호버와 눌림)
+   시간: 열림 --esc-open, 닫힘 --esc-close. 이징 --dash-ease 는 home-motion.css 와 같은 값 */
+:where(:root) { --dash-ease: cubic-bezier(0.22, 0.8, 0.28, 1); --esc-open: 220ms; --esc-close: 140ms; }
+
+html[data-site="dash"] .esc-menu { transition: display 0s allow-discrete; }
+/* 닫히는 동안 뒤의 화면이 클릭을 받음 */
+html[data-site="dash"] .esc-menu[hidden] { transition: display var(--esc-close) allow-discrete; pointer-events: none; }
+
+html[data-site="dash"] .esc-menu .esc-dim {
+  opacity: 1;
+  backdrop-filter: blur(5px);
+  transition: opacity var(--esc-open) var(--dash-ease), backdrop-filter var(--esc-open) var(--dash-ease);
+}
+html[data-site="dash"] .esc-menu .esc-panel {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--esc-open) var(--dash-ease), transform var(--esc-open) var(--dash-ease);
+}
+html[data-site="dash"] .esc-menu .esc-yawn {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--esc-open) var(--dash-ease), transform var(--esc-open) var(--dash-ease);
+}
+html[data-site="dash"] .esc-menu[hidden] .esc-dim { opacity: 0; backdrop-filter: blur(0); transition-duration: var(--esc-close); }
+html[data-site="dash"] .esc-menu[hidden] .esc-panel { opacity: 0; transform: translateX(calc(var(--fx-move) * -28px)); transition-duration: var(--esc-close); }
+html[data-site="dash"] .esc-menu[hidden] .esc-yawn { opacity: 0; transform: translateX(calc(var(--fx-move) * 36px)); transition-duration: var(--esc-close); }
+@starting-style {
+  html[data-site="dash"] .esc-menu .esc-dim { opacity: 0; backdrop-filter: blur(0); }
+  html[data-site="dash"] .esc-menu .esc-panel { opacity: 0; transform: translateX(calc(var(--fx-move) * -28px)); }
+  html[data-site="dash"] .esc-menu .esc-yawn { opacity: 0; transform: translateX(calc(var(--fx-move) * 36px)); }
+}
+
+/* 칸 차례 등장 (열 때만. 닫을 때는 판과 함께 사라짐) */
+@keyframes esc-cell-in { from { opacity: 0; transform: translateY(12px); } }
+html[data-site="dash"] .esc-menu:not([hidden]) .esc-cell {
+  animation: esc-cell-in var(--esc-open) var(--dash-ease) backwards;
+  animation-delay: calc(40ms + var(--esc-i, 15) * 24ms);
+}
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(1) { --esc-i: 0; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(2) { --esc-i: 1; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(3) { --esc-i: 2; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(4) { --esc-i: 3; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(5) { --esc-i: 4; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(6) { --esc-i: 5; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(7) { --esc-i: 6; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(8) { --esc-i: 7; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(9) { --esc-i: 8; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(10) { --esc-i: 9; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(11) { --esc-i: 10; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(12) { --esc-i: 11; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(13) { --esc-i: 12; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(14) { --esc-i: 13; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(15) { --esc-i: 14; }
+html[data-site="dash"] .esc-menu .esc-cell:nth-child(16) { --esc-i: 15; }
+
+/* 칸 호버와 눌림. 색 전환 (esc-menu.css) 에 transform 을 더함 */
+html[data-site="dash"] .esc-menu .esc-cell {
+  transition: background var(--esc-t), color var(--esc-t), transform 140ms var(--dash-ease);
+}
+html[data-site="dash"] .esc-menu .esc-cell:hover { transform: translateY(-3px); }
+html[data-site="dash"] .esc-menu .esc-cell:active { transform: scale(0.97); }
+
+/* 끄는 쪽. 위의 규칙보다 속성 하나 더 붙여 특이도를 높임 */
+/* reduced 와 off: 흐림 없음, 이동 없음 (이동량은 --fx-move 가 이미 0), 차례 등장 없음, 호버와 눌림 없음 */
+html[data-site="dash"][data-motion="reduced"] .esc-menu .esc-dim,
+html[data-site="dash"][data-motion="off"] .esc-menu .esc-dim { backdrop-filter: none; }
+html[data-site="dash"][data-motion="reduced"] .esc-menu .esc-cell,
+html[data-site="dash"][data-motion="off"] .esc-menu .esc-cell { animation: none; }
+html[data-site="dash"][data-motion="reduced"] .esc-menu .esc-cell:hover,
+html[data-site="dash"][data-motion="reduced"] .esc-menu .esc-cell:active,
+html[data-site="dash"][data-motion="off"] .esc-menu .esc-cell:hover,
+html[data-site="dash"][data-motion="off"] .esc-menu .esc-cell:active { transform: none; }
+/* 항목별 끄기 */
+html[data-site="dash"][data-fx-off~="esc-menu-open"] .esc-menu,
+html[data-site="dash"][data-fx-off~="esc-menu-open"] .esc-menu[hidden],
+html[data-site="dash"][data-fx-off~="esc-menu-open"] .esc-menu .esc-dim,
+html[data-site="dash"][data-fx-off~="esc-menu-open"] .esc-menu .esc-panel,
+html[data-site="dash"][data-fx-off~="esc-menu-open"] .esc-menu .esc-yawn { transition: none; backdrop-filter: none; }
+html[data-site="dash"][data-fx-off~="esc-menu-stagger"] .esc-menu .esc-cell { animation: none; }
+html[data-site="dash"][data-fx-off~="esc-menu-hover"] .esc-menu .esc-cell:hover,
+html[data-site="dash"][data-fx-off~="esc-menu-hover"] .esc-menu .esc-cell:active { transform: none; }
+html[data-site="dash"][data-fx-off~="ui-color-fade"] .esc-menu .esc-cell { transition-property: transform; }
 
 /* ── 꾸미기 방의 움직임 구역 (appearance.ts) ───────────────────── */
 .mydl-motion-levels { display: flex; gap: 8px; flex-wrap: wrap; }
