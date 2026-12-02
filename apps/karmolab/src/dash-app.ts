@@ -26,9 +26,12 @@ import './widgets/mydash/shell';
 import './lib/esc-menu';
 import { desktopConnect } from './widgets/mydash/desktop-connect';
 import { initMotion } from './widgets/mydash/motion';
+import { installTitlebar } from './widgets/mydash/titlebar';
 
 /* 셸이 그리기 전에. <html data-motion> 이 먼저 있어야 첫 화면의 움직임도 설정을 따른다 */
 initMotion();
+/* PC 앱 창 막대. 앱이 심는 값과 IPC 가 있을 때만 그림 (브라우저는 무동작). 주소 쿼리 (?kdbar=preview) 는 셸이 지우기 전에 읽어야 함 */
+installTitlebar();
 const mount = document.getElementById('dash');
 const api = (window as unknown as { KarmoDashShell?: { render: (el: HTMLElement) => void } }).KarmoDashShell;
 if (mount && desktopConnect(mount)) { /* 기본 브라우저에서 명시적으로 연결 전달 */ }
