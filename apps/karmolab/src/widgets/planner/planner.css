@@ -104,7 +104,7 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-dayGridMonth-view .fc-day-t
 html[data-site="dash"] .pl-root .pl-cal-main .fc .pl-dn { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%; }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-day-today .pl-dn { background: var(--pl-today); color: var(--pl-today-ink); font-weight: 800; }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .pl-today-tag {
-  display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 9px; vertical-align: middle;
+  display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: var(--radius-pl-ev); vertical-align: middle;
   font-size: var(--font-size-3xs); font-weight: 700; line-height: 18px; letter-spacing: 0;
   background: color-mix(in srgb, var(--pl-today) 24%, transparent); color: var(--pl-today-text);
 }
@@ -127,10 +127,54 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-list-day.fc-day-today .fc-l
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-day-past .fc-daygrid-day-top,
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-col-header-cell.fc-day-past .fc-col-header-cell-cushion { opacity: .7; }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-day-past .fc-daygrid-day-events,
-html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-col.fc-day-past .fc-timegrid-col-events { opacity: .72; }
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-col.fc-day-past .fc-timegrid-col-events { opacity: .9; }
 
 @media (max-width: 899px) {
   html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-dayGridMonth-view .fc-day-today .fc-daygrid-day-number { padding: 3px 0 0; }
   html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-dayGridMonth-view .pl-today-tag,
   html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timeGridWeek-view .pl-today-tag { display: none; }
 }
+
+/* ── 일정 색 톤 (피드백 3) ──────────────────────────────────
+ * 원인: 구글 팔레트 (#a4bdfc, #fbd75b, #dc2127 등) 는 흰 바탕용. 다크에 그대로 깔면 밝고 채도 높은 덩어리가 눈을 찌름
+ * 방법: 일정마다 --pl-tone (표식색) 을 따로 뽑아 사용
+ *   라이트: 캘린더 색 그대로
+ *   다크: oklch 밝기 .74, 채도 .11 이하로 제한 (회색, 흰색은 회색 그대로)
+ * 바탕은 어두운 틴트, 색은 왼쪽 막대, 점, 시각 글자에만. 제목은 본문색이라 4.5:1 이 색에 안 기댐
+ * oklch 상대 색 미지원 브라우저는 srgb 섞기로 후퇴 (채도만 대략 눌림) */
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-event,
+html[data-site="dash"] .pl-root .pl-today-item {
+  --pl-tone: var(--pl-ev, var(--accent));
+}
+html[data-site="dash"][data-theme="dark"] .pl-root .pl-cal-main .fc .fc-event,
+html[data-site="dash"][data-theme="dark"] .pl-root .pl-today-item {
+  --pl-tone: color-mix(in srgb, var(--pl-ev, var(--accent)) 66%, #8e96a6);
+}
+@supports (color: oklch(from red l c h)) {
+  html[data-site="dash"][data-theme="dark"] .pl-root .pl-cal-main .fc .fc-event,
+  html[data-site="dash"][data-theme="dark"] .pl-root .pl-today-item {
+    --pl-tone: oklch(from var(--pl-ev, var(--accent)) min(l, .74) min(c, .11) h);
+  }
+}
+/* 다크는 표식색이 이미 눌려 있어 바탕 틴트도 옅게 */
+html[data-site="dash"][data-theme="dark"] .pl-root .pl-cal-main { --pl-fill: 20%; }
+
+/* 막대형 일정 (월 종일 막대, 주 일 보기 칸). 바탕은 틴트, 왼쪽 막대만 진하게 */
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-h-event,
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-v-event {
+  background: color-mix(in srgb, var(--pl-tone) var(--pl-fill), var(--dash-paper)) !important;
+  box-shadow: inset 3px 0 0 var(--pl-tone);
+}
+/* 종일 막대: 옛 코드는 색을 통으로 칠하고 흰 글씨를 얹음 (노랑 위 흰 글씨 1.4:1). 같은 틴트 막대로 조금 더 진하게 */
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-block-event {
+  background: color-mix(in srgb, var(--pl-tone) calc(var(--pl-fill) + 10%), var(--dash-paper)) !important;
+  box-shadow: inset 3px 0 0 var(--pl-tone) !important;
+}
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-block-event .fc-event-main,
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-block-event .fc-event-title { color: var(--text-primary); }
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-event-time { color: color-mix(in srgb, var(--pl-tone) 38%, var(--text-primary)); }
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-dot-event .fc-event-time { color: var(--text-secondary); }
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-event-dot { border-color: var(--pl-tone); }
+/* 목록 보기 점, 왼쪽 판 오늘 목록 점 */
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-list-event-dot { border-color: var(--pl-tone) !important; }
+html[data-site="dash"] .pl-root .pl-today-dot { background: var(--pl-tone); }
