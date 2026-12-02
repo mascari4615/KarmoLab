@@ -1,10 +1,31 @@
 import { dashRegistry, esc, type DashPanelCtx } from './kit';
+import { MOTION_EFFECTS, MOTION_LEVELS, clearEffectOverrides, motionFollowsOs, motionLevel, motionOffIds, onMotionChange, setEffectOn, setMotionLevel } from './motion';
 import { LOBBY_BACKGROUNDS, LOBBY_CHARACTERS, LOBBY_RANDOM, lobbyLook, paintOutfit, saveLobbyLook, setLobbyRepo } from './lobby-look';
+
+/** 움직임 구역. 단계 셋과 연출별 켜고 끄기. MOTION_EFFECTS 에 새 항목이 등록되면 목록에 자동 반영 */
+function paintMotion(box: HTMLElement): void {
+  const level = motionLevel();
+  const off = new Set(motionOffIds());
+  const hint = MOTION_LEVELS.find(item => item.id === level)?.hint || '';
+  const groups = [...new Set(MOTION_EFFECTS.map(item => item.group))];
+  const active = document.activeElement instanceof HTMLElement && box.contains(document.activeElement)
+    ? (document.activeElement.dataset.motionLevel ? `[data-motion-level="${document.activeElement.dataset.motionLevel}"]` : document.activeElement.dataset.fx ? `[data-fx="${document.activeElement.dataset.fx}"]` : '')
+    : '';
+  box.dataset.level = level;
+  box.innerHTML = `<div class="mydl-motion-levels" role="group" aria-label="움직임 단계">${MOTION_LEVELS.map(item => `<button type="button" data-motion-level="${item.id}" aria-pressed="${item.id === level}">${item.label}</button>`).join('')}</div>`
+    + `<p class="mydl-motion-note">${esc(hint)}${motionFollowsOs() ? ' (고른 적이 없어 기기의 움직임 줄이기 설정을 따르는 중)' : ''}</p>`
+    + `<div class="mydl-motion-effects">${groups.map(group => `<fieldset><legend>${esc(group)}</legend>${MOTION_EFFECTS.filter(item => item.group === group).map(item => {
+      const rests = level === 'reduced' && item.min === 'full';
+      return `<label class="mydl-fx"><input type="checkbox" data-fx="${item.id}"${off.has(item.id) ? '' : ' checked'}><span>${esc(item.label)}</span>${rests ? '<small>줄임 단계에서는 쉼</small>' : ''}</label>`;
+    }).join('')}</fieldset>`).join('')}</div>`
+    + (off.size ? '<button type="button" class="mydl-motion-reset">끈 연출 모두 다시 켜기</button>' : '');
+  if (active) box.querySelector<HTMLElement>(active)?.focus();
+}
 
 function renderAppearance(ctx: DashPanelCtx): void {
   ctx.root.classList.add('mydl');
   setLobbyRepo(ctx.repo);
-  ctx.root.innerHTML = `<div class="mydl-layout"><div class="mydl-preview" aria-label="로비 미리보기"><img class="mydl-backdrop" src="${LOBBY_BACKGROUNDS[1].image}" alt=""><img class="mydl-character" alt=""><span class="mydl-caption"></span></div><div class="mydl-options"><h3>캐릭터</h3><div class="mydl-characters" role="group" aria-label="캐릭터"></div><h3>의상</h3><div class="mydl-outfits" role="group" aria-label="의상"></div><h3>배경</h3><div class="mydl-backgrounds" role="group" aria-label="배경"></div><p class="mydl-status" role="status" aria-live="polite"></p><button type="button" class="mydl-home">홈에서 보기</button></div></div>`;
+  ctx.root.innerHTML = `<div class="mydl-layout"><div class="mydl-preview" aria-label="로비 미리보기"><img class="mydl-backdrop" src="${LOBBY_BACKGROUNDS[1].image}" alt=""><img class="mydl-character" alt=""><span class="mydl-caption"></span></div><div class="mydl-options"><h3>캐릭터</h3><div class="mydl-characters" role="group" aria-label="캐릭터"></div><h3>의상</h3><div class="mydl-outfits" role="group" aria-label="의상"></div><h3>배경</h3><div class="mydl-backgrounds" role="group" aria-label="배경"></div><h3>움직임</h3><div class="mydl-motion"></div><p class="mydl-status" role="status" aria-live="polite"></p><button type="button" class="mydl-home">홈에서 보기</button></div></div>`;
   const status = ctx.root.querySelector<HTMLElement>('.mydl-status')!;
   let selectedCharacter = 'yon';
   function paint(): void {
@@ -42,6 +63,20 @@ function renderAppearance(ctx: DashPanelCtx): void {
       paint();
     } catch { status.textContent = '선택을 저장하지 못했어요. 이전 선택은 유지됩니다.'; }
   });
+  const motionBox = ctx.root.querySelector<HTMLElement>('.mydl-motion')!;
+  motionBox.addEventListener('click', event => {
+    const target = event.target as Element;
+    const level = target.closest<HTMLElement>('[data-motion-level]')?.dataset.motionLevel;
+    if (level === 'full' || level === 'reduced' || level === 'off') setMotionLevel(level);
+    else if (target.closest('.mydl-motion-reset')) clearEffectOverrides();
+  });
+  motionBox.addEventListener('change', event => {
+    const input = event.target as HTMLInputElement;
+    if (input.dataset.fx) setEffectOn(input.dataset.fx, input.checked);
+  });
+  const offMotion = onMotionChange(() => { if (ctx.isCurrent()) paintMotion(motionBox); });
+  ctx.onDispose(offMotion);
+  paintMotion(motionBox);
   const changed = (): void => { if (ctx.isCurrent()) paint(); };
   window.addEventListener('storage', changed);
   window.addEventListener('dash-lobby-change', changed);

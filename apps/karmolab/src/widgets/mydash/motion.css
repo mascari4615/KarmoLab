@@ -58,3 +58,16 @@ html[data-motion="reduced"] .gl-ch,
 html[data-fx-off~="goals-character-bump"] .gl-ch { transition: none; }
 html[data-motion="reduced"] .gl-ch.bump,
 html[data-fx-off~="goals-character-bump"] .gl-ch.bump { transform: none; }
+
+/* ── 꾸미기 방의 움직임 구역 (appearance.ts) ───────────────────── */
+.mydl-motion-levels { display: flex; gap: 8px; flex-wrap: wrap; }
+.mydl-motion-levels button { min-width: 72px; }
+.mydl-motion-note { margin: 8px 0 0; font-size: var(--font-size-sm); line-height: 1.6; color: var(--text-secondary); }
+.mydl-motion-effects { margin-top: var(--space-md); display: flex; flex-direction: column; gap: 12px; }
+.mydl-motion-effects fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.mydl-motion-effects legend { padding: 0; margin-bottom: 4px; font-size: var(--font-size-xs); font-weight: 700; color: var(--text-secondary); }
+.mydl-fx { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--font-size-sm); cursor: pointer; }
+.mydl-fx input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.mydl-fx small { margin-left: auto; color: var(--text-secondary); white-space: nowrap; }
+.mydl .mydl-motion-reset { margin-top: var(--space-md); }
+.mydl-motion[data-level="off"] .mydl-motion-effects { opacity: 0.5; }
