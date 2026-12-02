@@ -172,19 +172,19 @@ html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, 
    배경은 5% 확대한 채 안에서 이동 (모서리 잘림 방지). 메뉴 판은 기존 기울기에 포인터 기울기를 더함 (넓은 화면만) */
 .mydh[data-home-px] .mydh-bg::before {
   transform: scale(1.05) translate(var(--mydh-bgx, 0px), var(--mydh-bgy, 0px));
-  transition: transform 600ms var(--dash-ease);
+  transition: transform 1100ms var(--dash-ease);
 }
 .mydh[data-home-px] .mydh-yawn {
   transform-origin: 50% 100%;
-  transition: translate 520ms var(--dash-ease), rotate 520ms var(--dash-ease);
+  transition: translate 900ms var(--dash-ease), rotate 900ms var(--dash-ease);
 }
 .mydh[data-home-px] :is(.mydh-today, .mydh-plate) {
-  transition: translate 520ms var(--dash-ease);
+  transition: translate 900ms var(--dash-ease);
 }
 @media (min-width: 1100px) {
   .mydh[data-home-px] .mydh-side {
     transform: translateY(-50%) perspective(calc(1600 * var(--u))) rotateY(calc(-11deg + var(--mydh-ry, 0) * 1deg)) rotateX(calc(var(--mydh-rx, 0) * 1deg));
-    transition: translate 520ms var(--dash-ease), transform 520ms var(--dash-ease);
+    transition: translate 900ms var(--dash-ease), transform 900ms var(--dash-ease);
   }
 }
 

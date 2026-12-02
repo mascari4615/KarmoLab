@@ -6,10 +6,14 @@
  * ★ 마우스와 펜만 대상. 터치 기기, 포인터 없음, 좁은 화면 (세로 쌓기 배치, 1100px 미만) 은 시작하지 않음
  */
 
-/** 층별 깊이. 홈 폭 1920 기준 px, 모서리에서 배경이 잘리지 않는 폭 (배경은 CSS 에서 5% 확대) */
-const DEPTH = { bg: 10, yawn: 22, side: 28, today: 34, plate: 34 };
-/** 메뉴 판 기울기 폭 (도) 과 캐릭터 기울기 (도) */
-const TILT = { sideY: 1.8, sideX: 1.2, yawn: 0.45 };
+/**
+ * 시차 세기. 이동 폭과 기울기는 이 상수 몇 개가 전부 (2026-12-02 사용자 "너무 강함" 으로 이전 값의 절반 아래로)
+ * 폭은 홈 폭 1920 기준 px (1440 폭 화면에서는 x0.75). 한 줄 스위치는 INTENSITY. 1 이면 이 표 그대로, 0.5 면 절반, 0 이면 정지
+ * 이전 값: 배경 10, 캐릭터 22, 메뉴 판 28, 오늘 판과 이름표 34, 기울기 판 가로 1.8도, 판 세로 1.2도, 캐릭터 0.45도, 추적 520ms
+ */
+const INTENSITY = 1;
+const DEPTH = { bg: 8, yawn: 12, side: 14, today: 14, plate: 14 };
+const TILT = { sideY: 0.9, sideX: 0.6, yawn: 0.2 };
 
 export function canParallax(): boolean {
   if (typeof window.matchMedia !== 'function') return false;
@@ -30,6 +34,12 @@ export function startParallax(root: HTMLElement): () => void {
   const plate = q('.mydh-plate');
   const wide = window.matchMedia('(min-width: 1100px)');
 
+  /* 움직임 규약의 --fx-move (켬 1, 줄임과 끔 0) 와 곱함. 없으면 1 */
+  const fxMove = ((): number => {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fx-move'));
+    return Number.isFinite(v) ? v : 1;
+  })();
+  const k = INTENSITY * fxMove;
   let nx = 0;
   let ny = 0;
   let pending = 0;
@@ -39,8 +49,8 @@ export function startParallax(root: HTMLElement): () => void {
     pending = 0;
     const u = root.getBoundingClientRect().width / 1920;
     const live = wide.matches;
-    const x = live ? nx : 0;
-    const y = live ? ny : 0;
+    const x = live ? nx * k : 0;
+    const y = live ? ny * k : 0;
     if (bg) {
       bg.style.setProperty('--mydh-bgx', px(-x * DEPTH.bg * u));
       bg.style.setProperty('--mydh-bgy', px(-y * DEPTH.bg * u));
