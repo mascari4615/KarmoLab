@@ -55,7 +55,7 @@ async function screen(t) {
   window.KarmoPlannerSyncWriter = (_, rows) => { attempts++; journal.write('diary', rows); };
   const host = window.document.querySelector('main'), disposers = [];
   const repo = { async readJson() { return { items: [] }; } };
-  async function mount(nextRepo = repo) { const count = window.__calendarMounts; await window.Lifecycle.dashRegistry().panels.find(panel => panel.id === 'planner').render({ root: host, onDispose: fn => disposers.push(fn), repo: nextRepo }); await until(() => host.querySelector('textarea') && window.__calendarMounts > count); }
+  async function mount(nextRepo = repo) { const count = window.__calendarMounts; await window.Lifecycle.dashRegistry().panels.find(panel => panel.id === 'planner').render({ root: host, onDispose: fn => disposers.push(fn), status: () => {}, repo: nextRepo }); await until(() => host.querySelector('textarea') && window.__calendarMounts > count); }
   function dispose() { for (const fn of disposers.splice(0)) fn(); }
   await mount();
   await until(() => host.querySelector('textarea') && window.__calendarMounts === 1);
