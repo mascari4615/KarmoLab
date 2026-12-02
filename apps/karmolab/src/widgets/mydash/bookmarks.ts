@@ -37,7 +37,7 @@ import { createMediaViewer, nextItem, type MediaItem } from '../../../../../pack
 import gridCss from './bookmark-grid.css';
 import { isPending as judgePending } from './bookmark-judge';
 import { mountRoom } from './bookmark-room';
-import type { RoomModel } from './bookmark-room';
+import type { RoomModel } from './bookmark-room-types';
 import type { CardPic } from './bookmark-view';
 import type { TagGroup } from './bookmark-detail';
 

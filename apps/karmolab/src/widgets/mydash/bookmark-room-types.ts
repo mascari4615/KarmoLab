@@ -1,0 +1,31 @@
+/**
+ * 북마크 방 화면과 모델의 경계 타입 (화면 bookmark-room.ts, 모델 bookmarks.ts)
+ */
+import type { DashPanelCtx, DashRepoWrite } from './kit';
+import type { JudgeEvent } from './bookmark-judge';
+import type { CardPic } from './bookmark-view';
+import type { DetailData, TagGroup } from './bookmark-detail';
+
+export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
+export type RoomState = { intent: string[]; topic: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
+export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
+export type RoomModel = {
+  ctx: DashPanelCtx<DashRepoWrite>;
+  items: RoomItem[];
+  stateOf(it: RoomItem): RoomState;
+  isPending(it: RoomItem): boolean;
+  title(it: RoomItem): string;
+  haystack(it: RoomItem): string;
+  pic(it: RoomItem): CardPic | null;
+  who(it: RoomItem): string;
+  detail(it: RoomItem): Pick<DetailData, 'image' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
+  tagGroups(it: RoomItem): TagGroup[];
+  nowCap(): number;
+  sendJudge(id: string, events: JudgeEvent[]): Promise<SendResult>;
+  sendNote(id: string, note: string): Promise<SendResult>;
+  sendTag(id: string, tag: { intent: string[]; topic: string[]; domain: string | null }): Promise<SendResult>;
+  sendWord(r: SendResult): string;
+  openMedia(it: RoomItem, trigger: HTMLElement): void;
+  retryPreview(id: string): Promise<void>;
+  onChange: (() => void) | null;
+};

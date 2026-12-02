@@ -10,40 +10,15 @@
  * - 칩 필터, 검색, 정렬, 판정은 주소가 없어 안 쌓음 (되돌리기는 Z)
  */
 import { hashParts, writeHashParts } from './nav-url';
-import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { isBotItem, judgeOf, nowBlocked, planJudge, planRestore } from './bookmark-judge';
 import type { Judge, JudgeEvent } from './bookmark-judge';
 import { ARRIVALS, arrivalTable, cycleLabel, cycleRange, dayList, dayOf, daysBetween, kstDay } from './bookmark-days';
 import { convoHtml, focusFor, lastRunFailed, loadDay, loadIndex, normUrl, seenMap, validDate } from './bookmark-kakao';
 import type { Day, DayIndex, Seen } from './bookmark-kakao';
 import { cardHtml, emptyHtml, groupHead, JUDGE_NAME, railHtml, SRC_NAME, stripHtml, toastHtml } from './bookmark-view';
-import type { CardPic } from './bookmark-view';
 import { convoShell, detailHtml } from './bookmark-detail';
-import type { DetailData, TagGroup } from './bookmark-detail';
-
-export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
-export type RoomState = { intent: string[]; topic: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
-export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
-export type RoomModel = {
-  ctx: DashPanelCtx<DashRepoWrite>;
-  items: RoomItem[];
-  stateOf(it: RoomItem): RoomState;
-  isPending(it: RoomItem): boolean;
-  title(it: RoomItem): string;
-  haystack(it: RoomItem): string;
-  pic(it: RoomItem): CardPic | null;
-  who(it: RoomItem): string;
-  detail(it: RoomItem): Pick<DetailData, 'image' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
-  tagGroups(it: RoomItem): TagGroup[];
-  nowCap(): number;
-  sendJudge(id: string, events: JudgeEvent[]): Promise<SendResult>;
-  sendNote(id: string, note: string): Promise<SendResult>;
-  sendTag(id: string, tag: { intent: string[]; topic: string[]; domain: string | null }): Promise<SendResult>;
-  sendWord(r: SendResult): string;
-  openMedia(it: RoomItem, trigger: HTMLElement): void;
-  retryPreview(id: string): Promise<void>;
-  onChange: (() => void) | null;
-};
+import type { RoomItem } from './bookmark-room-types';
+import type { RoomModel } from './bookmark-room-types';
 
 type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | 'all';
 const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ['all', '전체']];
