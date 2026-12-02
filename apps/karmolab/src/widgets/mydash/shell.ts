@@ -34,7 +34,6 @@ import { roomIcon } from './room-icons';
 import { isAliasName, resolveRoom, roomUrlName } from './room-alias';
 import { writeHash, type UrlWrite } from './nav-url';
 import dashCss from './dash.css';
-import kakaoDailyCss from './kakao-daily.css';
 import discordChannelsCss from './discord-channels.css';
 import byeoruCss from './byeoru.css';
 import automationsCss from './automations.css';
@@ -934,7 +933,7 @@ import { startPlannerSync } from '../planner/sync-store';
     /* 오락실(`arcade.css`)과 같은 방식. 위젯 옆의 `.css` 를 글자로 묶어 여기서 삽입
        위젯이 지연 로드라 셸의 캐시 목록을 안 건드리고 같이 실려 온다. */
     /* dash 장은 셸 CSS 가 없어 토큰과 공용 부품을 dash.css 가 채운다 */
-    el.textContent = mydashCss + dashCss + kakaoDailyCss + discordChannelsCss + byeoruCss + automationsCss + careerCss + motionCss;
+    el.textContent = mydashCss + dashCss + discordChannelsCss + byeoruCss + automationsCss + careerCss + motionCss;
     document.head.appendChild(el);
   }
 
@@ -973,9 +972,9 @@ import { startPlannerSync } from '../planner/sync-store';
         label: t('mydash.nav.kept', undefined, '모은 것'),
         items: [
           /* 판정 대기는 따로 방이 아니라 북마크 방의 기본 필터 (사용자 2026-09-23 합침). 안의 "대기만" 으로 전체.
-             카톡 메모 방도 없앰. 스크랩과 직접 적은 메모를 한 곳에서 보고 나눔 (사용자 2026-09-24 "일단 북마크로 하자") */
+             카톡 메모 방도 없앰. 스크랩과 직접 적은 메모를 한 곳에서 보고 나눔 (사용자 2026-09-24 "일단 북마크로 하자").
+             카톡 정리 방도 북마크에 병합 (사용자 2026-12-02), 옛 주소 `#kakao-daily` 는 room-alias.ts */
           { id: 'bookmarks', label: t('mydash.nav.bookmarks', undefined, '북마크'), panel: 'bookmarks', mode: 'judge' },
-          { id: 'kakao-daily', label: '카톡 정리', panel: 'kakao-daily' },
           { id: 'discord-channels', label: '디코 채널', panel: 'discord-channels' },
         ],
       },
@@ -1611,6 +1610,10 @@ import { startPlannerSync } from '../planner/sync-store';
           openItem: (id) => {
             if (!isCurrent()) return;
             openItem(id);
+          },
+          openMenu: () => {
+            if (!isCurrent()) return;
+            menuBtn.click();
           },
           isCurrent,
           ghToken: () => liveToken(cfg),

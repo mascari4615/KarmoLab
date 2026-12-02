@@ -184,6 +184,26 @@ test('direct entry through an old alias is rewritten without adding an entry', a
   assert.ok(after.len <= typed.len, 'typed alias stacked at most its own entry');
 });
 
+test('old kakao report links land on the bookmarks room with the date kept, without stacking', async (t) => {
+  const { page } = await open(t, { hash: '#kakao-daily/2026-12-02' });
+  const s = await until(page, { room: 'bookmarks', hash: '#bookmarks/2026-12-02' });
+  const fresh = await open(t, { hash: '' });
+  assert.equal(s.len, (await snap(fresh.page)).len, 'alias replaced the entry instead of stacking');
+  const bare = await open(t, { hash: '#kakao-daily' });
+  await until(bare.page, { room: 'bookmarks', hash: '#bookmarks' });
+  /* 목록에서 북마크 방을 다시 눌러도 날짜 하위 주소를 지우는 한 항목만 쌓고, 뒤로 가기가 날짜 보기로 돌아옴 */
+  await go(page, 'planner');
+  await until(page, { room: 'planner', hash: '#planner' });
+  await back(page);
+  await until(page, { room: 'bookmarks', hash: '#bookmarks/2026-12-02' });
+});
+
+test('the kakao report room is gone from the room list (merged into bookmarks)', async (t) => {
+  const { page } = await open(t);
+  assert.equal(await page.locator('.myd-item[data-item="kakao-daily"]').count(), 0);
+  assert.equal(await page.locator('.myd-item[data-item="bookmarks"]').count(), 1);
+});
+
 test('reload keeps the room and back still walks the earlier entries', async (t) => {
   const { page } = await open(t);
   await go(page, 'planner');

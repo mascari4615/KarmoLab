@@ -43,6 +43,9 @@ test('home is navigation and character only, without capture or notification pan
   /* 오늘과 목표는 플래너의 보기로 합쳐져 홈 칸이 없다 (2026-12-02) */
   assert.equal(ui.get('[data-open="daily"]'), null);
   assert.equal(ui.get('[data-open="goals"]'), null);
+  /* 카톡 정리는 북마크 방에 병합돼 홈 칸이 없다 (2026-12-02) */
+  assert.equal(ui.get('[data-open="kakao-daily"]'), null);
+  assert.ok(ui.get('[data-open="bookmarks"]'));
   assert.ok(ui.get('.mydh-yawn'));
 });
 
@@ -111,6 +114,18 @@ test('old room names resolve to planner views from one alias table', async t => 
   assert.equal(resolveRoom('constructor').room, 'constructor');
   assert.equal(ROOM_ALIASES.daily, 'planner/today');
   assert.equal(ROOM_ALIASES.goals, 'planner/goals');
+});
+
+test('old kakao report addresses keep working: room and date survive in the bookmarks address', async t => {
+  const ui = await screen(t, 'daily');
+  const { resolveRoom, roomUrlName, aliasesToView, isAliasName } = ui.window.Look;
+  assert.deepEqual({ ...resolveRoom('kakao-daily') }, { room: 'bookmarks', to: 'bookmarks' });
+  assert.deepEqual({ ...resolveRoom('kakao-daily/2026-12-02') }, { room: 'bookmarks', to: 'bookmarks/2026-12-02' });
+  assert.deepEqual({ ...resolveRoom('kakao-daily/not-a-date') }, { room: 'bookmarks', to: 'bookmarks' });
+  assert.equal(roomUrlName('kakao-daily/2026-12-02', 'bookmarks'), 'bookmarks/2026-12-02');
+  assert.equal(roomUrlName('kakao-daily', 'bookmarks'), 'bookmarks');
+  assert.equal(aliasesToView('kakao-daily/2026-12-02'), true);
+  assert.equal(isAliasName('kakao-daily'), true);
 });
 
 test('character, outfit and background choices persist and update the home sprite', async t => {

@@ -21,6 +21,7 @@ import { applyLobbyLook, setLobbyRepo } from './lobby-look';
 import { ROOM_ICON_BASE, roomIcon } from './room-icons';
 import { listTasks } from '../planner/local-store';
 import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-motion';
+import { isPending as judgePending } from './bookmark-judge';
 
 (function (): void {
   'use strict';
@@ -72,10 +73,26 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
   /* ── 방마다 목록 수 하나. 던지면 부르는 쪽이 그 카드에 못 읽음 을 단다 ── */
 
   /** 북마크 summary 는 판정과 북마크 두 카드가 같이 쓴다. 한 번만 읽는다 */
-  let bmOnce: Promise<{ counts?: Counts }> | null = null;
+  type BmItem = { src?: string; pending?: string | null; addedAt?: string | null; subhead?: string | null; axes?: Record<string, unknown> };
+  type BmSummary = { counts?: Counts; items?: BmItem[]; data?: { items?: BmItem[] } };
+  let bmOnce: Promise<BmSummary> | null = null;
   function bmCounts(repo: DashRepoRead): Promise<Counts> {
-    if (!bmOnce) bmOnce = repo.readJson<{ counts?: Counts }>(BOOKMARKS_PATH);
+    if (!bmOnce) bmOnce = repo.readJson<BmSummary>(BOOKMARKS_PATH);
     return bmOnce.then((j) => j.counts || {});
+  }
+  /** 판정 대기 수. 방과 같은 규칙 (bookmark-judge.ts): 생성기 표시 항목과 새 사람 링크, 판정 한 번에 해제 */
+  async function bmPendingCount(repo: DashRepoRead): Promise<number> {
+    if (!bmOnce) bmOnce = repo.readJson<BmSummary>(BOOKMARKS_PATH);
+    const j = await bmOnce;
+    const list = (j.data && j.data.items) || j.items || [];
+    const first = (v: unknown): string | null => (typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null);
+    let n = 0;
+    for (const it of list) {
+      const ax = it.axes || {};
+      const intent = Array.isArray(ax.intent) ? (ax.intent as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+      if (judgePending(it, { intent, priority: first(ax.priority), status: first(ax.status) || 'unsorted', tagged: false, topicByUser: false })) n++;
+    }
+    return n;
   }
 
   /** AI 방과 같은 순서. 수집기 브랜치 (매시) 먼저, 비었거나 못 읽으면 main. auth 는 그대로 던짐 */
@@ -222,10 +239,9 @@ import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-
       { item: 'career', title: '커리어', kind: 'big', count: careerCount },
       { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: plannerCount },
       /* 판정 대기와 북마크는 한 방 (사용자 2026-09-23). 방이 판정 대기부터 열려 목록 수도 대기 수 */
-      { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(num((await bmCounts(r)).pending)) },
+      { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(await bmPendingCount(r)) },
       { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'blue', count: pcCount },
       { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'blue', count: aiCount },
-      { item: 'kakao-daily', title: '카톡 정리', count: none },
       { item: 'discord-channels', title: '디코 채널', count: none },
       { item: 'discovery', title: '행사와 AI 소식', count: none },
       { item: 'automations', title: '자동화', count: none },

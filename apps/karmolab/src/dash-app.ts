@@ -11,7 +11,6 @@ import './widgets/mydash/appearance';
 import './widgets/mydash/user-presence';
 import './widgets/mydash/ai-usage';
 import './widgets/mydash/bookmarks';
-import './widgets/mydash/kakao-daily';
 import './widgets/mydash/discord-channels';
 import './widgets/mydash/discovery';
 import './widgets/mydash/byeoru';
