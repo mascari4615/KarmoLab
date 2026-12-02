@@ -2,29 +2,25 @@
    규칙: 글자 크기 3단계 (14, 16, 20), 주황은 선택됨 하나의 뜻, 둥글기 0, 눌림 40px (폰 48px) */
 .bm {
   --f1: 14px; --f2: 16px; --f3: 20px;
-  --bm-text: #182238; --bm-text2: #4a556d;
-  --bm-glass: rgba(255, 255, 255, 0.7); --bm-glass-strong: rgba(255, 255, 255, 0.82);
-  --bm-edge: rgba(255, 255, 255, 0.95); --bm-shadow: 0 16px 48px -32px rgba(24, 34, 56, 0.5);
-  --bm-card: rgba(255, 255, 255, 0.97); --bm-line: rgba(24, 34, 56, 0.2); --bm-soft: rgba(24, 34, 56, 0.06); --bm-rail: rgba(255, 255, 255, 0.55);
-  --bm-accent: #e8862e; --bm-accent-soft: rgba(232, 134, 46, 0.16); --bm-navy: #1d2842;
-  --bm-plate: #fbfcfe; --bm-plate-line: rgba(24, 34, 56, 0.3);
+  /* 색은 Dash 토큰 (dash.css) 에서 받음. 어두운 판도 토큰이 바뀌므로 여기는 한 벌 */
+  --bm-text: var(--text-primary); --bm-text2: var(--text-secondary);
+  --bm-glass: var(--dash-glass); --bm-glass-strong: var(--dash-glass-strong);
+  --bm-edge: var(--dash-edge); --bm-shadow: var(--dash-shadow);
+  --bm-card: var(--dash-paper); --bm-rail: var(--bg-secondary);
+  --bm-line: color-mix(in srgb, var(--text-primary) 20%, transparent); --bm-soft: var(--bg-hover);
+  --bm-accent: var(--accent); --bm-accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  /* 아이콘 판과 토스트는 테마와 무관한 고정색 (정본 아이콘이 어두운 선이라 판은 늘 밝음) */
+  --bm-navy: #1d2842; --bm-plate: #fbfcfe; --bm-plate-line: rgba(24, 34, 56, 0.3);
   --bm-ink: #182238; --bm-ink2: #4a556d; --bm-white: #fff; --bm-scrim: rgba(16, 22, 36, 0.66); --bm-scrim2: rgba(16, 22, 36, 0.74);
   display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0;
   color: var(--bm-text); font-size: var(--f1); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word;
   background: var(--bm-glass); border: 1px solid var(--bm-edge); box-shadow: var(--bm-shadow); backdrop-filter: blur(12px);
 }
-html[data-theme="dark"] .bm {
-  --bm-text: #f2f4f7; --bm-text2: #b4bccb;
-  --bm-glass: rgba(20, 26, 36, 0.7); --bm-glass-strong: rgba(20, 26, 36, 0.84);
-  --bm-edge: rgba(255, 255, 255, 0.18); --bm-shadow: 0 16px 48px -32px rgba(0, 0, 0, 0.8);
-  --bm-card: rgba(30, 38, 52, 0.96); --bm-line: rgba(255, 255, 255, 0.22); --bm-soft: rgba(255, 255, 255, 0.08); --bm-rail: rgba(14, 20, 30, 0.5);
-  --bm-accent: #f0a04b; --bm-accent-soft: rgba(240, 160, 75, 0.2); --bm-navy: #0e1522;
-  --bm-plate: #dfe7f5; --bm-plate-line: rgba(255, 255, 255, 0.4);
-}
 .myd-main:has(.bm) { padding: 8px; }
-.myd-main:has(.bm) .myd-head { margin: 0 8px 8px; }
-/* 넓은 화면은 셸의 윗줄 자리를 그대로 두고 좌우 8px 만 남김 (셸 헤더 제거는 별도 작업) */
-@media (min-width: 900px) { html[data-site="dash"] .myd-main:has(.bm) { padding: var(--dash-top) 8px 8px; } }
+@media (min-width: 900px) { html[data-site="dash"] .myd-main:has(.bm) { padding: 8px; } }
+/* 방의 첫 도구 줄이 메뉴 아이콘을 가져서 셸의 윗줄 (메뉴 버튼, 방 이름) 은 이 방에서만 숨김. 다른 방은 그대로 */
+.myd-main:has(.bm) .myd-head { display: none; }
+html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { display: none; }
 .bm, .bm * { box-sizing: border-box; border-radius: 0; }
 .bm [hidden] { display: none !important; }
 /* 초기화는 :where 로 낮춰 둠 (.bm-chip 같은 클래스 규칙이 이기게) */
@@ -218,7 +214,6 @@ button.bm-dpic { cursor: zoom-in; }
 /* 폰 */
 @media (max-width: 640px) {
   .myd-main:has(.bm) { padding: 0; }
-  .myd-main:has(.bm) .myd-head { margin: 0 8px 8px; }
   .bm { border: 0; }
   .bm-mbtn { width: 48px; height: 48px; order: 1; }
   .bm-strip .roomic { order: 2; }

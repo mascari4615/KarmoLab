@@ -65,7 +65,7 @@ html[data-site="dash"] {
   --space-xl: 32px;
   --space-2xl: 48px;
   --transition: 180ms ease;
-  /* 오른쪽 판 (북마크 bm-sheet) 이 머리 줄 아래에서 시작 */
+  /* 머리 줄 높이 */
   --header-h: 72px;
 }
 html[data-site="dash"][data-theme="dark"] {
@@ -156,16 +156,6 @@ html[data-site="dash"] .myd-strip {
 }
 
 /* ── 판. 흰 유리, 둥글기 0 ── */
-/* 북마크의 오른쪽 판. 투명 바탕을 유리로, 머리 줄 아래 */
-@media (min-width: 900px) {
-  html[data-site="dash"] .bm-sheet {
-    right: var(--dash-pad);
-    bottom: var(--space-lg);
-    border: 1px solid var(--dash-edge);
-    background: var(--dash-glass);
-    backdrop-filter: blur(14px);
-  }
-}
 /* 플래너 방. 화면 높이를 다 쓰고, 하늘 위에 흰 종이 한 장 (P1 시안, 2026-09-24).
    고르기 판에서 유리와 그라데이션이 싫다 쪽이었다 (색 49% 대 좋다 14%). 틀은 Google 캘린더:
    왼쪽 판 | 달력 | 오른쪽 판 | 세로줄. 칸 사이는 선 하나 */
@@ -359,8 +349,6 @@ html[data-site="dash"] .pl-cal-main .fc .fc-v-event .fc-event-title { font-size:
   html[data-site="dash"] .pl-root[data-side="anime"] .pl-drawer { order: -1; border-bottom: 1px solid var(--border); }
 }
 
-/* 패널 변수 중 둥글기. 그림 모서리도 0 */
-html[data-site="dash"] .bm { --bm-pic-radius: 0; }
 html[data-site="dash"] .myd-card {
   background: var(--dash-glass);
   border: 1px solid var(--dash-edge);
@@ -465,11 +453,3 @@ html[data-site="dash"] .myd-card {
   font-size: var(--font-size-xs);
 }
 
-/* 북마크 여러 개 선택 띠. 유리 바탕은 뒤 그림이 비쳐 칩이 안 읽혀서 흰 종이 (2026-09-24) */
-@media (min-width: 900px) {
-  html[data-site="dash"] .bm-bar { left: var(--dash-pad); right: var(--dash-pad); padding: 12px 16px; }
-}
-html[data-site="dash"] .bm-bar {
-  background: var(--dash-paper);
-  box-shadow: var(--dash-shadow);
-}

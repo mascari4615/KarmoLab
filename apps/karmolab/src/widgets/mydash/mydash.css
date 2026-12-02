@@ -686,7 +686,7 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
 /* ── 공통 자 (2026-09-19 실측, memo notes/mydash/mvp5-design-2026-09-19.md) ─────
    레퍼런스 (핀터레스트, 블루스카이, 텀블러, Exist, RescueTime): 본문 15~16, 메타 13,
    히어로 수치는 본문의 3~4배, 모노스페이스는 코드에만. 우리 패널은 11~14 와 모노 목록이었다.
-   패널마다 있는 수치 타일 (.au-num, .pv-num, .bm-num) 과 목표 머리 (.cr-goal) 를 한 자로 */
+   패널마다 있는 수치 타일 (.au-num, .pv-num) 과 목표 머리 (.cr-goal) 를 한 자로 */
 .myd-main {
   --myd-body: 15px;
   --myd-meta: 13px;
@@ -714,16 +714,14 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   font-size: var(--myd-meta);
 }
 .myd-main .au-num,
-.myd-main .pv-num,
-.myd-main .bm-num {
+.myd-main .pv-num {
   padding: var(--space-md);
   border-radius: var(--radius-xl);
   background: var(--bg-secondary);
   border: 1px solid var(--border);
 }
 .myd-main .au-num b,
-.myd-main .pv-num b,
-.myd-main .bm-num b {
+.myd-main .pv-num b {
   display: block;
   word-break: keep-all;
   font-size: var(--myd-hero);
@@ -734,16 +732,14 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   color: var(--text-primary);
 }
 .myd-main .au-num span,
-.myd-main .pv-num span,
-.myd-main .bm-num span {
+.myd-main .pv-num span {
   display: block;
   margin-top: var(--space-xs);
   font-size: var(--myd-meta);
   color: var(--text-secondary);
 }
 .myd-main .au-nums,
-.myd-main .pv-nums,
-.myd-main .bm-nums {
+.myd-main .pv-nums {
   gap: var(--space-md);
 }
 .myd-main .cr-goal {
