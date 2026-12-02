@@ -12,9 +12,11 @@ import { effectOn, initMotion, onMotionChange, registerMotionEffects } from './m
 import type { MotionEffect } from './motion';
 import { startDaylight } from './home-daylight';
 import { startParallax } from './home-parallax';
+import { playIntro, stopCounts } from './home-intro';
 import motionCss from './home-motion.css';
 
 export { setClockText, setDayHtml } from './home-daylight';
+export { setCountText } from './home-intro';
 
 /** 홈 연출 목록. 라벨이 꾸미기 방에 그대로 노출 */
 export const HOME_EFFECTS: MotionEffect[] = [
@@ -23,6 +25,10 @@ export const HOME_EFFECTS: MotionEffect[] = [
   { id: 'home-parallax', label: '마우스 시차', group: '홈', min: 'full' },
   { id: 'home-hover', label: '카드 호버', group: '홈', min: 'reduced' },
   { id: 'home-idle', label: '캐릭터 숨쉬기', group: '홈', min: 'full' },
+  { id: 'home-char-enter', label: '캐릭터 등장', group: '홈', min: 'reduced' },
+  { id: 'home-char-swap', label: '캐릭터 교체', group: '홈', min: 'reduced' },
+  { id: 'home-intro', label: '진입 연출', group: '홈', min: 'reduced' },
+  { id: 'home-count', label: '숫자 올라가기', group: '홈', min: 'full' },
 ];
 registerMotionEffects(HOME_EFFECTS);
 
@@ -64,7 +70,12 @@ export function startHomeMotion(root: HTMLElement, ctx: { isCurrent(): boolean; 
       }
     }
   };
-  const off = onMotionChange(sync);
+  /* 진입 연출은 세션당 한 번이라 매니저 밖. 설정이 꺼지면 도는 숫자도 확정 */
+  const endIntro = playIntro(root);
+  const off = onMotionChange(() => {
+    sync();
+    if (!effectOn('home-count')) stopCounts();
+  });
   document.addEventListener('visibilitychange', sync);
   sync();
   ctx.onDispose(() => {
@@ -72,5 +83,7 @@ export function startHomeMotion(root: HTMLElement, ctx: { isCurrent(): boolean; 
     document.removeEventListener('visibilitychange', sync);
     live.forEach((stop) => stop());
     live.clear();
+    endIntro();
+    stopCounts();
   });
 }

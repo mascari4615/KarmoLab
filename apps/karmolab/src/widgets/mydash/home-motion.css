@@ -25,6 +25,8 @@
   --mydh-lt-moon-edge: rgba(140, 170, 255, 0.07);
   --mydh-lt-clear: transparent;
   --mydh-hv-glow: rgba(245, 166, 35, 0.42);
+  --mydh-aura-core: rgba(255, 226, 190, 0.7);
+  --mydh-aura-edge: rgba(255, 190, 150, 0.22);
 }
 
 /* ── 시간대 조명 (home-daylight) ─────────────────────────────
@@ -197,3 +199,37 @@ html[data-motion="full"]:not([data-fx-off~="home-hover"]) .mydh-cell:is(:hover, 
   to { scale: 1 1.012; }
 }
 html[data-motion="off"] .mydh[data-home-idle] .mydh-yawn { animation: none; }
+
+/* ── 캐릭터 등장 빛 번짐 (home-char-enter) ───────────────────
+   위치는 JS 가 캐릭터 상체 중심으로 left, top 기록. 모양과 움직임은 home-char.ts 의 Web Animations */
+.mydh-aura {
+  position: absolute;
+  z-index: -1;
+  width: calc(900 * var(--u));
+  height: calc(900 * var(--u));
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, var(--mydh-aura-core) 0%, var(--mydh-aura-edge) 42%, var(--mydh-lt-clear) 70%);
+  mix-blend-mode: screen;
+}
+
+/* ── 진입 연출 (home-intro) ──────────────────────────────────
+   요소가 번호 (--i) 순서로 아래에서 떠오르며 나타남. 세션당 한 번 [.mydh--intro] 가 붙었다 떨어짐
+   translate 속성만 써서 기존 transform (기울기, 호버) 과 겹치지 않음. 줄임 단계는 투명도만 */
+.mydh--intro :is(.mydh-today, .mydh-hd, .mydh-cell, .mydh-plate) {
+  animation: mydh-in 520ms var(--dash-ease) both;
+  animation-delay: calc(var(--i, 0) * 34ms);
+}
+@keyframes mydh-in {
+  from { opacity: 0; translate: 0 calc(16 * var(--u)); }
+  to { opacity: 1; translate: 0 0; }
+}
+html[data-motion="reduced"] .mydh--intro :is(.mydh-today, .mydh-hd, .mydh-cell, .mydh-plate) { animation-name: mydh-in-fade; }
+@keyframes mydh-in-fade { from { opacity: 0; } to { opacity: 1; } }
+html[data-fx-off~="home-intro"] .mydh--intro :is(.mydh-today, .mydh-hd, .mydh-cell, .mydh-plate),
+html[data-motion="off"] .mydh--intro :is(.mydh-today, .mydh-hd, .mydh-cell, .mydh-plate) { animation: none; }
+
+/* ── 숫자 올라가기 (home-count) ──────────────────────────────
+   올라가는 동안 자릿수 폭이 흔들리지 않게 숫자 폭 고정 */
+.mydh-n { font-variant-numeric: tabular-nums; }

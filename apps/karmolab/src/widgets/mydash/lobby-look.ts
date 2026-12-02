@@ -1,3 +1,5 @@
+import { prepareReveal } from './home-char';
+
 export const LOBBY_BACKGROUNDS = [
   { id: 'auto', name: '테마에 맞춤', image: '/apps/karmolab/img/home/sky-village.webp' },
   { id: 'village', name: '푸른 하늘', image: '/apps/karmolab/img/home/sky-village.webp' },
@@ -74,6 +76,8 @@ export function outfitSrc(outfit: LobbyOutfit): Promise<string> {
 }
 /** img 하나에 의상 그림. 받는 사이 다른 의상으로 바뀌면 늦게 온 그림은 버림 */
 export function paintOutfit(image: HTMLImageElement, outfit: LobbyOutfit): void {
+  /* 등장과 교체 연출 (home-char.ts). 대상이 아니거나 꺼져 있으면 아무 일 없음 */
+  prepareReveal(image);
   image.dataset.want = outfit.id;
   if (!outfit.memo) { image.src = outfit.image || ''; return; }
   image.removeAttribute('src');
@@ -128,7 +132,7 @@ export function applyLobbyLook(): void {
     if (background && look.background !== 'auto') home.style.setProperty('--mydh-photo', `url("${background.image}")`);
     else home.style.removeProperty('--mydh-photo');
   });
-  document.querySelectorAll<HTMLImageElement>('.mydh-yawn').forEach(image => {
+  document.querySelectorAll<HTMLImageElement>('.mydh-yawn:not([data-ghost])').forEach(image => {
     const hidden = look.outfit === 'none';
     image.hidden = hidden;
     const outfit = hidden ? undefined : outfitFor(image, look.outfit);

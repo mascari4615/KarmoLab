@@ -20,7 +20,7 @@ import { fetchCalendars, fetchEvents } from '../planner/gcal';
 import { applyLobbyLook, setLobbyRepo } from './lobby-look';
 import { ROOM_ICON_BASE, roomIcon } from './room-icons';
 import { listTasks } from '../planner/local-store';
-import { setClockText, setDayHtml, startHomeMotion } from './home-motion';
+import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-motion';
 
 (function (): void {
   'use strict';
@@ -296,7 +296,7 @@ import { setClockText, setDayHtml, startHomeMotion } from './home-motion';
         : '<li class="mydh-empty">남은 할 일이 없어요</li>';
     }
     const n = root.querySelector('[data-item="daily"] .mydh-n');
-    if (n) n.textContent = String(open.length);
+    if (n) setCountText(n as HTMLElement, 'daily', String(open.length));
   }
 
   async function render(ctx: DashPanelCtx): Promise<void> {
@@ -398,7 +398,7 @@ import { setClockText, setDayHtml, startHomeMotion } from './home-motion';
         if (ctx.isCurrent() && value) {
           ctx.setCount(j.item, value);
           const n = root.querySelector('[data-item="' + j.item + '"] .mydh-n');
-          if (n) n.textContent = value;
+          if (n) setCountText(n as HTMLElement, j.item, value);
         }
         return true;
       })
