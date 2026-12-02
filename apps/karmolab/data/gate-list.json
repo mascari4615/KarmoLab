@@ -26,14 +26,16 @@
       ]
     },
     {
-      "name": "test:bookmark-controls",
+      "name": "test:dash-bookmarks",
       "watch": [
         "src/widgets/mydash/bookmarks.ts",
+        "src/widgets/mydash/bookmark-*.ts",
         "src/widgets/mydash/bookmark-grid.css",
         "src/widgets/mydash/kit.ts",
+        "src/widgets/mydash/nav-url.ts",
         "src/widgets/mydash/dash.css",
         "src/widgets/mydash/mydash.css",
-        "scripts/test-bookmark-controls.mjs",
+        "scripts/dash-bookmarks.test.mjs",
         "i18n/*/mydash.json",
         "i18n/*/media.json"
       ]
@@ -249,6 +251,11 @@
         "src/widgets/mydash/room-alias.ts",
         "scripts/test-planner-core.mjs",
         "scripts/dash-daily-lobby.test.mjs",
+        "scripts/dash-history.test.mjs",
+        "src/widgets/mydash/shell.ts",
+        "src/widgets/mydash/home.ts",
+        "src/widgets/mydash/bookmark-judge.ts",
+        "src/dash-app.ts",
         "scripts/dash-goals-view.test.mjs",
         "src/toolbox.ts",
         "src/widgets-lazy-meta.ts",

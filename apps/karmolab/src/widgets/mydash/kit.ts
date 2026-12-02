@@ -148,6 +148,8 @@ export interface DashPanelCtx<R extends DashRepoRead = DashRepoRead> {
   setCount(itemId: string, text: string): void;
   /** 다른 목록 항목으로 옮긴다. 홈 카드의 열기. 모르는 id 는 무시 */
   openItem(itemId: string): void;
+  /** 방 이동 메뉴 (ESC 메뉴) 열기. 방 안의 메뉴 아이콘이 부름. 옛 셸은 없을 수 있음 */
+  openMenu?(): void;
   /**
    * 이 패널이 아직 화면에 있나. 셸이 `root` 와 `status` 를 이미 막아 주므로 보통은 안 봐도 됨.
    * 긴 async 를 도중에 접거나, 셸이 안 막아 주는 것(전역 타이머, 바깥 저장)을 건드릴 때만.
