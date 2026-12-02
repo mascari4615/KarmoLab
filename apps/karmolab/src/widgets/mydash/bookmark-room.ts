@@ -10,20 +10,19 @@
  * - 칩 필터, 검색, 정렬, 판정은 주소가 없어 안 쌓음 (되돌리기는 Z)
  */
 import { hashParts, writeHashParts } from './nav-url';
+import { setBookmarkPending } from './kit';
 import { isBotItem, judgeOf, nowBlocked, planJudge, planRestore } from './bookmark-judge';
 import type { Judge, JudgeEvent } from './bookmark-judge';
-import { ARRIVALS, arrivalTable, cycleLabel, cycleRange, dayList, dayOf, daysBetween, kstDay } from './bookmark-days';
-import { convoHtml, focusFor, lastRunFailed, loadDay, loadIndex, normUrl, seenMap, validDate } from './bookmark-kakao';
-import type { Day, DayIndex, Seen } from './bookmark-kakao';
-import { cardHtml, emptyHtml, groupHead, JUDGE_NAME, railHtml, SRC_NAME, stripHtml, toastHtml } from './bookmark-view';
+import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, kstDay } from './bookmark-days';
+import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
+import type { Day, Seen } from './bookmark-kakao';
+import { cardHtml, emptyHtml, JUDGE_NAME, railHtml, stripHtml, toastHtml } from './bookmark-view';
 import { convoShell, detailHtml } from './bookmark-detail';
-import type { RoomItem } from './bookmark-room-types';
-import type { RoomModel } from './bookmark-room-types';
+import type { RoomItem, RoomModel } from './bookmark-room-types';
+import { createGrid } from './bookmark-room-grid';
+import { compareItems, matchItem, railData, SORT_LABEL, SORTS, stripChips } from './bookmark-room-data';
+import type { Status } from './bookmark-room-data';
 
-type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | 'all';
-const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ['all', '전체']];
-const SORTS = ['new', 'old', 'title'] as const;
-const SORT_LABEL = { new: '최신', old: '오래된', title: '이름' };
 const SORT_KEY = 'karmolab.mydash.bm.sort';
 const ROOM = 'bookmarks';
 const FIRST_LIMIT = 40;
@@ -35,16 +34,13 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   const table = arrivalTable(m.items);
   const byId = new Map(m.items.map((it) => [it.id, it]));
   const S = {
-    status: 'pending' as Status, src: '', bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '',
+    status: 'pending' as Status, src: '', bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '', qRaw: '',
     sort: 'new' as (typeof SORTS)[number], date: today, dateSet: false, cur: '', open: '', pushed: false, limit: FIRST_LIMIT,
     pick: false, keep: new Set<string>(), undo: [] as Array<{ id: string; before: { priority: string | null; status: string } }>,
     topicOpen: new Set<string>(),
   };
   try { const saved = localStorage.getItem(SORT_KEY); if (saved === 'new' || saved === 'old' || saved === 'title') S.sort = saved; } catch { /* 저장 막힌 브라우저 */ }
-  let index: DayIndex | null = null;
-  const dayCache = new Map<string, Day | 'fail'>();
-  const dayBusy = new Set<string>();
-  const seenCache = new Map<string, Map<string, Seen>>();
+  const store = createDayStore(ctx.repo);
   let list: RoomItem[] = [];
   let toast: { text: string; warn: boolean } | null = null;
   let toastTimer = 0;
@@ -57,34 +53,21 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   const el = (name: string): HTMLElement => wrap.querySelector('[data-' + name + ']') as HTMLElement;
   const stripEl = el('strip'), railEl = el('rail'), fbarEl = el('fbar'), scrollEl = el('scroll'), groupsEl = el('groups'), detailEl = el('detail');
 
-  const dayOfView = (): string => S.date;
-  const reportDays = (): string[] => (index ? index.days.map((d) => d.date).filter(validDate) : []);
-  const days = (): string[] => dayList(table, reportDays(), today);
-  const known = (d: string): Day | null => { const v = dayCache.get(d); return v && v !== 'fail' ? v : null; };
+  const days = (): string[] => dayList(table, store.reportDays(), today);
+  const known = (d: string): Day | null => store.known(d);
 
   /* ── 거르기 ── */
-  function statusOk(it: RoomItem): boolean {
-    if (S.status === 'all') return true;
-    if (S.status === 'pending') return m.isPending(it);
-    return judgeOf(m.stateOf(it)) === S.status;
+  const matches = (it: RoomItem, ignore = ''): boolean => matchItem(m, S, it, ignore);
+  const compare = (a: RoomItem, b: RoomItem): number => compareItems(m, S, a, b);
+
+  /** 초점이 칩, 날짜, 도구 줄 버튼에 있으면 그 선택자 (판을 다시 그린 뒤 초점을 돌려주려고) */
+  function focusKey(): string {
+    const t = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-chip],[data-arr],[data-act],[data-day]');
+    if (!t || !wrap.contains(t)) return '';
+    for (const k of ['chip', 'arr', 'act', 'day']) if (t.dataset[k]) return '[data-' + k + '="' + t.dataset[k] + '"]';
+    return '';
   }
-  function matches(it: RoomItem, ignore = ''): boolean {
-    const kept = S.keep.has(it.id);
-    const bot = isBotItem(it);
-    if (ignore.indexOf('bot') < 0 && !kept) {
-      if (S.botOnly ? !bot : bot && !S.bot) return false;
-    }
-    if (ignore.indexOf('src') < 0 && S.src && it.src !== S.src) return false;
-    if (S.range) { const d = dayOf(it); if (d < S.range[0] || d > S.range[1]) return false; }
-    if (S.q && m.haystack(it).indexOf(S.q) < 0) return false;
-    return ignore.indexOf('status') >= 0 || kept || statusOk(it);
-  }
-  function compare(a: RoomItem, b: RoomItem): number {
-    if (S.sort === 'title') return m.title(a).localeCompare(m.title(b), undefined, { numeric: true }) || a.id.localeCompare(b.id);
-    const x = dayOf(a) + (a.recordedAt || ''), y = dayOf(b) + (b.recordedAt || '');
-    if (x !== y) return (x < y ? 1 : -1) * (S.sort === 'new' ? 1 : -1);
-    return a.id.localeCompare(b.id);
-  }
+  const refocus = (key: string): void => { if (key) wrap.querySelector<HTMLElement>(key)?.focus({ preventScroll: true }); };
 
   /* ── 도구 줄 ── */
   function paintStrip(): void {
@@ -92,34 +75,34 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const at = ds.indexOf(S.date);
     const row = table.get(S.date);
     const warn = lastRunFailed(known(S.date));
-    const chips = ARRIVALS.map((a) => ({ key: a.key, src: a.src, bot: a.bot, label: a.label, n: row?.by[a.key] || 0, noLabel: !!a.noLabel,
-      on: !!S.range && S.range[0] === S.date && S.range[1] === S.date && S.src === a.src && (a.bot ? S.botOnly : !S.botOnly) }))
-      .filter((c) => c.n > 0 || (warn && c.key === 'kgH'));
+    const chips = stripChips(S, row?.by, warn);
+    const key = focusKey();
     stripEl.innerHTML = stripHtml({ date: S.date, today: S.date === today, hasPrev: at >= 0 && at < ds.length - 1, hasNext: at > 0, chips, warn,
       convoOn: S.open === 'convo', menuOpen: false, pickOpen: S.pick,
       days: ds.map((d) => ({ date: d, n: table.get(d)?.total || 0, warn: lastRunFailed(known(d)), on: d === S.date })) });
+    refocus(key);
   }
   /* ── 왼쪽 판 ── */
   function paintRail(): void {
-    const cap = m.nowCap();
-    const tally: Record<string, number> = { pending: 0, now: 0, soon: 0, someday: 0, drop: 0, all: 0 };
-    const bySrc: Record<string, number> = {};
-    let bots = 0;
-    for (const it of m.items) {
-      const bot = isBotItem(it);
-      if (bot && matches(it, 'bot status')) bots++;
-      if (bot ? !S.bot : S.botOnly) continue;
-      tally.all++;
-      if (m.isPending(it)) tally.pending++;
-      const j = judgeOf(m.stateOf(it));
-      if (j) tally[j]++;
-      if (matches(it, 'src')) bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
-    }
-    const srcKeys = Object.keys(SRC_NAME).filter((k) => bySrc[k] || S.src === k);
-    railEl.innerHTML = railHtml({ q: S.q, sortLabel: SORT_LABEL[S.sort],
-      status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? tally.now + '/' + cap : String(tally[key]), on: S.status === key })),
-      srcs: srcKeys.map((k) => ({ key: k, src: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: S.src === k })),
-      bot: { n: bots, on: S.bot }, cycle: { label: cycleLabel(S.cyc), on: !!S.range && S.cyc > 0 } });
+    const html = railHtml(railData(m, S));
+    const key = focusKey();
+    if (!railEl.querySelector('#bm-q')) { railEl.innerHTML = html; return; }
+    /* 검색 칸은 그대로 두고 (초점, 캐럿, 한글 조합 유지) 칩 판과 정렬 글자만 바꿈 */
+    const next = document.createElement('div');
+    next.innerHTML = html;
+    railEl.querySelector('.bm-chipscroll')?.replaceWith(next.querySelector('.bm-chipscroll') as Element);
+    const sortBtn = railEl.querySelector('[data-act="sort"]');
+    if (sortBtn) sortBtn.textContent = SORT_LABEL[S.sort];
+    refocus(key);
+  }
+  /** 판정 대기 수를 홈에 넘김 (이벤트를 덮은 값) */
+  function publishPending(): void { setBookmarkPending(m.items.filter((it) => m.isPending(it)).length); }
+  /** 검색어를 바꿈 (칸 값은 건드리지 않음, 비우기는 칸도 비움) */
+  function setQuery(raw: string, writeBox = false): void {
+    S.qRaw = raw;
+    S.q = raw.trim().toLowerCase();
+    S.limit = FIRST_LIMIT; S.keep.clear();
+    if (writeBox) { const box = wrap.querySelector<HTMLInputElement>('#bm-q'); if (box) box.value = raw; }
   }
   function nowCount(): number { return m.items.filter((it) => m.stateOf(it).priority === 'now').length; }
 
@@ -131,53 +114,30 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       judge: judgeOf(m.stateOf(it)), selected: S.cur === it.id };
   }
   function seenFor(it: RoomItem): Seen | undefined {
-    const d = dayOf(it);
-    const day = known(d);
-    if (!day || !it.url) return undefined;
-    let map = seenCache.get(d);
-    if (!map) { map = seenMap(day); seenCache.set(d, map); }
-    return map.get(normUrl(it.url));
+    return it.url ? store.seen(dayOf(it), it.url) : undefined;
   }
   function colCount(): number {
     const w = scrollEl.clientWidth - 8;
     return window.innerWidth <= 640 ? 1 : Math.max(1, Math.floor((w + 16) / (200 + 16)));
   }
+  const grid = createGrid(groupsEl, { today, cols: colCount, html: (it) => cardHtml(cardData(it)), flat: () => S.sort === 'title' });
   function paintFeed(): void {
     list = m.items.filter((it) => matches(it)).sort(compare);
     if (!S.cur || !list.some((it) => it.id === S.cur)) S.cur = list[0]?.id || '';
-    groupsEl.textContent = '';
+    grid.reset(list);
     if (!list.length) {
       const failday = !!S.range && S.range[0] === S.range[1] && lastRunFailed(known(S.range[0]));
       groupsEl.innerHTML = emptyHtml(S.q ? 'query' : failday ? 'failday' : 'filter', S.range ? S.range[0] : S.date);
       return paintFbar();
     }
-    const n = colCount();
-    const totalByDate = new Map<string, number>();
-    for (const it of list) totalByDate.set(dayOf(it), (totalByDate.get(dayOf(it)) || 0) + 1);
-    let box: HTMLElement | null = null;
-    let cols: HTMLElement[] = [];
-    let curDate = '\u0000';
-    for (const it of list.slice(0, S.limit)) {
-      const d = S.sort === 'title' ? '' : dayOf(it);
-      if (!box || d !== curDate) {
-        curDate = d;
-        box = document.createElement('section');
-        box.className = 'bm-group';
-        if (d) box.innerHTML = groupHead(d, totalByDate.get(d) || 0, daysBetween(d, today));
-        const row = document.createElement('div');
-        row.className = 'bm-cols';
-        cols = [];
-        for (let i = 0; i < n; i++) { const c = document.createElement('div'); c.className = 'bm-col'; row.appendChild(c); cols.push(c); }
-        box.appendChild(row);
-        groupsEl.appendChild(box);
-      }
-      const tmp = document.createElement('div');
-      tmp.innerHTML = cardHtml(cardData(it));
-      let best = cols[0];
-      for (const c of cols) if (c.offsetHeight < best.offsetHeight) best = c;
-      best.appendChild(tmp.firstElementChild as Element);
-    }
+    grid.add(list, S.limit);
     paintFbar();
+  }
+  /** 스크롤이 끝에 닿으면 새 카드만 덧붙임 */
+  function growFeed(): void {
+    S.limit += MORE_LIMIT;
+    grid.add(list, S.limit);
+    paintCur(false);
   }
   function replaceCard(id: string): void {
     const old = groupsEl.querySelector('.bm-card[data-id="' + CSS.escape(id) + '"]');
@@ -205,30 +165,24 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     return list.length ? 1 : 0;
   }
   function paintFbar(): void {
+    const key = focusKey();
     const filtered = S.status !== 'pending' || !!S.range || !!S.src || S.bot || !!S.q;
     fbarEl.innerHTML = '<span class="bm-pos">' + (list.length ? position() : 0) + ' / ' + list.length + '<small>건</small></span>' +
       (filtered ? '<button type="button" class="bm-btn" data-act="reset" aria-label="필터 해제" title="필터 해제">해제</button>' : '') + (toast ? toastHtml(toast.text, toast.warn) : '');
+    refocus(key);
   }
-  function paintChrome(): void { paintStrip(); paintRail(); paintFbar(); }
+  function paintChrome(): void { paintStrip(); paintRail(); paintFbar(); publishPending(); }
   function paintAll(): void { paintChrome(); paintFeed(); paintCur(false); paintDetail(); }
 
   /* ── 상세 ── */
   async function ensureDay(d: string, force = false): Promise<void> {
-    if (!validDate(d) || dayBusy.has(d) || (!force && dayCache.has(d))) return;
-    dayBusy.add(d);
-    try {
-      if (!index && !dayCache.size) index = await loadIndex(ctx.repo).catch(() => null);
-      dayCache.set(d, await loadDay(ctx.repo, d));
-      seenCache.delete(d);
-    } catch { dayCache.set(d, 'fail'); }
-    dayBusy.delete(d);
-    if (!ctx.isCurrent()) return;
+    if (!(await store.ensure(d, force)) || !ctx.isCurrent()) return;
     paintStrip();
     if (S.range && S.range[0] <= d && d <= S.range[1]) { const top = scrollEl.scrollTop; paintFeed(); scrollEl.scrollTop = top; paintCur(false); }
     if (S.open === 'convo' && d === S.date) paintDetail(); else if (S.open && byId.get(S.open) && dayOf(byId.get(S.open) as RoomItem) === d) paintDetail();
   }
   function convoFor(d: string, focus: { key: string; msg: string } | null, head: boolean): string {
-    const v = dayCache.get(d);
+    const v = store.get(d);
     if (!v) return '<div class="bm-failbox"><span class="bm-t">불러오는 중</span></div>';
     return convoHtml(v === 'fail' ? null : v, d, { open: S.topicOpen, focus }, { head, failed: v === 'fail' });
   }
@@ -251,7 +205,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
         void ensureDay(d);
         const seen = seenFor(it);
         const v = known(d);
-        convo = convoFor(d, v ? focusFor(v, seen) : null, false);
+        convo = convoFor(d, v ? focusFor(v, seen, it.url || '') : null, false);
       }
       const seen = seenFor(it);
       detailEl.innerHTML = detailHtml({ id: it.id, title: m.title(it), src: it.src || '', bot: isBotItem(it), date: d, time: seen?.time || '', who: m.who(it), judge: judgeOf(s), note: s.note,
@@ -277,6 +231,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     applying = true;
     try {
       const date = validDate(p[1] || '') ? p[1] : '';
+      if (p[1] && !date) writeHashParts([ROOM], 'replace');
       const open = p[2] === 'convo' ? 'convo' : p[2] && p[2].indexOf('i:') === 0 && byId.has(p[2].slice(2)) ? p[2].slice(2) : '';
       if (date && (date !== S.date || !S.dateSet)) applyDay(date);
       else if (!date && S.dateSet) { S.date = today; S.dateSet = false; S.range = null; S.cyc = 0; S.status = 'pending'; S.keep.clear(); S.cur = ''; }
@@ -294,10 +249,19 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     paintAll();
   }
   function openDetail(what: string): void {
+    const was = !!S.open;
     S.open = what;
     if (what !== 'convo') S.cur = what;
-    S.pushed = writeHashParts(urlParts(), 'push');
+    /* 이미 상세가 열려 있으면 항목을 더 쌓지 않음 (뒤로 가기와 Esc 한 번에 닫힘) */
+    if (was) writeUrl('replace'); else S.pushed = writeHashParts(urlParts(), 'push');
     paintStrip(); paintDetail(); paintCur(false);
+  }
+  /** 상세가 열린 채 카드가 바뀌면 (j, k, 판정, 되돌리기) 주소도 그 카드로, 항목은 안 쌓음 */
+  function followCur(id: string): void {
+    if (!S.open || S.open === 'convo') return;
+    S.open = id;
+    writeUrl('replace');
+    paintDetail();
   }
   function closeDetail(): void {
     if (!S.open) return;
@@ -343,7 +307,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (next) replaceCard(next);
     paintCur(true);
     paintChrome();
-    if (S.open && S.open !== 'convo') { S.open = S.cur; paintDetail(); }
+    followCur(S.cur);
     const name = now ? JUDGE_NAME[now] : '대기';
     showToast(name + ' ' + (now === 'now' ? countOf('now') + '/' + m.nowCap() : countOf(now || 'pending')));
   }
@@ -353,19 +317,28 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const it = byId.get(last.id);
     if (!it) return;
     const events: JudgeEvent[] = planRestore(m.stateOf(it), last.before);
-    if (events.length) await m.sendJudge(last.id, events);
+    if (last.before.priority === 'now' && nowBlocked(m.stateOf(it), 'now', nowCount(), m.nowCap())) {
+      S.undo.push(last);
+      showToast('지금 ' + m.nowCap() + '/' + m.nowCap() + ' 가득 참', true);
+      return;
+    }
+    if (events.length) {
+      const r = await m.sendJudge(last.id, events);
+      if (r === 'denied' || r === 'collided') { S.undo.push(last); showToast(m.sendWord(r), true); return; }
+    }
     if (judgeOf(m.stateOf(it))) S.keep.add(last.id); else S.keep.delete(last.id);
     S.cur = last.id;
     toast = null;
     replaceCard(last.id);
     paintCur(true);
     paintChrome();
-    if (S.open && S.open !== 'convo') { S.open = last.id; paintDetail(); }
+    followCur(last.id);
   }
 
   /* ── 손 ── */
   function resetFilters(): void {
-    S.status = 'pending'; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; S.q = ''; S.cyc = 0; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
+    S.status = 'pending'; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; S.cyc = 0; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
+    setQuery('', true);
     if (S.dateSet) { S.dateSet = false; S.date = today; writeHashParts(urlParts(), 'replace'); }
     paintAll();
   }
@@ -392,9 +365,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const next = list[Math.max(0, Math.min(list.length - 1, at + dir))];
     if (!next) return;
     S.cur = next.id;
-    if (S.limit < list.indexOf(next) + 8 && list.length > S.limit) { S.limit += MORE_LIMIT; paintFeed(); }
+    if (S.limit < list.indexOf(next) + 8 && list.length > S.limit) growFeed();
     paintCur(true);
-    if (S.open && S.open !== 'convo') { S.open = S.cur; paintDetail(); }
+    followCur(S.cur);
     paintFbar();
   }
   async function tagToggle(axis: 'intent' | 'topic' | 'domain', value: string): Promise<void> {
@@ -409,7 +382,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     paintDetail(); replaceCard(it.id); paintCur(false); paintChrome();
   }
 
-  wrap.addEventListener('click', (e) => {
+  wrap.addEventListener('click', onClick);
+  function onClick(e: MouseEvent): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-open], a');
     if (S.pick && !(e.target as HTMLElement).closest('.bm-pop') && !(e.target as HTMLElement).closest('[data-act="dpick"]')) { S.pick = false; paintStrip(); }
     if (!t || t.tagName === 'A') return;
@@ -437,22 +411,27 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     else if (act === 'nextc') move(1);
     else if (act === 'sort') { S.sort = SORTS[(SORTS.indexOf(S.sort) + 1) % SORTS.length]; try { localStorage.setItem(SORT_KEY, S.sort); } catch { /* 저장 막힘 */ } paintRail(); paintFeed(); paintCur(false); }
     else if (act === 'reset') resetFilters();
-    else if (act === 'clearq') { S.q = ''; paintAll(); }
+    else if (act === 'clearq') { setQuery('', true); paintAll(); }
     else if (act === 'today') { S.range = null; S.src = ''; S.status = 'pending'; S.date = today; S.dateSet = false; S.cur = ''; writeUrl('replace'); paintAll(); }
     else if (act === 'undo') void undo();
-    else if (act === 'retry') { const d = S.open === 'convo' ? S.date : dayOf(byId.get(S.open) || { addedAt: '' }); dayCache.delete(d); void ensureDay(d, true); paintDetail(); }
+    else if (act === 'retry') { const d = S.open === 'convo' ? S.date : dayOf(byId.get(S.open) || { addedAt: '' }); store.forget(d); void ensureDay(d, true); paintDetail(); }
     else if (act === 'media') { const it = byId.get(S.open); if (it) m.openMedia(it, t); }
     else if (act === 'x-preview') void m.retryPreview(S.open);
+  }
+  /* 검색 칸은 다시 그리지 않음: 공백, 캐럿, 한글 조합이 그대로. 조합 중에는 끝날 때까지 기다림 */
+  let composing = false;
+  const runQuery = (raw: string): void => { setQuery(raw); paintFeed(); paintCur(false); paintChrome(); };
+  wrap.addEventListener('compositionstart', (e) => { if ((e.target as HTMLElement).id === 'bm-q') composing = true; });
+  wrap.addEventListener('compositionend', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.id !== 'bm-q') return;
+    composing = false;
+    runQuery(t.value);
   });
   wrap.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.id !== 'bm-q') return;
-    S.q = t.value.trim().toLowerCase();
-    S.limit = FIRST_LIMIT; S.keep.clear();
-    const pos = t.selectionStart || 0;
-    paintFeed(); paintCur(false); paintChrome();
-    const q = wrap.querySelector<HTMLInputElement>('#bm-q');
-    if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch { /* 지원 안 하는 입력 */ } }
+    if (t.id !== 'bm-q' || composing || (e as InputEvent).isComposing) return;
+    runQuery(t.value);
   });
   wrap.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
@@ -486,7 +465,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       if (best && best.dataset.id !== S.cur) { S.cur = best.dataset.id || ''; paintCur(false); }
     }
     if (scrollEl.scrollTop + scrollEl.clientHeight > scrollEl.scrollHeight - 300 && list.length > S.limit) {
-      const top = scrollEl.scrollTop; S.limit += MORE_LIMIT; paintFeed(); scrollEl.scrollTop = top; paintCur(false);
+      growFeed();
     }
     paintFbar();
   });
@@ -508,5 +487,5 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   });
 
   applyUrl(true);
-  void ensureDay(dayOfView());
+  void ensureDay(S.date);
 }

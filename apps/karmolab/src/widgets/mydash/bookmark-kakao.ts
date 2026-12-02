@@ -12,6 +12,7 @@
  */
 import { esc } from './kit';
 import type { DashRepoRead } from './kit';
+import { validDay } from './bookmark-judge';
 
 export type Occurrence = { room: string; at: string; order: number; bot: boolean };
 export type KakaoLink = { url: string; label: string; title?: string; rooms: string[]; dates?: string[]; bot?: boolean; occurrences?: Occurrence[] };
@@ -33,7 +34,7 @@ export const KAKAO_DIR = 'data/kakao-daily';
 const CONTENT_PATH = /^data\/kakao-daily-content\/\d{4}-\d{2}-\d{2}\/\d+\.json$/;
 
 export function validDate(s: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+  return validDay(s);
 }
 
 const KST = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -118,7 +119,7 @@ export function runLines(day: Day): Array<{ label: string; ok: boolean; count: n
 }
 
 /** 그날 링크 하나가 나온 방과 시각 (정규화한 주소로 맞춤) */
-export type Seen = { room: string; at: string; time: string; bot: boolean };
+export type Seen = { room: string; at: string; time: string; bot: boolean; order: number };
 export function seenMap(day: Day | null): Map<string, Seen> {
   const out = new Map<string, Seen>();
   for (const r of day?.daily?.runs || []) {
@@ -127,7 +128,7 @@ export function seenMap(day: Day | null): Map<string, Seen> {
       const key = normUrl(l.url);
       if (out.has(key)) continue;
       const at = o?.at || l.dates?.[0] || '';
-      out.set(key, { room: o?.room || l.rooms[0] || '', at, time: hhmm(at), bot: !!(o ? o.bot : l.bot) });
+      out.set(key, { room: o?.room || l.rooms[0] || '', at, time: hhmm(at), bot: !!(o ? o.bot : l.bot), order: o ? o.order : -1 });
     }
   }
   return out;
@@ -136,16 +137,26 @@ export function seenMap(day: Day | null): Map<string, Seen> {
 /** 대화 패널의 펼친 주제 열쇠 (`방번호.주제번호`) */
 export type ConvoView = { open: Set<string>; focus?: { key: string; msg: string } | null };
 
-/** 링크 시각 (HH:MM) 이 맞는 메시지의 주제 (링크 상세가 그 링크가 나온 줄을 강조하는 근거) */
-export function focusFor(day: Day, seen: Seen | undefined): { key: string; msg: string } | null {
-  if (!seen || !seen.time) return null;
+/**
+ * 링크가 나온 줄이 든 주제. 찾는 차례: 발생 기록의 order (같은 분이어도 정확), 메시지 본문의 주소, 마지막으로 같은 분
+ * 링크 상세가 이 줄을 강조하는 근거
+ */
+export function focusFor(day: Day, seen: Seen | undefined, url = ''): { key: string; msg: string } | null {
+  if (!seen) return null;
+  const needle = url ? normUrl(url).split('?')[0].toLowerCase() : '';
   for (let ri = 0; ri < day.rooms.length; ri++) {
     const room = day.rooms[ri];
     if (seen.room && room.room !== seen.room) continue;
-    const hit = room.messages.find((m) => hhmm(m.at) === seen.time);
-    if (!hit) continue;
-    const ti = room.summary.topics.findIndex((t) => t.messageIds.indexOf(hit.id) >= 0);
-    if (ti >= 0) return { key: ri + '.' + ti, msg: hit.id };
+    const msgs = room.messages;
+    const cands = [
+      ...(seen.order >= 0 ? msgs.filter((m) => m.order === seen.order && (!seen.time || hhmm(m.at) === seen.time)) : []),
+      ...(needle ? msgs.filter((m) => m.text.toLowerCase().indexOf(needle) >= 0) : []),
+      ...(seen.time ? msgs.filter((m) => hhmm(m.at) === seen.time) : []),
+    ];
+    for (const hit of cands) {
+      const ti = room.summary.topics.findIndex((t) => t.messageIds.indexOf(hit.id) >= 0);
+      if (ti >= 0) return { key: ri + '.' + ti, msg: hit.id };
+    }
   }
   return null;
 }
@@ -197,4 +208,39 @@ export function convoHtml(day: Day | null, date: string, view: ConvoView, opts: 
     h += '</div>';
   });
   return h + runsHtml(day);
+}
+
+/** 날짜별 보고서 저장고: 읽은 날을 들고 있고 (실패도 기억), 같은 날을 겹쳐 읽지 않음 */
+export function createDayStore(repo: DashRepoRead) {
+  const cache = new Map<string, Day | 'fail'>();
+  const busy = new Set<string>();
+  const seenCache = new Map<string, Map<string, Seen>>();
+  let index: DayIndex | null = null;
+  return {
+    /** 읽은 결과 (없으면 undefined, 실패는 'fail') */
+    get: (d: string): Day | 'fail' | undefined => cache.get(d),
+    known: (d: string): Day | null => { const v = cache.get(d); return v && v !== 'fail' ? v : null; },
+    forget: (d: string): void => { cache.delete(d); seenCache.delete(d); },
+    reportDays: (): string[] => (index ? index.days.map((x) => x.date).filter(validDay) : []),
+    /** 그 날 링크의 방과 시각 (그 날을 읽은 뒤에만) */
+    seen(d: string, url: string): Seen | undefined {
+      const day = this.known(d);
+      if (!day) return undefined;
+      let map = seenCache.get(d);
+      if (!map) { map = seenMap(day); seenCache.set(d, map); }
+      return map.get(normUrl(url));
+    },
+    /** 읽음. 새로 읽었으면 true (이미 있거나 읽는 중이면 false) */
+    async ensure(d: string, force = false): Promise<boolean> {
+      if (!validDay(d) || busy.has(d) || (!force && cache.has(d))) return false;
+      busy.add(d);
+      try {
+        if (!index && !cache.size) index = await loadIndex(repo).catch(() => null);
+        cache.set(d, await loadDay(repo, d));
+        seenCache.delete(d);
+      } catch { cache.set(d, 'fail'); }
+      busy.delete(d);
+      return true;
+    },
+  };
 }
