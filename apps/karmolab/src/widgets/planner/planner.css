@@ -57,7 +57,7 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-event-short .fc-ev
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timeGridDay-view .fc-v-event .fc-event-title { font-size: var(--font-size-xs); }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timeGridDay-view .fc-v-event .fc-event-time { font-size: var(--font-size-2xs); }
 /* 시각 눈금과 종일 칸 이름 */
-html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-axis-cushion { font: 12px var(--font-display); color: var(--text-secondary); }
+html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-axis-cushion { font: 500 12px var(--font-display); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-slot-minor { border-top-style: dotted; }
 
 /* ── 목록 보기 ───────────────────────────────────────────── */

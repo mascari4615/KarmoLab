@@ -30,7 +30,7 @@ html[data-theme="light"] .myd-main:has(.cr) { --cr-veil: rgba(20, 30, 48, .4); -
   --cr-shadow: rgba(0, 0, 0, .35);
   --cr-glow: rgba(0, 0, 0, .5);
   --cr-warn: #c0392b;
-  --cr-num: var(--font-display, 'Oswald', sans-serif);
+  --cr-num: var(--font-sans, Pretendard, system-ui, sans-serif);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: clamp(240px, 17vw, 330px) minmax(0, 1fr);
@@ -55,12 +55,12 @@ html[data-theme="light"] .cr { --cr-dark: rgba(24, 32, 46, .8); }
 .cr .cr-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .cr .cr-tabs button { padding: 10px 18px; min-height: 44px; background: var(--cr-dark); color: var(--cr-text2); font-size: var(--font-size-sm); font-weight: 700; }
 .cr .cr-tabs button[aria-selected="true"] { background: var(--cr-paper); color: var(--cr-ink); box-shadow: inset 0 -4px 0 var(--cr-acc); }
-.cr .cr-tabs span { font: 500 15px var(--cr-num); margin-left: 6px; opacity: .7; }
+.cr .cr-tabs span { font: 600 15px var(--cr-num); font-variant-numeric: tabular-nums; margin-left: 6px; opacity: .7; }
 
 .cr .cr-dday { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-width: clamp(220px, 15vw, 300px); padding: 14px 26px 14px 34px; background: linear-gradient(180deg, var(--cr-paper), var(--cr-paper2)); color: var(--cr-ink); }
 .cr .cr-dday::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--cr-acc); }
 .cr .cr-dday small { font-size: var(--font-size-xs); font-weight: 700; color: var(--cr-ink2); }
-.cr .cr-dday b { font: 700 clamp(48px, min(5vw, 9vh), 96px) var(--cr-num); line-height: .95; letter-spacing: -.02em; }
+.cr .cr-dday b { font: 800 clamp(48px, min(5vw, 9vh), 96px) var(--cr-num); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.02em; }
 .cr .cr-dday span { font-size: var(--myd-meta); color: var(--cr-ink2); }
 
 .cr .cr-prog { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: clamp(260px, 19vw, 360px); padding: 14px 22px; background: var(--cr-dark); }
@@ -90,7 +90,7 @@ html[data-theme="light"] .cr { --cr-dark: rgba(24, 32, 46, .8); }
 .cr .cr-paused { opacity: .62; }
 .cr .cr-combo { margin-top: auto; padding: 14px 16px; background: var(--cr-dark); }
 .cr .cr-combo small { display: block; font-size: var(--font-size-xs); color: var(--cr-text2); }
-.cr .cr-combo b { display: block; margin-top: 4px; font: 600 20px var(--cr-num); letter-spacing: .02em; }
+.cr .cr-combo b { display: block; margin-top: 4px; font: 700 20px/1.3 var(--cr-num); font-variant-numeric: tabular-nums; }
 .cr .cr-combo button { width: 100%; min-height: 44px; margin-top: 10px; padding: 10px; background: var(--cr-blue); color: var(--cr-on-blue); font-size: var(--myd-body); font-weight: 700; text-align: center; }
 
 /* 본문 */

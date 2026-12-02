@@ -39,6 +39,19 @@ if (!fs.existsSync(cssPath)) {
   }
 }
 
+// Dash 글꼴 Pretendard (2026-12-02). 공식 woff2 조각 무수정 탑재 (OFL, 수정본은 이름 사용 불가)
+// 대상: css/pretendard.css 의 조각 파일 존재, 라이선스 전문 동봉 여부
+const pdCss = path.join(root, 'css/pretendard.css');
+if (fs.existsSync(pdCss)) {
+  const urls = [...fs.readFileSync(pdCss, 'utf8').matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]);
+  if (!urls.length) bad.push('css/pretendard.css 에 글꼴 파일이 한 개도 안 적혀 있다');
+  for (const u of urls) {
+    const f = path.join(root, u.replace('/apps/karmolab/', ''));
+    if (!fs.existsSync(f) || fs.statSync(f).size < 1000) bad.push(`pretendard.css 가 가리키는 파일이 없거나 비었다. ${u}`);
+  }
+  if (!fs.existsSync(path.join(root, 'fonts/pretendard-OFL.txt'))) bad.push('fonts/pretendard-OFL.txt 가 없다 (OFL 은 라이선스 동봉이 조건)');
+}
+
 // 되돌아감 방지. 셸과 도구 페이지 생성기가 다시 남의 글꼴 서버를 부르면 잡는다.
 for (const rel of ['index.html', 'scripts/gen-tool-pages.mjs']) {
   const p = path.join(root, rel);

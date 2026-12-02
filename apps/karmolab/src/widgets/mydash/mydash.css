@@ -261,16 +261,16 @@ html[data-sidebar="rail"] .myd-head [data-logout="1"] {
   --mydh-font-ko: var(--font-sans);
   --mydh-font-en: var(--font-display);
   --mydh-fs-clock: calc(84 * var(--u));
-  --mydh-fs-day: max(11px, calc(15 * var(--u)));
-  --mydh-fs-name: max(12px, calc(19 * var(--u)));
-  --mydh-fs-small: max(11px, calc(12 * var(--u)));
+  --mydh-fs-day: max(12px, calc(15 * var(--u)));
+  --mydh-fs-name: max(14px, calc(19 * var(--u)));
+  --mydh-fs-small: max(12px, calc(12 * var(--u)));
   --mydh-fs-n: max(11px, calc(17 * var(--u)));
   --mydh-fs-n-blue: calc(28 * var(--u));
   --mydh-fs-big-name: calc(34 * var(--u));
   --mydh-fs-big-sub: max(11px, calc(14 * var(--u)));
   --mydh-fs-big-n: calc(118 * var(--u));
-  --mydh-fs-today-h: max(13px, calc(18 * var(--u)));
-  --mydh-fs-today: max(12px, calc(16 * var(--u)));
+  --mydh-fs-today-h: max(14px, calc(18 * var(--u)));
+  --mydh-fs-today: max(14px, calc(16 * var(--u)));
   --mydh-fs-plate: calc(34 * var(--u));
   --mydh-fs-plate-sub: max(11px, calc(15 * var(--u)));
   --mydh-fs-bad: 11px;
@@ -498,8 +498,9 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
 .mydh-clock {
   font-family: var(--mydh-font-en);
   font-size: var(--mydh-fs-clock);
-  font-weight: 600;
-  line-height: 0.9;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   text-shadow: 0 calc(4 * var(--u)) calc(18 * var(--u)) var(--mydh-drop);
 }
 .mydh-day {
@@ -573,7 +574,8 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   font-style: normal;
   font-family: var(--mydh-font-en);
   font-size: var(--mydh-fs-n);
-  font-weight: 500;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--mydh-text2);
 }
 /* 주 메뉴 흰 판 셋 (커리어, 플래너, 목표) */
@@ -622,8 +624,10 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   top: auto;
   margin-top: auto;
   font-size: var(--mydh-fs-big-n);
-  font-weight: 700;
-  line-height: 0.95;
+  white-space: nowrap;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   letter-spacing: -0.02em;
   color: var(--mydh-ink);
 }
@@ -652,7 +656,8 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
   .mydh-plate { align-self: flex-start; order: 3; }
 }
 @media (max-width: 599px) {
-  .mydh { --u: 0.72px; padding: 14px; }
+  /* 폰 폭 (칸 안쪽 약 150px). D-12 가 두 줄로 꺾이고 61.4% 가 아이콘에 걸리던 것을 크기로 막는다 (2026-12-02 글꼴 교체 때 측정) */
+  .mydh { --u: 0.72px; padding: 14px; --mydh-fs-big-n: calc(76 * var(--u)); --mydh-fs-n-blue: calc(22 * var(--u)); }
   .mydh-yawn { right: -150px; height: 620px; }
   .mydh-yawn--half { height: 480px; }
 }

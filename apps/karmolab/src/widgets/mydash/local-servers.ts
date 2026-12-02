@@ -111,7 +111,7 @@ function ensureStyle(): void {
     '.ls-name{border:0;background:none;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-align:left;',
     'min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     'b.ls-name{cursor:default}',
-    '.ls-port{font:14px var(--font-display);color:var(--text-tertiary);font-variant-numeric:tabular-nums;min-width:40px}',
+    '.ls-port{font:500 14px var(--font-display);color:var(--text-tertiary);font-variant-numeric:tabular-nums;min-width:40px}',
     '.ls-ov .ls-name{flex:1 1 auto}.ls-ov .ls-port{text-align:right}.ls-ov .btn{min-width:56px}',
     '.ls-sel{min-height:30px;border:1px solid var(--border);background:var(--dash-paper);color:var(--text-secondary);',
     'font:12.5px var(--font-mono);padding:0 6px;max-width:170px}',

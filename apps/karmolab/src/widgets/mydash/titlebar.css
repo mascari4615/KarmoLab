@@ -31,10 +31,10 @@ html[data-kdbar] {
 .kdbar-mid { display: flex; align-items: center; gap: 8px; padding: 0 16px; pointer-events: auto; }
 .kdbar-logo { width: 14px; height: 14px; background: center / contain no-repeat; }
 .kdbar-name {
-  font-family: 'KarmoDisplay', 'Oswald', 'Bahnschrift', 'Arial Narrow', sans-serif;
+  font-family: var(--font-sans, Pretendard, system-ui, sans-serif);
   font-size: var(--font-size-2xs);
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.06em;
 }
 
 .kdbar button {
