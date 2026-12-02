@@ -1,0 +1,58 @@
+/*
+ * PC 앱 창 막대 (titlebar.ts). 앱이 OS 막대를 끈 판에서만 주입되는 CSS
+ * 모양은 뼈대. 시안 판정 뒤 이 파일만 교체 (동작은 titlebar.ts)
+ * 색은 dash/index.html 의 --d-* 토큰만 사용 (밝은 판과 어두운 판 공통)
+ */
+html[data-kdbar] {
+  --kdbar-h: 36px;
+  box-sizing: border-box;
+  padding-top: var(--kdbar-h);
+}
+
+.kdbar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--kdbar-h);
+  z-index: 2147483000;
+  display: flex;
+  align-items: stretch;
+  background: color-mix(in srgb, var(--d-bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--d-line);
+  color: var(--d-ink);
+  font: 13px/1 Dotum, '돋움', 'Malgun Gothic', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kdbar button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.kdbar button:focus-visible { outline: 2px solid var(--d-acc); outline-offset: -2px; }
+
+.kdbar-brand { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 700; letter-spacing: 0.04em; }
+.kdbar-logo { width: 16px; height: 16px; background: center / contain no-repeat; }
+
+.kdbar-menu { display: flex; align-items: stretch; }
+.kdbar-menu button { padding: 0 12px; color: var(--d-ink2); }
+.kdbar-menu button:hover { background: var(--d-line); color: var(--d-ink); }
+
+.kdbar-drag { flex: 1; min-width: 40px; }
+
+.kdbar-ctl { display: flex; align-items: stretch; }
+.kdbar-ctl button {
+  width: 46px;
+  font: 10px/1 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif;
+  color: var(--d-ink2);
+}
+.kdbar-ctl button:hover { background: var(--d-line); color: var(--d-ink); }
+.kdbar-ctl button[data-act='hide']:hover { background: #c42b1c; color: #fff; }
+
+@media (max-width: 520px) {
+  .kdbar-menu button:not(:first-child) { display: none; }
+}
