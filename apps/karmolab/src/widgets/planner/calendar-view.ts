@@ -205,14 +205,22 @@ export function buildCalendarView(
         },
         height: '100%',
         /* 숫자는 숫자만 (Google 캘린더처럼). ko 기본은 "24일", "오전 10:00", "9. 24. (목)" 이라 칸이 좁으면 줄이 넘침 */
-        dayCellContent: (arg) => (arg.view.type.startsWith('dayGrid') ? String(arg.date.getDate()) : { html: '' }),
-        dayHeaderContent: (arg) =>
-            arg.view.type.startsWith('timeGrid')
-                ? { html: `<span class="pl-dh-dow">${esc(arg.date.toLocaleDateString('ko-KR', { weekday: 'short' }))}</span> <span class="pl-dh-num">${arg.date.getDate()}</span>` }
-                : arg.view.type.startsWith('list')
-                    /* 목록 머리는 날짜가 있어야 어느 날인지 안다. 요일만 나오던 것 (2026-12-02 사용자 "가독성") */
-                    ? arg.date.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
-                    : arg.date.toLocaleDateString('ko-KR', { weekday: 'short' }),
+        dayCellContent: (arg) =>
+            arg.view.type.startsWith('dayGrid')
+                /* 숫자는 span 으로 감싸 오늘만 동그라미를 치고, 오늘 칸에는 "오늘" 라벨을 붙임 */
+                ? { html: `<span class="pl-dn">${arg.date.getDate()}</span>${arg.isToday ? `<span class="pl-today-tag">${esc(t('planner.t81'))}</span>` : ''}` }
+                : { html: '' },
+        dayHeaderContent: (arg) => {
+            const today = arg.isToday ? `<span class="pl-today-tag">${esc(t('planner.t81'))}</span>` : '';
+            if (arg.view.type.startsWith('timeGrid')) {
+                return { html: `<span class="pl-dh-dow">${esc(arg.date.toLocaleDateString('ko-KR', { weekday: 'short' }))}</span> <span class="pl-dh-num">${arg.date.getDate()}</span>${today}` };
+            }
+            /* 목록 머리는 날짜가 있어야 어느 날인지 안다. 요일만 나오던 것 (2026-12-02 사용자 "가독성") */
+            if (arg.view.type.startsWith('list')) {
+                return { html: `${esc(arg.date.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' }))}${today}` };
+            }
+            return arg.date.toLocaleDateString('ko-KR', { weekday: 'short' });
+        },
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
         /* 주 보기는 칸이 좁아 "09:00 - 09:30" 이 제목을 밀어냄. 시작 시각만, 끝은 칸 높이와 풍선에서 */
         views: { timeGridWeek: { displayEventEnd: false } },
