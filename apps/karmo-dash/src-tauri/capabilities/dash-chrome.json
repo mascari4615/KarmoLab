@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dash-chrome",
+  "description": "Dash 화면의 창 막대. 끌기, 최소화, 최대화, 숨기기, 앱 메뉴 동작 셋만. core:default 는 쓰지 않는다",
+  "windows": ["main"],
+  "remote": { "urls": ["https://dash.mascari4615.com/*"] },
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-hide",
+    "allow-chrome-action"
+  ]
+}

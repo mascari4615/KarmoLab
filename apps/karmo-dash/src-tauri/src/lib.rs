@@ -62,8 +62,27 @@ fn connect(app: AppHandle) {
     });
 }
 
+/// Dash 화면의 막대가 부르는 앱 메뉴 동작. 허용 동사 셋, 호출 화면의 출처가 Dash 일 때만
+#[tauri::command]
+fn chrome_action(app: AppHandle, webview: tauri::Webview, action: String) -> Result<(), String> {
+    let url = webview.url().map_err(|e| e.to_string())?;
+    if url.origin().ascii_serialization() != handoff::ORIGIN {
+        return Err("앱 화면 출처 오류".into());
+    }
+    match action.as_str() {
+        "connect" => connect(app),
+        "browser" => {
+            let _ = open::that(format!("{}/#planner", handoff::ORIGIN));
+        }
+        "quit" => app.exit(0),
+        _ => return Err("허용되지 않은 동작".into()),
+    }
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![chrome_action])
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|arg| arg == "--quit") {
                 app.exit(0);
@@ -85,7 +104,6 @@ pub fn run() {
             let browser = MenuItem::with_id(app, "browser", "브라우저로 열기", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "끝내기", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &connect_item, &reload, &browser, &quit])?;
-            app.set_menu(menu.clone())?;
             app.on_menu_event(|app, event| match event.id.as_ref() {
                 "open" => show(app),
                 "connect" => connect(app.clone()),
@@ -106,7 +124,9 @@ pub fn run() {
                 WebviewUrl::External(format!("{}/#planner", handoff::ORIGIN).parse()?),
             )
             .title("KarmoDash")
-            .initialization_script("window.KarmoDashDesktop = true;")
+            .initialization_script("window.KarmoDashDesktop = true; window.KarmoDashChrome = 1;")
+            .decorations(false)
+            .shadow(true)
             .inner_size(1280.0, 840.0)
             .min_inner_size(380.0, 600.0)
             .on_navigation(|url| {
