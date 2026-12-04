@@ -5,8 +5,17 @@ function flowProject(value) {
   return typeof value === 'string' && /^https:\/\/flow\.google\.com\/project\/[A-Za-z0-9_-]{8,96}$/.test(value);
 }
 
-function flowDownloadMatches(item, assetUrl, page, allowWorkerBlob) {
+function flowDownloadMatches(item, assetUrl, page, allowWorkerBlob, music = false, since = 0) {
   if (!item || item.byExtensionId) return false;
+  // Flow Music has no media URL to compare. Accept an mp3 that started after the
+  // final menu click and came from the session page or the Flow Music origin.
+  // The server still requires the exact session URL, a completed file, and the
+  // byte count in Edge history.
+  if (music) {
+    const origin = /^(?:blob:)?https:\/\/(?:www\.)?flowmusic\.app(?:\/|$)/;
+    return Date.parse(item.startTime || '') >= since && /\.mp3$/i.test(item.filename || '') &&
+      (item.referrer === page || origin.test(item.referrer || '') || origin.test(item.url || ''));
+  }
   if (item.url === assetUrl || item.finalUrl === assetUrl || item.referrer === page) return true;
   // Flow's worker download has only the origin as referrer. The server still
   // requires the exact project, completed file, and byte count in Edge history.
@@ -64,12 +73,15 @@ function flowMediaPage(action, kind, prompt, previous = []) {
     if (!find(/^(?:동영상|Video)$/i,radios()).length) return {ok:true};
     return click(find(/^(?:설정 트리거|Generation settings|Settings trigger)$/i));
   }
+  const trackTitle = e => (e.getAttribute('aria-label') || '').slice('More options for '.length).trim();
   const media = () => flow
     ? [...document.querySelectorAll('flow-video-tile')].map(element => ({
         element, href: element.querySelector('img')?.src || '',
       })).filter(row=>row.href)
-    : [...document.querySelectorAll('audio')].map(element => ({
-        element, href:element.currentSrc || element.getAttribute('src') || element.querySelector('source[src]')?.src || '',
+    // Flow Music renders no <audio> element. A track shows up as a
+    // "More options for <title>" button, so the title is the track identity.
+    : [...document.querySelectorAll('button[aria-label^="More options for "]')].map(element => ({
+        element, href:trackTitle(element),
       })).filter(row=>row.href);
   if (action === 'snapshot') return {ok:true,existing:[...new Set(media().map(r=>r.href))]};
   if (action === 'fill') {
@@ -97,22 +109,28 @@ function flowMediaPage(action, kind, prompt, previous = []) {
       overflow.click();
       return {ok:true,mediaUrl,menu:true};
     }
-    let item=unique[0].element;
-    for (let i=0;item&&i<8;i++,item=item.parentElement) {
-      const scope=buttons().filter(e=>item.contains(e));
-      const download=find(/^(?:다운로드|Download|Download track|트랙 다운로드)$/i,scope);
-      if (download.length===1){
-        download[0].click();
-        return {ok:true,mediaUrl};
-      }
-      const options=find(/^(?:더보기|옵션 더보기|More options|More actions|Track options)$/i,scope);
-      if (options.length===1){
-        options[0].click();
-        return {ok:true,mediaUrl,menu:true};
-      }
-    }
     return {};
   }
+  if (!flow && action === 'track') {
+    // The title shows up while the song is still being made. It counts as done
+    // only once a duration (m:ss) follows the title in the player.
+    const fresh=[...new Set(media().map(r=>r.href).filter(t=>!previous.includes(t)))];
+    if (fresh.length !== 1) return {};
+    const title=fresh[0];
+    const escaped=title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    if (!new RegExp(escaped+'[\\s\\S]{0,30}?\\b\\d{1,2}:\\d{2}\\b').test(document.body.innerText)) return {};
+    return {ok:true,mediaUrl:title};
+  }
+  if (!flow && action === 'trackMenu') {
+    return click(buttons().filter(e=>(e.getAttribute('aria-label') || '').startsWith('More options for ') && trackTitle(e)===previous[0]).slice(0,1));
+  }
+  const menuItems = () => buttons().filter(e=>/^menuitem/.test(e.getAttribute('role') || ''));
+  if (!flow && action === 'musicDownload') {
+    const items=menuItems().filter(e=>labels(e).some(s=>/^Download/i.test(s)));
+    const mp3=items.filter(e=>labels(e).some(s=>/MP3/i.test(s)));
+    return click(items.length === 1 ? items : mp3);
+  }
+  if (!flow && action === 'musicMp3') return click(menuItems().filter(e=>labels(e).some(s=>/^(?:MP3|Download MP3|MP3 audio)$/i.test(s))));
   if (action === 'download') return click(find(/^(?:다운로드|Download|Download track|MP3|동영상 다운로드)$/i));
   if (action === 'original') return click(find(/^(?:(?:360p|720p|1080p|4K)\s+)?(?:원본 크기|Original size|Original)$/i));
   return {error:'지원하지 않는 Flow 작업'};
@@ -176,12 +194,25 @@ async function runFlowMedia(msg) {
     await wait('fill',18000);
     submitted=true;
     await wait('send',9000);
-    if (!flow) {
-      downloadUntil = Number.POSITIVE_INFINITY;
+    let asset;
+    if (flow) {
+      asset=await wait('asset',330000,existing);
+      if (asset.menu) await wait('download',9000);
+    } else {
+      // Wait for a new, finished track, make sure it is stable, then open its menu.
+      const first=await wait('track',330000,existing);
+      await sleep(3000);
+      const again=await wait('track',15000,existing);
+      if (again.mediaUrl !== first.mediaUrl) throw new Error('Flow Music 곡이 안정되지 않음');
+      asset=await wait('trackMenu',9000,[first.mediaUrl]);
+      // Only downloads that start after this click are candidates.
+      downloadStarted = Date.now();
+      downloadUntil = downloadStarted + 40000;
       chrome.downloads.onCreated.addListener(onCreated);
+      await wait('musicDownload',9000);
+      // A format submenu may follow. When the download starts directly, none appears.
+      if (!downloads.size) await wait('musicMp3',3000).catch(()=>{});
     }
-    const asset=await wait('asset',330000,existing);
-    if (asset.menu) await wait('download',9000);
     if (flow) {
       downloadStarted = Date.now();
       downloadUntil = downloadStarted + 22000;
@@ -196,7 +227,7 @@ async function runFlowMedia(msg) {
       for(const id of downloads){
         const [item]=await chrome.downloads.search({id});
         const allowWorkerBlob = flow && downloads.size === 1 && Date.now() - downloadStarted >= 8000;
-        if (flowDownloadMatches(item, asset.mediaUrl, page, allowWorkerBlob) && suffix.test(item.filename || '')) eligible.push(item);
+        if (flowDownloadMatches(item, asset.mediaUrl, page, allowWorkerBlob, !flow, downloadStarted - 1000) && suffix.test(item.filename || '')) eligible.push(item);
       }
       if(eligible.length>1) throw new Error('Flow 다운로드 결과를 하나로 대조할 수 없음');
       if(eligible[0]?.state==='interrupted') throw new Error('Flow 다운로드 중단');
