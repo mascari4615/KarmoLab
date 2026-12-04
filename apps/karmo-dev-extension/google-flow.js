@@ -73,16 +73,17 @@ function flowMediaPage(action, kind, prompt, previous = []) {
     if (!find(/^(?:동영상|Video)$/i,radios()).length) return {ok:true};
     return click(find(/^(?:설정 트리거|Generation settings|Settings trigger)$/i));
   }
-  const trackTitle = e => (e.getAttribute('aria-label') || '').slice('More options for '.length).trim();
+  // Flow Music renders no <audio> element. A track made in this session is a card
+  // (role=button, "Open details for <title>") in the chat. The player bar at the
+  // bottom keeps showing an older track, so its "More options" button is ignored.
+  const trackCards = () => [...document.querySelectorAll('[role=button][aria-label^="Open details for "]')];
+  const cardTitle = e => (e.getAttribute('aria-label') || '').slice('Open details for '.length).trim();
+  const cardMenu = card => [...card.querySelectorAll('button[aria-label^="More options for "]')].filter(visible)[0];
   const media = () => flow
     ? [...document.querySelectorAll('flow-video-tile')].map(element => ({
         element, href: element.querySelector('img')?.src || '',
       })).filter(row=>row.href)
-    // Flow Music renders no <audio> element. A track shows up as a
-    // "More options for <title>" button, so the title is the track identity.
-    : [...document.querySelectorAll('button[aria-label^="More options for "]')].map(element => ({
-        element, href:trackTitle(element),
-      })).filter(row=>row.href);
+    : trackCards().map(element => ({ element, href:cardTitle(element) })).filter(row=>row.href);
   if (action === 'snapshot') return {ok:true,existing:[...new Set(media().map(r=>r.href))]};
   if (action === 'fill') {
     const selectors = flow
@@ -112,17 +113,20 @@ function flowMediaPage(action, kind, prompt, previous = []) {
     return {};
   }
   if (!flow && action === 'track') {
-    // The title shows up while the song is still being made. It counts as done
-    // only once a duration (m:ss) follows the title in the player.
-    const fresh=[...new Set(media().map(r=>r.href).filter(t=>!previous.includes(t)))];
+    // A new card is done once its menu button is usable and its cover image loaded.
+    const fresh=[...new Map(media().filter(r=>!previous.includes(r.href)).map(r=>[r.href,r])).values()];
     if (fresh.length !== 1) return {};
-    const title=fresh[0];
-    const escaped=title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    if (!new RegExp(escaped+'[\\s\\S]{0,30}?\\b\\d{1,2}:\\d{2}\\b').test(document.body.innerText)) return {};
-    return {ok:true,mediaUrl:title};
+    const card=fresh[0].element;
+    const cover=card.querySelector('img');
+    if (!cardMenu(card) || !cover || !cover.complete || !cover.naturalWidth) return {};
+    return {ok:true,mediaUrl:fresh[0].href};
   }
   if (!flow && action === 'trackMenu') {
-    return click(buttons().filter(e=>(e.getAttribute('aria-label') || '').startsWith('More options for ') && trackTitle(e)===previous[0]).slice(0,1));
+    const card=trackCards().filter(c=>cardTitle(c)===previous[0])[0];
+    const menu=card && cardMenu(card);
+    if (!menu) return {};
+    menu.click();
+    return {ok:true};
   }
   const menuItems = () => buttons().filter(e=>/^menuitem/.test(e.getAttribute('role') || ''));
   if (!flow && action === 'musicDownload') {
