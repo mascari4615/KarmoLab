@@ -125,8 +125,16 @@ function flowMediaPage(action, kind, prompt, previous = []) {
     const card=trackCards().filter(c=>cardTitle(c)===previous[0])[0];
     const menu=card && cardMenu(card);
     if (!menu) return {};
-    menu.click();
+    // Flow Music's menus are Radix dropdowns: they open on pointerdown, not on a
+    // synthetic click. Left to the caller to confirm with 'menuOpen'.
+    menu.focus();
+    menu.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0,ctrlKey:false,pointerType:'mouse'}));
     return {ok:true};
+  }
+  if (!flow && action === 'menuOpen') return document.querySelector('[role=menu]') ? {ok:true} : {};
+  if (!flow && action === 'menuInfo') {
+    return {ok:true,menus:document.querySelectorAll('[role=menu]').length,
+      items:[...document.querySelectorAll('[role^=menuitem]')].map(e=>(e.innerText || '').replace(/\s+/g,' ').trim().slice(0,60))};
   }
   const menuItems = () => buttons().filter(e=>/^menuitem/.test(e.getAttribute('role') || ''));
   if (!flow && action === 'musicDownload') {
@@ -208,14 +216,29 @@ async function runFlowMedia(msg) {
       await sleep(3000);
       const again=await wait('track',15000,existing);
       if (again.mediaUrl !== first.mediaUrl) throw new Error('Flow Music 곡이 안정되지 않음');
-      asset=await wait('trackMenu',9000,[first.mediaUrl]);
+      asset={mediaUrl:first.mediaUrl};
+      // Open the menu and confirm it opened. Re-fire only while it is closed.
+      let opened=false;
+      for (let attempt=0; attempt<3 && !opened; attempt++) {
+        await wait('trackMenu',9000,[first.mediaUrl]);
+        opened=await wait('menuOpen',2500).then(()=>true,()=>false);
+      }
+      const menuText=async()=>JSON.stringify((await run('menuInfo').catch(()=>({}))).items || []);
+      if (!opened) throw new Error('Flow Music 곡 메뉴가 열리지 않음');
       // Only downloads that start after this click are candidates.
       downloadStarted = Date.now();
       downloadUntil = downloadStarted + 40000;
       chrome.downloads.onCreated.addListener(onCreated);
-      await wait('musicDownload',9000);
+      try { await wait('musicDownload',9000); }
+      catch (error) { throw new Error(error.message + ' 메뉴 항목: ' + await menuText()); }
       // A format submenu may follow. When the download starts directly, none appears.
-      if (!downloads.size) await wait('musicMp3',3000).catch(()=>{});
+      if (!downloads.size) {
+        try { await wait('musicMp3',4000); }
+        catch {
+          await sleep(2000);
+          if (!downloads.size) throw new Error('Flow Music 다운로드가 시작되지 않음. 메뉴 항목: ' + await menuText());
+        }
+      }
     }
     if (flow) {
       downloadStarted = Date.now();
