@@ -113,13 +113,20 @@ function flowMediaPage(action, kind, prompt, previous = []) {
     return {};
   }
   if (!flow && action === 'track') {
-    // A new card is done once its menu button is usable and its cover image loaded.
+    // A new card is done once its Play and menu buttons are usable. The cover image
+    // is lazy loaded and may never load in a background window, so it is not used.
     const fresh=[...new Map(media().filter(r=>!previous.includes(r.href)).map(r=>[r.href,r])).values()];
     if (fresh.length !== 1) return {};
     const card=fresh[0].element;
-    const cover=card.querySelector('img');
-    if (!cardMenu(card) || !cover || !cover.complete || !cover.naturalWidth) return {};
+    const play=[...card.querySelectorAll('button[aria-label^="Play "]')].filter(visible)[0];
+    if (!cardMenu(card) || !play) return {};
     return {ok:true,mediaUrl:fresh[0].href};
+  }
+  if (!flow && action === 'trackInfo') {
+    return {ok:true,cards:trackCards().map(c=>({
+      title:cardTitle(c).slice(0,40), fresh:!previous.includes(cardTitle(c)),
+      menu:!!cardMenu(c), play:!![...c.querySelectorAll('button[aria-label^="Play "]')].filter(visible)[0],
+    }))};
   }
   if (!flow && action === 'trackMenu') {
     const card=trackCards().filter(c=>cardTitle(c)===previous[0])[0];
@@ -212,7 +219,11 @@ async function runFlowMedia(msg) {
       if (asset.menu) await wait('download',9000);
     } else {
       // Wait for a new, finished track, make sure it is stable, then open its menu.
-      const first=await wait('track',330000,existing);
+      // Stop before a hidden window gets frozen (about 5 minutes) and say what the page showed.
+      const first=await wait('track',240000,existing).catch(async error => {
+        const info=await run('trackInfo',existing).catch(()=>null);
+        throw new Error(error.message + ' 곡 카드: ' + JSON.stringify(info?.cards ?? null));
+      });
       await sleep(3000);
       const again=await wait('track',15000,existing);
       if (again.mediaUrl !== first.mediaUrl) throw new Error('Flow Music 곡이 안정되지 않음');
