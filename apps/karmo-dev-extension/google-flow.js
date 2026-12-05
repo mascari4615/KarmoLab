@@ -122,6 +122,18 @@ function flowMediaPage(action, kind, prompt, previous = []) {
     if (!cardMenu(card) || !play) return {};
     return {ok:true,mediaUrl:fresh[0].href};
   }
+  // Flow Music's Producer (the chat) refuses prompts that name an artist or a song and
+  // answers with a question instead of composing, so no card ever appears.
+  if (!flow && action === 'producerReply') {
+    const text = document.body.innerText || '';
+    const key = prompt.slice(0, 60);
+    const at = text.lastIndexOf(key);
+    if (!key || at < 0) return {};
+    const tail = text.slice(at + key.length);
+    const end = tail.indexOf('Producer is AI');
+    const reply = (end < 0 ? tail : tail.slice(0, end)).replace(/\s+/g, ' ').trim();
+    return reply.length > 20 && /\?|can't|cannot|unable/i.test(reply) ? {ok:true,text:reply.slice(0,400)} : {};
+  }
   if (!flow && action === 'trackInfo') {
     return {ok:true,cards:trackCards().map(c=>({
       title:cardTitle(c).slice(0,40), fresh:!previous.includes(cardTitle(c)),
@@ -220,7 +232,22 @@ async function runFlowMedia(msg) {
     } else {
       // Wait for a new, finished track, make sure it is stable, then open its menu.
       // Stop before a hidden window gets frozen (about 5 minutes) and say what the page showed.
-      const first=await wait('track',240000,existing).catch(async error => {
+      // A refusal shows up within a minute. Report the Producer's own words instead of waiting 4 minutes.
+      const waitTrack=async()=>{
+        const started=Date.now();
+        let round=0;
+        do {
+          const result=await run('track',existing);
+          if(result.ok) return result;
+          if(Date.now()-started>45000 && round++%10===0) {
+            const note=await run('producerReply',[]).catch(()=>({}));
+            if(note.ok) throw new Error('Flow Music Producer 가 곡을 만들지 않고 답함: ' + note.text);
+          }
+          await sleep(500);
+        } while(Date.now()-started<240000);
+        throw new Error('Flow 화면에서 track 단계 확인 실패');
+      };
+      const first=await waitTrack().catch(async error => {
         const info=await run('trackInfo',existing).catch(()=>null);
         throw new Error(error.message + ' 곡 카드: ' + JSON.stringify(info?.cards ?? null));
       });
