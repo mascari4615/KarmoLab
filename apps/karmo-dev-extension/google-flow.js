@@ -229,7 +229,10 @@ async function runFlowMedia(msg) {
   };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const run = async (action, previous) => {
-    await fitViewport().catch(() => {});
+    await fitViewport().then(
+      () => chrome.storage.session.set({flowFit: {ok: true, viewportMeasured, wantedZoom, at: Date.now()}}),
+      error => chrome.storage.session.set({flowFit: {ok: false, error: String(error?.message || error), viewportMeasured, wantedZoom, at: Date.now()}}),
+    ).catch(() => {});
     const current = (await chrome.tabs.get(tab.id)).url || '';
     if (flow && current !== msg.project) throw new Error('요청한 Flow 프로젝트를 열지 못함');
     if ((await chrome.windows.get(win.id)).focused) throw new Error('Flow 작업 창을 사용 중이어서 중단함');
