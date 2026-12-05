@@ -199,7 +199,7 @@ async function runFlowMedia(msg) {
   await rememberFlowWindow(win.id);
   // Out of sight but not minimized: a minimized window is frozen by Chromium and the page
   // stops answering (job 7320). Off screen it ran 2 of 2 (37s, 33s) and closed every time.
-  await chrome.windows.update(win.id, {left: -3000, top: 0, width: 480, height: 360}).catch(() => {});
+  await chrome.windows.update(win.id, {left: -3000, top: 0, width: 1280, height: 900}).catch(() => {});
   const tab = win.tabs?.[0];
   if (!tab?.id) { await closeFlowWindow(win.id); throw new Error('Flow 작업 창 열기 실패'); }
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
