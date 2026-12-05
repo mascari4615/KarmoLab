@@ -169,7 +169,6 @@ function flowMediaPage(action, kind, prompt, previous = []) {
 
 // Work windows are remembered in session storage so a window orphaned by a worker
 // restart or a reload is closed later. Entries younger than maxAge are left alone.
-const FLOW_WINDOW_MODE = 'offscreen';
 const FLOW_WINDOWS_KEY = 'flowWorkWindows';
 async function flowWindowList() {
   return ((await chrome.storage.session.get(FLOW_WINDOWS_KEY))[FLOW_WINDOWS_KEY]) || [];
@@ -198,9 +197,9 @@ async function runFlowMedia(msg) {
   await sweepFlowWindows(15 * 60 * 1000);
   const win = await chrome.windows.create({url:flow ? msg.project : FLOW_MUSIC_ROOT + '/session?t=true',focused:false});
   await rememberFlowWindow(win.id);
-  // Trial: a minimized window stays out of sight. Chromium may throttle its page.
-  if (FLOW_WINDOW_MODE === 'minimized') await chrome.windows.update(win.id, {state: 'minimized'}).catch(() => {});
-  if (FLOW_WINDOW_MODE === 'offscreen') await chrome.windows.update(win.id, {left: -3000, top: 0, width: 480, height: 360}).catch(() => {});
+  // Out of sight but not minimized: a minimized window is frozen by Chromium and the page
+  // stops answering (job 7320). Off screen it ran 2 of 2 (37s, 33s) and closed every time.
+  await chrome.windows.update(win.id, {left: -3000, top: 0, width: 480, height: 360}).catch(() => {});
   const tab = win.tabs?.[0];
   if (!tab?.id) { await closeFlowWindow(win.id); throw new Error('Flow 작업 창 열기 실패'); }
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
