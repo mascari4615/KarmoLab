@@ -167,15 +167,38 @@ function flowMediaPage(action, kind, prompt, previous = []) {
   return {error:'지원하지 않는 Flow 작업'};
 }
 
+// Work windows are remembered in session storage so a window orphaned by a worker
+// restart or a reload is closed later. Entries younger than maxAge are left alone.
+const FLOW_WINDOWS_KEY = 'flowWorkWindows';
+async function flowWindowList() {
+  return ((await chrome.storage.session.get(FLOW_WINDOWS_KEY))[FLOW_WINDOWS_KEY]) || [];
+}
+async function rememberFlowWindow(id) {
+  await chrome.storage.session.set({[FLOW_WINDOWS_KEY]: [...await flowWindowList(), {id, at: Date.now()}]});
+}
+async function closeFlowWindow(id) {
+  await chrome.windows.remove(id).catch(() => {});
+  await chrome.storage.session.set({[FLOW_WINDOWS_KEY]: (await flowWindowList()).filter(row => row.id !== id)});
+}
+async function sweepFlowWindows(maxAge) {
+  for (const row of await flowWindowList()) {
+    if (Date.now() - row.at >= maxAge) await closeFlowWindow(row.id);
+  }
+}
+// A worker that starts now has no job in flight, so every remembered window is an orphan.
+sweepFlowWindows(0).catch(() => {});
+
 async function runFlowMedia(msg) {
   const kind = msg.type === 'flow.video' ? 'video' : 'music';
   const flow = kind === 'video';
   if (flow && !flowProject(msg.project)) throw new Error('Flow 프로젝트 주소를 확인하세요');
   const prompt = typeof msg.prompt === 'string' ? msg.prompt.trim() : '';
   if (!prompt || prompt.length > (flow ? 4000 : 12000)) throw new Error('생성할 내용을 확인하세요');
+  await sweepFlowWindows(15 * 60 * 1000);
   const win = await chrome.windows.create({url:flow ? msg.project : FLOW_MUSIC_ROOT + '/session?t=true',focused:false});
+  await rememberFlowWindow(win.id);
   const tab = win.tabs?.[0];
-  if (!tab?.id) throw new Error('Flow 작업 창 열기 실패');
+  if (!tab?.id) { await closeFlowWindow(win.id); throw new Error('Flow 작업 창 열기 실패'); }
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const run = async (action, previous) => {
     const current = (await chrome.tabs.get(tab.id)).url || '';
@@ -302,7 +325,9 @@ async function runFlowMedia(msg) {
     throw new Error('Flow 다운로드를 제출한 작업과 대조하지 못함');
   } finally {
     chrome.downloads.onCreated.removeListener(onCreated);
-    if (!submitted || saved) await chrome.windows.remove(win.id).catch(()=>{});
+    // Always close: whatever the page shows is already in the error text, and a track
+    // that was made stays in the Flow Music session list.
+    await closeFlowWindow(win.id);
   }
 }
 
