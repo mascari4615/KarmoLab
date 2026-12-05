@@ -210,17 +210,22 @@ async function runFlowMedia(msg) {
   // The page redirects once while loading, and an automatic zoom resets on that navigation, so the
   // zoom is manual and per-tab (the user's own Flow Music tabs keep their saved zoom) and is checked
   // before each action until it has been measured on a loaded page.
-  let viewportFitted = false;
+  // Manual mode did not change the page on MOIS2, so this is automatic and per-tab, and it is
+  // re-applied whenever the browser has reset it. The wanted factor is measured once, at zoom 1.
+  let viewportMeasured = false;
+  let wantedZoom = 0;
   const fitViewport = async () => {
-    if (viewportFitted) return;
-    const [r] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => [innerHeight, document.readyState]});
-    const [height, state] = r?.result || [0, ''];
-    if (!(height > 0) || state === 'loading') return;
-    if (height < 700) {
-      await chrome.tabs.setZoomSettings(tab.id, {mode: 'manual', scope: 'per-tab'});
-      await chrome.tabs.setZoom(tab.id, Math.max(0.25, height / 760));
+    if (!viewportMeasured) {
+      const [r] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => [innerHeight, document.readyState]});
+      const [height, state] = r?.result || [0, ''];
+      if (!(height > 0) || state === 'loading') return;
+      viewportMeasured = true;
+      if (height < 700) wantedZoom = Math.max(0.25, height / 760);
     }
-    viewportFitted = true;
+    if (!wantedZoom) return;
+    if (Math.abs(await chrome.tabs.getZoom(tab.id) - wantedZoom) < 0.01) return;
+    await chrome.tabs.setZoomSettings(tab.id, {mode: 'automatic', scope: 'per-tab'});
+    await chrome.tabs.setZoom(tab.id, wantedZoom);
   };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const run = async (action, previous) => {
