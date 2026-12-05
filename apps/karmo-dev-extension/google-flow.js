@@ -207,16 +207,24 @@ async function runFlowMedia(msg) {
   // A small window at a high display scale leaves a page viewport of about 240 CSS px tall, and the
   // track row's menu button hides behind the prompt box (MOIS2, 2026-12-05). Zoom out so the page
   // gets a desktop-sized viewport whatever the window or display scale is.
-  await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => innerHeight}).then(async ([r]) => {
-    const height = Number(r?.result) || 0;
-    if (height > 0 && height < 700) {
-      // per-tab keeps the zoom off the site's saved zoom, so the user's own Flow Music tabs stay as they are
-      await chrome.tabs.setZoomSettings(tab.id, {mode: 'automatic', scope: 'per-tab'});
+  // The page redirects once while loading, and an automatic zoom resets on that navigation, so the
+  // zoom is manual and per-tab (the user's own Flow Music tabs keep their saved zoom) and is checked
+  // before each action until it has been measured on a loaded page.
+  let viewportFitted = false;
+  const fitViewport = async () => {
+    if (viewportFitted) return;
+    const [r] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => [innerHeight, document.readyState]});
+    const [height, state] = r?.result || [0, ''];
+    if (!(height > 0) || state === 'loading') return;
+    if (height < 700) {
+      await chrome.tabs.setZoomSettings(tab.id, {mode: 'manual', scope: 'per-tab'});
       await chrome.tabs.setZoom(tab.id, Math.max(0.25, height / 760));
     }
-  }).catch(() => {});
+    viewportFitted = true;
+  };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const run = async (action, previous) => {
+    await fitViewport().catch(() => {});
     const current = (await chrome.tabs.get(tab.id)).url || '';
     if (flow && current !== msg.project) throw new Error('요청한 Flow 프로젝트를 열지 못함');
     if ((await chrome.windows.get(win.id)).focused) throw new Error('Flow 작업 창을 사용 중이어서 중단함');
