@@ -199,9 +199,22 @@ async function runFlowMedia(msg) {
   await rememberFlowWindow(win.id);
   // Out of sight but not minimized: a minimized window is frozen by Chromium and the page
   // stops answering (job 7320). Off screen it ran 2 of 2 (37s, 33s) and closed every time.
-  await chrome.windows.update(win.id, {left: -3000, top: 0, width: 1280, height: 900}).catch(() => {});
+  // update rejects bounds that are under 50% on screen (single monitor), so a failure here is normal.
+  // The browser then keeps its remembered placement, which is why the size below is measured, not assumed.
+  await chrome.windows.update(win.id, {left: -3000, top: 0, width: 480, height: 360}).catch(() => {});
   const tab = win.tabs?.[0];
   if (!tab?.id) { await closeFlowWindow(win.id); throw new Error('Flow 작업 창 열기 실패'); }
+  // A small window at a high display scale leaves a page viewport of about 240 CSS px tall, and the
+  // track row's menu button hides behind the prompt box (MOIS2, 2026-12-05). Zoom out so the page
+  // gets a desktop-sized viewport whatever the window or display scale is.
+  await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => innerHeight}).then(async ([r]) => {
+    const height = Number(r?.result) || 0;
+    if (height > 0 && height < 700) {
+      // per-tab keeps the zoom off the site's saved zoom, so the user's own Flow Music tabs stay as they are
+      await chrome.tabs.setZoomSettings(tab.id, {mode: 'automatic', scope: 'per-tab'});
+      await chrome.tabs.setZoom(tab.id, Math.max(0.25, height / 760));
+    }
+  }).catch(() => {});
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const run = async (action, previous) => {
     const current = (await chrome.tabs.get(tab.id)).url || '';
