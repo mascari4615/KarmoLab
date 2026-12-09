@@ -156,6 +156,18 @@ test('postings view shows every posting by default, escapes values and filters o
   assert.equal(decodeURIComponent(w.location.hash), '#career/acme-2026/drafts');
 });
 
+test('postings view coerces odd JSON shapes instead of trusting them', async (t) => {
+  const odd = { collectedAt: 5, sources: [{ source: 'x', read: '<img src=x onerror=alert(1)>', unreadable: 'str' }, null], items: [null, 3, { title: '<img src=x>', stack: 'Unity', company: 7, closing: { a: 1 }, level: ['x'] }] };
+  const { root, ctx, panel } = screen(t, { ...fixture, 'data/career/postings.json': odd });
+  const w = root.ownerDocument.defaultView;
+  w.location.hash = '#career/postings';
+  await panel.render(ctx);
+  await settle();
+  assert.equal(root.querySelectorAll('.cr-prow').length, 1, '객체가 아닌 줄은 버림');
+  assert.equal(root.querySelectorAll('img').length, 0, '문자열 칸의 태그는 글자로');
+  assert.match(root.querySelector('.cr-pnote').textContent, /읽음 0/);
+});
+
 test('postings view opens from the hash and survives a missing file', async (t) => {
   const { w, root, ctx, panel } = screen(t, fixture);
   w.location.hash = '#career/postings';

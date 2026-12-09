@@ -15,7 +15,7 @@
  */
 import { dashRegistry, esc, safeLinkUrl, type DashPanelCtx, type DashRepoWrite } from './kit';
 import { hashParts, writeHashParts, type UrlWrite } from './nav-url';
-import { EMPTY_FILTER, listHtml, postingsHtml, type PostingFilter, type PostingsDoc } from './career-postings';
+import { EMPTY_FILTER, listHtml, normalizePostings, postingsHtml, type PostingFilter, type PostingsDoc } from './career-postings';
 
 interface Question {
   id: number;
@@ -236,8 +236,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
   async function loadPostings(): Promise<void> {
     if (postings) return;
     try {
-      const doc = await repo.readJson<PostingsDoc>(POSTINGS);
-      postings = doc && Array.isArray(doc.items) ? { ...doc, sources: doc.sources || [] } : new Error('postings.json 모양이 달라요');
+      postings = normalizePostings(await repo.readJson<unknown>(POSTINGS)) || new Error('postings.json 모양이 달라요');
     } catch (e) {
       postings = e instanceof Error ? e : new Error(String(e));
     }

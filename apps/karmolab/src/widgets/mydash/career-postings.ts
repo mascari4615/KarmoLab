@@ -50,6 +50,51 @@ export interface PostingFilter {
 }
 export const EMPTY_FILTER: PostingFilter = { q: '', company: '', source: '', employment: '', level: '', closing: '' };
 
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
+/** 읽은 JSON 을 화면이 믿어도 되는 모양으로 고름. 문자열 칸이 아닌 값은 null, stack 은 문자열 배열, 개수 칸은 숫자 */
+export function normalizePostings(raw: unknown): PostingsDoc | null {
+  const r = raw as { items?: unknown; sources?: unknown; collectedAt?: unknown; count?: unknown } | null;
+  if (!r || !Array.isArray(r.items)) return null;
+  const sources: PostingSource[] = (Array.isArray(r.sources) ? r.sources : []).map((s) => {
+    const o = (s || {}) as Record<string, unknown>;
+    return {
+      source: str(o.source) || '?',
+      label: str(o.label),
+      listed: typeof o.listed === 'number' || typeof o.listed === 'string' ? o.listed : null,
+      read: Number(o.read) || 0,
+      unreadable: Array.isArray(o.unreadable) ? o.unreadable : [],
+    };
+  });
+  const items: Posting[] = r.items
+    .filter((x) => x && typeof x === 'object')
+    .map((x) => {
+      const o = x as Record<string, unknown>;
+      return {
+        key: str(o.key) || '',
+        source: str(o.source) || '',
+        company: str(o.company),
+        title: str(o.title),
+        url: str(o.url),
+        duty: str(o.duty),
+        level: str(o.level),
+        levelNote: str(o.levelNote),
+        employment: str(o.employment),
+        location: str(o.location),
+        opens: str(o.opens),
+        closing: str(o.closing),
+        startDate: str(o.startDate),
+        military: str(o.military),
+        stack: Array.isArray(o.stack) ? o.stack.filter((v): v is string => typeof v === 'string') : [],
+        portfolioRequired: typeof o.portfolioRequired === 'boolean' ? o.portfolioRequired : null,
+        summary: str(o.summary),
+        bodyIsImage: o.bodyIsImage === true,
+        bodyUnavailable: o.bodyUnavailable === true,
+      };
+    });
+  return { collectedAt: str(r.collectedAt) || undefined, count: items.length, sources, items };
+}
+
 /** 마감 칸이 날짜를 가진 공고인지. 채용 완료 시, 상시, 마감일 없음은 날짜 없음 */
 export function hasDeadline(closing: string | null): boolean {
   return !!closing && /\d/.test(closing) && !/채용\s*(완료\s*)?시|상시|마감일 없음/.test(closing);
@@ -141,7 +186,7 @@ export function postingsHtml(doc: PostingsDoc, f: PostingFilter, kst: (iso?: str
     .join('');
   const band = `<p class="cr-band">사이트에 열려 있던 공고를 거르지 않고 그대로 모았어요. 직군, 경력, 언어로 뺀 것이 없고 적합도 판단도 없습니다. 값은 사이트 표기와 본문 낱말 추출이라 원문 링크로 확인하세요. 같은 공고가 모음 사이트와 회사 사이트에 같이 있을 수 있어요. 수집 ${esc(kst(doc.collectedAt) || doc.collectedAt || '-')}, 출처 ${doc.sources.length}곳.</p>`;
   const notes = `<details class="cr-pnote"><summary>출처별 건수와 못 읽은 곳</summary><ul>${doc.sources
-    .map((s) => `<li><b>${esc(clip(s.label || s.source, 50))}</b> 목록 ${esc(String(s.listed ?? '?'))} / 읽음 ${s.read}</li>`)
+    .map((s) => `<li><b>${esc(clip(s.label || s.source, 50))}</b> 목록 ${esc(String(s.listed ?? '?'))} / 읽음 ${esc(String(Number(s.read) || 0))}</li>`)
     .join('')}</ul>${unreadText ? `<p>못 읽은 것</p><ul>${unreadText}</ul>` : ''}</details>`;
   return `<section class="cr-main cr-body cr-postings">${band}${bar}${notes}<div class="cr-plistwrap">${listHtml(items, f, items.length)}</div></section>`;
 }
