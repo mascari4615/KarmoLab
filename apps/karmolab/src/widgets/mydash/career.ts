@@ -4,6 +4,7 @@
  * 정본은 private memo 하나 (Claude, Codex 공통, 스킬 `career`):
  *  - `data/career/applications.json` 지원 목록, 문항, 시안 파일 자리, 고른 안 (`picks`)
  *  - `data/career/cases.json` 합격 사례 요약
+ *  - `data/career/postings.json` 열린 공고 전수 수집본 (생성물. 생성기 `career/tools/postings-merge.mjs`). 보기 코드 `career-postings.ts`, 주소 `#career/postings`
  *  - `data/career/industry-intel.json` 업계 커뮤니티 정보 (생성물. 정본 `career/goal/research/industry-intel/*.md`, 생성기 `career/tools/intel-to-json.mjs`)
  *  - 시안 본문은 `<draftsDir>/<file>` 의 `<!-- answer:X -->` 주석 사이
  * 형식: memo `data/career/README.md`. 지원별 HTML 생성기 (`build-viewer.mjs`) 와 같은 규칙
@@ -14,6 +15,7 @@
  */
 import { dashRegistry, esc, safeLinkUrl, type DashPanelCtx, type DashRepoWrite } from './kit';
 import { hashParts, writeHashParts, type UrlWrite } from './nav-url';
+import { EMPTY_FILTER, listHtml, postingsHtml, type PostingFilter, type PostingsDoc } from './career-postings';
 
 interface Question {
   id: number;
@@ -100,6 +102,9 @@ interface PickEvent {
 const APPS = 'data/career/applications.json';
 const CASES = 'data/career/cases.json';
 const INTEL = 'data/career/industry-intel.json';
+const POSTINGS = 'data/career/postings.json';
+/** 주소 `#career/postings` 가 지원서 보기 대신 열린 공고 보기. 지원서 id 와 겹치지 않는 예약어 */
+const POSTINGS_VIEW = 'postings';
 const DC_POST = 'https://gall.dcinside.com/mgallery/board/view/?id=gamejob&no=';
 /** 확인 수준. 정본 memo industry-intel README 의 확인 수준 표 */
 const LEVELS = ['공식', '반복', '현직 표시', '한 명'];
@@ -223,7 +228,40 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
   let intel: IntelDoc | Error | null = null;
   let intelGroup = -1;
   let intelLevel = '';
+  let postingsMode = sub[1] === POSTINGS_VIEW;
+  let postings: PostingsDoc | Error | null = null;
+  let pFilter: PostingFilter = { ...EMPTY_FILTER };
   const pickEvents: PickEvent[] = [];
+
+  async function loadPostings(): Promise<void> {
+    if (postings) return;
+    try {
+      const doc = await repo.readJson<PostingsDoc>(POSTINGS);
+      postings = doc && Array.isArray(doc.items) ? { ...doc, sources: doc.sources || [] } : new Error('postings.json 모양이 달라요');
+    } catch (e) {
+      postings = e instanceof Error ? e : new Error(String(e));
+    }
+  }
+
+  /** 지원서 보기와 열린 공고 보기를 오가는 단추 둘 */
+  function modes(): string {
+    return `<nav class="cr-modes" aria-label="보기">
+      <button type="button" data-mode="apps" aria-pressed="${!postingsMode}">지원서</button>
+      <button type="button" data-mode="postings" aria-pressed="${postingsMode}">열린 공고</button></nav>`;
+  }
+
+  async function paintPostings(): Promise<void> {
+    ctx.status('열린 공고');
+    await loadPostings();
+    if (!ctx.isCurrent()) return;
+    const head = `<header class="cr-top cr-phead"><div class="cr-who"><small>게임사 채용 페이지 전체</small><h2>열린 공고</h2>${modes()}</div></header>`;
+    const doc = postings;
+    if (!doc || doc instanceof Error) {
+      ctx.root.innerHTML = head + `<section class="cr-main cr-body cr-postings"><p class="cr-empty">열린 공고 파일을 못 읽었어요: <code>${POSTINGS}</code></p></section>`;
+      return;
+    }
+    ctx.root.innerHTML = head + postingsHtml(doc, pFilter, kst);
+  }
 
   async function loadPickEvents(): Promise<void> {
     if (!repo.tree || !repo.eventsBranch) return;
@@ -268,7 +306,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
 
   /** 지원서와 탭을 주소에 적는다. 단추를 누른 것은 `push` (다른 화면), 그 밖의 다시 그리기와 처음은 `replace` */
   function setHash(how: UrlWrite): void {
-    writeHashParts(['career', app.id, tab], how);
+    writeHashParts(postingsMode ? ['career', POSTINGS_VIEW] : ['career', app.id, tab], how);
   }
 
   async function loadVariants(q: Question): Promise<Variant[] | Error> {
@@ -301,7 +339,7 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
       })
       .join('');
     return `<header class="cr-top cr-head">
-      <div class="cr-who"><small>${esc(STATUS[app.status] || app.status)}</small><h2>${esc(app.company)}</h2><p>${esc(app.role)}</p>${appPicker}
+      <div class="cr-who">${modes()}<small>${esc(STATUS[app.status] || app.status)}</small><h2>${esc(app.company)}</h2><p>${esc(app.role)}</p>${appPicker}
         <nav class="cr-tabs" role="tablist">
           <button type="button" role="tab" data-tab="drafts" aria-selected="${tab === 'drafts'}">자소서 시안</button>
           <button type="button" role="tab" data-tab="points" aria-selected="${tab === 'points'}">채용 강조점<span>${(app.emphasis || []).length}</span></button>
@@ -513,6 +551,10 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
 
   async function paint(how: UrlWrite = 'replace'): Promise<void> {
     setHash(how);
+    if (postingsMode) {
+      await paintPostings();
+      return;
+    }
     const picks = picksOf(app);
     ctx.status(app.company + ' ' + daysLeft(app.deadline).big);
     if (tab === 'intel') {
@@ -569,7 +611,12 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     note = '';
     /* 탭을 옮기거나 질문을 눌러 시안 탭으로 가는 것은 다른 화면이라 항목을 쌓는다. 안의 고르기와 접기는 안 쌓음 */
     let how: UrlWrite = 'replace';
-    if (t.dataset.tab) {
+    if (t.dataset.mode) {
+      const next = t.dataset.mode === POSTINGS_VIEW;
+      if (next === postingsMode) return;
+      postingsMode = next;
+      how = 'push';
+    } else if (t.dataset.tab) {
       tab = asTab(t.dataset.tab);
       how = 'push';
     } else if (t.dataset.ig) intelGroup = Number(t.dataset.ig) || 0;
@@ -583,8 +630,25 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     else return;
     void paint(how);
   });
+  /** 열린 공고 필터 한 칸이 바뀜. 목록만 다시 그려 입력 중인 칸의 포커스를 지키지 않아도 되게 함 */
+  function onPostingFilter(el: HTMLInputElement | HTMLSelectElement): void {
+    const key = el.dataset.pf as keyof PostingFilter | undefined;
+    const doc = postings;
+    if (!key || !doc || doc instanceof Error || !(key in pFilter)) return;
+    (pFilter as unknown as Record<string, string>)[key] = el.value;
+    const wrap = ctx.root.querySelector<HTMLElement>('.cr-plistwrap');
+    if (wrap) wrap.innerHTML = listHtml(doc.items, pFilter, doc.items.length);
+  }
+  ctx.root.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.dataset && el.dataset.pf === 'q') onPostingFilter(el);
+  });
   ctx.root.addEventListener('change', (e) => {
     const s = e.target as HTMLSelectElement;
+    if (s.dataset && s.dataset.pf && s.tagName === 'SELECT') {
+      onPostingFilter(s);
+      return;
+    }
     if (!s.classList.contains('cr-app')) return;
     app = apps.find((a) => a.id === s.value) || app;
     qid = 0;
@@ -600,6 +664,14 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     if (!ctx.isCurrent()) return;
     const s = hashParts();
     if (s[0] !== 'career') return;
+    const nextPostings = s[1] === POSTINGS_VIEW;
+    if (nextPostings !== postingsMode) {
+      postingsMode = nextPostings;
+      note = '';
+      void paint('replace');
+      return;
+    }
+    if (postingsMode) return;
     const nextApp = apps.find((a) => a.id === s[1]) || apps[0];
     const nextTab = asTab(s[2]);
     if (nextApp === app && nextTab === tab) return;
@@ -617,4 +689,4 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
   ctx.onDispose(() => window.removeEventListener('hashchange', onHash));
 }
 
-dashRegistry().register({ id: 'career', title: '커리어', access: 'write', paths: [APPS, CASES, INTEL, 'career/goal/research/', PICKS_DIR + '/'], render: renderCareer });
+dashRegistry().register({ id: 'career', title: '커리어', access: 'write', paths: [APPS, CASES, INTEL, POSTINGS, 'career/goal/research/', PICKS_DIR + '/'], render: renderCareer });

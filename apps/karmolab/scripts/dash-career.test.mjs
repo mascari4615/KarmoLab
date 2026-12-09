@@ -114,11 +114,63 @@ test('cases tab lists linked cases and the hash keeps the tab', async (t) => {
   assert.equal(decodeURIComponent(w.location.hash), '#career/acme-2026/cases');
 });
 
+const posting = (o) => ({ key: 'x:1', source: 'x', company: 'Acme', title: '클라이언트', url: 'https://example.com/p', duty: '클라이언트', level: '신입', levelNote: null, employment: '정규직', location: null, opens: null, closing: '채용시', startDate: null, military: null, stack: [], portfolioRequired: null, summary: null, bodyIsImage: false, bodyUnavailable: false, ...o });
+const postingsDoc = { collectedAt: '2026-12-09T18:24:00+09:00', count: 4, sources: [{ source: 'x', label: '출처 <b>x</b>', listed: 4, read: 4, unreadable: ['못 읽음 1'] }], items: [posting({ key: 'x:1' }), posting({ key: 'x:2', company: '<i>Beta</i>', title: '서버', employment: '인턴', closing: '~01/09', url: 'javascript:alert(1)', portfolioRequired: true }), posting({ key: 'x:3', title: '본문 그림', bodyIsImage: true }), posting({ key: 'x:4', company: 'Beta2', title: '기획', level: '경력3년↑' })] };
+
+test('postings view shows every posting by default, escapes values and filters on input', async (t) => {
+  const files = { ...fixture, 'data/career/postings.json': postingsDoc };
+  const { w, root, ctx, panel } = screen(t, files);
+  await panel.render(ctx);
+  root.querySelector('[data-mode="postings"]').click();
+  await settle();
+  assert.equal(decodeURIComponent(w.location.hash), '#career/postings');
+  assert.equal(root.querySelectorAll('.cr-prow').length, 4, '기본은 거르지 않고 전부');
+  assert.match(root.querySelector('.cr-pcount').textContent, /4건 보임 \/ 전체 4건/);
+  assert.equal(root.querySelectorAll('.cr-plistwrap b > b, .cr-plistwrap b > i, .cr-pbar b').length, 0, '값은 이스케이프');
+  const bad = [...root.querySelectorAll('.cr-prow')].find((r) => r.textContent.includes('서버'));
+  assert.equal(bad.querySelector('a'), null, 'javascript: 링크는 버림');
+  assert.ok(root.querySelector('.cr-prow a[href="https://example.com/p"]'));
+  assert.match(root.textContent, /포트폴리오 필수/);
+  assert.match(root.textContent, /본문 이미지/);
+  assert.match(root.textContent, /못 읽음 1/);
+  const q = root.querySelector('[data-pf="q"]');
+  q.value = '서버';
+  q.dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.cr-prow').length, 1);
+  assert.match(root.querySelector('.cr-pcount').textContent, /필터 적용 중/);
+  q.value = '';
+  q.dispatchEvent(new w.Event('input', { bubbles: true }));
+  const emp = root.querySelector('[data-pf="employment"]');
+  emp.value = '인턴';
+  emp.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.cr-prow').length, 1);
+  emp.value = '';
+  emp.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const closing = root.querySelector('[data-pf="closing"]');
+  closing.value = 'dated';
+  closing.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.cr-prow').length, 1, '날짜 있는 마감만');
+  root.querySelector('[data-mode="apps"]').click();
+  await settle();
+  assert.ok(root.querySelector('.cr-tabs'));
+  assert.equal(decodeURIComponent(w.location.hash), '#career/acme-2026/drafts');
+});
+
+test('postings view opens from the hash and survives a missing file', async (t) => {
+  const { w, root, ctx, panel } = screen(t, fixture);
+  w.location.hash = '#career/postings';
+  await panel.render(ctx);
+  await settle();
+  assert.match(root.querySelector('.cr-empty').textContent, /못 읽었어요/);
+  assert.ok(root.querySelector('[data-mode="apps"]'));
+});
+
 test('real memo canon renders when MEMO_DIR is given', { skip: !process.env.MEMO_DIR }, async (t) => {
   const dir = process.env.MEMO_DIR;
   const read = async (p) => readFile(`${dir}/${p}`, 'utf8');
   const apps = JSON.parse(await read('data/career/applications.json'));
   const files = { 'data/career/applications.json': apps, 'data/career/cases.json': JSON.parse(await read('data/career/cases.json')) };
+  if (existsSync(`${dir}/data/career/postings.json`)) files['data/career/postings.json'] = JSON.parse(await read('data/career/postings.json'));
   if (existsSync(`${dir}/data/career/industry-intel.json`)) files['data/career/industry-intel.json'] = JSON.parse(await read('data/career/industry-intel.json'));
   for (const a of apps.applications) for (const q of a.questions) if (q.file && existsSync(`${dir}/${a.draftsDir}/${q.file}`)) files[`${a.draftsDir}/${q.file}`] = await read(`${a.draftsDir}/${q.file}`);
   const { root, ctx, panel } = screen(t, files);
@@ -137,6 +189,13 @@ test('real memo canon renders when MEMO_DIR is given', { skip: !process.env.MEMO
     const cur = root.querySelector('[data-ig][aria-current="true"] b');
     console.log('real intel groups', root.querySelectorAll('[data-ig]').length, 'default', cur && cur.textContent, 'items', root.querySelectorAll('.cr-intel-sec > ul > li').length);
     assert.ok(root.querySelectorAll('.cr-intel-sec > ul > li').length > 0);
+  }
+  if (files['data/career/postings.json']) {
+    root.querySelector('[data-mode="postings"]').click();
+    await settle();
+    const doc = files['data/career/postings.json'];
+    console.log('real postings', doc.items.length, 'rows', root.querySelectorAll('.cr-prow').length);
+    assert.equal(root.querySelectorAll('.cr-prow').length, doc.items.length, '실제 수집본도 거르지 않고 전부');
   }
   console.log('real canon variants', total.variants);
   assert.ok(total.variants > 0);

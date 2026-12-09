@@ -1,0 +1,147 @@
+/**
+ * 커리어 방 "열린 공고" 보기. 정본은 memo `data/career/postings.json` (생성기 `career/tools/postings-merge.mjs`)
+ * 거르지 않음: 기본 필터 없음, 사이트에 열린 공고 전부. 추천이나 적합도 판단 없음
+ * 값은 사이트 표기와 본문 키워드 추출이라 원문 링크 (url) 로 대조
+ */
+import { esc, safeLinkUrl } from './kit';
+
+export interface Posting {
+  key: string;
+  source: string;
+  company: string | null;
+  title: string | null;
+  url: string | null;
+  duty: string | null;
+  level: string | null;
+  levelNote: string | null;
+  employment: string | null;
+  location: string | null;
+  opens: string | null;
+  closing: string | null;
+  startDate: string | null;
+  military: string | null;
+  stack: string[];
+  portfolioRequired: boolean | null;
+  summary: string | null;
+  bodyIsImage: boolean;
+  bodyUnavailable: boolean;
+}
+export interface PostingSource {
+  source: string;
+  label?: string | null;
+  listed?: string | number | null;
+  read: number;
+  unreadable?: unknown[];
+  note?: unknown;
+}
+export interface PostingsDoc {
+  collectedAt?: string;
+  count?: number;
+  sources: PostingSource[];
+  items: Posting[];
+}
+export interface PostingFilter {
+  q: string;
+  company: string;
+  source: string;
+  employment: string;
+  level: string;
+  closing: '' | 'dated' | 'open';
+}
+export const EMPTY_FILTER: PostingFilter = { q: '', company: '', source: '', employment: '', level: '', closing: '' };
+
+/** 마감 칸이 날짜를 가진 공고인지. 채용 완료 시, 상시, 마감일 없음은 날짜 없음 */
+export function hasDeadline(closing: string | null): boolean {
+  return !!closing && /\d/.test(closing) && !/채용\s*(완료\s*)?시|상시|마감일 없음/.test(closing);
+}
+
+export function filterPostings(items: Posting[], f: PostingFilter): Posting[] {
+  const q = f.q.trim().toLowerCase();
+  return items.filter((p) => {
+    if (f.company && p.company !== f.company) return false;
+    if (f.source && p.source !== f.source) return false;
+    if (f.employment && p.employment !== f.employment) return false;
+    if (f.level && p.level !== f.level) return false;
+    if (f.closing === 'dated' && !hasDeadline(p.closing)) return false;
+    if (f.closing === 'open' && hasDeadline(p.closing)) return false;
+    if (q) {
+      const hay = [p.company, p.title, p.duty, p.location, p.level, p.employment, p.stack.join(' ')].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+/** 칸 값별 개수 표. 선택지 목록용 (건수 많은 순, 같으면 가나다) */
+export function tally(items: Posting[], pick: (p: Posting) => string | null): Array<[string, number]> {
+  const m = new Map<string, number>();
+  for (const p of items) {
+    const v = pick(p);
+    if (v) m.set(v, (m.get(v) || 0) + 1);
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+}
+
+function opt(value: string, label: string, cur: string): string {
+  return `<option value="${esc(value)}"${value === cur ? ' selected' : ''}>${esc(label)}</option>`;
+}
+function select(name: keyof PostingFilter, title: string, rows: Array<[string, number]>, cur: string): string {
+  return `<label class="cr-pf"><span>${esc(title)}</span><select data-pf="${name}">${opt('', '전체', cur)}${rows.map(([v, n]) => opt(v, `${v} (${n})`, cur)).join('')}</select></label>`;
+}
+
+function clip(s: string | null | undefined, n: number): string {
+  const t = (s || '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? t.slice(0, n) + '…' : t;
+}
+
+function row(p: Posting): string {
+  const url = p.url ? safeLinkUrl(p.url) : null;
+  const title = esc(p.title || '(제목 없음)');
+  const badges = [
+    p.portfolioRequired === true ? '<span class="cr-pb" data-k="pf">포트폴리오 필수</span>' : '',
+    p.bodyIsImage ? '<span class="cr-pb" data-k="img">본문 이미지</span>' : '',
+    p.bodyUnavailable ? '<span class="cr-pb" data-k="gone">본문 못 읽음</span>' : '',
+  ].join('');
+  const facts = [
+    p.duty ? `<span><i>직군</i>${esc(clip(p.duty, 60))}</span>` : '',
+    p.level ? `<span><i>경력</i>${esc(p.level)}</span>` : '',
+    p.employment ? `<span><i>형태</i>${esc(p.employment)}</span>` : '',
+    p.location ? `<span><i>근무지</i>${esc(clip(p.location, 30))}</span>` : '',
+    p.closing ? `<span title="${esc(p.closing)}"><i>마감</i>${esc(clip(p.closing, 40))}</span>` : '',
+    p.startDate ? `<span title="${esc(p.startDate)}"><i>입사 시기 문구</i>${esc(clip(p.startDate, 80))}</span>` : '',
+    p.military ? `<span title="${esc(p.military)}"><i>병역 문구</i>${esc(clip(p.military, 80))}</span>` : '',
+    p.stack.length ? `<span><i>스택</i>${esc(p.stack.slice(0, 8).join(', '))}</span>` : '',
+  ].join('');
+  return `<li class="cr-prow"><div class="cr-pt"><b>${esc(p.company || '-')}</b>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${title}</a>` : `<span>${title}</span>`}${badges}</div><div class="cr-pf2">${facts}</div></li>`;
+}
+
+export function listHtml(items: Posting[], f: PostingFilter, total: number): string {
+  const rows = filterPostings(items, f);
+  const head = `<p class="cr-pcount" role="status">${rows.length}건 보임 / 전체 ${total}건${rows.length === total ? '' : ' (필터 적용 중)'}</p>`;
+  return head + (rows.length ? `<ul class="cr-plist">${rows.map(row).join('')}</ul>` : '<p class="cr-empty">조건에 맞는 공고가 없어요.</p>');
+}
+
+/** 보기 전체. 수집 안내, 필터 막대, 출처별 건수, 목록 */
+export function postingsHtml(doc: PostingsDoc, f: PostingFilter, kst: (iso?: string) => string): string {
+  const items = doc.items;
+  const names = new Map(doc.sources.map((s) => [s.source, s.label || s.source] as const));
+  const bar = `<div class="cr-pbar">
+    <label class="cr-pf cr-pq"><span>검색</span><input type="search" data-pf="q" value="${esc(f.q)}" placeholder="회사, 제목, 직군, 스택" autocomplete="off"></label>
+    ${select('company', '회사', tally(items, (p) => p.company), f.company)}
+    <label class="cr-pf"><span>출처</span><select data-pf="source">${opt('', '전체', f.source)}${tally(items, (p) => p.source)
+      .map(([v, n]) => opt(v, `${clip(names.get(v) || v, 24)} (${n})`, f.source))
+      .join('')}</select></label>
+    ${select('employment', '고용형태', tally(items, (p) => p.employment), f.employment)}
+    ${select('level', '경력', tally(items, (p) => p.level), f.level)}
+    <label class="cr-pf"><span>마감</span><select data-pf="closing">${opt('', '전체', f.closing)}${opt('dated', '날짜가 있는 것', f.closing)}${opt('open', '상시, 채용 시', f.closing)}</select></label>
+  </div>`;
+  const unread = doc.sources.filter((s) => s.unreadable && s.unreadable.length);
+  const unreadText = unread
+    .map((s) => `<li><b>${esc(clip(s.label || s.source, 40))}</b> ${s.unreadable!.length}건: ${esc(clip(s.unreadable!.map((u) => (typeof u === 'string' ? u : JSON.stringify(u))).join(' / '), 160))}</li>`)
+    .join('');
+  const band = `<p class="cr-band">사이트에 열려 있던 공고를 거르지 않고 그대로 모았어요. 직군, 경력, 언어로 뺀 것이 없고 적합도 판단도 없습니다. 값은 사이트 표기와 본문 낱말 추출이라 원문 링크로 확인하세요. 같은 공고가 모음 사이트와 회사 사이트에 같이 있을 수 있어요. 수집 ${esc(kst(doc.collectedAt) || doc.collectedAt || '-')}, 출처 ${doc.sources.length}곳.</p>`;
+  const notes = `<details class="cr-pnote"><summary>출처별 건수와 못 읽은 곳</summary><ul>${doc.sources
+    .map((s) => `<li><b>${esc(clip(s.label || s.source, 50))}</b> 목록 ${esc(String(s.listed ?? '?'))} / 읽음 ${s.read}</li>`)
+    .join('')}</ul>${unreadText ? `<p>못 읽은 것</p><ul>${unreadText}</ul>` : ''}</details>`;
+  return `<section class="cr-main cr-body cr-postings">${band}${bar}${notes}<div class="cr-plistwrap">${listHtml(items, f, items.length)}</div></section>`;
+}
