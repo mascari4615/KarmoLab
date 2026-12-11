@@ -31,7 +31,8 @@ import {
   reserveBudget,
   bumpChain,
 } from './team-room';
-import { sendAsSkin, WebhookPermissionError, type SkinSendPayload } from './agent-webhook';
+import { partitionToolCalls, formatBlockedToolLog } from './assistant-tool-allowlist';
+import { sendAsSkin,WebhookPermissionError, type SkinSendPayload } from './agent-webhook';
 
 // 팀 방 webhook 권한 부재 경고를 채널당 1회만 (로그 스팸 방지)
 const webhookPermWarned = new Set<string>();
@@ -658,7 +659,12 @@ export async function handleAssistantMessage(
               process.cwd(), '../../../../memo/scripts/lib/agent-tool-router.mjs',
             ).replace(/\\/g, '/');
             const router = await import(routerUrl);
-            const calls = router.parseToolCalls(response);
+            const parsedCalls = router.parseToolCalls(response);
+            // 모델 출력은 비신뢰: 허용 목록 (읽기 전용) 밖 도구는 실행하지 않고 이름만 로그
+            const { allowed: calls, blockedNames } = partitionToolCalls(parsedCalls);
+            for (const name of blockedNames) {
+              console.warn(formatBlockedToolLog(card.slug, name));
+            }
             if (calls.length > 0) {
               const results = [];
               for (const c of calls) {
