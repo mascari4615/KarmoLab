@@ -245,6 +245,7 @@ html[data-theme="light"] .cr { --cr-dark: rgba(24, 32, 46, .8); }
 .cr .cr-pt a { text-decoration: underline; text-underline-offset: 3px; }
 .cr .cr-pb { padding: 2px 8px; background: var(--cr-chip); color: var(--cr-text2); font-size: var(--font-size-xs); font-weight: 700; }
 .cr .cr-pb[data-k="pf"] { background: var(--cr-blue); color: var(--cr-on-blue); }
+.cr .cr-pb[data-k="excl"] { background: var(--cr-dark); color: var(--cr-text2); border: 1px dashed currentColor; }
 .cr .cr-pf2 { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: var(--myd-meta); color: var(--cr-text2); line-height: 1.5; }
 .cr .cr-pf2 span { min-width: 0; overflow-wrap: anywhere; }
 .cr .cr-pf2 i { font-style: normal; font-weight: 700; margin-right: 6px; opacity: .75; }

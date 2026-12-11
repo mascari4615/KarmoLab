@@ -156,6 +156,28 @@ test('postings view shows every posting by default, escapes values and filters o
   assert.equal(decodeURIComponent(w.location.hash), '#career/acme-2026/drafts');
 });
 
+test('postings view hides excluded postings by default and shows them with the reason on request', async (t) => {
+  const ex = [{ rule: 'casino', field: 'title', match: '카지노' }];
+  const doc = { ...postingsDoc, count: 3, items: [posting({ key: 'x:1' }), posting({ key: 'x:2', company: 'Casi', title: '소셜 카지노 클라이언트', excluded: ex }), posting({ key: 'x:3', company: 'Vee', title: '일반', excluded: [{ rule: 'vr', field: 'duty', match: 'VR·' }, 7, null] })] };
+  const { w, root, ctx, panel } = screen(t, { ...fixture, 'data/career/postings.json': doc });
+  await panel.render(ctx);
+  root.querySelector('[data-mode="postings"]').click();
+  await settle();
+  assert.equal(root.querySelectorAll('.cr-prow').length, 1, '제외 표시된 공고는 기본으로 숨김');
+  assert.match(root.querySelector('.cr-pcount').textContent, /1건 보임 \/ 전체 3건 \(제외 규칙으로 2건 숨김\)/);
+  assert.doesNotMatch(root.querySelector('.cr-pcount').textContent, /필터 적용 중/);
+  assert.ok(![...root.querySelectorAll('.cr-pbar option')].some((o) => o.textContent.startsWith('Casi')), '회사 선택지에도 숨긴 공고는 세지 않음');
+  const h = root.querySelector('[data-pf="hidden"]');
+  h.value = 'show';
+  h.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.cr-prow').length, 3);
+  assert.match(root.textContent, /제외: 카지노 \(카지노\)/);
+  h.value = 'only';
+  h.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.cr-prow').length, 2);
+  assert.match(root.querySelector('.cr-pcount').textContent, /필터 적용 중/);
+});
+
 test('postings view coerces odd JSON shapes instead of trusting them', async (t) => {
   const odd = { collectedAt: 5, sources: [{ source: 'x', read: '<img src=x onerror=alert(1)>', unreadable: 'str' }, null], items: [null, 3, { title: '<img src=x>', stack: 'Unity', company: 7, closing: { a: 1 }, level: ['x'] }] };
   const { root, ctx, panel } = screen(t, { ...fixture, 'data/career/postings.json': odd });
@@ -207,7 +229,8 @@ test('real memo canon renders when MEMO_DIR is given', { skip: !process.env.MEMO
     await settle();
     const doc = files['data/career/postings.json'];
     console.log('real postings', doc.items.length, 'rows', root.querySelectorAll('.cr-prow').length);
-    assert.equal(root.querySelectorAll('.cr-prow').length, doc.items.length, '실제 수집본도 거르지 않고 전부');
+    const hiddenN = doc.items.filter((x) => Array.isArray(x.excluded) && x.excluded.length).length;
+    assert.equal(root.querySelectorAll('.cr-prow').length, doc.items.length - hiddenN, '실제 수집본도 제외 표시 말고는 전부');
   }
   console.log('real canon variants', total.variants);
   assert.ok(total.variants > 0);
