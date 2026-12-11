@@ -32,7 +32,7 @@ import {
   bumpChain,
 } from './team-room';
 import { partitionToolCalls, formatBlockedToolLog } from './assistant-tool-allowlist';
-import { sendAsSkin,WebhookPermissionError, type SkinSendPayload } from './agent-webhook';
+import { sendAsSkin, WebhookPermissionError, type SkinSendPayload } from './agent-webhook';
 
 // 팀 방 webhook 권한 부재 경고를 채널당 1회만 (로그 스팸 방지)
 const webhookPermWarned = new Set<string>();
