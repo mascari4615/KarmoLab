@@ -939,7 +939,7 @@ import { startPlannerSync } from '../planner/sync-store';
 
   /* ── 목록 ───────────────────────────────────────────────────────
      ★ **목록이 탭이다.** 넓은 화면은 메뉴 (`.myd-menu`, ESC 메뉴 칸), 좁은 화면은 내용 위 가로 줄 (`.myd-strip`).
-     패널 명부(`dashRegistry`)는 그대로 쓰되, 사람이 보는 자리는 이 표가 정한다. 북마크 방은 `mode: 'judge'` (판정 대기만, 격자) 로 열린다.
+     패널 명부(`dashRegistry`)는 그대로 쓰되, 사람이 보는 자리는 이 표가 정한다. 북마크 방은 `mode: 'judge'` 로 열린다 (새로 들어온 순 열람, 판정은 상세).
      판정 대기 자리는 2026-09-23 에 북마크로 합침. 카톡 메모는 아직 패널이 없어
      자리만 있다(누르면 준비 중 한 줄).
 
@@ -971,7 +971,7 @@ import { startPlannerSync } from '../planner/sync-store';
       {
         label: t('mydash.nav.kept', undefined, '모은 것'),
         items: [
-          /* 판정 대기는 따로 방이 아니라 북마크 방의 기본 필터 (사용자 2026-09-23 합침). 안의 "대기만" 으로 전체.
+          /* 판정 대기는 따로 방이 아니라 북마크 방의 상태 칩 (사용자 2026-09-23 합침, 기본 화면은 전체).
              카톡 메모 방도 없앰. 스크랩과 직접 적은 메모를 한 곳에서 보고 나눔 (사용자 2026-09-24 "일단 북마크로 하자").
              카톡 정리 방도 북마크에 병합 (사용자 2026-12-02), 옛 주소 `#kakao-daily` 는 room-alias.ts */
           { id: 'bookmarks', label: t('mydash.nav.bookmarks', undefined, '북마크'), panel: 'bookmarks', mode: 'judge' },

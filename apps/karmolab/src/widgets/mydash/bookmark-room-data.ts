@@ -10,6 +10,8 @@ import { SRC_NAME } from './bookmark-view';
 import type { RailData, StripData } from './bookmark-view';
 
 export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | 'all';
+/** 방을 열었을 때의 상태 거름. 새로 들어온 순 열람이 기본, 판정 대기는 칩으로 고름 */
+export const DEFAULT_STATUS: Status = 'all';
 export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ['all', '전체']];
 export const SORTS = ['new', 'old', 'title'] as const;
 export const SORT_LABEL = { new: '최신', old: '오래된', title: '이름' };
@@ -40,6 +42,8 @@ export function matchItem(m: RoomModel, f: RoomFilter, it: RoomItem, ignore = ''
 
 export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomItem): number {
   if (f.sort === 'title') return m.title(a).localeCompare(m.title(b), undefined, { numeric: true }) || a.id.localeCompare(b.id);
+  /* 들어온 날이 없는 항목은 날짜 정렬 끝 (섞이면 앞 날짜의 것처럼 보임) */
+  if (!dayOf(a) !== !dayOf(b)) return dayOf(a) ? -1 : 1;
   const x = dayOf(a) + (a.recordedAt || ''), y = dayOf(b) + (b.recordedAt || '');
   if (x !== y) return (x < y ? 1 : -1) * (f.sort === 'new' ? 1 : -1);
   return a.id.localeCompare(b.id);

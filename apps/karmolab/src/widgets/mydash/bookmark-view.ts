@@ -45,12 +45,7 @@ export function srcIcon(src: string, size: 's24' | 's32', bot = false): string {
   return '<span class="bm-pl ' + size + (bot ? ' dot' : '') + '" title="' + esc(SRC_NAME[src] || src) + '">' + srcInner(src, bot) + '</span>';
 }
 
-/** 카드와 상세가 같은 판정 줄 (이름은 항상 글자, 숫자 키 1~4) */
-export function judgeRow(judge: Judge | null, tab: boolean): string {
-  return '<div class="bm-judge" role="group" aria-label="판정">' + JUDGES.map((k, i) =>
-    '<button type="button" class="bm-jb' + (judge === k ? ' on' : '') + '" data-j="' + k + '" tabindex="' + (tab ? '0' : '-1') + '" aria-pressed="' + (judge === k) + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')">' + JUDGE_NAME[k] + '</button>').join('') + '</div>';
-}
-
+/** 상세의 판정 버튼 (이름은 항상 글자, 숫자 키 1~4). 카드에는 버튼 없이 정해진 판정 이름만 */
 export function judgeBig(judge: Judge | null): string {
   return '<div class="bm-jbig" role="group" aria-label="판정">' + JUDGES.map((k, i) =>
     '<button type="button" class="bm-jb2' + (judge === k ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + (judge === k) + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + JUDGE_NAME[k] + '</button>').join('') + '</div>';
@@ -72,8 +67,8 @@ export function cardHtml(c: CardData): string {
   } else {
     h += '<button type="button" class="bm-txt" ' + open + '><span>' + esc(c.title) + '</span></button><div class="bm-cap">';
   }
-  h += '<div class="bm-meta">' + srcIcon(c.src, 's24', c.bot) + (c.time ? '<time>' + esc(c.time) + '</time>' : '') + '<span class="bm-who">' + esc(c.who) + '</span></div></div>';
-  return h + judgeRow(c.judge, tab) + '</article>';
+  h += '<div class="bm-meta">' + srcIcon(c.src, 's24', c.bot) + (c.judge ? '<span class="bm-jt">' + JUDGE_NAME[c.judge] + '</span>' : '') + (c.time ? '<time>' + esc(c.time) + '</time>' : '') + '<span class="bm-who">' + esc(c.who) + '</span></div></div>';
+  return h + '</article>';
 }
 
 export type StripData = {
@@ -140,6 +135,7 @@ export function emptyHtml(kind: 'query' | 'failday' | 'filter', date: string): s
 }
 
 export function groupHead(date: string, n: number, daysAgo: number): string {
+  if (!date) return '<div class="bm-gh2"><b>날짜 없음</b><span>' + n + '건</span></div>';
   return '<div class="bm-gh2"><b>' + md(date) + '</b><span>' + n + '건</span><span>' + (daysAgo <= 0 ? '오늘' : daysAgo + '일 전') + '</span></div>';
 }
 

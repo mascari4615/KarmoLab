@@ -236,7 +236,7 @@ import { isPending as judgePending, judgeStateOf } from './bookmark-judge';
     return [
       { item: 'career', title: '커리어', kind: 'big', count: careerCount },
       { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: plannerCount },
-      /* 판정 대기와 북마크는 한 방 (사용자 2026-09-23). 방이 판정 대기부터 열려 목록 수도 대기 수 */
+      /* 판정 대기와 북마크는 한 방 (사용자 2026-09-23). 방은 열람으로 열리고 (2026-12-14), 이 수는 대기 칩의 수 */
       { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(await bmPendingCount(r)) },
       { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'blue', count: pcCount },
       { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'blue', count: aiCount },

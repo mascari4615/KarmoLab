@@ -20,7 +20,7 @@ import { cardHtml, emptyHtml, JUDGE_NAME, railHtml, stripHtml, toastHtml } from 
 import { convoShell, detailHtml } from './bookmark-detail';
 import type { RoomItem, RoomModel } from './bookmark-room-types';
 import { createGrid } from './bookmark-room-grid';
-import { compareItems, matchItem, railData, SORT_LABEL, SORTS, stripChips } from './bookmark-room-data';
+import { compareItems, DEFAULT_STATUS, matchItem, railData, SORT_LABEL, SORTS, stripChips } from './bookmark-room-data';
 import type { Status } from './bookmark-room-data';
 
 const SORT_KEY = 'karmolab.mydash.bm.sort';
@@ -34,7 +34,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   const table = arrivalTable(m.items);
   const byId = new Map(m.items.map((it) => [it.id, it]));
   const S = {
-    status: 'pending' as Status, src: '', bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '', qRaw: '',
+    status: DEFAULT_STATUS as Status, src: '', bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '', qRaw: '',
     sort: 'new' as (typeof SORTS)[number], date: today, dateSet: false, cur: '', open: '', pushed: false, limit: FIRST_LIMIT,
     pick: false, keep: new Set<string>(), undo: [] as Array<{ id: string; before: { priority: string | null; status: string } }>,
     topicOpen: new Set<string>(),
@@ -166,7 +166,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   function paintFbar(): void {
     const key = focusKey();
-    const filtered = S.status !== 'pending' || !!S.range || !!S.src || S.bot || !!S.q;
+    const filtered = S.status !== DEFAULT_STATUS || !!S.range || !!S.src || S.bot || !!S.q;
     fbarEl.innerHTML = '<span class="bm-pos">' + (list.length ? position() : 0) + ' / ' + list.length + '<small>건</small></span>' +
       (filtered ? '<button type="button" class="bm-btn" data-act="reset" aria-label="필터 해제" title="필터 해제">해제</button>' : '') + (toast ? toastHtml(toast.text, toast.warn) : '');
     refocus(key);
@@ -240,7 +240,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       if (p[1] && !date) writeHashParts([ROOM], 'replace');
       const open = p[2] === 'convo' ? 'convo' : p[2] && p[2].indexOf('i:') === 0 && byId.has(p[2].slice(2)) ? p[2].slice(2) : '';
       if (date && (date !== S.date || !S.dateSet)) applyDay(date);
-      else if (!date && S.dateSet) { S.date = today; S.dateSet = false; S.range = null; S.cyc = 0; S.status = 'pending'; S.keep.clear(); S.cur = ''; }
+      else if (!date && S.dateSet) { S.date = today; S.dateSet = false; S.range = null; S.cyc = 0; S.status = DEFAULT_STATUS; S.keep.clear(); S.cur = ''; }
       S.open = open;
       S.pushed = !initial && !!open;
       if (open && open !== 'convo') S.cur = open;
@@ -287,10 +287,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function countOf(j: Judge | 'pending'): number {
     return m.items.filter((it) => (j === 'pending' ? m.isPending(it) : judgeOf(m.stateOf(it)) === j)).length;
   }
+  /** 판정 뒤 넘어갈 카드. 대기 목록에서만 넘어감: 열람 중에 넘어가면 같은 키를 다시 눌러 다음 카드의 판정이 지워짐 */
   function nextAfter(id: string): string {
+    if (S.status !== 'pending') return '';
     const at = list.findIndex((it) => it.id === id);
     for (let i = at + 1; i < list.length; i++) {
-      if (S.status === 'pending' ? m.isPending(list[i]) && !S.keep.has(list[i].id) : true) return list[i].id;
+      if (m.isPending(list[i]) && !S.keep.has(list[i].id)) return list[i].id;
     }
     return '';
   }
@@ -308,7 +310,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     S.undo.push({ id, before });
     const now = judgeOf(m.stateOf(it));
     if (now) S.keep.add(id); else S.keep.delete(id);
-    if (next) S.cur = next;
+    S.cur = next || id;
     replaceCard(id);
     if (next) replaceCard(next);
     paintCur(true);
@@ -343,7 +345,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
 
   /* ── 손 ── */
   function resetFilters(): void {
-    S.status = 'pending'; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; S.cyc = 0; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
+    S.status = DEFAULT_STATUS; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; S.cyc = 0; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
     setQuery('', true);
     if (S.dateSet) { S.dateSet = false; S.date = today; writeHashParts(urlParts(), 'replace'); }
     paintAll();
@@ -352,7 +354,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const a = ARRIVALS.find((x) => x.key === key);
     if (!a) return;
     const on = !!S.range && S.range[0] === S.date && S.range[1] === S.date && S.src === a.src && (a.bot ? S.botOnly : !S.botOnly);
-    if (on) { S.status = 'pending'; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; }
+    if (on) { S.status = DEFAULT_STATUS; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; }
     else { S.status = 'all'; S.range = [S.date, S.date]; S.src = a.src; S.bot = a.bot; S.botOnly = a.bot; S.cyc = 0; }
     S.limit = FIRST_LIMIT; S.cur = ''; S.keep.clear();
     paintAll();
@@ -399,12 +401,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (t.dataset.chip) return chipClick(t.dataset.chip);
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }
     if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'intent' | 'topic' | 'domain', t.dataset.value || '');
-    if (t.dataset.j) {
-      const card = t.closest<HTMLElement>('.bm-card');
-      const id = card ? card.dataset.id || '' : S.open;
-      if (card) { S.cur = id; }
-      return void judge(t.dataset.j as Judge, id);
-    }
+    /* 판정 버튼은 상세에만 있음 */
+    if (t.dataset.j) return void judge(t.dataset.j as Judge, S.open);
     if (t.dataset.open) { S.cur = t.dataset.open; return openDetail(t.dataset.open); }
     if (act === 'menu') return ctx.openMenu?.();
     const days2 = days();
@@ -418,7 +416,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     else if (act === 'sort') { S.sort = SORTS[(SORTS.indexOf(S.sort) + 1) % SORTS.length]; try { localStorage.setItem(SORT_KEY, S.sort); } catch { /* 저장 막힘 */ } paintRail(); paintFeed(); paintCur(false); }
     else if (act === 'reset') resetFilters();
     else if (act === 'clearq') { setQuery('', true); paintAll(); }
-    else if (act === 'today') { S.range = null; S.src = ''; S.status = 'pending'; S.date = today; S.dateSet = false; S.cur = ''; writeUrl('replace'); paintAll(); }
+    else if (act === 'today') { S.range = null; S.src = ''; S.status = DEFAULT_STATUS; S.date = today; S.dateSet = false; S.cur = ''; writeUrl('replace'); paintAll(); }
     else if (act === 'undo') void undo();
     else if (act === 'retry') { const d = S.open === 'convo' ? S.date : dayOf(byId.get(S.open) || { addedAt: '' }); store.forget(d); void ensureDay(d, true); paintDetail(); }
     else if (act === 'media') { const it = byId.get(S.open); if (it) m.openMedia(it, t); }
@@ -460,7 +458,14 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     }
     if (k === 'ArrowDown' || k === 'j' || k === 'ArrowRight') { e.preventDefault(); move(1); return; }
     if (k === 'ArrowUp' || k === 'k' || k === 'ArrowLeft') { e.preventDefault(); move(-1); return; }
-    if (/^[1-4]$/.test(k)) { e.preventDefault(); const j = (['now', 'soon', 'someday', 'drop'] as Judge[])[parseInt(k, 10) - 1]; if (S.cur) void judge(j, S.cur); return; }
+    if (/^[1-4]$/.test(k)) {
+      e.preventDefault();
+      const j = (['now', 'soon', 'someday', 'drop'] as Judge[])[parseInt(k, 10) - 1];
+      /* 상세가 열려 있으면 보이는 그 항목. 위 칩으로 목록이 바뀌어도 다른 것을 판정하지 않음 */
+      const target = S.open && S.open !== 'convo' ? S.open : S.cur;
+      if (target) void judge(j, target);
+      return;
+    }
     if (k === 'z' || k === 'Z') { void undo(); return; }
     if (k === 'Enter' && tag !== 'BUTTON' && tag !== 'A' && S.cur) openDetail(S.cur);
   }

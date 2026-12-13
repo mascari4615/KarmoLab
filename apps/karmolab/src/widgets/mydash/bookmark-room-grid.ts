@@ -34,12 +34,13 @@ export function createGrid(host: HTMLElement, opt: GridOptions) {
     /** 목록의 앞 `to` 장까지 그림 (이미 그린 것은 건너뜀) */
     add(list: RoomItem[], to: number): void {
       for (const it of list.slice(shown, to)) {
-        const d = opt.flat() ? '' : dayOf(it);
+        const flat = opt.flat();
+        const d = flat ? '' : dayOf(it);
         if (!box || d !== date) {
           date = d;
           const section = document.createElement('section');
           section.className = 'bm-group';
-          if (d) section.innerHTML = groupHead(d, totals.get(d) || 0, daysBetween(d, opt.today));
+          if (!flat) section.innerHTML = groupHead(d, totals.get(d) || 0, daysBetween(d, opt.today));
           const row = document.createElement('div');
           row.className = 'bm-cols';
           cols = [];

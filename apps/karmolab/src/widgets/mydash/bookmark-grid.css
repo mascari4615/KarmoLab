@@ -130,16 +130,13 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 .bm-cnt { position: absolute; right: 8px; top: 8px; padding: 0 8px; line-height: 24px; font-size: var(--f1); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bm-white); background: var(--bm-scrim2); }
 .bm-txt { display: block; width: 100%; padding: 16px 8px 0; text-align: left; font-size: var(--f2); line-height: 24px; font-weight: 600; color: var(--bm-text); }
 .bm-txt span { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.bm-cap { display: block; padding: 8px 8px 0; }
+.bm-cap { display: block; padding: 8px; }
 .bm-ttl { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--f2); line-height: 24px; font-weight: 700; margin-top: 8px; }
 .bm-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; height: 24px; font-size: var(--f1); color: var(--bm-text2); min-width: 0; font-variant-numeric: tabular-nums; }
 .bm-meta time { font-weight: 700; color: var(--bm-text); }
 .bm-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.bm-judge { display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 8px 8px; border: 1px solid var(--bm-line); }
-.bm-jb { height: 40px; padding: 0 4px; display: grid; place-items: center; font-size: var(--f1); font-weight: 700; color: var(--bm-text); white-space: nowrap; }
-.bm-jb + .bm-jb { border-left: 1px solid var(--bm-line); }
-.bm-jb:hover { background: var(--bm-soft); }
-.bm-jb.on, .bm-jb2.on { background: var(--bm-accent); color: var(--bm-ink); }
+.bm-jt { flex: none; padding: 0 8px; line-height: 24px; font-weight: 700; background: var(--bm-accent); color: var(--bm-ink); }
+.bm-jb2.on { background: var(--bm-accent); color: var(--bm-ink); }
 .bm-empty { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 320px; text-align: center; }
 .bm-empty p { margin: 0; font-size: var(--f2); font-weight: 700; }
 
@@ -248,7 +245,6 @@ button.bm-dpic { cursor: zoom-in; }
   .bm-card { scroll-snap-align: start; }
   .bm-pic { max-height: 52vh; }
   .bm-txt { min-height: 48px; }
-  .bm-jb { height: 48px; }
   .bm-toast .bm-btn { min-height: 48px; height: 48px; }
   .bm-detail { position: absolute; z-index: 12; inset: 0; width: auto; border: 0; background: var(--bm-glass-strong); backdrop-filter: blur(12px); }
   .bm-dpic .bm-main { max-height: 34vh; }

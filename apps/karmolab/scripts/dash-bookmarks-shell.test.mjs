@@ -94,7 +94,8 @@ test('방에서 판정한 대기 수가 홈 칸에 이어짐', async (t) => {
   await page.click('.myd-item[data-item="bookmarks"]');
   await page.waitForSelector('.bm-card');
   assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), '3');
-  await page.locator('.bm-card .bm-jb[data-j="soon"]').first().click();
+  await page.locator('[data-chip="s:pending"]').click();
+  await page.keyboard.press('2');
   await page.waitForFunction(() => document.querySelector('[data-chip="s:pending"] .bm-n')?.textContent === '2');
   await page.click('.myd-item[data-item="today"]');
   await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '2', null, { timeout: 8000 });
