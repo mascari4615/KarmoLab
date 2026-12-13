@@ -770,9 +770,10 @@ import type { TagGroup } from './bookmark-detail';
       const poster = tweet && m && m.video && m.video.poster ? picUrl(m.video.poster, 'medium') : '';
       const page = m && m.kind === 'page' && m.image ? safeLinkUrl(m.image) : '';
       const image = ph ? picUrl(text(ph.url), 'medium') : poster || page || '';
+      const videoSrc = tweet && m && m.video ? safeLinkUrl(m.video.src) || '' : '';
       const blurb = tweet && m ? text(m.text).trim() : m && m.kind === 'page' ? text(m.description).trim() : '';
       return {
-        image, playable: !!poster && !ph, viewable: mediaItems(it).length > 0, blurb, youtube: youtubeId(it.url), link: safeLinkUrl(it.url) || '',
+        image, video: videoSrc ? { src: videoSrc, poster } : null, playable: !!poster && !ph, viewable: mediaItems(it).length > 0, blurb, youtube: youtubeId(it.url), link: safeLinkUrl(it.url) || '',
         preview: needsXPreview(it) ? { message: retryMessage.get(id) || previewReason(m?.reason), busy: retrying.has(id) } : null,
       };
     }

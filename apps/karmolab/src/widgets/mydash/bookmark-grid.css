@@ -166,6 +166,7 @@ button.bm-dpic { cursor: zoom-in; }
 .bm-dbody { font-size: var(--f2); line-height: 24px; white-space: pre-wrap; }
 .bm-hint { margin: 0; font-size: var(--f1); color: var(--bm-text2); }
 .bm-yt { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.bm-dvid { display: block; width: 100%; max-height: 50vh; background: var(--bm-soft); }
 .bm-noterow { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 8px; border: 1px solid var(--bm-line); background: var(--bm-card); }
 .bm-noterow input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; color: var(--bm-text); font-size: var(--f2); }
 .bm-noterow input::placeholder { color: var(--bm-text2); }

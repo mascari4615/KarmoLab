@@ -23,6 +23,8 @@ export type DetailData = {
   /** 큰 그림 주소, 없으면 빈 글자 */
   image: string;
   playable: boolean;
+  /** 상세에서 바로 트는 영상 (트윗 mp4), 없으면 null */
+  video: { src: string; poster: string } | null;
   /** 사진과 영상 큰 보기가 열리는 항목 */
   viewable: boolean;
   blurb: string;
@@ -34,6 +36,10 @@ export type DetailData = {
   /** 카톡 링크 상세에 붙는 대화 HTML, 없으면 빈 글자 */
   convo: string;
 };
+
+function dvideo(v: { src: string; poster: string }): string {
+  return '<video class="bm-dvid" controls playsinline preload="metadata" src="' + esc(v.src) + '"' + (v.poster ? ' poster="' + esc(v.poster) + '"' : '') + '></video>';
+}
 
 function dpic(d: DetailData): string {
   if (!d.image) return '';
@@ -57,10 +63,11 @@ export function detailHtml(d: DetailData): string {
     '<button type="button" class="bm-btn" data-act="prev" aria-label="이전 카드" title="이전 카드 (k)">이전</button>' +
     '<button type="button" class="bm-btn" data-act="nextc" aria-label="다음 카드" title="다음 카드 (j)">다음</button>' +
     (d.link ? '<a class="bm-btn" href="' + esc(d.link) + '" target="_blank" rel="noopener noreferrer" aria-label="원본 열기" title="원본 열기">원본 ↗</a>' : '') + '</div><div class="bm-dscroll">';
-  h += dpic(d) + judgeBig(d.judge);
+  // 영상 포스터뿐인 항목 (playable) 은 그림 자리를 영상이 대신함. 사진도 있으면 사진 아래에 영상
+  h += (d.video && d.playable ? '' : dpic(d)) + (d.video ? dvideo(d.video) : '') + judgeBig(d.judge);
   h += '<div class="bm-dinfo"><b class="bm-dttl">' + esc(d.title) + '</b><div class="bm-dmeta">' + srcIcon(d.src, 's24', d.bot) + '<time>' + esc(d.time || md(d.date)) + '</time><span>' + esc(d.who) + '</span></div>';
   if (d.blurb) h += '<div class="bm-dbody">' + esc(d.blurb) + '</div>';
-  if (d.youtube) h += '<iframe class="bm-yt" src="https://www.youtube-nocookie.com/embed/' + esc(d.youtube) + '" title="유튜브" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+  if (d.youtube) h += '<iframe class="bm-yt" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' + esc(d.youtube) + '" title="유튜브" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
   if (d.preview) {
     h += '<p class="bm-hint" role="status">' + esc(d.preview.message) + '</p><button type="button" class="bm-btn" data-act="x-preview"' + (d.preview.busy ? ' disabled' : '') + '>미리보기 다시 가져오기</button>';
   }

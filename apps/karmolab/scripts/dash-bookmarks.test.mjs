@@ -389,3 +389,16 @@ test('되돌리기가 권한 거절이면 상태를 그대로 두고 경고', as
   await page.keyboard.press('z');
   await page.waitForFunction(() => window.bookmarkWrites.length === 2);
 });
+
+test('영상 트윗 상세는 그 자리에서 트는 video, 다시 그려도 같은 요소', async (t) => {
+  const clip = xItem('x9', { addedAt: T, pending: undefined, media: { kind: 'tweet', text: '영상', who: { name: '작가', handle: 'a' }, photos: [], video: { poster: 'https://pbs.twimg.com/p.jpg', src: 'https://video.twimg.com/v.mp4' } } });
+  const { page } = await open(t, { hash: '#bookmarks/' + T + '/i:x9', extra: [clip] });
+  const video = page.locator('.bm-detail video.bm-dvid');
+  assert.equal(await video.getAttribute('src'), 'https://video.twimg.com/v.mp4');
+  assert.equal(await page.locator('.bm-detail .bm-dpic').count(), 0, '포스터 그림을 겹쳐 두지 않음');
+  await video.evaluate((v) => { v.dataset.same = '1'; });
+  await page.locator('.bm-detail summary').first().click();
+  await page.locator('.bm-detail [data-tag="intent"]').first().click();
+  await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'tag'));
+  assert.equal(await video.getAttribute('data-same'), '1');
+});

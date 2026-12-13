@@ -208,8 +208,14 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
         convo = convoFor(d, v ? focusFor(v, seen, it.url || '') : null, false);
       }
       const seen = seenFor(it);
+      // 판정, 메모, 날짜 대화가 늦게 와 다시 그려도 재생 중인 영상은 끊지 않게 요소를 옮겨 씀
+      const playing = detailEl.querySelector<HTMLVideoElement>('video.bm-dvid');
+      // 전체화면은 요소를 떼면 풀리므로 그동안은 다시 안 그림
+      if (playing && document.fullscreenElement === playing) return;
       detailEl.innerHTML = detailHtml({ id: it.id, title: m.title(it), src: it.src || '', bot: isBotItem(it), date: d, time: seen?.time || '', who: m.who(it), judge: judgeOf(s), note: s.note,
         ...m.detail(it), tags: m.tagGroups(it), convo });
+      const fresh = detailEl.querySelector<HTMLVideoElement>('video.bm-dvid');
+      if (playing && fresh && playing.src === fresh.src) fresh.replaceWith(playing);
     }
     const sc = detailEl.querySelector('.bm-dscroll'); if (sc) sc.scrollTop = top;
   }
@@ -445,6 +451,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!tg?.isContentEditable;
     if (typing) { if (e.key === 'Escape') { e.preventDefault(); tg?.blur(); } return; }
     const k = e.key;
+    // 영상에 초점이 있으면 방향키는 탐색과 음량
+    if (tag === 'VIDEO' && k.startsWith('Arrow')) return;
     if (k === 'Escape') {
       if (S.pick) { e.preventDefault(); S.pick = false; paintStrip(); }
       else if (S.open) { e.preventDefault(); closeDetail(); }

@@ -18,7 +18,7 @@ export type RoomModel = {
   haystack(it: RoomItem): string;
   pic(it: RoomItem): CardPic | null;
   who(it: RoomItem): string;
-  detail(it: RoomItem): Pick<DetailData, 'image' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
+  detail(it: RoomItem): Pick<DetailData, 'image' | 'video' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
   tagGroups(it: RoomItem): TagGroup[];
   nowCap(): number;
   sendJudge(id: string, events: JudgeEvent[]): Promise<SendResult>;
