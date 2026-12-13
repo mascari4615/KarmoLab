@@ -87,7 +87,8 @@ import { isBotItem } from './bookmark-judge';
     const j = await bmOnce;
     const list = (j.data && j.data.items) || j.items || [];
     const today = kstDay();
-    return list.filter((it) => dayOf(it) === today && !isBotItem(it)).length;
+    // 단체방은 남이 올린 링크. 지난 것을 한꺼번에 가져오면 전부 가져온 날로 찍힘
+    return list.filter((it) => dayOf(it) === today && it.src !== 'kakao-group' && !isBotItem(it)).length;
   }
 
   /** AI 방과 같은 순서. 수집기 브랜치 (매시) 먼저, 비었거나 못 읽으면 main. auth 는 그대로 던짐 */

@@ -37,6 +37,7 @@ const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 const item = (id, over) => ({ id, src: 'x', url: 'https://x.com/a/status/' + id.replace(/\D/g, ''), label: id, recordedAt: today, addedAt: today, axes: { intent: [], status: 'unsorted' }, ...over });
 const summary = { schema: 'bookmarks/1', generatedAt: new Date().toISOString(), data: { items: [
   item('x1', { addedAt: '2026-08-28', pending: 'visual' }), item('x2', { addedAt: '2026-08-28', pending: 'visual' }),
+  item('x3', {}),
   item('kg1', { src: 'kakao-group', subhead: '사람이 공유', url: 'https://example.com/kg1' }),
   item('kg2', { src: 'kakao-group', subhead: '사람이 공유', url: 'https://example.com/kg2', axes: { intent: ['learn'], status: 'tagged' } }),
 ] } };
@@ -88,9 +89,9 @@ test('다른 방에서는 셸 윗줄이 그대로', async (t) => {
   assert.notEqual(await page.locator('.myd-head').evaluate((el) => getComputedStyle(el).display), 'none');
 });
 
-test('홈 북마크 칸의 수는 오늘 새로 들어온 링크 수', async (t) => {
+test('홈 북마크 칸의 수는 오늘 내가 담은 링크 수 (단체방 제외)', async (t) => {
   const { page } = await open(t, { width: 390 });
-  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '2');
+  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '1');
 });
 
 test('없는 날짜 주소는 방을 죽이지 않고 날짜 없는 방으로', async (t) => {
