@@ -787,12 +787,16 @@ import type { TagGroup } from './bookmark-detail';
       const rank: Record<SendResult, number> = { sent: 0, queued: 1, collided: 2, denied: 3 };
       return rank[b] > rank[a] ? b : a;
     }
+    /* 연달아 눌러 여러 전송이 겹칠 때 되돌림: 실패한 것은 건너뛰고 그 앞 값으로 */
+    const prevOf = new WeakMap<DashEvent, DashEvent | undefined>();
+    const dead = new WeakSet<DashEvent>();
+
     /**
      * 이벤트 묶음 하나를 한 대상에 보냄. 화면을 먼저 바꾸고 (키보드 판정이 네트워크를 안 기다림)
      * 권한 없음이나 시각 충돌로 못 보내면 원래 값으로 되돌림
      */
     async function sendBatch(target: string, outs: Outgoing[]): Promise<SendResult> {
-      const prev = outs.map((o) => latest.get(target)?.get(o.ev.type));
+      for (const o of outs) prevOf.set(o.ev, latest.get(target)?.get(o.ev.type));
       for (const o of outs) applySent(o.ev);
       let worst: SendResult = 'sent';
       for (const o of outs) {
@@ -800,12 +804,15 @@ import type { TagGroup } from './bookmark-detail';
         if (worst === 'denied') break;
       }
       if (worst === 'denied' || worst === 'collided') {
-        outs.forEach((o, i) => {
+        for (const o of outs) dead.add(o.ev);
+        for (const o of outs) {
           const mm = latest.get(target);
-          if (!mm) return;
-          const before = prev[i];
+          /* 뒤에 더 누른 것이 있으면 그대로 둠 */
+          if (!mm || mm.get(o.ev.type) !== o.ev) continue;
+          let before = prevOf.get(o.ev);
+          while (before && dead.has(before)) before = prevOf.get(before);
           if (before) mm.set(o.ev.type, before); else mm.delete(o.ev.type);
-        });
+        }
         rebuildStates(touched(target));
       }
       return worst;

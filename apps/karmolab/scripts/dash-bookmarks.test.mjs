@@ -85,7 +85,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
         if (fs2[p]) return fs2[p];
         const e = new Error('없음'); e.kind = 'notfound'; throw e;
       },
-      putNewJson: async (_p, value) => { if (denyWrites || window.denyNow) { const e = new Error('권한'); e.kind = 'perm'; throw e; } window.bookmarkWrites.push(value); },
+      putNewJson: async (_p, value) => { if (window.holdWrites) await window.holdWrites; if (denyWrites || window.denyNow) { const e = new Error('권한'); e.kind = 'perm'; throw e; } window.bookmarkWrites.push(value); },
       putNewJsonMany: async (list) => { for (const v of list) window.bookmarkWrites.push(v.value); } };
     window.menuOpened = 0;
     await window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' });
@@ -427,6 +427,39 @@ test('들어온 날이 없는 항목은 날짜 정렬 끝에 따로 묶임', asy
   const { page } = await open(t, { extra: [link('nodate', 'memo', { addedAt: null })] });
   assert.equal((await ids(page)).at(-1), 'nodate');
   assert.match(await page.locator('.bm-gh2').last().textContent(), /날짜 없음/);
+});
+
+test('분류를 누르면 보내기를 기다리지 않고 바로 바뀌고 접힘이 열린 채라 이어서 고름', async (t) => {
+  const { page } = await open(t);
+  await page.locator('.bm-card[data-id="x1"] [data-open]').click();
+  await page.locator('.bm-detail details.bm-tags summary').click();
+  await page.evaluate(() => { window.holdWrites = new Promise((r) => { window.releaseWrites = r; }); });
+  const chip = page.locator('.bm-detail [data-tag="intent"][data-value="learn"]');
+  await chip.click();
+  assert.equal(await chip.getAttribute('aria-pressed'), 'true', '보내는 중에도 눌린 모양');
+  assert.equal(await page.locator('.bm-detail details.bm-tags').getAttribute('open'), '', '접히지 않음');
+  assert.match(await page.locator('.bm-detail details.bm-tags summary').textContent(), /분류 1/);
+  await chip.click();
+  assert.equal(await chip.getAttribute('aria-pressed'), 'false', '이어서 다시 고름');
+  await page.evaluate(() => window.releaseWrites());
+});
+
+test('연달아 누른 판정이 둘 다 거부되면 저장 안 된 값이 남지 않음, 접힘은 닫았다 열어도 유지', async (t) => {
+  const { page } = await open(t);
+  await page.locator('.bm-card[data-id="x1"] [data-open]').click();
+  await page.locator('.bm-detail details.bm-tags summary').click();
+  await page.evaluate(() => { window.denyNow = true; window.holdWrites = new Promise((r) => { window.releaseWrites = r; }); });
+  await page.locator('.bm-jbig [data-j="soon"]').click();
+  await page.locator('.bm-jbig [data-j="someday"]').click();
+  assert.equal(await page.locator('.bm-jbig [data-j="someday"]').getAttribute('aria-pressed'), 'true');
+  await page.evaluate(() => window.releaseWrites());
+  await page.waitForSelector('.bm-toast.warn');
+  await page.waitForFunction(() => !document.querySelector('.bm-jbig [aria-pressed="true"]'));
+  assert.equal(await page.locator('.bm-card[data-id="x1"] .bm-jt').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#bookmarks');
+  await page.locator('.bm-card[data-id="x3"] [data-open]').click();
+  assert.equal(await page.locator('.bm-detail details.bm-tags').getAttribute('open'), '');
 });
 
 test('영상 트윗 상세는 그 자리에서 트는 video, 다시 그려도 같은 요소', async (t) => {

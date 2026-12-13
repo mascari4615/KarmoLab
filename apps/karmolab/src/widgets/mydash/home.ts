@@ -12,7 +12,7 @@
  * ★ **목록의 작은 수는 여기서 채운다.** 목록이 제 숫자를 따로 받아 오면 같은 파일을 두 번 읽고
  * 두 값이 갈리는 순간이 생긴다. 읽는 자리는 하나
  */
-import { dashRegistry, esc, getBookmarkPending, short, usd } from './kit';
+import { dashRegistry, esc, short, usd } from './kit';
 import type { DashEntry, DashPanelCtx, DashRepoRead } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { ensureToken } from '../planner/gauth';
@@ -21,7 +21,8 @@ import { applyLobbyLook, setLobbyRepo } from './lobby-look';
 import { ROOM_ICON_BASE, roomIcon } from './room-icons';
 import { listTasks } from '../planner/local-store';
 import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-motion';
-import { isPending as judgePending, judgeStateOf } from './bookmark-judge';
+import { dayOf, kstDay } from './bookmark-days';
+import { isBotItem } from './bookmark-judge';
 
 (function (): void {
   'use strict';
@@ -80,17 +81,13 @@ import { isPending as judgePending, judgeStateOf } from './bookmark-judge';
     if (!bmOnce) bmOnce = repo.readJson<BmSummary>(BOOKMARKS_PATH);
     return bmOnce.then((j) => j.counts || {});
   }
-  /** 판정 대기 수. 방과 같은 규칙 (bookmark-judge.ts): 생성기 표시 항목과 새 사람 링크, 판정 한 번에 해제 */
-  async function bmPendingCount(repo: DashRepoRead): Promise<number> {
+  /** 오늘 (한국 날짜) 새로 들어온 링크 수. 방의 날짜 묶음과 같은 값, 봇 링크 제외 */
+  async function bmTodayCount(repo: DashRepoRead): Promise<number> {
     if (!bmOnce) bmOnce = repo.readJson<BmSummary>(BOOKMARKS_PATH);
     const j = await bmOnce;
     const list = (j.data && j.data.items) || j.items || [];
-    /* 방을 연 적이 있으면 방이 센 값 (이벤트를 덮음). 없으면 summary 만으로 */
-    const fromRoom = getBookmarkPending();
-    if (fromRoom !== null) return fromRoom;
-    let n = 0;
-    for (const it of list) if (judgePending(it, judgeStateOf(it.axes))) n++;
-    return n;
+    const today = kstDay();
+    return list.filter((it) => dayOf(it) === today && !isBotItem(it)).length;
   }
 
   /** AI 방과 같은 순서. 수집기 브랜치 (매시) 먼저, 비었거나 못 읽으면 main. auth 는 그대로 던짐 */
@@ -236,8 +233,8 @@ import { isPending as judgePending, judgeStateOf } from './bookmark-judge';
     return [
       { item: 'career', title: '커리어', kind: 'big', count: careerCount },
       { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: plannerCount },
-      /* 판정 대기와 북마크는 한 방 (사용자 2026-09-23). 방은 열람으로 열리고 (2026-12-14), 이 수는 대기 칩의 수 */
-      { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(await bmPendingCount(r)) },
+      /* 방이 열람으로 열려 칸의 수도 오늘 새로 들어온 수 (2026-12-14) */
+      { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(await bmTodayCount(r)) },
       { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'blue', count: pcCount },
       { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'blue', count: aiCount },
       { item: 'discord-channels', title: '디코 채널', count: none },

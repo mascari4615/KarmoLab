@@ -88,17 +88,9 @@ test('다른 방에서는 셸 윗줄이 그대로', async (t) => {
   assert.notEqual(await page.locator('.myd-head').evaluate((el) => getComputedStyle(el).display), 'none');
 });
 
-test('방에서 판정한 대기 수가 홈 칸에 이어짐', async (t) => {
+test('홈 북마크 칸의 수는 오늘 새로 들어온 링크 수', async (t) => {
   const { page } = await open(t, { width: 390 });
-  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '3');
-  await page.click('.myd-item[data-item="bookmarks"]');
-  await page.waitForSelector('.bm-card');
-  assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), '3');
-  await page.locator('[data-chip="s:pending"]').click();
-  await page.keyboard.press('2');
-  await page.waitForFunction(() => document.querySelector('[data-chip="s:pending"] .bm-n')?.textContent === '2');
-  await page.click('.myd-item[data-item="today"]');
-  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '2', null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('.mydh-cell[data-item="bookmarks"] .mydh-n')?.textContent === '2');
 });
 
 test('없는 날짜 주소는 방을 죽이지 않고 날짜 없는 방으로', async (t) => {
