@@ -47,6 +47,9 @@ extend-exclude = [
   # (2026-08-16: 「requires a clien」 → client 오타로 읽혔다). 다음 색인에서 또 난다 — 파일째 뺀다.
   "apps/karmolab/data/docs-search-index.*.json",
 
+  # 글꼴 조각의 unicode-range. 문자 번호(16진수)가 영어 낱말로 읽힌다 (`U+caf4` 의 `caf`)
+  "apps/karmolab/css/pretendard.css",
+
   # 사이트 조립 산출물 (gitignored 지만 typos 가 untracked 도 봄)
   "_site/**",
   "apps/blog/_site/**",
