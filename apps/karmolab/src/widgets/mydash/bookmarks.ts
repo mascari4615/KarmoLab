@@ -729,9 +729,22 @@ import type { TagGroup } from './bookmark-detail';
       stateOf, isPending: (it) => judgePending(it, stateOf(it as Item)),
       title: (it) => titleOf(it as Item), haystack: (it) => haystackOf(it as Item), pic: (it) => picOf(it as Item), who: (it) => whoOf(it as Item),
       detail: (it) => detailOf(it as Item), tagGroups: (it) => tagGroupsOf(it as Item), nowCap,
+      tagsOf: (it, axis) => {
+        const s = stateOf(it as Item);
+        if (axis === 'topic') return s.topic;
+        if (axis === 'intent') return s.intent;
+        if (axis === 'domain') return s.domain ? [s.domain] : [];
+        return axisValues(it as Item, axis);
+      },
+      axisLabel, tagLabel: valueLabel,
+      tagChoices: () => (['topic', 'domain', 'intent'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) })).filter((g) => g.chips.length),
       sendJudge: (id, events) => sendBatch(id, events.map((e) => e.type === 'priority' ? makeEvent('priority', id, { priority: e.priority }) : makeEvent('status', id, { status: e.status }))),
       sendNote: (id, note) => sendBatch(id, [makeEvent('note', id, { note })]),
       sendTag: (id, tag) => sendBatch(id, [makeEvent('tag', id, { intent: tag.intent, topic: tag.topic, domain: tag.domain })]),
+      sendMany: (jobs) => sendMany(jobs.map((j) => ({ target: j.id, outs: [
+        ...(j.tag ? [makeEvent('tag', j.id, j.tag)] : []),
+        ...(j.events || []).map((e) => e.type === 'priority' ? makeEvent('priority', j.id, { priority: e.priority }) : makeEvent('status', j.id, { status: e.status })),
+      ] }))),
       sendWord, retryPreview,
       openMedia: (it, trigger) => { const list = mediaItems(it as Item); if (list.length) mediaViewer.open(list, list[0].id, trigger); },
     };
@@ -745,7 +758,9 @@ import type { TagGroup } from './bookmark-detail';
     function haystackOf(it: Item): string {
       const m = mediaOf(it);
       const body = m ? [m.text, m.title, m.description, m.who && m.who.name].map(text).join(' ') : '';
-      return (displayLabel(it, stateOf(it).note) + ' ' + text(it.author) + ' ' + stateOf(it).note + ' ' + body).toLowerCase();
+      const s = stateOf(it);
+      const tags = [...s.topic.map((v) => valueLabel('topic', v)), ...s.intent.map((v) => valueLabel('intent', v)), s.domain ? valueLabel('domain', s.domain) : ''].join(' ');
+      return (displayLabel(it, s.note) + ' ' + text(it.author) + ' ' + s.note + ' ' + body + ' ' + tags).toLowerCase();
     }
     /** 카드 그림: 첫 사진, 없으면 영상 포스터, 없으면 페이지 대표 그림 */
     function picOf(it: Item): CardPic | null {
@@ -791,31 +806,52 @@ import type { TagGroup } from './bookmark-detail';
     const prevOf = new WeakMap<DashEvent, DashEvent | undefined>();
     const dead = new WeakSet<DashEvent>();
 
+    /** 보내기 전에 화면 값을 먼저 바꿈 */
+    function applyFirst(target: string, outs: Outgoing[]): void {
+      for (const o of outs) prevOf.set(o.ev, latest.get(target)?.get(o.ev.type));
+      for (const o of outs) applySent(o.ev);
+    }
+    function rollBack(target: string, outs: Outgoing[]): void {
+      for (const o of outs) dead.add(o.ev);
+      for (const o of outs) {
+        const mm = latest.get(target);
+        /* 뒤에 더 누른 것이 있으면 그대로 둠 */
+        if (!mm || mm.get(o.ev.type) !== o.ev) continue;
+        let before = prevOf.get(o.ev);
+        while (before && dead.has(before)) before = prevOf.get(before);
+        if (before) mm.set(o.ev.type, before); else mm.delete(o.ev.type);
+      }
+      rebuildStates(touched(target));
+    }
+
     /**
      * 이벤트 묶음 하나를 한 대상에 보냄. 화면을 먼저 바꾸고 (키보드 판정이 네트워크를 안 기다림)
      * 권한 없음이나 시각 충돌로 못 보내면 원래 값으로 되돌림
      */
     async function sendBatch(target: string, outs: Outgoing[]): Promise<SendResult> {
-      for (const o of outs) prevOf.set(o.ev, latest.get(target)?.get(o.ev.type));
-      for (const o of outs) applySent(o.ev);
+      applyFirst(target, outs);
       let worst: SendResult = 'sent';
       for (const o of outs) {
         worst = worse(worst, await sendEvent(o));
         if (worst === 'denied') break;
       }
-      if (worst === 'denied' || worst === 'collided') {
-        for (const o of outs) dead.add(o.ev);
-        for (const o of outs) {
-          const mm = latest.get(target);
-          /* 뒤에 더 누른 것이 있으면 그대로 둠 */
-          if (!mm || mm.get(o.ev.type) !== o.ev) continue;
-          let before = prevOf.get(o.ev);
-          while (before && dead.has(before)) before = prevOf.get(before);
-          if (before) mm.set(o.ev.type, before); else mm.delete(o.ev.type);
-        }
-        rebuildStates(touched(target));
-      }
+      if (worst === 'denied' || worst === 'collided') rollBack(target, outs);
       return worst;
+    }
+
+    /** 여러 대상을 커밋 하나로 (전부 들어가거나 하나도 안 들어감). 권한 말고 다른 실패는 큐에 넣음 */
+    async function sendMany(jobs: Array<{ target: string; outs: Outgoing[] }>): Promise<SendResult> {
+      const all = jobs.flatMap((j) => j.outs);
+      if (!all.length) return 'sent';
+      for (const j of jobs) applyFirst(j.target, j.outs);
+      try {
+        await repo.putNewJsonMany(all.map((o) => ({ path: o.path, value: o.ev })), 'dash: ' + all[0].ev.type + ' ' + jobs.length + '건');
+        return 'sent';
+      } catch (e) {
+        if (isPermError(e)) { for (const j of jobs) rollBack(j.target, j.outs); return 'denied'; }
+        for (const o of all) repo.enqueueJson(o.path, o.ev, 'dash: ' + o.ev.type + ' ' + o.ev.target);
+        return 'queued';
+      }
     }
 
     /* ── 쓰기 ──

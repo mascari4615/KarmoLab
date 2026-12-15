@@ -6,6 +6,10 @@ import type { JudgeEvent } from './bookmark-judge';
 import type { CardPic } from './bookmark-view';
 import type { DetailData, TagGroup } from './bookmark-detail';
 
+/** 거르기에 쓰는 태그 칸 (왼쪽 판의 차례) */
+export type TagAxis = 'topic' | 'domain' | 'form' | 'intent';
+export const TAG_AXES: readonly TagAxis[] = ['topic', 'domain', 'form', 'intent'];
+export type Tagging = { intent: string[]; topic: string[]; domain: string | null };
 export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
 export type RoomState = { intent: string[]; topic: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
 export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
@@ -20,10 +24,18 @@ export type RoomModel = {
   who(it: RoomItem): string;
   detail(it: RoomItem): Pick<DetailData, 'image' | 'video' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
   tagGroups(it: RoomItem): TagGroup[];
+  /** 지금 달린 태그 값 (사람이 바꾼 것 반영) */
+  tagsOf(it: RoomItem, axis: TagAxis): string[];
+  axisLabel(axis: TagAxis): string;
+  tagLabel(axis: TagAxis, value: string): string;
+  /** 새로 달 수 있는 태그 (아무것도 안 켜진 상태) */
+  tagChoices(): TagGroup[];
   nowCap(): number;
   sendJudge(id: string, events: JudgeEvent[]): Promise<SendResult>;
   sendNote(id: string, note: string): Promise<SendResult>;
-  sendTag(id: string, tag: { intent: string[]; topic: string[]; domain: string | null }): Promise<SendResult>;
+  sendTag(id: string, tag: Tagging): Promise<SendResult>;
+  /** 여러 항목을 커밋 하나로 */
+  sendMany(jobs: Array<{ id: string; events?: JudgeEvent[]; tag?: Tagging }>): Promise<SendResult>;
   sendWord(r: SendResult): string;
   openMedia(it: RoomItem, trigger: HTMLElement): void;
   retryPreview(id: string): Promise<void>;

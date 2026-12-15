@@ -2,10 +2,12 @@
  * 북마크 방의 거르기와 숫자 계산 (화면 상태를 인자로 받는 함수들)
  *
  * bookmark-room.ts 가 쥔 상태 `S` 중 거르기에 쓰는 칸만 `RoomFilter` 로 받음
+ * 조건은 칸 (목록, 주제, 출처 등) 끼리는 모두 맞아야 하고, 태그 한 칸 안에서는 하나만 맞으면 됨
  */
 import { isBotItem, judgeOf } from './bookmark-judge';
-import { ARRIVALS, cycleLabel, dayOf } from './bookmark-days';
-import type { RoomItem, RoomModel } from './bookmark-room-types';
+import { ARRIVALS, CYCLE_DAYS, cycleLabel, dayOf } from './bookmark-days';
+import { TAG_AXES } from './bookmark-room-types';
+import type { RoomItem, RoomModel, TagAxis } from './bookmark-room-types';
 import { SRC_NAME } from './bookmark-view';
 import type { RailData, StripData } from './bookmark-view';
 
@@ -13,13 +15,27 @@ export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | 'all';
 /** 방을 열었을 때의 상태 거름. 새로 들어온 순 열람이 기본, 판정 대기는 칩으로 고름 */
 export const DEFAULT_STATUS: Status = 'all';
 export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ['all', '전체']];
-export const SORTS = ['new', 'old', 'title'] as const;
-export const SORT_LABEL = { new: '최신', old: '오래된', title: '이름' };
+export const SORTS = ['new', 'old', 'title', 'priority'] as const;
+export const SORT_LABEL = { new: '최신순', old: '오래된순', title: '이름순', priority: '우선순위순' };
+
+/** 내 북마크는 단체방 수집 링크를 뺀 나머지 (단체방이 전체의 3/4 이고 태그가 거의 없음) */
+export type Scope = 'personal' | 'collected' | 'all';
+export const DEFAULT_SCOPE: Scope = 'personal';
+export const SCOPES: Array<[Scope, string]> = [['personal', '내 북마크'], ['collected', '단체방'], ['all', '모두']];
+export const isScope = (v: unknown): v is Scope => SCOPES.some(([k]) => k === v);
+export const inScope = (scope: Scope, src: string | undefined): boolean => scope === 'all' || (src === 'kakao-group') === (scope === 'collected');
+
+export type TagFilter = Record<TagAxis, string[]>;
+export const noTags = (): TagFilter => ({ topic: [], domain: [], form: [], intent: [] });
+/** 그 칸에 값이 하나도 없는 항목을 고르는 값 */
+export const NONE = '';
 
 export type RoomFilter = {
+  scope: Scope; tags: TagFilter;
   status: Status; src: string; bot: boolean; botOnly: boolean; range: [string, string] | null; cyc: number;
   q: string; qRaw: string; sort: (typeof SORTS)[number]; keep: Set<string>; date: string;
 };
+type Dim = 'bot' | 'scope' | 'src' | 'range' | 'q' | 'status' | TagAxis;
 
 function statusOk(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
   if (f.status === 'all') return true;
@@ -27,49 +43,97 @@ function statusOk(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
   return judgeOf(m.stateOf(it)) === f.status;
 }
 
-/** 거름 조건에 맞는지. ignore 에 칸 이름 (bot, src, status) 을 적으면 그 칸은 건너뜀 (칩 숫자용) */
-export function matchItem(m: RoomModel, f: RoomFilter, it: RoomItem, ignore = ''): boolean {
+/** 안 맞는 칸 이름 (맞으면 빈 글자). 둘 이상이면 null: 칩 숫자는 그 칸 하나만 안 맞는 항목까지 셈 */
+function failing(m: RoomModel, f: RoomFilter, it: RoomItem): Dim | '' | null {
   const kept = f.keep.has(it.id);
   const bot = isBotItem(it);
-  if (ignore.indexOf('bot') < 0 && !kept) {
-    if (f.botOnly ? !bot : bot && !f.bot) return false;
+  let bad: Dim | '' = '';
+  /** 안 맞는 칸을 적음. 두 번째면 true */
+  const miss = (d: Dim): boolean => { if (bad) return true; bad = d; return false; };
+  if (!kept && (f.botOnly ? !bot : bot && !f.bot) && miss('bot')) return null;
+  if (!inScope(f.scope, it.src) && miss('scope')) return null;
+  if (f.src && it.src !== f.src && miss('src')) return null;
+  if (f.range) { const d = dayOf(it); if ((d < f.range[0] || d > f.range[1]) && miss('range')) return null; }
+  for (const axis of TAG_AXES) {
+    const want = f.tags[axis];
+    if (!want.length) continue;
+    const have = m.tagsOf(it, axis);
+    if (!(have.length ? have.some((v) => want.includes(v)) : want.includes(NONE)) && miss(axis)) return null;
   }
-  if (ignore.indexOf('src') < 0 && f.src && it.src !== f.src) return false;
-  if (f.range) { const d = dayOf(it); if (d < f.range[0] || d > f.range[1]) return false; }
-  if (f.q && m.haystack(it).indexOf(f.q) < 0) return false;
-  return ignore.indexOf('status') >= 0 || kept || statusOk(m, f, it);
+  if (!kept && !statusOk(m, f, it) && miss('status')) return null;
+  if (f.q && m.haystack(it).indexOf(f.q) < 0 && miss('q')) return null;
+  return bad;
 }
 
+export function matchItem(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
+  return failing(m, f, it) === '';
+}
+
+const RANK: Record<string, number> = { now: 0, soon: 1, someday: 2, drop: 4 };
 export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomItem): number {
   if (f.sort === 'title') return m.title(a).localeCompare(m.title(b), undefined, { numeric: true }) || a.id.localeCompare(b.id);
+  if (f.sort === 'priority') {
+    const rank = (it: RoomItem): number => RANK[judgeOf(m.stateOf(it)) || ''] ?? 3;
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  }
   /* 들어온 날이 없는 항목은 날짜 정렬 끝 (섞이면 앞 날짜의 것처럼 보임) */
   if (!dayOf(a) !== !dayOf(b)) return dayOf(a) ? -1 : 1;
   const x = dayOf(a) + (a.recordedAt || ''), y = dayOf(b) + (b.recordedAt || '');
-  if (x !== y) return (x < y ? 1 : -1) * (f.sort === 'new' ? 1 : -1);
+  if (x !== y) return (x < y ? 1 : -1) * (f.sort === 'old' ? -1 : 1);
   return a.id.localeCompare(b.id);
 }
 
-/** 왼쪽 판의 칩 숫자 (상태, 출처, 봇) */
+/** 켜진 조건들 (목록 선택은 보기 설정이라 조건으로 안 셈). key 는 끌 때 쓰는 이름 */
+export function activeFilters(m: RoomModel, f: RoomFilter): Array<{ key: string; label: string }> {
+  const out: Array<{ key: string; label: string }> = [];
+  if (f.q) out.push({ key: 'q', label: '검색 ' + f.qRaw.trim() });
+  for (const axis of TAG_AXES) for (const v of f.tags[axis]) out.push({ key: 't:' + axis + ':' + v, label: v === NONE ? m.axisLabel(axis) + ' 없음' : m.tagLabel(axis, v) });
+  if (f.src) out.push({ key: 'src', label: f.botOnly ? '봇' : SRC_NAME[f.src] || f.src });
+  if (f.bot && !f.botOnly) out.push({ key: 'bot', label: '봇 포함' });
+  if (f.status !== DEFAULT_STATUS) out.push({ key: 'status', label: STATUS_ROWS.find(([k]) => k === f.status)?.[1] || f.status });
+  if (f.range) out.push({ key: 'range', label: f.cyc ? cycleLabel(f.cyc) : f.range[0].slice(5).replace('-', '.') });
+  return out;
+}
+
+/** 왼쪽 판의 칩과 숫자. 숫자는 다른 조건을 지킨 채 그 칩을 눌렀을 때의 건수 */
 export function railData(m: RoomModel, f: RoomFilter): RailData {
-  const cap = m.nowCap();
-  const tally: Record<string, number> = { pending: 0, now: 0, soon: 0, someday: 0, drop: 0, all: 0 };
+  const status: Record<string, number> = { pending: 0, now: 0, soon: 0, someday: 0, drop: 0, all: 0 };
+  const scope: Record<string, number> = { personal: 0, collected: 0, all: 0 };
   const bySrc: Record<string, number> = {};
-  let bots = 0;
+  const byTag = new Map<TagAxis, Map<string, number>>(TAG_AXES.map((a) => [a, new Map<string, number>()]));
+  let bots = 0, nowAll = 0;
   for (const it of m.items) {
-    const bot = isBotItem(it);
-    if (bot && matchItem(m, f, it, 'bot status')) bots++;
-    if (bot ? !f.bot : f.botOnly) continue;
-    tally.all++;
-    if (m.isPending(it)) tally.pending++;
-    const j = judgeOf(m.stateOf(it));
-    if (j) tally[j]++;
-    if (matchItem(m, f, it, 'src')) bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
+    const judge = judgeOf(m.stateOf(it));
+    if (judge === 'now') nowAll++;
+    const bad = failing(m, f, it);
+    if (bad === null) continue;
+    if (isBotItem(it) && (!bad || bad === 'bot')) bots++;
+    if (!bad || bad === 'scope') { scope.all++; scope[it.src === 'kakao-group' ? 'collected' : 'personal']++; }
+    if (!bad || bad === 'src') bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
+    if (!bad || bad === 'status') { status.all++; if (m.isPending(it)) status.pending++; if (judge) status[judge]++; }
+    for (const axis of TAG_AXES) {
+      if (bad && bad !== axis) continue;
+      const counts = byTag.get(axis) as Map<string, number>;
+      const have = m.tagsOf(it, axis);
+      for (const v of have.length ? have : [NONE]) counts.set(v, (counts.get(v) || 0) + 1);
+    }
   }
-  const srcKeys = Object.keys(SRC_NAME).filter((k) => bySrc[k] || f.src === k);
-  return { q: f.qRaw, sortLabel: SORT_LABEL[f.sort],
-    status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? tally.now + '/' + cap : String(tally[key]), on: f.status === key })),
-    srcs: srcKeys.map((k) => ({ key: k, src: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: f.src === k })),
-    bot: { n: bots, on: f.bot }, cycle: { label: cycleLabel(f.cyc), on: !!f.range && f.cyc > 0 } };
+  const tags = TAG_AXES.map((axis) => {
+    const counts = byTag.get(axis) as Map<string, number>;
+    const keys = new Set([...counts.keys(), ...f.tags[axis]]);
+    keys.delete(NONE);
+    const chips = [...keys].map((v) => ({ key: v, label: m.tagLabel(axis, v), n: counts.get(v) || 0, on: f.tags[axis].includes(v) }))
+      .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+    const none = { key: NONE, label: '없음', n: counts.get(NONE) || 0, on: f.tags[axis].includes(NONE) };
+    if (none.on || (chips.length && none.n)) chips.push(none);
+    return { axis, label: m.axisLabel(axis), chips };
+  }).filter((g) => g.chips.length);
+  return { q: f.qRaw, sort: f.sort, sorts: SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] })), active: activeFilters(m, f).length,
+    scopes: SCOPES.map(([key, label]) => ({ key, label, n: scope[key], on: f.scope === key })), tags,
+    status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), on: f.status === key })),
+    srcs: Object.keys(SRC_NAME).filter((k) => bySrc[k] || f.src === k).map((k) => ({ key: k, src: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: f.src === k })),
+    bot: { n: bots, on: f.bot },
+    periods: CYCLE_DAYS.map((_, i) => ({ key: String(i), label: cycleLabel(i), on: i ? !!f.range && f.cyc === i : !f.range })) };
 }
 
 /** 새로 들어옴 줄의 출처 칩 (그 날 수가 있는 것만, 실패한 날은 단체방 칸을 0 으로 남김) */

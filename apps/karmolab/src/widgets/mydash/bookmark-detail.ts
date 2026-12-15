@@ -53,7 +53,7 @@ function dpic(d: DetailData): string {
 function tagsFold(groups: TagGroup[]): string {
   const total = groups.reduce((n, g) => n + g.chips.filter((c) => c.on).length, 0);
   if (!groups.some((g) => g.chips.length)) return '';
-  return '<details class="bm-fold bm-tags"><summary>분류 ' + total + '<span class="bm-ar" aria-hidden="true">▼</span></summary><div class="bm-in">' +
+  return '<details class="bm-fold bm-tags"><summary>분류 ' + total + '<span class="bm-tsum">' + esc(groups.flatMap((g) => g.chips.filter((c) => c.on).map((c) => c.label)).join(', ')) + '</span><span class="bm-ar" aria-hidden="true">▼</span></summary><div class="bm-in">' +
     groups.filter((g) => g.chips.length).map((g) => '<div class="bm-tg"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
       '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('') + '</div>').join('') + '</div></details>';
 }

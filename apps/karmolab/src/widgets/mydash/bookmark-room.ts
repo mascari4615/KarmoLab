@@ -15,35 +15,49 @@ import type { Judge, JudgeEvent } from './bookmark-judge';
 import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, kstDay } from './bookmark-days';
 import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
 import type { Day, Seen } from './bookmark-kakao';
-import { cardHtml, emptyHtml, JUDGE_NAME, railHtml, stripHtml, toastHtml } from './bookmark-view';
+import { activeHtml, cardHtml, emptyHtml, JUDGE_NAME, railHtml, stripHtml, toastHtml } from './bookmark-view';
 import { convoShell, detailHtml } from './bookmark-detail';
-import type { RoomItem, RoomModel } from './bookmark-room-types';
+import { TAG_AXES } from './bookmark-room-types';
+import type { RoomItem, RoomModel, TagAxis, Tagging } from './bookmark-room-types';
+import { createPicker } from './bookmark-pick';
 import { createGrid } from './bookmark-room-grid';
-import { compareItems, DEFAULT_STATUS, matchItem, railData, SORT_LABEL, SORTS, stripChips } from './bookmark-room-data';
-import type { Status } from './bookmark-room-data';
+import { activeFilters, compareItems, DEFAULT_SCOPE, DEFAULT_STATUS, inScope, isScope, matchItem, noTags, railData, SORTS, stripChips } from './bookmark-room-data';
+import type { Scope, Status } from './bookmark-room-data';
 
 const SORT_KEY = 'karmolab.mydash.bm.sort';
+const SCOPE_KEY = 'karmolab.mydash.bm.scope';
 const ROOM = 'bookmarks';
 const FIRST_LIMIT = 40;
 const MORE_LIMIT = 24;
+
+type Before = { id: string; before: { priority: string | null; status: string }; tag?: Tagging };
+
+/** 마지막에 고른 목록 (기기마다) */
+function savedScope(): Scope {
+  try { const v = localStorage.getItem(SCOPE_KEY); if (isScope(v)) return v; } catch { /* 저장 막힌 브라우저 */ }
+  return DEFAULT_SCOPE;
+}
 
 export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> {
   const ctx = m.ctx;
   const today = kstDay();
   const table = arrivalTable(m.items);
   const byId = new Map(m.items.map((it) => [it.id, it]));
+  /** 사용자가 고른 목록. 줄의 칩이나 날짜 주소가 잠깐 모두 보기로 바꿔도 조건이 풀리면 여기로 */
+  let homeScope = savedScope();
   const S = {
+    scope: homeScope, tags: noTags(),
     status: DEFAULT_STATUS as Status, src: '', bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '', qRaw: '',
-    sort: 'new' as (typeof SORTS)[number], date: today, dateSet: false, cur: '', open: '', pushed: false, limit: FIRST_LIMIT,
-    pick: false, keep: new Set<string>(), undo: [] as Array<{ id: string; before: { priority: string | null; status: string }; dead?: boolean }>,
+    sort: 'new' as (typeof SORTS)[number], date: today, dateSet: false, cur: '', open: '', pushed: false, /** 상세를 열기 전 주소의 날짜 */ backTo: '', limit: FIRST_LIMIT,
+    pick: false, keep: new Set<string>(), undo: [] as Array<Before & { dead?: boolean; many?: Before[] }>,
     topicOpen: new Set<string>(),
     /** 상세의 분류 접힘을 열어 둠 (다시 그려도, 다음 카드로 가도 유지) */
     tagsOpen: false,
   };
-  try { const saved = localStorage.getItem(SORT_KEY); if (saved === 'new' || saved === 'old' || saved === 'title') S.sort = saved; } catch { /* 저장 막힌 브라우저 */ }
+  try { const saved = localStorage.getItem(SORT_KEY); S.sort = SORTS.find((k) => k === saved) || 'new'; } catch { /* 저장 막힌 브라우저 */ }
   const store = createDayStore(ctx.repo);
   let list: RoomItem[] = [];
-  let toast: { text: string; warn: boolean } | null = null;
+  let toast: { text: string; warn: boolean; undo: boolean } | null = null;
   let toastTimer = 0;
   let applying = false;
 
@@ -58,14 +72,15 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   const known = (d: string): Day | null => store.known(d);
 
   /* ── 거르기 ── */
-  const matches = (it: RoomItem, ignore = ''): boolean => matchItem(m, S, it, ignore);
+  const matches = (it: RoomItem): boolean => matchItem(m, S, it);
   const compare = (a: RoomItem, b: RoomItem): number => compareItems(m, S, a, b);
 
   /** 초점이 칩, 날짜, 도구 줄 버튼에 있으면 그 선택자 (판을 다시 그린 뒤 초점을 돌려주려고) */
   function focusKey(): string {
-    const t = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-chip],[data-arr],[data-act],[data-day]');
+    const t = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-chip],[data-arr],[data-act],[data-day],[data-pa],[data-pj],[data-pt]');
     if (!t || !wrap.contains(t)) return '';
-    for (const k of ['chip', 'arr', 'act', 'day']) if (t.dataset[k]) return '[data-' + k + '="' + t.dataset[k] + '"]';
+    if (t.dataset.pt) return '[data-pt="' + t.dataset.pt + '"][data-value="' + CSS.escape(t.dataset.value || '') + '"]';
+    for (const k of ['chip', 'arr', 'act', 'day', 'pa', 'pj']) if (t.dataset[k]) return '[data-' + k + '="' + CSS.escape(t.dataset[k] || '') + '"]';
     return '';
   }
   const refocus = (key: string): void => { if (key) wrap.querySelector<HTMLElement>(key)?.focus({ preventScroll: true }); };
@@ -88,19 +103,22 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const html = railHtml(railData(m, S));
     const key = focusKey();
     if (!railEl.querySelector('#bm-q')) { railEl.innerHTML = html; return; }
-    /* 검색 칸은 그대로 두고 (초점, 캐럿, 한글 조합 유지) 칩 판과 정렬 글자만 바꿈 */
+    /* 검색 칸은 그대로 두고 (초점, 캐럿, 한글 조합 유지) 칩 판만 바꿈 */
     const next = document.createElement('div');
     next.innerHTML = html;
-    railEl.querySelector('.bm-chipscroll')?.replaceWith(next.querySelector('.bm-chipscroll') as Element);
-    const sortBtn = railEl.querySelector('[data-act="sort"]');
-    if (sortBtn) sortBtn.textContent = SORT_LABEL[S.sort];
+    const chips = railEl.querySelector('.bm-chipscroll') as HTMLElement, fresh = next.querySelector('.bm-chipscroll') as HTMLElement;
+    const top = chips.scrollTop;
+    chips.replaceWith(fresh);
+    fresh.scrollTop = top;
+    const count = railEl.querySelector('[data-fcount]');
+    if (count) count.textContent = String(activeFilters(m, S).length || '');
     refocus(key);
   }
   /** 검색어를 바꿈 (칸 값은 건드리지 않음, 비우기는 칸도 비움) */
   function setQuery(raw: string, writeBox = false): void {
     S.qRaw = raw;
     S.q = raw.trim().toLowerCase();
-    S.limit = FIRST_LIMIT; S.keep.clear();
+    S.limit = FIRST_LIMIT; S.keep.clear(); picker.clear();
     if (writeBox) { const box = wrap.querySelector<HTMLInputElement>('#bm-q'); if (box) box.value = raw; }
   }
   function nowCount(): number { return m.items.filter((it) => m.stateOf(it).priority === 'now').length; }
@@ -110,7 +128,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const pic = m.pic(it);
     const seen = seenFor(it);
     return { id: it.id, src: it.src || '', bot: isBotItem(it), title: m.title(it), textOnly: !pic, pic, who: m.who(it), time: seen?.time || '',
-      judge: judgeOf(m.stateOf(it)), selected: S.cur === it.id };
+      judge: judgeOf(m.stateOf(it)), selected: S.cur === it.id, picked: picker.has(it.id), tags: cardTags(it) };
+  }
+  /** 카드에는 주제와 영역만, 셋까지 (같은 이름은 한 번) */
+  function cardTags(it: RoomItem): Array<{ key: string; label: string }> {
+    return (['topic', 'domain'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
+      .filter((x, i, all) => all.findIndex((y) => y.label === x.label) === i).slice(0, 3);
   }
   function seenFor(it: RoomItem): Seen | undefined {
     return it.url ? store.seen(dayOf(it), it.url) : undefined;
@@ -119,14 +142,16 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const w = scrollEl.clientWidth - 8;
     return window.innerWidth <= 640 ? 1 : Math.max(1, Math.floor((w + 16) / (200 + 16)));
   }
-  const grid = createGrid(groupsEl, { today, cols: colCount, html: (it) => cardHtml(cardData(it)), flat: () => S.sort === 'title' });
+  const grid = createGrid(groupsEl, { today, cols: colCount, html: (it) => cardHtml(cardData(it)), flat: () => S.sort === 'title' || S.sort === 'priority' });
   function paintFeed(): void {
     list = m.items.filter((it) => matches(it)).sort(compare);
+    picker.prune();
     if (!S.cur || !list.some((it) => it.id === S.cur)) S.cur = list[0]?.id || '';
     grid.reset(list);
     if (!list.length) {
       const failday = !!S.range && S.range[0] === S.range[1] && lastRunFailed(known(S.range[0]));
-      groupsEl.innerHTML = emptyHtml(S.q ? 'query' : failday ? 'failday' : 'filter', S.range ? S.range[0] : S.date);
+      const elsewhere = S.scope !== 'all' && m.items.some((it) => matchItem(m, { ...S, scope: 'all' }, it));
+      groupsEl.innerHTML = emptyHtml(elsewhere ? 'scope' : S.q ? 'query' : failday ? 'failday' : 'filter', S.range ? S.range[0] : S.date);
       return paintFbar();
     }
     grid.add(list, S.limit);
@@ -165,10 +190,22 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   function paintFbar(): void {
     const key = focusKey();
-    const filtered = S.status !== DEFAULT_STATUS || !!S.range || !!S.src || S.bot || !!S.q;
+    const told = toast ? toastHtml(toast.text, toast.warn, toast.undo) : '';
+    wrap.classList.toggle('is-picking', picker.on);
+    if (picker.on) {
+      const top = fbarEl.querySelector('.bm-pscroll')?.scrollTop || 0;
+      fbarEl.innerHTML = picker.html() + told;
+      const menu = fbarEl.querySelector('.bm-pscroll');
+      if (menu) menu.scrollTop = top;
+      /* 누른 버튼이 사라지는 자리는 이어서 누를 버튼으로 */
+      refocus(key === '[data-pa="start"]' ? '[data-pa="all"]' : key);
+      return;
+    }
+    const active = activeFilters(m, S);
     fbarEl.innerHTML = '<span class="bm-pos">' + (list.length ? position() : 0) + ' / ' + list.length + '<small>건</small></span>' +
-      (filtered ? '<button type="button" class="bm-btn" data-act="reset" aria-label="필터 해제" title="필터 해제">해제</button>' : '') + (toast ? toastHtml(toast.text, toast.warn) : '');
-    refocus(key);
+      activeHtml(active) + (active.length ? '<button type="button" class="bm-btn" data-act="reset" aria-label="필터 해제" title="필터 해제">모두 해제</button>' : '') + told +
+      '<button type="button" class="bm-btn bm-pstart" data-pa="start" title="여러 개 고르기 (Ctrl 이나 Shift 를 누른 채 카드 클릭)">선택</button>';
+    refocus(key === '[data-pa="stop"]' ? '[data-pa="start"]' : key);
   }
   function paintChrome(): void { paintStrip(); paintRail(); paintFbar(); }
   function paintAll(): void { paintChrome(); paintFeed(); paintCur(false); paintDetail(); }
@@ -233,6 +270,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   function writeUrl(how: 'push' | 'replace'): boolean { return applying ? false : writeHashParts(urlParts(), how); }
   function applyDay(d: string): void {
+    S.tags = noTags(); picker.clear();
     S.date = d; S.dateSet = true; S.range = [d, d]; S.cyc = 0; S.status = 'all'; S.src = ''; S.bot = false; S.botOnly = false; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
     void ensureDay(d);
   }
@@ -244,10 +282,15 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       const date = validDate(p[1] || '') ? p[1] : '';
       if (p[1] && !date) writeHashParts([ROOM], 'replace');
       const open = p[2] === 'convo' ? 'convo' : p[2] && p[2].indexOf('i:') === 0 && byId.has(p[2].slice(2)) ? p[2].slice(2) : '';
-      if (date && (date !== S.date || !S.dateSet)) applyDay(date);
-      else if (!date && S.dateSet) { S.date = today; S.dateSet = false; S.range = null; S.cyc = 0; S.status = DEFAULT_STATUS; S.keep.clear(); S.cur = ''; }
+      /* 주소로 바로 들어온 날짜나 항목 (디스코드 카드) 은 목록에 가리지 않게 모두 보기로 */
+      if (initial && (date || open)) S.scope = 'all';
+      /* 날짜를 안 고른 채 연 상세의 주소에도 오늘이 들어 있음. 앞으로 가기로 돌아온 것이면 조건을 그대로 둠 */
+      const sameView = !initial && !!open && !S.dateSet && date === S.date;
+      if (date && !sameView && (date !== S.date || !S.dateSet)) applyDay(date);
+      else if (!date && S.dateSet) { S.scope = homeScope; S.date = today; S.dateSet = false; S.range = null; S.cyc = 0; S.status = DEFAULT_STATUS; S.keep.clear(); S.cur = ''; picker.clear(); }
       S.open = open;
       S.pushed = !initial && !!open;
+      S.backTo = dateKey();
       if (open && open !== 'convo') S.cur = open;
       paintAll();
     } finally { applying = false; }
@@ -259,12 +302,13 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     writeHashParts(urlParts(), 'push');
     paintAll();
   }
+  const dateKey = (): string => S.dateSet ? S.date : '';
   function openDetail(what: string): void {
     const was = !!S.open;
     S.open = what;
     if (what !== 'convo') S.cur = what;
     /* 이미 상세가 열려 있으면 항목을 더 쌓지 않음 (뒤로 가기와 Esc 한 번에 닫힘) */
-    if (was) writeUrl('replace'); else S.pushed = writeHashParts(urlParts(), 'push');
+    if (was) writeUrl('replace'); else { S.backTo = dateKey(); S.pushed = writeHashParts(urlParts(), 'push'); }
     paintStrip(); paintDetail(); paintCur(false);
   }
   /** 상세가 열린 채 카드가 바뀌면 (j, k, 판정, 되돌리기) 주소도 그 카드로, 항목은 안 쌓음 */
@@ -276,15 +320,18 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   function closeDetail(): void {
     if (!S.open) return;
-    if (S.pushed) { S.pushed = false; history.back(); return; }
+    /* 상세를 연 뒤 날짜 조건을 껐으면 뒤로 가지 않음 (그 주소가 끈 조건을 되살림) */
+    const back = S.pushed && S.backTo === dateKey();
+    S.pushed = false;
+    if (back) { history.back(); return; }
     S.open = '';
     writeUrl('replace');
     paintStrip(); paintDetail();
   }
 
   /* ── 판정 ── */
-  function showToast(text: string, warn = false): void {
-    toast = { text, warn };
+  function showToast(text: string, warn = false, canUndo = !warn): void {
+    toast = { text, warn, undo: canUndo };
     paintFbar();
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => { toast = null; paintFbar(); }, 4800);
@@ -344,6 +391,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   async function undo(): Promise<void> {
     const last = S.undo.pop();
     if (!last) return;
+    if (last.many) return undoMany(last.many);
     const it = byId.get(last.id);
     if (!it) return;
     const events: JudgeEvent[] = planRestore(m.stateOf(it), last.before);
@@ -368,8 +416,90 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     }
   }
 
+  /* ── 여러 개 ── */
+  const picker = createPicker({ m, host: groupsEl, list: () => list, fresh: () => list.filter((it) => matchItem(m, { ...S, keep: new Set() }, it)), paint: () => paintFbar(), warn: (text) => showToast(text, true), judge: judgeMany, tag: tagMany });
+  /** 보내고 결과를 알림. 화면은 먼저 바꾸고, 실패하면 되돌아온 값으로 다시 그림 */
+  async function finishMany(ids: string[], sending: ReturnType<RoomModel['sendMany']>, done: string, canUndo: boolean): Promise<boolean> {
+    /* 조건에서 벗어난 것은 목록에서 빠짐 (한 건 판정과 달리 제자리에 안 둠: 이어서 전체를 고를 때 섞임) */
+    const repaint = (): void => {
+      const top = scrollEl.scrollTop;
+      for (const id of ids) S.keep.delete(id);
+      paintFeed(); scrollEl.scrollTop = top; paintCur(false); paintChrome();
+      if (S.open) paintDetail();
+    };
+    repaint();
+    const r = await sending;
+    if (r === 'denied' || r === 'collided') { repaint(); showToast(m.sendWord(r), true); return false; }
+    if (r === 'queued') showToast(m.sendWord(r), true); else showToast(done, false, canUndo);
+    return true;
+  }
+  const stateById = (id: string): ReturnType<RoomModel['stateOf']> => m.stateOf(byId.get(id) as RoomItem);
+  async function judgeMany(all: string[], kind: Judge): Promise<boolean> {
+    const ids = all.filter((id) => judgeOf(stateById(id)) !== kind);
+    if (kind === 'now' && nowCount() + ids.length > m.nowCap()) { showToast('지금은 ' + m.nowCap() + '건까지, 이미 ' + nowCount() + '건', true); return false; }
+    const before: Before[] = ids.map((id) => ({ id, before: { priority: stateById(id).priority, status: stateById(id).status } }));
+    const ok = await finishMany(ids, m.sendMany(ids.map((id) => ({ id, events: planJudge(stateById(id), kind) }))), JUDGE_NAME[kind] + ' ' + ids.length + '건', ids.length > 0);
+    if (ok && ids.length) S.undo.push({ ...before[0], many: before });
+    return ok;
+  }
+  async function undoMany(before: Before[]): Promise<void> {
+    toast = null;
+    const jobs = before.map((b) => ({ id: b.id, events: planRestore(stateById(b.id), b.before), tag: b.tag })).filter((j) => j.events.length || j.tag);
+    const ok = await finishMany(before.map((b) => b.id), m.sendMany(jobs), before.length + '건 되돌림', false);
+    if (!ok) S.undo.push({ ...before[0], many: before });
+  }
+  async function tagMany(ids: string[], add: Tagging): Promise<boolean> {
+    const before: Before[] = ids.map((id) => { const s = stateById(id); return { id, before: { priority: s.priority, status: s.status }, tag: { intent: s.intent.slice(), topic: s.topic.slice(), domain: s.domain } }; });
+    const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])];
+    const jobs = ids.map((id) => { const s = stateById(id); return { id, tag: { intent: union(s.intent, add.intent), topic: union(s.topic, add.topic), domain: add.domain || s.domain } }; });
+    const ok = await finishMany(ids, m.sendMany(jobs), ids.length + '건에 분류 추가', true);
+    if (ok) S.undo.push({ ...before[0], many: before });
+    return ok;
+  }
+
   /* ── 손 ── */
+  function setScope(scope: Scope): void {
+    S.scope = homeScope = scope;
+    if (S.src && !inScope(scope, S.src)) { S.src = ''; S.botOnly = false; S.bot = false; }
+    try { localStorage.setItem(SCOPE_KEY, scope); } catch { /* 저장 막힘 */ }
+  }
+  function toggleTag(axis: TagAxis, value: string): void {
+    const on = S.tags[axis];
+    const at = on.indexOf(value);
+    if (at >= 0) on.splice(at, 1); else on.push(value);
+  }
+  /** 조건이 바뀐 뒤 처음부터 다시 */
+  function refilter(): void {
+    if (!S.src && !S.range) S.scope = homeScope;
+    S.limit = FIRST_LIMIT; S.cur = ''; S.keep.clear(); picker.clear();
+    paintAll();
+    scrollEl.scrollTop = 0;
+  }
+  /** 'topic:개발' 꼴의 이름을 칸과 값으로 */
+  function tagKey(key: string): [TagAxis, string] | null {
+    const at = key.indexOf(':');
+    const axis = TAG_AXES.find((a) => a === key.slice(0, at));
+    return axis ? [axis, key.slice(at + 1)] : null;
+  }
+  function dropRange(): void {
+    S.range = null; S.cyc = 0; S.date = today;
+    if (S.dateSet) { S.dateSet = false; writeUrl('replace'); }
+  }
+  /** 출처 조건을 끔. 봇만 보기는 봇 조건까지 한 묶음 */
+  function clearSrc(): void { S.src = ''; if (S.botOnly) { S.bot = false; S.botOnly = false; } }
+  function dropFilter(key: string): void {
+    if (key === 'q') setQuery('', true);
+    else if (key === 'src') clearSrc();
+    else if (key === 'bot') S.bot = false;
+    else if (key === 'status') S.status = DEFAULT_STATUS;
+    else if (key === 'range') dropRange();
+    else { const t = tagKey(key.slice(2)); if (t) toggleTag(...t); }
+    refilter();
+    /* 끈 버튼은 사라지므로 다음 조건으로, 없으면 선택 버튼으로 */
+    fbarEl.querySelector<HTMLElement>('.bm-on, [data-pa="start"]')?.focus({ preventScroll: true });
+  }
   function resetFilters(): void {
+    S.scope = homeScope; S.tags = noTags();
     S.status = DEFAULT_STATUS; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; S.cyc = 0; S.limit = FIRST_LIMIT; S.keep.clear(); S.cur = '';
     setQuery('', true);
     if (S.dateSet) { S.dateSet = false; S.date = today; writeHashParts(urlParts(), 'replace'); }
@@ -379,19 +509,24 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const a = ARRIVALS.find((x) => x.key === key);
     if (!a) return;
     const on = !!S.range && S.range[0] === S.date && S.range[1] === S.date && S.src === a.src && (a.bot ? S.botOnly : !S.botOnly);
-    if (on) { S.status = DEFAULT_STATUS; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; }
-    else { S.status = 'all'; S.range = [S.date, S.date]; S.src = a.src; S.bot = a.bot; S.botOnly = a.bot; S.cyc = 0; }
-    S.limit = FIRST_LIMIT; S.cur = ''; S.keep.clear();
-    paintAll();
+    S.tags = noTags();
+    if (on) { S.scope = homeScope; S.status = DEFAULT_STATUS; S.range = null; S.src = ''; S.bot = false; S.botOnly = false; }
+    else {
+      /* 줄의 숫자는 그 날 들어온 것 전부라, 가려진 목록의 출처면 모두 보기로 (저장된 선택은 그대로) */
+      if (!inScope(S.scope, a.src)) S.scope = 'all';
+      S.status = 'all'; S.range = [S.date, S.date]; S.src = a.src; S.bot = a.bot; S.botOnly = a.bot; S.cyc = 0;
+    }
+    refilter();
   }
   function chipClick(key: string): void {
     const v = key.slice(2);
-    if (key === 'cycle') { S.cyc = (S.cyc + 1) % 4; S.range = cycleRange(S.cyc, today); S.date = today; S.dateSet = false; }
+    if (key.indexOf('c:') === 0) { dropRange(); S.cyc = Number(v); S.range = cycleRange(S.cyc, today); }
+    else if (key.indexOf('l:') === 0) setScope(v as Scope);
+    else if (key.indexOf('t:') === 0) { const t = tagKey(v); if (t) toggleTag(...t); }
     else if (key === 'bot') { S.bot = !S.bot; S.botOnly = false; }
-    else if (key.indexOf('s:') === 0) { S.status = v as Status; S.keep.clear(); }
-    else if (key.indexOf('r:') === 0) S.src = S.src === v ? '' : v;
-    S.limit = FIRST_LIMIT; S.cur = '';
-    paintAll();
+    else if (key.indexOf('s:') === 0) S.status = v as Status;
+    else if (key.indexOf('r:') === 0) { const on = S.src === v && !S.botOnly; clearSrc(); if (!on) S.src = v; }
+    refilter();
   }
   function move(dir: number): void {
     const at = list.findIndex((it) => it.id === S.cur);
@@ -422,9 +557,14 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function onClick(e: MouseEvent): void {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-open], a');
     if (S.pick && !(e.target as HTMLElement).closest('.bm-pop') && !(e.target as HTMLElement).closest('[data-act="dpick"]')) { S.pick = false; paintStrip(); }
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.bm-card');
+    if (card && picker.card(card.dataset.id || '', e)) return;
     if (!t || t.tagName === 'A') return;
     const act = t.dataset.act;
     if (t.dataset.day) return setDate(t.dataset.day);
+    if (picker.button(t)) return;
+    if (t.dataset.un !== undefined) return dropFilter(t.dataset.un);
+    if (t.dataset.ft) { const k = tagKey(t.dataset.ft); if (k && !S.tags[k[0]].includes(k[1])) { toggleTag(...k); refilter(); } return; }
     if (t.dataset.arr) return arrClick(t.dataset.arr);
     if (t.dataset.chip) return chipClick(t.dataset.chip);
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }
@@ -441,7 +581,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     else if (act === 'close') closeDetail();
     else if (act === 'prev') move(-1);
     else if (act === 'nextc') move(1);
-    else if (act === 'sort') { S.sort = SORTS[(SORTS.indexOf(S.sort) + 1) % SORTS.length]; try { localStorage.setItem(SORT_KEY, S.sort); } catch { /* 저장 막힘 */ } paintRail(); paintFeed(); paintCur(false); }
+    else if (act === 'filters') {
+      const on = wrap.classList.toggle('filters-open');
+      t.setAttribute('aria-expanded', String(on));
+      (t.querySelector('[data-flabel]') as HTMLElement).textContent = on ? '접기' : '필터';
+    }
+    else if (act === 'scopeall') { setScope('all'); refilter(); }
     else if (act === 'reset') resetFilters();
     else if (act === 'clearq') { setQuery('', true); paintAll(); }
     else if (act === 'today') { S.range = null; S.src = ''; S.status = DEFAULT_STATUS; S.date = today; S.dateSet = false; S.cur = ''; writeUrl('replace'); paintAll(); }
@@ -450,6 +595,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     else if (act === 'media') { const it = byId.get(S.open); if (it) m.openMedia(it, t); }
     else if (act === 'x-preview') void m.retryPreview(S.open);
   }
+  /* Shift 클릭으로 고를 때 글자가 긁히지 않게 */
+  groupsEl.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); });
   /* 검색 칸은 다시 그리지 않음: 공백, 캐럿, 한글 조합이 그대로. 조합 중에는 끝날 때까지 기다림 */
   let composing = false;
   const runQuery = (raw: string): void => { setQuery(raw); paintFeed(); paintCur(false); paintChrome(); };
@@ -467,6 +614,13 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   });
   wrap.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
+    const sort = t.classList.contains('bm-sort') && SORTS.find((k) => k === t.value);
+    if (sort) {
+      S.sort = sort; S.limit = FIRST_LIMIT;
+      try { localStorage.setItem(SORT_KEY, sort); } catch { /* 저장 막힘 */ }
+      paintFeed(); paintCur(false); scrollEl.scrollTop = 0;
+      return;
+    }
     if (t.id !== 'bm-note' || !S.open) return;
     void m.sendNote(S.open, t.value).then((r) => { if (r === 'denied' || r === 'collided') showToast(m.sendWord(r), true); });
   });
@@ -481,11 +635,14 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (tag === 'VIDEO' && k.startsWith('Arrow')) return;
     if (k === 'Escape') {
       if (S.pick) { e.preventDefault(); S.pick = false; paintStrip(); }
+      else if (picker.escape()) e.preventDefault();
       else if (S.open) { e.preventDefault(); closeDetail(); }
       return;
     }
     if (k === 'ArrowDown' || k === 'j' || k === 'ArrowRight') { e.preventDefault(); move(1); return; }
     if (k === 'ArrowUp' || k === 'k' || k === 'ArrowLeft') { e.preventDefault(); move(-1); return; }
+    /* 고르는 중에는 카드 하나를 판정하는 키를 안 받음 */
+    if (picker.on && /^[1-4zZ]$/.test(k)) return;
     if (/^[1-4]$/.test(k)) {
       e.preventDefault();
       const j = (['now', 'soon', 'someday', 'drop'] as Judge[])[parseInt(k, 10) - 1];
@@ -495,7 +652,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       return;
     }
     if (k === 'z' || k === 'Z') { void undo(); return; }
-    if (k === 'Enter' && tag !== 'BUTTON' && tag !== 'A' && S.cur) openDetail(S.cur);
+    if (k === 'Enter' && tag !== 'BUTTON' && tag !== 'A' && S.cur && !picker.card(S.cur, e)) openDetail(S.cur);
   }
   const onHash = (): void => applyUrl(false);
   scrollEl.addEventListener('scroll', () => {
