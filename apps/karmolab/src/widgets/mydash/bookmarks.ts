@@ -788,7 +788,7 @@ import type { TagGroup } from './bookmark-detail';
       const videoSrc = tweet && m && m.video ? safeLinkUrl(m.video.src) || '' : '';
       const blurb = tweet && m ? text(m.text).trim() : m && m.kind === 'page' ? text(m.description).trim() : '';
       return {
-        image, video: videoSrc ? { src: videoSrc, poster } : null, playable: !!poster && !ph, viewable: mediaItems(it).length > 0, blurb, youtube: youtubeId(it.url), link: safeLinkUrl(it.url) || '',
+        image, images: tweet && m && m.photos ? m.photos.slice(1).map((p) => picUrl(text(p.url), 'medium')).filter(Boolean) : [], video: videoSrc ? { src: videoSrc, poster } : null, playable: !!poster && !ph, viewable: mediaItems(it).length > 0, blurb, youtube: youtubeId(it.url), link: safeLinkUrl(it.url) || '',
         preview: needsXPreview(it) ? { message: retryMessage.get(id) || previewReason(m?.reason), busy: retrying.has(id) } : null,
       };
     }

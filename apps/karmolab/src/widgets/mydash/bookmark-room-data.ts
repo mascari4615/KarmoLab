@@ -2,7 +2,7 @@
  * 북마크 방의 거르기와 숫자 계산 (화면 상태를 인자로 받는 함수들)
  *
  * bookmark-room.ts 가 쥔 상태 `S` 중 거르기에 쓰는 칸만 `RoomFilter` 로 받음
- * 조건은 칸 (목록, 주제, 출처 등) 끼리는 모두 맞아야 하고, 태그 한 칸 안에서는 하나만 맞으면 됨
+ * 조건은 칸 (목록, 주제, 출처, 상태 등) 끼리는 모두 맞아야 하고, 한 칸 안에서 고른 것끼리는 하나만 맞으면 됨
  */
 import { isBotItem, judgeOf } from './bookmark-judge';
 import { ARRIVALS, CYCLE_DAYS, cycleLabel, dayOf } from './bookmark-days';
@@ -11,10 +11,9 @@ import type { RoomItem, RoomModel, TagAxis } from './bookmark-room-types';
 import { SRC_NAME } from './bookmark-view';
 import type { RailData, StripData } from './bookmark-view';
 
-export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | 'all';
-/** 방을 열었을 때의 상태 거름. 새로 들어온 순 열람이 기본, 판정 대기는 칩으로 고름 */
-export const DEFAULT_STATUS: Status = 'all';
-export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ['all', '전체']];
+/** 고른 상태가 없으면 전체 (새로 들어온 순 열람이 기본, 판정 대기는 눌러서 고름) */
+export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop';
+export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림']];
 export const SORTS = ['new', 'old', 'title', 'priority'] as const;
 export const SORT_LABEL = { new: '최신순', old: '오래된순', title: '이름순', priority: '우선순위순' };
 
@@ -32,15 +31,15 @@ export const NONE = '';
 
 export type RoomFilter = {
   scope: Scope; tags: TagFilter;
-  status: Status; src: string; bot: boolean; botOnly: boolean; range: [string, string] | null; cyc: number;
+  status: Status[]; src: string[]; bot: boolean; botOnly: boolean; range: [string, string] | null; cyc: number;
   q: string; qRaw: string; sort: (typeof SORTS)[number]; keep: Set<string>; date: string;
 };
 type Dim = 'bot' | 'scope' | 'src' | 'range' | 'q' | 'status' | TagAxis;
 
 function statusOk(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
-  if (f.status === 'all') return true;
-  if (f.status === 'pending') return m.isPending(it);
-  return judgeOf(m.stateOf(it)) === f.status;
+  if (!f.status.length) return true;
+  const judge = judgeOf(m.stateOf(it));
+  return f.status.some((s) => (s === 'pending' ? m.isPending(it) : judge === s));
 }
 
 /** 안 맞는 칸 이름 (맞으면 빈 글자). 둘 이상이면 null: 칩 숫자는 그 칸 하나만 안 맞는 항목까지 셈 */
@@ -52,7 +51,7 @@ function failing(m: RoomModel, f: RoomFilter, it: RoomItem): Dim | '' | null {
   const miss = (d: Dim): boolean => { if (bad) return true; bad = d; return false; };
   if (!kept && (f.botOnly ? !bot : bot && !f.bot) && miss('bot')) return null;
   if (!inScope(f.scope, it.src) && miss('scope')) return null;
-  if (f.src && it.src !== f.src && miss('src')) return null;
+  if (f.src.length && !f.src.includes(it.src || '') && miss('src')) return null;
   if (f.range) { const d = dayOf(it); if ((d < f.range[0] || d > f.range[1]) && miss('range')) return null; }
   for (const axis of TAG_AXES) {
     const want = f.tags[axis];
@@ -88,29 +87,33 @@ export function activeFilters(m: RoomModel, f: RoomFilter): Array<{ key: string;
   const out: Array<{ key: string; label: string }> = [];
   if (f.q) out.push({ key: 'q', label: '검색 ' + f.qRaw.trim() });
   for (const axis of TAG_AXES) for (const v of f.tags[axis]) out.push({ key: 't:' + axis + ':' + v, label: v === NONE ? m.axisLabel(axis) + ' 없음' : m.tagLabel(axis, v) });
-  if (f.src) out.push({ key: 'src', label: f.botOnly ? '봇' : SRC_NAME[f.src] || f.src });
+  if (f.botOnly) out.push({ key: 'src', label: '봇' });
+  else for (const s of f.src) out.push({ key: 'r:' + s, label: SRC_NAME[s] || s });
   if (f.bot && !f.botOnly) out.push({ key: 'bot', label: '봇 포함' });
-  if (f.status !== DEFAULT_STATUS) out.push({ key: 'status', label: STATUS_ROWS.find(([k]) => k === f.status)?.[1] || f.status });
+  for (const [k, label] of STATUS_ROWS) if (f.status.includes(k)) out.push({ key: 's:' + k, label });
   if (f.range) out.push({ key: 'range', label: f.cyc ? cycleLabel(f.cyc) : f.range[0].slice(5).replace('-', '.') });
   return out;
 }
 
-/** 왼쪽 판의 칩과 숫자. 숫자는 다른 조건을 지킨 채 그 칩을 눌렀을 때의 건수 */
+/** 필터 판의 버튼과 숫자. 숫자는 다른 조건을 지킨 채 그 칩을 눌렀을 때의 건수 */
 export function railData(m: RoomModel, f: RoomFilter): RailData {
-  const status: Record<string, number> = { pending: 0, now: 0, soon: 0, someday: 0, drop: 0, all: 0 };
+  const status: Record<string, number> = { pending: 0, now: 0, soon: 0, someday: 0, drop: 0 };
   const scope: Record<string, number> = { personal: 0, collected: 0, all: 0 };
   const bySrc: Record<string, number> = {};
   const byTag = new Map<TagAxis, Map<string, number>>(TAG_AXES.map((a) => [a, new Map<string, number>()]));
+  /** 하나라도 있는 형태. 조건 때문에 0 건이 되어도 아이콘 자리를 지킴 */
+  const forms = new Set<string>();
   let bots = 0, nowAll = 0;
   for (const it of m.items) {
     const judge = judgeOf(m.stateOf(it));
     if (judge === 'now') nowAll++;
+    for (const v of m.tagsOf(it, 'form')) forms.add(v);
     const bad = failing(m, f, it);
     if (bad === null) continue;
     if (isBotItem(it) && (!bad || bad === 'bot')) bots++;
     if (!bad || bad === 'scope') { scope.all++; scope[it.src === 'kakao-group' ? 'collected' : 'personal']++; }
     if (!bad || bad === 'src') bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
-    if (!bad || bad === 'status') { status.all++; if (m.isPending(it)) status.pending++; if (judge) status[judge]++; }
+    if (!bad || bad === 'status') { if (m.isPending(it)) status.pending++; if (judge) status[judge]++; }
     for (const axis of TAG_AXES) {
       if (bad && bad !== axis) continue;
       const counts = byTag.get(axis) as Map<string, number>;
@@ -120,7 +123,7 @@ export function railData(m: RoomModel, f: RoomFilter): RailData {
   }
   const tags = TAG_AXES.map((axis) => {
     const counts = byTag.get(axis) as Map<string, number>;
-    const keys = new Set([...counts.keys(), ...f.tags[axis]]);
+    const keys = new Set([...counts.keys(), ...f.tags[axis], ...(axis === 'form' ? forms : [])]);
     keys.delete(NONE);
     const chips = [...keys].map((v) => ({ key: v, label: m.tagLabel(axis, v), n: counts.get(v) || 0, on: f.tags[axis].includes(v) }))
       .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
@@ -128,17 +131,17 @@ export function railData(m: RoomModel, f: RoomFilter): RailData {
     if (none.on || (chips.length && none.n)) chips.push(none);
     return { axis, label: m.axisLabel(axis), chips };
   }).filter((g) => g.chips.length);
-  return { q: f.qRaw, sort: f.sort, sorts: SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] })), active: activeFilters(m, f).length,
+  return { sort: f.sort, sorts: SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] })),
     scopes: SCOPES.map(([key, label]) => ({ key, label, n: scope[key], on: f.scope === key })), tags,
-    status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), on: f.status === key })),
-    srcs: Object.keys(SRC_NAME).filter((k) => bySrc[k] || f.src === k).map((k) => ({ key: k, src: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: f.src === k })),
+    status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),
+    srcs: Object.keys(SRC_NAME).filter((k) => inScope(f.scope, k) || f.src.includes(k)).map((k) => ({ key: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: !f.botOnly && f.src.includes(k) })),
     bot: { n: bots, on: f.bot },
     periods: CYCLE_DAYS.map((_, i) => ({ key: String(i), label: cycleLabel(i), on: i ? !!f.range && f.cyc === i : !f.range })) };
 }
 
 /** 새로 들어옴 줄의 출처 칩 (그 날 수가 있는 것만, 실패한 날은 단체방 칸을 0 으로 남김) */
 export function stripChips(f: RoomFilter, by: Record<string, number> | undefined, warn: boolean): StripData['chips'] {
-  return ARRIVALS.map((a) => ({ key: a.key, src: a.src, bot: a.bot, label: a.label, n: by?.[a.key] || 0, noLabel: !!a.noLabel,
-    on: !!f.range && f.range[0] === f.date && f.range[1] === f.date && f.src === a.src && (a.bot ? f.botOnly : !f.botOnly) }))
+  return ARRIVALS.map((a) => ({ key: a.key, src: a.src, bot: a.bot, label: a.label, n: by?.[a.key] || 0,
+    on: !!f.range && f.range[0] === f.date && f.range[1] === f.date && f.src.length === 1 && f.src[0] === a.src && (a.bot ? f.botOnly : !f.botOnly) }))
     .filter((c) => c.n > 0 || (warn && c.key === 'kgH'));
 }

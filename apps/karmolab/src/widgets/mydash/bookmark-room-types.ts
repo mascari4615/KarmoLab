@@ -6,7 +6,7 @@ import type { JudgeEvent } from './bookmark-judge';
 import type { CardPic } from './bookmark-view';
 import type { DetailData, TagGroup } from './bookmark-detail';
 
-/** 거르기에 쓰는 태그 칸 (왼쪽 판의 차례) */
+/** 거르기에 쓰는 태그 칸 (필터 판의 차례) */
 export type TagAxis = 'topic' | 'domain' | 'form' | 'intent';
 export const TAG_AXES: readonly TagAxis[] = ['topic', 'domain', 'form', 'intent'];
 export type Tagging = { intent: string[]; topic: string[]; domain: string | null };
@@ -22,7 +22,7 @@ export type RoomModel = {
   haystack(it: RoomItem): string;
   pic(it: RoomItem): CardPic | null;
   who(it: RoomItem): string;
-  detail(it: RoomItem): Pick<DetailData, 'image' | 'video' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
+  detail(it: RoomItem): Pick<DetailData, 'image' | 'images' | 'video' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;
   tagGroups(it: RoomItem): TagGroup[];
   /** 지금 달린 태그 값 (사람이 바꾼 것 반영) */
   tagsOf(it: RoomItem, axis: TagAxis): string[];

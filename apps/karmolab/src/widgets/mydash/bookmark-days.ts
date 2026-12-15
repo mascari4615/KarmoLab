@@ -33,11 +33,11 @@ export function dayOf(it: { addedAt?: string | null }): string {
 
 /** 새로 들어옴 줄 칸 (출처와 봇 여부) */
 export type ArrivalKey = 'kgH' | 'kgB' | 'yt' | 'x' | 'edge' | 'me' | 'memo';
-export const ARRIVALS: Array<{ key: ArrivalKey; src: string; bot: boolean; label: string; noLabel?: boolean }> = [
+export const ARRIVALS: Array<{ key: ArrivalKey; src: string; bot: boolean; label: string }> = [
   { key: 'kgH', src: 'kakao-group', bot: false, label: '단체방' },
   { key: 'kgB', src: 'kakao-group', bot: true, label: '봇' },
   { key: 'yt', src: 'youtube', bot: false, label: '유튜브' },
-  { key: 'x', src: 'x', bot: false, label: 'X', noLabel: true },
+  { key: 'x', src: 'x', bot: false, label: 'X' },
   { key: 'edge', src: 'edge', bot: false, label: '브라우저' },
   { key: 'me', src: 'kakao', bot: false, label: '내 채팅' },
   { key: 'memo', src: 'memo', bot: false, label: '메모' },

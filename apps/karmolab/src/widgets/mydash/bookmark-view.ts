@@ -1,8 +1,8 @@
 /**
- * 북마크 방 HTML 조각 (시안 v1c 의 DOM 그대로)
+ * 북마크 방 HTML 조각
  *
  * 순수 함수: 받은 값으로 문자열만 만듦, 상태와 이벤트는 bookmark-room.ts 몫
- * 시각 정본: memo changes/dash-feedback-20261202/bookmarks-kakao-merge/mock/bookmarks-v1c.html
+ * 시각 정본: memo changes/dash-feedback-20261202/bookmarks-visual-round-3/mock/index.html
  */
 import { esc } from './kit';
 import { JUDGES } from './bookmark-judge';
@@ -17,12 +17,14 @@ export type CardData = {
   src: string;
   bot: boolean;
   title: string;
-  /** 사진이 없는 글 카드의 본문 */
-  textOnly: boolean;
   pic: CardPic | null;
   who: string;
   time: string;
   judge: Judge | null;
+  /** 판정 대기 */
+  pending: boolean;
+  /** 형태 값 (그림이 없을 때 그 자리의 아이콘) */
+  form: string;
   selected: boolean;
   /** 여러 개 고르기에서 고른 카드 */
   picked: boolean;
@@ -33,6 +35,23 @@ export type CardData = {
 export function ic(name: string): string {
   return '<i class="bm-ic bm-ic-' + name + '" aria-hidden="true"></i>';
 }
+
+/** 글자색을 따르는 아이콘 (밝은 판과 어두운 판, 켜진 버튼에서 같은 그림) */
+function mark(name: string): string {
+  return '<i class="bm-mk bm-mk-' + name + '" aria-hidden="true"></i>';
+}
+const SRC_MARK: Record<string, string> = { edge: 'globe', memo: 'memo', kakao: 'me', 'kakao-group': 'talk' };
+function srcMark(src: string): string {
+  if (src === 'x') return '<span class="bm-gl" aria-hidden="true">X</span>';
+  if (src === 'youtube') return '<i class="bm-gl-yt" aria-hidden="true"></i>';
+  return mark(SRC_MARK[src] || 'globe');
+}
+/** 봇이 올린 것: 대화 위에 작은 톱니 (도구 아이콘과 구별) */
+const BOT_MARK = '<span class="bm-botmk" aria-hidden="true">' + mark('talk') + mark('set') + '</span>';
+/** 형태 버튼의 차례. 여기 없는 값은 글자 칩으로 */
+export const FORMS: readonly string[] = ['thread', 'video', 'note', 'article', 'image', 'tool', 'repo', 'doc'];
+const formMark = (form: string): string => mark(form === 'note' ? 'memo' : FORMS.includes(form) ? form : 'article');
+export const STATUS_MARK: Record<string, string> = { pending: 'inbox', now: 'now', soon: 'soon', someday: 'someday', drop: 'drop' };
 
 function srcInner(src: string, bot: boolean): string {
   let inner: string;
@@ -52,31 +71,24 @@ export function srcIcon(src: string, size: 's24' | 's32', bot = false): string {
 /** 상세의 판정 버튼 (이름은 항상 글자, 숫자 키 1~4). 카드에는 버튼 없이 정해진 판정 이름만 */
 export function judgeBig(judge: Judge | null): string {
   return '<div class="bm-jbig" role="group" aria-label="판정">' + JUDGES.map((k, i) =>
-    '<button type="button" class="bm-jb2' + (judge === k ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + (judge === k) + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + JUDGE_NAME[k] + '</button>').join('') + '</div>';
+    '<button type="button" class="bm-jb2' + (judge === k ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + (judge === k) + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + mark(STATUS_MARK[k]) + '<span>' + JUDGE_NAME[k] + '</span></button>').join('') + '</div>';
 }
 
-function ratio(w?: number, h?: number): string {
-  const r = w && h ? Math.max(0.62, Math.min(1.9, w / h)) : 0.75;
-  return r.toFixed(3);
-}
-
+/** 왼쪽 그림, 오른쪽 정보. 그림이 없으면 그 자리에 형태 아이콘 */
 export function cardHtml(c: CardData): string {
-  const tab = c.selected;
-  const open = 'data-open="' + esc(c.id) + '" tabindex="' + (tab ? '0' : '-1') + '" aria-label="' + esc(c.title) + ' 열기"';
+  const tab = c.selected ? '0' : '-1';
   let h = '<article class="bm-card' + (c.selected ? ' is-sel' : '') + (c.picked ? ' is-picked' : '') + (c.bot ? ' is-bot' : '') + '" data-id="' + esc(c.id) + '">';
-  if (c.pic && !c.textOnly) {
-    h += '<button type="button" class="bm-pic" ' + open + ' style="--ar:' + ratio(c.pic.w, c.pic.h) + '"><img src="' + esc(c.pic.url) + '" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">' +
-      (c.pic.video ? '<span class="bm-play" aria-hidden="true">▶</span>' : '') + (c.pic.more > 0 ? '<span class="bm-cnt">+' + c.pic.more + '</span>' : '') + '</button>';
-    h += '<div class="bm-cap"><b class="bm-ttl">' + esc(c.title) + '</b>';
-  } else {
-    h += '<button type="button" class="bm-txt" ' + open + '><span>' + esc(c.title) + '</span></button><div class="bm-cap">';
-  }
-  h += '<div class="bm-meta">' + srcIcon(c.src, 's24', c.bot) + (c.judge ? '<span class="bm-jt">' + JUDGE_NAME[c.judge] + '</span>' : '') + (c.time ? '<time>' + esc(c.time) + '</time>' : '') + '<span class="bm-who">' + esc(c.who) + '</span></div>';
-  if (c.tags.length) {
-    h += '<div class="bm-ctags">' + c.tags.map((x) => '<button type="button" class="bm-ctag" data-ft="' + esc(x.key) + '" tabindex="' + (tab ? '0' : '-1') + '" title="' + esc(x.label) + ' 태그로 거르기">' + esc(x.label) + '</button>').join('') + '</div>';
-  }
-  h += '</div>';
-  return h + '</article>';
+  h += '<button type="button" class="bm-pic" data-open="' + esc(c.id) + '" tabindex="' + tab + '" aria-label="' + esc(c.title) + ' 열기">';
+  if (c.pic) {
+    h += '<img src="' + esc(c.pic.url) + '" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">' +
+      (c.pic.video ? '<span class="bm-play" aria-hidden="true">▶</span>' : '') + (c.pic.more > 0 ? '<span class="bm-cnt">+' + c.pic.more + '</span>' : '');
+  } else h += formMark(c.form);
+  h += '</button><div class="bm-cap"><b class="bm-ttl">' + esc(c.title) + '</b><span class="bm-who">' + (c.time ? '<time>' + esc(c.time) + '</time> ' : '') + esc(c.who) + '</span>';
+  h += '<div class="bm-meta"><span class="bm-src" role="img" aria-label="' + esc(SRC_NAME[c.src] || c.src) + (c.bot ? ' 봇' : '') + '" title="' + esc(SRC_NAME[c.src] || c.src) + (c.bot ? ' 봇' : '') + '">' + (c.bot ? BOT_MARK : srcMark(c.src)) + '</span>';
+  h += '<span class="bm-ctags">' + c.tags.map((x) => '<button type="button" class="bm-ctag" data-ft="' + esc(x.key) + '" tabindex="' + tab + '" title="' + esc(x.label) + ' 태그로 거르기">' + esc(x.label) + '</button>').join('') + '</span>';
+  if (c.judge) h += '<span class="bm-jt" title="' + JUDGE_NAME[c.judge] + '">' + mark(STATUS_MARK[c.judge]) + '<span class="bm-sr">' + JUDGE_NAME[c.judge] + '</span></span>';
+  else if (c.pending) h += '<span class="bm-wait" role="img" aria-label="대기" title="대기">' + mark('inbox') + '</span>';
+  return h + '</div></div></article>';
 }
 
 export type StripData = {
@@ -84,10 +96,9 @@ export type StripData = {
   today: boolean;
   hasPrev: boolean;
   hasNext: boolean;
-  chips: Array<{ key: string; src: string; bot: boolean; label: string; n: number; on: boolean; noLabel: boolean }>;
+  chips: Array<{ key: string; src: string; bot: boolean; label: string; n: number; on: boolean }>;
   warn: boolean;
   convoOn: boolean;
-  menuOpen: boolean;
   pickOpen: boolean;
   days: Array<{ date: string; n: number; warn: boolean; on: boolean }>;
 };
@@ -96,56 +107,74 @@ export function md(date: string): string {
   return date.slice(5).replace('-', '.');
 }
 
+/** 방의 틀. 검색 칸은 다시 그리지 않음 (초점, 캐럿, 한글 조합 유지) */
+export function roomShell(q: string): string {
+  return '<header class="bm-strip"><button type="button" class="bm-mbtn" data-act="menu" aria-label="메뉴" title="메뉴 (Esc)"><i></i><i></i><i></i></button>' +
+    '<label class="bm-qbox">' + mark('find') + '<input id="bm-q" type="search" aria-label="검색" placeholder="검색" value="' + esc(q) + '" autocomplete="off"></label>' +
+    '<button type="button" class="bm-btn bm-fopen" data-act="filters" aria-controls="bm-filters">필터<b data-fcount></b></button>' +
+    '<div class="bm-group0" data-strip></div><div class="bm-group0 bm-tools" data-tools></div></header>' +
+    '<div class="bm-body"><div class="bm-left" data-left><aside class="bm-rail" data-rail aria-label="필터"></aside><section class="bm-feed"><div class="bm-fbar" data-fbar></div><div class="bm-scroll" data-scroll><div data-groups></div></div></section></div>' +
+    '<div class="bm-split" data-split role="separator" tabindex="0" aria-orientation="vertical" aria-label="목록과 상세의 폭" title="끌어서 폭 조절, 두 번 눌러 처음대로" hidden></div>' +
+    '<aside class="bm-detail" data-detail hidden aria-label="상세"></aside></div><div class="bm-toasts" data-toast></div>';
+}
+
 export function stripHtml(s: StripData): string {
-  let h = '<button type="button" class="bm-mbtn" data-act="menu" aria-label="메뉴" title="메뉴 (Esc)" aria-expanded="' + s.menuOpen + '"><i></i><i></i><i></i></button>';
-  h += '<span class="bm-pl roomic" title="북마크">' + ic('book') + '</span><span class="bm-stitle">새로 들어옴</span>';
-  h += '<div class="bm-dnav"><button type="button" class="bm-dbtn" data-act="dprev" aria-label="이전 날" title="이전 날"' + (s.hasPrev ? '' : ' disabled') + '>←</button>';
+  let h = '<div class="bm-dnav"><button type="button" class="bm-dbtn" data-act="dprev" aria-label="이전 날" title="이전 날"' + (s.hasPrev ? '' : ' disabled') + '>←</button>';
   h += '<button type="button" class="bm-dtext" data-act="dpick" aria-label="날짜 고르기" title="날짜 고르기" aria-expanded="' + s.pickOpen + '">' + md(s.date) + (s.today ? '<span class="bm-today">오늘</span>' : '') + '</button>';
   h += '<button type="button" class="bm-dbtn" data-act="dnext" aria-label="다음 날" title="다음 날"' + (s.hasNext ? '' : ' disabled') + '>→</button>';
   h += '<div class="bm-pop" role="listbox" aria-label="날짜 고르기"' + (s.pickOpen ? '' : ' hidden') + '>' + (s.pickOpen ? s.days.map((d) =>
     '<button type="button" data-day="' + d.date + '" aria-pressed="' + d.on + '"><b>' + md(d.date) + '</b><span>' + d.n + '건</span>' + (d.warn ? '<span class="bm-wm" aria-label="실패">!</span>' : '') + '</button>').join('') : '') + '</div></div>';
-  h += '<div class="bm-arrs">' + s.chips.map((c) =>
-    '<button type="button" class="bm-arr' + (c.bot ? ' bot' : '') + '" data-arr="' + c.key + '" aria-pressed="' + c.on + '" aria-label="' + esc(c.label) + ' ' + c.n + '" title="' + esc(c.label) + '">' + srcIcon(c.src, 's24', c.bot) +
-    (c.noLabel ? '' : '<span class="bm-lb">' + esc(c.label) + '</span>') + '<span class="bm-n">' + c.n + '</span></button>').join('') + '</div>';
+  if (s.chips.length) h += '<div class="bm-arrs" role="group" aria-label="그날 들어온 것">' + s.chips.map((c) =>
+    '<button type="button" class="bm-arr" data-arr="' + c.key + '" aria-pressed="' + c.on + '" aria-label="' + md(s.date) + '에 들어온 ' + esc(c.label) + ' ' + c.n + '건" title="' + md(s.date) + ' ' + esc(c.label) + ' ' + c.n + '건">' +
+    (c.bot ? BOT_MARK : srcMark(c.src)) + '<span class="bm-n">' + c.n + '</span></button>').join('') + '</div>';
   if (s.warn) h += '<button type="button" class="bm-warnb" data-act="convo" aria-label="마지막 실행 실패" title="마지막 실행 실패"><span class="bm-wm" aria-hidden="true">!</span>실행 실패</button>';
-  h += '<button type="button" class="bm-cvbtn" data-act="convo" aria-pressed="' + s.convoOn + '" aria-label="대화 요약과 원문" title="대화 요약과 원문"><span class="bm-pl s24">' + ic('talk') + '</span>대화</button>';
-  return h;
+  return h + '<button type="button" class="bm-cvbtn" data-act="convo" aria-pressed="' + s.convoOn + '" aria-label="대화 요약과 원문" title="대화 요약과 원문">' + mark('talk') + '대화</button>';
 }
 
 export type RailData = {
-  q: string;
   sort: string;
   sorts: Array<{ key: string; label: string }>;
-  /** 켜진 조건 수 (폰의 필터 버튼) */
-  active: number;
   scopes: Array<{ key: string; label: string; n: number; on: boolean }>;
   tags: Array<{ axis: string; label: string; chips: Array<{ key: string; label: string; n: number; on: boolean }> }>;
-  status: Array<{ key: string; label: string; n: string; on: boolean }>;
-  srcs: Array<{ key: string; src: string; label: string; n: number; on: boolean }>;
+  status: Array<{ key: string; label: string; n: string; zero: boolean; on: boolean }>;
+  srcs: Array<{ key: string; label: string; n: number; on: boolean }>;
   bot: { n: number; on: boolean };
   periods: Array<{ key: string; label: string; on: boolean }>;
 };
 
-function chip(o: { key: string; label: string; n: string; on: boolean; icon?: string; text?: string; dash?: boolean; small?: boolean }): string {
-  return '<button type="button" class="bm-chip' + (o.dash ? ' dash' : '') + (o.small ? ' sm' : '') + '" data-chip="' + esc(o.key) + '" aria-pressed="' + o.on + '" aria-label="' + esc(o.label + (o.n ? ' ' + o.n : '')) + '" title="' + esc(o.label) + '">' +
-    (o.icon ? '<span class="bm-pl s24">' + o.icon + '</span>' : '') + (o.text ? '<span class="bm-lb">' + esc(o.text) + '</span>' : '') + (o.n ? '<span class="bm-n">' + esc(o.n) + '</span>' : '') + '</button>';
+/** 목록 고르기와 정렬 */
+export function toolsHtml(r: RailData): string {
+  return '<div class="bm-seg" role="group" aria-label="목록">' + r.scopes.map((s) =>
+    '<button type="button" data-chip="l:' + s.key + '" aria-pressed="' + s.on + '" title="' + esc(s.label) + ' ' + s.n + '건">' + esc(s.label) + '<span class="bm-n">' + s.n + '</span></button>').join('') + '</div>' +
+    '<select class="bm-sort" aria-label="정렬">' + r.sorts.map((s) => '<option value="' + s.key + '"' + (s.key === r.sort ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>';
 }
 
+/** 아이콘 버튼. 이름과 건수는 가리키거나 초점이 가면 뜨고, 켜지면 옆에 보임 */
+function iconChip(key: string, label: string, n: string, on: boolean, zero: boolean, icon: string): string {
+  return '<button type="button" class="bm-f" data-chip="' + esc(key) + '" aria-pressed="' + on + '" aria-label="' + esc(label) + ' ' + n + '" data-tip="' + esc(label) + ' ' + n + '"' + (zero && !on ? ' disabled' : '') + '>' +
+    icon + '<span class="bm-lb">' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
+}
+function textChip(key: string, label: string, text: string, n: string, on: boolean): string {
+  return '<button type="button" class="bm-chip" data-chip="' + esc(key) + '" aria-pressed="' + on + '" aria-label="' + esc(label + (n ? ' ' + n : '')) + '"><span class="bm-lb">' + esc(text) + '</span>' + (n ? '<span class="bm-n">' + n + '</span>' : '') + '</button>';
+}
+function row(label: string, body: string, cls = ''): string {
+  return '<div class="bm-row' + cls + '" role="group" aria-label="' + esc(label) + '"><b>' + esc(label) + '</b><div class="bm-chips">' + body + '</div></div>';
+}
+
+/** 필터 판: 출처, 형태, 상태는 아이콘 한 줄, 나머지는 글자 칩 */
 export function railHtml(r: RailData): string {
-  let h = '<div class="bm-rbody"><div class="bm-qrow"><label class="bm-qbox"><span class="bm-pl s24">' + ic('find') + '</span><input id="bm-q" type="search" aria-label="검색" placeholder="검색" value="' + esc(r.q) + '" autocomplete="off"></label>';
-  h += '<button type="button" class="bm-btn bm-fopen" data-act="filters" aria-controls="bm-filters" aria-expanded="false"><span data-flabel>필터</span><b data-fcount>' + (r.active || '') + '</b></button></div>';
-  h += '<select class="bm-sort" aria-label="정렬">' + r.sorts.map((s) => '<option value="' + s.key + '"' + (s.key === r.sort ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>';
-  h += '<div class="bm-chipscroll" id="bm-filters">';
-  h += '<h3 class="bm-gt">목록</h3><div class="bm-chips">' + r.scopes.map((s) => chip({ key: 'l:' + s.key, label: s.label, text: s.label, n: String(s.n), on: s.on, small: true })).join('') + '</div>';
-  for (const g of r.tags) {
-    h += '<h3 class="bm-gt">' + esc(g.label) + '</h3><div class="bm-chips" role="group" aria-label="' + esc(g.label) + '">' +
-      g.chips.map((c) => chip({ key: 't:' + g.axis + ':' + c.key, label: c.key ? c.label : g.label + ' 없음', text: c.label, n: String(c.n), on: c.on, small: true, dash: !c.key })).join('') + '</div>';
+  const form = r.tags.find((g) => g.axis === 'form');
+  const texts = (g: RailData['tags'][number], chips = g.chips): string => chips.map((c) => textChip('t:' + g.axis + ':' + c.key, c.key ? c.label : g.label + ' 없음', c.label, String(c.n), c.on)).join('');
+  let h = '<div class="bm-chipscroll" id="bm-filters"><div class="bm-rowline">';
+  h += row('출처', r.srcs.map((s) => iconChip('r:' + s.key, s.label, String(s.n), s.on, !s.n, srcMark(s.key))).join('') +
+    (r.bot.n || r.bot.on ? iconChip('bot', '봇 포함', String(r.bot.n), r.bot.on, false, BOT_MARK) : ''));
+  if (form) {
+    h += row(form.label, FORMS.map((k) => ({ k, c: form.chips.find((c) => c.key === k) })).filter((x) => x.c).map(({ k, c }) => c ? iconChip('t:form:' + k, c.label, String(c.n), c.on, !c.n, formMark(k)) : '').join('') +
+      texts(form, form.chips.filter((c) => !FORMS.includes(c.key))), ' is-form');
   }
-  h += '<h3 class="bm-gt">상태</h3><div class="bm-chips">' + r.status.map((s) => chip({ key: 's:' + s.key, label: s.label, text: s.label, n: s.n, on: s.on })).join('') + '</div>';
-  h += '<h3 class="bm-gt">출처</h3><div class="bm-chips">' + r.srcs.map((s) => chip({ key: 'r:' + s.key, label: s.label, icon: srcInner(s.src, false), text: s.src === 'x' ? '' : s.label, n: String(s.n), on: s.on })).join('');
-  if (r.bot.n || r.bot.on) h += chip({ key: 'bot', label: '봇 링크 포함', icon: ic('set'), text: '봇', n: String(r.bot.n), on: r.bot.on, dash: true });
-  h += '</div><h3 class="bm-gt">기간</h3><div class="bm-chips">' + r.periods.map((p) => chip({ key: 'c:' + p.key, label: p.label, text: p.label, n: '', on: p.on, small: true })).join('') + '</div></div></div>';
-  return h;
+  h += row('상태', r.status.map((s) => iconChip('s:' + s.key, s.label, s.n, s.on, s.zero, mark(STATUS_MARK[s.key]))).join('')) + '</div><div class="bm-rowline">';
+  for (const g of r.tags) if (g.axis !== 'form') h += row(g.label, texts(g));
+  return h + row('기간', r.periods.map((p) => textChip('c:' + p.key, p.label, p.label, '', p.on)).join('')) + '</div></div>';
 }
 
 export function emptyHtml(kind: 'query' | 'failday' | 'filter' | 'scope', date: string): string {

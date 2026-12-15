@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-/* 북마크 방 (시안 v1c) 실제 화면 시험, 브라우저 (Edge)
+/* 북마크 방 실제 화면 시험, 브라우저 (Edge)
    저장소는 가짜 객체: 실제 summary.json 형식의 항목 (X 대기, 카톡 단체방 사람과 봇, 유튜브, 브라우저, 내 채팅, 메모) 과
    카톡 정리 파일 (index, 날짜, 대화). 쓰기는 window.bookmarkWrites 에 모음
    BM_SHOTS=폴더 를 주면 PC 1440, FHD, HD, 폰 390 의 밝은 판과 어두운 판 캡처를 그 폴더에 저장 */
@@ -103,17 +103,17 @@ const pendingView = (page) => page.locator('[data-chip="s:pending"]').click();
 const ids = (page) => page.locator('.bm-card').evaluateAll((cards) => cards.map((c) => c.dataset.id));
 const writes = (page) => page.evaluate(() => window.bookmarkWrites.map((w) => w.type + ':' + w.target + ':' + (w.priority ?? w.status ?? '')));
 
-test('시안 구조: 캐릭터와 상단 헤더 줄 없이 도구 줄이 맨 위, 전체 폭 격자 5열 이상, 가로 넘침 없음', async (t) => {
+test('구조: 캐릭터와 상단 헤더 줄 없이 도구 줄이 맨 위, 카드는 가로형 3열 이상, 가로 넘침 없음', async (t) => {
   const { page, errors } = await open(t);
   assert.equal(await page.locator('.bm header').count(), 1);
   assert.equal(await page.locator('.bm .bm-character, .bm [class*="yawn"], .bm .myd-head, .bm h1, .bm h2').count(), 0);
   const geo = await page.evaluate(() => {
     const bm = document.querySelector('.bm').getBoundingClientRect(), strip = document.querySelector('.bm-strip').getBoundingClientRect();
     const group = document.querySelector('.bm-group');
-    return { scrollW: document.querySelector('.bm-scroll').clientWidth, railW: document.querySelector('.bm-rail').getBoundingClientRect().width, mainW: document.querySelector('#root').getBoundingClientRect().width, stripGap: Math.round(strip.top - bm.top), cols: group.querySelectorAll('.bm-col').length, overflow: document.documentElement.scrollWidth - innerWidth, bmWidth: Math.round(bm.width), vw: innerWidth };
+    return { scrollW: document.querySelector('.bm-scroll').clientWidth, railW: document.querySelector('.bm-rail').getBoundingClientRect().width, mainW: document.querySelector('#root').getBoundingClientRect().width, stripGap: Math.round(strip.top - bm.top), cols: getComputedStyle(group.querySelector('.bm-cards')).gridTemplateColumns.split(' ').length, overflow: document.documentElement.scrollWidth - innerWidth, bmWidth: Math.round(bm.width), vw: innerWidth };
   });
   assert.equal(geo.stripGap <= 1, true, '도구 줄이 방 맨 위에서 시작');
-  assert.ok(geo.cols >= 5, '1440 에서 5열 이상: ' + JSON.stringify(geo));
+  assert.ok(geo.cols >= 3, '1440 에서 3열 이상: ' + JSON.stringify(geo));
   assert.equal(geo.overflow, 0);
   assert.ok(geo.bmWidth >= geo.vw - 20, '방이 화면 전체 폭: ' + geo.bmWidth);
   assert.deepEqual(errors, []);
@@ -121,7 +121,7 @@ test('시안 구조: 캐릭터와 상단 헤더 줄 없이 도구 줄이 맨 위
 
 test('기본 목록은 새로 들어온 순 전체, 대기 칩을 누르면 X 대기와 새 사람 링크만', async (t) => {
   const { page } = await open(t);
-  assert.equal(await page.locator('[data-chip="s:all"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-chip^="s:"][aria-pressed="true"]').count(), 0, '고른 상태 없음이 전체');
   const all = await ids(page);
   assert.equal(all.length, 14, '봇만 빠진 전체');
   assert.ok(all.indexOf('kgh1') < all.indexOf('oldkg') && all.indexOf('oldkg') < all.indexOf('x1'), '새로 들어온 것이 앞: ' + all);
@@ -129,8 +129,8 @@ test('기본 목록은 새로 들어온 순 전체, 대기 칩을 누르면 X �
   await pendingView(page);
   const got = (await ids(page)).sort();
   assert.deepEqual(got, ['edge1', 'kgh1', 'kgh2', 'kgh3', 'me1', 'memo1', 'x1', 'x3', 'x4', 'x5', 'yt1'].sort());
-  const chips = await page.locator('.bm-rail [data-chip^="s:"]').evaluateAll((els) => els.map((e) => e.textContent.trim()));
-  assert.deepEqual(chips, ['대기11', '지금0/2', '곧1', '언젠가0', '버림0', '전체14']);
+  const chips = await page.locator('.bm-rail [data-chip^="s:"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  assert.deepEqual(chips, ['대기 11', '지금 0/2', '곧 1', '언젠가 0', '버림 0']);
 });
 
 test('카드에는 판정 버튼이 없고 정해진 판정 이름만, 탭 정지는 선택 카드 하나', async (t) => {
@@ -196,6 +196,7 @@ test('날짜 이동은 주소에 실려 history 항목이 쌓이고 뒤로 가�
   await page.locator('#bm-q').fill('x');
   assert.equal(await page.evaluate(() => history.length), len0, '칩과 검색은 안 쌓음');
   await page.locator('#bm-q').fill('');
+  await page.locator('[data-chip="s:soon"]').click();
   await page.locator('[data-chip="s:pending"]').click();
   await page.locator('[data-act="dprev"]').click();
   assert.equal(await page.evaluate(() => location.hash), '#bookmarks/' + Y);
@@ -217,13 +218,16 @@ test('옛 카톡 정리 주소의 날짜로 열면 그 날 들어온 링크가 �
   assert.match(await page.locator('.bm-pos').textContent(), /1 \/ 7/);
 });
 
-test('상세는 주소에 쌓이고 필터 판이 접히며 Esc 와 뒤로 가기로 닫힘, 링크 상세에 대화 한 패널', async (t) => {
+test('상세는 주소에 쌓이고 좁아진 목록의 필터 판은 버튼으로 나오며 Esc 로 닫힘, 링크 상세에 대화 한 패널', async (t) => {
   const { page } = await open(t);
   const len0 = await page.evaluate(() => history.length);
   await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
   assert.equal(await page.evaluate(() => location.hash.startsWith('#bookmarks/')), true);
   assert.equal(await page.evaluate(() => history.length), len0 + 1);
   assert.equal(await page.locator('.bm-rail').isVisible(), false, '필터 판 접힘');
+  await page.locator('[data-act="filters"]').click();
+  assert.equal(await chip(page, 'c:1').isVisible(), true, '상세를 연 채로도 거를 수 있음');
+  await page.locator('[data-act="filters"]').click();
   assert.equal(await page.locator('.bm-detail').isVisible(), true);
   assert.equal(await page.locator('.bm-jbig [data-j]').count(), 4);
   await page.waitForSelector('.bm-detail .bm-topic');
@@ -247,7 +251,7 @@ test('대화 버튼은 그날 요약과 원문을 한 패널로, 오류 날은 �
   await page.waitForFunction(() => location.hash === '#bookmarks');
   await page.locator('[data-act="dprev"]').click();
   await page.locator('.bm-warnb').click();
-  await page.waitForSelector('.bm-detail .bm-fold');
+  await page.waitForSelector('.bm-detail .bm-runs');
   const runs = await page.locator('.bm-detail .bm-runs').textContent();
   assert.match(runs, /카톡 가져오기 실패/);
   assert.match(runs, /저장 실패/);
@@ -281,7 +285,6 @@ test('상세의 내가 쓴 말은 note 이벤트, 분류 칩은 tag 이벤트로
   await page.locator('#bm-note').press('Enter');
   await page.locator('#bm-note').blur();
   await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'note'));
-  await page.locator('.bm-detail summary').first().click();
   await page.locator('.bm-detail [data-tag="intent"]').first().click();
   await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'tag'));
   assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), '10', '의도를 정하면 X 대기가 풀림');
@@ -296,7 +299,7 @@ test('폰 390: 한 열, 가로 넘침 없음, 상세 판정 버튼 48px 이상, 
       const px = parseFloat(getComputedStyle(el).fontSize);
       if (px < 14) small.push(el.className + ':' + px);
     }
-    return { overflow: document.documentElement.scrollWidth - innerWidth, cols: document.querySelector('.bm-group').querySelectorAll('.bm-col').length, small };
+    return { overflow: document.documentElement.scrollWidth - innerWidth, cols: getComputedStyle(document.querySelector('.bm-cards')).gridTemplateColumns.split(' ').length, small };
   });
   await page.locator('.bm-card [data-open]').first().click();
   const jb = await page.locator('.bm-jb2').first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
@@ -435,25 +438,22 @@ test('들어온 날이 없는 항목은 날짜 정렬 끝에 따로 묶임', asy
   assert.match(await page.locator('.bm-gh2').last().textContent(), /날짜 없음/);
 });
 
-test('분류를 누르면 보내기를 기다리지 않고 바로 바뀌고 접힘이 열린 채라 이어서 고름', async (t) => {
+test('분류는 늘 펼쳐져 있고 누르면 보내기를 기다리지 않고 바로 바뀌어 이어서 고름', async (t) => {
   const { page } = await open(t);
   await page.locator('.bm-card[data-id="x1"] [data-open]').click();
-  await page.locator('.bm-detail details.bm-tags summary').click();
   await page.evaluate(() => { window.holdWrites = new Promise((r) => { window.releaseWrites = r; }); });
   const chip = page.locator('.bm-detail [data-tag="intent"][data-value="learn"]');
   await chip.click();
   assert.equal(await chip.getAttribute('aria-pressed'), 'true', '보내는 중에도 눌린 모양');
-  assert.equal(await page.locator('.bm-detail details.bm-tags').getAttribute('open'), '', '접히지 않음');
-  assert.match(await page.locator('.bm-detail details.bm-tags summary').textContent(), /분류 1/);
+  assert.equal(await page.locator('.bm-detail [data-part="tags"] details').count(), 0, '접는 칸 없음');
   await chip.click();
   assert.equal(await chip.getAttribute('aria-pressed'), 'false', '이어서 다시 고름');
   await page.evaluate(() => window.releaseWrites());
 });
 
-test('연달아 누른 판정이 둘 다 거부되면 저장 안 된 값이 남지 않음, 접힘은 닫았다 열어도 유지', async (t) => {
+test('연달아 누른 판정이 둘 다 거부되면 저장 안 된 값이 남지 않음', async (t) => {
   const { page } = await open(t);
   await page.locator('.bm-card[data-id="x1"] [data-open]').click();
-  await page.locator('.bm-detail details.bm-tags summary').click();
   await page.evaluate(() => { window.denyNow = true; window.holdWrites = new Promise((r) => { window.releaseWrites = r; }); });
   await page.locator('.bm-jbig [data-j="soon"]').click();
   await page.locator('.bm-jbig [data-j="someday"]').click();
@@ -462,10 +462,6 @@ test('연달아 누른 판정이 둘 다 거부되면 저장 안 된 값이 남�
   await page.waitForSelector('.bm-toast.warn');
   await page.waitForFunction(() => !document.querySelector('.bm-jbig [aria-pressed="true"]'));
   assert.equal(await page.locator('.bm-card[data-id="x1"] .bm-jt').count(), 0);
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => location.hash === '#bookmarks');
-  await page.locator('.bm-card[data-id="x3"] [data-open]').click();
-  assert.equal(await page.locator('.bm-detail details.bm-tags').getAttribute('open'), '');
 });
 
 test('영상 트윗 상세는 그 자리에서 트는 video, 다시 그려도 같은 요소', async (t) => {
@@ -475,7 +471,6 @@ test('영상 트윗 상세는 그 자리에서 트는 video, 다시 그려도 �
   assert.equal(await video.getAttribute('src'), 'https://video.twimg.com/v.mp4');
   assert.equal(await page.locator('.bm-detail .bm-dpic').count(), 0, '포스터 그림을 겹쳐 두지 않음');
   await video.evaluate((v) => { v.dataset.same = '1'; });
-  await page.locator('.bm-detail summary').first().click();
   await page.locator('.bm-detail [data-tag="intent"]').first().click();
   await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'tag'));
   assert.equal(await video.getAttribute('data-same'), '1');
@@ -488,7 +483,7 @@ const tagged = [
   xItem('t3', { pending: undefined, axes: { intent: [], topic: ['game'], domain: 'wm', form: 'thread', status: 'unsorted' } }),
   link('tg', 'kakao-group', { axes: { intent: [], topic: ['dev'], domain: null, form: 'article', status: 'unsorted' } }),
 ];
-const chip = (page, key) => page.locator('.bm-rail [data-chip="' + key + '"]');
+const chip = (page, key) => page.locator('.bm [data-chip="' + key + '"]');
 const count = async (page, key) => Number(await chip(page, key).locator('.bm-n').textContent());
 
 test('처음 온 기기는 내 북마크만, 단체방과 모두는 칩으로 바꾸고 고른 목록은 남음', async (t) => {
@@ -688,7 +683,6 @@ test('목록에서 사라진 카드는 선택에서도 빠짐', async (t) => {
   await chip(page, 't:topic:dev').click();
   await page.locator('.bm-card[data-id="t1"] [data-open]').click();
   await page.locator('.bm-card[data-id="t1"] [data-open]').click({ modifiers: ['Control'] });
-  await page.locator('.bm-detail summary').first().click();
   await page.locator('.bm-detail [data-tag="topic"][data-value="dev"]').click();
   await page.locator('.bm-detail [data-act="close"]').click();
   await page.waitForFunction(() => location.hash === '#bookmarks');
@@ -751,4 +745,124 @@ test('작은 폰: 분류 판의 추가 버튼이 화면 안, 필터 칩을 눌�
   assert.ok(before > 0);
   await page.locator('.bm-chipscroll').evaluate((el) => { const r = el.getBoundingClientRect(); [...el.querySelectorAll('.bm-chip')].find((c) => c.getBoundingClientRect().top > r.top + 4 && c.dataset.chip.startsWith('t:')).click(); });
   assert.ok(await page.locator('.bm-chipscroll').evaluate((el) => el.scrollTop) > 0);
+});
+
+test('출처와 상태도 여러 개 켤 수 있고 0건인 아이콘은 자리를 지킨 채 못 누름', async (t) => {
+  const { page } = await open(t, { extra: tagged });
+  await chip(page, 'r:youtube').click();
+  await chip(page, 'r:edge').click();
+  assert.deepEqual((await ids(page)).sort(), ['edge1', 'yt1']);
+  assert.equal(await chip(page, 't:form:video').isDisabled(), true);
+  await page.locator('[data-act="reset"]').click();
+  await chip(page, 's:soon').click();
+  assert.deepEqual(await ids(page), ['x2']);
+  await page.locator('.bm-card[data-id="x2"] [data-open]').click();
+  await page.locator('.bm-jbig [data-j="drop"]').click();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#bookmarks');
+  await chip(page, 's:drop').click();
+  assert.deepEqual(await ids(page), ['x2']);
+  assert.deepEqual(await page.locator('.bm-on').evaluateAll((els) => els.map((e) => e.dataset.un)), ['s:soon', 's:drop']);
+});
+
+test('목록과 상세의 폭: 끌기, 방향키, 두 번 누르기, 새로 열어도 남음, 양쪽 최소 폭', async (t) => {
+  const { page } = await open(t);
+  await page.locator('.bm-card[data-id="x1"] [data-open]').click();
+  const bar = page.locator('.bm-split');
+  const width = () => page.locator('.bm-detail').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const start = await width();
+  const drag = async (x) => { const b = await bar.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + 100); await page.mouse.down(); await page.mouse.move(x, b.y + 100, { steps: 4 }); await page.mouse.up(); };
+  await drag(900);
+  const small = await width();
+  assert.ok(small < start - 100 && Math.abs(small - 535) < 20, start + ' -> ' + small);
+  await bar.focus();
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await width() > small + 30);
+  assert.match(await page.evaluate(() => location.hash), /x1$/, '방향키가 카드를 옮기지 않음');
+  const kept = await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.split'));
+  assert.equal(Number(kept) > 25, true);
+  await drag(10);
+  assert.ok(await page.locator('.bm-left').evaluate((el) => el.getBoundingClientRect().width) >= 420, '목록 최소 폭');
+  await page.keyboard.press('ArrowRight');
+  const back = await width();
+  assert.ok(back < 1440 - 424 - 30, '끝에서 한 번 눌러도 바로 움직임: ' + back);
+  await drag(1430);
+  assert.ok(await width() >= 399, '상세 최소 폭');
+  await bar.dblclick();
+  assert.equal(await width(), start);
+});
+
+test('크게 보기: 내용이 방을 채우고 밑의 목록은 자리를 지키며 F 와 버튼으로 오감, 고른 모양이 남음', async (t) => {
+  const more = Array.from({ length: 60 }, (_, i) => xItem('xm' + i));
+  const { page, errors } = await open(t, { extra: more });
+  await page.locator('.bm-card[data-id="x3"] [data-open]').click();
+  await page.locator('[data-act="wide"]').click();
+  const geo = await page.evaluate(() => { const a = document.querySelector('.bm').getBoundingClientRect(), b = document.querySelector('.bm-detail').getBoundingClientRect(); return [a.width - b.width, a.height - b.height].map(Math.round); });
+  assert.ok(geo[0] <= 2 && geo[1] <= 2, '방 전체: ' + geo);
+  assert.equal(await page.locator('.bm-left').evaluate((el) => el.inert), true);
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'bm-dmain', '방향키와 Space 로 글을 내림');
+  const sides = await page.evaluate(() => ['.bm-dmain', '.bm-dside'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().width)));
+  assert.ok(sides[0] > sides[1] * 2, '내용이 조작 칸보다 넓음: ' + sides);
+  await page.keyboard.press('j');
+  assert.match(await page.evaluate(() => location.hash), /x4$/);
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'bm-dmain', '넘겨도 초점이 남음');
+  await page.keyboard.press('f');
+  assert.equal(await page.locator('.bm.is-wide').count(), 0);
+  assert.equal(await page.locator('.bm-left').evaluate((el) => el.inert), false);
+  await page.keyboard.press('f');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#bookmarks');
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.open), 'x4', '보던 카드로 초점');
+  await page.locator('.bm-card[data-id="x4"] [data-open]').click();
+  assert.equal(await page.locator('.bm.is-wide').count(), 1, '다음에도 크게');
+  assert.deepEqual(errors, []);
+});
+
+test('사진이 여러 장이면 상세에 전부, 글자 필터 줄은 접고 펼 수 있고 남음', async (t) => {
+  const album = xItem('x8', { addedAt: T, media: { kind: 'tweet', text: '여러 장', who: { name: '작가', handle: 'a' }, photos: [1, 2, 3].map((n) => ({ url: 'https://pics.test/' + n + '.svg', w: 300, h: 400 })) } });
+  const { page } = await open(t, { extra: [album] });
+  await page.locator('.bm-card[data-id="x8"] .bm-cap').click({ position: { x: 4, y: 4 } });
+  assert.equal(await page.locator('.bm-detail .bm-dpic').count(), 3, '카드 글자 자리를 눌러도 열림');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#bookmarks');
+  assert.equal(await chip(page, 'c:1').isVisible(), true);
+  await page.locator('[data-act="filters"]').click();
+  assert.equal(await chip(page, 'c:1').isVisible(), false);
+  assert.equal(await chip(page, 'r:x').isVisible(), true, '아이콘 줄은 남음');
+  assert.equal(await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.fold')), '1');
+});
+
+test('폰 폭에서 연 상세를 넓은 창으로 바꾸면 목록이 다시 눌림, j 뒤 Enter 는 보이는 카드를 엶', async (t) => {
+  const { page } = await open(t, { width: 390, height: 800 });
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  const inert = () => page.locator('.bm-left').evaluate((el) => el.inert);
+  assert.equal(await inert(), true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(() => !document.querySelector('.bm-left').inert);
+  await page.locator('.bm-card[data-id="kgh2"] [data-open]').click();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#bookmarks');
+  await page.keyboard.press('j');
+  const cur = await page.locator('.bm-card.is-sel').getAttribute('data-id');
+  assert.notEqual(cur, 'kgh2');
+  await page.keyboard.press('Enter');
+  assert.ok((await page.evaluate(() => decodeURIComponent(location.hash))).endsWith('i:' + cur));
+});
+
+test('날짜 판은 화면 안에서 스크롤, 폰 분류 판은 닫기 버튼으로 닫힘, 폰 상세의 알림은 위에', async (t) => {
+  const many = Array.from({ length: 70 }, (_, i) => link('old' + i, 'edge', { addedAt: kst(-i - 2) }));
+  const { page } = await open(t, { width: 390, height: 844, extra: many });
+  await page.locator('[data-act="dpick"]').click();
+  const pop = await page.locator('.bm-pop').evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, scroll: el.scrollHeight > el.clientHeight }));
+  assert.ok(pop.bottom <= 844 && pop.scroll, JSON.stringify(pop));
+  await page.locator('[data-act="dpick"]').click();
+  await page.locator('[data-pa="start"]').click();
+  await page.locator('.bm-card [data-open]').first().click();
+  await page.locator('[data-pa="menu"]').click();
+  await page.locator('.bm-pfoot [data-pa="menu"]').click();
+  assert.equal(await page.locator('.bm-pmenu').count(), 0);
+  await page.locator('[data-pa="stop"]').click();
+  await page.locator('.bm-card [data-open]').first().click();
+  await page.locator('.bm-jbig [data-j="soon"]').click();
+  assert.ok((await page.locator('.bm-toast').boundingBox()).y < 100);
 });

@@ -64,7 +64,7 @@ export function createPicker(o: PickOptions) {
     return '<div class="bm-pmenu" role="dialog" aria-label="고른 항목 분류"><div class="bm-pscroll">' + o.m.tagChoices().map((g) =>
       '<div class="bm-tg"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
         '<button type="button" class="bm-tag" data-pt="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + isOn(g.axis, c.key) + '">' + esc(c.label) + '</button>').join('') + '</div>').join('') +
-      '</div><button type="button" class="bm-btn pri" data-pa="apply"' + (total ? '' : ' disabled') + '>' + ids.size + '건에 분류 ' + total + '개 추가' + (draft.domain ? ' (영역은 바꿈)' : '') + '</button></div>';
+      '</div><div class="bm-pfoot"><button type="button" class="bm-btn pri" data-pa="apply"' + (total ? '' : ' disabled') + '>' + ids.size + '건에 분류 ' + total + '개 추가' + (draft.domain ? ' (영역은 바꿈)' : '') + '</button><button type="button" class="bm-btn" data-pa="menu">닫기</button></div></div>';
   }
   return {
     get on(): boolean { return on; },

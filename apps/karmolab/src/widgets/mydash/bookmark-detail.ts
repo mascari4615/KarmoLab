@@ -1,7 +1,8 @@
 /**
  * 북마크 방 상세 패널 HTML (카드 상세, 대화 패널 틀)
  *
- * 순수 함수. 시안 v1c 의 openHtml 과 같은 구조: 위 줄 (뒤로, 이전, 다음, 원본), 그림, 큰 판정, 정보, 메모, 분류 접힘
+ * 순수 함수. 조각마다 따로 만들어 바뀐 조각만 갈아 끼움 (재생 중인 영상과 유튜브가 끊기지 않음)
+ * 폭이 좁으면 한 줄로, 넓으면 왼쪽 내용과 오른쪽 조작 두 칸 (CSS 컨테이너 폭으로 정함)
  */
 import { esc } from './kit';
 import { ic, judgeBig, md, srcIcon } from './bookmark-view';
@@ -22,6 +23,8 @@ export type DetailData = {
   note: string;
   /** 큰 그림 주소, 없으면 빈 글자 */
   image: string;
+  /** 둘째 사진부터 */
+  images: string[];
   playable: boolean;
   /** 상세에서 바로 트는 영상 (트윗 mp4), 없으면 null */
   video: { src: string; poster: string } | null;
@@ -43,40 +46,52 @@ function dvideo(v: { src: string; poster: string }): string {
 
 function dpic(d: DetailData): string {
   if (!d.image) return '';
-  const img = '<img class="bm-bgf" src="' + esc(d.image) + '" alt="" referrerpolicy="no-referrer"><img class="bm-main" src="' + esc(d.image) + '" alt="" referrerpolicy="no-referrer">';
-  const play = d.playable ? '<span class="bm-play lg" aria-hidden="true">▶</span>' : '';
-  return d.viewable
-    ? '<button type="button" class="bm-dpic" data-act="media" aria-label="' + esc(d.title) + ' 크게 보기">' + img + play + '</button>'
-    : '<div class="bm-dpic">' + img + play + '</div>';
+  const pic = (url: string, play = ''): string => {
+    const img = '<img class="bm-main" src="' + esc(url) + '" alt="" referrerpolicy="no-referrer">' + play;
+    return d.viewable ? '<button type="button" class="bm-dpic" data-act="media" aria-label="' + esc(d.title) + ' 크게 보기">' + img + '</button>' : '<div class="bm-dpic">' + img + '</div>';
+  };
+  return pic(d.image, d.playable ? '<span class="bm-play lg" aria-hidden="true">▶</span>' : '') + d.images.map((u) => pic(u)).join('');
 }
 
-function tagsFold(groups: TagGroup[]): string {
-  const total = groups.reduce((n, g) => n + g.chips.filter((c) => c.on).length, 0);
-  if (!groups.some((g) => g.chips.length)) return '';
-  return '<details class="bm-fold bm-tags"><summary>분류 ' + total + '<span class="bm-tsum">' + esc(groups.flatMap((g) => g.chips.filter((c) => c.on).map((c) => c.label)).join(', ')) + '</span><span class="bm-ar" aria-hidden="true">▼</span></summary><div class="bm-in">' +
-    groups.filter((g) => g.chips.length).map((g) => '<div class="bm-tg"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
-      '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('') + '</div>').join('') + '</div></details>';
+/** 유튜브는 대표 그림 대신 바로 트는 화면. 영상 포스터뿐인 항목도 영상만, 사진도 있으면 사진 아래에 영상 */
+function mediaHtml(d: DetailData): string {
+  if (d.youtube) return '<iframe class="bm-yt" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' + esc(d.youtube) + '" title="유튜브" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+  return (d.video && d.playable ? '' : dpic(d)) + (d.video ? dvideo(d.video) : '');
 }
 
-export function detailHtml(d: DetailData): string {
-  let h = '<div class="bm-dtop"><button type="button" class="bm-btn" data-act="close" aria-label="뒤로" title="뒤로 (Esc)">←</button><span class="bm-sp"></span>' +
-    '<button type="button" class="bm-btn" data-act="prev" aria-label="이전 카드" title="이전 카드 (k)">이전</button>' +
-    '<button type="button" class="bm-btn" data-act="nextc" aria-label="다음 카드" title="다음 카드 (j)">다음</button>' +
-    (d.link ? '<a class="bm-btn" href="' + esc(d.link) + '" target="_blank" rel="noopener noreferrer" aria-label="원본 열기" title="원본 열기">원본 ↗</a>' : '') + '</div><div class="bm-dscroll">';
-  // 영상 포스터뿐인 항목 (playable) 은 그림 자리를 영상이 대신함. 사진도 있으면 사진 아래에 영상
-  h += (d.video && d.playable ? '' : dpic(d)) + (d.video ? dvideo(d.video) : '') + judgeBig(d.judge);
-  h += '<div class="bm-dinfo"><b class="bm-dttl">' + esc(d.title) + '</b><div class="bm-dmeta">' + srcIcon(d.src, 's24', d.bot) + '<time>' + esc(d.time || md(d.date)) + '</time><span>' + esc(d.who) + '</span></div>';
-  if (d.blurb) h += '<div class="bm-dbody">' + esc(d.blurb) + '</div>';
-  if (d.youtube) h += '<iframe class="bm-yt" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' + esc(d.youtube) + '" title="유튜브" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+function tagsHtml(groups: TagGroup[]): string {
+  return groups.filter((g) => g.chips.length).map((g) => '<div class="bm-tg" role="group" aria-label="' + esc(g.label) + '"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
+    '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('') + '</div>').join('');
+}
+
+function topHtml(wide: boolean, link: string | null): string {
+  return '<button type="button" class="bm-btn" data-act="close" aria-label="뒤로" title="뒤로 (Esc)">←</button>' +
+    (link === null ? '' : '<button type="button" class="bm-btn" data-act="prev" aria-label="이전 카드" title="이전 카드 (k)">이전</button><button type="button" class="bm-btn" data-act="nextc" aria-label="다음 카드" title="다음 카드 (j)">다음</button>') + '<span class="bm-sp"></span>' +
+    '<button type="button" class="bm-btn bm-widebtn" data-act="wide" title="' + (wide ? '목록과 같이 보기 (F)' : '화면 가득 보기 (F)') + '">' + (wide ? '목록 보기' : '크게') + '</button>' +
+    (link ? '<a class="bm-btn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="원본 열기" title="원본 열기">원본 ↗</a>' : '');
+}
+
+export const DETAIL_PARTS = ['top', 'media', 'info', 'convo', 'judge', 'note', 'tags'] as const;
+export type DetailPart = (typeof DETAIL_PARTS)[number];
+
+export function detailShell(): string {
+  const part = (p: DetailPart): string => '<div data-part="' + p + '"></div>';
+  return '<div class="bm-dtop" data-part="top"></div><div class="bm-dscroll" tabindex="-1"><div class="bm-dmain" tabindex="-1">' + part('media') + part('info') + part('convo') + '</div><div class="bm-dside">' + part('judge') + part('note') + part('tags') + '</div></div>';
+}
+
+export function detailParts(d: DetailData, wide: boolean): Record<DetailPart, string> {
+  let info = '<b class="bm-dttl">' + esc(d.title) + '</b><div class="bm-dmeta">' + srcIcon(d.src, 's24', d.bot) + '<time>' + esc(d.time || md(d.date)) + '</time><span>' + esc(d.who) + '</span></div>';
+  /* 본문이 제목과 같은 한 줄이면 한 번만 */
+  if (d.blurb && d.blurb !== d.title) info += '<div class="bm-dbody">' + esc(d.blurb) + '</div>';
   if (d.preview) {
-    h += '<p class="bm-hint" role="status">' + esc(d.preview.message) + '</p><button type="button" class="bm-btn" data-act="x-preview"' + (d.preview.busy ? ' disabled' : '') + '>미리보기 다시 가져오기</button>';
+    info += '<p class="bm-hint" role="status">' + esc(d.preview.message) + '</p><button type="button" class="bm-btn" data-act="x-preview"' + (d.preview.busy ? ' disabled' : '') + '>미리보기 다시 가져오기</button>';
   }
-  h += '<label class="bm-noterow"><span class="bm-pl s24">' + ic('memo') + '</span><input type="text" id="bm-note" aria-label="내가 쓴 말" placeholder="내가 쓴 말" value="' + esc(d.note) + '" autocomplete="off"></label></div>';
-  h += tagsFold(d.tags);
-  if (d.convo) h += d.convo;
-  return h + '</div>';
+  return {
+    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.judge), info, convo: d.convo, tags: tagsHtml(d.tags),
+    note: '<label class="bm-noterow"><span class="bm-pl s24">' + ic('memo') + '</span><input type="text" id="bm-note" aria-label="내가 쓴 말" placeholder="내가 쓴 말" value="' + esc(d.note) + '" autocomplete="off"></label>',
+  };
 }
 
-export function convoShell(body: string): string {
-  return '<div class="bm-dtop"><button type="button" class="bm-btn" data-act="close" aria-label="뒤로" title="뒤로 (Esc)">←</button><span class="bm-sp"></span></div><div class="bm-dscroll">' + body + '</div>';
+export function convoShell(body: string, wide: boolean): string {
+  return '<div class="bm-dtop">' + topHtml(wide, null) + '</div><div class="bm-dscroll is-convo" tabindex="-1">' + body + '</div>';
 }
