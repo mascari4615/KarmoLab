@@ -32,15 +32,15 @@ jobs:
       PORTAL_FORBIDDEN_LIST: ${{ github.workspace }}/canon/dotfiles/git-hooks/private-names.txt
       KARMODDRINE_MEMO_PATH: ${{ github.workspace }}/canon
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
       - name: Read editorial sources
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mascari4615/memo
           ref: main
@@ -66,7 +66,7 @@ jobs:
         run: node official/source-state.mjs
       - name: Read matching Unity records
         if: steps.state.outputs.changed == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: mascari4615/Witch-Mendokusai
           ref: refs/tags/${{ steps.game.outputs.tag }}
