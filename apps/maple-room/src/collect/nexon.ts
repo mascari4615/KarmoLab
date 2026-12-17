@@ -127,7 +127,8 @@ export class NexonMapleClient {
     return this.apiKey.length > 0;
   }
 
-  private async get(pathname: string, params: Record<string, string>, meter?: CallMeter): Promise<Json | null> {
+  /** 넥슨 GET 한 번 (하루 예산, 429 재시도 포함). 200 이 아니면 null. collect/*.ts 가 다른 엔드포인트를 부를 때 씀 */
+  async get(pathname: string, params: Record<string, string>, meter?: CallMeter): Promise<Json | null> {
     if (!this.hasKey) throw new Error('no_key');
     const url = new URL(NEXON_BASE + pathname);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
