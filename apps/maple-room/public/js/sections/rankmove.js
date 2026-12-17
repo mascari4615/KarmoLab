@@ -6,16 +6,23 @@ import { derived, notReady, colorById, svgWidth } from '../derived.js';
 const DAYS = 30;
 
 export default {
-  html: '<section data-tab="변동"><div class="sec-head"><h2>순위 변동</h2><span class="badge">최근 30일</span></div><div id="rankmoveWait"></div><svg id="rankmove" class="dv-auto" role="img" aria-label="총 경험치 순위 변동"></svg><p class="sec-note" id="rankmoveNote"></p></section>',
+  html: '<section data-group="경쟁" data-tab="변동"><div class="sec-head"><h2>순위 변동</h2><span class="badge">최근 30일</span></div><div id="rankmoveWait"></div><svg id="rankmove" class="dv-auto" role="img" aria-label="총 경험치 순위 변동"></svg><p class="sec-note" id="rankmoveNote"></p></section>',
   render() {
     const svg = $('rankmove'), note = $('rankmoveNote'), waitEl = $('rankmoveWait');
     const d = derived();
     const wait = notReady(d);
     const pts = wait ? [] : d.rankSeries.slice(-DAYS);
     const ids = wait ? [] : d.members.map((m) => m.id).filter((id) => pts.some((p) => p.ranks[id] != null));
-    if (wait || pts.length < 2 || !ids.length) {
+    // 첫날은 시즌 캐릭터의 가상 출발점 보간 때문에 혼자 1위인 날이 생겨서 그리지 않음
+    if (wait || d.firstDay || pts.length < 2 || !ids.length) {
       svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '';
       waitEl.innerHTML = wait || '<div class="empty">순위 변동은 기록 2일부터 보여요</div>';
+      return;
+    }
+    // 기간 내내 순위가 그대로면 평평한 선만 남아서 그래프 대신 한 줄
+    if (ids.every((id) => new Set(pts.map((p) => p.ranks[id]).filter((r) => r != null)).size === 1)) {
+      svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '';
+      waitEl.innerHTML = `<div class="empty">최근 ${pts.length}일 동안 순위가 한 번도 안 바뀌었어요. 추월이 생기면 선이 꺾여요</div>`;
       return;
     }
     waitEl.innerHTML = '';

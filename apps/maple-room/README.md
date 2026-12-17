@@ -175,7 +175,7 @@ npm run typecheck
 
 - `index.html` 셸. 방 머리 (방 이름, 갱신 시각, 오늘의 한 줄 자리 `#headline`, 추가, 갱신, 링크 복사), 붙는 탭 바 `#tabs`, 새 방 만들기
 - `css/tokens.css` 디자인 토큰 (색, 글자, 간격, 모서리). `css/app.css` 공용 클래스
-- `js/shell.js` 붙는 탭 바 (구역 h2 로 탭을 만들고 스크롤 위치로 켬)
+- `js/shell.js` 화면 뼈대. 순위 (`data-group="home"`) 는 늘 보이는 기둥, 나머지 구역은 묶음 탭 (경쟁, 성장, 소식, 장비, 분석, 관리) 으로 한 번에 한 묶음만. 넓은 화면 (1080 이상) 은 왼쪽 순위, 오른쪽 묶음 두 기둥
 - `js/main.js` 진입. 구역을 등록 순서대로 붙이고 머리 줄 버튼을 잇고 라우팅 시작
 - `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
 - `js/chart.js` SVG 꺾은선 공용 (날짜 가로축, 눈금, 빈 값 끊기)
@@ -192,13 +192,15 @@ npm run typecheck
 - 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 단풍 주황 `--acc` 하나, 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
 - 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
 - 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`
-- 탭: 보이는 `<section>` 마다 탭이 자동으로 생긴다. 이름은 `data-tab="장비"` (없으면 h2 글자의 괄호 앞). 탭에서 빼려면 `data-notab`, 숨기면 (`hide`) 탭도 빠짐. 탭 이름은 두 글자 안팎
+- 묶음 탭: 구역은 `data-group="경쟁"` 으로 묶음 하나를 고른다 (경쟁, 성장, 소식, 장비, 분석, 관리, 늘 보이는 `home`). 없으면 `shell.js` 의 BY_TAB (data-tab 이름) 자리, 그래도 없으면 소식. 묶음 안 구역이 모두 숨으면 (`hide`) 탭도 빠짐. 멤버가 없으면 묶음 기둥째 숨김. `data-tab` 은 구역의 짧은 이름 (BY_TAB 열쇠)
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용
 - 사람 얼굴: `rank.js` 의 `avatar(m)` (`m.image` 가 `/img/char/<해시>` 나 data: 면 그림을 4배로 키워 얼굴 쪽만, 아니면 직업 첫 글자 원). 색은 `colorOf(m)` 을 `--c` 로
 - 빈 상태: `<div class="empty">` 에 이유와 언제 채워지는지 한 줄. 빈 축, 0, `-` 만 있는 칸을 두지 않음. 기록 하루뿐이면 「내일부터」
-- 오늘의 한 줄: 방 머리 `#headline`. 지금은 `rank.js` 가 기본 문장 (추월 > 최근 하루 1등 > 첫날 최고 레벨) 을 넣는다. 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'` 을 두고 채우면 rank.js 는 손대지 않음
+- 오늘의 한 줄: 방 머리 `#headline` (리그 배지 자리). 묶음이 오면 `headline.js` 가 맡아 시즌 며칠째 방패 (`.hl-badge`, 시즌 끝 날짜가 정해지면 남은 날로) 와 오늘의 한 줄을 넣고, 오기 전에는 `rank.js` 기본 문장 (추월 > 최근 하루 1등 > 첫날 최고 레벨). 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'`
+- 순위 줄: 순서와 큰 숫자는 총 경험치 (`/derived` exp, formatExp), 아래 오늘 증가, 오른쪽 우리만의 점수 등급 칩 (`.grade.g0`..`g5`), 이름 아래 오늘 칭호 칩 (`.tchip`, 둘까지 + 나머지 수). 줄을 누르면 캐릭터 상세. 성장 비교 표도 기간 총 경험치 순
+- 모의 방 변형: `#demo-day1` (멤버마다 점 하나, 실제 방 첫날), `#demo-empty` (멤버 없음). 서버 `routes/demo.ts demoVariant`
 - 그래프: `chart.js drawLines` 는 범례 없이 선 끝에 이름 (넓으면 마지막 값까지). 날짜가 하루뿐이면 출발선과 `startNote`
 - 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
 - 글꼴: Pretendard Variable (공식 릴리스 v1.3.9, OFL, `public/fonts/Pretendard-LICENSE.txt`) 을 서버가 `font/woff2` 1년 캐시로 서빙. `tokens.css` 의 `@font-face` 가 기기 글꼴 먼저, 없으면 이 파일. 변수 글꼴은 한국어 부분 집합이 릴리스에 없어 전체본 (2MB, 한 번 받으면 캐시)

@@ -9,7 +9,7 @@ const delta = (m) => (m.delta == null ? '<span class="muted">새로</span>' : m.
 const change = (m) => (m.gradeChange === 'up' ? '<span class="badge acc">올라감</span>' : m.gradeChange === 'down' ? '<span class="badge">내려감</span>' : '');
 
 export default {
-  html: '<section data-tab="점수"><div class="sec-head"><h2>우리만의 점수</h2><span class="badge">0 ~ 1000</span></div><div id="score"></div></section>',
+  html: '<section data-group="경쟁" data-tab="점수"><div class="sec-head"><h2>우리만의 점수</h2><span class="badge">0 ~ 1000</span></div><div id="score"></div></section>',
   render() {
     const el = $('score');
     const d = derived();
@@ -21,7 +21,7 @@ export default {
     const used = s.usedAxes.map((k) => `${AXIS[k] || k} ${Math.round((s.weights[k] || 0) * 100)}`).join(', ');
     const grades = [...s.grades].reverse().map((g) => `<span class="chip static">${esc(g.name)}<small class="num">${g.min}+</small></span>`).join('');
     el.innerHTML = `<div class="scroll"><table><thead><tr><th>멤버</th><th>점수</th><th>등급</th><th>어제 대비</th></tr></thead><tbody>${rows}</tbody></table></div>`
-      + `<div class="chips" style="margin-top:var(--sp-3)">${grades}</div>`
+      + `<div class="dv-wrap" style="margin-top:var(--sp-3)">${grades}</div>`
       + `<p class="sec-note">축마다 방 1등을 100 으로 두고 가중 평균 x 10. 쓰는 축과 가중치 (%): ${esc(used)}</p>`;
   },
 };

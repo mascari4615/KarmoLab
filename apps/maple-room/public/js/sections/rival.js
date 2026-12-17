@@ -15,7 +15,7 @@ function card(d, id) {
 }
 
 export default {
-  html: '<section data-tab="라이벌"><div class="sec-head"><h2>1:1 라이벌</h2><span class="badge">두 명 고르기</span></div><div id="rival"></div></section>',
+  html: '<section data-group="경쟁" data-tab="라이벌"><div class="sec-head"><h2>1:1 라이벌</h2><span class="badge">두 명 고르기</span></div><div id="rival"></div></section>',
   render() {
     const el = $('rival');
     const d = derived();

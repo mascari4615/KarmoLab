@@ -2,7 +2,7 @@
 import { $, esc, state, visible, colorOf, render } from '../core.js';
 
 export default {
-  html: '<section class="ctl" data-notab id="membersBox"><h2 class="sr">멤버 끄고 켜기</h2><div class="chips" id="members"></div></section>',
+  html: '<section class="ctl" data-group="성장" data-notab id="membersBox"><h2 class="sr">멤버 끄고 켜기</h2><div class="chips" id="members"></div></section>',
   render() {
     $('membersBox').classList.toggle('hide', !visible().length);
     const mem = $('members'); mem.innerHTML = '';

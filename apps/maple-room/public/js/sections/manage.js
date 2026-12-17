@@ -2,7 +2,7 @@
 import { $, esc, API, state, code, colorOf, api, act, WARN } from '../core.js';
 
 export default {
-  html: '<section id="manageBox" class="hide" data-tab="관리"><div class="sec-head"><h2>멤버 관리</h2><span class="badge" title="뺀 멤버의 기록은 남고 되돌릴 수 있습니다">편집 링크 전용</span></div><ul class="manage" id="manage"></ul></section>',
+  html: '<section id="manageBox" class="hide" data-group="관리" data-tab="관리"><div class="sec-head"><h2>멤버 관리</h2><span class="badge" title="뺀 멤버의 기록은 남고 되돌릴 수 있습니다">편집 링크 전용</span></div><ul class="manage" id="manage"></ul></section>',
   render() {
     const box = $('manageBox'), list = $('manage');
     box.classList.toggle('hide', !state.room.canEdit);
