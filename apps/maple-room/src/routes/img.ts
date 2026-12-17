@@ -5,6 +5,8 @@
  * - 받기 조건: 리다이렉트 따라가지 않음 (3xx 는 실패), 200 만, content-type 은 png, gif, jpeg, webp 만 (svg 거절), 512KB 상한, 5초 시간 제한
  * - 디스크 캐시: MAPLE_ROOM_DATA/img-cache/<해시>.<확장자>. 7일 지나면 다시 받음. 합계 64MB, 2000개를 넘으면 오래된 것부터 지움
  * - 등록부는 메모리 (최근 4000개). 재시작 뒤에는 방이나 상세를 열 때 다시 등록되고, 디스크에 있는 그림은 등록 없이도 서빙
+ * - 캐릭터 그림 동작과 표정: /img/char/<해시>?a=A02&e=E09 (A00~A99, E00~E99 형식만, 넥슨 look 주소의 action, emotion).
+ *   서버가 등록된 URL 뒤에 붙여 새 URL 을 만들고 그 해시로 따로 캐시. 클라이언트가 주는 것은 해시와 두 코드뿐
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,6 +28,17 @@ const URL_MAX = 2048;
 const TYPES: Record<string, string> = { png: 'image/png', gif: 'image/gif', jpg: 'image/jpeg', webp: 'image/webp' };
 const EXT_OF: Record<string, string> = Object.fromEntries(Object.entries(TYPES).map(([ext, type]) => [type, ext]));
 const HASH = /^[a-f0-9]{32}$/;
+const ACTION = /^A\d{2}$/;
+const EMOTION = /^E\d{2}$/;
+
+/** 등록된 캐릭터 그림 URL 에 동작, 표정을 붙인 URL. 형식이 틀리면 null (빈 값은 안 붙임) */
+export function lookVariant(base: string, action: string | null, emotion: string | null): string | null {
+  if ((action && !ACTION.test(action)) || (emotion && !EMOTION.test(emotion))) return null;
+  const u = new URL(base);
+  if (action) u.searchParams.set('action', action);
+  if (emotion) u.searchParams.set('emotion', emotion);
+  return allowedImageUrl(u.toString());
+}
 
 /** 해시 -> 넥슨 URL. 삽입 순서 = 오래된 순 */
 const registry = new Map<string, string>();
@@ -213,24 +226,41 @@ export function imgRoute(cacheDir: string, options: ImgRouteOptions = {}): Route
     res.end(head ? undefined : bytes);
   };
 
-  return async (req, res, _url, parts) => {
+  return async (req, res, reqUrl, parts) => {
     if (parts[0] !== 'img') return false;
     const method = req.method ?? 'GET';
     if (method !== 'GET' && method !== 'HEAD') {
       send(res, 405, { error: 'method' });
       return true;
     }
-    const [, kind, hash] = parts;
-    if (parts.length !== 3 || !(IMG_KINDS as readonly string[]).includes(kind) || !HASH.test(hash ?? '')) {
+    const [, kind, baseHash] = parts;
+    if (parts.length !== 3 || !(IMG_KINDS as readonly string[]).includes(kind) || !HASH.test(baseHash ?? '')) {
       send(res, 404, { error: 'not_found' });
       return true;
+    }
+    // 동작, 표정 (캐릭터 그림만). 붙인 URL 의 해시가 캐시와 받기의 열쇠
+    const action = reqUrl.searchParams.get('a');
+    const emotion = reqUrl.searchParams.get('e');
+    let hash = baseHash;
+    let url = registry.get(baseHash);
+    if (action || emotion) {
+      const okCodes = kind === 'char' && (!action || ACTION.test(action)) && (!emotion || EMOTION.test(emotion));
+      if (!okCodes) {
+        send(res, 404, { error: 'not_found' });
+        return true;
+      }
+      // 등록부에 없으면 (재시작 뒤) 변형 열쇠를 못 만들어 기본 그림 캐시로 대신
+      const variant = url ? lookVariant(url, action, emotion) : null;
+      if (variant) {
+        hash = hashOf(variant);
+        url = variant;
+      }
     }
     const hit = cached(hash);
     if (hit?.fresh) {
       reply(res, fs.readFileSync(hit.file), hit.ext, method === 'HEAD');
       return true;
     }
-    const url = registry.get(hash);
     if (!url) {
       // 등록부에 없으면 (재시작 뒤 등) 지난 캐시라도 줌. 그것도 없으면 404
       if (hit) reply(res, fs.readFileSync(hit.file), hit.ext, method === 'HEAD');
