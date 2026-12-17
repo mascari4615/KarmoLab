@@ -83,7 +83,7 @@ npm run typecheck
 - 내기 장부 (40): 편집 키. 지표는 주간 경험치, 주간 핸디캡 (주 시작 레벨 필요 경험치, 하한 Lv200), 레벨 먼저 도달. 벌칙 문구 40자, 링크 모양과 4자리 넘는 숫자 열, 보이지 않는 글자 거절. 화면은 이스케이프. 판정 전 내기 20개까지. 돈과 결제는 다루지 않음
 - 칭호 희귀도 (2): 방을 열 때마다 그 방 오늘 칭호 보유 수만 (이름 없이) 기록, 최근 3일 방들을 합쳐 비율. 표본 30명 미만이면 집계 중
 - 남용 방지 (`social.ts SOCIAL_LIMITS`): IP 분당 쓰기 6회, 방 시간당 120회, IP 마다 방 하루 새 기기 3개, 방 하루 응원과 예측 각 200. 편집 키 쓰기는 방 시간당만
-- 화면: 구역 `pairs` (탭 「놀이」), `cheer`, `mygoal`, `bets`, `rarity` (data-notab). 자료는 `js/social.js`, 모양은 `css/sections/social.css` (`sc-` 접두)
+- 화면: 구역 `pairs`, `cheer`, `mygoal`, `bets`, `rarity` 모두 묶음 「주간」 (`data-group`). 자료는 `js/social.js`, 모양은 `css/sections/social.css` (`sc-` 접두)
 - 남은 것: 36 의 「고지 도착 예언판」 은 내기 「레벨 먼저」 로 대신함
 
 ## 캐릭터 상세 (WP3)
@@ -241,6 +241,7 @@ npm run typecheck
 | WP6 장비 소식 | `src/collect/equipment.ts`, `src/derive/equipment-news.ts` (+ 시험), `public/js/sections/equipment.js` | `sections/index.js` |
 | WP7 심볼, 헥사 소식, 피드, 투표, 공동 목표, 결산 | `src/collect/symbol.ts`, `collect/hexa.ts`, `src/derive/feed.ts`, `derive/recap.ts` (+ 시험), `src/routes/votes.ts`, `public/js/sections/feed.js`, `sections/vote.js`, `sections/goal.js`, `sections/recap.js` | `sections/index.js`, `app.ts` |
 | WP8b 개인 기록 (터줏대감, 휴식권, 단짝, 핸디캡, 등반, 잔디, 고스트, 시즌 첫날) | `src/derive/streaks.ts`, `derive/handicap.ts`, `derive/then-now.ts` (+ 시험), `src/routes/records.ts` (`/records`), `public/js/records.js`, `public/js/sections/climb.js`, `grass.js`, `ghost.js`, `then-now.js`, `css/sections/records.css`. 네 구역은 탭 "기록" 하나 (climb 만 data-tab, 나머지 data-notab) | `sections/index.js`, `app.ts`, `index.html` link |
+| WP8d 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) | `src/social.ts`, `src/derive/social.ts`, `src/routes/social.ts` (+ 시험), `fixtures/demo-social.json`, `public/js/social.js`, `public/js/sections/pairs.js`, `cheer.js`, `mygoal.js`, `bets.js`, `rarity.js`, `css/sections/social.css` | `sections/index.js`, `app.ts`, `server.ts` (저장소와 정리), `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 

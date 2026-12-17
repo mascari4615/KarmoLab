@@ -1,6 +1,6 @@
 // 짝 퀘스트 (31) 와 단짝 연속 (N4). 목요일마다 방 코드 + 주 시작일로 짝을 섞고 (홀수면 셋 한 조), 기록으로 자동 판정
 // 목표 = 조원 모두 5일 이상 성장 또는 조 레벨업 합 3 (Lv200 위). 값은 서버 /social (src/derive/social.ts)
-// 놀이 구역 넷 (짝, 응원, 내 목표, 내기) 은 탭 하나 「놀이」 로 묶음. 이 구역만 탭을 갖고 나머지는 data-notab
+// 놀이 구역 다섯 (짝, 응원, 내 목표, 내기, 희귀도) 은 묶음 「주간」 (투표, 공동 목표 옆)
 import { $, esc } from '../core.js';
 import { who } from '../derived.js';
 import { socialData, md } from '../social.js';
@@ -16,14 +16,14 @@ function pairRow(p, rules, live) {
 }
 
 export default {
-  html: '<section data-tab="놀이"><div class="sec-head"><h2>이번 주 짝 퀘스트</h2><span class="badge hide" id="pairsWeek"></span></div><div id="pairs"></div></section>',
+  html: '<section data-group="주간"><div class="sec-head"><h2>이번 주 짝 퀘스트</h2><span class="badge hide" id="scPairsWeek"></span></div><div id="scPairs"></div></section>',
   render() {
-    const el = $('pairs');
+    const el = $('scPairs');
     const s = socialData();
     if (!s) { el.innerHTML = '<div class="empty">짝을 맞추는 중이에요</div>'; return; }
-    if (s.error) { el.innerHTML = '<div class="empty">놀이판을 못 받았어요. 새로 고침하면 다시 받아요</div>'; $('pairsWeek').classList.add('hide'); return; }
-    $('pairsWeek').classList.remove('hide');
-    $('pairsWeek').textContent = `${md(s.pairs.now.week)} ~ ${md(s.pairs.now.end)}`;
+    if (s.error) { el.innerHTML = '<div class="empty">놀이판을 못 받았어요. 새로 고침하면 다시 받아요</div>'; $('scPairsWeek').classList.add('hide'); return; }
+    $('scPairsWeek').classList.remove('hide');
+    $('scPairsWeek').textContent = `${md(s.pairs.now.week)} ~ ${md(s.pairs.now.end)}`;
     if (!s.pairs.now.pairs.length) { el.innerHTML = '<div class="empty">멤버가 둘 이상이면 목요일마다 짝이 정해져요</div>'; return; }
     const r = s.rules;
     const last = s.pairs.last.pairs;

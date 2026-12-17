@@ -24,7 +24,7 @@
 .sc-penalty>span:last-child{min-width:0}
 .sc-del{margin-top:var(--sp-2)}
 .pl-edit .pl-form input[type=date]{flex:1 1 140px;max-width:180px}
-.pl-edit .pl-form #betPenalty{flex:1 1 220px;max-width:420px}
+.pl-edit .pl-form #scBetPenalty{flex:1 1 220px;max-width:420px}
 /* 희귀도 */
 .sc-rarity{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-1)}
 .sc-rarity li{display:grid;grid-template-columns:1fr auto 4.5em;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm);color:var(--fg-2);min-width:0}

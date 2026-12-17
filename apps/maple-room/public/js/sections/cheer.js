@@ -13,16 +13,16 @@ let draftPct = '';
 const pct = (n) => `${Number(n).toFixed(1).replace(/\.0$/, '')}%`;
 
 export default {
-  html: '<section data-notab><div class="sec-head"><h2>응원과 내일 예측</h2><span class="badge hide" id="cheerTop"></span></div><div id="cheer"></div></section>',
+  html: '<section data-group="주간"><div class="sec-head"><h2>응원과 내일 예측</h2><span class="badge hide" id="scCheerTop"></span></div><div id="scCheer"></div></section>',
   render() {
-    const el = $('cheer');
+    const el = $('scCheer');
     const s = socialData();
-    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; $('cheerTop').classList.add('hide'); return; }
+    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; $('scCheerTop').classList.add('hide'); return; }
     if (!s.members.length) { el.innerHTML = '<div class="empty">멤버가 생기면 응원할 수 있어요</div>'; return; }
     const demo = isDemo();
     const c = s.cheer;
-    $('cheerTop').textContent = c.top.length ? `응원 1등 ${c.top.map((t) => t.name).join(', ')}` : '';
-    $('cheerTop').classList.toggle('hide', !c.top.length);
+    $('scCheerTop').textContent = c.top.length ? `응원 1등 ${c.top.map((t) => t.name).join(', ')}` : '';
+    $('scCheerTop').classList.toggle('hide', !c.top.length);
     const counts = Object.fromEntries(c.rows.map((r) => [r.memberId, r.count]));
     const chips = s.members.map((m) => {
       const done = c.mine.includes(m.id);
@@ -46,14 +46,14 @@ export default {
     const recent = p.recent.length
       ? `<ul class="pl-votes">${p.recent.slice(0, 6).map((r) => `<li><span class="muted num">${md(r.day)}</span>${who(r.to, r.toName)}<span class="num pl-val">${pct(r.pct)} / 실제 ${pct(r.actual)}</span><small class="muted">${esc(r.name)}, 오차 ${pct(r.err)}</small></li>`).join('')}</ul>`
       : '';
-    el.innerHTML = `<div class="row pl-form"><input id="socialName" maxlength="12" placeholder="내 이름 (12자)" autocomplete="nickname" value="${esc(draftName ?? voterName())}"></div>`
-      + `<div class="pl-sub">응원 한 번 <small class="muted">누르면 바로 보냄. 한 사람에게 하루 한 번, 최근 7일 받은 수</small></div><div class="chips sc-wrap">${chips}</div><p class="msg" id="cheerMsg">${demo ? '모의 방은 응원을 받지 않아요' : ''}</p>`
+    el.innerHTML = `<div class="row pl-form"><input id="scName" maxlength="12" placeholder="내 이름 (12자)" autocomplete="nickname" value="${esc(draftName ?? voterName())}"></div>`
+      + `<div class="pl-sub">응원 한 번 <small class="muted">누르면 바로 보냄. 한 사람에게 하루 한 번, 최근 7일 받은 수</small></div><div class="chips sc-wrap">${chips}</div><p class="msg" id="scCheerMsg">${demo ? '모의 방은 응원을 받지 않아요' : ''}</p>`
       + `<div class="pl-sub">잠수 현상금</div>${bounty}`
       + `<div class="pl-sub">내일 (${md(p.day)}) 몇 퍼센트 오를까 <small class="muted">한 레벨 = 100%. 오늘 0시 전까지, 다시 넣으면 고침</small></div>`
-      + `<div class="chips sc-wrap">${pickChips}</div><div class="row pl-form"><input id="predPct" type="number" inputmode="decimal" min="0" max="${s.rules.predictMax}" step="0.1" placeholder="예: 35.5" value="${esc(draftPct || (mineFor ? mineFor.pct : ''))}"><button id="predBtn" class="primary small"${demo ? ' disabled' : ''}>${mineFor ? '고치기' : '예측'}</button></div>`
-      + `<p class="msg" id="predMsg">${demo ? '모의 방은 예측을 받지 않아요. 판정 모양만 볼 수 있어요' : ''}</p>${open}`
+      + `<div class="chips sc-wrap">${pickChips}</div><div class="row pl-form"><input id="scPredPct" type="number" inputmode="decimal" min="0" max="${s.rules.predictMax}" step="0.1" placeholder="예: 35.5" value="${esc(draftPct || (mineFor ? mineFor.pct : ''))}"><button id="scPredBtn" class="primary small"${demo ? ' disabled' : ''}>${mineFor ? '고치기' : '예측'}</button></div>`
+      + `<p class="msg" id="scPredMsg">${demo ? '모의 방은 예측을 받지 않아요. 판정 모양만 볼 수 있어요' : ''}</p>${open}`
       + `<div class="pl-sub">최근 7일 예측판</div>${board}${recent}`;
-    const nameEl = $('socialName');
+    const nameEl = $('scName');
     nameEl.oninput = () => { draftName = nameEl.value; };
     const ask = (msgEl) => {
       const n = nameEl.value.trim();
@@ -62,11 +62,11 @@ export default {
       return n;
     };
     el.querySelectorAll('[data-pt]').forEach((b) => { b.onclick = () => { target = b.dataset.pt; draftPct = ''; this.render(); }; });
-    $('predPct').oninput = (e) => { draftPct = e.target.value; };
+    $('scPredPct').oninput = (e) => { draftPct = e.target.value; };
     if (demo) return;
     el.querySelectorAll('[data-cheer]').forEach((b) => {
       b.onclick = async () => {
-        const msg = $('cheerMsg');
+        const msg = $('scCheerMsg');
         const n = ask(msg);
         if (!n) return;
         b.disabled = true;
@@ -74,15 +74,15 @@ export default {
         catch (e) { msg.textContent = errText(e, '응원을 못 보냈어요'); msg.className = 'msg err'; b.disabled = false; }
       };
     });
-    $('predBtn').onclick = async () => {
-      const msg = $('predMsg');
+    $('scPredBtn').onclick = async () => {
+      const msg = $('scPredMsg');
       const n = ask(msg);
       if (!n) return;
-      const v = Number($('predPct').value);
-      if (!$('predPct').value || !Number.isFinite(v) || v < 0 || v > s.rules.predictMax) { msg.textContent = `0~${s.rules.predictMax} 사이 숫자로 넣어 주세요`; msg.className = 'msg err'; return; }
-      $('predBtn').disabled = true;
+      const v = Number($('scPredPct').value);
+      if (!$('scPredPct').value || !Number.isFinite(v) || v < 0 || v > s.rules.predictMax) { msg.textContent = `0~${s.rules.predictMax} 사이 숫자로 넣어 주세요`; msg.className = 'msg err'; return; }
+      $('scPredBtn').disabled = true;
       try { await socialPost('predict', { name: n, to: target, pct: v, day: p.day }); draftPct = ''; }
-      catch (e) { msg.textContent = errText(e, '예측을 못 넣었어요'); msg.className = 'msg err'; $('predBtn').disabled = false; }
+      catch (e) { msg.textContent = errText(e, '예측을 못 넣었어요'); msg.className = 'msg err'; $('scPredBtn').disabled = false; }
     };
   },
 };

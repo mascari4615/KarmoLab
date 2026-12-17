@@ -15,15 +15,15 @@ function betRow(x, canEdit) {
 }
 
 export default {
-  html: '<section data-notab><div class="sec-head"><h2>내기 장부</h2><span class="badge hide" id="betCount"></span></div><div id="bets"></div><div id="betEdit" class="pl-edit hide"></div></section>',
+  html: '<section data-group="주간"><div class="sec-head"><h2>내기 장부</h2><span class="badge hide" id="scBetCount"></span></div><div id="scBets"></div><div id="scBetEdit" class="pl-edit hide"></div></section>',
   render() {
-    const el = $('bets'), edit = $('betEdit');
+    const el = $('scBets'), edit = $('scBetEdit');
     const s = socialData();
     if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; edit.classList.add('hide'); return; }
     const canEdit = Boolean(state.room.canEdit) && !isDemo();
     const open = s.bets.filter((x) => x.state === 'open').length;
-    $('betCount').textContent = s.bets.length ? `진행 ${open}, 판정 ${s.bets.length - open}` : '';
-    $('betCount').classList.toggle('hide', !s.bets.length);
+    $('scBetCount').textContent = s.bets.length ? `진행 ${open}, 판정 ${s.bets.length - open}` : '';
+    $('scBetCount').classList.toggle('hide', !s.bets.length);
     el.innerHTML = s.bets.length
       ? `<ul class="sc-list">${s.bets.map((x) => betRow(x, canEdit)).join('')}</ul>`
       : `<div class="empty">${canEdit ? '아래에서 두 사람과 지표를 고르면 기록으로 자동 판정해요' : '아직 연 내기가 없어요. 편집 링크에서 열 수 있어요'}</div>`;
@@ -36,25 +36,25 @@ export default {
     if (!s.members.some((m) => m.id === b) || b === a) b = s.members.find((m) => m.id !== a).id;
     const row = (key, cur) => s.members.map((m) => `<button type="button" class="chip${m.id === cur ? '' : ' off'}" data-${key}="${esc(m.id)}" aria-pressed="${m.id === cur}"${key === 'bb' && m.id === a ? ' disabled' : ''}><i style="background:${colorById(m.id)}"></i>${esc(m.name)}</button>`).join('');
     const keep = (id) => ($(id) ? $(id).value : '');
-    const pen = keep('betPenalty');
-    const lv = keep('betLevel');
+    const pen = keep('scBetPenalty');
+    const lv = keep('scBetLevel');
     edit.innerHTML = '<div class="pl-sub">내기 열기 (편집 링크)</div>'
       + `<div class="sc-label">한쪽</div><div class="chips sc-wrap">${row('ba', a)}</div><div class="sc-label">다른 쪽</div><div class="chips sc-wrap">${row('bb', b)}</div>`
-      + '<div class="sc-label">무엇으로</div><div class="seg" id="betMetric"></div>'
-      + `<div class="row pl-form">${metric === 'level' ? `<input id="betLevel" type="number" inputmode="numeric" min="200" max="300" placeholder="도달 레벨" aria-label="도달 레벨" value="${esc(lv)}">` : ''}<input id="betPenalty" maxlength="${s.rules.penaltyMax}" placeholder="벌칙 (${s.rules.penaltyMax}자, 링크와 긴 숫자 안 됨)" aria-label="벌칙 문구" value="${esc(pen)}"></div>`
-      + '<div class="row pl-form"><button id="betSave" class="primary small">내기 열기</button><small class="muted" id="betLen"></small></div><p class="msg" id="betMsg">돈이나 아이템은 걸지 않아요. 벌칙은 웃고 넘길 만큼만</p>';
-    buttonRow('betMetric', Object.entries(s.metrics), metric, (k) => { metric = k; });
+      + '<div class="sc-label">무엇으로</div><div class="seg" id="scBetMetric"></div>'
+      + `<div class="row pl-form">${metric === 'level' ? `<input id="scBetLevel" type="number" inputmode="numeric" min="200" max="300" placeholder="도달 레벨" aria-label="도달 레벨" value="${esc(lv)}">` : ''}<input id="scBetPenalty" maxlength="${s.rules.penaltyMax}" placeholder="벌칙 (${s.rules.penaltyMax}자, 링크와 긴 숫자 안 됨)" aria-label="벌칙 문구" value="${esc(pen)}"></div>`
+      + '<div class="row pl-form"><button id="scBetSave" class="primary small">내기 열기</button><small class="muted" id="scBetLen"></small></div><p class="msg" id="scBetMsg">돈이나 아이템은 걸지 않아요. 벌칙은 웃고 넘길 만큼만</p>';
+    buttonRow('scBetMetric', Object.entries(s.metrics), metric, (k) => { metric = k; });
     edit.querySelectorAll('[data-ba]').forEach((x) => { x.onclick = () => { a = x.dataset.ba; this.render(); }; });
     edit.querySelectorAll('[data-bb]').forEach((x) => { x.onclick = () => { b = x.dataset.bb; this.render(); }; });
-    const penEl = $('betPenalty');
-    const len = () => { $('betLen').textContent = `${[...penEl.value].length}/${s.rules.penaltyMax}`; };
+    const penEl = $('scBetPenalty');
+    const len = () => { $('scBetLen').textContent = `${[...penEl.value].length}/${s.rules.penaltyMax}`; };
     penEl.oninput = len;
     len();
-    $('betSave').onclick = async () => {
-      const msg = $('betMsg');
+    $('scBetSave').onclick = async () => {
+      const msg = $('scBetMsg');
       const body = { a, b, metric, penalty: penEl.value };
-      if (metric === 'level') body.level = Number($('betLevel').value);
-      try { await socialPost('bet', body); $('betPenalty').value = ''; $('betMsg').textContent = '내기를 열었어요'; }
+      if (metric === 'level') body.level = Number($('scBetLevel').value);
+      try { await socialPost('bet', body); $('scBetPenalty').value = ''; $('scBetMsg').textContent = '내기를 열었어요'; }
       catch (e) { msg.textContent = errText(e, '내기를 못 열었어요'); msg.className = 'msg err'; }
     };
   },

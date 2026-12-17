@@ -7,14 +7,14 @@ import { socialData } from '../social.js';
 const tier = (p) => (p === 0 ? ['', '아직 없음'] : p < 5 ? ['acc', '전설'] : p < 15 ? ['warn', '희귀'] : p < 35 ? ['', '드묾'] : ['', '흔함']);
 
 export default {
-  html: '<section data-notab><div class="sec-head"><h2>칭호 희귀도</h2><span class="badge hide" id="raritySample"></span></div><div id="rarity"></div></section>',
+  html: '<section data-group="주간"><div class="sec-head"><h2>칭호 희귀도</h2><span class="badge hide" id="scRaritySample"></span></div><div id="scRarity"></div></section>',
   render() {
-    const el = $('rarity');
+    const el = $('scRarity');
     const s = socialData();
     if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; return; }
     const r = s.rarity;
-    $('raritySample').textContent = `표본 ${r.sample}명`;
-    $('raritySample').classList.remove('hide');
+    $('scRaritySample').textContent = `표본 ${r.sample}명`;
+    $('scRaritySample').classList.remove('hide');
     if (r.pending) { el.innerHTML = `<div class="empty">집계 중이에요. 모든 방을 합쳐 30명이 넘으면 칭호마다 몇 % 가 가졌는지 보여요 (방 이름과 닉네임은 안 셈)</div>`; return; }
     const d = derived();
     const mine = new Set(d && !d.error && d.titles ? d.titles.awards.map((a) => a.key) : []);

@@ -11,13 +11,13 @@ let pick = '';
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
 export default {
-  html: '<section data-notab><div class="sec-head"><h2>내 목표 선언</h2><span class="badge hide" id="goalCount"></span></div><div id="mygoal"></div><div id="mygoalEdit" class="pl-edit hide"></div></section>',
+  html: '<section data-group="주간"><div class="sec-head"><h2>내 목표 선언</h2><span class="badge hide" id="scGoalCount"></span></div><div id="scGoal"></div><div id="scGoalEdit" class="pl-edit hide"></div></section>',
   render() {
-    const el = $('mygoal'), edit = $('mygoalEdit');
+    const el = $('scGoal'), edit = $('scGoalEdit');
     const s = socialData();
     if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; edit.classList.add('hide'); return; }
-    $('goalCount').textContent = s.goals.length ? `${s.goals.length}명` : '';
-    $('goalCount').classList.toggle('hide', !s.goals.length);
+    $('scGoalCount').textContent = s.goals.length ? `${s.goals.length}명` : '';
+    $('scGoalCount').classList.toggle('hide', !s.goals.length);
     const canEdit = Boolean(state.room.canEdit) && !isDemo();
     el.innerHTML = s.goals.length
       ? `<ul class="sc-list">${s.goals.map((g) => `<li><div class="sc-pair">${who(g.memberId, g.name)}<span class="num">Lv${g.lv} → <b>Lv${g.level}</b></span><small class="muted num">${md(g.by)}까지${g.state === 'ahead' || g.state === 'behind' ? `, ${g.daysLeft}일 남음` : ''}</small></div><div class="sc-state">${BADGE[g.state]}</div>`
@@ -29,17 +29,17 @@ export default {
     const m = s.members.find((x) => x.id === pick);
     const have = s.goals.find((g) => g.memberId === pick);
     const keep = (id) => ($(id) ? $(id).value : '');
-    const lvVal = keep('mgLevel') || (have ? have.level : (m.lv ? Math.min(300, m.lv + 5) : ''));
-    const byVal = keep('mgBy') || (have ? have.by : addDays(s.clockDay, 30));
+    const lvVal = keep('scGoalLevel') || (have ? have.level : (m.lv ? Math.min(300, m.lv + 5) : ''));
+    const byVal = keep('scGoalBy') || (have ? have.by : addDays(s.clockDay, 30));
     edit.innerHTML = `<div class="pl-sub">목표 정하기 (편집 링크)</div><div class="chips sc-wrap">${s.members.map((x) => `<button type="button" class="chip${x.id === pick ? '' : ' off'}" data-mg="${esc(x.id)}" aria-pressed="${x.id === pick}"><i style="background:${colorById(x.id)}"></i>${esc(x.name)}</button>`).join('')}</div>`
-      + `<div class="row pl-form"><input id="mgLevel" type="number" inputmode="numeric" min="${(m.lv || 0) + 1}" max="300" placeholder="목표 레벨" value="${esc(lvVal)}" aria-label="목표 레벨"><input id="mgBy" type="date" min="${addDays(s.clockDay, 1)}" max="${addDays(s.clockDay, s.rules.goalMaxDays)}" value="${esc(byVal)}" aria-label="기한"></div>`
-      + `<div class="row pl-form"><button id="mgSave" class="primary small">선언</button>${have ? '<button id="mgDel" class="small">지우기</button>' : ''}</div><p class="msg" id="mgMsg"></p>`;
-    edit.querySelectorAll('[data-mg]').forEach((b) => { b.onclick = () => { pick = b.dataset.mg; $('mgLevel').value = ''; $('mgBy').value = ''; this.render(); }; });
-    const msg = $('mgMsg');
+      + `<div class="row pl-form"><input id="scGoalLevel" type="number" inputmode="numeric" min="${(m.lv || 0) + 1}" max="300" placeholder="목표 레벨" value="${esc(lvVal)}" aria-label="목표 레벨"><input id="scGoalBy" type="date" min="${addDays(s.clockDay, 1)}" max="${addDays(s.clockDay, s.rules.goalMaxDays)}" value="${esc(byVal)}" aria-label="기한"></div>`
+      + `<div class="row pl-form"><button id="scGoalSave" class="primary small">선언</button>${have ? '<button id="scGoalDel" class="small">지우기</button>' : ''}</div><p class="msg" id="scGoalMsg"></p>`;
+    edit.querySelectorAll('[data-mg]').forEach((b) => { b.onclick = () => { pick = b.dataset.mg; $('scGoalLevel').value = ''; $('scGoalBy').value = ''; this.render(); }; });
+    const msg = $('scGoalMsg');
     const go = async (body, ok) => {
-      try { await socialPost('goal', body); $('mgMsg').textContent = ok; } catch (e) { msg.textContent = errText(e, '저장하지 못했어요'); msg.className = 'msg err'; }
+      try { await socialPost('goal', body); $('scGoalMsg').textContent = ok; } catch (e) { msg.textContent = errText(e, '저장하지 못했어요'); msg.className = 'msg err'; }
     };
-    $('mgSave').onclick = () => go({ member: pick, level: Number($('mgLevel').value), by: $('mgBy').value }, `${m.name} 목표를 선언했어요`);
-    if (have) $('mgDel').onclick = () => go({ member: pick, level: null }, '목표를 지웠어요');
+    $('scGoalSave').onclick = () => go({ member: pick, level: Number($('scGoalLevel').value), by: $('scGoalBy').value }, `${m.name} 목표를 선언했어요`);
+    if (have) $('scGoalDel').onclick = () => go({ member: pick, level: null }, '목표를 지웠어요');
   },
 };
