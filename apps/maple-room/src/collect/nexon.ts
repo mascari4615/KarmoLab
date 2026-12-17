@@ -44,6 +44,8 @@ export interface CharacterMeta {
   guild: string;
   /** 캐릭터 생성일 YYYY-MM-DD. 이보다 앞 날짜는 안 부름 */
   created: string;
+  /** 넥슨 캐릭터 그림 URL (basic.character_image). 화면에는 routes/img.ts 대리 경로로만 나감 */
+  image?: string;
 }
 
 export interface FetchResult {
@@ -229,6 +231,7 @@ export class NexonMapleClient {
         world: String(basic.world_name ?? ''),
         guild: String(basic.character_guild_name ?? ''),
         created: String(basic.character_date_create ?? '').slice(0, 10),
+        ...(typeof basic.character_image === 'string' && basic.character_image ? { image: basic.character_image } : {}),
       },
     };
   }

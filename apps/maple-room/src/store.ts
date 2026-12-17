@@ -558,6 +558,7 @@ export class MapleRoomStore {
           member.cls = live.meta.cls || member.cls;
           member.guild = live.meta.guild;
           member.name = live.meta.name || member.name;
+          if (live.meta.image) member.image = live.meta.image;
         }
       } catch (error) {
         if (isOutOfCalls(error)) break;
