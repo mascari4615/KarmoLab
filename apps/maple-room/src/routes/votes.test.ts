@@ -1,0 +1,169 @@
+/**
+ * 친구 투표, 공동 목표 값, 결산 API 시험. 저장소는 getRoom, canEdit 만 쓰는 가짜, 시계는 바꿀 수 있음.
+ * - 권한: 보기 링크로 투표 가능, 토큰 필수, 숨긴 멤버 못 고름, 목표 값은 편집 키, 모의 방은 읽기만
+ * - 속도 제한: IP 분당 쓰기, IP 마다 한 주 새 투표자
+ * - 주 경계: 수요일 23:59 KST 는 앞 주 (창 닫힘), 목요일 0:00 KST 부터 새 주
+ */
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http, { type Server } from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { MapleRoomStore, Room } from '../store.ts';
+import { VoteStore, VOTE_LIMITS } from '../votes.ts';
+import { votesRoute } from './votes.ts';
+import { recapRoute } from './recap.ts';
+
+const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
+const CODE = 'abcdefghij';
+const EDIT = 'e'.repeat(32);
+const THU = Date.parse('2026-12-17T10:00:00+09:00');
+let clock = THU;
+let room: Room;
+let server: Server;
+let base = '';
+let votesPath = '';
+let ipSeq = 0;
+
+beforeEach(async () => {
+  clock = THU;
+  const demo = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+  room = { ...demo, code: CODE, editKeyHash: 'x', members: demo.members.map((m, i) => ({ ...m, ...(i === 5 ? { hidden: true } : {}) })) };
+  const store = { getRoom: (c: string) => (c === CODE ? room : null), canEdit: (c: string, k: unknown) => c === CODE && k === EDIT } as unknown as MapleRoomStore;
+  votesPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maple-votes-')), 'votes.json');
+  const routes = [votesRoute(store, new VoteStore(votesPath, () => clock), demoPath, { trustProxy: true, now: () => clock }), recapRoute(store, demoPath)];
+  server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://local');
+    const parts = url.pathname.split('/').filter(Boolean);
+    for (const r of routes) if (await r(req, res, url, parts)) return;
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const a = server.address();
+  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+});
+
+afterEach(() => new Promise<void>((r) => server.close(() => r())));
+
+const tok = (n: number) => n.toString(16).padStart(32, '0');
+const nextIp = () => `10.1.0.${++ipSeq % 250}`;
+const vote = (body: unknown, token: string | null = tok(1), ip = nextIp(), extra: Record<string, string> = {}) =>
+  fetch(`${base}/api/rooms/${CODE}/votes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...(token ? { 'X-Voter-Token': token } : {}), ...extra },
+    body: JSON.stringify(body),
+  });
+const getVotes = async (token?: string) => (await (await fetch(`${base}/api/rooms/${CODE}/votes`, { headers: token ? { 'X-Voter-Token': token } : {} })).json()) as any;
+
+describe('친구 투표', () => {
+  it('보기 링크 (편집 키 없음) 로 투표하고, 같은 기기는 바꾸기', async () => {
+    const r1 = await vote({ name: '민트', pick: 'demo00000003' });
+    assert.equal(r1.status, 200);
+    const body = (await r1.json()) as any;
+    assert.deepEqual(body.mine, { name: '민트', pick: 'demo00000003' });
+    assert.deepEqual([body.week, body.open, body.current.voters], ['2026-12-17', true, 1]);
+    assert.equal((await vote({ name: '민트', pick: 'demo00000001' })).status, 200);
+    const after = await getVotes(tok(1));
+    assert.deepEqual([after.current.voters, after.mine.pick, after.current.tally], [1, 'demo00000001', { demo00000001: 1 }]);
+    // 토큰은 해시로만 저장
+    assert.ok(!fs.readFileSync(votesPath, 'utf8').includes(tok(1)));
+    // 다른 기기 토큰으로 읽으면 내 표 없음
+    assert.equal((await getVotes(tok(9))).mine, null);
+  });
+
+  it('토큰, 이름, 고를 멤버를 확인한다', async () => {
+    assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, null)).status, 400);
+    assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, 'not-a-token')).status, 400);
+    assert.equal((await vote({ name: '', pick: 'demo00000003' })).status, 400);
+    assert.equal((await vote({ name: '<b>x</b>', pick: 'demo00000003' })).status, 400);
+    assert.equal((await vote({ name: '열세글자이름입니다아아아아', pick: 'demo00000003' })).status, 400);
+    // 숨긴 멤버와 없는 멤버
+    assert.equal((await vote({ name: '민트', pick: 'demo00000006' })).status, 400);
+    assert.equal((await vote({ name: '민트', pick: 'nobody' })).status, 400);
+    assert.equal((await fetch(`${base}/api/rooms/zzzzzzzzzz/votes`)).status, 404);
+  });
+
+  it('IP 마다 분당 쓰기 상한', async () => {
+    const ip = '10.9.9.9';
+    for (let i = 0; i < VOTE_LIMITS.writesPerIpPerMinute; i++) assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, tok(1), ip)).status, 200);
+    const over = await vote({ name: '민트', pick: 'demo00000003' }, tok(1), ip);
+    assert.deepEqual([over.status, ((await over.json()) as any).error], [429, 'rate_limit']);
+    clock += 61e3;
+    assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, tok(1), ip)).status, 200);
+  });
+
+  it('IP 하나가 토큰을 바꿔 새 투표자를 늘리는 것은 한 주 3명까지', async () => {
+    const ip = '10.8.8.8';
+    for (let i = 1; i <= VOTE_LIMITS.newVotersPerIpPerWeek; i++) assert.equal((await vote({ name: `표${i}`, pick: 'demo00000003' }, tok(100 + i), ip)).status, 200);
+    const over = await vote({ name: '표4', pick: 'demo00000003' }, tok(104), ip);
+    assert.deepEqual([over.status, ((await over.json()) as any).error], [429, 'new_voter_limit']);
+    assert.equal((await getVotes()).current.voters, 3);
+  });
+
+  it('주 경계: 투표는 목, 금만. 수 23:59 는 앞 주라 닫힘, 목 0:00 부터 새 주', async () => {
+    clock = Date.parse('2026-12-19T00:00:00+09:00'); // 토
+    const sat = await vote({ name: '민트', pick: 'demo00000003' });
+    assert.deepEqual([sat.status, ((await sat.json()) as any).error], [409, 'closed']);
+    clock = Date.parse('2026-12-23T23:59:59+09:00'); // 수 (UTC 로는 같은 날 14:59)
+    assert.equal((await vote({ name: '민트', pick: 'demo00000003' })).status, 409);
+    assert.equal((await getVotes()).week, '2026-12-17');
+    clock = Date.parse('2026-12-24T00:00:00+09:00'); // 목 (UTC 로는 수 15:00)
+    const thu = await vote({ name: '민트', pick: 'demo00000003' });
+    assert.equal(thu.status, 200);
+    assert.equal(((await thu.json()) as any).week, '2026-12-24');
+  });
+
+  it('주가 끝나면 지난 주 판정과 예언자', async () => {
+    clock = Date.parse('2026-12-10T12:00:00+09:00');
+    await vote({ name: '민트', pick: 'demo00000003' }, tok(1));
+    await vote({ name: '슬라임', pick: 'demo00000001' }, tok(2));
+    clock = Date.parse('2026-12-16T12:00:00+09:00'); // 아직 그 주
+    assert.equal((await getVotes()).current.text, '지금까지 1등 잠수함 (주가 끝나면 확정)');
+    clock = Date.parse('2026-12-17T09:00:00+09:00');
+    const v = await getVotes();
+    assert.equal(v.results[0].week, '2026-12-10');
+    assert.deepEqual([v.results[0].final, v.results[0].prophets], [true, ['민트']]);
+    assert.deepEqual(v.prophets, [{ name: '민트', count: 1 }]);
+  });
+
+  it('공동 목표 값은 편집 키만, 범위 확인, null 이면 기본값', async () => {
+    const goal = (body: unknown, key?: string) => fetch(`${base}/api/rooms/${CODE}/goal`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Edit-Key': key } : {}) }, body: JSON.stringify(body) });
+    assert.equal((await goal({ target: 20 })).status, 403);
+    assert.equal((await goal({ target: 0 }, EDIT)).status, 400);
+    assert.equal((await goal({ target: 1.5 }, EDIT)).status, 400);
+    assert.equal((await goal({ target: 20 }, EDIT)).status, 200);
+    assert.equal((await getVotes()).goalTarget, 20);
+    assert.equal((await goal({ target: null }, EDIT)).status, 200);
+    assert.equal((await getVotes()).goalTarget, null);
+  });
+
+  it('모의 방은 읽기만, 지난 주 예언자가 보임', async () => {
+    const res = await fetch(`${base}/api/demo/votes`, { method: 'POST', body: '{}' });
+    assert.equal(res.status, 403);
+    const d = (await (await fetch(`${base}/api/demo/votes`)).json()) as any;
+    assert.deepEqual([d.demo, d.week, d.open, d.current.voters], [true, '2026-12-17', true, 3]);
+    assert.deepEqual(d.results.map((r: any) => r.week), ['2026-12-10', '2026-12-03', '2026-11-26']);
+    assert.deepEqual(d.results[0].prophets, ['단풍잎', '주황버섯']);
+    assert.equal(d.prophets[0].name, '단풍잎');
+    assert.equal(d.prophets[0].count, 3);
+  });
+});
+
+describe('결산 API', () => {
+  it('모의 방 세 기간, 이상한 기간은 400', async () => {
+    for (const kind of ['week', 'lastWeek', 'season']) {
+      const res = await fetch(`${base}/api/demo/recap?kind=${kind}`);
+      assert.equal(res.status, 200);
+      const r = (await res.json()) as any;
+      assert.equal(r.kind, kind);
+      assert.match(r.room.gain, /^\d+$/);
+    }
+    assert.equal((await fetch(`${base}/api/demo/recap?kind=year`)).status, 400);
+    const real = (await (await fetch(`${base}/api/rooms/${CODE}/recap?kind=lastWeek`)).json()) as any;
+    // 숨긴 멤버 제외, ocid 없음
+    assert.equal(real.members.length, 5);
+    assert.ok(!JSON.stringify(real).includes('ocid'));
+  });
+});

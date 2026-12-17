@@ -1,0 +1,180 @@
+/**
+ * 방 놀이 저장소: 친구 투표 (이번 주 MVP 맞히기) 와 공동 목표 값.
+ * - 방 저장본 (store.ts) 과 따로 같은 데이터 폴더의 maple-room-votes.json. 임시 파일 뒤 rename
+ * - 투표자는 로그인 없음. 기기마다 무작위 토큰 (화면 localStorage) 을 방 코드와 섞어 해시로만 저장
+ * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한 셋: IP 분당 쓰기, 방 시간당 쓰기, IP 마다 방 한 주 새 투표자 수
+ * - 속도 제한 기록은 메모리. 재시작하면 비워짐 (투표자 상한과 투표 창은 파일에 남아 그대로)
+ * - path 가 없으면 메모리만 (시험)
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { addDays } from './derive/common.ts';
+import { VOTE_RULES, type Ballot } from './derive/vote.ts';
+
+export const VOTE_LIMITS = {
+  /** IP (정규화) 마다 분당 쓰기 */
+  writesPerIpPerMinute: 6,
+  /** 방마다 시간당 쓰기 */
+  writesPerRoomPerHour: 120,
+  /** IP 마다 방 하나에 한 주 새 투표자 (토큰을 바꿔 여러 표 넣기 막음). 투표 창이 이틀이라 주 단위 */
+  newVotersPerIpPerWeek: 3,
+} as const;
+
+/** 방 공동 목표 (이번 주 레벨업 합) 값 범위 */
+export const GOAL_TARGET_MAX = 300;
+
+export const isValidVoterToken = (raw: unknown): raw is string => typeof raw === 'string' && /^[a-f0-9]{32}$/.test(raw);
+
+/** 투표자 이름: 앞뒤 공백 빼고 1~12자, 글자, 숫자, 공백, _- 만 */
+export function cleanVoterName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.normalize('NFC').trim().replace(/\s+/g, ' ');
+  return s.length >= 1 && [...s].length <= 12 && /^[\p{L}\p{N} _-]+$/u.test(s) ? s : null;
+}
+
+interface Stored {
+  name: string;
+  pick: string;
+  at: number;
+}
+
+interface RoomPlay {
+  /** 주 시작 (목) -> 투표자 해시 -> 표 */
+  weeks: Record<string, Record<string, Stored>>;
+  /** 편집 링크가 정한 공동 목표 (이번 주 레벨업 합). 없으면 기본값 */
+  goalTarget?: number;
+}
+
+interface State {
+  version: 1;
+  rooms: Record<string, RoomPlay>;
+}
+
+export type CastError = 'closed' | 'voters_full' | 'rate_limit' | 'new_voter_limit';
+
+export class VoteStore {
+  private state: State;
+  private readonly filePath: string | null;
+  private readonly now: () => number;
+  /** 키 -> 쓰기 시각들 (속도 제한) */
+  private readonly hits = new Map<string, number[]>();
+  /** 'ip|방|주' -> 그 주 새 투표자 수 */
+  private readonly newVoters = new Map<string, number>();
+
+  constructor(filePath: string | null, now: () => number = () => Date.now()) {
+    this.filePath = filePath;
+    this.now = now;
+    this.state = this.load();
+  }
+
+  private load(): State {
+    if (!this.filePath || !fs.existsSync(this.filePath)) return { version: 1, rooms: {} };
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8')) as Partial<State>;
+      return { version: 1, rooms: parsed.rooms ?? {} };
+    } catch (error) {
+      const aside = `${this.filePath}.corrupt-${Date.now()}`;
+      try {
+        fs.renameSync(this.filePath, aside);
+      } catch {
+        /* 보존 실패해도 시작은 계속 */
+      }
+      console.error(`[maple-room] 투표 저장본 읽기 실패, 빈 상태로 시작. 원본 보존 위치: ${aside}`, error);
+      return { version: 1, rooms: {} };
+    }
+  }
+
+  private save(): void {
+    if (!this.filePath) return;
+    const tmp = `${this.filePath}.${process.pid}.tmp`;
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(this.state));
+    fs.renameSync(tmp, this.filePath);
+  }
+
+  /** 투표자 토큰 -> 저장 열쇠. 방 코드를 섞어 방끼리 같은 기기를 이어 볼 수 없게 */
+  static voterKey(code: string, token: string): string {
+    return crypto.createHash('sha256').update(`${code}:${token}`).digest('hex').slice(0, 24);
+  }
+
+  private room(code: string): RoomPlay {
+    return (this.state.rooms[code] ??= { weeks: {} });
+  }
+
+  /** 창 안 쓰기 수를 세고 넘으면 false. 통과면 기록 */
+  private allow(key: string, limit: number, windowMs: number): boolean {
+    const t = this.now();
+    const list = (this.hits.get(key) ?? []).filter((x) => t - x < windowMs);
+    if (list.length >= limit) {
+      this.hits.set(key, list);
+      return false;
+    }
+    list.push(t);
+    this.hits.set(key, list);
+    if (this.hits.size > 5000) for (const [k, v] of this.hits) if (!v.some((x) => t - x < 3600e3)) this.hits.delete(k);
+    return true;
+  }
+
+  /**
+   * 투표 (같은 기기는 창 안에서 바꾸기). 고를 멤버 확인은 부르는 쪽 (보이는 멤버인지).
+   * week = 이번 주 시작, open = 투표 창 안인지 (derive/vote.ts voteWindow)
+   */
+  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string): { ok: true } | { ok: false; error: CastError } {
+    if (!open) return { ok: false, error: 'closed' };
+    const voter = VoteStore.voterKey(code, token);
+    const box = this.room(code).weeks[week] ?? {};
+    const isNew = !box[voter];
+    if (isNew && Object.keys(box).length >= VOTE_RULES.votersPerWeek) return { ok: false, error: 'voters_full' };
+    const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
+    if (!this.allow(`ip|${ipHash}`, VOTE_LIMITS.writesPerIpPerMinute, 60e3)) return { ok: false, error: 'rate_limit' };
+    if (!this.allow(`room|${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
+    if (isNew) {
+      const k = `${ipHash}|${code}|${week}`;
+      const n = this.newVoters.get(k) ?? 0;
+      if (n >= VOTE_LIMITS.newVotersPerIpPerWeek) return { ok: false, error: 'new_voter_limit' };
+      this.newVoters.set(k, n + 1);
+    }
+    box[voter] = { name, pick, at: this.now() };
+    this.room(code).weeks[week] = box;
+    this.prune(code, week);
+    this.save();
+    return { ok: true };
+  }
+
+  /** 오래된 주 정리 */
+  private prune(code: string, week: string): void {
+    const oldest = addDays(week, -7 * VOTE_RULES.keepWeeks);
+    const weeks = this.room(code).weeks;
+    for (const w of Object.keys(weeks)) if (w < oldest) delete weeks[w];
+  }
+
+  /** 주 -> 표 목록 (voter 는 해시) */
+  ballots(code: string): Record<string, Ballot[]> {
+    const weeks = this.state.rooms[code]?.weeks ?? {};
+    return Object.fromEntries(Object.entries(weeks).map(([w, box]) => [w, Object.entries(box).map(([voter, s]) => ({ voter, name: s.name, pick: s.pick }))]));
+  }
+
+  goalTarget(code: string): number | null {
+    return this.state.rooms[code]?.goalTarget ?? null;
+  }
+
+  /** null 이면 기본값으로 */
+  setGoalTarget(code: string, target: number | null): void {
+    const r = this.room(code);
+    if (target == null) delete r.goalTarget;
+    else r.goalTarget = target;
+    this.save();
+  }
+
+  /** 없어진 방 정리 */
+  forget(exists: (code: string) => boolean): void {
+    let changed = false;
+    for (const code of Object.keys(this.state.rooms))
+      if (!exists(code)) {
+        delete this.state.rooms[code];
+        changed = true;
+      }
+    if (changed) this.save();
+  }
+}

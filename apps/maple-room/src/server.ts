@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NexonMapleClient, DEFAULT_DAILY_CALLS } from './collect/nexon.ts';
 import { MapleRoomStore } from './store.ts';
+import { VoteStore } from './votes.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
@@ -27,19 +28,26 @@ const createsPerDay = Number(process.env.MAPLE_ROOM_CREATES_PER_DAY);
 const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.json'), undefined, {
   createsPerDay: Number.isInteger(createsPerDay) && createsPerDay > 0 ? createsPerDay : undefined,
 });
+const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'));
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
     trustProxy: isLoopbackHost(host),
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
     collector: new DetailCollector(client),
+    votes,
   }),
 );
 
 // 오래된 방 정리 주기 1시간 (방 생성이 없는 날 대비)
-const sweeper = setInterval(() => store.sweep(), 3600e3);
+// 없어진 방의 투표도 같이 정리
+const sweep = () => {
+  store.sweep();
+  votes.forget((code) => !!store.getRoom(code));
+};
+const sweeper = setInterval(sweep, 3600e3);
 sweeper.unref();
-store.sweep();
+sweep();
 
 let stopping = false;
 async function stop(signal: string): Promise<void> {
