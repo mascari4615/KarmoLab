@@ -22,9 +22,11 @@ test('모의 방 오늘 (12/17) 칭호', () => {
   assert.deepEqual(holders(r, 'chaser'), ['늦깎이']);
   assert.match(r.awards.find((a) => a.key === 'chaser')!.text, /^늦깎이, 주말전사와의 격차 .+ 좁힘$/);
   // 칩 값은 좁힌 양 (양수). 「-2,117억」 처럼 줄어든 값으로 안 보이게
-  assert.equal(r.awards.find((a) => a.key === 'chaser')!.value, '2,117억 좁힘');
+  assert.equal(r.awards.find((a) => a.key === 'chaser')!.value, '2,197억 좁힘');
   assert.deepEqual(holders(r, 'cram'), ['꾸준토끼']); // 260 레벨 필요 경험치가 7배로 뛰어 같은 % 라도 경험치는 2.3배
-  assert.deepEqual(holders(r, 'idle'), []);
+  // 주말전사는 12/14 부터 잠수 (모의 원본의 최근 잠수 멤버, 잠수 현상금과 짝 퀘스트 실패 확인용)
+  assert.deepEqual(holders(r, 'idle'), ['주말전사']);
+  assert.equal(r.awards.find((a) => a.key === 'idle')!.value, '4일');
   assert.deepEqual(r.locked, []);
 });
 

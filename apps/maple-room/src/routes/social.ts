@@ -37,7 +37,7 @@ import {
 import { cleanVoterName, isValidVoterToken, VoteStore } from '../votes.ts';
 import { cleanPenalty, SocialStore, type SocialError } from '../social.ts';
 import { derivedRoomOf } from './votes.ts';
-import { DEMO_SEASON_START } from './derived.ts';
+import { demoSource } from './demo.ts';
 
 export interface SocialOptions {
   trustProxy?: boolean;
@@ -101,10 +101,17 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
   const demoSocialPath = path.join(path.dirname(demoPath), 'demo-social.json');
 
   function demo(req: IncomingMessage, res: ServerResponse): void {
-    const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+    // 모의 방 원본 한 벌 (routes/demo.ts demoSource). 변형 (?v=) 이면 날짜 창 밖 응원, 예측, 목표, 내기는 뺌
+    const src = demoSource(demoPath, new URL(req.url ?? '/', 'http://x').searchParams.get('v'));
     const ds = (fs.existsSync(demoSocialPath) ? JSON.parse(fs.readFileSync(demoSocialPath, 'utf8')) : {}) as Partial<DemoSocial>;
-    const droom = derivedRoomOf(room, DEMO_SEASON_START);
-    const data: Data = { cheers: ds.cheers ?? [], preds: ds.preds ?? [], goals: ds.goals ?? {}, bets: ds.bets ?? [] };
+    const droom = derivedRoomOf(src.room, src.seasonStart);
+    const from = src.from;
+    const data: Data = {
+      cheers: (ds.cheers ?? []).filter((c) => c.d >= from),
+      preds: (ds.preds ?? []).filter((p) => p.day >= from),
+      goals: Object.fromEntries(Object.entries(ds.goals ?? {}).filter(([, g]) => g.set >= from)),
+      bets: (ds.bets ?? []).filter((b) => b.week >= weekStart(from)),
+    };
     // 모의 방 시계 = 기록 마지막 날
     send(res, 200, { ...socialView(droom, 'demo', data, droom.today, null, ds.rarity ?? []), demo: true });
   }
