@@ -124,6 +124,39 @@ describe('친구 투표', () => {
     assert.equal((await vote({ name: '공격', pick: 'demo00000003' }, tok(66), ip)).status, 200);
   });
 
+  it('투표자 칸 = max(30, 보이는 멤버 x 3), IPv6 는 /64 를 바꿔도 /48 묶음마다 한 주 6명 (보안 리뷰 3 M2)', async () => {
+    // 리뷰 재현 R3: IP 10개 x 토큰 3개로 30칸을 채우면 친구 투표 409
+    assert.equal((await getVotes()).cap, 30);
+    let filled = 0;
+    for (let n = 0; n < 10; n++)
+      for (let k = 0; k < 3; k++) {
+        const r = await vote({ name: `가짜${n}${k}`, pick: 'demo00000003' }, tok(1000 + n * 10 + k), `2001:db8:${n.toString(16)}::1`);
+        if (r.status === 200) filled += 1;
+        clock += 11_000;
+      }
+    assert.equal(filled, 30, '서로 다른 /48 은 여전히 채울 수 있음 (한계)');
+    // 같은 /48 안의 /64 여럿은 6명에서 멈춤
+    let same48 = 0;
+    for (let n = 0; n < 10; n++) {
+      const r = await vote({ name: `육${n}`, pick: 'demo00000003' }, tok(2000 + n), `2001:db8:ff:${n.toString(16)}::1`);
+      if (r.status === 200) same48 += 1;
+      clock += 11_000;
+    }
+    assert.equal(same48, 0, '칸이 이미 참');
+    // 멤버가 많은 방은 칸이 늘어남
+    const extra = Array.from({ length: 7 }, (_, i) => ({ ...room.members[0], id: `extra${i}`, pid: `extrapid${i}`, hidden: false }));
+    room = { ...room, members: [...room.members, ...extra] };
+    const visible = room.members.filter((m) => !m.hidden).length;
+    assert.equal((await getVotes()).cap, Math.max(30, visible * 3));
+    let more = 0;
+    for (let n = 0; n < 10; n++) {
+      const r = await vote({ name: `육${n}`, pick: 'demo00000003' }, tok(3000 + n), `2001:db8:ff:${n.toString(16)}::1`);
+      if (r.status === 200) more += 1;
+      clock += 11_000;
+    }
+    assert.equal(more, Math.min(VOTE_LIMITS.newVotersPerPrefix48PerWeek, visible * 3 - 30));
+  });
+
   it('주 경계: 투표는 목, 금만. 수 23:59 는 앞 주라 닫힘, 목 0:00 부터 새 주', async () => {
     clock = Date.parse('2026-12-19T00:00:00+09:00'); // 토
     const sat = await vote({ name: '민트', pick: 'demo00000003' });

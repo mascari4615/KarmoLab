@@ -2,8 +2,9 @@
  * 방 놀이 저장소: 친구 투표 (이번 주 MVP 맞히기) 와 공동 목표 값.
  * - 방 저장본 (store.ts) 과 따로 같은 데이터 폴더의 maple-room-votes.json. 임시 파일 뒤 rename
  * - 투표자는 로그인 없음. 기기마다 무작위 토큰 (화면 localStorage) 을 방 코드와 섞어 해시로만 저장
- * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP 마다 방 한 주 새 투표자 수,
+ * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP (/64, IPv6 는 /48 묶음도) 마다 방 한 주 새 투표자 수,
  *   새 투표자의 첫 표는 방 시간당 상한, 같은 기기의 표 바꾸기는 기기 시간당 상한 (방 상한을 안 씀. 한 기기가 바꾸기를 반복해 방 전체 투표를 막지 못하게)
+ * - 한 주 투표자 상한 = max(30, 보이는 멤버 x 3) (voterCapFor)
  * - 속도 제한 기록은 메모리. 재시작하면 비워짐 (투표자 상한과 투표 창은 파일에 남아 그대로)
  * - path 가 없으면 메모리만 (시험)
  */
@@ -22,7 +23,18 @@ export const VOTE_LIMITS = {
   writesPerTokenPerHour: 6,
   /** IP 마다 방 하나에 한 주 새 투표자 (토큰을 바꿔 여러 표 넣기 막음). 투표 창이 이틀이라 주 단위 */
   newVotersPerIpPerWeek: 3,
+  /** IPv6 /48 (/64 여럿을 가진 회선 하나) 마다 방 하나에 한 주 새 투표자 */
+  newVotersPerPrefix48PerWeek: 6,
 } as const;
+
+/** 방 한 주 투표자 상한 = max(기본 30, 보이는 멤버 x 3). 작은 방도 30 칸 아래로는 안 내림 (칸이 적을수록 채워 막기 쉬움) */
+export const voterCapFor = (visibleMembers: number): number => Math.max(VOTE_RULES.votersPerWeek, visibleMembers * 3);
+
+/** 정규화된 IPv6 (/64) 의 /48 묶음 열쇠. IPv4 는 null */
+export const prefix48 = (ipKey: string): string | null => {
+  const m = /^([0-9a-f]{1,4}):([0-9a-f]{1,4}):([0-9a-f]{1,4}):[0-9a-f]{1,4}::\/64$/.exec(ipKey);
+  return m ? `${m[1]}:${m[2]}:${m[3]}::/48` : null;
+};
 
 /** 방 공동 목표 (이번 주 레벨업 합) 값 범위 */
 export const GOAL_TARGET_MAX = 300;
@@ -125,20 +137,25 @@ export class VoteStore {
    * 투표 (같은 기기는 창 안에서 바꾸기). 고를 멤버 확인은 부르는 쪽 (보이는 멤버인지).
    * week = 이번 주 시작, open = 투표 창 안인지 (derive/vote.ts voteWindow)
    */
-  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string): { ok: true } | { ok: false; error: CastError } {
+  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string, cap: number = VOTE_RULES.votersPerWeek): { ok: true } | { ok: false; error: CastError } {
     if (!open) return { ok: false, error: 'closed' };
     const voter = VoteStore.voterKey(code, token);
     const box = this.room(code).weeks[week] ?? {};
     const isNew = !box[voter];
-    if (isNew && Object.keys(box).length >= VOTE_RULES.votersPerWeek) return { ok: false, error: 'voters_full' };
+    if (isNew && Object.keys(box).length >= cap) return { ok: false, error: 'voters_full' };
     const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
     if (!this.allow(`ip|${ipHash}`, VOTE_LIMITS.writesPerIpPerMinute, 60e3)) return { ok: false, error: 'rate_limit' };
     if (isNew) {
       const k = `${ipHash}|${code}|${week}`;
       const n = this.newVoters.get(k) ?? 0;
       if (n >= VOTE_LIMITS.newVotersPerIpPerWeek) return { ok: false, error: 'new_voter_limit' };
+      const p48 = prefix48(ipKey);
+      const k48 = p48 ? `${crypto.createHash('sha256').update(p48).digest('hex').slice(0, 16)}|${code}|${week}` : null;
+      const n48 = k48 ? (this.newVoters.get(k48) ?? 0) : 0;
+      if (n48 >= VOTE_LIMITS.newVotersPerPrefix48PerWeek) return { ok: false, error: 'new_voter_limit' };
       if (!this.allow(`room|${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
       this.newVoters.set(k, n + 1);
+      if (k48) this.newVoters.set(k48, n48 + 1);
     } else if (!this.allow(`voter|${code}|${voter}`, VOTE_LIMITS.writesPerTokenPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
     box[voter] = { name, pick, at: this.now() };
     this.room(code).weeks[week] = box;

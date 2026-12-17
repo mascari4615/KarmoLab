@@ -18,7 +18,7 @@ import { buildRoom, isSeasonCharacter, type DerivedRoom } from '../derive/exp.ts
 import { SEASON_START } from '../derive/bundle.ts';
 import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
 import { formatExp } from '../derive/common.ts';
-import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, VoteStore } from '../votes.ts';
+import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
 import { DEMO_SEASON_START } from './derived.ts';
 
 /** 지난 주 판정을 몇 주까지 보여 줄지 */
@@ -68,7 +68,7 @@ function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: s
   const now = judgeWeek(droom, win.week, cur, clockDay);
   return {
     ...win,
-    cap: VOTE_RULES.votersPerWeek,
+    cap: voterCapFor(droom.tracks.length),
     members: droom.tracks.map((t) => ({ id: t.id, name: t.name })),
     mine: mine ? { name: mine.name, pick: mine.pick } : null,
     current: { voters: cur.length, tally: now.tally, ballots: cur.map((b) => ({ name: b.name, pick: b.pick })), leader: now.mvp, text: now.text },
@@ -123,7 +123,7 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     if (!visible.some((m) => publicId(m) === pick)) return send(res, 400, { error: 'no_member' });
     if (visible.length < 2) return send(res, 409, { error: 'few_members' });
     const win = voteWindow(clockDay);
-    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))));
+    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(visible.length));
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
     const droom = derivedRoomOf(room, SEASON_START);
     return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), votes.goalTarget(code), resolveFor(droom)));
