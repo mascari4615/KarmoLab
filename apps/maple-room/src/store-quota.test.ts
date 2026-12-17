@@ -160,6 +160,32 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.ok(store.getRoom(other.room.code)!.members[0].series.length >= 2);
   });
 
+  it('안 크는 캐릭터는 지난 날 채우기와 매일 갱신을 해도 방 활동 시각이 안 생김 (보안 리뷰 3 H1)', async () => {
+    const { store, code, advance } = setup();
+    assert.equal((await store.addMember(code, 'aaaa')).ok, true);
+    await store.idle(code);
+    for (let day = 1; day <= 3; day += 1) {
+      advance(DAY);
+      assert.equal(store.refresh(code).ok, true);
+      await store.idle(code);
+    }
+    assert.ok(members(store, code)[0].series.length >= 4, '과거와 오늘 점은 들어옴');
+    assert.equal(store.getRoom(code)!.lastChangedAt, undefined);
+  });
+
+  it('맨 앞에 붙은 점이 앞 점과 다를 때만 활동 시각, 과거 날짜 끼워 넣기는 안 셈', () => {
+    const upsert = (MapleRoomStore as unknown as { upsert: (m: unknown, p: unknown, r: unknown, now: number) => void }).upsert;
+    const pt = (d: string, lv: number) => ({ d, lv, rate: 1, power: null, union: null });
+    const room = {} as { lastChangedAt?: number };
+    const m = { series: [pt('2026-12-10', 200), pt('2026-12-15', 200)] };
+    upsert(m, pt('2026-12-12', 199), room, 1);
+    assert.equal(room.lastChangedAt, undefined, '과거 끼워 넣기');
+    upsert(m, pt('2026-12-16', 200), room, 2);
+    assert.equal(room.lastChangedAt, undefined, '값 그대로');
+    upsert(m, pt('2026-12-17', 201), room, 3);
+    assert.equal(room.lastChangedAt, 3);
+  });
+
   it('이미 있는 닉네임은 넥슨 호출 없이 duplicate', async () => {
     const { store, code, calls } = setup();
     assert.equal((await store.addMember(code, 'aaaa')).ok, true);

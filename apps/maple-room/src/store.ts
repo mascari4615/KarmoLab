@@ -53,7 +53,7 @@ export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 export const ROOM_CREATES_PER_DAY = 5;
 /** 멤버 0명인 방은 열람과 무관하게 생성 뒤 이만큼 지나면 정리 (열어 두기만 해서 방 자리를 붙잡지 못하게) */
 export const EMPTY_ROOM_TTL_MS = DAY_MS;
-/** 멤버 기록 (레벨, 경험치) 이 이만큼 안 바뀐 방은 정리 후보. 방이 가득 찼을 때 오래된 후보부터 회수 (보관 파일로) */
+/** 방 활동 (갱신 때 기록 변화, 생성, 멤버 추가) 이 이만큼 없는 방은 정리 후보. 방이 가득 찼을 때 오래된 후보부터 회수 (보관 파일로) */
 export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
@@ -93,6 +93,8 @@ export interface Room {
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
   lastAddedAt?: number;
+  /** 갱신 때 새 점의 레벨이나 경험치가 실제로 바뀐 마지막 시각. 가득 찼을 때 회수 판정 (옛 저장본에는 없음) */
+  lastChangedAt?: number;
   /** 마지막 열람 시각 (1시간 단위로 저장). 정리 판정 */
   openedAt?: number;
   /** 오늘 (KST) 이 방이 쓴 넥슨 호출 수 */
@@ -325,15 +327,12 @@ export class MapleRoomStore {
     return want.length === got.length && crypto.timingSafeEqual(want, got);
   }
 
-  /** 멤버 기록이 마지막으로 바뀐 시각 (레벨이나 경험치가 앞 점과 다른 마지막 날, 첫 점은 그 날). 기록이 없으면 생성 시각 */
+  /**
+   * 방 활동 시각 = max(갱신 때 기록이 실제로 바뀐 시각, 생성, 마지막 멤버 추가). 열람과 매일 수집 자체는 안 셈.
+   * 시계열의 과거 날짜는 안 씀 (오래 안 큰 캐릭터를 넣은 새 방이 곧바로 회수되지 않게). 옛 저장본 (lastChangedAt 없음) 은 생성 시각부터
+   */
   private lastChangeAt(room: Room): number {
-    let last = -Infinity;
-    for (const m of room.members)
-      m.series.forEach((p, i) => {
-        const prev = m.series[i - 1];
-        if (!prev || prev.lv !== p.lv || prev.rate !== p.rate) last = Math.max(last, Date.parse(`${p.d}T00:00:00+09:00`));
-      });
-    return Number.isFinite(last) ? last : room.createdAt;
+    return Math.max(room.lastChangedAt ?? 0, room.createdAt, room.lastAddedAt ?? 0);
   }
 
   /** 기록 있는 방은 data/archive/<코드>-<날짜>.json 으로 보관 뒤 지움. 보관 실패면 안 지우고 false */
@@ -373,7 +372,7 @@ export class MapleRoomStore {
     return removed;
   }
 
-  /** 방이 가득 찼을 때. 기록이 14일 넘게 안 바뀐 방 중 가장 오래된 하나를 보관 뒤 회수 (열람만으로는 안 살아남음) */
+  /** 방이 가득 찼을 때. 방 활동이 14일 넘게 없는 방 중 가장 오래된 하나를 보관 뒤 회수 (열람만으로는 안 살아남음) */
   private reclaimStale(): boolean {
     const now = this.now();
     const stale = Object.values(this.state.rooms)
@@ -511,10 +510,17 @@ export class MapleRoomStore {
     return 'ok';
   }
 
-  private static upsert(member: Member, point: Point): void {
+  /**
+   * 점 하나 넣기. 맨 앞 (가장 최근 날 이후) 에 붙은 점의 레벨이나 경험치가 바로 앞 점과 다르면 방 기록 변화 시각 (lastChangedAt) 을 지금으로.
+   * 지난 날 채우기로 들어온 과거 점은 변화로 치지 않음 (방 회수 판정이 과거 날짜에 끌려가지 않게)
+   */
+  private static upsert(member: Member, point: Point, room?: Room, now = 0): void {
+    const latest = member.series.reduce((d, p) => (p.d > d ? p.d : d), '');
+    const prev = member.series.filter((p) => p.d < point.d).reduce<Point | null>((a, p) => (!a || p.d > a.d ? p : a), null);
     const at = member.series.findIndex((p) => p.d === point.d);
     if (at >= 0) member.series[at] = point;
     else member.series.push(point);
+    if (room && point.d >= latest && prev && (prev.lv !== point.lv || prev.rate !== point.rate)) room.lastChangedAt = now;
   }
 
   /** 과거 채우기 차례대로 줄 세움. 커서 (지난번 마지막 멤버) 다음부터 한 바퀴 */
@@ -553,7 +559,7 @@ export class MapleRoomStore {
         room.backfillCursor = publicId(member);
         try {
           const got = await this.client.point(member.ocid!, date, meter);
-          if (got) MapleRoomStore.upsert(member, got.point);
+          if (got) MapleRoomStore.upsert(member, got.point, room, this.now());
           pending.splice(pending.indexOf(date), 1);
           if (member.retries) delete member.retries[date];
           streak = 0;
@@ -685,7 +691,7 @@ export class MapleRoomStore {
           live.point.d = today;
           if (withUnion) member.unionDay = today;
           else live.point.union = member.series.find((p) => p.d === today)?.union ?? null;
-          MapleRoomStore.upsert(member, live.point);
+          MapleRoomStore.upsert(member, live.point, room, this.now());
           member.series.sort((a, b) => a.d.localeCompare(b.d));
           member.liveAt = this.now();
           member.cls = live.meta.cls || member.cls;

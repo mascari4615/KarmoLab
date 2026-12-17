@@ -406,21 +406,26 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     assert.equal(((await over.json()) as { error: string }).error, 'rooms_full');
   });
 
-  it('방이 가득 차면 기록이 14일 넘게 안 바뀐 방을 보관 뒤 회수, 열람만으로는 안 살아남음 (보안 리뷰 3 H1)', async () => {
+  it('방이 가득 차면 활동이 14일 넘게 없는 방을 보관 뒤 회수, 열람만으로는 안 살아남음 (보안 리뷰 3 H1)', async () => {
+    const DAY = 86400e3;
     const codes: string[] = [];
     for (let i = 0; i < MAX_ROOMS; i += 1) codes.push(((await (await createReq({})).json()) as { code: string }).code);
     const point = (d: string, lv: number) => ({ d, lv, rate: 1, power: null, union: null });
-    const fake = (series: unknown[]) => ({ id: 'aaaaaaaaaaaa', pid: 'bbbbbbbbbbbb', name: 'x', cls: '', world: '', guild: '', created: '2026-01-01', series }) as never;
-    // 0번: 멈춘 캐릭터 (20일째 같은 값, 매일 받기는 계속). 나머지: 어제 레벨이 오름
-    store.getRoom(codes[0])!.members.push(fake([point('2026-11-27', 200), point('2026-12-10', 200), point('2026-12-17', 200)]));
-    for (const c of codes.slice(1)) store.getRoom(c)!.members.push(fake([point('2026-12-16', 200), point('2026-12-17', 201)]));
-    // 열어 두어도 회수 대상
-    store.touch(codes[0]);
+    const fake = () => ({ id: 'aaaaaaaaaaaa', pid: 'bbbbbbbbbbbb', name: 'x', cls: '', world: '', guild: '', created: '2026-01-01', series: [point('2026-11-27', 200), point('2026-12-17', 200)] }) as never;
+    // 모두 오래 안 큰 캐릭터 (과거 기록만). 저장본 형식이 바뀌기 전 방처럼 lastChangedAt 없음
+    for (const c of codes) store.getRoom(c)!.members.push(fake());
+    // 오늘 만든 방은 과거 날짜 때문에 회수되지 않음 (생성 시각이 활동)
+    assert.equal(((await (await createReq({})).json()) as { error: string }).error, 'rooms_full');
+    clock = NOW + 13 * DAY;
+    assert.equal(((await (await createReq({})).json()) as { error: string }).error, 'rooms_full');
+    // 15일 뒤: 0번만 활동 없음, 나머지는 어제 갱신에서 기록이 바뀜
+    clock = NOW + 15 * DAY;
+    for (const c of codes.slice(1)) store.getRoom(c)!.lastChangedAt = clock - DAY;
+    store.touch(codes[0]); // 열어 두어도 회수 대상
     const made = await createReq({});
     assert.equal(made.status, 200);
     assert.equal(store.getRoom(codes[0]), null);
     assert.ok(fs.readdirSync(path.join(path.dirname(statePath), 'archive')).some((f) => f.startsWith(codes[0])));
-    // 나머지는 기록이 바뀌는 중이라 회수 안 함
     const over = await createReq({});
     assert.equal(((await over.json()) as { error: string }).error, 'rooms_full');
   });
