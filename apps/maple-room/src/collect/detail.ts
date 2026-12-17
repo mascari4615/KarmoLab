@@ -1,5 +1,6 @@
 /**
- * 캐릭터 상세 탭 수집 (장비, 스탯, 스킬, 유니온). 히스토리는 저장 기록이라 넥슨 안 부름 (routes/detail.ts).
+ * 캐릭터 상세 탭 수집 (장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도). 히스토리는 저장 기록이라 넥슨 안 부름 (routes/detail.ts).
+ * - 그림 칸 (icon) 은 넥슨 URL 그대로 둠. 화면으로 보낼 때 routes/img.ts proxyIcons 가 같은 출처 경로로 바꿈
  * - 탭을 열 때만 받고 메모리에 1시간 저장. 일일 기록 (store.ts) 에는 안 넣음
  * - 호출은 collect/nexon.ts 클라이언트를 거쳐 하루 예산을 같이 씀
  * - 탭 하나 = 넥슨 1~3회 + ocid 1회 (ocid 는 닉네임별 1시간 저장). 호출 수는 서버 로그에만
@@ -7,9 +8,10 @@
  * - 모의 방은 fixtures/demo-detail.json 원본을 같은 정리 함수에 넣음
  */
 import { kstDate, type CallMeter, type NexonMapleClient } from './nexon.ts';
+import { normalizeHexa, normalizeSymbols, symbolProgress } from '../derive/symbols.ts';
 
 export const DETAIL_TTL_MS = 3600e3;
-export const NEXON_TABS = ['equip', 'stat', 'skill', 'union'] as const;
+export const NEXON_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop'] as const;
 export type NexonTab = (typeof NEXON_TABS)[number];
 export const isNexonTab = (raw: unknown): raw is NexonTab => typeof raw === 'string' && (NEXON_TABS as readonly string[]).includes(raw);
 
@@ -17,8 +19,14 @@ export const isNexonTab = (raw: unknown): raw is NexonTab => typeof raw === 'str
 export const TAB_ENDPOINTS: Record<NexonTab, string[]> = {
   equip: ['character/item-equipment'],
   stat: ['character/stat', 'character/hyper-stat', 'character/ability'],
-  skill: ['character/hexamatrix', 'character/link-skill'],
+  skill: ['character/link-skill'],
+  hexa: ['character/hexamatrix', 'character/hexamatrix-stat'],
+  vmatrix: ['character/vmatrix'],
+  symbol: ['character/symbol-equipment'],
   union: ['user/union', 'user/union-raider'],
+  pet: ['character/pet-equipment'],
+  cash: ['character/cashitem-equipment'],
+  pop: ['character/popularity'],
 };
 
 type Json = Record<string, unknown>;
@@ -36,6 +44,8 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeo
 export interface EquipItem {
   slot: string;
   name: string;
+  /** 넥슨 아이콘 URL (화면에는 대리 경로로) */
+  icon: string | null;
   star: number;
   pot: string | null;
   potLines: string[];
@@ -50,6 +60,7 @@ export function normalizeEquip(raw: Raw) {
   const items: EquipItem[] = arr(r.item_equipment).map((i) => ({
     slot: String(i.item_equipment_slot ?? i.item_equipment_part ?? ''),
     name: String(i.item_name ?? ''),
+    icon: str(i.item_icon),
     star: num(i.starforce) ?? 0,
     pot: str(i.potential_option_grade),
     potLines: [i.potential_option_1, i.potential_option_2, i.potential_option_3].map(str).filter((x): x is string => x != null),
@@ -81,15 +92,13 @@ export function normalizeStat(raw: Raw) {
   };
 }
 
-/** 스킬 = HEXA 코어, 링크 스킬 (장착 줄 + 내 링크) */
+/** 스킬 = 링크 스킬 (장착 줄 + 내 링크). HEXA 코어는 헥사 탭 */
 export function normalizeSkill(raw: Raw) {
-  const hexa = raw['character/hexamatrix'];
   const link = raw['character/link-skill'];
-  if (!hexa && !link) return null;
-  const owned = link?.character_owned_link_skill && typeof link.character_owned_link_skill === 'object' ? (link.character_owned_link_skill as Json) : null;
+  if (!link) return null;
+  const owned = link.character_owned_link_skill && typeof link.character_owned_link_skill === 'object' ? (link.character_owned_link_skill as Json) : null;
   return {
-    hexa: arr(hexa?.character_hexa_core_equipment).map((c) => ({ name: String(c.hexa_core_name ?? ''), level: num(c.hexa_core_level) ?? 0, type: str(c.hexa_core_type) })),
-    link: arr(link?.character_link_skill).map((s) => ({ name: String(s.skill_name ?? ''), level: num(s.skill_level) ?? 0 })),
+    link: arr(link.character_link_skill).map((s) => ({ name: String(s.skill_name ?? ''), level: num(s.skill_level) ?? 0, icon: str(s.skill_icon) })),
     ownedLink: owned ? { name: String(owned.skill_name ?? ''), level: num(owned.skill_level) ?? 0 } : null,
   };
 }
@@ -112,7 +121,120 @@ export function normalizeUnion(raw: Raw) {
   };
 }
 
-export const NORMALIZE: Record<NexonTab, (raw: Raw) => unknown> = { equip: normalizeEquip, stat: normalizeStat, skill: normalizeSkill, union: normalizeUnion };
+/** 헥사 = HEXA 코어 (derive/symbols.ts normalizeHexa, 레벨 높은 순) + HEXA 스탯 코어 (1~3번 판) */
+export function normalizeHexaTab(raw: Raw) {
+  const core = raw['character/hexamatrix'];
+  const stat = raw['character/hexamatrix-stat'];
+  if (!core && !stat) return null;
+  const snap = core ? normalizeHexa(core) : null;
+  const statCores = (['character_hexa_stat_core', 'character_hexa_stat_core_2', 'character_hexa_stat_core_3'] as const).flatMap((k, page) =>
+    arr(stat?.[k]).map((c) => ({
+      page: page + 1,
+      grade: num(c.stat_grade),
+      main: { name: String(c.main_stat_name ?? ''), level: num(c.main_stat_level) ?? 0 },
+      subs: [1, 2].map((n) => ({ name: String(c[`sub_stat_name_${n}`] ?? ''), level: num(c[`sub_stat_level_${n}`]) ?? 0 })).filter((x) => x.name),
+    })),
+  );
+  return {
+    cores: (snap?.cores ?? []).filter((c) => c.name).sort((a, b) => b.level - a.level),
+    levelSum: snap?.levelSum ?? 0,
+    statCores,
+  };
+}
+
+/** V 매트릭스 = 장착 코어 (종류, 코어 레벨 높은 순), 슬롯 강화, 남은 강화 포인트 */
+export function normalizeVmatrix(raw: Raw) {
+  const r = raw['character/vmatrix'];
+  if (!r) return null;
+  const ORDER: Record<string, number> = { Skill: 0, Enhancement: 1, Special: 2 };
+  const cores = arr(r.character_v_core_equipment)
+    .filter((c) => str(c.v_core_name))
+    .map((c) => ({
+      name: String(c.v_core_name),
+      type: str(c.v_core_type),
+      level: num(c.v_core_level) ?? 0,
+      slotLevel: num(c.slot_level) ?? 0,
+      skills: [c.v_core_skill_1, c.v_core_skill_2, c.v_core_skill_3].map(str).filter((x): x is string => x != null && x !== '(Unknown)'),
+    }))
+    .sort((a, b) => (ORDER[a.type ?? ''] ?? 9) - (ORDER[b.type ?? ''] ?? 9) || b.level - a.level);
+  return { cores, remainUpgrade: num(r.character_v_matrix_remain_slot_upgrade_point) };
+}
+
+const SYMBOL_KIND_NAME = { arcane: '아케인', authentic: '어센틱', grand: '그랜드 어센틱' } as const;
+
+/** 심볼 = 지역별 레벨과 성장치 (derive/symbols.ts normalizeSymbols) + 아이콘, 포스. 종류별 합계 */
+export function normalizeSymbolTab(raw: Raw) {
+  const r = raw['character/symbol-equipment'];
+  const snap = r ? normalizeSymbols(r) : null;
+  if (!snap) return null;
+  const extra = arr(r!.symbol).filter((s) => typeof s.symbol_name === 'string');
+  const regions = snap.regions.map((g, i) => ({ ...g, icon: str(extra[i]?.symbol_icon), force: num(extra[i]?.symbol_force) ?? 0 }));
+  const kinds = (Object.keys(SYMBOL_KIND_NAME) as Array<keyof typeof SYMBOL_KIND_NAME>)
+    .map((kind) => {
+      const list = regions.filter((g) => g.kind === kind);
+      const p = symbolProgress({ regions: list });
+      return { kind, label: SYMBOL_KIND_NAME[kind], count: list.length, force: list.reduce((s, g) => s + g.force, 0), levelSum: p?.levelSum ?? 0, maxSum: p?.maxSum ?? 0 };
+    })
+    .filter((k) => k.count);
+  return { regions, kinds };
+}
+
+/** 펫 = 1~3번 펫 (이름, 종류, 장비와 옵션, 자동 스킬, 만료일). 빈 자리는 뺌 */
+export function normalizePet(raw: Raw) {
+  const r = raw['character/pet-equipment'];
+  if (!r) return null;
+  const pets = [1, 2, 3].flatMap((n) => {
+    const name = str(r[`pet_${n}_name`]);
+    if (!name) return [];
+    const eq = r[`pet_${n}_equipment`] && typeof r[`pet_${n}_equipment`] === 'object' ? (r[`pet_${n}_equipment`] as Json) : null;
+    const auto = r[`pet_${n}_auto_skill`] && typeof r[`pet_${n}_auto_skill`] === 'object' ? (r[`pet_${n}_auto_skill`] as Json) : null;
+    return [
+      {
+        name,
+        nickname: str(r[`pet_${n}_nickname`]),
+        icon: str(r[`pet_${n}_icon`]),
+        type: str(r[`pet_${n}_pet_type`]),
+        expire: str(r[`pet_${n}_date_expire`])?.slice(0, 10) ?? null,
+        skills: strs(r[`pet_${n}_skill`]),
+        autoSkills: auto ? [auto.skill_1, auto.skill_2].map(str).filter((x): x is string => x != null) : [],
+        equip: eq && str(eq.item_name)
+          ? { name: String(eq.item_name), icon: str(eq.item_icon), upgrade: num(eq.scroll_upgrade) ?? 0, options: arr(eq.item_option).map((o) => `${String(o.option_type ?? '')} +${String(o.option_value ?? '')}`) }
+          : null,
+      },
+    ];
+  });
+  return { pets };
+}
+
+/** 치장 = 지금 적용 중인 캐시 장비 (부위, 이름, 아이콘, 라벨). 프리셋 번호 */
+export function normalizeCash(raw: Raw) {
+  const r = raw['character/cashitem-equipment'];
+  if (!r) return null;
+  const items = arr(r.cash_item_equipment_base)
+    .filter((i) => str(i.cash_item_name))
+    .map((i) => ({ slot: String(i.cash_item_equipment_slot ?? i.cash_item_equipment_part ?? ''), name: String(i.cash_item_name), icon: str(i.cash_item_icon), label: str(i.cash_item_label) }));
+  return { preset: num(r.preset_no), items };
+}
+
+/** 인기도 = 숫자 하나 */
+export function normalizePop(raw: Raw) {
+  const r = raw['character/popularity'];
+  if (!r) return null;
+  return { popularity: num(r.popularity) };
+}
+
+export const NORMALIZE: Record<NexonTab, (raw: Raw) => unknown> = {
+  equip: normalizeEquip,
+  stat: normalizeStat,
+  skill: normalizeSkill,
+  hexa: normalizeHexaTab,
+  vmatrix: normalizeVmatrix,
+  symbol: normalizeSymbolTab,
+  union: normalizeUnion,
+  pet: normalizePet,
+  cash: normalizeCash,
+  pop: normalizePop,
+};
 
 export interface DetailResult {
   tab: NexonTab;
@@ -123,7 +245,7 @@ export interface DetailResult {
 
 /** 상세 탭이 하루에 쓰는 넥슨 몫. 보기 링크로 누구나 열 수 있어 일일 기록 (하루 예산 900) 을 굶기지 않게 따로 묶음 */
 export const DETAIL_DAILY_CALLS = 200;
-/** 방 하나가 하루에 상세로 쓰는 몫 (5탭 다 열면 약 8회, 멤버 3~4명 분) */
+/** 방 하나가 하루에 상세로 쓰는 몫 (넥슨 탭 10개 다 열면 13회, 멤버 2명 남짓) */
 export const DETAIL_ROOM_DAILY_CALLS = 30;
 
 export interface DetailMember {

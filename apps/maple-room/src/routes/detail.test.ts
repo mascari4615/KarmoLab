@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createHandler } from '../app.ts';
 import { MapleRoomStore, publicId } from '../store.ts';
 import { NexonMapleClient, type Fetcher, type Point } from '../collect/nexon.ts';
-import { DETAIL_TTL_MS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, normalizeEquip, normalizeSkill, normalizeStat, normalizeUnion } from '../collect/detail.ts';
+import { DETAIL_TTL_MS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, NEXON_TABS, normalizeCash, normalizeEquip, normalizeHexaTab, normalizePet, normalizePop, normalizeSkill, normalizeStat, normalizeSymbolTab, normalizeUnion, normalizeVmatrix } from '../collect/detail.ts';
 import { levelEta } from './detail.ts';
 
 const NOW = Date.parse('2026-12-18T03:00:00+09:00');
@@ -23,6 +23,8 @@ const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..',
 const publicDir = path.join(appRoot, 'public');
 const demoPath = path.join(appRoot, 'fixtures', 'demo-room.json');
 const demoDetail = JSON.parse(fs.readFileSync(path.join(appRoot, 'fixtures', 'demo-detail.json'), 'utf8'));
+// 아이콘 URL 이 든 넥슨 원본 (심볼)
+const realSymbols = JSON.parse(fs.readFileSync(path.join(appRoot, 'fixtures', 'nexon', 'mabogat-symbol-equipment.json'), 'utf8'));
 
 let calls: string[] = [];
 const fakeNexon: Fetcher = async (url) => {
@@ -34,6 +36,7 @@ const fakeNexon: Fetcher = async (url) => {
     return ok({ character_name: '티메토', character_class: '메카닉', world_name: '챌린저스', character_guild_name: '', character_level: 260, character_exp_rate: '10.5', character_date_create: '2026-12-17T00:00+09:00' });
   // 상세 엔드포인트는 모의 원본을 그대로
   const key = u.pathname.replace('/maplestory/v1/', '');
+  if (key === 'character/symbol-equipment') return ok(realSymbols);
   if (key in demoDetail) return ok(demoDetail[key]);
   return ok({ union_level: null, final_stat: [] });
 };
@@ -109,6 +112,31 @@ describe('캐릭터 상세 탭', () => {
     clock = NOW + DETAIL_TTL_MS + 1;
     assert.equal(((await (await detail('stat')).json()) as { cached: boolean }).cached, false);
     assert.equal(calls.length, 3);
+  });
+
+  it('새 탭은 정해진 경로만 부르고, 아이콘은 같은 출처 대리 경로로 바꿔 보냄', async () => {
+    const expect: Record<string, string[]> = {
+      skill: ['character/link-skill'],
+      hexa: ['character/hexamatrix', 'character/hexamatrix-stat'],
+      vmatrix: ['character/vmatrix'],
+      symbol: ['character/symbol-equipment'],
+      pet: ['character/pet-equipment'],
+      cash: ['character/cashitem-equipment'],
+      pop: ['character/popularity'],
+    };
+    for (const [tab, paths] of Object.entries(expect)) {
+      calls = [];
+      const res = await detail(tab);
+      assert.equal(res.status, 200, tab);
+      assert.deepEqual(calls, paths.map((p) => '/maplestory/v1/' + p), tab);
+      const text = await res.text();
+      // 넥슨 그림 URL 은 응답에 안 나감
+      assert.ok(!text.includes('open.api.nexon.com'), tab);
+      if (tab === 'symbol') {
+        const body = JSON.parse(text) as { data: { regions: Array<{ icon: string | null }> } };
+        assert.ok(body.data.regions.every((r) => r.icon?.startsWith('/img/item/') && r.icon.length === '/img/item/'.length + 32));
+      }
+    }
   });
 
   it('같은 탭 동시 요청은 넥슨을 한 번만', async () => {
@@ -188,11 +216,11 @@ describe('캐릭터 상세 탭', () => {
 });
 
 describe('모의 방 상세', () => {
-  it('다섯 탭 모두 넥슨 없이, 멤버 기록으로 전투력과 유니온을 덮음', async () => {
+  it('모든 탭이 넥슨 없이, 멤버 기록으로 전투력과 유니온을 덮음', async () => {
     const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as { members: Array<{ id: string; series: Point[] }> };
     const m = room.members[0];
     const last = m.series[m.series.length - 1];
-    for (const tab of ['equip', 'stat', 'skill', 'union', 'history']) {
+    for (const tab of [...NEXON_TABS, 'history']) {
       const res = await fetch(`${base}/api/demo/members/${m.id}/detail/${tab}`);
       assert.equal(res.status, 200, tab);
       const body = (await res.json()) as { data: Record<string, unknown> };
@@ -212,7 +240,23 @@ describe('모의 방 상세', () => {
     assert.ok(stat.hyper!.lines.every((l) => l.level > 0));
     assert.equal(stat.ability!.lines.length, 3);
     const skill = normalizeSkill(demoDetail)!;
-    assert.ok(skill.hexa.length > 0 && skill.link.length > 0);
+    assert.ok(skill.link.length > 0);
+    const hexa = normalizeHexaTab(demoDetail)!;
+    assert.ok(hexa.cores.length > 0 && hexa.statCores.length === 1);
+    assert.equal(hexa.statCores[0].subs.length, 2);
+    const v = normalizeVmatrix(demoDetail)!;
+    assert.deepEqual(v.cores.map((c) => c.type), ['Skill', 'Skill', 'Enhancement', 'Enhancement', 'Special']);
+    assert.ok(v.cores.every((c) => !c.skills.includes('(Unknown)')));
+    const sym = normalizeSymbolTab(demoDetail)!;
+    assert.equal(sym.regions.length, 8);
+    assert.deepEqual(sym.kinds.map((k) => [k.label, k.count]), [['아케인', 6], ['어센틱', 2]]);
+    assert.equal(sym.kinds[0].force, 720);
+    const pet = normalizePet(demoDetail)!;
+    assert.equal(pet.pets.length, 2);
+    assert.deepEqual(pet.pets[0].equip!.options, ['공격력 +27', '마력 +0']);
+    assert.equal(normalizeCash(demoDetail)!.items.length, 6);
+    assert.equal(normalizePop(demoDetail)!.popularity, 37);
+    assert.equal(normalizePop({}), null);
     const union = normalizeUnion(demoDetail)!;
     assert.equal(union.blocks[0].level, 260);
     assert.equal(normalizeEquip({}), null);

@@ -1,5 +1,5 @@
 {
- "_note": "모의 방 상세 탭 원본. 넥슨 응답 구조 (필드 이름) 를 따르고 화면이 쓰는 필드만 남김. 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮어씀",
+ "_note": "모의 방 상세 탭 원본. 넥슨 응답 구조 (필드 이름) 를 따르고 화면이 쓰는 필드만 남김. 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮어씀. 그림 칸 (icon) 은 없음 (모의 방은 넥슨 그림도 안 받음)",
  "character/item-equipment": {
   "date": null,
   "character_class": "모의",
@@ -885,5 +885,333 @@
     "block_level": "200"
    }
   ]
+ },
+ "character/hexamatrix-stat": {
+  "date": null,
+  "character_class": "모의",
+  "character_hexa_stat_core": [
+   {
+    "slot_id": "0",
+    "main_stat_name": "보스 데미지 증가",
+    "sub_stat_name_1": "크리티컬 데미지 증가",
+    "sub_stat_name_2": "주력 스탯 증가",
+    "main_stat_level": 6,
+    "sub_stat_level_1": 3,
+    "sub_stat_level_2": 1,
+    "stat_grade": 10
+   }
+  ],
+  "character_hexa_stat_core_2": [],
+  "character_hexa_stat_core_3": []
+ },
+ "character/symbol-equipment": {
+  "date": null,
+  "character_class": "모의",
+  "symbol": [
+   {
+    "symbol_name": "아케인심볼 : 소멸의 여로",
+    "symbol_force": "120",
+    "symbol_level": 10,
+    "symbol_str": "0",
+    "symbol_dex": "1200",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 490,
+    "symbol_require_growth_count": 111,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "아케인심볼 : 츄츄 아일랜드",
+    "symbol_force": "120",
+    "symbol_level": 10,
+    "symbol_str": "0",
+    "symbol_dex": "1200",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 478,
+    "symbol_require_growth_count": 111,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "아케인심볼 : 레헬른",
+    "symbol_force": "120",
+    "symbol_level": 10,
+    "symbol_str": "0",
+    "symbol_dex": "1200",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 478,
+    "symbol_require_growth_count": 111,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "아케인심볼 : 아르카나",
+    "symbol_force": "120",
+    "symbol_level": 10,
+    "symbol_str": "0",
+    "symbol_dex": "1200",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 478,
+    "symbol_require_growth_count": 111,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "아케인심볼 : 모라스",
+    "symbol_force": "120",
+    "symbol_level": 10,
+    "symbol_str": "0",
+    "symbol_dex": "1200",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 477,
+    "symbol_require_growth_count": 111,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "아케인심볼 : 에스페라",
+    "symbol_force": "120",
+    "symbol_level": 10,
+    "symbol_str": "0",
+    "symbol_dex": "1200",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 477,
+    "symbol_require_growth_count": 111,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "어센틱심볼 : 세르니움",
+    "symbol_force": "50",
+    "symbol_level": 5,
+    "symbol_str": "0",
+    "symbol_dex": "1300",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_growth_count": 35,
+    "symbol_require_growth_count": 325,
+    "symbol_authentic_spectrum": []
+   },
+   {
+    "symbol_name": "어센틱심볼 : 아르크스",
+    "symbol_force": "10",
+    "symbol_level": 1,
+    "symbol_growth_count": 12,
+    "symbol_require_growth_count": 29,
+    "symbol_str": "0",
+    "symbol_dex": "500",
+    "symbol_int": "0",
+    "symbol_luk": "0",
+    "symbol_hp": "0",
+    "symbol_drop_rate": "0%",
+    "symbol_meso_rate": "0%",
+    "symbol_exp_rate": "0%",
+    "symbol_authentic_spectrum": []
+   }
+  ]
+ },
+ "character/vmatrix": {
+  "date": null,
+  "character_class": "모의",
+  "character_v_core_equipment": [
+   {
+    "slot_id": "0",
+    "slot_level": 5,
+    "v_core_name": "모의 강화 코어 A",
+    "v_core_type": "Enhancement",
+    "v_core_level": 25,
+    "v_core_skill_1": "모의 스킬 1",
+    "v_core_skill_2": "모의 스킬 2",
+    "v_core_skill_3": "모의 스킬 3"
+   },
+   {
+    "slot_id": "0",
+    "slot_level": 3,
+    "v_core_name": "모의 강화 코어 B",
+    "v_core_type": "Enhancement",
+    "v_core_level": 22,
+    "v_core_skill_1": "모의 스킬 4",
+    "v_core_skill_2": "모의 스킬 5",
+    "v_core_skill_3": "모의 스킬 6"
+   },
+   {
+    "slot_id": "0",
+    "slot_level": 5,
+    "v_core_name": "모의 스킬 코어 A",
+    "v_core_type": "Skill",
+    "v_core_level": 30,
+    "v_core_skill_1": "모의 스킬 코어 A",
+    "v_core_skill_2": "(Unknown)",
+    "v_core_skill_3": "(Unknown)"
+   },
+   {
+    "slot_id": "0",
+    "slot_level": 0,
+    "v_core_name": "모의 스킬 코어 B",
+    "v_core_type": "Skill",
+    "v_core_level": 18,
+    "v_core_skill_1": "모의 스킬 코어 B",
+    "v_core_skill_2": "(Unknown)",
+    "v_core_skill_3": "(Unknown)"
+   },
+   {
+    "slot_id": "0",
+    "slot_level": 0,
+    "v_core_name": "모의 특수 코어",
+    "v_core_type": "Special",
+    "v_core_level": 1,
+    "v_core_skill_1": "모의 특수 코어",
+    "v_core_skill_2": "(Unknown)",
+    "v_core_skill_3": "(Unknown)"
+   }
+  ],
+  "character_v_matrix_remain_slot_upgrade_point": 2
+ },
+ "character/pet-equipment": {
+  "date": null,
+  "pet_1_name": "모의 펫 하나",
+  "pet_1_nickname": "하나",
+  "pet_1_pet_type": "루나 쁘띠",
+  "pet_1_date_expire": "2027-03-01T00:00+09:00",
+  "pet_1_skill": [
+   "아이템 줍기",
+   "이동 반경 확대"
+  ],
+  "pet_1_equipment": {
+   "item_name": "모의 펫장비",
+   "scroll_upgrade": 9,
+   "item_option": [
+    {
+     "option_type": "공격력",
+     "option_value": "27"
+    },
+    {
+     "option_type": "마력",
+     "option_value": "0"
+    }
+   ]
+  },
+  "pet_1_auto_skill": {
+   "skill_1": "모의 버프 1",
+   "skill_2": "모의 버프 2"
+  },
+  "pet_2_name": "모의 펫 둘",
+  "pet_2_nickname": "둘",
+  "pet_2_pet_type": "루나 쁘띠",
+  "pet_2_date_expire": "2027-03-01T00:00+09:00",
+  "pet_2_skill": [
+   "아이템 줍기",
+   "이동 반경 확대"
+  ],
+  "pet_2_equipment": {
+   "item_name": "모의 펫장비",
+   "scroll_upgrade": 9,
+   "item_option": [
+    {
+     "option_type": "공격력",
+     "option_value": "24"
+    }
+   ]
+  },
+  "pet_2_auto_skill": {
+   "skill_1": "모의 버프 3",
+   "skill_2": null
+  },
+  "pet_3_name": null,
+  "pet_3_nickname": null,
+  "pet_3_equipment": null,
+  "pet_3_auto_skill": null,
+  "pet_3_pet_type": null,
+  "pet_3_skill": [],
+  "pet_3_date_expire": null
+ },
+ "character/cashitem-equipment": {
+  "date": null,
+  "character_gender": "여",
+  "character_class": "모의",
+  "character_look_mode": "0",
+  "preset_no": 1,
+  "cash_item_equipment_base": [
+   {
+    "cash_item_equipment_part": "모자",
+    "cash_item_equipment_slot": "모자",
+    "cash_item_name": "모의 리본 모자",
+    "cash_item_label": "스페셜라벨",
+    "cash_item_option": [],
+    "date_expire": null
+   },
+   {
+    "cash_item_equipment_part": "상의",
+    "cash_item_equipment_slot": "상의",
+    "cash_item_name": "모의 코트",
+    "cash_item_label": null,
+    "cash_item_option": [],
+    "date_expire": null
+   },
+   {
+    "cash_item_equipment_part": "하의",
+    "cash_item_equipment_slot": "하의",
+    "cash_item_name": "모의 치마",
+    "cash_item_label": null,
+    "cash_item_option": [],
+    "date_expire": null
+   },
+   {
+    "cash_item_equipment_part": "신발",
+    "cash_item_equipment_slot": "신발",
+    "cash_item_name": "모의 구두",
+    "cash_item_label": "레드라벨",
+    "cash_item_option": [],
+    "date_expire": null
+   },
+   {
+    "cash_item_equipment_part": "무기",
+    "cash_item_equipment_slot": "무기",
+    "cash_item_name": "모의 지팡이",
+    "cash_item_label": null,
+    "cash_item_option": [],
+    "date_expire": null
+   },
+   {
+    "cash_item_equipment_part": "망토",
+    "cash_item_equipment_slot": "망토",
+    "cash_item_name": "모의 망토",
+    "cash_item_label": null,
+    "cash_item_option": [],
+    "date_expire": null
+   }
+  ]
+ },
+ "character/popularity": {
+  "date": null,
+  "popularity": 37
  }
 }

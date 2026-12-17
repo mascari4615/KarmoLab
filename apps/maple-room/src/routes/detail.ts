@@ -1,5 +1,6 @@
 /**
- * 캐릭터 상세 탭 API. 탭 = equip, stat, skill, union (넥슨), history (저장 기록, 넥슨 안 부름).
+ * 캐릭터 상세 탭 API. 탭 = equip, stat, skill, hexa, vmatrix, symbol, union, pet, cash, pop (넥슨), history (저장 기록, 넥슨 안 부름).
+ * - 응답의 icon 칸은 같은 출처 그림 대리 경로 (/img/item/<해시>) 로 바꿔 보냄 (CSP img-src 'self')
  * - GET /api/rooms/:code/members/:id/detail/:tab  보기 링크로도 열람 가능 (방 정책: 보기 = 조회). 숨긴 멤버는 편집 키가 있어야
  * - GET /api/demo/members/:id/detail/:tab          모의 방. fixtures/demo-detail.json, 넥슨 안 부름
  * - 넥슨 탭은 열 때만, 1시간 저장 (collect/detail.ts)
@@ -11,8 +12,9 @@ import type { Point } from '../collect/nexon.ts';
 import { DetailCollector, isNexonTab, NORMALIZE, type NexonTab } from '../collect/detail.ts';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
+import { proxyIcons } from './img.ts';
 
-export const DETAIL_TABS = ['equip', 'stat', 'skill', 'union', 'history'] as const;
+export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'history'] as const;
 const DAY_MS = 86400e3;
 /** 예상 레벨업일 페이스 구간 */
 export const ETA_WINDOW_DAYS = 7;
@@ -126,7 +128,7 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
     }
     if (!isNexonTab(tab)) return false;
     if (isDemo) {
-      send(res, 200, { member: head, tab, fetchedAt: room.refreshedAt, cached: true, demo: true, data: demoTab(demoDetailPath, member, tab) });
+      send(res, 200, { member: head, tab, fetchedAt: room.refreshedAt, cached: true, demo: true, data: proxyIcons(demoTab(demoDetailPath, member, tab)) });
       return true;
     }
     if (!collector.hasKey) {
@@ -137,7 +139,7 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
       const got = await collector.get(room.code, member, tab);
       if (got === 'not_found') send(res, 404, { error: 'not_found' });
       else if (got === 'upstream') send(res, 502, { error: 'upstream' });
-      else send(res, 200, { member: head, ...got });
+      else send(res, 200, { member: head, ...got, data: proxyIcons(got.data) });
     } catch (error) {
       console.error('[maple-room] 상세 실패:', member.name, tab, error);
       const reason = error instanceof Error ? error.message : '';
