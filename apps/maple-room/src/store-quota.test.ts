@@ -160,6 +160,20 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.ok(store.getRoom(other.room.code)!.members[0].series.length >= 2);
   });
 
+  it('없는 닉네임은 1시간 기억해 같은 닉네임 재조회는 넥슨 0회, 다른 방도 같음 (보안 리뷰 3 M3)', async () => {
+    const { store, code, calls, advance } = setup();
+    const other = store.createRoom('other', '2.2.2.2');
+    if (typeof other === 'string') throw new Error(other);
+    assert.deepEqual(await store.addMember(code, 'zzGhost'), { ok: false, error: 'not_found' });
+    const before = calls();
+    for (let i = 0; i < 20; i += 1) assert.deepEqual(await store.addMember(code, i % 2 ? 'ZZGHOST' : 'zzghost'), { ok: false, error: 'not_found' });
+    assert.deepEqual(await store.addMember(other.room.code, 'zzGhost'), { ok: false, error: 'not_found' });
+    assert.equal(calls() - before, 0);
+    advance(3600e3);
+    assert.deepEqual(await store.addMember(code, 'zzGhost'), { ok: false, error: 'not_found' });
+    assert.equal(calls() - before, 1, '1시간 뒤에는 다시 물음');
+  });
+
   it('안 크는 캐릭터는 지난 날 채우기와 매일 갱신을 해도 방 활동 시각이 안 생김 (보안 리뷰 3 H1)', async () => {
     const { store, code, advance } = setup();
     assert.equal((await store.addMember(code, 'aaaa')).ok, true);

@@ -47,6 +47,8 @@ export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 export const ROOM_ADD_DAILY_CALLS = MAX_MEMBERS_PER_ROOM * 4;
 /** 멤버 추가가 서비스 전체에서 하루에 쓰는 몫 = 전역 예산의 20%. 추가 남용이 다른 방 갱신을 굶기지 않게 */
 export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_ADD_DAILY_CALLS, Math.floor(dailyBudget * 0.2));
+/** 넥슨에 없던 닉네임을 다시 묻지 않는 시간 (같은 닉네임 반복 조회로 추가 몫을 태우지 않게) */
+export const MISSING_NICKNAME_TTL_MS = 3600e3;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
@@ -190,6 +192,8 @@ export class MapleRoomStore {
   private readonly ipTags: DailyHmac;
   /** 종료 중. 새 작업 거절 */
   private closing = false;
+  /** 넥슨에 없던 닉네임 (소문자) -> 기록 시각. 1시간 안 같은 닉네임은 넥슨을 안 부름 (서비스 전체, 메모리) */
+  private readonly missing = new Map<string, number>();
 
   constructor(client: NexonMapleClient, statePath: string, now: () => number = () => Date.now(), options: StoreOptions = {}) {
     this.client = client;
@@ -459,12 +463,17 @@ export class MapleRoomStore {
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
     const wanted = nickname.trim().toLowerCase();
     if (room.members.some((m) => !m.hidden && m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
+    if (this.now() - (this.missing.get(wanted) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
     const guard = this.lock(code);
     let handedOff = false;
     try {
       const meter = this.addMeter(room);
       const ocid = await this.client.ocid(nickname.trim(), meter);
-      if (!ocid) return { ok: false, error: 'not_found' };
+      if (!ocid) {
+        for (const [name, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(name);
+        this.missing.set(wanted, this.now());
+        return { ok: false, error: 'not_found' };
+      }
       const id = ocid.slice(0, 12);
       const existing = room.members.find((m) => m.id === id);
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
