@@ -1,12 +1,13 @@
-// 캐릭터 상세. 멤버를 누르면 5탭 (장비, 스탯, 스킬, 유니온, 히스토리) 창이 뜸
+// 캐릭터 상세. 멤버를 누르면 탭 창이 뜸 (히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도)
 // - 주소 #<방>/m/<멤버id>/<탭> 이 정본. 링크로 바로 열리고 뒤로 가기로 닫힘
 // - 탭은 열 때만 서버에서 받음 (서버가 넥슨 값을 1시간 저장). 히스토리는 넥슨 안 부름
-// - 첫 탭은 히스토리 (넥슨 호출 0)
+// - 첫 탭은 히스토리 (넥슨 호출 0). 탭이 많아 탭 줄은 가로 스크롤 (.seg), 고른 탭이 보이게 굴림
+// - 아이콘은 서버가 바꿔 준 같은 출처 경로 /img/item/<해시> 만 (CSP img-src 'self')
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
 import { $, esc, fmt, fix, API, state, code, isDemo, roomHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
 import { drawLines } from '../chart.js';
 
-const TABS = [['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['union', '유니온'], ['history', '히스토리']];
+const TABS = [['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
 const DEFAULT_TAB = 'history';
 // 탭 응답 저장 (화면 쪽). 키 = 방|멤버|탭. 서버 1시간 저장과 별개로 같은 화면 안 재요청만 막음
 const got = new Map();
@@ -23,11 +24,15 @@ const GRADE = { 레어: 'r', 에픽: 'e', 유니크: 'u', 레전드리: 'l' };
 const grade = (g) => (g ? `<span class="dt-grade dt-${GRADE[g] || 'n'}">${esc(g)}</span>` : '');
 const lines = (arr) => (arr.length ? `<small>${arr.map(esc).join(' / ')}</small>` : '');
 const empty = (text) => `<div class="empty">${esc(text)}</div>`;
+// 아이콘 없음 (모의 방, 넥슨에 없음) 이면 아무것도 안 그림
+const ICON_PREFIX = '/img/item/';
+const isIcon = (src) => typeof src === 'string' && src.startsWith(ICON_PREFIX) && /^[a-f0-9]{32}$/.test(src.slice(ICON_PREFIX.length));
+const icon = (src, cls = 'dt-ico') => (isIcon(src) ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async">` : '');
 
 function equipHtml(d) {
   const head = `<div data-slot="equip-verdict"></div><p class="sub dt-note">프리셋 ${esc(d.preset ?? '-')}${d.title ? `, 칭호 ${esc(d.title)}` : ''}</p>`;
   if (!d.items.length) return head + empty('장착한 장비 기록이 없습니다.');
-  return head + `<ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span><b>${esc(i.name)}</b>${i.star ? `<span class="dt-star">★${esc(i.star)}</span>` : ''}<div class="dt-pot">${grade(i.pot)}${lines(i.potLines)}</div>${i.addPot ? `<div class="dt-pot">${grade(i.addPot)}<small class="dt-add">에디셔널</small>${lines(i.addPotLines)}</div>` : ''}</li>`).join('')}</ul>`;
+  return head + `<ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span>${icon(i.icon)}<b>${esc(i.name)}</b>${i.star ? `<span class="dt-star">★${esc(i.star)}</span>` : ''}<div class="dt-pot">${grade(i.pot)}${lines(i.potLines)}</div>${i.addPot ? `<div class="dt-pot">${grade(i.addPot)}<small class="dt-add">에디셔널</small>${lines(i.addPotLines)}</div>` : ''}</li>`).join('')}</ul>`;
 }
 
 const KEY_STATS = ['최대 스탯공격력', '데미지', '보스 몬스터 데미지', '최종 데미지', '방어율 무시', '크리티컬 데미지', '공격력', '마력', '스타포스', '아케인포스', '어센틱포스', '추가 경험치 획득'];
@@ -43,9 +48,8 @@ function statHtml(d) {
 const statValue = (name, v) => (v == null ? '-' : /^\d{5,}$/.test(v) ? fmt(Number(v)) : v + (/데미지|무시|확률|획득|지속시간/.test(name) && /^[\d.]+$/.test(v) ? '%' : ''));
 
 function skillHtml(d) {
-  const hexa = d.hexa.length ? `<ul class="dt-list">${d.hexa.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b><small>${esc(c.type || '')}</small></li>`).join('')}</ul>` : empty('HEXA 코어 기록이 없습니다.');
-  const link = d.link.length ? `<div class="dt-chips">${d.link.map((s) => `<span class="chip static">${esc(s.name)} <small>Lv ${esc(s.level)}</small></span>`).join('')}</div>` : empty('장착한 링크 스킬이 없습니다.');
-  return `<h3>HEXA 코어</h3>${hexa}<h3>링크 스킬</h3>${link}${d.ownedLink ? `<p class="sub dt-note">이 캐릭터가 주는 링크: ${esc(d.ownedLink.name)} Lv ${esc(d.ownedLink.level)}</p>` : ''}`;
+  const link = d.link.length ? `<div class="dt-chips">${d.link.map((s) => `<span class="chip static">${icon(s.icon, 'dt-ico sm')}${esc(s.name)} <small>Lv ${esc(s.level)}</small></span>`).join('')}</div>` : empty('장착한 링크 스킬이 없습니다.');
+  return `<h3>링크 스킬</h3>${link}${d.ownedLink ? `<p class="sub dt-note">이 캐릭터가 주는 링크: ${esc(d.ownedLink.name)} Lv ${esc(d.ownedLink.level)}</p>` : ''}`;
 }
 
 function unionHtml(d) {
@@ -55,6 +59,50 @@ function unionHtml(d) {
     <h3>공격대원 효과</h3>${list(d.raiderStats, '기록 없음')}<h3>점령 효과</h3>${list(d.occupied, '기록 없음')}
     <h3>공격대원 (레벨 높은 순)</h3><div class="dt-chips">${d.blocks.map((b) => `<span class="chip static">${esc(b.cls)} <small>${esc(b.level)}</small></span>`).join('')}</div>`;
 }
+
+function hexaHtml(d) {
+  if (!d.cores.length && !d.statCores.length) return empty('HEXA 매트릭스 기록이 없습니다 (6차 전직 전이면 비어 있습니다).');
+  const cores = d.cores.length ? `<ul class="dt-list">${d.cores.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b><small>${esc(c.type || '')}</small></li>`).join('')}</ul>` : empty('HEXA 코어 기록이 없습니다.');
+  const stats = d.statCores.length
+    ? `<ul class="dt-list">${d.statCores.map((c) => `<li><small>${esc(c.page)}번</small><span>${esc(c.main.name)}</span><b>Lv ${esc(c.main.level)}</b><small>${c.subs.map((x) => esc(`${x.name} Lv ${x.level}`)).join(' / ')}</small></li>`).join('')}</ul>`
+    : empty('HEXA 스탯 코어가 없습니다.');
+  return `<div class="dt-grid"><div><small>코어 레벨 합</small><b>${esc(d.levelSum)}</b></div><div><small>코어</small><b>${esc(d.cores.length)}개</b></div></div><h3>HEXA 코어 (레벨 높은 순)</h3>${cores}<h3>HEXA 스탯</h3>${stats}`;
+}
+
+const VCORE = { Skill: '스킬 코어', Enhancement: '강화 코어', Special: '특수 코어' };
+function vmatrixHtml(d) {
+  if (!d.cores.length) return empty('장착한 V 코어가 없습니다.');
+  const groups = Object.entries(VCORE).map(([k, label]) => [label, d.cores.filter((c) => c.type === k)]).filter(([, list]) => list.length);
+  const other = d.cores.filter((c) => !VCORE[c.type]);
+  if (other.length) groups.push(['기타', other]);
+  return `<div class="dt-grid"><div><small>장착 코어</small><b>${esc(d.cores.length)}개</b></div>${d.remainUpgrade != null ? `<div><small>남은 슬롯 강화 포인트</small><b>${esc(d.remainUpgrade)}</b></div>` : ''}</div>
+    ${groups.map(([label, list]) => `<h3>${esc(label)}</h3><ul class="dt-list">${list.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b>${c.slotLevel ? `<small>슬롯 +${esc(c.slotLevel)}</small>` : ''}${c.type === 'Enhancement' && c.skills.length ? `<small class="dt-wide">${c.skills.map(esc).join(' / ')}</small>` : ''}</li>`).join('')}</ul>`).join('')}`;
+}
+
+function symbolHtml(d) {
+  if (!d.regions.length) return empty('장착한 심볼이 없습니다.');
+  const kinds = d.kinds.map((k) => `<div><small>${esc(k.label)} 포스</small><b>${esc(fmt(k.force))}</b><small>${esc(k.count)}개 지역, 레벨 ${esc(k.levelSum)} / ${esc(k.maxSum)}</small></div>`).join('');
+  const rows = d.regions.map((g) => {
+    const maxed = g.level >= g.max;
+    const pct = maxed ? 100 : g.require > 0 ? Math.min(100, (g.growth / g.require) * 100) : 0;
+    return `<li>${icon(g.icon)}<div class="dt-sym"><span>${esc(g.region)}</span><small>${maxed ? '만렙' : `성장치 ${esc(g.growth)} / ${esc(g.require)}`}</small><span class="dt-gauge" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span></div><b>Lv ${esc(g.level)}<small> / ${esc(g.max)}</small></b></li>`;
+  }).join('');
+  return `<div class="dt-grid">${kinds}</div><ul class="dt-list dt-syms">${rows}</ul>`;
+}
+
+function petHtml(d) {
+  if (!d.pets.length) return empty('장착한 펫이 없습니다.');
+  return `<ul class="dt-equip dt-pets">${d.pets.map((p) => `<li>${icon(p.icon)}<b>${esc(p.name)}</b>${p.nickname && p.nickname !== p.name ? `<small class="dt-wide">${esc(p.nickname)}</small>` : ''}<span class="dt-slot">${esc([p.type, p.expire ? `${p.expire} 까지` : ''].filter(Boolean).join(', '))}</span>
+    ${p.equip ? `<div class="dt-pot">${icon(p.equip.icon, 'dt-ico sm')}<small>${esc(p.equip.name)}${p.equip.upgrade ? ` (+${esc(p.equip.upgrade)})` : ''}</small><small>${p.equip.options.map(esc).join(' / ')}</small></div>` : '<div class="dt-pot"><small>펫 장비 없음</small></div>'}
+    ${p.autoSkills.length ? `<div class="dt-pot"><small>자동 버프: ${p.autoSkills.map(esc).join(', ')}</small></div>` : ''}</li>`).join('')}</ul>`;
+}
+
+function cashHtml(d) {
+  if (!d.items.length) return empty('적용 중인 치장 아이템이 없습니다.');
+  return `<p class="sub dt-note">프리셋 ${esc(d.preset ?? '-')}</p><ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span>${icon(i.icon)}<b>${esc(i.name)}</b>${i.label ? `<span class="badge">${esc(i.label)}</span>` : ''}</li>`).join('')}</ul>`;
+}
+
+const popHtml = (d) => `<div class="dt-big"><small>인기도</small><b>${esc(fmt(d.popularity))}</b></div>`;
 
 const dday = (n) => (n <= 0 ? '오늘' : `${n}일 뒤`);
 function etaHtml(eta) {
@@ -85,7 +133,7 @@ function drawHistory(d, m) {
   drawLines($('dtChart'), { lines: [{ name: m.name, color: colorOf(m), points }], tick: graph === 'prog' ? (v) => fix(v, 2) : fmt });
 }
 
-const BODY = { equip: equipHtml, stat: statHtml, skill: skillHtml, union: unionHtml, history: historyHtml };
+const BODY = { equip: equipHtml, stat: statHtml, skill: skillHtml, hexa: hexaHtml, vmatrix: vmatrixHtml, symbol: symbolHtml, union: unionHtml, pet: petHtml, cash: cashHtml, pop: popHtml, history: historyHtml };
 
 function sheet(m, tab) {
   const p = m.series[m.series.length - 1];
@@ -98,6 +146,8 @@ function sheet(m, tab) {
     if (t === tab) b.className = 'on';
     b.onclick = () => open(m.id, t);
     tabs.appendChild(b);
+    // 가로 스크롤 탭 줄에서 고른 탭이 보이게 (창 전체는 안 굴림)
+    if (t === tab) requestAnimationFrame(() => { const left = b.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft; tabs.scrollLeft = Math.max(0, left - (tabs.clientWidth - b.offsetWidth) / 2); });
   }
   const body = $('dtBody');
   if (!entry) {
@@ -116,7 +166,7 @@ function sheet(m, tab) {
 }
 
 export default {
-  html: `<section id="detailBox" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 장비, 스탯, 스킬, 유니온, 히스토리를 봅니다.</p></section>
+  html: `<section id="detailBox" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
   <div id="detail" class="dt-sheet hide"><div class="dt-panel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy">링크 복사</button><button id="dtClose" aria-label="닫기">닫기</button></div></div>
     <div class="seg dt-tabs" id="dtTabs" role="tablist"></div>

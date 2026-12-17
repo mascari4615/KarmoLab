@@ -42,6 +42,20 @@ body.dt-open{overflow:hidden}
 .dt-more summary{cursor:pointer;color:var(--fg-2);font-size:var(--fs-sm);min-height:var(--touch);display:flex;align-items:center}
 .dt-graphbtn{margin:var(--sp-4) 0 var(--sp-2)}
 .dt-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.dt-tabs{max-width:100%}
+.dt-tabs button{flex:1 0 auto}
+/* 아이콘 (같은 출처 /img/item/). 넥슨 아이콘은 32px 픽셀 그림이라 그 크기 그대로 */
+.dt-ico{width:calc(var(--sp-4) * 2);height:calc(var(--sp-4) * 2);object-fit:contain;flex:none;image-rendering:pixelated;align-self:center}
+.dt-ico.sm{width:var(--sp-5);height:var(--sp-5)}
+.dt-equip li>.dt-ico{margin-right:var(--sp-1)}
+.dt-chips .chip .dt-ico.sm{margin-right:var(--sp-1)}
+.dt-wide{width:100%}
+.dt-syms li{flex-wrap:nowrap;align-items:center}
+.dt-sym{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px}
+.dt-sym small{color:var(--fg-3)}
+.dt-gauge{display:block;height:var(--sp-1);border-radius:var(--pill);background:var(--surface-3);overflow:hidden}
+.dt-gauge i{display:block;height:100%;background:var(--acc)}
+.dt-syms b{white-space:nowrap}
 @media(max-width:600px){
   .dt-sheet{padding:0}
   .dt-panel{border-radius:0;min-height:100%;border:0;padding:var(--sp-3)}
