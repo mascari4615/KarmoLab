@@ -48,7 +48,9 @@ export interface HandicapRow {
 export function handicap(room: DerivedRoom, from: string, asOf: string = room.today): HandicapRow[] {
   const rows: Omit<HandicapRow, 'rank' | 'plainRank'>[] = [];
   for (const t of room.tracks) {
-    const base = lastOnOrBefore(t, from) ?? t.days[0] ?? null;
+    // 출발점은 실제 점. 가상 출발점 (Lv1) 과 첫 실제 점 사이 성장은 모르는 값이라 첫 실제 점부터 셈 (시즌 첫날의 나와 같은 출발)
+    const before = lastOnOrBefore(t, from);
+    const base = before && !before.virtual ? before : (t.days.find((x) => !x.virtual) ?? null);
     const now = lastOnOrBefore(t, asOf);
     if (!base || !now || now.virtual || base.d >= now.d) continue;
     // 실제 점이 하루뿐이면 (가상 출발점만 앞에 있음) 아직 판에 안 올림

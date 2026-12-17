@@ -71,6 +71,12 @@ export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] 
   for (const t of room.tracks) {
     for (const cur of t.days) {
       if (!inRange(cur.d) || cur.virtual) continue;
+      // 시즌 캐릭터 첫 실제 점 (바로 앞이 가상 출발점. 생성 며칠 뒤 첫 기록이면 날짜가 떨어져 있음)
+      const i = t.days.indexOf(cur);
+      if (i > 0 && t.days[i - 1].virtual) {
+        out.push({ d: cur.d, memberId: t.id, kind: 'season_start', text: `${t.name} 새 캐릭터 출발 (Lv.${cur.lv})`, score: NEWS_SCORE.seasonStart });
+        continue;
+      }
       const prev = dayOf(t, addDays(cur.d, -1));
       if (!prev) continue;
       const est = cur.filled ? ' (추정)' : '';

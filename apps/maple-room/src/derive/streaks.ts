@@ -6,6 +6,7 @@
  */
 import { addDays, dayDiff, formatExp, weekStart } from './common.ts';
 import { lastOnOrBefore, type DerivedRoom, type Track, type TrackDay } from './exp.ts';
+import { steadyFloor } from './titles.ts';
 
 /** 터줏대감 창 (일) */
 export const VETERAN_DAYS = 14;
@@ -29,31 +30,42 @@ export interface VeteranRow {
   name: string;
   /** 창 안 성장일 수 */
   days: number;
-  /** 창 안 증가량 합 (동률 깨기) */
+  /** 기록 전체 (asOf 까지) 성장일 수 (동률 깨기) */
+  seasonDays: number;
+  /** 창 안 증가량 합 (표시용, 순위에는 안 씀) */
   total: bigint;
   totalText: string;
 }
 
-/** 14일 창 성장일 수 순위. 동률이면 합계 증가가 큰 쪽. 성장일과 합이 같으면 공동 */
+/**
+ * 14일 창 성장일 수 순위 (설계: 속도가 아니라 횟수, 레벨 낮은 친구도 받음).
+ * 성장한 날 = 그날 증가가 자기 최근 평균의 1/4 이상 (꾸준왕과 같은 기준, titles.ts steadyFloor). 접속만 한 0.1% 는 안 셈.
+ * 동률이면 기록 전체 성장일 수, 그것도 같으면 공동. 증가량 합으로 깨지 않음 (고레벨이 늘 이겨서)
+ */
 export function veteran(room: DerivedRoom, asOf: string = room.today, n = VETERAN_DAYS) {
   const from = addDays(asOf, -(n - 1));
   const rows: VeteranRow[] = [];
   for (const t of room.tracks) {
-    if (!firstReal(t) || firstReal(t)!.d > asOf) continue;
+    const first = firstReal(t);
+    if (!first || first.d > asOf) continue;
+    const floor = steadyFloor(t, asOf);
+    const counts = (x: TrackDay | undefined) => grew(x) && !x!.filled && x!.gain! >= floor;
     let days = 0;
+    let seasonDays = 0;
     let total = 0n;
-    for (let d = from; d <= asOf; d = addDays(d, 1)) {
-      const x = t.byDate.get(d);
-      if (grew(x)) {
+    for (const x of t.days) {
+      if (x.d > asOf || !counts(x)) continue;
+      seasonDays++;
+      if (x.d >= from) {
         days++;
-        total += x!.gain!;
+        total += x.gain!;
       }
     }
-    rows.push({ memberId: t.id, name: t.name, days, total, totalText: `+${formatExp(total)}` });
+    rows.push({ memberId: t.id, name: t.name, days, seasonDays, total, totalText: `+${formatExp(total)}` });
   }
-  rows.sort((a, b) => b.days - a.days || (b.total > a.total ? 1 : b.total < a.total ? -1 : 0));
+  rows.sort((a, b) => b.days - a.days || b.seasonDays - a.seasonDays || (b.total > a.total ? 1 : b.total < a.total ? -1 : 0));
   const top = rows[0];
-  const winners = top && top.days > 0 ? rows.filter((r) => r.days === top.days && r.total === top.total).map((r) => r.memberId) : [];
+  const winners = top && top.days > 0 ? rows.filter((r) => r.days === top.days && r.seasonDays === top.seasonDays).map((r) => r.memberId) : [];
   return { window: n, from, to: asOf, rows, winners };
 }
 

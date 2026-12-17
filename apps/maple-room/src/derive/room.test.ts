@@ -13,8 +13,12 @@ test('방 이어달리기', () => {
   const ri = relay(idle);
   assert.deepEqual([ri.days, ri.atRisk], [1, true]);
   assert.equal(ri.text, '방 이어달리기 1일째, 오늘 아무도 안 뛰었어요');
-  // 첫날은 1일째로 시작
-  assert.equal(relay(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] })).text, '방 이어달리기 1일째');
+  // 첫날 (비교할 증가가 없음) 은 세지 않음. 시즌 캐릭터 가상 출발점이 있어도 같음 (모의 방 첫날 50일째 회귀)
+  const first = relay(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] }));
+  assert.deepEqual([first.days, first.text], [0, '방 이어달리기는 내일부터 세요']);
+  const seasonFirst = relay(buildRoom({ members: [mk('a', [['2026-12-17', 232, 1]], { created: '2026-10-29' })] }, { virtualStart: true }));
+  assert.deepEqual([seasonFirst.days, seasonFirst.best], [0, 0]);
+  assert.equal(relay(buildRoom({ members: [] })).text, '');
 });
 
 test('주간 보스: 체력 = 지난주 방 합 x 1.1, 목요일 초기화, 막타', () => {

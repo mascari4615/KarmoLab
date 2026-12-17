@@ -26,7 +26,11 @@ test('터줏대감: 성장일 수, 동률이면 합계 증가, 둘 다 같으면
   });
   const v = veteran(room, '2026-12-17');
   assert.deepEqual(v.rows.map((r) => [r.name, r.days]), [['많이', 14], ['적게', 14], ['하루쉼', 13]]);
-  assert.deepEqual(v.winners, ['id-많이']);
+  // 횟수가 같으면 증가량과 무관하게 공동 (고레벨이 늘 이기지 않게)
+  assert.deepEqual(v.winners, ['id-많이', 'id-적게']);
+  // 14일이 같으면 기록 전체 성장일 수가 많은 쪽
+  const longer = buildRoom({ members: [run('짧게', '2026-12-03', Array(14).fill(9)), run('길게', '2026-11-25', Array(22).fill(1))] });
+  assert.deepEqual(veteran(longer, '2026-12-17').winners, ['id-길게']);
   const tie = buildRoom({ members: [run('가', '2026-12-03', Array(14).fill(2)), run('나', '2026-12-03', Array(14).fill(2))] });
   assert.deepEqual(veteran(tie, '2026-12-17').winners, ['id-가', 'id-나']);
 });
@@ -98,9 +102,10 @@ test('고스트: 같은 날 번호로 7일 전의 나와 비교, 기록이 짧�
 test('모의 방: 마지막 14일 모두 성장, 오늘 시작한 멤버는 1일', () => {
   const room = demoRoom();
   const v = veteran(room);
-  assert.equal(v.rows.filter((r) => r.days === 14).length, 5);
-  // 모의 기록은 최근 14일 전원 매일 성장이라 합계 증가 1등이 받음
-  assert.deepEqual(v.winners, ['demo00000003']);
+  // 주말전사의 평일 0.1% 는 자기 평균 1/4 미만이라 성장일이 아님. 나머지 넷이 14일
+  assert.equal(v.rows.filter((r) => r.days === 14).length, 4);
+  // 설계 의도: 꾸준토끼. 14일 동률을 기록 전체 성장일 수로 깸 (잠수함은 11월 잠수, 늦깎이와 뉴비샛별은 초반 느림)
+  assert.deepEqual(v.winners, ['demo00000001']);
   assert.equal(v.rows.at(-1)!.name, '오늘시작');
   // 잠수함은 11월 중순 잠수로 끊겨 최장이 지금 연속보다 길지 않음
   const sub = room.tracks.find((t) => t.name === '잠수함')!;

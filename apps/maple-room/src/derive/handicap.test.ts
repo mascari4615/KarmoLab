@@ -28,10 +28,11 @@ test('핸디캡: 고레벨 1레벨과 저레벨 1레벨이 같은 점수, 시즌
   assert.equal(by('고렙').score, 1);
   assert.equal(by('중렙').score, 1);
   assert.equal(by('고렙').rank, by('중렙').rank);
-  assert.equal(by('신규').fromVirtual, true);
-  assert.equal(by('신규').fromLv, 1);
+  // 시즌 캐릭터도 첫 실제 점 (Lv120) 에서 출발 (시즌 첫날의 나와 같은 출발 레벨)
+  assert.equal(by('신규').fromVirtual, false);
+  assert.equal(by('신규').fromLv, 120);
   assert.equal(by('신규').floored, true);
-  // 하한 단위 = Lv200 필요 경험치. Lv150 총 경험치를 그걸로 나눈 값
+  // 하한 단위 = Lv200 필요 경험치. Lv120 -> 150 증가를 그걸로 나눈 값
   assert.ok(by('신규').score < 1, `신규 ${by('신규').score}`);
   // 그냥 증가량 순위는 고렙이 1등
   assert.equal(by('고렙').plainRank, 1);

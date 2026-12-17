@@ -2,7 +2,8 @@
  * 경험치 표, 총 경험치 T, 멤버 기록 정리 (트랙), 하루 증가량, 비교 문장, 추월까지 n일.
  * - 경험치는 전부 BigInt. 레벨 표는 memo projects/maple-room/data/exp-table/exp-table.json 사본
  * - 정리 규칙: 생성일 이전 점 버림, rate 가 null 인 점은 구멍으로 봄, 같은 날 여러 점은 뒤 것,
- *   날짜 구멍은 T 를 선형 보간한 점 (filled) 으로 메움, 시즌 캐릭터는 생성 전날에 Lv1 0% 가상 점 (선택)
+ *   날짜 구멍은 T 를 선형 보간한 점 (filled) 으로 메움, 시즌 캐릭터는 생성 전날에 Lv1 0% 가상 점 (선택).
+ *   가상 점과 첫 실제 점 사이는 메우지 않고, 첫 실제 점의 gain 은 null (증가 비교는 실제 점 둘부터)
  */
 import rawTable from './exp-table.json' with { type: 'json' };
 import { addDays, dayDiff, formatExp, isDate, josa, ratio, type DayPoint, type MemberInput, type RoomInput } from './common.ts';
@@ -71,7 +72,7 @@ export interface TrackDay {
   lv: number;
   rate: number;
   T: bigint;
-  /** 전날 대비. 첫 점과 가상 점은 null */
+  /** 전날 대비. 첫 점, 가상 점, 가상 점 바로 뒤 첫 실제 점은 null */
   gain: bigint | null;
   power: number | null;
   union: number | null;
@@ -144,7 +145,8 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
   const days: TrackDay[] = [];
   for (const p of raw) {
     const prev = days[days.length - 1];
-    if (prev) {
+    // 가상 출발점과 첫 실제 점 사이는 메우지 않음 (그 사이 성장은 모름. 보간하면 가짜 레벨업, 고지 도착, 이어달리기가 생김)
+    if (prev && !prev.virtual) {
       const gap = dayDiff(prev.d, p.d);
       for (let k = 1; k < gap; k++) {
         const T = prev.T + ((p.T - prev.T) * BigInt(k)) / BigInt(gap);
@@ -154,7 +156,8 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
     }
     days.push({ ...p });
   }
-  for (let i = 1; i < days.length; i++) days[i].gain = days[i].T - days[i - 1].T;
+  // 가상 출발점 바로 뒤 첫 실제 점은 증가 없음 (null): 기록 1점뿐인 멤버가 Lv1 부터의 전부를 하루 증가로 받지 않게
+  for (let i = 1; i < days.length; i++) days[i].gain = days[i - 1].virtual ? null : days[i].T - days[i - 1].T;
   return { id: m.id, name: m.name, cls: m.cls ?? '', created, days, byDate: new Map(days.map((x) => [x.d, x])) };
 }
 

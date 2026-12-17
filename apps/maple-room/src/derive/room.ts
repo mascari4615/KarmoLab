@@ -29,7 +29,9 @@ export interface Relay {
 
 /** 하루라도 누가 성장하면 +1. 오늘 아직 아무도 안 올랐으면 어제까지를 세고 atRisk */
 export function relay(room: DerivedRoom, asOf: string = room.today): Relay {
-  if (isFirstDay(room, asOf) && !growthDay(room, asOf)) return { days: 1, best: 1, atRisk: false, text: '방 이어달리기 1일째' };
+  // 비교할 증가가 아직 하나도 없으면 (첫날, 빈 방) 세지 않음. 가상 출발점 바로 뒤 점은 증가가 없어 여기 걸림
+  const anyGain = room.tracks.some((t) => t.days.some((x) => x.d <= asOf && x.gain != null));
+  if (!anyGain) return { days: 0, best: 0, atRisk: false, text: room.tracks.length ? '방 이어달리기는 내일부터 세요' : '' };
   const todayGrew = growthDay(room, asOf);
   const atRisk = !todayGrew && hasAnyGain(room, asOf);
   let days = 0;

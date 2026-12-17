@@ -74,9 +74,11 @@ test('첫날: 한 점으로 정하는 칭호만, 나머지는 잠금', () => {
   assert.deepEqual(r.awards.map((a) => [a.key, a.name]), [['topLevel', '가'], ['topPower', '나']]);
   assert.ok(r.locked.some((l) => l.key === 'mvp' && l.reason === '내일부터 열림'));
   assert.ok(r.locked.some((l) => l.key === 'steady'));
-  // 시즌 캐릭터 가상 출발점이면 첫날도 MVP 가 나옴
+  // 시즌 캐릭터 가상 출발점이 있어도 기록 1점이면 MVP 후보가 아님 (Lv1 부터의 전부를 하루 증가로 보지 않음)
   const season = buildRoom({ members: [mk('새', [['2026-12-17', 30, 1]], { created: '2026-12-17' }), mk('헌', [['2026-12-17', 250, 1]])] }, { virtualStart: (m) => m.created === '2026-12-17' });
-  assert.deepEqual(holders(todayTitles(season), 'mvp'), ['새']);
+  const st = todayTitles(season);
+  assert.deepEqual(holders(st, 'mvp'), []);
+  assert.ok(st.locked.some((l) => l.key === 'mvp' && l.reason === '내일부터 열림'));
 });
 
 test('심볼 장인과 헥사 투자자 (실제 응답을 하루 차이로 넣음)', () => {

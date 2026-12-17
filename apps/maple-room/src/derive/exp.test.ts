@@ -74,11 +74,13 @@ test('트랙: 시즌 캐릭터 가상 출발점 (생성 전날 Lv1 0%)', () => {
   assert.equal(v.days.length, 2);
   assert.equal(v.days[0].d, '2026-12-16');
   assert.ok(v.days[0].virtual);
-  assert.equal(v.days[1].gain, totalExp(10, 40));
-  // 생성 이틀 뒤 첫 점이면 사이를 보간
-  const late = buildTrack(mk('늦게', [['2026-12-19', 30, 0]], { created: '2026-12-17' }), { virtualStart: true });
-  assert.deepEqual(late.days.map((x) => [x.d, x.virtual, x.filled]), [
-    ['2026-12-16', true, false], ['2026-12-17', false, true], ['2026-12-18', false, true], ['2026-12-19', false, false],
+  // 첫 실제 점은 증가 없음 (Lv1 부터의 전부를 하루 증가로 보지 않음)
+  assert.equal(v.days[1].gain, null);
+  assert.equal(v.days[1].T, totalExp(10, 40));
+  // 생성 이틀 뒤 첫 점이어도 가상 점과 첫 점 사이는 메우지 않음 (가짜 레벨업, 고지 도착 방지)
+  const late = buildTrack(mk('늦게', [['2026-12-19', 30, 0], ['2026-12-20', 31, 0]], { created: '2026-12-17' }), { virtualStart: true });
+  assert.deepEqual(late.days.map((x) => [x.d, x.virtual, x.filled, x.gain == null]), [
+    ['2026-12-16', true, false, true], ['2026-12-19', false, false, true], ['2026-12-20', false, false, false],
   ]);
 });
 
