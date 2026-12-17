@@ -1,5 +1,7 @@
 /* 디자인 토큰. 색, 글자, 간격, 모서리는 여기 변수만 쓴다 (README 「디자인 규칙」).
    다크가 기본. 밝은 판은 <html data-theme="light"> 로 바꿈 (토글은 아직 없음) */
+/* 글꼴: Pretendard Variable (OFL, public/fonts/Pretendard-LICENSE.txt) 을 서버가 직접 서빙. 기기에 있으면 그것 */
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;font-style:normal;font-display:swap;src:local("Pretendard Variable"),url("../fonts/PretendardVariable.woff2") format("woff2-variations"),url("../fonts/PretendardVariable.woff2") format("woff2")}
 :root {
   color-scheme: dark;
   /* 바탕 3단: 페이지 < 카드 < 카드 안 띄운 칸 */
