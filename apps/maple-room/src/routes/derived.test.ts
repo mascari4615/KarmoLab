@@ -66,6 +66,28 @@ describe('derived', () => {
     assert.ok(!('demo00000001' in second.body.exp));
   });
 
+  it('모의 방 소식 피드에 장비 소식이 섞인다', async () => {
+    const { body } = await get('/api/demo/derived');
+    const texts = body.news.flatMap((g: any) => g.items.map((n: any) => n.text));
+    assert.ok(texts.includes('꾸준토끼 무기 22성'), texts.join(' / '));
+    const today = body.news.find((g: any) => g.d === '2026-12-17');
+    assert.ok(today.items.some((n: any) => n.kind.startsWith('equip:') && n.memberId === 'demo00000001'));
+  });
+
+  it('저장된 방의 장비 소식도 피드에 섞인다', async () => {
+    room = { ...room, refreshedAt: room.refreshedAt + 1, members: room.members.map((m, i) => (i === 1 ? { ...m, equipment: { v: 1, full: [], history: [], card: null, news: [{ d: '2026-12-17', text: '주말전사 무기 25성', score: 90, kind: 'star', slot: '무기' }] } } : m)) as never };
+    const { body } = await get(`/api/rooms/${CODE}/derived`);
+    assert.ok(body.news.flatMap((g: any) => g.items.map((n: any) => n.text)).includes('주말전사 무기 25성'));
+  });
+
+  it('모의 방 변형: 첫날 (멤버마다 점 하나) 과 빈 방', async () => {
+    const day1 = (await get('/api/demo/derived?v=day1')).body;
+    assert.equal(day1.firstDay, true);
+    assert.equal(day1.members.length, 6);
+    const empty = (await get('/api/demo/derived?v=empty')).body;
+    assert.equal(empty.members.length, 0);
+  });
+
   it('없는 방은 404, 쓰기는 405', async () => {
     assert.equal((await get('/api/rooms/zzzzzzzzzz/derived')).status, 404);
     assert.equal((await get('/api/rooms/BAD/derived')).status, 404);
