@@ -16,5 +16,6 @@ export const SECTIONS = [
   'feed',
   'table',
   'weekday',
+  'equipment',
   'manage',
 ];
