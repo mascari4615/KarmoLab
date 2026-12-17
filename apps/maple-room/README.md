@@ -19,7 +19,7 @@ npm run typecheck
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503 |
-| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `archive/` 정리된 방 보관 |
+| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `archive/` 정리된 방 보관 |
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
@@ -57,6 +57,16 @@ npm run typecheck
 - 방마다 하루 넥슨 몫 = 하루 예산 / 방 상한 (900 / 20 = 45회). 과거 채우기도 몫에서 차감. 넘으면 남은 날짜는 다음 날 갱신이 이어서 받고 화면에 안내. 몫이 0 이면 수동 갱신은 429 quota
 - 하루 호출 수는 KST 날짜별로 파일에 남아 재시작해도 이어짐
 
+## 친구 투표, 공동 목표, 주간 보스, 결산 (WP7b)
+
+- 투표: 이번 주 MVP 맞히기. 주 = 목요일 0시 (KST) 부터 7일, 투표는 목, 금만 (`derive/vote.ts VOTE_RULES.openDays`). 주가 끝나면 그 주 경험치 증가 합 1등이 MVP (동점 모두, 아무도 안 오르면 없음), 맞힌 투표자가 「예언자」. 같은 기기는 창 안에서 표를 바꿀 수 있음
+- 투표 권한: 보기 링크로도 투표 (가벼운 쓰기). 로그인 대신 기기 토큰 (화면 localStorage, 32자) + 투표자 이름 (12자). 서버는 토큰을 방 코드와 섞은 sha256 앞 24자로만 저장. 숨긴 멤버는 못 고름, 멤버 둘 이상일 때만
+- 남용 방지 (`votes.ts VOTE_LIMITS`): 방 한 주 투표자 30명, IP 분당 쓰기 6회, 방 시간당 120회, IP 마다 방 한 주 새 투표자 3명 (토큰 바꿔 여러 표 막기). 속도 기록은 메모리
+- 공동 목표: `/derived` 의 goal (이번 주 레벨업 합, 기본 멤버 수 x 2). 편집 링크가 목표 값을 바꾸면 (`POST /api/rooms/:code/goal`, 1~300, null 이면 기본) 화면이 그 값으로 게이지를 그림
+- 주간 보스: `/derived` 의 weeklyBoss. 체력바, 막타, 기여도 막대 (1등 대비, 체력 대비 %)
+- 결산 카드: `GET /api/rooms/:code/recap?kind=week|lastWeek|season` (`derive/recap.ts`). 멤버별 기간 칭호 (MVP, 레벨업왕, 꾸준왕, 한방왕, 메달 수집가, 잠수왕. 동점 모두, 대표는 앞 순서), 메달, 점수 등급, 최고의 하루. 화면은 1080 x 1920 canvas 를 그대로 보여 주고 「이미지로 저장」이 그 PNG 를 내려받게 함 (외부 라이브러리 없음)
+- 모의 방: `fixtures/demo-votes.json` (지난 세 주 확정, 이번 주 3표). 시계 = 모의 기록 마지막 날 2026-12-17. 쓰기는 403
+
 ## 캐릭터 상세 (WP3)
 
 - 방 화면 「캐릭터 상세」 줄에서 멤버를 누르면 5탭 창: 장비, 스탯, 스킬, 유니온, 히스토리. 첫 탭은 히스토리 (넥슨 호출 0)
@@ -85,7 +95,8 @@ npm run typecheck
 
 - `server.ts` 진입. `app.ts` 라우트 목록을 순서대로 묻고 아무도 안 맡으면 404
 - `http.ts` 라우트 공용 (보안 머리글, CSP, JSON 응답, 본문 4KB 상한)
-- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt, `routes/health.ts` 헬스 체크
+- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/votes.ts` 친구 투표와 공동 목표 값 (`GET/POST /api/rooms/:code/votes`, `POST /api/rooms/:code/goal`, `GET /api/demo/votes`), `routes/recap.ts` 결산 (`GET /api/rooms/:code/recap`, `/api/demo/recap`). 둘 다 `roomsRoute` 보다 앞, `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt, `routes/health.ts` 헬스 체크
+- `votes.ts` 투표 저장소 (방 저장본과 별도 파일, 임시 파일 뒤 rename, 속도 제한, 없어진 방 정리)
 - `store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
 - `collect/` 넥슨 수집. `collect/nexon.ts` 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)
 - `derive/` 파생 계산. 기록에서 다시 만들 수 있는 값, 저장 안 함. 순수 함수, 같은 자리 `<이름>.test.ts`
@@ -95,6 +106,7 @@ npm run typecheck
   - `titles.ts` 칭호, 메달판, 순위 시계열, 추월, 레벨 고지 도착 순서, 구간 기록, 내 최고 하루
   - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 공동 목표, 도달 예상
   - `hexagon.ts` 육각형 6축, `score.ts` 우리만의 점수와 단풍 6등급, `news.ts` 소식 피드, `symbols.ts` 심볼과 헥사 스냅샷 정규화
+  - `vote.ts` 투표 창, 주간 MVP, 판정과 예언자판. `recap.ts` 이번 주, 지난 주, 시즌 결산
   - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 `SEASON_START` 2026-12-17, 모의 방은 2026-10-01
   - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
 - 장비 (WP6): `collect/equipment.ts` 가 방 갱신 때 멤버마다 item-equipment 를 하루 1회 (어제 확정값, 새벽 2시 뒤, 남은 호출 150 이상일 때) 불러 `Member.equipment` 에 쌓음. `derive/items.ts` 판정 (직업 주스탯 표 48직업, 좋은 잠재 문턱 레전드리 27, 유니크 18, 에픽 12), `derive/equipment-news.ts` 저장 형식 (최근 이틀 정규화 스냅샷, 옛날은 바뀐 날 슬롯 요약, 소식 30일, 비교 카드). 방 응답에는 소식과 카드만 실음. 예외로 소식은 감지한 날 문장으로 저장 (요약만 남은 날은 다시 감지 못 함)
@@ -108,7 +120,8 @@ npm run typecheck
 - `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
 - `js/chart.js` SVG 꺾은선 공용 (좌표, 눈금, 빈 날 끊기)
 - `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
-- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 headline, rank, detail, race, badges, score, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, manage
+- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 headline, rank, detail, race, badges, score, boss, goal, vote, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage
+- `js/play.js` 투표 묶음 (`/votes`) 과 결산 (`/recap`) 받기, 기기 투표 토큰. 모양은 `css/sections/play.css` (`pl-` 접두)
 - `js/derived.js` 파생 묶음 (`/derived`) 받기와 보관, 파생 구역 공용 도구 (사람 표시, 고르기 칩). 모양은 `css/sections/derived.css` (`dv-` 접두)
 
 ## 디자인 규칙

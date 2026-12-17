@@ -1,0 +1,40 @@
+/* 방 놀이 구역 (boss, goal, vote, recap). 값은 tokens.css 변수만. 사람은 .dv-who (derived.css), 칩과 표지는 app.css */
+.pl-big{font-size:var(--fs-md);font-weight:700;line-height:1.5;margin:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
+.pl-big b{font-size:var(--fs-lg)}
+.pl-line{font-size:var(--fs-sm);color:var(--fg-2);margin:var(--sp-2) 0 0;overflow-wrap:anywhere}
+.pl-sub{display:block;font-size:var(--fs-sm);font-weight:700;color:var(--fg-2);margin:var(--sp-4) 0 var(--sp-2)}
+.pl-val{font-weight:700;white-space:nowrap;text-align:right}
+.pl-sub small{font-weight:500;font-size:var(--fs-xs)}
+/* 보스 체력바 */
+.pl-hp{position:relative;height:18px;margin-top:var(--sp-3);border-radius:var(--pill);background:var(--surface-3);overflow:hidden}
+.pl-hp i{position:absolute;inset:0 auto 0 0;border-radius:var(--pill);background:var(--down);transition:width .4s}
+.pl-hp.down{background:var(--acc-soft)}
+/* 기여도 막대 */
+.pl-bars{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}
+.pl-bars li{display:grid;grid-template-columns:minmax(72px,28%) 1fr 8.5em;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm);min-width:0}
+.pl-name{min-width:0;overflow:hidden}
+.pl-name .dv-who{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pl-track{height:10px;border-radius:var(--pill);background:var(--surface-3);overflow:hidden}
+.pl-track i{display:block;height:100%;border-radius:var(--pill);min-width:3px}
+/* 공동 목표 게이지 (칸 눈금) */
+.pl-gauge{position:relative;height:22px;margin-top:var(--sp-3);border-radius:var(--radius-sm);background:var(--surface-3);overflow:hidden}
+.pl-gauge i{position:absolute;inset:0 auto 0 0;background:var(--sky);transition:width .4s}
+.pl-gauge.done i{background:var(--acc)}
+.pl-gauge b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--surface)}
+.pl-edit{margin-top:var(--sp-3)}
+.pl-edit .row input{flex:1 1 120px;max-width:160px}
+/* 투표 */
+.pl-pick{flex-wrap:wrap;overflow:visible}
+.pl-pick .chip small{margin-left:var(--sp-1)}
+.pl-form{margin-top:var(--sp-3)}
+.pl-form input{flex:1 1 140px;max-width:320px}
+.pl-votes,.pl-results{list-style:none;margin:var(--sp-2) 0 0;padding:0}
+.pl-votes li,.pl-results li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm);min-width:0}
+.pl-votes li:last-child,.pl-results li:last-child{border-bottom:0}
+.pl-votes small{flex-basis:100%;overflow-wrap:anywhere}
+.pl-prophets{display:flex;flex-wrap:wrap;gap:var(--sp-1);margin-left:auto}
+.pl-prophets .chip .badge{margin-right:var(--sp-1)}
+/* 결산 카드: 그린 PNG 를 그대로 보여 줌 */
+.pl-recap{margin-top:var(--sp-3)}
+.pl-recap canvas{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;border-radius:var(--radius);box-shadow:var(--shadow)}
+.pl-save{justify-content:center;margin-top:var(--sp-3)}
