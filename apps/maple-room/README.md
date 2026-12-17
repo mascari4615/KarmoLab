@@ -19,7 +19,7 @@ npm run typecheck
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503 |
-| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `archive/` 정리된 방 보관 |
+| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 방별 몫 = 예산 / 방 상한 20 (900 이면 45). 서비스 단계 키로 바꾸면 이것만 올림 |
@@ -28,7 +28,8 @@ npm run typecheck
 
 운영
 
-- `GET /healthz` 200 `{"ok":true,"version":"<package.json version>"}`. 넥슨 호출 없음, noindex 머리글
+- `GET /healthz` 200 `{"ok":true,"version":"<package.json version>","build":"<화면 빌드 id 12자>"}`. 넥슨 호출 없음, noindex 머리글. build 가 바뀌었으면 새 화면이 배포된 것
+- 화면 파일 캐시: 셸 (`/`) 은 `no-store` 이고 js, css 참조를 `/v/<빌드 id>/js/...`, `/v/<빌드 id>/css/...` 로 바꿔 내보냄. 그 경로는 1년 `immutable` (앞단 Cloudflare 가 js, css 를 4시간 붙잡아도 주소가 바뀌어 상관없음). 빌드 id = `public/js`, `public/css` 내용 해시 (`routes/static.ts assetBuild`). 확인: `curl -sI https://maple.mascari4615.com/` 가 no-store, 셸 안 js 하나가 immutable
 - SIGTERM, SIGINT 때 새 요청과 새 작업을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
 
 ## 배포 (MOIS2, https://maple.mascari4615.com)
@@ -71,16 +72,25 @@ npm run typecheck
 
 ## 캐릭터 상세 (WP3)
 
-- 방 화면 「캐릭터 상세」 줄에서 멤버를 누르면 5탭 창: 장비, 스탯, 스킬, 유니온, 히스토리. 첫 탭은 히스토리 (넥슨 호출 0)
+- 방 화면 「캐릭터 상세」 줄에서 멤버를 누르면 탭 창: 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도 (메이플로드 상세와 같은 범위, 무릉 제외). 첫 탭은 히스토리 (넥슨 호출 0). 탭 줄은 가로 스크롤
 - 주소 `#<방코드>/m/<멤버id>/<탭>` (편집 링크는 `#<방코드>/<편집키>/m/...`, 모의 방은 `#demo/m/...`). 창의 「이 탭 링크 복사」 는 보기 링크로 복사
 - API `GET /api/rooms/:code/members/:id/detail/:tab`, 모의 `GET /api/demo/members/:id/detail/:tab`. 보기 링크로도 열람, 숨긴 멤버는 편집 키가 있어야
 - 넥슨 탭은 열 때만 받고 서버 메모리에 1시간 (`collect/detail.ts`). 같은 탭 동시 요청은 한 번만. 호출 수는 화면에 없고 서버 로그 `[maple-room] 상세 <탭> <닉>: 넥슨 N회, 오늘 남은 예산 M`
-- 탭별 넥슨 호출: 장비 1 (item-equipment), 스탯 3 (stat, hyper-stat, ability), 스킬 2 (hexamatrix, link-skill), 유니온 2 (union, union-raider). 5탭 다 열면 8회. ocid 는 저장본을 씀 (옛 저장본만 닉네임 조회 1회, 앞 12자가 멤버 id 와 다르면 남의 캐릭터라 404)
+- 탭별 넥슨 호출: 장비 1 (item-equipment), 스탯 3 (stat, hyper-stat, ability), 스킬 1 (link-skill), 헥사 2 (hexamatrix, hexamatrix-stat), V 매트릭스 1 (vmatrix), 심볼 1 (symbol-equipment), 유니온 2 (union, union-raider), 펫 1 (pet-equipment), 치장 1 (cashitem-equipment), 인기도 1 (popularity). 넥슨 탭 10개 다 열면 14회. ocid 는 저장본을 씀 (옛 저장본만 닉네임 조회 1회, 앞 12자가 멤버 id 와 다르면 남의 캐릭터라 404)
 - 상세 전용 하루 몫: 방마다 30회, 전체 200회 (`DETAIL_ROOM_DAILY_CALLS`, `DETAIL_DAILY_CALLS`). 보기 링크로 누구나 열 수 있어 일일 기록 몫을 굶기지 않게. 넘으면 429 `detail_quota`, 히스토리는 계속 열림. 전역 하루 예산 (900) 에서도 같이 빠짐
 - 히스토리 = 저장 기록의 일별 레벨, 경험치, 전투력, 유니온 표와 그래프, 예상 레벨업일 (최근 7일 페이스, 다음 레벨과 다음 5단위. 레벨+경험치%/100 단위 근사라 높은 레벨일수록 실제보다 이르게 나옴)
 - 자리만 둔 곳: 우리만의 점수 `data-slot="our-score"` (WP4), 장비 판정 `data-slot="equip-verdict"` (WP6)
 - 모의 상세 원본 `fixtures/demo-detail.json` (넥슨 응답 필드 이름 그대로, 화면이 쓰는 필드만). 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮음
-- 장비 아이콘은 안 보임 (넥슨 이미지 주소가 CSP `img-src 'self'` 밖)
+- 심볼과 헥사 코어는 `derive/symbols.ts` 의 `normalizeSymbols`, `normalizeHexa` 를 씀. V 코어 종류는 넥슨 글자 그대로 (2026-12 실측: 직업 코어, 강화 코어, 공용 코어)
+- 아이콘 (장비, 링크 스킬, 심볼, 펫, 치장): 정리 값의 `icon` 은 넥슨 URL 로 캐시하고 응답 때 `routes/img.ts proxyIcons` 가 `/img/item/<해시>` 로 바꿈. 모의 원본에는 아이콘 없음
+
+## 그림 대리 (`routes/img.ts`)
+
+- `GET /img/<char|item>/<해시32>`. CSP `img-src 'self'` 를 그대로 두고 넥슨 그림 (캐릭터 그림, 아이콘) 을 같은 출처로
+- SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 `registerImage` 로 등록 (https, 호스트 `open.api.nexon.com` 정확 일치, 포트와 계정 정보 없음, 2KB 이하). 등록부는 메모리 최근 4000개
+- 받기: 리다이렉트 안 따라감, 200 만, png, gif, jpeg, webp 만 (svg 거절), 512KB 상한 (길이 머리글과 실제 몸통), 5초 시간 제한. 실패는 502
+- 디스크 캐시 `MAPLE_ROOM_DATA/img-cache/`, 7일, 합계 64MB와 2000개를 넘으면 오래된 것부터. 재시작 뒤 등록부가 비어도 디스크에 있는 그림은 서빙
+- 캐릭터 그림: 갱신 때 basic 의 `character_image` 를 멤버 선택 필드 `image` 에 저장, 방 응답에는 `/img/char/<해시>` 만
 - 방 없이 닉네임으로 여는 비교 링크 (`?q=a,b,c`) 는 만들지 않음: 처음 보는 닉네임마다 과거 채우기로 약 90회가 들고 링크만 알면 누구나 예산을 쓸 수 있음. 방 보기 링크와 상세 딥링크가 그 역할
 
 ## 넥슨 호출 계산 (리뷰 1 반영)
@@ -142,7 +152,7 @@ npm run typecheck
 
 - `server.ts` 진입. `app.ts` 라우트 목록을 순서대로 묻고 아무도 안 맡으면 404
 - `http.ts` 라우트 공용 (보안 머리글, CSP, JSON 응답, 본문 4KB 상한)
-- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/votes.ts` 친구 투표와 공동 목표 값 (`GET/POST /api/rooms/:code/votes`, `POST /api/rooms/:code/goal`, `GET /api/demo/votes`), `routes/recap.ts` 결산 (`GET /api/rooms/:code/recap`, `/api/demo/recap`). 둘 다 `roomsRoute` 보다 앞, `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt, `routes/health.ts` 헬스 체크
+- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/votes.ts` 친구 투표와 공동 목표 값 (`GET/POST /api/rooms/:code/votes`, `POST /api/rooms/:code/goal`, `GET /api/demo/votes`), `routes/recap.ts` 결산 (`GET /api/rooms/:code/recap`, `/api/demo/recap`). 둘 다 `roomsRoute` 보다 앞, `routes/static.ts` 셸과 `public/js`, `public/css`, `public/fonts` 파일 (빌드 id 경로 `/v/<id>/`), robots.txt, `routes/img.ts` 넥슨 그림 대리, `routes/health.ts` 헬스 체크
 - `votes.ts` 투표 저장소 (방 저장본과 별도 파일, 임시 파일 뒤 rename, 속도 제한, 없어진 방 정리)
 - `store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
 - `collect/` 넥슨 수집. `collect/nexon.ts` 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)
@@ -184,12 +194,12 @@ npm run typecheck
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용
-- 사람 얼굴: `rank.js` 의 `avatar(m)` (캐릭터 그림 주소가 같은 출처나 data: 면 그림, 아니면 직업 첫 글자 원). 색은 `colorOf(m)` 을 `--c` 로
+- 사람 얼굴: `rank.js` 의 `avatar(m)` (`m.image` 가 `/img/char/<해시>` 나 data: 면 그림을 4배로 키워 얼굴 쪽만, 아니면 직업 첫 글자 원). 색은 `colorOf(m)` 을 `--c` 로
 - 빈 상태: `<div class="empty">` 에 이유와 언제 채워지는지 한 줄. 빈 축, 0, `-` 만 있는 칸을 두지 않음. 기록 하루뿐이면 「내일부터」
 - 오늘의 한 줄: 방 머리 `#headline`. 지금은 `rank.js` 가 기본 문장 (추월 > 최근 하루 1등 > 첫날 최고 레벨) 을 넣는다. 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'` 을 두고 채우면 rank.js 는 손대지 않음
 - 그래프: `chart.js drawLines` 는 범례 없이 선 끝에 이름 (넓으면 마지막 값까지). 날짜가 하루뿐이면 출발선과 `startNote`
 - 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
-- 글꼴: Pretendard 가 기기에 있으면 쓰고 없으면 시스템 글꼴. 글꼴 파일 서빙은 서버 정적 경로 (`routes/static.ts`) 가 js, css 만 받아서 아직 없음
+- 글꼴: Pretendard Variable (공식 릴리스 v1.3.9, OFL, `public/fonts/Pretendard-LICENSE.txt`) 을 서버가 `font/woff2` 1년 캐시로 서빙. `tokens.css` 의 `@font-face` 가 기기 글꼴 먼저, 없으면 이 파일. 변수 글꼴은 한국어 부분 집합이 릴리스에 없어 전체본 (2MB, 한 번 받으면 캐시)
 
 ## 새로 붙이는 법
 
@@ -205,7 +215,7 @@ npm run typecheck
 | 묶음 | 새로 만드는 파일 | 한 줄 추가 |
 | --- | --- | --- |
 | WP2 경험치표 총 경험치 | `src/derive/exp.ts`, `derive/exp-table.json`, `derive/common.ts` (+ 시험). 표시 (`sections/rank.js`, `sections/table.js`) 는 WP10 몫: `/derived` 응답의 `exp` 를 쓰면 된다 | 없음 |
-| WP3 캐릭터 상세 5탭 | `public/js/sections/detail.js`, `css/sections/detail.css`, `src/routes/detail.ts`, `src/collect/detail.ts` | `sections/index.js`, `app.ts`, `index.html` link |
+| WP3 캐릭터 상세 탭 | `public/js/sections/detail.js`, `css/sections/detail.css`, `src/routes/detail.ts`, `src/collect/detail.ts` | `sections/index.js`, `app.ts`, `index.html` link |
 | WP4 칭호, 메달, 순위 변동, 라이벌, 오늘의 한 줄 | `src/derive/titles.ts`, `derive/room.ts`, `derive/news.ts` (+ 시험), `src/routes/derived.ts`, `public/js/sections/headline.js`, `badges.js`, `rankmove.js`, `rival.js`, `feed.js` | `sections/index.js`, `app.ts` |
 | WP5 육각형, 시즌 레이스, 우리만의 점수 | `src/derive/hexagon.ts`, `derive/score.ts`, `derive/symbols.ts` (+ 시험), `public/js/sections/hexagon.js`, `race.js`, `score.js` | `sections/index.js` |
 | WP6 장비 소식 | `src/collect/equipment.ts`, `src/derive/equipment-news.ts` (+ 시험), `public/js/sections/equipment.js` | `sections/index.js` |

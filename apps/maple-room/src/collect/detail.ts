@@ -245,7 +245,7 @@ export interface DetailResult {
 
 /** 상세 탭이 하루에 쓰는 넥슨 몫. 보기 링크로 누구나 열 수 있어 일일 기록 (하루 예산 900) 을 굶기지 않게 따로 묶음 */
 export const DETAIL_DAILY_CALLS = 200;
-/** 방 하나가 하루에 상세로 쓰는 몫 (넥슨 탭 10개 다 열면 13회, 멤버 2명 남짓) */
+/** 방 하나가 하루에 상세로 쓰는 몫 (넥슨 탭 10개 다 열면 14회, 멤버 2명 남짓) */
 export const DETAIL_ROOM_DAILY_CALLS = 30;
 
 export interface DetailMember {
