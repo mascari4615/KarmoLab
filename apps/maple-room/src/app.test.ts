@@ -21,17 +21,27 @@ const publicDir = path.join(appRoot, 'public');
 const demoPath = path.join(appRoot, 'fixtures', 'demo-room.json');
 
 let calls: string[] = [];
+/** 닉네임 -> ocid 덮어쓰기 (닉네임 재사용 흉내) */
+let idOverride: Record<string, string> = {};
+/** ocid -> 지금 닉네임 (닉네임 변경 흉내). 없으면 ocid 안의 이름 */
+let nameOf: Record<string, string> = {};
 const fakeNexon: Fetcher = async (url) => {
   const u = new URL(url);
   calls.push(u.pathname + u.search);
   const ok = (body: unknown) => ({ status: 200, json: async () => body });
   const name = u.searchParams.get('character_name');
-  if (u.pathname.endsWith('/id')) return name === '없는닉' ? { status: 400, json: async () => ({}) } : ok({ ocid: `ocid-${name}-0000000000` });
+  if (u.pathname.endsWith('/id')) {
+    if (name && Object.hasOwn(idOverride, name)) return ok({ ocid: idOverride[name] });
+    return name === '없는닉' ? { status: 400, json: async () => ({}) } : ok({ ocid: `ocid-${name}-0000000000` });
+  }
+  const ocid = u.searchParams.get('ocid') ?? '';
   const date = u.searchParams.get('date');
   if (date && date < CREATED) return ok({ character_level: null });
   const day = date ? Number(date.slice(8)) : 18;
+  // 남의 캐릭터는 레벨 10 대라 섞이면 바로 보임
+  const base = ocid.startsWith('ocid-남의') ? 0 : 250;
   if (u.pathname.endsWith('/character/basic'))
-    return ok({ character_name: '티메토', character_class: '메카닉', world_name: '챌린저스', character_guild_name: '', character_level: 250 + day, character_exp_rate: '10.5', character_date_create: `${CREATED}T00:00+09:00` });
+    return ok({ character_name: nameOf[ocid] ?? ocid.split('-')[1], character_class: '메카닉', world_name: '챌린저스', character_guild_name: '', character_level: base + day, character_exp_rate: '10.5', character_date_create: `${CREATED}T00:00+09:00` });
   if (u.pathname.endsWith('/character/stat')) return ok({ final_stat: [{ stat_name: '전투력', stat_value: String(day * 1000) }] });
   return ok({ union_level: null });
 };
@@ -63,12 +73,18 @@ let clock = NOW;
 
 beforeEach(async () => {
   calls = [];
+  idOverride = {};
+  nameOf = {};
   clock = NOW;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-'));
   statePath = path.join(dir, 'state.json');
   store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock);
-  ({ server, base: baseUrl } = await listen(createHandler(store, publicDir, demoPath)));
+  // 시험 서버는 루프백. 방마다 다른 CF-Connecting-IP 로 IP 제한을 피함
+  ({ server, base: baseUrl } = await listen(createHandler(store, publicDir, demoPath, { trustProxy: true })));
 });
+
+let ipSeq = 0;
+const nextIp = () => `10.0.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
 
 afterEach(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -79,8 +95,11 @@ let lastKey = '';
 const post = (p: string, body: unknown, key = lastKey) =>
   fetch(baseUrl + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Edit-Key': key } : {}) }, body: JSON.stringify(body) });
 
+const createReq = (body: unknown, headers: Record<string, string> = {}) =>
+  fetch(baseUrl + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': nextIp(), ...headers }, body: JSON.stringify(body) });
+
 const makeRoom = async (name?: string) => {
-  const room = (await (await post('/api/rooms', name ? { name } : {}, '')).json()) as { code: string; name: string; editKey: string };
+  const room = (await (await createReq(name ? { name } : {})).json()) as { code: string; name: string; editKey: string };
   lastKey = room.editKey;
   return room;
 };
@@ -136,7 +155,7 @@ describe('maple room', () => {
     const keyless = new MapleRoomStore(new NexonMapleClient('', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
     const { server: s, base } = await listen(createHandler(keyless, publicDir, demoPath));
     const created = keyless.createRoom('x');
-    if (created === 'full') throw new Error('unexpected');
+    if (typeof created === 'string') throw new Error('unexpected');
     const res = await fetch(`${base}/api/rooms/${created.room.code}/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Edit-Key': created.editKey }, body: '{}' });
     assert.equal(res.status, 503);
     await new Promise<void>((r) => s.close(() => r()));
@@ -333,8 +352,10 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
   });
 
   it(`방은 ${MAX_ROOMS}개까지`, async () => {
-    for (let i = 0; i < MAX_ROOMS; i += 1) assert.equal((await post('/api/rooms', {}, '')).status, 200);
-    assert.equal((await post('/api/rooms', {}, '')).status, 429);
+    for (let i = 0; i < MAX_ROOMS; i += 1) assert.equal((await createReq({})).status, 200);
+    const over = await createReq({});
+    assert.equal(over.status, 429);
+    assert.equal(((await over.json()) as { error: string }).error, 'rooms_full');
   });
 
   it('검색 제외: 모든 응답에 noindex, 방 목록 없음', async () => {
@@ -349,11 +370,168 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     const tight = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0, 2), path.join(dir, 's.json'), () => NOW);
     const { server: s, base } = await listen(createHandler(tight, publicDir, demoPath));
     const created = tight.createRoom('x');
-    if (created === 'full') throw new Error('unexpected');
+    if (typeof created === 'string') throw new Error('unexpected');
     const headers = { 'Content-Type': 'application/json', 'X-Edit-Key': created.editKey };
     const first = await fetch(`${base}/api/rooms/${created.room.code}/members`, { method: 'POST', headers, body: JSON.stringify({ nickname: '티메토' }) });
     assert.equal(first.status, 503);
     assert.equal(((await first.json()) as { error: string }).error, 'budget');
     await new Promise<void>((r) => s.close(() => r()));
+  });
+});
+
+describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
+  const DAY = 86400e3;
+  const addTimeto = async () => {
+    const room = await makeRoom();
+    assert.equal((await post(`/api/rooms/${room.code}/members`, { nickname: '티메토' })).status, 200);
+    await store.idle(room.code);
+    return room;
+  };
+  const refreshNextDay = async (code: string, days = 1) => {
+    clock = NOW + days * DAY;
+    assert.equal((await post(`/api/rooms/${code}/refresh`, {})).status, 200);
+    await store.idle(code);
+  };
+
+  it('닉네임이 바뀌거나 남이 옛 닉네임을 써도 ocid 로 갱신하고 이름을 따라간다', async () => {
+    const room = await addTimeto();
+    const ocid = 'ocid-티메토-0000000000';
+    nameOf[ocid] = '새이름';
+    idOverride['티메토'] = 'ocid-남의캐릭-0000000000';
+    calls = [];
+    await refreshNextDay(room.code);
+    const member = store.getRoom(room.code)!.members[0];
+    assert.equal(member.name, '새이름');
+    assert.ok(!calls.some((c) => c.startsWith('/maplestory/v1/id')), '갱신은 닉네임 조회 없이 ocid 로');
+    assert.ok(member.series.every((p) => p.lv > 200), '남의 캐릭터 값이 안 섞임');
+  });
+
+  it('옛 저장본 (ocid 없음) 은 이름으로 찾되 앞 12자가 다르면 건너뛰고 경고, 같으면 ocid 저장', async () => {
+    const room = await addTimeto();
+    const member = store.getRoom(room.code)!.members[0];
+    delete member.ocid;
+    const before = member.series.length;
+    idOverride['티메토'] = 'ocid-남의캐릭-0000000000';
+    await refreshNextDay(room.code);
+    assert.equal(member.warning, 'identity');
+    assert.equal(member.ocid, undefined);
+    assert.equal(member.series.length, before);
+    const view = (await (await fetch(`${baseUrl}/api/rooms/${room.code}`)).json()) as { members: Array<{ warning?: string }> };
+    assert.equal(view.members[0].warning, 'identity');
+    delete idOverride['티메토'];
+    await refreshNextDay(room.code, 2);
+    assert.equal(member.warning, undefined);
+    assert.equal(member.ocid, 'ocid-티메토-0000000000');
+  });
+
+  it('API 응답에는 ocid 전체와 못 받은 날짜 목록이 안 나간다', async () => {
+    const room = await addTimeto();
+    const text = await (await fetch(`${baseUrl}/api/rooms/${room.code}`, { headers: { 'X-Edit-Key': room.editKey } })).text();
+    assert.ok(!text.includes('ocid-티메토-0000000000'));
+    assert.ok(!text.includes('"pending"'));
+    assert.ok(!text.includes('"ocid"'));
+  });
+
+  it('방 생성은 IP 당 하루 2개, 다음 날 다시', async () => {
+    const ip = { 'CF-Connecting-IP': '203.0.113.7' };
+    assert.equal((await createReq({}, ip)).status, 200);
+    assert.equal((await createReq({}, ip)).status, 200);
+    const third = await createReq({}, ip);
+    assert.equal(third.status, 429);
+    assert.equal(((await third.json()) as { error: string }).error, 'ip_limit');
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '203.0.113.8' })).status, 200);
+    clock = NOW + DAY;
+    assert.equal((await createReq({}, ip)).status, 200);
+    assert.ok(!fs.readFileSync(statePath, 'utf8').includes('203.0.113.7'), 'IP 는 해시로만 저장');
+  });
+
+  it('CF-Connecting-IP 는 루프백으로 듣는 서버에서만 믿는다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-ip-'));
+    const open = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
+    const { server: s, base } = await listen(createHandler(open, publicDir, demoPath, { trustProxy: false }));
+    const make = (ip: string) => fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: '{}' });
+    assert.equal((await make('198.51.100.1')).status, 200);
+    assert.equal((await make('198.51.100.2')).status, 200);
+    assert.equal((await make('198.51.100.3')).status, 429, '위조한 머리글로 제한을 못 피함');
+    await new Promise<void>((r) => s.close(() => r()));
+  });
+
+  it('운영자 비밀이 설정되면 방 생성에 필요', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-secret-'));
+    const guarded = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
+    const { server: s, base } = await listen(createHandler(guarded, publicDir, demoPath, { createSecret: 'open-sesame', trustProxy: true }));
+    const make = (secret?: string) => fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Create-Secret': secret } : {}) }, body: '{}' });
+    const none = await make();
+    assert.equal(none.status, 403);
+    assert.equal(((await none.json()) as { error: string }).error, 'create_secret');
+    assert.equal((await make('wrong')).status, 403);
+    assert.equal((await make('open-sesame')).status, 200);
+    await new Promise<void>((r) => s.close(() => r()));
+  });
+
+  it('빈 방은 7일, 안 열린 방은 30일 뒤 정리하고 기록 있는 방은 보관 파일로', async () => {
+    const empty = await makeRoom();
+    const kept = await addTimeto();
+    clock = NOW + 8 * DAY;
+    store.sweep();
+    assert.equal(store.getRoom(empty.code), null);
+    assert.ok(store.getRoom(kept.code));
+    clock = NOW + 31 * DAY;
+    store.sweep();
+    assert.equal(store.getRoom(kept.code), null);
+    const archived = fs.readdirSync(path.join(path.dirname(statePath), 'archive'));
+    assert.equal(archived.length, 1);
+    assert.ok(archived[0].startsWith(kept.code));
+  });
+
+  it('방마다 하루 넥슨 몫, 넘으면 남은 날은 다음 날 이어서 받는다', async () => {
+    store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { roomDailyCalls: 7 });
+    await new Promise<void>((r) => server.close(() => r()));
+    ({ server, base: baseUrl } = await listen(createHandler(store, publicDir, demoPath, { trustProxy: true })));
+    const room = await addTimeto();
+    const member = () => store.getRoom(room.code)!.members[0];
+    // ocid 1 + 실시간 3 + 12-17 하루 3 = 7. 12-16, 12-15 는 미룸
+    assert.deepEqual(member().pending, ['2026-12-16', '2026-12-15']);
+    const view = (await (await fetch(`${baseUrl}/api/rooms/${room.code}`)).json()) as { deferred: boolean; quotaLeft: number };
+    assert.equal(view.deferred, true);
+    assert.equal(view.quotaLeft, 0);
+    clock = NOW + 2 * 60_000;
+    const blocked = await post(`/api/rooms/${room.code}/refresh`, {});
+    assert.equal(blocked.status, 429);
+    assert.equal(((await blocked.json()) as { error: string }).error, 'quota');
+    await refreshNextDay(room.code);
+    await refreshNextDay(room.code, 2);
+    assert.equal(member().pending, undefined);
+    for (const d of ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']) assert.ok(member().series.some((p) => p.d === d && !p.live), d);
+  });
+
+  it('하루 호출 수는 파일에 남아 재시작해도 이어진다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-budget-file-'));
+    const budgetPath = path.join(dir, 'nexon-budget.json');
+    const first = new NexonMapleClient('test-key', fakeNexon, 0, 10, budgetPath);
+    await first.ocid('티메토');
+    await first.ocid('농끈배메');
+    assert.equal(first.callsLeft, 8);
+    const restarted = new NexonMapleClient('test-key', fakeNexon, 0, 10, budgetPath);
+    assert.equal(restarted.callsLeft, 8);
+    assert.equal((JSON.parse(fs.readFileSync(budgetPath, 'utf8')) as { day: string }).day, kstDate(Date.now()));
+  });
+
+  it('healthz 는 200 과 버전, 넥슨 호출 없음, noindex', async () => {
+    const res = await fetch(`${baseUrl}/healthz`);
+    assert.equal(res.status, 200);
+    const pkg = JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf8')) as { version: string };
+    assert.deepEqual(await res.json(), { ok: true, version: pkg.version });
+    assert.match(res.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.deepEqual(calls, []);
+  });
+
+  it('종료 (SIGTERM, SIGINT) 때 shutdown 은 진행 중 작업을 기다리고 저장한 뒤 새 작업을 거절', async () => {
+    const room = await makeRoom();
+    assert.equal((await post(`/api/rooms/${room.code}/members`, { nickname: '티메토' })).status, 200);
+    await store.shutdown(5_000);
+    const saved = JSON.parse(fs.readFileSync(statePath, 'utf8')) as { rooms: Record<string, { members: Array<{ series: unknown[] }> }> };
+    assert.equal(saved.rooms[room.code].members[0].series.length, 4);
+    assert.equal(store.refresh(room.code).ok, false);
   });
 });

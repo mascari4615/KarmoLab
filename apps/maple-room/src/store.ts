@@ -1,16 +1,18 @@
 /**
  * 메이플 친구방 저장소. 방 하나에 닉네임 여럿, 멤버마다 하루 한 점.
- * - 과거는 넥슨 날짜별 조회로 거슬러 채움 (캐릭터 생성일이 하한)
+ * - 과거는 넥슨 날짜별 조회로 거슬러 채움 (캐릭터 생성일이 하한). 받을 날짜는 멤버의 pending 목록
  * - 오늘 점은 실시간 값, 갱신마다 덮어씀. 날이 지나면 날짜별 값으로 교체
  * - 같은 방 작업은 하나씩 (busy 잠금). 잠금은 첫 await 전에 걸어 동시 요청 경합 차단
  * - 저장은 JSON 파일 하나, 임시 파일 뒤 rename
  * - 편집 키 = 방 생성 때 한 번만 알려 줌. 저장은 sha256 해시만
  * - 멤버 빼기 = 숨김. 기록은 남김, 갱신 대상에서 제외
+ * - 신원 = ocid 전체 (서버 전용). 갱신은 ocid 로만, 닉네임은 basic 응답을 따라감
+ * - 남용 방지 = 방 생성 IP 당 하루 상한, 빈 방과 오래 안 열린 방 정리, 방마다 하루 넥슨 몫
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { kstDate, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
+import { DEFAULT_DAILY_CALLS, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
@@ -25,12 +27,29 @@ export const REFRESH_COOLDOWN_MS = 60_000;
 /** 방을 열 때 자동 갱신하는 기준 (마지막 갱신 뒤 경과) */
 export const AUTO_REFRESH_AFTER_MS = 6 * 3600e3;
 const DAY_MS = 86400e3;
+/** 방마다 하루 넥슨 몫 = 전역 예산 / 방 상한. 과거 채우기도 여기서 차감, 넘으면 다음 날 */
+export const ROOM_DAILY_CALLS = Math.floor(DEFAULT_DAILY_CALLS / MAX_ROOMS);
+/** 같은 IP 가 하루에 만들 수 있는 방 수 */
+export const ROOM_CREATES_PER_IP_PER_DAY = 2;
+/** 멤버 0명인 방은 이만큼 안 열리면 정리 */
+export const EMPTY_ROOM_TTL_MS = 7 * DAY_MS;
+/** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
+export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
+/** 열람 시각 저장 간격. 열 때마다 전체 파일을 쓰지 않게 */
+const OPENED_SAVE_GAP_MS = 3600e3;
 
 export interface Member extends CharacterMeta {
+  /** ocid 앞 12자. API 의 멤버 지칭 */
   id: string;
+  /** ocid 전체. 서버 전용 (화면과 API 응답에 안 나감). 옛 저장본에는 없음 */
+  ocid?: string;
   series: Point[];
   /** 방에서 뺀 멤버. 기록 보존, 보기 링크에 안 보임 */
   hidden?: boolean;
+  /** 아직 못 받은 날짜 (몫 초과로 미룸). 다음 갱신이 이어서 받음 */
+  pending?: string[];
+  /** identity = 옛 저장본의 닉네임이 다른 캐릭터를 가리킴. 갱신 건너뜀 */
+  warning?: 'identity';
 }
 
 export interface Room {
@@ -40,6 +59,10 @@ export interface Room {
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
   lastAddedAt?: number;
+  /** 마지막 열람 시각 (1시간 단위로 저장). 정리 판정 */
+  openedAt?: number;
+  /** 오늘 (KST) 이 방이 쓴 넥슨 호출 수 */
+  calls?: { day: string; count: number };
   /** 편집 키 sha256 hex */
   editKeyHash: string;
   members: Member[];
@@ -48,16 +71,23 @@ export interface Room {
 interface State {
   version: 1;
   rooms: Record<string, Room>;
+  /** IP 해시 -> 그날 만든 방 수 */
+  creations?: Record<string, { day: string; count: number }>;
+}
+
+export interface StoreOptions {
+  roomDailyCalls?: number;
+  createsPerIpPerDay?: number;
 }
 
 export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy';
-export type RefreshError = 'no_room' | 'busy' | 'cooldown';
+export type RefreshError = 'no_room' | 'busy' | 'cooldown' | 'quota';
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
 
 export const isValidRoomCode = (raw: unknown): raw is string => typeof raw === 'string' && /^[a-z0-9]{10}$/.test(raw);
 export const isValidEditKey = (raw: unknown): raw is string => typeof raw === 'string' && /^[a-f0-9]{32}$/.test(raw);
-/** 멤버 id = ocid 앞 12자. 조회 키로만 쓰고 화면에 안 넣음 */
+/** 멤버 id = ocid 앞 12자 */
 export const isValidMemberId = (raw: unknown): raw is string => typeof raw === 'string' && /^[\p{L}\p{N}_-]{1,32}$/u.test(raw);
 
 /** 메이플 닉네임 = 한글, 영문, 숫자 1~12자. 공백, 기호, 제어 문자 거절 */
@@ -71,6 +101,9 @@ export const cleanRoomName = (raw: unknown): string => {
 
 const hashKey = (key: string): string => crypto.createHash('sha256').update(key).digest('hex');
 
+/** 방 몫이나 전역 예산 초과. 남은 날짜는 pending 에 남기고 멈춤 */
+const isOutOfCalls = (error: unknown): boolean => error instanceof Error && (error.message === 'quota' || error.message === 'budget');
+
 export class MapleRoomStore {
   private state: State;
   /** 방 코드 -> 진행 중 작업. 같은 방 작업 겹침 방지 */
@@ -78,11 +111,17 @@ export class MapleRoomStore {
   private readonly client: NexonMapleClient;
   private readonly statePath: string;
   private readonly now: () => number;
+  private readonly roomDailyCalls: number;
+  private readonly createsPerIpPerDay: number;
+  /** 종료 중. 새 작업 거절 */
+  private closing = false;
 
-  constructor(client: NexonMapleClient, statePath: string, now: () => number = () => Date.now()) {
+  constructor(client: NexonMapleClient, statePath: string, now: () => number = () => Date.now(), options: StoreOptions = {}) {
     this.client = client;
     this.statePath = statePath;
     this.now = now;
+    this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
+    this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.state = this.load();
   }
 
@@ -94,7 +133,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return { version: 1, rooms: parsed.rooms ?? {} };
+      return { version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {} };
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -133,8 +172,50 @@ export class MapleRoomStore {
     while (this.busy.has(code)) await this.busy.get(code);
   }
 
+  /** 종료 신호 때. 새 작업을 막고 진행 중 작업을 상한까지 기다린 뒤 저장 */
+  async shutdown(timeoutMs = 10_000): Promise<void> {
+    this.closing = true;
+    let timer: NodeJS.Timeout | undefined;
+    const waitAll = Promise.all([...this.busy.keys()].map((code) => this.idle(code)));
+    await Promise.race([waitAll, new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
+    clearTimeout(timer);
+    this.save();
+  }
+
   getRoom(code: string): Room | null {
     return Object.hasOwn(this.state.rooms, code) ? this.state.rooms[code] : null;
+  }
+
+  /** 방을 열 때. 정리 판정용 열람 시각 */
+  touch(code: string): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    if (this.now() - (room.openedAt ?? 0) < OPENED_SAVE_GAP_MS) return;
+    room.openedAt = this.now();
+    this.save();
+  }
+
+  /** 오늘 이 방에 남은 넥슨 호출 몫 */
+  quotaLeft(code: string): number {
+    const room = this.getRoom(code);
+    if (!room) return 0;
+    return room.calls?.day === kstDate(this.now()) ? Math.max(0, this.roomDailyCalls - room.calls.count) : this.roomDailyCalls;
+  }
+
+  /** 몫 초과로 못 받은 날짜가 남은 방 */
+  isDeferred(code: string): boolean {
+    return Boolean(this.getRoom(code)?.members.some((m) => !m.hidden && m.pending?.length));
+  }
+
+  private meter(room: Room): CallMeter {
+    return {
+      spend: () => {
+        const today = kstDate(this.now());
+        if (room.calls?.day !== today) room.calls = { day: today, count: 0 };
+        if (room.calls.count >= this.roomDailyCalls) throw new Error('quota');
+        room.calls.count += 1;
+      },
+    };
   }
 
   /** 편집 키 확인. 길이 고정 해시 비교라 timingSafeEqual 가능 */
@@ -146,15 +227,55 @@ export class MapleRoomStore {
     return want.length === got.length && crypto.timingSafeEqual(want, got);
   }
 
-  /** 편집 키는 여기서만 평문으로 나감 */
-  createRoom(name: unknown): { room: Room; editKey: string } | 'full' {
+  /**
+   * 오래된 방 정리. 멤버 0명이고 7일 넘게 안 열린 방, 30일 넘게 안 열린 방.
+   * 기록 있는 방은 지우기 전에 data/archive/<코드>-<날짜>.json 으로. 보관 실패면 안 지움
+   */
+  sweep(): number {
+    const now = this.now();
+    let removed = 0;
+    for (const room of Object.values(this.state.rooms)) {
+      const idle = now - Math.max(room.createdAt, room.openedAt ?? 0, room.lastAddedAt ?? 0);
+      const expired = (room.members.length === 0 && idle > EMPTY_ROOM_TTL_MS) || idle > IDLE_ROOM_TTL_MS;
+      if (!expired || this.busy.has(room.code)) continue;
+      if (room.members.some((m) => m.series.length)) {
+        try {
+          const dir = path.join(path.dirname(this.statePath), 'archive');
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, `${room.code}-${kstDate(now)}.json`), JSON.stringify(room));
+        } catch (error) {
+          console.error('[maple-room] 보관 실패, 방 유지:', room.code, error);
+          continue;
+        }
+      }
+      delete this.state.rooms[room.code];
+      removed += 1;
+    }
+    if (removed) {
+      console.log(`[maple-room] 오래된 방 ${removed}개 정리`);
+      this.save();
+    }
+    return removed;
+  }
+
+  /** 편집 키는 여기서만 평문으로 나감. ip 는 해시로만 저장 (하루 생성 수 세기) */
+  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'busy' {
+    if (this.closing) return 'busy';
+    this.sweep();
+    const today = kstDate(this.now());
+    const creations = (this.state.creations ??= {});
+    // 지난 날 기록은 버림
+    for (const [key, value] of Object.entries(creations)) if (value.day !== today) delete creations[key];
+    const ipKey = ip ? hashKey(ip).slice(0, 16) : '';
+    if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
     if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
     let code = '';
     do code = crypto.randomBytes(8).toString('hex').slice(0, 10);
     while (Object.hasOwn(this.state.rooms, code));
     const editKey = crypto.randomBytes(16).toString('hex');
-    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, editKeyHash: hashKey(editKey), members: [] };
+    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [] };
     this.state.rooms[code] = room;
+    if (ipKey) creations[ipKey] = { day: today, count: (creations[ipKey]?.count ?? 0) + 1 };
     this.save();
     return { room, editKey };
   }
@@ -179,35 +300,52 @@ export class MapleRoomStore {
     };
   }
 
+  /** 거슬러 채울 날짜. 어제부터 과거로 (최근 날짜를 먼저 받음) */
+  private backfillDates(created: string, have: Set<string>): string[] {
+    const from = Math.max(Date.parse(created || '1970-01-01'), this.now() - BACKFILL_DAYS * DAY_MS);
+    const dates: string[] = [];
+    for (let ms = this.now() - DAY_MS; ms >= from - DAY_MS / 2; ms -= DAY_MS) {
+      const date = kstDate(ms);
+      if (date < created || have.has(date)) continue;
+      dates.push(date);
+    }
+    return dates;
+  }
+
   /** 닉네임을 방에 넣음. 숨긴 멤버면 다시 보이게. 실시간 한 점은 바로, 과거 채우기는 뒤에서 */
   async addMember(code: string, nickname: string): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
     if (room.members.filter((m) => !m.hidden).length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
-    if (this.busy.has(code)) return { ok: false, error: 'busy' };
+    if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
     const guard = this.lock(code);
     let handedOff = false;
     try {
-      const ocid = await this.client.ocid(nickname.trim());
+      const meter = this.meter(room);
+      const ocid = await this.client.ocid(nickname.trim(), meter);
       if (!ocid) return { ok: false, error: 'not_found' };
       const id = ocid.slice(0, 12);
       const existing = room.members.find((m) => m.id === id);
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
       if (existing) {
-        // 숨긴 멤버 복귀. 빈 기간은 다음 갱신이 채움
+        // 숨긴 멤버 복귀. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
+        existing.ocid = ocid;
+        delete existing.warning;
         delete existing.hidden;
         this.save();
         return { ok: true, member: existing };
       }
       if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
-      const live = await this.client.point(ocid);
+      const live = await this.client.point(ocid, undefined, meter);
       if (!live) return { ok: false, error: 'not_found' };
       live.point.d = kstDate(this.now());
-      const member: Member = { id, ...live.meta, series: [live.point] };
+      const member: Member = { id, ocid, ...live.meta, series: [live.point] };
+      const pending = this.backfillDates(member.created, new Set([live.point.d]));
+      if (pending.length) member.pending = pending;
       room.lastAddedAt = this.now();
       room.members.push(member);
       this.save();
-      guard.hold(this.backfill(member, ocid));
+      guard.hold(this.fillPending(room, member).then(() => this.save()));
       handedOff = true;
       return { ok: true, member };
     } finally {
@@ -228,21 +366,37 @@ export class MapleRoomStore {
     return 'ok';
   }
 
-  private async backfill(member: Member, ocid: string): Promise<void> {
-    try {
-      const from = Math.max(Date.parse(member.created || '1970-01-01'), this.now() - BACKFILL_DAYS * DAY_MS);
-      const have = new Set(member.series.map((p) => p.d));
-      for (let ms = this.now() - DAY_MS; ms >= from - DAY_MS / 2; ms -= DAY_MS) {
-        const date = kstDate(ms);
-        if (date < member.created || have.has(date)) continue;
-        const got = await this.client.point(ocid, date);
-        if (got) member.series.push(got.point);
+  private static upsert(member: Member, point: Point): void {
+    const at = member.series.findIndex((p) => p.d === point.d);
+    if (at >= 0) member.series[at] = point;
+    else member.series.push(point);
+  }
+
+  /**
+   * pending 날짜를 차례로 받음. 몫이나 예산이 다하면 남은 날짜를 두고 false.
+   * 다른 오류도 남은 날짜를 두고 멈춤 (다음 갱신이 이어서)
+   */
+  private async fillPending(room: Room, member: Member): Promise<boolean> {
+    const dates = member.pending ?? [];
+    const meter = this.meter(room);
+    let done = 0;
+    let more = true;
+    for (const date of dates) {
+      try {
+        const got = await this.client.point(member.ocid!, date, meter);
+        if (got) MapleRoomStore.upsert(member, got.point);
+        done += 1;
+      } catch (error) {
+        if (!isOutOfCalls(error)) console.error('[maple-room] 과거 채우기 실패:', error);
+        more = false;
+        break;
       }
-      member.series.sort((a, b) => a.d.localeCompare(b.d));
-    } catch (error) {
-      console.error('[maple-room] 과거 채우기 실패:', error);
     }
-    this.save();
+    const left = dates.slice(done);
+    if (left.length) member.pending = left;
+    else delete member.pending;
+    member.series.sort((a, b) => a.d.localeCompare(b.d));
+    return more;
   }
 
   /** 갱신 간격 안이면 남은 ms, 아니면 0 */
@@ -252,13 +406,14 @@ export class MapleRoomStore {
     return Math.max(0, room.refreshedAt + REFRESH_COOLDOWN_MS - this.now());
   }
 
-  /** 멤버 전원 기록 이어 채우기. 마지막 확정일 다음 날부터 어제까지 + 오늘 실시간 */
+  /** 멤버 전원 기록 이어 채우기. 마지막 확정일 다음 날부터 어제까지 + 못 받은 날 + 오늘 실시간 */
   refresh(code: string): { ok: true } | { ok: false; error: RefreshError; retryMs?: number } {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
-    if (this.busy.has(code)) return { ok: false, error: 'busy' };
+    if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
     const left = this.cooldownLeft(code);
     if (left > 0) return { ok: false, error: 'cooldown', retryMs: left };
+    if (this.quotaLeft(code) === 0) return { ok: false, error: 'quota' };
     room.refreshedAt = this.now();
     this.lock(code).hold(this.refreshAll(room));
     return { ok: true };
@@ -266,8 +421,8 @@ export class MapleRoomStore {
 
   /**
    * 방을 열 때 부름. 마지막 갱신이 6시간 넘었으면 자동 갱신 시작.
-   * - 보기 링크로도 일어남. 간격 6시간이 방별 상한 역할
-   * - 멤버 없는 방, 키 없음, 작업 중이면 건너뜀
+   * - 보기 링크로도 일어남. 간격 6시간과 방별 하루 몫이 상한 역할
+   * - 멤버 없는 방, 키 없음, 작업 중, 오늘 몫 소진이면 건너뜀
    */
   autoRefreshIfStale(code: string): boolean {
     const room = this.getRoom(code);
@@ -277,34 +432,55 @@ export class MapleRoomStore {
     return this.refresh(code).ok;
   }
 
+  /**
+   * 갱신에 쓸 ocid. 저장된 ocid 가 있으면 그대로 (닉네임 조회 없음).
+   * 옛 저장본은 닉네임으로 찾되, 돌아온 ocid 앞 12자가 멤버 id 와 다르면 남의 캐릭터라 건너뛰고 경고
+   */
+  private async resolveOcid(member: Member, meter: CallMeter): Promise<string | null> {
+    if (member.ocid) return member.ocid;
+    const found = await this.client.ocid(member.name, meter);
+    if (!found) return null;
+    if (found.slice(0, 12) !== member.id) {
+      member.warning = 'identity';
+      return null;
+    }
+    member.ocid = found;
+    delete member.warning;
+    return found;
+  }
+
   private async refreshAll(room: Room): Promise<void> {
+    const meter = this.meter(room);
     for (const member of room.members) {
       if (member.hidden) continue;
       try {
-        const ocid = await this.client.ocid(member.name);
+        const ocid = await this.resolveOcid(member, meter);
         if (!ocid) continue;
         const today = kstDate(this.now());
         // 실시간으로만 받은 지난 날은 확정값으로 다시 받음
         const last = member.series.filter((p) => p.d < today && !p.live).slice(-1)[0]?.d;
         const floor = this.now() - BACKFILL_DAYS * DAY_MS;
         const start = last ? Date.parse(last) + DAY_MS : floor;
-        const byDate = new Map(member.series.map((p) => [p.d, p]));
+        const fresh: string[] = [];
         for (let ms = Math.max(start, floor); kstDate(ms) < today; ms += DAY_MS) {
           const date = kstDate(ms);
-          if (date < member.created) continue;
-          const got = await this.client.point(ocid, date);
-          if (got) byDate.set(date, got.point);
+          if (date >= member.created) fresh.push(date);
         }
-        const live = await this.client.point(ocid);
+        // 최근 날짜 먼저, 이전에 못 받은 날은 뒤에
+        const pending = [...new Set([...fresh.reverse(), ...(member.pending ?? [])])];
+        if (pending.length) member.pending = pending;
+        if (!(await this.fillPending(room, member))) break;
+        const live = await this.client.point(ocid, undefined, meter);
         if (live) {
           live.point.d = today;
-          byDate.set(today, live.point);
+          MapleRoomStore.upsert(member, live.point);
+          member.series.sort((a, b) => a.d.localeCompare(b.d));
           member.cls = live.meta.cls || member.cls;
           member.guild = live.meta.guild;
           member.name = live.meta.name || member.name;
         }
-        member.series = [...byDate.values()].sort((a, b) => a.d.localeCompare(b.d));
       } catch (error) {
+        if (isOutOfCalls(error)) break;
         console.error('[maple-room] 갱신 실패:', member.name, error);
       }
     }

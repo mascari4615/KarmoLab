@@ -9,9 +9,30 @@
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김
  * - POST /api/rooms/:code/refresh                                   -> 방 (편집 키)
  */
+import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isValidMemberId, isValidNickname, isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
-import { readJson, send, type Route } from '../http.ts';
+import { isValidMemberId, isValidNickname, isValidRoomCode, type MapleRoomStore, type Member, type Room } from '../store.ts';
+import { clientIp, readJson, send, type Route } from '../http.ts';
+
+export interface RoomsOptions {
+  /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
+  createSecret?: string;
+  /** 루프백으로만 듣는 서버. CF-Connecting-IP 신뢰 */
+  trustProxy?: boolean;
+}
+
+/** 화면에 내보내는 멤버 필드만. ocid 전체, 못 받은 날짜 목록은 서버 전용 */
+const publicMember = (m: Member) => ({
+  id: m.id,
+  name: m.name,
+  cls: m.cls,
+  world: m.world,
+  guild: m.guild,
+  created: m.created,
+  series: m.series,
+  ...(m.hidden ? { hidden: true } : {}),
+  ...(m.warning ? { warning: m.warning } : {}),
+});
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감 */
 function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
@@ -21,21 +42,40 @@ function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
     canEdit,
-    members: canEdit ? room.members : room.members.filter((m) => !m.hidden),
+    /** 오늘 방 몫이 다해 못 받은 날짜가 남음. 다음 날 이어서 */
+    deferred: store.isDeferred(room.code),
+    quotaLeft: store.quotaLeft(room.code),
+    members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map(publicMember),
   };
 }
 
-const upstreamError = (error: unknown) => (error instanceof Error && error.message === 'budget' ? { status: 503, error: 'budget' } : { status: 502, error: 'upstream' });
+const upstreamError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'budget') return { status: 503, error: 'budget' };
+  if (message === 'quota') return { status: 429, error: 'quota' };
+  return { status: 502, error: 'upstream' };
+};
 
-export function roomsRoute(store: MapleRoomStore): Route {
+/** 길이 고정 해시끼리 비교 */
+const sameSecret = (want: string, got: unknown): boolean => {
+  if (typeof got !== 'string' || !got) return false;
+  const a = crypto.createHash('sha256').update(want).digest();
+  const b = crypto.createHash('sha256').update(got).digest();
+  return crypto.timingSafeEqual(a, b);
+};
+
+export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): Route {
   async function api(req: IncomingMessage, res: ServerResponse, parts: string[]): Promise<void> {
     const method = req.method ?? 'GET';
     // /api/rooms
     if (parts.length === 1) {
       if (method !== 'POST') return send(res, 405, { error: 'method' });
       const body = await readJson(req);
-      const created = store.createRoom(body.name);
+      if (options.createSecret && !sameSecret(options.createSecret, req.headers['x-create-secret'])) return send(res, 403, { error: 'create_secret' });
+      const created = store.createRoom(body.name, clientIp(req, Boolean(options.trustProxy)));
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
+      if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
+      if (created === 'busy') return send(res, 503, { error: 'busy' });
       return send(res, 200, { ...view(created.room, store, true), editKey: created.editKey });
     }
     const code = parts[1];
@@ -45,6 +85,7 @@ export function roomsRoute(store: MapleRoomStore): Route {
     if (parts.length === 2) {
       if (method !== 'GET') return send(res, 405, { error: 'method' });
       if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
+      store.touch(code);
       store.autoRefreshIfStale(code);
       return send(res, 200, view(store.getRoom(code)!, store, canEdit));
     }
@@ -74,7 +115,7 @@ export function roomsRoute(store: MapleRoomStore): Route {
     if (parts.length === 3 && parts[2] === 'refresh') {
       if (!store.hasKey) return send(res, 503, { error: 'no_key' });
       const result = store.refresh(code);
-      if (!result.ok) return send(res, 409, { error: result.error, retryMs: result.retryMs ?? 0 });
+      if (!result.ok) return send(res, result.error === 'quota' ? 429 : 409, { error: result.error, retryMs: result.retryMs ?? 0 });
       return send(res, 200, view(store.getRoom(code)!, store, true));
     }
     return send(res, 404, { error: 'not_found' });

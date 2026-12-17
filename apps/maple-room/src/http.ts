@@ -49,5 +49,18 @@ export async function readJson(req: IncomingMessage): Promise<Record<string, unk
   }
 }
 
+/** 루프백 주소. 이 주소로만 들을 때 앞단 (cloudflared) 이 붙인 머리글을 믿음 */
+export const isLoopbackHost = (host: string): boolean => host === '127.0.0.1' || host === '::1' || host === 'localhost';
+
+/**
+ * 요청한 사람 IP. trustProxy (루프백으로만 듣는 서버) 일 때만 CF-Connecting-IP.
+ * 0.0.0.0 으로 열면 머리글을 아무나 위조할 수 있어 소켓 주소만 씀
+ */
+export function clientIp(req: IncomingMessage, trustProxy: boolean): string {
+  const header = req.headers['cf-connecting-ip'];
+  if (trustProxy && typeof header === 'string' && header.length <= 64 && /^[0-9a-fA-F.:]+$/.test(header)) return header;
+  return req.socket.remoteAddress ?? '';
+}
+
 /** 라우트 하나 = 요청을 맡으면 true. 안 맡으면 false 로 다음 라우트에 넘김 */
 export type Route = (req: IncomingMessage, res: ServerResponse, url: URL, parts: string[]) => Promise<boolean> | boolean;

@@ -6,17 +6,21 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { MapleRoomStore } from './store.ts';
 import { BadBody, send, type Route } from './http.ts';
-import { roomsRoute } from './routes/rooms.ts';
+import { roomsRoute, type RoomsOptions } from './routes/rooms.ts';
 import { demoRoute } from './routes/demo.ts';
 import { staticRoute } from './routes/static.ts';
+import { healthRoute } from './routes/health.ts';
 
 /** 기본 포트. 4620 은 런처 컴패니언 서버 몫이라 피함 */
 export const DEFAULT_PORT = 4630;
 
-export function createHandler(store: MapleRoomStore, publicDir: string, demoPath: string) {
+export type HandlerOptions = RoomsOptions;
+
+export function createHandler(store: MapleRoomStore, publicDir: string, demoPath: string, options: HandlerOptions = {}) {
   // 새 라우트 = routes/<이름>.ts 하나 + 이 목록 한 줄
   const routes: Route[] = [
-    roomsRoute(store),
+    healthRoute(),
+    roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir),
   ];
