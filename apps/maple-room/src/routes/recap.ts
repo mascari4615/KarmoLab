@@ -4,12 +4,11 @@
  * - GET /api/demo/recap?kind=...                          모의 방
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
-import fs from 'node:fs';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { jsonSafe, SEASON_START } from '../derive/bundle.ts';
 import { recap, RECAP_KINDS, type RecapKind } from '../derive/recap.ts';
-import { DEMO_SEASON_START } from './derived.ts';
+import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 
 export function recapRoute(store: MapleRoomStore, demoPath: string): Route {
@@ -26,12 +25,13 @@ export function recapRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 400, { error: 'bad_request' });
       return true;
     }
-    const room = demo ? (JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room) : isValidRoomCode(parts[2]) ? store.getRoom(parts[2]) : null;
+    const src = demo ? demoSource(demoPath, url.searchParams.get('v')) : null;
+    const room = src ? src.room : isValidRoomCode(parts[2]) ? store.getRoom(parts[2]) : null;
     if (!room) {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    const seasonStart = demo ? DEMO_SEASON_START : SEASON_START;
+    const seasonStart = src ? src.seasonStart : SEASON_START;
     send(res, 200, jsonSafe({ name: room.name, ...recap(derivedRoomOf(room, seasonStart), kind, seasonStart) }));
     return true;
   };

@@ -1,5 +1,5 @@
 {
- "_note": "모의 방 상세 탭 원본. 넥슨 응답 구조 (필드 이름) 를 따르고 화면이 쓰는 필드만 남김. 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮어씀. 그림 칸 (icon) 은 없음 (모의 방은 넥슨 그림도 안 받음)",
+ "_note": "모의 방 상세 탭 원본. 넥슨 응답 구조 (필드 이름) 를 따르고 화면이 쓰는 필드만 남김. 직업 칸 (_classes) 과 멤버 레벨, 기록으로 멤버마다 고쳐 씀 (src/routes/demo-detail.ts): 주스탯, 공격력과 마력, 헥사 (Lv.260 부터), 심볼 (레벨에 맞는 지역, 성장치는 필요치 안), 아케인포스, 스타포스, 링크. 장비 탭은 demo-equipment.json 의 같은 날 스냅샷. 그림 칸 (icon) 은 없음",
  "character/item-equipment": {
   "date": null,
   "character_class": "모의",
@@ -810,32 +810,32 @@
   ],
   "union_block": [
    {
-    "block_type": "전사",
+    "block_type": "마법사",
     "block_class": "비숍",
     "block_level": "260"
    },
    {
-    "block_type": "전사",
+    "block_type": "해적",
     "block_class": "메카닉",
     "block_level": "250"
    },
    {
-    "block_type": "전사",
+    "block_type": "궁수",
     "block_class": "보우마스터",
     "block_level": "245"
    },
    {
-    "block_type": "전사",
+    "block_type": "마법사",
     "block_class": "아크메이지(불,독)",
     "block_level": "240"
    },
    {
-    "block_type": "전사",
+    "block_type": "도적",
     "block_class": "나이트로드",
     "block_level": "235"
    },
    {
-    "block_type": "전사",
+    "block_type": "마법사",
     "block_class": "배틀메이지",
     "block_level": "230"
    },
@@ -850,12 +850,12 @@
     "block_level": "210"
    },
    {
-    "block_type": "전사",
+    "block_type": "궁수",
     "block_class": "신궁",
     "block_level": "200"
    },
    {
-    "block_type": "전사",
+    "block_type": "도적",
     "block_class": "섀도어",
     "block_level": "200"
    },
@@ -1097,8 +1097,8 @@
  },
  "character/pet-equipment": {
   "date": null,
-  "pet_1_name": "모의 펫 하나",
-  "pet_1_nickname": "하나",
+  "pet_1_name": "루나 쁘띠 (모의)",
+  "pet_1_nickname": "콩이",
   "pet_1_pet_type": "루나 쁘띠",
   "pet_1_date_expire": "2027-03-01T00:00+09:00",
   "pet_1_skill": [
@@ -1123,8 +1123,8 @@
    "skill_1": "모의 버프 1",
    "skill_2": "모의 버프 2"
   },
-  "pet_2_name": "모의 펫 둘",
-  "pet_2_nickname": "둘",
+  "pet_2_name": "루나 쁘띠 (모의)",
+  "pet_2_nickname": "팥이",
   "pet_2_pet_type": "루나 쁘띠",
   "pet_2_date_expire": "2027-03-01T00:00+09:00",
   "pet_2_skill": [
@@ -1213,5 +1213,80 @@
  "character/popularity": {
   "date": null,
   "popularity": 37
+ },
+ "_classes": {
+  "비숍": {
+   "main": "INT",
+   "sub": "LUK",
+   "magic": true,
+   "origin": "홀리 어드밴트",
+   "mastery": [
+    "엔젤레이 VI"
+   ],
+   "vcores": [
+    "엔젤 오브 리브라",
+    "피스메이커",
+    "디바인 퍼니시먼트"
+   ],
+   "link": "임피리컬 널리지",
+   "gender": "남"
+  },
+  "아델": {
+   "main": "STR",
+   "sub": "DEX",
+   "magic": false,
+   "origin": "마에스트로",
+   "mastery": [
+    "디바이드 VI"
+   ],
+   "vcores": [],
+   "link": "노블레스",
+   "gender": "여"
+  },
+  "나이트로드": {
+   "main": "LUK",
+   "sub": "DEX",
+   "magic": false,
+   "origin": "라이프 앤 데스",
+   "mastery": [
+    "쿼드러플 스로우 VI"
+   ],
+   "vcores": [
+    "스로우 블래스팅",
+    "풍마수리검"
+   ],
+   "link": "시프 커닝",
+   "gender": "남"
+  },
+  "카인": {
+   "main": "DEX",
+   "sub": "STR",
+   "magic": false,
+   "origin": null,
+   "mastery": [],
+   "vcores": [],
+   "link": "프라이어 프리퍼레이션",
+   "gender": "남"
+  },
+  "라라": {
+   "main": "INT",
+   "sub": "LUK",
+   "magic": true,
+   "origin": null,
+   "mastery": [],
+   "vcores": [],
+   "link": "자연의 벗",
+   "gender": "여"
+  },
+  "메르세데스": {
+   "main": "DEX",
+   "sub": "STR",
+   "magic": false,
+   "origin": null,
+   "mastery": [],
+   "vcores": [],
+   "link": "엘프의 축복",
+   "gender": "여"
+  }
  }
 }

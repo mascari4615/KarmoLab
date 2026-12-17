@@ -1,37 +1,132 @@
 /**
- * 모의 방. GET /api/demo -> fixtures/demo-room.json 그대로.
+ * 모의 방. GET /api/demo -> fixtures/demo-room.json (캐릭터 6명 x 60일 원본 한 벌).
  * - 넥슨 호출 없음, 저장소와 분리, 추가와 갱신 없음
- * - 화면 확인용. 실제 캐릭터는 기록이 짧아 그래프 판정 불가
- * - ?v=day1 은 멤버마다 마지막 점 하나 (실제 방 첫날), ?v=empty 는 멤버 없음. 화면 주소 #demo-day1, #demo-empty
+ * - 변형 ?v=day1 (마지막 하루, 실제 방 첫날), ?v=day2 (마지막 이틀. 오늘시작은 여전히 한 점), ?v=empty (멤버 없음).
+ *   화면 주소 #demo-day1, #demo-day2, #demo-empty
+ * - 모든 모의 경로 (방, derived, records, votes, recap, 캐릭터 상세) 가 demoSource 하나로 같은 원본을 같은 날짜 창으로 자름.
+ *   장비 스냅샷 (demo-equipment.json), 투표 (demo-votes.json) 도 그 창 안의 것만 씀. 그래서 첫날 변형 어디에도 2일 이상 기간이 없음
+ * - 시즌 시작일 = 잘린 기록의 첫 날 (전체 10/19, 첫날 12/17, 둘째 날 12/16). 실제 방이 시즌 첫날 만들어진 것과 같은 모양
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
-import { attachDemoEquipment } from '../collect/equipment.ts';
+import { equipmentView, replaySnapshots } from '../collect/equipment.ts';
+import { attachDemoAccount } from '../collect/weekly.ts';
+import type { StoredSnap } from '../derive/equipment-news.ts';
+import { weekStart } from '../derive/common.ts';
+import type { Ballot } from '../derive/vote.ts';
 
-/** 모의 방 변형. 화면의 빈 상태와 기록 하루뿐 상태 확인용 */
+export const DEMO_VARIANTS = ['', 'day1', 'day2', 'empty'] as const;
+export type DemoVariant = (typeof DEMO_VARIANTS)[number];
+export const demoVariantOf = (raw: string | null | undefined): DemoVariant => ((DEMO_VARIANTS as readonly string[]).includes(raw ?? '') ? (raw as DemoVariant) : '');
+
+/** 빈 방 변형의 시즌 시작일 (실제 시즌과 같음) */
+const EMPTY_SEASON_START = '2026-12-17';
+const VARIANT_DAYS: Record<DemoVariant, number> = { '': 0, day1: 1, day2: 2, empty: 0 };
+const VARIANT_SUFFIX: Record<DemoVariant, string> = { '': '', day1: ' 첫날', day2: ' 둘째 날', empty: ' 빈 방' };
+
+/** 모의 방 변형. 멤버마다 마지막 n 점만 남김 (시험과 화면 확인용) */
 export function demoVariant(room: Room, v: string): Room {
-  if (v === 'day1') return { ...room, name: room.name + ' (첫날)', members: room.members.map((m) => ({ ...m, series: m.series.slice(-1) })) };
-  if (v === 'empty') return { ...room, name: room.name + ' (빈 방)', members: [] };
-  return room;
+  const variant = demoVariantOf(v);
+  // 원본 이름의 「(60일)」 은 변형에서 거짓이라 뗌
+  const base = variant ? room.name.replace(/\s*\(\d+일\)\s*$/, '') : room.name;
+  if (variant === 'empty') return { ...room, name: base + VARIANT_SUFFIX.empty, members: [] };
+  const n = VARIANT_DAYS[variant];
+  if (!n) return room;
+  return { ...room, name: base + VARIANT_SUFFIX[variant], members: room.members.map((m) => ({ ...m, series: m.series.slice(-n) })) };
+}
+
+export interface DemoSource {
+  variant: DemoVariant;
+  room: Room;
+  /** 잘린 기록의 첫 날 (전체 모의 방이면 원본 첫 날) */
+  from: string;
+  seasonStart: string;
+  /** 창 안 투표 (주 시작이 from 의 주 이상) */
+  votes: { weeks: Record<string, Ballot[]>; goalTarget: number | null };
+}
+
+const textCache = new Map<string, { mtimeMs: number; text: string }>();
+function readCached(file: string): string | null {
+  try {
+    const mtimeMs = fs.statSync(file).mtimeMs;
+    const hit = textCache.get(file);
+    if (hit && hit.mtimeMs === mtimeMs) return hit.text;
+    const text = fs.readFileSync(file, 'utf8');
+    textCache.set(file, { mtimeMs, text });
+    return text;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 창 안 장비 스냅샷. 창 첫 날에 스냅샷이 없으면 그 전 마지막 것을 창 첫 날 것으로 씀
+ * (실제 방은 첫 갱신 때 장비를 받으니 첫날에도 한 장은 있음). 첫날 변형은 한 장뿐이라 소식이 없음
+ */
+export function windowSnaps(list: StoredSnap[], from: string, to = '9999-12-31'): StoredSnap[] {
+  const sorted = [...list].sort((a, b) => a.d.localeCompare(b.d));
+  const inside = sorted.filter((s) => s.d >= from && s.d <= to);
+  const before = sorted.filter((s) => s.d < from).at(-1);
+  return before && (!inside.length || inside[0].d > from) ? [{ ...before, d: from }, ...inside] : inside;
+}
+
+/** 장비 스냅샷을 창 안 것만 쌓아 멤버에 붙임 */
+function attachEquipment(room: Room, file: string, from: string): void {
+  const text = readCached(file);
+  if (!text) return;
+  let snaps: Record<string, StoredSnap[]>;
+  try {
+    snaps = JSON.parse(text);
+  } catch {
+    return;
+  }
+  for (const m of room.members) {
+    const list = windowSnaps(snaps[m.id] ?? [], from);
+    if (list.length) m.equipment = equipmentView(replaySnapshots(m.name, list)) as Room['members'][number]['equipment'];
+  }
+}
+
+/** 멤버 하나의 창 안 마지막 장비 스냅샷 (캐릭터 상세 장비 탭이 방 장비 비교와 같은 원본을 쓰게) */
+export function demoEquipSnap(demoPath: string, memberId: string, from: string, to: string): StoredSnap | null {
+  const text = readCached(path.join(path.dirname(demoPath), 'demo-equipment.json'));
+  if (!text) return null;
+  try {
+    return windowSnaps((JSON.parse(text) as Record<string, StoredSnap[]>)[memberId] ?? [], from, to).at(-1) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** 모의 경로 공용 원본. 요청마다 새 객체 (장비 붙이기가 멤버를 고침) */
+export function demoSource(demoPath: string, v: string | null | undefined): DemoSource {
+  const variant = demoVariantOf(v);
+  const text = readCached(demoPath);
+  if (!text) throw new Error('demo fixture missing');
+  const room = demoVariant(JSON.parse(text) as Room, variant);
+  const dates = room.members.flatMap((m) => m.series.map((p) => p.d)).sort();
+  const from = dates[0] ?? EMPTY_SEASON_START;
+  const dir = path.dirname(demoPath);
+  attachEquipment(room, path.join(dir, 'demo-equipment.json'), from);
+  // 계정 필드 (해방, 전직, 길드, 월드) 와 주간 기록. 남은 점 범위 안만 붙음
+  attachDemoAccount(room.members, path.join(dir, 'demo-account.json'));
+  const votesText = readCached(path.join(dir, 'demo-votes.json'));
+  const raw = votesText ? (JSON.parse(votesText) as { weeks?: Record<string, Ballot[]>; goalTarget?: number | null }) : {};
+  const firstWeek = weekStart(from);
+  const weeks = Object.fromEntries(Object.entries(raw.weeks ?? {}).filter(([w]) => w >= firstWeek));
+  return { variant, room, from, seasonStart: dates.length ? from : EMPTY_SEASON_START, votes: { weeks, goalTarget: raw.goalTarget ?? null } };
 }
 
 export function demoRoute(demoPath: string): Route {
-  // 고정 파일이라 처음 한 번만 읽음 (공개 경로 반복 요청 대비)
-  let cached: string | null = null;
   return (req, res, url) => {
     if (url.pathname !== '/api/demo') return false;
     if (req.method !== 'GET') {
       send(res, 405, { error: 'method' });
       return true;
     }
-    // 고정 파일. 저장소 상태와 안 섞이게 demo 표식, 편집 불가. 글자만 캐시하고 요청마다 새 객체 (장비 붙이기가 멤버를 고침)
-    cached ??= fs.readFileSync(demoPath, 'utf8');
-    const room = demoVariant(JSON.parse(cached) as Room, url.searchParams.get('v') ?? '');
-    // 장비 모의 스냅샷 (같은 폴더 demo-equipment.json, 있으면). 수집과 같은 쌓기 함수로 기록을 만듦
-    const equipPath = path.join(path.dirname(demoPath), 'demo-equipment.json');
-    attachDemoEquipment(room.members, equipPath);
+    // 고정 파일. 저장소 상태와 안 섞이게 demo 표식, 편집 불가
+    const { room } = demoSource(demoPath, url.searchParams.get('v'));
     send(res, 200, { ...room, busy: false, canEdit: false, demo: true });
     return true;
   };

@@ -2,17 +2,19 @@
  * 캐릭터 상세 탭 API. 탭 = equip, stat, skill, hexa, vmatrix, symbol, union, pet, cash, pop (넥슨), history (저장 기록, 넥슨 안 부름).
  * - 응답의 icon 칸은 같은 출처 그림 대리 경로 (/img/item/<해시>) 로 바꿔 보냄 (CSP img-src 'self')
  * - GET /api/rooms/:code/members/:id/detail/:tab  보기 링크로도 열람 가능 (방 정책: 보기 = 조회). 숨긴 멤버는 편집 키가 있어야
- * - GET /api/demo/members/:id/detail/:tab          모의 방. fixtures/demo-detail.json, 넥슨 안 부름
+ * - GET /api/demo/members/:id/detail/:tab          모의 방. fixtures/demo-detail.json 을 직업, 레벨에 맞게 고침 (routes/demo-detail.ts), 넥슨 안 부름. ?v= 변형
  * - 넥슨 탭은 열 때만, 1시간 저장 (collect/detail.ts)
  * - app.ts 목록에서 roomsRoute 보다 앞 (roomsRoute 가 /api/rooms/* 의 GET 을 405 로 받기 때문)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Point } from '../collect/nexon.ts';
-import { DetailCollector, isNexonTab, NORMALIZE, type NexonTab } from '../collect/detail.ts';
+import { DetailCollector, isNexonTab } from '../collect/detail.ts';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { proxyIcons } from './img.ts';
+import { demoEquipSnap, demoSource } from './demo.ts';
+import { demoDetailTab } from './demo-detail.ts';
 
 export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'history'] as const;
 const DAY_MS = 86400e3;
@@ -70,23 +72,10 @@ export function historyView(member: Member) {
 
 const memberHead = (m: Member) => ({ id: publicId(m), name: m.name, cls: m.cls, world: m.world, guild: m.guild, created: m.created });
 
-/** 모의 방 상세. 원본 하나를 멤버마다 이름, 전투력, 유니온만 바꿔 씀 */
-function demoTab(demoDetailPath: string, member: Member, tab: NexonTab): unknown {
-  const raw = JSON.parse(fs.readFileSync(demoDetailPath, 'utf8')) as Record<string, Record<string, unknown> | null>;
-  const data = NORMALIZE[tab](raw) as Record<string, unknown> | null;
-  const last = member.series[member.series.length - 1];
-  if (data && tab === 'stat') {
-    data.power = last?.power ?? null;
-    data.stats = (data.stats as Array<{ name: string; value: string | null }>).map((s) => (s.name === '전투력' ? { ...s, value: last?.power == null ? null : String(last.power) } : s));
-  }
-  if (data && tab === 'union') data.level = last?.union ?? null;
-  return data;
-}
-
 /** 모의 상세 원본 = 모의 방 파일 옆 demo-detail.json */
 export function detailRoute(store: MapleRoomStore, collector: DetailCollector, demoPath: string): Route {
   const demoDetailPath = path.join(path.dirname(demoPath), 'demo-detail.json');
-  return async (req, res, _url, parts) => {
+  return async (req, res, url, parts) => {
     const isDemo = parts[0] === 'api' && parts[1] === 'demo' && parts[2] === 'members' && parts[4] === 'detail' && parts.length === 6;
     const isRoom = parts[0] === 'api' && parts[1] === 'rooms' && parts[3] === 'members' && parts[5] === 'detail' && parts.length === 7;
     if (!isDemo && !isRoom) return false;
@@ -101,7 +90,9 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
     }
     let room: Room | null;
     let canEdit = false;
-    if (isDemo) room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+    // 모의 방은 변형 (?v=) 까지 다른 모의 경로와 같은 원본 (routes/demo.ts demoSource)
+    const src = isDemo ? demoSource(demoPath, url.searchParams.get('v')) : null;
+    if (src) room = src.room;
     else {
       if (!isValidRoomCode(parts[2])) {
         send(res, 404, { error: 'no_room' });
@@ -128,7 +119,9 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
     }
     if (!isNexonTab(tab)) return false;
     if (isDemo) {
-      send(res, 200, { member: head, tab, fetchedAt: room.refreshedAt, cached: true, demo: true, data: proxyIcons(demoTab(demoDetailPath, member, tab)) });
+      const snap = demoEquipSnap(demoPath, member.id, src!.from, member.series.at(-1)?.d ?? src!.from);
+      const file = JSON.parse(fs.readFileSync(demoDetailPath, 'utf8')) as Record<string, unknown>;
+      send(res, 200, { member: head, tab, fetchedAt: room.refreshedAt, cached: true, demo: true, data: proxyIcons(demoDetailTab(file, member, tab, snap)) });
       return true;
     }
     if (!collector.hasKey) {

@@ -8,8 +8,6 @@
  * - GET  /api/demo/votes                         -> 모의 방 (fixtures/demo-votes.json, 시계 = 모의 기록 마지막 날). 쓰기는 403
  * - app.ts 목록에서 roomsRoute 보다 앞 (roomsRoute 가 /api/rooms/* 전체를 맡아서)
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
@@ -19,7 +17,7 @@ import { SEASON_START } from '../derive/bundle.ts';
 import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
 import { formatExp } from '../derive/common.ts';
 import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
-import { DEMO_SEASON_START } from './derived.ts';
+import { demoSource } from './demo.ts';
 
 /** 지난 주 판정을 몇 주까지 보여 줄지 */
 const RESULT_WEEKS = 6;
@@ -80,13 +78,13 @@ function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: s
 
 export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: string, options: VotesOptions = {}): Route {
   const now = options.now ?? (() => Date.now());
-  const demoVotesPath = path.join(path.dirname(demoPath), 'demo-votes.json');
 
   function demo(req: IncomingMessage, res: ServerResponse): void {
     if (req.method !== 'GET') return send(res, 403, { error: 'demo' });
-    const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
-    const dv = (fs.existsSync(demoVotesPath) ? JSON.parse(fs.readFileSync(demoVotesPath, 'utf8')) : { weeks: {} }) as DemoVotes;
-    const droom = derivedRoomOf(room, DEMO_SEASON_START);
+    // 방, 투표 모두 같은 날짜 창 (변형이면 창 밖 지난 주 투표는 없음)
+    const src = demoSource(demoPath, new URL(req.url ?? '/', 'http://x').searchParams.get('v'));
+    const dv: DemoVotes = src.votes;
+    const droom = derivedRoomOf(src.room, src.seasonStart);
     const token = req.headers['x-voter-token'];
     // 모의 방 시계 = 기록 마지막 날 정오 (KST). 확정은 저장 없이 메모리에서만
     const memo = new Map<string, FrozenWeek>();

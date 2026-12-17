@@ -1,13 +1,10 @@
 /**
  * 개인 기록 API (WP8b). 기록에서 계산만 하고 저장 안 함 (derive/streaks.ts, handicap.ts, then-now.ts).
  * - GET /api/rooms/:code/records  보기 링크로 읽기, 숨긴 멤버 제외, 멤버 id, 이름, 직업만 (ocid 없음)
- * - GET /api/demo/records         모의 방
+ * - GET /api/demo/records         모의 방 (?v= 변형은 routes/demo.ts demoSource)
  * - 방 갱신 시각 + 멤버 마지막 점이 같으면 메모리 캐시 재사용 (bundleKey)
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { attachDemoSnapshots, snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe, SEASON_START } from '../derive/bundle.ts';
@@ -15,7 +12,8 @@ import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { ghost, grass, pairStreaks, restStreak, veteran } from '../derive/streaks.ts';
 import { climb, handicapBoards } from '../derive/handicap.ts';
 import { thenNowAll } from '../derive/then-now.ts';
-import { DEMO_SEASON_START } from './derived.ts';
+import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
+import { demoSource } from './demo.ts';
 
 /** 단짝 연속 상위 몇 짝까지 내보낼지 */
 const PAIRS_MAX = 10;
@@ -59,7 +57,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
     return body;
   }
 
-  return (req, res, _url, parts) => {
+  return (req, res, url, parts) => {
     const demo = parts.length === 3 && parts[0] === 'api' && parts[1] === 'demo' && parts[2] === 'records';
     const real = parts.length === 4 && parts[0] === 'api' && parts[1] === 'rooms' && parts[3] === 'records';
     if (!demo && !real) return false;
@@ -68,9 +66,8 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     if (demo) {
-      const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
-      attachDemoSnapshots(room.members, path.join(path.dirname(demoPath), 'demo-snapshot.json'));
-      send(res, 200, compute('demo', room, DEMO_SEASON_START));
+      const src = demoSource(demoPath, url.searchParams.get('v'));
+      send(res, 200, compute('demo' + src.variant, src.room, src.seasonStart));
       return true;
     }
     const code = parts[2];

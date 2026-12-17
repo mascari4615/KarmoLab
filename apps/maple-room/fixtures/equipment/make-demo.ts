@@ -9,7 +9,8 @@
  * - 잠수함 (나이트로드): 12-11 과 12-17 같음 (소식 없음)
  * - 늦깎이 (카인): 12-12 장갑 레전드리 크뎀 3줄, 12-14 모자 18성, 12-17 모자가 사라짐 (파괴 추정)
  * - 뉴비샛별 (라라): 12-14 반지 상위 교체, 12-15 얼굴장식 유니크, 12-16 귀고리 17성, 12-17 상의 에디셔널 유니크
- * - 오늘시작 (메르세데스): 12-17 한 장뿐 (비교 카드만)
+ * - 오늘시작 (메르세데스, Lv.10): 12-17 한 장뿐, 무기 하나 (비교 카드만)
+ * 무기 종류는 직업에 맞춤 (원본 셋은 활, 건, 스태프뿐이라 나이트로드 아대, 아델 튜너, 카인 브레스 슈터로 바꿈)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,6 +57,8 @@ function swapMain(e: NormEquipment, from: string, to: string, cls: string): Norm
   return next;
 }
 const withCls = (e: NormEquipment, cls: string): NormEquipment => ({ ...clone(e), cls });
+/** 무기를 직업 무기 종류로 (부위 이름과 아이템 이름) */
+const weapon = (e: NormEquipment, part: string): NormEquipment => edit(e, '무기', (it) => { it.part = part; it.name = `도전자의 ${part}`; });
 
 const out: Record<string, StoredSnap[]> = {};
 const put = (id: string, d: string, e: NormEquipment) => (out[id] ??= []).push(compactSnap(e, d));
@@ -75,7 +78,7 @@ const put = (id: string, d: string, e: NormEquipment) => (out[id] ??= []).push(c
 // 2 주말전사 (아델) <- b, DEX 를 STR 로
 {
   const id = 'demo00000002';
-  let e = swapMain(load('b'), 'DEX', 'STR', '아델');
+  let e = weapon(swapMain(load('b'), 'DEX', 'STR', '아델'), '튜너');
   put(id, '2026-12-11', e);
   e = edit(e, '무기', (it) => { it.star = 0; it.potGrade = '레어'; it.pot = L('공격력 +3%', 'STR +3%', '최대 HP +3%'); it.flame = { attack_power: 12, boss_damage: 2 }; });
   put(id, '2026-12-13', e);
@@ -87,14 +90,14 @@ const put = (id: string, d: string, e: NormEquipment) => (out[id] ??= []).push(c
 // 3 잠수함 (나이트로드) <- c, DEX 를 LUK 로. 변화 없음
 {
   const id = 'demo00000003';
-  const e = swapMain(load('c'), 'DEX', 'LUK', '나이트로드');
+  const e = weapon(swapMain(load('c'), 'DEX', 'LUK', '나이트로드'), '아대');
   put(id, '2026-12-11', e);
   put(id, '2026-12-17', e);
 }
 // 4 늦깎이 (카인) <- c
 {
   const id = 'demo00000004';
-  let e = withCls(load('c'), '카인');
+  let e = weapon(withCls(load('c'), '카인'), '브레스 슈터');
   put(id, '2026-12-11', e);
   e = edit(e, '장갑', (it) => { it.potGrade = '레전드리'; it.pot = L('크리티컬 데미지 +8%', '크리티컬 데미지 +8%', '크리티컬 데미지 +8%'); });
   put(id, '2026-12-12', e);
@@ -118,7 +121,14 @@ const put = (id: string, d: string, e: NormEquipment) => (out[id] ??= []).push(c
   put(id, '2026-12-17', e);
 }
 // 6 오늘시작 (메르세데스) <- c, 한 장뿐
-put('demo00000006', '2026-12-17', withCls(load('c'), '메르세데스'));
+{
+  // Lv.10 이라 160제 장비는 못 낌. 무기 하나만, 강화 없음
+  const e = withCls(load('c'), '메르세데스');
+  const w = e.current['무기'];
+  Object.assign(w, { part: '듀얼보우건', name: '듀얼보우건', level: 10, star: 0, potGrade: null, pot: [], addGrade: null, add: [], flame: {}, scroll: 0 });
+  w.fingerprint = fingerprintOf(w);
+  put('demo00000006', '2026-12-17', { ...e, current: { 무기: w } });
+}
 
 const target = path.join(here, '..', 'demo-equipment.json');
 fs.writeFileSync(target, JSON.stringify(out));
