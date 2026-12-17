@@ -82,14 +82,16 @@ $settings = @(
   @('AppRotateFiles', '1'),
   @('AppRotateOnline', '1'),
   @('AppRotateBytes', '10485760'),
-  @('AppExit', 'Default Restart'),
+  # nssm wants the subparameter as its own argument: nssm set <svc> AppExit Default Restart
+  @('AppExit', 'Default', 'Restart'),
   @('AppRestartDelay', '5000'),
   @('AppThrottle', '10000'),
   # app drains in-flight work for up to 10s after Ctrl+C (SIGINT), then saves
   @('AppStopMethodConsole', '12000')
 )
 foreach ($s in $settings) {
-  & $nssm set $ServiceName $s[0] $s[1] | Out-Null
+  $rest = @($s[1..($s.Count - 1)])
+  & $nssm set $ServiceName $s[0] @rest | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "nssm set $($s[0]) failed (exit $LASTEXITCODE)" }
 }
 
