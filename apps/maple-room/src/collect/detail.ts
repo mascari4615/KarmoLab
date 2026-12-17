@@ -142,11 +142,11 @@ export function normalizeHexaTab(raw: Raw) {
   };
 }
 
-/** V 매트릭스 = 장착 코어 (종류, 코어 레벨 높은 순), 슬롯 강화, 남은 강화 포인트 */
+/** V 매트릭스 = 장착 코어 (종류, 코어 레벨 높은 순), 슬롯 강화, 남은 강화 포인트. 종류는 넥슨 글자 그대로 (2026-12 실측: 직업 코어, 강화 코어, 공용 코어) */
 export function normalizeVmatrix(raw: Raw) {
   const r = raw['character/vmatrix'];
   if (!r) return null;
-  const ORDER: Record<string, number> = { Skill: 0, Enhancement: 1, Special: 2 };
+  const ORDER: Record<string, number> = { '직업 코어': 0, '강화 코어': 1, '공용 코어': 2, '특수 코어': 3 };
   const cores = arr(r.character_v_core_equipment)
     .filter((c) => str(c.v_core_name))
     .map((c) => ({

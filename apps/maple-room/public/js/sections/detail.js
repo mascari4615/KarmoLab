@@ -69,14 +69,17 @@ function hexaHtml(d) {
   return `<div class="dt-grid"><div><small>코어 레벨 합</small><b>${esc(d.levelSum)}</b></div><div><small>코어</small><b>${esc(d.cores.length)}개</b></div></div><h3>HEXA 코어 (레벨 높은 순)</h3>${cores}<h3>HEXA 스탯</h3>${stats}`;
 }
 
-const VCORE = { Skill: '스킬 코어', Enhancement: '강화 코어', Special: '특수 코어' };
+// 종류는 넥슨 글자 그대로 (직업 코어, 강화 코어, 공용 코어). 서버가 종류 순으로 정렬해 보냄
 function vmatrixHtml(d) {
   if (!d.cores.length) return empty('장착한 V 코어가 없습니다.');
-  const groups = Object.entries(VCORE).map(([k, label]) => [label, d.cores.filter((c) => c.type === k)]).filter(([, list]) => list.length);
-  const other = d.cores.filter((c) => !VCORE[c.type]);
-  if (other.length) groups.push(['기타', other]);
+  const groups = [];
+  for (const c of d.cores) {
+    const label = c.type || '기타';
+    const g = groups.find(([l]) => l === label);
+    if (g) g[1].push(c); else groups.push([label, [c]]);
+  }
   return `<div class="dt-grid"><div><small>장착 코어</small><b>${esc(d.cores.length)}개</b></div>${d.remainUpgrade != null ? `<div><small>남은 슬롯 강화 포인트</small><b>${esc(d.remainUpgrade)}</b></div>` : ''}</div>
-    ${groups.map(([label, list]) => `<h3>${esc(label)}</h3><ul class="dt-list">${list.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b>${c.slotLevel ? `<small>슬롯 +${esc(c.slotLevel)}</small>` : ''}${c.type === 'Enhancement' && c.skills.length ? `<small class="dt-wide">${c.skills.map(esc).join(' / ')}</small>` : ''}</li>`).join('')}</ul>`).join('')}`;
+    ${groups.map(([label, list]) => `<h3>${esc(label)}</h3><ul class="dt-list">${list.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b>${c.slotLevel ? `<small>슬롯 +${esc(c.slotLevel)}</small>` : ''}${c.type === '강화 코어' && c.skills.length > 1 ? `<small class="dt-wide">${c.skills.map(esc).join(' / ')}</small>` : ''}</li>`).join('')}</ul>`).join('')}`;
 }
 
 function symbolHtml(d) {
@@ -99,7 +102,7 @@ function petHtml(d) {
 
 function cashHtml(d) {
   if (!d.items.length) return empty('적용 중인 치장 아이템이 없습니다.');
-  return `<p class="sub dt-note">프리셋 ${esc(d.preset ?? '-')}</p><ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span>${icon(i.icon)}<b>${esc(i.name)}</b>${i.label ? `<span class="badge">${esc(i.label)}</span>` : ''}</li>`).join('')}</ul>`;
+  return `${d.preset != null ? `<p class="sub dt-note">프리셋 ${esc(d.preset)}</p>` : ''}<ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span>${icon(i.icon)}<b>${esc(i.name)}</b>${i.label ? `<span class="badge">${esc(i.label)}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
 const popHtml = (d) => `<div class="dt-big"><small>인기도</small><b>${esc(fmt(d.popularity))}</b></div>`;

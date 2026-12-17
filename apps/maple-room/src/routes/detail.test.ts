@@ -245,7 +245,7 @@ describe('모의 방 상세', () => {
     assert.ok(hexa.cores.length > 0 && hexa.statCores.length === 1);
     assert.equal(hexa.statCores[0].subs.length, 2);
     const v = normalizeVmatrix(demoDetail)!;
-    assert.deepEqual(v.cores.map((c) => c.type), ['Skill', 'Skill', 'Enhancement', 'Enhancement', 'Special']);
+    assert.deepEqual(v.cores.map((c) => c.type), ['직업 코어', '직업 코어', '강화 코어', '강화 코어', '특수 코어']);
     assert.ok(v.cores.every((c) => !c.skills.includes('(Unknown)')));
     const sym = normalizeSymbolTab(demoDetail)!;
     assert.equal(sym.regions.length, 8);
