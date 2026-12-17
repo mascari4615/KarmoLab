@@ -1,6 +1,8 @@
 /**
  * 친구 투표와 공동 목표 값 API. 저장은 votes.ts (방 저장본과 별도 파일).
  * - GET  /api/rooms/:code/votes                  -> 이번 주 투표 창, 집계, 지난 주 판정, 예언자판, 목표 값. X-Voter-Token 이 있으면 내 표
+ *   지난 주 판정은 다음 목요일 2시 (KST, 넥슨 확정) 뒤 그 주 마지막 날 확정값이 기록에 들어온 첫 계산에서 votes 저장소에 확정 기록하고
+ *   이후엔 저장본만 씀 (기록이 늘거나 멤버를 숨겨도 소급 변경 없음). 그 전에는 「확정 대기」 중간 집계, 예언자 없음
  * - POST /api/rooms/:code/votes  { name, pick }  -> 투표 (보기 링크 가능, X-Voter-Token 필수, 속도 제한)
  * - POST /api/rooms/:code/goal   { target }      -> 공동 목표 값 (편집 키). null 이면 기본값
  * - GET  /api/demo/votes                         -> 모의 방 (fixtures/demo-votes.json, 시계 = 모의 기록 마지막 날). 쓰기는 403
@@ -14,7 +16,8 @@ import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { kstDate } from '../derive/common.ts';
 import { buildRoom, isSeasonCharacter, type DerivedRoom } from '../derive/exp.ts';
 import { SEASON_START } from '../derive/bundle.ts';
-import { judgeWeek, prophetBoard, voteWindow, VOTE_RULES, type Ballot } from '../derive/vote.ts';
+import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
+import { formatExp } from '../derive/common.ts';
 import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, VoteStore } from '../votes.ts';
 import { DEMO_SEASON_START } from './derived.ts';
 
@@ -37,16 +40,31 @@ interface DemoVotes {
   goalTarget?: number | null;
 }
 
-function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: string, mineKey: string | null, goalTarget: number | null) {
+/** 지난 주 하나의 판정: 저장된 확정값 > (확정 조건이면) 지금 계산해 확정 기록 > 확정 대기 */
+type Resolve = (week: string, ballots: Ballot[]) => WeekResult;
+
+export function resolver(droom: DerivedRoom, nowMs: number, store: { frozen(w: string): FrozenWeek | null; freeze(w: string, f: FrozenWeek): FrozenWeek }): Resolve {
+  return (w, ballots) => {
+    const have = store.frozen(w);
+    if (have) return frozenResult(w, have, ballots);
+    if (!freezeReady(droom, w, nowMs)) return pendingResult(droom, w, ballots);
+    const mvp = weekMvp(droom, w);
+    const f = store.freeze(w, { mvp: mvp?.members ?? [], mvpGainText: mvp ? `+${formatExp(mvp.gain)}` : null, at: nowMs });
+    return frozenResult(w, f, ballots);
+  };
+}
+
+function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: string, mineKey: string | null, goalTarget: number | null, resolve: Resolve) {
   const win = voteWindow(clockDay);
   const cur = ballots[win.week] ?? [];
   const mine = mineKey ? (cur.find((b) => b.voter === mineKey) ?? null) : null;
+  // 예언자판은 확정된 주만 (prophetBoard 가 final 만 셈). 확정은 표시하는 6주보다 넓게 보지 않음
   const past = Object.keys(ballots)
     .filter((w) => w < win.week)
     .sort()
     .reverse()
     .slice(0, RESULT_WEEKS)
-    .map((w) => ({ result: judgeWeek(droom, w, ballots[w], clockDay), ballots: ballots[w] }));
+    .map((w) => ({ result: resolve(w, ballots[w]), ballots: ballots[w] }));
   const now = judgeWeek(droom, win.week, cur, clockDay);
   return {
     ...win,
@@ -70,18 +88,23 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const dv = (fs.existsSync(demoVotesPath) ? JSON.parse(fs.readFileSync(demoVotesPath, 'utf8')) : { weeks: {} }) as DemoVotes;
     const droom = derivedRoomOf(room, DEMO_SEASON_START);
     const token = req.headers['x-voter-token'];
-    send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, dv.goalTarget ?? null), demo: true });
+    // 모의 방 시계 = 기록 마지막 날 정오 (KST). 확정은 저장 없이 메모리에서만
+    const memo = new Map<string, FrozenWeek>();
+    const resolve = resolver(droom, Date.parse(`${droom.today}T12:00:00+09:00`), { frozen: (w) => memo.get(w) ?? null, freeze: (w, f) => (memo.set(w, f), f) });
+    send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, dv.goalTarget ?? null, resolve), demo: true });
   }
 
   async function real(req: IncomingMessage, res: ServerResponse, code: string, what: 'votes' | 'goal'): Promise<void> {
     const room = isValidRoomCode(code) ? store.getRoom(code) : null;
     if (!room) return send(res, 404, { error: 'no_room' });
-    const clockDay = kstDate(now());
+    const nowMs = now();
+    const clockDay = kstDate(nowMs);
+    const resolveFor = (droom: DerivedRoom) => resolver(droom, nowMs, { frozen: (w) => votes.frozen(code, w), freeze: (w, f) => votes.freeze(code, w, f) });
     const token = req.headers['x-voter-token'];
     if (what === 'votes' && req.method === 'GET') {
       const droom = derivedRoomOf(room, SEASON_START);
       const mineKey = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
-      return send(res, 200, view(droom, votes.ballots(code), clockDay, mineKey, votes.goalTarget(code)));
+      return send(res, 200, view(droom, votes.ballots(code), clockDay, mineKey, votes.goalTarget(code), resolveFor(droom)));
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
@@ -103,7 +126,7 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))));
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
     const droom = derivedRoomOf(room, SEASON_START);
-    return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), votes.goalTarget(code)));
+    return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), votes.goalTarget(code), resolveFor(droom)));
   }
 
   return async (req, res, _url, parts) => {

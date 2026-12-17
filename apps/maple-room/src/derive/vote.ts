@@ -115,3 +115,40 @@ export function prophetBoard(weeks: Array<{ result: WeekResult; ballots: Ballot[
   }
   return [...byVoter.values()].filter((v) => v.count > 0).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
+
+// ---------------------------------------------------------------- 확정 기록
+
+/** 넥슨이 전날 값을 확정하는 시각 (KST). 주 마지막 날 (수) 값은 다음 목요일 이 시각 뒤에 확정 */
+export const NEXON_CONFIRM_HOUR = 2;
+
+/** 주 판정을 확정 기록해도 되나: 다음 목요일 2시 (KST) 가 지났고, 기록에 주 마지막 날 확정값 (실시간 점 아님) 이나 그 뒤 날이 있음 */
+export function freezeReady(room: DerivedRoom, ws: string, nowMs: number): boolean {
+  const confirmAt = Date.parse(`${addDays(ws, 7)}T${String(NEXON_CONFIRM_HOUR).padStart(2, '0')}:00:00+09:00`);
+  if (nowMs < confirmAt) return false;
+  const last = addDays(ws, 6);
+  return room.tracks.some((t) => t.days.some((x) => !x.virtual && !x.filled && (x.d > last || (x.d === last && !x.live))));
+}
+
+/** 저장하는 확정 결과. 확정 뒤에는 기록이 늘거나 멤버를 숨겨도 이 값을 씀 */
+export interface FrozenWeek {
+  mvp: Array<{ memberId: string; name: string }>;
+  mvpGainText: string | null;
+  /** 확정 시각 (epoch ms) */
+  at: number;
+}
+
+/** 확정 결과 + 그 주 표 -> 화면용 판정 (예언자는 표와 확정 MVP 로) */
+export function frozenResult(ws: string, frozen: FrozenWeek, ballots: Ballot[]): WeekResult {
+  const ids = new Set(frozen.mvp.map((m) => m.memberId));
+  const prophets = ballots.filter((b) => ids.has(b.pick)).map((b) => b.name);
+  const label = `${shortDate(ws)} ~ ${shortDate(addDays(ws, 6))}`;
+  const names = frozen.mvp.map((m) => m.name).join(', ');
+  const text = !frozen.mvp.length ? `${label} MVP 없음 (아무도 안 올랐어요)` : prophets.length ? `${label} MVP ${names}, 예언자 ${prophets.join(', ')}` : `${label} MVP ${names}, 맞힌 사람 없음`;
+  return { week: ws, label, final: true, mvp: frozen.mvp, mvpGainText: frozen.mvpGainText, voters: ballots.length, prophets, tally: tallyOf(ballots), text };
+}
+
+/** 확정 전 지난 주: 중간 집계 (예언자 없음) */
+export function pendingResult(room: DerivedRoom, ws: string, ballots: Ballot[]): WeekResult {
+  const r = judgeWeek(room, ws, ballots, ws);
+  return { ...r, final: false, prophets: [], text: `${r.label} 확정 대기 (목요일 ${NEXON_CONFIRM_HOUR}시 넥슨 확정 뒤 첫 열람 때 확정)` };
+}

@@ -38,7 +38,7 @@ export default {
       : '<div class="empty">아직 아무도 안 골랐어요. 첫 표를 넣어 보세요</div>';
     const now = `<p class="pl-line">${esc(v.current.text)} <span class="muted">(투표 ${v.current.voters}/${v.cap})</span></p>`;
     const results = v.results.length
-      ? `<div class="pl-sub">지난 주 판정</div><ul class="pl-results">${v.results.map((r) => `<li><span class="muted num">${esc(r.label)}</span> <span>MVP ${r.mvp.length ? r.mvp.map((m) => who(m.memberId, m.name)).join(' ') : '없음'}${r.mvpGainText ? ` <small class="num muted">${esc(r.mvpGainText)}</small>` : ''}</span><span class="pl-prophets">${r.final ? (r.prophets.length ? r.prophets.map((n) => `<span class="chip static"><span class="badge acc">예언자</span>${esc(n)}</span>`).join('') : '<small class="muted">맞힌 사람 없음</small>') : '<small class="muted">집계 중</small>'}</span></li>`).join('')}</ul>`
+      ? `<div class="pl-sub">지난 주 판정</div><ul class="pl-results">${v.results.map((r) => `<li><span class="muted num">${esc(r.label)}</span> <span>${r.final ? 'MVP' : '잠정 1등'} ${r.mvp.length ? r.mvp.map((m) => who(m.memberId, m.name)).join(' ') : '없음'}${r.mvpGainText ? ` <small class="num muted">${esc(r.mvpGainText)}</small>` : ''}</span><span class="pl-prophets">${r.final ? (r.prophets.length ? r.prophets.map((n) => `<span class="chip static"><span class="badge acc">예언자</span>${esc(n)}</span>`).join('') : '<small class="muted">맞힌 사람 없음</small>') : '<small class="muted">확정 대기 (목요일 2시 넥슨 확정 뒤)</small>'}</span></li>`).join('')}</ul>`
       : '';
     const board = v.prophets.length
       ? `<div class="pl-sub">예언자판</div><div class="chips">${v.prophets.map((p, i) => `<span class="chip static">${i === 0 ? '<span class="badge acc">최다</span>' : ''}${esc(p.name)}<small class="num">${p.count}회</small></span>`).join('')}</div>`

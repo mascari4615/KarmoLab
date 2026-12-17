@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRoom } from './exp.ts';
-import { judgeWeek, prophetBoard, voteWindow, weekMvp } from './vote.ts';
+import { freezeReady, judgeWeek, prophetBoard, voteWindow, weekMvp } from './vote.ts';
 import { demoRoom, mk } from './test-helpers.ts';
 
 test('투표 창: 목요일에 열리고 금요일까지, 토요일부터 닫힘', () => {
@@ -43,4 +43,18 @@ test('판정: 주가 끝나야 확정, 맞힌 사람이 예언자', () => {
   ]);
   // 같은 토큰은 마지막 이름, 확정 안 된 주는 안 셈
   assert.deepEqual(board, [{ name: '민트', count: 2 }]);
+});
+
+test('확정 조건: 다음 목요일 2시 (KST) 뒤 + 주 마지막 날 확정값', () => {
+  const room = demoRoom();
+  const at = (s: string) => Date.parse(s);
+  assert.equal(freezeReady(room, '2026-12-10', at('2026-12-17T01:59:59+09:00')), false);
+  assert.equal(freezeReady(room, '2026-12-10', at('2026-12-17T02:00:00+09:00')), true);
+  // 이번 주는 아직
+  assert.equal(freezeReady(room, '2026-12-17', at('2026-12-18T12:00:00+09:00')), false);
+  const live = buildRoom({ members: [mk('a', [['2026-12-15', 200, 1], ['2026-12-16', 200, 5]])] });
+  live.tracks[0].days[1].live = true;
+  assert.equal(freezeReady(live, '2026-12-10', at('2026-12-17T09:00:00+09:00')), false);
+  const gap = buildRoom({ members: [mk('a', [['2026-12-14', 200, 1], ['2026-12-15', 200, 5]])] });
+  assert.equal(freezeReady(gap, '2026-12-10', at('2026-12-17T09:00:00+09:00')), false);
 });

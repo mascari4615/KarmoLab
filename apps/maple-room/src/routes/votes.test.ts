@@ -3,6 +3,7 @@
  * - 권한: 보기 링크로 투표 가능, 토큰 필수, 숨긴 멤버 못 고름, 목표 값은 편집 키, 모의 방은 읽기만
  * - 속도 제한: IP 분당 쓰기, IP 마다 한 주 새 투표자
  * - 주 경계: 수요일 23:59 KST 는 앞 주 (창 닫힘), 목요일 0:00 KST 부터 새 주
+ * - 확정: 목요일 2시 (넥슨 확정) 뒤 수요일 확정값이 있을 때 첫 열람에 저장, 이후 소급 변경 없음
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -126,6 +127,49 @@ describe('친구 투표', () => {
     assert.equal(v.results[0].week, '2026-12-10');
     assert.deepEqual([v.results[0].final, v.results[0].prophets], [true, ['민트']]);
     assert.deepEqual(v.prophets, [{ name: '민트', count: 1 }]);
+  });
+
+  it('확정: 목요일 2시 전은 대기, 뒤 첫 열람에 저장, 이후 기록이 바뀌어도 그대로', async () => {
+    clock = Date.parse('2026-12-10T12:00:00+09:00');
+    await vote({ name: '민트', pick: 'demo00000003' }, tok(1));
+    await vote({ name: '슬라임', pick: 'demo00000001' }, tok(2));
+    // 목요일 1시: 수요일 값이 아직 넥슨 확정 전
+    clock = Date.parse('2026-12-17T01:00:00+09:00');
+    const early = await getVotes();
+    assert.deepEqual([early.results[0].final, early.results[0].prophets, early.prophets], [false, [], []]);
+    assert.match(early.results[0].text, /확정 대기/);
+    assert.ok(!JSON.parse(fs.readFileSync(votesPath, 'utf8')).rooms[CODE].results);
+    // 2시 뒤 첫 열람에 확정 기록
+    clock = Date.parse('2026-12-17T02:30:00+09:00');
+    const done = await getVotes();
+    assert.deepEqual([done.results[0].final, done.results[0].mvp.map((m: any) => m.name), done.results[0].prophets], [true, ['잠수함'], ['민트']]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(votesPath, 'utf8')).rooms[CODE].results['2026-12-10'].mvp, [{ memberId: 'demo00000003', name: '잠수함' }]);
+    // MVP 를 숨기고 지난 주 기록을 다른 사람이 크게 오른 것으로 바꿔도 확정값 유지
+    room = {
+      ...room,
+      members: room.members.map((m) =>
+        m.id === 'demo00000003' ? { ...m, hidden: true } : m.id === 'demo00000001' ? { ...m, series: m.series.map((p) => (p.d === '2026-12-16' ? { ...p, lv: p.lv + 5 } : p)) } : m,
+      ),
+    };
+    clock = Date.parse('2026-12-24T12:00:00+09:00');
+    const later = await getVotes();
+    assert.deepEqual([later.results[0].mvp.map((m: any) => m.name), later.results[0].prophets], [['잠수함'], ['민트']]);
+    assert.deepEqual(later.prophets, [{ name: '민트', count: 1 }]);
+  });
+
+  it('확정: 주 마지막 날 확정값이 기록에 없으면 2시가 지나도 대기', async () => {
+    clock = Date.parse('2026-12-10T12:00:00+09:00');
+    await vote({ name: '민트', pick: 'demo00000003' }, tok(1));
+    // 기록이 화요일 12-15 까지만 (수요일 미수집)
+    room = { ...room, members: room.members.map((m) => ({ ...m, series: m.series.filter((p) => p.d <= '2026-12-15') })) };
+    clock = Date.parse('2026-12-17T09:00:00+09:00');
+    assert.equal((await getVotes()).results[0].final, false);
+    // 수요일 값이 실시간 점뿐이어도 대기
+    const demo = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+    room = { ...room, members: demo.members.map((m) => ({ ...m, series: m.series.filter((p) => p.d <= '2026-12-16').map((p) => (p.d === '2026-12-16' ? { ...p, live: true } : p)) })) };
+    assert.equal((await getVotes()).results[0].final, false);
+    room = { ...room, members: demo.members };
+    assert.equal((await getVotes()).results[0].final, true);
   });
 
   it('공동 목표 값은 편집 키만, 범위 확인, null 이면 기본값', async () => {

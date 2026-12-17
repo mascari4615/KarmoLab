@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { addDays } from './derive/common.ts';
-import { VOTE_RULES, type Ballot } from './derive/vote.ts';
+import { VOTE_RULES, type Ballot, type FrozenWeek } from './derive/vote.ts';
 
 export const VOTE_LIMITS = {
   /** IP (정규화) 마다 분당 쓰기 */
@@ -42,6 +42,8 @@ interface Stored {
 interface RoomPlay {
   /** 주 시작 (목) -> 투표자 해시 -> 표 */
   weeks: Record<string, Record<string, Stored>>;
+  /** 주 시작 -> 확정 판정. 한 번 쓰면 안 바뀜 (기록이 늘거나 멤버를 숨겨도) */
+  results?: Record<string, FrozenWeek>;
   /** 편집 링크가 정한 공동 목표 (이번 주 레벨업 합). 없으면 기본값 */
   goalTarget?: number;
 }
@@ -147,12 +149,29 @@ export class VoteStore {
     const oldest = addDays(week, -7 * VOTE_RULES.keepWeeks);
     const weeks = this.room(code).weeks;
     for (const w of Object.keys(weeks)) if (w < oldest) delete weeks[w];
+    const results = this.room(code).results ?? {};
+    for (const w of Object.keys(results)) if (w < oldest) delete results[w];
   }
 
   /** 주 -> 표 목록 (voter 는 해시) */
   ballots(code: string): Record<string, Ballot[]> {
     const weeks = this.state.rooms[code]?.weeks ?? {};
     return Object.fromEntries(Object.entries(weeks).map(([w, box]) => [w, Object.entries(box).map(([voter, s]) => ({ voter, name: s.name, pick: s.pick }))]));
+  }
+
+  /** 확정 판정 (없으면 null) */
+  frozen(code: string, week: string): FrozenWeek | null {
+    return this.state.rooms[code]?.results?.[week] ?? null;
+  }
+
+  /** 확정 기록. 이미 있으면 그대로 두고 저장본을 돌려줌 (먼저 쓴 값이 이김) */
+  freeze(code: string, week: string, result: FrozenWeek): FrozenWeek {
+    const r = this.room(code);
+    const have = r.results?.[week];
+    if (have) return have;
+    (r.results ??= {})[week] = result;
+    this.save();
+    return result;
   }
 
   goalTarget(code: string): number | null {
