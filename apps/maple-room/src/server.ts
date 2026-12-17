@@ -13,7 +13,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NexonMapleClient, DEFAULT_DAILY_CALLS } from './collect/nexon.ts';
-import { MapleRoomStore, roomDailyCallsFor } from './store.ts';
+import { MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
@@ -36,6 +36,8 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   createsPerDay: positiveInt(process.env.MAPLE_ROOM_CREATES_PER_DAY),
   // 방별 몫은 예산과 같은 비율로 (예산 / 방 상한)
   roomDailyCalls: roomDailyCallsFor(dailyBudget),
+  // 멤버 추가 전용 몫 (서비스 전체 = 예산의 20%)
+  addDailyCalls: addDailyCallsFor(dailyBudget),
 });
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'));
 const server = http.createServer(

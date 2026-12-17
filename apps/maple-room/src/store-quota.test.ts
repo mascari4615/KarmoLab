@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
-import { MapleRoomStore, ROOM_DAILY_CALLS, type Member } from './store.ts';
+import { MapleRoomStore, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
 
 const DAY = 86400e3;
 /** KST 12:00 */
@@ -25,6 +25,8 @@ function setup(opts: { failDates?: Set<string>; roomDailyCalls?: number } = {}) 
     const ocid = u.searchParams.get('ocid') ?? '';
     const ok = (body: unknown) => ({ status: 200, json: async () => body });
     if (opts.failDates?.has(u.searchParams.get('date') ?? '')) return { status: 500, json: async () => ({}) };
+    // zz 로 시작하는 닉네임은 없는 캐릭터
+    if (p.endsWith('/id') && name?.startsWith('zz')) return { status: 400, json: async () => ({}) };
     if (p.endsWith('/id')) return ok({ ocid: `${name}xxxxxxxx`.slice(0, 12) + 'rest' });
     if (p.endsWith('/character/basic')) return ok({ character_level: 250, character_exp_rate: '10.5', character_name: ocid.slice(0, 4), character_class: 'x', world_name: 'w', character_guild_name: '', character_date_create: '2020-01-01T00:00+09:00' });
     if (p.endsWith('/character/stat')) return ok({ final_stat: [] });
@@ -125,6 +127,42 @@ describe('방 몫 분배 (리뷰 2)', () => {
     }
     // 이틀이면 12명 모두 한 번씩
     assert.deepEqual(members(store, code).map((m) => got.get(m.name) ?? 0), Array(12).fill(1));
+  });
+
+  it('없는 닉네임 반복 추가는 추가 전용 몫에서 멈추고, 다른 방 갱신은 계속된다', async () => {
+    const { store, code, calls, advance } = setup();
+    const other = store.createRoom('other', '2.2.2.2');
+    if (typeof other === 'string') throw new Error(other);
+    assert.equal((await store.addMember(other.room.code, 'aaaa')).ok, true);
+    await store.idle(other.room.code);
+    advance(DAY);
+    const before = calls();
+    let stopped = '';
+    for (let i = 0; i < 200; i += 1) {
+      try {
+        const res = await store.addMember(code, `zz${i}`);
+        assert.equal(res.ok, false);
+      } catch (error) {
+        stopped = (error as Error).message;
+        break;
+      }
+    }
+    assert.equal(stopped, 'add_quota');
+    assert.equal(calls() - before, ROOM_ADD_DAILY_CALLS, '방 추가 몫만큼만 넥슨 호출');
+    // 다른 방은 영향 없이 갱신
+    assert.equal(store.refresh(other.room.code).ok, true);
+    await store.idle(other.room.code);
+    assert.ok(store.getRoom(other.room.code)!.members[0].series.length >= 2);
+  });
+
+  it('이미 있는 닉네임은 넥슨 호출 없이 duplicate', async () => {
+    const { store, code, calls } = setup();
+    assert.equal((await store.addMember(code, 'aaaa')).ok, true);
+    await store.idle(code);
+    const before = calls();
+    const again = await store.addMember(code, 'AAAA');
+    assert.deepEqual(again, { ok: false, error: 'duplicate' });
+    assert.equal(calls(), before);
   });
 
   it('방 몫은 12명 오늘 기록 (실시간 2 + union 1) 을 담는다', () => {

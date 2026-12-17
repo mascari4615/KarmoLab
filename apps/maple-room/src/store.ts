@@ -37,6 +37,13 @@ const DAY_MS = 86400e3;
  */
 export const roomDailyCallsFor = (dailyBudget: number): number => Math.max(1, Math.floor(dailyBudget / MAX_ROOMS));
 export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
+/**
+ * 멤버 추가 전용 하루 몫 (방마다). 추가 한 번 = ocid 1 + 실시간 3, 없는 닉네임은 1.
+ * 12명을 하루에 넣을 수 있는 48. 없는 닉네임 반복도 여기서 멈춤
+ */
+export const ROOM_ADD_DAILY_CALLS = MAX_MEMBERS_PER_ROOM * 4;
+/** 멤버 추가가 서비스 전체에서 하루에 쓰는 몫 = 전역 예산의 20%. 추가 남용이 다른 방 갱신을 굶기지 않게 */
+export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_ADD_DAILY_CALLS, Math.floor(dailyBudget * 0.2));
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
@@ -81,6 +88,8 @@ export interface Room {
   openedAt?: number;
   /** 오늘 (KST) 이 방이 쓴 넥슨 호출 수 */
   calls?: { day: string; count: number };
+  /** 오늘 (KST) 이 방이 멤버 추가로 쓴 넥슨 호출 수 (추가 전용 몫) */
+  addCalls?: { day: string; count: number };
   /** 마지막 갱신 결과. 끝난 시각과 일시 오류로 못 받은 수 */
   lastRun?: { at: number; failed: number };
   /** 과거 채우기 차례. 마지막으로 하루를 받은 멤버의 공개 id, 다음은 그 뒤 멤버부터 */
@@ -97,10 +106,15 @@ interface State {
   creations?: Record<string, { day: string; count: number }>;
   /** 그날 서비스 전체에서 만든 방 수 */
   createdToday?: { day: string; count: number };
+  /** 그날 서비스 전체에서 멤버 추가로 쓴 넥슨 호출 수 */
+  addCallsToday?: { day: string; count: number };
 }
 
 export interface StoreOptions {
   roomDailyCalls?: number;
+  /** 멤버 추가 전용 몫. 방마다, 서비스 전체 */
+  roomAddDailyCalls?: number;
+  addDailyCalls?: number;
   createsPerIpPerDay?: number;
   createsPerDay?: number;
 }
@@ -157,6 +171,8 @@ export class MapleRoomStore {
   private readonly statePath: string;
   private readonly now: () => number;
   private readonly roomDailyCalls: number;
+  private readonly roomAddDailyCalls: number;
+  private readonly addDailyCalls: number;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
   /** 방 생성 IP 가명 (날마다 바뀌는 메모리 열쇠) */
@@ -169,6 +185,8 @@ export class MapleRoomStore {
     this.statePath = statePath;
     this.now = now;
     this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
+    this.roomAddDailyCalls = options.roomAddDailyCalls ?? ROOM_ADD_DAILY_CALLS;
+    this.addDailyCalls = options.addDailyCalls ?? addDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.ipTags = new DailyHmac(now);
@@ -257,16 +275,33 @@ export class MapleRoomStore {
     return Boolean(this.getRoom(code)?.members.some((m) => !m.hidden && m.pending?.length));
   }
 
-  /**
-   * 방 몫 계량기. strict 면 몫을 넘을 때 quota 로 던짐.
-   * soft (멤버 추가의 오늘 기록) 는 세기만 하고 안 막음. 추가는 몫이 없어도 성공, 전역 예산은 그대로 막음
-   */
-  private meter(room: Room, strict = true): CallMeter {
+  /** 방 몫 계량기. 몫을 넘으면 quota 로 던짐 */
+  private meter(room: Room): CallMeter {
     return {
       spend: () => {
         const today = kstDate(this.now());
         if (room.calls?.day !== today) room.calls = { day: today, count: 0 };
-        if (strict && room.calls.count >= this.roomDailyCalls) throw new Error('quota');
+        if (room.calls.count >= this.roomDailyCalls) throw new Error('quota');
+        room.calls.count += 1;
+      },
+    };
+  }
+
+  /**
+   * 멤버 추가 계량기. 일반 방 몫과 따로 막음 (방 몫이 다해도 추가는 됨), 대신 추가 전용 몫 두 개로 hard 제한.
+   * - 방마다 하루 roomAddDailyCalls, 서비스 전체 하루 addDailyCalls. 넘으면 add_quota
+   * - 없는 닉네임 조회도 차감. 쓴 호출은 방 몫에도 세어 과거 채우기가 그만큼 뒤로 밀림
+   */
+  private addMeter(room: Room): CallMeter {
+    return {
+      spend: () => {
+        const today = kstDate(this.now());
+        if (room.addCalls?.day !== today) room.addCalls = { day: today, count: 0 };
+        if (this.state.addCallsToday?.day !== today) this.state.addCallsToday = { day: today, count: 0 };
+        if (room.addCalls.count >= this.roomAddDailyCalls || this.state.addCallsToday.count >= this.addDailyCalls) throw new Error('add_quota');
+        room.addCalls.count += 1;
+        this.state.addCallsToday.count += 1;
+        if (room.calls?.day !== today) room.calls = { day: today, count: 0 };
         room.calls.count += 1;
       },
     };
@@ -373,7 +408,8 @@ export class MapleRoomStore {
 
   /**
    * 닉네임을 방에 넣음. 숨긴 멤버면 다시 보이게.
-   * - 즉시 받는 것은 오늘 기록뿐 (ocid 1 + 실시간 3). 방 몫이 다해도 추가는 성공 (몫은 세기만, 전역 예산은 막음)
+   * - 즉시 받는 것은 오늘 기록뿐 (ocid 1 + 실시간 3). 방 몫이 다해도 추가는 성공, 대신 추가 전용 몫 (addMeter) 과 전역 예산으로 막음
+   * - 이미 보이는 멤버와 같은 닉네임은 넥슨 호출 전에 duplicate
    * - 과거 채우기는 뒤에서 방에 남은 몫으로, 멤버 사이를 돌아가며 하루씩. 모자라면 다음 날 이어서
    */
   async addMember(code: string, nickname: string): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
@@ -381,10 +417,12 @@ export class MapleRoomStore {
     if (!room) return { ok: false, error: 'no_room' };
     if (room.members.filter((m) => !m.hidden).length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
+    const wanted = nickname.trim().toLowerCase();
+    if (room.members.some((m) => !m.hidden && m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
     const guard = this.lock(code);
     let handedOff = false;
     try {
-      const meter = this.meter(room, false);
+      const meter = this.addMeter(room);
       const ocid = await this.client.ocid(nickname.trim(), meter);
       if (!ocid) return { ok: false, error: 'not_found' };
       const id = ocid.slice(0, 12);

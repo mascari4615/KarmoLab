@@ -68,6 +68,7 @@ const upstreamError = (error: unknown) => {
   const message = error instanceof Error ? error.message : '';
   if (message === 'budget') return { status: 503, error: 'budget' };
   if (message === 'quota') return { status: 429, error: 'quota' };
+  if (message === 'add_quota') return { status: 429, error: 'add_quota' };
   return { status: 502, error: 'upstream' };
 };
 
