@@ -1,0 +1,74 @@
+// 잔디 달력 (25), 휴식권 연속 (42), 터줏대감 (9), 단짝 연속 (N4). 탭은 "기록" (climb) 에 묶임
+// 잔디 = 목요일 시작 주 x 요일, 칸 진하기는 본인 최대 증가 대비 4단계. 칸을 누르면 그날 증가
+import { $, esc } from '../core.js';
+import { records, waitHtml, colorById, nameOf, personChip, pickRow, keepPick, shortDate, dow } from '../records.js';
+
+let pick = '';
+let day = '';
+const ROWS = ['목', '금', '토', '일', '월', '화', '수'];
+
+function grid(g, color) {
+  const weeks = Math.ceil(g.cells.length / 7);
+  let html = `<div class="rc-grass" style="--weeks:${weeks}">`;
+  html += ROWS.map((r, i) => `<span class="rc-dow" style="grid-row:${i + 1}">${r}</span>`).join('');
+  g.cells.forEach((c, i) => {
+    const col = Math.floor(i / 7) + 2, row = (i % 7) + 1;
+    const bg = c.level > 0 ? `background:color-mix(in srgb,${color} ${[0, 22, 48, 74, 100][c.level]}%,var(--surface-2))` : '';
+    const label = `${shortDate(c.d)} ${c.gainText ?? '기록 없음'}`;
+    html += `<button type="button" class="rc-cell${c.level == null ? ' none' : ''}${c.d === day ? ' sel' : ''}" style="grid-column:${col};grid-row:${row};${bg}" data-d="${c.d}" aria-label="${esc(label)}" title="${esc(label)}"></button>`;
+  });
+  return html + '</div>';
+}
+
+function dayLine(g) {
+  const c = g.cells.find((x) => x.d === day);
+  if (!c) return `최근 ${Math.ceil(g.cells.length / 7)}주 중 ${g.grown}일 성장. 칸을 누르면 그날 증가`;
+  const lv = c.lv != null ? ` Lv.${c.lv} ${c.rate.toFixed(1)}%` : '';
+  return `${shortDate(c.d)} (${dow(c.d)}) ${c.gainText ?? '기록 없음'}${lv}${c.filled ? ' (빈 날을 앞뒤로 나눈 추정)' : ''}`;
+}
+
+function streakLine(s) {
+  if (!s) return '';
+  const ticket = s.ticketLeft ? '이번 주 휴식권 남음' : '이번 주 휴식권 씀';
+  const rests = s.rests.length ? ` (쓴 날 ${s.rests.map(shortDate).join(', ')})` : '';
+  const today = s.todayPending ? '. 오늘은 아직 성장 기록 전' : '';
+  return `<b class="num">${s.streak}일</b> 연속, 최장 ${s.best}일. ${ticket}${rests}${today}`;
+}
+
+export default {
+  html: '<section id="grassBox" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권은 주 (목요일 시작) 마다 한 장, 그 주 첫 쉬는 날에 자동으로 써서 연속이 안 끊겨요</p></div></section>',
+  render() {
+    const d = records();
+    const wait = waitHtml(d);
+    $('grassWait').innerHTML = wait || '';
+    $('grassBody').classList.toggle('hide', Boolean(wait));
+    if (wait) { $('grassBadge').textContent = ''; return; }
+    pick = keepPick(d.members, pick, d.veteran.winners[0]);
+    const g = d.grass[pick], s = d.streaks[pick];
+    $('grassPick').innerHTML = pickRow(d.members, pick);
+    $('grassPick').onclick = (e) => { const b = e.target.closest('button[data-id]'); if (b) { pick = b.dataset.id; day = ''; this.render(); } };
+    $('grassBadge').textContent = s ? `${s.streak}일 연속` : '';
+    $('grassStreak').innerHTML = streakLine(s);
+    const gridEl = $('grassGrid');
+    if (!g || !g.hasData) {
+      gridEl.innerHTML = '<div class="empty">기록이 하루뿐이라 잔디는 내일부터 자라요</div>';
+      $('grassDay').textContent = '';
+    } else {
+      if (day && !g.cells.some((c) => c.d === day)) day = '';
+      gridEl.innerHTML = grid(g, colorById(pick));
+      $('grassDay').textContent = dayLine(g);
+      gridEl.onclick = (e) => { const b = e.target.closest('button[data-d]'); if (b) { day = day === b.dataset.d ? '' : b.dataset.d; this.render(); } };
+    }
+    const v = d.veteran;
+    $('vetRange').textContent = `${shortDate(v.from)} ~ ${shortDate(v.to)}`;
+    const top = v.rows.filter((r) => r.days > 0).slice(0, 5);
+    $('vet').innerHTML = top.length
+      ? '<ol class="rc-list">' + top.map((r, i) => `<li><span class="rc-rank num${v.winners.includes(r.memberId) ? ' rc-m1' : ''}">${v.winners.includes(r.memberId) ? '왕' : i + 1}</span>${personChip(r.memberId, r.name)}<span class="rc-val"><b class="num">${r.days}/${v.window}일</b><small class="num">${esc(r.totalText)}</small></span></li>`).join('') + '</ol>'
+        + (top.length > 1 && top[0].days === top[1].days ? '<p class="sec-note">성장일이 같으면 그동안 올린 경험치 합이 큰 사람</p>' : '')
+      : '<div class="empty">최근 14일에 성장한 날이 아직 없어요</div>';
+    const pairs = d.pairs.filter((p) => p.streak > 0).slice(0, 3);
+    $('pairs').innerHTML = pairs.length
+      ? '<ul class="rc-list">' + pairs.map((p) => `<li><span class="rc-pair">${personChip(p.a, nameOf(d, p.a))}${personChip(p.b, nameOf(d, p.b))}</span><span class="rc-val"><b class="num">${p.streak}일째</b><small class="num">최장 ${p.best}일</small></span></li>`).join('') + '</ul>'
+      : '<div class="empty">둘 다 성장한 날이 이어지면 단짝 연속이 생겨요</div>';
+  },
+};
