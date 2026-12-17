@@ -7,7 +7,7 @@
  * - 편집 키 = 방 생성 때 한 번만 알려 줌. 저장은 sha256 해시만
  * - 멤버 빼기 = 숨김. 기록은 남김, 갱신 대상에서 제외
  * - 신원 = ocid 전체 (서버 전용). 갱신은 ocid 로만, 닉네임은 basic 응답을 따라감
- * - 남용 방지 = 방 생성 IP 당 하루 상한, 빈 방과 오래 안 열린 방 정리, 방마다 하루 넥슨 몫
+ * - 남용 방지 = 방 생성 IP 당 하루 상한, 빈 방 (생성 뒤 하루) 과 오래 안 열린 방 정리, 가득 차면 기록이 멈춘 방 회수, 방마다 하루 넥슨 몫
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,8 +51,10 @@ export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_A
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
 export const ROOM_CREATES_PER_DAY = 5;
-/** 멤버 0명인 방은 이만큼 안 열리면 정리 */
-export const EMPTY_ROOM_TTL_MS = 7 * DAY_MS;
+/** 멤버 0명인 방은 열람과 무관하게 생성 뒤 이만큼 지나면 정리 (열어 두기만 해서 방 자리를 붙잡지 못하게) */
+export const EMPTY_ROOM_TTL_MS = DAY_MS;
+/** 멤버 기록 (레벨, 경험치) 이 이만큼 안 바뀐 방은 정리 후보. 방이 가득 찼을 때 오래된 후보부터 회수 (보관 파일로) */
+export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
 /** 열람 시각 저장 간격. 열 때마다 전체 파일을 쓰지 않게 */
@@ -323,36 +325,67 @@ export class MapleRoomStore {
     return want.length === got.length && crypto.timingSafeEqual(want, got);
   }
 
+  /** 멤버 기록이 마지막으로 바뀐 시각 (레벨이나 경험치가 앞 점과 다른 마지막 날, 첫 점은 그 날). 기록이 없으면 생성 시각 */
+  private lastChangeAt(room: Room): number {
+    let last = -Infinity;
+    for (const m of room.members)
+      m.series.forEach((p, i) => {
+        const prev = m.series[i - 1];
+        if (!prev || prev.lv !== p.lv || prev.rate !== p.rate) last = Math.max(last, Date.parse(`${p.d}T00:00:00+09:00`));
+      });
+    return Number.isFinite(last) ? last : room.createdAt;
+  }
+
+  /** 기록 있는 방은 data/archive/<코드>-<날짜>.json 으로 보관 뒤 지움. 보관 실패면 안 지우고 false */
+  private retire(room: Room, now: number): boolean {
+    if (room.members.some((m) => m.series.length)) {
+      try {
+        const dir = path.join(path.dirname(this.statePath), 'archive');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${room.code}-${kstDate(now)}.json`), JSON.stringify(room));
+      } catch (error) {
+        // 방 코드는 보기 링크 비밀이라 로그에 안 남김. fs 오류 문구는 파일 경로 (코드 포함) 를 담아 오류 코드만
+        console.error('[maple-room] 보관 실패, 방 유지:', (error as NodeJS.ErrnoException).code ?? 'unknown');
+        return false;
+      }
+    }
+    delete this.state.rooms[room.code];
+    return true;
+  }
+
   /**
-   * 오래된 방 정리. 멤버 0명이고 7일 넘게 안 열린 방, 30일 넘게 안 열린 방.
-   * 기록 있는 방은 지우기 전에 data/archive/<코드>-<날짜>.json 으로. 보관 실패면 안 지움
+   * 오래된 방 정리. 멤버 0명이고 생성 뒤 하루 지난 방 (열람 무관), 30일 넘게 안 열린 방.
+   * 기록 있는 방은 지우기 전에 보관 파일로 (retire)
    */
   sweep(): number {
     const now = this.now();
     let removed = 0;
     for (const room of Object.values(this.state.rooms)) {
       const idle = now - Math.max(room.createdAt, room.openedAt ?? 0, room.lastAddedAt ?? 0);
-      const expired = (room.members.length === 0 && idle > EMPTY_ROOM_TTL_MS) || idle > IDLE_ROOM_TTL_MS;
+      const expired = (room.members.length === 0 && now - room.createdAt > EMPTY_ROOM_TTL_MS) || idle > IDLE_ROOM_TTL_MS;
       if (!expired || this.busy.has(room.code)) continue;
-      if (room.members.some((m) => m.series.length)) {
-        try {
-          const dir = path.join(path.dirname(this.statePath), 'archive');
-          fs.mkdirSync(dir, { recursive: true });
-          fs.writeFileSync(path.join(dir, `${room.code}-${kstDate(now)}.json`), JSON.stringify(room));
-        } catch (error) {
-          // 방 코드는 보기 링크 비밀이라 로그에 안 남김. fs 오류 문구는 파일 경로 (코드 포함) 를 담아 오류 코드만
-          console.error('[maple-room] 보관 실패, 방 유지:', (error as NodeJS.ErrnoException).code ?? 'unknown');
-          continue;
-        }
-      }
-      delete this.state.rooms[room.code];
-      removed += 1;
+      if (this.retire(room, now)) removed += 1;
     }
     if (removed) {
       console.log(`[maple-room] 오래된 방 ${removed}개 정리`);
       this.save();
     }
     return removed;
+  }
+
+  /** 방이 가득 찼을 때. 기록이 14일 넘게 안 바뀐 방 중 가장 오래된 하나를 보관 뒤 회수 (열람만으로는 안 살아남음) */
+  private reclaimStale(): boolean {
+    const now = this.now();
+    const stale = Object.values(this.state.rooms)
+      .filter((r) => !this.busy.has(r.code) && now - this.lastChangeAt(r) > STALE_ROOM_TTL_MS)
+      .sort((a, b) => this.lastChangeAt(a) - this.lastChangeAt(b));
+    for (const room of stale)
+      if (this.retire(room, now)) {
+        console.log('[maple-room] 방이 가득 차 기록이 멈춘 방 1개 회수');
+        this.save();
+        return true;
+      }
+    return false;
   }
 
   /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 메모리 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
@@ -367,7 +400,7 @@ export class MapleRoomStore {
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
     if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
-    if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
+    if (Object.keys(this.state.rooms).length >= MAX_ROOMS && !this.reclaimStale()) return 'full';
     let code = '';
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));
