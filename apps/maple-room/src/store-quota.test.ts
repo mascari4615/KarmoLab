@@ -28,7 +28,10 @@ function setup(opts: { failDates?: Set<string>; roomDailyCalls?: number } = {}) 
     const ok = (body: unknown) => ({ status: 200, json: async () => body });
     if (opts.failDates?.has(u.searchParams.get('date') ?? '')) return { status: 500, json: async () => ({}) };
     // zz 로 시작하는 닉네임은 없는 캐릭터
-    if (p.endsWith('/id') && name?.startsWith('zz')) return { status: 400, json: async () => ({}) };
+    if (p.endsWith('/id') && name === 'zzKey') return { status: 400, json: async () => ({ error: { name: 'OPENAPI00005', message: 'key' } }) };
+    if (p.endsWith('/id') && name === 'zzMaint') return { status: 400, json: async () => ({ error: { name: 'OPENAPI00010', message: 'maint' } }) };
+    if (p.endsWith('/id') && name === 'zz500') return { status: 500, json: async () => ({}) };
+    if (p.endsWith('/id') && name?.startsWith('zz')) return { status: 400, json: async () => ({ error: { name: 'OPENAPI00004', message: 'Please input valid parameter' } }) };
     if (p.endsWith('/id')) return ok({ ocid: `${name}xxxxxxxx`.slice(0, 12) + 'rest' });
     if (p.endsWith('/character/basic')) return ok({ character_level: 250, character_exp_rate: '10.5', character_name: ocid.slice(0, 4), character_class: 'x', world_name: 'w', character_guild_name: '', character_date_create: '2020-01-01T00:00+09:00' });
     if (p.endsWith('/character/stat')) return ok({ final_stat: [] });
@@ -160,18 +163,33 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.ok(store.getRoom(other.room.code)!.members[0].series.length >= 2);
   });
 
-  it('없는 닉네임은 1시간 기억해 같은 닉네임 재조회는 넥슨 0회, 다른 방도 같음 (보안 리뷰 3 M3)', async () => {
+  it('확정 없음 (400 OPENAPI00004) 만 방마다 1시간 기억: 같은 방 같은 닉네임 재조회 0회, 대소문자 다른 닉네임과 다른 방은 영향 없음 (보안 리뷰 3 M3)', async () => {
     const { store, code, calls, advance } = setup();
     const other = store.createRoom('other', '2.2.2.2');
     if (typeof other === 'string') throw new Error(other);
     assert.deepEqual(await store.addMember(code, 'zzGhost'), { ok: false, error: 'not_found' });
     const before = calls();
-    for (let i = 0; i < 20; i += 1) assert.deepEqual(await store.addMember(code, i % 2 ? 'ZZGHOST' : 'zzghost'), { ok: false, error: 'not_found' });
-    assert.deepEqual(await store.addMember(other.room.code, 'zzGhost'), { ok: false, error: 'not_found' });
-    assert.equal(calls() - before, 0);
+    for (let i = 0; i < 20; i += 1) assert.deepEqual(await store.addMember(code, ' zzGhost '), { ok: false, error: 'not_found' });
+    assert.equal(calls() - before, 0, '같은 방 같은 닉네임은 넥슨 0회');
+    // 대소문자만 다른 닉네임은 따로 물음 (일부러 없는 쪽을 만들어 실제 캐릭터 추가를 막지 못함)
+    await store.addMember(code, 'zzghost');
+    assert.equal(calls() - before, 1);
+    // 다른 방은 영향 없음
+    await store.addMember(other.room.code, 'zzGhost');
+    assert.equal(calls() - before, 2);
     advance(3600e3);
-    assert.deepEqual(await store.addMember(code, 'zzGhost'), { ok: false, error: 'not_found' });
-    assert.equal(calls() - before, 1, '1시간 뒤에는 다시 물음');
+    await store.addMember(code, 'zzGhost');
+    assert.equal(calls() - before, 3, '1시간 뒤에는 다시 물음');
+  });
+
+  it('확정 없음이 아닌 4xx (키 오류, 점검, 준비 중) 와 5xx 는 기억하지 않음', async () => {
+    const { store, code, calls } = setup();
+    for (const nick of ['zzKey', 'zzMaint', 'zz500']) {
+      await store.addMember(code, nick).catch(() => null);
+      const before = calls();
+      await store.addMember(code, nick).catch(() => null);
+      assert.ok(calls() - before >= 1, nick);
+    }
   });
 
   it('안 크는 캐릭터는 지난 날 채우기와 매일 갱신을 해도 방 활동 시각이 안 생김 (보안 리뷰 3 H1)', async () => {

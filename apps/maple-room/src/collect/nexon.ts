@@ -235,7 +235,7 @@ export class NexonMapleClient {
    * 넥슨 GET 한 번 (직렬 큐, 하루 예산, 429 재시도 포함). collect/*.ts 가 다른 엔드포인트를 부를 때 씀
    * - 4xx = null (데이터 없음), 5xx, 네트워크, 429 소진 = TransientError
    */
-  get(pathname: string, params: Record<string, string>, meter?: CallMeter): Promise<Json | null> {
+  get(pathname: string, params: Record<string, string>, meter?: CallMeter, onClientError?: (status: number, code: string | null) => void): Promise<Json | null> {
     if (!this.hasKey) return Promise.reject(new Error('no_key'));
     const url = new URL(NEXON_BASE + pathname);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
@@ -254,6 +254,12 @@ export class NexonMapleClient {
           const body = await res.json();
           return body && typeof body === 'object' ? (body as Json) : null;
         }
+        if (onClientError && res.status >= 400 && res.status < 500 && res.status !== 429) {
+          // 넥슨 오류 본문 { error: { name: 'OPENAPI000xx', message } }. 부르는 쪽이 확정 「없음」 만 가려 쓰게 코드를 넘김
+          const body = (await res.json().catch(() => null)) as { error?: { name?: unknown } } | null;
+          onClientError(res.status, typeof body?.error?.name === 'string' ? body.error.name : null);
+          return null;
+        }
         res.discard?.();
         if (res.status === 429) {
           const retryAfter = Number(res.headers?.get('retry-after'));
@@ -271,6 +277,19 @@ export class NexonMapleClient {
   async ocid(name: string, meter?: CallMeter): Promise<string | null> {
     const json = await this.get('/id', { character_name: name }, meter);
     return typeof json?.ocid === 'string' ? json.ocid : null;
+  }
+
+  /**
+   * ocid 조회에 「확정 없음」 구분. 'missing' = 400 OPENAPI00003 (유효하지 않은 식별자) 또는 OPENAPI00004 (유효하지 않은 파라미터,
+   * 없는 캐릭터 이름이 이 코드로 옴). 키 오류 (00005), 데이터 준비 중 (00009), 점검 (00010) 등 다른 4xx 는 null (캐시 금지)
+   */
+  async ocidOrMissing(name: string, meter?: CallMeter): Promise<string | 'missing' | null> {
+    let missing = false;
+    const json = await this.get('/id', { character_name: name }, meter, (status, code) => {
+      missing = status === 400 && (code === 'OPENAPI00003' || code === 'OPENAPI00004');
+    });
+    if (typeof json?.ocid === 'string') return json.ocid;
+    return missing ? 'missing' : null;
   }
 
   /**

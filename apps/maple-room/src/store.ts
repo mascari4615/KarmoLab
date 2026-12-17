@@ -192,7 +192,7 @@ export class MapleRoomStore {
   private readonly ipTags: DailyHmac;
   /** 종료 중. 새 작업 거절 */
   private closing = false;
-  /** 넥슨에 없던 닉네임 (소문자) -> 기록 시각. 1시간 안 같은 닉네임은 넥슨을 안 부름 (서비스 전체, 메모리) */
+  /** '방 코드|넥슨에 보낸 닉네임 (trim, NFC)' -> 확정 「없음」 기록 시각. 1시간 안 같은 방 같은 닉네임은 넥슨을 안 부름 (메모리, 방마다 따로) */
   private readonly missing = new Map<string, number>();
 
   constructor(client: NexonMapleClient, statePath: string, now: () => number = () => Date.now(), options: StoreOptions = {}) {
@@ -463,17 +463,20 @@ export class MapleRoomStore {
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
     const wanted = nickname.trim().toLowerCase();
     if (room.members.some((m) => !m.hidden && m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
-    if (this.now() - (this.missing.get(wanted) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
+    const asked = nickname.trim().normalize('NFC');
+    const missKey = `${code}|${asked}`;
+    if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
     const guard = this.lock(code);
     let handedOff = false;
     try {
       const meter = this.addMeter(room);
-      const ocid = await this.client.ocid(nickname.trim(), meter);
-      if (!ocid) {
-        for (const [name, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(name);
-        this.missing.set(wanted, this.now());
-        return { ok: false, error: 'not_found' };
+      const found = await this.client.ocidOrMissing(asked, meter);
+      if (found === 'missing') {
+        for (const [key, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(key);
+        this.missing.set(missKey, this.now());
       }
+      if (!found || found === 'missing') return { ok: false, error: 'not_found' };
+      const ocid = found;
       const id = ocid.slice(0, 12);
       const existing = room.members.find((m) => m.id === id);
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
