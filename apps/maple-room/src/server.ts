@@ -45,6 +45,7 @@ const server = http.createServer(
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
     collector: new DetailCollector(client),
     votes,
+    imageCacheDir: path.join(dataDir, 'img-cache'),
   }),
 );
 

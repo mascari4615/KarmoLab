@@ -3,6 +3,8 @@
  * - 라우트는 src/routes/*.ts 하나씩. 여기는 순서대로 물어보고 아무도 안 맡으면 404
  * - 남용 방지 = 방별 갱신 간격, 방 수와 멤버 수 상한, 하루 넥슨 호출 예산, 본문 크기 상한
  */
+import os from 'node:os';
+import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DailyHmac } from './daily-hmac.ts';
 import type { MapleRoomStore } from './store.ts';
@@ -16,6 +18,7 @@ import { VoteStore } from './votes.ts';
 import { staticRoute } from './routes/static.ts';
 import { healthRoute } from './routes/health.ts';
 import { detailRoute } from './routes/detail.ts';
+import { imgRoute, type ImgRouteOptions } from './routes/img.ts';
 import { DetailCollector } from './collect/detail.ts';
 import { NexonMapleClient } from './collect/nexon.ts';
 
@@ -31,6 +34,10 @@ export type HandlerOptions = RoomsOptions & {
   now?: () => number;
   /** 접근 로그 한 줄 받는 곳. 기본 console.log, 시험은 끔 */
   accessLog?: ((line: string) => void) | null;
+  /** 그림 대리 디스크 캐시 (기본 OS 임시 폴더) */
+  imageCacheDir?: string;
+  /** 그림 대리 받기 도구와 시계. 시험이 바꿈 */
+  img?: ImgRouteOptions;
 };
 
 /**
@@ -65,6 +72,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   const votes = options.votes ?? new VoteStore(null, options.now);
   const routes: Route[] = [
     healthRoute(),
+    imgRoute(options.imageCacheDir ?? path.join(os.tmpdir(), 'maple-room-img'), options.img),
     derivedRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/derived)
     detailRoute(store, options.collector ?? new DetailCollector(new NexonMapleClient(undefined)), demoPath),
     votesRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞

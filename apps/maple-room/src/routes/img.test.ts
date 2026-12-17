@@ -1,0 +1,167 @@
+/**
+ * 그림 대리 시험. 넥슨 그림 서버는 가짜.
+ * - SSRF: 등록은 https + open.api.nexon.com 정확 일치만, 클라이언트는 해시만 줌 (등록 안 된 해시는 넥슨을 안 부름)
+ * - 받기: 리다이렉트 안 따라감, image/* (svg 제외) 만, 512KB 상한
+ * - 디스크 캐시: 두 번째는 넥슨 0회, 7일 지나면 다시, 개수 상한 넘으면 오래된 것부터 지움
+ */
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http, { type Server } from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHandler } from '../app.ts';
+import { MapleRoomStore } from '../store.ts';
+import { NexonMapleClient } from '../collect/nexon.ts';
+import { allowedImageUrl, IMG_CACHE_TTL_MS, IMG_MAX_BYTES, proxyIcons, registerImage, resetImageRegistry, type ImgFetcher, type ImgFetchResult } from './img.ts';
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const ICON = 'https://open.api.nexon.com/static/maplestory/item/icon/KEIDJHOA';
+
+let fetched: string[] = [];
+/** URL 끝 조각으로 응답 모양을 고름 */
+const fakeImages: ImgFetcher = async (url) => {
+  fetched.push(url);
+  const tail = url.split('/').pop()!;
+  const res = (status: number, contentType: string, body: Buffer | null, contentLength: number | null = body?.length ?? null): ImgFetchResult => ({
+    status,
+    contentType,
+    contentLength,
+    body: body ? (async function* () { yield body; })() : null,
+    cancel: () => {},
+  });
+  if (tail === 'redirect') return res(302, 'text/html', Buffer.from('moved'));
+  if (tail === 'html') return res(200, 'text/html; charset=utf-8', Buffer.from('<script>alert(1)</script>'));
+  if (tail === 'svg') return res(200, 'image/svg+xml', Buffer.from('<svg onload="alert(1)"/>'));
+  if (tail === 'big') return res(200, 'image/png', Buffer.alloc(IMG_MAX_BYTES + 1));
+  if (tail === 'biglen') return res(200, 'image/png', Buffer.alloc(10), IMG_MAX_BYTES + 1);
+  if (tail === 'bigstream') return res(200, 'image/png', Buffer.alloc(IMG_MAX_BYTES + 1), null);
+  if (tail === 'gone') return res(404, 'text/plain', Buffer.from('no'));
+  return res(200, 'image/png', PNG);
+};
+
+let server: Server;
+let base: string;
+let dir: string;
+let clock = Date.parse('2026-12-18T03:00:00+09:00');
+
+async function start(maxFiles?: number) {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-img-'));
+  const store = new MapleRoomStore(new NexonMapleClient(undefined), path.join(dir, 'state.json'));
+  server = http.createServer(createHandler(store, path.join(dir, 'public'), path.join(dir, 'demo.json'), { imageCacheDir: path.join(dir, 'img'), img: { fetcher: fakeImages, now: () => clock, maxFiles } }));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address !== 'object') throw new Error('no port');
+  base = `http://127.0.0.1:${address.port}`;
+}
+
+beforeEach(async () => {
+  fetched = [];
+  clock = Date.parse('2026-12-18T03:00:00+09:00');
+  resetImageRegistry();
+  await start();
+});
+
+afterEach(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+const get = (p: string, init?: RequestInit) => fetch(base + p, init);
+
+describe('그림 대리 등록 (SSRF 방지)', () => {
+  it('https + open.api.nexon.com 정확 일치만 등록', () => {
+    assert.equal(allowedImageUrl(ICON), ICON);
+    const bad = [
+      'http://open.api.nexon.com/static/x', // https 아님
+      'https://open.api.nexon.com.evil.example/x', // 접미 속임
+      'https://evil.example/open.api.nexon.com/x',
+      'https://open.api.nexon.com@evil.example/x', // 계정 칸 속임 = 호스트 evil
+      'https://user:pw@open.api.nexon.com/x', // 계정 정보
+      'https://open.api.nexon.com:8443/x', // 다른 포트
+      'https://127.0.0.1/x',
+      'https://[::1]/x',
+      'file:///etc/passwd',
+      'javascript:alert(1)',
+      'https://api.nexon.com/x', // 다른 하위 도메인
+      'https://open.api.nexon.com/' + 'a'.repeat(2100), // 너무 긺
+      '',
+      42,
+      null,
+    ];
+    for (const raw of bad) assert.equal(allowedImageUrl(raw), null, String(raw).slice(0, 60));
+    assert.equal(registerImage('https://evil.example/x.png', 'char'), null);
+    assert.match(registerImage(ICON, 'item')!, /^\/img\/item\/[a-f0-9]{32}$/);
+  });
+
+  it('상세 값의 icon 만 같은 출처 경로로, 넥슨 URL 은 안 나감', () => {
+    const out = proxyIcons({ items: [{ name: 'a', icon: ICON }, { name: 'b', icon: 'https://evil.example/x.png' }], note: ICON });
+    assert.match(out.items[0].icon!, /^\/img\/item\//);
+    assert.equal(out.items[1].icon, null);
+    // icon 이 아닌 칸은 그대로 (등록도 안 함)
+    assert.equal(out.note, ICON);
+  });
+});
+
+describe('그림 대리 경로', () => {
+  it('등록된 그림은 받아서 캐시, 두 번째는 넥슨 안 부름', async () => {
+    const p = registerImage(ICON, 'item')!;
+    const first = await get(p);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('content-type'), 'image/png');
+    assert.equal(first.headers.get('x-content-type-options'), 'nosniff');
+    assert.deepEqual(Buffer.from(await first.arrayBuffer()), PNG);
+    assert.deepEqual(fetched, [ICON]);
+    assert.equal((await get(p)).status, 200);
+    assert.equal(fetched.length, 1);
+    // 재시작 (등록부 비움) 뒤에도 디스크 캐시는 서빙
+    resetImageRegistry();
+    assert.equal((await get(p)).status, 200);
+    assert.equal(fetched.length, 1);
+    // 7일 지나면 다시 받음
+    registerImage(ICON, 'item');
+    clock += IMG_CACHE_TTL_MS + 1;
+    assert.equal((await get(p)).status, 200);
+    assert.equal(fetched.length, 2);
+  });
+
+  it('등록 안 된 해시, 이상한 경로, 쿼리로 준 URL 은 넥슨을 안 부름', async () => {
+    const paths = [
+      '/img/char/' + 'a'.repeat(32),
+      '/img/char/' + 'a'.repeat(32) + '?url=' + encodeURIComponent(ICON),
+      '/img/char/' + encodeURIComponent(ICON),
+      '/img/char/..%2f..%2fstate.json',
+      '/img/char/' + 'A'.repeat(32),
+      '/img/other/' + 'a'.repeat(32),
+      '/img/char',
+      '/img/char/' + 'a'.repeat(32) + '/x',
+    ];
+    for (const p of paths) assert.equal((await get(p)).status, 404, p);
+    assert.equal((await get('/img/char/' + 'a'.repeat(32), { method: 'POST' })).status, 405);
+    assert.deepEqual(fetched, []);
+  });
+
+  it('리다이렉트, 그림 아닌 형식, svg, 크기 초과, 넥슨 실패는 502 이고 캐시 안 함', async () => {
+    for (const tail of ['redirect', 'html', 'svg', 'big', 'biglen', 'bigstream', 'gone']) {
+      const p = registerImage(`https://open.api.nexon.com/static/maplestory/test/${tail}`, 'char')!;
+      const res = await get(p);
+      assert.equal(res.status, 502, tail);
+      assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8', tail);
+    }
+    // 리다이렉트를 따라가지 않음 = 받은 URL 은 등록한 것뿐
+    assert.ok(fetched.every((u) => u.startsWith('https://open.api.nexon.com/static/maplestory/test/')));
+    assert.equal(fetched.length, 7);
+    assert.deepEqual(fs.existsSync(path.join(dir, 'img')) ? fs.readdirSync(path.join(dir, 'img')) : [], []);
+  });
+
+  it('개수 상한을 넘으면 오래된 것부터 지움', async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await start(2);
+    const paths = ['a', 'b', 'c'].map((t) => registerImage(`https://open.api.nexon.com/static/maplestory/item/icon/${t}`, 'item')!);
+    for (const p of paths) {
+      assert.equal((await get(p)).status, 200);
+      clock += 1000;
+    }
+    const files = fs.readdirSync(path.join(dir, 'img'));
+    assert.equal(files.length, 2);
+  });
+});

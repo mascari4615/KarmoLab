@@ -1,0 +1,251 @@
+/**
+ * 같은 출처 그림 대리. 넥슨 그림 (캐릭터 그림, 장비와 심볼 아이콘) 을 /img/<종류>/<해시> 로 서빙해 CSP img-src 'self' 를 유지.
+ * - SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 registerImage 로 등록하고 해시로 가리킴
+ * - 등록 조건: https, 호스트 open.api.nexon.com 정확 일치, 포트와 계정 정보 없음, 길이 2KB 이하
+ * - 받기 조건: 리다이렉트 따라가지 않음 (3xx 는 실패), 200 만, content-type 은 png, gif, jpeg, webp 만 (svg 거절), 512KB 상한, 5초 시간 제한
+ * - 디스크 캐시: MAPLE_ROOM_DATA/img-cache/<해시>.<확장자>. 7일 지나면 다시 받음. 합계 64MB, 2000개를 넘으면 오래된 것부터 지움
+ * - 등록부는 메모리 (최근 4000개). 재시작 뒤에는 방이나 상세를 열 때 다시 등록되고, 디스크에 있는 그림은 등록 없이도 서빙
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { SECURITY_HEADERS, send, type Route } from '../http.ts';
+
+export const IMG_KINDS = ['char', 'item'] as const;
+export type ImgKind = (typeof IMG_KINDS)[number];
+export const IMG_ALLOWED_HOST = 'open.api.nexon.com';
+export const IMG_MAX_BYTES = 512 * 1024;
+export const IMG_TIMEOUT_MS = 5000;
+export const IMG_CACHE_TTL_MS = 7 * 86400e3;
+export const IMG_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+export const IMG_CACHE_MAX_FILES = 2000;
+const REGISTRY_MAX = 4000;
+const URL_MAX = 2048;
+
+/** 확장자 <-> content-type. svg 는 스크립트를 품을 수 있어 뺌 */
+const TYPES: Record<string, string> = { png: 'image/png', gif: 'image/gif', jpg: 'image/jpeg', webp: 'image/webp' };
+const EXT_OF: Record<string, string> = Object.fromEntries(Object.entries(TYPES).map(([ext, type]) => [type, ext]));
+const HASH = /^[a-f0-9]{32}$/;
+
+/** 해시 -> 넥슨 URL. 삽입 순서 = 오래된 순 */
+const registry = new Map<string, string>();
+
+/** 넥슨 그림 URL 이 등록 조건에 맞으면 정규화한 문자열, 아니면 null */
+export function allowedImageUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw || raw.length > URL_MAX) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.hostname !== IMG_ALLOWED_HOST || u.port !== '' || u.username || u.password) return null;
+  u.hash = '';
+  return u.toString();
+}
+
+const hashOf = (url: string) => crypto.createHash('sha256').update(url).digest('hex').slice(0, 32);
+
+/**
+ * 서버가 넥슨 응답에서 본 그림 URL 을 등록하고 같은 출처 경로를 돌려줌. 조건에 안 맞으면 null.
+ * 화면으로 나가는 값은 이 경로뿐 (넥슨 URL 은 안 나감)
+ */
+export function registerImage(raw: unknown, kind: ImgKind): string | null {
+  const url = allowedImageUrl(raw);
+  if (!url) return null;
+  const hash = hashOf(url);
+  registry.delete(hash);
+  registry.set(hash, url);
+  while (registry.size > REGISTRY_MAX) registry.delete(registry.keys().next().value!);
+  return `/img/${kind}/${hash}`;
+}
+
+/** 시험 전용 */
+export const resetImageRegistry = () => registry.clear();
+
+/**
+ * 정리한 상세 값 안의 `icon` 필드 (넥슨 URL) 를 같은 출처 경로로 바꿈. 조건에 안 맞으면 null.
+ * 제자리 수정이 아니라 새 값을 만듦 (저장본은 넥슨 URL 그대로)
+ */
+export function proxyIcons<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v) => proxyIcons(v)) as T;
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) out[k] = k === 'icon' ? registerImage(v, 'item') : proxyIcons(v);
+  return out as T;
+}
+
+export interface ImgFetchResult {
+  status: number;
+  contentType: string;
+  contentLength: number | null;
+  /** 몸통을 조각으로. 상한을 넘으면 받는 쪽이 멈춤 */
+  body: AsyncIterable<Uint8Array> | null;
+  cancel: () => void;
+}
+export type ImgFetcher = (url: string) => Promise<ImgFetchResult>;
+
+const defaultFetcher: ImgFetcher = async (url) => {
+  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(IMG_TIMEOUT_MS), headers: { accept: 'image/png,image/webp,image/gif,image/jpeg' } });
+  const len = Number(res.headers.get('content-length'));
+  return {
+    status: res.status,
+    contentType: res.headers.get('content-type') ?? '',
+    contentLength: Number.isFinite(len) && res.headers.has('content-length') ? len : null,
+    body: res.body as AsyncIterable<Uint8Array> | null,
+    cancel: () => void res.body?.cancel().catch(() => {}),
+  };
+};
+
+class ImgError extends Error {}
+
+/** 넥슨에서 그림 하나. 조건 위반은 ImgError */
+async function download(fetcher: ImgFetcher, url: string): Promise<{ bytes: Buffer; ext: string }> {
+  // 등록부에 있는 URL 이라도 받기 직전에 다시 확인
+  if (allowedImageUrl(url) !== url) throw new ImgError('host');
+  const res = await fetcher(url);
+  try {
+    if (res.status !== 200) throw new ImgError(`status ${res.status}`);
+    const ext = EXT_OF[res.contentType.split(';')[0].trim().toLowerCase()];
+    if (!ext) throw new ImgError('type');
+    if (res.contentLength != null && res.contentLength > IMG_MAX_BYTES) throw new ImgError('size');
+    if (!res.body) throw new ImgError('empty');
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of res.body) {
+      size += chunk.length;
+      if (size > IMG_MAX_BYTES) throw new ImgError('size');
+      chunks.push(Buffer.from(chunk));
+    }
+    if (!size) throw new ImgError('empty');
+    return { bytes: Buffer.concat(chunks), ext };
+  } finally {
+    res.cancel();
+  }
+}
+
+export interface ImgRouteOptions {
+  fetcher?: ImgFetcher;
+  now?: () => number;
+  maxBytes?: number;
+  maxFiles?: number;
+}
+
+/** GET /img/:kind/:hash. 캐시 폴더 = cacheDir */
+export function imgRoute(cacheDir: string, options: ImgRouteOptions = {}): Route {
+  const fetcher = options.fetcher ?? defaultFetcher;
+  const now = options.now ?? (() => Date.now());
+  const maxBytes = options.maxBytes ?? IMG_CACHE_MAX_BYTES;
+  const maxFiles = options.maxFiles ?? IMG_CACHE_MAX_FILES;
+  const inflight = new Map<string, Promise<{ bytes: Buffer; ext: string } | null>>();
+
+  const cached = (hash: string): { file: string; ext: string; fresh: boolean } | null => {
+    for (const ext of Object.keys(TYPES)) {
+      const file = path.join(cacheDir, `${hash}.${ext}`);
+      try {
+        const st = fs.statSync(file);
+        return { file, ext, fresh: now() - st.mtimeMs < IMG_CACHE_TTL_MS };
+      } catch {
+        /* 없음 */
+      }
+    }
+    return null;
+  };
+
+  /** 합계와 개수 상한을 넘으면 오래된 (mtime) 것부터, 7일 지난 것도 지움 */
+  const sweep = () => {
+    try {
+      const files = fs
+        .readdirSync(cacheDir)
+        .filter((f) => /^[a-f0-9]{32}\.[a-z]+$/.test(f))
+        .map((f) => {
+          const st = fs.statSync(path.join(cacheDir, f));
+          return { f, size: st.size, at: st.mtimeMs };
+        })
+        .sort((a, b) => a.at - b.at);
+      let total = files.reduce((s, x) => s + x.size, 0);
+      let count = files.length;
+      for (const x of files) {
+        if (total <= maxBytes && count <= maxFiles && now() - x.at < IMG_CACHE_TTL_MS) break;
+        fs.rmSync(path.join(cacheDir, x.f), { force: true });
+        total -= x.size;
+        count -= 1;
+      }
+    } catch (error) {
+      console.error('[maple-room] 그림 캐시 정리 실패:', error);
+    }
+  };
+
+  const fetchAndStore = async (hash: string, url: string) => {
+    try {
+      const got = await download(fetcher, url);
+      try {
+        fs.mkdirSync(cacheDir, { recursive: true });
+        for (const ext of Object.keys(TYPES)) fs.rmSync(path.join(cacheDir, `${hash}.${ext}`), { force: true });
+        const file = path.join(cacheDir, `${hash}.${got.ext}`);
+        const tmp = `${file}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, got.bytes);
+        fs.renameSync(tmp, file);
+        // 받은 시각 = mtime (7일 판정과 오래된 순 정리의 기준)
+        fs.utimesSync(file, now() / 1000, now() / 1000);
+        sweep();
+      } catch (error) {
+        console.error('[maple-room] 그림 캐시 저장 실패:', error);
+      }
+      return got;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(`[maple-room] 그림 받기 실패 ${hash}: ${reason}`);
+      return null;
+    }
+  };
+
+  const reply = (res: Parameters<Route>[1], bytes: Buffer, ext: string, head: boolean) => {
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': TYPES[ext],
+      'Content-Length': bytes.length,
+      // 해시 = URL 이라 같은 주소는 같은 그림. 하루 캐시
+      'Cache-Control': 'public, max-age=86400',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    });
+    res.end(head ? undefined : bytes);
+  };
+
+  return async (req, res, _url, parts) => {
+    if (parts[0] !== 'img') return false;
+    const method = req.method ?? 'GET';
+    if (method !== 'GET' && method !== 'HEAD') {
+      send(res, 405, { error: 'method' });
+      return true;
+    }
+    const [, kind, hash] = parts;
+    if (parts.length !== 3 || !(IMG_KINDS as readonly string[]).includes(kind) || !HASH.test(hash ?? '')) {
+      send(res, 404, { error: 'not_found' });
+      return true;
+    }
+    const hit = cached(hash);
+    if (hit?.fresh) {
+      reply(res, fs.readFileSync(hit.file), hit.ext, method === 'HEAD');
+      return true;
+    }
+    const url = registry.get(hash);
+    if (!url) {
+      // 등록부에 없으면 (재시작 뒤 등) 지난 캐시라도 줌. 그것도 없으면 404
+      if (hit) reply(res, fs.readFileSync(hit.file), hit.ext, method === 'HEAD');
+      else send(res, 404, { error: 'not_found' });
+      return true;
+    }
+    let job = inflight.get(hash);
+    if (!job) {
+      job = fetchAndStore(hash, url).finally(() => inflight.delete(hash));
+      inflight.set(hash, job);
+    }
+    const got = await job;
+    if (got) reply(res, got.bytes, got.ext, method === 'HEAD');
+    else if (hit) reply(res, fs.readFileSync(hit.file), hit.ext, method === 'HEAD');
+    else send(res, 502, { error: 'upstream' });
+    return true;
+  };
+}
