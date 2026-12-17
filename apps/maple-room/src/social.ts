@@ -3,7 +3,8 @@
  * - votes.ts 와 같은 방식: 방 저장본과 따로 같은 데이터 폴더의 maple-room-social.json, 임시 파일 뒤 rename
  * - 쓰는 사람은 로그인 없음. 기기 토큰을 방 코드와 섞은 해시 (VoteStore.voterKey) 로만 저장
  * - 응원, 예측은 보기 링크로 가능 (기기당 대상당 하루 1회). 개인 목표, 내기는 편집 키 (부르는 쪽이 확인)
- * - 속도 제한: IP 분당 쓰기, 방 시간당 쓰기, IP 마다 방 하루 새 기기 수 (편집 키 쓰기는 방 시간당만). 기록은 메모리 (재시작하면 비워짐)
+ * - 속도 제한: IP 분당 쓰기, 방 시간당 새 쓰기, IP 마다 방 하루 새 기기 수 (편집 키 쓰기는 방 시간당만). 기록은 메모리 (재시작하면 비워짐)
+ *   같은 기기의 예측 고치기는 방 상한 대신 기기 시간당 상한 (한 기기가 고치기를 반복해 방 전체 쓰기를 막지 못하게)
  * - 깨진 파일은 옆에 보존하고 빈 상태로 시작. path 가 없으면 메모리만 (시험)
  * - 돈과 결제는 다루지 않음. 벌칙 문구는 40자, 링크와 숫자 열 금지, 화면은 이스케이프해서 냄
  */
@@ -16,7 +17,10 @@ import { VoteStore } from './votes.ts';
 
 export const SOCIAL_LIMITS = {
   writesPerIpPerMinute: 6,
+  /** 방마다 시간당 새 쓰기 (응원, 새 예측, 편집 키 쓰기) */
   writesPerRoomPerHour: 120,
+  /** 같은 기기 (토큰) 의 예측 고치기, 시간당. 방 상한과 따로 */
+  writesPerTokenPerHour: 6,
   /** IP 마다 방 하나에 하루 새 기기 (토큰을 바꿔 응원을 부풀리는 것 막음) */
   newDevicesPerIpPerDay: 3,
   /** 방 하루 응원, 예측 각각 상한 */
@@ -135,10 +139,11 @@ export class SocialStore {
     return true;
   }
 
-  /** 쓰기 공통 속도 제한 (IP 분당, 방 시간당) */
-  guard(code: string, ipKey: string): boolean {
+  /** 보기 링크 쓰기 속도 제한: IP 분당, 그리고 새 쓰기면 방 시간당, 같은 기기 고치기면 기기 시간당 */
+  private guard(code: string, ipKey: string, fix: { voter: string } | null = null): boolean {
     const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
-    return this.allow(`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3) && this.guardRoom(code);
+    if (!this.allow(`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3)) return false;
+    return fix ? this.allow(`voter|${code}|${fix.voter}`, SOCIAL_LIMITS.writesPerTokenPerHour, 3600e3) : this.guardRoom(code);
   }
 
   /** 편집 키 쓰기 (목표, 내기) 는 방 시간당 상한만. 편집자가 멤버 여럿 목표를 한 번에 정해도 막히지 않게 */
@@ -185,7 +190,7 @@ export class SocialStore {
     const r = this.room(code);
     const have = r.preds.find((p) => p.day === day && p.v === v && p.to === to);
     if (!have && r.preds.filter((p) => p.day === day).length >= SOCIAL_LIMITS.perRoomPerDay) return { ok: false, error: 'full' };
-    if (!this.guard(code, ipKey)) return { ok: false, error: 'rate_limit' };
+    if (!this.guard(code, ipKey, have ? { voter: v } : null)) return { ok: false, error: 'rate_limit' };
     if (!have && !this.newDeviceOk(code, clockDay, v, ipKey, this.seenToday(r, clockDay, v))) return { ok: false, error: 'new_device_limit' };
     if (have) Object.assign(have, { name, pct, at: this.now() });
     else r.preds.push({ day, v, name, to, pct, at: this.now() });

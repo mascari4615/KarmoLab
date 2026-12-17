@@ -134,6 +134,19 @@ describe('내일 몇 퍼센트', () => {
     assert.equal((await view(tok(9))).predict.open[0].mine, false);
   });
 
+  it('같은 기기 예측 고치기 반복은 기기 시간당 상한, 다른 사람 쓰기는 계속 됨 (보안 리뷰 3 M1)', async () => {
+    const ip = '10.5.5.5';
+    let ok = 0;
+    for (let i = 0; i < 130; i++) {
+      const r = await post('predict', { name: '공격', to: 'demo00000001', pct: i % 50 }, { ip, token: tok(55) });
+      if (r.status === 200) ok += 1;
+      clock += 10_100;
+    }
+    assert.equal(ok, 1 + SOCIAL_LIMITS.writesPerTokenPerHour);
+    assert.equal((await post('cheer', { name: '친구', to: 'demo00000002' }, { token: tok(56) })).status, 200);
+    assert.equal((await post('predict', { name: '친구', to: 'demo00000002', pct: 10 }, { token: tok(57) })).status, 200);
+  });
+
   it('대상 날 0시 (KST) 뒤는 마감, 모레 이후는 거절', async () => {
     const r = await post('predict', { name: '민트', to: 'demo00000001', pct: 30, day: '2026-12-17' });
     assert.deepEqual([r.status, ((await r.json()) as any).error], [409, 'closed']);

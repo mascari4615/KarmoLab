@@ -2,7 +2,8 @@
  * 방 놀이 저장소: 친구 투표 (이번 주 MVP 맞히기) 와 공동 목표 값.
  * - 방 저장본 (store.ts) 과 따로 같은 데이터 폴더의 maple-room-votes.json. 임시 파일 뒤 rename
  * - 투표자는 로그인 없음. 기기마다 무작위 토큰 (화면 localStorage) 을 방 코드와 섞어 해시로만 저장
- * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한 셋: IP 분당 쓰기, 방 시간당 쓰기, IP 마다 방 한 주 새 투표자 수
+ * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP 마다 방 한 주 새 투표자 수,
+ *   새 투표자의 첫 표는 방 시간당 상한, 같은 기기의 표 바꾸기는 기기 시간당 상한 (방 상한을 안 씀. 한 기기가 바꾸기를 반복해 방 전체 투표를 막지 못하게)
  * - 속도 제한 기록은 메모리. 재시작하면 비워짐 (투표자 상한과 투표 창은 파일에 남아 그대로)
  * - path 가 없으면 메모리만 (시험)
  */
@@ -15,8 +16,10 @@ import { VOTE_RULES, type Ballot, type FrozenWeek } from './derive/vote.ts';
 export const VOTE_LIMITS = {
   /** IP (정규화) 마다 분당 쓰기 */
   writesPerIpPerMinute: 6,
-  /** 방마다 시간당 쓰기 */
+  /** 방마다 시간당 새 투표자 첫 표 (서로 다른 기기의 새 쓰기만) */
   writesPerRoomPerHour: 120,
+  /** 같은 기기 (토큰) 의 표 바꾸기, 시간당. 방 상한과 따로 */
+  writesPerTokenPerHour: 6,
   /** IP 마다 방 하나에 한 주 새 투표자 (토큰을 바꿔 여러 표 넣기 막음). 투표 창이 이틀이라 주 단위 */
   newVotersPerIpPerWeek: 3,
 } as const;
@@ -130,13 +133,13 @@ export class VoteStore {
     if (isNew && Object.keys(box).length >= VOTE_RULES.votersPerWeek) return { ok: false, error: 'voters_full' };
     const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
     if (!this.allow(`ip|${ipHash}`, VOTE_LIMITS.writesPerIpPerMinute, 60e3)) return { ok: false, error: 'rate_limit' };
-    if (!this.allow(`room|${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
     if (isNew) {
       const k = `${ipHash}|${code}|${week}`;
       const n = this.newVoters.get(k) ?? 0;
       if (n >= VOTE_LIMITS.newVotersPerIpPerWeek) return { ok: false, error: 'new_voter_limit' };
+      if (!this.allow(`room|${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
       this.newVoters.set(k, n + 1);
-    }
+    } else if (!this.allow(`voter|${code}|${voter}`, VOTE_LIMITS.writesPerTokenPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
     box[voter] = { name, pick, at: this.now() };
     this.room(code).weeks[week] = box;
     this.prune(code, week);

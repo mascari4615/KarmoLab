@@ -103,6 +103,27 @@ describe('친구 투표', () => {
     assert.equal((await getVotes()).current.voters, 3);
   });
 
+  it('한 기기의 표 바꾸기 반복은 기기 시간당 상한에서 멈추고, 방 상한을 태우지 않는다 (보안 리뷰 3 M1)', async () => {
+    // 리뷰 재현 R2: IP 하나 + 토큰 하나가 분당 상한 안쪽으로 130번 바꾸면 방 시간당 120 을 다 써서 다른 사람 첫 표가 429
+    const ip = '10.6.6.6';
+    let ok = 0;
+    let limited = 0;
+    for (let i = 0; i < 130; i++) {
+      const r = await vote({ name: '공격', pick: i % 2 ? 'demo00000001' : 'demo00000003' }, tok(66), ip);
+      if (r.status === 200) ok += 1;
+      else limited += 1;
+      clock += 10_100;
+    }
+    // 첫 표 1 + 시간당 바꾸기 6 이 약 22분 안에 다 쓰임
+    assert.equal(ok, 1 + VOTE_LIMITS.writesPerTokenPerHour);
+    assert.equal(limited, 130 - ok);
+    const friend = await vote({ name: '친구', pick: 'demo00000003' }, tok(77), '10.7.7.77');
+    assert.equal(friend.status, 200);
+    // 한 시간 지나면 그 기기도 다시 바꿀 수 있음
+    clock += 3600e3;
+    assert.equal((await vote({ name: '공격', pick: 'demo00000003' }, tok(66), ip)).status, 200);
+  });
+
   it('주 경계: 투표는 목, 금만. 수 23:59 는 앞 주라 닫힘, 목 0:00 부터 새 주', async () => {
     clock = Date.parse('2026-12-19T00:00:00+09:00'); // 토
     const sat = await vote({ name: '민트', pick: 'demo00000003' });
