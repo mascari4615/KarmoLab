@@ -40,6 +40,32 @@ export interface Point {
   union: number | null;
   /** 날짜 없이 부른 실시간 값. 그날이 지나면 날짜별 조회로 다시 받을 대상 */
   live?: boolean;
+  /** basic.access_flag (최근 7일 접속). 옛 저장본과 응답에 없으면 없음 (WP8a) */
+  acc?: boolean;
+  /** 해방 퀘스트 단계 (basic.liberation_quest_clear, 옛 응답은 _flag 참 = 1) */
+  lib?: number;
+  /** 전직 차수 (basic.character_class_level) */
+  clv?: number;
+  /** 그날 길드 이름. 빈 문자열 = 길드 없음 */
+  guild?: string;
+}
+
+/** basic 응답에서 하루 점에 남기는 계정 필드 (추가 호출 0). 없는 필드는 안 넣음 */
+export function basicExtras(basic: Record<string, unknown>): Pick<Point, 'acc' | 'lib' | 'clv' | 'guild'> {
+  const out: Pick<Point, 'acc' | 'lib' | 'clv' | 'guild'> = {};
+  const flag = (v: unknown): boolean | null => (v === true || v === 'true' ? true : v === false || v === 'false' ? false : null);
+  const acc = flag(basic.access_flag);
+  if (acc != null) out.acc = acc;
+  const lib = finiteOrNull(basic.liberation_quest_clear);
+  if (lib != null) out.lib = lib;
+  else {
+    const old = flag(basic.liberation_quest_clear_flag);
+    if (old != null) out.lib = old ? 1 : 0;
+  }
+  const clv = finiteOrNull(basic.character_class_level);
+  if (clv != null) out.clv = clv;
+  if (typeof basic.character_guild_name === 'string' || basic.character_guild_name === null) out.guild = basic.character_guild_name ?? '';
+  return out;
 }
 
 export interface CharacterMeta {
@@ -267,6 +293,7 @@ export class NexonMapleClient {
       rate: finiteOrNull(basic.character_exp_rate),
       power: finiteOrNull(powerRaw),
       union: typeof union?.union_level === 'number' ? union.union_level : null,
+      ...basicExtras(basic),
     };
     if (!date) point.live = true;
     return {

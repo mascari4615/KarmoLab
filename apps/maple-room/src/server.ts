@@ -7,7 +7,8 @@
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
  * - PORT                       듣는 포트 (기본 4630)
  * - HOST                       듣는 주소 (기본 127.0.0.1). 루프백일 때만 CF-Connecting-IP 를 믿음
- * - SIGTERM, SIGINT            새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
+ * - 매일 수집                    KST 02:10 뒤 하루 한 번 모든 방 (collect/daily-run.ts). 마지막 실행은 data/maple-room-daily.json
+ * - SIGTERM, SIGINT           새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
  */
 import http from 'node:http';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import { SocialStore } from './social.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
+import { DailyCollector } from './collect/daily-run.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(process.env.MAPLE_ROOM_DATA || path.join(appRoot, 'data'));
@@ -70,12 +72,18 @@ const sweeper = setInterval(sweep, 3600e3);
 sweeper.unref();
 sweep();
 
+// 매일 자동 수집 (KST 02:10 뒤 하루 한 번, 마지막 실행 날짜는 파일에). 키가 없으면 안 돎
+const daily = new DailyCollector(store, path.join(dataDir, 'maple-room-daily.json'));
+if (store.hasKey) daily.start();
+
 let stopping = false;
 async function stop(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   console.log(`[maple-room] ${signal}, 진행 중 작업을 마치고 종료`);
   clearInterval(sweeper);
+  // 매일 수집은 다음 방으로 안 넘어감. 진행 중인 방은 store.shutdown 이 기다림
+  void daily.stop();
   server.close();
   server.closeIdleConnections();
   await store.shutdown(10_000);

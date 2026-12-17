@@ -1,0 +1,148 @@
+/**
+ * 매일 자동 수집 (WP8a). 방을 아무도 안 열어도 하루 한 번 어제 확정값, 장비, 심볼, 헥사를 받음.
+ * - KST 02:10 이후 첫 확인 때 하루 한 번. 모든 방을 오늘 기록이 오래된 순으로 (store.dailyOrder), 방마다 store.runDaily
+ * - 마지막 실행 날짜와 끝낸 방을 파일에 남김. 재시작해도 같은 날 다시 돌지 않고, 중간에 멈췄으면 남은 방만 이어서
+ * - 실행 중 겹침 방지 (확인이 겹쳐도 하나만), 종료 신호 때 다음 방으로 넘어가지 않음
+ * - 전역 예산이 다하면 그날은 멈춤 (남은 방은 다음 날이나 방을 열 때)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { kstDate } from './nexon.ts';
+import type { MapleRoomStore } from '../store.ts';
+
+/** 매일 수집을 시작하는 KST 시각 (분). 넥슨 확정값 (2시) 뒤 여유 10분 */
+export const DAILY_RUN_AFTER_MIN_KST = 2 * 60 + 10;
+/** 시각 확인 간격 */
+export const DAILY_CHECK_MS = 5 * 60e3;
+
+interface RunFile {
+  /** 마지막으로 시작한 KST 날짜 */
+  day: string;
+  /** 그날 끝낸 방 코드 */
+  done: string[];
+  /** 그날 실행을 끝냄 (모든 방을 돌았거나 예산 소진) */
+  finished: boolean;
+}
+
+export type DailyRunner = Pick<MapleRoomStore, 'dailyOrder' | 'runDaily' | 'budgetLeft'>;
+
+export class DailyCollector {
+  private readonly store: DailyRunner;
+  private readonly filePath: string;
+  private readonly now: () => number;
+  private running: Promise<void> | null = null;
+  private stopped = false;
+  private timer: NodeJS.Timeout | undefined;
+  private state: RunFile;
+  private readonly log: (line: string) => void;
+
+  constructor(store: DailyRunner, filePath: string, now: () => number = () => Date.now(), log: (line: string) => void = (line) => console.log(line)) {
+    this.store = store;
+    this.filePath = filePath;
+    this.now = now;
+    this.log = log;
+    this.state = this.load();
+  }
+
+  private load(): RunFile {
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.filePath, 'utf8')) as Partial<RunFile>;
+      if (typeof saved.day === 'string') return { day: saved.day, done: Array.isArray(saved.done) ? saved.done.filter((c) => typeof c === 'string') : [], finished: saved.finished === true };
+    } catch {
+      /* 파일 없음이나 깨짐 = 한 번도 안 돎 */
+    }
+    return { day: '', done: [], finished: false };
+  }
+
+  private save(): void {
+    const tmp = `${this.filePath}.${process.pid}.tmp`;
+    try {
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      fs.writeFileSync(tmp, JSON.stringify(this.state));
+      fs.renameSync(tmp, this.filePath);
+    } catch (error) {
+      console.error('[maple-room] 매일 수집 기록 저장 실패:', (error as NodeJS.ErrnoException).code ?? error);
+    }
+  }
+
+  /** 마지막 실행 날짜 (시험, 상태 확인) */
+  get lastDay(): string {
+    return this.state.day;
+  }
+
+  get isRunning(): boolean {
+    return this.running !== null;
+  }
+
+  /** 지금 돌 차례인가. KST 02:10 이후이고 오늘 실행을 아직 안 끝냄 */
+  due(): boolean {
+    const ms = this.now();
+    const kst = new Date(ms + 9 * 3600e3);
+    if (kst.getUTCHours() * 60 + kst.getUTCMinutes() < DAILY_RUN_AFTER_MIN_KST) return false;
+    return !(this.state.day === kstDate(ms) && this.state.finished);
+  }
+
+  /** 시각 확인 한 번. 돌 차례면 시작하고 그 작업을 돌려줌. 실행 중이면 그 작업 */
+  tick(): Promise<void> | null {
+    if (this.stopped) return null;
+    if (this.running) return this.running;
+    if (!this.due()) return null;
+    this.running = this.run().finally(() => (this.running = null));
+    return this.running;
+  }
+
+  private async run(): Promise<void> {
+    const today = kstDate(this.now());
+    if (this.state.day !== today) this.state = { day: today, done: [], finished: false };
+    this.save();
+    const resumed = this.state.done.length;
+    const before = this.store.budgetLeft;
+    let rooms = 0;
+    let stopReason = '';
+    for (const code of this.store.dailyOrder()) {
+      if (this.stopped) {
+        stopReason = 'stop';
+        break;
+      }
+      if (this.state.done.includes(code)) continue;
+      let result: Awaited<ReturnType<DailyRunner['runDaily']>>;
+      try {
+        result = await this.store.runDaily(code);
+      } catch (error) {
+        console.error('[maple-room] 매일 수집 방 실패:', error instanceof Error ? error.message : error);
+        result = 'ok';
+      }
+      if (result === 'closing') {
+        stopReason = 'stop';
+        break;
+      }
+      this.state.done.push(code);
+      this.save();
+      if (result === 'ok') rooms += 1;
+      if (result === 'budget') {
+        stopReason = 'budget';
+        break;
+      }
+    }
+    // 종료 신호로 멈춘 날은 끝냄 표시를 안 해서 재시작 뒤 남은 방만 이어서 돎
+    if (stopReason !== 'stop') this.state.finished = true;
+    this.save();
+    // 방 코드는 보기 링크 비밀이라 로그에 안 남김
+    this.log(`[maple-room] 매일 수집 ${today}: 방 ${rooms}개${resumed ? ` (이어서, 앞서 ${resumed}개)` : ''}, 넥슨 호출 ${Math.max(0, before - this.store.budgetLeft)}회${stopReason ? `, 멈춤 ${stopReason}` : ''}`);
+  }
+
+  /** 주기 확인 시작. 바로 한 번 확인 (재시작 직후가 02:10 뒤면 그날 몫을 돎) */
+  start(intervalMs = DAILY_CHECK_MS): void {
+    this.stopped = false;
+    this.timer = setInterval(() => void this.tick(), intervalMs);
+    this.timer.unref();
+    void this.tick();
+  }
+
+  /** 종료 신호 때. 새 방으로 안 넘어가고, 진행 중인 방이 끝나기를 기다림 */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    clearInterval(this.timer);
+    await this.running;
+  }
+}

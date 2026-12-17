@@ -614,8 +614,8 @@ describe('넥슨 호출 안정화 (리뷰 1)', () => {
     clock = NOW + 2 * 60_000;
     assert.equal((await post(`/api/rooms/${room.code}/refresh`, {})).status, 200);
     await store.idle(room.code);
-    // 장비 (하루 1회, collect/equipment.ts) 는 따로 셈
-    assert.deepEqual(calls.map((c) => c.split('?')[0]).filter((p) => !p.endsWith('/item-equipment')), ['/maplestory/v1/character/basic', '/maplestory/v1/character/stat']);
+    // 장비, 심볼, 헥사 (하루 1회, collect/equipment.ts, snapshot.ts) 는 따로 셈
+    assert.deepEqual(calls.map((c) => c.split('?')[0]).filter((p) => !/\/(item-equipment|symbol-equipment|hexamatrix)$/.test(p)),['/maplestory/v1/character/basic', '/maplestory/v1/character/stat']);
     // 같은 날 union 값은 그대로 이어 씀 (null 로 덮지 않음)
     const today = store.getRoom(room.code)!.members[0].series.at(-1)!;
     assert.equal(today.d, kstDate(NOW));
