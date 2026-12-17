@@ -19,7 +19,7 @@ npm run typecheck
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503 |
-| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
+| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 상세 탭 몫 = 예산의 15%, 방별 몫 = (예산 - 상세 몫) / 방 상한 20 (900 이면 상세 135, 방 38). 서비스 단계 키로 바꾸면 이것만 올림 |
@@ -71,6 +71,20 @@ npm run typecheck
 - 주간 보스: `/derived` 의 weeklyBoss. 체력바, 막타, 기여도 막대 (1등 대비, 체력 대비 %)
 - 결산 카드: `GET /api/rooms/:code/recap?kind=week|lastWeek|season` (`derive/recap.ts`). 멤버별 기간 칭호 (MVP, 레벨업왕, 꾸준왕, 한방왕, 메달 수집가, 잠수왕. 동점 모두, 대표는 앞 순서), 메달, 점수 등급, 최고의 하루. 화면은 1080 x 1920 canvas 를 그대로 보여 주고 「이미지로 저장」이 그 PNG 를 내려받게 함 (외부 라이브러리 없음)
 - 모의 방: `fixtures/demo-votes.json` (지난 세 주 확정, 이번 주 3표). 시계 = 모의 기록 마지막 날 2026-12-17. 쓰기는 403
+
+## 방 안 쓰기 놀이 (WP8d, 넥슨 호출 0)
+
+- 저장: `maple-room-social.json` (`src/social.ts`). 투표 저장소와 같은 방식 (기기 토큰을 방 코드와 섞은 해시, 임시 파일 뒤 rename, 깨진 파일은 옆에 보존하고 빈 상태로 시작, 한 시간 정리 주기에 없어진 방 지움)
+- API (`routes/social.ts`, `roomsRoute` 보다 앞): `GET /api/rooms/:code/social`, `POST .../social/cheer|predict|goal|bet`, `GET /api/demo/social` (fixtures/demo-social.json, 쓰기 403). 판정은 `derive/social.ts` 순수 함수
+- 짝 퀘스트 (31): 목요일마다 방 코드 + 주 시작일 시드로 짝 (멤버 순서와 무관, 홀수면 셋 한 조, 그 주 끝까지 기록 있는 멤버만). 성공 = 조원 모두 5일 이상 성장 또는 조 레벨업 합 3 (Lv200 위만). 단짝 연속 (N4) = 조원 모두 성장한 날 연속
+- 응원 (34): 보기 링크 가능, 기기당 대상당 하루 1회. 최근 7일 받은 수. 잠수 현상금 (N7) = 3일 넘게 잠수면 잠수 일수 + 그동안 받은 응원, 돌아온 날 「귀환」
+- 내일 몇 퍼센트 (37): 보기 링크 가능. 대상 날은 늘 내일, 그날 0시 (KST) 뒤 마감. 같은 기기 같은 대상은 고치기. 최근 7일 평균 오차 순 (판정 2개 이상)
+- 개인 목표 (38): 편집 키. 목표 레벨 (지금보다 높고 300 이하), 기한 (내일 ~ 180일). 약속 선 = 남은 경험치 / 남은 날, 최근 7일 평균이 위면 초록
+- 내기 장부 (40): 편집 키. 지표는 주간 경험치, 주간 핸디캡 (주 시작 레벨 필요 경험치, 하한 Lv200), 레벨 먼저 도달. 벌칙 문구 40자, 링크 모양과 4자리 넘는 숫자 열, 보이지 않는 글자 거절. 화면은 이스케이프. 판정 전 내기 20개까지. 돈과 결제는 다루지 않음
+- 칭호 희귀도 (2): 방을 열 때마다 그 방 오늘 칭호 보유 수만 (이름 없이) 기록, 최근 3일 방들을 합쳐 비율. 표본 30명 미만이면 집계 중
+- 남용 방지 (`social.ts SOCIAL_LIMITS`): IP 분당 쓰기 6회, 방 시간당 120회, IP 마다 방 하루 새 기기 3개, 방 하루 응원과 예측 각 200. 편집 키 쓰기는 방 시간당만
+- 화면: 구역 `pairs` (탭 「놀이」), `cheer`, `mygoal`, `bets`, `rarity` (data-notab). 자료는 `js/social.js`, 모양은 `css/sections/social.css` (`sc-` 접두)
+- 남은 것: 36 의 「고지 도착 예언판」 은 내기 「레벨 먼저」 로 대신함
 
 ## 캐릭터 상세 (WP3)
 
