@@ -56,7 +56,8 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(code, room, { equip: equipNewsInputs(room.members) }));
+    // 장비 소식의 멤버 id 도 묶음과 같은 공개 id (저장 id 는 ocid 앞자리라 이름표와 안 맞아 소식이 전부 빠졌음)
+    send(res, 200, compute(code, room, { equip: equipNewsInputs(withPublicIds(room).members) }));
     return true;
   };
 }

@@ -5,7 +5,7 @@
  * - 방 갱신 시각 + 멤버 마지막 점이 같으면 메모리 캐시 재사용 (bundleKey)
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
-import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
+import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe, SEASON_START } from '../derive/bundle.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
@@ -21,7 +21,8 @@ const CACHE_MAX = 32;
 
 export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string): unknown {
   // 심볼, 헥사 스냅샷을 그날 점에 붙임 (시즌 첫날 카드의 심볼, 헥사 줄)
-  const members = withSnapshots(room.members.filter((m) => !m.hidden)).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
+  // 멤버 id 는 화면이 쓰는 공개 id (저장 id 는 ocid 앞 12자라 보기 링크에 내보내지 않음)
+  const members = withSnapshots(room.members.filter((m) => !m.hidden)).map((m) => ({ id: publicId(m), name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
   const today = droom.today;
   const per = <T>(f: (t: (typeof droom.tracks)[number]) => T) => Object.fromEntries(droom.tracks.map((t) => [t.id, f(t)]));
