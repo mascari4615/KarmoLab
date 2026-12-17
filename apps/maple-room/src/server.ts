@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { NexonMapleClient, DEFAULT_DAILY_CALLS, detailDailyCallsFor } from './collect/nexon.ts';
 import { MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
+import { SocialStore } from './social.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
@@ -40,6 +41,7 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   addDailyCalls: addDailyCallsFor(dailyBudget),
 });
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'));
+const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'));
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
@@ -49,6 +51,7 @@ const server = http.createServer(
     collector: new DetailCollector(client, undefined, detailDailyCallsFor(dailyBudget)),
     votes,
     imageCacheDir: path.join(dataDir, 'img-cache'),
+    social,
   }),
 );
 
@@ -57,10 +60,11 @@ server.requestTimeout = 10_000;
 server.headersTimeout = 10_000;
 
 // 오래된 방 정리 주기 1시간 (방 생성이 없는 날 대비)
-// 없어진 방의 투표도 같이 정리
+// 없어진 방의 투표와 놀이 기록도 같이 정리
 const sweep = () => {
   store.sweep();
   votes.forget((code) => !!store.getRoom(code));
+  social.forget((code) => !!store.getRoom(code));
 };
 const sweeper = setInterval(sweep, 3600e3);
 sweeper.unref();

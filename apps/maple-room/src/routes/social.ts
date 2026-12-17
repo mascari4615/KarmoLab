@@ -1,0 +1,232 @@
+/**
+ * 방 안 쓰기 놀이 API (WP8d). 저장은 social.ts (방 저장본과 별도 파일), 판정은 derive/social.ts. 넥슨 호출 0.
+ * - GET  /api/rooms/:code/social                         짝 퀘스트 (이번 주, 지난 주), 응원판과 현상금, 예측판, 개인 목표, 내기 장부, 칭호 희귀도
+ *                                                        X-Voter-Token 이 있으면 오늘 내가 응원한 대상과 내 예측
+ * - POST /api/rooms/:code/social/cheer   { name, to }    응원 (보기 링크 가능, 토큰 필수, 기기당 대상당 하루 1회)
+ * - POST /api/rooms/:code/social/predict { name, to, pct } 내일 증가 % 예측 (보기 링크 가능, 대상 날 0시 KST 전까지)
+ * - POST /api/rooms/:code/social/goal    { member, level, by } | { member, level: null }  개인 목표 (편집 키)
+ * - POST /api/rooms/:code/social/bet     { a, b, metric, level?, penalty } | { remove }  내기 (편집 키)
+ * - GET  /api/demo/social                                모의 방 (fixtures/demo-social.json). 쓰기는 403
+ * - app.ts 목록에서 roomsRoute 보다 앞
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
+import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { addDays, isDate, kstDate, weekStart } from '../derive/common.ts';
+import { lastOnOrBefore, type DerivedRoom } from '../derive/exp.ts';
+import { SEASON_START } from '../derive/bundle.ts';
+import { todayTitles } from '../derive/titles.ts';
+import {
+  BET_METRICS,
+  bounties,
+  cheerBoard,
+  goalView,
+  holdersOf,
+  isBetMetric,
+  judgeBet,
+  pairsWeek,
+  predictionBoard,
+  rarityOf,
+  SOCIAL_RULES,
+  type BetIn,
+  type GoalIn,
+  type RarityEntry,
+} from '../derive/social.ts';
+import { cleanVoterName, isValidVoterToken, VoteStore } from '../votes.ts';
+import { cleanPenalty, SocialStore, type SocialError } from '../social.ts';
+import { derivedRoomOf } from './votes.ts';
+import { DEMO_SEASON_START } from './derived.ts';
+
+export interface SocialOptions {
+  trustProxy?: boolean;
+  now?: () => number;
+}
+
+interface Data {
+  cheers: Array<{ d: string; v: string; name: string; to: string }>;
+  preds: Array<{ day: string; v: string; name: string; to: string; pct: number }>;
+  goals: Record<string, GoalIn>;
+  bets: BetIn[];
+}
+
+interface DemoSocial extends Data {
+  rarity: RarityEntry[];
+}
+
+const MAX_LEVEL = 300;
+
+/** 화면에 보낼 묶음. code 는 짝 시드 (모의 방은 'demo') */
+export function socialView(droom: DerivedRoom, code: string, data: Data, clockDay: string, mine: string | null, rarity: RarityEntry[]) {
+  const week = weekStart(clockDay);
+  const tomorrow = addDays(clockDay, 1);
+  const ids = new Set(droom.tracks.map((t) => t.id));
+  const cheers = data.cheers.filter((c) => ids.has(c.to));
+  const preds = data.preds.filter((p) => ids.has(p.to));
+  const bets = data.bets
+    .map((b) => judgeBet(droom, b, clockDay))
+    .filter((b): b is NonNullable<typeof b> => !!b)
+    .sort((x, y) => Number(x.state === 'done') - Number(y.state === 'done') || y.week.localeCompare(x.week));
+  return {
+    clockDay,
+    today: droom.today,
+    week,
+    members: droom.tracks.map((t) => ({ id: t.id, name: t.name, lv: lastOnOrBefore(t, droom.today)?.lv ?? null })),
+    pairs: { now: pairsWeek(droom, code, week, clockDay), last: pairsWeek(droom, code, addDays(week, -7), clockDay) },
+    cheer: {
+      ...cheerBoard(droom, cheers, clockDay),
+      mine: mine ? cheers.filter((c) => c.d === clockDay && c.v === mine).map((c) => c.to) : [],
+      bounties: bounties(droom, cheers, droom.today),
+    },
+    predict: {
+      day: tomorrow,
+      open: preds.filter((p) => p.day === tomorrow).map((p) => ({ name: p.name, to: p.to, pct: p.pct, mine: p.v === mine })),
+      ...predictionBoard(droom, preds, droom.today),
+    },
+    goals: Object.values(data.goals)
+      .map((g) => goalView(droom, g, droom.today))
+      .filter((g): g is NonNullable<typeof g> => !!g),
+    bets,
+    metrics: BET_METRICS,
+    rules: { penaltyMax: SOCIAL_RULES.penaltyMax, predictMax: SOCIAL_RULES.predictMax, goalMaxDays: SOCIAL_RULES.goalMaxDays, pairMinDays: SOCIAL_RULES.pairMinDays, pairLevelSum: SOCIAL_RULES.pairLevelSum },
+    rarity: rarityOf(rarity, droom.today),
+  };
+}
+
+const ERR_STATUS: Record<SocialError, number> = { already: 409, closed: 409, full: 409, rate_limit: 429, new_device_limit: 429 };
+
+export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath: string, options: SocialOptions = {}): Route {
+  const now = options.now ?? (() => Date.now());
+  const demoSocialPath = path.join(path.dirname(demoPath), 'demo-social.json');
+
+  function demo(req: IncomingMessage, res: ServerResponse): void {
+    const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+    const ds = (fs.existsSync(demoSocialPath) ? JSON.parse(fs.readFileSync(demoSocialPath, 'utf8')) : {}) as Partial<DemoSocial>;
+    const droom = derivedRoomOf(room, DEMO_SEASON_START);
+    const data: Data = { cheers: ds.cheers ?? [], preds: ds.preds ?? [], goals: ds.goals ?? {}, bets: ds.bets ?? [] };
+    // 모의 방 시계 = 기록 마지막 날
+    send(res, 200, { ...socialView(droom, 'demo', data, droom.today, null, ds.rarity ?? []), demo: true });
+  }
+
+  function view(code: string, room: Room, req: IncomingMessage) {
+    const droom = derivedRoomOf(room, SEASON_START);
+    const clockDay = kstDate(now());
+    // 희귀도 표본: 이 방 오늘 칭호 보유 수 (이름 없이 수만)
+    if (droom.tracks.length) social.noteRarity(code, { day: droom.today, members: droom.tracks.length, holders: holdersOf(todayTitles(droom).awards) });
+    const token = req.headers['x-voter-token'];
+    const mine = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
+    return socialView(droom, code, social.data(code), clockDay, mine, social.rarityEntries());
+  }
+
+  async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {
+    const body = await readJson(req);
+    const visible = room.members.filter((m) => !m.hidden);
+    const isVisible = (id: unknown) => isValidMemberId(id) && visible.some((m) => publicId(m) === id);
+    const clockDay = kstDate(now());
+    const ip = normalizeIp(clientIp(req, Boolean(options.trustProxy)));
+    const fail = (e: SocialError) => send(res, ERR_STATUS[e], { error: e });
+    const done = () => send(res, 200, view(code, room, req));
+
+    if (what === 'cheer' || what === 'predict') {
+      const token = req.headers['x-voter-token'];
+      if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });
+      const name = cleanVoterName(body.name);
+      if (!name) return send(res, 400, { error: 'bad_request' });
+      if (!isVisible(body.to)) return send(res, 400, { error: 'no_member' });
+      const to = body.to as string;
+      if (what === 'cheer') {
+        const r = social.cheer(code, clockDay, token, name, to, ip);
+        return r.ok ? done() : fail(r.error);
+      }
+      const pct = body.pct;
+      if (typeof pct !== 'number' || !Number.isFinite(pct) || pct < 0 || pct > SOCIAL_RULES.predictMax) return send(res, 400, { error: 'bad_request' });
+      // 대상 날은 늘 내일. 화면이 날을 보내면 내일이어야 함 (자정 넘어 누른 예측 막기)
+      const day = body.day === undefined ? addDays(clockDay, 1) : body.day;
+      if (!isDate(day)) return send(res, 400, { error: 'bad_request' });
+      if (day > addDays(clockDay, 1)) return send(res, 400, { error: 'bad_request' });
+      const r = social.predict(code, clockDay, day, token, name, to, Math.round(pct * 10) / 10, ip);
+      return r.ok ? done() : fail(r.error);
+    }
+
+    // 여기부터 편집 키
+    if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
+    if (!social.guard(code, ip)) return fail('rate_limit');
+    const droom = derivedRoomOf(room, SEASON_START);
+    const lvOf = (id: string) => {
+      const t = droom.tracks.find((x) => x.id === id);
+      return t ? lastOnOrBefore(t, droom.today) : null;
+    };
+
+    if (what === 'goal') {
+      if (!isVisible(body.member)) return send(res, 400, { error: 'no_member' });
+      const member = body.member as string;
+      if (body.level === null) {
+        social.setGoal(code, member, null);
+        return done();
+      }
+      const cur = lvOf(member);
+      const level = body.level;
+      const by = body.by;
+      if (!cur || !Number.isInteger(level) || (level as number) <= cur.lv || (level as number) > MAX_LEVEL) return send(res, 400, { error: 'bad_level' });
+      if (!isDate(by) || by <= clockDay || by > addDays(clockDay, SOCIAL_RULES.goalMaxDays)) return send(res, 400, { error: 'bad_date' });
+      social.setGoal(code, member, { memberId: member, level: level as number, by, set: clockDay, startT: cur.T.toString() });
+      return done();
+    }
+
+    // 내기
+    if (body.remove !== undefined) {
+      if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return send(res, 400, { error: 'bad_request' });
+      return social.removeBet(code, body.remove) ? done() : send(res, 404, { error: 'no_bet' });
+    }
+    const { a, b, metric } = body;
+    if (!isVisible(a) || !isVisible(b) || a === b) return send(res, 400, { error: 'no_member' });
+    if (!isBetMetric(metric)) return send(res, 400, { error: 'bad_request' });
+    const penalty = cleanPenalty(body.penalty);
+    if (!penalty) return send(res, 400, { error: 'bad_penalty' });
+    let level: number | undefined;
+    if (metric === 'level') {
+      const top = Math.max(lvOf(a as string)?.lv ?? 0, lvOf(b as string)?.lv ?? 0);
+      if (!Number.isInteger(body.level) || (body.level as number) <= top || (body.level as number) > MAX_LEVEL) return send(res, 400, { error: 'bad_level' });
+      level = body.level as number;
+    }
+    const openCount = social
+      .data(code)
+      .bets.map((x) => judgeBet(droom, x, clockDay))
+      .filter((x) => x && x.state === 'open').length;
+    const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}), penalty }, openCount);
+    return r.ok ? done() : fail(r.error);
+  }
+
+  return async (req, res, _url, parts) => {
+    if (parts[0] !== 'api') return false;
+    if (parts[1] === 'demo' && parts[2] === 'social' && parts.length <= 4) {
+      if (req.method === 'GET' && parts.length === 3) demo(req, res);
+      else send(res, 403, { error: 'demo' });
+      return true;
+    }
+    if (parts[1] !== 'rooms' || parts[3] !== 'social' || parts.length > 5) return false;
+    const code = parts[2];
+    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    if (!room) {
+      send(res, 404, { error: 'no_room' });
+      return true;
+    }
+    if (parts.length === 4) {
+      if (req.method !== 'GET') send(res, 405, { error: 'method' });
+      else send(res, 200, view(code, room, req));
+      return true;
+    }
+    const what = parts[4];
+    if (!['cheer', 'predict', 'goal', 'bet'].includes(what)) {
+      send(res, 404, { error: 'not_found' });
+      return true;
+    }
+    if (req.method !== 'POST') {
+      send(res, 405, { error: 'method' });
+      return true;
+    }
+    await write(req, res, code, room, what);
+    return true;
+  };
+}

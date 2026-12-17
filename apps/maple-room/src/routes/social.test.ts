@@ -1,0 +1,237 @@
+/**
+ * 방 안 쓰기 놀이 API 시험. 저장소는 getRoom, canEdit 만 쓰는 가짜, 시계는 바꿀 수 있음.
+ * - 권한: 응원, 예측은 보기 링크로 가능 (토큰 필수), 개인 목표와 내기는 편집 키, 모의 방은 읽기만
+ * - 속도 제한: IP 분당 쓰기, IP 마다 하루 새 기기
+ * - 글자 제한: 벌칙 문구 40자, 링크와 숫자 열 거절. 문구는 그대로 저장 (화면이 이스케이프)
+ * - 저장 파일이 깨지면 빈 상태로 시작하고 원본 보존
+ */
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http, { type Server } from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { MapleRoomStore, Room } from '../store.ts';
+import { SocialStore, SOCIAL_LIMITS, cleanPenalty } from '../social.ts';
+import { socialRoute } from './social.ts';
+
+const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
+const CODE = 'abcdefghij';
+const EDIT = 'e'.repeat(32);
+const THU = Date.parse('2026-12-17T10:00:00+09:00');
+let clock = THU;
+let room: Room;
+let server: Server;
+let base = '';
+let socialPath = '';
+let ipSeq = 0;
+
+beforeEach(async () => {
+  clock = THU;
+  const demo = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+  room = { ...demo, code: CODE, editKeyHash: 'x', members: demo.members.map((m, i) => ({ ...m, ...(i === 5 ? { hidden: true } : {}) })) };
+  const store = { getRoom: (c: string) => (c === CODE ? room : null), canEdit: (c: string, k: unknown) => c === CODE && k === EDIT } as unknown as MapleRoomStore;
+  socialPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maple-social-')), 'social.json');
+  const route = socialRoute(store, new SocialStore(socialPath, () => clock), demoPath, { trustProxy: true, now: () => clock });
+  server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://local');
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (await route(req, res, url, parts)) return;
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const a = server.address();
+  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+});
+
+afterEach(() => new Promise<void>((r) => server.close(() => r())));
+
+const tok = (n: number) => n.toString(16).padStart(32, '0');
+const nextIp = () => `10.2.0.${++ipSeq % 250}`;
+const post = (what: string, body: unknown, o: { token?: string | null; ip?: string; key?: string; code?: string } = {}) =>
+  fetch(`${base}/api/${o.code === 'demo' ? 'demo' : `rooms/${o.code ?? CODE}`}/social/${what}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': o.ip ?? nextIp(),
+      ...(o.token === null ? {} : { 'X-Voter-Token': o.token ?? tok(1) }),
+      ...(o.key ? { 'X-Edit-Key': o.key } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+const view = async (token?: string) => (await (await fetch(`${base}/api/rooms/${CODE}/social`, { headers: token ? { 'X-Voter-Token': token } : {} })).json()) as any;
+
+describe('응원', () => {
+  it('보기 링크로 응원, 같은 기기 같은 대상은 하루 한 번, 다음 날 다시', async () => {
+    const r = await post('cheer', { name: '민트', to: 'demo00000005' });
+    assert.equal(r.status, 200);
+    const body = (await r.json()) as any;
+    assert.deepEqual(body.cheer.mine, ['demo00000005']);
+    assert.equal(body.cheer.rows.find((x: any) => x.memberId === 'demo00000005').count, 1);
+    const again = await post('cheer', { name: '민트', to: 'demo00000005' });
+    assert.deepEqual([again.status, ((await again.json()) as any).error], [409, 'already']);
+    // 다른 대상은 됨
+    assert.equal((await post('cheer', { name: '민트', to: 'demo00000001' })).status, 200);
+    // 토큰은 해시로만 저장
+    assert.ok(!fs.readFileSync(socialPath, 'utf8').includes(tok(1)));
+    clock += 86400e3;
+    assert.equal((await post('cheer', { name: '민트', to: 'demo00000005' })).status, 200);
+  });
+
+  it('토큰, 이름, 대상 확인 (숨긴 멤버 못 고름)', async () => {
+    assert.equal((await post('cheer', { name: '민트', to: 'demo00000005' }, { token: null })).status, 400);
+    assert.equal((await post('cheer', { name: '', to: 'demo00000005' })).status, 400);
+    assert.equal((await post('cheer', { name: '<script>', to: 'demo00000005' })).status, 400);
+    assert.equal((await post('cheer', { name: '민트', to: 'demo00000006' })).status, 400);
+    assert.equal((await post('cheer', { name: '민트', to: 'nobody' })).status, 400);
+  });
+
+  it('IP 분당 쓰기 상한', async () => {
+    const ip = '10.9.9.9';
+    for (let i = 0; i < SOCIAL_LIMITS.writesPerIpPerMinute; i++) assert.equal((await post('cheer', { name: '민트', to: `demo0000000${(i % 5) + 1}` }, { ip, token: tok(100 + Math.floor(i / 5)) })).status, 200);
+    const r = await post('cheer', { name: '민트', to: 'demo00000003' }, { ip, token: tok(1) });
+    assert.deepEqual([r.status, ((await r.json()) as any).error], [429, 'rate_limit']);
+  });
+
+  it('IP 마다 하루 새 기기 상한 (토큰을 바꿔 부풀리기 막음)', async () => {
+    const ip = '10.8.8.8';
+    for (let i = 0; i < SOCIAL_LIMITS.newDevicesPerIpPerDay; i++) {
+      clock += 61e3; // 분당 상한을 피함
+      assert.equal((await post('cheer', { name: '민트', to: 'demo00000005' }, { ip, token: tok(200 + i) })).status, 200);
+    }
+    clock += 61e3;
+    const r = await post('cheer', { name: '민트', to: 'demo00000005' }, { ip, token: tok(299) });
+    assert.deepEqual([r.status, ((await r.json()) as any).error], [429, 'new_device_limit']);
+    // 이미 쓴 기기는 계속 됨
+    assert.equal((await post('cheer', { name: '민트', to: 'demo00000001' }, { ip, token: tok(200) })).status, 200);
+  });
+});
+
+describe('내일 몇 퍼센트', () => {
+  it('내일 하나만, 같은 기기는 고치기, 값 범위 확인', async () => {
+    const r = await post('predict', { name: '민트', to: 'demo00000001', pct: 30 });
+    assert.equal(r.status, 200);
+    const body = (await r.json()) as any;
+    assert.equal(body.predict.day, '2026-12-18');
+    assert.deepEqual(body.predict.open, [{ name: '민트', to: 'demo00000001', pct: 30, mine: true }]);
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: 35.55 })).status, 200);
+    const v = await view(tok(1));
+    assert.deepEqual(v.predict.open.map((p: any) => p.pct), [35.6]);
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: -1 })).status, 400);
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: 1001 })).status, 400);
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: '30' })).status, 400);
+    // 다른 기기로 읽으면 내 것 아님
+    assert.equal((await view(tok(9))).predict.open[0].mine, false);
+  });
+
+  it('대상 날 0시 (KST) 뒤는 마감, 모레 이후는 거절', async () => {
+    const r = await post('predict', { name: '민트', to: 'demo00000001', pct: 30, day: '2026-12-17' });
+    assert.deepEqual([r.status, ((await r.json()) as any).error], [409, 'closed']);
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: 30, day: '2026-12-19' })).status, 400);
+    // 수요일 23:59 에 목요일 예측은 됨, 목요일 0:00 에 같은 날 예측은 마감
+    clock = Date.parse('2026-12-16T23:59:00+09:00');
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: 30, day: '2026-12-17' })).status, 200);
+    clock = Date.parse('2026-12-17T00:00:00+09:00');
+    assert.equal((await post('predict', { name: '민트', to: 'demo00000001', pct: 30, day: '2026-12-17' })).status, 409);
+  });
+});
+
+describe('편집 링크 전용', () => {
+  it('개인 목표: 편집 키 없으면 403, 있으면 저장, 레벨과 기한 확인, 지우기', async () => {
+    const goal = { member: 'demo00000001', level: 262, by: '2027-01-31' };
+    assert.equal((await post('goal', goal)).status, 403);
+    assert.equal((await post('goal', goal, { key: 'f'.repeat(32) })).status, 403);
+    const r = await post('goal', goal, { key: EDIT });
+    assert.equal(r.status, 200);
+    const g = ((await r.json()) as any).goals[0];
+    assert.deepEqual([g.name, g.level, g.state], ['꾸준토끼', 262, 'ahead']);
+    assert.equal((await post('goal', { ...goal, level: 250 }, { key: EDIT })).status, 400);
+    assert.equal((await post('goal', { ...goal, level: 301 }, { key: EDIT })).status, 400);
+    assert.equal((await post('goal', { ...goal, by: '2026-12-17' }, { key: EDIT })).status, 400);
+    assert.equal((await post('goal', { ...goal, by: '2027-12-31' }, { key: EDIT })).status, 400);
+    assert.equal((await post('goal', { ...goal, member: 'demo00000006' }, { key: EDIT })).status, 400);
+    const off = await post('goal', { member: 'demo00000001', level: null }, { key: EDIT });
+    assert.deepEqual(((await off.json()) as any).goals, []);
+  });
+
+  it('내기: 편집 키 없으면 403, 지표 목록 밖 거절, 벌칙 문구 40자, 지우기', async () => {
+    const bet = { a: 'demo00000002', b: 'demo00000001', metric: 'weekGain', penalty: '단톡방 첫 인사 존댓말' };
+    assert.equal((await post('bet', bet)).status, 403);
+    assert.equal((await post('bet', { ...bet, metric: 'money' }, { key: EDIT })).status, 400);
+    assert.equal((await post('bet', { ...bet, b: bet.a }, { key: EDIT })).status, 400);
+    assert.equal((await post('bet', { ...bet, penalty: '가'.repeat(41) }, { key: EDIT })).status, 400);
+    assert.equal((await post('bet', { ...bet, penalty: '' }, { key: EDIT })).status, 400);
+    assert.equal((await post('bet', { ...bet, metric: 'level', level: 255 }, { key: EDIT })).status, 400); // 이미 도착한 레벨
+    const r = await post('bet', { ...bet, penalty: '가'.repeat(40) }, { key: EDIT });
+    assert.equal(r.status, 200);
+    const b = ((await r.json()) as any).bets[0];
+    assert.deepEqual([b.state, b.week, b.penalty.length], ['open', '2026-12-17', 40]);
+    const lv = await post('bet', { ...bet, metric: 'level', level: 270 }, { key: EDIT });
+    assert.equal(lv.status, 200);
+    assert.equal((await post('bet', { remove: b.id })).status, 403);
+    const rm = await post('bet', { remove: b.id }, { key: EDIT });
+    assert.equal(((await rm.json()) as any).bets.length, 1);
+    assert.equal((await post('bet', { remove: b.id }, { key: EDIT })).status, 404);
+  });
+
+  it('벌칙 문구: 태그 글자는 그대로 저장 (화면이 이스케이프), 링크와 숫자 열, 보이지 않는 글자는 거절', async () => {
+    const r = await post('bet', { a: 'demo00000002', b: 'demo00000001', metric: 'handicap', penalty: '<img src=x onerror=alert(1)>' }, { key: EDIT });
+    assert.equal(r.status, 200);
+    assert.equal(((await r.json()) as any).bets[0].penalty, '<img src=x onerror=alert(1)>');
+    assert.equal(cleanPenalty('  커피   사기  '), '커피 사기');
+    for (const bad of ['https://evil.example', 'www.example', 'example.com 들어가기', '010-1234-5678 로 연락', '계좌 1002 3456', '‮거꾸로', 'a\u0000b', 42, null])
+      assert.equal(cleanPenalty(bad), null, String(bad));
+    assert.equal(cleanPenalty('Lv 270 먼저 찍기'), 'Lv 270 먼저 찍기');
+  });
+});
+
+describe('읽기와 모의 방', () => {
+  it('보기 링크로 읽기: 짝, 응원, 예측, 목표, 내기, 희귀도 (표본 모자라면 집계 중)', async () => {
+    const v = await view();
+    assert.equal(v.week, '2026-12-17');
+    assert.ok(v.pairs.now.pairs.length >= 2);
+    assert.equal(v.rarity.pending, true);
+    assert.equal(v.members.length, 5);
+    assert.ok(JSON.parse(fs.readFileSync(socialPath, 'utf8')).rooms[CODE].rarity.members === 5);
+    assert.equal((await fetch(`${base}/api/rooms/zzzzzzzzzz/social`)).status, 404);
+    assert.equal((await fetch(`${base}/api/rooms/${CODE}/social`, { method: 'POST' })).status, 405);
+    assert.equal((await post('nope', {})).status, 404);
+  });
+
+  it('모의 방은 읽기만 (쓰기 403), 준비된 사건이 보임', async () => {
+    const d = (await (await fetch(`${base}/api/demo/social`)).json()) as any;
+    assert.equal(d.demo, true);
+    assert.deepEqual(d.cheer.top.map((x: any) => x.name), ['뉴비샛별']);
+    assert.equal(d.predict.board[0].name, '민트');
+    const done = d.bets.find((b: any) => b.state === 'done');
+    assert.deepEqual([done.loserName, done.metric], ['주말전사', 'weekGain']);
+    assert.deepEqual(d.goals.map((g: any) => g.state).sort(), ['ahead', 'behind']);
+    assert.equal(d.rarity.pending, false);
+    for (const w of ['cheer', 'predict', 'goal', 'bet']) assert.equal((await post(w, { name: '민트', to: 'demo00000001' }, { code: 'demo', key: EDIT })).status, 403);
+  });
+
+  it('저장 파일이 깨지면 빈 상태로 시작하고 원본 보존', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-social-bad-'));
+    const p = path.join(dir, 'social.json');
+    fs.writeFileSync(p, '{깨진');
+    const orig = console.error;
+    console.error = () => {};
+    try {
+      const s = new SocialStore(p);
+      assert.deepEqual(s.data(CODE).bets, []);
+    } finally {
+      console.error = orig;
+    }
+    const aside = fs.readdirSync(dir).find((f) => f.includes('.corrupt-'));
+    assert.ok(aside);
+    assert.equal(fs.readFileSync(path.join(dir, aside!), 'utf8'), '{깨진');
+  });
+
+  it('없어진 방 정리', async () => {
+    await post('cheer', { name: '민트', to: 'demo00000005' });
+    const s = new SocialStore(socialPath);
+    s.forget(() => false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(socialPath, 'utf8')).rooms, {});
+  });
+});

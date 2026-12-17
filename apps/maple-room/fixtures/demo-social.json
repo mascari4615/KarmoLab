@@ -1,0 +1,42 @@
+{
+  "note": "모의 방 놀이 (GET /api/demo/social). 시계 = 모의 기록 마지막 날 2026-12-17 (목). 응원 1등 뉴비샛별, 예측왕 민트, 내기 하나 판정 끝 (주말전사가 짐), 개인 목표 둘 (하나 약속 선 위, 하나 아래), 희귀도 표본 36명",
+  "cheers": [
+    { "d": "2026-12-11", "v": "demo-v1", "name": "민트", "to": "demo00000005" },
+    { "d": "2026-12-12", "v": "demo-v2", "name": "단풍잎", "to": "demo00000005" },
+    { "d": "2026-12-13", "v": "demo-v3", "name": "슬라임", "to": "demo00000005" },
+    { "d": "2026-12-14", "v": "demo-v1", "name": "민트", "to": "demo00000001" },
+    { "d": "2026-12-15", "v": "demo-v4", "name": "주황버섯", "to": "demo00000005" },
+    { "d": "2026-12-16", "v": "demo-v2", "name": "단풍잎", "to": "demo00000003" },
+    { "d": "2026-12-17", "v": "demo-v1", "name": "민트", "to": "demo00000005" },
+    { "d": "2026-12-17", "v": "demo-v3", "name": "슬라임", "to": "demo00000006" },
+    { "d": "2026-12-17", "v": "demo-v5", "name": "리본돼지", "to": "demo00000006" },
+    { "d": "2026-12-17", "v": "demo-v2", "name": "단풍잎", "to": "demo00000001" }
+  ],
+  "preds": [
+    { "day": "2026-12-13", "v": "demo-v1", "name": "민트", "to": "demo00000001", "pct": 28 },
+    { "day": "2026-12-14", "v": "demo-v1", "name": "민트", "to": "demo00000003", "pct": 10 },
+    { "day": "2026-12-15", "v": "demo-v1", "name": "민트", "to": "demo00000001", "pct": 33 },
+    { "day": "2026-12-16", "v": "demo-v1", "name": "민트", "to": "demo00000004", "pct": 160 },
+    { "day": "2026-12-14", "v": "demo-v2", "name": "단풍잎", "to": "demo00000005", "pct": 250 },
+    { "day": "2026-12-16", "v": "demo-v2", "name": "단풍잎", "to": "demo00000002", "pct": 60 },
+    { "day": "2026-12-17", "v": "demo-v2", "name": "단풍잎", "to": "demo00000005", "pct": 200 },
+    { "day": "2026-12-15", "v": "demo-v3", "name": "슬라임", "to": "demo00000004", "pct": 100 },
+    { "day": "2026-12-17", "v": "demo-v3", "name": "슬라임", "to": "demo00000001", "pct": 40 },
+    { "day": "2026-12-18", "v": "demo-v1", "name": "민트", "to": "demo00000001", "pct": 32 },
+    { "day": "2026-12-18", "v": "demo-v3", "name": "슬라임", "to": "demo00000002", "pct": 90 }
+  ],
+  "goals": {
+    "demo00000001": { "memberId": "demo00000001", "level": 262, "by": "2027-01-31", "set": "2026-12-10", "startT": "4114590730147" },
+    "demo00000002": { "memberId": "demo00000002", "level": 260, "by": "2026-12-31", "set": "2026-12-10", "startT": "2561078928152" }
+  },
+  "bets": [
+    { "id": "d0d0d0d0d001", "a": "demo00000002", "b": "demo00000001", "metric": "weekGain", "week": "2026-12-10", "penalty": "다음 주 단톡방 첫 인사를 반말 금지로", "at": 1797000000000 },
+    { "id": "d0d0d0d0d002", "a": "demo00000004", "b": "demo00000005", "metric": "level", "week": "2026-12-14", "level": 255, "penalty": "진 사람이 이긴 사람 별명 하루 정해 주기", "at": 1797200000000 },
+    { "id": "d0d0d0d0d003", "a": "demo00000003", "b": "demo00000002", "metric": "handicap", "week": "2026-12-17", "penalty": "<b>굵게</b> 쓰면 그대로 글자로 보여야 함", "at": 1797500000000 }
+  ],
+  "rarity": [
+    { "day": "2026-12-17", "members": 12, "holders": { "mvp": 1, "steady": 4, "cram": 1, "idle": 2, "specUp": 2, "chaser": 1, "nearLevel": 1, "topLevel": 1, "topPower": 1 } },
+    { "day": "2026-12-17", "members": 10, "holders": { "mvp": 1, "steady": 3, "idle": 1, "specUp": 1, "hell99": 1, "topLevel": 1, "topPower": 1, "loginOnly": 1 } },
+    { "day": "2026-12-16", "members": 14, "holders": { "mvp": 1, "steady": 6, "cram": 2, "idle": 3, "specUp": 2, "chaser": 1, "ironWall": 1, "lateBloomer": 1, "topLevel": 1, "topPower": 1 } }
+  ]
+}

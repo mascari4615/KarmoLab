@@ -1,0 +1,257 @@
+/**
+ * 방 안 쓰기 놀이 저장소 (WP8d): 응원, 내일 몇 퍼센트 예측, 개인 목표, 내기 장부, 칭호 희귀도 표본.
+ * - votes.ts 와 같은 방식: 방 저장본과 따로 같은 데이터 폴더의 maple-room-social.json, 임시 파일 뒤 rename
+ * - 쓰는 사람은 로그인 없음. 기기 토큰을 방 코드와 섞은 해시 (VoteStore.voterKey) 로만 저장
+ * - 응원, 예측은 보기 링크로 가능 (기기당 대상당 하루 1회). 개인 목표, 내기는 편집 키 (부르는 쪽이 확인)
+ * - 속도 제한: IP 분당 쓰기, 방 시간당 쓰기, IP 마다 방 하루 새 기기 수. 기록은 메모리 (재시작하면 비워짐)
+ * - 깨진 파일은 옆에 보존하고 빈 상태로 시작. path 가 없으면 메모리만 (시험)
+ * - 돈과 결제는 다루지 않음. 벌칙 문구는 40자, 링크와 숫자 열 금지, 화면은 이스케이프해서 냄
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { addDays } from './derive/common.ts';
+import { SOCIAL_RULES, type BetIn, type GoalIn, type RarityEntry } from './derive/social.ts';
+import { VoteStore } from './votes.ts';
+
+export const SOCIAL_LIMITS = {
+  writesPerIpPerMinute: 6,
+  writesPerRoomPerHour: 120,
+  /** IP 마다 방 하나에 하루 새 기기 (토큰을 바꿔 응원을 부풀리는 것 막음) */
+  newDevicesPerIpPerDay: 3,
+  /** 방 하루 응원, 예측 각각 상한 */
+  perRoomPerDay: 200,
+  /** 판정 전 내기 수 상한 */
+  openBets: 20,
+  /** 남겨 두는 일수 (응원, 예측) */
+  keepDays: 35,
+  /** 끝난 내기를 남겨 두는 일수 */
+  keepBetDays: 84,
+} as const;
+
+/** 벌칙 문구: NFC, 공백 하나로, 1~40자. 제어, 서식 문자, 링크 모양, 4자리 넘는 숫자 열 (전화, 계좌) 은 거절 */
+export function cleanPenalty(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  if (/[\p{Cc}\p{Cf}]/u.test(raw.replace(/[\n\r\t]/g, ' '))) return null;
+  const s = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const n = [...s].length;
+  if (n < 1 || n > SOCIAL_RULES.penaltyMax) return null;
+  if (/https?:|www\.|:\/\/|[a-z0-9-]\.(?:com|net|org|kr|io|gg|me|ly|co|app|xyz|link|site)\b/i.test(s)) return null;
+  if (/\d{4,}/.test(s.replace(/[\s.\-_,()]/g, ''))) return null;
+  return s;
+}
+
+interface Cheer {
+  d: string;
+  v: string;
+  name: string;
+  to: string;
+}
+
+interface Pred {
+  day: string;
+  v: string;
+  name: string;
+  to: string;
+  pct: number;
+  at: number;
+}
+
+interface RoomSocial {
+  cheers: Cheer[];
+  preds: Pred[];
+  goals: Record<string, GoalIn>;
+  bets: BetIn[];
+  rarity?: RarityEntry;
+}
+
+interface State {
+  version: 1;
+  rooms: Record<string, RoomSocial>;
+}
+
+export type SocialError = 'already' | 'closed' | 'full' | 'rate_limit' | 'new_device_limit';
+type Result = { ok: true } | { ok: false; error: SocialError };
+
+export class SocialStore {
+  private state: State;
+  private readonly filePath: string | null;
+  private readonly now: () => number;
+  private readonly hits = new Map<string, number[]>();
+  /** 'ip|방|날' -> 그날 새 기기 해시들 */
+  private readonly devices = new Map<string, Set<string>>();
+
+  constructor(filePath: string | null, now: () => number = () => Date.now()) {
+    this.filePath = filePath;
+    this.now = now;
+    this.state = this.load();
+  }
+
+  private load(): State {
+    if (!this.filePath || !fs.existsSync(this.filePath)) return { version: 1, rooms: {} };
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8')) as Partial<State>;
+      if (!parsed || typeof parsed !== 'object' || (parsed.rooms != null && typeof parsed.rooms !== 'object')) throw new Error('모양이 다름');
+      return { version: 1, rooms: parsed.rooms ?? {} };
+    } catch (error) {
+      const aside = `${this.filePath}.corrupt-${Date.now()}`;
+      try {
+        fs.renameSync(this.filePath, aside);
+      } catch {
+        /* 보존 실패해도 시작은 계속 */
+      }
+      console.error(`[maple-room] 놀이 저장본 읽기 실패, 빈 상태로 시작. 원본 보존 위치: ${aside}`, error);
+      return { version: 1, rooms: {} };
+    }
+  }
+
+  private save(): void {
+    if (!this.filePath) return;
+    const tmp = `${this.filePath}.${process.pid}.tmp`;
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(this.state));
+    fs.renameSync(tmp, this.filePath);
+  }
+
+  private room(code: string): RoomSocial {
+    const r = (this.state.rooms[code] ??= { cheers: [], preds: [], goals: {}, bets: [] });
+    r.cheers ??= [];
+    r.preds ??= [];
+    r.goals ??= {};
+    r.bets ??= [];
+    return r;
+  }
+
+  private allow(key: string, limit: number, windowMs: number): boolean {
+    const t = this.now();
+    const list = (this.hits.get(key) ?? []).filter((x) => t - x < windowMs);
+    if (list.length >= limit) {
+      this.hits.set(key, list);
+      return false;
+    }
+    list.push(t);
+    this.hits.set(key, list);
+    if (this.hits.size > 5000) for (const [k, v] of this.hits) if (!v.some((x) => t - x < 3600e3)) this.hits.delete(k);
+    return true;
+  }
+
+  /** 쓰기 공통 속도 제한 (IP 분당, 방 시간당) */
+  guard(code: string, ipKey: string): boolean {
+    const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
+    return this.allow(`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3) && this.allow(`room|${code}`, SOCIAL_LIMITS.writesPerRoomPerHour, 3600e3);
+  }
+
+  /** 이 기기가 오늘 처음 쓰는 기기면 IP 마다 하루 새 기기 수를 셈 */
+  private newDeviceOk(code: string, day: string, voter: string, ipKey: string, seen: boolean): boolean {
+    if (seen) return true;
+    const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
+    const k = `${ipHash}|${code}|${day}`;
+    const set = this.devices.get(k) ?? new Set<string>();
+    if (set.has(voter)) return true;
+    if (set.size >= SOCIAL_LIMITS.newDevicesPerIpPerDay) return false;
+    set.add(voter);
+    this.devices.set(k, set);
+    if (this.devices.size > 5000) this.devices.clear();
+    return true;
+  }
+
+  private seenToday(r: RoomSocial, day: string, voter: string): boolean {
+    return r.cheers.some((c) => c.d === day && c.v === voter) || r.preds.some((p) => Math.abs(p.at - this.now()) < 86400e3 && p.v === voter);
+  }
+
+  /** 응원 (기기당 대상당 하루 1회). 대상 확인은 부르는 쪽 */
+  cheer(code: string, day: string, token: string, name: string, to: string, ipKey: string): Result {
+    const v = VoteStore.voterKey(code, token);
+    const r = this.room(code);
+    if (r.cheers.some((c) => c.d === day && c.v === v && c.to === to)) return { ok: false, error: 'already' };
+    if (r.cheers.filter((c) => c.d === day).length >= SOCIAL_LIMITS.perRoomPerDay) return { ok: false, error: 'full' };
+    if (!this.guard(code, ipKey)) return { ok: false, error: 'rate_limit' };
+    if (!this.newDeviceOk(code, day, v, ipKey, this.seenToday(r, day, v))) return { ok: false, error: 'new_device_limit' };
+    r.cheers.push({ d: day, v, name, to });
+    this.prune(code, day);
+    this.save();
+    return { ok: true };
+  }
+
+  /** 예측. 대상 날 0시 (KST) 전까지만, 같은 기기 같은 대상 같은 날은 고치기 */
+  predict(code: string, clockDay: string, day: string, token: string, name: string, to: string, pct: number, ipKey: string): Result {
+    if (day <= clockDay) return { ok: false, error: 'closed' };
+    const v = VoteStore.voterKey(code, token);
+    const r = this.room(code);
+    const have = r.preds.find((p) => p.day === day && p.v === v && p.to === to);
+    if (!have && r.preds.filter((p) => p.day === day).length >= SOCIAL_LIMITS.perRoomPerDay) return { ok: false, error: 'full' };
+    if (!this.guard(code, ipKey)) return { ok: false, error: 'rate_limit' };
+    if (!have && !this.newDeviceOk(code, clockDay, v, ipKey, this.seenToday(r, clockDay, v))) return { ok: false, error: 'new_device_limit' };
+    if (have) Object.assign(have, { name, pct, at: this.now() });
+    else r.preds.push({ day, v, name, to, pct, at: this.now() });
+    this.prune(code, clockDay);
+    this.save();
+    return { ok: true };
+  }
+
+  /** 개인 목표 (편집 키 확인은 부르는 쪽). goal null 이면 지움 */
+  setGoal(code: string, memberId: string, goal: GoalIn | null): void {
+    const r = this.room(code);
+    if (goal) r.goals[memberId] = goal;
+    else delete r.goals[memberId];
+    this.save();
+  }
+
+  /** 내기 열기. open 은 지금 판정 전인 내기 id 목록 (부르는 쪽이 계산) */
+  addBet(code: string, bet: Omit<BetIn, 'id' | 'at'>, openCount: number): { ok: true; id: string } | { ok: false; error: SocialError } {
+    if (openCount >= SOCIAL_LIMITS.openBets) return { ok: false, error: 'full' };
+    const r = this.room(code);
+    const id = crypto.randomBytes(6).toString('hex');
+    r.bets.push({ ...bet, id, at: this.now() });
+    this.save();
+    return { ok: true, id };
+  }
+
+  removeBet(code: string, id: string): boolean {
+    const r = this.room(code);
+    const before = r.bets.length;
+    r.bets = r.bets.filter((b) => b.id !== id);
+    if (r.bets.length === before) return false;
+    this.save();
+    return true;
+  }
+
+  /** 이 방 오늘 칭호 보유 수. 바뀌었을 때만 저장 */
+  noteRarity(code: string, entry: RarityEntry): void {
+    const r = this.room(code);
+    if (JSON.stringify(r.rarity) === JSON.stringify(entry)) return;
+    r.rarity = entry;
+    this.save();
+  }
+
+  rarityEntries(): RarityEntry[] {
+    return Object.values(this.state.rooms)
+      .map((r) => r.rarity)
+      .filter((x): x is RarityEntry => !!x);
+  }
+
+  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[] } {
+    const r = this.state.rooms[code];
+    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [] };
+  }
+
+  /** 오래된 응원, 예측, 끝난 지 오래된 내기 정리 */
+  private prune(code: string, day: string): void {
+    const r = this.room(code);
+    const oldest = addDays(day, -SOCIAL_LIMITS.keepDays);
+    r.cheers = r.cheers.filter((c) => c.d >= oldest);
+    r.preds = r.preds.filter((p) => p.day >= oldest);
+    const betOldest = addDays(day, -SOCIAL_LIMITS.keepBetDays);
+    r.bets = r.bets.filter((b) => b.week >= betOldest);
+  }
+
+  forget(exists: (code: string) => boolean): void {
+    let changed = false;
+    for (const code of Object.keys(this.state.rooms))
+      if (!exists(code)) {
+        delete this.state.rooms[code];
+        changed = true;
+      }
+    if (changed) this.save();
+  }
+}

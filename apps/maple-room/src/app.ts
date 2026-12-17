@@ -17,6 +17,8 @@ import { recapRoute } from './routes/recap.ts';
 import { recordsRoute } from './routes/records.ts';
 import { VoteStore } from './votes.ts';
 import { assetBuild, staticRoute } from './routes/static.ts';
+import { socialRoute } from './routes/social.ts';
+import { SocialStore } from './social.ts';
 import { healthRoute } from './routes/health.ts';
 import { detailRoute } from './routes/detail.ts';
 import { imgRoute, type ImgRouteOptions } from './routes/img.ts';
@@ -31,6 +33,8 @@ export type HandlerOptions = RoomsOptions & {
   collector?: DetailCollector;
   /** 투표 저장소. 없으면 메모리만 (시험) */
   votes?: VoteStore;
+  /** 방 안 쓰기 놀이 저장소 (응원, 예측, 개인 목표, 내기). 없으면 메모리만 (시험) */
+  social?: SocialStore;
   /** 시계 (투표 창 판정). 시험이 바꿈 */
   now?: () => number;
   /** 접근 로그 한 줄 받는 곳. 기본 console.log, 시험은 끔 */
@@ -73,6 +77,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   const votes = options.votes ?? new VoteStore(null, options.now);
   // 화면 파일 빌드 id. 셸의 /v/<id>/ 경로와 /healthz 가 같은 값
   const build = assetBuild(publicDir);
+  const social = options.social ?? new SocialStore(null, options.now);
   const routes: Route[] = [
     healthRoute(build),
     imgRoute(options.imageCacheDir ?? path.join(os.tmpdir(), 'maple-room-img'), options.img),
@@ -81,6 +86,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     votesRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞
     recapRoute(store, demoPath), // roomsRoute 보다 앞
     recordsRoute(store, demoPath), // roomsRoute 보다 앞
+    socialRoute(store, social, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞
     roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir, build),
