@@ -13,6 +13,7 @@ import { isValidRoomCode, withPublicIds } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, deriveBundle, type BundleOptions } from '../derive/bundle.ts';
 import { attachDemoEquipment, equipNewsInputs } from '../collect/equipment.ts';
+import { attachDemoSnapshots, snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoVariant } from './demo.ts';
 
 /** 모의 방 시즌 시작일 (모의 기록 2026-10-19 ~ 12-17 보다 앞) */
@@ -25,11 +26,12 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
 
   function compute(id: string, room: Room, opts: BundleOptions): unknown {
     // 장비 소식은 성장 기록과 따로 쌓여서 캐시 키에 소식 수를 더함
-    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0);
+    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
-    const body = deriveBundle(withPublicIds(room), opts);
+    // 심볼, 헥사 스냅샷을 그날 점에 붙여 육각형, 소식, 칭호가 읽게 (collect/snapshot.ts)
+    const body = deriveBundle(withPublicIds({ ...room, members: withSnapshots(room.members) }), opts);
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -48,6 +50,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       const v = url.searchParams.get('v') ?? '';
       const room = demoVariant(JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room, v);
       attachDemoEquipment(room.members, path.join(path.dirname(demoPath), 'demo-equipment.json'));
+      attachDemoSnapshots(room.members, path.join(path.dirname(demoPath), 'demo-snapshot.json'));
       send(res, 200, compute('demo' + v, room, { seasonStart: DEMO_SEASON_START, equip: equipNewsInputs(room.members) }));
       return true;
     }

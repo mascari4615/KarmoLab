@@ -6,6 +6,8 @@
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { attachDemoSnapshots, snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe, SEASON_START } from '../derive/bundle.ts';
@@ -20,7 +22,8 @@ const PAIRS_MAX = 10;
 const CACHE_MAX = 32;
 
 export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string): unknown {
-  const members = room.members.filter((m) => !m.hidden).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
+  // 심볼, 헥사 스냅샷을 그날 점에 붙임 (시즌 첫날 카드의 심볼, 헥사 줄)
+  const members = withSnapshots(room.members.filter((m) => !m.hidden)).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
   const today = droom.today;
   const per = <T>(f: (t: (typeof droom.tracks)[number]) => T) => Object.fromEntries(droom.tracks.map((t) => [t.id, f(t)]));
@@ -46,7 +49,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
   const cache = new Map<string, { key: string; body: unknown }>();
 
   function compute(id: string, room: Room, seasonStart: string): unknown {
-    const key = bundleKey(room);
+    const key = bundleKey(room) + '|sn' + snapshotCount(room.members);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     const body = recordsBody(room, seasonStart);
@@ -66,6 +69,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
     }
     if (demo) {
       const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+      attachDemoSnapshots(room.members, path.join(path.dirname(demoPath), 'demo-snapshot.json'));
       send(res, 200, compute('demo', room, DEMO_SEASON_START));
       return true;
     }

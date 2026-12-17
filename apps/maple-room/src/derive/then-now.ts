@@ -53,8 +53,20 @@ export function thenNow(t: Track, seasonStart: string, asOf: string): ThenNow | 
   if (!first || !last || first.d >= last.d) return null;
   // 전투력 첫 값: 첫날 전투력이 비었으면 그 뒤 첫 값
   const firstPower = real.find((x) => x.d >= first.d && x.power != null)?.power ?? null;
-  const from = { ...side(first), power: firstPower };
-  const to = side(last);
+  // 심볼, 헥사 첫 값도 같은 방식 (스냅샷 수집이 시즌 중간에 시작돼도 첫 스냅샷과 비교)
+  // 지금 값은 마지막 스냅샷 (스냅샷은 어제 날짜라 오늘 실시간 점에는 없음). 첫 값과 같은 날이면 비교 안 함
+  const withSnap = real.filter((x) => x.d >= first.d).map(side);
+  const firstOf = (pick: (s: ThenNowSide) => number | null) => withSnap.find((s) => pick(s) != null);
+  const lastOf = (pick: (s: ThenNowSide) => number | null) => withSnap.findLast((s) => pick(s) != null);
+  const pair = (pick: (s: ThenNowSide) => number | null): [number | null, number | null] => {
+    const a = firstOf(pick);
+    const b = lastOf(pick);
+    return [a && b && a.d < b.d ? pick(a) : null, b ? pick(b) : null];
+  };
+  const [symbolFrom, symbolTo] = pair((s) => s.symbolLv);
+  const [hexaFrom, hexaTo] = pair((s) => s.hexaLv);
+  const from = { ...side(first), power: firstPower, symbolLv: symbolFrom, hexaLv: hexaFrom };
+  const to = { ...side(last), symbolLv: symbolTo, hexaLv: hexaTo };
   return {
     memberId: t.id,
     name: t.name,
