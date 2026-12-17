@@ -15,7 +15,7 @@ const DAY = 86400e3;
 const START = Date.parse('2026-12-18T03:00:00Z');
 const NAMES = ['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg', 'hhhh', 'iiii', 'jjjj', 'kkkk', 'llll'];
 
-function setup(opts: { failDates?: Set<string> } = {}) {
+function setup(opts: { failDates?: Set<string>; roomDailyCalls?: number } = {}) {
   let calls = 0;
   const fetcher: Fetcher = async (url) => {
     calls += 1;
@@ -34,7 +34,7 @@ function setup(opts: { failDates?: Set<string> } = {}) {
   let t = START;
   const client = new NexonMapleClient('k', fetcher, 0, 900, '');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-quota-'));
-  const store = new MapleRoomStore(client, path.join(dir, 's.json'), () => t);
+  const store = new MapleRoomStore(client, path.join(dir, 's.json'), () => t, { roomDailyCalls: opts.roomDailyCalls });
   const made = store.createRoom('x', '1.1.1.1');
   if (typeof made === 'string') throw new Error(made);
   return {
@@ -105,6 +105,26 @@ describe('방 몫 분배 (리뷰 2)', () => {
     // 첫 멤버 (추가 날 혼자 몫을 받음) 빼고 확정값 수 차이 1 이내
     const got = members(store, code).map(confirmed).slice(1);
     assert.ok(Math.max(...got) - Math.min(...got) <= 1, `confirmed ${got.join(',')}`);
+  });
+
+  it('몫이 오늘 기록에도 모자라면 다음 회차는 못 받은 멤버부터 (저장 순서 뒤 멤버가 굶지 않음)', async () => {
+    // 몫 18 = 그날 첫 갱신에 6명분 (실시간 2 + union 1)
+    const { store, code, advance, now } = setup({ roomDailyCalls: 18 });
+    for (const n of NAMES) {
+      await store.idle(code);
+      assert.equal((await store.addMember(code, n)).ok, true);
+    }
+    await store.idle(code);
+    const got = new Map<string, number>();
+    for (let day = 1; day <= 2; day += 1) {
+      advance(DAY);
+      assert.equal(store.refresh(code).ok, true);
+      await store.idle(code);
+      const today = kstDate(now());
+      for (const m of members(store, code)) if (m.series.some((p) => p.d === today && p.live)) got.set(m.name, (got.get(m.name) ?? 0) + 1);
+    }
+    // 이틀이면 12명 모두 한 번씩
+    assert.deepEqual(members(store, code).map((m) => got.get(m.name) ?? 0), Array(12).fill(1));
   });
 
   it('방 몫은 12명 오늘 기록 (실시간 2 + union 1) 을 담는다', () => {

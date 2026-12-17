@@ -31,7 +31,10 @@ export const REFRESH_COOLDOWN_MS = 60_000;
 /** 방을 열 때 자동 갱신하는 최소 간격. 실제 간격은 방 몫에 맞춰 늘어남 (derive/refresh-plan.ts) */
 export const AUTO_REFRESH_AFTER_MS = 6 * 3600e3;
 const DAY_MS = 86400e3;
-/** 방마다 하루 넥슨 몫 = 전역 예산 / 방 상한. 과거 채우기도 여기서 차감, 넘으면 다음 날 */
+/**
+ * 방마다 하루 넥슨 몫 = 전역 예산 / 방 상한. 과거 채우기도 여기서 차감, 넘으면 다음 날.
+ * 12명 방의 오늘 기록 한 회차 (실시간 2 + 그날 첫 union 1 = 36회) 가 들어가야 함 (시험 store-quota.test.ts)
+ */
 export const roomDailyCallsFor = (dailyBudget: number): number => Math.max(1, Math.floor(dailyBudget / MAX_ROOMS));
 export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
@@ -52,6 +55,8 @@ export interface Member extends CharacterMeta {
   pid?: string;
   /** 실시간 union 을 마지막으로 받은 날 (KST). union 은 하루 한 번 */
   unionDay?: string;
+  /** 오늘 기록 (실시간) 을 마지막으로 받은 시각. 갱신은 이 값이 오래된 멤버부터 */
+  liveAt?: number;
   /** ocid 전체. 서버 전용 (화면과 API 응답에 안 나감). 옛 저장본에는 없음 */
   ocid?: string;
   series: Point[];
@@ -397,7 +402,7 @@ export class MapleRoomStore {
       const live = await this.client.point(ocid, undefined, meter, true);
       if (!live) return { ok: false, error: 'not_found' };
       live.point.d = kstDate(this.now());
-      const member: Member = { id, pid: newPid(), ocid, unionDay: live.point.d, ...live.meta, series: [live.point] };
+      const member: Member = { id, pid: newPid(), ocid, unionDay: live.point.d, liveAt: this.now(), ...live.meta, series: [live.point] };
       const pending = this.backfillDates(member.created, new Set([live.point.d]));
       if (pending.length) member.pending = pending;
       room.lastAddedAt = this.now();
@@ -547,11 +552,17 @@ export class MapleRoomStore {
     return found;
   }
 
+  /**
+   * 갱신 한 회차.
+   * 1. 오늘 기록 (실시간) 을 모든 멤버에 먼저. 마지막으로 받은 지 오래된 멤버부터라 몫이 모자라도 다음 회차에 뒤 멤버 차례
+   * 2. 확정값과 과거 채우기는 남은 몫으로 라운드 로빈 (backfillRound)
+   * 3. 장비는 그 뒤 남은 몫으로
+   */
   private async refreshAll(room: Room): Promise<void> {
     const meter = this.meter(room);
     let failed = 0;
-    for (const member of room.members) {
-      if (member.hidden) continue;
+    const order = room.members.filter((m) => !m.hidden).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
+    for (const member of order) {
       try {
         const ocid = await this.resolveOcid(member, meter);
         if (!ocid) continue;
@@ -577,6 +588,7 @@ export class MapleRoomStore {
           else live.point.union = member.series.find((p) => p.d === today)?.union ?? null;
           MapleRoomStore.upsert(member, live.point);
           member.series.sort((a, b) => a.d.localeCompare(b.d));
+          member.liveAt = this.now();
           member.cls = live.meta.cls || member.cls;
           member.guild = live.meta.guild;
           member.name = live.meta.name || member.name;
