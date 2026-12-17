@@ -55,7 +55,7 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
     dates.forEach((d, i) => {
       const last = i === dates.length - 1;
       if (i % step === 0 || last) {
-        if (!last && dates.length - 1 - i < step / 2) return; // 끝 날짜와 겹치는 눈금은 뺌
+        if (!last && dates.length - 1 - i < Math.max(2, step * 0.8)) return; // 끝 날짜와 겹치는 눈금은 뺌
         out += `<text x="${x(d)}" y="${H - 6}" text-anchor="${last ? 'end' : i === 0 ? 'start' : 'middle'}" font-size="11" fill="currentColor" opacity=".55">${esc(d.slice(5).replace('-', '/'))}</text>`;
       }
     });
