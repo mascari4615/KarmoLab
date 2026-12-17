@@ -10,14 +10,13 @@
  * - 검색 제외: X-Robots-Tag 와 meta robots noindex
  * - app.ts 목록에서 roomsRoute 보다 앞 (/api/rooms/:code/clubs)
  */
-import fs from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { SECURITY_HEADERS, send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe, SEASON_START, seasonRace } from '../derive/bundle.ts';
 import { relay, todayLine } from '../derive/room.ts';
 import { seasonClubs } from '../derive/clubs.ts';
-import { DEMO_SEASON_START } from './derived.ts';
+import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 import { ogImage } from '../og-png.ts';
 
@@ -107,13 +106,17 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
     if (m.size > CACHE_MAX) m.delete(m.keys().next().value!);
   };
 
-  const load = (code: string): Loaded | null => {
-    if (code === 'demo') return { id: 'demo', room: JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room, seasonStart: DEMO_SEASON_START };
+  const load = (code: string, v: string | null = null): Loaded | null => {
+    // 모의 방은 원본 한 벌 (routes/demo.ts demoSource). 클럽 API 는 ?v= 변형도
+    if (code === 'demo') {
+      const src = demoSource(demoPath, v);
+      return { id: 'demo' + src.variant, room: src.room, seasonStart: src.seasonStart };
+    }
     const room = isValidRoomCode(code) ? store.getRoom(code) : null;
     return room ? { id: code, room, seasonStart: SEASON_START } : null;
   };
 
-  return (req, res, _url, parts) => {
+  return (req, res, url, parts) => {
     const page = parts[0] === 's' && (parts.length === 2 || (parts.length === 3 && parts[2] === 'og.png'));
     const clubs = (parts.length === 3 && parts[0] === 'api' && parts[1] === 'demo' && parts[2] === 'clubs') || (parts.length === 4 && parts[0] === 'api' && parts[1] === 'rooms' && parts[3] === 'clubs');
     if (parts[0] === 's' && !page) {
@@ -132,7 +135,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    const got = load(code);
+    const got = load(code, clubs ? url.searchParams.get('v') : null);
     if (!got) {
       send(res, 404, { error: 'no_room' });
       return true;

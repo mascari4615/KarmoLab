@@ -1,11 +1,11 @@
 // 개인 기록 묶음 (서버 /records, WP8b) 받기와 보관. 구역 climb, grass, ghost, then-now 가 records() 로 읽음
 // 방, 갱신 시각, 멤버 기록 길이가 바뀌면 다시 받고, 받은 뒤 render() 한 번 (derived.js 와 같은 방식)
 // 모양은 css/sections/records.css (rc- 접두) + app.css 공용 클래스
-import { state, api, isDemo, code, render, colorOf, esc } from './core.js';
+import { state, api, isDemo, demoUrl, demoRoomId, code, render, colorOf, esc } from './core.js';
 
 let cur = { key: '', room: '', data: null };
 
-const roomId = () => (isDemo() ? 'demo' : code());
+const roomId = () => (isDemo() ? demoRoomId() : code());
 const keyOf = () => roomId() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
 /** 묶음. 처음 받는 중이면 null, 실패면 { error: true } */
@@ -15,7 +15,7 @@ export function records() {
   if (cur.key === key) return cur.data;
   const keep = cur.room === roomId() ? cur.data : null;
   cur = { key, room: roomId(), data: keep };
-  api(isDemo() ? 'api/demo/records' : `api/rooms/${code()}/records`)
+  api(isDemo() ? demoUrl('api/demo/records') : `api/rooms/${code()}/records`)
     .then((d) => { if (cur.key === key) { cur.data = d; render(); } })
     .catch(() => { if (cur.key === key) { cur.data = { error: true }; render(); } });
   return keep;

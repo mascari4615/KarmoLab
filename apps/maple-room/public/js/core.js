@@ -16,8 +16,8 @@ export const prog = (p) => p.lv + (p.rate || 0) / 100;
 // 음수 (전투력 감소) 도 같은 단위로
 export const fmt = (n) => { if (n == null) return '-'; const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e8 ? s + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? s + (a / 1e4).toFixed(1) + '만' : String(Math.round(n * 100) / 100); };
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
-// 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
-const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '' } : { code: '', key: '', member: '', tab: '' }; };
+// 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-day2, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
+const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '' } : { code: '', key: '', member: '', tab: '' }; };
 export const code = () => (hashParts().code.startsWith('demo') ? '' : hashParts().code);
 export const editKey = () => hashParts().key;
 // 멤버 상세 조각. 없으면 member 가 빈 문자열
@@ -28,6 +28,10 @@ export const roomHash = () => { const h = hashParts(); return h.code ? '#' + h.c
 export const isDemo = () => hashParts().code.startsWith('demo');
 // 모의 방 변형 질의 (?v=day1). 기본 모의 방이면 빈 문자열 (서버 routes/demo.ts demoVariant)
 export const demoQuery = () => { const c = hashParts().code; return c.startsWith('demo-') ? '?v=' + c.slice(5) : ''; };
+// 모의 경로에 변형 붙이기 (질의가 이미 있으면 &). 모든 /api/demo/* 가 같은 원본을 같은 날짜로 자름
+export const demoUrl = (url) => { const q = demoQuery(); return q ? url + (url.includes('?') ? '&' : '?') + q.slice(1) : url; };
+// 캐시 열쇠용 방 이름. 모의 방은 변형마다 다름
+export const demoRoomId = () => 'demo' + demoQuery();
 export const visible = () => state.room.members.filter((m) => !m.hidden);
 // 색은 저장 순서 기준. 숨김과 끄기에도 같은 사람은 같은 색
 export const colorOf = (m) => COLORS[Math.max(0, state.room.members.indexOf(m)) % COLORS.length];

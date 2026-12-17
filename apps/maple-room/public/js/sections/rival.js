@@ -10,7 +10,7 @@ function card(d, id) {
   return `<div class="dv-card"><small>${e.rank}위</small><b>${who(id, m.name)}</b>`
     + `<div class="num">Lv.${e.lv} ${e.rate.toFixed(3)}%</div>`
     + `<div class="num">총 경험치 ${esc(e.formatExp)}</div>`
-    + `<div class="muted num">오늘 ${esc(e.todayGainText ?? '기록 없음')}</div>`
+    + `<div class="muted num">오늘 ${esc(d.firstDay ? '내일부터' : e.todayGainText ?? '기록 없음')}</div>`
     + `<div class="muted num">7일 평균 ${esc(e.paceText ?? '기록 2일부터')}</div></div>`;
 }
 

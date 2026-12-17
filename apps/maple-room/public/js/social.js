@@ -1,10 +1,10 @@
 // 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) 자료 받기. 구역 pairs, cheer, mygoal, bets, rarity 가 같이 씀
 // play.js 와 같은 방식: 방, 갱신 시각, 멤버가 바뀌면 다시 받고, 받은 뒤 render() 한 번. 쓰기 응답은 새 묶음이라 바로 바꿔 끼움
 // 서버 src/routes/social.ts. 화면에 내는 글자 (이름, 벌칙 문구) 는 전부 esc() 거침
-import { state, api, isDemo, code, render } from './core.js';
+import { state, api, isDemo, demoUrl, demoRoomId, code, render } from './core.js';
 import { voterToken } from './play.js';
 
-const roomId = () => (isDemo() ? 'demo' : code());
+const roomId = () => (isDemo() ? demoRoomId() : code());
 const keyOf = () => roomId() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '')).join(',');
 let cur = { key: '', room: '', data: null };
 
@@ -16,7 +16,7 @@ export function socialData() {
   const keep = cur.room === roomId() ? cur.data : null;
   const entry = { key, room: roomId(), data: keep };
   cur = entry;
-  api(isDemo() ? 'api/demo/social' : `api/rooms/${code()}/social`, 'GET', undefined, { 'X-Voter-Token': voterToken() })
+  api(isDemo() ? demoUrl('api/demo/social') : `api/rooms/${code()}/social`, 'GET', undefined, { 'X-Voter-Token': voterToken() })
     .then((d) => { if (cur === entry) { entry.data = d; render(); } })
     .catch(() => { if (cur === entry) { entry.data = { error: true }; render(); } });
   return keep;

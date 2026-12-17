@@ -43,8 +43,9 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
   const x = (d) => L + (span === 0 ? 0 : ((dayNo(d) - d0) / span) * pw);
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   let out = '';
-  // 가로 눈금: 점선, 숫자는 선 위 왼쪽 안쪽
-  for (const v of ticks) {
+  // 가로 눈금: 점선, 숫자는 선 위 왼쪽 안쪽. 값이 모두 같으면 (첫날 0 등) 눈금 숫자는 뜻이 없어 뺌
+  const flat = Math.min(...vals) === Math.max(...vals);
+  for (const v of flat ? [] : ticks) {
     const yy = y(v);
     out += `<line x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".14" stroke-dasharray="2 4"/>`;
     out += `<text x="${L}" y="${yy - 5}" font-size="11" fill="currentColor" opacity=".55" class="num">${esc(tick(v))}</text>`;

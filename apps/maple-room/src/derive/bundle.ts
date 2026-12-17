@@ -149,8 +149,17 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     race: seasonRace(room, seasonStart, today),
     rivals: rivalPairs(room),
     news: groupByDate(news),
-    newsRange: { from: addDays(today, -(NEWS_DAYS - 1)), to: today, label: `${shortDate(addDays(today, -(NEWS_DAYS - 1)))} ~ ${shortDate(today)}` },
+    newsRange: newsRange(room, today),
   });
+}
+
+/** 소식 기간. 기록 시작이 창 (NEWS_DAYS) 보다 늦으면 그날부터 (첫날에 12/11 ~ 12/17 같은 없는 기간 금지) */
+function newsRange(room: DerivedRoom, today: string): { from: string; to: string; label: string } {
+  const starts = room.tracks.map((t) => t.days.find((x) => !x.virtual)?.d).filter((d): d is string => Boolean(d));
+  const first = starts.length ? starts.reduce((a, b) => (a < b ? a : b)) : today;
+  const win = addDays(today, -(NEWS_DAYS - 1));
+  const from = first > win ? (first > today ? today : first) : win;
+  return { from, to: today, label: from === today ? shortDate(today) : `${shortDate(from)} ~ ${shortDate(today)}` };
 }
 
 /** 캐시 열쇠: 갱신 시각, 멤버 추가 시각, 멤버별 숨김과 마지막 점. 같으면 같은 묶음 */

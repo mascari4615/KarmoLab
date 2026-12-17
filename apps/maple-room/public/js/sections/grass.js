@@ -47,8 +47,10 @@ export default {
     const g = d.grass[pick], s = d.streaks[pick];
     $('grassPick').innerHTML = pickRow(d.members, pick);
     $('grassPick').onclick = (e) => { const b = e.target.closest('button[data-id]'); if (b) { pick = b.dataset.id; day = ''; this.render(); } };
-    $('grassBadge').textContent = s ? `${s.streak}일 연속` : '';
-    $('grassStreak').innerHTML = streakLine(s);
+    // 기록이 하루뿐인 멤버는 연속 일수가 없음 (0일 연속, 최장 0일 같은 거짓 숫자 대신 빈 상태)
+    const fresh = !g || !g.hasData;
+    $('grassBadge').textContent = s && !fresh ? `${s.streak}일 연속` : '';
+    $('grassStreak').innerHTML = fresh ? '' : streakLine(s);
     const gridEl = $('grassGrid');
     if (!g || !g.hasData) {
       gridEl.innerHTML = '<div class="empty">기록이 하루뿐이라 잔디는 내일부터 자라요</div>';
@@ -60,12 +62,14 @@ export default {
       gridEl.onclick = (e) => { const b = e.target.closest('button[data-d]'); if (b) { day = day === b.dataset.d ? '' : b.dataset.d; this.render(); } };
     }
     const v = d.veteran;
-    $('vetRange').textContent = `${shortDate(v.from)} ~ ${shortDate(v.to)}`;
+    // 방 전체가 기록 첫날이면 기간도 비움 (14일 창이 기록 시작보다 앞섬)
+    const anyData = Object.values(d.grass).some((x) => x && x.hasData);
+    $('vetRange').textContent = anyData ? `${shortDate(v.from)} ~ ${shortDate(v.to)}` : '';
     const top = v.rows.filter((r) => r.days > 0).slice(0, 5);
     $('vet').innerHTML = top.length
       ? '<ol class="rc-list">' + top.map((r, i) => `<li><span class="rc-rank num${v.winners.includes(r.memberId) ? ' rc-m1' : ''}">${v.winners.includes(r.memberId) ? '왕' : i + 1}</span>${personChip(r.memberId, r.name)}<span class="rc-val"><b class="num">${r.days}/${v.window}일</b><small class="num">${esc(r.totalText)}</small></span></li>`).join('') + '</ol>'
         + (top.length > 1 && top[0].days === top[1].days ? '<p class="sec-note">성장일이 같으면 그동안 올린 경험치 합이 큰 사람</p>' : '')
-      : '<div class="empty">최근 14일에 성장한 날이 아직 없어요</div>';
+      : `<div class="empty">${anyData ? '최근 14일에 성장한 날이 아직 없어요' : '터줏대감은 내일부터. 전날보다 오른 날을 세요'}</div>`;
     const pairs = d.pairs.filter((p) => p.streak > 0).slice(0, 3);
     $('pairs').innerHTML = pairs.length
       ? '<ul class="rc-list">' + pairs.map((p) => `<li><span class="rc-pair">${personChip(p.a, nameOf(d, p.a))}${personChip(p.b, nameOf(d, p.b))}</span><span class="rc-val"><b class="num">${p.streak}일째</b><small class="num">최장 ${p.best}일</small></span></li>`).join('') + '</ul>'

@@ -4,7 +4,7 @@
 // - 첫 탭은 히스토리 (넥슨 호출 0). 탭이 많아 탭 줄은 가로 스크롤 (.seg), 고른 탭이 보이게 굴림
 // - 아이콘은 서버가 바꿔 준 같은 출처 경로 /img/item/<해시> 만 (CSP img-src 'self')
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
-import { $, esc, fmt, fix, API, state, code, isDemo, roomHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
+import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
 import { drawLines } from '../chart.js';
 
 const TABS = [['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
@@ -15,10 +15,12 @@ let graph = 'prog';
 
 const open = (id, tab = DEFAULT_TAB) => { location.hash = roomHash() + '/m/' + id + '/' + tab; };
 const close = () => { location.hash = roomHash(); };
-const roomId = () => (isDemo() ? 'demo' : code());
-const detailUrl = (id, tab) => (isDemo() ? `api/demo/members/${encodeURIComponent(id)}/detail/${tab}` : `${API}/${code()}/members/${encodeURIComponent(id)}/detail/${tab}`);
+const roomId = () => (isDemo() ? demoRoomId() : code());
+const detailUrl = (id, tab) => (isDemo() ? demoUrl(`api/demo/members/${encodeURIComponent(id)}/detail/${tab}`) : `${API}/${code()}/members/${encodeURIComponent(id)}/detail/${tab}`);
 // 공유 링크는 보기 링크 (편집 키 없음)
-const shareLink = (id, tab) => location.href.split('#')[0] + '#' + roomId() + '/m/' + id + '/' + tab;
+// 보기 링크 (편집 키 없이). 모의 방 변형은 #demo-day1 처럼
+const viewCode = () => (isDemo() ? roomHash().slice(1).split('/')[0] : code());
+const shareLink = (id, tab) => location.href.split('#')[0] + '#' + viewCode() + '/m/' + id + '/' + tab;
 
 const GRADE = { '레어': 'r', '에픽': 'e', '유니크': 'u', '레전드리': 'l' };
 const grade = (g) => (g ? `<span class="dt-grade dt-${GRADE[g] || 'n'}">${esc(g)}</span>` : '');

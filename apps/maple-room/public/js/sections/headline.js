@@ -15,7 +15,9 @@ export default {
     top.style.removeProperty('--hc');
     // 리그 배지 자리: 시즌 며칠째 (시즌 끝 날짜는 아직 정본이 없어 남은 날 대신 지난 날)
     const day = Math.max(1, Math.round((Date.parse(d.today) - Date.parse(d.seasonStart)) / 864e5) + 1);
-    top.innerHTML = `<div class="hl-badge" aria-label="시즌 ${day}일째"><small>시즌</small><b class="num">D+${day}</b></div><div class="hl-text">${esc(d.todayLine.text)}<small>${esc(d.relay.text)}</small></div>`;
+    // 빈 방은 시즌 날짜 배지와 이어달리기 없이 안내 한 줄
+    const badge = d.members.length ? `<div class="hl-badge" aria-label="시즌 ${day}일째"><small>시즌</small><b class="num">D+${day}</b></div>` : '';
+    top.innerHTML = `${badge}<div class="hl-text">${esc(d.todayLine.text)}${d.relay.text ? `<small>${esc(d.relay.text)}</small>` : ''}</div>`;
     $('headlineDay').textContent = shortDate(d.today) + ' 기준';
     const cards = d.overtakes.slice(0, 4).map((o) => `<div class="dv-card"><small>${esc(shortDate(o.d))}${o.d === d.today ? ' 오늘' : ''} 추월</small><b>${who(o.passerId, o.passer)}</b><span class="muted">앞지른 상대 ${who(o.passedId, o.passed)}</span></div>`).join('');
     body.innerHTML = `<p class="dv-big">${esc(d.firstDay ? '첫 추월 소식은 내일부터 보여요' : d.reachForecast.text)}</p>`
