@@ -10,6 +10,10 @@ import { diffHexa, diffSymbols } from './symbols.ts';
 export const TITLE_RULES = {
   /** 꾸준왕: 연속 성장일 최소 */
   steadyMinDays: 3,
+  /** 꾸준왕: 성장한 날 = 그날 증가가 자기 최근 평균의 이 몫 이상 (주말에만 몰아치고 평일엔 0.1% 씩인 캐릭터를 꾸준으로 안 셈) */
+  steadyMinShare: 0.25,
+  /** 꾸준왕: 그 평균을 내는 최근 일수 */
+  steadyWindow: 28,
   /** 벼락치기왕: 오늘 증가 / 이전 7일 평균 */
   cramRatio: 2,
   /** 벼락치기왕: 이전 증가 기록 최소 개수 */
@@ -79,14 +83,28 @@ export interface TitlesResult {
 
 export const gainOn = (tr: Track, d: string): bigint | null => dayOf(tr, d)?.gain ?? null;
 
-/** asOf 를 끝으로 gain>0 이 이어진 일수 */
-export function growthStreak(tr: Track, asOf: string): number {
+/**
+ * asOf 를 끝으로 gain>min 이 이어진 실제 관측 일수.
+ * 보간한 구멍 날 (filled) 은 성장했는지 모르는 날이라 세지도 끊지도 않고 건너뜀
+ */
+export function growthStreak(tr: Track, asOf: string, min: bigint = 0n): number {
   let n = 0;
   for (let d = asOf; ; d = addDays(d, -1)) {
-    const g = gainOn(tr, d);
-    if (g == null || g <= 0n) return n;
+    const p = dayOf(tr, d);
+    if (p?.filled) continue;
+    const g = p?.gain ?? null;
+    if (g == null || g <= min) return n;
     n++;
   }
+}
+
+/** 꾸준왕 문턱: 최근 steadyWindow 일 실제 증가 평균 x steadyMinShare. 기록이 없으면 0 */
+export function steadyFloor(tr: Track, asOf: string): bigint {
+  const from = addDays(asOf, -(TITLE_RULES.steadyWindow - 1));
+  const g = tr.days.filter((x) => x.d >= from && x.d <= asOf && !x.filled && x.gain != null && x.gain > 0n).map((x) => x.gain as bigint);
+  if (g.length === 0) return 0n;
+  const avg = g.reduce((a, b) => a + b, 0n) / BigInt(g.length);
+  return (avg * BigInt(Math.round(TITLE_RULES.steadyMinShare * 1000))) / 1000n;
 }
 
 /** asOf 를 끝으로 gain===0 이 이어진 일수 */
@@ -162,8 +180,8 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today): Title
   if (withGain.length === 0) lock('mvp', '내일부터 열림');
   for (const r of maxBy(growers, (t) => gainOn(t, asOf)!)) give('mvp', r, `+${formatExp(gainOn(r, asOf)!)}`, `오늘 가장 많이 오른 ${r.name} +${formatExp(gainOn(r, asOf)!)}`);
 
-  // 꾸준왕: 연속 성장일 최대
-  const streaks = on.map((t) => ({ t, n: growthStreak(t, asOf) })).filter((x) => x.n >= R.steadyMinDays);
+  // 꾸준왕: 연속 성장일 최대. 보간 날은 빼고, 자기 평균의 1/4 도 못 오른 날은 성장으로 안 셈
+  const streaks = on.map((t) => ({ t, n: growthStreak(t, asOf, steadyFloor(t, asOf)) })).filter((x) => x.n >= R.steadyMinDays);
   if (streaks.length === 0 && on.every((t) => realDays(t, asOf).length < R.steadyMinDays)) lock('steady', `기록 ${R.steadyMinDays}일부터`);
   for (const x of maxBy(streaks, (x) => x.n)) give('steady', x.t, `${x.n}일`, `${x.t.name} ${x.n}일 연속 성장`);
 
@@ -231,7 +249,7 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today): Title
       return closed > 0n ? { t, ahead, closed } : null;
     })
     .filter((x): x is { t: Track; ahead: Track; closed: bigint } => !!x);
-  for (const x of maxBy(chase, (x) => x.closed)) give('chaser', x.t, `-${formatExp(x.closed)}`, `${x.t.name}, ${x.ahead.name}${josa(x.ahead.name, '과', '와')}의 격차 ${formatExp(x.closed)} 좁힘`);
+  for (const x of maxBy(chase, (x) => x.closed)) give('chaser', x.t, `${formatExp(x.closed)} 좁힘`, `${x.t.name}, ${x.ahead.name}${josa(x.ahead.name, '과', '와')}의 격차 ${formatExp(x.closed)} 좁힘`);
 
   // 철벽 1위: 총 경험치 1위 연속 일수
   const top = [...ranksOn(room, asOf)].find(([, r]) => r === 1)?.[0];

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRoom, totalExp } from './exp.ts';
 import {
-  growthStreak, idleStreak, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, rankSeries, segmentRecords, todayTitles,
+  growthStreak, idleStreak, steadyFloor, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, rankSeries, segmentRecords, todayTitles,
 } from './titles.ts';
 import { bumpHexa, bumpSymbols, demoInput, demoRoom, fixture, member, mk, seasonOpts } from './test-helpers.ts';
 
@@ -13,13 +13,16 @@ test('모의 방 오늘 (12/17) 칭호', () => {
   assert.equal(r.firstDay, false);
   assert.deepEqual(holders(r, 'mvp'), ['잠수함']);
   assert.equal(r.awards.find((a) => a.key === 'mvp')!.value, '+3,098억');
-  assert.deepEqual(holders(r, 'steady'), ['꾸준토끼', '주말전사', '늦깎이']);
+  // 주말전사 (평일 +4% 씩) 와 늦깎이 (초반 느림) 는 자기 평균 1/4 미만인 날에서 끊겨 꾸준토끼 혼자
+  assert.deepEqual(holders(r, 'steady'), ['꾸준토끼']);
   assert.equal(r.awards.find((a) => a.key === 'steady')!.value, '59일');
   assert.deepEqual(holders(r, 'ironWall'), ['잠수함']);
   assert.equal(r.awards.find((a) => a.key === 'ironWall')!.text, '잠수함 60일째 1위 수성');
   assert.deepEqual(holders(r, 'specUp'), ['늦깎이']);
   assert.deepEqual(holders(r, 'chaser'), ['늦깎이']);
   assert.match(r.awards.find((a) => a.key === 'chaser')!.text, /^늦깎이, 주말전사와의 격차 .+ 좁힘$/);
+  // 칩 값은 좁힌 양 (양수). 「-2,117억」 처럼 줄어든 값으로 안 보이게
+  assert.equal(r.awards.find((a) => a.key === 'chaser')!.value, '2,117억 좁힘');
   assert.deepEqual(holders(r, 'cram'), ['꾸준토끼']); // 260 레벨 필요 경험치가 7배로 뛰어 같은 % 라도 경험치는 2.3배
   assert.deepEqual(holders(r, 'idle'), []);
   assert.deepEqual(r.locked, []);
@@ -177,4 +180,33 @@ test('내 최고 하루', () => {
   const one = buildRoom({ members: [mk('한점', [['2026-12-17', 200, 1]])] });
   assert.equal(personalBestText(personalBest(one.tracks[0], '2026-12-17')), '한점 최고 하루는 기록 2일부터');
   assert.equal(totalExp(1, 0), 0n);
+});
+
+test('꾸준왕: 보간한 구멍 날은 성장한 날로 세지 않음', () => {
+  // 12/01 ~ 12/03 매일 기록, 12/04 ~ 12/08 구멍 (보간), 12/09 ~ 12/10 기록
+  const a = mk('구멍', [['2026-12-01', 250, 10], ['2026-12-02', 250, 30], ['2026-12-03', 250, 50], ['2026-12-09', 251, 50], ['2026-12-10', 251, 70]]);
+  const b = mk('매일', Array.from({ length: 10 }, (_, i) => [`2026-12-${String(i + 1).padStart(2, '0')}`, 240, i * 5] as [string, number, number]));
+  const room = buildRoom({ members: [a, b] });
+  const ta = room.tracks.find((t) => t.name === '구멍')!;
+  assert.ok(ta.days.filter((x) => x.filled).length === 5);
+  // 실제 관측 성장일은 12/02, 12/03, 12/09, 12/10 넷. 보간 5일까지 세면 9
+  assert.equal(growthStreak(ta, '2026-12-10'), 4);
+  // 고친 전에는 둘 다 9일로 공동 수상
+  assert.deepEqual(holders(todayTitles(room), 'steady'), ['매일']);
+});
+
+test('꾸준왕: 자기 평균 1/4 미만인 날은 성장으로 안 셈', () => {
+  // 주말 (12/05, 12/06) 에 크게, 평일엔 0.5% 씩
+  const rows: Array<[string, number, number]> = [];
+  let lv = 250, rate = 0;
+  for (let i = 1; i <= 10; i++) {
+    const d = `2026-12-${String(i).padStart(2, '0')}`;
+    rate += i === 6 || i === 7 ? 60 : 0.5;
+    while (rate >= 100) { lv++; rate -= 100; }
+    rows.push([d, lv, Math.round(rate * 1000) / 1000]);
+  }
+  const room = buildRoom({ members: [mk('주말', rows)] });
+  const t = room.tracks[0];
+  assert.equal(growthStreak(t, '2026-12-10'), 9);
+  assert.equal(growthStreak(t, '2026-12-10', steadyFloor(t, '2026-12-10')), 0);
 });
