@@ -205,6 +205,8 @@ npm run typecheck
 - 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
 - 글꼴: Pretendard Variable (공식 릴리스 v1.3.9, OFL, `public/fonts/Pretendard-LICENSE.txt`) 을 서버가 `font/woff2` 1년 캐시로 서빙. `tokens.css` 의 `@font-face` 가 기기 글꼴 먼저, 없으면 이 파일. 변수 글꼴은 한국어 부분 집합이 릴리스에 없어 전체본 (2MB, 한 번 받으면 캐시)
 
+- 코드 식별자는 영문. 게임 값 (등급, 직업, 지역, 탭 이름) 을 열쇠로 쓰는 객체는 `{ '레어': 1 }` 처럼 따옴표로 적는다. 맨 이름 `{ 레어: 1 }` 은 verify 의 식별자 래칫 (`scripts/audit-identifier-lang.mjs`) 에 걸려 main 이 빨개진다 (2026-12-18)
+
 ## 새로 붙이는 법
 
 - 새 화면 구역: `public/js/sections/<이름>.js` 파일 하나 + `sections/index.js` 에 한 줄. 구역 전용 스타일은 `public/css/sections/<이름>.css` + `index.html` 에 link 한 줄. 구역끼리 직접 부르지 않고 `core.js` 의 상태와 도구만 씀

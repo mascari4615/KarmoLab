@@ -3,8 +3,8 @@
 // 스타일은 이 파일 안 (구역 전용, 공용 app.css 와 index.html 안 건드림)
 import { $, esc, visible, colorOf, render } from '../core.js';
 
-const GRADE = { 레어: 1, 에픽: 2, 유니크: 3, 레전드리: 4 };
-const GRADE_CLASS = { 레어: 'g1', 에픽: 'g2', 유니크: 'g3', 레전드리: 'g4' };
+const GRADE = { '레어': 1, '에픽': 2, '유니크': 3, '레전드리': 4 };
+const GRADE_CLASS = { '레어': 'g1', '에픽': 'g2', '유니크': 'g3', '레전드리': 'g4' };
 // 소식 줄 수 상한 (오늘, 최근 7일 각각)
 const LIMIT = 10;
 

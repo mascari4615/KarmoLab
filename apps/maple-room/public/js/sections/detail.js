@@ -20,7 +20,7 @@ const detailUrl = (id, tab) => (isDemo() ? `api/demo/members/${encodeURIComponen
 // 공유 링크는 보기 링크 (편집 키 없음)
 const shareLink = (id, tab) => location.href.split('#')[0] + '#' + roomId() + '/m/' + id + '/' + tab;
 
-const GRADE = { 레어: 'r', 에픽: 'e', 유니크: 'u', 레전드리: 'l' };
+const GRADE = { '레어': 'r', '에픽': 'e', '유니크': 'u', '레전드리': 'l' };
 const grade = (g) => (g ? `<span class="dt-grade dt-${GRADE[g] || 'n'}">${esc(g)}</span>` : '');
 const lines = (arr) => (arr.length ? `<small>${arr.map(esc).join(' / ')}</small>` : '');
 const empty = (text) => `<div class="empty">${esc(text)}</div>`;

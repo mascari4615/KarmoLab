@@ -42,7 +42,7 @@ test('헥사 정규화: 코어 레벨 합 (솔 야누스 0 레벨 포함)', () =
 
 test('전날 대비 심볼 변화: 레벨업, 숙제 수행 추정, 안 한 지역', () => {
   const prev = normalizeSymbols(nongSym);
-  const cur = normalizeSymbols(bumpSymbols(nongSym, { '소멸의 여로': { level: 15, growth: 0 }, 세르니움: { growth: 45 } }));
+  const cur = normalizeSymbols(bumpSymbols(nongSym, { '소멸의 여로': { level: 15, growth: 0 }, '세르니움': { growth: 45 } }));
   const d = diffSymbols(prev, cur)!;
   assert.deepEqual(d.levelUps, [{ region: '소멸의 여로', kind: 'arcane', from: 14, to: 15, maxed: false }]);
   assert.deepEqual(d.homeworkDone, ['소멸의 여로', '세르니움']);
@@ -57,8 +57,8 @@ test('전날 대비 심볼 변화: 레벨업, 숙제 수행 추정, 안 한 지�
 });
 
 test('만렙 지역은 「안 함」 에서 빠지고, 만렙 달성은 큰 소식', () => {
-  const at19 = normalizeSymbols(bumpSymbols(nongSym, { 레헬른: { level: 19 } }));
-  const at20 = normalizeSymbols(bumpSymbols(nongSym, { 레헬른: { level: 20, growth: 0 } }));
+  const at19 = normalizeSymbols(bumpSymbols(nongSym, { '레헬른': { level: 19 } }));
+  const at20 = normalizeSymbols(bumpSymbols(nongSym, { '레헬른': { level: 20, growth: 0 } }));
   const d = diffSymbols(at19, at20)!;
   assert.equal(d.levelUps[0].maxed, true);
   const news = symbolNews('갑', d, null);

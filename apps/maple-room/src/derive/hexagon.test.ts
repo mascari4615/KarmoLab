@@ -32,7 +32,7 @@ test('심볼, 헥사 축 (실제 응답)', () => {
   const input = demoInput();
   member(input, '꾸준토끼').series.at(-1)!.symbols = fixture('nongkkeun-symbol-equipment.json');
   member(input, '꾸준토끼').series.at(-1)!.hexa = fixture('nongkkeun-hexamatrix.json');
-  member(input, '잠수함').series.at(-1)!.symbols = bumpSymbols(fixture('nongkkeun-symbol-equipment.json'), { 레헬른: { level: 20 } });
+  member(input, '잠수함').series.at(-1)!.symbols = bumpSymbols(fixture('nongkkeun-symbol-equipment.json'), { '레헬른': { level: 20 } });
   member(input, '잠수함').series.at(-1)!.hexa = bumpHexa(fixture('mabogat-hexamatrix.json'), {});
   const h = hexagon(buildRoom(input, seasonOpts));
   const rabbit = h.members.find((m) => m.name === '꾸준토끼')!;

@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 export type Grade = '레어' | '에픽' | '유니크' | '레전드리';
-export const GRADE_RANK: Record<Grade, number> = { 레어: 1, 에픽: 2, 유니크: 3, 레전드리: 4 };
+export const GRADE_RANK: Record<Grade, number> = { '레어': 1, '에픽': 2, '유니크': 3, '레전드리': 4 };
 
 /** 정규화한 잠재 줄의 능력치 키. raw 이름은 OptionLine.name 에 그대로 남긴다. */
 export type StatKey =
@@ -229,8 +229,8 @@ export const JOB_TABLE: Record<string, JobInfo> = {
   ...each(['아크메이지(불,독)', '아크메이지(썬,콜)', '비숍', '플레임위자드', '에반', '루미너스', '배틀메이지', '일리움', '라라', '키네시스', '레테'], INT),
   ...each(['보우마스터', '신궁', '패스파인더', '캡틴', '윈드브레이커', '메르세데스', '와일드헌터', '메카닉', '카인', '엔젤릭버스터'], DEX),
   ...each(['나이트로드', '섀도어', '듀얼블레이더', '나이트워커', '팬텀', '카데나', '칼리', '호영'], LUK),
-  제논: W(['STR', 'DEX', 'LUK']),
-  데몬어벤져: W(['HP']),
+  '제논': W(['STR', 'DEX', 'LUK']),
+  '데몬어벤져': W(['HP']),
   // 모험가 1~3차 (저레벨 캐릭터)
   ...each(['검사', '파이터', '페이지', '스피어맨', '크루세이더', '나이트', '버서커', '인파이터', '버커니어', '캐논슈터', '캐논블래스터'], STR),
   ...each(['매지션', '위자드(불,독)', '위자드(썬,콜)', '클레릭', '메이지(불,독)', '메이지(썬,콜)', '프리스트'], INT),
@@ -271,8 +271,8 @@ export function partGroup(slot: string): PartGroup {
 /** 판정 문턱값. 커뮤니티 통념이라 조정 가능한 상수로 둔다 (6.4). */
 export const THRESHOLDS = {
   // 사용자 결정 2026-12-18 "느슨하게": 레전드리 27, 유니크 18, 에픽 12 (에픽 6/3/3 도 소식에 들어감)
-  mainPct: { 레전드리: 27, 유니크: 18, 에픽: 12, 레어: 9 } as Record<Grade, number>,
-  mainPctGreat: { 레전드리: 33, 유니크: 24, 에픽: 18, 레어: 12 } as Record<Grade, number>,
+  mainPct: { '레전드리': 27, '유니크': 18, '에픽': 12, '레어': 9 } as Record<Grade, number>,
+  mainPctGreat: { '레전드리': 33, '유니크': 24, '에픽': 18, '레어': 12 } as Record<Grade, number>,
   cooldownGood: 4,
   addMainPctGood: 10,  // 에디셔널 주스탯% 합
   addAtkFlatGood: 20,  // 에디셔널 공/마 고정값 합 (방어구)

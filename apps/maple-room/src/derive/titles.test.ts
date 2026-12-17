@@ -86,11 +86,11 @@ test('심볼 장인과 헥사 투자자 (실제 응답을 하루 차이로 넣�
   const sym = fixture('nongkkeun-symbol-equipment.json');
   const hexa = fixture('nongkkeun-hexamatrix.json');
   rabbit.series.at(-2)!.symbols = sym;
-  rabbit.series.at(-1)!.symbols = bumpSymbols(sym, { 세르니움: { growth: 45 }, 아르크스: { growth: 11 }, 모라스: { growth: 88 } });
+  rabbit.series.at(-1)!.symbols = bumpSymbols(sym, { '세르니움': { growth: 45 }, '아르크스': { growth: 11 }, '모라스': { growth: 88 } });
   rabbit.series.at(-2)!.hexa = hexa;
   rabbit.series.at(-1)!.hexa = bumpHexa(hexa, { '크림슨 팩텀': 2 });
   sub.series.at(-2)!.symbols = sym;
-  sub.series.at(-1)!.symbols = bumpSymbols(sym, { 세르니움: { growth: 45 } });
+  sub.series.at(-1)!.symbols = bumpSymbols(sym, { '세르니움': { growth: 45 } });
   sub.series.at(-2)!.hexa = hexa;
   sub.series.at(-1)!.hexa = bumpHexa(hexa, { '크림슨 팩텀': 3, '데스 VI': 2 });
   const r = todayTitles(buildRoom(input, seasonOpts));

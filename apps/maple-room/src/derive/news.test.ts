@@ -35,7 +35,7 @@ test('추월, 역주행, 심볼, 헥사, 장비가 한 피드로', () => {
   const hexa = fixture('nongkkeun-hexamatrix.json');
   rabbit.series.at(-1)!.symbols = sym;
   rabbit.series.at(-1)!.hexa = hexa;
-  rabbit.series.push({ d: '2026-12-18', lv: 260, rate: 12, power: 69000000, union: 8230, symbols: bumpSymbols(sym, { 세르니움: { level: 6, growth: 0 } }), hexa: bumpHexa(hexa, { '크림슨 팩텀': 2 }) });
+  rabbit.series.push({ d: '2026-12-18', lv: 260, rate: 12, power: 69000000, union: 8230, symbols: bumpSymbols(sym, { '세르니움': { level: 6, growth: 0 } }), hexa: bumpHexa(hexa, { '크림슨 팩텀': 2 }) });
   const equip = [
     { d: '2026-12-18', memberId: 'demo00000001', line: { text: '꾸준토끼 무기 22성', score: 100, kind: 'star_up' } },
     { d: '2026-12-01', memberId: 'demo00000001', line: { text: '범위 밖', score: 100, kind: 'star_up' } },
