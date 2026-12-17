@@ -1,0 +1,94 @@
+// 화면 공용. 상태, API 호출, 라우팅 (주소 # 뒤), 이스케이프, 구역 등록과 그리기 순서
+// 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
+
+// 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
+export const API = 'api/rooms';
+// 멤버 상한 12명과 같은 수, 겹치는 색 없음
+export const COLORS = ['#d9622b', '#2b7bd9', '#2aa36b', '#a64bd1', '#d1a21f', '#d12b6e', '#1fa7b8', '#7a8c1c', '#8a5a3c', '#5b6bd6', '#c2549f', '#6f7a86'];
+export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set() };
+export const $ = (id) => document.getElementById(id);
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 서버 src/derive/progress.ts progress 와 같은 식
+export const prog = (p) => p.lv + (p.rate || 0) / 100;
+// 음수 (전투력 감소) 도 같은 단위로
+export const fmt = (n) => { if (n == null) return '-'; const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e8 ? s + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? s + (a / 1e4).toFixed(1) + '만' : String(Math.round(n * 100) / 100); };
+export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
+// 주소 # 뒤 = 방 코드, 편집 링크면 /편집 키. # 뒤라 서버 기록과 Referer 에 안 남음
+const hashParts = () => { const m = /^#([a-z0-9]{10})(?:\/([a-f0-9]{32}))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '' } : { code: '', key: '' }; };
+export const code = () => hashParts().code;
+export const editKey = () => hashParts().key;
+// 모의 방 = 고정 파일, 서버 저장소와 분리. 읽기 전용
+export const isDemo = () => location.hash === '#demo';
+export const visible = () => state.room.members.filter((m) => !m.hidden);
+// 색은 저장 순서 기준. 숨김과 끄기에도 같은 사람은 같은 색
+export const colorOf = (m) => COLORS[Math.max(0, state.room.members.indexOf(m)) % COLORS.length];
+export const lastPoint = (m) => m.series[m.series.length - 1];
+export const series = (m) => m.series.slice(-state.days - 1);
+export const dailyOf = (s) => s.map((p, i) => (i ? Math.max(0, prog(p) - prog(s[i - 1])) : null));
+export const shownMembers = () => visible().filter((m) => !state.off.has(m.id));
+
+export async function api(path, method = 'GET', body) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (editKey()) headers['X-Edit-Key'] = editKey();
+  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(json.error || 'error'), { status: res.status, body: json });
+  return json;
+}
+export const say = (el, text, err) => { el.textContent = text; el.className = 'msg' + (err ? ' err' : ''); };
+export const ERR = { no_key: '서버에 넥슨 키가 없습니다.', not_found: '그 닉네임을 넥슨에서 못 찾았습니다.', duplicate: '이미 방에 있는 캐릭터입니다.', full: '방이 가득 찼습니다 (12명).', busy: '지금 기록을 받는 중입니다. 잠시 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했습니다. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방입니다.', upstream: '넥슨에서 응답을 못 받았습니다.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자 이내입니다.', rooms_full: '방을 더 만들 수 없습니다 (최대 20개).', forbidden: '편집 링크로만 바꿀 수 있습니다.', budget: '오늘 넥슨 조회 한도를 다 썼습니다. 내일 다시 시도해 주세요.', no_member: '없는 멤버입니다.' };
+
+// 버튼 줄 (조회 기간, 지표, 보기 방식). 누르면 상태 바꾸고 다시 그림
+export function buttonRow(id, items, cur, fn) {
+  const e = $(id); e.innerHTML = '';
+  items.forEach(([k, l]) => { const b = document.createElement('button'); b.textContent = l; if (String(k) === String(cur)) b.className = 'on'; b.onclick = () => { fn(k); render(); }; e.appendChild(b); });
+}
+
+/**
+ * 구역 = { html, render(ctx) }. html 은 #room 끝에 등록 순서대로 붙음
+ * ctx.empty = 그릴 멤버 없음 (전원 끔 포함), ctx.emptyText = 그때 안내 문구
+ */
+const sections = [];
+export function mountSections(list) {
+  for (const s of list) { $('room').insertAdjacentHTML('beforeend', s.html); sections.push(s); }
+}
+
+export function render() {
+  const r = state.room;
+  $('roomTitle').textContent = r.name + (r.busy ? ' (기록 받는 중)' : '');
+  const vis = visible();
+  const empty = !vis.length || vis.every((m) => state.off.has(m.id));
+  const ctx = { empty, emptyText: vis.length ? '멤버를 선택해 주세요.' : '닉네임을 추가해 주세요.' };
+  for (const s of sections) s.render(ctx);
+}
+
+let poll = 0;
+let wasBusy = false;
+export async function load(quiet) {
+  try { state.room = await api(isDemo() ? 'api/demo' : API + '/' + code()); }
+  catch (e) { if (e.status === 404) { showStart(ERR.no_room); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오지 못했습니다.', true); if (!state.room) $('start').classList.remove('hide'); return; }
+  $('start').classList.add('hide'); $('room').classList.remove('hide');
+  const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
+  $('demoBanner').classList.toggle('hide', !demo);
+  // 편집 줄은 편집 링크에서만. 보기 링크는 조회만
+  $('editRow').classList.toggle('hide', !canEdit);
+  $('editHint').classList.toggle('hide', !canEdit);
+  $('copyEdit').classList.toggle('hide', !canEdit);
+  $('linkRow').classList.toggle('hide', demo);
+  render();
+  clearTimeout(poll);
+  const busyNow = Boolean(state.room.busy);
+  if (busyNow) { poll = setTimeout(() => load(true), 3000); say($('msg'), '넥슨에서 기록을 받는 중입니다. 곧 그래프가 채워집니다.', false); }
+  // 받는 중이 끝나면 안내 문구도 마지막 갱신 시각으로 교체
+  else if (!quiet || wasBusy) say($('msg'), state.room.refreshedAt ? '마지막 갱신 ' + new Date(state.room.refreshedAt).toLocaleString('ko-KR') : '', false);
+  wasBusy = busyNow;
+}
+
+export async function act(fn) {
+  try { say($('msg'), '처리 중…'); await fn(); await load(true); if (!state.room.busy) say($('msg'), '완료', false); }
+  catch (e) { say($('msg'), ERR[e.message] || '실패했습니다.', true); }
+}
+
+export function showStart(text) { clearTimeout(poll); state.room = null; state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); }
+export const route = () => { if (code() || isDemo()) { state.off.clear(); load(); } else showStart(location.hash.length > 1 ? ERR.no_room : ''); };

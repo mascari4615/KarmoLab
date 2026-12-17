@@ -8,7 +8,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NexonMapleClient } from './nexon.ts';
+import { NexonMapleClient } from './collect/nexon.ts';
 import { MapleRoomStore } from './store.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 

@@ -41,11 +41,46 @@ npm run typecheck
 
 ## 구조
 
-- `src/nexon.ts` 넥슨 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)
-- `src/store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
-- `src/app.ts` HTTP 처리 (API, 화면, 모의 방)
-- `src/server.ts` 진입
-- `public/index.html` 화면 한 장
+서버 (`src/`, Node 타입 제거 실행, 빌드 없음)
+
+- `server.ts` 진입. `app.ts` 라우트 목록을 순서대로 묻고 아무도 안 맡으면 404
+- `http.ts` 라우트 공용 (보안 머리글, CSP, JSON 응답, 본문 4KB 상한)
+- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt
+- `store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
+- `collect/` 넥슨 수집. `collect/nexon.ts` 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)
+- `derive/` 파생 계산. 기록에서 다시 만들 수 있는 값, 저장 안 함. 첫 예 `derive/progress.ts` (레벨+경험치%, 순위 순서)
+
+화면 (`public/`, 빌드 없는 ES 모듈)
+
+- `index.html` 셸. 머리 줄 (방 이름, 추가, 갱신, 링크 복사) 과 새 방 만들기만
+- `css/app.css` 공용 스타일
+- `js/main.js` 진입. 구역을 등록 순서대로 붙이고 머리 줄 버튼을 잇고 라우팅 시작
+- `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
+- `js/chart.js` SVG 꺾은선 공용 (좌표, 눈금, 빈 날 끊기)
+- `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
+- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 rank, range, members, charts, table, weekday, manage
+
+## 새로 붙이는 법
+
+- 새 화면 구역: `public/js/sections/<이름>.js` 파일 하나 + `sections/index.js` 에 한 줄. 구역 전용 스타일은 `public/css/sections/<이름>.css` + `index.html` 에 link 한 줄. 구역끼리 직접 부르지 않고 `core.js` 의 상태와 도구만 씀
+- 새 계산: `src/derive/<이름>.ts` + 같은 자리 `<이름>.test.ts`. 순수 함수만 (넥슨, 파일, 시계 접근 금지, 시각은 인자로). `npm test` 가 `src/**/*.test.ts` 를 다 돈다
+- 새 넥슨 수집 (장비, 심볼, 헥사 스냅샷): `src/collect/<이름>.ts`. 호출은 `collect/nexon.ts` 클라이언트를 거쳐 하루 예산을 같이 씀
+- 새 API: `src/routes/<이름>.ts` (`Route` 하나 export) + `app.ts` 목록에 한 줄
+
+## 병렬 작업 규칙
+
+여러 작업이 동시에 붙어도 충돌이 줄 단위 (등록 목록 한 줄) 로만 나게 파일을 나눈다. 자기 묶음 파일만 고치고, 공용 파일 (`core.js`, `chart.js`, `app.css`, `store.ts`, `collect/nexon.ts`, `http.ts`) 을 바꿔야 하면 한 커밋에 그 변경만 먼저 올리고 알린다.
+
+| 묶음 | 새로 만드는 파일 | 한 줄 추가 |
+| --- | --- | --- |
+| WP2 경험치표 총 경험치 | `src/derive/exp-table.ts` (+ 시험). 표시는 기존 `sections/rank.js`, `sections/table.js` 를 고침 | 없음 |
+| WP3 캐릭터 상세 5탭 | `public/js/sections/detail.js`, `css/sections/detail.css`, `src/routes/detail.ts`, `src/collect/detail.ts` | `sections/index.js`, `app.ts`, `index.html` link |
+| WP4 칭호, 메달, 순위 변동, 라이벌, 오늘의 한 줄 | `src/derive/titles.ts`, `derive/rivals.ts`, `derive/headline.ts` (+ 시험), `public/js/sections/badges.js`, `sections/headline.js` | `sections/index.js` |
+| WP5 육각형, 시즌 레이스 | `public/js/sections/hexagon.js`, `sections/race.js`, `src/derive/season.ts` (+ 시험) | `sections/index.js` |
+| WP6 장비 소식 | `src/collect/equipment.ts`, `src/derive/equipment-news.ts` (+ 시험), `public/js/sections/equipment.js` | `sections/index.js` |
+| WP7 심볼, 헥사 소식, 피드, 투표, 공동 목표, 결산 | `src/collect/symbol.ts`, `collect/hexa.ts`, `src/derive/feed.ts`, `derive/recap.ts` (+ 시험), `src/routes/votes.ts`, `public/js/sections/feed.js`, `sections/vote.js`, `sections/goal.js`, `sections/recap.js` | `sections/index.js`, `app.ts` |
+
+저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
 ## 한계
 

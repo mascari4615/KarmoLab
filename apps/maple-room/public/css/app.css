@@ -1,0 +1,50 @@
+/* 공용 스타일. 구역 전용 스타일은 css/sections/<구역>.css 에 두고 index.html 에 link 한 줄 */
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--mut:#6b6a64;--card:#fff;--line:#e3e1d8;--acc:#d9622b}
+@media(prefers-color-scheme:dark){:root{--bg:#181816;--fg:#efede6;--mut:#9b998f;--card:#222220;--line:#34332f;--acc:#f08a55}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Pretendard","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:14px;margin:0 0 10px;color:var(--mut);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:5px 11px}
+input{min-width:0}
+button{cursor:pointer}
+button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button:disabled{opacity:.45;cursor:default}
+button.small{padding:1px 8px;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;cursor:pointer;font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.chip.off{opacity:.35}
+.msg{color:var(--mut);font-size:13px;min-height:1.4em}
+.msg.err{color:#c0392b}
+svg{width:100%;height:300px;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+.rank{list-style:none;margin:0;padding:0;counter-reset:r}
+.rank li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rank li:last-child{border-bottom:0}
+.rank .no{width:26px;text-align:right;font-weight:700;color:var(--acc);flex:none}
+.rank .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .lv{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rank small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:480px){.rank small{display:none}}
+.manage li{display:flex;align-items:center;gap:8px;padding:4px 0}
+.manage{list-style:none;margin:0;padding:0}
+.dowrow{display:flex;align-items:flex-end;gap:10px;margin-bottom:10px}
+.dowrow .who{width:90px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:16px}
+.bars{display:flex;gap:4px;align-items:flex-end}
+.bars div{display:flex;flex-direction:column;align-items:center;gap:2px}
+.bars span{display:block;width:16px;border-radius:2px 2px 0 0;min-height:2px}
+.bars small{font-size:11px;color:var(--mut);line-height:14px}
+.hide{display:none}
+.demo a{color:inherit;text-decoration:underline}
+.demo{background:#fff3c4;color:#5a4300;border:1px solid #e6c65c;border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:14px}
+@media(prefers-color-scheme:dark){.demo{background:#3a3110;color:#f5dc8a;border-color:#6b5a1c}}
+.linkbox{font-size:13px;color:var(--mut);margin-top:8px}
+.linkbox code{word-break:break-all;color:var(--fg)}

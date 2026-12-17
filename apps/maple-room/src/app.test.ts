@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { MapleRoomStore, MAX_ROOMS } from './store.ts';
-import { NexonMapleClient, kstDate, type Fetcher } from './nexon.ts';
+import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
 
 const NOW = Date.parse('2026-12-18T03:00:00+09:00');
 const CREATED = '2026-12-15';
@@ -192,6 +192,19 @@ describe('maple room', () => {
     assert.match(res.headers.get('content-type') ?? '', /text\/html/);
     assert.match(res.headers.get('content-security-policy') ?? '', /connect-src 'self'/);
     assert.match(await res.text(), /메이플 친구방/);
+  });
+
+  it('화면 모듈은 public/js, css 아래 파일만', async () => {
+    const js = await fetch(`${baseUrl}/js/sections/index.js`);
+    assert.equal(js.status, 200);
+    assert.match(js.headers.get('content-type') ?? '', /text\/javascript/);
+    assert.match(js.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.equal((await fetch(`${baseUrl}/css/app.css`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/js/nope.js`)).status, 404);
+    assert.equal((await fetch(`${baseUrl}/js/%2e%2e%2fsrc%2fapp.ts`)).status, 404);
+    assert.equal((await fetch(`${baseUrl}/js/..%5c..%5cpackage.json`)).status, 404);
+    assert.equal((await fetch(`${baseUrl}/css/app.js`)).status, 404);
+    assert.equal((await fetch(`${baseUrl}/index.html/x.js`)).status, 404);
   });
 });
 

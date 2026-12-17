@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { kstDate, type CharacterMeta, type NexonMapleClient, type Point } from './nexon.ts';
+import { kstDate, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
