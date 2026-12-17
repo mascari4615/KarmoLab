@@ -3,8 +3,8 @@
 // 방 머리의 오늘의 한 줄 (#headline) 도 기본 문장으로 채움. headline 구역이 맡으면 (data-owner) 손대지 않음
 import { $, esc, fix, prog, visible, lastPoint, colorOf, WARN } from '../core.js';
 
-// 캐릭터 그림 주소는 같은 출처 경로나 data: 만 (CSP img-src 'self' data:)
-const imgOf = (m) => { const u = m.image || m.characterImage || ''; return /^(\/|data:image\/)/.test(u) ? u : ''; };
+// 캐릭터 그림은 서버 그림 대리 경로 /img/char/<해시> (src/routes/img.ts) 나 data: 만 (CSP img-src 'self' data:)
+const imgOf = (m) => { const u = m.image || ''; return /^(\/img\/char\/[a-f0-9]{32}$|data:image\/)/.test(u) ? u : ''; };
 export const avatar = (m) => {
   const img = imgOf(m);
   return `<span class="av" style="--c:${colorOf(m)}" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;

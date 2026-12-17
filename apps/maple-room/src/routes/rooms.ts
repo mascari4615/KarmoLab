@@ -14,6 +14,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidNickname, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { equipmentView } from '../collect/equipment.ts';
+import { registerImage } from './img.ts';
 
 export interface RoomsOptions {
   /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
@@ -23,19 +24,24 @@ export interface RoomsOptions {
 }
 
 /** 화면에 내보내는 멤버 필드만. ocid 와 그 앞 12자, 못 받은 날짜 목록은 서버 전용. id 는 무작위 공개 id */
-const publicMember = (m: Member) => ({
-  id: publicId(m),
-  name: m.name,
-  cls: m.cls,
-  world: m.world,
-  guild: m.guild,
-  created: m.created,
-  series: m.series,
-  ...(m.hidden ? { hidden: true } : {}),
-  ...(m.warning ? { warning: m.warning } : {}),
-  // 장비는 소식과 비교 카드만 (스냅샷은 서버 전용)
-  ...(m.equipment ? { equipment: equipmentView(m.equipment) } : {}),
-});
+function publicMember(m: Member) {
+  const image = registerImage(m.image, 'char');
+  return {
+    id: publicId(m),
+    name: m.name,
+    cls: m.cls,
+    world: m.world,
+    guild: m.guild,
+    created: m.created,
+    series: m.series,
+    // 캐릭터 그림은 같은 출처 대리 경로로만 (넥슨 URL 은 안 나감)
+    ...(image ? { image } : {}),
+    ...(m.hidden ? { hidden: true } : {}),
+    ...(m.warning ? { warning: m.warning } : {}),
+    // 장비는 소식과 비교 카드만 (스냅샷은 서버 전용)
+    ...(m.equipment ? { equipment: equipmentView(m.equipment) } : {}),
+  };
+}
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감 */
 function view(room: Room, store: MapleRoomStore, canEdit: boolean) {

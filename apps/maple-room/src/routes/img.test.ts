@@ -153,6 +153,35 @@ describe('그림 대리 경로', () => {
     assert.deepEqual(fs.existsSync(path.join(dir, 'img')) ? fs.readdirSync(path.join(dir, 'img')) : [], []);
   });
 
+  it('방 API 는 캐릭터 그림을 대리 경로로만 내보냄 (넥슨 URL 없음)', async () => {
+    const look = 'https://open.api.nexon.com/static/maplestory/character/look/ABCDEF';
+    const fakeNexon = async (url: string) => {
+      const u = new URL(url);
+      const ok = (body: unknown) => ({ status: 200, json: async () => body });
+      if (u.pathname.endsWith('/id')) return ok({ ocid: 'ocid-look-000000000000' });
+      if (u.pathname.endsWith('/character/basic'))
+        return ok({ character_name: '그림', character_class: '메카닉', world_name: '챌린저스', character_guild_name: '', character_level: 260, character_exp_rate: '1', character_date_create: '2026-12-17T00:00+09:00', character_image: look });
+      return ok({ union_level: null, final_stat: [] });
+    };
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-img-room-'));
+    const store = new MapleRoomStore(new NexonMapleClient('k', fakeNexon, 0), path.join(d, 's.json'));
+    const created = store.createRoom('그림');
+    if (typeof created !== 'object') throw new Error('unexpected');
+    const added = await store.addMember(created.room.code, '그림');
+    assert.ok(added.ok);
+    await store.idle(created.room.code);
+    const s2 = http.createServer(createHandler(store, path.join(d, 'public'), path.join(d, 'demo.json'), { imageCacheDir: path.join(d, 'img'), img: { fetcher: fakeImages } }));
+    await new Promise<void>((resolve) => s2.listen(0, '127.0.0.1', resolve));
+    const b = `http://127.0.0.1:${(s2.address() as { port: number }).port}`;
+    const text = await (await fetch(`${b}/api/rooms/${created.room.code}`)).text();
+    assert.ok(!text.includes('nexon.com'));
+    const image = (JSON.parse(text) as { members: Array<{ image?: string }> }).members[0].image!;
+    assert.match(image, /^\/img\/char\/[a-f0-9]{32}$/);
+    assert.equal((await fetch(b + image)).status, 200);
+    assert.deepEqual(fetched, [look]);
+    await new Promise<void>((resolve) => s2.close(() => resolve()));
+  });
+
   it('개수 상한을 넘으면 오래된 것부터 지움', async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await start(2);
