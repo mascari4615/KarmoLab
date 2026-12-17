@@ -10,8 +10,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHandler, DEFAULT_PORT } from './app.ts';
-import { MapleRoomStore, MAX_ROOMS, ROOM_CREATES_PER_DAY, cleanRoomName, isValidRoomCode } from './store.ts';
+import crypto from 'node:crypto';
+import { createHandler, redactPath, DEFAULT_PORT } from './app.ts';
+import { DailyHmac } from './daily-hmac.ts';
+import { MapleRoomStore, MAX_ROOMS, ROOM_CREATES_PER_DAY, ROOM_DAILY_CALLS, cleanRoomName, isValidRoomCode, roomDailyCallsFor } from './store.ts';
 import { normalizeIp } from './http.ts';
 import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
 
@@ -712,9 +714,49 @@ describe('넥슨 호출 안정화 (리뷰 1)', () => {
     await new Promise((r) => setTimeout(r, 20));
     await new Promise<void>((r) => s.close(() => r()));
     const all = lines.join('\n');
-    // 시험 서버 확인용 /__probe__ 와 방 API 둘. healthz 는 안 남김
-    assert.deepEqual(lines.map((l) => l.split(' ')[3]), ['/__probe__', '/api/rooms', `/api/rooms/${made.code}/members`], all);
+    // 시험 서버 확인용 /__probe__ 와 방 API 둘. healthz 는 안 남김. 방 코드는 :code 로 가림
+    assert.deepEqual(lines.map((l) => l.split(' ')[3]), ['/__probe__', '/api/rooms', '/api/rooms/:code/members'], all);
+    assert.ok(!all.includes(made.code), '방 코드 (보기 링크 비밀) 없음');
     assert.ok(!all.includes(made.editKey) && !all.includes('티메토') && !all.includes('203.0.113.50'));
+    // IP 가명은 평범한 sha256 앞자리가 아님 (전수 대입으로 못 되돌림)
+    const plain = crypto.createHash('sha256').update('203.0.113.50').digest('hex').slice(0, 8);
     assert.match(lines[1], /POST \/api\/rooms 200 \d+ms ip=[a-f0-9]{8}$/);
+    assert.ok(!lines[1].endsWith(`ip=${plain}`));
+  });
+
+  it('로그 경로 가리기: 방 코드, 멤버 id, 코드처럼 생긴 조각', () => {
+    assert.equal(redactPath('/api/rooms/abcdefghijkl'), '/api/rooms/:code');
+    assert.equal(redactPath('/api/rooms/abcdefghijkl/members/0123456789ab/hidden'), '/api/rooms/:code/members/:id/hidden');
+    assert.equal(redactPath('/api/rooms/abcdefghijkl/derived'), '/api/rooms/:code/derived');
+    assert.equal(redactPath('/abcdefghijkl'), '/:x');
+    assert.equal(redactPath('/api/rooms'), '/api/rooms');
+    assert.equal(redactPath('/api/demo'), '/api/demo');
+  });
+
+  it('IP 가명은 같은 날 같은 값, 날이 바뀌거나 재시작하면 다른 값', () => {
+    let t = NOW;
+    const a = new DailyHmac(() => t);
+    const first = a.tag('203.0.113.50');
+    assert.equal(a.tag('203.0.113.50'), first);
+    assert.notEqual(new DailyHmac(() => t).tag('203.0.113.50'), first, '열쇠는 프로세스마다 새로');
+    t += 86400e3;
+    assert.notEqual(a.tag('203.0.113.50'), first, '날이 바뀌면 새 열쇠');
+  });
+
+  it('방 생성 IP 제한의 저장본에 되돌릴 수 있는 IP 해시가 없다', async () => {
+    // makeRoom 이 다음에 쓸 IP (nextIp 와 같은 식)
+    const ip = `10.0.${Math.floor(ipSeq / 250)}.${(ipSeq % 250) + 1}`;
+    await makeRoom();
+    const saved = fs.readFileSync(statePath, 'utf8');
+    assert.match(saved, /"creations":\{"[a-f0-9]{16}"/);
+    const plain = crypto.createHash('sha256').update(ip).digest('hex').slice(0, 16);
+    assert.ok(!saved.includes(plain));
+  });
+
+  it('하루 예산에 맞춘 방별 몫 (MAPLE_ROOM_DAILY_BUDGET)', () => {
+    assert.equal(roomDailyCallsFor(900), 45);
+    assert.equal(roomDailyCallsFor(9000), 450);
+    assert.equal(roomDailyCallsFor(5), 1);
+    assert.equal(ROOM_DAILY_CALLS, 45);
   });
 });

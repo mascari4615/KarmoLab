@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { DailyHmac } from './daily-hmac.ts';
 import { DEFAULT_DAILY_CALLS, TransientError, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
@@ -31,7 +32,8 @@ export const REFRESH_COOLDOWN_MS = 60_000;
 export const AUTO_REFRESH_AFTER_MS = 6 * 3600e3;
 const DAY_MS = 86400e3;
 /** 방마다 하루 넥슨 몫 = 전역 예산 / 방 상한. 과거 채우기도 여기서 차감, 넘으면 다음 날 */
-export const ROOM_DAILY_CALLS = Math.floor(DEFAULT_DAILY_CALLS / MAX_ROOMS);
+export const roomDailyCallsFor = (dailyBudget: number): number => Math.max(1, Math.floor(dailyBudget / MAX_ROOMS));
+export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
@@ -150,6 +152,8 @@ export class MapleRoomStore {
   private readonly roomDailyCalls: number;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
+  /** 방 생성 IP 가명 (날마다 바뀌는 메모리 열쇠) */
+  private readonly ipTags: DailyHmac;
   /** 종료 중. 새 작업 거절 */
   private closing = false;
 
@@ -160,6 +164,7 @@ export class MapleRoomStore {
     this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
+    this.ipTags = new DailyHmac(now);
     this.state = this.load();
   }
 
@@ -282,7 +287,8 @@ export class MapleRoomStore {
           fs.mkdirSync(dir, { recursive: true });
           fs.writeFileSync(path.join(dir, `${room.code}-${kstDate(now)}.json`), JSON.stringify(room));
         } catch (error) {
-          console.error('[maple-room] 보관 실패, 방 유지:', room.code, error);
+          // 방 코드는 보기 링크 비밀이라 로그에 안 남김. fs 오류 문구는 파일 경로 (코드 포함) 를 담아 오류 코드만
+          console.error('[maple-room] 보관 실패, 방 유지:', (error as NodeJS.ErrnoException).code ?? 'unknown');
           continue;
         }
       }
@@ -296,7 +302,7 @@ export class MapleRoomStore {
     return removed;
   }
 
-  /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 해시로만 저장 (하루 생성 수 세기) */
+  /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 메모리 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
   createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();
@@ -304,7 +310,7 @@ export class MapleRoomStore {
     const creations = (this.state.creations ??= {});
     // 지난 날 기록은 버림
     for (const [key, value] of Object.entries(creations)) if (value.day !== today) delete creations[key];
-    const ipKey = ip ? hashKey(ip).slice(0, 16) : '';
+    const ipKey = ip ? this.ipTags.tag(ip) : '';
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
     if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
@@ -333,7 +339,7 @@ export class MapleRoomStore {
       },
       hold: (job) => {
         // 작업이 던져도 프로세스가 죽지 않게 여기서 받음
-        const tracked = job.catch((error) => console.error('[maple-room] 방 작업 실패:', code, error)).finally(() => {
+        const tracked = job.catch((error) => console.error('[maple-room] 방 작업 실패:', error)).finally(() => {
           if (this.busy.get(code) === tracked) this.busy.delete(code);
           release();
         });

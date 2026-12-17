@@ -3,8 +3,8 @@
  * - 라우트는 src/routes/*.ts 하나씩. 여기는 순서대로 물어보고 아무도 안 맡으면 404
  * - 남용 방지 = 방별 갱신 간격, 방 수와 멤버 수 상한, 하루 넥슨 호출 예산, 본문 크기 상한
  */
-import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { DailyHmac } from './daily-hmac.ts';
 import type { MapleRoomStore } from './store.ts';
 import { BadBody, clientIp, normalizeIp, send, type Route } from './http.ts';
 import { roomsRoute, type RoomsOptions } from './routes/rooms.ts';
@@ -34,19 +34,33 @@ export type HandlerOptions = RoomsOptions & {
 };
 
 /**
- * 접근 로그 한 줄. 시각, 메서드, 경로, 상태, 걸린 ms, IP 해시 앞 8자.
- * - 경로만 (쿼리 없음). 편집 키는 머리글, 닉네임은 본문이라 안 남음
+ * 로그용 경로. 방 코드는 보기 링크 비밀이라 `:code`, 멤버 id 는 `:id`.
+ * 그 밖에 코드처럼 생긴 조각 (영숫자 10자 이상) 도 `:x` (잘못 친 주소에 코드가 섞인 경우)
+ */
+export function redactPath(pathname: string): string {
+  return pathname
+    .replace(/^\/api\/rooms\/[^/]+/, '/api/rooms/:code')
+    .replace(/^(\/api\/rooms\/:code\/members\/)[^/]+/, '$1:id')
+    .split('/')
+    .map((part) => (/^[A-Za-z0-9%]{10,}$/.test(part) ? ':x' : part))
+    .join('/');
+}
+
+/**
+ * 접근 로그 한 줄. 시각, 메서드, 가린 경로, 상태, 걸린 ms, IP 가명 8자.
+ * - 쿼리 없음. 편집 키는 머리글, 닉네임은 본문이라 안 남음
+ * - IP 가명 = 날마다 바뀌는 메모리 열쇠의 HMAC (평범한 해시는 전수 대입으로 되돌려짐)
  * - /healthz, 화면 파일은 안 남김 (스모크와 새로고침 소음)
  */
-function logLine(req: IncomingMessage, res: ServerResponse, pathname: string, started: number, ip: string): string {
-  const ipHash = crypto.createHash('sha256').update(ip).digest('hex').slice(0, 8);
-  return `[maple-room] ${new Date().toISOString()} ${req.method} ${pathname} ${res.statusCode} ${Date.now() - started}ms ip=${ipHash}`;
+function logLine(req: IncomingMessage, res: ServerResponse, pathname: string, started: number, ipTag: string): string {
+  return `[maple-room] ${new Date().toISOString()} ${req.method} ${redactPath(pathname)} ${res.statusCode} ${Date.now() - started}ms ip=${ipTag}`;
 }
 
 const QUIET_PATHS = /^\/(?:healthz|js\/|css\/|robots\.txt$)/;
 
 export function createHandler(store: MapleRoomStore, publicDir: string, demoPath: string, options: HandlerOptions = {}) {
   const accessLog = options.accessLog === undefined ? (line: string) => console.log(line) : options.accessLog;
+  const ipTags = new DailyHmac();
   // 새 라우트 = routes/<이름>.ts 하나 + 이 목록 한 줄
   const votes = options.votes ?? new VoteStore(null, options.now);
   const routes: Route[] = [
@@ -66,7 +80,8 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
       const url = new URL(req.url ?? '/', 'http://local');
       if (accessLog && !QUIET_PATHS.test(url.pathname)) {
         const ip = normalizeIp(clientIp(req, Boolean(options.trustProxy)));
-        res.once('finish', () => accessLog(logLine(req, res, url.pathname, started, ip)));
+        const ipTag = ipTags.tag(ip, 8);
+        res.once('finish', () => accessLog(logLine(req, res, url.pathname, started, ipTag)));
       }
       // 경로 조각은 디코드 뒤 각 검증기가 형식 확인. 깨진 인코딩은 빈 조각으로 거절
       const parts = url.pathname.split('/').filter(Boolean).map((p) => {

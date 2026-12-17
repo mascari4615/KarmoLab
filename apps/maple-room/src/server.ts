@@ -4,6 +4,7 @@
  * - MAPLE_ROOM_DATA            저장 폴더 (기본 이 앱의 data/)
  * - MAPLE_ROOM_CREATE_SECRET   설정하면 방 생성에 X-Create-Secret 필요 (없으면 IP 당 하루 제한만)
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
+ * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
  * - PORT                       듣는 포트 (기본 4630)
  * - HOST                       듣는 주소 (기본 127.0.0.1). 루프백일 때만 CF-Connecting-IP 를 믿음
  * - SIGTERM, SIGINT            새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
@@ -12,7 +13,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NexonMapleClient, DEFAULT_DAILY_CALLS } from './collect/nexon.ts';
-import { MapleRoomStore } from './store.ts';
+import { MapleRoomStore, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
@@ -23,10 +24,18 @@ const dataDir = path.resolve(process.env.MAPLE_ROOM_DATA || path.join(appRoot, '
 const port = Number(process.env.PORT || DEFAULT_PORT);
 const host = process.env.HOST || '127.0.0.1';
 
-const client = new NexonMapleClient(process.env.NEXON_API_KEY, undefined, 250, DEFAULT_DAILY_CALLS, path.join(dataDir, 'nexon-budget.json'));
-const createsPerDay = Number(process.env.MAPLE_ROOM_CREATES_PER_DAY);
+/** 양의 정수 환경 변수, 아니면 undefined (기본값 사용) */
+const positiveInt = (raw: string | undefined): number | undefined => {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+};
+
+const dailyBudget = positiveInt(process.env.MAPLE_ROOM_DAILY_BUDGET) ?? DEFAULT_DAILY_CALLS;
+const client = new NexonMapleClient(process.env.NEXON_API_KEY, undefined, 250, dailyBudget, path.join(dataDir, 'nexon-budget.json'));
 const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.json'), undefined, {
-  createsPerDay: Number.isInteger(createsPerDay) && createsPerDay > 0 ? createsPerDay : undefined,
+  createsPerDay: positiveInt(process.env.MAPLE_ROOM_CREATES_PER_DAY),
+  // 방별 몫은 예산과 같은 비율로 (예산 / 방 상한)
+  roomDailyCalls: roomDailyCallsFor(dailyBudget),
 });
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'));
 const server = http.createServer(
@@ -68,5 +77,5 @@ process.once('SIGTERM', () => void stop('SIGTERM'));
 process.once('SIGINT', () => void stop('SIGINT'));
 
 server.listen(port, host, () => {
-  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 생성 비밀 ${process.env.MAPLE_ROOM_CREATE_SECRET ? '있음' : '없음'}, 저장 ${dataDir})`);
+  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 생성 비밀 ${process.env.MAPLE_ROOM_CREATE_SECRET ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
 });

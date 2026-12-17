@@ -22,6 +22,7 @@ npm run typecheck
 | `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `archive/` 정리된 방 보관 |
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
+| `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 방별 몫 = 예산 / 방 상한 20 (900 이면 45). 서비스 단계 키로 바꾸면 이것만 올림 |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
 | `HOST` | `127.0.0.1` | 외부 공개는 터널이나 리버스 프록시 뒤에서. 루프백일 때만 `CF-Connecting-IP` 를 믿음 |
 
@@ -36,7 +37,7 @@ npm run typecheck
 - 자리: 코드 `C:\ProgramData\karmo-maple\repo` (전용 sparse checkout), 데이터 `C:\ProgramData\karmo-maple\data` (`MAPLE_ROOM_DATA`, 코드 밖이라 배포가 안 지움), 로그 `C:\ProgramData\karmo-maple\logs`
 - 처음 한 번: MOIS2 관리자 PowerShell 에서 `deploy/install-mois2.ps1`. 폴더, 서비스 등록, 레지스트리 키와 폴더 잠금까지. 서비스는 켜지 않음
 - 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
-- 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`
+- 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`
 - 비밀: 저장소 secret `NEXON_API_KEY` (필수), `MAPLE_ROOM_CREATE_SECRET` (선택). 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
 - 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
 
@@ -52,7 +53,7 @@ npm run typecheck
 남용 방지 (보안 리뷰 2026-12-18)
 
 - 신원: 멤버마다 ocid 전체를 저장 (화면과 API 응답에는 안 나감). 갱신은 ocid 로만, 닉네임은 넥슨 basic 응답을 따라감. ocid 가 없는 옛 저장본은 이름으로 찾되 돌아온 ocid 앞 12자가 멤버 id 와 다르면 갱신을 건너뛰고 「닉네임 확인 필요」 표시
-- 방 생성: IP 당 하루 2개 (IPv6 는 /64 접두, IPv4-mapped 는 IPv4 로 정규화한 뒤 해시로만 저장). 서비스 전체 하루 5개 (`MAPLE_ROOM_CREATES_PER_DAY`). `MAPLE_ROOM_CREATE_SECRET` 이 있으면 그것도 필요
+- 방 생성: IP 당 하루 2개 (IPv6 는 /64 접두, IPv4-mapped 는 IPv4 로 정규화한 뒤 날마다 바뀌는 HMAC 가명으로만 저장). 서비스 전체 하루 5개 (`MAPLE_ROOM_CREATES_PER_DAY`). `MAPLE_ROOM_CREATE_SECRET` 이 있으면 그것도 필요
 - 정리: 멤버 0명이고 7일 넘게 안 열린 방, 30일 넘게 안 열린 방은 지움 (방을 만들 때와 한 시간마다). 기록 있는 방은 지우기 전 `data/archive/<코드>-<날짜>.json`
 - 방마다 하루 넥슨 몫 = 하루 예산 / 방 상한 (900 / 20 = 45회). 과거 채우기도 몫에서 차감. 넘으면 남은 날짜는 다음 날 갱신이 이어서 받고 화면에 안내. 몫이 0 이면 수동 갱신은 429 quota
 - 하루 호출 수는 KST 날짜별로 파일에 남아 재시작해도 이어짐
@@ -104,7 +105,7 @@ npm run typecheck
 - 하루 갱신 횟수 = (방 몫 - 멤버 x 4) / (멤버 x 2), 최소 1
 - 자동 갱신 간격 = 24시간 / 하루 갱신 횟수, 6시간 ~ 24시간
 - 방 몫 45 에서: 2명 6시간, 4명 8시간, 6명 이상 24시간. 몫이 고정 비용에도 모자라면 24시간마다 이어서 받고 남은 날은 다음 날
-- 서비스 단계 키로 바꾸면 `src/collect/nexon.ts` 의 `NEXON_DAILY_LIMIT` 한 줄만 바꿈 (예산 90%, 방 몫 = 예산 / 방 상한이 따라감)
+- 서비스 단계 키로 바꾸면 환경 변수 `MAPLE_ROOM_DAILY_BUDGET` 하나만 올림 (저장소 변수, 다음 배포에 반영). 방 몫 = 예산 / 방 상한이 따라감. 코드 기본값은 `src/collect/nexon.ts` 의 `NEXON_DAILY_LIMIT` 의 90%
 
 오류와 순서
 
@@ -119,7 +120,9 @@ npm run typecheck
 
 로그와 그 밖
 
-- 접근 로그 한 줄: 시각, 메서드, 경로, 상태, ms, IP 해시 앞 8자. 편집 키 (머리글), 닉네임 (본문), IP 원문은 안 남음. `/healthz`, 화면 파일은 안 남김
+- 접근 로그 한 줄: 시각, 메서드, 가린 경로 (`/api/rooms/:code/...`, 방 코드는 보기 링크 비밀), 상태, ms, IP 가명 8자. 편집 키 (머리글), 닉네임 (본문), IP 원문, 방 코드는 안 남음. `/healthz`, 화면 파일은 안 남김
+- IP 가명 = 서버 메모리에만 있고 KST 날마다 바뀌는 무작위 열쇠의 HMAC (`src/daily-hmac.ts`). 평범한 해시는 IPv4 전수 대입으로 되돌려짐. 방 생성 IP 제한도 같은 가명으로 세어 저장본에 되돌릴 수 있는 IP 해시가 없음. 대가: 재시작하면 그날 IP 별 생성 수가 처음부터 (전역 하루 상한은 파일에 남음)
+- 오류 로그에도 방 코드를 안 남김
 - API 의 멤버 id 는 무작위 공개 id (ocid 와 무관). 새 방 코드는 36진 12자 (옛 10자도 유효)
 - 방을 만든 직후 「주소창이 편집 링크」 안내
 - 요청 시간 제한 10초, 너무 큰 본문은 413 뒤 연결 닫음, CSP `script-src 'self'` (인라인 스크립트 없음)
