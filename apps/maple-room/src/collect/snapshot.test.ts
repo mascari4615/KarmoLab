@@ -18,8 +18,6 @@ import {
 import { basicExtras } from './nexon.ts';
 import { buildRoom } from '../derive/exp.ts';
 import { thenNow } from '../derive/then-now.ts';
-import { deriveBundle } from '../derive/bundle.ts';
-import { DEMO_SEASON_START } from '../routes/derived.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
 const symbolRaw = JSON.parse(fs.readFileSync(path.join(root, 'nexon', 'nongkkeun-symbol-equipment.json'), 'utf8'));
@@ -158,19 +156,4 @@ test('시즌 첫날 카드: 스냅샷은 어제 날짜라도 첫 스냅샷과 �
   assert.equal(card.symbolDiff, 2);
   assert.equal(card.hexaDiff, 3);
   assert.equal(card.to.hexaLv, 8);
-});
-
-test('모의 방: 스냅샷을 붙이면 육각형 심볼, 헥사 축이 채워짐 (뉴비샛별 헥사만 없음)', () => {
-  const room = JSON.parse(fs.readFileSync(path.join(root, 'demo-room.json'), 'utf8')) as { name: string; members: Array<{ id: string; name: string; series: Array<{ d: string; lv: number; rate: number | null; power: number | null; union: number | null }>; snapshots?: SnapshotLog }> };
-  attachDemoSnapshots(room.members, path.join(root, 'demo-snapshot.json'));
-  const bundle = deriveBundle({ ...room, members: withSnapshots(room.members) }, { seasonStart: DEMO_SEASON_START }) as unknown as {
-    hexagon: { members: Array<{ memberId: string; today: Record<string, number | null> }> };
-  };
-  const byId = Object.fromEntries(bundle.hexagon.members.map((m) => [m.memberId, m.today]));
-  for (const id of ['demo00000001', 'demo00000002', 'demo00000003', 'demo00000004']) {
-    assert.notEqual(byId[id].symbol, null, `${id} symbol`);
-    assert.notEqual(byId[id].hexa, null, `${id} hexa`);
-  }
-  assert.notEqual(byId.demo00000005.symbol, null);
-  assert.equal(byId.demo00000005.hexa, null);
 });

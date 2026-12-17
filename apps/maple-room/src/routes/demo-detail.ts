@@ -47,6 +47,17 @@ function frac(...parts: string[]): number {
   return (h % 1000) / 1000;
 }
 
+/** 헥사 코어 (Lv.260 부터). 오리진은 마스터리보다 두 레벨 앞. 아래 레벨은 넥슨처럼 빈 목록 */
+export function demoHexa(lv: number, cls: DemoClass): Json {
+  if (lv < 260) return { date: null, character_hexa_core_equipment: [] };
+  const n = lv - 259;
+  const cores: Json[] = [];
+  if (cls.origin) cores.push({ hexa_core_name: cls.origin, hexa_core_level: Math.min(30, n + 2), hexa_core_type: '스킬 코어' });
+  cls.mastery.forEach((m) => cores.push({ hexa_core_name: m, hexa_core_level: Math.min(30, n), hexa_core_type: '마스터리 코어' }));
+  cores.push({ hexa_core_name: '솔 야누스', hexa_core_level: 1, hexa_core_type: '공용 코어' });
+  return { date: null, character_hexa_core_equipment: cores };
+}
+
 /** 아케인: 레벨 L 성장치 L^2+11, 포스 (L+2)x10, 주스탯 (L+2)x100. 어센틱: 성장치 9L^2+20L, 포스 10L, 주스탯 300+200L */
 export function demoSymbols(memberId: string, lv: number, cls: DemoClass): Json | null {
   if (lv < 200) return null;
@@ -150,12 +161,7 @@ export function demoRaw(base: Record<string, Json | null>, member: Member, cls: 
     raw['character/hexamatrix'] = null;
     raw['character/hexamatrix-stat'] = null;
   } else {
-    const n = lv - 259;
-    const cores: Json[] = [];
-    if (cls.origin) cores.push({ hexa_core_name: cls.origin, hexa_core_level: Math.min(30, n + 2), hexa_core_type: '스킬 코어' });
-    cls.mastery.forEach((m) => cores.push({ hexa_core_name: m, hexa_core_level: Math.min(30, n), hexa_core_type: '마스터리 코어' }));
-    cores.push({ hexa_core_name: '솔 야누스', hexa_core_level: 1, hexa_core_type: '공용 코어' });
-    raw['character/hexamatrix'] = { date: null, character_hexa_core_equipment: cores };
+    raw['character/hexamatrix'] = demoHexa(lv, cls);
     if (raw['character/hexamatrix-stat']) raw['character/hexamatrix-stat'] = { ...raw['character/hexamatrix-stat'], character_class: member.cls };
   }
   if (lv < 200) raw['character/vmatrix'] = null;

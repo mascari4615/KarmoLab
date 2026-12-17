@@ -16,6 +16,8 @@ import { attachDemoAccount } from '../collect/weekly.ts';
 import type { StoredSnap } from '../derive/equipment-news.ts';
 import { weekStart } from '../derive/common.ts';
 import type { Ballot } from '../derive/vote.ts';
+import { normalizeHexa, normalizeSymbols } from '../derive/symbols.ts';
+import { demoHexa, demoSymbols, type DemoClass } from './demo-detail.ts';
 
 export const DEMO_VARIANTS = ['', 'day1', 'day2', 'empty'] as const;
 export type DemoVariant = (typeof DEMO_VARIANTS)[number];
@@ -99,6 +101,22 @@ export function demoEquipSnap(demoPath: string, memberId: string, from: string, 
   }
 }
 
+/**
+ * 심볼, 헥사 일일 스냅샷. 캐릭터 상세 (demo-detail.ts) 와 같은 식으로 그날 레벨에서 만듦 (따로 된 스냅샷 파일 없음).
+ * 그래서 육각형, 시즌 첫날 카드, 상세 심볼 탭이 같은 값. 문턱 아래는 넥슨처럼 빈 목록 (null 아님, 축이 0)
+ */
+function attachSnapshots(room: Room, file: string): void {
+  const text = readCached(file);
+  if (!text) return;
+  const classes = ((JSON.parse(text) as { _classes?: Record<string, DemoClass> })._classes ?? {});
+  for (const m of room.members) {
+    const cls = classes[m.cls ?? ''];
+    if (!cls) continue;
+    const list = m.series.map((p) => ({ d: p.d, symbols: normalizeSymbols(demoSymbols(m.id, p.lv, cls) ?? { symbol: [] }), hexa: normalizeHexa(demoHexa(p.lv, cls)) }));
+    m.snapshots = { list };
+  }
+}
+
 /** 모의 경로 공용 원본. 요청마다 새 객체 (장비 붙이기가 멤버를 고침) */
 export function demoSource(demoPath: string, v: string | null | undefined): DemoSource {
   const variant = demoVariantOf(v);
@@ -111,6 +129,7 @@ export function demoSource(demoPath: string, v: string | null | undefined): Demo
   attachEquipment(room, path.join(dir, 'demo-equipment.json'), from);
   // 계정 필드 (해방, 전직, 길드, 월드) 와 주간 기록. 남은 점 범위 안만 붙음
   attachDemoAccount(room.members, path.join(dir, 'demo-account.json'));
+  attachSnapshots(room, path.join(dir, 'demo-detail.json'));
   const votesText = readCached(path.join(dir, 'demo-votes.json'));
   const raw = votesText ? (JSON.parse(votesText) as { weeks?: Record<string, Ballot[]>; goalTarget?: number | null }) : {};
   const firstWeek = weekStart(from);
