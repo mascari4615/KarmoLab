@@ -25,15 +25,11 @@ export interface EquipmentSource {
   readonly roomLeft?: number;
 }
 
-type RawGetter = (pathname: string, params: Record<string, string>, meter?: CallMeter) => Promise<Record<string, unknown> | null>;
-
 /**
- * 넥슨 클라이언트 어댑터 (임시).
- * - 클라이언트에 장비 조회 공개 함수가 없어 내부 get 을 그대로 부름. 하루 예산, 방별 몫 (meter), 429 재시도를 같이 쓰려고 별도 fetch 없음
- * - 클라이언트에 itemEquipment(ocid, date, meter) 공개 함수가 생기면 그쪽 먼저. 내부 get 이 없어지면 no_equipment_api 오류 (갱신은 계속)
+ * 넥슨 클라이언트 어댑터. 클라이언트 공개 get 으로 item-equipment 를 부름
+ * (하루 예산, 방별 몫 meter, 429 재시도를 성장 기록과 같이 씀)
  */
 export function nexonEquipmentSource(client: NexonMapleClient, meter?: CallMeter, roomLeft?: () => number): EquipmentSource {
-  const loose = client as unknown as { itemEquipment?: (ocid: string, date: string, meter?: CallMeter) => Promise<unknown | null>; get?: RawGetter };
   return {
     get callsLeft() {
       return client.callsLeft;
@@ -41,11 +37,7 @@ export function nexonEquipmentSource(client: NexonMapleClient, meter?: CallMeter
     get roomLeft() {
       return roomLeft?.();
     },
-    async itemEquipment(ocid, date) {
-      if (typeof loose.itemEquipment === 'function') return loose.itemEquipment.call(client, ocid, date, meter);
-      if (typeof loose.get !== 'function') throw new Error('no_equipment_api');
-      return loose.get.call(client, '/character/item-equipment', { ocid, date }, meter);
-    },
+    itemEquipment: (ocid, date) => client.get('/character/item-equipment', { ocid, date }, meter),
   };
 }
 
