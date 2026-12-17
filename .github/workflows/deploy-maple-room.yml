@@ -1,0 +1,218 @@
+name: Deploy Maple Room (maple.mascari4615.com)
+
+# 메이플 친구방 prod 배포. main push 중 apps/maple-room 이 바뀌면 MOIS2 러너가
+# 전용 checkout 을 최신으로 맞추고 nssm 서비스 karmo-maple-room 을 다시 켠 뒤 /healthz 를 찌른다.
+# 본뜬 것: deploy-discord-bots.yml (tip 비키기, ubuntu 시험 게이트, 영문 run 문자열, 실패 시 되돌림).
+# 일회 설치: apps/maple-room/deploy/install-mois2.ps1 (서비스 등록, 데이터, 로그 폴더).
+# pull_request_target 절대 사용 X (포크 PR RCE 경로).
+#
+# 경로 필터는 봇 배포 (apps/discord-bots, packages/ai, packages/arcade, apps/karmolab/src) 와 겹치지 않는다.
+# 같은 러너 (karmo-laptop-yawnbot) 를 쓰지만 러너가 job 을 하나씩 받으므로 서로 끼어들지 않는다.
+# concurrency 그룹은 이 워크플로 전용 이름.
+#
+# run 블록 안의 문자열은 영문만 (러너가 옛 글자표로 읽어 한글 문자열의 따옴표가 먹힌 실측, 봇 워크플로 참고).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/maple-room/**'
+      - '.github/workflows/deploy-maple-room.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-maple-room
+  cancel-in-progress: false
+
+jobs:
+  # 밀린 판은 일하지 않고 비킨다 (봇 워크플로 KL-190 과 같은 이유)
+  tip:
+    runs-on: ubuntu-latest
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/${{ github.repository }}/commits/${{ github.ref_name }}" --jq .sha)
+          if [ "$tip" = "${{ github.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Stale run, skipping. mine=${{ github.sha }} tip=$tip" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # 시험이 배포를 막는다. 빨강이면 prod 를 건드리지 않는다.
+  test:
+    needs: tip
+    if: needs.tip.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/maple-room
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: apps/maple-room
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  # 공개 스위치: 저장소 변수 MAPLE_ROOM_DEPLOY_ENABLED 가 'true' 일 때만 MOIS2 에 올린다.
+  # 꺼져 있으면 시험만 돈다. 급히 멈출 때 끄는 스위치로도 쓴다.
+  # 켜기: gh variable set MAPLE_ROOM_DEPLOY_ENABLED --body true --repo Mascari4615/KarmoLab
+  # 선택 변수: MAPLE_ROOM_CREATES_PER_DAY (서비스 전체 하루 방 생성 상한, 없으면 앱 기본 5)
+  deploy:
+    needs: [tip, test]
+    if: needs.tip.outputs.current == 'true' && vars.MAPLE_ROOM_DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, windows, laptop, karmolab-bot]
+    timeout-minutes: 10
+    env:
+      MAPLE_ROOT: 'C:\ProgramData\karmo-maple'
+      # 전용 checkout. 러너 _work 도, 봇이 쓰는 umbrella 저장소 폴더도 쓰지 않는다
+      # (러너 폴더를 같이 쓰는 sparse checkout 이 다른 job 의 checkout 을 9분으로 늘린 실측, infrastructure-access.md).
+      MAPLE_REPO: 'C:\ProgramData\karmo-maple\repo'
+      MAPLE_APP: 'C:\ProgramData\karmo-maple\repo\apps\maple-room'
+      SERVICE: 'karmo-maple-room'
+      HEALTH_URL: 'http://127.0.0.1:4630/healthz'
+    steps:
+      - name: Sync dedicated checkout to this commit
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $repo = $env:MAPLE_REPO
+          & git config --global --add safe.directory ($repo -replace '\\', '/') 2>&1 | Out-Null
+          if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
+            New-Item -ItemType Directory -Force -Path $repo | Out-Null
+            & git -C $repo init -q
+            & git -C $repo remote add origin 'https://github.com/${{ github.repository }}.git'
+            & git -C $repo sparse-checkout set --cone apps/maple-room
+            Write-Host "Created sparse checkout at $repo"
+          }
+          $prev = (& git -C $repo rev-parse --verify -q HEAD 2>$null)
+          if (-not $prev) { $prev = '' }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "PREV_SHA=$prev`n")
+          & git -C $repo fetch --depth 1 origin '${{ github.sha }}' 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "git fetch failed (exit $LASTEXITCODE)" }
+          & git -C $repo reset --hard FETCH_HEAD 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "git reset failed (exit $LASTEXITCODE)" }
+          & git -C $repo clean -fd 2>&1 | Out-Null
+          Write-Host "prev=$prev now=$(& git -C $repo rev-parse --short HEAD)"
+          if (-not (Test-Path -LiteralPath (Join-Path $env:MAPLE_APP 'src\server.ts'))) { throw 'apps/maple-room/src/server.ts missing in checkout' }
+
+      - name: Install runtime deps
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        working-directory: ${{ env.MAPLE_APP }}
+        run: |
+          # 지금은 런타임 의존성 0 이라 사실상 빈 설치. 생기면 여기서 깔린다. .npmrc 의 ignore-scripts 유지.
+          & npm ci --omit=dev --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm ci failed (exit $LASTEXITCODE)" }
+
+      - name: Configure service and restart
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        env:
+          NEXON_API_KEY: ${{ secrets.NEXON_API_KEY }}
+          # 선택. 방 생성 문을 잠그는 값. 없으면 앱 기본 동작.
+          MAPLE_ROOM_CREATE_SECRET: ${{ secrets.MAPLE_ROOM_CREATE_SECRET }}
+          CREATES_PER_DAY: ${{ vars.MAPLE_ROOM_CREATES_PER_DAY }}
+        run: |
+          # Continue: nssm 의 stderr 가 Stop 에서 step 을 멈추는 함정 (infrastructure-access.md). 실패는 종료코드로 직접 던짐.
+          $ErrorActionPreference = 'Continue'
+          if (-not (Get-Service -Name $env:SERVICE -ErrorAction SilentlyContinue)) {
+            throw "Service $($env:SERVICE) not installed. Run apps/maple-room/deploy/install-mois2.ps1 once on MOIS2 (admin)."
+          }
+          if ([string]::IsNullOrEmpty($env:NEXON_API_KEY)) {
+            Write-Output "::warning title=nexon-key-missing::secret NEXON_API_KEY is empty. Room will be read-only (add/refresh return 503)."
+          }
+          $nssm = (Get-Command nssm.exe -ErrorAction SilentlyContinue).Source
+          if (-not $nssm) {
+            $f = Get-ChildItem `
+              'C:\Users\masca\AppData\Local\Microsoft\WinGet\Links\nssm.exe', `
+              'C:\Users\masca\AppData\Local\Microsoft\WinGet\Packages\NSSM.NSSM_*\nssm*\win64\nssm.exe', `
+              'C:\ProgramData\chocolatey\bin\nssm.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($f) { $nssm = $f.FullName }
+          }
+          if (-not $nssm) { throw 'nssm.exe not found' }
+          $node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
+          if (-not $node) { throw 'node.exe not found on PATH' }
+
+          # 실행 계약은 매 배포 다시 박는다 (drift 0). 진입 = node src/server.ts (package.json start 와 같음).
+          # AppStopMethodConsole 12000: app drains work for up to 10s after Ctrl+C (SIGINT); nssm default 1.5s would kill it before the save.
+          foreach ($pair in @(@('Application', $node), @('AppParameters', 'src\server.ts'), @('AppDirectory', $env:MAPLE_APP), @('AppStopMethodConsole', '12000'))) {
+            & $nssm set $env:SERVICE $pair[0] $pair[1] | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "nssm set $($pair[0]) failed (exit $LASTEXITCODE)" }
+          }
+
+          # 환경변수는 nssm 의 AppEnvironmentExtra (REG_MULTI_SZ) 에 레지스트리로 직접 쓴다.
+          # nssm set 인자로 넘기면 키가 프로세스 명령줄에 잠깐 보이므로 쓰지 않는다. 값은 출력하지 않는다.
+          $envList = @(
+            "MAPLE_ROOM_DATA=$($env:MAPLE_ROOT)\data",
+            'PORT=4630',
+            'HOST=127.0.0.1',
+            'NODE_ENV=production'
+          )
+          if (-not [string]::IsNullOrEmpty($env:NEXON_API_KEY)) { $envList += "NEXON_API_KEY=$($env:NEXON_API_KEY)" }
+          if (-not [string]::IsNullOrEmpty($env:MAPLE_ROOM_CREATE_SECRET)) { $envList += "MAPLE_ROOM_CREATE_SECRET=$($env:MAPLE_ROOM_CREATE_SECRET)" }
+          if ($env:CREATES_PER_DAY -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_CREATES_PER_DAY=$($env:CREATES_PER_DAY)" }
+          $param = "HKLM:\SYSTEM\CurrentControlSet\Services\$($env:SERVICE)\Parameters"
+          Set-ItemProperty -Path $param -Name 'AppEnvironmentExtra' -Value ([string[]]$envList) -Type MultiString -ErrorAction Stop
+          Write-Host "AppEnvironmentExtra set: $($envList.Count) entries (values not printed)"
+
+          # 멈춘 서비스 (첫 배포) 도 켜도록 Restart-Service. nssm status 의 stderr 는 Stop 설정에서 멈추므로 출력만 모음.
+          Restart-Service -Name $env:SERVICE -Force -ErrorAction Stop
+          Start-Sleep -Seconds 3
+          Write-Host "status: $((Get-Service -Name $env:SERVICE).Status)"
+
+      - name: Smoke /healthz (roll back on failure)
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Test-Health {
+            for ($i = 0; $i -lt 6; $i++) {
+              try {
+                $r = Invoke-WebRequest -Uri $env:HEALTH_URL -TimeoutSec 5 -UseBasicParsing
+                if ($r.StatusCode -eq 200) { return $true }
+              } catch { }
+              Start-Sleep -Seconds 5
+            }
+            return $false
+          }
+          if (Test-Health) {
+            Write-Host "maple-room healthy ($($env:HEALTH_URL) 200)"
+            exit 0
+          }
+          $logs = "$($env:MAPLE_ROOT)\logs\stderr.log"
+          Write-Output "::error title=maple-room-not-answering::$($env:HEALTH_URL) silent after 30s - see $logs"
+          if ($env:PREV_SHA) {
+            # 되돌림. 런타임 의존성이 없어 소스만 돌리면 직전 판이 그대로 뜬다.
+            & git -C $env:MAPLE_REPO fetch --depth 1 origin $env:PREV_SHA 2>&1 | Out-Null
+            & git -C $env:MAPLE_REPO reset --hard $env:PREV_SHA 2>&1
+            Restart-Service -Name $env:SERVICE -Force -ErrorAction SilentlyContinue
+            if (Test-Health) {
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "ROLLED BACK to $($env:PREV_SHA): new build did not answer /healthz. Old build is serving."
+            } else {
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "FAIL: new build and rollback both silent. maple-room is DOWN."
+            }
+          } else {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'FAIL: first deploy did not answer /healthz. maple-room is DOWN.'
+          }
+          throw 'maple-room did not answer /healthz after deploy'
+
+      # 터널까지 한 번 본다. 터널 (karmo-maple-tunnel) 은 별도 서비스라 여기서 실패해도 배포는 초록, 경고만.
+      - name: Smoke through tunnel (warning only)
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          try {
+            $r = Invoke-WebRequest -Uri 'https://maple.mascari4615.com/healthz' -TimeoutSec 15 -UseBasicParsing
+            Write-Host "tunnel healthz $($r.StatusCode)"
+          } catch {
+            Write-Output "::warning title=maple-tunnel::https://maple.mascari4615.com/healthz failed: $($_.Exception.Message). Local is healthy; check karmo-maple-tunnel."
+          }

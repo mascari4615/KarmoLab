@@ -30,6 +30,16 @@ npm run typecheck
 - `GET /healthz` 200 `{"ok":true,"version":"<package.json version>"}`. 넥슨 호출 없음, noindex 머리글
 - SIGTERM, SIGINT 때 새 요청과 새 작업을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
 
+## 배포 (MOIS2, https://maple.mascari4615.com)
+
+- 서비스: nssm `karmo-maple-room` (LocalSystem, 자동 시작) 가 `node src/server.ts` 를 `127.0.0.1:4630` 에. 터널 서비스 `karmo-maple-tunnel` (전용 터널, 설정 `C:\ProgramData\karmo-maple\cloudflared.yml`) 이 하위 도메인을 이 포트로
+- 자리: 코드 `C:\ProgramData\karmo-maple\repo` (전용 sparse checkout), 데이터 `C:\ProgramData\karmo-maple\data` (`MAPLE_ROOM_DATA`, 코드 밖이라 배포가 안 지움), 로그 `C:\ProgramData\karmo-maple\logs`
+- 처음 한 번: MOIS2 관리자 PowerShell 에서 `deploy/install-mois2.ps1`. 폴더, 서비스 등록, 레지스트리 키와 폴더 잠금까지. 서비스는 켜지 않음
+- 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
+- 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`
+- 비밀: 저장소 secret `NEXON_API_KEY` (필수), `MAPLE_ROOM_CREATE_SECRET` (선택). 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
+- 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
+
 ## 방 정책 (사용자 결정 2026-12-18)
 
 - 링크 둘: 보기 `/#<방코드>` (조회만), 편집 `/#<방코드>/<편집키>` (닉네임 추가, 멤버 빼기, 갱신). 편집 키는 방 만들 때 한 번만 받고 서버에는 해시만 저장
