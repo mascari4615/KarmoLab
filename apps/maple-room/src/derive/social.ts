@@ -8,7 +8,7 @@
  * - 내기 장부 (40): 정해진 지표 셋 (주간 증가 합, 핸디캡 점수, 레벨 먼저 도달) 으로 자동 판정
  * - 칭호 희귀도 (2): 방마다 오늘 칭호 보유자 수를 모아 전체 비율만. 표본 30명 미만이면 집계 중
  */
-import { addDays, dayDiff, formatExp, formatPct, josa } from './common.ts';
+import { addDays, dayDiff, formatExp, formatPct, josa, shortDate } from './common.ts';
 import { dayOf, gainPercent, lastOnOrBefore, pace, totalExp, type DerivedRoom, type Track } from './exp.ts';
 import { arrivalAt, idleStreak, TITLE_LABEL, type TitleKey } from './titles.ts';
 
@@ -116,8 +116,9 @@ export function judgePair(room: DerivedRoom, ids: string[], week: string, clockD
   const ok = minDays >= SOCIAL_RULES.pairMinDays || levelSum >= SOCIAL_RULES.pairLevelSum;
   const state = ok ? 'success' : clockDay > end ? 'fail' : 'running';
   const streak = duoStreak(tracks, upTo);
+  const all = members.length > 2 ? '셋 다' : '둘 다';
   const text = ok
-    ? minDays >= SOCIAL_RULES.pairMinDays ? `둘 다 ${SOCIAL_RULES.pairMinDays}일 넘게 성장, 짝 퀘스트 성공` : `레벨업 합 ${levelSum}, 짝 퀘스트 성공`
+    ? minDays >= SOCIAL_RULES.pairMinDays ? `${all} ${SOCIAL_RULES.pairMinDays}일 이상 성장, 짝 퀘스트 성공` : `레벨업 합 ${levelSum}, 짝 퀘스트 성공`
     : state === 'fail' ? `성장 ${minDays}일, 레벨업 합 ${levelSum}. 이번엔 못 채움`
       : `모두 성장 ${minDays}/${SOCIAL_RULES.pairMinDays}일, 레벨업 합 ${levelSum}/${SOCIAL_RULES.pairLevelSum}`;
   return { members, levelSum, minDays, state, streak, text };
@@ -289,7 +290,7 @@ export function goalView(room: DerivedRoom, g: GoalIn, asOf: string): GoalView |
     state: ahead ? 'ahead' : 'behind',
     needText: formatExp(need),
     paceText: p == null ? null : formatExp(p),
-    text: `하루 ${formatExp(need)} 씩이면 ${g.by.slice(5).replace('-', '/')} 에 도착. 최근 7일 평균 ${p == null ? '없음' : formatExp(p)}${ahead ? ', 약속 선 위' : ', 약속 선 아래'}`,
+    text: `하루 ${formatExp(need)} 씩이면 ${shortDate(g.by)} 에 도착. 최근 7일 평균 ${p == null ? '없음' : formatExp(p)}${ahead ? ', 약속 선 위' : ', 약속 선 아래'}`,
   };
 }
 
@@ -297,9 +298,9 @@ export function goalView(room: DerivedRoom, g: GoalIn, asOf: string): GoalView |
 
 export type BetMetric = 'weekGain' | 'handicap' | 'level';
 export const BET_METRICS: Record<BetMetric, string> = {
-  weekGain: '이번 주 경험치 증가',
-  handicap: '이번 주 핸디캡 점수',
-  level: '레벨 먼저 도달',
+  weekGain: '주간 경험치',
+  handicap: '주간 핸디캡',
+  level: '레벨 먼저',
 };
 export const isBetMetric = (x: unknown): x is BetMetric => typeof x === 'string' && Object.hasOwn(BET_METRICS, x);
 
@@ -363,8 +364,8 @@ export function judgeBet(room: DerivedRoom, bet: BetIn, clockDay: string): BetVi
     const at = (r: typeof ra) => (r && !r.pre && r.d && r.d >= bet.week ? r.at ?? Infinity : r?.pre ? -Infinity : null);
     const xa = at(ra);
     const xb = at(rb);
-    av = xa == null ? `Lv${lastOnOrBefore(A, room.today)?.lv ?? '-'}` : xa === -Infinity ? '이미 도착' : `${ra!.d!.slice(5).replace('-', '/')} 도착`;
-    bv = xb == null ? `Lv${lastOnOrBefore(B, room.today)?.lv ?? '-'}` : xb === -Infinity ? '이미 도착' : `${rb!.d!.slice(5).replace('-', '/')} 도착`;
+    av = xa == null ? `Lv${lastOnOrBefore(A, room.today)?.lv ?? '-'}` : xa === -Infinity ? '이미 도착' : `${shortDate(ra!.d!)} 도착`;
+    bv = xb == null ? `Lv${lastOnOrBefore(B, room.today)?.lv ?? '-'}` : xb === -Infinity ? '이미 도착' : `${shortDate(rb!.d!)} 도착`;
     if (xa != null || xb != null) {
       done = true;
       // 하루 단위로 같은 날 도착이면 비김 (보간 시각은 추정이라 가르지 않음)
@@ -393,7 +394,7 @@ export function judgeBet(room: DerivedRoom, bet: BetIn, clockDay: string): BetVi
   const winner = done && cmp !== 0 ? (cmp > 0 ? A : B) : null;
   const loser = winner ? (winner === A ? B : A) : null;
   const text = !done
-    ? bet.metric === 'level' ? `누가 먼저 Lv${bet.level} 에 닿을까` : `${addDays(bet.week, 6).slice(5).replace('-', '/')} 이 지나면 판정`
+    ? bet.metric === 'level' ? `누가 먼저 Lv${bet.level} 에 닿을까` : `${shortDate(addDays(bet.week, 6))} 이 지나면 판정`
     : winner ? `${winner.name} 승. ${loser!.name}${josa(loser!.name, '이', '가')} 벌칙` : '비김. 벌칙 없음';
   return { ...head, a: { memberId: A.id, name: A.name, value: av }, b: { memberId: B.id, name: B.name, value: bv }, state: done ? 'done' : 'open', winner: winner?.id ?? null, loserName: loser?.name ?? null, text };
 }

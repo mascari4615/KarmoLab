@@ -108,6 +108,15 @@ describe('응원', () => {
   });
 });
 
+describe('편집 키 쓰기 속도', () => {
+  it('편집 링크는 IP 분당 상한을 안 받고 (멤버 여럿 목표), 보기 링크 쓰기는 받음', async () => {
+    const ip = '10.7.7.7';
+    for (let i = 0; i < SOCIAL_LIMITS.writesPerIpPerMinute + 2; i++)
+      assert.equal((await post('goal', { member: `demo0000000${(i % 5) + 1}`, level: 280, by: '2027-01-31' }, { ip, key: EDIT })).status, 200);
+    assert.equal((await post('cheer', { name: '민트', to: 'demo00000001' }, { ip })).status, 200);
+  });
+});
+
 describe('내일 몇 퍼센트', () => {
   it('내일 하나만, 같은 기기는 고치기, 값 범위 확인', async () => {
     const r = await post('predict', { name: '민트', to: 'demo00000001', pct: 30 });

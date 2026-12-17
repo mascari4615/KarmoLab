@@ -151,7 +151,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
 
     // 여기부터 편집 키
     if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
-    if (!social.guard(code, ip)) return fail('rate_limit');
+    if (!social.guardRoom(code)) return fail('rate_limit');
     const droom = derivedRoomOf(room, SEASON_START);
     const lvOf = (id: string) => {
       const t = droom.tracks.find((x) => x.id === id);
