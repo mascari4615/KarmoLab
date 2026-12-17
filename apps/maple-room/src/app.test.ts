@@ -583,7 +583,10 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     const res = await fetch(`${baseUrl}/healthz`);
     assert.equal(res.status, 200);
     const pkg = JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf8')) as { version: string };
-    assert.deepEqual(await res.json(), { ok: true, version: pkg.version });
+    const body = (await res.json()) as { ok: boolean; version: string; build: string };
+    assert.deepEqual({ ok: body.ok, version: body.version }, { ok: true, version: pkg.version });
+    // 화면 파일 빌드 id (셸의 /v/<id>/ 경로와 같은 값)
+    assert.match(body.build, /^[a-f0-9]{12}$/);
     assert.match(res.headers.get('x-robots-tag') ?? '', /noindex/);
     assert.deepEqual(calls, []);
   });

@@ -15,7 +15,7 @@ import { derivedRoute } from './routes/derived.ts';
 import { votesRoute } from './routes/votes.ts';
 import { recapRoute } from './routes/recap.ts';
 import { VoteStore } from './votes.ts';
-import { staticRoute } from './routes/static.ts';
+import { assetBuild, staticRoute } from './routes/static.ts';
 import { healthRoute } from './routes/health.ts';
 import { detailRoute } from './routes/detail.ts';
 import { imgRoute, type ImgRouteOptions } from './routes/img.ts';
@@ -63,15 +63,17 @@ function logLine(req: IncomingMessage, res: ServerResponse, pathname: string, st
   return `[maple-room] ${new Date().toISOString()} ${req.method} ${redactPath(pathname)} ${res.statusCode} ${Date.now() - started}ms ip=${ipTag}`;
 }
 
-const QUIET_PATHS = /^\/(?:healthz|js\/|css\/|robots\.txt$)/;
+const QUIET_PATHS = /^\/(?:healthz|js\/|css\/|fonts\/|v\/|robots\.txt$)/;
 
 export function createHandler(store: MapleRoomStore, publicDir: string, demoPath: string, options: HandlerOptions = {}) {
   const accessLog = options.accessLog === undefined ? (line: string) => console.log(line) : options.accessLog;
   const ipTags = new DailyHmac();
   // 새 라우트 = routes/<이름>.ts 하나 + 이 목록 한 줄
   const votes = options.votes ?? new VoteStore(null, options.now);
+  // 화면 파일 빌드 id. 셸의 /v/<id>/ 경로와 /healthz 가 같은 값
+  const build = assetBuild(publicDir);
   const routes: Route[] = [
-    healthRoute(),
+    healthRoute(build),
     imgRoute(options.imageCacheDir ?? path.join(os.tmpdir(), 'maple-room-img'), options.img),
     derivedRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/derived)
     detailRoute(store, options.collector ?? new DetailCollector(new NexonMapleClient(undefined)), demoPath),
@@ -79,7 +81,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     recapRoute(store, demoPath), // roomsRoute 보다 앞
     roomsRoute(store, options),
     demoRoute(demoPath),
-    staticRoute(publicDir),
+    staticRoute(publicDir, build),
   ];
 
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {

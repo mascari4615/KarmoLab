@@ -2,20 +2,29 @@
  * 화면 파일. 셸 (public/index.html), 화면 모듈 (public/js/**.js), 스타일 (public/css/**.css), 글꼴 (public/fonts/*.woff2), robots.txt.
  * - 화면 모듈은 빌드 없는 ES 모듈. 같은 출처라 CSP script-src 'self' 로 통과
  * - 경로는 js, css, fonts 폴더 아래 확장자 맞는 파일만. 점으로 시작하는 조각, 역슬래시 거절
- * - 글꼴은 파일 이름이 바뀌지 않는 한 그대로라 1년 캐시 (바꿀 때는 이름을 바꿈)
+ * - 캐시 깨기: 빌드 id (js, css 내용 해시 12자) 를 경로에 넣어 /v/<id>/js/..., /v/<id>/css/..., /v/<id>/fonts/... 로 서빙.
+ *   index.html 은 매번 그 경로로 바꿔 내보내고 no-store. 모듈의 상대 import 와 css 의 상대 url 은 같은 접두를 따라감.
+ *   지금 id 의 경로는 1년 immutable (앞단 캐시가 옛 파일을 붙잡지 않게 주소 자체가 바뀜). 옛 id 로 온 요청은 지금 파일을 no-cache 로
+ * - 접두 없는 /js/..., /css/..., /fonts/... 도 그대로 서빙 (no-cache, 글꼴은 1년). 배포 직전에 받은 옛 셸 대비
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { PAGE_CSP, SECURITY_HEADERS, send, type Route } from '../http.ts';
 
+const IMMUTABLE = 'public, max-age=31536000, immutable';
 const ASSET_TYPES: Record<string, { dir: string; ext: string; type: string; cache?: string }> = {
   js: { dir: 'js', ext: '.js', type: 'text/javascript; charset=utf-8' },
   css: { dir: 'css', ext: '.css', type: 'text/css; charset=utf-8' },
-  fonts: { dir: 'fonts', ext: '.woff2', type: 'font/woff2', cache: 'public, max-age=31536000, immutable' },
+  // 글꼴은 파일 이름이 바뀌지 않는 한 그대로라 접두 없이도 1년 (바꿀 때는 이름을 바꿈)
+  fonts: { dir: 'fonts', ext: '.woff2', type: 'font/woff2', cache: IMMUTABLE },
 };
 
 const SAFE_PART = /^[a-z0-9][a-z0-9._-]*$/i;
+const BUILD_ID = /^[a-f0-9]{12}$/;
+/** 빌드 id 를 다시 셀 간격. 배포는 재시작이라 운영에는 의미 없고, 개발 중 파일을 고치면 몇 초 안에 새 id */
+const BUILD_RECHECK_MS = 2000;
 
 function serveFile(res: ServerResponse, file: string, type: string, head: boolean, extra: Record<string, string> = {}): void {
   const body = fs.readFileSync(file);
@@ -23,10 +32,47 @@ function serveFile(res: ServerResponse, file: string, type: string, head: boolea
   res.end(head ? undefined : body);
 }
 
-export function staticRoute(publicDir: string): Route {
+function listFiles(dir: string, base: string): string[] {
+  let out: string[] = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) out = out.concat(listFiles(full, base));
+    else if (ent.isFile()) out.push(path.relative(base, full).split(path.sep).join('/'));
+  }
+  return out;
+}
+
+/**
+ * 빌드 id = public/js, public/css 파일 경로와 내용의 sha256 앞 12자. 파일이 바뀌면 바뀜 (git 없는 배포에서도 같음).
+ * 글꼴은 크고 이름으로 판을 가르므로 뺌
+ */
+export function assetBuild(publicDir: string, now: () => number = () => Date.now()): () => string {
+  const root = path.resolve(publicDir);
+  let id = '';
+  let at = -Infinity;
+  return () => {
+    if (id && now() - at < BUILD_RECHECK_MS) return id;
+    const hash = crypto.createHash('sha256');
+    for (const dir of ['js', 'css']) {
+      const full = path.join(root, dir);
+      if (!fs.existsSync(full)) continue;
+      for (const rel of listFiles(full, root).sort()) hash.update(rel + '\0').update(fs.readFileSync(path.join(root, rel))).update('\0');
+    }
+    id = hash.digest('hex').slice(0, 12);
+    at = now();
+    return id;
+  };
+}
+
+/** index.html 의 상대 참조 (href="css/..", src="js/..") 를 /v/<id>/ 경로로 */
+export function versionShell(html: string, id: string): string {
+  return html.replace(/(\s(?:href|src)=")((?:js|css|fonts)\/)/g, `$1/v/${id}/$2`);
+}
+
+export function staticRoute(publicDir: string, build: () => string = assetBuild(publicDir)): Route {
   const root = path.resolve(publicDir);
   const indexPath = path.join(root, 'index.html');
-  return (req, res, url, parts) => {
+  return (req, res, url, rawParts) => {
     const method = req.method ?? 'GET';
     if (url.pathname === '/robots.txt') {
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
@@ -38,8 +84,18 @@ export function staticRoute(publicDir: string): Route {
         send(res, 405, { error: 'method' });
         return true;
       }
-      serveFile(res, indexPath, 'text/html; charset=utf-8', method === 'HEAD', { 'Content-Security-Policy': PAGE_CSP });
+      const body = Buffer.from(versionShell(fs.readFileSync(indexPath, 'utf8'), build()));
+      res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': body.length, 'Content-Security-Policy': PAGE_CSP });
+      res.end(method === 'HEAD' ? undefined : body);
       return true;
+    }
+    // /v/<id>/... 는 접두를 떼고 같은 파일. 지금 id 면 immutable
+    let parts = rawParts;
+    let current = false;
+    if (parts[0] === 'v') {
+      if (!BUILD_ID.test(parts[1] ?? '')) return false;
+      current = parts[1] === build();
+      parts = parts.slice(2);
     }
     const asset = Object.hasOwn(ASSET_TYPES, parts[0] ?? '') ? ASSET_TYPES[parts[0]] : null;
     if (!asset || parts.length < 2) return false;
@@ -51,7 +107,8 @@ export function staticRoute(publicDir: string): Route {
       send(res, 405, { error: 'method' });
       return true;
     }
-    serveFile(res, file, asset.type, method === 'HEAD', asset.cache ? { 'Cache-Control': asset.cache } : {});
+    const cache = current ? IMMUTABLE : asset.cache;
+    serveFile(res, file, asset.type, method === 'HEAD', cache ? { 'Cache-Control': cache } : {});
     return true;
   };
 }
