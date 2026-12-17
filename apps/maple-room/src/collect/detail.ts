@@ -7,7 +7,7 @@
  * - 넥슨 원본은 크다 (장비 약 340KB). 화면에는 정리한 모양 (normalize*) 만 보냄
  * - 모의 방은 fixtures/demo-detail.json 원본을 같은 정리 함수에 넣음
  */
-import { kstDate, type CallMeter, type NexonMapleClient } from './nexon.ts';
+import { DEFAULT_DAILY_CALLS, detailDailyCallsFor, kstDate, type CallMeter, type NexonMapleClient } from './nexon.ts';
 import { normalizeHexa, normalizeSymbols, symbolProgress } from '../derive/symbols.ts';
 
 export const DETAIL_TTL_MS = 3600e3;
@@ -243,8 +243,11 @@ export interface DetailResult {
   data: unknown;
 }
 
-/** 상세 탭이 하루에 쓰는 넥슨 몫. 보기 링크로 누구나 열 수 있어 일일 기록 (하루 예산 900) 을 굶기지 않게 따로 묶음 */
-export const DETAIL_DAILY_CALLS = 200;
+/**
+ * 상세 탭이 하루에 쓰는 넥슨 몫. 보기 링크로 누구나 열 수 있어 일일 기록을 굶기지 않게 따로 묶음.
+ * 하루 예산 안의 일부 (15%, 900 이면 135). 방 몫은 이것을 뺀 나머지로 계산해 합이 예산을 안 넘음
+ */
+export const DETAIL_DAILY_CALLS = detailDailyCallsFor(DEFAULT_DAILY_CALLS);
 /** 방 하나가 하루에 상세로 쓰는 몫 (넥슨 탭 10개 다 열면 14회, 멤버 2명 남짓) */
 export const DETAIL_ROOM_DAILY_CALLS = 30;
 
@@ -264,10 +267,6 @@ export class DetailCollector {
   private readonly cache = new Map<string, { at: number; data: unknown }>();
   private readonly ocids = new Map<string, { at: number; ocid: string }>();
   private readonly inflight = new Map<string, Promise<{ at: number; data: unknown }>>();
-  /** KST 날짜별 상세 호출 수. 메모리 (재시작하면 0, 전역 하루 예산은 nexon.ts 가 파일로 지킴) */
-  private day = '';
-  private total = 0;
-  private readonly perRoom = new Map<string, number>();
 
   constructor(client: NexonMapleClient, now: () => number = () => Date.now(), dailyCalls = DETAIL_DAILY_CALLS, roomDailyCalls = DETAIL_ROOM_DAILY_CALLS) {
     this.client = client;
@@ -280,22 +279,9 @@ export class DetailCollector {
     return this.client.hasKey;
   }
 
-  /** 방 몫과 상세 전체 몫. 넘으면 detail_quota */
+  /** 방 몫과 상세 전체 몫. 넘으면 detail_quota. 사용 수는 넥슨 호출 수 파일에 (재시작해도 유지) */
   private meter(roomCode: string): CallMeter {
-    return {
-      spend: () => {
-        const today = kstDate(this.now());
-        if (this.day !== today) {
-          this.day = today;
-          this.total = 0;
-          this.perRoom.clear();
-        }
-        const used = this.perRoom.get(roomCode) ?? 0;
-        if (this.total >= this.dailyCalls || used >= this.roomDailyCalls) throw new Error('detail_quota');
-        this.total += 1;
-        this.perRoom.set(roomCode, used + 1);
-      },
-    };
+    return this.client.poolMeter(kstDate(this.now()), [['detail', this.dailyCalls], [`detail:${roomCode}`, this.roomDailyCalls]], 'detail_quota');
   }
 
   /** 1시간 안이면 저장본, 아니면 넥슨에서. 넥슨 실패 (null) 는 저장 안 함. budget, detail_quota 오류는 그대로 던짐 */

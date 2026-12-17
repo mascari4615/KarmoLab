@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { NexonMapleClient, confirmedUntil, kstDate, type Fetcher } from './collect/nexon.ts';
-import { MapleRoomStore, DATE_RETRY_LIMIT, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
+import { NexonMapleClient, confirmedUntil, detailDailyCallsFor, kstDate, type Fetcher } from './collect/nexon.ts';
+import { MapleRoomStore, DATE_RETRY_LIMIT, MAX_ROOMS, roomDailyCallsFor, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
 
 const DAY = 86400e3;
 /** KST 12:00 */
@@ -90,7 +90,8 @@ describe('방 몫 분배 (리뷰 2)', () => {
   });
 
   it('12명 방을 매일 갱신하면 모든 멤버가 매일 오늘 기록을 받고, 뒤 멤버도 과거가 채워진다', async () => {
-    const { store, code, advance, now } = setup();
+    // 기본 몫 38 은 12명 오늘 기록 (36) 으로 거의 다 씀. 과거 채우기의 공평함은 몫 60 으로 봄
+    const { store, code, advance, now } = setup({ roomDailyCalls: 60 });
     for (const n of NAMES) {
       await store.idle(code);
       assert.equal((await store.addMember(code, n)).ok, true);
@@ -220,6 +221,45 @@ describe('방 몫 분배 (리뷰 2)', () => {
     const m = members(store, code)[0];
     assert.ok(m.series.some((p) => p.d === '2026-12-15' && !p.live));
     assert.equal(m.retries, undefined);
+  });
+
+  it('기본 몫 (38) 으로도 12명 방은 매일 전원 오늘 기록을 받는다', async () => {
+    const { store, code, advance, now } = setup();
+    for (const n of NAMES) {
+      await store.idle(code);
+      assert.equal((await store.addMember(code, n)).ok, true);
+    }
+    await store.idle(code);
+    for (let day = 1; day <= 3; day += 1) {
+      advance(DAY);
+      assert.equal(store.refresh(code).ok, true);
+      await store.idle(code);
+      const today = kstDate(now());
+      for (const m of members(store, code)) assert.ok(m.series.some((p) => p.d === today), `day ${day} ${m.name}`);
+    }
+  });
+
+  it('상세 몫은 하루 예산 안의 일부: 방 몫 합 + 상세 몫 <= 예산', () => {
+    for (const budget of [900, 2000, 9000]) {
+      assert.ok(roomDailyCallsFor(budget) * MAX_ROOMS + detailDailyCallsFor(budget) <= budget, String(budget));
+    }
+  });
+
+  it('상세 몫 사용 수는 호출 수 파일에 남아 재시작해도 이어진다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-pool-'));
+    const budgetPath = path.join(dir, 'nexon-budget.json');
+    const ok: Fetcher = async () => ({ status: 200, json: async () => ({ ocid: 'x' }) });
+    const day = kstDate(Date.now());
+    const first = new NexonMapleClient('k', ok, 0, 900, budgetPath);
+    const meter = () => first.poolMeter(day, [['detail', 3]], 'detail_quota');
+    await first.ocid('a', meter());
+    await first.ocid('b', meter());
+    const restarted = new NexonMapleClient('k', ok, 0, 900, budgetPath);
+    assert.equal(restarted.poolUsed('detail'), 2);
+    await restarted.ocid('c', restarted.poolMeter(day, [['detail', 3]], 'detail_quota'));
+    await assert.rejects(restarted.ocid('d', restarted.poolMeter(day, [['detail', 3]], 'detail_quota')), /detail_quota/);
+    // 몫에 막힌 호출은 전역 예산도 안 씀
+    assert.equal(restarted.callsLeft, 900 - 3);
   });
 
   it('방 몫은 12명 오늘 기록 (실시간 2 + union 1) 을 담는다', () => {

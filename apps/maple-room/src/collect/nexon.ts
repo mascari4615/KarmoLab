@@ -16,6 +16,11 @@ const REQUEST_TIMEOUT_MS = 10_000;
 export const NEXON_DAILY_LIMIT = 1000;
 /** 한도에서 여유 10% */
 export const DEFAULT_DAILY_CALLS = Math.floor(NEXON_DAILY_LIMIT * 0.9);
+/**
+ * 하루 예산 가운데 상세 탭 몫 (15%). 방 몫은 나머지를 방 상한으로 나눔 (store.ts roomDailyCallsFor).
+ * 상세 몫 + 방 몫 합 = 하루 예산. 900 이면 상세 135, 방마다 38
+ */
+export const detailDailyCallsFor = (dailyBudget: number): number => Math.floor(dailyBudget * 0.15);
 /** 429 재시도 대기 상한 */
 const MAX_RETRY_WAIT_MS = 10_000;
 
@@ -66,6 +71,9 @@ export interface CallMeter {
 interface BudgetFile {
   day: string;
   count: number;
+  /** 이름 붙은 하위 몫의 그날 사용 수 (상세 탭 등). poolDay 가 바뀌면 비움 */
+  poolDay?: string;
+  pools?: Record<string, number>;
 }
 
 const defaultFetcher: Fetcher = async (url, headers) => {
@@ -104,6 +112,9 @@ export class NexonMapleClient {
   private callCount = 0;
   /** 하루 호출 수 저장 파일. 재시작해도 그날 쓴 수 유지 (없으면 메모리만) */
   private readonly budgetPath: string;
+  /** 이름 붙은 하위 몫 (상세 탭 등) 의 날짜와 사용 수. 호출 수와 같은 파일에 */
+  private poolDay = '';
+  private readonly pools = new Map<string, number>();
 
   constructor(apiKey: string | undefined, fetcher: Fetcher = defaultFetcher, gapMs = 250, dailyLimit = DEFAULT_DAILY_CALLS, budgetPath = '') {
     this.apiKey = apiKey ?? '';
@@ -117,6 +128,10 @@ export class NexonMapleClient {
         if (typeof saved.day === 'string' && Number.isInteger(saved.count)) {
           this.callDay = saved.day;
           this.callCount = saved.count!;
+        }
+        if (typeof saved.poolDay === 'string' && saved.pools && typeof saved.pools === 'object') {
+          this.poolDay = saved.poolDay;
+          for (const [name, n] of Object.entries(saved.pools)) if (Number.isInteger(n)) this.pools.set(name, n);
         }
       } catch {
         /* 파일 없음이나 깨짐은 0 부터 */
@@ -134,7 +149,7 @@ export class NexonMapleClient {
     const tmp = `${this.budgetPath}.${process.pid}.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.budgetPath), { recursive: true });
-      fs.writeFileSync(tmp, JSON.stringify({ day: this.callDay, count: this.callCount } satisfies BudgetFile));
+      fs.writeFileSync(tmp, JSON.stringify({ day: this.callDay, count: this.callCount, poolDay: this.poolDay, pools: Object.fromEntries(this.pools) } satisfies BudgetFile));
       fs.renameSync(tmp, this.budgetPath);
     } catch (error) {
       console.error('[maple-room] 호출 수 저장 실패:', error);
@@ -152,6 +167,29 @@ export class NexonMapleClient {
     meter?.spend();
     this.callCount += 1;
     this.persistBudget();
+  }
+
+  /**
+   * 하루 예산 안의 이름 붙은 하위 몫 계량기 (상세 탭 등). 사용 수는 호출 수 파일에 같이 남아 재시작해도 유지.
+   * - limits 를 모두 확인한 뒤 모두 차감 (하나라도 넘으면 error 로 던지고 아무것도 안 셈)
+   * - day = 부르는 쪽 시계의 KST 날짜. 바뀌면 전부 0 부터
+   */
+  poolMeter(day: string, limits: Array<[name: string, limit: number]>, error: string): CallMeter {
+    return {
+      spend: () => {
+        if (this.poolDay !== day) {
+          this.poolDay = day;
+          this.pools.clear();
+        }
+        if (limits.some(([name, limit]) => (this.pools.get(name) ?? 0) >= limit)) throw new Error(error);
+        for (const [name] of limits) this.pools.set(name, (this.pools.get(name) ?? 0) + 1);
+      },
+    };
+  }
+
+  /** 하위 몫의 그날 사용 수 (시험, 로그) */
+  poolUsed(name: string): number {
+    return this.pools.get(name) ?? 0;
   }
 
   get hasKey(): boolean {

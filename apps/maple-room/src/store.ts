@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DailyHmac } from './daily-hmac.ts';
-import { DEFAULT_DAILY_CALLS, TransientError, confirmedUntil, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
+import { DEFAULT_DAILY_CALLS, TransientError, confirmedUntil, detailDailyCallsFor, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
@@ -34,10 +34,10 @@ export const REFRESH_COOLDOWN_MS = 60_000;
 export const AUTO_REFRESH_AFTER_MS = 6 * 3600e3;
 const DAY_MS = 86400e3;
 /**
- * 방마다 하루 넥슨 몫 = 전역 예산 / 방 상한. 과거 채우기도 여기서 차감, 넘으면 다음 날.
+ * 방마다 하루 넥슨 몫 = (전역 예산 - 상세 탭 몫) / 방 상한 (900 이면 765 / 20 = 38). 과거 채우기도 여기서 차감, 넘으면 다음 날.
  * 12명 방의 오늘 기록 한 회차 (실시간 2 + 그날 첫 union 1 = 36회) 가 들어가야 함 (시험 store-quota.test.ts)
  */
-export const roomDailyCallsFor = (dailyBudget: number): number => Math.max(1, Math.floor(dailyBudget / MAX_ROOMS));
+export const roomDailyCallsFor = (dailyBudget: number): number => Math.max(1, Math.floor((dailyBudget - detailDailyCallsFor(dailyBudget)) / MAX_ROOMS));
 export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 /**
  * 멤버 추가 전용 하루 몫 (방마다). 추가 한 번 = ocid 1 + 실시간 3, 없는 닉네임은 1.

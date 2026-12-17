@@ -12,7 +12,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NexonMapleClient, DEFAULT_DAILY_CALLS } from './collect/nexon.ts';
+import { NexonMapleClient, DEFAULT_DAILY_CALLS, detailDailyCallsFor } from './collect/nexon.ts';
 import { MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
@@ -45,7 +45,8 @@ const server = http.createServer(
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
     trustProxy: isLoopbackHost(host),
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
-    collector: new DetailCollector(client),
+    // 상세 몫은 예산의 15% (방 몫과 합쳐 예산 안), 사용 수는 호출 수 파일에
+    collector: new DetailCollector(client, undefined, detailDailyCallsFor(dailyBudget)),
     votes,
     imageCacheDir: path.join(dataDir, 'img-cache'),
   }),
