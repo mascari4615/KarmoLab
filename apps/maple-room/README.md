@@ -60,7 +60,7 @@ npm run typecheck
 
 - `server.ts` 진입. `app.ts` 라우트 목록을 순서대로 묻고 아무도 안 맡으면 404
 - `http.ts` 라우트 공용 (보안 머리글, CSP, JSON 응답, 본문 4KB 상한)
-- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt, `routes/health.ts` 헬스 체크
+- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt, `routes/health.ts` 헬스 체크
 - `store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
 - `collect/` 넥슨 수집. `collect/nexon.ts` 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)
 - `derive/` 파생 계산. 기록에서 다시 만들 수 있는 값, 저장 안 함. 순수 함수, 같은 자리 `<이름>.test.ts`
@@ -70,6 +70,7 @@ npm run typecheck
   - `titles.ts` 칭호, 메달판, 순위 시계열, 추월, 레벨 고지 도착 순서, 구간 기록, 내 최고 하루
   - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 공동 목표, 도달 예상
   - `hexagon.ts` 육각형 6축, `score.ts` 우리만의 점수와 단풍 6등급, `news.ts` 소식 피드, `symbols.ts` 심볼과 헥사 스냅샷 정규화
+  - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 `SEASON_START` 2026-12-17, 모의 방은 2026-10-01
   - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
 
 화면 (`public/`, 빌드 없는 ES 모듈)
@@ -104,11 +105,17 @@ npm run typecheck
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
+## 파생 묶음 쓰는 법 (화면)
+
+- `rank.js` 와 `table.js` 는 `derived.exp[멤버 id]` 를 쓰면 된다: `totalExp` (10진 문자열), `formatExp` (「1.23조」), `todayGainText`, `paceText` (7일 평균), `rank` (총 경험치 순위). 첫 화면 순위 기준 (총 경험치) 과 같은 순서
+- 화면은 `public/js/derived.js` 의 `derived()` 로 받는다. 방이 바뀌거나 갱신 시각이 바뀌면 다시 받고, 받은 뒤 `render()` 를 한 번 부름
+- 판정 기록 (추천안으로 진행, 2026-12-18): 꾸준왕 동점은 모두 받음. 비교 문장은 「레벨 n 차이, 총 경험치 x배, 한 레벨 무게 y배」
+
 ## 한계
 
 - 서버 쪽 정기 수집 없음. 아무도 방을 안 열면 기록이 안 쌓이고, 다음 갱신 때 최대 30일까지 거슬러 채움
 - 넥슨 호출은 키당 하루 약 1000회. 캐릭터 하나 처음 넣을 때 최대 약 94회라 방 몫 45회로는 며칠에 나눠 채움
 - 로그인 없음. 편집 키를 잃으면 되찾는 길 없음
-- 순위는 순서만. 경험치 절대량 표시는 레벨별 필요 경험치 표가 있어야 해서 미구현
+- 경험치 절대량은 `derive/exp-table.json` 이 아는 레벨 (1~300) 까지만. 넥슨이 필요 경험치를 바꾸면 표 갱신 필요
 - 같은 방 작업 중 (과거 채우기, 갱신) 의 추가와 갱신은 busy 로 거절
 - 저장은 JSON 파일 하나. 프로세스 하나 전제 (여러 프로세스가 같은 폴더를 쓰면 덮어씀)

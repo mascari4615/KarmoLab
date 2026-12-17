@@ -8,6 +8,7 @@ import type { MapleRoomStore } from './store.ts';
 import { BadBody, send, type Route } from './http.ts';
 import { roomsRoute, type RoomsOptions } from './routes/rooms.ts';
 import { demoRoute } from './routes/demo.ts';
+import { derivedRoute } from './routes/derived.ts';
 import { staticRoute } from './routes/static.ts';
 import { healthRoute } from './routes/health.ts';
 
@@ -20,6 +21,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   // 새 라우트 = routes/<이름>.ts 하나 + 이 목록 한 줄
   const routes: Route[] = [
     healthRoute(),
+    derivedRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/derived)
     roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir),
