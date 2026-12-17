@@ -124,7 +124,7 @@ describe('그림 대리 경로', () => {
     assert.equal(fetched.length, 2);
   });
 
-  it('캐릭터 그림 동작과 표정은 형식 맞는 코드만 붙여 따로 캐시', async () => {
+  it('캐릭터 그림 동작과 표정은 허용 목록 코드만 붙여 따로 캐시', async () => {
     const LOOK = 'https://open.api.nexon.com/static/maplestory/character/look/ABCDEF';
     const p = registerImage(LOOK, 'char')!;
     assert.equal((await get(p + '?a=A02&e=E09')).status, 200);
@@ -133,8 +133,8 @@ describe('그림 대리 경로', () => {
     assert.equal(fetched.length, 1); // 변형도 캐시
     assert.equal((await get(p)).status, 200);
     assert.deepEqual(fetched.at(-1), LOOK); // 기본 그림은 따로
-    // 형식 밖 코드, 그림 종류가 item 이면 넥슨 안 부름
-    for (const q of ['?a=A2', '?e=E099', '?a=' + encodeURIComponent('A02&x=1'), '?e=../x']) assert.equal((await get(p + q)).status, 404, q);
+    // 허용 목록 밖 코드, 그림 종류가 item 이면 넥슨 안 부름
+    for (const q of ['?a=A2', '?e=E099', '?a=A01', '?e=E00', '?a=' + encodeURIComponent('A02&x=1'), '?e=../x']) assert.equal((await get(p + q)).status, 404, q);
     const icon = registerImage(ICON, 'item')!;
     assert.equal((await get(icon + '?a=A02')).status, 404);
     assert.equal(fetched.length, 2);

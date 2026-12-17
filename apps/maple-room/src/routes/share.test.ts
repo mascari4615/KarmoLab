@@ -126,6 +126,7 @@ describe('성향 클럽 API', () => {
     assert.equal(real.status, 200);
     assert.ok(!real.text.includes('ocid'));
     assert.equal((await get('/api/rooms/aaaaaaaaaaaa/clubs')).status, 404);
+    assert.equal((await get('/api/rooms/demo/clubs')).status, 404);
   });
 });
 

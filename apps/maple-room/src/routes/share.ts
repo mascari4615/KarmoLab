@@ -127,6 +127,11 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       return true;
     }
     const code = page ? parts[1] : parts[1] === 'demo' ? 'demo' : parts[2];
+    // /api/rooms/demo/clubs 같은 형식 밖 코드는 모의 방으로 새지 않게
+    if (!page && parts[1] === 'rooms' && !isValidRoomCode(code)) {
+      send(res, 404, { error: 'no_room' });
+      return true;
+    }
     const got = load(code);
     if (!got) {
       send(res, 404, { error: 'no_room' });
