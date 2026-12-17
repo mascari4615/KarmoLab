@@ -1,0 +1,251 @@
+/**
+ * 캐릭터 상세 탭 시험. 넥슨은 가짜.
+ * - 캐시: 같은 탭 1시간 안 재요청은 넥슨 0회, 지나면 다시. 동시 요청은 한 번만
+ * - 모의 분리: /api/demo 상세는 넥슨 안 부름
+ * - 권한: 보기 링크로도 상세 열람, 숨긴 멤버는 편집 키가 있어야
+ * - 예상 레벨업일, 히스토리는 넥슨 안 부름
+ */
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http, { type Server } from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHandler } from '../app.ts';
+import { MapleRoomStore } from '../store.ts';
+import { NexonMapleClient, type Fetcher, type Point } from '../collect/nexon.ts';
+import { DETAIL_TTL_MS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, normalizeEquip, normalizeSkill, normalizeStat, normalizeUnion } from '../collect/detail.ts';
+import { levelEta } from './detail.ts';
+
+const NOW = Date.parse('2026-12-18T03:00:00+09:00');
+const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const publicDir = path.join(appRoot, 'public');
+const demoPath = path.join(appRoot, 'fixtures', 'demo-room.json');
+const demoDetail = JSON.parse(fs.readFileSync(path.join(appRoot, 'fixtures', 'demo-detail.json'), 'utf8'));
+
+let calls: string[] = [];
+const fakeNexon: Fetcher = async (url) => {
+  const u = new URL(url);
+  calls.push(u.pathname);
+  const ok = (body: unknown) => ({ status: 200, json: async () => body });
+  if (u.pathname.endsWith('/id')) return ok({ ocid: `ocid-${u.searchParams.get('character_name')}-0000000000` });
+  if (u.pathname.endsWith('/character/basic'))
+    return ok({ character_name: '티메토', character_class: '메카닉', world_name: '챌린저스', character_guild_name: '', character_level: 260, character_exp_rate: '10.5', character_date_create: '2026-12-17T00:00+09:00' });
+  // 상세 엔드포인트는 모의 원본을 그대로
+  const key = u.pathname.replace('/maplestory/v1/', '');
+  if (key in demoDetail) return ok(demoDetail[key]);
+  return ok({ union_level: null, final_stat: [] });
+};
+
+async function listen(handler: http.RequestListener): Promise<{ server: Server; base: string }> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const server = http.createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address !== 'object') throw new Error('Missing test server port');
+    const base = `http://127.0.0.1:${address.port}`;
+    try {
+      await fetch(`${base}/__probe__`);
+      return { server, base };
+    } catch (error) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      if ((error as { cause?: { message?: string } }).cause?.message !== 'bad port') throw error;
+    }
+  }
+  throw new Error('no usable port');
+}
+
+let server: Server;
+let base: string;
+let store: MapleRoomStore;
+let clock = NOW;
+let code = '';
+let key = '';
+let memberId = '';
+
+beforeEach(async () => {
+  calls = [];
+  clock = NOW;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-detail-'));
+  const client = new NexonMapleClient('test-key', fakeNexon, 0);
+  store = new MapleRoomStore(client, path.join(dir, 'state.json'), () => clock);
+  ({ server, base } = await listen(createHandler(store, publicDir, demoPath, { collector: new DetailCollector(client, () => clock) })));
+  const created = store.createRoom('상세');
+  if (typeof created !== 'object') throw new Error('unexpected');
+  code = created.room.code;
+  key = created.editKey;
+  const added = await store.addMember(code, '티메토');
+  if (!added.ok) throw new Error('add failed');
+  memberId = added.member.id;
+  await store.idle(code);
+  calls = [];
+});
+
+afterEach(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+const detail = (tab: string, k = '', id = memberId) => fetch(`${base}/api/rooms/${code}/members/${id}/detail/${tab}`, { headers: k ? { 'X-Edit-Key': k } : {} });
+
+describe('캐릭터 상세 탭', () => {
+  it('넥슨 탭은 1시간 저장: 다시 열면 넥슨 0회, 지나면 다시', async () => {
+    const first = await detail('stat');
+    assert.equal(first.status, 200);
+    const body = (await first.json()) as { cached: boolean; data: { power: number; hyper: { lines: unknown[] } } };
+    assert.equal(body.cached, false);
+    assert.equal(body.data.power, 50000000);
+    assert.ok(body.data.hyper.lines.length > 0);
+    // 저장된 ocid 를 써서 stat, hyper-stat, ability 3회만
+    assert.equal(calls.length, 3);
+    calls = [];
+    const again = (await (await detail('stat')).json()) as { cached: boolean };
+    assert.equal(again.cached, true);
+    assert.deepEqual(calls, []);
+    await detail('equip');
+    assert.deepEqual(calls, ['/maplestory/v1/character/item-equipment']);
+    calls = [];
+    clock = NOW + DETAIL_TTL_MS + 1;
+    assert.equal(((await (await detail('stat')).json()) as { cached: boolean }).cached, false);
+    assert.equal(calls.length, 3);
+  });
+
+  it('같은 탭 동시 요청은 넥슨을 한 번만', async () => {
+    const all = await Promise.all([detail('union'), detail('union'), detail('union')]);
+    assert.deepEqual(all.map((r) => r.status), [200, 200, 200]);
+    assert.equal(calls.length, 2);
+  });
+
+  it('옛 저장본 (ocid 없음) 은 닉네임으로 찾고, 앞 12자가 다르면 남의 캐릭터라 404', async () => {
+    const m = store.getRoom(code)!.members[0];
+    delete m.ocid;
+    const ok = await detail('equip');
+    assert.equal(ok.status, 200);
+    assert.deepEqual(calls, ['/maplestory/v1/id', '/maplestory/v1/character/item-equipment']);
+    // 닉네임이 다른 캐릭터로 넘어간 경우
+    m.name = '다른캐릭';
+    m.id = 'someoneelse0';
+    assert.equal((await detail('equip', '', 'someoneelse0')).status, 404);
+  });
+
+  it('상세는 방마다 하루 몫이 따로, 넘으면 429 detail_quota', async () => {
+    const tabs = ['stat', 'skill', 'union', 'equip'];
+    let spent = 0;
+    for (let i = 0; spent + 3 <= DETAIL_ROOM_DAILY_CALLS; i += 1) {
+      clock += DETAIL_TTL_MS + 1;
+      const before = calls.length;
+      assert.equal((await detail(tabs[i % 4])).status, 200);
+      spent += calls.length - before;
+    }
+    clock += DETAIL_TTL_MS + 1;
+    const res = await detail('stat');
+    assert.equal(res.status, 429);
+    assert.equal(((await res.json()) as { error: string }).error, 'detail_quota');
+  });
+
+  it('히스토리는 저장 기록에서, 넥슨 안 부름', async () => {
+    const res = await detail('history');
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { data: { rows: Array<{ d: string; lv: number }>; eta: unknown } };
+    assert.ok(body.data.rows.length >= 1);
+    assert.deepEqual(calls, []);
+  });
+
+  it('보기 링크로도 열람, 숨긴 멤버는 편집 키가 있어야', async () => {
+    assert.equal((await detail('history')).status, 200);
+    store.setHidden(code, memberId, true);
+    assert.equal((await detail('history')).status, 404);
+    assert.equal((await detail('history', key)).status, 200);
+    assert.equal((await detail('history', 'f'.repeat(32))).status, 404);
+  });
+
+  it('이상한 요청은 거절, 키 없으면 503', async () => {
+    assert.equal((await detail('dojang')).status, 400);
+    assert.equal((await detail('stat', '', 'nobody')).status, 404);
+    assert.equal((await fetch(`${base}/api/rooms/${code}/members/${memberId}/detail/stat`, { method: 'POST' })).status, 405);
+    assert.equal((await fetch(`${base}/api/rooms/zzzzzzzzzz/members/${memberId}/detail/stat`)).status, 404);
+    const { server: s, base: b } = await listen(createHandler(store, publicDir, demoPath));
+    assert.equal((await fetch(`${b}/api/rooms/${code}/members/${memberId}/detail/stat`)).status, 503);
+    // 키 없어도 히스토리는 됨
+    assert.equal((await fetch(`${b}/api/rooms/${code}/members/${memberId}/detail/history`)).status, 200);
+    await new Promise<void>((r) => s.close(() => r()));
+  });
+
+  it('하루 예산을 넘으면 budget, 실패는 저장 안 함', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-detail-budget-'));
+    const tight = new NexonMapleClient('test-key', fakeNexon, 0, 2);
+    const st = new MapleRoomStore(tight, path.join(dir, 's.json'), () => NOW);
+    const created = st.createRoom('x');
+    if (typeof created !== 'object') throw new Error('unexpected');
+    st.getRoom(created.room.code)!.members.push({ id: 'abc', ocid: 'abc-full-ocid', name: '티메토', cls: '', world: '', guild: '', created: '2026-12-17', series: [] });
+    const { server: s, base: b } = await listen(createHandler(st, publicDir, demoPath, { collector: new DetailCollector(tight) }));
+    const res = await fetch(`${b}/api/rooms/${created.room.code}/members/abc/detail/stat`);
+    assert.equal(res.status, 503);
+    assert.equal(((await res.json()) as { error: string }).error, 'budget');
+    await new Promise<void>((r) => s.close(() => r()));
+  });
+});
+
+describe('모의 방 상세', () => {
+  it('다섯 탭 모두 넥슨 없이, 멤버 기록으로 전투력과 유니온을 덮음', async () => {
+    const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as { members: Array<{ id: string; series: Point[] }> };
+    const m = room.members[0];
+    const last = m.series[m.series.length - 1];
+    for (const tab of ['equip', 'stat', 'skill', 'union', 'history']) {
+      const res = await fetch(`${base}/api/demo/members/${m.id}/detail/${tab}`);
+      assert.equal(res.status, 200, tab);
+      const body = (await res.json()) as { data: Record<string, unknown> };
+      assert.ok(body.data, tab);
+      if (tab === 'stat') assert.equal(body.data.power, last.power);
+      if (tab === 'union') assert.equal(body.data.level, last.union);
+    }
+    assert.deepEqual(calls, []);
+    assert.equal((await fetch(`${base}/api/demo/members/nobody/detail/stat`)).status, 404);
+  });
+
+  it('정리 함수가 모의 원본에서 화면 값을 뽑음', () => {
+    const equip = normalizeEquip(demoDetail)!;
+    assert.equal(equip.items.length, 22);
+    assert.ok(equip.items.every((i) => i.slot && i.name));
+    const stat = normalizeStat(demoDetail)!;
+    assert.ok(stat.hyper!.lines.every((l) => l.level > 0));
+    assert.equal(stat.ability!.lines.length, 3);
+    const skill = normalizeSkill(demoDetail)!;
+    assert.ok(skill.hexa.length > 0 && skill.link.length > 0);
+    const union = normalizeUnion(demoDetail)!;
+    assert.equal(union.blocks[0].level, 260);
+    assert.equal(normalizeEquip({}), null);
+  });
+});
+
+describe('예상 레벨업일 (최근 7일 페이스)', () => {
+  const p = (d: string, lv: number, rate: number, live = false): Point => ({ d, lv, rate, power: null, union: null, ...(live ? { live } : {}) });
+
+  it('최근 7일 페이스로 다음 레벨과 다음 5단위', () => {
+    // 하루 0.2 레벨. 앞의 오래된 점은 구간 밖
+    const s = [p('2026-12-01', 250, 0), p('2026-12-10', 261, 0), p('2026-12-17', 262, 40)];
+    const eta = levelEta(s);
+    assert.ok(typeof eta === 'object');
+    assert.equal(eta.from, '2026-12-10');
+    assert.ok(Math.abs(eta.pace - 0.2) < 1e-9);
+    // 263 까지 0.6 -> 3일
+    assert.deepEqual(eta.next, { level: 263, days: 3, date: '2026-12-20' });
+    // 265 까지 2.6 -> 13일
+    assert.deepEqual(eta.next5, { level: 265, days: 13, date: '2026-12-30' });
+  });
+
+  it('다음 레벨이 5의 배수면 다음 5단위는 그 다음', () => {
+    const eta = levelEta([p('2026-12-16', 264, 0), p('2026-12-17', 264, 50, true)]);
+    assert.ok(typeof eta === 'object');
+    assert.equal(eta.next.level, 265);
+    assert.equal(eta.next5.level, 270);
+    assert.equal(eta.live, true);
+  });
+
+  it('기록 한 점이면 short, 안 올랐으면 flat', () => {
+    assert.equal(levelEta([p('2026-12-17', 260, 0)]), 'short');
+    assert.equal(levelEta([p('2026-12-16', 260, 10), p('2026-12-17', 260, 10)]), 'flat');
+    // 7일 넘게 떨어진 두 점은 구간 밖이라 short
+    assert.equal(levelEta([p('2026-12-01', 260, 10), p('2026-12-17', 261, 10)]), 'short');
+  });
+});

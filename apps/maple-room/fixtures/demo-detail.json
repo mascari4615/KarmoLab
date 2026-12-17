@@ -1,0 +1,889 @@
+{
+ "_note": "모의 방 상세 탭 원본. 넥슨 응답 구조 (필드 이름) 를 따르고 화면이 쓰는 필드만 남김. 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮어씀",
+ "character/item-equipment": {
+  "date": null,
+  "character_class": "모의",
+  "preset_no": 1,
+  "item_equipment": [
+   {
+    "item_equipment_part": "모자",
+    "item_equipment_slot": "모자",
+    "item_name": "도전자의 모자",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "12"
+   },
+   {
+    "item_equipment_part": "얼굴장식",
+    "item_equipment_slot": "얼굴장식",
+    "item_name": "응축된 힘의 결정석",
+    "starforce": "10",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "5"
+   },
+   {
+    "item_equipment_part": "눈장식",
+    "item_equipment_slot": "눈장식",
+    "item_name": "아쿠아틱 레터 눈장식",
+    "starforce": "8",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "3"
+   },
+   {
+    "item_equipment_part": "귀고리",
+    "item_equipment_slot": "귀고리",
+    "item_name": "데아 시두스 이어링",
+    "starforce": "15",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "6"
+   },
+   {
+    "item_equipment_part": "상의",
+    "item_equipment_slot": "상의",
+    "item_name": "도전자의 상의",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "8"
+   },
+   {
+    "item_equipment_part": "하의",
+    "item_equipment_slot": "하의",
+    "item_name": "도전자의 하의",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "8"
+   },
+   {
+    "item_equipment_part": "신발",
+    "item_equipment_slot": "신발",
+    "item_name": "도전자의 신발",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "8"
+   },
+   {
+    "item_equipment_part": "장갑",
+    "item_equipment_slot": "장갑",
+    "item_name": "도전자의 장갑",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "8"
+   },
+   {
+    "item_equipment_part": "망토",
+    "item_equipment_slot": "망토",
+    "item_name": "도전자의 망토",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "8"
+   },
+   {
+    "item_equipment_part": "매그넘",
+    "item_equipment_slot": "보조무기",
+    "item_name": "이터널 매그넘",
+    "starforce": "0",
+    "potential_option_grade": "레어",
+    "potential_option_1": "공격력 +3%",
+    "potential_option_2": "DEX +6",
+    "potential_option_3": "INT +6",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "건",
+    "item_equipment_slot": "무기",
+    "item_name": "도전자의 포인팅건",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "몬스터 방어율 무시 +15%",
+    "potential_option_2": "공격력 +3%",
+    "potential_option_3": "공격력 +3%",
+    "additional_potential_option_grade": "에픽",
+    "additional_potential_option_1": "공격력 +6%",
+    "additional_potential_option_2": "공격력 +3%",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "9"
+   },
+   {
+    "item_equipment_part": "반지",
+    "item_equipment_slot": "반지1",
+    "item_name": "이터널 플레임 링",
+    "starforce": "0",
+    "potential_option_grade": "유니크",
+    "potential_option_1": "최대 HP +9%",
+    "potential_option_2": "DEX +6%",
+    "potential_option_3": "올스탯 +6%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "반지",
+    "item_equipment_slot": "반지2",
+    "item_name": "실버블라썸 링",
+    "starforce": "10",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "2"
+   },
+   {
+    "item_equipment_part": "반지",
+    "item_equipment_slot": "반지3",
+    "item_name": "테네브리스 원정대 반지",
+    "starforce": "0",
+    "potential_option_grade": "레어",
+    "potential_option_1": "최대 MP +3%",
+    "potential_option_2": "방어력 +60",
+    "potential_option_3": "방어력 +60",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "3"
+   },
+   {
+    "item_equipment_part": "반지",
+    "item_equipment_slot": "반지4",
+    "item_name": "어비스 헌터스 링",
+    "starforce": "0",
+    "potential_option_grade": null,
+    "potential_option_1": null,
+    "potential_option_2": null,
+    "potential_option_3": null,
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "펜던트",
+    "item_equipment_slot": "펜던트",
+    "item_name": "정령의 펜던트",
+    "starforce": "0",
+    "potential_option_grade": null,
+    "potential_option_1": null,
+    "potential_option_2": null,
+    "potential_option_3": null,
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "훈장",
+    "item_equipment_slot": "훈장",
+    "item_name": "HYPER BURNING MAX",
+    "starforce": "0",
+    "potential_option_grade": null,
+    "potential_option_1": null,
+    "potential_option_2": null,
+    "potential_option_3": null,
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "벨트",
+    "item_equipment_slot": "벨트",
+    "item_name": "골든 클로버 벨트",
+    "starforce": "15",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "3"
+   },
+   {
+    "item_equipment_part": "어깨장식",
+    "item_equipment_slot": "어깨장식",
+    "item_name": "도전자의 어깨장식",
+    "starforce": "17",
+    "potential_option_grade": "에픽",
+    "potential_option_1": "DEX +6%",
+    "potential_option_2": "DEX +3%",
+    "potential_option_3": "DEX +3%",
+    "additional_potential_option_grade": "레어",
+    "additional_potential_option_1": "공격력 +10",
+    "additional_potential_option_2": "공격력 +3",
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "2"
+   },
+   {
+    "item_equipment_part": "뱃지",
+    "item_equipment_slot": "뱃지",
+    "item_name": "크리스탈 웬투스 뱃지",
+    "starforce": "0",
+    "potential_option_grade": null,
+    "potential_option_1": null,
+    "potential_option_2": null,
+    "potential_option_3": null,
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "엠블렘",
+    "item_equipment_slot": "엠블렘",
+    "item_name": "골드 레지스탕스 엠블렘",
+    "starforce": "0",
+    "potential_option_grade": null,
+    "potential_option_1": null,
+    "potential_option_2": null,
+    "potential_option_3": null,
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "0"
+   },
+   {
+    "item_equipment_part": "펜던트",
+    "item_equipment_slot": "펜던트2",
+    "item_name": "도미네이터 펜던트",
+    "starforce": "15",
+    "potential_option_grade": "유니크",
+    "potential_option_1": "DEX +9%",
+    "potential_option_2": "DEX +6%",
+    "potential_option_3": "크리티컬 확률 +6%",
+    "additional_potential_option_grade": null,
+    "additional_potential_option_1": null,
+    "additional_potential_option_2": null,
+    "additional_potential_option_3": null,
+    "scroll_upgrade": "5"
+   }
+  ],
+  "title": {
+   "title_name": "모의 칭호"
+  }
+ },
+ "character/stat": {
+  "date": null,
+  "final_stat": [
+   {
+    "stat_name": "최소 스탯공격력",
+    "stat_value": "4120533"
+   },
+   {
+    "stat_name": "최대 스탯공격력",
+    "stat_value": "4578370"
+   },
+   {
+    "stat_name": "데미지",
+    "stat_value": "84.00"
+   },
+   {
+    "stat_name": "보스 몬스터 데미지",
+    "stat_value": "215.00"
+   },
+   {
+    "stat_name": "최종 데미지",
+    "stat_value": "42.30"
+   },
+   {
+    "stat_name": "방어율 무시",
+    "stat_value": "91.25"
+   },
+   {
+    "stat_name": "크리티컬 확률",
+    "stat_value": "100.00"
+   },
+   {
+    "stat_name": "크리티컬 데미지",
+    "stat_value": "88.50"
+   },
+   {
+    "stat_name": "상태이상 내성",
+    "stat_value": "40"
+   },
+   {
+    "stat_name": "스탠스",
+    "stat_value": "100"
+   },
+   {
+    "stat_name": "방어력",
+    "stat_value": "31840"
+   },
+   {
+    "stat_name": "이동속도",
+    "stat_value": "160"
+   },
+   {
+    "stat_name": "점프력",
+    "stat_value": "123"
+   },
+   {
+    "stat_name": "스타포스",
+    "stat_value": "230"
+   },
+   {
+    "stat_name": "아케인포스",
+    "stat_value": "1320"
+   },
+   {
+    "stat_name": "어센틱포스",
+    "stat_value": "110"
+   },
+   {
+    "stat_name": "STR",
+    "stat_value": "4100"
+   },
+   {
+    "stat_name": "DEX",
+    "stat_value": "61230"
+   },
+   {
+    "stat_name": "INT",
+    "stat_value": "3800"
+   },
+   {
+    "stat_name": "LUK",
+    "stat_value": "4000"
+   },
+   {
+    "stat_name": "HP",
+    "stat_value": "81234"
+   },
+   {
+    "stat_name": "MP",
+    "stat_value": "32000"
+   },
+   {
+    "stat_name": "아이템 드롭률",
+    "stat_value": "20"
+   },
+   {
+    "stat_name": "메소 획득량",
+    "stat_value": "20"
+   },
+   {
+    "stat_name": "버프 지속시간",
+    "stat_value": "55"
+   },
+   {
+    "stat_name": "공격 속도",
+    "stat_value": "8"
+   },
+   {
+    "stat_name": "일반 몬스터 데미지",
+    "stat_value": "0"
+   },
+   {
+    "stat_name": "재사용 대기시간 감소 (초)",
+    "stat_value": "2"
+   },
+   {
+    "stat_name": "재사용 대기시간 감소 (%)",
+    "stat_value": "5"
+   },
+   {
+    "stat_name": "재사용 대기시간 미적용",
+    "stat_value": "5.00"
+   },
+   {
+    "stat_name": "속성 내성 무시",
+    "stat_value": "5.00"
+   },
+   {
+    "stat_name": "상태이상 추가 데미지",
+    "stat_value": "8.00"
+   },
+   {
+    "stat_name": "무기 숙련도",
+    "stat_value": "90"
+   },
+   {
+    "stat_name": "추가 경험치 획득",
+    "stat_value": "135.00"
+   },
+   {
+    "stat_name": "공격력",
+    "stat_value": "3120"
+   },
+   {
+    "stat_name": "마력",
+    "stat_value": "1210"
+   },
+   {
+    "stat_name": "전투력",
+    "stat_value": "50000000"
+   },
+   {
+    "stat_name": "소환수 지속시간 증가",
+    "stat_value": "10"
+   }
+  ]
+ },
+ "character/hyper-stat": {
+  "date": null,
+  "use_preset_no": "1",
+  "use_available_hyper_stat": 1480,
+  "hyper_stat_preset_1": [
+   {
+    "stat_type": "STR",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "DEX",
+    "stat_point": 50,
+    "stat_level": 10,
+    "stat_increase": "DEX 300 증가"
+   },
+   {
+    "stat_type": "INT",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "LUK",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "HP",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "MP",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "DF/TF/PP",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "크리티컬 확률",
+    "stat_point": 40,
+    "stat_level": 8,
+    "stat_increase": "크리티컬 확률 10% 증가"
+   },
+   {
+    "stat_type": "크리티컬 데미지",
+    "stat_point": 50,
+    "stat_level": 10,
+    "stat_increase": "크리티컬 데미지 10% 증가"
+   },
+   {
+    "stat_type": "방어율 무시",
+    "stat_point": 50,
+    "stat_level": 10,
+    "stat_increase": "몬스터 방어율 30% 무시"
+   },
+   {
+    "stat_type": "데미지",
+    "stat_point": 50,
+    "stat_level": 10,
+    "stat_increase": "데미지 30% 증가"
+   },
+   {
+    "stat_type": "보스 몬스터 공격 시 데미지 증가",
+    "stat_point": 60,
+    "stat_level": 12,
+    "stat_increase": "보스 몬스터 공격 시 데미지 47% 증가"
+   },
+   {
+    "stat_type": "상태 이상 내성",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   },
+   {
+    "stat_type": "공격력/마력",
+    "stat_point": 45,
+    "stat_level": 9,
+    "stat_increase": "공격력과 마력 27 증가"
+   },
+   {
+    "stat_type": "획득 경험치",
+    "stat_point": 30,
+    "stat_level": 6,
+    "stat_increase": "획득 경험치 6% 증가"
+   },
+   {
+    "stat_type": "아케인포스",
+    "stat_point": 25,
+    "stat_level": 5,
+    "stat_increase": "아케인포스 50 증가"
+   },
+   {
+    "stat_type": "일반 몬스터 공격 시 데미지 증가",
+    "stat_point": 0,
+    "stat_level": 0,
+    "stat_increase": null
+   }
+  ],
+  "hyper_stat_preset_1_remain_point": 12
+ },
+ "character/ability": {
+  "date": null,
+  "ability_grade": "유니크",
+  "ability_info": [
+   {
+    "ability_no": "1",
+    "ability_grade": "유니크",
+    "ability_value": "보스 몬스터 공격 시 데미지 10% 증가"
+   },
+   {
+    "ability_no": "2",
+    "ability_grade": "에픽",
+    "ability_value": "공격력 18 증가"
+   },
+   {
+    "ability_no": "3",
+    "ability_grade": "레어",
+    "ability_value": "상태 이상에 걸린 대상 공격 시 데미지 5% 증가"
+   }
+  ],
+  "remain_fame": 4200,
+  "preset_no": 1
+ },
+ "character/hexamatrix": {
+  "date": null,
+  "character_hexa_core_equipment": [
+   {
+    "hexa_core_name": "크림슨 팩텀",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "스킬 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "크림슨 팩텀"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "데스 VI",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "마스터리 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "데스 VI"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "피니쉬 블로우 VI/배틀킹 바 VI",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "마스터리 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "피니쉬 블로우 VI"
+     },
+     {
+      "hexa_skill_id": "배틀킹 바 VI"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "다크 라이트닝 VI",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "마스터리 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "다크 라이트닝 VI"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "다크 제네시스 VI",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "마스터리 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "다크 제네시스 VI"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "유니온 오라",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "강화 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "유니온 오라 강화"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "레지스탕스 라인 인팬트리 VI",
+    "hexa_core_level": 1,
+    "hexa_core_event_level": 0,
+    "hexa_core_type": "공용 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "레지스탕스 라인 인팬트리 VI"
+     }
+    ]
+   },
+   {
+    "hexa_core_name": "솔 야누스",
+    "hexa_core_level": 0,
+    "hexa_core_event_level": 30,
+    "hexa_core_type": "공용 코어",
+    "linked_skill": [
+     {
+      "hexa_skill_id": "솔 야누스"
+     },
+     {
+      "hexa_skill_id": "솔 야누스 : 새벽"
+     },
+     {
+      "hexa_skill_id": "솔 야누스 : 황혼"
+     }
+    ]
+   }
+  ]
+ },
+ "character/link-skill": {
+  "date": null,
+  "character_class": "모의",
+  "character_link_skill": [
+   {
+    "skill_name": "노블레스",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "인빈서블 빌리프",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "데들리 인스팅트",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "스피릿 오브 프리덤",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "판단",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "하이브리드 로직",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "프라이어 프리퍼레이션",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "자연의 벗",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "륀느의 축복",
+    "skill_level": 2
+   },
+   {
+    "skill_name": "이네이트 기프트",
+    "skill_level": 2
+   }
+  ],
+  "character_owned_link_skill": {
+   "skill_name": "모의 링크",
+   "skill_level": 1
+  }
+ },
+ "user/union": {
+  "date": null,
+  "union_level": 8120,
+  "union_grade": "그랜드 마스터 유니온 1",
+  "union_artifact_level": 42,
+  "union_artifact_exp": 0,
+  "union_artifact_point": 0
+ },
+ "user/union-raider": {
+  "date": null,
+  "union_raider_stat": [
+   "STR 80 증가",
+   "DEX 80 증가",
+   "크리티컬 확률 4% 증가",
+   "보스 몬스터 공격 시 데미지 6% 증가",
+   "공격력/마력 20 증가",
+   "획득 경험치 12% 증가",
+   "메소 획득량 5% 증가",
+   "버프 지속시간 20% 증가"
+  ],
+  "union_occupied_stat": [
+   "보스 몬스터 공격 시 데미지 40% 증가",
+   "방어율 무시 40% 증가",
+   "크리티컬 데미지 20.00% 증가",
+   "크리티컬 확률 15% 증가"
+  ],
+  "union_block": [
+   {
+    "block_type": "전사",
+    "block_class": "비숍",
+    "block_level": "260"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "메카닉",
+    "block_level": "250"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "보우마스터",
+    "block_level": "245"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "아크메이지(불,독)",
+    "block_level": "240"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "나이트로드",
+    "block_level": "235"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "배틀메이지",
+    "block_level": "230"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "히어로",
+    "block_level": "220"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "팔라딘",
+    "block_level": "210"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "신궁",
+    "block_level": "200"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "섀도어",
+    "block_level": "200"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "캡틴",
+    "block_level": "200"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "바이퍼",
+    "block_level": "200"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "메르세데스",
+    "block_level": "200"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "에반",
+    "block_level": "200"
+   },
+   {
+    "block_type": "전사",
+    "block_class": "루미너스",
+    "block_level": "200"
+   }
+  ]
+ }
+}

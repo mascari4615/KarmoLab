@@ -11,17 +11,22 @@ import { demoRoute } from './routes/demo.ts';
 import { derivedRoute } from './routes/derived.ts';
 import { staticRoute } from './routes/static.ts';
 import { healthRoute } from './routes/health.ts';
+import { detailRoute } from './routes/detail.ts';
+import { DetailCollector } from './collect/detail.ts';
+import { NexonMapleClient } from './collect/nexon.ts';
 
 /** 기본 포트. 4620 은 런처 컴패니언 서버 몫이라 피함 */
 export const DEFAULT_PORT = 4630;
 
-export type HandlerOptions = RoomsOptions;
+/** collector = 상세 탭 수집기. store 와 같은 넥슨 클라이언트로 (하루 예산 공유). 안 주면 키 없는 수집기 */
+export type HandlerOptions = RoomsOptions & { collector?: DetailCollector };
 
 export function createHandler(store: MapleRoomStore, publicDir: string, demoPath: string, options: HandlerOptions = {}) {
   // 새 라우트 = routes/<이름>.ts 하나 + 이 목록 한 줄
   const routes: Route[] = [
     healthRoute(),
     derivedRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/derived)
+    detailRoute(store, options.collector ?? new DetailCollector(new NexonMapleClient(undefined)), demoPath),
     roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir),

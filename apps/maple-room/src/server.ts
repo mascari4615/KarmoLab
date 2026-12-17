@@ -15,6 +15,7 @@ import { NexonMapleClient, DEFAULT_DAILY_CALLS } from './collect/nexon.ts';
 import { MapleRoomStore } from './store.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
+import { DetailCollector } from './collect/detail.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(process.env.MAPLE_ROOM_DATA || path.join(appRoot, 'data'));
@@ -30,6 +31,8 @@ const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
     trustProxy: isLoopbackHost(host),
+    // 상세 탭도 같은 클라이언트 = 하루 예산 하나
+    collector: new DetailCollector(client),
   }),
 );
 
