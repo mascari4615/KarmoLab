@@ -26,7 +26,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
 
   function compute(id: string, room: Room, opts: BundleOptions): unknown {
     // 장비 소식은 성장 기록과 따로 쌓여서 캐시 키에 소식 수를 더함
-    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members);
+    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)

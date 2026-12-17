@@ -667,7 +667,7 @@ export class MapleRoomStore {
       }
     }
     // 확정값과 과거 채우기는 오늘 기록 뒤 남은 몫으로, 멤버 사이를 돌아가며
-    // 매일 수집 (live = false) 은 어제 확정값만 먼저, 더 지난 날 채우기는 스냅샷 뒤 남은 몫으로
+    // 매일 수집 (live = false) 은 어제 확정값만. 더 지난 날 채우기는 방을 열 때의 갱신이 맡음 (뒤 방의 스냅샷 몫을 앞 방 채우기가 먹지 않게)
     failed += (await this.backfillRound(room, reserve, withLive ? '' : confirmedUntil(this.now()))).failed;
     // 장비는 성장 기록 뒤 남은 몫으로 멤버마다 하루 1회 (collect/equipment.ts). 몫이 다하면 그날은 멈춤
     const equipSource = nexonEquipmentSource(this.client, meter, roomLeft);
@@ -700,7 +700,6 @@ export class MapleRoomStore {
         console.error('[maple-room] 스냅샷 수집 실패:', member.name, error);
       }
     }
-    if (!withLive) failed += (await this.backfillRound(room, reserve)).failed;
     room.lastRun = { at: this.now(), failed };
     this.save();
   }

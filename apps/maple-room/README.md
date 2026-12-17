@@ -192,6 +192,9 @@ npm run typecheck
   - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 `SEASON_START` 2026-12-17, 모의 방은 2026-10-01
   - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
 - 장비 (WP6): `collect/equipment.ts` 가 방 갱신 때 멤버마다 item-equipment 를 하루 1회 (어제 확정값, 새벽 2시 뒤, 남은 호출 150 이상일 때) 불러 `Member.equipment` 에 쌓음. `derive/items.ts` 판정 (직업 주스탯 표 48직업, 좋은 잠재 문턱 레전드리 27, 유니크 18, 에픽 12), `derive/equipment-news.ts` 저장 형식 (최근 이틀 정규화 스냅샷, 옛날은 바뀐 날 슬롯 요약, 소식 30일, 비교 카드). 방 응답에는 소식과 카드만 실음. 예외로 소식은 감지한 날 문장으로 저장 (요약만 남은 날은 다시 감지 못 함)
+- 심볼, 헥사 (WP8a): `collect/snapshot.ts` 가 장비 뒤에 멤버마다 symbol-equipment, hexamatrix 를 하루 1회 (2회 호출, 어제 확정값, 새벽 2시 뒤, 남은 호출 250 이상이고 방 몫 2회 이상일 때) 불러 `Member.snapshots` 에 정규화본으로 쌓음 (최근 35일 + 처음 받은 하나). 방 응답에는 안 실음. `/derived`, `/records` 가 계산 전에 그날 점에 `symbols`, `hexa` 로 붙여 육각형 심볼, 헥사 축, 시즌 첫날 카드, 심볼 소식, 칭호가 읽음. 모의 방은 `fixtures/demo-snapshot.json`
+- basic 계정 필드 (WP8a): 하루 점에 `acc` (최근 7일 접속), `lib` (해방 단계), `clv` (전직 차수), `guild` 를 남김. 추가 호출 0, 옛 저장본은 없음. 이 값을 쓰는 소식 계산은 아직 없음
+- 매일 자동 수집 (WP8a): `collect/daily-run.ts` 가 KST 02:10 뒤 하루 한 번 모든 방을 오늘 기록이 오래된 순으로 돌며 `store.runDaily`: 어제 확정값, 장비, 심볼과 헥사 (실시간 호출 없음, 오늘 기록을 아직 못 받은 멤버당 3회는 방 몫에 남김, 지난 날 채우기는 방을 열 때). 마지막 실행 날짜와 끝낸 방은 `data/maple-room-daily.json`, 재시작해도 같은 날 다시 안 돌고 종료로 멈춘 날은 남은 방만 이어서. 전역 예산이 다하면 그날 멈춤. 서버 로그 `[maple-room] 매일 수집 <날짜>: 방 N개, 넥슨 호출 M회`
 
 화면 (`public/`, 빌드 없는 ES 모듈)
 

@@ -49,7 +49,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
   const cache = new Map<string, { key: string; body: unknown }>();
 
   function compute(id: string, room: Room, seasonStart: string): unknown {
-    const key = bundleKey(room) + '|sn' + snapshotCount(room.members);
+    const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     const body = recordsBody(room, seasonStart);

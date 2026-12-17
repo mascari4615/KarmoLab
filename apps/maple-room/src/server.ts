@@ -82,11 +82,12 @@ async function stop(signal: string): Promise<void> {
   stopping = true;
   console.log(`[maple-room] ${signal}, 진행 중 작업을 마치고 종료`);
   clearInterval(sweeper);
-  // 매일 수집은 다음 방으로 안 넘어감. 진행 중인 방은 store.shutdown 이 기다림
-  void daily.stop();
+  // 매일 수집은 다음 방으로 안 넘어감. 진행 중인 방은 store.shutdown 이 기다리고, 끝낸 방 기록까지 남긴 뒤 종료 (상한 10초)
+  const dailyStopped = daily.stop();
   server.close();
   server.closeIdleConnections();
   await store.shutdown(10_000);
+  await Promise.race([dailyStopped, new Promise((resolve) => setTimeout(resolve, 1_000))]);
   process.exit(0);
 }
 process.once('SIGTERM', () => void stop('SIGTERM'));
