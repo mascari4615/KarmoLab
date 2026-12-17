@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHandler } from '../app.ts';
-import { MapleRoomStore } from '../store.ts';
+import { MapleRoomStore, publicId } from '../store.ts';
 import { NexonMapleClient, type Fetcher, type Point } from '../collect/nexon.ts';
 import { DETAIL_TTL_MS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, normalizeEquip, normalizeSkill, normalizeStat, normalizeUnion } from '../collect/detail.ts';
 import { levelEta } from './detail.ts';
@@ -70,14 +70,15 @@ beforeEach(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-detail-'));
   const client = new NexonMapleClient('test-key', fakeNexon, 0);
   store = new MapleRoomStore(client, path.join(dir, 'state.json'), () => clock);
-  ({ server, base } = await listen(createHandler(store, publicDir, demoPath, { collector: new DetailCollector(client, () => clock) })));
+  ({ server, base } = await listen(createHandler(store, publicDir, demoPath, { collector: new DetailCollector(client, () => clock), accessLog: null })));
   const created = store.createRoom('상세');
   if (typeof created !== 'object') throw new Error('unexpected');
   code = created.room.code;
   key = created.editKey;
   const added = await store.addMember(code, '티메토');
   if (!added.ok) throw new Error('add failed');
-  memberId = added.member.id;
+  // 주소에 쓰는 id = 공개 id (내부 id 아님)
+  memberId = publicId(added.member);
   await store.idle(code);
   calls = [];
 });

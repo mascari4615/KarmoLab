@@ -2,7 +2,9 @@
  * 넥슨 오픈 API (메이플스토리) 클라이언트.
  * - 키는 서버에만. 브라우저는 넥슨을 직접 못 부름
  * - 하루 한 점 = 레벨, 경험치 %, 전투력, 유니온 레벨
- * - 호출 한도 키당 하루 약 1000회. 호출 사이 간격, 429 재시도, 하루 호출 예산 (기본 900, 넘으면 budget 오류)
+ * - 호출 한도 키당 하루 약 1000회. 하루 호출 예산 (한도의 90%, 넘으면 budget 오류)
+ * - 모든 방이 한 줄로 서는 직렬 큐. 호출 사이 간격 유지, 429 는 Retry-After 존중
+ * - 오류 구분: 4xx = 데이터 없음 (null), 5xx, 네트워크, 시간 초과, 429 재시도 소진 = 일시 오류 (transient 던짐)
  * - 하루 호출 수는 파일에 남겨 재시작에도 유지 (KST 날짜별)
  */
 import fs from 'node:fs';
@@ -10,8 +12,20 @@ import path from 'node:path';
 
 const NEXON_BASE = 'https://open.api.nexon.com/maplestory/v1';
 const REQUEST_TIMEOUT_MS = 10_000;
-/** 키당 하루 약 1000회 한도에서 여유 10% */
-export const DEFAULT_DAILY_CALLS = 900;
+/** 넥슨 키 하루 호출 한도. 개발 단계 키 약 1000. 서비스 단계 키로 바꾸면 이 값만 바꿈 */
+export const NEXON_DAILY_LIMIT = 1000;
+/** 한도에서 여유 10% */
+export const DEFAULT_DAILY_CALLS = Math.floor(NEXON_DAILY_LIMIT * 0.9);
+/** 429 재시도 대기 상한 */
+const MAX_RETRY_WAIT_MS = 10_000;
+
+/** 넥슨 일시 오류. 그 날짜는 못 받은 목록에 남겨 다음 갱신이 다시 시도 */
+export class TransientError extends Error {
+  constructor(detail: string) {
+    super('transient');
+    this.cause = detail;
+  }
+}
 
 export interface Point {
   d: string;
@@ -35,6 +49,9 @@ export interface CharacterMeta {
 export interface FetchResult {
   status: number;
   json: () => Promise<unknown>;
+  headers?: { get(name: string): string | null };
+  /** 안 읽는 본문 버리기 (연결 반납) */
+  discard?: () => void;
 }
 
 export type Fetcher = (url: string, headers: Record<string, string>) => Promise<FetchResult>;
@@ -49,7 +66,10 @@ interface BudgetFile {
   count: number;
 }
 
-const defaultFetcher: Fetcher = (url, headers) => fetch(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+const defaultFetcher: Fetcher = async (url, headers) => {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  return { status: res.status, json: () => res.json(), headers: res.headers, discard: () => void res.body?.cancel().catch(() => {}) };
+};
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -127,26 +147,50 @@ export class NexonMapleClient {
     return this.apiKey.length > 0;
   }
 
-  /** 넥슨 GET 한 번 (하루 예산, 429 재시도 포함). 200 이 아니면 null. collect/*.ts 가 다른 엔드포인트를 부를 때 씀 */
-  async get(pathname: string, params: Record<string, string>, meter?: CallMeter): Promise<Json | null> {
-    if (!this.hasKey) throw new Error('no_key');
+  /** 모든 호출이 이 줄을 지남. 방이 여럿이어도 넥슨에는 한 번에 하나, 간격 유지 */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private serial<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job);
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  /**
+   * 넥슨 GET 한 번 (직렬 큐, 하루 예산, 429 재시도 포함). collect/*.ts 가 다른 엔드포인트를 부를 때 씀
+   * - 4xx = null (데이터 없음), 5xx, 네트워크, 429 소진 = TransientError
+   */
+  get(pathname: string, params: Record<string, string>, meter?: CallMeter): Promise<Json | null> {
+    if (!this.hasKey) return Promise.reject(new Error('no_key'));
     const url = new URL(NEXON_BASE + pathname);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      this.spendCall(meter);
-      const res = await this.fetcher(url.toString(), { 'x-nxopen-api-key': this.apiKey });
-      await sleep(this.gapMs);
-      if (res.status === 200) {
-        const body = await res.json();
-        return body && typeof body === 'object' ? (body as Json) : null;
+    return this.serial(async () => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        this.spendCall(meter);
+        let res: FetchResult;
+        try {
+          res = await this.fetcher(url.toString(), { 'x-nxopen-api-key': this.apiKey });
+        } catch (error) {
+          await sleep(this.gapMs);
+          throw new TransientError(`network ${pathname}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        await sleep(this.gapMs);
+        if (res.status === 200) {
+          const body = await res.json();
+          return body && typeof body === 'object' ? (body as Json) : null;
+        }
+        res.discard?.();
+        if (res.status === 429) {
+          const retryAfter = Number(res.headers?.get('retry-after'));
+          await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, MAX_RETRY_WAIT_MS) : 1500);
+          continue;
+        }
+        if (res.status >= 500) throw new TransientError(`status ${res.status} ${pathname}`);
+        // 4xx = 그런 캐릭터나 그날 데이터 없음
+        return null;
       }
-      if (res.status === 429) {
-        await sleep(1500);
-        continue;
-      }
-      return null;
-    }
-    return null;
+      throw new TransientError(`429 ${pathname}`);
+    });
   }
 
   async ocid(name: string, meter?: CallMeter): Promise<string | null> {
@@ -154,14 +198,18 @@ export class NexonMapleClient {
     return typeof json?.ocid === 'string' ? json.ocid : null;
   }
 
-  /** date 를 비우면 실시간 값. 데이터 없는 날 (생성 전) 은 null */
-  async point(ocid: string, date?: string, meter?: CallMeter): Promise<{ point: Point; meta: CharacterMeta } | null> {
+  /**
+   * date 를 비우면 실시간 값. 데이터 없는 날 (생성 전) 은 null.
+   * - 날짜별 확정값은 basic, stat, union 셋. 하나라도 일시 오류면 그 날 전체를 다시 받게 던짐
+   * - 실시간은 basic, stat 만. union 은 withUnion 일 때만 (하루 한 번), 아니면 null
+   */
+  async point(ocid: string, date?: string, meter?: CallMeter, withUnion = Boolean(date)): Promise<{ point: Point; meta: CharacterMeta; unionFetched: boolean } | null> {
     const q: Record<string, string> = date ? { ocid, date } : { ocid };
     const basic = await this.get('/character/basic', q, meter);
     const level = finiteOrNull(basic?.character_level);
     if (!basic || level == null) return null;
     const stat = await this.get('/character/stat', q, meter);
-    const union = await this.get('/user/union', q, meter);
+    const union = withUnion ? await this.get('/user/union', q, meter) : null;
     const finalStat = Array.isArray(stat?.final_stat) ? (stat.final_stat as Array<{ stat_name?: unknown; stat_value?: unknown }>) : [];
     const powerRaw = finalStat.find((s) => s.stat_name === '전투력')?.stat_value;
     const point: Point = {
@@ -174,6 +222,7 @@ export class NexonMapleClient {
     if (!date) point.live = true;
     return {
       point,
+      unionFetched: withUnion,
       meta: {
         name: String(basic.character_name ?? ''),
         cls: String(basic.character_class ?? ''),

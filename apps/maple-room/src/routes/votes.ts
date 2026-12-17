@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isValidMemberId, isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
+import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { kstDate } from '../derive/common.ts';
 import { buildRoom, isSeasonCharacter, type DerivedRoom } from '../derive/exp.ts';
@@ -26,9 +26,9 @@ export interface VotesOptions {
   now?: () => number;
 }
 
-/** 저장된 방 -> 파생 계산 입력 (숨긴 멤버 제외, bundle.ts 와 같은 시즌 판정) */
+/** 저장된 방 -> 파생 계산 입력 (숨긴 멤버 제외, bundle.ts 와 같은 시즌 판정). 멤버 id 는 공개 id */
 export function derivedRoomOf(room: Pick<Room, 'name' | 'members'>, seasonStart: string): DerivedRoom {
-  const members = room.members.filter((m) => !m.hidden).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
+  const members = room.members.filter((m) => !m.hidden).map((m) => ({ id: publicId(m), name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   return buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
 }
 
@@ -97,7 +97,7 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const pick = body.pick;
     if (!name || !isValidMemberId(pick)) return send(res, 400, { error: 'bad_request' });
     const visible = room.members.filter((m) => !m.hidden);
-    if (!visible.some((m) => m.id === pick)) return send(res, 400, { error: 'no_member' });
+    if (!visible.some((m) => publicId(m) === pick)) return send(res, 400, { error: 'no_member' });
     if (visible.length < 2) return send(res, 409, { error: 'few_members' });
     const win = voteWindow(clockDay);
     const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))));

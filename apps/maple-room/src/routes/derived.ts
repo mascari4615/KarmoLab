@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import type { MapleRoomStore, Room } from '../store.ts';
-import { isValidRoomCode } from '../store.ts';
+import { isValidRoomCode, withPublicIds } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, deriveBundle, type BundleOptions } from '../derive/bundle.ts';
 
@@ -23,7 +23,8 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
     const key = bundleKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
-    const body = deriveBundle(room, opts);
+    // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
+    const body = deriveBundle(withPublicIds(room), opts);
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);

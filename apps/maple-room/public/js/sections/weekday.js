@@ -1,5 +1,6 @@
 // 요일별 활동 (일일 성장량 합). 멤버 x 요일 열지도, 진할수록 많이. 멤버마다 가장 많은 요일에 점
-import { $, esc, fix, series, dailyOf, shownMembers, visible, colorOf } from '../core.js';
+// 구멍 뒤 점은 여러 날 몰림이라 빼고 바로 전날과 이어진 날만 더함
+import { $, esc, fix, series, dailyExact, shownMembers, visible, colorOf } from '../core.js';
 
 const NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -11,7 +12,7 @@ export default {
     if (empty) { el.innerHTML = `<div class="none" style="grid-column:1/-1">${esc(emptyText)}</div>`; return; }
     let html = '<span></span>' + NAMES.map((n, i) => `<span class="h${i === 0 || i === 6 ? ' we' : ''}">${n}</span>`).join('');
     shownMembers().forEach((m) => {
-      const s = series(m), dl = dailyOf(s), sum = Array(7).fill(0);
+      const s = series(m), dl = dailyExact(s), sum = Array(7).fill(0);
       s.forEach((p, i) => { if (dl[i] != null) sum[new Date(p.d + 'T00:00:00Z').getUTCDay()] += dl[i]; });
       const mx = Math.max(...sum);
       const c = colorOf(m);

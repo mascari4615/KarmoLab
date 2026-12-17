@@ -1,11 +1,14 @@
 // 화면 공용. 상태, API 호출, 라우팅 (주소 # 뒤), 이스케이프, 구역 등록과 그리기 순서
 // 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
 
+import { lastDays, dailyRates } from './dates.js';
+
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
 // 멤버 상한 12명과 같은 수, 겹치는 색 없음
 export const COLORS = ['#d9622b', '#2b7bd9', '#2aa36b', '#a64bd1', '#d1a21f', '#d12b6e', '#1fa7b8', '#7a8c1c', '#8a5a3c', '#5b6bd6', '#c2549f', '#6f7a86'];
-export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set() };
+// justCreated = 방을 막 만듦. 주소창이 편집 링크라는 안내를 한 번 보임
+export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set(), justCreated: false };
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 서버 src/derive/progress.ts progress 와 같은 식
@@ -13,8 +16,8 @@ export const prog = (p) => p.lv + (p.rate || 0) / 100;
 // 음수 (전투력 감소) 도 같은 단위로
 export const fmt = (n) => { if (n == null) return '-'; const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e8 ? s + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? s + (a / 1e4).toFixed(1) + '만' : String(Math.round(n * 100) / 100); };
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
-// 주소 # 뒤 = 방 코드 (모의 방은 demo), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
-const hashParts = () => { const m = /^#([a-z0-9]{10}|demo)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '' } : { code: '', key: '', member: '', tab: '' }; };
+// 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
+const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '' } : { code: '', key: '', member: '', tab: '' }; };
 export const code = () => (hashParts().code === 'demo' ? '' : hashParts().code);
 export const editKey = () => hashParts().key;
 // 멤버 상세 조각. 없으면 member 가 빈 문자열
@@ -27,8 +30,13 @@ export const visible = () => state.room.members.filter((m) => !m.hidden);
 // 색은 저장 순서 기준. 숨김과 끄기에도 같은 사람은 같은 색
 export const colorOf = (m) => COLORS[Math.max(0, state.room.members.indexOf(m)) % COLORS.length];
 export const lastPoint = (m) => m.series[m.series.length - 1];
-export const series = (m) => m.series.slice(-state.days - 1);
-export const dailyOf = (s) => s.map((p, i) => (i ? Math.max(0, prog(p) - prog(s[i - 1])) : null));
+// 기간의 끝 = 방 전체에서 가장 늦은 기록 날짜. 기간은 점 개수가 아니라 날짜로 자름
+const endDate = () => state.room.members.reduce((end, m) => { const d = m.series.length ? lastPoint(m).d : ''; return d > end ? d : end; }, '');
+export const series = (m) => lastDays(m.series, endDate(), state.days);
+// 일일 성장 = 전날 대비 증가분. 구멍이 있으면 그 사이 일수로 나눈 평균
+export const dailyOf = (s) => dailyRates(s, prog).map((r) => (r ? r.v : null));
+// 최고 하루와 요일 막대용. 구멍 뒤 점 (gap > 1) 은 여러 날 몰림이라 뺌
+export const dailyExact = (s) => dailyRates(s, prog).map((r) => (r && r.gap === 1 ? r.v : null));
 export const shownMembers = () => visible().filter((m) => !state.off.has(m.id));
 
 export async function api(path, method = 'GET', body, extraHeaders = {}) {
@@ -69,6 +77,15 @@ export function render() {
   for (const s of sections) s.render(ctx);
 }
 
+// 마지막 갱신 시각, 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체)
+function refreshSummary(r) {
+  const parts = [];
+  if (r.refreshedAt) parts.push('마지막 갱신 ' + new Date(r.refreshedAt).toLocaleString('ko-KR'));
+  if (r.lastRun?.failed) parts.push(`넥슨 일시 오류로 못 받은 기록 ${r.lastRun.failed}건 (다음 갱신에 다시 받음)`);
+  if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회 몫 이 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
+  return parts.join('. ');
+}
+
 let poll = 0;
 let wasBusy = false;
 export async function load(quiet) {
@@ -87,12 +104,16 @@ export async function load(quiet) {
   const busyNow = Boolean(state.room.busy);
   if (busyNow) { poll = setTimeout(() => load(true), 3000); say($('msg'), '넥슨에서 기록을 받는 중입니다. 곧 그래프가 채워집니다.', false); }
   // 받는 중이 끝나면 안내 문구도 마지막 갱신 시각으로 교체
-  else if (!quiet || wasBusy) say($('msg'), state.room.refreshedAt ? '마지막 갱신 ' + new Date(state.room.refreshedAt).toLocaleString('ko-KR') : '', false);
+  else if (!quiet || wasBusy) say($('msg'), refreshSummary(state.room), false);
   wasBusy = busyNow;
   // 방 몫을 다 써 못 받은 날이 남음. 받는 중 안내와 따로 둠
   const deferred = Boolean(state.room.deferred) && !busyNow;
-  $('notice').classList.toggle('hide', !deferred);
-  if (deferred) say($('notice'), '오늘 이 방의 넥슨 조회 몫을 다 써서 남은 과거 기록은 내일 이어서 받습니다.', false);
+  const notice = state.justCreated && canEdit
+    ? '방을 만들었습니다. 지금 주소창의 링크는 편집 링크입니다. 따로 저장해 두고, 친구에게는 「보기 링크 복사」로 받은 링크를 주세요.'
+    : deferred ? '오늘 이 방의 넥슨 조회 몫을 다 써서 남은 과거 기록은 내일 이어서 받습니다.' : '';
+  state.justCreated = false;
+  $('notice').classList.toggle('hide', !notice);
+  if (notice) say($('notice'), notice, false);
 }
 
 export async function act(fn) {

@@ -6,12 +6,12 @@
  * - POST /api/rooms                               { name }          -> 방 + editKey (이때 한 번만)
  * - GET  /api/rooms/:code                                           -> 방. 6시간 지난 방은 자동 갱신 시작
  * - POST /api/rooms/:code/members                 { nickname }      -> 방 (편집 키)
- * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김
+ * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김. id = 공개 id
  * - POST /api/rooms/:code/refresh                                   -> 방 (편집 키)
  */
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isValidMemberId, isValidNickname, isValidRoomCode, type MapleRoomStore, type Member, type Room } from '../store.ts';
+import { isValidMemberId, isValidNickname, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { equipmentView } from '../collect/equipment.ts';
 
@@ -22,9 +22,9 @@ export interface RoomsOptions {
   trustProxy?: boolean;
 }
 
-/** 화면에 내보내는 멤버 필드만. ocid 전체, 못 받은 날짜 목록은 서버 전용 */
+/** 화면에 내보내는 멤버 필드만. ocid 와 그 앞 12자, 못 받은 날짜 목록은 서버 전용. id 는 무작위 공개 id */
 const publicMember = (m: Member) => ({
-  id: m.id,
+  id: publicId(m),
   name: m.name,
   cls: m.cls,
   world: m.world,
@@ -48,6 +48,12 @@ function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
     /** 오늘 방 몫이 다해 못 받은 날짜가 남음. 다음 날 이어서 */
     deferred: store.isDeferred(room.code),
     quotaLeft: store.quotaLeft(room.code),
+    /** 오늘 넥슨 전체 예산에서 남은 호출 수 */
+    budgetLeft: store.budgetLeft,
+    /** 마지막 갱신 결과 (끝난 시각, 일시 오류로 못 받은 수) */
+    lastRun: room.lastRun ?? null,
+    /** 자동 갱신 간격 ms (몫에 맞춰 6~24시간) */
+    autoRefreshMs: store.autoRefreshAfter(room.code),
     members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map(publicMember),
   };
 }
@@ -119,7 +125,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     if (parts.length === 3 && parts[2] === 'refresh') {
       if (!store.hasKey) return send(res, 503, { error: 'no_key' });
       const result = store.refresh(code);
-      if (!result.ok) return send(res, result.error === 'quota' ? 429 : 409, { error: result.error, retryMs: result.retryMs ?? 0 });
+      if (!result.ok) return send(res, result.error === 'quota' ? 429 : result.error === 'budget' ? 503 : 409, { error: result.error, retryMs: result.retryMs ?? 0 });
       return send(res, 200, view(store.getRoom(code)!, store, true));
     }
     return send(res, 404, { error: 'not_found' });

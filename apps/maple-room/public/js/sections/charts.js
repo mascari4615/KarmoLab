@@ -40,7 +40,7 @@ export default {
       return sign && v > 0 ? '+' + s : s;
     };
     const ok = drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick, startNote: 'D+1 에 첫 선이 그려져요' });
-    const base = state.metric === 'daily' ? '전날 대비 레벨 증가 (1 = 한 레벨).' : state.metric === 'prog' ? '레벨 + 경험치%/100.' : '';
+    const base = state.metric === 'daily' ? '전날 대비 레벨 증가 (1 = 한 레벨, 빈 날이 있으면 그 사이 하루 평균).' : state.metric === 'prog' ? '레벨 + 경험치%/100.' : '';
     const extra = [single.length ? `기록 하루뿐이라 선이 없음: ${single.join(', ')}` : '', missing.length ? `이 기간 값 없음: ${missing.join(', ')}` : ''].filter(Boolean).join('. ');
     $('note').textContent = ok ? [base, extra].filter(Boolean).join(' ') : extra;
   },

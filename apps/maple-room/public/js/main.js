@@ -14,7 +14,7 @@ async function copy(text, label) {
 $('make').onclick = async () => {
   // 운영자 비밀은 서버가 요구할 때만 입력 칸을 보임
   const secret = $('createSecret').value;
-  try { const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {}); location.hash = r.code + '/' + r.editKey; }
+  try { const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {}); state.justCreated = true; location.hash = r.code + '/' + r.editKey; }
   catch (e) { if (e.message === 'create_secret') $('createSecret').classList.remove('hide'); say($('startMsg'), ERR[e.message] || '방을 못 만들었습니다.', true); }
 };
 $('add').onclick = () => { const n = $('nick').value.trim(); if (n) act(async () => { await api(`${API}/${code()}/members`, 'POST', { nickname: n }); $('nick').value = ''; }); };

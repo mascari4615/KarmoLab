@@ -1,6 +1,7 @@
 // SVG 꺾은선 그래프 공용. 데이터 준비는 부르는 구역 몫, 여기는 좌표와 그리기만
 // 범례 대신 선 끝에 이름 (넓으면 마지막 값까지). 겹치는 이름은 위아래로 밀어 냄
 import { esc, fmt } from './core.js';
+import { dayNo } from './dates.js';
 
 // 1, 2, 2.5, 5 x 10^n 단위의 보기 좋은 눈금
 function niceTicks(lo, hi, want) {
@@ -37,7 +38,9 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
   const ticks = niceTicks(lo, hi, 4);
   lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
   const pw = W - L - R;
-  const x = (d) => L + (dates.length === 1 ? 0 : (dates.indexOf(d) / (dates.length - 1)) * pw);
+  // 가로축 = 날짜. 빈 날이 있으면 그만큼 벌어짐
+  const d0 = dayNo(dates[0]), span = dayNo(dates[dates.length - 1]) - d0;
+  const x = (d) => L + (span === 0 ? 0 : ((dayNo(d) - d0) / span) * pw);
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   let out = '';
   // 가로 눈금: 점선, 숫자는 선 위 왼쪽 안쪽

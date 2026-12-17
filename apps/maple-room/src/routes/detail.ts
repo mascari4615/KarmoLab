@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Point } from '../collect/nexon.ts';
 import { DetailCollector, isNexonTab, NORMALIZE, type NexonTab } from '../collect/detail.ts';
-import { isValidMemberId, isValidRoomCode, type MapleRoomStore, type Member, type Room } from '../store.ts';
+import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 
 export const DETAIL_TABS = ['equip', 'stat', 'skill', 'union', 'history'] as const;
@@ -66,7 +66,7 @@ export function historyView(member: Member) {
   };
 }
 
-const memberHead = (m: Member) => ({ id: m.id, name: m.name, cls: m.cls, world: m.world, guild: m.guild, created: m.created });
+const memberHead = (m: Member) => ({ id: publicId(m), name: m.name, cls: m.cls, world: m.world, guild: m.guild, created: m.created });
 
 /** 모의 방 상세. 원본 하나를 멤버마다 이름, 전투력, 유니온만 바꿔 씀 */
 function demoTab(demoDetailPath: string, member: Member, tab: NexonTab): unknown {
@@ -113,7 +113,8 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
       return true;
     }
     // 보기 링크에는 숨긴 멤버가 안 보임. 상세도 같은 규칙
-    const member = room.members.find((m) => m.id === id && (canEdit || !m.hidden));
+    // 주소의 id = 공개 id (방 응답과 같음)
+    const member = room.members.find((m) => publicId(m) === id && (canEdit || !m.hidden));
     if (!member) {
       send(res, 404, { error: 'no_member' });
       return true;

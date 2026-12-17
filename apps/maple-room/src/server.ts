@@ -39,6 +39,10 @@ const server = http.createServer(
   }),
 );
 
+// 천천히 보내는 요청이 연결을 오래 붙잡지 않게 (기본 300초)
+server.requestTimeout = 10_000;
+server.headersTimeout = 10_000;
+
 // 오래된 방 정리 주기 1시간 (방 생성이 없는 날 대비)
 // 없어진 방의 투표도 같이 정리
 const sweep = () => {
