@@ -3,7 +3,7 @@
  * - 편집 키는 X-Edit-Key 머리글로. 주소창에는 # 뒤에만 있어 서버 기록과 Referer 에 안 남음
  * - 방 목록 API 없음 (검색 제외 정책)
  *
- * - POST /api/rooms                               { name }          -> 방 + editKey (이때 한 번만)
+ * - POST /api/rooms                               { name }          -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도)
  * - GET  /api/rooms/:code                                           -> 방. 6시간 지난 방은 자동 갱신 시작
  * - POST /api/rooms/:code/members                 { nickname }      -> 방 (편집 키)
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김. id = 공개 id
@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidNickname, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
-import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { clientIp, isJsonRequest, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { equipmentView } from '../collect/equipment.ts';
 import { registerImage } from './img.ts';
 
@@ -86,6 +86,8 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     // /api/rooms
     if (parts.length === 1) {
       if (method !== 'POST') return send(res, 405, { error: 'method' });
+      // 다른 사이트의 form POST (text/plain, 머리글 없는 단순 요청) 로 방을 만들지 못하게. JSON 은 프리플라이트를 거침
+      if (!isJsonRequest(req)) return send(res, 415, { error: 'content_type' }, { Connection: 'close' });
       const body = await readJson(req);
       if (options.createSecret && !sameSecret(options.createSecret, req.headers['x-create-secret'])) return send(res, 403, { error: 'create_secret' });
       const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))));

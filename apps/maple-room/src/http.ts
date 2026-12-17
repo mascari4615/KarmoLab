@@ -1,7 +1,8 @@
 /**
  * 라우트 공용 HTTP 도구. 응답 머리글, JSON 응답, 본문 읽기.
  * - 검색 제외 = 모든 응답에 X-Robots-Tag noindex
- * - 본문 크기 상한 4KB
+ * - 본문 크기 상한 4KB, 본문이 있으면 Content-Type application/json 만 (다른 사이트 form POST 는 프리플라이트 없이 못 옴)
+ * - HSTS 1년 (includeSubDomains 없음: 같은 도메인의 다른 하위 주소에 번지지 않게)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -12,6 +13,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
   'X-Robots-Tag': 'noindex, nofollow',
+  'Strict-Transport-Security': 'max-age=31536000',
 };
 
 /** 화면 모듈은 같은 출처 파일 (public/js) 만. 인라인 스크립트 없음, 인라인 style 속성은 씀 */
@@ -32,6 +34,10 @@ export function send(res: ServerResponse, status: number, body: unknown, extra: 
 
 export class BadBody extends Error {}
 
+/** Content-Type 이 application/json 인지 (charset 등 매개변수는 무시) */
+export const isJsonRequest = (req: IncomingMessage): boolean => (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() === 'application/json';
+
+/** 본문을 JSON 으로. 본문이 있는데 JSON Content-Type 이 아니면 BadBody('content_type') (415) */
 export async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   let size = 0;
   const chunks: Buffer[] = [];
@@ -41,6 +47,7 @@ export async function readJson(req: IncomingMessage): Promise<Record<string, unk
     chunks.push(chunk as Buffer);
   }
   if (size === 0) return {};
+  if (!isJsonRequest(req)) throw new BadBody('content_type');
   try {
     const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};

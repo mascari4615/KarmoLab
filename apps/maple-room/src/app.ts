@@ -115,7 +115,10 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
       return send(res, 404, { error: 'not_found' });
     } catch (error) {
       // 너무 큰 본문은 남은 바이트를 안 읽으므로 연결을 닫음 (keep-alive 다음 요청 꼬임 방지)
-      if (error instanceof BadBody) return send(res, error.message === 'too_large' ? 413 : 400, { error: 'bad_request' }, error.message === 'too_large' ? { Connection: 'close' } : {});
+      if (error instanceof BadBody) {
+        if (error.message === 'content_type') return send(res, 415, { error: 'content_type' });
+        return send(res, error.message === 'too_large' ? 413 : 400, { error: 'bad_request' }, error.message === 'too_large' ? { Connection: 'close' } : {});
+      }
       console.error('[maple-room] 요청 처리 실패:', error);
       if (!res.headersSent) send(res, 500, { error: 'server' });
       else res.end();

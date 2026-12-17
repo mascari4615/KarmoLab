@@ -175,6 +175,27 @@ describe('maple room', () => {
     assert.equal((await fetch(`${baseUrl}/../../etc/passwd`)).status, 404);
   });
 
+  it('방 생성은 JSON Content-Type 만 (다른 사이트 form POST 차단), 다른 쓰기도 JSON 아닌 본문은 415', async () => {
+    // 보안 리뷰 3 L2 / H1: text/plain + 남의 Origin 단순 요청으로 방이 만들어지던 것
+    const plain = await fetch(`${baseUrl}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'text/plain', Origin: 'https://evil.example', 'CF-Connecting-IP': nextIp() }, body: '{"name":"csrf"}' });
+    assert.equal(plain.status, 415);
+    const form = await fetch(`${baseUrl}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': nextIp() }, body: 'name=x' });
+    assert.equal(form.status, 415);
+    const empty = await fetch(`${baseUrl}/api/rooms`, { method: 'POST', headers: { 'CF-Connecting-IP': nextIp() } });
+    assert.equal(empty.status, 415);
+    assert.equal((await createReq({ name: 'ok' }, { 'Content-Type': 'application/json; charset=utf-8' })).status, 200);
+    const room = await makeRoom();
+    const wrong = await fetch(`${baseUrl}/api/rooms/${room.code}/members`, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Edit-Key': room.editKey }, body: '{"nickname":"티메토"}' });
+    assert.equal(wrong.status, 415);
+  });
+
+  it('응답에 HSTS (1년, 하위 도메인 없음)', async () => {
+    for (const p of ['/', '/healthz', '/api/rooms/zzzzzzzzzz']) {
+      const res = await fetch(baseUrl + p);
+      assert.equal(res.headers.get('strict-transport-security'), 'max-age=31536000', p);
+    }
+  });
+
   it('키가 없으면 503', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-nokey-'));
     const keyless = new MapleRoomStore(new NexonMapleClient('', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
