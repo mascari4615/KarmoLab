@@ -107,6 +107,14 @@ npm run typecheck
 - 받기: 리다이렉트 안 따라감, 200 만, png, gif, jpeg, webp 만 (svg 거절), 512KB 상한 (길이 머리글과 실제 몸통), 5초 시간 제한. 실패는 502
 - 디스크 캐시 `MAPLE_ROOM_DATA/img-cache/`, 7일, 합계 64MB와 2000개를 넘으면 오래된 것부터. 재시작 뒤 등록부가 비어도 디스크에 있는 그림은 서빙
 - 캐릭터 그림: 갱신 때 basic 의 `character_image` 를 멤버 선택 필드 `image` 에 저장, 방 응답에는 `/img/char/<해시>` 만
+- 동작과 표정 (WP8e): `/img/char/<해시>?a=A02&e=E09`. 코드는 허용 목록만 (동작 A02, A04, A05, A07, 표정 E03, E09, E12, E13, E20, `public/js/face.js` 와 같음). 서버가 등록된 URL 에 `action`, `emotion` 을 붙인 URL 의 해시로 따로 캐시. 목록 밖 코드와 item 종류는 404
+
+## 공유 주소 (`routes/share.ts`, WP8e)
+
+- `GET /s/<코드>`: 단톡방 미리보기 전용 HTML. `og:title` = 방 이름, `og:description` = 오늘의 한 줄 (닉네임 포함) + 이어달리기, 그다음 `meta refresh` 로 `/#코드`. 방 주소는 # 뒤라 서버가 방을 몰라서 따로 둠
+- 보기 링크와 같은 권한: 경로 조각은 코드 하나 (편집 키 자리 없음), 쓰기 405, 없는 코드와 형식 밖 코드 404, 숨긴 멤버 제외, noindex (머리글과 meta), 문구는 제어 문자 제거 뒤 속성 이스케이프
+- `GET /s/<코드>/og.png`: 1200x630 PNG 를 `node:zlib` 로 직접 만듦 (`src/og-png.ts`, 의존성 0). 글꼴 래스터가 없어 글자 없이 멤버 색 원과 시즌 증가 막대만. 절대 주소의 출처는 `MAPLE_ROOM_ORIGIN` (https 만), 없으면 `https://maple.mascari4615.com`
+- `GET /api/rooms/<코드>/clubs`, `/api/demo/clubs`: 성향 클럽 (`derive/clubs.ts`)
 - 방 없이 닉네임으로 여는 비교 링크 (`?q=a,b,c`) 는 만들지 않음: 처음 보는 닉네임마다 과거 채우기로 약 90회가 들고 링크만 알면 누구나 예산을 쓸 수 있음. 방 보기 링크와 상세 딥링크가 그 역할
 
 ## 넥슨 호출 계산 (리뷰 1 반영)
@@ -242,6 +250,7 @@ npm run typecheck
 | WP7 심볼, 헥사 소식, 피드, 투표, 공동 목표, 결산 | `src/collect/symbol.ts`, `collect/hexa.ts`, `src/derive/feed.ts`, `derive/recap.ts` (+ 시험), `src/routes/votes.ts`, `public/js/sections/feed.js`, `sections/vote.js`, `sections/goal.js`, `sections/recap.js` | `sections/index.js`, `app.ts` |
 | WP8b 개인 기록 (터줏대감, 휴식권, 단짝, 핸디캡, 등반, 잔디, 고스트, 시즌 첫날) | `src/derive/streaks.ts`, `derive/handicap.ts`, `derive/then-now.ts` (+ 시험), `src/routes/records.ts` (`/records`), `public/js/records.js`, `public/js/sections/climb.js`, `grass.js`, `ghost.js`, `then-now.js`, `css/sections/records.css`. 네 구역은 탭 "기록" 하나 (climb 만 data-tab, 나머지 data-notab) | `sections/index.js`, `app.ts`, `index.html` link |
 | WP8d 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) | `src/social.ts`, `src/derive/social.ts`, `src/routes/social.ts` (+ 시험), `fixtures/demo-social.json`, `public/js/social.js`, `public/js/sections/pairs.js`, `cheer.js`, `mygoal.js`, `bets.js`, `rarity.js`, `css/sections/social.css` | `sections/index.js`, `app.ts`, `server.ts` (저장소와 정리), `index.html` link |
+| WP8e 공유, 표정, 트랙, 클럽 | `src/derive/clubs.ts`, `src/og-png.ts`, `src/routes/share.ts` (+ 시험), `public/js/face.js` (+ `src/screen-face.test.ts`), `public/js/sections/track.js` (트랙과 다시보기 한 구역), `clubs.js` (결산 탭에 묶임), `sharecard.js`, `css/sections/share.css` | `sections/index.js`, `app.ts`, `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
