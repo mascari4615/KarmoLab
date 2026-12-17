@@ -26,6 +26,8 @@ export const MAX_MEMBERS_PER_ROOM = 12;
 export const MAX_STORED_MEMBERS_PER_ROOM = 24;
 /** 처음 넣을 때 거슬러 올라가는 최대 일수. 하루 3회 호출, 30일이면 약 90회 */
 export const BACKFILL_DAYS = 30;
+/** 과거 날짜 하나를 일시 오류 (5xx, 네트워크, 429 소진) 로 다시 부르는 최대 횟수. 넘으면 그 날은 빈 날로 둠 */
+export const DATE_RETRY_LIMIT = 5;
 /** 수동 갱신 간격 */
 export const REFRESH_COOLDOWN_MS = 60_000;
 /** 방을 열 때 자동 갱신하는 최소 간격. 실제 간격은 방 몫에 맞춰 늘어남 (derive/refresh-plan.ts) */
@@ -71,6 +73,8 @@ export interface Member extends CharacterMeta {
   hidden?: boolean;
   /** 아직 못 받은 날짜 (몫 초과로 미룸). 다음 갱신이 이어서 받음 */
   pending?: string[];
+  /** 날짜별 일시 오류 횟수. DATE_RETRY_LIMIT 에 닿으면 그 날은 포기 (영구 장애로 몫을 계속 태우지 않게) */
+  retries?: Record<string, number>;
   /** identity = 옛 저장본의 닉네임이 다른 캐릭터를 가리킴. 갱신 건너뜀 */
   warning?: 'identity';
   /** 장비 스냅샷과 소식 (collect/equipment.ts). 옛 저장본에는 없음 */
@@ -515,6 +519,7 @@ export class MapleRoomStore {
           const got = await this.client.point(member.ocid!, date, meter);
           if (got) MapleRoomStore.upsert(member, got.point);
           pending.splice(pending.indexOf(date), 1);
+          if (member.retries) delete member.retries[date];
           streak = 0;
         } catch (error) {
           if (isOutOfCalls(error)) return { outOfCalls: true, failed };
@@ -522,6 +527,14 @@ export class MapleRoomStore {
             failed += 1;
             streak += 1;
             failedNow.add(`${publicId(member)}|${date}`);
+            // 일시 오류는 목록에 남겨 다음 갱신에 다시. 횟수 상한에 닿으면 포기
+            const retries = (member.retries ??= {});
+            retries[date] = (retries[date] ?? 0) + 1;
+            if (retries[date] >= DATE_RETRY_LIMIT) {
+              pending.splice(pending.indexOf(date), 1);
+              delete retries[date];
+              console.error(`[maple-room] 과거 날짜 ${date} 일시 오류 ${DATE_RETRY_LIMIT}회, 빈 날로 둠`);
+            }
             if (streak >= 3) return { outOfCalls: false, failed };
           } else {
             console.error('[maple-room] 과거 채우기 실패:', error);
@@ -529,6 +542,7 @@ export class MapleRoomStore {
           }
         } finally {
           if (!pending.length) delete member.pending;
+          if (member.retries && !Object.keys(member.retries).length) delete member.retries;
           member.series.sort((a, b) => a.d.localeCompare(b.d));
         }
       }

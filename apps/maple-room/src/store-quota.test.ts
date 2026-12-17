@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NexonMapleClient, confirmedUntil, kstDate, type Fetcher } from './collect/nexon.ts';
-import { MapleRoomStore, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
+import { MapleRoomStore, DATE_RETRY_LIMIT, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
 
 const DAY = 86400e3;
 /** KST 12:00 */
@@ -186,6 +186,40 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.equal(store.refresh(code).ok, true);
     await store.idle(code);
     assert.ok(dates.includes('2026-12-18'), '2시 뒤 어제 받음');
+  });
+
+  it('과거 날짜 5xx 는 받은 날로 치지 않고 다음 갱신에 다시, 횟수 상한에서 포기', async () => {
+    const failDates = new Set(['2026-12-15']);
+    const { store, code, advance, dates } = setup({ roomDailyCalls: 1000, failDates });
+    assert.equal((await store.addMember(code, 'aaaa')).ok, true);
+    await store.idle(code);
+    const member = () => members(store, code)[0];
+    assert.ok(member().pending?.includes('2026-12-15'), '실패한 날은 목록에 남음');
+    assert.equal(member().retries?.['2026-12-15'], 1);
+    assert.ok(!member().series.some((p) => p.d === '2026-12-15'));
+    for (let i = 2; i <= DATE_RETRY_LIMIT; i += 1) {
+      advance(DAY);
+      assert.equal(store.refresh(code).ok, true);
+      await store.idle(code);
+    }
+    // 다섯 번 부르고 포기
+    assert.equal(dates.filter((d) => d === '2026-12-15').length, DATE_RETRY_LIMIT);
+    assert.ok(!member().pending?.includes('2026-12-15'));
+    assert.equal(member().retries, undefined);
+  });
+
+  it('일시 오류 뒤 넥슨이 돌아오면 그 날을 받는다', async () => {
+    const failDates = new Set(['2026-12-15']);
+    const { store, code, advance } = setup({ roomDailyCalls: 1000, failDates });
+    assert.equal((await store.addMember(code, 'aaaa')).ok, true);
+    await store.idle(code);
+    failDates.clear();
+    advance(DAY);
+    assert.equal(store.refresh(code).ok, true);
+    await store.idle(code);
+    const m = members(store, code)[0];
+    assert.ok(m.series.some((p) => p.d === '2026-12-15' && !p.live));
+    assert.equal(m.retries, undefined);
   });
 
   it('방 몫은 12명 오늘 기록 (실시간 2 + union 1) 을 담는다', () => {
