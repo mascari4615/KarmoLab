@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DailyHmac } from './daily-hmac.ts';
-import { DEFAULT_DAILY_CALLS, TransientError, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
+import { DEFAULT_DAILY_CALLS, TransientError, confirmedUntil, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
@@ -394,13 +394,14 @@ export class MapleRoomStore {
     };
   }
 
-  /** 거슬러 채울 날짜. 어제부터 과거로 (최근 날짜를 먼저 받음) */
+  /** 거슬러 채울 날짜. 확정값이 나온 마지막 날 (KST 2시 전이면 그제) 부터 과거로 (최근 날짜를 먼저 받음) */
   private backfillDates(created: string, have: Set<string>): string[] {
     const from = Math.max(Date.parse(created || '1970-01-01'), this.now() - BACKFILL_DAYS * DAY_MS);
+    const until = confirmedUntil(this.now());
     const dates: string[] = [];
     for (let ms = this.now() - DAY_MS; ms >= from - DAY_MS / 2; ms -= DAY_MS) {
       const date = kstDate(ms);
-      if (date < created || have.has(date)) continue;
+      if (date < created || date > until || have.has(date)) continue;
       dates.push(date);
     }
     return dates;
@@ -494,7 +495,9 @@ export class MapleRoomStore {
     const skip = new Set<Member>();
     // 이번 회차에 일시 오류가 난 날짜. 같은 회차에서는 다시 안 부름 (다음 갱신에)
     const failedNow = new Set<string>();
-    const nextDate = (m: Member): string | undefined => m.pending?.find((d) => !failedNow.has(`${publicId(m)}|${d}`));
+    // 확정값이 아직 안 나온 날 (KST 2시 전의 어제) 은 목록에 두고 건너뜀
+    const until = confirmedUntil(this.now());
+    const nextDate = (m: Member): string | undefined => m.pending?.find((d) => d <= until && !failedNow.has(`${publicId(m)}|${d}`));
     let failed = 0;
     let streak = 0;
     for (;;) {
@@ -610,7 +613,9 @@ export class MapleRoomStore {
         const floor = this.now() - BACKFILL_DAYS * DAY_MS;
         const start = last ? Date.parse(last) + DAY_MS : floor;
         const fresh: string[] = [];
-        for (let ms = Math.max(start, floor); kstDate(ms) < today; ms += DAY_MS) {
+        // 어제 확정값은 KST 2시 이후에만 (그 전에는 그제까지)
+        const until = confirmedUntil(this.now());
+        for (let ms = Math.max(start, floor); kstDate(ms) <= until; ms += DAY_MS) {
           const date = kstDate(ms);
           if (date >= member.created) fresh.push(date);
         }

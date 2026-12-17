@@ -7,14 +7,14 @@
  */
 import fs from 'node:fs';
 import type { CallMeter, NexonMapleClient } from './nexon.ts';
-import { kstDate } from './nexon.ts';
+import { CONFIRM_READY_HOUR_KST, kstDate } from './nexon.ts';
 import { parseEquipment } from '../derive/items.ts';
 import { addSnapshot, emptyLog, expandSnap, type EquipmentLog, type StoredSnap } from '../derive/equipment-news.ts';
 
 /** 장비 호출을 멈추는 남은 하루 호출 수 */
 export const EQUIP_RESERVE_CALLS = 150;
-/** 어제 확정값을 부르기 시작하는 한국 시각 */
-export const EQUIP_READY_HOUR_KST = 2;
+/** 어제 확정값을 부르기 시작하는 한국 시각. 성장 기록과 같은 값 (collect/nexon.ts) */
+export const EQUIP_READY_HOUR_KST = CONFIRM_READY_HOUR_KST;
 
 export interface EquipmentSource {
   /** date 의 장비 응답. 그날 데이터가 없으면 null */

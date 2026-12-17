@@ -78,6 +78,15 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** 한국 시간 기준 YYYY-MM-DD */
 export const kstDate = (ms: number): string => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 
+/** 넥슨이 어제 확정값을 내놓는 한국 시각. 그 전에는 어제 날짜를 부르지 않음 (성장 기록, 장비 공용) */
+export const CONFIRM_READY_HOUR_KST = 2;
+
+/** 날짜별 확정값을 부를 수 있는 마지막 날. KST 2시 이후면 어제, 그 전이면 그제 */
+export const confirmedUntil = (ms: number): string => {
+  const hourKst = new Date(ms + 9 * 3600e3).getUTCHours();
+  return kstDate(ms - (hourKst < CONFIRM_READY_HOUR_KST ? 2 : 1) * 86400e3);
+};
+
 const finiteOrNull = (raw: unknown): number | null => {
   if (raw == null || raw === '') return null;
   const n = Number(raw);

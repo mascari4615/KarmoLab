@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
+import { NexonMapleClient, confirmedUntil, kstDate, type Fetcher } from './collect/nexon.ts';
 import { MapleRoomStore, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
 
 const DAY = 86400e3;
@@ -17,9 +17,11 @@ const NAMES = ['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg', 'hhhh', '
 
 function setup(opts: { failDates?: Set<string>; roomDailyCalls?: number } = {}) {
   let calls = 0;
+  const dates: string[] = [];
   const fetcher: Fetcher = async (url) => {
     calls += 1;
     const u = new URL(url);
+    if (u.searchParams.get('date')) dates.push(u.searchParams.get('date')!);
     const p = u.pathname;
     const name = u.searchParams.get('character_name');
     const ocid = u.searchParams.get('ocid') ?? '';
@@ -43,6 +45,8 @@ function setup(opts: { failDates?: Set<string>; roomDailyCalls?: number } = {}) 
     store,
     code: made.room.code,
     calls: () => calls,
+    /** 날짜를 붙여 부른 넥슨 호출의 date 목록 */
+    dates,
     advance: (ms: number) => (t += ms),
     now: () => t,
   };
@@ -163,6 +167,25 @@ describe('방 몫 분배 (리뷰 2)', () => {
     const again = await store.addMember(code, 'AAAA');
     assert.deepEqual(again, { ok: false, error: 'duplicate' });
     assert.equal(calls(), before);
+  });
+
+  it('확정값을 부를 수 있는 마지막 날: KST 2시 전이면 그제, 이후면 어제', () => {
+    assert.equal(confirmedUntil(Date.parse('2026-12-18T16:59:00Z')), '2026-12-17'); // KST 12-19 01:59
+    assert.equal(confirmedUntil(Date.parse('2026-12-18T17:00:00Z')), '2026-12-18'); // KST 12-19 02:00
+  });
+
+  it('KST 2시 전에는 어제 날짜를 부르지 않고, 2시 뒤 갱신이 받는다', async () => {
+    // 몫이 넉넉한 방 (몫 탓에 미뤄지는 경우와 구분)
+    const { store, code, advance, dates } = setup({ roomDailyCalls: 1000 });
+    advance(13 * 3600e3); // KST 12-19 01:00
+    assert.equal((await store.addMember(code, 'aaaa')).ok, true);
+    await store.idle(code);
+    assert.ok(!dates.includes('2026-12-18'), '2시 전 어제 호출');
+    assert.ok(dates.includes('2026-12-17'));
+    advance(2 * 3600e3); // KST 03:00
+    assert.equal(store.refresh(code).ok, true);
+    await store.idle(code);
+    assert.ok(dates.includes('2026-12-18'), '2시 뒤 어제 받음');
   });
 
   it('방 몫은 12명 오늘 기록 (실시간 2 + union 1) 을 담는다', () => {
