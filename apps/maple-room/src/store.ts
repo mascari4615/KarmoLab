@@ -16,7 +16,7 @@ import { DailyHmac } from './daily-hmac.ts';
 import { DEFAULT_DAILY_CALLS, TransientError, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
-import { autoRefreshInterval } from './derive/refresh-plan.ts';
+import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
@@ -78,6 +78,8 @@ export interface Room {
   calls?: { day: string; count: number };
   /** 마지막 갱신 결과. 끝난 시각과 일시 오류로 못 받은 수 */
   lastRun?: { at: number; failed: number };
+  /** 과거 채우기 차례. 마지막으로 하루를 받은 멤버의 공개 id, 다음은 그 뒤 멤버부터 */
+  backfillCursor?: string;
   /** 편집 키 sha256 hex */
   editKeyHash: string;
   members: Member[];
@@ -250,12 +252,16 @@ export class MapleRoomStore {
     return Boolean(this.getRoom(code)?.members.some((m) => !m.hidden && m.pending?.length));
   }
 
-  private meter(room: Room): CallMeter {
+  /**
+   * 방 몫 계량기. strict 면 몫을 넘을 때 quota 로 던짐.
+   * soft (멤버 추가의 오늘 기록) 는 세기만 하고 안 막음. 추가는 몫이 없어도 성공, 전역 예산은 그대로 막음
+   */
+  private meter(room: Room, strict = true): CallMeter {
     return {
       spend: () => {
         const today = kstDate(this.now());
         if (room.calls?.day !== today) room.calls = { day: today, count: 0 };
-        if (room.calls.count >= this.roomDailyCalls) throw new Error('quota');
+        if (strict && room.calls.count >= this.roomDailyCalls) throw new Error('quota');
         room.calls.count += 1;
       },
     };
@@ -360,7 +366,11 @@ export class MapleRoomStore {
     return dates;
   }
 
-  /** 닉네임을 방에 넣음. 숨긴 멤버면 다시 보이게. 실시간 한 점은 바로, 과거 채우기는 뒤에서 */
+  /**
+   * 닉네임을 방에 넣음. 숨긴 멤버면 다시 보이게.
+   * - 즉시 받는 것은 오늘 기록뿐 (ocid 1 + 실시간 3). 방 몫이 다해도 추가는 성공 (몫은 세기만, 전역 예산은 막음)
+   * - 과거 채우기는 뒤에서 방에 남은 몫으로, 멤버 사이를 돌아가며 하루씩. 모자라면 다음 날 이어서
+   */
   async addMember(code: string, nickname: string): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
@@ -369,7 +379,7 @@ export class MapleRoomStore {
     const guard = this.lock(code);
     let handedOff = false;
     try {
-      const meter = this.meter(room);
+      const meter = this.meter(room, false);
       const ocid = await this.client.ocid(nickname.trim(), meter);
       if (!ocid) return { ok: false, error: 'not_found' };
       const id = ocid.slice(0, 12);
@@ -393,7 +403,7 @@ export class MapleRoomStore {
       room.lastAddedAt = this.now();
       room.members.push(member);
       this.save();
-      guard.hold(this.fillPending(room, member).then(({ failed }) => {
+      guard.hold(this.backfillRound(room).then(({ failed }) => {
         room.lastRun = { at: this.now(), failed };
         this.save();
       }));
@@ -423,45 +433,60 @@ export class MapleRoomStore {
     else member.series.push(point);
   }
 
+  /** 과거 채우기 차례대로 줄 세움. 커서 (지난번 마지막 멤버) 다음부터 한 바퀴 */
+  private static rotate(members: Member[], cursor: string | undefined): Member[] {
+    const at = cursor ? members.findIndex((m) => publicId(m) === cursor) : -1;
+    return at < 0 ? members : [...members.slice(at + 1), ...members.slice(0, at + 1)];
+  }
+
   /**
-   * pending 날짜를 차례로 받음.
+   * 방에 남은 몫으로 멤버들의 못 받은 날짜를 돌아가며 하루씩 받음 (라운드 로빈).
+   * - 하루 = 확정값 3회. 방 몫이나 전역 예산이 3회 아래면 멈춤 (반쯤 받다 버리는 호출 없음). 남은 날은 다음에
    * - 데이터 없음 (생성 전 등) 은 받은 것으로 치고 목록에서 뺌
-   * - 일시 오류는 그 날짜를 목록에 남기고 다음 날짜로. 세 번 연달아면 이 멤버는 멈춤 (넥슨 장애)
-   * - 몫이나 예산이 다하면 남은 날짜를 두고 outOfCalls
-   * - 그 밖의 오류는 남은 날짜를 두고 멈춤
+   * - 일시 오류는 그 날짜를 그 멤버 목록 끝으로 보내고 다음 멤버로. 세 번 연달아면 멈춤 (넥슨 장애)
+   * - 그 밖의 오류는 그 멤버를 이번 회차에서 뺌
    */
-  private async fillPending(room: Room, member: Member): Promise<{ outOfCalls: boolean; failed: number }> {
-    const dates = member.pending ?? [];
+  private async backfillRound(room: Room): Promise<{ outOfCalls: boolean; failed: number }> {
     const meter = this.meter(room);
-    const left: string[] = [];
+    const skip = new Set<Member>();
+    // 이번 회차에 일시 오류가 난 날짜. 같은 회차에서는 다시 안 부름 (다음 갱신에)
+    const failedNow = new Set<string>();
+    const nextDate = (m: Member): string | undefined => m.pending?.find((d) => !failedNow.has(`${publicId(m)}|${d}`));
     let failed = 0;
     let streak = 0;
-    let outOfCalls = false;
-    for (let i = 0; i < dates.length; i += 1) {
-      const date = dates[i];
-      try {
-        const got = await this.client.point(member.ocid!, date, meter);
-        if (got) MapleRoomStore.upsert(member, got.point);
-        streak = 0;
-      } catch (error) {
-        left.push(date);
-        if (error instanceof TransientError) {
-          failed += 1;
-          streak += 1;
-          if (streak < 3) continue;
-        } else if (isOutOfCalls(error)) {
-          outOfCalls = true;
-        } else {
-          console.error('[maple-room] 과거 채우기 실패:', error);
+    for (;;) {
+      const queue = MapleRoomStore.rotate(
+        room.members.filter((m) => !m.hidden && m.ocid && !skip.has(m) && nextDate(m)),
+        room.backfillCursor,
+      );
+      if (!queue.length) return { outOfCalls: false, failed };
+      for (const member of queue) {
+        if (this.quotaLeft(room.code) < CONFIRM_CALLS || this.client.callsLeft < CONFIRM_CALLS) return { outOfCalls: true, failed };
+        const pending = member.pending!;
+        const date = nextDate(member)!;
+        room.backfillCursor = publicId(member);
+        try {
+          const got = await this.client.point(member.ocid!, date, meter);
+          if (got) MapleRoomStore.upsert(member, got.point);
+          pending.splice(pending.indexOf(date), 1);
+          streak = 0;
+        } catch (error) {
+          if (isOutOfCalls(error)) return { outOfCalls: true, failed };
+          if (error instanceof TransientError) {
+            failed += 1;
+            streak += 1;
+            failedNow.add(`${publicId(member)}|${date}`);
+            if (streak >= 3) return { outOfCalls: false, failed };
+          } else {
+            console.error('[maple-room] 과거 채우기 실패:', error);
+            skip.add(member);
+          }
+        } finally {
+          if (!pending.length) delete member.pending;
+          member.series.sort((a, b) => a.d.localeCompare(b.d));
         }
-        left.push(...dates.slice(i + 1));
-        break;
       }
     }
-    if (left.length) member.pending = left;
-    else delete member.pending;
-    member.series.sort((a, b) => a.d.localeCompare(b.d));
-    return { outOfCalls, failed };
   }
 
   /** 갱신 간격 안이면 남은 ms, 아니면 0 */
@@ -543,9 +568,6 @@ export class MapleRoomStore {
         // 최근 날짜 먼저, 이전에 못 받은 날은 뒤에
         const pending = [...new Set([...fresh.reverse(), ...(member.pending ?? [])])];
         if (pending.length) member.pending = pending;
-        const filled = await this.fillPending(room, member);
-        failed += filled.failed;
-        if (filled.outOfCalls) break;
         // 실시간 union 은 하루 한 번. 같은 날 다음 갱신은 그날 받은 값을 이어 씀
         const withUnion = member.unionDay !== today;
         const live = await this.client.point(ocid, undefined, meter, withUnion);
@@ -566,6 +588,8 @@ export class MapleRoomStore {
         if (!(error instanceof TransientError)) console.error('[maple-room] 갱신 실패:', error);
       }
     }
+    // 확정값과 과거 채우기는 오늘 기록 뒤 남은 몫으로, 멤버 사이를 돌아가며
+    failed += (await this.backfillRound(room)).failed;
     // 장비는 성장 기록 뒤 남은 몫으로 멤버마다 하루 1회 (collect/equipment.ts). 몫이 다하면 그날은 멈춤
     const equipSource = nexonEquipmentSource(this.client, meter, () => this.quotaLeft(room.code));
     for (const member of room.members) {

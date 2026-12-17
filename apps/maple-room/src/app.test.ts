@@ -547,13 +547,13 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
   });
 
   it('방마다 하루 넥슨 몫, 넘으면 남은 날은 다음 날 이어서 받는다', async () => {
-    store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { roomDailyCalls: 7, createsPerDay: 1000 });
+    store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { roomDailyCalls: 10, createsPerDay: 1000 });
     await new Promise<void>((r) => server.close(() => r()));
     ({ server, base: baseUrl } = await listen(createHandler(store, publicDir, demoPath, { trustProxy: true, accessLog: null })));
     const room = await addTimeto();
     const member = () => store.getRoom(room.code)!.members[0];
-    // ocid 1 + 실시간 3 + 12-17 하루 3 = 7. 12-16, 12-15 는 미룸
-    assert.deepEqual(member().pending, ['2026-12-16', '2026-12-15']);
+    // 추가 (ocid 1 + 실시간 3) 뒤 과거는 남은 몫으로 하루 3씩: 12-17, 12-16 = 10. 12-15 는 미룸
+    assert.deepEqual(member().pending, ['2026-12-15']);
     const view = (await (await fetch(`${baseUrl}/api/rooms/${room.code}`)).json()) as { deferred: boolean; quotaLeft: number };
     assert.equal(view.deferred, true);
     assert.equal(view.quotaLeft, 0);

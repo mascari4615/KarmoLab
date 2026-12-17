@@ -1,0 +1,113 @@
+/**
+ * 방 몫 분배 시험 (리뷰 2 재현 스크립트 repro-quota, repro-starve 를 옮김).
+ * - 가짜 넥슨, 넥슨 호출 없음. store.ts 를 직접 돌림
+ */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
+import { MapleRoomStore, ROOM_DAILY_CALLS, type Member } from './store.ts';
+
+const DAY = 86400e3;
+/** KST 12:00 */
+const START = Date.parse('2026-12-18T03:00:00Z');
+const NAMES = ['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff', 'gggg', 'hhhh', 'iiii', 'jjjj', 'kkkk', 'llll'];
+
+function setup(opts: { failDates?: Set<string> } = {}) {
+  let calls = 0;
+  const fetcher: Fetcher = async (url) => {
+    calls += 1;
+    const u = new URL(url);
+    const p = u.pathname;
+    const name = u.searchParams.get('character_name');
+    const ocid = u.searchParams.get('ocid') ?? '';
+    const ok = (body: unknown) => ({ status: 200, json: async () => body });
+    if (opts.failDates?.has(u.searchParams.get('date') ?? '')) return { status: 500, json: async () => ({}) };
+    if (p.endsWith('/id')) return ok({ ocid: `${name}xxxxxxxx`.slice(0, 12) + 'rest' });
+    if (p.endsWith('/character/basic')) return ok({ character_level: 250, character_exp_rate: '10.5', character_name: ocid.slice(0, 4), character_class: 'x', world_name: 'w', character_guild_name: '', character_date_create: '2020-01-01T00:00+09:00' });
+    if (p.endsWith('/character/stat')) return ok({ final_stat: [] });
+    if (p.endsWith('/user/union')) return ok({ union_level: 8000 });
+    return ok({ item_equipment: [] });
+  };
+  let t = START;
+  const client = new NexonMapleClient('k', fetcher, 0, 900, '');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-quota-'));
+  const store = new MapleRoomStore(client, path.join(dir, 's.json'), () => t);
+  const made = store.createRoom('x', '1.1.1.1');
+  if (typeof made === 'string') throw new Error(made);
+  return {
+    store,
+    code: made.room.code,
+    calls: () => calls,
+    advance: (ms: number) => (t += ms),
+    now: () => t,
+  };
+}
+
+const members = (store: MapleRoomStore, code: string): Member[] => store.getRoom(code)!.members;
+/** 날짜별 확정값으로 받은 점 수 (실시간 점 제외) */
+const confirmed = (m: Member): number => m.series.filter((p) => !p.live).length;
+
+describe('방 몫 분배 (리뷰 2)', () => {
+  it('같은 날 멤버 8명을 차례로 넣어도 전부 성공 (과거 채우기가 몫을 먹어도 추가는 막히지 않음)', async () => {
+    const { store, code } = setup();
+    for (const n of NAMES.slice(0, 8)) {
+      await store.idle(code);
+      const res = await store.addMember(code, n);
+      assert.equal(res.ok, true, `${n} ${res.ok ? '' : res.error}`);
+    }
+    await store.idle(code);
+    assert.equal(members(store, code).length, 8);
+    // 모두 오늘 기록은 있음
+    assert.ok(members(store, code).every((m) => m.series.length >= 1));
+  });
+
+  it('과거 채우기는 멤버 사이를 돌아가며: 다음 날 몫은 아직 못 받은 멤버들에 고르게', async () => {
+    const { store, code, advance } = setup();
+    for (const n of NAMES.slice(0, 4)) {
+      await store.idle(code);
+      assert.equal((await store.addMember(code, n)).ok, true);
+    }
+    await store.idle(code);
+    // 첫 멤버는 혼자일 때 그날 몫을 받음. 나머지 셋은 다음 날부터 돌아가며
+    const before = members(store, code).map(confirmed);
+    for (let day = 1; day <= 3; day += 1) {
+      advance(DAY);
+      assert.equal(store.refresh(code).ok, true);
+      await store.idle(code);
+    }
+    const gained = members(store, code).map((m, i) => confirmed(m) - before[i]).slice(1);
+    assert.ok(Math.min(...gained) > 0, `gained ${gained.join(',')}`);
+    assert.ok(Math.max(...gained) - Math.min(...gained) <= 1, `gained ${gained.join(',')}`);
+  });
+
+  it('12명 방을 매일 갱신하면 모든 멤버가 매일 오늘 기록을 받고, 뒤 멤버도 과거가 채워진다', async () => {
+    const { store, code, advance, now } = setup();
+    for (const n of NAMES) {
+      await store.idle(code);
+      assert.equal((await store.addMember(code, n)).ok, true);
+    }
+    await store.idle(code);
+    const startPending = members(store, code).map((m) => m.pending?.length ?? 0);
+    for (let day = 1; day <= 4; day += 1) {
+      advance(DAY);
+      const res = store.refresh(code);
+      assert.equal(res.ok, true, `day ${day} ${res.ok ? '' : res.error}`);
+      await store.idle(code);
+      const today = kstDate(now());
+      for (const m of members(store, code)) assert.ok(m.series.some((p) => p.d === today), `day ${day} ${m.name} 오늘 기록 없음`);
+    }
+    const endPending = members(store, code).map((m) => m.pending?.length ?? 0);
+    // 맨 뒤 멤버까지 모두 과거 채우기가 진행됨 (굶는 멤버 없음). 나흘 동안 새로 생긴 어제 4일보다 덜 남음
+    members(store, code).forEach((m, i) => assert.ok(endPending[i] < startPending[i] + 4, `${m.name} 시작 ${startPending[i]} 끝 ${endPending[i]}`));
+    // 첫 멤버 (추가 날 혼자 몫을 받음) 빼고 확정값 수 차이 1 이내
+    const got = members(store, code).map(confirmed).slice(1);
+    assert.ok(Math.max(...got) - Math.min(...got) <= 1, `confirmed ${got.join(',')}`);
+  });
+
+  it('방 몫은 12명 오늘 기록 (실시간 2 + union 1) 을 담는다', () => {
+    assert.ok(ROOM_DAILY_CALLS >= 12 * 3, `ROOM_DAILY_CALLS ${ROOM_DAILY_CALLS}`);
+  });
+});
