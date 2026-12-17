@@ -5,6 +5,7 @@ export const SECTIONS = [
   'rank',
   'detail',
   'race',
+  'track',
   'badges',
   'score',
   'boss',
@@ -30,5 +31,7 @@ export const SECTIONS = [
   'then-now',
   'equipment',
   'recap',
+  'clubs',
+  'sharecard',
   'manage',
 ];
