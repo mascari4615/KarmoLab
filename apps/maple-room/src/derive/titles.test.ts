@@ -1,0 +1,180 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildRoom, totalExp } from './exp.ts';
+import {
+  growthStreak, idleStreak, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, rankSeries, segmentRecords, todayTitles,
+} from './titles.ts';
+import { bumpHexa, bumpSymbols, demoInput, demoRoom, fixture, member, mk, seasonOpts } from './test-helpers.ts';
+
+const holders = (r: ReturnType<typeof todayTitles>, key: string) => r.awards.filter((a) => a.key === key).map((a) => a.name);
+
+test('모의 방 오늘 (12/17) 칭호', () => {
+  const r = todayTitles(demoRoom());
+  assert.equal(r.firstDay, false);
+  assert.deepEqual(holders(r, 'mvp'), ['잠수함']);
+  assert.equal(r.awards.find((a) => a.key === 'mvp')!.value, '+3,098억');
+  assert.deepEqual(holders(r, 'steady'), ['꾸준토끼', '주말전사', '늦깎이']);
+  assert.equal(r.awards.find((a) => a.key === 'steady')!.value, '59일');
+  assert.deepEqual(holders(r, 'ironWall'), ['잠수함']);
+  assert.equal(r.awards.find((a) => a.key === 'ironWall')!.text, '잠수함 60일째 1위 수성');
+  assert.deepEqual(holders(r, 'specUp'), ['늦깎이']);
+  assert.deepEqual(holders(r, 'chaser'), ['늦깎이']);
+  assert.match(r.awards.find((a) => a.key === 'chaser')!.text, /^늦깎이, 주말전사와의 격차 .+ 좁힘$/);
+  assert.deepEqual(holders(r, 'cram'), ['꾸준토끼']); // 260 레벨 필요 경험치가 7배로 뛰어 같은 % 라도 경험치는 2.3배
+  assert.deepEqual(holders(r, 'idle'), []);
+  assert.deepEqual(r.locked, []);
+});
+
+test('잠수왕은 3일째부터, 전투력 빈 날을 건너뛰고 계속 셈', () => {
+  const room = demoRoom();
+  const sub = room.tracks.find((t) => t.name === '잠수함')!;
+  assert.equal(idleStreak(sub, '2026-11-09'), 2);
+  assert.deepEqual(holders(todayTitles(room, '2026-11-09'), 'idle'), []);
+  assert.deepEqual(holders(todayTitles(room, '2026-11-10'), 'idle'), ['잠수함']);
+  const at17 = todayTitles(room, '2026-11-17'); // 전투력 null 인 날
+  assert.equal(at17.awards.find((a) => a.key === 'idle')!.value, '10일');
+  assert.equal(growthStreak(sub, '2026-11-17'), 0);
+  // 전투력 null 다음 날 비교는 null 앞의 값과
+  assert.ok(!holders(todayTitles(room, '2026-11-18'), 'specUp').includes('잠수함'));
+});
+
+test('벼락치기왕, 늦깎이, 레벨업 임박 (과거 날짜)', () => {
+  const room = demoRoom();
+  assert.deepEqual(holders(todayTitles(room, '2026-11-15'), 'cram'), ['주말전사']);
+  assert.deepEqual(holders(todayTitles(room, '2026-12-05'), 'lateBloomer'), ['늦깎이']);
+  assert.deepEqual(holders(todayTitles(room, '2026-12-17'), 'lateBloomer'), []); // 가속이 2주 넘게 이어져 이제 평소 속도
+  const near = todayTitles(room, '2026-11-15').awards.find((a) => a.key === 'nearLevel')!;
+  assert.equal(near.text, '늦깎이 Lv.224 임박 (95%)');
+});
+
+test('99% 지옥, 레벨업 임박, 접속만 함', () => {
+  const room = buildRoom({
+    members: [
+      mk('지옥', [['2026-12-01', 250, 99.1], ['2026-12-02', 250, 99.2], ['2026-12-03', 250, 99.3]]),
+      mk('임박', [['2026-12-01', 250, 90], ['2026-12-02', 250, 93], ['2026-12-03', 250, 96]]),
+      mk('접속', [['2026-12-01', 260, 50], ['2026-12-02', 260, 50], ['2026-12-03', 260, 50.005]]),
+    ],
+  });
+  const r = todayTitles(room);
+  assert.equal(r.awards.find((a) => a.key === 'hell99')!.text, '지옥 Lv.250 99%에서 3일째');
+  assert.deepEqual(holders(r, 'nearLevel'), ['임박']);
+  assert.deepEqual(holders(r, 'loginOnly'), ['접속']);
+  assert.equal(r.awards.find((a) => a.key === 'loginOnly')!.value, '+0.005%');
+  // 하루짜리 99% 는 지옥 아님
+  assert.deepEqual(holders(todayTitles(room, '2026-12-01'), 'hell99'), []);
+});
+
+test('첫날: 한 점으로 정하는 칭호만, 나머지는 잠금', () => {
+  const room = buildRoom({ members: [mk('가', [['2026-12-17', 266, 10, 1e8]]), mk('나', [['2026-12-17', 260, 90, 2e8]])] });
+  const r = todayTitles(room);
+  assert.equal(r.firstDay, true);
+  assert.deepEqual(r.awards.map((a) => [a.key, a.name]), [['topLevel', '가'], ['topPower', '나']]);
+  assert.ok(r.locked.some((l) => l.key === 'mvp' && l.reason === '내일부터 열림'));
+  assert.ok(r.locked.some((l) => l.key === 'steady'));
+  // 시즌 캐릭터 가상 출발점이면 첫날도 MVP 가 나옴
+  const season = buildRoom({ members: [mk('새', [['2026-12-17', 30, 1]], { created: '2026-12-17' }), mk('헌', [['2026-12-17', 250, 1]])] }, { virtualStart: (m) => m.created === '2026-12-17' });
+  assert.deepEqual(holders(todayTitles(season), 'mvp'), ['새']);
+});
+
+test('심볼 장인과 헥사 투자자 (실제 응답을 하루 차이로 넣음)', () => {
+  const input = demoInput();
+  const rabbit = member(input, '꾸준토끼');
+  const sub = member(input, '잠수함');
+  const sym = fixture('nongkkeun-symbol-equipment.json');
+  const hexa = fixture('nongkkeun-hexamatrix.json');
+  rabbit.series.at(-2)!.symbols = sym;
+  rabbit.series.at(-1)!.symbols = bumpSymbols(sym, { 세르니움: { growth: 45 }, 아르크스: { growth: 11 }, 모라스: { growth: 88 } });
+  rabbit.series.at(-2)!.hexa = hexa;
+  rabbit.series.at(-1)!.hexa = bumpHexa(hexa, { '크림슨 팩텀': 2 });
+  sub.series.at(-2)!.symbols = sym;
+  sub.series.at(-1)!.symbols = bumpSymbols(sym, { 세르니움: { growth: 45 } });
+  sub.series.at(-2)!.hexa = hexa;
+  sub.series.at(-1)!.hexa = bumpHexa(hexa, { '크림슨 팩텀': 3, '데스 VI': 2 });
+  const r = todayTitles(buildRoom(input, seasonOpts));
+  assert.equal(r.awards.find((a) => a.key === 'symbol')!.text, '꾸준토끼 심볼 숙제 3지역 (추정)');
+  assert.equal(r.awards.find((a) => a.key === 'hexa')!.text, '잠수함 헥사 코어 +3 레벨');
+});
+
+test('메달판: 날마다 1, 2, 3등 누적', () => {
+  const { counts, days } = medalBoard(demoRoom());
+  const by = (n: string) => counts.find((c) => c.name === n)!;
+  assert.equal(days.length, 59);
+  assert.equal(by('잠수함').gold, 39);
+  assert.deepEqual([by('꾸준토끼').gold, by('꾸준토끼').silver, by('꾸준토끼').bronze], [15, 21, 16]);
+  assert.equal(counts.reduce((s, c) => s + c.gold, 0), 59);
+  assert.equal(counts[0].name, '잠수함');
+  // 잠수함이 쉰 날에는 다른 사람이 금
+  assert.notEqual(days.find((d) => d.d === '2026-11-12')!.podium[0].name, '잠수함');
+});
+
+test('순위 시계열과 추월', () => {
+  const room = demoRoom();
+  const series = rankSeries(room);
+  assert.equal(series.length, 60);
+  assert.ok(series.every((p) => p.ranks['demo00000003'] === 1));
+  assert.equal(series.at(-1)!.ranks['demo00000006'], 6);
+  assert.deepEqual(overtakes(room), []);
+  // 12/18 늦깎이가 주말전사를 넘는 점을 더함
+  const input = demoInput();
+  member(input, '늦깎이').series.push({ d: '2026-12-18', lv: 252, rate: 60, power: 46000000, union: 5310 });
+  member(input, '주말전사').series.push({ d: '2026-12-18', lv: 252, rate: 53.9, power: 48560000, union: 6550 });
+  const next = buildRoom(input, seasonOpts);
+  assert.deepEqual(overtakes(next).map((o) => [o.d, o.passer, o.passed]), [['2026-12-18', '늦깎이', '주말전사']]);
+});
+
+test('레벨 고지 도착 순서 (시즌 전 도착은 회색)', () => {
+  const boards = milestoneOrder(demoRoom());
+  const at = (lv: number) => boards.find((b) => b.level === lv)!.arrivals.map((a) => [a.name, a.d, a.order, a.pre]);
+  assert.deepEqual(at(250), [
+    ['꾸준토끼', '2026-11-16', 1, false],
+    ['주말전사', '2026-12-06', 2, false],
+    ['늦깎이', '2026-12-16', 3, false],
+    ['잠수함', null, null, true],
+  ]);
+  assert.deepEqual(at(265), [['잠수함', '2026-12-03', 1, false]]);
+  assert.deepEqual(at(200)[0], ['뉴비샛별', '2026-11-30', 1, false]);
+  assert.ok(!boards.some((b) => b.level === 270));
+});
+
+test('같은 날 도착하면 그날 총 경험치 큰 쪽이 먼저', () => {
+  const room = buildRoom({
+    members: [
+      mk('느린', [['2026-12-01', 269, 90], ['2026-12-02', 270, 1]]),
+      mk('빠른', [['2026-12-01', 269, 80], ['2026-12-02', 270, 30]]),
+    ],
+  });
+  const b = milestoneOrder(room, room.today, [270])[0];
+  assert.deepEqual(b.arrivals.map((a) => [a.name, a.order]), [['빠른', 1], ['느린', 2]]);
+});
+
+test('레벨 구간 기록 (보간한 도착 시각으로)', () => {
+  const recs = segmentRecords(demoRoom());
+  const r = recs.find((x) => x.from === 240)!;
+  assert.equal(r.best!.name, '늦깎이');
+  assert.deepEqual(r.runs.map((x) => x.name), ['늦깎이', '주말전사']);
+  assert.equal(r.text, `240 -> 250 구간 기록 늦깎이 ${r.best!.days}일`);
+  const room = buildRoom({
+    members: [
+      mk('토끼', [['2026-12-01', 259, 99.9], ['2026-12-05', 265, 0]]),
+      mk('거북', [['2026-12-01', 259, 99], ['2026-12-11', 265, 50]]),
+    ],
+  });
+  const seg = segmentRecords(room).find((x) => x.from === 260)!;
+  assert.equal(seg.best!.name, '토끼');
+  assert.equal(seg.best!.estimated, true); // 사이 날이 보간
+  assert.ok(seg.best!.days <= 4);
+  assert.ok(seg.text.startsWith('260 -> 265 구간 기록 토끼'));
+});
+
+test('내 최고 하루', () => {
+  const room = demoRoom();
+  const sub = personalBest(room.tracks.find((t) => t.name === '잠수함')!, room.today);
+  assert.equal(sub.best!.d, '2026-12-09');
+  assert.equal(sub.newToday, false);
+  const rabbit = personalBest(room.tracks.find((t) => t.name === '꾸준토끼')!, room.today);
+  assert.equal(rabbit.newToday, true);
+  assert.equal(personalBestText(rabbit), `꾸준토끼 최고 하루 12/17 +${'1,803억'} (오늘 경신)`);
+  const one = buildRoom({ members: [mk('한점', [['2026-12-17', 200, 1]])] });
+  assert.equal(personalBestText(personalBest(one.tracks[0], '2026-12-17')), '한점 최고 하루는 기록 2일부터');
+  assert.equal(totalExp(1, 0), 0n);
+});

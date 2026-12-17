@@ -1,0 +1,147 @@
+/**
+ * 모든 사건을 소식 피드 하나로: 레벨업, 레벨 고지, 추월, 칭호 획득, 내 최고 하루, 역주행, 심볼, 헥사, 장비.
+ * 장비 소식은 wp6-items 의 newsLine 결과 ({ text, score, kind }) 를 날짜, 멤버와 함께 받아 그대로 섞음.
+ * 정렬: 중요도 (score) 내림차순, 같으면 최근 날짜 먼저.
+ * 점수 기준 (아이디어 문서 27번 아침 신문): 레벨 고지 > 장비 대박 > 추월 > 잠수 3일 > 일반 성장
+ */
+import { addDays, josa, shortDate } from './common.ts';
+import { dayOf, type DerivedRoom } from './exp.ts';
+import { diffHexa, diffSymbols, symbolNews } from './symbols.ts';
+import { milestoneOrder, overtakes, personalBest, TITLE_RULES, todayTitles, type TitleKey } from './titles.ts';
+
+export interface NewsItem {
+  d: string;
+  memberId: string | null;
+  kind: string;
+  text: string;
+  score: number;
+}
+
+/** wp6-items newsLine 결과를 받는 자리 */
+export interface EquipNewsInput {
+  d: string;
+  memberId: string;
+  line: { text: string; score: number; kind: string };
+}
+
+export const NEWS_SCORE = {
+  milestone: 95,
+  milestoneFirst: 10,
+  overtake: 75,
+  regress: 55,
+  personalBest: 50,
+  levelUp: 35,
+  levelUpExtraPerLevel: 3,
+  seasonStart: 30,
+} as const;
+
+/** 칭호 새로 받은 날의 소식 점수. 첫날 전용 칭호는 소식에 안 넣음 */
+export const TITLE_NEWS_SCORE: Partial<Record<TitleKey, number>> = {
+  idle: 60,
+  hell99: 45,
+  loginOnly: 35,
+  cram: 30,
+  ironWall: 30,
+  lateBloomer: 30,
+  mvp: 25,
+  specUp: 25,
+  steady: 20,
+  chaser: 20,
+  nearLevel: 15,
+  symbol: 15,
+};
+
+export interface NewsOptions {
+  /** 포함 시작일 (기본: 오늘 포함 최근 7일) */
+  from?: string;
+  to?: string;
+  equip?: EquipNewsInput[];
+  limit?: number;
+}
+
+export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] {
+  const to = opts.to ?? room.today;
+  const from = opts.from ?? addDays(to, -6);
+  const out: NewsItem[] = [];
+  const inRange = (d: string | null): d is string => !!d && d >= from && d <= to;
+
+  // 레벨업, 시즌 시작, 역주행, 심볼, 헥사
+  for (const t of room.tracks) {
+    for (const cur of t.days) {
+      if (!inRange(cur.d) || cur.virtual) continue;
+      const prev = dayOf(t, addDays(cur.d, -1));
+      if (!prev) continue;
+      const est = cur.filled ? ' (추정)' : '';
+      if (prev.virtual) {
+        out.push({ d: cur.d, memberId: t.id, kind: 'season_start', text: `${t.name} 새 캐릭터 출발 (Lv.${cur.lv})`, score: NEWS_SCORE.seasonStart });
+        continue;
+      }
+      if (cur.lv > prev.lv) {
+        const n = cur.lv - prev.lv;
+        out.push({
+          d: cur.d,
+          memberId: t.id,
+          kind: 'level_up',
+          text: n === 1 ? `${t.name} Lv.${cur.lv} 달성${est}` : `${t.name} Lv.${prev.lv} -> ${cur.lv} (하루 ${n}레벨)${est}`,
+          score: NEWS_SCORE.levelUp + (n - 1) * NEWS_SCORE.levelUpExtraPerLevel,
+        });
+      }
+      if (cur.gain != null && cur.gain < 0n && !cur.filled)
+        out.push({ d: cur.d, memberId: t.id, kind: 'regress', text: `${t.name} 뒷걸음질 (경험치 감소, 사망 추정)`, score: NEWS_SCORE.regress });
+      for (const s of symbolNews(t.name, diffSymbols(prev.symbols, cur.symbols), diffHexa(prev.hexa, cur.hexa)))
+        out.push({ d: cur.d, memberId: t.id, kind: s.kind, text: s.text, score: s.score });
+    }
+  }
+
+  // 레벨 고지
+  for (const b of milestoneOrder(room, to))
+    for (const a of b.arrivals)
+      if (inRange(a.d))
+        out.push({
+          d: a.d,
+          memberId: a.memberId,
+          kind: 'milestone',
+          text: `${a.name} ${b.level} 도착 (방 ${a.order}착${a.estimated ? ', 추정' : ''})`,
+          score: NEWS_SCORE.milestone + (a.order === 1 ? NEWS_SCORE.milestoneFirst : 0) + Math.floor((b.level - 200) / 10),
+        });
+
+  // 추월
+  for (const o of overtakes(room, to))
+    if (inRange(o.d))
+      out.push({ d: o.d, memberId: o.passerId, kind: 'overtake', text: `${o.passer}${josa(o.passer, '이', '가')} ${o.passed}${josa(o.passed, '을', '를')} 추월`, score: NEWS_SCORE.overtake });
+
+  // 칭호 새로 받음 (전날엔 없던 것만), 내 최고 하루
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const today = todayTitles(room, d);
+    if (today.firstDay) continue;
+    const before = new Set(todayTitles(room, addDays(d, -1)).awards.map((a) => `${a.key}:${a.memberId}`));
+    for (const a of today.awards) {
+      const score = TITLE_NEWS_SCORE[a.key];
+      if (score == null || (a.key !== 'mvp' && before.has(`${a.key}:${a.memberId}`))) continue;
+      out.push({ d, memberId: a.memberId, kind: `title:${a.key}`, text: `[${a.label}] ${a.text}`, score });
+    }
+    for (const t of room.tracks) {
+      const pb = personalBest(t, d);
+      if (pb.newToday && (pb.margin ?? Infinity) >= TITLE_RULES.prNewsMargin) out.push({ d, memberId: t.id, kind: 'personal_best', text: `${t.name} 개인 최고 하루 경신`, score: NEWS_SCORE.personalBest });
+    }
+  }
+
+  // 장비 (wp6-items newsLine)
+  const names = new Map(room.tracks.map((t) => [t.id, t.name]));
+  for (const e of opts.equip ?? [])
+    if (inRange(e.d) && (names.has(e.memberId) || e.memberId === '')) out.push({ d: e.d, memberId: e.memberId || null, kind: `equip:${e.line.kind}`, text: e.line.text, score: e.line.score });
+
+  // 고지 도착과 겹치는 같은 날 레벨업 소식은 뺌
+  const milestoneKeys = new Set(out.filter((x) => x.kind === 'milestone').map((x) => `${x.d}:${x.memberId}`));
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'level_up' && milestoneKeys.has(`${out[i].d}:${out[i].memberId}`)) out.splice(i, 1);
+
+  out.sort((a, b) => b.score - a.score || b.d.localeCompare(a.d) || a.text.localeCompare(b.text));
+  return opts.limit ? out.slice(0, opts.limit) : out;
+}
+
+/** 화면용: 날짜별 묶음 (최근 날짜 먼저), 묶음 안은 점수 순 */
+export function groupByDate(items: NewsItem[]): Array<{ d: string; label: string; items: NewsItem[] }> {
+  const map = new Map<string, NewsItem[]>();
+  for (const it of items) map.set(it.d, [...(map.get(it.d) ?? []), it]);
+  return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([d, list]) => ({ d, label: shortDate(d), items: list.sort((a, b) => b.score - a.score) }));
+}

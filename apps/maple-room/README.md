@@ -63,7 +63,14 @@ npm run typecheck
 - `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/static.ts` 셸과 `public/js`, `public/css` 파일, robots.txt, `routes/health.ts` 헬스 체크
 - `store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
 - `collect/` 넥슨 수집. `collect/nexon.ts` 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)
-- `derive/` 파생 계산. 기록에서 다시 만들 수 있는 값, 저장 안 함. 첫 예 `derive/progress.ts` (레벨+경험치%, 순위 순서)
+- `derive/` 파생 계산. 기록에서 다시 만들 수 있는 값, 저장 안 함. 순수 함수, 같은 자리 `<이름>.test.ts`
+  - `progress.ts` 레벨+경험치%, 순위 순서
+  - `common.ts` 입력 모델 (`MemberInput`, `DayPoint`), KST 날짜 산술, `formatExp` (1.23조, 4,567억)
+  - `exp.ts` + `exp-table.json` 레벨별 필요 경험치 표, 총 경험치 T (BigInt), 멤버 트랙 (구멍 보간, 시즌 캐릭터 가상 출발점), 비교 문장, 추월과 도달 예상. 표 정본은 memo `projects/maple-room/data/exp-table/exp-table.json` (사본, 해시 같아야 함)
+  - `titles.ts` 칭호, 메달판, 순위 시계열, 추월, 레벨 고지 도착 순서, 구간 기록, 내 최고 하루
+  - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 공동 목표, 도달 예상
+  - `hexagon.ts` 육각형 6축, `score.ts` 우리만의 점수와 단풍 6등급, `news.ts` 소식 피드, `symbols.ts` 심볼과 헥사 스냅샷 정규화
+  - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
 
 화면 (`public/`, 빌드 없는 ES 모듈)
 
@@ -88,10 +95,10 @@ npm run typecheck
 
 | 묶음 | 새로 만드는 파일 | 한 줄 추가 |
 | --- | --- | --- |
-| WP2 경험치표 총 경험치 | `src/derive/exp-table.ts` (+ 시험). 표시는 기존 `sections/rank.js`, `sections/table.js` 를 고침 | 없음 |
+| WP2 경험치표 총 경험치 | `src/derive/exp.ts`, `derive/exp-table.json`, `derive/common.ts` (+ 시험). 표시 (`sections/rank.js`, `sections/table.js`) 는 WP10 몫: `/derived` 응답의 `exp` 를 쓰면 된다 | 없음 |
 | WP3 캐릭터 상세 5탭 | `public/js/sections/detail.js`, `css/sections/detail.css`, `src/routes/detail.ts`, `src/collect/detail.ts` | `sections/index.js`, `app.ts`, `index.html` link |
-| WP4 칭호, 메달, 순위 변동, 라이벌, 오늘의 한 줄 | `src/derive/titles.ts`, `derive/rivals.ts`, `derive/headline.ts` (+ 시험), `public/js/sections/badges.js`, `sections/headline.js` | `sections/index.js` |
-| WP5 육각형, 시즌 레이스 | `public/js/sections/hexagon.js`, `sections/race.js`, `src/derive/season.ts` (+ 시험) | `sections/index.js` |
+| WP4 칭호, 메달, 순위 변동, 라이벌, 오늘의 한 줄 | `src/derive/titles.ts`, `derive/room.ts`, `derive/news.ts` (+ 시험), `src/routes/derived.ts`, `public/js/sections/headline.js`, `badges.js`, `rankmove.js`, `rival.js`, `feed.js` | `sections/index.js`, `app.ts` |
+| WP5 육각형, 시즌 레이스, 우리만의 점수 | `src/derive/hexagon.ts`, `derive/score.ts`, `derive/symbols.ts` (+ 시험), `public/js/sections/hexagon.js`, `race.js`, `score.js` | `sections/index.js` |
 | WP6 장비 소식 | `src/collect/equipment.ts`, `src/derive/equipment-news.ts` (+ 시험), `public/js/sections/equipment.js` | `sections/index.js` |
 | WP7 심볼, 헥사 소식, 피드, 투표, 공동 목표, 결산 | `src/collect/symbol.ts`, `collect/hexa.ts`, `src/derive/feed.ts`, `derive/recap.ts` (+ 시험), `src/routes/votes.ts`, `public/js/sections/feed.js`, `sections/vote.js`, `sections/goal.js`, `sections/recap.js` | `sections/index.js`, `app.ts` |
 
