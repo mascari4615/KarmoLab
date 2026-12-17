@@ -75,13 +75,32 @@ npm run typecheck
 
 화면 (`public/`, 빌드 없는 ES 모듈)
 
-- `index.html` 셸. 머리 줄 (방 이름, 추가, 갱신, 링크 복사) 과 새 방 만들기만
-- `css/app.css` 공용 스타일
+- `index.html` 셸. 방 머리 (방 이름, 갱신 시각, 오늘의 한 줄 자리 `#headline`, 추가, 갱신, 링크 복사), 붙는 탭 바 `#tabs`, 새 방 만들기
+- `css/tokens.css` 디자인 토큰 (색, 글자, 간격, 모서리). `css/app.css` 공용 클래스
+- `js/shell.js` 붙는 탭 바 (구역 h2 로 탭을 만들고 스크롤 위치로 켬)
 - `js/main.js` 진입. 구역을 등록 순서대로 붙이고 머리 줄 버튼을 잇고 라우팅 시작
 - `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
 - `js/chart.js` SVG 꺾은선 공용 (좌표, 눈금, 빈 날 끊기)
 - `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
 - `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 rank, range, members, charts, table, weekday, manage
+
+## 디자인 규칙
+
+다크가 기본, 폰 (375 폭) 우선. 값은 `css/tokens.css` 변수만 쓰고 색과 크기를 직접 적지 않는다.
+
+- 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 단풍 주황 `--acc` 하나, 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
+- 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
+- 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`
+- 탭: 보이는 `<section>` 마다 탭이 자동으로 생긴다. 이름은 `data-tab="장비"` (없으면 h2 글자의 괄호 앞). 탭에서 빼려면 `data-notab`, 숨기면 (`hide`) 탭도 빠짐. 탭 이름은 두 글자 안팎
+- 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
+- 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
+- 숫자: `.num` (tabular-nums). 표는 자동 적용
+- 사람 얼굴: `rank.js` 의 `avatar(m)` (캐릭터 그림 주소가 같은 출처나 data: 면 그림, 아니면 직업 첫 글자 원). 색은 `colorOf(m)` 을 `--c` 로
+- 빈 상태: `<div class="empty">` 에 이유와 언제 채워지는지 한 줄. 빈 축, 0, `-` 만 있는 칸을 두지 않음. 기록 하루뿐이면 「내일부터」
+- 오늘의 한 줄: 방 머리 `#headline`. 지금은 `rank.js` 가 기본 문장 (추월 > 최근 하루 1등 > 첫날 최고 레벨) 을 넣는다. 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'` 을 두고 채우면 rank.js 는 손대지 않음
+- 그래프: `chart.js drawLines` 는 범례 없이 선 끝에 이름 (넓으면 마지막 값까지). 날짜가 하루뿐이면 출발선과 `startNote`
+- 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
+- 글꼴: Pretendard 가 기기에 있으면 쓰고 없으면 시스템 글꼴. 글꼴 파일 서빙은 서버 정적 경로 (`routes/static.ts`) 가 js, css 만 받아서 아직 없음
 
 ## 새로 붙이는 법
 

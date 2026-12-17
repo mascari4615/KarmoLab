@@ -1,33 +1,47 @@
 // 그래프. 지표 (레벨+경험치, 일일 성장, 전투력, 유니온) 와 보기 방식 (절대, 시작점 맞추기)
-import { $, state, fmt, prog, series, dailyOf, shownMembers, colorOf, buttonRow } from '../core.js';
+// 범례 없음: 선 끝에 이름과 마지막 값 (chart.js)
+import { $, state, fmt, prog, series, dailyOf, shownMembers, visible, colorOf, buttonRow } from '../core.js';
 import { drawLines } from '../chart.js';
 
-const METRICS = [['prog', '레벨+경험치'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']];
+const METRICS = [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']];
 
 export default {
-  html: `<section>
-    <h2>그래프</h2>
-    <div class="row" style="margin-bottom:10px"><span id="metrics" class="row"></span><span style="flex:1"></span><span id="modes" class="row"></span></div>
-    <svg id="chart" viewBox="0 0 900 300"></svg>
-    <div class="sub" style="margin:8px 0 0" id="note"></div>
+  html: `<section id="chartBox" data-tab="그래프">
+    <div class="sec-head"><h2>성장 그래프</h2><div class="seg" id="modes" role="group" aria-label="보기 방식"></div></div>
+    <div class="seg" id="metrics" role="group" aria-label="지표" style="margin-bottom:var(--sp-3)"></div>
+    <div class="chart-wrap"><svg id="chart" viewBox="0 0 900 300" role="img" aria-label="멤버별 성장 꺾은선 그래프"></svg></div>
+    <p class="sec-note" id="note"></p>
   </section>`,
   render({ empty, emptyText }) {
+    // 멤버가 아직 없으면 구역째 숨김 (빈 축을 그리지 않음. 빈 상태는 순위 카드가 맡음)
+    $('chartBox').classList.toggle('hide', !visible().length);
+    $('chart').classList.toggle('hide', empty);
     buttonRow('metrics', METRICS, state.metric, (k) => (state.metric = k));
-    buttonRow('modes', [['abs', '절대 값'], ['rel', '시작점 맞추기']], state.mode, (k) => (state.mode = k));
+    buttonRow('modes', [['abs', '값'], ['rel', '증가분']], state.mode, (k) => (state.mode = k));
     // 일일 성장은 이미 차이값이라 시작점 맞추기 무의미
     for (const b of $('modes').children) b.disabled = state.metric === 'daily';
     if (empty) { $('chart').innerHTML = ''; $('note').textContent = emptyText; return; }
-    const lines = shownMembers().map((m) => {
+    const all = shownMembers().map((m) => {
       const s = series(m);
       let v = state.metric === 'prog' ? s.map(prog) : state.metric === 'daily' ? dailyOf(s) : state.metric === 'power' ? s.map((p) => p.power) : s.map((p) => p.union);
       if (state.mode === 'rel' && state.metric !== 'daily') { const b = v.find((x) => x != null); v = v.map((x) => (x == null ? null : x - b)); }
       return { name: m.name, color: colorOf(m), points: s.map((p, i) => ({ d: p.d, v: v[i] })) };
     });
-    // 유니온은 정수라 눈금도 정수
-    const tick = (v) => (state.metric === 'union' ? String(Math.round(v)) : fmt(v));
-    if (!drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick })) { $('note').textContent = ''; return; }
-    const base = state.metric === 'daily' ? '일일 성장 = 전날 대비 레벨+경험치 비율 증가분 (레벨 사이는 근사값).' : (state.metric === 'prog' ? '레벨 + 경험치%/100. ' : '') + (state.mode === 'rel' ? '시작점을 0으로 맞춘 값.' : '절대값.');
-    const missing = lines.filter((l) => l.points.every((p) => p.v == null)).map((l) => l.name);
-    $('note').textContent = base + (missing.length ? ` 이 기간 값이 없어 빠진 멤버: ${missing.join(', ')}.` : '');
+    const count = (l) => l.points.filter((p) => p.v != null).length;
+    // 점 하나뿐인 멤버는 선이 없고 세로축만 늘림. 다른 멤버에게 선이 있으면 빼고 아래에 이름만 (모두 하루뿐이면 출발선으로 그림)
+    const anyLine = all.some((l) => count(l) > 1);
+    const lines = anyLine ? all.filter((l) => count(l) > 1) : all.filter((l) => count(l) > 0);
+    const single = anyLine ? all.filter((l) => count(l) === 1).map((l) => l.name) : [];
+    const missing = all.filter((l) => count(l) === 0).map((l) => l.name);
+    // 유니온은 정수, 레벨은 소수 둘째 자리까지 (레벨 + 경험치%/100)
+    const sign = state.mode === 'rel' && state.metric !== 'daily';
+    const tick = (v) => {
+      const s = state.metric === 'union' ? String(Math.round(v)) : state.metric === 'prog' || state.metric === 'daily' ? (Math.round(v * 100) / 100).toString() : fmt(v);
+      return sign && v > 0 ? '+' + s : s;
+    };
+    const ok = drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick, startNote: 'D+1 에 첫 선이 그려져요' });
+    const base = state.metric === 'daily' ? '전날 대비 레벨 증가 (1 = 한 레벨).' : state.metric === 'prog' ? '레벨 + 경험치%/100.' : '';
+    const extra = [single.length ? `기록 하루뿐이라 선이 없음: ${single.join(', ')}` : '', missing.length ? `이 기간 값 없음: ${missing.join(', ')}` : ''].filter(Boolean).join('. ');
+    $('note').textContent = ok ? [base, extra].filter(Boolean).join(' ') : extra;
   },
 };

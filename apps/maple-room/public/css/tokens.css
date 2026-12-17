@@ -1,0 +1,84 @@
+/* 디자인 토큰. 색, 글자, 간격, 모서리는 여기 변수만 쓴다 (README 「디자인 규칙」).
+   다크가 기본. 밝은 판은 <html data-theme="light"> 로 바꿈 (토글은 아직 없음) */
+:root {
+  color-scheme: dark;
+  /* 바탕 3단: 페이지 < 카드 < 카드 안 띄운 칸 */
+  --bg: #0d1220;
+  --bg-glow: #1a2440;
+  --surface: #151c2d;
+  --surface-2: #1d2639;
+  --surface-3: #263149;
+  --line: #2a3550;
+  --line-strong: #3a4766;
+  /* 글자 3단 */
+  --fg: #eef2fb;
+  --fg-2: #aab4ca;
+  --fg-3: #7480a0;
+  /* 강조: 단풍 주황 하나. 보조: 하늘 파랑 */
+  --acc: #ff8a3d;
+  --acc-ink: #1b0f05;
+  --acc-soft: rgba(255, 138, 61, .14);
+  --sky: #5cb8ff;
+  --sky-soft: rgba(92, 184, 255, .14);
+  /* 상태 */
+  --up: #4ed69a;
+  --down: #ff6b7d;
+  --warn: #ffcf5c;
+  --warn-soft: rgba(255, 207, 92, .12);
+  /* 메달 (1, 2, 3 위) */
+  --gold: #ffcc4d;
+  --silver: #c9d3e6;
+  --bronze: #e39a62;
+
+  /* 글자 크기. 숫자는 .num (tabular-nums) */
+  --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
+  --fs-2xl: 30px;
+
+  /* 간격 4 단위 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 28px;
+
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --pill: 999px;
+
+  /* 손가락 최소 높이 */
+  --touch: 44px;
+  --tabbar-h: 48px;
+  --max-w: 1040px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6fb;
+  --bg-glow: #ffe9d8;
+  --surface: #ffffff;
+  --surface-2: #f2f4f9;
+  --surface-3: #e6eaf3;
+  --line: #e1e5ee;
+  --line-strong: #cbd2e0;
+  --fg: #141a2a;
+  --fg-2: #4a5470;
+  --fg-3: #7d87a1;
+  --acc: #e8661c;
+  --acc-ink: #ffffff;
+  --acc-soft: rgba(232, 102, 28, .12);
+  --sky: #1f7fd6;
+  --sky-soft: rgba(31, 127, 214, .1);
+  --up: #13a167;
+  --down: #d93650;
+  --warn: #b98500;
+  --warn-soft: rgba(185, 133, 0, .1);
+  --shadow: 0 8px 24px rgba(20, 26, 42, .08);
+}

@@ -1,23 +1,29 @@
-// 요일별 활동 (일일 성장량 합) 막대
-import { $, esc, fix, series, dailyOf, shownMembers, colorOf } from '../core.js';
+// 요일별 활동 (일일 성장량 합). 멤버 x 요일 열지도, 진할수록 많이. 멤버마다 가장 많은 요일에 점
+import { $, esc, fix, series, dailyOf, shownMembers, visible, colorOf } from '../core.js';
 
 const NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 export default {
-  html: '<section><h2>요일별 활동 (일일 성장량 합)</h2><div id="dow"></div></section>',
-  render({ empty }) {
-    const el = $('dow'); el.innerHTML = '';
-    if (empty) return;
+  html: '<section id="dowBox" data-tab="요일"><div class="sec-head"><h2>요일별 활동</h2><span class="badge" title="칸 색이 진할수록 그 요일에 많이 오름. 점은 그 멤버가 가장 많이 오른 요일">진할수록 많이, 점 = 최다</span></div><div id="dow" class="heat"></div></section>',
+  render({ empty, emptyText }) {
+    $('dowBox').classList.toggle('hide', !visible().length);
+    const el = $('dow');
+    if (empty) { el.innerHTML = `<div class="none" style="grid-column:1/-1">${esc(emptyText)}</div>`; return; }
+    let html = '<span></span>' + NAMES.map((n, i) => `<span class="h${i === 0 || i === 6 ? ' we' : ''}">${n}</span>`).join('');
     shownMembers().forEach((m) => {
       const s = series(m), dl = dailyOf(s), sum = Array(7).fill(0);
       s.forEach((p, i) => { if (dl[i] != null) sum[new Date(p.d + 'T00:00:00Z').getUTCDay()] += dl[i]; });
-      const mx = Math.max(...sum, 0.0001);
-      const d = document.createElement('div'); d.className = 'dowrow';
-      const enough = dl.some((v) => v != null);
-      d.innerHTML = `<span class="who">${esc(m.name)}</span>` + (enough
-        ? `<div class="bars">${sum.map((v, i) => `<div title="${esc(NAMES[i])} ${esc(fix(v, 2))}"><span style="height:${Math.max(2, v / mx * 34)}px;background:${colorOf(m)}"></span><small>${esc(NAMES[i])}</small></div>`).join('')}</div>`
-        : '<span class="sub" style="margin:0">기록이 이틀 이상 쌓이면 보입니다</span>');
-      el.appendChild(d);
+      const mx = Math.max(...sum);
+      const c = colorOf(m);
+      html += `<span class="nm" style="color:${c}">${esc(m.name)}</span>`;
+      if (!dl.some((v) => v != null)) { html += '<span class="none">기록이 이틀 이상 쌓이면 보여요</span>'; return; }
+      html += sum.map((v, i) => {
+        const k = mx > 0 ? v / mx : 0;
+        // 0 은 바탕 그대로, 나머지는 15~100% 농도
+        const bg = k > 0 ? `background:color-mix(in srgb,${c} ${Math.round(15 + k * 85)}%,var(--surface-2))` : '';
+        return `<span class="c${mx > 0 && v === mx ? ' top' : ''}" style="${bg}" title="${esc(m.name)} ${NAMES[i]}요일 +${esc(fix(v, 2))}"></span>`;
+      }).join('');
     });
+    el.innerHTML = html;
   },
 };
