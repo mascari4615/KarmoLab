@@ -77,6 +77,7 @@ npm run typecheck
 - 6명 60일치 고정 예시: 꾸준형, 주말 몰아치기, 중간 잠수, 후반 역전, 레벨 차이 큰 신규, 기록 하루뿐
 - 넥슨 호출 없음, 저장 파일에 안 씀, 닉네임 추가와 갱신 막힘. 화면 위에 「모의 데이터」 띠
 - 시험이 이 파일의 패턴을 확인한다 (`src/app.test.ts` 모의 방 절)
+- 장비: `fixtures/demo-equipment.json` (멤버 id 별 날짜 스냅샷) 을 수집과 같은 쌓기 함수로 기록으로 만들어 붙임. 파괴 추정, 22성, 레전드리, 추옵, 재설정 하락, 상위 교체, 에디 등급 사건 포함. 다시 만들기 `node fixtures/equipment/make-demo.ts` (실제 응답 셋 `fixtures/equipment/{a,b,c}.json`, 닉네임 지움)
 
 ## 구조
 
@@ -96,6 +97,7 @@ npm run typecheck
   - `hexagon.ts` 육각형 6축, `score.ts` 우리만의 점수와 단풍 6등급, `news.ts` 소식 피드, `symbols.ts` 심볼과 헥사 스냅샷 정규화
   - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 `SEASON_START` 2026-12-17, 모의 방은 2026-10-01
   - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
+- 장비 (WP6): `collect/equipment.ts` 가 방 갱신 때 멤버마다 item-equipment 를 하루 1회 (어제 확정값, 새벽 2시 뒤, 남은 호출 150 이상일 때) 불러 `Member.equipment` 에 쌓음. `derive/items.ts` 판정 (직업 주스탯 표 48직업, 좋은 잠재 문턱 레전드리 27, 유니크 18, 에픽 12), `derive/equipment-news.ts` 저장 형식 (최근 이틀 정규화 스냅샷, 옛날은 바뀐 날 슬롯 요약, 소식 30일, 비교 카드). 방 응답에는 소식과 카드만 실음. 예외로 소식은 감지한 날 문장으로 저장 (요약만 남은 날은 다시 감지 못 함)
 
 화면 (`public/`, 빌드 없는 ES 모듈)
 

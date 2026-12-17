@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidNickname, isValidRoomCode, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { equipmentView } from '../collect/equipment.ts';
 
 export interface RoomsOptions {
   /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
@@ -32,6 +33,8 @@ const publicMember = (m: Member) => ({
   series: m.series,
   ...(m.hidden ? { hidden: true } : {}),
   ...(m.warning ? { warning: m.warning } : {}),
+  // 장비는 소식과 비교 카드만 (스냅샷은 서버 전용)
+  ...(m.equipment ? { equipment: equipmentView(m.equipment) } : {}),
 });
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감 */

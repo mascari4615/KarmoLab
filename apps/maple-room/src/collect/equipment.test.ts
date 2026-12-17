@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectEquipmentDaily, attachDemoEquipment, equipmentView, nexonEquipmentSource, EQUIP_RESERVE_CALLS, type EquipmentSource } from './equipment.ts';
+import { collectEquipmentDaily, attachDemoEquipment, equipmentView, equipNewsInputs, nexonEquipmentSource, EQUIP_RESERVE_CALLS, type EquipmentSource } from './equipment.ts';
 import { NexonMapleClient } from './nexon.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
@@ -119,4 +119,22 @@ test('모의 장비 파일이 없거나 깨져도 방은 그대로', () => {
   fs.writeFileSync(broken, '{');
   attachDemoEquipment(members, broken);
   assert.equal(members[0].equipment, undefined);
+});
+
+test('방별 몫: 어댑터가 meter 를 쓰고, 몫이 다하면 장비를 건너뜀', async () => {
+  let spent = 0;
+  const client = new NexonMapleClient('test-key', async () => ({ status: 200, json: async () => raw }), 0, 900);
+  const source = nexonEquipmentSource(client, { spend: () => { spent += 1; } }, () => 5 - spent);
+  const member: { name: string; equipment?: import('../derive/equipment-news.ts').EquipmentLog } = { name: 'X' };
+  assert.equal(source.roomLeft, 5);
+  assert.equal(await collectEquipmentDaily(member, 'o', NOW, source), 'saved');
+  assert.equal(spent, 1);
+  const empty = nexonEquipmentSource(client, { spend: () => {} }, () => 0);
+  assert.equal(await collectEquipmentDaily({ name: 'Y' }, 'o', NOW, empty), 'low_budget');
+});
+
+test('장비 소식을 방 소식 피드 입력으로 (숨긴 멤버 제외)', () => {
+  const news = [{ d: '2026-12-17', text: 'A 무기 22성', score: 100, kind: 'star_up' as const, slot: '무기' }];
+  const out = equipNewsInputs([{ id: 'a', equipment: { news } }, { id: 'b', hidden: true, equipment: { news } }, { id: 'c' }]);
+  assert.deepEqual(out, [{ d: '2026-12-17', memberId: 'a', line: { text: 'A 무기 22성', score: 100, kind: 'star_up' } }]);
 });

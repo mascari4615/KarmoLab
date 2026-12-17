@@ -13,6 +13,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DEFAULT_DAILY_CALLS, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
+import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
+import type { EquipmentLog } from './derive/equipment-news.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
@@ -52,6 +54,8 @@ export interface Member extends CharacterMeta {
   pending?: string[];
   /** identity = 옛 저장본의 닉네임이 다른 캐릭터를 가리킴. 갱신 건너뜀 */
   warning?: 'identity';
+  /** 장비 스냅샷과 소식 (collect/equipment.ts). 옛 저장본에는 없음 */
+  equipment?: EquipmentLog;
 }
 
 export interface Room {
@@ -492,6 +496,17 @@ export class MapleRoomStore {
       } catch (error) {
         if (isOutOfCalls(error)) break;
         console.error('[maple-room] 갱신 실패:', member.name, error);
+      }
+    }
+    // 장비는 성장 기록 뒤 남은 몫으로 멤버마다 하루 1회 (collect/equipment.ts). 몫이 다하면 그날은 멈춤
+    const equipSource = nexonEquipmentSource(this.client, meter, () => this.quotaLeft(room.code));
+    for (const member of room.members) {
+      if (member.hidden || !member.ocid) continue;
+      try {
+        await collectEquipmentDaily(member, member.ocid, this.now(), equipSource);
+      } catch (error) {
+        if (isOutOfCalls(error)) break;
+        console.error('[maple-room] 장비 수집 실패:', member.name, error);
       }
     }
     this.save();
