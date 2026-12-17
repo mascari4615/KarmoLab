@@ -11,7 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHandler, DEFAULT_PORT } from './app.ts';
-import { MapleRoomStore, MAX_ROOMS } from './store.ts';
+import { MapleRoomStore, MAX_ROOMS, ROOM_CREATES_PER_DAY } from './store.ts';
+import { normalizeIp } from './http.ts';
 import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
 
 const NOW = Date.parse('2026-12-18T03:00:00+09:00');
@@ -78,7 +79,8 @@ beforeEach(async () => {
   clock = NOW;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-'));
   statePath = path.join(dir, 'state.json');
-  store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock);
+  // 전역 하루 생성 상한은 따로 시험. 여기서는 넉넉히
+  store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { createsPerDay: 1000 });
   // 시험 서버는 루프백. 방마다 다른 CF-Connecting-IP 로 IP 제한을 피함
   ({ server, base: baseUrl } = await listen(createHandler(store, publicDir, demoPath, { trustProxy: true })));
 });
@@ -445,6 +447,41 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     assert.ok(!fs.readFileSync(statePath, 'utf8').includes('203.0.113.7'), 'IP 는 해시로만 저장');
   });
 
+  it('IP 정규화: IPv4-mapped 는 IPv4, IPv6 는 /64 접두', () => {
+    assert.equal(normalizeIp('::ffff:203.0.113.7'), '203.0.113.7');
+    assert.equal(normalizeIp('0:0:0:0:0:ffff:203.0.113.7'), '203.0.113.7');
+    assert.equal(normalizeIp('203.0.113.7'), '203.0.113.7');
+    assert.equal(normalizeIp('2001:db8:1:2:aaaa::1'), '2001:db8:1:2::/64');
+    assert.equal(normalizeIp('2001:0DB8:0001:0002:ffff:ffff:ffff:ffff'), '2001:db8:1:2::/64');
+    assert.equal(normalizeIp('2001:db8::1'), '2001:db8:0:0::/64');
+    assert.equal(normalizeIp('fe80::1%eth0'), 'fe80:0:0:0::/64');
+    assert.equal(normalizeIp('::1'), '0:0:0:0::/64');
+  });
+
+  it('IPv6 는 같은 /64 안에서 주소를 바꿔도 같은 제한, IPv4-mapped 는 IPv4 와 같은 제한', async () => {
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '2001:db8:1:2::1' })).status, 200);
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '2001:db8:1:2::2' })).status, 200);
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '2001:db8:1:2:ffff::3' })).status, 429);
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '2001:db8:1:3::1' })).status, 200, '다른 /64 는 따로');
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '198.51.100.9' })).status, 200);
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '::ffff:198.51.100.9' })).status, 200);
+    assert.equal((await createReq({}, { 'CF-Connecting-IP': '198.51.100.9' })).status, 429);
+  });
+
+  it('서비스 전체 하루 방 생성 상한 (기본 5), 다음 날 다시', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-day-'));
+    const capped = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => clock);
+    const { server: s, base } = await listen(createHandler(capped, publicDir, demoPath, { trustProxy: true }));
+    const make = () => fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': nextIp() }, body: '{}' });
+    for (let i = 0; i < ROOM_CREATES_PER_DAY; i += 1) assert.equal((await make()).status, 200);
+    const over = await make();
+    assert.equal(over.status, 429);
+    assert.equal(((await over.json()) as { error: string }).error, 'day_limit');
+    clock = NOW + DAY;
+    assert.equal((await make()).status, 200);
+    await new Promise<void>((r) => s.close(() => r()));
+  });
+
   it('CF-Connecting-IP 는 루프백으로 듣는 서버에서만 믿는다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-ip-'));
     const open = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
@@ -485,7 +522,7 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
   });
 
   it('방마다 하루 넥슨 몫, 넘으면 남은 날은 다음 날 이어서 받는다', async () => {
-    store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { roomDailyCalls: 7 });
+    store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { roomDailyCalls: 7, createsPerDay: 1000 });
     await new Promise<void>((r) => server.close(() => r()));
     ({ server, base: baseUrl } = await listen(createHandler(store, publicDir, demoPath, { trustProxy: true })));
     const room = await addTimeto();

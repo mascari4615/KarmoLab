@@ -62,5 +62,25 @@ export function clientIp(req: IncomingMessage, trustProxy: boolean): string {
   return req.socket.remoteAddress ?? '';
 }
 
+/**
+ * 제한 키로 쓸 IP 정규화. 주소 하나씩 바꿔 제한을 피하는 것 차단
+ * - IPv4-mapped (::ffff:a.b.c.d) 는 IPv4 로
+ * - IPv6 는 /64 접두 (가정 회선 하나가 보통 /64 이상을 받음)
+ * - 형식이 이상하면 그대로 (해시 키로만 쓰임)
+ */
+export function normalizeIp(raw: string): string {
+  const ip = raw.trim().toLowerCase().replace(/%.*$/, '');
+  const mapped = /^(?:::|(?:0{1,4}:){5})ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip);
+  if (mapped) return mapped[1];
+  if (!ip.includes(':')) return ip;
+  const [head, tail = ''] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = ip.includes('::') && tail ? tail.split(':') : [];
+  if (!ip.includes('::') && left.length !== 8) return ip;
+  const groups = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
+  if (groups.length !== 8 || !groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return ip;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 /** 라우트 하나 = 요청을 맡으면 true. 안 맡으면 false 로 다음 라우트에 넘김 */
 export type Route = (req: IncomingMessage, res: ServerResponse, url: URL, parts: string[]) => Promise<boolean> | boolean;

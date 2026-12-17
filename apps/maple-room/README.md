@@ -21,6 +21,7 @@ npm run typecheck
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503 |
 | `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `archive/` 정리된 방 보관 |
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
+| `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
 | `HOST` | `127.0.0.1` | 외부 공개는 터널이나 리버스 프록시 뒤에서. 루프백일 때만 `CF-Connecting-IP` 를 믿음 |
 
@@ -41,7 +42,7 @@ npm run typecheck
 남용 방지 (보안 리뷰 2026-12-18)
 
 - 신원: 멤버마다 ocid 전체를 저장 (화면과 API 응답에는 안 나감). 갱신은 ocid 로만, 닉네임은 넥슨 basic 응답을 따라감. ocid 가 없는 옛 저장본은 이름으로 찾되 돌아온 ocid 앞 12자가 멤버 id 와 다르면 갱신을 건너뛰고 「닉네임 확인 필요」 표시
-- 방 생성: IP 당 하루 2개 (IP 는 해시로만 저장). `MAPLE_ROOM_CREATE_SECRET` 이 있으면 그것도 필요
+- 방 생성: IP 당 하루 2개 (IPv6 는 /64 접두, IPv4-mapped 는 IPv4 로 정규화한 뒤 해시로만 저장). 서비스 전체 하루 5개 (`MAPLE_ROOM_CREATES_PER_DAY`). `MAPLE_ROOM_CREATE_SECRET` 이 있으면 그것도 필요
 - 정리: 멤버 0명이고 7일 넘게 안 열린 방, 30일 넘게 안 열린 방은 지움 (방을 만들 때와 한 시간마다). 기록 있는 방은 지우기 전 `data/archive/<코드>-<날짜>.json`
 - 방마다 하루 넥슨 몫 = 하루 예산 / 방 상한 (900 / 20 = 45회). 과거 채우기도 몫에서 차감. 넘으면 남은 날짜는 다음 날 갱신이 이어서 받고 화면에 안내. 몫이 0 이면 수동 갱신은 429 quota
 - 하루 호출 수는 KST 날짜별로 파일에 남아 재시작해도 이어짐

@@ -37,7 +37,7 @@ export async function api(path, method = 'GET', body, extraHeaders = {}) {
   return json;
 }
 export const say = (el, text, err) => { el.textContent = text; el.className = 'msg' + (err ? ' err' : ''); };
-export const ERR = { no_key: '서버에 넥슨 키가 없습니다.', not_found: '그 닉네임을 넥슨에서 못 찾았습니다.', duplicate: '이미 방에 있는 캐릭터입니다.', full: '방이 가득 찼습니다 (12명).', busy: '지금 기록을 받는 중입니다. 잠시 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했습니다. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방입니다.', upstream: '넥슨에서 응답을 못 받았습니다.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자 이내입니다.', rooms_full: '방을 더 만들 수 없습니다 (최대 20개).', forbidden: '편집 링크로만 바꿀 수 있습니다.', budget: '오늘 넥슨 조회 한도를 다 썼습니다. 내일 다시 시도해 주세요.', no_member: '없는 멤버입니다.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼습니다. 내일 이어서 받습니다.', ip_limit: '오늘은 방을 더 만들 수 없습니다 (하루 2개).', create_secret: '방 만들기에는 운영자 비밀이 필요합니다.' };
+export const ERR = { no_key: '서버에 넥슨 키가 없습니다.', not_found: '그 닉네임을 넥슨에서 못 찾았습니다.', duplicate: '이미 방에 있는 캐릭터입니다.', full: '방이 가득 찼습니다 (12명).', busy: '지금 기록을 받는 중입니다. 잠시 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했습니다. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방입니다.', upstream: '넥슨에서 응답을 못 받았습니다.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자 이내입니다.', rooms_full: '방을 더 만들 수 없습니다 (최대 20개).', forbidden: '편집 링크로만 바꿀 수 있습니다.', budget: '오늘 넥슨 조회 한도를 다 썼습니다. 내일 다시 시도해 주세요.', no_member: '없는 멤버입니다.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼습니다. 내일 이어서 받습니다.', ip_limit: '오늘은 방을 더 만들 수 없습니다 (하루 2개).', day_limit: '오늘 만들 수 있는 방을 모두 만들었습니다. 내일 다시 시도해 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요합니다.' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
 export const WARN = { identity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀)' };
 

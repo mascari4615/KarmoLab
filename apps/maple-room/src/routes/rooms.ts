@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidNickname, isValidRoomCode, type MapleRoomStore, type Member, type Room } from '../store.ts';
-import { clientIp, readJson, send, type Route } from '../http.ts';
+import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 
 export interface RoomsOptions {
   /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
@@ -72,9 +72,10 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       if (method !== 'POST') return send(res, 405, { error: 'method' });
       const body = await readJson(req);
       if (options.createSecret && !sameSecret(options.createSecret, req.headers['x-create-secret'])) return send(res, 403, { error: 'create_secret' });
-      const created = store.createRoom(body.name, clientIp(req, Boolean(options.trustProxy)));
+      const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))));
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
+      if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
       if (created === 'busy') return send(res, 503, { error: 'busy' });
       return send(res, 200, { ...view(created.room, store, true), editKey: created.editKey });
     }

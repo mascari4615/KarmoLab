@@ -29,8 +29,10 @@ export const AUTO_REFRESH_AFTER_MS = 6 * 3600e3;
 const DAY_MS = 86400e3;
 /** 방마다 하루 넥슨 몫 = 전역 예산 / 방 상한. 과거 채우기도 여기서 차감, 넘으면 다음 날 */
 export const ROOM_DAILY_CALLS = Math.floor(DEFAULT_DAILY_CALLS / MAX_ROOMS);
-/** 같은 IP 가 하루에 만들 수 있는 방 수 */
+/** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
+/** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
+export const ROOM_CREATES_PER_DAY = 5;
 /** 멤버 0명인 방은 이만큼 안 열리면 정리 */
 export const EMPTY_ROOM_TTL_MS = 7 * DAY_MS;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
@@ -73,11 +75,14 @@ interface State {
   rooms: Record<string, Room>;
   /** IP 해시 -> 그날 만든 방 수 */
   creations?: Record<string, { day: string; count: number }>;
+  /** 그날 서비스 전체에서 만든 방 수 */
+  createdToday?: { day: string; count: number };
 }
 
 export interface StoreOptions {
   roomDailyCalls?: number;
   createsPerIpPerDay?: number;
+  createsPerDay?: number;
 }
 
 export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy';
@@ -113,6 +118,7 @@ export class MapleRoomStore {
   private readonly now: () => number;
   private readonly roomDailyCalls: number;
   private readonly createsPerIpPerDay: number;
+  private readonly createsPerDay: number;
   /** 종료 중. 새 작업 거절 */
   private closing = false;
 
@@ -122,6 +128,7 @@ export class MapleRoomStore {
     this.now = now;
     this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
+    this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.state = this.load();
   }
 
@@ -133,7 +140,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return { version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {} };
+      return { version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday };
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -258,8 +265,8 @@ export class MapleRoomStore {
     return removed;
   }
 
-  /** 편집 키는 여기서만 평문으로 나감. ip 는 해시로만 저장 (하루 생성 수 세기) */
-  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'busy' {
+  /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 해시로만 저장 (하루 생성 수 세기) */
+  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();
     const today = kstDate(this.now());
@@ -268,6 +275,8 @@ export class MapleRoomStore {
     for (const [key, value] of Object.entries(creations)) if (value.day !== today) delete creations[key];
     const ipKey = ip ? hashKey(ip).slice(0, 16) : '';
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
+    if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
+    if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
     if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
     let code = '';
     do code = crypto.randomBytes(8).toString('hex').slice(0, 10);
@@ -276,6 +285,7 @@ export class MapleRoomStore {
     const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [] };
     this.state.rooms[code] = room;
     if (ipKey) creations[ipKey] = { day: today, count: (creations[ipKey]?.count ?? 0) + 1 };
+    this.state.createdToday.count += 1;
     this.save();
     return { room, editKey };
   }

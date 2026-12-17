@@ -3,6 +3,7 @@
  * - NEXON_API_KEY              넥슨 오픈 API 키 (없으면 조회만, 추가와 갱신은 503)
  * - MAPLE_ROOM_DATA            저장 폴더 (기본 이 앱의 data/)
  * - MAPLE_ROOM_CREATE_SECRET   설정하면 방 생성에 X-Create-Secret 필요 (없으면 IP 당 하루 제한만)
+ * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
  * - PORT                       듣는 포트 (기본 4630)
  * - HOST                       듣는 주소 (기본 127.0.0.1). 루프백일 때만 CF-Connecting-IP 를 믿음
  * - SIGTERM, SIGINT            새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
@@ -21,7 +22,10 @@ const port = Number(process.env.PORT || DEFAULT_PORT);
 const host = process.env.HOST || '127.0.0.1';
 
 const client = new NexonMapleClient(process.env.NEXON_API_KEY, undefined, 250, DEFAULT_DAILY_CALLS, path.join(dataDir, 'nexon-budget.json'));
-const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.json'));
+const createsPerDay = Number(process.env.MAPLE_ROOM_CREATES_PER_DAY);
+const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.json'), undefined, {
+  createsPerDay: Number.isInteger(createsPerDay) && createsPerDay > 0 ? createsPerDay : undefined,
+});
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
