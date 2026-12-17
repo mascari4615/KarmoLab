@@ -8,9 +8,9 @@ const room = document.getElementById('room');
 const bar = document.getElementById('tabs');
 
 // 화면 왼쪽부터 탭 순서. 새 구역은 data-group 으로 이 중 하나를 고름
-const ORDER = ['경쟁', '성장', '소식', '장비', '분석', '관리'];
+const ORDER = ['경쟁', '주간', '성장', '소식', '장비', '분석', '관리'];
 // data-group 이 없는 구역 (다른 묶음 작업이 만든 것) 의 자리
-const BY_TAB = { 상세: '분석', 장비: '장비', 관리: '관리', 투표: '경쟁', 목표: '경쟁', 보스: '경쟁', 결산: '소식' };
+const BY_TAB = { 상세: '분석', 장비: '장비', 관리: '관리', 투표: '주간', 목표: '주간', 보스: '주간', 결산: '주간' };
 const KEY = 'maple-room-group';
 let current = sessionStorage.getItem(KEY) || ORDER[0];
 

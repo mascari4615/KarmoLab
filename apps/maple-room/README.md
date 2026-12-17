@@ -175,7 +175,7 @@ npm run typecheck
 
 - `index.html` 셸. 방 머리 (방 이름, 갱신 시각, 오늘의 한 줄 자리 `#headline`, 추가, 갱신, 링크 복사), 붙는 탭 바 `#tabs`, 새 방 만들기
 - `css/tokens.css` 디자인 토큰 (색, 글자, 간격, 모서리). `css/app.css` 공용 클래스
-- `js/shell.js` 화면 뼈대. 순위 (`data-group="home"`) 는 늘 보이는 기둥, 나머지 구역은 묶음 탭 (경쟁, 성장, 소식, 장비, 분석, 관리) 으로 한 번에 한 묶음만. 넓은 화면 (1080 이상) 은 왼쪽 순위, 오른쪽 묶음 두 기둥
+- `js/shell.js` 화면 뼈대. 순위 (`data-group="home"`) 는 늘 보이는 기둥, 나머지 구역은 묶음 탭 (경쟁, 주간, 성장, 소식, 장비, 분석, 관리) 으로 한 번에 한 묶음만. 넓은 화면 (1080 이상) 은 왼쪽 순위, 오른쪽 묶음 두 기둥
 - `js/main.js` 진입. 구역을 등록 순서대로 붙이고 머리 줄 버튼을 잇고 라우팅 시작
 - `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
 - `js/chart.js` SVG 꺾은선 공용 (날짜 가로축, 눈금, 빈 값 끊기)
@@ -192,7 +192,7 @@ npm run typecheck
 - 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 단풍 주황 `--acc` 하나, 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
 - 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
 - 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`
-- 묶음 탭: 구역은 `data-group="경쟁"` 으로 묶음 하나를 고른다 (경쟁, 성장, 소식, 장비, 분석, 관리, 늘 보이는 `home`). 없으면 `shell.js` 의 BY_TAB (data-tab 이름) 자리, 그래도 없으면 소식. 묶음 안 구역이 모두 숨으면 (`hide`) 탭도 빠짐. 멤버가 없으면 묶음 기둥째 숨김. `data-tab` 은 구역의 짧은 이름 (BY_TAB 열쇠)
+- 묶음 탭: 구역은 `data-group="경쟁"` 으로 묶음 하나를 고른다 (경쟁, 주간, 성장, 소식, 장비, 분석, 관리, 늘 보이는 `home`). 없으면 `shell.js` 의 BY_TAB (data-tab 이름) 자리, 그래도 없으면 소식. 묶음 안 구역이 모두 숨으면 (`hide`) 탭도 빠짐. 멤버가 없으면 묶음 기둥째 숨김. `data-tab` 은 구역의 짧은 이름 (BY_TAB 열쇠)
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용
