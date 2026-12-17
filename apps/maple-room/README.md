@@ -106,7 +106,8 @@ npm run typecheck
 - `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
 - `js/chart.js` SVG 꺾은선 공용 (좌표, 눈금, 빈 날 끊기)
 - `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
-- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 rank, range, members, charts, table, weekday, manage
+- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 headline, rank, detail, race, badges, score, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, manage
+- `js/derived.js` 파생 묶음 (`/derived`) 받기와 보관, 파생 구역 공용 도구 (사람 표시, 고르기 칩). 모양은 `css/sections/derived.css` (`dv-` 접두)
 
 ## 디자인 규칙
 
@@ -152,6 +153,8 @@ npm run typecheck
 
 - `rank.js` 와 `table.js` 는 `derived.exp[멤버 id]` 를 쓰면 된다: `totalExp` (10진 문자열), `formatExp` (「1.23조」), `todayGainText`, `paceText` (7일 평균), `rank` (총 경험치 순위). 첫 화면 순위 기준 (총 경험치) 과 같은 순서
 - 화면은 `public/js/derived.js` 의 `derived()` 로 받는다. 방이 바뀌거나 갱신 시각이 바뀌면 다시 받고, 받은 뒤 `render()` 를 한 번 부름
+- 오늘의 한 줄 (`#headline`) 은 묶음이 오면 `headline.js` 가 맡는다 (`data-owner`). 오기 전에는 `rank.js` 기본 문장
+- 장비 소식 (WP6) 은 `deriveBundle(room, { equip })` 의 `equip` 으로 넣으면 `feed.js` 소식에 같이 섞인다
 - 판정 기록 (추천안으로 진행, 2026-12-18): 꾸준왕 동점은 모두 받음. 비교 문장은 「레벨 n 차이, 총 경험치 x배, 한 레벨 무게 y배」
 
 ## 한계
@@ -159,6 +162,6 @@ npm run typecheck
 - 서버 쪽 정기 수집 없음. 아무도 방을 안 열면 기록이 안 쌓이고, 다음 갱신 때 최대 30일까지 거슬러 채움
 - 넥슨 호출은 키당 하루 약 1000회. 캐릭터 하나 처음 넣을 때 최대 약 94회라 방 몫 45회로는 며칠에 나눠 채움
 - 로그인 없음. 편집 키를 잃으면 되찾는 길 없음
-- 경험치 절대량은 `derive/exp-table.json` 이 아는 레벨 (1~300) 까지만. 넥슨이 필요 경험치를 바꾸면 표 갱신 필요
+- 경험치 절대량은 `derive/exp-table.json` 이 아는 레벨 (1~350) 까지만. 넥슨이 필요 경험치를 바꾸면 표 갱신 필요
 - 같은 방 작업 중 (과거 채우기, 갱신) 의 추가와 갱신은 busy 로 거절
 - 저장은 JSON 파일 하나. 프로세스 하나 전제 (여러 프로세스가 같은 폴더를 쓰면 덮어씀)

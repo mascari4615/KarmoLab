@@ -1,0 +1,30 @@
+/* 파생 구역 공용 (headline, badges, rankmove, rival, hexagon, race, score, feed). 값은 tokens.css 변수만
+   사람 표시는 .chip.static, 값 표지는 .badge, 빈 상태는 .empty (app.css) 를 그대로 쓰고 여기는 배치만 */
+.dv-who{display:inline-flex;align-items:center;gap:var(--sp-1);min-width:0;white-space:nowrap;font-weight:700}
+.dv-who i{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.dv-line{font-size:var(--fs-sm);color:var(--fg-2);margin:var(--sp-1) 0 0;overflow-wrap:anywhere}
+.dv-big{font-size:var(--fs-md);font-weight:700;line-height:1.45;overflow-wrap:anywhere;margin:0}
+.dv-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}
+.dv-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:var(--sp-3);min-width:0;font-size:var(--fs-sm)}
+.dv-card small{display:block;color:var(--fg-3);font-size:var(--fs-xs);font-weight:600}
+.dv-card b{display:block;font-size:var(--fs-md);margin:2px 0;overflow-wrap:anywhere}
+.dv-card .muted{color:var(--fg-2)}
+.dv-wrap{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.dv-wrap .chip{max-width:100%}
+.dv-wrap .chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dv-title{gap:var(--sp-2)}
+.dv-title .badge{background:var(--acc-soft);color:var(--acc)}
+.dv-lock{opacity:.5;border-style:dashed}
+.dv-sub{font-size:var(--fs-sm);font-weight:700;color:var(--fg-2);margin:var(--sp-4) 0 var(--sp-2)}
+.dv-medal{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:var(--fs-xs);font-weight:900;color:var(--acc-ink);background:var(--m)}
+.dv-g{--m:var(--gold)}.dv-s{--m:var(--silver)}.dv-b{--m:var(--bronze)}
+.dv-up{color:var(--up)}.dv-down{color:var(--down)}
+.dv-score{font-size:var(--fs-lg);font-weight:800}
+.dv-grade{display:inline-flex;align-items:center;gap:var(--sp-1)}
+.dv-feed{list-style:none;margin:0 0 var(--sp-3);padding:0}
+.dv-feed li{display:flex;gap:var(--sp-2);align-items:baseline;padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
+.dv-feed li:last-child{border-bottom:0}
+.dv-feed li i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.dv-feed li span{min-width:0;overflow-wrap:anywhere}
+.dv-day{font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);margin:0}
+svg.dv-auto{height:auto}
