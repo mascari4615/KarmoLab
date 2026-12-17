@@ -1,0 +1,81 @@
+/**
+ * 개인 기록 API (WP8b). 기록에서 계산만 하고 저장 안 함 (derive/streaks.ts, handicap.ts, then-now.ts).
+ * - GET /api/rooms/:code/records  보기 링크로 읽기, 숨긴 멤버 제외, 멤버 id, 이름, 직업만 (ocid 없음)
+ * - GET /api/demo/records         모의 방
+ * - 방 갱신 시각 + 멤버 마지막 점이 같으면 메모리 캐시 재사용 (bundleKey)
+ * - app.ts 목록에서 roomsRoute 보다 앞
+ */
+import fs from 'node:fs';
+import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
+import { send, type Route } from '../http.ts';
+import { bundleKey, jsonSafe, SEASON_START } from '../derive/bundle.ts';
+import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
+import { ghost, grass, pairStreaks, restStreak, veteran } from '../derive/streaks.ts';
+import { climb, handicapBoards } from '../derive/handicap.ts';
+import { thenNowAll } from '../derive/then-now.ts';
+import { DEMO_SEASON_START } from './derived.ts';
+
+/** 단짝 연속 상위 몇 짝까지 내보낼지 */
+const PAIRS_MAX = 10;
+const CACHE_MAX = 32;
+
+export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string): unknown {
+  const members = room.members.filter((m) => !m.hidden).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
+  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
+  const today = droom.today;
+  const per = <T>(f: (t: (typeof droom.tracks)[number]) => T) => Object.fromEntries(droom.tracks.map((t) => [t.id, f(t)]));
+  return jsonSafe({
+    name: droom.name,
+    today,
+    seasonStart,
+    members: droom.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
+    veteran: veteran(droom, today),
+    streaks: per((t) => restStreak(t, today)),
+    pairs: pairStreaks(droom, today)
+      .filter((p) => p.streak > 0 || p.best > 0)
+      .slice(0, PAIRS_MAX),
+    handicap: handicapBoards(droom, seasonStart, today),
+    climb: climb(droom, today),
+    grass: per((t) => grass(t, today)),
+    ghost: per((t) => ghost(t, today)),
+    thenNow: thenNowAll(droom, seasonStart, today),
+  });
+}
+
+export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
+  const cache = new Map<string, { key: string; body: unknown }>();
+
+  function compute(id: string, room: Room, seasonStart: string): unknown {
+    const key = bundleKey(room);
+    const hit = cache.get(id);
+    if (hit && hit.key === key) return hit.body;
+    const body = recordsBody(room, seasonStart);
+    cache.delete(id);
+    cache.set(id, { key, body });
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    return body;
+  }
+
+  return (req, res, _url, parts) => {
+    const demo = parts.length === 3 && parts[0] === 'api' && parts[1] === 'demo' && parts[2] === 'records';
+    const real = parts.length === 4 && parts[0] === 'api' && parts[1] === 'rooms' && parts[3] === 'records';
+    if (!demo && !real) return false;
+    if (req.method !== 'GET') {
+      send(res, 405, { error: 'method' });
+      return true;
+    }
+    if (demo) {
+      const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+      send(res, 200, compute('demo', room, DEMO_SEASON_START));
+      return true;
+    }
+    const code = parts[2];
+    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    if (!room) {
+      send(res, 404, { error: 'no_room' });
+      return true;
+    }
+    send(res, 200, compute(code, room, SEASON_START));
+    return true;
+  };
+}

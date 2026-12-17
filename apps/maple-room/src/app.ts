@@ -14,6 +14,7 @@ import { demoRoute } from './routes/demo.ts';
 import { derivedRoute } from './routes/derived.ts';
 import { votesRoute } from './routes/votes.ts';
 import { recapRoute } from './routes/recap.ts';
+import { recordsRoute } from './routes/records.ts';
 import { VoteStore } from './votes.ts';
 import { assetBuild, staticRoute } from './routes/static.ts';
 import { healthRoute } from './routes/health.ts';
@@ -79,6 +80,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     detailRoute(store, options.collector ?? new DetailCollector(new NexonMapleClient(undefined)), demoPath),
     votesRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞
     recapRoute(store, demoPath), // roomsRoute 보다 앞
+    recordsRoute(store, demoPath), // roomsRoute 보다 앞
     roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir, build),
