@@ -157,7 +157,7 @@ export interface GrassCell {
   filled: boolean;
 }
 
-/** 목요일 시작 주 n개. 칸 단계는 그 기간 본인 최대 증가 대비 4단계 (0 초과 ~ 1/4 = 1, ... ) */
+/** 목요일 시작 주 n개. 실제 점이 하루뿐이면 hasData false. 칸 단계는 그 기간 본인 최대 증가 대비 4단계 (0 초과 ~ 1/4 = 1, ... ) */
 export function grass(t: Track, asOf: string, weeks = GRASS_WEEKS) {
   const from = weekStart(addDays(asOf, -7 * (weeks - 1)));
   const cells: GrassCell[] = [];
@@ -177,7 +177,9 @@ export function grass(t: Track, asOf: string, weeks = GRASS_WEEKS) {
     if (level > 0) grown++;
     cells.push({ d, level, gainText: plus(x.gain), lv: x.lv, rate: x.rate, filled: x.filled });
   }
-  return { from, to: asOf, maxText: max > 0n ? `+${formatExp(max)}` : null, grown, hasData: cells.some((c) => c.level != null), cells };
+  // 실제 점이 하루뿐이면 (시즌 캐릭터 첫날 포함) 빈 상태: 「내일부터」
+  const real = t.days.filter((x) => !x.virtual && !x.filled && x.d <= asOf).length;
+  return { from, to: asOf, maxText: max > 0n ? `+${formatExp(max)}` : null, grown, hasData: real >= 2 && cells.some((c) => c.level != null), cells };
 }
 
 // ---------------------------------------------------------------- 고스트 (18)

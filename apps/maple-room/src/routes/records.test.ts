@@ -48,7 +48,7 @@ describe('records', () => {
     assert.equal(body.members.length, 6);
     assert.equal(body.thenNow.demo00000006, null);
     assert.equal(body.ghost.demo00000006, null);
-    assert.equal(body.grass.demo00000006.hasData, true); // 가상 출발점 다음 날 (오늘) 한 칸
+    assert.equal(body.grass.demo00000006.hasData, false); // 실제 기록 하루뿐 -> 내일부터
     assert.equal(typeof body.veteran.rows[0].total, 'string');
     assert.ok(body.pairs.length > 0 && body.pairs.length <= 10);
   });
