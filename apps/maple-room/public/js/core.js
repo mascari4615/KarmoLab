@@ -171,7 +171,7 @@ export async function load(quiet) {
   // 방 몫을 다 써 못 받은 날이 남음. 받는 중 안내와 따로 둠
   const deferred = Boolean(state.room.deferred) && !busyNow;
   const notice = state.justCreated && canEdit
-    ? '방을 만들었습니다. 지금 주소창의 링크는 편집 링크입니다. 따로 저장해 두고, 친구에게는 「보기 링크 복사」로 받은 링크를 주세요.'
+    ? '방을 만들었습니다. 지금 주소창의 링크는 편집 링크입니다. 따로 저장해 두고, 친구에게는 보기 링크 복사로 받은 링크를 주세요.'
     : deferred ? '오늘 이 방의 넥슨 조회 몫을 다 써서 남은 과거 기록은 내일 이어서 받습니다.' : '';
   state.justCreated = false;
   $('notice').classList.toggle('hide', !notice);

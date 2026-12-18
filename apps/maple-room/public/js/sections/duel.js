@@ -6,7 +6,7 @@ import { contests, waitHtml, who, nameOf, pickChips, shortDate, dow } from '../c
 let pick = [];
 
 const cell = (s, est) => (s == null
-  ? '<td class="ct-cell none">·</td>'
+  ? '<td class="ct-cell none">-</td>'
   : `<td class="ct-cell" style="--p:${Math.min(1, s / 600)}">${s}${est ? '<small>*</small>' : ''}</td>`);
 
 function line(d, r) {

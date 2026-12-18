@@ -34,7 +34,7 @@ export default {
     }).join('');
     const woke = p.woke.length
       ? `<ul class="wp-woke">${p.woke.map((w) => `<li><span class="muted num">${md(w.d)}</span><span>${esc(tidy(w.text))}</span></li>`).join('')}</ul>`
-      : '<p class="pl-line">찔린 날 오르면 여기에 「찔리고 일어남」 이 남아요</p>';
+      : '<p class="pl-line">찔린 날 오르면 여기에 찔리고 일어남 이 남아요</p>';
     el.innerHTML = `<ul class="wp-pokes">${rows}</ul><p class="msg" id="wpPokeMsg">${demo ? '모의 방은 찌르기를 받지 않아요' : ''}</p><div class="pl-sub">찔리고 일어남 <small class="muted">최근 7일</small></div>${woke}`;
     if (demo) return;
     el.querySelectorAll('[data-poke]').forEach((b) => {

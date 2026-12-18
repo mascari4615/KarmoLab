@@ -23,7 +23,7 @@ function line(r, past) {
 }
 
 export default {
-  html: '<section id="challengeBox" data-group="주간" data-tab="두 배"><div class="sec-head"><h2>두 배 도전</h2><span class="badge hide" id="pfChTop"></span></div><p class="sec-note">이번 주 평소의 2배를 걸고 달려요. 선언은 목, 금에만, 성공하면 칭호 「두 배 달성」</p><div id="pfChallenge"></div></section>',
+  html: '<section id="challengeBox" data-group="주간" data-tab="두 배"><div class="sec-head"><h2>두 배 도전</h2><span class="badge hide" id="pfChTop"></span></div><p class="sec-note">이번 주 평소의 2배를 걸고 달려요. 선언은 목, 금에만, 성공하면 칭호 두 배 달성</p><div id="pfChallenge"></div></section>',
   render() {
     const el = $('pfChallenge');
     const top = $('pfChTop');

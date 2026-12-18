@@ -22,7 +22,7 @@ export default {
     el.innerHTML = s.goals.length
       ? `<ul class="sc-list">${s.goals.map((g) => `<li><div class="sc-pair">${who(g.memberId, g.name)}<span class="num">Lv${g.lv} → <b>Lv${g.level}</b></span><small class="muted num">${md(g.by)}까지${g.state === 'ahead' || g.state === 'behind' ? `, ${g.daysLeft}일 남음` : ''}</small></div><div class="sc-state">${BADGE[g.state]}</div>`
         + `<div class="pl-track sc-bar" role="img" aria-label="${Math.round(g.progress * 100)}%"><i style="width:${(g.progress * 100).toFixed(1)}%;background:var(${BAR[g.state]})"></i></div><p class="pl-line">${esc(g.text)}</p></li>`).join('')}</ul>`
-      : `<div class="empty">${canEdit ? '아래에서 멤버 목표를 정하면 하루 약속 선이 생겨요' : '아직 선언한 목표가 없어요. 편집 링크에서 멤버마다 「Lv 몇까지 언제까지」 를 정해요'}</div>`;
+      : `<div class="empty">${canEdit ? '아래에서 멤버 목표를 정하면 하루 약속 선이 생겨요' : '아직 선언한 목표가 없어요. 편집 링크에서 멤버마다 Lv 몇까지 언제까지 를 정해요'}</div>`;
     edit.classList.toggle('hide', !canEdit);
     if (!canEdit || !s.members.length) return;
     if (!pick || !s.members.some((m) => m.id === pick)) pick = s.members[0].id;

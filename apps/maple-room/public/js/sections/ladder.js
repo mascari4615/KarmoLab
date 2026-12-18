@@ -21,6 +21,6 @@ export default {
     };
     el.innerHTML = '<ul class="in-list">' + rows.map((r) => `<li class="in-col"><div class="in-row">${who(d, r.memberId)}<small class="num">Lv.${r.lv}</small>${r.paceKind === 'created' ? '<span class="badge">생성일 기준</span>' : ''}</div>`
       + (r.paceKind ? `<div class="in-rungs">${r.rungs.map(rung).join('')}</div>` : `<small class="in-sub">${r.idle ? '최근 7일 성장이 없어 예상 못 해요. 다시 오르면 채워져요' : '기록 둘째 날부터 예상해요'}</small>`) + '</li>').join('') + '</ul>'
-      + '<p class="sec-note">7일 실제 하루 증가 평균이 그대로일 때. 「n등」 은 그 고지를 예상한 사람 중 도착 순서. 10년 넘게 걸리면 「먼 미래」. 기록 하루뿐인 새 캐릭터 (60일 안) 는 생성일부터 평균</p>';
+      + '<p class="sec-note">7일 실제 하루 증가 평균이 그대로일 때. n등 은 그 고지를 예상한 사람 중 도착 순서. 10년 넘게 걸리면 먼 미래. 기록 하루뿐인 새 캐릭터 (60일 안) 는 생성일부터 평균</p>';
   },
 };

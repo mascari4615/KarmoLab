@@ -32,7 +32,7 @@ export default {
         const hw = m.homeworkLatest;
         const hwText = t.homework != null ? `숙제 ${t.homeworkText}` : hw ? `숙제 ${hw.text ?? pct(hw.pct)} (${md(hw.d)})` : '숙제 모름';
         return `<li>${rings(t)}<div class="in-col">${who(d, m.memberId)}<small class="in-sub num">경험치 ${pct(t.exp)}, ${esc(hwText)}, 접속 ${t.access == null ? '모름' : t.access ? '함' : '안 함'}</small>`
-          + `<span class="in-stars" aria-label="최근 7일 별 ${m.stars}개">${m.days.map((x) => `<i class="${x.star ? 'on' : x.exp == null ? 'none' : ''}" title="${esc(md(x.d))}">${x.star ? '★' : '·'}</i>`).join('')}</span></div></li>`;
+          + `<span class="in-stars" aria-label="최근 7일 별 ${m.stars}개">${m.days.map((x) => `<i class="${x.star ? 'on' : x.exp == null ? 'none' : ''}" title="${esc(md(x.d))}">${x.star ? '★' : '-'}</i>`).join('')}</span></div></li>`;
       }).join('') + '</ul>'
       + '<p class="sec-note">경험치 = 그날 증가 / 평소 하루 (결투와 같은 기준). 숙제 = 전날 대비 성장한 심볼 지역 / 만렙 아닌 지역 (확정값이라 하루 늦음). 접속 = 넥슨이 주는 최근 7일 접속 여부라 하루 단위는 아님</p>';
   },

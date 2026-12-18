@@ -24,7 +24,7 @@ export default {
       ? '<ul class="in-list">' + has.map((x, i) => `<li><span class="in-rank">${i + 1}</span>${who(d, x.m.memberId)}${x.r.newToday ? '<span class="badge acc">오늘 경신</span>' : ''}<span class="in-right"><b class="num">${esc(tidy(x.r.best.sumText))}</b><small class="num">${span === 1 ? '' : `${esc(md(shiftDate(x.r.best.end, -(span - 1))))} ~ `}${esc(md(x.r.best.end))}${x.r.best.est ? ' 추정' : ''}</small></span></li>`).join('') + '</ul>'
       : `<div class="empty">${span === 1 ? '하루' : span + '일'} 구간은 하루 증가가 ${span}일 이어지면 채워져요${wait2.length ? ` (가장 빠른 사람 ${Math.min(...wait2.map((x) => x.r.waitDays))}일 뒤)` : ''}</div>`;
     const later = has.length && wait2.length ? `<p class="sec-note">아직: ${wait2.map((x) => `${esc(x.m.name)} ${x.r.waitDays}일 뒤`).join(', ')}</p>` : '';
-    el.innerHTML = seg + body + later + '<p class="sec-note">구간 = 하루 증가가 빠짐없이 이어진 날들. 기록 빈 날을 나눠 채운 구간은 「추정」</p>';
+    el.innerHTML = seg + body + later + '<p class="sec-note">구간 = 하루 증가가 빠짐없이 이어진 날들. 기록 빈 날을 나눠 채운 구간은 추정</p>';
     for (const b of el.querySelectorAll('#runsSpan button')) b.onclick = () => { span = +b.dataset.s; this.render(); };
   },
 };
