@@ -5,15 +5,16 @@
  * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP (/64, IPv6 는 /48 묶음도) 마다 방 한 주 새 투표자 수,
  *   새 투표자의 첫 표는 방 시간당 상한, 같은 기기의 표 바꾸기는 기기 시간당 상한 (방 상한을 안 씀. 한 기기가 바꾸기를 반복해 방 전체 투표를 막지 못하게)
  * - 한 주 투표자 상한 = max(30, 보이는 멤버 x 3) (voterCapFor)
- * - IP 는 주마다 바뀌는 메모리 열쇠의 HMAC 가명으로만 (daily-hmac.ts). 지난 주 열쇠와 오래된 속도 기록은 10분마다 정리
+ * - IP 는 주마다 바뀌는 열쇠의 HMAC 가명으로만 (daily-hmac.ts, 열쇠는 같은 폴더 maple-room-keys.json). 오래된 속도 기록은 10분마다 정리
  * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스). 종료 때 flush
- * - 속도 제한 기록은 메모리. 재시작하면 비워짐 (투표자 상한과 투표 창은 파일에 남아 그대로)
+ * - IP 마다 한 주 새 투표자 수는 저장본 newVoters (IP 가명 열쇠만, 이번 주 것만) 에 남아 재시작 (하루 수십 번 배포) 해도 이어짐 (점검 6차 중2).
+ *   분, 시간 단위 속도 기록은 메모리라 재시작하면 비워짐
  * - path 가 없으면 메모리만 (시험)
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { addDays, kstDate, weekStart } from './derive/common.ts';
-import { DailyHmac } from './daily-hmac.ts';
+import { DailyHmac, keyFileBeside } from './daily-hmac.ts';
 import { JsonFile } from './json-file.ts';
 import { VOTE_RULES, type Ballot, type FrozenWeek } from './derive/vote.ts';
 
@@ -69,6 +70,8 @@ interface RoomPlay {
 interface State {
   version: 1;
   rooms: Record<string, RoomPlay>;
+  /** 'IP 가명|방|주' -> 그 주 새 투표자 수 (이번 주 것만, 옛 저장본에는 없음) */
+  newVoters?: Record<string, number>;
 }
 
 export type CastError = 'closed' | 'voters_full' | 'rate_limit' | 'new_voter_limit';
@@ -90,15 +93,19 @@ export class VoteStore {
     this.filePath = filePath;
     this.now = now;
     this.state = this.load();
-    this.ipTags = new DailyHmac(now, (ms) => weekStart(kstDate(ms)));
-    this.file = new JsonFile(filePath, () => this.state, saveDelayMs);
+    this.ipTags = new DailyHmac(now, (ms) => weekStart(kstDate(ms)), { keyFile: keyFileBeside(filePath), purpose: 'votes' });
+    const week = weekStart(kstDate(now()));
+    for (const [k, n] of Object.entries(this.state.newVoters ?? {})) if (k.endsWith(`|${week}`) && Number.isInteger(n) && n > 0) this.newVoters.set(k, n);
+    delete this.state.newVoters;
+    this.file = new JsonFile(filePath, () => this.snapshot(), saveDelayMs);
   }
 
   private load(): State {
     if (!this.filePath || !fs.existsSync(this.filePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8')) as Partial<State>;
-      return { version: 1, rooms: parsed.rooms ?? {} };
+      const newVoters = parsed.newVoters && typeof parsed.newVoters === 'object' ? parsed.newVoters : {};
+      return { version: 1, rooms: parsed.rooms ?? {}, newVoters };
     } catch (error) {
       const aside = `${this.filePath}.corrupt-${Date.now()}`;
       try {
@@ -109,6 +116,13 @@ export class VoteStore {
       console.error(`[maple-room] 투표 저장본 읽기 실패, 빈 상태로 시작. 원본 보존 위치: ${aside}`, error);
       return { version: 1, rooms: {} };
     }
+  }
+
+  /** 저장할 모양: 방 기록 + 이번 주 새 투표자 수 */
+  private snapshot(): State {
+    const week = weekStart(kstDate(this.now()));
+    const newVoters = Object.fromEntries([...this.newVoters].filter(([k]) => k.endsWith(`|${week}`)));
+    return { ...this.state, newVoters };
   }
 
   private save(): void {

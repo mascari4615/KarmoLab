@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DailyHmac } from './daily-hmac.ts';
+import { DailyHmac, keyFileBeside } from './daily-hmac.ts';
 import { DEFAULT_DAILY_CALLS, TransientError, confirmedUntil, detailDailyCallsFor, kstDate, type CallMeter, type CharacterMeta, type NexonMapleClient, type Point } from './collect/nexon.ts';
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
@@ -211,7 +211,7 @@ export class MapleRoomStore {
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
   private readonly detailDailyCalls: number;
-  /** 방 생성 IP 가명 (날마다 바뀌는 메모리 열쇠) */
+  /** 방 생성 IP 가명 (날마다 바뀌는 열쇠, 같은 폴더 maple-room-keys.json 에 남아 재시작해도 그날 IP 별 생성 수가 이어짐) */
   private readonly ipTags: DailyHmac;
   /** 종료 중. 새 작업 거절 */
   private closing = false;
@@ -228,7 +228,7 @@ export class MapleRoomStore {
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
-    this.ipTags = new DailyHmac(now);
+    this.ipTags = new DailyHmac(now, kstDate, { keyFile: keyFileBeside(statePath), purpose: 'store' });
     this.state = this.load();
   }
 
@@ -415,7 +415,7 @@ export class MapleRoomStore {
     return removed;
   }
 
-  /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 메모리 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
+  /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
   createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();

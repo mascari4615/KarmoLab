@@ -21,7 +21,7 @@ import type { PokeIn } from './derive/poke.ts';
 import { COMMENT_RULES, type CommentIn } from './derive/comments.ts';
 import { VoteStore } from './votes.ts';
 import { JsonFile } from './json-file.ts';
-import { DailyHmac } from './daily-hmac.ts';
+import { DailyHmac, keyFileBeside } from './daily-hmac.ts';
 import { kstDate } from './collect/nexon.ts';
 
 export const SOCIAL_LIMITS = {
@@ -113,6 +113,8 @@ interface RoomSocial {
 interface State {
   version: 1;
   rooms: Record<string, RoomSocial>;
+  /** 'IP 가명|방|날' -> 그날 새 기기 해시들 (오늘 것만, 옛 저장본에는 없음). 재시작해도 IP 마다 하루 새 기기 상한이 이어지게 (점검 6차 중2) */
+  devices?: Record<string, string[]>;
 }
 
 export type SocialError = 'already' | 'closed' | 'full' | 'rate_limit' | 'new_device_limit' | 'device_limit' | 'line_full' | 'line_mine';
@@ -123,7 +125,7 @@ export class SocialStore {
   private readonly filePath: string | null;
   private readonly now: () => number;
   private readonly file: JsonFile;
-  /** IP 가명 (날마다 바뀌는 메모리 열쇠의 HMAC) */
+  /** IP 가명 (날마다 바뀌는 열쇠의 HMAC, 열쇠는 같은 폴더 maple-room-keys.json) */
   private readonly ipTags: DailyHmac;
   private prunedAt = 0;
   private readonly hits = new Map<string, number[]>();
@@ -134,8 +136,19 @@ export class SocialStore {
     this.filePath = filePath;
     this.now = now;
     this.state = this.load();
-    this.file = new JsonFile(filePath, () => this.state, saveDelayMs);
-    this.ipTags = new DailyHmac(now);
+    const today = kstDate(now());
+    for (const [k, list] of Object.entries(this.state.devices ?? {}))
+      if (k.endsWith(`|${today}`) && Array.isArray(list)) this.devices.set(k, new Set(list.filter((v) => typeof v === 'string').slice(0, SOCIAL_LIMITS.newDevicesPerIpPerDay)));
+    delete this.state.devices;
+    this.file = new JsonFile(filePath, () => this.snapshot(), saveDelayMs);
+    this.ipTags = new DailyHmac(now, kstDate, { keyFile: keyFileBeside(filePath), purpose: 'social' });
+  }
+
+  /** 저장할 모양: 방 기록 + 오늘 새 기기 기록 */
+  private snapshot(): State {
+    const today = kstDate(this.now());
+    const devices = Object.fromEntries([...this.devices].filter(([k]) => k.endsWith(`|${today}`)).map(([k, set]) => [k, [...set]]));
+    return { ...this.state, devices };
   }
 
   /** 메모리 지도 정리 (10분에 한 번): 지난 날 새 기기 기록, 한 시간 넘게 쓰기 없는 속도 기록 */
@@ -158,7 +171,8 @@ export class SocialStore {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8')) as Partial<State>;
       if (!parsed || typeof parsed !== 'object' || (parsed.rooms != null && typeof parsed.rooms !== 'object')) throw new Error('모양이 다름');
-      return { version: 1, rooms: parsed.rooms ?? {} };
+      const devices = parsed.devices && typeof parsed.devices === 'object' ? parsed.devices : {};
+      return { version: 1, rooms: parsed.rooms ?? {}, devices };
     } catch (error) {
       const aside = `${this.filePath}.corrupt-${Date.now()}`;
       try {
