@@ -52,6 +52,7 @@ export const ROOM_ADD_DAILY_CALLS = MAX_MEMBERS_PER_ROOM * 4;
 export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_ADD_DAILY_CALLS, Math.floor(dailyBudget * 0.2));
 /**
  * 넥슨에서 「없음」 으로 끝난 추가의 하루 상한 (보안 리뷰 3 M3). 성공 추가는 위 추가 몫 그대로.
+ * 「없음」 = 넥슨을 부르고 not_found 로 끝난 추가 (확정 없음 OPENAPI00003/00004 와 그 밖의 4xx, 실시간 값 없음). 1시간 기억 적중은 호출이 없어 안 셈
  * - 방마다 하루 10회. 넘으면 그 방 추가는 그날 add_fail_limit (넥슨 호출 전에 막음)
  * - 서비스 전체 하루 60회. 넘으면 오늘 「없음」 이 한 번이라도 난 방만 막음 (깨끗한 방의 정상 추가는 계속)
  *   그래서 없는 닉네임으로 쓸 수 있는 전역 추가 몫은 최대 60 + 방 수 (20) 회, 나머지는 성공 추가 몫
@@ -524,9 +525,12 @@ export class MapleRoomStore {
       if (found === 'missing') {
         for (const [key, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(key);
         this.missing.set(missKey, this.now());
-        this.countAddFail(room);
       }
-      if (!found || found === 'missing') return { ok: false, error: 'not_found' };
+      // 확정 없음이든 그 밖의 4xx 든 넥슨을 부르고 못 찾은 추가는 실패 상한에 셈 (보안 리뷰 3 R5 는 코드 없는 400 으로 재현)
+      if (!found || found === 'missing') {
+        this.countAddFail(room);
+        return { ok: false, error: 'not_found' };
+      }
       const ocid = found;
       const id = ocid.slice(0, 12);
       const existing = room.members.find((m) => m.id === id);
@@ -541,7 +545,10 @@ export class MapleRoomStore {
       }
       if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       const live = await this.client.point(ocid, undefined, meter, true);
-      if (!live) return { ok: false, error: 'not_found' };
+      if (!live) {
+        this.countAddFail(room);
+        return { ok: false, error: 'not_found' };
+      }
       live.point.d = kstDate(this.now());
       const member: Member = { id, pid: newPid(), ocid, unionDay: live.point.d, liveAt: this.now(), ...live.meta, series: [live.point] };
       const pending = this.backfillDates(member.created, new Set([live.point.d]));

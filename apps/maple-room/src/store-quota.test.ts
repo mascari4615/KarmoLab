@@ -196,6 +196,14 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.equal((await store.addMember(code, 'aaaa')).ok, true);
   });
 
+  it('코드 없는 400 같은 확정 아닌 「못 찾음」 도 실패 상한에 셈 (보안 리뷰 3 R5 의 가짜 넥슨 모양)', async () => {
+    const { store, code, calls } = setup();
+    const before = calls();
+    for (let i = 0; i < ROOM_ADD_FAILS_PER_DAY; i += 1) assert.deepEqual(await store.addMember(code, 'zzKey'), { ok: false, error: 'not_found' });
+    assert.deepEqual(await store.addMember(code, 'zzKey'), { ok: false, error: 'add_fail_limit' });
+    assert.equal(calls() - before, ROOM_ADD_FAILS_PER_DAY);
+  });
+
   it('실패 상한 아래의 「없음」 은 성공 추가를 막지 않음 (「없음」 4회 + 11명 = 추가 몫 48)', async () => {
     const { store, code } = setup();
     for (let i = 0; i < 4; i += 1) await store.addMember(code, `zzMiss${i}`);
