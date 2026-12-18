@@ -179,15 +179,17 @@ export class VoteStore {
 
   /**
    * 투표 (같은 기기는 창 안에서 바꾸기). 고를 멤버 확인은 부르는 쪽 (보이는 멤버인지).
-   * week = 이번 주 시작, open = 투표 창 안인지 (derive/vote.ts voteWindow)
+   * week = 이번 주 시작, open = 투표 창 안인지 (derive/vote.ts voteWindow).
+   * counts = 투표자 상한에 세는 표 (지금 후보에게 간 표). 화면 집계에서 빠진 표 (구경만, 숨김이 된 멤버에게 간 표) 가
+   * 가득 찬 주에 새 투표자를 막지 않게. 없으면 모든 표
    */
-  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string, cap: number = VOTE_RULES.votersPerWeek, kind: VoteKind = 'mvp'): { ok: true } | { ok: false; error: CastError } {
+  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string, cap: number = VOTE_RULES.votersPerWeek, kind: VoteKind = 'mvp', counts?: (pick: string) => boolean): { ok: true } | { ok: false; error: CastError } {
     if (!open) return { ok: false, error: 'closed' };
     const voter = VoteStore.voterKey(code, token);
     const boxes = kind === 'dress' ? (this.room(code).dress ??= {}) : this.room(code).weeks;
     const box = boxes[week] ?? {};
     const isNew = !box[voter];
-    if (isNew && Object.keys(box).length >= cap) return { ok: false, error: 'voters_full' };
+    if (isNew && Object.values(box).filter((b) => !counts || counts(b.pick)).length >= cap) return { ok: false, error: 'voters_full' };
     this.pruneMemory();
     const ipHash = this.ipTags.tag(ipKey);
     if (!this.allow(`ip|${ipHash}`, VOTE_LIMITS.writesPerIpPerMinute, 60e3)) return { ok: false, error: 'rate_limit' };

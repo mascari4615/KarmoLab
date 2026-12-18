@@ -145,7 +145,9 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const players = visible.filter((m) => !spectators.has(publicId(m)));
     if (players.length < 2) return send(res, 409, { error: 'few_members' });
     const win = voteWindow(clockDay);
-    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(players.length));
+    // 상한은 화면 집계와 같은 표만 셈 (지금 후보에게 간 표). 구경만, 숨김이 된 멤버에게 간 묵은 표가 자리를 차지하지 않게
+    const candidates = new Set(players.map((m) => publicId(m)));
+    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(players.length), 'mvp', (p) => candidates.has(p));
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
     const droom = contestRoom();
     return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), votes.goalTarget(code), resolveFor(droom)));

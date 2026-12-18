@@ -170,6 +170,25 @@ describe('친구 투표', () => {
     assert.equal(more, Math.min(VOTE_LIMITS.newVotersPerPrefix48PerWeek, visible * 3 - 30));
   });
 
+  it('투표자 칸은 집계에 드는 표만 셈: 구경만이 된 멤버에게 간 묵은 표가 가득 찬 주에 새 투표자를 막지 않음', async () => {
+    // 30칸을 서로 다른 IPv4 로 채우되 10표는 나중에 구경만이 될 멤버에게
+    let filled = 0;
+    for (let n = 0; n < 30; n++) {
+      const r = await vote({ name: `채움${n}`, pick: n < 10 ? 'demo00000003' : 'demo00000001' }, tok(4000 + n), `10.9.${n}.1`);
+      if (r.status === 200) filled += 1;
+      clock += 11_000;
+    }
+    assert.equal(filled, 30);
+    assert.equal((await vote({ name: '늦은친구', pick: 'demo00000001' }, tok(4100), '10.9.100.1')).status, 409, '칸이 참');
+    clock += 11_000;
+    room = { ...room, settings: { ...room.settings, prefs: { demo00000003: { spectator: true } } } };
+    // 화면 집계는 20표. 묵은 10표가 자리를 차지하지 않아 새 투표자가 들어감
+    assert.equal((await getVotes()).current.voters, 20);
+    const late = await vote({ name: '늦은친구', pick: 'demo00000001' }, tok(4100), '10.9.101.1');
+    assert.equal(late.status, 200);
+    assert.equal(((await late.json()) as any).current.voters, 21);
+  });
+
   it('IP 가명은 주 단위 HMAC: 목요일 3명 뒤 금요일에도 같은 IP 새 투표자 막힘, 지난 주 메모리는 정리', async () => {
     const ip = '10.4.4.4';
     for (let i = 1; i <= VOTE_LIMITS.newVotersPerIpPerWeek; i++) assert.equal((await vote({ name: `표${i}`, pick: 'demo00000003' }, tok(500 + i), ip)).status, 200);
