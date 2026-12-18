@@ -1,0 +1,50 @@
+/**
+ * 방 경험치 점유율 (3차 C6, op.gg 역할 비중 도넛, Wrapped 장르 비율) + 그날 1등 띠 (C32, F1 랩 리더 차트).
+ * - 도넛: 기간 실제 하루 증가 합 중 각자 몫 %
+ * - 날 막대: 날마다 방 전체 증가를 100% 로 쌓은 몫 (그날 실제 하루가 있는 멤버만)
+ * - 1등 띠: 날마다 그날 가장 많이 오른 사람 (실제 하루가 둘 이상, 증가 > 0). 동점이면 tie
+ * - 날 수가 많으면 최근 90일만 (cut). 도넛은 기간 전체
+ * 순수 함수
+ */
+import { formatExp } from './common.ts';
+import type { DerivedRoom } from './exp.ts';
+import { datesBetween, exactDays } from './spot-days.ts';
+
+export const SHARE_RULES = { maxDays: 90 } as const;
+
+const pctOf = (a: bigint, b: bigint) => (b > 0n ? Number((a * 10000n) / b) / 100 : 0);
+
+export function expShare(room: DerivedRoom, from: string, to: string = room.today) {
+  const per = new Map(room.tracks.map((tr) => [tr.id, new Map(exactDays(tr, from, to).map((x) => [x.d, x.gain]))]));
+  const sums = room.tracks.map((tr) => ({ id: tr.id, sum: [...per.get(tr.id)!.values()].reduce((a, g) => a + g, 0n) }));
+  const total = sums.reduce((a, s) => a + s.sum, 0n);
+  const donut = sums.map((s) => ({ id: s.id, pct: pctOf(s.sum, total), text: formatExp(s.sum) })).sort((a, b) => b.pct - a.pct);
+  let dates = datesBetween(from, to);
+  const cut = dates.length > SHARE_RULES.maxDays;
+  if (cut) dates = dates.slice(-SHARE_RULES.maxDays);
+  const crowns = new Map(room.tracks.map((t) => [t.id, 0]));
+  const days = dates.map((d) => {
+    const list = room.tracks.map((t) => ({ id: t.id, g: per.get(t.id)!.get(d) })).filter((x): x is { id: string; g: bigint } => x.g != null);
+    const dayTotal = list.reduce((a, x) => a + x.g, 0n);
+    const top = list.reduce((a, x) => (x.g > a ? x.g : a), 0n);
+    const leaders = list.length >= 2 && top > 0n ? list.filter((x) => x.g === top).map((x) => x.id) : [];
+    if (leaders.length === 1) crowns.set(leaders[0], crowns.get(leaders[0])! + 1);
+    return {
+      d,
+      totalText: formatExp(dayTotal),
+      parts: list.filter((x) => x.g > 0n).map((x) => ({ id: x.id, pct: pctOf(x.g, dayTotal) })),
+      leader: leaders.length === 1 ? leaders[0] : null,
+      tie: leaders.length > 1,
+    };
+  });
+  return {
+    from,
+    to,
+    cut,
+    totalText: formatExp(total),
+    ready: total > 0n,
+    donut,
+    days,
+    crowns: [...crowns.entries()].map(([id, n]) => ({ id, n })).filter((c) => c.n > 0).sort((a, b) => b.n - a.n),
+  };
+}

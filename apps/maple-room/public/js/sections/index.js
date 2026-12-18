@@ -68,6 +68,7 @@ export const SECTIONS = [
   'quadrant',
   'formcard',
   'style',
+  'expshare',
   'splits',
   'manage',
   'settings',

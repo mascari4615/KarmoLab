@@ -86,6 +86,11 @@
 .sp-radar{max-width:420px;margin:var(--sp-2) auto 0}
 .sp-st .sp-right{flex:none;width:46%}
 
+/* 경험치 점유율 (C6, C32) */
+.sp-share{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3);margin-top:var(--sp-2)}
+.sp-donut{flex:none;margin:0 auto}
+.sp-share-list{flex:1;min-width:200px;margin-top:0}
+
 /* 레벨 스플릿 (C9) */
 .sp-sps{list-style:none;margin:var(--sp-2) 0 0;padding:0}
 .sp-sp{display:flex;align-items:center;gap:var(--sp-2);padding:3px 0;font-size:var(--fs-xs)}
