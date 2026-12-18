@@ -67,7 +67,7 @@ npm run typecheck
   넥슨 기록 변화 (`lastChangedAt`) = 갱신 때 오늘 쪽 새 점의 레벨이나 경험치가 앞 점과 다를 때 (지난 날 채우기와 값이 그대로인 매일 수집은 안 셈, 옛 저장본은 읽을 때 마지막 갱신 시각). 방 활동 = max(넥슨 기록 변화, 편집 `editedAt`, 생성, 마지막 멤버 추가). 편집은 검증을 통과해 상태가 실제로 바뀐 것만 (같은 값 재저장, 404, 속도 제한, 키 틀림은 아님)
 - 같은 사람 (IP, IPv6 는 /64) 이 동시에 가진 방은 3개 (`creator_limit`). 방에는 영속 열쇠 HMAC 의 16진 4자 가명만 남김 (충돌 허용, IP 를 되돌릴 수 없음)
 - 방 생성 `POST /api/rooms` 는 Content-Type `application/json` 만 (다른 사이트 form POST 차단). 다른 쓰기도 본문이 있으면 JSON 만 (415)
-- 멤버 추가는 오늘 기록 (ocid 1 + 실시간 3) 만 즉시, 방 몫과 따로 추가 전용 몫으로 막음: 방마다 하루 48회 (12명분), 서비스 전체 하루 예산의 20%. 없는 닉네임도 1회 차감, 넘으면 429 add_quota. 넥슨을 부르고 「없음」 (not_found) 으로 끝난 추가 (확정 없음 코드와 그 밖의 4xx 모두) 는 따로 방마다 하루 10회 (넘으면 그 방 추가는 넥슨 호출 전에 429 `add_fail_limit`), 서비스 전체 하루 60회 (넘으면 오늘 「없음」 이 난 방만 막고 깨끗한 방은 계속, 보안 리뷰 3 M3). 같은 방 같은 닉네임 「없음」 은 1시간 기억 (넥슨 0회, 실패 수에도 안 셈). 실패 수와 전역 추가 수는 저장본에 남아 재시작해도 이어짐. 이미 있는 닉네임은 넥슨 호출 전에 duplicate. 과거 채우기는 방 몫에서 멤버 사이를 돌아가며 하루씩
+- 멤버 추가는 오늘 기록 (ocid 1 + 실시간 3) 만 즉시, 방 몫과 따로 추가 전용 몫으로 막음: 방마다 하루 48회 (12명분), 서비스 전체 하루 예산의 20%. 없는 닉네임도 1회 차감, 넘으면 429 add_quota. 같은 방 같은 닉네임 「없음」 은 1시간 기억 (넥슨 0회). 전역 추가 수는 저장본에 남아 재시작해도 이어짐. 「없음」 으로 끝난 추가만 따로 세는 상한은 없음 (한계 절). 이미 있는 닉네임은 넥슨 호출 전에 duplicate. 과거 채우기는 방 몫에서 멤버 사이를 돌아가며 하루씩
 - 갱신 순서: 오늘 기록을 받은 지 오래된 멤버부터 전원 오늘 기록 먼저, 확정값과 과거 채우기는 남은 몫으로 라운드 로빈, 장비는 그 뒤
 - 방마다 하루 넥슨 몫 = (하루 예산 - 상세 몫) / 방 상한 (765 / 20 = 38회). 방 몫 합과 상세 몫의 합이 예산을 안 넘음. 12명 방의 오늘 기록 한 회차 (36회) 가 들어감. 단 매일 새벽 수집이 어제 확정값을 먼저 받으므로 7명 넘는 방은 개발 키 예산에서 낮 실시간이 그만큼 줄어듦 (아래 「하루 예산 분배」). 과거 채우기도 몫에서 차감. 넘으면 남은 날짜는 다음 날 갱신이 이어서 받고 화면에 안내. 몫이 0 이면 수동 갱신은 429 quota
 - 하루 호출 수는 KST 날짜별로 파일에 남아 재시작해도 이어짐
@@ -352,7 +352,7 @@ npm run typecheck
 | WP8a 남은 몫 + WP8c 계정 소식, 심볼 숙제, 주간 계정, 장비 전당 | `src/derive/account-news.ts`, `derive/homework.ts`, `derive/ranking.ts`, `derive/hall.ts`, `src/collect/weekly.ts`, `src/routes/account.ts` (+ 시험), `fixtures/demo-account.json`, `public/js/account.js`, `public/js/sections/homework.js` (성장), `server.js`, `trophy.js` (경쟁), `hall.js` (장비), `css/sections/account.css` (`ac-` 접두) | `collect/nexon.ts` `Point.world`, `store.ts` `Member.weekly?` 와 `nexon`, `persist()`, `daily-run.ts` 주간 호출 한 줄, `news.ts` `extra`, `bundle.ts` 계정 소식 한 줄, `routes/derived.ts` 모의 붙이기 한 줄, `sections/index.js`, `app.ts`, `index.html` link |
 | 방 설정 (시즌, 페이서, 배경, 결투 짝) | `src/room-settings.ts`, `src/routes/settings.ts` (+ 시험), `src/collect/pacer.ts`, `public/js/sections/settings.js`, `css/sections/settings.css` | `store.ts` `Room.settings` 와 설정 메서드, `daily-run.ts` 페이서 호출 한 줄, 시즌을 쓰는 경로의 인자 (`derived`, `contests`, `records`, `recap`, `share`, `social`, `votes`), `derive/duel.ts`, `backdrops.ts`, `recap.ts`, `bundle.ts` 선택 인자, `sections/headline.js` 배지, `sections/index.js`, `app.ts`, `index.html` link |
 | 2차 묶음 1 경쟁 놀이 (결투, 토너먼트, 리그, 배경, 페이서, 썬데이, 환산, 운세) | `src/derive/duel.ts`, `tournament.ts`, `league.ts`, `backdrops.ts`, `pacer.ts`, `sunday.ts`, `exp-convert.ts`, `fortune.ts` (+ 시험, `contest-test-helpers.ts`), `src/routes/contests.ts` (+ 시험), `fixtures/demo-pacer.json`, `public/js/contests.js`, `public/js/sections/duel.js`, `tournament.js`, `league.js`, `backdrop.js`, `pacer.js`, `sunday.js`, `convert.js`, `fortune.js`, `css/sections/contests.css` | `sections/index.js`, `app.ts`, `index.html` link, `sections/rank.js` (줄 클래스 한 줄과 import) |
-| 2차 쓰기 놀이 (찌르기 B1, 소식 댓글 B25, 추가 실패 상한) | `src/derive/poke.ts`, `derive/comments.ts` (+ `poke.test.ts`), `src/routes/writeplay.test.ts`, `src/screen-comments.test.ts`, `public/js/comments.js`, `public/js/sections/poke.js`, `css/sections/writeplay.css` (`wp-` 접두) | `social.ts`, `routes/social.ts`, `store.ts` 추가 경로, `fixtures/demo-social.json`, `sections/index.js`, `index.html` link, `sections/feed.js` 훅 한 줄, `core.js` ERR 한 칸 |
+| 2차 쓰기 놀이 (찌르기 B1, 소식 댓글 B25) | `src/derive/poke.ts`, `derive/comments.ts` (+ `poke.test.ts`), `src/routes/writeplay.test.ts`, `src/screen-comments.test.ts`, `public/js/comments.js`, `public/js/sections/poke.js`, `css/sections/writeplay.css` (`wp-` 접두) | `social.ts`, `routes/social.ts`, `fixtures/demo-social.json`, `sections/index.js`, `index.html` link, `sections/feed.js` 훅 한 줄, `sections/weekboard.js` 찌르기 한 줄과 아이콘 |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
@@ -372,3 +372,4 @@ npm run typecheck
 - 경험치 절대량은 `derive/exp-table.json` 이 아는 레벨 (1~350) 까지만. 넥슨이 필요 경험치를 바꾸면 표 갱신 필요
 - 같은 방 작업 중 (과거 채우기, 갱신) 의 추가와 갱신은 busy 로 거절
 - 저장은 JSON 파일 하나. 프로세스 하나 전제 (여러 프로세스가 같은 폴더를 쓰면 덮어씀)
+- 실패 추가 상한 없음 (사용자 2026-12-18 결정). 편집 키 방 몇 개가 서로 다른 없는 닉네임으로 전역 추가 몫을 다 쓰는 보안 리뷰 3 R5 재현은 남음 (방마다 하루 48회, 전역 20% 상한만)

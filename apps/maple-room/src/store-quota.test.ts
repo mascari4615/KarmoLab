@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NexonMapleClient, confirmedUntil, detailDailyCallsFor, kstDate, type Fetcher } from './collect/nexon.ts';
-import { MapleRoomStore, ADD_FAILS_PER_DAY, DATE_RETRY_LIMIT, ROOM_ADD_FAILS_PER_DAY, type StoreOptions, MAX_ROOMS, roomDailyCallsFor, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
+import { MapleRoomStore, DATE_RETRY_LIMIT, type StoreOptions, MAX_ROOMS, roomDailyCallsFor, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
 
 const DAY = 86400e3;
 /** KST 12:00 */
@@ -138,8 +138,7 @@ describe('방 몫 분배 (리뷰 2)', () => {
   });
 
   it('없는 닉네임 반복 추가는 추가 전용 몫에서 멈추고, 다른 방 갱신은 계속된다', async () => {
-    // 실패 상한을 풀고 추가 몫만 봄 (실패 상한은 아래 M3 시험)
-    const { store, code, calls, advance } = setup({ store: { roomAddFailsPerDay: 1000, addFailsPerDay: 1000 } });
+    const { store, code, calls, advance } = setup();
     const other = store.createRoom('other', '2.2.2.2');
     if (typeof other === 'string') throw new Error(other);
     assert.equal((await store.addMember(other.room.code, 'aaaa')).ok, true);
@@ -183,90 +182,16 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.equal(calls() - before, 3, '1시간 뒤에는 다시 물음');
   });
 
-  it('「없음」 으로 끝난 추가는 방마다 하루 10회, 넘으면 넥슨 호출 전에 add_fail_limit, 다음 날 풀림 (보안 리뷰 3 M3)', async () => {
-    const { store, code, calls, advance } = setup();
-    const before = calls();
-    for (let i = 0; i < ROOM_ADD_FAILS_PER_DAY; i += 1) assert.deepEqual(await store.addMember(code, `zzMiss${i}`), { ok: false, error: 'not_found' });
-    assert.equal(calls() - before, ROOM_ADD_FAILS_PER_DAY);
-    // 11번째는 실제 닉네임이어도 막힘 (넥슨 0회)
-    assert.deepEqual(await store.addMember(code, 'aaaa'), { ok: false, error: 'add_fail_limit' });
-    assert.deepEqual(await store.addMember(code, 'zzMiss99'), { ok: false, error: 'add_fail_limit' });
-    assert.equal(calls() - before, ROOM_ADD_FAILS_PER_DAY);
-    advance(DAY);
-    assert.equal((await store.addMember(code, 'aaaa')).ok, true);
-  });
-
-  it('코드 없는 400 같은 확정 아닌 「못 찾음」 도 실패 상한에 셈 (보안 리뷰 3 R5 의 가짜 넥슨 모양)', async () => {
-    const { store, code, calls } = setup();
-    const before = calls();
-    for (let i = 0; i < ROOM_ADD_FAILS_PER_DAY; i += 1) assert.deepEqual(await store.addMember(code, 'zzKey'), { ok: false, error: 'not_found' });
-    assert.deepEqual(await store.addMember(code, 'zzKey'), { ok: false, error: 'add_fail_limit' });
-    assert.equal(calls() - before, ROOM_ADD_FAILS_PER_DAY);
-  });
-
-  it('실패 상한 아래의 「없음」 은 성공 추가를 막지 않음 (「없음」 4회 + 11명 = 추가 몫 48)', async () => {
+  it('전역 추가 수는 재시작해도 이어짐 (저장본에서 읽음)', async () => {
     const { store, code } = setup();
-    for (let i = 0; i < 4; i += 1) await store.addMember(code, `zzMiss${i}`);
-    for (const n of NAMES.slice(0, 11)) {
-      await store.idle(code);
-      assert.equal((await store.addMember(code, n)).ok, true, n);
-    }
-  });
-
-  it('전역 「없음」 60회 뒤에는 오늘 실패가 3회 이상인 방만 막고, 오타 한두 번인 방과 깨끗한 방의 추가는 계속', async () => {
-    const { store, calls } = setup({ store: { createsPerDay: 100 } });
-    const rooms: string[] = [];
-    for (let n = 0; n < 8; n += 1) {
-      const made = store.createRoom(`r${n}`, `3.3.${n}.1`);
-      if (typeof made === 'string') throw new Error(made);
-      rooms.push(made.room.code);
-    }
-    const before = calls();
-    // 방 6개 x 10 = 60
-    for (const code of rooms.slice(0, 6)) for (let i = 0; i < ROOM_ADD_FAILS_PER_DAY; i += 1) await store.addMember(code, `zzG${i}`);
-    assert.equal(calls() - before, ADD_FAILS_PER_DAY);
-    // 일곱째 방: 「없음」 3회까지는 물음, 그 뒤는 막힘
-    for (let i = 0; i < 3; i += 1) assert.deepEqual(await store.addMember(rooms[6], `zzH${i}`), { ok: false, error: 'not_found' });
-    assert.deepEqual(await store.addMember(rooms[6], 'zzH9'), { ok: false, error: 'add_fail_limit' });
-    assert.equal(calls() - before, ADD_FAILS_PER_DAY + 3);
-    // 오타 한 번 난 방도 바른 닉네임은 됨
-    await store.addMember(rooms[7], 'zzTypo');
-    await store.idle(rooms[7]);
-    // 여덟째 방 (실패 없음) 은 정상 추가
-    assert.equal((await store.addMember(rooms[7], 'aaaa')).ok, true);
-  });
-
-  it('보안 리뷰 3 R5 재현: 방 4개가 서로 다른 없는 닉네임 50개씩이어도 전역 추가 몫을 못 다 쓰고 다른 방 추가는 성공', async () => {
-    const { store, code: victim, calls } = setup();
-    const attackers: string[] = [];
-    for (let n = 0; n < 4; n += 1) {
-      const made = store.createRoom(`a${n}`, `4.4.${n}.1`);
-      if (typeof made === 'string') throw new Error(made);
-      attackers.push(made.room.code);
-    }
-    const before = calls();
-    let notFound = 0;
-    let limited = 0;
-    for (const code of attackers)
-      for (let i = 0; i < 50; i += 1) {
-        const r = await store.addMember(code, `zzR5n${i}`);
-        if (!r.ok && r.error === 'not_found') notFound += 1;
-        if (!r.ok && r.error === 'add_fail_limit') limited += 1;
-      }
-    assert.equal(notFound, 4 * ROOM_ADD_FAILS_PER_DAY);
-    assert.equal(limited, 4 * (50 - ROOM_ADD_FAILS_PER_DAY));
-    assert.equal(calls() - before, 4 * ROOM_ADD_FAILS_PER_DAY, '넥슨 호출 40 (예전 180)');
-    assert.equal((await store.addMember(victim, 'aaaa')).ok, true);
-  });
-
-  it('실패 수와 전역 추가 수는 재시작해도 이어짐', async () => {
-    const { store, code, calls } = setup();
-    for (let i = 0; i < ROOM_ADD_FAILS_PER_DAY; i += 1) await store.addMember(code, `zzP${i}`);
+    for (let i = 0; i < 5; i += 1) await store.addMember(code, `zzP${i}`);
     const file = (store as unknown as { statePath: string }).statePath;
     await store.shutdown(0);
-    const again = new MapleRoomStore(new NexonMapleClient('k', async () => { throw new Error('넥슨 호출 없어야 함'); }, 0, 900, ''), file, () => START);
-    assert.deepEqual(await again.addMember(code, 'aaaa'), { ok: false, error: 'add_fail_limit' });
-    assert.ok(calls() >= ROOM_ADD_FAILS_PER_DAY);
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as { addCallsToday?: { count: number } };
+    assert.equal(saved.addCallsToday?.count, 5);
+    const again = new MapleRoomStore(new NexonMapleClient('k', async () => ({ status: 400, json: async () => ({ error: { name: 'OPENAPI00004' } }) }), 0, 900, ''), file, () => START);
+    await again.shutdown(0);
+    assert.equal((JSON.parse(fs.readFileSync(file, 'utf8')) as { addCallsToday?: { count: number } }).addCallsToday?.count, 5);
   });
 
   it('확정 없음이 아닌 4xx (키 오류, 점검, 준비 중) 와 5xx 는 기억하지 않음', async () => {
