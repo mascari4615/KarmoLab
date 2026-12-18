@@ -71,7 +71,7 @@ export function settingsRoute(store: MapleRoomStore, demoPath: string, options: 
     if (what === 'season') {
       const start = body.start;
       const end = body.end ?? null;
-      const bad = checkSeason(start, end, today);
+      const bad = checkSeason(start, end, today, room.seasons?.at(-1)?.end ?? null);
       if (bad) return send(res, 400, { error: bad });
       return done(store.setSeason(code, start as string, end as string | null));
     }

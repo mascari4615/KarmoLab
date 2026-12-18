@@ -78,3 +78,24 @@ describe('시즌 끝내기 끝날 (점검 7차 하9)', () => {
     assert.deepEqual(ended, [{ nextStart: '2026-12-01' }]);
   });
 });
+
+describe('얼린 시즌과 겹치는 시즌 끝내기 (점검 8차 하1)', () => {
+  it('checkSeasonEnd: 지금 시작일이 보관본 끝날 이하면 overlaps_archive', () => {
+    assert.equal(checkSeasonEnd('2026-11-01', '2026-11-30', '2026-12-17', null, '2026-11-30'), 'overlaps_archive');
+    assert.equal(checkSeasonEnd('2026-12-01', '2026-12-10', '2026-12-17', null, '2026-11-30'), null);
+  });
+
+  it('시작일이 보관본과 겹치면 409, 아무것도 안 얼림 (보관함 중복과 옛 보관본 밀림 막기)', async () => {
+    ended = [];
+    const keep = room.seasons;
+    room.seasons = [{ no: 1, start: '2026-10-19', end: '2026-11-15' } as never];
+    try {
+      const { status, body } = await endWith('2026-11-30');
+      assert.equal(status, 409);
+      assert.equal(body.error, 'overlaps_archive');
+      assert.equal(ended.length, 0);
+    } finally {
+      room.seasons = keep;
+    }
+  });
+});
