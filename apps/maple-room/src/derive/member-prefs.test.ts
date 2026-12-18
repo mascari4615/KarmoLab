@@ -82,6 +82,17 @@ describe('두 배 도전 B26', () => {
     assert.equal(live.day, 1);
     assert.equal(challengeRow(r, { member: 'id-없음', week, at: 0 }), null);
   });
+  it('금요일 선언은 목요일 증가를 안 셈 (점검 7차 하7: 목요일에 몰아친 뒤 선언)', () => {
+    const r = room();
+    const week = '2026-12-03';
+    const kst = (d: string) => Date.parse(`${d}T12:00:00+09:00`);
+    const thu = challengeRow(r, { member: 'id-두배', week, at: kst('2026-12-03') })!;
+    const fri = challengeRow(r, { member: 'id-두배', week, at: kst('2026-12-04') })!;
+    assert.equal(thu.pct, 135); // 목요일 선언 = 주 전체 (위 시험과 같음)
+    assert.equal(fri.pct, 128); // 금 ~ 수 3억 x 6 = 18억, 목표 14억
+    assert.ok(BigInt(fri.gain) < BigInt(thu.gain));
+    assert.equal(fri.target, thu.target);
+  });
   it('판정 소식: 성공은 목표를 넘은 날, 실패는 주 끝 다음 날. 성공 횟수는 칭호 열쇠', () => {
     const r = room();
     const list = [{ member: 'id-두배', week: '2026-12-03', at: 0 }, { member: 'id-꾸준', week: '2026-12-03', at: 0 }, { member: 'id-늦게', week: '2026-12-03', at: 0 }];

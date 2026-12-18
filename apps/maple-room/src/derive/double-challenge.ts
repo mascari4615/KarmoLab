@@ -2,11 +2,12 @@
  * 두 배 도전 선언 (2차 B26). 멤버가 「이번 주 평소의 2배」 를 걸면 주간 탭에 진행 막대, 주가 끝나면 판정과 소식 한 줄, 성공은 칭호 (전시대 `x2`).
  * - 주 = 메이플 주 (목요일 시작, 7일). 선언은 그 주 목, 금 (KST) 만 (주 중반에 몰아친 뒤 선언하는 것을 막음)
  * - 평소 = 7일 결투와 같은 기준 (derive/duel.ts duelBase: 주 시작 전 7일 평균 하루 증가, 없으면 레벨 필요 경험치의 20%)
- * - 목표 = 평소 x 7일 x 2. 진행 = 그 주 하루 증가 합 (가상 출발점에서 온 증가는 뺌, 음수 날은 0)
+ * - 목표 = 평소 x 7일 x 2. 진행 = 선언한 날 (KST) 부터 주 끝까지 하루 증가 합 (가상 출발점에서 온 증가는 뺌, 음수 날은 0).
+ *   금요일에 걸면 목요일 증가는 안 셈 (점검 7차 하7: 목요일에 몰아친 뒤 금요일에 거는 길이 열려 있었음). 목표는 그대로 7일치
  * - 판정 = 방 기록의 마지막 날이 그 주 끝 (수요일) 을 지났을 때. 기록에서 매번 다시 계산 (저장은 선언만)
  * 순수 함수. 시각은 인자로
  */
-import { addDays, dayDiff, formatExp, weekStart } from './common.ts';
+import { addDays, dayDiff, formatExp, kstDate, weekStart } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { duelBase, hasRealBefore } from './duel.ts';
 import type { NewsItem } from './news.ts';
@@ -63,8 +64,11 @@ export function challengeRow(room: DerivedRoom, c: Challenge): ChallengeRow | nu
   if (!tr) return null;
   const end = addDays(c.week, CHALLENGE_RULES.days - 1);
   const base = duelBase(tr, c.week, room);
+  // 진행 시작 = 선언한 날. 주 밖 시각 (옛 저장본, 시험의 0) 은 주 시작으로
+  const said = kstDate(c.at);
+  const from = said > c.week && said <= end ? said : c.week;
   let gain = 0n;
-  for (let d = c.week; d <= end && d <= room.today; d = addDays(d, 1)) {
+  for (let d = from; d <= end && d <= room.today; d = addDays(d, 1)) {
     const p = dayOf(tr, d);
     if (!p || p.virtual || p.gain == null || !hasRealBefore(tr, d)) continue;
     if (p.gain > 0n) gain += p.gain;
