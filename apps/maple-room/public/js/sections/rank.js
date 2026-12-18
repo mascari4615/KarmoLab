@@ -5,6 +5,7 @@
 import { $, esc, fix, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN } from '../core.js';
 import { derived } from '../derived.js';
 import { faceAvatar, roomFaces } from '../face.js';
+import { backdropClass } from '../contests.js';
 
 // 얼굴 원은 face.js faceAvatar 하나 (그림 대리 경로 검사, 그림 실패 때 직업 첫 글자)
 // 최근 하루 증가 (레벨 1 = 100%). 점이 하나뿐이면 null. 추월 판정용. 「하루 1등」 은 여기서 정하지 않음 (서버 총 경험치 증가 기준 하나)
@@ -84,7 +85,7 @@ export default {
     list.innerHTML = rows.length
       ? rows.map((m, i) => {
         const v = rowView(m, ok ? d : null);
-        return `<li class="rk" style="--c:${colorOf(m)}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${esc(m.name)} 상세 보기">
+        return `<li class="rk${backdropClass(m.id)}" style="--c:${colorOf(m)}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${esc(m.name)} 상세 보기">
           ${i < 3 ? `<span class="medal num" aria-label="${i + 1}위">${i + 1}</span>` : `<span class="no num">${i + 1}</span>`}
           ${faceAvatar(m, faces[m.id])}
           <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span></div><div class="meta">${v.chips}<span class="num lvt" title="${esc(m.cls)}">${v.lv}</span></div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
