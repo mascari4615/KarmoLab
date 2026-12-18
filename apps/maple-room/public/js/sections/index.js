@@ -92,6 +92,7 @@ export const SECTIONS = [
   'onlyyou',
   'thresholds',
   'missions',
+  'podium',
   'manage',
   'settings',
   'memberprefs',
