@@ -109,6 +109,21 @@ describe('요약 지표 8칸', () => {
     const r = memberSummary([member('a', s)], 'a', { seasonStart: S });
     assert.match(stat(r, 'avg').sub!, /20\.0% \/ 일, 2일/);
   });
+
+  it('평균 일일 일수와 휴식일 「판정 n일」 이 같은 정의 (점검 6차 하3: 28일과 판정 29일 중)', () => {
+    // 40일 이어진 기록, 오늘은 실시간 점
+    const s = series(S, [...Array(40)].map((_, i) => i * 10));
+    s.at(-1)!.live = true;
+    const r = memberSummary([member('a', s)], 'a', { seasonStart: S });
+    assert.match(stat(r, 'avg').sub!, /, 29일$/);
+    assert.match(stat(r, 'rest').sub!, /^판정 29일 중/);
+    // 기록이 창보다 짧은 새 멤버도 같음 (첫 점은 하루 증가가 없어 둘 다 뺌)
+    const n = series(S, [10, 20, 30, 40, 50]);
+    n.at(-1)!.live = true;
+    const r2 = memberSummary([member('a', n)], 'a', { seasonStart: S });
+    assert.match(stat(r2, 'avg').sub!, /, 3일$/);
+    assert.match(stat(r2, 'rest').sub!, /^판정 3일 중/);
+  });
 });
 
 describe('공식 랭킹, 이력, 요일, 레이더', () => {

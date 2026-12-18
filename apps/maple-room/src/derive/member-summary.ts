@@ -87,9 +87,12 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   // 기록은 충분한데 최근 창에 없음 (기록이 멈춘 멤버)
   const stale = real.length >= 2 && win.length === 0 ? `최근 ${SUMMARY_WINDOW_DAYS}일 기록 없음 (마지막 ${last!.d})` : null;
 
-  // 1. 평균 일일: 창 안 첫 실제 점과 끝 점 사이 증가 / 일수 (구멍은 고르게 나눈 것과 같음).
+  // 1. 평균 일일: 기준 점과 끝 점 사이 증가 / 일수 (구멍은 고르게 나눈 것과 같음).
   //    오늘 실시간 점은 하루가 덜 차 평균을 낮추므로 끝 점은 그 앞 날 (휴식일과 같은 규칙, 앞 날이 없으면 오늘 그대로)
-  const first = win[0];
+  //    기준 점 = 창 첫 실제 점의 바로 전날 실제 점 (있으면). 그래서 창 첫날의 하루 증가도 들어가 일수가 휴식일의 「판정 n일」 과 같음 (점검 6차 하3)
+  const winFirst = win[0];
+  const beforeFirst = winFirst ? real[real.indexOf(winFirst) - 1] : undefined;
+  const first = beforeFirst && beforeFirst.d === addDays(winFirst.d, -1) ? beforeFirst : winFirst;
   const end = last && last.live && last.d === today && win.length > 2 ? win.at(-2)! : last;
   const spanDays = first && end ? dayDiff(first.d, end.d) : 0;
   if (first && end && spanDays > 0) {
