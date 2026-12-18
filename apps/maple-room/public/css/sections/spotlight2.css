@@ -8,3 +8,11 @@
 .sx-row:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--radius-sm)}
 .sx-row.on .sp-who{text-decoration:underline;text-underline-offset:3px}
 .sx-row .sp-right span{display:block}
+
+/* 방 명장면 (C13) */
+.sx-mms{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:var(--sp-2)}
+.sx-mm{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;padding:var(--sp-3);border-radius:var(--radius-sm);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,var(--surface-2)),var(--surface-2) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.sx-mm-day{font-size:var(--fs-xl);color:var(--fg)}
+.sx-mm-day small{font-size:var(--fs-xs);color:var(--fg-3);font-weight:600}
+.sx-mm-who{display:flex;flex-wrap:wrap;gap:2px var(--sp-2);min-width:0;font-size:var(--fs-xs)}
+.sx-mm small{font-size:var(--fs-xs);color:var(--fg-3);overflow-wrap:anywhere}

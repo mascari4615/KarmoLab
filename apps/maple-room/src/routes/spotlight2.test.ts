@@ -48,23 +48,26 @@ const get = async (p: string) => {
 describe('spotlight 둘째 묶음', () => {
   it('모의 방: 키가 다 있고 NaN 없음', async () => {
     const { body, text } = await get('/api/demo/spotlight');
-    assert.ok(body.gap.ready);
+    assert.ok(body.gap.ready && body.moments.ready);
     assert.ok(!text.includes('NaN'));
   });
 
   it('첫날 변형은 빈 상태', async () => {
     const { body } = await get('/api/demo/spotlight?v=day1');
     assert.equal(body.gap.ready, false);
+    assert.equal(body.moments.ready, false);
   });
 
   it('숨긴 멤버는 어디에도 없고, 구경만 멤버는 겨루는 판 (거리, 명장면의 붙은 날) 에서만 빠짐', async () => {
     const { body, text } = await get(`/api/rooms/${CODE}/spotlight`);
     assert.ok(!text.includes(HIDDEN));
     assert.ok(!body.gap.rows.some((r: any) => r.id === WATCH));
+    assert.ok(!(body.moments.cards.find((c: any) => c.key === 'close')?.ids ?? []).includes(WATCH));
   });
 
   it('보는 사람 기간을 따름', async () => {
     const { body } = await get(`/api/rooms/${CODE}/spotlight?from=2026-12-10&to=2026-12-16`);
     assert.deepEqual([body.gap.from, body.gap.to], ['2026-12-10', '2026-12-16']);
+    assert.ok(body.moments.cards.every((c: any) => c.d >= '2026-12-10' && c.d <= '2026-12-16'));
   });
 });

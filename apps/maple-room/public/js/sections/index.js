@@ -72,6 +72,7 @@ export const SECTIONS = [
   'forecast',
   'splits',
   'gap',
+  'moments',
   'manage',
   'settings',
   'memberprefs',
