@@ -4,6 +4,8 @@
 .pf-b{--tc:var(--fg-3);display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:var(--pill);border:1.5px solid var(--tc);color:var(--tc);font-size:var(--fs-xs);font-weight:800;line-height:1;background:transparent}
 .pf-show.wide{flex-wrap:wrap;align-self:flex-start;gap:var(--sp-1);margin:var(--sp-1) 0}
 .pf-show.wide .pf-b{padding:0 var(--sp-2)}
+/* 허세 칩 (두 배 도전 실패 다음 날 하루). 전시 배지와 달리 채운 회색 */
+.pf-bluff{display:inline-grid;place-items:center;height:20px;padding:0 6px;border-radius:var(--pill);font-size:var(--fs-xs);font-weight:800;line-height:1;color:var(--fg-2);background:var(--surface-3);white-space:nowrap}
 .t-bronze{--tc:var(--bronze)}.t-silver{--tc:var(--silver)}.t-gold{--tc:var(--gold)}
 .pf-b.t-rainbow{--tc:var(--acc);border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(90deg,var(--down),var(--gold),var(--up),var(--sky)) border-box}
 /* 순위 밖 「구경 중」 줄 (순위 목록 아래 따로 둔 목록. 넓은 화면의 두 열 격자 칸 수를 안 건드림) */
@@ -46,4 +48,6 @@
 .rk .meta .pf-show{margin-left:var(--sp-2);vertical-align:top;line-height:0}
 .rk .meta .pf-b{min-width:16px;height:16px;padding:0 3px;border-width:1px}
 /* 폰은 레벨 줄이 레벨, 퍼센트, 메달로 꽉 차 배지가 잘림. 순위 줄 전시는 넓은 화면만, 폰은 상세 머리와 구경 중 줄 */
-@media (max-width:520px){.rk:not(.pf-watch) .meta .pf-show{display:none}}
+/* 허세 칩 (하루뿐) 은 폰 순위 줄에도 남김 */
+@media (max-width:520px){.rk:not(.pf-watch) .meta .pf-show:not(:has(.pf-bluff)),.rk:not(.pf-watch) .meta .pf-show .pf-b{display:none}}
+.rk .meta .pf-bluff{height:16px;padding:0 5px}

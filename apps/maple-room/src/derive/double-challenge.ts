@@ -115,6 +115,20 @@ export function challengeBoard(room: DerivedRoom, list: Challenge[]): ChallengeB
   return { week, rows, past, wins };
 }
 
+/**
+ * 허세 칩 (2차 B26): 도전에 실패한 멤버는 주가 끝난 다음 날 (목요일, 실패 소식과 같은 날) 하루 「허세」.
+ * 기준일 = 방 기록의 마지막 날. 구경만 멤버는 놀림 칭호처럼 빼고 (spectators), 기준 없음 (nobase) 은 실패가 아님
+ */
+export function bluffOf(room: DerivedRoom, list: Challenge[], spectators: ReadonlySet<string> = new Set()): Record<string, { week: string; pct: number }> {
+  const out: Record<string, { week: string; pct: number }> = {};
+  for (const c of list) {
+    if (spectators.has(c.member) || addDays(c.week, CHALLENGE_RULES.days) !== room.today) continue;
+    const r = challengeRow(room, c);
+    if (r?.state === 'fail') out[r.memberId] = { week: r.week, pct: r.pct };
+  }
+  return out;
+}
+
 /** 판정 소식: 성공은 목표를 넘은 날, 실패는 주가 끝난 다음 날 (목요일) */
 export function challengeNews(room: DerivedRoom, list: Challenge[]): NewsItem[] {
   const out: NewsItem[] = [];

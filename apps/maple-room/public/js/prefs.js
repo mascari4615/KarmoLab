@@ -37,11 +37,13 @@ const row = (id) => ok()?.members.find((m) => m.id === id) ?? null;
 /** 구경만 (B15) 멤버인가. 순위 줄이 그 멤버를 순위 밖 「구경 중」 줄로 보냄 */
 export const isSpectator = (id) => Boolean(row(id)?.spectator);
 
-/** 전시대 배지 (B9). 순위 줄은 한 글자 메달 (wide=false), 상세 머리는 이름까지 */
+/** 전시대 배지 (B9). 순위 줄은 한 글자 메달 (wide=false), 상세 머리는 이름까지. 두 배 도전 실패 다음 날은 앞에 「허세」 칩 (B26) */
 export function showcaseChips(id, wide = false) {
-  const list = row(id)?.showcase ?? [];
-  if (!list.length) return '';
-  return `<span class="pf-show${wide ? ' wide' : ''}">${list.map((s) => `<span class="pf-b t-${esc(s.tier)}" title="${esc(`${s.label} ${s.tierLabel}`)}" aria-label="전시 ${esc(`${s.label} ${s.tierLabel}`)}">${esc(wide ? `${s.label} ${s.tierLabel}` : Array.from(s.label)[0])}</span>`).join('')}</span>`;
+  const r = row(id);
+  const list = r?.showcase ?? [];
+  const bluff = r?.bluff ? `<span class="pf-bluff" title="${esc(`두 배 도전 실패 (${r.bluff.pct}%), 오늘 하루`)}" aria-label="허세, 두 배 도전 실패">허세</span>` : '';
+  if (!list.length && !bluff) return '';
+  return `<span class="pf-show${wide ? ' wide' : ''}">${bluff}${list.map((s) => `<span class="pf-b t-${esc(s.tier)}" title="${esc(`${s.label} ${s.tierLabel}`)}" aria-label="전시 ${esc(`${s.label} ${s.tierLabel}`)}">${esc(wide ? `${s.label} ${s.tierLabel}` : Array.from(s.label)[0])}</span>`).join('')}</span>`;
 }
 
 /**

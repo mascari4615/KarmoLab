@@ -20,8 +20,8 @@ import { kstDate, weekStart } from '../derive/common.ts';
 import type { DerivedRoom } from '../derive/exp.ts';
 import { seasonOf, settingsKey, type RoomSettings } from '../room-settings.ts';
 import { titleTiers } from '../derive/title-tiers.ts';
-import { applyPrefs, checkShowcase, isPose, POSE_ACTIONS, POSE_EMOTIONS, POSE_LABEL, SHOWCASE_MAX, showcaseOf, showcaseOptions, type PrefsMap } from '../derive/member-prefs.ts';
-import { challengeBoard, challengeOpen, CHALLENGE_RULES, pruneChallenges, type Challenge } from '../derive/double-challenge.ts';
+import { applyPrefs, checkShowcase, isPose, POSE_ACTIONS, POSE_EMOTIONS, POSE_LABEL, SHOWCASE_MAX, showcaseOf, showcaseOptions, spectatorIds, type PrefsMap } from '../derive/member-prefs.ts';
+import { bluffOf, challengeBoard, challengeOpen, CHALLENGE_RULES, pruneChallenges, type Challenge } from '../derive/double-challenge.ts';
 import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 
@@ -35,11 +35,13 @@ type Source = Pick<RoomSettings, 'prefs' | 'challenges'>;
 export function prefsBody(droom: DerivedRoom, seasonStart: string, src: Source, today: string) {
   const prefs = src.prefs ?? {};
   const board = challengeBoard(droom, src.challenges ?? []);
-  const tiers = titleTiers(droom, seasonStart, droom.today);
+  // 두 배 도전 성공은 단계 칭호 한 칸 건너뛰기, 실패는 다음 날 허세 칩 (2차 B26)
+  const tiers = titleTiers(droom, seasonStart, droom.today, board.wins);
+  const bluff = bluffOf(droom, src.challenges ?? [], spectatorIds(prefs));
   const members = droom.tracks.map((t) => {
     const p = prefs[t.id] ?? {};
     const options = showcaseOptions(tiers.members.find((m) => m.memberId === t.id), board.wins[t.id] ?? 0);
-    return { id: t.id, name: t.name, cls: t.cls, showcase: showcaseOf(p.showcase, options), picked: p.showcase ?? [], options, spectator: Boolean(p.spectator), pose: p.pose ?? null };
+    return { id: t.id, name: t.name, cls: t.cls, showcase: showcaseOf(p.showcase, options), picked: p.showcase ?? [], options, spectator: Boolean(p.spectator), pose: p.pose ?? null, bluff: bluff[t.id] ?? null };
   });
   return jsonSafe({
     today,

@@ -61,6 +61,8 @@ export interface TierItem {
   tierLabel: string | null;
   next: number | null;
   left: number | null;
+  /** 두 배 도전 성공으로 한 칸 건너뛴 칭호 (2차 B26). 횟수는 그대로, 단계만 한 칸 위 */
+  skipped?: boolean;
 }
 
 export interface TierMember {
@@ -80,7 +82,25 @@ export interface TitleTiers {
   members: TierMember[];
 }
 
-export function titleTiers(room: DerivedRoom, seasonStart: string, upTo: string = room.today): TitleTiers {
+/**
+ * 단계 건너뛰기 (2차 B26): 두 배 도전 성공 한 번에 칭호 하나가 한 칸 위로. 다음 단계까지 남은 수가 가장 적은 칭호부터
+ * (같으면 횟수 많은 순), 칭호마다 한 번, 무지개 (끝) 는 건너뛸 칸이 없어 빠짐. 남은 성공은 버림 (칭호가 생기면 그때 붙음)
+ */
+export function applySkips(items: TierItem[], n: number): TierItem[] {
+  const out = items.map((x) => ({ ...x }));
+  for (let k = 0; k < n; k++) {
+    const pick = out.filter((x) => !x.skipped && x.next != null).sort((a, b) => a.left! - b.left! || b.count - a.count)[0];
+    if (!pick) break;
+    const i = TIER_STEPS.findIndex((s) => s.tier === pick.tier);
+    const up = TIER_STEPS[i + 1];
+    const after = TIER_STEPS[i + 2] ?? null;
+    Object.assign(pick, { tier: up.tier, tierLabel: up.label, next: after?.min ?? null, left: after ? Math.max(0, after.min - pick.count) : null, skipped: true });
+  }
+  return out;
+}
+
+/** skips = 멤버 id -> 두 배 도전 성공 횟수 (2차 B26, double-challenge.ts challengeBoard wins). 없으면 건너뛰기 없음 */
+export function titleTiers(room: DerivedRoom, seasonStart: string, upTo: string = room.today, skips: Record<string, number> = {}): TitleTiers {
   const first = room.tracks.flatMap((t) => realDays(t, upTo).map((x) => x.d)).sort()[0] ?? upTo;
   const cap = addDays(upTo, -(TIER_MAX_DAYS - 1));
   const from = [first, seasonStart, cap].sort().pop()!;
@@ -95,12 +115,13 @@ export function titleTiers(room: DerivedRoom, seasonStart: string, upTo: string 
   }
   const members = room.tracks.map((t): TierMember => {
     const c = counts.get(t.id)!;
-    const items = [...c.entries()]
+    const counted = [...c.entries()]
       .map(([key, count]) => {
         const s = tierOf(count, TIER_STEPS);
         return { key, label: TITLE_LABEL[key], count, tier: s.tier, tierLabel: s.label, next: s.next, left: s.left };
       })
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    const items = applySkips(counted, skips[t.id] ?? 0);
     const runs = growthRuns(t, from, upTo);
     const st = tierOf(runs.best, STREAK_STEPS);
     return { memberId: t.id, name: t.name, items, streak: { ...runs, tier: st.tier, tierLabel: st.label, next: st.next, left: st.left }, tiered: items.filter((i) => i.tier).length };
