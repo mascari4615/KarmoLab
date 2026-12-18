@@ -54,11 +54,12 @@ export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_A
  * 넥슨에서 「없음」 으로 끝난 추가의 하루 상한 (보안 리뷰 3 M3). 성공 추가는 위 추가 몫 그대로.
  * 「없음」 = 넥슨을 부르고 not_found 로 끝난 추가 (확정 없음 OPENAPI00003/00004 와 그 밖의 4xx, 실시간 값 없음). 1시간 기억 적중은 호출이 없어 안 셈
  * - 방마다 하루 10회. 넘으면 그 방 추가는 그날 add_fail_limit (넥슨 호출 전에 막음)
- * - 서비스 전체 하루 60회. 넘으면 오늘 「없음」 이 한 번이라도 난 방만 막음 (깨끗한 방의 정상 추가는 계속)
- *   그래서 없는 닉네임으로 쓸 수 있는 전역 추가 몫은 최대 60 + 방 수 (20) 회, 나머지는 성공 추가 몫
+ * - 서비스 전체 하루 60회. 넘으면 오늘 「없음」 이 3회 이상 난 방만 막음 (오타 한두 번인 방과 깨끗한 방의 추가는 계속, 보안 리뷰 4)
+ *   그래서 없는 닉네임으로 쓸 수 있는 전역 추가 몫은 최대 60 + 방 수 (20) x 3 회, 나머지는 성공 추가 몫
  */
 export const ROOM_ADD_FAILS_PER_DAY = 10;
 export const ADD_FAILS_PER_DAY = 60;
+export const ADD_FAILS_AFTER_GLOBAL = 3;
 /** 넥슨에 없던 닉네임을 다시 묻지 않는 시간 (같은 닉네임 반복 조회로 추가 몫을 태우지 않게) */
 export const MISSING_NICKNAME_TTL_MS = 3600e3;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
@@ -567,12 +568,12 @@ export class MapleRoomStore {
     }
   }
 
-  /** 오늘 이 방 추가가 「없음」 상한에 걸렸나. 방 10회, 또는 전역 60회를 넘은 뒤 오늘 실패가 있는 방 */
+  /** 오늘 이 방 추가가 「없음」 상한에 걸렸나. 방 10회, 또는 전역 60회를 넘은 뒤 오늘 실패가 3회 이상인 방 */
   private addFailsBlocked(room: Room): boolean {
     const today = kstDate(this.now());
     const mine = room.addFails?.day === today ? room.addFails.count : 0;
     const all = this.state.addFailsToday?.day === today ? this.state.addFailsToday.count : 0;
-    return mine >= this.roomAddFailsPerDay || (all >= this.addFailsPerDay && mine > 0);
+    return mine >= this.roomAddFailsPerDay || (all >= this.addFailsPerDay && mine >= ADD_FAILS_AFTER_GLOBAL);
   }
 
   private countAddFail(room: Room): void {

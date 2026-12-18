@@ -213,7 +213,7 @@ describe('방 몫 분배 (리뷰 2)', () => {
     }
   });
 
-  it('전역 「없음」 60회 뒤에는 오늘 실패가 있는 방만 막고, 깨끗한 방의 추가는 계속', async () => {
+  it('전역 「없음」 60회 뒤에는 오늘 실패가 3회 이상인 방만 막고, 오타 한두 번인 방과 깨끗한 방의 추가는 계속', async () => {
     const { store, calls } = setup({ store: { createsPerDay: 100 } });
     const rooms: string[] = [];
     for (let n = 0; n < 8; n += 1) {
@@ -225,10 +225,13 @@ describe('방 몫 분배 (리뷰 2)', () => {
     // 방 6개 x 10 = 60
     for (const code of rooms.slice(0, 6)) for (let i = 0; i < ROOM_ADD_FAILS_PER_DAY; i += 1) await store.addMember(code, `zzG${i}`);
     assert.equal(calls() - before, ADD_FAILS_PER_DAY);
-    // 일곱째 방: 첫 「없음」 은 물음 (아직 실패 없는 방), 그 뒤는 막힘
-    assert.deepEqual(await store.addMember(rooms[6], 'zzH0'), { ok: false, error: 'not_found' });
-    assert.deepEqual(await store.addMember(rooms[6], 'zzH1'), { ok: false, error: 'add_fail_limit' });
-    assert.equal(calls() - before, ADD_FAILS_PER_DAY + 1);
+    // 일곱째 방: 「없음」 3회까지는 물음, 그 뒤는 막힘
+    for (let i = 0; i < 3; i += 1) assert.deepEqual(await store.addMember(rooms[6], `zzH${i}`), { ok: false, error: 'not_found' });
+    assert.deepEqual(await store.addMember(rooms[6], 'zzH9'), { ok: false, error: 'add_fail_limit' });
+    assert.equal(calls() - before, ADD_FAILS_PER_DAY + 3);
+    // 오타 한 번 난 방도 바른 닉네임은 됨
+    await store.addMember(rooms[7], 'zzTypo');
+    await store.idle(rooms[7]);
     // 여덟째 방 (실패 없음) 은 정상 추가
     assert.equal((await store.addMember(rooms[7], 'aaaa')).ok, true);
   });
