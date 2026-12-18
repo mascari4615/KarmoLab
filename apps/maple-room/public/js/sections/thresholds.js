@@ -5,7 +5,7 @@ import { md, exp } from '../format.js';
 import { spotlight, waitHtml, who, nameOf } from '../spotlight.js';
 
 const label = (d, x) => (x.key === 'levelup' ? `Lv.${x.lv} 레벨업` : x.key === 'overtake' ? `${esc(nameOf(d, x.target))} 추월` : x.key === 'pb' ? '내 최고 하루' : '오늘 1등');
-const doneText = (x) => (x.key === 'top' ? '지금 1등' : x.key === 'pb' ? '최고 경신' : '달성');
+const doneText = (x) => (x.key === 'top' ? '자리 지키는 중' : x.key === 'pb' ? '경신' : '달성');
 
 export default {
   html: '<section data-group="소식" data-tab="오늘의 문턱"><div class="sec-head"><h2>오늘의 문턱</h2><span class="badge" id="thDay">오늘</span></div><div id="thresholdsBox"></div></section>',
