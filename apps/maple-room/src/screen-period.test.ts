@@ -1,6 +1,7 @@
 /**
  * 보는 사람 기간 화면 시험 (public/js/core.js 를 그대로 불러옴).
  * - 점검 7차 중1: 기간을 붙이는 곳은 core.js api 한 곳. insights, spotlight 도 붙고, 늘 방 기본인 경로는 안 붙음
+ * - 점검 7차 중3: 7일, 30일은 종류만 저장하고 읽을 때 마지막 기록에서 셈
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 type Core = {
   withPeriod: (path: string, p?: { from: string; to: string } | null) => string;
   PERIOD_ENDPOINTS: string[];
+  resolvePeriod: (p: { from?: string; to?: string; kind?: string } | null, b: { first: string; last: string }) => { from: string; to: string; kind: string } | null;
+  recordBounds: (room: { members: Array<{ hidden?: boolean; series: Array<{ d: string }> }> }) => { first: string; last: string };
 };
 const js = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'js');
 const core = (await import(pathToFileURL(path.join(js, 'core.js')).href)) as Core;
@@ -34,6 +37,24 @@ describe('보는 사람 기간을 붙이는 경로 (점검 7차 중1)', () => {
 
   it('방 기본이면 그대로', () => {
     assert.equal(core.withPeriod('api/demo/insights', null), 'api/demo/insights');
+  });
+
+  it('7일, 30일은 저장한 날이 아니라 지금 마지막 기록에서 다시 셈 (점검 7차 중3)', () => {
+    // 어제 누른 7일 (옛 저장본은 from, to 를 같이 가짐) 도 오늘 기록이 들어오면 오늘까지
+    const old = { from: '2026-12-10', to: '2026-12-16', kind: '7' };
+    assert.deepEqual(core.resolvePeriod(old, { first: '2026-10-19', last: '2026-12-17' }), { from: '2026-12-11', to: '2026-12-17', kind: '7' });
+    assert.deepEqual(core.resolvePeriod({ kind: '30' }, { first: '2026-10-19', last: '2026-12-18' }), { from: '2026-11-19', to: '2026-12-18', kind: '30' });
+    // 방을 아직 못 받았으면 기간 없음 (방 응답 자체는 기간과 무관)
+    assert.equal(core.resolvePeriod({ kind: '7' }, { first: '', last: '' }), null);
+    // 직접 고른 기간은 고정
+    assert.deepEqual(core.resolvePeriod({ from: '2026-11-01', to: '2026-11-30', kind: 'custom' }, { first: '2026-10-19', last: '2026-12-18' }), { from: '2026-11-01', to: '2026-11-30', kind: 'custom' });
+    // 보이는 멤버 기록만 셈 (서버 recordSpan 과 같음)
+    assert.deepEqual(core.recordBounds({ members: [{ series: [{ d: '2026-12-01' }, { d: '2026-12-05' }] }, { hidden: true, series: [{ d: '2026-11-01' }, { d: '2026-12-09' }] }] }), { first: '2026-12-01', last: '2026-12-05' });
+  });
+
+  it('칩은 종류만 저장 (period.js 가 날짜를 만들지 않음)', () => {
+    const src = fs.readFileSync(path.join(js, 'sections', 'period.js'), 'utf8');
+    assert.match(src, /setViewerPeriod\(\{ kind: k \}\)/);
   });
 
   it('묶음 모듈은 기간을 따로 붙이지 않고, 받을 열쇠에 기간 (dataKey) 이 들어 있음', () => {

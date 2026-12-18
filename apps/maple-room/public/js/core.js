@@ -53,20 +53,41 @@ export const dailyExact = (s) => dailyRates(s, prog).map((r) => (r && r.gap === 
 export const shownMembers = () => visible().filter((m) => !state.off.has(m.id));
 
 // 보는 사람 기간 (2026-12-18 사용자 결정: 방장 시즌이 기본, 보는 사람은 자기 화면에서만 다른 기간).
-// 정본 = 주소 # 뒤 질의 (?from=YYYY-MM-DD&to=YYYY-MM-DD), 없으면 이 기기 localStorage (방마다). 고르는 화면은 sections/period.js
+// 정본 = 주소 # 뒤 질의, 없으면 이 기기 localStorage (방마다). 고르는 화면은 sections/period.js
+// - 7일, 30일 = 종류만 저장 (?k=7). 끝날은 읽을 때마다 지금 방의 마지막 기록 (점검 7차 중3: 누른 날 끝날로 굳어 다음 날 하루 늦은 창)
+// - 직접 고른 기간 = 날짜 그대로 (?from=YYYY-MM-DD&to=YYYY-MM-DD&k=custom)
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const RELATIVE = new Set(['7', '30']);
 const periodStoreKey = () => 'maple-room-period:' + (isDemo() ? demoRoomId() : code());
+const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+/** 보이는 멤버 기록의 첫 날과 끝 날 (서버 src/period.ts recordSpan 과 같음). 방이나 기록이 없으면 빈 글자 */
+export function recordBounds(room = state.room) {
+  let first = '', last = '';
+  for (const m of room?.members ?? []) {
+    if (m.hidden) continue;
+    for (const p of m.series ?? []) { if (!first || p.d < first) first = p.d; if (!last || p.d > last) last = p.d; }
+  }
+  return { first, last };
+}
+/** 저장값 -> 실제 기간 { from, to, kind }. 7일, 30일은 bounds.last 에서 다시 셈 (방을 아직 못 받았으면 null) */
+export function resolvePeriod(p, bounds) {
+  if (!p) return null;
+  const kind = p.kind || '';
+  if (RELATIVE.has(kind)) return bounds.last ? { from: shiftDay(bounds.last, 1 - Number(kind)), to: bounds.last, kind } : null;
+  return DAY.test(p.from) && DAY.test(p.to) && p.from <= p.to ? { from: p.from, to: p.to, kind } : null;
+}
 export function viewerPeriod() {
   const q = new URLSearchParams(hashParts().query);
-  let p = q.get('from') && q.get('to') ? { from: q.get('from'), to: q.get('to'), kind: q.get('k') || '' } : null;
+  let p = RELATIVE.has(q.get('k')) ? { kind: q.get('k') } : q.get('from') && q.get('to') ? { from: q.get('from'), to: q.get('to'), kind: q.get('k') || '' } : null;
   if (!p) { try { p = JSON.parse(localStorage.getItem(periodStoreKey()) || 'null'); } catch { p = null; } }
-  return p && DAY.test(p.from) && DAY.test(p.to) && p.from <= p.to ? { from: p.from, to: p.to, kind: p.kind || '' } : null;
+  return resolvePeriod(p, recordBounds());
 }
-/** 보는 사람 기간 바꾸기. null = 방 기본. 주소 질의와 localStorage 를 같이 고치고 방을 다시 받음 */
+/** 보는 사람 기간 바꾸기. null = 방 기본, { kind: '7' | '30' } = 최근 N일, { from, to, kind: 'custom' } = 직접. 주소 질의와 localStorage 를 같이 고치고 방을 다시 받음 */
 export function setViewerPeriod(p) {
-  if (p) localStorage.setItem(periodStoreKey(), JSON.stringify(p)); else localStorage.removeItem(periodStoreKey());
+  const saved = p && RELATIVE.has(p.kind) ? { kind: p.kind } : p;
+  if (saved) localStorage.setItem(periodStoreKey(), JSON.stringify(saved)); else localStorage.removeItem(periodStoreKey());
   const base = location.hash.split('?')[0];
-  history.replaceState(history.state, '', base + (p ? `?from=${p.from}&to=${p.to}&k=${encodeURIComponent(p.kind || '')}` : ''));
+  history.replaceState(history.state, '', base + (!saved ? '' : saved.from ? `?from=${saved.from}&to=${saved.to}&k=${encodeURIComponent(saved.kind || '')}` : `?k=${saved.kind}`));
   load(true);
 }
 // 캐시 열쇠에 붙이는 기간 표지 (dataKey 를 쓰는 묶음이 기간이 바뀌면 다시 받게)

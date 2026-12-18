@@ -9,7 +9,6 @@ import { md } from '../format.js';
 
 let custom = false;
 
-const shift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 // 방 기록의 마지막 날 (7일, 30일의 끝)
 const lastDay = () => state.room.members.reduce((end, m) => { const d = m.series.length ? lastPoint(m).d : ''; return d > end ? d : end; }, '');
 
@@ -39,8 +38,8 @@ export default {
       if (k === 'custom') { custom = !custom; this.render(); return; }
       custom = false;
       if (k === 'season') { setViewerPeriod(null); return; }
-      const to = lastDay();
-      setViewerPeriod({ from: shift(to, 1 - Number(k)), to, kind: k });
+      // 7일, 30일은 종류만 저장. 끝날은 core.js 가 읽을 때마다 마지막 기록에서 셈 (점검 7차 중3)
+      setViewerPeriod({ kind: k });
     };
     const apply = $('periodApply');
     if (apply) apply.onclick = () => {
