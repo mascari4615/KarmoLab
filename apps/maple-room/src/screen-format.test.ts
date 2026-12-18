@@ -16,6 +16,7 @@ type Format = {
   md: (d: string, year?: number) => string;
   clock: (t: number | string) => string;
   tidy: (s: unknown) => string;
+  asOf: (t: number, demo?: boolean, now?: number) => string;
 };
 
 const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'js', 'format.js');
@@ -49,6 +50,14 @@ describe('화면 형식', () => {
     assert.equal(f.lv(10), 'Lv.10');
     assert.equal(f.md('2026-12-07'), '12/7');
     assert.equal(f.clock(Date.UTC(2026, 11, 17, 12, 0)), '12/17 21:00');
+  });
+
+  it('방 머리 기록 기준: 실제 방은 지금과의 차, 모의 방은 고정 시각 (점검 6차 하6)', () => {
+    const t = Date.UTC(2026, 11, 17, 12, 0);
+    assert.equal(f.asOf(t, false, t + 14 * 3600e3), '14시간 전 기준');
+    // 모의 방은 하루 뒤든 한 달 뒤든 같은 글
+    for (const later of [t + 14 * 3600e3, t + 30 * 86400e3]) assert.equal(f.asOf(t, true, later), '모의 기록 12/17 21:00 기준');
+    assert.equal(f.asOf(0, true), '');
   });
 
   it('서버 글자는 쉼표와 화살표만 맞추고 날짜, 소수는 그대로', () => {

@@ -59,6 +59,9 @@ export function ago(t, now = Date.now()) {
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
 }
 
+// 방 머리 기록 기준 글. 모의 방은 고정 기록이라 지금 시계와 비교하지 않고 그 시각 그대로 (점검 6차 하6: 「14시간 전」 이 날마다 늘어남)
+export const asOf = (t, demo = false, now = Date.now()) => (!t ? '' : demo ? `모의 기록 ${clock(t)} 기준` : `${ago(t, now)} 기준`);
+
 /** 서버 글자 다듬기: 네 자리 넘는 맨 정수에 쉼표 (날짜와 소수는 그대로), 「->」 는 「→」, 겹낫표는 빼고 가운뎃점과 긴 줄표는 쉼표로 */
 export const tidy = (s) => String(s ?? '')
   .replace(/\s*->\s*/g, ' → ')

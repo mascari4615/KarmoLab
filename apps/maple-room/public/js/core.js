@@ -2,7 +2,7 @@
 // 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
 
 import { lastDays, dailyRates } from './dates.js';
-import { big, clock, ago } from './format.js';
+import { big, clock, asOf } from './format.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -133,7 +133,7 @@ function paintDataAge() {
   if (!el || !state.room) return;
   const t = dataAt();
   const stale = state.room.members.filter((m) => !m.hidden && isStale(m)).length;
-  el.textContent = t && state.room.members.length ? ago(t) + ' 기준' + (stale ? `, ${stale}명 갱신 실패` : '') : '';
+  el.textContent = t && state.room.members.length ? asOf(t, Boolean(state.room.demo)) + (stale ? `, ${stale}명 갱신 실패` : '') : '';
   el.title = t ? clock(t) + ' (KST) 에 받은 기록' : '';
   el.classList.toggle('warn', stale > 0);
 }
