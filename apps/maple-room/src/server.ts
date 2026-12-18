@@ -42,7 +42,7 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   // 멤버 추가 전용 몫 (서비스 전체 = 예산의 20%)
   addDailyCalls: addDailyCallsFor(dailyBudget),
 });
-const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'));
+const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'), undefined, 2000);
 // 놀이 저장은 2초 디바운스 (쓰기가 몰려도 파일 전체 저장은 2초에 한 번). 종료 때 flush
 const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'), undefined, 2000);
 const server = http.createServer(
@@ -90,6 +90,7 @@ async function stop(signal: string): Promise<void> {
   server.closeIdleConnections();
   await store.shutdown(10_000);
   social.flush();
+  votes.flush();
   await Promise.race([dailyStopped, new Promise((resolve) => setTimeout(resolve, 1_000))]);
   process.exit(0);
 }

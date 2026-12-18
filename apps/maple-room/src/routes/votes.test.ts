@@ -157,6 +157,21 @@ describe('친구 투표', () => {
     assert.equal(more, Math.min(VOTE_LIMITS.newVotersPerPrefix48PerWeek, visible * 3 - 30));
   });
 
+  it('IP 가명은 주 단위 HMAC: 목요일 3명 뒤 금요일에도 같은 IP 새 투표자 막힘, 지난 주 메모리는 정리', async () => {
+    const ip = '10.4.4.4';
+    for (let i = 1; i <= VOTE_LIMITS.newVotersPerIpPerWeek; i++) assert.equal((await vote({ name: `표${i}`, pick: 'demo00000003' }, tok(500 + i), ip)).status, 200);
+    clock += 86400e3; // 금요일 (같은 주)
+    const over = await vote({ name: '표4', pick: 'demo00000003' }, tok(504), ip);
+    assert.deepEqual([over.status, ((await over.json()) as any).error], [429, 'new_voter_limit']);
+    const store = new VoteStore(null, () => clock);
+    store.cast(CODE, '2026-12-17', true, tok(1), '민트', 'demo00000003', '10.3.3.3');
+    assert.ok(store.memorySize() > 0);
+    clock += 14 * 86400e3;
+    store.cast(CODE, '2026-12-31', true, tok(2), '민트', 'demo00000003', '10.3.3.4');
+    // 지난 주 새 투표자 수와 한 시간 넘은 속도 기록은 지워지고 이번 쓰기 것만 남음
+    assert.ok(store.memorySize() <= 3, String(store.memorySize()));
+  });
+
   it('주 경계: 투표는 목, 금만. 수 23:59 는 앞 주라 닫힘, 목 0:00 부터 새 주', async () => {
     clock = Date.parse('2026-12-19T00:00:00+09:00'); // 토
     const sat = await vote({ name: '민트', pick: 'demo00000003' });

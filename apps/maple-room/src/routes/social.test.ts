@@ -254,6 +254,17 @@ describe('내기 상한과 정리 (보안 리뷰 3 M5)', () => {
   });
 });
 
+describe('메모리 기록 정리', () => {
+  it('지난 날 새 기기 기록과 한 시간 넘은 속도 기록은 지움 (전에는 5000 개에서 통째로 비워 새 기기 제한이 풀림)', () => {
+    const s = new SocialStore(null, () => clock);
+    for (let i = 0; i < 5; i++) s.cheer(CODE, '2026-12-17', tok(800 + i), '민트', 'demo00000001', `10.3.0.${i}`);
+    assert.ok(s.memorySize() >= 10);
+    clock += 2 * 86400e3;
+    s.cheer(CODE, '2026-12-19', tok(900), '민트', 'demo00000001', '10.3.1.1');
+    assert.ok(s.memorySize() <= 3, String(s.memorySize()));
+  });
+});
+
 describe('읽기와 모의 방', () => {
   it('보기 링크로 읽기: 짝, 응원, 예측, 목표, 내기, 희귀도 (표본 모자라면 집계 중)', async () => {
     const v = await view();

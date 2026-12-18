@@ -16,6 +16,8 @@ import { addDays } from './derive/common.ts';
 import { SOCIAL_RULES, type BetIn, type GoalIn, type RarityEntry } from './derive/social.ts';
 import { VoteStore } from './votes.ts';
 import { JsonFile } from './json-file.ts';
+import { DailyHmac } from './daily-hmac.ts';
+import { kstDate } from './collect/nexon.ts';
 
 export const SOCIAL_LIMITS = {
   writesPerIpPerMinute: 6,
@@ -84,6 +86,9 @@ export class SocialStore {
   private readonly filePath: string | null;
   private readonly now: () => number;
   private readonly file: JsonFile;
+  /** IP 가명 (날마다 바뀌는 메모리 열쇠의 HMAC) */
+  private readonly ipTags: DailyHmac;
+  private prunedAt = 0;
   private readonly hits = new Map<string, number[]>();
   /** 'ip|방|날' -> 그날 새 기기 해시들 */
   private readonly devices = new Map<string, Set<string>>();
@@ -93,6 +98,22 @@ export class SocialStore {
     this.now = now;
     this.state = this.load();
     this.file = new JsonFile(filePath, () => this.state, saveDelayMs);
+    this.ipTags = new DailyHmac(now);
+  }
+
+  /** 메모리 지도 정리 (10분에 한 번): 지난 날 새 기기 기록, 한 시간 넘게 쓰기 없는 속도 기록 */
+  private pruneMemory(): void {
+    const t = this.now();
+    if (t - this.prunedAt < 600e3) return;
+    this.prunedAt = t;
+    const today = kstDate(t);
+    for (const k of this.devices.keys()) if (!k.endsWith(`|${today}`)) this.devices.delete(k);
+    for (const [k, v] of this.hits) if (!v.some((x) => t - x < 3600e3)) this.hits.delete(k);
+  }
+
+  /** 지금 들고 있는 메모리 기록 수 (시험) */
+  memorySize(): number {
+    return this.devices.size + this.hits.size;
   }
 
   private load(): State {
@@ -146,7 +167,8 @@ export class SocialStore {
 
   /** 보기 링크 쓰기 속도 제한: IP 분당, 그리고 새 쓰기면 방 시간당, 같은 기기 고치기면 기기 시간당 */
   private guard(code: string, ipKey: string, fix: { voter: string } | null = null): boolean {
-    const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
+    this.pruneMemory();
+    const ipHash = this.ipTags.tag(ipKey);
     if (!this.allow(`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3)) return false;
     return fix ? this.allow(`voter|${code}|${fix.voter}`, SOCIAL_LIMITS.writesPerTokenPerHour, 3600e3) : this.guardRoom(code);
   }
@@ -159,14 +181,13 @@ export class SocialStore {
   /** 이 기기가 오늘 처음 쓰는 기기면 IP 마다 하루 새 기기 수를 셈 */
   private newDeviceOk(code: string, day: string, voter: string, ipKey: string, seen: boolean): boolean {
     if (seen) return true;
-    const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
+    const ipHash = this.ipTags.tag(ipKey);
     const k = `${ipHash}|${code}|${day}`;
     const set = this.devices.get(k) ?? new Set<string>();
     if (set.has(voter)) return true;
     if (set.size >= SOCIAL_LIMITS.newDevicesPerIpPerDay) return false;
     set.add(voter);
     this.devices.set(k, set);
-    if (this.devices.size > 5000) this.devices.clear();
     return true;
   }
 

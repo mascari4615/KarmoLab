@@ -10,14 +10,17 @@ export class DailyHmac {
   private day = '';
   private key: Buffer = Buffer.alloc(0);
   private readonly now: () => number;
+  private readonly bucket: (ms: number) => string;
 
-  constructor(now: () => number = Date.now) {
+  /** bucket = 열쇠를 바꾸는 단위 (기본 KST 날짜). 주 단위로 세는 제한은 주 시작으로 (주 안에서 같은 IP 가 같은 가명) */
+  constructor(now: () => number = Date.now, bucket: (ms: number) => string = kstDate) {
     this.now = now;
+    this.bucket = bucket;
   }
 
   /** 16진 len 자 */
   tag(value: string, len = 16): string {
-    const today = kstDate(this.now());
+    const today = this.bucket(this.now());
     if (today !== this.day) {
       this.day = today;
       this.key = crypto.randomBytes(32);

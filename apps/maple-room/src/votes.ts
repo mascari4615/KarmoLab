@@ -5,13 +5,16 @@
  * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP (/64, IPv6 는 /48 묶음도) 마다 방 한 주 새 투표자 수,
  *   새 투표자의 첫 표는 방 시간당 상한, 같은 기기의 표 바꾸기는 기기 시간당 상한 (방 상한을 안 씀. 한 기기가 바꾸기를 반복해 방 전체 투표를 막지 못하게)
  * - 한 주 투표자 상한 = max(30, 보이는 멤버 x 3) (voterCapFor)
+ * - IP 는 주마다 바뀌는 메모리 열쇠의 HMAC 가명으로만 (daily-hmac.ts). 지난 주 열쇠와 오래된 속도 기록은 10분마다 정리
+ * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스). 종료 때 flush
  * - 속도 제한 기록은 메모리. 재시작하면 비워짐 (투표자 상한과 투표 창은 파일에 남아 그대로)
  * - path 가 없으면 메모리만 (시험)
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
-import { addDays } from './derive/common.ts';
+import { addDays, kstDate, weekStart } from './derive/common.ts';
+import { DailyHmac } from './daily-hmac.ts';
+import { JsonFile } from './json-file.ts';
 import { VOTE_RULES, type Ballot, type FrozenWeek } from './derive/vote.ts';
 
 export const VOTE_LIMITS = {
@@ -76,13 +79,19 @@ export class VoteStore {
   private readonly now: () => number;
   /** 키 -> 쓰기 시각들 (속도 제한) */
   private readonly hits = new Map<string, number[]>();
-  /** 'ip|방|주' -> 그 주 새 투표자 수 */
+  /** 'ip 가명|방|주' -> 그 주 새 투표자 수 */
   private readonly newVoters = new Map<string, number>();
+  /** IP 가명. 열쇠는 주 시작마다 바뀜 (주 단위 새 투표자 수를 이어 세게) */
+  private readonly ipTags: DailyHmac;
+  private readonly file: JsonFile;
+  private prunedAt = 0;
 
-  constructor(filePath: string | null, now: () => number = () => Date.now()) {
+  constructor(filePath: string | null, now: () => number = () => Date.now(), saveDelayMs = 0) {
     this.filePath = filePath;
     this.now = now;
     this.state = this.load();
+    this.ipTags = new DailyHmac(now, (ms) => weekStart(kstDate(ms)));
+    this.file = new JsonFile(filePath, () => this.state, saveDelayMs);
   }
 
   private load(): State {
@@ -103,11 +112,27 @@ export class VoteStore {
   }
 
   private save(): void {
-    if (!this.filePath) return;
-    const tmp = `${this.filePath}.${process.pid}.tmp`;
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    fs.writeFileSync(tmp, JSON.stringify(this.state));
-    fs.renameSync(tmp, this.filePath);
+    this.file.save();
+  }
+
+  /** 미룬 저장을 지금 (종료 때) */
+  flush(): void {
+    this.file.flush();
+  }
+
+  /** 메모리 지도 정리 (10분에 한 번): 지난 주 새 투표자 수, 한 시간 넘게 쓰기 없는 속도 기록 */
+  private pruneMemory(): void {
+    const t = this.now();
+    if (t - this.prunedAt < 600e3) return;
+    this.prunedAt = t;
+    const week = weekStart(kstDate(t));
+    for (const k of this.newVoters.keys()) if (!k.endsWith(`|${week}`)) this.newVoters.delete(k);
+    for (const [k, v] of this.hits) if (!v.some((x) => t - x < 3600e3)) this.hits.delete(k);
+  }
+
+  /** 지금 들고 있는 메모리 기록 수 (시험) */
+  memorySize(): number {
+    return this.newVoters.size + this.hits.size;
   }
 
   /** 투표자 토큰 -> 저장 열쇠. 방 코드를 섞어 방끼리 같은 기기를 이어 볼 수 없게 */
@@ -143,14 +168,15 @@ export class VoteStore {
     const box = this.room(code).weeks[week] ?? {};
     const isNew = !box[voter];
     if (isNew && Object.keys(box).length >= cap) return { ok: false, error: 'voters_full' };
-    const ipHash = crypto.createHash('sha256').update(ipKey).digest('hex').slice(0, 16);
+    this.pruneMemory();
+    const ipHash = this.ipTags.tag(ipKey);
     if (!this.allow(`ip|${ipHash}`, VOTE_LIMITS.writesPerIpPerMinute, 60e3)) return { ok: false, error: 'rate_limit' };
     if (isNew) {
       const k = `${ipHash}|${code}|${week}`;
       const n = this.newVoters.get(k) ?? 0;
       if (n >= VOTE_LIMITS.newVotersPerIpPerWeek) return { ok: false, error: 'new_voter_limit' };
       const p48 = prefix48(ipKey);
-      const k48 = p48 ? `${crypto.createHash('sha256').update(p48).digest('hex').slice(0, 16)}|${code}|${week}` : null;
+      const k48 = p48 ? `${this.ipTags.tag(p48)}|${code}|${week}` : null;
       const n48 = k48 ? (this.newVoters.get(k48) ?? 0) : 0;
       if (n48 >= VOTE_LIMITS.newVotersPerPrefix48PerWeek) return { ok: false, error: 'new_voter_limit' };
       if (!this.allow(`room|${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
