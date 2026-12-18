@@ -9,7 +9,7 @@
  * 순수 함수
  */
 import { addDays } from './common.ts';
-import { dayOf, totalExp, type DerivedRoom } from './exp.ts';
+import { dayOf, totalExp, type DerivedRoom, type Track } from './exp.ts';
 import { exactGain } from './chemistry.ts';
 import { exactDays } from './spot-days.ts';
 
@@ -36,8 +36,9 @@ export function todayThresholds(room: DerivedRoom, compIds: Set<string>, from: s
     const g = exactGain(tr, to);
     return g == null ? null : pos(g);
   };
-  // 겨루는 멤버의 오늘 총 경험치 순서 (높은 순)
-  const order = known.filter((tr) => compIds.has(tr.id)).map((tr) => ({ id: tr.id, name: tr.name, T: dayOf(tr, to)!.T })).sort((a, b) => (b.T > a.T ? 1 : b.T < a.T ? -1 : 0));
+  // 겨루는 멤버의 총 경험치 순서 (높은 순). 오늘 점이 아직 없는 멤버도 마지막 실제 점으로 자리에 둠 (사이에 낀 사람이 사라지지 않게)
+  const lastReal = (tr: Track) => { for (let d = to; d >= from; d = addDays(d, -1)) { const p = dayOf(tr, d); if (p && !p.virtual && !p.filled) return p; } return null; };
+  const order = room.tracks.filter((tr) => compIds.has(tr.id)).map((tr) => ({ id: tr.id, name: tr.name, p: lastReal(tr) })).filter((o) => o.p).map((o) => ({ id: o.id, name: o.name, T: o.p!.T })).sort((a, b) => (b.T > a.T ? 1 : b.T < a.T ? -1 : 0));
   const members = known.map((tr) => {
     const p = dayOf(tr, to)!;
     const now = nowOf(tr.id);

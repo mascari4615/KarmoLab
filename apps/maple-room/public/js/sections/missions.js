@@ -1,4 +1,4 @@
-// 방 오늘의 미션 (4차 D3, D27). 날짜마다 바뀌는 방 미션 셋 (주말은 넷), 진행 막대, 셋 다 끝난 날 연속과 최근 14일 점
+// 방 오늘의 미션 (4차 D3, D27). 날짜마다 바뀌는 방 미션 셋 (주말은 넷), 진행 막대, 미션 모두 끝난 날 연속과 최근 14일 점
 // 값은 서버 /spotlight missions (derive/daily-missions.ts). 모양은 css/sections/spotlight3.css (d4- 접두)
 import { $ } from '../core.js';
 import { md, exp, num } from '../format.js';
@@ -26,6 +26,6 @@ export default {
     const head = r.todayDone ? `<p class="d4-ms-clear">${d.past ? '그날' : '오늘'} 미션 모두 끝</p>` : '';
     el.innerHTML = head + `<ul class="d4-mss">${r.missions.map(item).join('')}</ul>`
       + (dots ? `<div class="d4-dots" aria-label="최근 14일 미션">${dots}<small>최근 14일</small></div>` : '')
-      + `<p class="sec-note">${md(r.d)} 미션. 방 하루 합 문턱은 앞 14일 중앙값, 두 배는 자기 앞 28일 평균의 두 배. 셋 다 끝난 날이 이어지면 연속</p>`;
+      + `<p class="sec-note">${md(r.d)} 미션. 방 하루 합 문턱은 앞 14일 중앙값, 두 배는 자기 앞 28일 평균의 두 배. 미션이 모두 (주말은 넷) 끝난 날이 이어지면 연속</p>`;
   },
 };

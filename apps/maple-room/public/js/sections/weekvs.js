@@ -20,6 +20,6 @@ export default {
     const row = (r) => `<li><div class="d4-th-head">${who(d, r.id)}<span class="sp-right"><b class="num">${exp(r.now)}</b>${arrow(r.ratio)}</span></div>${bar(r.now, r.prev)}</li>`;
     el.innerHTML = `<div class="d4-vs-room"><span>방 합계</span><b class="num">${exp(v.room.now)}</b><small>지난 주 ${exp(v.room.prev)}</small>${arrow(v.room.ratio)}</div>`
       + `<ul class="sp-list d4-list">${v.rows.filter((r) => r.measured).map(row).join('')}</ul>`
-      + `<p class="sec-note">이번 주 ${md(v.start)} ~ ${md(v.to)}${v.live ? ' (오늘은 지금까지)' : ''} 대 지난 주 ${md(v.prevStart)} ~ ${md(v.prevTo)}. 위 막대가 이번 주, 아래가 지난 주. % 는 지난 주 대비</p>`;
+      + `<p class="sec-note">이번 주 ${md(v.start)} ~ ${md(v.to)}${v.live ? ' (오늘은 지금까지)' : ''} 대 지난 주 ${md(v.prevStart)} ~ ${md(v.prevTo)}. 위 막대가 이번 주, 아래가 지난 주. % 는 지난 주 대비, 방 합계는 두 주 모두 잰 멤버만</p>`;
   },
 };

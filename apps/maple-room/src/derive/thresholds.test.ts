@@ -55,3 +55,15 @@ test('첫날은 오늘 증가가 없어 준비 전, 모의 방은 모든 수가 
   assert.equal(t.ready, true);
   for (const m of t.members) for (const x of m.items) assert.match(x.need, /^\d+$/);
 });
+
+test('오늘 점이 아직 없는 멤버도 마지막 실제 점으로 사이에 끼어 한 칸 위가 됨', () => {
+  const B = 100_000_000n;
+  const a = grow('갑', '2026-12-01', 270, 0, [B, B, B]);
+  const b = grow('을', '2026-12-01', 265, 0, [B, B]); // 끝날 점 없음
+  const c = grow('병', '2026-12-01', 260, 0, [B, B, B]);
+  const room = buildRoom({ members: [a, b, c] });
+  const r = todayThresholds(room, new Set(['id-갑', 'id-을', 'id-병']), '2026-12-01', '2026-12-04');
+  const over = r.members.find((m) => m.id === 'id-병')!.items.find((x) => x.key === 'overtake')!;
+  assert.equal(over.target, 'id-을');
+  assert.equal(r.members.some((m) => m.id === 'id-을'), false);
+});

@@ -26,3 +26,11 @@ test('첫날은 레벨 차이만, 혼자 첫날은 준비 전, 모의 방은 여
   const r = dailyFact(demo, demo, '2026-10-19');
   assert.ok(r.facts.length >= 5 && r.pick >= 0 && r.pick < r.facts.length);
 });
+
+test('단독 1등 연속은 겨루는 멤버만 (구경만 멤버가 1등이어도 셈하지 않음)', () => {
+  const big = 50n * B;
+  const room = buildRoom({ members: [grow('갑', '2026-12-01', 260, 0, [B, 9n * B, 9n * B, 9n * B]), grow('을', '2026-12-01', 250, 0, [B, B, B, B]), grow('구', '2026-12-01', 250, 0, [big, big, big, big])] });
+  const comp = { ...room, tracks: room.tracks.filter((t) => t.id !== 'id-구') };
+  const run = dailyFact(room, comp, '2026-12-01').facts.find((f) => f.key === 'toprun')!;
+  assert.deepEqual([run.n, run.id], [2, 'id-갑']);
+});

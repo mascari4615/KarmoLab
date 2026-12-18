@@ -54,7 +54,7 @@ function card(room: DerivedRoom, start: string, end: string, from: string) {
     if (today.length >= 2 && up.length === today.length && today.length === room.tracks.filter((tr) => dayOf(tr, addDays(d, -1)) && !dayOf(tr, addDays(d, -1))!.virtual).length) mark('allday', d, up.map((x) => x.tr.id));
     mark('comeback', d, up.filter((x) => restBefore(x.tr, d) >= 3).map((x) => x.tr.id));
     if (up.reduce((a, x) => a + Math.max(0, lvUp(x)), 0) >= 3) mark('triple', d, up.filter((x) => lvUp(x) > 0).map((x) => x.tr.id));
-    mark('streak7', d, up.filter((x) => runTo(x.tr, d) === 7).map((x) => x.tr.id));
+    mark('streak7', d, up.filter((x) => runTo(x.tr, d) >= 7).map((x) => x.tr.id));
   }
   if (active.size && [...active].every((id) => firstUp.has(id))) {
     const d = [...firstUp.values()].sort().at(-1)!;

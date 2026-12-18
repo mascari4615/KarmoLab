@@ -26,7 +26,8 @@ export function weekVsLast(room: DerivedRoom, from: string, to: string = room.to
     const a = sumOf(tr.id, nowDays), b = sumOf(tr.id, prevDays);
     return { id: tr.id, now: String(a.s), prev: String(b.s), ratio: b.k ? rel(a.s, b.s) : null, measured: a.k > 0 && b.k > 0 };
   });
-  const tot = (k: 'now' | 'prev') => rows.reduce((a, r) => a + BigInt(r[k]), 0n);
+  // 방 합계는 두 주 모두 잰 멤버만 (새 멤버나 지난 주만 있던 멤버로 % 가 부풀지 않게, 화면 목록과 같은 집합)
+  const tot = (k: 'now' | 'prev') => rows.filter((r) => r.measured).reduce((a, r) => a + BigInt(r[k]), 0n);
   rows.sort((x, y) => (y.ratio ?? -1) - (x.ratio ?? -1));
   return {
     start, to, n, prevStart: addDays(start, -7), prevTo: addDays(to, -7), prevDays: prevDays.length,

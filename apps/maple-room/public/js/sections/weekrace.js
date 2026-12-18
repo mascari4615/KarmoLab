@@ -30,7 +30,7 @@ export default {
     const dots = (r) => `<span class="d4-wk" aria-label="이번 주 7일">${r.dots.map((x) => `<i class="d4-wk-${x}" title="${DOT[x]}"></i>`).join('')}</span>`;
     // 목록 하나는 단위 하나 (format.js expUnit)
     const unit = expUnit(w.rows.map((r) => r.sum));
-    const tail = (r) => (r.rank == null ? '<span class="d4-mute">내일부터</span>' : r.rank === 1 ? '<span class="d4-up">1등</span>' : `1등과 ${exp(r.gap)}${w.left > 0 && !d.past ? `, 하루 ${exp(r.perDay)}씩` : ''}`);
+    const tail = (r) => (r.rank == null ? `<span class="d4-mute">${d.past ? '잴 날 없음' : '내일부터'}</span>` : r.rank === 1 ? '<span class="d4-up">1등</span>' : `1등과 ${exp(r.gap)}${w.left > 0 && !d.past ? `, 하루 ${exp(r.perDay)}씩` : ''}`);
     const row = (r) => `<li><span class="d4-wr-rank num">${r.rank ?? ''}</span><div class="d4-wr-main">${who(d, r.id)}${dots(r)}</div><span class="sp-right">${r.rank == null ? '' : `<b class="num">${inUnit(r.sum, unit)}</b>`}${tail(r)}</span></li>`;
     const lastUnit = w.last ? expUnit(w.last.rows.map((r) => r.sum)) : null;
     const last = w.last ? `<h3 class="d4-h">지난 주 (${md(w.last.start)} ~ ${md(w.last.end)}) 마감</h3><ol class="d4-last">${w.last.rows.map((r) => `<li><span class="num">${r.rank}등</span>${who(d, r.id)}<b class="num">${inUnit(r.sum, lastUnit)}</b></li>`).join('')}</ol>` : '';
