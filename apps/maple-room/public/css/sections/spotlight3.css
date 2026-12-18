@@ -93,3 +93,9 @@
 /* 그날의 방 (D12) */
 .d4-seg{margin-top:var(--sp-3)}
 
+/* 90일 터줏대감 (D13) */
+.d4-lrs li{flex-wrap:wrap}
+.d4-laurel{flex:none;padding:0 var(--sp-2);border-radius:var(--pill);background:color-mix(in srgb,var(--gold) 22%,var(--surface-2));color:var(--gold);font-size:var(--fs-xs);font-weight:800}
+.d4-lr{flex-basis:100%}
+.d4-lr i{background:var(--sky)}
+

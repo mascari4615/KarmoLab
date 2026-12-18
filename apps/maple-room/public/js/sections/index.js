@@ -99,6 +99,7 @@ export const SECTIONS = [
   'weekvs',
   'pairstreak',
   'thatday',
+  'laurel',
   'manage',
   'settings',
   'memberprefs',
