@@ -84,8 +84,11 @@ describe('요약 지표 8칸', () => {
 
   it('시즌 누적은 첫 화면 레이스와 같은 기준점 (시즌 캐릭터는 생성 Lv1, 아니면 시즌 시작 점)', () => {
     // 방 첫 기록 (S) 뒤에 생긴 시즌 캐릭터는 레이스처럼 생성 전날 Lv1 부터
-    const season = memberSummary([member('a', series(addDays(S, 2), [10, 20], 260), { created: addDays(S, 2) }), member('b', series(S, [1, 2, 3, 4]))], 'a', { seasonStart: S });
+    const season = memberSummary([member('a', series(addDays(S, 2), [10, 20], 150), { created: addDays(S, 2) }), member('b', series(S, [1, 2, 3, 4]))], 'a', { seasonStart: S });
     assert.match(stat(season, 'season').sub!, /생성 \(Lv\.1\) 부터/);
+    // 생성일이 시즌 안이어도 첫 점이 Lv.200 넘으면 (월드 리프 등) 가상 출발점 없음 (exp.ts VIRTUAL_START_MAX_LEVEL)
+    const leap = memberSummary([member('a', series(addDays(S, 2), [10, 20], 260), { created: addDays(S, 2) }), member('b', series(S, [1, 2, 3, 4]))], 'a', { seasonStart: S });
+    assert.match(stat(leap, 'season').sub!, new RegExp(`^${addDays(S, 2)} 부터, Lv\\.260`));
     const old = memberSummary([member('a', series(addDays(S, -3), [10, 20, 30, 40, 50]))], 'a', { seasonStart: S });
     assert.match(stat(old, 'season').sub!, new RegExp(`^${S} 부터`));
   });
