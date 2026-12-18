@@ -15,6 +15,7 @@ import { bundleKey, deriveBundle, type BundleOptions } from '../derive/bundle.ts
 import { attachDemoEquipment, equipNewsInputs } from '../collect/equipment.ts';
 import { attachDemoSnapshots, snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoVariant } from './demo.ts';
+import { accountKey, attachDemoAccount } from '../collect/weekly.ts';
 
 /** 모의 방 시즌 시작일 (모의 기록 2026-10-19 ~ 12-17 보다 앞) */
 export const DEMO_SEASON_START = '2026-10-01';
@@ -26,7 +27,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
 
   function compute(id: string, room: Room, opts: BundleOptions): unknown {
     // 장비 소식은 성장 기록과 따로 쌓여서 캐시 키에 소식 수를 더함
-    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0);
+    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
@@ -51,6 +52,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       const room = demoVariant(JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room, v);
       attachDemoEquipment(room.members, path.join(path.dirname(demoPath), 'demo-equipment.json'));
       attachDemoSnapshots(room.members, path.join(path.dirname(demoPath), 'demo-snapshot.json'));
+      attachDemoAccount(room.members, path.join(path.dirname(demoPath), 'demo-account.json'));
       send(res, 200, compute('demo' + v, room, { seasonStart: DEMO_SEASON_START, equip: equipNewsInputs(room.members) }));
       return true;
     }

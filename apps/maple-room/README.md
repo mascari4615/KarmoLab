@@ -170,6 +170,7 @@ npm run typecheck
 - 6명 60일치 고정 예시: 꾸준형, 주말 몰아치기, 중간 잠수, 후반 역전, 레벨 차이 큰 신규, 기록 하루뿐
 - 넥슨 호출 없음, 저장 파일에 안 씀, 닉네임 추가와 갱신 막힘. 화면 위에 「모의 데이터」 띠
 - 시험이 이 파일의 패턴을 확인한다 (`src/app.test.ts` 모의 방 절)
+- 계정: `fixtures/demo-account.json` (`days` = 멤버별 날짜별 계정 필드를 그날 점에 덧붙임, `weekly` = 주간 기록). 사건: 늦깎이 월드 리프와 해방 2 -> 3, 뉴비샛별 길드 가입과 6차 전직과 월드 순위 진입, 주말전사 길드 이동과 어빌 레전드리, 잠수함 월드 순위 312계단 상승, 꾸준토끼 인기도 +12 와 더 시드 최고층, 잠수함 7일 접속만. 붙이는 곳은 `collect/weekly.ts attachDemoAccount` 한 줄
 - 장비: `fixtures/demo-equipment.json` (멤버 id 별 날짜 스냅샷) 을 수집과 같은 쌓기 함수로 기록으로 만들어 붙임. 파괴 추정, 22성, 레전드리, 추옵, 재설정 하락, 상위 교체, 에디 등급 사건 포함. 다시 만들기 `node fixtures/equipment/make-demo.ts` (실제 응답 셋 `fixtures/equipment/{a,b,c}.json`, 닉네임 지움)
 
 ## 구조
@@ -195,7 +196,10 @@ npm run typecheck
   - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
 - 장비 (WP6): `collect/equipment.ts` 가 방 갱신 때 멤버마다 item-equipment 를 하루 1회 (어제 확정값, 새벽 2시 뒤, 남은 호출 150 이상일 때) 불러 `Member.equipment` 에 쌓음. `derive/items.ts` 판정 (직업 주스탯 표 48직업, 좋은 잠재 문턱 레전드리 27, 유니크 18, 에픽 12), `derive/equipment-news.ts` 저장 형식 (최근 이틀 정규화 스냅샷, 옛날은 바뀐 날 슬롯 요약, 소식 30일, 비교 카드). 방 응답에는 소식과 카드만 실음. 예외로 소식은 감지한 날 문장으로 저장 (요약만 남은 날은 다시 감지 못 함)
 - 심볼, 헥사 (WP8a): `collect/snapshot.ts` 가 장비 뒤에 멤버마다 symbol-equipment, hexamatrix 를 하루 1회 (2회 호출, 어제 확정값, 새벽 2시 뒤, 남은 호출 250 이상이고 방 몫 2회 이상일 때) 불러 `Member.snapshots` 에 정규화본으로 쌓음 (최근 35일 + 처음 받은 하나). 방 응답에는 안 실음. `/derived`, `/records` 가 계산 전에 그날 점에 `symbols`, `hexa` 로 붙여 육각형 심볼, 헥사 축, 시즌 첫날 카드, 심볼 소식, 칭호가 읽음. 모의 방은 `fixtures/demo-snapshot.json`
-- basic 계정 필드 (WP8a): 하루 점에 `acc` (최근 7일 접속), `lib` (해방 단계), `clv` (전직 차수), `guild` 를 남김. 추가 호출 0, 옛 저장본은 없음. 이 값을 쓰는 소식 계산은 아직 없음
+- basic 계정 필드 (WP8a): 하루 점에 `acc` (최근 7일 접속), `lib` (해방 단계), `clv` (전직 차수), `guild`, `world` 를 남김. 추가 호출 0, 옛 저장본은 없음
+- 계정 소식 (WP8a): `derive/account-news.ts` 가 그 필드로 해방 단계 증가 (감소는 무시), 길드 가입, 탈퇴 (빈 문자열), 이동, 월드 리프, 6차 전직 (5 -> 6), 생성 100일과 n주년 (방 첫 기록 뒤만) 을 만들고, 주간 계정 사건 (`derive/ranking.ts weeklyNews`: 월드 순위 100계단 상승과 진입, 어빌 레전드리, 업적 등급, 인기도 +10, 더 시드 최고층. 월드 리프한 주는 순위 비교 안 함) 과 함께 `bundle.ts` 가 `newsFeed` 의 `extra` 로 소식 피드에 섞음. 필드가 없는 점은 건너뛰고 앞의 값과 비교
+- 주간 계정 수집 (WP8c): `collect/weekly.ts` 가 매일 수집이 모든 방을 끝낸 뒤 (`daily-run.ts` 의 한 줄) 멤버마다 주 1회 ranking/overall (월드), ranking/union, ranking/achievement, ranking/theseed, character/popularity, character/ability 6회. 우선순위 맨 뒤: 전역 남은 호출이 `WEEKLY_RESERVE_CALLS` 350 + 6 아래면 그날 멈춤, 방 몫은 안 씀. 주 = 목요일 시작, 멤버마다 주 안 요일 (금~수, 목요일은 어제 값이 지난 주라 안 씀) 을 id 해시로 고정 (몰림 방지), 그 요일이 지나도 못 받았으면 그 주 안에 다음 날 다시. 같은 주 두 번 안 부름, 일시 오류는 그 주 2번까지. 키 없는 서버는 안 돎. 문턱은 멤버 시작 전에만 보므로 429 재시도가 겹치면 조금 아래로 내려갈 수 있음. 순위 API date 는 그제, 캐릭터 API 는 어제. 순위 밖 = null. `Member.weekly` 에 최근 8주 (방 응답에는 안 실음). 서버 로그 `[maple-room] 주간 계정 <날짜>: 멤버 N명, 넥슨 호출 M회`
+- 계정 묶음 API (`routes/account.ts`): `GET /api/rooms/:code/account`, `/api/demo/account` = 심볼 숙제 격자 (`derive/homework.ts`, 마지막 스냅샷과 바로 전날 비교, 없으면 unknown), 주간 카드와 판 (`derive/ranking.ts weeklyView`, 이번 주 기록 여부), 장비 전당 (`derive/hall.ts`, WP6 `equipment` 의 card, news 만 읽음: 부위별 최고 별과 주인, 별 합, 22성, 레전드리, 큐브 흔적 = 최근 30일 잠재와 에디 사건 수). 보기 링크로 읽기, 숨긴 멤버 제외, 공개 id
 - 매일 자동 수집 (WP8a): `collect/daily-run.ts` 가 KST 02:10 뒤 하루 한 번 모든 방을 오늘 기록이 오래된 순으로 돌며 `store.runDaily`: 어제 확정값, 장비, 심볼과 헥사 (실시간 호출 없음, 오늘 기록을 아직 못 받은 멤버당 3회는 방 몫에 남김, 지난 날 채우기는 방을 열 때). 마지막 실행 날짜와 끝낸 방은 `data/maple-room-daily.json`, 재시작해도 같은 날 다시 안 돌고 종료로 멈춘 날은 남은 방만 이어서. 전역 예산이 다하면 그날 멈춤. 서버 로그 `[maple-room] 매일 수집 <날짜>: 방 N개, 넥슨 호출 M회`
 
 화면 (`public/`, 빌드 없는 ES 모듈)
@@ -208,7 +212,8 @@ npm run typecheck
 - `js/chart.js` SVG 꺾은선 공용 (날짜 가로축, 눈금, 빈 값 끊기)
 - `js/dates.js` 날짜 계산 공용 (기간 자르기, 구멍 평균). DOM 없음, `src/screen-dates.test.ts` 가 시험
 - `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
-- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 headline, rank, detail, race, badges, score, boss, goal, vote, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage
+- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 headline, rank, detail, race, badges, score, boss, goal, vote, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage 와 계정 구역 homework, server, trophy, hall
+- `js/account.js` 계정 묶음 (`/account`) 받기와 보관. 모양은 `css/sections/account.css` (`ac-` 접두)
 - `js/play.js` 투표 묶음 (`/votes`) 과 결산 (`/recap`) 받기, 기기 투표 토큰. 모양은 `css/sections/play.css` (`pl-` 접두)
 - `js/derived.js` 파생 묶음 (`/derived`) 받기와 보관, 파생 구역 공용 도구 (사람 표시, 고르기 칩). 모양은 `css/sections/derived.css` (`dv-` 접두)
 
@@ -256,6 +261,7 @@ npm run typecheck
 | WP8b 개인 기록 (터줏대감, 휴식권, 단짝, 핸디캡, 등반, 잔디, 고스트, 시즌 첫날) | `src/derive/streaks.ts`, `derive/handicap.ts`, `derive/then-now.ts` (+ 시험), `src/routes/records.ts` (`/records`), `public/js/records.js`, `public/js/sections/climb.js`, `grass.js`, `ghost.js`, `then-now.js`, `css/sections/records.css`. 네 구역은 탭 "기록" 하나 (climb 만 data-tab, 나머지 data-notab) | `sections/index.js`, `app.ts`, `index.html` link |
 | WP8d 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) | `src/social.ts`, `src/derive/social.ts`, `src/routes/social.ts` (+ 시험), `fixtures/demo-social.json`, `public/js/social.js`, `public/js/sections/pairs.js`, `cheer.js`, `mygoal.js`, `bets.js`, `rarity.js`, `css/sections/social.css` | `sections/index.js`, `app.ts`, `server.ts` (저장소와 정리), `index.html` link |
 | WP8e 공유, 표정, 트랙, 클럽 | `src/derive/clubs.ts`, `src/og-png.ts`, `src/routes/share.ts` (+ 시험), `public/js/face.js` (+ `src/screen-face.test.ts`), `public/js/sections/track.js` (트랙과 다시보기 한 구역), `clubs.js` (결산 탭에 묶임), `sharecard.js`, `css/sections/share.css` | `sections/index.js`, `app.ts`, `index.html` link |
+| WP8a 남은 몫 + WP8c 계정 소식, 심볼 숙제, 주간 계정, 장비 전당 | `src/derive/account-news.ts`, `derive/homework.ts`, `derive/ranking.ts`, `derive/hall.ts`, `src/collect/weekly.ts`, `src/routes/account.ts` (+ 시험), `fixtures/demo-account.json`, `public/js/account.js`, `public/js/sections/homework.js` (성장), `server.js`, `trophy.js` (경쟁), `hall.js` (장비), `css/sections/account.css` (`ac-` 접두) | `collect/nexon.ts` `Point.world`, `store.ts` `Member.weekly?` 와 `nexon`, `persist()`, `daily-run.ts` 주간 호출 한 줄, `news.ts` `extra`, `bundle.ts` 계정 소식 한 줄, `routes/derived.ts` 모의 붙이기 한 줄, `sections/index.js`, `app.ts`, `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 

@@ -7,6 +7,7 @@
 import { addDays, formatExp, isDate, shortDate, type MemberInput } from './common.ts';
 import { buildRoom, compareSentence, isSeasonCharacter, lastOnOrBefore, overtakeDays, pace, type DerivedRoom, type Track } from './exp.ts';
 import { hexagon } from './hexagon.ts';
+import { accountNews, type AccountMember } from './account-news.ts';
 import { groupByDate, newsFeed, type EquipNewsInput } from './news.ts';
 import { goalProgress, reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
 import { roomScore, SCORE_GRADES, SCORE_WEIGHTS } from './score.ts';
@@ -114,7 +115,9 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const topLv = Math.max(0, ...Object.values(exp).map((e) => e.lv));
   const target = REACH_TARGETS.find((L) => L > topLv) ?? 300;
   const boss = weeklyBoss(room, today);
-  const news = newsFeed(room, { from: addDays(today, -(NEWS_DAYS - 1)), to: today, equip: opts.equip, limit: NEWS_LIMIT });
+  // 계정 소식 (해방, 길드, 월드 리프, 6차 전직, 기념일, 주간 순위) 은 저장 멤버의 계정 필드에서 (account-news.ts)
+  const extra = accountNews(input.members as AccountMember[], addDays(today, -(NEWS_DAYS - 1)), today);
+  const news = newsFeed(room, { from: addDays(today, -(NEWS_DAYS - 1)), to: today, equip: opts.equip, extra, limit: NEWS_LIMIT });
 
   return jsonSafe({
     name: room.name,

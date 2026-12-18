@@ -56,6 +56,8 @@ export interface NewsOptions {
   from?: string;
   to?: string;
   equip?: EquipNewsInput[];
+  /** 이미 만든 소식 (계정 소식 account-news.ts). 기간 안 것만 섞음 */
+  extra?: NewsItem[];
   limit?: number;
 }
 
@@ -130,6 +132,7 @@ export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] 
   const names = new Map(room.tracks.map((t) => [t.id, t.name]));
   for (const e of opts.equip ?? [])
     if (inRange(e.d) && (names.has(e.memberId) || e.memberId === '')) out.push({ d: e.d, memberId: e.memberId || null, kind: `equip:${e.line.kind}`, text: e.line.text, score: e.line.score });
+  for (const x of opts.extra ?? []) if (inRange(x.d) && (x.memberId == null || names.has(x.memberId))) out.push(x);
 
   // 고지 도착과 겹치는 같은 날 레벨업 소식은 뺌
   const milestoneKeys = new Set(out.filter((x) => x.kind === 'milestone').map((x) => `${x.d}:${x.memberId}`));

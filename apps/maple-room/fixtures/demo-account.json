@@ -1,0 +1,61 @@
+{
+  "days": {
+    "demo00000001": {
+      "2026-12-11": { "acc": true, "lib": 4, "clv": 6, "guild": "모의길드", "world": "스카니아" },
+      "2026-12-17": { "acc": true, "lib": 4, "clv": 6, "guild": "모의길드", "world": "스카니아" }
+    },
+    "demo00000002": {
+      "2026-12-11": { "acc": true, "lib": 1, "clv": 6, "guild": "모의길드", "world": "스카니아" },
+      "2026-12-16": { "acc": true, "guild": "주말클럽" }
+    },
+    "demo00000003": {
+      "2026-12-11": { "acc": true, "lib": 5, "clv": 6, "guild": "", "world": "루나" },
+      "2026-12-12": { "acc": true },
+      "2026-12-13": { "acc": true },
+      "2026-12-14": { "acc": true },
+      "2026-12-15": { "acc": true },
+      "2026-12-16": { "acc": true },
+      "2026-12-17": { "acc": true }
+    },
+    "demo00000004": {
+      "2026-12-11": { "acc": true, "lib": 2, "clv": 6, "guild": "", "world": "루나" },
+      "2026-12-12": { "world": "엘리시움" },
+      "2026-12-13": { "lib": 2 },
+      "2026-12-14": { "lib": 3 }
+    },
+    "demo00000005": {
+      "2026-12-11": { "acc": true, "lib": 0, "clv": 5, "guild": "", "world": "챌린저스" },
+      "2026-12-13": { "guild": "샛별단" },
+      "2026-12-14": { "clv": 5 },
+      "2026-12-15": { "clv": 6 }
+    }
+  },
+  "weekly": {
+    "demo00000001": [
+      { "w": "2026-11-26", "d": "2026-11-28", "world": "스카니아", "worldRank": 15210, "unionRank": 30512, "unionLevel": 8510, "unionPower": 182340, "trophyRank": 41020, "trophyGrade": "플래티넘", "trophyScore": 18420, "seedRank": 22104, "seedFloor": 38, "seedTime": 812, "popularity": 40, "ability": "유니크" },
+      { "w": "2026-12-03", "d": "2026-12-05", "world": "스카니아", "worldRank": 14830, "unionRank": 30101, "unionLevel": 8540, "unionPower": 184020, "trophyRank": 40410, "trophyGrade": "플래티넘", "trophyScore": 18610, "seedRank": 21840, "seedFloor": 38, "seedTime": 790, "popularity": 40, "ability": "유니크" },
+      { "w": "2026-12-10", "d": "2026-12-12", "world": "스카니아", "worldRank": 14780, "unionRank": 29622, "unionLevel": 8580, "unionPower": 186210, "trophyRank": 38800, "trophyGrade": "다이아몬드", "trophyScore": 20030, "seedRank": 21310, "seedFloor": 38, "seedTime": 801, "popularity": 41, "ability": "유니크" },
+      { "w": "2026-12-17", "d": "2026-12-16", "world": "스카니아", "worldRank": 14702, "unionRank": 29210, "unionLevel": 8600, "unionPower": 187950, "trophyRank": 38120, "trophyGrade": "다이아몬드", "trophyScore": 20210, "seedRank": 20540, "seedFloor": 41, "seedTime": 845, "popularity": 53, "ability": "유니크" }
+    ],
+    "demo00000002": [
+      { "w": "2026-11-26", "d": "2026-11-29", "world": "스카니아", "worldRank": 22050, "unionRank": 41203, "unionLevel": 7820, "unionPower": 151200, "trophyRank": 60210, "trophyGrade": "골드", "trophyScore": 12400, "seedRank": 35022, "seedFloor": 30, "seedTime": 900, "popularity": 18, "ability": "유니크" },
+      { "w": "2026-12-03", "d": "2026-12-06", "world": "스카니아", "worldRank": 21760, "unionRank": 40980, "unionLevel": 7840, "unionPower": 152030, "trophyRank": 59980, "trophyGrade": "골드", "trophyScore": 12480, "seedRank": 34810, "seedFloor": 30, "seedTime": 880, "popularity": 18, "ability": "유니크" },
+      { "w": "2026-12-10", "d": "2026-12-13", "world": "스카니아", "worldRank": 21690, "unionRank": 40620, "unionLevel": 7870, "unionPower": 154400, "trophyRank": 59400, "trophyGrade": "골드", "trophyScore": 12620, "seedRank": 34200, "seedFloor": 30, "seedTime": 870, "popularity": 19, "ability": "레전드리" }
+    ],
+    "demo00000003": [
+      { "w": "2026-11-26", "d": "2026-11-27", "world": "루나", "worldRank": 9810, "unionRank": 12040, "unionLevel": 9120, "unionPower": 231800, "trophyRank": 15020, "trophyGrade": "다이아몬드", "trophyScore": 24100, "seedRank": 9010, "seedFloor": 45, "seedTime": 760, "popularity": 15, "ability": "레전드리" },
+      { "w": "2026-12-03", "d": "2026-12-04", "world": "루나", "worldRank": 9855, "unionRank": 12110, "unionLevel": 9120, "unionPower": 231800, "trophyRank": 15110, "trophyGrade": "다이아몬드", "trophyScore": 24100, "seedRank": 9120, "seedFloor": 45, "seedTime": 760, "popularity": 15, "ability": "레전드리" },
+      { "w": "2026-12-10", "d": "2026-12-11", "world": "루나", "worldRank": 9900, "unionRank": 12190, "unionLevel": 9120, "unionPower": 231800, "trophyRank": 15200, "trophyGrade": "다이아몬드", "trophyScore": 24100, "seedRank": 9230, "seedFloor": 45, "seedTime": 760, "popularity": 15, "ability": "레전드리" },
+      { "w": "2026-12-17", "d": "2026-12-16", "world": "루나", "worldRank": 9588, "unionRank": 12010, "unionLevel": 9130, "unionPower": 233100, "trophyRank": 15080, "trophyGrade": "다이아몬드", "trophyScore": 24150, "seedRank": 9100, "seedFloor": 45, "seedTime": 755, "popularity": 15, "ability": "레전드리" }
+    ],
+    "demo00000004": [
+      { "w": "2026-12-03", "d": "2026-12-05", "world": "루나", "worldRank": 26020, "unionRank": 52010, "unionLevel": 6900, "unionPower": 120300, "trophyRank": 80210, "trophyGrade": "골드", "trophyScore": 10200, "seedRank": null, "seedFloor": null, "seedTime": null, "popularity": 8, "ability": "에픽" },
+      { "w": "2026-12-10", "d": "2026-12-12", "world": "엘리시움", "worldRank": 4120, "unionRank": 51800, "unionLevel": 6930, "unionPower": 121050, "trophyRank": 79900, "trophyGrade": "골드", "trophyScore": 10260, "seedRank": 40120, "seedFloor": 25, "seedTime": 930, "popularity": 9, "ability": "에픽" }
+    ],
+    "demo00000005": [
+      { "w": "2026-12-03", "d": "2026-12-05", "world": "챌린저스", "worldRank": null, "unionRank": null, "unionLevel": 2100, "unionPower": null, "trophyRank": 120400, "trophyGrade": "실버", "trophyScore": 5200, "seedRank": null, "seedFloor": null, "seedTime": null, "popularity": 3, "ability": "에픽" },
+      { "w": "2026-12-10", "d": "2026-12-12", "world": "챌린저스", "worldRank": null, "unionRank": null, "unionLevel": 2600, "unionPower": null, "trophyRank": 110230, "trophyGrade": "실버", "trophyScore": 5900, "seedRank": null, "seedFloor": null, "seedTime": null, "popularity": 4, "ability": "에픽" },
+      { "w": "2026-12-17", "d": "2026-12-16", "world": "챌린저스", "worldRank": 980, "unionRank": 88020, "unionLevel": 3050, "unionPower": 61200, "trophyRank": 101200, "trophyGrade": "골드", "trophyScore": 6500, "seedRank": null, "seedFloor": null, "seedTime": null, "popularity": 4, "ability": "에픽" }
+    ]
+  }
+}

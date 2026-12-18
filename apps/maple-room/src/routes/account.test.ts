@@ -1,0 +1,82 @@
+/**
+ * 계정 묶음 API 시험. 저장소는 getRoom 하나만 쓰는 가짜.
+ * - 모의 방 모양 (숙제, 서버 순위, 전당), 숨긴 멤버 제외, ocid 미노출, 공개 id, 없는 방 404, 쓰기 405
+ */
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http, { type Server } from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { MapleRoomStore, Room } from '../store.ts';
+import { accountRoute } from './account.ts';
+
+const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
+const CODE = 'abcdefghij';
+let room: Room;
+let server: Server;
+let base = '';
+
+before(async () => {
+  const demo = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
+  const weekly = { list: [{ w: '2026-12-17', d: '2026-12-16', world: '루나', worldRank: 77, unionRank: null, unionLevel: null, unionPower: null, trophyRank: null, trophyGrade: '골드', trophyScore: 100, seedRank: null, seedFloor: null, seedTime: null, popularity: 3, ability: null }], fetchedWeek: '2026-12-17' };
+  room = {
+    ...demo,
+    code: CODE,
+    editKeyHash: 'x',
+    members: demo.members.map((m, i) => ({ ...m, pid: `p${i}`, ocid: `ocid-secret-${m.id}`, hidden: i === 5, weekly }) as never),
+  };
+  const store = { getRoom: (c: string) => (c === CODE ? room : null) } as unknown as MapleRoomStore;
+  const route = accountRoute(store, demoPath);
+  server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://local');
+    if (!(await route(req, res, url, url.pathname.split('/').filter(Boolean)))) res.writeHead(404).end();
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const a = server.address();
+  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+});
+
+after(() => new Promise<void>((r) => server.close(() => r())));
+
+const get = async (p: string, method = 'GET') => {
+  const res = await fetch(base + p, { method });
+  const text = await res.text();
+  return { status: res.status, body: JSON.parse(text) as any, text };
+};
+
+describe('계정 묶음 API', () => {
+  it('모의 방: 숙제 격자, 주간 카드 (이번 주와 지난 기록), 장비 전당', async () => {
+    const { status, body } = await get('/api/demo/account');
+    assert.equal(status, 200);
+    assert.equal(body.today, '2026-12-17');
+    assert.equal(body.homework.day, '2026-12-16');
+    assert.ok(body.homework.rows.length >= 4);
+    assert.ok(body.homework.rows.some((r: any) => Object.values(r.cells).includes('done')));
+    assert.ok(body.homework.rows.some((r: any) => Object.values(r.cells).includes('max')));
+    const cards = new Map(body.weekly.cards.map((c: any) => [c.name, c]));
+    assert.equal((cards.get('잠수함') as any).thisWeek, true);
+    assert.equal((cards.get('주말전사') as any).thisWeek, false);
+    assert.equal((cards.get('오늘시작') as any).none, true);
+    assert.ok(body.hall.members >= 1);
+  });
+
+  it('첫날 변형: 숙제 칸은 비교 못 함이고 주간 기록은 기록 범위 안 것만', async () => {
+    const { body } = await get('/api/demo/account?v=day1');
+    assert.ok(body.homework.rows.every((r: any) => !r.compared));
+    assert.ok(body.weekly.cards.every((c: any) => c.none || c.entry.d >= '2026-12-17'));
+  });
+
+  it('실제 방: 공개 id, 숨긴 멤버 제외, ocid 없음', async () => {
+    const { status, body, text } = await get(`/api/rooms/${CODE}/account`);
+    assert.equal(status, 200);
+    assert.deepEqual(body.members.map((m: any) => m.id), ['p0', 'p1', 'p2', 'p3', 'p4']);
+    assert.ok(!text.includes('ocid'));
+    assert.equal(body.weekly.cards[0].entry.worldRank, 77);
+  });
+
+  it('없는 방 404, 쓰기 405', async () => {
+    assert.equal((await get('/api/rooms/zzzzzzzzzz/account')).status, 404);
+    assert.equal((await get(`/api/rooms/${CODE}/account`, 'POST')).status, 405);
+  });
+});

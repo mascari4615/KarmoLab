@@ -18,6 +18,7 @@ import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment
 import type { EquipmentLog } from './derive/equipment-news.ts';
 import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './collect/snapshot.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
+import type { WeeklyLog } from './derive/ranking.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
@@ -86,6 +87,8 @@ export interface Member extends CharacterMeta {
   equipment?: EquipmentLog;
   /** 심볼, 헥사 일일 스냅샷 (collect/snapshot.ts). 옛 저장본에는 없음 */
   snapshots?: SnapshotLog;
+  /** 주간 계정 정보 (collect/weekly.ts). 옛 저장본에는 없음 */
+  weekly?: WeeklyLog;
 }
 
 export interface Room {
@@ -799,5 +802,13 @@ export class MapleRoomStore {
   /** 오늘 넥슨 전체 예산에서 남은 호출 수 */
   get budgetLeft(): number {
     return this.client.callsLeft;
+  }
+
+  /** 주간 계정 수집 (collect/weekly.ts) 이 같은 클라이언트 (하루 예산 하나) 로 부르고, 멤버 weekly 를 고친 뒤 저장 */
+  get nexon(): NexonMapleClient {
+    return this.client;
+  }
+  persist(): void {
+    this.save();
   }
 }
