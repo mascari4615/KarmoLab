@@ -69,14 +69,13 @@ export function setViewerPeriod(p) {
   history.replaceState(history.state, '', base + (p ? `?from=${p.from}&to=${p.to}&k=${encodeURIComponent(p.kind || '')}` : ''));
   load(true);
 }
-// 캐시 열쇠에 붙이는 기간 표지 (derived, records, contests, account, clubs 가 기간이 바뀌면 다시 받게)
+// 캐시 열쇠에 붙이는 기간 표지 (dataKey 를 쓰는 묶음이 기간이 바뀌면 다시 받게)
 export const periodKey = () => { const p = viewerPeriod(); return p ? p.from + '~' + p.to : ''; };
-// 기간을 따르는 읽기 API. 공유, 투표, 결산, 쓰기 놀이, 설정, 상세는 늘 방 기본이라 안 붙임
-const PERIOD_PATH = /^api\/(?:demo|rooms\/[a-z0-9]+)(?:\/(?:derived|records|contests|account|clubs))?(?:\?|$)/;
-const withPeriod = (path) => {
-  const p = viewerPeriod();
-  return p && PERIOD_PATH.test(path) ? path + (path.includes('?') ? '&' : '?') + `from=${p.from}&to=${p.to}` : path;
-};
+// 기간을 따르는 읽기 API (경로 끝 이름, 없으면 방 자체). 여기 한 곳에서만 붙임 (점검 7차 중1: insights 가 빠져 해설 10구역이 시즌에 머묾).
+// 결산, 투표, 꾸미기, 시즌 보관함, 드레서, 공유, 쓰기 놀이, 설정, 상세는 늘 방 기본이라 안 붙임 (src/screen-period.test.ts)
+export const PERIOD_ENDPOINTS = ['derived', 'records', 'contests', 'account', 'clubs', 'insights', 'spotlight'];
+const PERIOD_PATH = new RegExp(`^api/(?:demo|rooms/[a-z0-9]+)(?:/(?:${PERIOD_ENDPOINTS.join('|')}))?(?:\\?|$)`);
+export const withPeriod = (path, p = viewerPeriod()) => (p && PERIOD_PATH.test(path) ? path + (path.includes('?') ? '&' : '?') + `from=${p.from}&to=${p.to}` : path);
 
 export async function api(path, method = 'GET', body, extraHeaders = {}) {
   if (method === 'GET') path = withPeriod(path);

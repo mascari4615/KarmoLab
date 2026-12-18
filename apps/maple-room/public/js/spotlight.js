@@ -1,19 +1,15 @@
 // 3차 아이디어 묶음 (서버 /spotlight) 받기와 보관, 구역 공용 도구. 구역 awards, h2h, formcard, quadrant, style, expshare, gauge, forecast, splits 가 spotlight() 로 읽음
-// 보는 사람 기간 (core.js viewerPeriod) 을 여기서 붙임 (core.js api 의 기간 경로 목록은 공용 파일이라 건드리지 않음)
+// 보는 사람 기간은 core.js api 가 붙임 (PERIOD_ENDPOINTS)
 // 방, 기간, 서버 rev, 기록 기준 시각이 바뀌면 (core.js dataKey) 다시 받고, 받은 뒤 render() 한 번
 // 모양은 css/sections/spotlight.css (sp- 접두)
-import { state, api, isDemo, demoQuery, code, render, colorOf, esc, dataKey, viewerPeriod } from './core.js';
+import { state, api, isDemo, demoQuery, code, render, colorOf, esc, dataKey } from './core.js';
 
 let cur = { key: '', room: '', data: null };
 
 const roomId = () => (isDemo() ? 'demo' + demoQuery() : code());
 const keyOf = () => roomId() + '|' + dataKey() + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
-function path() {
-  const base = isDemo() ? 'api/demo/spotlight' + demoQuery() : `api/rooms/${code()}/spotlight`;
-  const p = viewerPeriod();
-  return p ? base + (base.includes('?') ? '&' : '?') + `from=${p.from}&to=${p.to}` : base;
-}
+const path = () => (isDemo() ? 'api/demo/spotlight' + demoQuery() : `api/rooms/${code()}/spotlight`);
 
 /** 묶음. 처음 받는 중이면 null, 실패면 { error: true } */
 export function spotlight() {

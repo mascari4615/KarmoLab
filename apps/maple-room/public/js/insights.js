@@ -1,12 +1,13 @@
 // 기록 해설 묶음 (서버 /insights) 받기와 보관. 구역 tiers, scoreparts, chemistry, bestruns, daynote, ladder, rings, markers, powerrank, boundary 가 insights() 로 읽음
-// 방, 갱신 시각, 멤버 기록 길이가 바뀌면 다시 받고, 받은 뒤 render() 한 번 (contests.js 와 같은 방식)
+// 방, 기간, 서버 rev, 기록 기준 시각 (core.js dataKey), 멤버 기록 길이가 바뀌면 다시 받고, 받은 뒤 render() 한 번 (contests.js 와 같은 방식)
+// 보는 사람 기간은 core.js api 가 붙임 (PERIOD_ENDPOINTS)
 // 모양은 css/sections/insights.css (in- 접두) + app.css 공용 클래스
-import { state, api, isDemo, demoQuery, code, render, colorOf, esc } from './core.js';
+import { state, api, isDemo, demoQuery, code, render, colorOf, esc, dataKey } from './core.js';
 
 let cur = { key: '', room: '', data: null };
 
 const roomId = () => (isDemo() ? 'demo' + demoQuery() : code());
-const keyOf = () => roomId() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
+const keyOf = () => roomId() + '|' + dataKey() + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
 /** 묶음. 처음 받는 중이면 null, 실패면 { error: true } */
 export function insights() {
