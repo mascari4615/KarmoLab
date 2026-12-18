@@ -76,3 +76,18 @@
 /* 캐릭터 나이 (C30) */
 .sx-age .sp-who{flex:none;width:84px}
 .sx-age .sp-right{flex:none;width:42%}
+
+/* 성장 줄무늬 (C10) */
+.sx-sbs{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sx-sbs li{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.sx-sbs .sp-who{flex:none;width:72px;font-size:var(--fs-xs)}
+.sx-sb{flex:1;min-width:0;display:grid;grid-template-columns:repeat(var(--n),1fr);height:22px;border-radius:4px;overflow:hidden;background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.sx-sb i{display:block;height:100%}
+.sx-sb-foot{display:flex;justify-content:space-between;margin:4px 0 0 80px;font-size:var(--fs-xs);color:var(--fg-3)}
+.sx-s0{background:color-mix(in srgb,var(--fg-3) 45%,var(--surface-2))}
+.sx-s1{background:color-mix(in srgb,var(--up) 22%,var(--surface-2))}
+.sx-s2{background:color-mix(in srgb,var(--up) 45%,var(--surface-2))}
+.sx-s3{background:color-mix(in srgb,var(--up) 72%,var(--surface-2))}
+.sx-s4{background:var(--up)}
+.sx-sx{background:transparent}
+.sp-legend i.sx-sx{box-shadow:inset 0 0 0 1px var(--line)}

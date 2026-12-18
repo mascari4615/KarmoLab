@@ -77,6 +77,7 @@ export const SECTIONS = [
   'festival',
   'perfect',
   'age',
+  'stripes',
   'gtype',
   'manage',
   'settings',
