@@ -67,6 +67,7 @@ export const SECTIONS = [
   'h2h',
   'quadrant',
   'formcard',
+  'style',
   'manage',
   'settings',
   'memberprefs',

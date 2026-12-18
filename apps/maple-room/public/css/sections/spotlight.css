@@ -81,3 +81,7 @@
 .sp-fm-d{font-weight:800}
 .sp-fm-d.fm-up{color:var(--up)}
 .sp-fm-d.fm-down{color:var(--down)}
+
+/* 플레이 스타일 (C8) */
+.sp-radar{max-width:420px;margin:var(--sp-2) auto 0}
+.sp-st .sp-right{flex:none;width:46%}

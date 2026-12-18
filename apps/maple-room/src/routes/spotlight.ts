@@ -21,6 +21,7 @@ import { awards } from '../derive/awards.ts';
 import { headToHead } from '../derive/h2h.ts';
 import { quadrant } from '../derive/quadrant.ts';
 import { form } from '../derive/form.ts';
+import { playStyle } from '../derive/play-style.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -40,6 +41,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     h2h: headToHead(comp, from, today),
     quadrant: quadrant(droom, from, today),
     form: form(droom, from, today),
+    style: playStyle(droom, from, today),
   });
 }
 
