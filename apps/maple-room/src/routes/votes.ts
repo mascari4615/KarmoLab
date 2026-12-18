@@ -108,10 +108,12 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const body = await readJson(req);
     if (what === 'goal') {
       if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
-      store.markActive(code);
       const t = body.target;
       if (t !== null && !(Number.isInteger(t) && (t as number) >= 1 && (t as number) <= GOAL_TARGET_MAX)) return send(res, 400, { error: 'bad_request' });
+      const before = votes.goalTarget(code);
       votes.setGoalTarget(code, t as number | null);
+      // 실제로 바뀐 편집만 방 활동
+      if (votes.goalTarget(code) !== before) store.markActive(code);
       return send(res, 200, { goalTarget: votes.goalTarget(code) });
     }
     if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });

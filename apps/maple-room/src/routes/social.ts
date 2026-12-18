@@ -159,7 +159,11 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
 
     // 여기부터 편집 키
     if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
-    store.markActive(code);
+    // 성공한 편집만 방 활동 (정리 판정)
+    const edited = () => {
+      store.markActive(code);
+      done();
+    };
     if (!social.guardRoom(code)) return fail('rate_limit');
     const droom = derivedRoomOf(room, SEASON_START);
     const lvOf = (id: string) => {
@@ -170,9 +174,12 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     if (what === 'goal') {
       if (!isVisible(body.member)) return send(res, 400, { error: 'no_member' });
       const member = body.member as string;
+      const before = JSON.stringify(social.data(code).goals[member] ?? null);
+      // 같은 값 다시 저장은 활동 아님
+      const goalDone = () => (JSON.stringify(social.data(code).goals[member] ?? null) === before ? done() : edited());
       if (body.level === null) {
         social.setGoal(code, member, null, clockDay);
-        return done();
+        return goalDone();
       }
       const cur = lvOf(member);
       const level = body.level;
@@ -180,13 +187,13 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!cur || !Number.isInteger(level) || (level as number) <= cur.lv || (level as number) > MAX_LEVEL) return send(res, 400, { error: 'bad_level' });
       if (!isDate(by) || by <= clockDay || by > addDays(clockDay, SOCIAL_RULES.goalMaxDays)) return send(res, 400, { error: 'bad_date' });
       social.setGoal(code, member, { memberId: member, level: level as number, by, set: clockDay, startT: cur.T.toString() }, clockDay);
-      return done();
+      return goalDone();
     }
 
     // 내기
     if (body.remove !== undefined) {
       if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return send(res, 400, { error: 'bad_request' });
-      return social.removeBet(code, body.remove, clockDay) ? done() : send(res, 404, { error: 'no_bet' });
+      return social.removeBet(code, body.remove, clockDay) ? edited() : send(res, 404, { error: 'no_bet' });
     }
     const { a, b, metric } = body;
     if (!isVisible(a) || !isVisible(b) || a === b) return send(res, 400, { error: 'no_member' });
@@ -205,7 +212,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       .bets.map((x) => judgeBet(droom, x, clockDay))
       .filter((x) => !x || x.state === 'open').length;
     const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}), penalty }, openCount, clockDay);
-    return r.ok ? done() : fail(r.error);
+    return r.ok ? edited() : fail(r.error);
   }
 
   return async (req, res, _url, parts) => {

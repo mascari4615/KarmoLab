@@ -128,6 +128,14 @@ const makeRoom = async (name?: string) => {
   return room;
 };
 
+/** 방 하나 + 멤버 한 명 (편집 키는 lastKey) */
+const roomWithMember = async () => {
+  const room = await makeRoom();
+  assert.equal((await post(`/api/rooms/${room.code}/members`, { nickname: '티메토' })).status, 200);
+  await store.idle(room.code);
+  return room;
+};
+
 describe('maple room', () => {
   it('방을 만들고 닉네임을 넣으면 과거가 채워진다', async () => {
     const room = await makeRoom('시즌방');
@@ -431,12 +439,38 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     assert.equal(((await (await createReq({})).json()) as { error: string }).error, 'rooms_full');
   });
 
-  it('편집 키 행동은 방 활동, 옛 방은 마지막 갱신 시각으로 시작', async () => {
+  it('넥슨 기록 변화가 60일 없으면 열람과 편집이 있어도 정리, 매일 크는 방은 계속 유지 (보안 리뷰 3 H1)', async () => {
     const DAY = 86400e3;
-    const room = await makeRoom();
+    const viewed = await roomWithMember();
+    const growing = await roomWithMember();
+    for (let d = 1; d <= 90; d += 1) {
+      clock = NOW + d * DAY;
+      // 멈춘 방: 매일 열고 편집 키로 찔러도 (편집 활동) 60일까지
+      store.touch(viewed.code);
+      store.markActive(viewed.code);
+      // 크는 방: 갱신 때 기록이 바뀐 것과 같게, 열람은 주 1회
+      store.getRoom(growing.code)!.lastChangedAt = clock;
+      if (d % 7 === 0) store.touch(growing.code);
+      store.sweep();
+      if (d === 59) assert.ok(store.getRoom(viewed.code), '59일째는 유지');
+    }
+    assert.equal(store.getRoom(viewed.code), null, '열람과 편집만으로는 60일까지');
+    assert.ok(store.getRoom(growing.code));
+  });
+
+  it('검증을 통과해 상태가 실제로 바뀐 편집만 활동 (잘못된 요청, 404, 키 틀림, 같은 값 재저장은 아님). 옛 방은 마지막 갱신 시각으로 시작', async () => {
+    const DAY = 86400e3;
+    const room = await roomWithMember();
+    assert.equal(store.getRoom(room.code)!.editedAt, NOW, '멤버 추가 성공은 활동');
     clock = NOW + 3 * DAY;
+    const pid = ((await (await fetch(`${baseUrl}/api/rooms/${room.code}`)).json()) as { members: Array<{ id: string }> }).members[0].id;
     assert.equal((await post(`/api/rooms/${room.code}/members/zzzzzzzzzzzz/hidden`, { hidden: true }, room.editKey)).status, 404);
-    assert.equal(store.getRoom(room.code)!.lastChangedAt, clock);
+    assert.equal((await post(`/api/rooms/${room.code}/members/${pid}/hidden`, { hidden: 'yes' }, room.editKey)).status, 400);
+    assert.equal((await post(`/api/rooms/${room.code}/members/${pid}/hidden`, { hidden: true }, 'f'.repeat(32))).status, 403);
+    assert.equal((await post(`/api/rooms/${room.code}/members/${pid}/hidden`, { hidden: false }, room.editKey)).status, 200, '이미 보이는 멤버를 보이게');
+    assert.equal(store.getRoom(room.code)!.editedAt, NOW, '실패하거나 바뀐 것 없는 요청은 활동 아님');
+    assert.equal((await post(`/api/rooms/${room.code}/members/${pid}/hidden`, { hidden: true }, room.editKey)).status, 200);
+    assert.equal(store.getRoom(room.code)!.editedAt, clock);
     // 옛 저장본: lastChangedAt 없음 -> 읽을 때 refreshedAt (없으면 createdAt)
     const saved = JSON.parse(fs.readFileSync(statePath, 'utf8'));
     const r = saved.rooms[room.code];
@@ -445,6 +479,33 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     fs.writeFileSync(statePath, JSON.stringify(saved));
     const reloaded = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock);
     assert.equal(reloaded.getRoom(room.code)!.lastChangedAt, NOW + DAY);
+  });
+
+  it('같은 사람 (IP 가명) 이 동시에 가진 방은 3개까지, 방이 정리되면 다시 만들 수 있음', async () => {
+    const DAY = 86400e3;
+    const ip = { 'CF-Connecting-IP': '198.51.100.9' };
+    const fake = () => ({ id: 'aaaaaaaaaaaa', pid: 'bbbbbbbbbbbb', name: 'x', cls: '', world: '', guild: '', created: '2026-01-01', series: [] }) as never;
+    const mine: string[] = [];
+    for (let day = 0; day < 2; day += 1) {
+      clock = NOW + day * DAY;
+      for (let k = 0; k < 2; k += 1) {
+        const r = await createReq({}, ip);
+        if (r.status !== 200) {
+          assert.equal(((await r.json()) as { error: string }).error, 'creator_limit');
+          continue;
+        }
+        const code = ((await r.json()) as { code: string }).code;
+        store.getRoom(code)!.members.push(fake()); // 빈 방 하루 정리를 피함
+        mine.push(code);
+      }
+    }
+    assert.equal(mine.length, 3);
+    assert.ok(!JSON.stringify(JSON.parse(fs.readFileSync(statePath, 'utf8'))).includes('198.51.100.9'), 'IP 는 짧은 가명으로만');
+    // 하나가 정리되면 다시
+    clock = NOW + 2 * DAY;
+    store.getRoom(mine[0])!.members = [];
+    store.getRoom(mine[0])!.createdAt = NOW - 2 * DAY;
+    assert.equal((await createReq({}, ip)).status, 200);
   });
 
   it('검색 제외: 모든 응답에 noindex, 방 목록 없음', async () => {

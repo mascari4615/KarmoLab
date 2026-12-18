@@ -93,6 +93,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))));
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
+      if (created === 'creator_limit') return send(res, 429, { error: 'creator_limit' });
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
       if (created === 'busy') return send(res, 503, { error: 'busy' });
       return send(res, 200, { ...view(created.room, store, true), editKey: created.editKey });
@@ -112,8 +113,11 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
     if (!canEdit) return send(res, 403, { error: 'forbidden' });
-    // 편집 키 행동은 방 활동 (정리 판정)
-    store.markActive(code);
+    // 성공한 편집 키 행동만 방 활동 (정리 판정). 거절, 잘못된 요청은 안 셈
+    const edited = () => {
+      store.markActive(code);
+      send(res, 200, view(store.getRoom(code)!, store, true));
+    };
     if (parts.length === 3 && parts[2] === 'members') {
       if (!isValidNickname(body.nickname)) return send(res, 400, { error: 'bad_request' });
       if (!store.hasKey) return send(res, 503, { error: 'no_key' });
@@ -127,19 +131,22 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
         else console.error('[maple-room] 멤버 추가 실패:', error);
         return send(res, failure.status, { error: failure.error });
       }
-      return send(res, 200, view(store.getRoom(code)!, store, true));
+      return edited();
     }
     if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'hidden') {
       if (!isValidMemberId(parts[3]) || typeof body.hidden !== 'boolean') return send(res, 400, { error: 'bad_request' });
+      const was = Boolean(store.getRoom(code)!.members.find((m) => m.pid === parts[3])?.hidden);
       const result = store.setHidden(code, parts[3], body.hidden);
       if (result !== 'ok') return send(res, result === 'full' ? 409 : 404, { error: result });
-      return send(res, 200, view(store.getRoom(code)!, store, true));
+      // 같은 값 다시 보내기는 활동 아님
+      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true));
+      return edited();
     }
     if (parts.length === 3 && parts[2] === 'refresh') {
       if (!store.hasKey) return send(res, 503, { error: 'no_key' });
       const result = store.refresh(code);
       if (!result.ok) return send(res, result.error === 'quota' ? 429 : result.error === 'budget' ? 503 : 409, { error: result.error, retryMs: result.retryMs ?? 0 });
-      return send(res, 200, view(store.getRoom(code)!, store, true));
+      return edited();
     }
     return send(res, 404, { error: 'not_found' });
   }

@@ -56,8 +56,12 @@ export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 export const ROOM_CREATES_PER_DAY = 5;
 /** 멤버 0명인 방은 열람과 무관하게 생성 뒤 이만큼 지나면 정리 (열어 두기만 해서 방 자리를 붙잡지 못하게) */
 export const EMPTY_ROOM_TTL_MS = DAY_MS;
-/** 방 활동 (갱신 때 기록 변화, 생성, 편집 키 행동) 도 열람도 이만큼 없는 방은 한 시간 정리에서 보관 뒤 회수. 방 생성은 남의 방을 회수하지 않음 */
+/** 방 활동 (갱신 때 기록 변화, 생성, 성공한 편집 키 행동) 도 열람도 이만큼 없는 방은 정리. 방 생성은 남의 방을 회수하지 않음 */
 export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
+/** 넥슨 기록 변화가 이만큼 없으면 열람, 편집과 무관하게 정리 (열어 두거나 설정을 찔러서는 최대 이만큼만 자리를 붙잡음) */
+export const INACTIVE_ROOM_TTL_MS = 60 * DAY_MS;
+/** 같은 만든 사람 (IP 가명) 이 동시에 가질 수 있는 방 수 */
+export const ROOMS_PER_CREATOR = 3;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
 /** 열람 시각 저장 간격. 열 때마다 전체 파일을 쓰지 않게 */
@@ -98,8 +102,12 @@ export interface Room {
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
   lastAddedAt?: number;
-  /** 갱신 때 새 점의 레벨이나 경험치가 실제로 바뀐 마지막 시각. 가득 찼을 때 회수 판정 (옛 저장본에는 없음) */
+  /** 갱신 때 새 점의 레벨이나 경험치가 실제로 바뀐 마지막 시각 (넥슨 기록 변화). 정리 판정 14일, 60일 규칙 */
   lastChangedAt?: number;
+  /** 편집 키 행동이 실제로 상태를 바꾼 마지막 시각. 정리 판정 14일 규칙에만 (60일 규칙은 넥슨 기록 변화만) */
+  editedAt?: number;
+  /** 만든 사람 IP 의 짧은 가명 (영속 열쇠 HMAC 16진 4자, 충돌 허용). 같은 사람이 동시에 가진 방 수 상한 */
+  creator?: string;
   /** 마지막 열람 시각 (1시간 단위로 저장). 정리 판정 */
   openedAt?: number;
   /** 오늘 (KST) 이 방이 쓴 넥슨 호출 수 */
@@ -124,6 +132,8 @@ interface State {
   createdToday?: { day: string; count: number };
   /** 그날 서비스 전체에서 멤버 추가로 쓴 넥슨 호출 수 */
   addCallsToday?: { day: string; count: number };
+  /** 방 만든 사람 가명 열쇠 (16진 64자, 처음 만들 때 생김). 가명이 4자라 IP 를 되돌릴 수 없음 */
+  creatorKey?: string;
 }
 
 export interface StoreOptions {
@@ -223,7 +233,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday });
+      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, creatorKey: parsed.creatorKey });
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -338,18 +348,26 @@ export class MapleRoomStore {
     return want.length === got.length && crypto.timingSafeEqual(want, got);
   }
 
-  /** 편집 키로 한 행동 (멤버 추가, 숨김, 갱신 버튼, 목표와 내기 설정). 방 활동으로 셈 (저장은 다음 쓰기에 묻어감) */
+  /**
+   * 편집 키 행동이 검증을 통과해 실제로 상태를 바꾼 뒤에만 부름 (같은 값 재저장, 404, 속도 제한, 키 틀림은 부르지 않음).
+   * 14일 규칙의 방 활동. 저장은 다음 쓰기에 묻어감
+   */
   markActive(code: string): void {
     const room = this.getRoom(code);
-    if (room) room.lastChangedAt = this.now();
+    if (room) room.editedAt = this.now();
   }
 
   /**
-   * 방 활동 시각 = max(갱신 때 기록이 실제로 바뀐 시각이나 편집 키 행동, 생성, 마지막 멤버 추가). 열람과 매일 수집 자체는 안 셈.
-   * 시계열의 과거 날짜는 안 씀 (오래 안 큰 캐릭터를 넣은 새 방이 곧바로 회수되지 않게). 옛 저장본은 읽을 때 마지막 갱신 시각으로 채움
+   * 14일 규칙의 방 활동 시각 = max(넥슨 기록 변화, 편집, 생성, 마지막 멤버 추가). 열람과 매일 수집 자체는 안 셈.
+   * 시계열의 과거 날짜는 안 씀 (오래 안 큰 캐릭터를 넣은 새 방이 곧바로 정리되지 않게). 옛 저장본은 읽을 때 마지막 갱신 시각으로 채움
    */
   private lastChangeAt(room: Room): number {
-    return Math.max(room.lastChangedAt ?? 0, room.createdAt, room.lastAddedAt ?? 0);
+    return Math.max(room.lastChangedAt ?? 0, room.editedAt ?? 0, room.createdAt, room.lastAddedAt ?? 0);
+  }
+
+  /** 60일 규칙의 기준 = 넥슨 기록 변화만 (없으면 생성) */
+  private recordChangeAt(room: Room): number {
+    return Math.max(room.lastChangedAt ?? 0, room.createdAt);
   }
 
   /** 기록 있는 방은 data/archive/<코드>-<날짜>.json 으로 보관 뒤 지움. 보관 실패면 안 지우고 false */
@@ -371,14 +389,14 @@ export class MapleRoomStore {
 
   /**
    * 오래된 방 정리. 멤버 0명이고 생성 뒤 하루 지난 방 (열람 무관), 30일 넘게 안 열린 방,
-   * 방 활동과 열람이 둘 다 14일 넘게 없는 방. 기록 있는 방은 지우기 전에 보관 파일로 (retire)
+   * 방 활동과 열람이 둘 다 14일 넘게 없는 방, 열람과 편집과 무관하게 넥슨 기록 변화가 60일 넘게 없는 방. 기록 있는 방은 지우기 전에 보관 파일로 (retire)
    */
   sweep(): number {
     const now = this.now();
     let removed = 0;
     for (const room of Object.values(this.state.rooms)) {
       const idle = now - Math.max(room.createdAt, room.openedAt ?? 0, room.lastAddedAt ?? 0);
-      const stale = now - this.lastChangeAt(room) > STALE_ROOM_TTL_MS && idle > STALE_ROOM_TTL_MS;
+      const stale = (now - this.lastChangeAt(room) > STALE_ROOM_TTL_MS && idle > STALE_ROOM_TTL_MS) || now - this.recordChangeAt(room) > INACTIVE_ROOM_TTL_MS;
       const expired = (room.members.length === 0 && now - room.createdAt > EMPTY_ROOM_TTL_MS) || idle > IDLE_ROOM_TTL_MS || stale;
       if (!expired || this.busy.has(room.code)) continue;
       if (this.retire(room, now)) removed += 1;
@@ -391,7 +409,7 @@ export class MapleRoomStore {
   }
 
   /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 메모리 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
-  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
+  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'creator_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();
     const today = kstDate(this.now());
@@ -400,6 +418,9 @@ export class MapleRoomStore {
     for (const [key, value] of Object.entries(creations)) if (value.day !== today) delete creations[key];
     const ipKey = ip ? this.ipTags.tag(ip) : '';
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
+    // 같은 사람이 동시에 가진 방 수. 날마다 바뀌는 가명으로는 날을 넘어 못 세므로 영속 열쇠의 짧은 (4자) 가명
+    const creator = ip ? crypto.createHmac('sha256', (this.state.creatorKey ??= crypto.randomBytes(32).toString('hex'))).update(ip).digest('hex').slice(0, 4) : '';
+    if (creator && Object.values(this.state.rooms).filter((r) => r.creator === creator).length >= ROOMS_PER_CREATOR) return 'creator_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
     if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
     if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
@@ -407,7 +428,7 @@ export class MapleRoomStore {
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));
     const editKey = crypto.randomBytes(16).toString('hex');
-    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [] };
+    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [], ...(creator ? { creator } : {}) };
     this.state.rooms[code] = room;
     if (ipKey) creations[ipKey] = { day: today, count: (creations[ipKey]?.count ?? 0) + 1 };
     this.state.createdToday.count += 1;
