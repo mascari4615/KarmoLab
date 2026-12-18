@@ -3,7 +3,7 @@
  * - 꾸준함: 오른 날 / 실제 하루 (절대 %)
  * - 폭발력: 최고 하루 / 평균 하루 (방 최고 = 100)
  * - 주말 비중: 토, 일 증가 / 전체 증가 (절대 %, 고르게 하면 약 29)
- * - 회복력: 쉰 날 다음 날 다시 오른 비율 (절대 %, 쉰 날이 없으면 100)
+ * - 회복력: 쉰 날 다음 날 다시 오른 비율 (절대 %, 쉰 날이 없으면 100, 쉰 날 다음이 기록 밖이면 null)
  * - 가속도: 기간 뒤 절반 평균 / 앞 절반 평균. 1배 = 50, 2배 이상 = 100
  * - 스펙 투자: 기간 전투력 상승률 (로그 눈금, 방 최고 = 100, 전투력 기록 둘 미만이면 null)
  * - 실제 하루 (spot-days.ts) 7일부터. 성향 클럽 (하나로 분류) 과 달리 연속 값
@@ -51,7 +51,7 @@ export function playStyle(room: DerivedRoom, from: string, to: string = room.tod
       steady: (days.filter((x) => x.gain > 0n).length / days.length) * 100,
       burst: avg > 0n ? Number((best * 100n) / avg) / 100 : 0,
       weekend: total > 0n ? Number((weekend * 1000n) / total) / 10 : 0,
-      recover: rests ? (back / rests) * 100 : 100,
+      recover: rests ? (back / rests) * 100 : null,
       accel: a1 && a1 > 0n && a2 != null ? Number((a2 * 100n) / a1) / 100 : a2 && a2 > 0n ? 2 : 1,
       gear: pw.length >= 2 ? Math.max(0, (pw[pw.length - 1].power! / pw[0].power! - 1) * 100) : null,
     };
@@ -65,7 +65,7 @@ export function playStyle(room: DerivedRoom, from: string, to: string = room.tod
       steady: { value: clamp(r.steady), text: `${Math.round(r.steady)}% 날 성장` },
       burst: { value: maxBurst > 0 ? clamp((r.burst / maxBurst) * 100) : 0, text: `최고 하루가 평소의 ${Math.round(r.burst * 10) / 10}배` },
       weekend: { value: clamp(r.weekend), text: `증가의 ${Math.round(r.weekend)}% 가 주말` },
-      recover: { value: clamp(r.recover), text: r.recover === 100 && r.steady === 100 ? '쉰 날 없음' : `쉰 다음 날 ${Math.round(r.recover)}% 복귀` },
+      recover: { value: r.recover == null ? (r.steady === 100 ? 100 : null) : clamp(r.recover), text: r.recover == null ? (r.steady === 100 ? '쉰 날 없음' : '판정할 쉰 날 없음') : `쉰 다음 날 ${Math.round(r.recover)}% 복귀` },
       accel: { value: clamp(r.accel * 50), text: `뒤 절반이 앞 절반의 ${Math.round(r.accel * 10) / 10}배` },
       // 새 캐릭터의 수천 % 가 나머지를 0 으로 누르지 않게 로그 눈금
       gear: { value: r.gear == null ? null : maxGear > 0 ? clamp((Math.log1p(r.gear) / Math.log1p(maxGear)) * 100) : 0, text: r.gear == null ? '전투력 기록 부족' : `전투력 +${Math.round(r.gear * 10) / 10}%` },

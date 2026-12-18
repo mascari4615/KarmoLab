@@ -16,7 +16,7 @@ export default {
     const f = d.form;
     $('fmRange').textContent = `${md(f.recentFrom)} ~ ${md(f.to)}`;
     const ready = f.rows.filter((r) => r.ready);
-    if (!ready.length) { el.innerHTML = `<div class="empty">기록 ${f.rules.recent + 1}일째부터, 최근 7일을 기간 전체와 비교해요</div>`; return; }
+    if (!ready.length) { el.innerHTML = `<div class="empty">기록 ${f.rules.recent + 2}일째부터, 최근 7일을 기간 전체와 비교해요</div>`; return; }
     const card = (r) => `<li class="sp-fm" style="--c:${colorById(r.id)}">`
       + `<div class="sp-fm-head"><i class="sp-dot" style="--c:${colorById(r.id)}">${esc(initialOf(d, r.id))}</i><b>${esc(nameOf(d, r.id))}</b><span class="sp-tag fm-${r.trend}">${ARROW[r.trend]} ${esc(f.labels[r.trend])}</span></div>`
       + `<table class="sp-fm-t"><thead><tr><th></th><th>최근 7일</th><th>기간</th><th></th></tr></thead><tbody>`

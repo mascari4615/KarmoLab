@@ -20,11 +20,11 @@ export default {
     if (!q.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터, 전투력 기록이 둘 이상인 멤버가 두 명이면 사분면에 놓여요</div>'; return; }
     const W = widthOf(el);
     const H = Math.round(Math.min(360, Math.max(260, W * 0.8)));
-    const pad = { l: 34, r: 12, t: 22, b: 30 };
+    const pad = { l: 40, r: 12, t: 22, b: 30 };
     const xs = q.points.map((p) => f(p.x));
     const ys = q.points.map((p) => f(p.y));
-    const x0 = Math.min(0, ...xs), x1 = Math.max(...xs, f(q.mid.x)) * 1.12 || 1;
-    const y0 = Math.min(0, ...ys) - 0.15, y1 = Math.max(...ys, f(q.mid.y)) * 1.2 || 1;
+    const x0 = Math.min(0, ...xs), x1 = Math.max(0, ...xs, f(q.mid.x)) * 1.12 + 0.1;
+    const y0 = Math.min(0, ...ys) - 0.15, y1 = Math.max(0, ...ys, f(q.mid.y)) * 1.2 + 0.15;
     const X = (v) => pad.l + ((f(v) - x0) / (x1 - x0 || 1)) * (W - pad.l - pad.r);
     const Y = (v) => H - pad.b - ((f(v) - y0) / (y1 - y0 || 1)) * (H - pad.t - pad.b);
     const mx = X(q.mid.x), my = Y(q.mid.y);
@@ -36,7 +36,7 @@ export default {
     el.innerHTML = `<svg class="sp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="사냥 대 스펙 사분면">`
       + quad(mx, pad.t, W - pad.r - mx, my - pad.t, 'q-both') + quad(mx, my, W - pad.r - mx, H - pad.b - my, 'q-hunt')
       + quad(pad.l, pad.t, mx - pad.l, my - pad.t, 'q-gear') + quad(pad.l, my, mx - pad.l, H - pad.b - my, 'q-rest')
-      + yt.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(t)}" y2="${Y(t)}" class="sp-grid"/><text x="${pad.l - 4}" y="${Y(t) + 4}" text-anchor="end">${t}%</text>`).join('')
+      + yt.map((t) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(t)}" y2="${Y(t)}" class="sp-grid"/><text x="${pad.l - 4}" y="${Y(t) + 4}" text-anchor="end">${Math.abs(t) >= 10000 ? t / 10000 + '만' : t}%</text>`).join('')
       + xt.map((t) => `<text x="${X(t)}" y="${H - pad.b + 14}" text-anchor="middle">${t}</text>`).join('')
       + `<line x1="${mx}" x2="${mx}" y1="${pad.t}" y2="${H - pad.b}" class="sp-mid"/><line x1="${pad.l}" x2="${W - pad.r}" y1="${my}" y2="${my}" class="sp-mid"/>`
       + `<text x="${W - pad.r - 4}" y="${pad.t + 13}" text-anchor="end" class="sp-strong">${L.both}</text><text x="${W - pad.r - 4}" y="${H - pad.b - 6}" text-anchor="end" class="sp-strong">${L.hunt}</text>`

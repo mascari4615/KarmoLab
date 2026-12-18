@@ -48,3 +48,12 @@ test('모의 방: 모든 짝 15칸, 승패 합이 맞음', () => {
   assert.equal(w, l);
   assert.ok(h.games > 100);
 });
+
+test('기간 끝날 실시간 점은 판정하지 않음 (하루 안에서 결과가 뒤집히지 않게)', () => {
+  const a = grow('갑', '2026-12-01', 260, 0, [B, B, 5n * B]);
+  const b = grow('을', '2026-12-01', 260, 0, [B, B, 0n]);
+  a.series.at(-1)!.live = true;
+  b.series.at(-1)!.live = true;
+  const h = headToHead(buildRoom({ members: [a, b] }), '2026-12-01');
+  assert.equal(h.games, 2, '12/02, 12/03 만, 12/04 실시간은 뺌');
+});

@@ -1,7 +1,7 @@
 /**
  * 내일 성장 예보 (3차 C4, 날씨 앱 예보 + Strava 기록 예측). 내일 오를 확률을 맑음, 구름, 비로.
  * - 확률 = 0.6 x (최근 8주 같은 요일에 오른 비율) + 0.4 x (최근 7일 오른 비율). 같은 요일이 2번 미만이면 최근 7일만
- * - 실제 하루 (spot-days.ts) 만 셈. 최근 7일 실제 하루가 3일 미만이면 예보 없음
+ * - 실제 하루 (spot-days.ts) 만 셈. 오늘 실시간 점은 하루가 안 끝나 뺌. 최근 7일 실제 하루가 3일 미만이면 예보 없음
  * - 70% 이상 맑음, 40% 이상 구름, 아래는 비. 방 날씨 = 예보가 있는 멤버 확률 평균
  * - 재미용 (과거 습관을 그대로 이어 본 것) 이라고 화면에 적음
  * 순수 함수 (내일 = 방 오늘 다음 날)
@@ -22,7 +22,7 @@ export function forecast(room: DerivedRoom, today: string = room.today) {
   const wd = weekday(tomorrow);
   const day = WEEKDAY_KO[wd];
   const rows = room.tracks.map((tr) => {
-    const days = exactDays(tr, addDays(today, -(FORECAST_RULES.weeks * 7 - 1)), today);
+    const days = exactDays(tr, addDays(today, -(FORECAST_RULES.weeks * 7 - 1)), today, true);
     const same = days.filter((x) => x.wd === wd);
     const sameUp = same.filter((x) => x.gain > 0n).length;
     const recent = days.filter((x) => x.d > addDays(today, -7));

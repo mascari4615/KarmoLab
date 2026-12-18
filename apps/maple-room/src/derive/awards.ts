@@ -6,7 +6,7 @@
  * - 판정 없는 분야는 ready=false 와 언제부터인지 한 줄 (need)
  * 순수 함수, 시각 접근 없음
  */
-import { dayDiff, formatExp, shortDate } from './common.ts';
+import { addDays, dayDiff, formatExp, shortDate } from './common.ts';
 import { lastOnOrBefore, periodBase, type DerivedRoom, type Track } from './exp.ts';
 import { exactDays, meanGain, rel, type GainDay } from './spot-days.ts';
 
@@ -127,10 +127,13 @@ export function awards(room: DerivedRoom, from: string, to: string = room.today)
   }), (a, b) => `${Math.round((Number(b.score) - Number(a.score)) * 100)}%p 고름`, true);
   add('sprint', '막판 스퍼트', `최근 ${AWARD_RULES.sprintDays}일 평균이 기간 평균의 몇 배`, `기록 ${AWARD_RULES.minDaysSteady}일부터`, per.map(({ tr, days }) => {
     if (days.length < AWARD_RULES.minDaysSteady) return null;
-    const r = rel(meanGain(days.slice(-AWARD_RULES.sprintDays))!, meanGain(days));
+    // 달력으로 최근 3일 (기간 끝부터) 안의 실제 하루만. 구멍으로 몇 주 전 날이 섞이지 않게
+    const tail = days.filter((x) => x.d > addDays(to, -AWARD_RULES.sprintDays));
+    if (!tail.length) return null;
+    const r = rel(meanGain(tail)!, meanGain(days));
     return r == null ? null : { id: tr.id, score: r, text: times(r) };
   }), gapNum('배'));
-  add('comeback', '컴백왕', `${AWARD_RULES.comebackRest}일 넘게 쉰 뒤 첫날이 평소의 몇 배`, '쉬었다 돌아온 사람이 생기면', per.map(({ tr, days }) => {
+  add('comeback', '컴백왕', `${AWARD_RULES.comebackRest}일 이상 쉰 뒤 첫날이 평소의 몇 배`, '쉬었다 돌아온 사람이 생기면', per.map(({ tr, days }) => {
     const avg = meanGain(days);
     let best: number | null = null;
     let rest = 0;

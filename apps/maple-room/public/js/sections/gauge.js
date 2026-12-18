@@ -16,7 +16,8 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const g = d.gauge;
-    $('lgDay').textContent = md(g.today);
+    $('lgDay').textContent = d.past ? `${md(g.today)} 기준` : md(g.today);
+    const day = d.past ? '그날' : '오늘';
     if (!g.rows.length) { el.innerHTML = '<div class="empty">첫 기록이 들어오면 채워져요</div>'; return; }
     const ring = (r) => {
       const c = colorById(r.id);
@@ -26,7 +27,7 @@ export default {
         + arc(0, r.from, c, 0.55, 10) + arc(r.from, r.rate, c, 1, 10)
         + `<text x="${S / 2}" y="${S / 2 - 2}" text-anchor="middle" class="sp-strong">Lv.${r.lv}</text><text x="${S / 2}" y="${S / 2 + 13}" text-anchor="middle">${pct(r.rate)}%</text></svg>`
         + `<b class="sp-g-name">${esc(nameOf(d, r.id))}</b>`
-        + `<small>${r.up ? `오늘 레벨업${r.up > 1 ? ' ' + r.up + '번' : ''}` : today ? `오늘 +${pct(r.rate - r.from)}%` : r.today ? '오늘 그대로' : r.first ? '오늘 첫 기록' : '오늘 기록 전'}</small>`
+        + `<small>${r.up ? `${day} 레벨업${r.up > 1 ? ' ' + r.up + '번' : ''}` : today ? `${day} +${pct(r.rate - r.from)}%` : r.today ? `${day} 그대로` : r.first ? `${day} 첫 기록` : `${day} 기록 없음`}</small>`
         + `<small>${r.days == null ? '다음 레벨 예측 없음' : `다음 레벨 약 ${r.days}일`}</small></li>`;
     };
     el.innerHTML = `<ul class="sp-gs">${g.rows.map(ring).join('')}</ul>`

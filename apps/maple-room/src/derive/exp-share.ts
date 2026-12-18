@@ -1,13 +1,13 @@
 /**
  * 방 경험치 점유율 (3차 C6, op.gg 역할 비중 도넛, Wrapped 장르 비율) + 그날 1등 띠 (C32, F1 랩 리더 차트).
- * - 도넛: 기간 실제 하루 증가 합 중 각자 몫 %
+ * - 도넛: 기간 전체 증가 (출발점부터 마지막 점, 총 증가왕과 같은 기준) 중 각자 몫 %
  * - 날 막대: 날마다 방 전체 증가를 100% 로 쌓은 몫 (그날 실제 하루가 있는 멤버만)
  * - 1등 띠: 날마다 그날 가장 많이 오른 사람 (실제 하루가 둘 이상, 증가 > 0). 동점이면 tie
  * - 날 수가 많으면 최근 90일만 (cut). 도넛은 기간 전체
  * 순수 함수
  */
 import { formatExp } from './common.ts';
-import type { DerivedRoom } from './exp.ts';
+import { lastOnOrBefore, periodBase, type DerivedRoom } from './exp.ts';
 import { datesBetween, exactDays } from './spot-days.ts';
 
 export const SHARE_RULES = { maxDays: 90 } as const;
@@ -16,7 +16,13 @@ const pctOf = (a: bigint, b: bigint) => (b > 0n ? Number((a * 10000n) / b) / 100
 
 export function expShare(room: DerivedRoom, from: string, to: string = room.today) {
   const per = new Map(room.tracks.map((tr) => [tr.id, new Map(exactDays(tr, from, to).map((x) => [x.d, x.gain]))]));
-  const sums = room.tracks.map((tr) => ({ id: tr.id, sum: [...per.get(tr.id)!.values()].reduce((a, g) => a + g, 0n) }));
+  // 도넛은 기간 출발점부터 마지막 점까지 (구멍 난 날도 포함, 총 증가왕과 같은 기준). 음수는 0
+  const sums = room.tracks.map((tr) => {
+    const b = periodBase(tr, from, to);
+    const l = lastOnOrBefore(tr, to);
+    const g = b && l && !l.virtual && l.d > b.d ? l.T - b.T : 0n;
+    return { id: tr.id, sum: g > 0n ? g : 0n };
+  });
   const total = sums.reduce((a, s) => a + s.sum, 0n);
   const donut = sums.map((s) => ({ id: s.id, pct: pctOf(s.sum, total), text: formatExp(s.sum) })).sort((a, b) => b.pct - a.pct);
   let dates = datesBetween(from, to);

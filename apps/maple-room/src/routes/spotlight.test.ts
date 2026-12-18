@@ -79,6 +79,9 @@ describe('spotlight', () => {
     assert.deepEqual([v.body.period.from, v.body.period.to, v.body.period.source], ['2026-12-10', '2026-12-16', 'viewer']);
     assert.equal(v.body.awards.to, '2026-12-16');
     assert.equal(v.body.awards.from, '2026-12-10');
+    // 지난 기간이라 게이지와 예보는 그날 기준
+    assert.equal(v.body.past, true);
+    assert.equal(v.body.gauge.today, '2026-12-16');
     const bad = await get(`/api/rooms/${CODE}/spotlight?from=2026-13-40`);
     assert.equal(bad.body.period.source, 'room');
   });

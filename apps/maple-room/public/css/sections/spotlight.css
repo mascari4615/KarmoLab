@@ -63,7 +63,7 @@
 .sp-svg .sp-big{font-size:15px}
 
 /* 요즘 폼 (C5) */
-.sp-fms{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--sp-2)}
+.sp-fms{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:var(--sp-2)}
 .sp-fm{min-width:0;padding:var(--sp-3);border-radius:var(--radius-sm);background:var(--surface-2);box-shadow:inset 3px 0 0 var(--c)}
 .sp-fm-head{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
 .sp-fm-head b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

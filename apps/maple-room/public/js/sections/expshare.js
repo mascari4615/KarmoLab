@@ -46,6 +46,6 @@ export default {
       + `<svg class="sp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="날마다 경험치 몫">${cols}`
       + `<text x="1" y="${H - 2}">${md(s.days[0].d)}</text><text x="${W - 1}" y="${H - 2}" text-anchor="end">${md(s.days[n - 1].d)}</text></svg>`
       + (s.crowns.length ? `<div class="sp-crowns">${s.crowns.map((c) => `<span class="chip static"><i style="background:${colorById(c.id)}"></i>${esc(nameOf(d, c.id))} <b class="num">${num(c.n)}일</b></span>`).join('')}</div>` : '')
-      + `<p class="sec-note">아래 띠 한 칸이 하루, 색은 그날 가장 많이 오른 사람 (회색은 동점, 빈칸은 둘 이상 잰 날이 아님)${s.cut ? '. 날이 많아 최근 90일만' : ''}. 실제로 잰 날만 셈</p>`;
+      + `<p class="sec-note">아래 띠 한 칸이 하루, 색은 그날 가장 많이 오른 사람 (회색은 동점, 빈칸은 둘 이상 잰 날이 아님). 아래 칩은 단독 1등 날 수라 동점도 세는 분야별 1등의 하루 1등과 다를 수 있음${s.cut ? '. 날이 많아 최근 90일만' : ''}. 실제로 잰 날만 셈</p>`;
   },
 };

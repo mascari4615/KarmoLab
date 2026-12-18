@@ -24,11 +24,13 @@ export function datesBetween(from: string, to: string): string[] {
 }
 
 /** 기간 [from, to] 안 실제 하루 증가 (날짜 순) */
-export function exactDays(tr: Track, from: string, to: string): GainDay[] {
+export function exactDays(tr: Track, from: string, to: string, settled = false): GainDay[] {
   const out: GainDay[] = [];
   for (const d of datesBetween(from, to)) {
     const g = exactGain(tr, d);
     if (g == null) continue;
+    // settled: 기간 끝날의 실시간 점 (아직 하루가 안 끝남) 은 뺌. 판정이 하루 안에서 뒤집히지 않게 (member-summary.ts 와 같은 생각)
+    if (settled && d === to && dayOf(tr, d)!.live) continue;
     const up = dayOf(tr, d)!.lv - dayOf(tr, addDays(d, -1))!.lv;
     out.push({ d, gain: g < 0n ? 0n : g, up: Math.max(0, up), wd: weekday(d) });
   }

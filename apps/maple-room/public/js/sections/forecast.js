@@ -22,6 +22,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const f = d.forecast;
     $('fcDay').textContent = `${md(f.tomorrow)} (${f.day})`;
+    if (d.past) { el.innerHTML = '<div class="empty">지난 기간을 보는 중이에요. 예보는 기간 끝이 가장 최근 기록일 때만 내요</div>'; return; }
     if (f.room.prob == null) { el.innerHTML = '<div class="empty">실제 기록 3일부터 내일 예보를 내요</div>'; return; }
     el.innerHTML = `<div class="sp-fc-room sky-${f.room.sky}">${sky(f.room.sky, 64)}<div><b class="sp-fc-big">${esc(f.room.label)}</b><span>방 전체 성장 확률 <b class="num">${f.room.prob}%</b></span></div></div>`
       + `<ul class="sp-list sp-fc">${f.rows.map((r) => (r.prob == null

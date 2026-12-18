@@ -35,3 +35,8 @@ test('모의 방: 다섯 명 축 여섯이 모두 0~100', () => {
   assert.equal(ok.length, 5);
   for (const m of ok) for (const a of m.axes) assert.ok(a.value == null || (a.value >= 0 && a.value <= 100), `${a.key} ${a.value}`);
 });
+
+test('회복력: 쉰 날이 기간 마지막뿐이면 판정 없음 (null)', () => {
+  const s = playStyle(buildRoom({ members: [grow('갑', '2026-12-01', 260, 0, [...Array(9).fill(B), 0n])] }), '2026-12-01');
+  assert.equal(axis(s.members[0], 'recover'), null);
+});

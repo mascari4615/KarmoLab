@@ -37,3 +37,11 @@ test('모의 방: 도넛 합 약 100, 1등 띠 수 = 왕관 합', () => {
   assert.ok(sum > 99.9 && sum <= 100);
   assert.equal(s.days.filter((d) => d.leader).length, s.crowns.reduce((a, c) => a + c.n, 0));
 });
+
+test('도넛은 구멍 난 날 증가도 셈 (총 증가왕과 같은 기준)', () => {
+  const a = grow('갑', '2026-12-01', 260, 0, [1000n * B, 1000n * B, 1000n * B]);
+  a.series = a.series.filter((p) => p.d !== '2026-12-03');
+  const b = grow('을', '2026-12-01', 260, 0, [1000n * B, 1000n * B, 1000n * B]);
+  const s = expShare(buildRoom({ members: [a, b] }), '2026-12-01');
+  assert.ok(Math.abs(s.donut[0].pct - s.donut[1].pct) < 1, JSON.stringify(s.donut));
+});

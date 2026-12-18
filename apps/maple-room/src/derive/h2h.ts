@@ -24,7 +24,7 @@ const ratioOf = (g: bigint, avg: bigint | null) => (avg != null && avg > 0n ? Nu
 export function headToHead(room: DerivedRoom, from: string, to: string = room.today) {
   const per = new Map<string, Map<string, number>>();
   for (const tr of room.tracks) {
-    const days: GainDay[] = exactDays(tr, from, to);
+    const days: GainDay[] = exactDays(tr, from, to, true);
     const avg = meanGain(days);
     per.set(tr.id, new Map(days.map((x) => [x.d, ratioOf(x.gain, avg)])));
   }
