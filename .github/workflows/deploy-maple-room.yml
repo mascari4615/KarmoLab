@@ -136,8 +136,8 @@ jobs:
           if ([string]::IsNullOrEmpty($env:NEXON_API_KEY)) {
             Write-Output "::warning title=nexon-key-missing::secret NEXON_API_KEY is empty. Room will be read-only (add/refresh return 503)."
           }
-          if ([string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET)) {
-            Write-Output "::warning title=ip-secret-missing::secret MAPLE_ROOM_IP_SECRET is empty. IP limits reset on every restart (in-memory key)."
+          if ([string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET) -or $env:MAPLE_ROOM_IP_SECRET.Length -lt 32) {
+            Write-Output "::warning title=ip-secret-missing::secret MAPLE_ROOM_IP_SECRET is empty or shorter than 32 chars. IP limits reset on every restart (in-memory key)."
           }
           $nssm = (Get-Command nssm.exe -ErrorAction SilentlyContinue).Source
           if (-not $nssm) {

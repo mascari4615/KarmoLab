@@ -33,6 +33,11 @@ export function ipSecret(env: NodeJS.ProcessEnv = process.env): Buffer {
   return fallback;
 }
 
+/** 시험 전용: 대체 값을 비워 경고를 다시 보게 */
+export function resetIpSecretFallback(): void {
+  fallback = null;
+}
+
 /**
  * 옛 열쇠 파일 (데이터 폴더 maple-room-keys.json, 7일치 열쇠) 지우기. 서버 시작 때 한 번.
  * 종료 조건: MOIS2 데이터 폴더에 파일이 없음을 확인하고 2027-01-18 (옛 열쇠 보관 7일 + 여유) 이 지나면 이 함수와 server.ts 호출 줄을 지움

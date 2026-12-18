@@ -2,14 +2,14 @@
  * 재시작 (배포) 뒤에도 하루, 한 주 단위 상한이 이어지는지 (점검 6차 중2).
  * 같은 데이터 폴더로 저장소나 서버를 두 번 띄워 첫 번째가 채운 상한을 두 번째가 그대로 보는지 확인
  */
-import { describe, it } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DailyHmac, IP_SECRET_ENV, IP_SECRET_MIN_LENGTH, ipSecret, LEGACY_KEY_FILE, removeLegacyKeyFile } from './daily-hmac.ts';
+import { DailyHmac, IP_SECRET_ENV, IP_SECRET_MIN_LENGTH, ipSecret, LEGACY_KEY_FILE, removeLegacyKeyFile, resetIpSecretFallback } from './daily-hmac.ts';
 import { VoteStore, VOTE_LIMITS } from './votes.ts';
 import { SocialStore, SOCIAL_LIMITS } from './social.ts';
 import { MapleRoomStore } from './store.ts';
@@ -50,6 +50,7 @@ describe('가명 열쇠 (daily-hmac, 비밀 환경 변수에서 만듦)', () => 
   });
 
   it('ipSecret: 32자 이상 환경 변수는 그 값, 없거나 짧으면 프로세스 하나 동안 같은 무작위 값과 경고 (값은 안 찍음)', (t) => {
+    resetIpSecretFallback();
     const warn = t.mock.method(console, 'warn', () => {});
     const value = 'a1'.repeat(32);
     assert.equal(ipSecret({ [IP_SECRET_ENV]: value }).toString('utf8'), value);
@@ -57,6 +58,7 @@ describe('가명 열쇠 (daily-hmac, 비밀 환경 변수에서 만듦)', () => 
     assert.equal(none.length, 32);
     assert.ok(ipSecret({ [IP_SECRET_ENV]: 'short' }).equals(none), '짧으면 같은 대체 값');
     assert.ok(ipSecret({}).equals(none));
+    assert.equal(warn.mock.callCount(), 1, '경고는 한 번');
     for (const c of warn.mock.calls) assert.ok(!String(c.arguments[0]).includes(value) && !String(c.arguments[0]).includes('short'));
   });
 
@@ -72,7 +74,17 @@ describe('가명 열쇠 (daily-hmac, 비밀 환경 변수에서 만듦)', () => 
   });
 });
 
-describe('재시작해도 이어지는 상한', () => {
+describe('재시작해도 이어지는 상한 (같은 MAPLE_ROOM_IP_SECRET)', () => {
+  // 운영처럼 비밀을 환경 변수로 (메모리 대체 값에 기대지 않게, 대체 값도 비워 둠)
+  const saved = process.env[IP_SECRET_ENV];
+  before(() => {
+    process.env[IP_SECRET_ENV] = 'r'.repeat(64);
+    resetIpSecretFallback();
+  });
+  after(() => {
+    if (saved === undefined) delete process.env[IP_SECRET_ENV];
+    else process.env[IP_SECRET_ENV] = saved;
+  });
   it('투표: IP 마다 방 한 주 새 투표자 3 (/64) 이 재시작 뒤에도 남고, 다음 주는 새로', () => {
     const dir = tmp();
     const file = path.join(dir, 'maple-room-votes.json');
