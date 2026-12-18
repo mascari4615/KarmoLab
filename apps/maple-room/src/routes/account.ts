@@ -13,6 +13,7 @@ import { equipmentHall } from '../derive/hall.ts';
 import { weeklyExtra } from '../derive/weekly-extra.ts';
 import { addDays, isDate } from '../derive/common.ts';
 import { demoSource } from './demo.ts';
+import { clipRoom, periodOf } from '../period.ts';
 
 /** 순위 기준일 (rd) 이 없는 옛 주간 기록에 채움. 수집은 그때도 순위 API 를 d 의 전날로 불렀음 (collect/weekly.ts) */
 const withRankDate = <M extends Pick<Room['members'][number], 'weekly'>>(m: M): M =>
@@ -48,8 +49,8 @@ export function accountRoute(store: MapleRoomStore, demoPath: string): Route {
     }
     if (demo) {
       // 모의 원본 한 벌 (routes/demo.ts demoSource): 장비, 심볼과 헥사 스냅샷, 계정 필드가 같은 날짜 창으로 붙음
-      const room = demoSource(demoPath, url.searchParams.get('v')).room;
-      send(res, 200, accountBody(room));
+      const src = demoSource(demoPath, url.searchParams.get('v'));
+      send(res, 200, accountBody(clipRoom(src.room, periodOf(src.room, null, { start: src.seasonStart, end: null }))));
       return true;
     }
     const code = parts[2];
@@ -58,7 +59,8 @@ export function accountRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, accountBody(withPublicIds(room)));
+    // 방 기본 기간 안에서 (시즌 끝날 뒤 기록은 잘라 냄, 점검 7차 하8). 보는 사람 기간은 안 받음 (주간 순위는 주 단위)
+    send(res, 200, accountBody(clipRoom(withPublicIds(room), periodOf(room, null))));
     return true;
   };
 }

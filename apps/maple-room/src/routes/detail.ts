@@ -19,6 +19,7 @@ import { demoDetailTab } from './demo-detail.ts';
 import { memberSummary } from '../derive/member-summary.ts';
 import { withSnapshots } from '../collect/snapshot.ts';
 import { seasonOf } from '../room-settings.ts';
+import { clipRoom, periodOf } from '../period.ts';
 import { forecastDate } from '../derive/common.ts';
 
 export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'summary', 'history'] as const;
@@ -122,9 +123,11 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
     const head = memberHead(member);
     if (tab === 'summary') {
       // 보이는 멤버 + 대상 (편집 링크로 연 숨긴 멤버). 스냅샷을 붙여 육각형 심볼, 헥사 축이 읽게. id 는 공개 id
-      const members = withSnapshots(room.members.filter((m) => !m.hidden || m === member)).map((m) => ({ ...m, id: publicId(m) }));
-      const seasonStart = src ? src.seasonStart : seasonOf(room).start;
-      send(res, 200, { member: head, tab, fetchedAt: Date.now(), cached: true, data: memberSummary(members, id, { seasonStart }) });
+      // 방 기본 기간 안에서 (시즌 끝날 뒤 기록은 잘라 냄, 다른 탭과 같은 「시즌 누적」, 점검 7차 하8)
+      const season = src ? { start: src.seasonStart, end: null } : seasonOf(room);
+      const period = periodOf(room, null, season);
+      const members = clipRoom({ members: withSnapshots(room.members.filter((m) => !m.hidden || m === member)).map((m) => ({ ...m, id: publicId(m) })) }, period).members;
+      send(res, 200, { member: head, tab, fetchedAt: Date.now(), cached: true, data: memberSummary(members, id, { seasonStart: season.start }) });
       return true;
     }
     if (tab === 'history') {

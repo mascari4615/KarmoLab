@@ -11,7 +11,7 @@ import http, { type Server } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { MapleRoomStore, Room } from '../store.ts';
+import { publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { createHandler } from '../app.ts';
 import { clipRoom, periodOf, PERIOD_MAX_DAYS, roomPeriod, viewerPeriod } from '../period.ts';
 import { seasonDay } from '../derive/common.ts';
@@ -165,6 +165,32 @@ describe('기간 하나', () => {
         assert.equal(b.period.to, '2026-12-10', api);
       }
       assert.equal((await get(`/api/rooms/${CODE}/recap?kind=season`)).to, '2026-12-10');
+    } finally {
+      room = saved;
+    }
+  });
+
+  it('상세 요약, 계정 묶음, 꾸미기도 시즌 끝날 기록으로 고정 (점검 7차 하8)', async () => {
+    const saved = room;
+    const pid = publicId(room.members[0] as never);
+    const strip = (b: any) => { const { fetchedAt: _f, ...rest } = b; return rest; };
+    const read = async () => ({
+      summary: strip(await get(`/api/rooms/${CODE}/members/${pid}/detail/summary`)),
+      account: await get(`/api/rooms/${CODE}/account`),
+      prefs: (await get(`/api/rooms/${CODE}/prefs`)).members,
+    });
+    try {
+      // 기준: 끝날 뒤 기록이 아예 없는 방
+      room = { ...saved, settings: { seasonStart: '2026-10-19', rev: 10 }, members: saved.members.map((m) => ({ ...m, series: m.series.filter((p) => p.d <= '2026-12-10') })) };
+      const want = await read();
+      assert.equal(want.account.today, '2026-12-10');
+      assert.ok(want.summary.data && want.prefs.length > 0);
+      // 끝날 12/10 을 정한 방: 그 뒤 기록이 있어도 같은 값
+      room = { ...saved, settings: { seasonStart: '2026-10-19', seasonEnd: '2026-12-10', rev: 11 } };
+      const got = await read();
+      assert.equal(got.account.today, '2026-12-10');
+      assert.deepEqual(got.summary.data, want.summary.data);
+      assert.deepEqual(got.prefs, want.prefs);
     } finally {
       room = saved;
     }

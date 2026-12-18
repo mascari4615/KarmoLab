@@ -19,6 +19,7 @@ import { bundleKey, jsonSafe } from '../derive/bundle.ts';
 import { kstDate, weekStart } from '../derive/common.ts';
 import type { DerivedRoom } from '../derive/exp.ts';
 import { seasonOf, settingsKey, type RoomSettings } from '../room-settings.ts';
+import { clipRoom, periodOf } from '../period.ts';
 import { applyPrefs, checkShowcase, isPose, POSE_ACTIONS, POSE_EMOTIONS, POSE_LABEL, SHOWCASE_MAX, showcaseOf, showcaseOptions, spectatorIds, type PrefsMap } from '../derive/member-prefs.ts';
 import { bluffOf, challengeBoard, tiersWithSkips, challengeOpen, CHALLENGE_RULES, pruneChallenges, type Challenge } from '../derive/double-challenge.ts';
 import { demoSource } from './demo.ts';
@@ -71,7 +72,9 @@ export function memberPrefsRoute(store: MapleRoomStore, demoPath: string, option
     const key = bundleKey(room) + '|run' + (room.lastRun?.at ?? 0) + '|s' + seasonStart + settingsKey(room) + '|t' + today;
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
-    const body = prefsBody(derivedRoomOf(room, seasonStart), seasonStart, src, today);
+    // 전시 단계는 방 기본 기간 안 기록으로 (시즌 끝날 뒤는 잘라 냄, 다른 탭과 같은 값, 점검 7차 하8)
+    const period = periodOf(room, null, { ...seasonOf(room), start: seasonStart });
+    const body = prefsBody(derivedRoomOf(clipRoom(room, period), seasonStart, period.to), seasonStart, src, today);
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
