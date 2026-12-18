@@ -49,7 +49,9 @@
 
 /* 페이서: 회색 선은 currentColor */
 .ct-svg{height:260px}
-.ct-pacer{color:var(--fg-3)}
+/* 페이서 선 (개편 7): 회색 선이 바탕 대비 3:1 을 넘게 --fg-2 (어두운 판 약 9:1, 밝은 판 약 7:1), 멤버 선과 다르게 끊은 선 */
+.ct-pacer{color:var(--fg-2)}
+.ct-pacer polyline[stroke="currentColor"]{stroke-dasharray:8 5}
 
 /* 운세 */
 .ct-lines{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);font-size:var(--fs-xs);color:var(--fg-2)}

@@ -30,12 +30,14 @@
 svg.dv-auto{height:auto}
 /* 칭호 상장 카드 (badges). 칭호 이름 위, 받은 사람 크게, 값 아래. 그 사람 색으로 물들임
    폰은 가로로 밀어 보는 한 줄 (카드 2.3장이 보여 더 있음을 알림), 넓으면 격자 */
-.tcards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,40%);gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--sp-4) * -1);padding:0 var(--sp-4) 2px;scroll-snap-type:x proximity;scroll-padding-inline:var(--sp-4)}
+.tcards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,46%);gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--sp-4) * -1);padding:0 var(--sp-4) 2px;scroll-snap-type:x proximity;scroll-padding-inline:var(--sp-4)}
 .tcards::-webkit-scrollbar{display:none}
 @media (min-width:760px){.tcards{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-columns:auto;margin:0;padding:0;overflow:visible}}
 .tcard{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;padding:var(--sp-3);border-radius:var(--radius);scroll-snap-align:start;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 26%,var(--surface-2)),var(--surface-2) 75%);border:1px solid color-mix(in srgb,var(--c) 34%,var(--line));box-shadow:0 3px 0 color-mix(in srgb,var(--c) 30%,var(--bg))}
 .tcard-k{font-size:var(--fs-xs);font-weight:800;color:color-mix(in srgb,var(--c) 55%,var(--fg))}
-.tcard b{font-size:var(--fs-lg);font-weight:900;letter-spacing:-.02em;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 칭호 카드 글은 자르지 않고 두 줄까지 (개편 7, 「추격자」 값과 긴 이름이 잘리던 것) */
+.tcard b{font-size:var(--fs-lg);font-weight:900;letter-spacing:-.02em;line-height:1.25;color:var(--fg);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tcard-k,.tcard small{overflow-wrap:anywhere;line-height:1.35}
 .tcard small{font-size:var(--fs-sm);color:var(--fg-2);font-weight:700}
 /* 아직 안 열린 칭호: 한 줄 접힘 */
 .tlock{margin-top:var(--sp-3);font-size:var(--fs-sm);color:var(--fg-3)}
