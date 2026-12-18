@@ -22,7 +22,7 @@ import type { PokeIn } from './derive/poke.ts';
 import { COMMENT_RULES, type CommentIn } from './derive/comments.ts';
 import { VoteStore } from './votes.ts';
 import { JsonFile } from './json-file.ts';
-import { DailyHmac, keyFileBeside } from './daily-hmac.ts';
+import { DailyHmac, ipSecret } from './daily-hmac.ts';
 import { kstDate } from './collect/nexon.ts';
 
 export const SOCIAL_LIMITS = {
@@ -126,7 +126,7 @@ export class SocialStore {
   private readonly filePath: string | null;
   private readonly now: () => number;
   private readonly file: JsonFile;
-  /** IP 가명 (날마다 바뀌는 열쇠의 HMAC, 열쇠는 같은 폴더 maple-room-keys.json) */
+  /** IP 가명 (날마다 바뀌는 열쇠의 HMAC, 열쇠는 MAPLE_ROOM_IP_SECRET 에서, daily-hmac.ts) */
   private readonly ipTags: DailyHmac;
   private prunedAt = 0;
   private readonly hits = new Map<string, number[]>();
@@ -142,7 +142,7 @@ export class SocialStore {
       if (k.endsWith(`|${today}`) && Array.isArray(list)) this.devices.set(k, new Set(list.filter((v) => typeof v === 'string').slice(0, SOCIAL_LIMITS.newDevicesPerIpPerDay)));
     delete this.state.devices;
     this.file = new JsonFile(filePath, () => this.snapshot(), saveDelayMs);
-    this.ipTags = new DailyHmac(now, kstDate, { keyFile: keyFileBeside(filePath), purpose: 'social' });
+    this.ipTags = new DailyHmac(now, kstDate, { secret: filePath ? ipSecret() : null, purpose: 'social' });
   }
 
   /** 저장할 모양: 방 기록 + 오늘 새 기기 기록 */

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DailyHmac, HMAC_KEY_FILE, HMAC_KEY_KEEP_DAYS } from './daily-hmac.ts';
+import { DailyHmac, IP_SECRET_ENV, IP_SECRET_MIN_LENGTH, ipSecret, LEGACY_KEY_FILE, removeLegacyKeyFile } from './daily-hmac.ts';
 import { VoteStore, VOTE_LIMITS } from './votes.ts';
 import { SocialStore, SOCIAL_LIMITS } from './social.ts';
 import { MapleRoomStore } from './store.ts';
@@ -22,48 +22,53 @@ const tok = (n: number) => n.toString(16).padStart(32, '0');
 const THU = Date.parse('2026-12-17T10:00:00+09:00');
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-describe('가명 열쇠 저장 (daily-hmac)', () => {
-  it('같은 파일이면 재시작 뒤 같은 단위 안에서 같은 가명, 다음 날은 다른 가명, 용도마다 다른 열쇠', () => {
-    const dir = tmp();
-    const keyFile = path.join(dir, HMAC_KEY_FILE);
+describe('가명 열쇠 (daily-hmac, 비밀 환경 변수에서 만듦)', () => {
+  const secret = Buffer.from('s'.repeat(IP_SECRET_MIN_LENGTH));
+  it('같은 비밀이면 재시작 (새 인스턴스) 뒤 같은 단위 안에서 같은 가명, 다음 날, 다른 용도, 다른 비밀은 다른 가명', () => {
     let t = THU;
-    const a = new DailyHmac(() => t, undefined, { keyFile, purpose: 'store' });
+    const a = new DailyHmac(() => t, undefined, { secret, purpose: 'store' });
     const first = a.tag('203.0.113.7');
-    const b = new DailyHmac(() => t, undefined, { keyFile, purpose: 'store' });
+    const b = new DailyHmac(() => t, undefined, { secret, purpose: 'store' });
     assert.equal(b.tag('203.0.113.7'), first);
-    assert.notEqual(new DailyHmac(() => t, undefined, { keyFile, purpose: 'social' }).tag('203.0.113.7'), first);
-    assert.notEqual(new DailyHmac(() => t).tag('203.0.113.7'), first, '파일 없으면 메모리 열쇠');
+    assert.notEqual(new DailyHmac(() => t, undefined, { secret, purpose: 'social' }).tag('203.0.113.7'), first);
+    assert.notEqual(new DailyHmac(() => t, undefined, { secret: Buffer.from('t'.repeat(IP_SECRET_MIN_LENGTH)), purpose: 'store' }).tag('203.0.113.7'), first);
+    assert.notEqual(new DailyHmac(() => t).tag('203.0.113.7'), first, '비밀 없으면 메모리 열쇠');
     t += 86400e3;
     assert.notEqual(b.tag('203.0.113.7'), first);
-    // 파일에는 IP 가 없고 열쇠만
-    const text = fs.readFileSync(keyFile, 'utf8');
-    assert.ok(!text.includes('203.0.113.7'));
-    assert.deepEqual(Object.keys(JSON.parse(text).keys).sort(), ['social|2026-12-17', 'store|2026-12-17', 'store|2026-12-18']);
   });
 
-  it(`단위 날짜가 ${HMAC_KEY_KEEP_DAYS}일 넘게 지난 열쇠는 지움`, () => {
+  it('저장소는 데이터 폴더에 열쇠 파일을 안 만듦 (폴더만으로 가명을 되돌릴 수 없음)', () => {
     const dir = tmp();
-    const keyFile = path.join(dir, HMAC_KEY_FILE);
-    let t = THU;
-    const h = new DailyHmac(() => t, undefined, { keyFile, purpose: 'store' });
-    h.tag('x');
-    t += HMAC_KEY_KEEP_DAYS * 86400e3;
-    h.tag('x');
-    assert.ok('store|2026-12-17' in JSON.parse(fs.readFileSync(keyFile, 'utf8')).keys, '7일째는 남음');
-    t += 86400e3;
-    h.tag('x');
-    const keys = Object.keys(JSON.parse(fs.readFileSync(keyFile, 'utf8')).keys);
-    assert.ok(!keys.includes('store|2026-12-17'), keys.join());
-    assert.ok(keys.includes('store|2026-12-25'));
+    const t = THU;
+    const votes = new VoteStore(path.join(dir, 'maple-room-votes.json'), () => t);
+    votes.cast('roomcode0001', '2026-12-17', true, tok(1), '손님', 'm1', '203.0.113.9');
+    const social = new SocialStore(path.join(dir, 'maple-room-social.json'), () => t);
+    social.cheer('roomcode0001', '2026-12-17', tok(2), '손님', 'demo00000001', '203.0.113.9');
+    social.flush();
+    assert.ok(!fs.existsSync(path.join(dir, LEGACY_KEY_FILE)));
+    for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(path.join(dir, f), 'utf8').includes('203.0.113.9'), f);
   });
 
-  it('깨진 열쇠 파일은 새 열쇠로 시작 (요청은 계속)', () => {
+  it('ipSecret: 32자 이상 환경 변수는 그 값, 없거나 짧으면 프로세스 하나 동안 같은 무작위 값과 경고 (값은 안 찍음)', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const value = 'a1'.repeat(32);
+    assert.equal(ipSecret({ [IP_SECRET_ENV]: value }).toString('utf8'), value);
+    const none = ipSecret({});
+    assert.equal(none.length, 32);
+    assert.ok(ipSecret({ [IP_SECRET_ENV]: 'short' }).equals(none), '짧으면 같은 대체 값');
+    assert.ok(ipSecret({}).equals(none));
+    for (const c of warn.mock.calls) assert.ok(!String(c.arguments[0]).includes(value) && !String(c.arguments[0]).includes('short'));
+  });
+
+  it('옛 열쇠 파일 (maple-room-keys.json) 은 시작 때 지움, 없으면 그대로', (t) => {
+    t.mock.method(console, 'log', () => {});
     const dir = tmp();
-    const keyFile = path.join(dir, HMAC_KEY_FILE);
-    fs.writeFileSync(keyFile, '{깨짐');
-    const tag = new DailyHmac(() => THU, undefined, { keyFile, purpose: 'store' }).tag('x');
-    assert.match(tag, /^[a-f0-9]{16}$/);
-    assert.equal(new DailyHmac(() => THU, undefined, { keyFile, purpose: 'store' }).tag('x'), tag);
+    fs.writeFileSync(path.join(dir, LEGACY_KEY_FILE), '{"version":1,"keys":{}}');
+    fs.writeFileSync(path.join(dir, 'maple-room-state.json'), '{}');
+    assert.equal(removeLegacyKeyFile(dir), true);
+    assert.ok(!fs.existsSync(path.join(dir, LEGACY_KEY_FILE)));
+    assert.ok(fs.existsSync(path.join(dir, 'maple-room-state.json')), '다른 파일은 남음');
+    assert.equal(removeLegacyKeyFile(dir), false);
   });
 });
 

@@ -6,7 +6,7 @@
  * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP (/64, IPv6 는 /48 묶음도) 마다 방 한 주 새 투표자 수,
  *   새 투표자의 첫 표는 방 시간당 상한, 같은 기기의 표 바꾸기는 기기 시간당 상한 (방 상한을 안 씀. 한 기기가 바꾸기를 반복해 방 전체 투표를 막지 못하게)
  * - 한 주 투표자 상한 = max(30, 보이는 멤버 x 3) (voterCapFor)
- * - IP 는 주마다 바뀌는 열쇠의 HMAC 가명으로만 (daily-hmac.ts, 열쇠는 같은 폴더 maple-room-keys.json). 오래된 속도 기록은 10분마다 정리
+ * - IP 는 주마다 바뀌는 열쇠의 HMAC 가명으로만 (daily-hmac.ts, 열쇠는 MAPLE_ROOM_IP_SECRET 에서). 오래된 속도 기록은 10분마다 정리
  * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스). 종료 때 flush
  * - IP 마다 한 주 새 투표자 수는 저장본 newVoters (IP 가명 열쇠만, 이번 주 것만) 에 남아 재시작 (하루 수십 번 배포) 해도 이어짐 (점검 6차 중2).
  *   분, 시간 단위 속도 기록은 메모리라 재시작하면 비워짐
@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { addDays, kstDate, weekStart } from './derive/common.ts';
-import { DailyHmac, keyFileBeside } from './daily-hmac.ts';
+import { DailyHmac, ipSecret } from './daily-hmac.ts';
 import { JsonFile } from './json-file.ts';
 import { VOTE_RULES, type Ballot, type FrozenWeek } from './derive/vote.ts';
 
@@ -98,7 +98,7 @@ export class VoteStore {
     this.filePath = filePath;
     this.now = now;
     this.state = this.load();
-    this.ipTags = new DailyHmac(now, (ms) => weekStart(kstDate(ms)), { keyFile: keyFileBeside(filePath), purpose: 'votes' });
+    this.ipTags = new DailyHmac(now, (ms) => weekStart(kstDate(ms)), { secret: filePath ? ipSecret() : null, purpose: 'votes' });
     const week = weekStart(kstDate(now()));
     for (const [k, n] of Object.entries(this.state.newVoters ?? {})) if (k.endsWith(`|${week}`) && Number.isInteger(n) && n > 0) this.newVoters.set(k, n);
     delete this.state.newVoters;

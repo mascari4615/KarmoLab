@@ -9,8 +9,8 @@
 #      (the deploy workflow writes NEXON_API_KEY there), and the repo, data, logs folders likewise
 # What it does NOT do:
 #   - Clone code or start the service. The first run of deploy-maple-room.yml does both.
-#   - Touch NEXON_API_KEY or MAPLE_ROOM_CREATE_SECRET. Both come from GitHub secrets of the
-#     same name on every deploy (MAPLE_ROOM_CREATE_SECRET is optional).
+#   - Touch NEXON_API_KEY, MAPLE_ROOM_CREATE_SECRET or MAPLE_ROOM_IP_SECRET. They come from GitHub
+#     secrets of the same name on every deploy (MAPLE_ROOM_CREATE_SECRET is optional).
 #   - Touch karmo-maple-tunnel, karmolab-bot-prod, Cloudflared or laptop-ops.
 # ASCII only on purpose: Windows PowerShell 5.1 misreads non-BOM UTF-8.
 
@@ -102,7 +102,8 @@ $existing = (Get-ItemProperty -Path $param -Name 'AppEnvironmentExtra' -ErrorAct
 # Secret slots. Values come from GitHub secrets on each deploy; a re-run of this script keeps what is there.
 #   NEXON_API_KEY             required for add/refresh (without it the room is read-only, 503)
 #   MAPLE_ROOM_CREATE_SECRET  optional; gates room creation (unset = app default)
-$secretNames = @('NEXON_API_KEY', 'MAPLE_ROOM_CREATE_SECRET')
+#   MAPLE_ROOM_IP_SECRET      IP pseudonym key secret (unset = in-memory key, IP limits reset on restart)
+$secretNames = @('NEXON_API_KEY', 'MAPLE_ROOM_CREATE_SECRET', 'MAPLE_ROOM_IP_SECRET')
 foreach ($n in $secretNames) {
   $keep = @($existing | Where-Object { $_ -like "$n=*" })
   if ($keep.Count -gt 0) { $envList += $keep; Write-Host "kept existing $n entry (value not shown)" }

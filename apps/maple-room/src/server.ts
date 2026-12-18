@@ -5,6 +5,7 @@
  * - MAPLE_ROOM_CREATE_SECRET   설정하면 방 생성에 X-Create-Secret 필요 (없으면 IP 당 하루 제한만)
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
+ * - MAPLE_ROOM_IP_SECRET       IP 가명 열쇠의 비밀 (32자 이상). 없으면 메모리 무작위와 경고 (재시작하면 IP 상한이 비워짐)
  * - PORT                       듣는 포트 (기본 4630)
  * - HOST                       듣는 주소 (기본 127.0.0.1). 루프백일 때만 CF-Connecting-IP 를 믿음
  * - 매일 수집                    KST 02:10 뒤 하루 한 번 모든 방 (collect/daily-run.ts). 마지막 실행은 data/maple-room-daily.json
@@ -21,6 +22,7 @@ import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
 import { DailyCollector } from './collect/daily-run.ts';
+import { IP_SECRET_ENV, IP_SECRET_MIN_LENGTH, ipSecret, removeLegacyKeyFile } from './daily-hmac.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(process.env.MAPLE_ROOM_DATA || path.join(appRoot, 'data'));
@@ -32,6 +34,10 @@ const positiveInt = (raw: string | undefined): number | undefined => {
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : undefined;
 };
+
+// 옛 가명 열쇠 파일 정리 (종료 조건은 daily-hmac.ts removeLegacyKeyFile). 비밀이 없으면 여기서 경고 한 줄
+removeLegacyKeyFile(dataDir);
+ipSecret();
 
 const dailyBudget = positiveInt(process.env.MAPLE_ROOM_DAILY_BUDGET) ?? DEFAULT_DAILY_CALLS;
 const client = new NexonMapleClient(process.env.NEXON_API_KEY, undefined, 250, dailyBudget, path.join(dataDir, 'nexon-budget.json'));
@@ -102,5 +108,5 @@ process.once('SIGTERM', () => void stop('SIGTERM'));
 process.once('SIGINT', () => void stop('SIGINT'));
 
 server.listen(port, host, () => {
-  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 생성 비밀 ${process.env.MAPLE_ROOM_CREATE_SECRET ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
+  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 생성 비밀 ${process.env.MAPLE_ROOM_CREATE_SECRET ? '있음' : '없음'}, IP 비밀 ${(process.env[IP_SECRET_ENV]?.length ?? 0) >= IP_SECRET_MIN_LENGTH ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
 });
