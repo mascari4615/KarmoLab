@@ -11,7 +11,7 @@
 /* 소식 줄의 댓글 칸 */
 .wp-line{flex-wrap:wrap}
 .wp-cbox{flex-basis:100%;min-width:0;padding-left:calc(8px + var(--sp-2))}
-button.wp-ctog{margin-left:auto;flex:none;align-self:center;min-height:32px;padding:0 var(--sp-2);border:0;background:none;color:var(--fg-3);font-size:var(--fs-xs);font-weight:600}
+button.wp-ctog{margin-left:auto;flex:none;align-self:center;min-height:var(--touch);padding:0 var(--sp-2);border:0;background:none;color:var(--fg-3);font-size:var(--fs-xs);font-weight:600}
 button.wp-ctog[aria-expanded=true],button.wp-ctog:hover{color:var(--acc)}
 .wp-line>span{flex:1 1 0}
 .wp-cmts{margin-top:var(--sp-1);display:grid;gap:var(--sp-1)}
@@ -19,7 +19,7 @@ button.wp-ctog[aria-expanded=true],button.wp-ctog:hover{color:var(--acc)}
 .wp-cmts li{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2);font-size:var(--fs-xs);color:var(--fg-2);min-width:0}
 .wp-cmts li b{color:var(--fg);font-weight:700}
 .wp-cmts li span{min-width:0;overflow-wrap:anywhere}
-button.wp-del{min-height:28px;padding:0 var(--sp-2);font-size:var(--fs-xs)}
+button.wp-del{min-height:var(--touch);padding:0 var(--sp-2);font-size:var(--fs-xs)}
 .wp-cform{margin-top:var(--sp-1);gap:var(--sp-2);flex-wrap:wrap}
 .wp-cform input{flex:1 1 120px;min-width:0;max-width:240px}
 .wp-cform input[data-cname]{flex:0 1 96px}

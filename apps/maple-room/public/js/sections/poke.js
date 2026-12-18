@@ -3,7 +3,8 @@
 // 값은 서버 /social 묶음의 poke (src/routes/social.ts, src/derive/poke.ts). 이름은 전부 esc()
 import { $, esc, isDemo } from '../core.js';
 import { colorById } from '../derived.js';
-import { socialData, socialPost, errText, md } from '../social.js';
+import { socialData, socialPost, errText } from '../social.js';
+import { md, num, tidy } from '../format.js';
 
 const ERR = {
   already: '오늘 이미 찔렀어요',
@@ -12,7 +13,7 @@ const ERR = {
 };
 
 export default {
-  html: '<section data-group="주간"><div class="sec-head"><h2>찌르기</h2><span class="badge hide" id="wpPokeTop"></span></div><p class="sec-note">오늘 아직 안 오른 친구를 찔러 깨워요. 한 사람에게 하루 한 번</p><div id="wpPoke"></div></section>',
+  html: '<section id="pokeBox" data-group="주간" data-fold="play" data-tab="찌르기"><div class="sec-head"><h2>찌르기</h2><span class="badge hide" id="wpPokeTop"></span></div><p class="sec-note">오늘 아직 안 오른 친구를 찔러 깨워요. 한 사람에게 하루 한 번</p><div id="wpPoke"></div></section>',
   render() {
     const el = $('wpPoke');
     const top = $('wpPokeTop');
@@ -22,7 +23,7 @@ export default {
     const demo = isDemo();
     const p = s.poke;
     const total = p.rows.reduce((a, r) => a + r.today, 0);
-    top.textContent = total ? `오늘 ${total}번` : '';
+    top.textContent = total ? `오늘 ${num(total)}번` : '';
     top.classList.toggle('hide', !total);
     const rows = p.rows.map((r) => {
       const state = r.up ? '<span class="badge">오늘 오름</span>'
@@ -32,7 +33,7 @@ export default {
       return `<li><span class="wp-who"><i style="background:${colorById(r.memberId)}"></i>${esc(r.name)}</span><span class="wp-note muted">${note}${r.week ? `<small class="num"> 7일 ${r.week}번</small>` : ''}</span>${state}</li>`;
     }).join('');
     const woke = p.woke.length
-      ? `<ul class="wp-woke">${p.woke.map((w) => `<li><span class="muted num">${md(w.d)}</span><span>${esc(w.text)}</span></li>`).join('')}</ul>`
+      ? `<ul class="wp-woke">${p.woke.map((w) => `<li><span class="muted num">${md(w.d)}</span><span>${esc(tidy(w.text))}</span></li>`).join('')}</ul>`
       : '<p class="pl-line">찔린 날 오르면 여기에 「찔리고 일어남」 이 남아요</p>';
     el.innerHTML = `<ul class="wp-pokes">${rows}</ul><p class="msg" id="wpPokeMsg">${demo ? '모의 방은 찌르기를 받지 않아요' : ''}</p><div class="pl-sub">찔리고 일어남 <small class="muted">최근 7일</small></div>${woke}`;
     if (demo) return;

@@ -3,6 +3,7 @@
 // 줄 열쇠 = 날짜|종류|멤버 공개 id|같은 날 같은 종류 같은 멤버 안 순번 (서버 src/derive/comments.ts 와 같은 모양)
 import { esc, state, isDemo, render } from './core.js';
 import { voterName } from './play.js';
+import { tidy } from './format.js';
 import { socialData, socialPost, errText } from './social.js';
 
 const ERR = {
@@ -71,7 +72,7 @@ export function attachComments(el, groups) {
     // 찔리고 일어남 (서버 poke.woke). 열쇠 종류 poke_woke
     for (const w of (s.poke?.woke || []).filter((x) => x.d === g.d)) {
       const li = document.createElement('li');
-      li.innerHTML = `<i style="background:var(--acc)"></i><span>${esc(w.text)}</span>`;
+      li.innerHTML = `<i style="background:var(--acc)"></i><span>${esc(tidy(w.text))}</span>`;
       ul.prepend(li);
       addBlock(li, `${w.d}|poke_woke|${w.memberId}|0`, s.comments[`${w.d}|poke_woke|${w.memberId}|0`] || [], canEdit, demo, max);
     }

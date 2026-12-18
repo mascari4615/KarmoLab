@@ -174,7 +174,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });
       if (!isVisible(body.to)) return send(res, 400, { error: 'no_member' });
       const to = body.to as string;
-      const track = derivedRoomOf(room, SEASON_START).tracks.find((t) => t.id === to);
+      const track = derivedRoomOf(room, seasonOf(room).start).tracks.find((t) => t.id === to);
       if (!track || grewOn(track, clockDay)) return send(res, 409, { error: 'already_up' });
       const r = social.poke(code, clockDay, token, to, ip);
       return r.ok ? done() : fail(r.error);
