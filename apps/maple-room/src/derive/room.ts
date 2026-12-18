@@ -170,7 +170,8 @@ export interface TodayLine {
 }
 
 /** 첫 화면 문장 하나. 우선순위: 첫날 > 추월 > 고지 도착 > 오늘 1등 > 아무도 안 오름 */
-export function todayLine(room: DerivedRoom, asOf: string = room.today): TodayLine {
+/** spectators = 구경만 멤버 id (2차 B15). 「오늘 1등」 줄에서만 뺌 (추월, 도착 소식은 그대로) */
+export function todayLine(room: DerivedRoom, asOf: string = room.today, spectators: ReadonlySet<string> = new Set()): TodayLine {
   if (room.tracks.length === 0) return { kind: 'waiting', text: '닉네임을 넣으면 오늘부터 기록이 쌓여요' };
   if (isFirstDay(room, asOf)) {
     const top = room.tracks
@@ -195,7 +196,7 @@ export function todayLine(room: DerivedRoom, asOf: string = room.today): TodayLi
   }
   const rows = room.tracks
     .map((t) => ({ t, g: gainOn(t, asOf), cur: dayOf(t, asOf), prev: dayOf(t, addDays(asOf, -1)) }))
-    .filter((r) => r.g != null && r.g > 0n && r.cur && r.prev);
+    .filter((r) => r.g != null && r.g > 0n && r.cur && r.prev && !spectators.has(r.t.id));
   if (rows.length === 0) return { kind: 'nobody', text: hasAnyGain(room, asOf) ? '오늘은 아직 아무도 안 뛰었어요' : '오늘 기록을 기다리는 중이에요' };
   const top = rows.reduce((a, b) => (b.g! > a.g! ? b : a));
   const pct = gainPercent(top.prev!, top.cur!);

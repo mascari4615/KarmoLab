@@ -229,7 +229,7 @@ describe('시즌 보관함 B28', () => {
     const d = await getJson('/api/demo/seasons');
     assert.equal(d.demo, true);
     assert.equal(d.seasons.length, 1);
-    assert.deepEqual(d.seasons[0].rows.map((x: { rank: number }) => x.rank), [1, 2, 3, 4, 5]);
+    assert.deepEqual(d.seasons[0].rows.map((x: { rank: number }) => x.rank), [1, 2, 3, 4, 5, null]); // 구경만 멤버 (구경꾼) 는 번호 없이 맨 뒤
     const e = await getJson('/api/demo/seasons?v=day1');
     assert.equal(e.seasons.length, 0);
   });

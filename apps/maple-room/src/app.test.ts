@@ -316,7 +316,7 @@ describe('모의 방', () => {
     assert.equal(res.status, 200);
     const body = (await res.json()) as { demo: boolean; members: unknown[] };
     assert.equal(body.demo, true);
-    assert.equal(body.members.length, demo.members.length);
+    assert.equal(body.members.length, demo.members.length + 1); // + 일곱째 구경만 멤버 (fixtures/demo-spectator.json)
     assert.equal((await post('/api/demo', {})).status, 405);
     assert.equal((await post('/api/rooms/demo/members', { nickname: '티메토' })).status, 400);
     assert.equal((await post('/api/rooms/demo/refresh', {})).status, 400);

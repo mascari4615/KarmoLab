@@ -60,12 +60,12 @@ describe('insights', () => {
     const { status, body } = await get('/api/demo/insights');
     assert.equal(status, 200);
     assert.equal(body.today, '2026-12-17');
-    assert.equal(body.members.length, 6);
+    assert.equal(body.members.length, 7);
     assert.ok(body.tiers.members.some((m: any) => m.items.some((i: any) => i.tier === 'rainbow')));
     assert.ok(body.scoreParts.rows.some((r: any) => r.next && r.next.hints.length));
     assert.ok(body.chemistry.ready > 0);
     assert.ok(body.runs.members[0].runs[3].best);
-    assert.equal(body.notes.length, 6);
+    assert.equal(body.notes.length, 7);
     assert.ok(body.ladder.rows[0].rungs.length === 4);
     assert.ok(body.rings.members.some((m: any) => m.stars > 0));
     assert.ok(body.markers.members.some((m: any) => m.markers.length > 0));

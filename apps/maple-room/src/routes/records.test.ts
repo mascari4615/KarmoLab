@@ -44,7 +44,7 @@ describe('records', () => {
     assert.equal(status, 200);
     for (const k of ['veteran', 'streaks', 'pairs', 'handicap', 'climb', 'grass', 'ghost', 'thenNow']) assert.ok(k in body, k);
     assert.equal(body.today, '2026-12-17');
-    assert.equal(body.members.length, 6);
+    assert.equal(body.members.length, 7);
     assert.equal(body.thenNow.demo00000006, null);
     assert.equal(body.ghost.demo00000006, null);
     assert.equal(body.grass.demo00000006.hasData, false); // 실제 기록 하루뿐 -> 내일부터

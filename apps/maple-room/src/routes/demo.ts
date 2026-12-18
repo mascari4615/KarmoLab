@@ -1,5 +1,5 @@
 /**
- * 모의 방. GET /api/demo -> fixtures/demo-room.json (캐릭터 6명 x 60일 원본 한 벌).
+ * 모의 방. GET /api/demo -> fixtures/demo-room.json (캐릭터 6명 x 60일 원본 한 벌) + fixtures/demo-spectator.json (일곱째 구경만 멤버, 2차 B15 원본 한 벌).
  * - 넥슨 호출 없음, 저장소와 분리, 추가와 갱신 없음
  * - 변형 ?v=day1 (마지막 하루, 실제 방 첫날), ?v=day2 (마지막 이틀. 오늘시작은 여전히 한 점), ?v=empty (멤버 없음).
  *   화면 주소 #demo-day1, #demo-day2, #demo-empty
@@ -139,7 +139,11 @@ export function demoSource(demoPath: string, v: string | null | undefined): Demo
   const variant = demoVariantOf(v);
   const text = readCached(demoPath);
   if (!text) throw new Error('demo fixture missing');
-  const room = demoVariant(JSON.parse(text) as Room, variant);
+  const base = JSON.parse(text) as Room;
+  // 일곱째 구경만 멤버 (2차 B15). 6명 원본을 읽는 derive 시험을 안 흔들게 파일을 따로 둠. 구경만 표시는 demo-prefs.json
+  const extraText = readCached(path.join(path.dirname(demoPath), 'demo-spectator.json'));
+  if (extraText) base.members.push((JSON.parse(extraText) as { member: Room['members'][number] }).member);
+  const room = demoVariant(base, variant);
   const dates = room.members.flatMap((m) => m.series.map((p) => p.d)).sort();
   const from = dates[0] ?? EMPTY_SEASON_START;
   const dir = path.dirname(demoPath);

@@ -54,8 +54,8 @@ describe('contests', () => {
     assert.ok(body.pacer && body.pacer.dates.length > 1);
     assert.ok(body.sunday.days.length > 0);
     assert.ok(body.convert.length > 0);
-    assert.equal(body.fortune.todays.length, 6);
-    assert.equal(body.backdrops.length, 6);
+    assert.equal(body.fortune.todays.length, 7); // 운세는 구경만 멤버도
+    assert.equal(body.backdrops.length, 7);
     assert.equal(body.rules.dayCap, 600);
   });
 
@@ -69,7 +69,7 @@ describe('contests', () => {
     assert.deepEqual(body.sunday.days, []);
     assert.deepEqual(body.convert, []);
     assert.deepEqual(body.fortune.yesterday, []);
-    assert.equal(body.fortune.todays.length, 6);
+    assert.equal(body.fortune.todays.length, 7);
     assert.equal(body.pacer.dates.length, 1);
   });
 

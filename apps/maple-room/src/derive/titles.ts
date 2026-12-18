@@ -156,14 +156,21 @@ export const isFirstDay = (room: DerivedRoom, asOf: string = room.today): boolea
 
 // ---------------------------------------------------------------- 칭호
 
-export function todayTitles(room: DerivedRoom, asOf: string = room.today): TitlesResult {
+/** 구경만 멤버 (2차 B15) 가 받지 않는 칭호: 1등 (MVP) 과 놀림 칭호. MVP 는 다음 멤버에게 넘어감 */
+export const SPECTATOR_SKIP_TITLES: ReadonlySet<TitleKey> = new Set<TitleKey>(['mvp', 'idle', 'loginOnly', 'hell99']);
+
+/** spectators = 구경만 멤버 id (2차 B15). 오늘 1등과 놀림 칭호에서 뺌, 나머지 칭호는 그대로 */
+export function todayTitles(room: DerivedRoom, asOf: string = room.today, spectators: ReadonlySet<string> = new Set()): TitlesResult {
   const R = TITLE_RULES;
+  const ranked = (t: Track) => !spectators.has(t.id);
   const awards: TitleAward[] = [];
   const locked: TitlesResult['locked'] = [];
   const firstDay = isFirstDay(room, asOf);
   const on = present(room, asOf);
-  const give = (key: TitleKey, tr: Track, value: string, text: string) =>
+  const give = (key: TitleKey, tr: Track, value: string, text: string) => {
+    if (SPECTATOR_SKIP_TITLES.has(key) && !ranked(tr)) return;
     awards.push({ key, label: TITLE_LABEL[key], memberId: tr.id, name: tr.name, value, text });
+  };
   const lock = (key: TitleKey, reason: string) => locked.push({ key, label: TITLE_LABEL[key], reason });
 
   // 한 점으로 정해지는 칭호 (첫날 전용)
@@ -176,7 +183,7 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today): Title
   const withGain = on.filter((t) => gainOn(t, asOf) != null);
 
   // 오늘의 MVP: 총 경험치 증가 최대
-  const growers = withGain.filter((t) => gainOn(t, asOf)! > 0n);
+  const growers = withGain.filter((t) => gainOn(t, asOf)! > 0n && ranked(t));
   if (withGain.length === 0) lock('mvp', '내일부터 열림');
   for (const r of maxBy(growers, (t) => gainOn(t, asOf)!)) give('mvp', r, `+${formatExp(gainOn(r, asOf)!)}`, `오늘 가장 많이 오른 ${r.name} +${formatExp(gainOn(r, asOf)!)}`);
 
@@ -200,7 +207,7 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today): Title
   for (const x of maxBy(crams, (x) => x.ratio)) give('cram', x.t, Number.isFinite(x.ratio) ? `${x.ratio.toFixed(1)}배` : '갑자기', `${x.t.name} 평소의 ${Number.isFinite(x.ratio) ? `${x.ratio.toFixed(1)}배` : '몇 배'} 몰아치기`);
 
   // 잠수왕: 연속 0 일수 최대 (3일째부터)
-  const idles = on.map((t) => ({ t, n: idleStreak(t, asOf) })).filter((x) => x.n >= R.idleMinDays);
+  const idles = on.filter(ranked).map((t) => ({ t, n: idleStreak(t, asOf) })).filter((x) => x.n >= R.idleMinDays);
   for (const x of maxBy(idles, (x) => x.n)) give('idle', x.t, `${x.n}일`, `${x.t.name} ${x.n}일째 잠수`);
 
   // 스펙업왕: 전투력 증가율 최대 (빈 날은 그 전 값과 비교)
@@ -325,13 +332,14 @@ export interface MedalDay {
   podium: Array<{ memberId: string; name: string; gain: bigint }>;
 }
 
-/** 날마다 증가량 1, 2, 3등 누적. 보간 점은 제외. 그날 증가 기록이 둘 이상일 때만 */
-export function medalBoard(room: DerivedRoom, upTo: string = room.today): { counts: MedalCount[]; days: MedalDay[] } {
-  const counts = new Map(room.tracks.map((t) => [t.id, { memberId: t.id, name: t.name, gold: 0, silver: 0, bronze: 0 }]));
-  const dates = [...new Set(room.tracks.flatMap((t) => t.days.map((x) => x.d)))].filter((d) => d <= upTo).sort();
+/** 날마다 증가량 1, 2, 3등 누적. 보간 점은 제외. 그날 증가 기록이 둘 이상일 때만. 구경만 멤버 (spectators, 2차 B15) 는 판에서 빠짐 */
+export function medalBoard(room: DerivedRoom, upTo: string = room.today, spectators: ReadonlySet<string> = new Set()): { counts: MedalCount[]; days: MedalDay[] } {
+  const tracks = room.tracks.filter((t) => !spectators.has(t.id));
+  const counts = new Map(tracks.map((t) => [t.id, { memberId: t.id, name: t.name, gold: 0, silver: 0, bronze: 0 }]));
+  const dates = [...new Set(tracks.flatMap((t) => t.days.map((x) => x.d)))].filter((d) => d <= upTo).sort();
   const days: MedalDay[] = [];
   for (const d of dates) {
-    const rows = room.tracks
+    const rows = tracks
       .map((t) => ({ t, p: dayOf(t, d) }))
       .filter((r) => r.p && !r.p.filled && r.p.gain != null)
       .map((r) => ({ memberId: r.t.id, name: r.t.name, gain: r.p!.gain! }));

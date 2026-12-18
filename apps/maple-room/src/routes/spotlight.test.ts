@@ -48,7 +48,7 @@ describe('spotlight', () => {
   it('모의 방: 묶음이 차 있고 기간이 실림, NaN 없음', async () => {
     const { status, body, text } = await get('/api/demo/spotlight');
     assert.equal(status, 200);
-    assert.equal(body.members.length, 6);
+    assert.equal(body.members.length, 7);
     assert.equal(body.period.source, 'room');
     assert.ok(body.awards.awards.every((a: any) => a.ready));
     assert.ok(!text.includes('NaN'));

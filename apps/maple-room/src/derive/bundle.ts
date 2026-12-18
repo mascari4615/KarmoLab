@@ -42,6 +42,8 @@ export interface BundleOptions {
   period?: { from: string; to: string; days: number; source: 'room' | 'viewer' };
   /** 두 배 도전 선언 (2차 B26, 방 설정 challenges). 판정을 소식 한 줄로 */
   challenges?: Challenge[];
+  /** 구경만 멤버 id (2차 B15, 방 설정 prefs). 오늘 1등 (머리 카드, 메달판, MVP 칭호) 과 놀림 칭호에서 뺌 */
+  spectators?: string[];
 }
 
 /** BigInt 를 10진 문자열로 바꾼 깊은 복사 */
@@ -104,6 +106,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const today = room.today;
   const ranks = ranksOn(room, today);
   const firstDay = isFirstDay(room, today);
+  const spectators = new Set(opts.spectators ?? []);
 
   const exp: Record<string, { lv: number; rate: number; totalExp: string; formatExp: string; todayGain: string | null; todayGainText: string | null; paceText: string | null; rank: number | null; d: string }> = {};
   for (const t of room.tracks) {
@@ -124,7 +127,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     };
   }
 
-  const medals = medalBoard(room, today);
+  const medals = medalBoard(room, today, spectators);
   const todayMedal = medals.days.find((x) => x.d === today) ?? null;
   const ot = overtakes(room, today);
   const topLv = Math.max(0, ...Object.values(exp).map((e) => e.lv));
@@ -132,7 +135,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const boss = weeklyBoss(room, today);
   // 계정 소식 (해방, 길드, 월드 리프, 6차 전직, 기념일, 주간 순위) 은 저장 멤버의 계정 필드에서 (account-news.ts)
   const extra = [...accountNews(input.members as AccountMember[], addDays(today, -(NEWS_DAYS - 1)), today), ...challengeNews(room, opts.challenges ?? [])];
-  const news = newsFeed(room, { from: addDays(today, -(NEWS_DAYS - 1)), to: today, equip: opts.equip, extra, limit: NEWS_LIMIT });
+  const news = newsFeed(room, { from: addDays(today, -(NEWS_DAYS - 1)), to: today, equip: opts.equip, extra, limit: NEWS_LIMIT, spectators });
 
   return jsonSafe({
     name: room.name,
@@ -144,8 +147,8 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     firstDay,
     members: room.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     exp,
-    todayLine: todayLine(room, today),
-    titles: todayTitles(room, today),
+    todayLine: todayLine(room, today, spectators),
+    titles: todayTitles(room, today, spectators),
     medals: {
       counts: medals.counts,
       today: todayMedal ? todayMedal.podium.map((r) => ({ ...r, gainText: `+${formatExp(r.gain)}` })) : null,

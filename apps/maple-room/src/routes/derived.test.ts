@@ -44,14 +44,14 @@ describe('derived', () => {
     for (const k of ['exp', 'todayLine', 'titles', 'medals', 'rankSeries', 'overtakes', 'milestones', 'segmentRecords', 'personalBest', 'relay', 'weeklyBoss', 'goal', 'reachForecast', 'hexagon', 'score', 'news', 'race', 'rivals'])
       assert.ok(k in body, k);
     assert.equal(body.today, '2026-12-17');
-    assert.equal(body.members.length, 6);
+    assert.equal(body.members.length, 7); // 여섯 + 구경만 한 명 (demo-spectator.json)
     // 총 경험치는 10진 문자열, 표시용 글자 같이
     const e = body.exp.demo00000003;
     assert.match(e.totalExp, /^\d+$/);
     assert.match(e.formatExp, /[조억만]$/);
     assert.equal(typeof body.todayLine.text, 'string');
     assert.ok(body.score.members.every((m: any) => ['새싹', '풀잎', '단풍', '황금단풍', '별단풍', '무지개단풍'].includes(m.grade)));
-    assert.equal(body.race.lines.length, 6);
+    assert.equal(body.race.lines.length, 7); // 레이스 선은 구경만 멤버도 (기록 구역)
   });
 
   it('숨긴 멤버는 빠지고 ocid 는 안 나간다. 기록이 바뀌면 다시 계산', async () => {
@@ -82,7 +82,7 @@ describe('derived', () => {
   it('모의 방 변형: 첫날 (멤버마다 점 하나) 과 빈 방', async () => {
     const day1 = (await get('/api/demo/derived?v=day1')).body;
     assert.equal(day1.firstDay, true);
-    assert.equal(day1.members.length, 6);
+    assert.equal(day1.members.length, 7);
     const empty = (await get('/api/demo/derived?v=empty')).body;
     assert.equal(empty.members.length, 0);
   });

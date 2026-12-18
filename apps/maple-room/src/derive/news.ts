@@ -59,6 +59,8 @@ export interface NewsOptions {
   /** 이미 만든 소식 (계정 소식 account-news.ts). 기간 안 것만 섞음 */
   extra?: NewsItem[];
   limit?: number;
+  /** 구경만 멤버 id (2차 B15). 칭호 소식에서 오늘 1등과 놀림 칭호를 뺌 */
+  spectators?: ReadonlySet<string>;
 }
 
 export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] {
@@ -120,9 +122,9 @@ export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] 
 
   // 칭호 새로 받음 (전날엔 없던 것만), 내 최고 하루
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const today = todayTitles(room, d);
+    const today = todayTitles(room, d, opts.spectators);
     if (today.firstDay) continue;
-    const before = new Set(todayTitles(room, addDays(d, -1)).awards.map((a) => `${a.key}:${a.memberId}`));
+    const before = new Set(todayTitles(room, addDays(d, -1), opts.spectators).awards.map((a) => `${a.key}:${a.memberId}`));
     for (const a of today.awards) {
       const score = TITLE_NEWS_SCORE[a.key];
       if (score == null || (a.key !== 'mvp' && before.has(`${a.key}:${a.memberId}`))) continue;
