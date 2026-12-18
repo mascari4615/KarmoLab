@@ -91,3 +91,10 @@
 .sx-s4{background:var(--up)}
 .sx-sx{background:transparent}
 .sp-legend i.sx-sx{box-shadow:inset 0 0 0 1px var(--line)}
+
+/* 등수 분포 (C21) */
+.sx-rs .sp-who{flex:none;width:72px;font-size:var(--fs-xs)}
+.sx-rs-bar{flex:1;min-width:40px;display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--surface-2)}
+.sx-rs-bar i{display:block;height:100%}
+.sx-rs-avg{flex:none;width:52px;text-align:right;display:flex;flex-direction:column}
+.sx-rs-avg small{font-size:var(--fs-2xs);color:var(--fg-3)}

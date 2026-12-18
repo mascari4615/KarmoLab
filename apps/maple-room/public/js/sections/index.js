@@ -80,6 +80,7 @@ export const SECTIONS = [
   'stripes',
   'gtype',
   'gainbox',
+  'rankspread',
   'manage',
   'settings',
   'memberprefs',
