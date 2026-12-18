@@ -7,6 +7,7 @@ import { md } from '../format.js';
 const ERR = {
   too_short: '시즌은 7일 넘게 지나야 끝낼 수 있어요.',
   end_future: '끝날은 어제와 기록이 있는 마지막 날까지예요.',
+  after_season_end: '끝날은 정해 둔 시즌 끝날까지예요.',
   empty: '얼릴 기록이 없어요.',
   bad_date: '날짜 형식이 맞지 않아요.',
   busy: '지금 기록을 받는 중이에요. 잠시 뒤에 다시 눌러 주세요.',

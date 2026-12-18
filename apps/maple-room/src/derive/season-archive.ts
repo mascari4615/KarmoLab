@@ -93,10 +93,14 @@ export interface FrozenSeason {
   ghost?: Ghost;
 }
 
-export type EndSeasonError = 'bad_date' | 'too_short' | 'end_future' | 'empty';
+export type EndSeasonError = 'bad_date' | 'too_short' | 'end_future' | 'after_season_end' | 'empty';
 
-/** 끝날 검증. 시작일 + 6일 이상, 방 기록 마지막 날 이하 */
-export function checkSeasonEnd(start: string, end: string, lastDay: string): EndSeasonError | null {
+/**
+ * 끝날 검증. 시작일 + 6일 이상, 방 기록 마지막 날 이하, 정해 둔 시즌 끝날 (seasonEnd) 이 있으면 그날 이하
+ * (점검 7차 하9: 끝날 뒤 날짜로 얼리면 끝날에 고정돼 보이던 화면과 보관본 값이 달라짐)
+ */
+export function checkSeasonEnd(start: string, end: string, lastDay: string, seasonEnd: string | null = null): EndSeasonError | null {
+  if (seasonEnd && end > seasonEnd) return 'after_season_end';
   if (end > lastDay) return 'end_future';
   if (end < addDays(start, SEASON_ARCHIVE_RULES.minDays - 1)) return 'too_short';
   return null;

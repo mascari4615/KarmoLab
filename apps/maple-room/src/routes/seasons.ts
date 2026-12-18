@@ -2,7 +2,8 @@
  * 시즌 보관함 API (2차 B28, derive/season-archive.ts). 넥슨 호출 0.
  * - GET  /api/rooms/:code/seasons             보기 링크도 읽기. 지난 시즌 목록 (최근 먼저) + 지금 시즌
  * - POST /api/rooms/:code/seasons/end { end? } 편집 키만. 지금 시즌을 end (기본: 정해 둔 끝날이 지났으면 그날, 아니면 어제) 까지로 얼려
- *   보관하고 새 시즌 시작일을 end 다음 날로 (방 설정 시즌 시작일). 끝날은 시작일 + 6일 이상, 방 기록 마지막 날과 어제 이하
+ *   보관하고 새 시즌 시작일을 end 다음 날로 (방 설정 시즌 시작일). 끝날은 시작일 + 6일 이상, 방 기록 마지막 날과 어제 이하,
+ *   정해 둔 끝날이 있으면 그날 이하 (넘으면 400 after_season_end, 점검 7차 하9)
  * - GET  /api/demo/seasons                    모의 방 (전체 모의 기록의 앞 4주를 지난 시즌 하나로 보임, 쓰기 403)
  * 보관 상한: 방마다 SEASON_ARCHIVE_RULES.maxSeasons (넘으면 오래된 것부터 버림, 응답 dropped), 보관본 하나 maxBytes (넘으면 413)
  * 보기 링크에는 지금 숨긴 멤버의 공개 id 를 안 냄 (얼린 이름은 그대로)
@@ -28,11 +29,13 @@ const lastDayOf = (room: Pick<Room, 'members'>): string | null =>
 export function seasonsRoute(store: MapleRoomStore, demoPath: string, options: { now?: () => number } = {}): Route {
   const now = options.now ?? (() => Date.now());
 
-  /** 끝낼 수 있는 마지막 날 = min(방 기록 마지막 날, 어제). 새 시즌 시작일이 오늘 이전이게 */
+  /** 끝낼 수 있는 마지막 날 = min(방 기록 마지막 날, 어제, 정해 둔 끝날). 새 시즌 시작일이 오늘 이전이게. 화면 날짜 입력 max 도 이 값 */
   const endLimit = (room: Room): string | null => {
     const last = lastDayOf(room);
+    if (!last) return null;
     const yesterday = addDays(kstDate(now()), -1);
-    return last ? (last < yesterday ? last : yesterday) : null;
+    const end = seasonOf(room).end;
+    return [last, yesterday, ...(end ? [end] : [])].sort()[0];
   };
 
   /** 기본 끝날: 정해 둔 끝날이 지났으면 그날, 아니면 끝낼 수 있는 마지막 날 */
@@ -72,7 +75,7 @@ export function seasonsRoute(store: MapleRoomStore, demoPath: string, options: {
     const until = body.end ?? defaultEnd(room);
     if (!isRealDate(until)) return send(res, 400, { error: 'bad_date' });
     const season = seasonOf(room);
-    const bad = checkSeasonEnd(season.start, until, limit);
+    const bad = checkSeasonEnd(season.start, until, limit, season.end);
     if (bad) return send(res, bad === 'end_future' ? 409 : 400, { error: bad });
     const list = room.seasons ?? [];
     const full = freezeSeason(derivedRoomOf(room, season.start), season.start, until, (list.at(-1)?.no ?? 0) + 1, now(), spectatorIds(room.settings?.prefs));
