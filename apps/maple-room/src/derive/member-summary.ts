@@ -112,7 +112,9 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   // 3. 휴식일: 창 안 실제 점 중 증가 0 인 날 (오늘은 아직 안 끝나 빼고, 구멍 날은 모르는 날이라 뺌)
   const judged = win.filter((x) => x.d !== today && x.gain != null);
   const rest = judged.filter((x) => x.gain === 0n).length;
-  stats.push(judged.length ? { key: 'rest', label: '휴식일', value: `${rest}일`, sub: `판정 ${judged.length}일 중 성장 ${judged.length - rest}일` } : { key: 'rest', label: '휴식일', value: null, note: stale ?? '어제 기록이 확정되면 (내일부터)' });
+  // 경험치가 줄어든 날은 쉰 날도 성장한 날도 아님
+  const grew = judged.filter((x) => x.gain! > 0n).length;
+  stats.push(judged.length ? { key: 'rest', label: '휴식일', value: `${rest}일`, sub: `판정 ${judged.length}일 중 성장 ${grew}일` } : { key: 'rest', label: '휴식일', value: null, note: stale ?? '어제 기록이 확정되면 (내일부터)' });
 
   // 4. 연속 성장: 지금 (오늘 아직 안 올랐으면 어제까지) 과 기록 최장
   const todayX = tr.byDate.get(today);
@@ -233,17 +235,22 @@ function changeList(m: SummaryMember) {
 
 const WEEKDAY_LABEL = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 이 멤버 하나의 요일별 평균 하루 증가 (최근 8주, 전날도 실제 점인 날만) */
+/**
+ * 이 멤버 하나의 요일별 평균 하루 증가 (최근 8주, 전날도 실제 점인 날만).
+ * 경험치가 줄어든 날 (사망 경험치 손실) 은 그 요일 평균에 0 으로 넣고 lossDays 로 따로 셈 (점검 6차 하2: share 가 음수가 되던 것)
+ */
 function weekdayPattern(tr: Track, today: string) {
   const from = addDays(today, -(WEEKDAY_WINDOW_DAYS - 1));
   const sum = Array.from({ length: 7 }, () => 0n);
   const cnt = Array(7).fill(0) as number[];
+  let lossDays = 0;
   for (const x of tr.days) {
     if (x.d < from || x.d > today || x.d === today) continue;
     const g = cleanGain(tr, x);
     if (g == null) continue;
     const w = weekday(x.d);
-    sum[w] += g;
+    if (g < 0n) lossDays++;
+    else sum[w] += g;
     cnt[w]++;
   }
   const days = cnt.reduce((a, b) => a + b, 0);
@@ -253,6 +260,7 @@ function weekdayPattern(tr: Track, today: string) {
   const max = avg.reduce<bigint>((a, b) => (b != null && b > a ? b : a), 0n);
   return {
     days,
+    lossDays,
     note: days === 0 ? '이어진 이틀 기록이 생기면 보여요' : days < 7 ? `하루 증가가 ${days}일뿐이라 요일 차이가 아직 안 보여요 (7일부터)` : null,
     rows: order.map((w, i) => ({
       label: WEEKDAY_LABEL[w],

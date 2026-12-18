@@ -171,6 +171,26 @@ describe('공식 랭킹, 이력, 요일, 레이더', () => {
     assert.match(short.note!, /7일부터/);
   });
 
+  it('요일 패턴: 경험치가 줄어든 날은 0 으로 넣고 따로 셈, share 는 0~100 (점검 6차 하2)', () => {
+    // 하루 30% 씩 오르다 매주 수요일만 20% 깎임 (레벨은 그대로 경험치%만 내려감)
+    const rates: number[] = [];
+    let r = 50;
+    for (let i = 0; i < 21; i++) rates.push((r = i === 0 ? r : weekday(addDays(S, i)) === 3 ? r - 20 : r + 30));
+    const res = memberSummary([member('a', series(S, rates, 200))], 'a', { seasonStart: S })!;
+    const w = res.weekday;
+    assert.ok(w.lossDays >= 2, String(w.lossDays));
+    for (const row of w.rows) {
+      if (row.share != null) assert.ok(row.share >= 0 && row.share <= 100, `${row.label} ${row.share}`);
+      if (row.avg != null) assert.ok(!row.avg.startsWith('-'), `${row.label} ${row.avg}`);
+    }
+    assert.equal(w.rows.find((x) => x.label === '수')!.avg, '0');
+    assert.ok(w.best && w.best !== '수');
+    // 휴식일 칸도 줄어든 날을 성장으로 세지 않음
+    const rest = res.stats.find((x) => x.key === 'rest')!;
+    const [, judged, grew] = /판정 (\d+)일 중 성장 (\d+)일/.exec(rest.sub!)!.map(Number);
+    assert.equal(judged - grew - Number(rest.value!.replace('일', '')), w.lossDays);
+  });
+
   it('레이더: 레벨이 가장 가까운 두 명, 혼자면 숨김, 없는 멤버는 null', () => {
     const ms = [member('a', series(S, [10, 20], 250)), member('b', series(S, [10, 20], 280)), member('c', series(S, [10, 20], 251)), member('d', series(S, [90, 95], 249))];
     const r = memberSummary(ms, 'a', { seasonStart: S })!.radar;
