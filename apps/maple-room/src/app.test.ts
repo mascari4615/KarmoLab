@@ -16,6 +16,7 @@ import { DailyHmac } from './daily-hmac.ts';
 import { MapleRoomStore, MAX_ROOMS, ROOM_CREATES_PER_DAY, ROOM_DAILY_CALLS, cleanRoomName, isValidRoomCode, roomDailyCallsFor } from './store.ts';
 import { normalizeIp } from './http.ts';
 import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
+import { listen as listenLocal } from './test-listen.ts';
 
 const NOW = Date.parse('2026-12-18T03:00:00+09:00');
 const CREATED = '2026-12-15';
@@ -67,22 +68,8 @@ const fakeAnswer = async (url: string) => {
 };
 
 async function listen(handler: http.RequestListener): Promise<{ server: Server; base: string }> {
-  // fetch 가 막는 포트 (bad port) 를 받으면 다시
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const server = http.createServer(handler);
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address !== 'object') throw new Error('Missing test server port');
-    const base = `http://127.0.0.1:${address.port}`;
-    try {
-      await fetch(`${base}/__probe__`);
-      return { server, base };
-    } catch (error) {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-      if ((error as { cause?: { message?: string } }).cause?.message !== 'bad port') throw error;
-    }
-  }
-  throw new Error('no usable port');
+  const server = http.createServer(handler);
+  return { server, base: await listenLocal(server) };
 }
 
 let server: Server;
@@ -839,14 +826,14 @@ describe('넥슨 호출 안정화 (리뷰 1)', () => {
     await new Promise((r) => setTimeout(r, 20));
     await new Promise<void>((r) => s.close(() => r()));
     const all = lines.join('\n');
-    // 시험 서버 확인용 /__probe__ 와 방 API 둘. healthz 는 안 남김. 방 코드는 :code 로 가림
-    assert.deepEqual(lines.map((l) => l.split(' ')[3]), ['/__probe__', '/api/rooms', '/api/rooms/:code/members'], all);
+    // 방 API 둘. healthz 는 안 남김. 방 코드는 :code 로 가림
+    assert.deepEqual(lines.map((l) => l.split(' ')[3]), ['/api/rooms', '/api/rooms/:code/members'], all);
     assert.ok(!all.includes(made.code), '방 코드 (보기 링크 비밀) 없음');
     assert.ok(!all.includes(made.editKey) && !all.includes('티메토') && !all.includes('203.0.113.50'));
     // IP 가명은 평범한 sha256 앞자리가 아님 (전수 대입으로 못 되돌림)
     const plain = crypto.createHash('sha256').update('203.0.113.50').digest('hex').slice(0, 8);
-    assert.match(lines[1], /POST \/api\/rooms 200 \d+ms ip=[a-f0-9]{8}$/);
-    assert.ok(!lines[1].endsWith(`ip=${plain}`));
+    assert.match(lines[0], /POST \/api\/rooms 200 \d+ms ip=[a-f0-9]{8}$/);
+    assert.ok(!lines[0].endsWith(`ip=${plain}`));
   });
 
   it('로그 경로 가리기: 방 코드, 멤버 id, 코드처럼 생긴 조각', () => {

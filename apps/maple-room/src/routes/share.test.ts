@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import type { MapleRoomStore, Room } from '../store.ts';
 import { escAttr, publicOrigin, shareRoute } from './share.ts';
 import { OG_H, OG_W } from '../og-png.ts';
+import { listen } from '../test-listen.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'abcdefghijkl';
@@ -34,9 +35,7 @@ before(async () => {
     const url = new URL(req.url ?? '/', 'http://local');
     if (!(await route(req, res, url, url.pathname.split('/').filter(Boolean).map(decodeURIComponent)))) res.writeHead(418).end();
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address();
-  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  base = await listen(server);
 });
 
 after(() => new Promise<void>((r) => server.close(() => r())));

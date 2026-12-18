@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http, { type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
@@ -19,6 +18,7 @@ import { deriveBundle } from '../derive/bundle.ts';
 import { withSnapshots } from '../collect/snapshot.ts';
 import { recordsBody } from './records.ts';
 import { demoSource, DEMO_VARIANTS } from './demo.ts';
+import { listen } from '../test-listen.ts';
 
 const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const demoPath = path.join(appRoot, 'fixtures', 'demo-room.json');
@@ -31,8 +31,7 @@ before(async () => {
   const client = new NexonMapleClient('test-key', async () => new Response('{}', { status: 500 }), 0);
   const store = new MapleRoomStore(client, path.join(dir, 'state.json'));
   server = http.createServer(createHandler(store, publicDir, demoPath, { accessLog: null }));
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  base = await listen(server);
 });
 after(() => new Promise<void>((r) => server.close(() => r())));
 

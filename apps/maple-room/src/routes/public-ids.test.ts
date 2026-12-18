@@ -12,6 +12,7 @@ import type { MapleRoomStore, Room } from '../store.ts';
 import { derivedRoute } from './derived.ts';
 import { recordsRoute } from './records.ts';
 import type { Route } from '../http.ts';
+import { listen } from '../test-listen.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'pidroom00001';
@@ -42,9 +43,7 @@ before(async () => {
     for (const r of routes) if (await r(req, res, url, parts)) return;
     res.writeHead(404).end();
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address();
-  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  base = await listen(server);
 });
 
 after(() => new Promise<void>((r) => server.close(() => r())));

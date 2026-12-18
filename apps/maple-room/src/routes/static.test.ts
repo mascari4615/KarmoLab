@@ -16,6 +16,7 @@ import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { assetBuild, versionShell } from './static.ts';
+import { listen } from '../test-listen.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const publicDir = path.join(appRoot, 'public');
@@ -26,8 +27,7 @@ before(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-static-'));
   const store = new MapleRoomStore(new NexonMapleClient(undefined), path.join(dir, 'state.json'));
   server = http.createServer(createHandler(store, publicDir, path.join(appRoot, 'fixtures', 'demo-room.json'), { accessLog: null, imageCacheDir: path.join(dir, 'img') }));
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  base = await listen(server);
 });
 
 after(async () => {

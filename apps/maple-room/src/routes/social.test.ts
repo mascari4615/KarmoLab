@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import type { MapleRoomStore, Room } from '../store.ts';
 import { SocialStore, SOCIAL_LIMITS } from '../social.ts';
 import { socialRoute } from './social.ts';
+import { listen } from '../test-listen.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'abcdefghij';
@@ -40,9 +41,7 @@ beforeEach(async () => {
     if (await route(req, res, url, parts)) return;
     res.writeHead(404).end();
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address();
-  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  base = await listen(server);
 });
 
 afterEach(() => new Promise<void>((r) => server.close(() => r())));
@@ -209,10 +208,9 @@ describe('편집 링크 전용', () => {
       const url = new URL(req.url ?? '/', 'http://local');
       if (!(await route(req, res, url, url.pathname.split('/').filter(Boolean)))) res.writeHead(404).end();
     });
-    await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
-    const ad = srv.address();
+    const srvBase = await listen(srv);
     try {
-      const body = await (await fetch(`http://127.0.0.1:${typeof ad === 'object' && ad ? ad.port : 0}/api/rooms/${CODE}/social`)).text();
+      const body = await (await fetch(`${srvBase}/api/rooms/${CODE}/social`)).text();
       assert.ok(!body.includes('옛 벌칙') && !body.includes('penalty') && !body.includes('벌칙'), body.slice(0, 200));
       const bets = (JSON.parse(body) as { bets: Array<{ state: string; text: string }> }).bets;
       assert.equal(bets.length, 1);

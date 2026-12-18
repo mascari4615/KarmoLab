@@ -14,6 +14,7 @@ import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { allowedImageUrl, IMG_CACHE_TTL_MS, IMG_VARIANT_FETCHES_PER_MINUTE, IMG_MAX_BYTES, proxyIcons, registerImage, resetImageRegistry, type ImgFetcher, type ImgFetchResult } from './img.ts';
+import { listen } from '../test-listen.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const ICON = 'https://open.api.nexon.com/static/maplestory/item/icon/KEIDJHOA';
@@ -49,10 +50,7 @@ async function start(maxFiles?: number) {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-img-'));
   const store = new MapleRoomStore(new NexonMapleClient(undefined), path.join(dir, 'state.json'));
   server = http.createServer(createHandler(store, path.join(dir, 'public'), path.join(dir, 'demo.json'), { imageCacheDir: path.join(dir, 'img'), img: { fetcher: fakeImages, now: () => clock, maxFiles } }));
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (!address || typeof address !== 'object') throw new Error('no port');
-  base = `http://127.0.0.1:${address.port}`;
+  base = await listen(server);
 }
 
 beforeEach(async () => {
@@ -206,8 +204,7 @@ describe('그림 대리 경로', () => {
     assert.ok(added.ok);
     await store.idle(created.room.code);
     const s2 = http.createServer(createHandler(store, path.join(d, 'public'), path.join(d, 'demo.json'), { imageCacheDir: path.join(d, 'img'), img: { fetcher: fakeImages } }));
-    await new Promise<void>((resolve) => s2.listen(0, '127.0.0.1', resolve));
-    const b = `http://127.0.0.1:${(s2.address() as { port: number }).port}`;
+    const b = await listen(s2);
     const text = await (await fetch(`${b}/api/rooms/${created.room.code}`)).text();
     assert.ok(!text.includes('nexon.com'));
     const image = (JSON.parse(text) as { members: Array<{ image?: string }> }).members[0].image!;

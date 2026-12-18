@@ -16,6 +16,7 @@ import type { MapleRoomStore, Room } from '../store.ts';
 import { VoteStore, VOTE_LIMITS } from '../votes.ts';
 import { votesRoute } from './votes.ts';
 import { recapRoute } from './recap.ts';
+import { listen } from '../test-listen.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'abcdefghij';
@@ -41,9 +42,7 @@ beforeEach(async () => {
     for (const r of routes) if (await r(req, res, url, parts)) return;
     res.writeHead(404).end();
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address();
-  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  base = await listen(server);
 });
 
 afterEach(() => new Promise<void>((r) => server.close(() => r())));

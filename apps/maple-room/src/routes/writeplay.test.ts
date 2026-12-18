@@ -15,6 +15,7 @@ import type { MapleRoomStore, Room } from '../store.ts';
 import { SocialStore, SOCIAL_LIMITS, cleanComment } from '../social.ts';
 import { COMMENT_RULES } from '../derive/comments.ts';
 import { socialRoute } from './social.ts';
+import { listen } from '../test-listen.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'abcdefghij';
@@ -46,9 +47,7 @@ beforeEach(async () => {
     if (await route(req, res, url, parts)) return;
     res.writeHead(404).end();
   });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address();
-  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  base = await listen(server);
 });
 
 afterEach(() => new Promise<void>((r) => server.close(() => r())));

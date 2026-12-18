@@ -18,6 +18,7 @@ import { featuredPairs } from '../derive/duel.ts';
 import { backdrops } from '../derive/backdrops.ts';
 import { seasonBadge } from '../derive/bundle.ts';
 import { mk } from '../derive/test-helpers.ts';
+import { listen } from '../test-listen.ts';
 
 /** KST 2026-12-18 12:00 (확정값 = 12-17) */
 const NOW = Date.parse('2026-12-18T03:00:00Z');
@@ -55,9 +56,7 @@ beforeEach(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-settings-'));
   store = new MapleRoomStore(new NexonMapleClient('k', fakeNexon, 0), path.join(dir, 'state.json'), () => clock, { createsPerDay: 1000 });
   server = http.createServer(createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), { trustProxy: true, accessLog: null, now: () => clock }));
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address() as { port: number };
-  base = `http://127.0.0.1:${a.port}`;
+  base = await listen(server);
 });
 
 afterEach(async () => {

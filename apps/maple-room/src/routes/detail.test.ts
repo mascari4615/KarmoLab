@@ -17,6 +17,7 @@ import { MapleRoomStore, publicId } from '../store.ts';
 import { NexonMapleClient, type Fetcher, type Point } from '../collect/nexon.ts';
 import { DETAIL_TTL_MS, DETAIL_DAILY_CALLS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, NEXON_TABS, normalizeCash, normalizeEquip, normalizeHexaTab, normalizePet, normalizePop, normalizeSkill, normalizeStat, normalizeSymbolTab, normalizeUnion, normalizeVmatrix } from '../collect/detail.ts';
 import { levelEta } from './detail.ts';
+import { listen as listenLocal } from '../test-listen.ts';
 
 const NOW = Date.parse('2026-12-18T03:00:00+09:00');
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -42,21 +43,8 @@ const fakeNexon: Fetcher = async (url) => {
 };
 
 async function listen(handler: http.RequestListener): Promise<{ server: Server; base: string }> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const server = http.createServer(handler);
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address !== 'object') throw new Error('Missing test server port');
-    const base = `http://127.0.0.1:${address.port}`;
-    try {
-      await fetch(`${base}/__probe__`);
-      return { server, base };
-    } catch (error) {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-      if ((error as { cause?: { message?: string } }).cause?.message !== 'bad port') throw error;
-    }
-  }
-  throw new Error('no usable port');
+  const server = http.createServer(handler);
+  return { server, base: await listenLocal(server) };
 }
 
 let server: Server;
