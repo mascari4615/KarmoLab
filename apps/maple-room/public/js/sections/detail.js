@@ -9,6 +9,7 @@ import { drawLines } from '../chart.js';
 import { md, lv as lvText, num, clock } from '../format.js';
 import { summaryHtml, drawRadar } from '../detail.js';
 import { showcaseChips } from '../prefs.js';
+import { faceAvatar } from '../face.js';
 
 const TABS = [['summary', '요약'], ['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
 const DEFAULT_TAB = 'summary';
@@ -26,6 +27,10 @@ const detailUrl = (id, tab) => (isDemo() ? demoUrl(`api/demo/members/${encodeURI
 // 보기 링크 (편집 키 없이). 모의 방 변형은 #demo-day1 처럼
 const viewCode = () => (isDemo() ? roomHash().slice(1).split('/')[0] : code());
 const shareLink = (id, tab) => location.href.split('#')[0] + '#' + viewCode() + '/m/' + id + '/' + tab;
+
+// 아이콘: Lucide link, x (ISC). 방 머리 링크 복사와 같은 모양
+const LINK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
 const GRADE = { '레어': 'r', '에픽': 'e', '유니크': 'u', '레전드리': 'l' };
 const grade = (g) => (g ? `<span class="dt-grade dt-${GRADE[g] || 'n'}">${esc(g)}</span>` : '');
@@ -149,7 +154,9 @@ function sheet(m, tab) {
   const p = m.series[m.series.length - 1];
   const k = roomId() + '|' + m.id + '|' + tab;
   const entry = got.get(k);
-  $('dtHead').innerHTML = `<i class="dt-bar" style="--c:${colorOf(m)}"></i><div class="dt-who"><b>${esc(m.name)}</b>${showcaseChips(m.id, true)}<small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small>${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
+  // 머리 (개편 5): 얼굴 + 그 사람 색 빛 (첫 화면 머리 카드와 같은 말투). 색 막대 대신
+  $('dtPanel').style.setProperty('--hc', colorOf(m));
+  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}</b>${showcaseChips(m.id, true)}<small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
   const tabs = $('dtTabs'); tabs.innerHTML = '';
   for (const [t, l] of TABS) {
     const b = document.createElement('button'); b.textContent = l; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === tab));
@@ -178,9 +185,9 @@ function sheet(m, tab) {
 
 export default {
   html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 요약, 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
-  <div id="detail" class="dt-sheet hide"><div class="dt-panel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
-    <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy">링크 복사</button><button id="dtClose" aria-label="닫기">닫기</button></div></div>
-    <div class="seg dt-tabs" id="dtTabs" role="tablist"></div>
+  <div id="detail" class="dt-sheet hide"><div class="dt-panel" id="dtPanel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
+    <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy" class="icon" aria-label="이 탭 링크 복사" title="이 탭 링크 복사 (보기 링크)">${LINK_ICON}</button><button id="dtClose" class="icon" aria-label="닫기" title="닫기 (Esc)">${CLOSE_ICON}</button></div></div>
+    <div class="dt-tabs" id="dtTabs" role="tablist"></div>
     <div class="sub" id="dtMsg"></div>
     <div id="dtBody" class="dt-body"></div>
     <div class="sub dt-foot" id="dtFoot"></div>
