@@ -54,6 +54,8 @@
 /* 공용: 멤버 고르기 칩 줄, 한 줄 요약, 작은 제목, 막대 */
 .sp-chips{display:flex;gap:var(--sp-2);overflow-x:auto;padding-bottom:var(--sp-1);-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .sp-chips::-webkit-scrollbar{display:none}
+/* 옆으로 미는 줄에서 칩이 줄어 44px 아래로 내려가지 않게 (개편 6 검사) */
+.sp-chips .chip{flex:none}
 .sp-lead{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--fg-2)}
 .sp-lead b{color:var(--fg)}
 .sp-sub{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-sm);color:var(--fg-2)}
