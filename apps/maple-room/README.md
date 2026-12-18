@@ -166,11 +166,14 @@ npm run typecheck
 
 ## 모의 데이터
 
-- `/#demo` 로 연다. 서버 `GET /api/demo` 가 `fixtures/demo-room.json` 을 그대로 준다
-- 6명 60일치 고정 예시: 꾸준형, 주말 몰아치기, 중간 잠수, 후반 역전, 레벨 차이 큰 신규, 기록 하루뿐
+- `/#demo` 로 연다. 원본은 한 벌: `fixtures/demo-room.json` (6명 x 60일). 모든 모의 API (방, derived, records, votes, recap, social, clubs, 상세) 가 `routes/demo.ts demoSource` 하나로 읽음
+- 변형 `#demo-day1` (마지막 1일), `#demo-day2` (마지막 2일), `#demo-empty` (멤버 없음). 화면은 모든 모의 요청에 `?v=` 를 붙이고 (`core.js demoUrl`), 서버는 그 창 밖의 장비 스냅샷, 투표 주, 응원, 예측, 목표, 내기를 뺌. 창 첫날에 장비 스냅샷이 없으면 그 전 마지막 것을 첫날 것으로 (실제 방도 첫 갱신 때 장비를 받으니). 시즌 시작일 = 창 첫날
+- 6명 고정 예시: 꾸준형 (꾸준토끼, 터줏대감), 주말 몰아치기였다가 12/14 부터 잠수 (주말전사, 잠수 현상금), 중간 잠수 뒤 몰아치기 (잠수함), 후반 역전 (늦깎이), 레벨 차이 큰 신규 (뉴비샛별), 오늘 만든 캐릭터 (오늘시작, 기록 하루뿐)
+- 상세 (`routes/demo-detail.ts`): `fixtures/demo-detail.json` 하나를 직업 칸 (`_classes`: 주스탯, 부스탯, 마법사, 오리진과 마스터리 코어, 5차 코어, 링크, 성별) 과 레벨, 전투력으로 고쳐 넥슨 응답 모양으로 만든 뒤 실제 정리 함수로. 문턱: 하이퍼 140, 아케인과 V 매트릭스 200, 헥사와 어센틱 260. 심볼 레벨은 캐릭터 레벨에서, 성장치는 필요치 아래. 아케인포스 = 심볼 합, 스타포스 = 장비 별 합. 장비 탭은 방 장비 비교와 같은 스냅샷
+- 심볼, 헥사 일일 스냅샷도 같은 식으로 그날 레벨에서 만듦 (따로 된 파일 없음). 그래서 육각형, 시즌 첫날 카드, 상세가 같은 값. 시험 `src/routes/demo.test.ts`
 - 넥슨 호출 없음, 저장 파일에 안 씀, 닉네임 추가와 갱신 막힘. 화면 위에 「모의 데이터」 띠
 - 시험이 이 파일의 패턴을 확인한다 (`src/app.test.ts` 모의 방 절)
-- 계정: `fixtures/demo-account.json` (`days` = 멤버별 날짜별 계정 필드를 그날 점에 덧붙임, `weekly` = 주간 기록). 사건: 늦깎이 월드 리프와 해방 2 -> 3, 뉴비샛별 길드 가입과 6차 전직과 월드 순위 진입, 주말전사 길드 이동과 어빌 레전드리, 잠수함 월드 순위 312계단 상승, 꾸준토끼 인기도 +12 와 더 시드 최고층, 잠수함 7일 접속만. 붙이는 곳은 `collect/weekly.ts attachDemoAccount` 한 줄
+- 계정: `fixtures/demo-account.json` (`days` = 멤버별 날짜별 계정 필드를 그날 점에 덧붙임, `weekly` = 주간 기록). 사건: 늦깎이 월드 리프와 해방 2 -> 3, 뉴비샛별 길드 가입과 6차 전직과 월드 순위 진입, 주말전사 길드 이동과 어빌 레전드리, 잠수함 월드 순위 312계단 상승, 꾸준토끼 인기도 +12 와 더 시드 최고층, 잠수함 7일 접속만. 붙이는 곳은 `routes/demo.ts demoSource` 안 `collect/weekly.ts attachDemoAccount` 한 줄
 - 장비: `fixtures/demo-equipment.json` (멤버 id 별 날짜 스냅샷) 을 수집과 같은 쌓기 함수로 기록으로 만들어 붙임. 파괴 추정, 22성, 레전드리, 추옵, 재설정 하락, 상위 교체, 에디 등급 사건 포함. 다시 만들기 `node fixtures/equipment/make-demo.ts` (실제 응답 셋 `fixtures/equipment/{a,b,c}.json`, 닉네임 지움)
 
 ## 구조
@@ -192,10 +195,10 @@ npm run typecheck
   - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 공동 목표, 도달 예상
   - `hexagon.ts` 육각형 6축, `score.ts` 우리만의 점수와 단풍 6등급, `news.ts` 소식 피드, `symbols.ts` 심볼과 헥사 스냅샷 정규화
   - `vote.ts` 투표 창, 주간 MVP, 판정과 예언자판. `recap.ts` 이번 주, 지난 주, 시즌 결산
-  - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 `SEASON_START` 2026-12-17, 모의 방은 2026-10-01
+  - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 `SEASON_START` 2026-12-17, 모의 방은 기록 첫날 (변형은 창 첫날)
   - `test-helpers.ts` 시험 전용 (모의 방, `fixtures/nexon/` 넥슨 원본 응답)
 - 장비 (WP6): `collect/equipment.ts` 가 방 갱신 때 멤버마다 item-equipment 를 하루 1회 (어제 확정값, 새벽 2시 뒤, 남은 호출 150 이상일 때) 불러 `Member.equipment` 에 쌓음. `derive/items.ts` 판정 (직업 주스탯 표 48직업, 좋은 잠재 문턱 레전드리 27, 유니크 18, 에픽 12), `derive/equipment-news.ts` 저장 형식 (최근 이틀 정규화 스냅샷, 옛날은 바뀐 날 슬롯 요약, 소식 30일, 비교 카드). 방 응답에는 소식과 카드만 실음. 예외로 소식은 감지한 날 문장으로 저장 (요약만 남은 날은 다시 감지 못 함)
-- 심볼, 헥사 (WP8a): `collect/snapshot.ts` 가 장비 뒤에 멤버마다 symbol-equipment, hexamatrix 를 하루 1회 (2회 호출, 어제 확정값, 새벽 2시 뒤, 남은 호출 250 이상이고 방 몫 2회 이상일 때) 불러 `Member.snapshots` 에 정규화본으로 쌓음 (최근 35일 + 처음 받은 하나). 방 응답에는 안 실음. `/derived`, `/records` 가 계산 전에 그날 점에 `symbols`, `hexa` 로 붙여 육각형 심볼, 헥사 축, 시즌 첫날 카드, 심볼 소식, 칭호가 읽음. 모의 방은 `fixtures/demo-snapshot.json`
+- 심볼, 헥사 (WP8a): `collect/snapshot.ts` 가 장비 뒤에 멤버마다 symbol-equipment, hexamatrix 를 하루 1회 (2회 호출, 어제 확정값, 새벽 2시 뒤, 남은 호출 250 이상이고 방 몫 2회 이상일 때) 불러 `Member.snapshots` 에 정규화본으로 쌓음 (최근 35일 + 처음 받은 하나). 방 응답에는 안 실음. `/derived`, `/records` 가 계산 전에 그날 점에 `symbols`, `hexa` 로 붙여 육각형 심볼, 헥사 축, 시즌 첫날 카드, 심볼 소식, 칭호가 읽음. 모의 방은 `routes/demo.ts` 가 상세와 같은 식으로 만듦
 - basic 계정 필드 (WP8a): 하루 점에 `acc` (최근 7일 접속), `lib` (해방 단계), `clv` (전직 차수), `guild`, `world` 를 남김. 추가 호출 0, 옛 저장본은 없음
 - 계정 소식 (WP8a): `derive/account-news.ts` 가 그 필드로 해방 단계 증가 (감소는 무시), 길드 가입, 탈퇴 (빈 문자열), 이동, 월드 리프, 6차 전직 (5 -> 6), 생성 100일과 n주년 (방 첫 기록 뒤만) 을 만들고, 주간 계정 사건 (`derive/ranking.ts weeklyNews`: 월드 순위 100계단 상승과 진입, 어빌 레전드리, 업적 등급, 인기도 +10, 더 시드 최고층. 월드 리프한 주는 순위 비교 안 함) 과 함께 `bundle.ts` 가 `newsFeed` 의 `extra` 로 소식 피드에 섞음. 필드가 없는 점은 건너뛰고 앞의 값과 비교
 - 주간 계정 수집 (WP8c): `collect/weekly.ts` 가 매일 수집이 모든 방을 끝낸 뒤 (`daily-run.ts` 의 한 줄) 멤버마다 주 1회 ranking/overall (월드), ranking/union, ranking/achievement, ranking/theseed, character/popularity, character/ability 6회. 우선순위 맨 뒤: 전역 남은 호출이 `WEEKLY_RESERVE_CALLS` 350 + 6 아래면 그날 멈춤, 방 몫은 안 씀. 주 = 목요일 시작, 멤버마다 주 안 요일 (금~수, 목요일은 어제 값이 지난 주라 안 씀) 을 id 해시로 고정 (몰림 방지), 그 요일이 지나도 못 받았으면 그 주 안에 다음 날 다시. 같은 주 두 번 안 부름, 일시 오류는 그 주 2번까지. 키 없는 서버는 안 돎. 문턱은 멤버 시작 전에만 보므로 429 재시도가 겹치면 조금 아래로 내려갈 수 있음. 순위 API date 는 그제, 캐릭터 API 는 어제. 순위 밖 = null. `Member.weekly` 에 최근 8주 (방 응답에는 안 실음). 서버 로그 `[maple-room] 주간 계정 <날짜>: 멤버 N명, 넥슨 호출 M회`
@@ -228,11 +231,14 @@ npm run typecheck
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용
-- 사람 얼굴: `rank.js` 의 `avatar(m)` (`m.image` 가 `/img/char/<해시>` 나 data: 면 그림을 4배로 키워 얼굴 쪽만, 아니면 직업 첫 글자 원). 색은 `colorOf(m)` 을 `--c` 로
+- 사람 얼굴: `face.js faceAvatar(m, face)` 하나 (`m.image` 가 `/img/char/<해시>` 면 그림을 4배로 키워 얼굴 쪽만, 아니면 직업 첫 글자 원. 그림 대리가 실패해 깨지면 직업 첫 글자로 바꿈). 표정의 오늘 1등 = 서버 메달판 오늘 1등. 색은 `colorOf(m)` 을 `--c` 로
+- 오늘 1등은 한 기준: 총 경험치 증가 (`/derived` medals.today 1등 = 오늘의 MVP 칭호 = 표정 1등). 화면에서 레벨% 로 따로 고르지 않음
+- 기록 첫날 규칙: 시즌 캐릭터의 가상 출발점 (Lv.1 0%) 에서 첫 실제 점까지의 증가는 세지 않음 (그날 증가 null, 이어 붙이는 보간도 없음). 그래서 첫날은 MVP, 메달, 이어달리기, 터줏대감, 잔디 연속이 없고 「내일부터」. 기간 창 (소식, 터줏대감) 은 기록 시작일 앞으로 넘어가지 않음
+- 터줏대감 동률: 창 안 성장일, 시즌 전체 성장일, 창 안 증가 합 순. 성장일은 그 멤버 평소 증가의 바닥 (`steadyFloor`) 을 넘은 날만, 빈 날 채움은 제외. 둘 다 같으면 공동
 - 빈 상태: `<div class="empty">` 에 이유와 언제 채워지는지 한 줄. 빈 축, 0, `-` 만 있는 칸을 두지 않음. 기록 하루뿐이면 「내일부터」
 - 오늘의 한 줄: 방 머리 `#headline` (리그 배지 자리). 묶음이 오면 `headline.js` 가 맡아 시즌 며칠째 방패 (`.hl-badge`, 시즌 끝 날짜가 정해지면 남은 날로) 와 오늘의 한 줄을 넣고, 오기 전에는 `rank.js` 기본 문장 (추월 > 최근 하루 1등 > 첫날 최고 레벨). 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'`
 - 순위 줄: 순서와 큰 숫자는 총 경험치 (`/derived` exp, formatExp), 아래 오늘 증가, 오른쪽 우리만의 점수 등급 칩 (`.grade.g0`..`g5`), 이름 아래 오늘 칭호 칩 (`.tchip`, 둘까지 + 나머지 수). 줄을 누르면 캐릭터 상세. 성장 비교 표도 기간 총 경험치 순
-- 모의 방 변형: `#demo-day1` (멤버마다 점 하나, 실제 방 첫날), `#demo-empty` (멤버 없음). 서버 `routes/demo.ts demoVariant`
+- 모의 방 변형: `#demo-day1` (실제 방 첫날), `#demo-day2` (둘째 날), `#demo-empty` (멤버 없음, 순위 자리에 「닉네임 추가」). 서버 `routes/demo.ts demoSource`
 - 그래프: `chart.js drawLines` 는 범례 없이 선 끝에 이름 (넓으면 마지막 값까지). 날짜가 하루뿐이면 출발선과 `startNote`
 - 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
 - 글꼴: Pretendard Variable (공식 릴리스 v1.3.9, OFL, `public/fonts/Pretendard-LICENSE.txt`) 을 서버가 `font/woff2` 1년 캐시로 서빙. `tokens.css` 의 `@font-face` 가 기기 글꼴 먼저, 없으면 이 파일. 변수 글꼴은 한국어 부분 집합이 릴리스에 없어 전체본 (2MB, 한 번 받으면 캐시)

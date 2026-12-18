@@ -78,7 +78,7 @@ export default {
     headline(rows);
     // 표정: 오늘 1등 = 서버 메달판 오늘 1등 (총 경험치 증가 기준, 칭호 MVP 와 같음). 묶음 전이나 첫날은 1등 없음
     const faces = roomFaces(rows, ok ? (d.medals?.today?.[0]?.memberId ?? null) : null);
-    $('rankBadge').textContent = ok ? (d.firstDay ? '총 경험치, 첫날' : `총 경험치, ${+d.today.slice(5, 7)}/${+d.today.slice(8, 10)} 기준`) : '레벨 순 (계산 중)';
+    $('rankBadge').textContent = !rows.length ? '총 경험치' : ok ? (d.firstDay ? '총 경험치, 첫날' : `총 경험치, ${+d.today.slice(5, 7)}/${+d.today.slice(8, 10)} 기준`) : '레벨 순 (계산 중)';
     const list = $('rank');
     list.style.setProperty('--rows', String(Math.ceil(rows.length / 2)));
     list.innerHTML = rows.length

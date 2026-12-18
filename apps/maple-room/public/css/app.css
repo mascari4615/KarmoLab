@@ -140,7 +140,8 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .grade.g0{--gc:var(--up)}.grade.g1{--gc:#7ed957}.grade.g2{--gc:var(--acc)}.grade.g3{--gc:var(--gold)}.grade.g4{--gc:var(--sky)}
 .grade.g5{--gc:var(--fg);background:linear-gradient(90deg,rgba(255,107,125,.22),rgba(255,204,77,.22),rgba(78,214,154,.22),rgba(92,184,255,.22),rgba(166,75,209,.22))}
 .rank-note{margin-top:var(--sp-2)}
-.rank-empty{margin:0 var(--sp-4)}
+.rank-empty{margin:0 var(--sp-4);flex-direction:column;align-items:flex-start}
+.rank-empty .row{margin:0}
 .gain{font-weight:800;color:var(--up)}
 /* 신원 경고 (닉네임 확인 필요 등) */
 .warn-line{font-size:var(--fs-xs);color:var(--down);font-weight:600}
