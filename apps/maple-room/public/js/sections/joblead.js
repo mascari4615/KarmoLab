@@ -1,6 +1,6 @@
 // 직업 선두와의 거리 (2차 B6). 같은 월드, 같은 직업 1위를 기준선으로 레벨 차이와 총 경험치 비율
 // 1위 값은 주간 계정 수집이 주 1회 (같은 직업은 모든 방이 한 번만) 받은 것 (collect/weekly.ts), 서버 derive/weekly-extra.ts 의 /account extra.jobLead
-// 자리: shell.js LAYOUT 에 이 구역 줄이 없어 data-tab 「단계 칭호」 의 자리 (경쟁 > 업적, 서버 순위 옆) 를 빌림
+// 자리: shell.js LAYOUT 의 jobLeadBox 줄 (경쟁 > 직업, 직업 순위 옆). data-tab 은 LAYOUT 줄이 없을 때의 옛 자리
 import { $, esc } from '../core.js';
 import { account, waitHtml, personChip, num, shortDate } from '../account.js';
 
