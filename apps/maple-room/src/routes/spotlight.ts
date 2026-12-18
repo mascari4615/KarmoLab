@@ -7,7 +7,7 @@
  * - 담는 것: 기간 왕관 격자 C1 (awards), 상대 전적표 C2 (h2h),
  *   사냥 대 스펙 사분면 C3 (quadrant), 내일 예보 C4 (forecast), 요즘 폼 C5 (form), 경험치 점유율과 그날 1등 띠 C6, C32 (share),
  *   레벨 게이지 C7 (gauge), 플레이 스타일 C8 (style), 레벨 스플릿 C9 (splits)
- * - 둘째 묶음: 1등과의 거리 C12 (gap), 방 명장면 C13 (moments)
+ * - 둘째 묶음: 1등과의 거리 C12 (gap), 방 명장면 C13 (moments), 네 글자 유형 C25 (types)
  * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 + 설정이 같으면 메모리 캐시 재사용
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
@@ -30,6 +30,7 @@ import { forecast } from '../derive/forecast.ts';
 import { levelSplits } from '../derive/level-splits.ts';
 import { leaderGap } from '../derive/leader-gap.ts';
 import { moments } from '../derive/moments.ts';
+import { growthType } from '../derive/growth-type.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -55,6 +56,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     // 3차 둘째 묶음 (C10~C30)
     gap: leaderGap(comp, from, today),
     moments: moments(droom, comp, from, today),
+    types: growthType(droom, from, today),
   });
 }
 

@@ -48,7 +48,7 @@ const get = async (p: string) => {
 describe('spotlight 둘째 묶음', () => {
   it('모의 방: 키가 다 있고 NaN 없음', async () => {
     const { body, text } = await get('/api/demo/spotlight');
-    assert.ok(body.gap.ready && body.moments.ready);
+    assert.ok(body.gap.ready && body.moments.ready && body.types.ready);
     assert.ok(!text.includes('NaN'));
   });
 
@@ -56,6 +56,7 @@ describe('spotlight 둘째 묶음', () => {
     const { body } = await get('/api/demo/spotlight?v=day1');
     assert.equal(body.gap.ready, false);
     assert.equal(body.moments.ready, false);
+    assert.equal(body.types.ready, false);
   });
 
   it('숨긴 멤버는 어디에도 없고, 구경만 멤버는 겨루는 판 (거리, 명장면의 붙은 날) 에서만 빠짐', async () => {
@@ -63,11 +64,13 @@ describe('spotlight 둘째 묶음', () => {
     assert.ok(!text.includes(HIDDEN));
     assert.ok(!body.gap.rows.some((r: any) => r.id === WATCH));
     assert.ok(!(body.moments.cards.find((c: any) => c.key === 'close')?.ids ?? []).includes(WATCH));
+    assert.ok(body.types.members.some((m: any) => m.id === WATCH));
   });
 
   it('보는 사람 기간을 따름', async () => {
     const { body } = await get(`/api/rooms/${CODE}/spotlight?from=2026-12-10&to=2026-12-16`);
     assert.deepEqual([body.gap.from, body.gap.to], ['2026-12-10', '2026-12-16']);
     assert.ok(body.moments.cards.every((c: any) => c.d >= '2026-12-10' && c.d <= '2026-12-16'));
+    assert.equal(body.types.to, '2026-12-16');
   });
 });
