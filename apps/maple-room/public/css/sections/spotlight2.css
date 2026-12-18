@@ -125,3 +125,9 @@
 
 /* 컨디션 (C19) 점선 범례 */
 .sp-legend i.sx-dash{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px);height:3px;width:16px;border-radius:0}
+
+/* 레벨 정렬 (C15) */
+.sx-lr-lv{flex:none;width:58px;font-size:var(--fs-sm)}
+.sx-lr-runs{display:flex;flex-wrap:wrap;gap:2px var(--sp-3);min-width:0;font-size:var(--fs-xs)}
+.sx-lr-runs .sp-who{font-weight:600}
+.sx-lr-best{text-decoration:underline;text-underline-offset:3px;font-weight:800 !important}

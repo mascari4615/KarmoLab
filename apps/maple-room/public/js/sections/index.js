@@ -74,6 +74,7 @@ export const SECTIONS = [
   'gap',
   'condition',
   'powerindex',
+  'lvrace',
   'moments',
   'meter',
   'festival',
