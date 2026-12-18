@@ -48,11 +48,13 @@ export interface Point {
   clv?: number;
   /** 그날 길드 이름. 빈 문자열 = 길드 없음 */
   guild?: string;
+  /** 그날 월드 이름 (월드 리프 소식, 주간 월드 순위) */
+  world?: string;
 }
 
 /** basic 응답에서 하루 점에 남기는 계정 필드 (추가 호출 0). 없는 필드는 안 넣음 */
-export function basicExtras(basic: Record<string, unknown>): Pick<Point, 'acc' | 'lib' | 'clv' | 'guild'> {
-  const out: Pick<Point, 'acc' | 'lib' | 'clv' | 'guild'> = {};
+export function basicExtras(basic: Record<string, unknown>): Pick<Point, 'acc' | 'lib' | 'clv' | 'guild' | 'world'> {
+  const out: Pick<Point, 'acc' | 'lib' | 'clv' | 'guild' | 'world'> = {};
   const flag = (v: unknown): boolean | null => (v === true || v === 'true' ? true : v === false || v === 'false' ? false : null);
   const acc = flag(basic.access_flag);
   if (acc != null) out.acc = acc;
@@ -65,6 +67,7 @@ export function basicExtras(basic: Record<string, unknown>): Pick<Point, 'acc' |
   const clv = finiteOrNull(basic.character_class_level);
   if (clv != null) out.clv = clv;
   if (typeof basic.character_guild_name === 'string' || basic.character_guild_name === null) out.guild = basic.character_guild_name ?? '';
+  if (typeof basic.world_name === 'string' && basic.world_name) out.world = basic.world_name;
   return out;
 }
 
