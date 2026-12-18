@@ -1,0 +1,142 @@
+/**
+ * 멤버 상세 요약 시험: 요약 지표 경계 (첫날, 기록 2일, 휴식일, 구멍), 공식 랭킹, 이력, 요일, 유사 레벨 레이더
+ */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { addDays, weekday } from './common.ts';
+import { memberSummary, type SummaryMember } from './member-summary.ts';
+import type { WeeklyEntry } from './ranking.ts';
+
+const S = '2026-12-01';
+type P = SummaryMember['series'][number];
+/** 날짜마다 누적 % 를 주어 점을 만듦 (null 은 구멍). 100 을 넘으면 레벨이 오름 */
+function series(start: string, rates: Array<number | null>, lv0 = 250, extra: (i: number) => Partial<P> = () => ({})): P[] {
+  const out: P[] = [];
+  rates.forEach((r, i) => {
+    if (r == null) return;
+    out.push({ d: addDays(start, i), lv: lv0 + Math.floor(r / 100), rate: r % 100, power: 1000 + i, union: null, ...extra(i) });
+  });
+  return out;
+}
+const member = (id: string, s: P[], more: Partial<SummaryMember> = {}): SummaryMember => ({ id, name: id, cls: '비숍', created: '2020-01-01', series: s, ...more });
+const stat = (r: ReturnType<typeof memberSummary>, key: string) => r!.stats.find((x) => x.key === key)!;
+
+describe('요약 지표 8칸', () => {
+  it('첫날: 순위만, 나머지는 채워지는 때를 적고 한 줄 안내', () => {
+    const r = memberSummary([member('a', series(S, [10])), member('b', series(S, [50], 260))], 'a', { seasonStart: S });
+    assert.equal(r!.stats.length, 8);
+    assert.equal(stat(r, 'rank').value, '2위');
+    for (const k of ['avg', 'max', 'rest', 'streak', 'levelup', 'eta', 'season']) {
+      assert.equal(stat(r, k).value, null, k);
+      assert.ok(stat(r, k).note, k);
+    }
+    assert.match(r!.fill!, /기록 1일째/);
+    assert.equal(r!.radar.hidden, true);
+  });
+
+  it('기록 2일: 평균, 최대, 연속, 예상, 시즌 누적은 채우고 휴식일은 아직 (어제는 전날 비교가 없음)', () => {
+    const r = memberSummary([member('a', series(S, [10, 40]))], 'a', { seasonStart: S });
+    assert.ok(stat(r, 'avg').value);
+    assert.equal(stat(r, 'max').sub, addDays(S, 1));
+    assert.equal(stat(r, 'rest').value, null);
+    assert.equal(stat(r, 'streak').value, '1일');
+    assert.ok(stat(r, 'eta').value);
+    assert.match(stat(r, 'season').value!, /^\+/);
+    // 휴식일, 마지막 레벨업 (기록 안에 레벨업 없음) 두 칸
+    assert.match(stat(r, 'levelup').note!, /레벨업 없음/);
+    assert.match(r!.fill!, /기록 2일째라 2칸/);
+  });
+
+  it('휴식일: 증가 0 인 날만, 오늘 0 은 안 끝나 빼고, 구멍 날은 모르는 날이라 뺌', () => {
+    // 0:10 1:20 2:20(쉼) 3:20(쉼) 4:구멍 5:40 6:40(오늘, 아직)
+    const r = memberSummary([member('a', series(S, [10, 20, 20, 20, null, 40, 40]))], 'a', { seasonStart: S });
+    assert.equal(stat(r, 'rest').value, '2일');
+    // 판정 = 1, 2, 3, 5 (오늘 6 제외, 구멍 4 제외)
+    assert.match(stat(r, 'rest').sub!, /판정 4일/);
+    // 최대 하루는 구멍 뒤 몰린 날 (5) 을 빼고 1일 날
+    assert.equal(stat(r, 'max').sub, addDays(S, 1));
+    // 오늘 아직 안 올라 어제까지로 연속. 어제 (5) 는 구멍 뒤라도 실제로 오름
+    assert.equal(stat(r, 'streak').value, '1일');
+    assert.match(stat(r, 'streak').sub!, /최장 1일/);
+  });
+
+  it('연속 성장 최장, 마지막 레벨업 (구멍 사이면 약), 순위 변화', () => {
+    const a = member('a', series(S, [10, 30, 60, 90, 120, 150, 180, 210, 240]));
+    const b = member('b', series(S, [80, 80, 80, 80, 80, 80, 80, 80, 80]));
+    const r = memberSummary([a, b], 'a', { seasonStart: S });
+    assert.equal(stat(r, 'streak').value, '8일');
+    assert.equal(stat(r, 'levelup').value, addDays(S, 7));
+    assert.equal(stat(r, 'levelup').sub, 'Lv.252');
+    // 7일 전 (S+1) 2위에서 지금 1위
+    assert.equal(stat(r, 'rank').value, '1위');
+    assert.equal(stat(r, 'rank').tone, 'up');
+    const gap = memberSummary([member('a', series(S, [10, null, 130]))], 'a', { seasonStart: S });
+    assert.match(stat(gap, 'levelup').sub!, /약/);
+  });
+
+  it('안 오른 멤버: 최대 하루는 「성장한 날 없음」, 다음 레벨 예상은 못 냄', () => {
+    const r = memberSummary([member('a', series(S, [10, 10, 10]))], 'a', { seasonStart: S });
+    assert.equal(stat(r, 'max').value, null);
+    assert.match(stat(r, 'max').note!, /성장한 날 없음/);
+    assert.equal(stat(r, 'eta').value, null);
+    assert.equal(stat(r, 'rest').value, '1일');
+  });
+
+  it('시즌 캐릭터 첫 점은 가상 출발점 (Lv1) 에서 세지 않음', () => {
+    const r = memberSummary([member('a', series(S, [10, 20], 260), { created: S })], 'a', { seasonStart: S });
+    assert.match(stat(r, 'season').sub!, /Lv\.260 → Lv\.260/);
+  });
+});
+
+describe('공식 랭킹, 이력, 요일, 레이더', () => {
+  const wk = (w: string, worldRank: number | null, world = '스카니아'): WeeklyEntry => ({ w, d: addDays(w, 1), world, worldRank, unionRank: 500, unionLevel: 8000, unionPower: null, trophyRank: null, trophyGrade: '골드', trophyScore: 100, seedRank: 10, seedFloor: 40, seedTime: null, popularity: 1, ability: null });
+
+  it('주간 기록이 없으면 pending, 있으면 4종과 앞 주 대비 (월드 리프한 주는 월드 순위 비교 안 함)', () => {
+    const s = series(S, [10, 20]);
+    assert.equal(memberSummary([member('a', s)], 'a', { seasonStart: S })!.ranks.pending, true);
+    const r = memberSummary([member('a', s, { weekly: { list: [wk('2026-11-26', 120), wk('2026-12-03', 100)] } })], 'a', { seasonStart: S })!.ranks;
+    assert.equal(r.pending, false);
+    assert.deepEqual(r.rows.map((x) => x.key), ['worldRank', 'unionRank', 'trophyRank', 'seedRank']);
+    assert.equal(r.rows[0].delta, 20);
+    assert.equal(r.rows[2].rank, null);
+    const leap = memberSummary([member('a', s, { weekly: { list: [wk('2026-11-26', 120, '루나'), wk('2026-12-03', 100)] } })], 'a', { seasonStart: S })!.ranks;
+    assert.equal(leap.rows[0].delta, null);
+  });
+
+  it('이력: 바뀐 날만, 필드 없는 점은 건너뜀, 닉네임은 보류', () => {
+    const guild = ['', '', '모의길드', '모의길드', '새길드'];
+    const s = series(S, [10, 20, 30, 40, 50], 250, (i) => ({ guild: i === 3 ? undefined : guild[i], union: 8000 + (i > 2 ? 1 : 0), world: '스카니아' }));
+    const c = memberSummary([member('a', s)], 'a', { seasonStart: S })!.changes;
+    const g = c.groups.find((x) => x.kind === 'guild')!;
+    assert.equal(g.current, '새길드');
+    assert.deepEqual(g.rows.map((x) => [x.d, x.from, x.to]), [[addDays(S, 4), '모의길드', '새길드'], [addDays(S, 2), '(없음)', '모의길드']]);
+    assert.equal(c.groups.find((x) => x.kind === 'world')!.rows.length, 0);
+    assert.equal(c.groups.find((x) => x.kind === 'union')!.rows.length, 1);
+    assert.equal(c.held[0].field, '닉네임');
+    const old = memberSummary([member('a', series(S, [10]))], 'a', { seasonStart: S })!.changes;
+    assert.equal(old.groups[0].current, null);
+  });
+
+  it('요일 패턴은 그 멤버 하나, 전날도 실제 점인 날만, 7일 미만이면 안내', () => {
+    // 하루 10% 씩, 토요일만 50%
+    const rates: number[] = [];
+    let r = 0;
+    for (let i = 0; i < 15; i++) rates.push((r += weekday(addDays(S, i)) === 6 ? 50 : 10));
+    const w = memberSummary([member('a', series(S, rates, 200)), member('b', series(S, rates.map(() => 5), 200))], 'a', { seasonStart: S })!.weekday;
+    assert.equal(w.best, '토');
+    assert.equal(w.rows[0].label, '월');
+    assert.equal(w.note, null);
+    const short = memberSummary([member('a', series(S, [10, 20, 30]))], 'a', { seasonStart: S })!.weekday;
+    assert.match(short.note!, /7일부터/);
+  });
+
+  it('레이더: 레벨이 가장 가까운 두 명, 혼자면 숨김, 없는 멤버는 null', () => {
+    const ms = [member('a', series(S, [10, 20], 250)), member('b', series(S, [10, 20], 280)), member('c', series(S, [10, 20], 251)), member('d', series(S, [90, 95], 249))];
+    const r = memberSummary(ms, 'a', { seasonStart: S })!.radar;
+    assert.equal(r.hidden, false);
+    assert.deepEqual(r.peers.map((p) => p.id), ['d', 'c']);
+    assert.ok(r.me.values);
+    assert.equal(memberSummary([ms[0]], 'a', { seasonStart: S })!.radar.hidden, true);
+    assert.equal(memberSummary(ms, 'nobody', { seasonStart: S }), null);
+  });
+});

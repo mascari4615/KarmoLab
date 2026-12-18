@@ -1,0 +1,30 @@
+/* 캐릭터 상세 「요약」 탭 (js/detail.js). 접두사 ds-. 값은 tokens.css 변수만 */
+.ds-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2);margin:var(--sp-2) 0}
+.ds-cell{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:var(--sp-2) var(--sp-3);display:flex;flex-direction:column;gap:2px;min-width:0}
+.ds-cell small{color:var(--fg-3);font-size:var(--fs-xs);overflow-wrap:anywhere}
+.ds-cell b{font-size:var(--fs-lg);font-weight:800;overflow-wrap:anywhere;line-height:1.25}
+.ds-cell b small{font-size:var(--fs-xs);font-weight:700}
+.ds-wait b{color:var(--fg-3);font-weight:700}
+.ds-up{color:var(--up)}
+.ds-down{color:var(--down)}
+.ds-fill{margin:var(--sp-1) 0 0}
+.ds-quota{margin-top:var(--sp-5)}
+.ds-radar{display:block;width:100%;max-width:360px;height:auto;margin:var(--sp-2) auto 0;color:var(--fg-2)}
+.ds-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--sp-1);align-items:end;margin:var(--sp-2) 0}
+.ds-wd{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.ds-wd b{font-size:var(--fs-sm)}
+.ds-wd small{color:var(--fg-3);font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ds-bar{display:flex;align-items:flex-end;width:100%;height:calc(var(--sp-6) * 3);background:var(--surface-2);border-radius:var(--radius-sm);overflow:hidden}
+.ds-bar i{display:block;width:100%;background:var(--sky);opacity:.7}
+.ds-wd.on .ds-bar i{background:var(--acc);opacity:1}
+.ds-hist{list-style:none;margin:0;padding:0}
+.ds-hist>li{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);align-items:baseline;padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
+.ds-hist>li:last-child{border-bottom:0}
+.ds-hist small{color:var(--fg-3);font-size:var(--fs-xs)}
+.ds-k{color:var(--fg-2);min-width:calc(var(--sp-6) * 3)}
+.ds-chg{list-style:none;margin:0;padding:0 0 0 var(--sp-3);width:100%;display:flex;flex-direction:column;gap:2px}
+.ds-chg li{display:flex;gap:var(--sp-3);font-size:var(--fs-xs);color:var(--fg-2)}
+.ds-chg li .num{color:var(--fg-3);min-width:calc(var(--sp-6) * 1.5)}
+@media(max-width:600px){
+  .ds-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

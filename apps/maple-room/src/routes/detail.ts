@@ -1,5 +1,6 @@
 /**
- * 캐릭터 상세 탭 API. 탭 = equip, stat, skill, hexa, vmatrix, symbol, union, pet, cash, pop (넥슨), history (저장 기록, 넥슨 안 부름).
+ * 캐릭터 상세 탭 API. 탭 = equip, stat, skill, hexa, vmatrix, symbol, union, pet, cash, pop (넥슨), summary, history (저장 기록, 넥슨 안 부름, 상세 몫 안 씀).
+ * - summary = 요약 지표 8칸, 공식 랭킹 4종, 이력, 요일, 유사 레벨 레이더 (derive/member-summary.ts)
  * - 응답의 icon 칸은 같은 출처 그림 대리 경로 (/img/item/<해시>) 로 바꿔 보냄 (CSP img-src 'self')
  * - GET /api/rooms/:code/members/:id/detail/:tab  보기 링크로도 열람 가능 (방 정책: 보기 = 조회). 숨긴 멤버는 편집 키가 있어야
  * - GET /api/demo/members/:id/detail/:tab          모의 방. fixtures/demo-detail.json 을 직업, 레벨에 맞게 고침 (routes/demo-detail.ts), 넥슨 안 부름. ?v= 변형
@@ -15,8 +16,11 @@ import { send, type Route } from '../http.ts';
 import { proxyIcons } from './img.ts';
 import { demoEquipSnap, demoSource } from './demo.ts';
 import { demoDetailTab } from './demo-detail.ts';
+import { memberSummary } from '../derive/member-summary.ts';
+import { withSnapshots } from '../collect/snapshot.ts';
+import { seasonOf } from '../room-settings.ts';
 
-export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'history'] as const;
+export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'summary', 'history'] as const;
 const DAY_MS = 86400e3;
 /** 예상 레벨업일 페이스 구간 */
 export const ETA_WINDOW_DAYS = 7;
@@ -113,6 +117,13 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
       return true;
     }
     const head = memberHead(member);
+    if (tab === 'summary') {
+      // 보이는 멤버 + 대상 (편집 링크로 연 숨긴 멤버). 스냅샷을 붙여 육각형 심볼, 헥사 축이 읽게. id 는 공개 id
+      const members = withSnapshots(room.members.filter((m) => !m.hidden || m === member)).map((m) => ({ ...m, id: publicId(m) }));
+      const seasonStart = src ? src.seasonStart : seasonOf(room).start;
+      send(res, 200, { member: head, tab, fetchedAt: Date.now(), cached: true, data: memberSummary(members, id, { seasonStart }) });
+      return true;
+    }
     if (tab === 'history') {
       send(res, 200, { member: head, tab, fetchedAt: Date.now(), cached: true, data: historyView(member) });
       return true;

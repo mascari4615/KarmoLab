@@ -196,6 +196,19 @@ describe('캐릭터 상세 탭', () => {
     assert.deepEqual(calls, []);
   });
 
+  it('요약은 저장 기록에서 계산, 넥슨과 상세 몫을 안 씀 (여러 번 열어도)', async () => {
+    for (let i = 0; i < 40; i++) assert.equal((await detail('summary')).status, 200);
+    assert.deepEqual(calls, []);
+    const body = (await (await detail('summary')).json()) as { data: { stats: Array<{ key: string }>; ranks: { pending: boolean } } };
+    assert.equal(body.data.stats.length, 8);
+    assert.equal(body.data.ranks.pending, true);
+    // 상세 몫이 그대로라 넥슨 탭이 열림 (방 몫 27 보다 많이 열었어도)
+    assert.equal((await detail('pop')).status, 200);
+    store.setHidden(code, memberId, true);
+    assert.equal((await detail('summary')).status, 404);
+    assert.equal((await detail('summary', key)).status, 200);
+  });
+
   it('보기 링크로도 열람, 숨긴 멤버는 편집 키가 있어야', async () => {
     assert.equal((await detail('history')).status, 200);
     store.setHidden(code, memberId, true);
@@ -211,7 +224,8 @@ describe('캐릭터 상세 탭', () => {
     assert.equal((await fetch(`${base}/api/rooms/zzzzzzzzzz/members/${memberId}/detail/stat`)).status, 404);
     const { server: s, base: b } = await listen(createHandler(store, publicDir, demoPath));
     assert.equal((await fetch(`${b}/api/rooms/${code}/members/${memberId}/detail/stat`)).status, 503);
-    // 키 없어도 히스토리는 됨
+    // 키 없어도 히스토리와 요약은 됨
+    assert.equal((await fetch(`${b}/api/rooms/${code}/members/${memberId}/detail/summary`)).status, 200);
     assert.equal((await fetch(`${b}/api/rooms/${code}/members/${memberId}/detail/history`)).status, 200);
     await new Promise<void>((r) => s.close(() => r()));
   });
@@ -236,7 +250,7 @@ describe('모의 방 상세', () => {
     const room = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as { members: Array<{ id: string; series: Point[] }> };
     const m = room.members[0];
     const last = m.series[m.series.length - 1];
-    for (const tab of [...NEXON_TABS, 'history']) {
+    for (const tab of [...NEXON_TABS, 'summary', 'history']) {
       const res = await fetch(`${base}/api/demo/members/${m.id}/detail/${tab}`);
       assert.equal(res.status, 200, tab);
       const body = (await res.json()) as { data: Record<string, unknown> };

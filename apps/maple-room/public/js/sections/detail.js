@@ -1,15 +1,18 @@
-// 캐릭터 상세. 멤버를 누르면 탭 창이 뜸 (히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도)
+// 캐릭터 상세. 멤버를 누르면 탭 창이 뜸 (요약, 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도)
 // - 주소 #<방>/m/<멤버id>/<탭> 이 정본. 링크로 바로 열리고 뒤로 가기로 닫힘
 // - 탭은 열 때만 서버에서 받음 (서버가 넥슨 값을 1시간 저장). 히스토리는 넥슨 안 부름
-// - 첫 탭은 히스토리 (넥슨 호출 0). 탭이 많아 탭 줄은 가로 스크롤 (.seg), 고른 탭이 보이게 굴림
+// - 첫 탭은 요약 (넥슨 호출 0, 상세 몫 안 씀. 모양은 js/detail.js). 넥슨 탭은 누를 때만 받음. 탭이 많아 탭 줄은 가로 스크롤 (.seg), 고른 탭이 보이게 굴림
 // - 아이콘은 서버가 바꿔 준 같은 출처 경로 /img/item/<해시> 만 (CSP img-src 'self')
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
 import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
 import { drawLines } from '../chart.js';
 import { md, lv as lvText, num, clock } from '../format.js';
+import { summaryHtml, drawRadar } from '../detail.js';
 
-const TABS = [['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
-const DEFAULT_TAB = 'history';
+const TABS = [['summary', '요약'], ['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
+const DEFAULT_TAB = 'summary';
+// 저장 기록만 쓰는 탭 (넥슨 호출 0)
+const LOCAL_TABS = new Set(['summary', 'history']);
 // 탭 응답 저장 (화면 쪽). 키 = 방|멤버|탭. 서버 1시간 저장과 별개로 같은 화면 안 재요청만 막음
 const got = new Map();
 let graph = 'prog';
@@ -139,7 +142,7 @@ function drawHistory(d, m) {
   drawLines($('dtChart'), { lines: [{ name: m.name, color: colorOf(m), points }], tick: graph === 'prog' ? (v) => String(Math.round(v * 10) / 10) : fmt });
 }
 
-const BODY = { equip: equipHtml, stat: statHtml, skill: skillHtml, hexa: hexaHtml, vmatrix: vmatrixHtml, symbol: symbolHtml, union: unionHtml, pet: petHtml, cash: cashHtml, pop: popHtml, history: historyHtml };
+const BODY = { equip: equipHtml, stat: statHtml, skill: skillHtml, hexa: hexaHtml, vmatrix: vmatrixHtml, symbol: symbolHtml, union: unionHtml, pet: petHtml, cash: cashHtml, pop: popHtml, summary: summaryHtml, history: historyHtml };
 
 function sheet(m, tab) {
   const p = m.series[m.series.length - 1];
@@ -164,15 +167,16 @@ function sheet(m, tab) {
     return;
   }
   if (entry.loading) return;
-  if (entry.err) { body.innerHTML = `<div class="empty">${esc(entry.err === 'detail_quota' ? '오늘 이 방의 상세 조회 몫을 다 썼습니다. 내일 다시 열어 주세요 (히스토리는 볼 수 있습니다).' : ERR[entry.err] || '불러오지 못했습니다.')}</div>`; got.delete(k); $('dtFoot').textContent = ''; return; }
+  if (entry.err) { body.innerHTML = `<div class="empty">${esc(entry.err === 'detail_quota' ? '오늘 이 방의 상세 조회 몫을 다 썼습니다. 내일 다시 열어 주세요 (요약과 히스토리는 볼 수 있습니다).' : ERR[entry.err] || '불러오지 못했습니다.')}</div>`; got.delete(k); $('dtFoot').textContent = ''; return; }
   const data = entry.ok.data;
   body.innerHTML = data ? BODY[tab](data) : empty('넥슨에 이 정보가 없습니다.');
   if (tab === 'history' && data) drawHistory(data, m);
-  $('dtFoot').textContent = state.room.demo ? '모의 데이터' : tab === 'history' ? '방에 쌓인 하루 한 점 기록' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
+  if (tab === 'summary' && data) drawRadar(data);
+  $('dtFoot').textContent = state.room.demo ? '모의 데이터' : LOCAL_TABS.has(tab) ? '방에 쌓인 하루 한 점 기록 (넥슨 조회 없음)' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
 }
 
 export default {
-  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
+  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 요약, 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
   <div id="detail" class="dt-sheet hide"><div class="dt-panel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy">링크 복사</button><button id="dtClose" aria-label="닫기">닫기</button></div></div>
     <div class="seg dt-tabs" id="dtTabs" role="tablist"></div>
