@@ -35,7 +35,7 @@ import { markers } from '../derive/markers.ts';
 import { powerRank, POWER_RANK_RULES, type PowerSample } from '../derive/power-rank.ts';
 import { dayBoundary } from '../derive/day-boundary.ts';
 import { demoSource } from './demo.ts';
-import { demoPrefs } from './member-prefs.ts';
+import { demoPrefs } from './demo.ts';
 import { PeriodCache } from '../period-cache.ts';
 
 /** 전 방 전투력 표본 캐시 (ms) */

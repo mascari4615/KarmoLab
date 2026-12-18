@@ -73,6 +73,20 @@ describe('친구 투표', () => {
     assert.equal((await getVotes(tok(9))).mine, null);
   });
 
+  it('구경만이 되기 전에 받은 이번 주 표는 집계, 투표자 수, 내 표에서 빠지고 다시 고를 수 있음', async () => {
+    assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, tok(1))).status, 200);
+    assert.equal((await vote({ name: '슬라임', pick: 'demo00000001' }, tok(2))).status, 200);
+    room = { ...room, settings: { ...room.settings, prefs: { demo00000003: { spectator: true } } } };
+    const v = await getVotes(tok(1));
+    assert.deepEqual([v.current.voters, v.current.tally, v.current.ballots.map((b: any) => b.pick)], [1, { demo00000001: 1 }, ['demo00000001']]);
+    assert.ok(!v.members.some((m: any) => m.id === 'demo00000003'));
+    assert.equal(v.mine, null);
+    assert.equal((await getVotes(tok(2))).mine.pick, 'demo00000001');
+    // 빠진 표의 주인은 다른 후보로 다시 고름 (새 투표자가 아님)
+    const again = (await (await vote({ name: '민트', pick: 'demo00000004' }, tok(1))).json()) as any;
+    assert.deepEqual([again.current.voters, again.mine.pick], [2, 'demo00000004']);
+  });
+
   it('토큰, 이름, 고를 멤버를 확인한다', async () => {
     assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, null)).status, 400);
     assert.equal((await vote({ name: '민트', pick: 'demo00000003' }, 'not-a-token')).status, 400);

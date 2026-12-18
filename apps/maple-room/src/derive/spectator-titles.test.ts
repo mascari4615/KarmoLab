@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveBundle } from './bundle.ts';
 import { demoSource } from '../routes/demo.ts';
-import { demoPrefs } from '../routes/member-prefs.ts';
+import { demoPrefs } from '../routes/demo.ts';
 import { spectatorIds } from './member-prefs.ts';
 import { todayTitles } from './titles.ts';
 import { todayLine } from './room.ts';

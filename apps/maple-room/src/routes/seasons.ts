@@ -17,7 +17,7 @@ import { isRealDate, seasonOf } from '../room-settings.ts';
 import { checkSeasonEnd, fitSeason, freezeSeason, ghostOf, ghostView, publicSeasons, pushSeason, SEASON_ARCHIVE_RULES, type FrozenSeason } from '../derive/season-archive.ts';
 import { demoSource } from './demo.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
-import { demoPrefs } from './member-prefs.ts';
+import { demoPrefs } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 
 /** 모의 방 지난 시즌 (전체 기록일 때만): 첫 기록일부터 28일 */

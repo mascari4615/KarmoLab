@@ -21,8 +21,7 @@ import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, vote
 import { formatExp } from '../derive/common.ts';
 import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
 import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
-import { demoSource } from './demo.ts';
-import { demoPrefs } from './member-prefs.ts';
+import { demoPrefs, demoSource } from './demo.ts';
 
 /** 지난 주 판정을 몇 주까지 보여 줄지 */
 const RESULT_WEEKS = 6;
@@ -68,7 +67,10 @@ export function resolver(droom: DerivedRoom, nowMs: number, store: { frozen(w: s
 
 function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: string, mineKey: string | null, goalTarget: number | null, resolve: Resolve) {
   const win = voteWindow(clockDay);
-  const cur = ballots[win.week] ?? [];
+  // 이번 주 표는 지금 후보 (droom = 구경만, 숨김 뺀 멤버) 에게 간 것만. 구경만이 되기 전에 받은 표는
+  // 집계, 투표자 수, 표 목록, 내 표에서 모두 빠짐 (내 표가 빠지면 다시 고를 수 있음). 지난 주는 그대로
+  const candidates = new Set(droom.tracks.map((t) => t.id));
+  const cur = (ballots[win.week] ?? []).filter((b) => candidates.has(b.pick));
   const mine = mineKey ? (cur.find((b) => b.voter === mineKey) ?? null) : null;
   // 예언자판은 확정된 주만 (prophetBoard 가 final 만 셈). 확정은 표시하는 6주보다 넓게 보지 않음
   const past = Object.keys(ballots)

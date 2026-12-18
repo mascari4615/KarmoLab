@@ -18,7 +18,7 @@ import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf, recordSpan, seasonBadge } from '../period.ts';
 import { PeriodCache } from '../period-cache.ts';
 
-import { demoPrefs } from './member-prefs.ts';
+import { demoPrefs } from './demo.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */

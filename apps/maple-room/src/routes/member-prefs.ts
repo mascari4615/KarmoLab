@@ -10,8 +10,6 @@
  * 저장 크기 상한 PREFS_MAX_BYTES (prefs + challenges JSON)
  * app.ts 목록에서 roomsRoute 보다 앞
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { isJsonRequest, readJson, send, type Route } from '../http.ts';
@@ -22,7 +20,8 @@ import { seasonOf, settingsKey, type RoomSettings } from '../room-settings.ts';
 import { clipRoom, periodOf } from '../period.ts';
 import { applyPrefs, checkShowcase, isPose, POSE_ACTIONS, POSE_EMOTIONS, POSE_LABEL, SHOWCASE_MAX, showcaseOf, showcaseOptions, spectatorIds, type PrefsMap } from '../derive/member-prefs.ts';
 import { bluffOf, challengeBoard, tiersWithSkips, challengeOpen, CHALLENGE_RULES, pruneChallenges, type Challenge } from '../derive/double-challenge.ts';
-import { demoSource } from './demo.ts';
+import { withSnapshots } from '../collect/snapshot.ts';
+import { demoPrefs, demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 
 /** prefs + challenges 저장 크기 상한 (12명 x 3 전시 + 12주 선언이 약 12KB) */
@@ -54,14 +53,12 @@ export function prefsBody(droom: DerivedRoom, seasonStart: string, src: Source, 
   });
 }
 
-/** 모의 방 꾸미기 (fixtures/demo-prefs.json). 없거나 깨졌으면 빈 값. 선언은 변형 창 안 주만 */
-export function demoPrefs(demoPath: string, from = ''): Source {
-  try {
-    const raw = JSON.parse(fs.readFileSync(path.join(path.dirname(demoPath), 'demo-prefs.json'), 'utf8')) as Source;
-    return { prefs: raw.prefs ?? {}, challenges: (raw.challenges ?? []).filter((c) => !from || c.week >= weekStart(from)) };
-  } catch {
-    return {};
-  }
+// demoPrefs 는 routes/demo.ts 로 옮김 (votes.ts 와 서로 부르던 고리). routes/spotlight.ts 가 아직 여기서 부르는 동안만 다시 내보냄
+export { demoPrefs } from './demo.ts';
+
+/** 단계 칭호 계산용 파생 방. /insights 와 같은 셈이 되게 심볼, 헥사 일일 스냅샷을 붙임 (심볼 숙제, 헥사 칭호도 단계에 셈) */
+export function prefsRoomOf(room: Pick<Room, 'name' | 'members'>, seasonStart: string, today?: string): DerivedRoom {
+  return derivedRoomOf({ name: room.name, members: withSnapshots(room.members) }, seasonStart, today);
 }
 
 export function memberPrefsRoute(store: MapleRoomStore, demoPath: string, options: { now?: () => number } = {}): Route {
@@ -74,7 +71,7 @@ export function memberPrefsRoute(store: MapleRoomStore, demoPath: string, option
     if (hit && hit.key === key) return hit.body;
     // 전시 단계는 방 기본 기간 안 기록으로 (시즌 끝날 뒤는 잘라 냄, 다른 탭과 같은 값, 점검 7차 하8)
     const period = periodOf(room, null, { ...seasonOf(room), start: seasonStart });
-    const body = prefsBody(derivedRoomOf(clipRoom(room, period), seasonStart, period.to), seasonStart, src, today);
+    const body = prefsBody(prefsRoomOf(clipRoom(room, period), seasonStart, period.to), seasonStart, src, today);
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -159,7 +156,7 @@ export function memberPrefsRoute(store: MapleRoomStore, demoPath: string, option
     if (parts[1] === 'demo' && parts[2] === 'prefs') {
       if (parts.length !== 3 || req.method !== 'GET') return (send(res, 403, { error: 'demo' }), true);
       const src = demoSource(demoPath, url.searchParams.get('v'));
-      const droom = derivedRoomOf(src.room, src.seasonStart);
+      const droom = prefsRoomOf(src.room, src.seasonStart);
       // 모의 방 시계 = 모의 기록 마지막 날 (선언 창도 그날 기준)
       const today = droom.today;
       send(res, 200, { ...(prefsBody(droom, src.seasonStart, demoPrefs(demoPath, src.from), today) as object), canEdit: false, demo: true });

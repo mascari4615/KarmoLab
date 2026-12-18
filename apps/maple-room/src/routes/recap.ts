@@ -13,7 +13,7 @@ import { clipRoom, computeSeason, periodJson, periodOf } from '../period.ts';
 import { recap, RECAP_KINDS, type RecapKind } from '../derive/recap.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 import { demoSource } from './demo.ts';
-import { demoPrefs } from './member-prefs.ts';
+import { demoPrefs } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 
 export function recapRoute(store: MapleRoomStore, demoPath: string): Route {

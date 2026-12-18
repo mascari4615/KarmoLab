@@ -7,7 +7,8 @@ import { applySkips, titleTiers, type TierItem } from './title-tiers.ts';
 import { bluffOf, type Challenge } from './double-challenge.ts';
 import { buildRoom } from './exp.ts';
 import { demoSource } from '../routes/demo.ts';
-import { demoPrefs, prefsBody } from '../routes/member-prefs.ts';
+import { prefsBody } from '../routes/member-prefs.ts';
+import { demoPrefs } from '../routes/demo.ts';
 import { derivedRoomOf } from '../routes/votes.ts';
 
 const demoPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/demo-room.json');

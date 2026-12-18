@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Room } from '../store.ts';
+import type { RoomSettings } from '../room-settings.ts';
 import { send, type Route } from '../http.ts';
 import { equipmentView, replaySnapshots } from '../collect/equipment.ts';
 import { attachDemoAccount } from '../collect/weekly.ts';
@@ -61,6 +62,36 @@ function readCached(file: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** 모의 방 꾸미기와 두 배 도전 (방 설정 prefs, challenges 와 같은 모양) */
+export type DemoPrefs = Pick<RoomSettings, 'prefs' | 'challenges'>;
+
+const prefsParsed = new Map<string, { text: string; value: DemoPrefs | null }>();
+
+/**
+ * 모의 방 꾸미기 (fixtures/demo-prefs.json). 없거나 깨졌으면 빈 값. 선언은 변형 창 안 주만.
+ * 파일은 수정 시각이 바뀔 때만 다시 읽고 풀어 둠 (모의 경로마다 요청 때 부름)
+ */
+export function demoPrefs(demoPath: string, from = ''): DemoPrefs {
+  const file = path.join(path.dirname(demoPath), 'demo-prefs.json');
+  const text = readCached(file);
+  if (!text) return {};
+  let hit = prefsParsed.get(file);
+  if (!hit || hit.text !== text) {
+    let value: DemoPrefs | null = null;
+    try {
+      value = JSON.parse(text) as DemoPrefs;
+    } catch {
+      value = null;
+    }
+    hit = { text, value };
+    prefsParsed.set(file, hit);
+  }
+  if (!hit.value) return {};
+  // 부르는 쪽이 고쳐도 캐시가 안 바뀌게 복사
+  const raw = structuredClone(hit.value);
+  return { prefs: raw.prefs ?? {}, challenges: (raw.challenges ?? []).filter((c) => !from || c.week >= weekStart(from)) };
 }
 
 /**

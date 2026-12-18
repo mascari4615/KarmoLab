@@ -126,11 +126,11 @@ describe('insights', () => {
     assert.equal(skippedOf(real, 'pid0aaaaaaaa'), 0, '도전 없음');
     const demo = (await get('/api/demo/insights')).body;
     const prefs = await import('./member-prefs.ts');
-    const { demoSource } = await import('./demo.ts');
-    const { derivedRoomOf } = await import('./votes.ts');
+    const { demoPrefs, demoSource } = await import('./demo.ts');
     const src = demoSource(demoPath, '');
-    const droom = derivedRoomOf(src.room, src.seasonStart);
-    const p = prefs.prefsBody(droom, src.seasonStart, prefs.demoPrefs(demoPath, src.from), droom.today) as any;
+    // /prefs 경로와 같은 파생 방 (심볼, 헥사 스냅샷 포함. 없으면 심볼 칭호 수가 달라 건너뛸 칭호가 갈림)
+    const droom = prefs.prefsRoomOf(src.room, src.seasonStart);
+    const p = prefs.prefsBody(droom, src.seasonStart, demoPrefs(demoPath, src.from), droom.today) as any;
     assert.ok(Object.keys(p.challenge.wins).length >= 2);
     assert.ok(Object.keys(p.challenge.wins).every((id) => skippedOf(demo, id) >= 1), '모의 방 성공 멤버는 건너뜀');
     for (const m of p.members) {

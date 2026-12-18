@@ -29,7 +29,7 @@ import { demoSource } from './demo.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
 import type { Season } from '../room-settings.ts';
 import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
-import { demoPrefs } from './member-prefs.ts';
+import { demoPrefs } from './demo.ts';
 
 const CACHE_MAX = 32;
 
