@@ -51,3 +51,33 @@
 .sp-tag.q-both{background:color-mix(in srgb,var(--up) 25%,var(--surface));color:var(--fg)}
 .sp-tag.q-hunt{background:var(--acc-soft);color:var(--fg)}
 .sp-tag.q-gear{background:var(--sky-soft);color:var(--fg)}
+/* 공용: 멤버 고르기 칩 줄, 한 줄 요약, 작은 제목, 막대 */
+.sp-chips{display:flex;gap:var(--sp-2);overflow-x:auto;padding-bottom:var(--sp-1);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.sp-chips::-webkit-scrollbar{display:none}
+.sp-lead{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--fg-2)}
+.sp-lead b{color:var(--fg)}
+.sp-sub{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-sm);color:var(--fg-2)}
+.sp-ax{flex:none;width:64px;font-size:var(--fs-xs);font-weight:700;color:var(--fg-2)}
+.sp-bar{flex:1;min-width:40px;height:8px;border-radius:var(--pill);background:var(--surface-2);overflow:hidden}
+.sp-bar i{display:block;height:100%;border-radius:var(--pill)}
+.sp-svg .sp-big{font-size:15px}
+
+/* 요즘 폼 (C5) */
+.sp-fms{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--sp-2)}
+.sp-fm{min-width:0;padding:var(--sp-3);border-radius:var(--radius-sm);background:var(--surface-2);box-shadow:inset 3px 0 0 var(--c)}
+.sp-fm-head{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.sp-fm-head b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-fm-head .sp-tag{margin-left:auto}
+.sp-tag.fm-up{background:color-mix(in srgb,var(--up) 25%,var(--surface));color:var(--fg)}
+.sp-tag.fm-down{background:color-mix(in srgb,var(--down) 25%,var(--surface));color:var(--fg)}
+.sp-fm-t{width:100%;margin-top:var(--sp-2);border-collapse:collapse;font-size:var(--fs-xs);table-layout:fixed}
+.sp-fm-t th,.sp-fm-t td{background:none;border:0;position:static}
+.sp-fm-t th{text-align:left;font-weight:700;color:var(--fg-3);padding:3px 0}
+.sp-fm-t thead th{text-align:right}
+.sp-fm-t thead th{font-weight:600}
+.sp-fm-t td{text-align:right;padding:3px 0;color:var(--fg-2);overflow-wrap:anywhere}
+.sp-fm-t td b{color:var(--fg)}
+.sp-fm-t th:first-child{width:28%}
+.sp-fm-d{font-weight:800}
+.sp-fm-d.fm-up{color:var(--up)}
+.sp-fm-d.fm-down{color:var(--down)}
