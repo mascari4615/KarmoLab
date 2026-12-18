@@ -249,6 +249,7 @@ npm run typecheck
 - 4xx = 데이터 없음 (생성 전 날 등), 다시 안 받음. 5xx, 네트워크, 시간 초과, 429 재시도 소진 = 일시 오류, 그 날짜는 못 받은 목록에 남아 다음 갱신이 다시 받음. 한 멤버에서 세 번 연달아면 그 멤버는 다음으로
 - 모든 방이 넥슨 호출 한 줄 (전역 직렬 큐) 을 같이 씀. 호출 간격 250ms, 429 는 Retry-After (최대 10초)
 - 갱신 결과 (`lastRun`: 끝난 시각, 일시 오류 수), 오늘 남은 몫 (`quotaLeft` 방, `budgetLeft` 전체), 자동 갱신 간격 (`autoRefreshMs`) 을 방 응답에 실음. 화면 머리 줄에 표시
+- 신선도 (리뷰 5차 상2): 방 응답 `dataAt` = 기록을 받은 가장 늦은 시각 (수동 갱신 `refreshedAt`, 매일 수집 `lastRun.at`, 멤버 추가, 멤버 오늘 기록 중 최댓값. 매일 수집만 돈 방은 `refreshedAt` 이 0 이라 머리 시각은 이것으로). 멤버마다 `lastFetchedAt` (오늘 기록을 마지막으로 받은 시각, 없으면 null), 그 뒤 시작한 갱신이 끝났는데 이 멤버만 못 받았으면 `stale: true` (갱신 중이면 안 붙임). 그래서 「실시간」 점이 언제 값인지 화면이 「n시간 전」 으로 보일 수 있음. 실제 방의 12/18 실시간 점이 12/17 확정값과 같던 것은 멤버를 넣을 때 받은 값 (수동 갱신 없음, 자동 갱신은 추가 뒤 6~24시간) 이라 그 뒤 오른 레벨이 아직 안 들어온 것
 
 화면 계산
 
@@ -264,6 +265,18 @@ npm run typecheck
 - 방을 만든 직후 「주소창이 편집 링크」 안내
 - 요청 시간 제한 10초, 너무 큰 본문은 413 뒤 연결 닫음, CSP `script-src 'self'` (인라인 스크립트 없음)
 
+## 기간과 일수 (2026-12-18 정합)
+
+- 시즌 몇째 날 = `derive/common.ts seasonDay(start, asOf, end)` 하나: 시작일이 1일째, 시작 전 0, 끝날이 있으면 끝날에서 멈춤. 머리 배지 D+N, 방 이어달리기 (기록 첫날 = 출발선이 1일째), 시즌 결산 일수 (시즌 시작일부터, 첫 기록이 늦어도), 클럽 시즌 일수가 다 이 값. 모의 방 (10/19~12/17) 은 어디서나 60. 시험 `src/routes/period.test.ts`.
+- 기간 하나 = `src/period.ts periodOf(room, query)`. 방 기본 = 방 설정 시즌 (시작일 ~ min(끝날, 가장 늦은 기록)). 끝날 뒤 기록은 `clipRoom` 이 잘라 결투, 토너먼트, 리그, 기록, 짝, 결산, 클럽이 끝날 값에서 멈춤 (`today` 도 끝날)
+- 보는 사람 기간: 읽기 API `/derived`, `/contests`, `/records`, `/recap`, `/insights`, `/clubs` 가 `?from=YYYY-MM-DD&to=YYYY-MM-DD` 를 받으면 그 기간을 시즌 자리에 씀 (방 설정은 안 바뀜, 쓰기 없음). 맞는 기간: 실제 날짜, from 이 방 첫 기록 이상, to 가 가장 늦은 기록 이하 (없으면 가장 늦은 기록), from <= to, 400일 이하. 틀리면 조용히 방 기본. 캐시 열쇠에 기간이 들어가고 경로마다 32개 상한. `/s/`, `/votes`, `/social` (짝, 내기, 응원 판정) 은 늘 방 기본
+- 응답 필드 `period: { from, to, days, source: 'room' | 'viewer' }` (위 일곱 경로 모두). 머리 배지 `season` 은 보는 사람 기간과 상관없이 방 시즌
+- 가상 출발점 (시즌 캐릭터의 생성 전날 Lv.1) 은 첫 점이 Lv.200 이하일 때만 (`exp.ts VIRTUAL_START_MAX_LEVEL`). 생성일이 시즌 안인데 Lv.260 으로 시작하는 캐릭터 (월드 리프 등) 를 Lv.1 에서 오른 것으로 세지 않게. 기간 출발값은 `exp.ts periodBase` 하나 (기간 전날의 실제 점, 없으면 기간 안 첫 실제 점): 짝 퀘스트, 핸디캡, 결투 시드, 결산, 공동 목표가 씀
+- 레벨 고지 도착: 첫 기록에서 이미 넘은 고지는 「기록 전」 (날짜 없음) 이고 착순 앞자리를 차지. 그래서 시즌 첫날 가짜 도착 소식이 없고, 기록 안 도착은 「방 n착」 에 먼저 넘은 사람 수가 들어감
+- 우리만의 점수 「어제 대비」 는 어제도 점수가 보였을 때만 (기록 둘째 날은 비교 없음)
+- 예상 날짜 (고지 사다리, 도달 예상, 레벨업 예상, 개인 목표) = `common.ts forecastDate`: 기준일과 같은 해면 「12/18」, 다른 해면 「27.12.18」. 사다리 칸 `dateText`, 상세 `eta.next.dateText`
+- 경험치 글자 `formatExp`: 1만 미만 쉼표 그대로 (「8,228」), 1만 이상 만 정수 (「4,505만」), 1억 이상 억 정수 (「3,098억」), 1조 이상 유효 숫자 셋 (「4.28조」, 「42.8조」, 「428조」). 반올림이 단위를 넘으면 위 단위. 1만 이상은 화면 `format.js eok` 와 글자까지 같음 (시험 `exp.test.ts`). 다른 점: `eok` 는 1만 미만을 「1만」 으로 올리고 입력이 억 단위
+
 ## 모의 데이터
 
 - `/#demo` 로 연다. 원본은 한 벌: `fixtures/demo-room.json` (6명 x 60일). 모든 모의 API (방, derived, records, votes, recap, social, clubs, 상세) 가 `routes/demo.ts demoSource` 하나로 읽음
@@ -275,6 +288,7 @@ npm run typecheck
 - 넥슨 호출 없음, 저장 파일에 안 씀, 닉네임 추가와 갱신 막힘. 화면 위에 「모의 데이터」 띠
 - 시험이 이 파일의 패턴을 확인한다 (`src/app.test.ts` 모의 방 절)
 - 계정: `fixtures/demo-account.json` (`days` = 멤버별 날짜별 계정 필드를 그날 점에 덧붙임, `weekly` = 주간 기록). 사건: 늦깎이 월드 리프와 해방 2 -> 3, 뉴비샛별 길드 가입과 6차 전직과 월드 순위 진입, 주말전사 길드 이동과 어빌 레전드리, 잠수함 월드 순위 312계단 상승, 꾸준토끼 인기도 +12 와 더 시드 최고층, 잠수함 7일 접속만. 붙이는 곳은 `routes/demo.ts demoSource` 안 `collect/weekly.ts attachDemoAccount` 한 줄. 주간 기록의 유니온 레벨은 파일에 없고 `alignDemoWeekly` 가 그 기록일 일일 점의 union 으로 채움 (점에 유니온이 없으면 유니온 칸 전부 null). 인기도는 주간 기록이 원본이고 상세 인기도 탭이 그 마지막 값을 씀. 그래서 서버 순위, 업적 레이스, 상세가 같은 값 (시험 `src/routes/demo.test.ts` 「모의 계정 값 한 원본」)
+- 짝 퀘스트 실패: `fixtures/demo-pairs-fail.json` (가상 둘, 주 12/10~16, 성장 1일, 레벨업 합 1). `src/derive/social.test.ts` 가 읽음. 화면의 짝 구역은 이번 주와 지난 주만 보여 60일 모의 방의 실패 주 (11/05, 11/12) 는 안 보임
 - 장비: `fixtures/demo-equipment.json` (멤버 id 별 날짜 스냅샷) 을 수집과 같은 쌓기 함수로 기록으로 만들어 붙임. 파괴 추정, 22성, 레전드리, 추옵, 재설정 하락, 상위 교체, 에디 등급 사건 포함. 다시 만들기 `node fixtures/equipment/make-demo.ts` (실제 응답 셋 `fixtures/equipment/{a,b,c}.json`, 닉네임 지움)
 
 ## 구조
@@ -290,7 +304,7 @@ npm run typecheck
 - `derive/` 파생 계산. 기록에서 다시 만들 수 있는 값, 저장 안 함. 순수 함수, 같은 자리 `<이름>.test.ts`
   - `progress.ts` 레벨+경험치%, 순위 순서
   - `refresh-plan.ts` 방 몫에 맞춘 자동 갱신 간격
-  - `common.ts` 입력 모델 (`MemberInput`, `DayPoint`), KST 날짜 산술, `formatExp` (1.23조, 4,567억)
+  - `common.ts` 입력 모델 (`MemberInput`, `DayPoint`), KST 날짜 산술, `seasonDay`, `forecastDate`, `formatExp` (4.28조, 4,567억, 1만)
   - `exp.ts` + `exp-table.json` 레벨별 필요 경험치 표, 총 경험치 T (BigInt), 멤버 트랙 (구멍 보간, 시즌 캐릭터 가상 출발점), 비교 문장, 추월과 도달 예상. 표 정본은 memo `projects/maple-room/data/exp-table/exp-table.json` (사본, 해시 같아야 함)
   - `titles.ts` 칭호, 메달판, 순위 시계열, 추월, 레벨 고지 도착 순서, 구간 기록, 내 최고 하루
   - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 공동 목표, 도달 예상
@@ -409,6 +423,7 @@ npm run typecheck
 | 방 설정 (시즌, 페이서, 배경, 결투 짝) | `src/room-settings.ts`, `src/routes/settings.ts` (+ 시험), `src/collect/pacer.ts`, `public/js/sections/settings.js`, `css/sections/settings.css` | `store.ts` `Room.settings` 와 설정 메서드, `daily-run.ts` 페이서 호출 한 줄, 시즌을 쓰는 경로의 인자 (`derived`, `contests`, `records`, `recap`, `share`, `social`, `votes`), `derive/duel.ts`, `backdrops.ts`, `recap.ts`, `bundle.ts` 선택 인자, `sections/headline.js` 배지, `sections/index.js`, `app.ts`, `index.html` link |
 | 2차 묶음 2 기록 해설 (B7, B8, B11, B12, B16, B17, B18, B19, B23, B27) | `src/derive/title-tiers.ts`, `score-parts.ts`, `chemistry.ts`, `best-runs.ts`, `day-note.ts`, `ladder.ts`, `rings.ts`, `markers.ts`, `power-rank.ts`, `day-boundary.ts` (+ 시험), `src/routes/insights.ts` (+ 시험), `fixtures/demo-power-sample.json`, `fixtures/demo-duel-pin.json`, `public/js/insights.js`, `public/js/sections/tiers.js`, `scoreparts.js`, `chemistry.js`, `bestruns.js`, `daynote.js`, `ladder.js`, `rings.js`, `markers.js`, `powerrank.js`, `boundary.js`, `css/sections/insights.css` | `sections/index.js`, `app.ts`, `index.html` link, `routes/contests.ts` (`pinned`), `sections/duel.js` (표지) |
 | 2차 묶음 1 경쟁 놀이 (결투, 토너먼트, 리그, 배경, 페이서, 썬데이, 환산, 운세) | `src/derive/duel.ts`, `tournament.ts`, `league.ts`, `backdrops.ts`, `pacer.ts`, `sunday.ts`, `exp-convert.ts`, `fortune.ts` (+ 시험, `contest-test-helpers.ts`), `src/routes/contests.ts` (+ 시험), `fixtures/demo-pacer.json`, `public/js/contests.js`, `public/js/sections/duel.js`, `tournament.js`, `league.js`, `backdrop.js`, `pacer.js`, `sunday.js`, `convert.js`, `fortune.js`, `css/sections/contests.css` | `sections/index.js`, `app.ts`, `index.html` link, `sections/rank.js` (줄 클래스 한 줄과 import) |
+| 서버 값 정합 (일수, 경험치 단위, 기간, 신선도) | `src/period.ts`, `src/routes/period.test.ts`, `fixtures/demo-pairs-fail.json` | `derive/common.ts`, `exp.ts`, `room.ts`, `recap.ts`, `titles.ts`, `score.ts`, `social.ts`, `duel.ts`, `clubs.ts`, `ladder.ts`, `bundle.ts` 최소 줄, 기간을 받는 경로 (`derived`, `contests`, `records`, `recap`, `insights`, `share`, `social`, `votes`, `detail`) 와 `rooms.ts` 신선도, `sections/ladder.js`, `detail.js` 날짜 한 줄 |
 | 2차 쓰기 놀이 (찌르기 B1, 소식 댓글 B25) | `src/derive/poke.ts`, `derive/comments.ts` (+ `poke.test.ts`), `src/routes/writeplay.test.ts`, `src/screen-comments.test.ts`, `public/js/comments.js`, `public/js/sections/poke.js`, `css/sections/writeplay.css` (`wp-` 접두) | `social.ts`, `routes/social.ts`, `fixtures/demo-social.json`, `sections/index.js`, `index.html` link, `sections/feed.js` 훅 한 줄, `sections/weekboard.js` 찌르기 한 줄과 아이콘 |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
@@ -423,7 +438,6 @@ npm run typecheck
 
 ## 한계
 
-- 서버 쪽 정기 수집 없음. 아무도 방을 안 열면 기록이 안 쌓이고, 다음 갱신 때 최대 30일까지 거슬러 채움
 - 넥슨 호출은 키당 하루 약 1000회. 캐릭터 하나 처음 넣을 때 최대 약 94회라 방 몫 38회로는 며칠에 나눠 채움
 - 로그인 없음. 편집 키를 잃으면 되찾는 길 없음
 - 경험치 절대량은 `derive/exp-table.json` 이 아는 레벨 (1~350) 까지만. 넥슨이 필요 경험치를 바꾸면 표 갱신 필요
