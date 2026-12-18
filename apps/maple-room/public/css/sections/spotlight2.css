@@ -32,3 +32,14 @@
 .sx-gt summary>small{font-size:var(--fs-xs);color:var(--fg-3)}
 .sx-gt-why{list-style:none;margin:0;padding:0 var(--sp-3) var(--sp-3);font-size:var(--fs-xs);color:var(--fg-2);display:flex;flex-direction:column;gap:var(--sp-1)}
 .sx-gt-why b{display:inline-block;width:16px;color:var(--fg)}
+
+/* 방 누적 계기판 (C26) */
+.sx-mt{display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);margin-top:var(--sp-2);padding:var(--sp-4) var(--sp-3);border-radius:var(--radius-sm);background:linear-gradient(160deg,var(--acc-soft),var(--surface-2) 75%)}
+.sx-mt-big{font-size:var(--fs-2xl);font-weight:800;color:var(--fg);letter-spacing:.02em}
+.sx-mt-sub{font-size:var(--fs-xs);color:var(--fg-2)}
+.sx-mt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-2);margin-top:var(--sp-2)}
+.sx-mt-cell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--sp-2) var(--sp-1);border-radius:var(--radius-sm);background:var(--surface-2);min-width:0}
+.sx-mt-cell b{font-size:var(--fs-lg);color:var(--fg);overflow-wrap:anywhere;text-align:center}
+.sx-mt-cell small{font-size:var(--fs-xs);color:var(--fg-3)}
+.sx-mt-ref{margin:var(--sp-3) 0 0;font-size:var(--fs-sm);color:var(--fg-2);text-align:center}
+.sx-mt-ref b{color:var(--fg)}

@@ -7,7 +7,10 @@
  * - 담는 것: 기간 왕관 격자 C1 (awards), 상대 전적표 C2 (h2h),
  *   사냥 대 스펙 사분면 C3 (quadrant), 내일 예보 C4 (forecast), 요즘 폼 C5 (form), 경험치 점유율과 그날 1등 띠 C6, C32 (share),
  *   레벨 게이지 C7 (gauge), 플레이 스타일 C8 (style), 레벨 스플릿 C9 (splits)
- * - 둘째 묶음: 1등과의 거리 C12 (gap), 방 명장면 C13 (moments), 네 글자 유형 C25 (types)
+ * - 둘째 묶음: 1등과의 거리 C12 (gap), 방 명장면 C13 (moments), 네 글자 유형 C25 (types), 방 계기판 C26 (meter), 축제일 C18 (festival),
+ *   완벽한 주 C17 (perfect), 생성일 나이 C30 (age), 성장 줄무늬 C10 (stripes), 분포 상자 C20 (box), 등수 분포 C21 (ranks),
+ *   주중 주말 C28 (weeksplit), 이번 주 노력 범위 C14 (effort), 컨디션 C19 (condition), 전투력 지수 C29 (power),
+ *   레벨 기준 정렬 C15 (lvrace), 예상 적중 C27 (eta), 심볼 완성 지도와 숙제 연속 C22 C24 (symbols), 헥사 진행판 C23 (hexa)
  * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 + 설정이 같으면 메모리 캐시 재사용
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
@@ -31,6 +34,7 @@ import { levelSplits } from '../derive/level-splits.ts';
 import { leaderGap } from '../derive/leader-gap.ts';
 import { moments } from '../derive/moments.ts';
 import { growthType } from '../derive/growth-type.ts';
+import { roomMeter } from '../derive/room-meter.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -57,6 +61,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     gap: leaderGap(comp, from, today),
     moments: moments(droom, comp, from, today),
     types: growthType(droom, from, today),
+    meter: roomMeter(droom, from, today),
   });
 }
 

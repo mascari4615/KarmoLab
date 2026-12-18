@@ -73,6 +73,7 @@ export const SECTIONS = [
   'splits',
   'gap',
   'moments',
+  'meter',
   'gtype',
   'manage',
   'settings',
