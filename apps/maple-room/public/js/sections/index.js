@@ -69,6 +69,7 @@ export const SECTIONS = [
   'formcard',
   'style',
   'expshare',
+  'gauge',
   'splits',
   'manage',
   'settings',
