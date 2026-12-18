@@ -98,6 +98,7 @@ export const SECTIONS = [
   'bingo',
   'weekvs',
   'pairstreak',
+  'thatday',
   'manage',
   'settings',
   'memberprefs',

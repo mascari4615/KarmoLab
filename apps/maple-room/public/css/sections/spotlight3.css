@@ -90,3 +90,6 @@
 .d4-vs .now{background:var(--sky)}
 .d4-vs .prev{background:var(--fg-3);opacity:.6}
 
+/* 그날의 방 (D12) */
+.d4-seg{margin-top:var(--sp-3)}
+
