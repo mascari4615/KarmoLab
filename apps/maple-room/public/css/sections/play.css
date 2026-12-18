@@ -7,7 +7,7 @@
 .pl-sub small{font-weight:500;font-size:var(--fs-xs)}
 /* 보스 체력바 */
 .pl-hp{position:relative;height:18px;margin-top:var(--sp-3);border-radius:var(--pill);background:var(--surface-3);overflow:hidden}
-.pl-hp i{position:absolute;inset:0 auto 0 0;border-radius:var(--pill);background:var(--down);transition:width .4s}
+.pl-hp i{position:absolute;inset:0 auto 0 0;border-radius:var(--pill);background:var(--fg-2);transition:width .4s}
 .pl-hp.down{background:var(--acc-soft)}
 /* 기여도 막대 */
 .pl-bars{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}

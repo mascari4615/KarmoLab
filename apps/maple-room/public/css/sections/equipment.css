@@ -3,10 +3,11 @@
 #equipBox h3{font-size:var(--fs-sm);margin:var(--sp-3) 0 var(--sp-2);color:var(--fg);font-weight:700}
 #equipBox h3 small{font-weight:400;color:var(--fg-3);margin-left:var(--sp-2)}
 .eq-news{list-style:none;margin:0;padding:0}
-.eq-news li{display:flex;gap:var(--sp-2);align-items:baseline;padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line);border-left:3px solid transparent}
+.eq-news li{display:flex;gap:var(--sp-2);align-items:baseline;padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line)}
 .eq-news li:last-child{border-bottom:0}
-.eq-news li.hot{border-left-color:var(--acc);background:var(--acc-soft)}
-.eq-news li.boom{border-left-color:var(--down);background:var(--surface-3)}
+/* 성취는 금빛, 손실은 빨강 바탕 (개편 5, 둘 다 주황 테두리였음) */
+.eq-news li.hot{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.eq-news li.boom{background:color-mix(in srgb,var(--down) 12%,transparent)}
 .eq-news li.boom .tx{font-weight:700}
 .eq-news i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;transform:translateY(-1px);background:var(--c)}
 .eq-news .tx{flex:1;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
@@ -18,17 +19,18 @@
 .eq-sum{display:grid;grid-template-columns:72px 1fr 1fr;font-size:var(--fs-xs);border-bottom:1px solid var(--line);padding:var(--sp-1) 0}
 .eq-sum b{font-variant-numeric:tabular-nums}
 .eq-sum .k{color:var(--fg-3)}
-.eq-sum .win{color:var(--acc)}
+.eq-sum .win{color:var(--fg);font-weight:900}
 .eq-row{display:grid;grid-template-columns:72px 1fr 1fr;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
 .eq-row .sl{color:var(--fg-3);padding:var(--sp-2) var(--sp-1) var(--sp-2) 0;font-size:var(--fs-xs)}
-.eq-cell{padding:var(--sp-1) var(--sp-2);min-width:0;border-left:3px solid transparent}
-.eq-cell.win{border-left-color:var(--acc);background:var(--acc-soft)}
+.eq-cell{padding:var(--sp-1) var(--sp-2);min-width:0;border-radius:var(--radius-sm)}
+/* 앞선 칸은 색 대신 띄운 바탕과 굵기 */
+.eq-cell.win{background:var(--surface-3);font-weight:800}
 .eq-cell .nm{display:block;overflow-wrap:anywhere;line-height:1.3}
 .eq-cell .mt{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center;margin-top:2px;font-size:var(--fs-xs)}
 .eq-cell .st{font-variant-numeric:tabular-nums;color:var(--fg)}
 .eq-cell .st.zero{color:var(--fg-3)}
 .eq-cell .lb{white-space:nowrap;color:var(--fg-2)}
-.eq-cell .why{color:var(--acc)}
+.eq-cell .why{color:var(--fg-2)}
 .eq-cell.none{color:var(--fg-3);font-size:var(--fs-xs)}
 /* 등급 상자: 글자 하나 (R E U L), 잠재는 칠함, 에디셔널은 테두리만 */
 .gd{--g:var(--fg-3);display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;font-size:var(--fs-xs);font-weight:900;line-height:1;color:var(--acc-ink);background:var(--g)}

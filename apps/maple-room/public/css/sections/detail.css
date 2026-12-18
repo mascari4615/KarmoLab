@@ -17,6 +17,8 @@ body.dt-open{overflow:hidden}
 /* 상세 탭 줄 = 방 탭 바와 같은 말투 (글자 탭 + 고른 것 아래 주황 막대, 개편 5). 판 가장자리까지 가로로 밂 */
 .dt-tabs{display:flex;gap:2px;margin:var(--sp-4) calc(var(--sp-4) * -1) var(--sp-3);padding:0 var(--sp-2);overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .dt-tabs::-webkit-scrollbar{display:none}
+/* 오른쪽 끝을 흐려 뒤에 탭이 더 있다는 표시 (디자인 리뷰 5) */
+.dt-tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 .dt-tabs button{flex:0 0 auto;min-height:var(--touch);min-width:var(--touch);border:0;border-radius:0;background:none;color:var(--fg-2);font-weight:800;padding:0 var(--sp-3);position:relative}
 .dt-tabs button:hover{color:var(--fg);background:none}
 .dt-tabs button.on{color:var(--fg);background:none}
