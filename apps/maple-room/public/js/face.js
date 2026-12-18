@@ -48,13 +48,21 @@ export function roomFaces(members, topId) {
   return out;
 }
 
-// rank.js avatar 와 같은 검사: 대리 경로나 data: 만 (CSP img-src 'self' data:)
+// 그림은 서버 대리 경로만 (CSP img-src 'self')
 const imgOf = (m) => { const u = m.image || ''; return /^\/img\/char\/[a-f0-9]{32}$/.test(u) ? u : ''; };
+
+// 그림 대리가 실패하면 (넥슨 일시 오류 502, 재시작 뒤 등록부 비어 404) 깨진 그림 (빈 원) 대신 직업 첫 글자
+// (노드 시험에서 이 파일을 읽을 때는 창이 없어 건너뜀)
+globalThis.addEventListener?.('error', (e) => {
+  const img = e.target;
+  const av = img && img.tagName === 'IMG' ? img.parentElement : null;
+  if (av?.classList.contains('av') && av.dataset.fb) av.textContent = av.dataset.fb;
+}, true);
 
 /** 얼굴 원. face 가 있으면 그 동작과 표정 그림, 그림이 없으면 직업 첫 글자. title = 상태 글자 */
 export function faceAvatar(m, face, cls = '') {
   const img = imgOf(m);
   const q = face ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : '';
   const tip = face?.label || (face ? ACTION_LABEL[face.act] : '');
-  return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${colorOf(m)}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
+  return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${colorOf(m)}" data-fb="${esc((m.cls || m.name || '?').slice(0, 1))}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
 }

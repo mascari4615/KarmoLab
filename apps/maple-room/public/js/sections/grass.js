@@ -22,7 +22,12 @@ function grid(g, color) {
 
 function dayLine(g) {
   const c = g.cells.find((x) => x.d === day);
-  if (!c) return `최근 ${Math.ceil(g.cells.length / 7)}주 중 ${g.grown}일 성장. 칸을 누르면 그날 증가`;
+  if (!c) {
+    // 기록이 격자보다 짧으면 기록 날 수로 (둘째 날에 최근 10주 중 같은 거짓 기간 금지)
+    const recorded = g.cells.filter((x) => x.lv != null).length;
+    const weeks = Math.ceil(g.cells.length / 7);
+    return `${recorded < weeks * 7 ? `기록 ${recorded}일` : `최근 ${weeks}주`} 중 ${g.grown}일 성장. 칸을 누르면 그날 증가`;
+  }
   const lv = c.lv != null ? ` Lv.${c.lv} ${c.rate.toFixed(1)}%` : '';
   return `${shortDate(c.d)} (${dow(c.d)}) ${c.gainText ?? '기록 없음'}${lv}${c.filled ? ' (빈 날을 앞뒤로 나눈 추정)' : ''}`;
 }
@@ -64,7 +69,7 @@ export default {
     const v = d.veteran;
     // 방 전체가 기록 첫날이면 기간도 비움 (14일 창이 기록 시작보다 앞섬)
     const anyData = Object.values(d.grass).some((x) => x && x.hasData);
-    $('vetRange').textContent = anyData ? `${shortDate(v.from)} ~ ${shortDate(v.to)}` : '';
+    $('vetRange').textContent = !anyData || v.window < 1 ? '' : v.from === v.to ? shortDate(v.to) : `${shortDate(v.from)} ~ ${shortDate(v.to)}`;
     const top = v.rows.filter((r) => r.days > 0).slice(0, 5);
     $('vet').innerHTML = top.length
       ? '<ol class="rc-list">' + top.map((r, i) => `<li><span class="rc-rank num${v.winners.includes(r.memberId) ? ' rc-m1' : ''}">${v.winners.includes(r.memberId) ? '왕' : i + 1}</span>${personChip(r.memberId, r.name)}<span class="rc-val"><b class="num">${r.days}/${v.window}일</b><small class="num">${esc(r.totalText)}</small></span></li>`).join('') + '</ol>'

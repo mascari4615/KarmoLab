@@ -43,7 +43,12 @@ export interface VeteranRow {
  * 동률이면 기록 전체 성장일 수, 그것도 같으면 공동. 증가량 합으로 깨지 않음 (고레벨이 늘 이겨서)
  */
 export function veteran(room: DerivedRoom, asOf: string = room.today, n = VETERAN_DAYS) {
-  const from = addDays(asOf, -(n - 1));
+  // 창은 최근 n 일. 방 기록이 그보다 짧으면 비교가 되는 첫날 (첫 기록 다음 날) 부터 (둘째 날에 1/14일 같은 거짓 분모 금지)
+  const starts = room.tracks.map((t) => firstReal(t)?.d).filter((d): d is string => Boolean(d));
+  const earliest = starts.length ? starts.reduce((a, b) => (a < b ? a : b)) : asOf;
+  const nominal = addDays(asOf, -(n - 1));
+  const from = addDays(earliest, 1) > nominal ? addDays(earliest, 1) : nominal;
+  const window = Math.max(0, dayDiff(from, asOf) + 1);
   const rows: VeteranRow[] = [];
   for (const t of room.tracks) {
     const first = firstReal(t);
@@ -66,7 +71,7 @@ export function veteran(room: DerivedRoom, asOf: string = room.today, n = VETERA
   rows.sort((a, b) => b.days - a.days || b.seasonDays - a.seasonDays || (b.total > a.total ? 1 : b.total < a.total ? -1 : 0));
   const top = rows[0];
   const winners = top && top.days > 0 ? rows.filter((r) => r.days === top.days && r.seasonDays === top.seasonDays).map((r) => r.memberId) : [];
-  return { window: n, from, to: asOf, rows, winners };
+  return { window, from, to: asOf, rows, winners };
 }
 
 // ---------------------------------------------------------------- 휴식권 연속 (42)

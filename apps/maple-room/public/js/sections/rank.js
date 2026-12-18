@@ -6,12 +6,7 @@ import { $, esc, fix, prog, state, visible, lastPoint, colorOf, roomHash, isDemo
 import { derived } from '../derived.js';
 import { faceAvatar, roomFaces } from '../face.js';
 
-// 캐릭터 그림은 서버 그림 대리 경로 /img/char/<해시> (src/routes/img.ts) 나 data: 만 (CSP img-src 'self' data:)
-const imgOf = (m) => { const u = m.image || ''; return /^(\/img\/char\/[a-f0-9]{32}$|data:image\/)/.test(u) ? u : ''; };
-export const avatar = (m) => {
-  const img = imgOf(m);
-  return `<span class="av" style="--c:${colorOf(m)}" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
-};
+// 얼굴 원은 face.js faceAvatar 하나 (그림 대리 경로 검사, 그림 실패 때 직업 첫 글자)
 // 최근 하루 증가 (레벨 1 = 100%). 점이 하나뿐이면 null. 추월 판정용. 「하루 1등」 은 여기서 정하지 않음 (서버 총 경험치 증가 기준 하나)
 const lastGain = (m) => (m.series.length > 1 ? prog(m.series[m.series.length - 1]) - prog(m.series[m.series.length - 2]) : null);
 const pct = (g) => (g * 100).toFixed(1) + '%';

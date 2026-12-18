@@ -81,9 +81,16 @@ export function tallyOf(ballots: Ballot[]): Record<string, number> {
 }
 
 /** 한 주 판정. 시계가 주 마지막 날 안이면 final=false (예언자 없음) */
+/** 그 주에 어제와 비교된 날 (증가 값) 이 하나라도 있나. 없으면 MVP 를 가릴 수 없음 (기록 첫날, 기록 시작 전 주) */
+function comparable(room: DerivedRoom, ws: string): boolean {
+  const end = addDays(ws, 6);
+  return room.tracks.some((t) => t.days.some((x) => x.d >= ws && x.d <= end && x.gain != null));
+}
+
 export function judgeWeek(room: DerivedRoom, ws: string, ballots: Ballot[], clockDay: string): WeekResult {
   const final = clockDay > addDays(ws, 6);
   const mvp = weekMvp(room, ws);
+  const open = comparable(room, ws);
   const ids = new Set(mvp?.members.map((m) => m.memberId) ?? []);
   const prophets = final ? ballots.filter((b) => ids.has(b.pick)).map((b) => b.name) : [];
   const label = `${shortDate(ws)} ~ ${shortDate(addDays(ws, 6))}`;
@@ -91,9 +98,13 @@ export function judgeWeek(room: DerivedRoom, ws: string, ballots: Ballot[], cloc
   const text = !final
     ? mvp
       ? `지금까지 1등 ${names} (주가 끝나면 확정)`
-      : '아직 아무도 안 올랐어요'
+      : open
+        ? '아직 아무도 안 올랐어요'
+        : '1등은 내일부터 보여요 (어제 기록과 비교해서)'
     : !mvp
-      ? `${label} MVP 없음 (아무도 안 올랐어요)`
+      ? open
+        ? `${label} MVP 없음 (아무도 안 올랐어요)`
+        : `${label} 기록이 모자라 판정 없음`
       : prophets.length
         ? `${label} MVP ${names}, 예언자 ${prophets.join(', ')}`
         : `${label} MVP ${names}, 맞힌 사람 없음`;

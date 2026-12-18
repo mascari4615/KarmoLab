@@ -87,6 +87,24 @@ describe('모의 변형', () => {
     }
   });
 
+  it('오늘 1등은 한 기준 (총 경험치 증가): MVP 칭호, 메달 1등, 오늘의 한 줄이 같은 사람', async () => {
+    for (const v of ['', 'day2']) {
+      const d = JSON.parse((await getJson(`/api/demo/derived${v ? '?v=' + v : ''}`)).text) as {
+        titles: { awards: Array<{ key: string; memberId: string }> };
+        medals: { today: Array<{ memberId: string; name: string }> };
+        todayLine: { kind: string; text: string; memberId?: string };
+      };
+      const top = d.medals.today[0];
+      assert.ok(top, `${v} 메달 1등`);
+      assert.equal(d.titles.awards.find((a) => a.key === 'mvp')?.memberId, top.memberId, `${v} MVP`);
+      if (d.todayLine.kind === 'mvp' || d.todayLine.kind === 'top') assert.ok(d.todayLine.text.includes(top.name), `${v} 오늘의 한 줄`);
+    }
+    // 첫날은 1등이 없음 (가상 출발점에서 온 증가 금지)
+    const d1 = JSON.parse((await getJson('/api/demo/derived?v=day1')).text) as { titles: { awards: Array<{ key: string }> }; medals: { today: unknown[] | null } };
+    assert.equal(d1.medals.today?.length ?? 0, 0);
+    assert.ok(!d1.titles.awards.some((a) => a.key === 'mvp'));
+  });
+
   it('둘째 날 변형: 기록이 정확히 2점', () => {
     const src = demoSource(demoPath, 'day2');
     // 오늘 만든 캐릭터 (오늘시작) 만 1점

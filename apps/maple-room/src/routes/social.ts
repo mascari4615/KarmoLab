@@ -110,7 +110,8 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       cheers: (ds.cheers ?? []).filter((c) => c.d >= from),
       preds: (ds.preds ?? []).filter((p) => p.day >= from),
       goals: Object.fromEntries(Object.entries(ds.goals ?? {}).filter(([, g]) => g.set >= from)),
-      bets: (ds.bets ?? []).filter((b) => b.week >= weekStart(from)),
+      // 내기는 기록 시작 뒤에 건 것만 (둘째 날 변형에 지난 주 판정이 생기지 않게)
+      bets: (ds.bets ?? []).filter((b) => b.week >= from),
     };
     // 모의 방 시계 = 기록 마지막 날
     send(res, 200, { ...socialView(droom, 'demo', data, droom.today, null, ds.rarity ?? []), demo: true });
