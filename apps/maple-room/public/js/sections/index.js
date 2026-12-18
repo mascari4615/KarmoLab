@@ -73,6 +73,7 @@ export const SECTIONS = [
   'splits',
   'gap',
   'condition',
+  'powerindex',
   'moments',
   'meter',
   'festival',

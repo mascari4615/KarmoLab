@@ -44,6 +44,7 @@ import { rankSpread } from '../derive/rank-spread.ts';
 import { weekSplit } from '../derive/week-split.ts';
 import { effortRange } from '../derive/effort-range.ts';
 import { condition } from '../derive/condition.ts';
+import { powerIndex } from '../derive/power-index.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -80,6 +81,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     weeksplit: weekSplit(droom, from, today),
     effort: effortRange(droom, today),
     condition: condition(droom, from, today),
+    power: powerIndex(droom, from, today),
   });
 }
 
