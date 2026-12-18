@@ -123,29 +123,29 @@ test('개인 목표: 약속 선 위면 ahead, 아래면 behind, 닿으면 done, 
   assert.ok(ahead.needText && ahead.paceText);
 });
 
-test('내기: 주간 증가는 주가 끝나야 판정, 진 쪽 이름, 비기면 벌칙 없음', () => {
+test('내기: 주간 증가는 주가 끝나야 판정, 진 쪽 이름, 비기면 비김', () => {
   const room = demoRoom();
-  const bet = { id: 'x', a: 'demo00000002', b: 'demo00000001', metric: 'weekGain' as const, week: '2026-12-10', penalty: '벌칙', at: 0 };
+  const bet = { id: 'x', a: 'demo00000002', b: 'demo00000001', metric: 'weekGain' as const, week: '2026-12-10', at: 0 };
   const done = judgeBet(room, bet, '2026-12-17')!;
   assert.deepEqual([done.state, done.winner, done.loserName], ['done', 'demo00000001', '주말전사']);
   const open = judgeBet(room, { ...bet, week: '2026-12-17' }, '2026-12-17')!;
   assert.equal(open.state, 'open');
   const tie = buildRoom({ members: [mk('a', [['2026-12-09', 250, 1], ['2026-12-10', 250, 2], ['2026-12-16', 250, 2]]), mk('b', [['2026-12-09', 250, 1], ['2026-12-10', 250, 2], ['2026-12-16', 250, 2]])] });
   const t = judgeBet(tie, { ...bet, a: 'id-a', b: 'id-b' }, '2026-12-17')!;
-  assert.deepEqual([t.state, t.winner, t.text], ['done', null, '비김. 벌칙 없음']);
+  assert.deepEqual([t.state, t.winner, t.text], ['done', null, '비김']);
 });
 
 test('내기: 핸디캡은 Lv200 필요 경험치를 하한으로, 레벨 도달은 먼저 닿은 쪽', () => {
   const lowA = mk('lowA', [['2026-12-09', 100, 0], ['2026-12-16', 120, 0]]);
   const hiB = mk('hiB', [['2026-12-09', 260, 0], ['2026-12-16', 260, 50]]);
   const room = buildRoom({ members: [lowA, hiB] });
-  const h = judgeBet(room, { id: 'h', a: 'id-lowA', b: 'id-hiB', metric: 'handicap', week: '2026-12-10', penalty: 'p', at: 0 }, '2026-12-17')!;
+  const h = judgeBet(room, { id: 'h', a: 'id-lowA', b: 'id-hiB', metric: 'handicap', week: '2026-12-10', at: 0 }, '2026-12-17')!;
   // Lv100~120 경험치는 Lv200 한 레벨보다 훨씬 적어서 하한이 걸리면 신규가 이기지 않음
   assert.equal(h.winner, 'id-hiB');
   const race = buildRoom({ members: [mk('a', [['2026-12-14', 254, 90], ['2026-12-15', 255, 1]]), mk('b', [['2026-12-14', 250, 0], ['2026-12-15', 250, 50]])] });
-  const lv = judgeBet(race, { id: 'l', a: 'id-a', b: 'id-b', metric: 'level', level: 255, week: '2026-12-14', penalty: 'p', at: 0 }, '2026-12-15')!;
+  const lv = judgeBet(race, { id: 'l', a: 'id-a', b: 'id-b', metric: 'level', level: 255, week: '2026-12-14', at: 0 }, '2026-12-15')!;
   assert.deepEqual([lv.state, lv.winner], ['done', 'id-a']);
-  const notYet = judgeBet(race, { id: 'l', a: 'id-a', b: 'id-b', metric: 'level', level: 260, week: '2026-12-14', penalty: 'p', at: 0 }, '2026-12-15')!;
+  const notYet = judgeBet(race, { id: 'l', a: 'id-a', b: 'id-b', metric: 'level', level: 260, week: '2026-12-14', at: 0 }, '2026-12-15')!;
   assert.equal(notYet.state, 'open');
 });
 

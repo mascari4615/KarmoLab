@@ -1,6 +1,6 @@
 // 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) 자료 받기. 구역 pairs, cheer, mygoal, bets, rarity 가 같이 씀
 // play.js 와 같은 방식: 방, 갱신 시각, 멤버가 바뀌면 다시 받고, 받은 뒤 render() 한 번. 쓰기 응답은 새 묶음이라 바로 바꿔 끼움
-// 서버 src/routes/social.ts. 화면에 내는 글자 (이름, 벌칙 문구) 는 전부 esc() 거침
+// 서버 src/routes/social.ts. 화면에 내는 글자 (이름, 댓글) 는 전부 esc() 거침
 import { state, api, isDemo, demoUrl, demoRoomId, code, render } from './core.js';
 import { voterToken } from './play.js';
 
@@ -40,7 +40,6 @@ export const SOCIAL_ERR = {
   bad_request: '이름은 12자 안의 글자와 숫자로 넣어 주세요',
   bad_level: '지금 레벨보다 높고 300 이하로 넣어 주세요',
   bad_date: '내일부터 180일 안의 날짜로 넣어 주세요',
-  bad_penalty: '벌칙은 40자 안으로, 링크와 긴 숫자 없이 적어 주세요',
   forbidden: '편집 링크로만 할 수 있어요',
   no_bet: '이미 지운 내기예요',
 };

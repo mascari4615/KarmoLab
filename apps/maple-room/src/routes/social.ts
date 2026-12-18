@@ -5,7 +5,7 @@
  * - POST /api/rooms/:code/social/cheer   { name, to }    응원 (보기 링크 가능, 토큰 필수, 기기당 대상당 하루 1회)
  * - POST /api/rooms/:code/social/predict { name, to, pct } 내일 증가 % 예측 (보기 링크 가능, 대상 날 0시 KST 전까지)
  * - POST /api/rooms/:code/social/goal    { member, level, by } | { member, level: null }  개인 목표 (편집 키)
- * - POST /api/rooms/:code/social/bet     { a, b, metric, level?, penalty } | { remove }  내기 (편집 키)
+ * - POST /api/rooms/:code/social/bet     { a, b, metric, level? } | { remove }  내기 (편집 키)
  * - POST /api/rooms/:code/social/poke    { to }          찌르기 (보기 링크 가능, 토큰 필수, 글 없음. 오늘 아직 안 오른 멤버만)
  * - POST /api/rooms/:code/social/comment { name, line, text } | { remove }  소식 한 줄 댓글 (보기 링크, 토큰) | 지우기 (편집 키)
  * - GET  /api/demo/social                                모의 방 (fixtures/demo-social.json). 쓰기는 403
@@ -37,7 +37,7 @@ import {
   type RarityEntry,
 } from '../derive/social.ts';
 import { cleanVoterName, isValidVoterToken, VoteStore } from '../votes.ts';
-import { cleanComment, cleanPenalty, SocialStore, type SocialError } from '../social.ts';
+import { cleanComment, SocialStore, type SocialError } from '../social.ts';
 import { pokeView, grewOn, type PokeIn } from '../derive/poke.ts';
 import { COMMENT_RULES, commentView, lineOpen, parseLineKey, type CommentIn } from '../derive/comments.ts';
 import { derivedRoomOf } from './votes.ts';
@@ -95,7 +95,7 @@ export function socialView(droom: DerivedRoom, code: string, data: Data, clockDa
       .filter((g): g is NonNullable<typeof g> => !!g),
     bets,
     metrics: BET_METRICS,
-    rules: { penaltyMax: SOCIAL_RULES.penaltyMax, predictMax: SOCIAL_RULES.predictMax, goalMaxDays: SOCIAL_RULES.goalMaxDays, pairMinDays: SOCIAL_RULES.pairMinDays, pairLevelSum: SOCIAL_RULES.pairLevelSum, commentMax: COMMENT_RULES.max, commentsPerLine: COMMENT_RULES.perLine, commentDays: COMMENT_RULES.keepDays },
+    rules: { predictMax: SOCIAL_RULES.predictMax, goalMaxDays: SOCIAL_RULES.goalMaxDays, pairMinDays: SOCIAL_RULES.pairMinDays, pairLevelSum: SOCIAL_RULES.pairLevelSum, commentMax: COMMENT_RULES.max, commentsPerLine: COMMENT_RULES.perLine, commentDays: COMMENT_RULES.keepDays },
     rarity: rarityOf(rarity, droom.today),
     poke: pokeView(droom, data.pokes.filter((p) => ids.has(p.to)), clockDay, mine),
     comments: commentView(data.comments, ids, mine),
@@ -240,8 +240,6 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     const { a, b, metric } = body;
     if (!isVisible(a) || !isVisible(b) || a === b) return send(res, 400, { error: 'no_member' });
     if (!isBetMetric(metric)) return send(res, 400, { error: 'bad_request' });
-    const penalty = cleanPenalty(body.penalty);
-    if (!penalty) return send(res, 400, { error: 'bad_penalty' });
     let level: number | undefined;
     if (metric === 'level') {
       const top = Math.max(lvOf(a as string)?.lv ?? 0, lvOf(b as string)?.lv ?? 0);
@@ -253,7 +251,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       .data(code)
       .bets.map((x) => judgeBet(droom, x, clockDay))
       .filter((x) => !x || x.state === 'open').length;
-    const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}), penalty }, openCount, clockDay);
+    const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}) }, openCount, clockDay);
     return r.ok ? edited() : fail(r.error);
   }
 

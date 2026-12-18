@@ -8,9 +8,9 @@
  * - 깨진 파일은 옆에 보존하고 빈 상태로 시작. path 가 없으면 메모리만 (시험)
  * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스. 운영 2초). 종료 때 flush
  * - 오래된 응원, 예측, 내기 정리는 모든 쓰기와 하루 정리 주기 (pruneAll)
- * - 돈과 결제는 다루지 않음. 벌칙 문구는 40자, 링크와 숫자 열 금지, 화면은 이스케이프해서 냄
+ * - 돈과 결제는 다루지 않음. 내기는 누가 맞혔는지만 (벌칙 문구 없음, 사용자 2026-12-18). 옛 저장본의 penalty 는 읽을 때 무시
  * - 찌르기 (B1, 보기 링크, 글 없이 수만): 같은 기기 같은 멤버 하루 1번, 기기당 하루 10번 (저장본으로 셈), 방 시간당 60번
- * - 소식 한 줄 댓글 (B25, 보기 링크): 20자, 링크와 숫자 열 금지 (벌칙과 같은 규칙), 줄당 20개, 기기 시간당 10개, 방 시간당 120개.
+ * - 소식 한 줄 댓글 (B25, 보기 링크): 20자, 링크와 숫자 열 금지, 줄당 20개, 기기 시간당 10개, 방 시간당 120개.
  *   지우기는 편집 키 (방 시간당 120, 새 쓰기 상한과 따로라 댓글이 몰려도 지울 수 있음). 7일 지난 댓글은 정리
  */
 import crypto from 'node:crypto';
@@ -61,7 +61,7 @@ export const SOCIAL_LIMITS = {
 } as const;
 
 /**
- * 짧은 글 (벌칙, 댓글): NFC, 공백 하나로, 1~max 자. 제어, 서식 문자, 링크 모양, 4자리 넘는 숫자 열 (전화, 계좌) 은 거절.
+ * 짧은 글 (댓글): NFC, 공백 하나로, 1~max 자. 제어, 서식 문자, 링크 모양, 4자리 넘는 숫자 열 (전화, 계좌) 은 거절.
  * 링크와 숫자 검사는 NFKC (전각 글자, 전각 숫자를 보통 글자로) 뒤에. 도메인은 점 앞뒤 공백도 보고 영문 2자 이상 끝이면 모두.
  * 한계: 한글로 적은 숫자 (공일공) 는 못 막음 (보안 리뷰 4)
  */
@@ -77,9 +77,7 @@ export function cleanShortText(raw: unknown, max: number): string | null {
   return s;
 }
 
-/** 벌칙 문구 40자 */
-export const cleanPenalty = (raw: unknown): string | null => cleanShortText(raw, SOCIAL_RULES.penaltyMax);
-/** 소식 댓글 20자 (벌칙과 같은 규칙) */
+/** 소식 댓글 20자 */
 export const cleanComment = (raw: unknown): string | null => cleanShortText(raw, COMMENT_RULES.max);
 
 interface Cheer {

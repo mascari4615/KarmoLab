@@ -30,9 +30,9 @@
     "demo00000002": { "memberId": "demo00000002", "level": 260, "by": "2026-12-31", "set": "2026-12-10", "startT": "2561078928152" }
   },
   "bets": [
-    { "id": "d0d0d0d0d001", "a": "demo00000002", "b": "demo00000001", "metric": "weekGain", "week": "2026-12-10", "penalty": "다음 주 단톡방 첫 인사를 반말 금지로", "at": 1797000000000 },
-    { "id": "d0d0d0d0d002", "a": "demo00000004", "b": "demo00000005", "metric": "level", "week": "2026-12-14", "level": 255, "penalty": "진 사람이 이긴 사람 별명 하루 정해 주기", "at": 1797200000000 },
-    { "id": "d0d0d0d0d003", "a": "demo00000003", "b": "demo00000002", "metric": "handicap", "week": "2026-12-17", "penalty": "진 사람이 이번 주 보스 파티 물약 챙겨 오기", "at": 1797500000000 }
+    { "id": "d0d0d0d0d001", "a": "demo00000002", "b": "demo00000001", "metric": "weekGain", "week": "2026-12-10", "at": 1797000000000 },
+    { "id": "d0d0d0d0d002", "a": "demo00000004", "b": "demo00000005", "metric": "level", "week": "2026-12-14", "level": 255, "at": 1797200000000 },
+    { "id": "d0d0d0d0d003", "a": "demo00000003", "b": "demo00000002", "metric": "handicap", "week": "2026-12-17", "at": 1797500000000 }
   ],
   "rarity": [
     { "day": "2026-12-17", "members": 12, "holders": { "mvp": 1, "steady": 4, "cram": 1, "idle": 2, "specUp": 2, "chaser": 1, "nearLevel": 1, "topLevel": 1, "topPower": 1 } },

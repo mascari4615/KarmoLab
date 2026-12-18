@@ -27,8 +27,6 @@ export const SOCIAL_RULES = {
   predictMinJudged: 2,
   /** 예측 값 상한 (레벨 % 단위, 1000 = 10레벨) */
   predictMax: 1000,
-  /** 내기 벌칙 문구 글자 상한 */
-  penaltyMax: 40,
   /** 핸디캡 단위 하한 레벨 (신규 캐릭터가 늘 1등이 되지 않게) */
   handicapFloorLevel: 200,
   /** 희귀도 표본 하한 (멤버 수) */
@@ -312,7 +310,6 @@ export interface BetIn {
   /** 주간 지표면 그 주 시작 (목), level 이면 연 날 */
   week: string;
   level?: number;
-  penalty: string;
   at: number;
 }
 
@@ -324,7 +321,6 @@ export interface BetView {
   metricLabel: string;
   week: string;
   level: number | null;
-  penalty: string;
   state: 'open' | 'done';
   /** 이긴 쪽 id. 비기면 null */
   winner: string | null;
@@ -352,7 +348,7 @@ export function judgeBet(room: DerivedRoom, bet: BetIn, clockDay: string): BetVi
   const A = room.tracks.find((t) => t.id === bet.a);
   const B = room.tracks.find((t) => t.id === bet.b);
   if (!A || !B) return null;
-  const head = { id: bet.id, metric: bet.metric, metricLabel: BET_METRICS[bet.metric], week: bet.week, level: bet.level ?? null, penalty: bet.penalty };
+  const head = { id: bet.id, metric: bet.metric, metricLabel: BET_METRICS[bet.metric], week: bet.week, level: bet.level ?? null };
   let av: string | null = null;
   let bv: string | null = null;
   let done = false;
@@ -395,7 +391,7 @@ export function judgeBet(room: DerivedRoom, bet: BetIn, clockDay: string): BetVi
   const loser = winner ? (winner === A ? B : A) : null;
   const text = !done
     ? bet.metric === 'level' ? `누가 먼저 Lv${bet.level} 에 닿을까` : `${shortDate(addDays(bet.week, 6))} 이 지나면 판정`
-    : winner ? `${winner.name} 승. ${loser!.name}${josa(loser!.name, '이', '가')} 벌칙` : '비김. 벌칙 없음';
+    : winner ? `${winner.name} 승` : '비김';
   return { ...head, a: { memberId: A.id, name: A.name, value: av }, b: { memberId: B.id, name: B.name, value: bv }, state: done ? 'done' : 'open', winner: winner?.id ?? null, loserName: loser?.name ?? null, text };
 }
 

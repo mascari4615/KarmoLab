@@ -2,7 +2,7 @@
  * 방 안 쓰기 놀이 API 시험. 저장소는 getRoom, canEdit 만 쓰는 가짜, 시계는 바꿀 수 있음.
  * - 권한: 응원, 예측은 보기 링크로 가능 (토큰 필수), 개인 목표와 내기는 편집 키, 모의 방은 읽기만
  * - 속도 제한: IP 분당 쓰기, IP 마다 하루 새 기기
- * - 글자 제한: 벌칙 문구 40자, 링크와 숫자 열 거절. 문구는 그대로 저장 (화면이 이스케이프)
+ * - 내기는 누가 맞혔는지만 (벌칙 문구 없음, 옛 저장본의 벌칙은 읽을 때 무시)
  * - 저장 파일이 깨지면 빈 상태로 시작하고 원본 보존
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { MapleRoomStore, Room } from '../store.ts';
-import { SocialStore, SOCIAL_LIMITS, cleanPenalty } from '../social.ts';
+import { SocialStore, SOCIAL_LIMITS } from '../social.ts';
 import { socialRoute } from './social.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
@@ -177,18 +177,16 @@ describe('편집 링크 전용', () => {
     assert.deepEqual(((await off.json()) as any).goals, []);
   });
 
-  it('내기: 편집 키 없으면 403, 지표 목록 밖 거절, 벌칙 문구 40자, 지우기', async () => {
-    const bet = { a: 'demo00000002', b: 'demo00000001', metric: 'weekGain', penalty: '단톡방 첫 인사 존댓말' };
+  it('내기: 편집 키 없으면 403, 지표 목록 밖 거절, 지우기', async () => {
+    const bet = { a: 'demo00000002', b: 'demo00000001', metric: 'weekGain' };
     assert.equal((await post('bet', bet)).status, 403);
     assert.equal((await post('bet', { ...bet, metric: 'money' }, { key: EDIT })).status, 400);
     assert.equal((await post('bet', { ...bet, b: bet.a }, { key: EDIT })).status, 400);
-    assert.equal((await post('bet', { ...bet, penalty: '가'.repeat(41) }, { key: EDIT })).status, 400);
-    assert.equal((await post('bet', { ...bet, penalty: '' }, { key: EDIT })).status, 400);
     assert.equal((await post('bet', { ...bet, metric: 'level', level: 255 }, { key: EDIT })).status, 400); // 이미 도착한 레벨
-    const r = await post('bet', { ...bet, penalty: '가'.repeat(40) }, { key: EDIT });
+    const r = await post('bet', bet, { key: EDIT });
     assert.equal(r.status, 200);
     const b = ((await r.json()) as any).bets[0];
-    assert.deepEqual([b.state, b.week, b.penalty.length], ['open', '2026-12-17', 40]);
+    assert.deepEqual([b.state, b.week, 'penalty' in b], ['open', '2026-12-17', false]);
     const lv = await post('bet', { ...bet, metric: 'level', level: 270 }, { key: EDIT });
     assert.equal(lv.status, 200);
     assert.equal((await post('bet', { remove: b.id })).status, 403);
@@ -197,14 +195,32 @@ describe('편집 링크 전용', () => {
     assert.equal((await post('bet', { remove: b.id }, { key: EDIT })).status, 404);
   });
 
-  it('벌칙 문구: 태그 글자는 그대로 저장 (화면이 이스케이프), 링크와 숫자 열, 보이지 않는 글자는 거절', async () => {
+  it('벌칙 칸 없음 (사용자 2026-12-18): 보낸 penalty 는 저장 안 함, 옛 저장본의 벌칙은 응답에 안 나감, 판정 글은 누가 이겼는지만', async () => {
     const r = await post('bet', { a: 'demo00000002', b: 'demo00000001', metric: 'handicap', penalty: '<img src=x onerror=alert(1)>' }, { key: EDIT });
     assert.equal(r.status, 200);
-    assert.equal(((await r.json()) as any).bets[0].penalty, '<img src=x onerror=alert(1)>');
-    assert.equal(cleanPenalty('  커피   사기  '), '커피 사기');
-    for (const bad of ['https://evil.example', 'www.example', 'example.com 들어가기', '010-1234-5678 로 연락', '계좌 1002 3456', '‮거꾸로', 'a\u0000b', 42, null])
-      assert.equal(cleanPenalty(bad), null, String(bad));
-    assert.equal(cleanPenalty('Lv 270 먼저 찍기'), 'Lv 270 먼저 찍기');
+    assert.ok(!fs.existsSync(socialPath) || !fs.readFileSync(socialPath, 'utf8').includes('penalty'));
+    // 옛 저장본: penalty 가 남은 내기
+    const old = { version: 1, rooms: { [CODE]: { cheers: [], preds: [], goals: {}, bets: [{ id: 'a1a1a1a1a1a1', a: 'demo00000002', b: 'demo00000001', metric: 'weekGain', week: '2026-12-10', at: 0 }] } } };
+    const oldPath = path.join(path.dirname(socialPath), 'old.json');
+    fs.writeFileSync(oldPath, JSON.stringify(old));
+    const store = { getRoom: (c: string) => (c === CODE ? room : null), canEdit: () => false, markActive: () => {} } as unknown as MapleRoomStore;
+    const route = socialRoute(store, new SocialStore(oldPath, () => clock), demoPath, { trustProxy: true, now: () => clock });
+    const srv = http.createServer(async (req, res) => {
+      const url = new URL(req.url ?? '/', 'http://local');
+      if (!(await route(req, res, url, url.pathname.split('/').filter(Boolean)))) res.writeHead(404).end();
+    });
+    await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
+    const ad = srv.address();
+    try {
+      const body = await (await fetch(`http://127.0.0.1:${typeof ad === 'object' && ad ? ad.port : 0}/api/rooms/${CODE}/social`)).text();
+      assert.ok(!body.includes('옛 벌칙') && !body.includes('penalty') && !body.includes('벌칙'), body.slice(0, 200));
+      const bets = (JSON.parse(body) as { bets: Array<{ state: string; text: string }> }).bets;
+      assert.equal(bets.length, 1);
+      assert.equal(bets[0].state, 'done');
+      assert.match(bets[0].text, /^(.+ 승|비김)$/);
+    } finally {
+      await new Promise<void>((ok) => srv.close(() => ok()));
+    }
   });
 });
 
@@ -229,13 +245,13 @@ describe('내기 상한과 정리 (보안 리뷰 3 M5)', () => {
 
   it('오래된 내기는 내기 쓰기와 하루 정리 주기 (pruneAll) 에서 지움', async () => {
     const s = new SocialStore(null, () => clock);
-    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-09-03', penalty: 'x' }, 0, '2026-09-03');
+    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-09-03' }, 0, '2026-09-03');
     assert.equal(s.data(CODE).bets.length, 1);
     s.pruneAll('2026-12-17');
     assert.equal(s.data(CODE).bets.length, 0);
-    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-09-03', penalty: 'x' }, 0, '2026-09-03');
-    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-12-17', penalty: 'y' }, 0, '2026-12-17');
-    assert.deepEqual(s.data(CODE).bets.map((b) => b.penalty), ['y']);
+    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-09-03' }, 0, '2026-09-03');
+    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-12-17' }, 0, '2026-12-17');
+    assert.deepEqual(s.data(CODE).bets.map((b) => b.week), ['2026-12-17']);
   });
 
   it('저장은 디바운스: 몰린 쓰기는 한 번만 쓰고, flush 로 바로, 디스크 오류는 요청을 안 깸', async () => {
