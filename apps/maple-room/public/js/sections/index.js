@@ -74,6 +74,7 @@ export const SECTIONS = [
   'gap',
   'moments',
   'meter',
+  'festival',
   'gtype',
   'manage',
   'settings',

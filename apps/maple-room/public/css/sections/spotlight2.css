@@ -43,3 +43,13 @@
 .sx-mt-cell small{font-size:var(--fs-xs);color:var(--fg-3)}
 .sx-mt-ref{margin:var(--sp-3) 0 0;font-size:var(--fs-sm);color:var(--fg-2);text-align:center}
 .sx-mt-ref b{color:var(--fg)}
+
+/* 레벨업 축제일 (C18) */
+.sx-fs-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:var(--sp-2);max-width:420px}
+.sx-fs-cal b{font-size:var(--fs-xs);font-weight:600;color:var(--fg-3);text-align:center}
+.sx-fs-c{display:grid;place-items:center;aspect-ratio:1;max-height:44px;border-radius:6px;background:var(--surface-2);font-style:normal;font-size:var(--fs-xs);font-weight:700;color:var(--fg-2)}
+.sx-fs-c.out{background:transparent}
+.sx-fs-c.some{background:color-mix(in srgb,var(--up) 18%,var(--surface-2))}
+.sx-fs-c.fest{background:var(--acc);color:var(--bg);font-weight:800}
+.sx-fs-d{flex:none;width:52px;white-space:nowrap}
+.sx-fs-who{display:flex;flex-wrap:wrap;gap:2px var(--sp-2);min-width:0;font-size:var(--fs-xs)}

@@ -35,6 +35,7 @@ import { leaderGap } from '../derive/leader-gap.ts';
 import { moments } from '../derive/moments.ts';
 import { growthType } from '../derive/growth-type.ts';
 import { roomMeter } from '../derive/room-meter.ts';
+import { festival } from '../derive/festival.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -62,6 +63,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     moments: moments(droom, comp, from, today),
     types: growthType(droom, from, today),
     meter: roomMeter(droom, from, today),
+    festival: festival(droom, from, today),
   });
 }
 
