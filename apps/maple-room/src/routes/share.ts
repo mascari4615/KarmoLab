@@ -1,6 +1,7 @@
 /**
  * 공유 (WP8e). 단톡방 미리보기 주소와 성향 클럽.
- * - GET /s/:code          미리보기 전용 HTML. 방별 og:title (방 이름), og:description (오늘의 한 줄 + 이어달리기) 을 넣고 /#코드 로 넘김.
+ * - GET /s/:code          미리보기 전용 HTML. og:title 은 사이트 이름 「메이플 친구방」 만, og:description 없음 (방 이름, 닉네임,
+ *                         오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그림은 글자 없는 막대. /#코드 로 넘김.
  *                         방 주소 (/#코드) 는 # 뒤라 서버가 방을 몰라 미리보기를 못 줌. 이 주소는 보기 링크와 같은 권한 (읽기만)
  * - GET /s/:code/og.png   미리보기 그림 (src/og-png.ts, 글자 없는 막대)
  * - GET /s/demo, /s/demo/og.png  모의 방
@@ -15,7 +16,6 @@ import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { SECURITY_HEADERS, send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe, seasonRace } from '../derive/bundle.ts';
 import { seasonOf, settingsKey } from '../room-settings.ts';
-import { relay, todayLine } from '../derive/room.ts';
 import { seasonClubs } from '../derive/clubs.ts';
 import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
@@ -24,7 +24,6 @@ import { ogImage } from '../og-png.ts';
 /** 화면 색 (public/js/core.js COLORS 와 같은 값, 같은 순서). 보이는 멤버 순서로 */
 const COLORS = ['#d9622b', '#2b7bd9', '#2aa36b', '#a64bd1', '#d1a21f', '#d12b6e', '#1fa7b8', '#7a8c1c', '#8a5a3c', '#5b6bd6', '#c2549f', '#6f7a86'];
 const DEFAULT_ORIGIN = 'https://maple.mascari4615.com';
-const DESC_MAX = 160;
 const CACHE_MAX = 32;
 
 /** og:image 는 절대 주소가 필요. MAPLE_ROOM_ORIGIN (https 출처만) 이 없으면 운영 주소 */
@@ -39,26 +38,14 @@ export function publicOrigin(raw: string | undefined = process.env.MAPLE_ROOM_OR
 }
 
 export const escAttr = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-/** 제어 문자와 줄 구분 문자 (U+2028, U+2029) */
-const CONTROL = new RegExp('[' + String.fromCharCode(0x2028, 0x2029) + ']|[\x00-\x1f\x7f]', 'g');
-/** 제어 문자 빼고 한 줄로, 길이 자름 */
-const oneLine = (s: string, max: number): string => {
-  const t = [...s.replace(CONTROL, ' ').replace(/\s+/g, ' ').trim()];
-  return t.length > max ? t.slice(0, max - 1).join('') + '…' : t.join('');
-};
 
 type Loaded = { id: string; room: Pick<Room, 'name' | 'members'> & Partial<Room>; seasonStart: string; seasonEnd?: string | null };
 
-/** 미리보기 문구. 방 이름, 오늘의 한 줄 (닉네임 포함, 사용자 결정 추천안), 이어달리기 */
-export function shareMeta(room: Pick<Room, 'name' | 'members'>, seasonStart: string): { title: string; description: string } {
-  const droom = derivedRoomOf(room, seasonStart);
-  const line = todayLine(droom);
-  const desc = droom.tracks.length ? `${line.text}. ${relay(droom).text}` : line.text;
-  return { title: oneLine(room.name || '메이플 친구방', 60), description: oneLine(desc, DESC_MAX) };
-}
+/** 미리보기 제목. 사이트 이름만 (방마다 같은 값, 방 정보가 단톡방 미리보기에 안 나감) */
+export const SHARE_TITLE = '메이플 친구방';
 
-export function sharePage(code: string, room: Pick<Room, 'name' | 'members'>, seasonStart: string, origin: string): string {
-  const { title, description } = shareMeta(room, seasonStart);
+export function sharePage(code: string, origin: string): string {
+  const title = SHARE_TITLE;
   const target = `/#${code}`;
   const page = `${origin}/s/${code}`;
   return `<!doctype html>
@@ -66,18 +53,17 @@ export function sharePage(code: string, room: Pick<Room, 'name' | 'members'>, se
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>${escAttr(title)} - 메이플 친구방</title>
+<title>${escAttr(title)}</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="메이플 친구방">
 <meta property="og:title" content="${escAttr(title)}">
-<meta property="og:description" content="${escAttr(description)}">
 <meta property="og:url" content="${escAttr(page)}">
 <meta property="og:image" content="${escAttr(page)}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="refresh" content="0;url=${escAttr(target)}">
-</head><body><p><a href="${escAttr(target)}">${escAttr(title)} 방으로 가기</a></p></body></html>
+</head><body><p><a href="${escAttr(target)}">방으로 가기</a></p></body></html>
 `;
 }
 
@@ -155,7 +141,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       return true;
     }
     if (parts.length === 2) {
-      sendHtml(res, sharePage(code, got.room, got.seasonStart, origin), method === 'HEAD');
+      sendHtml(res, sharePage(code, origin), method === 'HEAD');
       return true;
     }
     let hit = pngCache.get(got.id);

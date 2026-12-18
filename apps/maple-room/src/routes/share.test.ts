@@ -64,27 +64,15 @@ describe('공유 주소 /s/:code', () => {
     assert.ok(!text.includes('다른방비밀이름'));
   });
 
-  it('og 문구는 이스케이프 (태그, 따옴표가 속성을 못 깸)', async () => {
+  it('미리보기는 사이트 이름만 (사용자 2026-12-18): 방 이름, 닉네임, 오늘의 한 줄, og:description 없음', async () => {
     const { text } = await get(`/s/${CODE}`);
-    assert.ok(!text.includes('<script>'));
-    assert.ok(!text.includes('<b>'));
-    const title = meta(text, 'og:title')!;
-    assert.equal(title, escAttr('"><script>alert(1)</script> 방'));
-    const desc = meta(text, 'og:description')!;
-    assert.ok(desc.length > 0);
-    assert.ok(!/[<>"]/.test(desc));
-    // meta 줄은 모두 한 줄 (속성 밖으로 새는 줄 없음)
+    assert.equal(meta(text, 'og:title'), '메이플 친구방');
+    assert.equal(meta(text, 'og:site_name'), '메이플 친구방');
+    assert.equal(meta(text, 'og:description'), undefined);
+    assert.match(text, /<title>메이플 친구방<\/title>/);
+    assert.ok(!text.includes('script') && !text.includes('<b>') && !text.includes(' 방<'), '방 이름 없음');
+    for (const m of room.members) assert.ok(!text.includes(escAttr(m.name)) && !text.includes(m.name), m.name);
     for (const line of text.split('\n').filter((l) => l.startsWith('<meta property'))) assert.match(line, /^<meta property="[a-z:_]+" content="[^"<>]*">$/);
-  });
-
-  it('숨긴 멤버 닉네임은 미리보기에 안 나옴', async () => {
-    const before = await get(`/s/${CODE}`);
-    // 지금 미리보기에 이름이 나온 멤버를 숨김
-    const hidden = room.members.find((m) => before.text.includes(escAttr(m.name)))!;
-    assert.ok(hidden, '미리보기에 닉네임이 하나는 있음');
-    room.members = room.members.map((m) => (m === hidden ? { ...m, hidden: true } : m));
-    const after = await get(`/s/${CODE}`);
-    assert.ok(!after.text.includes(escAttr(hidden.name)));
   });
 
   it('없는 코드, 형식 밖 코드, 키를 붙인 주소는 404', async () => {
@@ -102,7 +90,7 @@ describe('공유 주소 /s/:code', () => {
     const { status, text } = await get('/s/demo');
     assert.equal(status, 200);
     assert.match(text, /url=\/#demo"/);
-    assert.equal(meta(text, 'og:title'), '모의 친구방 (60일)');
+    assert.equal(meta(text, 'og:title'), '메이플 친구방');
   });
 
   it('미리보기 그림은 1200x630 PNG', async () => {
