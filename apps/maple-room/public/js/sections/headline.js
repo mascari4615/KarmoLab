@@ -13,10 +13,11 @@ export default {
     const top = $('headline');
     top.dataset.owner = 'headline';
     top.style.removeProperty('--hc');
-    // 리그 배지 자리: 시즌 며칠째 (시즌 끝 날짜는 아직 정본이 없어 남은 날 대신 지난 날)
-    const day = Math.max(1, Math.round((Date.parse(d.today) - Date.parse(d.seasonStart)) / 864e5) + 1);
+    // 리그 배지 자리: 시즌 며칠째. 방 설정에 끝날이 있으면 남은 날, 지났으면 시즌 끝 (서버 season)
+    const day = d.season?.day ?? Math.max(1, Math.round((Date.parse(d.today) - Date.parse(d.seasonStart)) / 864e5) + 1);
+    const [label, cap, value] = d.season?.over ? ['시즌 끝', '시즌', '끝'] : d.season?.left != null ? [`시즌 남은 ${d.season.left}일`, '남은', `${d.season.left}일`] : [`시즌 ${day}일째`, '시즌', `D+${day}`];
     // 빈 방은 시즌 날짜 배지와 이어달리기 없이 안내 한 줄
-    const badge = d.members.length ? `<div class="hl-badge" aria-label="시즌 ${day}일째"><small>시즌</small><b class="num">D+${day}</b></div>` : '';
+    const badge = d.members.length ? `<div class="hl-badge" aria-label="${label}"><small>${cap}</small><b class="num">${value}</b></div>` : '';
     top.innerHTML = `${badge}<div class="hl-text">${esc(d.todayLine.text)}${d.relay.text ? `<small>${esc(d.relay.text)}</small>` : ''}</div>`;
     $('headlineDay').textContent = shortDate(d.today) + ' 기준';
     const cards = d.overtakes.slice(0, 4).map((o) => `<div class="dv-card"><small>${esc(shortDate(o.d))}${o.d === d.today ? ' 오늘' : ''} 추월</small><b>${who(o.passerId, o.passer)}</b><span class="muted">앞지른 상대 ${who(o.passedId, o.passed)}</span></div>`).join('');

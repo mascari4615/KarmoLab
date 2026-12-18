@@ -46,4 +46,5 @@ export const SECTIONS = [
   'clubs',
   'sharecard',
   'manage',
+  'settings',
 ];
