@@ -66,3 +66,10 @@ export function faceAvatar(m, face, cls = '') {
   const tip = face?.label || (face ? ACTION_LABEL[face.act] : '');
   return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${colorOf(m)}" data-fb="${esc((m.cls || m.name || '?').slice(0, 1))}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
 }
+
+/** 빈 방의 머리 카드 미리보기 (개편 5). 얼굴 자리는 흐린 원, 무엇이 뜨는지 한 줄. rank.js 기본 카드와 headline.js 가 같이 씀 */
+export function ghostHero() {
+  return '<div class="hero ghost"><div class="hero-fig"><span class="av hero-av" aria-hidden="true"></span><span class="hero-crown num" aria-hidden="true">1</span></div>'
+    + '<div class="hero-text"><small class="hero-k">오늘 1등 자리</small><b class="hero-name">가장 많이 올린 친구</b>'
+    + '<p class="hero-line">닉네임을 넣고 하루가 지나면 그날 경험치를 가장 많이 올린 친구가 여기 크게 떠요</p></div></div>';
+}

@@ -6,7 +6,7 @@
 // 방 머리의 오늘 1등 카드 (#headline) 도 기본 문장으로 채움. headline 구역이 맡으면 (data-owner) 손대지 않음
 import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN, isStale } from '../core.js';
 import { derived } from '../derived.js';
-import { faceAvatar, roomFaces } from '../face.js';
+import { faceAvatar, roomFaces, ghostHero } from '../face.js';
 import { lv, tidy, ago } from '../format.js';
 import { backdropClass } from '../contests.js';
 import { isSpectator, poseFace, showcaseChips, watchList } from '../prefs.js';
@@ -18,7 +18,7 @@ const lastGain = (m) => (m.series.length > 1 ? prog(m.series[m.series.length - 1
 function headline(rows) {
   const el = $('headline');
   if (!el || el.dataset.owner) return;
-  if (!rows.length) { el.innerHTML = ''; return; }
+  if (!rows.length) { el.style.removeProperty('--hc'); el.innerHTML = ghostHero(); return; }
   const who = rows[0];
   const first = !rows.some((m) => lastGain(m) != null);
   el.style.setProperty('--hc', colorOf(who));

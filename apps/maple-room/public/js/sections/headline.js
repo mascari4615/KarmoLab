@@ -4,7 +4,7 @@
 // 묶음이 오면 #headline 을 맡음 (data-owner). 오기 전에는 rank.js 기본 카드가 그대로 보임
 import { $, esc, visible, colorOf, roomHash } from '../core.js';
 import { derived, notReady, who, shortDate, ranked } from '../derived.js';
-import { faceAvatar, roomFaces } from '../face.js';
+import { faceAvatar, roomFaces, ghostHero } from '../face.js';
 import { lv, tidy, exp } from '../format.js';
 
 // 공유 아이콘: Lucide share-2 (ISC)
@@ -15,7 +15,7 @@ function hero(d) {
   top.dataset.owner = 'headline';
   const members = visible();
   const list = ranked(d);
-  if (!list.length) { top.innerHTML = ''; top.style.removeProperty('--hc'); return; }
+  if (!list.length) { top.innerHTML = ghostHero(); top.style.removeProperty('--hc'); return; }
   const mvp = d.medals?.today?.[0];
   const pickId = mvp?.memberId ?? list[0].id;
   const m = members.find((x) => x.id === pickId);
