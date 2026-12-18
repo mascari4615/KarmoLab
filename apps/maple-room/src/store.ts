@@ -50,6 +50,14 @@ export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 export const ROOM_ADD_DAILY_CALLS = MAX_MEMBERS_PER_ROOM * 4;
 /** 멤버 추가가 서비스 전체에서 하루에 쓰는 몫 = 전역 예산의 20%. 추가 남용이 다른 방 갱신을 굶기지 않게 */
 export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_ADD_DAILY_CALLS, Math.floor(dailyBudget * 0.2));
+/**
+ * 넥슨에서 「없음」 으로 끝난 추가의 하루 상한 (보안 리뷰 3 M3). 성공 추가는 위 추가 몫 그대로.
+ * - 방마다 하루 10회. 넘으면 그 방 추가는 그날 add_fail_limit (넥슨 호출 전에 막음)
+ * - 서비스 전체 하루 60회. 넘으면 오늘 「없음」 이 한 번이라도 난 방만 막음 (깨끗한 방의 정상 추가는 계속)
+ *   그래서 없는 닉네임으로 쓸 수 있는 전역 추가 몫은 최대 60 + 방 수 (20) 회, 나머지는 성공 추가 몫
+ */
+export const ROOM_ADD_FAILS_PER_DAY = 10;
+export const ADD_FAILS_PER_DAY = 60;
 /** 넥슨에 없던 닉네임을 다시 묻지 않는 시간 (같은 닉네임 반복 조회로 추가 몫을 태우지 않게) */
 export const MISSING_NICKNAME_TTL_MS = 3600e3;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
@@ -118,6 +126,8 @@ export interface Room {
   calls?: { day: string; count: number };
   /** 오늘 (KST) 이 방이 멤버 추가로 쓴 넥슨 호출 수 (추가 전용 몫) */
   addCalls?: { day: string; count: number };
+  /** 오늘 (KST) 이 방의 추가가 넥슨 「없음」 으로 끝난 수 (ROOM_ADD_FAILS_PER_DAY) */
+  addFails?: { day: string; count: number };
   /** 마지막 갱신 결과. 끝난 시각과 일시 오류로 못 받은 수 */
   lastRun?: { at: number; failed: number };
   /** 과거 채우기 차례. 마지막으로 하루를 받은 멤버의 공개 id, 다음은 그 뒤 멤버부터 */
@@ -138,6 +148,8 @@ interface State {
   createdToday?: { day: string; count: number };
   /** 그날 서비스 전체에서 멤버 추가로 쓴 넥슨 호출 수 */
   addCallsToday?: { day: string; count: number };
+  /** 그날 서비스 전체에서 넥슨 「없음」 으로 끝난 추가 수 (ADD_FAILS_PER_DAY) */
+  addFailsToday?: { day: string; count: number };
   /** 방 만든 사람 가명 열쇠 (16진 64자, 처음 만들 때 생김). 가명이 4자라 IP 를 되돌릴 수 없음 */
   creatorKey?: string;
 }
@@ -147,13 +159,16 @@ export interface StoreOptions {
   /** 멤버 추가 전용 몫. 방마다, 서비스 전체 */
   roomAddDailyCalls?: number;
   addDailyCalls?: number;
+  /** 「없음」 으로 끝난 추가 상한. 방마다, 서비스 전체 */
+  roomAddFailsPerDay?: number;
+  addFailsPerDay?: number;
   createsPerIpPerDay?: number;
   createsPerDay?: number;
   /** 상세 탭 하루 몫 (collect/detail.ts 와 같은 값). 주간 수집이 남겨 둘 몫 계산에 씀 */
   detailDailyCalls?: number;
 }
 
-export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy';
+export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy' | 'add_fail_limit';
 export type RefreshError = 'no_room' | 'busy' | 'cooldown' | 'quota' | 'budget';
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
@@ -211,6 +226,8 @@ export class MapleRoomStore {
   private readonly roomDailyCalls: number;
   private readonly roomAddDailyCalls: number;
   private readonly addDailyCalls: number;
+  private readonly roomAddFailsPerDay: number;
+  private readonly addFailsPerDay: number;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
   private readonly detailDailyCalls: number;
@@ -228,6 +245,8 @@ export class MapleRoomStore {
     this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
     this.roomAddDailyCalls = options.roomAddDailyCalls ?? ROOM_ADD_DAILY_CALLS;
     this.addDailyCalls = options.addDailyCalls ?? addDailyCallsFor(DEFAULT_DAILY_CALLS);
+    this.roomAddFailsPerDay = options.roomAddFailsPerDay ?? ROOM_ADD_FAILS_PER_DAY;
+    this.addFailsPerDay = options.addFailsPerDay ?? ADD_FAILS_PER_DAY;
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
@@ -243,7 +262,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, creatorKey: parsed.creatorKey });
+      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, addFailsToday: parsed.addFailsToday, creatorKey: parsed.creatorKey });
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -496,6 +515,7 @@ export class MapleRoomStore {
     const asked = nickname.trim().normalize('NFC');
     const missKey = `${code}|${asked}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
+    if (this.addFailsBlocked(room)) return { ok: false, error: 'add_fail_limit' };
     const guard = this.lock(code);
     let handedOff = false;
     try {
@@ -504,6 +524,7 @@ export class MapleRoomStore {
       if (found === 'missing') {
         for (const [key, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(key);
         this.missing.set(missKey, this.now());
+        this.countAddFail(room);
       }
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
       const ocid = found;
@@ -537,6 +558,23 @@ export class MapleRoomStore {
     } finally {
       if (!handedOff) guard.release();
     }
+  }
+
+  /** 오늘 이 방 추가가 「없음」 상한에 걸렸나. 방 10회, 또는 전역 60회를 넘은 뒤 오늘 실패가 있는 방 */
+  private addFailsBlocked(room: Room): boolean {
+    const today = kstDate(this.now());
+    const mine = room.addFails?.day === today ? room.addFails.count : 0;
+    const all = this.state.addFailsToday?.day === today ? this.state.addFailsToday.count : 0;
+    return mine >= this.roomAddFailsPerDay || (all >= this.addFailsPerDay && mine > 0);
+  }
+
+  private countAddFail(room: Room): void {
+    const today = kstDate(this.now());
+    if (room.addFails?.day !== today) room.addFails = { day: today, count: 0 };
+    if (this.state.addFailsToday?.day !== today) this.state.addFailsToday = { day: today, count: 0 };
+    room.addFails.count += 1;
+    this.state.addFailsToday.count += 1;
+    this.save();
   }
 
   /** 멤버 숨김과 복귀. 기록은 지우지 않음. pid = 공개 id */
