@@ -122,3 +122,6 @@
 .sx-hx-p{margin-left:auto;font-size:var(--fs-xs);color:var(--fg-3)}
 .sx-hx-p b{font-size:var(--fs-md);color:var(--fg)}
 .sx-hx-bar{flex:none;height:10px}
+
+/* 컨디션 (C19) 점선 범례 */
+.sp-legend i.sx-dash{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px);height:3px;width:16px;border-radius:0}

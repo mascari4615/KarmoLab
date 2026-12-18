@@ -72,6 +72,7 @@ export const SECTIONS = [
   'forecast',
   'splits',
   'gap',
+  'condition',
   'moments',
   'meter',
   'festival',
