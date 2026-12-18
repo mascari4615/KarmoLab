@@ -29,16 +29,34 @@
 <link rel="stylesheet" href="css/sections/spotlight.css">
 <link rel="stylesheet" href="css/sections/spotlight2.css">
 <link rel="stylesheet" href="css/sections/dresser.css">
+<link rel="stylesheet" href="css/onboarding.css">
 </head>
 <body><main>
 <div class="brand">메이플 친구방</div>
 
-<section id="start" class="hide">
-  <h1>친구들과 이번 시즌<br>성장을 같이 보는 방</h1>
-  <p>캐릭터 닉네임만 넣으면 매일 누가 얼마나 올랐는지 순위와 그래프로 보여 줍니다.</p>
-  <div class="row"><input id="roomName" placeholder="방 이름 (예: 챌린저스 시즌방)" maxlength="30" aria-label="방 이름"><input id="createSecret" class="hide" type="password" placeholder="운영자 비밀" maxlength="200" autocomplete="off" aria-label="운영자 비밀"><button id="make" class="primary">방 만들기</button></div>
-  <p class="msg" id="startMsg"></p>
-  <p class="sub mt-3"><a href="#demo">예시 방 보기</a></p>
+<!-- 첫 화면 (온보딩 개편 2026-12-18). 그림과 동작은 js/onboard.js, 모양은 css/onboarding.css -->
+<section id="start" class="hide ob-start">
+  <div class="ob-copy">
+    <p class="ob-kicker">메이플스토리 친구 리그</p>
+    <h1>오늘 누가 제일 많이<br>올렸는지 친구들과 겨뤄요</h1>
+    <p class="ob-lead">캐릭터 닉네임만 넣으면 매일 새벽 기록을 모아 순위, 메달, 그래프로 보여 줘요. 로그인 없이 링크 하나로 같이 봐요.</p>
+    <form id="obCreate" class="ob-create">
+      <label for="roomName" class="ob-label">방 이름 <span>(비워 두면 친구방)</span></label>
+      <input id="roomName" placeholder="예: 챌린저스 시즌방" maxlength="30" autocomplete="off">
+      <input id="createSecret" class="hide" type="password" placeholder="운영자 비밀" maxlength="200" autocomplete="off" aria-label="운영자 비밀">
+      <button id="make" type="submit" class="primary">방 만들기</button>
+      <p class="ob-season" id="obSeason">시즌 기록의 시작일은 모든 방이 같아요. 바꾸려면 방을 만든 뒤 관리 탭에서.</p>
+      <p class="msg" id="startMsg" aria-live="polite"></p>
+    </form>
+    <ol class="ob-how" aria-label="시작하는 순서"><li>방 만들기</li><li>닉네임 붙여 넣기</li><li>링크 보내기</li></ol>
+  </div>
+  <a class="ob-preview" href="#demo" aria-label="예시 방 열어 보기">
+    <span class="ob-pv-head"><b>오늘의 리그</b><span class="ob-badge">예시 방</span></span>
+    <span class="ob-pv-cols"><span>오늘 순위</span><span>오늘 오른 경험치</span></span>
+    <ol class="ob-rows" id="obPreview"><li class="ob-pv-none">예시 순위를 불러오는 중</li></ol>
+    <span class="ob-pv-foot" id="obPvFoot">매일 새벽 순위가 바뀌어요.</span>
+    <span class="ob-pv-go">예시 방 둘러보기</span>
+  </a>
 </section>
 
 <!-- 셸. 방 머리 (이름, 갱신, 링크) 아래에 js/shell.js 가 기둥 둘을 만듦: 옆 = 오늘 1등 머리 카드 #headline + 순위, 본 = 탭 바 + 구역 (js/sections/index.js 순서) -->
@@ -56,6 +74,8 @@
     </div>
     <p class="msg hide" id="notice"></p>
     <div class="row edit-row" id="editRow"><input id="nick" placeholder="캐릭터 닉네임" maxlength="12" aria-label="캐릭터 닉네임"><button id="add" class="primary">추가</button><button id="refresh">갱신</button></div>
+    <!-- 처음 쓰는 사람 안내 (편집 링크 = 닉네임 넣기와 보기 링크 보내기, 보기 링크 = 한 줄 소개, 기록 첫날 안내). js/onboard.js -->
+    <div id="onboard" class="ob hide"></div>
     <p class="linkbox hide" id="editHint">편집 링크는 닉네임 추가, 빼기, 갱신까지 됩니다. 친구에게는 보기 링크를 주세요.</p>
   </header>
   <!-- 오늘 1등 머리 카드. headline 구역이 채움 (묶음 전에는 rank.js 기본 문장). README 디자인 규칙 -->
@@ -65,4 +85,5 @@
 </main>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/shell.js"></script>
+<script type="module" src="js/onboard.js"></script>
 </body></html>

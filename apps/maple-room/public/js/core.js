@@ -121,7 +121,7 @@ export async function api(path, method = 'GET', body, extraHeaders = {}) {
   return json;
 }
 export const say = (el, text, err) => { el.textContent = text; el.className = 'msg' + (err ? ' err' : ''); };
-export const ERR = { no_key: '서버에 넥슨 키가 없습니다.', not_found: '그 닉네임을 넥슨에서 못 찾았습니다.', duplicate: '이미 방에 있는 캐릭터입니다.', full: '방이 가득 찼습니다 (12명).', busy: '지금 기록을 받는 중입니다. 잠시 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했습니다. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방입니다.', upstream: '넥슨에서 응답을 못 받았습니다.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자 이내입니다.', rooms_full: '방을 더 만들 수 없습니다 (최대 20개).', forbidden: '편집 링크로만 바꿀 수 있습니다.', budget: '오늘 넥슨 조회 한도를 다 썼습니다. 내일 다시 시도해 주세요.', no_member: '없는 멤버입니다.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼습니다. 내일 이어서 받습니다.', add_quota: '오늘은 멤버 추가 조회를 더 할 수 없습니다. 내일 다시 시도해 주세요.',ip_limit: '오늘은 방을 더 만들 수 없습니다 (하루 2개).', day_limit: '오늘 만들 수 있는 방을 모두 만들었습니다. 내일 다시 시도해 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요합니다.' };
+export const ERR = { no_key: '서버에 넥슨 키가 없어 지금은 닉네임을 넣을 수 없어요.', not_found: '넥슨에서 그 닉네임을 못 찾았어요. 띄어쓰기 없이 캐릭터 이름 그대로 넣었는지 확인해 주세요.', duplicate: '이미 방에 있는 캐릭터예요.', full: '방이 가득 찼어요. 한 방에는 12명까지 들어가요.', busy: '친구 기록을 받는 중이에요. 몇 초 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했어요. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방이에요. 링크가 잘리지 않았는지 확인해 주세요.', upstream: '넥슨에서 응답이 없어요. 잠시 뒤 다시 눌러 주세요.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자까지예요.', rooms_full: '지금은 서버의 방이 모두 찼어요 (최대 20개). 예시 방을 먼저 둘러봐 주세요.', forbidden: '편집 링크로만 바꿀 수 있어요.', budget: '오늘 넥슨 조회를 서비스 전체가 다 썼어요. 자정이 지나면 다시 넣을 수 있어요. 이미 넣은 친구 기록은 그대로 쌓여요.', no_member: '없는 멤버예요.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼어요. 남은 기록은 내일 이어서 받아요.', add_quota: '오늘 넣을 수 있는 닉네임 조회를 다 썼어요. 자정이 지나면 다시 넣을 수 있어요.', ip_limit: '이 인터넷에서는 하루에 방을 2개까지 만들 수 있어요. 내일 다시 만들어 주세요.', day_limit: '오늘 만들 수 있는 방이 모두 만들어졌어요. 내일 다시 와 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요해요.' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
 export const WARN = { identity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀)' };
 
@@ -136,6 +136,8 @@ export function buttonRow(id, items, cur, fn) {
  * ctx.empty = 그릴 멤버 없음 (전원 끔 포함), ctx.emptyText = 그때 안내 문구
  */
 const sections = [];
+// 구역을 다 그린 뒤 부르는 함수 (구역이 아닌 머리 쪽 안내, js/onboard.js)
+export const afterRender = [];
 export function mountSections(list) {
   for (const s of list) { $('room').insertAdjacentHTML('beforeend', s.html); sections.push(s); }
 }
@@ -147,6 +149,7 @@ export function render() {
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '멤버를 선택해 주세요.' : '닉네임을 추가해 주세요.' };
   for (const s of sections) s.render(ctx);
+  for (const f of afterRender) f(ctx);
   paintDataAge();
 }
 
@@ -202,9 +205,9 @@ export async function load(quiet) {
   wasBusy = busyNow;
   // 방 몫을 다 써 못 받은 날이 남음. 받는 중 안내와 따로 둠
   const deferred = Boolean(state.room.deferred) && !busyNow;
-  const notice = state.justCreated && canEdit
-    ? '방을 만들었습니다. 지금 주소창의 링크는 편집 링크입니다. 따로 저장해 두고, 친구에게는 보기 링크 복사로 받은 링크를 주세요.'
-    : deferred ? '오늘 이 방의 넥슨 조회 몫을 다 써서 남은 과거 기록은 내일 이어서 받습니다.' : '';
+  // 막 만든 방의 안내 (편집 링크 보관, 보기 링크 보내기) 는 js/onboard.js 안내 칸이 맡음
+  // 못 받은 지난 기록 안내는 편집 링크에만 (보기 링크 친구에게 운영 용어를 먼저 보이지 않게)
+  const notice = deferred && canEdit ? '지난 기록 일부는 내일 이어서 채워져요. 오늘 순위에는 영향이 없어요.' : '';
   state.justCreated = false;
   $('notice').classList.toggle('hide', !notice);
   if (notice) say($('notice'), notice, false);
