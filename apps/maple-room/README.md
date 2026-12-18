@@ -163,12 +163,18 @@ npm run typecheck
 
 ## 캐릭터 상세 (WP3)
 
-- 방 화면 「캐릭터 상세」 줄에서 멤버를 누르면 탭 창: 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도 (메이플로드 상세와 같은 범위, 무릉 제외). 첫 탭은 히스토리 (넥슨 호출 0). 탭 줄은 가로 스크롤
+- 방 화면 「캐릭터 상세」 줄에서 멤버를 누르면 탭 창: 요약, 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도 (메이플로드 상세와 같은 범위, 무릉 제외). 첫 탭은 요약 (넥슨 호출 0, 상세 몫 안 씀). 넥슨 탭은 누를 때만 받음. 탭 줄은 가로 스크롤
 - 주소 `#<방코드>/m/<멤버id>/<탭>` (편집 링크는 `#<방코드>/<편집키>/m/...`, 모의 방은 `#demo/m/...`). 창의 「이 탭 링크 복사」 는 보기 링크로 복사
 - API `GET /api/rooms/:code/members/:id/detail/:tab`, 모의 `GET /api/demo/members/:id/detail/:tab`. 보기 링크로도 열람, 숨긴 멤버는 편집 키가 있어야
 - 넥슨 탭은 열 때만 받고 서버 메모리에 1시간 (`collect/detail.ts`). 같은 탭 동시 요청은 한 번만. 호출 수는 화면에 없고 서버 로그 `[maple-room] 상세 <탭> <닉>: 넥슨 N회, 오늘 남은 예산 M`
 - 탭별 넥슨 호출: 장비 1 (item-equipment), 스탯 3 (stat, hyper-stat, ability), 스킬 1 (link-skill), 헥사 2 (hexamatrix, hexamatrix-stat), V 매트릭스 1 (vmatrix), 심볼 1 (symbol-equipment), 유니온 2 (union, union-raider), 펫 1 (pet-equipment), 치장 1 (cashitem-equipment), 인기도 1 (popularity). 넥슨 탭 10개 다 열면 14회. ocid 는 저장본을 씀 (옛 저장본만 닉네임 조회 1회, 앞 12자가 멤버 id 와 다르면 남의 캐릭터라 404)
 - 상세 전용 하루 몫: 방마다 전체 몫의 1/5 (900 이면 27, `detailRoomDailyCallsFor`), 전체 = 하루 예산의 15% (900 이면 135, `detailDailyCallsFor`). 같은 캐릭터 같은 탭의 1시간 저장본은 방 사이에 공유 (다른 방이 열어도 넥슨 0회). 몫 초과 로그는 스택과 닉네임 없이 한 줄. 하루 예산 안의 일부라 방 몫은 이것을 뺀 나머지. 사용 수는 `nexon-budget.json` 에 같이 남아 재시작 (배포) 해도 이어짐. 보기 링크로 누구나 열 수 있어 일일 기록 몫을 굶기지 않게. 넘으면 429 `detail_quota`, 히스토리는 계속 열림
+- 요약 (`derive/member-summary.ts`, 화면 `js/detail.js`, 모양 `css/sections/detail-summary.css` `ds-` 접두). 저장된 일별 기록, 스냅샷, 주간 계정 기록에서만 계산. 보기 링크는 보이는 멤버로만 (숨긴 대상은 편집 키로 열 때 그 하나만 더함)
+  - 지표 8칸 (최근 30일 창): 평균 일일 (창 첫 실제 점부터 끝 점까지 증가 / 일수, 오늘 실시간 점은 빼고 앞 날까지), 최대 하루 (전날도 실제 점인 날만), 휴식일 (실제 점 중 증가 0, 오늘과 구멍 날 제외), 연속 성장 (지금은 오늘 안 올랐으면 어제까지, 점이 없는 날에서 끊김, 최장은 기록 전체), 마지막 레벨업 (이웃한 실제 점 사이, 구멍 사이면 「약」), 다음 레벨 예상 (`exp.ts daysToLevel`, 최근 7일 평균), 시즌 누적 (첫 화면 시즌 레이스와 같은 기준점), 방 안 순위 (오늘과 7일 전, 멤버 첫 기록이 더 늦으면 그날). 빈 칸은 「아직」 과 채워지는 때, 기록 1~2일이면 한 줄 안내. 기록이 30일 넘게 멈춘 멤버는 「최근 30일 기록 없음」
+  - 공식 랭킹 4종 = 주간 계정 기록의 마지막 주 (월드 종합, 유니온, 업적, 더 시드) 와 앞 주 대비 (월드 리프한 주는 월드 비교 안 함). 없으면 「주간 수집 뒤」. 직업 순위는 ranking class 호출이 없어 안 보임
+  - 이력 = 일별 점의 길드, 월드, 유니온 레벨이 바뀐 날만, 종류마다 최근 10줄. 닉네임은 보류 (하루 점에 이름을 남기지 않고 지금 이름 하나만 저장)
+  - 요일 패턴 = 그 멤버 하나, 최근 8주, 전날도 실제 점인 날의 평균 하루 증가. 7일 미만이면 안내
+  - 비슷한 레벨 레이더 = 방 안에서 레벨 (레벨 + 경험치%) 이 가장 가까운 두 명과 `derive/hexagon.ts` 값 (방 1등 = 100) 을 겹침. 본인 채움, 둘은 점선. 첫날과 혼자면 숨김
 - 히스토리 = 저장 기록의 일별 레벨, 경험치, 전투력, 유니온 표와 그래프, 예상 레벨업일 (최근 7일 페이스, 다음 레벨과 다음 5단위. 레벨+경험치%/100 단위 근사라 높은 레벨일수록 실제보다 이르게 나옴)
 - 자리만 둔 곳: 우리만의 점수 `data-slot="our-score"` (WP4), 장비 판정 `data-slot="equip-verdict"` (WP6)
 - 모의 상세 원본 `fixtures/demo-detail.json` (넥슨 응답 필드 이름 그대로, 화면이 쓰는 필드만). 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮음
@@ -390,6 +396,7 @@ npm run typecheck
 | --- | --- | --- |
 | WP2 경험치표 총 경험치 | `src/derive/exp.ts`, `derive/exp-table.json`, `derive/common.ts` (+ 시험). 표시 (`sections/rank.js`, `sections/table.js`) 는 WP10 몫: `/derived` 응답의 `exp` 를 쓰면 된다 | 없음 |
 | WP3 캐릭터 상세 탭 | `public/js/sections/detail.js`, `css/sections/detail.css`, `src/routes/detail.ts`, `src/collect/detail.ts` | `sections/index.js`, `app.ts`, `index.html` link |
+| 상세 요약 (메이플로드 동등) | `src/derive/member-summary.ts` (+ 시험), `public/js/detail.js`, `css/sections/detail-summary.css` | `routes/detail.ts` summary 탭, `sections/detail.js` 탭 한 줄과 그리기, `index.html` link |
 | WP4 칭호, 메달, 순위 변동, 라이벌, 오늘의 한 줄 | `src/derive/titles.ts`, `derive/room.ts`, `derive/news.ts` (+ 시험), `src/routes/derived.ts`, `public/js/sections/headline.js`, `badges.js`, `rankmove.js`, `rival.js`, `feed.js` | `sections/index.js`, `app.ts` |
 | WP5 육각형, 시즌 레이스, 우리만의 점수 | `src/derive/hexagon.ts`, `derive/score.ts`, `derive/symbols.ts` (+ 시험), `public/js/sections/hexagon.js`, `race.js`, `score.js` | `sections/index.js` |
 | WP6 장비 소식 | `src/collect/equipment.ts`, `src/derive/equipment-news.ts` (+ 시험), `public/js/sections/equipment.js` | `sections/index.js` |

@@ -52,7 +52,7 @@ describe('요약 지표 8칸', () => {
     const r = memberSummary([member('a', series(S, [10, 20, 20, 20, null, 40, 40]))], 'a', { seasonStart: S });
     assert.equal(stat(r, 'rest').value, '2일');
     // 판정 = 1, 2, 3, 5 (오늘 6 제외, 구멍 4 제외)
-    assert.match(stat(r, 'rest').sub!, /판정 4일/);
+    assert.match(stat(r, 'rest').sub!, /^판정 4일 중 성장 2일/);
     // 최대 하루는 구멍 뒤 몰린 날 (5) 을 빼고 1일 날
     assert.equal(stat(r, 'max').sub, addDays(S, 1));
     // 오늘 아직 안 올라 어제까지로 연속. 어제 (5) 는 구멍 뒤라도 실제로 오름
@@ -82,9 +82,29 @@ describe('요약 지표 8칸', () => {
     assert.equal(stat(r, 'rest').value, '1일');
   });
 
-  it('시즌 캐릭터 첫 점은 가상 출발점 (Lv1) 에서 세지 않음', () => {
-    const r = memberSummary([member('a', series(S, [10, 20], 260), { created: S })], 'a', { seasonStart: S });
-    assert.match(stat(r, 'season').sub!, /Lv\.260 → Lv\.260/);
+  it('시즌 누적은 첫 화면 레이스와 같은 기준점 (시즌 캐릭터는 생성 Lv1, 아니면 시즌 시작 점)', () => {
+    // 방 첫 기록 (S) 뒤에 생긴 시즌 캐릭터는 레이스처럼 생성 전날 Lv1 부터
+    const season = memberSummary([member('a', series(addDays(S, 2), [10, 20], 260), { created: addDays(S, 2) }), member('b', series(S, [1, 2, 3, 4]))], 'a', { seasonStart: S });
+    assert.match(stat(season, 'season').sub!, /생성 \(Lv\.1\) 부터/);
+    const old = memberSummary([member('a', series(addDays(S, -3), [10, 20, 30, 40, 50]))], 'a', { seasonStart: S });
+    assert.match(stat(old, 'season').sub!, new RegExp(`^${S} 부터`));
+  });
+
+  it('기록이 멈춘 멤버: 연속은 0, 빈 칸은 「최근 30일 기록 없음」', () => {
+    const a = member('a', series(S, [10, 20, 30]));
+    const b = member('b', series(S, [...Array(40)].map((_, i) => i * 5)));
+    const r = memberSummary([a, b], 'a', { seasonStart: S });
+    assert.equal(stat(r, 'streak').value, '0일');
+    assert.match(stat(r, 'avg').note!, /최근 30일 기록 없음/);
+    const near = memberSummary([a, member('b', series(S, [1, 2, 3, 4, 5]))], 'a', { seasonStart: S });
+    assert.equal(stat(near, 'streak').value, '0일');
+  });
+
+  it('평균 일일은 오늘 실시간 점을 빼고 앞 날까지', () => {
+    const s = series(S, [10, 30, 50, 51]);
+    s[3].live = true;
+    const r = memberSummary([member('a', s)], 'a', { seasonStart: S });
+    assert.match(stat(r, 'avg').sub!, /20\.0% \/ 일, 2일/);
   });
 });
 
