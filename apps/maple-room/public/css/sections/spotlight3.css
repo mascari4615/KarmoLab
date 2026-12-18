@@ -85,6 +85,7 @@
 .d4-vs-room{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm);background:var(--surface-2)}
 .d4-vs-room b{font-size:var(--fs-lg)}
 .d4-vs-room small{color:var(--fg-3);font-size:var(--fs-xs)}
+.d4-list .sp-right{display:flex;align-items:baseline;gap:var(--sp-2)}
 .d4-vs{display:flex;flex-direction:column;gap:2px}
 .d4-vs i{display:block;height:5px;border-radius:var(--pill);min-width:2px}
 .d4-vs .now{background:var(--sky)}

@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const p = d.podium;
     $('pdDay').textContent = md(p.d);
-    if (!p.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 전날 1, 2, 3등을 펼쳐 봐요</div>'; return; }
+    if (!p.ready) { el.innerHTML = '<div class="empty">전날 하루 증가가 잡히면 1, 2, 3등을 펼쳐 봐요</div>'; return; }
     if (!p.podium.length) { el.innerHTML = `<div class="empty">${md(p.d)} 은 모두 쉬었어요</div>`; return; }
     // 3등부터 거꾸로 펼침. 지난 기간을 보는 중이면 처음부터 모두
     if (shown.d !== p.d) shown = { d: p.d, n: d.past ? 3 : 0 };
