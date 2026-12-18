@@ -47,12 +47,15 @@ import { condition } from '../derive/condition.ts';
 import { powerIndex } from '../derive/power-index.ts';
 import { levelRace } from '../derive/level-race.ts';
 import { etaCheck } from '../derive/eta-check.ts';
+import { symbolMap } from '../derive/symbol-map.ts';
+import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
 export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string, prefs: RoomSettings['prefs'] = {}, upTo?: string): unknown {
   const visible = room.members.filter((m) => !m.hidden);
-  const members = visible.map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
+  // 심볼, 헥사 스냅샷을 그날 점에 붙여 심볼 지도와 헥사 진행판이 읽게 (collect/snapshot.ts)
+  const members = withSnapshots(visible).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, from), ...(upTo ? { today: upTo } : {}) });
   const today = droom.today;
   const comp = withoutSpectators(droom, spectatorIds(prefs));
@@ -86,6 +89,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     power: powerIndex(droom, from, today),
     lvrace: levelRace(droom, from, today),
     eta: etaCheck(droom, from, today),
+    symbols: symbolMap(droom, today),
   });
 }
 
@@ -96,7 +100,7 @@ export function spotlightRoute(store: MapleRoomStore, demoPath: string): Route {
   function compute(id0: string, room: Room, season: Season, query: URLSearchParams, prefs?: RoomSettings['prefs']): unknown {
     const period = periodOf(room, query, season);
     const id = id0 + periodKey(period);
-    const key = bundleKey(room) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
+    const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
     const hit = cache.get(id, key, period);
     if (hit !== undefined) return hit;
     // past: 기간 끝이 가장 늦은 기록보다 앞 (지난 기간을 보는 중). 게이지와 예보가 「오늘」, 「내일」 대신 그날 기준으로 말함

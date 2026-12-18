@@ -87,6 +87,7 @@ export const SECTIONS = [
   'rankspread',
   'weeksplit',
   'effort',
+  'symbolmap',
   'manage',
   'settings',
   'memberprefs',

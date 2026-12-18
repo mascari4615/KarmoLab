@@ -131,3 +131,16 @@
 .sx-lr-runs{display:flex;flex-wrap:wrap;gap:2px var(--sp-3);min-width:0;font-size:var(--fs-xs)}
 .sx-lr-runs .sp-who{font-weight:600}
 .sx-lr-best{text-decoration:underline;text-underline-offset:3px;font-weight:800 !important}
+
+/* 심볼 완성 지도 (C22, C24) */
+.sx-scroll{overflow-x:auto;margin-top:var(--sp-3);-webkit-overflow-scrolling:touch}
+.sx-sm{display:grid;grid-template-columns:minmax(64px,88px) repeat(var(--n),minmax(30px,1fr)) 40px;gap:3px;align-items:center;min-width:calc(64px + var(--n) * 33px + 43px)}
+.sx-sm-h{font-size:var(--fs-2xs);font-weight:700;color:var(--fg-3);text-align:center;white-space:nowrap;overflow:hidden}
+.sx-sm-h.k-authentic{color:var(--sky)}
+.sx-sm-h.k-grand{color:var(--acc)}
+.sx-sm-c{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:36px;border-radius:6px;font-style:normal;background:linear-gradient(to top,color-mix(in srgb,var(--sky) 55%,var(--surface-2)) var(--p),var(--surface-2) var(--p))}
+.sx-sm-c span{font-size:var(--fs-xs);font-weight:800;color:var(--fg);line-height:1}
+.sx-sm-c small{font-size:var(--fs-2xs);color:var(--fg-2);line-height:1}
+.sx-sm-c.full{box-shadow:inset 0 0 0 2px var(--gold)}
+.sx-sm-c.none{background:repeating-linear-gradient(135deg,var(--surface-2) 0 4px,transparent 4px 8px)}
+.sx-sm-sum{font-size:var(--fs-xs);text-align:right;color:var(--fg)}
