@@ -5,7 +5,6 @@
  * - 저장은 정규화본만 (derive/symbols.ts normalizeSymbols, normalizeHexa). 최근 SNAPSHOT_KEEP_DAYS 일 + 처음 받은 하나 (시즌 첫날 카드용)
  * - 화면 계산 (육각형, 시즌 첫날, 소식, 칭호) 은 series 의 점에 symbols, hexa 가 붙어 있으면 읽음. 붙이는 것은 withSnapshots
  */
-import fs from 'node:fs';
 import type { CallMeter, NexonMapleClient } from './nexon.ts';
 import { CONFIRM_READY_HOUR_KST, kstDate } from './nexon.ts';
 import { normalizeHexa, normalizeSymbols, type HexaSnap, type SymbolSnap } from '../derive/symbols.ts';
@@ -119,25 +118,4 @@ export function withSnapshots<M extends { series: Array<{ d: string }>; snapshot
     const byDay = new Map(m.snapshots.list.map((s) => [s.d, s]));
     return { ...m, series: m.series.map((p) => (byDay.has(p.d) ? { ...p, symbols: byDay.get(p.d)!.symbols, hexa: byDay.get(p.d)!.hexa } : p)) };
   });
-}
-
-let demoCache: { path: string; mtimeMs: number; byId: Record<string, DaySnapshot[]> } | null = null;
-
-/**
- * 모의 방 멤버에 스냅샷을 붙임. 입력 = fixtures/demo-snapshot.json 의 { [멤버 id]: DaySnapshot[] } (정규화본).
- * 파일이 없거나 깨졌으면 그대로 둠
- */
-export function attachDemoSnapshots(members: Array<{ id: string; snapshots?: SnapshotLog }>, filePath: string): void {
-  let byId: Record<string, DaySnapshot[]>;
-  try {
-    const mtimeMs = fs.statSync(filePath).mtimeMs;
-    if (demoCache?.path === filePath && demoCache.mtimeMs === mtimeMs) byId = demoCache.byId;
-    else {
-      byId = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, DaySnapshot[]>;
-      demoCache = { path: filePath, mtimeMs, byId };
-    }
-  } catch {
-    return;
-  }
-  for (const m of members) if (Array.isArray(byId[m.id])) m.snapshots = { list: byId[m.id] };
 }
