@@ -12,3 +12,21 @@
 .d4-th small{font-size:var(--fs-xs);color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .d4-th b{font-size:var(--fs-sm);color:var(--fg);overflow-wrap:anywhere}
 .d4-th-done{font-size:var(--fs-xs);color:var(--up);font-weight:700}
+
+/* 오늘의 미션 (D3) */
+.d4-mss{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;gap:var(--sp-2)}
+.d4-ms{display:flex;flex-direction:column;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm);background:var(--surface-2);min-width:0}
+.d4-ms-head{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0}
+.d4-ms-head b{font-size:var(--fs-sm);min-width:0;overflow-wrap:anywhere}
+.d4-ms-head span{margin-left:auto;font-size:var(--fs-xs);color:var(--fg-2);white-space:nowrap}
+.d4-ms.done .d4-ms-head span{color:var(--up);font-weight:700}
+.d4-bar{display:block;height:6px;border-radius:var(--pill);background:var(--surface-3);overflow:hidden}
+.d4-bar i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
+.d4-ms.done .d4-bar i{background:var(--up)}
+.d4-ms-who{display:flex;flex-wrap:wrap;gap:2px var(--sp-2);font-size:var(--fs-xs)}
+.d4-ms-clear{margin:var(--sp-2) 0 0;font-weight:800;color:var(--up)}
+.d4-dots{display:flex;align-items:center;gap:4px;margin-top:var(--sp-3);flex-wrap:wrap}
+.d4-dots small{margin-left:var(--sp-1);font-size:var(--fs-xs);color:var(--fg-3)}
+.d4-dot{width:12px;height:12px;border-radius:50%;background:var(--surface-3)}
+.d4-dot.part{background:color-mix(in srgb,var(--up) 40%,var(--surface-3))}
+.d4-dot.full{background:var(--up)}

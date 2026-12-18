@@ -91,6 +91,7 @@ export const SECTIONS = [
   'hexaprog',
   'onlyyou',
   'thresholds',
+  'missions',
   'manage',
   'settings',
   'memberprefs',

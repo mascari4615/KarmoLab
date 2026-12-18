@@ -51,6 +51,7 @@ import { symbolMap } from '../derive/symbol-map.ts';
 import { hexaProgress } from '../derive/hexa-progress.ts';
 import { onlyYou } from '../derive/only-you.ts';
 import { todayThresholds } from '../derive/thresholds.ts';
+import { dailyMissions } from '../derive/daily-missions.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -98,6 +99,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     only: onlyYou(droom, from, today),
     // 4차 (매일 다시 열 이유, 주 마감)
     thresholds: todayThresholds(droom, compIds, from, today),
+    missions: dailyMissions(droom, from, today),
     // 4차 끝
   });
 }
