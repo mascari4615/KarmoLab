@@ -2,7 +2,7 @@
 /* 전시대 배지: 오늘 칭호 칩 (.tchip, 채운 칩) 과 달리 테두리 원. 순위 줄은 한 글자, 상세 머리는 이름까지 */
 .pf-show{display:inline-flex;gap:2px;flex:none;min-width:0}
 .pf-b{--tc:var(--fg-3);display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:var(--pill);border:1.5px solid var(--tc);color:var(--tc);font-size:var(--fs-xs);font-weight:800;line-height:1;background:transparent}
-.pf-show.wide{flex-wrap:wrap;gap:var(--sp-1);margin:var(--sp-1) 0}
+.pf-show.wide{flex-wrap:wrap;align-self:flex-start;gap:var(--sp-1);margin:var(--sp-1) 0}
 .pf-show.wide .pf-b{padding:0 var(--sp-2)}
 .t-bronze{--tc:var(--bronze)}.t-silver{--tc:var(--silver)}.t-gold{--tc:var(--gold)}
 .pf-b.t-rainbow{--tc:var(--acc);border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(90deg,var(--down),var(--gold),var(--up),var(--sky)) border-box}
@@ -45,3 +45,5 @@
 @media (max-width:599px){.pf-table .w{display:none}}
 .rk .meta .pf-show{margin-left:var(--sp-2);vertical-align:top;line-height:0}
 .rk .meta .pf-b{min-width:16px;height:16px;padding:0 3px;border-width:1px}
+/* 폰은 레벨 줄이 레벨, 퍼센트, 메달로 꽉 차 배지가 잘림. 순위 줄 전시는 넓은 화면만, 폰은 상세 머리와 구경 중 줄 */
+@media (max-width:520px){.rk:not(.pf-watch) .meta .pf-show{display:none}}

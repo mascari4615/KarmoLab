@@ -41,7 +41,7 @@ export const isSpectator = (id) => Boolean(row(id)?.spectator);
 export function showcaseChips(id, wide = false) {
   const list = row(id)?.showcase ?? [];
   if (!list.length) return '';
-  return `<span class="pf-show${wide ? ' wide' : ''}">${list.map((s) => `<b class="pf-b t-${esc(s.tier)}" title="${esc(`${s.label} ${s.tierLabel}`)}" aria-label="전시 ${esc(`${s.label} ${s.tierLabel}`)}">${esc(wide ? `${s.label} ${s.tierLabel}` : Array.from(s.label)[0])}</b>`).join('')}</span>`;
+  return `<span class="pf-show${wide ? ' wide' : ''}">${list.map((s) => `<span class="pf-b t-${esc(s.tier)}" title="${esc(`${s.label} ${s.tierLabel}`)}" aria-label="전시 ${esc(`${s.label} ${s.tierLabel}`)}">${esc(wide ? `${s.label} ${s.tierLabel}` : Array.from(s.label)[0])}</span>`).join('')}</span>`;
 }
 
 /**

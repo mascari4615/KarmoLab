@@ -90,7 +90,7 @@ export default {
         return `<li class="rk${backdropClass(m.id)}${tw === 100 ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" style="--c:${colorOf(m)};--tw:${tw / 100}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}, 상세 보기">
           ${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}
           ${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}
-          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${showcaseChips(m.id)}${v.medals}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
+          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${v.medals}${showcaseChips(m.id)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
           <div class="xp num"><b>${esc(v.big)}</b>${v.gain}</div>
         </li>`;
       }).join('')
