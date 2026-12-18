@@ -5,7 +5,7 @@ import { num } from '../format.js';
 import { spotlight, waitHtml, who, nameOf } from '../spotlight.js';
 
 export default {
-  html: '<section data-group="소식" data-tab="짝 연속"><div class="sec-head"><h2>짝 연속</h2><span class="badge" id="psCount">짝</span></div><div id="pairStreakBox"></div></section>',
+  html: '<section data-group="주간" data-tab="짝 연속"><div class="sec-head"><h2>짝 연속</h2><span class="badge" id="psCount">짝</span></div><div id="pairStreakBox"></div></section>',
   render() {
     const el = $('pairStreakBox');
     const d = spotlight();
