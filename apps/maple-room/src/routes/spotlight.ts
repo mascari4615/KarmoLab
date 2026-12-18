@@ -48,6 +48,7 @@ import { powerIndex } from '../derive/power-index.ts';
 import { levelRace } from '../derive/level-race.ts';
 import { etaCheck } from '../derive/eta-check.ts';
 import { symbolMap } from '../derive/symbol-map.ts';
+import { hexaProgress } from '../derive/hexa-progress.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -90,6 +91,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     lvrace: levelRace(droom, from, today),
     eta: etaCheck(droom, from, today),
     symbols: symbolMap(droom, today),
+    hexa: hexaProgress(droom, from, today),
   });
 }
 

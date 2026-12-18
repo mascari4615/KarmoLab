@@ -88,6 +88,7 @@ export const SECTIONS = [
   'weeksplit',
   'effort',
   'symbolmap',
+  'hexaprog',
   'manage',
   'settings',
   'memberprefs',
