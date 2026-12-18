@@ -118,6 +118,22 @@ function attachSnapshots(room: Room, file: string): void {
   }
 }
 
+/**
+ * 주간 모의 기록의 유니온을 일일 점에서 파생 (리뷰 4 중5: 서버 순위 9,130 과 상세 9349 가 따로 놀던 것).
+ * 유니온 레벨 = 그 기록일 (없으면 그 전 마지막) 점의 union. 점에 유니온이 없으면 유니온 칸 (레벨, 순위, 전투력) 을 모두 비움.
+ * 인기도는 주간 기록이 원본이고 상세 인기도 탭이 그것을 읽음 (demo-detail.ts)
+ */
+export function alignDemoWeekly(room: Room): void {
+  for (const m of room.members) {
+    if (!m.weekly) continue;
+    const list = m.weekly.list.map((e) => {
+      const union = m.series.filter((p) => p.d <= e.d && p.union != null).at(-1)?.union ?? null;
+      return union == null ? { ...e, unionLevel: null, unionRank: null, unionPower: null } : { ...e, unionLevel: union };
+    });
+    m.weekly = { ...m.weekly, list };
+  }
+}
+
 /** 모의 경로 공용 원본. 요청마다 새 객체 (장비 붙이기가 멤버를 고침) */
 export function demoSource(demoPath: string, v: string | null | undefined): DemoSource {
   const variant = demoVariantOf(v);
@@ -130,6 +146,7 @@ export function demoSource(demoPath: string, v: string | null | undefined): Demo
   attachEquipment(room, path.join(dir, 'demo-equipment.json'), from);
   // 계정 필드 (해방, 전직, 길드, 월드) 와 주간 기록. 남은 점 범위 안만 붙음
   attachDemoAccount(room.members, path.join(dir, 'demo-account.json'));
+  alignDemoWeekly(room);
   attachSnapshots(room, path.join(dir, 'demo-detail.json'));
   const votesText = readCached(path.join(dir, 'demo-votes.json'));
   const raw = votesText ? (JSON.parse(votesText) as { weeks?: Record<string, Ballot[]>; goalTarget?: number | null }) : {};

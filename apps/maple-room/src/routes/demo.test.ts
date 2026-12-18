@@ -183,3 +183,29 @@ describe('모의 원본 한 벌', () => {
     for (const m of d.hexagon.members.filter((x) => x.memberId !== 'demo00000006')) for (const [axis, v] of Object.entries(m.today)) assert.notEqual(v, null, `${m.memberId} ${axis}`);
   });
 });
+
+describe('모의 계정 값 한 원본 (리뷰 4 중5)', () => {
+  type Series = Array<{ d: string; union?: number | null }>;
+  type Card = { memberId: string; entry: { d: string; unionLevel: number | null; unionRank: number | null; popularity: number | null } | null };
+  const unionAt = (s: Series, d: string) => s.filter((p) => p.d <= d && p.union != null).at(-1)?.union ?? null;
+
+  it('같은 멤버의 유니온과 인기도가 방, 서버 순위, 상세에서 같음 (변형 모두)', async () => {
+    for (const v of ['', 'day1', 'day2']) {
+      const q = v ? '?v=' + v : '';
+      const room = JSON.parse((await getJson('/api/demo' + q)).text) as { members: Array<{ id: string; name: string; series: Series }> };
+      const account = JSON.parse((await getJson('/api/demo/account' + q)).text) as { weekly: { cards: Card[] } };
+      for (const m of room.members) {
+        const card = account.weekly.cards.find((c) => c.memberId === m.id);
+        const e = card?.entry ?? null;
+        // 서버 순위 카드의 유니온 레벨 = 그 기록일 일일 점의 유니온
+        if (e) assert.equal(e.unionLevel, unionAt(m.series, e.d), `${v} ${m.name} 서버 순위 유니온`);
+        if (e && e.unionLevel == null) assert.equal(e.unionRank, null, `${v} ${m.name} 유니온 없음이면 순위도 없음`);
+        // 상세 유니온 = 마지막 점, 상세 인기도 = 서버 순위 카드 인기도 (주간 기록이 없으면 비움)
+        const union = JSON.parse((await getJson(`/api/demo/members/${m.id}/detail/union${q}`)).text) as { data: { level: number | null } | null };
+        if (union.data) assert.equal(union.data.level, m.series.at(-1)?.union ?? null, `${v} ${m.name} 상세 유니온`);
+        const pop = JSON.parse((await getJson(`/api/demo/members/${m.id}/detail/pop${q}`)).text) as { data: { popularity: number | null } | null };
+        if (pop.data) assert.equal(pop.data.popularity, e?.popularity ?? null, `${v} ${m.name} 상세 인기도`);
+      }
+    }
+  });
+});

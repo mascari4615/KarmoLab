@@ -6,6 +6,7 @@
  * - 심볼 레벨은 캐릭터 레벨에서 정하고, 성장치는 필요치 안에서 멤버와 지역마다 고정된 값. 아케인포스, 어센틱포스 스탯은 심볼 합과 같음
  * - 장비 탭은 방 장비 비교 (demo-equipment.json) 와 같은 날 스냅샷. 스타포스 스탯도 그 합
  * - 전투력과 유니온 레벨은 멤버 기록의 마지막 점. 기본 스탯과 공격력은 전투력 비율로 늘이고 줄임
+ * - 인기도는 주간 모의 기록 (demo-account.json weekly, 서버 순위 카드와 같은 값) 의 마지막 값
  */
 import type { Member } from '../store.ts';
 import { NORMALIZE, type EquipItem, type NexonTab } from '../collect/detail.ts';
@@ -205,5 +206,7 @@ export function demoDetailTab(file: Record<string, unknown>, member: Member, tab
   const data = NORMALIZE[tab](demoRaw(base, member, cls, snap)) as Json | null;
   if (data && tab === 'stat') data.power = last?.power ?? null;
   if (data && tab === 'union') data.level = last?.union ?? null;
+  // 인기도 = 서버 순위 카드와 같은 주간 기록의 마지막 값 (창 안에 주간 기록이 없으면 비움)
+  if (data && tab === 'pop') data.popularity = member.weekly?.list.at(-1)?.popularity ?? null;
   return data;
 }
