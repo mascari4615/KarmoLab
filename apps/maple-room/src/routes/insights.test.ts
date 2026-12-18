@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import type { MapleRoomStore, Room } from '../store.ts';
 import { insightsRoute, roomSamples } from './insights.ts';
 import { listen } from '../test-listen.ts';
+import { PeriodCache } from '../period-cache.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'abcdefghij';
@@ -145,5 +146,39 @@ describe('insights', () => {
   it('없는 방 404, 쓰기 405', async () => {
     assert.equal((await get('/api/rooms/zzzzzzzzzz/insights')).status, 404);
     assert.equal((await get('/api/demo/insights', 'POST')).status, 405);
+  });
+});
+
+describe('insights 보는 사람 기간 (점검 7차 하6 남은 것, 중2)', () => {
+  it('응답 seasonStart 는 보는 사람 기간이어도 방 시즌 시작일, 기간 시작은 period.from', async () => {
+    const { status, body } = await get(`/api/rooms/${CODE}/insights?from=2026-12-11`);
+    assert.equal(status, 200);
+    assert.equal(body.period.source, 'viewer');
+    assert.equal(body.period.from, '2026-12-11');
+    assert.equal(body.seasonStart, '2026-10-19');
+    assert.equal((await get(`/api/rooms/${CODE}/insights`)).body.seasonStart, '2026-10-19');
+  });
+
+  it('보는 사람 기간을 여러 번 바꿔 불러도 방 기본 결과는 캐시에 남음 (기간은 8칸)', async () => {
+    const cache = new PeriodCache<unknown>();
+    const store = { getRoom: (c: string) => (c === CODE ? room : null), dailyOrder: () => [CODE] } as unknown as MapleRoomStore;
+    const route = insightsRoute(store, demoPath, { now: () => Date.parse('2026-12-17T12:00:00Z'), cache });
+    const srv = http.createServer(async (req, res) => {
+      const url = new URL(req.url ?? '/', 'http://local');
+      if (!(await route(req, res, url, url.pathname.split('/').filter(Boolean)))) res.writeHead(404).end();
+    });
+    const b = await listen(srv);
+    try {
+      assert.equal((await fetch(`${b}/api/rooms/${CODE}/insights`)).status, 200);
+      assert.equal((await fetch(`${b}/api/demo/insights`)).status, 200);
+      for (let i = 1; i <= 20; i++) {
+        const from = `2026-11-${String(i).padStart(2, '0')}`;
+        const body = (await (await fetch(`${b}/api/demo/insights?from=${from}`)).json()) as any;
+        assert.equal(body.period.source, 'viewer', from);
+      }
+      assert.deepEqual(cache.sizes, { room: 2, viewer: 8 });
+    } finally {
+      await new Promise<void>((r) => srv.close(() => r()));
+    }
   });
 });

@@ -7,7 +7,9 @@
  *   전투력 백분위 B7 (powerRank), 하루 경계 B11 (boundary)
  * - 전투력 백분위 표본은 서비스의 모든 방 (이름 없이 레벨과 전투력만, 10분 메모리 캐시). 이 방 멤버 값을 먼저 넣어
  *   같은 캐릭터가 다른 방에 옛 값으로 있어도 지금 값으로 한 번만 셈
- * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 (어제 점을 확정값으로 바꿈) + 스냅샷 수 + 설정 + 표본 지문이 같으면 메모리 캐시 재사용
+ * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 (어제 점을 확정값으로 바꿈) + 스냅샷 수 + 설정 + 표본 지문이 같으면 메모리 캐시 재사용.
+ *   방 기본과 보는 사람 기간은 따로 담음 (src/period-cache.ts, 공개 모의 경로로 기간을 바꿔 불러도 방 기본 결과가 안 밀림)
+ * - 응답 seasonStart 는 늘 방 시즌 시작일. 보는 사람 기간의 시작은 period.from (계산 창만 기간)
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
 import fs from 'node:fs';
@@ -34,8 +36,8 @@ import { powerRank, POWER_RANK_RULES, type PowerSample } from '../derive/power-r
 import { dayBoundary } from '../derive/day-boundary.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
+import { PeriodCache } from '../period-cache.ts';
 
-const CACHE_MAX = 32;
 /** 전 방 전투력 표본 캐시 (ms) */
 const SAMPLE_TTL = 10 * 60 * 1000;
 
@@ -85,9 +87,10 @@ export function roomSamples(members: SourceMember[], today: string): PowerSample
   return out;
 }
 
-export function insightsRoute(store: MapleRoomStore, demoPath: string, options: { now?: () => number } = {}): Route {
+export function insightsRoute(store: MapleRoomStore, demoPath: string, options: { now?: () => number; cache?: PeriodCache<unknown> } = {}): Route {
   const now = options.now ?? (() => Date.now());
-  const cache = new Map<string, { key: string; body: unknown }>();
+  // 방 기본 32칸, 보는 사람 기간 8칸 (점검 7차 하6). 시험은 options.cache 로 크기를 봄
+  const cache = options.cache ?? new PeriodCache<unknown>();
   let sample: { at: number; byRoom: Map<string, PowerSample[]>; print: string } | null = null;
 
   /** 방별 표본 (10분 캐시). print = 표본 지문 (수와 전투력 합), 바뀔 때만 계산 캐시가 무효 */
@@ -104,16 +107,15 @@ export function insightsRoute(store: MapleRoomStore, demoPath: string, options: 
   function compute(id0: string, room: Room, roomSeason: Season, query: URLSearchParams, samples: PowerSample[], extraKey: string, challenges: Challenge[]): unknown {
     // 기간 (src/period.ts): 방 시즌 또는 보는 사람 기간, 끝 뒤 기록은 잘라서
     const period = periodOf(room, query, roomSeason);
-    const seasonStart = computeSeason(period, roomSeason).start;
+    const windowStart = computeSeason(period, roomSeason).start;
     const id = id0 + periodKey(period);
     const eq = room.members.reduce((n, m) => n + (m.equipment?.news?.length ?? 0), 0);
-    const key = bundleKey(room) + '|eq' + eq + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|s' + seasonStart + settingsKey(room) + extraKey;
-    const hit = cache.get(id);
-    if (hit && hit.key === key) return hit.body;
-    const body = { ...(insightsBody(clipRoom(withPublicIds(room), period), seasonStart, samples, period.to, challenges) as object), period: periodJson(period) };
-    cache.delete(id);
-    cache.set(id, { key, body });
-    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    const key = bundleKey(room) + '|eq' + eq + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|s' + roomSeason.start + settingsKey(room) + extraKey;
+    const hit = cache.get(id, key, period);
+    if (hit !== undefined) return hit;
+    // 계산 창은 기간 시작, 응답의 seasonStart 는 방 시즌 (records 와 같은 약속, 점검 7차 중2)
+    const body = { ...(insightsBody(clipRoom(withPublicIds(room), period), windowStart, samples, period.to, challenges) as object), seasonStart: roomSeason.start, period: periodJson(period) };
+    cache.set(id, key, period, body);
     return body;
   }
 
