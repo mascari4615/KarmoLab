@@ -30,9 +30,12 @@ function load() {
 const medals = (m) => MEDAL.map((k, i) => (m[k] ? `<span class="pf-md m${i + 1} num" title="${['금', '은', '동'][i]} ${m[k]}">${m[k]}</span>` : '')).join('');
 
 function card(s) {
-  const rows = s.rows.map((r) => `<tr><td class="num">${r.rank ?? '구경'}</td><td><b>${esc(r.name)}</b><small class="muted"> ${esc(r.title)}</small></td><td class="num">${r.lv != null ? `Lv.${r.lv}` : '-'}</td><td class="num">${esc(r.gainText)}</td><td class="w">${medals(r.medals)}</td></tr>`).join('');
+  const rows = s.rows.map((r) => `<tr><td class="num">${r.rank != null && r.rank <= 3 ? `<span class="pf-rk m${r.rank}">${r.rank}</span>` : r.rank ?? '구경'}</td><td><b>${esc(r.name)}</b><small class="muted"> ${esc(r.title)}</small></td><td class="num">${r.lv != null ? `Lv.${r.lv}` : '-'}</td><td class="num">${esc(r.gainText)}</td><td class="w">${medals(r.medals)}</td></tr>`).join('');
   const best = s.room.bestDay ? `최고의 하루 ${esc(s.room.bestDay.name)} ${esc(md(s.room.bestDay.d))} ${esc(s.room.bestDay.gainText)}` : '';
-  return `<div class="pf-season"><p class="pf-sub"><span>${esc(s.rangeText)} <small class="muted">${s.days}일</small></span><span class="muted num">방 합계 ${esc(s.room.gainText)}, 레벨업 ${s.room.levels}</span></p>`
+  // 위계 (개편 6): 그 시즌 1위를 큰 줄로 먼저, 표는 그 아래
+  const champ = s.rows.find((r) => r.rank === 1);
+  const head = champ ? `<div class="pf-champ"><span class="pf-rk m1">1</span><div><small>${esc(s.no)}번째 시즌 우승</small><b>${esc(champ.name)}</b></div><span class="num">${esc(champ.gainText)}</span></div>` : '';
+  return `<div class="pf-season">${head}<p class="pf-sub"><span>${esc(s.rangeText)} <small class="muted">${s.days}일</small></span><span class="muted num">방 합계 ${esc(s.room.gainText)}, 레벨업 ${s.room.levels}</span></p>`
     + `<div class="scroll"><table class="pf-table"><tr><th>순위</th><th>이름</th><th>레벨</th><th>시즌 증가</th><th class="w">메달</th></tr>${rows}</table></div>${best ? `<p class="pl-line">${best}</p>` : ''}</div>`;
 }
 

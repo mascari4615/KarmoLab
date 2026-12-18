@@ -24,6 +24,9 @@
 .pf-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-2) 0;min-width:0}
 .pf-chips .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .chip.pf-opt{border-color:var(--tc,var(--line))}
+/* 두 배 도전 이번 주 줄의 굵은 수 (목표의 몇 %, 개편 6) */
+.pf-pct{margin-left:var(--sp-2);font-size:var(--fs-lg);font-weight:900;letter-spacing:-.03em;color:var(--acc)}
+.pf-pct.ok{color:var(--up)}
 /* 두 배 도전 진행 막대 */
 .pf-bar{height:10px;border-radius:var(--pill);background:var(--surface-3);overflow:hidden;margin-top:var(--sp-1)}
 .pf-bar i{display:block;height:100%;border-radius:inherit;background:var(--acc)}
@@ -41,6 +44,14 @@
 .pf-table td small{white-space:normal}
 .pf-md{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:2px;border-radius:50%;font-size:var(--fs-xs);font-weight:800;color:var(--acc-ink);background:var(--m)}
 .pf-md.m1{--m:var(--gold)}.pf-md.m2{--m:var(--silver)}.pf-md.m3{--m:var(--bronze)}
+/* 시즌 우승 큰 줄과 표의 1~3위 원 (개편 6) */
+.pf-champ{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-2);padding:var(--sp-3);border-radius:var(--radius);background:color-mix(in srgb,var(--gold) 10%,var(--surface-2));border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line))}
+.pf-champ small{display:block;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3)}
+.pf-champ b{font-size:var(--fs-xl);font-weight:900;letter-spacing:-.03em}
+.pf-champ > .num{font-size:var(--fs-lg);font-weight:900;color:var(--up)}
+.pf-rk{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:var(--fs-xs);font-weight:900;color:#2a1a00;background:var(--m)}
+.pf-champ .pf-rk{width:32px;height:32px;font-size:var(--fs-md)}
+.pf-rk.m1{--m:var(--gold)}.pf-rk.m2{--m:var(--silver)}.pf-rk.m3{--m:var(--bronze)}
 .pf-end{margin-top:var(--sp-2)}
 .pf-end input{min-height:var(--touch)}
 #pfSeasonMsg,#pfChMsg,#pfMemMsg{margin-top:var(--sp-2)}

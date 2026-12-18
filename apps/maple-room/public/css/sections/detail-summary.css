@@ -6,6 +6,14 @@
 .ds-cell b{font-size:var(--fs-xl);font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;line-height:1.2}
 .ds-cell b small{font-size:var(--fs-xs);font-weight:700}
 .ds-wait b{color:var(--fg-3);font-weight:700}
+/* 큰 줄 (개편 6): 방 안 순위, 시즌 누적, 평균 일일. 띄운 칸 하나에 셋, 값은 한 단계 크게. 나머지 격자는 한 단계 작게 */
+.ds-lead{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius);background:var(--surface-2);border:1px solid var(--line-strong)}
+.ds-lead .ds-cell{border-top:0;padding:var(--sp-1) 0}
+.ds-lead .ds-cell b{font-size:var(--fs-2xl);font-weight:900;letter-spacing:-.03em}
+.ds-lead .ds-cell:nth-child(2) b{color:var(--up)}
+.ds-stats:not(.ds-lead) .ds-cell b{font-size:var(--fs-lg)}
+/* 큰 줄 아래 나머지 다섯은 넓은 화면에서 한 줄 (4칸이면 하나가 혼자 둘째 줄로 내려감) */
+@media(min-width:601px){.ds-stats:not(.ds-lead):not(.ds-ranks){grid-template-columns:repeat(5,minmax(0,1fr))}}
 .ds-up{color:var(--up)}
 .ds-down{color:var(--down)}
 .ds-ranks{grid-template-columns:repeat(auto-fit,minmax(calc(var(--sp-6) * 4),1fr))}
@@ -29,5 +37,8 @@
 .ds-chg li .num{color:var(--fg-3);min-width:calc(var(--sp-6) * 1.5)}
 @media(max-width:600px){
   .ds-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ds-lead{grid-template-columns:repeat(3,minmax(0,1fr));padding:var(--sp-3)}
+  .ds-lead .ds-cell b{font-size:var(--fs-xl)}
+  .ds-lead .ds-cell small{font-size:var(--fs-2xs)}
 }
 .ds-peers{flex-wrap:wrap}

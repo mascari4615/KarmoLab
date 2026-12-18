@@ -17,8 +17,10 @@ function bar(r) {
 
 function line(r, past) {
   const badge = r.state === 'live' ? `<span class="badge">${r.day ? `${r.day}일째` : '내일부터'}</span>` : `<span class="badge${r.state === 'success' ? ' acc' : r.state === 'fail' ? ' warn' : ''}">${STATE[r.state]}</span>`;
-  return `<li><div class="pf-row"><span class="wp-who"><i style="background:${colorById(r.memberId)}"></i>${esc(r.name)}</span>${past ? `<small class="muted num">${esc(md(r.week))} 주</small>` : ''}${badge}</div>`
-    + (r.target ? `${bar(r)}<div class="pf-sub num"><span>${esc(r.gainText)}</span><span class="muted">목표 ${esc(r.targetText)} (${r.pct}%)</span></div>` : '<div class="pf-sub muted">주 시작 전 기록이 없어 목표를 못 정했어요</div>')
+  // 위계 (개편 6, 리그 판과 같은 말투): 이번 주 줄은 오른쪽 굵은 수 = 목표의 몇 %, 막대와 경험치는 그 아래 작게
+  const pct = !past && r.target ? `<b class="pf-pct num${r.pct >= 100 ? ' ok' : ''}">${esc(r.pct)}%</b>` : '';
+  return `<li><div class="pf-row"><span class="wp-who"><i style="background:${colorById(r.memberId)}"></i>${esc(r.name)}</span>${past ? `<small class="muted num">${esc(md(r.week))} 주</small>` : ''}${badge}${pct}</div>`
+    + (r.target ? `${bar(r)}<div class="pf-sub num"><span>${esc(r.gainText)}</span><span class="muted">목표 ${esc(r.targetText)}${past ? ` (${r.pct}%)` : ''}</span></div>` : '<div class="pf-sub muted">주 시작 전 기록이 없어 목표를 못 정했어요</div>')
     + '</li>';
 }
 

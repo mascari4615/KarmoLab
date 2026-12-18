@@ -16,9 +16,14 @@ const colorById = (id) => {
   return COLORS[Math.max(0, i) % COLORS.length];
 };
 
+// 위계 (개편 6, 첫 화면 리그 판과 같은 순서): 방 안 순위, 시즌 누적, 평균 일일을 큰 줄 하나로 먼저, 나머지 다섯은 작은 격자
+const LEAD_STATS = ['rank', 'season', 'avg'];
+const cell = (s) => `<div class="ds-cell${s.value == null ? ' ds-wait' : ''}"><small>${esc(s.label)}</small><b class="num${s.tone ? ' ds-' + s.tone : ''}">${esc(s.value == null ? '아직' : subText(dayText(s.value)))}</b><small>${esc(subText(s.value == null ? s.note : s.sub))}</small></div>`;
+
 function statsHtml(d) {
-  const cells = d.stats.map((s) => `<div class="ds-cell${s.value == null ? ' ds-wait' : ''}"><small>${esc(s.label)}</small><b class="num${s.tone ? ' ds-' + s.tone : ''}">${esc(s.value == null ? '아직' : subText(dayText(s.value)))}</b><small>${esc(subText(s.value == null ? s.note : s.sub))}</small></div>`).join('');
-  return `<div class="ds-stats">${cells}</div>${d.fill ? `<p class="sec-note ds-fill">${esc(d.fill)}</p>` : ''}`;
+  const lead = LEAD_STATS.map((k) => d.stats.find((s) => s.key === k)).filter(Boolean);
+  const rest = d.stats.filter((s) => !lead.includes(s));
+  return `${lead.length ? `<div class="ds-stats ds-lead">${lead.map(cell).join('')}</div>` : ''}<div class="ds-stats">${rest.map(cell).join('')}</div>${d.fill ? `<p class="sec-note ds-fill">${esc(d.fill)}</p>` : ''}`;
 }
 
 function ranksHtml(r) {
