@@ -241,15 +241,16 @@ npm run typecheck
 
 화면 (`public/`, 빌드 없는 ES 모듈)
 
-- `index.html` 셸. 방 머리 (방 이름, 갱신 시각, 오늘의 한 줄 자리 `#headline`, 추가, 갱신, 링크 복사), 붙는 탭 바 `#tabs`, 새 방 만들기
+- `index.html` 셸. 방 머리 (방 이름, 갱신 시각, 링크 복사 아이콘, 추가, 갱신), 오늘 1등 머리 카드 자리 `#headline`, 붙는 탭 바 `#tabs`, 새 방 만들기
 - `css/tokens.css` 디자인 토큰 (색, 글자, 간격, 모서리). `css/app.css` 공용 클래스
-- `js/shell.js` 화면 뼈대. 순위 (`data-group="home"`) 는 늘 보이는 기둥, 나머지 구역은 묶음 탭 (경쟁, 주간, 성장, 소식, 장비, 분석, 관리) 으로 한 번에 한 묶음만. 넓은 화면 (1080 이상) 은 왼쪽 순위, 오른쪽 묶음 두 기둥
+- `js/shell.js` 화면 뼈대. 머리 카드와 순위 (`data-group="home"`) 는 옆 기둥, 나머지 구역은 묶음 탭 (경쟁, 주간, 기록, 성장, 소식, 장비, 관리) 으로 한 번에 한 묶음만. 넓은 화면 (1080 이상) 은 왼쪽 머리 카드 + 순위 (붙어 따라옴), 오른쪽 탭 + 묶음. 폰은 머리 카드, 탭 바, 순위, 구역 순으로 쌓고 경쟁 말고 다른 탭에서 순위는 한 줄 띠. 탭을 고르면 그 자리에서 `render()` (숨은 동안 폭 0 이던 그래프를 실제 폭으로)
+- `js/format.js` 숫자와 날짜 형식 한 곳 (`num` 쉼표 정수, `eok` 억 단위 축, `big` 전투력, `lv` 「Lv.266 79.23%」, `md` 「12/7」, `clock` KST 「12/17 21:00」, `tidy` 서버 문장의 `->` 를 `→` 로, 네 자리 넘는 맨 정수에 쉼표). 구역은 여기서만 가져다 씀. `src/screen-format.test.ts` 가 시험
 - `js/main.js` 진입. 구역을 등록 순서대로 붙이고 머리 줄 버튼을 잇고 라우팅 시작
 - `js/core.js` 상태, API 호출, 라우팅, 이스케이프, 구역 그리기 순서
 - `js/chart.js` SVG 꺾은선 공용 (날짜 가로축, 눈금, 빈 값 끊기)
 - `js/dates.js` 날짜 계산 공용 (기간 자르기, 구멍 평균). DOM 없음, `src/screen-dates.test.ts` 가 시험
 - `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
-- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 headline, rank, detail, race, badges, score, boss, goal, vote, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage 와 계정 구역 homework, server, trophy, hall
+- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 weekboard (이번 주 판), headline, rank, detail, race, badges, score, boss, goal, vote, range, members, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage 와 계정 구역 homework, server, trophy, hall
 - `js/account.js` 계정 묶음 (`/account`) 받기와 보관. 모양은 `css/sections/account.css` (`ac-` 접두)
 - `js/play.js` 투표 묶음 (`/votes`) 과 결산 (`/recap`) 받기, 기기 투표 토큰. 모양은 `css/sections/play.css` (`pl-` 접두)
 - `js/derived.js` 파생 묶음 (`/derived`) 받기와 보관, 파생 구역 공용 도구 (사람 표시, 고르기 칩). 모양은 `css/sections/derived.css` (`dv-` 접두)
@@ -261,7 +262,7 @@ npm run typecheck
 - 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 단풍 주황 `--acc` 하나, 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
 - 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
 - 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`
-- 묶음 탭: 구역은 `data-group="경쟁"` 으로 묶음 하나를 고른다 (경쟁, 주간, 성장, 소식, 장비, 분석, 관리, 늘 보이는 `home`). 없으면 `shell.js` 의 BY_TAB (data-tab 이름) 자리, 그래도 없으면 소식. 묶음 안 구역이 모두 숨으면 (`hide`) 탭도 빠짐. 멤버가 없으면 묶음 기둥째 숨김. `data-tab` 은 구역의 짧은 이름 (BY_TAB 열쇠)
+- 묶음 탭 (2026-12-18 개편 3): 구역은 `data-group="경쟁"` 으로 묶음 하나를 고른다 (경쟁, 주간, 기록, 성장, 소식, 장비, 관리, 늘 보이는 `home`). 옛 이름 「분석」 은 「성장」 으로 옮김 (`shell.js` ALIAS). 기록 = 잔디, 고스트, 그때와 지금, 등반, 성향 클럽. 성장 = 그래프, 비교 표, 요일, 능력 비교, 상세. 없으면 `shell.js` 의 BY_TAB (data-tab 이름) 자리, 그래도 없으면 소식. 묶음 안 구역이 모두 숨으면 (`hide`) 탭도 빠짐. 멤버가 없으면 묶음 기둥째 숨김. `data-tab` 은 구역의 짧은 이름 (BY_TAB 열쇠)
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용
@@ -270,8 +271,12 @@ npm run typecheck
 - 기록 첫날 규칙: 시즌 캐릭터의 가상 출발점 (Lv.1 0%) 에서 첫 실제 점까지의 증가는 세지 않음 (그날 증가 null, 이어 붙이는 보간도 없음). 그래서 첫날은 MVP, 메달, 이어달리기, 터줏대감, 잔디 연속이 없고 「내일부터」. 기간 창 (소식, 터줏대감) 은 기록 시작일 앞으로 넘어가지 않음
 - 터줏대감 동률: 창 안 성장일, 시즌 전체 성장일, 창 안 증가 합 순. 성장일은 그 멤버 평소 증가의 바닥 (`steadyFloor`) 을 넘은 날만, 빈 날 채움은 제외. 둘 다 같으면 공동
 - 빈 상태: `<div class="empty">` 에 이유와 언제 채워지는지 한 줄. 빈 축, 0, `-` 만 있는 칸을 두지 않음. 기록 하루뿐이면 「내일부터」
-- 오늘의 한 줄: 방 머리 `#headline` (리그 배지 자리). 묶음이 오면 `headline.js` 가 맡아 시즌 며칠째 방패 (`.hl-badge`, 방 설정에 끝날이 있으면 남은 날, 지나면 시즌 끝) 와 오늘의 한 줄을 넣고, 오기 전에는 `rank.js` 기본 문장 (추월 > 최근 하루 1등 > 첫날 최고 레벨). 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'`
-- 순위 줄: 순서와 큰 숫자는 총 경험치 (`/derived` exp, formatExp), 아래 오늘 증가, 오른쪽 우리만의 점수 등급 칩 (`.grade.g0`..`g5`), 이름 아래 오늘 칭호 칩 (`.tchip`, 둘까지 + 나머지 수). 줄을 누르면 캐릭터 상세. 성장 비교 표도 기간 총 경험치 순
+- 오늘 1등 머리 카드: `#headline` (`.hero`). 묶음이 오면 `headline.js` 가 맡아 오늘 1등의 캐릭터 그림 (없으면 직업 첫 글자) 을 크게, 이름, 오늘 증가, 「방 소식」 한 줄, 시즌 날 `D+N` (방 설정에 끝날이 있으면 「남은 N일」, 지나면 「시즌 끝」), 공유 버튼 (`maple-open` 으로 공유 구역). 첫날은 최고 레벨을 「기록 첫날」 로, 모두 쉰 날은 1위를. 오기 전에는 `rank.js` 기본 카드. 다른 구역이 맡으려면 `$('headline').dataset.owner = '<구역>'`
+- 첫 화면 (375x812) 에 머리 카드, 탭 바 (y 약 210), 순위 6줄이 같이 들어가야 한다. 머리 카드 높이를 늘리는 변경은 이 수치를 다시 잰다
+- 다른 묶음의 구역 열기: `dispatchEvent(new CustomEvent('maple-open', { detail: '<section id>' }))`. 접힌 쓰기 놀이 (`data-fold="play"`: 투표, 응원과 예측, 내 목표, 내기) 는 이번 주 판 목록으로 펼침
+- 손가락 목표 44px: 탭, 칩, `.seg` 버튼, `button.small`, 아이콘 버튼 (`button.icon` + `aria-label` + `title`). 예외는 잔디 칸 (약 25px, 24px 최소는 넘김)
+- 숫자 형식: 구역에서 직접 `toLocaleString`, `toFixed` 로 레벨%나 날짜를 만들지 않고 `format.js` 를 씀. 서버 문장은 `tidy` 를 거쳐 보임. 표는 좁은 화면 (600 아래) 에서 넓은 칸 (`.w`) 을 빼고 「열 모두」 로 켬
+- 순위 줄 (56px): 메달, 얼굴, 이름 + 오늘 칭호 칩 하나 (`.tchip`, 나머지는 +수), 레벨, 오른쪽 총 경험치 (`/derived` exp, formatExp) 와 「오늘 +증가」. 등급 칩과 막대는 빼서 점수 구역에만. 줄을 누르면 캐릭터 상세. 폰의 다른 탭에서는 `.rank-strip` 띠. 성장 비교 표도 기간 총 경험치 순
 - 모의 방 변형: `#demo-day1` (실제 방 첫날), `#demo-day2` (둘째 날), `#demo-empty` (멤버 없음, 순위 자리에 「닉네임 추가」). 서버 `routes/demo.ts demoSource`
 - 그래프: `chart.js drawLines` 는 범례 없이 선 끝에 이름 (넓으면 마지막 값까지). 날짜가 하루뿐이면 출발선과 `startNote`
 - 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
