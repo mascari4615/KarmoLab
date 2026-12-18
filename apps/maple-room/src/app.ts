@@ -81,7 +81,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   const social = options.social ?? new SocialStore(null, options.now);
   const routes: Route[] = [
     healthRoute(build),
-    imgRoute(options.imageCacheDir ?? path.join(os.tmpdir(), 'maple-room-img'), options.img),
+    imgRoute(options.imageCacheDir ?? path.join(os.tmpdir(), 'maple-room-img'), { trustProxy: options.trustProxy, ...options.img }),
     derivedRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/derived)
     detailRoute(store, options.collector ?? new DetailCollector(new NexonMapleClient(undefined)), demoPath),
     votesRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞

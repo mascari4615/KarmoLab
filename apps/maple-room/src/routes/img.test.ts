@@ -13,7 +13,7 @@ import path from 'node:path';
 import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient } from '../collect/nexon.ts';
-import { allowedImageUrl, IMG_CACHE_TTL_MS, IMG_MAX_BYTES, proxyIcons, registerImage, resetImageRegistry, type ImgFetcher, type ImgFetchResult } from './img.ts';
+import { allowedImageUrl, IMG_CACHE_TTL_MS, IMG_VARIANT_FETCHES_PER_MINUTE, IMG_MAX_BYTES, proxyIcons, registerImage, resetImageRegistry, type ImgFetcher, type ImgFetchResult } from './img.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const ICON = 'https://open.api.nexon.com/static/maplestory/item/icon/KEIDJHOA';
@@ -138,6 +138,25 @@ describe('그림 대리 경로', () => {
     const icon = registerImage(ICON, 'item')!;
     assert.equal((await get(icon + '?a=A02')).status, 404);
     assert.equal(fetched.length, 2);
+  });
+
+  it('새 변형 받기는 IP 마다 분당 상한, 넘으면 기본 그림으로 대신하고 캐시된 변형은 계속 (보안 리뷰 3 L9)', async () => {
+    const LOOK = 'https://open.api.nexon.com/static/maplestory/character/look/VARIANT';
+    const p = registerImage(LOOK, 'char')!;
+    const combos: string[] = [];
+    for (const a of ['', 'A02', 'A04', 'A05', 'A07']) for (const e of ['', 'E03', 'E09', 'E12', 'E13', 'E20']) if (a || e) combos.push(`?${a ? 'a=' + a : ''}${a && e ? '&' : ''}${e ? 'e=' + e : ''}`);
+    for (const q of combos) assert.equal((await get(p + q)).status, 200, q);
+    const variants = fetched.filter((u) => u.includes('?'));
+    assert.equal(variants.length, IMG_VARIANT_FETCHES_PER_MINUTE);
+    assert.equal(fetched.filter((u) => u === LOOK).length, 1, '넘친 요청은 기본 그림 한 번');
+    // 이미 받은 변형은 상한과 무관
+    const before = fetched.length;
+    assert.equal((await get(p + combos[0])).status, 200);
+    assert.equal(fetched.length, before);
+    // 1분 뒤 다시 받음
+    clock += 61e3;
+    assert.equal((await get(p + combos.at(-1))).status, 200);
+    assert.equal(fetched.length, before + 1);
   });
 
   it('등록 안 된 해시, 이상한 경로, 쿼리로 준 URL 은 넥슨을 안 부름', async () => {

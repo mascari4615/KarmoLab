@@ -8,11 +8,14 @@
  * - 캐릭터 그림 동작과 표정: /img/char/<해시>?a=A02&e=E09 (화면이 쓰는 코드 허용 목록만, 넥슨 look 주소의 action, emotion).
  *   허용 목록 = 변형 수 상한 (캐시 밀어내기와 넥슨 요청 증폭 차단). public/js/face.js 와 같은 코드
  *   서버가 등록된 URL 뒤에 붙여 새 URL 을 만들고 그 해시로 따로 캐시. 클라이언트가 주는 것은 해시와 두 코드뿐
+ * - 캐시에 없는 변형을 넥슨에서 새로 받는 것은 IP (정규화, HMAC 가명) 마다 분당 IMG_VARIANT_FETCHES_PER_MINUTE 회.
+ *   넘으면 기본 그림으로 대신 (넥슨 요청 증폭과 캐시 밀어내기 차단)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { SECURITY_HEADERS, send, type Route } from '../http.ts';
+import { SECURITY_HEADERS, clientIp, normalizeIp, send, type Route } from '../http.ts';
+import { DailyHmac } from '../daily-hmac.ts';
 
 export const IMG_KINDS = ['char', 'item'] as const;
 export type ImgKind = (typeof IMG_KINDS)[number];
@@ -22,6 +25,8 @@ export const IMG_TIMEOUT_MS = 5000;
 export const IMG_CACHE_TTL_MS = 7 * 86400e3;
 export const IMG_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 export const IMG_CACHE_MAX_FILES = 2000;
+/** IP 마다 분당 새로 받는 그림 변형 (동작, 표정) 수 */
+export const IMG_VARIANT_FETCHES_PER_MINUTE = 20;
 const REGISTRY_MAX = 4000;
 const URL_MAX = 2048;
 
@@ -144,6 +149,8 @@ export interface ImgRouteOptions {
   now?: () => number;
   maxBytes?: number;
   maxFiles?: number;
+  /** 루프백으로만 듣는 서버. CF-Connecting-IP 신뢰 (변형 속도 제한의 IP) */
+  trustProxy?: boolean;
 }
 
 /** GET /img/:kind/:hash. 캐시 폴더 = cacheDir */
@@ -153,6 +160,23 @@ export function imgRoute(cacheDir: string, options: ImgRouteOptions = {}): Route
   const maxBytes = options.maxBytes ?? IMG_CACHE_MAX_BYTES;
   const maxFiles = options.maxFiles ?? IMG_CACHE_MAX_FILES;
   const inflight = new Map<string, Promise<{ bytes: Buffer; ext: string } | null>>();
+  const ipTags = new DailyHmac(now);
+  /** IP 가명 -> 최근 1분 새 변형 받은 시각들 */
+  const variantHits = new Map<string, number[]>();
+  /** 새 변형을 받아도 되면 기록하고 true */
+  const allowVariant = (req: Parameters<Route>[0]): boolean => {
+    const t = now();
+    const key = ipTags.tag(normalizeIp(clientIp(req, Boolean(options.trustProxy))));
+    const list = (variantHits.get(key) ?? []).filter((x) => t - x < 60e3);
+    if (variantHits.size > 5000) for (const [k, v] of variantHits) if (!v.some((x) => t - x < 60e3)) variantHits.delete(k);
+    if (list.length >= IMG_VARIANT_FETCHES_PER_MINUTE) {
+      variantHits.set(key, list);
+      return false;
+    }
+    list.push(t);
+    variantHits.set(key, list);
+    return true;
+  };
 
   const cached = (hash: string): { file: string; ext: string; fresh: boolean } | null => {
     for (const ext of Object.keys(TYPES)) {
@@ -254,8 +278,12 @@ export function imgRoute(cacheDir: string, options: ImgRouteOptions = {}): Route
       // 등록부에 없으면 (재시작 뒤) 변형 열쇠를 못 만들어 기본 그림 캐시로 대신
       const variant = url ? lookVariant(url, action, emotion) : null;
       if (variant) {
-        hash = hashOf(variant);
-        url = variant;
+        const vHash = hashOf(variant);
+        // 캐시에 있는 변형은 제한 없이, 새로 받아야 하는 변형만 IP 마다 분당 상한. 넘으면 기본 그림으로
+        if (cached(vHash)?.fresh || inflight.has(vHash) || allowVariant(req)) {
+          hash = vHash;
+          url = variant;
+        }
       }
     }
     const hit = cached(hash);

@@ -106,6 +106,7 @@ npm run typecheck
 - `GET /img/<char|item>/<해시32>`. CSP `img-src 'self'` 를 그대로 두고 넥슨 그림 (캐릭터 그림, 아이콘) 을 같은 출처로
 - SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 `registerImage` 로 등록 (https, 호스트 `open.api.nexon.com` 정확 일치, 포트와 계정 정보 없음, 2KB 이하). 등록부는 메모리 최근 4000개
 - 받기: 리다이렉트 안 따라감, 200 만, png, gif, jpeg, webp 만 (svg 거절), 512KB 상한 (길이 머리글과 실제 몸통), 5초 시간 제한. 실패는 502
+- 캐시에 없는 동작, 표정 변형을 새로 받는 것은 IP 마다 분당 20회 (`IMG_VARIANT_FETCHES_PER_MINUTE`), 넘으면 기본 그림으로 대신
 - 디스크 캐시 `MAPLE_ROOM_DATA/img-cache/`, 7일, 합계 64MB와 2000개를 넘으면 오래된 것부터. 재시작 뒤 등록부가 비어도 디스크에 있는 그림은 서빙
 - 캐릭터 그림: 갱신 때 basic 의 `character_image` 를 멤버 선택 필드 `image` 에 저장, 방 응답에는 `/img/char/<해시>` 만
 - 동작과 표정 (WP8e): `/img/char/<해시>?a=A02&e=E09`. 코드는 허용 목록만 (동작 A02, A04, A05, A07, 표정 E03, E09, E12, E13, E20, `public/js/face.js` 와 같음). 서버가 등록된 URL 에 `action`, `emotion` 을 붙인 URL 의 해시로 따로 캐시. 목록 밖 코드와 item 종류는 404
