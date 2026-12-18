@@ -238,13 +238,14 @@ export class NexonMapleClient {
   /**
    * 넥슨 GET 한 번 (직렬 큐, 하루 예산, 429 재시도 포함). collect/*.ts 가 다른 엔드포인트를 부를 때 씀
    * - 4xx = null (데이터 없음), 5xx, 네트워크, 429 소진 = TransientError
+   * - attempts = 429 포함 최대 시도 수 (시도마다 예산 1). 주간 수집은 1 (점검 7차 하4: 429 가 몰리면 멤버 하나가 문턱 12 의 4배를 씀)
    */
-  get(pathname: string, params: Record<string, string>, meter?: CallMeter, onClientError?: (status: number, code: string | null) => void): Promise<Json | null> {
+  get(pathname: string, params: Record<string, string>, meter?: CallMeter, onClientError?: (status: number, code: string | null) => void, attempts = 4): Promise<Json | null> {
     if (!this.hasKey) return Promise.reject(new Error('no_key'));
     const url = new URL(NEXON_BASE + pathname);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     return this.serial(async () => {
-      for (let attempt = 0; attempt < 4; attempt += 1) {
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
         this.spendCall(meter);
         let res: FetchResult;
         try {

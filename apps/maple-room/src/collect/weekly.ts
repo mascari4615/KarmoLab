@@ -59,24 +59,28 @@ export interface WeeklySource {
   readonly callsLeft: number;
 }
 
-/** 넥슨 클라이언트 어댑터. 전역 예산과 직렬 큐, 429 재시도를 같이 씀 (방 몫 meter 없음) */
+/**
+ * 넥슨 클라이언트 어댑터. 전역 예산과 직렬 큐를 같이 씀 (방 몫 meter 없음).
+ * 429 는 다시 부르지 않고 일시 오류로 (그 주 실패 수에 셈). 호출 하나 = 예산 1 이라 멤버 하나가 WEEKLY_CALLS_PER_MEMBER 를 못 넘음 (점검 7차 하4)
+ */
 export function nexonWeeklySource(client: NexonMapleClient): WeeklySource {
+  const get = (pathname: string, params: Record<string, string>) => client.get(pathname, params, undefined, undefined, 1);
   return {
     get callsLeft() {
       return client.callsLeft;
     },
-    overall: (world_name, ocid, date) => client.get('/ranking/overall', { date, world_name, ocid }),
-    union: (ocid, date) => client.get('/ranking/union', { date, ocid }),
-    achievement: (ocid, date) => client.get('/ranking/achievement', { date, ocid }),
-    theseed: (ocid, date) => client.get('/ranking/theseed', { date, ocid }),
-    popularity: (ocid, date) => client.get('/character/popularity', { ocid, date }),
-    ability: (ocid, date) => client.get('/character/ability', { ocid, date }),
-    jobRank: (world_name, cls, ocid, date) => client.get('/ranking/overall', { date, world_name, class: cls, ocid }),
-    classTop: (world_name, cls, date) => client.get('/ranking/overall', { date, world_name, class: cls }),
-    raider: (ocid, date) => client.get('/user/union-raider', { ocid, date }),
-    cashitem: (ocid, date) => client.get('/character/cashitem-equipment', { ocid, date }),
-    replayIds: (ocid) => client.get('/battle-practice/replay-id', { ocid }),
-    practiceResult: (replay_id) => client.get('/battle-practice/result', { replay_id }),
+    overall: (world_name, ocid, date) => get('/ranking/overall', { date, world_name, ocid }),
+    union: (ocid, date) => get('/ranking/union', { date, ocid }),
+    achievement: (ocid, date) => get('/ranking/achievement', { date, ocid }),
+    theseed: (ocid, date) => get('/ranking/theseed', { date, ocid }),
+    popularity: (ocid, date) => get('/character/popularity', { ocid, date }),
+    ability: (ocid, date) => get('/character/ability', { ocid, date }),
+    jobRank: (world_name, cls, ocid, date) => get('/ranking/overall', { date, world_name, class: cls, ocid }),
+    classTop: (world_name, cls, date) => get('/ranking/overall', { date, world_name, class: cls }),
+    raider: (ocid, date) => get('/user/union-raider', { ocid, date }),
+    cashitem: (ocid, date) => get('/character/cashitem-equipment', { ocid, date }),
+    replayIds: (ocid) => get('/battle-practice/replay-id', { ocid }),
+    practiceResult: (replay_id) => get('/battle-practice/result', { replay_id }),
   };
 }
 

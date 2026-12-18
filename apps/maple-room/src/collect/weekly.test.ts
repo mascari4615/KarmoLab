@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { clearClassTopCache, collectWeeklyMember, runWeeklyPass, weeklyDue, weeklySlot, WEEKLY_CALLS_PER_MEMBER, WEEKLY_RESERVE_CALLS, type WeeklySource } from './weekly.ts';
+import { clearClassTopCache, collectWeeklyMember, nexonWeeklySource, runWeeklyPass, weeklyDue, weeklySlot, WEEKLY_CALLS_PER_MEMBER, WEEKLY_RESERVE_CALLS, type WeeklySource } from './weekly.ts';
 import { DailyCollector } from './daily-run.ts';
+import { NexonMapleClient } from './nexon.ts';
 import type { WeeklyLog } from '../derive/ranking.ts';
 
 /** KST 날짜와 시 -> epoch ms */
@@ -298,4 +299,27 @@ test('코디: 이번 주 캐시 장비 응답이 없으면 (4xx) 앞 주 코디�
   assert.equal(m.weekly!.list[0].outfit, undefined);
   assert.deepEqual(m.weekly!.list[1].outfit, [{ p: '모자', n: '모자 B' }, { p: '한벌옷', n: '옷 A' }]);
   assert.equal(m.weekly!.list[1].cash, null);
+});
+
+test('429 가 몰려도 멤버 하나가 쓰는 예산은 문턱 (12) 안 (점검 7차 하4: 시도마다 다시 불러 최대 48)', async () => {
+  const id = idWithSlot(1);
+  let fetches = 0;
+  const client = new NexonMapleClient('k', async () => {
+    fetches += 1;
+    return { status: 429, json: async () => ({}), headers: new Headers({ 'retry-after': '0.001' }) };
+  }, 0, 900, '');
+  const src = nexonWeeklySource(client);
+  // 주간 호출 하나 = 넥슨 한 번 (429 를 다시 부르지 않음)
+  await assert.rejects(src.overall('루나', 'ocid', '2026-12-16'));
+  assert.equal(fetches, 1);
+  fetches = 0;
+  const member: { id: string; weekly?: WeeklyLog } = { id };
+  await assert.rejects(collectWeeklyMember(member, 'ocid', '루나', at('2026-12-18'), src, 0));
+  assert.ok(fetches >= 1 && fetches <= WEEKLY_CALLS_PER_MEMBER, String(fetches));
+  assert.equal(900 - client.callsLeft, fetches + 1);
+  // 다른 경로 (매일 수집, 상세) 는 429 재시도 그대로
+  let n = 0;
+  const daily = new NexonMapleClient('k', async () => ({ status: n++ < 2 ? 429 : 200, json: async () => ({ ok: 1 }), headers: new Headers({ 'retry-after': '0.001' }) }), 0, 900, '');
+  assert.deepEqual(await daily.get('/x', {}), { ok: 1 });
+  assert.equal(900 - daily.callsLeft, 3);
 });
