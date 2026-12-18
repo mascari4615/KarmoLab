@@ -6,13 +6,15 @@ import { demoInput, demoRoom, member, mk, seasonOpts } from './test-helpers.ts';
 
 test('방 이어달리기', () => {
   const r = relay(demoRoom());
-  assert.deepEqual([r.days, r.best, r.atRisk], [59, 59, false]);
-  assert.equal(r.text, '방 이어달리기 59일째');
+  // 기록 첫날 (10/19, 출발선) 을 1일째로: 60일 모의 방은 「이어달리기 60일째」 = D+60 (common.ts seasonDay)
+  assert.deepEqual([r.days, r.best, r.atRisk], [60, 60, false]);
+  assert.equal(r.text, '방 이어달리기 60일째');
   // 오늘 기록은 들어왔는데 아무도 안 오름
   const idle = buildRoom({ members: [mk('a', [['2026-12-15', 200, 1], ['2026-12-16', 200, 2], ['2026-12-17', 200, 2]]), mk('b', [['2026-12-16', 200, 1], ['2026-12-17', 200, 1]])] });
   const ri = relay(idle);
-  assert.deepEqual([ri.days, ri.atRisk], [1, true]);
-  assert.equal(ri.text, '방 이어달리기 1일째, 오늘 아무도 안 뛰었어요');
+  // 12/15 첫 기록 (출발선) + 12/16 성장 = 2일째, 12/17 은 아직 아무도 안 뜀
+  assert.deepEqual([ri.days, ri.atRisk], [2, true]);
+  assert.equal(ri.text, '방 이어달리기 2일째, 오늘 아무도 안 뛰었어요');
   // 첫날 (비교할 증가가 없음) 은 세지 않음. 시즌 캐릭터 가상 출발점이 있어도 같음 (모의 방 첫날 50일째 회귀)
   const first = relay(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] }));
   assert.deepEqual([first.days, first.text], [0, '방 이어달리기는 내일부터 세요']);
@@ -56,7 +58,7 @@ test('공동 목표 게이지: 이번 주 레벨업 합 (가상 출발점은 빼
 
 test('오늘의 한 줄: 우선순위 (첫날 > 추월 > 고지 > 1등 > 아무도)', () => {
   const room = demoRoom();
-  assert.deepEqual(todayLine(room), { kind: 'milestone', text: '꾸준토끼 260 도착 (방 1착)' });
+  assert.deepEqual(todayLine(room), { kind: 'milestone', text: '꾸준토끼 260 도착 (방 2착)' });
   assert.deepEqual(todayLine(room, '2026-12-14'), { kind: 'mvp', text: '오늘 1등 잠수함 +9.8% (약 2,325억)' });
   assert.equal(todayLine(room, '2026-11-12').text, '오늘 1등 꾸준토끼 +32.3% (약 488억)');
   const first = buildRoom({ members: [mk('농끈배메', [['2026-12-17', 266, 3]]), mk('티메토', [['2026-12-17', 260, 50]])] });
@@ -75,7 +77,7 @@ test('오늘의 한 줄: 우선순위 (첫날 > 추월 > 고지 > 1등 > 아무�
 test('도달 예상: 이 속도면 270 까지 n일, 누가 먼저', () => {
   const f = reachForecast(demoRoom(), 270);
   assert.deepEqual(f.first, { memberId: 'demo00000003', name: '잠수함', days: 27, date: '2027-01-13' });
-  assert.equal(f.text, '이 속도면 잠수함이 270에 가장 먼저 (27일 뒤, 1/13)');
+  assert.equal(f.text, '이 속도면 잠수함이 270에 가장 먼저 (27일 뒤, 27.01.13)');
   assert.equal(f.rows.find((r) => r.name === '오늘시작')!.days, null);
   const done = reachForecast(demoRoom(), 250);
   assert.equal(done.rows.find((r) => r.name === '잠수함')!.reached, true);

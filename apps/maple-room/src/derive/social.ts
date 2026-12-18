@@ -8,8 +8,8 @@
  * - 내기 장부 (40): 정해진 지표 셋 (주간 증가 합, 핸디캡 점수, 레벨 먼저 도달) 으로 자동 판정
  * - 칭호 희귀도 (2): 방마다 오늘 칭호 보유자 수를 모아 전체 비율만. 표본 30명 미만이면 집계 중
  */
-import { addDays, dayDiff, formatExp, formatPct, josa, shortDate } from './common.ts';
-import { dayOf, gainPercent, lastOnOrBefore, pace, totalExp, type DerivedRoom, type Track } from './exp.ts';
+import { addDays, dayDiff, forecastDate, formatExp, formatPct, josa, shortDate } from './common.ts';
+import { dayOf, gainPercent, lastOnOrBefore, pace, periodBase, totalExp, type DerivedRoom, type Track } from './exp.ts';
 import { arrivalAt, idleStreak, TITLE_LABEL, type TitleKey } from './titles.ts';
 
 export const SOCIAL_RULES = {
@@ -102,7 +102,8 @@ export function judgePair(room: DerivedRoom, ids: string[], week: string, clockD
   const members = tracks.map((t) => {
     let grownDays = 0;
     for (const x of t.days) if (x.d >= week && x.d <= upTo && x.gain != null && x.gain > 0n) grownDays++;
-    const before = lastOnOrBefore(t, addDays(week, -1));
+    // 출발 = 주 전날 실제 점, 가상 출발점 (생성 전날 Lv1) 이면 주 안 첫 실제 점 (exp.ts periodBase)
+    const before = periodBase(t, week, upTo);
     const last = lastOnOrBefore(t, upTo);
     // 레벨업은 Lv200 위만 셈 (막 만든 캐릭터가 하루에 몇십 레벨 올려 바로 끝내지 않게)
     const floor = SOCIAL_RULES.pairLevelFloor;
@@ -288,7 +289,7 @@ export function goalView(room: DerivedRoom, g: GoalIn, asOf: string): GoalView |
     state: ahead ? 'ahead' : 'behind',
     needText: formatExp(need),
     paceText: p == null ? null : formatExp(p),
-    text: `하루 ${formatExp(need)} 씩이면 ${shortDate(g.by)} 에 도착. 최근 7일 평균 ${p == null ? '없음' : formatExp(p)}${ahead ? ', 약속 선 위' : ', 약속 선 아래'}`,
+    text: `하루 ${formatExp(need)} 씩이면 ${forecastDate(g.by, asOf)} 에 도착. 최근 7일 평균 ${p == null ? '없음' : formatExp(p)}${ahead ? ', 약속 선 위' : ', 약속 선 아래'}`,
   };
 }
 
@@ -337,7 +338,7 @@ function weekGainOf(t: Track, week: string, upTo: string): bigint {
 
 /** 핸디캡 점수 = 주간 증가 / 주 시작 레벨의 필요 경험치 (하한 Lv200). 100 = 한 레벨 */
 function handicapOf(t: Track, week: string, upTo: string, room: DerivedRoom): number {
-  const start = lastOnOrBefore(t, addDays(week, -1)) ?? t.days.find((x) => x.d >= week) ?? null;
+  const start = periodBase(t, week);
   const lv = start?.lv ?? 1;
   const floor = room.table.need[SOCIAL_RULES.handicapFloorLevel] ?? 1n;
   const unit = room.table.need[lv] > floor ? room.table.need[lv] : floor;

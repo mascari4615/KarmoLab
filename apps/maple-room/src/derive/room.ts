@@ -1,8 +1,8 @@
 /**
  * 방 단위 파생: 이어달리기, 주간 보스 체력바, 공동 목표 게이지, 오늘의 한 줄, 도달 예상.
  */
-import { addDays, formatExp, formatPct, josa, shortDate, weekStart } from './common.ts';
-import { daysToLevel, dayOf, gainPercent, lastOnOrBefore, type DerivedRoom, type Track } from './exp.ts';
+import { addDays, forecastDate, formatExp, formatPct, josa, shortDate, weekStart } from './common.ts';
+import { daysToLevel, dayOf, gainPercent, lastOnOrBefore, periodBase, type DerivedRoom, type Track } from './exp.ts';
 import { gainOn, isFirstDay, milestoneOrder, overtakes } from './titles.ts';
 
 export const ROOM_RULES = {
@@ -27,20 +27,31 @@ export interface Relay {
   text: string;
 }
 
-/** 하루라도 누가 성장하면 +1. 오늘 아직 아무도 안 올랐으면 어제까지를 세고 atRisk */
-export function relay(room: DerivedRoom, asOf: string = room.today): Relay {
+/**
+ * 하루라도 누가 성장하면 +1. 오늘 아직 아무도 안 올랐으면 어제까지를 세고 atRisk.
+ * - 시즌 (기간) 시작일 앞 날은 세지 않음
+ * - 출발선: 셀 수 있는 첫날 (시즌 시작일과 첫 기록 중 늦은 날) 이 증가를 잴 수 없는 첫 기록 날이면, 다음 날부터 끊김 없이 이어진 기록에 그날을 1일째로 더함.
+ *   그래서 시즌 첫날 기록을 시작해 매일 누가 오른 방은 「이어달리기 N일째」 = 「D+N」 (common.ts seasonDay)
+ */
+export function relay(room: DerivedRoom, asOf: string = room.today, start?: string): Relay {
   // 비교할 증가가 아직 하나도 없으면 (첫날, 빈 방) 세지 않음. 가상 출발점 바로 뒤 점은 증가가 없어 여기 걸림
-  const anyGain = room.tracks.some((t) => t.days.some((x) => x.d <= asOf && x.gain != null));
+  const anyGain = room.tracks.some((t) => t.days.some((x) => x.d <= asOf && x.gain != null && (!start || x.d >= start)));
   if (!anyGain) return { days: 0, best: 0, atRisk: false, text: room.tracks.length ? '방 이어달리기는 내일부터 세요' : '' };
+  const firstRecord = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? asOf;
+  const base = start && start > firstRecord ? start : firstRecord;
+  // 출발선 = 첫 기록 날 (그날은 증가가 없어 성장일로 못 셈)
+  const startLine = !hasAnyGain(room, base);
+  const counted = (d: string) => d >= base && growthDay(room, d);
   const todayGrew = growthDay(room, asOf);
   const atRisk = !todayGrew && hasAnyGain(room, asOf);
   let days = 0;
-  for (let d = todayGrew ? asOf : addDays(asOf, -1); growthDay(room, d); d = addDays(d, -1)) days++;
+  let d = todayGrew ? asOf : addDays(asOf, -1);
+  for (; counted(d); d = addDays(d, -1)) days++;
+  if (days > 0 && startLine && d === base) days++;
   let best = 0;
   let run = 0;
-  const first = room.tracks.flatMap((t) => t.days.map((x) => x.d)).sort()[0] ?? asOf;
-  for (let d = first; d <= asOf; d = addDays(d, 1)) {
-    run = growthDay(room, d) ? run + 1 : 0;
+  for (let x = base; x <= asOf; x = addDays(x, 1)) {
+    run = counted(x) ? run + (run === 0 && startLine && x === addDays(base, 1) ? 2 : 1) : 0;
     best = Math.max(best, run);
   }
   const text = atRisk ? `방 이어달리기 ${days}일째, 오늘 아무도 안 뛰었어요` : days > 0 ? `방 이어달리기 ${days}일째` : '방 이어달리기가 끊겼어요. 오늘 누가 다시 시작할까요';
@@ -138,8 +149,7 @@ export function goalProgress(room: DerivedRoom, goal: RoomGoal = defaultGoal(roo
   let current = 0;
   for (const t of room.tracks) {
     // 가상 출발점 (Lv1 0%) 은 기준에서 뺌. 생성 당일 레벨을 목표 진척으로 세지 않음
-    const before = lastOnOrBefore(t, addDays(goal.from, -1));
-    const start = before && !before.virtual ? before : t.days.find((x) => !x.virtual);
+    const start = periodBase(t, goal.from);
     const end = lastOnOrBefore(t, asOf);
     if (!start || !end) continue;
     if (goal.kind === 'levels') current += Math.max(0, end.lv - start.lv);
@@ -212,7 +222,7 @@ export function reachForecast(room: DerivedRoom, target = 270, asOf: string = ro
   const first = pending[0] ? { memberId: pending[0].memberId, name: pending[0].name, days: pending[0].days!, date: pending[0].date! } : null;
   const reached = rows.filter((r) => r.reached).map((r) => r.name);
   const text = first
-    ? `이 속도면 ${first.name}${josa(first.name, '이', '가')} ${target}에 가장 먼저 (${first.days}일 뒤, ${shortDate(first.date)})`
+    ? `이 속도면 ${first.name}${josa(first.name, '이', '가')} ${target}에 가장 먼저 (${first.days}일 뒤, ${forecastDate(first.date, asOf)})`
     : reached.length
       ? `${target} 도착: ${reached.join(', ')}`
       : `${target} 도달 예상은 기록 2일부터`;

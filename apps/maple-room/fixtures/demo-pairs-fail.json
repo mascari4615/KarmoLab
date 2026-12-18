@@ -1,0 +1,41 @@
+{
+  "_note": "짝 퀘스트 실패 모의 자료 (가상 캐릭터). 주 12/10~12/16: 쉬는날은 3일만 성장, 레벨업 0. 월드리프는 생성일이 주 시작 (12/10) 인데 첫 점이 Lv.265 (가상 Lv1 출발로 셌던 리뷰 5차 상1), 레벨업 1. 둘이 한 짝이면 성장 1일 (쉬는날 3일, 월드리프 1일), 레벨업 합 1 로 실패. src/derive/social.test.ts 가 읽음",
+  "name": "짝 퀘스트 실패 모의",
+  "seasonStart": "2026-12-10",
+  "clockDay": "2026-12-17",
+  "members": [
+    {
+      "id": "pairfail0001",
+      "name": "쉬는날",
+      "cls": "비숍",
+      "created": "2025-03-01",
+      "series": [
+        { "d": "2026-12-09", "lv": 255, "rate": 10, "power": null, "union": null },
+        { "d": "2026-12-10", "lv": 255, "rate": 12, "power": null, "union": null },
+        { "d": "2026-12-11", "lv": 255, "rate": 12, "power": null, "union": null },
+        { "d": "2026-12-12", "lv": 255, "rate": 15, "power": null, "union": null },
+        { "d": "2026-12-13", "lv": 255, "rate": 15, "power": null, "union": null },
+        { "d": "2026-12-14", "lv": 255, "rate": 15, "power": null, "union": null },
+        { "d": "2026-12-15", "lv": 255, "rate": 19, "power": null, "union": null },
+        { "d": "2026-12-16", "lv": 255, "rate": 19, "power": null, "union": null },
+        { "d": "2026-12-17", "lv": 255, "rate": 19, "power": null, "union": null }
+      ]
+    },
+    {
+      "id": "pairfail0002",
+      "name": "월드리프",
+      "cls": "아란",
+      "created": "2026-12-10",
+      "series": [
+        { "d": "2026-12-10", "lv": 265, "rate": 90, "power": null, "union": null },
+        { "d": "2026-12-11", "lv": 265, "rate": 90, "power": null, "union": null },
+        { "d": "2026-12-12", "lv": 265, "rate": 90, "power": null, "union": null },
+        { "d": "2026-12-13", "lv": 265, "rate": 90, "power": null, "union": null },
+        { "d": "2026-12-14", "lv": 265, "rate": 90, "power": null, "union": null },
+        { "d": "2026-12-15", "lv": 265, "rate": 90, "power": null, "union": null },
+        { "d": "2026-12-16", "lv": 266, "rate": 1, "power": null, "union": null },
+        { "d": "2026-12-17", "lv": 266, "rate": 1, "power": null, "union": null }
+      ]
+    }
+  ]
+}

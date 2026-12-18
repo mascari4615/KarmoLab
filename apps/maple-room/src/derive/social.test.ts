@@ -160,3 +160,16 @@ test('희귀도: 표본 30명 미만이면 집계 중, 3일 지난 방은 빼고
   // 같은 사람이 같은 칭호를 두 번 받아도 한 명
   assert.deepEqual(holdersOf([{ key: 'steady', memberId: 'a' }, { key: 'steady', memberId: 'a' }, { key: 'mvp', memberId: 'b' }]), { steady: 1, mvp: 1 });
 });
+
+test('짝 퀘스트 실패 (fixtures/demo-pairs-fail.json): 가상 출발점 없이 실제 레벨업만, 주가 지나면 실패', async () => {
+  const fs = await import('node:fs');
+  const fx = JSON.parse(fs.readFileSync(new URL('../../fixtures/demo-pairs-fail.json', import.meta.url), 'utf8'));
+  const room = buildRoom({ name: fx.name, members: fx.members }, { virtualStart: (m) => (m.created ?? '') >= fx.seasonStart });
+  const r = judgePair(room, ['pairfail0001', 'pairfail0002'], '2026-12-10', fx.clockDay)!;
+  assert.equal(r.state, 'fail');
+  assert.deepEqual(r.members.map((m) => [m.name, m.grownDays, m.levelUps]), [['쉬는날', 3, 0], ['월드리프', 1, 1]]);
+  assert.equal(r.levelSum, 1);
+  assert.equal(r.text, '성장 1일, 레벨업 합 1. 이번엔 못 채움');
+  // 주 안이면 진행 중
+  assert.equal(judgePair(room, ['pairfail0001', 'pairfail0002'], '2026-12-10', '2026-12-16')!.state, 'running');
+});

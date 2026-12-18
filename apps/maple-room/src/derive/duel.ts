@@ -7,7 +7,7 @@
  * - 날짜 구멍을 보간으로 메운 날 (filled) 도 점수는 내고 est 로 표시 (몰린 증가를 나눈 값)
  */
 import { addDays, formatExp, weekStart } from './common.ts';
-import { dayOf, lastOnOrBefore, realDays, type DerivedRoom, type Track } from './exp.ts';
+import { dayOf, lastOnOrBefore, periodBase, realDays, type DerivedRoom, type Track } from './exp.ts';
 
 export const DUEL_RULES = {
   days: 7,
@@ -148,10 +148,8 @@ export function duelResult(week: DuelWeek, a: string, b: string): DuelResult | n
 
 /** 그 주 시작 전 총 경험치 (편성, 시드용). 시작 전 점이 없으면 기간 안 첫 실제 점 */
 export function seedValue(tr: Track, start: string, end: string): bigint | null {
-  const before = lastOnOrBefore(tr, addDays(start, -1));
-  if (before) return before.T;
-  const first = realDays(tr, end).find((x) => x.d >= start);
-  return first ? first.T : null;
+  // 가상 출발점 (T=0) 은 시드가 아님 (exp.ts periodBase)
+  return periodBase(tr, start, end)?.T ?? null;
 }
 
 /** 총 경험치 순으로 이웃한 둘씩 (1-2, 3-4, ...). 홀수면 마지막 사람은 쉼. fixed = 방 설정이 그 주에 지정한 짝 (맨 앞, 나머지는 자동) */

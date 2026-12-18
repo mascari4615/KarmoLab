@@ -8,7 +8,10 @@ test('결산 기간: 이번 주, 지난 주, 시즌', () => {
   const room = demoRoom();
   assert.deepEqual(recapRange(room, 'week', SEASON_START), { from: '2026-12-17', to: '2026-12-17' });
   assert.deepEqual(recapRange(room, 'lastWeek', SEASON_START), { from: '2026-12-10', to: '2026-12-16' });
-  assert.deepEqual(recapRange(room, 'season', SEASON_START), { from: '2026-10-19', to: '2026-12-17' });
+  // 시즌은 첫 기록이 늦어도 시즌 시작일부터 (일수가 D+N 과 같게)
+  assert.deepEqual(recapRange(room, 'season', SEASON_START), { from: SEASON_START, to: '2026-12-17' });
+  assert.deepEqual(recapRange(room, 'season', '2026-10-19'), { from: '2026-10-19', to: '2026-12-17' });
+  assert.equal(recap(room, 'season', '2026-10-19').days, 60);
 });
 
 test('지난 주 결산: 칭호, 메달, 최고의 하루, 보스', () => {

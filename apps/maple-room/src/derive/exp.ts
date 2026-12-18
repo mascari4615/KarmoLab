@@ -110,6 +110,19 @@ export interface BuildOptions {
   table?: ExpTable;
 }
 
+/** 가상 출발점 (생성 전날 Lv1) 을 두는 첫 실제 점 레벨 상한. 고지 (200 부터) 를 가상 점에서 넘지 않게 */
+export const VIRTUAL_START_MAX_LEVEL = 200;
+
+/**
+ * 기간 출발점: from 전날까지의 마지막 점. 그게 가상 출발점 (생성 전날 Lv1) 이거나 없으면 from ~ to 안 첫 실제 점.
+ * 레벨업 합, 결투 시드, 핸디캡, 결산처럼 「기간 증가」 를 재는 곳은 모두 이것 (가상 점은 표시용 레이스에만)
+ */
+export function periodBase(tr: Track, from: string, to: string = '9999-12-31'): TrackDay | null {
+  const before = lastOnOrBefore(tr, addDays(from, -1));
+  if (before && !before.virtual) return before;
+  return tr.days.find((x) => !x.virtual && x.d <= to) ?? null;
+}
+
 /** 생성일이 시즌 시작일 이후면 시즌 캐릭터로 봄 */
 export const isSeasonCharacter = (m: MemberInput, seasonStart: string): boolean => !!m.created && m.created >= seasonStart;
 
@@ -139,7 +152,9 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
     virtual: false,
     filled: false,
   }));
-  if (wantVirtual && created && (raw.length === 0 || raw[0].d >= created)) {
+  // 첫 실제 점이 VIRTUAL_START_MAX_LEVEL 보다 높으면 Lv1 출발로 보지 않음: 넥슨 생성일이 새로 잡힌 시즌 전 캐릭터 (월드 리프 등).
+  // 2026-12 실제 방에서 생성일 12/17, 첫 점 Lv.260~266 인 캐릭터가 가짜 고지 도착과 짝 퀘스트 레벨업 합 188 을 만들었음
+  if (wantVirtual && created && (raw.length === 0 || (raw[0].d >= created && raw[0].lv <= VIRTUAL_START_MAX_LEVEL))) {
     raw.unshift({ d: addDays(created, -1), lv: 1, rate: 0, T: 0n, gain: null, power: null, union: null, symbols: null, hexa: null, live: false, virtual: true, filled: false });
   }
   const days: TrackDay[] = [];

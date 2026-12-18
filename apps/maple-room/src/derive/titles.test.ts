@@ -129,17 +129,18 @@ test('순위 시계열과 추월', () => {
   assert.deepEqual(overtakes(next).map((o) => [o.d, o.passer, o.passed]), [['2026-12-18', '늦깎이', '주말전사']]);
 });
 
-test('레벨 고지 도착 순서 (시즌 전 도착은 회색)', () => {
+test('레벨 고지 도착 순서 (시즌 전 도착은 회색, 앞자리를 차지)', () => {
   const boards = milestoneOrder(demoRoom());
   const at = (lv: number) => boards.find((b) => b.level === lv)!.arrivals.map((a) => [a.name, a.d, a.order, a.pre]);
   assert.deepEqual(at(250), [
-    ['꾸준토끼', '2026-11-16', 1, false],
-    ['주말전사', '2026-12-06', 2, false],
-    ['늦깎이', '2026-12-16', 3, false],
     ['잠수함', null, null, true],
+    ['꾸준토끼', '2026-11-16', 2, false],
+    ['주말전사', '2026-12-06', 3, false],
+    ['늦깎이', '2026-12-16', 4, false],
   ]);
   assert.deepEqual(at(265), [['잠수함', '2026-12-03', 1, false]]);
-  assert.deepEqual(at(200)[0], ['뉴비샛별', '2026-11-30', 1, false]);
+  // 200 은 기록 전에 넘은 넷 뒤 5착
+  assert.deepEqual(at(200).find((a) => a[0] === '뉴비샛별'), ['뉴비샛별', '2026-11-30', 5, false]);
   assert.ok(!boards.some((b) => b.level === 270));
 });
 
@@ -213,4 +214,16 @@ test('꾸준왕: 자기 평균 1/4 미만인 날은 성장으로 안 셈', () =>
   const t = room.tracks[0];
   assert.equal(growthStreak(t, '2026-12-10'), 9);
   assert.equal(growthStreak(t, '2026-12-10', steadyFloor(t, '2026-12-10')), 0);
+});
+
+test('기록 전 도착은 그 사람이 들어온 뒤의 도착에만 앞자리', () => {
+  const room = buildRoom({ members: [
+    mk('a', [['2026-12-01', 264, 90], ['2026-12-03', 265, 5], ['2026-12-16', 266, 1]]),
+    mk('b', [['2026-12-15', 266, 50], ['2026-12-16', 266, 60]]),
+  ] });
+  const at = (lv: number) => milestoneOrder(room, room.today, [lv])[0].arrivals.map((x) => [x.name, x.order, x.pre]);
+  // a 는 12/03 에 265, b 는 12/15 에 들어올 때 이미 266: a 의 265 는 여전히 1착
+  assert.deepEqual(at(265), [['b', null, true], ['a', 1, false]]);
+  // a 의 266 (12/16) 은 b 가 들어온 뒤라 2착
+  assert.deepEqual(at(266), [['b', null, true], ['a', 2, false]]);
 });

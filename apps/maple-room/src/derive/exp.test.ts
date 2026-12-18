@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, dayDiff, formatExp, kstDate, weekday, weekStart } from './common.ts';
+import { addDays, dayDiff, forecastDate, formatExp, kstDate, weekday, weekStart } from './common.ts';
 import {
   buildRoom, buildTrack, compareSentence, dailyGain, daysToLevel, EXP_TABLE, gainPercent, levelFromTotal, overtakeDays, pace, totalExp,
 } from './exp.ts';
@@ -147,9 +147,34 @@ test('목표 레벨까지 n일, 아득하면 null', () => {
   assert.equal(daysToLevel(room.tracks.find((x) => x.name === '오늘시작')!, 270, room.today), null);
 });
 
-test('큰 수 표기', () => {
+test('큰 수 표기: 1만 미만 쉼표, 만과 억은 정수, 조는 유효 숫자 셋 (화면 format.js eok 와 같은 단위)', () => {
   assert.equal(formatExp(309801874567n), '3,098억');
   assert.equal(formatExp(4283037000000n), '4.28조');
-  assert.equal(formatExp(12345n), '1.23만');
+  assert.equal(formatExp(42830370000000n), '42.8조');
+  assert.equal(formatExp(428303700000000n), '428조');
+  assert.equal(formatExp(12345n), '1만');
+  assert.equal(formatExp(45054321n), '4,505만');
+  assert.equal(formatExp(250000000n), '3억');
+  assert.equal(formatExp(8228n), '8,228');
   assert.equal(formatExp(999n), '999');
+  assert.equal(formatExp(0n), '0');
+  assert.equal(formatExp(-45054321n), '-4,505만');
+  // 반올림이 단위를 넘으면 위 단위로 (「10,000만」, 「10,000억」 금지)
+  assert.equal(formatExp(999_960_000n), '10억');
+  assert.equal(formatExp(99_999_600_000_000n / 100n), '1조');
+});
+
+test('같은 열의 값은 한 규칙: 억 아래 단위 소수 없음, 조만 소수', async () => {
+  const file = new URL('../../public/js/format.js', import.meta.url).href;
+  const { eok } = (await import(file)) as { eok: (v: number) => string };
+  // 1만 이상은 화면 eok 와 글자까지 같음
+  for (const v of [12_345n, 45_054_321n, 309_801_874_567n, 4_283_037_000_000n, 42_830_370_000_000n, 428_303_700_000_000n]) {
+    assert.equal(formatExp(v), eok(Number(v) / 1e8), String(v));
+  }
+});
+
+test('예상 날짜: 올해면 M/D, 다른 해면 YY.MM.DD', () => {
+  assert.equal(forecastDate('2026-12-30', '2026-12-17'), '12/30');
+  assert.equal(forecastDate('2027-01-13', '2026-12-17'), '27.01.13');
+  assert.equal(forecastDate('2027-12-18', '2026-12-18'), '27.12.18');
 });

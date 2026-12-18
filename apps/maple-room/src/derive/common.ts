@@ -72,25 +72,48 @@ export function shortDate(d: string): string {
   return m ? `${+m[2]}/${+m[3]}` : d;
 }
 
-const UNITS: Array<[bigint, string]> = [
-  [10n ** 16n, '경'],
-  [10n ** 12n, '조'],
-  [10n ** 8n, '억'],
-  [10n ** 4n, '만'],
-];
+/**
+ * 시즌 (또는 기간) 몇째 날. 시작일이 1일째, 시작 전이면 0. 끝날이 있으면 끝날에서 멈춤.
+ * 서버의 모든 「D+N」, 「시즌 N일째」, 결산 시즌 일수, 클럽 일수가 이것 하나를 씀 (src/period.ts)
+ */
+export function seasonDay(start: string, asOf: string, end: string | null = null): number {
+  const to = end && end < asOf ? end : asOf;
+  return Math.max(0, dayDiff(start, to) + 1);
+}
 
-/** 큰 경험치 한국식 표기. 유효 숫자 3자리 안팎: 1.23조, 4,567억, 12만 */
+/**
+ * 예상 날짜 표기. 기준일과 같은 해면 「12/18」, 다른 해면 「27.12.18」 (해를 날짜 칸 안에).
+ * 도달 예상, 고지 사다리, 레벨업 예상일, 개인 목표 기한처럼 앞날을 말하는 곳이 씀
+ */
+export function forecastDate(d: string, asOf: string): string {
+  const m = DATE_RE.exec(d);
+  if (!m) return d;
+  return d.slice(0, 4) === asOf.slice(0, 4) ? `${+m[2]}/${+m[3]}` : `${m[1].slice(2)}.${m[2]}.${m[3]}`;
+}
+
+const comma = (n: bigint | number): string => n.toLocaleString('en-US');
+
+/**
+ * 경험치 한국식 표기 하나 (화면 public/js/format.js eok 와 같은 단위 규칙).
+ * - 1만 미만: 그대로 쉼표 (「8,228」). 0 은 「0」
+ * - 1만 이상: 만 정수 반올림 (「4,505만」)
+ * - 1억 이상: 억 정수 반올림 (「3,098억」)
+ * - 1조 이상: 조 유효 숫자 셋 (「1.23조」, 「12.3조」, 「123조」)
+ * 반올림이 다음 단위에 닿으면 위 단위로 올림 (9,999.6만 -> 「1억」)
+ */
 export function formatExp(v: bigint): string {
   const neg = v < 0n;
   const a = neg ? -v : v;
-  for (const [u, name] of UNITS) {
-    if (a >= u) {
-      const scaled = Number((a * 100n) / u) / 100;
-      const text = scaled >= 100 ? Math.round(scaled).toLocaleString('en-US') : scaled.toFixed(scaled >= 10 ? 1 : 2).replace(/\.?0+$/, '');
-      return `${neg ? '-' : ''}${text}${name}`;
-    }
+  const s = neg ? '-' : '';
+  const round = (x: bigint, u: bigint) => (x * 2n + u) / (u * 2n);
+  if (a >= 10n ** 12n || round(a, 10n ** 8n) >= 10000n) {
+    const x = Number((a * 1000n) / 10n ** 12n) / 1000;
+    const t = x >= 100 ? comma(Math.round(x)) : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '');
+    return `${s}${t}조`;
   }
-  return `${neg ? '-' : ''}${a.toString()}`;
+  if (a >= 10n ** 8n || round(a, 10n ** 4n) >= 10000n) return `${s}${comma(round(a, 10n ** 8n))}억`;
+  if (a >= 10n ** 4n) return `${s}${comma(round(a, 10n ** 4n))}만`;
+  return `${s}${comma(a)}`;
 }
 
 /** 소수 한 자리 퍼센트. 1.0 -> '1', 12.34 -> '12.3' */

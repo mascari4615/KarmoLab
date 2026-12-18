@@ -4,7 +4,7 @@
  * 정규화는 hexagon.ts 와 같음 (축마다 방 1등 = 100).
  */
 import { addDays } from './common.ts';
-import type { DerivedRoom } from './exp.ts';
+import { realDays, type DerivedRoom } from './exp.ts';
 import { normalizeAxes, rawAxes, type AxisKey, type AxisValues } from './hexagon.ts';
 import { isFirstDay } from './titles.ts';
 
@@ -65,7 +65,9 @@ export function roomScore(room: DerivedRoom, asOf: string = room.today): ScoreBo
   const y = addDays(asOf, -1);
   const rawToday = room.tracks.map((t) => rawAxes(t, asOf));
   const today = scoreRows(normalizeAxes(rawToday));
-  const yHas = room.tracks.map((t) => t.days.some((x) => x.d <= y && !x.virtual));
+  // 어제 점수도 오늘 화면의 숨김 규칙과 같게: 어제가 방 기록 첫날 (점수 숨김) 이거나 그 멤버 실제 점이 2개 미만이면 비교 없음
+  const yHidden = isFirstDay(room, y);
+  const yHas = room.tracks.map((t) => !yHidden && realDays(t, y).length >= 2);
   const yScores = scoreRows(normalizeAxes(room.tracks.map((t) => rawAxes(t, y))));
   const order = rank(today);
   const rows: MemberScore[] = room.tracks.map((t, i) => {

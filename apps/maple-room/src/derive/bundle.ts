@@ -4,7 +4,7 @@
  * - BigInt 는 JSON 에 못 실어 10진 문자열로. 화면용 표기는 *Text 필드로 같이
  * - 순수 함수. 시각은 기록의 날짜에서만 (방 기준 오늘 = 기록의 가장 늦은 날)
  */
-import { addDays, dayDiff, formatExp, isDate, shortDate, type MemberInput } from './common.ts';
+import { addDays, dayDiff, formatExp, isDate, seasonDay, shortDate, type MemberInput } from './common.ts';
 import { buildRoom, compareSentence, isSeasonCharacter, lastOnOrBefore, overtakeDays, pace, type DerivedRoom, type Track } from './exp.ts';
 import { hexagon } from './hexagon.ts';
 import { accountNews, type AccountMember } from './account-news.ts';
@@ -35,6 +35,10 @@ export interface BundleOptions {
   seasonEnd?: string | null;
   /** 장비 소식 (WP6 가 채움) */
   equip?: EquipNewsInput[];
+  /** 방 머리 배지 (src/period.ts seasonBadge). 없으면 seasonStart, seasonEnd 와 기록의 오늘로 */
+  badge?: { day: number; left: number | null; over: boolean };
+  /** 응답에 싣는 계산 기간 (src/period.ts). 없으면 싣지 않음 */
+  period?: { from: string; to: string; days: number; source: 'room' | 'viewer' };
 }
 
 /** BigInt 를 10진 문자열로 바꾼 깊은 복사 */
@@ -68,9 +72,9 @@ export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string 
   return { start, unit: '억', dates, lines };
 }
 
-/** 방 머리 시즌 배지: 며칠째, 끝날이 있으면 남은 날 (오늘 포함, 끝날이면 1), 지났으면 끝 */
+/** 방 머리 시즌 배지: 며칠째 (common.ts seasonDay, 끝날에서 멈춤), 끝날이 있으면 남은 날 (오늘 포함, 끝날이면 1), 지났으면 끝 */
 export function seasonBadge(start: string, end: string | null, today: string) {
-  return { day: Math.max(1, dayDiff(start, today) + 1), left: end && today <= end ? dayDiff(today, end) + 1 : null, over: Boolean(end && today > end) };
+  return { day: seasonDay(start, today, end), left: end && today <= end ? dayDiff(today, end) + 1 : null, over: Boolean(end && today > end) };
 }
 
 /** 두 사람 비교 문장과 추월 예상. 키 = 'idA|idB' (방 순서상 앞 사람이 A) */
@@ -93,7 +97,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const seasonStart = opts.seasonStart ?? SEASON_START;
   const seasonEnd = opts.seasonEnd ?? null;
   const members = input.members.filter((m) => !m.hidden).map((m): MemberInput => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  const room = buildRoom({ name: input.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
+  const room = buildRoom({ name: input.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(opts.period ? { today: opts.period.to } : {}) });
   const today = room.today;
   const ranks = ranksOn(room, today);
   const firstDay = isFirstDay(room, today);
@@ -132,7 +136,8 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     today,
     seasonStart,
     seasonEnd,
-    season: seasonBadge(seasonStart, seasonEnd, today),
+    season: opts.badge ?? seasonBadge(seasonStart, seasonEnd, today),
+    ...(opts.period ? { period: opts.period } : {}),
     firstDay,
     members: room.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     exp,
@@ -150,7 +155,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
       const pb = personalBest(t, today);
       return { ...pb, text: personalBestText(pb), bestText: pb.best ? `+${formatExp(pb.best.gain)}` : null };
     }),
-    relay: relay(room, today),
+    relay: relay(room, today, seasonStart),
     weeklyBoss: { ...boss, hpText: formatExp(boss.hp), dealtText: formatExp(boss.dealt), remainingText: formatExp(boss.remaining), contributions: boss.contributions.map((c) => ({ ...c, dealtText: formatExp(c.dealt) })) },
     goal: goalProgress(room, undefined, today),
     reachForecast: reachForecast(room, target, today),

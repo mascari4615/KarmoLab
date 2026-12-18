@@ -6,7 +6,7 @@ import { bumpHexa, bumpSymbols, demoInput, demoRoom, fixture, member, mk, season
 
 test('모의 방 최근 7일 소식: 고지 도착이 맨 위, 점수 내림차순', () => {
   const feed = newsFeed(demoRoom());
-  assert.equal(feed[0].text, '꾸준토끼 260 도착 (방 1착)');
+  assert.equal(feed[0].text, '꾸준토끼 260 도착 (방 2착)');
   for (let i = 1; i < feed.length; i++) assert.ok(feed[i - 1].score >= feed[i].score);
   assert.ok(feed.every((n) => n.d >= '2026-12-11' && n.d <= '2026-12-17'));
   // 고지와 같은 날 레벨업 소식은 겹치지 않게 뺌
@@ -21,7 +21,7 @@ test('잠수 3일째, 칭호는 새로 받은 날만', () => {
   const feed = newsFeed(demoRoom(), { from: '2026-11-08', to: '2026-11-12' });
   const idle = feed.filter((n) => n.kind === 'title:idle');
   assert.deepEqual(idle.map((n) => [n.d, n.text]), [['2026-11-10', '[잠수왕] 잠수함 3일째 잠수']]);
-  assert.equal(feed[0].text, '주말전사 240 도착 (방 1착)');
+  assert.equal(feed[0].text, '주말전사 240 도착 (방 3착)');
   assert.equal(feed[1].kind, 'title:idle');
 });
 
@@ -43,7 +43,7 @@ test('추월, 역주행, 심볼, 헥사, 장비가 한 피드로', () => {
   const feed = newsFeed(buildRoom(input, seasonOpts), { equip });
   const texts = feed.map((n) => n.text);
   // 아침 신문 순서: 레벨 고지 > 장비 대박 > 추월
-  assert.equal(texts[0], '꾸준토끼 260 도착 (방 1착)');
+  assert.equal(texts[0], '꾸준토끼 260 도착 (방 2착)');
   assert.equal(texts[1], '꾸준토끼 무기 22성');
   assert.equal(feed[1].kind, 'equip:star_up');
   assert.ok(!texts.includes('범위 밖'));

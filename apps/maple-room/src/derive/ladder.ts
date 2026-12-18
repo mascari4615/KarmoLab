@@ -6,7 +6,7 @@
  * - 예상 = 필요 총 경험치 / 페이스 를 올림. 10년 (MAX_FORECAST_DAYS) 넘으면 null
  * - 레벨 근사 (레벨 + %/100) 가 아니라 경험치표의 총 경험치로 셈
  */
-import { addDays, dayDiff } from './common.ts';
+import { addDays, dayDiff, forecastDate } from './common.ts';
 import { lastOnOrBefore, MAX_FORECAST_DAYS, realDays, type DerivedRoom, type Track } from './exp.ts';
 import { usualGain } from './duel.ts';
 
@@ -31,6 +31,8 @@ export interface Rung {
   level: number;
   days: number | null;
   date: string | null;
+  /** 화면 표기 (common.ts forecastDate: 올해면 「12/18」, 다른 해면 「27.12.18」) */
+  dateText: string | null;
   /** 이 고지를 예상한 사람 중 순서 (1부터) */
   order: number | null;
   of: number;
@@ -53,7 +55,8 @@ export function ladder(room: DerivedRoom, asOf: string = room.today) {
         const n = Number((need + pace.value - 1n) / pace.value);
         days = n > MAX_FORECAST_DAYS ? null : n;
       }
-      rungs.push({ level: L, days, date: days == null ? null : addDays(asOf, days), order: null, of: 0 });
+      const date = days == null ? null : addDays(asOf, days);
+      rungs.push({ level: L, days, date, dateText: date && forecastDate(date, asOf), order: null, of: 0 });
     }
     return { memberId: tr.id, name: tr.name, lv: cur.lv, paceKind: pace?.kind ?? null, idle, rungs };
   });

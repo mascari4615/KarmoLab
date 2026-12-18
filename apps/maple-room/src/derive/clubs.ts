@@ -9,7 +9,7 @@
  * - 시즌 14일 전 (시즌 시작 또는 첫 기록에서 14일이 안 됨) 은 숨김. 멤버 증가 기록이 7일 미만이면 무소속
  * - 여러 클럽 조건을 넘으면 문턱 대비 가장 많이 넘은 클럽이 대표
  */
-import { dayDiff, weekday } from './common.ts';
+import { dayDiff, seasonDay, weekday } from './common.ts';
 import type { DerivedRoom, Track } from './exp.ts';
 
 export const CLUB_RULES = {
@@ -114,8 +114,10 @@ function finish(members: MemberClub[]): MemberClub[] {
 export function seasonClubs(room: DerivedRoom, seasonStart: string, asOf: string = room.today): ClubsResult {
   const first = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? asOf;
   const from = first > seasonStart ? first : seasonStart;
-  const seasonDays = Math.max(0, dayDiff(from, asOf) + 1);
-  const hidden = seasonDays < CLUB_RULES.minSeasonDays;
+  // 시즌 일수는 D+N 과 같은 정의 (시즌 시작일이 1일째, common.ts seasonDay). 계산 창 from 은 첫 기록부터
+  const seasonDays = seasonDay(seasonStart, asOf);
+  // 숨김은 계산 창 (첫 기록부터) 길이로. 시즌이 길어도 기록이 짧으면 숨김
+  const hidden = Math.min(seasonDays, dayDiff(from, asOf) + 1) < CLUB_RULES.minSeasonDays;
   const members = hidden ? [] : finish(room.tracks.map((t) => memberClub(t, from, asOf)));
   const clubs = (Object.keys(CLUBS) as ClubKey[]).map((key) => ({ key, ...CLUBS[key], memberIds: members.filter((m) => m.club === key).map((m) => m.memberId) }));
   return { hidden, seasonDays, from, to: asOf, members, clubs };

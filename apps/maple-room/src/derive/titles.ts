@@ -413,7 +413,8 @@ export function arrivalAt(tr: Track, level: number, table: DerivedRoom['table'],
   const i = days.findIndex((x) => x.lv >= level);
   if (i < 0) return null;
   const x = days[i];
-  if (i === 0 && !x.virtual) return { memberId: tr.id, name: tr.name, d: null, at: null, pre: true, estimated: false };
+  // 첫 실제 점에서 이미 넘은 고지는 기록 전 도착 (가상 출발점에서 건너뛴 것도. 도착 소식 없음)
+  if (i === 0 || days[i - 1].virtual) return { memberId: tr.id, name: tr.name, d: null, at: null, pre: true, estimated: false };
   const prev = days[i - 1];
   const span = x.T - prev.T;
   const frac = span > 0n ? Number(((goal - prev.T) * 10000n) / span) / 10000 : 1;
@@ -425,19 +426,26 @@ export interface MilestoneBoard {
   arrivals: Arrival[];
 }
 
-/** 고지마다 도착 순서. 같은 날이면 그날 총 경험치 큰 순 (기획 문서 규칙) */
+/**
+ * 고지마다 도착 순서. 같은 날이면 그날 총 경험치 큰 순 (기획 문서 규칙).
+ * 기록 전에 이미 넘은 사람 (pre) 은 그 사람 첫 기록일 이후의 도착보다 앞자리 (잠수함이 첫 기록에서 이미 262 면 그 뒤 꾸준토끼 260 은 방 2착).
+ * 그 사람이 늦게 들어왔으면 들어오기 전 도착의 순번은 안 바뀜
+ */
 export function milestoneOrder(room: DerivedRoom, upTo: string = room.today, levels: number[] = MILESTONES): MilestoneBoard[] {
   return levels
     .map((level) => {
       const got = room.tracks
         .map((t) => ({ t, a: arrivalAt(t, level, room.table, upTo) }))
         .filter((r) => r.a) as Array<{ t: Track; a: Omit<Arrival, 'order'> }>;
+      const preGot = got.filter((r) => r.a.pre);
+      const pre = preGot.map((r) => ({ ...r.a, order: null }));
+      // 기록 전 도착은 그 사람 첫 기록일에 이미 넘어 있었다는 것만 앎. 그날 이전의 기록 안 도착보다 앞이라 할 수 없음
+      const preFirst = preGot.map((r) => r.t.days.find((x) => !x.virtual)?.d ?? '');
       const dated = got
         .filter((r) => !r.a.pre)
         .sort((x, y) => x.a.d!.localeCompare(y.a.d!) || (dayOf(y.t, y.a.d!)!.T > dayOf(x.t, x.a.d!)!.T ? 1 : -1))
-        .map((r, i) => ({ ...r.a, order: i + 1 }));
-      const pre = got.filter((r) => r.a.pre).map((r) => ({ ...r.a, order: null }));
-      return { level, arrivals: [...dated, ...pre] };
+        .map((r, i) => ({ ...r.a, order: preFirst.filter((d) => d <= r.a.d!).length + i + 1 }));
+      return { level, arrivals: [...pre, ...dated] };
     })
     .filter((b) => b.arrivals.length > 0);
 }
