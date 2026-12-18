@@ -1,0 +1,30 @@
+/* 3차 아이디어 묶음 구역 (awards, h2h, formcard, quadrant, style, expshare, gauge, forecast, splits). 값은 tokens.css 변수만, 빈 상태는 .empty (app.css) */
+.sp-who{display:inline-flex;align-items:center;gap:6px;font-weight:700;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-who i{width:8px;height:8px;border-radius:50%;flex:none}
+.sp-dot{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;font-size:var(--fs-xs);font-weight:800;color:var(--fg);background:color-mix(in srgb,var(--c) 30%,var(--surface));box-shadow:inset 0 0 0 2px var(--c)}
+.sp-dot+.sp-dot{margin-left:-10px}
+.sp-svg{display:block;width:100%;height:auto;overflow:visible}
+.sp-svg text{fill:var(--fg-2);font-size:11px;font-family:var(--font)}
+.sp-svg .sp-strong{fill:var(--fg);font-weight:800}
+.sp-svg .sp-axis{stroke:var(--line-strong);stroke-width:1}
+.sp-svg .sp-grid{stroke:var(--line);stroke-width:1}
+.sp-svg .sp-label{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.sp-legend{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-2);font-size:var(--fs-xs);color:var(--fg-2)}
+.sp-legend span{display:inline-flex;align-items:center;gap:6px}
+.sp-legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.sp-list{list-style:none;margin:var(--sp-3) 0 0;padding:0}
+.sp-list li{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) 0;border-bottom:1px solid var(--line);min-width:0}
+.sp-list li:last-child{border-bottom:0}
+.sp-right{margin-left:auto;text-align:right;font-size:var(--fs-xs);color:var(--fg-3);min-width:0}
+.sp-right b{display:block;font-size:var(--fs-md);color:var(--fg)}
+
+/* 분야별 1등 (C1) */
+.sp-awards{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-2)}
+.sp-aw{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;padding:var(--sp-3);border-radius:var(--radius-sm);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,var(--surface-2)),var(--surface-2) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.sp-aw.off{background:var(--surface-2);box-shadow:none;opacity:.7}
+.sp-aw-label{font-size:var(--fs-xs);font-weight:800;color:var(--fg-2)}
+.sp-aw-who{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.sp-aw-who b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-sm)}
+.sp-aw-val{font-size:var(--fs-lg);font-weight:800;color:var(--fg);overflow-wrap:anywhere}
+.sp-aw small,.sp-aw-need{font-size:var(--fs-xs);color:var(--fg-3);overflow-wrap:anywhere}
+.sp-crowns{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}

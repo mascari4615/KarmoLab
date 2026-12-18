@@ -61,6 +61,7 @@ export const SECTIONS = [
   'ladder',
   'markers',
   'powerrank',
+  'awards',
   'manage',
   'settings',
   'memberprefs',

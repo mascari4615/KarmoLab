@@ -1,0 +1,76 @@
+/**
+ * 3차 아이디어 묶음 API (「누가 뭐 1등」 과 한눈에 보는 그림). 저장된 기록에서 계산만, 넥슨 호출 0, 쓰기 없음.
+ * - GET /api/rooms/:code/spotlight  보기 링크로 읽기, 숨긴 멤버 제외, 멤버는 공개 id, 이름, 직업만 (ocid 없음)
+ * - GET /api/demo/spotlight         모의 방 (?v=day1|day2|empty, routes/demo.ts demoSource)
+ * - 기간: src/period.ts (방 시즌 또는 ?from&to 보는 사람 기간), 응답 period. 기간 끝 뒤 기록은 잘라서
+ * - 「구경만」 멤버 (2차 B15) 는 1등을 겨루는 판 (왕관, 상대 전적) 에서만 뺌
+ * - 담는 것: 기간 왕관 격자 C1 (awards)
+ * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 + 설정이 같으면 메모리 캐시 재사용
+ * - app.ts 목록에서 roomsRoute 보다 앞
+ */
+import { isValidRoomCode, withPublicIds, type MapleRoomStore, type Room } from '../store.ts';
+import { send, type Route } from '../http.ts';
+import { bundleKey, jsonSafe } from '../derive/bundle.ts';
+import { seasonOf, settingsKey, type RoomSettings, type Season } from '../room-settings.ts';
+import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
+import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
+import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
+import { awards } from '../derive/awards.ts';
+import { demoSource } from './demo.ts';
+import { demoPrefs } from './member-prefs.ts';
+
+const CACHE_MAX = 32;
+
+export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string, prefs: RoomSettings['prefs'] = {}, upTo?: string): unknown {
+  const visible = room.members.filter((m) => !m.hidden);
+  const members = visible.map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
+  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, from), ...(upTo ? { today: upTo } : {}) });
+  const today = droom.today;
+  const comp = withoutSpectators(droom, spectatorIds(prefs));
+  return jsonSafe({
+    today,
+    from,
+    members: droom.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
+    awards: awards(comp, from, today),
+  });
+}
+
+export function spotlightRoute(store: MapleRoomStore, demoPath: string): Route {
+  const cache = new Map<string, { key: string; body: unknown }>();
+
+  function compute(id0: string, room: Room, season: Season, query: URLSearchParams, prefs?: RoomSettings['prefs']): unknown {
+    const period = periodOf(room, query, season);
+    const id = id0 + periodKey(period);
+    const key = bundleKey(room) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
+    const hit = cache.get(id);
+    if (hit && hit.key === key) return hit.body;
+    const body = { ...(spotlightBody(clipRoom(withPublicIds(room), period), computeSeason(period, season).start, prefs ?? room.settings?.prefs ?? {}, period.to) as object), period: periodJson(period) };
+    cache.delete(id);
+    cache.set(id, { key, body });
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    return body;
+  }
+
+  return (req, res, url, parts) => {
+    const demo = parts.length === 3 && parts[0] === 'api' && parts[1] === 'demo' && parts[2] === 'spotlight';
+    const real = parts.length === 4 && parts[0] === 'api' && parts[1] === 'rooms' && parts[3] === 'spotlight';
+    if (!demo && !real) return false;
+    if (req.method !== 'GET') {
+      send(res, 405, { error: 'method' });
+      return true;
+    }
+    if (demo) {
+      const src = demoSource(demoPath, url.searchParams.get('v'));
+      send(res, 200, compute('demo' + src.variant, src.room, { start: src.seasonStart, end: null }, url.searchParams, demoPrefs(demoPath).prefs));
+      return true;
+    }
+    const code = parts[2];
+    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    if (!room) {
+      send(res, 404, { error: 'no_room' });
+      return true;
+    }
+    send(res, 200, compute(code, room, seasonOf(room), url.searchParams));
+    return true;
+  };
+}
