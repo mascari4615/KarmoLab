@@ -179,6 +179,18 @@ npm run typecheck
 - 빈 상태: 대부분 「기록 둘째 날부터」, 성장 유형과 주중 주말은 실제 7일, 분포 상자는 5일, 노력 범위는 지난 주 2주, 예상 적중은 기록 8일 넘게, 심볼과 헥사는 매일 수집 다음 날부터, 축제일은 멤버 셋부터
 - 보류 (만들지 않음): C11 (레벨 대비 스펙 산점도, 기준선이 B7 과 같은 방 밖 표본이고 「내 레벨대에서 내 전투력 위치」 는 B7 이 이미 보여 줌), C16 (모든 방 하루 백분위, 방 밖 하루 증가 표본이 필요해 방이 적은 지금은 B7 처럼 30명 미만 숨김에 걸리고, 남의 방 변화마다 캐시가 깨짐). 이유는 아이디어 문서 4절
 
+## 매일 다시 열 이유와 주 마감 (4차 D1~D13, 넥슨 호출 0, 쓰기 없음)
+
+- 근거: 4차 벤치마킹 (Duolingo 리그 마감과 친구 연속, Strava Local Legend, Apple 활동 공유, NYT 친구 순위, Wordle 격자). 아이디어 문서 memo `projects/maple-room/feature-ideas-round4-20261218.md`
+- API: 위와 같은 `/spotlight` 응답에 키를 더함 (`routes/spotlight.ts` 의 `// 4차` 묶음). 구역은 새 파일, 모양은 `css/sections/spotlight3.css` (`d4-` 접두). 아직 안 끝난 오늘 (끝날 실시간 점) 은 하루 증가가 있는 판정에서 진행 중 값으로, 하루가 끝났는지 (끊김, 그날 마감) 는 끝날 점의 `live` 로 가름
+- 소식 > 매일 (새 칩, 주인공 오늘의 문턱): 오늘의 문턱 D1 (`thresholds`, `derive/thresholds.ts`, 레벨업, 한 칸 위 추월, 개인 최고 하루, 오늘 1등까지 남은 양, 가까운 둘만 칸, 된 것은 한 줄), 오늘의 미션 D3, D27 (`missions`, `daily-missions.ts`, 날짜 시드로 고른 방 미션 셋, 주말 넷, 모두 끝난 날 연속과 최근 14일 점), 어제 시상식 D2 (`podium`, `yesterday-podium.ts`, 3등부터 눌러 펼침, 단독 1등 며칠째), 연속 위기 D4 (`risk`, `streak-risk.ts`, 3일 이상 연속인데 오늘 아직 안 오른 사람, 하루가 끝났으면 끊김), 오늘의 숨은 통계 D5, D31 (`fact`, `daily-fact.ts`, 후보 일곱 중 날짜 해시로 하나, 다른 통계 버튼)
+- 주간 > 마감 (새 칩, 주인공 주 마감 레이스): 주 마감 레이스 D7 (`week`, `week-race.ts`, 목~수 증가 합 순위, 1등과의 차와 남은 날 하루 필요량, 7칸 점, 지난 주 마감 셋, 이번 주 잴 날 없는 멤버는 등수 없이 뒤), 공유 격자 D10 (같은 구역 버튼, 글자 그림을 클립보드로), 주간 빙고 D8 (`bingo`, `week-bingo.ts`, 3x3 방 공동 칸과 줄, 칸을 누르면 그날과 사람), 지난 주 이맘때 D9 (`weekvs`, `week-vs-last.ts`, 목요일부터 같은 날 수끼리, 방 합계는 두 주 모두 잰 멤버만), 짝 연속 D6 (`pairs`, `pair-streaks.ts`, 모든 두 사람 짝의 둘 다 오른 날 연속, 한쪽만이면 남은 사람 차례)
+- 성장 > 레벨: 그날의 방 D12 (`thatday`, `that-day.ts`, 1주 전과 4주 전 오늘의 순위와 레벨, 그 뒤 오른 레벨과 등수 변화)
+- 기록 > 리듬: 90일 터줏대감 D13 (`laurel`, `laurel.ts`, 최근 90일 성장한 날 최다에 월계관, 2등이 뺏는 데 며칠)
+- 구경만 멤버: 겨루는 판 (문턱의 추월과 오늘 1등, 시상식, 주 마감 레이스, 터줏대감, 그날의 방 등수, 숨은 통계의 단독 1등) 에서 빠지고, 함께 보는 판 (미션, 연속 위기, 빙고, 지난 주 이맘때, 짝 연속) 에는 들어감
+- 빈 상태 (한 줄): 대부분 「기록 둘째 날부터」, 시상식은 전날 하루 증가가 잡힌 뒤, 터줏대감은 하루가 끝난 성장일이 생긴 뒤, 지난 주 이맘때는 지난 주 같은 날 기록이 생긴 뒤, 그날의 방은 기록 8일째부터
+- 보류: D11 (오늘 레벨업까지 남은 양, C7 게이지와 겹침). 나머지 미구현 아이디어는 문서 4절
+
 ## 직업 1위와 베스트 드레서 (2차 B6, B22, 주간 수집에 얹음)
 
 - 넥슨 필드: 공식 문서 yaml (`openapi.nexon.com/static/api/maplestory/18_ko_*.yaml` OverallRanking, `14_ko_*.yaml` cashitem-equipment) 과 실측 6회 (2026-12-18, 키는 프로세스 환경에만). ranking/overall 에 world_name + class 만 주면 1쪽 200줄, 첫 줄 `ranking` 1, `character_level`, `character_exp` (그 레벨 안 경험치). cashitem-equipment 는 프리셋을 쓰는 캐릭터면 `cash_item_equipment_base` 에 프리셋 밖 몇 칸 (투명 장비 등) 만 있고 실제 코디는 `cash_item_equipment_preset_<preset_no>`
@@ -438,10 +450,12 @@ npm run typecheck
   | 경쟁 | 직업 | 직업 순위, 부캐, 패션왕, 연무장 (jobplay), 직업 1위까지 (joblead) |
   | 주간 | 함께 | 이번 주 판, 주간 보스, 공동 목표, 짝 퀘스트, (접힌 쓰기 놀이: 투표, 응원, 찌르기, 내 목표, 내기) |
   | 주간 | 결산 | 결산 카드, 썬데이, 칭호 희귀도 |
+  | 주간 | 마감 | 주 마감 레이스와 격자 복사, 주간 빙고, 지난 주 이맘때, 짝 연속 (4차) |
   | 기록 | 잔디 / 비교 | 잔디, 고스트, 활동 링 / 시즌 첫날의 나, 성향 클럽, 궁합, 구간 최고 |
   | 성장 | 그래프 / 능력 | 성장 그래프 (지표, 증가분, 기간, 멤버 조작 한 줄), 비교 표, 요일, 페이서, 사건 표식 / 능력 비교, 심볼 숙제, 환산, 고지 사다리, 전투력 백분위, 상세 |
   | 성장 | 스타일 / 판세 | 사냥 대 스펙, 플레이 스타일, 레벨 스플릿 / 경험치 점유율과 그날 1등 띠, 레벨 게이지, 내일 예보 |
   | 소식 | 소식 / 놀이 | 소식 (댓글), 한 줄 해설, 하루 경계 / 운세, 순위 줄 배경, 단톡방 공유 |
+  | 소식 | 매일 | 오늘의 문턱, 오늘의 미션, 어제 시상식, 연속 위기, 오늘의 숨은 통계 (4차) |
   | 장비 | 변화 / 전당 | 장비 소식과 비교 / 장비 전당 |
 
   목표 길이: 375 폭에서 칩 하나 3,000px 안. 넘으면 칩을 나누거나 구역 안을 접는다. 옛 이름 「분석」 은 「성장」 으로 (`ALIAS`), data-group 이 없으면 `BY_TAB`, 그래도 없으면 소식. 칩 안 구역이 모두 숨으면 칩이, 탭 안이 모두 숨으면 탭이 빠지고, 보이는 칩이 하나뿐이면 칩 줄을 숨김. 멤버가 없으면 본 기둥째 숨김. 고른 탭과 칩은 `#room[data-tab]`, `#room[data-view="탭/칩"]`
@@ -524,6 +538,7 @@ npm run typecheck
 | 2차 직업 1위와 베스트 드레서 (B6, B22) | `src/derive/dresser.ts`, `src/routes/dresser.ts` (+ `dresser.test.ts`), `fixtures/demo-dresser.json`, `public/js/sections/joblead.js`, `dresser.js`, `css/sections/dresser.css` | `collect/weekly.ts` 호출 한 묶음, `derive/weekly-extra.ts` (`classTopOf`, `outfitOf`, `jobLeadView`), `derive/ranking.ts` `WeeklyEntry` 선택 필드 둘, `votes.ts` `dress` 상자, `fixtures/demo-8c.json`, `sections/index.js`, `app.ts`, `index.html` link |
 | 3차 분야별 1등과 그림 (C1~C9, C32) | `src/derive/spot-days.ts`, `awards.ts`, `h2h.ts`, `quadrant.ts`, `form.ts`, `play-style.ts`, `exp-share.ts`, `level-gauge.ts`, `forecast.ts`, `level-splits.ts` (+ 시험), `src/routes/spotlight.ts` (+ 시험), `public/js/spotlight.js`, `public/js/sections/awards.js`, `h2h.js`, `formcard.js`, `quadrant.js`, `style.js`, `splits.js`, `expshare.js`, `gauge.js`, `forecast.js`, `css/sections/spotlight.css` (`sp-` 접두) | `sections/index.js`, `shell.js` (`TABS` 칩 셋, `LAYOUT` 줄), `app.ts`, `index.html` link |
 | 3차 둘째 묶음 (C10, C12~C15, C17~C31) | `src/derive/leader-gap.ts`, `moments.ts`, `growth-type.ts`, `room-meter.ts`, `festival.ts`, `perfect-week.ts`, `char-age.ts`, `stripes.ts`, `gain-box.ts`, `rank-spread.ts`, `week-split.ts`, `effort-range.ts`, `condition.ts`, `power-index.ts`, `level-race.ts`, `eta-check.ts`, `symbol-map.ts`, `hexa-progress.ts`, `only-you.ts` (+ 시험), `src/routes/spotlight2.test.ts`, `public/js/spotdraw.js`, `public/js/sections/gap.js`, `moments.js`, `gtype.js`, `meter.js`, `festival.js`, `perfect.js`, `age.js`, `stripes.js`, `gainbox.js`, `rankspread.js`, `weeksplit.js`, `effort.js`, `condition.js`, `powerindex.js`, `lvrace.js`, `eta.js`, `symbolmap.js`, `hexaprog.js`, `onlyyou.js`, `css/sections/spotlight2.css` (`sx-` 접두) | `routes/spotlight.ts` (import, 응답 키, 스냅샷 붙이기와 캐시 열쇠), `sections/index.js`, `shell.js` (`TABS` 칩 셋 리듬, 레벨, 심볼, `LAYOUT`, `LEAD` 줄), `index.html` link |
+| 4차 매일과 주 마감 (D1~D10, D12, D13, D27) | `src/derive/thresholds.ts`, `daily-missions.ts`, `yesterday-podium.ts`, `streak-risk.ts`, `pair-streaks.ts`, `week-race.ts`, `week-bingo.ts`, `week-vs-last.ts`, `that-day.ts`, `laurel.ts`, `daily-fact.ts` (+ 시험), `public/js/sections/thresholds.js`, `missions.js`, `podium.js`, `streakrisk.js`, `pairstreak.js`, `weekrace.js`, `bingo.js`, `weekvs.js`, `thatday.js`, `laurel.js`, `dailyfact.js`, `css/sections/spotlight3.css` (`d4-` 접두) | `routes/spotlight.ts` (`// 4차` 묶음의 import 와 응답 키, `compIds`), `sections/index.js`, `shell.js` (`TABS` 칩 매일과 마감, `LAYOUT`, `LEAD` 줄), `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
