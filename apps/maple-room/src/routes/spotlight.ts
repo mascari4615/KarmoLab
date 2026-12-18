@@ -53,6 +53,7 @@ import { onlyYou } from '../derive/only-you.ts';
 import { todayThresholds } from '../derive/thresholds.ts';
 import { dailyMissions } from '../derive/daily-missions.ts';
 import { yesterdayPodium } from '../derive/yesterday-podium.ts';
+import { streakRisk } from '../derive/streak-risk.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -102,6 +103,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     thresholds: todayThresholds(droom, compIds, from, today),
     missions: dailyMissions(droom, from, today),
     podium: yesterdayPodium(comp, from, today),
+    risk: streakRisk(droom, from, today),
     // 4차 끝
   });
 }

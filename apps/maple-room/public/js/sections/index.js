@@ -93,6 +93,7 @@ export const SECTIONS = [
   'thresholds',
   'missions',
   'podium',
+  'streakrisk',
   'manage',
   'settings',
   'memberprefs',
