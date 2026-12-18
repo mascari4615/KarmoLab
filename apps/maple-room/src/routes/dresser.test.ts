@@ -15,6 +15,7 @@ import { NexonMapleClient, type Fetcher } from '../collect/nexon.ts';
 import { jobLeadView } from '../derive/weekly-extra.ts';
 import { dresserView, dressWinners } from '../derive/dresser.ts';
 import type { WeeklyEntry } from '../derive/ranking.ts';
+import { listen } from '../test-listen.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** KST 2026-12-19 (토) 12:00 */
@@ -108,8 +109,7 @@ describe('베스트 드레서 경로 (B22)', () => {
     store = new MapleRoomStore(new NexonMapleClient('k', fakeNexon, 0), path.join(dir, 'state.json'), () => SAT, { createsPerDay: 1000 });
     votes = new VoteStore(null, () => SAT);
     server = http.createServer(createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), { trustProxy: true, accessLog: null, now: () => SAT, votes }));
-    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    base = await listen(server);
   });
   afterEach(async () => {
     await new Promise<void>((r) => server.close(() => r()));

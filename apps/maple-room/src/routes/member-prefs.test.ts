@@ -13,6 +13,7 @@ import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient, type Fetcher } from '../collect/nexon.ts';
 import { grow } from '../derive/contest-test-helpers.ts';
 import { PREFS_MAX_BYTES } from './member-prefs.ts';
+import { listen } from '../test-listen.ts';
 
 /** KST 2026-12-17 (목) 12:00 */
 const THU = Date.parse('2026-12-17T03:00:00Z');
@@ -44,8 +45,7 @@ beforeEach(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-prefs-'));
   store = new MapleRoomStore(new NexonMapleClient('k', fakeNexon, 0), path.join(dir, 'state.json'), () => clock, { createsPerDay: 1000 });
   server = http.createServer(createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), { trustProxy: true, accessLog: null, now: () => clock }));
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  base = await listen(server);
 });
 
 afterEach(async () => {

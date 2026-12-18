@@ -22,6 +22,7 @@ import { roomScore } from '../derive/score.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { seedValue } from '../derive/duel.ts';
 import { dataAt, freshness } from './rooms.ts';
+import { listen } from '../test-listen.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const demoPath = path.resolve(here, '..', '..', 'fixtures', 'demo-room.json');
@@ -43,9 +44,7 @@ before(async () => {
   } as unknown as MapleRoomStore;
   const handle = createHandler(store, publicDir, demoPath, { accessLog: null, now: () => Date.parse('2026-12-17T12:00:00+09:00') });
   server = http.createServer((req, res) => void handle(req, res));
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const a = server.address();
-  base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  base = await listen(server);
 });
 
 after(() => new Promise<void>((r) => server.close(() => r())));
