@@ -15,14 +15,18 @@ export const signed = (n) => (n == null || !Number.isFinite(+n) ? '-' : (+n > 0 
 // 유효 숫자 셋: 123 -> 「123」, 12.3, 1.23 (끝 0 지움)
 const sig3 = (x) => (x >= 100 ? Math.round(x).toLocaleString(KO) : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, ''));
 
-/** 억 단위 수 (race, 기록 값) -> 「1.23조」, 「3,098억」, 「5,000만」, 0 은 「0」 */
+/**
+ * 억 단위 수 (race, 기록 값) -> 「1.23조」, 「3,098억」, 「5,000만」, 「2,049」, 0 은 「0」.
+ * 서버 정본 derive/common.ts formatExp 와 같은 규칙 (반올림, 반올림이 다음 단위에 닿으면 위 단위로, 1만 미만은 그대로 쉼표)
+ */
 export function eok(v) {
   if (v == null || !Number.isFinite(+v)) return '-';
   const a = Math.abs(+v), s = +v < 0 ? '-' : '';
   if (a === 0) return '0';
-  if (a >= 10000) return s + sig3(a / 10000) + '조';
-  if (a >= 1) return s + Math.round(a).toLocaleString(KO) + '억';
-  return s + Math.max(1, Math.round(a * 10000)).toLocaleString(KO) + '만';
+  if (a >= 10000 || Math.round(a) >= 10000) return s + sig3(a / 10000) + '조';
+  if (a >= 1 || Math.round(a * 10000) >= 10000) return s + Math.round(a).toLocaleString(KO) + '억';
+  if (Math.round(a * 1e8) >= 1e4) return s + Math.round(a * 10000).toLocaleString(KO) + '만';
+  return s + Math.round(a * 1e8).toLocaleString(KO);
 }
 
 /** 전투력과 큰 수 -> 「1.02억」, 「4,505만」, 「8,228」. 음수 (감소) 도 같은 단위. 만 반올림이 1만만에 닿으면 억 (9,999.6만 -> 「1억」). 서버 정본 derive/common.ts formatPower 와 같은 규칙 */

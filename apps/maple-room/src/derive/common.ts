@@ -107,7 +107,8 @@ export function formatExp(v: bigint): string {
   const s = neg ? '-' : '';
   const round = (x: bigint, u: bigint) => (x * 2n + u) / (u * 2n);
   if (a >= 10n ** 12n || round(a, 10n ** 8n) >= 10000n) {
-    const x = Number((a * 1000n) / 10n ** 12n) / 1000;
+    // 화면 eok (억 단위 수를 받아 1만으로 나눔) 와 같은 계산 길로 반올림 (점검 7차 하1: 셋째 자리 아래를 버려 화면과 끝자리가 달랐음)
+    const x = Number(a) / 1e8 / 1e4;
     const t = x >= 100 ? comma(Math.round(x)) : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, '');
     return `${s}${t}조`;
   }

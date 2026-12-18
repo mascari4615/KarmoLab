@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { formatPower } from './derive/common.ts';
+import { formatExp, formatPower } from './derive/common.ts';
 
 const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'js', 'format.js');
 const f = (await import(pathToFileURL(file).href)) as { eok: (v: unknown) => string; big: (n: unknown) => string };
@@ -22,6 +22,37 @@ export function seeded(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe('경험치 표기 하나 (하1)', () => {
+  it('표: 서버 formatExp 와 화면 eok (억 단위 수) 가 같음', () => {
+    const table: Array<[bigint, string]> = [
+      [7_094_999_999_999n, '7.09조'],
+      [7_095_100_000_000n, '7.1조'],
+      [45_559_000_000_000n, '45.6조'],
+      [999_960_000_000n, '1조'],
+      [999_940_000_000n, '9,999억'],
+      [99_996_000n, '1억'],
+      [2_049n, '2,049'],
+      [9_999n, '9,999'],
+      [10_000n, '1만'],
+      [123_456_789_000n, '1,235억'],
+    ];
+    for (const [v, want] of table) {
+      assert.equal(formatExp(v), want, `서버 ${v}`);
+      assert.equal(f.eok(Number(v) / 1e8), want, `화면 ${v}`);
+    }
+  });
+
+  it('무작위 2만 개 (1천 ~ 1천조) 도 서버와 화면이 같음', () => {
+    const rnd = seeded(4615);
+    const diff: string[] = [];
+    for (let i = 0; i < 20000; i++) {
+      const v = BigInt(Math.floor(10 ** (3 + rnd() * 12)));
+      if (formatExp(v) !== f.eok(Number(v) / 1e8)) diff.push(`${v} ${formatExp(v)} ${f.eok(Number(v) / 1e8)}`);
+    }
+    assert.deepEqual(diff.slice(0, 5), []);
+  });
+});
 
 describe('전투력 표기 하나 (중5)', () => {
   it('표: 서버 formatPower 와 화면 big 이 같음', () => {
