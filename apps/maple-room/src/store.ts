@@ -62,8 +62,6 @@ export const EMPTY_ROOM_TTL_MS = DAY_MS;
 export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
 /** 넥슨 기록 변화가 이만큼 없으면 열람, 편집과 무관하게 정리 (열어 두거나 설정을 찔러서는 최대 이만큼만 자리를 붙잡음) */
 export const INACTIVE_ROOM_TTL_MS = 60 * DAY_MS;
-/** 같은 만든 사람 (IP 가명) 이 동시에 가질 수 있는 방 수 */
-export const ROOMS_PER_CREATOR = 3;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
 /** 열람 시각 저장 간격. 열 때마다 전체 파일을 쓰지 않게 */
@@ -110,8 +108,6 @@ export interface Room {
   lastChangedAt?: number;
   /** 편집 키 행동이 실제로 상태를 바꾼 마지막 시각. 정리 판정 14일 규칙에만 (60일 규칙은 넥슨 기록 변화만) */
   editedAt?: number;
-  /** 만든 사람 IP 의 짧은 가명 (영속 열쇠 HMAC 16진 4자, 충돌 허용). 같은 사람이 동시에 가진 방 수 상한 */
-  creator?: string;
   /** 마지막 열람 시각 (1시간 단위로 저장). 정리 판정 */
   openedAt?: number;
   /** 오늘 (KST) 이 방이 쓴 넥슨 호출 수 */
@@ -138,8 +134,6 @@ interface State {
   createdToday?: { day: string; count: number };
   /** 그날 서비스 전체에서 멤버 추가로 쓴 넥슨 호출 수 */
   addCallsToday?: { day: string; count: number };
-  /** 방 만든 사람 가명 열쇠 (16진 64자, 처음 만들 때 생김). 가명이 4자라 IP 를 되돌릴 수 없음 */
-  creatorKey?: string;
 }
 
 export interface StoreOptions {
@@ -243,7 +237,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, creatorKey: parsed.creatorKey });
+      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday });
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -419,7 +413,7 @@ export class MapleRoomStore {
   }
 
   /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 메모리 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
-  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'creator_limit' | 'day_limit' | 'busy' {
+  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();
     const today = kstDate(this.now());
@@ -428,9 +422,6 @@ export class MapleRoomStore {
     for (const [key, value] of Object.entries(creations)) if (value.day !== today) delete creations[key];
     const ipKey = ip ? this.ipTags.tag(ip) : '';
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
-    // 같은 사람이 동시에 가진 방 수. 날마다 바뀌는 가명으로는 날을 넘어 못 세므로 영속 열쇠의 짧은 (4자) 가명
-    const creator = ip ? crypto.createHmac('sha256', (this.state.creatorKey ??= crypto.randomBytes(32).toString('hex'))).update(ip).digest('hex').slice(0, 4) : '';
-    if (creator && Object.values(this.state.rooms).filter((r) => r.creator === creator).length >= ROOMS_PER_CREATOR) return 'creator_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
     if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
     if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
@@ -438,7 +429,7 @@ export class MapleRoomStore {
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));
     const editKey = crypto.randomBytes(16).toString('hex');
-    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [], ...(creator ? { creator } : {}) };
+    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [] };
     this.state.rooms[code] = room;
     if (ipKey) creations[ipKey] = { day: today, count: (creations[ipKey]?.count ?? 0) + 1 };
     this.state.createdToday.count += 1;

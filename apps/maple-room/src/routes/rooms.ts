@@ -93,7 +93,6 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))));
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
-      if (created === 'creator_limit') return send(res, 429, { error: 'creator_limit' });
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
       if (created === 'busy') return send(res, 503, { error: 'busy' });
       return send(res, 200, { ...view(created.room, store, true), editKey: created.editKey });

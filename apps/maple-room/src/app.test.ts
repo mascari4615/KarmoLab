@@ -481,31 +481,24 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     assert.equal(reloaded.getRoom(room.code)!.lastChangedAt, NOW + DAY);
   });
 
-  it('같은 사람 (IP 가명) 이 동시에 가진 방은 3개까지, 방이 정리되면 다시 만들 수 있음', async () => {
+  it('한 사람이 가진 방 수 상한 없음 (사용자 2026-12-18): 날마다 2개씩 사흘이면 6개, 만든 사람 표시 저장 안 함', async () => {
     const DAY = 86400e3;
     const ip = { 'CF-Connecting-IP': '198.51.100.9' };
     const fake = () => ({ id: 'aaaaaaaaaaaa', pid: 'bbbbbbbbbbbb', name: 'x', cls: '', world: '', guild: '', created: '2026-01-01', series: [] }) as never;
     const mine: string[] = [];
-    for (let day = 0; day < 2; day += 1) {
+    for (let day = 0; day < 3; day += 1) {
       clock = NOW + day * DAY;
       for (let k = 0; k < 2; k += 1) {
         const r = await createReq({}, ip);
-        if (r.status !== 200) {
-          assert.equal(((await r.json()) as { error: string }).error, 'creator_limit');
-          continue;
-        }
+        assert.equal(r.status, 200);
         const code = ((await r.json()) as { code: string }).code;
         store.getRoom(code)!.members.push(fake()); // 빈 방 하루 정리를 피함
         mine.push(code);
       }
     }
-    assert.equal(mine.length, 3);
-    assert.ok(!JSON.stringify(JSON.parse(fs.readFileSync(statePath, 'utf8'))).includes('198.51.100.9'), 'IP 는 짧은 가명으로만');
-    // 하나가 정리되면 다시
-    clock = NOW + 2 * DAY;
-    store.getRoom(mine[0])!.members = [];
-    store.getRoom(mine[0])!.createdAt = NOW - 2 * DAY;
-    assert.equal((await createReq({}, ip)).status, 200);
+    assert.equal(mine.length, 6);
+    const saved = fs.readFileSync(statePath, 'utf8');
+    assert.ok(!saved.includes('198.51.100.9') && !saved.includes('"creator'), 'IP 도 만든 사람 가명도 안 남김');
   });
 
   it('검색 제외: 모든 응답에 noindex, 방 목록 없음', async () => {
