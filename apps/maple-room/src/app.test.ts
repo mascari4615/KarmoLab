@@ -866,10 +866,10 @@ describe('넥슨 호출 안정화 (리뷰 1)', () => {
   });
 
   it('하루 예산에 맞춘 방별 몫 (MAPLE_ROOM_DAILY_BUDGET)', () => {
-    // (예산 - 상세 15%) / 방 20
-    assert.equal(roomDailyCallsFor(900), 38);
-    assert.equal(roomDailyCallsFor(9000), 382);
+    // (예산 - 상세 10% - 멤버 추가 10%, 최소 48) / 방 20
+    assert.equal(roomDailyCallsFor(900), 36);
+    assert.equal(roomDailyCallsFor(9000), 360);
     assert.equal(roomDailyCallsFor(5), 1);
-    assert.equal(ROOM_DAILY_CALLS, 38);
+    assert.equal(ROOM_DAILY_CALLS, 36);
   });
 });

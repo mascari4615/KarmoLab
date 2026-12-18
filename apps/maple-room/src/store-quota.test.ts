@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NexonMapleClient, confirmedUntil, detailDailyCallsFor, kstDate, type Fetcher } from './collect/nexon.ts';
-import { MapleRoomStore, DATE_RETRY_LIMIT, type StoreOptions, MAX_ROOMS, roomDailyCallsFor, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
+import { MapleRoomStore, addDailyCallsFor, DATE_RETRY_LIMIT, type StoreOptions, MAX_ROOMS, roomDailyCallsFor, ROOM_ADD_DAILY_CALLS, ROOM_DAILY_CALLS, type Member } from './store.ts';
 
 const DAY = 86400e3;
 /** KST 12:00 */
@@ -93,7 +93,7 @@ describe('방 몫 분배 (리뷰 2)', () => {
   });
 
   it('12명 방을 매일 갱신하면 모든 멤버가 매일 오늘 기록을 받고, 뒤 멤버도 과거가 채워진다', async () => {
-    // 기본 몫 38 은 12명 오늘 기록 (36) 으로 거의 다 씀. 과거 채우기의 공평함은 몫 60 으로 봄
+    // 기본 몫 36 은 12명 오늘 기록 (36) 으로 다 씀. 과거 채우기의 공평함은 몫 60 으로 봄
     const { store, code, advance, now } = setup({ roomDailyCalls: 60 });
     for (const n of NAMES) {
       await store.idle(code);
@@ -293,7 +293,7 @@ describe('방 몫 분배 (리뷰 2)', () => {
     assert.equal(m.retries, undefined);
   });
 
-  it('기본 몫 (38) 으로도 12명 방은 매일 전원 오늘 기록을 받는다', async () => {
+  it('기본 몫 (36) 으로도 12명 방은 매일 전원 오늘 기록을 받는다', async () => {
     const { store, code, advance, now } = setup();
     for (const n of NAMES) {
       await store.idle(code);
@@ -309,10 +309,13 @@ describe('방 몫 분배 (리뷰 2)', () => {
     }
   });
 
-  it('상세 몫은 하루 예산 안의 일부: 방 몫 합 + 상세 몫 <= 예산', () => {
-    for (const budget of [900, 2000, 9000]) {
-      assert.ok(roomDailyCallsFor(budget) * MAX_ROOMS + detailDailyCallsFor(budget) <= budget, String(budget));
+  it('상세 몫과 멤버 추가 몫은 하루 예산 안의 일부: 방 몫 합 + 상세 몫 + 추가 몫 <= 예산 (점검 6차 하1)', () => {
+    for (const budget of [500, 900, 1800, 2000, 9000]) {
+      assert.ok(roomDailyCallsFor(budget) * MAX_ROOMS + detailDailyCallsFor(budget) + addDailyCallsFor(budget) <= budget, String(budget));
     }
+    // 예산 900: 방 36 x 20 + 상세 90 + 추가 90 = 900 (전에는 760 + 135 + 180 = 1,075)
+    assert.deepEqual([roomDailyCallsFor(900), detailDailyCallsFor(900), addDailyCallsFor(900)], [36, 90, 90]);
+    assert.ok(addDailyCallsFor(900) >= ROOM_ADD_DAILY_CALLS, '방 하나 12명은 하루에 넣을 수 있음');
   });
 
   it('상세 몫 사용 수는 호출 수 파일에 남아 재시작해도 이어진다', async () => {

@@ -39,7 +39,7 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   createsPerDay: positiveInt(process.env.MAPLE_ROOM_CREATES_PER_DAY),
   // 방별 몫은 예산과 같은 비율로 (예산 / 방 상한)
   roomDailyCalls: roomDailyCallsFor(dailyBudget),
-  // 멤버 추가 전용 몫 (서비스 전체 = 예산의 20%)
+  // 멤버 추가 전용 몫 (서비스 전체 = 예산의 10%, 방 몫과 상세 몫과 합쳐 예산 안)
   addDailyCalls: addDailyCallsFor(dailyBudget),
   // 주간 수집이 남길 몫 계산용 (상세 탭 몫과 같은 값)
   detailDailyCalls: detailDailyCallsFor(dailyBudget),
@@ -52,7 +52,7 @@ const server = http.createServer(
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
     trustProxy: isLoopbackHost(host),
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
-    // 상세 몫은 예산의 15% (방 몫과 합쳐 예산 안), 사용 수는 호출 수 파일에
+    // 상세 몫은 예산의 10% (방 몫, 추가 몫과 합쳐 예산 안), 사용 수는 호출 수 파일에
     collector: new DetailCollector(client, undefined, detailDailyCallsFor(dailyBudget)),
     votes,
     imageCacheDir: path.join(dataDir, 'img-cache'),

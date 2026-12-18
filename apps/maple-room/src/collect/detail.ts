@@ -245,10 +245,10 @@ export interface DetailResult {
 
 /**
  * 상세 탭이 하루에 쓰는 넥슨 몫. 보기 링크로 누구나 열 수 있어 일일 기록을 굶기지 않게 따로 묶음.
- * 하루 예산 안의 일부 (15%, 900 이면 135). 방 몫은 이것을 뺀 나머지로 계산해 합이 예산을 안 넘음
+ * 하루 예산 안의 일부 (10%, 900 이면 90). 방 몫은 이것과 멤버 추가 몫을 뺀 나머지로 계산해 합이 예산을 안 넘음
  */
 export const DETAIL_DAILY_CALLS = detailDailyCallsFor(DEFAULT_DAILY_CALLS);
-/** 방 하나가 하루에 상세로 쓰는 몫 = 상세 전체 몫의 1/5 (135 면 27). 보기 링크 몇 개로 전체 몫을 다 쓰지 못하게 (보안 리뷰 3 M4) */
+/** 방 하나가 하루에 상세로 쓰는 몫 = 상세 전체 몫의 1/5 (90 이면 18). 보기 링크 몇 개로 전체 몫을 다 쓰지 못하게 (보안 리뷰 3 M4) */
 export const detailRoomDailyCallsFor = (detailDaily: number): number => Math.max(1, Math.floor(detailDaily / 5));
 export const DETAIL_ROOM_DAILY_CALLS = detailRoomDailyCallsFor(DETAIL_DAILY_CALLS);
 /** 저장한 탭과 ocid 를 이만큼 넘게 쌓으면 지난 것부터 정리 (메모리) */

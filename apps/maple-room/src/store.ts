@@ -39,18 +39,22 @@ export const REFRESH_COOLDOWN_MS = 60_000;
 export const AUTO_REFRESH_AFTER_MS = 6 * 3600e3;
 const DAY_MS = 86400e3;
 /**
- * 방마다 하루 넥슨 몫 = (전역 예산 - 상세 탭 몫) / 방 상한 (900 이면 765 / 20 = 38). 과거 채우기도 여기서 차감, 넘으면 다음 날.
- * 12명 방의 오늘 기록 한 회차 (실시간 2 + 그날 첫 union 1 = 36회) 가 들어가야 함 (시험 store-quota.test.ts)
- */
-export const roomDailyCallsFor = (dailyBudget: number): number => Math.max(1, Math.floor((dailyBudget - detailDailyCallsFor(dailyBudget)) / MAX_ROOMS));
-export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
-/**
  * 멤버 추가 전용 하루 몫 (방마다). 추가 한 번 = ocid 1 + 실시간 3, 없는 닉네임은 1.
  * 12명을 하루에 넣을 수 있는 48. 없는 닉네임 반복도 여기서 멈춤
  */
 export const ROOM_ADD_DAILY_CALLS = MAX_MEMBERS_PER_ROOM * 4;
-/** 멤버 추가가 서비스 전체에서 하루에 쓰는 몫 = 전역 예산의 20%. 추가 남용이 다른 방 갱신을 굶기지 않게 */
-export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_ADD_DAILY_CALLS, Math.floor(dailyBudget * 0.2));
+/**
+ * 멤버 추가가 서비스 전체에서 하루에 쓰는 몫 = 전역 예산의 10% (방 하나 12명분 48 아래로는 안 내림).
+ * 추가는 방 몫이 0 이어도 통과하는 길이라 예산 분배 안에 따로 떼어 둠 (방 몫 합 + 상세 + 추가 <= 예산, 점검 6차 하1)
+ */
+export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_ADD_DAILY_CALLS, Math.floor(dailyBudget * 0.1));
+/**
+ * 방마다 하루 넥슨 몫 = (전역 예산 - 상세 탭 몫 - 멤버 추가 몫) / 방 상한 (900 이면 720 / 20 = 36). 과거 채우기도 여기서 차감, 넘으면 다음 날.
+ * 12명 방의 오늘 기록 한 회차 (실시간 2 + 그날 첫 union 1 = 36회) 가 들어가야 함 (시험 store-quota.test.ts)
+ */
+export const roomDailyCallsFor = (dailyBudget: number): number =>
+  Math.max(1, Math.floor((dailyBudget - detailDailyCallsFor(dailyBudget) - addDailyCallsFor(dailyBudget)) / MAX_ROOMS));
+export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 /** 넥슨에 없던 닉네임을 다시 묻지 않는 시간 (같은 닉네임 반복 조회로 추가 몫을 태우지 않게) */
 export const MISSING_NICKNAME_TTL_MS = 3600e3;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
@@ -794,7 +798,7 @@ export class MapleRoomStore {
    * 매일 수집 (collect/daily-run.ts) 의 방 하나. 어제 확정값, 장비, 심볼, 헥사를 방 몫 안에서.
    * - 실시간 오늘 기록은 안 부름. 새벽에는 오늘 값이 아직 의미 없어 어제 확정값이 먼저:
    *   남길 몫 = min(오늘 기록 못 받은 멤버 x 3, 남은 방 몫 - 어제 확정값이 필요한 멤버 x 3).
-   *   방 몫이 둘 다 담으면 (6명 이하, 방 몫 38) 오늘 기록 한 회차를 남기고, 못 담으면 확정값을 먼저 받고 남은 만큼만 남김
+   *   방 몫이 둘 다 담으면 (6명 이하, 방 몫 36) 오늘 기록 한 회차를 남기고, 못 담으면 확정값을 먼저 받고 남은 만큼만 남김
    *   (우선순위 어제 확정값 > 오늘 기록 > 장비 > 스냅샷)
    * - 갱신 간격 (cooldown) 무시. 같은 방 작업 중이면 끝날 때까지 기다림
    * - budget = 전역 예산 소진 (매일 수집 멈춤), quota = 이 방 몫 없음 (다음 방), closing = 종료 중
@@ -966,8 +970,8 @@ export class MapleRoomStore {
   /**
    * 주간 계정 수집 (collect/weekly.ts) 이 쓰지 않고 남길 전역 호출 수.
    * = 오늘 남은 방 몫 합 + 오늘 더 만들 수 있는 방의 몫 + 남은 상세 몫 + 남은 멤버 추가 몫 + 여유 (주간 멤버 한 묶음).
-   * 방 몫과 상세 몫은 예산을 나눈 것이라 주간이 이 아래로 쓰면 낮 갱신이나 상세 탭이 budget 으로 굶음.
-   * 멤버 추가 몫은 방 몫이 0 이어도 통과해 분배 밖에서 전역 예산을 쓸 수 있어 따로 남김 (방 몫 안에서 쓰이면 이중으로 남기는 셈이지만 모자라는 쪽보다 나음)
+   * 방 몫, 상세 몫, 멤버 추가 몫은 예산을 나눈 것이라 주간이 이 아래로 쓰면 낮 갱신, 상세 탭, 추가가 budget 으로 굶음.
+   * 추가에 쓴 호출은 방 몫에도 세므로 남은 방 몫과 남은 추가 몫이 겹칠 수 있음 (이중으로 남기는 셈이지만 모자라는 쪽보다 나음)
    */
   weeklyReserve(): number {
     const today = kstDate(this.now());

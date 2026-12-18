@@ -117,7 +117,7 @@ describe('하루 예산 공정성', () => {
     assert.equal(weeklyCount(w.store), 12, w.logs.join(' / '));
   });
 
-  it('12명 방은 새벽 수집에서 12명 모두 어제 확정값을 받음 (하루 예산 900, 방 몫 38)', async () => {
+  it('12명 방은 새벽 수집에서 12명 모두 어제 확정값을 받음 (하루 예산 900, 방 몫 36)', async () => {
     const day = '2026-12-17';
     const w = await world(1, 12, 900, day);
     w.setNow(kst(day, 2, 15));

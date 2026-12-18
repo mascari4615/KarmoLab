@@ -17,10 +17,10 @@ export const NEXON_DAILY_LIMIT = 1000;
 /** 한도에서 여유 10% */
 export const DEFAULT_DAILY_CALLS = Math.floor(NEXON_DAILY_LIMIT * 0.9);
 /**
- * 하루 예산 가운데 상세 탭 몫 (15%). 방 몫은 나머지를 방 상한으로 나눔 (store.ts roomDailyCallsFor).
- * 상세 몫 + 방 몫 합 = 하루 예산. 900 이면 상세 135, 방마다 38
+ * 하루 예산 가운데 상세 탭 몫 (10%). 방 몫은 상세 몫과 멤버 추가 몫 (store.ts addDailyCallsFor) 을 뺀 나머지를 방 상한으로 나눔 (store.ts roomDailyCallsFor).
+ * 방 몫 합 + 상세 몫 + 추가 몫 <= 하루 예산. 900 이면 방 36 x 20 = 720, 상세 90, 추가 90 (점검 6차 하1)
  */
-export const detailDailyCallsFor = (dailyBudget: number): number => Math.floor(dailyBudget * 0.15);
+export const detailDailyCallsFor = (dailyBudget: number): number => Math.floor(dailyBudget * 0.1);
 /** 429 재시도 대기 상한 */
 const MAX_RETRY_WAIT_MS = 10_000;
 

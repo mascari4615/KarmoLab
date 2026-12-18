@@ -190,7 +190,7 @@ describe('캐릭터 상세 탭', () => {
     const body = (await (await detail('summary')).json()) as { data: { stats: Array<{ key: string }>; ranks: { pending: boolean } } };
     assert.equal(body.data.stats.length, 8);
     assert.equal(body.data.ranks.pending, true);
-    // 상세 몫이 그대로라 넥슨 탭이 열림 (방 몫 27 보다 많이 열었어도)
+    // 상세 몫이 그대로라 넥슨 탭이 열림 (방 몫 18 보다 많이 열었어도)
     assert.equal((await detail('pop')).status, 200);
     store.setHidden(code, memberId, true);
     assert.equal((await detail('summary')).status, 404);
