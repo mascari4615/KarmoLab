@@ -26,8 +26,10 @@ import { kstDate } from './collect/nexon.ts';
 
 export const SOCIAL_LIMITS = {
   writesPerIpPerMinute: 6,
-  /** 방마다 시간당 새 쓰기 (응원, 새 예측, 편집 키 쓰기) */
+  /** 방마다 시간당 보기 링크 새 쓰기 (응원, 새 예측) */
   writesPerRoomPerHour: 120,
+  /** 방마다 시간당 편집 키 쓰기 (목표, 내기). 보기 링크 쓰기와 다른 열쇠라 보기 링크가 편집자 몫을 못 태움 */
+  editWritesPerRoomPerHour: 120,
   /** 같은 기기 (토큰) 의 예측 고치기, 시간당. 방 상한과 따로 */
   writesPerTokenPerHour: 6,
   /** IP 마다 방 하나에 하루 새 기기 (토큰을 바꿔 응원을 부풀리는 것 막음) */
@@ -202,17 +204,9 @@ export class SocialStore {
     return true;
   }
 
-  /** 보기 링크 쓰기 속도 제한: IP 분당, 그리고 새 쓰기면 방 시간당, 같은 기기 고치기면 기기 시간당 */
-  private guard(code: string, ipKey: string, fix: { voter: string } | null = null): boolean {
-    this.pruneMemory();
-    const ipHash = this.ipTags.tag(ipKey);
-    if (!this.allow(`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3)) return false;
-    return fix ? this.allow(`voter|${code}|${fix.voter}`, SOCIAL_LIMITS.writesPerTokenPerHour, 3600e3) : this.guardRoom(code);
-  }
-
-  /** 편집 키 쓰기 (목표, 내기) 는 방 시간당 상한만. 편집자가 멤버 여럿 목표를 한 번에 정해도 막히지 않게 */
+  /** 편집 키 쓰기 (목표, 내기) 는 방 시간당 상한만 (열쇠 roomEdit, 보기 링크 쓰기의 room 과 따로) */
   guardRoom(code: string): boolean {
-    return this.allow(`room|${code}`, SOCIAL_LIMITS.writesPerRoomPerHour, 3600e3);
+    return this.allow(`roomEdit|${code}`, SOCIAL_LIMITS.editWritesPerRoomPerHour, 3600e3);
   }
 
   /** 소모하지 않고 몫이 남았나만 봄 (여러 상한을 다 확인한 뒤에만 기록, 보안 리뷰 4) */
@@ -237,19 +231,6 @@ export class SocialStore {
       this.devices.set(k, set);
     }
     return 'ok';
-  }
-
-  /** 이 기기가 오늘 처음 쓰는 기기면 IP 마다 하루 새 기기 수를 셈 */
-  private newDeviceOk(code: string, day: string, voter: string, ipKey: string, seen: boolean): boolean {
-    if (seen) return true;
-    const ipHash = this.ipTags.tag(ipKey);
-    const k = `${ipHash}|${code}|${day}`;
-    const set = this.devices.get(k) ?? new Set<string>();
-    if (set.has(voter)) return true;
-    if (set.size >= SOCIAL_LIMITS.newDevicesPerIpPerDay) return false;
-    set.add(voter);
-    this.devices.set(k, set);
-    return true;
   }
 
   private seenToday(r: RoomSocial, day: string, voter: string): boolean {
@@ -340,8 +321,15 @@ export class SocialStore {
     const r = this.room(code);
     if (r.cheers.some((c) => c.d === day && c.v === v && c.to === to)) return { ok: false, error: 'already' };
     if (r.cheers.filter((c) => c.d === day).length >= SOCIAL_LIMITS.perRoomPerDay) return { ok: false, error: 'full' };
-    if (!this.guard(code, ipKey)) return { ok: false, error: 'rate_limit' };
-    if (!this.newDeviceOk(code, day, v, ipKey, this.seenToday(r, day, v))) return { ok: false, error: 'new_device_limit' };
+    this.pruneMemory();
+    const gate = this.admit(
+      [
+        [`ip|${this.ipTags.tag(ipKey)}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3],
+        [`room|${code}`, SOCIAL_LIMITS.writesPerRoomPerHour, 3600e3],
+      ],
+      { code, day, voter: v, ipKey, seen: this.seenToday(r, day, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
     r.cheers.push({ d: day, v, name, to });
     this.prune(code, day);
     this.save();
@@ -355,8 +343,16 @@ export class SocialStore {
     const r = this.room(code);
     const have = r.preds.find((p) => p.day === day && p.v === v && p.to === to);
     if (!have && r.preds.filter((p) => p.day === day).length >= SOCIAL_LIMITS.perRoomPerDay) return { ok: false, error: 'full' };
-    if (!this.guard(code, ipKey, have ? { voter: v } : null)) return { ok: false, error: 'rate_limit' };
-    if (!have && !this.newDeviceOk(code, clockDay, v, ipKey, this.seenToday(r, clockDay, v))) return { ok: false, error: 'new_device_limit' };
+    this.pruneMemory();
+    // 고치기는 기기 시간당 (방 몫 안 씀, 이미 쓴 기기라 새 기기 셈 없음), 새 예측은 방 시간당과 하루 새 기기
+    const gate = this.admit(
+      [
+        [`ip|${this.ipTags.tag(ipKey)}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3],
+        have ? [`voter|${code}|${v}`, SOCIAL_LIMITS.writesPerTokenPerHour, 3600e3] : [`room|${code}`, SOCIAL_LIMITS.writesPerRoomPerHour, 3600e3],
+      ],
+      { code, day: clockDay, voter: v, ipKey, seen: !!have || this.seenToday(r, clockDay, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
     if (have) Object.assign(have, { name, pct, at: this.now() });
     else r.preds.push({ day, v, name, to, pct, at: this.now() });
     this.prune(code, clockDay);

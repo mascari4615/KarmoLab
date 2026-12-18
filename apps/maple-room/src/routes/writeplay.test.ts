@@ -216,8 +216,8 @@ describe('소식 한 줄 댓글 (B25)', () => {
     assert.deepEqual(await res(await post('comment', { remove: id }, { key: 'f'.repeat(32) })), [403, 'forbidden']);
     assert.deepEqual(await res(await post('comment', { remove: 'zz' }, { key: EDIT })), [400, 'bad_request']);
     assert.deepEqual(await res(await post('comment', { remove: '0'.repeat(12) }, { key: EDIT })), [404, 'no_comment']);
-    // 방 쓰기 상한 (편집 키 쓰기와 응원이 같이 쓰는 방 시간당) 을 채워도
-    for (let i = 0; i < SOCIAL_LIMITS.writesPerRoomPerHour; i += 1) social.guardRoom(CODE);
+    // 편집 키 쓰기 상한 (목표, 내기가 쓰는 방 시간당) 을 채워도
+    for (let i = 0; i < SOCIAL_LIMITS.editWritesPerRoomPerHour; i += 1) social.guardRoom(CODE);
     assert.deepEqual(await res(await post('comment', { remove: id }, { key: EDIT })), [200, 'ok']);
     assert.equal((await view()).comments[line('del')], undefined);
     assert.ok(!fs.readFileSync(socialPath, 'utf8').includes('지울 글'));

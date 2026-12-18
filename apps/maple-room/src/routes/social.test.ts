@@ -107,6 +107,43 @@ describe('응원', () => {
   });
 });
 
+describe('거절된 쓰기는 몫을 안 태움 (점검 6차 중1)', () => {
+  // 한 IP 가 매번 새 기기로 IP 분당 상한 안 (10.5초마다) 1시간 응원, 예측
+  const burn = (what: 'cheer' | 'predict') => {
+    let t = Date.parse('2026-12-18T12:00:00+09:00');
+    const s = new SocialStore(null, () => t);
+    const tally: Record<string, number> = {};
+    for (let i = 0; i < 340; i++) {
+      const r = what === 'cheer'
+        ? s.cheer(CODE, '2026-12-18', tok(1000 + i), '손님', 'demo00000001', '203.0.113.7')
+        : s.predict(CODE, '2026-12-18', '2026-12-19', tok(1000 + i), '손님', 'demo00000001', 10, '203.0.113.7');
+      const k = r.ok ? 'ok' : r.error;
+      tally[k] = (tally[k] ?? 0) + 1;
+      t += 10_500;
+    }
+    return { s, tally };
+  };
+
+  for (const what of ['cheer', 'predict'] as const) {
+    it(`${what}: new_device_limit 거절은 방 시간당 몫을 안 씀, 편집 키 쓰기와 다른 사람 쓰기는 계속`, () => {
+      const { s, tally } = burn(what);
+      assert.deepEqual(tally, { ok: SOCIAL_LIMITS.newDevicesPerIpPerDay, new_device_limit: 340 - SOCIAL_LIMITS.newDevicesPerIpPerDay });
+      assert.equal(s.guardRoom(CODE), true, '편집 키 쓰기 몫');
+      const other = s.cheer(CODE, '2026-12-18', tok(1), '친구', 'demo00000002', '198.51.100.9');
+      assert.deepEqual(other, { ok: true });
+    });
+  }
+
+  it('보기 링크 쓰기가 방 시간당 몫을 다 써도 편집 키 쓰기 (roomEdit) 는 따로', () => {
+    const t = Date.parse('2026-12-18T12:00:00+09:00');
+    const s = new SocialStore(null, () => t);
+    let ok = 0;
+    for (let i = 0; i < SOCIAL_LIMITS.writesPerRoomPerHour + 5; i++) if (s.cheer(CODE, '2026-12-18', tok(2000 + i), '손님', 'demo00000001', `10.30.${i >> 8}.${i & 255}`).ok) ok += 1;
+    assert.equal(ok, SOCIAL_LIMITS.writesPerRoomPerHour);
+    assert.equal(s.guardRoom(CODE), true);
+  });
+});
+
 describe('편집 키 쓰기 속도', () => {
   it('편집 링크는 IP 분당 상한을 안 받고 (멤버 여럿 목표), 보기 링크 쓰기는 받음', async () => {
     const ip = '10.7.7.7';
