@@ -85,3 +85,13 @@
 /* 플레이 스타일 (C8) */
 .sp-radar{max-width:420px;margin:var(--sp-2) auto 0}
 .sp-st .sp-right{flex:none;width:46%}
+
+/* 레벨 스플릿 (C9) */
+.sp-sps{list-style:none;margin:var(--sp-2) 0 0;padding:0}
+.sp-sp{display:flex;align-items:center;gap:var(--sp-2);padding:3px 0;font-size:var(--fs-xs)}
+.sp-sp-lv{flex:none;width:52px;color:var(--fg-2);font-weight:700}
+.sp-sp-bar{flex:1;min-width:0;height:14px}
+.sp-sp-bar i{display:block;height:100%;border-radius:4px;background:color-mix(in srgb,var(--c) 70%,var(--surface-2))}
+.sp-sp.fast .sp-sp-bar i{background:var(--up)}
+.sp-sp.now .sp-sp-bar i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c);background-image:repeating-linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,transparent) 0 4px,transparent 4px 8px)}
+.sp-sp-d{flex:none;width:44px;text-align:right;color:var(--fg);font-weight:700}
