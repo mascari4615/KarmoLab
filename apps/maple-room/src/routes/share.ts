@@ -22,8 +22,8 @@ import { derivedRoomOf } from './votes.ts';
 import { ogImage } from '../og-png.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
 
-/** 화면 색 (public/js/core.js COLORS 와 같은 값, 같은 순서). 보이는 멤버 순서로 */
-const COLORS = ['#d9622b', '#2b7bd9', '#2aa36b', '#a64bd1', '#d1a21f', '#d12b6e', '#1fa7b8', '#7a8c1c', '#8a5a3c', '#5b6bd6', '#c2549f', '#6f7a86'];
+/** 화면 색 (public/css/tokens.css --p1..--p12 어두운 판, core.js COLORS 기본값과 같은 값, 같은 순서). 보이는 멤버 순서로 */
+const COLORS = ['#5ea8ff', '#b892ff', '#38c9d6', '#ef7ad4', '#bcd64a', '#8a9cff', '#a9d4ff', '#d9c2ff', '#3b93b0', '#b65cc8', '#8fa34a', '#9aa3b5'];
 const DEFAULT_ORIGIN = 'https://maple.mascari4615.com';
 const CACHE_MAX = 32;
 

@@ -6,8 +6,14 @@ import { big, clock, ago } from './format.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
-// 멤버 상한 12명과 같은 수, 겹치는 색 없음
-export const COLORS = ['#d9622b', '#2b7bd9', '#2aa36b', '#a64bd1', '#d1a21f', '#d12b6e', '#1fa7b8', '#7a8c1c', '#8a5a3c', '#5b6bd6', '#c2549f', '#6f7a86'];
+// 멤버 색. 정본 = tokens.css --p1..--p12 (의미 색 주황, 초록, 빨강, 노랑과 안 겹치게 고른 팔레트, 개편 5).
+// 캔버스와 SVG 속성에도 쓰므로 변수 이름이 아니라 실제 값으로 읽어 둠. 문서가 없는 곳 (node 시험) 은 아래 기본값
+const COLOR_FALLBACK = ['#5ea8ff', '#b892ff', '#38c9d6', '#ef7ad4', '#bcd64a', '#8a9cff', '#a9d4ff', '#d9c2ff', '#3b93b0', '#b65cc8', '#8fa34a', '#9aa3b5'];
+export const COLORS = (() => {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return COLOR_FALLBACK;
+  const cs = getComputedStyle(document.documentElement);
+  return COLOR_FALLBACK.map((c, i) => cs.getPropertyValue('--p' + (i + 1)).trim() || c);
+})();
 // justCreated = 방을 막 만듦. 주소창이 편집 링크라는 안내를 한 번 보임
 export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set(), justCreated: false };
 export const $ = (id) => document.getElementById(id);

@@ -34,6 +34,22 @@
   /* 잠재 등급 에픽 (장비 비교) */
   --epic: #b48cff;
 
+  /* 멤버 색 12 (사람 = 선, 점, 얼굴 테두리). 의미 색과 겹치지 않게 고름 (개편 5, 2026-12-18):
+     단풍 주황 (강조), 초록 (상승), 빨강 (하락), 노랑 (경고, 금메달) 색상 근처를 비우고 파랑, 보라, 청록, 자주, 연두 쪽에서만.
+     7~12 는 앞 여섯의 밝기 변형. 순서 = 저장 순서 (core.js COLORS 가 여기서 읽음, 서버 og 그림은 routes/share.ts 같은 값) */
+  --p1: #5ea8ff;
+  --p2: #b892ff;
+  --p3: #38c9d6;
+  --p4: #ef7ad4;
+  --p5: #bcd64a;
+  --p6: #8a9cff;
+  --p7: #a9d4ff;
+  --p8: #d9c2ff;
+  --p9: #3b93b0;
+  --p10: #b65cc8;
+  --p11: #8fa34a;
+  --p12: #9aa3b5;
+
   /* 글자 크기. 숫자는 .num (tabular-nums) */
   --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --fs-2xs: 11px;
@@ -86,4 +102,16 @@
   --warn: #b98500;
   --warn-soft: rgba(185, 133, 0, .1);
   --shadow: 0 8px 24px rgba(20, 26, 42, .08);
+  --p1: #2f74d6;
+  --p2: #7a52d9;
+  --p3: #0f8fa0;
+  --p4: #c03fa6;
+  --p5: #6f8a12;
+  --p6: #4d5fd6;
+  --p7: #4f8fd0;
+  --p8: #9a78d9;
+  --p9: #1f6f86;
+  --p10: #8f3a9a;
+  --p11: #5f7020;
+  --p12: #6a7385;
 }
