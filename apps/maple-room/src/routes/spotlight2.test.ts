@@ -49,7 +49,7 @@ describe('spotlight 둘째 묶음', () => {
   it('모의 방: 키가 다 있고 NaN 없음', async () => {
     const { body, text } = await get('/api/demo/spotlight');
     assert.ok(body.gap.ready && body.moments.ready && body.types.ready);
-    for (const k of ['meter', 'festival', 'perfect', 'age', 'stripes', 'box', 'ranks', 'weeksplit', 'effort', 'condition', 'power', 'lvrace', 'eta', 'symbols', 'hexa']) assert.ok(k in body, k);
+    for (const k of ['meter', 'festival', 'perfect', 'age', 'stripes', 'box', 'ranks', 'weeksplit', 'effort', 'condition', 'power', 'lvrace', 'eta', 'symbols', 'hexa', 'only']) assert.ok(k in body, k);
     assert.ok(body.meter.ready && body.stripes.ready && body.ranks.ready && body.lvrace.ready && body.eta.ready);
     assert.ok(!text.includes('NaN'));
   });
@@ -59,7 +59,7 @@ describe('spotlight 둘째 묶음', () => {
     assert.equal(body.gap.ready, false);
     assert.equal(body.moments.ready, false);
     assert.equal(body.types.ready, false);
-    for (const k of ['meter', 'stripes', 'ranks', 'weeksplit', 'lvrace', 'eta', 'perfect']) assert.equal(body[k].ready, false, k);
+    for (const k of ['meter', 'stripes', 'ranks', 'weeksplit', 'lvrace', 'eta', 'perfect', 'only']) assert.equal(body[k].ready, false, k);
     assert.equal(body.box.rows.some((r: any) => r.ready), false);
     assert.equal(body.condition.members.some((m: any) => m.ready), false);
   });
@@ -74,6 +74,8 @@ describe('spotlight 둘째 묶음', () => {
     assert.ok(!body.ranks.rows.some((r: any) => r.id === WATCH) && !body.ranks.waiting.includes(WATCH));
     assert.ok(body.stripes.rows.some((r: any) => r.id === WATCH));
     assert.equal(body.meter.members, 5);
+    // 너만 있는 것은 서로 비교라 구경만 멤버도 짝에 있음, 숨긴 멤버는 없음
+    assert.ok(body.only.order.includes(WATCH) && !body.only.order.includes(HIDDEN));
   });
 
   it('보는 사람 기간을 따름', async () => {

@@ -10,7 +10,7 @@
  * - 둘째 묶음: 1등과의 거리 C12 (gap), 방 명장면 C13 (moments), 네 글자 유형 C25 (types), 방 계기판 C26 (meter), 축제일 C18 (festival),
  *   완벽한 주 C17 (perfect), 생성일 나이 C30 (age), 성장 줄무늬 C10 (stripes), 분포 상자 C20 (box), 등수 분포 C21 (ranks),
  *   주중 주말 C28 (weeksplit), 이번 주 노력 범위 C14 (effort), 컨디션 C19 (condition), 전투력 지수 C29 (power),
- *   레벨 기준 정렬 C15 (lvrace), 예상 적중 C27 (eta), 심볼 완성 지도와 숙제 연속 C22 C24 (symbols), 헥사 진행판 C23 (hexa)
+ *   레벨 기준 정렬 C15 (lvrace), 예상 적중 C27 (eta), 심볼 완성 지도와 숙제 연속 C22 C24 (symbols), 헥사 진행판 C23 (hexa), 너만 있는 것 C31 (only)
  * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 + 설정이 같으면 메모리 캐시 재사용
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
@@ -49,6 +49,7 @@ import { levelRace } from '../derive/level-race.ts';
 import { etaCheck } from '../derive/eta-check.ts';
 import { symbolMap } from '../derive/symbol-map.ts';
 import { hexaProgress } from '../derive/hexa-progress.ts';
+import { onlyYou } from '../derive/only-you.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -92,6 +93,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     eta: etaCheck(droom, from, today),
     symbols: symbolMap(droom, today),
     hexa: hexaProgress(droom, from, today),
+    only: onlyYou(droom, from, today),
   });
 }
 

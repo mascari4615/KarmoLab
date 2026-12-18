@@ -89,6 +89,7 @@ export const SECTIONS = [
   'effort',
   'symbolmap',
   'hexaprog',
+  'onlyyou',
   'manage',
   'settings',
   'memberprefs',
