@@ -26,6 +26,12 @@ before(async () => {
     code: CODE,
     editKeyHash: 'x',
     members: demo.members.map((m, i) => ({ ...m, pid: `pid${i}aaaaaaaa`, ocid: `ocid-${m.id}`, hidden: i === 5 }) as never),
+    // 시즌은 모의 기록 첫날부터 (단계 칭호가 쌓이게). 두 배 도전 (2차 B26): 늦깎이 (pid3) 12/03 주, 뉴비샛별 (pid4) 와 주말전사 (pid1) 12/10 주. 모의 방 demo-prefs.json 과 같은 주
+    settings: { seasonStart: '2026-10-19', challenges: [
+      { member: 'pid3aaaaaaaa', week: '2026-12-03', at: 0 },
+      { member: 'pid4aaaaaaaa', week: '2026-12-10', at: 0 },
+      { member: 'pid1aaaaaaaa', week: '2026-12-10', at: 0 },
+    ] },
   };
   // 다른 방: 같은 캐릭터 하나 (ocid 같음) + 레벨 260 대 40명 (표본)
   const other = {
@@ -108,6 +114,32 @@ describe('insights', () => {
     ] as never, '2026-12-17');
     assert.deepEqual(s, [{ key: 'c', lv: 260, power: 1e8 }]);
     assert.deepEqual(roomSamples([{ id: 'c', name: 'c', series: [{ d: '2026-12-10', lv: 260, rate: 1, power: 1e8, union: null }] }] as never, '2026-12-24'), [], '오늘 기준 14일 밖');
+  });
+
+  it('단계 칭호 표에 두 배 도전 건너뛰기 반영 (실제 방은 방 설정, 모의 방은 demo-prefs.json, /prefs 와 같은 셈)', async () => {
+    const skippedOf = (body: any, id: string) => body.tiers.members.find((m: any) => m.memberId === id).items.filter((x: any) => x.skipped).length;
+    const real = (await get(`/api/rooms/${CODE}/insights`)).body;
+    assert.ok(skippedOf(real, 'pid3aaaaaaaa') >= 1, '성공한 늦깎이');
+    assert.ok(skippedOf(real, 'pid4aaaaaaaa') >= 1, '성공한 뉴비샛별');
+    assert.equal(skippedOf(real, 'pid1aaaaaaaa'), 0, '실패한 주말전사');
+    assert.equal(skippedOf(real, 'pid0aaaaaaaa'), 0, '도전 없음');
+    const demo = (await get('/api/demo/insights')).body;
+    const prefs = await import('./member-prefs.ts');
+    const { demoSource } = await import('./demo.ts');
+    const { derivedRoomOf } = await import('./votes.ts');
+    const src = demoSource(demoPath, '');
+    const droom = derivedRoomOf(src.room, src.seasonStart);
+    const p = prefs.prefsBody(droom, src.seasonStart, prefs.demoPrefs(demoPath, src.from), droom.today) as any;
+    assert.ok(Object.keys(p.challenge.wins).length >= 2);
+    assert.ok(Object.keys(p.challenge.wins).every((id) => skippedOf(demo, id) >= 1), '모의 방 성공 멤버는 건너뜀');
+    for (const m of p.members) {
+      // 전시대 후보의 단계 = 업적 탭 표의 단계
+      const row = demo.tiers.members.find((x: any) => x.memberId === m.id);
+      for (const o of m.options.filter((o: any) => o.key.startsWith('t:'))) {
+        assert.equal(row.items.find((x: any) => 't:' + x.key === o.key)?.tier, o.tier, `${m.id} ${o.key}`);
+      }
+      if (!p.challenge.wins[m.id]) assert.ok(!row.items.some((x: any) => x.skipped), m.id);
+    }
   });
 
   it('없는 방 404, 쓰기 405', async () => {

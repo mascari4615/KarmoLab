@@ -10,6 +10,7 @@ import { addDays, dayDiff, formatExp, weekStart } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { duelBase, hasRealBefore } from './duel.ts';
 import type { NewsItem } from './news.ts';
+import { titleTiers, type TitleTiers } from './title-tiers.ts';
 
 export const CHALLENGE_RULES = {
   factor: 2n,
@@ -113,6 +114,14 @@ export function challengeBoard(room: DerivedRoom, list: Challenge[]): ChallengeB
   }
   past.sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0));
   return { week, rows, past, wins };
+}
+
+/**
+ * 단계 칭호 + 두 배 도전 성공 건너뛰기 (2차 B26). 업적 탭 표 (/insights tiers) 와 전시대 후보 (/prefs) 가 같은 셈을 쓰게 하는 한 곳.
+ * 성공 횟수는 challengeBoard 의 wins (room 기록으로 매번 다시 판정)
+ */
+export function tiersWithSkips(room: DerivedRoom, seasonStart: string, list: Challenge[], upTo: string = room.today): TitleTiers {
+  return titleTiers(room, seasonStart, upTo, challengeBoard(room, list).wins);
 }
 
 /**
