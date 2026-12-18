@@ -6,6 +6,8 @@
  * - POST /api/rooms/:code/social/predict { name, to, pct } 내일 증가 % 예측 (보기 링크 가능, 대상 날 0시 KST 전까지)
  * - POST /api/rooms/:code/social/goal    { member, level, by } | { member, level: null }  개인 목표 (편집 키)
  * - POST /api/rooms/:code/social/bet     { a, b, metric, level?, penalty } | { remove }  내기 (편집 키)
+ * - POST /api/rooms/:code/social/poke    { to }          찌르기 (보기 링크 가능, 토큰 필수, 글 없음. 오늘 아직 안 오른 멤버만)
+ * - POST /api/rooms/:code/social/comment { name, line, text } | { remove }  소식 한 줄 댓글 (보기 링크, 토큰) | 지우기 (편집 키)
  * - GET  /api/demo/social                                모의 방 (fixtures/demo-social.json). 쓰기는 403
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
@@ -35,7 +37,9 @@ import {
   type RarityEntry,
 } from '../derive/social.ts';
 import { cleanVoterName, isValidVoterToken, VoteStore } from '../votes.ts';
-import { cleanPenalty, SocialStore, type SocialError } from '../social.ts';
+import { cleanComment, cleanPenalty, SocialStore, type SocialError } from '../social.ts';
+import { pokeView, grewOn, type PokeIn } from '../derive/poke.ts';
+import { COMMENT_RULES, commentView, lineOpen, parseLineKey, type CommentIn } from '../derive/comments.ts';
 import { derivedRoomOf } from './votes.ts';
 import { demoSource } from './demo.ts';
 
@@ -49,6 +53,8 @@ interface Data {
   preds: Array<{ day: string; v: string; name: string; to: string; pct: number }>;
   goals: Record<string, GoalIn>;
   bets: BetIn[];
+  pokes: PokeIn[];
+  comments: CommentIn[];
 }
 
 interface DemoSocial extends Data {
@@ -89,12 +95,14 @@ export function socialView(droom: DerivedRoom, code: string, data: Data, clockDa
       .filter((g): g is NonNullable<typeof g> => !!g),
     bets,
     metrics: BET_METRICS,
-    rules: { penaltyMax: SOCIAL_RULES.penaltyMax, predictMax: SOCIAL_RULES.predictMax, goalMaxDays: SOCIAL_RULES.goalMaxDays, pairMinDays: SOCIAL_RULES.pairMinDays, pairLevelSum: SOCIAL_RULES.pairLevelSum },
+    rules: { penaltyMax: SOCIAL_RULES.penaltyMax, predictMax: SOCIAL_RULES.predictMax, goalMaxDays: SOCIAL_RULES.goalMaxDays, pairMinDays: SOCIAL_RULES.pairMinDays, pairLevelSum: SOCIAL_RULES.pairLevelSum, commentMax: COMMENT_RULES.max, commentsPerLine: COMMENT_RULES.perLine, commentDays: COMMENT_RULES.keepDays },
     rarity: rarityOf(rarity, droom.today),
+    poke: pokeView(droom, data.pokes.filter((p) => ids.has(p.to)), clockDay, mine),
+    comments: commentView(data.comments, ids, mine),
   };
 }
 
-const ERR_STATUS: Record<SocialError, number> = { already: 409, closed: 409, full: 409, rate_limit: 429, new_device_limit: 429 };
+const ERR_STATUS: Record<SocialError, number> = { already: 409, closed: 409, full: 409, rate_limit: 429, new_device_limit: 429, device_limit: 429, line_full: 409, line_mine: 409 };
 
 export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath: string, options: SocialOptions = {}): Route {
   const now = options.now ?? (() => Date.now());
@@ -112,6 +120,9 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       goals: Object.fromEntries(Object.entries(ds.goals ?? {}).filter(([, g]) => g.set >= from)),
       // 내기는 기록 시작 뒤에 건 것만 (둘째 날 변형에 지난 주 판정이 생기지 않게)
       bets: (ds.bets ?? []).filter((b) => b.week >= from),
+      // 찌르기와 댓글도 창 안 날짜만 (댓글은 줄 열쇠의 날짜)
+      pokes: (ds.pokes ?? []).filter((p) => p.d >= from),
+      comments: (ds.comments ?? []).filter((c) => (parseLineKey(c.k)?.d ?? '') >= from),
     };
     // 모의 방 시계 = 기록 마지막 날
     send(res, 200, { ...socialView(droom, 'demo', data, droom.today, null, ds.rarity ?? []), demo: true });
@@ -157,6 +168,31 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       return r.ok ? done() : fail(r.error);
     }
 
+    if (what === 'poke') {
+      // 글은 받지 않음 (대상만). 오늘 이미 오른 멤버는 못 찌름
+      const token = req.headers['x-voter-token'];
+      if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });
+      if (!isVisible(body.to)) return send(res, 400, { error: 'no_member' });
+      const to = body.to as string;
+      const track = derivedRoomOf(room, SEASON_START).tracks.find((t) => t.id === to);
+      if (!track || grewOn(track, clockDay)) return send(res, 409, { error: 'already_up' });
+      const r = social.poke(code, clockDay, token, to, ip);
+      return r.ok ? done() : fail(r.error);
+    }
+
+    if (what === 'comment' && body.remove === undefined) {
+      const token = req.headers['x-voter-token'];
+      if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });
+      const name = cleanVoterName(body.name);
+      if (!name) return send(res, 400, { error: 'bad_request' });
+      const line = parseLineKey(body.line);
+      if (!line || !lineOpen(line, clockDay, new Set(visible.map(publicId)))) return send(res, 400, { error: 'bad_line' });
+      const text = cleanComment(body.text);
+      if (!text) return send(res, 400, { error: 'bad_comment' });
+      const r = social.comment(code, clockDay, token, name, body.line as string, text, ip);
+      return r.ok ? done() : fail(r.error);
+    }
+
     // 여기부터 편집 키
     if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
     // 성공한 편집만 방 활동 (정리 판정)
@@ -164,6 +200,12 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       store.markActive(code);
       done();
     };
+    // 댓글 지우기: 새 쓰기 상한과 따로 (댓글이 몰려 방 상한이 차도 편집자가 지울 수 있게)
+    if (what === 'comment') {
+      if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return send(res, 400, { error: 'bad_request' });
+      if (!social.guardRemove(code)) return fail('rate_limit');
+      return social.removeComment(code, body.remove, clockDay) ? edited() : send(res, 404, { error: 'no_comment' });
+    }
     if (!social.guardRoom(code)) return fail('rate_limit');
     const droom = derivedRoomOf(room, seasonOf(room).start);
     const lvOf = (id: string) => {
@@ -235,7 +277,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       return true;
     }
     const what = parts[4];
-    if (!['cheer', 'predict', 'goal', 'bet'].includes(what)) {
+    if (!['cheer', 'predict', 'goal', 'bet', 'poke', 'comment'].includes(what)) {
       send(res, 404, { error: 'not_found' });
       return true;
     }

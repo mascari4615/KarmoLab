@@ -38,5 +38,24 @@
     { "day": "2026-12-17", "members": 12, "holders": { "mvp": 1, "steady": 4, "cram": 1, "idle": 2, "specUp": 2, "chaser": 1, "nearLevel": 1, "topLevel": 1, "topPower": 1 } },
     { "day": "2026-12-17", "members": 10, "holders": { "mvp": 1, "steady": 3, "idle": 1, "specUp": 1, "hell99": 1, "topLevel": 1, "topPower": 1, "loginOnly": 1 } },
     { "day": "2026-12-16", "members": 14, "holders": { "mvp": 1, "steady": 6, "cram": 2, "idle": 3, "specUp": 2, "chaser": 1, "ironWall": 1, "lateBloomer": 1, "topLevel": 1, "topPower": 1 } }
+  ],
+  "pokes": [
+    { "d": "2026-12-16", "v": "demo-v2", "to": "demo00000003" },
+    { "d": "2026-12-16", "v": "demo-v1", "to": "demo00000002" },
+    { "d": "2026-12-17", "v": "demo-v1", "to": "demo00000002" },
+    { "d": "2026-12-17", "v": "demo-v3", "to": "demo00000002" },
+    { "d": "2026-12-17", "v": "demo-v5", "to": "demo00000002" },
+    { "d": "2026-12-17", "v": "demo-v2", "to": "demo00000004" },
+    { "d": "2026-12-17", "v": "demo-v4", "to": "demo00000004" },
+    { "d": "2026-12-17", "v": "demo-v4", "to": "demo00000006" }
+  ],
+  "comments": [
+    { "id": "d0c000000001", "k": "2026-12-17|milestone|demo00000001|0", "v": "demo-v2", "name": "단풍잎", "text": "260 축하해요", "at": 1797490000000 },
+    { "id": "d0c000000002", "k": "2026-12-17|milestone|demo00000001|0", "v": "demo-v3", "name": "슬라임", "text": "1착 부럽다", "at": 1797491000000 },
+    { "id": "d0c000000003", "k": "2026-12-17|milestone|demo00000001|0", "v": "demo-v1", "name": "민트", "text": "다음은 270 가자", "at": 1797492000000 },
+    { "id": "d0c000000004", "k": "2026-12-17|equip:destroy_suspect|demo00000004|0", "v": "demo-v5", "name": "리본돼지", "text": "모자 어디 갔어", "at": 1797493000000 },
+    { "id": "d0c000000005", "k": "2026-12-17|equip:destroy_suspect|demo00000004|0", "v": "demo-v4", "name": "주황버섯", "text": "힘내세요 ㅠㅠ", "at": 1797494000000 },
+    { "id": "d0c000000006", "k": "2026-12-17|poke_woke|demo00000004|0", "v": "demo-v2", "name": "단풍잎", "text": "찌른 보람 있다", "at": 1797495000000 },
+    { "id": "d0c000000007", "k": "2026-12-16|title:idle|demo00000002|0", "v": "demo-v1", "name": "민트", "text": "주말에 와요", "at": 1797400000000 }
   ]
 }

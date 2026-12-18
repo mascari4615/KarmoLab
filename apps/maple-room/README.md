@@ -97,6 +97,29 @@ npm run typecheck
 - 화면: 구역 `pairs`, `cheer`, `mygoal`, `bets`, `rarity` 모두 묶음 「주간」 (`data-group`). 자료는 `js/social.js`, 모양은 `css/sections/social.css` (`sc-` 접두)
 - 남은 것: 36 의 「고지 도착 예언판」 은 내기 「레벨 먼저」 로 대신함
 
+## 찌르기와 소식 한 줄 댓글 (2차 B1, B25, 넥슨 호출 0)
+
+- 저장: `maple-room-social.json` 의 방마다 `pokes`, `comments` (옛 저장본에는 없음, 읽을 때 빈 목록). 기기 토큰은 방 코드와 섞은 해시로만
+- 찌르기 B1 (`derive/poke.ts`, 구역 `poke` 주간 탭): `POST /api/rooms/:code/social/poke { to }`. 보기 링크 + 기기 토큰, 글은 받지 않음 (수만). 오늘 (KST) 기록에 경험치 증가가 아직 없는 멤버만 (오른 멤버는 409 `already_up`). 줄마다 「오늘 N명이 찔렀어요」 (기기 수) 와 7일 횟수. 찔린 날 같은 날 기록에서 오르면 「찔리고 일어남」 (구역 목록, 소식 피드 그날 묶음 맨 위)
+- 소식 한 줄 댓글 B25 (`derive/comments.ts`, `js/comments.js`): `POST .../social/comment { name, line, text }` (보기 링크 + 토큰), 지우기 `{ remove: id }` (편집 키만). 줄 열쇠 = `날짜|종류|멤버 공개 id|같은 날 같은 종류 같은 멤버 안 순번` 을 화면이 소식 줄에서 만들고 서버는 모양 (최근 7일, 보이는 멤버나 빈 칸) 만 봄. 글은 벌칙과 같은 규칙 (`social.ts cleanShortText`: NFKC 뒤 링크 모양, 4자리 넘는 숫자 열, 제어와 서식 문자 거절). 서버는 그대로 저장하고 화면은 `esc()`. 소식 구역 (`sections/feed.js`) 은 그린 뒤 `attachComments(el, groups)` 한 줄만 부름
+- 모의 방: `fixtures/demo-social.json` 의 `pokes`, `comments` (주말전사 오늘 3명이 찌름, 늦깎이 찔리고 일어남, 댓글 7개). 변형 창 밖 날짜는 뺌. 쓰기는 403
+- 쓰기 상한 (`social.ts SOCIAL_LIMITS`, `derive/comments.ts COMMENT_RULES`). 메모리 상한은 모두 남았는지 먼저 보고 다 통과했을 때만 기록 (거절된 요청이 남의 몫을 태우지 않게)
+
+  | 놀이 | 상한 | 셈 | 넘으면 |
+  | --- | --- | --- | --- |
+  | 찌르기 | 같은 기기 같은 멤버 하루 1번 | 저장본 | 409 `already` |
+  | 찌르기 | 기기당 하루 10번 | 저장본 | 429 `device_limit` |
+  | 찌르기 | 방 시간당 60번 | 메모리 | 429 `rate_limit` |
+  | 찌르기, 댓글 | IP 분당 쓰기 6 (응원, 예측과 공용), IP 마다 방 하루 새 기기 3 | 메모리 | 429 `rate_limit`, `new_device_limit` |
+  | 댓글 | 20자 | 글 | 400 `bad_comment` |
+  | 댓글 | 줄당 20개, 같은 기기 같은 줄 3개 | 저장본 | 409 `line_full`, `line_mine` |
+  | 댓글 | 방 하루 200개 (줄 열쇠를 지어내도 저장이 안 늚) | 저장본 | 409 `full` |
+  | 댓글 | 기기 시간당 10개, IP 마다 방 시간당 30개, 방 시간당 120개 | 메모리 | 429 `rate_limit` |
+  | 댓글 지우기 | 편집 키, 방 시간당 120 (새 쓰기 상한과 따로) | 메모리 | 403, 429 |
+  | 정리 | 댓글은 단 지 7일, 찌르기는 7일 (쓰기와 한 시간 정리 주기) | | |
+
+- 한계: 줄 열쇠는 서버가 소식을 다시 계산해 대조하지 않음 (방 하루 200 이 저장 상한). 한글로 적은 숫자 (공일공) 는 못 막음. 메모리 상한은 재시작하면 비워짐 (저장본 상한은 이어짐)
+
 ## 경쟁 놀이 (2차 아이디어 묶음 1, 넥슨 호출 0, 쓰기 없음)
 
 - API (`routes/contests.ts`, `roomsRoute` 보다 앞): `GET /api/rooms/:code/contests`, `GET /api/demo/contests` (`?v=day1|empty`). 보기 링크로 읽기, 숨긴 멤버 제외, 멤버는 공개 id. 화면 자료는 `js/contests.js`, 모양은 `css/sections/contests.css` (`ct-` 접두)
@@ -329,6 +352,7 @@ npm run typecheck
 | WP8a 남은 몫 + WP8c 계정 소식, 심볼 숙제, 주간 계정, 장비 전당 | `src/derive/account-news.ts`, `derive/homework.ts`, `derive/ranking.ts`, `derive/hall.ts`, `src/collect/weekly.ts`, `src/routes/account.ts` (+ 시험), `fixtures/demo-account.json`, `public/js/account.js`, `public/js/sections/homework.js` (성장), `server.js`, `trophy.js` (경쟁), `hall.js` (장비), `css/sections/account.css` (`ac-` 접두) | `collect/nexon.ts` `Point.world`, `store.ts` `Member.weekly?` 와 `nexon`, `persist()`, `daily-run.ts` 주간 호출 한 줄, `news.ts` `extra`, `bundle.ts` 계정 소식 한 줄, `routes/derived.ts` 모의 붙이기 한 줄, `sections/index.js`, `app.ts`, `index.html` link |
 | 방 설정 (시즌, 페이서, 배경, 결투 짝) | `src/room-settings.ts`, `src/routes/settings.ts` (+ 시험), `src/collect/pacer.ts`, `public/js/sections/settings.js`, `css/sections/settings.css` | `store.ts` `Room.settings` 와 설정 메서드, `daily-run.ts` 페이서 호출 한 줄, 시즌을 쓰는 경로의 인자 (`derived`, `contests`, `records`, `recap`, `share`, `social`, `votes`), `derive/duel.ts`, `backdrops.ts`, `recap.ts`, `bundle.ts` 선택 인자, `sections/headline.js` 배지, `sections/index.js`, `app.ts`, `index.html` link |
 | 2차 묶음 1 경쟁 놀이 (결투, 토너먼트, 리그, 배경, 페이서, 썬데이, 환산, 운세) | `src/derive/duel.ts`, `tournament.ts`, `league.ts`, `backdrops.ts`, `pacer.ts`, `sunday.ts`, `exp-convert.ts`, `fortune.ts` (+ 시험, `contest-test-helpers.ts`), `src/routes/contests.ts` (+ 시험), `fixtures/demo-pacer.json`, `public/js/contests.js`, `public/js/sections/duel.js`, `tournament.js`, `league.js`, `backdrop.js`, `pacer.js`, `sunday.js`, `convert.js`, `fortune.js`, `css/sections/contests.css` | `sections/index.js`, `app.ts`, `index.html` link, `sections/rank.js` (줄 클래스 한 줄과 import) |
+| 2차 쓰기 놀이 (찌르기 B1, 소식 댓글 B25, 추가 실패 상한) | `src/derive/poke.ts`, `derive/comments.ts` (+ `poke.test.ts`), `src/routes/writeplay.test.ts`, `src/screen-comments.test.ts`, `public/js/comments.js`, `public/js/sections/poke.js`, `css/sections/writeplay.css` (`wp-` 접두) | `social.ts`, `routes/social.ts`, `store.ts` 추가 경로, `fixtures/demo-social.json`, `sections/index.js`, `index.html` link, `sections/feed.js` 훅 한 줄, `core.js` ERR 한 칸 |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 

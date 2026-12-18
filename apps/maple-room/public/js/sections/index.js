@@ -14,6 +14,7 @@ export const SECTIONS = [
   'pairs',
   'vote',
   'cheer',
+  'poke',
   'mygoal',
   'bets',
   'rarity',

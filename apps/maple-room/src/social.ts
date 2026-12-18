@@ -9,11 +9,16 @@
  * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스. 운영 2초). 종료 때 flush
  * - 오래된 응원, 예측, 내기 정리는 모든 쓰기와 하루 정리 주기 (pruneAll)
  * - 돈과 결제는 다루지 않음. 벌칙 문구는 40자, 링크와 숫자 열 금지, 화면은 이스케이프해서 냄
+ * - 찌르기 (B1, 보기 링크, 글 없이 수만): 같은 기기 같은 멤버 하루 1번, 기기당 하루 10번 (저장본으로 셈), 방 시간당 60번
+ * - 소식 한 줄 댓글 (B25, 보기 링크): 20자, 링크와 숫자 열 금지 (벌칙과 같은 규칙), 줄당 20개, 기기 시간당 10개, 방 시간당 120개.
+ *   지우기는 편집 키 (방 시간당 120, 새 쓰기 상한과 따로라 댓글이 몰려도 지울 수 있음). 7일 지난 댓글은 정리
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { addDays } from './derive/common.ts';
 import { SOCIAL_RULES, type BetIn, type GoalIn, type RarityEntry } from './derive/social.ts';
+import type { PokeIn } from './derive/poke.ts';
+import { COMMENT_RULES, type CommentIn } from './derive/comments.ts';
 import { VoteStore } from './votes.ts';
 import { JsonFile } from './json-file.ts';
 import { DailyHmac } from './daily-hmac.ts';
@@ -35,19 +40,47 @@ export const SOCIAL_LIMITS = {
   keepDays: 35,
   /** 끝난 내기를 남겨 두는 일수 */
   keepBetDays: 84,
+  /** 찌르기: 같은 기기가 하루에 찌르는 수 (멤버 상관없이) */
+  pokesPerTokenPerDay: 10,
+  /** 찌르기: 방 시간당 */
+  pokesPerRoomPerHour: 60,
+  /** 댓글: 같은 기기 시간당 */
+  commentsPerTokenPerHour: 10,
+  /** 댓글: 방 시간당 */
+  commentsPerRoomPerHour: 120,
+  /** 댓글: 한 IP (/64) 가 방 하나에 쓰는 시간당 몫 (방 상한의 1/4. 한 사람이 방 상한을 다 태우지 못하게) */
+  commentsPerIpPerRoomPerHour: 30,
+  /** 댓글: 같은 기기가 같은 줄에 다는 수 (한 사람이 줄 상한 20 을 채우지 못하게) */
+  commentsPerTokenPerLine: 3,
+  /** 댓글: 방 하루 상한 (저장본으로 셈. 줄 열쇠를 지어내도 저장이 이 이상 안 늚) */
+  commentsPerRoomPerDay: 200,
+  /** 댓글 지우기 (편집 키): 방 시간당 */
+  commentRemovesPerRoomPerHour: 120,
+  /** 찌르기를 남겨 두는 일수 (화면은 7일만 씀) */
+  keepPokeDays: 7,
 } as const;
 
-/** 벌칙 문구: NFC, 공백 하나로, 1~40자. 제어, 서식 문자, 링크 모양, 4자리 넘는 숫자 열 (전화, 계좌) 은 거절 */
-export function cleanPenalty(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
+/**
+ * 짧은 글 (벌칙, 댓글): NFC, 공백 하나로, 1~max 자. 제어, 서식 문자, 링크 모양, 4자리 넘는 숫자 열 (전화, 계좌) 은 거절.
+ * 링크와 숫자 검사는 NFKC (전각 글자, 전각 숫자를 보통 글자로) 뒤에. 도메인은 점 앞뒤 공백도 보고 영문 2자 이상 끝이면 모두.
+ * 한계: 한글로 적은 숫자 (공일공) 는 못 막음 (보안 리뷰 4)
+ */
+export function cleanShortText(raw: unknown, max: number): string | null {
+  if (typeof raw !== 'string' || raw.length > max * 8) return null;
   if (/[\p{Cc}\p{Cf}]/u.test(raw.replace(/[\n\r\t]/g, ' '))) return null;
   const s = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
   const n = [...s].length;
-  if (n < 1 || n > SOCIAL_RULES.penaltyMax) return null;
-  if (/https?:|www\.|:\/\/|[a-z0-9-]\.(?:com|net|org|kr|io|gg|me|ly|co|app|xyz|link|site)\b/i.test(s)) return null;
-  if (/\d{4,}/.test(s.replace(/[\s.\-_,()]/g, ''))) return null;
+  if (n < 1 || n > max) return null;
+  const k = s.normalize('NFKC');
+  if (/https?\s*:|www\s*\.|:\s*\/\s*\/|[a-z0-9-]\s*[.。]\s*[a-z]{2,}\b/i.test(k)) return null;
+  if (/\p{Nd}{4,}/u.test(k.replace(/[\s.\-_,()/:|~+*#]/g, ''))) return null;
   return s;
 }
+
+/** 벌칙 문구 40자 */
+export const cleanPenalty = (raw: unknown): string | null => cleanShortText(raw, SOCIAL_RULES.penaltyMax);
+/** 소식 댓글 20자 (벌칙과 같은 규칙) */
+export const cleanComment = (raw: unknown): string | null => cleanShortText(raw, COMMENT_RULES.max);
 
 interface Cheer {
   d: string;
@@ -71,6 +104,10 @@ interface RoomSocial {
   goals: Record<string, GoalIn>;
   bets: BetIn[];
   rarity?: RarityEntry;
+  /** 찌르기 (옛 저장본에는 없음) */
+  pokes?: PokeIn[];
+  /** 소식 한 줄 댓글 (옛 저장본에는 없음) */
+  comments?: CommentIn[];
 }
 
 interface State {
@@ -78,7 +115,7 @@ interface State {
   rooms: Record<string, RoomSocial>;
 }
 
-export type SocialError = 'already' | 'closed' | 'full' | 'rate_limit' | 'new_device_limit';
+export type SocialError = 'already' | 'closed' | 'full' | 'rate_limit' | 'new_device_limit' | 'device_limit' | 'line_full' | 'line_mine';
 type Result = { ok: true } | { ok: false; error: SocialError };
 
 export class SocialStore {
@@ -149,6 +186,8 @@ export class SocialStore {
     r.preds ??= [];
     r.goals ??= {};
     r.bets ??= [];
+    r.pokes ??= [];
+    r.comments ??= [];
     return r;
   }
 
@@ -178,6 +217,30 @@ export class SocialStore {
     return this.allow(`room|${code}`, SOCIAL_LIMITS.writesPerRoomPerHour, 3600e3);
   }
 
+  /** 소모하지 않고 몫이 남았나만 봄 (여러 상한을 다 확인한 뒤에만 기록, 보안 리뷰 4) */
+  private fits(key: string, limit: number, windowMs: number): boolean {
+    const t = this.now();
+    return (this.hits.get(key) ?? []).filter((x) => t - x < windowMs).length < limit;
+  }
+
+  /**
+   * 여러 상한을 한 번에: 모두 남았을 때만 기록. 하나라도 차면 아무것도 안 씀.
+   * device = 하루 새 기기 (IP 마다 방 하루 3) 도 같이 확인하고 통과하면 기록
+   */
+  private admit(limits: Array<[string, number, number]>, device: { code: string; day: string; voter: string; ipKey: string; seen: boolean }): 'ok' | 'rate_limit' | 'new_device_limit' {
+    for (const [key, limit, win] of limits) if (!this.fits(key, limit, win)) return 'rate_limit';
+    const k = `${this.ipTags.tag(device.ipKey)}|${device.code}|${device.day}`;
+    const set = this.devices.get(k) ?? new Set<string>();
+    const fresh = !device.seen && !set.has(device.voter);
+    if (fresh && set.size >= SOCIAL_LIMITS.newDevicesPerIpPerDay) return 'new_device_limit';
+    for (const [key, limit, win] of limits) this.allow(key, limit, win);
+    if (fresh) {
+      set.add(device.voter);
+      this.devices.set(k, set);
+    }
+    return 'ok';
+  }
+
   /** 이 기기가 오늘 처음 쓰는 기기면 IP 마다 하루 새 기기 수를 셈 */
   private newDeviceOk(code: string, day: string, voter: string, ipKey: string, seen: boolean): boolean {
     if (seen) return true;
@@ -192,7 +255,85 @@ export class SocialStore {
   }
 
   private seenToday(r: RoomSocial, day: string, voter: string): boolean {
-    return r.cheers.some((c) => c.d === day && c.v === voter) || r.preds.some((p) => Math.abs(p.at - this.now()) < 86400e3 && p.v === voter);
+    return (
+      r.cheers.some((c) => c.d === day && c.v === voter) ||
+      r.preds.some((p) => Math.abs(p.at - this.now()) < 86400e3 && p.v === voter) ||
+      (r.pokes ?? []).some((p) => p.d === day && p.v === voter) ||
+      (r.comments ?? []).some((c) => c.v === voter && kstDate(c.at) === day)
+    );
+  }
+
+  /**
+   * 찌르기. 대상 확인 (보이는 멤버, 오늘 아직 안 오름) 은 부르는 쪽.
+   * 순서: 같은 멤버 오늘 이미 (409) -> 기기 하루 10 (저장본) -> IP 분당, 방 시간당 60, 하루 새 기기 (모두 남았을 때만 기록)
+   */
+  poke(code: string, day: string, token: string, to: string, ipKey: string): Result {
+    const v = VoteStore.voterKey(code, token);
+    const r = this.room(code);
+    const pokes = r.pokes!;
+    if (pokes.some((p) => p.d === day && p.v === v && p.to === to)) return { ok: false, error: 'already' };
+    if (pokes.filter((p) => p.d === day && p.v === v).length >= SOCIAL_LIMITS.pokesPerTokenPerDay) return { ok: false, error: 'device_limit' };
+    this.pruneMemory();
+    const gate = this.admit(
+      [
+        [`ip|${this.ipTags.tag(ipKey)}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3],
+        [`poke|${code}`, SOCIAL_LIMITS.pokesPerRoomPerHour, 3600e3],
+      ],
+      { code, day, voter: v, ipKey, seen: this.seenToday(r, day, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
+    pokes.push({ d: day, v, to });
+    this.prune(code, day);
+    this.save();
+    return { ok: true };
+  }
+
+  /**
+   * 소식 한 줄 댓글. 줄 열쇠와 글 확인은 부르는 쪽.
+   * 순서: 방 하루 200 (409 full), 줄당 20 (409 line_full), 같은 기기 같은 줄 3 (409 line_mine) 은 저장본으로 ->
+   * IP 분당, 기기 시간당 10, IP 마다 방 시간당 30, 방 시간당 120, 하루 새 기기 (모두 남았을 때만 기록)
+   */
+  comment(code: string, day: string, token: string, name: string, line: string, text: string, ipKey: string): { ok: true; id: string } | { ok: false; error: SocialError } {
+    const v = VoteStore.voterKey(code, token);
+    this.prune(code, day);
+    const r = this.room(code);
+    const list = r.comments!;
+    if (list.filter((c) => kstDate(c.at) === day).length >= SOCIAL_LIMITS.commentsPerRoomPerDay) return { ok: false, error: 'full' };
+    const onLine = list.filter((c) => c.k === line);
+    if (onLine.length >= COMMENT_RULES.perLine) return { ok: false, error: 'line_full' };
+    if (onLine.filter((c) => c.v === v).length >= SOCIAL_LIMITS.commentsPerTokenPerLine) return { ok: false, error: 'line_mine' };
+    this.pruneMemory();
+    const ipHash = this.ipTags.tag(ipKey);
+    const gate = this.admit(
+      [
+        [`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3],
+        [`cmt|${code}|${v}`, SOCIAL_LIMITS.commentsPerTokenPerHour, 3600e3],
+        [`cmtip|${code}|${ipHash}`, SOCIAL_LIMITS.commentsPerIpPerRoomPerHour, 3600e3],
+        [`cmtroom|${code}`, SOCIAL_LIMITS.commentsPerRoomPerHour, 3600e3],
+      ],
+      { code, day, voter: v, ipKey, seen: this.seenToday(r, day, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
+    const id = crypto.randomBytes(6).toString('hex');
+    list.push({ id, k: line, v, name, text, at: this.now() });
+    this.save();
+    return { ok: true, id };
+  }
+
+  /** 댓글 지우기 속도 (편집 키). 새 쓰기 상한과 따로 */
+  guardRemove(code: string): boolean {
+    return this.allow(`cmtdel|${code}`, SOCIAL_LIMITS.commentRemovesPerRoomPerHour, 3600e3);
+  }
+
+  /** 댓글 지우기 (편집 키 확인은 부르는 쪽) */
+  removeComment(code: string, id: string, day: string): boolean {
+    this.prune(code, day);
+    const r = this.room(code);
+    const before = r.comments!.length;
+    r.comments = r.comments!.filter((c) => c.id !== id);
+    if (r.comments.length === before) return false;
+    this.save();
+    return true;
   }
 
   /** 응원 (기기당 대상당 하루 1회). 대상 확인은 부르는 쪽 */
@@ -269,9 +410,9 @@ export class SocialStore {
       .filter((x): x is RarityEntry => !!x);
   }
 
-  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[] } {
+  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[]; pokes: PokeIn[]; comments: CommentIn[] } {
     const r = this.state.rooms[code];
-    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [] };
+    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [], pokes: r?.pokes ?? [], comments: r?.comments ?? [] };
   }
 
   /** 오래된 응원, 예측, 끝난 지 오래된 내기 정리 */
@@ -282,6 +423,10 @@ export class SocialStore {
     r.preds = r.preds.filter((p) => p.day >= oldest);
     const betOldest = addDays(day, -SOCIAL_LIMITS.keepBetDays);
     r.bets = r.bets.filter((b) => b.week >= betOldest);
+    r.pokes = r.pokes!.filter((p) => p.d > addDays(day, -SOCIAL_LIMITS.keepPokeDays));
+    // 댓글은 단 시각에서 7일
+    const cut = this.now() - COMMENT_RULES.keepDays * 86400e3;
+    r.comments = r.comments!.filter((c) => c.at > cut);
   }
 
   /** 하루 정리 주기 (server.ts 한 시간마다). 모든 방의 오래된 응원, 예측, 내기 */

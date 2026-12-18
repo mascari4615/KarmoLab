@@ -1,0 +1,25 @@
+/* 찌르기 (sections/poke.js) 와 소식 한 줄 댓글 (js/comments.js). 값은 tokens.css 변수만, 접두 wp- */
+.wp-pokes,.wp-woke,.wp-cmts{list-style:none;margin:0;padding:0}
+.wp-pokes>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-1) var(--sp-3);padding:var(--sp-2) 0;border-bottom:1px solid var(--line);min-height:var(--touch);min-width:0}
+.wp-pokes>li:last-child{border-bottom:0}
+.wp-pokes>li>:last-child{grid-row:1 / span 2;grid-column:2}
+.wp-who{display:inline-flex;align-items:center;gap:var(--sp-2);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-who i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.wp-note{font-size:var(--fs-xs);min-width:0;overflow-wrap:anywhere}
+.wp-woke li{display:flex;gap:var(--sp-2);align-items:baseline;padding:var(--sp-1) 0;font-size:var(--fs-sm);min-width:0}
+.wp-woke li span:last-child{min-width:0;overflow-wrap:anywhere}
+/* 소식 줄의 댓글 칸 */
+.wp-line{flex-wrap:wrap}
+.wp-cbox{flex-basis:100%;min-width:0;padding-left:calc(8px + var(--sp-2))}
+button.wp-ctog{margin-left:auto;flex:none;align-self:center;min-height:32px;padding:0 var(--sp-2);border:0;background:none;color:var(--fg-3);font-size:var(--fs-xs);font-weight:600}
+button.wp-ctog[aria-expanded=true],button.wp-ctog:hover{color:var(--acc)}
+.wp-line>span{flex:1 1 0}
+.wp-cmts{margin-top:var(--sp-1);display:grid;gap:var(--sp-1)}
+.dv-feed .wp-cmts li,.wp-cmts li{padding:0;border-bottom:0}
+.wp-cmts li{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2);font-size:var(--fs-xs);color:var(--fg-2);min-width:0}
+.wp-cmts li b{color:var(--fg);font-weight:700}
+.wp-cmts li span{min-width:0;overflow-wrap:anywhere}
+button.wp-del{min-height:28px;padding:0 var(--sp-2);font-size:var(--fs-xs)}
+.wp-cform{margin-top:var(--sp-1);gap:var(--sp-2);flex-wrap:wrap}
+.wp-cform input{flex:1 1 120px;min-width:0;max-width:240px}
+.wp-cform input[data-cname]{flex:0 1 96px}
