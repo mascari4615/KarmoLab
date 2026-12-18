@@ -87,6 +87,19 @@ npm run typecheck
 - 화면: 구역 `pairs`, `cheer`, `mygoal`, `bets`, `rarity` 모두 묶음 「주간」 (`data-group`). 자료는 `js/social.js`, 모양은 `css/sections/social.css` (`sc-` 접두)
 - 남은 것: 36 의 「고지 도착 예언판」 은 내기 「레벨 먼저」 로 대신함
 
+## 경쟁 놀이 (2차 아이디어 묶음 1, 넥슨 호출 0, 쓰기 없음)
+
+- API (`routes/contests.ts`, `roomsRoute` 보다 앞): `GET /api/rooms/:code/contests`, `GET /api/demo/contests` (`?v=day1|empty`). 보기 링크로 읽기, 숨긴 멤버 제외, 멤버는 공개 id. 화면 자료는 `js/contests.js`, 모양은 `css/sections/contests.css` (`ct-` 접두)
+- 7일 결투 B2 (`derive/duel.ts`, 구역 `duel` 경쟁 탭): 주 = 목~수. 하루 점수 = min(600, 그날 총 경험치 증가 / 본인 평소 x 100), 주 최대 4,200. 평소 = 결투 시작 전 7일 평균 하루 증가 (가상 출발점에서 온 증가는 뺌), 없으면 시작 전 마지막 실제 점 레벨 필요 경험치의 20%. 결투 기간 동안 고정. 첫 실제 점 (생성 첫날 포함) 은 점수 없음. 기록 구멍을 나눠 채운 날은 `*`. 기본 짝 = 총 경험치 이웃 (1-2, 3-4). 결투 신청 저장은 없음
+- 월간 토너먼트 B14 (`derive/tournament.ts`, 구역 `tournament`): 라운드 하나 = 1주 결투, 이번 주 목요일이 속한 달의 마지막 목요일들에 거꾸로 맞춤 (결승 = 마지막 목요일). 방 첫 기록 주와 시즌 시작 주 전 목요일은 안 씀. 대진 = min(8, 인원을 덮는 2의 거듭제곱, 2^남은 주). 시드 = 첫 라운드 전 총 경험치, 모자란 자리는 상위 시드 부전승, 동점은 높은 시드
+- 2부 리그 B13 (`derive/league.ts`, 구역 `league`): 6명 이상. 시즌 시작 주 (또는 첫 기록 주) 에 총 경험치로 반씩, 주가 끝나면 상위조 꼴찌와 하위조 1등 교체. 늦게 들어온 멤버는 하위조로 가고 조 크기를 맞춤. 저장 없이 매번 첫 주부터 다시 계산 (최근 12주). 주 첫날 아무도 점수가 없으면 승강권 표지 없음
+- 순위 줄 배경 B10 (`derive/backdrops.ts`, 구역 `backdrop`): 기록 안 최고 레벨이 250, 260, 270, 280, 290 에 닿으면 해금, 연 것 중 가장 높은 배경을 `rank.js` 가 줄 클래스 `bd bd-lv<n>` 로 붙임 (`contests.js backdropClass`). 고르기는 방 설정 쓰기가 생기면
+- 페이서 B5 (`derive/pacer.ts`, 구역 `pacer` 성장 탭): 기준 캐릭터 하나를 회색 선 (currentColor) 으로 같은 출발일 누적 증가. 순위, 칭호, 점수, 결투 제외. 방 설정 쓰기가 없어 실제 방은 `pacer` 가 null 이라 구역째 숨김. 모의 방은 `fixtures/demo-pacer.json` (가상 기준캐릭터)
+- 썬데이 효과 B20 (`derive/sunday.ts`, 구역 `sunday` 주간 탭): 일요일 실제 하루 증가 (토, 일 둘 다 실제 점) / 그 앞 7일 (일요일 빼고) 실제 하루 증가 평균. 2배 이상이면 칩. 한계: 넥슨 공지 호출 없이 기록만 써서 그 주 썬데이 메이플 이벤트 여부를 모름. 이벤트가 없던 일요일도 판정
+- 경험치 환산 B3 (`derive/exp-convert.ts`, 구역 `convert` 성장 탭): 레벨 % 는 경험치표로 정확 (앞 점이 보간이면 「약」). 성장의 비약 (200~229, 200~239, 200~249) 은 「최대 적용 레벨 이하면 1레벨, 넘으면 최대 레벨 필요 경험치 고정」 규칙을 경험치표에 적용 (규칙 확인: 공개 비약 계산기 tools.devcomma.com/calculators/maple-growth-potion, 2026-12-18). 하루 안이나 7일 안에 레벨이 바뀌면 「약」. 사냥 시간, 몬스터파크 회수는 확인된 표가 없어 넣지 않음
+- 오늘의 운세 B4 (`derive/fortune.ts`, 구역 `fortune` 소식 탭): 시드 = 멤버 공개 id + 날짜 (FNV-1a, mulberry32). 강화, 옵션, 드롭 별 1~5. 어제 운세를 어제 장비 소식 종류 (강화 좋음 star_up, 나쁨 star_down 과 destroy_suspect. 옵션 좋음 pot_grade_up 과 add_grade_up, 나쁨 pot_reset 과 add_reset) 와 결투 하루 점수 (드롭: 120 이상 좋음, 60 미만 나쁨) 로 판정. 그날 그 일이 없으면 그 줄은 판정 없음. 어제 점이 아직 실시간 값이면 「판정 대기」
+- 초반 (기록 1~2일) 빈 상태: 결투와 리그는 점수 0 과 「첫 기록 다음 날부터」, 토너먼트는 대진과 「동점」, 썬데이는 다음 일요일 날짜, 환산은 「내일부터」, 페이서는 그래프 대신 한 줄, 운세는 오늘 운세만 (어제 판정 없음)
+
 ## 캐릭터 상세 (WP3)
 
 - 방 화면 「캐릭터 상세」 줄에서 멤버를 누르면 탭 창: 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도 (메이플로드 상세와 같은 범위, 무릉 제외). 첫 탭은 히스토리 (넥슨 호출 0). 탭 줄은 가로 스크롤
@@ -268,6 +281,7 @@ npm run typecheck
 | WP8d 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) | `src/social.ts`, `src/derive/social.ts`, `src/routes/social.ts` (+ 시험), `fixtures/demo-social.json`, `public/js/social.js`, `public/js/sections/pairs.js`, `cheer.js`, `mygoal.js`, `bets.js`, `rarity.js`, `css/sections/social.css` | `sections/index.js`, `app.ts`, `server.ts` (저장소와 정리), `index.html` link |
 | WP8e 공유, 표정, 트랙, 클럽 | `src/derive/clubs.ts`, `src/og-png.ts`, `src/routes/share.ts` (+ 시험), `public/js/face.js` (+ `src/screen-face.test.ts`), `public/js/sections/track.js` (트랙과 다시보기 한 구역), `clubs.js` (결산 탭에 묶임), `sharecard.js`, `css/sections/share.css` | `sections/index.js`, `app.ts`, `index.html` link |
 | WP8a 남은 몫 + WP8c 계정 소식, 심볼 숙제, 주간 계정, 장비 전당 | `src/derive/account-news.ts`, `derive/homework.ts`, `derive/ranking.ts`, `derive/hall.ts`, `src/collect/weekly.ts`, `src/routes/account.ts` (+ 시험), `fixtures/demo-account.json`, `public/js/account.js`, `public/js/sections/homework.js` (성장), `server.js`, `trophy.js` (경쟁), `hall.js` (장비), `css/sections/account.css` (`ac-` 접두) | `collect/nexon.ts` `Point.world`, `store.ts` `Member.weekly?` 와 `nexon`, `persist()`, `daily-run.ts` 주간 호출 한 줄, `news.ts` `extra`, `bundle.ts` 계정 소식 한 줄, `routes/derived.ts` 모의 붙이기 한 줄, `sections/index.js`, `app.ts`, `index.html` link |
+| 2차 묶음 1 경쟁 놀이 (결투, 토너먼트, 리그, 배경, 페이서, 썬데이, 환산, 운세) | `src/derive/duel.ts`, `tournament.ts`, `league.ts`, `backdrops.ts`, `pacer.ts`, `sunday.ts`, `exp-convert.ts`, `fortune.ts` (+ 시험, `contest-test-helpers.ts`), `src/routes/contests.ts` (+ 시험), `fixtures/demo-pacer.json`, `public/js/contests.js`, `public/js/sections/duel.js`, `tournament.js`, `league.js`, `backdrop.js`, `pacer.js`, `sunday.js`, `convert.js`, `fortune.js`, `css/sections/contests.css` | `sections/index.js`, `app.ts`, `index.html` link, `sections/rank.js` (줄 클래스 한 줄과 import) |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
