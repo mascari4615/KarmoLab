@@ -10,6 +10,8 @@
   --surface: #151c2d;
   --surface-2: #1d2639;
   --surface-3: #263149;
+  /* 주인공 구역 카드 (본 기둥 칩마다 하나, 개편 5). 보조 구역은 카드 없이 바탕 위 */
+  --surface-lead: #1a2236;
   --line: #2a3550;
   --line-strong: #3a4766;
   /* 글자 3단 */
@@ -87,6 +89,7 @@
   --surface: #ffffff;
   --surface-2: #f2f4f9;
   --surface-3: #e6eaf3;
+  --surface-lead: #ffffff;
   --line: #e1e5ee;
   --line-strong: #cbd2e0;
   --fg: #141a2a;

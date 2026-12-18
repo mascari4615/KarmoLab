@@ -59,6 +59,7 @@ input::placeholder{color:var(--fg-3)}
 .chip.static{cursor:default;min-height:32px}
 /* 작은 표지 (모의 데이터, 첫날 등) */
 .badge{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:var(--surface-3);color:var(--fg-2);white-space:nowrap}
+.badge:empty{display:none}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
 .badge.acc{background:var(--acc-soft);color:var(--acc)}
 
@@ -132,15 +133,24 @@ input::placeholder{color:var(--fg-3)}
 .tabs button{min-height:var(--touch);border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-2);border-radius:var(--radius);white-space:nowrap;flex:1 0 auto;font-size:var(--fs-md);font-weight:800;position:relative}
 .tabs button.on{color:var(--fg);background:var(--surface-2)}
 .tabs button.on::after{content:"";position:absolute;left:22%;right:22%;bottom:2px;height:4px;border-radius:2px;background:var(--acc)}
-/* 하위 칩 줄 (js/shell.js #subtabs). 두툼한 알약 + 아래 턱 (눌리는 버튼), 고른 칩은 단풍 주황 */
-.subtabs{display:flex;gap:var(--sp-2);margin:0 0 var(--sp-3);overflow-x:auto;scrollbar-width:none;padding:2px 0 var(--sp-1)}
+/* 하위 칩 줄 (js/shell.js #subtabs). 탭 바의 둘째 단 (개편 5): 테두리, 턱, 강조색 없이 글자만, 고른 것은 옅은 알약 바탕.
+   탭 바 (큰 글자, 주황 막대) 가 위계 하나, 이 줄은 그 아래 작은 글자 하나. 누르는 칸은 44px 그대로, 알약은 그 안 32px */
+.subtabs{display:flex;gap:0;margin:calc(var(--sp-2) * -1) 0 var(--sp-3);overflow-x:auto;scrollbar-width:none;padding:0}
 .subtabs::-webkit-scrollbar{display:none}
 .subtabs:empty{display:none}
-.subtabs button{flex:1 0 auto;min-height:var(--touch);padding:0 var(--sp-4);border-radius:var(--pill);border:1px solid var(--line);background:transparent;color:var(--fg-2);font-size:var(--fs-sm);font-weight:800;box-shadow:0 2px 0 var(--line);transition:transform .08s,box-shadow .08s}
-.subtabs button:active{transform:translateY(2px);box-shadow:none}
-.subtabs button.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc);box-shadow:0 2px 0 color-mix(in srgb,var(--acc) 45%,transparent)}
-@media (min-width:760px){.subtabs button{flex:0 0 auto;min-width:96px}}
+.subtabs button{position:relative;z-index:0;flex:0 0 auto;min-height:var(--touch);min-width:var(--touch);padding:0 var(--sp-3);border:0;border-radius:0;background:none;color:var(--fg-3);font-size:var(--fs-sm);font-weight:700}
+.subtabs button::before{content:"";position:absolute;z-index:-1;inset:6px 2px;border-radius:var(--pill);background:transparent;transition:background .15s}
+.subtabs button:hover{background:none;color:var(--fg-2)}
+.subtabs button.on{color:var(--fg)}
+.subtabs button.on::before{background:var(--surface-3)}
 .tabs button:not(.on):hover{color:var(--fg)}
+
+/* 구역 위계 (개편 5, js/shell.js LEAD). 본 기둥 구역 = 칩마다 주인공 하나 (.lead, 띄운 카드, 큰 제목) + 보조 (카드 없이 가는 줄 위, 작은 제목).
+   보조 구역 안의 --surface 는 페이지 바탕으로 바꿔 표의 붙는 첫 칸, 그래프 글자 테두리가 바탕과 같은 색이 되게 */
+.room-main > section:not(.ctl){background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:var(--sp-5) 0 var(--sp-4);margin:0;--surface:var(--bg)}
+.room-main > section:not(.ctl) h2{font-size:var(--fs-md);font-weight:800;color:var(--fg)}
+.room-main > section.lead{--surface:var(--surface-lead);background:var(--surface-lead);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--sp-4);margin:0 0 var(--sp-3);box-shadow:var(--shadow)}
+.room-main > section.lead h2{font-size:var(--fs-xl);font-weight:900}
 
 /* 그래프 위 조작 줄 (기간, 멤버). 카드가 아닌 얇은 줄 */
 section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
@@ -154,7 +164,8 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .rk{position:relative;display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
 .rk:hover{background:var(--surface-2)}
 .rk:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
-.rk:first-child{border-top:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 16%,transparent),transparent 75%)}
+/* 1등 줄은 따로 칠하지 않음 (금메달과 진한 막대가 말함, 개편 5) */
+.rk:first-child{border-top:0}
 /* 오늘 증가 막대: 줄 아래 끝, 오늘 1등 대비 길이 (--tw 0~1). 1등 줄은 진하게 */
 .rk::after{content:"";position:absolute;left:var(--sp-4);bottom:0;height:3px;width:calc((100% - var(--sp-4) * 2) * var(--tw,0));border-radius:2px;background:var(--c);opacity:.55;pointer-events:none}
 .rk.lead::after{opacity:1;box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
@@ -180,7 +191,7 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .mt i{width:8px;height:8px;border-radius:50%;background:var(--m)}
 .mt.m1{--m:var(--gold)}.mt.m2{--m:var(--silver)}.mt.m3{--m:var(--bronze)}
 /* 칭호 칩 (순위 줄 이름 옆 하나, 나머지는 +수) */
-.tchip{flex:0 1 auto;max-width:9em;min-width:0;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;height:20px;padding:0 6px;border-radius:6px;font-size:var(--fs-xs);font-weight:800;letter-spacing:-.02em;background:var(--acc-soft);color:var(--acc)}
+.tchip{flex:0 1 auto;max-width:9em;min-width:0;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;height:20px;padding:0 6px;border-radius:6px;font-size:var(--fs-xs);font-weight:800;letter-spacing:-.02em;background:var(--surface-3);color:var(--fg-2)}
 .tchip i{font-style:normal;color:var(--fg-2);font-weight:700}
 @media (max-width:419px){.tchip i{display:none}
   .hero{grid-template-columns:84px minmax(0,1fr) auto}.hero-fig{width:84px;height:84px}.av.hero-av{width:78px;height:78px;font-size:32px}
@@ -269,7 +280,12 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
   #room .tabs{order:2}
   #room .subtabs{order:3}
   #room .room-side > section{order:4}
-  #room .room-main > section,#room > .dt-sheet{order:5}
+  /* 조작 줄과 주인공이 먼저, 보조 구역은 그 뒤 (같은 order 안은 등록 순서) */
+  #room .room-main > section.ctl,#room .room-main > section.lead{order:5}
+  #room .room-main > section,#room > .dt-sheet{order:6}
+  /* 폰 경쟁 > 오늘은 순위 카드가 주인공. 칭호 카드는 보조 모양으로 */
+  #room[data-view="경쟁/오늘"] .room-main > section.lead{--surface:var(--bg);background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:var(--sp-5) 0 var(--sp-4);margin:0}
+  #room[data-view="경쟁/오늘"] .room-main > section.lead h2{font-size:var(--fs-md);font-weight:800}
   #room:not([data-view="경쟁/오늘"]) #rankBox{padding:0;background:none;border:0;margin-bottom:var(--sp-3)}
   #room:not([data-view="경쟁/오늘"]) #rankBox > :not(.rank-strip){display:none}
   #room:not([data-view="경쟁/오늘"]) #rankBox > .rank-strip{display:grid}
@@ -309,6 +325,18 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
   .room-side .hero-v{font-size:var(--fs-lg)}
   .room-main{min-width:0}
   .room-main .tabs{margin-top:0;top:var(--sp-2)}
+  .room-main > section.lead{padding:var(--sp-5)}
+}
+/* 넓은 화면 2열 (개편 5): 본 기둥 안을 둘로. 탭, 칩, 조작 줄, 주인공, 그래프와 표가 있는 구역은 두 칸을 다 씀.
+   보조 구역은 둘씩 나란히 (줄 높이는 각자, 위로 붙임) */
+@media (min-width:1240px){
+  .room-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-6);align-items:start}
+  .room-main > *{grid-column:1 / -1}
+  .room-main > nav{order:0}
+  .room-main > section.ctl{order:1}
+  .room-main > section.lead{order:2}
+  .room-main > section:not(.ctl):not(.lead){order:3;grid-column:auto}
+  .room-main > section:not(.lead):is(:has(.scroll),:has(table),:has(svg[role=img]),:has(.chart-wrap),:has(.in-svg),:has(.dv-feed)){grid-column:1 / -1}
 }
 
 /* 보는 사람 기간 칩 (js/sections/period.js, 방 머리 아래). 서버가 기간을 알 때만 보임 */
@@ -329,3 +357,30 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 .rk.stale .av,.rk.stale .who{opacity:.5}
 .gain.fail{color:var(--warn);font-weight:800}
 .rs.stale{opacity:.55}
+
+/* 빈 방 머리 카드 미리보기 (face.js ghostHero). 얼굴과 왕관은 흐린 자리, 글은 무엇이 뜨는지 */
+.hero.ghost{--hc:var(--line-strong);border-style:dashed;background:var(--surface)}
+.hero.ghost .av.hero-av{--c:var(--line-strong);background:var(--surface-2);box-shadow:inset 0 0 0 3px var(--line-strong)}
+.hero.ghost .hero-crown{background:var(--surface-3);color:var(--fg-3)}
+.hero.ghost .hero-k{color:var(--fg-3)}
+.hero.ghost .hero-name{color:var(--fg-2);font-size:var(--fs-lg)}
+.hero:not(.win) .hero-line{-webkit-line-clamp:2}
+@media (max-width:419px){.hero.ghost .hero-line{display:-webkit-box}}
+
+/* 빈 상태 미리보기 (개편 5). 「내일부터」 글만 되풀이하지 않고 채워질 모양을 흐리게 먼저 보임.
+   모양 넷: 선 (그래프), 막대, 줄 (목록), 고리. 구역마다 어느 모양인지는 아래 선택자 한 곳 (구역 파일은 그대로) */
+:root{
+  --pv-line:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 60' preserveAspectRatio='none'%3E%3Cpath d='M2 52 L45 47 L85 49 L125 36 L165 31 L205 21 L245 23 L298 7' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M2 56 L60 54 L120 50 L180 47 L240 41 L298 36' fill='none' stroke='black' stroke-opacity='.55' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --pv-bars:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 60' preserveAspectRatio='none'%3E%3Crect x='4' y='34' width='30' height='26' rx='3'/%3E%3Crect x='46' y='22' width='30' height='38' rx='3'/%3E%3Crect x='88' y='40' width='30' height='20' rx='3'/%3E%3Crect x='130' y='12' width='30' height='48' rx='3'/%3E%3Crect x='172' y='28' width='30' height='32' rx='3'/%3E%3Crect x='214' y='4' width='30' height='56' rx='3'/%3E%3Crect x='256' y='30' width='30' height='30' rx='3'/%3E%3C/svg%3E");
+  --pv-rows:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 60'%3E%3Ccircle cx='8' cy='9' r='7'/%3E%3Crect x='24' y='5' width='120' height='8' rx='4'/%3E%3Crect x='250' y='5' width='48' height='8' rx='4'/%3E%3Ccircle cx='8' cy='30' r='7'/%3E%3Crect x='24' y='26' width='92' height='8' rx='4'/%3E%3Crect x='262' y='26' width='36' height='8' rx='4'/%3E%3Ccircle cx='8' cy='51' r='7'/%3E%3Crect x='24' y='47' width='106' height='8' rx='4'/%3E%3Crect x='256' y='47' width='42' height='8' rx='4'/%3E%3C/svg%3E");
+  --pv-ring:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 60'%3E%3Ccircle cx='30' cy='30' r='24' fill='none' stroke='black' stroke-width='7'/%3E%3Ccircle cx='90' cy='30' r='24' fill='none' stroke='black' stroke-width='7' stroke-dasharray='90 200'/%3E%3Ccircle cx='150' cy='30' r='24' fill='none' stroke='black' stroke-width='7' stroke-dasharray='40 200'/%3E%3C/svg%3E");
+}
+:is(#chartBox,#pacerBox,#trackBox,#ghostBox,[data-tab="변동"],[data-tab="사건 표식"]) .empty,
+:is(#dowBox,#climbBox,[data-tab="점수 분해"],[data-tab="구간 최고"],[data-tab="썬데이"],[data-tab="환산"]) .empty,
+:is(#cmpBox,#serverBox,#trophyBox,#equipBox,#recapBox,[data-tab="점수"],[data-tab="소식"],[data-tab="궁합"]) .empty,
+:is([data-tab="활동 링"],[data-tab="육각형"],#homeworkBox) .empty{flex-direction:column;align-items:stretch;gap:var(--sp-3);border-style:dashed}
+:is(#chartBox,#pacerBox,#trackBox,#ghostBox,#dowBox,#climbBox,#cmpBox,#serverBox,#trophyBox,#equipBox,#recapBox,#homeworkBox,[data-tab="변동"],[data-tab="사건 표식"],[data-tab="점수 분해"],[data-tab="구간 최고"],[data-tab="썬데이"],[data-tab="환산"],[data-tab="점수"],[data-tab="소식"],[data-tab="궁합"],[data-tab="활동 링"],[data-tab="육각형"]) .empty::before{content:"";display:block;height:56px;background:var(--line-strong);-webkit-mask:var(--pv) center/100% 100% no-repeat;mask:var(--pv) center/100% 100% no-repeat}
+:is(#chartBox,#pacerBox,#trackBox,#ghostBox,[data-tab="변동"],[data-tab="사건 표식"]) .empty::before{--pv:var(--pv-line)}
+:is(#dowBox,#climbBox,[data-tab="점수 분해"],[data-tab="구간 최고"],[data-tab="썬데이"],[data-tab="환산"]) .empty::before{--pv:var(--pv-bars)}
+:is(#cmpBox,#serverBox,#trophyBox,#equipBox,#recapBox,[data-tab="점수"],[data-tab="소식"],[data-tab="궁합"]) .empty::before{--pv:var(--pv-rows);-webkit-mask-size:auto 100%;mask-size:auto 100%;-webkit-mask-position:left center;mask-position:left center}
+:is([data-tab="활동 링"],[data-tab="육각형"],#homeworkBox) .empty::before{--pv:var(--pv-ring);-webkit-mask-size:auto 100%;mask-size:auto 100%;-webkit-mask-position:left center;mask-position:left center}

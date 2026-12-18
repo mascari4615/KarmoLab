@@ -5,6 +5,8 @@
 //   순위 6줄은 경쟁 탭의 「오늘」 칩에서만 크게, 다른 곳에서는 한 줄 띠 (#room[data-view])
 // - 배치 정본 = 아래 LAYOUT (구역 id 나 data-tab -> [탭, 칩]). 없으면 구역의 data-group 탭의 첫 칩
 //   새 구역은 data-group 만 적어도 보이고, 자리를 바꾸려면 LAYOUT 에 한 줄
+// - 칩마다 주인공 구역 하나에 .lead (LEAD 표). 주인공은 띄운 카드, 나머지는 카드 없이 가는 줄로 나눈 보조 구역 (app.css, 개편 5)
+//   폰은 조작 줄과 주인공을 먼저 놓고, 넓은 화면 (1240 이상) 은 본 기둥을 2열로 (주인공, 그래프, 표는 두 칸)
 // - data-fold="play" 구역 (쓰기 놀이) 은 접혀 있다가 이번 주 판의 목록이나 maple-open 사건으로 펼침
 // - 고른 탭과 칩은 이 탭 (sessionStorage) 에 기억하고, 누를 때마다 history 항목을 쌓아 뒤로, 앞으로 가기가 직전 탭을 되살림
 //   주소 # 은 방 라우팅 몫이라 바꾸지 않음 (pushState 에 같은 주소, 상태만)
@@ -48,6 +50,15 @@ const LAYOUT = {
   '사건 표식': ['성장', '그래프'], '고지 사다리': ['성장', '능력'], '전투력 백분위': ['성장', '능력'],
   '한 줄 해설': ['소식', '소식'], '하루 경계': ['소식', '소식'],
 };
+// 칩마다 주인공 구역 하나 (개편 5). 주인공은 띄운 카드에 큰 제목, 나머지는 카드 없이 가는 줄로 나눈 보조 구역 (app.css .lead)
+// 표에 없거나 그 구역이 숨으면 그 칩의 첫 보이는 구역 (조작 줄 .ctl 제외)
+const LEAD = {
+  '경쟁/오늘': '칭호', '경쟁/대결': '결투', '경쟁/시즌': '레이스', '경쟁/업적': 'trophyBox', '경쟁/직업': 'jobplayBox',
+  '주간/함께': 'weekBox', '주간/결산': 'recapBox', '기록/잔디': 'grassBox', '기록/비교': 'thenNowBox',
+  '성장/그래프': 'chartBox', '성장/능력': '육각형', '소식/소식': '소식', '소식/놀이': 'shareBox',
+  '장비/변화': 'equipBox', '장비/전당': 'hallBox',
+};
+const isKey = (s, k) => Boolean(k) && (s.id === k || s.dataset.tab === k);
 // 옛 묶음 이름 (다른 작업이 아직 쓰는 이름) -> 지금 탭. 「분석」 은 「성장」 에 합침 (2026-12-18 개편 3)
 const ALIAS = { '분석': '성장' };
 // data-group 이 없는 구역 (다른 묶음 작업이 만든 것) 의 자리
@@ -132,11 +143,16 @@ function build() {
   }
   if (subBar.classList.contains('hide') !== subs.length < 2) subBar.classList.toggle('hide', subs.length < 2);
   if (main.classList.contains('hide') !== none) main.classList.toggle('hide', none);
+  const here = [];
   for (const s of sections()) {
     const [g, k] = placeOf(s);
     const off = g !== 'home' && (g !== current || (subs.length > 1 && k !== sub));
     if (s.classList.contains('g-off') !== off) s.classList.toggle('g-off', off);
+    if (!off && g !== 'home' && shown(s) && !s.classList.contains('ctl') && !s.dataset.fold) here.push(s);
   }
+  // 주인공 구역 하나 (바뀔 때만 건드려 되먹임이 멈춤)
+  const lead = here.find((s) => isKey(s, LEAD[view])) || here[0] || null;
+  for (const s of sections()) if (s.classList.contains('lead') !== (s === lead)) s.classList.toggle('lead', s === lead);
 }
 
 // 탭 바 위로 스크롤 (붙은 탭 바 아래에서 새 묶음의 첫 구역이 바로 보이게)

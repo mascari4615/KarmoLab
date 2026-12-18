@@ -63,7 +63,8 @@
 .bd-lv270{--bd:var(--gold)}
 .bd-lv280{--bd:var(--sky)}
 .bd-lv290{--bd:var(--acc)}
-.rk.bd{background:linear-gradient(100deg,color-mix(in srgb,var(--bd) 20%,transparent),transparent 70%),repeating-linear-gradient(135deg,color-mix(in srgb,var(--bd) 7%,transparent) 0 6px,transparent 6px 14px)}
+/* 순위 줄 배경 (개편 5): 사선 줄무늬를 빼고 오른쪽 끝 (총 경험치 자리) 에만 옅은 빛. 줄 왼쪽 메달, 이름은 그대로 읽힘 */
+.rk.bd{background:linear-gradient(270deg,color-mix(in srgb,var(--bd) 16%,transparent),transparent 42%)}
 .ct-swatches{display:inline-flex;gap:4px;flex-wrap:wrap}
 .ct-swatch{display:inline-grid;place-items:center;min-width:34px;height:22px;padding:0 4px;border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:linear-gradient(100deg,color-mix(in srgb,var(--bd) 45%,var(--surface-2)),var(--surface-2));color:var(--fg)}
 .ct-swatch.locked{background:var(--surface-2);color:var(--fg-3);opacity:.5}
