@@ -42,6 +42,7 @@ import { stripes } from '../derive/stripes.ts';
 import { gainBox } from '../derive/gain-box.ts';
 import { rankSpread } from '../derive/rank-spread.ts';
 import { weekSplit } from '../derive/week-split.ts';
+import { effortRange } from '../derive/effort-range.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -76,6 +77,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     box: gainBox(droom, from, today),
     ranks: rankSpread(comp, from, today),
     weeksplit: weekSplit(droom, from, today),
+    effort: effortRange(droom, today),
   });
 }
 

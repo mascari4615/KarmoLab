@@ -82,6 +82,7 @@ export const SECTIONS = [
   'gainbox',
   'rankspread',
   'weeksplit',
+  'effort',
   'manage',
   'settings',
   'memberprefs',
