@@ -94,6 +94,7 @@ export const SECTIONS = [
   'missions',
   'podium',
   'streakrisk',
+  'weekrace',
   'pairstreak',
   'manage',
   'settings',

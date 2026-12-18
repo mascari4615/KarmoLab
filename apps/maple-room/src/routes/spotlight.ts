@@ -55,6 +55,7 @@ import { dailyMissions } from '../derive/daily-missions.ts';
 import { yesterdayPodium } from '../derive/yesterday-podium.ts';
 import { streakRisk } from '../derive/streak-risk.ts';
 import { pairStreaks } from '../derive/pair-streaks.ts';
+import { weekRace } from '../derive/week-race.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -106,6 +107,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     podium: yesterdayPodium(comp, from, today),
     risk: streakRisk(droom, from, today),
     pairs: pairStreaks(droom, from, today),
+    week: weekRace(comp, from, today),
     // 4차 끝
   });
 }
