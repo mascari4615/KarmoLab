@@ -346,6 +346,7 @@ npm run typecheck
 
   목표 길이: 375 폭에서 칩 하나 3,000px 안. 넘으면 칩을 나누거나 구역 안을 접는다. 옛 이름 「분석」 은 「성장」 으로 (`ALIAS`), data-group 이 없으면 `BY_TAB`, 그래도 없으면 소식. 칩 안 구역이 모두 숨으면 칩이, 탭 안이 모두 숨으면 탭이 빠지고, 보이는 칩이 하나뿐이면 칩 줄을 숨김. 멤버가 없으면 본 기둥째 숨김. 고른 탭과 칩은 `#room[data-tab]`, `#room[data-view="탭/칩"]`
 - 칩 줄 모양: 알약 (44px), 고른 칩은 단풍 주황 테두리와 옅은 바탕. 탭 바보다 가볍게 (탭 바가 위)
+- 보는 사람 기간 (사용자 결정 2026-12-18 「기본방장 설정하되, 유저가 원하는 기간설정가능하게」): 방 머리 아래 칩 줄 (`sections/period.js`, 시즌 = 방 기본, 7일, 30일, 직접). 7일과 30일의 끝은 방 기록 마지막 날. 고른 값은 주소 # 뒤 질의 (`#코드?from=YYYY-MM-DD&to=YYYY-MM-DD&k=7`) 와 이 기기 localStorage (`maple-room-period:<방>`), 질의가 먼저. `core.js api()` 가 GET 읽기 (방, derived, records, contests, account, clubs) 에만 from, to 를 붙이고 공유, 투표, 결산, 쓰기 놀이, 설정, 상세는 늘 방 기본. 파생 캐시 열쇠에 `periodKey()` 가 들어가 기간을 바꾸면 다시 받음. 응답에 `period` 가 없으면 (서버가 아직 모름) 칩째 숨김, `period.source === 'viewer'` 면 「내 기간으로 보는 중」 과 「기본으로」 (방 기본으로 되돌림). 상세 주소로 가면 질의는 빠지고 localStorage 가 이어 줌
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용

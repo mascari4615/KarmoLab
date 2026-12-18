@@ -1,12 +1,12 @@
 // 파생 묶음 (서버 /derived) 받기와 보관. 구역은 derived() 로 읽고, 없으면 notReady() 안내
 // 방, 갱신 시각, 멤버 기록 길이가 바뀌면 다시 받음. 받은 뒤 render() 한 번
 // 모양은 css/sections/derived.css (dv- 접두) + app.css 공용 클래스
-import { state, api, isDemo, demoQuery, code, render, colorOf, esc } from './core.js';
+import { state, api, isDemo, demoQuery, code, render, colorOf, esc, periodKey } from './core.js';
 
 let cur = { key: '', room: '', data: null };
 
 const roomId = () => (isDemo() ? 'demo' + demoQuery() : code());
-const keyOf = () => roomId() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
+const keyOf = () => roomId() + '|' + periodKey() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
 /** 묶음. 처음 받는 중이면 null, 실패면 { error: true }. 같은 방을 다시 받는 동안은 앞 묶음 */
 export function derived() {

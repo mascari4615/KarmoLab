@@ -310,3 +310,13 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
   .room-main{min-width:0}
   .room-main .tabs{margin-top:0;top:var(--sp-2)}
 }
+
+/* 보는 사람 기간 칩 (js/sections/period.js, 방 머리 아래). 서버가 기간을 알 때만 보임 */
+.period{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-top:var(--sp-2)}
+.period .seg button{font-size:var(--fs-sm);padding:0 var(--sp-2)}
+.period .seg button.on{color:var(--acc)}
+.period-range{font-size:var(--fs-xs);font-weight:700;color:var(--fg-3)}
+.period-pick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);width:100%}
+.period-pick input{flex:1 1 130px;color-scheme:dark}
+.period-note{display:flex;align-items:center;gap:var(--sp-1);margin:0;font-size:var(--fs-xs);font-weight:800;color:var(--acc)}
+.period-note .link{min-height:var(--touch);padding:0 var(--sp-1);border:0;background:none;color:var(--fg);font-size:var(--fs-xs);text-decoration:underline;text-underline-offset:3px}

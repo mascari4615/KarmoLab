@@ -18,7 +18,7 @@ export const prog = (p) => p.lv + (p.rate || 0) / 100;
 export const fmt = big;
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
 // 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-day2, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
-const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '' } : { code: '', key: '', member: '', tab: '' }; };
+const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '', query: m[5] || '' } : { code: '', key: '', member: '', tab: '', query: '' }; };
 export const code = () => (hashParts().code.startsWith('demo') ? '' : hashParts().code);
 export const editKey = () => hashParts().key;
 // 멤버 상세 조각. 없으면 member 가 빈 문자열
@@ -46,7 +46,34 @@ export const dailyOf = (s) => dailyRates(s, prog).map((r) => (r ? r.v : null));
 export const dailyExact = (s) => dailyRates(s, prog).map((r) => (r && r.gap === 1 ? r.v : null));
 export const shownMembers = () => visible().filter((m) => !state.off.has(m.id));
 
+// 보는 사람 기간 (2026-12-18 사용자 결정: 방장 시즌이 기본, 보는 사람은 자기 화면에서만 다른 기간).
+// 정본 = 주소 # 뒤 질의 (?from=YYYY-MM-DD&to=YYYY-MM-DD), 없으면 이 기기 localStorage (방마다). 고르는 화면은 sections/period.js
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const periodStoreKey = () => 'maple-room-period:' + (isDemo() ? demoRoomId() : code());
+export function viewerPeriod() {
+  const q = new URLSearchParams(hashParts().query);
+  let p = q.get('from') && q.get('to') ? { from: q.get('from'), to: q.get('to'), kind: q.get('k') || '' } : null;
+  if (!p) { try { p = JSON.parse(localStorage.getItem(periodStoreKey()) || 'null'); } catch { p = null; } }
+  return p && DAY.test(p.from) && DAY.test(p.to) && p.from <= p.to ? { from: p.from, to: p.to, kind: p.kind || '' } : null;
+}
+/** 보는 사람 기간 바꾸기. null = 방 기본. 주소 질의와 localStorage 를 같이 고치고 방을 다시 받음 */
+export function setViewerPeriod(p) {
+  if (p) localStorage.setItem(periodStoreKey(), JSON.stringify(p)); else localStorage.removeItem(periodStoreKey());
+  const base = location.hash.split('?')[0];
+  history.replaceState(history.state, '', base + (p ? `?from=${p.from}&to=${p.to}&k=${encodeURIComponent(p.kind || '')}` : ''));
+  load(true);
+}
+// 캐시 열쇠에 붙이는 기간 표지 (derived, records, contests, account, clubs 가 기간이 바뀌면 다시 받게)
+export const periodKey = () => { const p = viewerPeriod(); return p ? p.from + '~' + p.to : ''; };
+// 기간을 따르는 읽기 API. 공유, 투표, 결산, 쓰기 놀이, 설정, 상세는 늘 방 기본이라 안 붙임
+const PERIOD_PATH = /^api\/(?:demo|rooms\/[a-z0-9]+)(?:\/(?:derived|records|contests|account|clubs))?(?:\?|$)/;
+const withPeriod = (path) => {
+  const p = viewerPeriod();
+  return p && PERIOD_PATH.test(path) ? path + (path.includes('?') ? '&' : '?') + `from=${p.from}&to=${p.to}` : path;
+};
+
 export async function api(path, method = 'GET', body, extraHeaders = {}) {
+  if (method === 'GET') path = withPeriod(path);
   const headers = { ...extraHeaders };
   if (body) headers['Content-Type'] = 'application/json';
   if (editKey()) headers['X-Edit-Key'] = editKey();

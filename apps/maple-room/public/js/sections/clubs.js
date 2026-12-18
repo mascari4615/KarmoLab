@@ -1,12 +1,12 @@
 // 시즌 성향 클럽 (아이디어 47). 꾸준형, 몰아치기형, 주말형, 스펙형에 누가 들었나
 // 값은 서버 /clubs (src/derive/clubs.ts). 시즌 14일 전이면 안내 문장만. 탭은 결산에 묶임 (data-notab)
 // 모양은 css/sections/share.css (sh- 접두) + app.css 공용 클래스
-import { $, esc, state, api, isDemo, demoUrl, demoRoomId, code, render } from '../core.js';
+import { $, esc, state, api, isDemo, demoUrl, demoRoomId, code, render, periodKey } from '../core.js';
 import { personChip } from '../derived.js';
 
 let cur = { key: '', data: null };
 const roomId = () => (isDemo() ? demoRoomId() : code());
-const keyOf = () => roomId() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
+const keyOf = () => roomId() + '|' + periodKey() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
 function clubs() {
   const key = keyOf();
