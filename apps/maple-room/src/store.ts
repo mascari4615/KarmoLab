@@ -19,6 +19,7 @@ import type { EquipmentLog } from './derive/equipment-news.ts';
 import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './collect/snapshot.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
+import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } from './room-settings.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
@@ -121,6 +122,8 @@ export interface Room {
   /** 편집 키 sha256 hex */
   editKeyHash: string;
   members: Member[];
+  /** 방 설정 (시즌, 페이서, 배경, 결투 짝). room-settings.ts. 옛 저장본에는 없음 = 기본값 */
+  settings?: RoomSettings;
 }
 
 interface State {
@@ -814,6 +817,121 @@ export class MapleRoomStore {
       guard.release();
     }
     return 'ok';
+  }
+
+  // ---- 방 설정 (routes/settings.ts, collect/pacer.ts). 바꾸는 메서드는 실제로 바뀌었는지 돌려주고, 바뀐 것만 방 활동으로 셈 ----
+
+  /** 설정 하나 바꾸기. 같은 값이면 'same' (저장, 방 활동, 캐시 무효화 없음) */
+  private changeSettings(code: string, apply: (s: RoomSettings) => void): 'ok' | 'same' | 'no_room' {
+    const room = this.getRoom(code);
+    if (!room) return 'no_room';
+    const next: RoomSettings = structuredClone(room.settings ?? {});
+    apply(next);
+    // 빈 값은 지워 「지정 없음」 이 한 모양 (없는 것을 지우기 = 같은 값)
+    if (!next.duelPairs?.length) delete next.duelPairs;
+    if (next.backdrops && !Object.keys(next.backdrops).length) delete next.backdrops;
+    if (next.pacer === null) delete next.pacer;
+    const { rev: _a, ...before } = room.settings ?? {};
+    const { rev: _b, ...after } = next;
+    if (JSON.stringify(before) === JSON.stringify(after)) return 'same';
+    next.rev = (room.settings?.rev ?? 0) + 1;
+    room.settings = next;
+    room.editedAt = this.now();
+    this.save();
+    return 'ok';
+  }
+
+  /** 시즌 시작일과 끝날 (검증은 경로가 room-settings.ts checkSeason 으로) */
+  setSeason(code: string, start: string, end: string | null): 'ok' | 'same' | 'no_room' {
+    return this.changeSettings(code, (s) => {
+      s.seasonStart = start;
+      s.seasonEnd = end;
+    });
+  }
+
+  /** 순위 줄 배경 고르기. key null = 고르기 취소 (가장 높은 것) */
+  setBackdrop(code: string, pid: string, key: string | null): 'ok' | 'same' | 'no_room' {
+    return this.changeSettings(code, (s) => {
+      const map = { ...(s.backdrops ?? {}) };
+      if (key) map[pid] = key;
+      else delete map[pid];
+      s.backdrops = map;
+    });
+  }
+
+  /** 결투 짝 지정. pair null = 그 주 지정 취소 (자동 짝) */
+  setDuelPair(code: string, week: string, pair: [string, string] | null, today: string): 'ok' | 'same' | 'no_room' {
+    return this.changeSettings(code, (s) => {
+      const list: DuelPair[] = (s.duelPairs ?? []).filter((p) => p.week !== week);
+      if (pair) list.push({ week, a: pair[0], b: pair[1] });
+      s.duelPairs = pruneDuelPairs(list, today);
+    });
+  }
+
+  /**
+   * 페이서 등록. 넥슨 호출은 멤버 추가와 같은 경로와 몫 (추가 전용 몫 addMeter): ocid 1 + 실시간 basic, stat 2.
+   * 같은 캐릭터 (ocid) 를 다시 넣으면 'same'. 방 멤버와 같은 캐릭터는 'member'
+   */
+  async setPacer(code: string, nickname: string): Promise<'ok' | 'same' | 'no_room' | 'not_found' | 'member' | 'busy'> {
+    const room = this.getRoom(code);
+    if (!room) return 'no_room';
+    if (this.busy.has(code) || this.closing) return 'busy';
+    const asked = nickname.trim().normalize('NFC');
+    const current = room.settings?.pacer;
+    if (current && current.name.toLowerCase() === asked.toLowerCase()) return 'same';
+    if (room.members.some((m) => !m.hidden && m.name.toLowerCase() === asked.toLowerCase())) return 'member';
+    const missKey = `${code}|${asked}`;
+    if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return 'not_found';
+    const guard = this.lock(code);
+    try {
+      const meter = this.addMeter(room);
+      const found = await this.client.ocidOrMissing(asked, meter);
+      if (found === 'missing') this.missing.set(missKey, this.now());
+      if (!found || found === 'missing') return 'not_found';
+      // 숨긴 멤버도 (되돌리면 멤버와 페이서로 겹쳐 그려짐)
+    if (room.members.some((m) => m.id === found.slice(0, 12))) return 'member';
+      if (current?.ocid === found) return 'same';
+      const live = await this.client.point(found, undefined, meter, false);
+      if (!live) return 'not_found';
+      live.point.d = kstDate(this.now());
+      const entry = { ocid: found, name: live.meta.name || asked, cls: live.meta.cls, created: live.meta.created, series: [live.point], at: this.now() };
+      return this.changeSettings(code, (s) => {
+        s.pacer = entry;
+      }) === 'no_room' ? 'no_room' : 'ok';
+    } finally {
+      guard.release();
+    }
+  }
+
+  /** 페이서 지우기 */
+  clearPacer(code: string): 'ok' | 'same' | 'no_room' {
+    return this.changeSettings(code, (s) => {
+      s.pacer = null;
+    });
+  }
+
+  /** 페이서가 있는 방 (매일 수집 순서) */
+  pacerRooms(): string[] {
+    return this.dailyOrder().filter((code) => Boolean(this.getRoom(code)?.settings?.pacer));
+  }
+
+  /** 페이서 매일 수집 계량기 = 방 몫. 매일 수집처럼 오늘 기록을 아직 못 받은 멤버 몫은 남김 */
+  pacerMeter(code: string): CallMeter | null {
+    const room = this.getRoom(code);
+    if (!room) return null;
+    const today = kstDate(this.now());
+    const waiting = room.members.filter((m) => !m.hidden && (!m.liveAt || kstDate(m.liveAt) !== today)).length;
+    return this.meter(room, Math.min(this.roomDailyCalls, waiting * CONFIRM_CALLS));
+  }
+
+  /** 페이서 점 저장 (방 활동 아님, 파생 캐시만 무효화) */
+  savePacerPoint(code: string, ocid: string, point: Point): void {
+    const room = this.getRoom(code);
+    const p = room?.settings?.pacer;
+    if (!room || !p || p.ocid !== ocid) return;
+    p.series = mergePacerPoint(p.series, point);
+    room.settings!.rev = (room.settings!.rev ?? 0) + 1;
+    this.save();
   }
 
   /** 오늘 넥슨 전체 예산에서 남은 호출 수 */

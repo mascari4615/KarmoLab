@@ -16,7 +16,7 @@ import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type R
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { addDays, isDate, kstDate, weekStart } from '../derive/common.ts';
 import { lastOnOrBefore, type DerivedRoom } from '../derive/exp.ts';
-import { SEASON_START } from '../derive/bundle.ts';
+import { seasonOf } from '../room-settings.ts';
 import { todayTitles } from '../derive/titles.ts';
 import {
   BET_METRICS,
@@ -118,7 +118,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
   }
 
   function view(code: string, room: Room, req: IncomingMessage) {
-    const droom = derivedRoomOf(room, SEASON_START);
+    const droom = derivedRoomOf(room, seasonOf(room).start);
     const clockDay = kstDate(now());
     // 희귀도 표본: 이 방 오늘 칭호 보유 수 (이름 없이 수만)
     if (droom.tracks.length) social.noteRarity(code, { day: droom.today, members: droom.tracks.length, holders: holdersOf(todayTitles(droom).awards) });
@@ -165,7 +165,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       done();
     };
     if (!social.guardRoom(code)) return fail('rate_limit');
-    const droom = derivedRoomOf(room, SEASON_START);
+    const droom = derivedRoomOf(room, seasonOf(room).start);
     const lvOf = (id: string) => {
       const t = droom.tracks.find((x) => x.id === id);
       return t ? lastOnOrBefore(t, droom.today) : null;

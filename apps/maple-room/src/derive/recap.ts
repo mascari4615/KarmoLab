@@ -70,12 +70,15 @@ export interface Recap {
 }
 
 /** 기간 시작과 끝. 이번 주 = 목요일 ~ 방의 오늘, 지난 주 = 그 앞 7일, 시즌 = 시즌 시작 (또는 첫 기록) ~ 오늘 */
-export function recapRange(room: DerivedRoom, kind: RecapKind, seasonStart: string): { from: string; to: string } {
+export function recapRange(room: DerivedRoom, kind: RecapKind, seasonStart: string, seasonEnd: string | null = null): { from: string; to: string } {
   const ws = weekStart(room.today);
   if (kind === 'week') return { from: ws, to: room.today };
   if (kind === 'lastWeek') return { from: addDays(ws, -7), to: addDays(ws, -1) };
   const first = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? room.today;
-  return { from: first > seasonStart ? first : seasonStart, to: room.today };
+  // 시즌 끝날이 지났으면 그날까지로 고정 (방 설정). 끝날이 첫 기록보다 앞이면 끝날 하루짜리 빈 기간 (from 이 to 를 넘지 않게)
+  const to = seasonEnd && seasonEnd < room.today ? seasonEnd : room.today;
+  const from = first > seasonStart ? first : seasonStart;
+  return { from: from > to ? to : from, to };
 }
 
 const cmp = (a: bigint, b: bigint) => (b > a ? 1 : b < a ? -1 : 0);
@@ -102,8 +105,8 @@ function memberRow(t: Track, from: string, to: string) {
   return { gain, best, growthDays, idleDays, lvFrom: start && end ? start.lv : null, lvTo: end && !end.virtual ? end.lv : null };
 }
 
-export function recap(room: DerivedRoom, kind: RecapKind, seasonStart: string): Recap {
-  const { from, to } = recapRange(room, kind, seasonStart);
+export function recap(room: DerivedRoom, kind: RecapKind, seasonStart: string, seasonEnd: string | null = null): Recap {
+  const { from, to } = recapRange(room, kind, seasonStart, seasonEnd);
   const days = Math.max(0, dayDiff(from, to) + 1);
   const rows = room.tracks.map((t) => ({ t, ...memberRow(t, from, to) }));
   const medalDays = medalBoard(room, to).days.filter((x) => x.d >= from);

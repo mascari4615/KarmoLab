@@ -154,29 +154,32 @@ export function seedValue(tr: Track, start: string, end: string): bigint | null 
   return first ? first.T : null;
 }
 
-/** 총 경험치 순으로 이웃한 둘씩 (1-2, 3-4, ...). 홀수면 마지막 사람은 쉼 */
-export function featuredPairs(room: DerivedRoom, start: string, end: string): Array<[string, string]> {
+/** 총 경험치 순으로 이웃한 둘씩 (1-2, 3-4, ...). 홀수면 마지막 사람은 쉼. fixed = 방 설정이 그 주에 지정한 짝 (맨 앞, 나머지는 자동) */
+export function featuredPairs(room: DerivedRoom, start: string, end: string, fixed: Array<{ week: string; a: string; b: string }> = []): Array<[string, string]> {
+  const ids = new Set(room.tracks.map((t) => t.id));
+  const pin = fixed.find((p) => p.week === start && p.a !== p.b && ids.has(p.a) && ids.has(p.b));
   const order = room.tracks
+    .filter((tr) => !pin || (tr.id !== pin.a && tr.id !== pin.b))
     .map((tr) => ({ id: tr.id, name: tr.name, v: seedValue(tr, start, end) }))
     .filter((x) => x.v != null)
     .sort((x, y) => (x.v! === y.v! ? x.name.localeCompare(y.name) : x.v! > y.v! ? -1 : 1));
-  const pairs: Array<[string, string]> = [];
+  const pairs: Array<[string, string]> = pin ? [[pin.a, pin.b]] : [];
   for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i].id, order[i + 1].id]);
   return pairs;
 }
 
 /** 이번 주와 지난 주 결투판 */
-export function duelBoard(room: DerivedRoom, today: string = room.today) {
+export function duelBoard(room: DerivedRoom, today: string = room.today, fixed: Array<{ week: string; a: string; b: string }> = []) {
   const start = weekStart(today);
   const week = duelWeek(room, start, today);
   const lastStart = addDays(start, -7);
   const hasLast = room.tracks.some((tr) => realDays(tr, addDays(start, -1)).some((x) => x.d >= lastStart));
   const last = hasLast ? duelWeek(room, lastStart, today) : null;
-  const pairs = featuredPairs(room, start, week.end);
+  const pairs = featuredPairs(room, start, week.end, fixed);
   return {
     week,
     pairs: pairs.map(([a, b]) => duelResult(week, a, b)!),
     last,
-    lastPairs: last ? featuredPairs(room, lastStart, last.end).map(([a, b]) => duelResult(last, a, b)!) : [],
+    lastPairs: last ? featuredPairs(room, lastStart, last.end, fixed).map(([a, b]) => duelResult(last, a, b)!) : [],
   };
 }

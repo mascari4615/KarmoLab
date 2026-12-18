@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isValidRoomCode, withPublicIds, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
-import { bundleKey, jsonSafe, SEASON_START } from '../derive/bundle.ts';
+import { bundleKey, jsonSafe } from '../derive/bundle.ts';
+import { pacerInput, seasonOf, settingsKey, type RoomSettings } from '../room-settings.ts';
 import type { MemberInput } from '../derive/common.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { duelBoard, DUEL_RULES, WEEK_CAP } from '../derive/duel.ts';
@@ -28,10 +29,12 @@ import { demoVariant } from './demo.ts';
 
 const CACHE_MAX = 32;
 
-/** 방에 페이서 설정이 생기면 읽는 자리 (선택 필드, 아직 쓰는 API 없음) */
+/** 페이서 (실제 방은 방 설정 room-settings.ts pacerInput, 모의 방은 fixtures/demo-pacer.json) */
 type WithPacer = { pacer?: MemberInput | null };
+/** 방 설정에서 읽는 결투 지정 짝과 고른 배경 (멤버 id 는 공개 id) */
+type Picks = Pick<RoomSettings, 'duelPairs' | 'backdrops'>;
 
-export function contestsBody(room: Pick<Room, 'name' | 'members'> & WithPacer, seasonStart: string): unknown {
+export function contestsBody(room: Pick<Room, 'name' | 'members'> & WithPacer, seasonStart: string, picks: Picks = {}): unknown {
   const visible = room.members.filter((m) => !m.hidden);
   const members = visible.map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
@@ -41,14 +44,14 @@ export function contestsBody(room: Pick<Room, 'name' | 'members'> & WithPacer, s
     today,
     members: droom.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     rules: { dayCap: DUEL_RULES.dayCap, weekCap: WEEK_CAP, fallbackPct: Number(DUEL_RULES.fallbackPct) },
-    duel: duelBoard(droom, today),
+    duel: duelBoard(droom, today, picks.duelPairs ?? []),
     tournament: tournament(droom, today, { notBefore: seasonStart }),
     league: league(droom, today, { notBefore: seasonStart }),
     pacer: pacer(droom, room.pacer ?? null, today),
     sunday: sundayBoard(droom, today),
     convert: convertBoard(droom, today),
     fortune: fortuneBoard(droom, equip, today),
-    backdrops: backdrops(droom, today),
+    backdrops: backdrops(droom, today, picks.backdrops ?? {}),
   });
 }
 
@@ -57,11 +60,11 @@ export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
 
   function compute(id: string, room: Room & WithPacer, seasonStart: string): unknown {
     const eq = room.members.reduce((n, m) => n + (m.equipment?.news?.length ?? 0), 0);
-    const key = bundleKey(room) + '|eq' + eq + '|run' + (room.lastRun?.at ?? 0);
+    const key = bundleKey(room) + '|eq' + eq + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님). 운세 시드도 공개 id
-    const body = contestsBody({ ...withPublicIds(room), pacer: room.pacer }, seasonStart);
+    const body = contestsBody({ ...withPublicIds(room), pacer: room.pacer ?? pacerInput(room.settings) }, seasonStart, room.settings ?? {});
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -96,7 +99,7 @@ export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(code, room, SEASON_START));
+    send(res, 200, compute(code, room, seasonOf(room).start));
     return true;
   };
 }

@@ -14,6 +14,7 @@ import { equipNewsInputs } from '../collect/equipment.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { accountKey } from '../collect/weekly.ts';
+import { seasonOf, settingsKey } from '../room-settings.ts';
 
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */
 export const DEMO_SEASON_START = '2026-10-19';
@@ -25,7 +26,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
 
   function compute(id: string, room: Room, opts: BundleOptions): unknown {
     // 장비 소식은 성장 기록과 따로 쌓여서 캐시 키에 소식 수를 더함
-    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members);
+    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members) + settingsKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
@@ -57,7 +58,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     // 장비 소식의 멤버 id 도 묶음과 같은 공개 id (저장 id 는 ocid 앞자리라 이름표와 안 맞아 소식이 전부 빠졌음)
-    send(res, 200, compute(code, room, { equip: equipNewsInputs(withPublicIds(room).members) }));
+    send(res, 200, compute(code, room, { seasonStart: seasonOf(room).start, seasonEnd: seasonOf(room).end, equip: equipNewsInputs(withPublicIds(room).members) }));
     return true;
   };
 }

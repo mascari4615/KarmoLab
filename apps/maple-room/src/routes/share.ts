@@ -13,7 +13,8 @@
 import type { ServerResponse } from 'node:http';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { SECURITY_HEADERS, send, type Route } from '../http.ts';
-import { bundleKey, jsonSafe, SEASON_START, seasonRace } from '../derive/bundle.ts';
+import { bundleKey, jsonSafe, seasonRace } from '../derive/bundle.ts';
+import { seasonOf, settingsKey } from '../room-settings.ts';
 import { relay, todayLine } from '../derive/room.ts';
 import { seasonClubs } from '../derive/clubs.ts';
 import { demoSource } from './demo.ts';
@@ -46,7 +47,7 @@ const oneLine = (s: string, max: number): string => {
   return t.length > max ? t.slice(0, max - 1).join('') + '…' : t.join('');
 };
 
-type Loaded = { id: string; room: Pick<Room, 'name' | 'members'> & Partial<Room>; seasonStart: string };
+type Loaded = { id: string; room: Pick<Room, 'name' | 'members'> & Partial<Room>; seasonStart: string; seasonEnd?: string | null };
 
 /** 미리보기 문구. 방 이름, 오늘의 한 줄 (닉네임 포함, 사용자 결정 추천안), 이어달리기 */
 export function shareMeta(room: Pick<Room, 'name' | 'members'>, seasonStart: string): { title: string; description: string } {
@@ -81,9 +82,10 @@ export function sharePage(code: string, room: Pick<Room, 'name' | 'members'>, se
 }
 
 /** 미리보기 그림 막대: 보이는 멤버의 시즌 증가 (방 최고 대비), 긴 순 */
-export function ogBars(room: Pick<Room, 'name' | 'members'>, seasonStart: string) {
+export function ogBars(room: Pick<Room, 'name' | 'members'>, seasonStart: string, seasonEnd: string | null = null) {
   const droom = derivedRoomOf(room, seasonStart);
-  const race = seasonRace(droom, seasonStart);
+  // 시즌 끝날이 지났으면 그날에서 멈춘 레이스 (/derived 와 같은 값)
+  const race = seasonRace(droom, seasonStart, seasonEnd && seasonEnd < droom.today ? seasonEnd : droom.today);
   const vals = race.lines.map((l, i) => ({ color: COLORS[i % COLORS.length], v: [...l.values].reverse().find((x) => x != null) ?? 0 }));
   const max = Math.max(0, ...vals.map((x) => x.v));
   return vals.map((x) => ({ color: x.color, value: max > 0 ? x.v / max : 0 })).sort((a, b) => b.value - a.value);
@@ -113,7 +115,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       return { id: 'demo' + src.variant, room: src.room, seasonStart: src.seasonStart };
     }
     const room = isValidRoomCode(code) ? store.getRoom(code) : null;
-    return room ? { id: code, room, seasonStart: SEASON_START } : null;
+    return room ? { id: code, room, seasonStart: seasonOf(room).start, seasonEnd: seasonOf(room).end } : null;
   };
 
   return (req, res, url, parts) => {
@@ -140,13 +142,13 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    const key = bundleKey(got.room as Room);
+    const key = bundleKey(got.room as Room) + settingsKey(got.room);
     if (clubs) {
       const hit = clubCache.get(got.id);
       if (hit && hit.key === key) send(res, 200, hit.body);
       else {
         const droom = derivedRoomOf(got.room, got.seasonStart);
-        const body = jsonSafe({ name: droom.name, today: droom.today, ...seasonClubs(droom, got.seasonStart) });
+        const body = jsonSafe({ name: droom.name, today: droom.today, ...seasonClubs(droom, got.seasonStart, got.seasonEnd && got.seasonEnd < droom.today ? got.seasonEnd : droom.today) });
         remember(clubCache, got.id, { key, body });
         send(res, 200, body);
       }
@@ -158,7 +160,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
     }
     let hit = pngCache.get(got.id);
     if (!hit || hit.key !== key) {
-      hit = { key, png: ogImage(ogBars(got.room, got.seasonStart)) };
+      hit = { key, png: ogImage(ogBars(got.room, got.seasonStart, got.seasonEnd ?? null)) };
       remember(pngCache, got.id, hit);
     }
     res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'image/png', 'Content-Length': hit.png.length, 'Cache-Control': 'public, max-age=600', 'Content-Security-Policy': "default-src 'none'; sandbox" });

@@ -4,7 +4,7 @@
  * - BigInt 는 JSON 에 못 실어 10진 문자열로. 화면용 표기는 *Text 필드로 같이
  * - 순수 함수. 시각은 기록의 날짜에서만 (방 기준 오늘 = 기록의 가장 늦은 날)
  */
-import { addDays, formatExp, isDate, shortDate, type MemberInput } from './common.ts';
+import { addDays, dayDiff, formatExp, isDate, shortDate, type MemberInput } from './common.ts';
 import { buildRoom, compareSentence, isSeasonCharacter, lastOnOrBefore, overtakeDays, pace, type DerivedRoom, type Track } from './exp.ts';
 import { hexagon } from './hexagon.ts';
 import { accountNews, type AccountMember } from './account-news.ts';
@@ -31,6 +31,8 @@ export interface BundleInput {
 
 export interface BundleOptions {
   seasonStart?: string;
+  /** 시즌 끝날 (방 설정). 지나면 레이스가 그날에서 멈춤 */
+  seasonEnd?: string | null;
   /** 장비 소식 (WP6 가 채움) */
   equip?: EquipNewsInput[];
 }
@@ -66,6 +68,11 @@ export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string 
   return { start, unit: '억', dates, lines };
 }
 
+/** 방 머리 시즌 배지: 며칠째, 끝날이 있으면 남은 날 (오늘 포함, 끝날이면 1), 지났으면 끝 */
+export function seasonBadge(start: string, end: string | null, today: string) {
+  return { day: Math.max(1, dayDiff(start, today) + 1), left: end && today <= end ? dayDiff(today, end) + 1 : null, over: Boolean(end && today > end) };
+}
+
 /** 두 사람 비교 문장과 추월 예상. 키 = 'idA|idB' (방 순서상 앞 사람이 A) */
 function rivalPairs(room: DerivedRoom) {
   const out: Record<string, { text: string; forecast: string | null; higher: string }> = {};
@@ -84,6 +91,7 @@ function rivalPairs(room: DerivedRoom) {
 
 export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const seasonStart = opts.seasonStart ?? SEASON_START;
+  const seasonEnd = opts.seasonEnd ?? null;
   const members = input.members.filter((m) => !m.hidden).map((m): MemberInput => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   const room = buildRoom({ name: input.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
   const today = room.today;
@@ -123,6 +131,8 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     name: room.name,
     today,
     seasonStart,
+    seasonEnd,
+    season: seasonBadge(seasonStart, seasonEnd, today),
     firstDay,
     members: room.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     exp,
@@ -146,7 +156,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     reachForecast: reachForecast(room, target, today),
     hexagon: hexagon(room, today),
     score: { ...roomScore(room, today), grades: SCORE_GRADES, weights: SCORE_WEIGHTS },
-    race: seasonRace(room, seasonStart, today),
+    race: seasonRace(room, seasonStart, seasonEnd && seasonEnd < today ? seasonEnd : today),
     rivals: rivalPairs(room),
     news: groupByDate(news),
     newsRange: newsRange(room, today),

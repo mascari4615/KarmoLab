@@ -6,7 +6,8 @@
  */
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
-import { jsonSafe, SEASON_START } from '../derive/bundle.ts';
+import { jsonSafe } from '../derive/bundle.ts';
+import { seasonOf } from '../room-settings.ts';
 import { recap, RECAP_KINDS, type RecapKind } from '../derive/recap.ts';
 import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
@@ -31,8 +32,8 @@ export function recapRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    const seasonStart = src ? src.seasonStart : SEASON_START;
-    send(res, 200, jsonSafe({ name: room.name, ...recap(derivedRoomOf(room, seasonStart), kind, seasonStart) }));
+    const season = src ? { start: src.seasonStart, end: null } : seasonOf(room);
+    send(res, 200, jsonSafe({ name: room.name, ...recap(derivedRoomOf(room, season.start), kind, season.start, season.end) }));
     return true;
   };
 }

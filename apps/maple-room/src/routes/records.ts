@@ -7,7 +7,8 @@
  */
 import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
-import { bundleKey, jsonSafe, SEASON_START } from '../derive/bundle.ts';
+import { bundleKey, jsonSafe } from '../derive/bundle.ts';
+import { seasonOf, settingsKey } from '../room-settings.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { ghost, grass, pairStreaks, restStreak, veteran } from '../derive/streaks.ts';
 import { climb, handicapBoards } from '../derive/handicap.ts';
@@ -48,7 +49,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
   const cache = new Map<string, { key: string; body: unknown }>();
 
   function compute(id: string, room: Room, seasonStart: string): unknown {
-    const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0);
+    const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     const body = recordsBody(room, seasonStart);
@@ -77,7 +78,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(code, room, SEASON_START));
+    send(res, 200, compute(code, room, seasonOf(room).start));
     return true;
   };
 }
