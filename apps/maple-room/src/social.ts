@@ -6,14 +6,16 @@
  * - 속도 제한: IP 분당 쓰기, 방 시간당 새 쓰기, IP 마다 방 하루 새 기기 수 (편집 키 쓰기는 방 시간당만). 기록은 메모리 (재시작하면 비워짐)
  *   같은 기기의 예측 고치기는 방 상한 대신 기기 시간당 상한 (한 기기가 고치기를 반복해 방 전체 쓰기를 막지 못하게)
  * - 깨진 파일은 옆에 보존하고 빈 상태로 시작. path 가 없으면 메모리만 (시험)
+ * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스. 운영 2초). 종료 때 flush
+ * - 오래된 응원, 예측, 내기 정리는 모든 쓰기와 하루 정리 주기 (pruneAll)
  * - 돈과 결제는 다루지 않음. 벌칙 문구는 40자, 링크와 숫자 열 금지, 화면은 이스케이프해서 냄
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 import { addDays } from './derive/common.ts';
 import { SOCIAL_RULES, type BetIn, type GoalIn, type RarityEntry } from './derive/social.ts';
 import { VoteStore } from './votes.ts';
+import { JsonFile } from './json-file.ts';
 
 export const SOCIAL_LIMITS = {
   writesPerIpPerMinute: 6,
@@ -25,7 +27,7 @@ export const SOCIAL_LIMITS = {
   newDevicesPerIpPerDay: 3,
   /** 방 하루 응원, 예측 각각 상한 */
   perRoomPerDay: 200,
-  /** 판정 전 내기 수 상한 */
+  /** 판정 전 내기 수 상한. 숨긴 멤버의 내기 (판정 못 함) 도 셈 */
   openBets: 20,
   /** 남겨 두는 일수 (응원, 예측) */
   keepDays: 35,
@@ -81,14 +83,16 @@ export class SocialStore {
   private state: State;
   private readonly filePath: string | null;
   private readonly now: () => number;
+  private readonly file: JsonFile;
   private readonly hits = new Map<string, number[]>();
   /** 'ip|방|날' -> 그날 새 기기 해시들 */
   private readonly devices = new Map<string, Set<string>>();
 
-  constructor(filePath: string | null, now: () => number = () => Date.now()) {
+  constructor(filePath: string | null, now: () => number = () => Date.now(), saveDelayMs = 0) {
     this.filePath = filePath;
     this.now = now;
     this.state = this.load();
+    this.file = new JsonFile(filePath, () => this.state, saveDelayMs);
   }
 
   private load(): State {
@@ -110,11 +114,12 @@ export class SocialStore {
   }
 
   private save(): void {
-    if (!this.filePath) return;
-    const tmp = `${this.filePath}.${process.pid}.tmp`;
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    fs.writeFileSync(tmp, JSON.stringify(this.state));
-    fs.renameSync(tmp, this.filePath);
+    this.file.save();
+  }
+
+  /** 미룬 저장을 지금 (종료 때) */
+  flush(): void {
+    this.file.flush();
   }
 
   private room(code: string): RoomSocial {
@@ -200,15 +205,17 @@ export class SocialStore {
   }
 
   /** 개인 목표 (편집 키 확인은 부르는 쪽). goal null 이면 지움 */
-  setGoal(code: string, memberId: string, goal: GoalIn | null): void {
+  setGoal(code: string, memberId: string, goal: GoalIn | null, day?: string): void {
     const r = this.room(code);
     if (goal) r.goals[memberId] = goal;
     else delete r.goals[memberId];
+    if (day) this.prune(code, day);
     this.save();
   }
 
-  /** 내기 열기. open 은 지금 판정 전인 내기 id 목록 (부르는 쪽이 계산) */
-  addBet(code: string, bet: Omit<BetIn, 'id' | 'at'>, openCount: number): { ok: true; id: string } | { ok: false; error: SocialError } {
+  /** 내기 열기. openCount = 판정이 끝나지 않은 저장 내기 수 (숨긴 멤버 포함, 부르는 쪽이 계산). day = 오늘 (정리 기준) */
+  addBet(code: string, bet: Omit<BetIn, 'id' | 'at'>, openCount: number, day: string): { ok: true; id: string } | { ok: false; error: SocialError } {
+    this.prune(code, day);
     if (openCount >= SOCIAL_LIMITS.openBets) return { ok: false, error: 'full' };
     const r = this.room(code);
     const id = crypto.randomBytes(6).toString('hex');
@@ -217,7 +224,8 @@ export class SocialStore {
     return { ok: true, id };
   }
 
-  removeBet(code: string, id: string): boolean {
+  removeBet(code: string, id: string, day?: string): boolean {
+    if (day) this.prune(code, day);
     const r = this.room(code);
     const before = r.bets.length;
     r.bets = r.bets.filter((b) => b.id !== id);
@@ -253,6 +261,13 @@ export class SocialStore {
     r.preds = r.preds.filter((p) => p.day >= oldest);
     const betOldest = addDays(day, -SOCIAL_LIMITS.keepBetDays);
     r.bets = r.bets.filter((b) => b.week >= betOldest);
+  }
+
+  /** 하루 정리 주기 (server.ts 한 시간마다). 모든 방의 오래된 응원, 예측, 내기 */
+  pruneAll(day: string): void {
+    const before = JSON.stringify(this.state.rooms).length;
+    for (const code of Object.keys(this.state.rooms)) this.prune(code, day);
+    if (JSON.stringify(this.state.rooms).length !== before) this.save();
   }
 
   forget(exists: (code: string) => boolean): void {

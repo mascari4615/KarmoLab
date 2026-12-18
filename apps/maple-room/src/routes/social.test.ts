@@ -208,6 +208,52 @@ describe('편집 링크 전용', () => {
   });
 });
 
+describe('내기 상한과 정리 (보안 리뷰 3 M5)', () => {
+  it('숨긴 멤버의 내기도 열린 수에 셈: 숨김, 복귀로 상한 20 을 넘지 못함', async () => {
+    // 리뷰 재현 R7: A-B 20, A 숨김, B-C 20, B 숨김, A 복귀, A-C 20 -> 열린 내기 60
+    const bet = (a: string, b: string, i: number) => post('bet', { a, b, metric: 'weekGain', penalty: `벌칙 ${i}` }, { key: EDIT, token: null });
+    const hide = (id: string, h: boolean) => {
+      room = { ...room, members: room.members.map((m) => (m.id === id ? { ...m, hidden: h } : m)) };
+    };
+    let added = 0;
+    for (let i = 0; i < 20; i++) if ((await bet('demo00000001', 'demo00000002', i)).status === 200) added += 1;
+    hide('demo00000001', true);
+    for (let i = 0; i < 20; i++) if ((await bet('demo00000002', 'demo00000003', i)).status === 200) added += 1;
+    hide('demo00000002', true);
+    hide('demo00000001', false);
+    for (let i = 0; i < 20; i++) if ((await bet('demo00000001', 'demo00000003', i)).status === 200) added += 1;
+    hide('demo00000002', false);
+    assert.equal(added, SOCIAL_LIMITS.openBets);
+    assert.equal(JSON.parse(fs.readFileSync(socialPath, 'utf8')).rooms[CODE].bets.length, SOCIAL_LIMITS.openBets);
+  });
+
+  it('오래된 내기는 내기 쓰기와 하루 정리 주기 (pruneAll) 에서 지움', async () => {
+    const s = new SocialStore(null, () => clock);
+    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-09-03', penalty: 'x' }, 0, '2026-09-03');
+    assert.equal(s.data(CODE).bets.length, 1);
+    s.pruneAll('2026-12-17');
+    assert.equal(s.data(CODE).bets.length, 0);
+    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-09-03', penalty: 'x' }, 0, '2026-09-03');
+    s.addBet(CODE, { a: 'demo00000001', b: 'demo00000002', metric: 'weekGain', week: '2026-12-17', penalty: 'y' }, 0, '2026-12-17');
+    assert.deepEqual(s.data(CODE).bets.map((b) => b.penalty), ['y']);
+  });
+
+  it('저장은 디바운스: 몰린 쓰기는 한 번만 쓰고, flush 로 바로, 디스크 오류는 요청을 안 깸', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-social-deb-'));
+    const p = path.join(dir, 's.json');
+    const s = new SocialStore(p, () => clock, 2000);
+    for (let i = 0; i < 5; i++) s.setGoal(CODE, `demo0000000${i + 1}`, null);
+    assert.equal(fs.existsSync(p), false, '2초 안에는 아직 안 씀');
+    s.flush();
+    assert.ok(fs.existsSync(p));
+    // 저장 폴더 자리에 파일이 있어 쓰기가 실패해도 던지지 않음
+    const bad = path.join(dir, 'blocked');
+    fs.writeFileSync(bad, 'file');
+    const broken = new SocialStore(path.join(bad, 'x.json'), () => clock);
+    assert.doesNotThrow(() => broken.setGoal(CODE, 'demo00000001', null));
+  });
+});
+
 describe('읽기와 모의 방', () => {
   it('보기 링크로 읽기: 짝, 응원, 예측, 목표, 내기, 희귀도 (표본 모자라면 집계 중)', async () => {
     const v = await view();

@@ -13,7 +13,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NexonMapleClient, DEFAULT_DAILY_CALLS, detailDailyCallsFor } from './collect/nexon.ts';
+import { NexonMapleClient, DEFAULT_DAILY_CALLS, detailDailyCallsFor, kstDate } from './collect/nexon.ts';
 import { MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
 import { SocialStore } from './social.ts';
@@ -43,7 +43,8 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   addDailyCalls: addDailyCallsFor(dailyBudget),
 });
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'));
-const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'));
+// 놀이 저장은 2초 디바운스 (쓰기가 몰려도 파일 전체 저장은 2초에 한 번). 종료 때 flush
+const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'), undefined, 2000);
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
@@ -67,6 +68,7 @@ const sweep = () => {
   store.sweep();
   votes.forget((code) => !!store.getRoom(code));
   social.forget((code) => !!store.getRoom(code));
+  social.pruneAll(kstDate(Date.now()));
 };
 const sweeper = setInterval(sweep, 3600e3);
 sweeper.unref();
@@ -87,6 +89,7 @@ async function stop(signal: string): Promise<void> {
   server.close();
   server.closeIdleConnections();
   await store.shutdown(10_000);
+  social.flush();
   await Promise.race([dailyStopped, new Promise((resolve) => setTimeout(resolve, 1_000))]);
   process.exit(0);
 }

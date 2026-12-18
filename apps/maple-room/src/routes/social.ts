@@ -162,7 +162,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!isVisible(body.member)) return send(res, 400, { error: 'no_member' });
       const member = body.member as string;
       if (body.level === null) {
-        social.setGoal(code, member, null);
+        social.setGoal(code, member, null, clockDay);
         return done();
       }
       const cur = lvOf(member);
@@ -170,14 +170,14 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       const by = body.by;
       if (!cur || !Number.isInteger(level) || (level as number) <= cur.lv || (level as number) > MAX_LEVEL) return send(res, 400, { error: 'bad_level' });
       if (!isDate(by) || by <= clockDay || by > addDays(clockDay, SOCIAL_RULES.goalMaxDays)) return send(res, 400, { error: 'bad_date' });
-      social.setGoal(code, member, { memberId: member, level: level as number, by, set: clockDay, startT: cur.T.toString() });
+      social.setGoal(code, member, { memberId: member, level: level as number, by, set: clockDay, startT: cur.T.toString() }, clockDay);
       return done();
     }
 
     // 내기
     if (body.remove !== undefined) {
       if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return send(res, 400, { error: 'bad_request' });
-      return social.removeBet(code, body.remove) ? done() : send(res, 404, { error: 'no_bet' });
+      return social.removeBet(code, body.remove, clockDay) ? done() : send(res, 404, { error: 'no_bet' });
     }
     const { a, b, metric } = body;
     if (!isVisible(a) || !isVisible(b) || a === b) return send(res, 400, { error: 'no_member' });
@@ -190,11 +190,12 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!Number.isInteger(body.level) || (body.level as number) <= top || (body.level as number) > MAX_LEVEL) return send(res, 400, { error: 'bad_level' });
       level = body.level as number;
     }
+    // 열린 수 = 판정이 끝나지 않은 저장 내기 전부. 숨긴 멤버의 내기 (판정 못 함 = null) 도 셈 (숨김, 복귀로 상한을 넘지 못하게)
     const openCount = social
       .data(code)
       .bets.map((x) => judgeBet(droom, x, clockDay))
-      .filter((x) => x && x.state === 'open').length;
-    const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}), penalty }, openCount);
+      .filter((x) => !x || x.state === 'open').length;
+    const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}), penalty }, openCount, clockDay);
     return r.ok ? done() : fail(r.error);
   }
 
