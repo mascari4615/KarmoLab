@@ -52,7 +52,7 @@ export function pacer(room: DerivedRoom, input: MemberInput | null | undefined, 
   const vs = room.tracks.flatMap((t) => {
     const b = baseOf(t, start);
     const n = lastOnOrBefore(t, today);
-    if (!b || !n || n.d < start || n.d < b.d) return [];
+    if (!b || !n || n.d < start || n.d <= b.d) return [];
     const g = n.T - b.T;
     // 출발일 뒤에 들어온 멤버는 페이서도 같은 날부터 잼
     const pFrom = b.d > start ? lastOnOrBefore(tr, b.d) : pb;

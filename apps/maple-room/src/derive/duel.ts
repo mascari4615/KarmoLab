@@ -7,7 +7,7 @@
  * - 날짜 구멍을 보간으로 메운 날 (filled) 도 점수는 내고 est 로 표시 (몰린 증가를 나눈 값)
  */
 import { addDays, formatExp, weekStart } from './common.ts';
-import { dayOf, lastOnOrBefore, pace, realDays, type DerivedRoom, type Track } from './exp.ts';
+import { dayOf, lastOnOrBefore, realDays, type DerivedRoom, type Track } from './exp.ts';
 
 export const DUEL_RULES = {
   days: 7,
@@ -24,23 +24,35 @@ export interface DuelBase {
   kind: 'pace' | 'fallback';
 }
 
-/** 시작일 기준 본인 평소. 시작 전 점이 하나도 없으면 기간 안 첫 점의 레벨로 대체 기준 */
-export function duelBase(tr: Track, start: string, room: Pick<DerivedRoom, 'table'>): DuelBase | null {
-  const before = addDays(start, -1);
-  const p = pace(tr, before);
-  if (p != null && p > 0n) return { value: p, kind: 'pace' };
-  const ref = lastOnOrBefore(tr, before) ?? tr.days.find((x) => x.d >= start && !x.virtual) ?? null;
-  if (!ref) return null;
-  const need = room.table.need[Math.max(1, Math.min(room.table.maxLevel, ref.lv))] ?? 0n;
-  const value = (need * DUEL_RULES.fallbackPct) / 100n;
-  return value > 0n ? { value, kind: 'fallback' } : null;
-}
-
 /**
  * d 앞에 실제 관측 점이 있는지. 없으면 그날 증가는 시즌 캐릭터 가상 출발점 (Lv1 0%) 에서 온 값이라
  * 하루 성장이 아님 (생성 첫날, 첫 기록 날)
  */
 export const hasRealBefore = (tr: Track, d: string): boolean => tr.days.some((x) => x.d < d && !x.virtual && !x.filled);
+
+/**
+ * asOf 까지 n일 평균 하루 증가. exp.ts pace 와 달리 가상 출발점에서 온 증가 (첫 실제 점까지, 그 사이 보간) 는 뺌.
+ * 평소와 하루 점수가 같은 날들을 기준으로 삼게 (dayScore 도 그 증가는 점수로 안 침)
+ */
+export function usualGain(tr: Track, asOf: string, n = DUEL_RULES.days): bigint | null {
+  const from = addDays(asOf, -(n - 1));
+  const g = tr.days.filter((x) => x.d >= from && x.d <= asOf && x.gain != null && !x.virtual && hasRealBefore(tr, x.d)).map((x) => x.gain as bigint);
+  if (!g.length) return null;
+  return g.reduce((a, b) => a + b, 0n) / BigInt(g.length);
+}
+
+/** 시작일 기준 본인 평소. 평소 기록이 없으면 시작 전 마지막 실제 점 (없으면 기간 안 첫 실제 점) 레벨의 20% */
+export function duelBase(tr: Track, start: string, room: Pick<DerivedRoom, 'table'>): DuelBase | null {
+  const before = addDays(start, -1);
+  const p = usualGain(tr, before);
+  if (p != null && p > 0n) return { value: p, kind: 'pace' };
+  const real = realDays(tr);
+  const ref = [...real].reverse().find((x) => x.d <= before) ?? real.find((x) => x.d >= start) ?? null;
+  if (!ref) return null;
+  const need = room.table.need[Math.max(1, Math.min(room.table.maxLevel, ref.lv))] ?? 0n;
+  const value = (need * DUEL_RULES.fallbackPct) / 100n;
+  return value > 0n ? { value, kind: 'fallback' } : null;
+}
 
 /** 하루 점수. 그날 증가가 없으면 null (기록 없음, 첫 실제 점, 가상 점) */
 export function dayScore(tr: Track, d: string, base: DuelBase | null): number | null {
@@ -84,7 +96,8 @@ export function duelWeek(room: DerivedRoom, start: string, today: string = room.
   const members = room.tracks.map((tr): DuelWeekMember => {
     const base = duelBase(tr, start, room);
     const scores = dates.map((d) => (d > today ? null : dayScore(tr, d, base)));
-    const est = dates.map((d) => Boolean(dayOf(tr, d)?.filled));
+    // 나눠 채운 날 + 기록 구멍 바로 뒤 실제 점 (몰린 증가 중 하루 몫만 가짐)
+    const est = dates.map((d, i) => scores[i] != null && Boolean(dayOf(tr, d)?.filled || dayOf(tr, addDays(d, -1))?.filled));
     return {
       id: tr.id,
       name: tr.name,

@@ -16,9 +16,22 @@ test('리그: 5명이면 아직, 6명이면 3과 3', () => {
   assert.equal(l.weekNo, 1);
   assert.deepEqual(l.upper.map((r) => r.name), ['A', 'B', 'C'], '첫 주는 총 경험치 순');
   assert.deepEqual(l.lower.map((r) => r.name), ['D', 'E', 'F']);
-  // 아직 아무 점수 없어도 승강권 표시. 동점은 총 경험치, 이름 순
-  assert.equal(l.upper[2].mark, 'down');
-  assert.equal(l.lower[0].mark, 'up');
+  // 주 첫날이라 아무도 점수가 없으면 승강권 표지 없음
+  assert.ok([...l.upper, ...l.lower].every((r) => r.mark === null));
+  // 둘째 날 점수가 생기면 표지. 모두 같은 점수면 총 경험치 순
+  const six2 = buildRoom({ members: ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => grow(n, '2026-12-16', 270 - i, 0, [100n * B, 100n * B])) });
+  const m = league(six2, '2026-12-18');
+  if (m.state !== 'live') throw new Error('small');
+  assert.equal(m.upper[2].mark, 'down');
+  assert.equal(m.lower[0].mark, 'up');
+});
+
+test('리그: 시즌 시작 전 주는 편성과 승강에 안 씀', () => {
+  const six = buildRoom({ members: ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => grow(n, '2026-11-20', 270 - i, 0, flat(28))) });
+  const l = league(six, '2026-12-18', { notBefore: '2026-12-17' });
+  if (l.state !== 'live') throw new Error('small');
+  assert.equal(l.weekNo, 1);
+  assert.deepEqual(l.moves, []);
 });
 
 test('리그: 주가 끝나야 승강 (수요일까지는 그대로), 하위조 1등과 상위조 꼴찌 교체', () => {

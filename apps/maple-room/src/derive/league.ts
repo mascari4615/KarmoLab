@@ -55,7 +55,8 @@ function standings(ids: string[], week: DuelWeek, room: DerivedRoom): Array<{ id
     .map(({ id, name, total }) => ({ id, name, total }));
 }
 
-export function league(room: DerivedRoom, today: string = room.today): League {
+/** notBefore = 시즌 시작일. 그 주부터 새로 편성 (거슬러 채운 기록으로 지난 주 승강을 만들지 않게) */
+export function league(room: DerivedRoom, today: string = room.today, opts: { notBefore?: string } = {}): League {
   const present = room.tracks.filter((t) => realDays(t, today).length > 0);
   if (present.length < LEAGUE_MIN_MEMBERS) return { state: 'small', members: present.length, need: LEAGUE_MIN_MEMBERS };
   const thisWeek = weekStart(today);
@@ -63,6 +64,8 @@ export function league(room: DerivedRoom, today: string = room.today): League {
   let start = weekStart(firstReal);
   const earliest = addDays(thisWeek, -7 * (LEAGUE_MAX_WEEKS - 1));
   if (start < earliest) start = earliest;
+  if (opts.notBefore && start < weekStart(opts.notBefore)) start = weekStart(opts.notBefore);
+  if (start > thisWeek) start = thisWeek;
   // 첫 편성
   const endOf = (w: string) => addDays(w, 6);
   const joined = (id: string, w: string) => realDays(room.tracks.find((t) => t.id === id)!, endOf(w)).length > 0;
@@ -102,7 +105,8 @@ export function league(room: DerivedRoom, today: string = room.today): League {
     if (w === thisWeek || week.state !== 'done') {
       const up = standings(upper, week, room);
       const low = standings(lower, week, room);
-      const canMove = up.length > 0 && low.length > 0;
+      // 그 주에 아직 아무도 점수가 없으면 (주 첫날) 승강권 표지를 안 붙임
+      const canMove = up.length > 0 && low.length > 0 && week.members.some((m) => m.played > 0);
       const row = (list: typeof up, mark: (i: number) => LeagueRow['mark']) => list.map((x, i) => ({ ...x, rank: i + 1, mark: canMove ? mark(i) : null }));
       return {
         state: 'live',

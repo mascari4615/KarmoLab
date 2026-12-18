@@ -9,9 +9,9 @@
  *   바뀌면 POTIONS 표를 고침. 하루 안에 레벨이 바뀌면 출발 레벨 기준이라 「약」
  * - 사냥 시간, 몬스터파크 회수는 레벨, 사냥터, 버프마다 크게 달라 확인된 표가 없어 넣지 않음
  */
-import { formatExp, formatPct } from './common.ts';
-import { hasRealBefore } from './duel.ts';
-import { gainPercent, lastOnOrBefore, pace, type DerivedRoom, type ExpTable, type Track } from './exp.ts';
+import { addDays, formatExp, formatPct } from './common.ts';
+import { hasRealBefore, usualGain } from './duel.ts';
+import { gainPercent, lastOnOrBefore, type DerivedRoom, type ExpTable, type Track } from './exp.ts';
 
 export interface Potion {
   key: string;
@@ -94,18 +94,22 @@ export function convertBoard(room: DerivedRoom, today: string = room.today): Con
     // 첫 실제 점의 증가는 가상 출발점이나 그 보간에서 온 값이라 뺌
     if (cur.gain == null || prev.virtual || !hasRealBefore(tr, cur.d)) continue;
     const pct = gainPercent(prev, cur);
-    const p = pace(tr, today);
+    // 앞 점이 보간 점이면 구멍에 몰린 증가를 나눈 몫이라 「약」
+    const est = prev.filled;
+    const p = usualGain(tr, today);
     const ref = lastOnOrBefore(tr, today) ?? cur;
+    // 7일 안에 레벨이 바뀌었으면 지금 레벨 기준 비약 환산은 「약」
+    const weekAgo = lastOnOrBefore(tr, addDays(today, -7));
     out.push({
       memberId: tr.id,
       d: cur.d,
       gainText: formatExp(cur.gain),
       lv: prev.lv,
       levelPct: Math.round(pct * 100) / 100,
-      levelText: `레벨 ${formatPct(Math.max(0, pct), 1)}%`,
-      units: potionUnits(cur.gain, prev.lv, room.table, cur.lv !== prev.lv || prev.filled),
+      levelText: `${est ? '약 ' : ''}레벨 ${formatPct(Math.max(0, pct), 1)}%`,
+      units: potionUnits(cur.gain, prev.lv, room.table, cur.lv !== prev.lv || est),
       paceText: p == null ? null : formatExp(p),
-      paceUnits: p == null ? [] : potionUnits(p, ref.lv, room.table, false),
+      paceUnits: p == null ? [] : potionUnits(p, ref.lv, room.table, !weekAgo || weekAgo.lv !== ref.lv),
     });
   }
   return out;

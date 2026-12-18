@@ -62,3 +62,18 @@ test('결투판: 모의 방은 이번 주 진행, 지난 주 결과, 총 경험�
   assert.equal(b.pairs.length, 3);
   for (const m of b.week.members) for (const s of m.scores) assert.ok(s == null || (s >= 0 && s <= 600));
 });
+
+test('결투 평소: 시즌 캐릭터는 가상 출발점 증가를 평소에 안 넣음', () => {
+  // 12/17 생성, 12/18 부터 매일 레벨 필요 경험치의 일정량. 첫 주 평소 = 첫 실제 점 레벨의 20% (Lv1 기준 아님)
+  const c = grow('신규', '2026-12-17', 200, 0, Array(9).fill(EXP_TABLE.need[200] / 10n), { created: '2026-12-17' });
+  const room = buildRoom({ members: [c] }, { virtualStart: true });
+  const tr = room.tracks[0];
+  const b1 = duelBase(tr, '2026-12-17', room)!;
+  assert.equal(b1.kind, 'fallback');
+  assert.equal(b1.value, (EXP_TABLE.need[200] * 20n) / 100n);
+  assert.ok(dayScore(tr, '2026-12-18', b1)! <= 60, '평소의 절반쯤');
+  // 둘째 주 평소 = 실제 하루 증가 평균 (생성 첫날 Lv1 -> Lv200 증가는 빠짐)
+  const b2 = duelBase(tr, '2026-12-24', room)!;
+  assert.equal(b2.kind, 'pace');
+  assert.ok(b2.value < EXP_TABLE.need[200], String(b2.value));
+});

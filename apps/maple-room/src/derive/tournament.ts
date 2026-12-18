@@ -1,7 +1,8 @@
 /**
  * 월간 토너먼트 (B14). 라운드 하나 = 1주 결투 (duel.ts). 8강, 4강, 결승.
- * - 그 달 = 이번 주 목요일이 속한 달. 라운드 주 = 그 달의 목요일들 중 방 첫 기록 주 이후
- * - 대진 크기 = min(8, 인원을 덮는 2의 거듭제곱, 2^남은 주 수). 남은 주가 모자라면 상위 시드만 (예: 2주 남으면 4강부터)
+ * - 그 달 = 이번 주 목요일이 속한 달. 쓸 수 있는 주 = 그 달 목요일 중 방 첫 기록 주와 시즌 시작 주 이후
+ * - 라운드는 그 달 마지막 목요일들에 거꾸로 맞춤 (결승 = 마지막 목요일). 대진 크기 = min(8, 인원을 덮는 2의 거듭제곱,
+ *   2^쓸 수 있는 주 수). 주가 모자라면 상위 시드만 (예: 2주 남으면 4강부터)
  * - 시드 = 첫 라운드 시작 전 총 경험치 순. 인원이 대진 크기보다 적으면 상위 시드가 부전승
  * - 승자 = 결투 점수 합이 큰 쪽, 같으면 높은 시드
  * - 진행 중 라운드는 잠정 선두, 끝난 라운드만 다음 라운드로 올라감
@@ -72,20 +73,37 @@ export type Tournament =
       champion: string | null;
     };
 
-export function tournament(room: DerivedRoom, today: string = room.today): Tournament {
+export interface TournamentOptions {
+  /** 이 날 전 주는 라운드로 안 씀 (시즌 시작일. 거슬러 채운 기록 때문에 첫 라운드가 지난 주로 잡히지 않게) */
+  notBefore?: string;
+}
+
+const MAX_ROUNDS = Math.log2(TOURNAMENT_MAX);
+
+export function tournament(room: DerivedRoom, today: string = room.today, opts: TournamentOptions = {}): Tournament {
   const month = weekStart(today).slice(0, 7);
   const firstReal = room.tracks.flatMap((t) => realDays(t).map((x) => x.d)).sort()[0];
-  const weeks = firstReal ? monthThursdays(month).filter((d) => d >= weekStart(firstReal)) : [];
-  if (!weeks.length) return { state: 'none', month, reason: 'no_weeks' };
-  const firstEnd = addDays(weeks[0], 6);
-  const seeded = room.tracks
-    .map((tr) => ({ id: tr.id, name: tr.name, v: seedValue(tr, weeks[0], firstEnd) }))
-    .filter((x) => x.v != null)
-    .sort((x, y) => (x.v! === y.v! ? x.name.localeCompare(y.name) : x.v! > y.v! ? -1 : 1));
+  const from = [firstReal ? weekStart(firstReal) : '', opts.notBefore ? weekStart(opts.notBefore) : ''].sort()[1];
+  const avail = firstReal ? monthThursdays(month).filter((d) => d >= from) : [];
+  if (!avail.length) return { state: 'none', month, reason: 'no_weeks' };
+  // 라운드는 달의 마지막 목요일들 (결승 = 마지막 목요일). 라운드 수 = 인원이 필요한 만큼, 남은 주 안에서
+  const seedAt = (first: string) =>
+    room.tracks
+      .map((tr) => ({ id: tr.id, name: tr.name, v: seedValue(tr, first, addDays(first, 6)) }))
+      .filter((x) => x.v != null)
+      .sort((x, y) => (x.v! === y.v! ? x.name.localeCompare(y.name) : x.v! > y.v! ? -1 : 1));
+  let k = Math.min(MAX_ROUNDS, avail.length);
+  let seeded = seedAt(avail[avail.length - k]);
+  for (;;) {
+    const need = seeded.length < 2 ? 0 : Math.ceil(Math.log2(Math.min(TOURNAMENT_MAX, seeded.length)));
+    if (need >= k) break;
+    if (need === 0 && k === 1) return { state: 'none', month, reason: 'few_members' };
+    k = Math.max(1, need === 0 ? k - 1 : need);
+    seeded = seedAt(avail[avail.length - k]);
+  }
   if (seeded.length < 2) return { state: 'none', month, reason: 'few_members' };
-  let size = 2;
-  while (size < seeded.length && size < TOURNAMENT_MAX) size *= 2;
-  while (size > 2 ** weeks.length) size /= 2;
+  const weeks = avail.slice(avail.length - k);
+  const size = 2 ** k;
   const entrants: Entrant[] = seeded.slice(0, size).map((x, i) => ({ id: x.id, name: x.name, seed: i + 1 }));
   const spectators = [...seeded.slice(size).map((x) => x.id), ...room.tracks.filter((t) => !seeded.some((s) => s.id === t.id)).map((t) => t.id)];
   const bySeed = new Map(entrants.map((e) => [e.seed, e]));

@@ -125,10 +125,15 @@ export function judge(f: Fortune, ev: Evidence): Judgement {
 
 export interface FortuneBoard {
   today: string;
+  /** 판정하는 어제 날짜 */
+  yesterdayDate: string;
   /** 오늘 운세 (판정은 내일) */
   todays: Fortune[];
-  /** 어제 운세와 판정. 어제 기록이 없는 멤버는 빠짐 */
-  yesterday: Array<Fortune & { judgement: Judgement }>;
+  /**
+   * 어제 운세와 판정. 어제 기록이 없는 멤버는 빠짐.
+   * pending = 어제 점이 아직 실시간 값 (매일 수집이 어제 확정값과 장비를 받기 전). 판정이 뒤집힐 수 있어 판정 대기로 보임
+   */
+  yesterday: Array<Fortune & { judgement: Judgement; pending: boolean }>;
 }
 
 /** equip = 장비 소식 (d, memberId, kind) */
@@ -142,7 +147,7 @@ export function fortuneBoard(room: DerivedRoom, equip: Array<{ d: string; member
     const f = fortuneOf(tr.id, y);
     const score = dayScore(tr, y, duelBase(tr, y, room));
     const kinds = equip.filter((e) => e.memberId === tr.id && e.d === y).map((e) => e.kind);
-    yesterday.push({ ...f, judgement: judge(f, { score, kinds }) });
+    yesterday.push({ ...f, judgement: judge(f, { score, kinds }), pending: p.live });
   }
-  return { today, todays: room.tracks.map((tr) => fortuneOf(tr.id, today)), yesterday };
+  return { today, yesterdayDate: y, todays: room.tracks.map((tr) => fortuneOf(tr.id, today)), yesterday };
 }

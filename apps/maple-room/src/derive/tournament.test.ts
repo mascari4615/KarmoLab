@@ -17,13 +17,13 @@ test('대진 순서와 라운드 이름', () => {
 });
 
 test('토너먼트: 5명이면 8강 대진에 상위 3시드 부전승, 끝난 라운드만 올라감', () => {
-  // 레벨 순 = 시드 순 (A 가 1시드). 매일 같은 양이라 결투는 평소 대비 같은 100점... 약한 시드가 이기게 E 만 두 배
+  // 레벨 순 = 시드 순 (A 가 1시드). 매일 같은 양이라 모두 평소 대비 100점인데, 12/17 부터 E 만 평소의 두 배
   const days = 40;
-  const mem = (n: string, lv: number, mult: bigint) => grow(n, '2026-11-25', lv, 0, Array(days).fill(0n).map((_, i) => (i >= 8 ? 100n * B * mult : 100n * B)));
+  const mem = (n: string, lv: number, mult: bigint) => grow(n, '2026-11-25', lv, 0, Array(days).fill(0n).map((_, i) => (i >= 21 ? 100n * B * mult : 100n * B)));
   const room = buildRoom({ members: [mem('A', 270, 1n), mem('B', 268, 1n), mem('C', 266, 1n), mem('D', 264, 1n), mem('E', 262, 2n)] });
-  const t = tournament(room, '2026-12-11');
-  assert.ok(t.state !== 'none');
-  if (t.state === 'none') return;
+  // 12월 목요일 다섯 중 마지막 셋 (12/17, 24, 31) 이 8강, 4강, 결승. 12/25 = 4강 진행 중
+  const t = tournament(room, '2026-12-25');
+  if (t.state === 'none') throw new Error('none');
   assert.equal(t.size, 8);
   assert.deepEqual(t.entrants.map((e) => e.name), ['A', 'B', 'C', 'D', 'E']);
   const r1 = t.rounds[0];
@@ -62,4 +62,16 @@ test('토너먼트: 멤버 하나면 없음, 모의 방은 진행 중', () => {
   assert.deepEqual(tournament(one), { state: 'none', month: '2026-12', reason: 'few_members' });
   const t = tournament(demoRoom());
   assert.equal(t.state, 'live');
+});
+
+test('토너먼트: 거슬러 채운 기록이 있어도 시즌 시작 전 주는 안 쓰고, 시즌 캐릭터도 대진에 듦', () => {
+  const old = ['A', 'B'].map((n, i) => grow(n, '2026-11-20', 270 - i, 0, Array(28).fill(100n * B)));
+  const fresh = ['C', 'D'].map((n) => grow(n, '2026-12-17', 100, 0, [10n * B], { created: '2026-12-17' }));
+  const room = buildRoom({ members: [...old, ...fresh] }, { virtualStart: (m) => m.created === '2026-12-17' });
+  const t = tournament(room, '2026-12-18', { notBefore: '2026-12-17' });
+  if (t.state === 'none') throw new Error('none');
+  assert.equal(t.state, 'upcoming');
+  assert.equal(t.size, 4);
+  assert.deepEqual(t.rounds.map((r) => r.start), ['2026-12-24', '2026-12-31']);
+  assert.deepEqual(t.spectators, []);
 });
