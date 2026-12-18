@@ -32,5 +32,5 @@ const byId = (id) => state.room.members.find((m) => m.id === id);
 export const colorById = (id) => { const m = byId(id); return m ? colorOf(m) : '#6f7a86'; };
 /** 사람 칩 (고정) */
 export const personChip = (id, name) => `<span class="chip static"><i style="background:${colorById(id)}"></i>${esc(name)}</span>`;
-export const shortDate = (s) => (s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : '');
-export const num = (n) => (n == null ? '-' : Number(n).toLocaleString('ko-KR'));
+// 날짜와 정수 쉼표. 정본은 format.js
+export { md as shortDate, num } from './format.js';

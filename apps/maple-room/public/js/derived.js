@@ -39,13 +39,5 @@ export const ranked = (d) => d.members.filter((m) => d.exp[m.id]).sort((a, b) =>
 /** 사람 고르기 칩 줄. picked 에 든 사람만 켜짐 */
 export const pickChips = (list, picked) => list.map((m) => `<button type="button" class="chip${picked.includes(m.id) ? '' : ' off'}" data-id="${esc(m.id)}" aria-pressed="${picked.includes(m.id)}"><i style="background:${colorById(m.id)}"></i>${esc(m.name)}</button>`).join('');
 /** SVG 좌표계 폭 = 실제 폭 (chart.js 와 같은 방식) */
-export const svgWidth = (svg, min = 300) => Math.max(min, Math.round(svg.getBoundingClientRect().width) || 600);
-export const shortDate = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-/** 억 단위 수 (race 값) -> 「1.2조」, 「3,098억」, 1억 미만은 「1억 미만」 */
-export const eok = (v) => {
-  if (v == null || !Number.isFinite(v)) return '-';
-  const a = Math.abs(v), s = v < 0 ? '-' : '';
-  if (a >= 10000) return s + (a / 10000).toFixed(a >= 100000 ? 0 : 1) + '조';
-  if (a < 1) return a === 0 ? '0' : '1억 미만';
-  return s + Math.round(a).toLocaleString('ko-KR') + '억';
-};
+export const svgWidth = (svg, min = 300) => Math.max(min, Math.round(svg.getBoundingClientRect().width) || 600);// 날짜 「12/17」, 억 단위 수 「1.77조」, 「3,098억」. 정본은 format.js
+export { md as shortDate, eok } from './format.js';

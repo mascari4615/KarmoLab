@@ -2,6 +2,7 @@
 // 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
 
 import { lastDays, dailyRates } from './dates.js';
+import { big, clock } from './format.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -13,8 +14,8 @@ export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 서버 src/derive/progress.ts progress 와 같은 식
 export const prog = (p) => p.lv + (p.rate || 0) / 100;
-// 음수 (전투력 감소) 도 같은 단위로
-export const fmt = (n) => { if (n == null) return '-'; const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e8 ? s + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? s + (a / 1e4).toFixed(1) + '만' : String(Math.round(n * 100) / 100); };
+// 큰 수 (전투력 등). 정본은 format.js big (음수도 같은 단위)
+export const fmt = big;
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
 // 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-day2, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
 const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '' } : { code: '', key: '', member: '', tab: '' }; };
@@ -86,7 +87,8 @@ export function render() {
 // 마지막 갱신 시각, 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체)
 function refreshSummary(r) {
   const parts = [];
-  if (r.refreshedAt) parts.push('마지막 갱신 ' + new Date(r.refreshedAt).toLocaleString('ko-KR'));
+  // 멤버가 없는 방은 받은 기록이 없어 갱신 시각을 내지 않음. 시각은 KST (format.js clock)
+  if (r.refreshedAt && r.members.length) parts.push(clock(r.refreshedAt) + ' 갱신');
   if (r.lastRun?.failed) parts.push(`넥슨 일시 오류로 못 받은 기록 ${r.lastRun.failed}건 (다음 갱신에 다시 받음)`);
   if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회 몫 이 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');

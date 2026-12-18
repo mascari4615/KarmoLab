@@ -1,6 +1,7 @@
 // SVG 꺾은선 그래프 공용. 데이터 준비는 부르는 구역 몫, 여기는 좌표와 그리기만
 // 범례 대신 선 끝에 이름 (넓으면 마지막 값까지). 겹치는 이름은 위아래로 밀어 냄
 import { esc, fmt } from './core.js';
+import { md } from './format.js';
 import { dayNo } from './dates.js';
 
 // 1, 2, 2.5, 5 x 10^n 단위의 보기 좋은 눈금
@@ -22,7 +23,10 @@ function niceTicks(lo, hi, want) {
  */
 export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote = '' }) {
   // 좌표계 = 실제 폭. 늘이기 없이 그려 좁은 화면에서도 글자와 점이 안 찌그러짐
-  const W = Math.max(300, Math.round(svg.getBoundingClientRect().width) || 900), H = 300;
+  // 숨은 묶음 (폭 0) 에서는 그리지 않음. 탭을 고르면 shell.js 가 바로 다시 그림 (900 폭으로 그려 쪼그라든 채 보이던 문제)
+  const cw = Math.round(svg.getBoundingClientRect().width);
+  if (!cw) { svg.innerHTML = ''; return true; }
+  const W = Math.max(300, cw), H = 300;
   const wide = W >= 640;
   const L = 8, T = 14, B = 26, R = wide ? 150 : 86;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -48,7 +52,7 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
   for (const v of flat ? [] : ticks) {
     const yy = y(v);
     out += `<line x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".14" stroke-dasharray="2 4"/>`;
-    out += `<text x="${L}" y="${yy - 5}" font-size="11" fill="currentColor" opacity=".55" class="num">${esc(tick(v))}</text>`;
+    out += `<text x="${L}" y="${yy - 5}" font-size="12" fill="currentColor" opacity=".6" class="num">${esc(tick(v))}</text>`;
   }
   // 날짜: 폭에 맞춰 3~8개, 끝 날짜는 오른쪽 정렬
   if (dates.length > 1) {
@@ -57,13 +61,13 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
       const last = i === dates.length - 1;
       if (i % step === 0 || last) {
         if (!last && dates.length - 1 - i < Math.max(2, step * 0.8)) return; // 끝 날짜와 겹치는 눈금은 뺌
-        out += `<text x="${x(d)}" y="${H - 6}" text-anchor="${last ? 'end' : i === 0 ? 'start' : 'middle'}" font-size="11" fill="currentColor" opacity=".55">${esc(d.slice(5).replace('-', '/'))}</text>`;
+        out += `<text x="${x(d)}" y="${H - 6}" text-anchor="${last ? 'end' : i === 0 ? 'start' : 'middle'}" font-size="12" fill="currentColor" opacity=".6">${esc(md(d))}</text>`;
       }
     });
   } else {
     // 하루뿐: 출발선
     out += `<line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".5" stroke-width="2"/>`;
-    out += `<text x="${L}" y="${H - 6}" font-size="11" fill="currentColor" opacity=".6">${esc(dates[0].slice(5).replace('-', '/'))} 출발</text>`;
+    out += `<text x="${L}" y="${H - 6}" font-size="12" fill="currentColor" opacity=".6">${esc(md(dates[0]))} 출발</text>`;
     if (startNote) out += `<text x="${L + pw / 2}" y="${(H - B + T) / 2}" text-anchor="middle" font-size="13" fill="currentColor" opacity=".6">${esc(startNote)}</text>`;
   }
   const ends = [];

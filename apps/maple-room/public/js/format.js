@@ -1,0 +1,57 @@
+// 화면 숫자와 날짜 형식의 정본. 구역은 여기 것만 씀 (README 디자인 규칙 「숫자」)
+// - 정수는 천 단위 쉼표, 경험치는 조, 억, 만 (유효 숫자 셋), 전투력은 억 (소수 둘) 과 만 (정수)
+// - 레벨은 「Lv.266 79.23%」 한 모양. 날짜는 「12/17」 (0 채움 없음), 시각은 KST 「12/17 21:00」
+// - 서버가 만든 글자 (formatExp, 소식 문장) 는 tidy() 로 쉼표와 화살표만 맞춤
+// DOM 없음 (src/screen-format.test.ts 가 그대로 불러 시험)
+
+const KO = 'ko-KR';
+
+/** 정수 쉼표. 빈 값은 「-」 */
+export const num = (n) => (n == null || n === '' || !Number.isFinite(+n) ? '-' : Math.round(+n).toLocaleString(KO));
+
+/** 부호 붙은 정수 쉼표 (+12, -3, 0) */
+export const signed = (n) => (n == null || !Number.isFinite(+n) ? '-' : (+n > 0 ? '+' : '') + num(n));
+
+// 유효 숫자 셋: 123 -> 「123」, 12.3, 1.23 (끝 0 지움)
+const sig3 = (x) => (x >= 100 ? Math.round(x).toLocaleString(KO) : x.toFixed(x >= 10 ? 1 : 2).replace(/\.?0+$/, ''));
+
+/** 억 단위 수 (race, 기록 값) -> 「1.23조」, 「3,098억」, 「5,000만」, 0 은 「0」 */
+export function eok(v) {
+  if (v == null || !Number.isFinite(+v)) return '-';
+  const a = Math.abs(+v), s = +v < 0 ? '-' : '';
+  if (a === 0) return '0';
+  if (a >= 10000) return s + sig3(a / 10000) + '조';
+  if (a >= 1) return s + Math.round(a).toLocaleString(KO) + '억';
+  return s + Math.max(1, Math.round(a * 10000)).toLocaleString(KO) + '만';
+}
+
+/** 전투력과 큰 수 -> 「1.02억」, 「4,505만」, 「8,228」. 음수 (감소) 도 같은 단위 */
+export function big(n) {
+  if (n == null || !Number.isFinite(+n)) return '-';
+  const a = Math.abs(+n), s = +n < 0 ? '-' : '';
+  if (a >= 1e8) return s + (a / 1e8).toFixed(2).replace(/\.?0+$/, '') + '억';
+  if (a >= 1e4) return s + Math.round(a / 1e4).toLocaleString(KO) + '만';
+  return s + (Number.isInteger(a) ? a.toLocaleString(KO) : (Math.round(a * 100) / 100).toLocaleString(KO));
+}
+
+/** 경험치 % (레벨 안 진행) -> 「79.23%」 */
+export const pct = (rate, digits = 2) => (rate == null || !Number.isFinite(+rate) ? '' : (+rate).toFixed(digits) + '%');
+
+/** 레벨 한 모양: 「Lv.266 79.23%」, rate 없으면 「Lv.266」 */
+export const lv = (level, rate, digits = 2) => `Lv.${level}${rate == null ? '' : ' ' + pct(rate, digits)}`;
+
+/** 'YYYY-MM-DD' -> 「12/17」. 해가 다르면 앞에 해 (「2027/1/3」) 는 year 를 줄 때만 */
+export const md = (d, year) => (d ? `${year && d.slice(0, 4) !== String(year) ? d.slice(0, 4) + '/' : ''}${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '');
+
+/** 시각 (ms 또는 ISO) -> KST 「12/17 21:00」 */
+export function clock(t) {
+  const x = new Date(t);
+  if (Number.isNaN(x.getTime())) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(x).map((q) => [q.type, q.value]));
+  return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
+}
+
+/** 서버 글자 다듬기: 네 자리 넘는 맨 정수에 쉼표 (날짜와 소수는 그대로), 「->」 는 「→」 */
+export const tidy = (s) => String(s ?? '')
+  .replace(/\s*->\s*/g, ' → ')
+  .replace(/(^|[^\d.,\-/:])(\d{4,})(?![\d.,\-/:])/g, (_, p, n) => p + Number(n).toLocaleString(KO));

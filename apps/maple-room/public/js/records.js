@@ -31,7 +31,8 @@ export function waitHtml(d) {
 const byId = (id) => state.room.members.find((m) => m.id === id);
 export const colorById = (id) => { const m = byId(id); return m ? colorOf(m) : '#6f7a86'; };
 export const nameOf = (d, id) => d.members.find((m) => m.id === id)?.name ?? '';
-export const shortDate = (s) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
+// 날짜 「12/17」. 정본은 format.js
+export { md as shortDate } from './format.js';
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 export const dow = (s) => DOW[new Date(s + 'T00:00:00Z').getUTCDay()];
 /** 사람 칩 (고정) */

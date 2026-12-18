@@ -46,5 +46,5 @@ export const SOCIAL_ERR = {
 };
 export const errText = (e, fallback) => SOCIAL_ERR[e.message] || fallback;
 
-/** YYYY-MM-DD -> M/D */
-export const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+/** YYYY-MM-DD -> M/D. 정본은 format.js */
+export { md } from './format.js';
