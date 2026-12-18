@@ -102,9 +102,9 @@ export function checkSeasonEnd(start: string, end: string, lastDay: string): End
   return null;
 }
 
-/** spectators = 얼리는 때 「구경만」 멤버 (순위 번호 없이 맨 뒤) */
+/** spectators = 얼리는 때 「구경만」 멤버 (순위 번호 없이 맨 뒤, 메달과 1등, 놀림 칭호도 결산과 같이 뺌) */
 export function freezeSeason(room: DerivedRoom, start: string, end: string, no: number, frozenAt: number, spectators: Set<string> = new Set()): FrozenSeason {
-  const r = recap(room, 'season', start, end);
+  const r = recap(room, 'season', start, end, spectators);
   const standing = room.tracks
     .map((t) => ({ t, p: lastOnOrBefore(t, end) }))
     .filter((x) => x.p && !x.p.virtual && x.p.d >= start)

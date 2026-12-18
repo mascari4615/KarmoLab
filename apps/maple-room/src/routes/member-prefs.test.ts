@@ -158,6 +158,68 @@ describe('구경만 B15 은 경쟁 판에서 빠짐', () => {
   });
 });
 
+describe('구경만 B15: 결산, 시즌 보관함, MVP 맞히기도 메달판과 같은 판 (7차 점검 상1)', () => {
+  const medalsOf = (rows: any[]) => Object.fromEntries(rows.map((m) => [m.memberId, [m.gold ?? m.medals.gold, m.silver ?? m.medals.silver, m.bronze ?? m.medals.bronze]]));
+
+  it('실제 방: 가장 많이 오르는 멤버를 구경만으로 두면 결산 메달 = 메달판, MVP, 투표 1등, 보관 메달에 없음', async () => {
+    const r = await room();
+    const star = r.ids[3]; // 12-10 주부터 4배
+    assert.equal((await post(`/api/rooms/${r.code}/prefs/member`, { member: star, spectator: true }, r.key)).status, 200);
+    const d = await getJson(`/api/rooms/${r.code}/derived`);
+    const board = medalsOf(d.medals.counts);
+    assert.equal(board[star], undefined, '메달판에 없음');
+    const season = await getJson(`/api/rooms/${r.code}/recap?kind=season`);
+    const recapMedals = medalsOf(season.members);
+    for (const id of r.ids.filter((x) => x !== star)) assert.deepEqual(recapMedals[id], board[id], id);
+    assert.deepEqual(recapMedals[star], [0, 0, 0]);
+    for (const kind of ['season', 'week', 'lastWeek']) {
+      const rc = await getJson(`/api/rooms/${r.code}/recap?kind=${kind}`);
+      const sm = rc.members.find((m: any) => m.memberId === star);
+      assert.ok(sm, `${kind}: 구경만도 결산 줄은 남음`);
+      for (const t of ['MVP', '메달 수집가', '잠수왕']) assert.ok(!sm.titles.includes(t), `${kind} ${t}`);
+      assert.ok(rc.members.some((m: any) => m.titles.includes('MVP')), `${kind}: MVP 는 다음 멤버에게`);
+    }
+    const v = await getJson(`/api/rooms/${r.code}/votes`);
+    assert.ok(!v.members.some((m: any) => m.id === star), '투표 후보에 없음');
+    assert.ok(v.current.leader.length && v.current.leader.every((m: any) => m.memberId !== star), '지금까지 1등도 다음 멤버');
+    const token = 'a'.repeat(32);
+    const vote = (pick: string) => fetch(base + `/api/rooms/${r.code}/votes`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Voter-Token': token, 'CF-Connecting-IP': `10.3.0.${++ip}` }, body: JSON.stringify({ name: '투표자', pick }) });
+    assert.equal((await vote(star)).status, 409, '구경만은 고를 수 없음');
+    assert.equal((await vote(r.ids[0])).status, 200);
+    const end = (await (await post(`/api/rooms/${r.code}/seasons/end`, { end: '2026-12-16' }, r.key)).json()) as any;
+    const frozen = end.seasons.at(-1).rows;
+    const fs0 = frozen.find((x: any) => x.memberId === star);
+    assert.equal(fs0.rank, null);
+    assert.deepEqual(fs0.medals, { gold: 0, silver: 0, bronze: 0 });
+    assert.ok(!fs0.titles.some((t: string) => ['MVP', '메달 수집가', '잠수왕'].includes(t)));
+  });
+
+  it('모의 방 (#demo): 메달판과 시즌 결산 메달이 모든 멤버에서 같고, 구경꾼은 MVP 맞히기 1등이 아님', async () => {
+    const d = await getJson('/api/demo/derived');
+    const board = medalsOf(d.medals.counts);
+    const season = await getJson('/api/demo/recap?kind=season');
+    const recapMedals = medalsOf(season.members);
+    assert.ok(season.members.length >= 7);
+    for (const m of season.members) assert.deepEqual(recapMedals[m.memberId], board[m.memberId] ?? [0, 0, 0], m.name);
+    const watcher = 'demo00000007';
+    assert.equal(board[watcher], undefined);
+    for (const kind of ['season', 'week', 'lastWeek']) {
+      const rc = await getJson(`/api/demo/recap?kind=${kind}`);
+      assert.ok(!rc.members.find((m: any) => m.memberId === watcher).titles.includes('MVP'), kind);
+    }
+    const v = await getJson('/api/demo/votes');
+    assert.ok(!v.members.some((m: any) => m.id === watcher));
+    assert.ok(!v.current.leader.some((m: any) => m.memberId === watcher));
+    assert.ok(!v.current.text.includes('구경꾼'));
+    const s = await getJson('/api/demo/seasons');
+    const w = s.seasons[0].rows.find((x: any) => x.name === '구경꾼');
+    assert.ok(w, '모의 지난 시즌에 구경꾼 줄');
+    assert.equal(w.rank, null);
+    assert.deepEqual(w.medals, { gold: 0, silver: 0, bronze: 0 });
+    assert.ok(!w.titles.includes('잠수왕') && !w.titles.includes('MVP'));
+  });
+});
+
 describe('두 배 도전 B26', () => {
   it('목, 금만 선언과 취소. 토요일은 409. 같은 선언은 changed false', async () => {
     const r = await room();

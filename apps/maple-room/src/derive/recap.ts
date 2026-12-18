@@ -2,6 +2,8 @@
  * 결산 카드: 한 기간 (이번 주, 지난 주, 시즌) 을 멤버별 한 줄로.
  * - 멤버마다 칭호 (기간 칭호, 여럿이면 첫 것이 대표), 메달 (그 기간 날마다 1~3등), 점수 등급 (기간 끝날 기준), 최고의 하루
  * - 방 줄: 기간 증가 합, 레벨업 합, 주간이면 보스 결과
+ * - 구경만 멤버 (2차 B15, spectators) 는 줄은 남고 메달 (titles.ts medalBoard 와 같은 판), MVP, 메달 수집가, 잠수왕에서 빠짐 (1등은 다음 멤버에게).
+ *   /derived 의 메달판, 오늘 칭호 (titles.ts SPECTATOR_SKIP_TITLES) 와 같은 규칙
  * - 순수 함수. 기간은 방의 오늘 (기록의 가장 늦은 날) 기준
  */
 import { addDays, dayDiff, formatExp, shortDate, weekStart } from './common.ts';
@@ -25,6 +27,9 @@ export const RECAP_TITLES = {
   idle: '잠수왕',
 } as const;
 export type RecapTitleKey = keyof typeof RECAP_TITLES;
+
+/** 구경만 멤버가 못 받는 기간 칭호 (1등과 놀림). 나머지는 그대로 */
+export const RECAP_SPECTATOR_SKIP: ReadonlySet<RecapTitleKey> = new Set<RecapTitleKey>(['mvp', 'medals', 'idle']);
 
 /** 꾸준왕: 기간의 이 비율 이상 성장한 날이 있어야 */
 const STEADY_MIN_RATIO = 0.7;
@@ -103,11 +108,12 @@ function memberRow(t: Track, from: string, to: string) {
   return { gain, best, growthDays, idleDays, lvFrom: start && end ? start.lv : null, lvTo: end && !end.virtual ? end.lv : null };
 }
 
-export function recap(room: DerivedRoom, kind: RecapKind, seasonStart: string, seasonEnd: string | null = null): Recap {
+/** spectators = 구경만 멤버 id (2차 B15, member-prefs.ts spectatorIds) */
+export function recap(room: DerivedRoom, kind: RecapKind, seasonStart: string, seasonEnd: string | null = null, spectators: ReadonlySet<string> = new Set()): Recap {
   const { from, to } = recapRange(room, kind, seasonStart, seasonEnd);
   const days = Math.max(0, dayDiff(from, to) + 1);
   const rows = room.tracks.map((t) => ({ t, ...memberRow(t, from, to) }));
-  const medalDays = medalBoard(room, to).days.filter((x) => x.d >= from);
+  const medalDays = medalBoard(room, to, spectators).days.filter((x) => x.d >= from);
   const medals = new Map(room.tracks.map((t) => [t.id, { gold: 0, silver: 0, bronze: 0 }]));
   for (const md of medalDays)
     md.podium.forEach((r, i) => {
@@ -122,10 +128,11 @@ export function recap(room: DerivedRoom, kind: RecapKind, seasonStart: string, s
   // 칭호: 기준마다 1등 (동점 모두). 값이 0 이면 안 줌
   const titles = new Map<string, string[]>(room.tracks.map((t) => [t.id, []]));
   const award = (key: RecapTitleKey, value: (r: (typeof rows)[number]) => number | bigint, min: number | bigint) => {
-    const vals = rows.map((r) => value(r));
+    const pool = RECAP_SPECTATOR_SKIP.has(key) ? rows.filter((r) => !spectators.has(r.t.id)) : rows;
+    const vals = pool.map((r) => value(r));
     const top = vals.reduce((m, v) => (v > m ? v : m), vals[0] ?? 0);
     if (top == null || top < min || top <= 0) return;
-    rows.forEach((r, i) => vals[i] === top && titles.get(r.t.id)!.push(RECAP_TITLES[key]));
+    pool.forEach((r, i) => vals[i] === top && titles.get(r.t.id)!.push(RECAP_TITLES[key]));
   };
   award('mvp', (r) => r.gain, 1n);
   award('levels', (r) => (r.lvFrom != null && r.lvTo != null ? r.lvTo - r.lvFrom : 0), 1);

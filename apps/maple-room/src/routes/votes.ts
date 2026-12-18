@@ -6,6 +6,8 @@
  * - POST /api/rooms/:code/votes  { name, pick }  -> 투표 (보기 링크 가능, X-Voter-Token 필수, 속도 제한)
  * - POST /api/rooms/:code/goal   { target }      -> 공동 목표 값 (편집 키). null 이면 기본값
  * - GET  /api/demo/votes                         -> 모의 방 (fixtures/demo-votes.json, 시계 = 모의 기록 마지막 날). 쓰기는 403
+ * - 구경만 멤버 (2차 B15) 는 MVP 판정과 고르기 후보에서 빠짐 (member-prefs.ts withoutSpectators, /derived 메달판과 같은 집합).
+ *   이미 확정 기록된 주는 저장본 그대로 (소급 변경 없음)
  * - app.ts 목록에서 roomsRoute 보다 앞 (roomsRoute 가 /api/rooms/* 전체를 맡아서)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -18,7 +20,9 @@ import { clipRoom, periodJson, periodOf, type Period } from '../period.ts';
 import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
 import { formatExp } from '../derive/common.ts';
 import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
+import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
 import { demoSource } from './demo.ts';
+import { demoPrefs } from './member-prefs.ts';
 
 /** 지난 주 판정을 몇 주까지 보여 줄지 */
 const RESULT_WEEKS = 6;
@@ -94,7 +98,7 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     // 방, 투표 모두 같은 날짜 창 (변형이면 창 밖 지난 주 투표는 없음)
     const src = demoSource(demoPath, new URL(req.url ?? '/', 'http://x').searchParams.get('v'));
     const dv: DemoVotes = src.votes;
-    const droom = derivedRoomOf(src.room, src.seasonStart);
+    const droom = withoutSpectators(derivedRoomOf(src.room, src.seasonStart), spectatorIds(demoPrefs(demoPath).prefs));
     const token = req.headers['x-voter-token'];
     // 모의 방 시계 = 기록 마지막 날 정오 (KST). 확정은 저장 없이 메모리에서만
     const memo = new Map<string, FrozenWeek>();
@@ -109,8 +113,10 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const clockDay = kstDate(nowMs);
     const resolveFor = (droom: DerivedRoom) => resolver(droom, nowMs, { frozen: (w) => votes.frozen(code, w), freeze: (w, f) => votes.freeze(code, w, f) });
     const token = req.headers['x-voter-token'];
+    const spectators = spectatorIds(room.settings?.prefs);
+    const contestRoom = () => withoutSpectators(derivedRoomOf(room, seasonOf(room).start), spectators);
     if (what === 'votes' && req.method === 'GET') {
-      const droom = derivedRoomOf(room, seasonOf(room).start);
+      const droom = contestRoom();
       const mineKey = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
       return send(res, 200, { ...view(droom, votes.ballots(code), clockDay, mineKey, votes.goalTarget(code), resolveFor(droom)), period: periodJson(periodOf(room)) });
     }
@@ -132,11 +138,14 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     if (!name || !isValidMemberId(pick)) return send(res, 400, { error: 'bad_request' });
     const visible = room.members.filter((m) => !m.hidden);
     if (!visible.some((m) => publicId(m) === pick)) return send(res, 400, { error: 'no_member' });
-    if (visible.length < 2) return send(res, 409, { error: 'few_members' });
+    if (spectators.has(pick as string)) return send(res, 409, { error: 'spectator' });
+    // 후보 수 (보이는 멤버 중 구경만 아님). 화면 cap 과 같은 수
+    const players = visible.filter((m) => !spectators.has(publicId(m)));
+    if (players.length < 2) return send(res, 409, { error: 'few_members' });
     const win = voteWindow(clockDay);
-    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(visible.length));
+    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(players.length));
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
-    const droom = derivedRoomOf(room, seasonOf(room).start);
+    const droom = contestRoom();
     return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), votes.goalTarget(code), resolveFor(droom)));
   }
 
