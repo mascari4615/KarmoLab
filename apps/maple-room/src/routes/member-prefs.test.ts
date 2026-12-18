@@ -232,5 +232,50 @@ describe('시즌 보관함 B28', () => {
     assert.deepEqual(d.seasons[0].rows.map((x: { rank: number }) => x.rank), [1, 2, 3, 4, 5, null]); // 구경만 멤버 (구경꾼) 는 번호 없이 맨 뒤
     const e = await getJson('/api/demo/seasons?v=day1');
     assert.equal(e.seasons.length, 0);
+    assert.equal(e.ghost, null, '첫날 변형은 지난 시즌이 없어 고스트 없음');
+  });
+
+  it('지난 시즌의 나 (고스트): 얼릴 때 누적선을 같이, 지금 시즌 선은 같은 간격', async () => {
+    const r = await room();
+    await post(`/api/rooms/${r.code}/settings/season`, { start: '2026-11-26', end: null }, r.key);
+    await post(`/api/rooms/${r.code}/seasons/end`, { end: '2026-12-09' }, r.key);
+    const saved = store.getRoom(r.code)!.seasons![0];
+    assert.equal(saved.ghost!.days, 14);
+    assert.equal(saved.ghost!.step, 1);
+    assert.equal(saved.ghost!.lines.length, 4);
+    assert.ok(saved.ghost!.lines.every((l) => l.values.length === 14 && l.values[0] === 0));
+    const d = await getJson(`/api/rooms/${r.code}/seasons`, r.key);
+    assert.equal(d.ghost.no, 1);
+    assert.equal(d.ghost.last.lines.length, 4);
+    assert.equal(d.ghost.now.start, '2026-12-10');
+    assert.ok(d.ghost.now.lines.length > 0);
+    assert.ok(d.ghost.now.lines.every((l: { values: unknown[] }) => l.values.length === d.ghost.now.days));
+    assert.equal(d.seasons[0].ghost, undefined, '목록에는 선을 안 실음');
+  });
+
+  it('고스트: 숨긴 멤버 선은 보기 링크에서 빠지고, 고스트 전에 얼린 보관본은 지금 기록으로 다시 그림', async () => {
+    const r = await room();
+    await post(`/api/rooms/${r.code}/settings/season`, { start: '2026-11-26', end: null }, r.key);
+    await post(`/api/rooms/${r.code}/seasons/end`, { end: '2026-12-09' }, r.key);
+    const stored = store.getRoom(r.code)!;
+    const hiddenId = (await getJson(`/api/rooms/${r.code}/seasons`, r.key)).ghost.last.lines[1].memberId;
+    stored.members[1].hidden = true;
+    const pub = await getJson(`/api/rooms/${r.code}/seasons`);
+    assert.ok(!pub.ghost.last.lines.some((l: { memberId: string }) => l.memberId === hiddenId));
+    assert.ok(!pub.ghost.now.lines.some((l: { memberId: string }) => l.memberId === hiddenId));
+    assert.equal((await getJson(`/api/rooms/${r.code}/seasons`, r.key)).ghost.last.lines.length, 4, '편집 링크는 얼린 선 그대로');
+    delete stored.seasons![0].ghost;
+    const again = await getJson(`/api/rooms/${r.code}/seasons`, r.key);
+    assert.equal(again.ghost.last.days, 14);
+    assert.equal(again.ghost.last.lines.length, 3, '다시 그릴 때는 지금 보이는 멤버만');
+  });
+
+  it('모의 방 고스트: 앞 4주가 지난 시즌, 나머지가 지금 시즌', async () => {
+    const d = await getJson('/api/demo/seasons');
+    assert.equal(d.ghost.last.days, 28);
+    assert.equal(d.ghost.now.start, '2026-11-16');
+    assert.equal(d.ghost.now.days, 32);
+    assert.ok(d.ghost.last.lines.length >= 5);
+    assert.ok(d.ghost.now.lines.some((l: { memberId: string }) => l.memberId === 'demo00000001'));
   });
 });

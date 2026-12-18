@@ -13,7 +13,7 @@ import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../st
 import { isJsonRequest, readJson, send, type Route } from '../http.ts';
 import { addDays, kstDate } from '../derive/common.ts';
 import { isRealDate, seasonOf } from '../room-settings.ts';
-import { checkSeasonEnd, freezeSeason, publicSeasons, pushSeason, SEASON_ARCHIVE_RULES, type FrozenSeason } from '../derive/season-archive.ts';
+import { checkSeasonEnd, fitSeason, freezeSeason, ghostOf, ghostView, publicSeasons, pushSeason, SEASON_ARCHIVE_RULES, type FrozenSeason } from '../derive/season-archive.ts';
 import { demoSource } from './demo.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -46,12 +46,16 @@ export function seasonsRoute(store: MapleRoomStore, demoPath: string, options: {
   function view(room: Room, canEdit: boolean) {
     const ids = canEdit ? null : new Set(room.members.filter((m) => !m.hidden).map(publicId));
     const season = seasonOf(room);
+    const list = room.seasons ?? [];
+    // 「지난 시즌의 나」 (2차 B28): 가장 최근 보관 시즌 선 위에 지금 시즌 선. 고스트 전에 얼린 보관본은 지금 기록으로 다시 그림
+    const ghost = ghostView(list.at(-1), (s) => ghostOf(derivedRoomOf(room, s.start), s.start, s.end), { room: derivedRoomOf(room, season.start), start: season.start, upTo: lastDayOf(room) }, ids);
     return {
       canEdit,
       current: season,
       defaultEnd: defaultEnd(room),
       endLimit: endLimit(room),
-      seasons: publicSeasons(room.seasons ?? [], ids),
+      seasons: publicSeasons(list, ids),
+      ghost,
       rules: SEASON_ARCHIVE_RULES,
     };
   }
@@ -71,9 +75,11 @@ export function seasonsRoute(store: MapleRoomStore, demoPath: string, options: {
     const bad = checkSeasonEnd(season.start, until, limit);
     if (bad) return send(res, bad === 'end_future' ? 409 : 400, { error: bad });
     const list = room.seasons ?? [];
-    const frozen = freezeSeason(derivedRoomOf(room, season.start), season.start, until, (list.at(-1)?.no ?? 0) + 1, now(), spectatorIds(room.settings?.prefs));
-    if (!frozen.rows.length) return send(res, 409, { error: 'empty' });
-    if (Buffer.byteLength(JSON.stringify(frozen), 'utf8') > SEASON_ARCHIVE_RULES.maxBytes) return send(res, 413, { error: 'too_large' });
+    const full = freezeSeason(derivedRoomOf(room, season.start), season.start, until, (list.at(-1)?.no ?? 0) + 1, now(), spectatorIds(room.settings?.prefs));
+    if (!full.rows.length) return send(res, 409, { error: 'empty' });
+    // 크기를 넘으면 고스트 선만 빼고 (다음 시즌 화면이 지금 기록으로 다시 그림), 그래도 넘으면 413
+    const frozen = fitSeason(full);
+    if (!frozen) return send(res, 413, { error: 'too_large' });
     const { list: next, dropped } = pushSeason(list, frozen);
     if (store.endSeason(code, next, addDays(until, 1)) === 'no_room') return send(res, 404, { error: 'no_room' });
     return send(res, 200, { ...view(store.getRoom(code)!, true), changed: true, dropped });
@@ -85,13 +91,14 @@ export function seasonsRoute(store: MapleRoomStore, demoPath: string, options: {
       if (parts.length !== 3 || req.method !== 'GET') return (send(res, 403, { error: 'demo' }), true);
       const src = demoSource(demoPath, url.searchParams.get('v'));
       const seasons: FrozenSeason[] = [];
+      const droom = derivedRoomOf(src.room, src.seasonStart);
       if (!src.variant) {
-        const droom = derivedRoomOf(src.room, src.seasonStart);
         seasons.push(freezeSeason(droom, src.seasonStart, addDays(src.seasonStart, DEMO_SEASON_DAYS - 1), 1, Date.parse(addDays(src.seasonStart, DEMO_SEASON_DAYS) + 'T00:00:00+09:00'), spectatorIds(demoPrefs(demoPath).prefs)));
       }
       const last = lastDayOf(src.room);
       const start = seasons.length ? addDays(seasons[0].end, 1) : src.seasonStart;
-      send(res, 200, { canEdit: false, demo: true, current: { start, end: null }, defaultEnd: last, endLimit: last, seasons: publicSeasons(seasons, null), rules: SEASON_ARCHIVE_RULES });
+      const ghost = ghostView(seasons[0], (s) => ghostOf(droom, s.start, s.end), { room: derivedRoomOf(src.room, start), start, upTo: last }, null);
+      send(res, 200, { canEdit: false, demo: true, current: { start, end: null }, defaultEnd: last, endLimit: last, seasons: publicSeasons(seasons, null), ghost, rules: SEASON_ARCHIVE_RULES });
       return true;
     }
     if (parts[1] !== 'rooms' || parts[3] !== 'seasons' || parts.length > 5) return false;

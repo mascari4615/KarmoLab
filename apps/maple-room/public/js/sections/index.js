@@ -46,6 +46,7 @@ export const SECTIONS = [
   'then-now',
   'climb',
   'seasons',
+  'seasonghost',
   'equipment',
   'hall',
   'recap',
