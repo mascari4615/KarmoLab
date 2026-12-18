@@ -82,7 +82,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     quadrant: quadrant(droom, from, today),
     form: form(droom, from, today),
     style: playStyle(droom, from, today),
-    share: expShare(comp, from, today),
+    share: expShare(droom, from, today, spectatorIds(prefs)),
     gauge: levelGauge(droom, today),
     forecast: forecast(droom, today),
     splits: levelSplits(droom, from, today),

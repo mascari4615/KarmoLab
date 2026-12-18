@@ -45,3 +45,14 @@ test('도넛은 구멍 난 날 증가도 셈 (총 증가왕과 같은 기준)', 
   const s = expShare(buildRoom({ members: [a, b] }), '2026-12-01');
   assert.ok(Math.abs(s.donut[0].pct - s.donut[1].pct) < 1, JSON.stringify(s.donut));
 });
+
+test('구경만 멤버: 도넛 합계에는 회색 조각 (watch) 으로 들어가고 날 막대와 왕관에서는 빠짐 (점검 8차 하3)', () => {
+  const room = buildRoom({ members: [grow('갑', '2026-12-01', 260, 0, [3000n * B, 0n]), grow('을', '2026-12-01', 260, 0, [1000n * B, 1000n * B]), grow('구경', '2026-12-01', 260, 0, [5000n * B, 5000n * B])] });
+  const s = expShare(room, '2026-12-01', room.today, new Set(['id-구경']));
+  const all = expShare(room, '2026-12-01');
+  assert.equal(s.totalText, all.totalText);
+  assert.deepEqual(s.donut.at(-1), { ...all.donut.find((x) => x.id === 'id-구경')!, watch: true });
+  assert.ok(s.days.every((d) => d.parts.every((p) => p.id !== 'id-구경') && d.leader !== 'id-구경'));
+  // 구경만을 빼면 셋째 날 1등은 을 (구경만이 있으면 둘째, 셋째 날 모두 구경)
+  assert.deepEqual(s.crowns, [{ id: 'id-갑', n: 1 }, { id: 'id-을', n: 1 }]);
+});
