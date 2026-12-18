@@ -20,6 +20,7 @@ import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './c
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
 import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } from './room-settings.ts';
+import { WEEKLY_CALLS_PER_MEMBER } from './collect/weekly.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
 export const MAX_ROOMS = 20;
@@ -67,6 +68,8 @@ export const ROOMS_PER_CREATOR = 3;
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
 /** 열람 시각 저장 간격. 열 때마다 전체 파일을 쓰지 않게 */
 const OPENED_SAVE_GAP_MS = 3600e3;
+/** 주간 수집이 남길 몫에 더하는 여유. 멤버 한 묶음 (6회) 이 문턱 확인 뒤 겹친 갱신과 맞물려도 방 몫을 안 넘게 */
+const WEEKLY_MARGIN_CALLS = WEEKLY_CALLS_PER_MEMBER;
 
 export interface Member extends CharacterMeta {
   /** ocid 앞 12자. 서버 안의 중복 판정용 (API 에 안 나감) */
@@ -146,6 +149,8 @@ export interface StoreOptions {
   addDailyCalls?: number;
   createsPerIpPerDay?: number;
   createsPerDay?: number;
+  /** 상세 탭 하루 몫 (collect/detail.ts 와 같은 값). 주간 수집이 남겨 둘 몫 계산에 씀 */
+  detailDailyCalls?: number;
 }
 
 export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy';
@@ -208,6 +213,7 @@ export class MapleRoomStore {
   private readonly addDailyCalls: number;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
+  private readonly detailDailyCalls: number;
   /** 방 생성 IP 가명 (날마다 바뀌는 메모리 열쇠) */
   private readonly ipTags: DailyHmac;
   /** 종료 중. 새 작업 거절 */
@@ -224,6 +230,7 @@ export class MapleRoomStore {
     this.addDailyCalls = options.addDailyCalls ?? addDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
+    this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.ipTags = new DailyHmac(now);
     this.state = this.load();
   }
@@ -932,6 +939,23 @@ export class MapleRoomStore {
     p.series = mergePacerPoint(p.series, point);
     room.settings!.rev = (room.settings!.rev ?? 0) + 1;
     this.save();
+  }
+
+  /**
+   * 주간 계정 수집 (collect/weekly.ts) 이 쓰지 않고 남길 전역 호출 수.
+   * = 오늘 남은 방 몫 합 + 오늘 더 만들 수 있는 방의 몫 + 남은 상세 몫 + 남은 멤버 추가 몫 + 여유 (주간 멤버 한 묶음).
+   * 방 몫과 상세 몫은 예산을 나눈 것이라 주간이 이 아래로 쓰면 낮 갱신이나 상세 탭이 budget 으로 굶음.
+   * 멤버 추가 몫은 방 몫이 0 이어도 통과해 분배 밖에서 전역 예산을 쓸 수 있어 따로 남김 (방 몫 안에서 쓰이면 이중으로 남기는 셈이지만 모자라는 쪽보다 나음)
+   */
+  weeklyReserve(): number {
+    const today = kstDate(this.now());
+    const rooms = Object.values(this.state.rooms);
+    const roomLeft = rooms.reduce((n, room) => n + this.quotaLeft(room.code), 0);
+    const created = this.state.createdToday?.day === today ? this.state.createdToday.count : 0;
+    const newRooms = Math.max(0, Math.min(this.createsPerDay - created, MAX_ROOMS - rooms.length));
+    const detailLeft = Math.max(0, this.detailDailyCalls - this.client.poolUsed('detail', today));
+    const addLeft = Math.max(0, this.addDailyCalls - (this.state.addCallsToday?.day === today ? this.state.addCallsToday.count : 0));
+    return roomLeft + newRooms * this.roomDailyCalls + detailLeft + addLeft + WEEKLY_MARGIN_CALLS;
   }
 
   /** 오늘 넥슨 전체 예산에서 남은 호출 수 */

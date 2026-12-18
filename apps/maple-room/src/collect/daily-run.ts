@@ -131,8 +131,8 @@ export class DailyCollector {
     this.save();
     // 방 코드는 보기 링크 비밀이라 로그에 안 남김
     this.log(`[maple-room] 매일 수집 ${today}: 방 ${rooms}개${resumed ? ` (이어서, 앞서 ${resumed}개)` : ''}, 넥슨 호출 ${Math.max(0, before - this.store.budgetLeft)}회${stopReason ? `, 멈춤 ${stopReason}` : ''}`);
-    // 주간 계정 (WP8c) 은 모든 방을 끝낸 뒤 남은 전역 예산으로만 (우선순위 맨 뒤, collect/weekly.ts)
     if (!stopReason) await runPacerPass(this.store, this.now(), this.log, () => this.stopped); // 페이서 (방 몫, collect/pacer.ts)
+    // 주간 계정 (WP8c) 은 모든 방을 끝낸 뒤, 방 몫과 상세 몫 분배에서 남는 전역 예산으로만 (우선순위 맨 뒤, store.weeklyReserve, collect/weekly.ts)
     if (!stopReason) await runWeeklyPass(this.store, this.now(), this.log, () => this.stopped);
   }
 

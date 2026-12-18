@@ -1,8 +1,9 @@
 /**
  * 주간 계정 수집 (WP8c). 멤버마다 주 1회 서버 순위, 유니온 순위, 업적, 더 시드, 인기도, 어빌리티 (6회 호출).
  * - 우선순위 맨 뒤: 매일 수집 (collect/daily-run.ts) 이 모든 방을 끝낸 뒤 한 번 돎. 키 전체 남은 호출이
- *   WEEKLY_RESERVE_CALLS + 6 아래면 그날은 멈춤 (남은 호출은 낮에 방을 여는 갱신과 상세 탭 몫)
- * - 방 몫 (room.calls) 은 안 씀. 전역 예산만 (오늘 기록 몫을 안 먹게 문턱이 높음)
+ *   남길 몫 + 6 아래면 그날은 멈춤. 남길 몫 = store.weeklyReserve (오늘 남은 방 몫 합 + 오늘 더 생길 방 몫 + 남은 상세 몫 + 여유).
+ *   방 몫과 상세 몫이 예산을 나눈 것이라, 주간은 그 분배에서 남는 호출 (방이 적은 날) 만 씀
+ * - 방 몫 (room.calls) 은 안 씀. 전역 예산만
  * - 주 = 목요일 시작 (메이플 주간 초기화). 멤버마다 주 안의 요일을 id 해시로 고정해 목요일 몰림을 막음.
  *   그 요일이 지났는데 그 주 기록이 없으면 (예산 부족으로 밀림) 다음 날 다시
  * - 같은 주 두 번 안 부름 (fetchedWeek). 순위 응답에 캐릭터가 없으면 null = 순위 밖
@@ -15,7 +16,7 @@ import { CONFIRM_READY_HOUR_KST, kstDate, type NexonMapleClient } from './nexon.
 import { weekStart, dayDiff } from '../derive/common.ts';
 import type { WeeklyEntry, WeeklyLog } from '../derive/ranking.ts';
 
-/** 주간 호출을 멈추는 남은 하루 호출 수. 스냅샷 (250) 보다 높게 = 스냅샷이 먼저 */
+/** 저장소가 남길 몫을 주지 않을 때 (가짜 저장소 시험) 주간 호출을 멈추는 남은 하루 호출 수 */
 export const WEEKLY_RESERVE_CALLS = 350;
 /** 멤버 하나의 주간 호출 수 */
 export const WEEKLY_CALLS_PER_MEMBER = 6;
@@ -91,12 +92,13 @@ export async function collectWeeklyMember(
   worldName: string,
   nowMs: number,
   source: WeeklySource,
+  reserve = WEEKLY_RESERVE_CALLS,
 ): Promise<WeeklyResult> {
   const today = kstDate(nowMs);
   const week = weekStart(today);
   if (member.weekly?.fetchedWeek === week) return 'already';
   if (!weeklyDue(member.weekly, member.id, nowMs)) return 'not_yet';
-  if (source.callsLeft < WEEKLY_RESERVE_CALLS + WEEKLY_CALLS_PER_MEMBER) return 'low_budget';
+  if (source.callsLeft < reserve + WEEKLY_CALLS_PER_MEMBER) return 'low_budget';
   const yesterday = kstDate(nowMs - 86400e3);
   const rankDate = kstDate(nowMs - 2 * 86400e3);
   const overall = worldName ? rankRow(await source.overall(worldName, ocid, rankDate)) : null;
@@ -137,6 +139,8 @@ export interface WeeklyHost {
   getRoom?(code: string): WeeklyRoom | null;
   readonly nexon?: NexonMapleClient;
   persist?(): void;
+  /** 주간이 쓰지 않고 남길 전역 호출 수 (store.weeklyReserve). 없으면 WEEKLY_RESERVE_CALLS */
+  weeklyReserve?(): number;
 }
 
 /**
@@ -148,7 +152,9 @@ export async function runWeeklyPass(host: WeeklyHost, nowMs: number, log: (line:
   // 키 없는 개발 서버는 부르지 않음 (멤버마다 no_key 오류 로그 방지)
   if (!source && !host.nexon?.hasKey) return 0;
   const src = source ?? (host.nexon ? nexonWeeklySource(host.nexon) : null);
-  if (!src || src.callsLeft < WEEKLY_RESERVE_CALLS + WEEKLY_CALLS_PER_MEMBER) return 0;
+  // 남길 몫은 멤버마다 다시 계산 (주간 도중 열린 방 갱신, 상세 탭이 몫을 쓰면 줄어듦)
+  const reserve = () => host.weeklyReserve?.() ?? WEEKLY_RESERVE_CALLS;
+  if (!src || src.callsLeft < reserve() + WEEKLY_CALLS_PER_MEMBER) return 0;
   const before = src.callsLeft;
   let done = 0;
   let stop = '';
@@ -162,7 +168,7 @@ export async function runWeeklyPass(host: WeeklyHost, nowMs: number, log: (line:
       // 월드는 마지막 점 (월드 리프 반영), 없으면 추가 때 받은 값
       const world = [...m.series].reverse().find((p) => p.world)?.world ?? m.world ?? '';
       try {
-        const r = await collectWeeklyMember(m, m.ocid, world, nowMs, src);
+        const r = await collectWeeklyMember(m, m.ocid, world, nowMs, src, reserve());
         if (r === 'saved') {
           done += 1;
           changed = true;

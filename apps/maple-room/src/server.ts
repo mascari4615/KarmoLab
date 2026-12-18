@@ -41,6 +41,8 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   roomDailyCalls: roomDailyCallsFor(dailyBudget),
   // 멤버 추가 전용 몫 (서비스 전체 = 예산의 20%)
   addDailyCalls: addDailyCallsFor(dailyBudget),
+  // 주간 수집이 남길 몫 계산용 (상세 탭 몫과 같은 값)
+  detailDailyCalls: detailDailyCallsFor(dailyBudget),
 });
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'), undefined, 2000);
 // 놀이 저장은 2초 디바운스 (쓰기가 몰려도 파일 전체 저장은 2초에 한 번). 종료 때 flush

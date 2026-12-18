@@ -216,8 +216,9 @@ export class NexonMapleClient {
     };
   }
 
-  /** 하위 몫의 그날 사용 수 (시험, 로그) */
-  poolUsed(name: string): number {
+  /** 하위 몫의 사용 수 (시험, 로그, 주간 수집 문턱). day 를 주면 그날 것만 (날이 바뀌었으면 0) */
+  poolUsed(name: string, day?: string): number {
+    if (day !== undefined && this.poolDay !== day) return 0;
     return this.pools.get(name) ?? 0;
   }
 
