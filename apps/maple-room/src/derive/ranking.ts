@@ -32,6 +32,35 @@ export interface WeeklyEntry {
   popularity: number | null;
   /** 어빌리티 등급 (character/ability ability_grade) */
   ability: string | null;
+  /** 8c 나머지 (derive/weekly-extra.ts). 옛 기록에는 없음 (undefined = 그때 안 받음) */
+  /** 월드 안 직업 순위 (ranking/overall world_name + class + ocid), 부른 class 값 */
+  jobRank?: number | null;
+  jobClass?: string | null;
+  /** 유니온 공격대 블록 (user/union-raider union_block): 수, 레벨 합, 가장 높은 블록, 직업 목록 */
+  raid?: RaidSummary | null;
+  /** 장착 캐시 장비 이름 (character/cashitem-equipment cash_item_equipment_base), 정렬 */
+  cash?: string[] | null;
+  /** 연무장 최신 리플레이 (battle-practice/replay-id, result). id 는 서버 전용 */
+  practice?: PracticeSummary | null;
+}
+
+export interface RaidSummary {
+  n: number;
+  sum: number;
+  top: { cls: string; lv: number } | null;
+  classes: string[];
+}
+
+export interface PracticeSummary {
+  id: string;
+  period: number | null;
+  /** 등록일 YYYY-MM-DD */
+  date: string;
+  dps: number;
+  /** 연무 시간 ms */
+  ms: number;
+  /** 점유율 상위 스킬 셋 */
+  skills: Array<{ name: string; pct: number }>;
 }
 
 export interface WeeklyLog {

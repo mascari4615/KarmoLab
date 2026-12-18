@@ -1,5 +1,6 @@
 /**
- * 주간 계정 수집 (WP8c). 멤버마다 주 1회 서버 순위, 유니온 순위, 업적, 더 시드, 인기도, 어빌리티 (6회 호출).
+ * 주간 계정 수집 (WP8c). 멤버마다 주 1회 서버 순위, 유니온 순위, 업적, 더 시드, 인기도, 어빌리티 (6회 호출)
+ * + 8c 나머지 직업 순위, 유니온 공격대, 캐시 장비, 연무장 리플레이 목록 (4회), 새 리플레이면 결과 1회 (derive/weekly-extra.ts).
  * - 우선순위 맨 뒤: 매일 수집 (collect/daily-run.ts) 이 모든 방을 끝낸 뒤 한 번 돎. 키 전체 남은 호출이
  *   남길 몫 + 6 아래면 그날은 멈춤. 남길 몫 = store.weeklyReserve (오늘 남은 방 몫 합 + 오늘 더 생길 방 몫 + 남은 상세 몫 + 여유).
  *   방 몫과 상세 몫이 예산을 나눈 것이라, 주간은 그 분배에서 남는 호출 (방이 적은 날) 만 씀
@@ -11,15 +12,20 @@
  * - 저장은 member.weekly (derive/ranking.ts WeeklyLog), 최근 WEEKLY_KEEP 주. 방 응답에는 안 실음 (rooms.ts 가 필드를 골라 냄)
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { CONFIRM_READY_HOUR_KST, kstDate, type NexonMapleClient } from './nexon.ts';
 import { weekStart, dayDiff } from '../derive/common.ts';
 import type { WeeklyEntry, WeeklyLog } from '../derive/ranking.ts';
+import { cashNames, latestReplay, practiceSummary, raidSummary, rankingClassOf } from '../derive/weekly-extra.ts';
 
 /** 저장소가 남길 몫을 주지 않을 때 (가짜 저장소 시험) 주간 호출을 멈추는 남은 하루 호출 수 */
 export const WEEKLY_RESERVE_CALLS = 350;
-/** 멤버 하나의 주간 호출 수 */
-export const WEEKLY_CALLS_PER_MEMBER = 6;
+/**
+ * 멤버 하나의 주간 호출 수 (최대). 기본 6 + 8c 나머지 직업 순위 1, 공격대 1, 캐시 장비 1, 연무장 목록 1, 새 리플레이 결과 1.
+ * 문턱 검사는 최대로 봄 (리플레이가 그대로면 실제는 10)
+ */
+export const WEEKLY_CALLS_PER_MEMBER = 11;
 /** 보관 주 수 */
 export const WEEKLY_KEEP = 8;
 
@@ -32,6 +38,12 @@ export interface WeeklySource {
   theseed(ocid: string, date: string): Promise<Json>;
   popularity(ocid: string, date: string): Promise<Json>;
   ability(ocid: string, date: string): Promise<Json>;
+  /** 8c 나머지 (derive/weekly-extra.ts). 없는 가짜 원본 (옛 시험) 은 건너뜀 */
+  jobRank?(worldName: string, cls: string, ocid: string, date: string): Promise<Json>;
+  raider?(ocid: string, date: string): Promise<Json>;
+  cashitem?(ocid: string, date: string): Promise<Json>;
+  replayIds?(ocid: string): Promise<Json>;
+  practiceResult?(replayId: string): Promise<Json>;
   readonly callsLeft: number;
 }
 
@@ -47,6 +59,11 @@ export function nexonWeeklySource(client: NexonMapleClient): WeeklySource {
     theseed: (ocid, date) => client.get('/ranking/theseed', { date, ocid }),
     popularity: (ocid, date) => client.get('/character/popularity', { ocid, date }),
     ability: (ocid, date) => client.get('/character/ability', { ocid, date }),
+    jobRank: (world_name, cls, ocid, date) => client.get('/ranking/overall', { date, world_name, class: cls, ocid }),
+    raider: (ocid, date) => client.get('/user/union-raider', { ocid, date }),
+    cashitem: (ocid, date) => client.get('/character/cashitem-equipment', { ocid, date }),
+    replayIds: (ocid) => client.get('/battle-practice/replay-id', { ocid }),
+    practiceResult: (replay_id) => client.get('/battle-practice/result', { replay_id }),
   };
 }
 
@@ -93,6 +110,8 @@ export async function collectWeeklyMember(
   nowMs: number,
   source: WeeklySource,
   reserve = WEEKLY_RESERVE_CALLS,
+  /** basic 직업 이름 (직업 순위 class 인자 대신 찾기). 순위 줄이 있으면 그 줄을 먼저 */
+  cls?: string,
 ): Promise<WeeklyResult> {
   const today = kstDate(nowMs);
   const week = weekStart(today);
@@ -107,6 +126,22 @@ export async function collectWeeklyMember(
   const seed = rankRow(await source.theseed(ocid, rankDate));
   const pop = await source.popularity(ocid, yesterday);
   const ability = await source.ability(ocid, yesterday);
+  // 8c 나머지 (derive/weekly-extra.ts): 직업 순위 1, 공격대 1, 캐시 장비 1, 연무장 1 (+ 새 리플레이면 결과 1)
+  const extra: Partial<WeeklyEntry> = {};
+  const jobClass = worldName ? rankingClassOf(cls, overall) : null;
+  if (source.jobRank && jobClass) {
+    // 빈 배열 = 순위 밖이거나 그날 집계 전. null 로 두면 화면이 앞의 값을 「지난 기록」 으로 보임
+    extra.jobRank = num(rankRow(await source.jobRank(worldName, jobClass, ocid, rankDate))?.ranking);
+    extra.jobClass = jobClass;
+  }
+  if (source.raider) extra.raid = raidSummary(await source.raider(ocid, yesterday));
+  if (source.cashitem) extra.cash = cashNames(await source.cashitem(ocid, yesterday));
+  if (source.replayIds) {
+    const replay = latestReplay(await source.replayIds(ocid));
+    const known = [...(member.weekly?.list ?? [])].reverse().find((e) => e.practice)?.practice ?? null;
+    // 같은 리플레이면 결과를 다시 안 부름 (주간 호출 4 + 새 리플레이일 때만 1)
+    extra.practice = !replay ? null : known && known.id === replay.id ? known : source.practiceResult ? practiceSummary(replay, await source.practiceResult(replay.id)) : null;
+  }
   const entry: WeeklyEntry = {
     w: week,
     d: yesterday,
@@ -124,6 +159,7 @@ export async function collectWeeklyMember(
     seedTime: num(seed?.theseed_time_record),
     popularity: num(pop?.popularity),
     ability: typeof ability?.ability_grade === 'string' && ability.ability_grade ? ability.ability_grade : null,
+    ...extra,
   };
   const list = [...(member.weekly?.list ?? []).filter((e) => e.w !== week), entry].sort((a, b) => a.w.localeCompare(b.w)).slice(-WEEKLY_KEEP);
   member.weekly = { list, fetchedWeek: week };
@@ -131,7 +167,7 @@ export async function collectWeeklyMember(
 }
 
 interface WeeklyRoom {
-  members: Array<{ id: string; hidden?: boolean; ocid?: string; world?: string; series: Array<{ world?: string }>; weekly?: WeeklyLog }>;
+  members: Array<{ id: string; hidden?: boolean; ocid?: string; world?: string; cls?: string; series: Array<{ world?: string }>; weekly?: WeeklyLog }>;
 }
 
 /** 매일 수집이 넘겨주는 저장소 (store.ts). 시험의 가짜 저장소는 nexon, persist 가 없어 건너뜀 */
@@ -169,7 +205,7 @@ export async function runWeeklyPass(host: WeeklyHost, nowMs: number, log: (line:
       // 월드는 마지막 점 (월드 리프 반영), 없으면 추가 때 받은 값
       const world = [...m.series].reverse().find((p) => p.world)?.world ?? m.world ?? '';
       try {
-        const r = await collectWeeklyMember(m, m.ocid, world, nowMs, src, reserve());
+        const r = await collectWeeklyMember(m, m.ocid, world, nowMs, src, reserve(), m.cls);
         if (r === 'saved') {
           done += 1;
           changed = true;
@@ -236,7 +272,24 @@ export function attachDemoAccount(members: Array<{ id: string; series: Array<{ d
     // 주간 기록은 남은 점 범위 안의 날짜만 (첫날 변형 같은 잘린 방에서 미래 주가 안 보이게)
     const first = m.series[0]?.d;
     const last = m.series.at(-1)?.d;
-    const list = (data.weekly?.[m.id] ?? []).filter((e) => first && last && e.d >= first && e.d <= last);
+    // 8c 나머지 필드는 fixtures/demo-8c.json 의 같은 주 기록에 합침
+    const extra = demoExtra(path.join(path.dirname(filePath), 'demo-8c.json'))?.[m.id] ?? {};
+    const list = (data.weekly?.[m.id] ?? []).filter((e) => first && last && e.d >= first && e.d <= last).map((e) => (extra[e.w] ? { ...e, ...extra[e.w] } : e));
     if (list.length) m.weekly = { list, fetchedWeek: list.at(-1)!.w };
+  }
+}
+
+let extraCache: { path: string; mtimeMs: number; data: Record<string, Record<string, Partial<WeeklyEntry>>> } | null = null;
+
+/** 모의 방 8c 나머지 (직업 순위, 공격대, 캐시 장비, 연무장). 없거나 깨졌으면 null */
+function demoExtra(filePath: string): Record<string, Record<string, Partial<WeeklyEntry>>> | null {
+  try {
+    const mtimeMs = fs.statSync(filePath).mtimeMs;
+    if (extraCache?.path === filePath && extraCache.mtimeMs === mtimeMs) return extraCache.data;
+    const data = (JSON.parse(fs.readFileSync(filePath, 'utf8')) as { weekly?: Record<string, Record<string, Partial<WeeklyEntry>>> }).weekly ?? {};
+    extraCache = { path: filePath, mtimeMs, data };
+    return data;
+  } catch {
+    return null;
   }
 }
