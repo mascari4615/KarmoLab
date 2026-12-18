@@ -57,6 +57,7 @@ import { streakRisk } from '../derive/streak-risk.ts';
 import { pairStreaks } from '../derive/pair-streaks.ts';
 import { weekRace } from '../derive/week-race.ts';
 import { weekBingo } from '../derive/week-bingo.ts';
+import { weekVsLast } from '../derive/week-vs-last.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -110,6 +111,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     pairs: pairStreaks(droom, from, today),
     week: weekRace(comp, from, today),
     bingo: weekBingo(droom, from, today),
+    weekvs: weekVsLast(droom, from, today),
     // 4차 끝
   });
 }

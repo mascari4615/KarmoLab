@@ -96,6 +96,7 @@ export const SECTIONS = [
   'streakrisk',
   'weekrace',
   'bingo',
+  'weekvs',
   'pairstreak',
   'manage',
   'settings',
