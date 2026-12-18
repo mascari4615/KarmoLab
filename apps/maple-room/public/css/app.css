@@ -1,23 +1,29 @@
 /* 공용 스타일. 값은 tokens.css 변수만. 구역 전용 스타일은 css/sections/<구역>.css + index.html link 한 줄
-   새 구역은 <section> + <h2> 만 써도 카드와 섹션 머리를 따라옴 (README 「디자인 규칙」) */
+   새 구역은 <section> + <h2> 만 써도 카드와 섹션 머리를 따라옴 (README 「디자인 규칙」)
+   배치 (2026-12-18 개편 3, 리그 순위표): 방 머리 > 오늘 1등 카드 > 붙는 탭 바 > 순위 (경쟁 탭만 크게) > 묶음 구역 */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 body{margin:0;min-height:100vh;color:var(--fg);font:var(--fs-md)/1.5 var(--font);letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;
   background:radial-gradient(1200px 520px at 85% -120px,var(--bg-glow),transparent 70%),var(--bg) fixed;-webkit-font-smoothing:antialiased}
-main{max-width:var(--max-w);margin:0 auto;padding:var(--sp-4) var(--sp-4) 96px}
+main{max-width:var(--max-w);margin:0 auto;padding:var(--sp-3) var(--sp-4) 96px}
 a{color:var(--sky)}
 .hide{display:none!important}
 /* 고르지 않은 묶음의 구역 (js/shell.js) */
 .g-off{display:none!important}
+/* 접힌 쓰기 놀이 (data-fold="play"). 이번 주 판 목록을 누르면 #room.fold-open */
+#room:not(.fold-open) section[data-fold]{display:none}
 ::selection{background:var(--acc-soft);color:var(--fg)}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--fg-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 간격 도우미 (인라인 style 대신) */
+.mt-2{margin-top:var(--sp-2)}.mt-3{margin-top:var(--sp-3)}.mb-3{margin-bottom:var(--sp-3)}.span-all{grid-column:1 / -1}
 
-/* 브랜드 한 줄 (모든 화면 맨 위, 작게) */
+/* 브랜드 한 줄 (새 방 만들기 화면 맨 위). 방 화면은 제목 옆 표지 (.brand-mark) 로 대신 */
 .brand{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);letter-spacing:.08em;margin-bottom:var(--sp-3)}
-.brand::before{content:"";width:10px;height:10px;border-radius:3px 0 3px 0;background:var(--acc);transform:rotate(-12deg)}
+.brand::before,.brand-mark{content:"";flex:none;width:10px;height:10px;border-radius:3px 0 3px 0;background:var(--acc);transform:rotate(-12deg)}
+main:has(#room:not(.hide)) > .brand{display:none}
 
 /* 카드 = 기본 section. 새 구역은 아무 클래스 없이도 카드 */
 section,.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--sp-4);margin-bottom:var(--sp-4);scroll-margin-top:calc(var(--tabbar-h) + var(--sp-3))}
@@ -29,33 +35,37 @@ h2,.sec-title{font-size:var(--fs-lg);font-weight:800;margin:0 0 var(--sp-3);lett
 .sub{color:var(--fg-3);font-size:var(--fs-sm)}
 .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 
-/* 버튼과 입력. 손가락 기준 높이 */
-button,input{font:inherit;color:var(--fg);border-radius:var(--radius-sm)}
+/* 버튼과 입력. 손가락 기준 높이 (--touch 44px) 를 작은 버튼, 칩, 묶음 버튼까지 지킴 */
+button,input,select{font:inherit;color:var(--fg);border-radius:var(--radius-sm)}
 button{min-height:var(--touch);padding:0 var(--sp-4);border:1px solid var(--line-strong);background:var(--surface-2);font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
 button:hover{border-color:var(--fg-3)}
-button:focus-visible,input:focus-visible,.chip:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 button.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 button:disabled{opacity:.4;cursor:default}
-button.small{min-height:36px;padding:0 var(--sp-3);font-size:var(--fs-sm)}
+button.small{min-height:var(--touch);padding:0 var(--sp-3);font-size:var(--fs-sm)}
+/* 아이콘 버튼 (링크 복사, 공유). 이름은 aria-label 과 title */
+button.icon{width:var(--touch);height:var(--touch);padding:0;display:inline-grid;place-items:center;border-radius:var(--radius)}
+button.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button.icon.acc{color:var(--acc)}
 input{min-width:0;min-height:var(--touch);padding:0 var(--sp-3);border:1px solid var(--line-strong);background:var(--bg)}
 input::placeholder{color:var(--fg-3)}
 
-/* 칩: 사람 (색 점 + 이름), 토글. .off 는 꺼짐 */
-.chip{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:40px;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--pill);padding:0 var(--sp-3);font-size:var(--fs-sm);font-weight:600;white-space:nowrap;cursor:pointer;user-select:none}
+/* 칩: 사람 (색 점 + 이름), 토글. .off 는 꺼짐. 누르는 칩은 44px, 글 속 고정 칩 (.static) 은 낮게 */
+.chip{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:var(--touch);border:1px solid var(--line);background:var(--surface-2);border-radius:var(--pill);padding:0 var(--sp-3);font-size:var(--fs-sm);font-weight:600;white-space:nowrap;cursor:pointer;user-select:none}
 .chip i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
 .chip small{color:var(--fg-3);font-weight:500}
-.chip.off{opacity:.35;background:transparent}
-.chip.static{cursor:default}
+.chip.off{opacity:.45;background:transparent}
+.chip.static{cursor:default;min-height:32px}
 /* 작은 표지 (모의 데이터, 첫날 등) */
-.badge{display:inline-flex;align-items:center;height:22px;padding:0 var(--sp-2);border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:var(--surface-3);color:var(--fg-2);white-space:nowrap}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:var(--surface-3);color:var(--fg-2);white-space:nowrap}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
 .badge.acc{background:var(--acc-soft);color:var(--acc)}
 
 /* 묶음 버튼 (기간, 지표). 가로로 넘치면 옆으로 밂 */
-.seg{display:inline-flex;gap:2px;padding:3px;border-radius:calc(var(--radius-sm) + 3px);background:var(--surface-2);border:1px solid var(--line);overflow-x:auto;scrollbar-width:none;max-width:100%}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:calc(var(--radius-sm) + 2px);background:var(--surface-2);border:1px solid var(--line);overflow-x:auto;scrollbar-width:none;max-width:100%}
 .seg::-webkit-scrollbar{display:none}
-.seg button{min-height:38px;border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-3);white-space:nowrap;flex:none}
+.seg button{min-height:var(--touch);border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-3);white-space:nowrap;flex:none}
 .seg button.on{background:var(--surface-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-strong)}
 
 /* 빈 상태: 이유 한 줄 + 언제 채워지는지 */
@@ -64,37 +74,60 @@ input::placeholder{color:var(--fg-3)}
 .msg.err{color:var(--down)}
 
 /* 새 방 만들기 */
-.hero{padding:var(--sp-6) var(--sp-5);border-color:var(--line-strong);box-shadow:var(--shadow)}
-.hero h1{font-size:var(--fs-2xl);line-height:1.2;margin:0 0 var(--sp-2);letter-spacing:-.03em}
-.hero p{color:var(--fg-2);margin:0 0 var(--sp-5)}
-.hero .row input{flex:1 1 200px}
+#start{padding:var(--sp-6) var(--sp-5);border-color:var(--line-strong);box-shadow:var(--shadow)}
+#start h1{font-size:var(--fs-2xl);line-height:1.2;margin:0 0 var(--sp-2);letter-spacing:-.03em}
+#start p{color:var(--fg-2);margin:0 0 var(--sp-5)}
+#start .row input{flex:1 1 200px}
 
-/* 방 머리: 방 이름, 갱신, 오늘의 한 줄. 카드가 아니라 화면 머리 */
+/* 방 머리: 표지, 방 이름과 갱신 시각 한 덩어리, 모의 표지, 링크 아이콘. 카드가 아니라 화면 머리 */
 .room-head{margin:0 0 var(--sp-3)}
-.title-row{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
-.title-row h1{font-size:var(--fs-xl);line-height:1.2;margin:0;letter-spacing:-.03em;min-width:0;overflow-wrap:anywhere}
-.room-head .msg{margin-top:2px}
-/* 오늘의 한 줄 자리. 문장은 구역 (rank.js 기본, 나중엔 headline 구역) 이 채움 */
-.headline{display:flex;align-items:center;gap:var(--sp-4);margin:var(--sp-3) 0 0;padding:var(--sp-4);border-radius:var(--radius-lg);background:radial-gradient(140% 120% at 0% 0%,color-mix(in srgb,var(--hc,var(--acc)) 30%,var(--surface)) 0%,var(--surface) 70%);border:1px solid color-mix(in srgb,var(--hc,var(--acc)) 30%,var(--line));font-size:var(--fs-lg);font-weight:800;line-height:1.35;letter-spacing:-.02em;text-wrap:balance}
-/* 리그 배지 자리: 시즌 며칠째. 방패 모양 (CSS 만) */
-.hl-badge{flex:none;width:60px;height:68px;display:grid;place-content:center;text-align:center;gap:0;color:var(--acc-ink);background:linear-gradient(170deg,color-mix(in srgb,var(--acc) 82%,#fff),var(--acc));clip-path:polygon(50% 0,100% 14%,100% 66%,50% 100%,0 66%,0 14%);line-height:1.05}
-.hl-badge small{font-size:11px;font-weight:700;opacity:.8}
-.headline .hl-badge b{font-size:var(--fs-md);font-weight:900;letter-spacing:-.03em;color:inherit}
-.headline:empty{display:none}
-.headline b{color:var(--acc)}
-.headline .num{font-weight:800}
-.actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
-.actions input{flex:1 1 160px}
-.linkbox{font-size:var(--fs-sm);color:var(--fg-3);margin-top:var(--sp-2)}
+.title-row{display:flex;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.title-text{min-width:0;flex:1 1 auto}
+.title-row h1{font-size:var(--fs-lg);line-height:1.25;margin:0;letter-spacing:-.03em;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title-row .msg{min-height:0;font-size:var(--fs-xs)}
+.head-act{display:flex;gap:var(--sp-1);flex:none}
+.head-act button{background:transparent;border-color:transparent;color:var(--fg-2)}
+.head-act button:hover{background:var(--surface-2)}
+.edit-row{margin-top:var(--sp-3)}
+.edit-row input{flex:1 1 160px}
+#notice{margin-top:var(--sp-2)}
+.linkbox{font-size:var(--fs-sm);color:var(--fg-3);margin:var(--sp-2) 0 0}
 .demo a{color:inherit}
 
-/* 붙는 탭 바. js/shell.js 가 구역 h2 로 채움 */
-.tabs{position:sticky;top:0;z-index:20;display:flex;gap:var(--sp-1);margin:0 calc(var(--sp-4) * -1) var(--sp-4);padding:var(--sp-1) var(--sp-4);height:var(--tabbar-h);align-items:center;overflow-x:auto;scrollbar-width:none;
-  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+/* 오늘 1등 머리 카드 (#headline, js/sections/headline.js. 묶음 전은 rank.js 기본).
+   실제 캐릭터 그림을 크게, 그 사람 색 (--hc) 의 빛을 깔고 이름, 오늘 증가, 오늘의 한 줄. 오른쪽 위 시즌 날과 공유 */
+.headline{margin:0 0 var(--sp-3)}
+.headline:empty{display:none}
+.hero{position:relative;display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-2);border-radius:var(--radius-lg);overflow:hidden;
+  background:radial-gradient(120% 140% at 0% 50%,color-mix(in srgb,var(--hc,var(--acc)) 34%,var(--surface)) 0%,var(--surface) 62%);border:1px solid color-mix(in srgb,var(--hc,var(--acc)) 38%,var(--line))}
+/* 빛줄기 (1등 날만): 그림 뒤로 그 사람 색 부채꼴 */
+.hero.win::before{content:"";position:absolute;left:-40px;top:50%;width:200px;height:200px;transform:translateY(-50%);background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--hc) 22%,transparent) 0 10deg,transparent 10deg 24deg);border-radius:50%;-webkit-mask-image:radial-gradient(closest-side,#000 35%,transparent);mask-image:radial-gradient(closest-side,#000 35%,transparent);pointer-events:none}
+.hero-fig{position:relative;width:104px;height:104px;padding:0;border:0;background:none;border-radius:50%;display:grid;place-items:center}
+.hero-fig:hover{background:none}
+.av.hero-av{width:96px;height:96px;font-size:40px;box-shadow:inset 0 0 0 3px var(--c),0 6px 18px color-mix(in srgb,var(--c) 35%,transparent)}
+/* 큰 그림은 얼굴만이 아니라 몸까지 (넥슨 그림 300x300 가운데 아래쪽 캐릭터) */
+.av.hero-av img{width:230%;top:44%}
+.hero-crown{position:absolute;right:2px;bottom:4px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-md);font-weight:900;color:#2a1a00;background:var(--gold);box-shadow:0 0 0 3px var(--surface),inset 0 -3px 0 rgba(0,0,0,.18)}
+.hero-text{min-width:0;display:grid;gap:1px}
+.hero-k{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs);font-weight:800;color:var(--hc,var(--acc));letter-spacing:.02em}
+.hero-day{color:var(--fg-3);font-weight:700}
+.hero-name{font-size:var(--fs-xl);font-weight:900;letter-spacing:-.03em;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-v{font-size:var(--fs-lg);font-weight:900;color:var(--up);letter-spacing:-.02em;line-height:1.2}
+.hero:not(.win) .hero-v{color:var(--fg-2)}
+.hero-line{margin:var(--sp-1) 0 0;font-size:var(--fs-sm);font-weight:600;color:var(--fg-2);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hero-news{font-size:var(--fs-xs);font-weight:800;color:var(--fg-3);margin-right:2px}.hero-line small{display:block;font-size:var(--fs-xs);color:var(--fg-3);font-weight:600}
+.hero-side{align-self:stretch;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:var(--sp-2)}
+.hero-season{font-size:var(--fs-xs);font-weight:900;color:var(--acc-ink);background:var(--acc);border-radius:6px;padding:2px var(--sp-2);white-space:nowrap}
+.hero-share{background:color-mix(in srgb,var(--surface) 70%,transparent)}
+
+/* 붙는 탭 바. js/shell.js 가 묶음 이름으로 채움. 탭 하나 44px 이상, 폰 첫 화면 안 (머리 카드 바로 아래) */
+.tabs{position:sticky;top:0;z-index:20;display:flex;gap:2px;margin:0 calc(var(--sp-4) * -1) var(--sp-3);padding:var(--sp-1) var(--sp-3);height:var(--tabbar-h);align-items:center;overflow-x:auto;scrollbar-width:none;
+  background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .tabs::-webkit-scrollbar{display:none}
 .tabs:empty{display:none}
-.tabs button{min-height:40px;border:0;background:transparent;color:var(--fg-3);padding:0 var(--sp-2);border-radius:var(--pill);white-space:nowrap;flex:1 0 auto;font-size:var(--fs-md);font-weight:700}
-.tabs button.on{background:var(--fg);color:var(--bg)}
+.tabs button{min-height:var(--touch);border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-2);border-radius:var(--radius);white-space:nowrap;flex:1 0 auto;font-size:var(--fs-md);font-weight:800;position:relative}
+.tabs button.on{color:var(--fg);background:var(--surface-2)}
+.tabs button.on::after{content:"";position:absolute;left:25%;right:25%;bottom:3px;height:3px;border-radius:2px;background:var(--acc)}
 .tabs button:not(.on):hover{color:var(--fg)}
 
 /* 그래프 위 조작 줄 (기간, 멤버). 카드가 아닌 얇은 줄 */
@@ -103,68 +136,73 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .chips::-webkit-scrollbar{display:none}
 .ctl-label{display:block;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);margin:0 0 var(--sp-2)}
 
-/* 순위 줄 (리그 순위표 모양). 1~3 위 메달, 줄 아래 경험치 % 띠 */
+/* 순위 줄 (리그 순위표). 한 줄 56px: 메달, 얼굴, 이름 + 칭호 칩 하나, 레벨, 오른쪽 총 경험치와 오늘 증가 */
+#rankBox{padding-bottom:var(--sp-2)}
 .rank{list-style:none;margin:0 calc(var(--sp-4) * -1);padding:0}
-.rk{position:relative;display:grid;grid-template-columns:28px 44px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4) calc(var(--sp-3) + 4px);border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
+.rk{position:relative;display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
 .rk:hover{background:var(--surface-2)}
 .rk:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
-.rk:first-child{border-top:0}
-.rk.me{background:var(--sky-soft)}
-.rk:first-child{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 16%,transparent),transparent 75%)}
-.who .nm .badge{height:18px;font-size:11px;vertical-align:2px;margin-left:2px}
+.rk:first-child{border-top:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 16%,transparent),transparent 75%)}
 .rk .no{font-size:var(--fs-md);font-weight:800;text-align:center;color:var(--fg-3)}
 /* 메달: 원 + 아래 리본 꼬리 둘 (CSS 만, 그림 없음) */
-.rk .medal{position:relative;width:28px;height:28px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-sm);font-weight:900;color:#2a1a00;background:var(--m);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 0 0 2px color-mix(in srgb,var(--m) 40%,transparent)}
-.rk .medal::before,.rk .medal::after{content:"";position:absolute;bottom:-7px;width:8px;height:10px;background:color-mix(in srgb,var(--m) 70%,#000);z-index:-1}
-.rk .medal::before{left:5px;transform:skewX(18deg)}.rk .medal::after{right:5px;transform:skewX(-18deg)}
+.medal{position:relative;width:26px;height:26px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-sm);font-weight:900;color:#2a1a00;background:var(--m);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 0 0 2px color-mix(in srgb,var(--m) 40%,transparent)}
+.medal::before,.medal::after{content:"";position:absolute;bottom:-6px;width:7px;height:9px;background:color-mix(in srgb,var(--m) 70%,#000);z-index:-1}
+.medal::before{left:5px;transform:skewX(18deg)}.medal::after{right:5px;transform:skewX(-18deg)}
 .rk:nth-child(1) .medal{--m:var(--gold)}.rk:nth-child(2) .medal{--m:var(--silver)}.rk:nth-child(3) .medal{--m:var(--bronze)}
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:var(--fs-lg);color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--surface));box-shadow:inset 0 0 0 2px var(--c);overflow:hidden;flex:none}
+.av.sm{width:36px;height:36px;font-size:var(--fs-md)}
+.av.xs{width:26px;height:26px;font-size:var(--fs-xs);box-shadow:inset 0 0 0 1.5px var(--c)}
 /* 캐릭터 그림 (넥슨 300x300, 캐릭터가 가운데에 작게) 은 4배로 키워 얼굴 쪽만 보이게 */
 .av:has(img){position:relative}
 .av img{position:absolute;left:50%;top:50%;width:400%;height:auto;aspect-ratio:1;max-width:none;transform:translate(-50%,-50%)}
 .who{min-width:0}
-.who .nm{display:flex;align-items:center;gap:var(--sp-1);min-width:0;font-weight:800;font-size:var(--fs-md);white-space:nowrap;overflow:hidden}
-.who .nm-t{overflow:hidden;text-overflow:ellipsis;min-width:2em;flex:0 1 auto}
-.who .meta{display:flex;gap:var(--sp-2);margin-top:1px;font-size:var(--fs-xs);color:var(--fg-3);white-space:nowrap;overflow:hidden}
-.who .meta{align-items:center;gap:2px var(--sp-1);flex-wrap:wrap;white-space:normal}
-.who .meta .lvt{color:var(--fg-3);margin-left:2px}
-.who .meta .lvt span{color:var(--fg-2)}
-/* 칭호 칩 (순위 줄 이름 옆) */
-.tchip{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:-.02em;background:var(--acc-soft);color:var(--acc)}
-.tchip.more{background:var(--surface-3);color:var(--fg-2)}
-/* 오른쪽: 총 경험치 (리그 XP 자리), 오늘 증가, 점수 등급 */
-.xp{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.15;text-align:right}
-.xp b{font-size:var(--fs-lg);font-weight:900;letter-spacing:-.02em}
+.who .nm{display:flex;align-items:center;gap:var(--sp-2);min-width:0;font-weight:800;font-size:var(--fs-md);white-space:nowrap;overflow:hidden;line-height:1.3}
+.who .nm-t{overflow:hidden;text-overflow:ellipsis;min-width:4.5em;flex:0 1 auto}
+.who .meta{margin-top:1px;font-size:var(--fs-xs);color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 칭호 칩 (순위 줄 이름 옆 하나, 나머지는 +수) */
+.tchip{flex:0 3 auto;min-width:0;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;height:20px;padding:0 6px;border-radius:6px;font-size:var(--fs-xs);font-weight:800;letter-spacing:-.02em;background:var(--acc-soft);color:var(--acc)}
+.tchip i{font-style:normal;color:var(--fg-2);font-weight:700}
+@media (max-width:419px){.tchip i{display:none}}
+/* 오른쪽: 총 경험치 (리그 XP 자리), 오늘 증가 */
+.xp{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.2;text-align:right}
+.xp b{font-size:var(--fs-md);font-weight:900;letter-spacing:-.02em}
 .xp .gain{font-size:var(--fs-xs)}
-.grade{display:inline-flex;align-items:center;height:18px;margin-top:3px;padding:0 6px;border-radius:var(--pill);font-size:11px;font-weight:800;color:var(--gc);background:color-mix(in srgb,var(--gc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gc) 40%,transparent)}
+/* 우리만의 점수 등급 칩 (점수 구역 기준표) */
+.grade{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--pill);font-size:var(--fs-xs);font-weight:800;color:var(--gc);background:color-mix(in srgb,var(--gc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gc) 40%,transparent)}
 .grade.g0{--gc:var(--up)}.grade.g1{--gc:#7ed957}.grade.g2{--gc:var(--acc)}.grade.g3{--gc:var(--gold)}.grade.g4{--gc:var(--sky)}
 .grade.g5{--gc:var(--fg);background:linear-gradient(90deg,rgba(255,107,125,.22),rgba(255,204,77,.22),rgba(78,214,154,.22),rgba(92,184,255,.22),rgba(166,75,209,.22))}
-.rank-note{margin-top:var(--sp-2)}
 .rank-empty{margin:0 var(--sp-4);flex-direction:column;align-items:flex-start}
 .rank-empty .row{margin:0}
 .gain{font-weight:800;color:var(--up)}
+.gain.zero,.gain.wait{color:var(--fg-3);font-weight:600}
 /* 신원 경고 (닉네임 확인 필요 등) */
 .warn-line{font-size:var(--fs-xs);color:var(--down);font-weight:600}
-.gain.zero,.gain.wait{color:var(--fg-3);font-weight:600}
-.rk .bar{position:absolute;left:calc(28px + 44px + var(--sp-4) + var(--sp-3) * 2);right:var(--sp-4);bottom:7px;height:3px;border-radius:2px;background:var(--surface-3)}
-.rk .bar i{display:block;height:100%;background:var(--c);border-radius:2px;opacity:.85}
 
-/* 오늘의 한 줄을 사건 카드로 (rank.js 기본 문장, 사람 하나가 주인공) */
-.headline .av{width:40px;height:40px;font-size:var(--fs-md)}
-.headline .hl-text{min-width:0}
-.headline .hl-text small{display:block;margin-top:2px;font-size:var(--fs-sm);color:var(--fg-2);font-weight:600;letter-spacing:0}
+/* 접힌 순위 띠 (폰, 경쟁 말고 다른 탭). 가로로 밀어 봄 */
+.rank-strip{display:none;gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--sp-3) * -1);padding:0 var(--sp-3);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.rank-strip::-webkit-scrollbar{display:none}
+.rs{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--touch);padding:0 var(--sp-3) 0 var(--sp-2);border-radius:var(--pill);background:var(--surface-2);border-color:var(--line);font-size:var(--fs-sm)}
+.rs-no{font-weight:900;color:var(--fg-3);min-width:1ch;text-align:center}
+.rs-no.m1{color:var(--gold)}.rs-no.m2{color:var(--silver)}.rs-no.m3{color:var(--bronze)}
+.rs-nm{font-weight:800;max-width:6em;overflow:hidden;text-overflow:ellipsis}
+.rs-g{font-size:var(--fs-xs);font-weight:800;color:var(--up)}
+.rs-g.zero{color:var(--fg-3)}
 
 /* 그래프 */
 svg{width:100%;height:300px;display:block;color:var(--fg-2);overflow:visible}
 .chart-wrap{margin:0 calc(var(--sp-2) * -1)}
 
-/* 성장 비교 표 */
-.scroll{overflow-x:auto;margin:0 calc(var(--sp-4) * -1);padding:0 var(--sp-4);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+/* 표 (성장 비교, 상세 히스토리). 첫 칸 (이름) 은 가로로 밀어도 붙어 있음.
+   좁은 화면 (600 아래) 은 넓은 칸 (.w) 을 빼서 잘린 칸이 없게. 성장 비교는 「열 모두」 로 다시 켬 (.cmp-wide) */
+.scroll{overflow-x:auto;margin:0 calc(var(--sp-4) * -1);padding:0 var(--sp-4)}
+.scroll.cmp-wide{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:var(--sp-3) var(--sp-2);border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
 th{color:var(--fg-3);font-weight:600;font-size:var(--fs-xs)}
 td.key{font-weight:800;color:var(--up);position:relative}
+@media (max-width:599px){.scroll:not(.cmp-wide) .w{display:none}}
+@media (min-width:600px){.cmp-more{display:none}}
 /* 기간 경험치 칸 아래 1등 대비 막대 */
 .cmp-bar{position:absolute;left:var(--sp-2);bottom:5px;height:3px;width:calc((100% - var(--sp-4)) * var(--w, 0%) / 100%);max-width:calc(100% - var(--sp-4));border-radius:2px;background:var(--c);opacity:.7}
 tr:last-child td{border-bottom:0}
@@ -185,31 +223,53 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 .manage li{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--touch)}
 .manage li .chip{margin-right:auto}
 
-@media (min-width:760px){
-  main{padding:var(--sp-6) var(--sp-5) 120px}
-  .title-row h1{font-size:var(--fs-2xl)}
-  .tabs{margin:0 0 var(--sp-5);border:1px solid var(--line);border-radius:var(--pill);padding:var(--sp-1)}
-  section,.card{padding:var(--sp-5)}
-  .rank{margin:0 calc(var(--sp-5) * -1);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(var(--rows,3),auto);grid-auto-flow:column;column-gap:1px;background:var(--line)}
-  .rank .rk{background-color:var(--surface)}
-  .rank .rk:nth-child(n){border-top:1px solid var(--line)}
-  .rk{padding:var(--sp-3) var(--sp-5)}
-  .rk .bar{left:calc(28px + 44px + var(--sp-5) + var(--sp-3) * 2);right:var(--sp-5)}
-
-  .scroll{margin:0;padding:0;-webkit-mask-image:none;mask-image:none}
-  .headline{font-size:var(--fs-xl)}
-  .hl-badge{width:68px;height:78px}
+/* 폰과 태블릿 (1080 아래): 두 기둥을 풀어 한 줄로 쌓음. 순서 = 방 머리, 머리 카드, 탭 바, 순위, 구역
+   경쟁 말고 다른 탭이면 순위는 띠 한 줄 (첫 화면을 그 탭 내용에 양보) */
+@media (max-width:1079px){
+  #room:not(.hide){display:flex;flex-direction:column}
+  #room > .room-side,#room > .room-main{display:contents}
+  #room .room-head{order:0}
+  #room .headline{order:1}
+  #room .tabs{order:2}
+  #room .room-side > section{order:3}
+  #room .room-main > section,#room > .dt-sheet{order:4}
+  #room:not([data-tab="경쟁"]) #rankBox{padding:var(--sp-2) var(--sp-3);background:none;border:0;margin-bottom:var(--sp-2)}
+  #room:not([data-tab="경쟁"]) #rankBox > .sec-head,#room:not([data-tab="경쟁"]) #rankBox > .rank{display:none}
+  #room:not([data-tab="경쟁"]) #rankBox > .rank-strip{display:flex}
 }
 
-/* 넓은 화면: 왼쪽 기둥 순위 (붙어 따라옴), 오른쪽 기둥 묶음 탭과 구역 */
+@media (min-width:760px){
+  main{padding:var(--sp-5) var(--sp-5) 120px}
+  .title-row h1{font-size:var(--fs-xl)}
+  section,.card{padding:var(--sp-5)}
+  .tabs{margin:0 0 var(--sp-4);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--sp-1)}
+  .rank{margin:0 calc(var(--sp-5) * -1)}
+  .rk{padding:var(--sp-2) var(--sp-5)}
+  .scroll{margin:0;padding:0}
+  .hero{grid-template-columns:128px minmax(0,1fr) auto;padding:var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-3)}
+  .hero-fig{width:128px;height:128px}
+  .av.hero-av{width:116px;height:116px;font-size:48px}
+  .hero-name{font-size:var(--fs-2xl)}
+  .hero-v{font-size:var(--fs-xl)}
+}
+/* 태블릿 (760~1079): 순위를 두 줄 묶음 (6명이면 3줄) */
+@media (min-width:760px) and (max-width:1079px){
+  #room[data-tab="경쟁"] .rank{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(var(--rows,3),auto);grid-auto-flow:column;column-gap:1px;background:var(--line)}
+  .rank .rk{background-color:var(--surface)}
+  .rank .rk:nth-child(n){border-top:1px solid var(--line)}
+}
+
+/* 넓은 화면: 왼쪽 기둥 (머리 카드 + 순위, 붙어 따라옴), 오른쪽 기둥 (탭 바 + 구역) */
 @media (min-width:1080px){
   :root{--max-w:1240px}
-  #room:not(.hide){display:grid;grid-template-columns:minmax(360px,420px) minmax(0,1fr);column-gap:var(--sp-5);align-items:start}
+  #room:not(.hide){display:grid;grid-template-columns:minmax(360px,400px) minmax(0,1fr);column-gap:var(--sp-5);align-items:start}
   .room-head{grid-column:1 / -1}
   .room-side{position:sticky;top:var(--sp-4);max-height:calc(100vh - var(--sp-6));overflow-y:auto;scrollbar-width:thin}
-  .room-side .rank{display:block;background:none}
-  .room-side .rank .rk{border-top:1px solid var(--line)}
-  .room-side .rank .rk:first-child{border-top:0}
+  .room-side .hero{grid-template-columns:104px minmax(0,1fr) auto}
+  .room-side .hero-fig{width:104px;height:104px}
+  .room-side .av.hero-av{width:96px;height:96px;font-size:40px}
+  .room-side .hero-name{font-size:var(--fs-xl)}
+  .room-side .hero-v{font-size:var(--fs-lg)}
   .room-main{min-width:0}
-  .room-main .tabs{margin-top:0}
+  .room-main .tabs{margin-top:0;top:var(--sp-2)}
 }

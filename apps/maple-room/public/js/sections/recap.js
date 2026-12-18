@@ -104,7 +104,7 @@ function draw(canvas, r) {
 }
 
 export default {
-  html: '<section data-tab="결산"><div class="sec-head"><h2>결산 카드</h2><span class="badge">세로 PNG</span></div><div class="seg" id="recapKind" role="group" aria-label="결산 기간"></div><div id="recap" class="pl-recap"></div></section>',
+  html: '<section id="recapBox" data-group="주간" data-tab="결산"><div class="sec-head"><h2>결산 카드</h2><span class="badge">세로 PNG</span></div><div class="seg" id="recapKind" role="group" aria-label="결산 기간"></div><div id="recap" class="pl-recap"></div></section>',
   render() {
     const el = $('recap');
     if (!kind) kind = 'lastWeek';

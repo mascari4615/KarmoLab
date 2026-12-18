@@ -6,6 +6,7 @@
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
 import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
 import { drawLines } from '../chart.js';
+import { md, lv as lvText, num, clock } from '../format.js';
 
 const TABS = [['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
 const DEFAULT_TAB = 'history';
@@ -97,7 +98,7 @@ function symbolHtml(d) {
 
 function petHtml(d) {
   if (!d.pets.length) return empty('장착한 펫이 없습니다.');
-  return `<ul class="dt-equip dt-pets">${d.pets.map((p) => `<li>${icon(p.icon)}<b>${esc(p.name)}</b>${p.nickname && p.nickname !== p.name ? `<small class="dt-wide">${esc(p.nickname)}</small>` : ''}<span class="dt-slot">${esc([p.type, p.expire ? `${p.expire} 까지` : ''].filter(Boolean).join(', '))}</span>
+  return `<ul class="dt-equip dt-pets">${d.pets.map((p) => `<li>${icon(p.icon)}<b>${esc(p.name)}</b>${p.nickname && p.nickname !== p.name ? `<small class="dt-wide">${esc(p.nickname)}</small>` : ''}<span class="dt-slot">${esc([p.type, p.expire ? `${md(p.expire, new Date().getFullYear())}까지` : ''].filter(Boolean).join(', '))}</span>
     ${p.equip ? `<div class="dt-pot">${icon(p.equip.icon, 'dt-ico sm')}<small>${esc(p.equip.name)}${p.equip.upgrade ? ` (+${esc(p.equip.upgrade)})` : ''}</small><small>${p.equip.options.map(esc).join(' / ')}</small></div>` : '<div class="dt-pot"><small>펫 장비 없음</small></div>'}
     ${p.autoSkills.length ? `<div class="dt-pot"><small>자동 버프: ${p.autoSkills.map(esc).join(', ')}</small></div>` : ''}</li>`).join('')}</ul>`;
 }
@@ -113,8 +114,8 @@ const dday = (n) => (n <= 0 ? '오늘' : `${n}일 뒤`);
 function etaHtml(eta) {
   if (eta === 'short') return empty('예상 레벨업일은 최근 7일 안 기록이 2일 이상이면 보입니다 (내일부터).');
   if (eta === 'flat') return empty('최근 7일 동안 경험치가 오르지 않아 예상 레벨업일을 못 냅니다.');
-  return `<div class="dt-grid"><div><small>다음 레벨 Lv ${esc(eta.next.level)}</small><b>${esc(eta.next.date)}</b><small>${esc(dday(eta.next.days))}</small></div><div><small>다음 5단위 Lv ${esc(eta.next5.level)}</small><b>${esc(eta.next5.date)}</b><small>${esc(dday(eta.next5.days))}</small></div></div>
-    <p class="sub dt-note">${esc(eta.from)} ~ ${esc(eta.to)}${eta.live ? ' (오늘 실시간 포함)' : ''} 하루 평균 ${esc(fix(eta.pace * 100, 1))}% 로 계산. 레벨이 오를수록 필요 경험치가 늘어 실제로는 더 걸릴 수 있습니다.</p>`;
+  return `<div class="dt-grid"><div><small>다음 레벨 Lv.${esc(eta.next.level)}</small><b>${esc(md(eta.next.date))}</b><small>${esc(dday(eta.next.days))}</small></div><div><small>다음 5단위 Lv.${esc(eta.next5.level)}</small><b>${esc(md(eta.next5.date))}</b><small>${esc(dday(eta.next5.days))}</small></div></div>
+    <p class="sub dt-note">${esc(md(eta.from))} ~ ${esc(md(eta.to))}${eta.live ? ' (오늘 실시간 포함)' : ''} 하루 평균 ${esc(fix(eta.pace * 100, 1))}% 로 계산. 레벨이 오를수록 필요 경험치가 늘어 실제로는 더 걸릴 수 있습니다.</p>`;
 }
 
 function historyHtml(d) {
@@ -122,7 +123,7 @@ function historyHtml(d) {
   // 기록 하루뿐이면 그래프 대신 안내 (빈 축을 두지 않음)
   const graphHtml = d.rows.length > 1 ? '<div class="seg dt-graphbtn" id="dtGraph"></div><svg id="dtChart" class="dt-chart" viewBox="0 0 900 300"></svg>' : empty('그래프는 기록이 2일 이상 쌓이면 보입니다 (내일부터).');
   return `${etaHtml(d.eta)}${graphHtml}
-    <div class="scroll"><table><tr><th>날짜</th><th>Lv</th><th>경험치</th><th>전날 대비</th><th>전투력</th><th>유니온</th></tr>${rows.map((r) => `<tr><td>${esc(r.d.slice(5))}${r.live ? ' <small>(실시간)</small>' : ''}</td><td>${esc(r.lv)}</td><td>${esc(fix(r.rate, 2))}%</td><td>${r.gain == null ? '-' : esc((r.gain < 0 ? '' : '+') + fix(r.gain * 100, 1) + '%')}</td><td>${esc(fmt(r.power))}</td><td>${esc(r.union ?? '-')}</td></tr>`).join('')}</table></div>`;
+    <div class="scroll"><table class="dt-hist"><tr><th>날짜</th><th>레벨</th><th title="레벨 안 경험치% 가 전날보다 오른 만큼 (%p, 한 레벨 = 100)">전날 대비</th><th>전투력</th><th class="w">유니온</th></tr>${rows.map((r) => `<tr><td>${esc(md(r.d))}${r.live ? ' <small>실시간</small>' : ''}</td><td>${esc(lvText(r.lv, r.rate))}</td><td>${r.gain == null ? '-' : esc((r.gain < 0 ? '' : '+') + fix(r.gain * 100, 1) + '%p')}</td><td>${esc(fmt(r.power))}</td><td class="w">${esc(num(r.union))}</td></tr>`).join('')}</table></div>`;
 }
 
 function drawHistory(d, m) {
@@ -135,7 +136,7 @@ function drawHistory(d, m) {
     box.appendChild(b);
   }
   const points = d.rows.map((r) => ({ d: r.d, v: graph === 'prog' ? r.lv + (r.rate || 0) / 100 : r.power }));
-  drawLines($('dtChart'), { lines: [{ name: m.name, color: colorOf(m), points }], tick: graph === 'prog' ? (v) => fix(v, 2) : fmt });
+  drawLines($('dtChart'), { lines: [{ name: m.name, color: colorOf(m), points }], tick: graph === 'prog' ? (v) => String(Math.round(v * 10) / 10) : fmt });
 }
 
 const BODY = { equip: equipHtml, stat: statHtml, skill: skillHtml, hexa: hexaHtml, vmatrix: vmatrixHtml, symbol: symbolHtml, union: unionHtml, pet: petHtml, cash: cashHtml, pop: popHtml, history: historyHtml };
@@ -144,7 +145,7 @@ function sheet(m, tab) {
   const p = m.series[m.series.length - 1];
   const k = roomId() + '|' + m.id + '|' + tab;
   const entry = got.get(k);
-  $('dtHead').innerHTML = `<i class="dt-bar" style="--c:${colorOf(m)}"></i><div class="dt-who"><b>${esc(m.name)}</b><small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small>${p ? `Lv ${esc(p.lv)} (${esc(fix(p.rate, 2))}%)` : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
+  $('dtHead').innerHTML = `<i class="dt-bar" style="--c:${colorOf(m)}"></i><div class="dt-who"><b>${esc(m.name)}</b><small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small>${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
   const tabs = $('dtTabs'); tabs.innerHTML = '';
   for (const [t, l] of TABS) {
     const b = document.createElement('button'); b.textContent = l; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === tab));
@@ -167,11 +168,11 @@ function sheet(m, tab) {
   const data = entry.ok.data;
   body.innerHTML = data ? BODY[tab](data) : empty('넥슨에 이 정보가 없습니다.');
   if (tab === 'history' && data) drawHistory(data, m);
-  $('dtFoot').textContent = state.room.demo ? '모의 데이터' : tab === 'history' ? '방에 쌓인 하루 한 점 기록' : `넥슨에서 받은 시각 ${new Date(entry.ok.fetchedAt).toLocaleString('ko-KR')} (1시간마다 새로)`;
+  $('dtFoot').textContent = state.room.demo ? '모의 데이터' : tab === 'history' ? '방에 쌓인 하루 한 점 기록' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
 }
 
 export default {
-  html: `<section id="detailBox" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
+  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
   <div id="detail" class="dt-sheet hide"><div class="dt-panel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy">링크 복사</button><button id="dtClose" aria-label="닫기">닫기</button></div></div>
     <div class="seg dt-tabs" id="dtTabs" role="tablist"></div>
@@ -182,7 +183,8 @@ export default {
   render() {
     const pick = $('detailPick'); pick.innerHTML = '';
     const list = visible();
-    $('detailBox').classList.toggle('hide', !list.length);
+    // 상세는 순위 줄과 머리 카드를 눌러 엶. 같은 일을 하는 칩 줄은 두지 않음 (구역은 창을 싣는 자리로만)
+    $('detailBox').classList.add('hide');
     for (const m of list) {
       const b = document.createElement('button'); b.className = 'chip';
       b.innerHTML = `<i style="background:${colorOf(m)}"></i>${esc(m.name)}`;

@@ -25,13 +25,13 @@ function draw(svg, d, goal) {
   for (let v = lo; v < 1 - 1e-9; v += (1 - lo) / 4) steps.push(v);
   for (const v of steps) {
     out += `<line x1="${L}" x2="${L + pw}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".14" stroke-dasharray="2 4"/>`;
-    out += `<text x="${L}" y="${y(v) - 5}" font-size="11" fill="currentColor" opacity=".55" class="num">${Math.round(v * 100)}%</text>`;
+    out += `<text x="${L}" y="${y(v) - 5}" font-size="12" fill="currentColor" opacity=".6" class="num">${Math.round(v * 100)}%</text>`;
   }
   // 정상 선
   out += `<line x1="${L}" x2="${L + pw}" y1="${y(1)}" y2="${y(1)}" stroke="currentColor" stroke-opacity=".5" stroke-width="2"/>`;
   out += `<text x="${L}" y="${y(1) - 6}" font-size="12" font-weight="700" fill="currentColor">Lv.${goal.lv} 정상</text>`;
-  out += `<text x="${L}" y="${H - 6}" font-size="11" fill="currentColor" opacity=".55">${esc(shortDate(dates[0]))}</text>`;
-  if (dates.length > 1) out += `<text x="${L + pw}" y="${H - 6}" font-size="11" text-anchor="end" fill="currentColor" opacity=".55">${esc(shortDate(dates[dates.length - 1]))}</text>`;
+  out += `<text x="${L}" y="${H - 6}" font-size="12" fill="currentColor" opacity=".6">${esc(shortDate(dates[0]))}</text>`;
+  if (dates.length > 1) out += `<text x="${L + pw}" y="${H - 6}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">${esc(shortDate(dates[dates.length - 1]))}</text>`;
   const ends = [];
   for (const l of frac) {
     const c = colorById(l.memberId);
@@ -71,7 +71,7 @@ function handicapHtml(d) {
 }
 
 export default {
-  html: '<section id="climbBox" data-tab="기록"><div class="sec-head"><h2>등반</h2><span class="badge" id="climbBadge"></span></div><div id="climbWait"></div><div id="climbBody"><div class="seg rc-seg" id="climbSeg"></div><div class="chart-wrap"><svg id="climb" class="rc-svg" role="img" aria-label="목표 레벨까지 총 경험치 비율"></svg></div><div class="rc-chips" id="climbChips"></div><p class="sec-note">세로축은 Lv.1 부터 목표 레벨까지 필요한 총 경험치 중 쌓은 비율이에요. 원 안 글자는 직업 첫 글자</p><h3 class="rc-sub">핸디캡 레이스</h3><div id="hc"></div><p class="sec-note">점수 = 올린 경험치가 출발 레벨 (칩 안 Lv) 의 몇 레벨어치인가. 레벨이 낮아도 같은 노력이면 같은 점수</p></div></section>',
+  html: '<section id="climbBox" data-group="기록" data-tab="등반"><div class="sec-head"><h2>등반</h2><span class="badge" id="climbBadge"></span></div><div id="climbWait"></div><div id="climbBody"><div class="seg rc-seg" id="climbSeg"></div><div class="chart-wrap"><svg id="climb" class="rc-svg" role="img" aria-label="목표 레벨까지 총 경험치 비율"></svg></div><div class="rc-chips" id="climbChips"></div><p class="sec-note">세로축과 칩의 % 는 누적 비율: Lv.1 부터 목표 레벨까지 필요한 총 경험치 중 쌓은 몫 (레벨 안 경험치% 와 다름). 원 안 글자는 직업 첫 글자</p><h3 class="rc-sub">핸디캡 레이스</h3><div id="hc"></div><p class="sec-note">점수 = 올린 경험치가 출발 레벨 (칩 안 Lv) 의 몇 레벨어치인가. 레벨이 낮아도 같은 노력이면 같은 점수</p></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);
@@ -89,7 +89,7 @@ export default {
     const ok = draw(svg, d, goal);
     const lastFrac = (l) => { const v = [...l.values].reverse().find((x) => x != null); return v == null ? null : v / goal.T; };
     const order = [...d.climb.lines].filter((l) => lastFrac(l) != null).sort((a, b) => lastFrac(b) - lastFrac(a));
-    $('climbChips').innerHTML = ok ? order.map((l) => personChip(l.memberId, nameOf(d, l.memberId), ` <small class="num">${(lastFrac(l) * 100).toFixed(1)}%</small>`)).join('') : '<div class="empty">그릴 기록이 아직 없어요</div>';
+    $('climbChips').innerHTML = ok ? order.map((l) => personChip(l.memberId, nameOf(d, l.memberId), ` <small class="num">누적 ${(lastFrac(l) * 100).toFixed(1)}%</small>`)).join('') : '<div class="empty">그릴 기록이 아직 없어요</div>';
     svg.classList.toggle('hide', !ok);
     const hc = $('hc');
     hc.innerHTML = handicapHtml(d);

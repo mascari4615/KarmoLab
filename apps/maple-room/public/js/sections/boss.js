@@ -5,7 +5,7 @@ import { derived, notReady, who, colorById, shortDate } from '../derived.js';
 import { bigRatio } from '../play.js';
 
 export default {
-  html: '<section data-tab="보스"><div class="sec-head"><h2>주간 보스</h2><span class="badge" id="bossWeek"></span></div><div id="boss"></div></section>',
+  html: '<section id="bossBox" data-group="주간" data-tab="보스"><div class="sec-head"><h2>주간 보스</h2><span class="badge" id="bossWeek"></span></div><div id="boss"></div></section>',
   render() {
     const el = $('boss');
     const d = derived();

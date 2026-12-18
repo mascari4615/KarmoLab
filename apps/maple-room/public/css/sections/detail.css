@@ -35,7 +35,7 @@ body.dt-open{overflow:hidden}
 .dt-star{color:var(--gold);font-size:var(--fs-xs)}
 .dt-pot{width:100%;display:flex;gap:var(--sp-2);align-items:baseline;flex-wrap:wrap}
 .dt-pot small{color:var(--fg-2);font-size:var(--fs-xs)}
-.dt-grade{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;border:1px solid currentColor;flex:none}
+.dt-grade{font-size:var(--fs-xs);font-weight:700;border-radius:4px;padding:0 5px;border:1px solid currentColor;flex:none}
 /* 잠재 등급: 레어 하늘, 에픽 은색, 유니크 금색, 레전드리 초록 (토큰 안에서 고름) */
 .dt-r{color:var(--sky)}.dt-e{color:var(--silver)}.dt-u{color:var(--gold)}.dt-l{color:var(--up)}.dt-n{color:var(--fg-3)}
 .dt-more{margin-top:var(--sp-4)}

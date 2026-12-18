@@ -2,15 +2,16 @@
 // 기본은 순위 1, 2등. 새로 누른 사람이 들어오고 먼저 고른 사람이 빠짐. 고른 두 명은 이 구역 안에서만 기억
 import { $, esc } from '../core.js';
 import { derived, notReady, who, ranked, pickChips } from '../derived.js';
+import { lv, tidy } from '../format.js';
 
 let pick = [];
 
 function card(d, id) {
   const m = d.members.find((x) => x.id === id), e = d.exp[id];
   return `<div class="dv-card"><small>${e.rank}위</small><b>${who(id, m.name)}</b>`
-    + `<div class="num">Lv.${e.lv} ${e.rate.toFixed(3)}%</div>`
-    + `<div class="num">총 경험치 ${esc(e.formatExp)}</div>`
-    + `<div class="muted num">오늘 ${esc(d.firstDay ? '내일부터' : e.todayGainText ?? '기록 없음')}</div>`
+    + `<div class="num">${lv(e.lv, e.rate)}</div>`
+    + `<div class="num">총 경험치 ${esc(tidy(e.formatExp))}</div>`
+    + `<div class="muted num">${esc(d.firstDay ? '오늘 증가는 내일부터' : '오늘 ' + tidy(e.todayGainText ?? '기록 없음'))}</div>`
     + `<div class="muted num">7일 평균 ${esc(e.paceText ?? '기록 2일부터')}</div></div>`;
 }
 
@@ -30,7 +31,7 @@ export default {
     const pair = d.rivals[`${a}|${b}`];
     const [hi, lo] = pair && pair.higher === b ? [b, a] : [a, b];
     el.innerHTML = `<div class="chips" id="rivalPick">${pickChips(list, pick)}</div>`
-      + `<p class="dv-big" style="margin-top:var(--sp-3)">${esc(pair ? pair.text : '')}</p>`
+      + `<p class="dv-big mt-3">${esc(pair ? pair.text : '')}</p>`
       + (pair && pair.forecast ? `<p class="dv-line">${esc(pair.forecast)}</p>` : '')
       + `<div class="dv-cards">${card(d, hi)}${card(d, lo)}</div>`;
     for (const btn of el.querySelectorAll('#rivalPick button')) btn.onclick = () => {

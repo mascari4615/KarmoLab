@@ -22,7 +22,7 @@ function clubs() {
 const pct = (x) => (x == null ? '-' : Math.round(x * 100) + '%');
 
 export default {
-  html: '<section id="clubsBox" data-notab><div class="sec-head"><h2>성향 클럽</h2><span class="badge" id="clubsRange"></span></div><div id="clubs"></div></section>',
+  html: '<section id="clubsBox" data-group="기록" data-notab><div class="sec-head"><h2>성향 클럽</h2><span class="badge" id="clubsRange"></span></div><div id="clubs"></div></section>',
   render() {
     const el = $('clubs');
     const d = state.room ? clubs() : null;
@@ -42,7 +42,7 @@ export default {
     }).join('');
     const free = d.members.filter((m) => !m.club);
     el.innerHTML = `<div class="sh-clubs">${cards}</div>`
-      + (free.length ? `<p class="sec-note">무소속: ${free.map((m) => esc(m.name) + (m.days < 7 ? ' (기록 7일 미만)' : '')).join(', ')}</p>` : '')
+      + (free.length ? `<p class="sec-note">무소속: ${free.map((m) => esc(m.name) + (m.days < 7 ? ' <small>기록 7일 미만</small>' : '')).join(', ')}</p>` : '')
       + '<p class="sec-note">여러 클럽 조건을 넘으면 문턱을 가장 많이 넘은 클럽 하나. 숙제형, 올빼미형은 자료가 쌓이면 열려요</p>';
   },
 };

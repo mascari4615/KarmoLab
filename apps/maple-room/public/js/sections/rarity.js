@@ -7,7 +7,7 @@ import { socialData } from '../social.js';
 const tier = (p) => (p === 0 ? ['', '아직 없음'] : p < 5 ? ['acc', '전설'] : p < 15 ? ['warn', '희귀'] : p < 35 ? ['', '드묾'] : ['', '흔함']);
 
 export default {
-  html: '<section data-group="주간"><div class="sec-head"><h2>칭호 희귀도</h2><span class="badge hide" id="scRaritySample"></span></div><div id="scRarity"></div></section>',
+  html: '<section id="rarityBox" data-group="주간" data-tab="희귀도"><div class="sec-head"><h2>칭호 희귀도</h2><span class="badge hide" id="scRaritySample"></span></div><div id="scRarity"></div></section>',
   render() {
     const el = $('scRarity');
     const s = socialData();

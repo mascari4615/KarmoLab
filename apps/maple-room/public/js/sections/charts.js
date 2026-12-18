@@ -8,7 +8,7 @@ const METRICS = [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전�
 export default {
   html: `<section id="chartBox" data-group="성장" data-tab="그래프">
     <div class="sec-head"><h2>성장 그래프</h2><div class="seg" id="modes" role="group" aria-label="보기 방식"></div></div>
-    <div class="seg" id="metrics" role="group" aria-label="지표" style="margin-bottom:var(--sp-3)"></div>
+    <div class="seg mb-3" id="metrics" role="group" aria-label="지표"></div>
     <div class="chart-wrap"><svg id="chart" viewBox="0 0 900 300" role="img" aria-label="멤버별 성장 꺾은선 그래프"></svg></div>
     <p class="sec-note" id="note"></p>
   </section>`,

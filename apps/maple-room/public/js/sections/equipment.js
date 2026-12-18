@@ -1,57 +1,21 @@
 // 장비 소식과 친구 장비 비교. 데이터 = 멤버의 equipment (서버 src/derive/equipment-news.ts 가 쌓음)
 // 소식 문장, 놀림, 판정 문구는 서버가 만든 것을 그대로 보여 주고, 여기서는 고르고 정렬만 함
-// 스타일은 이 파일 안 (구역 전용, 공용 app.css 와 index.html 안 건드림)
+// 모양은 css/sections/equipment.css (eq- 접두)
 import { $, esc, visible, colorOf, render } from '../core.js';
+import { md, tidy } from '../format.js';
 
 const GRADE = { '레어': 1, '에픽': 2, '유니크': 3, '레전드리': 4 };
 const GRADE_CLASS = { '레어': 'g1', '에픽': 'g2', '유니크': 'g3', '레전드리': 'g4' };
 // 소식 줄 수 상한 (오늘, 최근 7일 각각)
 const LIMIT = 10;
 
-// 값은 tokens.css 변수만. 잠재 등급 색 중 에픽 보라는 토큰에 없어 여기 한 곳에만 둠 (tokens.css 에 등급 색이 생기면 옮김)
-const STYLE = `<style>
-#equipBox{--eq-epic:#b48cff}
-#equipBox .eq-cmp-title{font-size:var(--fs-md);margin-top:var(--sp-5)}
-#equipBox h3{font-size:var(--fs-sm);margin:var(--sp-3) 0 var(--sp-2);color:var(--fg);font-weight:700}
-#equipBox h3 small{font-weight:400;color:var(--fg-3);margin-left:var(--sp-2)}
-.eq-news{list-style:none;margin:0;padding:0}
-.eq-news li{display:flex;gap:var(--sp-2);align-items:baseline;padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line);border-left:3px solid transparent}
-.eq-news li:last-child{border-bottom:0}
-.eq-news li.hot{border-left-color:var(--acc);background:var(--acc-soft)}
-.eq-news li.boom{border-left-color:var(--down);background:var(--surface-3)}
-.eq-news li.boom .tx{font-weight:700}
-.eq-news i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block;transform:translateY(-1px);background:var(--c)}
-.eq-news .tx{flex:1;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
-.eq-news .te{display:block;color:var(--fg-3);font-size:var(--fs-xs)}
-.eq-news .dt{color:var(--fg-3);font-size:var(--fs-xs);font-variant-numeric:tabular-nums;flex:none}
-.eq-pick{display:grid;grid-template-columns:1fr auto 1fr;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-2)}
-.eq-pick select{font:inherit;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:var(--radius-sm);padding:0 var(--sp-2);min-height:var(--touch);min-width:0;width:100%}
-.eq-pick span{color:var(--fg-3);font-size:var(--fs-xs)}
-.eq-sum{display:grid;grid-template-columns:72px 1fr 1fr;font-size:var(--fs-xs);border-bottom:1px solid var(--line);padding:var(--sp-1) 0}
-.eq-sum b{font-variant-numeric:tabular-nums}
-.eq-sum .k{color:var(--fg-3)}
-.eq-sum .win{color:var(--acc)}
-.eq-row{display:grid;grid-template-columns:72px 1fr 1fr;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
-.eq-row .sl{color:var(--fg-3);padding:var(--sp-2) var(--sp-1) var(--sp-2) 0;font-size:var(--fs-xs)}
-.eq-cell{padding:var(--sp-1) var(--sp-2);min-width:0;border-left:3px solid transparent}
-.eq-cell.win{border-left-color:var(--acc);background:var(--acc-soft)}
-.eq-cell .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eq-cell .mt{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:center;margin-top:2px;font-size:var(--fs-xs)}
-.eq-cell .st{font-variant-numeric:tabular-nums;color:var(--fg)}
-.eq-cell .st.zero{color:var(--fg-3)}
-.eq-cell .lb{border:1px solid var(--line-strong);border-radius:var(--pill);padding:0 6px;white-space:nowrap;color:var(--fg-2)}
-.eq-cell .why{color:var(--acc)}
-.eq-cell.none{color:var(--fg-3);font-size:var(--fs-xs)}
-.gd{border-radius:var(--radius-sm);padding:0 6px;white-space:nowrap;color:var(--acc-ink);font-weight:700}
-.gd.g1{background:var(--sky)}.gd.g2{background:var(--eq-epic)}.gd.g3{background:var(--gold)}.gd.g4{background:var(--up)}
-.eq-sum .k,.eq-row .sl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:480px){.eq-row,.eq-sum{grid-template-columns:60px 1fr 1fr}.eq-cell{padding:var(--sp-1)}.eq-news .dt{display:none}}
-</style>`;
+
 
 // 비교 대상 두 사람 (멤버 id). 고른 사람이 사라지면 앞에서부터 다시 채움
 let pick = ['', ''];
 
-const shortDate = (d) => (d ? d.slice(5).replace('-', '/') : '');
+// 날짜 「12/17」 (format.js)
+const shortDate = md;
 
 function newsItems(members) {
   const all = members.flatMap((m) => (m.equipment?.news ?? []).map((n) => ({ ...n, m })));
@@ -67,7 +31,7 @@ function newsList(list, withDate) {
   if (!list.length) return '<div class="empty">조용한 하루였습니다.</div>';
   const rows = list.slice(0, LIMIT).map((n) => {
     const cls = n.kind === 'destroy_suspect' ? 'boom' : n.score >= 60 ? 'hot' : '';
-    return `<li class="${cls}"><i style="--c:${colorOf(n.m)}"></i><span class="tx">${esc(n.text)}${n.tease ? `<span class="te">${esc(n.tease)}</span>` : ''}</span>${withDate ? `<span class="dt">${esc(shortDate(n.d))}</span>` : ''}</li>`;
+    return `<li class="${cls}"><i style="--c:${colorOf(n.m)}"></i><span class="tx">${esc(tidy(n.text))}${n.tease && !withDate ? `<span class="te">${esc(n.tease)}</span>` : ''}</span>${withDate ? `<span class="dt">${esc(shortDate(n.d))}</span>` : ''}</li>`;
   });
   const more = list.length > LIMIT ? `<li class="sub">외 ${list.length - LIMIT}건</li>` : '';
   return `<ol class="eq-news">${rows.join('')}${more}</ol>`;
@@ -122,12 +86,12 @@ function compare(members) {
     sumRow('22성 이상', ca.sum.star22, cb.sum.star22) +
     sumRow('레전드리', ca.sum.legendary, cb.sum.legendary) +
     sumRow('좋은 옵션', ca.sum.labelCount, cb.sum.labelCount) +
-    `<div style="margin-top:8px">${rows}</div>` +
+    `<div class="mt-2">${rows}</div>` +
     `<p class="sec-note">기록 기준일 ${esc(shortDate(ca.d))} 와 ${esc(shortDate(cb.d))}. 칸 왼쪽 주황 줄이 그 부위 우세 (잠재 등급, 잠재 옵션, 스타포스 순으로 비교).</p>`;
 }
 
 export default {
-  html: `<section id="equipBox" data-tab="장비">${STYLE}<div class="sec-head"><h2>장비 소식</h2><span class="badge">하루 한 번</span></div><div id="eqNews"></div><h3 class="eq-cmp-title">친구 장비 비교</h3><div id="eqCmp"></div></section>`,
+  html: `<section id="equipBox" data-group="장비" data-tab="장비"><div class="sec-head"><h2>장비 소식</h2><span class="badge">하루 한 번</span></div><div id="eqNews"></div><h3 class="eq-cmp-title">친구 장비 비교</h3><div id="eqCmp"></div></section>`,
   render() {
     const members = visible();
     const has = members.some((m) => m.equipment?.card);

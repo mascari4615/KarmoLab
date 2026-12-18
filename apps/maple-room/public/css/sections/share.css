@@ -33,7 +33,7 @@
 .sh-link input{flex:1 1 auto;min-width:0}
 .sh-link button{flex:none;white-space:nowrap}
 .sh-summary{margin:0 0 var(--sp-2);padding:var(--sp-3);border-radius:var(--radius);background:var(--surface-2);border:1px solid var(--line);font:inherit;font-size:var(--fs-sm);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg-2)}
-.sh-pick .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;line-height:38px}
+.sh-pick .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;line-height:42px}
 .sh-pick .chip i{vertical-align:middle;margin-right:var(--sp-2)}
 .sh-card{margin-top:var(--sp-3)}
 .sh-card canvas{display:block;width:100%;max-width:360px;height:auto;margin:0 auto;border-radius:var(--radius);box-shadow:var(--shadow)}

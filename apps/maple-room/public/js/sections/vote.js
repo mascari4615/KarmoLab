@@ -11,7 +11,7 @@ let picked = '';
 let draft = null;
 
 export default {
-  html: '<section data-tab="투표"><div class="sec-head"><h2>이번 주 MVP 맞히기</h2><span class="badge" id="voteState"></span></div><div id="vote"></div></section>',
+  html: '<section id="voteBox" data-group="주간" data-fold="play" data-tab="투표"><div class="sec-head"><h2>이번 주 MVP 맞히기</h2><span class="badge" id="voteState"></span></div><div id="vote"></div></section>',
   render() {
     const el = $('vote');
     const v = votesData();

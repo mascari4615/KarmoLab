@@ -8,11 +8,11 @@ import { derived, notReady, colorById, shortDate, eok } from '../derived.js';
 const VIEWS = [['all', '시즌 전체'], ['14', '최근 14일']];
 let view = 'all';
 
-// 억 단위 값 -> 「1.2조」, 「350억」
-const tick = (v) => (Math.abs(v) >= 10000 ? (v / 10000).toFixed(Math.abs(v) >= 100000 ? 0 : 1) + '조' : Math.round(v) + '억');
+// 억 단위 값 -> 「1.77조」, 「3,500억」 (format.js eok, 순위와 같은 모양)
+const tick = eok;
 
 export default {
-  html: '<section data-group="성장" data-tab="레이스"><div class="sec-head"><h2>시즌 레이스</h2><div class="seg" id="raceView" role="group" aria-label="레이스 기간"></div></div><div id="raceWait"></div><div class="chart-wrap"><svg id="race" role="img" aria-label="출발일부터 번 총 경험치"></svg></div><p class="sec-note" id="raceNote"></p></section>',
+  html: '<section data-group="성장" data-tab="레이스"><div class="sec-head"><h2>시즌 레이스</h2><div class="seg" id="raceView" role="group" aria-label="레이스 기간"></div></div><div id="raceWait"></div><span class="ctl-label">세로축 = 시즌 동안 올린 경험치 (순위의 총 경험치와 다름)</span><div class="chart-wrap"><svg id="race" role="img" aria-label="출발일부터 번 총 경험치"></svg></div><p class="sec-note" id="raceNote"></p></section>',
   render() {
     const svg = $('race'), note = $('raceNote'), waitEl = $('raceWait');
     const d = derived();
@@ -41,7 +41,7 @@ export default {
     });
     const lead = [...rebased].sort((a, b) => (b.vals.at(-1) ?? -1) - (a.vals.at(-1) ?? -1))[0];
     note.textContent = lead && lead.vals.at(-1) != null && dates.length > 1
-      ? `${shortDate(dates[0])} 부터 선두 ${names.get(lead.memberId)} +${eok(lead.vals.at(-1))}. 레벨이 아니라 총 경험치라 레벨 차이가 커도 공정해요`
+      ? `${shortDate(dates[0])} 부터 선두 ${names.get(lead.memberId)}, 시즌 동안 +${eok(lead.vals.at(-1))}. 레벨이 아니라 경험치라 레벨 차이가 커도 공정해요`
       : `${shortDate(r.start)} 출발. 레벨이 아니라 총 경험치로 비교해요`;
   },
 };

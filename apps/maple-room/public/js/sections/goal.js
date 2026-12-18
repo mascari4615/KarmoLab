@@ -8,7 +8,7 @@ const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t
 const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400e3);
 
 export default {
-  html: '<section data-tab="목표"><div class="sec-head"><h2>방 공동 목표</h2><span class="badge" id="goalWeek"></span></div><div id="goal"></div><div id="goalEdit" class="pl-edit hide"></div></section>',
+  html: '<section id="goalBox" data-group="주간" data-tab="목표"><div class="sec-head"><h2>방 공동 목표</h2><span class="badge" id="goalWeek"></span></div><div id="goal"></div><div id="goalEdit" class="pl-edit hide"></div></section>',
   render() {
     const el = $('goal'), edit = $('goalEdit');
     const d = derived();

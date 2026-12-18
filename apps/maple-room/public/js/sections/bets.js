@@ -15,7 +15,7 @@ function betRow(x, canEdit) {
 }
 
 export default {
-  html: '<section data-group="주간"><div class="sec-head"><h2>내기 장부</h2><span class="badge hide" id="scBetCount"></span></div><div id="scBets"></div><div id="scBetEdit" class="pl-edit hide"></div></section>',
+  html: '<section id="betsBox" data-group="주간" data-fold="play" data-tab="내기"><div class="sec-head"><h2>내기 장부</h2><span class="badge hide" id="scBetCount"></span></div><div id="scBets"></div><div id="scBetEdit" class="pl-edit hide"></div></section>',
   render() {
     const el = $('scBets'), edit = $('scBetEdit');
     const s = socialData();

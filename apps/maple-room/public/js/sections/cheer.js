@@ -13,7 +13,7 @@ let draftPct = '';
 const pct = (n) => `${Number(n).toFixed(1).replace(/\.0$/, '')}%`;
 
 export default {
-  html: '<section data-group="주간"><div class="sec-head"><h2>응원과 내일 예측</h2><span class="badge hide" id="scCheerTop"></span></div><div id="scCheer"></div></section>',
+  html: '<section id="cheerBox" data-group="주간" data-fold="play" data-tab="응원"><div class="sec-head"><h2>응원과 내일 예측</h2><span class="badge hide" id="scCheerTop"></span></div><div id="scCheer"></div></section>',
   render() {
     const el = $('scCheer');
     const s = socialData();
@@ -49,7 +49,7 @@ export default {
     el.innerHTML = `<div class="row pl-form"><input id="scName" maxlength="12" placeholder="내 이름 (12자)" autocomplete="nickname" value="${esc(draftName ?? voterName())}"></div>`
       + `<div class="pl-sub">응원 한 번 <small class="muted">누르면 바로 보냄. 한 사람에게 하루 한 번, 최근 7일 받은 수</small></div><div class="chips sc-wrap">${chips}</div><p class="msg" id="scCheerMsg">${demo ? '모의 방은 응원을 받지 않아요' : ''}</p>`
       + `<div class="pl-sub">잠수 현상금</div>${bounty}`
-      + `<div class="pl-sub">내일 (${md(p.day)}) 몇 퍼센트 오를까 <small class="muted">한 레벨 = 100%. 오늘 0시 전까지, 다시 넣으면 고침</small></div>`
+      + `<div class="pl-sub">내일 (${md(p.day)}) 몇 퍼센트 오를까 <small class="muted">한 레벨 = 100%. 오늘 밤 12시까지, 다시 넣으면 고침</small></div>`
       + `<div class="chips sc-wrap">${pickChips}</div><div class="row pl-form"><input id="scPredPct" type="number" inputmode="decimal" min="0" max="${s.rules.predictMax}" step="0.1" placeholder="예: 35.5" value="${esc(draftPct || (mineFor ? mineFor.pct : ''))}"><button id="scPredBtn" class="primary small"${demo ? ' disabled' : ''}>${mineFor ? '고치기' : '예측'}</button></div>`
       + `<p class="msg" id="scPredMsg">${demo ? '모의 방은 예측을 받지 않아요. 판정 모양만 볼 수 있어요' : ''}</p>${open}`
       + `<div class="pl-sub">최근 7일 예측판</div>${board}${recent}`;

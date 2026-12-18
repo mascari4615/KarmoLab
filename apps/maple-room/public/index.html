@@ -19,33 +19,40 @@
 <link rel="stylesheet" href="css/sections/account.css">
 <link rel="stylesheet" href="css/sections/contests.css">
 <link rel="stylesheet" href="css/sections/settings.css">
+<link rel="stylesheet" href="css/sections/equipment.css">
+<link rel="stylesheet" href="css/sections/week.css">
 </head>
 <body><main>
 <div class="brand">메이플 친구방</div>
 
-<section id="start" class="hide hero">
+<section id="start" class="hide">
   <h1>친구들과 이번 시즌<br>성장을 같이 보는 방</h1>
   <p>캐릭터 닉네임만 넣으면 매일 누가 얼마나 올랐는지 순위와 그래프로 보여 줍니다.</p>
   <div class="row"><input id="roomName" placeholder="방 이름 (예: 챌린저스 시즌방)" maxlength="30" aria-label="방 이름"><input id="createSecret" class="hide" type="password" placeholder="운영자 비밀" maxlength="200" autocomplete="off" aria-label="운영자 비밀"><button id="make" class="primary">방 만들기</button></div>
   <p class="msg" id="startMsg"></p>
-  <p class="sub" style="margin:var(--sp-3) 0 0"><a href="#demo">예시 방 보기</a></p>
+  <p class="sub mt-3"><a href="#demo">예시 방 보기</a></p>
 </section>
 
-<!-- 셸. 방 머리 (이름, 갱신, 오늘의 한 줄) 와 붙는 탭 바 아래에 구역이 js/sections/index.js 순서대로 붙음 -->
+<!-- 셸. 방 머리 (이름, 갱신, 링크) 아래에 js/shell.js 가 기둥 둘을 만듦: 옆 = 오늘 1등 머리 카드 #headline + 순위, 본 = 탭 바 + 구역 (js/sections/index.js 순서) -->
 <div id="room" class="hide">
   <header class="room-head">
-    <div class="title-row"><h1 id="roomTitle"></h1><span id="demoBanner" class="badge warn demo hide" title="실제 캐릭터가 아닌 고정 예시. 닉네임 추가와 갱신은 막혀 있습니다">모의 데이터</span></div>
-    <p class="msg num" id="msg"></p>
-    <p class="msg hide" id="notice"></p>
-    <!-- 오늘의 한 줄 자리. 구역이 채움 (README 디자인 규칙) -->
-    <div id="headline" class="headline" aria-live="polite"></div>
-    <div class="actions">
-      <div class="row" id="editRow" style="flex:1 1 100%"><input id="nick" placeholder="캐릭터 닉네임" maxlength="12" aria-label="캐릭터 닉네임"><button id="add" class="primary">추가</button><button id="refresh">갱신</button></div>
-      <div class="row" id="linkRow"><button id="copyView" class="small">보기 링크 복사</button><button id="copyEdit" class="small">편집 링크 복사</button></div>
+    <div class="title-row">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="title-text"><h1 id="roomTitle"></h1><p class="msg num" id="msg"></p></div>
+      <span id="demoBanner" class="badge warn demo hide" title="실제 캐릭터가 아닌 고정 예시. 닉네임 추가와 갱신은 막혀 있습니다">모의 데이터</span>
+      <div class="head-act" id="linkRow">
+        <!-- 아이콘: Lucide link, link-2 (ISC) -->
+        <button id="copyView" class="icon" aria-label="보기 링크 복사" title="보기 링크 복사"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+        <button id="copyEdit" class="icon acc" aria-label="편집 링크 복사" title="편집 링크 복사 (닉네임 추가, 갱신까지 되는 링크)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84.84-2.87a2 2 0 0 1 .5-.85z"/></svg></button>
+      </div>
     </div>
+    <p class="msg hide" id="notice"></p>
+    <div class="row edit-row" id="editRow"><input id="nick" placeholder="캐릭터 닉네임" maxlength="12" aria-label="캐릭터 닉네임"><button id="add" class="primary">추가</button><button id="refresh">갱신</button></div>
     <p class="linkbox hide" id="editHint">편집 링크는 닉네임 추가, 빼기, 갱신까지 됩니다. 친구에게는 보기 링크를 주세요.</p>
   </header>
-  <nav id="tabs" class="tabs" aria-label="구역 이동"></nav>
+  <!-- 오늘 1등 머리 카드. headline 구역이 채움 (묶음 전에는 rank.js 기본 문장). README 디자인 규칙 -->
+  <div id="headline" class="headline" aria-live="polite"></div>
+  <nav id="tabs" class="tabs" aria-label="구역 묶음"></nav>
 </div>
 </main>
 <script type="module" src="js/main.js"></script>

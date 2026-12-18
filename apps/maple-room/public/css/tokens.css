@@ -15,7 +15,7 @@
   /* 글자 3단 */
   --fg: #eef2fb;
   --fg-2: #aab4ca;
-  --fg-3: #7480a0;
+  --fg-3: #8a94b2;
   /* 강조: 단풍 주황 하나. 보조: 하늘 파랑 */
   --acc: #ff8a3d;
   --acc-ink: #1b0f05;
@@ -31,6 +31,8 @@
   --gold: #ffcc4d;
   --silver: #c9d3e6;
   --bronze: #e39a62;
+  /* 잠재 등급 에픽 (장비 비교) */
+  --epic: #b48cff;
 
   /* 글자 크기. 숫자는 .num (tabular-nums) */
   --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -56,7 +58,7 @@
 
   /* 손가락 최소 높이 */
   --touch: 44px;
-  --tabbar-h: 48px;
+  --tabbar-h: 52px;
   --max-w: 1040px;
   --shadow: 0 10px 30px rgba(0, 0, 0, .28);
 }
@@ -72,7 +74,7 @@
   --line-strong: #cbd2e0;
   --fg: #141a2a;
   --fg-2: #4a5470;
-  --fg-3: #7d87a1;
+  --fg-3: #646e8a;
   --acc: #e8661c;
   --acc-ink: #ffffff;
   --acc-soft: rgba(232, 102, 28, .12);

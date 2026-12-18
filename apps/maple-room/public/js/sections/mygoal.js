@@ -11,7 +11,7 @@ let pick = '';
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
 export default {
-  html: '<section data-group="주간"><div class="sec-head"><h2>내 목표 선언</h2><span class="badge hide" id="scGoalCount"></span></div><div id="scGoal"></div><div id="scGoalEdit" class="pl-edit hide"></div></section>',
+  html: '<section id="myGoalBox" data-group="주간" data-fold="play" data-tab="내목표"><div class="sec-head"><h2>내 목표 선언</h2><span class="badge hide" id="scGoalCount"></span></div><div id="scGoal"></div><div id="scGoalEdit" class="pl-edit hide"></div></section>',
   render() {
     const el = $('scGoal'), edit = $('scGoalEdit');
     const s = socialData();

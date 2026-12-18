@@ -6,7 +6,7 @@ import { derived, notReady, ranked, colorById, svgWidth, pickChips } from '../de
 let sel = '';
 
 export default {
-  html: '<section data-group="분석" data-tab="육각형"><div class="sec-head"><h2>육각형</h2><span class="badge">방 1등 = 100</span></div><div id="hexWait"></div><div class="chips" id="hexPick"></div><svg id="hexagon" class="dv-auto" role="img" aria-label="육각형 비교"></svg><p class="sec-note" id="hexNote"></p></section>',
+  html: '<section data-group="성장" data-tab="육각형"><div class="sec-head"><h2>능력 비교</h2><span class="badge">방 1등 = 100</span></div><div id="hexWait"></div><div class="chips" id="hexPick"></div><svg id="hexagon" class="dv-auto" role="img" aria-label="능력 비교 방사형 그림"></svg><p class="sec-note" id="hexNote"></p></section>',
   render() {
     const svg = $('hexagon'), pickEl = $('hexPick'), note = $('hexNote'), waitEl = $('hexWait');
     const d = derived();

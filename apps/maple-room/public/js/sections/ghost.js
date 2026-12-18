@@ -2,13 +2,14 @@
 // 탭은 "기록" (climb) 에 묶임. 고스트 선은 글자색 (currentColor), 내 선은 멤버 색
 import { $, esc } from '../core.js';
 import { drawLines } from '../chart.js';
+import { eok } from '../format.js';
 import { records, waitHtml, colorById, nameOf, pickRow, keepPick, shortDate } from '../records.js';
 
 let pick = '';
-const tick = (v) => (Math.abs(v) >= 10000 ? (v / 10000).toFixed(Math.abs(v) >= 100000 ? 0 : 1) + '조' : Math.round(v) + '억');
+const tick = eok;
 
 export default {
-  html: '<section id="ghostBox" data-notab><div class="sec-head"><h2>고스트</h2><span class="badge">나 vs 7일 전의 나</span></div><div id="ghostWait"></div><div id="ghostBody"><div class="rc-chips" id="ghostPick"></div><p class="rc-streak" id="ghostLead"></p><div id="ghostEmpty"></div><div class="chart-wrap"><svg id="ghost" class="rc-svg" role="img" aria-label="최근 7일 누적 증가와 그 앞 7일 누적"></svg></div><p class="sec-note" id="ghostNote"></p></div></section>',
+  html: '<section id="ghostBox" data-group="기록" data-notab><div class="sec-head"><h2>고스트</h2><span class="badge">나 vs 7일 전의 나</span></div><div id="ghostWait"></div><div id="ghostBody"><div class="rc-chips" id="ghostPick"></div><p class="rc-streak" id="ghostLead"></p><div id="ghostEmpty"></div><div class="chart-wrap"><svg id="ghost" class="rc-svg" role="img" aria-label="최근 7일 누적 증가와 그 앞 7일 누적"></svg></div><p class="sec-note" id="ghostNote"></p></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);

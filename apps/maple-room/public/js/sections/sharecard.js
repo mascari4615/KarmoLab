@@ -3,30 +3,39 @@
 // - 오늘 요약 = 1등, 고지, 사건 2, 이어달리기 다섯 줄 (서버 /derived 값으로)
 // - 사건 카드 = 소식 하나를 정사각 PNG (canvas). navigator.share 가 되면 공유, 아니면 내려받기. 서버 0
 // 모양은 css/sections/share.css (sh- 접두) + app.css 공용 클래스. 색과 글꼴은 tokens.css 변수를 읽어 씀
-import { $, esc, isDemo, code } from '../core.js';
+import { $, esc, isDemo, code, demoQuery, roomHash } from '../core.js';
 import { derived, notReady, colorById, shortDate } from '../derived.js';
+import { tidy } from '../format.js';
 
 const S = 1080, PAD = 80;
 let pick = '';
 
-/** 공유 주소. 방 코드만 (편집 키 없음). 하위 경로에 얹혀도 같은 자리 */
-export const shareUrl = () => new URL('s/' + (isDemo() ? 'demo' : code()), location.href.split('#')[0]).href;
+/** 공유 주소. 방 코드만 (편집 키 없음). 하위 경로에 얹혀도 같은 자리
+ *  모의 방 변형 (#demo-day1 등) 은 미리보기 주소 (/s/) 가 없어 그 방 주소 그대로 (/s/demo 는 60일 방이라 다른 방) */
+export const shareUrl = () => {
+  const base = location.href.split('#')[0];
+  if (isDemo() && demoQuery()) return base + roomHash();
+  return new URL('s/' + (isDemo() ? 'demo' : code()), base).href;
+};
 
 /** 단톡방에 붙일 글자. 첫 줄 방 이름과 날짜, 다섯 줄, 끝 줄 링크 */
 export function summaryText(d, url) {
   const top = d.medals?.today?.[0];
   const arrivals = (d.milestones || []).flatMap((b) => b.arrivals.filter((a) => a.d === d.today).map((a) => ({ level: b.level, a }))).sort((x, y) => y.level - x.level);
   const items = (d.news?.[0]?.d === d.today ? d.news[0].items : []).filter((n) => n.kind !== 'milestone').slice(0, 2);
+  // 1등 칸은 1등 이야기만: 첫날은 정해지지 않았다고, 모두 쉰 날은 쉬었다고 (오늘의 한 줄을 끼우지 않음)
+  const first = top ? `1등 ${top.name} ${tidy(top.gainText)}` : d.firstDay ? '1등은 내일부터 (기록 첫날)' : '1등 없음 (모두 쉬었어요)';
   const lines = [
     `[${d.name}] ${shortDate(d.today)} 오늘 요약`,
-    top ? `1등 ${top.name} ${top.gainText}` : `1등 ${d.todayLine.text}`,
-    arrivals.length ? `고지 ${arrivals[0].a.name} ${arrivals[0].level} 도착 (방 ${arrivals[0].a.order}착)` : `고지 ${d.reachForecast.text}`,
-    `사건 ${items[0]?.text ?? '오늘은 조용해요'}`,
-    `사건 ${items[1]?.text ?? '-'}`,
+    first,
+    arrivals.length ? `고지 ${arrivals[0].a.name} ${arrivals[0].level} 도착 (방 ${arrivals[0].a.order}착)` : `고지 ${tidy(d.reachForecast.text)}`,
+    `사건 ${items[0] ? tidy(items[0].text) : '오늘은 조용해요'}`,
+    // 두 번째 사건이 없으면 줄째 뺌 (「사건 -」 금지)
+    ...(items[1] ? [`사건 ${tidy(items[1].text)}`] : []),
     d.relay.text,
     url,
   ];
-  return lines.join('\n');
+  return lines.filter(Boolean).join('\n');
 }
 
 /** 최근 소식 가운데 카드 후보 (점수 높은 순 6개) */
@@ -76,7 +85,7 @@ async function copy(text, msg) {
 }
 
 export default {
-  html: '<section id="shareBox" data-tab="공유"><div class="sec-head"><h2>단톡방 공유</h2><span class="badge">보기 전용</span></div><div id="shareWait"></div><div id="shareBody">'
+  html: '<section id="shareBox" data-group="소식" data-tab="공유"><div class="sec-head"><h2>단톡방 공유</h2><span class="badge">보기 전용</span></div><div id="shareWait"></div><div id="shareBody">'
     + '<h3 class="sh-sub">미리보기 링크</h3><div class="row sh-link"><input id="shareUrl" readonly aria-label="공유 링크"><button type="button" class="primary small" id="shareCopy">링크 복사</button></div><p class="sec-note" id="shareMsg">단톡방에 붙이면 방 이름과 오늘의 한 줄이 미리보기로 떠요. 편집은 안 되는 보기 링크예요</p>'
     + '<h3 class="sh-sub">오늘 요약</h3><pre class="sh-summary" id="shareSummary"></pre><div class="row"><button type="button" class="small" id="summaryCopy">요약 복사</button><span class="msg" id="summaryMsg"></span></div>'
     + '<h3 class="sh-sub">사건 카드</h3><div class="rc-chips sh-pick" id="cardPick"></div><div class="sh-card" id="cardBox"></div><div class="row pl-save"><button type="button" class="primary small" id="cardShare">공유</button><button type="button" class="small" id="cardSave">이미지로 저장</button><span class="msg" id="cardMsg"></span></div>'

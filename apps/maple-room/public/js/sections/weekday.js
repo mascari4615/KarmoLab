@@ -5,11 +5,11 @@ import { $, esc, fix, series, dailyExact, shownMembers, visible, colorOf } from 
 const NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 export default {
-  html: '<section id="dowBox" data-group="분석" data-tab="요일"><div class="sec-head"><h2>요일별 활동</h2><span class="badge" title="칸 색이 진할수록 그 요일에 많이 오름. 점은 그 멤버가 가장 많이 오른 요일">진할수록 많이, 점 = 최다</span></div><div id="dow" class="heat"></div></section>',
+  html: '<section id="dowBox" data-group="성장" data-tab="요일"><div class="sec-head"><h2>요일별 활동</h2><span class="badge" title="칸 색이 진할수록 그 요일에 많이 오름. 점은 그 멤버가 가장 많이 오른 요일">진할수록 많이, 점 = 최다</span></div><div id="dow" class="heat"></div></section>',
   render({ empty, emptyText }) {
     $('dowBox').classList.toggle('hide', !visible().length);
     const el = $('dow');
-    if (empty) { el.innerHTML = `<div class="none" style="grid-column:1/-1">${esc(emptyText)}</div>`; return; }
+    if (empty) { el.innerHTML = `<div class="none span-all">${esc(emptyText)}</div>`; return; }
     let html = '<span></span>' + NAMES.map((n, i) => `<span class="h${i === 0 || i === 6 ? ' we' : ''}">${n}</span>`).join('');
     shownMembers().forEach((m) => {
       const s = series(m), dl = dailyExact(s), sum = Array(7).fill(0);

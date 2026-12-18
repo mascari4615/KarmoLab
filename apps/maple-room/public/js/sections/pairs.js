@@ -16,7 +16,7 @@ function pairRow(p, rules, live) {
 }
 
 export default {
-  html: '<section data-group="주간"><div class="sec-head"><h2>이번 주 짝 퀘스트</h2><span class="badge hide" id="scPairsWeek"></span></div><div id="scPairs"></div></section>',
+  html: '<section id="pairsBox" data-group="주간" data-tab="짝"><div class="sec-head"><h2>이번 주 짝 퀘스트</h2><span class="badge hide" id="scPairsWeek"></span></div><div id="scPairs"></div></section>',
   render() {
     const el = $('scPairs');
     const s = socialData();

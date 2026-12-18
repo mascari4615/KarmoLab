@@ -1,6 +1,7 @@
 // 잔디 달력 (25), 휴식권 연속 (42), 터줏대감 (9), 단짝 연속 (N4). 탭은 "기록" (climb) 에 묶임
 // 잔디 = 목요일 시작 주 x 요일, 칸 진하기는 본인 최대 증가 대비 4단계. 칸을 누르면 그날 증가
 import { $, esc } from '../core.js';
+import { lv as lvText } from '../format.js';
 import { records, waitHtml, colorById, nameOf, personChip, pickRow, keepPick, shortDate, dow } from '../records.js';
 
 let pick = '';
@@ -28,7 +29,7 @@ function dayLine(g) {
     const weeks = Math.ceil(g.cells.length / 7);
     return `${recorded < weeks * 7 ? `기록 ${recorded}일` : `최근 ${weeks}주`} 중 ${g.grown}일 성장. 칸을 누르면 그날 증가`;
   }
-  const lv = c.lv != null ? ` Lv.${c.lv} ${c.rate.toFixed(1)}%` : '';
+  const lv = c.lv != null ? ' ' + lvText(c.lv, c.rate) : '';
   return `${shortDate(c.d)} (${dow(c.d)}) ${c.gainText ?? '기록 없음'}${lv}${c.filled ? ' (빈 날을 앞뒤로 나눈 추정)' : ''}`;
 }
 
@@ -41,7 +42,7 @@ function streakLine(s) {
 }
 
 export default {
-  html: '<section id="grassBox" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권은 주 (목요일 시작) 마다 한 장, 그 주 첫 쉬는 날에 자동으로 써서 연속이 안 끊겨요</p></div></section>',
+  html: '<section id="grassBox" data-group="기록" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권은 주 (목요일 시작) 마다 한 장, 그 주 첫 쉬는 날에 자동으로 써서 연속이 안 끊겨요</p></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);
@@ -73,7 +74,7 @@ export default {
     const top = v.rows.filter((r) => r.days > 0).slice(0, 5);
     $('vet').innerHTML = top.length
       ? '<ol class="rc-list">' + top.map((r, i) => `<li><span class="rc-rank num${v.winners.includes(r.memberId) ? ' rc-m1' : ''}">${v.winners.includes(r.memberId) ? '왕' : i + 1}</span>${personChip(r.memberId, r.name)}<span class="rc-val"><b class="num">${r.days}/${v.window}일</b><small class="num">${esc(r.totalText)}</small></span></li>`).join('') + '</ol>'
-        + (top.length > 1 && top[0].days === top[1].days ? '<p class="sec-note">성장일이 같으면 그동안 올린 경험치 합이 큰 사람</p>' : '')
+        + (top.length > 1 && top[0].days === top[1].days ? '<p class="sec-note">성장일이 같으면 시즌 전체 성장일이 많은 사람, 그것도 같으면 경험치 합이 큰 사람</p>' : '')
       : `<div class="empty">${anyData ? '최근 14일에 성장한 날이 아직 없어요' : '터줏대감은 내일부터. 전날보다 오른 날을 세요'}</div>`;
     const pairs = d.pairs.filter((p) => p.streak > 0).slice(0, 3);
     $('pairs').innerHTML = pairs.length
