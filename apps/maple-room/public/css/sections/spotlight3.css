@@ -1,0 +1,14 @@
+/* 4차 아이디어 묶음 구역 (매일 다시 열 이유, 주 마감). sp- 공용 (spotlight.css) 위에 d4- 접두만. 값은 tokens.css 변수만, 빈 상태는 .empty (app.css) */
+.d4-mute{color:var(--fg-3);font-size:var(--fs-xs)}
+.d4-up{color:var(--up);font-weight:700}
+.d4-down{color:var(--down);font-weight:700}
+.d4-list li{flex-direction:column;align-items:stretch;gap:var(--sp-1)}
+.d4-list .sp-right b{display:inline;font-size:var(--fs-sm)}
+
+/* 오늘의 문턱 (D1) */
+.d4-th-head{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.d4-ths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-1)}
+.d4-th{display:flex;flex-direction:column;min-width:0;padding:var(--sp-1) var(--sp-2);border-radius:var(--radius-sm);background:var(--surface-2)}
+.d4-th small{font-size:var(--fs-xs);color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d4-th b{font-size:var(--fs-sm);color:var(--fg);overflow-wrap:anywhere}
+.d4-th-done{font-size:var(--fs-xs);color:var(--up);font-weight:700}

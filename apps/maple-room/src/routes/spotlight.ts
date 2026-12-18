@@ -50,6 +50,7 @@ import { etaCheck } from '../derive/eta-check.ts';
 import { symbolMap } from '../derive/symbol-map.ts';
 import { hexaProgress } from '../derive/hexa-progress.ts';
 import { onlyYou } from '../derive/only-you.ts';
+import { todayThresholds } from '../derive/thresholds.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -61,6 +62,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
   const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, from), ...(upTo ? { today: upTo } : {}) });
   const today = droom.today;
   const comp = withoutSpectators(droom, spectatorIds(prefs));
+  const compIds = new Set(comp.tracks.map((t) => t.id));
   return jsonSafe({
     today,
     from,
@@ -94,6 +96,9 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     symbols: symbolMap(droom, today),
     hexa: hexaProgress(droom, from, today),
     only: onlyYou(droom, from, today),
+    // 4차 (매일 다시 열 이유, 주 마감)
+    thresholds: todayThresholds(droom, compIds, from, today),
+    // 4차 끝
   });
 }
 

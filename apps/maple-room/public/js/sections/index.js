@@ -90,6 +90,7 @@ export const SECTIONS = [
   'symbolmap',
   'hexaprog',
   'onlyyou',
+  'thresholds',
   'manage',
   'settings',
   'memberprefs',
