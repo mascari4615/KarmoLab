@@ -136,9 +136,10 @@ input::placeholder{color:var(--fg-3)}
 .subtabs{display:flex;gap:var(--sp-2);margin:0 0 var(--sp-3);overflow-x:auto;scrollbar-width:none;padding:2px 0 var(--sp-1)}
 .subtabs::-webkit-scrollbar{display:none}
 .subtabs:empty{display:none}
-.subtabs button{flex:1 0 auto;min-height:var(--touch);padding:0 var(--sp-4);border-radius:var(--pill);border:2px solid var(--line-strong);background:var(--surface);color:var(--fg-2);font-weight:800;box-shadow:0 3px 0 var(--line-strong);transform:translateY(0);transition:transform .08s,box-shadow .08s}
-.subtabs button:active{transform:translateY(3px);box-shadow:0 0 0 var(--line-strong)}
-.subtabs button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 55%,#000)}
+.subtabs button{flex:1 0 auto;min-height:var(--touch);padding:0 var(--sp-4);border-radius:var(--pill);border:1px solid var(--line);background:transparent;color:var(--fg-2);font-size:var(--fs-sm);font-weight:800;box-shadow:0 2px 0 var(--line);transition:transform .08s,box-shadow .08s}
+.subtabs button:active{transform:translateY(2px);box-shadow:none}
+.subtabs button.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc);box-shadow:0 2px 0 color-mix(in srgb,var(--acc) 45%,transparent)}
+@media (min-width:760px){.subtabs button{flex:0 0 auto;min-width:96px}}
 .tabs button:not(.on):hover{color:var(--fg)}
 
 /* 그래프 위 조작 줄 (기간, 멤버). 카드가 아닌 얇은 줄 */
@@ -181,7 +182,9 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 /* 칭호 칩 (순위 줄 이름 옆 하나, 나머지는 +수) */
 .tchip{flex:0 1 auto;max-width:9em;min-width:0;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;height:20px;padding:0 6px;border-radius:6px;font-size:var(--fs-xs);font-weight:800;letter-spacing:-.02em;background:var(--acc-soft);color:var(--acc)}
 .tchip i{font-style:normal;color:var(--fg-2);font-weight:700}
-@media (max-width:419px){.tchip i{display:none}}
+@media (max-width:419px){.tchip i{display:none}
+  .hero{grid-template-columns:84px minmax(0,1fr) auto}.hero-fig{width:84px;height:84px}.av.hero-av{width:78px;height:78px;font-size:32px}
+  .hero.win .hero-line{display:none}}
 /* 오른쪽: 총 경험치 (리그 XP 자리), 오늘 증가 */
 .xp{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.2;text-align:right}
 .xp b{font-size:var(--fs-md);font-weight:900;letter-spacing:-.02em}

@@ -39,7 +39,9 @@ function rowView(m, d) {
     const gain = d.firstDay ? '' : e.todayGain && e.todayGain !== '0' ? `<span class="gain num">오늘 ${esc(tidy(e.todayGainText))}</span>` : '<span class="gain zero">오늘 쉼</span>';
     // 누적 메달 (금, 은, 동 수). 0 은 뺌. 전에는 칭호 구역의 표였음
     const c = d.medals?.counts?.find((x) => x.memberId === m.id);
-    const medals = c ? [['m1', c.gold, '금'], ['m2', c.silver, '은'], ['m3', c.bronze, '동']].filter((x) => x[1] > 0).map(([k, n, t]) => `<span class="mt ${k}" title="누적 ${t} 메달 ${n}개"><i aria-hidden="true"></i>${n}</span>`).join('') : '';
+    // 폰 폭에서 셋을 다 놓으면 잘려서 가장 높은 메달 하나와 그 수만, 전부는 title (금 39, 은 0, 동 0)
+    const best = c ? [['m1', c.gold], ['m2', c.silver], ['m3', c.bronze]].find((x) => x[1] > 0) : null;
+    const medals = best ? `<span class="mt ${best[0]}" title="${esc(`누적 메달 금 ${c.gold}, 은 ${c.silver}, 동 ${c.bronze}`)}" aria-label="${esc(`누적 메달 금 ${c.gold}, 은 ${c.silver}, 동 ${c.bronze}`)}"><i aria-hidden="true"></i>${best[1]}</span>` : '';
     return { big: tidy(e.formatExp), gain, short: d.firstDay ? '' : e.todayGain && e.todayGain !== '0' ? tidy(e.todayGainText) : '쉼', chip, lv: lv(e.lv, e.rate), medals, today: d.firstDay ? 0 : Number(e.todayGain || 0) };
   }
   const g = lastGain(m);
@@ -65,7 +67,8 @@ export default {
     headline(rows);
     // 표정: 오늘 1등 = 서버 메달판 오늘 1등 (총 경험치 증가 기준, 칭호 MVP 와 같음). 묶음 전이나 첫날은 1등 없음
     const faces = roomFaces(rows, ok ? (d.medals?.today?.[0]?.memberId ?? null) : null);
-    $('rankBadge').textContent = !rows.length ? '총 경험치' : ok ? `총 경험치, ${d.firstDay ? '첫날' : `${+d.today.slice(5, 7)}/${+d.today.slice(8, 10)}`}` : '레벨 순 (계산 중)';
+    // 줄 아래 막대의 뜻은 배지가 말함 (첫날은 막대 없음)
+    $('rankBadge').textContent = !rows.length ? '총 경험치' : ok ? (d.firstDay ? '총 경험치, 첫날' : '총 경험치 순, 막대 = 오늘') : '레벨 순 (계산 중)';
     const list = $('rank');
     list.style.setProperty('--rows', String(Math.ceil(rows.length / 2)));
     const views = rows.map((m) => rowView(m, ok ? d : null));
