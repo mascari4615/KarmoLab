@@ -61,7 +61,7 @@ export function insightsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: 
     // 두 배 도전 성공은 한 칸 건너뛰기 (2차 B26, /prefs 전시대와 같은 셈)
     tiers: tiersWithSkips(droom, seasonStart, challenges, today),
     scoreParts: scoreParts(droom, today),
-    chemistry: chemistry(droom, today),
+    chemistry: chemistry(droom, today, seasonStart),
     runs: bestRunsBoard(droom, today),
     notes: dayNotes(droom, today),
     ladder: ladder(droom, today),

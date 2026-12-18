@@ -9,6 +9,7 @@ import { addDays, formatExp } from './common.ts';
 import type { DerivedRoom } from './exp.ts';
 import { exactDays, meanGain, type GainDay } from './spot-days.ts';
 import { one } from './awards.ts';
+import { firstRealDay } from './chemistry.ts';
 
 export const FORM_RULES = { recent: 7, minRecent: 3, swing: 15 } as const;
 export const FORM_LABEL = { up: '상승세', down: '하락세', flat: '유지' } as const;
@@ -19,8 +20,12 @@ const maxGain = (xs: GainDay[]) => xs.reduce((a, x) => (x.gain > a ? x.gain : a)
 const pctDelta = (a: bigint, b: bigint) => (b > 0n ? Number(((a - b) * 1000n) / b) / 10 : a > 0n ? 100 : 0);
 const signed = (x: number, unit: string) => `${x > 0 ? '+' : ''}${one(x)}${unit}`;
 
-export function form(room: DerivedRoom, from: string, today: string = room.today) {
-  const cut = addDays(today, -(FORM_RULES.recent - 1));
+export function form(room: DerivedRoom, from0: string, today: string = room.today) {
+  // 기간 시작과 최근 7일 시작은 첫 실제 기록보다 앞으로 안 감 (점검 7차 중4: 기록 하루인 방에서 「12/11 ~ 12/17」)
+  const first = firstRealDay(room) ?? today;
+  const from = first > from0 ? first : from0;
+  const cut0 = addDays(today, -(FORM_RULES.recent - 1));
+  const cut = from > cut0 ? from : cut0;
   const rows = room.tracks.map((tr) => {
     const all = exactDays(tr, from, today);
     const recent = all.filter((x) => x.d >= cut);

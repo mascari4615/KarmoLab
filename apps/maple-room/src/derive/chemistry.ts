@@ -46,8 +46,17 @@ export interface ChemistryPair {
   text: string;
 }
 
-export function chemistry(room: DerivedRoom, asOf: string = room.today) {
-  const from = addDays(asOf, -(CHEMISTRY_RULES.window - 1));
+/** 방에서 가장 이른 실제 (가상 아님) 점 날짜. 없으면 null */
+export const firstRealDay = (room: DerivedRoom): string | null =>
+  room.tracks.reduce<string | null>((a, t) => { const d = t.days.find((x) => !x.virtual)?.d; return d && (!a || d < a) ? d : a; }, null);
+
+/**
+ * start = 기간 시작 (방 시즌이나 보는 사람 기간 from). 창 시작 = max(asOf - 27, start, 첫 실제 기록)
+ * (점검 7차 중4: 기록 하루인 방에서도 「11/20 ~ 12/17」 처럼 기간과 기록 밖 날짜를 보였음)
+ */
+export function chemistry(room: DerivedRoom, asOf: string = room.today, start = '') {
+  const first = firstRealDay(room) ?? asOf;
+  const from = [addDays(asOf, -(CHEMISTRY_RULES.window - 1)), start, first].reduce((a, b) => (b > a ? b : a));
   const dates: string[] = [];
   for (let d = from; d <= asOf; d = addDays(d, 1)) dates.push(d);
   // 멤버별 날짜 -> 평균으로 나눈 증가

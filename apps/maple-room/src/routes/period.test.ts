@@ -119,6 +119,24 @@ describe('기간 하나', () => {
     }
   });
 
+  it('궁합 28일 창과 폼 카드 7일 창은 기간과 첫 기록 밖으로 안 나감 (점검 7차 중4)', async () => {
+    // 기록 하루 (#demo-day1), 이틀 (#demo-day2): 「11/20 ~ 12/17」, 「12/11 ~ 12/17」 이던 것
+    for (const v of ['day1', 'day2']) {
+      const ins = await get(`/api/demo/insights?v=${v}`);
+      const first = v === 'day1' ? '2026-12-17' : '2026-12-16';
+      assert.deepEqual([ins.chemistry.from, ins.chemistry.to], [first, '2026-12-17'], v);
+      assert.equal(ins.chemistry.ready, 0, v);
+      const sp = await get(`/api/demo/spotlight?v=${v}`);
+      assert.deepEqual([sp.form.recentFrom, sp.form.to], [first, '2026-12-17'], v);
+      assert.equal(sp.form.rows.filter((r: { ready: boolean }) => r.ready).length, 0, v);
+    }
+    // 7일 칩: 궁합도 기간 시작부터
+    const ins7 = await get('/api/demo/insights?from=2026-12-11&to=2026-12-17');
+    assert.deepEqual([ins7.chemistry.from, ins7.chemistry.to], ['2026-12-11', '2026-12-17']);
+    // 방 기본 60일: 최근 28일 그대로
+    assert.equal((await get('/api/demo/insights')).chemistry.from, '2026-11-20');
+  });
+
   it('보는 사람 기간이 틀리면 방 기본', async () => {
     for (const q of ['from=2026-10-01', 'from=2026-12-01&to=2026-12-20', 'from=2026-12-10&to=2026-12-01', 'from=2026-02-30', 'from=abc', 'from=']) {
       const d = await get(`/api/rooms/${CODE}/derived?${q}`);
