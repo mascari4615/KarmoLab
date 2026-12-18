@@ -28,3 +28,17 @@
 .sp-aw-val{font-size:var(--fs-lg);font-weight:800;color:var(--fg);overflow-wrap:anywhere}
 .sp-aw small,.sp-aw-need{font-size:var(--fs-xs);color:var(--fg-3);overflow-wrap:anywhere}
 .sp-crowns{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+
+/* 상대 전적 (C2) */
+.sp-h-wrap{overflow-x:auto;margin-top:var(--sp-3);-webkit-overflow-scrolling:touch}
+.sp-h{display:grid;grid-template-columns:minmax(64px,88px) repeat(var(--n),minmax(40px,1fr));gap:3px;min-width:calc(64px + var(--n) * 43px)}
+.sp-h-top{display:grid;place-items:center;padding-bottom:var(--sp-1)}
+.sp-h-left{display:flex;align-items:center;gap:6px;min-width:0}
+.sp-h-left small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs);color:var(--fg-2);font-weight:700}
+.sp-h-left .sp-dot{width:22px;height:22px;font-size:var(--fs-2xs)}
+.sp-h-cell,.sp-h-self{display:grid;place-items:center;height:40px;border-radius:6px;font-size:var(--fs-xs)}
+.sp-h-self{background:repeating-linear-gradient(135deg,var(--surface-2) 0 4px,transparent 4px 8px)}
+.sp-h-cell{background:var(--surface-2);color:var(--fg)}
+.sp-h-cell.win{background:color-mix(in srgb,var(--up) var(--s),var(--surface-2))}
+.sp-h-cell.lose{background:color-mix(in srgb,var(--down) var(--s),var(--surface-2))}
+.sp-rank{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:var(--fs-xs);font-weight:800;color:var(--fg-2);background:var(--surface-2)}

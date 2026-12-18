@@ -70,6 +70,8 @@ describe('spotlight', () => {
     assert.ok(!text.includes('ocid'));
     assert.ok(body.awards.counts.every((c: any) => c.id !== 'pid1aaaaaaaa'));
     assert.ok(body.awards.awards.every((a: any) => !a.leaders.includes('pid1aaaaaaaa')));
+    assert.ok(!body.h2h.order.includes('pid1aaaaaaaa') && !body.h2h.waiting.includes('pid1aaaaaaaa'));
+    assert.equal(body.h2h.order.length, 4);
   });
 
   it('보는 사람 기간: from, to 를 따르고 틀리면 방 기본', async () => {

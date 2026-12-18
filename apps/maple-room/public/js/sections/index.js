@@ -64,6 +64,7 @@ export const SECTIONS = [
   'markers',
   'powerrank',
   'awards',
+  'h2h',
   'manage',
   'settings',
   'memberprefs',

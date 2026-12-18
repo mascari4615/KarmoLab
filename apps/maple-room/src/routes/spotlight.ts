@@ -4,7 +4,7 @@
  * - GET /api/demo/spotlight         모의 방 (?v=day1|day2|empty, routes/demo.ts demoSource)
  * - 기간: src/period.ts (방 시즌 또는 ?from&to 보는 사람 기간), 응답 period. 기간 끝 뒤 기록은 잘라서
  * - 「구경만」 멤버 (2차 B15) 는 1등을 겨루는 판 (왕관, 상대 전적) 에서만 뺌
- * - 담는 것: 기간 왕관 격자 C1 (awards)
+ * - 담는 것: 기간 왕관 격자 C1 (awards), 상대 전적표 C2 (h2h)
  * - 방 갱신 시각 + 멤버 마지막 점 + 매일 수집 시각 + 설정이 같으면 메모리 캐시 재사용
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
@@ -16,6 +16,7 @@ import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../per
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
 import { awards } from '../derive/awards.ts';
+import { headToHead } from '../derive/h2h.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -32,6 +33,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     from,
     members: droom.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     awards: awards(comp, from, today),
+    h2h: headToHead(comp, from, today),
   });
 }
 
