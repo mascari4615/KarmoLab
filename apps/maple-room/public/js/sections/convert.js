@@ -22,7 +22,7 @@ export default {
       const u = (pace ? r.paceUnits : r.units).find((x) => x.key === unit);
       return u ? u.text : null;
     };
-    el.innerHTML = `<div class="seg" id="convertPick">${keys.map(([k, l]) => `<button type="button" data-k="${esc(k)}" class="${k === unit ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`
+    el.innerHTML = `<div class="seg wrap" id="convertPick">${keys.map(([k, l]) => `<button type="button" data-k="${esc(k)}" class="${k === unit ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`
       + `<ul class="ct-list">${rows.map((r) => {
         const v = val(r, false), p = val(r, true);
         return `<li>${who(d, r.memberId)}<span class="ct-right"><b class="num">${esc(v ?? '해당 없음')}</b><small class="num">${shortDate(r.d)} +${esc(r.gainText)}${p ? `, 7일 평균 ${esc(p)}` : ''}</small></span></li>`;

@@ -31,11 +31,13 @@ export function drawLines(svg, opts) {
   svg._chart = opts;
   // 좌표계 = 실제 폭. 늘이기 없이 그려 좁은 화면에서도 글자와 점이 안 찌그러짐
   // 숨은 묶음 (폭 0) 에서는 그리지 않음. 탭을 고르면 shell.js 가 바로 다시 그림 (900 폭으로 그려 쪼그라든 채 보이던 문제)
-  const cw = Math.round(svg.getBoundingClientRect().width);
+  const box = svg.getBoundingClientRect();
+  const cw = Math.round(box.width);
   if (!cw) { svg.innerHTML = ''; return true; }
-  const W = Math.max(300, cw), H = 300;
+  // 높이도 실제 높이 (CSS 가 그래프마다 정함, 성장 그래프는 화면 폭 가득에 더 높게). 못 재면 300
+  const W = Math.max(300, cw), H = Math.max(200, Math.round(box.height) || 300);
   const wide = W >= 640;
-  const L = 8, T = 14, B = 26, R = wide ? 150 : 86;
+  const L = 8, T = 14, B = 26, R = wide ? 156 : 92;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const dates = [...new Set(lines.flatMap((l) => l.points.map((p) => p.d)))].sort();
   const vals = lines.flatMap((l) => l.points.map((p) => p.v)).filter((x) => x != null);
@@ -113,16 +115,19 @@ export function drawLines(svg, opts) {
     }
     out += `<g${op}>${g}</g>`;
   }
-  // 선 끝 이름표. 위에서부터 최소 간격 (글자 높이 + 여유) 으로 밀고, 아래로 넘치면 위로 되밀기
-  // 이름표에는 카드 색 테두리 (paint-order stroke) 를 둘러 지나가는 선 위에서도 읽히게. 탭하면 그 선만 진하게
+  // 선 끝 이름표 (개편 6): 모두 오른쪽 여백 한 세로줄 (선 끝 x 중 가장 오른쪽 + 14) 에 붙여 세우고, 밀린 이름표는 꺾인 끌줄로 자기 점과 이음.
+  // 예전에는 점 바로 옆 (x + 10) 에 두고 짧은 사선으로 이어 이웃한 두 이름이 점과 겹쳐 보였음 (5회차 비판)
+  // 위에서부터 최소 간격 (글자 높이 + 여유) 으로 밀고, 아래로 넘치면 위로 되밀기. 자리가 모자라면 간격을 줄임 (14 아래로는 안 줄임)
   ends.sort((a, b) => a.y - b.y);
-  const gap = 17;
+  const gap = Math.max(14, Math.min(18, (H - B - T - 4) / Math.max(1, ends.length - 1)));
   ends.forEach((e, i) => { e.ly = Math.max(e.y, i ? ends[i - 1].ly + gap : T + 4); });
   for (let i = ends.length - 1; i >= 0; i--) { const max = i === ends.length - 1 ? H - B : ends[i + 1].ly - gap; if (ends[i].ly > max) ends[i].ly = max; }
+  const col = Math.max(...ends.map((e) => e.x)) + 14;
   for (const e of ends) {
-    const lx = e.x + 10;
+    const lx = col;
     const op = e.faded ? ' opacity=".45"' : '';
-    if (Math.abs(e.ly - e.y) > 2) out += `<path d="M${e.x + 5} ${e.y} L${lx - 2} ${e.ly}" stroke="${e.color}" stroke-opacity=".5" fill="none"${op}/>`;
+    // 끌줄: 점에서 오른쪽으로, 이름표 높이로 꺾어 이름표 앞까지 (밀리지 않은 이름표는 짧은 가로선)
+    out += `<path d="M${e.x + 6} ${e.y} H${lx - 8} L${lx - 3} ${e.ly}" stroke="${e.color}" stroke-opacity="${Math.abs(e.ly - e.y) > 2 ? '.6' : '.35'}" fill="none"${op}/>`;
     const name = e.name.length > 7 ? e.name.slice(0, 6) + '…' : e.name;
     out += `<text class="ch-end" data-n="${esc(e.name)}" x="${lx}" y="${e.ly + 4}" font-size="12" font-weight="800" fill="${e.color}" ${HALO}${op}>${esc(name)}${wide ? `<tspan dx="6" font-weight="600" fill="currentColor" opacity=".75" class="num">${esc(tick(e.v))}</tspan>` : ''}</text>`;
   }

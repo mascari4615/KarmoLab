@@ -1,14 +1,42 @@
-// 그래프. 지표 (레벨+경험치, 일일 성장, 전투력, 유니온) 와 보기 방식 (절대, 시작점 맞추기)
+// 성장 그래프 (개편 6). 화면 폭 가득, 조작은 그래프 위 한 줄 (.gbar): 지표, 증가분 켜기, 기간, 멤버 얼굴
+// 예전 네 단 (기간 줄, 멤버 줄, 보기 방식, 지표) 을 한 줄로 합침. 기간 (state.days) 과 멤버 끄기 (state.off) 는
+// 같은 탭의 표, 요일, 페이서도 같이 씀 (core.js 상태)
 // 범례 없음: 선 끝에 이름과 마지막 값 (chart.js)
-import { $, state, fmt, prog, series, dailyOf, shownMembers, visible, colorOf, buttonRow } from '../core.js';
+import { $, esc, state, fmt, prog, series, dailyOf, shownMembers, visible, colorOf, buttonRow, render } from '../core.js';
 import { drawLines } from '../chart.js';
+import { faceAvatar } from '../face.js';
 
 const METRICS = [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']];
+const DAYS = [[7, '7일'], [14, '14일'], [30, '30일'], [60, '60일']];
+
+// 멤버 얼굴 단추: 누르면 그래프, 표, 요일 막대에서 끄고 켬. 이름은 aria-label 과 title
+function faces() {
+  const box = $('members');
+  box.innerHTML = '';
+  for (const m of visible()) {
+    const on = !state.off.has(m.id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'gface' + (on ? '' : ' off');
+    b.style.setProperty('--c', colorOf(m));
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', m.name + (on ? ' 끄기' : ' 켜기'));
+    b.title = m.name + (on ? ' (눌러서 끄기)' : ' (눌러서 켜기)');
+    b.innerHTML = faceAvatar(m, null, 'xs') + `<span class="gface-n">${esc(m.name)}</span>`;
+    b.onclick = () => { on ? state.off.add(m.id) : state.off.delete(m.id); render(); };
+    box.appendChild(b);
+  }
+}
 
 export default {
   html: `<section id="chartBox" data-group="성장" data-tab="그래프">
-    <div class="sec-head"><h2>성장 그래프</h2><div class="seg" id="modes" role="group" aria-label="보기 방식"></div></div>
-    <div class="seg mb-3" id="metrics" role="group" aria-label="지표"></div>
+    <h2 class="sr">성장 그래프</h2>
+    <div class="gbar" role="toolbar" aria-label="그래프 조작">
+      <div class="seg" id="metrics" role="group" aria-label="지표"></div>
+      <button type="button" class="gtoggle" id="relToggle" aria-pressed="false" title="시작점을 0 에 맞춰 늘어난 만큼만">증가분</button>
+      <div class="seg" id="range" role="group" aria-label="기간"></div>
+      <div class="gfaces" id="members" role="group" aria-label="멤버 끄고 켜기"></div>
+    </div>
     <div class="chart-wrap"><svg id="chart" viewBox="0 0 900 300" role="img" aria-label="멤버별 성장 꺾은선 그래프"></svg></div>
     <p class="sec-note" id="note"></p>
   </section>`,
@@ -17,9 +45,14 @@ export default {
     $('chartBox').classList.toggle('hide', !visible().length);
     $('chart').classList.toggle('hide', empty);
     buttonRow('metrics', METRICS, state.metric, (k) => (state.metric = k));
-    buttonRow('modes', [['abs', '값'], ['rel', '증가분']], state.mode, (k) => (state.mode = k));
-    // 일일 성장은 이미 차이값이라 시작점 맞추기 무의미
-    for (const b of $('modes').children) b.disabled = state.metric === 'daily';
+    buttonRow('range', DAYS, state.days, (k) => (state.days = k));
+    // 증가분 = 시작점 맞추기. 일일 성장은 이미 차이값이라 끔
+    const rel = $('relToggle');
+    rel.disabled = state.metric === 'daily';
+    rel.classList.toggle('on', state.mode === 'rel' && !rel.disabled);
+    rel.setAttribute('aria-pressed', String(state.mode === 'rel'));
+    rel.onclick = () => { state.mode = state.mode === 'rel' ? 'abs' : 'rel'; render(); };
+    faces();
     if (empty) { $('chart').innerHTML = ''; $('note').textContent = emptyText; return; }
     const all = shownMembers().map((m) => {
       const s = series(m);

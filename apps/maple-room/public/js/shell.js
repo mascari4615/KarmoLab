@@ -38,7 +38,7 @@ const LAYOUT = {
   voteBox: ['주간', '함께'], cheerBox: ['주간', '함께'], pokeBox: ['주간', '함께'], myGoalBox: ['주간', '함께'], betsBox: ['주간', '함께'],
   recapBox: ['주간', '결산'], '썬데이': ['주간', '결산'], rarityBox: ['주간', '결산'],
   grassBox: ['기록', '잔디'], ghostBox: ['기록', '잔디'], thenNowBox: ['기록', '비교'], clubsBox: ['기록', '비교'],
-  rangeBox: ['성장', '그래프'], membersBox: ['성장', '그래프'], chartBox: ['성장', '그래프'], cmpBox: ['성장', '그래프'], dowBox: ['성장', '그래프'], pacerBox: ['성장', '그래프'],
+  chartBox: ['성장', '그래프'], cmpBox: ['성장', '그래프'], dowBox: ['성장', '그래프'], pacerBox: ['성장', '그래프'],
   '육각형': ['성장', '능력'], homeworkBox: ['성장', '능력'], '환산': ['성장', '능력'], detailBox: ['성장', '능력'],
   '소식': ['소식', '소식'], '운세': ['소식', '놀이'], shareBox: ['소식', '놀이'],
   equipBox: ['장비', '변화'], hallBox: ['장비', '전당'],

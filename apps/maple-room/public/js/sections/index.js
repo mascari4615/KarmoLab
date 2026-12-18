@@ -22,8 +22,6 @@ export const SECTIONS = [
   'bets',
   'rarity',
   'sunday',
-  'range',
-  'members',
   'charts',
   'homework',
   'pacer',

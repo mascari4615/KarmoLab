@@ -9,7 +9,7 @@ const FIRST = 3;
 let open = false;
 
 export default {
-  html: '<section data-group="소식" data-tab="소식"><div class="sec-head"><h2>소식</h2><span class="badge" id="feedRange"></span></div><div id="feed"></div></section>',
+  html: '<section id="feedBox" data-group="소식" data-tab="소식"><div class="sec-head"><h2>소식</h2><span class="badge" id="feedRange"></span></div><div id="feed"></div></section>',
   render() {
     const el = $('feed');
     const d = derived();

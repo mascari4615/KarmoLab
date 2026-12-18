@@ -68,6 +68,8 @@ input::placeholder{color:var(--fg-3)}
 .seg::-webkit-scrollbar{display:none}
 .seg button{min-height:var(--touch);min-width:var(--touch);border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-3);white-space:nowrap;flex:none}
 .seg button.on{background:var(--surface-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-strong)}
+/* 글이 긴 묶음 버튼 (경험치 환산 단위 등) 은 잘리지 않게 줄을 넘김 */
+.seg.wrap{flex-wrap:wrap;overflow:visible}
 
 /* 빈 상태: 이유 한 줄 + 언제 채워지는지 */
 .empty{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-4);border:1px dashed var(--line-strong);border-radius:var(--radius);color:var(--fg-2);font-size:var(--fs-sm)}
@@ -158,18 +160,27 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .chips::-webkit-scrollbar{display:none}
 .ctl-label{display:block;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);margin:0 0 var(--sp-2)}
 
-/* 순위 줄 (리그 순위표). 한 줄 56px: 메달, 얼굴, 이름 + 칭호 칩 하나, 레벨, 오른쪽 총 경험치와 오늘 증가 */
-#rankBox{padding-bottom:var(--sp-2)}
+/* 오늘의 리그 판 (개편 6, js/sections/rank.js). 한 줄 56px: 순위와 어제 대비 칸 수, 얼굴, 이름 + 칭호 칩, 레벨과 누적 메달,
+   오른쪽 굵은 수 = 오늘 오른 양 (목록 한 단위), 그 아래 작은 누적. 왼쪽 색띠 = 이번 주 리그 승급권, 강등권. 막대 없음 */
+#rankBox{padding-bottom:var(--sp-3)}
+#rankBox > .sec-head h2{font-size:var(--fs-xl);font-weight:900}
+.rk-cap{display:flex;justify-content:space-between;align-items:flex-end;margin:0 0 var(--sp-1);font-size:var(--fs-2xs);font-weight:700;color:var(--fg-3);letter-spacing:.02em}
 .rank{list-style:none;margin:0 calc(var(--sp-4) * -1);padding:0}
-.rk{position:relative;display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
+.rk{position:relative;display:grid;grid-template-columns:30px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
 .rk:hover{background:var(--surface-2)}
 .rk:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
-/* 1등 줄은 따로 칠하지 않음 (금메달과 진한 막대가 말함, 개편 5) */
 .rk:first-child{border-top:0}
-/* 오늘 증가 막대: 줄 아래 끝, 오늘 1등 대비 길이 (--tw 0~1). 1등 줄은 진하게 */
-.rk::after{content:"";position:absolute;left:var(--sp-4);bottom:0;height:3px;width:calc((100% - var(--sp-4) * 2) * var(--tw,0));border-radius:2px;background:var(--c);opacity:.55;pointer-events:none}
-.rk.lead::after{opacity:1;box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
+/* 이번 주 리그 표지 (레벨 줄). 승급권 초록, 강등권 빨강. 줄 왼쪽 색띠는 1위 줄에 빨강이 붙으면 고장처럼 읽혀 글자 표지로 (빈 세션 리뷰) */
+.zone{flex:none;height:16px;line-height:16px;padding:0 4px;border-radius:4px;font-size:var(--fs-2xs);font-weight:800;color:var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}
+.zone.down{color:var(--down);background:color-mix(in srgb,var(--down) 14%,transparent)}
+/* 누적 앞 「오늘 N등」 (오늘 오른 양 등수) */
+.trk{font-weight:800;color:var(--fg-2)}.trk.t1{color:var(--gold)}
 .rank-foot{margin:var(--sp-2) 0 0;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);text-align:center}
+/* 순위 칸: 메달이나 번호, 그 아래 어제 대비 (▲2 초록, ▼1 빨강, 새 주황) */
+.pos{display:flex;flex-direction:column;align-items:center;gap:3px}
+.mv{font-size:var(--fs-2xs);font-weight:900;line-height:1;letter-spacing:-.04em;white-space:nowrap}
+.mv.up{color:var(--up)}.mv.down{color:var(--down)}.mv.new{color:var(--acc)}
+.pos:has(.medal) .mv{margin-top:4px}
 .rk .no{font-size:var(--fs-md);font-weight:800;text-align:center;color:var(--fg-3)}
 /* 메달: 원 + 아래 리본 꼬리 둘 (CSS 만, 그림 없음) */
 .medal{position:relative;width:26px;height:26px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-sm);font-weight:900;color:#2a1a00;background:var(--m);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 0 0 2px color-mix(in srgb,var(--m) 40%,transparent)}
@@ -186,26 +197,43 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .who .nm{display:flex;align-items:center;gap:var(--sp-2);min-width:0;font-weight:800;font-size:var(--fs-md);white-space:nowrap;overflow:hidden;line-height:1.3}
 .who .nm-t{overflow:hidden;text-overflow:ellipsis;min-width:3.2em;flex:0 1 auto}
 .who .meta{display:flex;align-items:center;gap:6px;margin-top:1px;font-size:var(--fs-xs);color:var(--fg-3);white-space:nowrap;overflow:hidden}
-/* 누적 메달 수 (레벨 옆). 원 하나 + 수 */
-.mt{display:inline-flex;align-items:center;gap:1px;flex:none;font-weight:800;color:var(--fg-2)}
-.mt i{width:8px;height:8px;border-radius:50%;background:var(--m)}
+/* 누적 메달 수 (레벨 옆). 리본 달린 작은 메달 + 수 (판 아래 풀이 줄 .rk-key 와 같은 모양) */
+.mt{display:inline-flex;align-items:center;gap:2px;flex:none;font-weight:800;color:var(--fg-2)}
+.mt i,.k-mt i{position:relative;width:9px;height:9px;margin-bottom:2px;border-radius:50%;background:var(--m,var(--gold));box-shadow:inset 0 -1.5px 0 rgba(0,0,0,.2)}
+.mt i::after,.k-mt i::after{content:"";position:absolute;left:50%;top:7px;width:7px;height:5px;transform:translateX(-50%);background:color-mix(in srgb,var(--m,var(--gold)) 60%,#000);clip-path:polygon(0 0,100% 0,100% 100%,50% 55%,0 100%);z-index:-1}
 .mt.m1{--m:var(--gold)}.mt.m2{--m:var(--silver)}.mt.m3{--m:var(--bronze)}
+/* 판 아래 표지 풀이 한 줄 (이 방에 보이는 표지만) */
+.rk-key{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin:var(--sp-3) 0 0;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3)}
+.rk-key span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+/* 오늘 일어난 일 (서버 소식의 오늘 묶음 셋) */
+.rk-news{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--line)}
+.rk-news-h{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);margin:calc(var(--sp-2) * -1) 0 var(--sp-1)}
+.rk-news h3{margin:0;font-size:var(--fs-sm);font-weight:800;color:var(--fg-2)}
+.rk-news ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}
+.rk-news li{display:grid;grid-template-columns:8px minmax(0,1fr);gap:var(--sp-2);align-items:baseline;font-size:var(--fs-sm);font-weight:600;color:var(--fg);line-height:1.4}
+.rk-news li i{width:8px;height:8px;border-radius:50%;transform:translateY(-1px)}
+.rk-more{background:transparent;border:0;color:var(--sky);font-size:var(--fs-xs);padding:0 var(--sp-1)}
 /* 칭호 칩 (순위 줄 이름 옆 하나, 나머지는 +수) */
 .tchip{flex:0 1 auto;max-width:9em;min-width:0;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;height:20px;padding:0 6px;border-radius:6px;font-size:var(--fs-xs);font-weight:800;letter-spacing:-.02em;background:var(--surface-3);color:var(--fg-2)}
 .tchip i{font-style:normal;color:var(--fg-2);font-weight:700}
 @media (max-width:419px){.tchip i{display:none}
   .hero{grid-template-columns:84px minmax(0,1fr) auto}.hero-fig{width:84px;height:84px}.av.hero-av{width:78px;height:78px;font-size:32px}
   .hero.win .hero-line{display:none}}
-/* 오른쪽: 총 경험치 (리그 XP 자리), 오늘 증가 */
-.xp{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.2;text-align:right}
-.xp b{font-size:var(--fs-md);font-weight:900;letter-spacing:-.02em}
-.xp .gain{font-size:var(--fs-xs)}
+/* 오른쪽: 굵은 수 = 오늘 오른 양 (리그 XP 자리), 그 아래 누적 총 경험치. 둘 다 목록 한 단위 */
+.xp{display:flex;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.15;text-align:right}
+.xp .today{font-size:17px;font-weight:900;letter-spacing:-.03em;color:var(--up);white-space:nowrap}
+.xp .today.zero{font-size:var(--fs-sm);font-weight:700;color:var(--fg-3)}
+.xp .today.first{color:var(--fg)}
+.xp .today.fail{font-size:var(--fs-sm);color:var(--warn)}
+.xp .tot{font-size:var(--fs-xs);font-weight:700;color:var(--fg-3)}
+/* 오늘 가장 많이 오른 줄: 숫자만 한 단계 크게 (줄은 칠하지 않음) */
+.rk.lead .today{font-size:20px;text-shadow:0 0 18px color-mix(in srgb,var(--up) 45%,transparent)}
 /* 우리만의 점수 등급 칩 (점수 구역 기준표) */
 .grade{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--pill);font-size:var(--fs-xs);font-weight:800;color:var(--gc);background:color-mix(in srgb,var(--gc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gc) 40%,transparent)}
 .grade.g0{--gc:var(--up)}.grade.g1{--gc:#7ed957}.grade.g2{--gc:var(--acc)}.grade.g3{--gc:var(--gold)}.grade.g4{--gc:var(--sky)}
 .grade.g5{--gc:var(--fg);background:linear-gradient(90deg,rgba(255,107,125,.22),rgba(255,204,77,.22),rgba(78,214,154,.22),rgba(92,184,255,.22),rgba(166,75,209,.22))}
 /* 빈 방: 흐린 줄 셋 (순위가 생길 모습) + 세 단계 + 할 일 버튼 */
-.rk-ghost{display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);opacity:.4}
+.rk-ghost{display:grid;grid-template-columns:30px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);opacity:.4}
 .rk-ghost:first-child{border-top:0}
 .rk-ghost .medal{--m:var(--surface-3);color:var(--fg-3)}
 .rk-ghost .av{--c:var(--line-strong)}
@@ -238,6 +266,23 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 /* 그래프 */
 svg{width:100%;height:300px;display:block;color:var(--fg-2);overflow:visible}
 .chart-wrap{margin:0 calc(var(--sp-2) * -1)}
+/* 성장 그래프 (개편 6): 화면 폭 가득, 더 높게. 조작은 그래프 위 한 줄 (.gbar), 넘치면 옆으로 밂 */
+#chart{height:clamp(320px,52vh,440px)}
+.gbar{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-3);overflow-x:auto;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);padding-right:24px}
+.gbar::-webkit-scrollbar{display:none}
+.gbar > *{flex:none}
+.gbar .seg{max-width:none;overflow:visible}
+.gbar .seg button{padding:0 var(--sp-2);font-size:var(--fs-sm)}
+.gtoggle{min-height:var(--touch);padding:0 var(--sp-3);border-radius:var(--pill);background:transparent;border-color:var(--line-strong);color:var(--fg-2);font-size:var(--fs-sm)}
+.gtoggle.on{background:var(--sky-soft);border-color:var(--sky);color:var(--fg)}
+.gfaces{display:flex;gap:2px}
+.gface{display:inline-flex;align-items:center;gap:var(--sp-1);min-width:var(--touch);min-height:var(--touch);padding:0 var(--sp-1);border:0;border-radius:var(--pill);background:transparent;font-size:var(--fs-xs);font-weight:700;color:var(--fg-2)}
+.gface:hover{background:var(--surface-2)}
+.gface .av{box-shadow:inset 0 0 0 2px var(--c)}
+.gface.off{opacity:.35;filter:grayscale(1)}
+.gface.off .gface-n{text-decoration:line-through}
+.gface-n{display:none}.gface{justify-content:center}
 
 /* 표 (성장 비교, 상세 히스토리). 첫 칸 (이름) 은 가로로 밀어도 붙어 있음.
    좁은 화면 (600 아래) 은 넓은 칸 (.w) 을 빼서 잘린 칸이 없게. 성장 비교는 「열 모두」 로 다시 켬 (.cmp-wide) */
@@ -283,6 +328,9 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
   /* 조작 줄과 주인공이 먼저, 보조 구역은 그 뒤 (같은 order 안은 등록 순서) */
   #room .room-main > section.ctl,#room .room-main > section.lead{order:5}
   #room .room-main > section,#room > .dt-sheet{order:6}
+  /* 성장 그래프는 화면 폭 가득 (개편 6): 주인공 카드의 양옆 테두리와 둥근 모서리를 빼고 본문 여백까지 넓힘 */
+  #room #chartBox.lead{margin-left:calc(var(--sp-4) * -1);margin-right:calc(var(--sp-4) * -1);border-radius:0;border-left:0;border-right:0;padding-left:var(--sp-3);padding-right:var(--sp-2)}
+  #room #chartBox .chart-wrap{margin:0}
   /* 폰 경쟁 > 오늘은 순위 카드가 주인공. 칭호 카드는 보조 모양으로 */
   #room[data-view="경쟁/오늘"] .room-main > section.lead{--surface:var(--bg);background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:var(--sp-5) 0 var(--sp-4);margin:0}
   #room[data-view="경쟁/오늘"] .room-main > section.lead h2{font-size:var(--fs-md);font-weight:800}
@@ -336,11 +384,13 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
   .room-main{min-width:0}
   .room-main .tabs{margin-top:0;top:var(--sp-2)}
   .room-main > section.lead{padding:var(--sp-5)}
+  .xp .today{font-size:var(--fs-lg)}
+  .rk.lead .today{font-size:var(--fs-xl)}
 }
 /* 넓은 화면 2열 (개편 5): 본 기둥 안을 둘로. 탭, 칩, 조작 줄, 주인공, 그래프와 표가 있는 구역은 두 칸을 다 씀.
    보조 구역은 둘씩 나란히 (줄 높이는 각자, 위로 붙임) */
 @media (min-width:1240px){
-  .room-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-6);align-items:start}
+  .room-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;column-gap:var(--sp-6);align-items:start}
   .room-main > *{grid-column:1 / -1}
   .room-main > nav{order:0}
   .room-main > section.ctl{order:1}
