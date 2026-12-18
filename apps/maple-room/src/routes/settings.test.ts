@@ -83,8 +83,10 @@ describe('방 설정 검증 (순수)', () => {
     assert.equal(checkSeason('2026-12-17', null, today), null);
     assert.equal(checkSeason('2026-12-18', '2026-12-31', today), null);
     assert.equal(checkSeason('2026-12-19', null, today), 'start_future');
-    assert.equal(checkSeason('2026-12-10', '2026-12-10', today), 'end_before_start');
-    assert.equal(checkSeason('2026-12-10', '2026-12-09', today), 'end_before_start');
+    assert.equal(checkSeason('2026-12-10', '2026-12-10', today), 'end_not_after_start');
+    assert.equal(checkSeason('2026-12-10', '2026-12-09', today), 'end_not_after_start');
+    // 하루짜리 시즌은 막음 (끝 = 시작), 이틀부터 됨
+    assert.equal(checkSeason('2026-12-10', '2026-12-11', today), null);
     assert.equal(checkSeason('2026-02-30', null, today), 'bad_date');
     assert.equal(checkSeason('2026-12-10', '2026-13-01', today), 'bad_date');
     assert.equal(checkSeason('20261210', null, today), 'bad_date');
@@ -161,7 +163,7 @@ describe('방 설정 API', () => {
     const { code, key } = await roomWith([]);
     for (const [body, err] of [
       [{ start: '2026-12-19', end: null }, 'start_future'],
-      [{ start: '2026-12-10', end: '2026-12-10' }, 'end_before_start'],
+      [{ start: '2026-12-10', end: '2026-12-10' }, 'end_not_after_start'],
       [{ start: '2026-02-30', end: null }, 'bad_date'],
       [{ start: '2026-12-10', end: 'x'.repeat(50) }, 'bad_date'],
       [{}, 'bad_date'],

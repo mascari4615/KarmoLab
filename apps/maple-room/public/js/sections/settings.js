@@ -7,7 +7,7 @@ const ERRS = {
   bad_date: '날짜 형식이 맞지 않아요.',
   start_future: '시즌 시작일은 오늘 이후로 정할 수 없어요.',
   start_too_old: '시즌 시작일이 너무 오래됐어요 (2년 안).',
-  end_before_start: '끝날은 시작일 뒤여야 해요.',
+  end_not_after_start: '끝날은 시작일 다음 날부터 정할 수 있어요.',
   end_too_far: '시즌은 400일까지 정할 수 있어요.',
   not_found: '그 닉네임을 넥슨에서 못 찾았어요.',
   member: '방 멤버는 페이서로 넣을 수 없어요.',

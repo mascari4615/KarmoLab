@@ -70,15 +70,15 @@ export const settingsKey = (room: { settings?: RoomSettings }): string => '|st' 
 /** 실제로 있는 날짜인지 (2026-02-30 같은 것 거절) */
 export const isRealDate = (d: unknown): d is string => isDate(d) && addDays(d, 0) === d;
 
-export type SeasonError = 'bad_date' | 'start_future' | 'start_too_old' | 'end_before_start' | 'end_too_far';
+export type SeasonError = 'bad_date' | 'start_future' | 'start_too_old' | 'end_not_after_start' | 'end_too_far';
 
-/** 시즌 날짜 검증. today = KST 오늘. end null = 끝날 없음 */
+/** 시즌 날짜 검증. today = KST 오늘. end null = 끝날 없음. 끝날 = 시작일 (하루짜리 시즌) 은 end_not_after_start: 시즌 레이스 기준점과 끝이 같은 날이라 증가가 늘 0 */
 export function checkSeason(start: unknown, end: unknown, today: string): SeasonError | null {
   if (!isRealDate(start)) return 'bad_date';
   if (end !== null && !isRealDate(end)) return 'bad_date';
   if (start > today) return 'start_future';
   if (dayDiff(start, today) > SEASON_START_MAX_BACK_DAYS) return 'start_too_old';
-  if (end !== null && end <= start) return 'end_before_start';
+  if (end !== null && end <= start) return 'end_not_after_start';
   if (end !== null && dayDiff(start, end) > SEASON_MAX_DAYS) return 'end_too_far';
   return null;
 }
