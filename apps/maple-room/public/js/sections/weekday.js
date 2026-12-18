@@ -10,6 +10,8 @@ export default {
     $('dowBox').classList.toggle('hide', !visible().length);
     const el = $('dow');
     if (empty) { el.innerHTML = `<div class="none span-all">${esc(emptyText)}</div>`; return; }
+    // 아무도 이어진 이틀 기록이 없으면 멤버마다 같은 안내를 되풀이하지 않고 한 줄
+    if (!shownMembers().some((m) => dailyExact(series(m)).some((v) => v != null))) { el.innerHTML = '<div class="empty span-all">요일별 활동은 기록이 이틀 쌓이는 내일부터 보여요</div>'; return; }
     let html = '<span></span>' + NAMES.map((n, i) => `<span class="h${i === 0 || i === 6 ? ' we' : ''}">${n}</span>`).join('');
     shownMembers().forEach((m) => {
       const s = series(m), dl = dailyExact(s), sum = Array(7).fill(0);

@@ -52,7 +52,10 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
   for (const v of flat ? [] : ticks) {
     const yy = y(v);
     out += `<line x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".14" stroke-dasharray="2 4"/>`;
-    out += `<text x="${L}" y="${yy - 5}" font-size="12" fill="currentColor" opacity=".6" class="num">${esc(tick(v))}</text>`;
+    // 하루뿐이면 이름표가 출발선 (왼쪽) 에 몰리므로 눈금 숫자는 오른쪽 끝으로 비켜 놓음
+    out += dates.length > 1
+      ? `<text x="${L}" y="${yy - 5}" font-size="12" fill="currentColor" opacity=".6" class="num">${esc(tick(v))}</text>`
+      : `<text x="${L + pw}" y="${yy - 5}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6" class="num">${esc(tick(v))}</text>`;
   }
   // 날짜: 폭에 맞춰 3~8개, 끝 날짜는 오른쪽 정렬
   if (dates.length > 1) {
@@ -86,16 +89,17 @@ export function drawLines(svg, { lines, floorZero = false, tick = fmt, startNote
       ends.push({ x: last[0], y: last[1], name: l.name, color: l.color, v: last[3] });
     }
   }
-  // 선 끝 이름표. 위에서부터 최소 간격 15 로 밀고, 아래로 넘치면 위로 되밀기
+  // 선 끝 이름표. 위에서부터 최소 간격 (글자 높이 + 여유) 으로 밀고, 아래로 넘치면 위로 되밀기
+  // 이름표에는 카드 색 테두리 (paint-order stroke) 를 둘러 지나가는 선 위에서도 읽히게
   ends.sort((a, b) => a.y - b.y);
-  const gap = 15;
+  const gap = 17;
   ends.forEach((e, i) => { e.ly = Math.max(e.y, i ? ends[i - 1].ly + gap : T + 4); });
   for (let i = ends.length - 1; i >= 0; i--) { const max = i === ends.length - 1 ? H - B : ends[i + 1].ly - gap; if (ends[i].ly > max) ends[i].ly = max; }
   for (const e of ends) {
     const lx = e.x + 10;
     if (Math.abs(e.ly - e.y) > 2) out += `<path d="M${e.x + 5} ${e.y} L${lx - 2} ${e.ly}" stroke="${e.color}" stroke-opacity=".5" fill="none"/>`;
     const name = e.name.length > 7 ? e.name.slice(0, 6) + '…' : e.name;
-    out += `<text x="${lx}" y="${e.ly + 4}" font-size="12" font-weight="700" fill="${e.color}">${esc(name)}${wide ? `<tspan dx="6" font-weight="600" fill="currentColor" opacity=".75" class="num">${esc(tick(e.v))}</tspan>` : ''}</text>`;
+    out += `<text x="${lx}" y="${e.ly + 4}" font-size="12" font-weight="800" fill="${e.color}" stroke="var(--surface)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${esc(name)}${wide ? `<tspan dx="6" font-weight="600" fill="currentColor" opacity=".75" class="num">${esc(tick(e.v))}</tspan>` : ''}</text>`;
   }
   svg.innerHTML = out;
   return true;

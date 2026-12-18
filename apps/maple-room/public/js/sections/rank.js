@@ -1,6 +1,7 @@
 // 순위 (리그 순위표, 늘 보이는 옆 기둥). 순서와 큰 숫자는 총 경험치 (서버 /derived exp)
-// 줄 하나 56px: 순위 (1~3 메달), 얼굴, 이름 + 오늘 칭호 칩 하나, 레벨, 오른쪽 총 경험치와 오늘 증가
-// 폰에서 경쟁 말고 다른 탭이면 순위는 한 줄 띠 (.rank-strip) 로 접힘 (모양은 app.css, 고르는 것은 shell.js #room[data-tab])
+// 줄 하나 56px: 순위 (1~3 메달), 얼굴, 이름 + 오늘 칭호 칩 하나, 레벨과 누적 메달, 오른쪽 총 경험치와 오늘 증가
+// 줄 아래 끝 막대 = 오늘 증가 (오늘 1등 대비). 「오늘 누가 앞섰나」 를 숫자 없이도 읽게
+// 폰에서 경쟁 > 오늘 말고 다른 곳이면 순위는 멤버 칸 띠 (.rank-strip) 로 접힘 (모양은 app.css, 고르는 것은 shell.js #room[data-view])
 // 줄이나 띠를 누르면 캐릭터 상세 (#<방>/m/<멤버id>). 묶음이 오기 전에는 레벨+% 순서로 임시 표시
 // 방 머리의 오늘 1등 카드 (#headline) 도 기본 문장으로 채움. headline 구역이 맡으면 (data-owner) 손대지 않음
 import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN } from '../core.js';
@@ -34,15 +35,27 @@ function rowView(m, d) {
     const titles = (d.titles?.awards || []).filter((a) => a.memberId === m.id);
     // 칭호 칩은 하나만 (나머지는 수). 전부는 경쟁 탭 칭호와 메달에
     const chip = titles.length ? `<span class="tchip" title="${esc(titles.map((a) => a.label).join(', '))}">${esc(titles[0].label)}${titles.length > 1 ? ` <i>+${titles.length - 1}</i>` : ''}</span>` : '';
-    const gain = d.firstDay ? '<span class="gain wait">내일부터</span>' : e.todayGain && e.todayGain !== '0' ? `<span class="gain num">오늘 ${esc(tidy(e.todayGainText))}</span>` : '<span class="gain zero">오늘 쉼</span>';
-    return { big: tidy(e.formatExp), gain, short: d.firstDay ? '' : e.todayGain && e.todayGain !== '0' ? tidy(e.todayGainText) : '쉼', chip, lv: lv(e.lv, e.rate) };
+    // 첫날은 줄마다 「내일부터」 를 되풀이하지 않고 목록 아래 한 줄 (.rank-foot)
+    const gain = d.firstDay ? '' : e.todayGain && e.todayGain !== '0' ? `<span class="gain num">오늘 ${esc(tidy(e.todayGainText))}</span>` : '<span class="gain zero">오늘 쉼</span>';
+    // 누적 메달 (금, 은, 동 수). 0 은 뺌. 전에는 칭호 구역의 표였음
+    const c = d.medals?.counts?.find((x) => x.memberId === m.id);
+    const medals = c ? [['m1', c.gold, '금'], ['m2', c.silver, '은'], ['m3', c.bronze, '동']].filter((x) => x[1] > 0).map(([k, n, t]) => `<span class="mt ${k}" title="누적 ${t} 메달 ${n}개"><i aria-hidden="true"></i>${n}</span>`).join('') : '';
+    return { big: tidy(e.formatExp), gain, short: d.firstDay ? '' : e.todayGain && e.todayGain !== '0' ? tidy(e.todayGainText) : '쉼', chip, lv: lv(e.lv, e.rate), medals, today: d.firstDay ? 0 : Number(e.todayGain || 0) };
   }
   const g = lastGain(m);
-  return { big: lv(p.lv), gain: g == null ? '<span class="gain wait">내일부터</span>' : '', short: '', chip: '', lv: lv(p.lv, p.rate) };
+  return { big: lv(p.lv), gain: g == null ? '<span class="gain wait">내일부터</span>' : '', short: '', chip: '', lv: lv(p.lv, p.rate), medals: '', today: 0 };
+}
+
+// 빈 방: 순위가 생길 모습을 흐린 줄 셋으로 미리 보이고, 할 일 하나 (닉네임 추가) 와 그다음 일 둘
+function emptyRows() {
+  const can = state.room.canEdit;
+  const ghost = [1, 2, 3].map((i) => `<li class="rk-ghost" aria-hidden="true"><span class="medal num">${i}</span><span class="av sm"></span><div class="who"><div class="nm"><span class="gl" style="width:${[72, 56, 64][i - 1]}px"></span></div><div class="meta"><span class="gl" style="width:${[88, 70, 80][i - 1]}px"></span></div></div><div class="xp"><span class="gl" style="width:44px"></span></div></li>`).join('');
+  const why = can ? '' : `<small>${isDemo() ? '모의 방은 닉네임을 추가할 수 없어요.' : '닉네임 추가는 편집 링크에서만 돼요.'}</small>`;
+  return ghost + `<li class="rank-empty"><ol class="steps"><li><b>닉네임 추가</b>오늘 레벨과 경험치를 받아요</li><li><b>내일</b>하루 증가로 1등이 정해져요</li><li><b>매일</b>칭호, 메달, 결투가 쌓여요</li></ol>${can ? '<button type="button" class="primary" id="rankAdd">닉네임 추가</button>' : ''}${why}</li>`;
 }
 
 export default {
-  html: '<section id="rankBox" data-group="home" data-tab="순위"><div class="sec-head"><h2>순위</h2><span class="badge" id="rankBadge" title="레벨이 높을수록, 같은 레벨이면 경험치%가 높을수록 총 경험치가 큼">총 경험치</span></div><ol class="rank" id="rank"></ol><div class="rank-strip" id="rankStrip" aria-label="순위 요약"></div></section>',
+  html: '<section id="rankBox" data-group="home" data-tab="순위"><div class="sec-head"><h2>순위</h2><span class="badge" id="rankBadge" title="레벨이 높을수록, 같은 레벨이면 경험치%가 높을수록 총 경험치가 큼">총 경험치</span></div><ol class="rank" id="rank"></ol><p class="rank-foot hide" id="rankFoot">오늘이 첫 기록이에요. 내일 이 자리에 하루 증가가 떠요</p><div class="rank-strip" id="rankStrip" aria-label="순위 요약"></div></section>',
   render() {
     const d = derived();
     const ok = d && !d.error;
@@ -56,19 +69,22 @@ export default {
     const list = $('rank');
     list.style.setProperty('--rows', String(Math.ceil(rows.length / 2)));
     const views = rows.map((m) => rowView(m, ok ? d : null));
+    const top = Math.max(0, ...views.map((v) => v.today));
     list.innerHTML = rows.length
       ? rows.map((m, i) => {
         const v = views[i];
-        return `<li class="rk${backdropClass(m.id)}" style="--c:${colorOf(m)}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}, 상세 보기">
+        const tw = top > 0 && v.today > 0 ? Math.max(3, Math.round((v.today / top) * 100)) : 0;
+        return `<li class="rk${backdropClass(m.id)}${tw === 100 ? ' lead' : ''}" style="--c:${colorOf(m)};--tw:${tw / 100}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}, 상세 보기">
           ${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}
           ${faceAvatar(m, faces[m.id], 'sm')}
-          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num" title="${esc(m.cls)}">${esc(v.lv)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
+          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${v.medals}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
           <div class="xp num"><b>${esc(v.big)}</b>${v.gain}</div>
         </li>`;
       }).join('')
-      : `<li class="empty rank-empty">아직 멤버가 없어요. 캐릭터 닉네임을 추가하면 오늘부터 순위가 생겨요.${state.room.canEdit ? '<div class="row"><button type="button" class="primary" id="rankAdd">닉네임 추가</button></div>' : ''}${state.room.canEdit ? '' : `<small>${isDemo() ? '모의 방은 닉네임을 추가할 수 없어요.' : '닉네임 추가는 편집 링크에서만 돼요.'}</small>`}</li>`;
-    // 접힌 띠 (폰, 경쟁 말고 다른 탭). 등수, 얼굴, 이름, 오늘 증가
-    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span>${faceAvatar(m, faces[m.id], 'xs')}<span class="rs-nm">${esc(m.name)}</span>${views[i].short ? `<span class="rs-g num${views[i].short === '쉼' ? ' zero' : ''}">${esc(views[i].short)}</span>` : ''}</button>`).join('');
+      : emptyRows();
+    $('rankFoot').classList.toggle('hide', !(ok && d.firstDay && rows.length));
+    // 접힌 띠 (폰, 경쟁 > 오늘 말고 다른 곳). 멤버 칸 하나 = 얼굴 + 등수, 이름, 오늘 증가. 6명이 한 줄에 다 보임
+    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, faces[m.id], 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].big).replace(/^\+/, ""))}</span></button>`).join('');
     // 빈 방의 「닉네임 추가」 는 머리 줄 닉네임 칸으로 보냄 (편집 링크)
     const addBtn = $('rankAdd');
     if (addBtn) addBtn.onclick = () => { const nick = $('nick'); nick.scrollIntoView({ block: 'center' }); nick.focus(); };

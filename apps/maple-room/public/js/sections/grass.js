@@ -1,5 +1,7 @@
 // 잔디 달력 (25), 휴식권 연속 (42), 터줏대감 (9), 단짝 연속 (N4). 탭은 "기록" (climb) 에 묶임
-// 잔디 = 목요일 시작 주 x 요일, 칸 진하기는 본인 최대 증가 대비 4단계. 칸을 누르면 그날 증가
+// 잔디 = 목요일 시작 주 x 요일, 칸 진하기는 본인 최대 증가 대비 4단계
+// 칸이 작아 (폰 약 25px) 손가락으로 칸 하나를 맞히기 어려움: 격자 위를 누르거나 끌면 가장 가까운 칸이 골라지고
+// 그 칸 위에 그날 말풍선 (.rc-pop) 이 뜸. 끌기는 다시 그리지 않고 고른 칸과 말풍선만 바꿈
 import { $, esc } from '../core.js';
 import { lv as lvText } from '../format.js';
 import { records, waitHtml, colorById, nameOf, personChip, pickRow, keepPick, shortDate, dow } from '../records.js';
@@ -18,7 +20,37 @@ function grid(g, color) {
     const label = `${shortDate(c.d)} ${c.gainText ?? '기록 없음'}`;
     html += `<button type="button" class="rc-cell${c.level == null ? ' none' : ''}${c.d === day ? ' sel' : ''}" style="grid-column:${col};grid-row:${row};${bg}" data-d="${c.d}" aria-label="${esc(label)}" title="${esc(label)}"></button>`;
   });
-  return html + '</div>';
+  return html + '<div class="rc-pop hide" id="grassPop" role="status"></div></div>';
+}
+
+// 점 (x, y) 에서 가장 가까운 칸. 칸 사이 틈이나 칸 밖 조금을 눌러도 잡힘
+function nearest(gridEl, x, y) {
+  let best = null, bd = Infinity;
+  for (const b of gridEl.querySelectorAll('.rc-cell')) {
+    const r = b.getBoundingClientRect();
+    const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+    const dd = dx * dx + dy * dy;
+    if (dd < bd) { bd = dd; best = b; }
+  }
+  return bd <= 24 * 24 ? best : null;
+}
+
+// 고른 칸 위에 말풍선. 격자 양 끝에서는 안쪽으로 붙임
+function showPop(gridEl, g) {
+  const pop = gridEl.querySelector('#grassPop');
+  const b = day && gridEl.querySelector(`.rc-cell[data-d="${day}"]`);
+  for (const x of gridEl.querySelectorAll('.rc-cell.sel')) if (x !== b) x.classList.remove('sel');
+  if (!pop) return;
+  if (!b) { pop.classList.add('hide'); return; }
+  b.classList.add('sel');
+  pop.textContent = dayLine(g);
+  pop.classList.remove('hide');
+  const box = gridEl.querySelector('.rc-grass').getBoundingClientRect(), r = b.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  const left = Math.min(Math.max(0, r.left - box.left + r.width / 2 - w / 2), box.width - w);
+  pop.style.left = left + 'px';
+  pop.style.top = (r.top - box.top - pop.offsetHeight - 6) + 'px';
+  pop.style.setProperty('--ax', (r.left - box.left + r.width / 2 - left) + 'px');
 }
 
 function dayLine(g) {
@@ -27,7 +59,7 @@ function dayLine(g) {
     // 기록이 격자보다 짧으면 기록 날 수로 (둘째 날에 최근 10주 중 같은 거짓 기간 금지)
     const recorded = g.cells.filter((x) => x.lv != null).length;
     const weeks = Math.ceil(g.cells.length / 7);
-    return `${recorded < weeks * 7 ? `기록 ${recorded}일` : `최근 ${weeks}주`} 중 ${g.grown}일 성장. 칸을 누르면 그날 증가`;
+    return `${recorded < weeks * 7 ? `기록 ${recorded}일` : `최근 ${weeks}주`} 중 ${g.grown}일 성장. 누르거나 끌면 그날`;
   }
   const lv = c.lv != null ? ' ' + lvText(c.lv, c.rate) : '';
   return `${shortDate(c.d)} (${dow(c.d)}) ${c.gainText ?? '기록 없음'}${lv}${c.filled ? ' (빈 날을 앞뒤로 나눈 추정)' : ''}`;
@@ -64,8 +96,15 @@ export default {
     } else {
       if (day && !g.cells.some((c) => c.d === day)) day = '';
       gridEl.innerHTML = grid(g, colorById(pick));
-      $('grassDay').textContent = dayLine(g);
-      gridEl.onclick = (e) => { const b = e.target.closest('button[data-d]'); if (b) { day = day === b.dataset.d ? '' : b.dataset.d; this.render(); } };
+      const set = (d) => { day = d; $('grassDay').textContent = day ? '' : dayLine(g); showPop(gridEl, g); };
+      set(day);
+      // 누르기 = 그 칸 (같은 칸 다시 = 닫기), 끌기 = 지나는 칸. 키보드는 칸 버튼의 click
+      let drag = false, moved = false;
+      gridEl.onpointerdown = (e) => { const b = nearest(gridEl, e.clientX, e.clientY); if (!b) return; drag = true; moved = false; gridEl.setPointerCapture?.(e.pointerId); };
+      gridEl.onpointermove = (e) => { if (!drag) return; const b = nearest(gridEl, e.clientX, e.clientY); if (b && b.dataset.d !== day) { moved = true; set(b.dataset.d); } };
+      gridEl.onpointerup = (e) => { if (!drag) return; drag = false; const b = nearest(gridEl, e.clientX, e.clientY); if (b && !moved) set(day === b.dataset.d ? '' : b.dataset.d); };
+      gridEl.onpointercancel = () => { drag = false; };
+      gridEl.onclick = (e) => { if (e.detail === 0) { const b = e.target.closest('button[data-d]'); if (b) set(day === b.dataset.d ? '' : b.dataset.d); } };
     }
     const v = d.veteran;
     // 방 전체가 기록 첫날이면 기간도 비움 (14일 창이 기록 시작보다 앞섬)

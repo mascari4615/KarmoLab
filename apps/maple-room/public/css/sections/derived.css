@@ -28,21 +28,20 @@
 .dv-feed li span{min-width:0;overflow-wrap:anywhere}
 .dv-day{font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);margin:0}
 svg.dv-auto{height:auto}
-/* 칭호 상장 카드 (badges). 칭호 이름 위, 받은 사람 크게, 값 아래. 왼쪽 위 점이 그 사람 색 */
-.tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--sp-2)}
-.tcard{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;padding:var(--sp-3);border-radius:var(--radius);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,var(--surface-2)),var(--surface-2) 70%);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
-.tcard-k{font-size:var(--fs-xs);font-weight:800;color:var(--acc)}
+/* 칭호 상장 카드 (badges). 칭호 이름 위, 받은 사람 크게, 값 아래. 그 사람 색으로 물들임
+   폰은 가로로 밀어 보는 한 줄 (카드 2.3장이 보여 더 있음을 알림), 넓으면 격자 */
+.tcards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,40%);gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--sp-4) * -1);padding:0 var(--sp-4) 2px;scroll-snap-type:x proximity}
+.tcards::-webkit-scrollbar{display:none}
+@media (min-width:760px){.tcards{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-columns:auto;margin:0;padding:0;overflow:visible}}
+.tcard{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;padding:var(--sp-3);border-radius:var(--radius);scroll-snap-align:start;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 26%,var(--surface-2)),var(--surface-2) 75%);border:1px solid color-mix(in srgb,var(--c) 34%,var(--line));box-shadow:0 3px 0 color-mix(in srgb,var(--c) 30%,var(--bg))}
+.tcard-k{font-size:var(--fs-xs);font-weight:800;color:color-mix(in srgb,var(--c) 55%,var(--fg))}
 .tcard b{font-size:var(--fs-lg);font-weight:900;letter-spacing:-.02em;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tcard small{font-size:var(--fs-sm);color:var(--fg-2);font-weight:600}
-.tcard.lock{--c:var(--fg-3);background:transparent;border-style:dashed;opacity:.7}
-.tcard.lock .tcard-k{color:var(--fg-2)}
-/* 오늘의 메달 시상대: 2 1 3 순서로 세우고 1등이 가장 높음 */
-.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--sp-2);margin-top:var(--sp-2)}
-.pd{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:var(--sp-3) var(--sp-2);border-radius:var(--radius) var(--radius) var(--radius-sm) var(--radius-sm);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 26%,var(--surface-2)),var(--surface-2));text-align:center}
-.pd b{font-size:var(--fs-md);font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pd span.num{font-size:var(--fs-xs);color:var(--fg-2)}
-.pd1{order:2;min-height:120px}.pd2{order:1;min-height:100px}.pd3{order:3;min-height:86px}
-.pd .dv-medal{width:28px;height:28px;font-size:var(--fs-sm);margin-bottom:var(--sp-1)}
+.tcard small{font-size:var(--fs-sm);color:var(--fg-2);font-weight:700}
+/* 아직 안 열린 칭호: 한 줄 접힘 */
+.tlock{margin-top:var(--sp-3);font-size:var(--fs-sm);color:var(--fg-3)}
+.tlock summary{min-height:var(--touch);display:flex;align-items:center;cursor:pointer;font-weight:700}
+.tlock ul{margin:0;padding-left:var(--sp-4);display:grid;gap:var(--sp-1)}
+.tlock b{color:var(--fg-2)}
 /* 사람 고르기 칩 줄 (라이벌, 육각형): 옆으로 숨지 않게 접어 내림, 꺼진 칩도 이름은 읽히게 */
 #rivalPick,#hexPick{flex-wrap:wrap;overflow:visible}
 #rivalPick .chip.off,#hexPick .chip.off{opacity:.6}

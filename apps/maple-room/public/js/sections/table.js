@@ -36,6 +36,8 @@ export default {
       const e = d.exp[m.id];
       return { m, gain, avg: gain == null ? null : gain / (last - first), total: e?.formatExp ?? '-', lv: l.lv, rate: l.rate, power: powers.at(-1) ?? null, pg: powers.length > 1 ? powers.at(-1) - powers[0] : null, union: l.union };
     }).sort((a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity));
+    // 아무도 기간 증가가 없으면 (기록 첫날) 칸마다 「내일부터」 를 되풀이하지 않고 빈 상태 한 줄
+    if (rows.every((x) => x.gain == null)) { $('cmp').innerHTML = ''; $('cmpWait').innerHTML = '<div class="empty">기간 증가는 기록이 이틀 쌓이는 내일부터 보여요</div>'; return; }
     const top = rows[0]?.gain;
     const wait1 = '<span class="sub">내일부터</span>';
     // .w = 넓은 칸 (좁은 화면에서는 「열 모두」 때만)

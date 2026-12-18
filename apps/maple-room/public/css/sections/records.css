@@ -21,7 +21,10 @@
 .rc-up{color:var(--up)}.rc-down{color:var(--down)}
 
 /* 잔디: 첫 열 요일 글자, 나머지 주 열. 칸은 폭을 나눠 가짐 (375 폭에서 10주 + 요일 열) */
-.rc-grass{display:grid;grid-template-columns:20px repeat(var(--weeks),minmax(0,1fr));grid-template-rows:repeat(7,auto);gap:4px;max-width:520px}
+.rc-grass{position:relative;display:grid;grid-template-columns:20px repeat(var(--weeks),minmax(0,1fr));grid-template-rows:repeat(7,auto);gap:4px;max-width:520px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+/* 그날 말풍선 (grass.js showPop). 고른 칸 위, 꼬리는 --ax */
+.rc-pop{position:absolute;z-index:5;max-width:min(300px,100%);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm);background:var(--fg);color:var(--bg);font-size:var(--fs-sm);font-weight:700;line-height:1.35;box-shadow:var(--shadow);pointer-events:none;white-space:normal}
+.rc-pop::after{content:"";position:absolute;left:var(--ax,50%);bottom:-5px;width:10px;height:10px;margin-left:-5px;background:var(--fg);transform:rotate(45deg)}
 .rc-dow{grid-column:1;font-size:var(--fs-xs);color:var(--fg-3);text-align:center;align-self:center}
 .rc-cell{min-height:0;height:auto;aspect-ratio:1;padding:0;border:0;border-radius:4px;background:var(--surface-3)}
 .rc-cell.none{background:var(--surface-2);opacity:.5}

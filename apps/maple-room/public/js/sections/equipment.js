@@ -49,15 +49,21 @@ function winnerOf(a, b) {
   return ['tie', '같음'];
 }
 
+// 칸 하나 = 이름, 그다음 한 줄: 별, 잠재 등급 상자 (첫 글자 R E U L, 색), 잠재 옵션, 에디 등급 상자 (테두리만), 에디 옵션
+// 375 폭에서 알약 여럿이 줄바꿈하던 것을 줄임 (2026-12-18 개편 4). 등급 이름과 앞선 이유는 title 과 aria-label
+const LETTER = { '레어': 'R', '에픽': 'E', '유니크': 'U', '레전드리': 'L' };
+function gradeBox(g, add) {
+  if (!g) return '';
+  const name = `${add ? '에디셔널' : '잠재'} ${g}`;
+  return `<span class="gd ${GRADE_CLASS[g] ?? ''}${add ? ' add' : ''}" title="${esc(name)}" aria-label="${esc(name)}">${esc(LETTER[g] || g.slice(0, 1))}</span>`;
+}
 function cell(s, win, why) {
   if (!s) return '<div class="eq-cell none">없음</div>';
-  const grade = s.potGrade ? `<span class="gd ${GRADE_CLASS[s.potGrade] ?? ''}">${esc(s.potGrade)}</span>` : '';
-  const add = s.addGrade ? `<span class="gd ${GRADE_CLASS[s.addGrade] ?? ''}" title="에디셔널">에디 ${esc(s.addGrade)}</span>` : '';
-  // 에디셔널 문구는 무기류 ("2유효") 에 접두가 없어 여기서 붙임
-  const addLabels = s.addLabels.map((l) => (l.startsWith('에디') ? l : '에디 ' + l));
-  const labels = [...s.potLabels, ...addLabels].map((l) => `<span class="lb">${esc(l)}</span>`).join('');
+  const pot = s.potLabels.map((l) => `<span class="lb">${esc(l)}</span>`).join('');
+  // 에디셔널 문구의 「에디」 접두는 테두리 상자가 대신 말함
+  const add = s.addLabels.map((l) => `<span class="lb">${esc(l.startsWith('에디') ? l.slice(2).trim() : l)}</span>`).join('');
   const star = `<span class="st${s.star ? '' : ' zero'}">${s.starScroll ? '놀장 ' : ''}${esc(s.star)}성</span>`;
-  return `<div class="eq-cell${win ? ' win' : ''}"><span class="nm" title="${esc(s.name)}">${esc(s.name)}</span><span class="mt">${star}${grade}${add}${labels}${win && why ? `<span class="why">${esc(why)}</span>` : ''}</span></div>`;
+  return `<div class="eq-cell${win ? ' win' : ''}"${win && why ? ` title="${esc('앞선 이유: ' + why)}"` : ''}><span class="nm" title="${esc(s.name)}">${esc(s.name)}</span><span class="mt">${star}${gradeBox(s.potGrade)}${pot}${gradeBox(s.addGrade, true)}${add}</span></div>`;
 }
 
 function compare(members) {

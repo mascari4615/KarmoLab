@@ -13,7 +13,7 @@ function card(c) {
   const e = c.entry;
   const head = `<div class="ac-card-head"><i style="background:${colorById(c.memberId)}"></i><b>${esc(c.name)}</b>${e?.world ? `<small>${esc(e.world)}</small>` : ''}</div>`;
   if (!e) return `<div class="ac-card">${head}<p class="ac-none">아직 받은 주간 정보가 없어요</p></div>`;
-  let html = `<div class="ac-card${c.thisWeek ? '' : ' stale'}">${head}<p class="ac-when num">${shortDate(e.d)} 기준${c.thisWeek ? '' : ' <span class="badge">이번 주 아직</span>'}</p>`;
+  let html = `<div class="ac-card${c.thisWeek ? '' : ' stale'}">${head}<p class="ac-when num">${shortDate(e.rd || e.d)} 기준${c.thisWeek ? '' : ' <span class="badge">이번 주 아직</span>'}</p>`;
   html += row('월드 순위', rank(e.worldRank) + move(c.delta.worldRank));
   html += row('유니온', e.unionLevel == null ? '-' : `Lv.${num(e.unionLevel)} <small>${rank(e.unionRank)}</small>`);
   if (e.unionPower != null) html += row('유니온 전투력', num(e.unionPower) + gain(c.delta.unionPower));

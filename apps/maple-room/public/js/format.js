@@ -55,3 +55,6 @@ export function clock(t) {
 export const tidy = (s) => String(s ?? '')
   .replace(/\s*->\s*/g, ' → ')
   .replace(/(^|[^\d.,\-/:])(\d{4,})(?![\d.,\-/:])/g, (_, p, n) => p + Number(n).toLocaleString(KO));
+
+/** 경험치 원값 (10진 문자열이나 수, 단위 1) -> 「3,098억」, 「1.23조」. 서버 formatExp 와 같은 단위 */
+export const exp = (raw) => (raw == null || raw === '' || !Number.isFinite(+raw) ? '-' : eok(+raw / 1e8));
