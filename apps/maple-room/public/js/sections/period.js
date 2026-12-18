@@ -3,14 +3,12 @@
 // 고른 값 = 주소 # 뒤 질의 (?from=&to=) + localStorage (core.js viewerPeriod, setViewerPeriod). 읽기 API 에 from, to 가 붙음
 // 서버가 아직 기간 질의를 모르면 (응답에 period 가 없으면) 칩째 숨김. 공유와 투표는 늘 방 기본 (core.js PERIOD_PATH)
 // 자리: 방 머리 아래 (구역 카드가 아니라 셸 한 줄이라 <section> 이 아님)
-import { $, esc, state, viewerPeriod, setViewerPeriod, lastPoint } from '../core.js';
+import { $, esc, state, viewerPeriod, setViewerPeriod, recordBounds } from '../core.js';
 import { derived } from '../derived.js';
 import { md } from '../format.js';
 
 let custom = false;
 
-// 방 기록의 마지막 날 (7일, 30일의 끝)
-const lastDay = () => state.room.members.reduce((end, m) => { const d = m.series.length ? lastPoint(m).d : ''; return d > end ? d : end; }, '');
 
 export default {
   html: '<div id="periodBar" class="period hide" role="group" aria-label="보는 기간"></div>',
@@ -26,10 +24,12 @@ export default {
     const mine = viewerPeriod();
     const viewer = period.source === 'viewer' && mine;
     const kind = viewer ? mine.kind || 'custom' : 'season';
+    // 날짜 입력은 보이는 멤버 기록 안만 (점검 7차 하3)
+    const { first, last } = recordBounds();
     const chip = (k, label) => `<button type="button" data-k="${k}" class="${kind === k || (k === 'custom' && custom && !viewer) ? 'on' : ''}" aria-pressed="${kind === k}">${label}</button>`;
     const range = `${md(period.from)} ~ ${md(period.to)}`;
     el.innerHTML = `<div class="seg">${chip('season', '시즌')}${chip('7', '7일')}${chip('30', '30일')}${chip('custom', '직접')}</div>${viewer ? '' : `<span class="period-range num">${esc(range)}</span>`}`
-      + (custom ? `<div class="period-pick"><input type="date" id="periodFrom" aria-label="시작일" value="${esc(mine?.from || period.from)}" max="${esc(lastDay())}"><span aria-hidden="true">~</span><input type="date" id="periodTo" aria-label="끝날" value="${esc(mine?.to || period.to)}" max="${esc(lastDay())}"><button type="button" class="small primary" id="periodApply">보기</button></div>` : '')
+      + (custom ? `<div class="period-pick"><input type="date" id="periodFrom" aria-label="시작일" value="${esc(mine?.from || period.from)}" min="${esc(first)}" max="${esc(last)}"><span aria-hidden="true">~</span><input type="date" id="periodTo" aria-label="끝날" value="${esc(mine?.to || period.to)}" min="${esc(first)}" max="${esc(last)}"><button type="button" class="small primary" id="periodApply">보기</button></div>` : '')
       + (viewer ? `<p class="period-note" title="${esc(range)}">내 기간으로 보는 중<button type="button" class="link" id="periodReset">기본으로</button></p>` : '');
     el.querySelector('.seg').onclick = (e) => {
       const b = e.target.closest('button[data-k]');

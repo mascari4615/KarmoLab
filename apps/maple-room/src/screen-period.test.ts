@@ -52,6 +52,17 @@ describe('보는 사람 기간을 붙이는 경로 (점검 7차 중1)', () => {
     assert.deepEqual(core.recordBounds({ members: [{ series: [{ d: '2026-12-01' }, { d: '2026-12-05' }] }, { hidden: true, series: [{ d: '2026-11-01' }, { d: '2026-12-09' }] }] }), { first: '2026-12-01', last: '2026-12-05' });
   });
 
+  it('기록이 칩보다 짧은 방은 첫 기록부터, 직접 고른 기간도 기록 안으로 당김 (점검 7차 하3)', () => {
+    const day1 = { first: '2026-12-17', last: '2026-12-17' };
+    // #demo-day1 7일 칩: 12/11 이 아니라 12/17 하루 (서버 viewerPeriod 가 받는 범위라 방 기본으로 안 되돌아감)
+    assert.deepEqual(core.resolvePeriod({ kind: '7' }, day1), { from: '2026-12-17', to: '2026-12-17', kind: '7' });
+    assert.deepEqual(core.resolvePeriod({ from: '2026-12-01', to: '2026-12-20', kind: 'custom' }, day1), { from: '2026-12-17', to: '2026-12-17', kind: 'custom' });
+    // 기록과 하나도 안 겹치면 방 기본
+    assert.equal(core.resolvePeriod({ from: '2026-11-01', to: '2026-11-30', kind: 'custom' }, day1), null);
+    const src = fs.readFileSync(path.join(js, 'sections', 'period.js'), 'utf8');
+    assert.match(src, /id="periodFrom"[^>]*min="\$\{esc\(first\)\}"/);
+  });
+
   it('칩은 종류만 저장 (period.js 가 날짜를 만들지 않음)', () => {
     const src = fs.readFileSync(path.join(js, 'sections', 'period.js'), 'utf8');
     assert.match(src, /setViewerPeriod\(\{ kind: k \}\)/);

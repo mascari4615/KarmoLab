@@ -69,12 +69,24 @@ export function recordBounds(room = state.room) {
   }
   return { first, last };
 }
-/** 저장값 -> 실제 기간 { from, to, kind }. 7일, 30일은 bounds.last 에서 다시 셈 (방을 아직 못 받았으면 null) */
+/**
+ * 저장값 -> 실제 기간 { from, to, kind }. 7일, 30일은 bounds.last 에서 다시 셈 (방을 아직 못 받았으면 null).
+ * 기록 밖은 기록 안으로 당김 (점검 7차 하3: 기록이 칩보다 짧은 방에서 서버가 조용히 방 기본으로 되돌려 칩과 화면이 어긋났음)
+ */
 export function resolvePeriod(p, bounds) {
   if (!p) return null;
   const kind = p.kind || '';
-  if (RELATIVE.has(kind)) return bounds.last ? { from: shiftDay(bounds.last, 1 - Number(kind)), to: bounds.last, kind } : null;
-  return DAY.test(p.from) && DAY.test(p.to) && p.from <= p.to ? { from: p.from, to: p.to, kind } : null;
+  let from, to;
+  if (RELATIVE.has(kind)) {
+    if (!bounds.last) return null;
+    from = shiftDay(bounds.last, 1 - Number(kind)); to = bounds.last;
+  } else {
+    if (!DAY.test(p.from) || !DAY.test(p.to)) return null;
+    from = p.from; to = p.to;
+  }
+  if (bounds.first && from < bounds.first) from = bounds.first;
+  if (bounds.last && to > bounds.last) to = bounds.last;
+  return from <= to ? { from, to, kind } : null;
 }
 export function viewerPeriod() {
   const q = new URLSearchParams(hashParts().query);
