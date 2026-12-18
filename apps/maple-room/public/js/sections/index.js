@@ -79,6 +79,7 @@ export const SECTIONS = [
   'age',
   'stripes',
   'gtype',
+  'gainbox',
   'manage',
   'settings',
   'memberprefs',
