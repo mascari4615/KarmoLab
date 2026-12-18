@@ -56,7 +56,7 @@ function pctRank(vals: Map<string, number>): Map<string, number> {
 }
 
 export function growthType(room: DerivedRoom, from: string, to: string = room.today) {
-  const per = new Map(room.tracks.map((tr) => [tr.id, exactDays(tr, from, to)]));
+  const per = new Map(room.tracks.map((tr) => [tr.id, exactDays(tr, from, to, true)]));
   const ok = room.tracks.filter((tr) => per.get(tr.id)!.length >= TYPE_RULES.minDays).map((tr) => tr.id);
   const q = quadrant(room, from, to);
   const hunt = pctRank(new Map(q.points.filter((p) => ok.includes(p.id)).map((p) => [p.id, p.x])));
@@ -70,7 +70,7 @@ export function growthType(room: DerivedRoom, from: string, to: string = room.to
     const h = !gear.has(tr.id) || hunt.get(tr.id)! >= gear.get(tr.id)! ? 'H' : 'G';
     const wk = mean(days.filter((x) => x.wd >= 1 && x.wd <= 5));
     const we = mean(days.filter((x) => x.wd === 0 || x.wd === 6));
-    const w = wk != null && we != null && we > wk ? 'E' : 'W';
+    const w = wk != null && we != null && we > wk * 1.15 ? 'E' : 'W';
     // 다른 사람이 같이 오른 비율: 내가 오른 날 대 잰 모든 날
     let mine = 0, mineN = 0, any = 0, anyN = 0;
     for (const x of days) {
@@ -93,7 +93,7 @@ export function growthType(room: DerivedRoom, from: string, to: string = room.to
       why: [
         s === 'S' ? `하루 증가 기복이 작음 (변동 ${Math.round(c * 100) / 100})` : `하루 증가 기복이 큼 (변동 ${Number.isFinite(c) ? Math.round(c * 100) / 100 : '큼'})`,
         !gear.has(tr.id) ? '전투력 기록이 없어 사냥으로 봄' : h === 'H' ? '방 안에서 경험치 순위가 스펙 순위보다 앞' : '방 안에서 스펙 순위가 경험치 순위보다 앞',
-        wk == null || we == null ? '주중이나 주말 기록이 없어 주중으로 봄' : w === 'E' ? '주말 하루 평균이 주중보다 큼' : '주중 하루 평균이 주말 이상',
+        wk == null || we == null ? '주중이나 주말 기록이 없어 주중으로 봄' : w === 'E' ? '주말 하루 평균이 주중의 1.15배 넘음' : '주중이 주말 이상이거나 비슷',
         together == null || base == null ? '같이 잰 사람이 없어 혼자로 봄' : t === 'T' ? `내가 오른 날 ${pct(together)}% 가 같이 오름 (평소 ${pct(base)}%)` : `내가 오른 날 ${pct(together)}% 만 같이 오름 (평소 ${pct(base)}%)`,
       ],
     };
