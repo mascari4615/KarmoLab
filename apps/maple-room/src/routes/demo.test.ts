@@ -151,7 +151,7 @@ describe('모의 원본 한 벌', () => {
 
   it('상세: 직업 주스탯, 심볼 성장치 < 필요치, 아케인포스 = 심볼 합, 육각형과 같은 심볼', async () => {
     const src = demoSource(demoPath, '');
-    const mains: Record<string, string> = { 비숍: 'INT', 아델: 'STR', 나이트로드: 'LUK', 카인: 'DEX', 라라: 'INT', 메르세데스: 'DEX' };
+    const mains: Record<string, string> = { '비숍': 'INT', '아델': 'STR', '나이트로드': 'LUK', '카인': 'DEX', '라라': 'INT', '메르세데스': 'DEX' };
     for (const m of src.room.members) {
       const lv = m.series.at(-1)!.lv;
       const stat = (await (await fetch(`${base}/api/demo/members/${m.id}/detail/stat`)).json()) as { data: { stats: Array<{ name: string; value: string | null }> } };

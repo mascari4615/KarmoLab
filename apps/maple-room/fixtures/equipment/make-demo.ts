@@ -127,7 +127,7 @@ const put = (id: string, d: string, e: NormEquipment) => (out[id] ??= []).push(c
   const w = e.current['무기'];
   Object.assign(w, { part: '듀얼보우건', name: '듀얼보우건', level: 10, star: 0, potGrade: null, pot: [], addGrade: null, add: [], flame: {}, scroll: 0 });
   w.fingerprint = fingerprintOf(w);
-  put('demo00000006', '2026-12-17', { ...e, current: { 무기: w } });
+  put('demo00000006', '2026-12-17', { ...e, current: { '무기': w } });
 }
 
 const target = path.join(here, '..', 'demo-equipment.json');
