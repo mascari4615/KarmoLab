@@ -71,3 +71,13 @@
 /* 격자 복사 (D10) */
 .d4-copy{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
 
+/* 주간 빙고 (D8) */
+.d4-bgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-1);margin-top:var(--sp-3)}
+.d4-bg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:var(--sp-1);border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface-2);color:var(--fg-2);font:inherit;font-size:var(--fs-xs);font-weight:700;text-align:center;overflow-wrap:anywhere;cursor:pointer}
+.d4-bg small{font-weight:600;color:inherit;opacity:.8}
+.d4-bg.done{background:color-mix(in srgb,var(--up) 22%,var(--surface-2));border-color:color-mix(in srgb,var(--up) 50%,transparent);color:var(--fg)}
+.d4-bg.line{background:color-mix(in srgb,var(--acc) 26%,var(--surface-2));border-color:var(--acc)}
+.d4-bg.on{outline:2px solid var(--fg);outline-offset:1px}
+.d4-bg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.d4-bg-info{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--fg);overflow-wrap:anywhere}
+
