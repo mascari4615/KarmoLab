@@ -1,0 +1,61 @@
+{
+  "_note": "모의 방 베스트 드레서 표 (2차 B22, GET /api/demo/dresser). 주 시작 (목) -> 표. 시계 = 모의 기록 마지막 날 2026-12-17 (목, 이번 주 첫날)",
+  "weeks": {
+    "2026-12-03": [
+      {
+        "voter": "demo-v1",
+        "name": "민트",
+        "pick": "demo00000004"
+      },
+      {
+        "voter": "demo-v2",
+        "name": "단풍잎",
+        "pick": "demo00000001"
+      },
+      {
+        "voter": "demo-v3",
+        "name": "슬라임",
+        "pick": "demo00000004"
+      }
+    ],
+    "2026-12-10": [
+      {
+        "voter": "demo-v1",
+        "name": "민트",
+        "pick": "demo00000005"
+      },
+      {
+        "voter": "demo-v2",
+        "name": "단풍잎",
+        "pick": "demo00000004"
+      },
+      {
+        "voter": "demo-v4",
+        "name": "주황버섯",
+        "pick": "demo00000005"
+      },
+      {
+        "voter": "demo-v5",
+        "name": "리본돼지",
+        "pick": "demo00000002"
+      }
+    ],
+    "2026-12-17": [
+      {
+        "voter": "demo-v1",
+        "name": "민트",
+        "pick": "demo00000001"
+      },
+      {
+        "voter": "demo-v3",
+        "name": "슬라임",
+        "pick": "demo00000004"
+      },
+      {
+        "voter": "demo-v4",
+        "name": "주황버섯",
+        "pick": "demo00000001"
+      }
+    ]
+  }
+}

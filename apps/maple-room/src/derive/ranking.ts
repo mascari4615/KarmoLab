@@ -42,6 +42,10 @@ export interface WeeklyEntry {
   cash?: string[] | null;
   /** 연무장 최신 리플레이 (battle-practice/replay-id, result). id 는 서버 전용 */
   practice?: PracticeSummary | null;
+  /** 2차 B6: 같은 월드, 같은 직업 1위 (ranking/overall world_name + class, 1쪽 첫 줄). 레벨과 그 레벨 안 경험치 */
+  jobTop?: { lv: number; exp: number; rd?: string } | null;
+  /** 2차 B22: 입은 캐시 장비 (프리셋 + 기본, 부위와 이름). 가장 최근 주 기록에만 남김 (저장 크기) */
+  outfit?: Array<{ p: string; n: string }> | null;
 }
 
 export interface RaidSummary {

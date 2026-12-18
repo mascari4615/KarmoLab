@@ -148,7 +148,15 @@ npm run typecheck
 - 전투력 백분위 B7 (`derive/power-rank.ts`, 구역 `powerrank` 성장): 표본 = 서비스 모든 방의 보이는 멤버, 오늘 (KST) 기준 최근 14일 안 마지막 전투력, 같은 캐릭터 (ocid) 는 한 번, 이 방 멤버는 지금 값 먼저. 레벨대 5단위, 30명 미만이면 숨김. 상위 % = (나보다 높은 수 + 1) / 표본 수 올림. 응답에는 비율, 레벨대, 표본 수만 (이름, 방, ocid 없음). 표본은 10분 메모리 캐시. 모의 방은 `fixtures/demo-power-sample.json` (가상 590명, 레벨대마다 수를 달리해 숨김도 보임)
 - 하루 경계 B11 (`derive/day-boundary.ts`, 구역 `boundary` 소식): 실시간 점 수, 확정된 마지막 날 (멤버 중 가장 이른 날), 매일 수집 시각 (`collect/daily-run.ts DAILY_RUN_AFTER_MIN_KST`, 02:10) 과 다음까지 남은 시간 (화면이 KST 지금 시각으로, 모의 방은 안 셈). 잔디 아래 날짜 경계 문구는 잔디 구역 몫이라 안 붙임
 - 초반 (기록 1~2일) 빈 상태: 단계 칭호와 점수 분해는 「기록 둘째 날부터」, 궁합은 「같이 본 날 7일부터 (지금 n일)」, 구간 최고는 구간마다 「n일 뒤」, 해설은 「기록 첫날」, 사다리는 「기록 둘째 날부터」 (새 캐릭터는 생성일 기준), 링은 경험치 링 「둘째 날부터」, 표식은 「둘째 날부터 선」, 백분위는 표본 수
-- 보류 (넥슨 추가 호출이나 새 저장이 필요): B6 직업 선두 (ranking class 호출), B22 베스트 드레서 (cashitem 호출과 투표), B24 알림 구독 (구독 저장과 웹 푸시). B9, B15, B21, B26, B28 은 아래 「멤버 꾸미기」 절로 구현
+- 보류 (넥슨 추가 호출이나 새 저장이 필요): B24 알림 구독 (구독 저장과 웹 푸시). B6, B22 는 아래 「직업 1위와 베스트 드레서」 절로 구현. B9, B15, B21, B26, B28 은 아래 「멤버 꾸미기」 절로 구현
+
+## 직업 1위와 베스트 드레서 (2차 B6, B22, 주간 수집에 얹음)
+
+- 넥슨 필드: 공식 문서 yaml (`openapi.nexon.com/static/api/maplestory/18_ko_*.yaml` OverallRanking, `14_ko_*.yaml` cashitem-equipment) 과 실측 6회 (2026-12-18, 키는 프로세스 환경에만). ranking/overall 에 world_name + class 만 주면 1쪽 200줄, 첫 줄 `ranking` 1, `character_level`, `character_exp` (그 레벨 안 경험치). cashitem-equipment 는 프리셋을 쓰는 캐릭터면 `cash_item_equipment_base` 에 프리셋 밖 몇 칸 (투명 장비 등) 만 있고 실제 코디는 `cash_item_equipment_preset_<preset_no>`
+- 직업 1위까지 B6 (`collect/weekly.ts` `classTop`, `derive/weekly-extra.ts jobLeadView`, 구역 `joblead` 경쟁 > 업적): 주간 계정 수집이 직업 순위 class 인자 (8c) 를 정한 뒤 ocid 없이 1회. 열쇠 `주|월드|class` 로 프로세스 메모리에 담아 같은 주 같은 직업은 모든 방이 한 번만 (빈 응답 null 도 담음, 재시작하면 그 주 안에 한 번 더 부를 수 있음). 주간 기록 `jobTop: { lv, exp }`. 화면 = 레벨 차이 (1위 - 나) 와 총 경험치 비율 (내 지금 마지막 점 / 1위, 경험치표). 월드 리프나 전직 뒤에는 옛 1위를 안 씀, 이번 주 빈 응답이면 같은 판의 지난 값. 1위 이름은 저장하지 않음. 자리는 `shell.js LAYOUT` 에 줄이 없어 data-tab 「단계 칭호」 의 자리를 빌림 (경쟁 > 직업 으로 옮기려면 LAYOUT 에 `jobLeadBox: ['경쟁', '직업']` 한 줄)
+- 베스트 드레서 B22 (`derive/dresser.ts`, `routes/dresser.ts`, 구역 `dresser` 주간 > 함께, 모양 `css/sections/dresser.css` `dr-` 접두): 코디 = 같은 캐시 장비 응답의 입은 칸 (프리셋 먼저, 프리셋에 없는 슬롯만 기본) 을 부위 순서로 주간 기록 `outfit: [{ p, n }]` 에 (넥슨 추가 0, 저장 크기 때문에 가장 최근 주에만). 패션왕 (8c) 의 `cash` 이름 집합도 같은 입은 칸으로 바꿈 (전에는 기본 칸만 봐서 프리셋 캐릭터의 갈아입기를 못 봄. 바뀐 첫 주에 한 번 「갈아입음」 으로 셀 수 있음)
+- 투표: `GET/POST /api/rooms/:code/dresser { name, pick }` (보기 링크 + X-Voter-Token, JSON 만), `GET /api/demo/dresser` (fixtures/demo-dresser.json, 쓰기 403). 저장은 `votes.ts` 의 `dress` 상자 (MVP 투표와 따로, 같은 기기 해시와 속도 제한, 새 투표자 수는 종류마다 따로 셈). 주 = 목요일부터 7일 내내 열림, 같은 기기는 바꾸기. 코디가 있는 멤버가 둘 이상일 때만, 코디 없는 멤버는 409 `no_outfit`, 숨긴 멤버 400. 지난 주 1등 = 표 최다 (동점 모두, 숨긴 멤버 표는 뺌, 판정 저장 없이 저장된 표로), 최근 4주. 그림은 방 응답의 캐릭터 그림 (`faceAvatar`, 모의 방은 직업 첫 글자). 장비 아이콘은 안 씀 (그림 대리 등록이 늘어서)
+- 모의 방: `fixtures/demo-8c.json` 에 멤버마다 `jobTop` (늦깎이는 월드 리프 주의 1위), 마지막 주 `outfit` (`cash` 이름을 담음), `fixtures/demo-dresser.json` (지난 두 주와 이번 주 3표)
 
 ## 멤버 꾸미기, 두 배 도전, 시즌 보관함 (2차 B9, B15, B21, B26, B28, 넥슨 호출 0)
 
@@ -245,20 +253,21 @@ npm run typecheck
   | 합 | | 900 | 1,800 |
 
 - 매일 새벽 수집 (02:10 뒤) 은 어제 확정값이 먼저: 방 몫 36 에서 확정값 (멤버 x 3) 을 먼저 쓰고, 남는 만큼만 오늘 기록 (멤버 x 3) 몫으로 남김. 6명까지는 둘 다 들어가고, 7명부터는 낮 갱신의 오늘 기록이 그만큼 줄어듦 (12명 방은 확정값 36, 오늘 기록 몫 0 = 낮 실시간 0명). 지난 날 점은 늘 확정값이라 하루 증가, 오늘의 MVP, 메달이 갱신 시각에 안 흔들림
-- 주간 계정 수집은 분배 밖에서 남는 것만: 남은 호출이 「오늘 남은 방 몫 합 + 오늘 더 만들 수 있는 방 (하루 생성 상한 5, 방 상한 20 안) 의 몫 + 남은 상세 몫 + 남은 멤버 추가 몫 (90) + 여유 11 (멤버 한 묶음)」 아래면 멈춤 (`store.weeklyReserve`). 그래서 주간이 도는 날에도 낮 갱신, 상세 탭, 멤버 추가가 전역 예산 (budget) 으로 굶지 않음
-- 주간이 하루에 쓸 수 있는 최대 = 900 - 36 x (방 수 + 오늘 더 만들 수 있는 방 수) - 90 - 90 - 11. 주간 필요량 = 멤버 x 11회 (기본 6 + 8c 나머지 직업 순위, 공격대, 캐시 장비, 연무장 목록 4 + 새 리플레이 결과 최대 1) 를 금~수 6일에 나눠 하루 평균 멤버 x 11 / 6
+- 주간 계정 수집은 분배 밖에서 남는 것만: 남은 호출이 「오늘 남은 방 몫 합 + 오늘 더 만들 수 있는 방 (하루 생성 상한 5, 방 상한 20 안) 의 몫 + 남은 상세 몫 + 남은 멤버 추가 몫 (90) + 여유 12 (멤버 한 묶음)」 아래면 멈춤 (`store.weeklyReserve`). 그래서 주간이 도는 날에도 낮 갱신, 상세 탭, 멤버 추가가 전역 예산 (budget) 으로 굶지 않음
+- 주간이 하루에 쓸 수 있는 최대 = 900 - 36 x (방 수 + 오늘 더 만들 수 있는 방 수) - 90 - 90 - 12. 주간 필요량 = 멤버 x 12회 (기본 6 + 8c 나머지 직업 순위, 공격대, 캐시 장비, 연무장 목록 4 + 새 리플레이 결과 최대 1 + 2차 B6 직업 1위 최대 1) 를 금~수 6일에 나눠 하루 평균 멤버 x 12 / 6 = 멤버 x 2. 직업 1위는 같은 주 같은 월드, 같은 직업이면 모든 방이 한 번만 불러 실제는 이보다 적음 (B22 코디는 이미 부르는 캐시 장비 응답이라 0)
 
 | 방 수 (멤버 12명씩) | 방 몫 합 | 더 생길 방 몫 | 상세 + 추가 + 여유 | 주간이 하루에 쓸 수 있는 최대 | 주간 하루 필요 (평균) | 주간 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 (지금 운영) | 36 | 180 | 191 | 493 (44명) | 22 | 돎 |
-| 5 | 180 | 180 | 191 | 349 (31명) | 110 | 돎 |
-| 9 | 324 | 180 | 191 | 205 (18명) | 198 | 돎 (거의 맞음) |
-| 10 | 360 | 180 | 191 | 169 (15명) | 220 | 조금씩 밀림 |
-| 12 | 432 | 180 | 191 | 97 (8명) | 264 | 밀림 (주 안에 못 받는 멤버 생김) |
-| 14 | 504 | 180 | 191 | 25 (2명) | 308 | 거의 안 돎 |
-| 15 이상 | 540 이상 | 180 이하 | 191 | 0 | 330 이상 | 안 돎 |
+| 1 (지금 운영) | 36 | 180 | 192 | 492 (41명) | 24 | 돎 |
+| 5 | 180 | 180 | 192 | 348 (29명) | 120 | 돎 |
+| 8 | 288 | 180 | 192 | 240 (20명) | 192 | 돎 |
+| 9 | 324 | 180 | 192 | 204 (17명) | 216 | 조금씩 밀림 (직업 1위가 겹치면 맞음) |
+| 10 | 360 | 180 | 192 | 168 (14명) | 240 | 밀림 |
+| 12 | 432 | 180 | 192 | 96 (8명) | 288 | 밀림 (주 안에 못 받는 멤버 생김) |
+| 14 | 504 | 180 | 192 | 24 (2명) | 336 | 거의 안 돎 |
+| 15 이상 | 540 이상 | 180 이하 | 192 | 0 | 360 이상 | 안 돎 |
 
-- 8c 나머지 (2026-12-18) 전 기본 6회 때는 1방 351 (58명) / 필요 12, 7방까지 돎이었음. 4~5회를 더해 7방부터 밀렸고, 점검 6차 하1 재분배 (상세, 추가 몫을 줄임) 뒤로 9방까지 돎. 방 수가 늘면 서비스 단계 키로 예산을 올리거나 8c 호출을 격주로 돌리는 것이 다음 수
+- 8c 나머지 (2026-12-18) 전 기본 6회 때는 1방 351 (58명) / 필요 12, 7방까지 돎이었음. 4~5회를 더해 7방부터 밀렸고, 점검 6차 하1 재분배 (상세, 추가 몫을 줄임) 뒤로 9방까지 돎. 2차 B6 직업 1위 (멤버당 최대 1) 를 더해 8방까지 돎 (2026-12-18). 방 수가 늘면 서비스 단계 키로 예산을 올리거나 8c 호출을 격주로 돌리는 것이 다음 수
 - 위 표는 그날 방 몫을 다 쓰는 날 기준. 방 몫을 덜 쓴 방이 있어도 그 몫은 그날 끝까지 남겨 둠 (낮에 열릴 수 있음). 주간이 밀린 멤버는 그 주 안에 다음 날 다시 (`weeklyDue`)
 - 서비스 단계 키로 예산을 올리면 방 몫이 같이 커져 12명 방도 확정값과 오늘 기록을 함께 받음 (예산 1,800 이면 방 몫 72 = 확정 36 + 오늘 기록 36, 시험 `src/collect/budget-fairness.test.ts`)
 
@@ -341,7 +350,7 @@ npm run typecheck
 - 심볼, 헥사 (WP8a): `collect/snapshot.ts` 가 장비 뒤에 멤버마다 symbol-equipment, hexamatrix 를 하루 1회 (2회 호출, 어제 확정값, 새벽 2시 뒤, 남은 호출 250 이상이고 방 몫 2회 이상일 때) 불러 `Member.snapshots` 에 정규화본으로 쌓음 (최근 35일 + 처음 받은 하나). 방 응답에는 안 실음. `/derived`, `/records` 가 계산 전에 그날 점에 `symbols`, `hexa` 로 붙여 육각형 심볼, 헥사 축, 시즌 첫날 카드, 심볼 소식, 칭호가 읽음. 모의 방은 `routes/demo.ts` 가 상세와 같은 식으로 만듦
 - basic 계정 필드 (WP8a): 하루 점에 `acc` (최근 7일 접속), `lib` (해방 단계), `clv` (전직 차수), `guild`, `world` 를 남김. 추가 호출 0, 옛 저장본은 없음
 - 계정 소식 (WP8a): `derive/account-news.ts` 가 그 필드로 해방 단계 증가 (감소는 무시), 길드 가입, 탈퇴 (빈 문자열), 이동, 월드 리프, 6차 전직 (5 -> 6), 생성 100일과 n주년 (방 첫 기록 뒤만) 을 만들고, 주간 계정 사건 (`derive/ranking.ts weeklyNews`: 월드 순위 100계단 상승과 진입, 어빌 레전드리, 업적 등급, 인기도 +10, 더 시드 최고층. 월드 리프한 주는 순위 비교 안 함) 과 함께 `bundle.ts` 가 `newsFeed` 의 `extra` 로 소식 피드에 섞음. 필드가 없는 점은 건너뛰고 앞의 값과 비교
-- 주간 계정 수집 (WP8c): `collect/weekly.ts` 가 매일 수집이 모든 방을 끝낸 뒤 (`daily-run.ts` 의 한 줄) 멤버마다 주 1회 ranking/overall (월드), ranking/union, ranking/achievement, ranking/theseed, character/popularity, character/ability 6회 + 8c 나머지 (아래) 4회, 새 연무장 리플레이면 1회 더 (최대 11, `WEEKLY_CALLS_PER_MEMBER`). 우선순위 맨 뒤: 전역 남은 호출이 `store.weeklyReserve()` (위 「하루 예산 분배」) + 11 아래면 그날 멈춤, 방 몫은 안 씀. 주 = 목요일 시작, 멤버마다 주 안 요일 (금~수, 목요일은 어제 값이 지난 주라 안 씀) 을 id 해시로 고정 (몰림 방지), 그 요일이 지나도 못 받았으면 그 주 안에 다음 날 다시. 같은 주 두 번 안 부름, 일시 오류는 그 주 2번까지. 키 없는 서버는 안 돎. 문턱은 멤버 시작 전에만 보므로 429 재시도가 겹치면 조금 아래로 내려갈 수 있음. 순위 API date 는 그제 (`rd`), 캐릭터 API 는 어제 (`d`). 옛 기록은 `routes/account.ts` 가 rd = d 의 전날로 채움. 종료 신호 때는 지금 멤버를 마치고 (10초 안) 그 값까지 저장한 뒤 끝냄 (`server.ts`). 순위 밖 = null. `Member.weekly` 에 최근 8주 (방 응답에는 안 실음). 서버 로그 `[maple-room] 주간 계정 <날짜>: 멤버 N명, 넥슨 호출 M회`
+- 주간 계정 수집 (WP8c): `collect/weekly.ts` 가 매일 수집이 모든 방을 끝낸 뒤 (`daily-run.ts` 의 한 줄) 멤버마다 주 1회 ranking/overall (월드), ranking/union, ranking/achievement, ranking/theseed, character/popularity, character/ability 6회 + 8c 나머지 (아래) 4회, 새 연무장 리플레이면 1회 더, 2차 B6 직업 1위 1회 (같은 주 같은 월드, 같은 직업은 모든 방이 한 번만) (최대 12, `WEEKLY_CALLS_PER_MEMBER`). 우선순위 맨 뒤: 전역 남은 호출이 `store.weeklyReserve()` (위 「하루 예산 분배」) + 12 아래면 그날 멈춤, 방 몫은 안 씀. 주 = 목요일 시작, 멤버마다 주 안 요일 (금~수, 목요일은 어제 값이 지난 주라 안 씀) 을 id 해시로 고정 (몰림 방지), 그 요일이 지나도 못 받았으면 그 주 안에 다음 날 다시. 같은 주 두 번 안 부름, 일시 오류는 그 주 2번까지. 키 없는 서버는 안 돎. 문턱은 멤버 시작 전에만 보므로 429 재시도가 겹치면 조금 아래로 내려갈 수 있음. 순위 API date 는 그제 (`rd`), 캐릭터 API 는 어제 (`d`). 옛 기록은 `routes/account.ts` 가 rd = d 의 전날로 채움. 종료 신호 때는 지금 멤버를 마치고 (10초 안) 그 값까지 저장한 뒤 끝냄 (`server.ts`). 순위 밖 = null. `Member.weekly` 에 최근 8주 (방 응답에는 안 실음). 서버 로그 `[maple-room] 주간 계정 <날짜>: 멤버 N명, 넥슨 호출 M회`
 - 계정 묶음 API (`routes/account.ts`): `GET /api/rooms/:code/account`, `/api/demo/account` = 심볼 숙제 격자 (`derive/homework.ts`, 마지막 스냅샷과 바로 전날 비교, 없으면 unknown), 주간 카드와 판 (`derive/ranking.ts weeklyView`, 이번 주 기록 여부), 장비 전당 (`derive/hall.ts`, WP6 `equipment` 의 card, news 만 읽음: 부위별 최고 별과 주인, 별 합, 22성, 레전드리, 큐브 흔적 = 최근 30일 잠재와 에디 사건 수). 보기 링크로 읽기, 숨긴 멤버 제외, 공개 id
 - 8c 나머지 (2026-12-18, `derive/weekly-extra.ts`, 구역 `jobplay` 경쟁 탭 「직업」): 주간 계정 수집이 멤버마다 4회 더 부름 (넥슨 필드는 공식 문서 yaml `openapi.nexon.com/static/api/maplestory/{18,15,14,59}_ko_*.yaml` 로 확인, 실측 7회). 계정 묶음 응답 `extra = { jobRank, alts, fashion, practice }`
   - 직업 순위 (6): ranking/overall 에 world_name + class + ocid (그제). class 인자는 월드 순위 줄의 `class_name`, `sub_class_name` (탐험가 「마법사-비숍」, 단일 직업은 sub 가 빈 문자열이라 「아란-전체 전직」, 실측), 줄이 없으면 basic 직업 이름으로 문서 enum 표 (`RANKING_CLASSES`) 에서 찾음. 빈 배열 (순위 밖이거나 그날 집계 전) 은 null 로 저장하고 화면은 같은 월드, 같은 직업의 지난 값을 「지난 기록」 으로. 10, 50, 100위 안에 새로 들면 소식 줄
@@ -456,6 +465,7 @@ npm run typecheck
 | 서버 값 정합 (일수, 경험치 단위, 기간, 신선도) | `src/period.ts`, `src/routes/period.test.ts`, `fixtures/demo-pairs-fail.json` | `derive/common.ts`, `exp.ts`, `room.ts`, `recap.ts`, `titles.ts`, `score.ts`, `social.ts`, `duel.ts`, `clubs.ts`, `ladder.ts`, `bundle.ts` 최소 줄, 기간을 받는 경로 (`derived`, `contests`, `records`, `recap`, `insights`, `share`, `social`, `votes`, `detail`) 와 `rooms.ts` 신선도, `sections/ladder.js`, `detail.js` 날짜 한 줄 |
 | 2차 멤버 꾸미기, 두 배 도전, 시즌 보관함 (B9, B15, B21, B26, B28) | `src/derive/member-prefs.ts`, `double-challenge.ts`, `season-archive.ts` (+ `member-prefs.test.ts`), `src/routes/member-prefs.ts`, `seasons.ts` (+ `member-prefs.test.ts`), `fixtures/demo-prefs.json`, `public/js/prefs.js`, `public/js/sections/memberprefs.js`, `challenge.js`, `seasons.js`, `css/sections/prefs.css` (`pf-` 접두) | `room-settings.ts` 필드 둘, `store.ts` `Room.seasons` 와 메서드 둘, `routes/contests.ts`, `routes/derived.ts`, `derive/bundle.ts`, `sections/rank.js`, `sections/detail.js`, `sections/index.js`, `app.ts`, `index.html` link |
 | 2차 쓰기 놀이 (찌르기 B1, 소식 댓글 B25) | `src/derive/poke.ts`, `derive/comments.ts` (+ `poke.test.ts`), `src/routes/writeplay.test.ts`, `src/screen-comments.test.ts`, `public/js/comments.js`, `public/js/sections/poke.js`, `css/sections/writeplay.css` (`wp-` 접두) | `social.ts`, `routes/social.ts`, `fixtures/demo-social.json`, `sections/index.js`, `index.html` link, `sections/feed.js` 훅 한 줄, `sections/weekboard.js` 찌르기 한 줄과 아이콘 |
+| 2차 직업 1위와 베스트 드레서 (B6, B22) | `src/derive/dresser.ts`, `src/routes/dresser.ts` (+ `dresser.test.ts`), `fixtures/demo-dresser.json`, `public/js/sections/joblead.js`, `dresser.js`, `css/sections/dresser.css` | `collect/weekly.ts` 호출 한 묶음, `derive/weekly-extra.ts` (`classTopOf`, `outfitOf`, `jobLeadView`), `derive/ranking.ts` `WeeklyEntry` 선택 필드 둘, `votes.ts` `dress` 상자, `fixtures/demo-8c.json`, `sections/index.js`, `app.ts`, `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 

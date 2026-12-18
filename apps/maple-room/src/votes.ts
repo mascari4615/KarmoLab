@@ -1,5 +1,6 @@
 /**
- * 방 놀이 저장소: 친구 투표 (이번 주 MVP 맞히기) 와 공동 목표 값.
+ * 방 놀이 저장소: 친구 투표 (이번 주 MVP 맞히기), 주간 베스트 드레서 투표 (2차 B22, kind 'dress'), 공동 목표 값.
+ * - 두 투표는 표 상자만 따로 (weeks, dress) 이고 속도 제한과 IP 가명, 투표자 해시는 같이 씀. 새 투표자 수는 종류마다 따로 셈
  * - 방 저장본 (store.ts) 과 따로 같은 데이터 폴더의 maple-room-votes.json. 임시 파일 뒤 rename
  * - 투표자는 로그인 없음. 기기마다 무작위 토큰 (화면 localStorage) 을 방 코드와 섞어 해시로만 저장
  * - 보기 링크로도 투표 가능 (가벼운 쓰기). 대신 속도 제한: IP 분당 쓰기, IP (/64, IPv6 는 /48 묶음도) 마다 방 한 주 새 투표자 수,
@@ -63,6 +64,8 @@ interface RoomPlay {
   weeks: Record<string, Record<string, Stored>>;
   /** 주 시작 -> 확정 판정. 한 번 쓰면 안 바뀜 (기록이 늘거나 멤버를 숨겨도) */
   results?: Record<string, FrozenWeek>;
+  /** 2차 B22 베스트 드레서: 주 시작 (목) -> 투표자 해시 -> 표. 옛 저장본에는 없음 */
+  dress?: Record<string, Record<string, Stored>>;
   /** 편집 링크가 정한 공동 목표 (이번 주 레벨업 합). 없으면 기본값 */
   goalTarget?: number;
 }
@@ -75,6 +78,8 @@ interface State {
 }
 
 export type CastError = 'closed' | 'voters_full' | 'rate_limit' | 'new_voter_limit';
+/** 표 종류: 이번 주 MVP 맞히기, 베스트 드레서 (2차 B22) */
+export type VoteKind = 'mvp' | 'dress';
 
 export class VoteStore {
   private state: State;
@@ -176,29 +181,32 @@ export class VoteStore {
    * 투표 (같은 기기는 창 안에서 바꾸기). 고를 멤버 확인은 부르는 쪽 (보이는 멤버인지).
    * week = 이번 주 시작, open = 투표 창 안인지 (derive/vote.ts voteWindow)
    */
-  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string, cap: number = VOTE_RULES.votersPerWeek): { ok: true } | { ok: false; error: CastError } {
+  cast(code: string, week: string, open: boolean, token: string, name: string, pick: string, ipKey: string, cap: number = VOTE_RULES.votersPerWeek, kind: VoteKind = 'mvp'): { ok: true } | { ok: false; error: CastError } {
     if (!open) return { ok: false, error: 'closed' };
     const voter = VoteStore.voterKey(code, token);
-    const box = this.room(code).weeks[week] ?? {};
+    const boxes = kind === 'dress' ? (this.room(code).dress ??= {}) : this.room(code).weeks;
+    const box = boxes[week] ?? {};
     const isNew = !box[voter];
     if (isNew && Object.keys(box).length >= cap) return { ok: false, error: 'voters_full' };
     this.pruneMemory();
     const ipHash = this.ipTags.tag(ipKey);
     if (!this.allow(`ip|${ipHash}`, VOTE_LIMITS.writesPerIpPerMinute, 60e3)) return { ok: false, error: 'rate_limit' };
     if (isNew) {
-      const k = `${ipHash}|${code}|${week}`;
+      // 새 투표자 수 열쇠는 주로 끝나야 pruneMemory 가 지난 주를 지움. 드레서는 종류를 앞에 붙임
+      const k = `${kind === 'dress' ? 'dress|' : ''}${ipHash}|${code}|${week}`;
       const n = this.newVoters.get(k) ?? 0;
       if (n >= VOTE_LIMITS.newVotersPerIpPerWeek) return { ok: false, error: 'new_voter_limit' };
       const p48 = prefix48(ipKey);
-      const k48 = p48 ? `${this.ipTags.tag(p48)}|${code}|${week}` : null;
+      const k48 = p48 ? `${kind === 'dress' ? 'dress|' : ''}${this.ipTags.tag(p48)}|${code}|${week}` : null;
       const n48 = k48 ? (this.newVoters.get(k48) ?? 0) : 0;
       if (n48 >= VOTE_LIMITS.newVotersPerPrefix48PerWeek) return { ok: false, error: 'new_voter_limit' };
-      if (!this.allow(`room|${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
+      // 방 시간당 새 투표자 상한은 종류마다 따로 (한쪽 투표에 몰려도 다른 쪽 첫 표를 막지 않게)
+      if (!this.allow(`room|${kind === 'dress' ? 'dress|' : ''}${code}`, VOTE_LIMITS.writesPerRoomPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
       this.newVoters.set(k, n + 1);
       if (k48) this.newVoters.set(k48, n48 + 1);
-    } else if (!this.allow(`voter|${code}|${voter}`, VOTE_LIMITS.writesPerTokenPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
+    } else if (!this.allow(`voter|${kind}|${code}|${voter}`, VOTE_LIMITS.writesPerTokenPerHour, 3600e3)) return { ok: false, error: 'rate_limit' };
     box[voter] = { name, pick, at: this.now() };
-    this.room(code).weeks[week] = box;
+    boxes[week] = box;
     this.prune(code, week);
     this.save();
     return { ok: true };
@@ -211,11 +219,13 @@ export class VoteStore {
     for (const w of Object.keys(weeks)) if (w < oldest) delete weeks[w];
     const results = this.room(code).results ?? {};
     for (const w of Object.keys(results)) if (w < oldest) delete results[w];
+    const dress = this.room(code).dress ?? {};
+    for (const w of Object.keys(dress)) if (w < oldest) delete dress[w];
   }
 
   /** 주 -> 표 목록 (voter 는 해시) */
-  ballots(code: string): Record<string, Ballot[]> {
-    const weeks = this.state.rooms[code]?.weeks ?? {};
+  ballots(code: string, kind: VoteKind = 'mvp'): Record<string, Ballot[]> {
+    const weeks = (kind === 'dress' ? this.state.rooms[code]?.dress : this.state.rooms[code]?.weeks) ?? {};
     return Object.fromEntries(Object.entries(weeks).map(([w, box]) => [w, Object.entries(box).map(([voter, s]) => ({ voter, name: s.name, pick: s.pick }))]));
   }
 

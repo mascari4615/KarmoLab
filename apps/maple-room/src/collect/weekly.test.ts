@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collectWeeklyMember, runWeeklyPass, weeklyDue, weeklySlot, WEEKLY_CALLS_PER_MEMBER, WEEKLY_RESERVE_CALLS, type WeeklySource } from './weekly.ts';
+import { clearClassTopCache, collectWeeklyMember, runWeeklyPass, weeklyDue, weeklySlot, WEEKLY_CALLS_PER_MEMBER, WEEKLY_RESERVE_CALLS, type WeeklySource } from './weekly.ts';
 import { DailyCollector } from './daily-run.ts';
 import type { WeeklyLog } from '../derive/ranking.ts';
 
@@ -32,6 +32,11 @@ function fakeSource(left: number, opts: { ranked?: boolean } = {}) {
       this.left -= 1;
       return { ranking: opts.ranked === false ? [] : [{ ranking: 42 }] };
     },
+    async classTop(world, cls) {
+      calls.push(`top:${world}:${cls}`);
+      this.left -= 1;
+      return { ranking: [{ ranking: 1, character_level: 290, character_exp: 1000 }] };
+    },
     async raider() {
       calls.push('raider');
       this.left -= 1;
@@ -40,7 +45,7 @@ function fakeSource(left: number, opts: { ranked?: boolean } = {}) {
     async cashitem() {
       calls.push('cash');
       this.left -= 1;
-      return { cash_item_equipment_base: [{ cash_item_name: '모자 B' }, { cash_item_name: '옷 A' }] };
+      return { cash_item_equipment_base: [{ cash_item_equipment_part: '모자', cash_item_equipment_slot: '모자', cash_item_name: '모자 B' }, { cash_item_equipment_part: '한벌옷', cash_item_equipment_slot: '상의', cash_item_name: '옷 A' }] };
     },
     async replayIds() {
       calls.push('replay');
@@ -80,6 +85,9 @@ function fakeSource(left: number, opts: { ranked?: boolean } = {}) {
   };
   return src;
 }
+
+// 직업 1위 캐시는 프로세스 메모리 (모든 방 공유) 라 시험마다 비움
+test.beforeEach(() => clearClassTopCache());
 
 /** 슬롯이 n (목요일 + n) 인 id 하나 찾기 */
 const idWithSlot = (slot: number) => {
@@ -169,9 +177,11 @@ test('한 바퀴: 문턱에 닿으면 멈추고 저장, 숨긴 멤버와 ocid �
   const lines: string[] = [];
   const done = await runWeeklyPass({ dailyOrder: () => ['r1'], getRoom: () => ({ members }), persist: () => void (saves += 1) }, at('2026-12-18'), (l) => lines.push(l), () => false, src);
   assert.equal(done, 2);
-  assert.equal(src.calls.length, WEEKLY_CALLS_PER_MEMBER * 2);
+  // 둘째 멤버는 같은 월드, 같은 직업 1위를 캐시에서 (넥슨 1회 덜)
+  assert.equal(src.calls.length, WEEKLY_CALLS_PER_MEMBER * 2 - 1);
+  assert.equal(src.calls.filter((c) => c.startsWith('top:')).length, 1);
   assert.equal(saves, 1);
-  assert.match(lines[0], /주간 계정 2026-12-18: 멤버 2명, 넥슨 호출 22회, 멈춤 budget/);
+  assert.match(lines[0], /주간 계정 2026-12-18: 멤버 2명, 넥슨 호출 23회, 멈춤 budget/);
 });
 
 test('처음부터 문턱 아래면 한 번도 안 부름, 저장소에 nexon 이 없으면 (가짜) 건너뜀', async () => {
@@ -215,4 +225,77 @@ test('매일 수집은 주간 계정을 방을 다 돈 뒤에 부르고, 가짜 
   await daily.tick();
   assert.deepEqual(order, ['a', 'b']);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('직업 1위 (2차 B6): 같은 주 같은 월드, 같은 직업은 모든 방이 한 번만, 다른 직업은 따로, 1위 아닌 첫 줄은 null', async () => {
+  const id = idWithSlot(1);
+  const src = fakeSource(900);
+  const a: { id: string; weekly?: WeeklyLog } = { id };
+  const b: { id: string; weekly?: WeeklyLog } = { id };
+  await collectWeeklyMember(a, 'o1', '루나', at('2026-12-18'), src);
+  await collectWeeklyMember(b, 'o2', '루나', at('2026-12-18'), src);
+  assert.deepEqual(src.calls.filter((c) => c.startsWith('top:')), ['top:루나:마법사-비숍']);
+  assert.deepEqual(a.weekly!.list[0].jobTop, { lv: 290, exp: 1000, rd: '2026-12-16' });
+  assert.deepEqual(b.weekly!.list[0].jobTop, { lv: 290, exp: 1000, rd: '2026-12-16' });
+  // 다른 월드는 다른 열쇠
+  const c: { id: string; weekly?: WeeklyLog } = { id };
+  await collectWeeklyMember(c, 'o3', '스카니아', at('2026-12-18'), src);
+  assert.equal(src.calls.filter((x) => x.startsWith('top:')).length, 2);
+  // 1위가 아닌 응답 (빈 배열) 은 null 로 저장하고 같은 주에 다시 안 부름
+  clearClassTopCache();
+  src.classTop = async () => (src.left--, src.calls.push('top:x'), { ranking: [] });
+  const d: { id: string; weekly?: WeeklyLog } = { id };
+  const e: { id: string; weekly?: WeeklyLog } = { id };
+  await collectWeeklyMember(d, 'o4', '루나', at('2026-12-18'), src);
+  await collectWeeklyMember(e, 'o5', '루나', at('2026-12-18'), src);
+  assert.equal(d.weekly!.list[0].jobTop, null);
+  assert.equal(src.calls.filter((x) => x === 'top:x').length, 1);
+  // 빈 응답은 그날만: 다음 날 다른 멤버는 다시 부름
+  const f: { id: string; weekly?: WeeklyLog } = { id };
+  await collectWeeklyMember(f, 'o6', '루나', at('2026-12-19'), src);
+  assert.equal(src.calls.filter((x) => x === 'top:x').length, 2);
+});
+
+test('직업 1위 기준일: 같은 주 뒤 요일 멤버도 처음 받은 날의 rd', async () => {
+  const src = fakeSource(900);
+  const a: { id: string; weekly?: WeeklyLog } = { id: idWithSlot(1) };
+  const b: { id: string; weekly?: WeeklyLog } = { id: idWithSlot(3) };
+  await collectWeeklyMember(a, 'o1', '루나', at('2026-12-18'), src);
+  await collectWeeklyMember(b, 'o2', '루나', at('2026-12-20'), src);
+  assert.equal(b.weekly!.list[0].jobTop!.rd, '2026-12-16');
+  assert.equal(b.weekly!.list[0].rd, '2026-12-18');
+});
+
+test('코디 (2차 B22): 프리셋 칸이 먼저, 프리셋에 없는 슬롯만 기본에서. 코디는 가장 최근 주에만 남김', async () => {
+  const id = idWithSlot(1);
+  const src = fakeSource(900);
+  src.cashitem = async () => {
+    src.left -= 1;
+    return {
+      preset_no: 2,
+      cash_item_equipment_base: [{ cash_item_equipment_part: '눈장식', cash_item_equipment_slot: '눈장식', cash_item_name: '투명 안경' }, { cash_item_equipment_part: '반지', cash_item_equipment_slot: '반지1', cash_item_name: '명찰 반지' }],
+      cash_item_equipment_preset_1: [{ cash_item_equipment_part: '모자', cash_item_equipment_slot: '모자', cash_item_name: '안 입은 모자' }],
+      cash_item_equipment_preset_2: [{ cash_item_equipment_part: '신발', cash_item_equipment_slot: '신발', cash_item_name: '별빛 걸음' }, { cash_item_equipment_part: '눈장식', cash_item_equipment_slot: '눈장식', cash_item_name: '매력 안경' }, { cash_item_equipment_part: '모자', cash_item_equipment_slot: '모자', cash_item_name: '로얄 모자' }],
+    };
+  };
+  const m: { id: string; weekly?: WeeklyLog } = { id };
+  await collectWeeklyMember(m, 'o', '루나', at('2026-12-18'), src);
+  const e = m.weekly!.list[0];
+  assert.deepEqual(e.outfit, [{ p: '모자', n: '로얄 모자' }, { p: '눈장식', n: '매력 안경' }, { p: '신발', n: '별빛 걸음' }, { p: '반지', n: '명찰 반지' }]);
+  // 패션왕 비교도 입은 것 기준 (프리셋을 쓰는 캐릭터의 기본 칸만 보던 것)
+  assert.deepEqual(e.cash, ['로얄 모자', '매력 안경', '명찰 반지', '별빛 걸음']);
+  await collectWeeklyMember(m, 'o', '루나', at('2026-12-25'), src);
+  assert.equal(m.weekly!.list[0].outfit, undefined);
+  assert.equal(m.weekly!.list[1].outfit!.length, 4);
+});
+
+test('코디: 이번 주 캐시 장비 응답이 없으면 (4xx) 앞 주 코디를 이어 받음', async () => {
+  const src = fakeSource(900);
+  const m: { id: string; weekly?: WeeklyLog } = { id: idWithSlot(1) };
+  await collectWeeklyMember(m, 'o', '루나', at('2026-12-18'), src);
+  src.cashitem = async () => (src.left--, null);
+  await collectWeeklyMember(m, 'o', '루나', at('2026-12-25'), src);
+  assert.equal(m.weekly!.list[0].outfit, undefined);
+  assert.deepEqual(m.weekly!.list[1].outfit, [{ p: '모자', n: '모자 B' }, { p: '한벌옷', n: '옷 A' }]);
+  assert.equal(m.weekly!.list[1].cash, null);
 });

@@ -23,6 +23,7 @@ import { settingsRoute } from './routes/settings.ts';
 import { memberPrefsRoute } from './routes/member-prefs.ts';
 import { seasonsRoute } from './routes/seasons.ts';
 import { spotlightRoute } from './routes/spotlight.ts';
+import { dresserRoute } from './routes/dresser.ts';
 import { VoteStore } from './votes.ts';
 import { assetBuild, staticRoute } from './routes/static.ts';
 import { socialRoute } from './routes/social.ts';
@@ -103,6 +104,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     memberPrefsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/prefs)
     seasonsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/seasons)
     spotlightRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/spotlight)
+    dresserRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/dresser)
     roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir, build),

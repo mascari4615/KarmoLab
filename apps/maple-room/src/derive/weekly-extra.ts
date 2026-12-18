@@ -6,6 +6,7 @@
  *   character/cashitem-equipment cash_item_equipment_base, battle-practice/replay-id, result). 2026-12-18 확인
  */
 import { addDays, isDate, weekStart } from './common.ts';
+import { totalExp } from './exp.ts';
 import type { PracticeSummary, RaidSummary, WeeklyEntry, WeeklyLog } from './ranking.ts';
 
 type Json = Record<string, unknown> | null | undefined;
@@ -65,11 +66,50 @@ export function raidSummary(json: Json): RaidSummary | null {
   return { n: blocks.length, sum: blocks.reduce((s, b) => s + b.lv, 0), top, classes: [...new Set(blocks.map((b) => b.cls))].sort() };
 }
 
-/** character/cashitem-equipment 응답 -> 장착 캐시 장비 이름 (정렬, 중복 없음). 응답 없음이면 null */
-export function cashNames(json: Json): string[] | null {
+/**
+ * character/cashitem-equipment 응답 -> 지금 입은 캐시 장비 (부위, 이름).
+ * 실측 (2026-12-18): 프리셋을 쓰는 캐릭터는 cash_item_equipment_base 에 프리셋 밖 몇 칸 (투명 장비 등) 만 있고
+ * 실제 코디는 cash_item_equipment_preset_<preset_no>. 그래서 프리셋 칸을 먼저, 프리셋에 없는 슬롯만 base 에서. 응답 없음이면 null
+ */
+function wornCash(json: Json): Array<{ p: string; slot: string; n: string }> | null {
   if (!json || !Array.isArray(json.cash_item_equipment_base)) return null;
-  const names = (json.cash_item_equipment_base as Array<Record<string, unknown>>).map((x) => (typeof x?.cash_item_name === 'string' ? x.cash_item_name.trim() : '')).filter(Boolean);
-  return [...new Set(names)].sort();
+  const rows = (v: unknown) =>
+    (Array.isArray(v) ? (v as Array<Record<string, unknown>>) : [])
+      .map((x) => ({ p: typeof x?.cash_item_equipment_part === 'string' ? x.cash_item_equipment_part.trim() : '', slot: typeof x?.cash_item_equipment_slot === 'string' ? x.cash_item_equipment_slot.trim() : '', n: typeof x?.cash_item_name === 'string' ? x.cash_item_name.trim() : '' }))
+      .filter((x) => x.n);
+  const no = num(json.preset_no);
+  const preset = no != null && no >= 1 && no <= 3 ? rows(json[`cash_item_equipment_preset_${no}`]) : [];
+  const used = new Set(preset.map((x) => x.slot || x.p));
+  return [...preset, ...rows(json.cash_item_equipment_base).filter((x) => !used.has(x.slot || x.p))];
+}
+
+/** 입은 캐시 장비 이름 (정렬, 중복 없음, 패션왕 비교용). 응답 없음이면 null */
+export function cashNames(json: Json): string[] | null {
+  const worn = wornCash(json);
+  return worn ? [...new Set(worn.map((x) => x.n))].sort() : null;
+}
+
+/** 코디 칸 순서 (베스트 드레서 화면). 목록 밖 부위는 뒤에 */
+export const OUTFIT_ORDER = ['모자', '헤어', '성형', '얼굴장식', '눈장식', '귀고리', '한벌옷', '상의', '하의', '신발', '장갑', '망토', '무기', '보조무기', '방패', '반지'];
+
+/** 베스트 드레서 (2차 B22): 입은 부위와 이름, 부위 순서대로. 응답 없음이면 null */
+export function outfitOf(json: Json): Array<{ p: string; n: string }> | null {
+  const worn = wornCash(json);
+  if (!worn) return null;
+  const rank = (p: string) => (OUTFIT_ORDER.indexOf(p) < 0 ? OUTFIT_ORDER.length : OUTFIT_ORDER.indexOf(p));
+  return worn.map((x) => ({ p: x.p, n: x.n })).sort((a, b) => rank(a.p) - rank(b.p)).slice(0, 16);
+}
+
+/**
+ * ranking/overall (world_name + class, ocid 없이 1쪽) 응답 -> 그 직업 1위의 레벨과 그 레벨 안 경험치 (2차 B6).
+ * 실측 (2026-12-18): 1쪽 200줄, 첫 줄 ranking 1, character_level, character_exp (그 레벨 안 경험치). 첫 줄이 1위가 아니면 null
+ */
+export function classTopOf(json: Json): { lv: number; exp: number } | null {
+  const row = Array.isArray(json?.ranking) ? (json!.ranking as Array<Record<string, unknown>>)[0] : null;
+  if (!row || num(row.ranking) !== 1) return null;
+  const lv = num(row.character_level);
+  const exp = num(row.character_exp);
+  return lv && lv > 0 ? { lv, exp: exp != null && exp >= 0 ? exp : 0 } : null;
 }
 
 /** battle-practice/replay-id 응답 -> 가장 최근 리플레이 (기간 번호, 등록일 순). 등록 안 한 캐릭터 (400) 나 빈 목록은 null */
@@ -104,7 +144,7 @@ export interface ExtraMember {
   cls?: string;
   hidden?: boolean;
   weekly?: WeeklyLog;
-  series: Array<{ d: string; lv: number; union?: number | null }>;
+  series: Array<{ d: string; lv: number; rate?: number | null; union?: number | null }>;
 }
 
 /** 직업 순위 소식 문턱 (이 안에 처음 들면) */
@@ -262,7 +302,47 @@ export function practiceView(members: ExtraMember[], today: string) {
   return { leader: top != null ? rows.filter((r) => r.dps === top).map((r) => r.memberId) : [], rows };
 }
 
+/**
+ * 직업 선두와의 거리 (2차 B6): 마지막으로 받은 같은 월드, 같은 직업 1위 (jobTop) 를 기준선으로.
+ * 레벨 차이와 총 경험치 비율 (내 총 경험치 / 1위 총 경험치, 경험치표). 내 값은 1위를 받은 날 이하 마지막 점이 아니라 지금 마지막 점
+ * (1위 값은 주 1회라 그 사이 내 성장이 보이게). 1위가 나보다 낮으면 (내가 1위) lead 가 true
+ */
+export function jobLeadView(members: ExtraMember[], today: string) {
+  const rows = members
+    .filter((m) => !m.hidden)
+    .map((m) => {
+      const list = sortedList(m.weekly).filter((e) => e.jobTop !== undefined);
+      const cur = list.at(-1) ?? null;
+      // 월드 리프나 전직 뒤에는 옛 직업 1위를 기준으로 안 씀
+      const known = [...list].reverse().find((e) => e.jobTop && (!cur || ((e.world ?? '') === (cur.world ?? '') && e.jobClass === cur.jobClass))) ?? null;
+      const top = known?.jobTop ?? null;
+      const me = pointOn(m, today);
+      const cls = known?.jobClass ?? cur?.jobClass ?? null;
+      if (!top || !me) return { memberId: m.id, name: m.name, world: known?.world ?? cur?.world ?? null, job: cls ? jobLabel(cls) : null, top: null, gap: null, pct: null, lead: false, d: null, none: !cur };
+      const mine = totalExp(me.lv, me.rate ?? 0);
+      const leader = totalExp(top.lv, 0) + BigInt(Math.trunc(top.exp));
+      const pct = leader > 0n ? Number((mine * 10000n) / leader) / 100 : null;
+      return {
+        memberId: m.id,
+        name: m.name,
+        world: known!.world ?? null,
+        job: cls ? jobLabel(cls) : null,
+        top: { lv: top.lv },
+        /** 레벨 차이 (1위 - 나). 0 이하면 같은 레벨이거나 앞섬 */
+        gap: top.lv - me.lv,
+        /** 내 총 경험치 / 1위 총 경험치 x 100 (소수 둘째 자리 내림, 100 넘으면 100) */
+        pct: pct == null ? null : Math.min(100, pct),
+        lead: mine >= leader,
+        /** 1위 기준일 (순위 API date) */
+        d: top.rd ?? known!.rd ?? known!.d,
+        none: false,
+      };
+    });
+  rows.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || a.name.localeCompare(b.name));
+  return { rows };
+}
+
 /** 계정 묶음 응답의 extra 한 덩어리 */
 export function weeklyExtra(members: ExtraMember[], today: string) {
-  return { jobRank: jobRankView(members, today), alts: altView(members, today), fashion: fashionView(members, today), practice: practiceView(members, today) };
+  return { jobRank: jobRankView(members, today), alts: altView(members, today), fashion: fashionView(members, today), practice: practiceView(members, today), jobLead: jobLeadView(members, today) };
 }

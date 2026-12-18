@@ -18,9 +18,9 @@ import { demoSource } from './demo.ts';
 const withRankDate = <M extends Pick<Room['members'][number], 'weekly'>>(m: M): M =>
   m.weekly ? { ...m, weekly: { ...m.weekly, list: m.weekly.list.map((e) => (e.rd ? e : { ...e, rd: addDays(e.d, -1) })) } } : m;
 
-/** 연무장 리플레이 id 는 서버 전용 (주간 카드 entry 로 새지 않게 응답 전에 뺌) */
+/** 연무장 리플레이 id 는 서버 전용 (주간 카드 entry 로 새지 않게 응답 전에 뺌). 코디 (2차 B22) 는 드레서 경로 몫이라 뺌 */
 const withoutReplayIds = <M extends Pick<Room['members'][number], 'weekly'>>(m: M): M =>
-  m.weekly ? { ...m, weekly: { ...m.weekly, list: m.weekly.list.map((e) => (e.practice ? { ...e, practice: { ...e.practice, id: '' } } : e)) } } : m;
+  m.weekly ? { ...m, weekly: { ...m.weekly, list: m.weekly.list.map(({ outfit: _o, ...e }) => (e.practice ? { ...e, practice: { ...e.practice, id: '' } } : e)) } } : m;
 
 export function accountBody(room: Pick<Room, 'members'>): unknown {
   const members = room.members.filter((m) => !m.hidden).map(withRankDate).map(withoutReplayIds);
