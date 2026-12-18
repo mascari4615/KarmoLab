@@ -149,6 +149,11 @@ function pick(g, k, { scroll = true, push = true } = {}) {
   build();
   const after = room.dataset.view;
   if (after !== before) {
+    // 지금 항목에 떠나는 자리를 먼저 적음 (처음 항목은 구역이 붙기 전에 적혀 칩이 비어 있을 수 있음)
+    if (push && before) {
+      const [bt, bs] = before.split('/');
+      history.replaceState({ ...(history.state || {}), mrView: { tab: bt, sub: bs } }, '');
+    }
     if (push) history.pushState({ ...(history.state || {}), mrView: { tab: current, sub: subOf[current] || '' } }, '');
     // 같은 자리에서 다시 그림: 이제 보이는 그래프가 실제 폭을 잼 (늦게 그리면 900 폭 그림이 쪼그라든 채 보임)
     if (state.room) render();
