@@ -75,6 +75,7 @@ export const SECTIONS = [
   'condition',
   'powerindex',
   'lvrace',
+  'eta',
   'moments',
   'meter',
   'festival',
