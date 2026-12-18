@@ -1,7 +1,7 @@
 /**
  * 경쟁 놀이 묶음 API (2차 아이디어 묶음 1). 저장된 기록에서 계산만, 넥슨 호출 0, 쓰기 없음.
  * - GET /api/rooms/:code/contests  보기 링크로 읽기, 숨긴 멤버 제외, 멤버는 공개 id, 이름, 직업만 (ocid 없음)
- * - GET /api/demo/contests         모의 방 (?v=day1|empty 는 routes/demo.ts 변형). 페이서는 fixtures/demo-pacer.json
+ * - GET /api/demo/contests         모의 방 (?v=day1|day2|empty, routes/demo.ts demoSource 의 변형과 시즌 시작). 페이서는 fixtures/demo-pacer.json
  * - 담는 것: 7일 결투 (duel), 월간 토너먼트 (tournament), 2부 리그 (league), 페이서 (pacer), 썬데이 효과 (sunday),
  *   경험치 환산 (convert), 오늘의 운세와 적중 (fortune), 순위 줄 배경 (backdrops)
  * - 결투 짝마다 pinned: 방 설정에서 방장이 그 주에 지정한 짝이면 true (모의 방은 fixtures/demo-duel-pin.json)
@@ -24,9 +24,8 @@ import { sundayBoard } from '../derive/sunday.ts';
 import { convertBoard } from '../derive/exp-convert.ts';
 import { fortuneBoard } from '../derive/fortune.ts';
 import { backdrops } from '../derive/backdrops.ts';
-import { attachDemoEquipment, equipNewsInputs } from '../collect/equipment.ts';
-import { DEMO_SEASON_START } from './derived.ts';
-import { demoVariant } from './demo.ts';
+import { equipNewsInputs } from '../collect/equipment.ts';
+import { demoSource } from './demo.ts';
 
 const CACHE_MAX = 32;
 
@@ -93,17 +92,17 @@ export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     if (demo) {
-      const v = url.searchParams.get('v') ?? '';
-      const variant = v === 'day1' || v === 'empty' ? v : '';
-      const room: Room & WithPacer = demoVariant(JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room, variant);
+      // 모의 방 변형 (day1, day2, empty) 과 시즌 시작은 demoSource 하나에서 (변형의 첫 기록일이 시즌 시작)
+      const src = demoSource(demoPath, url.searchParams.get('v'));
+      const room: Room & WithPacer = src.room;
       const dir = path.dirname(demoPath);
-      attachDemoEquipment(room.members, path.join(dir, 'demo-equipment.json'));
       const pacerPath = path.join(dir, 'demo-pacer.json');
-      if (variant !== 'empty' && fs.existsSync(pacerPath)) {
+      if (src.variant !== 'empty' && fs.existsSync(pacerPath)) {
+        // 페이서도 변형 기간 안 점만
         const p = JSON.parse(fs.readFileSync(pacerPath, 'utf8')) as MemberInput;
-        room.pacer = variant === 'day1' ? { ...p, series: p.series.slice(-1) } : p;
+        room.pacer = { ...p, series: p.series.filter((x) => x.d >= src.from) };
       }
-      send(res, 200, compute('demo' + variant, room, DEMO_SEASON_START, demoPicks(path.join(dir, 'demo-duel-pin.json'))));
+      send(res, 200, compute('demo' + src.variant, room, src.seasonStart, demoPicks(path.join(dir, 'demo-duel-pin.json'))));
       return true;
     }
     const code = parts[2];

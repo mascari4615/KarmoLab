@@ -74,6 +74,15 @@ describe('contests', () => {
     assert.equal(body.pacer.dates.length, 1);
   });
 
+  it('둘째 날 변형: 60일 원본이 아니라 이틀 기록과 그 시즌으로 계산 (리그 2주째, 페이서 2점)', async () => {
+    const { body } = await get('/api/demo/contests?v=day2');
+    // 12/16 (수) 와 12/17 (목) 이틀. 목요일에 새 주라 리그 2주째
+    assert.equal(body.league.weekNo, 2);
+    assert.equal(body.pacer.dates.length, 2);
+    assert.equal(body.tournament.rounds[0].start, '2026-12-17');
+    assert.ok(body.sunday.days.every((d: any) => d.d >= '2026-12-16'));
+  });
+
   it('빈 변형: 멤버 없음', async () => {
     const { body } = await get('/api/demo/contests?v=empty');
     assert.deepEqual(body.members, []);
