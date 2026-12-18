@@ -166,6 +166,19 @@ npm run typecheck
 - 초반 (기록 1~2일) 빈 상태: 1등, 전적, 사분면, 점유율은 「기록 둘째 날부터」 (안정, 스퍼트, 스타일은 7일부터), 폼은 「9일째부터」, 예보는 「실제 기록 3일부터」, 스플릿은 「레벨업 두 번부터」, 게이지는 첫날도 채움 (「오늘 첫 기록」)
 - 아이디어 정본과 보류: memo `projects/maple-room/feature-ideas-round3-20261218.md`
 
+## 흐름, 명장면, 분포, 리듬, 레벨, 심볼 (3차 둘째 묶음 C10~C31, 넥슨 호출 0, 쓰기 없음)
+
+- API: 위와 같은 `/spotlight` 응답에 키를 더함. 구역은 새 파일 (`public/js/sections/*.js`), 모양은 `css/sections/spotlight2.css` (`sx-` 접두), 선 그림은 `js/spotdraw.js lineSvg`. 아직 안 끝난 오늘 (기간 끝날 실시간 점) 은 하루 증가를 쓰는 판정에서 뺌 (`exactDays(..., true)`). 구경만 멤버는 겨루는 판 (1등과의 거리, 명장면의 붙은 날, 등수 분포) 에서만 빠짐
+- 성장 > 흐름: 1등과의 거리 C12 (`gap`, `derive/leader-gap.ts`, 레벨 + 경험치% 차이 선, 50레벨 넘게 떨어진 선은 아래 끝), 컨디션 C19 (`condition`, `condition.ts`, 평소 하루 = 100 의 28일과 7일 지수 평균, 폼 = 7일 - 28일), 전투력 지수 C29 (`power`, `power-index.ts`, 기간 출발 전투력 = 100)
+- 성장 > 레벨 (새 칩): 같은 레벨 누가 빨랐나 C15 (`lvrace`, `level-race.ts`, 레벨 스플릿과 같은 걸린 날), 예상 적중 C27 (`eta`, `eta-check.ts`, 도착 7일 전 `daysToLevel` 예상과 실제 차이, 최근 5개 평균)
+- 기록 > 명장면: 방 명장면 C13 (`moments`, `moments.ts`, 다섯 카드, 같으면 늦은 날), 방 누적 계기판 C26 (`meter`, `room-meter.ts`, 점유율 도넛과 같은 합, Lv.260, 270 분량), 레벨업 축제일 C18 (`festival`, `festival.ts`, 같은 날 방 인원 절반 최소 3명 레벨업, 최근 6주 달력), 캐릭터 나이 C30 (`age`, `char-age.ts`, 저장된 생성일, 평생 하루는 7일부터)
+- 기록 > 분포: 성장 줄무늬 C10 (`stripes`, `stripes.ts`, 자기 평균의 몇 배 다섯 단계, 90일), 네 글자 성장 유형 C25 (`types`, `growth-type.ts`, S/B, H/G, W/E (주말 1.15배), T/A), 하루 증가 분포 상자 C20 (`box`, `gain-box.ts`, 자기 평균 = 100 사분위와 표준편차), 평균 등수 C21 (`ranks`, `rank-spread.ts`, 같으면 같은 등수)
+- 기록 > 리듬 (새 칩): 이번 주 노력 범위 C14 (`effort`, `effort-range.ts`, 지난 3주 같은 날 수 최저~최고, 목요일이면 지난 주, 오늘이 실시간이면 어제까지), 완벽한 주 C17 (`perfect`, `perfect-week.ts`, 목~수 7일 모두 성장), 주중 대 주말 C28 (`weeksplit`, `week-split.ts`, 15% 안이면 비슷)
+- 장비 > 심볼 (새 칩): 심볼 완성 지도와 숙제 연속 C22, C24 (`symbols`, `symbol-map.ts`, 매일 수집 스냅샷 `collect/snapshot.ts withSnapshots` 를 붙여 읽음, 캐시 열쇠에 스냅샷 수, 수집이 끊긴 멤버의 연속은 0), 헥사 코어 진행판 C23 (`hexa`, `hexa-progress.ts`, 코어 수 x 30 대비, 기간 전날 스냅샷 기준 상승)
+- 경쟁 > 업적: 너만 있고 나는 없는 C31 (`only`, `only-you.ts`, 두 사람 사이 한쪽만 가진 단계 칭호 (B8 과 같은 셈), 연속 성장 단계, 5단위 레벨 고지. 모든 짝을 미리 계산, 서로 비교라 구경만 멤버도 포함)
+- 빈 상태: 대부분 「기록 둘째 날부터」, 성장 유형과 주중 주말은 실제 7일, 분포 상자는 5일, 노력 범위는 지난 주 2주, 예상 적중은 기록 8일 넘게, 심볼과 헥사는 매일 수집 다음 날부터, 축제일은 멤버 셋부터
+- 보류 (만들지 않음): C11 (레벨 대비 스펙 산점도, 기준선이 B7 과 같은 방 밖 표본이고 「내 레벨대에서 내 전투력 위치」 는 B7 이 이미 보여 줌), C16 (모든 방 하루 백분위, 방 밖 하루 증가 표본이 필요해 방이 적은 지금은 B7 처럼 30명 미만 숨김에 걸리고, 남의 방 변화마다 캐시가 깨짐). 이유는 아이디어 문서 4절
+
 ## 직업 1위와 베스트 드레서 (2차 B6, B22, 주간 수집에 얹음)
 
 - 넥슨 필드: 공식 문서 yaml (`openapi.nexon.com/static/api/maplestory/18_ko_*.yaml` OverallRanking, `14_ko_*.yaml` cashitem-equipment) 과 실측 6회 (2026-12-18, 키는 프로세스 환경에만). ranking/overall 에 world_name + class 만 주면 1쪽 200줄, 첫 줄 `ranking` 1, `character_level`, `character_exp` (그 레벨 안 경험치). cashitem-equipment 는 프리셋을 쓰는 캐릭터면 `cash_item_equipment_base` 에 프리셋 밖 몇 칸 (투명 장비 등) 만 있고 실제 코디는 `cash_item_equipment_preset_<preset_no>`
@@ -496,6 +509,7 @@ npm run typecheck
 | 2차 남은 것 (B26 업적 표 건너뛰기, B15 결산과 투표, B6 자리, IP 가명 비밀) | `src/screen-layout.test.ts` | `derive/double-challenge.ts` (`tiersWithSkips`), `routes/insights.ts`, `routes/member-prefs.ts`, `derive/recap.ts`, `derive/season-archive.ts`, `routes/recap.ts`, `routes/votes.ts`, `shell.js LAYOUT` 한 줄, `daily-hmac.ts`, `store.ts`, `social.ts`, `votes.ts` 열쇠 한 줄씩, `server.ts`, `deploy-maple-room.yml`, `deploy/install-mois2.ps1` |
 | 2차 직업 1위와 베스트 드레서 (B6, B22) | `src/derive/dresser.ts`, `src/routes/dresser.ts` (+ `dresser.test.ts`), `fixtures/demo-dresser.json`, `public/js/sections/joblead.js`, `dresser.js`, `css/sections/dresser.css` | `collect/weekly.ts` 호출 한 묶음, `derive/weekly-extra.ts` (`classTopOf`, `outfitOf`, `jobLeadView`), `derive/ranking.ts` `WeeklyEntry` 선택 필드 둘, `votes.ts` `dress` 상자, `fixtures/demo-8c.json`, `sections/index.js`, `app.ts`, `index.html` link |
 | 3차 분야별 1등과 그림 (C1~C9, C32) | `src/derive/spot-days.ts`, `awards.ts`, `h2h.ts`, `quadrant.ts`, `form.ts`, `play-style.ts`, `exp-share.ts`, `level-gauge.ts`, `forecast.ts`, `level-splits.ts` (+ 시험), `src/routes/spotlight.ts` (+ 시험), `public/js/spotlight.js`, `public/js/sections/awards.js`, `h2h.js`, `formcard.js`, `quadrant.js`, `style.js`, `splits.js`, `expshare.js`, `gauge.js`, `forecast.js`, `css/sections/spotlight.css` (`sp-` 접두) | `sections/index.js`, `shell.js` (`TABS` 칩 셋, `LAYOUT` 줄), `app.ts`, `index.html` link |
+| 3차 둘째 묶음 (C10, C12~C15, C17~C31) | `src/derive/leader-gap.ts`, `moments.ts`, `growth-type.ts`, `room-meter.ts`, `festival.ts`, `perfect-week.ts`, `char-age.ts`, `stripes.ts`, `gain-box.ts`, `rank-spread.ts`, `week-split.ts`, `effort-range.ts`, `condition.ts`, `power-index.ts`, `level-race.ts`, `eta-check.ts`, `symbol-map.ts`, `hexa-progress.ts`, `only-you.ts` (+ 시험), `src/routes/spotlight2.test.ts`, `public/js/spotdraw.js`, `public/js/sections/gap.js`, `moments.js`, `gtype.js`, `meter.js`, `festival.js`, `perfect.js`, `age.js`, `stripes.js`, `gainbox.js`, `rankspread.js`, `weeksplit.js`, `effort.js`, `condition.js`, `powerindex.js`, `lvrace.js`, `eta.js`, `symbolmap.js`, `hexaprog.js`, `onlyyou.js`, `css/sections/spotlight2.css` (`sx-` 접두) | `routes/spotlight.ts` (import, 응답 키, 스냅샷 붙이기와 캐시 열쇠), `sections/index.js`, `shell.js` (`TABS` 칩 셋 리듬, 레벨, 심볼, `LAYOUT`, `LEAD` 줄), `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
