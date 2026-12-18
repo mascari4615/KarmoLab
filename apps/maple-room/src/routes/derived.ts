@@ -16,6 +16,7 @@ import { demoSource } from './demo.ts';
 import { accountKey } from '../collect/weekly.ts';
 import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf, recordSpan, seasonBadge } from '../period.ts';
+import { PeriodCache } from '../period-cache.ts';
 
 import { demoPrefs } from './member-prefs.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
@@ -23,14 +24,14 @@ import { spectatorIds } from '../derive/member-prefs.ts';
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */
 export const DEMO_SEASON_START = '2026-10-19';
 /** 캐시 방 수 상한 (방 20개 + 모의 방) */
-const CACHE_MAX = 32;
 
 export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
-  const cache = new Map<string, { key: string; body: unknown }>();
+  // 방 기본과 보는 사람 기간을 따로 담음 (src/period-cache.ts, 점검 7차 하6)
+  const cache = new PeriodCache<unknown>();
 
   /**
    * 기간 (src/period.ts): 방 기본은 방 시즌, ?from&to 는 보는 사람 기간 (시즌 자리에). 기간 끝 뒤 기록은 잘라서 계산.
-   * 머리 배지는 늘 방 시즌. 캐시는 방 x 기간마다 (상한 CACHE_MAX)
+   * 머리 배지는 늘 방 시즌. 캐시는 방 x 기간마다 (src/period-cache.ts)
    */
   function compute(id: string, room: Room, season: Season, query: URLSearchParams, equip: BundleOptions['equip'], challenges?: BundleOptions['challenges'], spectators?: BundleOptions['spectators']): unknown {
     const period = periodOf(room, query, season);
@@ -38,16 +39,14 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
     const cacheId = id + periodKey(period);
     // 장비 소식은 성장 기록과 따로 쌓여서 캐시 키에 소식 수를 더함
     const key = bundleKey(room) + '|eq' + (equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members) + settingsKey(room);
-    const hit = cache.get(cacheId);
-    if (hit && hit.key === key) return hit.body;
+    const hit = cache.get(cacheId, key, period);
+    if (hit !== undefined) return hit;
     const opts: BundleOptions = { seasonStart: use.start, seasonEnd: use.end, equip, badge: seasonBadge(season, recordSpan(room.members).last), period: periodJson(period), challenges, spectators };
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
     // 심볼, 헥사 스냅샷을 그날 점에 붙여 육각형, 소식, 칭호가 읽게 (collect/snapshot.ts)
     // 계산은 기간으로, 응답의 seasonStart, seasonEnd 는 방 시즌 (보는 사람 기간은 period 필드)
     const body = { ...(deriveBundle(clipRoom(withPublicIds({ ...room, members: withSnapshots(room.members) }), period), opts) as object), seasonStart: season.start, seasonEnd: season.end };
-    cache.delete(cacheId);
-    cache.set(cacheId, { key, body });
-    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(cacheId, key, period, body);
     return body;
   }
 

@@ -15,6 +15,7 @@ import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe } from '../derive/bundle.ts';
 import { seasonOf, settingsKey, type RoomSettings, type Season } from '../room-settings.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf, recordSpan } from '../period.ts';
+import { PeriodCache } from '../period-cache.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
 import { awards } from '../derive/awards.ts';
@@ -28,8 +29,6 @@ import { forecast } from '../derive/forecast.ts';
 import { levelSplits } from '../derive/level-splits.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
-
-const CACHE_MAX = 32;
 
 export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string, prefs: RoomSettings['prefs'] = {}, upTo?: string): unknown {
   const visible = room.members.filter((m) => !m.hidden);
@@ -54,20 +53,19 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
 }
 
 export function spotlightRoute(store: MapleRoomStore, demoPath: string): Route {
-  const cache = new Map<string, { key: string; body: unknown }>();
+  // 방 기본과 보는 사람 기간을 따로 담음 (src/period-cache.ts, 점검 7차 하6)
+  const cache = new PeriodCache<unknown>();
 
   function compute(id0: string, room: Room, season: Season, query: URLSearchParams, prefs?: RoomSettings['prefs']): unknown {
     const period = periodOf(room, query, season);
     const id = id0 + periodKey(period);
     const key = bundleKey(room) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
-    const hit = cache.get(id);
-    if (hit && hit.key === key) return hit.body;
+    const hit = cache.get(id, key, period);
+    if (hit !== undefined) return hit;
     // past: 기간 끝이 가장 늦은 기록보다 앞 (지난 기간을 보는 중). 게이지와 예보가 「오늘」, 「내일」 대신 그날 기준으로 말함
     const last = recordSpan(room.members).last;
     const body = { ...(spotlightBody(clipRoom(withPublicIds(room), period), computeSeason(period, season).start, prefs ?? room.settings?.prefs ?? {}, period.to) as object), period: periodJson(period), past: !!last && period.to < last };
-    cache.delete(id);
-    cache.set(id, { key, body });
-    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(id, key, period, body);
     return body;
   }
 

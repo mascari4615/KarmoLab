@@ -10,6 +10,7 @@ import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe } from '../derive/bundle.ts';
 import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
+import { PeriodCache } from '../period-cache.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { ghost, grass, pairStreaks, restStreak, veteran } from '../derive/streaks.ts';
 import { climb, handicapBoards } from '../derive/handicap.ts';
@@ -19,7 +20,6 @@ import { demoSource } from './demo.ts';
 
 /** 단짝 연속 상위 몇 짝까지 내보낼지 */
 const PAIRS_MAX = 10;
-const CACHE_MAX = 32;
 
 export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string, upTo?: string): unknown {
   // 심볼, 헥사 스냅샷을 그날 점에 붙임 (시즌 첫날 카드의 심볼, 헥사 줄)
@@ -47,20 +47,19 @@ export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: s
 }
 
 export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
-  const cache = new Map<string, { key: string; body: unknown }>();
+  // 방 기본과 보는 사람 기간을 따로 담음 (src/period-cache.ts, 점검 7차 하6)
+  const cache = new PeriodCache<unknown>();
 
   function compute(id0: string, room: Room, season: Season, query: URLSearchParams | null): unknown {
     // 기간 (src/period.ts): 방 시즌 또는 보는 사람 기간, 끝 뒤 기록은 잘라서
     const period = periodOf(room, query, season);
     const id = id0 + periodKey(period);
     const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
-    const hit = cache.get(id);
-    if (hit && hit.key === key) return hit.body;
+    const hit = cache.get(id, key, period);
+    if (hit !== undefined) return hit;
     // 계산 창은 기간 시작, 응답의 seasonStart 는 방 시즌 (점검 7차 중2: 보는 사람 기간 시작을 「시즌 시작」 으로 보였음)
     const body = { ...(recordsBody(clipRoom(room, period), computeSeason(period, season).start, period.to) as object), seasonStart: season.start, period: periodJson(period) };
-    cache.delete(id);
-    cache.set(id, { key, body });
-    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(id, key, period, body);
     return body;
   }
 
