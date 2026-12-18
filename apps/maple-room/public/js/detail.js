@@ -22,7 +22,9 @@ const cell = (s) => `<div class="ds-cell${s.value == null ? ' ds-wait' : ''}"><s
 
 function statsHtml(d) {
   const lead = LEAD_STATS.map((k) => d.stats.find((s) => s.key === k)).filter(Boolean);
-  const rest = d.stats.filter((s) => !lead.includes(s));
+  // 휴식일 칸: 경험치가 줄어든 날 (서버 weekday.lossDays) 도 적어 휴식 + 성장 + 줄어든 날 = 판정 일수가 맞게 (점검 6차)
+  const loss = Number(d.weekday?.lossDays || 0);
+  const rest = d.stats.filter((s) => !lead.includes(s)).map((s) => (s.key === 'rest' && s.value != null && loss > 0 ? { ...s, sub: `${s.sub}, 줄어든 날 ${loss}일` } : s));
   return `${lead.length ? `<div class="ds-stats ds-lead">${lead.map(cell).join('')}</div>` : ''}<div class="ds-stats">${rest.map(cell).join('')}</div>${d.fill ? `<p class="sec-note ds-fill">${esc(d.fill)}</p>` : ''}`;
 }
 
