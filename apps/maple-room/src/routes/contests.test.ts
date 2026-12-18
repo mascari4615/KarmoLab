@@ -92,6 +92,20 @@ describe('contests', () => {
     assert.equal(body.pacer, null);
   });
 
+  it('지정된 짝: 모의 방은 demo-duel-pin 짝이 맨 앞 pinned, 실제 방은 방 설정 짝 (순서 무관), 지정 없으면 모두 false', async () => {
+    const demo = await get('/api/demo/contests');
+    assert.deepEqual([demo.body.duel.pairs[0].a, demo.body.duel.pairs[0].b, demo.body.duel.pairs[0].pinned], ['demo00000002', 'demo00000005', true]);
+    assert.ok(demo.body.duel.pairs.slice(1).every((p: any) => p.pinned === false));
+    assert.ok(demo.body.duel.lastPairs.every((p: any) => p.pinned === false));
+    const plain = await get(`/api/rooms/${CODE}/contests`);
+    assert.ok(plain.body.duel.pairs.every((p: any) => p.pinned === false));
+    room.settings = { rev: 1, duelPairs: [{ week: '2026-12-17', a: 'pid4aaaaaaaa', b: 'pid0aaaaaaaa' }] };
+    const pinned = await get(`/api/rooms/${CODE}/contests`);
+    room.settings = undefined;
+    const first = pinned.body.duel.pairs[0];
+    assert.deepEqual([first.a, first.b, first.pinned], ['pid4aaaaaaaa', 'pid0aaaaaaaa', true]);
+  });
+
   it('없는 방 404, 쓰기 405', async () => {
     assert.equal((await get('/api/rooms/zzzzzzzzzz/contests')).status, 404);
     assert.equal((await get('/api/demo/contests', 'POST')).status, 405);
