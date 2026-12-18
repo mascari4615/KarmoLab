@@ -103,7 +103,8 @@ export function demoEquipSnap(demoPath: string, memberId: string, from: string, 
 
 /**
  * 심볼, 헥사 일일 스냅샷. 캐릭터 상세 (demo-detail.ts) 와 같은 식으로 그날 레벨에서 만듦 (따로 된 스냅샷 파일 없음).
- * 그래서 육각형, 시즌 첫날 카드, 상세 심볼 탭이 같은 값. 문턱 아래는 넥슨처럼 빈 목록 (null 아님, 축이 0)
+ * 그래서 육각형, 시즌 첫날 카드, 상세 심볼 탭이 같은 원본. 문턱 아래는 넥슨처럼 빈 목록 (null 아님, 축이 0).
+ * 실제 수집처럼 마지막 날 (오늘) 은 빼고 어제까지 (스냅샷 = 어제 확정값). 그래서 첫날 변형은 스냅샷 없음
  */
 function attachSnapshots(room: Room, file: string): void {
   const text = readCached(file);
@@ -112,7 +113,7 @@ function attachSnapshots(room: Room, file: string): void {
   for (const m of room.members) {
     const cls = classes[m.cls ?? ''];
     if (!cls) continue;
-    const list = m.series.map((p) => ({ d: p.d, symbols: normalizeSymbols(demoSymbols(m.id, p.lv, cls) ?? { symbol: [] }), hexa: normalizeHexa(demoHexa(p.lv, cls)) }));
+    const list = m.series.slice(0, -1).map((p) => ({ d: p.d, symbols: normalizeSymbols(demoSymbols(m.id, p.lv, cls) ?? { symbol: [] }), hexa: normalizeHexa(demoHexa(p.lv, cls)) }));
     m.snapshots = { list };
   }
 }

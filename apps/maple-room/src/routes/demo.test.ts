@@ -159,7 +159,7 @@ describe('모의 원본 한 벌', () => {
       const val = (n: string) => Number(lines.find((x) => x.name === n)?.value ?? NaN);
       const main = mains[m.cls ?? ''];
       for (const other of ['STR', 'DEX', 'INT', 'LUK'].filter((x) => x !== main)) assert.ok(val(main) > val(other), `${m.name} 주스탯 ${main}`);
-      const sym = (await (await fetch(`${base}/api/demo/members/${m.id}/detail/symbol`)).json()) as { data: { regions: Array<{ kind: string; level: number; growth: number; require: number; force: number }> } | null };
+      const sym = (await (await fetch(`${base}/api/demo/members/${m.id}/detail/symbol`)).json()) as { data: { regions: Array<{ region: string; kind: string; level: number; growth: number; require: number; force: number }> } | null };
       if (lv < 200) {
         assert.ok(!sym.data || sym.data.regions.length === 0, `${m.name} Lv.${lv} 심볼 없음`);
         continue;
@@ -167,9 +167,13 @@ describe('모의 원본 한 벌', () => {
       for (const g of sym.data!.regions) if (g.require > 0) assert.ok(g.growth < g.require, `${m.name} 성장치`);
       const arcane = sym.data!.regions.filter((g) => g.kind === 'arcane').reduce((a, g) => a + g.force, 0);
       if (lines.some((x) => x.name === '아케인포스')) assert.equal(val('아케인포스'), arcane, `${m.name} 아케인포스`);
-      // 육각형 심볼 축의 원본 (그날 스냅샷) 과 상세 심볼 레벨이 같음
+      // 육각형 심볼 축의 원본 (어제 스냅샷) 과 상세 (오늘) 가 같은 식: 지역 순서가 같고 레벨은 줄지 않음
       const snap = m.snapshots?.list.at(-1)?.symbols;
-      assert.deepEqual(snap?.regions.map((r) => r.level), sym.data!.regions.map((r) => r.level), `${m.name} 심볼 원본`);
+      assert.ok(snap, `${m.name} 스냅샷`);
+      snap!.regions.forEach((r, i) => {
+        assert.equal(sym.data!.regions[i]?.region, r.region, `${m.name} 지역`);
+        assert.ok(sym.data!.regions[i].level >= r.level, `${m.name} ${r.region} 레벨`);
+      });
     }
   });
 
