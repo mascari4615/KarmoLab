@@ -215,18 +215,19 @@ npm run typecheck
 
 - 예산 = 방 몫 (38 x 방 상한 20 = 760, 나머지 5 는 버림) + 상세 몫 135. 멤버 추가 전용 몫 (예산의 20%) 은 쓴 만큼 그 방 몫에도 세어 그날 방 몫이 줄어듦
 - 매일 새벽 수집 (02:10 뒤) 은 어제 확정값이 먼저: 방 몫 38 에서 확정값 (멤버 x 3) 을 먼저 쓰고, 남는 만큼만 오늘 기록 (멤버 x 3) 몫으로 남김. 6명까지는 둘 다 들어가고, 7명부터는 낮 갱신의 오늘 기록이 그만큼 줄어듦 (12명 방은 확정값 36, 오늘 기록 몫 2 = 낮 실시간 0명). 지난 날 점은 늘 확정값이라 하루 증가, 오늘의 MVP, 메달이 갱신 시각에 안 흔들림
-- 주간 계정 수집은 분배 밖에서 남는 것만: 남은 호출이 「오늘 남은 방 몫 합 + 오늘 더 만들 수 있는 방 (하루 생성 상한 5, 방 상한 20 안) 의 몫 + 남은 상세 몫 + 남은 멤버 추가 몫 (180) + 여유 6」 아래면 멈춤 (`store.weeklyReserve`). 그래서 주간이 도는 날에도 낮 갱신, 상세 탭, 멤버 추가가 전역 예산 (budget) 으로 굶지 않음. 멤버 추가 몫은 방 몫이 0 이어도 통과하는 길이라 따로 남김
-- 주간이 하루에 쓸 수 있는 최대 = 900 - 38 x (방 수 + 오늘 더 만들 수 있는 방 수) - 135 - 180 - 6. 주간 필요량 = 멤버 x 6회를 금~수 6일에 나눠 하루 평균 멤버 수만큼
+- 주간 계정 수집은 분배 밖에서 남는 것만: 남은 호출이 「오늘 남은 방 몫 합 + 오늘 더 만들 수 있는 방 (하루 생성 상한 5, 방 상한 20 안) 의 몫 + 남은 상세 몫 + 남은 멤버 추가 몫 (180) + 여유 11 (멤버 한 묶음)」 아래면 멈춤 (`store.weeklyReserve`). 그래서 주간이 도는 날에도 낮 갱신, 상세 탭, 멤버 추가가 전역 예산 (budget) 으로 굶지 않음. 멤버 추가 몫은 방 몫이 0 이어도 통과하는 길이라 따로 남김
+- 주간이 하루에 쓸 수 있는 최대 = 900 - 38 x (방 수 + 오늘 더 만들 수 있는 방 수) - 135 - 180 - 11. 주간 필요량 = 멤버 x 11회 (기본 6 + 8c 나머지 직업 순위, 공격대, 캐시 장비, 연무장 목록 4 + 새 리플레이 결과 최대 1) 를 금~수 6일에 나눠 하루 평균 멤버 x 11 / 6
 
 | 방 수 (멤버 12명씩) | 방 몫 합 | 더 생길 방 몫 | 상세 + 추가 + 여유 | 주간이 하루에 쓸 수 있는 최대 | 주간 하루 필요 (평균) | 주간 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 (지금 운영) | 38 | 190 | 321 | 351 (58명) | 12 | 돎 |
-| 5 | 190 | 190 | 321 | 199 (33명) | 60 | 돎 |
-| 7 | 266 | 190 | 321 | 123 (20명) | 84 | 돎 (빠듯) |
-| 8 | 304 | 190 | 321 | 85 (14명) | 96 | 조금씩 밀림 |
-| 10 | 380 | 190 | 321 | 9 (1명) | 120 | 거의 안 돎 |
-| 11 이상 | 418 이상 | 190 이하 | 321 | 0 | 132 이상 | 안 돎 |
+| 1 (지금 운영) | 38 | 190 | 326 | 346 (31명) | 22 | 돎 |
+| 5 | 190 | 190 | 326 | 194 (17명) | 110 | 돎 |
+| 7 | 266 | 190 | 326 | 118 (10명) | 154 | 조금씩 밀림 |
+| 8 | 304 | 190 | 326 | 80 (7명) | 176 | 밀림 (주 안에 못 받는 멤버 생김) |
+| 10 | 380 | 190 | 326 | 4 (0명) | 220 | 안 돎 |
+| 11 이상 | 418 이상 | 190 이하 | 326 | 0 | 242 이상 | 안 돎 |
 
+- 8c 나머지 (2026-12-18) 전 기본 6회 때는 1방 351 (58명) / 필요 12, 7방까지 돎이었음. 4~5회를 더해 7방부터 밀림. 방 수가 늘면 서비스 단계 키로 예산을 올리거나 8c 호출을 격주로 돌리는 것이 다음 수
 - 위 표는 그날 방 몫을 다 쓰는 날 기준. 방 몫을 덜 쓴 방이 있어도 그 몫은 그날 끝까지 남겨 둠 (낮에 열릴 수 있음). 주간이 밀린 멤버는 그 주 안에 다음 날 다시 (`weeklyDue`)
 - 서비스 단계 키로 예산을 올리면 방 몫이 같이 커져 12명 방도 확정값과 오늘 기록을 함께 받음 (예산 1,800 이면 방 몫 76 = 확정 36 + 오늘 기록 36 + 4, 시험 `src/collect/budget-fairness.test.ts`)
 
@@ -295,8 +296,14 @@ npm run typecheck
 - 심볼, 헥사 (WP8a): `collect/snapshot.ts` 가 장비 뒤에 멤버마다 symbol-equipment, hexamatrix 를 하루 1회 (2회 호출, 어제 확정값, 새벽 2시 뒤, 남은 호출 250 이상이고 방 몫 2회 이상일 때) 불러 `Member.snapshots` 에 정규화본으로 쌓음 (최근 35일 + 처음 받은 하나). 방 응답에는 안 실음. `/derived`, `/records` 가 계산 전에 그날 점에 `symbols`, `hexa` 로 붙여 육각형 심볼, 헥사 축, 시즌 첫날 카드, 심볼 소식, 칭호가 읽음. 모의 방은 `routes/demo.ts` 가 상세와 같은 식으로 만듦
 - basic 계정 필드 (WP8a): 하루 점에 `acc` (최근 7일 접속), `lib` (해방 단계), `clv` (전직 차수), `guild`, `world` 를 남김. 추가 호출 0, 옛 저장본은 없음
 - 계정 소식 (WP8a): `derive/account-news.ts` 가 그 필드로 해방 단계 증가 (감소는 무시), 길드 가입, 탈퇴 (빈 문자열), 이동, 월드 리프, 6차 전직 (5 -> 6), 생성 100일과 n주년 (방 첫 기록 뒤만) 을 만들고, 주간 계정 사건 (`derive/ranking.ts weeklyNews`: 월드 순위 100계단 상승과 진입, 어빌 레전드리, 업적 등급, 인기도 +10, 더 시드 최고층. 월드 리프한 주는 순위 비교 안 함) 과 함께 `bundle.ts` 가 `newsFeed` 의 `extra` 로 소식 피드에 섞음. 필드가 없는 점은 건너뛰고 앞의 값과 비교
-- 주간 계정 수집 (WP8c): `collect/weekly.ts` 가 매일 수집이 모든 방을 끝낸 뒤 (`daily-run.ts` 의 한 줄) 멤버마다 주 1회 ranking/overall (월드), ranking/union, ranking/achievement, ranking/theseed, character/popularity, character/ability 6회. 우선순위 맨 뒤: 전역 남은 호출이 `store.weeklyReserve()` (위 「하루 예산 분배」) + 6 아래면 그날 멈춤, 방 몫은 안 씀. 주 = 목요일 시작, 멤버마다 주 안 요일 (금~수, 목요일은 어제 값이 지난 주라 안 씀) 을 id 해시로 고정 (몰림 방지), 그 요일이 지나도 못 받았으면 그 주 안에 다음 날 다시. 같은 주 두 번 안 부름, 일시 오류는 그 주 2번까지. 키 없는 서버는 안 돎. 문턱은 멤버 시작 전에만 보므로 429 재시도가 겹치면 조금 아래로 내려갈 수 있음. 순위 API date 는 그제 (`rd`), 캐릭터 API 는 어제 (`d`). 옛 기록은 `routes/account.ts` 가 rd = d 의 전날로 채움. 종료 신호 때는 지금 멤버를 마치고 (10초 안) 그 값까지 저장한 뒤 끝냄 (`server.ts`). 순위 밖 = null. `Member.weekly` 에 최근 8주 (방 응답에는 안 실음). 서버 로그 `[maple-room] 주간 계정 <날짜>: 멤버 N명, 넥슨 호출 M회`
+- 주간 계정 수집 (WP8c): `collect/weekly.ts` 가 매일 수집이 모든 방을 끝낸 뒤 (`daily-run.ts` 의 한 줄) 멤버마다 주 1회 ranking/overall (월드), ranking/union, ranking/achievement, ranking/theseed, character/popularity, character/ability 6회 + 8c 나머지 (아래) 4회, 새 연무장 리플레이면 1회 더 (최대 11, `WEEKLY_CALLS_PER_MEMBER`). 우선순위 맨 뒤: 전역 남은 호출이 `store.weeklyReserve()` (위 「하루 예산 분배」) + 11 아래면 그날 멈춤, 방 몫은 안 씀. 주 = 목요일 시작, 멤버마다 주 안 요일 (금~수, 목요일은 어제 값이 지난 주라 안 씀) 을 id 해시로 고정 (몰림 방지), 그 요일이 지나도 못 받았으면 그 주 안에 다음 날 다시. 같은 주 두 번 안 부름, 일시 오류는 그 주 2번까지. 키 없는 서버는 안 돎. 문턱은 멤버 시작 전에만 보므로 429 재시도가 겹치면 조금 아래로 내려갈 수 있음. 순위 API date 는 그제 (`rd`), 캐릭터 API 는 어제 (`d`). 옛 기록은 `routes/account.ts` 가 rd = d 의 전날로 채움. 종료 신호 때는 지금 멤버를 마치고 (10초 안) 그 값까지 저장한 뒤 끝냄 (`server.ts`). 순위 밖 = null. `Member.weekly` 에 최근 8주 (방 응답에는 안 실음). 서버 로그 `[maple-room] 주간 계정 <날짜>: 멤버 N명, 넥슨 호출 M회`
 - 계정 묶음 API (`routes/account.ts`): `GET /api/rooms/:code/account`, `/api/demo/account` = 심볼 숙제 격자 (`derive/homework.ts`, 마지막 스냅샷과 바로 전날 비교, 없으면 unknown), 주간 카드와 판 (`derive/ranking.ts weeklyView`, 이번 주 기록 여부), 장비 전당 (`derive/hall.ts`, WP6 `equipment` 의 card, news 만 읽음: 부위별 최고 별과 주인, 별 합, 22성, 레전드리, 큐브 흔적 = 최근 30일 잠재와 에디 사건 수). 보기 링크로 읽기, 숨긴 멤버 제외, 공개 id
+- 8c 나머지 (2026-12-18, `derive/weekly-extra.ts`, 구역 `jobplay` 경쟁 탭 「직업」): 주간 계정 수집이 멤버마다 4회 더 부름 (넥슨 필드는 공식 문서 yaml `openapi.nexon.com/static/api/maplestory/{18,15,14,59}_ko_*.yaml` 로 확인, 실측 7회). 계정 묶음 응답 `extra = { jobRank, alts, fashion, practice }`
+  - 직업 순위 (6): ranking/overall 에 world_name + class + ocid (그제). class 인자는 월드 순위 줄의 `class_name`, `sub_class_name` (탐험가 「마법사-비숍」, 단일 직업은 sub 가 빈 문자열이라 「아란-전체 전직」, 실측), 줄이 없으면 basic 직업 이름으로 문서 enum 표 (`RANKING_CLASSES`) 에서 찾음. 빈 배열 (순위 밖이거나 그날 집계 전) 은 null 로 저장하고 화면은 같은 월드, 같은 직업의 지난 값을 「지난 기록」 으로. 10, 50, 100위 안에 새로 들면 소식 줄
+  - 본캐 부캐 (16): user/union-raider `union_block[].block_class, block_level` (어제) 을 블록 수, 레벨 합, 가장 높은 블록, 직업 목록으로 줄여 저장. 가장 높은 블록이 이 캐릭터보다 높으면 부캐 (같은 직업 한 레벨 차이는 날짜 어긋남으로 보고 자신). 부캐 성장 = 앞 주 대비 블록 합 증가 - 본인 레벨 증가, 5 이상이거나 새 직업 블록이면 「부캐 키우는 중」. 공격대 두 주가 없으면 일일 점의 유니온 레벨 7일 증가로 근사 (호출 0)
+  - 패션왕 (8): character/cashitem-equipment `cash_item_equipment_base[].cash_item_name` (어제, 장착 중) 의 이름 집합. 매일 수집과 상세 치장 탭 (열 때만) 은 주간에 쓸 값이 없어 주간 1회 추가. 앞 주와 다른 주 수가 최근 8주 중 가장 많은 사람 (동점 모두). 주 단위라 같은 주 안 여러 번 갈아입은 것은 한 번
+  - 연무장 (58, 수련장): battle-practice/replay-id (등록 안 한 캐릭터는 400 = 없음, 실측) 에서 기간 번호, 등록일이 가장 늦은 리플레이. 저장된 것과 id 가 다를 때만 result 1회 (`total_dps`, `total_play_time`, `skill_statistic[].damage_percent` 상위 셋). 리플레이 id 는 서버 전용 (계정 응답 전에 지움)
+  - 모의 방: `fixtures/demo-8c.json` (멤버 id -> 주 -> 덧붙일 필드) 을 `attachDemoAccount` 가 같은 주 기록에 합침. 꾸준토끼 비숍 10위 안 진입, 주말전사 50위 안 진입과 패션왕, 잠수함 100위 안 진입과 부캐 키우는 중 (새 직업), 늦깎이 부캐 (본캐 아크 Lv.278), 뉴비샛별 빈 응답 주 (지난 기록), 연무장 셋
 - 매일 자동 수집 (WP8a): `collect/daily-run.ts` 가 KST 02:10 뒤 하루 한 번 모든 방을 오늘 기록이 오래된 순으로 돌며 `store.runDaily`: 어제 확정값, 장비, 심볼과 헥사 (실시간 호출 없음, 어제 확정값을 먼저 받고 남는 방 몫에서 오늘 기록 몫 (멤버당 3회) 을 남김, 지난 날 채우기는 방을 열 때). 마지막 실행 날짜와 끝낸 방은 `data/maple-room-daily.json`, 재시작해도 같은 날 다시 안 돌고 종료로 멈춘 날은 남은 방만 이어서. 전역 예산이 다하면 그날 멈춤. 서버 로그 `[maple-room] 매일 수집 <날짜>: 방 N개, 넥슨 호출 M회`
 
 화면 (`public/`, 빌드 없는 ES 모듈)
@@ -367,6 +374,7 @@ npm run typecheck
 | WP8d 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) | `src/social.ts`, `src/derive/social.ts`, `src/routes/social.ts` (+ 시험), `fixtures/demo-social.json`, `public/js/social.js`, `public/js/sections/pairs.js`, `cheer.js`, `mygoal.js`, `bets.js`, `rarity.js`, `css/sections/social.css` | `sections/index.js`, `app.ts`, `server.ts` (저장소와 정리), `index.html` link |
 | WP8e 공유, 표정, 트랙, 클럽 | `src/derive/clubs.ts`, `src/og-png.ts`, `src/routes/share.ts` (+ 시험), `public/js/face.js` (+ `src/screen-face.test.ts`), `public/js/sections/track.js` (트랙과 다시보기 한 구역), `clubs.js` (결산 탭에 묶임), `sharecard.js`, `css/sections/share.css` | `sections/index.js`, `app.ts`, `index.html` link |
 | WP8a 남은 몫 + WP8c 계정 소식, 심볼 숙제, 주간 계정, 장비 전당 | `src/derive/account-news.ts`, `derive/homework.ts`, `derive/ranking.ts`, `derive/hall.ts`, `src/collect/weekly.ts`, `src/routes/account.ts` (+ 시험), `fixtures/demo-account.json`, `public/js/account.js`, `public/js/sections/homework.js` (성장), `server.js`, `trophy.js` (경쟁), `hall.js` (장비), `css/sections/account.css` (`ac-` 접두) | `collect/nexon.ts` `Point.world`, `store.ts` `Member.weekly?` 와 `nexon`, `persist()`, `daily-run.ts` 주간 호출 한 줄, `news.ts` `extra`, `bundle.ts` 계정 소식 한 줄, `routes/derived.ts` 모의 붙이기 한 줄, `sections/index.js`, `app.ts`, `index.html` link |
+| 8c 나머지 (직업 순위, 본캐 부캐, 패션왕, 연무장) | `src/derive/weekly-extra.ts` (+ 시험), `fixtures/demo-8c.json`, `public/js/sections/jobplay.js`, `css/sections/jobplay.css` (`jp-` 접두, 목록은 `ac-` 공용) | `collect/weekly.ts` 호출과 모의 합치기, `derive/ranking.ts` `WeeklyEntry` 선택 필드, `routes/account.ts` `extra` 한 줄, `sections/index.js`, `index.html` link |
 | 방 설정 (시즌, 페이서, 배경, 결투 짝) | `src/room-settings.ts`, `src/routes/settings.ts` (+ 시험), `src/collect/pacer.ts`, `public/js/sections/settings.js`, `css/sections/settings.css` | `store.ts` `Room.settings` 와 설정 메서드, `daily-run.ts` 페이서 호출 한 줄, 시즌을 쓰는 경로의 인자 (`derived`, `contests`, `records`, `recap`, `share`, `social`, `votes`), `derive/duel.ts`, `backdrops.ts`, `recap.ts`, `bundle.ts` 선택 인자, `sections/headline.js` 배지, `sections/index.js`, `app.ts`, `index.html` link |
 | 2차 묶음 2 기록 해설 (B7, B8, B11, B12, B16, B17, B18, B19, B23, B27) | `src/derive/title-tiers.ts`, `score-parts.ts`, `chemistry.ts`, `best-runs.ts`, `day-note.ts`, `ladder.ts`, `rings.ts`, `markers.ts`, `power-rank.ts`, `day-boundary.ts` (+ 시험), `src/routes/insights.ts` (+ 시험), `fixtures/demo-power-sample.json`, `fixtures/demo-duel-pin.json`, `public/js/insights.js`, `public/js/sections/tiers.js`, `scoreparts.js`, `chemistry.js`, `bestruns.js`, `daynote.js`, `ladder.js`, `rings.js`, `markers.js`, `powerrank.js`, `boundary.js`, `css/sections/insights.css` | `sections/index.js`, `app.ts`, `index.html` link, `routes/contests.ts` (`pinned`), `sections/duel.js` (표지) |
 | 2차 묶음 1 경쟁 놀이 (결투, 토너먼트, 리그, 배경, 페이서, 썬데이, 환산, 운세) | `src/derive/duel.ts`, `tournament.ts`, `league.ts`, `backdrops.ts`, `pacer.ts`, `sunday.ts`, `exp-convert.ts`, `fortune.ts` (+ 시험, `contest-test-helpers.ts`), `src/routes/contests.ts` (+ 시험), `fixtures/demo-pacer.json`, `public/js/contests.js`, `public/js/sections/duel.js`, `tournament.js`, `league.js`, `backdrop.js`, `pacer.js`, `sunday.js`, `convert.js`, `fortune.js`, `css/sections/contests.css` | `sections/index.js`, `app.ts`, `index.html` link, `sections/rank.js` (줄 클래스 한 줄과 import) |
