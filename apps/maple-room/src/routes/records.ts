@@ -8,7 +8,8 @@
 import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe } from '../derive/bundle.ts';
-import { seasonOf, settingsKey } from '../room-settings.ts';
+import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
+import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
 import { buildRoom, isSeasonCharacter } from '../derive/exp.ts';
 import { ghost, grass, pairStreaks, restStreak, veteran } from '../derive/streaks.ts';
 import { climb, handicapBoards } from '../derive/handicap.ts';
@@ -20,11 +21,11 @@ import { demoSource } from './demo.ts';
 const PAIRS_MAX = 10;
 const CACHE_MAX = 32;
 
-export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string): unknown {
+export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string, upTo?: string): unknown {
   // 심볼, 헥사 스냅샷을 그날 점에 붙임 (시즌 첫날 카드의 심볼, 헥사 줄)
   // 멤버 id 는 화면이 쓰는 공개 id (저장 id 는 ocid 앞 12자라 보기 링크에 내보내지 않음)
   const members = withSnapshots(room.members.filter((m) => !m.hidden)).map((m) => ({ id: publicId(m), name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
+  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(upTo ? { today: upTo } : {}) });
   const today = droom.today;
   const per = <T>(f: (t: (typeof droom.tracks)[number]) => T) => Object.fromEntries(droom.tracks.map((t) => [t.id, f(t)]));
   return jsonSafe({
@@ -48,11 +49,14 @@ export function recordsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: s
 export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
   const cache = new Map<string, { key: string; body: unknown }>();
 
-  function compute(id: string, room: Room, seasonStart: string): unknown {
+  function compute(id0: string, room: Room, season: Season, query: URLSearchParams | null): unknown {
+    // 기간 (src/period.ts): 방 시즌 또는 보는 사람 기간, 끝 뒤 기록은 잘라서
+    const period = periodOf(room, query, season);
+    const id = id0 + periodKey(period);
     const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
-    const body = recordsBody(room, seasonStart);
+    const body = { ...(recordsBody(clipRoom(room, period), computeSeason(period, season).start, period.to) as object), period: periodJson(period) };
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -69,7 +73,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
     }
     if (demo) {
       const src = demoSource(demoPath, url.searchParams.get('v'));
-      send(res, 200, compute('demo' + src.variant, src.room, src.seasonStart));
+      send(res, 200, compute('demo' + src.variant, src.room, { start: src.seasonStart, end: null }, url.searchParams));
       return true;
     }
     const code = parts[2];
@@ -78,7 +82,7 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(code, room, seasonOf(room).start));
+    send(res, 200, compute(code, room, seasonOf(room), url.searchParams));
     return true;
   };
 }

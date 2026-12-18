@@ -117,7 +117,7 @@ const dday = (n) => (n <= 0 ? '오늘' : `${n}일 뒤`);
 function etaHtml(eta) {
   if (eta === 'short') return empty('예상 레벨업일은 최근 7일 안 기록이 2일 이상이면 보입니다 (내일부터).');
   if (eta === 'flat') return empty('최근 7일 동안 경험치가 오르지 않아 예상 레벨업일을 못 냅니다.');
-  return `<div class="dt-grid"><div><small>다음 레벨 Lv.${esc(eta.next.level)}</small><b>${esc(md(eta.next.date))}</b><small>${esc(dday(eta.next.days))}</small></div><div><small>다음 5단위 Lv.${esc(eta.next5.level)}</small><b>${esc(md(eta.next5.date))}</b><small>${esc(dday(eta.next5.days))}</small></div></div>
+  return `<div class="dt-grid"><div><small>다음 레벨 Lv.${esc(eta.next.level)}</small><b>${esc(eta.next.dateText ?? md(eta.next.date))}</b><small>${esc(dday(eta.next.days))}</small></div><div><small>다음 5단위 Lv.${esc(eta.next5.level)}</small><b>${esc(eta.next5.dateText ?? md(eta.next5.date))}</b><small>${esc(dday(eta.next5.days))}</small></div></div>
     <p class="sub dt-note">${esc(md(eta.from))} ~ ${esc(md(eta.to))}${eta.live ? ' (오늘 실시간 포함)' : ''} 하루 평균 ${esc(fix(eta.pace * 100, 1))}% 로 계산. 레벨이 오를수록 필요 경험치가 늘어 실제로는 더 걸릴 수 있습니다.</p>`;
 }
 

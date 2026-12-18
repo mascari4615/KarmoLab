@@ -13,7 +13,8 @@ import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type R
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { kstDate } from '../derive/common.ts';
 import { buildRoom, isSeasonCharacter, type DerivedRoom } from '../derive/exp.ts';
-import { seasonOf } from '../room-settings.ts';
+import { seasonOf, type Season } from '../room-settings.ts';
+import { clipRoom, periodJson, periodOf, type Period } from '../period.ts';
 import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
 import { formatExp } from '../derive/common.ts';
 import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
@@ -28,9 +29,18 @@ export interface VotesOptions {
 }
 
 /** 저장된 방 -> 파생 계산 입력 (숨긴 멤버 제외, bundle.ts 와 같은 시즌 판정). 멤버 id 는 공개 id */
-export function derivedRoomOf(room: Pick<Room, 'name' | 'members'>, seasonStart: string): DerivedRoom {
+export function derivedRoomOf(room: Pick<Room, 'name' | 'members'>, seasonStart: string, today?: string): DerivedRoom {
   const members = room.members.filter((m) => !m.hidden).map((m) => ({ id: publicId(m), name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  return buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
+  return buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(today ? { today } : {}) });
+}
+
+/**
+ * 방 기본 기간 (src/period.ts, 보는 사람 기간 없음) 으로 자른 파생 방. 쓰기 놀이 화면 (짝, 내기, 목표) 이 씀.
+ * 시즌 끝날이 지나면 그날 뒤 기록을 안 봄
+ */
+export function seasonRoomOf(room: Pick<Room, 'name' | 'members'> & { settings?: Room['settings'] }, season: Season = seasonOf(room)): { droom: DerivedRoom; period: Period } {
+  const period = periodOf(room, null, season);
+  return { droom: derivedRoomOf(clipRoom(room, period), season.start, period.to), period };
 }
 
 interface DemoVotes {
@@ -89,7 +99,7 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     // 모의 방 시계 = 기록 마지막 날 정오 (KST). 확정은 저장 없이 메모리에서만
     const memo = new Map<string, FrozenWeek>();
     const resolve = resolver(droom, Date.parse(`${droom.today}T12:00:00+09:00`), { frozen: (w) => memo.get(w) ?? null, freeze: (w, f) => (memo.set(w, f), f) });
-    send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, dv.goalTarget ?? null, resolve), demo: true });
+    send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, dv.goalTarget ?? null, resolve), period: periodJson(periodOf(src.room, null, { start: src.seasonStart, end: null })), demo: true });
   }
 
   async function real(req: IncomingMessage, res: ServerResponse, code: string, what: 'votes' | 'goal'): Promise<void> {
@@ -102,7 +112,7 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     if (what === 'votes' && req.method === 'GET') {
       const droom = derivedRoomOf(room, seasonOf(room).start);
       const mineKey = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
-      return send(res, 200, view(droom, votes.ballots(code), clockDay, mineKey, votes.goalTarget(code), resolveFor(droom)));
+      return send(res, 200, { ...view(droom, votes.ballots(code), clockDay, mineKey, votes.goalTarget(code), resolveFor(droom)), period: periodJson(periodOf(room)) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);

@@ -16,7 +16,8 @@ import { isValidRoomCode, withPublicIds, type MapleRoomStore, type Room } from '
 import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe } from '../derive/bundle.ts';
 import { addDays, kstDate } from '../derive/common.ts';
-import { seasonOf, settingsKey } from '../room-settings.ts';
+import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
+import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
 import { buildRoom, isSeasonCharacter, lastOnOrBefore } from '../derive/exp.ts';
 import { equipNewsInputs } from '../collect/equipment.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
@@ -39,10 +40,10 @@ const SAMPLE_TTL = 10 * 60 * 1000;
 
 type SourceMember = Room['members'][number];
 
-export function insightsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string, samples: PowerSample[]): unknown {
+export function insightsBody(room: Pick<Room, 'name' | 'members'>, seasonStart: string, samples: PowerSample[], upTo?: string): unknown {
   const visible = withSnapshots(room.members.filter((m) => !m.hidden));
   const members = visible.map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
+  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(upTo ? { today: upTo } : {}) });
   const today = droom.today;
   const equip = equipNewsInputs(visible).map((e) => ({ d: e.d, memberId: e.memberId, kind: e.line.kind, score: e.line.score, text: e.line.text }));
   const first = droom.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? today;
@@ -98,12 +99,16 @@ export function insightsRoute(store: MapleRoomStore, demoPath: string, options: 
     return sample;
   }
 
-  function compute(id: string, room: Room, seasonStart: string, samples: PowerSample[], extraKey: string): unknown {
+  function compute(id0: string, room: Room, roomSeason: Season, query: URLSearchParams, samples: PowerSample[], extraKey: string): unknown {
+    // 기간 (src/period.ts): 방 시즌 또는 보는 사람 기간, 끝 뒤 기록은 잘라서
+    const period = periodOf(room, query, roomSeason);
+    const seasonStart = computeSeason(period, roomSeason).start;
+    const id = id0 + periodKey(period);
     const eq = room.members.reduce((n, m) => n + (m.equipment?.news?.length ?? 0), 0);
     const key = bundleKey(room) + '|eq' + eq + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|s' + seasonStart + settingsKey(room) + extraKey;
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
-    const body = insightsBody(withPublicIds(room), seasonStart, samples);
+    const body = { ...(insightsBody(clipRoom(withPublicIds(room), period), seasonStart, samples, period.to) as object), period: periodJson(period) };
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -122,7 +127,7 @@ export function insightsRoute(store: MapleRoomStore, demoPath: string, options: 
       const src = demoSource(demoPath, url.searchParams.get('v'));
       const fake = demoSamples(path.join(path.dirname(demoPath), 'demo-power-sample.json'));
       const last = src.room.members.flatMap((m) => m.series.map((p) => p.d)).sort().pop() ?? src.seasonStart;
-      send(res, 200, compute('demo' + src.variant, src.room, src.seasonStart, [...roomSamples(src.room.members, last), ...fake], '|f' + fake.length));
+      send(res, 200, compute('demo' + src.variant, src.room, { start: src.seasonStart, end: null }, url.searchParams, [...roomSamples(src.room.members, last), ...fake], '|f' + fake.length));
       return true;
     }
     const code = parts[2];
@@ -134,7 +139,7 @@ export function insightsRoute(store: MapleRoomStore, demoPath: string, options: 
     const s = roomsSample();
     // 이 방 멤버를 먼저 (같은 캐릭터가 다른 방에 있으면 dedupe 가 앞의 것만 남김). 이 방은 지금 기록으로 다시
     const samples = [...roomSamples(room.members, kstDate(now())), ...[...s.byRoom.entries()].filter(([c]) => c !== code).flatMap(([, list]) => list)];
-    send(res, 200, compute(code, room, seasonOf(room).start, samples, '|p' + s.print));
+    send(res, 200, compute(code, room, seasonOf(room), url.searchParams, samples, '|p' + s.print));
     return true;
   };
 }

@@ -14,7 +14,8 @@ import { equipNewsInputs } from '../collect/equipment.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { accountKey } from '../collect/weekly.ts';
-import { seasonOf, settingsKey } from '../room-settings.ts';
+import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
+import { clipRoom, computeSeason, periodJson, periodKey, periodOf, recordSpan, seasonBadge } from '../period.ts';
 
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */
 export const DEMO_SEASON_START = '2026-10-19';
@@ -24,16 +25,25 @@ const CACHE_MAX = 32;
 export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
   const cache = new Map<string, { key: string; body: unknown }>();
 
-  function compute(id: string, room: Room, opts: BundleOptions): unknown {
+  /**
+   * 기간 (src/period.ts): 방 기본은 방 시즌, ?from&to 는 보는 사람 기간 (시즌 자리에). 기간 끝 뒤 기록은 잘라서 계산.
+   * 머리 배지는 늘 방 시즌. 캐시는 방 x 기간마다 (상한 CACHE_MAX)
+   */
+  function compute(id: string, room: Room, season: Season, query: URLSearchParams, equip: BundleOptions['equip']): unknown {
+    const period = periodOf(room, query, season);
+    const use = computeSeason(period, season);
+    const cacheId = id + periodKey(period);
     // 장비 소식은 성장 기록과 따로 쌓여서 캐시 키에 소식 수를 더함
-    const key = bundleKey(room) + '|eq' + (opts.equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members) + settingsKey(room);
-    const hit = cache.get(id);
+    const key = bundleKey(room) + '|eq' + (equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members) + settingsKey(room);
+    const hit = cache.get(cacheId);
     if (hit && hit.key === key) return hit.body;
+    const opts: BundleOptions = { seasonStart: use.start, seasonEnd: use.end, equip, badge: seasonBadge(season, recordSpan(room.members).last), period: periodJson(period) };
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
     // 심볼, 헥사 스냅샷을 그날 점에 붙여 육각형, 소식, 칭호가 읽게 (collect/snapshot.ts)
-    const body = deriveBundle(withPublicIds({ ...room, members: withSnapshots(room.members) }), opts);
-    cache.delete(id);
-    cache.set(id, { key, body });
+    // 계산은 기간으로, 응답의 seasonStart, seasonEnd 는 방 시즌 (보는 사람 기간은 period 필드)
+    const body = { ...(deriveBundle(clipRoom(withPublicIds({ ...room, members: withSnapshots(room.members) }), period), opts) as object), seasonStart: season.start, seasonEnd: season.end };
+    cache.delete(cacheId);
+    cache.set(cacheId, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
     return body;
   }
@@ -48,7 +58,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
     }
     if (demo) {
       const src = demoSource(demoPath, url.searchParams.get('v'));
-      send(res, 200, compute('demo' + src.variant, src.room, { seasonStart: src.seasonStart, equip: equipNewsInputs(src.room.members) }));
+      send(res, 200, compute('demo' + src.variant, src.room, { start: src.seasonStart, end: null }, url.searchParams, equipNewsInputs(src.room.members)));
       return true;
     }
     const code = parts[2];
@@ -58,7 +68,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     // 장비 소식의 멤버 id 도 묶음과 같은 공개 id (저장 id 는 ocid 앞자리라 이름표와 안 맞아 소식이 전부 빠졌음)
-    send(res, 200, compute(code, room, { seasonStart: seasonOf(room).start, seasonEnd: seasonOf(room).end, equip: equipNewsInputs(withPublicIds(room).members) }));
+    send(res, 200, compute(code, room, seasonOf(room), url.searchParams, equipNewsInputs(withPublicIds(room).members)));
     return true;
   };
 }

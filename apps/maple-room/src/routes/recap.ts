@@ -8,6 +8,7 @@ import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { jsonSafe } from '../derive/bundle.ts';
 import { seasonOf } from '../room-settings.ts';
+import { clipRoom, computeSeason, periodJson, periodOf } from '../period.ts';
 import { recap, RECAP_KINDS, type RecapKind } from '../derive/recap.ts';
 import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
@@ -32,8 +33,11 @@ export function recapRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    const season = src ? { start: src.seasonStart, end: null } : seasonOf(room);
-    send(res, 200, jsonSafe({ name: room.name, ...recap(derivedRoomOf(room, season.start), kind, season.start, season.end) }));
+    // 기간 (src/period.ts): 방 시즌 또는 보는 사람 기간 (?from&to). 시즌 결산이 그 기간, 끝 뒤 기록은 잘라서
+    const roomSeason = src ? { start: src.seasonStart, end: null } : seasonOf(room);
+    const period = periodOf(room, url.searchParams, roomSeason);
+    const season = computeSeason(period, roomSeason);
+    send(res, 200, jsonSafe({ name: room.name, ...recap(derivedRoomOf(clipRoom(room, period), season.start, period.to), kind, season.start, season.end), period: periodJson(period) }));
     return true;
   };
 }

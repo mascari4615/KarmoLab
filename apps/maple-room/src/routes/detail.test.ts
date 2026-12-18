@@ -304,9 +304,9 @@ describe('예상 레벨업일 (최근 7일 페이스)', () => {
     assert.equal(eta.from, '2026-12-10');
     assert.ok(Math.abs(eta.pace - 0.2) < 1e-9);
     // 263 까지 0.6 -> 3일
-    assert.deepEqual(eta.next, { level: 263, days: 3, date: '2026-12-20' });
+    assert.deepEqual(eta.next, { level: 263, days: 3, date: '2026-12-20', dateText: '12/20' });
     // 265 까지 2.6 -> 13일
-    assert.deepEqual(eta.next5, { level: 265, days: 13, date: '2026-12-30' });
+    assert.deepEqual(eta.next5, { level: 265, days: 13, date: '2026-12-30', dateText: '12/30' });
   });
 
   it('다음 레벨이 5의 배수면 다음 5단위는 그 다음', () => {

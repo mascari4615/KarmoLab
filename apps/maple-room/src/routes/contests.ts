@@ -26,6 +26,8 @@ import { fortuneBoard } from '../derive/fortune.ts';
 import { backdrops } from '../derive/backdrops.ts';
 import { equipNewsInputs } from '../collect/equipment.ts';
 import { demoSource } from './demo.ts';
+import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
+import type { Season } from '../room-settings.ts';
 
 const CACHE_MAX = 32;
 
@@ -34,10 +36,10 @@ type WithPacer = { pacer?: MemberInput | null };
 /** 방 설정에서 읽는 결투 지정 짝과 고른 배경 (멤버 id 는 공개 id) */
 type Picks = Pick<RoomSettings, 'duelPairs' | 'backdrops'>;
 
-export function contestsBody(room: Pick<Room, 'name' | 'members'> & WithPacer, seasonStart: string, picks: Picks = {}): unknown {
+export function contestsBody(room: Pick<Room, 'name' | 'members'> & WithPacer, seasonStart: string, picks: Picks = {}, upTo?: string): unknown {
   const visible = room.members.filter((m) => !m.hidden);
   const members = visible.map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart) });
+  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(upTo ? { today: upTo } : {}) });
   const today = droom.today;
   const equip = equipNewsInputs(visible).map((e) => ({ d: e.d, memberId: e.memberId, kind: e.line.kind }));
   return jsonSafe({
@@ -70,13 +72,16 @@ export function withPinned(board: Board, fixed: Array<{ week: string; a: string;
 export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
   const cache = new Map<string, { key: string; body: unknown }>();
 
-  function compute(id: string, room: Room & WithPacer, seasonStart: string, override?: Picks): unknown {
+  function compute(id0: string, room: Room & WithPacer, season: Season, query: URLSearchParams | null, override?: Picks): unknown {
+    // 기간 (src/period.ts): 방 시즌 또는 보는 사람 기간, 기간 끝 뒤 기록은 잘라서 (시즌 끝날이 지나면 결투, 리그가 그날에 고정)
+    const period = periodOf(room, query, season);
+    const id = id0 + periodKey(period);
     const eq = room.members.reduce((n, m) => n + (m.equipment?.news?.length ?? 0), 0);
     const key = bundleKey(room) + '|eq' + eq + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님). 운세 시드도 공개 id
-    const body = contestsBody({ ...withPublicIds(room), pacer: room.pacer ?? pacerInput(room.settings) }, seasonStart, override ?? room.settings ?? {});
+    const body = { ...(contestsBody(clipRoom({ ...withPublicIds(room), pacer: room.pacer ?? pacerInput(room.settings) }, period), computeSeason(period, season).start, override ?? room.settings ?? {}, period.to) as object), period: periodJson(period) };
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
@@ -102,7 +107,7 @@ export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
         const p = JSON.parse(fs.readFileSync(pacerPath, 'utf8')) as MemberInput;
         room.pacer = { ...p, series: p.series.filter((x) => x.d >= src.from) };
       }
-      send(res, 200, compute('demo' + src.variant, room, src.seasonStart, demoPicks(path.join(dir, 'demo-duel-pin.json'))));
+      send(res, 200, compute('demo' + src.variant, room, { start: src.seasonStart, end: null }, url.searchParams, demoPicks(path.join(dir, 'demo-duel-pin.json'))));
       return true;
     }
     const code = parts[2];
@@ -111,7 +116,7 @@ export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(code, room, seasonOf(room).start));
+    send(res, 200, compute(code, room, seasonOf(room), url.searchParams));
     return true;
   };
 }

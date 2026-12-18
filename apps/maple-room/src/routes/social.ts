@@ -40,7 +40,8 @@ import { cleanVoterName, isValidVoterToken, VoteStore } from '../votes.ts';
 import { cleanComment, SocialStore, type SocialError } from '../social.ts';
 import { pokeView, grewOn, type PokeIn } from '../derive/poke.ts';
 import { COMMENT_RULES, commentView, lineOpen, parseLineKey, type CommentIn } from '../derive/comments.ts';
-import { derivedRoomOf } from './votes.ts';
+import { derivedRoomOf, seasonRoomOf } from './votes.ts';
+import { periodJson } from '../period.ts';
 import { demoSource } from './demo.ts';
 
 export interface SocialOptions {
@@ -112,7 +113,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     // 모의 방 원본 한 벌 (routes/demo.ts demoSource). 변형 (?v=) 이면 날짜 창 밖 응원, 예측, 목표, 내기는 뺌
     const src = demoSource(demoPath, new URL(req.url ?? '/', 'http://x').searchParams.get('v'));
     const ds = (fs.existsSync(demoSocialPath) ? JSON.parse(fs.readFileSync(demoSocialPath, 'utf8')) : {}) as Partial<DemoSocial>;
-    const droom = derivedRoomOf(src.room, src.seasonStart);
+    const { droom, period } = seasonRoomOf(src.room, { start: src.seasonStart, end: null });
     const from = src.from;
     const data: Data = {
       cheers: (ds.cheers ?? []).filter((c) => c.d >= from),
@@ -125,17 +126,18 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       comments: (ds.comments ?? []).filter((c) => (parseLineKey(c.k)?.d ?? '') >= from),
     };
     // 모의 방 시계 = 기록 마지막 날
-    send(res, 200, { ...socialView(droom, 'demo', data, droom.today, null, ds.rarity ?? []), demo: true });
+    send(res, 200, { ...socialView(droom, 'demo', data, droom.today, null, ds.rarity ?? []), period: periodJson(period), demo: true });
   }
 
   function view(code: string, room: Room, req: IncomingMessage) {
-    const droom = derivedRoomOf(room, seasonOf(room).start);
+    // 방 기본 기간 (보는 사람 기간 없음, 짝과 내기 판정이 방 기준). 시즌 끝날 뒤 기록은 안 봄
+    const { droom, period } = seasonRoomOf(room);
     const clockDay = kstDate(now());
     // 희귀도 표본: 이 방 오늘 칭호 보유 수 (이름 없이 수만)
     if (droom.tracks.length) social.noteRarity(code, { day: droom.today, members: droom.tracks.length, holders: holdersOf(todayTitles(droom).awards) });
     const token = req.headers['x-voter-token'];
     const mine = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
-    return socialView(droom, code, social.data(code), clockDay, mine, social.rarityEntries());
+    return { ...socialView(droom, code, social.data(code), clockDay, mine, social.rarityEntries()), period: periodJson(period) };
   }
 
   async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {

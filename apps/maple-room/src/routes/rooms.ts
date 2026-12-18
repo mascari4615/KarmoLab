@@ -60,8 +60,26 @@ function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
     lastRun: room.lastRun ?? null,
     /** 자동 갱신 간격 ms (몫에 맞춰 6~24시간) */
     autoRefreshMs: store.autoRefreshAfter(room.code),
-    members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map(publicMember),
+    /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
+    dataAt: dataAt(room),
+    members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map((m) => ({ ...publicMember(m), ...freshness(room, m, store.isBusy(room.code)) })),
   };
+}
+
+/** 방 기록을 받은 가장 늦은 시각 (refreshedAt 은 수동, 자동 갱신만 바꿔 매일 수집만 돈 방은 0) */
+export function dataAt(room: Room): number | null {
+  const at = Math.max(room.refreshedAt || 0, room.lastRun?.at ?? 0, room.lastAddedAt ?? 0, ...room.members.map((m) => m.liveAt ?? 0));
+  return at > 0 ? at : null;
+}
+
+/**
+ * 멤버별 신선도. lastFetchedAt = 오늘 기록 (실시간) 을 마지막으로 받은 시각.
+ * stale = 그 뒤에 시작한 갱신이 끝났는데 이 멤버 값은 못 받음 (일시 오류, 몫 부족, 신원 경고). 갱신 중이면 판정 안 함
+ */
+export function freshness(room: Room, m: Room['members'][number], busy: boolean): { lastFetchedAt: number | null; stale?: true } {
+  const at = m.liveAt ?? null;
+  const missed = !busy && !m.hidden && room.refreshedAt > 0 && (room.lastRun?.at ?? 0) >= room.refreshedAt && (at ?? 0) < room.refreshedAt;
+  return { lastFetchedAt: at, ...(missed ? { stale: true as const } : {}) };
 }
 
 const upstreamError = (error: unknown) => {

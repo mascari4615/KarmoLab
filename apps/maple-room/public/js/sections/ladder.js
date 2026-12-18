@@ -14,12 +14,10 @@ export default {
     const L = d.ladder;
     const rows = L.rows.filter((r) => r.lv != null);
     if (rows.every((r) => !r.paceKind && !r.idle)) { el.innerHTML = '<div class="empty">기록 둘째 날부터 하루 페이스로 다음 고지 도착 날짜를 예상해요</div>'; return; }
-    // 좁은 칸이라 날짜 (M/D) 와 해 + 순서를 두 줄로
-    const year = L.asOf.slice(0, 4);
+    // 날짜 칸은 서버 dateText (올해면 「12/18」, 다른 해면 「27.12.18」, derive/common.ts forecastDate), 아래 줄은 순서만
     const rung = (g) => {
-      const y = g.date && g.date.slice(0, 4) !== year ? `${g.date.slice(0, 4)}년` : '';
       const ord = g.order && g.of > 1 ? `${g.order}등` : '';
-      return `<span class="in-rung${g.order === 1 && g.of > 1 ? ' first' : ''}"><b class="num">${g.level}</b><small class="num">${g.date ? esc(md(g.date)) : '먼 미래'}</small>${y || ord ? `<small class="num">${[y, ord].filter(Boolean).join(' ')}</small>` : ''}</span>`;
+      return `<span class="in-rung${g.order === 1 && g.of > 1 ? ' first' : ''}"><b class="num">${g.level}</b><small class="num">${g.date ? esc(g.dateText ?? md(g.date)) : '먼 미래'}</small>${ord ? `<small class="num">${ord}</small>` : ''}</span>`;
     };
     el.innerHTML = '<ul class="in-list">' + rows.map((r) => `<li class="in-col"><div class="in-row">${who(d, r.memberId)}<small class="num">Lv.${r.lv}</small>${r.paceKind === 'created' ? '<span class="badge">생성일 기준</span>' : ''}</div>`
       + (r.paceKind ? `<div class="in-rungs">${r.rungs.map(rung).join('')}</div>` : `<small class="in-sub">${r.idle ? '최근 7일 성장이 없어 예상 못 해요. 다시 오르면 채워져요' : '기록 둘째 날부터 예상해요'}</small>`) + '</li>').join('') + '</ul>'

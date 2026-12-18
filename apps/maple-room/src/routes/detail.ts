@@ -19,6 +19,7 @@ import { demoDetailTab } from './demo-detail.ts';
 import { memberSummary } from '../derive/member-summary.ts';
 import { withSnapshots } from '../collect/snapshot.ts';
 import { seasonOf } from '../room-settings.ts';
+import { forecastDate } from '../derive/common.ts';
 
 export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'summary', 'history'] as const;
 const DAY_MS = 86400e3;
@@ -37,8 +38,9 @@ export interface LevelEta {
   to: string;
   /** 끝 점이 오늘 실시간 값이면 true */
   live: boolean;
-  next: { level: number; date: string; days: number };
-  next5: { level: number; date: string; days: number };
+  /** dateText = common.ts forecastDate (올해면 「12/18」, 다른 해면 「27.12.18」) */
+  next: { level: number; date: string; dateText: string; days: number };
+  next5: { level: number; date: string; dateText: string; days: number };
 }
 
 /**
@@ -58,7 +60,8 @@ export function levelEta(series: Point[]): LevelEta | 'short' | 'flat' {
   const reach = (level: number) => {
     // 딱 나눠떨어지는 날이 부동소수 오차로 하루 밀리지 않게
     const need = Math.ceil((level - prog(last)) / pace - 1e-9);
-    return { level, days: need, date: dateOf(end + need) };
+    const date = dateOf(end + need);
+    return { level, days: need, date, dateText: forecastDate(date, last.d) };
   };
   const nextLevel = last.lv + 1;
   const next5 = Math.floor(nextLevel / 5) * 5 + 5;

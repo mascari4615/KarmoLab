@@ -99,7 +99,8 @@ describe('방 설정 검증 (순수)', () => {
     assert.deepEqual(seasonBadge('2026-12-17', null, '2026-12-18'), { day: 2, left: null, over: false });
     assert.deepEqual(seasonBadge('2026-12-17', '2026-12-20', '2026-12-18'), { day: 2, left: 3, over: false });
     assert.deepEqual(seasonBadge('2026-12-17', '2026-12-18', '2026-12-18'), { day: 2, left: 1, over: false });
-    assert.deepEqual(seasonBadge('2026-12-17', '2026-12-17', '2026-12-18'), { day: 2, left: null, over: true });
+    // 끝난 시즌의 일수는 끝날에서 멈춤 (시즌 길이)
+    assert.deepEqual(seasonBadge('2026-12-17', '2026-12-17', '2026-12-18'), { day: 1, left: null, over: true });
   });
 
   it('지정 결투 짝이 그 주 맨 앞, 나머지는 자동 이웃. 다른 주와 없는 멤버 지정은 무시', () => {
@@ -217,19 +218,21 @@ describe('방 설정 API', () => {
     const { code, key } = await roomWith(['티메토']);
     assert.equal((await post(`/api/rooms/${code}/settings/season`, { start: '2026-12-16', end: '2026-12-17' }, key)).status, 200);
     const d = await getJson(`/api/rooms/${code}/derived`);
-    assert.equal(d.today, '2026-12-18');
+    // 끝날 뒤 기록은 잘라서 계산 (src/period.ts): 오늘 = 끝날, 일수는 시즌 길이
+    assert.equal(d.today, '2026-12-17');
     assert.equal(d.seasonEnd, '2026-12-17');
-    assert.deepEqual(d.season, { day: 3, left: null, over: true });
+    assert.deepEqual(d.season, { day: 2, left: null, over: true });
+    assert.deepEqual(d.period, { from: '2026-12-16', to: '2026-12-17', days: 2, source: 'room' });
     assert.equal(d.race.dates.at(-1), '2026-12-17');
     const r = await getJson(`/api/rooms/${code}/recap?kind=season`);
     assert.equal(r.to, '2026-12-17');
     assert.equal(r.members[0].lvTo, 267);
-    // 이번 주 결산은 끝날과 무관
-    assert.equal((await getJson(`/api/rooms/${code}/recap?kind=week`)).to, '2026-12-18');
-    // 끝날이 첫 기록보다 앞이면 빈 하루 (from 이 to 를 넘지 않음)
+    // 이번 주 결산도 끝날에서 멈춤
+    assert.equal((await getJson(`/api/rooms/${code}/recap?kind=week`)).to, '2026-12-17');
+    // 끝날이 첫 기록보다 앞이면 기록 없는 시즌 (from = 시작일, to = 끝날, 증가 0)
     await post(`/api/rooms/${code}/settings/season`, { start: '2026-11-01', end: '2026-11-30' }, key);
     const early = await getJson(`/api/rooms/${code}/recap?kind=season`);
-    assert.equal(early.from, '2026-11-30');
+    assert.equal(early.from, '2026-11-01');
     assert.equal(early.to, '2026-11-30');
     assert.equal(early.room.gain, '0');
     // 끝날을 앞으로 미루면 남은 날

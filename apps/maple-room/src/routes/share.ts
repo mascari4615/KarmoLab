@@ -20,6 +20,7 @@ import { seasonClubs } from '../derive/clubs.ts';
 import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 import { ogImage } from '../og-png.ts';
+import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
 
 /** 화면 색 (public/js/core.js COLORS 와 같은 값, 같은 순서). 보이는 멤버 순서로 */
 const COLORS = ['#d9622b', '#2b7bd9', '#2aa36b', '#a64bd1', '#d1a21f', '#d12b6e', '#1fa7b8', '#7a8c1c', '#8a5a3c', '#5b6bd6', '#c2549f', '#6f7a86'];
@@ -129,13 +130,18 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       return true;
     }
     const key = bundleKey(got.room as Room) + settingsKey(got.room);
+    const roomSeason = { start: got.seasonStart, end: got.seasonEnd ?? null };
     if (clubs) {
-      const hit = clubCache.get(got.id);
+      // 클럽 API 는 보는 사람 기간 (?from&to) 을 받음. 미리보기 (/s/) 는 늘 방 기본 (src/period.ts)
+      const period = periodOf(got.room as Room, url.searchParams, roomSeason);
+      const cid = got.id + periodKey(period);
+      const hit = clubCache.get(cid);
       if (hit && hit.key === key) send(res, 200, hit.body);
       else {
-        const droom = derivedRoomOf(got.room, got.seasonStart);
-        const body = jsonSafe({ name: droom.name, today: droom.today, ...seasonClubs(droom, got.seasonStart, got.seasonEnd && got.seasonEnd < droom.today ? got.seasonEnd : droom.today) });
-        remember(clubCache, got.id, { key, body });
+        const season = computeSeason(period, roomSeason);
+        const droom = derivedRoomOf(clipRoom(got.room, period), season.start, period.to);
+        const body = jsonSafe({ name: droom.name, today: droom.today, ...seasonClubs(droom, season.start, droom.today), period: periodJson(period) });
+        remember(clubCache, cid, { key, body });
         send(res, 200, body);
       }
       return true;
@@ -146,7 +152,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
     }
     let hit = pngCache.get(got.id);
     if (!hit || hit.key !== key) {
-      hit = { key, png: ogImage(ogBars(got.room, got.seasonStart, got.seasonEnd ?? null)) };
+      hit = { key, png: ogImage(ogBars(clipRoom(got.room, periodOf(got.room as Room, null, roomSeason)), got.seasonStart, got.seasonEnd ?? null)) };
       remember(pngCache, got.id, hit);
     }
     res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'image/png', 'Content-Length': hit.png.length, 'Cache-Control': 'public, max-age=600', 'Content-Security-Policy': "default-src 'none'; sandbox" });
