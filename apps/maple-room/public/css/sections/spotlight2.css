@@ -1,0 +1,10 @@
+/* 3차 둘째 묶음 구역 (gap, moments, gtype 등). sp- 공용 (spotlight.css) 위에 sx- 접두만. 값은 tokens.css 변수만, 빈 상태는 .empty (app.css) */
+.sx-up{color:var(--up);font-weight:700}
+.sx-down{color:var(--down);font-weight:700}
+.sp-svg .sx-base{stroke:var(--fg-3);stroke-width:1;stroke-dasharray:4 4}
+/* 누르는 줄 (멤버 하나 진하게) */
+.sx-rows li{padding:0}
+.sx-row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:var(--touch);padding:var(--sp-1) 0;cursor:pointer;min-width:0}
+.sx-row:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--radius-sm)}
+.sx-row.on .sp-who{text-decoration:underline;text-underline-offset:3px}
+.sx-row .sp-right span{display:block}

@@ -71,6 +71,7 @@ export const SECTIONS = [
   'gauge',
   'forecast',
   'splits',
+  'gap',
   'manage',
   'settings',
   'memberprefs',
