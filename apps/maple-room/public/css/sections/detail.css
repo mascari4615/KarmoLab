@@ -63,3 +63,4 @@ body.dt-open{overflow:hidden}
   .dt-act{width:100%;justify-content:flex-end}
   .dt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.dt-tabs button{min-width:var(--touch)}

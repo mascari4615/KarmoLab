@@ -1,12 +1,12 @@
 // 계정 묶음 (서버 /account: 심볼 숙제, 주간 서버 순위와 업적, 장비 전당) 받기와 보관
 // 구역 homework, server, trophy, hall 이 account() 로 읽음. records.js 와 같은 방식 (방이나 기록이 바뀌면 다시, 받은 뒤 render 한 번)
 // 모양은 css/sections/account.css (ac- 접두) + app.css 공용 클래스
-import { state, api, isDemo, code, demoQuery, render, colorOf, esc, periodKey } from './core.js';
+import { state, api, isDemo, code, demoQuery, render, colorOf, esc, dataKey } from './core.js';
 
 let cur = { key: '', room: '', data: null };
 
 const roomId = () => (isDemo() ? 'demo' + demoQuery() : code());
-const keyOf = () => roomId() + '|' + periodKey() + '|' + state.room.refreshedAt + '|' + (state.room.lastRun?.at ?? 0) + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
+const keyOf = () => roomId() + '|' + dataKey() + '|' + (state.room.lastRun?.at ?? 0) + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
 /** 묶음. 처음 받는 중이면 null, 실패면 { error: true } */
 export function account() {

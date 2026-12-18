@@ -65,7 +65,7 @@ input::placeholder{color:var(--fg-3)}
 /* 묶음 버튼 (기간, 지표). 가로로 넘치면 옆으로 밂 */
 .seg{display:inline-flex;gap:2px;padding:2px;border-radius:calc(var(--radius-sm) + 2px);background:var(--surface-2);border:1px solid var(--line);overflow-x:auto;scrollbar-width:none;max-width:100%}
 .seg::-webkit-scrollbar{display:none}
-.seg button{min-height:var(--touch);border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-3);white-space:nowrap;flex:none}
+.seg button{min-height:var(--touch);min-width:var(--touch);border:0;background:transparent;color:var(--fg-2);padding:0 var(--sp-3);white-space:nowrap;flex:none}
 .seg button.on{background:var(--surface-3);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line-strong)}
 
 /* 빈 상태: 이유 한 줄 + 언제 채워지는지 */
@@ -320,3 +320,12 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 .period-pick input{flex:1 1 130px;color-scheme:dark}
 .period-note{display:flex;align-items:center;gap:var(--sp-1);margin:0;font-size:var(--fs-xs);font-weight:800;color:var(--acc)}
 .period-note .link{min-height:var(--touch);padding:0 var(--sp-1);border:0;background:none;color:var(--fg);font-size:var(--fs-xs);text-decoration:underline;text-underline-offset:3px}
+
+/* 방 머리 기록 기준 시각 (core.js paintDataAge). 갱신 실패 멤버가 있으면 경고색 */
+.data-age{margin:0;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3)}
+.data-age:empty{display:none}
+.data-age.warn{color:var(--warn)}
+/* 기록이 낡은 멤버 줄 (서버 stale). 흐리게 + 「갱신 실패」 (쉼과 다름) */
+.rk.stale .av,.rk.stale .who{opacity:.5}
+.gain.fail{color:var(--warn);font-weight:800}
+.rs.stale{opacity:.55}

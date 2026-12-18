@@ -44,3 +44,4 @@
 .rc-kv b small{font-size:var(--fs-xs);color:var(--fg-3);font-weight:600}
 .rc-kv b small.rc-up{color:var(--up)}
 .rc-none{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--fg-3)}
+#grassDay:empty{display:none}

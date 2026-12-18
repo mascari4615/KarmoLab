@@ -51,6 +51,14 @@ export function clock(t) {
   return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
 }
 
+/** 지난 시간 (ms 또는 ISO) -> 「방금」, 「12분 전」, 「3시간 전」, 「2일 전」. 못 읽으면 빈 글자 */
+export function ago(t, now = Date.now()) {
+  const ms = now - new Date(t).getTime();
+  if (!Number.isFinite(ms)) return '';
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
+}
+
 /** 서버 글자 다듬기: 네 자리 넘는 맨 정수에 쉼표 (날짜와 소수는 그대로), 「->」 는 「→」 */
 export const tidy = (s) => String(s ?? '')
   .replace(/\s*->\s*/g, ' → ')

@@ -1,12 +1,12 @@
 // 경쟁 놀이 묶음 (서버 /contests) 받기와 보관. 구역 duel, tournament, league, backdrop, pacer, sunday, convert, fortune 이 contests() 로 읽음
 // 방, 갱신 시각, 멤버 기록 길이가 바뀌면 다시 받고, 받은 뒤 render() 한 번 (derived.js 와 같은 방식)
 // 모양은 css/sections/contests.css (ct- 접두) + app.css 공용 클래스
-import { state, api, isDemo, demoQuery, code, render, colorOf, esc, periodKey } from './core.js';
+import { state, api, isDemo, demoQuery, code, render, colorOf, esc, dataKey } from './core.js';
 
 let cur = { key: '', room: '', data: null };
 
 const roomId = () => (isDemo() ? 'demo' + demoQuery() : code());
-const keyOf = () => roomId() + '|' + periodKey() + '|' + state.room.refreshedAt + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
+const keyOf = () => roomId() + '|' + dataKey() + '|' + state.room.members.map((m) => m.id + (m.hidden ? '!' : '') + m.series.length).join(',');
 
 /** 묶음. 처음 받는 중이면 null, 실패면 { error: true } */
 export function contests() {

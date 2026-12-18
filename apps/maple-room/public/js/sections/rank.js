@@ -4,10 +4,10 @@
 // 폰에서 경쟁 > 오늘 말고 다른 곳이면 순위는 멤버 칸 띠 (.rank-strip) 로 접힘 (모양은 app.css, 고르는 것은 shell.js #room[data-view])
 // 줄이나 띠를 누르면 캐릭터 상세 (#<방>/m/<멤버id>). 묶음이 오기 전에는 레벨+% 순서로 임시 표시
 // 방 머리의 오늘 1등 카드 (#headline) 도 기본 문장으로 채움. headline 구역이 맡으면 (data-owner) 손대지 않음
-import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN } from '../core.js';
+import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN, isStale } from '../core.js';
 import { derived } from '../derived.js';
 import { faceAvatar, roomFaces } from '../face.js';
-import { lv, tidy } from '../format.js';
+import { lv, tidy, ago } from '../format.js';
 import { backdropClass } from '../contests.js';
 
 // 최근 하루 증가 (레벨 1 = 100%). 점이 하나뿐이면 null. 「하루 1등」 은 여기서 정하지 않음 (서버 총 경험치 증가 기준 하나)
@@ -29,6 +29,14 @@ function headline(rows) {
 
 /** 줄 하나에 붙일 값. 묶음이 있으면 총 경험치, 없으면 레벨% */
 function rowView(m, d) {
+  const v = rowViewRaw(m, d);
+  // 기록이 낡은 멤버 (서버 stale): 오늘 값 대신 「갱신 실패」. 쉼과 구분 (점검 5차 상2)
+  if (!isStale(m)) return v;
+  const when = m.lastFetchedAt ? ago(m.lastFetchedAt) + ' 받음' : '';
+  return { ...v, gain: `<span class="gain fail" title="${esc(when)}">갱신 실패</span>`, short: '실패', today: 0, stale: true };
+}
+
+function rowViewRaw(m, d) {
   const p = lastPoint(m);
   const e = d?.exp?.[m.id];
   if (e) {
@@ -77,7 +85,7 @@ export default {
       ? rows.map((m, i) => {
         const v = views[i];
         const tw = top > 0 && v.today > 0 ? Math.max(3, Math.round((v.today / top) * 100)) : 0;
-        return `<li class="rk${backdropClass(m.id)}${tw === 100 ? ' lead' : ''}" style="--c:${colorOf(m)};--tw:${tw / 100}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}, 상세 보기">
+        return `<li class="rk${backdropClass(m.id)}${tw === 100 ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" style="--c:${colorOf(m)};--tw:${tw / 100}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}, 상세 보기">
           ${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}
           ${faceAvatar(m, faces[m.id], 'sm')}
           <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${v.medals}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
@@ -87,7 +95,7 @@ export default {
       : emptyRows();
     $('rankFoot').classList.toggle('hide', !(ok && d.firstDay && rows.length));
     // 접힌 띠 (폰, 경쟁 > 오늘 말고 다른 곳). 멤버 칸 하나 = 얼굴 + 등수, 이름, 오늘 증가. 6명이 한 줄에 다 보임
-    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, faces[m.id], 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].big).replace(/^\+/, ""))}</span></button>`).join('');
+    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, faces[m.id], 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].big).replace(/^\+/, ""))}</span></button>`).join('');
     // 빈 방의 「닉네임 추가」 는 머리 줄 닉네임 칸으로 보냄 (편집 링크)
     const addBtn = $('rankAdd');
     if (addBtn) addBtn.onclick = () => { const nick = $('nick'); nick.scrollIntoView({ block: 'center' }); nick.focus(); };

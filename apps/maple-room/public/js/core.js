@@ -2,7 +2,7 @@
 // 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
 
 import { lastDays, dailyRates } from './dates.js';
-import { big, clock } from './format.js';
+import { big, clock, ago } from './format.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -109,13 +109,34 @@ export function render() {
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '멤버를 선택해 주세요.' : '닉네임을 추가해 주세요.' };
   for (const s of sections) s.render(ctx);
+  paintDataAge();
 }
 
-// 마지막 갱신 시각, 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체)
+// 기록 기준 시각 (ms). 서버 dataAt 이 정본, 없으면 수동 갱신과 매일 수집 중 늦은 쪽 (점검 5차 상2: refreshedAt 만 보면 매일 수집만 돈 방은 시각이 없었음)
+export const dataAt = (r = state.room) => {
+  const t = r?.dataAt ? new Date(r.dataAt).getTime() : Math.max(Number(r?.refreshedAt) || 0, Number(r?.lastRun?.at) || 0);
+  return Number.isFinite(t) && t > 0 ? t : 0;
+};
+// 멤버 기록이 낡았나 (서버 stale). 갱신 실패는 「쉼」 과 다르게 보임
+export const isStale = (m) => Boolean(m?.stale);
+// 파생 캐시 열쇠의 공통 앞부분: 기간, 서버 rev, 기록 기준 시각, 매일 수집 시각 (점검 5차 중7: 길이가 같은 채 값만 바뀐 날을 놓쳤음)
+export const dataKey = () => [periodKey(), state.room.rev ?? '', dataAt(), state.room.lastRun?.at ?? 0].join('|');
+// 방 머리 「n분 전 기준」. 1분마다 다시 씀 (title 에 KST 시각)
+function paintDataAge() {
+  const el = $('dataAge');
+  if (!el || !state.room) return;
+  const t = dataAt();
+  const stale = state.room.members.filter((m) => !m.hidden && isStale(m)).length;
+  el.textContent = t && state.room.members.length ? ago(t) + ' 기준' + (stale ? `, ${stale}명 갱신 실패` : '') : '';
+  el.title = t ? clock(t) + ' (KST) 에 받은 기록' : '';
+  el.classList.toggle('warn', stale > 0);
+}
+// Node 시험 (screen-*.test.ts) 이 이 모듈을 불러도 끝나게 unref (브라우저에서는 수라서 없음)
+setInterval(paintDataAge, 60000).unref?.();
+
+// 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체). 기준 시각은 머리 #dataAge
 function refreshSummary(r) {
   const parts = [];
-  // 멤버가 없는 방은 받은 기록이 없어 갱신 시각을 내지 않음. 시각은 KST (format.js clock)
-  if (r.refreshedAt && r.members.length) parts.push(clock(r.refreshedAt) + ' 갱신');
   if (r.lastRun?.failed) parts.push(`넥슨 일시 오류로 못 받은 기록 ${r.lastRun.failed}건 (다음 갱신에 다시 받음)`);
   if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회 몫 이 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');
