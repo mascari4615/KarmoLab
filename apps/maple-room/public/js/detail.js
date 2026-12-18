@@ -25,9 +25,9 @@ function ranksHtml(r) {
   if (r.pending) return `<h3>공식 랭킹</h3>${empty('주간 수집 뒤에 보여요 (멤버마다 주 1번, 금~수 중 하루)')}`;
   const rows = r.rows.map((x) => {
     const delta = x.delta == null || x.delta === 0 ? '' : `<small class="${x.delta > 0 ? 'ds-up' : 'ds-down'}">${x.delta > 0 ? '▲' : '▼'}${esc(num(Math.abs(x.delta)))}</small>`;
-    return `<div class="ds-cell"><small>${esc(x.label)}</small><b class="num">${x.rank == null ? '순위 밖이나 값 없음' : esc(num(x.rank)) + '위'} ${delta}</b><small>${esc(x.extra ? tidy(x.extra) : '')}</small></div>`;
+    return `<div class="ds-cell"><small>${esc(x.label)}</small><b class="num">${x.missing ? '다음 주간 수집 뒤' : x.rank == null ? '순위 밖이나 값 없음' : esc(num(x.rank)) + '위'} ${delta}</b><small>${esc(x.extra ? tidy(x.extra) : '')}</small></div>`;
   }).join('');
-  return `<h3>공식 랭킹</h3><div class="ds-stats ds-ranks">${rows}</div><p class="sec-note">${esc(md(r.rankDate))} 기준 (주간 수집, ${esc(md(r.week))} 주)${r.prevWeek ? `. 화살표는 ${esc(md(r.prevWeek))} 주 대비` : '. 앞 주 기록이 생기면 변화도 보여요'}. 직업 순위는 따로 받지 않아 없어요</p>`;
+  return `<h3>공식 랭킹</h3><div class="ds-stats ds-ranks">${rows}</div><p class="sec-note">${esc(md(r.rankDate))} 기준 (주간 수집, ${esc(md(r.week))} 주)${r.prevWeek ? `. 화살표는 ${esc(md(r.prevWeek))} 주 대비` : '. 앞 주 기록이 생기면 변화도 보여요'}</p>`;
 }
 
 function changesHtml(c) {

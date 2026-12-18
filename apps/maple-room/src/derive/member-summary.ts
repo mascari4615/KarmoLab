@@ -153,26 +153,30 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   return { stats, fill, realDays: real.length };
 }
 
-export type RankKey = 'worldRank' | 'unionRank' | 'trophyRank' | 'seedRank';
+export type RankKey = 'worldRank' | 'jobRank' | 'unionRank' | 'trophyRank' | 'seedRank';
 const RANKS: Array<{ key: RankKey; label: string; extra: (e: WeeklyEntry) => string | null }> = [
   { key: 'worldRank', label: '월드 종합', extra: (e) => e.world ?? null },
+  { key: 'jobRank', label: '월드 직업', extra: (e) => e.jobClass ?? null },
   { key: 'unionRank', label: '유니온', extra: (e) => (e.unionLevel != null ? `유니온 Lv.${e.unionLevel}` : null) },
   { key: 'trophyRank', label: '업적', extra: (e) => [e.trophyGrade, e.trophyScore != null ? `${e.trophyScore}점` : null].filter(Boolean).join(', ') || null },
   { key: 'seedRank', label: '더 시드', extra: (e) => (e.seedFloor != null ? `${e.seedFloor}층` : null) },
 ];
 
-/** 공식 랭킹 4종 (주간 계정 기록의 마지막 주, 앞 주와 비교). 기록이 없으면 pending */
+/** 공식 랭킹 (월드 종합, 월드 직업, 유니온, 업적, 더 시드. 주간 계정 기록의 마지막 주, 앞 주와 비교). 기록이 없으면 pending.
+ *  missing = 그 주 기록에 필드 자체가 없음 (직업 순위는 8c 나머지부터 받아 옛 기록에는 없음) */
 function officialRanks(weekly: SummaryMember['weekly']) {
   const list = weekly?.list ?? [];
   const cur = list.at(-1);
-  if (!cur) return { pending: true as const, rows: [] as Array<{ key: RankKey; label: string; rank: number | null; delta: number | null; extra: string | null }> };
+  if (!cur) return { pending: true as const, rows: [] as Array<{ key: RankKey; label: string; rank: number | null; missing: boolean; delta: number | null; extra: string | null }> };
   const prev = list.at(-2) ?? null;
   // 월드 리프한 주는 월드 순위 비교 안 함 (ranking.ts weeklyNews 와 같은 규칙)
   const rows = RANKS.map((r) => {
-    const rank = cur[r.key];
+    const rank = cur[r.key] ?? null;
     const before = prev?.[r.key] ?? null;
-    const sameWorld = r.key !== 'worldRank' || !prev || prev.world === cur.world;
-    return { key: r.key, label: r.label, rank, delta: rank != null && before != null && sameWorld ? before - rank : null, extra: r.extra(cur) };
+    // 월드 순위와 직업 순위는 같은 월드 (직업은 같은 직업 값) 일 때만 비교
+    const sameWorld = (r.key !== 'worldRank' && r.key !== 'jobRank') || !prev || prev.world === cur.world;
+    const sameJob = r.key !== 'jobRank' || !prev || prev.jobClass === cur.jobClass;
+    return { key: r.key, label: r.label, rank, missing: cur[r.key] === undefined, delta: rank != null && before != null && sameWorld && sameJob ? before - rank : null, extra: r.extra(cur) };
   });
   return { pending: false as const, week: cur.w, rankDate: cur.rd ?? addDays(cur.d, -1), prevWeek: prev?.w ?? null, rows };
 }

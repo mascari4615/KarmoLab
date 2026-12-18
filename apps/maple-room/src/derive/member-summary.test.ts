@@ -116,9 +116,12 @@ describe('공식 랭킹, 이력, 요일, 레이더', () => {
     assert.equal(memberSummary([member('a', s)], 'a', { seasonStart: S })!.ranks.pending, true);
     const r = memberSummary([member('a', s, { weekly: { list: [wk('2026-11-26', 120), wk('2026-12-03', 100)] } })], 'a', { seasonStart: S })!.ranks;
     assert.equal(r.pending, false);
-    assert.deepEqual(r.rows.map((x) => x.key), ['worldRank', 'unionRank', 'trophyRank', 'seedRank']);
+    assert.deepEqual(r.rows.map((x) => x.key), ['worldRank', 'jobRank', 'unionRank', 'trophyRank', 'seedRank']);
+    // 옛 기록에는 직업 순위 필드가 없음
+    assert.equal(r.rows[1].missing, true);
     assert.equal(r.rows[0].delta, 20);
-    assert.equal(r.rows[2].rank, null);
+    assert.equal(r.rows[3].rank, null);
+    assert.equal(r.rows[3].missing, false);
     const leap = memberSummary([member('a', s, { weekly: { list: [wk('2026-11-26', 120, '루나'), wk('2026-12-03', 100)] } })], 'a', { seasonStart: S })!.ranks;
     assert.equal(leap.rows[0].delta, null);
   });

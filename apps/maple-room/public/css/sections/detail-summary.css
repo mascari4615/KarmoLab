@@ -7,6 +7,7 @@
 .ds-wait b{color:var(--fg-3);font-weight:700}
 .ds-up{color:var(--up)}
 .ds-down{color:var(--down)}
+.ds-ranks{grid-template-columns:repeat(auto-fit,minmax(calc(var(--sp-6) * 4),1fr))}
 .ds-fill{margin:var(--sp-1) 0 0}
 .ds-quota{margin-top:var(--sp-5)}
 .ds-radar{display:block;width:100%;max-width:380px;height:auto;margin:var(--sp-2) auto 0;color:var(--fg-2)}
