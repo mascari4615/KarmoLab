@@ -53,3 +53,22 @@
 .sx-fs-c.fest{background:var(--acc);color:var(--bg);font-weight:800}
 .sx-fs-d{flex:none;width:52px;white-space:nowrap}
 .sx-fs-who{display:flex;flex-wrap:wrap;gap:2px var(--sp-2);min-width:0;font-size:var(--fs-xs)}
+
+/* 완벽한 주 (C17) */
+.sx-pw{container-type:inline-size}
+.sx-pw li{gap:var(--sp-2)}
+.sx-pw .sp-who{flex:0 1 auto;width:72px;font-size:var(--fs-xs)}
+.sx-pw-ws{flex:1;display:flex;gap:5px;justify-content:flex-end;min-width:0;overflow:hidden}
+.sx-pw-w{display:inline-flex;gap:2px;padding:2px;border-radius:5px;box-shadow:inset 0 0 0 1px transparent}
+.sx-pw-w.perfect{box-shadow:inset 0 0 0 1.5px var(--up)}
+.sx-pw-w.alive{box-shadow:inset 0 0 0 1px var(--up);outline:1px dashed var(--up);outline-offset:-1px}
+.sx-pw-w i{width:4px;height:12px;border-radius:2px}
+.sx-pw-up{background:var(--up)}
+.sx-pw-rest{background:var(--fg-3);opacity:.5}
+.sx-pw-gap{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.sx-pw-out{background:transparent}
+.sx-pw-n{flex:none;width:44px;text-align:right;display:flex;flex-direction:column}
+.sx-pw-n small{font-size:var(--fs-2xs);color:var(--fg-3)}
+@container (max-width:640px){.sx-pw-w:nth-last-child(n+7){display:none}}
+@container (max-width:460px){.sx-pw-w:nth-last-child(n+5){display:none}}
+@container (max-width:300px){.sx-pw-w:nth-last-child(n+3){display:none}}
