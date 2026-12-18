@@ -61,12 +61,15 @@
 /* 사건 표식 */
 .in-svg{display:block;width:100%;height:180px;margin-top:var(--sp-3);color:var(--fg-2)}
 .in-mark{cursor:pointer;outline:none}
-.in-mark{--mc:var(--sky)}
+.in-mark{--mc:var(--fg)}
+/* 쌓인 표식의 이음 줄과 선 위 자리 (markers.js) */
+.in-mark .lift{stroke:var(--mc);stroke-width:1;stroke-dasharray:2 2;opacity:.7}
+.in-mark .foot{fill:var(--mc)}
 .in-mark.k-equip{--mc:var(--gold)}
 .in-mark.k-boom{--mc:var(--down)}
 .in-mark .dot{fill:var(--surface);stroke:var(--mc);stroke-width:2}
 .in-mark text{fill:var(--mc);font-weight:900;pointer-events:none}
-.in-icon.k-level{color:var(--sky)}
+.in-icon.k-level{color:var(--fg)}
 .in-icon.k-equip{color:var(--gold)}
 .in-icon.k-boom{color:var(--down)}
 .in-mark.on .dot,.in-mark:focus-visible .dot{stroke:var(--fg);stroke-width:3}

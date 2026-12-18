@@ -26,9 +26,16 @@ function draw(svg, m, color) {
   out += `<polyline fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" points="${pts.map((p) => `${x(p.d).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"/>`;
   const last = pts[pts.length - 1];
   if (m.last) out += `<text x="${x(last.d) + 6}" y="${y(last.v) + 4}" font-size="12" font-weight="700" fill="${color}" class="num">${esc(lv(m.last.lv))}</text>`;
+  // 같은 날이나 가까운 자리 (16px 안) 표식은 위로 쌓고 선 위 점에서 가는 줄로 이음 (개편 5, 전에는 기호 둘이 겹쳤음)
+  const placed = [];
   m.markers.forEach((k, i) => {
-    const cx = x(k.d), cy = y(k.v);
-    out += `<g class="in-mark k-${k.kind}${i === sel ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(md(k.d) + ' ' + KIND[k.kind] + ' ' + k.label)}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="22" fill="transparent"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7" class="dot"/><text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="9">${ICON[k.kind]}</text></g>`;
+    const cx = x(k.d), base = y(k.v);
+    let cy = base;
+    while (placed.some((p) => Math.abs(p.cx - cx) < 16 && Math.abs(p.cy - cy) < 16)) cy -= 18;
+    if (cy < 8) cy = base + 18 * Math.max(1, Math.round((base - cy) / 18));
+    placed.push({ cx, cy });
+    const lift = Math.abs(cy - base) > 1 ? `<line x1="${cx.toFixed(1)}" y1="${base.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" class="lift"/><circle cx="${cx.toFixed(1)}" cy="${base.toFixed(1)}" r="2.5" class="foot"/>` : '';
+    out += `<g class="in-mark k-${k.kind}${i === sel ? ' on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(md(k.d) + ' ' + KIND[k.kind] + ' ' + k.label)}">${lift}<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="22" fill="transparent"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7" class="dot"/><text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="9">${ICON[k.kind]}</text></g>`;
   });
   svg.innerHTML = out;
 }

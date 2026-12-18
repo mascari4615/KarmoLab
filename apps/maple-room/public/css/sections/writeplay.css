@@ -11,7 +11,7 @@
 /* 소식 줄의 댓글 칸 */
 .wp-line{flex-wrap:wrap}
 .wp-cbox{flex-basis:100%;min-width:0;padding-left:calc(8px + var(--sp-2))}
-button.wp-ctog{margin-left:auto;flex:none;align-self:center;min-height:var(--touch);padding:0 var(--sp-2);border:0;background:none;color:var(--fg-3);font-size:var(--fs-xs);font-weight:600}
+button.wp-ctog{margin-left:auto;flex:none;align-self:center;min-height:var(--touch);min-width:var(--touch);padding:0 var(--sp-2);border:0;background:none;color:var(--fg-3);font-size:var(--fs-xs);font-weight:600}
 button.wp-ctog[aria-expanded=true],button.wp-ctog:hover{color:var(--acc)}
 .wp-line>span{flex:1 1 0}
 .wp-cmts{margin-top:var(--sp-1);display:grid;gap:var(--sp-1)}
