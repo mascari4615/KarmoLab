@@ -200,10 +200,10 @@ describe('친구 투표', () => {
 
   it('주가 끝나면 지난 주 판정과 예언자', async () => {
     clock = Date.parse('2026-12-10T12:00:00+09:00');
-    await vote({ name: '민트', pick: 'demo00000003' }, tok(1));
+    await vote({ name: '민트', pick: 'demo00000004' }, tok(1));
     await vote({ name: '슬라임', pick: 'demo00000001' }, tok(2));
     clock = Date.parse('2026-12-16T12:00:00+09:00'); // 아직 그 주
-    assert.equal((await getVotes()).current.text, '지금까지 1등 잠수함 (주가 끝나면 확정)');
+    assert.equal((await getVotes()).current.text, '지금까지 1등 늦깎이 (주가 끝나면 확정)');
     clock = Date.parse('2026-12-17T09:00:00+09:00');
     const v = await getVotes();
     assert.equal(v.results[0].week, '2026-12-10');
@@ -213,7 +213,7 @@ describe('친구 투표', () => {
 
   it('확정: 목요일 2시 전은 대기, 뒤 첫 열람에 저장, 이후 기록이 바뀌어도 그대로', async () => {
     clock = Date.parse('2026-12-10T12:00:00+09:00');
-    await vote({ name: '민트', pick: 'demo00000003' }, tok(1));
+    await vote({ name: '민트', pick: 'demo00000004' }, tok(1));
     await vote({ name: '슬라임', pick: 'demo00000001' }, tok(2));
     // 목요일 1시: 수요일 값이 아직 넥슨 확정 전
     clock = Date.parse('2026-12-17T01:00:00+09:00');
@@ -224,18 +224,18 @@ describe('친구 투표', () => {
     // 2시 뒤 첫 열람에 확정 기록
     clock = Date.parse('2026-12-17T02:30:00+09:00');
     const done = await getVotes();
-    assert.deepEqual([done.results[0].final, done.results[0].mvp.map((m: any) => m.name), done.results[0].prophets], [true, ['잠수함'], ['민트']]);
-    assert.deepEqual(JSON.parse(fs.readFileSync(votesPath, 'utf8')).rooms[CODE].results['2026-12-10'].mvp, [{ memberId: 'demo00000003', name: '잠수함' }]);
+    assert.deepEqual([done.results[0].final, done.results[0].mvp.map((m: any) => m.name), done.results[0].prophets], [true, ['늦깎이'], ['민트']]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(votesPath, 'utf8')).rooms[CODE].results['2026-12-10'].mvp, [{ memberId: 'demo00000004', name: '늦깎이' }]);
     // MVP 를 숨기고 지난 주 기록을 다른 사람이 크게 오른 것으로 바꿔도 확정값 유지
     room = {
       ...room,
       members: room.members.map((m) =>
-        m.id === 'demo00000003' ? { ...m, hidden: true } : m.id === 'demo00000001' ? { ...m, series: m.series.map((p) => (p.d === '2026-12-16' ? { ...p, lv: p.lv + 5 } : p)) } : m,
+        m.id === 'demo00000004' ? { ...m, hidden: true } : m.id === 'demo00000001' ? { ...m, series: m.series.map((p) => (p.d === '2026-12-16' ? { ...p, lv: p.lv + 5 } : p)) } : m,
       ),
     };
     clock = Date.parse('2026-12-24T12:00:00+09:00');
     const later = await getVotes();
-    assert.deepEqual([later.results[0].mvp.map((m: any) => m.name), later.results[0].prophets], [['잠수함'], ['민트']]);
+    assert.deepEqual([later.results[0].mvp.map((m: any) => m.name), later.results[0].prophets], [['늦깎이'], ['민트']]);
     assert.deepEqual(later.prophets, [{ name: '민트', count: 1 }]);
   });
 

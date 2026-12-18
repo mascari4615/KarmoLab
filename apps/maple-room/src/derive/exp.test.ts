@@ -98,7 +98,10 @@ test('모의 방: 총 경험치와 7일 페이스', () => {
   const [rabbit, , sub] = room.tracks;
   assert.equal(rabbit.days.at(-1)!.T, totalExp(260, 7.178));
   assert.equal(sub.days.length, 60);
-  assert.ok(pace(sub, room.today)! > pace(rabbit, room.today)!);
+  // 잠수함은 Lv.266 이라 하루 2~4% 뿐, 몰아치는 늦깎이가 7일 페이스 1등
+  const late = room.tracks.find((x) => x.name === '늦깎이')!;
+  assert.ok(pace(late, room.today)! > pace(rabbit, room.today)!);
+  assert.ok(pace(rabbit, room.today)! > pace(sub, room.today)!);
   const newbie = room.tracks.find((x) => x.name === '뉴비샛별')!;
   assert.ok(newbie.days[0].virtual && newbie.days[0].d === '2026-10-28');
 });
@@ -117,10 +120,13 @@ test('비교 문장: 레벨 n 차이, 총 경험치 x배, 한 레벨 무게 y배
 test('추월까지 n일 (7일 페이스 유지)', () => {
   const room = demoRoom();
   const by = (n: string) => room.tracks.find((x) => x.name === n)!;
-  const late = overtakeDays(by('늦깎이'), by('주말전사'), room.today)!;
+  // 늦깎이는 12/17 주말전사를 넘었고 다음은 꾸준토끼
+  const late = overtakeDays(by('늦깎이'), by('꾸준토끼'), room.today)!;
   assert.equal(late.days, 1);
   assert.equal(late.date, '2026-12-18');
-  const never = overtakeDays(by('주말전사'), by('잠수함'), room.today)!;
+  assert.equal(overtakeDays(by('늦깎이'), by('주말전사'), room.today)!.days, 0);
+  // 쉬는 주말전사는 몰아치는 늦깎이를 못 따라잡음
+  const never = overtakeDays(by('주말전사'), by('늦깎이'), room.today)!;
   assert.equal(never.days, null);
   assert.match(never.text, /못 따라잡음/);
   assert.equal(overtakeDays(by('잠수함'), by('꾸준토끼'), room.today)!.days, 0);
@@ -142,7 +148,9 @@ test('추월까지 n일 (7일 페이스 유지)', () => {
 test('목표 레벨까지 n일, 아득하면 null', () => {
   const room = demoRoom();
   const sub = room.tracks.find((x) => x.name === '잠수함')!;
-  assert.equal(daysToLevel(sub, 270, room.today), 27);
+  // Lv.266 은 하루 2~4% 라 270 이 멀고, 몰아치는 늦깎이가 더 빠름
+  assert.equal(daysToLevel(sub, 270, room.today), 115);
+  assert.equal(daysToLevel(room.tracks.find((x) => x.name === '늦깎이')!, 270, room.today), 66);
   assert.equal(daysToLevel(sub, 250, room.today), 0);
   assert.equal(daysToLevel(room.tracks.find((x) => x.name === '오늘시작')!, 270, room.today), null);
 });

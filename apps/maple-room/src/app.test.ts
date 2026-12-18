@@ -282,8 +282,14 @@ describe('모의 방', () => {
     for (const m of demo.members) {
       const days = m.series.map((p) => p.d);
       assert.deepEqual(days, [...days].sort(), `${m.name} 날짜 정렬`);
-      assert.ok(gains(m).every((g) => g >= -1e-9), `${m.name} 성장은 음수 없음`);
+      // 경험치 감소 (사망 추정) 는 잠수함 10/28 하루뿐
+      const drops = m.series.slice(1).filter((p, i) => prog(p) - prog(m.series[i]) < -1e-9).map((p) => p.d);
+      assert.deepEqual(drops, m.name === '잠수함' ? ['2026-10-28'] : [], `${m.name} 경험치 감소한 날`);
     }
+    // 마지막 두 날 순위 변동 (첫 화면 순위 화살표): 소수 레벨 순서 = 총 경험치 순서
+    const both = demo.members.filter((m) => m.series.length >= 2);
+    const order = (at: number) => [...both].sort((a, b) => prog(b.series.at(at)!) - prog(a.series.at(at)!)).map((m) => m.name);
+    assert.notDeepEqual(order(-1), order(-2), '어제와 오늘 순위가 다름');
     assert.ok(demo.members.some((m) => m.series.length === 1), '기록 하루뿐인 사람');
     assert.ok(demo.members.some((m) => m.series.every((p) => p.union == null)), '유니온 null 인 사람');
     assert.ok(demo.members.some((m) => m.series.some((p) => p.union != null)), '유니온 있는 사람');

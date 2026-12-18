@@ -48,10 +48,12 @@ test('모의 방 핸디캡과 등반', () => {
   const b = handicapBoards(room, SEASON_START);
   assert.equal(b.season.rows.length, 5);
   assert.ok(!b.season.rows.some((r) => r.name === '오늘시작'));
-  // 증가량 1등 (잠수함, 최고 레벨) 이 핸디캡에서는 뒤로
-  const sub = b.season.rows.find((r) => r.name === '잠수함')!;
-  assert.equal(sub.plainRank, 1);
-  assert.ok(sub.rank > 1);
+  // 증가량 1등 (늦깎이, 후반 몰아치기) 이 핸디캡에서는 뒤로, 증가량 꼴찌 뉴비샛별 (낮은 레벨) 이 앞으로
+  const late = b.season.rows.find((r) => r.name === '늦깎이')!;
+  assert.equal(late.plainRank, 1);
+  assert.ok(late.rank > 1);
+  const newbie = b.season.rows.find((r) => r.name === '뉴비샛별')!;
+  assert.deepEqual([newbie.plainRank, newbie.rank], [5, 1]);
   const c = climb(room);
   assert.equal(c.dates.length, 30);
   assert.equal(c.targets[0].lv, 270);

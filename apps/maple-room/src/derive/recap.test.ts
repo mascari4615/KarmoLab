@@ -19,14 +19,15 @@ test('지난 주 결산: 칭호, 메달, 최고의 하루, 보스', () => {
   assert.equal(r.days, 7);
   assert.equal(r.empty, false);
   const top = r.members[0];
-  assert.equal(top.name, '잠수함');
+  // 지난 주 (12/10 ~ 12/16) 는 몰아치는 늦깎이 주간
+  assert.equal(top.name, '늦깎이');
   assert.equal(top.title, 'MVP');
   assert.ok(top.titles.includes('메달 수집가'));
   assert.deepEqual(top.medals, { gold: 7, silver: 0, bronze: 0 });
-  assert.equal(top.best?.text, '12/16 +3,462억');
+  assert.equal(top.best?.text, '12/16 +3,871억');
   // 7일 메달 = 날마다 3개
   assert.equal(r.members.reduce((s, m) => s + m.medals.gold + m.medals.silver + m.medals.bronze, 0), 21);
-  assert.deepEqual(r.room.boss, { name: '핑크빈', defeated: true, lastHit: '잠수함', remainingPct: 0 });
+  assert.deepEqual(r.room.boss, { name: '핑크빈', defeated: true, lastHit: '늦깎이', remainingPct: 0 });
   // 이 주에 없던 캐릭터 (12-17 생성) 는 기록 대기, 등급 없음
   const late = r.members.find((m) => m.name === '오늘시작')!;
   assert.deepEqual([late.title, late.grade, late.lvTo], ['기록 대기', null, null]);

@@ -93,7 +93,7 @@ test('예측: 실제 증가 % 와의 평균 오차가 작은 순, 판정 2개 �
   const room = demoRoom();
   const t = room.tracks.find((x) => x.name === '꾸준토끼')!;
   const actual = actualPercent(t, '2026-12-16')!;
-  assert.ok(actual > 20 && actual < 30);
+  assert.ok(actual > 30 && actual < 40);
   const preds = [
     { day: '2026-12-16', v: 'a', name: '정확', to: t.id, pct: actual },
     { day: '2026-12-15', v: 'a', name: '정확', to: t.id, pct: actualPercent(t, '2026-12-15')! + 1 },

@@ -8,16 +8,16 @@
       { "voter": "demo-v3", "name": "슬라임", "pick": "demo00000002" }
     ],
     "2026-12-03": [
-      { "voter": "demo-v1", "name": "민트", "pick": "demo00000003" },
-      { "voter": "demo-v2", "name": "단풍잎", "pick": "demo00000003" },
-      { "voter": "demo-v3", "name": "슬라임", "pick": "demo00000004" },
+      { "voter": "demo-v1", "name": "민트", "pick": "demo00000004" },
+      { "voter": "demo-v2", "name": "단풍잎", "pick": "demo00000004" },
+      { "voter": "demo-v3", "name": "슬라임", "pick": "demo00000003" },
       { "voter": "demo-v4", "name": "주황버섯", "pick": "demo00000001" }
     ],
     "2026-12-10": [
-      { "voter": "demo-v1", "name": "민트", "pick": "demo00000004" },
-      { "voter": "demo-v2", "name": "단풍잎", "pick": "demo00000003" },
+      { "voter": "demo-v1", "name": "민트", "pick": "demo00000003" },
+      { "voter": "demo-v2", "name": "단풍잎", "pick": "demo00000004" },
       { "voter": "demo-v3", "name": "슬라임", "pick": "demo00000005" },
-      { "voter": "demo-v4", "name": "주황버섯", "pick": "demo00000003" },
+      { "voter": "demo-v4", "name": "주황버섯", "pick": "demo00000004" },
       { "voter": "demo-v5", "name": "리본돼지", "pick": "demo00000002" }
     ],
     "2026-12-17": [

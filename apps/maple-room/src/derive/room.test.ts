@@ -29,14 +29,15 @@ test('주간 보스: 체력 = 지난주 방 합 x 1.1, 목요일 초기화, 막�
   assert.equal(b.weekStart, '2026-12-17');
   assert.equal(b.firstWeek, false);
   assert.equal(b.defeated, false);
-  assert.ok(b.remainingRatio > 0.8 && b.remainingRatio < 0.9);
+  assert.ok(b.remainingRatio > 0.85 && b.remainingRatio < 0.9);
   assert.equal(b.dealt, room.tracks.reduce((s, t) => s + (t.byDate.get('2026-12-17')?.gain ?? 0n), 0n));
-  assert.match(b.text, /^이번 주 보스 .+ 체력 84% 남음/);
+  assert.match(b.text, /^이번 주 보스 .+ 체력 88% 남음/);
   const last = weeklyBoss(room, '2026-12-16');
   assert.equal(last.weekStart, '2026-12-10');
-  assert.deepEqual(last.lastHit, { memberId: 'demo00000003', name: '잠수함', d: '2026-12-16' });
-  assert.match(last.text, /격파! 막타 잠수함 \(12\/16\)$/);
-  assert.equal(last.contributions[0].name, '잠수함');
+  // 지난 주는 몰아치는 늦깎이가 기여 1등이고 막타
+  assert.deepEqual(last.lastHit, { memberId: 'demo00000004', name: '늦깎이', d: '2026-12-15' });
+  assert.match(last.text, /격파! 막타 늦깎이 \(12\/15\)$/);
+  assert.equal(last.contributions[0].name, '늦깎이');
   // 지난주 기록이 없으면 첫 주 규칙 (멤버마다 필요 경험치 x 2)
   const fresh = buildRoom({ members: [mk('a', [['2026-12-17', 200, 1], ['2026-12-18', 200, 30]])] });
   const fb = weeklyBoss(fresh);
@@ -53,20 +54,22 @@ test('공동 목표 게이지: 이번 주 레벨업 합 (가상 출발점은 빼
   assert.equal(p.text, '이번 주 방 레벨업 3/12레벨');
   const exp = goalProgress(room, { kind: 'exp', target: 1, from: '2026-12-17', label: '오늘 1조' });
   assert.equal(exp.done, false);
-  assert.match(exp.text, /^오늘 1조 0\.8\/1조$/);
+  assert.match(exp.text, /^오늘 1조 0\.6\/1조$/);
 });
 
 test('오늘의 한 줄: 우선순위 (첫날 > 추월 > 고지 > 1등 > 아무도)', () => {
   const room = demoRoom();
-  assert.deepEqual(todayLine(room), { kind: 'milestone', text: '꾸준토끼 260 도착 (방 2착)' });
-  assert.deepEqual(todayLine(room, '2026-12-14'), { kind: 'mvp', text: '오늘 1등 잠수함 +9.8% (약 2,325억)' });
-  assert.equal(todayLine(room, '2026-11-12').text, '오늘 1등 꾸준토끼 +32.3% (약 488억)');
+  // 마지막 날은 추월 (늦깎이가 쉬는 주말전사를 넘음) 이 고지 (꾸준토끼 260) 보다 앞
+  assert.deepEqual(todayLine(room), { kind: 'overtake', text: '늦깎이가 주말전사를 추월' });
+  assert.deepEqual(todayLine(room, '2026-12-13'), { kind: 'overtake', text: '주말전사가 꾸준토끼를 추월' });
+  assert.deepEqual(todayLine(room, '2026-12-14'), { kind: 'mvp', text: '오늘 1등 늦깎이 +176.9% (약 3,742억, Lv.253 -> 255)' });
+  assert.equal(todayLine(room, '2026-11-12').text, '오늘 1등 꾸준토끼 +31.3% (약 473억)');
   const first = buildRoom({ members: [mk('농끈배메', [['2026-12-17', 266, 3]]), mk('티메토', [['2026-12-17', 260, 50]])] });
   assert.deepEqual(todayLine(first), { kind: 'first_day', text: '기록 첫날이에요. 내일부터 누가 얼마나 올랐는지 보여요. 지금 가장 높은 레벨 농끈배메 Lv.266' });
   const input = demoInput();
-  member(input, '늦깎이').series.push({ d: '2026-12-18', lv: 252, rate: 60, power: 46000000, union: 5310 });
-  member(input, '주말전사').series.push({ d: '2026-12-18', lv: 252, rate: 53.9, power: 48560000, union: 6550 });
-  assert.deepEqual(todayLine(buildRoom(input, seasonOpts)), { kind: 'overtake', text: '늦깎이가 주말전사를 추월' });
+  member(input, '늦깎이').series.push({ d: '2026-12-18', lv: 259, rate: 70, power: 46000000, union: 5310 });
+  member(input, '주말전사').series.push({ d: '2026-12-18', lv: 259, rate: 80, power: 48560000, union: 6550 });
+  assert.deepEqual(todayLine(buildRoom(input, seasonOpts)), { kind: 'overtake', text: '주말전사가 늦깎이를 추월' });
   const still = buildRoom({ members: [mk('a', [['2026-12-16', 200, 1], ['2026-12-17', 200, 1]])] });
   assert.deepEqual(todayLine(still), { kind: 'nobody', text: '오늘은 아직 아무도 안 뛰었어요' });
   const lvUp = buildRoom({ members: [mk('a', [['2026-12-16', 201, 90], ['2026-12-17', 202, 10]])] });
@@ -76,8 +79,9 @@ test('오늘의 한 줄: 우선순위 (첫날 > 추월 > 고지 > 1등 > 아무�
 
 test('도달 예상: 이 속도면 270 까지 n일, 누가 먼저', () => {
   const f = reachForecast(demoRoom(), 270);
-  assert.deepEqual(f.first, { memberId: 'demo00000003', name: '잠수함', days: 27, date: '2027-01-13' });
-  assert.equal(f.text, '이 속도면 잠수함이 270에 가장 먼저 (27일 뒤, 27.01.13)');
+  // 잠수함 (Lv.266, 하루 2~4%) 보다 몰아치는 늦깎이 (Lv.259) 가 먼저
+  assert.deepEqual(f.first, { memberId: 'demo00000004', name: '늦깎이', days: 66, date: '2027-02-21' });
+  assert.equal(f.text, '이 속도면 늦깎이가 270에 가장 먼저 (66일 뒤, 27.02.21)');
   assert.equal(f.rows.find((r) => r.name === '오늘시작')!.days, null);
   const done = reachForecast(demoRoom(), 250);
   assert.equal(done.rows.find((r) => r.name === '잠수함')!.reached, true);

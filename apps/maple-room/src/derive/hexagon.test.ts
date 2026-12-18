@@ -9,7 +9,10 @@ test('6축: 방 1등이 100, 심볼과 헥사 기록이 없으면 null', () => {
   assert.equal(h.hidden, false);
   assert.deepEqual(AXES.map((a) => a.key), ['exp', 'pace', 'steady', 'power', 'symbol', 'hexa']);
   const sub = h.members.find((m) => m.name === '잠수함')!;
-  assert.deepEqual([sub.today.exp, sub.today.pace, sub.today.power], [100, 100, 100]);
+  // 잠수함은 총 경험치와 전투력 1등, 7일 페이스 1등은 몰아치는 늦깎이
+  assert.deepEqual([sub.today.exp, sub.today.power], [100, 100]);
+  assert.ok(sub.today.pace! < 100);
+  assert.equal(h.members.find((m) => m.name === '늦깎이')!.today.pace, 100);
   assert.equal(sub.today.symbol, null);
   assert.equal(sub.today.hexa, null);
   for (const m of h.members) for (const a of AXES) {

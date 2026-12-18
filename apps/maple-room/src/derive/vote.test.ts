@@ -15,7 +15,9 @@ test('투표 창: 목요일에 열리고 금요일까지, 토요일부터 닫힘
 
 test('주간 MVP: 그 주 증가 합 1등, 동점 모두, 아무도 안 오르면 없음', () => {
   const room = demoRoom();
-  assert.deepEqual(weekMvp(room, '2026-12-10')?.members.map((m) => m.name), ['잠수함']);
+  // 12/10 주는 몰아치는 늦깎이, 11/26 주는 3주 잠수 뒤 돌아온 잠수함
+  assert.deepEqual(weekMvp(room, '2026-12-10')?.members.map((m) => m.name), ['늦깎이']);
+  assert.deepEqual(weekMvp(room, '2026-11-26')?.members.map((m) => m.name), ['잠수함']);
   const tie = buildRoom({ members: [mk('a', [['2026-12-16', 200, 10], ['2026-12-17', 200, 20]]), mk('b', [['2026-12-16', 200, 30], ['2026-12-17', 200, 40]])] });
   assert.deepEqual(weekMvp(tie, '2026-12-17')?.members.map((m) => m.name), ['a', 'b']);
   const idle = buildRoom({ members: [mk('a', [['2026-12-16', 200, 10], ['2026-12-17', 200, 10]])] });
@@ -27,18 +29,18 @@ test('주간 MVP: 그 주 증가 합 1등, 동점 모두, 아무도 안 오르�
 test('판정: 주가 끝나야 확정, 맞힌 사람이 예언자', () => {
   const room = demoRoom();
   const ballots = [
-    { voter: 'v1', name: '민트', pick: 'demo00000003' },
+    { voter: 'v1', name: '민트', pick: 'demo00000004' },
     { voter: 'v2', name: '슬라임', pick: 'demo00000001' },
   ];
   const mid = judgeWeek(room, '2026-12-10', ballots, '2026-12-16');
   assert.deepEqual([mid.final, mid.prophets], [false, []]);
   assert.match(mid.text, /주가 끝나면 확정/);
   const done = judgeWeek(room, '2026-12-10', ballots, '2026-12-17');
-  assert.deepEqual([done.final, done.prophets, done.tally], [true, ['민트'], { demo00000003: 1, demo00000001: 1 }]);
-  assert.equal(done.text, '12/10 ~ 12/16 MVP 잠수함, 예언자 민트');
+  assert.deepEqual([done.final, done.prophets, done.tally], [true, ['민트'], { demo00000004: 1, demo00000001: 1 }]);
+  assert.equal(done.text, '12/10 ~ 12/16 MVP 늦깎이, 예언자 민트');
   const board = prophetBoard([
     { result: done, ballots },
-    { result: judgeWeek(room, '2026-12-03', [{ voter: 'v1', name: '민트2', pick: 'demo00000003' }], '2026-12-17'), ballots: [{ voter: 'v1', name: '민트2', pick: 'demo00000003' }] },
+    { result: judgeWeek(room, '2026-12-03', [{ voter: 'v1', name: '민트2', pick: 'demo00000004' }], '2026-12-17'), ballots: [{ voter: 'v1', name: '민트2', pick: 'demo00000004' }] },
     { result: mid, ballots },
   ]);
   // 같은 토큰은 마지막 이름, 확정 안 된 주는 안 셈
