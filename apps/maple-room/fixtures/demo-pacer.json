@@ -1,0 +1,428 @@
+{
+ "id": "pacer",
+ "name": "기준캐릭터",
+ "cls": "아크메이지(불,독)",
+ "created": "2022-05-01",
+ "series": [
+  {
+   "d": "2026-10-19",
+   "lv": 257,
+   "rate": 39.999,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-20",
+   "lv": 257,
+   "rate": 51.999,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-21",
+   "lv": 257,
+   "rate": 63.999,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-22",
+   "lv": 257,
+   "rate": 75.999,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-23",
+   "lv": 257,
+   "rate": 87.999,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-24",
+   "lv": 257,
+   "rate": 99.999,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-25",
+   "lv": 258,
+   "rate": 19.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-26",
+   "lv": 258,
+   "rate": 31.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-27",
+   "lv": 258,
+   "rate": 43.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-28",
+   "lv": 258,
+   "rate": 55.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-29",
+   "lv": 258,
+   "rate": 67.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-30",
+   "lv": 258,
+   "rate": 79.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-10-31",
+   "lv": 258,
+   "rate": 91.417,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-01",
+   "lv": 259,
+   "rate": 11.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-02",
+   "lv": 259,
+   "rate": 23.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-03",
+   "lv": 259,
+   "rate": 35.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-04",
+   "lv": 259,
+   "rate": 47.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-05",
+   "lv": 259,
+   "rate": 59.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-06",
+   "lv": 259,
+   "rate": 71.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-07",
+   "lv": 259,
+   "rate": 83.084,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-08",
+   "lv": 260,
+   "rate": 0.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-09",
+   "lv": 260,
+   "rate": 12.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-10",
+   "lv": 260,
+   "rate": 24.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-11",
+   "lv": 260,
+   "rate": 36.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-12",
+   "lv": 260,
+   "rate": 48.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-13",
+   "lv": 260,
+   "rate": 60.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-14",
+   "lv": 260,
+   "rate": 72.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-15",
+   "lv": 260,
+   "rate": 92.433,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-16",
+   "lv": 261,
+   "rate": 4.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-17",
+   "lv": 261,
+   "rate": 16.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-18",
+   "lv": 261,
+   "rate": 28.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-19",
+   "lv": 261,
+   "rate": 40.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-20",
+   "lv": 261,
+   "rate": 52.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-21",
+   "lv": 261,
+   "rate": 64.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-22",
+   "lv": 261,
+   "rate": 84.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-23",
+   "lv": 261,
+   "rate": 96.389,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-24",
+   "lv": 262,
+   "rate": 8.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-25",
+   "lv": 262,
+   "rate": 20.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-26",
+   "lv": 262,
+   "rate": 32.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-27",
+   "lv": 262,
+   "rate": 44.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-28",
+   "lv": 262,
+   "rate": 56.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-29",
+   "lv": 262,
+   "rate": 76.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-11-30",
+   "lv": 262,
+   "rate": 88.306,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-01",
+   "lv": 263,
+   "rate": 0.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-02",
+   "lv": 263,
+   "rate": 12.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-03",
+   "lv": 263,
+   "rate": 24.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-04",
+   "lv": 263,
+   "rate": 36.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-05",
+   "lv": 263,
+   "rate": 48.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-06",
+   "lv": 263,
+   "rate": 68.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-07",
+   "lv": 263,
+   "rate": 80.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-08",
+   "lv": 263,
+   "rate": 92.303,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-09",
+   "lv": 264,
+   "rate": 4.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-10",
+   "lv": 264,
+   "rate": 16.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-11",
+   "lv": 264,
+   "rate": 28.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-12",
+   "lv": 264,
+   "rate": 40.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-13",
+   "lv": 264,
+   "rate": 60.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-14",
+   "lv": 264,
+   "rate": 72.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-15",
+   "lv": 264,
+   "rate": 84.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-16",
+   "lv": 264,
+   "rate": 96.261,
+   "power": null,
+   "union": null
+  },
+  {
+   "d": "2026-12-17",
+   "lv": 265,
+   "rate": 6.354,
+   "power": null,
+   "union": null
+  }
+ ]
+}
