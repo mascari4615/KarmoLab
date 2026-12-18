@@ -42,7 +42,7 @@ export default {
     for (const id of ids) {
       const c = colorById(id);
       const seg = pts.map((p, i) => (p.ranks[id] == null ? null : `${x(i).toFixed(1)},${y(p.ranks[id])}`)).filter(Boolean);
-      out += `<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${seg.join(' ')}"/>`;
+      out += `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${seg.join(' ')}"/>`;
       const last = pts[pts.length - 1].ranks[id];
       if (last == null) continue;
       const nm = names.get(id) || '';

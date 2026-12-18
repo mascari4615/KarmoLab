@@ -4,11 +4,11 @@
 // 레벨 줄의 「승급」, 「강등」 표지 = 이번 주 2부 리그 승급권, 강등권. 리그가 없으면 (6명 미만) 없음
 // 누적 아래에 「오늘 N등」 (오늘 오른 양 등수). 순서는 누적이라 굵은 수가 위아래로 안 줄 서서
 // 목록 아래 「오늘 일어난 일」 셋 (서버 소식의 오늘 묶음, 중요도 순). 넓은 화면 왼쪽 기둥 아래 빈 자리를 채움
-// 움직임: 오늘 숫자가 0 에서 올라가고, 순위가 바뀐 줄은 어제 자리에서 미끄러져 옴. prefers-reduced-motion 이면 없음
+// 움직임: 오늘 숫자가 0 에서 올라가고, 순위가 바뀐 줄은 어제 자리에서 미끄러져 오며 ▲▼ 가 튀어나옴. 같은 날 다시 받은 기록에서 오른 줄은 수가 한 번 빛남 (개편 8). prefers-reduced-motion 이면 없음
 // 폰에서 경쟁 > 오늘 말고 다른 곳이면 순위는 멤버 칸 띠 (.rank-strip) 로 접힘 (모양은 app.css, 고르는 것은 shell.js #room[data-view])
 // 줄이나 띠를 누르면 캐릭터 상세 (#<방>/m/<멤버id>). 묶음이 오기 전에는 레벨+% 순서로 임시 표시
 // 방 머리의 오늘 1등 카드 (#headline) 도 기본 문장으로 채움. headline 구역이 맡으면 (data-owner) 손대지 않음
-import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN, isStale, demoRoomId, code } from '../core.js';
+import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN, isStale, demoRoomId, code, dataAt } from '../core.js';
 import { derived } from '../derived.js';
 import { faceAvatar, roomFaces, ghostHero } from '../face.js';
 import { lv, tidy, ago, expUnit, inUnit } from '../format.js';
@@ -20,6 +20,16 @@ const lastGain = (m) => (m.series.length > 1 ? prog(m.series[m.series.length - 1
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 움직임은 묶음 하나에 한 번 (같은 값으로 다시 그릴 때는 안 움직임)
 let played = '';
+// 갱신 알림 (개편 8): 같은 날 다시 받은 기록에서 오늘 값이 오른 줄과 기준 시각을 한 번 빛냄. 처음 그릴 때는 없음
+let lastGains = null;
+let lastAt = 0;
+function flash(el, cls) {
+  if (!el || still()) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+}
 
 // 묶음 전 기본 카드: 최고 레벨 한 사람과 한 줄 (headline.js 와 같은 모양, 1등 판정은 하지 않음)
 function headline(rows) {
@@ -199,7 +209,25 @@ export default {
     const sig = ok ? (isDemo() ? demoRoomId() : code()) + '|' + d.today + '|' + rows.length : '';
     if (sig && sig !== played && list.offsetParent) {
       played = sig;
-      if (!still()) { countUp(list, units.gain); slide(list); }
+      if (!still()) {
+        countUp(list, units.gain); slide(list);
+        list.classList.add('play');
+        setTimeout(() => list.classList.remove('play'), 1600);
+      }
+    } else if (sig && sig === played && lastGains) {
+      for (const li of list.querySelectorAll('.rk')) {
+        const i = Number(li.dataset.at);
+        if (views[i] && views[i].today > (lastGains.get(li.dataset.id) ?? 0)) flash(li, 'bump');
+      }
+    }
+    lastGains = sig ? new Map(rows.map((m, i) => [m.id, views[i].today])) : null;
+    // 방 머리 기준 시각: 받는 중이면 숨 쉬는 점, 새 기록이 오면 한 번 깜빡임
+    const age = $('dataAge');
+    if (age) {
+      age.classList.toggle('busy', Boolean(state.room.busy));
+      const at = dataAt();
+      if (lastAt && at && at !== lastAt) flash(age, 'fresh');
+      lastAt = at;
     }
   },
 };

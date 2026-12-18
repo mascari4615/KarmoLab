@@ -1,8 +1,10 @@
 /* 개인 기록 구역 (climb, grass, ghost, then-now). 값은 tokens.css 변수만, 사람은 .chip.static, 빈 상태는 .empty (app.css) */
 .rc-seg{margin-bottom:var(--sp-3)}
 .rc-svg{height:260px}
-.rc-chips{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}
-.rc-chips .chip{max-width:100%}
+/* 멤버 고르기 한 줄 (개편 8 리뷰: 폰에서 세 줄로 접혀 170px). 넘치면 옆으로 밀고 오른쪽 끝을 흐림 */
+.rc-chips{display:flex;flex-wrap:nowrap;gap:var(--sp-2);margin-top:var(--sp-2);overflow-x:auto;scrollbar-width:none;padding-right:24px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.rc-chips::-webkit-scrollbar{display:none}
+.rc-chips .chip{flex:none;max-width:100%}
 .rc-sub{font-size:var(--fs-md);font-weight:800;margin:var(--sp-5) 0 var(--sp-2);display:flex;align-items:baseline;gap:var(--sp-2)}
 .rc-sub small{font-size:var(--fs-xs);font-weight:600;color:var(--fg-3)}
 .rc-list{list-style:none;margin:0;padding:0}
@@ -21,7 +23,7 @@
 .rc-up{color:var(--up)}.rc-down{color:var(--down)}
 
 /* 잔디: 첫 열 요일 글자, 나머지 주 열. 칸은 폭을 나눠 가짐 (375 폭에서 10주 + 요일 열) */
-.rc-grass{position:relative;display:grid;grid-template-columns:20px repeat(var(--weeks),minmax(0,1fr));grid-template-rows:repeat(7,auto);gap:4px;max-width:520px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.rc-grass{position:relative;display:grid;grid-template-columns:20px repeat(var(--weeks),minmax(0,1fr));grid-template-rows:repeat(7,auto);gap:4px;max-width:calc(20px + var(--weeks) * 60px);touch-action:pan-y;user-select:none;-webkit-user-select:none}
 /* 그날 말풍선 (grass.js showPop). 고른 칸 위, 꼬리는 --ax */
 .rc-pop{position:absolute;z-index:5;max-width:min(300px,100%);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm);background:var(--fg);color:var(--bg);font-size:var(--fs-sm);font-weight:700;line-height:1.35;box-shadow:var(--shadow);pointer-events:none;white-space:normal}
 .rc-pop::after{content:"";position:absolute;left:var(--ax,50%);bottom:-5px;width:10px;height:10px;margin-left:-5px;background:var(--fg);transform:rotate(45deg)}
@@ -45,3 +47,8 @@
 .rc-kv b small.rc-up{color:var(--up)}
 .rc-none{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--fg-3)}
 #grassDay:empty{display:none}
+/* 잔디 카드 둘로 (개편 8): 넓으면 왼쪽 격자 (주 수만큼, 칸 최대 56px) 와 단짝, 오른쪽 터줏대감. 폰은 위아래 그대로 */
+@media (min-width:760px){
+  .rc-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,1fr);gap:var(--sp-6);align-items:start}
+  .rc-split-side > .rc-sub:first-child{margin-top:var(--sp-3)}
+}

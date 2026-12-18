@@ -38,7 +38,7 @@ function draw(svg, d, goal) {
     const pts = l.f.map((v, i) => (v == null ? null : [x(i), y(v)]));
     const runs = [[]];
     pts.forEach((p) => { if (p) runs[runs.length - 1].push(p); else if (runs[runs.length - 1].length) runs.push([]); });
-    for (const r of runs) if (r.length > 1) out += `<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${r.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>`;
+    for (const r of runs) if (r.length > 1) out += `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${r.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>`;
     const last = [...pts].reverse().find(Boolean);
     if (last) ends.push({ x: last[0], y: last[1], c, id: l.memberId });
   }

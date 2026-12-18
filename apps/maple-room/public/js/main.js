@@ -4,6 +4,7 @@ import { SECTIONS } from './sections/index.js';
 
 const loaded = await Promise.all(SECTIONS.map((name) => import(`./sections/${name}.js`)));
 mountSections(loaded.map((m) => m.default));
+await import('./notes.js');
 
 const viewLink = () => location.href.split('#')[0] + '#' + code();
 const editLink = () => viewLink() + '/' + editKey();

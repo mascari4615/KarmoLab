@@ -287,6 +287,14 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 /* 그래프 */
 svg{width:100%;height:300px;display:block;color:var(--fg-2);overflow:visible}
 .chart-wrap{margin:0 calc(var(--sp-2) * -1)}
+/* 그래프 한 말씨 (개편 8, js/chart.js): 이름표를 탭하면 모든 그래프에서 그 사람. 값이 바뀐 그리기만 선이 왼쪽에서 그려지고 끝 점과 이름표가 뒤따름 */
+.ch-end{cursor:pointer}
+@media (prefers-reduced-motion:no-preference){
+  svg.ch-anim .ch-line{stroke-dasharray:1;stroke-dashoffset:1;animation:ch-draw .9s cubic-bezier(.3,.7,.2,1) forwards}
+  svg.ch-anim :is(.ch-ref,.ch-dot,.ch-end){animation:ch-fade .35s .55s ease-out backwards}
+}
+@keyframes ch-draw{to{stroke-dashoffset:0}}
+@keyframes ch-fade{from{opacity:0}}
 /* 성장 그래프 (개편 6): 화면 폭 가득, 더 높게. 조작은 그래프 위 한 줄 (.gbar), 넘치면 옆으로 밂 */
 #chart{height:clamp(320px,52vh,440px)}
 .gbar{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-3);overflow-x:auto;scrollbar-width:none;
@@ -518,3 +526,34 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 /* 보조 구역 머리 (개편 7): 제목 앞 짧은 세로 막대로 구역 사이 읽는 자리를 잡음 (주인공 카드는 큰 제목이라 없음) */
 .room-main > section:not(.ctl):not(.lead) > .sec-head h2,.room-main > section:not(.ctl):not(.lead) > h2{display:flex;align-items:center;gap:var(--sp-2)}
 .room-main > section:not(.ctl):not(.lead) > .sec-head h2::before,.room-main > section:not(.ctl):not(.lead) > h2::before{content:"";flex:none;width:3px;height:14px;border-radius:2px;background:var(--line-strong)}
+
+/* 개편 8 (주인공과 받침, 움직임과 알림).
+   보조 구역: 풀이 글은 접고 머리 끝 (i) 단추로 펼침 (js/notes.js), 기간 같은 덧붙임 배지는 바탕 없는 작은 글자로. 주인공과 곁 기둥은 그대로 */
+button.note-btn{display:none}
+.room-main > section.has-notes:not(.lead) > .sec-head .note-btn{display:inline-grid;width:var(--touch);height:var(--touch);margin:calc((var(--touch) - 24px) / -2) calc(var(--sp-2) * -1) calc((var(--touch) - 24px) / -2) 0;background:transparent;border:0;color:var(--fg-3)}
+.room-main > section.has-notes:not(.lead) > .sec-head .note-btn svg{width:18px;height:18px}
+.room-main > section.has-notes.notes-open:not(.lead) > .sec-head .note-btn{color:var(--sky)}
+.room-main > section.has-notes:not(.lead):not(.notes-open) .sec-note{display:none}
+.room-main > section:not(.lead):not(.ctl) > .sec-head .badge:not(.acc):not(.warn){background:transparent;padding:0;height:auto;color:var(--fg-3);font-weight:600}
+/* 넓은 2열: 나란한 보조 카드 둘은 같은 높이 (위로 붙여 아래 끝이 들쭉날쭉하던 것) */
+@media (min-width:1240px){
+  .room-main{align-items:stretch}
+  .room-main > :is(nav,section.ctl){align-self:start}
+}
+/* 칩을 바꾸면 새 구역이 살짝 떠오름. 순위 줄의 ▲▼ 는 처음 한 번 튀어나오고, 갱신으로 오늘 값이 오른 줄은 수가 한 번 빛남.
+   방 머리 기준 시각은 새 기록이 오면 한 번 깜빡이고, 받는 중에는 앞에 점이 숨 쉼. 움직임 줄이기 설정이면 모두 없음 */
+@media (prefers-reduced-motion:no-preference){
+  .room-main > section:not(.ctl){animation:sec-in .32s cubic-bezier(.2,.8,.2,1) backwards}
+  .room-main > section:not(.ctl):not(.lead){animation-delay:.06s}
+  .rank.play .mv{animation:mv-pop .5s .9s cubic-bezier(.3,1.6,.5,1) backwards}
+  .rk.bump .today{animation:today-bump 1.4s ease-out}
+  #dataAge.fresh{animation:age-fresh 1.6s ease-out}
+  #dataAge.busy::before{animation:age-busy 1.2s ease-in-out infinite}
+}
+#dataAge.busy::before{content:"";display:inline-block;width:6px;height:6px;margin-right:var(--sp-1);border-radius:50%;background:var(--sky);vertical-align:middle}
+@keyframes sec-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-pop{from{opacity:0;transform:scale(.4)}}
+@keyframes today-bump{0%{text-shadow:0 0 0 transparent;transform:none}20%{text-shadow:0 0 18px var(--up);transform:scale(1.08)}100%{text-shadow:0 0 0 transparent;transform:none}}
+@keyframes age-fresh{0%,30%{color:var(--sky)}}
+@keyframes age-busy{50%{opacity:.25}}
+.rk .today{display:inline-block;transform-origin:right center}

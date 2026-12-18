@@ -1,5 +1,6 @@
 // 잔디 달력 (25), 휴식권 연속 (42), 터줏대감 (9), 단짝 연속 (N4). 탭은 "기록" (climb) 에 묶임
 // 잔디 = 목요일 시작 주 x 요일, 칸 진하기는 본인 최대 증가 대비 4단계
+// 넓은 카드 (760 이상) 는 둘로 나눔: 왼쪽 연속, 격자, 단짝, 오른쪽 터줏대감 (개편 8, 격자가 카드 반만 쓰고 목록이 아래로 길던 것)
 // 칸이 작아 (폰 약 25px) 손가락으로 칸 하나를 맞히기 어려움: 격자 위를 누르거나 끌면 가장 가까운 칸이 골라지고
 // 그 칸 위에 그날 말풍선 (.rc-pop) 이 뜸. 끌기는 다시 그리지 않고 고른 칸과 말풍선만 바꿈
 import { $, esc } from '../core.js';
@@ -82,7 +83,7 @@ function streakLine(s) {
 }
 
 export default {
-  html: '<section id="grassBox" data-group="기록" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권은 주 (목요일 시작) 마다 한 장, 그 주 첫 쉬는 날에 자동으로 써서 연속이 안 끊겨요</p></div></section>',
+  html: '<section id="grassBox" data-group="기록" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><div class="rc-split"><div class="rc-split-main"><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div></div><div class="rc-split-side"><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div></div></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권은 주 (목요일 시작) 마다 한 장, 그 주 첫 쉬는 날에 자동으로 써서 연속이 안 끊겨요</p></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);
