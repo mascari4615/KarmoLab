@@ -12,6 +12,10 @@
   --surface-3: #263149;
   /* 주인공 구역 카드 (본 기둥 칩마다 하나, 개편 5). 보조 구역은 카드 없이 바탕 위 */
   --surface-lead: #1a2236;
+  /* 보조 구역 납작한 카드 (넓은 화면, 개편 7). 바탕보다 한 단계 위, 주인공보다 아래 */
+  --surface-flat: #121a2b;
+  /* 리그 판 머리띠 (개편 7): 주인공 카드 위 끝의 옅은 빛. 강조 주황이 아니라 하늘색 (주황은 탭 막대 하나) */
+  --lead-sheen: rgba(92, 184, 255, .07);
   --line: #2a3550;
   --line-strong: #3a4766;
   /* 글자 3단 */
@@ -61,6 +65,9 @@
   --fs-lg: 18px;
   --fs-xl: 24px;
   --fs-2xl: 30px;
+  /* 카드 하나의 주인공 수 (개편 7): 머리 카드의 오늘 증가, 넓은 리그 판의 오늘 오른 양 */
+  --fs-hero: 34px;
+  --fs-hero-row: 24px;
 
   /* 간격 4 단위 */
   --sp-1: 4px;
@@ -69,6 +76,10 @@
   --sp-4: 16px;
   --sp-5: 20px;
   --sp-6: 28px;
+  /* 카드 리듬 (개편 7): 카드 사이, 카드 안 여백, 카드 안 칸 사이를 이 셋으로만 */
+  --card-gap: var(--sp-4);
+  --card-pad: var(--sp-4);
+  --tile-gap: var(--sp-2);
 
   --radius-sm: 8px;
   --radius: 14px;
@@ -90,6 +101,8 @@
   --surface-2: #f2f4f9;
   --surface-3: #e6eaf3;
   --surface-lead: #ffffff;
+  --surface-flat: #fbfcfe;
+  --lead-sheen: rgba(31, 127, 214, .05);
   --line: #e1e5ee;
   --line-strong: #cbd2e0;
   --fg: #141a2a;

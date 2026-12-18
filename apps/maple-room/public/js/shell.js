@@ -69,6 +69,9 @@ const LEAD = {
   '성장/그래프': 'chartBox', '성장/능력': '육각형', '소식/소식': '소식', '소식/놀이': 'shareBox',
   '장비/변화': 'equipBox', '장비/전당': 'hallBox',
 };
+// 넓은 화면에서 곁 기둥으로 보내는 받침 구역 (칩마다 하나까지). 리그 판이 가운데로 가는 경쟁 > 오늘은 칭호 카드가 곁으로
+const ASIDE = { '경쟁/오늘': '칭호' };
+const wide = matchMedia('(min-width:1080px)');
 const isKey = (s, k) => Boolean(k) && (s.id === k || s.dataset.tab === k);
 // 옛 묶음 이름 (다른 작업이 아직 쓰는 이름) -> 지금 탭. 「분석」 은 「성장」 에 합침 (2026-12-18 개편 3)
 const ALIAS = { '분석': '성장' };
@@ -98,10 +101,13 @@ const subBar = document.createElement('nav');
 subBar.id = 'subtabs';
 subBar.className = 'subtabs';
 subBar.setAttribute('aria-label', '탭 안 칩');
-room.querySelector('.room-head').after(side, main);
+// 넓은 화면 (1080 이상) 의 곁 기둥 (개편 7): 오늘 1등 머리 카드와 받쳐 주는 카드. 리그 판은 경쟁 > 오늘에서 본 기둥 가운데 주인공
+const aside = document.createElement('div');
+aside.className = 'room-aside';
+room.querySelector('.room-head').after(side, main, aside);
 side.appendChild(hero);
 main.append(bar, subBar);
-const sections = () => [...side.children, ...main.children].filter((n) => n.tagName === 'SECTION');
+const sections = () => [...side.children, ...main.children, ...aside.children].filter((n) => n.tagName === 'SECTION');
 const shown = (s) => !s.classList.contains('hide');
 
 function tabButton(label, on, onClick, role) {
@@ -120,7 +126,10 @@ function save() { sessionStorage.setItem(KEY, JSON.stringify({ tab: current, sub
 
 function build() {
   // 새로 붙은 구역을 기둥으로 (등록 순서 유지)
-  for (const s of room.querySelectorAll(':scope > section')) (groupOf(s) === 'home' ? side : main).appendChild(s);
+  for (const s of room.querySelectorAll(':scope > section')) {
+    s.mrSeq = seq++;
+    (groupOf(s) === 'home' ? side : main).appendChild(s);
+  }
   const live = sections().filter((s) => shown(s) && groupOf(s) !== 'home');
   const groups = new Set(live.map(groupOf));
   const list = [...ORDER.filter((g) => groups.has(g)), ...[...groups].filter((g) => !ORDER.includes(g))];
@@ -133,7 +142,7 @@ function build() {
   if (sub) subOf[current] = sub;
   // 멤버가 하나도 없으면 묶음 기둥째 숨김 (빈 칭호, 빈 그래프 대신 순위 칸의 안내 하나). 뺀 멤버를 되돌릴 관리 칸이 보이면 둠
   const manage = sections().find((s) => groupOf(s) === '관리' && !s.classList.contains('hide'));
-  const none = !side.querySelector('.rk') && !manage;
+  const none = !room.querySelector('.rk') && !manage;
   // 순위를 크게 보이는 자리 = 경쟁 > 오늘. 빈 방도 순위 칸 (안내) 을 크게
   const view = none ? '경쟁/오늘' : current + '/' + sub;
   if (room.dataset.tab !== current) room.dataset.tab = current;
@@ -161,10 +170,63 @@ function build() {
     if (s.classList.contains('g-off') !== off) s.classList.toggle('g-off', off);
     if (!off && g !== 'home' && shown(s) && !s.classList.contains('ctl') && !s.dataset.fold) here.push(s);
   }
-  // 주인공 구역 하나 (바뀔 때만 건드려 되먹임이 멈춤)
-  const lead = here.find((s) => isKey(s, LEAD[view])) || here[0] || null;
+  const rankBox = document.getElementById('rankBox');
+  const centerRank = arrange(view, here, rankBox);
+  // 주인공 구역 하나 (바뀔 때만 건드려 되먹임이 멈춤). 넓은 화면 경쟁 > 오늘은 리그 판이 주인공
+  const lead = centerRank ? rankBox : here.find((s) => isKey(s, LEAD[view]) && s.parentElement === main) || here.find((s) => s.parentElement === main) || null;
   for (const s of sections()) if (s.classList.contains('lead') !== (s === lead)) s.classList.toggle('lead', s === lead);
+  pairUp();
 }
+
+// 넓은 화면 2열 (1240 이상): 반 칸 구역이 홀수면 마지막 하나를 두 칸으로 (.solo). 바뀔 때만 건드림
+const twoCol = matchMedia('(min-width:1240px)');
+// 두 칸을 다 쓰는 구역 (app.css 1240 이상 규칙과 같은 선택자)
+const WIDE = ':is(:has(.scroll),:has(table),:has(svg[role=img]),:has(.chart-wrap),:has(.in-svg),:has(.dv-feed))';
+function pairUp() {
+  const half = [];
+  for (const s of main.children) {
+    if (s.tagName !== 'SECTION' || !twoCol.matches) continue;
+    const on = !s.classList.contains('g-off') && shown(s) && !s.classList.contains('lead') && !s.classList.contains('ctl') && !(s.dataset.fold && !room.classList.contains('fold-open'));
+    if (on && !s.matches(WIDE)) half.push(s);
+  }
+  const solo = half.length % 2 ? half[half.length - 1] : null;
+  for (const s of main.children) if (s.tagName === 'SECTION' && s.classList.contains('solo') !== (s === solo)) s.classList.toggle('solo', s === solo);
+}
+twoCol.addEventListener('change', () => build());
+
+// 기둥 배치 (개편 7). 바뀔 때만 옮겨서 MutationObserver 되먹임이 멈춤
+// 넓은 화면: 머리 카드는 곁 기둥 맨 위. 경쟁 > 오늘은 리그 판을 칩 줄 바로 뒤 (가운데 주인공), ASIDE 구역을 곁으로. 다른 칩은 리그 판이 곁 기둥
+// 폰: 모두 제자리 (옆 기둥 = 머리 카드 + 리그 판, 본 기둥 = 구역). 순서는 app.css order
+let seq = 0;
+// 곁에서 돌아오는 구역은 등록 순서 자리로 (폰은 같은 order 안에서 DOM 순서가 화면 순서)
+function home(s) {
+  if (s.parentElement === main) return;
+  const next = [...main.children].find((n) => n.tagName === 'SECTION' && n.mrSeq > s.mrSeq);
+  next ? next.before(s) : main.appendChild(s);
+}
+function put(el, parent, after) {
+  if (!el) return;
+  if (after ? after.nextElementSibling !== el : el.parentElement !== parent) after ? after.after(el) : parent.appendChild(el);
+}
+function arrange(view, here, rankBox) {
+  const back = sections().filter((s) => s.parentElement === aside && s !== rankBox);
+  if (!wide.matches) {
+    put(hero, side, null);
+    if (hero.nextElementSibling !== rankBox && rankBox) hero.after(rankBox);
+    for (const s of back) home(s);
+    return false;
+  }
+  put(hero, aside, null);
+  if (aside.firstElementChild !== hero) aside.prepend(hero);
+  const center = view === '경쟁/오늘' && Boolean(rankBox);
+  if (center) put(rankBox, main, subBar);
+  else put(rankBox, aside, hero);
+  const pick = here.find((s) => isKey(s, ASIDE[view]));
+  for (const s of back) if (s !== pick) home(s);
+  if (pick) put(pick, aside, center ? hero : rankBox || hero);
+  return center;
+}
+wide.addEventListener('change', () => build());
 
 // 탭 바 위로 스크롤 (붙은 탭 바 아래에서 새 묶음의 첫 구역이 바로 보이게)
 // 붙은 탭 바는 제 자리를 못 재서 앞 것의 끝으로 잼: 넓은 화면은 본 기둥 위 끝, 폰은 머리 카드 (없으면 방 머리) 아래 끝
