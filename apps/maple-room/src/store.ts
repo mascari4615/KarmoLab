@@ -7,7 +7,7 @@
  * - 편집 키 = 방 생성 때 한 번만 알려 줌. 저장은 sha256 해시만
  * - 멤버 빼기 = 숨김. 기록은 남김, 갱신 대상에서 제외
  * - 신원 = ocid 전체 (서버 전용). 갱신은 ocid 로만, 닉네임은 basic 응답을 따라감
- * - 남용 방지 = 방 생성 IP 당 하루 상한, 빈 방 (생성 뒤 하루) 과 오래 안 열린 방 정리, 가득 차면 기록이 멈춘 방 회수, 방마다 하루 넥슨 몫
+ * - 남용 방지 = 방 생성 IP 당 하루 상한, 빈 방 (생성 뒤 하루) 과 오래 안 열린 방, 활동과 열람이 둘 다 14일 없는 방 정리, 방마다 하루 넥슨 몫
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,7 +56,7 @@ export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 export const ROOM_CREATES_PER_DAY = 5;
 /** 멤버 0명인 방은 열람과 무관하게 생성 뒤 이만큼 지나면 정리 (열어 두기만 해서 방 자리를 붙잡지 못하게) */
 export const EMPTY_ROOM_TTL_MS = DAY_MS;
-/** 방 활동 (갱신 때 기록 변화, 생성, 멤버 추가) 이 이만큼 없는 방은 정리 후보. 방이 가득 찼을 때 오래된 후보부터 회수 (보관 파일로) */
+/** 방 활동 (갱신 때 기록 변화, 생성, 편집 키 행동) 도 열람도 이만큼 없는 방은 한 시간 정리에서 보관 뒤 회수. 방 생성은 남의 방을 회수하지 않음 */
 export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
@@ -175,7 +175,11 @@ const isOutOfCalls = (error: unknown): boolean => error instanceof Error && (err
 
 /** 옛 저장본 보정. 공개 id 없는 멤버에 부여 */
 function migrate(state: State): State {
-  for (const room of Object.values(state.rooms)) for (const member of room.members) member.pid ??= newPid();
+  for (const room of Object.values(state.rooms)) {
+    for (const member of room.members) member.pid ??= newPid();
+    // 활동 시각이 없던 옛 방은 마지막 갱신 시각 (없으면 생성) 부터
+    room.lastChangedAt ??= room.refreshedAt || room.createdAt;
+  }
   return state;
 }
 
@@ -334,9 +338,15 @@ export class MapleRoomStore {
     return want.length === got.length && crypto.timingSafeEqual(want, got);
   }
 
+  /** 편집 키로 한 행동 (멤버 추가, 숨김, 갱신 버튼, 목표와 내기 설정). 방 활동으로 셈 (저장은 다음 쓰기에 묻어감) */
+  markActive(code: string): void {
+    const room = this.getRoom(code);
+    if (room) room.lastChangedAt = this.now();
+  }
+
   /**
-   * 방 활동 시각 = max(갱신 때 기록이 실제로 바뀐 시각, 생성, 마지막 멤버 추가). 열람과 매일 수집 자체는 안 셈.
-   * 시계열의 과거 날짜는 안 씀 (오래 안 큰 캐릭터를 넣은 새 방이 곧바로 회수되지 않게). 옛 저장본 (lastChangedAt 없음) 은 생성 시각부터
+   * 방 활동 시각 = max(갱신 때 기록이 실제로 바뀐 시각이나 편집 키 행동, 생성, 마지막 멤버 추가). 열람과 매일 수집 자체는 안 셈.
+   * 시계열의 과거 날짜는 안 씀 (오래 안 큰 캐릭터를 넣은 새 방이 곧바로 회수되지 않게). 옛 저장본은 읽을 때 마지막 갱신 시각으로 채움
    */
   private lastChangeAt(room: Room): number {
     return Math.max(room.lastChangedAt ?? 0, room.createdAt, room.lastAddedAt ?? 0);
@@ -360,15 +370,16 @@ export class MapleRoomStore {
   }
 
   /**
-   * 오래된 방 정리. 멤버 0명이고 생성 뒤 하루 지난 방 (열람 무관), 30일 넘게 안 열린 방.
-   * 기록 있는 방은 지우기 전에 보관 파일로 (retire)
+   * 오래된 방 정리. 멤버 0명이고 생성 뒤 하루 지난 방 (열람 무관), 30일 넘게 안 열린 방,
+   * 방 활동과 열람이 둘 다 14일 넘게 없는 방. 기록 있는 방은 지우기 전에 보관 파일로 (retire)
    */
   sweep(): number {
     const now = this.now();
     let removed = 0;
     for (const room of Object.values(this.state.rooms)) {
       const idle = now - Math.max(room.createdAt, room.openedAt ?? 0, room.lastAddedAt ?? 0);
-      const expired = (room.members.length === 0 && now - room.createdAt > EMPTY_ROOM_TTL_MS) || idle > IDLE_ROOM_TTL_MS;
+      const stale = now - this.lastChangeAt(room) > STALE_ROOM_TTL_MS && idle > STALE_ROOM_TTL_MS;
+      const expired = (room.members.length === 0 && now - room.createdAt > EMPTY_ROOM_TTL_MS) || idle > IDLE_ROOM_TTL_MS || stale;
       if (!expired || this.busy.has(room.code)) continue;
       if (this.retire(room, now)) removed += 1;
     }
@@ -377,21 +388,6 @@ export class MapleRoomStore {
       this.save();
     }
     return removed;
-  }
-
-  /** 방이 가득 찼을 때. 방 활동이 14일 넘게 없는 방 중 가장 오래된 하나를 보관 뒤 회수 (열람만으로는 안 살아남음) */
-  private reclaimStale(): boolean {
-    const now = this.now();
-    const stale = Object.values(this.state.rooms)
-      .filter((r) => !this.busy.has(r.code) && now - this.lastChangeAt(r) > STALE_ROOM_TTL_MS)
-      .sort((a, b) => this.lastChangeAt(a) - this.lastChangeAt(b));
-    for (const room of stale)
-      if (this.retire(room, now)) {
-        console.log('[maple-room] 방이 가득 차 기록이 멈춘 방 1개 회수');
-        this.save();
-        return true;
-      }
-    return false;
   }
 
   /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 메모리 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
@@ -406,7 +402,7 @@ export class MapleRoomStore {
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
     if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
-    if (Object.keys(this.state.rooms).length >= MAX_ROOMS && !this.reclaimStale()) return 'full';
+    if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
     let code = '';
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));

@@ -112,6 +112,8 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
     if (!canEdit) return send(res, 403, { error: 'forbidden' });
+    // 편집 키 행동은 방 활동 (정리 판정)
+    store.markActive(code);
     if (parts.length === 3 && parts[2] === 'members') {
       if (!isValidNickname(body.nickname)) return send(res, 400, { error: 'bad_request' });
       if (!store.hasKey) return send(res, 503, { error: 'no_key' });

@@ -31,7 +31,7 @@ beforeEach(async () => {
   clock = THU;
   const demo = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
   room = { ...demo, code: CODE, editKeyHash: 'x', members: demo.members.map((m, i) => ({ ...m, ...(i === 5 ? { hidden: true } : {}) })) };
-  const store = { getRoom: (c: string) => (c === CODE ? room : null), canEdit: (c: string, k: unknown) => c === CODE && k === EDIT } as unknown as MapleRoomStore;
+  const store = { getRoom: (c: string) => (c === CODE ? room : null), canEdit: (c: string, k: unknown) => c === CODE && k === EDIT, markActive: () => {} } as unknown as MapleRoomStore;
   socialPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maple-social-')), 'social.json');
   const route = socialRoute(store, new SocialStore(socialPath, () => clock), demoPath, { trustProxy: true, now: () => clock });
   server = http.createServer(async (req, res) => {

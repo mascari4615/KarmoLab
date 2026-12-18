@@ -406,28 +406,45 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     assert.equal(((await over.json()) as { error: string }).error, 'rooms_full');
   });
 
-  it('방이 가득 차면 활동이 14일 넘게 없는 방을 보관 뒤 회수, 열람만으로는 안 살아남음 (보안 리뷰 3 H1)', async () => {
+  it('가득 차면 생성은 rooms_full (남의 방을 회수하지 않음), 활동과 열람이 둘 다 14일 없는 방만 정리 (보안 리뷰 3 H1)', async () => {
     const DAY = 86400e3;
     const codes: string[] = [];
-    for (let i = 0; i < MAX_ROOMS; i += 1) codes.push(((await (await createReq({})).json()) as { code: string }).code);
+    for (let i = 0; i < MAX_ROOMS; i += 1) codes.push(((await (await createReq({})).json()) as { code: string; editKey: string }).code);
     const point = (d: string, lv: number) => ({ d, lv, rate: 1, power: null, union: null });
     const fake = () => ({ id: 'aaaaaaaaaaaa', pid: 'bbbbbbbbbbbb', name: 'x', cls: '', world: '', guild: '', created: '2026-01-01', series: [point('2026-11-27', 200), point('2026-12-17', 200)] }) as never;
-    // 모두 오래 안 큰 캐릭터 (과거 기록만). 저장본 형식이 바뀌기 전 방처럼 lastChangedAt 없음
+    // 모두 오래 안 큰 캐릭터 (과거 기록만)
     for (const c of codes) store.getRoom(c)!.members.push(fake());
-    // 오늘 만든 방은 과거 날짜 때문에 회수되지 않음 (생성 시각이 활동)
     assert.equal(((await (await createReq({})).json()) as { error: string }).error, 'rooms_full');
-    clock = NOW + 13 * DAY;
+    // 0번은 매일 열림, 1번은 아무도 안 봄, 나머지는 13일째에 열림. 기록은 모두 멈춤
+    for (let d = 1; d <= 15; d += 1) {
+      clock = NOW + d * DAY;
+      store.touch(codes[0]);
+      if (d === 13) for (const c of codes.slice(2)) store.touch(c);
+      store.sweep();
+    }
+    assert.ok(store.getRoom(codes[0]), '매일 열리는 방은 기록이 14일 멈춰도 유지');
+    assert.equal(store.getRoom(codes[1]), null, '활동도 열람도 14일 없는 방은 정리');
+    assert.ok(fs.readdirSync(path.join(path.dirname(statePath), 'archive')).some((f) => f.startsWith(codes[1])));
+    for (const c of codes.slice(2)) assert.ok(store.getRoom(c));
+    // 자리가 하나 났으니 생성 1개, 그 뒤는 다시 full (회수 없음)
+    assert.equal((await createReq({})).status, 200);
     assert.equal(((await (await createReq({})).json()) as { error: string }).error, 'rooms_full');
-    // 15일 뒤: 0번만 활동 없음, 나머지는 어제 갱신에서 기록이 바뀜
-    clock = NOW + 15 * DAY;
-    for (const c of codes.slice(1)) store.getRoom(c)!.lastChangedAt = clock - DAY;
-    store.touch(codes[0]); // 열어 두어도 회수 대상
-    const made = await createReq({});
-    assert.equal(made.status, 200);
-    assert.equal(store.getRoom(codes[0]), null);
-    assert.ok(fs.readdirSync(path.join(path.dirname(statePath), 'archive')).some((f) => f.startsWith(codes[0])));
-    const over = await createReq({});
-    assert.equal(((await over.json()) as { error: string }).error, 'rooms_full');
+  });
+
+  it('편집 키 행동은 방 활동, 옛 방은 마지막 갱신 시각으로 시작', async () => {
+    const DAY = 86400e3;
+    const room = await makeRoom();
+    clock = NOW + 3 * DAY;
+    assert.equal((await post(`/api/rooms/${room.code}/members/zzzzzzzzzzzz/hidden`, { hidden: true }, room.editKey)).status, 404);
+    assert.equal(store.getRoom(room.code)!.lastChangedAt, clock);
+    // 옛 저장본: lastChangedAt 없음 -> 읽을 때 refreshedAt (없으면 createdAt)
+    const saved = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    const r = saved.rooms[room.code];
+    delete r.lastChangedAt;
+    r.refreshedAt = NOW + DAY;
+    fs.writeFileSync(statePath, JSON.stringify(saved));
+    const reloaded = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock);
+    assert.equal(reloaded.getRoom(room.code)!.lastChangedAt, NOW + DAY);
   });
 
   it('검색 제외: 모든 응답에 noindex, 방 목록 없음', async () => {
