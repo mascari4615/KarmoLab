@@ -94,7 +94,7 @@ npm run typecheck
 - API `GET /api/rooms/:code/members/:id/detail/:tab`, 모의 `GET /api/demo/members/:id/detail/:tab`. 보기 링크로도 열람, 숨긴 멤버는 편집 키가 있어야
 - 넥슨 탭은 열 때만 받고 서버 메모리에 1시간 (`collect/detail.ts`). 같은 탭 동시 요청은 한 번만. 호출 수는 화면에 없고 서버 로그 `[maple-room] 상세 <탭> <닉>: 넥슨 N회, 오늘 남은 예산 M`
 - 탭별 넥슨 호출: 장비 1 (item-equipment), 스탯 3 (stat, hyper-stat, ability), 스킬 1 (link-skill), 헥사 2 (hexamatrix, hexamatrix-stat), V 매트릭스 1 (vmatrix), 심볼 1 (symbol-equipment), 유니온 2 (union, union-raider), 펫 1 (pet-equipment), 치장 1 (cashitem-equipment), 인기도 1 (popularity). 넥슨 탭 10개 다 열면 14회. ocid 는 저장본을 씀 (옛 저장본만 닉네임 조회 1회, 앞 12자가 멤버 id 와 다르면 남의 캐릭터라 404)
-- 상세 전용 하루 몫: 방마다 30회, 전체 = 하루 예산의 15% (900 이면 135, `DETAIL_ROOM_DAILY_CALLS`, `detailDailyCallsFor`). 하루 예산 안의 일부라 방 몫은 이것을 뺀 나머지. 사용 수는 `nexon-budget.json` 에 같이 남아 재시작 (배포) 해도 이어짐. 보기 링크로 누구나 열 수 있어 일일 기록 몫을 굶기지 않게. 넘으면 429 `detail_quota`, 히스토리는 계속 열림
+- 상세 전용 하루 몫: 방마다 전체 몫의 1/5 (900 이면 27, `detailRoomDailyCallsFor`), 전체 = 하루 예산의 15% (900 이면 135, `detailDailyCallsFor`). 같은 캐릭터 같은 탭의 1시간 저장본은 방 사이에 공유 (다른 방이 열어도 넥슨 0회). 몫 초과 로그는 스택과 닉네임 없이 한 줄. 하루 예산 안의 일부라 방 몫은 이것을 뺀 나머지. 사용 수는 `nexon-budget.json` 에 같이 남아 재시작 (배포) 해도 이어짐. 보기 링크로 누구나 열 수 있어 일일 기록 몫을 굶기지 않게. 넘으면 429 `detail_quota`, 히스토리는 계속 열림
 - 히스토리 = 저장 기록의 일별 레벨, 경험치, 전투력, 유니온 표와 그래프, 예상 레벨업일 (최근 7일 페이스, 다음 레벨과 다음 5단위. 레벨+경험치%/100 단위 근사라 높은 레벨일수록 실제보다 이르게 나옴)
 - 자리만 둔 곳: 우리만의 점수 `data-slot="our-score"` (WP4), 장비 판정 `data-slot="equip-verdict"` (WP6)
 - 모의 상세 원본 `fixtures/demo-detail.json` (넥슨 응답 필드 이름 그대로, 화면이 쓰는 필드만). 전투력과 유니온 레벨은 모의 방 멤버 기록으로 덮음

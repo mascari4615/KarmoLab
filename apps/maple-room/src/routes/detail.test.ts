@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createHandler } from '../app.ts';
 import { MapleRoomStore, publicId } from '../store.ts';
 import { NexonMapleClient, type Fetcher, type Point } from '../collect/nexon.ts';
-import { DETAIL_TTL_MS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, NEXON_TABS, normalizeCash, normalizeEquip, normalizeHexaTab, normalizePet, normalizePop, normalizeSkill, normalizeStat, normalizeSymbolTab, normalizeUnion, normalizeVmatrix } from '../collect/detail.ts';
+import { DETAIL_TTL_MS, DETAIL_DAILY_CALLS, DETAIL_ROOM_DAILY_CALLS, DetailCollector, NEXON_TABS, normalizeCash, normalizeEquip, normalizeHexaTab, normalizePet, normalizePop, normalizeSkill, normalizeStat, normalizeSymbolTab, normalizeUnion, normalizeVmatrix } from '../collect/detail.ts';
 import { levelEta } from './detail.ts';
 
 const NOW = Date.parse('2026-12-18T03:00:00+09:00');
@@ -170,6 +170,22 @@ describe('캐릭터 상세 탭', () => {
     const res = await detail('stat');
     assert.equal(res.status, 429);
     assert.equal(((await res.json()) as { error: string }).error, 'detail_quota');
+  });
+
+  it('방 몫은 상세 전체 몫의 1/5, 같은 캐릭터 같은 탭은 다른 방이 열어도 1시간 넥슨 0회 (보안 리뷰 3 M4)', async () => {
+    assert.equal(DETAIL_ROOM_DAILY_CALLS, Math.floor(DETAIL_DAILY_CALLS / 5));
+    assert.ok(DETAIL_ROOM_DAILY_CALLS * 4 < DETAIL_DAILY_CALLS, '보기 링크 4개로 전체 몫을 다 못 씀');
+    const other = store.createRoom('다른 방');
+    if (typeof other !== 'object') throw new Error('unexpected');
+    const added = await store.addMember(other.room.code, '티메토');
+    if (!added.ok) throw new Error('add failed');
+    await store.idle(other.room.code);
+    assert.equal((await detail('stat')).status, 200);
+    calls = [];
+    const res = await fetch(`${base}/api/rooms/${other.room.code}/members/${publicId(added.member)}/detail/stat`);
+    assert.equal(res.status, 200);
+    assert.equal(((await res.json()) as { cached: boolean }).cached, true);
+    assert.deepEqual(calls, []);
   });
 
   it('히스토리는 저장 기록에서, 넥슨 안 부름', async () => {

@@ -141,8 +141,10 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
       else if (got === 'upstream') send(res, 502, { error: 'upstream' });
       else send(res, 200, { member: head, ...got, data: proxyIcons(got.data) });
     } catch (error) {
-      console.error('[maple-room] 상세 실패:', member.name, tab, error);
       const reason = error instanceof Error ? error.message : '';
+      // 몫 초과 (budget, detail_quota) 는 스택 없이 한 줄, 닉네임 없이 (보기 링크로 로그를 부풀리지 못하게)
+      if (reason === 'budget' || reason === 'detail_quota') console.warn(`[maple-room] 상세 ${tab}: ${reason}`);
+      else console.error('[maple-room] 상세 실패:', tab, error);
       if (reason === 'budget') send(res, 503, { error: 'budget' });
       else if (reason === 'detail_quota') send(res, 429, { error: 'detail_quota' });
       else send(res, 502, { error: 'upstream' });

@@ -119,8 +119,10 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
         const result = await store.addMember(code, body.nickname);
         if (!result.ok) return send(res, result.error === 'not_found' ? 404 : 409, { error: result.error });
       } catch (error) {
-        console.error('[maple-room] 멤버 추가 실패:', error);
         const failure = upstreamError(error);
+        // 몫 초과는 스택 없이 한 줄
+        if (failure.status !== 502) console.warn(`[maple-room] 멤버 추가: ${failure.error}`);
+        else console.error('[maple-room] 멤버 추가 실패:', error);
         return send(res, failure.status, { error: failure.error });
       }
       return send(res, 200, view(store.getRoom(code)!, store, true));

@@ -248,8 +248,11 @@ export interface DetailResult {
  * 하루 예산 안의 일부 (15%, 900 이면 135). 방 몫은 이것을 뺀 나머지로 계산해 합이 예산을 안 넘음
  */
 export const DETAIL_DAILY_CALLS = detailDailyCallsFor(DEFAULT_DAILY_CALLS);
-/** 방 하나가 하루에 상세로 쓰는 몫 (넥슨 탭 10개 다 열면 14회, 멤버 2명 남짓) */
-export const DETAIL_ROOM_DAILY_CALLS = 30;
+/** 방 하나가 하루에 상세로 쓰는 몫 = 상세 전체 몫의 1/5 (135 면 27). 보기 링크 몇 개로 전체 몫을 다 쓰지 못하게 (보안 리뷰 3 M4) */
+export const detailRoomDailyCallsFor = (detailDaily: number): number => Math.max(1, Math.floor(detailDaily / 5));
+export const DETAIL_ROOM_DAILY_CALLS = detailRoomDailyCallsFor(DETAIL_DAILY_CALLS);
+/** 저장한 탭과 ocid 를 이만큼 넘게 쌓으면 지난 것부터 정리 (메모리) */
+const CACHE_MAX = 2000;
 
 export interface DetailMember {
   id: string;
@@ -268,7 +271,7 @@ export class DetailCollector {
   private readonly ocids = new Map<string, { at: number; ocid: string }>();
   private readonly inflight = new Map<string, Promise<{ at: number; data: unknown }>>();
 
-  constructor(client: NexonMapleClient, now: () => number = () => Date.now(), dailyCalls = DETAIL_DAILY_CALLS, roomDailyCalls = DETAIL_ROOM_DAILY_CALLS) {
+  constructor(client: NexonMapleClient, now: () => number = () => Date.now(), dailyCalls = DETAIL_DAILY_CALLS, roomDailyCalls = detailRoomDailyCallsFor(dailyCalls)) {
     this.client = client;
     this.now = now;
     this.dailyCalls = dailyCalls;
@@ -284,7 +287,17 @@ export class DetailCollector {
     return this.client.poolMeter(kstDate(this.now()), [['detail', this.dailyCalls], [`detail:${roomCode}`, this.roomDailyCalls]], 'detail_quota');
   }
 
-  /** 1시간 안이면 저장본, 아니면 넥슨에서. 넥슨 실패 (null) 는 저장 안 함. budget, detail_quota 오류는 그대로 던짐 */
+  /** 지난 (1시간 넘은) 저장본 정리. 크기가 상한을 넘을 때만 */
+  private prune(): void {
+    const t = this.now();
+    for (const map of [this.cache, this.ocids] as Array<Map<string, { at: number }>>)
+      if (map.size > CACHE_MAX) for (const [k, v] of map) if (t - v.at >= DETAIL_TTL_MS) map.delete(k);
+  }
+
+  /**
+   * 1시간 안이면 저장본, 아니면 넥슨에서. 넥슨 실패 (null) 는 저장 안 함. budget, detail_quota 오류는 그대로 던짐.
+   * 저장 열쇠는 캐릭터 (내부 id = ocid 앞 12자) 와 탭이라 같은 캐릭터 같은 탭은 방 사이에 공유 (다른 방이 열어도 넥슨 0회)
+   */
   async get(roomCode: string, member: DetailMember, tab: NexonTab): Promise<DetailResult | 'not_found' | 'upstream'> {
     const key = `${member.id}|${tab}`;
     const hit = this.cache.get(key);
@@ -297,6 +310,7 @@ export class DetailCollector {
     try {
       const got = await job;
       this.cache.set(key, got);
+      this.prune();
       return { tab, fetchedAt: got.at, cached: false, data: got.data };
     } catch (error) {
       if (error instanceof Error && (error.message === 'not_found' || error.message === 'upstream')) return error.message;
