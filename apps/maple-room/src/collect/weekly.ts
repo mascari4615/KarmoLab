@@ -110,6 +110,7 @@ export async function collectWeeklyMember(
   const entry: WeeklyEntry = {
     w: week,
     d: yesterday,
+    rd: rankDate,
     ...(worldName ? { world: worldName } : {}),
     worldRank: num(overall?.ranking),
     unionRank: num(union?.ranking),

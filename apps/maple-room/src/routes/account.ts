@@ -10,11 +10,15 @@ import { send, type Route } from '../http.ts';
 import { homeworkGrid } from '../derive/homework.ts';
 import { weeklyView } from '../derive/ranking.ts';
 import { equipmentHall } from '../derive/hall.ts';
-import { isDate } from '../derive/common.ts';
+import { addDays, isDate } from '../derive/common.ts';
 import { demoSource } from './demo.ts';
 
+/** 순위 기준일 (rd) 이 없는 옛 주간 기록에 채움. 수집은 그때도 순위 API 를 d 의 전날로 불렀음 (collect/weekly.ts) */
+const withRankDate = <M extends Pick<Room['members'][number], 'weekly'>>(m: M): M =>
+  m.weekly ? { ...m, weekly: { ...m.weekly, list: m.weekly.list.map((e) => (e.rd ? e : { ...e, rd: addDays(e.d, -1) })) } } : m;
+
 export function accountBody(room: Pick<Room, 'members'>): unknown {
-  const members = room.members.filter((m) => !m.hidden);
+  const members = room.members.filter((m) => !m.hidden).map(withRankDate);
   // 방 기준 오늘 = 기록의 가장 늦은 날 (derived 와 같음)
   const today = members.flatMap((m) => m.series.map((p) => p.d)).filter(isDate).sort().at(-1) ?? '';
   return {

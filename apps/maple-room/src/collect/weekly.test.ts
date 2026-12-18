@@ -90,6 +90,8 @@ test('캐릭터당 주 1회: 같은 주 두 번째는 0회, 다음 주 목요일
   assert.deepEqual(member.weekly!.list.map((e) => e.w), ['2026-12-17', '2026-12-24']);
   const e = member.weekly!.list[0];
   assert.deepEqual([e.d, e.worldRank, e.unionPower, e.trophyGrade, e.seedFloor, e.popularity, e.ability], ['2026-12-17', 1234, 150000, '골드', null, 7, '레전드리']);
+  // 순위 값의 기준일은 순위 API 에 부른 그제 (리뷰 4: 카드 「기준」 이 하루 늦던 것)
+  assert.equal(e.rd, '2026-12-16');
 });
 
 test('자기 요일 전에는 not_yet, 지나면 그 주 안에 따라잡음. 새벽 2시 전은 안 부름', async () => {

@@ -9,8 +9,10 @@ import type { NewsItem } from './news.ts';
 export interface WeeklyEntry {
   /** 그 주의 목요일 */
   w: string;
-  /** 넥슨에 부른 date (어제) */
+  /** 넥슨에 부른 date (어제). 캐릭터 API (인기도, 어빌리티) 의 기준일 */
   d: string;
+  /** 순위 API (월드, 유니온, 업적, 더 시드) 에 부른 date (그제). 옛 기록에는 없음 (그때도 d 의 전날로 불렀음, routes/account.ts 가 채움) */
+  rd?: string;
   world?: string;
   /** 월드 종합 순위 (ranking/overall, world_name) */
   worldRank: number | null;

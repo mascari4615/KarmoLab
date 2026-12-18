@@ -73,6 +73,8 @@ describe('계정 묶음 API', () => {
     assert.deepEqual(body.members.map((m: any) => m.id), ['p0', 'p1', 'p2', 'p3', 'p4']);
     assert.ok(!text.includes('ocid'));
     assert.equal(body.weekly.cards[0].entry.worldRank, 77);
+    // 순위 기준일: 옛 기록 (rd 없음) 은 d 의 전날로 채움 (순위 API 를 그날로 불렀음)
+    assert.equal(body.weekly.cards[0].entry.rd, '2026-12-15');
   });
 
   it('없는 방 404, 쓰기 405', async () => {
