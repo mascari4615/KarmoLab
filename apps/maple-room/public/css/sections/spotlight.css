@@ -42,3 +42,12 @@
 .sp-h-cell.win{background:color-mix(in srgb,var(--up) var(--s),var(--surface-2))}
 .sp-h-cell.lose{background:color-mix(in srgb,var(--down) var(--s),var(--surface-2))}
 .sp-rank{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:var(--fs-xs);font-weight:800;color:var(--fg-2);background:var(--surface-2)}
+/* 사냥 대 스펙 (C3) */
+.sp-q{fill:transparent}
+.sp-q.q-both{fill:color-mix(in srgb,var(--up) 10%,transparent)}
+.sp-q.q-rest{fill:color-mix(in srgb,var(--fg-3) 8%,transparent)}
+.sp-svg .sp-mid{stroke:var(--fg-3);stroke-width:1;stroke-dasharray:4 4}
+.sp-tag{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 var(--sp-2);border-radius:var(--pill);font-size:var(--fs-xs);font-weight:800;background:var(--surface-2);color:var(--fg-2)}
+.sp-tag.q-both{background:color-mix(in srgb,var(--up) 25%,var(--surface));color:var(--fg)}
+.sp-tag.q-hunt{background:var(--acc-soft);color:var(--fg)}
+.sp-tag.q-gear{background:var(--sky-soft);color:var(--fg)}
