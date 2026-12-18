@@ -65,6 +65,14 @@ function dayLine(g) {
   return `${shortDate(c.d)} (${dow(c.d)}) ${c.gainText ?? '기록 없음'}${lv}${c.filled ? ' (빈 날을 앞뒤로 나눈 추정)' : ''}`;
 }
 
+function trimWeeks(g) {
+  if (!g || !Array.isArray(g.cells) || !g.cells.length) return g;
+  const first = g.cells.findIndex((c) => c.lv != null);
+  const lastWeek = Math.floor((g.cells.length - 1) / 7);
+  const from = Math.min(first < 0 ? lastWeek : Math.floor(first / 7), lastWeek) * 7;
+  return from > 0 ? { ...g, cells: g.cells.slice(from) } : g;
+}
+
 function streakLine(s) {
   if (!s) return '';
   const ticket = s.ticketLeft ? '이번 주 휴식권 남음' : '이번 주 휴식권 씀';
@@ -82,7 +90,8 @@ export default {
     $('grassBody').classList.toggle('hide', Boolean(wait));
     if (wait) { $('grassBadge').textContent = ''; return; }
     pick = keepPick(d.members, pick, d.veteran.winners[0]);
-    const g = d.grass[pick], s = d.streaks[pick];
+    // 격자는 기록 길이만큼 (첫 기록이 든 주부터, 최소 1주). 기록 이틀 방에 11주 빈 칸을 그리지 않게 (점검 6차 하4)
+    const g = trimWeeks(d.grass[pick]), s = d.streaks[pick];
     $('grassPick').innerHTML = pickRow(d.members, pick);
     $('grassPick').onclick = (e) => { const b = e.target.closest('button[data-id]'); if (b) { pick = b.dataset.id; day = ''; this.render(); } };
     // 기록이 하루뿐인 멤버는 연속 일수가 없음 (0일 연속, 최장 0일 같은 거짓 숫자 대신 빈 상태)
