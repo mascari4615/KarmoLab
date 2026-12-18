@@ -4,7 +4,7 @@
  * - 다음 등급 힌트는 총 경험치, 전투력 두 축만 (심볼, 헥사, 꾸준함은 하루에 늘릴 수 있는 양이 정해져 있지 않음).
  *   그 축 방 1등이 본인이면 정규화 값이 100 에서 안 움직여 힌트 없음. 다른 사람 값은 그대로라는 가정
  */
-import { formatExp } from './common.ts';
+import { formatExp, formatPower } from './common.ts';
 import type { DerivedRoom } from './exp.ts';
 import { AXES, normalizeAxes, rawAxes, type AxisKey } from './hexagon.ts';
 import { gradeOf, roomScore, SCORE_GRADES, SCORE_WEIGHTS } from './score.ts';
@@ -28,11 +28,8 @@ export interface ScorePartsRow {
 
 const LABEL = Object.fromEntries(AXES.map((a) => [a.key, a.label])) as Record<AxisKey, string>;
 
-const big = (n: number): string => {
-  if (n >= 1e8) return `${(n / 1e8).toFixed(2).replace(/\.?0+$/, '')}억`;
-  if (n >= 1e4) return `${Math.ceil(n / 1e4).toLocaleString('en-US')}만`;
-  return Math.ceil(n).toLocaleString('en-US');
-};
+// 필요한 전투력은 모자라지 않게 올림 (전투력 표기 정본 common.ts formatPower, 점검 7차 중5)
+const big = (n: number): string => formatPower(n, true);
 
 export function scoreParts(room: DerivedRoom, asOf: string = room.today) {
   const board = roomScore(room, asOf);

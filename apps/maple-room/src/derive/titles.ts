@@ -3,7 +3,7 @@
  * - 전부 DerivedRoom (exp.ts buildRoom) 을 받는 순수 함수. asOf 기본값은 방의 오늘
  * - 문턱값은 TITLE_RULES 한 곳에 모음 (추정값, 조정 대상)
  */
-import { addDays, dayIndex, formatExp, formatPct, josa, shortDate } from './common.ts';
+import { addDays, dayIndex, formatExp, formatPct, formatPower, josa, shortDate } from './common.ts';
 import { dayOf, lastOnOrBefore, realDays, recentGains, type DerivedRoom, type Track, type TrackDay } from './exp.ts';
 import { diffHexa, diffSymbols } from './symbols.ts';
 
@@ -177,7 +177,7 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today, specta
   if (firstDay) {
     for (const r of maxBy(on, (t) => dayOf(t, asOf)!.T)) give('topLevel', r, `Lv.${dayOf(r, asOf)!.lv}`, `지금 가장 높은 레벨 ${r.name} Lv.${dayOf(r, asOf)!.lv}`);
     const withPower = on.filter((t) => dayOf(t, asOf)!.power != null);
-    for (const r of maxBy(withPower, (t) => dayOf(t, asOf)!.power!)) give('topPower', r, formatExp(BigInt(dayOf(r, asOf)!.power!)), `방 최고 전투력 ${r.name}`);
+    for (const r of maxBy(withPower, (t) => dayOf(t, asOf)!.power!)) give('topPower', r, formatPower(dayOf(r, asOf)!.power!), `방 최고 전투력 ${r.name}`);
   }
 
   const withGain = on.filter((t) => gainOn(t, asOf) != null);

@@ -116,6 +116,23 @@ export function formatExp(v: bigint): string {
   return `${s}${comma(a)}`;
 }
 
+/**
+ * 전투력 한국식 표기 하나 (화면 public/js/format.js big 과 같은 규칙, 점검 7차 중5).
+ * - 1억 이상: 억 소수 둘째까지 (「1.02억」, 끝 0 지움)
+ * - 1만 이상: 만 정수 (「4,505만」). 반올림이 1만만에 닿으면 억 (「1억」)
+ * - 1만 미만: 그대로 쉼표. 음수는 같은 단위에 부호
+ * up = true 면 만과 1만 미만을 올림 (「앞으로 +X 필요」 처럼 모자라지 않게 보일 값)
+ */
+export function formatPower(n: number, up = false): string {
+  if (!Number.isFinite(n)) return '-';
+  const a = Math.abs(n);
+  const s = n < 0 ? '-' : '';
+  const r = up ? Math.ceil : Math.round;
+  if (a >= 1e8 || r(a / 1e4) >= 1e4) return `${s}${(a / 1e8).toFixed(2).replace(/\.?0+$/, '')}억`;
+  if (a >= 1e4) return `${s}${r(a / 1e4).toLocaleString('ko-KR')}만`;
+  return `${s}${(Number.isInteger(a) ? a : up ? Math.ceil(a) : Math.round(a * 100) / 100).toLocaleString('ko-KR')}`;
+}
+
 /** 소수 한 자리 퍼센트. 1.0 -> '1', 12.34 -> '12.3' */
 export function formatPct(n: number, digits = 1): string {
   return n.toFixed(digits).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');

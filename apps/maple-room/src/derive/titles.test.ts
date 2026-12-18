@@ -76,6 +76,9 @@ test('첫날: 한 점으로 정하는 칭호만, 나머지는 잠금', () => {
   assert.deepEqual(r.awards.map((a) => [a.key, a.name]), [['topLevel', '가'], ['topPower', '나']]);
   assert.ok(r.locked.some((l) => l.key === 'mvp' && l.reason === '내일부터 열림'));
   assert.ok(r.locked.some((l) => l.key === 'steady'));
+  // 전투력 칭호는 전투력 단위 (점검 7차 중5: 경험치 단위로 억 정수 반올림해 「1억」 대 화면 「1.02억」)
+  const p = todayTitles(buildRoom({ members: [mk('가', [['2026-12-17', 266, 10, 102345678]])] }));
+  assert.equal(p.awards.find((a) => a.key === 'topPower')!.value, '1.02억');
   // 시즌 캐릭터 가상 출발점이 있어도 기록 1점이면 MVP 후보가 아님 (Lv1 부터의 전부를 하루 증가로 보지 않음)
   const season = buildRoom({ members: [mk('새', [['2026-12-17', 30, 1]], { created: '2026-12-17' }), mk('헌', [['2026-12-17', 250, 1]])] }, { virtualStart: (m) => m.created === '2026-12-17' });
   const st = todayTitles(season);

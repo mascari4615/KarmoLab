@@ -25,11 +25,11 @@ export function eok(v) {
   return s + Math.max(1, Math.round(a * 10000)).toLocaleString(KO) + '만';
 }
 
-/** 전투력과 큰 수 -> 「1.02억」, 「4,505만」, 「8,228」. 음수 (감소) 도 같은 단위 */
+/** 전투력과 큰 수 -> 「1.02억」, 「4,505만」, 「8,228」. 음수 (감소) 도 같은 단위. 만 반올림이 1만만에 닿으면 억 (9,999.6만 -> 「1억」). 서버 정본 derive/common.ts formatPower 와 같은 규칙 */
 export function big(n) {
   if (n == null || !Number.isFinite(+n)) return '-';
   const a = Math.abs(+n), s = +n < 0 ? '-' : '';
-  if (a >= 1e8) return s + (a / 1e8).toFixed(2).replace(/\.?0+$/, '') + '억';
+  if (a >= 1e8 || Math.round(a / 1e4) >= 1e4) return s + (a / 1e8).toFixed(2).replace(/\.?0+$/, '') + '억';
   if (a >= 1e4) return s + Math.round(a / 1e4).toLocaleString(KO) + '만';
   return s + (Number.isInteger(a) ? a.toLocaleString(KO) : (Math.round(a * 100) / 100).toLocaleString(KO));
 }
