@@ -258,10 +258,11 @@ export class SocialStore {
   }
 
   /**
-   * 찌르기. 대상 확인 (보이는 멤버, 오늘 아직 안 오름) 은 부르는 쪽.
+   * 찌르기. 대상 확인 (보이는 멤버, 오늘 아직 안 오름) 은 부르는 쪽. seen = 그 멤버 그날 기록을 받은 시각 (없으면 null).
+   * 찌른 시각과 같이 남겨 찔리고 일어남 판정이 씀 (derive/poke.ts countsForWake, 점검 8차 중2).
    * 순서: 같은 멤버 오늘 이미 (409) -> 기기 하루 10 (저장본) -> IP 분당, 방 시간당 60, 하루 새 기기 (모두 남았을 때만 기록)
    */
-  poke(code: string, day: string, token: string, to: string, ipKey: string): Result {
+  poke(code: string, day: string, token: string, to: string, ipKey: string, seen: number | null = null): Result {
     const v = VoteStore.voterKey(code, token);
     const r = this.room(code);
     const pokes = r.pokes!;
@@ -276,7 +277,7 @@ export class SocialStore {
       { code, day, voter: v, ipKey, seen: this.seenToday(r, day, v) },
     );
     if (gate !== 'ok') return { ok: false, error: gate };
-    pokes.push({ d: day, v, to });
+    pokes.push({ d: day, v, to, at: this.now(), seen });
     this.prune(code, day);
     this.save();
     return { ok: true };

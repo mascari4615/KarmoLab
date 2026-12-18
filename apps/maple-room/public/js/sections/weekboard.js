@@ -61,8 +61,8 @@ export default {
     if (s && !s.error && s.members.length) {
       const leftCheer = s.members.length - s.cheer.mine.length;
       items.push(item('cheer', '응원 한 번', leftCheer ? `${leftCheer}명 남음` : '다 보냄', 'cheerBox', leftCheer > 0 && !demo));
-      if (s.poke) { const lp = s.poke.rows.filter((r) => !r.up && !r.mine).length; items.push(item('poke', '찌르기', lp ? `${lp}명 아직 안 오름` : '찌를 사람 없음', 'pokeBox', lp > 0 && !demo)); }
-      items.push(item('predict', '내일 몇 %', `${shortDate(s.predict.day)} 예측`, 'cheerBox', false));
+      if (s.poke) { const lp = s.poke.closed ? 0 : s.poke.rows.filter((r) => !r.up && !r.mine).length; items.push(item('poke', '찌르기', s.poke.closed ? '시즌 끝나 닫힘' : lp ? `${lp}명 아직 안 오름` : '찌를 사람 없음', 'pokeBox', lp > 0 && !demo)); }
+      items.push(item('predict', '내일 몇 %', s.predict.closed ? '시즌 끝나 닫힘' : `${shortDate(s.predict.day)} 예측`, 'cheerBox', false));
       items.push(item('goal', '내 목표', s.goals.length ? `${s.goals.length}명 선언` : '선언 없음', 'myGoalBox', false));
       const open = s.bets.filter((x) => x.state === 'open').length;
       items.push(item('bet', '내기 장부', open ? `진행 ${open}` : '내기 없음', 'betsBox', false));

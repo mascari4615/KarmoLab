@@ -101,7 +101,8 @@ npm run typecheck
 ## 찌르기와 소식 한 줄 댓글 (2차 B1, B25, 넥슨 호출 0)
 
 - 저장: `maple-room-social.json` 의 방마다 `pokes`, `comments` (옛 저장본에는 없음, 읽을 때 빈 목록). 기기 토큰은 방 코드와 섞은 해시로만
-- 찌르기 B1 (`derive/poke.ts`, 구역 `poke` 주간 탭): `POST /api/rooms/:code/social/poke { to }`. 보기 링크 + 기기 토큰, 글은 받지 않음 (수만). 오늘 (KST) 기록에 경험치 증가가 아직 없는 멤버만 (오른 멤버는 409 `already_up`). 줄마다 「오늘 N명이 찔렀어요」 (기기 수) 와 7일 횟수. 찔린 날 같은 날 기록에서 오르면 「찔리고 일어남」 (구역 목록, 소식 피드 그날 묶음 맨 위)
+- 찌르기 B1 (`derive/poke.ts`, 구역 `poke` 주간 탭): `POST /api/rooms/:code/social/poke { to }`. 보기 링크 + 기기 토큰, 글은 받지 않음 (수만). 오늘 (KST) 기록에 경험치 증가가 아직 없는 멤버만 (오른 멤버는 409 `already_up`). 줄마다 「오늘 N명이 찔렀어요」 (기기 수) 와 7일 횟수. 찔린 날 같은 날 기록에서 오르면 「찔리고 일어남」 (구역 목록, 소식 피드 그날 묶음 맨 위). 찌르기는 찌른 시각 `at` 과 그 멤버 그날 기록을 받은 시각 `seen` (`Member.liveAt`, 그날 기록이 없으면 null) 을 남기고, 일어남은 `seen` 이 있고 찌르기 전 3시간 (`POKE_RULES.freshHours`) 안일 때만 셈 (찌를 때 안 오른 상태가 확인된 뒤 받은 증가만. 그날 기록이 없던 방이 다음 날 확정값으로 받은 증가는 안 셈, 점검 8차 중2). 시각 없는 옛 기록은 날짜만으로
+- 시즌 끝날 뒤 (점검 8차 중1): `/social` 은 끝날까지 자른 기록이라 끝날 뒤에는 찌르기를 닫고 (`poke.closed`, POST 409 `season_ended`), 대상 날 (내일) 이 끝날 뒤인 예측도 닫음 (`predict.closed`, 같은 409). 응답에 `seasonEnd`. 화면은 버튼과 입력 대신 「시즌이 M/D에 끝나 닫았어요」
 - 소식 한 줄 댓글 B25 (`derive/comments.ts`, `js/comments.js`): `POST .../social/comment { name, line, text }` (보기 링크 + 토큰), 지우기 `{ remove: id }` (편집 키만). 줄 열쇠 = `날짜|종류|멤버 공개 id|같은 날 같은 종류 같은 멤버 안 순번` 을 화면이 소식 줄에서 만들고 서버는 모양 (최근 7일, 보이는 멤버나 빈 칸) 만 봄. 글은 벌칙과 같은 규칙 (`social.ts cleanShortText`: NFKC 뒤 링크 모양, 4자리 넘는 숫자 열, 제어와 서식 문자 거절). 서버는 그대로 저장하고 화면은 `esc()`. 소식 구역 (`sections/feed.js`) 은 그린 뒤 `attachComments(el, groups)` 한 줄만 부름
 - 모의 방: `fixtures/demo-social.json` 의 `pokes`, `comments` (주말전사 오늘 3명이 찌름, 늦깎이 찔리고 일어남, 댓글 7개). 변형 창 밖 날짜는 뺌. 쓰기는 403
 - 쓰기 상한 (`social.ts SOCIAL_LIMITS`, `derive/comments.ts COMMENT_RULES`). 메모리 상한은 모두 남았는지 먼저 보고 다 통과했을 때만 기록 (거절된 요청이 남의 몫을 태우지 않게)
