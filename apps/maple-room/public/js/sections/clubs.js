@@ -29,7 +29,12 @@ export default {
     $('clubsRange').textContent = d && !d.error ? `시즌 ${d.seasonDays}일째` : '';
     if (!d) { el.innerHTML = '<div class="empty">클럽을 나누는 중이에요</div>'; return; }
     if (d.error) { el.innerHTML = '<div class="empty">클럽을 못 받았어요. 새로 고침하면 다시 받아요</div>'; return; }
-    if (d.hidden) { el.innerHTML = `<div class="empty">시즌 14일째부터 클럽이 열려요 (지금 ${esc(d.seasonDays)}일째)</div>`; return; }
+    // 시즌은 길어도 고른 기간이 짧으면 기간 문구 (점검 7차 중2: 7일 칩에서 「지금 7일째」 로 보였음)
+    if (d.hidden) {
+      const short = d.period?.source === 'viewer' && d.seasonDays >= 14;
+      el.innerHTML = short ? `<div class="empty">고른 기간이 14일 넘으면 클럽을 나눠요 (지금 기간 ${esc(d.windowDays)}일)</div>` : `<div class="empty">시즌 14일째부터 클럽이 열려요 (지금 ${esc(d.seasonDays)}일째)</div>`;
+      return;
+    }
     const byId = new Map(d.members.map((m) => [m.memberId, m]));
     const cards = d.clubs.map((c) => {
       const who = c.memberIds.map((id) => {

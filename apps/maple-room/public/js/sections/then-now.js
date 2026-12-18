@@ -20,14 +20,17 @@ function card(m, t) {
 }
 
 export default {
-  html: '<section id="thenNowBox" data-group="기록" data-notab><div class="sec-head"><h2>시즌 첫날의 나</h2><span class="badge num" id="thenNowBadge"></span></div><div id="thenNowWait"></div><div class="rc-cards" id="thenNow"></div></section>',
+  html: '<section id="thenNowBox" data-group="기록" data-notab><div class="sec-head"><h2 id="thenNowTitle">시즌 첫날의 나</h2><span class="badge num" id="thenNowBadge"></span></div><div id="thenNowWait"></div><div class="rc-cards" id="thenNow"></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);
     $('thenNowWait').innerHTML = wait || '';
     const el = $('thenNow');
     if (wait) { el.innerHTML = ''; $('thenNowBadge').textContent = ''; return; }
-    $('thenNowBadge').textContent = `${shortDate(d.seasonStart)} 시즌 시작`;
+    // 보는 사람 기간이면 비교 첫 점이 기간 첫날이라 제목과 배지도 기간으로 (점검 7차 중2). seasonStart 는 늘 방 시즌
+    const viewer = d.period?.source === 'viewer';
+    $('thenNowTitle').textContent = viewer ? '기간 첫날의 나' : '시즌 첫날의 나';
+    $('thenNowBadge').textContent = viewer ? `${shortDate(d.period.from)} 기간 시작` : `${shortDate(d.seasonStart)} 시즌 시작`;
     // 비교되는 사람 먼저, 그다음 아직 하루뿐인 사람
     const list = [...d.members].sort((a, b) => (d.thenNow[b.id] ? 1 : 0) - (d.thenNow[a.id] ? 1 : 0));
     el.innerHTML = list.map((m) => card(m, d.thenNow[m.id])).join('');

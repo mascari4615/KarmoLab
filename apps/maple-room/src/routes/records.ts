@@ -56,7 +56,8 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
     const key = bundleKey(room) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + settingsKey(room);
     const hit = cache.get(id);
     if (hit && hit.key === key) return hit.body;
-    const body = { ...(recordsBody(clipRoom(room, period), computeSeason(period, season).start, period.to) as object), period: periodJson(period) };
+    // 계산 창은 기간 시작, 응답의 seasonStart 는 방 시즌 (점검 7차 중2: 보는 사람 기간 시작을 「시즌 시작」 으로 보였음)
+    const body = { ...(recordsBody(clipRoom(room, period), computeSeason(period, season).start, period.to) as object), seasonStart: season.start, period: periodJson(period) };
     cache.delete(id);
     cache.set(id, { key, body });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);

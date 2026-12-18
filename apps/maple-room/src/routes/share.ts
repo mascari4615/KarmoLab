@@ -20,7 +20,7 @@ import { seasonClubs } from '../derive/clubs.ts';
 import { demoSource } from './demo.ts';
 import { derivedRoomOf } from './votes.ts';
 import { ogImage } from '../og-png.ts';
-import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
+import { clipRoom, periodJson, periodKey, periodOf } from '../period.ts';
 
 /** 화면 색 (public/css/tokens.css --p1..--p12 어두운 판, core.js COLORS 기본값과 같은 값, 같은 순서). 보이는 멤버 순서로 */
 const COLORS = ['#5ea8ff', '#b892ff', '#38c9d6', '#ef7ad4', '#bcd64a', '#8a9cff', '#a9d4ff', '#d9c2ff', '#3b93b0', '#b65cc8', '#8fa34a', '#9aa3b5'];
@@ -138,9 +138,9 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       const hit = clubCache.get(cid);
       if (hit && hit.key === key) send(res, 200, hit.body);
       else {
-        const season = computeSeason(period, roomSeason);
-        const droom = derivedRoomOf(clipRoom(got.room, period), season.start, period.to);
-        const body = jsonSafe({ name: droom.name, today: droom.today, ...seasonClubs(droom, season.start, droom.today), period: periodJson(period) });
+        // 시즌 일수와 시즌 캐릭터 판정은 방 시즌, 계산 창만 보는 사람 기간 (점검 7차 중2)
+        const droom = derivedRoomOf(clipRoom(got.room, period), roomSeason.start, period.to);
+        const body = jsonSafe({ name: droom.name, today: droom.today, ...seasonClubs(droom, roomSeason.start, droom.today, period.from), period: periodJson(period) });
         remember(clubCache, cid, { key, body });
         send(res, 200, body);
       }

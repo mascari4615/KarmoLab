@@ -46,8 +46,10 @@ export interface MemberClub {
 export interface ClubsResult {
   /** 시즌 14일 전이면 true (화면은 안내 문장만) */
   hidden: boolean;
-  /** 시즌 출발일 (시즌 시작과 첫 기록 가운데 늦은 날) 부터 오늘까지 일수 */
+  /** 방 시즌 N일째 (시즌 시작일이 1일째, D+N 과 같음). 보는 사람 기간과 무관 */
   seasonDays: number;
+  /** 계산 창 (from ~ to) 일수 */
+  windowDays: number;
   from: string;
   to: string;
   members: MemberClub[];
@@ -111,14 +113,20 @@ function finish(members: MemberClub[]): MemberClub[] {
   });
 }
 
-export function seasonClubs(room: DerivedRoom, seasonStart: string, asOf: string = room.today): ClubsResult {
+/**
+ * seasonStart = 방 시즌 시작 (시즌 일수, 「시즌 N일째」), windowStart = 계산 창 시작 (보는 사람 기간이면 그 from, 아니면 시즌 시작).
+ * 점검 7차 중2: 보는 사람 기간이 시즌 자리에 들어가 7일 칩에서 「지금 7일째」 로 잠겼음
+ */
+export function seasonClubs(room: DerivedRoom, seasonStart: string, asOf: string = room.today, windowStart: string = seasonStart): ClubsResult {
   const first = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? asOf;
-  const from = first > seasonStart ? first : seasonStart;
+  const start = windowStart > seasonStart ? windowStart : seasonStart;
+  const from = first > start ? first : start;
   // 시즌 일수는 D+N 과 같은 정의 (시즌 시작일이 1일째, common.ts seasonDay). 계산 창 from 은 첫 기록부터
   const seasonDays = seasonDay(seasonStart, asOf);
-  // 숨김은 계산 창 (첫 기록부터) 길이로. 시즌이 길어도 기록이 짧으면 숨김
-  const hidden = Math.min(seasonDays, dayDiff(from, asOf) + 1) < CLUB_RULES.minSeasonDays;
+  const windowDays = Math.max(0, dayDiff(from, asOf) + 1);
+  // 숨김은 계산 창 (첫 기록부터) 길이로. 시즌이 길어도 기록이나 고른 기간이 짧으면 숨김
+  const hidden = Math.min(seasonDays, windowDays) < CLUB_RULES.minSeasonDays;
   const members = hidden ? [] : finish(room.tracks.map((t) => memberClub(t, from, asOf)));
   const clubs = (Object.keys(CLUBS) as ClubKey[]).map((key) => ({ key, ...CLUBS[key], memberIds: members.filter((m) => m.club === key).map((m) => m.memberId) }));
-  return { hidden, seasonDays, from, to: asOf, members, clubs };
+  return { hidden, seasonDays, windowDays, from, to: asOf, members, clubs };
 }

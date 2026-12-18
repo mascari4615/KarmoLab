@@ -99,6 +99,26 @@ describe('기간 하나', () => {
     assert.equal(plain.today, '2026-12-17');
   });
 
+  it('보는 사람 기간은 계산 창만, 시즌 일수와 시즌 시작은 방 시즌 (점검 7차 중2)', async () => {
+    for (const prefix of [`/api/rooms/${CODE}`, '/api/demo']) {
+      // 7일 칩: 클럽 「시즌 7일째」 로 잠기던 것. 시즌은 60일째, 창은 7일
+      const c7 = await get(`${prefix}/clubs?from=2026-12-11&to=2026-12-17`);
+      assert.equal(c7.period.source, 'viewer', prefix);
+      assert.equal(c7.seasonDays, 60, prefix);
+      assert.equal(c7.windowDays, 7, prefix);
+      assert.equal(c7.from, '2026-12-11', prefix);
+      assert.equal(c7.hidden, true, prefix);
+      // 30일 칩: 창 30일이면 클럽이 열림
+      const c30 = await get(`${prefix}/clubs?from=2026-11-18&to=2026-12-17`);
+      assert.deepEqual([c30.seasonDays, c30.windowDays, c30.hidden], [60, 30, false], prefix);
+      // 시즌 첫날의 나: 응답 seasonStart 는 방 시즌, 비교 첫 점은 기간 첫날
+      const r = await get(`${prefix}/records?from=2026-12-11&to=2026-12-17`);
+      assert.equal(r.seasonStart, '2026-10-19', prefix);
+      const first = Object.values(r.thenNow as Record<string, { from: { d: string } } | null>).find(Boolean)!;
+      assert.equal(first.from.d, '2026-12-11', prefix);
+    }
+  });
+
   it('보는 사람 기간이 틀리면 방 기본', async () => {
     for (const q of ['from=2026-10-01', 'from=2026-12-01&to=2026-12-20', 'from=2026-12-10&to=2026-12-01', 'from=2026-02-30', 'from=abc', 'from=']) {
       const d = await get(`/api/rooms/${CODE}/derived?${q}`);
