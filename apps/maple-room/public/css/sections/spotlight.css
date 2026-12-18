@@ -97,6 +97,16 @@
 .sp-g-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-sm)}
 .sp-g small{font-size:var(--fs-xs);color:var(--fg-3)}
 
+/* 내일 예보 (C4) */
+.sp-fc-room{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-2);padding:var(--sp-3);border-radius:var(--radius-sm);background:var(--surface-2)}
+.sp-fc-room.sky-sun{background:linear-gradient(120deg,var(--acc-soft),var(--surface-2) 70%)}
+.sp-fc-room.sky-rain{background:linear-gradient(120deg,var(--sky-soft),var(--surface-2) 70%)}
+.sp-fc-room div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);color:var(--fg-2)}
+.sp-fc-big{font-size:var(--fs-xl);color:var(--fg)}
+.sp-sky{flex:none}
+.sp-fc li .sp-who{flex:none;max-width:38%}
+.sp-fc li .sp-right{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+
 /* 레벨 스플릿 (C9) */
 .sp-sps{list-style:none;margin:var(--sp-2) 0 0;padding:0}
 .sp-sp{display:flex;align-items:center;gap:var(--sp-2);padding:3px 0;font-size:var(--fs-xs)}

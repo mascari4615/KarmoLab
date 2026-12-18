@@ -70,6 +70,7 @@ export const SECTIONS = [
   'style',
   'expshare',
   'gauge',
+  'forecast',
   'splits',
   'manage',
   'settings',

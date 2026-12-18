@@ -24,6 +24,7 @@ import { form } from '../derive/form.ts';
 import { playStyle } from '../derive/play-style.ts';
 import { expShare } from '../derive/exp-share.ts';
 import { levelGauge } from '../derive/level-gauge.ts';
+import { forecast } from '../derive/forecast.ts';
 import { levelSplits } from '../derive/level-splits.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -47,6 +48,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     style: playStyle(droom, from, today),
     share: expShare(comp, from, today),
     gauge: levelGauge(droom, today),
+    forecast: forecast(droom, today),
     splits: levelSplits(droom, from, today),
   });
 }
