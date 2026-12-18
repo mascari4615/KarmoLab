@@ -81,6 +81,7 @@ export const SECTIONS = [
   'gtype',
   'gainbox',
   'rankspread',
+  'weeksplit',
   'manage',
   'settings',
   'memberprefs',

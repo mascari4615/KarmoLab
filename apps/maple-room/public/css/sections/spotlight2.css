@@ -98,3 +98,27 @@
 .sx-rs-bar i{display:block;height:100%}
 .sx-rs-avg{flex:none;width:52px;text-align:right;display:flex;flex-direction:column}
 .sx-rs-avg small{font-size:var(--fs-2xs);color:var(--fg-3)}
+
+/* 주중 주말 (C28), 노력 범위 (C14), 예상 적중 (C27), 헥사 (C23) 공용 줄 */
+.sx-ws,.sx-ef,.sx-et,.sx-hx{flex-direction:column;align-items:stretch !important;gap:4px !important}
+.sx-ws-head{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.sx-ws-r,.sx-ef-w{margin-left:auto;font-size:var(--fs-sm);color:var(--fg)}
+.sx-ws-line{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.sx-ws-line .sp-ax{width:32px}
+.sx-ws-v{flex:none;width:72px;text-align:right;font-size:var(--fs-xs);color:var(--fg-2)}
+.sx-wk{background:var(--sky)}
+.sx-we{background:var(--acc)}
+.sx-ef-w.below{color:var(--down)}
+.sx-ef-w.above{color:var(--up)}
+.sx-ef-track{position:relative;height:16px;margin:4px 8px;border-radius:var(--pill);background:var(--surface-2)}
+.sx-ef-band{position:absolute;top:3px;bottom:3px;border-radius:var(--pill);background:color-mix(in srgb,var(--fg-3) 45%,transparent)}
+.sx-ef-dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;box-shadow:0 0 0 2px var(--surface)}
+.sx-ef-nums{display:flex;justify-content:space-between;gap:var(--sp-2);font-size:var(--fs-xs);color:var(--fg-3);flex-wrap:wrap}
+.sx-ef-nums b{color:var(--fg)}
+.sx-et-mae{margin-left:auto;font-size:var(--fs-xs);color:var(--fg-3)}
+.sx-et-mae b{color:var(--fg)}
+.sx-et-last,.sx-et-more,.sx-hx-t{margin:0;font-size:var(--fs-xs);color:var(--fg-2);overflow-wrap:anywhere}
+.sx-et-more{color:var(--fg-3)}
+.sx-hx-p{margin-left:auto;font-size:var(--fs-xs);color:var(--fg-3)}
+.sx-hx-p b{font-size:var(--fs-md);color:var(--fg)}
+.sx-hx-bar{flex:none;height:10px}
