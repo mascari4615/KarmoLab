@@ -3,7 +3,8 @@
  * - votes.ts 와 같은 방식: 방 저장본과 따로 같은 데이터 폴더의 maple-room-social.json, 임시 파일 뒤 rename
  * - 쓰는 사람은 로그인 없음. 기기 토큰을 방 코드와 섞은 해시 (VoteStore.voterKey) 로만 저장
  * - 응원, 예측은 보기 링크로 가능 (기기당 대상당 하루 1회). 개인 목표, 내기는 편집 키 (부르는 쪽이 확인)
- * - 속도 제한: IP 분당 쓰기, 방 시간당 새 쓰기, IP 마다 방 하루 새 기기 수 (편집 키 쓰기는 방 시간당만). 기록은 메모리 (재시작하면 비워짐)
+ * - 속도 제한: IP 분당 쓰기, 방 시간당 새 쓰기, IP 마다 방 하루 새 기기 수 (편집 키 쓰기는 방 시간당만, 열쇠 따로). 분, 시간 기록은 메모리 (재시작하면 비워짐),
+ *   하루 새 기기 기록은 저장본 devices (IP 가명, 오늘 것만) 라 재시작해도 이어짐
  *   같은 기기의 예측 고치기는 방 상한 대신 기기 시간당 상한 (한 기기가 고치기를 반복해 방 전체 쓰기를 막지 못하게)
  * - 깨진 파일은 옆에 보존하고 빈 상태로 시작. path 가 없으면 메모리만 (시험)
  * - 저장은 json-file.ts (실패는 로그만, saveDelayMs 디바운스. 운영 2초). 종료 때 flush
@@ -129,7 +130,7 @@ export class SocialStore {
   private readonly ipTags: DailyHmac;
   private prunedAt = 0;
   private readonly hits = new Map<string, number[]>();
-  /** 'ip|방|날' -> 그날 새 기기 해시들 */
+  /** 'IP 가명|방|날' -> 그날 새 기기 해시들 (저장본 devices 와 오갈 때 오늘 것만) */
   private readonly devices = new Map<string, Set<string>>();
 
   constructor(filePath: string | null, now: () => number = () => Date.now(), saveDelayMs = 0) {
