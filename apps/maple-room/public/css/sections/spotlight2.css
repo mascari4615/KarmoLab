@@ -72,3 +72,7 @@
 @container (max-width:640px){.sx-pw-w:nth-last-child(n+7){display:none}}
 @container (max-width:460px){.sx-pw-w:nth-last-child(n+5){display:none}}
 @container (max-width:300px){.sx-pw-w:nth-last-child(n+3){display:none}}
+
+/* 캐릭터 나이 (C30) */
+.sx-age .sp-who{flex:none;width:84px}
+.sx-age .sp-right{flex:none;width:42%}

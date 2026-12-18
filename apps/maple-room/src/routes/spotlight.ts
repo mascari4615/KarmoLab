@@ -37,6 +37,7 @@ import { growthType } from '../derive/growth-type.ts';
 import { roomMeter } from '../derive/room-meter.ts';
 import { festival } from '../derive/festival.ts';
 import { perfectWeek } from '../derive/perfect-week.ts';
+import { charAge } from '../derive/char-age.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -66,6 +67,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     meter: roomMeter(droom, from, today),
     festival: festival(droom, from, today),
     perfect: perfectWeek(droom, from, today),
+    age: charAge(droom, today),
   });
 }
 
