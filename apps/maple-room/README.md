@@ -150,6 +150,21 @@ npm run typecheck
 - 초반 (기록 1~2일) 빈 상태: 단계 칭호와 점수 분해는 「기록 둘째 날부터」, 궁합은 「같이 본 날 7일부터 (지금 n일)」, 구간 최고는 구간마다 「n일 뒤」, 해설은 「기록 첫날」, 사다리는 「기록 둘째 날부터」 (새 캐릭터는 생성일 기준), 링은 경험치 링 「둘째 날부터」, 표식은 「둘째 날부터 선」, 백분위는 표본 수
 - 보류 (넥슨 추가 호출이나 새 저장이 필요): B24 알림 구독 (구독 저장과 웹 푸시). B6, B22 는 아래 「직업 1위와 베스트 드레서」 절로 구현. B9, B15, B21, B26, B28 은 아래 「멤버 꾸미기」 절로 구현
 
+## 분야별 1등과 한눈에 보는 그림 (3차 아이디어 묶음, 넥슨 호출 0, 쓰기 없음)
+
+- API (`routes/spotlight.ts`, `roomsRoute` 보다 앞): `GET /api/rooms/:code/spotlight`, `GET /api/demo/spotlight` (`?v=day1|day2|empty`). 보기 링크로 읽기, 숨긴 멤버 제외, 공개 id, 멤버는 id, 이름, 직업만. 기간 = `period.ts` (방 시즌 또는 `?from&to`), 응답 `period` 와 `past` (기간 끝이 가장 늦은 기록보다 앞). 캐시 열쇠 = 방 묶음 열쇠 + 매일 수집 시각 + 설정 rev + 기간. 구경만 멤버 (B15) 는 겨루는 판 (왕관, 상대 전적, 점유율) 에서만 빠짐. 화면 자료는 `js/spotlight.js` (보는 사람 기간을 여기서 붙임), 모양은 `css/sections/spotlight.css` (`sp-` 접두). 계산의 「실제 하루」 = 그날과 전날이 둘 다 실제 점 (`derive/spot-days.ts exactDays`, 나눠 채운 날과 가상 출발점 제외, 음수는 0)
+- 분야별 1등 C1 (`derive/awards.ts`, 구역 `awards` 경쟁 > 왕관): 11 분야 (총 증가, 레벨업, 최고 하루, 성장일, 연속, 하루 1등, 스펙 %, 유니온, 안정, 막판 스퍼트, 컴백) 1등 카드와 2등과의 격차, 사람별 왕관 수. 동점은 모두 1등. 안정과 막판 스퍼트는 실제 하루 7일부터, 막판 스퍼트는 달력 최근 3일, 컴백은 2일 이상 쉰 뒤
+- 상대 전적 C2 (`derive/h2h.ts`, 구역 `h2h` 경쟁 > 왕관): 그날 둘 다 실제 하루면 한 판, 각자 기간 평균 대비 더 오른 쪽이 승 (레벨 무관). 멤버 x 멤버 격자와 승률 순. 기간 끝날 실시간 점은 판정 안 함. 판이 없는 멤버는 격자 밖 한 줄
+- 요즘 폼 C5 (`derive/form.ts`, 구역 `formcard` 경쟁 > 왕관): 최근 7일 대 기간 (하루 평균, 오른 날, 최고 하루, 7일당 레벨업), 하루 평균 ±15% 로 상승세, 하락세
+- 사냥 대 스펙 C3 (`derive/quadrant.ts`, 구역 `quadrant` 성장 > 스타일): 가로 = 기간 증가 / 출발 레벨 (Lv.200 하한) 한 레벨 필요 경험치, 세로 = from 부터 전투력 상승률. 방 중앙값으로 네 칸, 두 축 로그 눈금
+- 플레이 스타일 C8 (`derive/play-style.ts`, 구역 `style` 성장 > 스타일): 꾸준함, 폭발력, 주말 비중, 회복력, 가속도, 스펙 투자 0~100 레이더와 방 평균 점선. 실제 하루 7일부터
+- 레벨 스플릿 C9 (`derive/level-splits.ts`, 구역 `splits` 성장 > 스타일): 레벨 하나에 걸린 날 (최근 12), 앞보다 빠르면 초록, 구멍 사이 도착은 「쯤」, 진행 중 레벨은 점선. 시작 레벨은 도착일을 몰라 그다음부터
+- 경험치 점유율 C6 + 그날 1등 띠 C32 (`derive/exp-share.ts`, 구역 `expshare` 성장 > 판세): 도넛 = 기간 총 증가 (총 증가왕과 같은 기준) 몫, 날 막대 = 그날 실제 하루 몫 100%, 띠 = 그날 단독 1등 색 (동점 회색). 90일 넘으면 최근 90일
+- 레벨 게이지 C7 (`derive/level-gauge.ts`, 구역 `gauge` 성장 > 판세): 지금 레벨 % 원, 오늘 채운 몫 (레벨업 날은 0 부터), 다음 레벨까지 날 (`daysToLevel`). 지난 기간이면 「그날」 기준
+- 내일 예보 C4 (`derive/forecast.ts`, 구역 `forecast` 성장 > 판세): 같은 요일 최근 8주 0.6 + 최근 7일 0.4, 70% 맑음, 40% 구름, 아래 비. 실제 기록 3일부터, 오늘 실시간 점 제외, 지난 기간이면 안 냄
+- 초반 (기록 1~2일) 빈 상태: 1등, 전적, 사분면, 점유율은 「기록 둘째 날부터」 (안정, 스퍼트, 스타일은 7일부터), 폼은 「9일째부터」, 예보는 「실제 기록 3일부터」, 스플릿은 「레벨업 두 번부터」, 게이지는 첫날도 채움 (「오늘 첫 기록」)
+- 아이디어 정본과 보류: memo `projects/maple-room/feature-ideas-round3-20261218.md`
+
 ## 직업 1위와 베스트 드레서 (2차 B6, B22, 주간 수집에 얹음)
 
 - 넥슨 필드: 공식 문서 yaml (`openapi.nexon.com/static/api/maplestory/18_ko_*.yaml` OverallRanking, `14_ko_*.yaml` cashitem-equipment) 과 실측 6회 (2026-12-18, 키는 프로세스 환경에만). ranking/overall 에 world_name + class 만 주면 1쪽 200줄, 첫 줄 `ranking` 1, `character_level`, `character_exp` (그 레벨 안 경험치). cashitem-equipment 는 프리셋을 쓰는 캐릭터면 `cash_item_equipment_base` 에 프리셋 밖 몇 칸 (투명 장비 등) 만 있고 실제 코디는 `cash_item_equipment_preset_<preset_no>`
@@ -388,6 +403,7 @@ npm run typecheck
   | 탭 | 칩 | 구역 |
   | --- | --- | --- |
   | 경쟁 | 오늘 | (순위 크게), 추월과 예상, 오늘의 칭호, 우리만의 점수, 점수 분해, 라이벌 |
+  | 경쟁 | 왕관 | 분야별 1등, 상대 전적, 요즘 폼 |
   | 경쟁 | 대결 | 7일 결투, 월간 토너먼트, 2부 리그 |
   | 경쟁 | 시즌 | 시즌 레이스, 아바타 트랙, 순위 변동, 등반 (시즌 흐름은 여기 한 곳) |
   | 경쟁 | 업적 | 서버 순위, 업적 레이스, 단계 칭호 |
@@ -396,6 +412,7 @@ npm run typecheck
   | 주간 | 결산 | 결산 카드, 썬데이, 칭호 희귀도 |
   | 기록 | 잔디 / 비교 | 잔디, 고스트, 활동 링 / 시즌 첫날의 나, 성향 클럽, 궁합, 구간 최고 |
   | 성장 | 그래프 / 능력 | 기간, 멤버, 성장 그래프, 비교 표, 요일, 페이서, 사건 표식 / 능력 비교, 심볼 숙제, 환산, 고지 사다리, 전투력 백분위, 상세 |
+  | 성장 | 스타일 / 판세 | 사냥 대 스펙, 플레이 스타일, 레벨 스플릿 / 경험치 점유율과 그날 1등 띠, 레벨 게이지, 내일 예보 |
   | 소식 | 소식 / 놀이 | 소식 (댓글), 한 줄 해설, 하루 경계 / 운세, 순위 줄 배경, 단톡방 공유 |
   | 장비 | 변화 / 전당 | 장비 소식과 비교 / 장비 전당 |
 
@@ -467,6 +484,7 @@ npm run typecheck
 | 2차 멤버 꾸미기, 두 배 도전, 시즌 보관함 (B9, B15, B21, B26, B28) | `src/derive/member-prefs.ts`, `double-challenge.ts`, `season-archive.ts` (+ `member-prefs.test.ts`), `src/routes/member-prefs.ts`, `seasons.ts` (+ `member-prefs.test.ts`), `fixtures/demo-prefs.json`, `public/js/prefs.js`, `public/js/sections/memberprefs.js`, `challenge.js`, `seasons.js`, `css/sections/prefs.css` (`pf-` 접두) | `room-settings.ts` 필드 둘, `store.ts` `Room.seasons` 와 메서드 둘, `routes/contests.ts`, `routes/derived.ts`, `derive/bundle.ts`, `sections/rank.js`, `sections/detail.js`, `sections/index.js`, `app.ts`, `index.html` link |
 | 2차 쓰기 놀이 (찌르기 B1, 소식 댓글 B25) | `src/derive/poke.ts`, `derive/comments.ts` (+ `poke.test.ts`), `src/routes/writeplay.test.ts`, `src/screen-comments.test.ts`, `public/js/comments.js`, `public/js/sections/poke.js`, `css/sections/writeplay.css` (`wp-` 접두) | `social.ts`, `routes/social.ts`, `fixtures/demo-social.json`, `sections/index.js`, `index.html` link, `sections/feed.js` 훅 한 줄, `sections/weekboard.js` 찌르기 한 줄과 아이콘 |
 | 2차 직업 1위와 베스트 드레서 (B6, B22) | `src/derive/dresser.ts`, `src/routes/dresser.ts` (+ `dresser.test.ts`), `fixtures/demo-dresser.json`, `public/js/sections/joblead.js`, `dresser.js`, `css/sections/dresser.css` | `collect/weekly.ts` 호출 한 묶음, `derive/weekly-extra.ts` (`classTopOf`, `outfitOf`, `jobLeadView`), `derive/ranking.ts` `WeeklyEntry` 선택 필드 둘, `votes.ts` `dress` 상자, `fixtures/demo-8c.json`, `sections/index.js`, `app.ts`, `index.html` link |
+| 3차 분야별 1등과 그림 (C1~C9, C32) | `src/derive/spot-days.ts`, `awards.ts`, `h2h.ts`, `quadrant.ts`, `form.ts`, `play-style.ts`, `exp-share.ts`, `level-gauge.ts`, `forecast.ts`, `level-splits.ts` (+ 시험), `src/routes/spotlight.ts` (+ 시험), `public/js/spotlight.js`, `public/js/sections/awards.js`, `h2h.js`, `formcard.js`, `quadrant.js`, `style.js`, `splits.js`, `expshare.js`, `gauge.js`, `forecast.js`, `css/sections/spotlight.css` (`sp-` 접두) | `sections/index.js`, `shell.js` (`TABS` 칩 셋, `LAYOUT` 줄), `app.ts`, `index.html` link |
 
 저장 형식 (`store.ts` 의 `Room`, `Member`) 에 필드를 더하는 묶음은 선택 필드 (`?`) 로만 더해 옛 저장본을 그대로 읽게 한다.
 
