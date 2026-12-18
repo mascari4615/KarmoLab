@@ -728,6 +728,8 @@ export class MapleRoomStore {
         if (!withLive) continue;
         // 실시간 union 은 하루 한 번. 같은 날 다음 갱신은 그날 받은 값을 이어 씀
         const withUnion = member.unionDay !== today;
+        // 한 점을 다 못 받을 몫이면 이 멤버는 부르지 않음 (basic, stat 만 받고 union 에서 막히면 그 호출이 버려짐). union 을 이미 받은 뒤 멤버는 2회로 될 수 있어 다음으로
+        if (roomLeft() < (withUnion ? 3 : 2) || this.client.callsLeft < (withUnion ? 3 : 2)) continue;
         const live = await this.client.point(ocid, undefined, meter, withUnion);
         if (live) {
           live.point.d = today;
@@ -796,7 +798,10 @@ export class MapleRoomStore {
 
   /**
    * 매일 수집 (collect/daily-run.ts) 의 방 하나. 어제 확정값, 장비, 심볼, 헥사를 방 몫 안에서.
-   * - 실시간 오늘 기록은 안 부름. 방 몫에서 오늘 기록 한 회차 (멤버당 3) 는 남겨 둠 (우선순위 오늘 기록 > 과거 > 장비 > 스냅샷)
+   * - 실시간 오늘 기록은 안 부름. 새벽에는 오늘 값이 아직 의미 없어 어제 확정값이 먼저:
+   *   남길 몫 = min(오늘 기록 못 받은 멤버 x 3, 남은 방 몫 - 어제 확정값이 필요한 멤버 x 3).
+   *   방 몫이 둘 다 담으면 (6명 이하, 방 몫 38) 오늘 기록 한 회차를 남기고, 못 담으면 확정값을 먼저 받고 남은 만큼만 남김
+   *   (우선순위 어제 확정값 > 오늘 기록 > 장비 > 스냅샷)
    * - 갱신 간격 (cooldown) 무시. 같은 방 작업 중이면 끝날 때까지 기다림
    * - budget = 전역 예산 소진 (매일 수집 멈춤), quota = 이 방 몫 없음 (다음 방), closing = 종료 중
    */
@@ -812,10 +817,12 @@ export class MapleRoomStore {
     const visible = room.members.filter((m) => !m.hidden);
     if (!visible.length || !this.hasKey) return 'empty';
     if (this.client.callsLeft < CONFIRM_CALLS) return 'budget';
-    // 오늘 기록을 아직 못 받은 멤버 몫만 남김
     const today = kstDate(this.now());
+    const until = confirmedUntil(this.now());
     const waiting = visible.filter((m) => !m.liveAt || kstDate(m.liveAt) !== today).length;
-    const reserve = Math.min(this.roomDailyCalls, waiting * CONFIRM_CALLS);
+    // 어제 확정값이 아직 없는 멤버 (생성 전 날은 빼고). 이 몫은 남기지 않고 먼저 씀
+    const needConfirm = visible.filter((m) => until >= m.created && !m.series.some((p) => p.d === until && !p.live)).length;
+    const reserve = Math.max(0, Math.min(waiting * CONFIRM_CALLS, this.quotaLeft(code) - needConfirm * CONFIRM_CALLS));
     if (this.quotaLeft(code) - reserve <= 0) return 'quota';
     const guard = this.lock(code);
     try {

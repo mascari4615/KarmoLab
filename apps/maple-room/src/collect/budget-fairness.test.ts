@@ -2,13 +2,14 @@
  * 하루 예산 공정성 시험 (리뷰 4 상1, 중2). 가짜 넥슨, 가짜 시계, 넥슨 호출 0
  * - 주간 수집은 오늘 남은 방 몫, 오늘 더 생길 방 몫, 남은 상세 몫을 건드리지 않음 (주간이 있는 날에도 낮 갱신이 굶지 않음)
  * - 방이 적으면 주간이 실제로 돎
+ * - 매일 새벽 수집은 어제 확정값이 먼저. 12명 방도 새벽에 12명 확정값을 받음
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { NexonMapleClient, detailDailyCallsFor, type Fetcher } from './nexon.ts';
+import { NexonMapleClient, detailDailyCallsFor, kstDate, type Fetcher } from './nexon.ts';
 import { MapleRoomStore, roomDailyCallsFor } from '../store.ts';
 import { DailyCollector } from './daily-run.ts';
 
@@ -74,6 +75,7 @@ async function world(rooms: number, members: number, budget: number, day: string
 }
 
 const liveToday = (store: MapleRoomStore, code: string, today: string) => store.getRoom(code)!.members.filter((m) => m.series.some((p) => p.d === today && p.live)).length;
+const confirmed = (store: MapleRoomStore, code: string, d: string) => store.getRoom(code)!.members.filter((m) => m.series.some((p) => p.d === d && !p.live)).length;
 const weeklyCount = (store: MapleRoomStore) => store.dailyOrder().reduce((n, c) => n + store.getRoom(c)!.members.filter((m) => m.weekly?.list.length).length, 0);
 
 describe('하루 예산 공정성', () => {
@@ -113,5 +115,27 @@ describe('하루 예산 공정성', () => {
     w.setNow(kst(day, 2, 15));
     await w.daily.tick();
     assert.equal(weeklyCount(w.store), 12, w.logs.join(' / '));
+  });
+
+  it('12명 방은 새벽 수집에서 12명 모두 어제 확정값을 받음 (하루 예산 900, 방 몫 38)', async () => {
+    const day = '2026-12-17';
+    const w = await world(1, 12, 900, day);
+    w.setNow(kst(day, 2, 15));
+    await w.daily.tick();
+    const code = w.store.dailyOrder()[0];
+    assert.equal(confirmed(w.store, code, kstDate(kst(day, 2, 15) - DAY)), 12, w.logs.join(' / '));
+  });
+
+  it('6명 방은 새벽에 확정값 6명을 받고도 오늘 기록 6명분을 남김', async () => {
+    const day = '2026-12-17';
+    const w = await world(1, 6, 900, day);
+    w.setNow(kst(day, 2, 15));
+    await w.daily.tick();
+    const code = w.store.dailyOrder()[0];
+    assert.equal(confirmed(w.store, code, '2026-12-16'), 6);
+    w.setNow(kst(day, 12));
+    assert.equal(w.store.refresh(code).ok, true);
+    await w.store.idle(code);
+    assert.equal(liveToday(w.store, code, day), 6);
   });
 });
