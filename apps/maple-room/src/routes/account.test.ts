@@ -61,6 +61,22 @@ describe('계정 묶음 API', () => {
     assert.ok(body.hall.members >= 1);
   });
 
+  it('모의 방 8c 나머지: 직업 순위 (빈 응답 주는 지난 값), 부캐, 패션왕, 연무장, 리플레이 id 없음', async () => {
+    const { body, text } = await get('/api/demo/account');
+    const byName = (rows: any[]) => new Map(rows.map((r) => [r.name, r]));
+    const job = byName(body.extra.jobRank.rows);
+    assert.equal(job.get('꾸준토끼').rank, 9);
+    assert.match(job.get('꾸준토끼').news, /10위 안 진입/);
+    assert.deepEqual([job.get('뉴비샛별').rank, job.get('뉴비샛별').stale], [180, true]);
+    const alts = byName(body.extra.alts.rows);
+    assert.deepEqual([alts.get('늦깎이').role, alts.get('늦깎이').main.cls], ['alt', '아크']);
+    assert.equal(alts.get('잠수함').growing, true);
+    assert.deepEqual(body.extra.fashion.kings.length, 1);
+    assert.equal(byName(body.extra.fashion.rows).get('주말전사').changes, 2);
+    assert.equal(body.extra.practice.rows[0].name, '잠수함');
+    assert.ok(!text.includes('demo-rp-'));
+  });
+
   it('첫날 변형: 숙제 칸은 비교 못 함이고 주간 기록은 기록 범위 안 것만', async () => {
     const { body } = await get('/api/demo/account?v=day1');
     assert.ok(body.homework.rows.every((r: any) => !r.compared));

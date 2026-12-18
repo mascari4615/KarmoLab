@@ -33,6 +33,7 @@ export const SECTIONS = [
   'backdrop',
   'server',
   'trophy',
+  'jobplay',
   'hexagon',
   'feed',
   'fortune',
