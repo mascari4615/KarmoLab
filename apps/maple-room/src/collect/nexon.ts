@@ -162,8 +162,22 @@ export class NexonMapleClient {
           this.poolDay = saved.poolDay;
           for (const [name, n] of Object.entries(saved.pools)) if (Number.isInteger(n)) this.pools.set(name, n);
         }
-      } catch {
-        /* 파일 없음이나 깨짐은 0 부터 */
+      } catch (error) {
+        // 파일 없음은 0 부터. 있는데 못 읽고 오늘 고친 파일이면 그날 쓴 수를 모르니 오늘은 다 쓴 것으로 (점검 7차 하5)
+        if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+          const today = kstDate(Date.now());
+          let mtime = 0;
+          try {
+            mtime = fs.statSync(budgetPath).mtimeMs;
+          } catch {
+            /* 파일이 없음 (폴더 자리 문제 등) = 0 부터 */
+          }
+          if (mtime && kstDate(mtime) === today) {
+            this.callDay = today;
+            this.callCount = dailyLimit;
+            console.error('[maple-room] 호출 수 파일을 못 읽어 오늘은 넥슨 호출을 멈춤:', error);
+          }
+        }
       }
     }
   }
@@ -173,15 +187,18 @@ export class NexonMapleClient {
     return this.callDay === kstDate(Date.now()) ? Math.max(0, this.dailyLimit - this.callCount) : this.dailyLimit;
   }
 
-  private persistBudget(): void {
-    if (!this.budgetPath) return;
+  /** 저장 성공이면 true (파일 경로가 없으면 메모리만이라 true) */
+  private persistBudget(): boolean {
+    if (!this.budgetPath) return true;
     const tmp = `${this.budgetPath}.${process.pid}.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.budgetPath), { recursive: true });
       fs.writeFileSync(tmp, JSON.stringify({ day: this.callDay, count: this.callCount, poolDay: this.poolDay, pools: Object.fromEntries(this.pools) } satisfies BudgetFile));
       fs.renameSync(tmp, this.budgetPath);
+      return true;
     } catch (error) {
       console.error('[maple-room] 호출 수 저장 실패:', error);
+      return false;
     }
   }
 
@@ -195,7 +212,11 @@ export class NexonMapleClient {
     if (this.callCount >= this.dailyLimit) throw new Error('budget');
     meter?.spend();
     this.callCount += 1;
-    this.persistBudget();
+    // 저장 실패면 그날 남은 호출을 0 으로 보고 멈춤. 재시작하면 파일의 옛 수로 시작해 하루 한도를 넘을 수 있어서 (점검 7차 하5)
+    if (!this.persistBudget()) {
+      this.callCount = this.dailyLimit;
+      throw new Error('budget');
+    }
   }
 
   /**

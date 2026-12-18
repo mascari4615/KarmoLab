@@ -139,3 +139,32 @@ describe('하루 예산 공정성', () => {
     assert.equal(liveToday(w.store, code, day), 6);
   });
 });
+
+describe('호출 수 파일 (점검 7차 하5)', () => {
+  const ok: Fetcher = async () => ({ status: 200, json: async () => ({ ocid: 'x' }) });
+
+  it('저장에 실패하면 그 호출부터 그날 멈춤 (재시작 뒤 옛 수로 한도를 넘지 않게)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-budget-'));
+    // 부모 자리가 파일이라 저장 폴더를 못 만듦
+    fs.writeFileSync(path.join(dir, 'blocker'), 'x');
+    let fetches = 0;
+    const client = new NexonMapleClient('k', async (u, h) => { fetches += 1; return ok(u, h); }, 0, 900, path.join(dir, 'blocker', 'budget.json'));
+    await assert.rejects(client.get('/id', { character_name: 'a' }), /budget/);
+    assert.equal(fetches, 0);
+    assert.equal(client.callsLeft, 0);
+    await assert.rejects(client.get('/id', { character_name: 'b' }), /budget/);
+    assert.equal(fetches, 0);
+  });
+
+  it('파일이 깨졌고 오늘 고친 것이면 오늘은 다 쓴 것으로, 지난 날 파일이면 0 부터', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-budget-'));
+    const file = path.join(dir, 'budget.json');
+    fs.writeFileSync(file, '{ broken');
+    assert.equal(new NexonMapleClient('k', ok, 0, 900, file).callsLeft, 0);
+    const old = new Date(Date.now() - 3 * 86400e3);
+    fs.utimesSync(file, old, old);
+    assert.equal(new NexonMapleClient('k', ok, 0, 900, file).callsLeft, 900);
+    // 파일 없음은 0 부터
+    assert.equal(new NexonMapleClient('k', ok, 0, 900, path.join(dir, 'none.json')).callsLeft, 900);
+  });
+});
