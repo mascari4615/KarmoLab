@@ -99,3 +99,5 @@
 .d4-lr{flex-basis:100%}
 .d4-lr i{background:var(--sky)}
 
+/* 숨은 통계 (D5) */
+.d4-fact{margin:var(--sp-3) 0 0;font-size:var(--fs-lg);font-weight:800;color:var(--fg);overflow-wrap:anywhere}

@@ -60,6 +60,7 @@ import { weekBingo } from '../derive/week-bingo.ts';
 import { weekVsLast } from '../derive/week-vs-last.ts';
 import { thatDay } from '../derive/that-day.ts';
 import { laurel } from '../derive/laurel.ts';
+import { dailyFact } from '../derive/daily-fact.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
 import { demoPrefs } from './member-prefs.ts';
@@ -116,6 +117,7 @@ export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string
     weekvs: weekVsLast(droom, from, today),
     thatday: thatDay(droom, compIds, from, today),
     laurel: laurel(comp, from, today),
+    fact: dailyFact(droom, comp, from, today),
     // 4차 끝
   });
 }

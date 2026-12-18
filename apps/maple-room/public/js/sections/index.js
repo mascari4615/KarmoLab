@@ -100,6 +100,7 @@ export const SECTIONS = [
   'pairstreak',
   'thatday',
   'laurel',
+  'dailyfact',
   'manage',
   'settings',
   'memberprefs',
