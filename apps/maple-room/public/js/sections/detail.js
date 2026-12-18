@@ -8,6 +8,7 @@ import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHa
 import { drawLines } from '../chart.js';
 import { md, lv as lvText, num, clock } from '../format.js';
 import { summaryHtml, drawRadar } from '../detail.js';
+import { showcaseChips } from '../prefs.js';
 
 const TABS = [['summary', '요약'], ['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
 const DEFAULT_TAB = 'summary';
@@ -148,7 +149,7 @@ function sheet(m, tab) {
   const p = m.series[m.series.length - 1];
   const k = roomId() + '|' + m.id + '|' + tab;
   const entry = got.get(k);
-  $('dtHead').innerHTML = `<i class="dt-bar" style="--c:${colorOf(m)}"></i><div class="dt-who"><b>${esc(m.name)}</b><small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small>${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
+  $('dtHead').innerHTML = `<i class="dt-bar" style="--c:${colorOf(m)}"></i><div class="dt-who"><b>${esc(m.name)}</b>${showcaseChips(m.id, true)}<small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small>${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
   const tabs = $('dtTabs'); tabs.innerHTML = '';
   for (const [t, l] of TABS) {
     const b = document.createElement('button'); b.textContent = l; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === tab));

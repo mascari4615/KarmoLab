@@ -20,6 +20,7 @@ import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './c
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
 import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } from './room-settings.ts';
+import type { FrozenSeason } from './derive/season-archive.ts';
 import { WEEKLY_CALLS_PER_MEMBER } from './collect/weekly.ts';
 
 /** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
@@ -123,6 +124,8 @@ export interface Room {
   members: Member[];
   /** 방 설정 (시즌, 페이서, 배경, 결투 짝). room-settings.ts. 옛 저장본에는 없음 = 기본값 */
   settings?: RoomSettings;
+  /** 지난 시즌 보관함 (2차 B28, derive/season-archive.ts). 얼린 글자와 수만. 옛 저장본에는 없음 */
+  seasons?: FrozenSeason[];
 }
 
 interface State {
@@ -913,6 +916,27 @@ export class MapleRoomStore {
     return this.changeSettings(code, (s) => {
       s.pacer = null;
     });
+  }
+
+  /** 멤버 꾸미기와 두 배 도전 (routes/member-prefs.ts). 검증은 경로가, 바뀐 것만 방 활동 (changeSettings 와 같은 규칙) */
+  updateSettings(code: string, apply: (s: RoomSettings) => void): 'ok' | 'same' | 'no_room' {
+    return this.changeSettings(code, apply);
+  }
+
+  /** 시즌 끝내기 (routes/seasons.ts): 얼린 시즌을 보관함에 넣고 새 시즌 시작일로. 한 번에 저장 */
+  endSeason(code: string, list: FrozenSeason[], nextStart: string): 'ok' | 'no_room' {
+    const room = this.getRoom(code);
+    if (!room) return 'no_room';
+    room.seasons = list;
+    const result = this.changeSettings(code, (s) => {
+      s.seasonStart = nextStart;
+      s.seasonEnd = null;
+    });
+    if (result === 'same') {
+      room.editedAt = this.now();
+      this.save();
+    }
+    return 'ok';
   }
 
   /** 페이서가 있는 방 (매일 수집 순서) */

@@ -16,6 +16,7 @@ export const SECTIONS = [
   'vote',
   'cheer',
   'poke',
+  'challenge',
   'mygoal',
   'bets',
   'rarity',
@@ -44,6 +45,7 @@ export const SECTIONS = [
   'ghost',
   'then-now',
   'climb',
+  'seasons',
   'equipment',
   'hall',
   'recap',
@@ -61,4 +63,5 @@ export const SECTIONS = [
   'powerrank',
   'manage',
   'settings',
+  'memberprefs',
 ];

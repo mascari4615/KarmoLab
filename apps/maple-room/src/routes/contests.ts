@@ -28,27 +28,31 @@ import { equipNewsInputs } from '../collect/equipment.ts';
 import { demoSource } from './demo.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf } from '../period.ts';
 import type { Season } from '../room-settings.ts';
+import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
+import { demoPrefs } from './member-prefs.ts';
 
 const CACHE_MAX = 32;
 
 /** 페이서 (실제 방은 방 설정 room-settings.ts pacerInput, 모의 방은 fixtures/demo-pacer.json) */
 type WithPacer = { pacer?: MemberInput | null };
 /** 방 설정에서 읽는 결투 지정 짝과 고른 배경 (멤버 id 는 공개 id) */
-type Picks = Pick<RoomSettings, 'duelPairs' | 'backdrops'>;
+type Picks = Pick<RoomSettings, 'duelPairs' | 'backdrops' | 'prefs'>;
 
 export function contestsBody(room: Pick<Room, 'name' | 'members'> & WithPacer, seasonStart: string, picks: Picks = {}, upTo?: string): unknown {
   const visible = room.members.filter((m) => !m.hidden);
   const members = visible.map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
   const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(upTo ? { today: upTo } : {}) });
   const today = droom.today;
+  // 「구경만」 멤버 (2차 B15) 는 결투, 토너먼트, 리그에서 뺌 (derive/member-prefs.ts)
+  const comp = withoutSpectators(droom, spectatorIds(picks.prefs));
   const equip = equipNewsInputs(visible).map((e) => ({ d: e.d, memberId: e.memberId, kind: e.line.kind }));
   return jsonSafe({
     today,
     members: droom.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     rules: { dayCap: DUEL_RULES.dayCap, weekCap: WEEK_CAP, fallbackPct: Number(DUEL_RULES.fallbackPct) },
-    duel: withPinned(duelBoard(droom, today, picks.duelPairs ?? []), picks.duelPairs ?? []),
-    tournament: tournament(droom, today, { notBefore: seasonStart }),
-    league: league(droom, today, { notBefore: seasonStart }),
+    duel: withPinned(duelBoard(comp, today, picks.duelPairs ?? []), picks.duelPairs ?? []),
+    tournament: tournament(comp, today, { notBefore: seasonStart }),
+    league: league(comp, today, { notBefore: seasonStart }),
     pacer: pacer(droom, room.pacer ?? null, today),
     sunday: sundayBoard(droom, today),
     convert: convertBoard(droom, today),
@@ -107,7 +111,7 @@ export function contestsRoute(store: MapleRoomStore, demoPath: string): Route {
         const p = JSON.parse(fs.readFileSync(pacerPath, 'utf8')) as MemberInput;
         room.pacer = { ...p, series: p.series.filter((x) => x.d >= src.from) };
       }
-      send(res, 200, compute('demo' + src.variant, room, { start: src.seasonStart, end: null }, url.searchParams, demoPicks(path.join(dir, 'demo-duel-pin.json'))));
+      send(res, 200, compute('demo' + src.variant, room, { start: src.seasonStart, end: null }, url.searchParams, { ...demoPicks(path.join(dir, 'demo-duel-pin.json')), prefs: demoPrefs(demoPath).prefs }));
       return true;
     }
     const code = parts[2];

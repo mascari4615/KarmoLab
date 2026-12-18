@@ -17,6 +17,8 @@ import { accountKey } from '../collect/weekly.ts';
 import { seasonOf, settingsKey, type Season } from '../room-settings.ts';
 import { clipRoom, computeSeason, periodJson, periodKey, periodOf, recordSpan, seasonBadge } from '../period.ts';
 
+import { demoPrefs } from './member-prefs.ts';
+
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */
 export const DEMO_SEASON_START = '2026-10-19';
 /** 캐시 방 수 상한 (방 20개 + 모의 방) */
@@ -29,7 +31,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
    * 기간 (src/period.ts): 방 기본은 방 시즌, ?from&to 는 보는 사람 기간 (시즌 자리에). 기간 끝 뒤 기록은 잘라서 계산.
    * 머리 배지는 늘 방 시즌. 캐시는 방 x 기간마다 (상한 CACHE_MAX)
    */
-  function compute(id: string, room: Room, season: Season, query: URLSearchParams, equip: BundleOptions['equip']): unknown {
+  function compute(id: string, room: Room, season: Season, query: URLSearchParams, equip: BundleOptions['equip'], challenges?: BundleOptions['challenges']): unknown {
     const period = periodOf(room, query, season);
     const use = computeSeason(period, season);
     const cacheId = id + periodKey(period);
@@ -37,7 +39,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
     const key = bundleKey(room) + '|eq' + (equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members) + settingsKey(room);
     const hit = cache.get(cacheId);
     if (hit && hit.key === key) return hit.body;
-    const opts: BundleOptions = { seasonStart: use.start, seasonEnd: use.end, equip, badge: seasonBadge(season, recordSpan(room.members).last), period: periodJson(period) };
+    const opts: BundleOptions = { seasonStart: use.start, seasonEnd: use.end, equip, badge: seasonBadge(season, recordSpan(room.members).last), period: periodJson(period), challenges };
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
     // 심볼, 헥사 스냅샷을 그날 점에 붙여 육각형, 소식, 칭호가 읽게 (collect/snapshot.ts)
     // 계산은 기간으로, 응답의 seasonStart, seasonEnd 는 방 시즌 (보는 사람 기간은 period 필드)
@@ -58,7 +60,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
     }
     if (demo) {
       const src = demoSource(demoPath, url.searchParams.get('v'));
-      send(res, 200, compute('demo' + src.variant, src.room, { start: src.seasonStart, end: null }, url.searchParams, equipNewsInputs(src.room.members)));
+      send(res, 200, compute('demo' + src.variant, src.room, { start: src.seasonStart, end: null }, url.searchParams, equipNewsInputs(src.room.members), demoPrefs(demoPath, src.from).challenges));
       return true;
     }
     const code = parts[2];
@@ -68,7 +70,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     // 장비 소식의 멤버 id 도 묶음과 같은 공개 id (저장 id 는 ocid 앞자리라 이름표와 안 맞아 소식이 전부 빠졌음)
-    send(res, 200, compute(code, room, seasonOf(room), url.searchParams, equipNewsInputs(withPublicIds(room).members)));
+    send(res, 200, compute(code, room, seasonOf(room), url.searchParams, equipNewsInputs(withPublicIds(room).members), room.settings?.challenges));
     return true;
   };
 }

@@ -9,6 +9,7 @@ import { derived } from '../derived.js';
 import { faceAvatar, roomFaces } from '../face.js';
 import { lv, tidy, ago } from '../format.js';
 import { backdropClass } from '../contests.js';
+import { isSpectator, poseFace, showcaseChips, watchList } from '../prefs.js';
 
 // 최근 하루 증가 (레벨 1 = 100%). 점이 하나뿐이면 null. 「하루 1등」 은 여기서 정하지 않음 (서버 총 경험치 증가 기준 하나)
 const lastGain = (m) => (m.series.length > 1 ? prog(m.series[m.series.length - 1]) - prog(m.series[m.series.length - 2]) : null);
@@ -72,6 +73,7 @@ export default {
     // 누적 경험치는 (레벨, 경험치%) 에 대해 단조 증가. 묶음이 오면 서버 순위 (같으면 이름 순) 를 그대로
     let rows = visible().filter((m) => m.series.length).sort((a, b) => prog(lastPoint(b)) - prog(lastPoint(a)));
     if (ok) rows = [...rows].sort((a, b) => (d.exp[a.id]?.rank ?? 99) - (d.exp[b.id]?.rank ?? 99));
+    const watch = rows.filter((m) => isSpectator(m.id)); rows = rows.filter((m) => !isSpectator(m.id)); // 구경만 (B15) 은 순위 밖 줄로 (prefs.js)
     headline(rows);
     // 표정: 오늘 1등 = 서버 메달판 오늘 1등 (총 경험치 증가 기준, 칭호 MVP 와 같음). 묶음 전이나 첫날은 1등 없음
     const faces = roomFaces(rows, ok ? (d.medals?.today?.[0]?.memberId ?? null) : null);
@@ -81,21 +83,21 @@ export default {
     list.style.setProperty('--rows', String(Math.ceil(rows.length / 2)));
     const views = rows.map((m) => rowView(m, ok ? d : null));
     const top = Math.max(0, ...views.map((v) => v.today));
-    list.innerHTML = rows.length
+    list.innerHTML = rows.length || watch.length
       ? rows.map((m, i) => {
         const v = views[i];
         const tw = top > 0 && v.today > 0 ? Math.max(3, Math.round((v.today / top) * 100)) : 0;
         return `<li class="rk${backdropClass(m.id)}${tw === 100 ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" style="--c:${colorOf(m)};--tw:${tw / 100}" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}, 상세 보기">
           ${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}
-          ${faceAvatar(m, faces[m.id], 'sm')}
-          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${v.medals}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
+          ${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}
+          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${showcaseChips(m.id)}${v.medals}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
           <div class="xp num"><b>${esc(v.big)}</b>${v.gain}</div>
         </li>`;
       }).join('')
       : emptyRows();
     $('rankFoot').classList.toggle('hide', !(ok && d.firstDay && rows.length));
     // 접힌 띠 (폰, 경쟁 > 오늘 말고 다른 곳). 멤버 칸 하나 = 얼굴 + 등수, 이름, 오늘 증가. 6명이 한 줄에 다 보임
-    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, faces[m.id], 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].big).replace(/^\+/, ""))}</span></button>`).join('');
+    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].big).replace(/^\+/, ""))}</span></button>`).join('');
     // 빈 방의 「닉네임 추가」 는 머리 줄 닉네임 칸으로 보냄 (편집 링크)
     const addBtn = $('rankAdd');
     if (addBtn) addBtn.onclick = () => { const nick = $('nick'); nick.scrollIntoView({ block: 'center' }); nick.focus(); };
@@ -105,5 +107,6 @@ export default {
       li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(li.dataset.id); } };
     }
     for (const b of $('rankStrip').querySelectorAll('.rs')) b.onclick = () => open(b.dataset.id);
+    watchList(list, watch, (m) => faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm'), open); // 구경만 줄은 순위 목록 아래 따로 (prefs.js)
   },
 };

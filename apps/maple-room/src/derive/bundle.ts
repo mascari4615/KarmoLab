@@ -11,6 +11,7 @@ import { accountNews, type AccountMember } from './account-news.ts';
 import { groupByDate, newsFeed, type EquipNewsInput } from './news.ts';
 import { goalProgress, reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
 import { roomScore, SCORE_GRADES, SCORE_WEIGHTS } from './score.ts';
+import { challengeNews, type Challenge } from './double-challenge.ts';
 import { isFirstDay, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, ranksOn, rankSeries, segmentRecords, todayTitles } from './titles.ts';
 
 /** 챌린저스 시즌 시작일 (기획 문서 기본 가정). 그 뒤 생성 캐릭터는 생성 전날 Lv1 0% 에서 출발 */
@@ -39,6 +40,8 @@ export interface BundleOptions {
   badge?: { day: number; left: number | null; over: boolean };
   /** 응답에 싣는 계산 기간 (src/period.ts). 없으면 싣지 않음 */
   period?: { from: string; to: string; days: number; source: 'room' | 'viewer' };
+  /** 두 배 도전 선언 (2차 B26, 방 설정 challenges). 판정을 소식 한 줄로 */
+  challenges?: Challenge[];
 }
 
 /** BigInt 를 10진 문자열로 바꾼 깊은 복사 */
@@ -128,7 +131,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const target = REACH_TARGETS.find((L) => L > topLv) ?? 300;
   const boss = weeklyBoss(room, today);
   // 계정 소식 (해방, 길드, 월드 리프, 6차 전직, 기념일, 주간 순위) 은 저장 멤버의 계정 필드에서 (account-news.ts)
-  const extra = accountNews(input.members as AccountMember[], addDays(today, -(NEWS_DAYS - 1)), today);
+  const extra = [...accountNews(input.members as AccountMember[], addDays(today, -(NEWS_DAYS - 1)), today), ...challengeNews(room, opts.challenges ?? [])];
   const news = newsFeed(room, { from: addDays(today, -(NEWS_DAYS - 1)), to: today, equip: opts.equip, extra, limit: NEWS_LIMIT });
 
   return jsonSafe({

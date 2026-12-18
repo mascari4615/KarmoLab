@@ -20,6 +20,8 @@ import { contestsRoute } from './routes/contests.ts';
 import { insightsRoute } from './routes/insights.ts';
 import { shareRoute } from './routes/share.ts';
 import { settingsRoute } from './routes/settings.ts';
+import { memberPrefsRoute } from './routes/member-prefs.ts';
+import { seasonsRoute } from './routes/seasons.ts';
 import { VoteStore } from './votes.ts';
 import { assetBuild, staticRoute } from './routes/static.ts';
 import { socialRoute } from './routes/social.ts';
@@ -97,6 +99,8 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     socialRoute(store, social, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞
     shareRoute(store, demoPath), // roomsRoute 보다 앞 (/s/:code, /api/rooms/:code/clubs)
     settingsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/settings)
+    memberPrefsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/prefs)
+    seasonsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/seasons)
     roomsRoute(store, options),
     demoRoute(demoPath),
     staticRoute(publicDir, build),

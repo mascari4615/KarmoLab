@@ -9,6 +9,8 @@
  */
 import { addDays, dayDiff, isDate, weekStart, type MemberInput } from './derive/common.ts';
 import type { Point } from './collect/nexon.ts';
+import type { PrefsMap } from './derive/member-prefs.ts';
+import type { Challenge } from './derive/double-challenge.ts';
 
 /** 시즌 시작일 기본값 (챌린저스 시즌 시작, derive/bundle.ts SEASON_START 와 같은 값) */
 export const DEFAULT_SEASON_START = '2026-12-17';
@@ -45,6 +47,10 @@ export interface RoomSettings {
   pacer?: PacerEntry | null;
   backdrops?: Record<string, string>;
   duelPairs?: DuelPair[];
+  /** 멤버 꾸미기 (2차 B9 전시대, B15 구경만, B21 포즈). 멤버 공개 id -> 설정. derive/member-prefs.ts */
+  prefs?: PrefsMap;
+  /** 두 배 도전 선언 (2차 B26). derive/double-challenge.ts */
+  challenges?: Challenge[];
   rev?: number;
 }
 
