@@ -327,7 +327,15 @@ $('search').addEventListener('keydown', async (e) => {
     const { results } = await api('/search?q=' + encodeURIComponent(q));
     if (!results.length) { $('results').innerHTML = ''; say("'" + q + "' 결과 없음"); fit(); return; }
     $('results').innerHTML = results.map((r, i) => '<div><span title="' + esc(r.title) + '">' + esc(r.title) + '</span><button data-i="' + i + '" data-a="add">+ 추가</button></div>').join('');
-    $('results').querySelectorAll('button').forEach((b) => (b.onclick = async () => {
+    $('results').querySelectorAll('button[data-a="pre"]').forEach((b) => (b.onclick = async () => {
+      const r = results[+b.dataset.i];
+      try {
+        const { path } = await api('/preview', { url: r.url });
+        await invoke('voice_play', { request: { path, gain: S.config.sb_vol / 100, preview: true, effect: '없음', normalize: true, trim: true } });
+        say('미리듣기  ' + r.title);
+      } catch (err) { say('미리듣기 실패: ' + (err.message || err)); }
+    }));
+    $('results').querySelectorAll('button[data-a="add"]').forEach((b) => (b.onclick = async () => {
       const r = results[+b.dataset.i]; b.disabled = true; b.textContent = '받는 중';
       try { const s = await api('/add', { title: r.title, url: r.url, group: group === '전체' || group === '★ 즐겨찾기' ? '밈' : group }); S = { ...S, ...s }; afterState(); b.textContent = '추가됨'; say('추가  ' + r.title); }
       catch (err) { b.textContent = '실패'; say(err.message); }

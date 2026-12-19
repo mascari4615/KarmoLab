@@ -142,6 +142,17 @@ export function karmoVoiceRoutes(options: { store?: VoiceStore; assetsDir: strin
           return sendJson(res, 502, { error: `목소리 만들기 실패 (${e instanceof Error ? e.message : String(e)})` });
         }
       }
+      case '/preview': {
+        // 온라인 결과 미리듣기. 받은 파일은 캐시에 두고 다시 쓰지 않음
+        try {
+          const url = String(body.url ?? '');
+          const file = join(store.cacheDir, `web-${createHash('sha1').update(url).digest('hex').slice(0, 20)}.mp3`);
+          if (!existsSync(file)) writeFileSync(file, await fetchSound(url));
+          return sendJson(res, 200, { path: file });
+        } catch (e) {
+          return sendJson(res, 502, { error: e instanceof Error ? e.message : String(e) });
+        }
+      }
       case '/add': {
         try {
           const data = await fetchSound(String(body.url ?? ''));
