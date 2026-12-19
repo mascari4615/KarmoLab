@@ -103,3 +103,16 @@ test('Myinstants 결과 페이지에서 제목과 주소를 뽑는다', () => {
     { title: 'Bruh', url: 'https://www.myinstants.com/media/sounds/bruh.mp3' },
   ]);
 });
+
+test('화면이 파일 경로를 바꾸거나 폴더 밖 이름을 넣을 수 없다', () => {
+  const home = fresh();
+  writeFileSync(join(home, 'outside.txt'), 'keep');
+  const s = new VoiceStore(home, legacy());
+  s.update('쿵.mp3', { file: '..\\outside.txt', name: '새 이름' });
+  assert.equal(s.find('쿵.mp3').name, '새 이름');
+  s.remove('쿵.mp3');
+  assert.ok(existsSync(join(home, 'outside.txt')));
+  writeFileSync(join(home, 'soundboard.json'), JSON.stringify([{ file: '..\\outside.txt', name: 'x' }]));
+  s.load();
+  assert.ok(!s.items.some((i) => i.file.includes('outside')));
+});

@@ -161,10 +161,16 @@ function audioConfig() {
 function pushAudio() {
   invoke('voice_configure', { settings: { audio: audioConfig(), mid_wheel: !!S.config.mid_wheel } }).catch((e) => say('장치: ' + e));
 }
+let pendingConfig = {};
 function saveConfig(patch) {
   Object.assign(S.config, patch);
+  Object.assign(pendingConfig, patch);
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api('/config', patch).catch((e) => say('설정 저장 실패: ' + e.message)), 300);
+  saveTimer = setTimeout(() => {
+    const send = pendingConfig;
+    pendingConfig = {};
+    api('/config', send).catch((e) => say('설정 저장 실패: ' + e.message));
+  }, 300);
 }
 function pushWheel() {
   const items = S.wheel.map((it) => ({ path: it.path, gain: (it.vol / 100) * (S.config.sb_vol / 100), name: it.name, emoji: it.emoji }));

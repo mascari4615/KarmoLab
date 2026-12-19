@@ -26,6 +26,8 @@ const WHEEL_SIZE: f64 = 340.0;
 const WHEEL_DEAD: f64 = 34.0;
 /// 휠 버튼을 이만큼 누르고 있으면 휠, 짧으면 원래 클릭
 const HOLD: Duration = Duration::from_millis(180);
+/// 휠이 떠 있을 수 있는 가장 긴 시간
+const WHEEL_MAX: Duration = Duration::from_secs(10);
 
 /// 휠 한 칸. 화면이 서버 목록에서 만들어 넘김
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
@@ -70,18 +72,19 @@ impl VoiceState {
     }
 }
 
-#[tauri::command]
+/// 장치 목록, 설정, 재생은 수 초 걸릴 수 있어 메인 스레드 밖에서
+#[tauri::command(async)]
 pub fn voice_devices() -> audio::Devices {
     audio::Engine::devices()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn voice_configure(settings: VoiceSettings, state: tauri::State<Arc<VoiceState>>) -> Result<(), String> {
     input::MIDDLE_ENABLED.store(settings.mid_wheel, Ordering::Relaxed);
     state.engine.configure(settings.audio)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn voice_play(request: audio::PlayRequest, state: tauri::State<Arc<VoiceState>>) -> Result<u64, String> {
     state.engine.play(request)
 }
@@ -229,6 +232,7 @@ fn open_wheel(app: &AppHandle, source: WheelSource) {
     let app = app.clone();
     std::thread::spawn(move || {
         let mut sel: Option<usize> = None;
+        let opened_at = Instant::now();
         loop {
             std::thread::sleep(Duration::from_millis(16));
             let held = match source {
@@ -242,7 +246,8 @@ fn open_wheel(app: &AppHandle, source: WheelSource) {
                     let _ = window.emit("karmo-voice://wheel", serde_json::json!({ "open": true, "items": names, "sel": sel }));
                 }
             }
-            if !held {
+            // 훅이 떼였거나 Up 을 놓친 경우 대비 상한 10초
+            if !held || opened_at.elapsed() > WHEEL_MAX {
                 break;
             }
         }
@@ -317,7 +322,9 @@ pub fn setup(app: &AppHandle, base: &str) -> Result<(), Box<dyn std::error::Erro
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                    if down_at.take().is_some() && input::MIDDLE_DOWN.load(Ordering::Relaxed) {
+                    // 아직 누르는 중일 때만 휠. 막 뗀 참이면 뒤이어 올 Up 이 원래 클릭으로 돌려줌
+                    if down_at.is_some() && input::MIDDLE_DOWN.load(Ordering::Relaxed) {
+                        down_at = None;
                         let h = handle.clone();
                         let _ = handle.run_on_main_thread(move || open_wheel(&h, WheelSource::Mouse));
                     }

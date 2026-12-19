@@ -93,7 +93,13 @@ static HOOK: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::ne
 
 #[cfg(windows)]
 unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-    if code >= 0 && MIDDLE_ENABLED.load(Ordering::Relaxed) && (wparam == win::WM_MBUTTONDOWN || wparam == win::WM_MBUTTONUP) {
+    // 누르는 중에 꺼져도 Up 은 받아서 누름 상태를 풀어 줌
+    let wanted = match wparam {
+        win::WM_MBUTTONDOWN => MIDDLE_ENABLED.load(Ordering::Relaxed),
+        win::WM_MBUTTONUP => MIDDLE_DOWN.load(Ordering::Relaxed),
+        _ => false,
+    };
+    if code >= 0 && wanted {
         let info = &*(lparam as *const win::MsllHook);
         // 우리가 다시 보낸 클릭 (짧은 톡) 은 그대로 통과
         if info.flags & win::LLMHF_INJECTED == 0 {

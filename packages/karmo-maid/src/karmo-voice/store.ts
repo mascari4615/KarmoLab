@@ -127,6 +127,14 @@ export function matchSounds(items: readonly Sound[], query: string): Sound[] {
   return scored.sort((a, b) => a[0] - b[0]).map(([, it]) => it);
 }
 
+/** 화면이 고칠 수 있는 칸. `file` 은 바꿀 수 없음 (경로) */
+const PATCH_KEYS = ['name', 'vol', 'slot', 'group', 'emoji', 'fav', 'wheel'] as const;
+
+/** 폴더 밖을 가리키지 않는 파일 이름 하나 */
+export function isPlainName(file: unknown): file is string {
+  return typeof file === 'string' && file.length > 0 && file === basename(file) && file !== '.' && file !== '..';
+}
+
 function readJson<T>(file: string, fallback: T): T {
   try {
     return JSON.parse(readFileSync(file, 'utf8')) as T;
@@ -174,7 +182,7 @@ export class VoiceStore {
     const items = readJson<Partial<Sound>[]>(board, []);
     let copied = 0;
     for (const it of items) {
-      if (!it.file) continue;
+      if (!isPlainName(it.file)) continue;
       const from = join(dir, 'sounds', it.file);
       if (existsSync(from)) {
         copyFileSync(from, join(this.soundsDir, it.file));
@@ -198,7 +206,7 @@ export class VoiceStore {
     const known = new Set<string>();
     this.items = [];
     for (const r of raw) {
-      if (!r.file || !existsSync(join(this.soundsDir, r.file))) continue;
+      if (!isPlainName(r.file) || !existsSync(join(this.soundsDir, r.file))) continue;
       known.add(r.file);
       this.items.push(this.normalize(r));
     }
@@ -289,7 +297,9 @@ export class VoiceStore {
     if (typeof patch.wheel === 'number' && patch.wheel > 0) {
       for (const o of this.items) if (o !== it && o.wheel === patch.wheel) o.wheel = 0;
     }
-    Object.assign(it, patch);
+    for (const key of PATCH_KEYS) {
+      if (patch[key] !== undefined) (it as unknown as Record<string, unknown>)[key] = patch[key];
+    }
     this.save();
     return it;
   }

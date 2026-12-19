@@ -242,14 +242,19 @@ fn main() {
             }
 
             if voice_on {
-                for key in voice::shortcuts() {
+                // 창을 못 띄우면 단축키도 안 잡음 (다른 앱 키를 헛되이 가로채지 않게)
+                let ready = match voice::setup(app.handle(), &url) {
+                    Ok(()) => true,
+                    Err(e) => {
+                        eprintln!("[KarmoVoice] 못 띄웠다: {e}");
+                        false
+                    }
+                };
+                for key in voice::shortcuts().into_iter().filter(|_| ready) {
                     // 옛 Python TTS 마이크가 떠 있으면 같은 단축키를 쥐고 있음. 창은 그대로 뜸
                     if let Err(e) = app.global_shortcut().register(key) {
                         eprintln!("[KarmoVoice] 단축키를 못 잡았다 ({key:?}): {e}");
                     }
-                }
-                if let Err(e) = voice::setup(app.handle(), &url) {
-                    eprintln!("[KarmoVoice] 못 띄웠다: {e}");
                 }
             }
 
