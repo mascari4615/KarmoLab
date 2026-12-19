@@ -1834,13 +1834,17 @@
   for (const id of ['volPick', 'ratePick', 'sizePick']) document.getElementById(id)?.addEventListener('input', 판그리기);
   for (const id of ['earMode', 'whoPick', 'brainPick']) document.getElementById(id)?.addEventListener('change', 판그리기);
 
+  // KarmoVoice 바 열기 (TTS 마이크, 사운드보드). 창 프로그램이 바를 띄우고 입력칸에 초점
+  function 보이스열기() {
+    window.__TAURI__?.core.invoke('voice_focus').catch((e) => tell(`KarmoVoice 를 못 열었다: ${e}`));
+  }
   // 원형의 중심과 반지름. 몸이면 몸 위쪽 40%, 아이콘이면 아이콘 가운데
   let 원형자리 = { x: 0, y: 0, r: 150 };
   function 원형그리기() {
     if (ring.hidden) return;
     ring.innerHTML = '';
     // 알림 칸이 새 소식 때만 떠서 판을 여는 자리가 따로 필요 (2026-11-03)
-    const items = [...켜고끄기, { icon: 'inbox', name: '알림 판', act: () => { closeMenu(); ntOpenBoard(); } }, { icon: 'ellipsis', name: '더보기', more: true }];
+    const items = [...켜고끄기, { icon: 'inbox', name: '알림 판', act: () => { closeMenu(); ntOpenBoard(); } }, ...(inDesktopWindow ? [{ icon: 'mic', name: 'KarmoVoice', act: () => { closeMenu(); 보이스열기(); } }] : []), { icon: 'ellipsis', name: '더보기', more: true }];
     const { x, y, r } = 원형자리;
     // 기본은 위로 220도 부채꼴. 화면 끝에 붙으면 반대쪽으로 펼쳐 버튼이 밖으로 나가 겹치지 않게.
     // 좌우 끝에서는 반원을 넘으면 몸 너머 화면 밖까지 감기므로 170도

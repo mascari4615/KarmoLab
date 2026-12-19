@@ -243,6 +243,9 @@ fn main() {
 
             if voice_on {
                 // 창을 못 띄우면 단축키도 안 잡음 (다른 앱 키를 헛되이 가로채지 않게)
+                if let Err(e) = voice::tray(app.handle()) {
+                    eprintln!("[KarmoVoice] 트레이를 못 만들었다: {e}");
+                }
                 let ready = match voice::setup(app.handle(), &url) {
                     Ok(()) => true,
                     Err(e) => {

@@ -17,7 +17,8 @@
     "allow-set-hit-areas",
     "allow-set-dragging",
     "allow-hop-monitor",
-    "allow-quit"
+    "allow-quit",
+    "allow-voice-focus"
   ],
   "remote": {
     "urls": [

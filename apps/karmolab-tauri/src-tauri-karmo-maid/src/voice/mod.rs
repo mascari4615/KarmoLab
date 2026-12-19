@@ -119,7 +119,7 @@ pub fn voice_release(state: tauri::State<Arc<VoiceState>>) {
     input::restore_foreground(previous);
 }
 
-fn focus_bar(app: &AppHandle) {
+pub fn focus_bar(app: &AppHandle) {
     let Some(bar) = app.get_webview_window(BAR) else { return };
     let state = app.state::<Arc<VoiceState>>();
     let front = input::foreground();
@@ -348,3 +348,30 @@ pub fn setup(app: &AppHandle, base: &str) -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
+
+/// KarmoMaid 트레이 아이콘. 누르면 KarmoVoice 바, 메뉴에 KarmoVoice 와 끝내기
+pub fn tray(app: &AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let open = MenuItem::with_id(app, "voice", "KarmoVoice", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "KarmoMaid 끝내기", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let icon = tauri::image::Image::from_bytes(include_bytes!("../../icons/icon.ico"))?;
+    TrayIconBuilder::with_id("karmo-maid")
+        .icon(icon)
+        .tooltip("KarmoMaid")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "voice" => focus_bar(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                focus_bar(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
