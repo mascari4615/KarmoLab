@@ -45,7 +45,7 @@ install_dep() { # 디렉터리
   say "npm ci --ignore-scripts  ($dir)"
   (cd "$dir" && npm ci --ignore-scripts >/dev/null 2>&1) || say "실패: $dir 설치"
 }
-for d in "$LAB" "$ROOT/packages/ai" "$ROOT/packages/companion" "$ROOT/packages/mcp" "$ROOT/packages/badapple" "$ROOT/apps/discord-bots"; do
+for d in "$LAB" "$ROOT/packages/ai" "$ROOT/packages/karmo-maid" "$ROOT/packages/mcp" "$ROOT/packages/badapple" "$ROOT/apps/discord-bots"; do
   install_dep "$d"
   [ -f "$d/package-lock.json" ] && need "의존성 ${d#$ROOT/}" "$(has_dir "$d/node_modules")"
 done

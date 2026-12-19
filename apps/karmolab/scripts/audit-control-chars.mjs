@@ -19,7 +19,7 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 /* 소스만 본다. 만들어진 것, 남의 것은 우리가 고칠 자리가 아니다. */
 /* 볼 폴더는 인자로 늘릴 수 있다. 같은 저장소의 packages/ 도 같은 사고를 겪었는데
-   이 검사가 karmolab 안만 보고 있었다(companion 의 정규식 한 갈래가 죽어 있었다). */
+   이 검사가 karmolab 안만 보고 있었다(karmoMaid 의 정규식 한 갈래가 죽어 있었다). */
 const DIRS = process.argv.length > 2 ? process.argv.slice(2) : ['src', 'scripts', '../../packages'];
 const EXT = new Set(['.ts', '.mjs', '.js', '.json']);
 /* dist 는 지어진 것이라 원본을 고치면 따라 바뀐다. 여기서 잡으면 원본이 아니라 산출물을 고치게 된다. */

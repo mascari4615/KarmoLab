@@ -2,7 +2,7 @@
 
 > 정본. **three.js 를 쓰는 곳은 전부 여기를 거친다.**
 > 만든 이유: 2026-08-21 실측: 이미 세 곳이 three 를 쓰는데 **판이 갈려 있었다** .
-> WM Web `r169`(vendored), `packages/companion` `^0.185`, KarmoLab 간판 방.
+> WM Web `r169`(vendored), `packages/karmo-maid` `^0.185`, KarmoLab 간판 방.
 > 넷째가 붙기 전에 한 곳으로 모은다.
 
 ## 무엇이 여기 있나 (그리고 무엇이 없나)

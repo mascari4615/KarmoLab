@@ -660,7 +660,27 @@ fn safe_rel(rel: &str) -> Result<String, String> {
 }
 
 fn zip_dir(handle: &AppHandle, app: &Value) -> Result<PathBuf, String> {
-    Ok(handle.path().app_local_data_dir().map_err(|e| e.to_string())?.join("apps").join(safe_id(app)?))
+    let apps = handle.path().app_local_data_dir().map_err(|e| e.to_string())?.join("apps");
+    let dir = apps.join(safe_id(app)?);
+    adopt_previous_dir(&apps, &dir, app);
+    Ok(dir)
+}
+
+/// 앱 id 변경 시 옛 설치 폴더를 새 이름으로 옮김 (`previous_ids`, 예: companion -> karmo-maid, 2026-12-20)
+/// 새 폴더가 있으면 그대로. 삭제 시점: 목록에 `previous_ids` 쓰는 앱이 없어질 때
+fn adopt_previous_dir(apps: &Path, dir: &Path, app: &Value) {
+    if dir.exists() {
+        return;
+    }
+    for old in app.get("previous_ids").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str()) {
+        if old.is_empty() || !old.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+            continue;
+        }
+        let from = apps.join(old);
+        if from.is_dir() && std::fs::rename(&from, dir).is_ok() {
+            return;
+        }
+    }
 }
 
 fn local_path(handle: &AppHandle, app: &Value) -> Result<PathBuf, String> {
@@ -726,7 +746,7 @@ fn open_when_ready(app: &Value) {
     });
 }
 
-/// zip 묶음 안의 실행 설정 파일. 묶음을 굽는 쪽이 넣음 (KarmoMaid 는 packages/companion/karmo-launch.json)
+/// zip 묶음 안의 실행 설정 파일. 묶음을 굽는 쪽이 넣음 (KarmoMaid 는 packages/karmo-maid/karmo-launch.json)
 const LAUNCH_FILE: &str = "karmo-launch.json";
 
 /// zip 앱을 띄우는 법: 시작 파일, 실행 중을 볼 프로세스 이름, 터미널 숨김, 환경 변수
@@ -2146,7 +2166,7 @@ mod tests {
             (10, 1, "cmd.exe".to_string()),
             (11, 10, "conhost.exe".to_string()),
             (12, 10, "node.exe".to_string()),
-            (13, 12, "companion-window.exe".to_string()),
+            (13, 12, "karmo-maid.exe".to_string()),
             (20, 1, "cmd.exe".to_string()),
             (21, 20, "node.exe".to_string()),
         ];
@@ -2284,13 +2304,13 @@ mod tests {
     }
 
     /// 컴패니언 zip: 공개 릴리스에서 찾고, 받고, sha256 확인, 한 바이트 바꾸면 거절, 풀어서 한글 이름과 시작 파일 확인.
-    /// `cargo test companion_zip_live -- --ignored`
+    /// `cargo test karmo_maid_zip_live -- --ignored`
     #[test]
     #[ignore]
-    fn companion_zip_live() {
+    fn karmo_maid_zip_live() {
         let app = serde_json::json!({
-            "id": "companion",
-            "source": { "type": "gh-release", "repo": "mascari4615/KarmoLab", "tag_prefix": "companion-v", "asset_prefix": "companion-", "asset_suffix": ".zip" }
+            "id": "karmo-maid",
+            "source": { "type": "gh-release", "repo": "mascari4615/KarmoLab", "tag_prefix": "karmo-maid-v", "asset_prefix": "karmo-maid-", "asset_suffix": ".zip" }
         });
         let l = latest_of(&app).unwrap();
         let sha = l.sha256.expect("GitHub digest");
@@ -2304,12 +2324,12 @@ mod tests {
         std::fs::create_dir_all(&base).unwrap();
         let file = base.join("c.zip");
         std::fs::write(&file, &bytes).unwrap();
-        let dest = base.join("companion");
+        let dest = base.join("karmo-maid");
         extract_zip(&file, &dest, "test").unwrap();
         assert!(dest.join("scripts").join("start.cmd").exists());
-        assert!(dest.join("companion-window.exe").exists());
+        assert!(dest.join("karmo-maid.exe").exists());
         // 실행 설정은 묶음 안에서. 목록에 install 값이 하나도 없어도 띄울 수 있어야 함
-        let conf = launch_conf(Some(&dest), &serde_json::json!({ "id": "companion", "install": { "format": "zip" } }));
+        let conf = launch_conf(Some(&dest), &serde_json::json!({ "id": "karmo-maid", "install": { "format": "zip" } }));
         assert!(conf.bundled, "묶음에 karmo-launch.json 이 있음");
         assert!(dest.join(conf.entry.as_deref().unwrap()).exists());
         assert!(dest.join(conf.exe.as_deref().unwrap()).exists());
@@ -2322,10 +2342,10 @@ mod tests {
 
     fn zip_app_with_manifest_launch() -> Value {
         serde_json::json!({
-            "id": "companion",
+            "id": "karmo-maid",
             "install": {
-                "format": "zip", "entry": "scripts/start.cmd", "exe": "companion-window.exe", "console": "hidden",
-                "env": { "COMPANION_WORKSPACE": "{workspace}", "COMPANION_CONSOLE": "hidden" }
+                "format": "zip", "entry": "scripts/start.cmd", "exe": "karmo-maid.exe", "console": "hidden",
+                "env": { "KARMO_MAID_WORKSPACE": "{workspace}", "KARMO_MAID_CONSOLE": "hidden" }
             }
         })
     }
@@ -2337,6 +2357,23 @@ mod tests {
         dir
     }
 
+    /// 이름이 바뀐 앱: 옛 id 폴더를 새 id 로 옮기고, 새 폴더가 있으면 둘 다 그대로
+    #[test]
+    fn adopt_previous_dir_moves_old_install() {
+        let apps = fresh_dir("launcher-adopt");
+        std::fs::create_dir_all(apps.join("companion")).unwrap();
+        std::fs::write(apps.join("companion").join("karmo-launch.json"), "{}").unwrap();
+        let app = serde_json::json!({ "id": "karmo-maid", "previous_ids": ["companion", "../evil"] });
+        let dir = apps.join("karmo-maid");
+        adopt_previous_dir(&apps, &dir, &app);
+        assert!(dir.join("karmo-launch.json").exists());
+        assert!(!apps.join("companion").exists());
+
+        std::fs::create_dir_all(apps.join("companion")).unwrap();
+        adopt_previous_dir(&apps, &dir, &app);
+        assert!(apps.join("companion").exists(), "새 폴더가 있으면 옛 폴더를 건드리지 않음");
+    }
+
     /// 설정 파일이 없는 옛 묶음: 목록 값으로 띄우되 목록이 숨기라고 해도 터미널은 숨기지 않음
     #[test]
     fn old_bundle_without_launch_file_never_hides_console() {
@@ -2346,11 +2383,11 @@ mod tests {
         assert!(!conf.bundled);
         assert!(!conf.hidden, "옛 묶음에 새 설정을 얹지 않음");
         assert_eq!(conf.entry.as_deref(), Some("scripts/start.cmd"));
-        assert_eq!(conf.exe.as_deref(), Some("companion-window.exe"));
-        assert!(conf.env.contains(&("COMPANION_WORKSPACE".to_string(), "{workspace}".to_string())));
+        assert_eq!(conf.exe.as_deref(), Some("karmo-maid.exe"));
+        assert!(conf.env.contains(&("KARMO_MAID_WORKSPACE".to_string(), "{workspace}".to_string())));
         // 설치 전 (폴더 없음) 도 같은 길
         assert_eq!(launch_conf(None, &app), conf);
-        assert_eq!(exe_in(Some(&dir), &app).as_deref(), Some("companion-window.exe"));
+        assert_eq!(exe_in(Some(&dir), &app).as_deref(), Some("karmo-maid.exe"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -2369,7 +2406,7 @@ mod tests {
         );
         assert_eq!(exe_in(Some(&dir), &app).as_deref(), Some("maid.exe"));
         // 목록에 실행 값이 하나도 없어도 묶음만으로 띄움
-        let bare = serde_json::json!({ "id": "companion", "install": { "format": "zip" } });
+        let bare = serde_json::json!({ "id": "karmo-maid", "install": { "format": "zip" } });
         assert_eq!(launch_conf(Some(&dir), &bare), conf);
         // 숨김을 안 적은 묶음은 보이는 창
         std::fs::write(dir.join(LAUNCH_FILE), r#"{ "schema": 1, "entry": "a.cmd" }"#).unwrap();
@@ -2394,14 +2431,14 @@ mod tests {
     #[test]
     fn launch_conf_follows_the_installed_version() {
         let root = fresh_dir("karmo-launch-swap");
-        let dest = root.join("companion");
+        let dest = root.join("karmo-maid");
         let old_zip = root.join("old.zip");
         zip_with(&old_zip, "scripts/start.cmd", b"old");
         extract_zip(&old_zip, &dest, "0.1.149").unwrap();
         let app = zip_app_with_manifest_launch();
         assert!(!launch_conf(Some(&dest), &app).hidden, "옛 판은 보이는 창");
         let new_zip = root.join("new.zip");
-        zip_with(&new_zip, LAUNCH_FILE, br#"{ "schema": 1, "entry": "scripts/start.cmd", "exe": "companion-window.exe", "console": "hidden" }"#);
+        zip_with(&new_zip, LAUNCH_FILE, br#"{ "schema": 1, "entry": "scripts/start.cmd", "exe": "karmo-maid.exe", "console": "hidden" }"#);
         extract_zip(&new_zip, &dest, "0.2.0").unwrap();
         assert!(launch_conf(Some(&dest), &app).hidden, "새 판은 제 설정대로");
         swap_with_prev(&dest).unwrap();

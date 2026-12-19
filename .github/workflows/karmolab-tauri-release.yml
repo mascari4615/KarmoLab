@@ -201,7 +201,7 @@ jobs:
         shell: bash
         # 왜: Rust 캐시는 남의 크레이트만 담는다. 우리 바이너리는 매판 fat LTO 로 다시 엮여
         # sidecar 에 2분 37초가 들었다 (2026-09-25, run 36033480947).
-        # KarmoMaid 묶음과 창 프로그램은 여기서 굽지 않는다. 전용 릴리스 companion-release.yml (2026-11-21).
+        # KarmoMaid 묶음과 창 프로그램은 여기서 굽지 않는다. 전용 릴리스 karmo-maid-release.yml (2026-11-21).
         # 대부분의 판은 본체만 바뀐다. 입력이 같으면 실행 파일을 그대로 꺼내 쓴다.
         # Cargo.lock 은 판마다 karmolab-desktop 버전 줄만 바뀌므로 그 줄을 빼고 잰다.
         run: |

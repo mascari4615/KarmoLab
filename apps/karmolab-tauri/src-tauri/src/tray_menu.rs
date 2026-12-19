@@ -159,7 +159,7 @@ mod tests {
     fn 갈래_셋을_읽는다() {
         let items = parse(
             r#"{"items":[
-                {"id":"a","kind":"dev","profile":"companion","label":"동반자","order":10},
+                {"id":"a","kind":"dev","profile":"karmo-maid","label":"동반자","order":10},
                 {"id":"b","kind":"tool","tool":"servermonitor","label":"모니터","order":20},
                 {"id":"c","kind":"url","url":"https://example.com","label":"밖","order":30}
             ]}"#,
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(
             items[0].kind,
             QuickKind::Dev {
-                profile: "companion".into()
+                profile: "karmo-maid".into()
             }
         );
         assert_eq!(items[1].kind, QuickKind::Tool { tool: "servermonitor".into() });
@@ -221,17 +221,17 @@ mod tests {
     #[test]
     fn 켜짐_꺼짐이_글자로_갈린다() {
         let dev = QuickItem {
-            id: "companion".into(),
+            id: "karmo-maid".into(),
             label: "동반자".into(),
             kind: QuickKind::Dev {
-                profile: "companion".into(),
+                profile: "karmo-maid".into(),
             },
         };
         assert_eq!(dev.label_with_state(true), "동반자 · 켜짐 (끄기)");
         assert_eq!(dev.label_with_state(false), "동반자 · 켜기");
         // 기호는 트레이 글꼴에 없어 두부로 뜼다 — 글자만 쓴다.
         assert!(!dev.label_with_state(true).contains('✓'));
-        assert_eq!(dev.menu_id(), "tray_quick_companion");
+        assert_eq!(dev.menu_id(), "tray_quick_karmo-maid");
 
         // 켜고 끄는 게 아닌 줄에는 상태를 안 붙인다 — 없는 상태를 있는 척하면 안 된다.
         let url = QuickItem {

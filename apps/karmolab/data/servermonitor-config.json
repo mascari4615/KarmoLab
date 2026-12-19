@@ -7,9 +7,9 @@
       "url": "http://127.0.0.1:4615/webhook/github"
     },
     {
-      "id": "companion",
+      "id": "karmo-maid",
       "title": "동반자",
-      "subtitle": "말하는 봇. 창 + 목소리 (packages/companion, TASK-KAR-201)",
+      "subtitle": "말하는 봇. 창 + 목소리 (packages/karmo-maid, TASK-KAR-201)",
       "url": "http://127.0.0.1:4620/ears"
     },
     {
@@ -65,9 +65,9 @@
       "npmInstall": true
     },
     {
-      "id": "companion",
+      "id": "karmo-maid",
       "label": "동반자 (말하는 봇)",
-      "app": "packages/companion",
+      "app": "packages/karmo-maid",
       "script": "face",
       "healthUrl": "http://127.0.0.1:4620/ears",
       "npmInstall": true
@@ -88,10 +88,10 @@
       "npmInstall": false
     },
     {
-      "id": "install-companion-window",
+      "id": "install-karmo-maid",
       "label": "설치, 동반자 창",
       "app": "apps/karmolab-tauri",
-      "script": "build:companion",
+      "script": "build:karmo-maid",
       "npmInstall": false
     },
     {

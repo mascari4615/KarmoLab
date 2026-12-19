@@ -36,7 +36,7 @@ pub struct FetchedPart {
 /// 부품 이름 → 릴리스 에셋 이름의 앞머리. 아는 것만 받는다.
 fn asset_prefix(part: &str) -> Option<&'static str> {
     match part {
-        "companion" => Some("companion-"),
+        "karmo-maid" => Some("karmo-maid-"),
         _ => None,
     }
 }

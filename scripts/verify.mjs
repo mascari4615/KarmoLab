@@ -63,7 +63,7 @@ function run(label, cwd, command) {
   /* ★ **2 = 못 돌렸다(CANNOT-RUN)**. 이 저장소의 규약이다(`run-gates.mjs`, `run-live-checks.mjs`
      도 그렇게 읽는다). 잴 것이 아직 없거나(봇이 안 떠 있다, 장이 안 찍혔다) 이 기계에 없는 것은
      **실패가 아니다.** 여기만 0이 아니면 실패로 두었더니, 검사가 정직하게 못 돌렸다고
-     말한 순간 main 이 빨개졌다(2026-08-14, `smoke-companion`). 못 돈 것은 못 돌았다고 적고 지나간다. */
+     말한 순간 main 이 빨개졌다(2026-08-14, `smoke-karmo-maid`). 못 돈 것은 못 돌았다고 적고 지나간다. */
   if (r.status === 2) {
     console.log(`[verify], ${label}. 못 돌림 (빨강 아님)`);
     return;
@@ -366,17 +366,17 @@ if (existsSync('apps/karmolab-tauri/src-tauri/Cargo.toml')) {
 // 4. apps/blog lint 는 컷오버로 소멸 (change.blog-cutover). 테마 SCSS/TS 가 없다.
 //    블로그 글 파이프의 게이트는 apps/karmolab 쪽 (test:markdown 등, gate-list.json).
 
-// 5.5. packages/companion. build + 단위 (TASK-KAR-201). 동반자 코어는 어떤 앱도
+// 5.5. packages/karmo-maid. build + 단위 (TASK-KAR-201). 동반자 코어는 어떤 앱도
 //      import 하지 않으므로, 관문에 안 걸어두면 깨져도 아무 빌드가 빨개지지 않는다
 //      (= 조용히 죽는다). 자기 node_modules 를 갖는 독립 패키지라 있을 때만 실행.
-if (existsSync('packages/companion/node_modules')) {
-  run('packages/companion build+test', 'packages/companion', 'npm test');
+if (existsSync('packages/karmo-maid/node_modules')) {
+  run('packages/karmo-maid build+test', 'packages/karmo-maid', 'npm test');
 } else {
-  console.log('[verify] ! packages/companion skip. node_modules 부재. CI 는 `companion.yml` 이 그 꾸러미를 건드린 판에서만 판정한다 (여기서 깔면 매 push 가 수십 MB 만큼 길어진다)');
+  console.log('[verify] ! packages/karmo-maid skip. node_modules 부재. CI 는 `karmo-maid.yml` 이 그 꾸러미를 건드린 판에서만 판정한다 (여기서 깔면 매 push 가 수십 MB 만큼 길어진다)');
 }
 
-// The former KarmoLab companion widget is absent from the shipped registry and bundle.
-// The standalone companion remains covered by packages/companion build and tests above.
+// The former KarmoLab karmo-maid widget is absent from the shipped registry and bundle.
+// The standalone karmo-maid remains covered by packages/karmo-maid build and tests above.
 
 // 5.7. apps/daily. 오늘의 하나 맞히기 규칙 시험 (TASK-KAR-202). 의존성 0 이라
 //      npm ci 도 필요 없다. 어떤 앱도 이걸 import 하지 않으므로 여기 안 걸면 규칙이

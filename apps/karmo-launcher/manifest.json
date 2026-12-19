@@ -112,29 +112,30 @@
       }
     },
     {
-      "id": "companion",
+      "id": "karmo-maid",
+      "previous_ids": ["companion"],
       "name": "KarmoMaid",
       "kind": "tool",
       "summary": "화면 곁에 떠 있는 동반자. 듣기, 말하기, 화면 보기. Node.js 가 깔려 있어야 함",
       "source": {
         "type": "gh-release",
         "repo": "mascari4615/KarmoLab",
-        "tag_prefix": "companion-v",
-        "asset_prefix": "companion-",
+        "tag_prefix": "karmo-maid-v",
+        "asset_prefix": "karmo-maid-",
         "asset_suffix": ".zip"
       },
       "install": {
         "format": "zip",
         "entry": "scripts/start.cmd",
-        "exe": "companion-window.exe",
+        "exe": "karmo-maid.exe",
         "env": {
-          "COMPANION_WORKSPACE": "{workspace}"
+          "KARMO_MAID_WORKSPACE": "{workspace}"
         }
       },
       "art": {
         "bg": "sky-twilight",
         "icon": "set",
-        "mascot": "companion",
+        "mascot": "karmo-maid",
         "accent": "#0b7f83",
         "accent_ink": "#ffffff",
         "cast": {
@@ -154,7 +155,7 @@
             "missing": "아직 네 방에 못 들어갔어"
           }
         },
-        "logo": "companion",
+        "logo": "karmo-maid",
         "poses": [
           "running",
           "busy",

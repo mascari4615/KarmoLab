@@ -5,7 +5,7 @@
  * 것인지. 설치 위젯은 저장소 안 파일만 읽을 수 있으므로(repofile_read) 결과를 작은 JSON
  * 한 장에 적어 둔다. 22MB 짜리 exe 를 창이 읽을 일이 없어진다.
  *
- *   node scripts/install-part.mjs companion-window
+ *   node scripts/install-part.mjs karmo-maid
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -20,13 +20,13 @@ const stampPath = join(targetRoot, 'install.json');
 
 /** 부품마다 어떻게 굽나. 카탈로그(보여 주는 쪽)와 달리 여기는 실제 명령이다. */
 const RECIPES = {
-  'companion-window': {
-    artifact: join(targetRoot, 'debug', 'companion-window.exe'),
+  'karmo-maid': {
+    artifact: join(targetRoot, 'debug', 'karmo-maid.exe'),
     // 셸을 안 거친다. 인자가 그대로 넘어간다. 윈도우는 확장자까지 적어야 찾는다.
     program: process.platform === 'win32' ? 'cargo.exe' : 'cargo',
     /* `--target-dir` 을 못 박는다. 환경에 CARGO_TARGET_DIR 이 잡혀 있으면(격리 빌드용
        target-claude 등) 엉뚱한 데 구워 놓고 없다고 하게 된다. */
-    args: ['build', '--bin', 'companion-window', '--target-dir', targetRoot],
+    args: ['build', '--bin', 'karmo-maid', '--target-dir', targetRoot],
   },
   /* 내 컴퓨터에서 도는 한국어 목소리(piper). 받는 자리는 **memo 저장소 안**이다 . 
      이웃 저장소라 여기서 경로를 박지 않고, 받는 쪽 스크립트가 스스로 찾게 둔다.
@@ -34,7 +34,7 @@ const RECIPES = {
   'piper-voice': {
     artifact: join(repoRoot, '..', 'memo', 'life', '.models', 'piper', 'piper', 'piper.exe'),
     program: process.execPath,
-    args: [join(repoRoot, 'packages', 'companion', 'scripts', 'get-voice.mjs')],
+    args: [join(repoRoot, 'packages', 'karmo-maid', 'scripts', 'get-voice.mjs')],
   },
 };
 

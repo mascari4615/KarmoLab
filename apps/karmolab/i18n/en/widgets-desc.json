@@ -79,7 +79,7 @@
   "widgets-desc.imagegen.desc": "Generates images with AI",
   "widgets-desc.imagelib.desc": "Stores and manages the images you generated",
   "widgets-desc.img2pdf.desc": "Bundles several photos into one PDF, fitted to the paper without distorting",
-  "widgets-desc.install.desc": "Build parts like the companion window on this machine (desktop app only)",
+  "widgets-desc.install.desc": "Build parts like the karmo-maid window on this machine (desktop app only)",
   "widgets-desc.interest.desc": "Maturity amounts for deposits and savings and monthly loan payments, with the 15.4% interest tax applied",
   "widgets-desc.isitdown.desc": "Tells you whether the site is down or your own connection is. It measures always-up sites alongside it for comparison.",
   "widgets-desc.jqplay.desc": "Paste JSON and ask it with a jq expression. Answers appear as you type, and nothing is uploaded.",

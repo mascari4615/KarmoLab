@@ -74,7 +74,7 @@
     "src/widgets/cockpit/team-tab.ts": 1,
     "src/widgets/collection.ts": 4,
     "src/widgets/community.ts": 18,
-    "src/widgets/companion.ts": 12,
+    "src/widgets/karmo-maid.ts": 12,
     "src/widgets/conch.ts": 2,
     "src/widgets/countdown.ts": 3,
     "src/widgets/crypto.ts": 2,

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "entry": "scripts/start.cmd",
+  "exe": "karmo-maid.exe",
+  "console": "hidden",
+  "env": {
+    "KARMO_MAID_WORKSPACE": "{workspace}",
+    "KARMO_MAID_CONSOLE": "hidden"
+  }
+}

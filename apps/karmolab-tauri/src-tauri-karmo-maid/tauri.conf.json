@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "karmo-maid",
+  "version": "0.1.0",
+  "identifier": "com.mascari4615.karmo-maid",
+  "build": {
+    "frontendDist": "../src-tauri-karmo-maid/empty"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

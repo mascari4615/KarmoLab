@@ -295,7 +295,7 @@ src = src.replace(/'([^'\\\n]*[가-힣][^'\\\n]*)'/g, (whole, text, offset) => {
    * 그 자리에서 시작하면 남은 절반만 잘라 먹어 코드가 깨진다. imageedit 1044줄이 그랬다. */
   if (src[offset - 1] === String.fromCharCode(92)) return whole;
   /* **타입 자리는 글이 아니다.** `몸: '3D' | '2D' | null` 처럼 글월이 타입으로 쓰이는 곳이 있는데,
-   * 거기를 t() 로 바꾸면 그 파일 문법이 깨진다(companion 실측). 앞뒤에 `|` 가 붙어 있으면 건드리지 않는다. */
+   * 거기를 t() 로 바꾸면 그 파일 문법이 깨진다(karmoMaid 실측). 앞뒤에 `|` 가 붙어 있으면 건드리지 않는다. */
   const before = src.slice(Math.max(0, offset - 40), offset);
   const beforeTrim = before.replace(/\s+$/, '');
   const afterTrim = src.slice(offset + whole.length, offset + whole.length + 8).replace(/^\s+/, '');

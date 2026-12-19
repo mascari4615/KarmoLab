@@ -43,7 +43,7 @@ const INCLUDE = [
   'src-tauri/tauri.release.conf.json',
   'src-tauri-shared',
   'src-tauri-ml',
-  // src-tauri-companion 은 여기 없음. 창 프로그램은 KarmoMaid 묶음에만 들어가고 그 계약은 packages/companion/scripts/release-contract.mjs (2026-11-21)
+  // src-tauri-karmo-maid 은 여기 없음. 창 프로그램은 KarmoMaid 묶음에만 들어가고 그 계약은 packages/karmo-maid/scripts/release-contract.mjs (2026-11-21)
   '../../vendor/glib-0.18.5/Cargo.toml',
   '../../vendor/glib-0.18.5/src',
   '../../vendor/rand-0.7.3/Cargo.toml',
@@ -76,7 +76,7 @@ function normalize(rel, raw) {
   let text = raw.replace(/\r\n/g, '\n');
   if (rel === 'Cargo.lock') {
     return text.replace(
-      /(name = "(?:karmolab[\w-]*|companion[\w-]*)"\nversion = )"[^"]*"/g,
+      /(name = "(?:karmolab[\w-]*|karmo-maid[\w-]*)"\nversion = )"[^"]*"/g,
       '$1"<판>"',
     );
   }
