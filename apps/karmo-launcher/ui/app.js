@@ -109,7 +109,7 @@ function paintList() {
             busy.has(a.id) ? '<em class="run" data-job>' + esc(phaseText(busy.get(a.id))) + '</em>'
             : a.soon ? '<em class="soon">준비 중</em>'
             : isQueued(a.id) ? '<em class="soon">대기</em>'
-            : st && st.running ? '<em class="run">실행 중</em>'
+            : st && (st.running || st.dev_running) ? '<em class="run">' + (st.dev_running && !st.running ? '개발판 실행 중' : '실행 중') + '</em>'
             : hasUpdate(st) ? '<em>업데이트</em>'
             : a.access === 'private' ? '<em class="soon">비공개</em>'
             : '';

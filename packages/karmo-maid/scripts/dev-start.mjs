@@ -31,11 +31,15 @@ function step(name, cmd, args, env = process.env) {
   const r = spawnSync(cmd, args, { cwd: pkg, env, encoding: 'utf8', windowsHide: true, shell: process.platform === 'win32' && cmd === 'npm' });
   if (r.error && r.error.code === 'ENOENT') return null;
   appendFileSync(log, `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}\n`);
+  // 셸로 띄운 npm 은 없어도 ENOENT 가 아니라 셸 오류로 끝남
+  if (r.status !== 0 && /is not recognized|not found/i.test(r.stderr ?? '')) return null;
   return r.status === 0;
 }
 
 writeFileSync(log, `KarmoMaid 개발판 빌드 ${pkg}\n`);
-if (step('TS 빌드', 'npm', ['run', 'build']) !== true) stop(`KarmoMaid 개발판 TS 빌드 실패. 기록: ${log}`);
+const ts = step('TS 빌드', 'npm', ['run', 'build']);
+if (ts === null) stop('npm 이 없어 KarmoMaid 개발판을 못 빌드했다. Node.js 를 깔아 줘.');
+if (ts !== true) stop(`KarmoMaid 개발판 TS 빌드 실패. 기록: ${log}`);
 
 const target = join(repo, 'apps', 'karmolab-tauri', 'target');
 const built = step('창 프로그램 빌드', 'cargo', ['build', '--manifest-path', join(repo, 'apps', 'karmolab-tauri', 'src-tauri-karmo-maid', 'Cargo.toml'), '--bin', 'karmo-maid'], { ...process.env, CARGO_TARGET_DIR: target });

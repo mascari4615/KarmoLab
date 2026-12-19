@@ -927,14 +927,28 @@ fn under(path: &Path, root: &Path) -> bool {
     !r.is_empty() && (p == r || p.starts_with(&(r + "\\")))
 }
 
-/// 개발판 소유로 볼 자리: 작업 폴더 전체 (창 프로그램은 저장소의 target 에서 뜸)
-fn dev_root(handle: &AppHandle) -> PathBuf {
-    PathBuf::from(workspace(handle))
+/// 개발판 소유로 볼 자리: 개발판 소스가 든 저장소 (git 최상위). 창 프로그램은 그 저장소의 target 에서 뜸.
+/// 작업 폴더 전체로 보면 다른 세션의 lane 에서 시험 중인 같은 이름 창까지 개발판으로 알고 껐음 (리뷰 2026-12-20).
+/// 개발판이 없는 앱은 빈 자리 (아무것도 개발판 아님)
+fn dev_root(handle: &AppHandle, app: &Value) -> PathBuf {
+    dev_dir(handle, app).map(|d| git_top(&d).unwrap_or(d)).unwrap_or_default()
+}
+
+/// .git (폴더나 worktree 의 파일) 이 있는 가장 가까운 위 폴더
+fn git_top(dir: &Path) -> Option<PathBuf> {
+    let mut cur = Some(dir);
+    while let Some(d) = cur {
+        if d.join(".git").exists() {
+            return Some(d.to_path_buf());
+        }
+        cur = d.parent();
+    }
+    None
 }
 
 /// 설치판의 실행 중 프로세스. 개발판이 있는 앱은 작업 폴더 안에서 뜬 같은 이름을 뺌. 자리를 못 읽으면 설치판으로 봄
 fn release_pids(handle: &AppHandle, app: &Value, exe: &str) -> Vec<u32> {
-    release_pids_at(app, exe, &dev_root(handle))
+    release_pids_at(app, exe, &dev_root(handle, app))
 }
 
 fn release_pids_at(app: &Value, exe: &str, dev_root: &Path) -> Vec<u32> {
@@ -945,9 +959,12 @@ fn release_pids_at(app: &Value, exe: &str, dev_root: &Path) -> Vec<u32> {
     pids.into_iter().filter(|pid| !image_of(*pid).map(|i| under(&i, dev_root)).unwrap_or(false)).collect()
 }
 
-/// 개발판의 실행 중 창 프로세스 (작업 폴더 안에서 뜬 것)
-fn dev_pids(handle: &AppHandle, exe: &str) -> Vec<u32> {
-    let root = dev_root(handle);
+/// 개발판의 실행 중 창 프로세스 (개발판 저장소 안에서 뜬 것)
+fn dev_pids(handle: &AppHandle, app: &Value, exe: &str) -> Vec<u32> {
+    let root = dev_root(handle, app);
+    if root.as_os_str().is_empty() {
+        return Vec::new();
+    }
     pids_of(exe).into_iter().filter(|pid| image_of(*pid).map(|i| under(&i, &root)).unwrap_or(false)).collect()
 }
 
@@ -960,27 +977,25 @@ fn dev_exe(handle: &AppHandle, app: &Value) -> Option<String> {
 }
 
 fn dev_alive(handle: &AppHandle, app: &Value) -> bool {
-    remembered_run(handle, app, true).is_some() || dev_exe(handle, app).map(|exe| !dev_pids(handle, &exe).is_empty()).unwrap_or(false)
+    remembered_run(handle, app, true).is_some() || dev_exe(handle, app).map(|exe| !dev_pids(handle, app, &exe).is_empty()).unwrap_or(false)
 }
 
-/// 개발판 끄기: 런처가 띄운 실행기 나무, 그다음 작업 폴더에서 뜬 창과 그 위 실행기 (터미널에서 켠 개발판 포함)
+/// 개발판 끄기: 런처가 띄운 실행기 나무, 그다음 개발판 저장소에서 뜬 창 (터미널에서 켠 개발판).
+/// 창 위의 실행기 (node, cmd) 는 런처 나무에 없으면 건드리지 않음. 사용자 터미널 셸이나 pid 를 물려받은 남의 node 일 수 있음.
+/// 서버는 제 창이 닫히면 스스로 끝남 (web.ts openOwnWindow 의 onClosed)
 fn stop_dev(handle: &AppHandle, app: &Value) -> Result<(), String> {
     let tree_ok = stop_remembered(handle, app, true);
     if let Some(exe) = dev_exe(handle, app) {
-        let pids = dev_pids(handle, &exe);
-        for pid in launcher_chain_of(&pids).into_iter().rev() {
+        for pid in dev_pids(handle, app, &exe) {
             kill_pid(pid);
         }
-        for pid in &pids {
-            kill_pid(*pid);
-        }
         for _ in 0..20 {
-            if dev_pids(handle, &exe).is_empty() {
+            if dev_pids(handle, app, &exe).is_empty() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        if !dev_pids(handle, &exe).is_empty() {
+        if !dev_pids(handle, app, &exe).is_empty() {
             return Err("개발판 창을 못 끔".into());
         }
     }
@@ -996,7 +1011,7 @@ fn stop_release(handle: &AppHandle, app: &Value) -> Result<(), String> {
     if format_of(app) == "local" {
         return stop_local(handle, app);
     }
-    let stopped = stop_blocking(app, exe_of(handle, app), &dev_root(handle));
+    let stopped = stop_blocking(app, exe_of(handle, app), &dev_root(handle, app));
     // 창이 이미 없어 위가 실패해도 남은 실행기는 정리
     if format_of(app) == "zip" {
         if !stop_remembered(handle, app, false) {
@@ -1018,7 +1033,7 @@ fn launch_dev(handle: &AppHandle, app: &Value) -> Result<(), String> {
     }
     if dev_alive(handle, app) {
         // 방금 띄워 켜지는 중이면 또 띄우지 않음. 창이 떠 있으면 그대로
-        if remembered_is_starting(handle, app, true) || dev_exe(handle, app).map(|e| !dev_pids(handle, &e).is_empty()).unwrap_or(false) {
+        if remembered_is_starting(handle, app, true) || dev_exe(handle, app).map(|e| !dev_pids(handle, app, &e).is_empty()).unwrap_or(false) {
             return Ok(());
         }
         stop_dev(handle, app)?;
@@ -1192,18 +1207,26 @@ fn launcher_chain(exe: &str) -> Vec<u32> {
     launcher_chain_of(&pids_of(exe))
 }
 
-/// 주어진 창 프로세스들 위의 실행기 (cmd, node). 설치판과 개발판을 가려 끌 때
+/// 주어진 창 프로세스들 위의 실행기 (cmd, node). 설치판만 가려 끌 때.
+/// 부모는 자식보다 먼저 태어난 것만. 부모가 죽고 그 pid 를 물려받은 남의 프로세스를 끄지 않게
 fn launcher_chain_of(pids: &[u32]) -> Vec<u32> {
     let all = procs();
     let mut out = Vec::new();
     for child in all.iter().filter(|p| pids.contains(&p.0)) {
         let mut ppid = child.1;
+        let mut younger = proc_born(child.0);
         for _ in 0..3 {
             match all.iter().find(|p| p.0 == ppid && p.0 != 0) {
                 Some(p) if p.2 == "node.exe" || p.2 == "cmd.exe" => {
+                    let born = proc_born(p.0);
+                    match (born, younger) {
+                        (Some(b), Some(y)) if b <= y => {}
+                        _ => break,
+                    }
                     if !out.contains(&p.0) {
                         out.push(p.0);
                     }
+                    younger = born;
                     ppid = p.1;
                 }
                 _ => break,
@@ -1292,7 +1315,8 @@ fn remembered_run(handle: &AppHandle, app: &Value, dev: bool) -> Option<u32> {
     let file = run_file(handle, app, dev)?;
     let text = std::fs::read_to_string(&file).ok()?;
     let alive = parse_run(&text).filter(|(pid, born)| proc_born(*pid) == Some(*born)).map(|(pid, _)| pid);
-    if alive.is_none() {
+    // 읽은 사이에 새 실행이 기록을 바꿨으면 지우지 않음. 1초마다 도는 확인이 막 띄운 개발판 기록을 지워 두 번 띄웠음 (리뷰 2026-12-20)
+    if alive.is_none() && std::fs::read_to_string(&file).ok().as_deref() == Some(text.as_str()) {
         let _ = std::fs::remove_file(&file);
     }
     alive
@@ -2573,6 +2597,17 @@ mod tests {
         std::fs::remove_file(git.join("refs/heads/main")).unwrap();
         std::fs::write(git.join("packed-refs"), "# pack-refs\n9f8e7d6c5b4a refs/heads/main\n").unwrap();
         assert_eq!(dev_version(&dir).as_deref(), Some("main 9f8e7d6"));
+    }
+
+    #[test]
+    fn git_top_finds_the_repo_root() {
+        let dir = fresh_dir("git-top");
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::create_dir_all(dir.join("packages/app")).unwrap();
+        assert_eq!(git_top(&dir.join("packages/app")).as_deref(), Some(dir.as_path()));
+        let lane = fresh_dir("git-top-lane");
+        std::fs::write(lane.join(".git"), "gitdir: x").unwrap();
+        assert_eq!(git_top(&lane).as_deref(), Some(lane.as_path()), "worktree 의 .git 파일도 최상위");
     }
 
     #[test]
