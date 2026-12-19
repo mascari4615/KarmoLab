@@ -114,6 +114,7 @@
     {
       "id": "karmo-maid",
       "previous_ids": ["companion"],
+      "dev": { "path": "Mascari4615.github.io/packages/karmo-maid" },
       "name": "KarmoMaid",
       "kind": "tool",
       "summary": "화면 곁에 떠 있는 동반자. 듣기, 말하기, 화면 보기. Node.js 가 깔려 있어야 함",

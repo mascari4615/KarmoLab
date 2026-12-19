@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/* KarmoMaid 개발판 시작. 런처의 개발판 버튼이 부름 (karmo-launch.json 의 dev 칸, 2026-12-20)
+ * 작업 폴더의 소스를 그대로 띄움: TS 빌드 (dist), 창 프로그램 빌드 (cargo 가 있을 때), 서버.
+ * - cmd 가 아니라 node: 저장소의 .cmd 는 LF 로 받아져 한글과 겹치면 cmd 가 줄을 잘못 끊음
+ * - 창 프로그램은 방금 구운 debug 판을 KARMO_MAID_WINDOW_EXE 로 못박음. 안 그러면 서버가 release 판이나 이웃 저장소 것을 먼저 집음
+ * - 런처는 터미널 없이 띄움 (KARMO_MAID_CONSOLE=hidden). 막히면 알림 창. 빌드 기록은 %TEMP%\karmo-maid-dev-build.log */
+import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const pkg = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repo = resolve(pkg, '..', '..');
+const log = join(tmpdir(), 'karmo-maid-dev-build.log');
+const hidden = process.env.KARMO_MAID_CONSOLE === 'hidden';
+
+function stop(message) {
+  if (hidden) {
+    const text = message.replace(/'/g, "''");
+    spawnSync('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', `Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('${text}', 'KarmoMaid 개발판') | Out-Null`], { windowsHide: true });
+  } else {
+    console.error(message);
+  }
+  process.exit(1);
+}
+
+/** 한 단계. 출력은 기록 파일에. 명령이 없으면 null */
+function step(name, cmd, args, env = process.env) {
+  appendFileSync(log, `\n[${new Date().toISOString()}] ${name}\n`);
+  const r = spawnSync(cmd, args, { cwd: pkg, env, encoding: 'utf8', windowsHide: true, shell: process.platform === 'win32' && cmd === 'npm' });
+  if (r.error && r.error.code === 'ENOENT') return null;
+  appendFileSync(log, `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}\n`);
+  return r.status === 0;
+}
+
+writeFileSync(log, `KarmoMaid 개발판 빌드 ${pkg}\n`);
+if (step('TS 빌드', 'npm', ['run', 'build']) !== true) stop(`KarmoMaid 개발판 TS 빌드 실패. 기록: ${log}`);
+
+const target = join(repo, 'apps', 'karmolab-tauri', 'target');
+const built = step('창 프로그램 빌드', 'cargo', ['build', '--manifest-path', join(repo, 'apps', 'karmolab-tauri', 'src-tauri-karmo-maid', 'Cargo.toml'), '--bin', 'karmo-maid'], { ...process.env, CARGO_TARGET_DIR: target });
+if (built === false) stop(`KarmoMaid 개발판 창 프로그램 빌드 실패. 기록: ${log}`);
+const exe = join(target, 'debug', 'karmo-maid.exe');
+const env = existsSync(exe) ? { ...process.env, KARMO_MAID_WINDOW_EXE: exe } : process.env;
+
+const server = spawn(process.execPath, [join(pkg, 'demo', 'face.mjs')], { cwd: pkg, env, stdio: 'inherit', windowsHide: true });
+server.on('exit', (code) => {
+  if (code !== 0 && code !== null) stop(`KarmoMaid 개발판 서버가 멈췄다 (${code}). 기록: ${join(homedir(), '.karmo-maid', '서버.log')}`);
+  process.exit(code ?? 0);
+});

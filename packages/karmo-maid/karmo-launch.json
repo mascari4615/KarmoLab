@@ -6,5 +6,13 @@
   "env": {
     "KARMO_MAID_WORKSPACE": "{workspace}",
     "KARMO_MAID_CONSOLE": "hidden"
+  },
+  "dev": {
+    "entry": "scripts/dev-start.mjs",
+    "console": "hidden",
+    "env": {
+      "KARMO_MAID_WORKSPACE": "{workspace}",
+      "KARMO_MAID_CONSOLE": "hidden"
+    }
   }
 }

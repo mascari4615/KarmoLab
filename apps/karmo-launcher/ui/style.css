@@ -335,3 +335,11 @@ body { background: transparent; color: var(--ink); font: 14px/1.5 var(--ko); -we
 .toast.err .tt { color: color-mix(in srgb, var(--err) 55%, var(--ink)); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 .state.bad { color: var(--err); }
+
+/* 설치판과 개발판 고르기 (2026-12-20). 플레이 바 오른쪽, 누른 쪽만 앱 색 */
+.chan { flex: none; display: flex; border: 1px solid var(--gline); }
+.chan button { height: 34px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 700 13px var(--ko); cursor: pointer; opacity: 0.7; }
+.chan button + button { border-left: 1px solid var(--gline); }
+.chan button.on { background: var(--acc); color: var(--acc-ink); opacity: 1; }
+.chan button:hover { opacity: 1; }
+.chan button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

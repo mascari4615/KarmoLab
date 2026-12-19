@@ -635,6 +635,11 @@ struct Status {
     notes: Option<String>,
     page: Option<String>,
     error: Option<String>,
+    /// 개발판 (작업 폴더의 소스) 이 이 PC 에 있나. 있으면 그 자리, git 가지와 커밋, 켜져 있나
+    dev_available: bool,
+    dev_location: Option<String>,
+    dev_version: Option<String>,
+    dev_running: bool,
 }
 
 fn format_of(app: &Value) -> &str {
@@ -821,6 +826,238 @@ fn exe_in(dir: Option<&Path>, app: &Value) -> Option<String> {
     }
 }
 
+/* ---------- 개발판 (2026-12-20) ----------
+   한 앱에 설치판 (릴리스 zip, nsis) 과 개발판 (작업 폴더의 소스) 두 길. 목록은 `dev.path` (작업 폴더 기준 자리) 만 적고,
+   띄우는 법은 그 자리의 karmo-launch.json `dev` 칸이 정본 (코드와 같이 다님, 묶음의 실행 설정과 같은 파일).
+   두 판은 포트, 기억 폴더, 단축키가 같아 동시에 못 돎. 하나를 켜면 다른 하나를 먼저 끔.
+   실행 중과 끄기는 프로세스 이름만으로 가르지 않고 실행 파일 자리로 가름. 이름이 같아 개발판이 켜져 있으면
+   설치판도 켜진 것으로 보이고 끄기가 둘 다 껐음 */
+
+/// 개발판 소스 자리. 목록에 `dev.path` 가 없으면 None
+fn dev_dir(handle: &AppHandle, app: &Value) -> Option<PathBuf> {
+    let rel = safe_rel(str_at(app, &["dev", "path"])?).ok()?;
+    Some(Path::new(&workspace(handle)).join(rel))
+}
+
+/// 개발판 실행 설정. 자리의 karmo-launch.json `dev` 칸. 실행 파일 이름은 `dev.exe`, 없으면 바깥 `exe`
+fn dev_conf(dir: &Path) -> Option<LaunchConf> {
+    let text = std::fs::read_to_string(dir.join(LAUNCH_FILE)).ok()?;
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let d = v.get("dev")?;
+    Some(LaunchConf {
+        entry: Some(str_at(d, &["entry"])?.to_string()),
+        exe: str_at(d, &["exe"]).or_else(|| str_at(&v, &["exe"])).map(String::from),
+        hidden: str_at(d, &["console"]) == Some("hidden"),
+        env: env_pairs(d.get("env")),
+        bundled: true,
+    })
+}
+
+/// 작업 폴더의 git 가지와 짧은 커밋 ("main 1a2b3c4"). git 을 띄우지 않고 .git 을 직접 읽음 (worktree 의 .git 파일 포함)
+fn dev_version(dir: &Path) -> Option<String> {
+    let mut cur = Some(dir);
+    let mut git = None;
+    while let Some(d) = cur {
+        let g = d.join(".git");
+        if g.is_dir() {
+            git = Some(g);
+            break;
+        }
+        if let Ok(text) = std::fs::read_to_string(&g) {
+            let rel = text.trim().strip_prefix("gitdir:")?.trim().to_string();
+            let p = Path::new(&rel);
+            git = Some(if p.is_absolute() { p.to_path_buf() } else { d.join(p) });
+            break;
+        }
+        cur = d.parent();
+    }
+    let git = git?;
+    let common = std::fs::read_to_string(git.join("commondir"))
+        .ok()
+        .map(|c| {
+            let p = PathBuf::from(c.trim());
+            if p.is_absolute() { p } else { git.join(p) }
+        })
+        .unwrap_or_else(|| git.clone());
+    let head = std::fs::read_to_string(git.join("HEAD")).ok()?;
+    let head = head.trim();
+    let Some(r) = head.strip_prefix("ref:").map(str::trim) else {
+        return Some(head.chars().take(7).collect());
+    };
+    let branch = r.strip_prefix("refs/heads/").unwrap_or(r);
+    let hash = [&git, &common]
+        .iter()
+        .find_map(|g| std::fs::read_to_string(g.join(r)).ok())
+        .or_else(|| {
+            std::fs::read_to_string(common.join("packed-refs"))
+                .ok()?
+                .lines()
+                .find_map(|l| l.strip_suffix(r).map(|h| h.trim().to_string()))
+        })?;
+    Some(format!("{} {}", branch, hash.trim().chars().take(7).collect::<String>()))
+}
+
+/// 프로세스의 실행 파일 자리. 못 읽으면 None
+#[cfg(windows)]
+fn image_of(pid: u32) -> Option<PathBuf> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION};
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut buf = vec![0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0;
+        CloseHandle(h);
+        ok.then(|| PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
+    }
+}
+
+#[cfg(not(windows))]
+fn image_of(_pid: u32) -> Option<PathBuf> {
+    None
+}
+
+/// 자리 비교는 대소문자와 빗금 무시
+fn under(path: &Path, root: &Path) -> bool {
+    let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    let (p, r) = (norm(path), norm(root));
+    !r.is_empty() && (p == r || p.starts_with(&(r + "\\")))
+}
+
+/// 개발판 소유로 볼 자리: 작업 폴더 전체 (창 프로그램은 저장소의 target 에서 뜸)
+fn dev_root(handle: &AppHandle) -> PathBuf {
+    PathBuf::from(workspace(handle))
+}
+
+/// 설치판의 실행 중 프로세스. 개발판이 있는 앱은 작업 폴더 안에서 뜬 같은 이름을 뺌. 자리를 못 읽으면 설치판으로 봄
+fn release_pids(handle: &AppHandle, app: &Value, exe: &str) -> Vec<u32> {
+    release_pids_at(app, exe, &dev_root(handle))
+}
+
+fn release_pids_at(app: &Value, exe: &str, dev_root: &Path) -> Vec<u32> {
+    let pids = pids_of(exe);
+    if app.get("dev").is_none() {
+        return pids;
+    }
+    pids.into_iter().filter(|pid| !image_of(*pid).map(|i| under(&i, dev_root)).unwrap_or(false)).collect()
+}
+
+/// 개발판의 실행 중 창 프로세스 (작업 폴더 안에서 뜬 것)
+fn dev_pids(handle: &AppHandle, exe: &str) -> Vec<u32> {
+    let root = dev_root(handle);
+    pids_of(exe).into_iter().filter(|pid| image_of(*pid).map(|i| under(&i, &root)).unwrap_or(false)).collect()
+}
+
+fn release_alive(handle: &AppHandle, app: &Value) -> bool {
+    exe_of(handle, app).map(|exe| !release_pids(handle, app, &exe).is_empty()).unwrap_or(false)
+}
+
+fn dev_exe(handle: &AppHandle, app: &Value) -> Option<String> {
+    dev_dir(handle, app).and_then(|d| dev_conf(&d)).and_then(|c| c.exe).or_else(|| exe_of(handle, app))
+}
+
+fn dev_alive(handle: &AppHandle, app: &Value) -> bool {
+    remembered_run(handle, app, true).is_some() || dev_exe(handle, app).map(|exe| !dev_pids(handle, &exe).is_empty()).unwrap_or(false)
+}
+
+/// 개발판 끄기: 런처가 띄운 실행기 나무, 그다음 작업 폴더에서 뜬 창과 그 위 실행기 (터미널에서 켠 개발판 포함)
+fn stop_dev(handle: &AppHandle, app: &Value) -> Result<(), String> {
+    let tree_ok = stop_remembered(handle, app, true);
+    if let Some(exe) = dev_exe(handle, app) {
+        let pids = dev_pids(handle, &exe);
+        for pid in launcher_chain_of(&pids).into_iter().rev() {
+            kill_pid(pid);
+        }
+        for pid in &pids {
+            kill_pid(*pid);
+        }
+        for _ in 0..20 {
+            if dev_pids(handle, &exe).is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        if !dev_pids(handle, &exe).is_empty() {
+            return Err("개발판 창을 못 끔".into());
+        }
+    }
+    if !tree_ok {
+        return Err("개발판 실행 프로세스를 못 끔".into());
+    }
+    log_line(handle, &format!("dev stop {}", safe_id(app).unwrap_or_default()));
+    Ok(())
+}
+
+/// 설치판 끄기 (stop_app 의 설치판 갈래)
+fn stop_release(handle: &AppHandle, app: &Value) -> Result<(), String> {
+    if format_of(app) == "local" {
+        return stop_local(handle, app);
+    }
+    let stopped = stop_blocking(app, exe_of(handle, app), &dev_root(handle));
+    // 창이 이미 없어 위가 실패해도 남은 실행기는 정리
+    if format_of(app) == "zip" {
+        if !stop_remembered(handle, app, false) {
+            return Err("남은 실행 프로세스를 못 끔".into());
+        }
+        if !release_alive(handle, app) {
+            return Ok(());
+        }
+    }
+    stopped
+}
+
+/// 개발판 띄우기. 설치판이 켜져 있으면 먼저 끔
+fn launch_dev(handle: &AppHandle, app: &Value) -> Result<(), String> {
+    let dir = dev_dir(handle, app).ok_or("이 앱은 개발판이 목록에 없음")?;
+    let conf = dev_conf(&dir).ok_or_else(|| format!("개발판 실행 설정이 없음: {}", dir.join(LAUNCH_FILE).display()))?;
+    if release_alive(handle, app) || remembered_run(handle, app, false).is_some() {
+        stop_release(handle, app)?;
+    }
+    if dev_alive(handle, app) {
+        // 방금 띄워 켜지는 중이면 또 띄우지 않음. 창이 떠 있으면 그대로
+        if remembered_is_starting(handle, app, true) || dev_exe(handle, app).map(|e| !dev_pids(handle, &e).is_empty()).unwrap_or(false) {
+            return Ok(());
+        }
+        stop_dev(handle, app)?;
+    }
+    let entry = safe_rel(conf.entry.as_deref().ok_or("개발판 시작 파일을 모름")?)?;
+    // node 스크립트 (.mjs, .js) 는 node 로. 저장소의 .cmd 는 LF 로 받아져 한글과 겹치면 cmd 가 줄을 잘못 끊음
+    let mut c = if entry.ends_with(".mjs") || entry.ends_with(".js") {
+        let mut n = Command::new("node");
+        n.arg(dir.join(&entry));
+        n
+    } else {
+        Command::new(dir.join(&entry))
+    };
+    c.current_dir(&dir);
+    let ws = workspace(handle);
+    let d = dir.to_string_lossy().to_string();
+    for (k, v) in &conf.env {
+        c.env(k, v.replace("{workspace}", &ws).replace("{dir}", &d));
+    }
+    if conf.hidden {
+        hide_console(&mut c);
+    }
+    let child = c.spawn().map_err(|e| e.to_string())?;
+    remember_run(handle, app, true, child.id());
+    log_line(handle, &format!("dev launch {} at {}", safe_id(app).unwrap_or_default(), d));
+    Ok(())
+}
+
+fn fill_dev_status(handle: &AppHandle, app: &Value, st: &mut Status) {
+    let Some(dir) = dev_dir(handle, app) else { return };
+    if dev_conf(&dir).is_none() {
+        return;
+    }
+    st.dev_available = true;
+    st.dev_location = Some(dir.to_string_lossy().to_string());
+    st.dev_version = dev_version(&dir);
+    st.dev_running = dev_alive(handle, app);
+}
+
 fn status_blocking(handle: &AppHandle, app: &Value) -> Status {
     let mut st = Status::default();
     match format_of(app) {
@@ -854,8 +1091,9 @@ fn status_blocking(handle: &AppHandle, app: &Value) -> Status {
         }
     }
     if st.installed && format_of(app) != "local" {
-        st.running = exe_of(handle, app).map(|exe| is_running(&exe)).unwrap_or(false) || (format_of(app) == "zip" && remembered_run(handle, app).is_some());
+        st.running = release_alive(handle, app) || (format_of(app) == "zip" && remembered_run(handle, app, false).is_some());
     }
+    fill_dev_status(handle, app, &mut st);
     if app.get("source").is_some() {
         match latest_of(app) {
             Ok(l) => {
@@ -949,11 +1187,16 @@ fn pids_of(exe: &str) -> Vec<u32> {
 
 /// exe 를 띄운 실행기 (start.cmd 의 cmd, 서버 node). 부모 쪽으로 최대 3단, 이 두 이름만
 /// 창만 끄면 컴패니언 node 서버가 포트를 쥔 채 남던 문제 (2026-11-03)
+#[cfg(test)]
 fn launcher_chain(exe: &str) -> Vec<u32> {
+    launcher_chain_of(&pids_of(exe))
+}
+
+/// 주어진 창 프로세스들 위의 실행기 (cmd, node). 설치판과 개발판을 가려 끌 때
+fn launcher_chain_of(pids: &[u32]) -> Vec<u32> {
     let all = procs();
-    let want = exe.to_lowercase();
     let mut out = Vec::new();
-    for child in all.iter().filter(|p| p.2 == want) {
+    for child in all.iter().filter(|p| pids.contains(&p.0)) {
         let mut ppid = child.1;
         for _ in 0..3 {
             match all.iter().find(|p| p.0 == ppid && p.0 != 0) {
@@ -992,10 +1235,12 @@ fn kill_pid(_pid: u32) -> bool {
 }
 
 /// 이름이 exe 인 것 전부 강제 종료. 하나라도 못 끄면 false
+#[cfg(test)]
 fn kill_all(exe: &str) -> bool {
     pids_of(exe).into_iter().fold(true, |all, pid| kill_pid(pid) && all)
 }
 
+#[cfg(test)]
 fn is_running(exe: &str) -> bool {
     !pids_of(exe).is_empty()
 }
@@ -1028,12 +1273,13 @@ fn proc_born(_pid: u32) -> Option<u64> {
 /// 런처가 띄운 실행기 (zip 앱의 start.cmd) 를 적어 두는 파일. downloads/<id>.run, 내용은 pid 와 만든 시각
 /// 창 프로그램 이름만 보면 창 없이 남은 cmd 와 node 를 못 봄. 그것들이 설치 폴더를 쥐어 업데이트가
 /// os error 32 로 막혔음 (2026-11-21 KarmoMaid 0.1.147 -> 0.1.148)
-fn run_file(handle: &AppHandle, app: &Value) -> Option<PathBuf> {
-    Some(downloads_dir(handle).ok()?.join(format!("{}.run", safe_id(app).ok()?)))
+/// 개발판은 `<id>.dev.run` 으로 따로 적음
+fn run_file(handle: &AppHandle, app: &Value, dev: bool) -> Option<PathBuf> {
+    Some(downloads_dir(handle).ok()?.join(format!("{}{}.run", safe_id(app).ok()?, if dev { ".dev" } else { "" })))
 }
 
-fn remember_run(handle: &AppHandle, app: &Value, pid: u32) {
-    if let (Some(file), Some(born)) = (run_file(handle, app), proc_born(pid)) {
+fn remember_run(handle: &AppHandle, app: &Value, dev: bool, pid: u32) {
+    if let (Some(file), Some(born)) = (run_file(handle, app, dev), proc_born(pid)) {
         if let Some(dir) = file.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -1042,8 +1288,8 @@ fn remember_run(handle: &AppHandle, app: &Value, pid: u32) {
 }
 
 /// 적어 둔 실행기가 아직 그 프로세스면 pid. 끝났거나 pid 가 다른 프로세스로 재사용됐으면 None 이고 기록을 지움
-fn remembered_run(handle: &AppHandle, app: &Value) -> Option<u32> {
-    let file = run_file(handle, app)?;
+fn remembered_run(handle: &AppHandle, app: &Value, dev: bool) -> Option<u32> {
+    let file = run_file(handle, app, dev)?;
     let text = std::fs::read_to_string(&file).ok()?;
     let alive = parse_run(&text).filter(|(pid, born)| proc_born(*pid) == Some(*born)).map(|(pid, _)| pid);
     if alive.is_none() {
@@ -1077,8 +1323,8 @@ fn tree_of(all: &[(u32, u32, String)], root: u32) -> Vec<u32> {
 }
 
 /// 런처가 띄운 실행기와 그 자손을 끔. 남은 것이 없으면 true
-fn stop_remembered(handle: &AppHandle, app: &Value) -> bool {
-    let Some(root) = remembered_run(handle, app) else { return true };
+fn stop_remembered(handle: &AppHandle, app: &Value, dev: bool) -> bool {
+    let Some(root) = remembered_run(handle, app, dev) else { return true };
     let Some(root_born) = proc_born(root) else { return true };
     // 자손은 뿌리보다 늦게 만들어진 것만. 죽은 프로세스의 pid 를 물려받은 남의 프로세스를 끄지 않게
     let tree: Vec<(u32, u64)> = tree_of(&procs(), root)
@@ -1092,21 +1338,21 @@ fn stop_remembered(handle: &AppHandle, app: &Value) -> bool {
     let alive = |list: &[(u32, u64)]| -> Vec<(u32, u64)> { list.iter().copied().filter(|(pid, born)| proc_born(*pid) == Some(*born)).collect() };
     for _ in 0..20 {
         if alive(&tree).is_empty() {
-            let _ = remembered_run(handle, app);
+            let _ = remembered_run(handle, app, dev);
             return true;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     // 못 끈 것이 남으면 그것을 다시 적어 둠. 뿌리만 죽고 서버가 남아도 다음에 다시 정리
-    if let (Some((pid, born)), Some(file)) = (alive(&tree).first().copied(), run_file(handle, app)) {
+    if let (Some((pid, born)), Some(file)) = (alive(&tree).first().copied(), run_file(handle, app, dev)) {
         let _ = std::fs::write(file, format!("{} {}", pid, born));
     }
     false
 }
 
 /// 방금 (60초 안) 띄운 실행기인가. 창 프로그램이 뜨기 전 몇 초는 남은 것이 아니라 켜지는 중
-fn remembered_is_starting(handle: &AppHandle, app: &Value) -> bool {
-    let Some(born) = remembered_run(handle, app).and_then(proc_born) else { return false };
+fn remembered_is_starting(handle: &AppHandle, app: &Value, dev: bool) -> bool {
+    let Some(born) = remembered_run(handle, app, dev).and_then(proc_born) else { return false };
     let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() / 100).unwrap_or(0) as u64;
     // FILETIME 은 1601년 기준 100ns
     let now = unix + 116_444_736_000_000_000;
@@ -1128,40 +1374,34 @@ fn rename_patient(from: &Path, to: &Path) -> std::io::Result<()> {
 
 /// 실행 중인 것만 가볍게. 화면이 1초마다 부름 (최신 판은 다시 안 받음)
 #[tauri::command]
-async fn running_status(handle: AppHandle, app: Value) -> Result<bool, String> {
+async fn running_status(handle: AppHandle, app: Value) -> Result<Value, String> {
     // 창 프로그램이 없어도 런처가 띄운 실행기가 살아 있으면 실행 중. 끄기 버튼이 보여야 정리할 수 있음
-    tauri::async_runtime::spawn_blocking(move || running_blocking(&handle, &app) || (format_of(&app) == "zip" && remembered_run(&handle, &app).is_some()))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let release = running_blocking(&handle, &app) || (format_of(&app) == "zip" && remembered_run(&handle, &app, false).is_some());
+        let dev = app.get("dev").is_some() && dev_alive(&handle, &app);
+        serde_json::json!({ "release": release, "dev": dev })
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 fn running_blocking(handle: &AppHandle, app: &Value) -> bool {
     if format_of(app) == "local" {
         return local_port(app).map(port_open).unwrap_or(false);
     }
-    exe_of(handle, app).map(|exe| is_running(&exe)).unwrap_or(false)
+    release_alive(handle, app)
 }
 
 /// 끄기. 창 닫기만으로는 트레이로 숨는 앱이 실행 중으로 남음 (2026-09-25 KarmoLab)
 /// nsis 앱은 먼저 `<exe> --quit` 로 트레이 끝내기와 같은 길, 그 인자를 모르는 옛 판은 3초 뒤 강제 종료.
 /// zip 앱은 바로 강제 종료, 띄운 cmd 와 node 도 같이
 #[tauri::command]
-async fn stop_app(handle: AppHandle, app: Value) -> Result<(), String> {
+async fn stop_app(handle: AppHandle, app: Value, channel: Option<String>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        if format_of(&app) == "local" {
-            stop_local(&handle, &app)
+        if channel.as_deref() == Some("dev") {
+            stop_dev(&handle, &app)
         } else {
-            let stopped = stop_blocking(&app, exe_of(&handle, &app));
-            // 창이 이미 없어 위가 실패해도 남은 실행기는 정리
-            if format_of(&app) == "zip" {
-                if !stop_remembered(&handle, &app) {
-                    return Err("남은 실행 프로세스를 못 끔".into());
-                }
-                if !exe_of(&handle, &app).map(|e| is_running(&e)).unwrap_or(false) {
-                    return Ok(());
-                }
-            }
-            stopped
+            stop_release(&handle, &app)
         }
     })
     .await
@@ -1203,29 +1443,34 @@ fn stop_local(handle: &AppHandle, app: &Value) -> Result<(), String> {
     Err(format!("끄기 명령은 끝났지만 {} 포트가 아직 열려 있음", port))
 }
 
-fn stop_blocking(app: &Value, exe: Option<String>) -> Result<(), String> {
+/// 설치판만 끔. 같은 이름의 개발판 창은 건드리지 않음 (release_pids)
+fn stop_blocking(app: &Value, exe: Option<String>, dev_root: &Path) -> Result<(), String> {
     let exe = exe.ok_or("끌 프로세스 이름 모름")?;
+    let alive = || !release_pids_at(app, &exe, dev_root).is_empty();
     if format_of(app) == "nsis" {
         let reg = registry(str_at(app, &["install", "registry"]).unwrap_or_default()).ok_or("설치 안 됨")?;
         if let Some(dir) = reg.get("InstallLocation") {
             let _ = Command::new(Path::new(dir).join(&exe)).arg("--quit").spawn();
         }
         for _ in 0..30 {
-            if !is_running(&exe) {
+            if !alive() {
                 return Ok(());
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
     }
+    let pids = release_pids_at(app, &exe, dev_root);
     if format_of(app) == "zip" {
         // 바깥 (cmd) 부터. 서버가 먼저 죽으면 cmd 가 오류 코드를 보고 알림 창을 띄움
-        for pid in launcher_chain(&exe).into_iter().rev() {
+        for pid in launcher_chain_of(&pids).into_iter().rev() {
             kill_pid(pid);
         }
     }
-    kill_all(&exe);
+    for pid in &pids {
+        kill_pid(*pid);
+    }
     for _ in 0..20 {
-        if !is_running(&exe) {
+        if !alive() {
             return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -1331,10 +1576,10 @@ async fn rollback_app(handle: AppHandle, app: Value) -> Result<(), String> {
         if format_of(&app) != "zip" {
             return Err("zip 앱만 되돌릴 수 있음".into());
         }
-        if exe_of(&handle, &app).map(|e| is_running(&e)).unwrap_or(false) {
+        if release_alive(&handle, &app) {
             return Err("실행 중. 끈 뒤에 다시".into());
         }
-        if !stop_remembered(&handle, &app) {
+        if !stop_remembered(&handle, &app, false) {
             return Err("남은 실행 프로세스를 못 끔. 런처를 다시 켠 뒤에 다시".into());
         }
         let dest = zip_dir(&handle, &app)?;
@@ -1609,18 +1854,16 @@ async fn install_app(handle: AppHandle, app: Value, url: String, version: String
         if format == "zip" {
             say(got, total, "install");
             let dest = zip_dir(&handle, &app)?;
-            if let Some(exe) = exe_of(&handle, &app) {
-                if is_running(&exe) {
-                    let _ = std::fs::remove_file(&file);
-                    return Err("실행 중. 끈 뒤에 다시".into());
-                }
+            if release_alive(&handle, &app) {
+                let _ = std::fs::remove_file(&file);
+                return Err("실행 중. 끈 뒤에 다시".into());
             }
-            if remembered_is_starting(&handle, &app) {
+            if remembered_is_starting(&handle, &app, false) {
                 let _ = std::fs::remove_file(&file);
                 return Err("실행 중. 끈 뒤에 다시".into());
             }
             // 창은 없는데 남은 실행기 (멈춘 start.cmd, 서버) 는 폴더를 쥐므로 먼저 정리
-            if !stop_remembered(&handle, &app) {
+            if !stop_remembered(&handle, &app, false) {
                 let _ = std::fs::remove_file(&file);
                 log_line(&handle, &format!("install blocked {}: leftover launcher process", safe_id(&app).unwrap_or_default()));
                 return Err("남은 실행 프로세스를 못 끔. 런처를 다시 켠 뒤에 다시".into());
@@ -1671,13 +1914,25 @@ fn hide_console(_c: &mut Command) {}
 /// 실행. nsis 는 레지스트리의 설치 자리와 본 실행 파일, zip 은 풀린 묶음의 실행 설정 (launch_conf),
 /// local 은 `local.run` (명령과 인자, `{path}` 자리에 찾은 파일). 모두 보이는 창으로
 #[tauri::command]
-async fn launch_app(handle: AppHandle, app: Value, args: Option<Vec<String>>) -> Result<(), String> {
+async fn launch_app(handle: AppHandle, app: Value, args: Option<Vec<String>>, channel: Option<String>) -> Result<(), String> {
     // 남은 실행기 정리가 최대 2초 걸려 화면을 막지 않게 따로 돌림
-    tauri::async_runtime::spawn_blocking(move || launch_blocking(handle, app, args)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        if channel.as_deref() == Some("dev") {
+            launch_dev(&handle, &app)
+        } else {
+            launch_blocking(handle, app, args)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn launch_blocking(handle: AppHandle, app: Value, args: Option<Vec<String>>) -> Result<(), String> {
     let args = args.unwrap_or_default();
+    // 개발판이 켜져 있으면 먼저 끔. 포트와 기억 폴더가 같음
+    if app.get("dev").is_some() && dev_alive(&handle, &app) {
+        stop_dev(&handle, &app)?;
+    }
     match format_of(&app) {
         "zip" => {
             let dir = zip_dir(&handle, &app)?;
@@ -1700,18 +1955,18 @@ fn launch_blocking(handle: AppHandle, app: Value, args: Option<Vec<String>>) -> 
             if !conf.bundled {
                 log_line(&handle, &format!("launch {}: no {} in bundle, manifest fallback, console visible", safe_id(&app).unwrap_or_default(), LAUNCH_FILE));
             }
-            if !exe_of(&handle, &app).map(|e| is_running(&e)).unwrap_or(false) {
+            if !release_alive(&handle, &app) {
                 // 방금 띄워 창이 뜨는 중이면 또 띄우지 않음
-                if remembered_is_starting(&handle, &app) {
+                if remembered_is_starting(&handle, &app, false) {
                     return Ok(());
                 }
                 // 창 없이 남은 실행기는 정리부터. 겹치면 포트 충돌로 숨은 채 멈춤
-                if !stop_remembered(&handle, &app) {
+                if !stop_remembered(&handle, &app, false) {
                     return Err("남은 실행 프로세스를 못 끔. 런처를 다시 켠 뒤에 다시".into());
                 }
             }
             let child = c.spawn().map_err(|e| e.to_string())?;
-            remember_run(&handle, &app, child.id());
+            remember_run(&handle, &app, false, child.id());
         }
         "local" => {
             let path = local_path(&handle, &app)?;
@@ -1747,10 +2002,10 @@ fn launch_blocking(handle: AppHandle, app: Value, args: Option<Vec<String>>) -> 
 async fn uninstall_app(handle: AppHandle, app: Value) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || match format_of(&app) {
         "zip" => {
-            if exe_of(&handle, &app).map(|e| is_running(&e)).unwrap_or(false) {
+            if release_alive(&handle, &app) {
                 return Err("실행 중. 끈 뒤에 다시".into());
             }
-            if !stop_remembered(&handle, &app) {
+            if !stop_remembered(&handle, &app, false) {
                 return Err("남은 실행 프로세스를 못 끔. 런처를 다시 켠 뒤에 다시".into());
             }
             let dir = zip_dir(&handle, &app)?;
@@ -2287,6 +2542,48 @@ mod tests {
 
     /// 탐색기는 늘 떠 있음. 있는 것을 있다고 읽는지
     #[test]
+    fn under_ignores_case_and_slashes() {
+        assert!(under(Path::new("C:/Users/A/repos/K/x/target/debug/karmo-maid.exe"), Path::new(r"c:\users\a\repos\k")));
+        assert!(!under(Path::new(r"C:\Users\A\repos\K2\a.exe"), Path::new(r"C:\Users\A\repos\K")));
+        assert!(!under(Path::new(r"C:\a.exe"), Path::new("")));
+    }
+
+    #[test]
+    fn dev_conf_reads_the_dev_section() {
+        let dir = fresh_dir("dev-conf");
+        std::fs::write(dir.join(LAUNCH_FILE), r#"{ "schema": 1, "entry": "scripts/start.cmd", "exe": "karmo-maid.exe", "dev": { "entry": "scripts/dev-start.cmd", "console": "hidden", "env": { "A": "{workspace}" } } }"#).unwrap();
+        let c = dev_conf(&dir).expect("dev 칸");
+        assert_eq!(c.entry.as_deref(), Some("scripts/dev-start.cmd"));
+        assert_eq!(c.exe.as_deref(), Some("karmo-maid.exe"));
+        assert!(c.hidden);
+        assert_eq!(c.env, vec![("A".to_string(), "{workspace}".to_string())]);
+        std::fs::write(dir.join(LAUNCH_FILE), r#"{ "schema": 1, "entry": "scripts/start.cmd" }"#).unwrap();
+        assert!(dev_conf(&dir).is_none(), "dev 칸이 없으면 개발판 없음");
+    }
+
+    #[test]
+    fn dev_version_reads_branch_and_commit() {
+        let dir = fresh_dir("dev-version");
+        let git = dir.join(".git");
+        std::fs::create_dir_all(git.join("refs/heads")).unwrap();
+        std::fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        std::fs::write(git.join("refs/heads/main"), "1a2b3c4d5e6f\n").unwrap();
+        std::fs::create_dir_all(dir.join("packages/app")).unwrap();
+        assert_eq!(dev_version(&dir.join("packages/app")).as_deref(), Some("main 1a2b3c4"));
+        std::fs::remove_file(git.join("refs/heads/main")).unwrap();
+        std::fs::write(git.join("packed-refs"), "# pack-refs\n9f8e7d6c5b4a refs/heads/main\n").unwrap();
+        assert_eq!(dev_version(&dir).as_deref(), Some("main 9f8e7d6"));
+    }
+
+    #[test]
+    fn release_pids_without_dev_keeps_all() {
+        let app = serde_json::json!({ "id": "x" });
+        assert!(!release_pids_at(&app, "explorer.exe", Path::new(r"C:\Windows")).is_empty());
+        let dev_app = serde_json::json!({ "id": "x", "dev": { "path": "a" } });
+        assert!(release_pids_at(&dev_app, "explorer.exe", Path::new(r"C:\Windows")).is_empty(), "개발판 자리 안의 같은 이름은 설치판이 아님");
+    }
+
+    #[test]
     fn running_for_explorer() {
         assert!(is_running("explorer.exe"));
     }
@@ -2298,7 +2595,7 @@ mod tests {
         let app = serde_json::json!({ "id": "karmolab", "install": { "format": "nsis", "registry": "KarmoLab" } });
         let exe = exe_in(None, &app).expect("KarmoLab 레지스트리");
         assert!(is_running(&exe), "먼저 KarmoLab 을 켜 둔다");
-        stop_blocking(&app, Some(exe.clone())).unwrap();
+        stop_blocking(&app, Some(exe.clone()), Path::new("")).unwrap();
         assert!(!is_running(&exe));
     }
 

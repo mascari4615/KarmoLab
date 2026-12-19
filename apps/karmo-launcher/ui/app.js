@@ -59,6 +59,8 @@ const CHECK_EVERY_MS = 30 * 60 * 1000;
 let apps = [];
 const status = new Map();
 const fmt = (a) => (a.install && a.install.format) || 'nsis';
+/** 이 앱을 어느 판으로 띄우나. 개발판은 작업 폴더에 소스가 있을 때만 */
+const channelOf = (a, st) => (st && st.dev_available && appPref(prefs, a.id).channel === 'dev' ? 'dev' : 'release');
 const canDownload = (a) => !a.soon && a.kind !== 'web' && fmt(a) !== 'local';
 let current = null;
 const view = { q: '', filter: 'all', sort: 'list' };
@@ -347,10 +349,13 @@ function paintMain() {
   const played = fmtDuration(pref.total);
   const last = fmtAgo(pref.last, Date.now());
   const pin = pref.build;
+  /* 설치판과 개발판 (작업 폴더의 소스, 2026-12-20). 개발판이 이 PC 에 있을 때만 고름 */
+  const channel = channelOf(app, st);
   /* 제목 아래 한 줄: 버전 (Steam 의 기록 줄 자리는 플레이 바로) */
   const ver = [];
   if (app.kind !== 'web' && !app.soon) {
     if (fmt(app) === 'local') ver.push(['위치', st.installed ? '이 PC' : '이 PC 에 없음']);
+    else if (channel === 'dev') ver.push(['개발판', st.dev_version || '작업 폴더']);
     else {
       ver.push(['내 버전', st.installed ? st.version || '-' : '설치 안 됨']);
       if (!pin) ver.push(['최신', st.latest || (st.error ? '못 읽음' : '-')]);
@@ -401,6 +406,11 @@ function paintMain() {
   } else if (waiting) {
     start = '<button type="button" class="start" disabled>대기 중</button>';
     sub.push('<button type="button" data-act="dequeue">빼기</button>');
+  } else if (channel === 'dev') {
+    /* 개발판: 작업 폴더에서 빌드 후 실행. 설치판이 켜져 있으면 런처가 먼저 끔 (포트와 기억 폴더가 같음) */
+    start = st.dev_running
+      ? '<button type="button" class="start running" data-act="stop-dev">끄기<small>개발판 실행 중</small></button>'
+      : '<button type="button" class="start" data-act="launch-dev">실행<small>' + (st.running ? '설치판을 끄고 개발판' : '개발판, 빌드 후') + '</small></button>';
   } else if (st.running) {
     /* 실행 중이면 Steam 처럼 끄기가 주 버튼. 떠 있는 동안 파일을 못 바꾸니 업데이트, 제거는 막음 */
     start = '<button type="button" class="start running" data-act="stop">끄기<small>실행 중</small></button>';
@@ -420,6 +430,16 @@ function paintMain() {
     sub.push('<button type="button" data-act="launch">업데이트 없이 실행</button>');
   } else if (st.installed) {
     start = '<button type="button" class="start" data-act="launch">실행</button>';
+  }
+  if (channel === 'release' && st.dev_running && !st.running) notes.push('개발판이 켜져 있음. 실행하면 개발판을 끔');
+  if (st.dev_available && !job) {
+    tools.push(
+      '<div class="chan" role="group" aria-label="실행할 판">' +
+        [['release', '설치판'], ['dev', '개발판']]
+          .map(([k, label]) => '<button type="button" data-act="ch-' + k + '" aria-pressed="' + (channel === k) + '"' + (channel === k ? ' class="on"' : '') + '>' + label + '</button>')
+          .join('') +
+        '</div>',
+    );
   }
   if (st.installed && !job && !app.soon && app.kind !== 'web') sub.push('<button type="button" data-act="props">속성</button>');
   const why = blocked[app.id] && blocked[app.id] !== 'paused' && !job && !waiting ? BLOCK_TEXT[blocked[app.id]] : '';
@@ -670,10 +690,10 @@ async function runInstall(app, opts = {}) {
   paint();
 }
 
-async function launch(app) {
+async function launch(app, channel = 'release') {
   const st = status.get(app.id) || {};
   try {
-    await invoke('launch_app', { app, args: fmt(app) === 'local' ? [] : parseArgs(appPref(prefs, app.id).args) });
+    await invoke('launch_app', { app, args: fmt(app) === 'local' || channel === 'dev' ? [] : parseArgs(appPref(prefs, app.id).args), channel });
     if (fmt(app) !== 'web') setAppPref(app.id, { last: Date.now() });
   } catch (e) {
     status.set(app.id, { ...st, error: String(e) });
@@ -705,6 +725,11 @@ async function act(kind) {
   const st = status.get(app.id) || {};
   if (kind === 'open') return void (await invoke('open_url', { url: app.open }));
   if (kind === 'launch') return void (await launch(app));
+  if (kind === 'launch-dev') return void (await launch(app, 'dev'));
+  if (kind === 'ch-release' || kind === 'ch-dev') {
+    setAppPref(app.id, { channel: kind === 'ch-dev' ? 'dev' : null });
+    return paintMain();
+  }
   if (kind === 'stop-arm') {
     localStopArmed = app.id;
     paintMain();
@@ -730,13 +755,14 @@ async function act(kind) {
     planAuto();
     return paint();
   }
-  if (kind === 'stop') {
+  if (kind === 'stop' || kind === 'stop-dev') {
     localStopArmed = null;
+    const dev = kind === 'stop-dev';
     /* 누르는 즉시 꺼진 것으로 그림. stop_app 은 꺼진 뒤에 돌아오고, 그때 실제 상태로 다시 잼 (사용자 "끄기가 바로바로") */
-    status.set(app.id, { ...st, running: false });
+    status.set(app.id, dev ? { ...st, dev_running: false } : { ...st, running: false });
     paint();
     try {
-      await invoke('stop_app', { app });
+      await invoke('stop_app', { app, channel: dev ? 'dev' : 'release' });
     } catch (e) {
       status.set(app.id, { ...st, error: String(e) });
     }
@@ -766,10 +792,17 @@ async function pollRunning(force) {
   let stopped = false;
   for (const app of apps) {
     const st = status.get(app.id);
-    if (!st || !st.installed) continue;
+    if (!st || (!st.installed && !st.dev_available)) continue;
     try {
-      const running = await invoke('running_status', { app });
-      if (running && st.running) {
+      const both = await invoke('running_status', { app });
+      /* 실행 시간은 어느 판이든. 설치판 상태와 개발판 상태는 따로 */
+      const running = both.release || both.dev;
+      const was = st.running || st.dev_running;
+      if (both.dev !== !!st.dev_running) {
+        st.dev_running = both.dev;
+        changed = true;
+      }
+      if (running && was) {
         /* 1초마다 파일에 쓰지 않게 메모리만 고치고, 저장은 아래에서 1분에 한 번 */
         prefs.apps = prefs.apps || {};
         const p = (prefs.apps[app.id] = prefs.apps[app.id] || {});
@@ -777,9 +810,9 @@ async function pollRunning(force) {
         p.last = now;
         dirty = true;
       }
-      if (running !== st.running) {
-        if (!running) stopped = true;
-        st.running = running;
+      if (both.release !== st.running) {
+        if (!both.release) stopped = true;
+        st.running = both.release;
         changed = true;
       }
     } catch {
