@@ -326,7 +326,7 @@ $('search').addEventListener('keydown', async (e) => {
   try {
     const { results } = await api('/search?q=' + encodeURIComponent(q));
     if (!results.length) { $('results').innerHTML = ''; say("'" + q + "' 결과 없음"); fit(); return; }
-    $('results').innerHTML = results.map((r, i) => '<div><span title="' + esc(r.title) + '">' + esc(r.title) + '</span><button data-i="' + i + '" data-a="add">+ 추가</button></div>').join('');
+    $('results').innerHTML = results.map((r, i) => '<div><span title="' + esc(r.title) + '">' + esc(r.title) + '</span><button data-i="' + i + '" data-a="pre" title="내 귀로만 미리듣기">' + twemoji('🔈') + '</button><button data-i="' + i + '" data-a="add">+ 추가</button></div>').join('');
     $('results').querySelectorAll('button[data-a="pre"]').forEach((b) => (b.onclick = async () => {
       const r = results[+b.dataset.i];
       try {
