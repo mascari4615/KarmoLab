@@ -271,10 +271,20 @@ fn open_wheel(app: &AppHandle, source: WheelSource) {
     });
 }
 
+/// 몸 창 주소 (`http://localhost:4620/?full=1` 처럼 쿼리가 붙음) 에서 서버 자리만 따고 KarmoVoice 경로를 붙임.
+/// 문자열로 이어 붙였더니 `?full=1/karmo-voice` 가 되어 바 창이 몸 화면을 한 번 더 띄웠음 (0.3.1, 2026-12-20)
+fn voice_url(base: &str, path: &str) -> Result<tauri::Url, String> {
+    let mut url: tauri::Url = base.parse().map_err(|e| format!("KarmoVoice 주소를 못 읽었다: {e}"))?;
+    url.set_path(path);
+    url.set_query(None);
+    url.set_fragment(None);
+    Ok(url)
+}
+
 /// 창 둘 만들고, 휠 버튼 감지와 막대 갱신 시작
 pub fn setup(app: &AppHandle, base: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let bar_url = format!("{base}/karmo-voice").parse().map_err(|e| format!("KarmoVoice 주소를 못 읽었다: {e}"))?;
-    let wheel_url = format!("{base}/karmo-voice/wheel").parse().map_err(|e| format!("KarmoVoice 주소를 못 읽었다: {e}"))?;
+    let bar_url = voice_url(base, "/karmo-voice")?;
+    let wheel_url = voice_url(base, "/karmo-voice/wheel")?;
 
     let bar = WebviewWindowBuilder::new(app, BAR, WebviewUrl::External(bar_url))
         .title("KarmoVoice")
@@ -383,5 +393,16 @@ fn open_maid_menu(app: &AppHandle) {
     use tauri::Emitter;
     if let Err(e) = app.emit_to("karmo-maid", "karmo-maid://open-menu", ()) {
         eprintln!("[KarmoMaid] 메뉴 판 알림 실패: {e}");
+    }
+}
+#[cfg(test)]
+mod url_tests {
+    use super::voice_url;
+
+    #[test]
+    fn voice_url_drops_the_body_query() {
+        assert_eq!(voice_url("http://localhost:4620/?full=1", "/karmo-voice").unwrap().as_str(), "http://localhost:4620/karmo-voice");
+        assert_eq!(voice_url("http://localhost:4620", "/karmo-voice/wheel").unwrap().as_str(), "http://localhost:4620/karmo-voice/wheel");
+        assert_eq!(voice_url("http://127.0.0.1:4699/x?a=1&full=1#y", "/karmo-voice").unwrap().as_str(), "http://127.0.0.1:4699/karmo-voice");
     }
 }
