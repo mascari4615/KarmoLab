@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, openSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { moveLegacyHome } from '../dist/index.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = join(root, '..', '..');
@@ -32,10 +33,19 @@ function findBuiltWindow() {
 }
 
 const TASK_NAME = 'KarmoMaid';
+/** 이름 통일 전 예약 작업 이름 (2026-12-20). 삭제 시점: 세 기계에 `Companion` 작업이 없을 때 */
+const LEGACY_TASK_NAME = 'Companion';
 const logPath = join(homedir(), '.karmo-maid', '지킴이.log');
+
+// 새 기억 폴더를 만들기 전에 옛 폴더부터 옮김 (먼저 만들면 옮기기가 합치기로 바뀜)
+moveLegacyHome();
 
 if (process.argv.includes('--install')) {
   installAutoStart();
+} else if (legacyTaskExists() && !process.argv.includes('--remove')) {
+  // 옛 이름 예약 작업은 사라진 경로를 가리켜 로그인 때 조용히 실패. 새 이름으로 다시 등록
+  installAutoStart();
+  if (process.argv.includes('--background')) fromEnd(); else supervise();
 } else if (process.argv.includes('--remove')) {
   removeAutoStart();
 } else if (process.argv.includes('--background')) {
@@ -299,6 +309,7 @@ function installAutoStart() {
     `$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME; ` +
     `$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries ` +
     `-DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); ` +
+    `Unregister-ScheduledTask -TaskName '${LEGACY_TASK_NAME}' -Confirm:$false -ErrorAction SilentlyContinue; ` +
     `Register-ScheduledTask -TaskName '${TASK_NAME}' -Action $action -Trigger $trigger ` +
     `-Settings $settings -RunLevel Limited -Force | Out-Null; ` +
     `Write-Output 'OK'`;
@@ -307,9 +318,20 @@ function installAutoStart() {
 
 function removeAutoStart() {
   run(
-    `Unregister-ScheduledTask -TaskName '${TASK_NAME}' -Confirm:$false; Write-Output 'OK'`,
+    `Unregister-ScheduledTask -TaskName '${TASK_NAME}','${LEGACY_TASK_NAME}' -Confirm:$false -ErrorAction SilentlyContinue; Write-Output 'OK'`,
     '자동 실행을 껐다.',
   );
+}
+
+/** 옛 이름 예약 작업이 남았나. Windows 아니면 늘 false */
+function legacyTaskExists() {
+  if (process.platform !== 'win32') return false;
+  try {
+    const out = execFileSync('powershell', ['-NoProfile', '-Command', `if (Get-ScheduledTask -TaskName '${LEGACY_TASK_NAME}' -ErrorAction SilentlyContinue) { 'yes' }`], { stdio: 'pipe', encoding: 'utf8' });
+    return out.trim() === 'yes';
+  } catch {
+    return false;
+  }
 }
 
 function run(command, doneMessage) {

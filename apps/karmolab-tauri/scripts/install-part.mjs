@@ -5,7 +5,7 @@
  * 것인지. 설치 위젯은 저장소 안 파일만 읽을 수 있으므로(repofile_read) 결과를 작은 JSON
  * 한 장에 적어 둔다. 22MB 짜리 exe 를 창이 읽을 일이 없어진다.
  *
- *   node scripts/install-part.mjs karmo-maid
+ *   node scripts/install-part.mjs karmo-maid-window
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ const stampPath = join(targetRoot, 'install.json');
 
 /** 부품마다 어떻게 굽나. 카탈로그(보여 주는 쪽)와 달리 여기는 실제 명령이다. */
 const RECIPES = {
-  'karmo-maid': {
+  'karmo-maid-window': {
     artifact: join(targetRoot, 'debug', 'karmo-maid.exe'),
     // 셸을 안 거친다. 인자가 그대로 넘어간다. 윈도우는 확장자까지 적어야 찾는다.
     program: process.platform === 'win32' ? 'cargo.exe' : 'cargo',

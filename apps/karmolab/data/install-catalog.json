@@ -10,11 +10,11 @@
       "weight": "약 5MB, 10초"
     },
     {
-      "id": "karmo-maid",
+      "id": "karmo-maid-window",
       "how": "build",
       "name": "동반자 창",
       "desc": "화면 위에 늘 떠 있는 투명 창. 동반자의 몸이다. 이게 없으면 브라우저 탭으로만 만난다.",
-      "profile": "install-karmo-maid",
+      "profile": "install-karmo-maid-window",
       "artifact": "apps/karmolab-tauri/target/debug/karmo-maid.exe",
       "weight": "22MB, 처음이면 1~5분"
     },

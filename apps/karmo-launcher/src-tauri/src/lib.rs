@@ -663,23 +663,38 @@ fn zip_dir(handle: &AppHandle, app: &Value) -> Result<PathBuf, String> {
     let apps = handle.path().app_local_data_dir().map_err(|e| e.to_string())?.join("apps");
     let dir = apps.join(safe_id(app)?);
     adopt_previous_dir(&apps, &dir, app);
+    if let Ok(downloads) = downloads_dir(handle) {
+        let id = safe_id(app)?;
+        for old in previous_ids(app) {
+            adopt_previous_path(&downloads.join(format!("{old}.run")), &downloads.join(format!("{id}.run")));
+        }
+    }
     Ok(dir)
 }
 
-/// 앱 id 변경 시 옛 설치 폴더를 새 이름으로 옮김 (`previous_ids`, 예: companion -> karmo-maid, 2026-12-20)
-/// 새 폴더가 있으면 그대로. 삭제 시점: 목록에 `previous_ids` 쓰는 앱이 없어질 때
+/// 목록의 `previous_ids` 중 안전한 id 만 (소문자, 숫자, 하이픈)
+fn previous_ids(app: &Value) -> Vec<&str> {
+    app.get("previous_ids")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str())
+        .filter(|old| !old.is_empty() && old.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+        .collect()
+}
+
+/// 옛 자리가 있고 새 자리가 없을 때만 이동. 실패 (실행 중인 옛 판이 쥔 폴더 등) 는 다음 확인 때 다시 시도
+fn adopt_previous_path(from: &Path, to: &Path) -> bool {
+    !to.exists() && from.exists() && std::fs::rename(from, to).is_ok()
+}
+
+/// 앱 id 변경 시 옛 설치 폴더와 되돌리기용 전 판 (`<id>.prev`) 을 새 이름으로 옮김
+/// (`previous_ids`, 예: companion -> karmo-maid, 2026-12-20). 새 자리가 있으면 그대로
+/// 삭제 시점: 목록에 `previous_ids` 쓰는 앱이 없어질 때
 fn adopt_previous_dir(apps: &Path, dir: &Path, app: &Value) {
-    if dir.exists() {
-        return;
-    }
-    for old in app.get("previous_ids").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str()) {
-        if old.is_empty() || !old.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
-            continue;
-        }
-        let from = apps.join(old);
-        if from.is_dir() && std::fs::rename(&from, dir).is_ok() {
-            return;
-        }
+    for old in previous_ids(app) {
+        adopt_previous_path(&apps.join(old), dir);
+        adopt_previous_path(&prev_dir(&apps.join(old)), &prev_dir(dir));
     }
 }
 
@@ -2363,11 +2378,15 @@ mod tests {
         let apps = fresh_dir("launcher-adopt");
         std::fs::create_dir_all(apps.join("companion")).unwrap();
         std::fs::write(apps.join("companion").join("karmo-launch.json"), "{}").unwrap();
+        std::fs::create_dir_all(apps.join("companion.prev")).unwrap();
         let app = serde_json::json!({ "id": "karmo-maid", "previous_ids": ["companion", "../evil"] });
+        assert_eq!(previous_ids(&app), vec!["companion"]);
         let dir = apps.join("karmo-maid");
         adopt_previous_dir(&apps, &dir, &app);
         assert!(dir.join("karmo-launch.json").exists());
         assert!(!apps.join("companion").exists());
+        assert!(apps.join("karmo-maid.prev").is_dir(), "되돌리기용 전 판도 같이 옮김");
+        assert!(!apps.join("companion.prev").exists());
 
         std::fs::create_dir_all(apps.join("companion")).unwrap();
         adopt_previous_dir(&apps, &dir, &app);

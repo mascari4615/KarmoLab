@@ -485,11 +485,29 @@ async function checkAll() {
   paint();
 }
 
+/* 앱 id 변경 (`previous_ids`, 2026-12-20 companion -> karmo-maid) 때 즐겨찾기, 사용 시간 같은 앱별 설정을 새 id 로 옮김.
+   새 id 칸이 이미 있으면 그대로. 삭제 시점: 목록에 `previous_ids` 쓰는 앱이 없어질 때 */
+function adoptPreviousPrefs(list) {
+  prefs.apps = prefs.apps || {};
+  let moved = false;
+  for (const a of list) {
+    for (const old of Array.isArray(a.previous_ids) ? a.previous_ids : []) {
+      if (prefs.apps[old] && !prefs.apps[a.id]) prefs.apps[a.id] = prefs.apps[old];
+      if (prefs.apps[old]) {
+        delete prefs.apps[old];
+        moved = true;
+      }
+    }
+  }
+  if (moved) savePrefs();
+}
+
 async function load() {
   msgEl.textContent = '목록 받는 중';
   try {
     const m = await invoke('fetch_manifest');
     apps = Array.isArray(m.apps) ? m.apps : [];
+    adoptPreviousPrefs(apps);
     launcherCast = (m.launcher && m.launcher.cast) || null;
     msgEl.textContent = m.private && m.private.state === 'error' ? '비공개 목록을 못 받음: ' + m.private.error : '';
   } catch (e) {

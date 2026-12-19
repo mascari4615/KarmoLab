@@ -10,7 +10,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const from = process.argv[2] ?? join(process.cwd(), '..', '..', '..', 'memo', 'life', 'karmo-maid', 'log');
+const from = process.argv[2] ?? join(process.cwd(), '..', '..', '..', 'memo', 'life', 'companion', 'log');
 const into = process.argv[3] ?? join(homedir(), '.karmo-maid', 'conversation.jsonl');
 
 if (existsSync(from) === false) {

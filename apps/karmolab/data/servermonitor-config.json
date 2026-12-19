@@ -88,10 +88,10 @@
       "npmInstall": false
     },
     {
-      "id": "install-karmo-maid",
+      "id": "install-karmo-maid-window",
       "label": "설치, 동반자 창",
       "app": "apps/karmolab-tauri",
-      "script": "build:karmo-maid",
+      "script": "build:karmo-maid-window",
       "npmInstall": false
     },
     {
