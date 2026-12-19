@@ -162,3 +162,6 @@ export * from './head-size';
 export * from './bring-up';
 export * from './meta-talk';
 export * from './rename-migration';
+export * from './karmo-voice/store';
+export * from './karmo-voice/myinstants';
+export { karmoVoiceRoutes, VOICES as KARMO_VOICES, type KarmoVoiceRoutes } from './karmo-voice/routes';

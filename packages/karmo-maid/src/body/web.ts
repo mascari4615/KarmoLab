@@ -16,6 +16,7 @@ import type { Body, MemoryEntry, Sensation, Sense, Utterance, Voice } from '../t
 import { repoCopies, thisRepo } from '../workspace';
 import { sharedWindowWatcher, type WindowWatcher } from './windows-watch';
 import { isBusy } from '../gap';
+import { karmoVoiceRoutes, type KarmoVoiceRoutes } from '../karmo-voice/routes';
 
 /**
  * 창이 서버에게 붙여 보내는 **이름들**. 한 곳에서 정한다.
@@ -184,6 +185,7 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
   const log = options.log ?? (() => {});
 
   const clients = new Set<ServerResponse>();
+  let voiceRoutes: KarmoVoiceRoutes | null = null;
   let server: Server | null = null;
   let windowWatcher: WindowWatcher | null = null;
   /** 감각을 코어로 밀어 넣는 통로. 받아쓴 말도 여기로 들어간다. */
@@ -303,6 +305,12 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
         if (req.method !== 'GET' && req.method !== 'HEAD' && caller !== undefined && !isThisMachine(caller)) {
           res.writeHead(403).end();
           return;
+        }
+
+        // KarmoVoice (TTS 마이크, 사운드보드, 휠). 처음 부를 때 저장소를 엶
+        if (url.startsWith('/karmo-voice')) {
+          voiceRoutes ??= karmoVoiceRoutes({ assetsDir: join(packageRoot, 'assets'), log });
+          if (voiceRoutes.handle(req, res, url)) return;
         }
 
         if (url === '/' || url.startsWith('/?')) {

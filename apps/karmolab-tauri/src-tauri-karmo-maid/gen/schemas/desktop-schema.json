@@ -201,6 +201,54 @@
           "markdownDescription": "Enables the set_hit_areas command without any pre-configured scope."
         },
         {
+          "description": "Enables the voice_configure command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-configure",
+          "markdownDescription": "Enables the voice_configure command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-devices",
+          "markdownDescription": "Enables the voice_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_focus command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-focus",
+          "markdownDescription": "Enables the voice_focus command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-level",
+          "markdownDescription": "Enables the voice_level command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_play command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-play",
+          "markdownDescription": "Enables the voice_play command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_release command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-release",
+          "markdownDescription": "Enables the voice_release command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_set_wheel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-set-wheel",
+          "markdownDescription": "Enables the voice_set_wheel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the voice_stop_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-voice-stop-all",
+          "markdownDescription": "Enables the voice_stop_all command without any pre-configured scope."
+        },
+        {
           "description": "Denies the hop_monitor command without any pre-configured scope.",
           "type": "string",
           "const": "deny-hop-monitor",
@@ -223,6 +271,54 @@
           "type": "string",
           "const": "deny-set-hit-areas",
           "markdownDescription": "Denies the set_hit_areas command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_configure command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-configure",
+          "markdownDescription": "Denies the voice_configure command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_devices command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-devices",
+          "markdownDescription": "Denies the voice_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_focus command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-focus",
+          "markdownDescription": "Denies the voice_focus command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_level command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-level",
+          "markdownDescription": "Denies the voice_level command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_play command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-play",
+          "markdownDescription": "Denies the voice_play command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_release command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-release",
+          "markdownDescription": "Denies the voice_release command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_set_wheel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-set-wheel",
+          "markdownDescription": "Denies the voice_set_wheel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the voice_stop_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-voice-stop-all",
+          "markdownDescription": "Denies the voice_stop_all command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

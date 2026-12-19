@@ -4,6 +4,9 @@
 // 이 창은 그 화면을 불러다 화면 위에 얹기만 한다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod voice;
+
+use std::sync::Arc;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -192,15 +195,35 @@ fn main() {
     // 어디서든 말 걸 수 있게 하는 단축키. 창을 찾아 앞으로 꺼내는 게 아니라,
     // 하던 일 위에서 그냥 말하면 되게 하는 게 목적이다.
     let talk_key = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
+    // KarmoVoice (TTS 마이크, 사운드보드, 휠). KARMO_VOICE=0 이면 끔
+    let voice_on = std::env::var("KARMO_VOICE").map_or(true, |v| v != "0");
 
     tauri::Builder::default()
         .manage(HitArea(std::sync::Mutex::new(Vec::new())))
         .manage(Dragging(std::sync::atomic::AtomicBool::new(false)))
-        .invoke_handler(tauri::generate_handler![set_hit_areas, set_dragging, hop_monitor, quit])
+        .manage(Arc::new(voice::VoiceState::new()))
+        .invoke_handler(tauri::generate_handler![
+            set_hit_areas,
+            set_dragging,
+            hop_monitor,
+            quit,
+            voice::voice_devices,
+            voice::voice_configure,
+            voice::voice_play,
+            voice::voice_stop_all,
+            voice::voice_level,
+            voice::voice_set_wheel,
+            voice::voice_focus,
+            voice::voice_release
+        ])
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
-                    if shortcut != &talk_key || event.state() != ShortcutState::Pressed {
+                    if shortcut != &talk_key {
+                        voice::on_shortcut(app, shortcut, event.state() == ShortcutState::Pressed);
+                        return;
+                    }
+                    if event.state() != ShortcutState::Pressed {
                         return;
                     }
                     if let Some(window) = app.get_webview_window("karmo-maid") {
@@ -216,6 +239,18 @@ fn main() {
             if let Err(e) = app.global_shortcut().register(talk_key) {
                 // 다른 프로그램이 이미 쓰고 있을 수 있다. 그래도 창은 떠야 한다.
                 eprintln!("말하기 단축키를 못 잡았다 (Ctrl+Alt+Space): {e}");
+            }
+
+            if voice_on {
+                for key in voice::shortcuts() {
+                    // 옛 Python TTS 마이크가 떠 있으면 같은 단축키를 쥐고 있음. 창은 그대로 뜸
+                    if let Err(e) = app.global_shortcut().register(key) {
+                        eprintln!("[KarmoVoice] 단축키를 못 잡았다 ({key:?}): {e}");
+                    }
+                }
+                if let Err(e) = voice::setup(app.handle(), &url) {
+                    eprintln!("[KarmoVoice] 못 띄웠다: {e}");
+                }
             }
 
             let parsed = url

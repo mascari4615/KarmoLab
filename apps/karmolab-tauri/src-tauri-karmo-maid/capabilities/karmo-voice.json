@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "karmo-voice",
+  "description": "KarmoVoice 입력 바와 휠 창이 할 수 있는 것. 창 내용이 우리 서버(localhost) 주소라 여기 적어야 열림",
+  "windows": ["karmo-voice", "karmo-voice-wheel"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-outer-position",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "allow-voice-devices",
+    "allow-voice-configure",
+    "allow-voice-play",
+    "allow-voice-stop-all",
+    "allow-voice-level",
+    "allow-voice-set-wheel",
+    "allow-voice-focus",
+    "allow-voice-release"
+  ],
+  "remote": {
+    "urls": ["http://localhost:*", "http://127.0.0.1:*"]
+  }
+}

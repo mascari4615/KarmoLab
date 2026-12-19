@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>KarmoVoice 휠</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; font: 12px/1.25 "Pretendard", "Malgun Gothic", system-ui, sans-serif; color: #fff; }
+  #ring { position: absolute; inset: 0; }
+  .cell { position: absolute; width: 92px; height: 66px; margin: -33px 0 0 -46px; border-radius: 14px; background: rgba(18, 20, 28, .82); border: 2px solid rgba(255,255,255,.14); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; padding: 3px; box-sizing: border-box; transition: transform 60ms, background 60ms; }
+  .cell img, .cell .t { width: 28px; height: 28px; font-size: 24px; line-height: 28px; }
+  .cell span { max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell.sel { background: #5b8cff; border-color: #fff; transform: scale(1.12); }
+  #center { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(18,20,28,.7); border: 2px solid rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; color: #bbb; }
+  #center.sel { border-color: #ff5b6b; color: #fff; }
+</style>
+</head>
+<body>
+<div id="ring"></div>
+<div id="center">취소</div>
+<script>
+'use strict';
+const T = window.__TAURI__;
+const R = 122;
+function twemoji(e) {
+  const cps = [...e].map((c) => c.codePointAt(0).toString(16));
+  const code = (cps.includes('200d') ? cps : cps.filter((c) => c !== 'fe0f')).join('-');
+  return '<img alt="' + e + '" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/72x72/' + code + '.png" onerror="this.outerHTML=\'<i class=t>\'+this.alt+\'</i>\'">';
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let last = '';
+function draw(p) {
+  const key = JSON.stringify(p.items);
+  if (key !== last) {
+    last = key;
+    const n = p.items.length;
+    document.getElementById('ring').innerHTML = p.items.map((it, i) => {
+      const a = (i * (360 / n) - 90) * Math.PI / 180;
+      return '<div class="cell" style="left:calc(50% + ' + (R * Math.cos(a)).toFixed(1) + 'px);top:calc(50% + ' + (R * Math.sin(a)).toFixed(1) + 'px)">' + twemoji(it.emoji || '🔊') + '<span>' + esc(it.name) + '</span></div>';
+    }).join('');
+  }
+  document.querySelectorAll('.cell').forEach((c, i) => c.classList.toggle('sel', i === p.sel));
+  document.getElementById('center').classList.toggle('sel', p.sel === null);
+}
+if (T) T.event.listen('karmo-voice://wheel', (e) => { if (e.payload.open) draw(e.payload); });
+</script>
+</body>
+</html>
