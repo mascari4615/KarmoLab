@@ -3046,6 +3046,15 @@
   });
   stage?.addEventListener('lostpointercapture', release);
 
+  // 트레이 아이콘 왼클릭과 트레이 메뉴의 KarmoMaid 메뉴. 몸 (아이콘 모드면 아이콘) 옆에 판
+  window.__TAURI__?.event.listen('karmo-maid://open-menu', () => {
+    if (아이콘모드) 원형열기(ntIcon.getBoundingClientRect(), true);
+    else {
+      const box = body3d?.screenBox?.();
+      원형열기(box ? { x: box.x, y: box.y, width: box.width, height: box.height } : stage.getBoundingClientRect(), false);
+    }
+    판열기();
+  });
   // 우클릭하면 몸 둘레 원형. 원형의 더보기가 판
   stage?.addEventListener('contextmenu', (e) => {
     e.preventDefault();

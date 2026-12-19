@@ -349,29 +349,39 @@ pub fn setup(app: &AppHandle, base: &str) -> Result<(), Box<dyn std::error::Erro
 }
 
 
-/// KarmoMaid 트레이 아이콘. 누르면 KarmoVoice 바, 메뉴에 KarmoVoice 와 끝내기
+/// KarmoMaid 트레이 아이콘. 왼클릭은 Maid 메뉴 판, 우클릭 메뉴는 메뉴 판, KarmoVoice, 끝내기
 pub fn tray(app: &AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let maid = MenuItem::with_id(app, "maid", "KarmoMaid 메뉴", true, None::<&str>)?;
     let open = MenuItem::with_id(app, "voice", "KarmoVoice", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "KarmoMaid 끝내기", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
-    let icon = tauri::image::Image::from_bytes(include_bytes!("../../icons/icon.ico"))?;
+    let menu = Menu::with_items(app, &[&maid, &open, &quit])?;
+    let icon = tauri::image::Image::from_bytes(include_bytes!("../../icons/tray.png"))?;
     TrayIconBuilder::with_id("karmo-maid")
         .icon(icon)
         .tooltip("KarmoMaid")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
+            "maid" => open_maid_menu(app),
             "voice" => focus_bar(app),
             "quit" => app.exit(0),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                focus_bar(tray.app_handle());
+                open_maid_menu(tray.app_handle());
             }
         })
         .build(app)?;
     Ok(())
+}
+
+/// Maid 창에 메뉴 판을 열라고 알림. 판은 몸 (아이콘 모드면 아이콘) 옆에 뜸
+fn open_maid_menu(app: &AppHandle) {
+    use tauri::Emitter;
+    if let Err(e) = app.emit_to("karmo-maid", "karmo-maid://open-menu", ()) {
+        eprintln!("[KarmoMaid] 메뉴 판 알림 실패: {e}");
+    }
 }

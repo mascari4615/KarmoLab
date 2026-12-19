@@ -1,14 +1,13 @@
-# 동반자 창 (TASK-KAR-201).
+# ?숇컲??李?(TASK-KAR-201).
 #
-# 브라우저 창으로는 배경을 못 뚫는다 — 창틀·최소화/닫기 단추가 남고, 색을 도려내는
-# 방식은 이 컴퓨터에서 먹히지 않았다. Tauri 는 투명·창틀없음·항상위를 창 설정으로
-# 그냥 지원하므로 우회 없이 근본으로 간다.
+# 釉뚮씪?곗? 李쎌쑝濡쒕뒗 諛곌꼍??紐??ル뒗????李쏀?쨌理쒖냼???リ린 ?⑥텛媛 ?④퀬, ?됱쓣 ?꾨젮?대뒗
+# 諛⑹떇? ??而댄벂?곗뿉??癒뱁엳吏 ?딆븯?? Tauri ???щ챸쨌李쏀??놁쓬쨌??긽?꾨? 李??ㅼ젙?쇰줈
+# 洹몃깷 吏?먰븯誘濡??고쉶 ?놁씠 洹쇰낯?쇰줈 媛꾨떎.
 #
-# 이 워크스페이스의 멤버로 두는 이유는 무게다. 메인 앱이 쓰는 Tauri 의존성이 이미
-# 같은 target 에 컴파일돼 있어, 따로 떼면 처음부터 다 다시 빌드해야 한다.
+# ???뚰겕?ㅽ럹?댁뒪??硫ㅻ쾭濡??먮뒗 ?댁쑀??臾닿쾶?? 硫붿씤 ?깆씠 ?곕뒗 Tauri ?섏〈?깆씠 ?대?
+# 媛숈? target ??而댄뙆?쇰뤌 ?덉뼱, ?곕줈 ?쇰㈃ 泥섏쓬遺?????ㅼ떆 鍮뚮뱶?댁빞 ?쒕떎.
 #
-# 창 안의 내용은 `packages/karmo-maid` 이 띄우는 화면을 그대로 불러온다 — 표면을
-# 두 번 만들지 않는다.
+# 李??덉쓽 ?댁슜? `packages/karmo-maid` ???꾩슦???붾㈃??洹몃?濡?遺덈윭?⑤떎 ???쒕㈃??# ??踰?留뚮뱾吏 ?딅뒗??
 [package]
 name = "karmo-maid"
 version = "0.1.0"
@@ -18,12 +17,12 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-ico"] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-global-shortcut = "2"
 serde_json = "1"
-# voice/audio.rs, voice/decode.rs: 케이블 출력, 마이크 섞기, 미터, 파일 해독과 효과
+# voice/audio.rs, voice/decode.rs: 耳?대툝 異쒕젰, 留덉씠???욊린, 誘명꽣, ?뚯씪 ?대룆怨??④낵
 serde = { version = "1", features = ["derive"] }
-# cpal 0.15: 워크스페이스 다른 멤버와 같은 판 (alsa-sys links 충돌 회피)
+# cpal 0.15: ?뚰겕?ㅽ럹?댁뒪 ?ㅻⅨ 硫ㅻ쾭? 媛숈? ??(alsa-sys links 異⑸룎 ?뚰뵾)
 cpal = "0.15"
 symphonia = { version = "0.6", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis", "flac", "adpcm"] }
 rustfft = "6"
