@@ -20,6 +20,7 @@ import { DEFAULT_GAME, GAMES, isAvailableGame } from '../games/registry.ts';
 import { gameIds } from '../games/registry.ts';
 import type { GameId } from '../games/adapter.ts';
 import { detectGame } from '../store.ts';
+import { publicRecent } from '../games/tft/recent.ts';
 import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 
 export interface RoomsOptions {
@@ -43,6 +44,8 @@ function publicMember(m: Member, store: MapleRoomStore) {
     guild: m.guild,
     created: m.created,
     series: m.series,
+    // TFT 최근 판: 시각과 등수만 (판 id 는 서버 전용)
+    ...(m.recent ? publicRecent(m.recent) : {}),
     // 그림은 같은 출처 대리 경로로만 (넥슨, Data Dragon URL 은 안 나감)
     ...(image ? { image } : {}),
     ...(m.hidden ? { hidden: true } : {}),
@@ -63,6 +66,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId)
     games: (canEdit ? gameIds() : roomGames(full)).map((id) => ({ id, name: GAMES[id].name, count: full.members.filter((m) => !m.hidden && memberGame(m) === id).length, available: store.hasKeyFor(id) })),
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
+    /** 최근 판을 뒤에서 채우는 중 (방은 안 잠김). 화면이 다시 읽을 신호 */
+    filling: game === 'tft' && store.isFilling(room.code),
     canEdit,
     /** 오늘 방 몫이 다해 못 받은 날짜가 남음. 다음 날 이어서 */
     deferred: store.isDeferred(room.code, game),

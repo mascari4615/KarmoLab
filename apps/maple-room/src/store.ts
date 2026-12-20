@@ -22,6 +22,8 @@ import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
 import { DDRAGON_FALLBACK_VERSION, profileIconUrl } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
+import { TftRecentFiller } from './games/tft-recent-fill.ts';
+import { RECENT_PAGE, addRecent, emptyRecent, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
 import { defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
@@ -77,6 +79,15 @@ export const TFT_ADD_DAILY_ATTEMPTS = 100;
  * 방 하나가 Riot 하루 상한 (기본 1000) 을 혼자 태우지 못하게 함. 상한은 방 전체 합이 아니라 방 하나의 몫
  */
 export const ROOM_TFT_DAILY_CALLS = 120;
+/**
+ * 최근 판 채우기 (games/tft-recent-fill.ts) 가 방 몫에서 남기는 양. 채우기는 급하지 않으므로 추가와 갱신이 먼저
+ * - 아직 안 들어온 친구 한 명 = 6 (계정, 순위, 목록, 오늘 판 셋). 방을 만든 날에만 빈 자리만큼
+ * - 이미 있는 멤버 한 명 = 4 (그날 갱신 한 회차)
+ */
+export const TFT_KEEP_PER_OPEN_SEAT = 6;
+export const TFT_KEEP_PER_MEMBER = 4;
+/** 채우기가 Riot 하루 상한에서 남기는 양 (다른 방의 추가, 갱신, 매일 수집) */
+export const TFT_KEEP_GLOBAL = 200;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
@@ -118,6 +129,8 @@ export interface Member extends CharacterMeta {
   profileIconId?: number;
   /** 프로필 아이콘을 마지막에 확인한 시각. 이름 확인과 같은 간격 */
   iconCheckedAt?: number;
+  /** TFT 멤버의 최근 랭크 판 (games/tft/recent.ts). 공개 응답에는 시각과 등수만. 옛 저장본에는 없음 = 다음 갱신이 채움 */
+  recent?: RecentLog;
   series: Point[];
   /** 멤버가 속한 게임. 옛 저장본에는 없음 = 읽을 때 방 게임 (없으면 메이플) 으로 채움 */
   game?: GameId;
@@ -354,6 +367,8 @@ export class MapleRoomStore {
   private readonly missing = new Map<string, number>();
   /** TFT 재료. undefined = 아직 안 만듦 */
   private tft: TftDeps | null | undefined;
+  /** 최근 판 채우기 (방 잠금 밖) */
+  private readonly filler = new TftRecentFiller();
 
   constructor(client: NexonMapleClient, statePath: string, now: () => number = () => Date.now(), options: StoreOptions = {}) {
     this.client = client;
@@ -487,16 +502,24 @@ export class MapleRoomStore {
     return this.busy.has(code);
   }
 
-  /** 시험과 종료 때 진행 중 작업 대기 */
+  /** 최근 판을 뒤에서 채우는 중인가 (방은 안 잠김) */
+  isFilling(code: string): boolean {
+    return this.filler.isFilling(code);
+  }
+
+  /** 시험과 종료 때 진행 중 작업 대기 (뒤에서 도는 최근 판 채우기까지) */
   async idle(code: string): Promise<void> {
-    while (this.busy.has(code)) await this.busy.get(code);
+    while (this.busy.has(code) || this.filler.isFilling(code)) {
+      await this.busy.get(code);
+      await this.filler.idle(code);
+    }
   }
 
   /** 종료 신호 때. 새 작업을 막고 진행 중 작업을 상한까지 기다린 뒤 저장 */
   async shutdown(timeoutMs = 10_000): Promise<void> {
     this.closing = true;
     let timer: NodeJS.Timeout | undefined;
-    const waitAll = Promise.all([...this.busy.keys()].map((code) => this.idle(code)));
+    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes()])].map((code) => this.idle(code)));
     await Promise.race([waitAll, new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
     clearTimeout(timer);
     this.save();
@@ -885,19 +908,51 @@ export class MapleRoomStore {
         delete existing.warning;
         delete existing.hidden;
         this.save();
+        this.fillRecent(room, [existing]);
         return { ok: true, member: existing };
       }
       if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       const live = await adapter.snapshot(puuid, undefined, roomMeter);
       if (!live) return { ok: false, error: 'not_found' };
       const member: Member = { id, pid: newPid(), game: 'tft', puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
+      MapleRoomStore.noteGames(member, live.games);
       room.lastAddedAt = this.now();
       room.members.push(member);
       this.save();
+      this.fillRecent(room, [member]);
       return { ok: true, member };
     } finally {
       guard.release();
     }
+  }
+
+  /** 하루 점을 만들며 받은 판을 최근 판 목록에도 (새 호출 없음) */
+  private static noteGames(member: Member, games: CheckedGame[] = []): void {
+    const log = (member.recent ??= emptyRecent(RECENT_PAGE));
+    for (const game of games) addRecent(log, game);
+  }
+
+  /**
+   * 최근 판 채우기 시작 (기다리지 않음, 방 잠금 밖). 방 몫과 전역 몫에 남길 양이 있으면 거기서 멈추고 다음 갱신이 이어 받음.
+   * 남길 양은 호출마다 다시 셈 (친구가 들어올수록 빈 자리 몫이 줄어듦)
+   */
+  private fillRecent(room: Room, members: Member[]): void {
+    const adapter = this.adapter('tft');
+    if (!adapter.recentIds || !adapter.recentGame) return;
+    const mayCall = (): boolean => {
+      const today = kstDate(this.now());
+      const visible = this.visibleOf(room, 'tft').length;
+      const seats = kstDate(room.createdAt) === today ? Math.max(0, MAX_MEMBERS_PER_ROOM - visible) : 0;
+      const used = room.tftCalls?.day === today ? room.tftCalls.count : 0;
+      return this.roomTftDailyCalls - used > seats * TFT_KEEP_PER_OPEN_SEAT + visible * TFT_KEEP_PER_MEMBER && adapter.callsLeft > TFT_KEEP_GLOBAL;
+    };
+    this.filler.start(room.code, members, {
+      adapter,
+      meter: this.tftRoomMeter(room),
+      mayCall,
+      alive: () => !this.closing && this.getRoom(room.code) === room,
+      save: () => this.save(),
+    });
   }
 
   /**
@@ -923,6 +978,7 @@ export class MapleRoomStore {
           continue;
         }
         MapleRoomStore.upsert(member, live.point, room, this.now());
+        MapleRoomStore.noteGames(member, live.games);
         if (closePrevious) this.closePreviousTft(member, live.point as TftPoint, room);
         member.series.sort((a, b) => a.d.localeCompare(b.d));
         member.liveAt = this.now();
@@ -949,6 +1005,8 @@ export class MapleRoomStore {
     }
     this.setLastRun(room, 'tft', { at: this.now(), failed });
     this.save();
+    // 하루 점을 다 받은 뒤 남은 몫으로. 한도나 키로 멈춘 회차는 다음에
+    if (!stop) this.fillRecent(room, order);
     return { failed, retryable, stop };
   }
 
@@ -1129,7 +1187,7 @@ export class MapleRoomStore {
       // 방별 몫 없음. Riot 하루 상한만
       if (this.callsLeftFor('tft') === 0) return { ok: false, error: 'budget' };
       this.setRefreshedAt(room, 'tft', this.now());
-      this.lock(code).hold(this.refreshTft(room));
+      this.lock(code).hold(this.refreshTft(room).then(() => undefined));
       return { ok: true };
     }
     if (this.quotaLeft(code) === 0) return { ok: false, error: 'quota' };
@@ -1298,10 +1356,8 @@ export class MapleRoomStore {
    */
   async runDaily(code: string, ctl?: DailyControl): Promise<DailyResult> {
     // 기다린 뒤 잠금까지는 동기 코드라 사이에 다른 작업이 못 끼어듦
-    for (;;) {
-      await this.idle(code);
-      if (!this.busy.has(code)) break;
-    }
+    // 최근 판 채우기는 잠금 밖이라 안 기다림
+    while (this.busy.has(code)) await this.busy.get(code);
     const room = this.getRoom(code);
     if (!room) return 'no_room';
     if (this.closing) return 'closing';

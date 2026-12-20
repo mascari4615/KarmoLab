@@ -234,11 +234,13 @@ describe('매일 수집은 멤버 게임의 어댑터만', () => {
     await store.addMember(mixed, 'cccc');
     await store.idle(mixed);
     await store.addMember(mixed, 'Beta#KR1');
-    await store.idle(code);
+    // 최근 판 채우기는 잠금 밖에서 돌므로 방마다 끝나기를 기다린 뒤 셈
+    for (const c of [code, only, mixed]) await store.idle(c);
 
     let n0 = calls.nexon;
     let r0 = calls.riot;
     assert.equal(await store.runDaily(only), 'ok');
+    await store.idle(only);
     assert.equal(calls.nexon, n0, 'TFT 방은 넥슨 0');
     assert.ok(calls.riot > r0);
 

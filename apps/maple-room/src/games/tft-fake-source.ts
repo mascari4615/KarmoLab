@@ -99,15 +99,17 @@ export function createFakeTftSource(options: FakeTftOptions = {}): TftSource {
     },
 
     async listMatchIds(puuid, o = {}) {
+      // 최신순 (Riot 와 같음). 날짜 없이 부르면 오늘부터 앵커 날까지 거슬러
       const ids: string[] = [];
-      const start = o.startTime ?? kstDayStartSec(kstDay(now()));
-      const end = o.endTime ?? start + 86_400;
-      const limit = o.count ?? 20;
-      for (let t = start; t < end && ids.length < limit; t += 86_400) {
+      const start = o.startTime ?? ANCHOR_MS / 1000;
+      const end = o.endTime ?? kstDayStartSec(kstDay(now())) + 86_400;
+      const skip = o.start ?? 0;
+      const want = skip + (o.count ?? 20);
+      for (let t = end - 86_400; t >= start && ids.length < want; t -= 86_400) {
         const day = kstDay(t * 1000);
-        for (let i = 0; i < gamesOn(puuid, day) && ids.length < limit; i += 1) ids.push(`FAKE_${puuid}_${day}_${i}`);
+        for (let i = gamesOn(puuid, day) - 1; i >= 0; i -= 1) ids.push(`FAKE_${puuid}_${day}_${i}`);
       }
-      return ids;
+      return ids.slice(skip, want);
     },
 
     async getMatch(id): Promise<TftMatchDto> {

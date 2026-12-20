@@ -5,6 +5,7 @@
  * - 새 게임 = 어댑터 하나 + registry.ts 한 줄 + 게임별 화면 구역. 방법은 README 의 게임 이음새 절
  */
 import type { CallMeter, CharacterMeta, Point } from '../collect/nexon.ts';
+import type { CheckedGame } from './tft/recent.ts';
 
 /** 열려 있거나 준비 중인 게임 id. 저장 파일의 room.game 값 */
 export type GameId = 'maple' | 'tft';
@@ -15,6 +16,8 @@ export interface DaySnapshotResult {
   meta: CharacterMeta;
   /** union 을 이번 호출에서 받았나 (실시간은 하루 한 번만 받음) */
   unionFetched: boolean;
+  /** 이 점을 만들며 받아 본 판들 (최근 판 목록 재료, TFT 만) */
+  games?: CheckedGame[];
 }
 
 /** 닉네임 조회 결과. id = 게임 쪽 전체 식별자 (메이플 ocid), display = 방 안 짧은 멤버 키 (메이플 ocid 앞 12자) */
@@ -44,6 +47,10 @@ export interface GameAdapter {
   currentName?(id: string, meter?: CallMeter): Promise<string | null>;
   /** 식별자로 프로필 아이콘 id 를 물음 (그림 주소는 화면 쪽이 조립). 게임이 지원할 때만. null = 모름이나 없음 */
   profileIcon?(id: string, meter?: CallMeter): Promise<number | null>;
+  /** 최근 판 id 목록 (최신순, 큐 구분 없음). 게임이 지원할 때만 */
+  recentIds?(id: string, start: number, count: number, meter?: CallMeter): Promise<string[]>;
+  /** 판 하나에서 이 사람의 시각과 등수 (안 세는 판은 등수 null). 게임이 지원할 때만 */
+  recentGame?(id: string, gameId: string, meter?: CallMeter): Promise<CheckedGame>;
   /** 하루 점. date 없음 = 실시간. withUnion 은 게임이 지원하는 하루 한 번 값 (생략 = 날짜 있을 때만) */
   snapshot(id: string, date?: string, meter?: CallMeter, withUnion?: boolean): Promise<DaySnapshotResult | null>;
   /** 순위 비교용 한 숫자 (높을수록 앞) */

@@ -15,7 +15,8 @@ import type { RiotMeter } from './riot-meter.ts';
 import { TftError } from './tft/client.ts';
 import { APEX_BASE, APEX_TIERS, formatRankScore } from './tft/rank-score.ts';
 import { buildDailySnapshot } from './tft/snapshot.ts';
-import { kstDayStartSec, shiftDay } from './tft/stats.ts';
+import type { CheckedGame } from './tft/recent.ts';
+import { kstDayStartSec, placementTimeline, shiftDay } from './tft/stats.ts';
 import type { TftMatchDto } from './tft/types.ts';
 import type { TftSource } from './tft-source.ts';
 
@@ -25,6 +26,15 @@ export const TFT_MEMBER_KEY_LENGTH = 12;
 export const TFT_COUNTED_QUEUES: readonly number[] = [1100];
 /** 하루 매치 상세를 받는 상한 (호출 수 보호) */
 export const TFT_MATCHES_PER_DAY = 20;
+
+/** 받은 매치 기억 수 (메모리). 끝난 판은 안 바뀌므로 다시 안 받음 (갱신마다의 오늘 판, 같은 판을 한 친구들) */
+export const TFT_MATCH_CACHE = 400;
+
+/** 매치 하나에서 이 사람 몫만. 랭크 큐가 아니거나 이 사람이 없으면 등수 null */
+export function checkGame(gameId: string, match: TftMatchDto, puuid: string): CheckedGame {
+  const mine = TFT_COUNTED_QUEUES.includes(match.info.queue_id) ? placementTimeline(puuid, [match])[0] : undefined;
+  return { id: gameId, at: match.info.game_datetime, p: mine?.placement ?? null };
+}
 
 /** Point 에 얹는 TFT 칸. 없는 값 = null */
 export interface TftPointExtra {
@@ -117,10 +127,29 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       getPuuid: (name, tag) => (spend(), raw.getPuuid(name, tag)),
       getLeague: (puuid) => (spend(), raw.getLeague(puuid)),
       listMatchIds: (puuid, o) => (spend(), raw.listMatchIds(puuid, o)),
-      getMatch: (id) => (spend(), raw.getMatch(id)),
+      getMatch: (id, o) => (spend(), raw.getMatch(id, o)),
       ...(raw.getSummoner ? { getSummoner: (puuid: string) => (spend(), raw.getSummoner!(puuid)) } : {}),
       ...(raw.getAccount ? { getAccount: (puuid: string) => (spend(), raw.getAccount!(puuid)) } : {}),
     };
+  };
+
+  // 매치 기억. 쓰는 칸만 남겨 작게, 오래된 것부터 버림. 기억에 있으면 계량기도 안 지남
+  const matchCache = new Map<string, TftMatchDto>();
+  const matchOf = async (source: TftSource, gameId: string, background = false): Promise<TftMatchDto> => {
+    const hit = matchCache.get(gameId);
+    if (hit) return hit;
+    const { info } = await source.getMatch(gameId, { background });
+    const slim: TftMatchDto = {
+      info: {
+        game_datetime: info.game_datetime,
+        queue_id: info.queue_id,
+        tft_set_number: info.tft_set_number,
+        participants: info.participants.map(({ puuid, placement, level }) => ({ puuid, placement, level })),
+      },
+    };
+    matchCache.set(gameId, slim);
+    if (matchCache.size > TFT_MATCH_CACHE) matchCache.delete(matchCache.keys().next().value as string);
+    return slim;
   };
 
   return {
@@ -169,6 +198,22 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       }
     },
 
+    async recentIds(puuid, start, count, roomMeter) {
+      try {
+        return await sourceFor(roomMeter).listMatchIds(puuid, { start, count, background: true });
+      } catch (error) {
+        return translateKey(error);
+      }
+    },
+
+    async recentGame(puuid, gameId, roomMeter) {
+      try {
+        return checkGame(gameId, await matchOf(sourceFor(roomMeter), gameId, true), puuid);
+      } catch (error) {
+        return translateKey(error);
+      }
+    },
+
     async snapshot(id, date, roomMeter) {
       const source = sourceFor(roomMeter);
       const today = kstDate(now());
@@ -179,7 +224,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         const league = await source.getLeague(id);
         const ids = await source.listMatchIds(id, { startTime: kstDayStartSec(day), endTime: kstDayStartSec(shiftDay(day, 1)), count: TFT_MATCHES_PER_DAY });
         const matches: TftMatchDto[] = [];
-        for (const matchId of ids) matches.push(await source.getMatch(matchId));
+        for (const matchId of ids) matches.push(await matchOf(source, matchId));
         // 일반 게임 (1090 등) 이 순위 통계를 흐리지 않게 랭크 큐만 셈
         const counted = matches.filter((m) => TFT_COUNTED_QUEUES.includes(m.info.queue_id));
         const snap = buildDailySnapshot(day, league ? [league] : null, counted, id);
@@ -204,7 +249,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         };
         // 이름은 저장소가 입력한 Riot ID 에서 가져옴. 여기서는 단계만 채움
         const meta: CharacterMeta = { name: '', cls: point.tierLabel, world: 'KR', guild: '', created: day };
-        return { point, meta, unionFetched: false };
+        return { point, meta, unionFetched: false, games: ids.map((gameId, i) => checkGame(gameId, matches[i], id)) };
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return null;
         return translateKey(error);
