@@ -12,7 +12,8 @@ import { tftTier, tierText, tierTick } from '../tier.js';
 const DAYS = [[7, '7일'], [14, '14일'], [30, '30일'], [60, '60일']];
 
 /**
- * 롤토체스 점수 점들의 글자: text = 그날 티어 (「골드 2 12LP」), upText = 티어 이름이 앞 점보다 오른 날만 그 이름
+ * 롤토체스 점수 점들의 글자: text = 그날 티어 (「골드 2 12LP」), upText = 티어 이름이 앞 점보다 오른 날만 그 이름,
+ * unranked = 배치 전 (점수 0 은 아이언 4 가 아니라 값 없음)
  * 단계와 LP 오름은 거의 매일이라 표식을 안 붙임. 미배치에서 첫 배치는 승급이 아님
  */
 export function tierPoints(s) {
@@ -20,7 +21,7 @@ export function tierPoints(s) {
   return tiers.map((x, i) => {
     const q = tiers[i - 1];
     const up = q && !q.unranked && !x.unranked && x.key !== q.key && s[i].lv > s[i - 1].lv;
-    return { text: tierText(x), upText: up ? x.ko : undefined };
+    return { text: tierText(x), upText: up ? x.ko : undefined, unranked: x.unranked };
   });
 }
 
@@ -78,10 +79,12 @@ export default {
     const all = shownMembers().map((m) => {
       const s = series(m);
       let v = state.metric === 'prog' ? s.map(prog) : state.metric === 'daily' ? dailyOf(s) : state.metric === 'power' ? s.map((p) => p.power) : s.map((p) => p.union);
+      // 배치 전 점은 값 없음: 아이언 4 높이의 선과 첫 배치 날의 가짜 큰 오름을 안 그림
+      const tp = tft ? tierPoints(s) : null;
+      if (tp) v = v.map((x, i) => (tp[i].unranked || (state.metric === 'daily' && tp[i - 1]?.unranked) ? null : x));
       if (state.mode === 'rel' && state.metric !== 'daily') { const b = v.find((x) => x != null); v = v.map((x) => (x == null ? null : x - b)); }
       // 레벨업한 날 = 앞 점보다 레벨이 오른 점 (chart.js 가 작은 삼각형으로)
-      if (tft) {
-        const tp = tierPoints(s);
+      if (tp) {
         return { name: m.name, color: colorOf(m), points: s.map((p, i) => ({ d: p.d, v: v[i], text: asTier ? tp[i].text : undefined, up: tp[i].upText ? p.lv : undefined, upText: tp[i].upText })) };
       }
       return { name: m.name, color: colorOf(m), points: s.map((p, i) => ({ d: p.d, v: v[i], up: i && p.lv > s[i - 1].lv ? p.lv : undefined })) };

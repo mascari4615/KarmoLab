@@ -115,6 +115,7 @@ describe('티어가 나오는 자리', () => {
     const pts = tierPoints([{ d: '2026-12-19', lv: 0, tierLabel: '배치 전' }, { d: '2026-12-20', lv: 1300, tierLabel: 'Gold III' }]);
     assert.equal(pts[1].upText, undefined);
     assert.equal(pts[0].text, '미배치');
+    assert.deepEqual(pts.map((p: any) => p.unranked), [true, false]);
   });
   it('얼굴 글자: 롤토체스는 이름 첫 글자 (티어 영어 첫 글자 아님), 메이플은 직업 첫 글자', () => {
     core.state.room = { members: [m] };
