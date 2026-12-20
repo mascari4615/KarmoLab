@@ -73,7 +73,7 @@ describe('maple adapter', () => {
     assert.equal(adapter.progress({ lv: 280, rate: null }), 280);
     assert.equal(adapter.formatProgress({ lv: 280, rate: 12.5 }), 'Lv.280 12.5%');
     assert.equal(adapter.formatProgress({ lv: 280, rate: null }), 'Lv.280');
-    assert.equal(adapter.levelLabel({ lv: 280 }), 'Lv.280');
+    assert.equal(adapter.levelLabel({ lv: 280, rate: null }), 'Lv.280');
   });
 });
 

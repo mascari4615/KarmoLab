@@ -42,6 +42,7 @@ export const SOCIAL_ERR = {
   bad_date: '날짜 범위 오류 (내일부터 180일 이내)',
   forbidden: '편집 링크 전용',
   no_bet: '이미 지운 내기',
+  season_ended: '끝난 시즌 (새 시즌부터 가능)',
 };
 export const errText = (e, fallback) => SOCIAL_ERR[e.message] || fallback;
 

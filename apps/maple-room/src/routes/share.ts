@@ -3,7 +3,7 @@
  * - GET /s/:code          미리보기 전용 HTML. og:title 은 사이트 이름 「카모지지」 만, og:description 없음 (방 이름, 닉네임,
  *                         오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그림은 글자 없는 막대. /#코드 로 넘김.
  *                         방 주소 (/#코드) 는 # 뒤라 서버가 방을 몰라 미리보기를 못 줌. 이 주소는 보기 링크와 같은 권한 (읽기만)
- * - GET /s/:code/og.png   미리보기 그림 (src/og-png.ts, 글자 없는 막대)
+ * - GET /s/:code/og.png   미리보기 그림 (src/og-png.ts, 글자 없는 막대). 페이지는 ?v=<판> 을 붙여 가리킴, 그 판만 10분 캐시
  * - GET /s/demo, /s/demo/og.png  모의 방
  * - GET /api/rooms/:code/clubs, /api/demo/clubs  성향 클럽 (derive/clubs.ts)
  * - 편집 키는 받지도 내보내지도 않음 (경로 조각은 코드 하나뿐). 쓰기 메서드는 405. 없는 방과 형식 밖 코드는 404
@@ -11,6 +11,7 @@
  * - 검색 제외: X-Robots-Tag 와 meta robots noindex
  * - app.ts 목록에서 roomsRoute 보다 앞 (/api/rooms/:code/clubs)
  */
+import crypto from 'node:crypto';
 import { viewOf } from '../room-view.ts';
 import type { ServerResponse } from 'node:http';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
@@ -47,7 +48,10 @@ type Loaded = { id: string; room: Pick<Room, 'name' | 'members'> & Partial<Room>
 /** 미리보기 제목. 사이트 이름만 (방마다 같은 값, 방 정보가 단톡방 미리보기에 안 나감) */
 export const SHARE_TITLE = '카모지지';
 
-export function sharePage(code: string, origin: string): string {
+/**
+ * ver = 그림 판 (방 묶음 열쇠 해시). 그림 주소에 붙여 멤버 숨김이나 기록이 바뀌면 주소가 바뀜 (앞단 캐시의 옛 그림을 안 씀, 점검 8차 하4)
+ */
+export function sharePage(code: string, origin: string, ver = ''): string {
   const title = SHARE_TITLE;
   const target = `/#${code}`;
   const page = `${origin}/s/${code}`;
@@ -61,7 +65,7 @@ export function sharePage(code: string, origin: string): string {
 <meta property="og:site_name" content="${escAttr(title)}">
 <meta property="og:title" content="${escAttr(title)}">
 <meta property="og:url" content="${escAttr(page)}">
-<meta property="og:image" content="${escAttr(page)}/og.png">
+<meta property="og:image" content="${escAttr(page)}/og.png${ver ? `?v=${escAttr(ver)}` : ''}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -133,6 +137,8 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       return true;
     }
     const key = bundleKey(got.room as Room) + settingsKey(got.room);
+    // 그림 판: 열쇠 해시 12자 (열쇠에는 멤버 id 조각이 있어 그대로 안 냄)
+    const ver = crypto.createHash('sha256').update(key).digest('hex').slice(0, 12);
     const roomSeason = { start: got.seasonStart, end: got.seasonEnd ?? null };
     if (clubs) {
       // 클럽 API 는 보는 사람 기간 (?from&to) 을 받음. 미리보기 (/s/) 는 늘 방 기본 (src/period.ts)
@@ -150,7 +156,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       return true;
     }
     if (parts.length === 2) {
-      sendHtml(res, sharePage(code, origin), method === 'HEAD');
+      sendHtml(res, sharePage(code, origin, ver), method === 'HEAD');
       return true;
     }
     let hit = pngCache.get(got.id);
@@ -158,7 +164,9 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       hit = { key, png: ogImage(ogBars(clipRoom(got.room, periodOf(got.room as Room, null, roomSeason)), got.seasonStart, got.seasonEnd ?? null)) };
       remember(pngCache, got.id, hit);
     }
-    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'image/png', 'Content-Length': hit.png.length, 'Cache-Control': 'public, max-age=600', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+    // 지금 판 주소 (?v=지금 열쇠) 만 앞단에 10분. 판 없는 옛 주소와 지난 판 주소는 매번 확인 (숨긴 멤버 막대가 캐시에 남지 않게)
+    const cache = url.searchParams.get('v') === ver ? 'public, max-age=600' : 'no-cache';
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'image/png', 'Content-Length': hit.png.length, 'Cache-Control': cache, 'Content-Security-Policy': "default-src 'none'; sandbox" });
     res.end(method === 'HEAD' ? undefined : hit.png);
     return true;
   };

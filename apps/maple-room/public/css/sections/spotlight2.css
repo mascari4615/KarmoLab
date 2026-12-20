@@ -144,6 +144,8 @@
 .sx-sm-c.full{box-shadow:inset 0 0 0 2px var(--gold)}
 .sx-sm-c.none{background:repeating-linear-gradient(135deg,var(--surface-2) 0 4px,transparent 4px 8px)}
 .sx-sm-sum{font-size:var(--fs-xs);text-align:right;color:var(--fg)}
+/* 폰: 이름 칸은 얼굴 동그라미만 (이름은 title), 칸을 줄여 지역 8개와 합이 카드 안에 들어가게 (점검 8차 화면). 더 많으면 min-width 로 카드 안 가로 밀기 */
+@media (max-width:480px){.sx-sm{grid-template-columns:24px repeat(var(--n),minmax(24px,1fr)) 32px;gap:2px;min-width:calc(24px + var(--n) * 26px + 34px)}.sx-sm .sp-h-left small{display:none}.sx-sm-c{height:32px}}
 
 /* 너만 있고 나는 없는 (C31) */
 .sx-oy-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--sp-3);margin-top:var(--sp-2)}

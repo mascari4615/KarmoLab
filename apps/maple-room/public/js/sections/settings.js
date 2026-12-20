@@ -20,6 +20,7 @@ const ERRS = {
   no_member: '없는 멤버',
   forbidden: '편집 링크 전용',
   bad_request: '입력 형식 오류 (닉네임은 공백 없이 12자 이내)',
+  before_archived: '시작일 범위 초과 (보관한 지난 시즌 끝날 다음 날부터)',
 };
 const BD = { lv250: '250 고지', lv260: '260 고지', lv270: '270 고지', lv280: '280 고지', lv290: '290 고지' };
 const md = (s) => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`;

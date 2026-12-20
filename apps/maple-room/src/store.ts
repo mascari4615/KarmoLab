@@ -227,7 +227,7 @@ export interface StoreOptions {
   tft?: TftDeps | null;
 }
 
-export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy';
+export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy' | 'pacer';
 /** 추가 결과. duplicate 는 이미 방에 있는 멤버를 같이 돌려줌 (화면이 지금 이름을 말하게). 그 밖의 오류는 오류 이름만 */
 export type AddMemberResult = { ok: true; member: Member } | { ok: false; error: AddMemberError; member?: Member };
 /** 이름 확인 간격 (갱신이 하루 한 번보다 잦아도 Account 조회는 이만큼 간격) */
@@ -814,6 +814,7 @@ export class MapleRoomStore {
    * 닉네임을 방에 넣음. 숨긴 멤버면 다시 보이게.
    * - 즉시 받는 것은 오늘 기록뿐 (ocid 1 + 실시간 3). 방 몫이 다해도 추가는 성공, 대신 추가 전용 몫 (addMeter) 과 전역 예산으로 막음
    * - 이미 보이는 멤버와 같은 닉네임은 넥슨 호출 전에 duplicate
+   * - 페이서와 같은 캐릭터는 pacer (닉네임이 같으면 넥슨 호출 전, 바꾼 닉네임은 ocid 로. 점검 8차 하2: 겹쳐 그려지고 매일 수집이 2회 더 씀)
    * - 과거 채우기는 뒤에서 방에 남은 몫으로, 멤버 사이를 돌아가며 하루씩. 모자라면 다음 날 이어서
    */
   async addMember(code: string, nickname: string, game: GameId = detectGame(nickname)): Promise<AddMemberResult> {
@@ -825,6 +826,7 @@ export class MapleRoomStore {
     if (game === 'tft') return this.addTftMember(room, nickname);
     const wanted = nickname.trim().toLowerCase();
     if (this.visibleOf(room, 'maple').some((m) => m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
+    if (room.settings?.pacer?.name.toLowerCase() === wanted) return { ok: false, error: 'pacer' };
     const asked = nickname.trim().normalize('NFC');
     const missKey = `${code}|${asked}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
@@ -840,6 +842,7 @@ export class MapleRoomStore {
       }
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
       const { id: ocid, display: id } = found;
+      if (room.settings?.pacer?.ocid === ocid) return { ok: false, error: 'pacer' };
       const existing = room.members.find((m) => m.id === id && memberGame(m) === 'maple');
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate', member: existing };
       if (existing) {

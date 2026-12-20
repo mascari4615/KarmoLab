@@ -10,6 +10,7 @@ const ERR = {
   already: '오늘 이미 찌름',
   already_up: '오늘 이미 성장',
   device_limit: '오늘 찌르기 한도 (10번)',
+  season_ended: '끝난 시즌',
 };
 
 export default {
@@ -25,18 +26,21 @@ export default {
     const total = p.rows.reduce((a, r) => a + r.today, 0);
     top.textContent = total ? `오늘 ${num(total)}번` : '';
     top.classList.toggle('hide', !total);
+    // 시즌 끝날이 지나면 닫힘 (서버가 끝날까지 자른 기록이라 오늘 오름을 볼 수 없음, 점검 8차 중1)
+    const closed = !!p.closed;
     const rows = p.rows.map((r) => {
-      const state = r.up ? '<span class="badge">오늘 오름</span>'
+      const state = closed ? ''
+        : r.up ? '<span class="badge">오늘 오름</span>'
         : r.mine ? '<span class="badge acc">찌름</span>'
         : `<button type="button" class="small primary" data-poke="${esc(r.memberId)}"${demo ? ' disabled' : ''}>찌르기</button>`;
-      const note = r.today ? `오늘 ${r.today}명` : r.up ? '' : '';
+      const note = !closed && r.today ? `오늘 ${r.today}명` : '';
       return `<li><span class="wp-who"><i style="background:${colorById(r.memberId)}"></i>${esc(r.name)}</span><span class="wp-note muted">${note}${r.week ? `<small class="num"> 7일 ${r.week}번</small>` : ''}</span>${state}</li>`;
     }).join('');
     const woke = p.woke.length
       ? `<ul class="wp-woke">${p.woke.map((w) => `<li><span class="muted num">${md(w.d)}</span><span>${esc(tidy(w.text))}</span></li>`).join('')}</ul>`
       : '<p class="pl-line">기록 없음</p>';
-    el.innerHTML = `<ul class="wp-pokes">${rows}</ul><p class="msg" id="wpPokeMsg">${demo ? '모의 방 찌르기 불가' : ''}</p><div class="pl-sub">찔리고 일어남 <small class="muted">최근 7일</small></div>${woke}`;
-    if (demo) return;
+    el.innerHTML = `<ul class="wp-pokes">${rows}</ul><p class="msg" id="wpPokeMsg">${closed ? `시즌 종료 (${md(p.seasonEnd)})` : demo ? '모의 방 찌르기 불가' : ''}</p><div class="pl-sub">찔리고 일어남 <small class="muted">최근 7일</small></div>${woke}`;
+    if (demo || closed) return;
     el.querySelectorAll('[data-poke]').forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;

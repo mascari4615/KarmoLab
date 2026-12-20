@@ -15,6 +15,8 @@ import type { MapleRoomStore, Room } from '../store.ts';
 import { SocialStore, SOCIAL_LIMITS, cleanComment } from '../social.ts';
 import { COMMENT_RULES } from '../derive/comments.ts';
 import { socialRoute } from './social.ts';
+import { seasonRoomOf } from './votes.ts';
+import { wokeNews } from '../derive/poke.ts';
 import { listen } from '../test-listen.ts';
 
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
@@ -113,14 +115,72 @@ describe('찌르기 (B1)', () => {
     assert.equal((await post('poke', { to: ids[0] }, { token: tok(200) })).status, 200);
   });
 
-  it('찔린 날 오르면 찔리고 일어남', async () => {
-    await post('poke', { to: 'demo00000003' });
+  it('찔린 날 오르면 찔리고 일어남 (찌를 때 받은 지 3시간 안의 그날 기록이 안 오른 상태)', async () => {
     const m = room.members[2];
-    m.series = [...m.series, { ...m.series.at(-1)!, d: TODAY, rate: (m.series.at(-1)!.rate ?? 0) + 3 }];
+    const last = m.series.at(-1)!;
+    // 찌르기 1시간 전에 받은 오늘 기록 (증가 0)
+    m.series = [...m.series, { ...last, d: TODAY }];
+    m.liveAt = clock - 3600e3;
+    assert.equal((await post('poke', { to: 'demo00000003' })).status, 200);
+    social.flush();
+    const saved = JSON.parse(fs.readFileSync(socialPath, 'utf8')).rooms[CODE].pokes.at(-1);
+    assert.deepEqual([saved.at, saved.seen], [clock, clock - 3600e3]);
+    // 찌른 뒤 갱신이 증가를 받음
+    m.series = [...m.series.slice(0, -1), { ...last, d: TODAY, rate: (last.rate ?? 0) + 3 }];
+    m.liveAt = clock + 600e3;
     const v = await view();
     assert.equal(v.poke.woke.length, 1);
     assert.equal(v.poke.woke[0].memberId, 'demo00000003');
     assert.match(v.poke.woke[0].text, /찔리고 일어남 \(찌름 1명\)/);
+  });
+
+  it('찌를 때 그날 기록이 없었거나 오래됐으면 나중에 받은 증가는 찔리고 일어남이 아님 (점검 8차 중2)', async () => {
+    // 3번: 오늘 기록 없음 (7명 넘는 방은 낮 실시간이 없음). 4번: 오늘 기록이 찌르기 4시간 전 값
+    const m3 = room.members[2];
+    const m4 = room.members[3];
+    m4.series = [...m4.series, { ...m4.series.at(-1)!, d: TODAY }];
+    m4.liveAt = clock - 4 * 3600e3;
+    assert.equal((await post('poke', { to: 'demo00000003' })).status, 200);
+    assert.equal((await post('poke', { to: 'demo00000004' })).status, 200);
+    // 다음 날 새벽 수집이 그날 확정값을 받음 (증가 있음, 찌르기 전에 이미 사냥했을 수 있음)
+    for (const m of [m3, m4]) {
+      const before = m.series.filter((p) => p.d < TODAY);
+      const b = before.at(-1)!;
+      m.series = [...before, { ...b, d: TODAY, rate: (b.rate ?? 0) + 4 }];
+    }
+    clock += 86400e3;
+    const v = await view();
+    assert.deepEqual(v.poke.woke, []);
+  });
+
+  it('시각 없는 옛 찌르기 기록은 날짜만으로 판정 (예전 저장본 그대로)', () => {
+    const m = room.members[2];
+    m.series = [...m.series, { ...m.series.at(-1)!, d: TODAY, rate: (m.series.at(-1)!.rate ?? 0) + 3 }];
+    const woke = wokeNews(seasonRoomOf(room).droom, [{ d: TODAY, v: 'old-device', to: 'demo00000003' }], TODAY, TODAY);
+    assert.deepEqual(woke.map((w) => w.memberId), ['demo00000003']);
+  });
+
+  it('시즌 끝날이 지나면 찌르기와 끝날 뒤 예측이 닫힘 (화면 표지와 서버 409 가 같음, 점검 8차 중1)', async () => {
+    room.settings = { seasonStart: '2026-11-01', seasonEnd: '2026-12-10' };
+    // 0번은 오늘 실제로 오름 (끝날로 자른 GET 에는 안 보임), 1번은 안 오름
+    room.members[0].series = [...room.members[0].series, { ...room.members[0].series.at(-1)!, d: TODAY, rate: (room.members[0].series.at(-1)!.rate ?? 0) + 5 }];
+    const v = await view(tok(1));
+    assert.equal(v.poke.closed, true);
+    assert.equal(v.poke.seasonEnd, '2026-12-10');
+    assert.equal(v.predict.closed, true);
+    assert.deepEqual(await res(await post('poke', { to: 'demo00000001' })), [409, 'season_ended']);
+    assert.deepEqual(await res(await post('poke', { to: 'demo00000002' })), [409, 'season_ended']);
+    assert.deepEqual(await res(await post('predict', { name: '민트', to: 'demo00000002', pct: 20 })), [409, 'season_ended']);
+    // 끝날이 내일이면 찌르기와 예측 (대상 날 = 끝날) 이 열림. 끝날이 오늘이면 예측만 닫힘
+    room.settings = { seasonStart: '2026-11-01', seasonEnd: '2026-12-19' };
+    let w = await view();
+    assert.deepEqual([w.poke.closed, w.predict.closed], [false, false]);
+    assert.deepEqual(await res(await post('predict', { name: '민트', to: 'demo00000002', pct: 20 })), [200, 'ok']);
+    room.settings = { seasonStart: '2026-11-01', seasonEnd: TODAY };
+    w = await view();
+    assert.deepEqual([w.poke.closed, w.predict.closed], [false, true]);
+    assert.deepEqual(await res(await post('poke', { to: 'demo00000002' })), [200, 'ok']);
+    assert.deepEqual(await res(await post('predict', { name: '민트', to: 'demo00000003', pct: 20 })), [409, 'season_ended']);
   });
 });
 

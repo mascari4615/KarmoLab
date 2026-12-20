@@ -13,6 +13,7 @@ const ERR = {
   busy: '다른 기록 받는 중',
   too_large: '보관본 크기 초과',
   forbidden: '편집 링크 전용',
+  overlaps_archive: '보관한 지난 시즌과 겹침 (방 설정에서 시작일 변경)',
 };
 const MEDAL = ['gold', 'silver', 'bronze'];
 

@@ -7,6 +7,8 @@
  * - POST /api/rooms/:code/social/goal    { member, level, by } | { member, level: null }  개인 목표 (편집 키)
  * - POST /api/rooms/:code/social/bet     { a, b, metric, level? } | { remove }  내기 (편집 키)
  * - POST /api/rooms/:code/social/poke    { to }          찌르기 (보기 링크 가능, 토큰 필수, 글 없음. 오늘 아직 안 오른 멤버만)
+ * - 시즌 끝날이 지나면 찌르기, 대상 날이 끝날 뒤인 예측은 닫음 (409 season_ended, GET 은 poke.closed, predict.closed).
+ *   GET 은 끝날까지 자른 기록이라 끝날 뒤에는 「오늘 오름」 과 예측 판정을 볼 수 없음 (점검 8차 중1)
  * - POST /api/rooms/:code/social/comment { name, line, text } | { remove }  소식 한 줄 댓글 (보기 링크, 토큰) | 지우기 (편집 키)
  * - GET  /api/demo/social                                모의 방 (fixtures/demo-social.json). 쓰기는 403
  * - app.ts 목록에서 roomsRoute 보다 앞
@@ -18,7 +20,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { addDays, isDate, kstDate, weekStart } from '../derive/common.ts';
-import { lastOnOrBefore, type DerivedRoom } from '../derive/exp.ts';
+import { dayOf, lastOnOrBefore, type DerivedRoom } from '../derive/exp.ts';
 import { seasonOf } from '../room-settings.ts';
 import { todayTitles } from '../derive/titles.ts';
 import {
@@ -65,10 +67,16 @@ interface DemoSocial extends Data {
 
 const MAX_LEVEL = 300;
 
-/** 화면에 보낼 묶음. code 는 짝 시드 (모의 방은 'demo') */
-export function socialView(droom: DerivedRoom, code: string, data: Data, clockDay: string, mine: string | null, rarity: RarityEntry[]) {
+/** 시즌 끝날 (없으면 null) 로 닫힌 쓰기 놀이. 찌르기는 끝날 다음 날부터, 예측은 대상 날 (내일) 이 끝날 뒤면 */
+export function closedBySeason(seasonEnd: string | null, clockDay: string): { poke: boolean; predict: boolean } {
+  return { poke: seasonEnd != null && clockDay > seasonEnd, predict: seasonEnd != null && addDays(clockDay, 1) > seasonEnd };
+}
+
+/** 화면에 보낼 묶음. code 는 짝 시드 (모의 방은 'demo'). seasonEnd = 방 시즌 끝날 (찌르기, 예측 닫힘) */
+export function socialView(droom: DerivedRoom, code: string, data: Data, clockDay: string, mine: string | null, rarity: RarityEntry[], seasonEnd: string | null = null) {
   const week = weekStart(clockDay);
   const tomorrow = addDays(clockDay, 1);
+  const closed = closedBySeason(seasonEnd, clockDay);
   const ids = new Set(droom.tracks.map((t) => t.id));
   const cheers = data.cheers.filter((c) => ids.has(c.to));
   const preds = data.preds.filter((p) => ids.has(p.to));
@@ -89,6 +97,8 @@ export function socialView(droom: DerivedRoom, code: string, data: Data, clockDa
     },
     predict: {
       day: tomorrow,
+      closed: closed.predict,
+      seasonEnd,
       open: preds.filter((p) => p.day === tomorrow).map((p) => ({ name: p.name, to: p.to, pct: p.pct, mine: p.v === mine })),
       ...predictionBoard(droom, preds, droom.today),
     },
@@ -99,7 +109,7 @@ export function socialView(droom: DerivedRoom, code: string, data: Data, clockDa
     metrics: BET_METRICS,
     rules: { predictMax: SOCIAL_RULES.predictMax, goalMaxDays: SOCIAL_RULES.goalMaxDays, pairMinDays: SOCIAL_RULES.pairMinDays, pairLevelSum: SOCIAL_RULES.pairLevelSum, commentMax: COMMENT_RULES.max, commentsPerLine: COMMENT_RULES.perLine, commentDays: COMMENT_RULES.keepDays },
     rarity: rarityOf(rarity, droom.today),
-    poke: pokeView(droom, data.pokes.filter((p) => ids.has(p.to)), clockDay, mine),
+    poke: { ...pokeView(droom, data.pokes.filter((p) => ids.has(p.to)), clockDay, mine), closed: closed.poke, seasonEnd },
     comments: commentView(data.comments, ids, mine),
   };
 }
@@ -139,7 +149,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     if (droom.tracks.length) social.noteRarity(key, { day: droom.today, members: droom.tracks.length, holders: holdersOf(todayTitles(droom).awards) });
     const token = req.headers['x-voter-token'];
     const mine = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null;
-    return { ...socialView(droom, key, social.data(key), clockDay, mine, social.rarityEntries()), period: periodJson(period) };
+    return { ...socialView(droom, key, social.data(key), clockDay, mine, social.rarityEntries(), seasonOf(room).end), period: periodJson(period) };
   }
 
   async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {
@@ -169,6 +179,9 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       const day = body.day === undefined ? addDays(clockDay, 1) : body.day;
       if (!isDate(day)) return send(res, 400, { error: 'bad_request' });
       if (day > addDays(clockDay, 1)) return send(res, 400, { error: 'bad_request' });
+      // 시즌 끝날 뒤 날은 GET 판정이 안 보는 날이라 받지 않음
+      const seasonEnd = seasonOf(room).end;
+      if (seasonEnd && day > seasonEnd) return send(res, 409, { error: 'season_ended' });
       const r = social.predict(key, clockDay, day, token, name, to, Math.round(pct * 10) / 10, ip);
       return r.ok ? done() : fail(r.error);
     }
@@ -179,9 +192,13 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });
       if (!isVisible(body.to)) return send(res, 400, { error: 'no_member' });
       const to = body.to as string;
+      if (closedBySeason(seasonOf(room).end, clockDay).poke) return send(res, 409, { error: 'season_ended' });
       const track = derivedRoomOf(room, seasonOf(room).start).tracks.find((t) => t.id === to);
       if (!track || grewOn(track, clockDay)) return send(res, 409, { error: 'already_up' });
-      const r = social.poke(key, clockDay, token, to, ip);
+      // 찌를 때 그날 기록을 받은 시각 (찔리고 일어남 판정, derive/poke.ts countsForWake)
+      const liveAt = visible.find((m) => publicId(m) === to)?.liveAt;
+      const seen = liveAt && kstDate(liveAt) === clockDay && dayOf(track, clockDay) ? liveAt : null;
+      const r = social.poke(key, clockDay, token, to, ip, seen);
       return r.ok ? done() : fail(r.error);
     }
 

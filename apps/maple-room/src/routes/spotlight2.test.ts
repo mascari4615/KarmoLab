@@ -87,3 +87,17 @@ describe('spotlight 둘째 묶음', () => {
     assert.ok(body.festival.days.every((x: any) => x.d >= '2026-12-10' && x.d <= '2026-12-16'));
   });
 });
+
+describe('방 합계 한 규칙 (점검 8차 하3)', () => {
+  it('구경만 멤버가 있어도 점유율 도넛 방 합계 = 방 누적 계기판 합계, 구경만은 회색 조각으로만', async () => {
+    for (const p of ['/api/demo/spotlight', `/api/rooms/${CODE}/spotlight`]) {
+      const { body } = await get(p);
+      assert.equal(body.share.totalText, body.meter.totalText, p);
+      const watch = body.share.donut.filter((x: any) => x.watch);
+      assert.equal(watch.length, 1, p);
+      // 날 막대와 왕관은 겨루는 판이라 구경만이 없음
+      assert.ok(body.share.days.every((d: any) => d.leader !== watch[0].id && d.parts.every((x: any) => x.id !== watch[0].id)), p);
+      assert.ok(body.share.crowns.every((c: any) => c.id !== watch[0].id), p);
+    }
+  });
+});

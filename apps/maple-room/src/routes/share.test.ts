@@ -57,7 +57,7 @@ describe('공유 주소 /s/:code', () => {
     assert.match(headers.get('content-security-policy')!, /default-src 'none'/);
     assert.ok(!text.includes(EDIT_HASH) && !text.includes('ocid'));
     assert.ok(!/[a-f0-9]{32}/.test(text), '32자 16진 (편집 키 모양) 없음');
-    assert.equal(meta(text, 'og:image'), `https://maple.example/s/${CODE}/og.png`);
+    assert.match(meta(text, 'og:image')!, new RegExp(`^https://maple\\.example/s/${CODE}/og\\.png\\?v=[a-f0-9]{12}$`));
     assert.match(text, new RegExp(`url=/#${CODE}"`));
     // 다른 방 이름은 안 나옴
     assert.ok(!text.includes('다른방비밀이름'));
@@ -101,6 +101,23 @@ describe('공유 주소 /s/:code', () => {
     assert.equal(buf.readUInt32BE(20), OG_H);
     assert.equal((await get('/s/demo/og.png')).status, 200);
     assert.equal((await get('/s/aaaaaaaaaaaa/og.png')).status, 404);
+  });
+
+  it('그림 주소는 방 판 (?v=) 이 붙고 멤버를 숨기면 바뀜. 지금 판만 10분 캐시, 옛 판과 판 없는 주소는 no-cache (점검 8차 하4)', async () => {
+    const ogOf = async () => meta((await get(`/s/${CODE}`)).text, 'og:image')!.replace('https://maple.example', '');
+    const before = await ogOf();
+    assert.equal((await get(before)).headers.get('cache-control'), 'public, max-age=600');
+    assert.equal((await get(`/s/${CODE}/og.png`)).headers.get('cache-control'), 'no-cache');
+    const keep = room.members[1];
+    room.members[1] = { ...keep, hidden: true };
+    try {
+      const after = await ogOf();
+      assert.notEqual(after, before);
+      assert.equal((await get(after)).headers.get('cache-control'), 'public, max-age=600');
+      assert.equal((await get(before)).headers.get('cache-control'), 'no-cache');
+    } finally {
+      room.members[1] = keep;
+    }
   });
 });
 

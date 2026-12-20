@@ -1,15 +1,19 @@
 // 방 경험치 점유율 (3차 C6) + 그날 1등 띠 (C32). 위 도넛 = 기간 전체 몫, 아래 = 날마다 100% 쌓은 막대와 그날 1등 색 띠
 // 값은 서버 /spotlight share (derive/exp-share.ts). 날이 90일을 넘으면 최근 90일만
+// 구경만 멤버 (watch) 는 도넛과 방 합계에 회색 조각으로만 (방 누적 계기판과 같은 합), 날 막대와 1등 띠에는 없음
 import { $, esc } from '../core.js';
 import { md, num } from '../format.js';
 import { spotlight, waitHtml, colorById, nameOf, widthOf } from '../spotlight.js';
+
+const sliceColor = (x) => (x.watch ? 'var(--fg-3)' : colorById(x.id));
+const sliceName = (d, x) => nameOf(d, x.id) + (x.watch ? ' (구경 중)' : '');
 
 function donut(d, s, size) {
   const r = size / 2 - 14, c = 2 * Math.PI * r;
   let off = 0;
   const arcs = s.donut.filter((x) => x.pct > 0).map((x) => {
     const len = (x.pct / 100) * c;
-    const a = `<circle r="${r}" cx="${size / 2}" cy="${size / 2}" fill="none" stroke="${colorById(x.id)}" stroke-width="22" stroke-dasharray="${Math.max(0, len - 1.5).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"><title>${esc(nameOf(d, x.id))} ${x.pct}%</title></circle>`;
+    const a = `<circle r="${r}" cx="${size / 2}" cy="${size / 2}" fill="none" stroke="${sliceColor(x)}" stroke-width="22" stroke-dasharray="${Math.max(0, len - 1.5).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"><title>${esc(sliceName(d, x))} ${x.pct}%</title></circle>`;
     off += len;
     return a;
   }).join('');
@@ -41,7 +45,7 @@ export default {
     }).join('');
     const H = BH + gap + SH + 16;
     const size = Math.min(200, W - 20);
-    el.innerHTML = `<div class="sp-share">${donut(d, s, size)}<ul class="sp-list sp-share-list">${s.donut.map((x) => `<li><span class="sp-who"><i style="background:${colorById(x.id)}"></i>${esc(nameOf(d, x.id))}</span><span class="sp-right"><b class="num">${Math.round(x.pct * 10) / 10}%</b>${esc(x.text)}</span></li>`).join('')}</ul></div>`
+    el.innerHTML = `<div class="sp-share">${donut(d, s, size)}<ul class="sp-list sp-share-list">${s.donut.map((x) => `<li><span class="sp-who"><i style="background:${sliceColor(x)}"></i>${esc(sliceName(d, x))}</span><span class="sp-right"><b class="num">${Math.round(x.pct * 10) / 10}%</b>${esc(x.text)}</span></li>`).join('')}</ul></div>`
       + `<h3 class="sp-sub">날마다 나눈 몫과 그날 1등</h3>`
       + `<svg class="sp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="날마다 경험치 몫">${cols}`
       + `<text x="1" y="${H - 2}">${md(s.days[0].d)}</text><text x="${W - 1}" y="${H - 2}" text-anchor="end">${md(s.days[n - 1].d)}</text></svg>`

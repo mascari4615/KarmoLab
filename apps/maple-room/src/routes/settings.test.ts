@@ -335,3 +335,35 @@ describe('방 설정 API', () => {
     assert.equal(again.getRoom(code)!.settings!.seasonEnd, '2027-01-31');
   });
 });
+
+describe('점검 8차 하1, 하2', () => {
+  it('하1: 보관한 시즌이 있으면 시작일은 그 끝날 다음 날부터 (같은 기간을 다시 얼리지 못하게)', async () => {
+    const { code, key } = await roomWith([]);
+    assert.equal(checkSeason('2026-11-01', null, '2026-12-18', '2026-11-30'), 'before_archived');
+    assert.equal(checkSeason('2026-11-30', null, '2026-12-18', '2026-11-30'), 'before_archived');
+    assert.equal(checkSeason('2026-12-01', null, '2026-12-18', '2026-11-30'), null);
+    store.getRoom(code)!.seasons = [{ no: 1, start: '2026-11-01', end: '2026-11-30' } as never];
+    const back = await post(`/api/rooms/${code}/settings/season`, { start: '2026-11-01', end: null }, key);
+    assert.equal(back.status, 400);
+    assert.equal(((await back.json()) as { error: string }).error, 'before_archived');
+    assert.equal(store.getRoom(code)!.settings?.seasonStart, undefined);
+    assert.equal((await post(`/api/rooms/${code}/settings/season`, { start: '2026-12-01', end: null }, key)).status, 200);
+  });
+
+  it('하2: 페이서와 같은 캐릭터는 멤버로 못 넣음 (같은 닉네임은 넥슨 호출 전, 바뀐 닉네임은 ocid 로)', async () => {
+    const { code, key } = await roomWith(['티메토']);
+    assert.equal((await post(`/api/rooms/${code}/settings/pacer`, { nickname: '페이스' }, key)).status, 200);
+    calls = [];
+    const same = await post(`/api/rooms/${code}/members`, { nickname: '페이스' }, key);
+    assert.equal(same.status, 409);
+    assert.equal(((await same.json()) as { error: string }).error, 'pacer');
+    assert.deepEqual(calls, []);
+    // 닉네임 대소문자나 이름 바꾸기로 이름이 달라도 같은 ocid 면 막음
+    store.getRoom(code)!.settings!.pacer!.name = '옛이름';
+    const renamed = await post(`/api/rooms/${code}/members`, { nickname: '페이스' }, key);
+    assert.equal(renamed.status, 409);
+    assert.equal(((await renamed.json()) as { error: string }).error, 'pacer');
+    assert.deepEqual(calls, ['/id']);
+    assert.deepEqual(store.getRoom(code)!.members.map((m) => m.name), ['티메토']);
+  });
+});

@@ -28,7 +28,7 @@ export default {
     const ms = s.members.filter((m) => m.day);
     const short = shortNames(s.cols);
     const head = `<span></span>${s.cols.map((c, i) => `<b class="sx-sm-h k-${c.kind}" title="${esc(c.region)}">${esc(short[i])}</b>`).join('')}<b class="sx-sm-h">합</b>`;
-    const row = (m) => `<span class="sp-h-left"><i class="sp-dot" style="--c:${colorById(m.id)}">${esc(initialOf(d, m.id))}</i><small>${esc(nameOf(d, m.id))}</small></span>`
+    const row = (m) => `<span class="sp-h-left" title="${esc(nameOf(d, m.id))}"><i class="sp-dot" style="--c:${colorById(m.id)}">${esc(initialOf(d, m.id))}</i><small>${esc(nameOf(d, m.id))}</small></span>`
       + s.cols.map((c) => {
         const x = m.cells[c.region];
         if (!x) return '<i class="sx-sm-c none" title="해금 전"></i>';

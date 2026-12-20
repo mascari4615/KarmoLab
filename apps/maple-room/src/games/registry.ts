@@ -51,8 +51,9 @@ export function isAvailableGame(id: unknown, env: TftEnv = process.env): id is G
 
 /** 닫힌 이유. 열려 있으면 null */
 export function gameReason(id: GameId, env: TftEnv = process.env): 'no_key' | 'planned' | null {
+  const { status } = GAMES[id];
   if (isAvailableGame(id, env)) return null;
-  return GAMES[id].status === 'env' ? 'no_key' : 'planned';
+  return status === 'env' ? 'no_key' : 'planned';
 }
 
 /** 어댑터. 알 수 없거나 닫혔으면 Error('game_unavailable') */

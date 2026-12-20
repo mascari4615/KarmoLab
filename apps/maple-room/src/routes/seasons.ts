@@ -75,9 +75,9 @@ export function seasonsRoute(store: MapleRoomStore, demoPath: string, options: {
     const until = body.end ?? defaultEnd(room);
     if (!isRealDate(until)) return send(res, 400, { error: 'bad_date' });
     const season = seasonOf(room);
-    const bad = checkSeasonEnd(season.start, until, limit, season.end);
-    if (bad) return send(res, bad === 'end_future' ? 409 : 400, { error: bad });
     const list = room.seasons ?? [];
+    const bad = checkSeasonEnd(season.start, until, limit, season.end, list.at(-1)?.end ?? null);
+    if (bad) return send(res, bad === 'end_future' || bad === 'overlaps_archive' ? 409 : 400, { error: bad });
     const full = freezeSeason(derivedRoomOf(room, season.start), season.start, until, (list.at(-1)?.no ?? 0) + 1, now(), spectatorIds(room.settings?.prefs));
     if (!full.rows.length) return send(res, 409, { error: 'empty' });
     // 크기를 넘으면 고스트 선만 빼고 (다음 시즌 화면이 지금 기록으로 다시 그림), 그래도 넘으면 413

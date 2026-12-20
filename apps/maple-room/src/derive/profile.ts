@@ -63,7 +63,7 @@ export function buildProfile(id: string, adapter: Pick<GameAdapter, 'progress' |
       return typeof v === 'bigint' ? v : BigInt(Math.round(v));
     },
     formatProgress: (p) => adapter.formatProgress(p),
-    levelLabel: (lv) => adapter.levelLabel({ lv }),
+    levelLabel: (lv) => adapter.levelLabel({ lv, rate: null }),
     formatGain: signedGain(traits.gainUnit),
   };
 }
