@@ -107,6 +107,7 @@ describe('TFT 어제 마감 점 (KST 날짜 경계)', () => {
     assert.equal(close.tierLabel, a[2].tierLabel);
     assert.equal(close.games, 0);
     assert.equal(close.avgPlacement, null);
+    assert.ok(!('placements' in close) && !('lastGameAt' in close), '어제 마감 점은 판별 등수를 모름 (오늘 것을 베끼지 않음)');
     // B: 12-17 점이 이미 있어 덮지 않음
     const b = tftSeries(store, code, 1);
     assert.deepEqual(b.map((p) => p.d), ['2026-12-17', '2026-12-18']);

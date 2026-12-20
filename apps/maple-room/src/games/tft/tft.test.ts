@@ -155,7 +155,28 @@ describe('일일 스냅샷', () => {
     assert.deepEqual(s, {
       day: '2026-12-18', tier: 'GOLD', rank: 'II', lp: 47, wins: 31, losses: 190, rankScore: 1447,
       games: 4, avgPlacement: 3.75, top4Rate: 0.75,
+      placements: [2, 4, 8, 1], lastGameAt: 1797605999000,
     });
+  });
+  it('판별 등수는 입력 순서와 상관없이 시간순, 마지막 판 시각은 가장 늦은 판', () => {
+    const league = fx<TftLeagueEntryDto[]>('league-gold2.json');
+    const s = buildDailySnapshot('2026-12-18', league, [...matches].reverse(), PUUID);
+    assert.deepEqual(s.placements, [2, 4, 8, 1]);
+    assert.equal(s.lastGameAt, 1797605999000);
+  });
+  it('판 하나인 날 (경계)', () => {
+    const one = matches.filter((m) => m.info.game_datetime === 1797567600000);
+    const s = buildDailySnapshot('2026-12-18', null, one, PUUID);
+    assert.deepEqual(s.placements, [4]);
+    assert.equal(s.lastGameAt, 1797567600000);
+    assert.equal(s.games, 1);
+  });
+  it('범위 밖 등수는 판 수와 같이 거름', () => {
+    const bad: TftMatchDto = { info: { game_datetime: 1797567600000, queue_id: 1100, tft_set_number: 1, participants: [{ puuid: PUUID, placement: 9, level: 8 }] } };
+    const s = buildDailySnapshot('2026-12-18', null, [bad], PUUID);
+    assert.deepEqual(s.placements, []);
+    assert.equal(s.games, 0);
+    assert.ok(!('lastGameAt' in s));
   });
   it('마스터 120LP', () => {
     const s = buildDailySnapshot('2026-12-18', fx('league-master.json'), matches, PUUID);
@@ -163,7 +184,7 @@ describe('일일 스냅샷', () => {
   });
   it('미배치와 매치 없는 날', () => {
     const s = buildDailySnapshot('2026-12-01', fx('league-unranked.json'), matches, PUUID);
-    assert.deepEqual(s, { day: '2026-12-01', tier: null, rank: null, lp: null, wins: null, losses: null, rankScore: null, games: 0, avgPlacement: null, top4Rate: null });
+    assert.deepEqual(s, { day: '2026-12-01', tier: null, rank: null, lp: null, wins: null, losses: null, rankScore: null, games: 0, avgPlacement: null, top4Rate: null, placements: [] });
   });
 });
 

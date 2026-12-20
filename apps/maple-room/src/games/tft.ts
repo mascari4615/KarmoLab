@@ -38,6 +38,10 @@ export interface TftPointExtra {
   games: number;
   avgPlacement: number | null;
   top4Rate: number | null;
+  /** 그날 판별 등수 (시간순). 옛 점과 어제 마감 점에는 없음 */
+  placements?: number[];
+  /** 그날 마지막 판 시각 (epoch 밀리초) */
+  lastGameAt?: number;
   /** 단계 글자 (Gold II, Master, 배치 전) */
   tierLabel: string;
 }
@@ -51,7 +55,9 @@ export const TFT_CLOSE_WINDOW_MIN = 4 * 60;
  * 자정 직후 값이 가장 가까운 대용 (KST 02:10 수집이면 최대 2시간 10분 어긋남). 어제 게임 수와 순위 통계는 모르니 0 과 null
  */
 export function tftClosingPoint(point: TftPoint, day: string): TftPoint {
-  return { ...point, d: day, games: 0, avgPlacement: null, top4Rate: null };
+  // 오늘의 판별 등수를 베끼면 어제 판으로 오해되므로 뺌 (없다 = 모름)
+  const { placements: _p, lastGameAt: _l, ...rest } = point;
+  return { ...rest, d: day, games: 0, avgPlacement: null, top4Rate: null };
 }
 
 export interface TftAdapterOptions {
@@ -192,6 +198,8 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
           games: snap.games,
           avgPlacement: snap.avgPlacement,
           top4Rate: snap.top4Rate,
+          ...(snap.placements ? { placements: snap.placements } : {}),
+          ...(snap.lastGameAt !== undefined ? { lastGameAt: snap.lastGameAt } : {}),
           tierLabel: tftTierLabel(snap),
         };
         // 이름은 저장소가 입력한 Riot ID 에서 가져옴. 여기서는 단계만 채움

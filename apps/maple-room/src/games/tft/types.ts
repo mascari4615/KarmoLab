@@ -61,4 +61,11 @@ export interface TftSnapshot {
   games: number;
   avgPlacement: number | null;
   top4Rate: number | null;
+  /**
+   * 그날 판별 등수 (시간순, 1~8). 화면의 최근 20판 줄 재료. 옛 점에는 없음 (없다 = 모름, 빈 배열 = 그날 0판).
+   * 닉네임이 아닌 등수만 저장
+   */
+  placements?: number[];
+  /** 그날 마지막 판의 epoch 밀리초 (판이 있을 때만) */
+  lastGameAt?: number;
 }
