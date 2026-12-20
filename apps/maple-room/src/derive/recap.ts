@@ -102,7 +102,7 @@ function memberRow(t: Track, from: string, to: string) {
     else idleDays++;
     if (x.gain > 0n && (!best || x.gain > best.gain)) best = { d: x.d, gain: x.gain };
   }
-  // 레벨 출발점은 가상 출발점 (생성 전날 Lv1) 을 빼고 첫 실제 점. room.ts goalProgress 와 같은 기준
+  // 레벨 출발점은 가상 출발점 (생성 전날 Lv1) 을 빼고 첫 실제 점
   const start = periodBase(t, from, to);
   const end = lastOnOrBefore(t, to);
   return { gain, best, growthDays, idleDays, lvFrom: start && end ? start.lv : null, lvTo: end && !end.virtual ? end.lv : null };

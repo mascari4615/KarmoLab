@@ -10,7 +10,7 @@ const KEY = /^[a-f0-9]{32}$/;
 export function readMine(store) {
   try {
     const list = JSON.parse(store.getItem(MINE_KEY) || '[]');
-    return Array.isArray(list) ? list.filter((e) => e && CODE.test(e.code) && KEY.test(e.editKey)).slice(0, MINE_MAX) : [];
+    return Array.isArray(list) ? list.filter((e) => e && CODE.test(e.code) && KEY.test(e.editKey) && Number.isFinite(e.savedAt)).slice(0, MINE_MAX) : [];
   } catch { return []; }
 }
 

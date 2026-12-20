@@ -43,6 +43,13 @@ let adding = false;
 // 친구 추가 칸을 사용자가 열어 둔 동안 (이 화면에서만). 방에 친구가 있으면 기본은 접힘
 let userOpen = false;
 let stopNote = '';
+// 칸의 상태가 어느 방 것인지 (방이 바뀌면 비움)
+let panelCode = '';
+
+/** 넣기를 마친 뒤 칸을 열어 둘지. 하나라도 들어왔거나 못 넣은 이름이 있으면 열어 둠 (성공 문구와 2단계가 보이게, 접기는 사용자가) */
+export function nextUserOpen(rowList) {
+  return rowList.some((r) => r.st === 'ok' || ['missing', 'bad', 'held', 'fail', 'nospace'].includes(r.st));
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -94,8 +101,8 @@ async function addAll() {
     paintRows();
   }
   paintRows();
-  // 못 넣은 이름이 있으면 고쳐 다시 넣게 칸을 열어 둠. 다 들어왔으면 접혀 순위가 보임
-  userOpen = rows.some((r) => ['missing', 'bad', 'held', 'fail', 'nospace'].includes(r.st));
+  // 들어온 사람이 있거나 못 넣은 이름이 있으면 칸을 열어 둠 (접기 버튼으로 사용자가 닫음)
+  userOpen = nextUserOpen(rows);
   adding = false;
   $('obAdd').disabled = false;
   const ok = rows.filter((r) => r.st === 'ok').length;
@@ -193,13 +200,22 @@ function paint() {
   const r = state.room;
   if (!el || !r) return;
   mountPanel();
+  // 다른 방으로 옮겼으면 앞 방에서 열어 둔 칸, 이름 줄, 입력 글을 비움
+  if (panelCode !== code()) {
+    panelCode = code();
+    if (!adding) { userOpen = false; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; say($('obAddMsg'), ''); }
+  }
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
   // 편집 링크로 연 방은 이 브라우저에 기억 (보기 링크와 모의 방은 키가 없어 저장 안 됨)
   if (canEdit && editKey()) rememberRoom(mineStore, { code: code(), editKey: editKey(), name: r.name });
   const members = visible();
   // 친구 추가 칸은 보여 줄 순위가 아직 없는 빈 방, 넣는 중, 사용자가 연 동안만 앞에 둠. 친구가 있으면 순위가 첫 화면 (사용자 2026-12-20)
-  const open = canEdit && (members.length === 0 || adding || userOpen);
+  // 빈 방 판정은 숨긴 멤버도 센 실제 수 (모두 숨긴 방이 접을 수 없는 칸으로 남지 않게)
+  const open = canEdit && (r.members.length === 0 || adding || userOpen);
   el.classList.toggle('hide', false);
+  const af = $('addFriends');
+  af.setAttribute('aria-expanded', String(open));
+  af.setAttribute('aria-controls', 'onboard');
   el.querySelector('.ob-card').classList.toggle('hide', !open);
   if (open) {
     // 빈 방 순위 카드의 「닉네임 추가」 (rank.js) 는 숨은 한 명 칸 대신 여기 붙여 넣기 칸으로

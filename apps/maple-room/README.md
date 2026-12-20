@@ -388,7 +388,7 @@ npm run typecheck
 
 - `server.ts` 진입. `app.ts` 라우트 목록을 순서대로 묻고 아무도 안 맡으면 404
 - `http.ts` 라우트 공용 (보안 머리글, CSP, JSON 응답, 본문 4KB 상한)
-- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/votes.ts` 친구 투표와 공동 목표 값 (`GET/POST /api/rooms/:code/votes`, `POST /api/rooms/:code/goal`, `GET /api/demo/votes`), `routes/recap.ts` 결산 (`GET /api/rooms/:code/recap`, `/api/demo/recap`). 둘 다 `roomsRoute` 보다 앞, `routes/static.ts` 셸과 `public/js`, `public/css`, `public/fonts` 파일 (빌드 id 경로 `/v/<id>/`), robots.txt, `routes/img.ts` 넥슨 그림 대리, `routes/health.ts` 헬스 체크
+- `routes/rooms.ts` 방 API, `routes/demo.ts` 모의 방, `routes/derived.ts` 파생 묶음 (`GET /api/rooms/:code/derived`, `GET /api/demo/derived`. 보기 링크로 읽기, 숨긴 멤버 제외, ocid 없음, 방 갱신 시각 기준 메모리 캐시. `app.ts` 목록에서 `roomsRoute` 보다 앞), `routes/votes.ts` 친구 투표 (`GET/POST /api/rooms/:code/votes`, `GET /api/demo/votes`. 공동 목표 값 `POST .../goal` 은 없어져 404 not_found), `routes/recap.ts` 결산 (`GET /api/rooms/:code/recap`, `/api/demo/recap`). 둘 다 `roomsRoute` 보다 앞, `routes/static.ts` 셸과 `public/js`, `public/css`, `public/fonts` 파일 (빌드 id 경로 `/v/<id>/`), robots.txt, `routes/img.ts` 넥슨 그림 대리, `routes/health.ts` 헬스 체크
 - `votes.ts` 투표 저장소 (방 저장본과 별도 파일, 임시 파일 뒤 rename, 속도 제한, 없어진 방 정리)
 - `store.ts` 방 저장소 (방 20개, 멤버 12명, 편집 키 해시, 숨김, 자동 갱신 판정, 과거 30일 거슬러 채우기, 갱신 간격 60초, 방별 잠금, 임시 파일 뒤 rename)
 - `collect/` 넥슨 수집. `collect/nexon.ts` 클라이언트 (호출 간격, 429 재시도, 10초 시간 제한, 하루 호출 예산)

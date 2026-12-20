@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const { parseNicknames } = (await import(pathToFileURL(path.join(pub, 'js', 'onboard.js')).href)) as { parseNicknames: (t: string) => string[] };
+const { parseNicknames, nextUserOpen } = (await import(pathToFileURL(path.join(pub, 'js', 'onboard.js')).href)) as { parseNicknames: (t: string) => string[]; nextUserOpen: (r: { st: string }[]) => boolean };
 const { ERR } = (await import(pathToFileURL(path.join(pub, 'js', 'core.js')).href)) as { ERR: Record<string, string> };
 const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
 
@@ -49,5 +49,12 @@ describe('오류 문구', () => {
     assert.match(ERR.add_quota, /자정/);
     assert.match(ERR.not_found, /확인/);
     assert.match(ERR.full, /12명/);
+  });
+  it('넣기를 마친 뒤 칸: 하나라도 들어왔거나 못 넣은 이름이 있으면 열어 둠', () => {
+    assert.equal(nextUserOpen([{ st: 'ok' }, { st: 'ok' }]), true);
+    assert.equal(nextUserOpen([{ st: 'ok' }, { st: 'missing' }]), true);
+    assert.equal(nextUserOpen([{ st: 'held' }]), true);
+    assert.equal(nextUserOpen([{ st: 'dup' }]), false);
+    assert.equal(nextUserOpen([]), false);
   });
 });

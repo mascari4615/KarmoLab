@@ -54,4 +54,10 @@ describe('내 방 보관', () => {
     assert.equal(m.agoLabel(0, d + 1), '어제');
     assert.equal(m.agoLabel(0, 5 * d), '5일 전');
   });
+  it('savedAt 이 유한한 숫자가 아닌 줄은 버림 (NaN일 전 방지)', () => {
+    const s = mem();
+    const mk = (i: number, savedAt: unknown) => ({ code: code(i), editKey: KEY, name: 'x', savedAt });
+    s.setItem('maple-room-mine', JSON.stringify([mk(1, 5), mk(2, 'abc'), mk(3, null), { code: code(4), editKey: KEY, name: 'x' }]));
+    assert.deepEqual(m.readMine(s).map((e) => e.code), [code(1)]);
+  });
 });
