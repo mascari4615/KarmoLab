@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { beforeEach, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { MapleRoomStore } from '../store.ts';
 import { RiotMeter } from './riot-meter.ts';
@@ -54,6 +54,11 @@ const refresh = async (code: string) => {
   assert.equal(store.refresh(code, 'tft').ok, true);
   await settle(code);
 };
+
+// 롤토체스는 키나 시험 자료가 있어야 열림. 키 없는 CI 에서도 돌게 시험 자료 모드로 (재료는 아래에서 주입)
+const fixturesBefore = process.env.TFT_FIXTURES;
+before(() => { process.env.TFT_FIXTURES = '1'; });
+after(() => { if (fixturesBefore === undefined) delete process.env.TFT_FIXTURES; else process.env.TFT_FIXTURES = fixturesBefore; });
 
 beforeEach(() => {
   clock = Date.UTC(2026, 11, 20, 3);
