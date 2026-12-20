@@ -9,7 +9,7 @@
  *
  * 호출은 Riot 계량기 (riot-meter.ts) 로만 셈. 넥슨 예산과 별개
  */
-import { TransientError, kstDate, type CharacterMeta, type Point } from '../collect/nexon.ts';
+import { TransientError, kstDate, type CallMeter, type CharacterMeta, type Point } from '../collect/nexon.ts';
 import type { GameAdapter, ProgressInput } from './adapter.ts';
 import type { RiotMeter } from './riot-meter.ts';
 import { TftError } from './tft/client.ts';
@@ -78,13 +78,19 @@ function translate(error: unknown): never {
 export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
   const { meter } = options;
   const now = options.now ?? Date.now;
-  // 호출 하나마다 Riot 계량기를 지남 */
+  // 호출 하나마다 (방 계량기가 있으면 그것 먼저, 그다음) Riot 계량기를 지남. 방 몫이 다하면 전역 차감과 호출 모두 없음
   const raw = options.source;
-  const source: TftSource = {
-    getPuuid: (name, tag) => (meter.spend(), raw.getPuuid(name, tag)),
-    getLeague: (puuid) => (meter.spend(), raw.getLeague(puuid)),
-    listMatchIds: (puuid, o) => (meter.spend(), raw.listMatchIds(puuid, o)),
-    getMatch: (id) => (meter.spend(), raw.getMatch(id)),
+  const sourceFor = (extra?: CallMeter): TftSource => {
+    const spend = (): void => {
+      extra?.spend();
+      meter.spend();
+    };
+    return {
+      getPuuid: (name, tag) => (spend(), raw.getPuuid(name, tag)),
+      getLeague: (puuid) => (spend(), raw.getLeague(puuid)),
+      listMatchIds: (puuid, o) => (spend(), raw.listMatchIds(puuid, o)),
+      getMatch: (id) => (spend(), raw.getMatch(id)),
+    };
   };
 
   return {
@@ -96,7 +102,8 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       return meter.left;
     },
 
-    async resolveId(riotId) {
+    async resolveId(riotId, roomMeter) {
+      const source = sourceFor(roomMeter);
       const at = riotId.lastIndexOf('#');
       if (at < 1) return 'missing';
       try {
@@ -108,7 +115,8 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       }
     },
 
-    async snapshot(id, date) {
+    async snapshot(id, date, roomMeter) {
+      const source = sourceFor(roomMeter);
       const today = kstDate(now());
       const day = date ?? today;
       // 랭크는 지금 값뿐이라 지난 날은 받을 수 없음

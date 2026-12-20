@@ -61,6 +61,19 @@ export const roomDailyCallsFor = (dailyBudget: number): number =>
 export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 /** 넥슨에 없던 닉네임을 다시 묻지 않는 시간 (같은 닉네임 반복 조회로 추가 몫을 태우지 않게) */
 export const MISSING_NICKNAME_TTL_MS = 3600e3;
+/** 없음 기억 (missing) 최대 수. 넘으면 만료분을 지우고, 그래도 넘으면 가장 오래된 것부터 버림 (메모리가 무한히 불어나지 않게) */
+export const MISSING_CACHE_MAX_ENTRIES = 5000;
+/**
+ * TFT 멤버 추가 시도 (성공 + 없음) 하루 몫. 방마다 12명 x 2 (오타 한 번씩), 서비스 전체 100.
+ * Riot 호출 한 번이 아니라 시도 한 번 단위: 추가 하나는 계정 1 + 순위 1 + 매치 목록 1 + 오늘 매치 (최대 20) 라 호출 수로 세면 예측이 어려움
+ */
+export const ROOM_TFT_ADD_DAILY_ATTEMPTS = MAX_MEMBERS_PER_ROOM * 2;
+export const TFT_ADD_DAILY_ATTEMPTS = 100;
+/**
+ * TFT 방마다 하루 Riot 호출 몫 (추가, 갱신, 매일 수집 전부). 12명 방 한 회차는 보통 60 안쪽, 최악은 12 x 22 = 264.
+ * 방 하나가 Riot 하루 상한 (기본 1000) 을 혼자 태우지 못하게 함. 상한은 방 전체 합이 아니라 방 하나의 몫
+ */
+export const ROOM_TFT_DAILY_CALLS = 120;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
@@ -129,6 +142,10 @@ export interface Room {
   calls?: { day: string; count: number };
   /** 오늘 (KST) 이 방이 멤버 추가로 쓴 넥슨 호출 수 (추가 전용 몫) */
   addCalls?: { day: string; count: number };
+  /** 오늘 (KST) 이 방의 TFT 멤버 추가 시도 수 (성공 + 없음) */
+  tftAddCalls?: { day: string; count: number };
+  /** 오늘 (KST) 이 방이 쓴 Riot 호출 수 (추가, 갱신, 매일 수집) */
+  tftCalls?: { day: string; count: number };
   /** 마지막 갱신 결과. 끝난 시각과 일시 오류로 못 받은 수 */
   lastRun?: { at: number; failed: number };
   /** 과거 채우기 차례. 마지막으로 하루를 받은 멤버의 공개 id, 다음은 그 뒤 멤버부터 */
@@ -151,6 +168,8 @@ interface State {
   createdToday?: { day: string; count: number };
   /** 그날 서비스 전체에서 멤버 추가로 쓴 넥슨 호출 수 */
   addCallsToday?: { day: string; count: number };
+  /** 그날 서비스 전체 TFT 멤버 추가 시도 수 */
+  tftAddCallsToday?: { day: string; count: number };
   /** 그날 정리된 방이 풀에서 차지하던 양 (방마다 max(보장 몫, 풀 사용량)). 정리돼도 쓴 호출은 사라지지 않게 roomLimit 의 others 에 더함 */
   retiredSpentToday?: { day: string; count: number };
 }
@@ -165,6 +184,10 @@ export interface StoreOptions {
   /** 멤버 추가 전용 몫. 방마다, 서비스 전체 */
   roomAddDailyCalls?: number;
   addDailyCalls?: number;
+  /** TFT 추가 시도 몫 (방마다, 서비스 전체) 과 방마다 Riot 호출 몫 */
+  roomTftAddDailyAttempts?: number;
+  tftAddDailyAttempts?: number;
+  roomTftDailyCalls?: number;
   createsPerIpPerDay?: number;
   createsPerDay?: number;
   /** 상세 탭 하루 몫 (collect/detail.ts 와 같은 값). 주간 수집이 남겨 둘 몫 계산에 씀 */
@@ -275,6 +298,9 @@ export class MapleRoomStore {
   private readonly roomPoolCalls: number;
   private readonly roomAddDailyCalls: number;
   private readonly addDailyCalls: number;
+  private readonly roomTftAddDailyAttempts: number;
+  private readonly tftAddDailyAttempts: number;
+  private readonly roomTftDailyCalls: number;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
   private readonly detailDailyCalls: number;
@@ -295,6 +321,9 @@ export class MapleRoomStore {
     this.roomPoolCalls = options.roomPoolCalls ?? (options.roomDailyCalls === undefined ? ROOM_DAILY_CALLS * MAX_ROOMS : this.roomDailyCalls);
     this.roomAddDailyCalls = options.roomAddDailyCalls ?? ROOM_ADD_DAILY_CALLS;
     this.addDailyCalls = options.addDailyCalls ?? addDailyCallsFor(DEFAULT_DAILY_CALLS);
+    this.roomTftAddDailyAttempts = options.roomTftAddDailyAttempts ?? ROOM_TFT_ADD_DAILY_ATTEMPTS;
+    this.tftAddDailyAttempts = options.tftAddDailyAttempts ?? TFT_ADD_DAILY_ATTEMPTS;
+    this.roomTftDailyCalls = options.roomTftDailyCalls ?? ROOM_TFT_DAILY_CALLS;
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
@@ -356,7 +385,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, retiredSpentToday: parsed.retiredSpentToday });
+      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, tftAddCallsToday: parsed.tftAddCallsToday, retiredSpentToday: parsed.retiredSpentToday });
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -500,6 +529,46 @@ export class MapleRoomStore {
         room.calls.count += 1;
       },
     };
+  }
+
+  /**
+   * TFT 방 Riot 호출 계량기. 어댑터가 Riot 호출마다 먼저 이 계량기를 지남 (전역 Riot 계량기보다 앞).
+   * 방마다 하루 roomTftDailyCalls 를 넘으면 Error('quota'), 이때 Riot 호출도 전역 계량기 차감도 없음
+   */
+  private tftRoomMeter(room: Room): CallMeter {
+    return {
+      spend: () => {
+        const today = kstDate(this.now());
+        if (room.tftCalls?.day !== today) room.tftCalls = { day: today, count: 0 };
+        if (room.tftCalls.count >= this.roomTftDailyCalls) throw new Error('quota');
+        room.tftCalls.count += 1;
+      },
+    };
+  }
+
+  /**
+   * TFT 멤버 추가 시도 한 번 차감 (Riot 를 부르기 직전에만). 방 몫이나 서비스 전체 몫을 넘으면 Error('add_quota'),
+   * 메이플 추가 (addMeter) 와 같은 오류. 메이플 추가 몫 (addCallsToday) 과는 따로 셈
+   */
+  private spendTftAddAttempt(room: Room): void {
+    const today = kstDate(this.now());
+    if (room.tftAddCalls?.day !== today) room.tftAddCalls = { day: today, count: 0 };
+    if (this.state.tftAddCallsToday?.day !== today) this.state.tftAddCallsToday = { day: today, count: 0 };
+    if (room.tftAddCalls.count >= this.roomTftAddDailyAttempts || this.state.tftAddCallsToday.count >= this.tftAddDailyAttempts) throw new Error('add_quota');
+    room.tftAddCalls.count += 1;
+    this.state.tftAddCallsToday.count += 1;
+  }
+
+  /** 없음 기억 하나 넣기. 만료분을 지우고, 상한이면 가장 오래된 것부터 버림 */
+  private rememberMissing(key: string): void {
+    const now = this.now();
+    this.missing.delete(key);
+    if (this.missing.size >= MISSING_CACHE_MAX_ENTRIES) {
+      for (const [k, at] of this.missing) if (now - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(k);
+      // Map 은 넣은 순서 = 시각 순서
+      while (this.missing.size >= MISSING_CACHE_MAX_ENTRIES) this.missing.delete(this.missing.keys().next().value as string);
+    }
+    this.missing.set(key, now);
   }
 
   /** 편집 키 확인. 길이 고정 해시 비교라 timingSafeEqual 가능 */
@@ -702,18 +771,21 @@ export class MapleRoomStore {
   private async addTftMember(room: Room, riotId: string): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
     const [gameName, tagLine] = splitRiotId(riotId);
     const full = `${gameName}#${tagLine}`;
-    const wanted = full.toLowerCase();
+    // 같은 계정의 다른 철자 (대소문자, 앞뒤 공백, 유니코드 조합) 가 한 칸을 쓰도록 키를 맞춤
+    const wanted = full.trim().normalize('NFC').toLowerCase();
+    // Riot 를 부르기 전에 거를 것 전부 먼저: 이미 있는 멤버, 저장 상한, 없음 기억
     if (room.members.some((m) => !m.hidden && m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
-    const missKey = `${room.code}|${full}`;
+    if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM && !room.members.some((m) => m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'full' };
+    const missKey = `${room.code}|${wanted}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
+    // 시도 몫 (방, 전체). 넘으면 Riot 호출 없이 add_quota (메이플 추가와 같은 오류)
+    this.spendTftAddAttempt(room);
     const guard = this.lock(room.code);
     try {
       const adapter = this.adapterOf(room);
-      const found = await adapter.resolveId(full);
-      if (found === 'missing') {
-        for (const [key, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(key);
-        this.missing.set(missKey, this.now());
-      }
+      const roomMeter = this.tftRoomMeter(room);
+      const found = await adapter.resolveId(full, roomMeter);
+      if (found === 'missing') this.rememberMissing(missKey);
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
       const { id: puuid, display: id } = found;
       const existing = room.members.find((m) => m.id === id);
@@ -729,7 +801,7 @@ export class MapleRoomStore {
         return { ok: true, member: existing };
       }
       if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
-      const live = await adapter.snapshot(puuid);
+      const live = await adapter.snapshot(puuid, undefined, roomMeter);
       if (!live) return { ok: false, error: 'not_found' };
       const member: Member = { id, pid: newPid(), puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
       room.lastAddedAt = this.now();
@@ -747,11 +819,12 @@ export class MapleRoomStore {
    */
   private async refreshTft(room: Room): Promise<void> {
     const adapter = this.adapterOf(room);
+    const roomMeter = this.tftRoomMeter(room);
     let failed = 0;
     const order = room.members.filter((m) => !m.hidden && m.puuid).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
     for (const member of order) {
       try {
-        const live = await adapter.snapshot(member.puuid!);
+        const live = await adapter.snapshot(member.puuid!, undefined, roomMeter);
         if (!live) {
           failed += 1;
           continue;

@@ -592,6 +592,8 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 - `progress(point)` = 랭크 점수 `bigint` (내려갈 수 있음, 배치 전 = -1n), `formatProgress` = `Gold II 47LP`, `levelLabel` = `Gold II`. 멤버 `cls` 칸에 단계 글자가 들어감
 - 옛 저장본: 읽을 때 (`migrate`) `lv` 만 있는 TFT 점에 `rankScore`, `tierLabel` 을 채우고 `ocid` 칸에 있던 puuid 는 `puuid` 로 옮김. 메이플 저장본과 `game` 칸 없는 방은 그대로
 - 방 응답 `budgetLeft`, `quotaLeft` 는 TFT 방에서 Riot 계량기의 남은 수. `refresh` 간격 (60초) 과 자동 갱신 간격은 메이플과 같은 규칙
+- 호출 몫 (`store.ts`, 메이플 추가 몫 `addMeter` 와 같은 틀, 몫은 메이플과 따로 셈): 멤버 추가 시도 (성공 + 없음) 는 방마다 하루 24 (`ROOM_TFT_ADD_DAILY_ATTEMPTS`), 서비스 전체 100 (`TFT_ADD_DAILY_ATTEMPTS`), 넘으면 Riot 호출 없이 `add_quota` (429). 방마다 하루 Riot 호출 120 (`ROOM_TFT_DAILY_CALLS`, 추가, 갱신, 매일 수집 전부), 넘으면 `quota` 로 그 방만 멈춤. 어댑터가 호출마다 방 계량기를 전역 Riot 계량기보다 먼저 지남
+- 추가 순서: 보이는 멤버 상한, 중복, 저장 상한 (24), 없음 기억 확인 -> 시도 몫 차감 -> Riot. 앞 단계에서 걸리면 Riot 호출도 시도 몫도 안 씀. 없음 기억 열쇠 = 방 코드 + NFC + 소문자 + trim 한 Riot ID, 최대 5000개 (넘으면 가장 오래된 것부터 버림)
 - 매일 수집은 오늘 점 한 회차만. Riot 한도가 다하면 그 방은 `quota` 로 건너뜀 (넥슨 방 수집을 멈추지 않음). 한 갱신 비용 = 멤버당 순위 1 + 매치 목록 1 + 오늘 랭크 매치 수만큼 (상한 20), 멤버 추가는 여기에 계정 조회 1
 
 ## 병렬 작업 규칙
