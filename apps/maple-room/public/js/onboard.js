@@ -1,19 +1,16 @@
 // 처음 쓰는 사람의 길 (2026-12-18 온보딩 개편). 모양은 css/onboarding.css (ob- 접두)
 // - 첫 화면 (#start): 한 문장, 모의 방 리그 미리보기 (실제 /api/demo/derived 값), 방 만들기 하나, 예시 방 링크
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
-// - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번)
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
-import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, PANEL } from './games.js';
+import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
 const MAX_MEMBERS = 12;
 // 이름 형식 판정은 games.js validName (메이플 닉네임 1~12자, 롤토체스 Riot ID 이름#태그)
-const introKey = () => 'maple-room-intro:' + code();
 // 내 방 목록 저장소 (사생활 모드나 Node 시험에서는 없는 것처럼)
 const mineStore = { getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k, v) => localStorage.setItem(k, v) };
-const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 사생활 모드 */ } } };
 
 /** 붙여 넣은 글을 이름 목록으로. 닉네임과 Riot ID 가 섞여도 됨 (games.js parseEntries) */
 export const parseNames = (text) => parseEntries(text).map((e) => e.name);
@@ -157,7 +154,7 @@ async function shareView() {
 function previewRows(members) {
   const top = members.map((m) => ({ m, p: m.series?.[m.series.length - 1] })).filter((x) => x.p).sort((a, b) => b.p.lv - a.p.lv || b.p.rate - a.p.rate).slice(0, 3);
   if (!top.length) return '<li class="ob-pv-none">멤버 없음</li>';
-  return top.map(({ m, p }, i) => row(i + 1, m.name, m.cls, t('previewLv', p), '', state.room.members.indexOf(m))).join('');
+  return top.map(({ m, p }, i) => row(i + 1, m.name, initialLetter(m), t('previewLv', p), '', state.room.members.indexOf(m))).join('');
 }
 
 const row = (rank, name, cls, lv, gain, ci) => `<li><span class="ob-medal ob-m${rank}">${rank}</span><span class="ob-av" style="--c:${COLORS[Math.max(0, ci) % COLORS.length]}">${esc((cls || name || '?').slice(0, 1))}</span><span class="ob-who"><b>${esc(name)}</b><small>${esc(lv)}</small></span>${gain ? `<span class="ob-gain num">${esc(gain)}</span>` : ''}</li>`;
@@ -192,7 +189,7 @@ function panelHtml() {
 function mountPanel() {
   const el = $('onboard');
   if (el.dataset.ready) return;
-  el.innerHTML = panelHtml() + '<div class="ob-note hide" id="obIntro"></div>';
+  el.innerHTML = panelHtml();
   el.dataset.ready = '1';
   $('obAdd').onclick = addAll;
   $('obNicks').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addAll(); };
@@ -202,7 +199,6 @@ function mountPanel() {
   $('obDone').onclick = () => { userOpen = false; paint(); };
   // 머리의 친구 추가 아이콘: 칸을 열고 닫음. 친구가 있는 방은 평소 접혀 있음
   $('addFriends').onclick = () => { userOpen = !userOpen; paint(); if (userOpen) $('obNicks').focus(); };
-  el.addEventListener('click', (e) => { if (e.target.id === 'obIntroOk') { store.set(introKey(), '1'); paint(); } });
 }
 
 /** 방이 그려질 때마다 (core.js afterRender). 편집 줄과 안내 칸 보이기를 여기서 정함 */
@@ -240,10 +236,6 @@ function paint() {
     $('obStep2').classList.toggle('ob-later', !members.length);
     $('obDone').classList.toggle('hide', !members.length);
   }
-  // 보기 링크로 처음 온 친구
-  const intro = !canEdit && !demo && store.get(introKey()) !== '1';
-  $('obIntro').classList.toggle('hide', !intro);
-  if (intro) $('obIntro').innerHTML = t('introHtml');
 }
 
 afterRender.push(paint);

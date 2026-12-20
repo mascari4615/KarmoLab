@@ -241,6 +241,8 @@ describe('화면 아바타', () => {
     // colorOf 가 방 멤버 목록을 읽음
     const core = (await import(pathToFileURL(path.join(appRoot, 'public', 'js', 'core.js')).href)) as { state: { room: unknown } };
     core.state.room = { members: [member] };
+    const games = (await import(pathToFileURL(path.join(appRoot, 'public', 'js', 'games.js')).href)) as { setGame: (id: string) => string };
+    games.setGame('tft');
     return (await import(pathToFileURL(path.join(appRoot, 'public', 'js', 'face.js')).href)) as FaceMod;
   };
   const member = { id: 'x', name: 'Kim', cls: 'Gold II' };
@@ -252,10 +254,10 @@ describe('화면 아바타', () => {
     assert.match(html, /class="av ic"/);
     assert.ok(html.includes(`<img src="/img/icon/${hash}"`), html);
     assert.ok(!html.includes('?a='));
-    assert.match(html, /data-fb="G"/);
+    assert.match(html, /data-fb="K"/);
     const plain = faceAvatar(member, null);
     assert.ok(!plain.includes('<img'));
-    assert.ok(plain.includes('>G</span>'));
+    assert.ok(plain.includes('>K</span>'));
   });
 
   it('아이콘 링 색은 티어 색 (마지막 점의 lv), 점이 없거나 미배치면 멤버 순서 색', async () => {

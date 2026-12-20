@@ -170,15 +170,24 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today, specta
   const locked: TitlesResult['locked'] = [];
   const firstDay = isFirstDay(room, asOf);
   const on = present(room, asOf);
+  // 레벨이 없는 게임 (롤토체스) 은 같은 칭호를 티어로 부름
+  const levels = hasLevels(room);
+  const labelOf = (key: TitleKey) => (key === 'topLevel' && !levels ? '방 최고 티어' : TITLE_LABEL[key]);
   const give = (key: TitleKey, tr: Track, value: string, text: string) => {
     if (SPECTATOR_SKIP_TITLES.has(key) && !ranked(tr)) return;
-    awards.push({ key, label: TITLE_LABEL[key], memberId: tr.id, name: tr.name, value, text });
+    awards.push({ key, label: labelOf(key), memberId: tr.id, name: tr.name, value, text });
   };
-  const lock = (key: TitleKey, reason: string) => locked.push({ key, label: TITLE_LABEL[key], reason });
+  const lock = (key: TitleKey, reason: string) => locked.push({ key, label: labelOf(key), reason });
 
   // 한 점으로 정해지는 칭호 (첫날 전용)
   if (firstDay) {
-    for (const r of maxBy(on, (t) => dayOf(t, asOf)!.T)) give('topLevel', r, `Lv.${dayOf(r, asOf)!.lv}`, `지금 가장 높은 레벨 ${r.name} Lv.${dayOf(r, asOf)!.lv}`);
+    // 배치 전 (T 가 음수) 은 티어가 없어 뺌
+    const placed = levels ? on : on.filter((t) => dayOf(t, asOf)!.T >= 0n);
+    for (const r of maxBy(placed, (t) => dayOf(t, asOf)!.T)) {
+      const p = dayOf(r, asOf)!;
+      const v = levels ? `Lv.${p.lv}` : profileOf(room).formatProgress(p);
+      give('topLevel', r, v, `${labelOf('topLevel')} ${r.name} ${v}`);
+    }
     const withPower = on.filter((t) => dayOf(t, asOf)!.power != null);
     for (const r of maxBy(withPower, (t) => dayOf(t, asOf)!.power!)) give('topPower', r, formatPower(dayOf(r, asOf)!.power!), `방 최고 전투력 ${r.name}`);
   }

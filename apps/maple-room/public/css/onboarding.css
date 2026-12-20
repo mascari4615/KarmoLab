@@ -96,11 +96,6 @@
 .ob-done{background:transparent;border-color:var(--line);color:var(--fg-2)}
 
 /* 한 줄 안내 (보기 링크 첫 방문, 기록 첫날) */
-.ob-note{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-2);padding:var(--sp-3);border-radius:var(--radius);background:var(--sky-soft);border:1px solid color-mix(in srgb,var(--sky) 30%,transparent)}
-.ob-note p{flex:1 1 240px;margin:0;font-size:var(--fs-sm);line-height:1.5;color:var(--fg-2)}
-.ob-note b{color:var(--fg)}
-.ob-note button{flex:none}
-.ob-own{display:inline-flex;align-items:center;min-height:var(--touch);padding:0 var(--sp-2);color:var(--sky);font-weight:700;font-size:var(--fs-sm)}
 
 /* 내 방 (이 브라우저에 저장된 편집 링크). 방 만들기 위 */
 .ob-mine{display:grid;gap:var(--sp-2);margin:0 0 var(--sp-3)}.ob-mine.hide{display:none}

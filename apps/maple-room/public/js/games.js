@@ -43,7 +43,6 @@ const MAPLE = {
   previewLv: (p) => `Lv.${p.lv}`,
   shareTitle: '카모지지',
   shareText: (name) => `${name ? `${name}, ` : ''}카모지지 메이플 성장 순위`,
-  introHtml: '<p><b>보기 전용</b></p><button type="button" id="obIntroOk">닫기</button><a class="ob-own" href="./">새 방 만들기</a>',
   // 순위 (rank.js, face.js)
   rest: '쉼',
   grow: '성장',
@@ -99,7 +98,6 @@ const TFT = {
   previewLv: () => '',
   shareTitle: '카모지지',
   shareText: (name) => `${name ? `${name}, ` : ''}카모지지 롤토체스 랭크 순위`,
-  introHtml: '<p><b>보기 전용</b></p><button type="button" id="obIntroOk">닫기</button><a class="ob-own" href="./">새 방 만들기</a>',
   rest: '그대로',
   grow: '오름',
   rankCap: ['누적 순위', '오늘 순위 점수'],
@@ -114,7 +112,7 @@ const TFT = {
   // 점수 그래프 하나 (전투력과 유니온은 메이플 전용)
   chartMetrics: [['prog', '순위 점수'], ['daily', '일일 변화']],
   chartUnit: { prog: 'LP', daily: 'LP/일', power: '', union: '' },
-  chartBase: { daily: '전날 대비 순위 점수 변화 (빈 날이 있으면 그 사이 하루 평균).', prog: '티어, 단계, LP 를 한 숫자로 (1점 = 1LP).' },
+  chartBase: { daily: '전날 대비 순위 점수 변화 (빈 날이 있으면 그 사이 하루 평균).' },
   chartAria: '멤버별 순위 점수 꺾은선 그래프',
   dotLabels: { up: '오름', rest: '그대로', none: '기록 없음', future: '아직' },
 };
@@ -260,6 +258,9 @@ export function displayNames(game, fullIds) {
   for (const n of fullIds) out.set(n, count.get(base(n).toLowerCase()) > 1 ? n : base(n));
   return out;
 }
+
+/** 그림 없는 얼굴 원의 한 글자. 메이플은 직업, 롤토체스는 이름 (cls 가 영어 티어라 「G」 하나로는 틀린 정보) */
+export const initialLetter = (m) => ((current === 'tft' ? '' : m?.cls) || m?.name || '?').slice(0, 1);
 
 /** 멤버의 전체 id. 롤토체스는 서버가 준 riotId ('이름#태그'), 그 밖에는 이름 그대로 */
 export const fullIdOf = (m) => m.fullName || m.riotId || m.name;

@@ -5,10 +5,25 @@
 import { $, esc, state, fmt, prog, series, dailyOf, shownMembers, visible, colorOf, buttonRow, render } from '../core.js';
 import { drawLines } from '../chart.js';
 import { faceAvatar } from '../face.js';
-import { t } from '../games.js';
+import { t, currentGame } from '../games.js';
+import { tftTier, tierText, tierTick } from '../tier.js';
 
 // 지표 이름표와 축 단위는 게임 표 (games.js). 롤토체스는 점수 선과 일일 변화만 (전투력과 유니온은 메이플 전용)
 const DAYS = [[7, '7일'], [14, '14일'], [30, '30일'], [60, '60일']];
+
+/**
+ * 롤토체스 점수 점들의 글자: text = 그날 티어 (「골드 2 12LP」), upText = 티어 이름이 앞 점보다 오른 날만 그 이름,
+ * unranked = 배치 전 (점수 0 은 아이언 4 가 아니라 값 없음)
+ * 단계와 LP 오름은 거의 매일이라 표식을 안 붙임. 미배치에서 첫 배치는 승급이 아님
+ */
+export function tierPoints(s) {
+  const tiers = s.map((p) => tftTier(p.tierLabel, p.lv));
+  return tiers.map((x, i) => {
+    const q = tiers[i - 1];
+    const up = q && !q.unranked && !x.unranked && x.key !== q.key && s[i].lv > s[i - 1].lv;
+    return { text: tierText(x), upText: up ? x.ko : undefined, unranked: x.unranked };
+  });
+}
 
 // 멤버 얼굴 단추: 누르면 그래프, 표, 요일 막대에서 끄고 켬. 이름은 aria-label 과 title
 function faces() {
@@ -58,11 +73,20 @@ export default {
     rel.onclick = () => { state.mode = state.mode === 'rel' ? 'abs' : 'rel'; render(); };
     faces();
     if (empty) { $('chart').innerHTML = ''; $('note').textContent = emptyText; return; }
+    // 롤토체스 점수 선: 축, 선 끝, 풍선 값이 모두 티어 (1446 같은 점수 숫자 대신). 증가분은 LP 차이라 숫자 그대로
+    const tft = currentGame() === 'tft';
+    const asTier = tft && state.metric === 'prog' && state.mode !== 'rel';
     const all = shownMembers().map((m) => {
       const s = series(m);
       let v = state.metric === 'prog' ? s.map(prog) : state.metric === 'daily' ? dailyOf(s) : state.metric === 'power' ? s.map((p) => p.power) : s.map((p) => p.union);
+      // 배치 전 점은 값 없음: 아이언 4 높이의 선과 첫 배치 날의 가짜 큰 오름을 안 그림
+      const tp = tft ? tierPoints(s) : null;
+      if (tp) v = v.map((x, i) => (tp[i].unranked || (state.metric === 'daily' && tp[i - 1]?.unranked) ? null : x));
       if (state.mode === 'rel' && state.metric !== 'daily') { const b = v.find((x) => x != null); v = v.map((x) => (x == null ? null : x - b)); }
       // 레벨업한 날 = 앞 점보다 레벨이 오른 점 (chart.js 가 작은 삼각형으로)
+      if (tp) {
+        return { name: m.name, color: colorOf(m), points: s.map((p, i) => ({ d: p.d, v: v[i], text: asTier ? tp[i].text : undefined, up: tp[i].upText ? p.lv : undefined, upText: tp[i].upText })) };
+      }
       return { name: m.name, color: colorOf(m), points: s.map((p, i) => ({ d: p.d, v: v[i], up: i && p.lv > s[i - 1].lv ? p.lv : undefined })) };
     });
     const count = (l) => l.points.filter((p) => p.v != null).length;
@@ -74,11 +98,12 @@ export default {
     // 유니온은 정수, 레벨은 소수 둘째 자리까지 (레벨 + 경험치%/100)
     const sign = state.mode === 'rel' && state.metric !== 'daily';
     const tick = (v) => {
+      if (asTier) return tierTick(v);
       const s = state.metric === 'union' ? String(Math.round(v)) : state.metric === 'prog' || state.metric === 'daily' ? (Math.round(v * 100) / 100).toString() : fmt(v);
       return sign && v > 0 ? '+' + s : s;
     };
     // 축 단위는 맨 위 눈금 뒤. 일일 성장은 선이 엉켜서 가장 높은 선만 진하게 (이름표를 탭하면 바꿈)
-    const unit = t('chartUnit')[state.metric] ?? '';
+    const unit = asTier ? '' : t('chartUnit')[state.metric] ?? '';
     const ok = drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick, unit, dimOthers: state.metric === 'daily', startNote: '기록 2일부터 선 표시' });
     const base = t('chartBase')[state.metric] ?? '';
     const extra = [single.length ? `기록 하루: ${single.join(', ')}` : '', missing.length ? `이 기간 값 없음: ${missing.join(', ')}` : ''].filter(Boolean).join('. ');

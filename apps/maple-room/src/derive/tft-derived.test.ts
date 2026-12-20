@@ -14,7 +14,10 @@ import { createHandler } from '../app.ts';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { RiotMeter } from '../games/riot-meter.ts';
 import { createFakeTftSource } from '../games/tft-fake-source.ts';
-import { tftTierLabel, type TftPoint } from '../games/tft.ts';
+import { createTftAdapter, tftTierLabel, type TftPoint } from '../games/tft.ts';
+import { buildRoom, buildTrack } from './exp.ts';
+import { todayTitles } from './titles.ts';
+import { buildProfile } from './profile.ts';
 import { APEX_BASE, TIERS } from '../games/tft/rank-score.ts';
 import { MapleRoomStore } from '../store.ts';
 import { listen } from '../test-listen.ts';
@@ -134,4 +137,21 @@ test('TFT 방 derived: 소식과 칭호 글자에 LP 단위가 붙고 레벨 말
   } finally {
     await close();
   }
+});
+
+test('트랙: 마스터 이상은 저장된 티어로 (점수만으로는 그랜드마스터와 챌린저가 모두 Master 가 됨)', () => {
+  const adapter = createTftAdapter({ source: createFakeTftSource({ now: () => NOW }), meter: new RiotMeter(1000), hasKey: true, now: () => NOW });
+  const profile = buildProfile('tft', adapter);
+  for (const [tier, label] of [['MASTER', 'Master 135LP'], ['GRANDMASTER', 'Grandmaster 135LP'], ['CHALLENGER', 'Challenger 135LP']]) {
+    const series = [point(YESTERDAY, 2900), { ...point(TODAY, 2935), tier }];
+    const track = buildTrack({ id: 'a', name: 'a', series }, { profile, today: TODAY });
+    assert.equal(profile.formatProgress(track.days.at(-1)!), label);
+  }
+});
+
+test('칭호: 레벨이 없는 게임의 첫날은 「방 최고 티어」 와 티어 글자, 배치 전만 있으면 없음', () => {
+  const profile = buildProfile('tft', createTftAdapter({ source: createFakeTftSource({ now: () => NOW }), meter: new RiotMeter(1000), hasKey: true, now: () => NOW }));
+  const first = (scores: Array<[string, number | null]>) => todayTitles(buildRoom({ name: '방', members: scores.map(([name, s]) => ({ id: name, name, series: [point(TODAY, s)] })) } as never, { profile, today: TODAY })).awards.filter((a) => a.key === 'topLevel').map((a) => [a.name, a.label, a.value]);
+  assert.deepEqual(first([['가', 1200], ['나', 900], ['다', null]]), [['가', '방 최고 티어', 'Gold IV 0LP']]);
+  assert.deepEqual(first([['다', null]]), []);
 });

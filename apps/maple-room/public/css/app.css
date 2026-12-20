@@ -572,7 +572,12 @@ button.note-btn{display:none}
 /* 게임 표지 (방 머리, 메이플 아닌 방만)와 정보 아이콘 */
 .game-switch{flex:none}
 .game-switch button{min-height:32px;min-width:32px;padding:0 var(--sp-2);font-size:var(--fs-sm);font-weight:700}
-.game-switch .game-add{display:inline-flex;align-items:center;justify-content:center;padding:0}
+.game-switch button{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.game-switch button:not(.game-add){padding:0 var(--sp-3)}
+.game-switch button.on{color:var(--acc)}
+.game-switch button.on::after{content:"";position:absolute;left:25%;right:25%;bottom:3px;height:2px;border-radius:var(--pill);background:var(--acc)}
+.game-switch .game-add{padding:0}
+.game-switch button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .game-switch .game-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 a.icon{width:var(--touch);height:var(--touch);display:inline-grid;place-items:center;border-radius:var(--radius);color:var(--fg-2)}
 a.icon:hover{background:var(--surface-2)}
