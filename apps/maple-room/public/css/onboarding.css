@@ -3,15 +3,25 @@
 /* ---- 첫 화면 ---- */
 #start.ob-start{display:grid;gap:var(--sp-5);padding:var(--sp-5) var(--sp-4);background:transparent;border:0;box-shadow:none}
 #start.ob-start.hide{display:none}
-/* 폰: 제목과 한 줄 설명, 게임마다 예시 카드, 그다음 만들기. .ob-copy 를 풀어 순서만 바꿈 */
+/* 폰: 제목과 한 줄 설명, 내 방, 만들기와 들어가기, 그다음 예시 카드. .ob-copy 를 풀어 순서만 바꿈 */
 @media (max-width:899px){
   #start.ob-start{gap:0}
   .ob-copy{display:contents}
-  #start.ob-start h1{order:2}#start.ob-start .ob-lead{order:3}.ob-mine{order:3}.ob-previews{order:4;margin-bottom:var(--sp-4)}.ob-how{order:5;margin:0 0 var(--sp-3)}.ob-create{order:6}
+  #start.ob-start h1{order:2}#start.ob-start .ob-lead{order:3}.ob-mine{order:3}.ob-create{order:4}.ob-open{order:5}.ob-how{order:6}.ob-previews{order:7;margin-top:var(--sp-5)}
 }
 #start.ob-start h1{font-size:var(--fs-2xl);line-height:1.22;margin:0 0 var(--sp-3);letter-spacing:-.035em}
 #start.ob-start .ob-lead{color:var(--fg-2);font-size:var(--fs-md);line-height:1.55;margin:0 0 var(--sp-4)}
 .ob-create{display:grid;gap:var(--sp-2);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow)}
+.ob-create.hide{display:none}
+.ob-go{display:grid;place-items:center;min-height:48px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface-3);color:var(--fg);font-size:var(--fs-md);font-weight:800;text-decoration:none}
+.ob-go:hover{border-color:var(--acc)}
+.ob-open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.ob-open .ob-label,.ob-open .msg{grid-column:1/-1}
+.ob-open input{min-width:0;min-height:var(--touch);padding:0 var(--sp-3);background:var(--bg);border:1px solid var(--line-strong);font-size:16px}
+.ob-open button{min-height:var(--touch);font-weight:700}
+/* 운영: 누구나 누를 수 있는 들어가기가 주된 버튼. 만들기가 열린 서버는 방 만들기가 주된 버튼 */
+.ob-create.hide~.ob-open .ob-enter{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.ob-create:not(.hide):not(#obOwner)~.ob-open .ob-enter{background:var(--surface-3);color:var(--fg);border-color:var(--line-strong)}
 .ob-label{font-size:var(--fs-sm);font-weight:700;color:var(--fg-2)}
 .ob-label span{font-weight:500;color:var(--fg-3)}
 .ob-create input{min-height:var(--touch);padding:0 var(--sp-3);background:var(--bg);border:1px solid var(--line-strong);font-size:16px}
@@ -51,7 +61,9 @@
 
 @media (min-width:900px){
   #start.ob-start{gap:var(--sp-5);padding:var(--sp-6) 0}
-  .ob-copy{max-width:560px}
+  .ob-copy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-3);align-items:stretch}
+  .ob-copy>*{grid-column:1/-1}.ob-copy>.ob-create{grid-column:1}.ob-copy>.ob-open{grid-column:2;margin-top:0;align-content:start}
+  .ob-copy>.ob-create.hide~.ob-create.hide~.ob-open{grid-column:1}
   .ob-previews{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ob-pv-go{justify-self:start;padding:0 var(--sp-4)}
   #start.ob-start h1{font-size:40px}
@@ -101,7 +113,7 @@
 
 /* 내 방 (이 브라우저에 저장된 편집 링크). 방 만들기 위 */
 .ob-mine{display:grid;gap:var(--sp-2);margin:0 0 var(--sp-3)}.ob-mine.hide{display:none}
-.ob-mine-h{margin:0;font-weight:800;font-size:var(--fs-sm)}
+#start.ob-start .ob-mine-h{margin:0;font-weight:800;font-size:var(--fs-sm)}
 .ob-mine ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}
 .ob-mine li{display:flex;gap:var(--sp-2);align-items:stretch}
 .ob-mine li a{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);min-height:var(--touch);padding:0 var(--sp-3);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:inherit;text-decoration:none}

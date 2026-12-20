@@ -6,7 +6,7 @@ import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible
 import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds } from './games.js';
 import { shortDate } from './derived.js';
 import { importMoved } from './moved.js';
-import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
+import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState, roomPath } from './myrooms.js';
 
 const MAX_MEMBERS = 12;
 // 이름 형식 판정은 games.js validName (메이플 닉네임 1~12자, 롤토체스 Riot ID 이름#태그)
@@ -297,29 +297,42 @@ async function seasonDefault() {
   } catch { /* 문구 기본값 그대로 */ }
 }
 
-/** 만들기 칸은 서버가 열어 둘 때만. 운영은 소유자가 Dash 에서 만들어 링크를 나눔 */
+/** 만들기 칸은 서버가 열어 둘 때만. 운영은 소유자가 Dash 에서 만들므로 그리로 가는 길과 이유 */
 async function createDoor() {
   try {
     const d = await fetch(API).then((r) => r.json());
     if (d.create === 'open') for (const id of ['obCreate', 'obHow', 'nfNew']) $(id).classList.remove('hide');
+    else $('obOwner').classList.remove('hide');
   } catch { /* 못 물으면 닫힌 채로 */ }
+}
+
+/** 받은 링크로 들어가기. 같은 주소면 hashchange 가 안 나서 직접 다시 읽기 */
+function openRoom(e) {
+  e.preventDefault();
+  const { path: to, cut } = roomPath($('roomLink').value);
+  if (!to) { say($('startMsg'), cut ? '뒤가 잘린 링크 (주소 전체를 다시 복사)' : '방 링크가 아님 (받은 주소 전체 붙여 넣기)', true); return; }
+  $('roomLink').value = '';
+  say($('startMsg'), '');
+  if (location.hash === '#' + to) load(); else location.hash = to;
 }
 
 async function create(e) {
   e?.preventDefault();
   $('make').disabled = true;
-  say($('startMsg'), '방 만드는 중');
+  say($('makeMsg'), '방 만드는 중');
   try {
     const r = await api(API, 'POST', { name: $('roomName').value });
+    say($('makeMsg'), '');
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
-    say($('startMsg'), ERR[err.message] || '방 만들기 실패', true);
+    say($('makeMsg'), ERR[err.message] || '방 만들기 실패', true);
   } finally { $('make').disabled = false; }
 }
 
 // Node 시험 (src/screen-onboard.test.ts) 이 parseNicknames 만 불러도 끝나게 문서가 있을 때만
 if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
+  $('obOpen').addEventListener('submit', openRoom);
   createDoor();
   landingPreview();
   seasonDefault();

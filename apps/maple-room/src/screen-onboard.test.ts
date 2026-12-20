@@ -32,6 +32,13 @@ describe('첫 화면과 안내 칸 자리', () => {
     assert.match(start, /id="make"[^>]*>방 만들기</);
     assert.match(start, /href="#demo"/);
   });
+  it('시작하는 길이 예시보다 먼저: 운영자만 만들 수 있으면 Dash 로 가는 길과 이유, 받은 링크 칸은 늘 보임', () => {
+    assert.match(start, /id="obOwner" class="[^"]*hide[^"]*">\s*<a [^>]*href="https:\/\/dash\.mascari4615\.com\/#machines\/Mois2">방 만들기 \(운영자\)<\/a>\s*<p[^>]*>지금은 운영자만/);
+    assert.match(start, /<form id="obOpen" class="ob-open">/);
+    for (const id of ['obMine', 'obOwner', 'obOpen']) assert.ok(start.indexOf(`id="${id}"`) < start.indexOf('ob-previews'), id);
+    // 안내 글은 숨는 만들기 칸 밖 (운영에서 없는 방 이유가 안 보이던 것)
+    assert.ok(start.indexOf('id="startMsg"') > start.indexOf('id="obOpen"'));
+  });
   it('안내 칸은 방 머리 안 (셸이 #room 바로 아래 section 을 탭으로 옮기므로 section 이 아님)', () => {
     const head = html.slice(html.indexOf('<header class="room-head">'), html.indexOf('</header>'));
     assert.match(head, /<div id="onboard" class="ob hide"><\/div>/);

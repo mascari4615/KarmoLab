@@ -55,13 +55,24 @@
       <div class="ob-missing-act"><button type="button" id="nfForget" class="hide">지우기</button><button type="button" id="nfNew" class="hide">새 방 만들기</button></div>
     </div>
     <h1>친구끼리 오늘의 순위</h1>
-    <p class="ob-lead">로그인 없이 방 링크로 열기, 매일 새벽 기록</p>
+    <p class="ob-lead">방 링크만 있으면 열림, 매일 새벽 자동 기록</p>
     <div id="obMine" class="ob-mine hide"></div>
     <form id="obCreate" class="ob-create hide">
       <label for="roomName" class="ob-label">방 이름 <span>(비워 두면 친구방)</span></label>
       <input id="roomName" placeholder="예: 주말 모임방" maxlength="30" autocomplete="off">
       <button id="make" type="submit" class="primary">방 만들기</button>
       <p class="ob-season" id="obSeason"></p>
+      <p class="msg" id="makeMsg" aria-live="polite"></p>
+    </form>
+    <!-- 운영은 소유자만 만들기. 그 자리는 Dash 머신 방 Mois2 의 KarmoGG 칸 -->
+    <div id="obOwner" class="ob-create hide">
+      <a class="ob-go" href="https://dash.mascari4615.com/#machines/Mois2">방 만들기 (운영자)</a>
+      <p class="ob-season">지금은 운영자만 만들 수 있음. Dash 의 Mois2, KarmoGG 칸</p>
+    </div>
+    <form id="obOpen" class="ob-open">
+      <label for="roomLink" class="ob-label">방 링크로 들어가기</label>
+      <input id="roomLink" placeholder="방 링크 붙여 넣기" maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" class="ob-enter">들어가기</button>
       <p class="msg" id="startMsg" aria-live="polite"></p>
     </form>
     <ol id="obHow" class="ob-how hide" aria-label="시작하는 순서"><li>방 만들기</li><li>친구 추가</li><li>링크 공유</li></ol>

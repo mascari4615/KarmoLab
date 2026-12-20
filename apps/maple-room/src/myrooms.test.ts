@@ -18,6 +18,7 @@ const m = (await import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(im
   checkRooms: (list: Array<{ code: string }>, f: (code: string) => Promise<{ status: number; json: () => Promise<unknown> }>) => Promise<Map<string, unknown>>;
   rowState: (code: string, results: Map<string, unknown>) => { missing: boolean; text?: string };
   CHECK_MAX: number;
+  roomPath: (text: string) => { path: string; cut: boolean };
 };
 const mem = (): Store => { const o = new Map<string, string>(); return { getItem: (k) => o.get(k) ?? null, setItem: (k, v) => void o.set(k, v) }; };
 const code = (i: number) => `room${String(i).padStart(6, '0')}`;
@@ -63,6 +64,23 @@ describe('내 방 보관', () => {
     const mk = (i: number, savedAt: unknown) => ({ code: code(i), editKey: KEY, name: 'x', savedAt });
     s.setItem('maple-room-mine', JSON.stringify([mk(1, 5), mk(2, 'abc'), mk(3, null), { code: code(4), editKey: KEY, name: 'x' }]));
     assert.deepEqual(m.readMine(s).map((e) => e.code), [code(1)]);
+  });
+});
+
+describe('받은 방 링크 읽기', () => {
+  const c = code(1);
+  const at = 'https://karmogg.mascari4615.com/#';
+  it('주소, 공유 주소, 옛 주소, 코드만, 글 속의 주소', () => {
+    for (const t of [at + c, `https://maple.mascari4615.com/s/${c}`, ` ${c} `, `#${c}`, `주말 모임방, KarmoGG 메이플 성장 순위\n${at}${c}`, `${at}${c} 여기`, `(${at}${c}).`, `${at}${c}로 들어와`, `karmogg.mascari4615.com/#${c}`, `https://karmogg.mascari4615.com/s/${c}?utm=1`]) assert.deepEqual(m.roomPath(t), { path: c, cut: false }, t);
+  });
+  it('편집 키, 게임, 멤버 상세, 기간, 예시 방은 그대로', () => {
+    for (const p of [`${c}/${KEY}`, `${c}/g/tft`, `${c}/${KEY}/g/tft/all/rank`, `${c}/m/ab12/daily`, `${c}?from=2026-12-01`, 'demo']) assert.equal(m.roomPath(at + p).path, p);
+  });
+  it('뒤가 잘린 편집 링크는 보기로 열지 않고 알림', () => {
+    for (const p of [`${c}/${KEY.slice(1)}`, `${c}/${KEY}a`, `${c}/`]) assert.deepEqual(m.roomPath(at + p), { path: '', cut: true }, p);
+  });
+  it('방 링크가 아니면 빈 글자', () => {
+    for (const t of ['', '주말 모임방', 'https://karmogg.mascari4615.com/', 'room00000', `javascript:${c}`, '<b>']) assert.deepEqual(m.roomPath(t), { path: '', cut: false }, t);
   });
 });
 

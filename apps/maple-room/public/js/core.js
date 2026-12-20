@@ -4,7 +4,7 @@
 import { kstToday } from './tftrecent.js';
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
-import { readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
+import { ROOM_HASH, readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
 import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
@@ -26,7 +26,7 @@ export const prog = (p) => p.lv + (p.rate || 0) / 100;
 export const fmt = big;
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
 // 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-day2, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
-const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/g\/([a-z]{2,8}))?(?:\/(all)(?:\/([a-z]{2,8}))?)?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', game: m[3] || '', all: Boolean(m[4]), view: m[5] || '', member: m[6] || '', tab: m[7] || '', query: m[8] || '' } : { code: '', key: '', game: '', member: '', tab: '', query: '' }; };
+const hashParts = () => { const m = ROOM_HASH.exec(location.hash); return m ? { code: m[1], key: m[2] || '', game: m[3] || '', all: Boolean(m[4]), view: m[5] || '', member: m[6] || '', tab: m[7] || '', query: m[8] || '' } : { code: '', key: '', game: '', member: '', tab: '', query: '' }; };
 export const code = () => (hashParts().code.startsWith('demo') ? '' : hashParts().code);
 export const editKey = () => hashParts().key;
 // 멤버 상세 조각. 없으면 member 가 빈 문자열

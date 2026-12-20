@@ -29,6 +29,22 @@ export function forgetRoom(store, code) {
   return next;
 }
 
+/** 방 주소의 # 조각: 코드 (또는 demo), 편집키, 게임, 전체 기록과 묶음, 멤버와 탭, 기간. core.js 도 이 식으로 읽음 */
+export const ROOM_HASH = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/g\/([a-z]{2,8}))?(?:\/(all)(?:\/([a-z]{2,8}))?)?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/;
+
+/**
+ * 붙여 넣은 글에서 방 주소 조각 찾기 (공유 버튼이 보낸 글 통째로, 주소, 코드만). 게임, 상세, 기간은 그대로 둠
+ * - 반환 { path } 또는 { path: '', cut } (cut = 코드는 있는데 뒤가 잘림. 편집 링크가 말없이 보기로 열리지 않게)
+ * - 주소의 호스트는 안 씀 (늘 이 사이트에서 열기)
+ */
+export function roomPath(text) {
+  const link = /(?:[\w-]+\.)+[a-z0-9]+(?::\d+)?\/(s\/|#)([\x21-\x7e]+)/i.exec(String(text ?? ''));
+  let part = (link ? link[2] : String(text ?? '').trim().replace(/^#/, '')).replace(/[.,!)\]>"']+$/, '');
+  if (link?.[1] === 's/') part = part.split(/[?#/]/)[0];
+  if (ROOM_HASH.test('#' + part)) return { path: part, cut: false };
+  return { path: '', cut: /^(?:[a-z0-9]{12}|[a-z0-9]{10})\//.test(part) };
+}
+
 /** 「오늘」 「어제」 「N일 전」 (24시간 단위) */
 export function agoLabel(savedAt, now = Date.now()) {
   const d = Math.max(0, Math.floor((now - savedAt) / 86400000));
