@@ -152,7 +152,7 @@ const sections = [];
 // 구역을 다 그린 뒤 부르는 함수 (구역이 아닌 머리 쪽 안내, js/onboard.js)
 export const afterRender = [];
 export function mountSections(list) {
-  for (const s of list) { $('room').insertAdjacentHTML('beforeend', s.html); s.el = $('room').lastElementChild; sections.push(s); }
+  for (const s of list) { const n = $('room').children.length; $('room').insertAdjacentHTML('beforeend', s.html); s.el = $('room').children[n] ?? null; sections.push(s); }
 }
 
 export function render() {
