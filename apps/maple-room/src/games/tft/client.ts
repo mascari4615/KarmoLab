@@ -44,7 +44,10 @@ export interface TftClientOptions {
   limits?: RateLimit[];
 }
 
-/** 창마다 최근 호출 시각을 기억하는 한도기. 자리가 날 때까지 기다림 */
+/** 뒤에서 채우는 호출이 쓸 수 있는 창의 몫. 나머지는 사람이 기다리는 호출 (추가, 갱신) 이 바로 지나가게 남김 */
+export const BACKGROUND_SHARE = 0.7;
+
+/** 창마다 최근 호출 시각을 기억하는 한도기. 자리가 날 때까지 기다림. background = 창의 BACKGROUND_SHARE 까지만 */
 export class RateLimiter {
   private readonly hits: number[][];
   private readonly limits: RateLimit[];
@@ -56,14 +59,16 @@ export class RateLimiter {
     this.sleep = sleep;
     this.hits = limits.map(() => []);
   }
-  async acquire(): Promise<void> {
+  async acquire(background = false): Promise<void> {
     for (;;) {
       const t = this.now();
       let wait = 0;
       this.limits.forEach((l, i) => {
         const h = this.hits[i];
         while (h.length && t - h[0] >= l.windowMs) h.shift();
-        if (h.length >= l.max) wait = Math.max(wait, h[0] + l.windowMs - t);
+        const max = background ? Math.max(1, Math.floor(l.max * BACKGROUND_SHARE)) : l.max;
+        // 자리 하나가 나는 때 = 넘친 만큼의 호출이 창 밖으로 나가는 때
+        if (h.length >= max) wait = Math.max(wait, h[h.length - max] + l.windowMs - t);
       });
       if (wait <= 0) {
         for (const h of this.hits) h.push(t);
@@ -115,19 +120,19 @@ export class TftClient {
   }
 
   /** startTime, endTime 은 epoch 초 */
-  async listMatchIds(puuid: string, o: { startTime?: number; endTime?: number; count?: number; start?: number } = {}): Promise<string[]> {
+  async listMatchIds(puuid: string, o: { startTime?: number; endTime?: number; count?: number; start?: number; background?: boolean } = {}): Promise<string[]> {
     const q = new URLSearchParams();
     for (const k of ['start', 'count', 'startTime', 'endTime'] as const) if (o[k] != null) q.set(k, String(o[k]));
     const qs = q.toString();
-    return this.get<string[]>(`${ASIA}/tft/match/v1/matches/by-puuid/${encodeURIComponent(puuid)}/ids${qs ? `?${qs}` : ''}`);
+    return this.get<string[]>(`${ASIA}/tft/match/v1/matches/by-puuid/${encodeURIComponent(puuid)}/ids${qs ? `?${qs}` : ''}`, o.background);
   }
 
-  getMatch(id: string): Promise<TftMatchDto> {
-    return this.get<TftMatchDto>(`${ASIA}/tft/match/v1/matches/${encodeURIComponent(id)}`);
+  getMatch(id: string, o: { background?: boolean } = {}): Promise<TftMatchDto> {
+    return this.get<TftMatchDto>(`${ASIA}/tft/match/v1/matches/${encodeURIComponent(id)}`, o.background);
   }
 
-  private async get<T>(url: string, retried = false): Promise<T> {
-    await this.limiter.acquire();
+  private async get<T>(url: string, background = false, retried = false): Promise<T> {
+    await this.limiter.acquire(background);
     let res: FetchResponseLike;
     try {
       res = await this.f(url, { headers: { 'X-Riot-Token': this.key } });
@@ -145,7 +150,7 @@ export class TftClient {
         const sec = Number(res.headers.get('retry-after'));
         const ms = Math.min(MAX_RETRY_WAIT_MS, (Number.isFinite(sec) && sec > 0 ? sec : 1) * 1000);
         await this.sleep(ms);
-        return this.get<T>(url, true);
+        return this.get<T>(url, background, true);
       }
       throw new TftError('rate_limited', '호출 한도 초과. 잠시 뒤 다시 시도', s);
     }

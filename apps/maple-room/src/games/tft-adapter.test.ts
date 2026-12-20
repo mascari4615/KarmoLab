@@ -382,6 +382,7 @@ describe('TFT 저장본과 매일 수집', () => {
     const added = await store.addMember(code, 'Old Timer#KR1');
     assert.equal(added.ok, true);
     // 아주 옛날에 만든 계정이라도 채울 날짜가 없음
+    await store.idle(code);
     const member = store.getRoom(code)!.members[0];
     member.created = '2020-01-01';
     assert.equal(member.pending, undefined);
@@ -389,12 +390,15 @@ describe('TFT 저장본과 매일 수집', () => {
     const collector = new DailyCollector(store, path.join(path.dirname(tmpState()), 'daily.json'), () => Date.parse(`${kstDate(Date.now())}T12:00:00Z`) , () => {});
     assert.deepEqual(store.dailyOrder(), [code]);
     assert.equal(await store.runDaily(code), 'ok');
+    await store.idle(code);
     void collector;
     assert.equal(member.pending, undefined);
     assert.equal(member.series.length, 1);
     const today = kstDate(Date.now());
-    const lists = calls.filter((c) => c.fn === 'listMatchIds');
-    assert.equal(lists.length, 1, '멤버당 오늘 한 번');
+    const all = calls.filter((c) => c.fn === 'listMatchIds');
+    const lists = all.filter((c) => (c.args[1] as { startTime?: number }).startTime !== undefined);
+    assert.equal(lists.length, 1, '하루 점: 멤버당 오늘 한 번');
+    assert.equal(all.length, 2, '최근 판 목록 한 번');
     const win = (lists[0].args[1] as { startTime: number; endTime: number });
     assert.equal(win.endTime - win.startTime, 86400);
     assert.equal(kstDate(win.startTime * 1000 + 3600e3), today);

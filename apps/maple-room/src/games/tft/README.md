@@ -6,6 +6,7 @@
 - `client.ts`: 주입형 HTTP 클라이언트 (fetch, apiKey, now, sleep). 한도기, 429 한 번 재시도, 오류 4종 (not_found, bad_key, rate_limited, upstream)
 - `rank-score.ts`: 티어, 단계, LP 를 한 숫자로. Iron IV = 0, 단계 +100, Diamond I = 2700, Master 이상 2800 + LP. 역변환은 표시용
 - `stats.ts`: KST 날짜 묶기, 7일 창, 평균 순위, 상위 4 비율
+- `recent.ts`: 최근 랭크 판 목록과 상한 (순수 함수)
 - `snapshot.ts`: 하루 한 점 (랭크 현재값 + 그날 매치 통계), 순수 함수
 - `disclaimer.ts`: Riot 고지 문구 초안
 - `fixtures/`: 계정, 랭크 (골드 2, 마스터 120LP, 미배치), 매치 6건

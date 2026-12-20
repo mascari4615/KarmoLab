@@ -99,6 +99,7 @@ describe('TFT 멤버 추가 몫', () => {
     const { store, calls, room } = setup();
     const code = room();
     assert.equal((await store.addMember(code, 'Old Timer#KR1')).ok, true);
+    await store.idle(code);
     const before = calls.total;
     const tries = store.getRoom(code)!.tftAddCalls!.count;
     for (const s of ['Old Timer#KR1', 'old timer#kr1', ' OLD TIMER#KR1']) {

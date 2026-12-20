@@ -235,6 +235,8 @@ export async function load(quiet) {
   if (busyNow) { poll = setTimeout(() => load(true), 3000); say($('msg'), t('fetching'), false); }
   // 받는 중이 끝나면 안내 문구도 마지막 갱신 시각으로 교체
   else if (!quiet || wasBusy) say($('msg'), refreshSummary(state.room), false);
+  // 롤토체스 최근 판을 뒤에서 채우는 중: 방은 쓸 수 있으니 글자 없이 다시 읽기만 (빈 칸이 차오름)
+  if (!busyNow && state.room.filling) poll = setTimeout(() => load(true), 3000);
   wasBusy = busyNow;
   // 방 몫을 다 써 못 받은 날이 남음. 받는 중 안내와 따로 둠
   const deferred = Boolean(state.room.deferred) && !busyNow;
