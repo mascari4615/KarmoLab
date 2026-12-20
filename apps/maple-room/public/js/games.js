@@ -130,6 +130,18 @@ const TFT = {
   dotLabels: { up: '오름', rest: '그대로', none: '기록 없음', future: '아직' },
 };
 
+// 롤체 티어 색 (아바타 링). 점수 = 티어 400 단위 (src/games/tft/rank-score.ts), 마스터 이상은 2800 부터 한 색
+// - 순서 Iron, Bronze, Silver, Gold, Platinum, Emerald, Diamond
+export const TFT_TIER_COLORS = ['#8a8f98', '#b9763f', '#aeb9c7', '#e8b843', '#3fc5b7', '#3fbf6f', '#6f8bff'];
+export const TFT_APEX_COLOR = '#b062e8';
+
+/** 점수 -> 티어 색. 미배치 (-1), 없는 값, 숫자가 아닌 값은 null (부르는 쪽이 멤버 색으로 대체) */
+export function tftTierColor(score) {
+  if (typeof score !== 'number' || !Number.isFinite(score) || score < 0) return null;
+  if (score >= TFT_TIER_COLORS.length * 400) return TFT_APEX_COLOR;
+  return TFT_TIER_COLORS[Math.floor(score / 400)];
+}
+
 export const TABLE = { maple: MAPLE, tft: TFT };
 
 // 친구 넣기 칸 글자 (게임 공통: 한 칸에 닉네임과 Riot ID 를 섞어 넣음)

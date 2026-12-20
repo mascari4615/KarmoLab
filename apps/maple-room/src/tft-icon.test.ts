@@ -258,6 +258,17 @@ describe('화면 아바타', () => {
     assert.ok(plain.includes('>G</span>'));
   });
 
+  it('아이콘 링 색은 티어 색 (마지막 점의 lv), 점이 없거나 미배치면 멤버 순서 색', async () => {
+    const { faceAvatar } = await load();
+    const hash = 'c'.repeat(32);
+    const gold = faceAvatar({ ...member, image: `/img/icon/${hash}`, series: [{ d: '2026-12-19', lv: 900 }, { d: '2026-12-20', lv: 1300 }] }, null);
+    assert.ok(gold.includes('--c:#e8b843'), gold);
+    const unranked = faceAvatar({ ...member, image: `/img/icon/${hash}`, series: [{ d: '2026-12-20', lv: -1 }] }, null);
+    assert.ok(!unranked.includes('--c:#e8b843'));
+    const noSeries = faceAvatar({ ...member, image: `/img/icon/${hash}` }, null);
+    assert.match(noSeries, /--c:/);
+  });
+
   it('캐릭터 그림은 그대로 동작과 표정 쿼리, 다른 경로는 그림으로 안 씀', async () => {
     const { faceAvatar } = await load();
     const hash = 'b'.repeat(32);

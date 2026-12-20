@@ -180,3 +180,18 @@ describe('붙여 넣기 나누기 (games.js parseEntries, onboard.js parseNames)
     ]);
   });
 });
+
+describe('롤체 티어 색', () => {
+  it('점수 400 단위로 티어 색, 마스터 이상은 한 색, 미배치와 이상한 값은 null', () => {
+    assert.equal(g.tftTierColor(0), g.TFT_TIER_COLORS[0]);
+    assert.equal(g.tftTierColor(399), g.TFT_TIER_COLORS[0]);
+    assert.equal(g.tftTierColor(1300), g.TFT_TIER_COLORS[3], 'Gold III 0LP');
+    assert.equal(g.tftTierColor(2500), g.TFT_TIER_COLORS[6], 'Diamond');
+    assert.equal(g.tftTierColor(2800), g.TFT_APEX_COLOR);
+    assert.equal(g.tftTierColor(3500), g.TFT_APEX_COLOR);
+    assert.equal(g.tftTierColor(-1), null);
+    assert.equal(g.tftTierColor(null), null);
+    assert.equal(g.tftTierColor(Number.NaN), null);
+    assert.equal(new Set(g.TFT_TIER_COLORS).size, g.TFT_TIER_COLORS.length, '티어마다 다른 색');
+  });
+});

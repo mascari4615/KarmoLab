@@ -1,6 +1,7 @@
 // 상태 표정과 트랙 동작 (아이디어 22, 21). 넥슨 캐릭터 그림 주소의 emotion, action 코드를 고름
 // 그림은 같은 출처 대리 /img/char/<해시>?a=<동작>&e=<표정> (src/routes/img.ts). 그림 없는 멤버는 직업 첫 글자 원 + 상태 글자
 import { esc, prog, colorOf } from './core.js';
+import { tftTierColor } from './games.js';
 import { t } from './games.js';
 
 // 표정 우선순위: 오늘 1등 > 레벨업 > 역주행 > 99% 지옥 > 파괴 추정 > 기본
@@ -68,7 +69,9 @@ export function faceAvatar(m, face, cls = '') {
   if (icon) cls = cls ? cls + ' ic' : 'ic';
   const q = face && !icon ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : '';
   const tip = face?.label || (face ? ACTION_LABEL[face.act] : '');
-  return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${colorOf(m)}" data-fb="${esc((m.cls || m.name || '?').slice(0, 1))}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
+  // 롤체 아이콘은 티어 색 링, 점수를 모르면 멤버 순서 색
+  const ring = (icon && tftTierColor(m.series?.[m.series.length - 1]?.lv)) || colorOf(m);
+  return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${ring}" data-fb="${esc((m.cls || m.name || '?').slice(0, 1))}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
 }
 
 /** 빈 방의 머리 카드 미리보기 (개편 5). 얼굴 자리는 흐린 원, 무엇이 뜨는지 한 줄. rank.js 기본 카드와 headline.js 가 같이 씀 */
