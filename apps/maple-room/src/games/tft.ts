@@ -1,0 +1,158 @@
+/**
+ * TFT 어댑터. 하루 점 (Point) 에 랭크 점수를 얹어 방 저장소에 맞춤 (넥슨 쪽 모양은 그대로).
+ *
+ * 하루 점 매핑 (README 'TFT 점 매핑'):
+ * - lv       = 랭크 점수 (Iron IV 0LP = 0, 단계 +100, 마스터 이상 2800 + LP). 배치 전은 0
+ * - rate, power, union = null
+ * - 추가 칸 (TftPointExtra): rankScore, tier, rank, lp, wins, losses, games, avgPlacement, top4Rate, tierLabel
+ * - live 칸은 안 씀 (지난 날을 다시 받을 일이 없음: supportsBackfill = false)
+ *
+ * 호출은 Riot 계량기 (riot-meter.ts) 로만 셈. 넥슨 예산과 별개
+ */
+import { TransientError, kstDate, type CharacterMeta, type Point } from '../collect/nexon.ts';
+import type { GameAdapter, ProgressInput } from './adapter.ts';
+import type { RiotMeter } from './riot-meter.ts';
+import { TftError } from './tft/client.ts';
+import { APEX_BASE, APEX_TIERS, formatRankScore } from './tft/rank-score.ts';
+import { buildDailySnapshot } from './tft/snapshot.ts';
+import { kstDayStartSec, shiftDay } from './tft/stats.ts';
+import type { TftMatchDto } from './tft/types.ts';
+import type { TftSource } from './tft-source.ts';
+
+/** 방 안 짧은 멤버 키 길이 (메이플 ocid 앞 12자와 같음) */
+export const TFT_MEMBER_KEY_LENGTH = 12;
+/** 게임 수와 순위 통계에 세는 큐 (1100 = 랭크 TFT, 1090 = 일반). 넓히려면 여기만 */
+export const TFT_COUNTED_QUEUES: readonly number[] = [1100];
+/** 하루 매치 상세를 받는 상한 (호출 수 보호) */
+export const TFT_MATCHES_PER_DAY = 20;
+
+/** Point 에 얹는 TFT 칸. 없는 값 = null */
+export interface TftPointExtra {
+  rankScore: number | null;
+  tier: string | null;
+  rank: string | null;
+  lp: number | null;
+  wins: number | null;
+  losses: number | null;
+  /** 그날 랭크 게임 수 (매치 상세에서 센 값) */
+  games: number;
+  avgPlacement: number | null;
+  top4Rate: number | null;
+  /** 단계 글자 (Gold II, Master, 배치 전) */
+  tierLabel: string;
+}
+export type TftPoint = Point & TftPointExtra;
+
+export interface TftAdapterOptions {
+  source: TftSource;
+  meter: RiotMeter;
+  /** 진짜 키가 있나 (가짜 원본이면 true) */
+  hasKey?: boolean;
+  now?: () => number;
+}
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+
+/** 단계 글자. tier 가 있으면 그것으로, 없으면 점수로, 점수도 없으면 배치 전 */
+export function tftTierLabel(p: { rankScore?: number | null; tier?: string | null; rank?: string | null; lv?: number }): string {
+  if (p.tier) return (APEX_TIERS as readonly string[]).includes(p.tier.toUpperCase()) ? cap(p.tier) : `${cap(p.tier)} ${p.rank ?? ''}`.trim();
+  // 점수 칸이 없으면 lv (= 점수) 로. lv 0 이하는 배치 전
+  const score = p.rankScore !== undefined ? p.rankScore : p.lv !== undefined && p.lv > 0 ? p.lv : null;
+  if (score == null) return formatRankScore(null);
+  return formatRankScore(score).replace(/\s*\d+LP$/, '');
+}
+
+/** 점수가 아직 없는 (배치 전) 점인가 */
+const isUnranked = (p: ProgressInput): boolean => (p.rankScore === null) || (p.rankScore === undefined && p.tier == null && p.lv <= 0);
+
+/** Riot 오류 -> 방 저장소가 이미 아는 오류 (bad_key = no_key, 한도 = quota, 서버 오류 = 일시 오류) */
+function translate(error: unknown): never {
+  if (error instanceof TftError) {
+    if (error.kind === 'bad_key') throw new Error('no_key');
+    if (error.kind === 'rate_limited') throw new Error('quota');
+    if (error.kind === 'upstream') throw new TransientError(`riot ${error.status ?? ''}`);
+  }
+  throw error;
+}
+
+export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
+  const { meter } = options;
+  const now = options.now ?? Date.now;
+  // 호출 하나마다 Riot 계량기를 지남 */
+  const raw = options.source;
+  const source: TftSource = {
+    getPuuid: (name, tag) => (meter.spend(), raw.getPuuid(name, tag)),
+    getLeague: (puuid) => (meter.spend(), raw.getLeague(puuid)),
+    listMatchIds: (puuid, o) => (meter.spend(), raw.listMatchIds(puuid, o)),
+    getMatch: (id) => (meter.spend(), raw.getMatch(id)),
+  };
+
+  return {
+    id: 'tft',
+    displayName: '전략적 팀 전투',
+    hasKey: options.hasKey ?? true,
+    supportsBackfill: false,
+    get callsLeft() {
+      return meter.left;
+    },
+
+    async resolveId(riotId) {
+      const at = riotId.lastIndexOf('#');
+      if (at < 1) return 'missing';
+      try {
+        const puuid = await source.getPuuid(riotId.slice(0, at), riotId.slice(at + 1));
+        return { id: puuid, display: puuid.slice(0, TFT_MEMBER_KEY_LENGTH) };
+      } catch (error) {
+        if (error instanceof TftError && error.kind === 'not_found') return 'missing';
+        return translate(error);
+      }
+    },
+
+    async snapshot(id, date) {
+      const today = kstDate(now());
+      const day = date ?? today;
+      // 랭크는 지금 값뿐이라 지난 날은 받을 수 없음
+      if (day !== today) return null;
+      try {
+        const league = await source.getLeague(id);
+        const ids = await source.listMatchIds(id, { startTime: kstDayStartSec(day), endTime: kstDayStartSec(shiftDay(day, 1)), count: TFT_MATCHES_PER_DAY });
+        const matches: TftMatchDto[] = [];
+        for (const matchId of ids) matches.push(await source.getMatch(matchId));
+        // 일반 게임 (1090 등) 이 순위 통계를 흐리지 않게 랭크 큐만 셈
+        const counted = matches.filter((m) => TFT_COUNTED_QUEUES.includes(m.info.queue_id));
+        const snap = buildDailySnapshot(day, league ? [league] : null, counted, id);
+        const point: TftPoint = {
+          d: snap.day,
+          lv: snap.rankScore ?? 0,
+          rate: null,
+          power: null,
+          union: null,
+          rankScore: snap.rankScore,
+          tier: snap.tier,
+          rank: snap.rank,
+          lp: snap.lp,
+          wins: snap.wins,
+          losses: snap.losses,
+          games: snap.games,
+          avgPlacement: snap.avgPlacement,
+          top4Rate: snap.top4Rate,
+          tierLabel: tftTierLabel(snap),
+        };
+        // 이름은 저장소가 입력한 Riot ID 에서 가져옴. 여기서는 단계만 채움
+        const meta: CharacterMeta = { name: '', cls: point.tierLabel, world: 'KR', guild: '', created: day };
+        return { point, meta, unionFetched: false };
+      } catch (error) {
+        if (error instanceof TftError && error.kind === 'not_found') return null;
+        return translate(error);
+      }
+    },
+
+    progress: (p) => (isUnranked(p) ? -1n : BigInt(p.rankScore ?? p.lv)),
+    formatProgress: (p) => {
+      if (isUnranked(p)) return formatRankScore(null);
+      const score = p.rankScore ?? p.lv;
+      return `${tftTierLabel(p)} ${score >= APEX_BASE ? score - APEX_BASE : score % 100}LP`;
+    },
+    levelLabel: (p) => tftTierLabel(p),
+  };
+}

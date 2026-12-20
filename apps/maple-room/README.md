@@ -24,6 +24,7 @@ npm run typecheck
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 상세 탭 몫 = 예산의 10%, 멤버 추가 몫 = 예산의 10% (최소 48), 방별 몫 = (예산 - 상세 몫 - 추가 몫) / 방 상한 20 (900 이면 상세 90, 추가 90, 방 36). 서비스 단계 키로 바꾸면 이것만 올림 |
+| `RIOT_API_KEY`, `RIOT_DAILY_CAP`, `TFT_FIXTURES` | 없음, `1000`, 없음 | TFT 방. 자세히는 아래 게임 이음새 절의 TFT |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
 | `HOST` | `127.0.0.1` | 외부 공개는 터널이나 리버스 프록시 뒤에서. 루프백일 때만 `CF-Connecting-IP` 를 믿음 |
 
@@ -517,7 +518,7 @@ npm run typecheck
 
 - 인터페이스 `games/adapter.ts` `GameAdapter`: `id`, `displayName`, `hasKey`, `supportsBackfill`, `callsLeft`, `resolveId(nick, meter?)` (식별자, `'missing'`, null), `snapshot(id, date?, meter?, withUnion?)` (날짜 없음 = 실시간, 기존 `Point` 와 `CharacterMeta` 를 그대로 돌려줌), 표시 훅 `progress`, `formatProgress`, `levelLabel`
 - 메이플 `games/maple.ts` 는 `NexonMapleClient` 를 감싸 위임만 함. 하루 호출 예산, 방 몫 meter, 429 재시도는 클라이언트 안쪽 그대로
-- 목록 `games/registry.ts` `GAMES`: `available` 만 방을 만들 수 있음. `planned` (TFT) 는 `GET /api/games` 에 보이되 `POST /api/rooms { game }` 는 400 `game_unavailable`
+- 목록 `games/registry.ts` `GAMES`: 열린 게임만 방을 만들 수 있음. 닫힌 게임 (키 없는 TFT) 은 `GET /api/games` 에 `available: false, reason: 'no_key'` 로 보이고 `POST /api/rooms { game }` 는 400 `game_unavailable` (방 생성 한도는 안 씀)
 - `store.ts` 의 넥슨 직접 호출 (닉네임 조회, 하루 점, 남은 호출 수) 은 `store.adapter()` 를 거침
 
 새 게임 붙이는 법:
@@ -559,6 +560,39 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 - 나머지 「오른 날」 판정 (`gain > 0`) 은 그대로라 하락은 오른 날이 아님
 
 아직 안 한 것: `titles` 칭호 문구, `symbol`, `hexa`, `items`, 레벨 게이지와 레벨 레이스 같은 레벨 구역은 레벨 없는 게임에서 의미 없는 값을 낼 수 있음 (던지지는 않음, `profile-spotlight.test.ts`). 구역 선택 (화면) 은 UI 쪽 몫. `contests`, `insights`, `records`, `votes` 라우트의 `buildRoom` 은 아직 프로필을 안 넘김.
+
+### TFT (`games/tft.ts`, 데이터층 `games/tft/`)
+
+친구들의 지금 상태와 티어만 봄 (지난 날 채우기 없음: `supportsBackfill = false`, 매일 수집도 오늘 점 한 장만).
+
+환경변수
+
+| 이름 | 기본 | 뜻 |
+| --- | --- | --- |
+| `RIOT_API_KEY` | 없음 | Riot 개인 API 키. 있으면 TFT 가 열림. 값은 로그와 응답 어디에도 안 나감. 키가 만료되면 (401, 403) 사용자에게는 `no_key` (503) |
+| `RIOT_DAILY_CAP` | `1000` | 하루 Riot 호출 상한. 넥슨 예산 (900) 과 완전히 따로. 파일 `riot-budget.json` (저장 폴더) 에 그날 쓴 수 |
+| `TFT_FIXTURES` | 없음 | `1` 이면 가짜 원본 (`games/tft-fake-source.ts`). 시험 서버 전용, 운영에서 켜지 말 것. 이 값이 있으면 `RIOT_API_KEY` 보다 우선 |
+
+가짜 원본: 아무 Riot ID 나 라이엇 ID 와 KST 날짜의 해시로 계정, 랭크, 최근 매치를 만듦. 랭크 점수가 날마다 오르내려 (하루 -33 ~ +37, 가끔 3배) LP 상승, 하락, 단계 변화가 모두 나옴. 이름이 `FakeUnranked` 로 시작하면 항상 배치 전, `FakeNotFound` 로 시작하면 항상 없는 계정 (화면 오류 경로 시험용). 서버 시작 로그에 `TFT: 가짜 데이터` 가 찍힘.
+
+입력과 신원
+
+- 멤버 추가 본문은 메이플과 같은 `{ nickname }` 칸에 라이엇 ID `gameName#tagLine`. 검증은 방의 게임으로 분기 (`store.ts isValidMemberInput`): gameName 3~16자 (글자, 숫자, 공백, `_ . -`, 앞뒤 공백 없음) + `#` + tagLine 영숫자 3~5자. 메이플 닉네임 규칙은 그대로
+- 멤버 키 `id` = puuid 앞 12자 (메이플 ocid 앞 12자와 같은 길이), 중복 판정도 이 키와 riotId (대소문자 무시). 저장한 `name` = gameName 만, `riotId` = 전체 (조회용, 서버 전용), `puuid` = 전체 (서버 전용). TFT 멤버에는 `ocid` 가 없어 넥슨 수집기 (주간, 장비, 심볼) 가 건너뜀
+- 못 찾음 = `resolveId` 가 `'missing'` (404 `not_found`, 한 시간 기억). 키 만료 = Error `no_key` (503), 호출 한도 = `quota` (429), Riot 서버 오류 = 일시 오류 (502 `upstream`), 계량기 상한 = `budget` (503)
+
+점 매핑 (저장되는 `Point` `{d, lv, rate, power, union}` 에 얹음, 메이플 모양은 안 바꿈)
+
+| 칸 | TFT 값 |
+| --- | --- |
+| `lv` | 랭크 점수 (Iron IV 0LP = 0, 단계 +100, 마스터 이상 2800 + LP). 배치 전 = 0. 순위 비교와 변화 판정이 옛 코드에서도 굴러가게 |
+| `rate`, `power`, `union` | `null` |
+| 추가 칸 | `rankScore` (배치 전 null), `tier`, `rank`, `lp`, `wins` (1등), `losses` (2~8등), `games`, `avgPlacement`, `top4Rate` (그날 랭크 큐 1100 만, `TFT_COUNTED_QUEUES` 한 곳), `tierLabel` (Gold II, Master, 배치 전) |
+
+- `progress(point)` = 랭크 점수 `bigint` (내려갈 수 있음, 배치 전 = -1n), `formatProgress` = `Gold II 47LP`, `levelLabel` = `Gold II`. 멤버 `cls` 칸에 단계 글자가 들어감
+- 옛 저장본: 읽을 때 (`migrate`) `lv` 만 있는 TFT 점에 `rankScore`, `tierLabel` 을 채우고 `ocid` 칸에 있던 puuid 는 `puuid` 로 옮김. 메이플 저장본과 `game` 칸 없는 방은 그대로
+- 방 응답 `budgetLeft`, `quotaLeft` 는 TFT 방에서 Riot 계량기의 남은 수. `refresh` 간격 (60초) 과 자동 갱신 간격은 메이플과 같은 규칙
+- 매일 수집은 오늘 점 한 회차만. Riot 한도가 다하면 그 방은 `quota` 로 건너뜀 (넥슨 방 수집을 멈추지 않음). 한 갱신 비용 = 멤버당 순위 1 + 매치 목록 1 + 오늘 랭크 매치 수만큼 (상한 20), 멤버 추가는 여기에 계정 조회 1
 
 ## 병렬 작업 규칙
 

@@ -6,6 +6,9 @@
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
  * - MAPLE_ROOM_IP_SECRET       IP 가명 열쇠의 비밀 (32자 이상). 없으면 메모리 무작위와 경고 (재시작하면 IP 상한이 비워짐)
+ * - RIOT_API_KEY               Riot 개인 API 키 (TFT 방을 엶. 값은 어디에도 기록하지 않음)
+ * - RIOT_DAILY_CAP            하루 Riot 호출 상한 (기본 1000, 넥슨 예산과 별개)
+ * - TFT_FIXTURES=1             시험 서버 전용: 가짜 TFT 원본 (실제 Riot 데이터 아님). 운영에서 켜지 말 것
  * - PORT                       듣는 포트 (기본 4630)
  * - HOST                       듣는 주소 (기본 127.0.0.1). 루프백일 때만 CF-Connecting-IP 를 믿음
  * - 매일 수집                    KST 02:10 뒤 하루 한 번 모든 방 (collect/daily-run.ts). 마지막 실행은 data/maple-room-daily.json
@@ -86,7 +89,7 @@ sweep();
 
 // 매일 자동 수집 (KST 02:10 뒤 하루 한 번, 마지막 실행 날짜는 파일에). 키가 없으면 안 돎
 const daily = new DailyCollector(store, path.join(dataDir, 'maple-room-daily.json'));
-if (store.hasKey) daily.start();
+if (store.hasAnyKey) daily.start();
 
 let stopping = false;
 async function stop(signal: string): Promise<void> {
@@ -109,6 +112,8 @@ async function stop(signal: string): Promise<void> {
 process.once('SIGTERM', () => void stop('SIGTERM'));
 process.once('SIGINT', () => void stop('SIGINT'));
 
+const tftStatus = process.env.TFT_FIXTURES === '1' ? '가짜 데이터 (TFT_FIXTURES)' : process.env.RIOT_API_KEY?.trim() ? '키 있음' : '없음';
 server.listen(port, host, () => {
+  console.log(`[maple-room] TFT: ${tftStatus}`);
   console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 생성 비밀 ${process.env.MAPLE_ROOM_CREATE_SECRET ? '있음' : '없음'}, IP 비밀 ${(process.env[IP_SECRET_ENV]?.length ?? 0) >= IP_SECRET_MIN_LENGTH ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
 });

@@ -16,6 +16,10 @@ import { listen } from '../test-listen.ts';
 import { createMapleAdapter } from './maple.ts';
 import { DEFAULT_GAME, GAMES, gameIds, gameList, getAdapter, isAvailableGame } from './registry.ts';
 
+// 이 파일은 키 없는 환경이 기본 (사용자 환경 변수에 RIOT_API_KEY 가 있어도 영향 없게). 프로세스마다 따로 도는 파일이라 되돌릴 필요 없음
+delete process.env.RIOT_API_KEY;
+delete process.env.TFT_FIXTURES;
+
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const publicDir = path.join(appRoot, 'public');
 const demoPath = path.join(appRoot, 'fixtures', 'demo-room.json');
@@ -74,14 +78,18 @@ describe('maple adapter', () => {
 });
 
 describe('game registry', () => {
-  it('메이플은 열림, TFT 는 준비 중', () => {
+  it('메이플은 늘 열림, TFT 는 환경에 따라 (키 없으면 닫힘)', () => {
     assert.deepEqual(gameIds(), ['maple', 'tft']);
     assert.equal(DEFAULT_GAME, 'maple');
     assert.equal(isAvailableGame('maple'), true);
     assert.equal(isAvailableGame('tft'), false);
     assert.equal(isAvailableGame('nope'), false);
     assert.equal(isAvailableGame(undefined), false);
-    assert.equal(GAMES.tft.status, 'planned');
+    assert.equal(GAMES.tft.status, 'env');
+    assert.equal(isAvailableGame('tft', { RIOT_API_KEY: 'x' }), true);
+    assert.equal(isAvailableGame('tft', { TFT_FIXTURES: '1' }), true);
+    assert.equal(isAvailableGame('tft', { RIOT_API_KEY: '  ' }), false);
+    assert.equal(isAvailableGame('tft', { TFT_FIXTURES: '0' }), false);
   });
 
   it('getAdapter: 열린 게임은 어댑터, 아니면 game_unavailable', () => {
@@ -94,8 +102,10 @@ describe('game registry', () => {
   it('gameList 모양', () => {
     assert.deepEqual(gameList(), [
       { id: 'maple', name: '메이플스토리', available: true },
-      { id: 'tft', name: '전략적 팀 전투', available: false },
+      { id: 'tft', name: '전략적 팀 전투', available: false, reason: 'no_key' },
     ]);
+    assert.equal(gameList({ TFT_FIXTURES: '1' })[1].available, true);
+    assert.equal('reason' in gameList({ RIOT_API_KEY: 'k' })[1], false);
   });
 });
 
@@ -151,7 +161,7 @@ describe('POST /api/rooms game, GET /api/games', () => {
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), [
         { id: 'maple', name: '메이플스토리', available: true },
-        { id: 'tft', name: '전략적 팀 전투', available: false },
+        { id: 'tft', name: '전략적 팀 전투', available: false, reason: 'no_key' },
       ]);
       assert.equal((await fetch(`${base}/api/games`, { method: 'POST' })).status, 405);
     });

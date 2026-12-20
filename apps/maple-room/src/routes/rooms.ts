@@ -5,13 +5,13 @@
  *
  * - POST /api/rooms                               { name, game? }   -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도). game 기본 maple, 모르거나 준비 중이면 400 game_unavailable
  * - GET  /api/rooms/:code                                           -> 방. 6시간 지난 방은 자동 갱신 시작
- * - POST /api/rooms/:code/members                 { nickname }      -> 방 (편집 키)
+ * - POST /api/rooms/:code/members                 { nickname }      -> 방 (편집 키). TFT 방은 nickname 칸에 'gameName#tag' (라이엇 ID)
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김. id = 공개 id
  * - POST /api/rooms/:code/refresh                                   -> 방 (편집 키)
  */
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isValidMemberId, isValidNickname, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
+import { isValidMemberId, isValidMemberInput, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { clientIp, isJsonRequest, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { equipmentView } from '../collect/equipment.ts';
 import { registerImage } from './img.ts';
@@ -56,8 +56,8 @@ function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
     /** 오늘 방 몫이 다해 못 받은 날짜가 남음. 다음 날 이어서 */
     deferred: store.isDeferred(room.code),
     quotaLeft: store.quotaLeft(room.code),
-    /** 오늘 넥슨 전체 예산에서 남은 호출 수 */
-    budgetLeft: store.budgetLeft,
+    /** 오늘 방 게임의 전체 예산에서 남은 호출 수 (메이플 = 넥슨, TFT = Riot) */
+    budgetLeft: store.budgetLeftOf(room.code),
     /** 마지막 갱신 결과 (끝난 시각, 일시 오류로 못 받은 수) */
     lastRun: room.lastRun ?? null,
     /** 자동 갱신 간격 ms (몫에 맞춰 6~24시간) */
@@ -89,6 +89,8 @@ const upstreamError = (error: unknown) => {
   if (message === 'budget') return { status: 503, error: 'budget' };
   if (message === 'quota') return { status: 429, error: 'quota' };
   if (message === 'add_quota') return { status: 429, error: 'add_quota' };
+  // Riot 키 만료 (TFT) 는 키 없음과 같은 종류
+  if (message === 'no_key') return { status: 503, error: 'no_key' };
   return { status: 502, error: 'upstream' };
 };
 
@@ -141,8 +143,10 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       send(res, 200, view(store.getRoom(code)!, store, true));
     };
     if (parts.length === 3 && parts[2] === 'members') {
-      if (!isValidNickname(body.nickname)) return send(res, 400, { error: 'bad_request' });
-      if (!store.hasKey) return send(res, 503, { error: 'no_key' });
+      // 방의 게임이 입력 규칙을 정함 (메이플 닉네임, TFT 라이엇 ID). 본문 칸 이름은 둘 다 nickname
+      const game = store.getRoom(code)!.game;
+      if (!isValidMemberInput(game, body.nickname)) return send(res, 400, { error: 'bad_request' });
+      if (!store.hasKeyFor(game)) return send(res, 503, { error: 'no_key' });
       try {
         const result = await store.addMember(code, body.nickname);
         if (!result.ok) return send(res, result.error === 'not_found' ? 404 : 409, { error: result.error });
@@ -165,7 +169,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       return edited();
     }
     if (parts.length === 3 && parts[2] === 'refresh') {
-      if (!store.hasKey) return send(res, 503, { error: 'no_key' });
+      if (!store.hasKeyFor(store.getRoom(code)!.game)) return send(res, 503, { error: 'no_key' });
       const result = store.refresh(code);
       if (!result.ok) return send(res, result.error === 'quota' ? 429 : result.error === 'budget' ? 503 : 409, { error: result.error, retryMs: result.retryMs ?? 0 });
       return edited();

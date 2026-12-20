@@ -23,6 +23,12 @@ export interface ResolvedId {
   display: string;
 }
 
+/**
+ * 표시 훅이 읽는 점의 면. 메이플은 lv, rate 만, TFT 는 추가 칸 (rankScore, tier, rank) 도 읽음.
+ * 순위 숫자는 내려갈 수 있음 (TFT LP 하락)
+ */
+export type ProgressInput = Pick<Point, 'lv' | 'rate'> & { rankScore?: number | null; tier?: string | null; rank?: string | null };
+
 export interface GameAdapter {
   readonly id: GameId;
   readonly displayName: string;
@@ -37,9 +43,9 @@ export interface GameAdapter {
   /** 하루 점. date 없음 = 실시간. withUnion 은 게임이 지원하는 하루 한 번 값 (생략 = 날짜 있을 때만) */
   snapshot(id: string, date?: string, meter?: CallMeter, withUnion?: boolean): Promise<DaySnapshotResult | null>;
   /** 순위 비교용 한 숫자 (높을수록 앞) */
-  progress(point: Pick<Point, 'lv' | 'rate'>): number;
-  /** 화면 글자 (예: Lv.285 12.5%) */
-  formatProgress(point: Pick<Point, 'lv' | 'rate'>): string;
-  /** 단계 이름 (예: Lv.285) */
-  levelLabel(point: Pick<Point, 'lv'>): string;
+  progress(point: ProgressInput): number | bigint;
+  /** 화면 글자 (예: Lv.285 12.5%, Gold II 47LP) */
+  formatProgress(point: ProgressInput): string;
+  /** 단계 이름 (예: Lv.285, Gold II) */
+  levelLabel(point: ProgressInput): string;
 }
