@@ -31,11 +31,14 @@ npm run typecheck
 운영
 
 - `GET /healthz` 200 `{"ok":true,"version":"<package.json version>","build":"<화면 빌드 id 12자>"}`. 넥슨 호출 없음, noindex 머리글. build 가 바뀌었으면 새 화면이 배포된 것
-- 화면 파일 캐시: 셸 (`/`) 은 `no-store` 이고 js, css 참조를 `/v/<빌드 id>/js/...`, `/v/<빌드 id>/css/...` 로 바꿔 내보냄. 그 경로는 1년 `immutable` (앞단 Cloudflare 가 js, css 를 4시간 붙잡아도 주소가 바뀌어 상관없음). 빌드 id = `public/js`, `public/css` 내용 해시 (`routes/static.ts assetBuild`). 확인: `curl -sI https://maple.mascari4615.com/` 가 no-store, 셸 안 js 하나가 immutable
+- 화면 파일 캐시: 셸 (`/`) 은 `no-store` 이고 js, css 참조를 `/v/<빌드 id>/js/...`, `/v/<빌드 id>/css/...` 로 바꿔 내보냄. 그 경로는 1년 `immutable` (앞단 Cloudflare 가 js, css 를 4시간 붙잡아도 주소가 바뀌어 상관없음). 빌드 id = `public/js`, `public/css` 내용 해시 (`routes/static.ts assetBuild`). 확인: `curl -sI https://karmogg.mascari4615.com/` 가 no-store, 셸 안 js 하나가 immutable
 - SIGTERM, SIGINT 때 새 요청과 새 작업을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
 
-## 배포 (MOIS2, https://maple.mascari4615.com)
+## 배포 (MOIS2, https://karmogg.mascari4615.com)
 
+- 주소 (`src/origin.ts`): 옛 주소 maple.mascari4615.com 의 화면 (`/`, `/legal`, `/s/...`) 은 새 주소로 302. # 뒤 방 코드와 편집 키는 브라우저가 그대로 들고 감. `/api`, 화면 파일, `/healthz` 는 옛 주소에서도 그대로라 열려 있던 화면이 안 끊김
+- 저장분 옮기기 (`js/moved.js`): 내 방 목록, 투표 표지, 방별 기간은 주소마다 따로 저장됨. 새 주소를 처음 열 때 옛 주소의 `/moved` 를 숨은 틀로 열어 한 번 합침. 새 주소만 품을 수 있고, 편집 키는 주소나 서버로 안 나감. 옛 주소가 답하지 않으면 다음 방문에 다시
+- 새 주소가 `/healthz` 200 을 안 주면 배포가 시작 전에 멈춤
 - 서비스: nssm `karmo-maple-room` (LocalSystem, 자동 시작) 가 `node src/server.ts` 를 `127.0.0.1:4630` 에. 터널 서비스 `karmo-maple-tunnel` (전용 터널, 설정 `C:\ProgramData\karmo-maple\cloudflared.yml`) 이 하위 도메인을 이 포트로
 - 자리: 코드 `C:\ProgramData\karmo-maple\repo` (전용 sparse checkout), 데이터 `C:\ProgramData\karmo-maple\data` (`MAPLE_ROOM_DATA`, 코드 밖이라 배포가 안 지움), 로그 `C:\ProgramData\karmo-maple\logs`
 - 처음 한 번: MOIS2 관리자 PowerShell 에서 `deploy/install-mois2.ps1`. 폴더, 서비스 등록, 레지스트리 키와 폴더 잠금까지. 서비스는 켜지 않음
@@ -272,7 +275,7 @@ npm run typecheck
 
 - 내 방 보관 (`js/myrooms.js`, 시험 `src/myrooms.test.ts`): 편집 링크로 방을 열면 `{code, editKey, name, savedAt}` 를 이 브라우저 localStorage `maple-room-mine` 에 저장 (한 목록, 최근 순, 10개). 서버로는 안 보냄 (방 요청의 `X-Edit-Key` 머리만). 보기 링크와 모의 방은 저장 안 함. 해시 없는 첫 화면은 방 만들기 위에 「내 방」 줄 (이름, N일 전, 누르면 편집 링크 열기, 「잊기」 로 이 기기에서 지움), 비면 안 보임. 다른 기기는 편집 링크 복사가 필요
 - 없는 방의 이유 (`store.ts` 묘비, `routes/rooms.ts`, 시험 `src/room-tombstone.test.ts`): 정리 규칙 = 멤버 0명 + 생성 1일, 30일 안 열림, 14일 활동과 열람 없음, 60일 기록 변화 없음 (`sweep`/`retire`). 정리된 방은 상태 파일 `retired` (코드 -> 정리 시각, 90일, 500개, 선택 칸이라 옛 저장본도 읽힘) 에 묘비를 남김. `GET /api/rooms/:code` 없는 방은 404 `{error:'no_room', reason:'retired', retiredAt}` 또는 `reason:'unknown'`. `?check=1` 은 있으면 200 `{exists:true}` (열람 시각과 자동 갱신을 안 일으킴). 화면: 없는 방을 열면 첫 화면 위에 이유 (`missingText`), 내 방 목록에 있던 방이면 안내와 「지우기」, 「새 방 만들기」. 내 방 줄은 뒤에서 한 번씩 (최대 10, 자동 삭제 없음) 확인해 없는 방에 경고 아이콘 (`checkRooms`, `rowState`)
-- 첫 화면 (`#start`). 방 이름, 만들기 버튼, 세 단계는 `GET /api/rooms` 가 `{create:'open'}` 일 때만 (운영은 숨김): 한 문장 제목, 예시 방 리그 미리보기 (실제 `/api/demo/derived` 의 오늘 오른 경험치 순 셋, 누르면 `#demo`), 방 이름 (비워도 됨, 기본 「친구방」) 과 주된 버튼 「방 만들기」 하나, 시즌 기본 시작일 한 줄 (`/api/demo/settings` 의 `defaultSeasonStart`, 바꾸기는 만든 뒤 관리 탭), 세 단계. 폰은 제목 아래 바로 미리보기, 넓은 화면 (900 이상) 은 두 칸
+- 첫 화면 (`#start`). 방 이름, 만들기 버튼, 세 단계는 `GET /api/rooms` 가 `{create:'open'}` 일 때만 (운영은 숨김): 한 문장 제목, 게임마다 같은 크기의 예시 카드 (메이플 = 실제 `/api/demo/derived` 의 오늘 오른 경험치 순 셋, 롤토체스 = 모의 방이 없어 고정 예시), 메이플 예시 방 링크 (`#demo`). 제목과 안내 글은 게임 공통이고 게임 이름은 카드에만, 방 이름 (비워도 됨, 기본 「친구방」) 과 주된 버튼 「방 만들기」 하나, 시즌 기본 시작일 한 줄 (`/api/demo/settings` 의 `defaultSeasonStart`, 바꾸기는 만든 뒤 관리 탭), 세 단계. 폰은 제목 아래 바로 미리보기, 넓은 화면 (900 이상) 은 두 칸
 - 편집 링크 안내 칸 (`#onboard`, 방 머리 안. 셸이 `#room > section` 을 탭으로 옮기므로 section 이 아님): 맨 위 「이 주소는 내 편집 링크」 (이 브라우저에 저장했고 다른 기기는 복사, 나만), 1 닉네임 여러 개 붙여 넣기 (쉼표, 띄어쓰기, 줄바꿈, 대소문자 무시 중복 제거 `parseNicknames`), 2 보기 링크 보내기 (`/s/<코드>`, 폰은 `navigator.share`, 아니면 복사, 친구가 볼 순위 미리보기). 칸은 보여 줄 순위가 없는 빈 방, 넣는 중, 사용자가 연 동안만 앞에 나오고 (`userOpen`, 화면을 다시 열면 접힘, 저장 안 함), 친구가 있으면 접혀 순위가 첫 화면 (2026-12-20, 전엔 「다 했어요, 접기」 를 누르기 전까지 열려 있었음). 여는 곳은 방 머리 아이콘 「친구 추가」 (누르면 열고 닫음, 편집 링크에서만, 옆에 「기록 갱신」 아이콘). 머리의 닉네임 입력 줄, 「추가」 「갱신」 글자 버튼, 점선 「친구 더 넣기」 줄, 편집 링크 설명 문장은 상시 자리를 쓴다는 지적으로 뺌 (사용자 2026-12-20). 넣기에 실패한 이름이 있으면 고치도록 열린 채 둠. 빈 방 순위 카드의 「닉네임 추가」 는 같은 아이콘을 누른 것과 같음
 - 여러 닉네임 추가는 서버를 바꾸지 않음: 기존 `POST .../members` 를 한 명씩 차례로. 앞 사람 과거 채우기로 방이 busy 면 방 상태를 2초마다 읽으며 기다렸다 보냄 (409 를 미리 안 받게, 최대 약 80초). 이름마다 상태 (들어옴, 이미 있음, 못 찾음, 형식 확인, 오늘 한도, 자리 없음, 실패) 와 그 줄의 풀이. 형식 밖 이름은 서버에 안 보냄 (넥슨 0회). 예산, 추가 몫, 키 없음이면 남은 이름은 보내지 않고 「오늘 한도」 로 입력 칸에 남김, 12명이 차면 「자리 없음」. 추가 몫과 실패 상한 없음 규칙은 그대로
 - 보기 링크로 처음 온 친구에게 소개 띠 없음 (사용자 결정 2026-12-20, 바로 순위). 못 받은 지난 기록 안내 (`deferred`) 는 편집 링크에만
@@ -283,7 +286,7 @@ npm run typecheck
 
 - `GET /s/<코드>`: 단톡방 미리보기 전용 HTML. `og:title` 은 사이트 이름 「KarmoGG」 만, `og:description` 없음 (방 이름, 닉네임, 오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그다음 `meta refresh` 로 `/#코드`. 방 주소는 # 뒤라 서버가 방을 몰라서 따로 둠
 - 보기 링크와 같은 권한: 경로 조각은 코드 하나 (편집 키 자리 없음), 쓰기 405, 없는 코드와 형식 밖 코드 404, 숨긴 멤버 제외 (그림 막대), noindex (머리글과 meta)
-- `GET /s/<코드>/og.png`: 1200x630 PNG 를 `node:zlib` 로 직접 만듦 (`src/og-png.ts`, 의존성 0). 글꼴 래스터가 없어 글자 없이 멤버 색 원과 시즌 증가 막대만. 절대 주소의 출처는 `MAPLE_ROOM_ORIGIN` (https 만), 없으면 `https://maple.mascari4615.com`
+- `GET /s/<코드>/og.png`: 1200x630 PNG 를 `node:zlib` 로 직접 만듦 (`src/og-png.ts`, 의존성 0). 글꼴 래스터가 없어 글자 없이 멤버 색 원과 시즌 증가 막대만. 절대 주소의 출처는 `MAPLE_ROOM_ORIGIN` (https 만), 없으면 `https://karmogg.mascari4615.com`
 - 그림 캐시 (점검 8차 하4): `/s/<코드>` 의 og:image 는 `og.png?v=<판>` (판 = 방 묶음 열쇠와 설정 rev 의 sha256 앞 12자). 멤버 숨김, 갱신, 설정이 바뀌면 판이 바뀌어 새 미리보기는 새 주소를 받음. 지금 판 주소만 `public, max-age=600`, 판 없는 주소와 지난 판 주소는 `no-cache` (앞단 캐시에 숨긴 멤버 막대가 남지 않게). 그림은 서버 메모리 캐시라 다시 확인해도 비용이 작음
 - `GET /api/rooms/<코드>/clubs`, `/api/demo/clubs`: 성향 클럽 (`derive/clubs.ts`)
 - 방 없이 닉네임으로 여는 비교 링크 (`?q=a,b,c`) 는 만들지 않음: 처음 보는 닉네임마다 과거 채우기로 약 90회가 들고 링크만 알면 누구나 예산을 쓸 수 있음. 방 보기 링크와 상세 딥링크가 그 역할

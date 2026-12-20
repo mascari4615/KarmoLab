@@ -3,13 +3,12 @@
 /* ---- 첫 화면 ---- */
 #start.ob-start{display:grid;gap:var(--sp-5);padding:var(--sp-5) var(--sp-4);background:transparent;border:0;box-shadow:none}
 #start.ob-start.hide{display:none}
-/* 폰: 제목 바로 아래 예시 리그 (5초 안에 무엇인지), 그다음 설명과 만들기. .ob-copy 를 풀어 순서만 바꿈 */
+/* 폰: 제목과 한 줄 설명, 게임마다 예시 카드, 그다음 만들기. .ob-copy 를 풀어 순서만 바꿈 */
 @media (max-width:899px){
   #start.ob-start{gap:0}
   .ob-copy{display:contents}
-  .ob-kicker{order:1}#start.ob-start h1{order:2}.ob-preview{order:3;margin-bottom:var(--sp-4)}#start.ob-start .ob-lead{order:4}.ob-how{order:5;margin:0 0 var(--sp-3)}.ob-create{order:6}
+  #start.ob-start h1{order:2}#start.ob-start .ob-lead{order:3}.ob-mine{order:3}.ob-previews{order:4;margin-bottom:var(--sp-4)}.ob-how{order:5;margin:0 0 var(--sp-3)}.ob-create{order:6}
 }
-#start .ob-kicker{margin:0 0 var(--sp-2);font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;color:var(--acc)}
 #start.ob-start h1{font-size:var(--fs-2xl);line-height:1.22;margin:0 0 var(--sp-3);letter-spacing:-.035em}
 #start.ob-start .ob-lead{color:var(--fg-2);font-size:var(--fs-md);line-height:1.55;margin:0 0 var(--sp-4)}
 .ob-create{display:grid;gap:var(--sp-2);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow)}
@@ -25,14 +24,15 @@
 .ob-how li::before{content:counter(ob);display:grid;place-items:center;width:22px;height:22px;border-radius:var(--pill);background:var(--acc-soft);color:var(--acc);font-weight:800}
 
 /* 예시 리그 미리보기 (누르면 예시 방) */
-.ob-preview{display:grid;gap:var(--sp-1);padding:var(--sp-4);border-radius:var(--radius-lg);background:var(--surface-lead);border:1px solid var(--line);box-shadow:var(--shadow);color:inherit;text-decoration:none}
+.ob-previews{display:grid;gap:var(--sp-3)}
+.ob-preview{display:grid;gap:var(--sp-1);padding:var(--sp-4);border-radius:var(--radius-lg);background:var(--surface-lead);border:1px solid var(--line);box-shadow:var(--shadow)}
 .ob-preview.hide{display:none}
 .ob-pv-head{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-lg);font-weight:900;letter-spacing:-.03em}
 .ob-badge{display:inline-block;padding:2px var(--sp-2);border-radius:var(--pill);background:var(--surface-3);color:var(--fg-2);font-size:var(--fs-xs);font-weight:700;letter-spacing:0;vertical-align:middle}
-.ob-pv-cols{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--fg-3)}
-.ob-pv-foot{font-size:var(--fs-xs);color:var(--fg-3)}
-.ob-pv-go{display:flex;align-items:center;justify-content:center;min-height:var(--touch);border-radius:var(--radius-sm);border:1px solid var(--line-strong);font-weight:700;color:var(--sky)}
-.ob-preview:hover .ob-pv-go{border-color:var(--sky)}
+.ob-pv-head b{display:flex;align-items:center;gap:var(--sp-2)}
+.ob-pv-head svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ob-pv-go{display:flex;align-items:center;justify-content:center;min-height:var(--touch);border-radius:var(--radius-sm);border:1px solid var(--line-strong);font-weight:700;color:var(--sky);text-decoration:none}
+.ob-pv-go:hover{border-color:var(--sky)}
 
 /* 순위 줄 (예시 미리보기와 친구 화면 미리보기 공용) */
 .ob-rows{list-style:none;margin:0;padding:0;display:grid}
@@ -50,9 +50,11 @@
 .ob-gain{font-weight:800;color:var(--up);font-size:var(--fs-md)}
 
 @media (min-width:900px){
-  #start.ob-start{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:var(--sp-6);align-items:start;padding:var(--sp-6) 0}
+  #start.ob-start{gap:var(--sp-5);padding:var(--sp-6) 0}
+  .ob-copy{max-width:560px}
+  .ob-previews{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ob-pv-go{justify-self:start;padding:0 var(--sp-4)}
   #start.ob-start h1{font-size:40px}
-  .ob-preview{margin-top:var(--sp-6)}
 }
 
 /* ---- 방 안내 칸 (편집 링크, 보기 링크) ---- */

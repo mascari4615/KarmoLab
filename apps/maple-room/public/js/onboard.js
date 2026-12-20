@@ -1,10 +1,11 @@
 // 처음 쓰는 사람의 길 (2026-12-18 온보딩 개편). 모양은 css/onboarding.css (ob- 접두)
-// - 첫 화면 (#start): 한 문장, 모의 방 리그 미리보기 (실제 /api/demo/derived 값), 방 만들기 하나, 예시 방 링크
+// - 첫 화면 (#start): 한 문장, 모의 방 리그 미리보기 (메이플 = 실제 /api/demo/derived 값, 롤토체스 = 고정 예시), 방 만들기 하나, 예시 방 링크
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
 import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds } from './games.js';
 import { shortDate } from './derived.js';
+import { importMoved } from './moved.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
 const MAX_MEMBERS = 12;
@@ -282,11 +283,10 @@ async function landingPreview() {
     // 오늘 오른 양 순 (제목의 「오늘 누가 제일 많이」 와 같은 기준). 쉰 사람은 「쉼」
     const gain = (m) => { try { return BigInt(m.e.todayGain || '0'); } catch { return 0n; } };
     const ms = (d.members || []).map((m, i) => ({ ...m, i, e: d.exp?.[m.id] })).filter((m) => m.e).sort((a, b) => (gain(b) > gain(a) ? 1 : gain(b) < gain(a) ? -1 : 0)).slice(0, 3);
-    const top = d.medals?.today?.[0];
-    el.innerHTML = ms.map((m, k) => row(k + 1, m.name, m.cls, `Lv.${m.e.lv}`, gain(m) > 0n ? m.e.todayGainText : '쉼', m.i)).join('');
-    $('obPvFoot').textContent = top ? `${shortDate(d.today)} 기준` : '';
+    el.innerHTML = ms.map((m, k) => row(k + 1, m.name, '', `Lv.${m.e.lv}`, gain(m) > 0n ? `${m.e.todayGainText} EXP` : '쉼', m.i)).join('');
   } catch {
-    el.closest('.ob-preview')?.classList.add('hide');
+    // 카드는 남김 (한 게임만 있는 사이트로 보이지 않게)
+    el.innerHTML = '<li class="ob-pv-none">예시 불러오기 실패</li>';
   }
 }
 
@@ -324,6 +324,7 @@ if (typeof document !== 'undefined' && $('obCreate')) {
   landingPreview();
   seasonDefault();
   paintMine();
+  importMoved(paintMine);
   $('obMine').addEventListener('click', (e) => { const b = e.target.closest('.ob-forget'); if (b) { forgetRoom(mineStore, b.dataset.code); paintMine(); } });
   window.addEventListener('hashchange', paintMine);
   if (state.room) paint();

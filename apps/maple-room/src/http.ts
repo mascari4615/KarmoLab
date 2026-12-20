@@ -16,9 +16,9 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=31536000',
 };
 
-/** 화면 모듈은 같은 출처 파일 (public/js) 만. 인라인 스크립트 없음, 인라인 style 속성은 씀 */
+/** frame-src = 옛 주소의 저장분을 한 번 읽는 숨은 틀 (origin.ts). 화면 모듈은 같은 출처 파일 (public/js) 만. 인라인 스크립트 없음, 인라인 style 속성은 씀 */
 export const PAGE_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src https://maple.mascari4615.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 export function send(res: ServerResponse, status: number, body: unknown, extra: Record<string, string> = {}): void {
   const text = JSON.stringify(body);

@@ -25,7 +25,7 @@ describe('글자 표', () => {
   });
   it('index.html 의 data-t 글자 기본값 = 메이플 표 (정적 글자가 표와 어긋나지 않음)', () => {
     const keys = [...html.matchAll(/<(\w+)[^>]*\bdata-t(-html|-title)?="(\w+)"[^>]*>([^<]*(?:<br>[^<]*)?)</g)];
-    assert.ok(keys.length >= 6);
+    assert.ok(keys.length >= 1);
     for (const [, , kind, key, inner] of keys) {
       if (kind === '-title') continue;
       assert.equal(inner, g.tIn('maple', key), key);
@@ -40,7 +40,13 @@ describe('글자 표', () => {
       const text = typeof v === 'function' ? '' : JSON.stringify(v);
       assert.doesNotMatch(text, /넥슨|경험치|캐릭터|레벨/, k);
     }
-    assert.match(g.tIn('tft', 'pvCol'), /순위 점수/);
+  });
+  it('첫 화면은 게임 공통: 한 게임으로 사이트를 부르지 않고, 게임마다 예시 카드가 하나씩', () => {
+    const start = /<section[^>]*id="start"[\s\S]*?<\/section>/.exec(html)![0].replace(/<!--[\s\S]*?-->/g, '');
+    const copy = start.slice(0, start.indexOf('class="ob-previews"'));
+    assert.doesNotMatch(copy, /메이플|롤토체스|data-t/);
+    assert.equal([...start.matchAll(/class="ob-preview"/g)].length, Object.keys(g.TABLE).length);
+    for (const id of Object.keys(g.TABLE)) assert.ok(start.includes(`</svg>${g.TABLE[id].short}</b>`), id);
   });
   it('빠진 키는 메이플 값으로', () => {
     assert.equal(g.tIn('tft', 'demoTip'), g.tIn('maple', 'demoTip'));

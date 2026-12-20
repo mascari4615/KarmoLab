@@ -6,7 +6,8 @@
  * - 칸은 장에 하나. 머신 방이 1분마다 다시 그리거나 다른 방에 다녀와도 같은 DOM 을 자리 (`data-kgg-slot`) 에 다시 붙여 링크가 남음
  */
 const API = 'https://laptop.mascari4615.com/dash/karmogg/';
-const LINK = 'https://maple.mascari4615.com/#';
+// 옛 주소도 받음: laptop-ops 와 이 화면은 따로 배포되고, 링크는 한 번만 나와 거절하면 잃음
+const LINK = /^https:\/\/(?:karmogg|maple)\.mascari4615\.com\/#/;
 const HOST = 'Mois2';
 const FETCH_MS = 15000;
 
@@ -84,7 +85,7 @@ function build(): KarmoggRoom {
   roomForm.addEventListener('submit', (e) => {
     e.preventDefault();
     void send('rooms', { name: field('room').value.trim() || undefined }, (j) => {
-      if (typeof j.url !== 'string' || !j.url.startsWith(LINK)) throw new Error('응답 오류');
+      if (typeof j.url !== 'string' || !LINK.test(j.url)) throw new Error('응답 오류');
       field('room').value = '';
       field('link').value = j.url;
       const a = document.createElement('a');

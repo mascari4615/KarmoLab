@@ -137,8 +137,8 @@ describe('성향 클럽 API', () => {
 describe('공개 출처', () => {
   it('https 출처만, 아니면 운영 주소', () => {
     assert.equal(publicOrigin('https://a.example/x?y'), 'https://a.example');
-    assert.equal(publicOrigin('http://evil.example'), 'https://maple.mascari4615.com');
-    assert.equal(publicOrigin('javascript:alert(1)'), 'https://maple.mascari4615.com');
-    assert.equal(publicOrigin(undefined), 'https://maple.mascari4615.com');
+    assert.equal(publicOrigin('http://evil.example'), 'https://karmogg.mascari4615.com');
+    assert.equal(publicOrigin('javascript:alert(1)'), 'https://karmogg.mascari4615.com');
+    assert.equal(publicOrigin(undefined), 'https://karmogg.mascari4615.com');
   });
 });

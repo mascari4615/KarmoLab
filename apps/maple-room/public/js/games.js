@@ -9,13 +9,8 @@ export const DEFAULT_GAME = 'maple';
 const MAPLE = {
   name: '메이플스토리',
   short: '메이플',
-  // 첫 화면과 머리 (index.html)
+  // 방 머리 (index.html). 첫 화면 글자는 게임 공통이라 이 표에 없음
   brand: 'KarmoGG',
-  kicker: '메이플스토리 친구 리그',
-  h1Html: '오늘의 성장 순위',
-  lead: '로그인 없는 친구 순위, 매일 새벽 기록',
-  howNick: '닉네임 추가',
-  pvCol: '오늘 오른 경험치',
   demoTip: '고정 예시 (닉네임 추가, 갱신 불가)',
   // 오류와 경고 (core.js ERR, WARN 에 덮어씀). 여기 없는 키는 core.js 기본
   errors: {
@@ -69,11 +64,6 @@ const TFT = {
   name: '롤토체스',
   short: '롤토체스',
   brand: 'KarmoGG',
-  kicker: '롤토체스 친구 리그',
-  h1Html: '오늘의 랭크 순위',
-  lead: '로그인 없는 친구 순위, 매일 새벽 기록',
-  howNick: 'Riot ID 추가',
-  pvCol: '오늘 오른 순위 점수',
   errors: {
     no_key: 'Riot 키 없음',
     not_found: 'Riot 에 없는 Riot ID (이름과 태그 확인)',

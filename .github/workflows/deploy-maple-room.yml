@@ -1,6 +1,6 @@
-name: Deploy Maple Room (maple.mascari4615.com)
+name: Deploy KarmoGG (karmogg.mascari4615.com)
 
-# 메이플 친구방 prod 배포. main push 중 apps/maple-room 이 바뀌면 MOIS2 러너가
+# KarmoGG (옛 이름 메이플 친구방) prod 배포. main push 중 apps/maple-room 이 바뀌면 MOIS2 러너가
 # 전용 checkout 을 최신으로 맞추고 nssm 서비스 karmo-maple-room 을 다시 켠 뒤 /healthz 를 찌른다.
 # 본뜬 것: deploy-discord-bots.yml (tip 비키기, ubuntu 시험 게이트, 영문 run 문자열, 실패 시 되돌림).
 # 일회 설치: apps/maple-room/deploy/install-mois2.ps1 (서비스 등록, 데이터, 로그 폴더).
@@ -85,6 +85,17 @@ jobs:
       SERVICE: 'karmo-maple-room'
       HEALTH_URL: 'http://127.0.0.1:4630/healthz'
     steps:
+      # 새 판은 옛 주소의 화면을 새 주소로 넘긴다 (src/origin.ts). 새 주소가 안 열려 있으면 사이트가 끊기므로 아무것도 안 건드리고 멈춤.
+      # 새 주소도 같은 서비스를 가리켜서 지금 도는 판이 대신 답한다.
+      - name: Require the public address before touching anything
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          $code = 0
+          for ($i = 0; $i -lt 3 -and $code -ne 200; $i++) {
+            try { $code = (Invoke-WebRequest -Uri 'https://karmogg.mascari4615.com/healthz' -TimeoutSec 15 -UseBasicParsing).StatusCode } catch { Write-Host $_.Exception.Message; Start-Sleep -Seconds 5 }
+          }
+          if ($code -ne 200) { throw 'https://karmogg.mascari4615.com/healthz is not answering. Open its DNS and tunnel first. Nothing was deployed.' }
+
       - name: Sync dedicated checkout to this commit
         shell: 'powershell -ExecutionPolicy Bypass -File {0}'
         run: |
@@ -218,8 +229,8 @@ jobs:
         shell: 'powershell -ExecutionPolicy Bypass -File {0}'
         run: |
           try {
-            $r = Invoke-WebRequest -Uri 'https://maple.mascari4615.com/healthz' -TimeoutSec 15 -UseBasicParsing
+            $r = Invoke-WebRequest -Uri 'https://karmogg.mascari4615.com/healthz' -TimeoutSec 15 -UseBasicParsing
             Write-Host "tunnel healthz $($r.StatusCode)"
           } catch {
-            Write-Output "::warning title=maple-tunnel::https://maple.mascari4615.com/healthz failed: $($_.Exception.Message). Local is healthy; check karmo-maple-tunnel."
+            Write-Output "::warning title=maple-tunnel::https://karmogg.mascari4615.com/healthz failed: $($_.Exception.Message). Local is healthy; check karmo-maple-tunnel."
           }

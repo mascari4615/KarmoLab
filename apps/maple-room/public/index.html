@@ -54,26 +54,30 @@
       <p id="nfSaved" class="hide">내 방 목록에 저장된 방</p>
       <div class="ob-missing-act"><button type="button" id="nfForget" class="hide">지우기</button><button type="button" id="nfNew" class="hide">새 방 만들기</button></div>
     </div>
-    <p class="ob-kicker" data-t="kicker">메이플스토리 친구 리그</p>
-    <h1 data-t-html="h1Html">오늘의 성장 순위</h1>
-    <p class="ob-lead" data-t="lead">로그인 없는 친구 순위, 매일 새벽 기록</p>
+    <h1>친구끼리 오늘의 순위</h1>
+    <p class="ob-lead">로그인 없이 방 링크로 열기, 매일 새벽 기록</p>
     <div id="obMine" class="ob-mine hide"></div>
     <form id="obCreate" class="ob-create hide">
       <label for="roomName" class="ob-label">방 이름 <span>(비워 두면 친구방)</span></label>
-      <input id="roomName" placeholder="예: 챌린저스 시즌방" maxlength="30" autocomplete="off">
+      <input id="roomName" placeholder="예: 주말 모임방" maxlength="30" autocomplete="off">
       <button id="make" type="submit" class="primary">방 만들기</button>
       <p class="ob-season" id="obSeason"></p>
       <p class="msg" id="startMsg" aria-live="polite"></p>
     </form>
-    <ol id="obHow" class="ob-how hide" aria-label="시작하는 순서"><li>방 만들기</li><li data-t="howNick">닉네임 추가</li><li>링크 공유</li></ol>
+    <ol id="obHow" class="ob-how hide" aria-label="시작하는 순서"><li>방 만들기</li><li>친구 추가</li><li>링크 공유</li></ol>
   </div>
-  <a class="ob-preview" href="#demo" aria-label="예시 방 열어 보기">
-    <span class="ob-pv-head"><b>오늘의 리그</b><span class="ob-badge">예시 방</span></span>
-    <span class="ob-pv-cols"><span>오늘 순위</span><span data-t="pvCol">오늘 오른 경험치</span></span>
-    <ol class="ob-rows" id="obPreview"><li class="ob-pv-none">예시 순위를 불러오는 중</li></ol>
-    <span class="ob-pv-foot" id="obPvFoot"></span>
-    <span class="ob-pv-go">예시 방 둘러보기</span>
-  </a>
+  <!-- 게임마다 같은 크기의 예시 카드 하나. 메이플 = 모의 방 실제 값 (js/onboard.js), 롤토체스 = 모의 방이 없어 고정 예시. 아이콘 = core.js GAME_ICON 과 같은 Lucide (ISC) -->
+  <div class="ob-previews">
+    <div class="ob-preview">
+      <span class="ob-pv-head"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/></svg>메이플</b><span class="ob-badge">예시</span></span>
+      <ol class="ob-rows" id="obPreview"><li class="ob-pv-none">예시 순위를 불러오는 중</li></ol>
+    </div>
+    <div class="ob-preview">
+      <span class="ob-pv-head"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>롤토체스</b><span class="ob-badge">예시</span></span>
+      <ol class="ob-rows"><li><span class="ob-medal ob-m1">1</span><span class="ob-av" style="--c:#3fc5b7">참</span><span class="ob-who"><b>참치김밥</b><small>플래티넘 4</small></span><span class="ob-gain num">+52 LP</span></li><li><span class="ob-medal ob-m2">2</span><span class="ob-av" style="--c:#e8b843">새</span><span class="ob-who"><b>새벽네시</b><small>골드 1</small></span><span class="ob-gain num">+31 LP</span></li><li><span class="ob-medal ob-m3">3</span><span class="ob-av" style="--c:#e8b843">귤</span><span class="ob-who"><b>귤까는중</b><small>골드 3</small></span><span class="ob-gain num">+18 LP</span></li></ol>
+    </div>
+    <a class="ob-pv-go" href="#demo">메이플 예시 방 둘러보기</a>
+  </div>
 </section>
 
 <!-- 셸. 방 머리 (이름, 갱신, 링크) 아래에 js/shell.js 가 기둥 둘을 만듦: 옆 = 오늘 1등 머리 카드 #headline + 순위, 본 = 탭 바 + 구역 (js/sections/index.js 순서) -->

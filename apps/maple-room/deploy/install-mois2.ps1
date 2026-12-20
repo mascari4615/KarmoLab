@@ -76,7 +76,7 @@ if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
 
 $settings = @(
   @('AppDirectory', $appDir),
-  @('DisplayName', 'Karmo Maple Room (maple.mascari4615.com)'),
+  @('DisplayName', 'KarmoGG (karmogg.mascari4615.com)'),
   @('Description', 'Maple friend room web + API on 127.0.0.1:4630. Deployed by KarmoLab deploy-maple-room.yml.'),
   @('ObjectName', 'LocalSystem'),
   @('Start', 'SERVICE_AUTO_START'),
