@@ -1,0 +1,125 @@
+/**
+ * 화면 글 다이어트 시험 (사용자 결정 2026-12-20: 문장형 글과 Riot 고지 글자를 화면에서 걷어냄)
+ * - 화면 글에 존중어 문장 (~요, ~니다 로 끝나는 글) 이 없음: 게임 글자 표, 오류 표, 빈 방 렌더, 정적 셸, 화면 모듈의 글자 조각 전부
+ * - 방 화면에 Riot 고지 글자가 없고 정보 아이콘 링크 (/legal) 만 있음
+ * - /legal 은 200, 본문에 영어 원문과 한국어 문구가 들어 있고 정본 (src/games/tft/disclaimer.ts) 과 같음
+ */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHandler } from './app.ts';
+import { MapleRoomStore } from './store.ts';
+import { NexonMapleClient } from './collect/nexon.ts';
+import { RIOT_DISCLAIMER_EN, RIOT_DISCLAIMER_KO } from './games/tft/disclaimer.ts';
+import { listen } from './test-listen.ts';
+
+const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pub = path.join(appRoot, 'public');
+(globalThis as any).location = { hash: '#abcdefghij' };
+const imp = (rel: string) => import(pathToFileURL(path.join(pub, rel)).href) as Promise<any>;
+const core = await imp('js/core.js');
+const games = await imp('js/games.js');
+const { emptyRows } = await imp('js/sections/rank.js');
+
+// 존중어 문장 끝. 필요, 중요, 주요, 수요 같은 낱말 끝 「요」 는 제외
+const POLITE = /(?<![필중주수긴])요(?![가-힣])|니다(?![가-힣])/u;
+const textNodes = (html: string) => html.replace(/<[^>]*>/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean);
+const politeIn = (text: string) => textNodes(text).filter((s) => POLITE.test(s));
+
+function* walk(dir: string): Generator<string> {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) yield* walk(full);
+    else if (ent.name.endsWith('.js')) yield full;
+  }
+}
+/** 주석을 뺀 소스 */
+const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;,{(])\/\/[^\n]*/g, '$1');
+/** 따옴표 안 한글 조각 */
+const KOREAN_LITERAL = /(['"`])((?:\\.|(?!\1).)*[가-힣](?:\\.|(?!\1).)*)\1/gu;
+
+describe('화면 글에 존중어 문장 없음', () => {
+  const rooms: [string, any][] = [
+    ['기록 첫날 빈 방', { members: [], canEdit: true }],
+    ['보기 전용 빈 방', { members: [], canEdit: false }],
+    ['일반 방', { members: [{ id: 'a', name: '토끼' }], canEdit: true }],
+  ];
+  for (const game of ['maple', 'tft']) {
+    it(`${game} 글자 표와 렌더 (${rooms.map((r) => r[0]).join(', ')})`, () => {
+      games.setGame(game);
+      const bad: string[] = [];
+      for (const [label, room] of rooms) {
+        core.state.room = room;
+        for (const s of politeIn(emptyRows())) bad.push(`${label}: ${s}`);
+      }
+      const table = games.TABLE[game];
+      for (const [k, v] of Object.entries<any>(table)) {
+        const vals = typeof v === 'function' ? [v('2026-12-20', 3, 1, 1)] : Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [v];
+        for (const s of vals) if (typeof s === 'string') for (const n of politeIn(s)) bad.push(`${k}: ${n}`);
+      }
+      for (const [k, s] of Object.entries<string>(games.errorsOf(game))) for (const n of politeIn(s)) bad.push(`errors.${k}: ${n}`);
+      for (const [k, s] of Object.entries<string>(games.PANEL)) for (const n of politeIn(s)) bad.push(`PANEL.${k}: ${n}`);
+      assert.deepEqual(bad, []);
+    });
+  }
+  it('core.js ERR 표', () => {
+    const bad = Object.entries<string>(core.ERR).flatMap(([k, s]) => politeIn(s).map((n) => `${k}: ${n}`));
+    assert.deepEqual(bad, []);
+  });
+  it('정적 셸 (index.html) 의 글자', () => {
+    const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, '');
+    assert.deepEqual(politeIn(html), []);
+  });
+  it('화면 모듈 (public/js 전체) 의 글자 조각', () => {
+    const bad: string[] = [];
+    for (const file of walk(path.join(pub, 'js'))) {
+      code(fs.readFileSync(file, 'utf8')).split('\n').forEach((line, i) => {
+        for (const m of line.matchAll(KOREAN_LITERAL)) {
+          if (POLITE.test(m[2])) bad.push(`${path.relative(pub, file)}:${i + 1}: ${m[2].slice(0, 60)}`);
+        }
+      });
+    }
+    assert.deepEqual(bad, []);
+  });
+});
+
+describe('Riot 고지', () => {
+  it('화면 파일 어디에도 고지 문구가 없음', () => {
+    const files = [path.join(pub, 'index.html'), ...walk(path.join(pub, 'js'))];
+    for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /보증하거나 후원|not endorsed|Riot Games, Inc/, f);
+  });
+  it('방 머리에 정보 아이콘 링크 하나: 글자 없음, 이름은 aria-label 과 title, 같은 탭 이동', () => {
+    const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
+    const a = /<a id="legalLink"[^>]*>([\s\S]*?)<\/a>/.exec(html);
+    assert.ok(a);
+    assert.match(a[0], /href="\/legal"/);
+    assert.match(a[0], /aria-label="정보"/);
+    assert.match(a[0], /title="정보"/);
+    assert.doesNotMatch(a[0], /target=/);
+    assert.deepEqual(textNodes(a[1]), []);
+    assert.equal((html.match(/id="legalLink"/g) ?? []).length, 1);
+    assert.doesNotMatch(html, /id="legal"/);
+  });
+  it('정보 아이콘은 롤토체스 방에서만 보임', () => {
+    const src = fs.readFileSync(path.join(pub, 'js', 'core.js'), 'utf8');
+    assert.match(src, /\$\('legalLink'\)\?\.classList\.toggle\('hide', game !== 'tft'\)/);
+  });
+  it('/legal 은 200, 한국어와 영어 원문, 정본 문구와 같음', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-legal-'));
+    const store = new MapleRoomStore(new NexonMapleClient('k', async () => new Response('{}'), 0), path.join(dir, 'state.json'));
+    const { server, base } = await listen(createHandler(store, pub, path.join(appRoot, 'fixtures', 'demo-room.json'), { accessLog: null }));
+    try {
+      const res = await fetch(`${base}/legal`);
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-type') ?? '', /text\/html/);
+      const body = await res.text();
+      assert.ok(body.includes(RIOT_DISCLAIMER_EN.replace(/&/g, '&amp;')));
+      assert.ok(body.includes(RIOT_DISCLAIMER_KO));
+    } finally {
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+});

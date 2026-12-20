@@ -12,6 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { PAGE_CSP, SECURITY_HEADERS, send, type Route } from '../http.ts';
+import { RIOT_DISCLAIMER_EN, RIOT_DISCLAIMER_KO } from '../games/tft/disclaimer.ts';
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const ASSET_TYPES: Record<string, { dir: string; ext: string; type: string; cache?: string }> = {
@@ -69,6 +70,20 @@ export function versionShell(html: string, id: string): string {
   return html.replace(/(\s(?:href|src)=")((?:js|css|fonts)\/)/g, `$1/v/${id}/$2`);
 }
 
+/** /legal 본문. 문구 정본 = src/games/tft/disclaimer.ts (여기서 읽어 내보냄, 복사본 없음) */
+export function legalPage(): string {
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark light">
+<title>Riot Games</title>
+<style>body{font:15px/1.7 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:2rem 1rem}h1{font-size:1.1rem}p{margin:0 0 1rem}</style>
+</head><body><main><h1>Riot Games</h1>
+<p lang="ko">${esc(RIOT_DISCLAIMER_KO)}</p>
+<p lang="en">${esc(RIOT_DISCLAIMER_EN)}</p>
+</main></body></html>`;
+}
+
 export function staticRoute(publicDir: string, build: () => string = assetBuild(publicDir)): Route {
   const root = path.resolve(publicDir);
   const indexPath = path.join(root, 'index.html');
@@ -77,6 +92,16 @@ export function staticRoute(publicDir: string, build: () => string = assetBuild(
     if (url.pathname === '/robots.txt') {
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('User-agent: *\nDisallow: /\n');
+      return true;
+    }
+    if (url.pathname === '/legal') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        send(res, 405, { error: 'method' });
+        return true;
+      }
+      const body = Buffer.from(legalPage());
+      res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': body.length, 'Content-Security-Policy': PAGE_CSP });
+      res.end(method === 'HEAD' ? undefined : body);
       return true;
     }
     if (url.pathname === '/' || url.pathname === '/index.html') {

@@ -77,9 +77,10 @@
       <div id="gameSwitch" class="seg game-switch hide" role="radiogroup" aria-label="게임"></div>
       <span id="demoBanner" class="badge warn demo hide" title="실제 캐릭터가 아닌 고정 예시. 닉네임 추가와 갱신은 막혀 있습니다" data-t-title="demoTip">모의 데이터</span>
       <div class="head-act" id="linkRow">
-        <!-- 아이콘: Lucide link, link-2, user-plus, refresh-cw (ISC). 친구 추가와 갱신은 편집 링크에서만 -->
+        <!-- 아이콘: Lucide info (롤토체스 방만), link, link-2, user-plus, refresh-cw (ISC). 친구 추가와 갱신은 편집 링크에서만 -->
         <button id="addFriends" class="icon acc hide" aria-expanded="false" aria-controls="onboard" aria-label="친구 추가" title="친구 추가, 보기 링크 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></button>
         <button id="refresh" class="icon hide" aria-label="기록 갱신" title="기록 갱신"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+        <a id="legalLink" class="icon hide" href="/legal" aria-label="정보" title="정보"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></a>
         <button id="copyView" class="icon" aria-label="보기 링크 복사" title="보기 링크 복사"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
         <button id="copyEdit" class="icon acc" aria-label="편집 링크 복사" title="편집 링크 복사 (닉네임 추가, 갱신까지 되는 링크)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84.84-2.87a2 2 0 0 1 .5-.85z"/></svg></button>
       </div>
@@ -92,8 +93,6 @@
   <div id="headline" class="headline" aria-live="polite"></div>
   <nav id="tabs" class="tabs" aria-label="구역 묶음"></nav>
 </div>
-<!-- 게임사 고지 (롤토체스 방만). 구역이 #room 끝에 붙어서 방 밖 맨 아래. 글은 js/games.js legal -->
-<p id="legal" class="legal hide"></p>
 </main>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/shell.js"></script>

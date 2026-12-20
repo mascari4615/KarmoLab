@@ -245,10 +245,9 @@ export async function load(quiet) {
   if (notice) say($('notice'), notice, false);
 }
 
-// 아래 고지 (롤토체스 방만)
+// 정보 아이콘 (롤토체스 방만, /legal 로 이동)
 function paintGame(game) {
-  const legal = $('legal');
-  if (legal) { legal.textContent = t('legal'); legal.classList.toggle('hide', !t('legal')); }
+  $('legalLink')?.classList.toggle('hide', game !== 'tft');
 }
 
 // 게임 바꾸개. 멤버가 있는 게임이 둘 이상이면 이름 조각, 편집 링크면 아직 멤버 없는 열린 게임마다 + 아이콘. 그 밖에는 안 보임
@@ -278,7 +277,7 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패했습니다.', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); state.room = null; useGame(DEFAULT_GAME); paintGame(DEFAULT_GAME); $('legal')?.classList.add('hide'); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+export function showStart(text) { clearTimeout(poll); state.room = null; useGame(DEFAULT_GAME); paintGame(DEFAULT_GAME); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
 // 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
 export function showMissing(body) {
   showStart('');

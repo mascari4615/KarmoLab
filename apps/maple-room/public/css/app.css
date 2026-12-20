@@ -562,12 +562,14 @@ button.note-btn{display:none}
 @keyframes age-busy{50%{opacity:.25}}
 .rk .today{display:inline-block;transform-origin:right center}
 
-/* 게임 표지 (방 머리, 메이플 아닌 방만)와 게임사 고지 (롤토체스 방 맨 아래) */
+/* 게임 표지 (방 머리, 메이플 아닌 방만)와 정보 아이콘 */
 .game-switch{flex:none}
 .game-switch button{min-height:32px;min-width:32px;padding:0 var(--sp-2);font-size:var(--fs-sm);font-weight:700}
 .game-switch .game-add{display:inline-flex;align-items:center;justify-content:center;padding:0}
 .game-switch .game-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.legal{margin:var(--sp-5) 0 var(--sp-4);font-size:var(--fs-2xs);line-height:1.5;color:var(--fg-3)}
+a.icon{width:var(--touch);height:var(--touch);display:inline-grid;place-items:center;border-radius:var(--radius);color:var(--fg-2)}
+a.icon:hover{background:var(--surface-2)}
+a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* 오늘 점수가 줄어든 줄 (롤토체스): 올라간 초록과 다른 부드러운 붉은색 + 아래 화살표. 쉼보다 눈에 띄고 오름보다 조용하게 */
 .xp .today.down,.rs-g.down{color:color-mix(in srgb,var(--down) 78%,var(--fg-3))}
 .xp .today.down .dn{display:inline-block;width:.8em;height:.8em;margin-right:2px;vertical-align:-.05em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}

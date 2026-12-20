@@ -47,7 +47,6 @@ const MAPLE = {
   friendDaily: '매일 새벽 기록을 모아 오늘 가장 많이 올린 친구가 맨 위에 와요.',
   introHtml: '<p><b>친구들끼리 메이플 성장을 겨루는 방이에요.</b> 매일 새벽 기록을 모아 그날 가장 많이 올린 사람이 1등이 돼요. 보기 전용이라 둘러보기만 하면 돼요.</p><button type="button" id="obIntroOk">알겠어요</button><a class="ob-own" href="./">우리도 방 만들기</a>',
   firstHtml: (date) => `<p><b>기록 첫날 (${date})</b> 오늘은 레벨과 경험치만 모았어요. 내일 아침이면 하루 동안 누가 얼마나 올렸는지, 오늘의 1등과 메달, 연속 성장 기록이 생겨요.</p>`,
-  legal: '',
   // 순위 (rank.js, face.js)
   rest: '쉼',
   grow: '성장',
@@ -108,8 +107,6 @@ const TFT = {
   friendDaily: '매일 새벽 기록을 모아 오늘 가장 많이 올린 친구가 맨 위에 와요.',
   introHtml: '<p><b>친구들끼리 롤토체스 랭크를 겨루는 방이에요.</b> 매일 새벽 기록을 모아 그날 순위 점수를 가장 많이 올린 사람이 1등이 돼요. 보기 전용이라 둘러보기만 하면 돼요.</p><button type="button" id="obIntroOk">알겠어요</button><a class="ob-own" href="./">우리도 방 만들기</a>',
   firstHtml: (date) => `<p><b>기록 첫날 (${date})</b> 오늘은 티어와 LP 만 모았어요. 내일 아침이면 하루 동안 누가 얼마나 올렸는지, 오늘의 1등과 메달이 생겨요.</p>`,
-  // Riot 고지 문구 초안 (src/games/tft/disclaimer.ts RIOT_DISCLAIMER_KO 와 같음, 정확한 필수 문구는 소유자가 Riot 정책에서 확인)
-  legal: '이 서비스는 Riot Games 가 보증하거나 후원하지 않습니다. Riot Games 또는 Riot Games 자산의 제작과 운영에 공식적으로 관여한 누구의 견해도 반영하지 않습니다. Riot Games 와 관련 자산은 Riot Games, Inc. 의 상표 또는 등록 상표입니다.',
   rest: '그대로',
   grow: '오름',
   rankCap: ['누적 순위', '오늘 순위 점수'],
