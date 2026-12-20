@@ -80,6 +80,32 @@ afterEach(async () => {
 
 const detail = (tab: string, k = '', id = memberId) => fetch(`${base}/api/rooms/${code}/members/${id}/detail/${tab}`, { headers: k ? { 'X-Edit-Key': k } : {} });
 
+describe('비메이플 멤버와 ocid 실패', () => {
+  const addRaw = (m: Record<string, unknown>) => {
+    const room = store.getRoom(code)!;
+    room.members.push({ series: [], created: NOW, hidden: false, ...m } as never);
+  };
+
+  it('TFT 멤버는 어느 탭이든 넥슨 0회 (보기 링크만으로도 못 부름)', async () => {
+    addRaw({ id: 'tft000000001', name: 'RiotName', cls: '', world: '', guild: '', game: 'tft' });
+    for (const tab of NEXON_TABS) {
+      const res = await detail(tab, '', 'tft000000001');
+      assert.equal(res.status, 404, tab);
+    }
+    assert.deepEqual(calls, []);
+  });
+
+  it('메이플 멤버의 ocid 조회 실패는 잠깐 기억해 되풀이 호출을 막음', async () => {
+    // id 앞자리가 닉네임 ocid 와 달라 not_found (닉네임 이동)
+    addRaw({ id: 'zzzzzzzzzzzz', name: '없는이', cls: '', world: '', guild: '', game: 'maple' });
+    assert.equal((await detail('stat', '', 'zzzzzzzzzzzz')).status, 404);
+    const first = calls.length;
+    assert.ok(first >= 1);
+    for (const tab of ['stat', 'equip', 'pop']) assert.equal((await detail(tab, '', 'zzzzzzzzzzzz')).status, 404);
+    assert.equal(calls.length, first);
+  });
+});
+
 describe('캐릭터 상세 탭', () => {
   it('넥슨 탭은 1시간 저장: 다시 열면 넥슨 0회, 지나면 다시', async () => {
     const first = await detail('stat');

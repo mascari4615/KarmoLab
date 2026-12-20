@@ -11,6 +11,8 @@ import { DEFAULT_DAILY_CALLS, detailDailyCallsFor, kstDate, type CallMeter, type
 import { normalizeHexa, normalizeSymbols, symbolProgress } from '../derive/symbols.ts';
 
 export const DETAIL_TTL_MS = 3600e3;
+/** ocid 를 못 찾은 멤버를 다시 묻기 전 기다리는 시간 (되풀이 요청이 넥슨 몫을 태우지 않게) */
+export const OCID_MISS_TTL_MS = 600e3;
 export const NEXON_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop'] as const;
 export type NexonTab = (typeof NEXON_TABS)[number];
 export const isNexonTab = (raw: unknown): raw is NexonTab => typeof raw === 'string' && (NEXON_TABS as readonly string[]).includes(raw);
@@ -259,6 +261,8 @@ export interface DetailMember {
   name: string;
   /** ocid 전체 (store 가 저장). 옛 저장본에는 없음 */
   ocid?: string;
+  /** 게임. 메이플이 아니면 넥슨을 안 부름 (생략 = 메이플) */
+  game?: string;
 }
 
 /** 넥슨 상세 수집기. 서버 프로세스에 하나. 캐시, 진행 중 요청 합치기, 상세 전용 하루 몫 */
@@ -269,6 +273,7 @@ export class DetailCollector {
   private readonly roomDailyCalls: number;
   private readonly cache = new Map<string, { at: number; data: unknown }>();
   private readonly ocids = new Map<string, { at: number; ocid: string }>();
+  private readonly ocidMiss = new Map<string, number>();
   private readonly inflight = new Map<string, Promise<{ at: number; data: unknown }>>();
 
   constructor(client: NexonMapleClient, now: () => number = () => Date.now(), dailyCalls = DETAIL_DAILY_CALLS, roomDailyCalls = detailRoomDailyCallsFor(dailyCalls)) {
@@ -292,6 +297,7 @@ export class DetailCollector {
     const t = this.now();
     for (const map of [this.cache, this.ocids] as Array<Map<string, { at: number }>>)
       if (map.size > CACHE_MAX) for (const [k, v] of map) if (t - v.at >= DETAIL_TTL_MS) map.delete(k);
+    if (this.ocidMiss.size > CACHE_MAX) for (const [k, at] of this.ocidMiss) if (t - at >= OCID_MISS_TTL_MS) this.ocidMiss.delete(k);
   }
 
   /**
@@ -299,6 +305,7 @@ export class DetailCollector {
    * 저장 열쇠는 캐릭터 (내부 id = ocid 앞 12자) 와 탭이라 같은 캐릭터 같은 탭은 방 사이에 공유 (다른 방이 열어도 넥슨 0회)
    */
   async get(roomCode: string, member: DetailMember, tab: NexonTab): Promise<DetailResult | 'not_found' | 'upstream'> {
+    if (member.game && member.game !== 'maple') return 'not_found';
     const key = `${member.id}|${tab}`;
     const hit = this.cache.get(key);
     if (hit && this.now() - hit.at < DETAIL_TTL_MS) return { tab, fetchedAt: hit.at, cached: true, data: hit.data };
@@ -326,8 +333,13 @@ export class DetailCollector {
     if (member.ocid) return member.ocid;
     const hit = this.ocids.get(member.id);
     if (hit && this.now() - hit.at < DETAIL_TTL_MS) return hit.ocid;
+    const missAt = this.ocidMiss.get(member.id);
+    if (missAt !== undefined && this.now() - missAt < OCID_MISS_TTL_MS) return null;
     const ocid = await this.client.ocid(member.name, meter);
-    if (!ocid || ocid.slice(0, 12) !== member.id) return null;
+    if (!ocid || ocid.slice(0, 12) !== member.id) {
+      this.ocidMiss.set(member.id, this.now());
+      return null;
+    }
     this.ocids.set(member.id, { at: this.now(), ocid });
     return ocid;
   }

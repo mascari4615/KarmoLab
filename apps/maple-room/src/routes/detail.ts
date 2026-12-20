@@ -4,7 +4,7 @@
  * - 응답의 icon 칸은 같은 출처 그림 대리 경로 (/img/item/<해시>) 로 바꿔 보냄 (CSP img-src 'self')
  * - GET /api/rooms/:code/members/:id/detail/:tab  보기 링크로도 열람 가능 (방 정책: 보기 = 조회). 숨긴 멤버는 편집 키가 있어야
  * - GET /api/demo/members/:id/detail/:tab          모의 방. fixtures/demo-detail.json 을 직업, 레벨에 맞게 고침 (routes/demo-detail.ts), 넥슨 안 부름. ?v= 변형
- * - 넥슨 탭은 열 때만, 1시간 저장 (collect/detail.ts)
+ * - 넥슨 탭은 열 때만, 1시간 저장 (collect/detail.ts). 메이플 멤버만, 다른 게임 멤버는 404 not_found (넥슨 0회)
  * - app.ts 목록에서 roomsRoute 보다 앞 (roomsRoute 가 /api/rooms/* 의 GET 을 405 로 받기 때문)
  */
 import fs from 'node:fs';
@@ -21,6 +21,7 @@ import { withSnapshots } from '../collect/snapshot.ts';
 import { seasonOf } from '../room-settings.ts';
 import { clipRoom, periodOf } from '../period.ts';
 import { forecastDate } from '../derive/common.ts';
+import { memberGame } from '../room-view.ts';
 
 export const DETAIL_TABS = ['equip', 'stat', 'skill', 'hexa', 'vmatrix', 'symbol', 'union', 'pet', 'cash', 'pop', 'summary', 'history'] as const;
 const DAY_MS = 86400e3;
@@ -139,6 +140,11 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
       const snap = demoEquipSnap(demoPath, member.id, src!.from, member.series.at(-1)?.d ?? src!.from);
       const file = JSON.parse(fs.readFileSync(demoDetailPath, 'utf8')) as Record<string, unknown>;
       send(res, 200, { member: head, tab, fetchedAt: room.refreshedAt, cached: true, demo: true, data: proxyIcons(demoDetailTab(file, member, tab, snap)) });
+      return true;
+    }
+    // 넥슨 탭은 메이플 멤버만 (TFT 멤버는 ocid 가 없음, 라이엇 게임 이름을 닉네임으로 넥슨에 묻지 않음)
+    if (memberGame(member) !== 'maple') {
+      send(res, 404, { error: 'not_found' });
       return true;
     }
     if (!collector.hasKey) {
