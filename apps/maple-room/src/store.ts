@@ -20,6 +20,7 @@ import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './c
 import type { GameAdapter, GameId } from './games/adapter.ts';
 import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
+import { DDRAGON_FALLBACK_VERSION, profileIconUrl } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
 import { shiftDay } from './games/tft/stats.ts';
 import { defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
@@ -113,6 +114,10 @@ export interface Member extends CharacterMeta {
   riotId?: string;
   /** TFT 멤버의 이름을 Account API 로 마지막에 확인한 시각 (하루 한 번만 물어 호출 몫을 아낌) */
   nameCheckedAt?: number;
+  /** TFT 멤버의 프로필 아이콘 id (Summoner-V4). 그림 주소는 Data Dragon 버전과 조립 (routes/rooms.ts) */
+  profileIconId?: number;
+  /** 프로필 아이콘을 마지막에 확인한 시각. 이름 확인과 같은 간격 */
+  iconCheckedAt?: number;
   series: Point[];
   /** 멤버가 속한 게임. 옛 저장본에는 없음 = 읽을 때 방 게임 (없으면 메이플) 으로 채움 */
   game?: GameId;
@@ -923,6 +928,7 @@ export class MapleRoomStore {
         member.liveAt = this.now();
         member.cls = live.meta.cls || member.cls;
         await this.followTftName(adapter, member, roomMeter);
+        await this.followTftIcon(adapter, member, roomMeter);
         left -= 1;
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
@@ -967,6 +973,32 @@ export class MapleRoomStore {
     if (at < 1 || text === member.riotId) return;
     member.riotId = text;
     member.name = text.slice(0, at);
+  }
+
+  /**
+   * 프로필 아이콘 따라가기. 이름 확인과 같은 간격 (20시간) 에 한 번만 Summoner-V4 를 물음.
+   * - 일시 오류는 다음 회차에 다시, 한도와 키 오류는 위로 (갱신 루프가 멈춤). 못 찾거나 이상한 값이면 이전 값을 유지
+   */
+  private async followTftIcon(adapter: GameAdapter, member: Member, meter: CallMeter): Promise<void> {
+    if (!adapter.profileIcon || !member.puuid) return;
+    if (this.now() - (member.iconCheckedAt ?? -Infinity) < NAME_CHECK_EVERY_MS) return;
+    // 그림 주소용 버전 갱신 (하루 한 번, 키와 Riot 몫 없음). 기다리지 않음
+    void this.tft?.ddragon?.refresh();
+    let iconId: number | null;
+    try {
+      iconId = await adapter.profileIcon(member.puuid, meter);
+    } catch (error) {
+      if (error instanceof TransientError) return;
+      throw error;
+    }
+    member.iconCheckedAt = this.now();
+    if (iconId != null) member.profileIconId = iconId;
+  }
+
+  /** TFT 멤버의 프로필 아이콘 그림 주소 (Data Dragon). 아이콘을 아직 모르면 null. 화면에는 대리 경로로만 나감 */
+  profileIconUrlOf(member: Member): string | null {
+    if (member.profileIconId === undefined) return null;
+    return profileIconUrl(member.profileIconId, this.tft?.ddragon?.current() ?? DDRAGON_FALLBACK_VERSION);
   }
 
   /**

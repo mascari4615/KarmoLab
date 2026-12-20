@@ -30,8 +30,9 @@ export interface RoomsOptions {
 }
 
 /** 화면에 내보내는 멤버 필드만. ocid 와 그 앞 12자, 못 받은 날짜 목록은 서버 전용. id 는 무작위 공개 id */
-function publicMember(m: Member) {
-  const image = registerImage(m.image, 'char');
+function publicMember(m: Member, store: MapleRoomStore) {
+  // 메이플 = 넥슨 캐릭터 그림, TFT = Data Dragon 프로필 아이콘. 둘 다 같은 출처 대리 경로로만
+  const image = registerImage(m.image, 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
   return {
     id: publicId(m),
     name: m.name,
@@ -42,7 +43,7 @@ function publicMember(m: Member) {
     guild: m.guild,
     created: m.created,
     series: m.series,
-    // 캐릭터 그림은 같은 출처 대리 경로로만 (넥슨 URL 은 안 나감)
+    // 그림은 같은 출처 대리 경로로만 (넥슨, Data Dragon URL 은 안 나감)
     ...(image ? { image } : {}),
     ...(m.hidden ? { hidden: true } : {}),
     ...(m.warning ? { warning: m.warning } : {}),
@@ -74,7 +75,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId)
     autoRefreshMs: store.autoRefreshAfter(room.code, game),
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
-    members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map((m) => ({ ...publicMember(m), ...freshness(room, m, store.isBusy(room.code)) })),
+    members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map((m) => ({ ...publicMember(m, store), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 

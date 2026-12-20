@@ -13,7 +13,7 @@ import path from 'node:path';
 import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient } from '../collect/nexon.ts';
-import { allowedImageUrl, IMG_CACHE_TTL_MS, IMG_VARIANT_FETCHES_PER_MINUTE, IMG_MAX_BYTES, proxyIcons, registerImage, resetImageRegistry, type ImgFetcher, type ImgFetchResult } from './img.ts';
+import { allowedImageUrl, lookVariant, IMG_CACHE_TTL_MS, IMG_VARIANT_FETCHES_PER_MINUTE, IMG_MAX_BYTES, proxyIcons, registerImage, resetImageRegistry, type ImgFetcher, type ImgFetchResult } from './img.ts';
 import { listen } from '../test-listen.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
@@ -224,5 +224,52 @@ describe('그림 대리 경로', () => {
     }
     const files = fs.readdirSync(path.join(dir, 'img'));
     assert.equal(files.length, 2);
+  });
+});
+
+describe('Data Dragon 프로필 아이콘 허용 (호스트 + 경로 쌍)', () => {
+  const OK = 'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png';
+
+  it('정해진 경로 패턴만 등록, 나머지는 거절', () => {
+    assert.equal(allowedImageUrl(OK), OK);
+    assert.match(registerImage(OK, 'icon')!, /^\/img\/icon\/[a-f0-9]{32}$/);
+    const bad = [
+      'http://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png', // https 아님
+      'https://ddragon.leagueoflegends.com:8443/cdn/15.24.1/img/profileicon/4821.png', // 포트
+      'https://user:pw@ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png', // 계정 정보
+      'https://ddragon.leagueoflegends.com@evil.example/cdn/15.24.1/img/profileicon/4821.png', // 계정 칸 속임
+      'https://ddragon.leagueoflegends.com.evil.example/cdn/15.24.1/img/profileicon/4821.png', // 접미 속임
+      'https://cdn.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png', // 다른 호스트
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/Ahri.png', // 다른 경로 (챔피언)
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/data/ko_KR/champion.json', // 그림 아님
+      'https://ddragon.leagueoflegends.com/api/versions.json',
+      'https://ddragon.leagueoflegends.com/cdn/latest/img/profileicon/4821.png', // 버전 형식
+      'https://ddragon.leagueoflegends.com/cdn/15.24/img/profileicon/4821.png',
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.svg', // 확장자
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/abc.png', // 숫자 아님
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png?x=1', // 쿼리
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png/', // 끝 슬래시
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/../champion/Ahri.png', // 경로 탈출 (정규화 뒤 거절)
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/%2e%2e/x.png',
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png/../../x.png',
+    ];
+    for (const raw of bad) assert.equal(allowedImageUrl(raw), null, raw);
+    // 넥슨 쪽은 그대로 (이 호스트 규칙이 서로 새지 않음)
+    assert.equal(allowedImageUrl('https://open.api.nexon.com/cdn/15.24.1/img/profileicon/4821.png'), 'https://open.api.nexon.com/cdn/15.24.1/img/profileicon/4821.png');
+    assert.equal(allowedImageUrl(ICON), ICON);
+  });
+
+  it('아이콘 그림은 받아서 캐시, 동작과 표정 쿼리는 404 (넥슨 변형 경로가 아님), 리다이렉트는 502', async () => {
+    const path1 = registerImage(OK, 'icon')!;
+    const res = await get(path1);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    assert.deepEqual(fetched, [OK]);
+    assert.equal((await get(path1)).status, 200);
+    assert.equal(fetched.length, 1);
+    assert.equal((await get(`${path1}?a=A02`)).status, 404);
+    assert.equal((await get(`${path1}?e=E09`)).status, 404);
+    // 아이콘 주소는 변형 열쇠로 넓어지지 않음
+    assert.equal(lookVariant(OK, 'A02', null), null);
   });
 });

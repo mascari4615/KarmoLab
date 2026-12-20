@@ -249,12 +249,13 @@ npm run typecheck
 
 ## 그림 대리 (`routes/img.ts`)
 
-- `GET /img/<char|item>/<해시32>`. CSP `img-src 'self'` 를 그대로 두고 넥슨 그림 (캐릭터 그림, 아이콘) 을 같은 출처로
+- `GET /img/<char|item|icon>/<해시32>`. CSP `img-src 'self'` 를 그대로 두고 넥슨 그림 (캐릭터 그림, 아이콘) 을 같은 출처로
 - SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 `registerImage` 로 등록 (https, 호스트 `open.api.nexon.com` 정확 일치, 포트와 계정 정보 없음, 2KB 이하). 등록부는 메모리 최근 4000개
 - 받기: 리다이렉트 안 따라감, 200 만, png, gif, jpeg, webp 만 (svg 거절), 512KB 상한 (길이 머리글과 실제 몸통), 5초 시간 제한. 실패는 502
 - 캐시에 없는 동작, 표정 변형을 새로 받는 것은 IP 마다 분당 20회 (`IMG_VARIANT_FETCHES_PER_MINUTE`), 넘으면 기본 그림으로 대신
 - 디스크 캐시 `MAPLE_ROOM_DATA/img-cache/`, 7일, 합계 64MB와 2000개를 넘으면 오래된 것부터. 재시작 뒤 등록부가 비어도 디스크에 있는 그림은 서빙
 - 캐릭터 그림: 갱신 때 basic 의 `character_image` 를 멤버 선택 필드 `image` 에 저장, 방 응답에는 `/img/char/<해시>` 만
+- 롤체 프로필 아이콘: 갱신이 이름 확인과 같은 20시간 주기에 Summoner-V4 (kr, `by-puuid`) 로 `profileIconId` 를 받아 멤버 `profileIconId` 에 저장 (Riot 계량기와 키 거절, 한도는 기존 호출과 같은 길). 그림 주소는 Data Dragon `https://ddragon.leagueoflegends.com/cdn/<버전>/img/profileicon/<id>.png` 로 조립 (버전 = `api/versions.json` 첫 항목 하루 캐시, 못 받으면 `games/tft/ddragon.ts` 상수). 방 응답에는 `/img/icon/<해시>` 만. 허용은 (호스트 + 경로) 쌍: 넥슨 호스트 일치, 또는 `ddragon.leagueoflegends.com` 의 `/cdn/<숫자.숫자.숫자>/img/profileicon/<숫자>.png` 한 경로 (쿼리 없음). icon 종류는 동작과 표정 변형 없음
 - 동작과 표정 (WP8e): `/img/char/<해시>?a=A02&e=E09`. 코드는 허용 목록만 (동작 A02, A04, A05, A07, 표정 E03, E09, E12, E13, E20, `public/js/face.js` 와 같음). 서버가 등록된 URL 에 `action`, `emotion` 을 붙인 URL 의 해시로 따로 캐시. 목록 밖 코드와 item 종류는 404
 
 ## 처음 쓰는 사람의 길 (온보딩, 2026-12-18)
@@ -479,7 +480,7 @@ npm run typecheck
 - 칩: 사람은 `<span class="chip static"><i style="background:색"></i>이름</span>`, 켜고 끄는 칩은 `<button class="chip">` + `.off`. 작은 표지는 `.badge` (`.warn`, `.acc`)
 - 묶음 버튼: `<div class="seg">` 안에 버튼, 고른 것 `.on` (`core.js buttonRow` 그대로 씀)
 - 숫자: `.num` (tabular-nums). 표는 자동 적용
-- 사람 얼굴: `face.js faceAvatar(m, face)` 하나 (`m.image` 가 `/img/char/<해시>` 면 그림을 4배로 키워 얼굴 쪽만, 아니면 직업 첫 글자 원. 그림 대리가 실패해 깨지면 직업 첫 글자로 바꿈). 표정의 오늘 1등 = 서버 메달판 오늘 1등. 색은 `colorOf(m)` 을 `--c` 로
+- 사람 얼굴: `face.js faceAvatar(m, face)` 하나 (`m.image` 가 `/img/char/<해시>` 면 그림을 4배로 키워 얼굴 쪽만, `/img/icon/<해시>` (롤체 프로필 아이콘) 면 원 안에 꽉 채우고 `--c` 링을 위에 겹침, 아니면 직업 첫 글자 원. 그림 대리가 실패해 깨지면 직업 첫 글자로 바꿈). 표정의 오늘 1등 = 서버 메달판 오늘 1등. 색은 `colorOf(m)` 을 `--c` 로
 - 오늘 1등은 한 기준: 총 경험치 증가 (`/derived` medals.today 1등 = 오늘의 MVP 칭호 = 표정 1등). 화면에서 레벨% 로 따로 고르지 않음
 - 기록 첫날 규칙: 시즌 캐릭터의 가상 출발점 (Lv.1 0%) 에서 첫 실제 점까지의 증가는 세지 않음 (그날 증가 null, 이어 붙이는 보간도 없음). 그래서 첫날은 MVP, 메달, 이어달리기, 터줏대감, 잔디 연속이 없고 「내일부터」. 기간 창 (소식, 터줏대감) 은 기록 시작일 앞으로 넘어가지 않음
 - 터줏대감 동률: 창 안 성장일, 시즌 전체 성장일, 창 안 증가 합 순. 성장일은 그 멤버 평소 증가의 바닥 (`steadyFloor`) 을 넘은 날만, 빈 날 채움은 제외. 둘 다 같으면 공동

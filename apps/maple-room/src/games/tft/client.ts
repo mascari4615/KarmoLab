@@ -102,6 +102,12 @@ export class TftClient {
     return { gameName: a.gameName, tagLine: a.tagLine };
   }
 
+  /** puuid 로 소환사 정보 (프로필 아이콘 id). Summoner-V4, kr */
+  async getSummoner(puuid: string): Promise<{ profileIconId: number }> {
+    const s = await this.get<{ profileIconId?: unknown }>(`${KR}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(puuid)}`);
+    return { profileIconId: typeof s.profileIconId === 'number' ? s.profileIconId : -1 };
+  }
+
   /** 랭크 항목. 미배치면 null */
   async getLeague(puuid: string): Promise<TftLeagueEntryDto | null> {
     const list = await this.get<TftLeagueEntryDto[]>(`${KR}/tft/league/v1/by-puuid/${encodeURIComponent(puuid)}`);

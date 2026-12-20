@@ -42,6 +42,8 @@ export interface GameAdapter {
   resolveId(nick: string, meter?: CallMeter): Promise<ResolvedId | 'missing' | null>;
   /** 식별자로 지금의 이름 ('gameName#tag') 을 다시 물음 (이름 바꾸기 따라가기). 게임이 지원할 때만. null = 모름 */
   currentName?(id: string, meter?: CallMeter): Promise<string | null>;
+  /** 식별자로 프로필 아이콘 id 를 물음 (그림 주소는 화면 쪽이 조립). 게임이 지원할 때만. null = 모름이나 없음 */
+  profileIcon?(id: string, meter?: CallMeter): Promise<number | null>;
   /** 하루 점. date 없음 = 실시간. withUnion 은 게임이 지원하는 하루 한 번 값 (생략 = 날짜 있을 때만) */
   snapshot(id: string, date?: string, meter?: CallMeter, withUnion?: boolean): Promise<DaySnapshotResult | null>;
   /** 순위 비교용 한 숫자 (높을수록 앞) */

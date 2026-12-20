@@ -112,6 +112,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       getLeague: (puuid) => (spend(), raw.getLeague(puuid)),
       listMatchIds: (puuid, o) => (spend(), raw.listMatchIds(puuid, o)),
       getMatch: (id) => (spend(), raw.getMatch(id)),
+      ...(raw.getSummoner ? { getSummoner: (puuid: string) => (spend(), raw.getSummoner!(puuid)) } : {}),
       ...(raw.getAccount ? { getAccount: (puuid: string) => (spend(), raw.getAccount!(puuid)) } : {}),
     };
   };
@@ -147,6 +148,18 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return null;
         return translate(error);
+      }
+    },
+
+    async profileIcon(puuid, roomMeter) {
+      const source = sourceFor(roomMeter);
+      if (!source.getSummoner) return null;
+      try {
+        const { profileIconId } = await source.getSummoner(puuid);
+        return Number.isInteger(profileIconId) && profileIconId >= 0 ? profileIconId : null;
+      } catch (error) {
+        if (error instanceof TftError && error.kind === 'not_found') return null;
+        return translateKey(error);
       }
     },
 

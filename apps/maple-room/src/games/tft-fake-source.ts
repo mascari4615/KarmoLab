@@ -88,6 +88,11 @@ export function createFakeTftSource(options: FakeTftOptions = {}): TftSource {
       return found;
     },
 
+    /** 아이콘 id 는 puuid 해시로 1~28 (어느 Data Dragon 버전에나 있는 번호) */
+    async getSummoner(puuid) {
+      return { profileIconId: 1 + (hashInt(puuid, 'icon') % 28) };
+    },
+
     async getLeague(puuid) {
       if (puuid.endsWith(UNRANKED_SUFFIX)) return null;
       return entryOn(puuid, kstDay(now()));

@@ -6,6 +6,7 @@
  */
 import { RiotMeter, riotDailyCap } from './riot-meter.ts';
 import { TftClient } from './tft/client.ts';
+import { DdragonVersions } from './tft/ddragon.ts';
 import { createFakeTftSource } from './tft-fake-source.ts';
 import type { TftSource } from './tft-source.ts';
 
@@ -14,6 +15,8 @@ export interface TftDeps {
   meter: RiotMeter;
   hasKey: boolean;
   now?: () => number;
+  /** Data Dragon 버전 (프로필 아이콘 그림 주소용). 없으면 상수 버전 */
+  ddragon?: DdragonVersions;
   /** 가짜 원본인가 (시작 로그와 시험 표시용) */
   fake: boolean;
 }
@@ -32,5 +35,7 @@ export function createTftDeps(env: TftEnv = process.env, o: { budgetPath?: strin
   if (!mode) return null;
   const meter = new RiotMeter(riotDailyCap(env.RIOT_DAILY_CAP), o.now, o.budgetPath);
   if (mode === 'fixtures') return { source: createFakeTftSource({ now: o.now }), meter, hasKey: true, now: o.now, fake: true };
-  return { source: new TftClient({ fetch: globalThis.fetch as never, apiKey: env.RIOT_API_KEY!.trim() }), meter, hasKey: true, now: o.now, fake: false };
+  // Data Dragon 은 키 없는 정적 서버. 리다이렉트 불허, 5초 제한
+  const ddragon = new DdragonVersions({ now: o.now, fetch: (url) => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000) }) });
+  return { source: new TftClient({ fetch: globalThis.fetch as never, apiKey: env.RIOT_API_KEY!.trim() }), meter, hasKey: true, now: o.now, fake: false, ddragon };
 }

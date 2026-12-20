@@ -198,6 +198,8 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .av.xs{width:26px;height:26px;font-size:var(--fs-xs);box-shadow:inset 0 0 0 1.5px var(--c)}
 /* 캐릭터 그림 (넥슨 300x300, 캐릭터가 가운데에 작게) 은 4배로 키워 얼굴 쪽만 보이게 */
 .av:has(img){position:relative}
+.av.ic img{width:100%;height:100%;top:0;left:0;transform:none;object-fit:cover}
+.av.ic::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inherit;pointer-events:none}
 .av img{position:absolute;left:50%;top:50%;width:400%;height:auto;aspect-ratio:1;max-width:none;transform:translate(-50%,-50%)}
 .who{min-width:0}
 .who .nm{display:flex;align-items:center;gap:var(--sp-2);min-width:0;font-weight:800;font-size:var(--fs-md);white-space:nowrap;overflow:hidden;line-height:1.3}

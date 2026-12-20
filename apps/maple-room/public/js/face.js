@@ -50,7 +50,8 @@ export function roomFaces(members, topId) {
 }
 
 // 그림은 서버 대리 경로만 (CSP img-src 'self')
-const imgOf = (m) => { const u = m.image || ''; return /^\/img\/char\/[a-f0-9]{32}$/.test(u) ? u : ''; };
+// char = 메이플 캐릭터 그림 (동작과 표정 변형), icon = 롤체 프로필 아이콘 (정사각형 그림 하나)
+const imgOf = (m) => { const u = m.image || ''; return /^\/img\/(char|icon)\/[a-f0-9]{32}$/.test(u) ? u : ''; };
 
 // 그림 대리가 실패하면 (넥슨 일시 오류 502, 재시작 뒤 등록부 비어 404) 깨진 그림 (빈 원) 대신 직업 첫 글자
 // (노드 시험에서 이 파일을 읽을 때는 창이 없어 건너뜀)
@@ -63,7 +64,9 @@ globalThis.addEventListener?.('error', (e) => {
 /** 얼굴 원. face 가 있으면 그 동작과 표정 그림, 그림이 없으면 직업 첫 글자. title = 상태 글자 */
 export function faceAvatar(m, face, cls = '') {
   const img = imgOf(m);
-  const q = face ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : '';
+  const icon = img.startsWith('/img/icon/');
+  if (icon) cls = cls ? cls + ' ic' : 'ic';
+  const q = face && !icon ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : '';
   const tip = face?.label || (face ? ACTION_LABEL[face.act] : '');
   return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${colorOf(m)}" data-fb="${esc((m.cls || m.name || '?').slice(0, 1))}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc((m.cls || m.name || '?').slice(0, 1))}</span>`;
 }
