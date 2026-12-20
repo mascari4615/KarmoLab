@@ -223,6 +223,7 @@ a.ext:hover,a.ext:focus-visible{color:var(--acc)}
 .tp-c.p1{--pc:var(--gold);height:16px}.tp-c.p2{--pc:var(--silver);height:14px}.tp-c.p3{--pc:var(--bronze);height:12px}
 .tp-c.p4{--pc:color-mix(in srgb,var(--sky) 55%,var(--surface-3));height:10px}
 .tp-c.p5,.tp-c.p6,.tp-c.p7,.tp-c.p8{--pc:color-mix(in srgb,var(--fg-3) 50%,transparent)}
+.tp-c.p0{height:16px;background:color-mix(in srgb,var(--fg-3) 16%,transparent)} /* 아직 못 받은 판 */
 .tp-c.p5{height:8px}.tp-c.p6{height:7px}.tp-c.p7{height:6px}.tp-c.p8{height:5px}
 .tp-a{flex:none;color:var(--fg);font-weight:800}
 .tp-t,.tp-wk,.tp-when{flex:none}
