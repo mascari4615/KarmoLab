@@ -4,7 +4,7 @@
 // - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번), 기록 첫날이면 「내일 아침이면」 안내
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender } from './core.js';
-import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, PANEL } from './games.js';
+import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
@@ -157,7 +157,7 @@ async function shareView() {
 function previewRows(members) {
   const top = members.map((m) => ({ m, p: m.series?.[m.series.length - 1] })).filter((x) => x.p).sort((a, b) => b.p.lv - a.p.lv || b.p.rate - a.p.rate).slice(0, 3);
   if (!top.length) return '<li class="ob-pv-none">닉네임을 넣으면 여기에 친구가 볼 순위가 미리 나와요.</li>';
-  return top.map(({ m, p }, i) => row(i + 1, m.name, m.cls, t('previewLv', p), '', state.room.members.indexOf(m))).join('');
+  return top.map(({ m, p }, i) => row(i + 1, m.name, initialLetter(m), t('previewLv', p), '', state.room.members.indexOf(m))).join('');
 }
 
 const row = (rank, name, cls, lv, gain, ci) => `<li><span class="ob-medal ob-m${rank}">${rank}</span><span class="ob-av" style="--c:${COLORS[Math.max(0, ci) % COLORS.length]}">${esc((cls || name || '?').slice(0, 1))}</span><span class="ob-who"><b>${esc(name)}</b><small>${esc(lv)}</small></span>${gain ? `<span class="ob-gain num">${esc(gain)}</span>` : ''}</li>`;

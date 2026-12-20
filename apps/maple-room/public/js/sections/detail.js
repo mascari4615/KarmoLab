@@ -159,7 +159,7 @@ function sheet(m, tab) {
   const entry = got.get(k);
   // 머리 (개편 5): 얼굴 + 그 사람 색 빛 (첫 화면 머리 카드와 같은 말투). 색 막대 대신
   $('dtPanel').style.setProperty('--hc', colorOf(m));
-  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}${extLinkHtml(currentGame(), m)}</b>${showcaseChips(m.id, true)}<small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? (currentGame() === 'tft' ? tierBadge(tftTier(p.tierLabel, p.lv)) : esc(lvText(p.lv, p.rate))) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
+  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}${extLinkHtml(currentGame(), m)}</b>${showcaseChips(m.id, true)}<small>${esc([currentGame() === 'tft' ? '' : m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? (currentGame() === 'tft' ? tierBadge(tftTier(p.tierLabel, p.lv)) : esc(lvText(p.lv, p.rate))) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
   const tabs = $('dtTabs'); tabs.innerHTML = '';
   for (const [t, l] of TABS) {
     const b = document.createElement('button'); b.textContent = l; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === tab));
