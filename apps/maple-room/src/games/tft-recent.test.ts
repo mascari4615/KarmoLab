@@ -11,7 +11,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createHandler } from '../app.ts';
-import { MapleRoomStore, MAX_MEMBERS_PER_ROOM, type Member, type StoreOptions } from '../store.ts';
+import { ROOM_TFT_DAILY_CALLS, MapleRoomStore, MAX_MEMBERS_PER_ROOM, type Member, type StoreOptions } from '../store.ts';
 import { NexonMapleClient, type Fetcher } from '../collect/nexon.ts';
 import { listen } from '../test-listen.ts';
 import { RiotMeter } from './riot-meter.ts';
@@ -178,7 +178,7 @@ describe('최근 판 채우기', () => {
     const { store, code, add, member } = setup(h);
     for (let i = 0; i < MAX_MEMBERS_PER_ROOM; i += 1) await add(`Member${String.fromCharCode(65 + i)}`);
     assert.equal(store.getRoom(code)!.members.length, MAX_MEMBERS_PER_ROOM);
-    assert.ok(store.getRoom(code)!.tftCalls!.count <= 120);
+    assert.ok(store.getRoom(code)!.tftCalls!.count <= ROOM_TFT_DAILY_CALLS);
     for (let i = 0; i < MAX_MEMBERS_PER_ROOM; i += 1) assert.ok(member(i).recent!.games.length >= 3, '오늘 판은 하루 점에서 바로');
   });
 

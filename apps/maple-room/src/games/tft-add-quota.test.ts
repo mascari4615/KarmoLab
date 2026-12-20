@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MapleRoomStore, MAX_MEMBERS_PER_ROOM, MISSING_CACHE_MAX_ENTRIES, ROOM_TFT_ADD_DAILY_ATTEMPTS, type StoreOptions } from '../store.ts';
+import { MapleRoomStore, MAX_MEMBERS_PER_ROOM, MISSING_CACHE_MAX_ENTRIES, ROOM_TFT_ADD_DAILY_ATTEMPTS, type StoreOptions, ROOM_TFT_DAILY_CALLS, TFT_KEEP_PER_MEMBER, TFT_KEEP_PER_OPEN_SEAT } from '../store.ts';
 import { NexonMapleClient, type Fetcher } from '../collect/nexon.ts';
 import { RiotMeter } from './riot-meter.ts';
 import { createFakeTftSource } from './tft-fake-source.ts';
@@ -177,6 +177,29 @@ describe('TFT 방 Riot 호출 몫 (갱신)', () => {
     calls.total = 0;
     await store.runDaily(code);
     assert.ok(calls.total > 0, '다음 날 다시 열림');
+  });
+});
+
+describe('방 몫이 다했을 때 화면에 나가는 값', () => {
+  it('남은 조회 = 방 몫과 전역 중 작은 쪽, 갱신은 quota, 멈춘 이유를 남김', async () => {
+    const { source } = countingSource();
+    const clock = { t: Date.parse('2026-12-20T03:00:00Z') };
+    const now = () => clock.t;
+    const meter = new RiotMeter(100000, now);
+    const store = new MapleRoomStore(nexonClient(), tmpState(), now, { createsPerDay: 1000, roomTftDailyCalls: 12, tft: { source, meter, hasKey: true, now, fake: true } });
+    const code = (store.createRoom('t', '', 'tft') as { room: { code: string } }).room.code;
+    assert.equal(store.quotaLeft(code, 'tft'), 12);
+    for (let i = 0; i < 4; i += 1) await store.addMember(code, `Member${i}#KR1`).catch(() => undefined);
+    await store.runDaily(code);
+    assert.equal(store.quotaLeft(code, 'tft'), 0);
+    assert.ok(meter.left > 0);
+    assert.equal(store.getRoom(code)!.runs!.tft!.lastRun!.stop, 'quota');
+    clock.t += 3600e3;
+    assert.deepEqual(store.refresh(code, 'tft'), { ok: false, error: 'quota' });
+  });
+  it('기본 방 몫: 8명이 최근 20판을 첫날에 받을 만큼', () => {
+    const seats = (MAX_MEMBERS_PER_ROOM - 8) * TFT_KEEP_PER_OPEN_SEAT + 8 * TFT_KEEP_PER_MEMBER;
+    assert.ok(ROOM_TFT_DAILY_CALLS - seats >= 8 * 23, `${ROOM_TFT_DAILY_CALLS} - ${seats}`);
   });
 });
 

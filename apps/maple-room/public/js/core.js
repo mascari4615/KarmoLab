@@ -206,7 +206,8 @@ setInterval(paintDataAge, 60000).unref?.();
 // 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체). 기준 시각은 머리 #dataAge
 function refreshSummary(r) {
   const parts = [];
-  if (r.lastRun?.failed) parts.push(t('refreshFailed', r.lastRun.failed));
+  if (r.lastRun?.stop) parts.push(ERR[r.lastRun.stop]);
+  else if (r.lastRun?.failed) parts.push(t('refreshFailed', r.lastRun.failed));
   if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회: 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');
 }

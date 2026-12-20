@@ -75,10 +75,11 @@ export const MISSING_CACHE_MAX_ENTRIES = 5000;
 export const ROOM_TFT_ADD_DAILY_ATTEMPTS = MAX_MEMBERS_PER_ROOM * 2;
 export const TFT_ADD_DAILY_ATTEMPTS = 100;
 /**
- * TFT 방마다 하루 Riot 호출 몫 (추가, 갱신, 매일 수집 전부). 12명 방 한 회차는 보통 60 안쪽, 최악은 12 x 22 = 264.
+ * TFT 방마다 하루 Riot 호출 몫 (추가, 갱신, 매일 수집, 최근 판 채우기 전부). 멤버 첫 추가와 최근 20판 = 최대 23 안팎, 8명이 첫날에 다 차는 값.
+ * 12명 방 한 회차는 보통 60 안쪽, 최악은 12 x 22 = 264.
  * 방 하나가 Riot 하루 상한 (기본 1000) 을 혼자 태우지 못하게 함. 상한은 방 전체 합이 아니라 방 하나의 몫
  */
-export const ROOM_TFT_DAILY_CALLS = 120;
+export const ROOM_TFT_DAILY_CALLS = 300;
 /**
  * 최근 판 채우기 (games/tft-recent-fill.ts) 가 방 몫에서 남기는 양. 채우기는 급하지 않으므로 추가와 갱신이 먼저
  * - 아직 안 들어온 친구 한 명 = 6 (계정, 순위, 목록, 오늘 판 셋). 방을 만든 날에만 빈 자리만큼
@@ -156,7 +157,7 @@ export interface Room {
   /** 방이 쓰는 게임 (games/registry.ts). 옛 저장본에는 없음 = 읽을 때 maple 로 채움 */
   game?: GameId;
   /** 비메이플 게임의 갱신 시각과 마지막 갱신 결과 (메이플은 refreshedAt, lastRun 칸). room-view.ts 가 읽음 */
-  runs?: Partial<Record<GameId, { refreshedAt: number; lastRun?: { at: number; failed: number } }>>;
+  runs?: Partial<Record<GameId, { refreshedAt: number; lastRun?: LastRun }>>;
   createdAt: number;
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
@@ -176,7 +177,7 @@ export interface Room {
   /** 오늘 (KST) 이 방이 쓴 Riot 호출 수 (추가, 갱신, 매일 수집) */
   tftCalls?: { day: string; count: number };
   /** 마지막 갱신 결과. 끝난 시각과 일시 오류로 못 받은 수 */
-  lastRun?: { at: number; failed: number };
+  lastRun?: LastRun;
   /** 과거 채우기 차례. 마지막으로 하루를 받은 멤버의 공개 id, 다음은 그 뒤 멤버부터 */
   backfillCursor?: string;
   /** 편집 키 sha256 hex */
@@ -227,6 +228,12 @@ export interface StoreOptions {
   tft?: TftDeps | null;
 }
 
+/** 마지막 갱신 결과. stop = 한도로 멈춘 회차 (일시 오류와 구분해 화면이 이유를 말함) */
+export interface LastRun {
+  at: number;
+  failed: number;
+  stop?: 'budget' | 'quota';
+}
 export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy' | 'pacer';
 /** 추가 결과. duplicate 는 이미 방에 있는 멤버를 같이 돌려줌 (화면이 지금 이름을 말하게). 그 밖의 오류는 오류 이름만 */
 export type AddMemberResult = { ok: true; member: Member } | { ok: false; error: AddMemberError; member?: Member };
@@ -436,7 +443,7 @@ export class MapleRoomStore {
     else (room.runs ??= {})[game] = { ...room.runs?.[game], refreshedAt: at };
   }
 
-  private setLastRun(room: Room, game: GameId, lastRun: { at: number; failed: number }): void {
+  private setLastRun(room: Room, game: GameId, lastRun: LastRun): void {
     if (game === DEFAULT_GAME) room.lastRun = lastRun;
     else (room.runs ??= {})[game] = { refreshedAt: room.runs?.[game]?.refreshedAt ?? 0, lastRun };
   }
@@ -580,8 +587,11 @@ export class MapleRoomStore {
   quotaLeft(code: string, game?: GameId): number {
     const room = this.getRoom(code);
     if (!room) return 0;
-    // TFT 는 방별 몫이 없고 Riot 하루 상한 하나
-    if ((game ?? DEFAULT_GAME) === 'tft') return this.callsLeftFor('tft');
+    // TFT: 방 몫과 Riot 하루 상한 중 작은 쪽
+    if ((game ?? DEFAULT_GAME) === 'tft') {
+      const used = room.tftCalls?.day === kstDate(this.now()) ? room.tftCalls.count : 0;
+      return Math.max(0, Math.min(this.roomTftDailyCalls - used, this.callsLeftFor('tft')));
+    }
     return Math.max(0, this.roomLimit(room) - this.spentToday(room));
   }
 
@@ -1006,7 +1016,7 @@ export class MapleRoomStore {
       failed += left;
       retryable = true;
     }
-    this.setLastRun(room, 'tft', { at: this.now(), failed });
+    this.setLastRun(room, 'tft', { at: this.now(), failed, ...(stop === 'budget' || stop === 'quota' ? { stop } : {}) });
     this.save();
     // 하루 점을 다 받은 뒤 남은 몫으로. 한도나 키로 멈춘 회차는 다음에
     if (!stop) this.fillRecent(room, order);
@@ -1187,8 +1197,8 @@ export class MapleRoomStore {
     const left = this.cooldownLeft(code, which);
     if (left > 0) return { ok: false, error: 'cooldown', retryMs: left };
     if (which === 'tft') {
-      // 방별 몫 없음. Riot 하루 상한만
       if (this.callsLeftFor('tft') === 0) return { ok: false, error: 'budget' };
+      if (this.quotaLeft(code, 'tft') === 0) return { ok: false, error: 'quota' };
       this.setRefreshedAt(room, 'tft', this.now());
       this.lock(code).hold(this.refreshTft(room).then(() => undefined));
       return { ok: true };
