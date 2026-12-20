@@ -3,11 +3,13 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "메이플 친구방. 화면과 API 를 한 서버가 서빙. Node 내장 http 만 사용, 런타임 의존성 0",
+  "description": "硫붿씠??移쒓뎄諛? ?붾㈃怨?API 瑜????쒕쾭媛 ?쒕튃. Node ?댁옣 http 留??ъ슜, ?고????섏〈??0",
   "engines": { "node": ">=22.18" },
   "scripts": {
     "start": "node src/server.ts",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node scripts/run-tests.mjs fast",
+    "test:slow": "node scripts/run-tests.mjs slow",
+    "test:all": "node scripts/run-tests.mjs all",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

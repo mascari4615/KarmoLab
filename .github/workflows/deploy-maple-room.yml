@@ -64,7 +64,7 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:all
 
   # 공개 스위치: 저장소 변수 MAPLE_ROOM_DEPLOY_ENABLED 가 'true' 일 때만 MOIS2 에 올린다.
   # 꺼져 있으면 시험만 돈다. 급히 멈출 때 끄는 스위치로도 쓴다.
