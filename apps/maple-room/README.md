@@ -536,6 +536,30 @@ npm run typecheck
 
 LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장과 추월 계산은 올라가기만 한다고 가정하므로, TFT 방은 그 가정에 기대지 않는 줄인 구역 집합만 써야 함.
 
+### 파생 층의 게임 프로필 (`derive/profile.ts`)
+
+파생이 게임마다 달라지는 자리를 `GameProfile` 하나로 모음 (어댑터 = 수집 쪽, 프로필 = 파생 쪽). `buildRoom(input, { profile })`, `deriveBundle(input, { profile })`, `spotlightBody(room, from, prefs, upTo, profile)` 로 넘김. 라우트 (`routes/derived.ts`, `spotlight.ts`) 는 `roomProfile(store, room)` 으로 만듦. 프로필이 없으면 메이플이고, 메이플은 프로필을 붙이지 않아 출력이 이전과 한 바이트도 안 달라짐 (`maple-golden.test.ts` 가 base 9a5a23d7a 에서 뽑은 묶음 JSON 의 sha256 과 대조).
+
+- `gainKind`: `monotonic` (메이플) 은 줄어든 날을 0 으로 읽음. `signed` (TFT) 는 음수 그대로
+- `hasLevels`: false 면 레벨업 소식, 레벨 고지 (`milestones`), 도달 예상 (`reachForecast` 는 `{ target: 0, rows: [days null], first: null, text: '' }`), 주간 보스 (빈 모양), 폼 카드의 「7일당 레벨업」, 가상 출발점 (Lv1) 이 빠짐. 오늘의 한 줄은 레벨 없는 문구
+- `T` = 어댑터 `progress` 를 반올림한 BigInt (메이플은 경험치 표). 레벨 없는 게임의 보간 점은 앞 점의 lv, rate 를 그대로 (표시는 실제 점만 씀)
+- 메이플이 아닌 게임의 `exp[id]` 에만 `label` (현재 단계 글자) 와 `todayGainLabel` (`+12LP`, `-8LP`, `0`, 오늘 못 쟀으면 null) 이 붙음. 메달 `gainText`, `personalBest.bestText` 도 같은 글자. `race` 는 단위가 `LP` 이고 값이 점수 차 그대로
+
+부호 게임 (signed) 에서 정한 정의:
+
+- 하루 증가 = 그날 T - 전날 T (두 점 모두 실제). 음수 = 하락, 0 = 쉼, 양수 = 성장
+- 쉼 연속 (`idleStreak`) 은 증가가 정확히 0 인 날만. 하락 날은 쉼이 아님
+- 성장 연속 (`growthStreak`, 연속 성장 칭호, 단짝 연속) 은 양수만 셈. 하락과 0 모두 연속을 끊음
+- 메달: 그날 증가가 양수인 사람만 1, 2, 3등. 하락과 0 은 메달 없음. 잰 사람이 둘 이상인 날만
+- 완벽한 주: 7칸 모두 up. 점은 up (양수), rest (0), down (음수, 부호 게임만), gap, out
+- 주 마감 레이스: 합은 부호 그대로 (음수 가능), 등수는 합 순서. 점은 up, rest, down, none, future. 1등과의 차와 하루 필요량 계산은 그대로
+- 주 비교 (`weekVsLast`), 오늘의 사실 (`dailyFact`), 궁합 (`chemistry`) 도 하락을 0 으로 누르지 않음. 궁합은 평균 절댓값으로 나눠 모양만 비교
+- 빙고의 「쉬고 온 날」 연속은 하락 날에서 끊김
+- 소식: 하락은 `drop` 소식 (`가 -8LP 하락`). 「사망 추정」 (`regress`) 은 메이플 (단조) 만
+- 나머지 「오른 날」 판정 (`gain > 0`) 은 그대로라 하락은 오른 날이 아님
+
+아직 안 한 것: `titles` 칭호 문구, `symbol`, `hexa`, `items`, 레벨 게이지와 레벨 레이스 같은 레벨 구역은 레벨 없는 게임에서 의미 없는 값을 낼 수 있음 (던지지는 않음, `profile-spotlight.test.ts`). 구역 선택 (화면) 은 UI 쪽 몫. `contests`, `insights`, `records`, `votes` 라우트의 `buildRoom` 은 아직 프로필을 안 넘김.
+
 ## 병렬 작업 규칙
 
 여러 작업이 동시에 붙어도 충돌이 줄 단위 (등록 목록 한 줄) 로만 나게 파일을 나눈다. 자기 묶음 파일만 고치고, 공용 파일 (`core.js`, `chart.js`, `app.css`, `store.ts`, `collect/nexon.ts`, `http.ts`) 을 바꿔야 하면 한 커밋에 그 변경만 먼저 올리고 알린다.
