@@ -1,7 +1,7 @@
 // 첫 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-home.test.ts). 붙이기와 누르기는 home.js, 모양은 css/home.css
 // - 롤토체스: 고른 친구가 자주 쓴 챔피언의 큰 그림 옆에 순위, 아래에 같이한 판과 맞대결. 재료 = 방 응답의 tft (src/games/tft/together.ts), 지금 시즌만
 // - 메이플: 마을에 순위대로 선 캐릭터, 아래에 시즌 달리기, 소식, 곧 추월. 재료 = 파생 묶음 (derived.js)
-// - 자세한 값은 「기록 자세히」 펼침, 나머지 구역 전부는 「전체 기록」 (주소 /all)
+// - 자세한 값은 「기록 자세히」 펼침, 더 보려면 「전체 기록」 (주소 /all, all-view.js)
 import { esc, prog, visible, lastPoint, isStale, state, allHash } from './core.js';
 import { tftTier, tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
@@ -9,22 +9,22 @@ import { faceAvatar } from './face.js';
 import { ago, big, eok, md, tidy } from './format.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
-const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-const RIGHT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+export const RIGHT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 /** 처음 보이는 같이한 판 수 (맨 위 큰 판 하나 뒤), 소식 수, 마을에 서는 캐릭터 수 */
 const GAMES_SHOWN = 3, NEWS_SHOWN = 3, NEWS_MAX = 12, CAST_MAX = 6;
 /** 이보다 많으면 순위 줄을 낮게 */
-const ROOMY = 5;
+export const ROOMY = 5;
 /** 이보다 길면 이름을 작게 */
 const LONG_NAME = 9;
 
 const round = (cls, html) => `<div class="${cls}">${html}</div>`;
-const head = (title, note = '') => `<div class="h-hd"><h2>${title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
+export const head = (title, note = '') => `<div class="h-hd"><h2>${title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 // 얼굴 옆에는 늘 이름 글자가 있어 (폰의 좁은 줄은 화면 읽기용으로만) 그림은 읽지 않음
-const face = (m) => faceAvatar(m, null);
-const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
-const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
-const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
+export const face = (m) => faceAvatar(m, null);
+export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
+export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
+export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
 
 /** 작은 순위표. rows = [이름, 값, 글자]. 값이 null 이면 맨 아래 「-」 */
 export function board(title, rows) {
@@ -32,7 +32,7 @@ export function board(title, rows) {
   return `<div><h3>${title}</h3>${sorted.map(([n, v, s]) => `<p${v && v === sorted[0][1] ? ' class="top"' : ''}><span>${esc(n)}</span><span>${v == null ? '-' : esc(s)}</span></p>`).join('')}</div>`;
 }
 
-const allLink = () => `<a class="h-all" href="${esc(allHash())}">전체 기록${RIGHT}</a>`;
+const allLink = () => `<a class="h-all" href="${esc(allHash())}" data-key="nav:all">전체 기록${RIGHT}</a>`;
 const foot = (ui, body) => `<div class="h-more"><button type="button" class="h-fold" data-key="more" aria-expanded="${ui.more}">기록 자세히${DOWN}</button>`
   + `${allLink()}</div>${ui.more ? body() : ''}`;
 
@@ -45,7 +45,7 @@ export function emptyHome(game) {
 
 // ---- 롤토체스 ----
 
-const tierOf = (m) => { const p = lastPoint(m); return tftTier(p?.tierLabel, p?.lv); };
+export const tierOf = (m) => { const p = lastPoint(m); return tftTier(p?.tierLabel, p?.lv); };
 /** 점수 순, 배치 전은 뒤로 */
 export const tftOrder = (members) => [...members].sort((a, b) => Number(tierOf(a).unranked) - Number(tierOf(b).unranked) || (lastPoint(b)?.lv ?? 0) - (lastPoint(a)?.lv ?? 0));
 
@@ -61,13 +61,13 @@ export function versus(games, me, members) {
   }).sort((x, y) => y[1] + y[2] - x[1] - x[2]);
 }
 
-function unit([id, star], champs) {
+export function unit([id, star], champs) {
   const c = champs[id];
   const stars = star > 3 ? `${star}★` : star > 1 ? '★'.repeat(star) : '';
   const name = c?.name ?? '';
   return `<span class="h-un" title="${esc(`${name} ${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
 }
-const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
+export const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
   + `${r.u.length ? `<div class="h-us">${r.u.map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
 
 export function tftHome(room, ui, now = Date.now()) {
@@ -106,7 +106,7 @@ export function tftHome(room, ui, now = Date.now()) {
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
   const details = () => `<div class="h-det"><p class="h-cap">최근 ${RECENT_GAMES}판 등수, 왼쪽이 최신</p>${list.map((m) => {
     const s = sum.get(m);
-    const note = !s ? '이번 시즌 기록 없음' : s.list.length >= RECENT_GAMES ? '' : m.recentTodo && room.filling ? '판 받는 중' : `${m.recentTodo ? '받은 기록' : '이번 시즌'} ${s.list.length}판`;
+    const note = gamesNote(room, m, s);
     return `<div class="h-rc"><div class="w">${face(m)}<span>${esc(m.name)}${note ? `<small>${note}</small>` : ''}</span></div><div class="sq">${(s?.list ?? []).map((p) => `<i class="p${p}">${p}</i>`).join('')}</div><strong>${s ? s.avg.toFixed(1) : '-'}<small>평균</small></strong></div>`;
   }).join('')}<div class="h-tb">${board('최근 1등', list.map((m) => [m.name, sum.get(m)?.firsts, `${sum.get(m)?.firsts}번`]))}`
     + `${board('최근 꼴찌', list.map((m) => { const n = sum.get(m)?.list.filter((p) => p === 8).length; return [m.name, n, `${n}번`]; }))}`
@@ -115,11 +115,14 @@ export function tftHome(room, ui, now = Date.now()) {
   return hero + round('h-in', duo + foot(ui, details));
 }
 
+/** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */
+export const gamesNote = (room, m, s) => (!s ? (m.recentTodo && room.filling ? '판 받는 중' : '이번 시즌 기록 없음') : s.list.length >= RECENT_GAMES ? '' : m.recentTodo && room.filling ? '판 받는 중' : `${m.recentTodo ? '받은 기록' : '이번 시즌'} ${s.list.length}판`);
+
 // ---- 메이플 ----
 
 /** 받침에 따라 조사. 한글이 아닌 이름은 받침 없음으로 */
 export const josa = (name, withFinal, without) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c < 11172 && c % 28 ? withFinal : without); };
-const body = (m, cls = '') => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m, null)}</span>`);
+export const body = (m, cls = '') => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m, null)}</span>`);
 
 /** 가장 먼저 일어날 추월 하나 { days, lo, hi }. 예상이 없으면 null */
 export function nextPass(d, by) {
@@ -134,7 +137,7 @@ export function nextPass(d, by) {
 }
 
 /** 소식 글 다듬기: 칭호 머리, 덧붙은 괄호를 뺌 */
-const newsText = (s) => tidy(s.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\(하루[^)]*\)/, '').replace(/도착 \(방 \d+착\)/, '달성'));
+export const newsText = (s) => tidy(s.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\(하루[^)]*\)/, '').replace(/도착 \(방 \d+착\)/, '달성'));
 
 const lastValue = (line) => line?.values.findLast((n) => n != null) ?? null;
 function lane(m, line, d, max) {
@@ -150,11 +153,14 @@ function lane(m, line, d, max) {
     + `<div class="way"><i style="width:${w}%"></i><i style="left:${y}%;width:${(w - y).toFixed(1)}%"></i><span style="left:${w}%">${body(m)}</span></div><strong>${d.firstDay ? '' : esc(line?.totalText ?? '-')}</strong></div>`;
 }
 
+/** 총 경험치 순. 계산 전이면 레벨 순 */
+export const mapleOrder = (people, d) => [...people].sort((a, b) => (d && !d.error ? (d.exp[a.id]?.rank ?? 99) - (d.exp[b.id]?.rank ?? 99) : 0) || prog(lastPoint(b)) - prog(lastPoint(a)));
+
 export function mapleHome(room, d, ui) {
   const people = visible().filter((m) => m.series.length);
   if (!people.length) return emptyHome('maple');
   const ok = d && !d.error;
-  const order = [...people].sort((a, b) => (ok ? (d.exp[a.id]?.rank ?? 99) - (d.exp[b.id]?.rank ?? 99) : 0) || prog(lastPoint(b)) - prog(lastPoint(a)));
+  const order = mapleOrder(people, d);
   const by = new Map(order.map((m) => [m.id, m]));
   const gain = (m) => (ok && !d.firstDay ? Number(d.exp[m.id]?.todayGain ?? 0) : 0);
   const top = order.reduce((a, b) => (gain(b) > gain(a) ? b : a));

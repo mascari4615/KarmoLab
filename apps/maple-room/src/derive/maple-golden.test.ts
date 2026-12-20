@@ -2,6 +2,7 @@
  * 메이플 출력 동일성 (golden).
  * - 게임 프로필 (profile.ts) 을 끼우기 전 코드 (base 9a5a23d7a) 에서 뽑은 묶음 JSON 의 sha256 목록이 fixtures/golden-maple-derive.json
  * - 이후 코드의 출력이 한 바이트라도 달라지면 어느 구역이 달라졌는지 이름으로 실패함
+ * - 2026-12-20 edge/bundle 만 다시 뽑음: race.lines 에 채운 날 filled 추가 (그 칸을 빼면 예전 값과 같음)
  * - 다시 뽑기 (의도한 메이플 출력 변경 때만): GOLDEN_WRITE=1 node src/derive/maple-golden.test.ts
  */
 import test from 'node:test';

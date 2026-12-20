@@ -26,7 +26,7 @@ export const prog = (p) => p.lv + (p.rate || 0) / 100;
 export const fmt = big;
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
 // 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-day2, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
-const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/g\/([a-z]{2,8}))?(?:\/(all))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', game: m[3] || '', all: Boolean(m[4]), member: m[5] || '', tab: m[5] || '', query: m[6] || '' } : { code: '', key: '', game: '', member: '', tab: '', query: '' }; };
+const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/g\/([a-z]{2,8}))?(?:\/(all)(?:\/([a-z]{2,8}))?)?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', game: m[3] || '', all: Boolean(m[4]), view: m[5] || '', member: m[6] || '', tab: m[7] || '', query: m[8] || '' } : { code: '', key: '', game: '', member: '', tab: '', query: '' }; };
 export const code = () => (hashParts().code.startsWith('demo') ? '' : hashParts().code);
 export const editKey = () => hashParts().key;
 // 멤버 상세 조각. 없으면 member 가 빈 문자열
@@ -35,14 +35,18 @@ export const detailTarget = () => { const h = hashParts(); return { member: h.me
 export const selectedGame = () => hashParts().game;
 // 상세 조각을 뺀 방 주소 (#코드, #코드/키, #코드/키/g/게임, #demo)
 export const roomHash = () => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + (h.game ? '/g/' + h.game : '') : ''; };
-// 전체 기록 (주소 /all). 없으면 방 첫 화면. 캐릭터 상세는 전체 기록 위에 뜸
+// 전체 기록 (주소 /all/<쪽>, 쪽 = js/all-view.js PAGES). 없으면 방 첫 화면. 옛 구역 화면은 /all/more, 캐릭터 상세는 그 위에 뜸
+const OLD = 'more';
 export const isAll = () => hashParts().all;
-export const allHash = () => roomHash() + '/all';
+export const allView = () => hashParts().view || '';
+export const allHash = (view = '') => roomHash() + '/all' + (view ? '/' + view : '');
 /** 지금 보는 쪽 (첫 화면이나 전체 기록) 주소. 상세를 여닫을 때 */
-export const viewHash = () => roomHash() + (isAll() ? '/all' : '');
+export const viewHash = () => roomHash() + (isAll() ? '/all' + (allView() ? '/' + allView() : '') : '');
 /** 방 첫 화면인가 */
 export const isHome = () => !isAll() && !hashParts().member;
-/** 첫 화면 그리기 (js/home.js 가 채움). 비어 있으면 늘 전체 기록 */
+/** 새 모습 화면인가 (첫 화면과 전체 기록 네 쪽). 아니면 옛 구역 화면 */
+export const isPlain = () => !hashParts().member && !(isAll() && allView() === OLD);
+/** 첫 화면과 전체 기록 네 쪽 그리기 (js/home.js 가 채움). 비어 있으면 늘 옛 구역 */
 export const homeScreen = { render: null };
 // 같은 방의 다른 게임 보기 주소
 export const gameHash = (game) => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + '/g/' + game : ''; };
@@ -104,8 +108,8 @@ export function resolvePeriod(p, bounds) {
   return from <= to ? { from, to, kind } : null;
 }
 export function viewerPeriod() {
-  // 첫 화면은 늘 방 기본 기간 (기간 칩이 전체 기록에만 있음)
-  if (homeScreen.render && isHome()) return null;
+  // 새 모습 화면은 늘 방 기본 기간 (기간 칩이 옛 구역 화면에만 있음)
+  if (homeScreen.render && isPlain()) return null;
   const q = new URLSearchParams(hashParts().query);
   let p = RELATIVE.has(q.get('k')) ? { kind: q.get('k') } : q.get('from') && q.get('to') ? { from: q.get('from'), to: q.get('to'), kind: q.get('k') || '' } : null;
   if (!p) { try { p = JSON.parse(localStorage.getItem(periodStoreKey()) || 'null'); } catch { p = null; } }
@@ -188,10 +192,10 @@ export function render() {
   const vis = visible();
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '선택한 멤버 없음' : '멤버 없음' };
-  const home = isHome() && Boolean(homeScreen.render);
+  const home = isPlain() && Boolean(homeScreen.render);
   $('room').classList.toggle('at-home', home);
   document.body?.classList?.toggle('at-home', home);
-  // 첫 화면에서는 전체 기록 구역을 안 그림 (구역마다 따로 받는 묶음도 안 부름)
+  // 새 모습 화면에서는 옛 구역을 안 그림 (구역마다 따로 받는 묶음도 안 부름)
   if (home) {
     homeScreen.render(ctx);
     for (const f of afterRender) f(ctx);
@@ -281,7 +285,7 @@ export async function load(quiet) {
   paintGame(game);
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
-  for (const id of ['logo', 'backHome']) $(id).href = roomHash();
+  $('logo').href = roomHash(); $('backHome').href = allHash();
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만

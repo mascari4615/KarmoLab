@@ -59,7 +59,7 @@ function publicMember(m: Member, store: MapleRoomStore, home: TftHome | null) {
 /** 롤토체스 첫 화면 재료. 그림은 모두 같은 출처 대리 경로로, 이름을 모르는 챔피언은 champs 에 없음 */
 function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
   const champs: Record<string, { name: string; icon: string | null }> = {};
-  for (const g of home.together) for (const r of g.r) for (const [id] of r.u) {
+  for (const { u } of [...home.together.flatMap((g) => g.r), ...Object.values(home.recent).flat()]) for (const [id] of u) {
     const c = champs[id] ? undefined : store.championOf(id);
     if (c) champs[id] = { name: c.name, icon: registerImage(c.icon, 'icon') };
   }
@@ -70,7 +70,7 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
       return [id, { emblem: registerImage(store.emblemUrlOf(m), 'icon'), art: registerImage(art?.art, 'art'), artName: art?.name ?? null, stars: home.stars[id] ?? 0 }];
     }),
   );
-  return { season: home.season, together: home.together, champs, people };
+  return { season: home.season, together: home.together, recent: home.recent, champs, people };
 }
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */

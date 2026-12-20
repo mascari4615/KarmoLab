@@ -1,14 +1,15 @@
-// 방 첫 화면 붙이기와 누르기. 글은 home-view.js, 모양은 css/home.css
+// 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 고른 친구와 펼침은 이 탭에서만 기억. 방이나 게임이 바뀌면 처음으로
-import { $, state, homeScreen, code, render } from './core.js';
+import { $, state, homeScreen, code, render, isAll, allView, isPlain, roomHash } from './core.js';
 import { currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
+import { allPage } from './all-view.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, more: false, news: false });
-let ui = fresh(), where = '', last = '';
+const fresh = () => ({ me: '', op: 0, all: false, more: false, news: false, sort: '', pick: '', gm: null, pair: '', n: {} });
+let ui = fresh(), where = '', last = '', page = '';
 
 /** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */
 const FOOT = 201;
@@ -34,7 +35,11 @@ function paint() {
   const game = currentGame();
   const key = `${code()}|${game}`;
   if (key !== where) { where = key; ui = fresh(); last = ''; }
-  const html = game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, derived(), ui);
+  // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
+  const view = isAll() ? `all/${allView()}` : '';
+  if (view !== page) { page = view; ui.n = {}; }
+  const d = game === 'tft' ? null : derived();
+  const html = isAll() ? allPage(game, allView(), state.room, d, ui) : game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui);
   document.body.dataset.game = game;
   if (html === last) return;
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
@@ -47,16 +52,26 @@ function paint() {
   if (focus) box.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 homeScreen.render = paint;
+// 같은 방 안에서 쪽만 바뀌면 방을 다시 받기 전에 바로 그림 (받은 뒤 값이 같으면 그대로)
+let at = roomHash();
+addEventListener('hashchange', () => { const same = at === roomHash(); at = roomHash(); if (same && state.room && isPlain()) render(); });
 
 box.addEventListener('click', (e) => {
   const key = e.target.closest('[data-key]')?.dataset.key;
   if (!key) return;
   const [k, v] = key.split(':');
+  if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (k === 'me') ui.me = v;
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
+  else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);
+  else if (k === 'pick') { ui.pick = v; ui.gm = null; ui.n = {}; }
+  else if (k === 'sort' || k === 'pair') { ui[k] = v; delete ui.n.duel; }
+  else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'retry') { retryDerived(); render(); return; }
   else ui[k] = !ui[k];
   paint();
+  // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
+  if (k === 'n' && !box.contains(document.activeElement)) box.querySelector(`[data-from="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
 });
 // 고르기 전에 큰 그림을 미리 받음
 const preload = (e) => { const src = e.target.closest?.('[data-art]')?.dataset.art; if (src) new Image().src = src; };

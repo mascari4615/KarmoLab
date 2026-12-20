@@ -61,7 +61,7 @@ export function jsonSafe<T>(v: T): unknown {
 /** 시즌 레이스: 출발일 값을 0 으로 맞춘 총 경험치 누적 (억 단위 Number, 그래프용) */
 export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string = room.today) {
   const first = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0];
-  if (!first) return { start: seasonStart, unit: '억', dates: [] as string[], lines: [] as Array<{ memberId: string; values: Array<number | null>; totalText: string }> };
+  if (!first) return { start: seasonStart, unit: '억', dates: [] as string[], lines: [] as Array<{ memberId: string; values: Array<number | null>; totalText: string; filled?: string[] }> };
   const start = first > seasonStart ? first : seasonStart;
   const other = isOtherGame(room);
   const from = [start, addDays(upTo, -(SERIES_DAYS - 1))].sort()[1];
@@ -77,7 +77,9 @@ export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string 
       return other ? Number(p.T - base.T) : Number((p.T - base.T) / 1_000_000n) / 100;
     });
     const last = lastOnOrBefore(t, upTo);
-    return { memberId: t.id, values, totalText: base && last ? (other ? profileOf(room).formatGain(last.T - base.T) : formatExp(last.T - base.T)) : '-' };
+    // 기록이 빠져 앞뒤로 채운 날. 하루 몫을 세는 화면이 추정값을 실제처럼 쓰지 않게
+    const filled = dates.filter((d) => t.byDate.get(d)?.filled);
+    return { memberId: t.id, values, ...(filled.length ? { filled } : {}), totalText: base && last ? (other ? profileOf(room).formatGain(last.T - base.T) : formatExp(last.T - base.T)) : '-' };
   });
   return { start, unit: other ? profileOf(room).gainUnit : '억', dates, lines };
 }
