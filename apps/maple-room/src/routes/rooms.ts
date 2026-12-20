@@ -21,6 +21,7 @@ import { gameIds } from '../games/registry.ts';
 import type { GameId } from '../games/adapter.ts';
 import { detectGame } from '../store.ts';
 import { publicRecent } from '../games/tft/recent.ts';
+import { tftHome, type TftHome } from '../games/tft/together.ts';
 import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 
 export interface RoomsOptions {
@@ -31,7 +32,7 @@ export interface RoomsOptions {
 }
 
 /** 화면에 내보내는 멤버 필드만. ocid 와 그 앞 12자, 못 받은 날짜 목록은 서버 전용. id 는 무작위 공개 id */
-function publicMember(m: Member, store: MapleRoomStore) {
+function publicMember(m: Member, store: MapleRoomStore, home: TftHome | null) {
   // 메이플 = 넥슨 캐릭터 그림, TFT = Data Dragon 프로필 아이콘. 둘 다 같은 출처 대리 경로로만
   const image = registerImage(m.image, 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
   return {
@@ -44,8 +45,8 @@ function publicMember(m: Member, store: MapleRoomStore) {
     guild: m.guild,
     created: m.created,
     series: m.series,
-    // TFT 최근 판: 시각과 등수만 (판 id 는 서버 전용)
-    ...(m.recent ? publicRecent(m.recent) : {}),
+    // TFT 최근 판: 지금 시즌의 시각과 등수만 (판 id 는 서버 전용)
+    ...(m.recent ? publicRecent(m.recent, home?.season ?? null, home?.since) : {}),
     // 그림은 같은 출처 대리 경로로만 (넥슨, Data Dragon URL 은 안 나감)
     ...(image ? { image } : {}),
     ...(m.hidden ? { hidden: true } : {}),
@@ -55,9 +56,28 @@ function publicMember(m: Member, store: MapleRoomStore) {
   };
 }
 
+/** 롤토체스 첫 화면 재료. 그림은 모두 같은 출처 대리 경로로, 이름을 모르는 챔피언은 champs 에 없음 */
+function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
+  const champs: Record<string, { name: string; icon: string | null }> = {};
+  for (const g of home.together) for (const r of g.r) for (const [id] of r.u) {
+    const c = champs[id] ? undefined : store.championOf(id);
+    if (c) champs[id] = { name: c.name, icon: registerImage(c.icon, 'icon') };
+  }
+  const people = Object.fromEntries(
+    members.map((m) => {
+      const id = publicId(m);
+      const art = (home.favorites[id] ?? []).map((c) => store.championOf(c)).find((c) => c?.art);
+      return [id, { emblem: registerImage(store.emblemUrlOf(m), 'icon'), art: registerImage(art?.art, 'art'), artName: art?.name ?? null, stars: home.stars[id] ?? 0 }];
+    }),
+  );
+  return { season: home.season, together: home.together, champs, people };
+}
+
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
 function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId) {
   const room = roomView(full, game);
+  const shown = room.members.filter((m) => !m.hidden);
+  const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent }))) : null;
   return {
     code: room.code,
     name: room.name,
@@ -80,7 +100,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId)
     autoRefreshMs: store.autoRefreshAfter(room.code, game),
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
-    members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map((m) => ({ ...publicMember(m, store), ...freshness(room, m, store.isBusy(room.code)) })),
+    ...(home ? { tft: tftView(home, shown, store) } : {}),
+    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 
@@ -155,6 +176,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       store.touch(code);
       const game = pickGame(store.getRoom(code)!, query.get('game'));
       store.autoRefreshIfStale(code, game);
+      if (game === 'tft') await store.artReady();
       return send(res, 200, view(store.getRoom(code)!, store, canEdit, game));
     }
     if (method !== 'POST') return send(res, 405, { error: 'method' });

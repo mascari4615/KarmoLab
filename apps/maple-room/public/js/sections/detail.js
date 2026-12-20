@@ -4,7 +4,7 @@
 // - 첫 탭은 요약 (넥슨 호출 0, 상세 몫 안 씀. 모양은 js/detail.js). 넥슨 탭은 누를 때만 받음. 탭이 많아 탭 줄은 가로 스크롤 (.seg), 고른 탭이 보이게 굴림
 // - 아이콘은 서버가 바꿔 준 같은 출처 경로 /img/item/<해시> 만 (CSP img-src 'self')
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
-import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
+import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, viewHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
 import { drawLines } from '../chart.js';
 import { md, lv as lvText, num, clock } from '../format.js';
 import { summaryHtml, drawRadar } from '../detail.js';
@@ -22,8 +22,8 @@ const LOCAL_TABS = new Set(['summary', 'history']);
 const got = new Map();
 let graph = 'prog';
 
-const open = (id, tab = DEFAULT_TAB) => { location.hash = roomHash() + '/m/' + id + '/' + tab; };
-const close = () => { location.hash = roomHash(); };
+const open = (id, tab = DEFAULT_TAB) => { location.hash = viewHash() + '/m/' + id + '/' + tab; };
+const close = () => { location.hash = viewHash(); };
 const roomId = () => (isDemo() ? demoRoomId() : code());
 const detailUrl = (id, tab) => (isDemo() ? demoUrl(`api/demo/members/${encodeURIComponent(id)}/detail/${tab}`) : `${API}/${code()}/members/${encodeURIComponent(id)}/detail/${tab}`);
 // 공유 링크는 보기 링크 (편집 키 없음)

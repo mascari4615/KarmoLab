@@ -2,6 +2,7 @@
  * Data Dragon (Riot 정적 그림 서버) 면. 키가 필요 없고 Riot API 호출 몫에도 안 셈.
  * - 프로필 아이콘 그림 주소: https://ddragon.leagueoflegends.com/cdn/<버전>/img/profileicon/<id>.png
  * - 버전은 api/versions.json 첫 항목을 하루 캐시. 못 받으면 마지막으로 알려진 상수 (옛 버전에 없는 새 아이콘은 그림이 안 떠 글자 원으로 되돌아감)
+ * - 챔피언 이름과 아이콘 (tft-champion), 큰 그림 (champion/splash), 티어 문장 (tft-regalia) 도 같은 서버. 목록은 버전마다 한 번 받아 메모리에 둠
  * - 멤버에는 아이콘 id 숫자만 저장하고 주소는 조립해서 씀. 화면에는 routes/img.ts 대리 경로로만 나감
  */
 export const DDRAGON_HOST = 'ddragon.leagueoflegends.com';
@@ -22,6 +23,54 @@ export function profileIconUrl(iconId: unknown, version: string): string | null 
   return `https://${DDRAGON_HOST}/cdn/${version}/img/profileicon/${iconId}.png`;
 }
 
+const REGALIA = ['iron', 'bronze', 'silver', 'gold', 'platinum', 'emerald', 'diamond', 'master', 'grandmaster', 'challenger'];
+/** 티어 문장 그림 주소. 배치 전 (null) 은 Provisional */
+export function emblemUrl(tier: string | null | undefined, version: string): string | null {
+  const key = tier?.toLowerCase();
+  if (!VERSION.test(version) || (key && !REGALIA.includes(key))) return null;
+  return `https://${DDRAGON_HOST}/cdn/${version}/img/tft-regalia/${key ? key[0].toUpperCase() + key.slice(1) : 'Provisional'}.png`;
+}
+
+/** 첫 화면 큰 그림의 스킨 번호. 없으면 0 (기본 그림은 모든 챔피언에 있음) */
+const ART_SKIN: Record<string, number> = { Leona: 53, KSante: 18, DrMundo: 3, Galio: 5 };
+/** 이름이 롤 본편과 다른 챔피언 */
+const ART_ALIAS: Record<string, string> = { Wukong: 'MonkeyKing' };
+
+/** 롤토체스 챔피언 id (예: TFT19_Leona, DA_Akali_TrueDamage19) 에서 롤 본편 챔피언 열쇠. 본편에 없는 유닛이면 null */
+export function championKey(unitId: string, keys: readonly string[]): string | null {
+  const name = unitId.replace(/^[A-Za-z]{2,4}\d*_(?:\d+_)?/, '');
+  const alias = Object.keys(ART_ALIAS).find((a) => name.startsWith(a));
+  if (alias) return ART_ALIAS[alias];
+  const low = name.toLowerCase();
+  return keys.filter((k) => low.startsWith(k.toLowerCase())).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+export interface TftChampion {
+  name: string;
+  /** 작은 얼굴 그림 주소 */
+  icon: string;
+  /** 큰 그림 주소. 롤 본편에 없는 유닛은 null */
+  art: string | null;
+}
+
+/** 두 목록 (tft-champion.json, champion.json) 에서 챔피언 표. 모양이 다르면 빈 표 */
+export function championTable(tft: unknown, lol: unknown, version: string): Map<string, TftChampion> {
+  const data = (v: unknown): Record<string, any> => (v as { data?: Record<string, any> } | null)?.data ?? {};
+  const keys = Object.keys(data(lol));
+  const out = new Map<string, TftChampion>();
+  for (const c of Object.values(data(tft))) {
+    const file = c?.image?.icon ?? c?.image?.full;
+    if (typeof c?.id !== 'string' || typeof c.name !== 'string' || typeof file !== 'string') continue;
+    const key = championKey(c.id, keys);
+    out.set(c.id, {
+      name: c.name,
+      icon: `https://${DDRAGON_HOST}/cdn/${version}/img/tft-champion/${file}`,
+      art: key ? `https://${DDRAGON_HOST}/cdn/img/champion/splash/${key}_${ART_SKIN[key] ?? 0}.jpg` : null,
+    });
+  }
+  return out;
+}
+
 export interface DdragonFetchResponse {
   ok: boolean;
   json(): Promise<unknown>;
@@ -39,6 +88,9 @@ export class DdragonVersions {
   /** 다음에 받아도 되는 시각 */
   private nextAt = 0;
   private inflight: Promise<void> | null = null;
+  private table = new Map<string, TftChampion>();
+  /** 표를 만든 버전. 버전이 바뀌면 다시 받음 */
+  private tableVersion = '';
 
   constructor(options: DdragonOptions = {}) {
     this.now = options.now ?? Date.now;
@@ -50,7 +102,12 @@ export class DdragonVersions {
     return this.version;
   }
 
-  /** 하루가 지났으면 versions.json 을 받아 첫 항목을 저장. 실패해도 던지지 않고 이전 값을 유지 */
+  /** 챔피언 이름과 그림. 아직 못 받았으면 undefined */
+  champion(id: string): TftChampion | undefined {
+    return this.table.get(id);
+  }
+
+  /** 하루가 지났으면 versions.json 을 받아 첫 항목을 저장하고 챔피언 표를 맞춤. 실패해도 던지지 않고 이전 값을 유지 */
   refresh(): Promise<void> {
     if (!this.f || this.now() < this.nextAt) return Promise.resolve();
     if (this.inflight) return this.inflight;
@@ -68,10 +125,31 @@ export class DdragonVersions {
       } catch {
         /* 못 받음 = 이전 값 유지 */
       }
+      ok = (await this.loadTable(f)) && ok;
       this.nextAt = this.now() + (ok ? DDRAGON_VERSION_TTL_MS : DDRAGON_RETRY_MS);
     })().finally(() => {
       this.inflight = null;
     });
     return this.inflight;
+  }
+
+  private async loadTable(f: NonNullable<DdragonOptions['fetch']>): Promise<boolean> {
+    if (this.tableVersion === this.version) return true;
+    const version = this.version;
+    try {
+      const [tft, lol] = await Promise.all(
+        ['ko_KR/tft-champion', 'en_US/champion'].map(async (name) => {
+          const res = await f(`https://${DDRAGON_HOST}/cdn/${version}/data/${name}.json`);
+          return res.ok ? res.json() : null;
+        }),
+      );
+      const table = championTable(tft, lol, version);
+      if (!table.size) return false;
+      this.table = table;
+      this.tableVersion = version;
+      return true;
+    } catch {
+      return false; // 이전 표 유지, 다음 refresh 에 다시
+    }
   }
 }

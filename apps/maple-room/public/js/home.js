@@ -1,0 +1,78 @@
+// 방 첫 화면 붙이기와 누르기. 글은 home-view.js, 모양은 css/home.css
+// - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
+// - 고른 친구와 펼침은 이 탭에서만 기억. 방이나 게임이 바뀌면 처음으로
+import { $, state, homeScreen, code, render } from './core.js';
+import { currentGame } from './games.js';
+import { derived, retryDerived } from './derived.js';
+import { tftHome, mapleHome } from './home-view.js';
+
+const box = $('home');
+const fresh = () => ({ me: '', op: 0, all: false, more: false, news: false });
+let ui = fresh(), where = '', last = '';
+
+/** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */
+const FOOT = 201;
+const heights = new Map();
+function measure(img) {
+  const set = (h) => img.parentElement?.style.setProperty('--h', h);
+  const known = heights.get(img.src);
+  if (known) { set(known); return; }
+  if (!img.naturalWidth) return;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const { data } = ctx.getImageData(0, 0, c.width, c.height);
+  let top = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 60) { top = Math.floor(i / 4 / c.width); break; }
+  const h = Math.min(130, Math.max(50, FOOT - top));
+  heights.set(img.src, h);
+  set(h);
+}
+
+function paint() {
+  const game = currentGame();
+  const key = `${code()}|${game}`;
+  if (key !== where) { where = key; ui = fresh(); last = ''; }
+  const html = game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, derived(), ui);
+  document.body.dataset.game = game;
+  if (html === last) return;
+  const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
+  const art = box.querySelector('.h-art')?.getAttribute('src');
+  box.innerHTML = html;
+  last = html;
+  const now = box.querySelector('.h-art');
+  if (now && now.getAttribute('src') !== art) now.classList.add('in');
+  for (const img of box.querySelectorAll('.h-spr img')) img.complete ? measure(img) : img.addEventListener('load', () => measure(img), { once: true });
+  if (focus) box.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+}
+homeScreen.render = paint;
+
+box.addEventListener('click', (e) => {
+  const key = e.target.closest('[data-key]')?.dataset.key;
+  if (!key) return;
+  const [k, v] = key.split(':');
+  if (k === 'me') ui.me = v;
+  else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
+  else if (k === 'retry') { retryDerived(); render(); return; }
+  else ui[k] = !ui[k];
+  paint();
+});
+// 고르기 전에 큰 그림을 미리 받음
+const preload = (e) => { const src = e.target.closest?.('[data-art]')?.dataset.art; if (src) new Image().src = src; };
+box.addEventListener('pointerover', preload);
+box.addEventListener('focusin', preload);
+// 그림을 못 받으면: 큰 그림은 티어 색 바탕, 마을은 하늘, 나머지는 빈 칸
+box.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img.tagName !== 'IMG') return;
+  if (img.classList.contains('h-art')) img.parentElement.classList.add('noart');
+  if (!img.isConnected || img.closest('.av')) return; // 얼굴은 face.js 가 글자로 바꿈
+  const un = img.closest('.h-un'), spr = img.closest('.h-spr'), row = img.parentElement.classList.contains('h-fr');
+  const spare = document.createElement(un ? 'b' : 'span');
+  if (un) spare.textContent = img.alt.slice(0, 2);
+  else if (spr) { spr.classList.add('none'); spare.className = 'av'; spare.style.setProperty('--c', '#c5cad6'); spare.textContent = [...spr.dataset.name][0]; }
+  else if (row) spare.className = 'h-ph';
+  else { img.remove(); return; }
+  img.replaceWith(spare);
+}, true);

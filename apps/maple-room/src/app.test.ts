@@ -1,5 +1,5 @@
 /**
- * 카모지지 시험. 넥슨은 가짜로 교체.
+ * KarmoGG 시험. 넥슨은 가짜로 교체.
  * - 봇에서 옮겨 온 5개: 방 만들기와 과거 채우기, 없는 닉과 중복, 갱신 간격, 이상한 요청, 키 없음
  * - 추가: 동시 추가 경합, 저장 파일 원자적 쓰기, 지난 실시간 점 교체, 화면 제공, 모의 방 분리
  */
@@ -252,7 +252,7 @@ describe('maple room', () => {
     assert.match(res.headers.get('content-type') ?? '', /text\/html/);
     assert.match(res.headers.get('content-security-policy') ?? '', /connect-src 'self'/);
     assert.match(res.headers.get('content-security-policy') ?? '', /script-src 'self';/, '인라인 스크립트 없음');
-    assert.match(await res.text(), /카모지지/);
+    assert.match(await res.text(), /KarmoGG/);
   });
 
   it('화면 모듈은 public/js, css 아래 파일만', async () => {

@@ -1,5 +1,5 @@
 /**
- * 카모지지 서버 진입.
+ * KarmoGG 서버 진입.
  * - NEXON_API_KEY              넥슨 오픈 API 키 (없으면 조회만, 추가와 갱신은 503)
  * - MAPLE_ROOM_DATA            저장 폴더 (기본 이 앱의 data/)
  * - MAPLE_ROOM_CREATE_SECRET   설정하면 방 생성에 X-Create-Secret 필요 (없으면 IP 당 하루 제한만)

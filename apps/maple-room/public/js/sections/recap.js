@@ -41,7 +41,7 @@ function draw(canvas, r) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // 머리
   ctx.fillStyle = t.acc; round(ctx, PAD, 92, 14, 14, 4); ctx.fill();
-  text(ctx, `카모지지 ${gt('short')}`, PAD + 28, 106, F(30, 700), t.fg2);
+  text(ctx, `KarmoGG ${gt('short')}`, PAD + 28, 106, F(30, 700), t.fg2);
   ctx.font = F(72, 800);
   text(ctx, fit(ctx, r.name || '친구방', W - PAD * 2), PAD, 200, F(72, 800), t.fg);
   const endX = text(ctx, `${r.label} 결산`, PAD, 266, F(40, 800), t.acc);

@@ -1,6 +1,6 @@
 # maple-room
 
-카모지지 (폴더와 서비스 이름은 maple-room). 친구들 캐릭터 닉네임을 한 방에 묶고 레벨+경험치, 일일 성장, 전투력, 유니온을 날짜별 그래프로 비교한다.
+KarmoGG (폴더와 서비스 이름은 maple-room). 친구들 캐릭터 닉네임을 한 방에 묶고 레벨+경험치, 일일 성장, 전투력, 유니온을 날짜별 그래프로 비교한다.
 KarmoLab 봇과 코드, 프로세스 모두 별개. 화면과 API 를 이 서버 하나가 한 주소에서 서빙한다.
 
 ## 실행
@@ -43,6 +43,7 @@ npm run typecheck
 - 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`
 - 비밀: 저장소 secret `NEXON_API_KEY` (필수), `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고), `MAPLE_ROOM_CREATE_SECRET` (선택). 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
 - 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
+- 메이플 첫 화면 배경: 데이터 폴더의 `scene\maple.webp` 를 손으로 한 번 넣음 (남의 게임 그림이라 저장소에 없음). 없으면 하늘과 땅 색으로 그림
 
 ## 방 정책 (사용자 결정 2026-12-18)
 
@@ -250,10 +251,11 @@ npm run typecheck
 
 ## 그림 대리 (`routes/img.ts`)
 
-- `GET /img/<char|item|icon>/<해시32>`. CSP `img-src 'self'` 를 그대로 두고 넥슨 그림 (캐릭터 그림, 아이콘) 을 같은 출처로
+- `GET /img/<char|item|icon|art>/<해시32>`. CSP `img-src 'self'` 를 그대로 두고 넥슨 그림 (캐릭터 그림, 아이콘) 을 같은 출처로
 - SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 `registerImage` 로 등록 (https, 호스트 `open.api.nexon.com` 정확 일치, 포트와 계정 정보 없음, 2KB 이하). 등록부는 메모리 최근 4000개
 - 받기: 리다이렉트 안 따라감, 200 만, png, gif, jpeg, webp 만 (svg 거절), 512KB 상한 (길이 머리글과 실제 몸통), 5초 시간 제한. 실패는 502
 - 캐시에 없는 동작, 표정 변형을 새로 받는 것은 IP 마다 분당 20회 (`IMG_VARIANT_FETCHES_PER_MINUTE`), 넘으면 기본 그림으로 대신
+- 첫 화면 그림: `icon` 은 티어 엠블럼 (`tft-regalia`) 과 챔피언 얼굴 (`tft-champion`), `art` 는 챔피언 큰 그림 (`champion/splash`). 모두 Data Dragon 의 정해진 경로 넷만 통과. `GET /img/scene/maple` 은 `MAPLE_ROOM_DATA/scene/maple.webp` (없으면 404)
 - 디스크 캐시 `MAPLE_ROOM_DATA/img-cache/`, 7일, 합계 64MB와 2000개를 넘으면 오래된 것부터. 재시작 뒤 등록부가 비어도 디스크에 있는 그림은 서빙
 - 캐릭터 그림: 갱신 때 basic 의 `character_image` 를 멤버 선택 필드 `image` 에 저장, 방 응답에는 `/img/char/<해시>` 만
 - 롤체 프로필 아이콘: 갱신이 이름 확인과 같은 20시간 주기에 Summoner-V4 (kr, `by-puuid`) 로 `profileIconId` 를 받아 멤버 `profileIconId` 에 저장 (Riot 계량기와 키 거절, 한도는 기존 호출과 같은 길). 그림 주소는 Data Dragon `https://ddragon.leagueoflegends.com/cdn/<버전>/img/profileicon/<id>.png` 로 조립 (버전 = `api/versions.json` 첫 항목 하루 캐시, 못 받으면 `games/tft/ddragon.ts` 상수). 방 응답에는 `/img/icon/<해시>` 만. 허용은 (호스트 + 경로) 쌍: 넥슨 호스트 일치, 또는 `ddragon.leagueoflegends.com` 의 `/cdn/<숫자.숫자.숫자>/img/profileicon/<숫자>.png` 한 경로 (쿼리 없음). icon 종류는 동작과 표정 변형 없음
@@ -274,7 +276,7 @@ npm run typecheck
 
 ## 공유 주소 (`routes/share.ts`, WP8e)
 
-- `GET /s/<코드>`: 단톡방 미리보기 전용 HTML. `og:title` 은 사이트 이름 「카모지지」 만, `og:description` 없음 (방 이름, 닉네임, 오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그다음 `meta refresh` 로 `/#코드`. 방 주소는 # 뒤라 서버가 방을 몰라서 따로 둠
+- `GET /s/<코드>`: 단톡방 미리보기 전용 HTML. `og:title` 은 사이트 이름 「KarmoGG」 만, `og:description` 없음 (방 이름, 닉네임, 오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그다음 `meta refresh` 로 `/#코드`. 방 주소는 # 뒤라 서버가 방을 몰라서 따로 둠
 - 보기 링크와 같은 권한: 경로 조각은 코드 하나 (편집 키 자리 없음), 쓰기 405, 없는 코드와 형식 밖 코드 404, 숨긴 멤버 제외 (그림 막대), noindex (머리글과 meta)
 - `GET /s/<코드>/og.png`: 1200x630 PNG 를 `node:zlib` 로 직접 만듦 (`src/og-png.ts`, 의존성 0). 글꼴 래스터가 없어 글자 없이 멤버 색 원과 시즌 증가 막대만. 절대 주소의 출처는 `MAPLE_ROOM_ORIGIN` (https 만), 없으면 `https://maple.mascari4615.com`
 - 그림 캐시 (점검 8차 하4): `/s/<코드>` 의 og:image 는 `og.png?v=<판>` (판 = 방 묶음 열쇠와 설정 rev 의 sha256 앞 12자). 멤버 숨김, 갱신, 설정이 바뀌면 판이 바뀌어 새 미리보기는 새 주소를 받음. 지금 판 주소만 `public, max-age=600`, 판 없는 주소와 지난 판 주소는 `no-cache` (앞단 캐시에 숨긴 멤버 막대가 남지 않게). 그림은 서버 메모리 캐시라 다시 확인해도 비용이 작음
@@ -424,7 +426,11 @@ npm run typecheck
 
 화면 (`public/`, 빌드 없는 ES 모듈)
 
-- `index.html` 셸. 방 머리 (방 이름, 갱신 시각, 링크 복사 아이콘, 추가, 갱신), 오늘 1등 머리 카드 자리 `#headline`, 붙는 탭 바 `#tabs`, 새 방 만들기
+- `js/home.js` (붙이기, 누르기), `js/home-view.js` (글 만들기, DOM 없음), `css/home.css` (`h-` 접두, 방 머리 포함) 방 첫 화면. 방 주소를 열면 이 화면, 아래 구역과 탭은 전부 「전체 기록」 (주소 끝 `/all`). 캐릭터 상세 `/m/` 은 전체 기록 위에 뜸. 첫 화면에서는 구역을 안 그려 구역용 묶음도 안 부름
+  - 롤토체스: 고른 친구가 이번 시즌 가장 자주 쓴 챔피언의 큰 그림, 점수 순위, 마지막으로 같이한 판, 맞대결. 방 응답의 `tft` 만으로 그림
+  - 메이플: 순위 위 6명 (폰 4명, 오늘 1등은 늘 포함) 이 선 마을, 시즌 달리기, 소식, 곧 추월. 파생 묶음이 오기 전에는 뼈대, 실패면 다시 받기
+  - 첫 로딩과 실패는 `core.js boot`, 친구 없는 방은 `onboard.js` 칸 (보기 링크는 흐린 순위 자리)
+- `index.html` 셸. 방 머리 (이름, 게임 탭, 추가, 갱신, 링크 아이콘), 아래쪽 기준 시각과 남은 조회, 오늘 1등 머리 카드 자리 `#headline`, 붙는 탭 바 `#tabs`, 새 방 만들기
 - `css/tokens.css` 디자인 토큰 (색, 글자, 간격, 모서리). `css/app.css` 공용 클래스
 - `js/shell.js` 화면 뼈대. 머리 카드와 순위 (`data-group="home"`) 는 옆 기둥, 나머지 구역은 탭 (경쟁, 주간, 기록, 성장, 소식, 장비, 관리) 과 탭 안 하위 칩 (`#subtabs`) 으로 한 번에 한 칩만. 배치 정본은 `LAYOUT` (구역 id 나 data-tab -> [탭, 칩]). 넓은 화면 (1080 이상) 은 왼쪽 머리 카드 + 순위 (붙어 따라옴), 오른쪽 탭 + 칩 + 구역. 폰은 머리 카드, 탭 바, 칩 줄, 순위, 구역 순으로 쌓고 순위는 경쟁 > 오늘에서만 크게, 나머지는 멤버 칸 띠. 탭과 칩을 누를 때마다 history 항목 (같은 주소, 상태만) 을 쌓아 뒤로, 앞으로 가기로 되돌림. 고르면 그 자리에서 `render()` (숨은 동안 폭 0 이던 그래프를 실제 폭으로)
 - `js/format.js` 숫자와 날짜 형식 한 곳 (`num` 쉼표 정수, `eok` 억 단위 축, `exp` 경험치 원값 (10진 문자열) 을 「901억」, `big` 전투력, `lv` 「Lv.266 79.23%」, `md` 「12/7」, `clock` KST 「12/17 21:00」, `tidy` 서버 문장의 `->` 를 `→` 로, 네 자리 넘는 맨 정수에 쉼표). 구역은 여기서만 가져다 씀. `src/screen-format.test.ts` 가 시험
@@ -442,7 +448,7 @@ npm run typecheck
 
 다크가 기본, 폰 (375 폭) 우선. 값은 `css/tokens.css` 변수만 쓰고 색과 크기를 직접 적지 않는다.
 
-- 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 단풍 주황 `--acc` 하나, 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-2xs` (11, 멤버 칸 띠의 숫자만) `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
+- 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 게임마다 하나 `--acc` (메이플 주황, 롤토체스 금색, `home.css`), 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-2xs` (11, 멤버 칸 띠의 숫자만) `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
 - 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
 - 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`
 - 탭과 하위 칩 (2026-12-18 개편 4): 자리 정본은 `shell.js` 의 `LAYOUT` 한 표 (구역 id 나 data-tab -> [탭, 칩]). 표에 없으면 구역의 `data-group` 탭의 첫 칩 (그래서 새 구역은 data-group 만 적어도 보이고, 칩을 고르려면 LAYOUT 에 한 줄). 지금 배치
@@ -596,6 +602,8 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 - `progress(point)` = 랭크 점수 `bigint` (내려갈 수 있음, 배치 전 = -1n), `formatProgress` = `Gold II 47LP`, `levelLabel` = `Gold II`. 멤버 `cls` 칸에 단계 글자가 들어감
 - 티어 표시 (`public/js/tier.js` 한 곳): 순위 줄, 머리 카드, 점수 그래프 (축, 선 끝, 풍선). 색 보석 + 한국어 이름 + 단계 숫자 + LP, 영어 원문은 title 과 aria-label. 이름은 서버 글자가 먼저, 없거나 낯설면 점수로 (그랜드마스터와 챌린저는 점수로 알 수 없어 파생 트랙 `exp.ts` 가 `tier`, `rank` 를 유지). 배치 전은 미배치, 그래프에서는 값 없음. 시험 `src/screen-tier.test.ts`
 - 최근 판 목록 (멤버 `recent`, `games/tft/recent.ts`): `games` `[{ id, at, p }]` (판 id, 시각 epoch ms, 등수 1~8, 최신순 최대 50), `seen` (받아 봤지만 안 세는 비랭크 판 id, 최대 60), `todo` (아직 못 받은 판 수 어림), `deep` (둘째 쪽까지 봄). 다른 참가자의 puuid 와 이름은 저장 안 함. 공개 응답에는 `recent: [{ at, p }]` 와 `recentTodo` 만. 칸이 없는 옛 저장본은 다음 갱신이 채움
+- 시즌 나누기: 판마다 세트 번호 `s` 와 쓴 챔피언 `u` (`[id, 별]`) 를 같이 저장. 공개 응답의 `recent` 는 지금 시즌 것만이라 평균, 1등 수, 4등 안 비율에 지난 시즌이 안 섞임 (지금 시즌 = 방에서 본 가장 큰 세트 번호). 세트 번호가 없는 옛 판은 다음 갱신 때 다시 받아 채우고, 그때까지는 지금 시즌 첫 판 뒤의 것만 셈
+- 방 응답 `tft` (`games/tft/together.ts`): `{ season, together: [{ at, r: [{ id, p, u }] }], champs, people: { <멤버>: { emblem, art, artName, stars } } }`. 같은 판 id 에 둘 넘게 있으면 같이한 판 (최대 40). 판 id 는 안 내보냄
 - 최근 판 채우기 (`games/tft-recent-fill.ts`): 추가, 갱신, 매일 수집이 하루 점을 받은 뒤 방 잠금 밖에서 뒤로 돎 (방 응답 `filling`, 화면은 3초마다 다시 읽음). 목록 한 번 (`count` 20) -> 처음 보는 판만 상세, 멤버 사이를 돌아가며 최신 판부터. 랭크 판이 20개가 안 차고 첫 쪽이 꽉 찼으면 둘째 쪽 (`start` 20) 까지 한 번만 (TFT match-v1 목록에는 큐 거르기가 없음, Riot 공식 문서 2026-12-20 확인)
 - 채우기의 몫: 방 몫 300 (`ROOM_TFT_DAILY_CALLS`, 8명이 첫날에 20판씩 다 차는 값) 안에서 추가와 갱신 몫을 남기고 씀 (`TFT_KEEP_PER_MEMBER` 4 x 멤버, 방을 만든 날은 `TFT_KEEP_PER_OPEN_SEAT` 6 x 빈 자리도), Riot 하루 상한에서도 200 을 남김 (`TFT_KEEP_GLOBAL`). 한도기에서는 창의 70% 까지만 (`BACKGROUND_SHARE`) 써서 2분 100회 대기가 사람이 기다리는 호출을 막지 않음. 모자라면 받은 만큼 저장하고 다음 갱신이 이어 받음. 상세 하나의 실패는 그 판만 건너뛰고 다음 갱신에 다시, 연달아 셋이면 멈춤. 없어진 판 (404) 은 안 세는 판으로 기억해 다시 안 물음
 - 최근 판 줄 (`public/js/tftrecent.js`, 순위 줄 `.meta` 끝): `recent` 에서 최근 20판 (최근순 칸, 색과 높이 = 등수), 평균 등수, 4위 이내 %, 1등 수. 못 받은 판은 흐린 빈 칸. 오늘 0판이면 마지막 판 때와 7일 판 수가 붙음 (받은 판이 전부 7일 안이면 `20+`). 좁은 줄에서는 칸을 통째로 뺌 (비율과 1등 수, 7일 판 수, 때 순서, 80px 이하면 줄 전체). 목록이 없으면 줄 자체가 없음 (시험 `src/screen-tft-recent.test.ts`, `src/games/tft-recent.test.ts`)

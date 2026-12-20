@@ -5,27 +5,27 @@
 :root {
   color-scheme: dark;
   /* 바탕 3단: 페이지 < 카드 < 카드 안 띄운 칸 */
-  --bg: #0d1220;
-  --bg-glow: #1a2440;
-  --surface: #151c2d;
-  --surface-2: #1d2639;
-  --surface-3: #263149;
+  --bg: #14151a;
+  --bg-glow: #1d1f28;
+  --surface: #1b1d24;
+  --surface-2: #23262f;
+  --surface-3: #2d313c;
   /* 주인공 구역 카드 (본 기둥 칩마다 하나, 개편 5). 보조 구역은 카드 없이 바탕 위 */
-  --surface-lead: #1a2236;
+  --surface-lead: #1e2028;
   /* 보조 구역 납작한 카드 (넓은 화면, 개편 7). 바탕보다 한 단계 위, 주인공보다 아래 */
-  --surface-flat: #121a2b;
+  --surface-flat: #181a20;
   /* 리그 판 머리띠 (개편 7): 주인공 카드 위 끝의 옅은 빛. 강조 주황이 아니라 하늘색 (주황은 탭 막대 하나) */
   --lead-sheen: rgba(92, 184, 255, .07);
-  --line: #2a3550;
-  --line-strong: #3a4766;
+  --line: #2b2e38;
+  --line-strong: #3d4250;
   /* 글자 3단 */
-  --fg: #eef2fb;
-  --fg-2: #aab4ca;
-  --fg-3: #8a94b2;
-  /* 강조: 단풍 주황 하나. 보조: 하늘 파랑 */
-  --acc: #ff8a3d;
+  --fg: #f3f4f8;
+  --fg-2: #c5cad6;
+  --fg-3: #a3a9b8;
+  /* 강조: 게임 색 하나 (메이플 주황, 롤토체스 금색은 home.css). 보조: 하늘 파랑 */
+  --acc: #ffb05c;
   --acc-ink: #1b0f05;
-  --acc-soft: rgba(255, 138, 61, .14);
+  --acc-soft: rgba(255, 176, 92, .14);
   --sky: #5cb8ff;
   --sky-soft: rgba(92, 184, 255, .14);
   /* 상태 */

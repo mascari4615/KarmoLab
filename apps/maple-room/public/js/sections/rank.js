@@ -8,7 +8,7 @@
 // 폰에서 경쟁 > 오늘 말고 다른 곳이면 순위는 멤버 칸 띠 (.rank-strip) 로 접힘 (모양은 app.css, 고르는 것은 shell.js #room[data-view])
 // 줄이나 띠를 누르면 캐릭터 상세 (#<방>/m/<멤버id>). 묶음이 오기 전에는 레벨+% 순서로 임시 표시
 // 방 머리의 오늘 1등 카드 (#headline) 도 기본 문장으로 채움. headline 구역이 맡으면 (data-owner) 손대지 않음
-import { $, esc, prog, state, visible, lastPoint, colorOf, roomHash, isDemo, WARN, isStale, demoRoomId, code, dataAt } from '../core.js';
+import { $, esc, prog, state, visible, lastPoint, colorOf, viewHash, isDemo, WARN, isStale, demoRoomId, code, dataAt } from '../core.js';
 import { derived } from '../derived.js';
 import { faceAvatar, roomFaces, ghostHero } from '../face.js';
 import { lv, tidy, ago, expUnit, inUnit } from '../format.js';
@@ -220,7 +220,7 @@ export default {
     // 빈 방의 「닉네임 추가」 는 머리의 친구 추가 아이콘과 같은 일 (onboard.js 가 칸을 열고 입력에 초점)
     const addBtn = $('rankAdd');
     if (addBtn) addBtn.onclick = () => $('addFriends').click();
-    const open = (id) => { if (currentGame() !== 'maple') return; location.hash = roomHash() + '/m/' + id + '/history'; };
+    const open = (id) => { if (currentGame() !== 'maple') return; location.hash = viewHash() + '/m/' + id + '/history'; };
     for (const li of list.querySelectorAll('.rk')) {
       li.onclick = (e) => { if (!onExt(e)) open(li.dataset.id); };
       li.onkeydown = (e) => { if (onExt(e)) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(li.dataset.id); } };

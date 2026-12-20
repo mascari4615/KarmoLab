@@ -29,7 +29,8 @@ export interface TftParticipantDto {
   level: number;
   win?: boolean;
   traits?: unknown[];
-  units?: unknown[];
+  /** 끝났을 때의 챔피언. tier = 별 수 */
+  units?: Array<{ character_id: string; tier: number }>;
 }
 
 export interface TftMatchDto {

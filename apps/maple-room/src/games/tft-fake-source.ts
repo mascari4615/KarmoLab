@@ -125,7 +125,12 @@ export function createFakeTftSource(options: FakeTftOptions = {}): TftSource {
           queue_id: 1100,
           tft_set_number: 99,
           participants: [
-            { puuid, placement: mine, level: 7 + (hashInt(puuid, day, nth, 'lv') % 3) },
+            {
+              puuid,
+              placement: mine,
+              level: 7 + (hashInt(puuid, day, nth, 'lv') % 3),
+              units: Array.from({ length: 8 }, (_, i) => ({ character_id: `Fake${1 + ((hashInt(puuid, 'comp') + i * 3) % 30)}`, tier: 1 + (hashInt(puuid, day, nth, i) % 3) })),
+            },
             ...others.map((placement) => ({ puuid: `fake-other-${placement}`, placement, level: 7 })),
           ],
         },

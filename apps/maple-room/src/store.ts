@@ -1,5 +1,5 @@
 /**
- * 카모지지 저장소. 방 하나에 닉네임 여럿, 멤버마다 하루 한 점.
+ * KarmoGG 저장소. 방 하나에 닉네임 여럿, 멤버마다 하루 한 점.
  * - 과거는 넥슨 날짜별 조회로 거슬러 채움 (캐릭터 생성일이 하한). 받을 날짜는 멤버의 pending 목록
  * - 오늘 점은 실시간 값, 갱신마다 덮어씀. 날이 지나면 날짜별 값으로 교체
  * - 같은 방 작업은 하나씩 (busy 잠금). 잠금은 첫 await 전에 걸어 동시 요청 경합 차단
@@ -20,7 +20,7 @@ import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './c
 import type { GameAdapter, GameId } from './games/adapter.ts';
 import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
-import { DDRAGON_FALLBACK_VERSION, profileIconUrl } from './games/tft/ddragon.ts';
+import { DDRAGON_FALLBACK_VERSION, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
 import { RECENT_PAGE, addRecent, emptyRecent, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
@@ -1078,6 +1078,23 @@ export class MapleRoomStore {
     // 버전 갱신 (하루 한 번, 키와 Riot 몫 없음). 기다리지 않음. 재시작하면 버전 기억이 비므로 아이콘 확인이 아니라 주소를 만들 때
     void this.tft?.ddragon?.refresh();
     return profileIconUrl(member.profileIconId, this.tft?.ddragon?.current() ?? DDRAGON_FALLBACK_VERSION);
+  }
+
+  /** 티어 문장 그림 주소 (Data Dragon). 배치 전은 배치 중 문장 */
+  emblemUrlOf(member: Member): string | null {
+    const last = member.series[member.series.length - 1] as Partial<TftPoint> | undefined;
+    return emblemUrl(last?.tier, this.tft?.ddragon?.current() ?? DDRAGON_FALLBACK_VERSION);
+  }
+
+  /** 챔피언 이름과 그림 주소. 목록을 아직 못 받았으면 undefined */
+  championOf(id: string): TftChampion | undefined {
+    return this.tft?.ddragon?.champion(id);
+  }
+
+  /** 챔피언 목록 준비를 짧게 기다림 (재시작 뒤 첫 열람이 이름 없이 뜨지 않게). 늦으면 그냥 진행 */
+  async artReady(waitMs = 2500): Promise<void> {
+    const job = this.tft?.ddragon?.refresh();
+    if (job) await Promise.race([job, new Promise((resolve) => setTimeout(resolve, waitMs).unref())]);
   }
 
   /**

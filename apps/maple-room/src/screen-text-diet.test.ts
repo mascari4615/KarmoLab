@@ -101,14 +101,14 @@ describe('화면 글에 존중어 문장 없음', () => {
 });
 
 describe('사이트 이름', () => {
-  it('화면, 공유 글, 미리보기의 이름은 카모지지. 공유 글은 게임 이름도', () => {
-    assert.match(fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), /<title>카모지지<\/title>/);
+  it('화면, 공유 글, 미리보기의 이름은 KarmoGG. 공유 글은 게임 이름도', () => {
+    assert.match(fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), /<title>KarmoGG<\/title>/);
     for (const [game, short] of [['maple', '메이플'], ['tft', '롤토체스']]) {
       games.setGame(game);
-      assert.equal(games.t('brand'), '카모지지');
-      assert.equal(games.t('shareTitle'), '카모지지');
+      assert.equal(games.t('brand'), 'KarmoGG');
+      assert.equal(games.t('shareTitle'), 'KarmoGG');
       assert.equal(games.t('short'), short);
-      assert.match(games.t('shareText', '우리 방'), new RegExp(`^우리 방, 카모지지 ${short} `));
+      assert.match(games.t('shareText', '우리 방'), new RegExp(`^우리 방, KarmoGG ${short} `));
     }
     const files = [path.join(pub, 'index.html'), ...walk(path.join(pub, 'js'))];
     for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /(메이플|롤토체스) 친구방|karmo\.gg/i, f);

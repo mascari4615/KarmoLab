@@ -53,26 +53,30 @@ describe('Data Dragon 버전과 그림 주소', () => {
       fetch: async (url) => {
         calls.push(url);
         if (fail) throw new Error('down');
+        if (url.includes('tft-champion')) return { ok: true, json: async () => ({ data: { x: { id: 'DA_19_Ahri', name: '아리', image: { icon: 'DA_19_Ahri.png' } } } }) };
         return { ok: true, json: async () => body };
       },
     });
     assert.equal(dd.current(), DDRAGON_FALLBACK_VERSION);
     await dd.refresh();
     assert.equal(dd.current(), '16.1.1');
-    assert.deepEqual(calls, ['https://ddragon.leagueoflegends.com/api/versions.json']);
+    const D = 'https://ddragon.leagueoflegends.com/';
+    const lists = (v: string) => [`${D}cdn/${v}/data/ko_KR/tft-champion.json`, `${D}cdn/${v}/data/en_US/champion.json`];
+    assert.deepEqual(calls, [`${D}api/versions.json`, ...lists('16.1.1')]);
+    assert.equal(dd.champion('DA_19_Ahri')?.name, '아리');
     // 하루 안 = 다시 안 받음
     t += 23 * HOUR;
     await dd.refresh();
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 3);
     // 하루 뒤 = 받음. 실패해도 이전 값을 유지
     t += 2 * HOUR;
     fail = true;
     await dd.refresh();
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 4);
     assert.equal(dd.current(), '16.1.1');
     // 실패한 뒤에도 매번 두들기지 않음 (1시간 쉼)
     await dd.refresh();
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 4);
     t += 2 * HOUR;
     fail = false;
     body = ['<script>', 'x'];

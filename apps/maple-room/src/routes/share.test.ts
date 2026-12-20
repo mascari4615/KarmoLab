@@ -65,10 +65,10 @@ describe('공유 주소 /s/:code', () => {
 
   it('미리보기는 사이트 이름만 (사용자 2026-12-18): 방 이름, 닉네임, 오늘의 한 줄, og:description 없음', async () => {
     const { text } = await get(`/s/${CODE}`);
-    assert.equal(meta(text, 'og:title'), '카모지지');
-    assert.equal(meta(text, 'og:site_name'), '카모지지');
+    assert.equal(meta(text, 'og:title'), 'KarmoGG');
+    assert.equal(meta(text, 'og:site_name'), 'KarmoGG');
     assert.equal(meta(text, 'og:description'), undefined);
-    assert.match(text, /<title>카모지지<\/title>/);
+    assert.match(text, /<title>KarmoGG<\/title>/);
     assert.ok(!text.includes('script') && !text.includes('<b>') && !text.includes(' 방<'), '방 이름 없음');
     for (const m of room.members) assert.ok(!text.includes(escAttr(m.name)) && !text.includes(m.name), m.name);
     for (const line of text.split('\n').filter((l) => l.startsWith('<meta property'))) assert.match(line, /^<meta property="[a-z:_]+" content="[^"<>]*">$/);
@@ -89,7 +89,7 @@ describe('공유 주소 /s/:code', () => {
     const { status, text } = await get('/s/demo');
     assert.equal(status, 200);
     assert.match(text, /url=\/#demo"/);
-    assert.equal(meta(text, 'og:title'), '카모지지');
+    assert.equal(meta(text, 'og:title'), 'KarmoGG');
   });
 
   it('미리보기 그림은 1200x630 PNG', async () => {

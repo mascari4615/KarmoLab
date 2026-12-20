@@ -1,5 +1,6 @@
 /**
- * 멤버별 최근 랭크 판 목록 (순수 함수). 저장은 판 id, 시각, 등수뿐 (다른 참가자의 puuid 나 이름 없음)
+ * 멤버별 최근 랭크 판 목록 (순수 함수). 저장은 판 id, 시각, 등수, 시즌 (세트 번호), 본인이 쓴 챔피언뿐 (다른 참가자의 puuid 나 이름 없음)
+ * - 시즌이 안 적힌 옛 판은 목록에 다시 보이면 한 번 더 받아 채움 (knowsGame). 목록 밖으로 밀린 것은 시각으로 가름 (inSeason)
  * - games 최신순, 최대 RECENT_KEEP
  * - seen = 받아 봤지만 안 세는 판 (일반, 더블업 등) 의 id. 다시 받지 않으려는 기억, 최대 SEEN_KEEP (오래 넣은 것부터 버림)
  * - 상한을 넘겨 버린 id 는 목록 조회 창 (최근 두 쪽 = 40판) 밖이라 다시 안 나옴
@@ -15,6 +16,10 @@ export interface RecentGame {
   at: number;
   /** 등수 1~8 */
   p: number;
+  /** 시즌 = Riot 세트 번호. 옛 저장본에는 없음 */
+  s?: number;
+  /** 끝났을 때 본인 챔피언 [id, 별]. 옛 저장본에는 없음 */
+  u?: Array<[string, number]>;
 }
 
 /** 받아 본 판 하나. p 없음 (null) = 안 세는 판 */
@@ -31,7 +36,7 @@ export interface RecentLog {
 
 export const emptyRecent = (todo = 0): RecentLog => ({ games: [], seen: [], todo });
 
-export const knowsGame = (log: RecentLog, id: string): boolean => log.games.some((g) => g.id === id) || log.seen.includes(id);
+export const knowsGame = (log: RecentLog, id: string): boolean => log.games.some((g) => g.id === id && g.s !== undefined) || log.seen.includes(id);
 
 export function addRecent(log: RecentLog, game: CheckedGame): void {
   if (knowsGame(log, game.id)) return;
@@ -39,11 +44,31 @@ export function addRecent(log: RecentLog, game: CheckedGame): void {
     log.seen = [...log.seen, game.id].slice(-SEEN_KEEP);
     return;
   }
-  log.games = [...log.games, { id: game.id, at: game.at, p: game.p }].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
+  const { id, at, p, s, u } = game;
+  // 시즌 없이 저장된 옛 판이면 새 값으로 바꿈
+  log.games = [...log.games.filter((g) => g.id !== id), { id, at, p, ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
 }
 
-/** 공개 응답용: 시각과 등수만, 못 받은 판 수는 있을 때만 */
-export const publicRecent = (log: RecentLog): { recent: Array<{ at: number; p: number }>; recentTodo?: number } => ({
-  recent: log.games.map(({ at, p }) => ({ at, p })),
+/** 여러 멤버의 판에서 지금 시즌 = 가장 큰 세트 번호. 시즌이 적힌 판이 없으면 null */
+export function currentSeason(logs: Array<RecentLog | undefined>): number | null {
+  let max: number | null = null;
+  for (const log of logs) for (const g of log?.games ?? []) if (g.s !== undefined && (max === null || g.s > max)) max = g.s;
+  return max;
+}
+
+/**
+ * 지난 시즌 판을 뺀 목록. season null (시즌이 적힌 판이 하나도 없는 옛 저장본) 이면 그대로.
+ * 시즌을 모르는 판은 since (방에서 지금 시즌으로 확인된 첫 판 시각) 뒤일 때만 지금 시즌으로 봄
+ */
+export const inSeason = (log: RecentLog, season: number | null, since: number): RecentGame[] =>
+  season === null ? log.games : log.games.filter((g) => (g.s === undefined ? g.at >= since : g.s === season));
+
+/** 방에서 지금 시즌으로 확인된 첫 판 시각. 없으면 Infinity */
+export const seasonSince = (logs: Array<RecentLog | undefined>, season: number | null): number =>
+  Math.min(Infinity, ...logs.flatMap((log) => (log?.games ?? []).filter((g) => g.s !== undefined && g.s === season).map((g) => g.at)));
+
+/** 공개 응답용: 지금 시즌 판의 시각과 등수만, 못 받은 판 수는 있을 때만 */
+export const publicRecent = (log: RecentLog, season: number | null = null, since = Infinity): { recent: Array<{ at: number; p: number }>; recentTodo?: number } => ({
+  recent: inSeason(log, season, since).map(({ at, p }) => ({ at, p })),
   ...(log.todo > 0 ? { recentTodo: log.todo } : {}),
 });

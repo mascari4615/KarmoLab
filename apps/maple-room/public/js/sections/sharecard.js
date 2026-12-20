@@ -68,7 +68,7 @@ function drawCard(canvas, d, n) {
   const c = colorById(n.memberId || '');
   ctx.fillStyle = n.memberId && !c.startsWith('var(') ? c : t.acc; ctx.fillRect(0, 0, 24, S);
   ctx.textAlign = 'left';
-  ctx.font = F(30, 700); ctx.fillStyle = t.fg2; ctx.fillText(`카모지지 ${gt('short')}`, PAD, 120);
+  ctx.font = F(30, 700); ctx.fillStyle = t.fg2; ctx.fillText(`KarmoGG ${gt('short')}`, PAD, 120);
   ctx.font = F(44, 800); ctx.fillStyle = t.fg; ctx.fillText(wrap(ctx, d.name, S - PAD * 2, 1)[0] || '', PAD, 184);
   ctx.font = F(34, 700); ctx.fillStyle = t.acc; ctx.fillText(shortDate(n.d) + (n.d === d.today ? ' 오늘' : ''), PAD, 240);
   // 본문

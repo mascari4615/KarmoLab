@@ -22,6 +22,9 @@ export function derived() {
   return keep;
 }
 
+/** 실패한 묶음을 버려 다음 derived() 가 다시 받게 */
+export const retryDerived = () => { cur = { key: '', room: '', data: null }; };
+
 /** 아직 없거나 실패면 빈 상태 html, 있으면 null */
 export function notReady(d) {
   if (!d) return '<div class="empty">계산 중</div>';

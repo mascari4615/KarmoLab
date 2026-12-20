@@ -2,7 +2,7 @@
 // 머리 카드 = 오늘 1등의 실제 캐릭터 그림 (없으면 직업 첫 글자) 크게, 이름, 오늘 증가, 오늘의 한 줄, 시즌 날, 공유 버튼
 // - 첫날은 1등이 없어 최고 레벨을 「기록 첫날」 로, 모두 쉰 날은 1위를 「오늘 모두 쉼」 으로
 // 묶음이 오면 #headline 을 맡음 (data-owner). 오기 전에는 rank.js 기본 카드가 그대로 보임
-import { $, esc, visible, colorOf, roomHash } from '../core.js';
+import { $, esc, visible, colorOf, viewHash } from '../core.js';
 import { derived, notReady, who, shortDate, ranked } from '../derived.js';
 import { faceAvatar, roomFaces, ghostHero } from '../face.js';
 import { lv, tidy, exp } from '../format.js';
@@ -41,7 +41,7 @@ function hero(d) {
     + `<div class="hero-text"><small class="hero-k">${esc(k)}<span class="hero-day num">${esc(shortDate(d.today))}</span></small><b class="hero-name">${esc(m?.name || '')}</b><span class="hero-v num">${vHtml ?? esc(v)}</span>${gap}`
     + (line ? `<p class="hero-line"><b class="hero-news">방 소식</b> ${esc(tidy(line))}${d.relay?.text ? `<small>${esc(d.relay.text)}</small>` : ''}</p>` : '') + `</div>`
     + `<div class="hero-side"><span class="hero-season num" title="${esc(seasonLabel)}" aria-label="${esc(seasonLabel)}">${esc(seasonValue)}</span><button type="button" class="icon hero-share" aria-label="단톡방 공유" title="단톡방 공유 (링크, 오늘 요약, 사건 카드)">${SHARE}</button></div></div>`;
-  top.querySelector('.hero-fig').onclick = (ev) => { if (currentGame() !== 'maple') return; location.hash = roomHash() + '/m/' + ev.currentTarget.dataset.id + '/history'; };
+  top.querySelector('.hero-fig').onclick = (ev) => { if (currentGame() !== 'maple') return; location.hash = viewHash() + '/m/' + ev.currentTarget.dataset.id + '/history'; };
   top.querySelector('.hero-share').onclick = () => dispatchEvent(new CustomEvent('maple-open', { detail: 'shareBox' }));
 }
 

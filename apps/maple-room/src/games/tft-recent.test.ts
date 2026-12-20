@@ -107,7 +107,7 @@ describe('최근 판 채우기', () => {
     await add('Alpha');
     assert.deepEqual(nums(), range(39, 20));
     assert.equal(member().recent!.todo, 0);
-    assert.deepEqual(member().recent!.games[0], { id: member().recent!.games[0].id, at: NOON - HOUR, p: 8 });
+    assert.deepEqual(member().recent!.games[0], { id: member().recent!.games[0].id, at: NOON - HOUR, p: 8, s: 1 });
     assert.deepEqual([...h.state.details].sort((a, b) => b - a), range(39, 20), '오늘 판도 두 번 안 받음');
     assert.deepEqual(h.state.recentLists, [0]);
   });

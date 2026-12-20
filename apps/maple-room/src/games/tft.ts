@@ -33,7 +33,10 @@ export const TFT_MATCH_CACHE = 400;
 /** 매치 하나에서 이 사람 몫만. 랭크 큐가 아니거나 이 사람이 없으면 등수 null */
 export function checkGame(gameId: string, match: TftMatchDto, puuid: string): CheckedGame {
   const mine = TFT_COUNTED_QUEUES.includes(match.info.queue_id) ? placementTimeline(puuid, [match])[0] : undefined;
-  return { id: gameId, at: match.info.game_datetime, p: mine?.placement ?? null };
+  const base = { id: gameId, at: match.info.game_datetime, p: mine?.placement ?? null };
+  if (!mine) return base;
+  const units = match.info.participants.find((p) => p.puuid === puuid)?.units;
+  return { ...base, s: match.info.tft_set_number, ...(units?.length ? { u: units.map((u): [string, number] => [u.character_id, u.tier]) } : {}) };
 }
 
 /** Point 에 얹는 TFT 칸. 없는 값 = null */
@@ -143,7 +146,12 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         game_datetime: info.game_datetime,
         queue_id: info.queue_id,
         tft_set_number: info.tft_set_number,
-        participants: info.participants.map(({ puuid, placement, level }) => ({ puuid, placement, level })),
+        participants: info.participants.map(({ puuid, placement, level, units }) => ({
+          puuid,
+          placement,
+          level,
+          ...(units ? { units: units.map(({ character_id, tier }) => ({ character_id, tier })) } : {}),
+        })),
       },
     };
     matchCache.set(gameId, slim);

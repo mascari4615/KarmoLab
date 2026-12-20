@@ -1,0 +1,114 @@
+/**
+ * 방 첫 화면 (public/js/home-view.js) 시험. 실제 응답 모양의 작은 자료로 글만 만들어 봄.
+ * - 주소: 첫 화면, 전체 기록 (/all), 상세가 서로 안 섞임
+ * - 롤토체스: 점수 순, 배치 전은 뒤, 맞대결, 같이한 판 없음, 그림 없음
+ * - 메이플: 계산 중, 실패, 많은 친구, 곧 추월
+ * - 이름은 늘 글자로 (태그가 안 먹힘)
+ */
+import { describe, it, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const load = async (file: string) => (await import(pathToFileURL(path.join(pub, 'js', file)).href)) as any;
+const location: { hash: string } = (globalThis as any).location = { hash: '#abcdefghij' };
+(globalThis as any).matchMedia ??= () => ({ matches: false });
+(globalThis as any).document ??= { getElementById: () => null, addEventListener() {} };
+
+const core = await load('core.js');
+const g = await load('games.js');
+const v = await load('home-view.js');
+const seen = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const ui = (more: object = {}) => ({ me: '', op: 0, all: false, more: false, news: false, ...more });
+const NOW = Date.parse('2026-12-20T12:00:00+09:00');
+
+afterEach(() => { g.setGame('maple'); location.hash = '#abcdefghij'; });
+
+const tftMember = (id: string, name: string, lv: number, label: string) => ({ id, name, cls: label, series: [{ d: '2026-12-20', lv, tierLabel: label }] });
+const tftRoom = (members: any[], tft: object = {}) => {
+  g.setGame('tft');
+  core.state.room = { code: 'abcdefghij', members, filling: false, canEdit: false, tft: { season: 19, together: [], champs: {}, people: {}, ...tft } };
+  return core.state.room;
+};
+
+describe('주소', () => {
+  it('첫 화면, 전체 기록, 상세', () => {
+    const at = (h: string) => { location.hash = h; return [core.isHome(), core.isAll(), core.viewHash()]; };
+    assert.deepEqual(at('#abcdefghij/g/tft'), [true, false, '#abcdefghij/g/tft']);
+    assert.deepEqual(at('#abcdefghij/g/tft/all'), [false, true, '#abcdefghij/g/tft/all']);
+    assert.deepEqual(at('#abcdefghij/m/aa/history'), [false, false, '#abcdefghij']);
+    assert.deepEqual(at('#abcdefghij/all/m/aa/history'), [false, true, '#abcdefghij/all']);
+    assert.equal(core.allHash(), '#abcdefghij/all');
+  });
+});
+
+describe('롤토체스 첫 화면', () => {
+  const a = tftMember('a', '가람', 1412, 'Gold II'), b = tftMember('b', '나무', 1916, 'Platinum I'), c = tftMember('c', '다온', 0, '배치 전');
+  const games = [
+    { at: NOW - 86400e3, r: [{ id: 'a', p: 2, u: [['TFT_Ekko', 3]] }, { id: 'b', p: 5, u: [] }] },
+    { at: NOW - 2 * 86400e3, r: [{ id: 'b', p: 1, u: [] }, { id: 'a', p: 8, u: [] }] },
+  ];
+
+  it('점수 순, 배치 전은 순위 없이 맨 뒤', () => {
+    const s = seen(v.tftHome(tftRoom([c, a, b]), ui(), NOW));
+    assert.match(s, /^1 나무 플래티넘 1, 16LP 2 가람 골드 2, 12LP - 다온 배치 전/);
+  });
+  it('맞대결은 고른 친구 기준, 만난 적 없으면 「아직 없음」', () => {
+    assert.deepEqual(v.versus(games, 'a', [a, b, c]).map(([m, w, l]: any) => [m.id, w, l]), [['b', 1, 1], ['c', 0, 0]]);
+    assert.match(seen(v.tftHome(tftRoom([a, b, c], { together: games }), ui({ me: 'a' }), NOW)), /맞대결 가람 .*아직 없음/);
+  });
+  it('이름을 모르는 챔피언, 그림 없는 큰 그림도 그려짐', () => {
+    const html = v.tftHome(tftRoom([a, b], { together: games }), ui({ op: games[1].at }), NOW);
+    assert.match(html, /h-hero noart/);
+    assert.match(seen(html), /★★★/);
+    assert.doesNotMatch(html, /undefined|null|NaN/);
+  });
+  it('같이한 판이 없거나 기록이 없으면 빈 글, 평균은 「-」', () => {
+    const html = v.tftHome(tftRoom([a, b]), ui({ more: true }), NOW);
+    assert.match(seen(html), /이번 시즌에는 아직 없음/);
+    assert.match(seen(html), /이번 시즌 기록 없음 - 평균/);
+    assert.doesNotMatch(html, /undefined|null|NaN/);
+  });
+  it('이름의 태그는 글자로', () => {
+    const html = v.tftHome(tftRoom([tftMember('x', '<img src=x>', 1412, 'Gold II'), b], { together: games.map((x) => ({ ...x, r: x.r.map((r) => (r.id === 'a' ? { ...r, id: 'x' } : r)) })) }), ui({ more: true }), NOW);
+    assert.doesNotMatch(html, /<img src=x>/);
+  });
+  it('친구가 없으면 안내', () => {
+    assert.match(seen(v.tftHome(tftRoom([]), ui(), NOW)), /아직 친구 없음/);
+  });
+});
+
+describe('메이플 첫 화면', () => {
+  const person = (i: number) => ({ id: 'm' + i, name: '친구' + i, cls: '비숍', image: `/img/char/${i}`, series: [{ d: '2026-12-19', lv: 270, rate: 1, power: 100 }, { d: '2026-12-20', lv: 271 - i * 0.1, rate: 1, power: 110 }] });
+  const room = (n: number) => { core.state.room = { code: 'abcdefghij', members: Array.from({ length: n }, (_, i) => person(i)), canEdit: false }; return core.state.room; };
+  const result = (n: number) => ({
+    firstDay: false, news: [], medals: { counts: [] },
+    exp: Object.fromEntries(Array.from({ length: n }, (_, i) => ['m' + i, { rank: i + 1, lv: 270, todayGain: String((i + 1) * 1e8), todayGainText: `+${i + 1}억`, totalExp: String(1e13 - i * 1e11) }])),
+    race: { dates: ['2026-12-19', '2026-12-20'], lines: Array.from({ length: n }, (_, i) => ({ memberId: 'm' + i, values: [1, 10 - i], totalText: `${10 - i}억` })) },
+    rivals: n > 2 ? { 'm0|m1': { higher: 'm0', forecast: '9일 뒤 추월' }, 'm1|m2': { higher: 'm1', forecast: '3일 뒤 추월' } } : {},
+  });
+
+  it('계산 중에는 뼈대, 실패면 다시 받기', () => {
+    assert.match(v.mapleHome(room(2), null, ui()), /h-sk/);
+    const html = v.mapleHome(room(2), { error: true }, ui());
+    assert.match(html, /data-key="retry"/);
+    assert.doesNotMatch(html, /data-key="more"/);
+  });
+  it('친구가 많으면 마을에는 여섯, 오늘 1등은 늘 있음. 달리기에는 전부', () => {
+    const html = v.mapleHome(room(9), result(9), ui({ more: true }));
+    assert.equal((html.match(/class="h-ch[ "]/g) ?? []).length, 6);
+    assert.match(html, /class="h-ch best"[\s\S]*?친구8/);
+    assert.equal((html.match(/class="h-lane"/g) ?? []).length, 9);
+    assert.doesNotMatch(html, /undefined|NaN/);
+  });
+  it('곧 추월은 가장 이른 하나, 없으면 칸째 없음', () => {
+    assert.match(seen(v.mapleHome(room(3), result(3), ui())), /곧 추월 3일 뒤 친구2가 친구1를/);
+    assert.doesNotMatch(v.mapleHome(room(2), result(2), ui()), /곧 추월/);
+  });
+  it('조사', () => {
+    assert.equal(v.josa('마보갓맛', '이', '가'), '마보갓맛이');
+    assert.equal(v.josa('티메토', '을', '를'), '티메토를');
+    assert.equal(v.josa('Abc', '이', '가'), 'Abc가');
+  });
+});

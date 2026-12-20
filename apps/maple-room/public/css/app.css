@@ -20,13 +20,8 @@ a{color:var(--sky)}
 /* 간격 도우미 (인라인 style 대신) */
 .mt-2{margin-top:var(--sp-2)}.mt-3{margin-top:var(--sp-3)}.mb-3{margin-bottom:var(--sp-3)}.span-all{grid-column:1 / -1}
 
-/* 브랜드 한 줄 (새 방 만들기 화면 맨 위). 방 화면은 제목 옆 표지 (.brand-mark) 로 대신 */
-.brand{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);letter-spacing:.08em;margin-bottom:var(--sp-3)}
-.brand::before{content:"";flex:none;width:10px;height:10px;border-radius:3px 0 3px 0;background:var(--acc);transform:rotate(-12deg)}
-/* 리그 문장 (개편 7): 방 이름 앞 방패. 단풍 주황 몸통 + 안쪽 잎 자리 (CSS 만, 그림 없음) */
-.brand-mark{flex:none;position:relative;width:30px;height:34px;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 82%,#fff),var(--acc) 55%,color-mix(in srgb,var(--acc) 70%,#000));clip-path:polygon(50% 0,100% 14%,100% 58%,50% 100%,0 58%,0 14%)}
-.brand-mark::after{content:"";position:absolute;inset:9px 9px 11px;background:var(--acc-ink);opacity:.55;clip-path:polygon(50% 0,64% 30%,100% 30%,72% 52%,82% 88%,50% 68%,18% 88%,28% 52%,0 30%,36% 30%)}
-main:has(#room:not(.hide)) > .brand{display:none}
+/* 새 방 만들기 화면 맨 위 이름 (.logo, home.css). 방 화면은 머리에 따로 있음 */
+main:has(#room:not(.hide)) > .logo{display:none}
 
 /* 카드 = 기본 section. 새 구역은 아무 클래스 없이도 카드 */
 section,.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--card-pad);margin-bottom:var(--card-gap);scroll-margin-top:calc(var(--tabbar-h) + var(--sp-3))}
@@ -85,18 +80,7 @@ input::placeholder{color:var(--fg-3)}
 #start p{color:var(--fg-2);margin:0 0 var(--sp-5)}
 #start .row input{flex:1 1 200px}
 
-/* 방 머리 (개편 7): 한 격자. 1줄 = 방패, 방 이름, 모의 표지, 링크 아이콘. 2줄 = 기준 시각 (왼쪽) 과 보는 기간 묶음 버튼 (오른쪽).
-   .title-row, .title-text 는 칸만 나누는 껍데기라 풀어 (display:contents) 머리 격자의 칸이 됨. 보는 기간은 period.js 가 머리 끝에 붙임 */
-.room-head{margin:0 0 var(--sp-3);display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:var(--sp-3);row-gap:0;align-items:center}
-.title-row,.title-text{display:contents}
-.room-head .brand-mark{grid-column:1;grid-row:1 / span 2;align-self:center}
-.title-row h1{grid-column:2;grid-row:1;font-size:var(--fs-xl);line-height:1.2;margin:0;letter-spacing:-.035em;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#demoBanner{grid-column:3;grid-row:1}
-.head-act{grid-column:4;grid-row:1}
-.room-head .data-age{grid-column:2 / -1;grid-row:2;justify-self:start;align-self:center;max-width:calc(100% - 184px);line-height:1.3}
-.title-row #msg{grid-column:1 / -1;grid-row:3;min-height:0;font-size:var(--fs-xs)}
-.title-row #msg:empty{display:none}
-.room-head > #notice{grid-column:1 / -1}
+/* 방 머리의 뼈대는 home.css */
 .head-act{display:flex;gap:var(--sp-1);flex:none;justify-self:end}
 .head-act button{background:transparent;border-color:transparent;color:var(--fg-2)}
 .head-act button:hover{background:var(--surface-2)}
@@ -400,7 +384,6 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 
 @media (min-width:760px){
   main{padding:var(--sp-5) var(--sp-5) 120px}
-  .title-row h1{font-size:var(--fs-xl)}
   section,.card{padding:var(--sp-5)}
   .tabs{margin:0 0 var(--sp-4);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--sp-1)}
   .rank{margin:0 calc(var(--sp-5) * -1)}
@@ -502,14 +485,8 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 .period .seg button.on::before{background:var(--acc-soft)}
 .period-range{font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);white-space:nowrap}
 @media (max-width:519px){.period:not(:has(.period-pick,.period-note)) .period-range{display:none}}
-@media (min-width:520px){.room-head .data-age{max-width:calc(100% - 300px)}}
-/* 폰에서 게임 바꾸개가 보이면 한 줄에 다 안 들어감: 1줄 이름과 바꾸개, 2줄 기준 시각과 아이콘, 3줄 기간 */
+@media (min-width:520px){/* 폰에서 게임 바꾸개가 보이면 한 줄에 다 안 들어감: 1줄 이름과 바꾸개, 2줄 기준 시각과 아이콘, 3줄 기간 */
 @media (max-width:519px){
-  .room-head:has(#gameSwitch:not(.hide)) #gameSwitch{grid-column:3 / -1;grid-row:1;justify-self:end}
-  .room-head:has(#gameSwitch:not(.hide)) .head-act{grid-column:3 / -1;grid-row:2}
-  .room-head:has(#gameSwitch:not(.hide)) .data-age{grid-column:2;max-width:none}
-  .room-head:has(#gameSwitch:not(.hide)) .period{grid-column:1 / -1;grid-row:3}
-  .room-head:has(#gameSwitch:not(.hide)) #msg{grid-row:4}
 }
 .period-pick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);width:100%}
 .period-pick input{flex:1 1 130px;color-scheme:dark}

@@ -1,6 +1,6 @@
 /**
  * 공유 (WP8e). 단톡방 미리보기 주소와 성향 클럽.
- * - GET /s/:code          미리보기 전용 HTML. og:title 은 사이트 이름 「카모지지」 만, og:description 없음 (방 이름, 닉네임,
+ * - GET /s/:code          미리보기 전용 HTML. og:title 은 사이트 이름 「KarmoGG」 만, og:description 없음 (방 이름, 닉네임,
  *                         오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그림은 글자 없는 막대. /#코드 로 넘김.
  *                         방 주소 (/#코드) 는 # 뒤라 서버가 방을 몰라 미리보기를 못 줌. 이 주소는 보기 링크와 같은 권한 (읽기만)
  * - GET /s/:code/og.png   미리보기 그림 (src/og-png.ts, 글자 없는 막대). 페이지는 ?v=<판> 을 붙여 가리킴, 그 판만 10분 캐시
@@ -46,7 +46,7 @@ export const escAttr = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&
 type Loaded = { id: string; room: Pick<Room, 'name' | 'members'> & Partial<Room>; seasonStart: string; seasonEnd?: string | null };
 
 /** 미리보기 제목. 사이트 이름만 (방마다 같은 값, 방 정보가 단톡방 미리보기에 안 나감) */
-export const SHARE_TITLE = '카모지지';
+export const SHARE_TITLE = 'KarmoGG';
 
 /**
  * ver = 그림 판 (방 묶음 열쇠 해시). 그림 주소에 붙여 멤버 숨김이나 기록이 바뀌면 주소가 바뀜 (앞단 캐시의 옛 그림을 안 씀, 점검 8차 하4)

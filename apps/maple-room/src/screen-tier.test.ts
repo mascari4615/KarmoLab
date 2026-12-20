@@ -139,10 +139,10 @@ describe('게임 전환 버튼', () => {
   };
   const games = [{ id: 'maple', name: '메이플스토리', count: 2, available: true }, { id: 'tft', name: '롤토체스', count: 3, available: true }];
 
-  it('두 게임: 글자 없이 아이콘 둘, 이름은 aria-label 과 title, 지금 게임만 선택', () => {
+  it('두 게임: 아이콘과 이름 탭 둘, 지금 게임만 선택', () => {
     const { html, hidden } = paint({ games }, 'tft');
     assert.equal(hidden, false);
-    assert.equal(visibleText(html), '');
+    assert.equal(visibleText(html).replaceAll(' ', ''), '메이플롤토체스');
     const buttons = html.match(/<button[\s\S]*?<\/button>/g) ?? [];
     assert.equal(buttons.length, 2);
     buttons.forEach((b, i) => {
@@ -154,8 +154,10 @@ describe('게임 전환 버튼', () => {
     });
     assert.notEqual(buttons[0].match(/<svg[\s\S]*<\/svg>/)![0], buttons[1].match(/<svg[\s\S]*<\/svg>/)![0]);
   });
-  it('게임 하나뿐이면 숨김, 아이콘을 모르는 게임은 이름 글자', () => {
-    assert.equal(paint({ games: [games[0]] }, 'maple').hidden, true);
+  it('게임 하나뿐이어도 이름이 보이고, 아이콘을 모르는 게임은 이름 글자', () => {
+    const one = paint({ games: [games[0]] }, 'maple');
+    assert.equal(one.hidden, false);
+    assert.match(visibleText(one.html), /메이플/);
     assert.match(visibleText(paint({ games: [...games, { id: 'zzz', name: '새 게임', count: 1 }] }, 'maple').html), /새 게임/);
   });
 });
