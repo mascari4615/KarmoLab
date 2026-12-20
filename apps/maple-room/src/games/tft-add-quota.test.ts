@@ -101,7 +101,12 @@ describe('TFT 멤버 추가 몫', () => {
     assert.equal((await store.addMember(code, 'Old Timer#KR1')).ok, true);
     const before = calls.total;
     const tries = store.getRoom(code)!.tftAddCalls!.count;
-    for (const s of ['Old Timer#KR1', 'old timer#kr1', ' OLD TIMER#KR1']) assert.deepEqual(await store.addMember(code, s), { ok: false, error: 'duplicate' });
+    for (const s of ['Old Timer#KR1', 'old timer#kr1', ' OLD TIMER#KR1']) {
+      const r = await store.addMember(code, s);
+      assert.equal(r.ok, false);
+      assert.equal((r as { error: string }).error, 'duplicate');
+      assert.equal((r as { member?: { riotId?: string } }).member?.riotId, 'Old Timer#KR1', '기존 멤버를 같이 돌려줌');
+    }
     assert.equal(calls.total, before);
     assert.equal(store.getRoom(code)!.tftAddCalls!.count, tries);
   });

@@ -96,6 +96,12 @@ export class TftClient {
     return a.puuid;
   }
 
+  /** puuid 로 지금의 Riot ID 조회 (이름을 바꾼 계정 따라가기) */
+  async getAccount(puuid: string): Promise<{ gameName: string; tagLine: string }> {
+    const a = await this.get<RiotAccountDto>(`${ASIA}/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`);
+    return { gameName: a.gameName, tagLine: a.tagLine };
+  }
+
   /** 랭크 항목. 미배치면 null */
   async getLeague(puuid: string): Promise<TftLeagueEntryDto | null> {
     const list = await this.get<TftLeagueEntryDto[]>(`${KR}/tft/league/v1/by-puuid/${encodeURIComponent(puuid)}`);

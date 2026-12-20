@@ -90,6 +90,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       getLeague: (puuid) => (spend(), raw.getLeague(puuid)),
       listMatchIds: (puuid, o) => (spend(), raw.listMatchIds(puuid, o)),
       getMatch: (id) => (spend(), raw.getMatch(id)),
+      ...(raw.getAccount ? { getAccount: (puuid: string) => (spend(), raw.getAccount!(puuid)) } : {}),
     };
   };
 
@@ -111,6 +112,18 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         return { id: puuid, display: puuid.slice(0, TFT_MEMBER_KEY_LENGTH) };
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return 'missing';
+        return translate(error);
+      }
+    },
+
+    async currentName(puuid, roomMeter) {
+      const source = sourceFor(roomMeter);
+      if (!source.getAccount) return null;
+      try {
+        const a = await source.getAccount(puuid);
+        return `${a.gameName}#${a.tagLine}`;
+      } catch (error) {
+        if (error instanceof TftError && error.kind === 'not_found') return null;
         return translate(error);
       }
     },

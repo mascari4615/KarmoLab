@@ -36,6 +36,8 @@ export interface FakeTftOptions {
 export function createFakeTftSource(options: FakeTftOptions = {}): TftSource {
   const now = options.now ?? Date.now;
   const walks = new Map<string, number>();
+  // 이 프로세스에서 조회한 계정의 이름 (getAccount 용, 처음 보는 puuid 는 못 찾음)
+  const accounts = new Map<string, { gameName: string; tagLine: string }>();
 
   /** 그날의 랭크 점수 (rank-score.ts 와 같은 눈금). 앵커 날부터 하루씩 걸어옴 */
   const scoreOn = (puuid: string, day: string): number => {
@@ -75,7 +77,15 @@ export function createFakeTftSource(options: FakeTftOptions = {}): TftSource {
     async getPuuid(gameName, tagLine) {
       const lower = gameName.toLowerCase();
       if (lower.startsWith('fakenotfound')) throw new TftError('not_found', '가짜 원본: 없는 계정', 404);
-      return puuidOf(gameName, tagLine, lower.startsWith('fakeunranked'));
+      const puuid = puuidOf(gameName, tagLine, lower.startsWith('fakeunranked'));
+      accounts.set(puuid, { gameName, tagLine });
+      return puuid;
+    },
+
+    async getAccount(puuid) {
+      const found = accounts.get(puuid);
+      if (!found) throw new TftError('not_found', '가짜 원본: 모르는 puuid', 404);
+      return found;
     },
 
     async getLeague(puuid) {

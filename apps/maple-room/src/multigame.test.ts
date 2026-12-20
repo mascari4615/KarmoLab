@@ -163,7 +163,9 @@ describe('방 보기와 추가', () => {
   it('게임마다 따로 멤버 상한과 중복 판정', async () => {
     const { store, code } = setup();
     assert.equal((await store.addMember(code, 'Abcd#KR1')).ok, true);
-    assert.deepEqual(await store.addMember(code, 'abcd#kr1'), { ok: false, error: 'duplicate' });
+    const dup = await store.addMember(code, 'abcd#kr1');
+    assert.equal(dup.ok, false);
+    assert.equal((dup as { error: string }).error, 'duplicate');
     // 같은 이름의 메이플 멤버는 다른 게임이라 중복 아님
     assert.equal((await store.addMember(code, 'Abcd')).ok, true);
     await store.idle(code);

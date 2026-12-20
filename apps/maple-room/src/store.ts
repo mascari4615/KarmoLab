@@ -110,6 +110,8 @@ export interface Member extends CharacterMeta {
   puuid?: string;
   /** TFT 멤버의 'gameName#tagLine' (서버 전용, 조회용). name 에는 gameName 만 */
   riotId?: string;
+  /** TFT 멤버의 이름을 Account API 로 마지막에 확인한 시각 (하루 한 번만 물어 호출 몫을 아낌) */
+  nameCheckedAt?: number;
   series: Point[];
   /** 멤버가 속한 게임. 옛 저장본에는 없음 = 읽을 때 방 게임 (없으면 메이플) 으로 채움 */
   game?: GameId;
@@ -207,6 +209,10 @@ export interface StoreOptions {
 }
 
 export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy';
+/** 추가 결과. duplicate 는 이미 방에 있는 멤버를 같이 돌려줌 (화면이 지금 이름을 말하게). 그 밖의 오류는 오류 이름만 */
+export type AddMemberResult = { ok: true; member: Member } | { ok: false; error: AddMemberError; member?: Member };
+/** 이름 확인 간격 (갱신이 하루 한 번보다 잦아도 Account 조회는 이만큼 간격) */
+const NAME_CHECK_EVERY_MS = 20 * 3_600_000;
 export type RefreshError = 'no_room' | 'busy' | 'cooldown' | 'quota' | 'budget';
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
@@ -772,7 +778,7 @@ export class MapleRoomStore {
    * - 이미 보이는 멤버와 같은 닉네임은 넥슨 호출 전에 duplicate
    * - 과거 채우기는 뒤에서 방에 남은 몫으로, 멤버 사이를 돌아가며 하루씩. 모자라면 다음 날 이어서
    */
-  async addMember(code: string, nickname: string, game: GameId = detectGame(nickname)): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
+  async addMember(code: string, nickname: string, game: GameId = detectGame(nickname)): Promise<AddMemberResult> {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
     // 상한은 게임마다 따로 (한 게임이 차도 다른 게임은 넣을 수 있음)
@@ -797,7 +803,7 @@ export class MapleRoomStore {
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
       const { id: ocid, display: id } = found;
       const existing = room.members.find((m) => m.id === id && memberGame(m) === 'maple');
-      if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
+      if (existing && !existing.hidden) return { ok: false, error: 'duplicate', member: existing };
       if (existing) {
         // 숨긴 멤버 복귀. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
         existing.ocid = ocid;
@@ -832,14 +838,15 @@ export class MapleRoomStore {
    * - 신원 = puuid 앞 12자 (id). 이름 칸에는 gameName 만, 'gameName#tag' 는 riotId 에 (조회용)
    * - 오늘 점 하나만 받음. 지난 날 채우기 없음 (pending 안 만듦)
    */
-  private async addTftMember(room: Room, riotId: string): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
+  private async addTftMember(room: Room, riotId: string): Promise<AddMemberResult> {
     const [gameName, tagLine] = splitRiotId(riotId);
     const full = `${gameName}#${tagLine}`;
     // 같은 계정의 다른 철자 (대소문자, 앞뒤 공백, 유니코드 조합) 가 한 칸을 쓰도록 키를 맞춤
     const wanted = full.trim().normalize('NFC').toLowerCase();
     // Riot 를 부르기 전에 거를 것 전부 먼저: 이미 있는 멤버, 저장 상한, 없음 기억
     const tftMembers = room.members.filter((m) => memberGame(m) === 'tft');
-    if (tftMembers.some((m) => !m.hidden && m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
+    const sameId = tftMembers.find((m) => !m.hidden && m.riotId?.toLowerCase() === wanted);
+    if (sameId) return { ok: false, error: 'duplicate', member: sameId };
     if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM && !tftMembers.some((m) => m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'full' };
     const missKey = `${room.code}|${wanted}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
@@ -898,6 +905,7 @@ export class MapleRoomStore {
         member.series.sort((a, b) => a.d.localeCompare(b.d));
         member.liveAt = this.now();
         member.cls = live.meta.cls || member.cls;
+        await this.followTftName(adapter, member, roomMeter);
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
         if (message === 'budget' || message === 'quota' || message === 'no_key') break;
@@ -907,6 +915,29 @@ export class MapleRoomStore {
     }
     this.setLastRun(room, 'tft', { at: this.now(), failed });
     this.save();
+  }
+
+  /**
+   * 이름을 바꾼 친구 따라가기. 신원은 puuid 라 Account API (puuid 로 조회) 의 값으로 name 과 riotId 를 새로 씀.
+   * - 하루 한 번만 물음. 일시 오류는 다음 회차에 다시, 한도와 키 오류는 위로 (갱신 루프가 멈춤)
+   */
+  private async followTftName(adapter: GameAdapter, member: Member, meter: CallMeter): Promise<void> {
+    if (!adapter.currentName || !member.puuid) return;
+    if (this.now() - (member.nameCheckedAt ?? -Infinity) < NAME_CHECK_EVERY_MS) return;
+    let current: string | null;
+    try {
+      current = await adapter.currentName(member.puuid, meter);
+    } catch (error) {
+      if (error instanceof TransientError) return;
+      throw error;
+    }
+    member.nameCheckedAt = this.now();
+    if (!current) return;
+    const text = current.normalize('NFC').trim();
+    const at = text.lastIndexOf('#');
+    if (at < 1 || text === member.riotId) return;
+    member.riotId = text;
+    member.name = text.slice(0, at);
   }
 
   /** 멤버 숨김과 복귀. 기록은 지우지 않음. pid = 공개 id */

@@ -69,7 +69,7 @@ async function addOne(name, game) {
   for (let tries = 0; tries < 3; tries++) {
     await waitIdle();
     try { return { room: await api(`${API}/${code()}/members`, 'POST', { nickname: name, game }) }; }
-    catch (e) { if (e.message !== 'busy') return { error: e.message }; }
+    catch (e) { if (e.message !== 'busy') return { error: e.message, member: e.body?.member }; }
   }
   return { error: 'busy' };
 }
@@ -106,7 +106,7 @@ async function addAll() {
       const m = res.room.members.find((x) => fullIdOf(x).toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
       r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m) : '';
     } else if (res.error === 'not_found') r.st = 'missing';
-    else if (res.error === 'duplicate') r.st = 'dup';
+    else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
     else if (res.error === 'bad_request') r.st = 'bad';
     else if (res.error === 'full') { r.st = 'nospace'; stop[r.game] = 'nospace'; }
     else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop[r.game] = 'held'; stopNote = errs[res.error] || ERR[res.error] || ''; }

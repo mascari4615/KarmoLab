@@ -169,7 +169,11 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       if (!store.hasKeyFor(game)) return send(res, 503, { error: 'no_key' });
       try {
         const result = await store.addMember(code, body.nickname, game);
-        if (!result.ok) return send(res, result.error === 'not_found' ? 404 : 409, { error: result.error });
+        if (!result.ok) {
+          // 이미 있는 멤버면 지금 이름을 같이 (이름을 바꾼 친구를 옛 이름으로 다시 넣은 경우도 알아볼 수 있게)
+          const body = result.member ? { error: result.error, member: { name: result.member.name, ...(result.member.riotId ? { riotId: result.member.riotId } : {}) } } : { error: result.error };
+          return send(res, result.error === 'not_found' ? 404 : 409, body);
+        }
       } catch (error) {
         const failure = upstreamError(error);
         // 몫 초과는 스택 없이 한 줄
