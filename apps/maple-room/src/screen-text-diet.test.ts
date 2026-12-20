@@ -140,6 +140,9 @@ describe('Riot 고지', () => {
     assert.ok(fs.readFileSync(path.join(pub, 'index.html'), 'utf8').includes(`<a class="ob-legal" href="/legal">${NEXON_NOTICE}</a>`));
     assert.ok(legalPage().includes(NEXON_NOTICE));
   });
+  it('/legal 맨 위가 고객센터의 KarmoGG 부록 (약관, 개인정보처리방침 정본) 으로 감', () => {
+    assert.ok(legalPage().includes('href="https://help.mascari4615.com/services/karmogg/"'));
+  });
   it('/legal 은 200, 한국어와 영어 원문, 정본 문구와 같음', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-legal-'));
     const store = new MapleRoomStore(new NexonMapleClient('k', async () => new Response('{}'), 0), path.join(dir, 'state.json'));

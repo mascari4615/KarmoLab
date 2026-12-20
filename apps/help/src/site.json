@@ -1,0 +1,18 @@
+{
+  "name": "Mascari4615 고객센터",
+  "origin": "https://help.mascari4615.com",
+  "blanks": {
+    "operator": "운영자 표기 (실명 또는 활동명)",
+    "contact-email": "문의 메일 주소",
+    "privacy-officer": "개인정보 보호책임자 이름",
+    "effective-date": "시행일",
+    "inquiry-retention": "문의 메일 보관 기간",
+    "karmogg-archive-retention": "KarmoGG 정리된 방 사본 보관 기간"
+  },
+  "docs": {
+    "terms": { "title": "이용약관", "version": "1.0" },
+    "privacy": { "title": "개인정보처리방침", "version": "1.0" },
+    "karmogg": { "title": "KarmoGG 부록", "version": "1.0" },
+    "extension": { "title": "KarmoLab 브라우저 확장 부록", "version": "1.0" }
+  }
+}

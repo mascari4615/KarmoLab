@@ -70,6 +70,9 @@ export function versionShell(html: string, id: string): string {
   return html.replace(/(\s(?:href|src)=")((?:js|css|fonts)\/)/g, `$1/v/${id}/$2`);
 }
 
+/** 약관, 개인정보처리방침의 정본 (apps/help, memo systems/help-center.md). /legal 맨 위에서 이리로 보냄 */
+export const HELP_KARMOGG_URL = 'https://help.mascari4615.com/services/karmogg/';
+
 /** /legal 본문. 문구 정본 = src/games/tft/disclaimer.ts (여기서 읽어 내보냄, 복사본 없음) */
 export function legalPage(): string {
   const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -78,7 +81,9 @@ export function legalPage(): string {
 <meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark light">
 <title>KarmoGG 정보</title>
 <style>body{font:15px/1.7 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:2rem 1rem}h1{font-size:1.1rem;margin-top:2rem}p{margin:0 0 1rem}</style>
-</head><body><main><h1>NEXON</h1>
+</head><body><main><h1>약관과 개인정보</h1>
+<p><a href="${HELP_KARMOGG_URL}">이용약관, 개인정보처리방침, 문의 (Mascari4615 고객센터)</a></p>
+<h1>NEXON</h1>
 <p lang="en">${esc(NEXON_NOTICE)}</p>
 <h1>Riot Games</h1>
 <p lang="ko">${esc(RIOT_DISCLAIMER_KO)}</p>

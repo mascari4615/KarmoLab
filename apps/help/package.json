@@ -1,0 +1,11 @@
+{
+  "name": "help",
+  "private": true,
+  "type": "module",
+  "description": "help.mascari4615.com 고객센터: 공통 이용약관, 개인정보처리방침, 서비스별 부록, 문의 안내",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:release": "node scripts/build.mjs --release",
+    "test": "node scripts/check.mjs"
+  }
+}

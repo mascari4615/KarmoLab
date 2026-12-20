@@ -1,0 +1,45 @@
+name: Deploy help center (help.mascari4615.com)
+
+# 고객센터 (apps/help) 의 Cloudflare Pages 프로젝트 karmo-help 배포. memo systems/help-center.md
+# 손 실행 전용 (`gh workflow run deploy-help.yml --ref main`). 정책 문서 공개는 사용자 결정이라 push 트리거 없음
+# 빈칸 (src/site.json values) 이 하나라도 남으면 build:release 실패
+# 이름 연결: site-router 의 help 원본 (src/route.mjs) + wrangler.toml routes 의 help 줄 (DNS 생성)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-help
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: apps/help
+        run: npm test
+      - name: Build (release, no blanks)
+        working-directory: apps/help
+        run: npm run build:release
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+        run: |
+          ACC=ce18bd3c1df233b3cd533ef0623cbafe
+          curl -s -o /dev/null -w "create karmo-help %{http_code}\n" -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' \
+            "https://api.cloudflare.com/client/v4/accounts/$ACC/pages/projects" \
+            --data '{"name":"karmo-help","production_branch":"main"}'
+          npx --yes wrangler@4 pages deploy apps/help/dist --project-name karmo-help --branch main --commit-dirty=true
