@@ -165,6 +165,8 @@ describe('TFT 어댑터', () => {
     assert.equal(p.games, 2);
     assert.equal(p.avgPlacement, 3);
     assert.equal(p.top4Rate, 1);
+    assert.deepEqual(p.placements, [2, 4]);
+    assert.equal(p.lastGameAt, matches[0].info.game_datetime);
     assert.equal(p.lv, 3 * 400 + 1 * 100);
     assert.equal(adapter.formatProgress(p), 'Gold III 0LP');
   });

@@ -17,6 +17,7 @@ import { isSpectator, poseFace, showcaseChips, watchList } from '../prefs.js';
 import { t, gainKind, currentGame } from '../games.js';
 import { tftTier, tierBadge, tierText } from '../tier.js';
 import { extLinkHtml, onExt } from '../extlink.js';
+import { recentHtml, kstToday } from '../tftrecent.js';
 
 // 내림 표지: Lucide arrow-down (ISC). 오늘 점수가 줄어든 줄 (롤토체스)
 const DOWN = '<svg class="dn" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
@@ -185,6 +186,9 @@ export default {
     $('rankCap').classList.toggle('hide', !ok || !rows.length);
     [$('rankCap').firstElementChild.textContent, $('rankCap').lastElementChild.textContent] = t('rankCap');
     if (ok && d.firstDay) $('rankCap').lastElementChild.textContent = '누적';
+    // 롤토체스 줄: 최근 20판 등수 줄 (tftrecent.js). 메이플 방은 빈 글자
+    const today = kstToday();
+    const recent = (m, d) => (currentGame() === 'tft' ? recentHtml(m, d) : '');
     const list = $('rank');
     list.style.setProperty('--rows', String(Math.ceil(rows.length / 2)));
     list.innerHTML = rows.length || watch.length
@@ -196,7 +200,7 @@ export default {
         return `<li class="rk${backdropClass(m.id)}${v.today > 0 && v.today === top ? ' lead' : ''}${v.stale ? ' stale' : ''}" style="--c:${colorOf(m)}" data-id="${esc(m.id)}" data-at="${i}"${mv?.before ? ` data-from="${mv.before - 1}"` : ''} tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}${zt}, 상세 보기">
           <span class="pos">${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}${mvHtml}</span>
           ${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}
-          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}${extLinkHtml(currentGame(), m)}</div><div class="meta num">${v.lvHtml || `<span title="${esc(v.lvTitle ?? m.cls)}">${esc(v.lv)}</span>`}${z ? `<span class="zone ${z}" title="이번 주 2부 리그 ${z === 'up' ? '승급권' : '강등권'}">${z === 'up' ? '승급' : '강등'}</span>` : ''}${v.medals}${showcaseChips(m.id)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
+          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}${extLinkHtml(currentGame(), m)}</div><div class="meta num">${v.lvHtml || `<span title="${esc(v.lvTitle ?? m.cls)}">${esc(v.lv)}</span>`}${z ? `<span class="zone ${z}" title="이번 주 2부 리그 ${z === 'up' ? '승급권' : '강등권'}">${z === 'up' ? '승급' : '강등'}</span>` : ''}${v.medals}${showcaseChips(m.id)}${recent(m, today)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
           <div class="xp">${v.big}${v.total || v.totalHtml ? `<small class="tot num">${v.totalHtml || ''}${esc(v.total)}</small>` : ''}</div>
         </li>`;
       }).join('')
