@@ -497,7 +497,8 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
   it('검색 제외: 모든 응답에 noindex, 방 목록 없음', async () => {
     assert.match((await fetch(`${baseUrl}/`)).headers.get('x-robots-tag') ?? '', /noindex/);
     assert.match((await fetch(`${baseUrl}/api/demo`)).headers.get('x-robots-tag') ?? '', /noindex/);
-    assert.equal((await fetch(`${baseUrl}/api/rooms`)).status, 405);
+    assert.equal((await fetch(`${baseUrl}/api/rooms`, { method: 'PUT' })).status, 405);
+    assert.deepEqual(await (await fetch(`${baseUrl}/api/rooms`)).json(), { create: 'open' }, '방 목록은 안 냄');
     assert.match(await (await fetch(`${baseUrl}/robots.txt`)).text(), /Disallow: \//);
   });
 
@@ -630,13 +631,15 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
   it('운영자 비밀이 설정되면 방 생성에 필요', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-secret-'));
     const guarded = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
-    const { server: s, base } = await listen(createHandler(guarded, publicDir, demoPath, { createSecret: 'open-sesame', trustProxy: true }));
-    const make = (secret?: string) => fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Create-Secret': secret } : {}) }, body: '{}' });
+    const { server: s, base } = await listen(createHandler(guarded, publicDir, demoPath, { ownerSecret: 'open-sesame', trustProxy: true }));
+    const make = (secret?: string) => fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Owner-Secret': secret } : {}) }, body: '{}' });
+    assert.deepEqual(await (await fetch(`${base}/api/rooms`)).json(), { create: 'owner' });
     const none = await make();
     assert.equal(none.status, 403);
     assert.equal(((await none.json()) as { error: string }).error, 'create_secret');
     assert.equal((await make('wrong')).status, 403);
-    assert.equal((await make('open-sesame')).status, 200);
+    for (let i = 0; i < ROOM_CREATES_PER_DAY; i += 1) assert.equal((await make('open-sesame')).status, 200, '소유자는 IP 별 하루 2개에 안 걸림');
+    assert.equal((await make('open-sesame')).status, 429, '서비스 하루 상한은 그대로');
     await new Promise<void>((r) => s.close(() => r()));
   });
 

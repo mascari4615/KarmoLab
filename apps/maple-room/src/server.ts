@@ -1,12 +1,12 @@
 /**
  * KarmoGG 서버 진입.
- * - NEXON_API_KEY              넥슨 오픈 API 키 (없으면 조회만, 추가와 갱신은 503)
+ * - NEXON_API_KEY              넥슨 오픈 API 키 (없으면 조회만, 추가와 갱신은 503). 운영은 Dash 환경 변수 칸이 먼저 (api-keys.ts)
  * - MAPLE_ROOM_DATA            저장 폴더 (기본 이 앱의 data/)
- * - MAPLE_ROOM_CREATE_SECRET   설정하면 방 생성에 X-Create-Secret 필요 (없으면 IP 당 하루 제한만)
+ * - NODE_ENV=production        방 만들기와 라이엇 ID 추가를 소유자만으로 잠금 (owner-secret.ts, 값은 서버가 스스로 만듦)
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
  * - MAPLE_ROOM_IP_SECRET       IP 가명 열쇠의 비밀 (32자 이상). 없으면 메모리 무작위와 경고 (재시작하면 IP 상한이 비워짐)
- * - RIOT_API_KEY               Riot 개인 API 키 (TFT 방을 엶. 값은 어디에도 기록하지 않음)
+ * - RIOT_API_KEY               Riot 키 (개발용). 운영은 Dash 환경 변수 칸의 값만 (api-keys.ts)
  * - RIOT_DAILY_CAP            하루 Riot 호출 상한 (기본 1000, 넥슨 예산과 별개)
  * - TFT_FIXTURES=1             시험 서버 전용: 가짜 TFT 원본 (실제 Riot 데이터 아님). 운영에서 켜지 말 것
  * - PORT                       듣는 포트 (기본 4630)
@@ -14,6 +14,9 @@
  * - 매일 수집                    KST 02:10 뒤 하루 한 번 모든 방 (collect/daily-run.ts). 마지막 실행은 data/maple-room-daily.json
  * - SIGTERM, SIGINT           새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
  */
+import { loadOwnerSecret } from './owner-secret.ts';
+import { MachineKeys, apiKey, rejectKey } from './api-keys.ts';
+import { tftMode } from './games/tft-runtime.ts';
 import { codeOfKey } from './room-view.ts';
 import http from 'node:http';
 import path from 'node:path';
@@ -44,7 +47,8 @@ removeLegacyKeyFile(dataDir);
 ipSecret();
 
 const dailyBudget = positiveInt(process.env.MAPLE_ROOM_DAILY_BUDGET) ?? DEFAULT_DAILY_CALLS;
-const client = new NexonMapleClient(process.env.NEXON_API_KEY, undefined, 250, dailyBudget, path.join(dataDir, 'nexon-budget.json'));
+const client = new NexonMapleClient(() => apiKey('NEXON_API_KEY'), undefined, 250, dailyBudget, path.join(dataDir, 'nexon-budget.json'));
+client.onBadKey = (key) => rejectKey('NEXON_API_KEY', key);
 const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.json'), undefined, {
   createsPerDay: positiveInt(process.env.MAPLE_ROOM_CREATES_PER_DAY),
   // 방별 몫은 예산과 같은 비율로 (예산 / 방 상한)
@@ -59,9 +63,11 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'), undefined, 2000);
 // 놀이 저장은 2초 디바운스 (쓰기가 몰려도 파일 전체 저장은 2초에 한 번). 종료 때 flush
 const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'), undefined, 2000);
+const production = process.env.NODE_ENV === 'production';
+const ownerSecret = loadOwnerSecret(dataDir, production);
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
-    createSecret: process.env.MAPLE_ROOM_CREATE_SECRET || undefined,
+    ownerSecret,
     trustProxy: isLoopbackHost(host),
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
     // 상세 몫은 예산의 10% (방 몫, 추가 몫과 합쳐 예산 안), 사용 수는 호출 수 파일에
@@ -89,15 +95,22 @@ sweeper.unref();
 sweep();
 
 // 매일 자동 수집 (KST 02:10 뒤 하루 한 번, 마지막 실행 날짜는 파일에). 키가 없으면 안 돎
-const daily = new DailyCollector(store, path.join(dataDir, 'maple-room-daily.json'));
-if (store.hasAnyKey) daily.start();
-
 let stopping = false;
+const keys = production && process.platform === 'win32' ? new MachineKeys() : null;
+const daily = new DailyCollector(store, path.join(dataDir, 'maple-room-daily.json'));
+let dailyStarted = false;
+const startDaily = () => {
+  if (dailyStarted || stopping || !store.hasAnyKey) return;
+  dailyStarted = true;
+  daily.start();
+};
+
 async function stop(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   console.log(`[maple-room] ${signal}, 진행 중 작업을 마치고 종료`);
   clearInterval(sweeper);
+  keys?.stop();
   // 매일 수집은 다음 방으로 안 넘어감. 진행 중인 방은 store.shutdown 이 기다리고, 끝낸 방 기록까지 남긴 뒤 종료 (상한 10초)
   // 주간 수집은 방 잠금 밖이라 shutdown 이 안 기다림: 같은 10초 안에 지금 멤버를 마치게 기다리고 그 값까지 한 번 더 저장 (nssm 12초)
   const dailyStopped = daily.stop();
@@ -113,8 +126,12 @@ async function stop(signal: string): Promise<void> {
 process.once('SIGTERM', () => void stop('SIGTERM'));
 process.once('SIGINT', () => void stop('SIGINT'));
 
-const tftStatus = process.env.TFT_FIXTURES === '1' ? '가짜 데이터 (TFT_FIXTURES)' : process.env.RIOT_API_KEY?.trim() ? '키 있음' : '없음';
-server.listen(port, host, () => {
+// Dash 환경 변수 칸의 키를 먼저 읽고 들음. 그 뒤로는 바뀔 때마다 (재시작 없이)
+await keys?.check();
+if (!stopping) keys?.start(startDaily);
+startDaily();
+const tftStatus = { fixtures: '가짜 데이터 (TFT_FIXTURES)', key: '키 있음', none: '없음' }[tftMode() ?? 'none'];
+if (!stopping) server.listen(port, host, () => {
   console.log(`[maple-room] TFT: ${tftStatus}`);
-  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 생성 비밀 ${process.env.MAPLE_ROOM_CREATE_SECRET ? '있음' : '없음'}, IP 비밀 ${(process.env[IP_SECRET_ENV]?.length ?? 0) >= IP_SECRET_MIN_LENGTH ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
+  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 방 만들기와 라이엇 ID 추가 ${ownerSecret ? '소유자만' : '열림'}, IP 비밀 ${(process.env[IP_SECRET_ENV]?.length ?? 0) >= IP_SECRET_MIN_LENGTH ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
 });

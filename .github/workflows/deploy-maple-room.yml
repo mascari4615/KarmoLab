@@ -120,9 +120,8 @@ jobs:
       - name: Configure service and restart
         shell: 'powershell -ExecutionPolicy Bypass -File {0}'
         env:
+          # 예비 값. 앱은 Dash 환경 변수 칸의 값을 먼저 씀 (src/api-keys.ts). Dash 로 다 옮기면 이 줄과 아래 envList 줄을 지움. Riot 키는 여기로 안 보냄
           NEXON_API_KEY: ${{ secrets.NEXON_API_KEY }}
-          # 선택. 방 생성 문을 잠그는 값. 없으면 앱 기본 동작.
-          MAPLE_ROOM_CREATE_SECRET: ${{ secrets.MAPLE_ROOM_CREATE_SECRET }}
           # IP 가명 열쇠의 비밀 (32자 이상). 열쇠를 데이터 폴더에 남기지 않아 폴더만으로 가명을 못 되돌림. 없으면 앱이 메모리 값과 경고.
           MAPLE_ROOM_IP_SECRET: ${{ secrets.MAPLE_ROOM_IP_SECRET }}
           CREATES_PER_DAY: ${{ vars.MAPLE_ROOM_CREATES_PER_DAY }}
@@ -134,7 +133,7 @@ jobs:
             throw "Service $($env:SERVICE) not installed. Run apps/maple-room/deploy/install-mois2.ps1 once on MOIS2 (admin)."
           }
           if ([string]::IsNullOrEmpty($env:NEXON_API_KEY)) {
-            Write-Output "::warning title=nexon-key-missing::secret NEXON_API_KEY is empty. Room will be read-only (add/refresh return 503)."
+            Write-Output "::notice title=nexon-fallback-missing::secret NEXON_API_KEY is empty. The app uses only the value set in Dash (Machines, Mois2). If that is empty too, the room is read-only (503)."
           }
           if ([string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET) -or $env:MAPLE_ROOM_IP_SECRET.Length -lt 32) {
             Write-Output "::warning title=ip-secret-missing::secret MAPLE_ROOM_IP_SECRET is empty or shorter than 32 chars. IP limits reset on every restart (in-memory key)."
@@ -167,7 +166,6 @@ jobs:
             'NODE_ENV=production'
           )
           if (-not [string]::IsNullOrEmpty($env:NEXON_API_KEY)) { $envList += "NEXON_API_KEY=$($env:NEXON_API_KEY)" }
-          if (-not [string]::IsNullOrEmpty($env:MAPLE_ROOM_CREATE_SECRET)) { $envList += "MAPLE_ROOM_CREATE_SECRET=$($env:MAPLE_ROOM_CREATE_SECRET)" }
           if (-not [string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET)) { $envList += "MAPLE_ROOM_IP_SECRET=$($env:MAPLE_ROOM_IP_SECRET)" }
           if ($env:CREATES_PER_DAY -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_CREATES_PER_DAY=$($env:CREATES_PER_DAY)" }
           if ($env:DAILY_BUDGET -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_DAILY_BUDGET=$($env:DAILY_BUDGET)" }

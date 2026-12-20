@@ -3,7 +3,7 @@
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
-import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL } from './games.js';
+import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
@@ -28,8 +28,8 @@ export function parseNicknames(text) {
   return out;
 }
 
-// 이름마다 상태: wait (차례 기다림), run (넥슨 확인 중), ok, dup, missing, bad (형식), held (오늘 한도), nospace (자리 없음), fail
-const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', dup: '이미 있음', missing: '못 찾음', bad: '형식 확인', held: '오늘 한도', nospace: '자리 없음', fail: '실패' };
+// 이름마다 상태: wait (차례 기다림), run (넥슨 확인 중), ok, dup, missing, bad (형식), held (오늘 한도), nospace (자리 없음), owner (운영자만 추가), fail
+const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', dup: '이미 있음', missing: '못 찾음', bad: '형식 확인', held: '오늘 한도', nospace: '자리 없음', owner: '운영자만', fail: '실패' };
 // 줄마다 붙는 짧은 풀이 (아래 공통 풀이와 별도, 어느 이름의 이야기인지 바로 보이게)
 const ROWHINT = {
   missing: (r) => tIn(r.game, 'rowMissing'),
@@ -48,7 +48,7 @@ let panelCode = '';
 
 /** 넣기를 마친 뒤 칸을 열어 둘지. 하나라도 들어왔거나 못 넣은 이름이 있으면 열어 둠 (성공 문구와 2단계가 보이게, 접기는 사용자가) */
 export function nextUserOpen(rowList) {
-  return rowList.some((r) => r.st === 'ok' || ['missing', 'bad', 'held', 'fail', 'nospace'].includes(r.st));
+  return rowList.some((r) => r.st === 'ok' || ['missing', 'bad', 'held', 'fail', 'nospace', 'owner'].includes(r.st));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,7 +83,9 @@ async function addAll() {
   const free = {};
   for (const g of state.room.games ?? []) free[g.id] = MAX_MEMBERS - g.count;
   free[here] = MAX_MEMBERS - visible().length;
-  rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : 'wait', info: '' }));
+  rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : ownerAdds(state.room, e.game) ? 'owner' : 'wait', info: '' }));
+  const blocked = rows.find((r) => r.st === 'owner');
+  if (blocked) stopNote = errorsOf(blocked.game).owner_only;
   for (const r of rows) {
     if (r.st !== 'wait') continue;
     const left = free[r.game] ?? MAX_MEMBERS;
@@ -106,6 +108,7 @@ async function addAll() {
     else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
     else if (res.error === 'bad_request') r.st = 'bad';
     else if (res.error === 'full') { r.st = 'nospace'; stop[r.game] = 'nospace'; }
+    else if (res.error === 'owner_only') { r.st = 'owner'; stop[r.game] = 'owner'; stopNote = errs.owner_only; }
     else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop[r.game] = 'held'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     else { r.st = 'fail'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     paintRows();
@@ -230,6 +233,9 @@ function paint() {
     if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
   }
   if (open) {
+    $('obNicks').placeholder = ownerAdds(r, 'tft') ? PANEL.nickOnly : PANEL.placeholder;
+    // 롤토체스를 보는 중이면 넣어 보기 전에 이유부터
+    if (!rows.length) $('obHints').innerHTML = ownerAdds(r, currentGame()) ? `<p class="ob-hint">${esc(errorsOf(currentGame()).owner_only)}</p>` : '';
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
     $('obFriendPv').innerHTML = previewRows(members);
@@ -291,17 +297,22 @@ async function seasonDefault() {
   } catch { /* 문구 기본값 그대로 */ }
 }
 
+/** 만들기 칸은 서버가 열어 둘 때만. 운영은 소유자가 Dash 에서 만들어 링크를 나눔 */
+async function createDoor() {
+  try {
+    const d = await fetch(API).then((r) => r.json());
+    if (d.create === 'open') for (const id of ['obCreate', 'obHow', 'nfNew']) $(id).classList.remove('hide');
+  } catch { /* 못 물으면 닫힌 채로 */ }
+}
+
 async function create(e) {
   e?.preventDefault();
-  // 운영자 비밀은 서버가 요구할 때만 입력 칸을 보임
-  const secret = $('createSecret').value;
   $('make').disabled = true;
   say($('startMsg'), '방 만드는 중');
   try {
-    const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {});
+    const r = await api(API, 'POST', { name: $('roomName').value });
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
-    if (err.message === 'create_secret') $('createSecret').classList.remove('hide');
     say($('startMsg'), ERR[err.message] || '방 만들기 실패', true);
   } finally { $('make').disabled = false; }
 }
@@ -309,6 +320,7 @@ async function create(e) {
 // Node 시험 (src/screen-onboard.test.ts) 이 parseNicknames 만 불러도 끝나게 문서가 있을 때만
 if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
+  createDoor();
   landingPreview();
   seasonDefault();
   paintMine();

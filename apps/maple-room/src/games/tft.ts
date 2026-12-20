@@ -9,6 +9,7 @@
  *
  * 호출은 Riot 계량기 (riot-meter.ts) 로만 셈. 넥슨 예산과 별개
  */
+import { keyVersion } from '../api-keys.ts';
 import { TransientError, kstDate, type CallMeter, type CharacterMeta, type Point } from '../collect/nexon.ts';
 import type { GameAdapter, ProgressInput } from './adapter.ts';
 import type { RiotMeter } from './riot-meter.ts';
@@ -77,7 +78,7 @@ export interface TftAdapterOptions {
   source: TftSource;
   meter: RiotMeter;
   /** 진짜 키가 있나 (가짜 원본이면 true) */
-  hasKey?: boolean;
+  readonly hasKey?: boolean;
   now?: () => number;
 }
 
@@ -110,12 +111,12 @@ function translate(error: unknown, onBadKey?: () => void): never {
 export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
   const { meter } = options;
   const now = options.now ?? Date.now;
-  // 키가 거절되면 (401, 403) 한 번만 알림. 키 값은 안 적음. 시작 로그의 「키 있음」 만으로는 만료를 모름
-  let badKeyLogged = false;
+  // 키가 거절되면 (401, 403) 키마다 한 번만 알림. 키 값은 안 적음. 시작 로그의 「키 있음」 만으로는 만료를 모름
+  let badKeyLogged = -1;
   const translateKey = (error: unknown): never =>
     translate(error, () => {
-      if (badKeyLogged) return;
-      badKeyLogged = true;
+      if (badKeyLogged === keyVersion('RIOT_API_KEY')) return;
+      badKeyLogged = keyVersion('RIOT_API_KEY');
       console.error('[maple-room] TFT: 키가 거절됨 (만료 확인)');
     });
   // 호출 하나마다 (방 계량기가 있으면 그것 먼저, 그다음) Riot 계량기를 지남. 방 몫이 다하면 전역 차감과 호출 모두 없음
@@ -162,7 +163,9 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
   return {
     id: 'tft',
     displayName: '전략적 팀 전투',
-    hasKey: options.hasKey ?? true,
+    get hasKey() {
+      return options.hasKey ?? true;
+    },
     supportsBackfill: false,
     get callsLeft() {
       return meter.left;

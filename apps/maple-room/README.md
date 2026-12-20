@@ -18,10 +18,10 @@ npm run typecheck
 
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
-| `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503 |
+| `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503. 운영은 Dash 환경 변수 칸의 값이 먼저, 없으면 배포가 넣은 값 (아래 배포 절의 키) |
 | `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
-| `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
+| `NODE_ENV` | 없음 | `production` 이면 방 만들기와 라이엇 ID 추가를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 상세 탭 몫 = 예산의 10%, 멤버 추가 몫 = 예산의 10% (최소 48), 방별 몫 = (예산 - 상세 몫 - 추가 몫) / 방 상한 20 (900 이면 상세 90, 추가 90, 방 36). 서비스 단계 키로 바꾸면 이것만 올림 |
 | `RIOT_API_KEY`, `RIOT_DAILY_CAP`, `TFT_FIXTURES` | 없음, `1000`, 없음 | TFT 방. 자세히는 아래 게임 이음새 절의 TFT |
@@ -41,7 +41,11 @@ npm run typecheck
 - 처음 한 번: MOIS2 관리자 PowerShell 에서 `deploy/install-mois2.ps1`. 폴더, 서비스 등록, 레지스트리 키와 폴더 잠금까지. 서비스는 켜지 않음
 - 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
 - 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`
-- 비밀: 저장소 secret `NEXON_API_KEY` (필수), `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고), `MAPLE_ROOM_CREATE_SECRET` (선택). 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
+- 비밀: 저장소 secret `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고). `NEXON_API_KEY` 는 Dash 로 옮기는 동안만 남은 예비. 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
+- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
+  - 서비스 로그에 `NEXON_API_KEY: Dash 값`, `배포 값`, `키 없음` 중 하나만 남음 (값은 안 남김). 못 읽은 때는 쓰던 키를 유지
+  - Riot 은 Dash 값만 씀. 넥슨만 Dash 값이 없거나 넥슨이 그 값을 거절하면 (`OPENAPI00005`) 배포 값으로 돌아감. 옮기기가 끝나면 `DEPLOY_FALLBACK`, 워크플로의 `NEXON_API_KEY`, `src/api-keys.test.ts` 의 넥슨 배포 값 시험 둘을 같이 지움
+  - 기계 범위 환경 변수라 그 PC 의 다른 프로그램도 평문으로 읽을 수 있음
 - 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
 - 메이플 첫 화면 배경: 데이터 폴더의 `scene\maple.webp` 를 손으로 한 번 넣음 (남의 게임 그림이라 저장소에 없음). 없으면 하늘과 땅 색으로 그림
 
@@ -57,7 +61,8 @@ npm run typecheck
 남용 방지 (보안 리뷰 2026-12-18)
 
 - 신원: 멤버마다 ocid 전체를 저장 (화면과 API 응답에는 안 나감). 갱신은 ocid 로만, 닉네임은 넥슨 basic 응답을 따라감. ocid 가 없는 옛 저장본은 이름으로 찾되 돌아온 ocid 앞 12자가 멤버 id 와 다르면 갱신을 건너뛰고 「닉네임 확인 필요」 표시
-- 방 생성: IP 당 하루 2개 (IPv6 는 /64 접두, IPv4-mapped 는 IPv4 로 정규화한 뒤 날마다 바뀌는 HMAC 가명으로만 저장). 서비스 전체 하루 5개 (`MAPLE_ROOM_CREATES_PER_DAY`). `MAPLE_ROOM_CREATE_SECRET` 이 있으면 그것도 필요
+- 방 생성: IP 당 하루 2개 (IPv6 는 /64 접두, IPv4-mapped 는 IPv4 로 정규화한 뒤 날마다 바뀌는 HMAC 가명으로만 저장). 서비스 전체 하루 5개 (`MAPLE_ROOM_CREATES_PER_DAY`). 운영은 소유자만: Dash 머신 방, Mois2 의 `KarmoGG` 칸에서 만들고 링크를 나눔. 소유자 값이 맞은 요청은 IP 별 상한을 안 보고 서비스 하루 상한만 봄 (`GET /api/rooms` 가 `{create:'owner'}` 면 첫 화면이 만들기 칸을 감춤)
+- 라이엇 ID 추가: 운영은 소유자만 (사용자 2026-12-20 "본인만 추가하게 막기"). 편집 링크로 넣으면 403 `owner_only`, 화면은 이유와 운영자에게 알리라는 말을 보임. 소유자는 Dash 의 `KarmoGG` 칸에 방 링크와 ID 를 넣음 (`X-Owner-Secret`). 이미 있는 멤버, 숨기기와 되돌리기, 메이플 닉네임 추가는 그대로. 시험 `src/owner-adds.test.ts`
 - 정리 (방을 만들 때와 한 시간마다, 기록 있는 방은 지우기 전 `data/archive/<코드>-<날짜>.json`). 방이 20개로 가득 차면 생성은 `rooms_full`, 생성 요청이 남의 방을 회수하는 경로는 없음
 
   | 규칙 | 기준 | 열람으로 연장 | 편집으로 연장 |
@@ -267,7 +272,7 @@ npm run typecheck
 
 - 내 방 보관 (`js/myrooms.js`, 시험 `src/myrooms.test.ts`): 편집 링크로 방을 열면 `{code, editKey, name, savedAt}` 를 이 브라우저 localStorage `maple-room-mine` 에 저장 (한 목록, 최근 순, 10개). 서버로는 안 보냄 (방 요청의 `X-Edit-Key` 머리만). 보기 링크와 모의 방은 저장 안 함. 해시 없는 첫 화면은 방 만들기 위에 「내 방」 줄 (이름, N일 전, 누르면 편집 링크 열기, 「잊기」 로 이 기기에서 지움), 비면 안 보임. 다른 기기는 편집 링크 복사가 필요
 - 없는 방의 이유 (`store.ts` 묘비, `routes/rooms.ts`, 시험 `src/room-tombstone.test.ts`): 정리 규칙 = 멤버 0명 + 생성 1일, 30일 안 열림, 14일 활동과 열람 없음, 60일 기록 변화 없음 (`sweep`/`retire`). 정리된 방은 상태 파일 `retired` (코드 -> 정리 시각, 90일, 500개, 선택 칸이라 옛 저장본도 읽힘) 에 묘비를 남김. `GET /api/rooms/:code` 없는 방은 404 `{error:'no_room', reason:'retired', retiredAt}` 또는 `reason:'unknown'`. `?check=1` 은 있으면 200 `{exists:true}` (열람 시각과 자동 갱신을 안 일으킴). 화면: 없는 방을 열면 첫 화면 위에 이유 (`missingText`), 내 방 목록에 있던 방이면 안내와 「지우기」, 「새 방 만들기」. 내 방 줄은 뒤에서 한 번씩 (최대 10, 자동 삭제 없음) 확인해 없는 방에 경고 아이콘 (`checkRooms`, `rowState`)
-- 첫 화면 (`#start`): 한 문장 제목, 예시 방 리그 미리보기 (실제 `/api/demo/derived` 의 오늘 오른 경험치 순 셋, 누르면 `#demo`), 방 이름 (비워도 됨, 기본 「친구방」) 과 주된 버튼 「방 만들기」 하나, 시즌 기본 시작일 한 줄 (`/api/demo/settings` 의 `defaultSeasonStart`, 바꾸기는 만든 뒤 관리 탭), 세 단계. 폰은 제목 아래 바로 미리보기, 넓은 화면 (900 이상) 은 두 칸
+- 첫 화면 (`#start`). 방 이름, 만들기 버튼, 세 단계는 `GET /api/rooms` 가 `{create:'open'}` 일 때만 (운영은 숨김): 한 문장 제목, 예시 방 리그 미리보기 (실제 `/api/demo/derived` 의 오늘 오른 경험치 순 셋, 누르면 `#demo`), 방 이름 (비워도 됨, 기본 「친구방」) 과 주된 버튼 「방 만들기」 하나, 시즌 기본 시작일 한 줄 (`/api/demo/settings` 의 `defaultSeasonStart`, 바꾸기는 만든 뒤 관리 탭), 세 단계. 폰은 제목 아래 바로 미리보기, 넓은 화면 (900 이상) 은 두 칸
 - 편집 링크 안내 칸 (`#onboard`, 방 머리 안. 셸이 `#room > section` 을 탭으로 옮기므로 section 이 아님): 맨 위 「이 주소는 내 편집 링크」 (이 브라우저에 저장했고 다른 기기는 복사, 나만), 1 닉네임 여러 개 붙여 넣기 (쉼표, 띄어쓰기, 줄바꿈, 대소문자 무시 중복 제거 `parseNicknames`), 2 보기 링크 보내기 (`/s/<코드>`, 폰은 `navigator.share`, 아니면 복사, 친구가 볼 순위 미리보기). 칸은 보여 줄 순위가 없는 빈 방, 넣는 중, 사용자가 연 동안만 앞에 나오고 (`userOpen`, 화면을 다시 열면 접힘, 저장 안 함), 친구가 있으면 접혀 순위가 첫 화면 (2026-12-20, 전엔 「다 했어요, 접기」 를 누르기 전까지 열려 있었음). 여는 곳은 방 머리 아이콘 「친구 추가」 (누르면 열고 닫음, 편집 링크에서만, 옆에 「기록 갱신」 아이콘). 머리의 닉네임 입력 줄, 「추가」 「갱신」 글자 버튼, 점선 「친구 더 넣기」 줄, 편집 링크 설명 문장은 상시 자리를 쓴다는 지적으로 뺌 (사용자 2026-12-20). 넣기에 실패한 이름이 있으면 고치도록 열린 채 둠. 빈 방 순위 카드의 「닉네임 추가」 는 같은 아이콘을 누른 것과 같음
 - 여러 닉네임 추가는 서버를 바꾸지 않음: 기존 `POST .../members` 를 한 명씩 차례로. 앞 사람 과거 채우기로 방이 busy 면 방 상태를 2초마다 읽으며 기다렸다 보냄 (409 를 미리 안 받게, 최대 약 80초). 이름마다 상태 (들어옴, 이미 있음, 못 찾음, 형식 확인, 오늘 한도, 자리 없음, 실패) 와 그 줄의 풀이. 형식 밖 이름은 서버에 안 보냄 (넥슨 0회). 예산, 추가 몫, 키 없음이면 남은 이름은 보내지 않고 「오늘 한도」 로 입력 칸에 남김, 12명이 차면 「자리 없음」. 추가 몫과 실패 상한 없음 규칙은 그대로
 - 보기 링크로 처음 온 친구에게 소개 띠 없음 (사용자 결정 2026-12-20, 바로 순위). 못 받은 지난 기록 안내 (`deferred`) 는 편집 링크에만
@@ -580,7 +585,7 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
-| `RIOT_API_KEY` | 없음 | Riot 개인 API 키. 있으면 TFT 가 열림. 값은 로그와 응답 어디에도 안 나감. 키가 만료되면 (401, 403) 사용자에게는 `no_key` (503) |
+| `RIOT_API_KEY` | 없음 | Riot 키. 있으면 TFT 가 열림. 운영은 Dash 환경 변수 칸의 값만 (위 배포 절의 키). 값은 로그와 응답 어디에도 안 나감. 키가 만료되면 (401, 403) 사용자에게는 `no_key` (503) |
 | `RIOT_DAILY_CAP` | `1000` | 하루 Riot 호출 상한. 넥슨 예산 (900) 과 완전히 따로. 파일 `riot-budget.json` (저장 폴더) 에 그날 쓴 수 |
 | `TFT_FIXTURES` | 없음 | `1` 이면 가짜 원본 (`games/tft-fake-source.ts`). 시험 서버 전용, 운영에서 켜지 말 것. 이 값이 있으면 `RIOT_API_KEY` 보다 우선 |
 

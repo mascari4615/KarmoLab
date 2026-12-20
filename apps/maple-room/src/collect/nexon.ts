@@ -133,7 +133,9 @@ const finiteOrNull = (raw: unknown): number | null => {
 type Json = Record<string, unknown>;
 
 export class NexonMapleClient {
-  private readonly apiKey: string;
+  private readonly apiKey: () => string | null;
+  /** 넥슨이 이 키를 틀렸다고 함. 다른 키로 바꿨으면 true (서버가 api-keys.ts rejectKey 를 물림) */
+  onBadKey: (key: string) => boolean = () => false;
   private readonly fetcher: Fetcher;
   private readonly gapMs: number;
   private readonly dailyLimit: number;
@@ -145,8 +147,9 @@ export class NexonMapleClient {
   private poolDay = '';
   private readonly pools = new Map<string, number>();
 
-  constructor(apiKey: string | undefined, fetcher: Fetcher = defaultFetcher, gapMs = 250, dailyLimit = DEFAULT_DAILY_CALLS, budgetPath = '') {
-    this.apiKey = apiKey ?? '';
+  /** apiKey 가 함수면 부를 때마다 지금 키 (Dash 에서 바꾼 키를 재시작 없이) */
+  constructor(apiKey: string | undefined | (() => string | null), fetcher: Fetcher = defaultFetcher, gapMs = 250, dailyLimit = DEFAULT_DAILY_CALLS, budgetPath = '') {
+    this.apiKey = typeof apiKey === 'function' ? apiKey : () => apiKey || null;
     this.fetcher = fetcher;
     this.gapMs = gapMs;
     this.dailyLimit = dailyLimit;
@@ -244,7 +247,7 @@ export class NexonMapleClient {
   }
 
   get hasKey(): boolean {
-    return this.apiKey.length > 0;
+    return this.apiKey() !== null;
   }
 
   /** 모든 호출이 이 줄을 지남. 방이 여럿이어도 넥슨에는 한 번에 하나, 간격 유지 */
@@ -258,7 +261,8 @@ export class NexonMapleClient {
 
   /**
    * 넥슨 GET 한 번 (직렬 큐, 하루 예산, 429 재시도 포함). collect/*.ts 가 다른 엔드포인트를 부를 때 씀
-   * - 4xx = null (데이터 없음), 5xx, 네트워크, 429 소진 = TransientError
+   * - 키가 틀림 (400 OPENAPI00005) = 바꿀 키가 있으면 그 키로 다시, 없으면 no_key. 데이터 없음으로 치면 과거 채우기가 그 날짜를 영영 버림
+   * - 그 밖의 4xx = null (데이터 없음), 5xx, 네트워크, 429 소진 = TransientError
    * - attempts = 429 포함 최대 시도 수 (시도마다 예산 1). 주간 수집은 1 (점검 7차 하4: 429 가 몰리면 멤버 하나가 문턱 12 의 4배를 씀)
    */
   get(pathname: string, params: Record<string, string>, meter?: CallMeter, onClientError?: (status: number, code: string | null) => void, attempts = 4): Promise<Json | null> {
@@ -267,10 +271,13 @@ export class NexonMapleClient {
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     return this.serial(async () => {
       for (let attempt = 0; attempt < attempts; attempt += 1) {
+        // 줄을 서는 동안 키를 지웠을 수 있음
+        const key = this.apiKey();
+        if (!key) throw new Error('no_key');
         this.spendCall(meter);
         let res: FetchResult;
         try {
-          res = await this.fetcher(url.toString(), { 'x-nxopen-api-key': this.apiKey });
+          res = await this.fetcher(url.toString(), { 'x-nxopen-api-key': key });
         } catch (error) {
           await sleep(this.gapMs);
           throw new TransientError(`network ${pathname}: ${error instanceof Error ? error.message : String(error)}`);
@@ -280,10 +287,17 @@ export class NexonMapleClient {
           const body = await res.json();
           return body && typeof body === 'object' ? (body as Json) : null;
         }
-        if (onClientError && res.status >= 400 && res.status < 500 && res.status !== 429) {
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) {
           // 넥슨 오류 본문 { error: { name: 'OPENAPI000xx', message } }. 부르는 쪽이 확정 「없음」 만 가려 쓰게 코드를 넘김
           const body = (await res.json().catch(() => null)) as { error?: { name?: unknown } } | null;
-          onClientError(res.status, typeof body?.error?.name === 'string' ? body.error.name : null);
+          const code = typeof body?.error?.name === 'string' ? body.error.name : null;
+          if (code === 'OPENAPI00005') {
+            if (!this.onBadKey(key)) throw new Error('no_key');
+            // 새 키로 다시. 시도 수에 안 셈 (거절된 키마다 한 번뿐)
+            attempt -= 1;
+            continue;
+          }
+          onClientError?.(res.status, code);
           return null;
         }
         res.discard?.();

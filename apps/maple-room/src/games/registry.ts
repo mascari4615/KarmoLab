@@ -1,6 +1,6 @@
 /**
  * 게임 목록. 방 생성과 GET /api/games 가 읽음.
- * - available: 방을 만들 수 있나. 메이플은 늘 열림, TFT 는 환경에 따라 (RIOT_API_KEY 나 TFT_FIXTURES=1)
+ * - available: 방을 만들 수 있나. 메이플은 늘 열림, TFT 는 환경에 따라 (Riot 키나 TFT_FIXTURES=1)
  * - 닫힌 게임은 목록에는 보이지만 선택할 수 없음 (요청하면 game_unavailable). 이유는 reason ('no_key')
  * - 어댑터는 게임마다 필요한 클라이언트를 받아 만듦. 메이플은 넥슨 클라이언트, TFT 는 Riot 재료 (tft-runtime.ts)
  */
@@ -30,7 +30,7 @@ export const GAMES: Record<GameId, GameEntry> = {
     status: 'env',
     create: (deps) => {
       if (!deps.tft) throw new Error('game_unavailable');
-      return createTftAdapter({ source: deps.tft.source, meter: deps.tft.meter, hasKey: deps.tft.hasKey, now: deps.tft.now });
+      return createTftAdapter(deps.tft);
     },
   },
 };

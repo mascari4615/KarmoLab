@@ -38,7 +38,8 @@ export type FetchLike = (url: string, init: { headers: Record<string, string> })
 
 export interface TftClientOptions {
   fetch: FetchLike;
-  apiKey: string;
+  /** 함수면 부를 때마다 지금 키 (Dash 에서 바꾼 키를 재시작 없이). null = 키 없음 */
+  apiKey: string | (() => string | null);
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   limits?: RateLimit[];
@@ -81,13 +82,14 @@ export class RateLimiter {
 
 export class TftClient {
   private readonly f: FetchLike;
-  private readonly key: string;
+  private readonly key: () => string | null;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly limiter: RateLimiter;
 
   constructor(opts: TftClientOptions) {
     this.f = opts.fetch;
-    this.key = opts.apiKey;
+    const { apiKey } = opts;
+    this.key = typeof apiKey === 'function' ? apiKey : () => apiKey;
     const now = opts.now ?? Date.now;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.limiter = new RateLimiter(opts.limits ?? PERSONAL_LIMITS, now, this.sleep);
@@ -133,9 +135,11 @@ export class TftClient {
 
   private async get<T>(url: string, background = false, retried = false): Promise<T> {
     await this.limiter.acquire(background);
+    const key = this.key();
+    if (!key) throw new TftError('bad_key', 'Riot API 키 없음');
     let res: FetchResponseLike;
     try {
-      res = await this.f(url, { headers: { 'X-Riot-Token': this.key } });
+      res = await this.f(url, { headers: { 'X-Riot-Token': key } });
     } catch {
       throw new TftError('upstream', 'Riot 서버에 연결하지 못함');
     }

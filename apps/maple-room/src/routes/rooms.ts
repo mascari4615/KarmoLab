@@ -6,7 +6,8 @@
  * - 방 하나에 게임이 섞임: 멤버마다 game. 응답의 멤버, 갱신 시각은 한 게임 보기 (room-view.ts), games = 멤버가 있는 게임 목록
  * - POST /api/rooms                               { name, game? }   -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도). game 은 기본 게임 힌트만 (생략 가능), 모르거나 준비 중이면 400 game_unavailable
  * - GET  /api/rooms/:code?game=<id>                                 -> 방 (그 게임 보기, 생략 = 기본 게임). 6시간 지난 방은 자동 갱신 시작
- * - POST /api/rooms/:code/members                 { nickname, game? } -> 방 (편집 키), 넣은 게임 보기. game 생략 = '#' 있으면 tft (라이엇 ID), 아니면 maple
+ * - POST /api/rooms/:code/members                 { nickname, game? } -> 방 (편집 키), 넣은 게임 보기. game 생략 = '#' 있으면 tft (라이엇 ID), 아니면 maple.
+ *   운영은 tft 추가에 X-Owner-Secret 필요 (편집 키만으로는 403 owner_only, 편집 키 없이도 됨). 멤버가 새로 들어오는 길은 여기 하나
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키), 그 멤버 게임 보기. 기록은 남김. id = 공개 id
  * - POST /api/rooms/:code/refresh                 { game? }         -> 방 (편집 키). game 또는 ?game 생략 = 기본 게임
  */
@@ -25,8 +26,8 @@ import { tftHome, type TftHome } from '../games/tft/together.ts';
 import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 
 export interface RoomsOptions {
-  /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
-  createSecret?: string;
+  /** 설정돼 있으면 방 생성과 라이엇 ID 추가에 X-Owner-Secret 머리글 필요 (owner-secret.ts) */
+  ownerSecret?: string;
   /** 루프백으로만 듣는 서버. CF-Connecting-IP 신뢰 */
   trustProxy?: boolean;
 }
@@ -74,7 +75,7 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
 }
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
-function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId) {
+function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId, ownerOnly: boolean) {
   const room = roomView(full, game);
   const shown = room.members.filter((m) => !m.hidden);
   const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent })), room.members.map((m) => m.recent)) : null;
@@ -82,8 +83,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId)
     code: room.code,
     name: room.name,
     game,
-    /** 멤버가 있는 게임. 편집 키면 등록된 게임 전부 (count 0 = 아직 멤버 없음, 화면의 + 가 이걸 봄). available = 키가 있어 추가와 갱신이 되나 */
-    games: (canEdit ? gameIds() : roomGames(full)).map((id) => ({ id, name: GAMES[id].name, count: full.members.filter((m) => !m.hidden && memberGame(m) === id).length, available: store.hasKeyFor(id) })),
+    /** 멤버가 있는 게임. 편집 키면 등록된 게임 전부 (count 0 = 아직 멤버 없음, 화면의 + 가 이걸 봄). available = 키가 있어 추가와 갱신이 되나. ownerAdds = 추가는 소유자만 (화면이 이유를 보임) */
+    games: (canEdit ? gameIds() : roomGames(full)).map((id) => ({ id, name: GAMES[id].name, count: full.members.filter((m) => !m.hidden && memberGame(m) === id).length, available: store.hasKeyFor(id), ...(ownerOnly && id === 'tft' ? { ownerAdds: true } : {}) })),
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
     /** 최근 판을 뒤에서 채우는 중 (방은 안 잠김). 화면이 다시 읽을 신호 */
@@ -140,25 +141,31 @@ const sameSecret = (want: string, got: unknown): boolean => {
 };
 
 export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): Route {
+  const ownerOnly = Boolean(options.ownerSecret);
+  const isOwner = (req: IncomingMessage) => options.ownerSecret !== undefined && sameSecret(options.ownerSecret, req.headers['x-owner-secret']);
   async function api(req: IncomingMessage, res: ServerResponse, parts: string[], url: URL): Promise<void> {
     const query = url.searchParams;
     const method = req.method ?? 'GET';
     // /api/rooms
     if (parts.length === 1) {
+      // 첫 화면이 만들기 칸을 보일지 (운영은 소유자가 Dash 에서만)
+      if (method === 'GET') return send(res, 200, { create: ownerOnly ? 'owner' : 'open' });
       if (method !== 'POST') return send(res, 405, { error: 'method' });
       // 다른 사이트의 form POST (text/plain, 머리글 없는 단순 요청) 로 방을 만들지 못하게. JSON 은 프리플라이트를 거침
       if (!isJsonRequest(req)) return send(res, 415, { error: 'content_type' }, { Connection: 'close' });
       const body = await readJson(req);
-      if (options.createSecret && !sameSecret(options.createSecret, req.headers['x-create-secret'])) return send(res, 403, { error: 'create_secret' });
+      if (ownerOnly && !isOwner(req)) return send(res, 403, { error: 'create_secret' });
       // 게임 선택은 방 생성 한도를 쓰기 전에 거절
       const game = body.game ?? DEFAULT_GAME;
       if (!isAvailableGame(game)) return send(res, 400, { error: 'game_unavailable' });
-      const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))), game);
+      // 잠금 값이 맞은 요청은 소유자라 IP 별 상한을 안 봄 (Dash 를 거치면 IP 가 늘 같음). 서비스 하루 상한은 그대로
+      const ip = ownerOnly ? '' : normalizeIp(clientIp(req, Boolean(options.trustProxy)));
+      const created = store.createRoom(body.name, ip, game);
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
       if (created === 'busy') return send(res, 503, { error: 'busy' });
-      return send(res, 200, { ...view(created.room, store, true, pickGame(created.room, game)), editKey: created.editKey });
+      return send(res, 200, { ...view(created.room, store, true, pickGame(created.room, game), ownerOnly), editKey: created.editKey });
     }
     const code = parts[1];
     if (!isValidRoomCode(code)) return send(res, parts.length === 2 ? 404 : 400, { error: parts.length === 2 ? 'no_room' : 'bad_request' });
@@ -177,23 +184,26 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       const game = pickGame(store.getRoom(code)!, query.get('game'));
       store.autoRefreshIfStale(code, game);
       if (game === 'tft') await store.artReady();
-      return send(res, 200, view(store.getRoom(code)!, store, canEdit, game));
+      return send(res, 200, view(store.getRoom(code)!, store, canEdit, game, ownerOnly));
     }
     if (method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
-    if (!canEdit) return send(res, 403, { error: 'forbidden' });
+    const adding = parts.length === 3 && parts[2] === 'members';
+    if (!canEdit && !(adding && isOwner(req))) return send(res, 403, { error: 'forbidden' });
     // 성공한 편집 키 행동만 방 활동 (정리 판정). 거절, 잘못된 요청은 안 셈
     const edited = (game: GameId) => {
       store.markActive(code);
-      send(res, 200, view(store.getRoom(code)!, store, true, game));
+      send(res, 200, view(store.getRoom(code)!, store, true, game, ownerOnly));
     };
-    if (parts.length === 3 && parts[2] === 'members') {
+    if (adding) {
       // 게임이 입력 규칙을 정함 (메이플 닉네임, TFT 라이엇 ID). 본문 칸 이름은 둘 다 nickname. game 생략 = 모양으로 판정
       if (typeof body.nickname !== 'string') return send(res, 400, { error: 'bad_request' });
       if (body.game !== undefined && !(gameIds() as unknown[]).includes(body.game)) return send(res, 400, { error: 'bad_request' });
       const game: GameId = (body.game as GameId | undefined) ?? detectGame(body.nickname);
       if (!isValidMemberInput(game, body.nickname)) return send(res, 400, { error: 'bad_request' });
+      // 숨긴 멤버를 다시 넣는 것도 추가. 이미 있는 멤버의 숨김과 해제는 아래 hidden 이라 그대로
+      if (game === 'tft' && ownerOnly && !isOwner(req)) return send(res, 403, { error: 'owner_only' });
       if (!store.hasKeyFor(game)) return send(res, 503, { error: 'no_key' });
       try {
         const result = await store.addMember(code, body.nickname, game);
@@ -219,7 +229,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       const result = store.setHidden(code, parts[3], body.hidden);
       if (result !== 'ok') return send(res, result === 'full' ? 409 : 404, { error: result });
       // 같은 값 다시 보내기는 활동 아님
-      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true, game));
+      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true, game, ownerOnly));
       return edited(game);
     }
     if (parts.length === 3 && parts[2] === 'refresh') {

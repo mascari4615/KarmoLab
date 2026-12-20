@@ -83,6 +83,7 @@ const TFT = {
     quota: '오늘 이 방의 Riot 조회 한도 (자정 초기화)',
     add_quota: '오늘 Riot ID 추가 한도 (자정 초기화)',
     duplicate: '이미 있는 계정',
+    owner_only: 'Riot ID 는 사이트 운영자만 추가. 운영자에게 ID 를 알려 주면 넣어 줌',
   },
   warnIdentity: 'Riot ID 확인 필요 (다른 계정이 같은 Riot ID 를 씀)',
   refreshFailed: (n) => `Riot 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
@@ -137,7 +138,12 @@ export const PANEL = {
   placeholder: '예: 꾸준토끼, 이름#KR1',
   aria: '친구 닉네임이나 Riot ID 여러 개',
   empty: '닉네임이나 Riot ID 필요',
+  // Riot ID 추가가 운영자만일 때 (방 응답 games[].ownerAdds)
+  nickOnly: '예: 꾸준토끼',
 };
+
+/** 이 게임의 멤버 추가가 운영자만인지 */
+export const ownerAdds = (room, game) => Boolean(room?.games?.find?.((g) => g.id === game)?.ownerAdds);
 
 // TFT 방에 보일 구역 (id 나 data-tab). 목록이 없는 게임은 모두 보임
 const ALLOWED = {

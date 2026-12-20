@@ -9,8 +9,11 @@
 #      (the deploy workflow writes NEXON_API_KEY there), and the repo, data, logs folders likewise
 # What it does NOT do:
 #   - Clone code or start the service. The first run of deploy-maple-room.yml does both.
-#   - Touch NEXON_API_KEY, MAPLE_ROOM_CREATE_SECRET or MAPLE_ROOM_IP_SECRET. They come from GitHub
-#     secrets of the same name on every deploy (MAPLE_ROOM_CREATE_SECRET is optional).
+#   - Touch API keys. NEXON_API_KEY and RIOT_API_KEY are machine environment variables set from Dash
+#     (Machines, Mois2). The app re-reads them, no restart needed (src/api-keys.ts).
+#   - Touch MAPLE_ROOM_IP_SECRET. It comes from the GitHub secret of the same name on every deploy.
+#     NEXON_API_KEY is also passed that way as a fallback until the move to Dash is finished.
+#   - Make the owner secret (room creation, Riot ID add). The app makes it on first run (owner-secret.txt in the data folder).
 #   - Touch karmo-maple-tunnel, karmolab-bot-prod, Cloudflared or laptop-ops.
 # ASCII only on purpose: Windows PowerShell 5.1 misreads non-BOM UTF-8.
 
@@ -100,10 +103,9 @@ $param = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName\Parameters"
 $envList = @("MAPLE_ROOM_DATA=$dataDir", "PORT=$Port", 'HOST=127.0.0.1', 'NODE_ENV=production')
 $existing = (Get-ItemProperty -Path $param -Name 'AppEnvironmentExtra' -ErrorAction SilentlyContinue).AppEnvironmentExtra
 # Secret slots. Values come from GitHub secrets on each deploy; a re-run of this script keeps what is there.
-#   NEXON_API_KEY             required for add/refresh (without it the room is read-only, 503)
-#   MAPLE_ROOM_CREATE_SECRET  optional; gates room creation (unset = app default)
+#   NEXON_API_KEY             fallback only, the value set in Dash wins (remove after the move to Dash)
 #   MAPLE_ROOM_IP_SECRET      IP pseudonym key secret (unset = in-memory key, IP limits reset on restart)
-$secretNames = @('NEXON_API_KEY', 'MAPLE_ROOM_CREATE_SECRET', 'MAPLE_ROOM_IP_SECRET')
+$secretNames = @('NEXON_API_KEY', 'MAPLE_ROOM_IP_SECRET')
 foreach ($n in $secretNames) {
   $keep = @($existing | Where-Object { $_ -like "$n=*" })
   if ($keep.Count -gt 0) { $envList += $keep; Write-Host "kept existing $n entry (value not shown)" }
