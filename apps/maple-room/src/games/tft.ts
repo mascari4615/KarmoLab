@@ -43,6 +43,17 @@ export interface TftPointExtra {
 }
 export type TftPoint = Point & TftPointExtra;
 
+/** 어제 마감 점을 쓰는 새벽 창 (KST 0시부터 분). 매일 수집 시각 (02:10) 보다 넉넉히 길게, 늦게 도는 날은 안 씀 */
+export const TFT_CLOSE_WINDOW_MIN = 4 * 60;
+
+/**
+ * 새벽 수집 값을 어제의 마감 점으로 옮김. 랭크는 지금 값뿐이라 어제의 진짜 마지막 값은 영영 없고,
+ * 자정 직후 값이 가장 가까운 대용 (KST 02:10 수집이면 최대 2시간 10분 어긋남). 어제 게임 수와 순위 통계는 모르니 0 과 null
+ */
+export function tftClosingPoint(point: TftPoint, day: string): TftPoint {
+  return { ...point, d: day, games: 0, avgPlacement: null, top4Rate: null };
+}
+
 export interface TftAdapterOptions {
   source: TftSource;
   meter: RiotMeter;

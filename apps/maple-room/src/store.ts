@@ -20,7 +20,8 @@ import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './c
 import type { GameAdapter, GameId } from './games/adapter.ts';
 import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
-import { tftTierLabel } from './games/tft.ts';
+import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
+import { shiftDay } from './games/tft/stats.ts';
 import { defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
@@ -889,8 +890,9 @@ export class MapleRoomStore {
   /**
    * TFT 방 갱신 한 회차 = 보이는 멤버의 오늘 점 하나씩 (오래 안 받은 멤버부터). 지난 날 채우기, 장비, 주간 수집 없음.
    * - Riot 계량기가 다하거나 키가 틀리면 멈춤 (남은 멤버는 다음 회차). 일시 오류와 못 찾음은 그 멤버만 건너뜀
+   * - closePrevious (매일 수집만): 지난 날을 못 받는 게임이라, 어제 점이 없는 멤버에게 지금 값을 어제의 마감 점으로도 씀 (closePreviousTft)
    */
-  private async refreshTft(room: Room): Promise<void> {
+  private async refreshTft(room: Room, closePrevious = false): Promise<void> {
     const adapter = this.adapter('tft');
     const roomMeter = this.tftRoomMeter(room);
     let failed = 0;
@@ -903,6 +905,7 @@ export class MapleRoomStore {
           continue;
         }
         MapleRoomStore.upsert(member, live.point, room, this.now());
+        if (closePrevious) this.closePreviousTft(member, live.point as TftPoint, room);
         member.series.sort((a, b) => a.d.localeCompare(b.d));
         member.liveAt = this.now();
         member.cls = live.meta.cls || member.cls;
@@ -939,6 +942,19 @@ export class MapleRoomStore {
     if (at < 1 || text === member.riotId) return;
     member.riotId = text;
     member.name = text.slice(0, at);
+  }
+
+  /**
+   * 어제 마감 점 (TFT 매일 수집 전용). 점을 지난 날로 못 받는 게임이라 KST 새벽 수집이 새 날의 점만 만들고 어제의 마지막 값이 비었음.
+   * 어제 점이 없고 (방을 늦게 연 날은 그 실제 점을 지킴) 멤버가 어제 이전부터 있고 수집이 새벽 창 안일 때만, 지금 값을 어제 점으로도 씀.
+   * 마감 시각과 최대 TFT_CLOSE_WINDOW_MIN 분 어긋남. 어제 게임 수와 순위 통계는 모르니 0 과 null
+   */
+  private closePreviousTft(member: Member, point: TftPoint, room: Room): void {
+    const yesterday = shiftDay(point.d, -1);
+    const kst = new Date(this.now() + 9 * 3600e3);
+    if (kst.getUTCHours() * 60 + kst.getUTCMinutes() > TFT_CLOSE_WINDOW_MIN) return;
+    if (member.created > yesterday || member.series.some((p) => p.d === yesterday)) return;
+    MapleRoomStore.upsert(member, tftClosingPoint(point, yesterday), room, this.now());
   }
 
   /** 멤버 숨김과 복귀. 기록은 지우지 않음. pid = 공개 id */
@@ -1246,7 +1262,7 @@ export class MapleRoomStore {
       if (this.callsLeftFor('tft') < 3) return 'quota';
       const tftGuard = this.lock(code);
       try {
-        await this.refreshTft(room);
+        await this.refreshTft(room, true);
       } finally {
         tftGuard.release();
       }
