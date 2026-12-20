@@ -3,7 +3,7 @@
 // 방, 기간, 서버 rev, 기록 기준 시각이 바뀌면 (core.js dataKey) 다시 받고, 받은 뒤 render() 한 번
 // 모양은 css/sections/spotlight.css (sp- 접두)
 import { state, api, isDemo, demoQuery, code, render, colorOf, esc, dataKey } from './core.js';
-import { shortName } from './games.js';
+import { shortName, initialLetter } from './games.js';
 
 let cur = { key: '', room: '', data: null };
 
@@ -36,8 +36,8 @@ export function waitHtml(d) {
 const byId = (id) => state.room.members.find((m) => m.id === id);
 export const colorById = (id) => { const m = byId(id); return m ? colorOf(m) : 'var(--fg-3)'; };
 export const nameOf = (d, id) => shortName(d.members.find((m) => m.id === id)?.name ?? '');
-/** 직업 첫 글자 (그림 대신 점 안 글자) */
-export const initialOf = (d, id) => (d.members.find((m) => m.id === id)?.cls || nameOf(d, id) || '?').slice(0, 1);
+/** 첫 글자 (그림 대신 점 안 글자). 메이플은 직업, 롤토체스는 이름 */
+export const initialOf = (d, id) => initialLetter({ cls: d.members.find((m) => m.id === id)?.cls, name: nameOf(d, id) });
 /** 글 안의 사람: 색 점 + 이름 */
 export const who = (d, id) => `<span class="sp-who"><i style="background:${colorById(id)}"></i>${esc(nameOf(d, id))}</span>`;
 /** 멤버 하나 고르기 칩 줄 (data-id) */

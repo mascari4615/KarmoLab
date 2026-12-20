@@ -1,0 +1,6 @@
+/* 롤토체스 티어 칸 (js/tier.js): 색 보석 + 이름 단계 + LP. 한 줄, 줄어들지 않음 */
+.tier{display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap;color:var(--fg-2);line-height:1.2}
+.tier-gem{width:1.05em;height:1.05em;flex:none;color:var(--tc,var(--fg-3))}
+.tier b{font-weight:800;color:var(--fg)}
+.tier small{font-size:.86em;font-weight:600;color:var(--fg-3)}
+.tier.none b{font-weight:600;color:var(--fg-3)}

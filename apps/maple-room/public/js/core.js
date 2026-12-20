@@ -256,7 +256,12 @@ function paintGame(game) {
 // 게임 바꾸개. 멤버가 있는 게임이 둘 이상이면 이름 조각, 편집 링크면 아직 멤버 없는 열린 게임마다 + 아이콘. 그 밖에는 안 보임
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 const gameName = (g) => (Object.hasOwn(TABLE, g.id) ? TABLE[g.id].short : g.name);
-function paintSwitch(room, game) {
+// 게임 아이콘: Lucide leaf (메이플, 단풍잎에 가장 가까운 것), chess-pawn (롤토체스) (ISC). 글자 대신 아이콘, 이름은 aria-label 과 title
+const GAME_ICON = {
+  maple: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/></svg>',
+  tft: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>',
+};
+export function paintSwitch(room, game) {
   const el = $('gameSwitch');
   if (!el) return;
   const list = Array.isArray(room.games) ? room.games : [];
@@ -264,7 +269,7 @@ function paintSwitch(room, game) {
   const adds = room.canEdit && !room.demo ? list.filter((g) => g.count === 0 && g.id !== game && g.available) : [];
   const multi = shown.length > 1;
   el.classList.toggle('hide', !multi && !adds.length);
-  el.innerHTML = (multi ? shown.map((g) => `<button type="button" role="radio" data-game="${esc(g.id)}" aria-checked="${g.id === game}"${g.id === game ? ' class="on"' : ''}>${esc(gameName(g))}</button>`).join('') : '')
+  el.innerHTML = (multi ? shown.map((g) => `<button type="button" role="radio" data-game="${esc(g.id)}" aria-checked="${g.id === game}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${g.id === game ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? esc(gameName(g))}</button>`).join('') : '')
     + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}</button>`).join('');
 }
 // 누르면 주소가 바뀌어 (기록이 쌓임) 뒤로 가기가 앞 게임을 되살림

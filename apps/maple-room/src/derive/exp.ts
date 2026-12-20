@@ -8,7 +8,7 @@
 import rawTable from './exp-table.json' with { type: 'json' };
 import { addDays, dayDiff, formatExp, isDate, josa, ratio, type DayPoint, type MemberInput, type RoomInput } from './common.ts';
 import { normalizeHexa, normalizeSymbols, type HexaSnap, type SymbolSnap } from './symbols.ts';
-import type { GameProfile } from './profile.ts';
+import type { GameProfile, ProgressPoint } from './profile.ts';
 
 export interface ExpTable {
   maxLevel: number;
@@ -84,6 +84,9 @@ export interface TrackDay {
   virtual: boolean;
   /** 날짜 구멍을 보간으로 메운 점 */
   filled: boolean;
+  /** 롤토체스 실제 점만: 저장된 티어와 단계. 그랜드마스터와 챌린저는 점수로 알 수 없음. 메이플 점에는 이 두 칸이 없음 */
+  tier?: string | null;
+  rank?: string | null;
 }
 
 export interface Track {
@@ -161,6 +164,7 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
     live: !!p.live,
     virtual: false,
     filled: false,
+    ...(opts.profile && (p as ProgressPoint).tier ? { tier: (p as ProgressPoint).tier, rank: (p as ProgressPoint).rank } : {}),
   }));
   // 첫 실제 점이 VIRTUAL_START_MAX_LEVEL 보다 높으면 Lv1 출발로 보지 않음: 넥슨 생성일이 새로 잡힌 시즌 전 캐릭터 (월드 리프 등).
   // 2026-12 실제 방에서 생성일 12/17, 첫 점 Lv.260~266 인 캐릭터가 가짜 고지 도착과 짝 퀘스트 레벨업 합 188 을 만들었음

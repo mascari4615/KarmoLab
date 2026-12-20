@@ -14,7 +14,9 @@ import { createHandler } from '../app.ts';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { RiotMeter } from '../games/riot-meter.ts';
 import { createFakeTftSource } from '../games/tft-fake-source.ts';
-import { tftTierLabel, type TftPoint } from '../games/tft.ts';
+import { createTftAdapter, tftTierLabel, type TftPoint } from '../games/tft.ts';
+import { buildTrack } from './exp.ts';
+import { buildProfile } from './profile.ts';
 import { APEX_BASE, TIERS } from '../games/tft/rank-score.ts';
 import { MapleRoomStore } from '../store.ts';
 import { listen } from '../test-listen.ts';
@@ -133,5 +135,15 @@ test('TFT 방 derived: 소식과 칭호 글자에 LP 단위가 붙고 레벨 말
     for (const x of texts.filter((x) => /좁힘/.test(x))) assert.match(x, /\d+LP 좁힘/, x);
   } finally {
     await close();
+  }
+});
+
+test('트랙: 마스터 이상은 저장된 티어로 (점수만으로는 그랜드마스터와 챌린저가 모두 Master 가 됨)', () => {
+  const adapter = createTftAdapter({ source: createFakeTftSource({ now: () => NOW }), meter: new RiotMeter(1000), hasKey: true, now: () => NOW });
+  const profile = buildProfile('tft', adapter);
+  for (const [tier, label] of [['MASTER', 'Master 135LP'], ['GRANDMASTER', 'Grandmaster 135LP'], ['CHALLENGER', 'Challenger 135LP']]) {
+    const series = [point(YESTERDAY, 2900), { ...point(TODAY, 2935), tier }];
+    const track = buildTrack({ id: 'a', name: 'a', series }, { profile, today: TODAY });
+    assert.equal(profile.formatProgress(track.days.at(-1)!), label);
   }
 });

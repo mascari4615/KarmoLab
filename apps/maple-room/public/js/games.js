@@ -272,6 +272,9 @@ export function displayNames(game, fullIds) {
   return out;
 }
 
+/** 그림 없는 얼굴 원의 한 글자. 메이플은 직업, 롤토체스는 이름 (cls 가 영어 티어라 「G」 하나로는 틀린 정보) */
+export const initialLetter = (m) => ((current === 'tft' ? '' : m?.cls) || m?.name || '?').slice(0, 1);
+
 /** 멤버의 전체 id. 롤토체스는 서버가 준 riotId ('이름#태그'), 그 밖에는 이름 그대로 */
 export const fullIdOf = (m) => m.fullName || m.riotId || m.name;
 
