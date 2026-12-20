@@ -9,7 +9,6 @@ import { shortDate } from './derived.js';
 const MAX_MEMBERS = 12;
 // 서버 store.ts isValidNickname 과 같은 규칙 (글자와 숫자 1~12자, 공백 없음)
 const NICK = /^[\p{L}\p{N}]{1,12}$/u;
-const doneKey = () => 'maple-room-ob:' + code();
 const introKey = () => 'maple-room-intro:' + code();
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 사생활 모드 */ } } };
 
@@ -38,6 +37,8 @@ const ROWHINT = {
 };
 let rows = [];
 let adding = false;
+// 친구 추가 칸을 사용자가 열어 둔 동안 (이 화면에서만). 방에 친구가 있으면 기본은 접힘
+let userOpen = false;
 let stopNote = '';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -90,6 +91,8 @@ async function addAll() {
     paintRows();
   }
   paintRows();
+  // 못 넣은 이름이 있으면 고쳐 다시 넣게 칸을 열어 둠. 다 들어왔으면 접혀 순위가 보임
+  userOpen = rows.some((r) => ['missing', 'bad', 'held', 'fail', 'nospace'].includes(r.st));
   adding = false;
   $('obAdd').disabled = false;
   const ok = rows.filter((r) => r.st === 'ok').length;
@@ -175,8 +178,8 @@ function mountPanel() {
   $('obShare').onclick = shareView;
   $('obCopyView').onclick = () => copyText(viewShareUrl(), $('obShareMsg'), '보기 링크');
   $('obCopyEdit').onclick = () => copyText(editUrl(), $('obEditMsg'), '편집 링크');
-  $('obDone').onclick = () => { store.set(doneKey(), '1'); paint(); };
-  $('obOpen').onclick = () => { store.set(doneKey(), ''); paint(); $('obNicks').focus(); };
+  $('obDone').onclick = () => { userOpen = false; paint(); };
+  $('obOpen').onclick = () => { userOpen = true; paint(); $('obNicks').focus(); };
   el.addEventListener('click', (e) => { if (e.target.id === 'obIntroOk') { store.set(introKey(), '1'); paint(); } });
 }
 
@@ -188,9 +191,8 @@ function paint() {
   mountPanel();
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
   const members = visible();
-  const done = store.get(doneKey()) === '1';
-  const open = canEdit && (!done || state.justCreated);
-  if (state.justCreated) store.set(doneKey(), '');
+  // 친구 추가 칸은 보여 줄 순위가 아직 없는 빈 방, 넣는 중, 사용자가 연 동안만 앞에 둠. 친구가 있으면 순위가 첫 화면 (사용자 2026-12-20)
+  const open = canEdit && (members.length === 0 || adding || userOpen);
   el.classList.toggle('hide', false);
   el.querySelector('.ob-card').classList.toggle('hide', !open);
   $('obMini').classList.toggle('hide', !canEdit || open);
@@ -201,7 +203,7 @@ function paint() {
     const rankAdd = $('rankAdd');
     if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
   }
-  else if (canEdit) $('editHint').classList.add('hide');
+  else if (canEdit) { $('editHint').classList.add('hide'); $('editRow').classList.remove('hide'); }
   if (open) {
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
@@ -259,7 +261,6 @@ async function create(e) {
   say($('startMsg'), '방을 만드는 중이에요.');
   try {
     const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {});
-    state.justCreated = true;
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
     if (err.message === 'create_secret') $('createSecret').classList.remove('hide');

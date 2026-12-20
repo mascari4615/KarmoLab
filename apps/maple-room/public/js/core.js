@@ -14,8 +14,7 @@ export const COLORS = (() => {
   const cs = getComputedStyle(document.documentElement);
   return COLOR_FALLBACK.map((c, i) => cs.getPropertyValue('--p' + (i + 1)).trim() || c);
 })();
-// justCreated = 방을 막 만듦. 주소창이 편집 링크라는 안내를 한 번 보임
-export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set(), justCreated: false };
+export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set() };
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 서버 src/derive/progress.ts progress 와 같은 식
@@ -208,7 +207,6 @@ export async function load(quiet) {
   // 막 만든 방의 안내 (편집 링크 보관, 보기 링크 보내기) 는 js/onboard.js 안내 칸이 맡음
   // 못 받은 지난 기록 안내는 편집 링크에만 (보기 링크 친구에게 운영 용어를 먼저 보이지 않게)
   const notice = deferred && canEdit ? '지난 기록 일부는 내일 이어서 채워져요. 오늘 순위에는 영향이 없어요.' : '';
-  state.justCreated = false;
   $('notice').classList.toggle('hide', !notice);
   if (notice) say($('notice'), notice, false);
 }
