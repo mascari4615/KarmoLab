@@ -251,7 +251,8 @@ export const cleanRoomName = (raw: unknown): string => {
  */
 export const isValidRiotId = (raw: unknown): raw is string => {
   if (typeof raw !== 'string') return false;
-  const text = raw.trim();
+  // NFC 로 합친 뒤 검사 (조합형 한글이 글자 수에서 달라지지 않게). 화면 games.js 의 splitRiotId 와 같은 규칙
+  const text = raw.normalize('NFC').trim();
   const at = text.lastIndexOf('#');
   if (at < 0) return false;
   const name = text.slice(0, at);

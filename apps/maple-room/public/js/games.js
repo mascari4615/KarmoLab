@@ -182,19 +182,22 @@ export function sectionAllowed(game, html) {
 
 // ---- Riot ID (롤토체스) ----
 
-// 게임 이름 3~16자 (띄어쓰기 허용, '#' 와 제어 문자 제외), 태그 3~5자 글자와 숫자
-const RIOT_NAME = /^[^#\p{C}]{3,16}$/u;
-const RIOT_TAG = /^[\p{L}\p{N}]{3,5}$/u;
+// 서버 store.ts isValidRiotId 와 같은 규칙. 게임 이름 3~16자 (글자, 숫자, _ . -, 낱말 사이 공백 하나), 태그 영문 숫자 3~5자.
+// 검사 전에 NFC 로 합침 (조합형 한글이 글자 수에서 달라지지 않게)
+const RIOT_NAME = /^[\p{L}\p{M}\p{N}_.-]+(?: [\p{L}\p{M}\p{N}_.-]+)*$/u;
+const RIOT_TAG = /^[A-Za-z0-9]{3,5}$/;
+const RIOT_NAME_MIN = 3, RIOT_NAME_MAX = 16;
 // 메이플 닉네임 (서버 store.ts isValidNickname 과 같은 규칙)
 const NICK = /^[\p{L}\p{N}]{1,12}$/u;
 
 /** 'name#tag' 하나 -> { name, tag } 또는 null. '#' 앞뒤 공백은 지움 */
 export function splitRiotId(raw) {
-  const s = String(raw ?? '');
+  const s = String(raw ?? '').normalize('NFC');
   const i = s.lastIndexOf('#');
   if (i < 0) return null;
   const name = s.slice(0, i).trim(), tag = s.slice(i + 1).trim();
-  return RIOT_NAME.test(name) && RIOT_TAG.test(tag) ? { name, tag } : null;
+  const length = Array.from(name).length;
+  return length >= RIOT_NAME_MIN && length <= RIOT_NAME_MAX && RIOT_NAME.test(name) && RIOT_TAG.test(tag) ? { name, tag } : null;
 }
 export const isRiotId = (raw) => splitRiotId(raw) !== null;
 
