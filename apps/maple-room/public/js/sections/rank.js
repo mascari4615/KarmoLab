@@ -117,12 +117,12 @@ function rowViewRaw(m, d, units, todayRank) {
 }
 
 // 빈 방: 순위가 생길 모습을 흐린 줄 셋으로 미리 보이고, 할 일 하나 (닉네임 추가) 와 그다음 일 둘
-function emptyRows() {
+export function emptyRows() {
   const can = state.room.canEdit;
   const ghost = [1, 2, 3].map((i) => `<li class="rk-ghost" aria-hidden="true"><span class="pos"><span class="medal num">${i}</span></span><span class="av sm"></span><div class="who"><div class="nm"><span class="gl" style="width:${[72, 56, 64][i - 1]}px"></span></div><div class="meta"><span class="gl" style="width:${[88, 70, 80][i - 1]}px"></span></div></div><div class="xp"><span class="gl" style="width:44px"></span></div></li>`).join('');
   const why = can ? '' : `<small>${isDemo() ? t('noAddDemo') : t('noAddView')}</small>`;
   const [addT, recvT] = t('rankEmpty');
-  return ghost + `<li class="rank-empty"><ol class="steps"><li><b>${addT}</b>${recvT}</li><li><b>내일</b>하루 증가로 1등이 정해져요</li><li><b>매일</b>칭호, 메달, 결투가 쌓여요</li></ol>${can ? '<button type="button" class="primary" id="rankAdd">${addT}</button>' : ''}${why}</li>`;
+  return ghost + `<li class="rank-empty"><ol class="steps"><li><b>${addT}</b>${recvT}</li><li><b>내일</b>하루 증가로 1등이 정해져요</li><li><b>매일</b>칭호, 메달, 결투가 쌓여요</li></ol>${can ? `<button type="button" class="primary" id="rankAdd">${addT}</button>` : ''}${why}</li>`;
 }
 
 // 오늘 일어난 일: 서버 소식의 오늘 묶음에서 중요도 순 셋. 없으면 빈 칸 (구역 머리가 요약을 말함)
