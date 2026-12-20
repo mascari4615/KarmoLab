@@ -4,7 +4,7 @@
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
 import { readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
-import { t, gameOf, setGame, currentGame, errorsOf, setRoomNames, shortName, sectionAllowed, applyStatic, DEFAULT_GAME } from './games.js';
+import { t, gameOf, setGame, currentGame, errorsOf, setRoomNames, shortName, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -25,13 +25,17 @@ export const prog = (p) => p.lv + (p.rate || 0) / 100;
 export const fmt = big;
 export const fix = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : '-');
 // 주소 # 뒤 = 방 코드 (새 12자, 옛 10자, 모의 방은 demo, 변형 demo-day1, demo-day2, demo-empty), 편집 링크면 /편집 키, 멤버 상세면 /m/<멤버id>/<탭>. # 뒤라 서버 기록과 Referer 에 안 남음
-const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', member: m[3] || '', tab: m[4] || '', query: m[5] || '' } : { code: '', key: '', member: '', tab: '', query: '' }; };
+const hashParts = () => { const m = /^#([a-z0-9]{10}(?:[a-z0-9]{2})?|demo(?:-day1|-day2|-empty)?)(?:\/([a-f0-9]{32}))?(?:\/g\/([a-z]{2,8}))?(?:\/m\/([A-Za-z0-9_-]{1,32})(?:\/([a-z]{1,12}))?)?(?:\?([^#]*))?$/.exec(location.hash); return m ? { code: m[1], key: m[2] || '', game: m[3] || '', member: m[4] || '', tab: m[5] || '', query: m[6] || '' } : { code: '', key: '', game: '', member: '', tab: '', query: '' }; };
 export const code = () => (hashParts().code.startsWith('demo') ? '' : hashParts().code);
 export const editKey = () => hashParts().key;
 // 멤버 상세 조각. 없으면 member 가 빈 문자열
 export const detailTarget = () => { const h = hashParts(); return { member: h.member, tab: h.tab }; };
-// 상세 조각을 뺀 방 주소 (#코드, #코드/키, #demo)
-export const roomHash = () => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') : ''; };
+// 보는 게임 (주소 /g/<게임>, 없으면 서버 기본 게임). 뒤로 가기가 게임까지 되살리게 주소에 둠
+export const selectedGame = () => hashParts().game;
+// 상세 조각을 뺀 방 주소 (#코드, #코드/키, #코드/키/g/게임, #demo)
+export const roomHash = () => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + (h.game ? '/g/' + h.game : '') : ''; };
+// 같은 방의 다른 게임 보기 주소
+export const gameHash = (game) => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + '/g/' + game : ''; };
 // 모의 방 = 고정 파일, 서버 저장소와 분리. 읽기 전용
 export const isDemo = () => hashParts().code.startsWith('demo');
 // 모의 방 변형 질의 (?v=day1). 기본 모의 방이면 빈 문자열 (서버 routes/demo.ts demoVariant)
@@ -111,7 +115,12 @@ export const PERIOD_ENDPOINTS = ['derived', 'records', 'contests', 'account', 'c
 const PERIOD_PATH = new RegExp(`^api/(?:demo|rooms/[a-z0-9]+)(?:/(?:${PERIOD_ENDPOINTS.join('|')}))?(?:\\?|$)`);
 export const withPeriod = (path, p = viewerPeriod()) => (p && PERIOD_PATH.test(path) ? path + (path.includes('?') ? '&' : '?') + `from=${p.from}&to=${p.to}` : path);
 
+// 게임 보기를 따르는 방 API (방 자체와 게임별 읽기, 쓰기). 보는 게임이 정해져 있으면 ?game= 을 붙임. 멤버 추가는 본문에 game 을 실음
+const GAME_PATH = /^api\/rooms\/[a-z0-9]+(?:\/(?:derived|records|contests|account|clubs|insights|spotlight|votes|dresser|refresh|social(?:\/[a-z]+)?))?(?:\?|$)/;
+export const withGame = (path, g = selectedGame()) => (g && GAME_PATH.test(path) ? path + (path.includes('?') ? '&' : '?') + 'game=' + g : path);
+
 export async function api(path, method = 'GET', body, extraHeaders = {}) {
+  path = withGame(path);
   if (method === 'GET') path = withPeriod(path);
   const headers = { ...extraHeaders };
   if (body) headers['Content-Type'] = 'application/json';
@@ -125,8 +134,6 @@ export const say = (el, text, err) => { el.textContent = text; el.className = 'm
 export const ERR = { no_key: '서버에 넥슨 키가 없어 지금은 닉네임을 넣을 수 없어요.', not_found: '넥슨에서 그 닉네임을 못 찾았어요. 띄어쓰기 없이 캐릭터 이름 그대로 넣었는지 확인해 주세요.', duplicate: '이미 방에 있는 캐릭터예요.', full: '방이 가득 찼어요. 한 방에는 12명까지 들어가요.', busy: '친구 기록을 받는 중이에요. 몇 초 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했어요. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방이에요. 링크가 잘리지 않았는지 확인해 주세요.', upstream: '넥슨에서 응답이 없어요. 잠시 뒤 다시 눌러 주세요.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자까지예요.', rooms_full: '지금은 서버의 방이 모두 찼어요 (최대 20개). 예시 방을 먼저 둘러봐 주세요.', forbidden: '편집 링크로만 바꿀 수 있어요.', budget: '오늘 넥슨 조회를 서비스 전체가 다 썼어요. 자정이 지나면 다시 넣을 수 있어요. 이미 넣은 친구 기록은 그대로 쌓여요.', no_member: '없는 멤버예요.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼어요. 남은 기록은 내일 이어서 받아요.', add_quota: '오늘 넣을 수 있는 닉네임 조회를 다 썼어요. 자정이 지나면 다시 넣을 수 있어요.', ip_limit: '이 인터넷에서는 하루에 방을 2개까지 만들 수 있어요. 내일 다시 만들어 주세요.', day_limit: '오늘 만들 수 있는 방이 모두 만들어졌어요. 내일 다시 와 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요해요.', game_unavailable: '아직 열리지 않은 게임이에요.' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
 export const WARN = { identity: t('warnIdentity') };
-// 첫 화면에서 고른 게임 (js/onboard.js 가 정함). 방이 없을 때 글자 기준
-export const pick = { id: DEFAULT_GAME };
 /** 화면 게임을 바꿈: 글자 표, 오류 문구, index.html 의 data-t 글자를 그 게임 것으로. 같은 게임을 다시 불러도 안전 */
 export function useGame(id) {
   const g = setGame(id);
@@ -215,6 +222,7 @@ export async function load(quiet) {
   if (game !== DEFAULT_GAME) for (const m of state.room.members) { m.fullName = m.name; m.name = shortName(m.name); }
   $('start').classList.add('hide'); $('room').classList.remove('hide');
   paintGame(game);
+  paintSwitch(state.room, game);
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만
@@ -238,11 +246,32 @@ export async function load(quiet) {
   if (notice) say($('notice'), notice, false);
 }
 
-// 방 머리의 게임 표지 (메이플 아닌 방만)와 아래 고지 (롤토체스)
+// 아래 고지 (롤토체스 방만)
 function paintGame(game) {
-  const tag = $('gameTag'), legal = $('legal');
-  if (tag) { tag.classList.toggle('hide', game === DEFAULT_GAME); tag.dataset.game = game; tag.textContent = t('name'); }
+  const legal = $('legal');
   if (legal) { legal.textContent = t('legal'); legal.classList.toggle('hide', !t('legal')); }
+}
+
+// 게임 바꾸개. 멤버가 있는 게임이 둘 이상이면 이름 조각, 편집 링크면 아직 멤버 없는 열린 게임마다 + 아이콘. 그 밖에는 안 보임
+const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+const gameName = (g) => (Object.hasOwn(TABLE, g.id) ? TABLE[g.id].short : g.name);
+function paintSwitch(room, game) {
+  const el = $('gameSwitch');
+  if (!el) return;
+  const list = Array.isArray(room.games) ? room.games : [];
+  const shown = list.filter((g) => g.count > 0 || g.id === game);
+  const adds = room.canEdit && !room.demo ? list.filter((g) => g.count === 0 && g.id !== game && g.available) : [];
+  const multi = shown.length > 1;
+  el.classList.toggle('hide', !multi && !adds.length);
+  el.innerHTML = (multi ? shown.map((g) => `<button type="button" role="radio" data-game="${esc(g.id)}" aria-checked="${g.id === game}"${g.id === game ? ' class="on"' : ''}>${esc(gameName(g))}</button>`).join('') : '')
+    + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}</button>`).join('');
+}
+// 누르면 주소가 바뀌어 (기록이 쌓임) 뒤로 가기가 앞 게임을 되살림
+if (typeof document !== 'undefined' && $('gameSwitch')) {
+  $('gameSwitch').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-game]');
+    if (b && b.dataset.game !== state.room?.game) location.hash = gameHash(b.dataset.game);
+  });
 }
 
 export async function act(fn) {
@@ -250,7 +279,7 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패했습니다.', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); state.room = null; useGame(pick.id); paintGame(DEFAULT_GAME); $('legal')?.classList.add('hide'); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+export function showStart(text) { clearTimeout(poll); state.room = null; useGame(DEFAULT_GAME); paintGame(DEFAULT_GAME); $('legal')?.classList.add('hide'); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
 // 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
 export function showMissing(body) {
   showStart('');

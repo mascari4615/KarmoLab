@@ -114,10 +114,6 @@
 .ob-forget{min-height:var(--touch);padding:0 var(--sp-3);font-size:var(--fs-xs);background:transparent;color:var(--fg-3)}
 
 /* 게임 고르기 (방 만들기 위). 한 줄 분할 버튼, 고를 수 없는 게임은 흐리게 (이유는 title) */
-.ob-games{justify-self:start}
-.ob-game{font-weight:700;font-size:var(--fs-sm)}
-.ob-game:disabled{opacity:.45;cursor:not-allowed}
-
 /* 서버에 없는 방: 내 방 줄 표시와 없는 방 안내 (이유는 글, 아이콘은 줄 끝) */
 .ob-mine li.ob-gone a{opacity:.6}
 .ob-gone-i{display:inline-flex;color:var(--warn,var(--fg-3))}

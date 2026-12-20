@@ -36,13 +36,6 @@ const MAPLE = {
   units: [['조', 1e12], ['억', 1e8], ['만', 1e4], ['', 1]],
   eokUnits: true,
   lv: (level, pct) => `Lv.${level}${pct == null ? '' : ' ' + pct}`,
-  // 닉네임 넣기 (onboard.js)
-  idKind: 'nick',
-  nickPlaceholder: '예: 꾸준토끼, 주말전사, 늦깎이',
-  nickAria: '친구 캐릭터 닉네임 여러 개',
-  nickHelp: '캐릭터 닉네임을 한 번에 여러 개 붙여 넣어도 돼요. 쉼표나 줄바꿈으로 나눠요.',
-  step1: '친구 닉네임 넣기',
-  nickEmpty: '친구 캐릭터 닉네임을 하나 이상 넣어 주세요.',
   rowMissing: '넥슨에 이 이름의 캐릭터가 없어요. 철자를 확인해 주세요',
   rowFail: '넥슨 응답이 없었어요. 잠시 뒤 다시 넣어 주세요',
   rowBad: (n) => { const odd = [...new Set(n.match(/[^\p{L}\p{N}]/gu) || [])].join(' '); return odd ? `${odd} 는 닉네임에 못 써요` : '12자까지예요'; },
@@ -102,12 +95,6 @@ const TFT = {
   units: [['LP', 1]],
   eokUnits: false,
   lv: (level) => `${level}`,
-  idKind: 'riot',
-  nickPlaceholder: '예: 이름#KR1, 다른이름#1234',
-  nickAria: '친구 Riot ID 여러 개',
-  nickHelp: 'Riot ID (이름#태그) 를 한 번에 여러 개 붙여 넣어도 돼요. 쉼표나 줄바꿈으로 나눠요. 이름 안의 띄어쓰기는 그대로 둬요.',
-  step1: '친구 Riot ID 넣기',
-  nickEmpty: 'Riot ID 를 하나 이상 넣어 주세요.',
   rowMissing: 'Riot 에 이 Riot ID 의 계정이 없어요. 이름과 태그를 확인해 주세요',
   rowFail: 'Riot 응답이 없었어요. 잠시 뒤 다시 넣어 주세요',
   rowBad: (n) => (n.includes('#') ? '이름 3~16자, 태그 3~5자예요' : '이름#태그 로 넣어 주세요'),
@@ -141,6 +128,14 @@ const TFT = {
 };
 
 export const TABLE = { maple: MAPLE, tft: TFT };
+
+// 친구 넣기 칸 글자 (게임 공통: 한 칸에 닉네임과 Riot ID 를 섞어 넣음)
+export const PANEL = {
+  title: '친구 넣기',
+  placeholder: '예: 꾸준토끼, 이름#KR1',
+  aria: '친구 닉네임이나 Riot ID 여러 개',
+  empty: '닉네임이나 Riot ID 를 하나 이상 넣어 주세요.',
+};
 
 // TFT 방에 보일 구역 (id 나 data-tab). 목록이 없는 게임은 모두 보임
 const ALLOWED = {
@@ -219,6 +214,30 @@ export function parseRiotIds(text) {
   return out;
 }
 
+/**
+ * 붙여 넣은 글 -> [{ name, game }]. 쉼표와 줄바꿈으로 나눈 조각 중 '#' 이 있으면 Riot ID (띄어쓰기 유지, tft),
+ * 없으면 닉네임 (띄어쓰기 등으로 더 나눔, maple). 게임마다 대소문자 무시 중복 제거
+ */
+export function parseEntries(text) {
+  const seen = new Set();
+  const out = [];
+  const push = (name, game) => {
+    const key = game + ':' + name.toLowerCase();
+    if (!name || seen.has(key)) return;
+    seen.add(key);
+    out.push({ name, game });
+  };
+  for (const chunk of String(text ?? '').split(/[\r\n,，;]+/u)) {
+    const s = chunk.trim();
+    if (!s) continue;
+    if (s.includes('#')) {
+      const p = splitRiotId(s);
+      push(p ? `${p.name}#${p.tag}` : s, 'tft');
+    } else for (const raw of s.split(/[\s、/|]+/u)) push(raw.trim().replace(/^@/, ''), 'maple');
+  }
+  return out;
+}
+
 /** 이름이 게임 형식에 맞나 (화면의 「형식 확인」 판정) */
 export const validName = (game, name) => (game === 'tft' ? isRiotId(name) : NICK.test(name));
 
@@ -260,21 +279,6 @@ export function gainKind(label) {
   const s = String(label ?? '').trim();
   return s.startsWith('+') ? 'up' : s.startsWith('-') || s.startsWith('−') ? 'down' : 'zero';
 }
-
-// ---- 첫 화면에서 고르는 게임 ----
-
-const PICK_KEY = 'maple-room-game';
-
-/** 목록 [{ id, name, available }] 에서 기억한 게임을 고름. 없거나 못 고르면 첫 번째로 고를 수 있는 게임 (메이플 우선) */
-export function pickGame(list, saved) {
-  const ok = (list ?? []).filter((g) => g.available && Object.hasOwn(TABLE, g.id));
-  if (ok.some((g) => g.id === saved)) return saved;
-  return ok.find((g) => g.id === DEFAULT_GAME)?.id ?? ok[0]?.id ?? DEFAULT_GAME;
-}
-export const pickStore = (store) => ({
-  get: () => { try { return store.getItem(PICK_KEY); } catch { return null; } },
-  set: (id) => { try { store.setItem(PICK_KEY, id); } catch { /* 사생활 모드 */ } },
-});
 
 // ---- 정적 글자 채우기 (브라우저만) ----
 

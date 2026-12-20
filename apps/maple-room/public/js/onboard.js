@@ -3,8 +3,8 @@
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
 // - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번), 기록 첫날이면 「내일 아침이면」 안내
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
-import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender, pick, useGame } from './core.js';
-import { t, currentGame, parseRiotIds, validName, pickGame, pickStore, TABLE } from './games.js';
+import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender } from './core.js';
+import { t, tIn, errorsOf, currentGame, parseEntries, validName, PANEL } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
@@ -15,8 +15,8 @@ const introKey = () => 'maple-room-intro:' + code();
 const mineStore = { getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k, v) => localStorage.setItem(k, v) };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 사생활 모드 */ } } };
 
-/** 붙여 넣은 글을 이름 목록으로. 메이플 = 닉네임 (아래), 롤토체스 = Riot ID (쉼표와 줄바꿈으로만, games.js parseRiotIds) */
-export const parseNames = (text, game = currentGame()) => (game === 'tft' ? parseRiotIds(text) : parseNicknames(text));
+/** 붙여 넣은 글을 이름 목록으로. 닉네임과 Riot ID 가 섞여도 됨 (games.js parseEntries) */
+export const parseNames = (text) => parseEntries(text).map((e) => e.name);
 
 /** 붙여 넣은 글을 닉네임 목록으로. 쉼표, 띄어쓰기, 줄바꿈, 가운데 구분 문자로 나누고 대소문자 무시 중복 제거 */
 export function parseNicknames(text) {
@@ -35,11 +35,11 @@ export function parseNicknames(text) {
 const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', dup: '이미 있음', missing: '못 찾음', bad: '형식 확인', held: '오늘 한도', nospace: '자리 없음', fail: '실패' };
 // 줄마다 붙는 짧은 풀이 (아래 공통 풀이와 별도, 어느 이름의 이야기인지 바로 보이게)
 const ROWHINT = {
-  missing: () => t('rowMissing'),
-  bad: (n) => t('rowBad', n),
+  missing: (r) => tIn(r.game, 'rowMissing'),
+  bad: (r) => tIn(r.game, 'rowBad', r.name),
   held: () => '자정이 지나면 다시 넣을 수 있어요 (입력 칸에 남겨 둠)',
   nospace: () => '방 자리 12명이 다 찼어요',
-  fail: () => t('rowFail'),
+  fail: (r) => tIn(r.game, 'rowFail'),
 };
 let rows = [];
 let adding = false;
@@ -64,11 +64,11 @@ async function waitIdle() {
   }
 }
 
-/** 한 명 추가. 기다린 뒤에도 busy 면 한 번 더 기다려 다시 */
-async function addOne(name) {
+/** 한 명 추가 (게임은 줄마다). 기다린 뒤에도 busy 면 한 번 더 기다려 다시 */
+async function addOne(name, game) {
   for (let tries = 0; tries < 3; tries++) {
     await waitIdle();
-    try { return { room: await api(`${API}/${code()}/members`, 'POST', { nickname: name }) }; }
+    try { return { room: await api(`${API}/${code()}/members`, 'POST', { nickname: name, game }) }; }
     catch (e) { if (e.message !== 'busy') return { error: e.message }; }
   }
   return { error: 'busy' };
@@ -76,32 +76,41 @@ async function addOne(name) {
 
 async function addAll() {
   if (adding) return;
-  const game = currentGame();
-  const names = parseNames($('obNicks').value, game);
-  if (!names.length) { say($('obAddMsg'), t('nickEmpty'), true); $('obNicks').focus(); return; }
+  const entries = parseEntries($('obNicks').value);
+  if (!entries.length) { say($('obAddMsg'), PANEL.empty, true); $('obNicks').focus(); return; }
   adding = true; stopNote = '';
   say($('obAddMsg'), '');
+  const here = currentGame();
   const have = new Set(visible().map((m) => (m.fullName || m.name).toLowerCase()));
-  let free = MAX_MEMBERS - visible().length;
-  rows = names.map((n) => ({ name: n, st: !validName(game, n) ? 'bad' : have.has(n.toLowerCase()) ? 'dup' : 'wait', info: '' }));
-  for (const r of rows) if (r.st === 'wait' && free-- <= 0) r.st = 'nospace';
-  paintRows();
-  $('obAdd').disabled = true;
-  let stop = '';
+  // 게임마다 남은 자리 (보는 게임은 화면 멤버, 나머지는 방의 게임별 수)
+  const free = {};
+  for (const g of state.room.games ?? []) free[g.id] = MAX_MEMBERS - g.count;
+  free[here] = MAX_MEMBERS - visible().length;
+  rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : 'wait', info: '' }));
   for (const r of rows) {
     if (r.st !== 'wait') continue;
-    if (stop) { r.st = stop; continue; }
+    const left = free[r.game] ?? MAX_MEMBERS;
+    if (left <= 0) r.st = 'nospace'; else free[r.game] = left - 1;
+  }
+  paintRows();
+  $('obAdd').disabled = true;
+  // 한도에 막히면 그 게임만 멈춤 (다른 게임 줄은 계속)
+  const stop = {};
+  for (const r of rows) {
+    if (r.st !== 'wait') continue;
+    if (stop[r.game]) { r.st = stop[r.game]; continue; }
     r.st = 'run'; paintRows();
-    const res = await addOne(r.name);
+    const res = await addOne(r.name, r.game);
+    const errs = errorsOf(r.game);
     if (res.room) {
       const m = res.room.members.find((x) => x.name.toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
-      r.st = 'ok'; r.info = m ? t('addedInfo', m) : '';
+      r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m) : '';
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') r.st = 'dup';
     else if (res.error === 'bad_request') r.st = 'bad';
-    else if (res.error === 'full') { r.st = 'nospace'; stop = 'nospace'; }
-    else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop = 'held'; stopNote = ERR[res.error] || ''; }
-    else { r.st = 'fail'; stopNote = ERR[res.error] || ''; }
+    else if (res.error === 'full') { r.st = 'nospace'; stop[r.game] = 'nospace'; }
+    else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop[r.game] = 'held'; stopNote = errs[res.error] || ERR[res.error] || ''; }
+    else { r.st = 'fail'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     paintRows();
   }
   paintRows();
@@ -119,7 +128,7 @@ async function addAll() {
 function paintRows() {
   const el = $('obStatus');
   if (!el) return;
-  el.innerHTML = rows.map((r) => `<li class="ob-st-${r.st}"><span class="ob-st-name">${esc(r.name)}</span><span class="ob-st-chip">${LABEL[r.st]}</span>${r.info || ROWHINT[r.st] ? `<span class="ob-st-info">${esc(r.info || ROWHINT[r.st](r.name))}</span>` : ''}</li>`).join('');
+  el.innerHTML = rows.map((r) => `<li class="ob-st-${r.st}"><span class="ob-st-name">${esc(r.name)}</span><span class="ob-st-chip">${LABEL[r.st]}</span>${r.info || ROWHINT[r.st] ? `<span class="ob-st-info">${esc(r.info || ROWHINT[r.st](r))}</span>` : ''}</li>`).join('');
   // 멈춘 이유 (서버 오류 문구, 한도와 자정) 는 목록 아래 한 줄
   $('obHints').innerHTML = stopNote ? `<p class="ob-hint">${esc(stopNote)}</p>` : '';
 }
@@ -162,9 +171,8 @@ function panelHtml() {
     <p class="msg" id="obEditMsg" aria-live="polite"></p>
   </div>
   <div class="ob-step" id="obStep1">
-    <h2 class="ob-h"><span class="ob-n">1</span><span id="obStep1T">${t('step1')}</span> <small class="ob-count num" id="obCount"></small></h2>
-    <p class="ob-p" id="obHelp">${esc(t('nickHelp'))}</p>
-    <textarea id="obNicks" rows="2" maxlength="400" placeholder="${esc(t('nickPlaceholder'))}" aria-label="${esc(t('nickAria'))}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <h2 class="ob-h"><span class="ob-n">1</span><span>${PANEL.title}</span> <small class="ob-count num" id="obCount"></small></h2>
+    <textarea id="obNicks" rows="2" maxlength="400" placeholder="${esc(PANEL.placeholder)}" aria-label="${esc(PANEL.aria)}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <button type="button" id="obAdd" class="primary ob-wide">방에 넣기</button>
     <p class="msg" id="obAddMsg" aria-live="polite"></p>
     <ul class="ob-status" id="obStatus" aria-live="polite"></ul>
@@ -209,11 +217,6 @@ function paint() {
     panelCode = code();
     if (!adding) { userOpen = false; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; say($('obAddMsg'), ''); }
   }
-  // 게임이 바뀌어도 (메이플 방 -> 롤토체스 방) 입력 칸 글자를 따라감
-  $('obStep1T').textContent = t('step1');
-  $('obHelp').textContent = t('nickHelp');
-  $('obNicks').placeholder = t('nickPlaceholder');
-  $('obNicks').setAttribute('aria-label', t('nickAria'));
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
   // 편집 링크로 연 방은 이 브라우저에 기억 (보기 링크와 모의 방은 키가 없어 저장 안 됨)
   if (canEdit && editKey()) rememberRoom(mineStore, { code: code(), editKey: editKey(), name: r.name });
@@ -313,7 +316,7 @@ async function create(e) {
   $('make').disabled = true;
   say($('startMsg'), '방을 만드는 중이에요.');
   try {
-    const r = await api(API, 'POST', { name: $('roomName').value, game: pick.id }, secret ? { 'X-Create-Secret': secret } : {});
+    const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {});
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
     if (err.message === 'create_secret') $('createSecret').classList.remove('hide');
@@ -321,48 +324,11 @@ async function create(e) {
   } finally { $('make').disabled = false; }
 }
 
-// ---- 게임 고르기 (방 만들기 위) ----
-const PICK_REASON = '아직 열리지 않았어요';
-const picked = pickStore({ getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) });
-
-function paintPick(list) {
-  const el = $('gamePick');
-  el.innerHTML = list.map((g) => {
-    const on = g.id === pick.id;
-    return `<button type="button" role="radio" class="ob-game${on ? ' on' : ''}" data-id="${esc(g.id)}" data-game="${esc(g.id)}" aria-checked="${on}"${g.available ? '' : ` disabled title="${PICK_REASON}"`}>${esc(Object.hasOwn(TABLE, g.id) ? TABLE[g.id].short : g.name)}</button>`;
-  }).join('');
-}
-
-/** 게임 목록을 받아 둘 이상이면 고르기 줄을 보임. 기억한 게임이 있으면 그것, 없으면 메이플 */
-async function gamePicker() {
-  let list = [];
-  try { list = await fetch('api/games').then((r) => (r.ok ? r.json() : [])); } catch { /* 목록 없음 = 메이플 하나 */ }
-  if (!Array.isArray(list) || list.length < 2) return;
-  const el = $('gamePick');
-  pick.id = pickGame(list, picked.get());
-  // 이미 방이 열렸으면 (주소로 바로 들어옴) 그 방의 게임 글자를 건드리지 않음
-  if (!state.room) useGame(pick.id);
-  document.querySelector('.ob-preview')?.classList.toggle('hide', pick.id !== 'maple');
-  el.classList.remove('hide');
-  paintPick(list);
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-id]');
-    if (!b || b.disabled || b.dataset.id === pick.id) return;
-    pick.id = b.dataset.id;
-    picked.set(pick.id);
-    useGame(pick.id);
-    // 예시 방은 메이플 것뿐
-    document.querySelector('.ob-preview')?.classList.toggle('hide', pick.id !== 'maple');
-    paintPick(list);
-  });
-}
-
 // Node 시험 (src/screen-onboard.test.ts) 이 parseNicknames 만 불러도 끝나게 문서가 있을 때만
 if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
   landingPreview();
   seasonDefault();
-  gamePicker();
   paintMine();
   $('obMine').addEventListener('click', (e) => { const b = e.target.closest('.ob-forget'); if (b) { forgetRoom(mineStore, b.dataset.code); paintMine(); } });
   window.addEventListener('hashchange', paintMine);

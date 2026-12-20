@@ -195,7 +195,8 @@ describe('방 API', () => {
       await a.store.idle(a.code);
       assert.equal(first.status, 200);
       assert.equal(first.body.game, 'maple');
-      assert.deepEqual(first.body.games.map((g: any) => [g.id, g.count]), [['maple', 1]]);
+      // 편집 키는 등록된 게임 전부 (멤버 없는 게임은 count 0)
+      assert.deepEqual(first.body.games.map((g: any) => [g.id, g.count]), [['maple', 1], ['tft', 0]]);
       const second = await a.post(`/api/rooms/${a.code}/members`, { nickname: 'Alpha#KR1' });
       assert.equal(second.status, 200);
       assert.equal(second.body.game, 'tft');

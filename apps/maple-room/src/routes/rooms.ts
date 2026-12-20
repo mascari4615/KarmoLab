@@ -56,8 +56,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId)
     code: room.code,
     name: room.name,
     game,
-    /** 멤버가 있는 게임 (편집 키면 숨긴 멤버만 있는 게임도). available = 키가 있어 추가와 갱신이 되나 */
-    games: roomGames(full, canEdit).map((id) => ({ id, name: GAMES[id].name, count: full.members.filter((m) => !m.hidden && memberGame(m) === id).length, available: store.hasKeyFor(id) })),
+    /** 멤버가 있는 게임. 편집 키면 등록된 게임 전부 (count 0 = 아직 멤버 없음, 화면의 + 가 이걸 봄). available = 키가 있어 추가와 갱신이 되나 */
+    games: (canEdit ? gameIds() : roomGames(full)).map((id) => ({ id, name: GAMES[id].name, count: full.members.filter((m) => !m.hidden && memberGame(m) === id).length, available: store.hasKeyFor(id) })),
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
     canEdit,

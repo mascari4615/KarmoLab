@@ -145,30 +145,6 @@ describe('오늘 증가 부호', () => {
   });
 });
 
-describe('게임 고르기', () => {
-  const list = [{ id: 'maple', name: '메이플스토리', available: true }, { id: 'tft', name: '전략적 팀 전투', available: true }];
-  it('기억한 게임, 없으면 메이플', () => {
-    assert.equal(g.pickGame(list, 'tft'), 'tft');
-    assert.equal(g.pickGame(list, null), 'maple');
-    assert.equal(g.pickGame(list, 'zzz'), 'maple');
-  });
-  it('고를 수 없는 게임을 기억해 뒀으면 무시', () => {
-    assert.equal(g.pickGame([list[0], { ...list[1], available: false }], 'tft'), 'maple');
-  });
-  it('저장소 쓰기 실패와 읽기 실패에도 안 죽음', () => {
-    const bad = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
-    const s = g.pickStore(bad);
-    assert.equal(s.get(), null);
-    s.set('tft');
-  });
-  it('저장하면 읽힘', () => {
-    const o = new Map<string, string>();
-    const s = g.pickStore({ getItem: (k: string) => o.get(k) ?? null, setItem: (k: string, v: string) => void o.set(k, v) });
-    s.set('tft');
-    assert.equal(s.get(), 'tft');
-  });
-});
-
 describe('숫자 단위 전환 (format.js)', () => {
   it('메이플: 조, 억 단위와 Lv. 모양 그대로', () => {
     assert.equal(f.exp('309800000000'), '3,098억');
@@ -191,10 +167,16 @@ describe('숫자 단위 전환 (format.js)', () => {
   });
 });
 
-describe('붙여 넣기 나누기 (onboard.js parseNames)', () => {
-  it('메이플은 띄어쓰기로도, 롤토체스는 쉼표와 줄바꿈으로만', async () => {
+describe('붙여 넣기 나누기 (games.js parseEntries, onboard.js parseNames)', () => {
+  it('닉네임은 띄어쓰기로도, Riot ID 는 쉼표와 줄바꿈으로만 (이름 안 띄어쓰기 유지), 섞여도 한 번에', async () => {
     const { parseNames } = (await import(pathToFileURL(path.join(pub, 'js', 'onboard.js')).href)) as any;
-    assert.deepEqual(parseNames('가나 다라', 'maple'), ['가나', '다라']);
-    assert.deepEqual(parseNames('가나 다라#KR1', 'tft'), ['가나 다라#KR1']);
+    assert.deepEqual(parseNames('가나 다라'), ['가나', '다라']);
+    assert.deepEqual(parseNames('가나 다라#KR1'), ['가나 다라#KR1']);
+    assert.deepEqual(g.parseEntries('가나 다라, Hide on bush#KR1\n@마바, 가나, hide on bush#kr1'), [
+      { name: '가나', game: 'maple' },
+      { name: '다라', game: 'maple' },
+      { name: 'Hide on bush#KR1', game: 'tft' },
+      { name: '마바', game: 'maple' },
+    ]);
   });
 });
