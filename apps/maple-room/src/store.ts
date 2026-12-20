@@ -1053,8 +1053,6 @@ export class MapleRoomStore {
   private async followTftIcon(adapter: GameAdapter, member: Member, meter: CallMeter): Promise<void> {
     if (!adapter.profileIcon || !member.puuid) return;
     if (this.now() - (member.iconCheckedAt ?? -Infinity) < NAME_CHECK_EVERY_MS) return;
-    // 그림 주소용 버전 갱신 (하루 한 번, 키와 Riot 몫 없음). 기다리지 않음
-    void this.tft?.ddragon?.refresh();
     let iconId: number | null;
     try {
       iconId = await adapter.profileIcon(member.puuid, meter);
@@ -1069,6 +1067,8 @@ export class MapleRoomStore {
   /** TFT 멤버의 프로필 아이콘 그림 주소 (Data Dragon). 아이콘을 아직 모르면 null. 화면에는 대리 경로로만 나감 */
   profileIconUrlOf(member: Member): string | null {
     if (member.profileIconId === undefined) return null;
+    // 버전 갱신 (하루 한 번, 키와 Riot 몫 없음). 기다리지 않음. 재시작하면 버전 기억이 비므로 아이콘 확인이 아니라 주소를 만들 때
+    void this.tft?.ddragon?.refresh();
     return profileIconUrl(member.profileIconId, this.tft?.ddragon?.current() ?? DDRAGON_FALLBACK_VERSION);
   }
 

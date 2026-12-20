@@ -108,6 +108,20 @@ function setup(over: Partial<TftSource> = {}, meterCap = 100000) {
   return { store, code, clock, calls, deps, dir };
 }
 
+describe('재시작 뒤 그림 주소 버전', () => {
+  it('아이콘 확인을 쉬는 동안 켜진 서버도 화면을 열면 새 버전을 받음 (옛 버전 주소는 새 아이콘이 403)', async () => {
+    const { store, code, deps } = setup();
+    await store.addMember(code, 'Kim#KR1');
+    const member = store.getRoom(code)!.members[0];
+    member.profileIconId = 7277;
+    member.iconCheckedAt = deps.now!();
+    deps.ddragon = new DdragonVersions({ now: deps.now, fetch: async () => ({ ok: true, json: async () => ['99.1.1'] }) });
+    store.profileIconUrlOf(member);
+    await new Promise((r) => setImmediate(r));
+    assert.ok(store.profileIconUrlOf(member)!.includes('/cdn/99.1.1/'));
+  });
+});
+
 describe('TFT 프로필 아이콘 갱신', () => {
   it('갱신이 아이콘 id 를 저장하고, 20시간 안에는 다시 안 묻고, 지나면 묻는다', async () => {
     const { store, code, clock, calls } = setup();

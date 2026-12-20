@@ -185,7 +185,7 @@ export default {
     $('rankBadge').textContent = !rows.length ? '' : !ok ? t('rankBadgeWait') : d.firstDay ? '기록 첫날' : t('rankBadge', upN, rows.length - upN - downN, moved, downN);
     $('rankCap').classList.toggle('hide', !ok || !rows.length);
     [$('rankCap').firstElementChild.textContent, $('rankCap').lastElementChild.textContent] = t('rankCap');
-    if (ok && d.firstDay) $('rankCap').lastElementChild.textContent = '누적';
+    if (ok && d.firstDay) $('rankCap').lastElementChild.textContent = views.some((v) => v.big) ? '누적' : '';
     // 롤토체스 줄: 최근 20판 등수 줄 (tftrecent.js). 메이플 방은 빈 글자
     const today = kstToday();
     const recent = (m, d) => (currentGame() === 'tft' ? recentHtml(m, d) : '');

@@ -7,7 +7,7 @@
 export const DDRAGON_HOST = 'ddragon.leagueoflegends.com';
 export const DDRAGON_VERSIONS_URL = `https://${DDRAGON_HOST}/api/versions.json`;
 /** 마지막으로 알려진 버전 (코드 상수). 받기가 계속 실패해도 옛 아이콘은 이 버전에 있음 */
-export const DDRAGON_FALLBACK_VERSION = '15.24.1';
+export const DDRAGON_FALLBACK_VERSION = '16.24.1';
 export const DDRAGON_VERSION_TTL_MS = 24 * 3_600_000;
 /** 받기 실패 뒤 다시 두들기기까지 쉬는 시간 */
 export const DDRAGON_RETRY_MS = 3_600_000;
