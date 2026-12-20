@@ -141,6 +141,8 @@ interface State {
   createdToday?: { day: string; count: number };
   /** 그날 서비스 전체에서 멤버 추가로 쓴 넥슨 호출 수 */
   addCallsToday?: { day: string; count: number };
+  /** 그날 정리된 방이 풀에서 차지하던 양 (방마다 max(보장 몫, 풀 사용량)). 정리돼도 쓴 호출은 사라지지 않게 roomLimit 의 others 에 더함 */
+  retiredSpentToday?: { day: string; count: number };
 }
 
 export interface StoreOptions {
@@ -251,7 +253,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday });
+      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, retiredSpentToday: parsed.retiredSpentToday });
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -318,16 +320,29 @@ export class MapleRoomStore {
     return room.calls?.day === kstDate(this.now()) ? room.calls.count : 0;
   }
 
+  /** 풀 계산용 사용량 = 오늘 쓴 호출에서 멤버 추가 호출을 뺀 양 (추가는 전용 몫으로 따로 세어 예산 합에 이미 들어 있음) */
+  private poolSpent(room: Room): number {
+    const today = kstDate(this.now());
+    const add = room.addCalls?.day === today ? room.addCalls.count : 0;
+    return Math.max(0, this.spentToday(room) - add);
+  }
+
+  /** 오늘 정리된 방들이 풀에서 차지한 양 */
+  private retiredToday(): number {
+    return this.state.retiredSpentToday?.day === kstDate(this.now()) ? this.state.retiredSpentToday.count : 0;
+  }
+
   /**
    * 이 방의 오늘 한도 = 보장 몫 (roomDailyCalls) + 풀에 남는 여유.
    * - 여유 = 풀 - 다른 방들의 max(보장 몫, 쓴 양) 합 - 오늘 더 만들 수 있는 방 x 보장 몫. 방이 적은 날 처음 넣은 멤버의 과거 채우기가 빨라짐
-   * - 어떤 방 수에서도 모든 방의 max(보장 몫, 쓴 양) 합이 풀 (방 상한 x 보장 몫) 을 안 넘음. 방이 중간에 생겨도 보장 몫은 그대로 (생성 수는 저장본이라 재시작해도 같음)
+   * - 쓴 양 = 멤버 추가 호출을 뺀 방 호출 (poolSpent). 추가는 전용 몫 (addDailyCalls) 으로 따로 막으므로 방 합 + 상세 + 추가 <= 하루 예산
+   * - 어떤 방 수에서도 (남은 방 + 오늘 정리된 방) 의 max(보장 몫, 쓴 양) 합이 풀 (방 상한 x 보장 몫) 을 안 넘음. 방이 중간에 생기거나 정리돼도 보장 몫은 그대로 (생성 수와 정리 합은 저장본이라 재시작해도 같음)
    */
   private roomLimit(room: Room): number {
     const base = this.roomDailyCalls;
     if (this.roomPoolCalls <= base) return base;
     const rooms = Object.values(this.state.rooms);
-    const others = rooms.reduce((n, r) => (r === room ? n : n + Math.max(base, this.spentToday(r))), 0);
+    const others = rooms.reduce((n, r) => (r === room ? n : n + Math.max(base, this.poolSpent(r))), this.retiredToday());
     return Math.max(base, this.roomPoolCalls - others - this.newRoomsToday() * base);
   }
 
@@ -426,6 +441,10 @@ export class MapleRoomStore {
         return false;
       }
     }
+    // 정리돼도 오늘 쓴 호출은 풀에서 안 빠지게 (max(보장 몫, 쓴 양) 을 그대로 이월)
+    const today = kstDate(now);
+    if (this.state.retiredSpentToday?.day !== today) this.state.retiredSpentToday = { day: today, count: 0 };
+    this.state.retiredSpentToday.count += Math.max(this.roomDailyCalls, this.poolSpent(room));
     delete this.state.rooms[room.code];
     return true;
   }
