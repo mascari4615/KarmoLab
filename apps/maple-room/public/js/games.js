@@ -60,6 +60,8 @@ const MAPLE = {
   ghostLine: '닉네임을 넣고 하루가 지나면 그날 경험치를 가장 많이 올린 친구가 여기 크게 떠요',
   manageEmpty: '아직 멤버가 없어요. 위 칸에 캐릭터 닉네임을 넣어 추가하세요.',
   podiumRested: (d) => `${d} 은 모두 쉬었어요`,
+  // 외부 전적 링크 (extlink.js)
+  extTitle: '메이플 스카우터에서 열기 (새 탭)',
   // 그래프 (charts.js)
   chartMetrics: [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']],
   chartUnit: { prog: 'Lv', daily: 'Lv/일', power: '전투력', union: '유니온' },
@@ -119,6 +121,7 @@ const TFT = {
   ghostLine: 'Riot ID 를 넣고 하루가 지나면 그날 순위 점수를 가장 많이 올린 친구가 여기 크게 떠요',
   manageEmpty: '아직 멤버가 없어요. 위 칸에 Riot ID 를 넣어 추가하세요.',
   podiumRested: (d) => `${d} 은 모두 그대로였어요`,
+  extTitle: '롤체지지에서 열기 (새 탭)',
   // 점수 그래프 하나 (전투력과 유니온은 메이플 전용)
   chartMetrics: [['prog', '순위 점수'], ['daily', '일일 변화']],
   chartUnit: { prog: 'LP', daily: 'LP/일', power: '', union: '' },
@@ -259,6 +262,24 @@ export function displayNames(game, fullIds) {
 
 /** 멤버의 전체 id. 롤토체스는 서버가 준 riotId ('이름#태그'), 그 밖에는 이름 그대로 */
 export const fullIdOf = (m) => m.fullName || m.riotId || m.name;
+
+// ---- 외부 전적 사이트 ----
+// 게임별 허용 호스트 (고정). 주소는 이 호스트의 https 만 만들고, 닉네임은 항상 encodeURIComponent
+// - 메이플 = 메이플 스카우터 (환산 주스탯). 주소 형식은 제3자 글 기준이고 사이트가 자동 접근을 막아 (403) 직접 확인은 못 함
+// - 롤토체스 = 롤체지지 KR 프로필 /profile/kr/<이름>-<태그> (이름#태그 를 하이픈으로 이음, 열림 확인)
+export const EXTERNAL_HOSTS = { maple: 'maplescouter.com', tft: 'lolchess.gg' };
+
+/** 멤버 -> 외부 전적 주소 또는 null (닉네임이나 태그를 모르면 null). DOM 없음 */
+export function externalProfile(game, m) {
+  if (!m || !Object.hasOwn(EXTERNAL_HOSTS, game)) return null;
+  const host = EXTERNAL_HOSTS[game];
+  if (game === 'tft') {
+    const p = splitRiotId(m.fullName || m.riotId);
+    return p ? `https://${host}/profile/kr/${encodeURIComponent(p.name)}-${encodeURIComponent(p.tag)}` : null;
+  }
+  const name = String(m.name ?? '');
+  return NICK.test(name) ? `https://${host}/info?name=${encodeURIComponent(name)}` : null;
+}
 
 /** 방을 받을 때 한 번: 멤버 전체 id 로 보이는 이름 표를 만듦 */
 export function setRoomNames(game, members) { roomNames = displayNames(game, (members ?? []).map(fullIdOf)); }

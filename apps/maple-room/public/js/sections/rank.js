@@ -15,6 +15,7 @@ import { lv, tidy, ago, expUnit, inUnit } from '../format.js';
 import { backdropClass, contests } from '../contests.js';
 import { isSpectator, poseFace, showcaseChips, watchList } from '../prefs.js';
 import { t, gainKind, currentGame } from '../games.js';
+import { extLinkHtml, onExt } from '../extlink.js';
 
 // 내림 표지: Lucide arrow-down (ISC). 오늘 점수가 줄어든 줄 (롤토체스)
 const DOWN = '<svg class="dn" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
@@ -197,7 +198,7 @@ export default {
         return `<li class="rk${backdropClass(m.id)}${v.today > 0 && v.today === top ? ' lead' : ''}${v.stale ? ' stale' : ''}" style="--c:${colorOf(m)}" data-id="${esc(m.id)}" data-at="${i}"${mv?.before ? ` data-from="${mv.before - 1}"` : ''} tabindex="0" role="link" aria-label="${i + 1}위 ${esc(m.name)}${zt}, 상세 보기">
           <span class="pos">${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}${mvHtml}</span>
           ${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}
-          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(v.lvTitle ?? m.cls)}">${esc(v.lv)}</span>${z ? `<span class="zone ${z}" title="이번 주 2부 리그 ${z === 'up' ? '승급권' : '강등권'}">${z === 'up' ? '승급' : '강등'}</span>` : ''}${v.medals}${showcaseChips(m.id)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
+          <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}${extLinkHtml(currentGame(), m)}</div><div class="meta num"><span title="${esc(v.lvTitle ?? m.cls)}">${esc(v.lv)}</span>${z ? `<span class="zone ${z}" title="이번 주 2부 리그 ${z === 'up' ? '승급권' : '강등권'}">${z === 'up' ? '승급' : '강등'}</span>` : ''}${v.medals}${showcaseChips(m.id)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
           <div class="xp">${v.big}${v.total || v.totalHtml ? `<small class="tot num">${v.totalHtml || ''}${esc(v.total)}</small>` : ''}</div>
         </li>`;
       }).join('')
@@ -220,8 +221,8 @@ export default {
     if (addBtn) addBtn.onclick = () => $('addFriends').click();
     const open = (id) => { if (currentGame() !== 'maple') return; location.hash = roomHash() + '/m/' + id + '/history'; };
     for (const li of list.querySelectorAll('.rk')) {
-      li.onclick = () => open(li.dataset.id);
-      li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(li.dataset.id); } };
+      li.onclick = (e) => { if (!onExt(e)) open(li.dataset.id); };
+      li.onkeydown = (e) => { if (onExt(e)) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(li.dataset.id); } };
     }
     for (const b of $('rankStrip').querySelectorAll('.rs')) b.onclick = () => open(b.dataset.id);
     watchList(list, watch, (m) => faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm'), open); // 구경만 줄은 순위 목록 아래 따로 (prefs.js)

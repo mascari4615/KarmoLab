@@ -10,6 +10,8 @@ import { md, lv as lvText, num, clock } from '../format.js';
 import { summaryHtml, drawRadar } from '../detail.js';
 import { showcaseChips } from '../prefs.js';
 import { faceAvatar } from '../face.js';
+import { extLinkHtml } from '../extlink.js';
+import { currentGame } from '../games.js';
 
 const TABS = [['summary', '요약'], ['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
 const DEFAULT_TAB = 'summary';
@@ -156,7 +158,7 @@ function sheet(m, tab) {
   const entry = got.get(k);
   // 머리 (개편 5): 얼굴 + 그 사람 색 빛 (첫 화면 머리 카드와 같은 말투). 색 막대 대신
   $('dtPanel').style.setProperty('--hc', colorOf(m));
-  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}</b>${showcaseChips(m.id, true)}<small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
+  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}${extLinkHtml(currentGame(), m)}</b>${showcaseChips(m.id, true)}<small>${esc([m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? esc(lvText(p.lv, p.rate)) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
   const tabs = $('dtTabs'); tabs.innerHTML = '';
   for (const [t, l] of TABS) {
     const b = document.createElement('button'); b.textContent = l; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === tab));
