@@ -37,7 +37,7 @@ export default {
     if (wait) { el.innerHTML = ''; $('hwNote').textContent = ''; return; }
     const hw = d.homework;
     if (!hw.day || !hw.rows.length) {
-      el.innerHTML = '<div class="empty">심볼 기록이 아직 없어요. 하루 한 번 받고, 이틀째부터 숙제 칸이 채워져요</div>';
+      el.innerHTML = '<div class="empty">심볼 기록 2일부터</div>';
       $('hwNote').textContent = '';
       $('hwDay').textContent = '추정';
       return;
@@ -50,6 +50,6 @@ export default {
       `<ul class="ac-list">${hw.rows
         .map((r) => `<li>${personChip(r.memberId, r.name)}<span class="ac-val ac-inline num">${r.weekSeen ? `최근 ${r.weekSeen}일 중 <b>${r.weekDone}</b>일` : '내일부터'}</span></li>`)
         .join('')}</ul>`;
-    $('hwNote').textContent = '전날과 비교해 성장치가 오른 지역을 숙제한 것으로 봐요. 선택권을 쓴 날도 했음으로 보여요';
+    $('hwNote').textContent = '숙제 = 전날보다 성장치가 오른 지역 (선택권 사용 포함)';
   },
 };

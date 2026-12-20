@@ -31,17 +31,17 @@ export async function socialPost(what, body) {
 }
 
 export const SOCIAL_ERR = {
-  already: '오늘은 이미 했어요. 내일 다시 할 수 있어요',
-  closed: '이 날 예측은 마감됐어요 (그날 0시 전까지)',
-  full: '오늘은 이 방에 더 못 넣어요',
-  rate_limit: '너무 빨리 눌렀어요. 잠시 뒤에 다시 해 주세요',
-  new_device_limit: '이 연결에서는 오늘 새 기기를 더 못 써요',
-  no_member: '멤버를 다시 골라 주세요',
-  bad_request: '이름은 12자 안의 글자와 숫자로 넣어 주세요',
-  bad_level: '지금 레벨보다 높고 300 이하로 넣어 주세요',
-  bad_date: '내일부터 180일 안의 날짜로 넣어 주세요',
-  forbidden: '편집 링크로만 할 수 있어요',
-  no_bet: '이미 지운 내기예요',
+  already: '오늘 이미 완료 (하루 한 번)',
+  closed: '예측 마감 (당일 0시 전까지)',
+  full: '오늘 방 한도 초과',
+  rate_limit: '요청 간격 제한',
+  new_device_limit: '오늘 새 기기 한도 (연결당)',
+  no_member: '없는 멤버',
+  bad_request: '이름 형식 오류 (글자와 숫자 12자 이내)',
+  bad_level: '레벨 범위 오류 (현재 레벨 초과, 300 이하)',
+  bad_date: '날짜 범위 오류 (내일부터 180일 이내)',
+  forbidden: '편집 링크 전용',
+  no_bet: '이미 지운 내기',
 };
 export const errText = (e, fallback) => SOCIAL_ERR[e.message] || fallback;
 

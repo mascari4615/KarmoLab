@@ -28,7 +28,7 @@ function newsItems(members) {
 }
 
 function newsList(list, withDate) {
-  if (!list.length) return '<div class="empty">조용한 하루였습니다.</div>';
+  if (!list.length) return '<div class="empty">소식 없음</div>';
   const rows = list.slice(0, LIMIT).map((n) => {
     const cls = n.kind === 'destroy_suspect' ? 'boom' : n.score >= 60 ? 'hot' : '';
     return `<li class="${cls}"><i style="--c:${colorOf(n.m)}"></i><span class="tx">${esc(tidy(n.text))}${n.tease && !withDate ? `<span class="te">${esc(n.tease)}</span>` : ''}</span>${withDate ? `<span class="dt">${esc(shortDate(n.d))}</span>` : ''}</li>`;
@@ -68,7 +68,7 @@ function cell(s, win, why) {
 
 function compare(members) {
   const withCard = members.filter((m) => m.equipment?.card);
-  if (withCard.length < 2) return '<div class="empty">장비 기록이 있는 멤버가 둘 이상이어야 비교할 수 있습니다.</div>';
+  if (withCard.length < 2) return '<div class="empty">장비 기록 멤버 2명부터</div>';
   const ids = withCard.map((m) => m.id);
   if (!ids.includes(pick[0])) pick[0] = ids.find((id) => id !== pick[1]) ?? ids[0];
   if (!ids.includes(pick[1]) || pick[1] === pick[0]) pick[1] = ids.find((id) => id !== pick[0]);
@@ -102,7 +102,7 @@ export default {
     const members = visible();
     const has = members.some((m) => m.equipment?.card);
     if (!has) {
-      $('eqNews').innerHTML = '<div class="empty">장비 기록은 방을 갱신할 때 하루 한 번 쌓입니다. 이틀치가 모이면 어제 대비 소식이 생깁니다.</div>';
+      $('eqNews').innerHTML = '<div class="empty">장비 기록 2일부터</div>';
       $('eqCmp').innerHTML = '';
       return;
     }
@@ -111,7 +111,7 @@ export default {
     const lastCard = members.reduce((max, m) => (m.equipment?.card?.d > max ? m.equipment.card.d : max), '');
     $('eqNews').innerHTML = latest
       ? `<h3>${latest === lastCard ? '오늘' : '최근 소식'}<small>${esc(shortDate(latest))} 기록</small></h3>${newsList(today, false)}<h3>최근 7일</h3>${newsList(week, true)}`
-      : '<div class="empty">아직 바뀐 장비가 없습니다. 기록이 이틀 이상 쌓이면 어제 대비 소식이 생깁니다.</div>';
+      : '<div class="empty">바뀐 장비 없음</div>';
     $('eqCmp').innerHTML = compare(members);
     const a = $('eqA'), b = $('eqB');
     if (a && b) {

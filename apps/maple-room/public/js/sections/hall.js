@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = ''; return; }
     const h = d.hall;
     if (!h.members) {
-      el.innerHTML = '<div class="empty">장비 기록이 아직 없어요. 하루 한 번 받으면 전당이 열려요</div>';
+      el.innerHTML = '<div class="empty">장비 기록 대기</div>';
       return;
     }
     const names = new Map(h.rows.map((r) => [r.memberId, r.name]));

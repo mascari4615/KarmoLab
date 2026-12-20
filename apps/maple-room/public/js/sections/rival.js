@@ -23,7 +23,7 @@ export default {
     const wait = notReady(d);
     if (wait) { el.innerHTML = wait; return; }
     const list = ranked(d);
-    if (list.length < 2) { el.innerHTML = '<div class="empty">멤버가 두 명부터 비교해요</div>'; return; }
+    if (list.length < 2) { el.innerHTML = '<div class="empty">멤버 2명부터</div>'; return; }
     pick = pick.filter((id) => d.exp[id]);
     for (const m of list) if (pick.length < 2 && !pick.includes(m.id)) pick.push(m.id);
     const order = d.members.map((m) => m.id);

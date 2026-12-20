@@ -17,13 +17,13 @@ export default {
     // 첫날은 시즌 캐릭터의 가상 출발점 보간 때문에 혼자 1위인 날이 생겨서 그리지 않음
     if (wait || d.firstDay || pts.length < 2 || !ids.length) {
       svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '';
-      waitEl.innerHTML = wait || '<div class="empty">순위 변동은 기록 2일부터 보여요</div>';
+      waitEl.innerHTML = wait || '<div class="empty">기록 2일부터</div>';
       return;
     }
     // 기간 내내 순위가 그대로면 평평한 선만 남아서 그래프 대신 한 줄
     if (ids.every((id) => new Set(pts.map((p) => p.ranks[id]).filter((r) => r != null)).size === 1)) {
       svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '';
-      waitEl.innerHTML = `<div class="empty">최근 ${pts.length}일 동안 순위가 한 번도 안 바뀌었어요. 추월이 생기면 선이 꺾여요</div>`;
+      waitEl.innerHTML = `<div class="empty">최근 ${pts.length}일 순위 변동 없음</div>`;
       return;
     }
     waitEl.innerHTML = '';
@@ -50,6 +50,6 @@ export default {
       out += `<circle cx="${x(pts.length - 1)}" cy="${y(last)}" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/><text x="${x(pts.length - 1) + 10}" y="${y(last) + 4}" font-size="12" font-weight="700" fill="${c}">${esc(nm.length > 7 ? nm.slice(0, 6) + '…' : nm)}</text>`;
     }
     svg.innerHTML = out;
-    note.textContent = d.overtakes.length ? `최근 2주 추월 ${d.overtakes.length}번. 같은 날 같은 순위면 이름 순` : '최근 2주 추월은 없었어요';
+    note.textContent = d.overtakes.length ? `최근 2주 추월 ${d.overtakes.length}번. 같은 날 같은 순위면 이름 순` : '최근 2주 추월 없음';
   },
 };

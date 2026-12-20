@@ -16,7 +16,7 @@ export default {
     const wait = notReady(d);
     if (wait) { el.innerHTML = wait; return; }
     $('feedRange').textContent = d.newsRange.label;
-    if (d.firstDay || !d.news.length) { el.innerHTML = `<div class="empty">${d.firstDay ? '소식은 내일부터 쌓여요' : '이번 주는 조용했어요'}</div>`; return; }
+    if (d.firstDay || !d.news.length) { el.innerHTML = `<div class="empty">${d.firstDay ? '기록 2일부터' : '이번 주 소식 없음'}</div>`; return; }
     const groups = open ? d.news : d.news.slice(0, FIRST);
     el.innerHTML = groups.map((g) => `<p class="dv-day">${esc(g.label)}${g.d === d.today ? ' 오늘' : ''}</p><ul class="dv-feed">${g.items.map((n) => `<li><i style="background:${n.memberId ? colorById(n.memberId) : 'var(--fg-3)'}"></i><span>${esc(tidy(n.text))}</span></li>`).join('')}</ul>`).join('')
       + (d.news.length > FIRST ? `<button type="button" class="small" id="feedMore">${open ? '접기' : `더 보기 (${d.news.length - FIRST}일 더)`}</button>` : '');

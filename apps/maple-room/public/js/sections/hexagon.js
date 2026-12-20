@@ -10,7 +10,7 @@ export default {
   render() {
     const svg = $('hexagon'), pickEl = $('hexPick'), note = $('hexNote'), waitEl = $('hexWait');
     const d = derived();
-    const wait = notReady(d) || (d.hexagon.hidden ? `<div class="empty">${esc(d.hexagon.reason || '육각형은 기록 2일부터')}. 한 점짜리 모양은 레벨 비교와 같아서 숨겨요</div>` : null);
+    const wait = notReady(d) || (d.hexagon.hidden ? `<div class="empty">${esc(d.hexagon.reason || '기록 2일부터')}</div>` : null);
     if (wait) { svg.innerHTML = ''; svg.style.height = '0'; pickEl.innerHTML = ''; note.textContent = ''; waitEl.innerHTML = wait; return; }
     waitEl.innerHTML = '';
     const hx = d.hexagon;
@@ -24,7 +24,7 @@ export default {
     // 아무도 값이 없는 축 (수집 전 심볼, 헥사) 은 빼고 그림. 0 으로 찍으면 모양이 한쪽으로 찌그러져서
     const axes = hx.axes.filter((a) => hx.members.some((m) => m.today[a.key] != null));
     const gone = hx.axes.filter((a) => !axes.includes(a)).map((a) => a.label);
-    if (axes.length < 3) { svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '값이 있는 축이 셋부터 모양이 생겨요'; return; }
+    if (axes.length < 3) { svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '값 있는 축 3개부터'; return; }
     const W = Math.min(svgWidth(svg), 560), H = 300, cx = W / 2, cy = H / 2 + 4, rad = Math.min(W / 2 - 74, H / 2 - 46);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px'; svg.style.maxWidth = W + 'px'; svg.style.margin = 'var(--sp-2) auto 0';
     const ang = (i) => -Math.PI / 2 + (i * Math.PI * 2) / axes.length;
@@ -45,6 +45,6 @@ export default {
     out += `<polygon points="${poly(row.yesterday)}" fill="none" stroke="currentColor" stroke-dasharray="4 3" stroke-opacity=".7"/>`;
     out += `<polygon points="${poly(row.today)}" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
     svg.innerHTML = out;
-    note.textContent = `방 1등이 100. 채운 모양은 오늘, 점선은 어제.${gone.length ? ` ${gone.join(', ')} 축은 수집이 붙으면 생겨요` : ''}`;
+    note.textContent = `방 1등 = 100. 채움 = 오늘, 점선 = 어제.${gone.length ? ` 수집 전 축: ${gone.join(', ')}` : ''}`;
   },
 };

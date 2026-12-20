@@ -16,10 +16,10 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const v = d.weekvs;
     $('wvDays').textContent = `목요일부터 ${num(v.n)}일`;
-    if (!v.ready) { el.innerHTML = '<div class="empty">지난 주 같은 날 기록이 생기면 나란히 견줘요</div>'; return; }
+    if (!v.ready) { el.innerHTML = '<div class="empty">지난 주 같은 날 기록 대기</div>'; return; }
     const row = (r) => `<li><div class="d4-th-head">${who(d, r.id)}<span class="sp-right"><b class="num">${exp(r.now)}</b>${arrow(r.ratio)}</span></div>${bar(r.now, r.prev)}</li>`;
     el.innerHTML = `<div class="d4-vs-room"><span>방 합계</span><b class="num">${exp(v.room.now)}</b><small>지난 주 ${exp(v.room.prev)}</small>${arrow(v.room.ratio)}</div>`
       + `<ul class="sp-list d4-list">${v.rows.filter((r) => r.measured).map(row).join('')}</ul>`
-      + `<p class="sec-note">이번 주 ${md(v.start)} ~ ${md(v.to)}${v.live ? ' (오늘은 지금까지)' : ''} 대 지난 주 ${md(v.prevStart)} ~ ${md(v.prevTo)}. 위 막대가 이번 주, 아래가 지난 주. % 는 지난 주 대비, 방 합계는 두 주 모두 잰 멤버만</p>`;
+      + `<p class="sec-note">이번 주 ${md(v.start)} ~ ${md(v.to)}${v.live ? ' (오늘은 지금까지)' : ''} 대 지난 주 ${md(v.prevStart)} ~ ${md(v.prevTo)}. 위 막대 = 이번 주, 아래 = 지난 주. % = 지난 주 대비, 방 합계 = 두 주 모두 기록 있는 멤버</p>`;
   },
 };

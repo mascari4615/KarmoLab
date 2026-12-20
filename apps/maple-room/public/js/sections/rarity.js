@@ -11,11 +11,11 @@ export default {
   render() {
     const el = $('scRarity');
     const s = socialData();
-    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; return; }
+    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판 받기 실패' : '불러오는 중'}</div>`; return; }
     const r = s.rarity;
     $('scRaritySample').textContent = `표본 ${r.sample}명`;
     $('scRaritySample').classList.remove('hide');
-    if (r.pending) { el.innerHTML = `<div class="empty">집계 중이에요. 모든 방을 합쳐 30명이 넘으면 칭호마다 몇 % 가 가졌는지 보여요 (방 이름과 닉네임은 안 셈)</div>`; return; }
+    if (r.pending) { el.innerHTML = `<div class="empty">집계 중 (전체 방 멤버 30명 초과부터)</div>`; return; }
     const d = derived();
     const mine = new Set(d && !d.error && d.titles ? d.titles.awards.map((a) => a.key) : []);
     el.innerHTML = `<ul class="sc-rarity">${r.titles.map((t) => { const [cls, word] = tier(t.pct); return `<li class="${mine.has(t.key) ? 'mine' : ''}"><span>${esc(t.label)}</span><span class="badge${cls ? ' ' + cls : ''}">${word}</span><span class="num pl-val">${t.pct}%</span></li>`; }).join('')}</ul>`

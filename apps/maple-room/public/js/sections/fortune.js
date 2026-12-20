@@ -16,14 +16,14 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const f = d.fortune;
-    if (!f.todays.length) { el.innerHTML = '<div class="empty">멤버가 생기면 매일 운세가 나와요</div>'; return; }
+    if (!f.todays.length) { el.innerHTML = '<div class="empty">멤버 없음</div>'; return; }
     el.innerHTML = `<ul class="ct-list ct-fortune">${f.todays.map((x) => `<li>${who(d, x.memberId)}<span class="ct-lines">${LINES.map(([k, l]) => `<span>${l} ${stars(x.stars[k])}</span>`).join('')}</span><small class="ct-phrase">${esc(x.phrase)}</small></li>`).join('')}</ul>`
       + `<h3 class="ct-sub">어제 운세 판정 <small class="num">${shortDate(f.yesterdayDate)}</small></h3>`
       + (f.yesterday.length
         ? `<ul class="ct-list">${f.yesterday.map((x) => (x.pending
-          ? `<li>${who(d, x.memberId)}<span class="badge">판정 대기</span><small class="ct-right">새벽 확정값과 장비 소식이 들어오면 판정해요</small></li>`
+          ? `<li>${who(d, x.memberId)}<span class="badge">판정 대기</span><small class="ct-right">새벽 확정값 대기</small></li>`
           : `<li>${who(d, x.memberId)}${VERDICT[x.judgement.overall]}<small class="ct-right">${LINES.map(([k, l]) => `${l} ${LINE_MARK[x.judgement.lines[k]]}`).join(', ')}</small></li>`)).join('')}</ul>`
-        : '<div class="empty">어제 기록이 있어야 판정해요. 오늘 운세는 내일 판정</div>')
-      + '<p class="sec-note">별 4~5 는 좋은 날, 1~2 는 나쁜 날 예언. 강화는 스타포스 오름, 내림, 옵션은 잠재 등급 오름과 그대로 재설정, 드롭은 기록으로 볼 수 없어 그날 사냥 성장 (평소의 1.2배 이상 좋음, 0.6배 미만 나쁨) 으로 판정. 그날 그 일이 없으면 - </p>';
+        : '<div class="empty">어제 기록 없음 (오늘 운세는 내일 판정)</div>')
+      + '<p class="sec-note">별 4~5 = 좋은 날, 1~2 = 나쁜 날. 강화 = 스타포스 변화, 옵션 = 잠재 등급 변화, 드롭 = 사냥 성장 (평소의 1.2배 이상 좋음, 0.6배 미만 나쁨). 해당 없음 = - </p>';
   },
 };

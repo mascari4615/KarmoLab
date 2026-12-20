@@ -16,7 +16,7 @@ export default {
     const s = d.splits;
     $('spRange').textContent = `${md(s.from)} ~ ${md(s.to)}`;
     const ok = s.members.filter((m) => m.splits.length);
-    if (!ok.length) { el.innerHTML = '<div class="empty">기록을 시작하고 레벨업을 두 번 하면 첫 스플릿이 생겨요 (시작한 레벨은 언제 닿았는지 몰라서)</div>'; return; }
+    if (!ok.length) { el.innerHTML = '<div class="empty">레벨업 2번부터</div>'; return; }
     if (!ok.some((m) => m.id === picked)) picked = ok[0].id;
     const me = ok.find((m) => m.id === picked);
     const max = Math.max(1, ...me.splits.map((x) => x.days), me.ongoing?.days ?? 0);
@@ -26,7 +26,7 @@ export default {
       + `<p class="sp-lead">${esc(nameOf(d, me.id))}, 레벨 하나에 평균 <b class="num">${me.avg}일</b></p>`
       + `<ol class="sp-sps">${me.splits.map((x) => row(x.lv, x.days, x.faster ? 'fast' : x.faster === false && x.days > 0 ? 'slow' : '', x.approx ? ' 쯤' : '')).join('')}`
       + (me.ongoing ? row(me.ongoing.lv + 1, me.ongoing.days, 'now', ' 째') : '') + '</ol>'
-      + '<p class="sec-note">초록은 바로 앞 레벨보다 빨리 올린 레벨. 마지막 점선 줄은 지금 올리는 중인 레벨. 쯤은 기록이 빈 날 사이에 닿아 하루 이틀 어긋날 수 있음. 기록을 시작한 레벨은 언제 닿았는지 몰라 그다음 레벨부터</p>';
+      + '<p class="sec-note">초록 = 앞 레벨보다 빠름. 점선 = 진행 중인 레벨. 쯤 = 기록 구멍 사이 도착 (하루 이틀 오차). 기록 시작 레벨 제외</p>';
     el.onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) { picked = b.dataset.id; this.render(); } };
   },
 };

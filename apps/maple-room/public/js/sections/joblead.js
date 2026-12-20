@@ -6,7 +6,7 @@ import { account, waitHtml, personChip, num, shortDate } from '../account.js';
 
 function rows(x) {
   const list = x.jobLead.rows.filter((r) => r.top);
-  if (!list.length) return '<div class="empty">아직 직업 1위 기록이 없어요. 넥슨 조회가 남는 날 멤버마다 주 한 번 받아요</div>';
+  if (!list.length) return '<div class="empty">주간 수집 대기</div>';
   const none = x.jobLead.rows.filter((r) => !r.top);
   return '<ul class="ac-list jl-list">' + list.map((r) => {
     const tags = [r.world ? `<span class="badge">${esc(r.world)}</span>` : '', r.job ? `<span class="badge">${esc(r.job)} 1위 Lv.${num(r.top.lv)}</span>` : '', r.lead ? '<span class="badge acc">1위와 같거나 앞섬</span>' : ''].join('');
@@ -16,7 +16,7 @@ function rows(x) {
 }
 
 export default {
-  html: '<section id="jobLeadBox" data-group="경쟁" data-tab="단계 칭호"><div class="sec-head"><h2>직업 1위까지</h2><span class="badge">주 1회</span></div><p class="sec-note">같은 월드, 같은 직업 1위와의 레벨 차이와 총 경험치 비율. 총 경험치는 레벨이 오를수록 크게 늘어 몇 레벨 차이도 비율이 작아요</p><div id="jobLeadWait"></div><div id="jobLead"></div></section>',
+  html: '<section id="jobLeadBox" data-group="경쟁" data-tab="단계 칭호"><div class="sec-head"><h2>직업 1위까지</h2><span class="badge">주 1회</span></div><p class="sec-note">같은 월드, 같은 직업 1위와의 레벨 차이와 총 경험치 비율. 높은 레벨일수록 비율 차이 확대</p><div id="jobLeadWait"></div><div id="jobLead"></div></section>',
   render() {
     const d = account();
     const wait = waitHtml(d);

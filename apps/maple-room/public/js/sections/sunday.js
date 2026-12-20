@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const s = d.sunday;
     if (!s.days.length) {
-      el.innerHTML = `<div class="empty">일요일 (${shortDate(s.nextSunday)}) 이 지나고 그 전날 기록까지 있으면 평소보다 몇 배 올랐는지 판정해요</div>`;
+      el.innerHTML = `<div class="empty">일요일 (${shortDate(s.nextSunday)}) 기록 대기</div>`;
       return;
     }
     pick = Math.min(pick, s.days.length - 1);
@@ -24,7 +24,7 @@ export default {
     el.innerHTML = (s.days.length > 1 ? `<div class="seg" id="sundayPick">${s.days.map((x, i) => `<button type="button" data-i="${i}" class="${i === pick ? 'on' : ''}">${shortDate(x.d)}</button>`).join('')}</div>` : '')
       + (day.best ? `<p class="ct-lead">${who(d, day.best)} ${esc(times(day.rows[0].ratio))}${day.rows[0].title ? ' <span class="badge acc">썬데이 효과</span>' : ''}</p>` : '')
       + `<ul class="ct-list">${day.rows.map((r) => `<li>${who(d, r.memberId)}${r.title ? '<span class="badge acc">썬데이 효과</span>' : ''}${r.live ? '<span class="badge">실시간</span>' : ''}<span class="ct-right"><b class="num">${esc(times(r.ratio))}</b><small class="num">${esc(r.gainText)}${r.usualText ? ` / 평소 ${esc(r.usualText)}` : ''}</small></span></li>`).join('')}</ul>`
-      + '<p class="sec-note">평소 = 그 앞 7일 중 실제 하루 증가 평균 (일요일 빼고). 이벤트가 없던 일요일도 똑같이 판정해요</p>';
+      + '<p class="sec-note">평소 = 앞 7일 실제 하루 증가 평균 (일요일 제외). 이벤트 여부 무관</p>';
     for (const b of el.querySelectorAll('#sundayPick button')) b.onclick = () => { pick = +b.dataset.i; this.render(); };
   },
 };

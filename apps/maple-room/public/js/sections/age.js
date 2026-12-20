@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const a = d.age;
     $('agDay').textContent = `${md(a.to)} 기준`;
-    if (!a.ready) { el.innerHTML = '<div class="empty">생성일을 받으면 캐릭터 나이가 나와요</div>'; return; }
+    if (!a.ready) { el.innerHTML = '<div class="empty">생성일 기록 대기</div>'; return; }
     const row = (r) => r.days == null
       ? `<li><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span><span class="sp-right">생성일 모름</span></li>`
       : `<li class="sx-age"><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span>`

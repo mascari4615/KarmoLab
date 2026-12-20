@@ -26,9 +26,9 @@ export default {
     const first = p.dates.length < 2;
     // 하루뿐이면 그래프 대신 빈 상태 한 줄
     $('pacer').classList.toggle('hide', first);
-    $('pacerEmpty').innerHTML = first ? '<div class="empty">기록이 하루뿐이라 내일부터 같은 출발선에서 선이 생겨요</div>' : '';
+    $('pacerEmpty').innerHTML = first ? '<div class="empty">기록 2일부터</div>' : '';
     if (!first) drawLines($('pacer'), { lines, floorZero: true, tick });
     $('pacerVs').innerHTML = first ? '' : p.vs.map((v) => `<li>${who(d, v.memberId)}<span class="ct-right ${v.ahead ? 'ct-up' : 'ct-down'}">${v.gapText === '0' ? '같음' : `${esc(v.gapText)} ${v.ahead ? '앞섬' : '뒤짐'}`}</span></li>`).join('');
-    $('pacerNote').textContent = first ? '' : `${shortDate(p.start)} 부터 늘어난 총 경험치. 늦게 들어온 멤버는 들어온 날부터 같이 잼`;
+    $('pacerNote').textContent = first ? '' : `${shortDate(p.start)} 부터 늘어난 총 경험치. 늦은 합류는 합류일 기준`;
   },
 };

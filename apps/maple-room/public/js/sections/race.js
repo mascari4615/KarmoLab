@@ -37,11 +37,11 @@ export default {
       lines: rebased.map((l) => ({ name: names.get(l.memberId) || '', color: colorById(l.memberId), points: dates.map((dt, i) => ({ d: dt, v: l.vals[i] })) })),
       floorZero: true,
       tick,
-      startNote: 'D+1 에 첫 선이 그려져요',
+      startNote: '기록 2일부터 선 표시',
     });
     const lead = [...rebased].sort((a, b) => (b.vals.at(-1) ?? -1) - (a.vals.at(-1) ?? -1))[0];
     note.textContent = lead && lead.vals.at(-1) != null && dates.length > 1
-      ? `${shortDate(dates[0])} 부터 선두 ${names.get(lead.memberId)}, 시즌 동안 +${eok(lead.vals.at(-1))}. 레벨이 아니라 경험치라 레벨 차이가 커도 공정해요`
-      : `${shortDate(r.start)} 출발. 레벨이 아니라 총 경험치로 비교해요`;
+      ? `${shortDate(dates[0])} 부터 선두 ${names.get(lead.memberId)}, 시즌 동안 +${eok(lead.vals.at(-1))}`
+      : `${shortDate(r.start)} 출발`;
   },
 };

@@ -46,8 +46,8 @@ export function dayLabel(ms) {
 
 /** 이유 글. retired 는 정리 날짜까지, 그 밖은 서버가 모르는 방 (정리, 서버 데이터 교체, 주소 잘림 셋 다 가능) */
 export function missingText(reason, retiredAt) {
-  if (reason === 'retired' && Number.isFinite(retiredAt)) return `오래 안 써서 정리된 방이에요 (${dayLabel(retiredAt)})`;
-  return '이 서버에 이 방이 없어요. 오래 안 써서 정리됐거나 서버 데이터가 바뀌었을 수 있어요, 주소가 잘렸을 수도 있어요';
+  if (reason === 'retired' && Number.isFinite(retiredAt)) return `장기간 미사용으로 정리된 방 (${dayLabel(retiredAt)})`;
+  return '서버에 없는 방 (정리, 서버 데이터 교체, 잘린 주소 중 하나)';
 }
 
 /**

@@ -13,14 +13,14 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const L = d.ladder;
     const rows = L.rows.filter((r) => r.lv != null);
-    if (rows.every((r) => !r.paceKind && !r.idle)) { el.innerHTML = '<div class="empty">기록 둘째 날부터 하루 페이스로 다음 고지 도착 날짜를 예상해요</div>'; return; }
+    if (rows.every((r) => !r.paceKind && !r.idle)) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     // 날짜 칸은 서버 dateText (올해면 「12/18」, 다른 해면 「27.12.18」, derive/common.ts forecastDate), 아래 줄은 순서만
     const rung = (g) => {
       const ord = g.order && g.of > 1 ? `${g.order}등` : '';
       return `<span class="in-rung${g.order === 1 && g.of > 1 ? ' first' : ''}"><b class="num">${g.level}</b><small class="num">${g.date ? esc(g.dateText ?? md(g.date)) : '먼 미래'}</small>${ord ? `<small class="num">${ord}</small>` : ''}</span>`;
     };
     el.innerHTML = '<ul class="in-list">' + rows.map((r) => `<li class="in-col"><div class="in-row">${who(d, r.memberId)}<small class="num">Lv.${r.lv}</small>${r.paceKind === 'created' ? '<span class="badge">생성일 기준</span>' : ''}</div>`
-      + (r.paceKind ? `<div class="in-rungs">${r.rungs.map(rung).join('')}</div>` : `<small class="in-sub">${r.idle ? '최근 7일 성장이 없어 예상 못 해요. 다시 오르면 채워져요' : '기록 둘째 날부터 예상해요'}</small>`) + '</li>').join('') + '</ul>'
+      + (r.paceKind ? `<div class="in-rungs">${r.rungs.map(rung).join('')}</div>` : `<small class="in-sub">${r.idle ? '예상 없음 (최근 7일 성장 없음)' : '기록 2일부터'}</small>`) + '</li>').join('') + '</ul>'
       + '<p class="sec-note">7일 실제 하루 증가 평균이 그대로일 때. n등 은 그 고지를 예상한 사람 중 도착 순서. 10년 넘게 걸리면 먼 미래. 기록 하루뿐인 새 캐릭터 (60일 안) 는 생성일부터 평균</p>';
   },
 };

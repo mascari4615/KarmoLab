@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const e = d.eta;
     $('etRange').textContent = `${md(e.from)} ~ ${md(e.to)}`;
-    if (!e.ready) { el.innerHTML = `<div class="empty">기록이 ${e.ahead}일 넘게 쌓인 뒤 레벨업하면 ${e.ahead}일 전 예상과 견줘요</div>`; return; }
+    if (!e.ready) { el.innerHTML = `<div class="empty">기록 ${e.ahead}일 이후 첫 레벨업부터</div>`; return; }
     const ok = e.members.filter((m) => m.hits.length);
     const row = (m) => {
       const h = m.hits[0];
@@ -26,6 +26,6 @@ export default {
     const none = e.members.filter((m) => !m.hits.length);
     el.innerHTML = `<ul class="sp-list">${ok.map(row).join('')}</ul>`
       + (none.length ? `<p class="sec-note">아직 판정 없음: ${none.map((m) => esc(nameOf(d, m.id))).join(', ')}</p>` : '')
-      + `<p class="sec-note">예상 = 도착 ${e.ahead}일 전의 최근 7일 평균이 그대로 이어진다고 본 날짜 (고지 사다리와 같은 셈, 다음 레벨 하나 단위). + 는 예상보다 빨리. 최근 5개 평균, 기록 구멍 사이 도착은 빼요</p>`;
+      + `<p class="sec-note">예상 = 도착 ${e.ahead}일 전의 최근 7일 평균 기준 (다음 레벨 하나 단위). + = 예상보다 빠름. 최근 5개 평균, 기록 구멍 사이 도착 제외</p>`;
   },
 };

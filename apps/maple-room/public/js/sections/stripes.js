@@ -16,12 +16,12 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const s = d.stripes;
     $('sbRange').textContent = `${md(s.from)} ~ ${md(s.to)}`;
-    if (!s.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 하루 한 칸씩 줄무늬가 그려져요</div>'; return; }
+    if (!s.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     const row = (r) => `<li><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span>`
       + `<span class="sx-sb" role="img" aria-label="${esc(nameOf(d, r.id))} 줄무늬" style="--n:${s.dates}">${[...r.cells].map((c) => `<i class="sx-s${c === '-' ? 'x' : c}"></i>`).join('')}</span></li>`;
     el.innerHTML = `<ul class="sx-sbs">${s.rows.map(row).join('')}</ul>`
       + `<div class="sx-sb-foot"><span>${md(s.from)}</span><span>${md(s.to)}</span></div>`
       + `<div class="sp-legend">${KEY().map(([k, t]) => `<span><i class="sx-s${k}"></i>${t}</span>`).join('')}<span><i class="sx-sx"></i>기록 없음</span></div>`
-      + `<p class="sec-note">한 칸이 하루, 색이 짙을수록 그 사람 평소보다 많이 오른 날 (사람마다 자기 평균이 기준)${s.cut ? '. 날이 많아 최근 90일만' : ''}</p>`;
+      + `<p class="sec-note">한 칸 = 하루, 짙은 색 = 자기 평균보다 많이 오른 날${s.cut ? '. 날이 많아 최근 90일만' : ''}</p>`;
   },
 };

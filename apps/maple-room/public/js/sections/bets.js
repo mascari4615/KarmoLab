@@ -19,17 +19,17 @@ export default {
   render() {
     const el = $('scBets'), edit = $('scBetEdit');
     const s = socialData();
-    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; edit.classList.add('hide'); return; }
+    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판 받기 실패' : '불러오는 중'}</div>`; edit.classList.add('hide'); return; }
     const canEdit = Boolean(state.room.canEdit) && !isDemo();
     const open = s.bets.filter((x) => x.state === 'open').length;
     $('scBetCount').textContent = s.bets.length ? `진행 ${open}, 판정 ${s.bets.length - open}` : '';
     $('scBetCount').classList.toggle('hide', !s.bets.length);
     el.innerHTML = s.bets.length
       ? `<ul class="sc-list">${s.bets.map((x) => betRow(x, canEdit)).join('')}</ul>`
-      : `<div class="empty">${canEdit ? '아래에서 두 사람과 지표를 고르면 기록으로 자동 판정해요' : '아직 연 내기가 없어요. 편집 링크에서 열 수 있어요'}</div>`;
+      : `<div class="empty">${canEdit ? '내기 없음' : '내기 없음 (편집 링크 전용)'}</div>`;
     edit.classList.toggle('hide', !canEdit || s.members.length < 2);
     if (canEdit) el.querySelectorAll('[data-del]').forEach((btn) => {
-      btn.onclick = async () => { try { await socialPost('bet', { remove: btn.dataset.del }); } catch (e) { btn.textContent = errText(e, '못 지웠어요'); } };
+      btn.onclick = async () => { try { await socialPost('bet', { remove: btn.dataset.del }); } catch (e) { btn.textContent = errText(e, '지우기 실패'); } };
     });
     if (!canEdit || s.members.length < 2) return;
     if (!s.members.some((m) => m.id === a)) a = s.members[0].id;
@@ -41,7 +41,7 @@ export default {
       + `<div class="sc-label">한쪽</div><div class="chips sc-wrap">${row('ba', a)}</div><div class="sc-label">다른 쪽</div><div class="chips sc-wrap">${row('bb', b)}</div>`
       + '<div class="sc-label">무엇으로</div><div class="seg" id="scBetMetric"></div>'
       + `<div class="row pl-form">${metric === 'level' ? `<input id="scBetLevel" type="number" inputmode="numeric" min="200" max="300" placeholder="도달 레벨" aria-label="도달 레벨" value="${esc(lv)}">` : ''}</div>`
-      + '<div class="row pl-form"><button id="scBetSave" class="primary small">내기 열기</button></div><p class="msg" id="scBetMsg">돈이나 아이템은 걸지 않아요. 누가 맞혔는지만 남아요</p>';
+      + '<div class="row pl-form"><button id="scBetSave" class="primary small">내기 열기</button></div><p class="msg" id="scBetMsg">돈, 아이템 없는 내기</p>';
     buttonRow('scBetMetric', Object.entries(s.metrics), metric, (k) => { metric = k; });
     edit.querySelectorAll('[data-ba]').forEach((x) => { x.onclick = () => { a = x.dataset.ba; this.render(); }; });
     edit.querySelectorAll('[data-bb]').forEach((x) => { x.onclick = () => { b = x.dataset.bb; this.render(); }; });
@@ -49,8 +49,8 @@ export default {
       const msg = $('scBetMsg');
       const body = { a, b, metric };
       if (metric === 'level') body.level = Number($('scBetLevel').value);
-      try { await socialPost('bet', body); $('scBetMsg').textContent = '내기를 열었어요'; }
-      catch (e) { msg.textContent = errText(e, '내기를 못 열었어요'); msg.className = 'msg err'; }
+      try { await socialPost('bet', body); $('scBetMsg').textContent = '내기 열림'; }
+      catch (e) { msg.textContent = errText(e, '내기 열기 실패'); msg.className = 'msg err'; }
     };
   },
 };

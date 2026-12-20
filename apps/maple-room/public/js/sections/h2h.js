@@ -12,8 +12,8 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const h = d.h2h;
-    if (d.members.length < 2) { el.innerHTML = '<div class="empty">멤버가 두 명부터 전적을 매겨요</div>'; return; }
-    if (!h.games || h.order.length < 2) { el.innerHTML = '<div class="empty">기록 둘째 날부터 하루 한 판씩 전적이 쌓여요. 오늘 실시간 기록은 하루가 끝난 뒤 판정</div>'; return; }
+    if (d.members.length < 2) { el.innerHTML = '<div class="empty">멤버 2명부터</div>'; return; }
+    if (!h.games || h.order.length < 2) { el.innerHTML = '<div class="empty">기록 2일부터 (오늘은 하루 마감 뒤 판정)</div>'; return; }
     const cell = (a, b) => {
       if (a === b) return '<span class="sp-h-self"></span>';
       const c = h.cells.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
@@ -30,7 +30,7 @@ export default {
       + h.order.map((a) => `<span class="sp-h-left">${head(a)}<small>${esc(nameOf(d, a))}</small></span>` + h.order.map((b) => cell(a, b)).join('')).join('')
       + '</div></div>'
       + `<ul class="sp-list">${h.rows.map((r, i) => `<li><span class="sp-rank num">${i + 1}</span><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span><span class="sp-right"><b class="num">${r.pct == null ? '-' : num(r.pct) + '%'}</b>${num(r.w)}승 ${num(r.d)}무 ${num(r.l)}패</span></li>`).join('')}</ul>`
-      + (h.waiting.length ? `<p class="sec-note">아직 판이 없어 빠진 멤버: ${h.waiting.map((id) => esc(nameOf(d, id))).join(', ')} (기록 둘째 날부터, 오늘 실시간 기록은 하루가 끝난 뒤)</p>` : '')
-      + '<p class="sec-note">그날 둘 다 기록이 있으면 한 판. 각자 기간 평균 대비 더 많이 오른 쪽이 승이라 레벨 차이는 상관없어요. 승률은 무를 빼고</p>';
+      + (h.waiting.length ? `<p class="sec-note">판 없는 멤버: ${h.waiting.map((id) => esc(nameOf(d, id))).join(', ')} (기록 2일부터)</p>` : '')
+      + '<p class="sec-note">둘 다 기록 있는 날 = 한 판. 승 = 각자 기간 평균 대비 더 오른 쪽. 승률은 무승부 제외</p>';
   },
 };

@@ -40,7 +40,7 @@ function flash(el, cls) {
   el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
 }
 
-// 묶음 전 기본 카드: 최고 레벨 한 사람과 한 줄 (headline.js 와 같은 모양, 1등 판정은 하지 않음)
+// 묶음 전 기본 카드: 최고 레벨 한 사람 (headline.js 와 같은 모양, 1등 판정은 하지 않음)
 function headline(rows) {
   const el = $('headline');
   if (!el || el.dataset.owner) return;
@@ -51,7 +51,7 @@ function headline(rows) {
   el.innerHTML = `<div class="hero"><div class="hero-fig">${faceAvatar(who, null, 'hero-av')}</div><div class="hero-text">`
     + `<small class="hero-k">${first ? '기록 첫날' : '오늘 1등 계산 중'}</small><b class="hero-name">${esc(who.name)}</b>`
     + `<span class="hero-v num">${esc(lv(lastPoint(who).lv))}</span>`
-    + `<p class="hero-line">${first ? '내일부터 누가 얼마나 올랐는지 보여요' : '잠시 뒤 오늘 가장 많이 올린 사람이 떠요'}</p></div></div>`;
+    + `</div></div>`;
 }
 
 // 어제 대비 순위 (서버 rankSeries 끝 두 날). 어제 순위가 없으면 「새」, 같으면 빈 칸
@@ -118,13 +118,13 @@ function rowViewRaw(m, d, units, todayRank) {
   return { big: g == null ? '<b class="today zero">내일부터</b>' : `<b class="today first num">${esc(tl ?? lv(p.lv))}</b>`, total: '', short: '', chip: '', lv: tl ?? lv(p.lv, p.rate), medals: '', today: 0 };
 }
 
-// 빈 방: 순위가 생길 모습을 흐린 줄 셋으로 미리 보이고, 할 일 하나 (닉네임 추가) 와 그다음 일 둘
+// 빈 방: 순위가 생길 모습을 흐린 줄 셋으로 미리 보이고, 할 일 하나 (닉네임 추가) 만
 export function emptyRows() {
   const can = state.room.canEdit;
   const ghost = [1, 2, 3].map((i) => `<li class="rk-ghost" aria-hidden="true"><span class="pos"><span class="medal num">${i}</span></span><span class="av sm"></span><div class="who"><div class="nm"><span class="gl" style="width:${[72, 56, 64][i - 1]}px"></span></div><div class="meta"><span class="gl" style="width:${[88, 70, 80][i - 1]}px"></span></div></div><div class="xp"><span class="gl" style="width:44px"></span></div></li>`).join('');
   const why = can ? '' : `<small>${isDemo() ? t('noAddDemo') : t('noAddView')}</small>`;
-  const [addT, recvT] = t('rankEmpty');
-  return ghost + `<li class="rank-empty"><ol class="steps"><li><b>${addT}</b>${recvT}</li><li><b>내일</b>하루 증가로 1등이 정해져요</li><li><b>매일</b>칭호, 메달, 결투가 쌓여요</li></ol>${can ? `<button type="button" class="primary" id="rankAdd">${addT}</button>` : ''}${why}</li>`;
+  const addT = t('rankEmpty');
+  return ghost + `<li class="rank-empty">${can ? `<button type="button" class="primary" id="rankAdd">${addT}</button>` : ''}${why}</li>`;
 }
 
 // 오늘 일어난 일: 서버 소식의 오늘 묶음에서 중요도 순 셋. 없으면 빈 칸 (구역 머리가 요약을 말함)
@@ -161,7 +161,7 @@ function slide(list) {
 export default {
   html: '<section id="rankBox" data-group="home" data-tab="순위"><div class="sec-head"><h2>오늘의 리그</h2><span class="badge" id="rankBadge"></span></div>'
     + '<div class="rk-cap" id="rankCap" aria-hidden="true"><span>누적 순위</span><span>오늘 오른 양 / 누적</span></div>'
-    + '<ol class="rank" id="rank"></ol><p class="rank-foot hide" id="rankFoot">오늘이 첫 기록이에요. 내일 이 자리에 하루 증가가 떠요</p>'
+    + '<ol class="rank" id="rank"></ol>'
     + '<p class="rk-key hide" id="rankKey"></p><div id="rankNewsBox"></div><div class="rank-strip" id="rankStrip" aria-label="순위 요약"></div></section>',
   render() {
     const d = derived();
@@ -207,7 +207,6 @@ export default {
         </li>`;
       }).join('')
       : emptyRows();
-    $('rankFoot').classList.toggle('hide', !(ok && d.firstDay && rows.length));
     // 표지 풀이 한 줄: 이 방에 실제로 보이는 표지만 (띠, 화살표, 메달)
     const keys = [];
     if (zones.includes('up') || zones.includes('down')) keys.push('<span>승급, 강등 = 이번 주 2부 리그</span>');

@@ -78,5 +78,5 @@ export function faceAvatar(m, face, cls = '') {
 export function ghostHero() {
   return '<div class="hero ghost"><div class="hero-fig"><span class="av hero-av" aria-hidden="true"></span><span class="hero-crown num" aria-hidden="true">1</span></div>'
     + '<div class="hero-text"><small class="hero-k">오늘 1등 자리</small><b class="hero-name">가장 많이 올린 친구</b>'
-    + '<p class="hero-line">' + t('ghostLine') + '</p></div></div>';
+    + '</div></div>';
 }

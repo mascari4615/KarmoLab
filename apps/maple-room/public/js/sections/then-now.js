@@ -8,7 +8,7 @@ const row = (k, v) => `<div class="rc-kv"><span>${k}</span><b class="num">${v}</
 
 function card(m, t) {
   const head = `<div class="rc-card-head"><i style="background:${colorById(m.id)}"></i><b>${esc(m.name)}</b>${m.cls ? `<small>${esc(m.cls)}</small>` : ''}</div>`;
-  if (!t) return `<div class="rc-card">${head}<p class="rc-none">기록이 하루뿐이라 내일부터 비교돼요</p></div>`;
+  if (!t) return `<div class="rc-card">${head}<p class="rc-none">기록 2일부터</p></div>`;
   let html = `<div class="rc-card">${head}<p class="rc-when num">${shortDate(t.from.d)} → ${shortDate(t.to.d)} (${t.days}일)</p>`;
   html += row('레벨', `${t.from.lv} → ${t.to.lv}${t.lvUp ? ` <small class="rc-up">${signed(t.lvUp)}</small>` : ''}`);
   html += row('총 경험치', t.expTimes != null ? `${times(t.expTimes)} <small>${esc(t.expGainText)}</small>` : esc(t.expGainText));

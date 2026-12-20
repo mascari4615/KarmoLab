@@ -18,7 +18,7 @@ export default {
     const g = d.gauge;
     $('lgDay').textContent = d.past ? `${md(g.today)} 기준` : md(g.today);
     const day = d.past ? '그날' : '오늘';
-    if (!g.rows.length) { el.innerHTML = '<div class="empty">첫 기록이 들어오면 채워져요</div>'; return; }
+    if (!g.rows.length) { el.innerHTML = '<div class="empty">기록 대기</div>'; return; }
     const ring = (r) => {
       const c = colorById(r.id);
       const today = r.today && r.rate > r.from;
@@ -31,6 +31,6 @@ export default {
         + `<small>${r.days == null ? '다음 레벨 예측 없음' : `다음 레벨 약 ${r.days}일`}</small></li>`;
     };
     el.innerHTML = `<ul class="sp-gs">${g.rows.map(ring).join('')}</ul>`
-      + '<p class="sec-note">진한 호가 오늘 채운 몫 (레벨업한 날은 0 부터). 다음 레벨은 최근 7일 평균이 이어진다고 보고 셈. 첫날은 어제 기록이 없어 오늘 몫이 비어요</p>';
+      + '<p class="sec-note">진한 호 = 오늘 채운 몫 (레벨업한 날은 0 부터). 다음 레벨 = 최근 7일 평균 기준</p>';
   },
 };

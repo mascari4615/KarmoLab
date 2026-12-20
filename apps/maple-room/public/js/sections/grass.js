@@ -83,7 +83,7 @@ function streakLine(s) {
 }
 
 export default {
-  html: '<section id="grassBox" data-group="기록" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><div class="rc-split"><div class="rc-split-main"><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div></div><div class="rc-split-side"><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div></div></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권은 주 (목요일 시작) 마다 한 장, 그 주 첫 쉬는 날에 자동으로 써서 연속이 안 끊겨요</p></div></section>',
+  html: '<section id="grassBox" data-group="기록" data-notab><div class="sec-head"><h2>잔디</h2><span class="badge acc num" id="grassBadge"></span></div><div id="grassWait"></div><div id="grassBody"><div class="rc-chips" id="grassPick"></div><div class="rc-split"><div class="rc-split-main"><p class="rc-streak" id="grassStreak"></p><div id="grassGrid"></div><p class="rc-day num" id="grassDay" aria-live="polite"></p><h3 class="rc-sub">단짝 연속</h3><div id="pairs"></div></div><div class="rc-split-side"><h3 class="rc-sub">터줏대감 <small id="vetRange"></small></h3><div id="vet"></div></div></div><p class="sec-note">성장 = 전날보다 경험치가 오른 날. 휴식권 = 주 (목요일 시작) 1장, 첫 쉬는 날 자동 사용 (연속 유지)</p></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);
@@ -101,7 +101,7 @@ export default {
     $('grassStreak').innerHTML = fresh ? '' : streakLine(s);
     const gridEl = $('grassGrid');
     if (!g || !g.hasData) {
-      gridEl.innerHTML = '<div class="empty">기록이 하루뿐이라 잔디는 내일부터 자라요</div>';
+      gridEl.innerHTML = '<div class="empty">기록 2일부터</div>';
       $('grassDay').textContent = '';
     } else {
       if (day && !g.cells.some((c) => c.d === day)) day = '';
@@ -124,10 +124,10 @@ export default {
     $('vet').innerHTML = top.length
       ? '<ol class="rc-list">' + top.map((r, i) => `<li><span class="rc-rank num${v.winners.includes(r.memberId) ? ' rc-m1' : ''}">${v.winners.includes(r.memberId) ? '왕' : i + 1}</span>${personChip(r.memberId, r.name)}<span class="rc-val"><b class="num">${r.days}/${v.window}일</b><small class="num">${esc(r.totalText)}</small></span></li>`).join('') + '</ol>'
         + (top.length > 1 && top[0].days === top[1].days ? '<p class="sec-note">성장일이 같으면 시즌 전체 성장일이 많은 사람, 그것도 같으면 경험치 합이 큰 사람</p>' : '')
-      : `<div class="empty">${anyData ? '최근 14일에 성장한 날이 아직 없어요' : '터줏대감은 내일부터. 전날보다 오른 날을 세요'}</div>`;
+      : `<div class="empty">${anyData ? '최근 14일 성장일 없음' : '기록 2일부터'}</div>`;
     const pairs = d.pairs.filter((p) => p.streak > 0).slice(0, 3);
     $('pairs').innerHTML = pairs.length
       ? '<ul class="rc-list">' + pairs.map((p) => `<li><span class="rc-pair">${personChip(p.a, nameOf(d, p.a))}${personChip(p.b, nameOf(d, p.b))}</span><span class="rc-val"><b class="num">${p.streak}일째</b><small class="num">최장 ${p.best}일</small></span></li>`).join('') + '</ul>'
-      : '<div class="empty">둘 다 성장한 날이 이어지면 단짝 연속이 생겨요</div>';
+      : '<div class="empty">단짝 연속 없음</div>';
   },
 };

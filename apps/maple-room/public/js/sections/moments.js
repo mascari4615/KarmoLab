@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const m = d.moments;
     $('mmRange').textContent = `${md(m.from)} ~ ${md(m.to)}`;
-    if (!m.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 기억할 날이 하나씩 쌓여요</div>'; return; }
+    if (!m.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     const card = (c) => `<li class="sx-mm" style="--c:${colorById(c.ids[0])}">`
       + `<span class="sp-aw-label">${esc(c.label)}</span>`
       + `<b class="sx-mm-day num">${md(c.d)} <small>${wd(c.d)}</small></b>`
@@ -24,6 +24,6 @@ export default {
       + `<span class="sx-mm-who">${c.ids.slice(0, 4).map((id) => `<span class="sp-who"><i style="background:${colorById(id)}"></i>${esc(nameOf(d, id))}</span>`).join('')}${c.ids.length > 4 ? `<small>외 ${c.ids.length - 4}명</small>` : ''}</span>`
       + `<small>${esc(c.note)}</small></li>`;
     el.innerHTML = `<ul class="sx-mms">${m.cards.map(card).join('')}</ul>`
-      + `<p class="sec-note">실제로 잰 날 ${m.days}일 중에서 고름 (나눠 채운 날과 아직 안 끝난 오늘은 빼요). 같은 값이면 늦은 날. 방이 가장 많이 오른 날의 사람은 그날 1등</p>`;
+      + `<p class="sec-note">실측일 ${m.days}일 중 선정 (오늘 제외). 같은 값은 늦은 날. 방 최다 성장일의 사람 = 그날 1등</p>`;
   },
 };

@@ -15,12 +15,12 @@ export default {
     $('hxRange').textContent = `${md(h.from)} ~ ${md(h.to)}`;
     const ok = h.members.filter((m) => m.ready);
     const no = h.members.filter((m) => !m.ready);
-    if (!ok.length) { el.innerHTML = `<div class="empty">6차 전직 뒤 헥사 코어가 생기면 매일 수집 다음 날부터 채워져요${no.length ? ` (지금 ${no.length}명 코어 없음)` : ''}</div>`; return; }
+    if (!ok.length) { el.innerHTML = `<div class="empty">헥사 코어 기록 대기${no.length ? ` (지금 ${no.length}명 코어 없음)` : ''}</div>`; return; }
     const row = (m) => `<li class="sx-hx"><div class="sx-ws-head"><span class="sp-who"><i style="background:${colorById(m.id)}"></i>${esc(nameOf(d, m.id))}</span><span class="sx-hx-p"><b class="num">${m.pct}%</b> ${num(m.levelSum)} / ${num(m.max)}</span></div>`
       + `<span class="sp-bar sx-hx-bar"><i style="width:${Math.max(1, m.pct)}%;background:${colorById(m.id)}"></i></span>`
       + `<p class="sx-hx-t">코어 ${m.cores}개${m.full ? `, 30레벨 ${m.full}개` : ''}${m.gain ? `, 기간 +${m.gain}레벨` : ''}. ${m.types.map((t) => `${esc(t.type)} ${t.pct}%`).join(', ')}</p></li>`;
     el.innerHTML = `<ul class="sp-list">${ok.map(row).join('')}</ul>`
       + (no.length ? `<p class="sec-note">판정 안 함: ${no.map((m) => `${esc(nameOf(d, m.id))} (${esc(m.why)})`).join(', ')}</p>` : '')
-      + '<p class="sec-note">코어마다 최대 30레벨로 본 완성도. 종류 이름은 넥슨 글자 그대로. 스냅샷은 어제 확정값이라 하루 늦음</p>';
+      + '<p class="sec-note">완성도 = 코어별 최대 30레벨 기준. 어제 확정값 기준</p>';
   },
 };

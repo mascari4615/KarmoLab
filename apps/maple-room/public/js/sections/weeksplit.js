@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const w = d.weeksplit;
     $('wsRange').textContent = `${md(w.from)} ~ ${md(w.to)}`;
-    if (!w.ready) { el.innerHTML = '<div class="empty">실제 기록 7일과 주말 하루부터 주중과 주말을 나눠 봐요</div>'; return; }
+    if (!w.ready) { el.innerHTML = '<div class="empty">기록 7일과 주말 하루부터</div>'; return; }
     const max = Math.max(1, ...w.rows.flatMap((r) => [+r.weekday, +r.weekend]));
     const bar = (v, cls) => `<span class="sp-bar"><i class="${cls}" style="width:${Math.max(0, (+v / max) * 100).toFixed(1)}%"></i></span>`;
     const row = (r) => `<li class="sx-ws"><div class="sx-ws-head"><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span><b class="sx-ws-r">${ratioText(r)}</b></div>`
@@ -23,6 +23,6 @@ export default {
       + `<div class="sx-ws-line"><span class="sp-ax">주말</span>${bar(r.weekend, 'sx-we')}<span class="num sx-ws-v">${esc(r.weekendText)}</span></div></li>`;
     el.innerHTML = `<ul class="sp-list">${w.rows.map(row).join('')}</ul>`
       + (w.waiting.length ? `<p class="sec-note">아직: ${w.waiting.map((r) => esc(nameOf(d, r.id))).join(', ')}</p>` : '')
-      + '<p class="sec-note">하루 평균은 실제로 잰 날만 (주중 월~금, 주말 토, 일). 요일 열지도보다 크게 두 덩어리로 견줌</p>';
+      + '<p class="sec-note">하루 평균 = 실측일만 (주중 월~금, 주말 토, 일)</p>';
   },
 };

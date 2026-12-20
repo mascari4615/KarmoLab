@@ -6,6 +6,7 @@
 import { $, esc, isDemo, code, demoQuery, roomHash } from '../core.js';
 import { derived, notReady, colorById, shortDate } from '../derived.js';
 import { tidy } from '../format.js';
+import { t as gt } from '../games.js';
 
 const S = 1080, PAD = 80;
 let pick = '';
@@ -24,12 +25,12 @@ export function summaryText(d, url) {
   const arrivals = (d.milestones || []).flatMap((b) => b.arrivals.filter((a) => a.d === d.today).map((a) => ({ level: b.level, a }))).sort((x, y) => y.level - x.level);
   const items = (d.news?.[0]?.d === d.today ? d.news[0].items : []).filter((n) => n.kind !== 'milestone').slice(0, 2);
   // 1등 칸은 1등 이야기만: 첫날은 정해지지 않았다고, 모두 쉰 날은 쉬었다고 (오늘의 한 줄을 끼우지 않음)
-  const first = top ? `1등 ${top.name} ${tidy(top.gainText)}` : d.firstDay ? '1등은 내일부터 (기록 첫날)' : '1등 없음 (모두 쉬었어요)';
+  const first = top ? `1등 ${top.name} ${tidy(top.gainText)}` : d.firstDay ? '1등 없음 (기록 첫날)' : '1등 없음 (모두 쉼)';
   const lines = [
     `[${d.name}] ${shortDate(d.today)} 오늘 요약`,
     first,
     arrivals.length ? `고지 ${arrivals[0].a.name} ${arrivals[0].level} 도착 (방 ${arrivals[0].a.order}착)` : `고지 ${tidy(d.reachForecast.text)}`,
-    `사건 ${items[0] ? tidy(items[0].text) : '오늘은 조용해요'}`,
+    `사건 ${items[0] ? tidy(items[0].text) : '없음'}`,
     // 두 번째 사건이 없으면 줄째 뺌 (「사건 -」 금지)
     ...(items[1] ? [`사건 ${tidy(items[1].text)}`] : []),
     d.relay.text,
@@ -67,7 +68,7 @@ function drawCard(canvas, d, n) {
   const c = colorById(n.memberId || '');
   ctx.fillStyle = n.memberId && !c.startsWith('var(') ? c : t.acc; ctx.fillRect(0, 0, 24, S);
   ctx.textAlign = 'left';
-  ctx.font = F(30, 700); ctx.fillStyle = t.fg2; ctx.fillText('메이플 친구방 사건', PAD, 120);
+  ctx.font = F(30, 700); ctx.fillStyle = t.fg2; ctx.fillText(`카모지지 ${gt('short')}`, PAD, 120);
   ctx.font = F(44, 800); ctx.fillStyle = t.fg; ctx.fillText(wrap(ctx, d.name, S - PAD * 2, 1)[0] || '', PAD, 184);
   ctx.font = F(34, 700); ctx.fillStyle = t.acc; ctx.fillText(shortDate(n.d) + (n.d === d.today ? ' 오늘' : ''), PAD, 240);
   // 본문
@@ -81,12 +82,12 @@ function drawCard(canvas, d, n) {
 }
 
 async function copy(text, msg) {
-  try { await navigator.clipboard.writeText(text); $(msg).textContent = '복사했어요'; } catch { $(msg).textContent = '복사가 막혀 있어요. 길게 눌러 직접 복사해 주세요'; }
+  try { await navigator.clipboard.writeText(text); $(msg).textContent = '복사됨'; } catch { $(msg).textContent = '복사 차단됨 (직접 선택해 복사)'; }
 }
 
 export default {
   html: '<section id="shareBox" data-group="소식" data-tab="공유"><div class="sec-head"><h2>단톡방 공유</h2><span class="badge">보기 전용</span></div><div id="shareWait"></div><div id="shareBody">'
-    + '<h3 class="sh-sub">미리보기 링크</h3><div class="row sh-link"><input id="shareUrl" readonly aria-label="공유 링크"><button type="button" class="primary small" id="shareCopy">링크 복사</button></div><p class="sec-note" id="shareMsg">단톡방에 붙이면 방 이름과 오늘의 한 줄이 미리보기로 떠요. 편집은 안 되는 보기 링크예요</p>'
+    + '<h3 class="sh-sub">미리보기 링크</h3><div class="row sh-link"><input id="shareUrl" readonly aria-label="공유 링크"><button type="button" class="primary small" id="shareCopy">링크 복사</button></div><p class="sec-note" id="shareMsg">보기 전용</p>'
     + '<h3 class="sh-sub">오늘 요약</h3><pre class="sh-summary" id="shareSummary"></pre><div class="row"><button type="button" class="small" id="summaryCopy">요약 복사</button><span class="msg" id="summaryMsg"></span></div>'
     + '<h3 class="sh-sub">사건 카드</h3><div class="rc-chips sh-pick" id="cardPick"></div><div class="sh-card" id="cardBox"></div><div class="row pl-save"><button type="button" class="primary small" id="cardShare">공유</button><button type="button" class="small" id="cardSave">이미지로 저장</button><span class="msg" id="cardMsg"></span></div>'
     + '</div></section>',
@@ -103,7 +104,7 @@ export default {
     $('shareSummary').textContent = text;
     $('summaryCopy').onclick = () => copy(text, 'summaryMsg');
     const list = candidates(d);
-    if (!list.length) { $('cardPick').innerHTML = ''; $('cardBox').innerHTML = '<div class="empty">최근 7일 소식이 생기면 카드로 만들 수 있어요</div>'; $('cardShare').disabled = $('cardSave').disabled = true; return; }
+    if (!list.length) { $('cardPick').innerHTML = ''; $('cardBox').innerHTML = '<div class="empty">최근 7일 소식 없음</div>'; $('cardShare').disabled = $('cardSave').disabled = true; return; }
     if (!list.some((n) => keyOfItem(n) === pick)) pick = keyOfItem(list[0]);
     const item = list.find((n) => keyOfItem(n) === pick);
     $('cardPick').innerHTML = list.map((n) => `<button type="button" class="chip${keyOfItem(n) === pick ? '' : ' off'}" data-k="${esc(keyOfItem(n))}" aria-pressed="${keyOfItem(n) === pick}"><i style="background:${colorById(n.memberId || '')}"></i>${esc(n.text)}</button>`).join('');
@@ -123,15 +124,15 @@ export default {
       a.href = URL.createObjectURL(b); a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      $('cardMsg').textContent = '저장했어요';
+      $('cardMsg').textContent = '저장됨';
     };
-    $('cardSave').onclick = async () => { const b = await blob(); if (b) save(b); else $('cardMsg').textContent = '이미지를 못 만들었어요'; };
+    $('cardSave').onclick = async () => { const b = await blob(); if (b) save(b); else $('cardMsg').textContent = '이미지 만들기 실패'; };
     $('cardShare').onclick = async () => {
       const b = await blob();
-      if (!b) { $('cardMsg').textContent = '이미지를 못 만들었어요'; return; }
+      if (!b) { $('cardMsg').textContent = '이미지 만들기 실패'; return; }
       const file = new File([b], name, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], text: item.text }); $('cardMsg').textContent = '공유했어요'; } catch (e) { if (e?.name !== 'AbortError') save(b); }
+        try { await navigator.share({ files: [file], text: item.text }); $('cardMsg').textContent = '공유됨'; } catch (e) { if (e?.name !== 'AbortError') save(b); }
       } else save(b);
     };
   },

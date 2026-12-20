@@ -16,12 +16,12 @@ export default {
     const l = d.league;
     if (l.state === 'small') {
       $('leagueBadge').textContent = '매주 승강';
-      el.innerHTML = `<div class="empty">멤버가 ${l.need}명이 되면 두 조로 나눠 매주 승강해요 (지금 ${l.members}명)</div>`;
+      el.innerHTML = `<div class="empty">멤버 ${l.need}명부터 (현재 ${l.members}명)</div>`;
       return;
     }
     $('leagueBadge').textContent = `${l.weekNo}주째, ${shortDate(l.week)} ~ ${shortDate(l.end)}`;
     el.innerHTML = `<div class="ct-divs">${table(d, '상위조', l.upper)}${table(d, '하위조', l.lower)}</div>`
       + (l.moves.length ? `<h3 class="ct-sub">최근 승강</h3><ul class="ct-list">${l.moves.map((m) => `<li><small class="num">${shortDate(m.week)} 주</small>${who(d, m.up)}<span class="ct-up">올라감</span>${who(d, m.down)}<span class="ct-down">내려감</span></li>`).join('')}</ul>` : '')
-      + `<p class="sec-note">점수 = 이번 주 결투 점수 합 (본인 평소 대비). ${l.weekNo === 1 ? '첫 주는 총 경험치 순으로 나눴어요. ' : ''}수요일이 지나면 승격권과 강등권이 자리를 바꿔요</p>`;
+      + `<p class="sec-note">점수 = 이번 주 결투 점수 합 (본인 평소 대비). ${l.weekNo === 1 ? '첫 주 조 편성 = 총 경험치 순.' : ''}수요일 마감 뒤 승격, 강등</p>`;
   },
 };

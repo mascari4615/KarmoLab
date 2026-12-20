@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const a = d.awards;
     $('awRange').textContent = `${md(a.from)} ~ ${md(a.to)}`;
-    if (!a.awards.some((x) => x.ready)) { el.innerHTML = '<div class="empty">기록 둘째 날부터 분야별 1등이 채워져요. 안정왕과 막판 스퍼트는 7일부터</div>'; return; }
+    if (!a.awards.some((x) => x.ready)) { el.innerHTML = '<div class="empty">기록 2일부터 (안정왕, 막판 스퍼트는 7일)</div>'; return; }
     const card = (x) => {
       if (!x.ready) return `<li class="sp-aw off" title="${esc(x.desc)}"><span class="sp-aw-label">${esc(x.label)}</span><span class="sp-aw-need">${esc(x.need)}</span></li>`;
       const names = x.leaders.map((id) => esc(nameOf(d, id))).join(', ');
@@ -29,6 +29,6 @@ export default {
     const counts = a.counts.filter((c) => c.n > 0);
     el.innerHTML = `<ul class="sp-awards">${a.awards.map(card).join('')}</ul>`
       + (counts.length ? `<div class="sp-crowns">${counts.map((c) => `<span class="chip static"><i style="background:${colorById(c.id)}"></i>${esc(nameOf(d, c.id))} <b class="num">${num(c.n)}</b></span>`).join('')}</div>` : '')
-      + '<p class="sec-note">고른 기간 전체로 셈 (오늘 칭호는 하루). 동점이면 모두 1등. 구경만 멤버는 빠져요</p>';
+      + '<p class="sec-note">고른 기간 전체 기준 (오늘 칭호는 하루). 동점은 공동 1등. 구경만 멤버 제외</p>';
   },
 };

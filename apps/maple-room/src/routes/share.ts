@@ -1,6 +1,6 @@
 /**
  * 공유 (WP8e). 단톡방 미리보기 주소와 성향 클럽.
- * - GET /s/:code          미리보기 전용 HTML. og:title 은 사이트 이름 「메이플 친구방」 만, og:description 없음 (방 이름, 닉네임,
+ * - GET /s/:code          미리보기 전용 HTML. og:title 은 사이트 이름 「카모지지」 만, og:description 없음 (방 이름, 닉네임,
  *                         오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그림은 글자 없는 막대. /#코드 로 넘김.
  *                         방 주소 (/#코드) 는 # 뒤라 서버가 방을 몰라 미리보기를 못 줌. 이 주소는 보기 링크와 같은 권한 (읽기만)
  * - GET /s/:code/og.png   미리보기 그림 (src/og-png.ts, 글자 없는 막대)
@@ -45,7 +45,7 @@ export const escAttr = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&
 type Loaded = { id: string; room: Pick<Room, 'name' | 'members'> & Partial<Room>; seasonStart: string; seasonEnd?: string | null };
 
 /** 미리보기 제목. 사이트 이름만 (방마다 같은 값, 방 정보가 단톡방 미리보기에 안 나감) */
-export const SHARE_TITLE = '메이플 친구방';
+export const SHARE_TITLE = '카모지지';
 
 export function sharePage(code: string, origin: string): string {
   const title = SHARE_TITLE;
@@ -58,7 +58,7 @@ export function sharePage(code: string, origin: string): string {
 <meta name="referrer" content="no-referrer">
 <title>${escAttr(title)}</title>
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="메이플 친구방">
+<meta property="og:site_name" content="${escAttr(title)}">
 <meta property="og:title" content="${escAttr(title)}">
 <meta property="og:url" content="${escAttr(page)}">
 <meta property="og:image" content="${escAttr(page)}/og.png">
@@ -66,7 +66,7 @@ export function sharePage(code: string, origin: string): string {
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="refresh" content="0;url=${escAttr(target)}">
-</head><body><p><a href="${escAttr(target)}">방으로 가기</a></p></body></html>
+</head><body><p><a href="${escAttr(target)}">방 열기</a></p></body></html>
 `;
 }
 

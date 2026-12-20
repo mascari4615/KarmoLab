@@ -131,7 +131,7 @@ export async function api(path, method = 'GET', body, extraHeaders = {}) {
   return json;
 }
 export const say = (el, text, err) => { el.textContent = text; el.className = 'msg' + (err ? ' err' : ''); };
-export const ERR = { no_key: '서버에 넥슨 키가 없어 지금은 닉네임을 넣을 수 없어요.', not_found: '넥슨에서 그 닉네임을 못 찾았어요. 띄어쓰기 없이 캐릭터 이름 그대로 넣었는지 확인해 주세요.', duplicate: '이미 방에 있는 캐릭터예요.', full: '방이 가득 찼어요. 한 방에는 12명까지 들어가요.', busy: '친구 기록을 받는 중이에요. 몇 초 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했어요. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방이에요. 링크가 잘리지 않았는지 확인해 주세요.', upstream: '넥슨에서 응답이 없어요. 잠시 뒤 다시 눌러 주세요.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자까지예요.', rooms_full: '지금은 서버의 방이 모두 찼어요 (최대 20개). 예시 방을 먼저 둘러봐 주세요.', forbidden: '편집 링크로만 바꿀 수 있어요.', budget: '오늘 넥슨 조회를 서비스 전체가 다 썼어요. 자정이 지나면 다시 넣을 수 있어요. 이미 넣은 친구 기록은 그대로 쌓여요.', no_member: '없는 멤버예요.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼어요. 남은 기록은 내일 이어서 받아요.', add_quota: '오늘 넣을 수 있는 닉네임 조회를 다 썼어요. 자정이 지나면 다시 넣을 수 있어요.', ip_limit: '이 인터넷에서는 하루에 방을 2개까지 만들 수 있어요. 내일 다시 만들어 주세요.', day_limit: '오늘 만들 수 있는 방이 모두 만들어졌어요. 내일 다시 와 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요해요.', game_unavailable: '아직 열리지 않은 게임이에요.' };
+export const ERR = { no_key: '넥슨 키 없음', not_found: '넥슨에 없는 닉네임 (철자 확인)', duplicate: '이미 있는 캐릭터', full: '방 정원 초과 (12명)', busy: '다른 기록 받는 중', cooldown: '갱신 간격 1분', no_room: '없는 방 (링크 확인 필요)', upstream: '넥슨 응답 없음', bad_request: '닉네임 형식 오류 (공백 없이 12자 이내)', rooms_full: '서버 방 한도 (20개)', forbidden: '편집 링크 전용', budget: '오늘 넥슨 조회 한도 (서비스 전체, 자정 초기화)', no_member: '없는 멤버', quota: '오늘 이 방의 넥슨 조회 한도 (자정 초기화)', add_quota: '오늘 닉네임 추가 한도 (자정 초기화)', ip_limit: '오늘 방 만들기 한도 (연결당 2개)', day_limit: '오늘 서버 방 만들기 한도', create_secret: '운영자 비밀 필요', game_unavailable: '준비 중인 게임' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
 export const WARN = { identity: t('warnIdentity') };
 /** 화면 게임을 바꿈: 글자 표, 오류 문구, index.html 의 data-t 글자를 그 게임 것으로. 같은 게임을 다시 불러도 안전 */
@@ -168,7 +168,7 @@ export function render() {
   $('roomTitle').textContent = r.name + (r.busy ? ' (기록 받는 중)' : '');
   const vis = visible();
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
-  const ctx = { empty, emptyText: vis.length ? '멤버를 선택해 주세요.' : '닉네임을 추가해 주세요.' };
+  const ctx = { empty, emptyText: vis.length ? '선택한 멤버 없음' : '멤버 없음' };
   // 이 게임에 없는 구역은 그리지 않고 숨김 (메이플은 모두 그림). 숨긴 표시는 이 모듈이 단 것만 되돌림
   const game = currentGame();
   for (const s of sections) {
@@ -215,7 +215,7 @@ let poll = 0;
 let wasBusy = false;
 export async function load(quiet) {
   try { state.room = await api(isDemo() ? 'api/demo' + demoQuery() : API + '/' + code()); }
-  catch (e) { if (e.status === 404) { showMissing(e.body); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오지 못했습니다.', true); if (!state.room) $('start').classList.remove('hide'); return; }
+  catch (e) { if (e.status === 404) { showMissing(e.body); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오기 실패', true); if (!state.room) $('start').classList.remove('hide'); return; }
   // 게임 (방 JSON game, 없으면 메이플): 글자 표, 보이는 이름, 구역 거르기가 이 값을 따름
   const game = useGame(gameOf(state.room));
   applyRoomNames(game, state.room.members);
@@ -240,7 +240,7 @@ export async function load(quiet) {
   const deferred = Boolean(state.room.deferred) && !busyNow;
   // 막 만든 방의 안내 (편집 링크 보관, 보기 링크 보내기) 는 js/onboard.js 안내 칸이 맡음
   // 못 받은 지난 기록 안내는 편집 링크에만 (보기 링크 친구에게 운영 용어를 먼저 보이지 않게)
-  const notice = deferred && canEdit ? '지난 기록 일부는 내일 이어서 채워져요. 오늘 순위에는 영향이 없어요.' : '';
+  const notice = deferred && canEdit ? '지난 기록 일부 대기 (내일 수집)' : '';
   $('notice').classList.toggle('hide', !notice);
   if (notice) say($('notice'), notice, false);
 }
@@ -274,7 +274,7 @@ if (typeof document !== 'undefined' && $('gameSwitch')) {
 
 export async function act(fn) {
   try { say($('msg'), '처리 중…'); await fn(); await load(true); if (!state.room.busy) say($('msg'), '완료', false); }
-  catch (e) { say($('msg'), ERR[e.message] || '실패했습니다.', true); }
+  catch (e) { say($('msg'), ERR[e.message] || '실패', true); }
 }
 
 export function showStart(text) { clearTimeout(poll); state.room = null; useGame(DEFAULT_GAME); paintGame(DEFAULT_GAME); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }

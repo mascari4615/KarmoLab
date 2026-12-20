@@ -20,14 +20,14 @@ export default {
   render() {
     const el = $('scPairs');
     const s = socialData();
-    if (!s) { el.innerHTML = '<div class="empty">짝을 맞추는 중이에요</div>'; return; }
-    if (s.error) { el.innerHTML = '<div class="empty">놀이판을 못 받았어요. 새로 고침하면 다시 받아요</div>'; $('scPairsWeek').classList.add('hide'); return; }
+    if (!s) { el.innerHTML = '<div class="empty">불러오는 중</div>'; return; }
+    if (s.error) { el.innerHTML = '<div class="empty">놀이판 받기 실패</div>'; $('scPairsWeek').classList.add('hide'); return; }
     $('scPairsWeek').classList.remove('hide');
     $('scPairsWeek').textContent = `${md(s.pairs.now.week)} ~ ${md(s.pairs.now.end)}`;
-    if (!s.pairs.now.pairs.length) { el.innerHTML = '<div class="empty">멤버가 둘 이상이면 목요일마다 짝이 정해져요</div>'; return; }
+    if (!s.pairs.now.pairs.length) { el.innerHTML = '<div class="empty">멤버 2명부터</div>'; return; }
     const r = s.rules;
     const last = s.pairs.last.pairs;
-    el.innerHTML = `<p class="sec-note sc-top">모두 ${r.pairMinDays}일 이상 경험치를 올리거나, 레벨업을 합쳐 ${r.pairLevelSum}번 (Lv200 위) 하면 성공. 목요일 0시에 새 짝</p>`
+    el.innerHTML = `<p class="sec-note sc-top">성공 = 모두 ${r.pairMinDays}일 이상 성장 또는 레벨업 합 ${r.pairLevelSum}번 (Lv200 위). 목요일 0시 새 짝</p>`
       + `<ul class="sc-list">${s.pairs.now.pairs.map((p) => pairRow(p, r, true)).join('')}</ul>`
       + (last.length ? `<div class="pl-sub">지난 주 (${md(s.pairs.last.week)} ~ ${md(s.pairs.last.end)}) <small class="muted">성공 ${last.filter((p) => p.state === 'success').length} / ${last.length}</small></div><ul class="sc-list sc-past">${last.map((p) => pairRow(p, r, false)).join('')}</ul>` : '');
   },

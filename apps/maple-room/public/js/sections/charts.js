@@ -79,9 +79,9 @@ export default {
     };
     // 축 단위는 맨 위 눈금 뒤. 일일 성장은 선이 엉켜서 가장 높은 선만 진하게 (이름표를 탭하면 바꿈)
     const unit = t('chartUnit')[state.metric] ?? '';
-    const ok = drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick, unit, dimOthers: state.metric === 'daily', startNote: 'D+1 에 첫 선이 그려져요' });
+    const ok = drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick, unit, dimOthers: state.metric === 'daily', startNote: '기록 2일부터 선 표시' });
     const base = t('chartBase')[state.metric] ?? '';
-    const extra = [single.length ? `기록 하루뿐이라 선이 없음: ${single.join(', ')}` : '', missing.length ? `이 기간 값 없음: ${missing.join(', ')}` : ''].filter(Boolean).join('. ');
+    const extra = [single.length ? `기록 하루: ${single.join(', ')}` : '', missing.length ? `이 기간 값 없음: ${missing.join(', ')}` : ''].filter(Boolean).join('. ');
     $('note').textContent = ok ? [base, extra].filter(Boolean).join(' ') : extra;
   },
 };

@@ -14,9 +14,9 @@ export default {
     const d = contests();
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
-    if (!d.backdrops.length) { el.innerHTML = '<div class="empty">멤버가 생기면 고지마다 배경이 열려요</div>'; return; }
+    if (!d.backdrops.length) { el.innerHTML = '<div class="empty">멤버 없음</div>'; return; }
     el.innerHTML = `<ul class="ct-list">${d.backdrops.map((r) => `<li>${who(d, r.memberId)}<span class="ct-swatches">${KEYS.map((k) => `<span class="ct-swatch bd-${k}${r.unlocked.includes(k) ? '' : ' locked'}${r.current === k ? ' on' : ''}" title="${LABEL[k]} 고지${r.unlocked.includes(k) ? '' : ' (잠김)'}">${LABEL[k]}</span>`).join('')}</span>`
       + `<small class="ct-right">${r.next ? `${esc(LABEL[r.next.key])}까지 ${r.next.left}레벨` : '전부 열림'}</small></li>`).join('')}</ul>`
-      + '<p class="sec-note">기록 안 최고 레벨이 고지에 닿으면 열리고, 편집 링크의 방 설정에서 고른 배경 (안 고르면 가장 높은 것) 이 순위 줄에 깔려요</p>';
+      + '<p class="sec-note">해금 = 기록 안 최고 레벨. 적용 = 순위 줄 (방 설정에서 선택, 기본은 가장 높은 배경)</p>';
   },
 };

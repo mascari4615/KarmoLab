@@ -1,9 +1,9 @@
 // 처음 쓰는 사람의 길 (2026-12-18 온보딩 개편). 모양은 css/onboarding.css (ob- 접두)
 // - 첫 화면 (#start): 한 문장, 모의 방 리그 미리보기 (실제 /api/demo/derived 값), 방 만들기 하나, 예시 방 링크
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
-// - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번), 기록 첫날이면 「내일 아침이면」 안내
+// - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번)
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
-import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender } from './core.js';
+import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
 import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, PANEL } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
@@ -37,8 +37,8 @@ const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', du
 const ROWHINT = {
   missing: (r) => tIn(r.game, 'rowMissing'),
   bad: (r) => tIn(r.game, 'rowBad', r.name),
-  held: () => '자정이 지나면 다시 넣을 수 있어요 (입력 칸에 남겨 둠)',
-  nospace: () => '방 자리 12명이 다 찼어요',
+  held: () => '자정 초기화 (입력 칸에 남김)',
+  nospace: () => '정원 12명',
   fail: (r) => tIn(r.game, 'rowFail'),
 };
 let rows = [];
@@ -121,7 +121,7 @@ async function addAll() {
   const ok = rows.filter((r) => r.st === 'ok').length;
   // 들어온 사람은 입력 칸에서 빼고, 다시 넣어 볼 이름만 남김
   $('obNicks').value = rows.filter((r) => ['missing', 'bad', 'held', 'fail'].includes(r.st)).map((r) => r.name).join(', ');
-  say($('obAddMsg'), ok ? `${ok}명이 들어왔어요. 오늘 기록부터 받는 중이에요.` : '', false);
+  say($('obAddMsg'), ok ? `${ok}명 추가됨` : '', false);
   await load(true);
 }
 
@@ -139,15 +139,15 @@ export const viewShareUrl = () => new URL('s/' + code(), base()).href;
 const editUrl = () => base() + '#' + code() + '/' + editKey();
 
 async function copyText(text, msgEl, label) {
-  try { await navigator.clipboard.writeText(text); say(msgEl, `${label}를 복사했어요.`); }
-  catch { say(msgEl, '복사가 막혀 있어요. 아래 주소를 길게 눌러 복사해 주세요.', true); }
+  try { await navigator.clipboard.writeText(text); say(msgEl, `${label} 복사됨`); }
+  catch { say(msgEl, '복사 차단됨 (아래 주소 직접 복사)', true); }
 }
 
 async function shareView() {
   const url = viewShareUrl();
   const text = t('shareText', state.room?.name);
   if (navigator.share) {
-    try { await navigator.share({ title: t('shareTitle'), text, url }); say($('obShareMsg'), '보냈어요. 친구는 순위와 그래프만 볼 수 있어요.'); return; }
+    try { await navigator.share({ title: t('shareTitle'), text, url }); say($('obShareMsg'), '공유됨'); return; }
     catch (e) { if (e?.name === 'AbortError') return; }
   }
   await copyText(url, $('obShareMsg'), '보기 링크');
@@ -156,7 +156,7 @@ async function shareView() {
 /** 친구가 볼 화면 미리보기: 지금 방 멤버를 레벨 순으로 셋까지 */
 function previewRows(members) {
   const top = members.map((m) => ({ m, p: m.series?.[m.series.length - 1] })).filter((x) => x.p).sort((a, b) => b.p.lv - a.p.lv || b.p.rate - a.p.rate).slice(0, 3);
-  if (!top.length) return '<li class="ob-pv-none">닉네임을 넣으면 여기에 친구가 볼 순위가 미리 나와요.</li>';
+  if (!top.length) return '<li class="ob-pv-none">멤버 없음</li>';
   return top.map(({ m, p }, i) => row(i + 1, m.name, m.cls, t('previewLv', p), '', state.room.members.indexOf(m))).join('');
 }
 
@@ -166,7 +166,7 @@ function panelHtml() {
   return `<div class="ob-card">
   <div class="ob-private">
     <p class="ob-private-h"><span class="ob-lock" aria-hidden="true"></span>이 주소는 내 편집 링크 <span class="ob-badge">나만</span></p>
-    <p class="ob-p">이 브라우저에 저장했어요. 다른 기기는 링크를 복사해 가세요. 단톡방엔 올리지 마세요.</p>
+    <p class="ob-p">이 브라우저에 저장됨. 공유 금지</p>
     <button type="button" id="obCopyEdit">편집 링크 복사 (나만)</button>
     <p class="msg" id="obEditMsg" aria-live="polite"></p>
   </div>
@@ -179,21 +179,20 @@ function panelHtml() {
     <div id="obHints"></div>
   </div>
   <div class="ob-step" id="obStep2">
-    <h2 class="ob-h"><span class="ob-n">2</span>단톡방에 보기 링크 보내기</h2>
-    <p class="ob-p">친구는 이 링크로 순위와 그래프만 봐요. 닉네임 추가나 설정은 못 해요.</p>
+    <h2 class="ob-h"><span class="ob-n">2</span>보기 링크 공유</h2>
     <div class="ob-link"><span class="ob-tag">보기 링크</span><code id="obViewUrl" class="ob-url"></code></div>
     <div class="ob-btns"><button type="button" id="obShare" class="primary">친구에게 보내기</button><button type="button" id="obCopyView">보기 링크 복사</button></div>
     <p class="msg" id="obShareMsg" aria-live="polite"></p>
-    <div class="ob-friend"><p class="ob-friend-h">친구가 열면 보이는 화면</p><ol class="ob-rows" id="obFriendPv"></ol><p class="ob-friend-f" id="obFriendNote"></p></div>
+    <div class="ob-friend"><p class="ob-friend-h">친구 화면 미리보기</p><ol class="ob-rows" id="obFriendPv"></ol></div>
   </div>
-  <button type="button" id="obDone" class="ob-done">다 했어요, 접기</button>
+  <button type="button" id="obDone" class="ob-done">접기</button>
 </div>`;
 }
 
 function mountPanel() {
   const el = $('onboard');
   if (el.dataset.ready) return;
-  el.innerHTML = panelHtml() + '<div class="ob-note hide" id="obIntro"></div><div class="ob-note hide" id="obFirst"></div>';
+  el.innerHTML = panelHtml() + '<div class="ob-note hide" id="obIntro"></div>';
   el.dataset.ready = '1';
   $('obAdd').onclick = addAll;
   $('obNicks').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addAll(); };
@@ -238,7 +237,6 @@ function paint() {
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
     $('obFriendPv').innerHTML = previewRows(members);
-    $('obFriendNote').textContent = members.length ? firstDay() ? t('friendFirst') : t('friendDaily') : '';
     $('obStep2').classList.toggle('ob-later', !members.length);
     $('obDone').classList.toggle('hide', !members.length);
   }
@@ -246,15 +244,7 @@ function paint() {
   const intro = !canEdit && !demo && store.get(introKey()) !== '1';
   $('obIntro').classList.toggle('hide', !intro);
   if (intro) $('obIntro').innerHTML = t('introHtml');
-  // 기록 첫날 (멤버는 있는데 날짜가 하루뿐). 모의 첫날 방도 같은 안내
-  const first = members.length > 0 && firstDay() && !open;
-  $('obFirst').classList.toggle('hide', !first);
-  if (first) {
-    const b = recordBounds();
-    $('obFirst').innerHTML = t('firstHtml', esc(shortDate(b.last)));
-  }
 }
-const firstDay = () => { const b = recordBounds(); return Boolean(b.first) && b.first === b.last; };
 
 afterRender.push(paint);
 
@@ -296,7 +286,7 @@ async function landingPreview() {
     const ms = (d.members || []).map((m, i) => ({ ...m, i, e: d.exp?.[m.id] })).filter((m) => m.e).sort((a, b) => (gain(b) > gain(a) ? 1 : gain(b) < gain(a) ? -1 : 0)).slice(0, 3);
     const top = d.medals?.today?.[0];
     el.innerHTML = ms.map((m, k) => row(k + 1, m.name, m.cls, `Lv.${m.e.lv}`, gain(m) > 0n ? m.e.todayGainText : '쉼', m.i)).join('');
-    $('obPvFoot').textContent = top ? `예시 방의 ${shortDate(d.today)} 순위예요. 매일 새벽 새로 정해져요.` : '매일 새벽 순위가 새로 정해져요.';
+    $('obPvFoot').textContent = top ? `${shortDate(d.today)} 기준` : '';
   } catch {
     el.closest('.ob-preview')?.classList.add('hide');
   }
@@ -305,7 +295,7 @@ async function landingPreview() {
 async function seasonDefault() {
   try {
     const s = await fetch('api/demo/settings').then((r) => r.json());
-    if (s.defaultSeasonStart) $('obSeason').textContent = `시즌 기록은 ${shortDate(s.defaultSeasonStart)} 부터 세요 (모든 방 같음). 바꾸려면 방을 만든 뒤 관리 탭에서.`;
+    if (s.defaultSeasonStart) $('obSeason').textContent = `시즌 시작 ${shortDate(s.defaultSeasonStart)}`;
   } catch { /* 문구 기본값 그대로 */ }
 }
 
@@ -314,13 +304,13 @@ async function create(e) {
   // 운영자 비밀은 서버가 요구할 때만 입력 칸을 보임
   const secret = $('createSecret').value;
   $('make').disabled = true;
-  say($('startMsg'), '방을 만드는 중이에요.');
+  say($('startMsg'), '방 만드는 중');
   try {
     const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {});
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
     if (err.message === 'create_secret') $('createSecret').classList.remove('hide');
-    say($('startMsg'), ERR[err.message] || '방을 못 만들었어요. 잠시 뒤 다시 눌러 주세요.', true);
+    say($('startMsg'), ERR[err.message] || '방 만들기 실패', true);
   } finally { $('make').disabled = false; }
 }
 

@@ -7,12 +7,12 @@ import { tidy } from './format.js';
 import { socialData, socialPost, errText } from './social.js';
 
 const ERR = {
-  bad_comment: '댓글은 20자 안으로, 링크와 긴 숫자 없이 적어 주세요',
-  bad_line: '이 소식에는 이제 댓글을 달 수 없어요 (최근 7일만)',
-  line_full: '이 소식에는 댓글이 꽉 찼어요 (20개)',
-  line_mine: '한 소식에는 3개까지 달 수 있어요',
-  full: '오늘은 이 방에 댓글이 꽉 찼어요 (하루 200개)',
-  no_comment: '이미 지운 댓글이에요',
+  bad_comment: '댓글 형식 오류 (20자 이내, 링크와 긴 숫자 불가)',
+  bad_line: '댓글 기간 지남 (최근 7일만)',
+  line_full: '소식당 댓글 한도 (20개)',
+  line_mine: '소식당 내 댓글 한도 (3개)',
+  full: '오늘 방 댓글 한도 (200개)',
+  no_comment: '이미 지운 댓글',
 };
 const errOf = (e, fallback) => ERR[e.message] || errText(e, fallback);
 
@@ -46,7 +46,7 @@ function toggle(key, n) {
 function block(key, list, canEdit, demo, max) {
   if (!open.has(key)) return commentListHtml(list, canEdit);
   const form = demo
-    ? '<p class="msg">모의 방은 댓글을 받지 않아요</p>'
+    ? '<p class="msg">모의 방 댓글 불가</p>'
     : `<div class="row wp-cform">${voterName() ? '' : `<input data-cname maxlength="12" placeholder="내 이름" autocomplete="nickname" value="${esc(draftName ?? '')}">`}<input data-ctext="${esc(key)}" maxlength="${max}" placeholder="한 줄 (${max}자)" value="${esc(drafts.get(key) ?? '')}"><button type="button" class="small primary" data-csend="${esc(key)}">달기</button></div><p class="msg" data-cmsg="${esc(key)}"></p>`;
   return commentListHtml(list, canEdit) + form;
 }
@@ -106,15 +106,15 @@ function wire(el) {
       const nameEl = box.querySelector('[data-cname]');
       const name = (nameEl ? nameEl.value : voterName()).trim();
       const text = (box.querySelector('[data-ctext]').value || '').trim();
-      if (!name) { msg.textContent = '내 이름을 먼저 넣어 주세요'; msg.className = 'msg err'; return; }
-      if (!text) { msg.textContent = '한 줄을 적어 주세요'; msg.className = 'msg err'; return; }
+      if (!name) { msg.textContent = '내 이름 필요'; msg.className = 'msg err'; return; }
+      if (!text) { msg.textContent = '댓글 내용 없음'; msg.className = 'msg err'; return; }
       voterName(name);
       b.disabled = true;
       try { await socialPost('comment', { name, line: key, text }); drafts.delete(key); }
-      catch (e) { msg.textContent = errOf(e, '댓글을 못 달았어요'); msg.className = 'msg err'; b.disabled = false; }
+      catch (e) { msg.textContent = errOf(e, '댓글 달기 실패'); msg.className = 'msg err'; b.disabled = false; }
     };
   });
   el.querySelectorAll('[data-cdel]').forEach((b) => {
-    b.onclick = async () => { b.disabled = true; try { await socialPost('comment', { remove: b.dataset.cdel }); } catch (e) { b.textContent = errOf(e, '못 지웠어요'); } };
+    b.onclick = async () => { b.disabled = true; try { await socialPost('comment', { remove: b.dataset.cdel }); } catch (e) { b.textContent = errOf(e, '지우기 실패'); } };
   });
 }

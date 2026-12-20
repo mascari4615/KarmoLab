@@ -22,7 +22,7 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const w = d.duel.week;
-    if (d.members.length < 2) { el.innerHTML = '<div class="empty">멤버가 두 명부터 결투해요</div>'; return; }
+    if (d.members.length < 2) { el.innerHTML = '<div class="empty">멤버 2명부터</div>'; return; }
     $('duelBadge').textContent = `${shortDate(w.start)} ~ ${shortDate(w.end)}, ${w.state === 'live' ? `${w.day}일째` : w.state === 'done' ? '끝' : '시작 전'}`;
     pick = pick.filter((id) => w.members.some((m) => m.id === id));
     const first = d.duel.pairs[0];
@@ -34,7 +34,7 @@ export default {
     const base = (m) => (m.baseText ? `${esc(m.name)} ${esc(m.baseText)}${m.baseKind === 'pace' ? '' : ' (레벨 기준)'}` : `${esc(m.name)} 기준 없음`);
     el.innerHTML = `<div class="chips" id="duelPick">${pickChips(d, pick)}</div>`
       + `<p class="ct-score"><span>${who(d, a.id)}<b class="num">${a.total}</b></span><span class="ct-vs">:</span><span><b class="num">${b.total}</b>${who(d, b.id)}</span></p>`
-      + `<p class="ct-lead">${none ? '아직 점수가 없어요. 첫 기록 다음 날부터 하루 점수가 쌓여요' : lead}<small class="num"> (주 최대 ${d.rules.weekCap.toLocaleString('ko-KR')})</small>${pinnedNow ? ' <span class="badge acc">지정된 짝</span>' : ''}</p>`
+      + `<p class="ct-lead">${none ? '점수 없음 (기록 2일부터)' : lead}<small class="num"> (주 최대 ${d.rules.weekCap.toLocaleString('ko-KR')})</small>${pinnedNow ? ' <span class="badge acc">지정된 짝</span>' : ''}</p>`
       + `<div class="ct-scroll"><table class="ct-grid"><thead><tr><th></th>${w.dates.map((x) => `<th>${dow(x)}<small>${shortDate(x)}</small></th>`).join('')}</tr></thead><tbody>`
       + [a, b].map((m) => `<tr><td>${who(d, m.id)}</td>${m.scores.map((s, i) => cell(s, m.est[i])).join('')}</tr>`).join('')
       + '</tbody></table></div>'

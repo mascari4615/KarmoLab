@@ -27,12 +27,12 @@ export default {
     const el = $('clubs');
     const d = state.room ? clubs() : null;
     $('clubsRange').textContent = d && !d.error ? `시즌 ${d.seasonDays}일째` : '';
-    if (!d) { el.innerHTML = '<div class="empty">클럽을 나누는 중이에요</div>'; return; }
-    if (d.error) { el.innerHTML = '<div class="empty">클럽을 못 받았어요. 새로 고침하면 다시 받아요</div>'; return; }
+    if (!d) { el.innerHTML = '<div class="empty">계산 중</div>'; return; }
+    if (d.error) { el.innerHTML = '<div class="empty">클럽 받기 실패</div>'; return; }
     // 시즌은 길어도 고른 기간이 짧으면 기간 문구 (점검 7차 중2: 7일 칩에서 「지금 7일째」 로 보였음)
     if (d.hidden) {
       const short = d.period?.source === 'viewer' && d.seasonDays >= 14;
-      el.innerHTML = short ? `<div class="empty">고른 기간이 14일 넘으면 클럽을 나눠요 (지금 기간 ${esc(d.windowDays)}일)</div>` : `<div class="empty">시즌 14일째부터 클럽이 열려요 (지금 ${esc(d.seasonDays)}일째)</div>`;
+      el.innerHTML = short ? `<div class="empty">기간 14일 초과부터 (현재 ${esc(d.windowDays)}일)</div>` : `<div class="empty">시즌 14일째부터 (현재 ${esc(d.seasonDays)}일째)</div>`;
       return;
     }
     const byId = new Map(d.members.map((m) => [m.memberId, m]));
@@ -48,6 +48,6 @@ export default {
     const free = d.members.filter((m) => !m.club);
     el.innerHTML = `<div class="sh-clubs">${cards}</div>`
       + (free.length ? `<p class="sec-note">무소속: ${free.map((m) => esc(m.name) + (m.days < 7 ? ' <small>기록 7일 미만</small>' : '')).join(', ')}</p>` : '')
-      + '<p class="sec-note">여러 클럽 조건을 넘으면 문턱을 가장 많이 넘은 클럽 하나. 숙제형, 올빼미형은 자료가 쌓이면 열려요</p>';
+      + '<p class="sec-note">여러 클럽 조건 충족 시 문턱 초과 폭이 가장 큰 클럽. 숙제형, 올빼미형은 자료 대기</p>';
   },
 };

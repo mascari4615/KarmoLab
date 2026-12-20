@@ -11,7 +11,7 @@ const TEXT = {
   spread: (d, f) => `방 최고와 최저 레벨 차이 ${num(f.n)}`,
   longrest: (d, f) => `가장 길게 쉰 기록: ${esc(nameOf(d, f.id))} ${num(f.n)}일 연속`,
   levelups: (d, f) => `기간 방 레벨업 합 ${num(f.n)}번`,
-  bestwd: (d, f) => `방이 가장 많이 오르는 요일은 ${WD[f.n]}`,
+  bestwd: (d, f) => `방 최다 성장 요일 ${WD[f.n]}`,
   active: (d, f) => `잰 ${num(f.extra)}일 중 누군가 오른 날 ${num(f.n)}%`,
 };
 let cur = { d: '', i: -1 };
@@ -25,12 +25,12 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const f = d.fact;
     $('dfDay').textContent = md(f.d);
-    if (!f.ready) { el.innerHTML = '<div class="empty">멤버가 둘이거나 기록 둘째 날부터 숨은 통계가 나와요</div>'; return; }
+    if (!f.ready) { el.innerHTML = '<div class="empty">멤버 2명이나 기록 2일부터</div>'; return; }
     if (cur.d !== f.d) cur = { d: f.d, i: f.pick };
     const x = f.facts[cur.i % f.facts.length];
     el.innerHTML = `<p class="d4-fact">${TEXT[x.key](d, x)}</p>`
       + (f.facts.length > 1 ? `<button type="button" class="d4-btn" id="dfNext">다른 통계 (${(cur.i % f.facts.length) + 1}/${f.facts.length})</button>` : '')
-      + '<p class="sec-note">날마다 하나를 골라 보여요. 기간 안 기록으로 셈</p>';
+      + '<p class="sec-note">하루 하나, 기간 안 기록 기준</p>';
     const b = $('dfNext');
     if (b) b.onclick = () => { cur.i++; this.render(); };
   },

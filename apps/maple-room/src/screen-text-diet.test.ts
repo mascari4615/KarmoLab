@@ -14,6 +14,7 @@ import { createHandler } from './app.ts';
 import { MapleRoomStore } from './store.ts';
 import { NexonMapleClient } from './collect/nexon.ts';
 import { RIOT_DISCLAIMER_EN, RIOT_DISCLAIMER_KO } from './games/tft/disclaimer.ts';
+import http from 'node:http';
 import { listen } from './test-listen.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,11 +30,11 @@ const POLITE = /(?<![필중주수긴])요(?![가-힣])|니다(?![가-힣])/u;
 const textNodes = (html: string) => html.replace(/<[^>]*>/g, '\n').split('\n').map((s) => s.trim()).filter(Boolean);
 const politeIn = (text: string) => textNodes(text).filter((s) => POLITE.test(s));
 
-function* walk(dir: string): Generator<string> {
+function* walk(dir: string, ext = '.js'): Generator<string> {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) yield* walk(full);
-    else if (ent.name.endsWith('.js')) yield full;
+    if (ent.isDirectory()) yield* walk(full, ext);
+    else if (ent.name.endsWith(ext)) yield full;
   }
 }
 /** 주석을 뺀 소스 */
@@ -84,6 +85,34 @@ describe('화면 글에 존중어 문장 없음', () => {
     }
     assert.deepEqual(bad, []);
   });
+  it('서버가 만들어 보내는 글 (src, 기록용 로그와 /legal 문구 제외) 에 존중어, 물음, 말줄임 없음', () => {
+    const bad: string[] = [];
+    for (const file of walk(path.join(appRoot, 'src'), '.ts')) {
+      if (/\.test\.ts$|disclaimer\.ts$/.test(file)) continue;
+      code(fs.readFileSync(file, 'utf8')).split('\n').forEach((line, i) => {
+        if (/console\.|\blog\(|new \w*Error\(/.test(line)) return;
+        for (const m of line.matchAll(KOREAN_LITERAL)) {
+          if (POLITE.test(m[2]) || /[가-힣](\?|…|\.{3})$/u.test(m[2])) bad.push(`${path.relative(appRoot, file)}:${i + 1}: ${m[2].slice(0, 60)}`);
+        }
+      });
+    }
+    assert.deepEqual(bad, []);
+  });
+});
+
+describe('사이트 이름', () => {
+  it('화면, 공유 글, 미리보기의 이름은 카모지지. 공유 글은 게임 이름도', () => {
+    assert.match(fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), /<title>카모지지<\/title>/);
+    for (const [game, short] of [['maple', '메이플'], ['tft', '롤토체스']]) {
+      games.setGame(game);
+      assert.equal(games.t('brand'), '카모지지');
+      assert.equal(games.t('shareTitle'), '카모지지');
+      assert.equal(games.t('short'), short);
+      assert.match(games.t('shareText', '우리 방'), new RegExp(`^우리 방, 카모지지 ${short} `));
+    }
+    const files = [path.join(pub, 'index.html'), ...walk(path.join(pub, 'js'))];
+    for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /(메이플|롤토체스) 친구방|karmo\.gg/i, f);
+  });
 });
 
 describe('Riot 고지', () => {
@@ -110,7 +139,8 @@ describe('Riot 고지', () => {
   it('/legal 은 200, 한국어와 영어 원문, 정본 문구와 같음', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-legal-'));
     const store = new MapleRoomStore(new NexonMapleClient('k', async () => new Response('{}'), 0), path.join(dir, 'state.json'));
-    const { server, base } = await listen(createHandler(store, pub, path.join(appRoot, 'fixtures', 'demo-room.json'), { accessLog: null }));
+    const server = http.createServer(createHandler(store, pub, path.join(appRoot, 'fixtures', 'demo-room.json'), { accessLog: null }));
+    const base = await listen(server);
     try {
       const res = await fetch(`${base}/legal`);
       assert.equal(res.status, 200);

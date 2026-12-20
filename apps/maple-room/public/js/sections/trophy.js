@@ -16,7 +16,7 @@ export default {
     const cards = new Map(d.weekly.cards.map((c) => [c.memberId, c]));
     const board = d.weekly.boards.trophyScore;
     if (!board.length) {
-      el.innerHTML = '<div class="empty">아직 업적 기록이 없어요. 넥슨 조회가 남는 날 멤버마다 주 한 번 받아요</div>';
+      el.innerHTML = '<div class="empty">주간 수집 대기</div>';
       return;
     }
     el.innerHTML =

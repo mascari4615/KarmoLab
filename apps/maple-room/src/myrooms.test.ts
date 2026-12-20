@@ -70,8 +70,8 @@ describe('없는 방 이유와 줄 상태', () => {
   const res = (status: number, body: unknown = {}) => Promise.resolve({ status, json: async () => body });
   it('정리된 방은 날짜 (KST) 와 함께, 그 밖은 서버가 모르는 방 문구', () => {
     // 2026-12-18T16:00Z = KST 12-19 01:00
-    assert.equal(m.missingText('retired', Date.parse('2026-12-18T16:00:00Z')), '오래 안 써서 정리된 방이에요 (12월 19일)');
-    assert.match(m.missingText('unknown'), /^이 서버에 이 방이 없어요/);
+    assert.equal(m.missingText('retired', Date.parse('2026-12-18T16:00:00Z')), '장기간 미사용으로 정리된 방 (12월 19일)');
+    assert.match(m.missingText('unknown'), /^서버에 없는 방/);
     // 시각이 빠진 retired 는 거짓 날짜 대신 모르는 방 문구
     assert.equal(m.missingText('retired'), m.missingText('unknown'));
   });
@@ -94,6 +94,6 @@ describe('없는 방 이유와 줄 상태', () => {
     assert.deepEqual(m.rowState('a', results), { missing: false });
     assert.deepEqual(m.rowState('z', results), { missing: false });
     assert.equal(m.rowState('b', results).missing, true);
-    assert.match(m.rowState('b', results).text ?? '', /이 서버에 이 방이 없어요/);
+    assert.match(m.rowState('b', results).text ?? '', /서버에 없는 방/);
   });
 });

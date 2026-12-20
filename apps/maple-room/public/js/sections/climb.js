@@ -63,7 +63,7 @@ function handicapHtml(d) {
   const rows = b.rows;
   const out = d.members.filter((m) => !rows.some((r) => r.memberId === m.id));
   let html = `<div class="seg rc-seg" id="hcSeg">${[['season', '시즌'], ['week', '최근 7일']].map(([k, l]) => `<button type="button" data-k="${k}" class="${k === board ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  if (!rows.length) return html + '<div class="empty">기록이 이틀 쌓이면 핸디캡 순위가 나와요</div>';
+  if (!rows.length) return html + '<div class="empty">기록 2일부터</div>';
   html += '<ol class="rc-list">' + rows.map((r) => `<li><span class="rc-rank num${r.rank <= 3 ? ' rc-m' + r.rank : ''}">${r.rank}</span>${personChip(r.memberId, r.name, ` <small class="num">Lv.${r.fromLv}${r.floored ? '*' : ''}</small>`)}<span class="rc-val"><b class="num">${r.score.toFixed(2)}</b><small class="num">경험치 순 ${r.plainRank}등</small></span></li>`).join('') + '</ol>';
   if (rows.some((r) => r.floored)) html += '<p class="sec-note">* Lv.200 아래 출발이라 Lv.200 무게로 셈</p>';
   if (out.length) html += `<p class="sec-note">기록 하루뿐: ${out.map((m) => esc(m.name)).join(', ')} (내일부터)</p>`;
@@ -71,7 +71,7 @@ function handicapHtml(d) {
 }
 
 export default {
-  html: '<section id="climbBox" data-group="기록" data-tab="등반"><div class="sec-head"><h2>등반</h2><span class="badge" id="climbBadge"></span></div><div id="climbWait"></div><div id="climbBody"><div class="seg rc-seg" id="climbSeg"></div><div class="chart-wrap"><svg id="climb" class="rc-svg" role="img" aria-label="목표 레벨까지 총 경험치 비율"></svg></div><div class="rc-chips" id="climbChips"></div><p class="sec-note">세로축과 칩의 % 는 누적 비율: Lv.1 부터 목표 레벨까지 필요한 총 경험치 중 쌓은 몫 (레벨 안 경험치% 와 다름). 원 안 글자는 직업 첫 글자</p><h3 class="rc-sub">핸디캡 레이스</h3><div id="hc"></div><p class="sec-note">점수 = 올린 경험치가 출발 레벨 (칩 안 Lv) 의 몇 레벨어치인가. 레벨이 낮아도 같은 노력이면 같은 점수</p></div></section>',
+  html: '<section id="climbBox" data-group="기록" data-tab="등반"><div class="sec-head"><h2>등반</h2><span class="badge" id="climbBadge"></span></div><div id="climbWait"></div><div id="climbBody"><div class="seg rc-seg" id="climbSeg"></div><div class="chart-wrap"><svg id="climb" class="rc-svg" role="img" aria-label="목표 레벨까지 총 경험치 비율"></svg></div><div class="rc-chips" id="climbChips"></div><p class="sec-note">세로축과 칩의 % 는 누적 비율: Lv.1 부터 목표 레벨까지 필요한 총 경험치 중 쌓은 몫 (레벨 안 경험치% 와 다름). 원 안 글자는 직업 첫 글자</p><h3 class="rc-sub">핸디캡 레이스</h3><div id="hc"></div><p class="sec-note">점수 = 올린 경험치 / 출발 레벨 (칩 안 Lv) 의 필요 경험치</p></div></section>',
   render() {
     const d = records();
     const wait = waitHtml(d);
@@ -89,7 +89,7 @@ export default {
     const ok = draw(svg, d, goal);
     const lastFrac = (l) => { const v = [...l.values].reverse().find((x) => x != null); return v == null ? null : v / goal.T; };
     const order = [...d.climb.lines].filter((l) => lastFrac(l) != null).sort((a, b) => lastFrac(b) - lastFrac(a));
-    $('climbChips').innerHTML = ok ? order.map((l) => personChip(l.memberId, nameOf(d, l.memberId), ` <small class="num">누적 ${(lastFrac(l) * 100).toFixed(1)}%</small>`)).join('') : '<div class="empty">그릴 기록이 아직 없어요</div>';
+    $('climbChips').innerHTML = ok ? order.map((l) => personChip(l.memberId, nameOf(d, l.memberId), ` <small class="num">누적 ${(lastFrac(l) * 100).toFixed(1)}%</small>`)).join('') : '<div class="empty">기록 없음</div>';
     svg.classList.toggle('hide', !ok);
     const hc = $('hc');
     hc.innerHTML = handicapHtml(d);

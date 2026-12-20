@@ -39,7 +39,7 @@ describe('화면 파일 캐시 깨기', () => {
     const shell = await fetch(`${base}/`);
     assert.equal(shell.headers.get('cache-control'), 'no-store');
     const html = await shell.text();
-    const refs = [...html.matchAll(/\s(?:href|src)="([^"#][^"]*)"/g)].map((m) => m[1]).filter((r) => !r.startsWith('data:'));
+    const refs = [...html.matchAll(/\s(?:href|src)="([^"#][^"]*)"/g)].map((m) => m[1]).filter((r) => !r.startsWith('data:') && r !== '/legal');
     assert.ok(refs.length >= 3);
     const ids = new Set(refs.map((r) => /^\/v\/([a-f0-9]{12})\/(?:js|css)\//.exec(r)?.[1]));
     assert.equal(ids.size, 1, refs.join(' '));

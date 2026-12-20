@@ -14,7 +14,7 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const t = d.thatday;
-    if (!t.ready) { $('tdDay').textContent = ''; el.innerHTML = '<div class="empty">기록 8일째부터 1주 전 오늘의 방을 꺼내 봐요</div>'; return; }
+    if (!t.ready) { $('tdDay').textContent = ''; el.innerHTML = '<div class="empty">기록 8일부터</div>'; return; }
     const ready = t.views.filter((v) => v.ready);
     if (!ready.some((v) => v.back === back)) back = ready[0].back;
     const v = t.views.find((x) => x.back === back);

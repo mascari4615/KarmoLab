@@ -4,6 +4,7 @@
 import { $, esc, state, isDemo } from '../core.js';
 import { colorById } from '../derived.js';
 import { recapData } from '../play.js';
+import { t as gt } from '../games.js';
 
 const KINDS = [['lastWeek', '지난 주'], ['week', '이번 주'], ['season', '시즌']];
 const W = 1080, H = 1920, PAD = 64;
@@ -40,7 +41,7 @@ function draw(canvas, r) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // 머리
   ctx.fillStyle = t.acc; round(ctx, PAD, 92, 14, 14, 4); ctx.fill();
-  text(ctx, '메이플 친구방 결산', PAD + 28, 106, F(30, 700), t.fg2);
+  text(ctx, `카모지지 ${gt('short')}`, PAD + 28, 106, F(30, 700), t.fg2);
   ctx.font = F(72, 800);
   text(ctx, fit(ctx, r.name || '친구방', W - PAD * 2), PAD, 200, F(72, 800), t.fg);
   const endX = text(ctx, `${r.label} 결산`, PAD, 266, F(40, 800), t.acc);
@@ -98,9 +99,9 @@ function draw(canvas, r) {
     lx = text(ctx, fit(ctx, parts.join('  '), right - lx - 170 * s), lx + 6, ly, F(Math.round(30 * s), 600), t.fg2);
     if (m.best) text(ctx, `최고 ${m.best.text.split(' ')[0]}`, right, ly, F(Math.round(28 * s), 600), t.fg3, 'right');
   });
-  if (!r.members.length) text(ctx, '아직 멤버가 없어요', W / 2, top + 120, F(40, 700), t.fg3, 'center');
+  if (!r.members.length) text(ctx, '멤버 없음', W / 2, top + 120, F(40, 700), t.fg3, 'center');
   // 꼬리
-  text(ctx, '하루 한 번 받은 기록으로 계산. 칭호는 기간 1등 (동점 모두), 최고 = 최고의 하루', PAD, H - 56, F(26, 600), t.fg3);
+  text(ctx, '하루 한 번 기록 기준. 칭호 = 기간 1등 (동점 모두), 최고 = 최고의 하루', PAD, H - 56, F(26, 600), t.fg3);
 }
 
 export default {
@@ -112,10 +113,10 @@ export default {
     seg.innerHTML = KINDS.map(([k, l]) => `<button type="button" data-k="${k}"${k === kind ? ' class="on"' : ''}>${l}</button>`).join('');
     seg.querySelectorAll('button').forEach((b) => { b.onclick = () => { kind = b.dataset.k; this.render(); }; });
     const r = recapData(kind);
-    if (!r) { el.innerHTML = '<div class="empty">결산을 계산하는 중이에요</div>'; drawn = null; return; }
-    if (r.error) { el.innerHTML = '<div class="empty">결산을 못 받았어요. 새로 고침하면 다시 받아요</div>'; drawn = null; return; }
+    if (!r) { el.innerHTML = '<div class="empty">계산 중</div>'; drawn = null; return; }
+    if (r.error) { el.innerHTML = '<div class="empty">결산 받기 실패</div>'; drawn = null; return; }
     if (r.empty) {
-      el.innerHTML = `<div class="empty">${kind === 'lastWeek' ? '지난 주 기록이 없어요. 첫 결산은 다음 목요일에 나와요' : '이 기간 기록이 아직 없어요. 내일부터 채워져요'}</div>`;
+      el.innerHTML = `<div class="empty">${kind === 'lastWeek' ? '지난 주 기록 없음 (첫 결산은 다음 목요일)' : '기간 안 기록 없음'}</div>`;
       drawn = null;
       return;
     }
@@ -124,18 +125,18 @@ export default {
     const top = r.members[0];
     el.innerHTML = `<canvas width="${W}" height="${H}" role="img" aria-label="${esc(`${r.name} ${r.label} 결산 ${r.rangeText}. 1위 ${top ? `${top.name} ${top.title} ${top.gainText}` : '없음'}`)}"></canvas>`
       + `<div class="row pl-save"><button class="primary small" id="recapSave">이미지로 저장</button><span class="msg" id="recapMsg"></span></div>`
-      + `<p class="sec-note">1080 x 1920 그림. 단톡방에 그대로 올리면 돼요. 칭호: MVP (경험치 합), 레벨업왕, 꾸준왕, 한방왕 (하루 최고), 메달 수집가, 잠수왕</p>`;
+      + `<p class="sec-note">1080 x 1920 그림. 칭호: MVP (경험치 합), 레벨업왕, 꾸준왕, 한방왕 (하루 최고), 메달 수집가, 잠수왕</p>`;
     draw(el.querySelector('canvas'), r);
     $('recapSave').onclick = () => {
       const c = el.querySelector('canvas');
       c.toBlob((blob) => {
-        if (!blob) { $('recapMsg').textContent = '이미지를 못 만들었어요'; return; }
+        if (!blob) { $('recapMsg').textContent = '이미지 만들기 실패'; return; }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `maple-room-${isDemo() ? 'demo' : state.room.code || 'room'}-${r.kind}-${r.to}.png`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        $('recapMsg').textContent = '저장했어요';
+        $('recapMsg').textContent = '저장됨';
       }, 'image/png');
     };
   },

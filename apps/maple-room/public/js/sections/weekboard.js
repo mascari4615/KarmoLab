@@ -37,7 +37,7 @@ export default {
     const d = derived();
     const wait = notReady(d);
     if (wait) { el.innerHTML = wait; return; }
-    if (!d.members.length) { el.innerHTML = '<div class="empty">멤버가 생기면 이번 주 판이 열려요</div>'; return; }
+    if (!d.members.length) { el.innerHTML = '<div class="empty">멤버 없음</div>'; return; }
     const b = d.weeklyBoss;
     const v = votesData(), s = socialData();
     const end = addDays(b.weekStart, 6);
@@ -54,7 +54,7 @@ export default {
     // 오늘 할 수 있는 것 (쓰기 놀이). 모의 방은 모양만 보기
     const demo = isDemo();
     const items = [];
-    if (v && !v.error && v.members?.length >= 2) items.push(item('vote', 'MVP 맞히기', v.open ? (v.mine?.pick ? '골랐어요' : `${shortDate(v.closesOn)}까지`) : '목, 금에 열림', 'voteBox', v.open && !v.mine?.pick && !demo));
+    if (v && !v.error && v.members?.length >= 2) items.push(item('vote', 'MVP 맞히기', v.open ? (v.mine?.pick ? '투표됨' : `${shortDate(v.closesOn)}까지`) : '목, 금에 열림', 'voteBox', v.open && !v.mine?.pick && !demo));
     if (s && !s.error && s.members.length) {
       const leftCheer = s.members.length - s.cheer.mine.length;
       items.push(item('cheer', '응원 한 번', leftCheer ? `${leftCheer}명 남음` : '다 보냄', 'cheerBox', leftCheer > 0 && !demo));

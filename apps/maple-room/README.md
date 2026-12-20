@@ -1,6 +1,6 @@
 # maple-room
 
-메이플 친구방. 친구들 캐릭터 닉네임을 한 방에 묶고 레벨+경험치, 일일 성장, 전투력, 유니온을 날짜별 그래프로 비교한다.
+카모지지 (폴더와 서비스 이름은 maple-room). 친구들 캐릭터 닉네임을 한 방에 묶고 레벨+경험치, 일일 성장, 전투력, 유니온을 날짜별 그래프로 비교한다.
 KarmoLab 봇과 코드, 프로세스 모두 별개. 화면과 API 를 이 서버 하나가 한 주소에서 서빙한다.
 
 ## 실행
@@ -102,7 +102,7 @@ npm run typecheck
 ## 찌르기와 소식 한 줄 댓글 (2차 B1, B25, 넥슨 호출 0)
 
 - 저장: `maple-room-social.json` 의 방마다 `pokes`, `comments` (옛 저장본에는 없음, 읽을 때 빈 목록). 기기 토큰은 방 코드와 섞은 해시로만
-- 찌르기 B1 (`derive/poke.ts`, 구역 `poke` 주간 탭): `POST /api/rooms/:code/social/poke { to }`. 보기 링크 + 기기 토큰, 글은 받지 않음 (수만). 오늘 (KST) 기록에 경험치 증가가 아직 없는 멤버만 (오른 멤버는 409 `already_up`). 줄마다 「오늘 N명이 찔렀어요」 (기기 수) 와 7일 횟수. 찔린 날 같은 날 기록에서 오르면 「찔리고 일어남」 (구역 목록, 소식 피드 그날 묶음 맨 위)
+- 찌르기 B1 (`derive/poke.ts`, 구역 `poke` 주간 탭): `POST /api/rooms/:code/social/poke { to }`. 보기 링크 + 기기 토큰, 글은 받지 않음 (수만). 오늘 (KST) 기록에 경험치 증가가 아직 없는 멤버만 (오른 멤버는 409 `already_up`). 줄마다 「오늘 N명」 (기기 수) 와 7일 횟수. 찔린 날 같은 날 기록에서 오르면 「찔리고 일어남」 (구역 목록, 소식 피드 그날 묶음 맨 위)
 - 소식 한 줄 댓글 B25 (`derive/comments.ts`, `js/comments.js`): `POST .../social/comment { name, line, text }` (보기 링크 + 토큰), 지우기 `{ remove: id }` (편집 키만). 줄 열쇠 = `날짜|종류|멤버 공개 id|같은 날 같은 종류 같은 멤버 안 순번` 을 화면이 소식 줄에서 만들고 서버는 모양 (최근 7일, 보이는 멤버나 빈 칸) 만 봄. 글은 벌칙과 같은 규칙 (`social.ts cleanShortText`: NFKC 뒤 링크 모양, 4자리 넘는 숫자 열, 제어와 서식 문자 거절). 서버는 그대로 저장하고 화면은 `esc()`. 소식 구역 (`sections/feed.js`) 은 그린 뒤 `attachComments(el, groups)` 한 줄만 부름
 - 모의 방: `fixtures/demo-social.json` 의 `pokes`, `comments` (주말전사 오늘 3명이 찌름, 늦깎이 찔리고 일어남, 댓글 7개). 변형 창 밖 날짜는 뺌. 쓰기는 403
 - 쓰기 상한 (`social.ts SOCIAL_LIMITS`, `derive/comments.ts COMMENT_RULES`). 메모리 상한은 모두 남았는지 먼저 보고 다 통과했을 때만 기록 (거절된 요청이 남의 몫을 태우지 않게)
@@ -273,7 +273,7 @@ npm run typecheck
 
 ## 공유 주소 (`routes/share.ts`, WP8e)
 
-- `GET /s/<코드>`: 단톡방 미리보기 전용 HTML. `og:title` 은 사이트 이름 「메이플 친구방」 만, `og:description` 없음 (방 이름, 닉네임, 오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그다음 `meta refresh` 로 `/#코드`. 방 주소는 # 뒤라 서버가 방을 몰라서 따로 둠
+- `GET /s/<코드>`: 단톡방 미리보기 전용 HTML. `og:title` 은 사이트 이름 「카모지지」 만, `og:description` 없음 (방 이름, 닉네임, 오늘의 한 줄을 넣지 않음, 사용자 2026-12-18 결정). 그다음 `meta refresh` 로 `/#코드`. 방 주소는 # 뒤라 서버가 방을 몰라서 따로 둠
 - 보기 링크와 같은 권한: 경로 조각은 코드 하나 (편집 키 자리 없음), 쓰기 405, 없는 코드와 형식 밖 코드 404, 숨긴 멤버 제외 (그림 막대), noindex (머리글과 meta)
 - `GET /s/<코드>/og.png`: 1200x630 PNG 를 `node:zlib` 로 직접 만듦 (`src/og-png.ts`, 의존성 0). 글꼴 래스터가 없어 글자 없이 멤버 색 원과 시즌 증가 막대만. 절대 주소의 출처는 `MAPLE_ROOM_ORIGIN` (https 만), 없으면 `https://maple.mascari4615.com`
 - `GET /api/rooms/<코드>/clubs`, `/api/demo/clubs`: 성향 클럽 (`derive/clubs.ts`)

@@ -16,7 +16,7 @@ export default {
     const b = d.box;
     $('bxRange').textContent = `${md(b.from)} ~ ${md(b.to)}`;
     const ok = b.rows.filter((r) => r.ready);
-    if (!ok.length) { el.innerHTML = `<div class="empty">실제 기록 ${b.min}일부터 하루 증가가 얼마나 들쭉날쭉한지 상자로 보여요</div>`; return; }
+    if (!ok.length) { el.innerHTML = `<div class="empty">기록 ${b.min}일부터</div>`; return; }
     const W = widthOf(el);
     const L = 84, R = 44, RH = 30;
     const x = (v) => L + (Math.min(Math.max(v, 0), CAP) / CAP) * (W - L - R);
@@ -36,6 +36,6 @@ export default {
     const wait2 = b.rows.filter((r) => !r.ready);
     el.innerHTML = `<svg class="sp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="하루 증가 분포 상자">${ticks}<text x="${W}" y="${H - 4}" text-anchor="end">기복</text>${rows}</svg>`
       + (wait2.length ? `<p class="sec-note">아직: ${wait2.map((r) => `${esc(nameOf(d, r.id))} (${r.days}일)`).join(', ')}</p>` : '')
-      + '<p class="sec-note">자기 평균 하루 = 100. 굵은 세로줄이 중앙, 상자가 가운데 절반의 날, 가는 선이 최저와 최고. 오른쪽 수 (기복) 가 작을수록 매일 비슷하게 오름. 400 넘는 날은 화살표</p>';
+      + '<p class="sec-note">자기 평균 하루 = 100. 굵은 세로줄이 중앙, 상자가 가운데 절반의 날, 가는 선이 최저와 최고. 오른쪽 수 = 기복. 400 넘는 날은 화살표</p>';
   },
 };

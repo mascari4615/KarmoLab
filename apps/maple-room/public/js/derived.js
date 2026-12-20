@@ -24,8 +24,8 @@ export function derived() {
 
 /** 아직 없거나 실패면 빈 상태 html, 있으면 null */
 export function notReady(d) {
-  if (!d) return '<div class="empty">계산하는 중이에요</div>';
-  if (d.error) return '<div class="empty">계산 결과를 못 받았어요. 새로 고침하면 다시 받아요</div>';
+  if (!d) return '<div class="empty">계산 중</div>';
+  if (d.error) return '<div class="empty">계산 결과 받기 실패</div>';
   return null;
 }
 

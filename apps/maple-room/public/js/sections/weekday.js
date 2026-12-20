@@ -5,13 +5,13 @@ import { $, esc, fix, series, dailyExact, shownMembers, visible, colorOf } from 
 const NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 export default {
-  html: '<section id="dowBox" data-group="성장" data-tab="요일"><div class="sec-head"><h2>요일별 활동</h2><span class="badge" title="칸 색이 진할수록 그 요일에 많이 오름. 점은 그 멤버가 가장 많이 오른 요일">진할수록 많이, 점 = 최다</span></div><div id="dow" class="heat"></div></section>',
+  html: '<section id="dowBox" data-group="성장" data-tab="요일"><div class="sec-head"><h2>요일별 활동</h2><span class="badge" title="칸 색이 진할수록 그 요일에 많이 오름. 점은 그 멤버가 가장 많이 오른 요일">진한 색 = 많음, 점 = 최다</span></div><div id="dow" class="heat"></div></section>',
   render({ empty, emptyText }) {
     $('dowBox').classList.toggle('hide', !visible().length);
     const el = $('dow');
     if (empty) { el.innerHTML = `<div class="none span-all">${esc(emptyText)}</div>`; return; }
     // 아무도 이어진 이틀 기록이 없으면 멤버마다 같은 안내를 되풀이하지 않고 한 줄
-    if (!shownMembers().some((m) => dailyExact(series(m)).some((v) => v != null))) { el.innerHTML = '<div class="empty span-all">요일별 활동은 기록이 이틀 쌓이는 내일부터 보여요</div>'; return; }
+    if (!shownMembers().some((m) => dailyExact(series(m)).some((v) => v != null))) { el.innerHTML = '<div class="empty span-all">기록 2일부터</div>'; return; }
     let html = '<span></span>' + NAMES.map((n, i) => `<span class="h${i === 0 || i === 6 ? ' we' : ''}">${n}</span>`).join('');
     shownMembers().forEach((m) => {
       const s = series(m), dl = dailyExact(s), sum = Array(7).fill(0);
@@ -19,7 +19,7 @@ export default {
       const mx = Math.max(...sum);
       const c = colorOf(m);
       html += `<span class="nm" style="color:${c}">${esc(m.name)}</span>`;
-      if (!dl.some((v) => v != null)) { html += '<span class="none">기록이 이틀 이상 쌓이면 보여요</span>'; return; }
+      if (!dl.some((v) => v != null)) { html += '<span class="none">기록 2일부터</span>'; return; }
       html += sum.map((v, i) => {
         const k = mx > 0 ? v / mx : 0;
         // 0 은 바탕 그대로, 나머지는 15~100% 농도

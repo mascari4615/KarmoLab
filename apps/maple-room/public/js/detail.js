@@ -29,17 +29,17 @@ function statsHtml(d) {
 }
 
 function ranksHtml(r) {
-  if (r.pending) return `<h3>공식 랭킹</h3>${empty('주간 수집 뒤에 보여요 (멤버마다 주 1번, 금~수 중 하루)')}`;
+  if (r.pending) return `<h3>공식 랭킹</h3>${empty('주간 수집 대기 (주 1회, 금~수)')}`;
   const rows = r.rows.map((x) => {
     const delta = x.delta == null || x.delta === 0 ? '' : `<small class="${x.delta > 0 ? 'ds-up' : 'ds-down'}">${x.delta > 0 ? '▲' : '▼'}${esc(num(Math.abs(x.delta)))}</small>`;
     return `<div class="ds-cell"><small>${esc(x.label)}</small><b class="num">${x.missing ? '다음 주간 수집 뒤' : x.rank == null ? '순위 밖이나 값 없음' : esc(num(x.rank)) + '위'} ${delta}</b><small>${esc(x.extra ? tidy(x.extra) : '')}</small></div>`;
   }).join('');
-  return `<h3>공식 랭킹</h3><div class="ds-stats ds-ranks">${rows}</div><p class="sec-note">${esc(md(r.rankDate))} 기준 (주간 수집, ${esc(md(r.week))} 주)${r.prevWeek ? `. 화살표는 ${esc(md(r.prevWeek))} 주 대비` : '. 앞 주 기록이 생기면 변화도 보여요'}</p>`;
+  return `<h3>공식 랭킹</h3><div class="ds-stats ds-ranks">${rows}</div><p class="sec-note">${esc(md(r.rankDate))} 기준 (주간 수집, ${esc(md(r.week))} 주)${r.prevWeek ? `. 화살표는 ${esc(md(r.prevWeek))} 주 대비` : ''}</p>`;
 }
 
 function changesHtml(c) {
   const groups = c.groups.map((g) => {
-    if (g.current == null) return `<li><span class="ds-k">${esc(g.label)}</span><small>기록 없음 (새 갱신부터 남아요)</small></li>`;
+    if (g.current == null) return `<li><span class="ds-k">${esc(g.label)}</span><small>기록 없음</small></li>`;
     // 유니온 레벨만 숫자 쉼표. 길드, 월드 이름은 글자 그대로 (이름 속 숫자에 쉼표가 붙지 않게)
     const val = (v) => (g.kind === 'union' ? num(v) : v);
     const head = `<span class="ds-k">${esc(g.label)}</span><b>${esc(val(g.current))}</b><small>${esc(md(g.since, year))}부터 ${g.rows.length ? `${g.rows.length + g.more}번 바뀜` : '변경 없음'}</small>`;
@@ -51,19 +51,19 @@ function changesHtml(c) {
 }
 
 function weekdayHtml(w) {
-  if (!w.days) return `<h3>요일 패턴</h3>${empty(w.note || '이어진 이틀 기록이 생기면 보여요')}`;
+  if (!w.days) return `<h3>요일 패턴</h3>${empty(w.note || '연속 2일 기록부터')}`;
   const bars = w.rows.map((r) => `<div class="ds-wd${r.label === w.best ? ' on' : ''}"><span class="ds-bar"><i style="height:${r.share == null ? 0 : Math.max(2, r.share)}%"></i></span><b>${esc(r.label)}</b><small class="num">${esc(r.avgText ?? '-')}</small></div>`).join('');
-  return `<h3>요일 패턴</h3><div class="ds-week" role="img" aria-label="요일별 평균 하루 증가">${bars}</div><p class="sec-note">최근 8주, 전날도 기록이 있는 날의 평균 하루 증가 (${esc(w.days)}일).${w.note ? ' ' + esc(w.note) : w.best ? ` 가장 많이 오르는 요일은 ${esc(w.best)}요일` : ''}</p>`;
+  return `<h3>요일 패턴</h3><div class="ds-week" role="img" aria-label="요일별 평균 하루 증가">${bars}</div><p class="sec-note">최근 8주, 전날도 기록이 있는 날의 평균 하루 증가 (${esc(w.days)}일).${w.note ? ' ' + esc(w.note) : w.best ? ` 최다 ${esc(w.best)}요일` : ''}</p>`;
 }
 
 function radarHtml(r) {
-  if (r.hidden) return `<h3>비슷한 레벨과 능력 비교</h3>${empty(r.reason + ' 보여요')}`;
+  if (r.hidden) return `<h3>비슷한 레벨과 능력 비교</h3>${empty(r.reason)}`;
   const chips = [r.me, ...r.peers].map((p, i) => `<span class="chip static"><i style="background:${colorById(p.id)}"></i>${esc(p.name)} <small>${p.lv != null ? 'Lv.' + esc(p.lv) : ''}${i ? ` (${esc(signed(p.lv - r.me.lv))})` : ''}</small></span>`).join('');
   return `<h3>비슷한 레벨과 능력 비교</h3><div class="chips ds-peers">${chips}</div><svg id="dsRadar" class="ds-radar" role="img" aria-label="비슷한 레벨 두 명과 겹친 능력 비교 방사형 그림"></svg><p class="sec-note">방 안에서 레벨이 가장 가까운 두 명. 방 1등이 100 인 능력 비교와 같은 값</p>`;
 }
 
 /** 요약 탭 본문 */
-export const summaryHtml = (d) => (year = d.today ? +d.today.slice(0, 4) : null, `${statsHtml(d)}${ranksHtml(d.ranks)}${radarHtml(d.radar)}${weekdayHtml(d.weekday)}${changesHtml(d.changes)}<p class="sec-note ds-quota">요약과 히스토리는 방에 쌓인 기록만 써서 몇 번 열어도 넥슨 조회를 쓰지 않아요. 다른 탭은 누를 때 받아요</p>`);
+export const summaryHtml = (d) => (year = d.today ? +d.today.slice(0, 4) : null, `${statsHtml(d)}${ranksHtml(d.ranks)}${radarHtml(d.radar)}${weekdayHtml(d.weekday)}${changesHtml(d.changes)}<p class="sec-note ds-quota">요약과 히스토리: 방 기록 (넥슨 조회 0회). 다른 탭: 열 때 조회</p>`);
 
 /** 레이더 그리기 (그린 뒤 부름). 값이 아무에게도 없는 축은 빼고 (능력 비교 구역과 같은 규칙) */
 export function drawRadar(d) {
@@ -72,7 +72,7 @@ export function drawRadar(d) {
   if (!svg || r.hidden) return;
   const people = [r.me, ...r.peers].filter((p) => p.values);
   const axes = r.axes.filter((a) => people.some((p) => p.values[a.key] != null));
-  if (axes.length < 3) { svg.outerHTML = empty('값이 있는 축이 셋부터 모양이 생겨요'); return; }
+  if (axes.length < 3) { svg.outerHTML = empty('값 있는 축 3개부터'); return; }
   const W = 360, H = 260, cx = W / 2, cy = H / 2 + 2, rad = 86;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const ang = (i) => -Math.PI / 2 + (i * Math.PI * 2) / axes.length;

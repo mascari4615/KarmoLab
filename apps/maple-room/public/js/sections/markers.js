@@ -1,4 +1,4 @@
-// 그래프 사건 표식 (B27). 한 사람의 레벨 진행선 위에 레벨 고지 (5단위), 장비 대박, 터졌나 표식. 표식을 누르면 아래에 그 사건
+// 그래프 사건 표식 (B27). 한 사람의 레벨 진행선 위에 레벨 고지 (5단위), 장비 대박, 파괴 추정 표식. 표식을 누르면 아래에 그 사건
 // 값은 서버 /insights markers (derive/markers.ts). 성장 그래프 구역과 따로 그리는 작은 그래프
 import { $, esc } from '../core.js';
 import { md, tidy, lv } from '../format.js';
@@ -8,7 +8,7 @@ import { insights, waitHtml, oneChips, colorById } from '../insights.js';
 let pick = '';
 let sel = -1;
 const ICON = { level: '▲', equip: '★', boom: '✕' };
-const KIND = { level: '고지', equip: '장비 대박', boom: '터졌나' };
+const KIND = { level: '고지', equip: '장비 대박', boom: '파괴 추정' };
 
 function draw(svg, m, color) {
   const W = Math.max(300, Math.round(svg.getBoundingClientRect().width) || 0), H = 180;
@@ -41,24 +41,24 @@ function draw(svg, m, color) {
 }
 
 export default {
-  html: '<section data-group="성장" data-tab="사건 표식"><div class="sec-head"><h2>사건 표식 그래프</h2><span class="badge">▲ 고지 ★ 장비 ✕ 터졌나</span></div><div id="markers"></div></section>',
+  html: '<section data-group="성장" data-tab="사건 표식"><div class="sec-head"><h2>사건 표식 그래프</h2><span class="badge">▲ 고지 ★ 장비 ✕ 파괴 추정</span></div><div id="markers"></div></section>',
   render() {
     const el = $('markers');
     const d = insights();
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const ms = d.markers.members.filter((m) => m.points.length);
-    if (ms.every((m) => m.points.length < 2 && !m.markers.length)) { el.innerHTML = '<div class="empty">기록 둘째 날부터 레벨 진행선을 그리고 고지 도착, 장비 대박, 터졌나를 표식으로 찍어요</div>'; return; }
+    if (ms.every((m) => m.points.length < 2 && !m.markers.length)) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     if (!ms.some((m) => m.memberId === pick)) { pick = [...ms].sort((a, b) => b.markers.length - a.markers.length)[0].memberId; sel = -1; }
     const m = ms.find((x) => x.memberId === pick);
     if (sel >= m.markers.length) sel = -1;
     const list = [...m.markers].map((k, i) => ({ k, i })).reverse().slice(0, 6);
     el.innerHTML = `<div class="chips" id="markPick">${oneChips(d, pick, ms.map((x) => x.memberId))}</div>`
-      + (m.points.length < 2 ? `<div class="empty">${esc(m.name)} 기록이 하루뿐이에요. 내일부터 선이 그려져요</div>` : '<svg class="in-svg" id="markSvg" role="img" aria-label="레벨 진행선과 사건 표식"></svg>')
+      + (m.points.length < 2 ? `<div class="empty">${esc(m.name)} 기록 하루 (2일부터 표시)</div>` : '<svg class="in-svg" id="markSvg" role="img" aria-label="레벨 진행선과 사건 표식"></svg>')
       + (sel >= 0 ? `<p class="in-pick">${esc(md(m.markers[sel].d))} ${esc(KIND[m.markers[sel].kind])}: ${esc(tidy(m.markers[sel].label))}${m.markers[sel].est ? ' (추정)' : ''}</p>` : '')
       + (list.length ? '<ul class="in-list">' + list.map(({ k, i }) => `<li class="in-mrow${i === sel ? ' on' : ''}" data-i="${i}"><span class="in-icon k-${k.kind}">${ICON[k.kind]}</span><small class="num">${esc(md(k.d))}</small><span class="in-text">${esc(tidy(k.label))}${k.est ? ' <small>추정</small>' : ''}</span></li>`).join('') + '</ul>'
-        : `<p class="sec-note">${esc(m.name)} 이 기간에 아직 사건이 없어요</p>`)
-      + '<p class="sec-note">고지 = 200 위 5단위 첫 도착. 장비 대박 = 별 강화, 잠재와 에디 등급 상승 중 큰 것. 표식이나 줄을 누르면 위에 내용 (표식이 겹치면 줄로)</p>';
+        : `<p class="sec-note">${esc(m.name)} 기간 안 사건 없음</p>`)
+      + '<p class="sec-note">고지 = 200 위 5단위 첫 도착. 장비 대박 = 별 강화, 잠재와 에디 등급 상승 중 큰 것. 표식이나 줄 선택 = 상세</p>';
     const svg = $('markSvg');
     if (svg) {
       draw(svg, m, colorById(m.memberId));

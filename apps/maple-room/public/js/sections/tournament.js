@@ -26,12 +26,12 @@ export default {
     const t = d.tournament;
     if (t.state === 'none') {
       $('tourBadge').textContent = '1주 결투';
-      el.innerHTML = `<div class="empty">${t.reason === 'few_members' ? '기록 있는 멤버가 두 명부터 대진을 짜요' : '이번 달 남은 목요일이 없어요. 다음 달 첫 목요일에 시작해요'}</div>`;
+      el.innerHTML = `<div class="empty">${t.reason === 'few_members' ? '기록 있는 멤버 2명부터' : '다음 대진: 다음 달 첫 목요일'}</div>`;
       return;
     }
     $('tourBadge').textContent = `${+t.month.slice(5)}월, ${STATE[t.state]}`;
     const champ = t.champion ? `<p class="ct-lead">우승 <b>${esc(nameOf(d, t.champion))}</b></p>` : '';
     el.innerHTML = champ + '<div class="ct-rounds">' + t.rounds.map((r) => `<div class="ct-round"><h3 class="ct-sub">${esc(r.name)} <small class="num">${shortDate(r.start)} ~ ${shortDate(r.end)}, ${STATE[r.state]}</small></h3><ul class="ct-list">${r.matches.map((m) => match(d, m)).join('')}</ul></div>`).join('') + '</div>'
-      + `<p class="sec-note">시드 = 첫 라운드 전 총 경험치 순. 결투 점수 합이 큰 쪽이 올라가고, 같으면 높은 시드${t.spectators.length ? `. 이번 대진 밖: ${t.spectators.map((id) => esc(nameOf(d, id))).join(', ')}` : ''}</p>`;
+      + `<p class="sec-note">시드 = 첫 라운드 전 총 경험치 순. 승자 = 결투 점수 합이 큰 쪽, 동점은 높은 시드${t.spectators.length ? `. 이번 대진 밖: ${t.spectators.map((id) => esc(nameOf(d, id))).join(', ')}` : ''}</p>`;
   },
 };

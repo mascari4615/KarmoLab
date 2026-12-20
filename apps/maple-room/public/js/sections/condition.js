@@ -18,7 +18,7 @@ export default {
     const c = d.condition;
     $('cdRange').textContent = `${md(c.from)} ~ ${md(c.to)}`;
     const ok = c.members.filter((m) => m.ready);
-    if (!ok.length) { el.innerHTML = '<div class="empty">기록 7일부터 최근 기세와 긴 체력을 두 선으로 견줘요</div>'; return; }
+    if (!ok.length) { el.innerHTML = '<div class="empty">기록 7일부터</div>'; return; }
     if (!ok.some((m) => m.id === picked)) picked = ok[0].id;
     const m = ok.find((x) => x.id === picked);
     const col = colorById(m.id);
@@ -32,7 +32,7 @@ export default {
     el.innerHTML = `<div class="sp-chips">${oneChips(d, picked, ok.map((x) => x.id))}</div>` + svg
       + `<div class="sp-legend"><span><i style="background:${col}"></i>28일 평균 (체력)</span><span><i class="sx-dash" style="--c:${col}"></i>7일 평균 (기세)</span></div>`
       + `<ul class="sp-list">${ok.map((x) => `<li><span class="sp-who"><i style="background:${colorById(x.id)}"></i>${esc(nameOf(d, x.id))}</span><span class="sp-right"><b class="num ${x.form > 10 ? 'sx-up' : x.form < -10 ? 'sx-down' : ''}">${formText(x.form)}</b></span></li>`).join('')}</ul>`
-      + '<p class="sec-note">그 사람 평소 하루 = 100 (점선 가로줄). 7일 평균이 28일 평균 위면 요즘 평소보다 달리는 중. 폼 = 7일 - 28일</p>';
+      + '<p class="sec-note">그 사람 평소 하루 = 100 (점선 가로줄). 폼 = 7일 평균 - 28일 평균</p>';
     el.onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) { picked = b.dataset.id; this.render(); } };
   },
 };

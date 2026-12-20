@@ -1,6 +1,6 @@
 // 오늘 1등 머리 카드 (방 머리 #headline) 와 추월 카드. 값은 서버 /derived (medals.today, todayLine, overtakes, relay, reachForecast)
 // 머리 카드 = 오늘 1등의 실제 캐릭터 그림 (없으면 직업 첫 글자) 크게, 이름, 오늘 증가, 오늘의 한 줄, 시즌 날, 공유 버튼
-// - 첫날은 1등이 없어 최고 레벨을 「기록 첫날」 로, 모두 쉰 날은 1위를 「오늘은 모두 쉬는 중」 으로
+// - 첫날은 1등이 없어 최고 레벨을 「기록 첫날」 로, 모두 쉰 날은 1위를 「오늘 모두 쉼」 으로
 // 묶음이 오면 #headline 을 맡음 (data-owner). 오기 전에는 rank.js 기본 카드가 그대로 보임
 import { $, esc, visible, colorOf, roomHash } from '../core.js';
 import { derived, notReady, who, shortDate, ranked } from '../derived.js';
@@ -25,18 +25,18 @@ function hero(d) {
   // 리그 배지 자리: 시즌 며칠째. 방 설정에 끝날이 있으면 남은 날, 지났으면 시즌 끝 (서버 season)
   const day = d.season?.day ?? Math.max(1, Math.round((Date.parse(d.today) - Date.parse(d.seasonStart)) / 864e5) + 1);
   const [seasonLabel, seasonValue] = d.season?.over ? ['시즌 끝', '시즌 끝'] : d.season?.left != null ? [`시즌 남은 ${d.season.left}일`, `남은 ${d.season.left}일`] : [`시즌 ${day}일째`, `D+${day}`];
-  const [k, v] = mvp ? ['오늘 1등', tidy(mvp.gainText)] : d.firstDay ? ['기록 첫날', e.label ?? lv(e.lv, e.rate)] : ['오늘은 모두 쉬는 중', tidy(e.label ?? e.formatExp)];
+  const [k, v] = mvp ? ['오늘 1등', tidy(mvp.gainText)] : d.firstDay ? ['기록 첫날', e.label ?? lv(e.lv, e.rate)] : ['오늘 모두 쉼', tidy(e.label ?? e.formatExp)];
   // 2등과의 차이 = 「오늘 누가 얼마나 앞섰나」 한 줄. 첫날, 모두 쉰 날, 혼자 오른 날은 없음
   const second = mvp && d.medals.today[1];
   const gap = second ? `<span class="hero-gap"><b class="num">${esc(exp(String(BigInt(mvp.gain) - BigInt(second.gain))))}</b> 차이로 2위 ${esc(second.name)}</span>` : '';
-  // 첫날 한 줄은 「기록 첫날이에요」 를 다시 말하지 않게 내일 안내로
+  // 첫날은 머리 글자 「기록 첫날」 이 이미 말해서 한 줄 없음
   // todayLine, relay 는 메이플 묶음에만 있음 (롤토체스 묶음은 없을 수 있음)
-  const line = d.firstDay ? '내일부터 누가 얼마나 올랐는지 보여요' : d.todayLine?.text ?? '';
+  const line = d.firstDay ? '' : d.todayLine?.text ?? '';
   if (m) top.style.setProperty('--hc', colorOf(m)); else top.style.removeProperty('--hc');
   top.innerHTML = `<div class="hero${mvp ? ' win' : ''}">`
     + `<button type="button" class="hero-fig" data-id="${esc(pickId)}" aria-label="${esc((m?.name || '') + ' 상세 보기')}">${m ? faceAvatar(m, faces[pickId], 'hero-av') : ''}${mvp ? '<span class="hero-crown num" aria-hidden="true">1</span>' : ''}</button>`
     + `<div class="hero-text"><small class="hero-k">${esc(k)}<span class="hero-day num">${esc(shortDate(d.today))}</span></small><b class="hero-name">${esc(m?.name || '')}</b><span class="hero-v num">${esc(v)}</span>${gap}`
-    + `<p class="hero-line">${d.firstDay || !line ? '' : '<b class="hero-news">방 소식</b> '}${esc(tidy(line))}${d.relay?.text && !d.firstDay ? `<small>${esc(d.relay.text)}</small>` : ''}</p></div>`
+    + (line ? `<p class="hero-line"><b class="hero-news">방 소식</b> ${esc(tidy(line))}${d.relay?.text ? `<small>${esc(d.relay.text)}</small>` : ''}</p>` : '') + `</div>`
     + `<div class="hero-side"><span class="hero-season num" title="${esc(seasonLabel)}" aria-label="${esc(seasonLabel)}">${esc(seasonValue)}</span><button type="button" class="icon hero-share" aria-label="단톡방 공유" title="단톡방 공유 (링크, 오늘 요약, 사건 카드)">${SHARE}</button></div></div>`;
   top.querySelector('.hero-fig').onclick = (ev) => { if (currentGame() !== 'maple') return; location.hash = roomHash() + '/m/' + ev.currentTarget.dataset.id + '/history'; };
   top.querySelector('.hero-share').onclick = () => dispatchEvent(new CustomEvent('maple-open', { detail: 'shareBox' }));
@@ -53,8 +53,8 @@ export default {
     $('headlineDay').textContent = shortDate(d.today) + ' 기준';
     const cards = (d.overtakes ?? []).slice(0, 4).map((o) => `<div class="dv-card"><small>${esc(shortDate(o.d))}${o.d === d.today ? ' 오늘' : ''} 추월</small><b>${who(o.passerId, o.passer)}</b><span class="muted">앞지른 상대 ${who(o.passedId, o.passed)}</span></div>`).join('');
     // 예상 문장 (reachForecast) 은 메이플 묶음에만 있음. 없으면 그 줄을 뺌
-    const forecast = d.firstDay ? '첫 추월 소식은 내일부터 보여요' : d.reachForecast ? tidy(d.reachForecast.text) : '';
+    const forecast = d.firstDay ? '기록 2일부터' : d.reachForecast ? tidy(d.reachForecast.text) : '';
     body.innerHTML = (forecast ? `<p class="dv-big">${esc(forecast)}</p>` : '')
-      + (cards ? `<div class="dv-cards">${cards}</div>` : d.firstDay ? '' : `<p class="dv-line">최근 2주 추월은 없었어요</p>`);
+      + (cards ? `<div class="dv-cards">${cards}</div>` : d.firstDay ? '' : `<p class="dv-line">최근 2주 추월 없음</p>`);
   },
 };

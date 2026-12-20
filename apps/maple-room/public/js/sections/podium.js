@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const p = d.podium;
     $('pdDay').textContent = md(p.d);
-    if (!p.ready) { el.innerHTML = '<div class="empty">전날 하루 증가가 잡히면 1, 2, 3등을 펼쳐 봐요</div>'; return; }
+    if (!p.ready) { el.innerHTML = '<div class="empty">어제 기록 대기</div>'; return; }
     if (!p.podium.length) { el.innerHTML = `<div class="empty">${t('podiumRested', md(p.d))}</div>`; return; }
     // 3등부터 거꾸로 펼침. 지난 기간을 보는 중이면 처음부터 모두
     if (shown.d !== p.d) shown = { d: p.d, n: d.past ? 3 : 0 };
@@ -26,14 +26,14 @@ export default {
       const xs = p.podium.filter((x) => x.rank === rank);
       const on = open.has(rank);
       return `<li class="d4-pd r${rank}${on ? ' on' : ''}"><span class="d4-pd-rank">${rank}등</span>`
-        + (on ? `<div class="d4-pd-who">${xs.map((x) => who(d, x.id)).join('')}</div><b class="num">+${exp(xs[0].gain)}</b>` : '<div class="d4-pd-who d4-mute">누구일까요</div><b>?</b>') + '</li>';
+        + (on ? `<div class="d4-pd-who">${xs.map((x) => who(d, x.id)).join('')}</div><b class="num">+${exp(xs[0].gain)}</b>` : '<div class="d4-pd-who d4-mute">미공개</div><b>?</b>') + '</li>';
     };
     const left = ranks.length - shown.n;
     const foot = [`방 합계 <b class="num">${exp(p.total)}</b>`, p.rested.length ? `쉰 사람 ${num(p.rested.length)}명` : '', p.unknown ? `기록 없음 ${num(p.unknown)}명` : ''].filter(Boolean).join(', ');
     const run = p.run && p.run.days > 1 && shown.n >= ranks.length ? `<p class="d4-pd-run">${esc(nameOf(d, p.run.id))} ${num(p.run.days)}일째 하루 1등</p>` : '';
     el.innerHTML = `<ol class="d4-pds">${[...ranks].reverse().map(card).join('')}</ol>`
       + (left > 0 ? `<button type="button" class="d4-btn" id="pdNext">${ranks[shown.n]}등 펼치기</button>` : '') + run
-      + `<p class="sec-note">${foot}. 실제 하루 증가 (전날도 잰 날) 순, 같은 양은 같은 등수. 구경만 멤버는 빠져요</p>`;
+      + `<p class="sec-note">${foot}. 실측 하루 증가 순, 동점은 같은 등수. 구경만 멤버 제외</p>`;
     const btn = $('pdNext');
     if (btn) btn.onclick = () => { shown.n++; this.render(); };
   },

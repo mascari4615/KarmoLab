@@ -15,14 +15,14 @@ export default {
   render() {
     const el = $('scGoal'), edit = $('scGoalEdit');
     const s = socialData();
-    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판을 못 받았어요' : '불러오는 중이에요'}</div>`; edit.classList.add('hide'); return; }
+    if (!s || s.error) { el.innerHTML = `<div class="empty">${s ? '놀이판 받기 실패' : '불러오는 중'}</div>`; edit.classList.add('hide'); return; }
     $('scGoalCount').textContent = s.goals.length ? `${s.goals.length}명` : '';
     $('scGoalCount').classList.toggle('hide', !s.goals.length);
     const canEdit = Boolean(state.room.canEdit) && !isDemo();
     el.innerHTML = s.goals.length
       ? `<ul class="sc-list">${s.goals.map((g) => `<li><div class="sc-pair">${who(g.memberId, g.name)}<span class="num">Lv${g.lv} → <b>Lv${g.level}</b></span><small class="muted num">${md(g.by)}까지${g.state === 'ahead' || g.state === 'behind' ? `, ${g.daysLeft}일 남음` : ''}</small></div><div class="sc-state">${BADGE[g.state]}</div>`
         + `<div class="pl-track sc-bar" role="img" aria-label="${Math.round(g.progress * 100)}%"><i style="width:${(g.progress * 100).toFixed(1)}%;background:var(${BAR[g.state]})"></i></div><p class="pl-line">${esc(g.text)}</p></li>`).join('')}</ul>`
-      : `<div class="empty">${canEdit ? '아래에서 멤버 목표를 정하면 하루 약속 선이 생겨요' : '아직 선언한 목표가 없어요. 편집 링크에서 멤버마다 Lv 몇까지 언제까지 를 정해요'}</div>`;
+      : `<div class="empty">${canEdit ? '목표 없음' : '목표 없음 (편집 링크 전용)'}</div>`;
     edit.classList.toggle('hide', !canEdit);
     if (!canEdit || !s.members.length) return;
     if (!pick || !s.members.some((m) => m.id === pick)) pick = s.members[0].id;
@@ -37,9 +37,9 @@ export default {
     edit.querySelectorAll('[data-mg]').forEach((b) => { b.onclick = () => { pick = b.dataset.mg; $('scGoalLevel').value = ''; $('scGoalBy').value = ''; this.render(); }; });
     const msg = $('scGoalMsg');
     const go = async (body, ok) => {
-      try { await socialPost('goal', body); $('scGoalMsg').textContent = ok; } catch (e) { msg.textContent = errText(e, '저장하지 못했어요'); msg.className = 'msg err'; }
+      try { await socialPost('goal', body); $('scGoalMsg').textContent = ok; } catch (e) { msg.textContent = errText(e, '저장 실패'); msg.className = 'msg err'; }
     };
-    $('scGoalSave').onclick = () => go({ member: pick, level: Number($('scGoalLevel').value), by: $('scGoalBy').value }, `${m.name} 목표를 선언했어요`);
-    if (have) $('scGoalDel').onclick = () => go({ member: pick, level: null }, '목표를 지웠어요');
+    $('scGoalSave').onclick = () => go({ member: pick, level: Number($('scGoalLevel').value), by: $('scGoalBy').value }, `${m.name} 목표 저장됨`);
+    if (have) $('scGoalDel').onclick = () => go({ member: pick, level: null }, '목표 삭제됨');
   },
 };

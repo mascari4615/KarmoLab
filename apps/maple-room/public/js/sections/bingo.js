@@ -16,14 +16,14 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const b = d.bingo;
     $('bgLines').textContent = b.lines.length ? `빙고 ${num(b.lines.length)}줄` : `${num(b.filled)}칸 칠함`;
-    if (!b.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 칸이 칠해져요. 판은 목요일마다 새로</div>'; return; }
+    if (!b.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     const inLine = new Set(b.lines.flatMap((l) => l.split('').map(Number)));
     const cell = (c, i) => `<button type="button" class="d4-bg${c.done ? ' done' : ''}${inLine.has(i) ? ' line' : ''}${picked === c.key ? ' on' : ''}" data-k="${c.key}" aria-pressed="${picked === c.key}">${LABEL[c.key]}${c.done ? `<small>${md(c.d)}</small>` : ''}</button>`;
     const pc = b.cells.find((c) => c.key === picked);
     const info = pc ? `<p class="d4-bg-info">${LABEL[pc.key]}: ${pc.done ? `${md(pc.d)} ${pc.ids.map((id) => esc(nameOf(d, id))).join(', ')}` : '아직 아무도'}</p>` : '';
     const last = b.last ? `<p class="d4-mute">지난 주 (${md(b.last.start)} 주) ${num(b.last.filled)}칸, 빙고 ${num(b.last.lines)}줄</p>` : '';
     el.innerHTML = `<div class="d4-bgs">${b.cells.map(cell).join('')}</div>` + info + last
-      + `<p class="sec-note">${md(b.start)} ~ ${md(b.end)} 주. 방 누구든 해내면 칸이 칠해지고 가로, 세로, 대각 줄이 맞으면 빙고. 칸을 누르면 해낸 날과 사람</p>`;
+      + `<p class="sec-note">${md(b.start)} ~ ${md(b.end)} 주. 한 명만 달성해도 칸 채움, 가로 세로 대각 한 줄이 빙고. 칸 선택 = 달성 날짜와 사람</p>`;
     el.querySelectorAll('.d4-bg').forEach((btn) => { btn.onclick = () => { picked = picked === btn.dataset.k ? '' : btn.dataset.k; this.render(); }; });
   },
 };

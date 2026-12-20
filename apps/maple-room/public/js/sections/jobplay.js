@@ -9,7 +9,7 @@ const rankDot = (i) => `<span class="ac-rank${i < 3 ? ' ac-m' + (i + 1) : ''}">$
 
 function jobs(x) {
   const rows = x.jobRank.rows.filter((r) => !r.none);
-  if (!rows.length) return '<div class="empty">아직 직업 순위가 없어요. 넥슨 조회가 남는 날 멤버마다 주 한 번 받아요</div>';
+  if (!rows.length) return '<div class="empty">주간 수집 대기</div>';
   return '<ol class="ac-list">' + rows.map((r, i) => {
     const tags = [r.world ? `<span class="badge">${esc(r.world)}</span>` : '', r.job ? `<span class="badge">${esc(r.job)}</span>` : '', r.stale ? '<span class="badge warn">지난 기록</span>' : ''].join('');
     const val = r.rank == null ? '<b>순위 없음</b><small>순위 밖이거나 집계 전</small>' : `<b>${num(r.rank)}위</b>${move(r.delta)}${r.d ? `<small>${shortDate(r.d)} 기준</small>` : ''}`;
@@ -19,7 +19,7 @@ function jobs(x) {
 
 function alts(x) {
   const rows = x.alts.rows.filter((r) => r.role || r.growing);
-  if (!rows.length) return '<div class="empty">아직 유니온 공격대 기록이 없어요</div>';
+  if (!rows.length) return '<div class="empty">유니온 공격대 기록 없음</div>';
   return '<ul class="ac-list">' + rows.map((r) => {
     const role = r.role === 'alt' ? `<span class="badge acc">부캐</span><span class="badge">본캐 ${esc(r.main.cls)} Lv.${num(r.main.lv)}</span>` : r.role === 'main' ? '<span class="badge">본캐</span>' : '';
     const grow = r.growing ? `<span class="badge acc">부캐 키우는 중</span>` : '';
@@ -30,8 +30,8 @@ function alts(x) {
 
 function fashion(x) {
   const rows = x.fashion.rows.filter((r) => r.weeks > 0);
-  if (!rows.length) return '<div class="empty">아직 코디 기록이 없어요</div>';
-  if (rows.every((r) => r.weeks < 2)) return '<div class="empty">갈아입은 주는 다음 주 기록부터 보여요</div>';
+  if (!rows.length) return '<div class="empty">코디 기록 없음</div>';
+  if (rows.every((r) => r.weeks < 2)) return '<div class="empty">코디 기록 2주부터</div>';
   const kings = new Set(x.fashion.kings);
   return '<ul class="ac-list">' + rows.map((r) => {
     const tags = [kings.has(r.memberId) ? '<span class="badge acc">패션왕</span>' : '', r.newThisWeek ? '<span class="badge">이번 주 새 옷</span>' : ''].join('');
@@ -43,7 +43,7 @@ function fashion(x) {
 function practice(x) {
   const on = x.practice.rows.filter((r) => r.dps != null);
   const off = x.practice.rows.filter((r) => r.dps == null);
-  if (!on.length) return '<div class="empty">연무장에서 리플레이를 등록하면 참가해요</div>';
+  if (!on.length) return '<div class="empty">연무장 리플레이 없음</div>';
   const lead = new Set(x.practice.leader);
   return '<ol class="ac-list">' + on.map((r, i) => {
     const tags = [lead.has(r.memberId) ? '<span class="badge acc">딜 1등</span>' : '', r.fresh ? '<span class="badge">이번 주 새 기록</span>' : '', ...r.skills.slice(0, 2).map((s) => `<span class="badge">${esc(s.name)} ${num(s.pct)}%</span>`)].join('');
@@ -57,7 +57,7 @@ const news = (lines) => {
 };
 
 export default {
-  html: '<section id="jobplayBox" data-group="경쟁" data-tab="직업"><div class="sec-head"><h2>직업 순위와 연무장</h2><span class="badge">주 1회</span></div><div id="jobplayWait"></div><div id="jobplay"></div><p class="sec-note">넥슨 조회가 남는 날에만 멤버마다 주 한 번 받아요</p></section>',
+  html: '<section id="jobplayBox" data-group="경쟁" data-tab="직업"><div class="sec-head"><h2>직업 순위와 연무장</h2><span class="badge">주 1회</span></div><div id="jobplayWait"></div><div id="jobplay"></div><p class="sec-note">멤버별 주 1회 수집</p></section>',
   render() {
     const d = account();
     const wait = waitHtml(d);

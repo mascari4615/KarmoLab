@@ -9,7 +9,7 @@ await import('./notes.js');
 const viewLink = () => location.href.split('#')[0] + '#' + code();
 const editLink = () => viewLink() + '/' + editKey();
 async function copy(text, label) {
-  try { await navigator.clipboard.writeText(text); say($('msg'), label + '를 복사했습니다.'); } catch { say($('msg'), text); }
+  try { await navigator.clipboard.writeText(text); say($('msg'), label + ' 복사됨'); } catch { say($('msg'), text); }
 }
 
 // 방 만들기는 js/onboard.js (첫 화면)

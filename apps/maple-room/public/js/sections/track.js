@@ -61,12 +61,12 @@ function draw(d) {
 }
 
 export default {
-  html: '<section id="trackBox" data-group="소식" data-tab="트랙"><div class="sec-head"><h2>아바타 트랙</h2><span class="badge acc" id="trackDay"></span></div><div id="trackWait"></div><div id="trackBody"><ol class="sh-lanes" id="trackLanes"></ol><div class="row sh-ctl"><button type="button" class="small" id="trackPlay" aria-pressed="false">재생</button><input type="range" id="trackSlider" min="0" max="0" value="0" aria-label="날짜"></div><p class="sec-note">시즌 누적 경험치 증가만큼 오른쪽으로. 재생은 1초에 하루. 오늘은 표정까지: 1등, 레벨업, 역주행, 99% 지옥, 파괴 추정</p></div></section>',
+  html: '<section id="trackBox" data-group="소식" data-tab="트랙"><div class="sec-head"><h2>아바타 트랙</h2><span class="badge acc" id="trackDay"></span></div><div id="trackWait"></div><div id="trackBody"><ol class="sh-lanes" id="trackLanes"></ol><div class="row sh-ctl"><button type="button" class="small" id="trackPlay" aria-pressed="false">재생</button><input type="range" id="trackSlider" min="0" max="0" value="0" aria-label="날짜"></div><p class="sec-note">가로 = 시즌 누적 경험치 증가. 재생 = 1초에 하루. 오늘 표정 = 1등, 레벨업, 역주행, 99% 지옥, 파괴 추정</p></div></section>',
   render() {
     const d = derived();
     const wait = notReady(d);
     const n = d && !wait ? d.race.dates.length : 0;
-    $('trackWait').innerHTML = wait || (n < 2 ? '<div class="empty">기록이 이틀 이상 쌓이면 트랙이 움직여요</div>' : '');
+    $('trackWait').innerHTML = wait || (n < 2 ? '<div class="empty">기록 2일부터</div>' : '');
     $('trackBody').classList.toggle('hide', Boolean(wait) || n < 2);
     if (wait || n < 2) { stop(); return; }
     // 묶음이 바뀌면 (다른 방, 새 기록) 오늘로

@@ -22,7 +22,7 @@ export default {
     $('ghostPick').onclick = (e) => { const b = e.target.closest('button[data-id]'); if (b) { pick = b.dataset.id; this.render(); } };
     const g = d.ghost[pick], svg = $('ghost');
     if (!g) {
-      $('ghostEmpty').innerHTML = '<div class="empty">기록이 8일 넘게 쌓이면 7일 전의 내가 같이 달려요</div>';
+      $('ghostEmpty').innerHTML = '<div class="empty">기록 8일 초과부터</div>';
       svg.innerHTML = ''; svg.classList.add('hide');
       $('ghostLead').textContent = ''; $('ghostNote').textContent = '';
       return;

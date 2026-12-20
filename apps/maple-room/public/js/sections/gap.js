@@ -18,7 +18,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const g = d.gap;
     $('gpRange').textContent = `${md(g.from)} ~ ${md(g.to)}`;
-    if (!g.ready) { el.innerHTML = `<div class="empty">${g.rows.length < 2 ? '겨루는 멤버가 둘부터' : '기록 둘째 날부터'} 1등과의 간격이 날마다 그려져요</div>`; return; }
+    if (!g.ready) { el.innerHTML = `<div class="empty">${g.rows.length < 2 ? '멤버 2명부터' : '기록 2일부터'}</div>`; return; }
     if (pick && !g.rows.some((r) => r.id === pick)) pick = null;
     const W = widthOf(el);
     // 레벨이 아주 낮은 새 캐릭터 하나가 눈금을 다 먹지 않게: 50레벨 넘게 떨어진 선은 맨 아래에 붙임
@@ -33,7 +33,7 @@ export default {
       return `<li><button type="button" class="sx-row${r.id === pick ? ' on' : ''}" data-id="${esc(r.id)}" aria-pressed="${r.id === pick}"><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span><span class="sp-right">${r.now == null ? '<b class="num">-</b>기간 끝 기록 없음' : trend}</span></button></li>`;
     };
     el.innerHTML = svg + `<ul class="sp-list sx-rows">${g.rows.map(row).join('')}</ul>`
-      + `<p class="sec-note">세로 = 그날 1등과의 레벨 차이 (레벨 + 경험치%). 위로 붙을수록 1등에 가까움${g.cut ? '. 날이 많아 최근 90일만' : ''}. 기록 구멍 날은 앞뒤를 나눈 값. 구경만 멤버는 빠짐${far ? `. ${FAR}레벨 넘게 떨어진 선은 맨 아래에 붙여 그림` : ''}</p>`;
+      + `<p class="sec-note">세로 = 그날 1등과의 레벨 차이 (레벨 + 경험치%). 위쪽 = 1등에 가까움${g.cut ? '. 날이 많아 최근 90일만' : ''}. 기록 구멍 날은 앞뒤를 나눈 값. 구경만 멤버는 빠짐${far ? `. ${FAR}레벨 넘게 떨어진 선은 맨 아래에 붙여 그림` : ''}</p>`;
     el.querySelectorAll('.sx-row').forEach((b) => b.addEventListener('click', () => { pick = pick === b.dataset.id ? null : b.dataset.id; this.render(); }));
   },
 };

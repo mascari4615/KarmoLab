@@ -16,7 +16,7 @@ export default {
     const s = d.style;
     $('stRange').textContent = `${md(s.from)} ~ ${md(s.to)}`;
     const ok = s.members.filter((m) => m.ready);
-    if (!ok.length) { el.innerHTML = '<div class="empty">실제 기록 7일부터 성장 습관 여섯 축이 그려져요</div>'; return; }
+    if (!ok.length) { el.innerHTML = '<div class="empty">기록 7일부터</div>'; return; }
     if (!ok.some((m) => m.id === picked)) picked = ok[0].id;
     const me = ok.find((m) => m.id === picked);
     const n = s.axes.length;
@@ -38,7 +38,7 @@ export default {
       + `<p class="sp-lead">${esc(nameOf(d, me.id))}, 가장 큰 축 <b>${esc(me.top)}</b></p>`
       + `<ul class="sp-list sp-st">${me.axes.map((a) => `<li><span class="sp-ax">${esc(a.label)}</span><span class="sp-bar"><i style="width:${a.value ?? 0}%;background:${c}"></i></span><span class="sp-right"><b class="num">${a.value == null ? '-' : a.value}</b>${esc(a.text)}</span></li>`).join('')}</ul>`
       + (s.members.length > ok.length ? `<p class="sec-note">빠진 멤버: ${s.members.filter((m) => !m.ready).map((m) => `${esc(nameOf(d, m.id))} (${esc(m.need)})`).join(', ')}</p>` : '')
-      + '<p class="sec-note">점선은 방 평균. 폭발력과 스펙 투자는 방 최고를 100 으로, 나머지는 그 자체 %. 성향 클럽이 하나로 나눈다면 이건 여섯 축 연속 값</p>';
+      + '<p class="sec-note">점선 = 방 평균. 폭발력과 스펙 투자는 방 최고 = 100, 나머지는 실제 %</p>';
     el.onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) { picked = b.dataset.id; this.render(); } };
   },
 };

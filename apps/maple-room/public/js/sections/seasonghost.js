@@ -42,15 +42,15 @@ function lead(gh, mine, past) {
   const a = mine.values[i], b = past.values[j];
   const n = day + 1;
   const when = dayAt(gh.last, j) < day ? `지난 시즌 전체 (${gh.last.days}일)` : `지난 시즌 ${n}일째`;
-  if (a === b) return `${n}일째, ${when}와 같아요`;
-  return `${n}일째 ${eok(a)}, ${when} ${eok(b)}보다 ${eok(Math.abs(a - b))} ${a > b ? '앞서요' : '뒤져요'}`;
+  if (a === b) return `${n}일째, ${when}와 동률`;
+  return `${n}일째 ${eok(a)}, ${when} ${eok(b)} 대비 ${eok(Math.abs(a - b))} ${a > b ? '앞섬' : '뒤짐'}`;
 }
 
 function draw() {
   const box = $('sgBody');
   if (!box || !state.room) return;
   const d = load();
-  const wait = !d ? '불러오는 중이에요' : d.error ? '지난 시즌을 못 받았어요' : !d.ghost ? '시즌을 한 번 끝내면 다음 시즌부터 지난 시즌의 내가 같이 달려요' : '';
+  const wait = !d ? '불러오는 중' : d.error ? '지난 시즌 받기 실패' : !d.ghost ? '지난 시즌 없음' : '';
   $('sgWait').innerHTML = wait ? `<div class="empty">${esc(wait)}</div>` : '';
   box.classList.toggle('hide', Boolean(wait));
   if (wait) { $('sgTop').textContent = ''; return; }
@@ -74,8 +74,8 @@ function draw() {
   const svg = $('sgSvg');
   const ok = lines.length && drawLines(svg, { lines, floorZero: true, tick: eok });
   svg.classList.toggle('hide', !ok);
-  $('sgLead').textContent = lead(gh, mine, past) || (!past ? `${name} 지난 시즌 기록이 없어요` : !mine ? `${name} 이번 시즌 기록이 아직 없어요` : '');
-  $('sgNote').textContent = `지난 시즌 ${gh.rangeText} (${gh.last.days}일) 의 누적 증가를 이번 시즌 ${md(start)} 부터 같은 날 번호로 겹쳤어요. 회색 선이 지난 시즌의 나예요`;
+  $('sgLead').textContent = lead(gh, mine, past) || (!past ? `${name} 지난 시즌 기록 없음` : !mine ? `${name} 이번 시즌 기록 없음` : '');
+  $('sgNote').textContent = `지난 시즌 ${gh.rangeText} (${gh.last.days}일) 과 이번 시즌 (${md(start)} 부터) 의 같은 일차 누적 증가. 회색 = 지난 시즌`;
 }
 
 export default {

@@ -24,7 +24,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const s = d.symbols;
     $('smDay').textContent = s.day ? `${md(s.day)} 기준` : '기준';
-    if (!s.ready) { el.innerHTML = '<div class="empty">매일 수집이 심볼을 처음 받은 다음 날부터 지도가 채워져요</div>'; return; }
+    if (!s.ready) { el.innerHTML = '<div class="empty">심볼 기록 2일부터</div>'; return; }
     const ms = s.members.filter((m) => m.day);
     const short = shortNames(s.cols);
     const head = `<span></span>${s.cols.map((c, i) => `<b class="sx-sm-h k-${c.kind}" title="${esc(c.region)}">${esc(short[i])}</b>`).join('')}<b class="sx-sm-h">합</b>`;
@@ -37,8 +37,8 @@ export default {
       }).join('')
       + `<b class="sx-sm-sum num">${m.ratio == null ? '-' : Math.round(m.ratio) + '%'}</b>`;
     el.innerHTML = `<div class="sx-scroll"><div class="sx-sm" style="--n:${s.cols.length}">${head}${ms.map(row).join('')}</div></div>`
-      + (s.streaks.length ? `<h3 class="sp-sub">숙제 연속</h3><div class="sp-crowns">${s.streaks.map((x) => `<span class="chip static"><i style="background:${colorById(x.id)}"></i>${esc(nameOf(d, x.id))} ${esc(x.region)} <b class="num">${num(x.days)}일</b></span>`).join('')}</div>` : '<p class="sp-lead">지금 이어지는 숙제 연속이 없어요</p>')
+      + (s.streaks.length ? `<h3 class="sp-sub">숙제 연속</h3><div class="sp-crowns">${s.streaks.map((x) => `<span class="chip static"><i style="background:${colorById(x.id)}"></i>${esc(nameOf(d, x.id))} ${esc(x.region)} <b class="num">${num(x.days)}일</b></span>`).join('')}</div>` : '<p class="sp-lead">숙제 연속 없음</p>')
       + (s.noSnap.length ? `<p class="sec-note">심볼 기록 없음: ${s.noSnap.map((id) => esc(nameOf(d, id))).join(', ')}</p>` : '')
-      + '<p class="sec-note">칸 색이 짙을수록 최대 레벨에 가까움, 테두리 칸이 만렙. 칸 아래 작은 수는 성장치가 전날보다 오른 날이 이어진 수 (숙제를 이어서 한 날, 선택권과 구별 못 해 추정). 합 = 레벨 합 / 최대 합</p>';
+      + '<p class="sec-note">짙은 색 = 최대 레벨에 가까움, 테두리 = 만렙. 작은 수 = 숙제 연속 일수 (추정, 선택권 포함). 합 = 레벨 합 / 최대 합</p>';
   },
 };

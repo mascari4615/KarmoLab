@@ -14,7 +14,7 @@ export default {
     const t = d.types;
     $('gtRange').textContent = `${md(t.from)} ~ ${md(t.to)}`;
     const ready = t.members.filter((m) => m.ready);
-    if (!ready.length) { el.innerHTML = '<div class="empty">실제 기록 7일부터 네 글자 유형이 나와요</div>'; return; }
+    if (!ready.length) { el.innerHTML = '<div class="empty">기록 7일부터</div>'; return; }
     const letters = (code) => code.split('').map((c) => `<span class="sx-gt-l" title="${esc(t.letters[c])}">${c}<small>${esc(t.letters[c])}</small></span>`).join('');
     const card = (m) => `<li class="sx-gt" style="--c:${colorById(m.id)}"><details><summary>`
       + `<span class="sx-gt-head"><i class="sp-dot" style="--c:${colorById(m.id)}">${esc(initialOf(d, m.id))}</i><b>${esc(nameOf(d, m.id))}</b></span>`
@@ -24,6 +24,6 @@ export default {
     const wait2 = t.members.filter((m) => !m.ready);
     el.innerHTML = `<ul class="sx-gts">${ready.map(card).join('')}</ul>`
       + (wait2.length ? `<p class="sec-note">아직: ${wait2.map((m) => `${esc(nameOf(d, m.id))} (${esc(m.need)})`).join(', ')}</p>` : '')
-      + '<p class="sec-note">카드를 누르면 글자마다 근거. 사냥과 스펙, 함께와 혼자는 방 안에서 견줘 정해서 멤버가 바뀌면 달라질 수 있어요</p>';
+      + '<p class="sec-note">카드 선택 = 글자별 근거. 사냥과 스펙, 함께와 혼자는 방 안 상대 비교</p>';
   },
 };

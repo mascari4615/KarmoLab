@@ -4,22 +4,22 @@
 import { $, esc, API, state, code, api, isDemo, say } from '../core.js';
 
 const ERRS = {
-  bad_date: '날짜 형식이 맞지 않아요.',
-  start_future: '시즌 시작일은 오늘 이후로 정할 수 없어요.',
-  start_too_old: '시즌 시작일이 너무 오래됐어요 (2년 안).',
-  end_not_after_start: '끝날은 시작일 다음 날부터 정할 수 있어요.',
-  end_too_far: '시즌은 400일까지 정할 수 있어요.',
-  not_found: '그 닉네임을 넥슨에서 못 찾았어요.',
-  member: '방 멤버는 페이서로 넣을 수 없어요.',
-  busy: '지금 기록을 받는 중이에요. 잠시 뒤에 다시 눌러 주세요.',
-  add_quota: '오늘은 캐릭터 조회를 더 할 수 없어요. 내일 다시 해 주세요.',
-  budget: '오늘 넥슨 조회 한도를 다 썼어요.',
-  no_key: '서버에 넥슨 키가 없어요.',
-  locked: '아직 열리지 않은 배경이에요.',
-  same_member: '서로 다른 두 사람을 골라 주세요.',
-  no_member: '없는 멤버예요.',
-  forbidden: '편집 링크로만 바꿀 수 있어요.',
-  bad_request: '입력을 확인해 주세요. 닉네임은 공백 없이 12자 이내예요.',
+  bad_date: '날짜 형식 오류',
+  start_future: '시작일 범위 초과 (오늘까지)',
+  start_too_old: '시작일 범위 초과 (2년 이내)',
+  end_not_after_start: '끝날 범위 오류 (시작일 다음 날부터)',
+  end_too_far: '시즌 길이 초과 (400일까지)',
+  not_found: '넥슨에 없는 닉네임',
+  member: '방 멤버는 페이서 불가',
+  busy: '다른 기록 받는 중',
+  add_quota: '오늘 캐릭터 조회 한도 (자정 초기화)',
+  budget: '오늘 넥슨 조회 한도 (자정 초기화)',
+  no_key: '넥슨 키 없음',
+  locked: '잠긴 배경',
+  same_member: '같은 멤버 선택됨',
+  no_member: '없는 멤버',
+  forbidden: '편집 링크 전용',
+  bad_request: '입력 형식 오류 (닉네임은 공백 없이 12자 이내)',
 };
 const BD = { lv250: '250 고지', lv260: '260 고지', lv270: '270 고지', lv280: '280 고지', lv290: '290 고지' };
 const md = (s) => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`;
@@ -42,11 +42,11 @@ async function save(path, body) {
   say(msg, '저장하는 중…');
   try {
     const d = await api(`${API}/${code()}/settings/${path}`, 'POST', body);
-    if (!d.changed) { cur.data = d; draw(); say($('stMsg'), '같은 값이라 바뀐 것이 없어요.'); return; }
+    if (!d.changed) { cur.data = d; draw(); say($('stMsg'), '변경 없음'); return; }
     // 계산 결과 (레이스, 결산, 결투, 배경) 를 새 설정으로 다시 받음
     location.reload();
   } catch (e) {
-    say(msg, ERRS[e.message] || '저장하지 못했어요.', true);
+    say(msg, ERRS[e.message] || '저장 실패', true);
   }
 }
 
@@ -56,8 +56,8 @@ function draw() {
   const el = $('settings');
   const d = cur.data;
   cur.drawn = Boolean(d);
-  if (!d) { el.innerHTML = '<div class="empty">설정을 불러오는 중이에요</div>'; return; }
-  if (d.error) { el.innerHTML = '<div class="empty">설정을 못 받았어요. 새로 고침하면 다시 받아요</div>'; return; }
+  if (!d) { el.innerHTML = '<div class="empty">불러오는 중</div>'; return; }
+  if (d.error) { el.innerHTML = '<div class="empty">설정 받기 실패</div>'; return; }
   const next = d.duelPairs.find((p) => p.week === d.nextDuelWeek);
   const nameOf = (id) => d.members.find((m) => m.id === id)?.name ?? '빠진 멤버';
   const two = d.members.length >= 2;
@@ -70,7 +70,7 @@ function draw() {
         <label>끝날 (비우면 없음)<input type="date" id="stEnd" value="${esc(d.seasonEnd ?? '')}"></label>
         <button id="stSeason" class="small primary">시즌 저장</button>
       </div>
-      <p class="sec-note">시작일을 바꾸면 레이스, 누적 순위, D+N, 토너먼트, 결산이 그날부터 다시 셉니다. 끝날이 지나면 결산이 그날로 고정돼요</p>
+      <p class="sec-note">시작일 적용: 레이스, 누적 순위, D+N, 토너먼트, 결산. 끝날 이후 결산 고정</p>
     </div>
     <div class="st-block">
       <h3>페이서</h3>
@@ -80,7 +80,7 @@ function draw() {
         <button id="stPacerSet" class="small primary">${d.pacer ? '바꾸기' : '등록'}</button>
         ${d.pacer ? '<button id="stPacerDel" class="small">지우기</button>' : ''}
       </div>
-      <p class="sec-note">멤버가 아닌 캐릭터 하나를 회색 선으로 같이 달려요. 순위와 칭호에는 안 들어가고 하루 한 번 기록을 받아요</p>
+      <p class="sec-note">멤버가 아닌 비교 캐릭터 하나 (회색 선, 순위와 칭호 제외, 하루 1회 수집)</p>
     </div>
     <div class="st-block">
       <h3>다음 주 결투</h3>
@@ -91,13 +91,13 @@ function draw() {
         <select id="stDuelB" aria-label="결투 다른 쪽">${memberOptions(d, next?.b ?? d.members[1].id)}</select>
         <button id="stDuel" class="small primary">지정</button>
         ${next ? '<button id="stDuelDel" class="small">자동으로</button>' : ''}
-      </div>` : '<div class="empty">멤버가 둘 이상이면 고를 수 있어요</div>'}
+      </div>` : '<div class="empty">멤버 2명부터</div>'}
     </div>
     <div class="st-block">
       <h3>순위 줄 배경</h3>
       ${d.members.length ? `<ul class="st-list">${d.members.map((m) => `<li><span class="st-name">${esc(m.name)}</span>${m.unlocked.length
         ? `<select data-bd="${esc(m.id)}" aria-label="${esc(m.name)} 배경"><option value="">가장 높은 것</option>${m.unlocked.map((k) => `<option value="${esc(k)}"${d.backdrops[m.id] === k ? ' selected' : ''}>${esc(BD[k] || k)}</option>`).join('')}</select>`
-        : '<small>250 고지에 닿으면 열려요</small>'}</li>`).join('')}</ul>` : '<div class="empty">멤버가 생기면 고를 수 있어요</div>'}
+        : '<small>250 고지부터</small>'}</li>`).join('')}</ul>` : '<div class="empty">멤버 없음</div>'}
     </div>
     <p class="msg" id="stMsg" aria-live="polite"></p>`;
   $('stSeason').onclick = () => save('season', { start: $('stStart').value, end: $('stEnd').value || null });

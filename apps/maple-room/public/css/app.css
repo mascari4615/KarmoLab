@@ -181,7 +181,6 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .zone.down{color:var(--down);background:color-mix(in srgb,var(--down) 14%,transparent)}
 /* 누적 앞 「오늘 N등」 (오늘 오른 양 등수) */
 .trk{font-weight:800;color:var(--fg-2)}.trk.t1{color:var(--gold)}
-.rank-foot{margin:var(--sp-2) 0 0;font-size:var(--fs-xs);font-weight:700;color:var(--fg-3);text-align:center}
 /* 순위 칸: 메달이나 번호, 그 아래 어제 대비 (▲2 초록, ▼1 빨강, 새 주황) */
 .pos{display:flex;flex-direction:column;align-items:center;gap:3px}
 .mv{font-size:var(--fs-2xs);font-weight:900;line-height:1;letter-spacing:-.04em;white-space:nowrap}
@@ -279,10 +278,6 @@ a.ext:hover,a.ext:focus-visible{color:var(--acc)}
 .rk-ghost .meta .gl{height:8px;margin-top:6px}
 .rank-empty{list-style:none;display:grid;gap:var(--sp-3);margin:var(--sp-2) var(--sp-4) 0;padding:var(--sp-4);border:1px dashed var(--line-strong);border-radius:var(--radius);font-size:var(--fs-sm);color:var(--fg-2)}
 .rank-empty small{color:var(--fg-3)}
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2);counter-reset:st}
-.steps li{display:grid;grid-template-columns:24px auto;column-gap:var(--sp-2);align-items:baseline;counter-increment:st}
-.steps li::before{content:counter(st);grid-row:span 2;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:var(--fs-xs);background:var(--acc-soft);color:var(--acc)}
-.steps b{color:var(--fg);font-weight:800}
 .gain{font-weight:800;color:var(--up)}
 .gain.zero,.gain.wait{color:var(--fg-3);font-weight:600}
 /* 신원 경고 (닉네임 확인 필요 등) */
@@ -511,7 +506,6 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
 .hero.ghost .hero-k{color:var(--fg-3)}
 .hero.ghost .hero-name{color:var(--fg-2);font-size:var(--fs-lg)}
 .hero:not(.win) .hero-line{-webkit-line-clamp:2}
-@media (max-width:419px){.hero.ghost .hero-line{display:-webkit-box}}
 
 /* 빈 상태 미리보기 (개편 5). 「내일부터」 글만 되풀이하지 않고 채워질 모양을 흐리게 먼저 보임.
    모양 넷: 선 (그래프), 막대, 줄 (목록), 고리. 구역마다 어느 모양인지는 아래 선택자 한 곳 (구역 파일은 그대로) */

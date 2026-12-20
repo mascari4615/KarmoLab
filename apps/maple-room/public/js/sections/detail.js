@@ -45,7 +45,7 @@ const icon = (src, cls = 'dt-ico') => (isIcon(src) ? `<img class="${cls}" src="$
 
 function equipHtml(d) {
   const head = `<div data-slot="equip-verdict"></div><p class="sub dt-note">프리셋 ${esc(d.preset ?? '-')}${d.title ? `, 칭호 ${esc(d.title)}` : ''}</p>`;
-  if (!d.items.length) return head + empty('장착한 장비 기록이 없습니다.');
+  if (!d.items.length) return head + empty('장비 기록 없음');
   return head + `<ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span>${icon(i.icon)}<b>${esc(i.name)}</b>${i.star ? `<span class="dt-star">★${esc(i.star)}</span>` : ''}<div class="dt-pot">${grade(i.pot)}${lines(i.potLines)}</div>${i.addPot ? `<div class="dt-pot">${grade(i.addPot)}<small class="dt-add">에디셔널</small>${lines(i.addPotLines)}</div>` : ''}</li>`).join('')}</ul>`;
 }
 
@@ -54,7 +54,7 @@ function statHtml(d) {
   const byName = new Map(d.stats.map((s) => [s.name, s.value]));
   const key = KEY_STATS.filter((n) => byName.has(n)).map((n) => `<div><small>${esc(n)}</small><b>${esc(statValue(n, byName.get(n)))}</b></div>`).join('');
   const all = d.stats.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(statValue(s.name, s.value))}</td></tr>`).join('');
-  const hyper = d.hyper ? `<h3>하이퍼 스탯 (프리셋 ${esc(d.hyper.preset)}${d.hyper.remain != null ? `, 남은 포인트 ${esc(d.hyper.remain)}` : ''})</h3>${d.hyper.lines.length ? `<ul class="dt-list">${d.hyper.lines.map((h) => `<li><span>${esc(h.type)}</span><b>Lv ${esc(h.level)}</b><small>${esc(h.effect || '')}</small></li>`).join('')}</ul>` : empty('찍은 하이퍼 스탯이 없습니다.')}` : '';
+  const hyper = d.hyper ? `<h3>하이퍼 스탯 (프리셋 ${esc(d.hyper.preset)}${d.hyper.remain != null ? `, 남은 포인트 ${esc(d.hyper.remain)}` : ''})</h3>${d.hyper.lines.length ? `<ul class="dt-list">${d.hyper.lines.map((h) => `<li><span>${esc(h.type)}</span><b>Lv ${esc(h.level)}</b><small>${esc(h.effect || '')}</small></li>`).join('')}</ul>` : empty('하이퍼 스탯 없음')}` : '';
   const ability = d.ability ? `<h3>어빌리티 ${grade(d.ability.grade)}</h3><ul class="dt-list">${d.ability.lines.map((a) => `<li>${grade(a.grade)}<span>${esc(a.value)}</span></li>`).join('')}</ul>` : '';
   return `<div class="dt-big"><small>전투력</small><b>${esc(fmt(d.power))}</b></div><div class="dt-grid">${key}</div>${hyper}${ability}<details class="dt-more"><summary>모든 스탯 (${d.stats.length})</summary><table>${all}</table></details>`;
 }
@@ -62,12 +62,12 @@ function statHtml(d) {
 const statValue = (name, v) => (v == null ? '-' : /^\d{5,}$/.test(v) ? fmt(Number(v)) : v + (/데미지|무시|확률|획득|지속시간/.test(name) && /^[\d.]+$/.test(v) ? '%' : ''));
 
 function skillHtml(d) {
-  const link = d.link.length ? `<div class="dt-chips">${d.link.map((s) => `<span class="chip static">${icon(s.icon, 'dt-ico sm')}${esc(s.name)} <small>Lv ${esc(s.level)}</small></span>`).join('')}</div>` : empty('장착한 링크 스킬이 없습니다.');
+  const link = d.link.length ? `<div class="dt-chips">${d.link.map((s) => `<span class="chip static">${icon(s.icon, 'dt-ico sm')}${esc(s.name)} <small>Lv ${esc(s.level)}</small></span>`).join('')}</div>` : empty('링크 스킬 없음');
   return `<h3>링크 스킬</h3>${link}${d.ownedLink ? `<p class="sub dt-note">이 캐릭터가 주는 링크: ${esc(d.ownedLink.name)} Lv ${esc(d.ownedLink.level)}</p>` : ''}`;
 }
 
 function unionHtml(d) {
-  if (d.level == null && !d.blocks.length) return empty('유니온 기록이 없습니다 (시즌 캐릭터는 보통 비어 있습니다).');
+  if (d.level == null && !d.blocks.length) return empty('유니온 기록 없음');
   const list = (arr, text) => (arr.length ? `<ul class="dt-list">${arr.map((s) => `<li><span>${esc(s)}</span></li>`).join('')}</ul>` : empty(text));
   return `<div class="dt-grid"><div><small>유니온 레벨</small><b>${esc(d.level ?? '-')}</b></div><div><small>등급</small><b>${esc(d.grade ?? '-')}</b></div><div><small>아티팩트 레벨</small><b>${esc(d.artifactLevel ?? '-')}</b></div><div><small>공격대원</small><b>${esc(d.blocks.length)}명</b></div></div>
     <h3>공격대원 효과</h3>${list(d.raiderStats, '기록 없음')}<h3>점령 효과</h3>${list(d.occupied, '기록 없음')}
@@ -75,17 +75,17 @@ function unionHtml(d) {
 }
 
 function hexaHtml(d) {
-  if (!d.cores.length && !d.statCores.length) return empty('HEXA 매트릭스 기록이 없습니다 (6차 전직 전이면 비어 있습니다).');
-  const cores = d.cores.length ? `<ul class="dt-list">${d.cores.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b><small>${esc(c.type || '')}</small></li>`).join('')}</ul>` : empty('HEXA 코어 기록이 없습니다.');
+  if (!d.cores.length && !d.statCores.length) return empty('HEXA 매트릭스 기록 없음 (6차 전직부터)');
+  const cores = d.cores.length ? `<ul class="dt-list">${d.cores.map((c) => `<li><span>${esc(c.name)}</span><b>Lv ${esc(c.level)}</b><small>${esc(c.type || '')}</small></li>`).join('')}</ul>` : empty('HEXA 코어 기록 없음');
   const stats = d.statCores.length
     ? `<ul class="dt-list">${d.statCores.map((c) => `<li><small>${esc(c.page)}번</small><span>${esc(c.main.name)}</span><b>Lv ${esc(c.main.level)}</b><small>${c.subs.map((x) => esc(`${x.name} Lv ${x.level}`)).join(' / ')}</small></li>`).join('')}</ul>`
-    : empty('HEXA 스탯 코어가 없습니다.');
+    : empty('HEXA 스탯 코어 없음');
   return `<div class="dt-grid"><div><small>코어 레벨 합</small><b>${esc(d.levelSum)}</b></div><div><small>코어</small><b>${esc(d.cores.length)}개</b></div></div><h3>HEXA 코어 (레벨 높은 순)</h3>${cores}<h3>HEXA 스탯</h3>${stats}`;
 }
 
 // 종류는 넥슨 글자 그대로 (직업 코어, 강화 코어, 공용 코어). 서버가 종류 순으로 정렬해 보냄
 function vmatrixHtml(d) {
-  if (!d.cores.length) return empty('장착한 V 코어가 없습니다.');
+  if (!d.cores.length) return empty('V 코어 없음');
   const groups = [];
   for (const c of d.cores) {
     const label = c.type || '기타';
@@ -97,7 +97,7 @@ function vmatrixHtml(d) {
 }
 
 function symbolHtml(d) {
-  if (!d.regions.length) return empty('장착한 심볼이 없습니다.');
+  if (!d.regions.length) return empty('심볼 없음');
   const kinds = d.kinds.map((k) => `<div><small>${esc(k.label)} 포스</small><b>${esc(fmt(k.force))}</b><small>${esc(k.count)}개 지역, 레벨 ${esc(k.levelSum)} / ${esc(k.maxSum)}</small></div>`).join('');
   const rows = d.regions.map((g) => {
     const maxed = g.level >= g.max;
@@ -108,14 +108,14 @@ function symbolHtml(d) {
 }
 
 function petHtml(d) {
-  if (!d.pets.length) return empty('장착한 펫이 없습니다.');
+  if (!d.pets.length) return empty('펫 없음');
   return `<ul class="dt-equip dt-pets">${d.pets.map((p) => `<li>${icon(p.icon)}<b>${esc(p.name)}</b>${p.nickname && p.nickname !== p.name ? `<small class="dt-wide">${esc(p.nickname)}</small>` : ''}<span class="dt-slot">${esc([p.type, p.expire ? `${md(p.expire, new Date().getFullYear())}까지` : ''].filter(Boolean).join(', '))}</span>
     ${p.equip ? `<div class="dt-pot">${icon(p.equip.icon, 'dt-ico sm')}<small>${esc(p.equip.name)}${p.equip.upgrade ? ` (+${esc(p.equip.upgrade)})` : ''}</small><small>${p.equip.options.map(esc).join(' / ')}</small></div>` : '<div class="dt-pot"><small>펫 장비 없음</small></div>'}
     ${p.autoSkills.length ? `<div class="dt-pot"><small>자동 버프: ${p.autoSkills.map(esc).join(', ')}</small></div>` : ''}</li>`).join('')}</ul>`;
 }
 
 function cashHtml(d) {
-  if (!d.items.length) return empty('적용 중인 치장 아이템이 없습니다.');
+  if (!d.items.length) return empty('치장 아이템 없음');
   return `${d.preset != null ? `<p class="sub dt-note">프리셋 ${esc(d.preset)}</p>` : ''}<ul class="dt-equip">${d.items.map((i) => `<li><span class="dt-slot">${esc(i.slot)}</span>${icon(i.icon)}<b>${esc(i.name)}</b>${i.label ? `<span class="badge">${esc(i.label)}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
@@ -123,16 +123,16 @@ const popHtml = (d) => `<div class="dt-big"><small>인기도</small><b>${esc(fmt
 
 const dday = (n) => (n <= 0 ? '오늘' : `${n}일 뒤`);
 function etaHtml(eta) {
-  if (eta === 'short') return empty('예상 레벨업일은 최근 7일 안 기록이 2일 이상이면 보입니다 (내일부터).');
-  if (eta === 'flat') return empty('최근 7일 동안 경험치가 오르지 않아 예상 레벨업일을 못 냅니다.');
+  if (eta === 'short') return empty('예상 레벨업일: 최근 7일 안 기록 2일부터');
+  if (eta === 'flat') return empty('예상 레벨업일 없음 (최근 7일 성장 없음)');
   return `<div class="dt-grid"><div><small>다음 레벨 Lv.${esc(eta.next.level)}</small><b>${esc(eta.next.dateText ?? md(eta.next.date))}</b><small>${esc(dday(eta.next.days))}</small></div><div><small>다음 5단위 Lv.${esc(eta.next5.level)}</small><b>${esc(eta.next5.dateText ?? md(eta.next5.date))}</b><small>${esc(dday(eta.next5.days))}</small></div></div>
-    <p class="sub dt-note">${esc(md(eta.from))} ~ ${esc(md(eta.to))}${eta.live ? ' (오늘 실시간 포함)' : ''} 하루 평균 ${esc(fix(eta.pace * 100, 1))}% 로 계산. 레벨이 오를수록 필요 경험치가 늘어 실제로는 더 걸릴 수 있습니다.</p>`;
+    <p class="sub dt-note">${esc(md(eta.from))} ~ ${esc(md(eta.to))}${eta.live ? ' (오늘 실시간 포함)' : ''} 하루 평균 ${esc(fix(eta.pace * 100, 1))}% 기준</p>`;
 }
 
 function historyHtml(d) {
   const rows = [...d.rows].reverse();
   // 기록 하루뿐이면 그래프 대신 안내 (빈 축을 두지 않음)
-  const graphHtml = d.rows.length > 1 ? '<div class="seg dt-graphbtn" id="dtGraph"></div><svg id="dtChart" class="dt-chart" viewBox="0 0 900 300"></svg>' : empty('그래프는 기록이 2일 이상 쌓이면 보입니다 (내일부터).');
+  const graphHtml = d.rows.length > 1 ? '<div class="seg dt-graphbtn" id="dtGraph"></div><svg id="dtChart" class="dt-chart" viewBox="0 0 900 300"></svg>' : empty('그래프: 기록 2일부터');
   return `${etaHtml(d.eta)}${graphHtml}
     <div class="scroll"><table class="dt-hist"><tr><th>날짜</th><th>레벨</th><th title="레벨 안 경험치% 가 전날보다 오른 만큼 (%p, 한 레벨 = 100)">전날 대비</th><th>전투력</th><th class="w">유니온</th></tr>${rows.map((r) => `<tr><td>${esc(md(r.d))}${r.live ? ' <small>실시간</small>' : ''}</td><td>${esc(lvText(r.lv, r.rate))}</td><td>${r.gain == null ? '-' : esc((r.gain < 0 ? '' : '+') + fix(r.gain * 100, 1) + '%p')}</td><td>${esc(fmt(r.power))}</td><td class="w">${esc(num(r.union))}</td></tr>`).join('')}</table></div>`;
 }
@@ -177,16 +177,16 @@ function sheet(m, tab) {
     return;
   }
   if (entry.loading) return;
-  if (entry.err) { body.innerHTML = `<div class="empty">${esc(entry.err === 'detail_quota' ? '오늘 이 방의 상세 조회 몫을 다 썼습니다. 내일 다시 열어 주세요 (요약과 히스토리는 볼 수 있습니다).' : ERR[entry.err] || '불러오지 못했습니다.')}</div>`; got.delete(k); $('dtFoot').textContent = ''; return; }
+  if (entry.err) { body.innerHTML = `<div class="empty">${esc(entry.err === 'detail_quota' ? '오늘 이 방의 상세 조회 한도 (자정 초기화, 요약과 히스토리는 가능)' : ERR[entry.err] || '불러오기 실패')}</div>`; got.delete(k); $('dtFoot').textContent = ''; return; }
   const data = entry.ok.data;
-  body.innerHTML = data ? BODY[tab](data) : empty('넥슨에 이 정보가 없습니다.');
+  body.innerHTML = data ? BODY[tab](data) : empty('넥슨 정보 없음');
   if (tab === 'history' && data) drawHistory(data, m);
   if (tab === 'summary' && data) drawRadar(data);
-  $('dtFoot').textContent = state.room.demo ? '모의 데이터' : LOCAL_TABS.has(tab) ? '방에 쌓인 하루 한 점 기록 (넥슨 조회 없음)' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
+  $('dtFoot').textContent = state.room.demo ? '모의 데이터' : LOCAL_TABS.has(tab) ? '방 기록 (넥슨 조회 없음)' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
 }
 
 export default {
-  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div><p class="sec-note">누르면 요약, 히스토리, 장비, 스탯, 스킬, 헥사, V 매트릭스, 심볼, 유니온, 펫, 치장, 인기도를 봅니다.</p></section>
+  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div></section>
   <div id="detail" class="dt-sheet hide"><div class="dt-panel" id="dtPanel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy" class="icon" aria-label="이 탭 링크 복사" title="이 탭 링크 복사 (보기 링크)">${LINK_ICON}</button><button id="dtClose" class="icon" aria-label="닫기" title="닫기 (Esc)">${CLOSE_ICON}</button></div></div>
     <div class="dt-tabs" id="dtTabs" role="tablist"></div>
@@ -216,7 +216,7 @@ export default {
     $('dtMsg').textContent = '';
     $('dtClose').onclick = close;
     box.onclick = (e) => { if (e.target === box) close(); };
-    $('dtCopy').onclick = async () => { const link = shareLink(m.id, tab); try { await navigator.clipboard.writeText(link); $('dtMsg').textContent = '이 탭 링크를 복사했습니다 (보기 링크).'; } catch { $('dtMsg').textContent = link; } };
+    $('dtCopy').onclick = async () => { const link = shareLink(m.id, tab); try { await navigator.clipboard.writeText(link); $('dtMsg').textContent = '보기 링크 복사됨'; } catch { $('dtMsg').textContent = link; } };
     sheet(m, tab);
   },
 };

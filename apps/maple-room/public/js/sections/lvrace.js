@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const r = d.lvrace;
     $('lrRange').textContent = `${md(r.from)} ~ ${md(r.to)}`;
-    if (!r.ready) { el.innerHTML = '<div class="empty">레벨업을 두 번 하면 레벨마다 걸린 날이 찍혀요</div>'; return; }
+    if (!r.ready) { el.innerHTML = '<div class="empty">레벨업 2번부터</div>'; return; }
     const W = widthOf(el), H = 190, L = 30, R = 10, T = 10, B = 22;
     const span = Math.max(1, r.hi - r.lo);
     const yTop = Math.max(2, Math.ceil(Math.min(r.maxDays, 30) * 1.1));
@@ -32,7 +32,7 @@ export default {
     const svg = `<svg class="sp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="레벨마다 걸린 날">${grid}${lines}<text x="${L}" y="${H - 4}">Lv.${r.lo}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">Lv.${r.hi}</text><text x="${L}" y="${T - 1}">일</text></svg>`;
     const shared = r.shared.length
       ? `<h3 class="sp-sub">같은 레벨 견주기 (최근 ${r.shared.length})</h3><ul class="sp-list">${r.shared.map((s) => `<li><b class="num sx-lr-lv">Lv.${s.lv}</b><span class="sx-lr-runs">${s.runs.map((x) => `<span class="sp-who${s.fastest.includes(x.id) ? ' sx-lr-best' : ''}"><i style="background:${colorById(x.id)}"></i>${esc(nameOf(d, x.id))} ${daysText(x.days, x.approx)}</span>`).join('')}</span></li>`).join('')}</ul>`
-      : '<p class="sp-lead">아직 같은 레벨을 둘 이상 거친 적이 없어요</p>';
+      : '<p class="sp-lead">같은 레벨 비교 없음</p>';
     el.innerHTML = svg + shared
       + (r.wins.length ? `<div class="sp-crowns">${r.wins.map((w) => `<span class="chip static"><i style="background:${colorById(w.id)}"></i>${esc(nameOf(d, w.id))} <b class="num">${num(w.n)}번 가장 빠름</b></span>`).join('')}</div>` : '')
       + `<p class="sec-note">점 하나 = 그 레벨 하나 올리는 데 걸린 날 (빈 점은 기록 구멍이 끼어 어림값). 세로 ${yTop}일 넘으면 위 끝. 밑줄이 그 레벨 가장 빠른 사람</p>`;

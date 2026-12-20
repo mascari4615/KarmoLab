@@ -13,11 +13,11 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const m = d.meter;
     $('mtRange').textContent = `${md(m.from)} ~ ${md(m.to)}`;
-    if (!m.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 방이 함께 번 경험치가 쌓여요</div>'; return; }
+    if (!m.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     const cell = (v, label) => `<div class="sx-mt-cell"><b class="num">${v}</b><small>${esc(label)}</small></div>`;
     el.innerHTML = `<div class="sx-mt"><span class="sx-mt-big num">${esc(m.totalText)}</span><span class="sx-mt-sub">${num(m.members)}명이 ${num(m.days)}일 동안 함께</span></div>`
       + `<div class="sx-mt-grid">${cell(esc(m.perDayText), '하루 평균')}${cell(num(m.levels), '레벨업 합')}${cell(num(m.grewDays), '성장한 날 합')}</div>`
       + `<p class="sx-mt-ref">${m.refs.map((r) => `Lv.${r.lv} 캐릭터 <b class="num">${r.levels}레벨</b> 분량`).join(', ')}</p>`
-      + '<p class="sec-note">기간 출발점부터 마지막 기록까지 멤버마다 오른 양의 합 (점유율 도넛과 같은 기준). 분량은 그 레벨 0% 에서 이만큼 오르면 몇 레벨인지</p>';
+      + '<p class="sec-note">기간 출발점부터 마지막 기록까지 멤버마다 오른 양의 합 (점유율 도넛과 같은 기준). 분량 = 그 레벨 0% 기준 환산 레벨 수</p>';
   },
 };

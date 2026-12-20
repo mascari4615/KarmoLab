@@ -26,7 +26,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const w = d.week;
     $('wrLeft').textContent = d.past ? `${md(w.start)} ~ ${md(w.end)}` : w.left > 1 ? `마감까지 ${num(w.left)}일 (오늘 포함)` : '오늘 마감';
-    if (!w.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 이번 주 합이 쌓여요. 주는 목요일에 시작해 수요일에 끝나요</div>'; return; }
+    if (!w.ready) { el.innerHTML = '<div class="empty">기록 2일부터 (한 주 = 목~수)</div>'; return; }
     const dots = (r) => `<span class="d4-wk" aria-label="이번 주 7일">${r.dots.map((x) => `<i class="d4-wk-${x}" title="${t('dotLabels')[x]}"></i>`).join('')}</span>`;
     // 목록 하나는 단위 하나 (format.js expUnit)
     const unit = expUnit(w.rows.map((r) => r.sum));
@@ -36,9 +36,9 @@ export default {
     const last = w.last ? `<h3 class="d4-h">지난 주 (${md(w.last.start)} ~ ${md(w.last.end)}) 마감</h3><ol class="d4-last">${w.last.rows.map((r) => `<li><span class="num">${r.rank}등</span>${who(d, r.id)}<b class="num">${inUnit(r.sum, lastUnit)}</b></li>`).join('')}</ol>` : '';
     el.innerHTML = `<ul class="sp-list d4-wr">${w.rows.map(row).join('')}</ul>` + last
       + '<div class="d4-copy"><button type="button" class="d4-btn" id="wrCopy">이번 주 격자 복사</button><span class="d4-mute" id="wrMsg" role="status"></span></div>'
-      + '<p class="sec-note">이번 주 하루 증가 합 (오늘은 지금까지). 하루 필요량은 1등이 더 안 오른다는 가정으로 남은 날에 나눈 양. 점은 목요일부터 하루씩 (초록 오름, 회색 쉼, 빈 칸 아직). 격자 복사는 단톡방에 붙이는 글자 그림</p>';
+      + '<p class="sec-note">이번 주 하루 증가 합 (오늘은 지금까지). 하루 필요량 = 1등 고정 가정, 남은 날로 나눈 양. 점 = 목요일부터 하루씩 (초록 오름, 회색 쉼, 빈 칸 미정)</p>';
     $('wrCopy').onclick = async () => {
-      try { await navigator.clipboard.writeText(weekGridText(d)); $('wrMsg').textContent = '복사했어요'; } catch { $('wrMsg').textContent = '복사가 막혀 있어요'; }
+      try { await navigator.clipboard.writeText(weekGridText(d)); $('wrMsg').textContent = '복사됨'; } catch { $('wrMsg').textContent = '복사 차단됨'; }
     };
   },
 };

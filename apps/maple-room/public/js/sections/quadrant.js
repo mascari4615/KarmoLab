@@ -17,7 +17,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const q = d.quadrant;
     $('qdRange').textContent = `${md(q.from)} ~ ${md(q.to)}`;
-    if (!q.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터, 전투력 기록이 둘 이상인 멤버가 두 명이면 사분면에 놓여요</div>'; return; }
+    if (!q.ready) { el.innerHTML = '<div class="empty">전투력 기록 2일 이상 멤버 2명부터</div>'; return; }
     const W = widthOf(el);
     const H = Math.round(Math.min(360, Math.max(260, W * 0.8)));
     const pad = { l: 40, r: 12, t: 22, b: 30 };
@@ -46,6 +46,6 @@ export default {
       + '</svg>'
       + `<ul class="sp-list">${[...q.points].sort((a, b) => b.x - a.x).map((p) => `<li><span class="sp-who"><i style="background:${colorById(p.id)}"></i>${esc(nameOf(d, p.id))}</span><span class="sp-tag q-${p.quad}">${esc(L[p.quad])}</span><span class="sp-right"><b class="num">${one(p.x)}레벨분</b>전투력 ${p.y > 0 ? '+' : ''}${one(p.y)}%</span></li>`).join('')}</ul>`
       + (q.missing.length ? `<p class="sec-note">빠진 멤버: ${q.missing.map((m) => `${esc(nameOf(d, m.id))} (${esc(m.why)})`).join(', ')}</p>` : '')
-      + '<p class="sec-note">레벨분 = 오른 경험치 / 출발 레벨 (200 아래면 200) 의 한 레벨 필요 경험치. 점선은 방 가운데 값이라 칸은 방 안에서 상대적이에요</p>';
+      + '<p class="sec-note">레벨분 = 오른 경험치 / 출발 레벨 (200 아래면 200) 의 한 레벨 필요 경험치. 점선 = 방 중앙값</p>';
   },
 };

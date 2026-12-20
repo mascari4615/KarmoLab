@@ -16,12 +16,12 @@ export default {
     const wait = notReady(d);
     if (wait) { el.innerHTML = wait; return; }
     const s = d.score;
-    if (s.hidden) { el.innerHTML = '<div class="empty">점수는 기록 2일부터. 꾸준함과 어제 대비가 생겨야 공정해요</div>'; return; }
+    if (s.hidden) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     const rows = s.members.map((m) => `<tr><td>${who(m.memberId, m.name)}</td><td><span class="dv-score">${m.score}</span></td><td><span class="dv-grade">${esc(m.grade)} ${change(m)}</span></td><td>${delta(m)}</td></tr>`).join('');
     const used = s.usedAxes.map((k) => `${AXIS[k] || k} ${Math.round((s.weights[k] || 0) * 100)}`).join(', ');
     const grades = [...s.grades].reverse().map((g) => `<span class="chip static">${esc(g.name)}<small class="num">${g.min}+</small></span>`).join('');
     el.innerHTML = `<div class="scroll"><table><thead><tr><th>멤버</th><th>점수</th><th>등급</th><th>어제 대비</th></tr></thead><tbody>${rows}</tbody></table></div>`
       + `<div class="dv-wrap mt-3">${grades}</div>`
-      + `<p class="sec-note">축마다 방 1등을 100 으로 두고 가중 평균 x 10. 쓰는 축과 가중치 (%): ${esc(used)}</p>`;
+      + `<p class="sec-note">점수 = 축별 값 (방 1등 = 100) 의 가중 평균 x 10. 축과 가중치 (%): ${esc(used)}</p>`;
   },
 };

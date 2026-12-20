@@ -16,7 +16,7 @@ export default {
     const e = d.effort;
     $('efWeek').textContent = `${e.lastWeek ? '지난 주' : '이번 주'} ${md(e.week)} ~ ${md(e.to)}`;
     const ok = e.rows.filter((r) => r.ready);
-    if (!ok.length) { el.innerHTML = '<div class="empty">지난 주 기록이 2주 이상 쌓이면 이번 주가 평소 범위 안인지 보여요</div>'; return; }
+    if (!ok.length) { el.innerHTML = '<div class="empty">지난 주 기록 2주부터</div>'; return; }
     const row = (r) => {
       const top = Math.max(+r.hi, +r.now, 1) * 1.08;
       const p = (v) => ((+v / top) * 100).toFixed(1);
@@ -27,6 +27,6 @@ export default {
     const wait2 = e.rows.filter((r) => !r.ready);
     el.innerHTML = `<ul class="sp-list">${ok.map(row).join('')}</ul>`
       + (wait2.length ? `<p class="sec-note">아직: ${wait2.map((r) => esc(nameOf(d, r.id))).join(', ')}</p>` : '')
-      + `<p class="sec-note">띠 = 지난 3주의 같은 ${e.days}일 (목요일부터) 합의 최저~최고 (쉰 주 포함), 점 = ${e.lastWeek ? '지난 주' : '이번 주'}. 실제로 잰 날만 더하고, 아직 안 끝난 오늘은 빼요</p>`;
+      + `<p class="sec-note">띠 = 지난 3주의 같은 ${e.days}일 (목요일부터) 합의 최저~최고 (쉰 주 포함), 점 = ${e.lastWeek ? '지난 주' : '이번 주'}. 실측일만, 오늘 제외</p>`;
   },
 };

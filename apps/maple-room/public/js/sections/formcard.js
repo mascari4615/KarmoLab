@@ -17,7 +17,7 @@ export default {
     const f = d.form;
     $('fmRange').textContent = `${md(f.recentFrom)} ~ ${md(f.to)}`;
     const ready = f.rows.filter((r) => r.ready);
-    if (!ready.length) { el.innerHTML = `<div class="empty">기록 ${f.rules.recent + 2}일째부터, 최근 7일을 기간 전체와 비교해요</div>`; return; }
+    if (!ready.length) { el.innerHTML = `<div class="empty">기록 ${f.rules.recent + 2}일부터</div>`; return; }
     const card = (r) => `<li class="sp-fm" style="--c:${colorById(r.id)}">`
       + `<div class="sp-fm-head"><i class="sp-dot" style="--c:${colorById(r.id)}">${esc(initialOf(d, r.id))}</i><b>${esc(nameOf(d, r.id))}</b><span class="sp-tag fm-${r.trend}">${ARROW[r.trend]} ${esc(f.labels[r.trend])}</span></div>`
       + `<table class="sp-fm-t"><thead><tr><th></th><th>최근 7일</th><th>기간</th><th></th></tr></thead><tbody>`
@@ -27,6 +27,6 @@ export default {
     const wait2 = f.rows.filter((r) => !r.ready);
     el.innerHTML = `<ul class="sp-fms">${ready.map(card).join('')}</ul>`
       + (wait2.length ? `<p class="sec-note">아직 비교 못 함: ${wait2.map((r) => `${esc(nameOf(d, r.id))} (${esc(r.need)})`).join(', ')}</p>` : '')
-      + `<p class="sec-note">하루 평균이 기간보다 ${f.rules.swing}% 넘게 많으면 상승세, 적으면 하락세. 실제로 잰 날만 셈 (나눠 채운 날 제외)</p>`;
+      + `<p class="sec-note">상승세, 하락세 = 기간 하루 평균 대비 ${f.rules.swing}% 초과 차이. 실측일만</p>`;
   },
 };

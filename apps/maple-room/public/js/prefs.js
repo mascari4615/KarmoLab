@@ -64,7 +64,7 @@ export function poseFace(id, auto) {
 export function watchList(list, members, avatar, open) {
   let box = list.nextElementSibling;
   if (!box || !box.classList.contains('pf-watchlist')) { box = document.createElement('ul'); box.className = 'pf-watchlist'; list.after(box); }
-  box.innerHTML = members.length ? `<li class="pf-watch-h" aria-hidden="true">구경 중 <small>순위, 결투, 리그에서 빠져요</small></li>` + members.map((m) => `<li class="rk pf-watch" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="구경 중 ${esc(m.name)}, 상세 보기"><span class="no" aria-hidden="true">-</span>${avatar(m)}<div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span></div><div class="meta">구경만${showcaseChips(m.id)}</div></div><div class="xp"></div></li>`).join('') : '';
+  box.innerHTML = members.length ? `<li class="pf-watch-h" aria-hidden="true">구경 중 <small>순위, 결투, 리그 제외</small></li>` + members.map((m) => `<li class="rk pf-watch" data-id="${esc(m.id)}" tabindex="0" role="link" aria-label="구경 중 ${esc(m.name)}, 상세 보기"><span class="no" aria-hidden="true">-</span>${avatar(m)}<div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span></div><div class="meta">구경만${showcaseChips(m.id)}</div></div><div class="xp"></div></li>`).join('') : '';
   for (const li of box.querySelectorAll('.rk')) {
     li.onclick = () => open(li.dataset.id);
     li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(li.dataset.id); } };

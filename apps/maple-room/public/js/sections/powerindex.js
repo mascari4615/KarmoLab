@@ -17,7 +17,7 @@ export default {
     const p = d.power;
     $('piRange').textContent = `${md(p.from)} ~ ${md(p.to)}`;
     const ok = p.members.filter((m) => m.ready);
-    if (!ok.length) { el.innerHTML = '<div class="empty">전투력 기록 둘째 날부터 출발 = 100 으로 맞춘 선이 그려져요</div>'; return; }
+    if (!ok.length) { el.innerHTML = '<div class="empty">전투력 기록 2일부터</div>'; return; }
     const near = ok.flatMap((m) => m.vals).filter((v) => v != null && v <= FAR);
     const far = ok.some((m) => m.last > FAR);
     const yMax = Math.ceil(Math.max(110, ...near) / 10) * 10;
@@ -28,6 +28,6 @@ export default {
     ok.sort((a, b) => (a.last > FAR) - (b.last > FAR));
     el.innerHTML = svg + `<ul class="sp-list">${ok.map((m) => `<li><span class="sp-who"><i style="background:${colorById(m.id)}"></i>${esc(nameOf(d, m.id))}</span><span class="sp-right"><b class="num ${m.last > 100 ? 'sx-up' : m.last < 100 ? 'sx-down' : ''}">${m.last}</b>${m.last >= 100 ? '+' : ''}${Math.round((m.last - 100) * 10) / 10}%</span></li>`).join('')}</ul>`
       + (wait2.length ? `<p class="sec-note">전투력 기록 부족: ${wait2.map((m) => esc(nameOf(d, m.id))).join(', ')}</p>` : '')
-      + `<p class="sec-note">기간 출발 전투력 (전날 기록이 있으면 그날 값) = 100 (점선). 110 이면 출발보다 10% 오름. 전투력이 없는 날은 선이 끊김${far ? `. ${FAR} 넘는 선은 위 끝에 붙여 그림` : ''}</p>`;
+      + `<p class="sec-note">기간 출발 전투력 (전날 기록이 있으면 그날 값) = 100 (점선). 빈 구간 = 전투력 기록 없음${far ? `. ${FAR} 넘는 선은 위 끝에 붙여 그림` : ''}</p>`;
   },
 };

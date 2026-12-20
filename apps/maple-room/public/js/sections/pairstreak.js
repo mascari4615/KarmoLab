@@ -13,12 +13,12 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const r = d.pairs;
     $('psCount').textContent = `짝 ${num(r.total)}개`;
-    if (r.total === 0) { el.innerHTML = '<div class="empty">멤버가 둘 이상이면 짝마다 연속이 생겨요</div>'; return; }
-    if (!r.ready || !r.pairs.length) { el.innerHTML = '<div class="empty">두 사람이 같은 날 함께 오르면 짝 연속이 시작돼요</div>'; return; }
+    if (r.total === 0) { el.innerHTML = '<div class="empty">멤버 2명부터</div>'; return; }
+    if (!r.ready || !r.pairs.length) { el.innerHTML = '<div class="empty">짝 연속 없음</div>'; return; }
     const day = d.past ? '그날' : '오늘';
     const state = (p) => (p.state === 'both' ? `<span class="d4-up">${day} 이어짐</span>` : p.state === 'broken' ? '<span class="d4-down">끊김</span>' : p.state === 'one' ? `${esc(nameOf(d, p.turn))} 차례` : `${day} 둘 다 아직`);
     const row = (p) => `<li><span class="d4-pair">${who(d, p.a)}${who(d, p.b)}</span><span class="sp-right"><b class="num">${num(p.now)}일</b>${state(p)}${p.best > p.now ? `, 최장 ${num(p.best)}일` : ''}</span></li>`;
     el.innerHTML = `<ul class="sp-list">${r.pairs.map(row).join('')}</ul>`
-      + `<p class="sec-note">같은 날 둘 다 오르면 하루. 지금 연속 순으로 ${num(r.pairs.length)}짝 (최장 ${r.min}일 이상인 짝만)</p>`;
+      + `<p class="sec-note">하루 = 같은 날 둘 다 성장. 현재 연속 순 ${num(r.pairs.length)}짝 (최장 ${r.min}일 이상인 짝만)</p>`;
   },
 };

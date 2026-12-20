@@ -14,13 +14,13 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const sp = d.scoreParts;
-    if (sp.hidden || !sp.rows.length) { el.innerHTML = '<div class="empty">점수는 기록 둘째 날부터 매겨요. 그때 어느 축에서 몇 점이 나왔는지 보여요</div>'; return; }
+    if (sp.hidden || !sp.rows.length) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
     const legend = sp.rows[0].parts.map((p) => `<span class="in-key"><i class="ax-${AXIS.includes(p.axis) ? p.axis : 'exp'}"></i>${esc(p.label)} <small class="num">${num(p.max)}</small></span>`).join('');
     el.innerHTML = `<div class="in-legend">${legend}</div><ul class="in-list">`
       + sp.rows.map((r) => `<li class="in-col"><div class="in-row">${who(d, r.memberId)}<span class="badge">${esc(r.grade)}</span><b class="in-right num">${num(r.score)}</b></div>`
         + `<div class="in-bar" role="img" aria-label="${esc(r.parts.map((p) => `${p.label} ${p.points}점`).join(', '))}">${r.parts.map((p) => `<i class="ax-${esc(p.axis)}" style="width:${(p.points / 10).toFixed(1)}%" title="${esc(p.label)} ${p.points}"></i>`).join('')}</div>`
         + (r.next ? `<small class="in-sub">다음 등급 ${esc(r.next.grade)}까지 <b class="num">${num(r.next.need)}점</b>${r.next.hints.length ? `: ${r.next.hints.map((h) => esc(h.text)).join(' 또는 ')}` : ''}</small>` : '<small class="in-sub">맨 위 등급</small>')
         + '</li>').join('')
-      + '</ul><p class="sec-note">축마다 방 1등 = 만점. 힌트는 다른 사람 값이 그대로일 때 그 축 하나로 채우는 양 (방 1등을 넘어야 하면 빼요)</p>';
+      + '</ul><p class="sec-note">축마다 방 1등 = 만점. 힌트 = 다른 멤버 고정 시 그 축 하나로 채우는 양 (방 1등 초과분 제외)</p>';
   },
 };

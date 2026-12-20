@@ -16,12 +16,12 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const c = d.chemistry;
     $('chemRange').textContent = `${md(c.from)} ~ ${md(c.to)}`;
-    if (d.members.length < 2) { el.innerHTML = '<div class="empty">멤버가 두 명부터 궁합을 재요</div>'; return; }
-    if (!c.ready) { el.innerHTML = `<div class="empty">둘 다 기록이 있는 날이 ${c.rules.minDays}일이 되면 궁합을 재요 (지금 가장 많이 겹친 짝 ${num(c.mostDays)}일)</div>`; return; }
+    if (d.members.length < 2) { el.innerHTML = '<div class="empty">멤버 2명부터</div>'; return; }
+    if (!c.ready) { el.innerHTML = `<div class="empty">겹친 기록 ${c.rules.minDays}일부터 (현재 최다 ${num(c.mostDays)}일)</div>`; return; }
     const shown = open ? c.pairs : c.pairs.slice(0, FIRST);
     el.innerHTML = '<ul class="in-list">' + shown.map((p) => `<li>${who(d, p.a)}<span class="in-amp">&amp;</span>${who(d, p.b)}<span class="in-right">${p.pct == null ? `<small>${esc(p.text)}</small>` : `<b class="num">${num(p.pct)}%</b><small>${esc(p.text)}${p.levelUpsTogether ? `, 같은 날 레벨업 ${num(p.levelUpsTogether)}번` : ''}</small>`}</span></li>`).join('') + '</ul>'
       + (c.pairs.length > FIRST ? `<button type="button" class="small" id="chemMore">${open ? '접기' : `짝 ${num(c.pairs.length)}개 모두`}</button>` : '')
-      + '<p class="sec-note">각자 평소 (28일 평균) 대비 많이 한 날과 적게 한 날이 겹치면 높아요. 레벨 차이는 상관없어요. 50% 는 서로 무관</p>';
+      + '<p class="sec-note">각자 평소 (28일 평균) 대비 많은 날과 적은 날의 겹침 정도. 레벨 차이 무관. 50% = 서로 무관</p>';
     const more = $('chemMore');
     if (more) more.onclick = () => { open = !open; this.render(); };
   },

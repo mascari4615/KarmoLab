@@ -18,7 +18,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const o = d.only;
     $('oyRange').textContent = `${md(o.from)} ~ ${md(o.to)}`;
-    if (!o.ready || o.order.length < 2) { el.innerHTML = '<div class="empty">기록 둘째 날부터, 두 사람 사이에 한쪽만 받은 단계 칭호와 고지를 견줘요</div>'; return; }
+    if (!o.ready || o.order.length < 2) { el.innerHTML = '<div class="empty">멤버 2명, 기록 2일부터</div>'; return; }
     if (!o.order.includes(pickA)) pickA = o.order[0];
     if (!o.order.includes(pickB) || pickB === pickA) pickB = o.order.find((id) => id !== pickA);
     // 짝 열쇠는 멤버 순서 앞 + 뒤
@@ -29,7 +29,7 @@ export default {
     const col = (id, list) => {
       const peak = p.peaks && p.peaks.who === id ? `<li><span class="sx-oy-l">레벨 고지</span><b class="sx-oy-t">${p.peaks.n === 1 ? `Lv.${p.peaks.hi}` : `Lv.${p.peaks.lo}~${p.peaks.hi}`}</b><small>${num(p.peaks.n)}개</small></li>` : '';
       return `<div class="sx-oy-col"><h3 class="sp-sub"><span class="sp-who"><i style="background:${colorById(id)}"></i>${esc(nameOf(d, id))}</span>만 가진 것</h3>`
-        + (list.length || peak ? `<ul class="sx-oy">${peak}${list.map(item).join('')}</ul>` : '<p class="sp-lead">상대에게 없는 것이 없어요</p>') + '</div>';
+        + (list.length || peak ? `<ul class="sx-oy">${peak}${list.map(item).join('')}</ul>` : '<p class="sp-lead">차이 없음</p>') + '</div>';
     };
     el.innerHTML = `<div class="sp-chips" data-row="a">${oneChips(d, pickA, o.order)}</div><div class="sp-chips" data-row="b">${oneChips(d, pickB, o.order.filter((id) => id !== pickA))}</div>`
       + `<div class="sx-oy-cols">${col(pickA, mine)}${col(pickB, theirs)}</div>`

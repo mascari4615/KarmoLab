@@ -86,7 +86,7 @@ export function drawLines(svg, opts) {
   const dates = [...new Set(lines.flatMap((l) => l.points.map((p) => p.d)))].sort();
   const vals = lines.flatMap((l) => l.points.map((p) => p.v)).filter((x) => x != null);
   if (!dates.length || !vals.length) {
-    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">이 기간에 그릴 기록이 아직 없어요</text>`;
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">기간 안 기록 없음</text>`;
     svg.onpointerdown = svg.onpointermove = svg.onpointerleave = svg.onclick = null;
     svg._sig = '';
     return false;
