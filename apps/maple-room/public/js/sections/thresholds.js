@@ -21,7 +21,7 @@ export default {
     const chip = (x) => `<span class="d4-th"><small>${label(d, x)}</small><b class="num">+${exp(x.need)}</b></span>`;
     const doneLine = (m) => { const ok = m.items.filter((x) => x.done); return ok.length ? `<small class="d4-th-done">${ok.map((x) => `${label(d, x)} ${doneText(x)}`).join(', ')}</small>` : ''; };
     const row = (m) => `<li><div class="d4-th-head">${who(d, m.id)}<span class="sp-right">${m.now == null ? '오늘 기록 없음' : `오늘 <b class="num">+${exp(m.now)}</b>`}</span></div>`
-      + `<div class="d4-ths">${m.items.some((x) => !x.done) ? m.items.filter((x) => !x.done).slice(0, 2).map(chip).join('') : '<small class="d4-mute">남은 문턱이 없어요</small>'}</div>${doneLine(m)}</li>`;
+      + `<div class="d4-thr">${m.items.some((x) => !x.done) ? m.items.filter((x) => !x.done).slice(0, 2).map(chip).join('') : '<small class="d4-mute">남은 문턱이 없어요</small>'}</div>${doneLine(m)}</li>`;
     el.innerHTML = `<ul class="sp-list d4-list">${t.members.map(row).join('')}</ul>`
       + `<p class="sec-note">${d.past ? '그날' : '오늘'} 지금까지 오른 양에서 더 필요한 양. 한 칸 위와 오늘 1등은 다른 사람이 더 안 오른다는 가정, 레벨업은 다음 레벨 0% 까지. 가까운 둘만 보여요</p>`;
   },
