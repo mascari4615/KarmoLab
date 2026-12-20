@@ -17,6 +17,8 @@ import { DEFAULT_DAILY_CALLS, TransientError, confirmedUntil, detailDailyCallsFo
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
 import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './collect/snapshot.ts';
+import type { GameAdapter, GameId } from './games/adapter.ts';
+import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
 import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } from './room-settings.ts';
@@ -105,6 +107,8 @@ export interface Member extends CharacterMeta {
 export interface Room {
   code: string;
   name: string;
+  /** 방이 쓰는 게임 (games/registry.ts). 옛 저장본에는 없음 = 읽을 때 maple 로 채움 */
+  game?: GameId;
   createdAt: number;
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
@@ -203,6 +207,8 @@ const isOutOfCalls = (error: unknown): boolean => error instanceof Error && (err
 function migrate(state: State): State {
   for (const room of Object.values(state.rooms)) {
     for (const member of room.members) member.pid ??= newPid();
+    // 게임 칸이 없던 옛 방은 메이플 (저장 버전은 그대로, 다음 저장에 칸이 같이 써짐)
+    room.game ??= DEFAULT_GAME;
     // 활동 시각이 없던 옛 방은 마지막 갱신 시각 (없으면 생성) 부터
     room.lastChangedAt ??= room.refreshedAt || room.createdAt;
   }
@@ -214,6 +220,8 @@ export class MapleRoomStore {
   /** 방 코드 -> 진행 중 작업. 같은 방 작업 겹침 방지 */
   private readonly busy = new Map<string, Promise<void>>();
   private readonly client: NexonMapleClient;
+  /** 게임별 어댑터 (처음 쓸 때 만듦). 게임 서버 호출은 여기를 거침 */
+  private readonly adapters = new Map<GameId, GameAdapter>();
   private readonly statePath: string;
   private readonly now: () => number;
   private readonly roomDailyCalls: number;
@@ -247,6 +255,21 @@ export class MapleRoomStore {
 
   get hasKey(): boolean {
     return this.client.hasKey;
+  }
+
+  /** 게임 id 의 어댑터. 알 수 없거나 준비 중이면 game_unavailable 을 던짐 */
+  adapter(game: GameId = DEFAULT_GAME): GameAdapter {
+    let found = this.adapters.get(game);
+    if (!found) {
+      found = getAdapter(game, { nexon: this.client });
+      this.adapters.set(game, found);
+    }
+    return found;
+  }
+
+  /** 방의 어댑터 (게임 칸이 없는 옛 방은 메이플) */
+  private adapterOf(room: Room): GameAdapter {
+    return this.adapter(room.game);
   }
 
   private load(): State {
@@ -471,7 +494,7 @@ export class MapleRoomStore {
   }
 
   /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
-  createRoom(name: unknown, ip = ''): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
+  createRoom(name: unknown, ip = '', game: GameId = DEFAULT_GAME): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();
     const today = kstDate(this.now());
@@ -487,7 +510,7 @@ export class MapleRoomStore {
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));
     const editKey = crypto.randomBytes(16).toString('hex');
-    const room: Room = { code, name: cleanRoomName(name), createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [] };
+    const room: Room = { code, name: cleanRoomName(name), game, createdAt: this.now(), refreshedAt: 0, openedAt: this.now(), editKeyHash: hashKey(editKey), members: [] };
     this.state.rooms[code] = room;
     if (ipKey) creations[ipKey] = { day: today, count: (creations[ipKey]?.count ?? 0) + 1 };
     this.state.createdToday.count += 1;
@@ -549,14 +572,14 @@ export class MapleRoomStore {
     let handedOff = false;
     try {
       const meter = this.addMeter(room);
-      const found = await this.client.ocidOrMissing(asked, meter);
+      const adapter = this.adapterOf(room);
+      const found = await adapter.resolveId(asked, meter);
       if (found === 'missing') {
         for (const [key, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(key);
         this.missing.set(missKey, this.now());
       }
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
-      const ocid = found;
-      const id = ocid.slice(0, 12);
+      const { id: ocid, display: id } = found;
       const existing = room.members.find((m) => m.id === id);
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
       if (existing) {
@@ -568,7 +591,7 @@ export class MapleRoomStore {
         return { ok: true, member: existing };
       }
       if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
-      const live = await this.client.point(ocid, undefined, meter, true);
+      const live = await adapter.snapshot(ocid, undefined, meter, true);
       if (!live) return { ok: false, error: 'not_found' };
       live.point.d = kstDate(this.now());
       const member: Member = { id, pid: newPid(), ocid, unionDay: live.point.d, liveAt: this.now(), ...live.meta, series: [live.point] };
@@ -644,12 +667,12 @@ export class MapleRoomStore {
       );
       if (!queue.length) return { outOfCalls: false, failed };
       for (const member of queue) {
-        if (this.quotaLeft(room.code) - reserve < CONFIRM_CALLS || this.client.callsLeft < CONFIRM_CALLS) return { outOfCalls: true, failed };
+        if (this.quotaLeft(room.code) - reserve < CONFIRM_CALLS || this.adapterOf(room).callsLeft < CONFIRM_CALLS) return { outOfCalls: true, failed };
         const pending = member.pending!;
         const date = nextDate(member)!;
         room.backfillCursor = publicId(member);
         try {
-          const got = await this.client.point(member.ocid!, date, meter);
+          const got = await this.adapterOf(room).snapshot(member.ocid!, date, meter);
           if (got) MapleRoomStore.upsert(member, got.point, room, this.now());
           pending.splice(pending.indexOf(date), 1);
           if (member.retries) delete member.retries[date];
@@ -697,7 +720,7 @@ export class MapleRoomStore {
     const left = this.cooldownLeft(code);
     if (left > 0) return { ok: false, error: 'cooldown', retryMs: left };
     if (this.quotaLeft(code) === 0) return { ok: false, error: 'quota' };
-    if (this.client.callsLeft === 0) return { ok: false, error: 'budget' };
+    if (this.adapterOf(room).callsLeft === 0) return { ok: false, error: 'budget' };
     room.refreshedAt = this.now();
     this.lock(code).hold(this.refreshAll(room));
     return { ok: true };
@@ -727,11 +750,12 @@ export class MapleRoomStore {
    * 갱신에 쓸 ocid. 저장된 ocid 가 있으면 그대로 (닉네임 조회 없음).
    * 옛 저장본은 닉네임으로 찾되, 돌아온 ocid 앞 12자가 멤버 id 와 다르면 남의 캐릭터라 건너뛰고 경고
    */
-  private async resolveOcid(member: Member, meter: CallMeter): Promise<string | null> {
+  private async resolveOcid(adapter: GameAdapter, member: Member, meter: CallMeter): Promise<string | null> {
     if (member.ocid) return member.ocid;
-    const found = await this.client.ocid(member.name, meter);
-    if (!found) return null;
-    if (found.slice(0, 12) !== member.id) {
+    const resolved = await adapter.resolveId(member.name, meter);
+    if (!resolved || resolved === 'missing') return null;
+    const found = resolved.id;
+    if (resolved.display !== member.id) {
       member.warning = 'identity';
       return null;
     }
@@ -752,12 +776,13 @@ export class MapleRoomStore {
     const reserve = opts.reserve ?? 0;
     const withLive = opts.live ?? true;
     const meter = this.meter(room, reserve);
+    const adapter = this.adapterOf(room);
     const roomLeft = () => Math.max(0, this.quotaLeft(room.code) - reserve);
     let failed = 0;
     const order = room.members.filter((m) => !m.hidden).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
     for (const member of order) {
       try {
-        const ocid = await this.resolveOcid(member, meter);
+        const ocid = await this.resolveOcid(adapter, member, meter);
         if (!ocid) continue;
         const today = kstDate(this.now());
         // 실시간으로만 받은 지난 날은 확정값으로 다시 받음
@@ -778,8 +803,8 @@ export class MapleRoomStore {
         // 실시간 union 은 하루 한 번. 같은 날 다음 갱신은 그날 받은 값을 이어 씀
         const withUnion = member.unionDay !== today;
         // 한 점을 다 못 받을 몫이면 이 멤버는 부르지 않음 (basic, stat 만 받고 union 에서 막히면 그 호출이 버려짐). union 을 이미 받은 뒤 멤버는 2회로 될 수 있어 다음으로
-        if (roomLeft() < (withUnion ? 3 : 2) || this.client.callsLeft < (withUnion ? 3 : 2)) continue;
-        const live = await this.client.point(ocid, undefined, meter, withUnion);
+        if (roomLeft() < (withUnion ? 3 : 2) || adapter.callsLeft < (withUnion ? 3 : 2)) continue;
+        const live = await adapter.snapshot(ocid, undefined, meter, withUnion);
         if (live) {
           live.point.d = today;
           if (withUnion) member.unionDay = today;
@@ -865,7 +890,7 @@ export class MapleRoomStore {
     if (this.closing) return 'closing';
     const visible = room.members.filter((m) => !m.hidden);
     if (!visible.length || !this.hasKey) return 'empty';
-    if (this.client.callsLeft < CONFIRM_CALLS) return 'budget';
+    if (this.adapterOf(room).callsLeft < CONFIRM_CALLS) return 'budget';
     const today = kstDate(this.now());
     const until = confirmedUntil(this.now());
     const waiting = visible.filter((m) => !m.liveAt || kstDate(m.liveAt) !== today).length;
@@ -948,13 +973,15 @@ export class MapleRoomStore {
     const guard = this.lock(code);
     try {
       const meter = this.addMeter(room);
-      const found = await this.client.ocidOrMissing(asked, meter);
-      if (found === 'missing') this.missing.set(missKey, this.now());
-      if (!found || found === 'missing') return 'not_found';
+      const adapter = this.adapterOf(room);
+      const resolved = await adapter.resolveId(asked, meter);
+      if (resolved === 'missing') this.missing.set(missKey, this.now());
+      if (!resolved || resolved === 'missing') return 'not_found';
+      const found = resolved.id;
       // 숨긴 멤버도 (되돌리면 멤버와 페이서로 겹쳐 그려짐)
-    if (room.members.some((m) => m.id === found.slice(0, 12))) return 'member';
+    if (room.members.some((m) => m.id === resolved.display)) return 'member';
       if (current?.ocid === found) return 'same';
-      const live = await this.client.point(found, undefined, meter, false);
+      const live = await adapter.snapshot(found, undefined, meter, false);
       if (!live) return 'not_found';
       live.point.d = kstDate(this.now());
       const entry = { ocid: found, name: live.meta.name || asked, cls: live.meta.cls, created: live.meta.created, series: [live.point], at: this.now() };
@@ -1037,7 +1064,7 @@ export class MapleRoomStore {
 
   /** 오늘 넥슨 전체 예산에서 남은 호출 수 */
   get budgetLeft(): number {
-    return this.client.callsLeft;
+    return this.adapter().callsLeft;
   }
 
   /** 주간 계정 수집 (collect/weekly.ts) 이 같은 클라이언트 (하루 예산 하나) 로 부르고, 멤버 weekly 를 고친 뒤 저장 */

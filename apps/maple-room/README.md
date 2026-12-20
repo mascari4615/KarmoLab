@@ -511,6 +511,31 @@ npm run typecheck
 - 새 API: `src/routes/<이름>.ts` (`Route` 하나 export) + `app.ts` 목록에 한 줄
 - 시험 서버: `server.listen(0)` 대신 `src/test-listen.ts` 의 `base = await listen(server)`. Windows 동적 포트가 fetch 막힌 포트 (6000, 6665 등) 를 줄 수 있어 닫고 다시 받음. 날 `listen(0` 는 `test-listen.test.ts` 래칫이 막음
 
+## 게임 이음새 (`src/games/`)
+
+방은 게임 하나를 고름 (`room.game`, 기본 `maple`, 옛 저장본은 읽을 때 `maple`). 저장 버전은 그대로 1, 칸은 다음 저장에 써짐.
+
+- 인터페이스 `games/adapter.ts` `GameAdapter`: `id`, `displayName`, `hasKey`, `supportsBackfill`, `callsLeft`, `resolveId(nick, meter?)` (식별자, `'missing'`, null), `snapshot(id, date?, meter?, withUnion?)` (날짜 없음 = 실시간, 기존 `Point` 와 `CharacterMeta` 를 그대로 돌려줌), 표시 훅 `progress`, `formatProgress`, `levelLabel`
+- 메이플 `games/maple.ts` 는 `NexonMapleClient` 를 감싸 위임만 함. 하루 호출 예산, 방 몫 meter, 429 재시도는 클라이언트 안쪽 그대로
+- 목록 `games/registry.ts` `GAMES`: `available` 만 방을 만들 수 있음. `planned` (TFT) 는 `GET /api/games` 에 보이되 `POST /api/rooms { game }` 는 400 `game_unavailable`
+- `store.ts` 의 넥슨 직접 호출 (닉네임 조회, 하루 점, 남은 호출 수) 은 `store.adapter()` 를 거침
+
+새 게임 붙이는 법:
+
+1. `games/<게임>.ts` 에 `GameAdapter` 구현 (순수 데이터층은 그 게임 폴더에)
+2. `registry.ts` 의 `GAMES` 항목을 `status: 'available'` 과 `create` 로 바꾸고 `GameDeps` 에 클라이언트 추가
+3. 그 게임에 맞는 구역만 켬. 구역 선택은 아직 없음 (아래 미일반화)
+
+일부러 일반화하지 않은 것 (지금은 메이플 전용):
+
+- `derive/*` 와 `sections/*` 전체: 경험치 표, 레벨, 시즌 시작 `SEASON_START`, 레벨 200과 300 같은 상수
+- 화면 글자 `Lv`, `억`, `경험치` 와 화면 코드 `public/js`
+- 장비, 심볼, 헥사, 주간 수집 (`collect/equipment.ts`, `snapshot.ts`, `weekly.ts`) 은 넥슨 클라이언트를 직접 받음. 어댑터 뒤로 안 옮김
+- 상세 탭 수집기 (`DetailCollector`) 와 상세 몫 (`poolUsed('detail')`)
+- 저장된 점 모양 `{lv, rate, power, union}` 은 메이플 모양 그대로
+
+LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장과 추월 계산은 올라가기만 한다고 가정하므로, TFT 방은 그 가정에 기대지 않는 줄인 구역 집합만 써야 함.
+
 ## 병렬 작업 규칙
 
 여러 작업이 동시에 붙어도 충돌이 줄 단위 (등록 목록 한 줄) 로만 나게 파일을 나눈다. 자기 묶음 파일만 고치고, 공용 파일 (`core.js`, `chart.js`, `app.css`, `store.ts`, `collect/nexon.ts`, `http.ts`) 을 바꿔야 하면 한 커밋에 그 변경만 먼저 올리고 알린다.

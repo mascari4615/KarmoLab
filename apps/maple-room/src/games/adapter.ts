@@ -1,0 +1,45 @@
+/**
+ * 게임 이음새. 방이 하나의 게임을 골라 쓰는 자리 (지금은 메이플만 열림).
+ * - 저장소 (store.ts) 는 게임 서버를 직접 안 부르고 이 인터페이스로만 부름
+ * - 타입은 기존 것을 그대로 씀 (Point, CharacterMeta, CallMeter). 병렬 타입을 만들지 않음
+ * - 새 게임 = 어댑터 하나 + registry.ts 한 줄 + 게임별 화면 구역. 방법은 README 의 게임 이음새 절
+ */
+import type { CallMeter, CharacterMeta, Point } from '../collect/nexon.ts';
+
+/** 열려 있거나 준비 중인 게임 id. 저장 파일의 room.game 값 */
+export type GameId = 'maple' | 'tft';
+
+/** 어댑터가 돌려주는 하루 점. 기존 NexonMapleClient.point 의 반환형 그대로 (point 가 저장되는 {lv, rate, power, union} 모양) */
+export interface DaySnapshotResult {
+  point: Point;
+  meta: CharacterMeta;
+  /** union 을 이번 호출에서 받았나 (실시간은 하루 한 번만 받음) */
+  unionFetched: boolean;
+}
+
+/** 닉네임 조회 결과. id = 게임 쪽 전체 식별자 (메이플 ocid), display = 방 안 짧은 멤버 키 (메이플 ocid 앞 12자) */
+export interface ResolvedId {
+  id: string;
+  display: string;
+}
+
+export interface GameAdapter {
+  readonly id: GameId;
+  readonly displayName: string;
+  /** 게임 서버 키가 있나 (없으면 조회만, 추가와 갱신은 막힘) */
+  readonly hasKey: boolean;
+  /** 날짜별 과거 값을 부를 수 있나. 없으면 과거 채우기를 하지 않아야 함 */
+  readonly supportsBackfill: boolean;
+  /** 오늘 남은 호출 수 (하루 예산 meter 는 어댑터 안쪽 몫) */
+  readonly callsLeft: number;
+  /** 닉네임 -> 식별자. 'missing' = 확정 없음 (잠시 기억), null = 모름이나 일시 실패 (기억 금지) */
+  resolveId(nick: string, meter?: CallMeter): Promise<ResolvedId | 'missing' | null>;
+  /** 하루 점. date 없음 = 실시간. withUnion 은 게임이 지원하는 하루 한 번 값 (생략 = 날짜 있을 때만) */
+  snapshot(id: string, date?: string, meter?: CallMeter, withUnion?: boolean): Promise<DaySnapshotResult | null>;
+  /** 순위 비교용 한 숫자 (높을수록 앞) */
+  progress(point: Pick<Point, 'lv' | 'rate'>): number;
+  /** 화면 글자 (예: Lv.285 12.5%) */
+  formatProgress(point: Pick<Point, 'lv' | 'rate'>): string;
+  /** 단계 이름 (예: Lv.285) */
+  levelLabel(point: Pick<Point, 'lv'>): string;
+}

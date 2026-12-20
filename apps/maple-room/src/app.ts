@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DailyHmac } from './daily-hmac.ts';
 import type { MapleRoomStore } from './store.ts';
 import { BadBody, clientIp, normalizeIp, send, type Route } from './http.ts';
+import { gamesRoute } from './routes/games.ts';
 import { roomsRoute, type RoomsOptions } from './routes/rooms.ts';
 import { demoRoute } from './routes/demo.ts';
 import { derivedRoute } from './routes/derived.ts';
@@ -89,6 +90,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   const social = options.social ?? new SocialStore(null, options.now);
   const routes: Route[] = [
     healthRoute(build),
+    gamesRoute(),
     imgRoute(options.imageCacheDir ?? path.join(os.tmpdir(), 'maple-room-img'), { trustProxy: options.trustProxy, ...options.img }),
     derivedRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/derived)
     detailRoute(store, options.collector ?? new DetailCollector(new NexonMapleClient(undefined)), demoPath),

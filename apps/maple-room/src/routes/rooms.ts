@@ -3,7 +3,7 @@
  * - 편집 키는 X-Edit-Key 머리글로. 주소창에는 # 뒤에만 있어 서버 기록과 Referer 에 안 남음
  * - 방 목록 API 없음 (검색 제외 정책)
  *
- * - POST /api/rooms                               { name }          -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도)
+ * - POST /api/rooms                               { name, game? }   -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도). game 기본 maple, 모르거나 준비 중이면 400 game_unavailable
  * - GET  /api/rooms/:code                                           -> 방. 6시간 지난 방은 자동 갱신 시작
  * - POST /api/rooms/:code/members                 { nickname }      -> 방 (편집 키)
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김. id = 공개 id
@@ -15,6 +15,7 @@ import { isValidMemberId, isValidNickname, isValidRoomCode, publicId, type Maple
 import { clientIp, isJsonRequest, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { equipmentView } from '../collect/equipment.ts';
 import { registerImage } from './img.ts';
+import { DEFAULT_GAME, isAvailableGame } from '../games/registry.ts';
 
 export interface RoomsOptions {
   /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
@@ -48,6 +49,7 @@ function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
   return {
     code: room.code,
     name: room.name,
+    game: room.game ?? DEFAULT_GAME,
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
     canEdit,
@@ -108,7 +110,10 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       if (!isJsonRequest(req)) return send(res, 415, { error: 'content_type' }, { Connection: 'close' });
       const body = await readJson(req);
       if (options.createSecret && !sameSecret(options.createSecret, req.headers['x-create-secret'])) return send(res, 403, { error: 'create_secret' });
-      const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))));
+      // 게임 선택은 방 생성 한도를 쓰기 전에 거절
+      const game = body.game ?? DEFAULT_GAME;
+      if (!isAvailableGame(game)) return send(res, 400, { error: 'game_unavailable' });
+      const created = store.createRoom(body.name, normalizeIp(clientIp(req, Boolean(options.trustProxy))), game);
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
