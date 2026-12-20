@@ -42,3 +42,10 @@ test('옮긴 도구 옛 주소는 KarmoEdit 으로', () => {
   assert.equal(movedToolUrl('lab.mascari4615.com', '/t/calc/'), null);
   assert.equal(movedToolUrl('blog.mascari4615.com', '/t/meok/'), null);
 });
+test('help 는 고객센터 배포에서, 뿌리 그대로', async () => {
+  const { originFor } = await import('../src/route.mjs');
+  assert.equal(kindOf('help.mascari4615.com'), 'help');
+  assert.equal(originPath('help.mascari4615.com', '/'), '/');
+  assert.equal(originPath('help.mascari4615.com', '/privacy/'), '/privacy/');
+  assert.equal(originFor('help.mascari4615.com', 'x'), 'https://karmo-help.pages.dev');
+});

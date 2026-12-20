@@ -13,6 +13,7 @@ export const ROOT_BY_HOST = {
   dash: '/',
   blog: '/',
   edit: '/',
+  help: '/',
 };
 
 /* 호스트마다 **제 배포**로 (Cloudflare Pages 프로젝트 셋, 2026-09-23).
@@ -23,6 +24,8 @@ export const ORIGIN_BY_HOST = {
   blog: 'https://karmolab-blog.pages.dev',
   dash: 'https://karmolab-dash.pages.dev',
   edit: 'https://karmo-edit.pages.dev',
+  // 고객센터 (apps/help). 이름 연결은 wrangler.toml routes 에 help 줄을 더할 때 (DNS 생성, 사용자 승인 뒤)
+  help: 'https://karmo-help.pages.dev',
 };
 
 export function originFor(host, fallback) {
