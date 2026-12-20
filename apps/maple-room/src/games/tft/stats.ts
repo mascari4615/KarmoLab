@@ -49,6 +49,16 @@ export function placementsOf(puuid: string, matches: TftMatchDto[]): number[] {
   return out;
 }
 
+/** 한 사람의 판별 등수와 시각, 시간순 (같은 시각은 입력 순서). 범위 밖 등수와 그 사람이 없는 매치는 건너뜀 */
+export function placementTimeline(puuid: string, matches: TftMatchDto[]): Array<{ placement: number; at: number }> {
+  const out: Array<{ placement: number; at: number }> = [];
+  for (const m of matches) {
+    const me = m.info.participants.find((x) => x.puuid === puuid);
+    if (me && Number.isInteger(me.placement) && me.placement >= 1 && me.placement <= 8) out.push({ placement: me.placement, at: m.info.game_datetime });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 export function matchesOnDay(day: string, matches: TftMatchDto[]): TftMatchDto[] {
   return matches.filter((m) => kstDay(m.info.game_datetime) === day);
 }

@@ -589,9 +589,10 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 | --- | --- |
 | `lv` | 랭크 점수 (Iron IV 0LP = 0, 단계 +100, 마스터 이상 2800 + LP). 배치 전 = 0. 순위 비교와 변화 판정이 옛 코드에서도 굴러가게 |
 | `rate`, `power`, `union` | `null` |
-| 추가 칸 | `rankScore` (배치 전 null), `tier`, `rank`, `lp`, `wins` (1등), `losses` (2~8등), `games`, `avgPlacement`, `top4Rate` (그날 랭크 큐 1100 만, `TFT_COUNTED_QUEUES` 한 곳), `tierLabel` (Gold II, Master, 배치 전) |
+| 추가 칸 | `rankScore` (배치 전 null), `tier`, `rank`, `lp`, `wins` (1등), `losses` (2~8등), `games`, `avgPlacement`, `top4Rate` (그날 랭크 큐 1100 만, `TFT_COUNTED_QUEUES` 한 곳), `tierLabel` (Gold II, Master, 배치 전), `placements` (그날 판별 등수 1~8, 시간순, 선택 칸: 없다 = 모름, 빈 배열 = 그날 0판), `lastGameAt` (그날 마지막 판 epoch ms, 판이 있을 때만). 등수와 시각뿐이고 닉네임은 안 저장, 새 Riot 호출 없음 (그날 매치 상세에서). 어제 마감 점에는 없음 |
 
 - `progress(point)` = 랭크 점수 `bigint` (내려갈 수 있음, 배치 전 = -1n), `formatProgress` = `Gold II 47LP`, `levelLabel` = `Gold II`. 멤버 `cls` 칸에 단계 글자가 들어감
+- 최근 판 줄 (`public/js/tftrecent.js`, 순위 줄 `.meta` 끝): 점마다의 `placements` 를 날짜순으로 이어 최근 20판 (최근순 칸, 색과 높이 = 등수), 평균 등수, 4위 이내 %, 1등 수. 오늘 0판이면 마지막 판 때와 7일 판 수가 붙음. `placements` 가 없는 옛 점은 건너뛰고 하나도 없으면 줄 자체가 없음 (계산은 화면, 시험 `src/screen-tft-recent.test.ts`)
 - 옛 저장본: 읽을 때 (`migrate`) `lv` 만 있는 TFT 점에 `rankScore`, `tierLabel` 을 채우고 `ocid` 칸에 있던 puuid 는 `puuid` 로 옮김. 메이플 저장본과 `game` 칸 없는 방은 그대로
 - 방 응답 `budgetLeft`, `quotaLeft` 는 TFT 방에서 Riot 계량기의 남은 수. `refresh` 간격 (60초) 과 자동 갱신 간격은 메이플과 같은 규칙
 - 호출 몫 (`store.ts`, 메이플 추가 몫 `addMeter` 와 같은 틀, 몫은 메이플과 따로 셈): 멤버 추가 시도 (성공 + 없음) 는 방마다 하루 24 (`ROOM_TFT_ADD_DAILY_ATTEMPTS`), 서비스 전체 100 (`TFT_ADD_DAILY_ATTEMPTS`), 넘으면 Riot 호출 없이 `add_quota` (429). 방마다 하루 Riot 호출 120 (`ROOM_TFT_DAILY_CALLS`, 추가, 갱신, 매일 수집 전부), 넘으면 `quota` 로 그 방만 멈춤. 어댑터가 호출마다 방 계량기를 전역 Riot 계량기보다 먼저 지남
