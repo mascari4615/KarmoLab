@@ -65,9 +65,12 @@ const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'), undefin
 const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'), undefined, 2000);
 const production = process.env.NODE_ENV === 'production';
 const ownerSecret = loadOwnerSecret(dataDir, production);
+// 롤토체스를 모두에게 여는 스위치. 저장소 변수 MAPLE_ROOM_TFT_OPEN -> 배포가 넣음. 정확히 'true' 만 켬
+const tftOpen = process.env.MAPLE_ROOM_TFT_OPEN === 'true';
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     ownerSecret,
+    tftOpen,
     trustProxy: isLoopbackHost(host),
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
     // 상세 몫은 예산의 10% (방 몫, 추가 몫과 합쳐 예산 안), 사용 수는 호출 수 파일에
@@ -133,5 +136,5 @@ startDaily();
 const tftStatus = { fixtures: '가짜 데이터 (TFT_FIXTURES)', key: '키 있음', none: '없음' }[tftMode() ?? 'none'];
 if (!stopping) server.listen(port, host, () => {
   console.log(`[maple-room] TFT: ${tftStatus}`);
-  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 방 만들기와 라이엇 ID 추가 ${ownerSecret ? '소유자만' : '열림'}, IP 비밀 ${(process.env[IP_SECRET_ENV]?.length ?? 0) >= IP_SECRET_MIN_LENGTH ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
+  console.log(`[maple-room] http://${host}:${port}/ (넥슨 키 ${store.hasKey ? '있음' : '없음'}, 롤토체스 ${ownerSecret && !tftOpen ? '소유자만' : '열림'}, IP 비밀 ${(process.env[IP_SECRET_ENV]?.length ?? 0) >= IP_SECRET_MIN_LENGTH ? '있음' : '없음'}, 저장 ${dataDir}, 하루 예산 ${dailyBudget})`);
 });

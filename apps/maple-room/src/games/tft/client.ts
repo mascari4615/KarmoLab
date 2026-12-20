@@ -6,7 +6,8 @@
  */
 import { RANKED_QUEUE_TYPE, type RiotAccountDto, type TftLeagueEntryDto, type TftMatchDto } from './types.ts';
 
-export type TftErrorKind = 'not_found' | 'bad_key' | 'rate_limited' | 'upstream';
+/** bad_id = 이 키로 못 푸는 식별값 (Riot 은 식별값을 앱마다 다르게 줌. 다른 앱의 키로 바꾸면 옛 값이 400) */
+export type TftErrorKind = 'bad_id' | 'not_found' | 'bad_key' | 'rate_limited' | 'upstream';
 
 export class TftError extends Error {
   readonly kind: TftErrorKind;
@@ -158,6 +159,7 @@ export class TftClient {
       }
       throw new TftError('rate_limited', '호출 한도 초과. 잠시 뒤 다시 시도', s);
     }
+    if (s === 400 && url.includes('/by-puuid/')) throw new TftError('bad_id', '이 키로 못 읽는 식별값', s);
     throw new TftError('upstream', `Riot 서버 오류 (${s})`, s);
   }
 }

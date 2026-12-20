@@ -75,7 +75,7 @@ const TFT = {
     duplicate: '이미 있는 계정',
     owner_only: 'Riot ID 추가는 준비 중',
   },
-  warnIdentity: 'Riot ID 확인 필요 (다른 계정이 같은 Riot ID 를 씀)',
+  warnIdentity: 'Riot ID 확인 필요 (이름이 바뀌었거나 다른 계정이 씀, 지금 이름으로 다시 넣으면 이어짐)',
   refreshFailed: (n) => `Riot 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: 'Riot 기록 받는 중',
   // 순위 점수 = 티어, 단계, LP 를 한 숫자로 (1점 = 1LP). 큰 단위 없음

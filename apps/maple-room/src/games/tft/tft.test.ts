@@ -190,6 +190,6 @@ describe('일일 스냅샷', () => {
 
 describe('고지 문구', () => {
   it('한국어와 영어 둘 다 있음', () => {
-    assert.ok(RIOT_DISCLAIMER_KO.includes('Riot Games') && RIOT_DISCLAIMER_EN.includes('not endorsed'));
+    assert.ok(RIOT_DISCLAIMER_KO.includes('Riot Games') && RIOT_DISCLAIMER_EN.startsWith("KarmoGG isn't endorsed by Riot Games"));
   });
 });

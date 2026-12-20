@@ -297,10 +297,16 @@ async function seasonDefault() {
   } catch { /* 문구 기본값 그대로 */ }
 }
 
-/** 만들기 칸은 서버가 열어 둘 때만 */
+const gamePicks = () => [...$('obCreate').querySelectorAll('[name=game]')];
+
+/** 만들기 칸은 서버가 열어 둘 때만. 아직 안 연 게임 (soon) 은 못 고름 */
 async function createDoor() {
   try {
     const d = await fetch(API).then((r) => r.json());
+    for (const pick of gamePicks()) {
+      pick.disabled = (d.soon || []).includes(pick.value);
+      pick.parentElement.querySelector('small')?.classList.toggle('hide', !pick.disabled);
+    }
     if (d.create === 'open') for (const id of ['obCreate', 'obHow', 'nfNew']) $(id).classList.remove('hide');
   } catch { /* 못 물으면 닫힌 채로 */ }
 }
@@ -320,7 +326,7 @@ async function create(e) {
   $('make').disabled = true;
   say($('makeMsg'), '방 만드는 중');
   try {
-    const r = await api(API, 'POST', { name: $('roomName').value });
+    const r = await api(API, 'POST', { name: $('roomName').value, game: gamePicks().find((p) => p.checked)?.value });
     say($('makeMsg'), '');
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
@@ -331,6 +337,8 @@ async function create(e) {
 // Node 시험 (src/screen-onboard.test.ts) 이 parseNicknames 만 불러도 끝나게 문서가 있을 때만
 if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
+  // 시즌 시작일은 메이플 방 이야기
+  $('obCreate').addEventListener('change', (e) => { if (e.target.name === 'game') $('obSeason').classList.toggle('hide', e.target.value !== 'maple'); });
   $('obOpen').addEventListener('submit', openRoom);
   createDoor();
   landingPreview();

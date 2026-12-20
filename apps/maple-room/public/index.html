@@ -58,6 +58,12 @@
     <p class="ob-lead">방 링크만 있으면 열림, 매일 새벽 자동 기록</p>
     <div id="obMine" class="ob-mine hide"></div>
     <form id="obCreate" class="ob-create hide">
+      <!-- 게임 고르기. 아직 안 연 게임은 js/onboard.js 가 못 고르게 하고 「준비 중」 -->
+      <fieldset class="ob-games">
+        <legend class="ob-label">게임</legend>
+        <label><input type="radio" name="game" value="maple" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/></svg>메이플</label>
+        <label><input type="radio" name="game" value="tft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>롤토체스<small class="hide">준비 중</small></label>
+      </fieldset>
       <label for="roomName" class="ob-label">방 이름 <span>(비워 두면 친구방)</span></label>
       <input id="roomName" placeholder="예: 주말 모임방" maxlength="30" autocomplete="off">
       <button id="make" type="submit" class="primary">방 만들기</button>
@@ -84,6 +90,7 @@
     </div>
     <a class="ob-pv-go" href="#demo">메이플 예시 방 둘러보기</a>
   </div>
+  <a class="ob-legal" href="/legal">Data based on NEXON Open API</a>
 </section>
 
 <!-- 셸. 방 머리 (이름, 갱신, 링크) 아래에 js/shell.js 가 기둥 둘을 만듦: 옆 = 오늘 1등 머리 카드 #headline + 순위, 본 = 탭 바 + 구역 (js/sections/index.js 순서) -->
@@ -112,7 +119,7 @@
   <!-- 방 첫 화면. js/home.js 가 채움 -->
   <div id="home"></div>
   <p class="msg num" id="msg" role="status"></p>
-  <footer class="room-foot"><p class="data-age num" id="dataAge"></p><p class="num" id="quota"></p><a id="legalLink" class="icon hide" href="/legal" aria-label="정보" title="정보"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></a></footer>
+  <footer class="room-foot"><p class="data-age num" id="dataAge"></p><p class="num" id="quota"></p><a id="legalLink" class="icon" href="/legal" aria-label="정보" title="정보"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></a></footer>
 </div>
 </main>
 <script type="module" src="js/main.js"></script>

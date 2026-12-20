@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { createHandler, redactPath, DEFAULT_PORT } from './app.ts';
 import { DailyHmac } from './daily-hmac.ts';
-import { MapleRoomStore, MAX_ROOMS, ROOM_CREATES_PER_DAY, ROOM_DAILY_CALLS, cleanRoomName, isValidRoomCode, roomDailyCallsFor } from './store.ts';
+import { MapleRoomStore, MAX_ROOMS, OWNER_CREATES_PER_DAY, OWNER_ROOMS, ROOM_CREATES_PER_DAY, ROOM_DAILY_CALLS, cleanRoomName, isValidRoomCode, roomDailyCallsFor } from './store.ts';
 import { normalizeIp } from './http.ts';
 import { NexonMapleClient, kstDate, type Fetcher } from './collect/nexon.ts';
 import { listen as listenLocal } from './test-listen.ts';
@@ -498,7 +498,8 @@ describe('방 정책 (사용자 결정 2026-12-18)', () => {
     assert.match((await fetch(`${baseUrl}/`)).headers.get('x-robots-tag') ?? '', /noindex/);
     assert.match((await fetch(`${baseUrl}/api/demo`)).headers.get('x-robots-tag') ?? '', /noindex/);
     assert.equal((await fetch(`${baseUrl}/api/rooms`, { method: 'PUT' })).status, 405);
-    assert.deepEqual(await (await fetch(`${baseUrl}/api/rooms`)).json(), { create: 'open' }, '방 목록은 안 냄');
+    // soon 값은 이 PC 에 Riot 키가 있는지에 따라 다름
+    assert.deepEqual(Object.keys((await (await fetch(`${baseUrl}/api/rooms`)).json()) as object), ['create', 'soon'], '방 목록은 안 냄');
     assert.match(await (await fetch(`${baseUrl}/robots.txt`)).text(), /Disallow: \//);
   });
 
@@ -628,19 +629,45 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     await new Promise<void>((r) => s.close(() => r()));
   });
 
-  it('운영자 비밀이 설정되면 방 생성에 필요', async () => {
+  it('운영: 메이플 방은 누구나 (IP 하루 2개), 소유자 몫은 남기고, 롤토체스 방은 소유자만', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-room-secret-'));
-    const guarded = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => NOW);
+    const now = NOW;
+    const guarded = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 's.json'), () => now);
     const { server: s, base } = await listen(createHandler(guarded, publicDir, demoPath, { ownerSecret: 'open-sesame', trustProxy: true }));
-    const make = (secret?: string) => fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Owner-Secret': secret } : {}) }, body: '{}' });
-    assert.deepEqual(await (await fetch(`${base}/api/rooms`)).json(), { create: 'owner' });
-    const none = await make();
-    assert.equal(none.status, 403);
-    assert.equal(((await none.json()) as { error: string }).error, 'create_secret');
-    assert.equal((await make('wrong')).status, 403);
-    for (let i = 0; i < ROOM_CREATES_PER_DAY; i += 1) assert.equal((await make('open-sesame')).status, 200, '소유자는 IP 별 하루 2개에 안 걸림');
-    assert.equal((await make('open-sesame')).status, 429, '서비스 하루 상한은 그대로');
+    const make = async (ip: string, secret?: string, body = '{}') => {
+      const res = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...(secret ? { 'X-Owner-Secret': secret } : {}) }, body });
+      return [res.status, ((await res.json()) as { error?: string }).error];
+    };
+    assert.deepEqual(await (await fetch(`${base}/api/rooms`)).json(), { create: 'open', soon: ['tft'] });
+    assert.deepEqual(await make('198.51.100.1', undefined, '{"game":"tft"}'), [403, 'owner_only']);
+    assert.deepEqual(await make('198.51.100.1', 'wrong', '{"game":"tft"}'), [403, 'owner_only']);
+    assert.equal((await make('198.51.100.1'))[0], 200);
+    assert.equal((await make('198.51.100.1', 'wrong'))[0], 200, '틀린 값은 보통 사람으로');
+    assert.deepEqual(await make('198.51.100.1'), [429, 'ip_limit']);
+    for (let i = 2; i < ROOM_CREATES_PER_DAY - OWNER_CREATES_PER_DAY; i += 1) assert.equal((await make(`198.51.100.${i}`))[0], 200);
+    assert.deepEqual(await make('198.51.100.99'), [429, 'day_limit']);
+    assert.equal((await make('198.51.100.1', 'open-sesame'))[0], 200, '남이 하루치를 다 써도 소유자는 하나 더, IP 상한도 안 봄');
+    assert.deepEqual(await make('198.51.100.1', 'open-sesame'), [429, 'day_limit'], '서비스 하루 상한은 그대로');
     await new Promise<void>((r) => s.close(() => r()));
+    // 스위치를 켜면 (Riot 운영용 키 승인 뒤) 롤토체스도 같은 한도로 누구나
+    process.env.TFT_FIXTURES = '1';
+    const opened = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 'o.json'), () => now);
+    const on = await listen(createHandler(opened, publicDir, demoPath, { ownerSecret: 'open-sesame', trustProxy: true, tftOpen: true }));
+    assert.deepEqual(await (await fetch(`${on.base}/api/rooms`)).json(), { create: 'open', soon: [] });
+    const tft = () => fetch(`${on.base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.1' }, body: '{"game":"tft"}' });
+    const first = (await (await tft()).json()) as { game: string; games: Array<{ id: string; ownerAdds?: boolean }> };
+    assert.equal(first.game, 'tft');
+    assert.ok(first.games.every((g) => !g.ownerAdds));
+    assert.equal((await tft()).status, 200);
+    assert.equal((await tft()).status, 429);
+    await new Promise<void>((r) => on.server.close(() => r()));
+    delete process.env.TFT_FIXTURES;
+    // 방 자리도 소유자 몫을 남김
+    const many = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 'm.json'), () => now, { createsPerDay: 1000 });
+    for (let i = 0; i < MAX_ROOMS - OWNER_ROOMS; i += 1) assert.equal(typeof many.createRoom('방', '', 'maple', true), 'object');
+    assert.equal(many.createRoom('방', '', 'maple', true), 'full');
+    for (let i = 0; i < OWNER_ROOMS; i += 1) assert.equal(typeof many.createRoom('방'), 'object');
+    assert.equal(many.createRoom('방'), 'full');
   });
 
   it('빈 방은 열어 두어도 생성 뒤 하루, 안 열린 방은 30일 뒤 정리하고 기록 있는 방은 보관 파일로', async () => {

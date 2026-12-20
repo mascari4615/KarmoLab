@@ -51,7 +51,9 @@ export interface GameAdapter {
   recentIds?(id: string, start: number, count: number, meter?: CallMeter): Promise<string[]>;
   /** 판 하나에서 이 사람의 시각과 등수 (안 세는 판은 등수 null). 게임이 지원할 때만 */
   recentGame?(id: string, gameId: string, meter?: CallMeter): Promise<CheckedGame>;
-  /** 하루 점. date 없음 = 실시간. withUnion 은 게임이 지원하는 하루 한 번 값 (생략 = 날짜 있을 때만) */
+  /** 이 판에 이 사람이 있나 (식별값을 다시 찾은 뒤 같은 사람인지). 게임이 지원할 때만. null = 판이 없어져 모름 */
+  playedIn?(id: string, gameId: string, meter?: CallMeter): Promise<boolean | null>;
+  /** 하루 점. 다른 앱의 키로 받은 식별값이면 'bad_id' 오류. date 없음 = 실시간. withUnion 은 게임이 지원하는 하루 한 번 값 (생략 = 날짜 있을 때만) */
   snapshot(id: string, date?: string, meter?: CallMeter, withUnion?: boolean): Promise<DaySnapshotResult | null>;
   /** 순위 비교용 한 숫자 (높을수록 앞) */
   progress(point: ProgressInput): number | bigint;

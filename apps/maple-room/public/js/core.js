@@ -154,7 +154,7 @@ export const say = (el, text, err) => {
   clearTimeout(toast);
   if (text) toast = setTimeout(() => { el.textContent = ''; }, err ? 8000 : 3000);
 };
-export const ERR = { no_key: '넥슨 키 없음', not_found: '넥슨에 없는 닉네임 (철자 확인)', duplicate: '이미 있는 캐릭터', pacer: '페이서로 등록된 캐릭터 (방 설정에서 해제)', full: '방 정원 초과 (12명)', busy: '다른 기록 받는 중', cooldown: '갱신 간격 1분', no_room: '없는 방 (링크 확인 필요)', upstream: '넥슨 응답 없음', bad_request: '닉네임 형식 오류 (공백 없이 12자 이내)', rooms_full: '서버 방 한도 (20개)', forbidden: '편집 링크 전용', budget: '오늘 넥슨 조회 한도 (서비스 전체, 자정 초기화)', no_member: '없는 멤버', quota: '오늘 이 방의 넥슨 조회 한도 (자정 초기화)', add_quota: '오늘 닉네임 추가 한도 (자정 초기화)', ip_limit: '오늘 방 만들기 한도 (연결당 2개)', day_limit: '오늘 서버 방 만들기 한도', create_secret: '방 만들기 닫힘', game_unavailable: '준비 중인 게임' };
+export const ERR = { no_key: '넥슨 키 없음', not_found: '넥슨에 없는 닉네임 (철자 확인)', duplicate: '이미 있는 캐릭터', pacer: '페이서로 등록된 캐릭터 (방 설정에서 해제)', full: '방 정원 초과 (12명)', busy: '다른 기록 받는 중', cooldown: '갱신 간격 1분', no_room: '없는 방 (링크 확인 필요)', upstream: '넥슨 응답 없음', bad_request: '닉네임 형식 오류 (공백 없이 12자 이내)', rooms_full: '지금은 방 자리가 다 참 (안 쓰는 방이 정리되면 다시 가능)', forbidden: '편집 링크 전용', budget: '오늘 넥슨 조회 한도 (서비스 전체, 자정 초기화)', no_member: '없는 멤버', quota: '오늘 이 방의 넥슨 조회 한도 (자정 초기화)', add_quota: '오늘 닉네임 추가 한도 (자정 초기화)', ip_limit: '오늘 방 만들기 한도 (연결당 2개)', day_limit: '오늘 만들 수 있는 방이 다 참 (자정 초기화)', game_unavailable: '준비 중인 게임' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
 export const WARN = { identity: t('warnIdentity') };
 /** 화면 게임을 바꿈: 글자 표, 오류 문구, index.html 의 data-t 글자를 그 게임 것으로. 같은 게임을 다시 불러도 안전 */
@@ -282,7 +282,6 @@ export async function load(quiet) {
   const game = useGame(gameOf(state.room));
   applyRoomNames(game, state.room.members);
   $('start').classList.add('hide'); $('room').classList.remove('hide');
-  paintGame(game);
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
   $('logo').href = roomHash(); $('backHome').href = allHash();
@@ -312,11 +311,6 @@ export async function load(quiet) {
   const notice = deferred && canEdit ? '지난 기록 일부 대기 (내일 수집)' : '';
   $('notice').classList.toggle('hide', !notice);
   if (notice) say($('notice'), notice, false);
-}
-
-// 정보 아이콘 (롤토체스 방만, /legal 로 이동)
-function paintGame(game) {
-  $('legalLink')?.classList.toggle('hide', game !== 'tft');
 }
 
 // 게임 바꾸개. 멤버가 있는 게임이 둘 이상이면 이름 조각, 편집 링크면 아직 멤버 없는 열린 게임마다 + 아이콘. 그 밖에는 안 보임
@@ -350,7 +344,7 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME); paintGame(DEFAULT_GAME); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+export function showStart(text) { clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME);state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
 // 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
 export function showMissing(body) {
   showStart('');

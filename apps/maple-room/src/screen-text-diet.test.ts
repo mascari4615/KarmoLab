@@ -13,7 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHandler } from './app.ts';
 import { MapleRoomStore } from './store.ts';
 import { NexonMapleClient } from './collect/nexon.ts';
-import { RIOT_DISCLAIMER_EN, RIOT_DISCLAIMER_KO } from './games/tft/disclaimer.ts';
+import { NEXON_NOTICE, RIOT_DISCLAIMER_EN, RIOT_DISCLAIMER_KO } from './games/tft/disclaimer.ts';
+import { legalPage } from './routes/static.ts';
 import http from 'node:http';
 import { listen } from './test-listen.ts';
 
@@ -132,9 +133,12 @@ describe('Riot 고지', () => {
     assert.equal((html.match(/id="legalLink"/g) ?? []).length, 1);
     assert.doesNotMatch(html, /id="legal"/);
   });
-  it('정보 아이콘은 롤토체스 방에서만 보임', () => {
-    const src = fs.readFileSync(path.join(pub, 'js', 'core.js'), 'utf8');
-    assert.match(src, /\$\('legalLink'\)\?\.classList\.toggle\('hide', game !== 'tft'\)/);
+  it('정보 아이콘은 어느 게임 방에서나 보임', () => {
+    assert.match(fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), /id="legalLink" class="icon"/);
+  });
+  it('넥슨 출처 문구가 첫 화면과 /legal 에 (약관 의무)', () => {
+    assert.ok(fs.readFileSync(path.join(pub, 'index.html'), 'utf8').includes(`<a class="ob-legal" href="/legal">${NEXON_NOTICE}</a>`));
+    assert.ok(legalPage().includes(NEXON_NOTICE));
   });
   it('/legal 은 200, 한국어와 영어 원문, 정본 문구와 같음', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-legal-'));

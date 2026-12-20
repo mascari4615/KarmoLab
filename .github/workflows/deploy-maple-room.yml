@@ -70,6 +70,7 @@ jobs:
   # 꺼져 있으면 시험만 돈다. 급히 멈출 때 끄는 스위치로도 쓴다.
   # 켜기: gh variable set MAPLE_ROOM_DEPLOY_ENABLED --body true --repo Mascari4615/KarmoLab
   # 선택 변수: MAPLE_ROOM_CREATES_PER_DAY (서비스 전체 하루 방 생성 상한, 없으면 앱 기본 5)
+  # 선택 변수: MAPLE_ROOM_TFT_OPEN ('true' 면 롤토체스 방 만들기와 라이엇 ID 추가를 모두에게 엶. Riot 운영용 키 승인 뒤에만. 바꾼 뒤 이 워크플로를 손으로 한 번 돌림)
   # 선택 변수: MAPLE_ROOM_DAILY_BUDGET (하루 넥슨 호출 예산, 없으면 앱 기본 900. 상세 몫 15% 와 방별 몫 (나머지 / 방 상한 20) 이 따라감)
   deploy:
     needs: [tip, test]
@@ -137,6 +138,7 @@ jobs:
           MAPLE_ROOM_IP_SECRET: ${{ secrets.MAPLE_ROOM_IP_SECRET }}
           CREATES_PER_DAY: ${{ vars.MAPLE_ROOM_CREATES_PER_DAY }}
           DAILY_BUDGET: ${{ vars.MAPLE_ROOM_DAILY_BUDGET }}
+          TFT_OPEN: ${{ vars.MAPLE_ROOM_TFT_OPEN }}
         run: |
           # Continue: nssm 의 stderr 가 Stop 에서 step 을 멈추는 함정 (infrastructure-access.md). 실패는 종료코드로 직접 던짐.
           $ErrorActionPreference = 'Continue'
@@ -180,6 +182,7 @@ jobs:
           if (-not [string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET)) { $envList += "MAPLE_ROOM_IP_SECRET=$($env:MAPLE_ROOM_IP_SECRET)" }
           if ($env:CREATES_PER_DAY -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_CREATES_PER_DAY=$($env:CREATES_PER_DAY)" }
           if ($env:DAILY_BUDGET -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_DAILY_BUDGET=$($env:DAILY_BUDGET)" }
+          if ($env:TFT_OPEN -ceq 'true') { $envList += 'MAPLE_ROOM_TFT_OPEN=true' }
           $param = "HKLM:\SYSTEM\CurrentControlSet\Services\$($env:SERVICE)\Parameters"
           Set-ItemProperty -Path $param -Name 'AppEnvironmentExtra' -Value ([string[]]$envList) -Type MultiString -ErrorAction Stop
           Write-Host "AppEnvironmentExtra set: $($envList.Count) entries (values not printed)"

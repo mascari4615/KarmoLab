@@ -17,7 +17,7 @@ import { DEFAULT_DAILY_CALLS, TransientError, confirmedUntil, detailDailyCallsFo
 import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment.ts';
 import type { EquipmentLog } from './derive/equipment-news.ts';
 import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './collect/snapshot.ts';
-import type { GameAdapter, GameId } from './games/adapter.ts';
+import type { DaySnapshotResult, GameAdapter, GameId } from './games/adapter.ts';
 import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
 import { DDRAGON_FALLBACK_VERSION, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
@@ -93,6 +93,9 @@ export const TFT_KEEP_GLOBAL = 200;
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
 export const ROOM_CREATES_PER_DAY = 5;
+/** 누구나 만들기를 연 서버에서 소유자 몫으로 남기는 방 자리와 하루 만들기 수. 전체 상한은 그대로라 호출 예산 분배도 그대로 */
+export const OWNER_ROOMS = 5;
+export const OWNER_CREATES_PER_DAY = 1;
 /** 멤버 0명인 방은 열람과 무관하게 생성 뒤 이만큼 지나면 정리 (열어 두기만 해서 방 자리를 붙잡지 못하게) */
 export const EMPTY_ROOM_TTL_MS = DAY_MS;
 /** 방 활동 (갱신 때 기록 변화, 생성, 성공한 편집 키 행동) 도 열람도 이만큼 없는 방은 정리. 방 생성은 남의 방을 회수하지 않음 */
@@ -763,8 +766,8 @@ export class MapleRoomStore {
     return removed;
   }
 
-  /** 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
-  createRoom(name: unknown, ip = '', game: GameId = DEFAULT_GAME): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
+  /** keepForOwner = 소유자가 아닌 요청 (OWNER_ROOMS, OWNER_CREATES_PER_DAY 를 남김). 편집 키는 여기서만 평문으로 나감. ip (정규화된 값) 는 날마다 바뀌는 열쇠의 HMAC 으로만 저장 (하루 생성 수 세기) */
+  createRoom(name: unknown, ip = '', game: GameId = DEFAULT_GAME, keepForOwner = false): { room: Room; editKey: string } | 'full' | 'ip_limit' | 'day_limit' | 'busy' {
     if (this.closing) return 'busy';
     this.sweep();
     const today = kstDate(this.now());
@@ -774,8 +777,8 @@ export class MapleRoomStore {
     const ipKey = ip ? this.ipTags.tag(ip) : '';
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
-    if (this.state.createdToday.count >= this.createsPerDay) return 'day_limit';
-    if (Object.keys(this.state.rooms).length >= MAX_ROOMS) return 'full';
+    if (this.state.createdToday.count >= this.createsPerDay - (keepForOwner ? OWNER_CREATES_PER_DAY : 0)) return 'day_limit';
+    if (Object.keys(this.state.rooms).length >= MAX_ROOMS - (keepForOwner ? OWNER_ROOMS : 0)) return 'full';
     let code = '';
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));
@@ -899,9 +902,10 @@ export class MapleRoomStore {
     const wanted = full.trim().normalize('NFC').toLowerCase();
     // Riot 를 부르기 전에 거를 것 전부 먼저: 이미 있는 멤버, 저장 상한, 없음 기억
     const tftMembers = room.members.filter((m) => memberGame(m) === 'tft');
-    const sameId = tftMembers.find((m) => !m.hidden && m.riotId?.toLowerCase() === wanted);
+    // 경고가 붙은 멤버 (키를 바꾼 뒤 못 이은 친구) 는 다시 넣어 이을 수 있게 지나감
+    const sameId = tftMembers.find((m) => !m.hidden && !m.warning && m.riotId?.toLowerCase() === wanted);
     if (sameId) return { ok: false, error: 'duplicate', member: sameId };
-    if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM && !tftMembers.some((m) => m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'full' };
+    if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM && !tftMembers.some((m) => m.warning || m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'full' };
     const missKey = `${room.code}|${wanted}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
     // 시도 몫 (방, 전체). 넘으면 Riot 호출 없이 add_quota (메이플 추가와 같은 오류)
@@ -918,11 +922,22 @@ export class MapleRoomStore {
         return { ok: false, error: 'not_found' };
       }
       const { id: puuid, display: id } = found;
-      const existing = tftMembers.find((m) => m.id === id);
-      if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
+      let existing = tftMembers.find((m) => m.id === id);
+      if (!existing) {
+        // 키를 바꾸기 전에 숨겼거나 못 이은 친구: 식별값이 달라 안 찾아짐. 저장한 판에 있으면 그 기록을 이어 씀 (이름이 바뀌었어도).
+        // 견줄 판이 없으면 같은 이름일 때만 (넣는 사람이 그 친구라고 한 것)
+        for (const before of tftMembers.filter((m) => m.warning || (m.hidden && m.riotId?.toLowerCase() === wanted))) {
+          const same = await this.samePlayer(adapter, before, puuid, roomMeter);
+          if (same === false || (same === null && before.riotId?.toLowerCase() !== wanted)) continue;
+          existing = before;
+          break;
+        }
+      }
+      if (existing && !existing.hidden && !existing.warning) return { ok: false, error: 'duplicate' };
       if (existing) {
-        // 숨긴 멤버 복귀. 이름이 바뀌었을 수 있어 새 Riot ID 로 갱신
+        // 숨긴 멤버 복귀, 또는 못 이은 멤버 잇기. 이름이 바뀌었을 수 있어 새 Riot ID 로 갱신
         existing.puuid = puuid;
+        existing.id = id;
         existing.riotId = full;
         existing.name = gameName;
         delete existing.warning;
@@ -992,12 +1007,13 @@ export class MapleRoomStore {
     let left = order.length;
     for (const member of order) {
       try {
-        const live = await adapter.snapshot(member.puuid!, undefined, roomMeter);
+        const live = await this.tftSnapshot(adapter, room, member, roomMeter);
         if (!live) {
           failed += 1;
           left -= 1;
           continue;
         }
+        delete member.warning;
         MapleRoomStore.upsert(member, live.point, room, this.now());
         MapleRoomStore.noteGames(member, live.games);
         if (closePrevious) this.closePreviousTft(member, live.point as TftPoint, room);
@@ -1029,6 +1045,40 @@ export class MapleRoomStore {
     // 하루 점을 다 받은 뒤 남은 몫으로. 한도나 키로 멈춘 회차는 다음에
     if (!stop) this.fillRecent(room, order);
     return { failed, retryable, stop };
+  }
+
+  /** 오늘 점. 다른 앱의 키로 받은 식별값이면 라이엇 ID 로 다시 찾아 한 번 더. null = 못 찾음 */
+  private async tftSnapshot(adapter: GameAdapter, room: Room, member: Member, meter: CallMeter): Promise<DaySnapshotResult | null> {
+    try {
+      return await adapter.snapshot(member.puuid!, undefined, meter);
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'bad_id') throw error;
+    }
+    if (!(await this.relinkTft(adapter, room, member, meter))) return null;
+    return adapter.snapshot(member.puuid!, undefined, meter);
+  }
+
+  /**
+   * 키를 다른 앱의 것으로 바꾼 뒤 라이엇 ID 로 식별값을 새로 받음. 화면용 pid 와 기록은 그대로.
+   * 저장한 판으로 같은 사람인 것이 확인될 때만. 아니거나 견줄 판이 없으면 남의 기록을 잇지 않게 경고만 (친구를 다시 넣으면 이어짐)
+   */
+  private async relinkTft(adapter: GameAdapter, room: Room, member: Member, meter: CallMeter): Promise<boolean> {
+    const found = member.riotId ? await adapter.resolveId(member.riotId, meter) : 'missing';
+    if (!found) return false;
+    const other = found === 'missing' || room.members.some((m) => m !== member && memberGame(m) === 'tft' && m.id === found.display) || !(await this.samePlayer(adapter, member, found.id, meter));
+    if (other) {
+      member.warning = 'identity';
+      return false;
+    }
+    member.puuid = found.id;
+    member.id = found.display;
+    return true;
+  }
+
+  /** 저장한 최근 판 (랭크가 없으면 안 세는 판) 에 그 식별값이 있나. null = 견줄 판이 없음 */
+  private async samePlayer(adapter: GameAdapter, member: Member, puuid: string, meter: CallMeter): Promise<boolean | null> {
+    const game = member.recent?.games[0]?.id ?? member.recent?.seen.at(-1);
+    return game && adapter.playedIn ? adapter.playedIn(puuid, game, meter) : null;
   }
 
   /**

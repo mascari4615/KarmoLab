@@ -26,8 +26,10 @@ import { tftHome, type TftHome } from '../games/tft/together.ts';
 import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 
 export interface RoomsOptions {
-  /** 설정돼 있으면 방 생성과 라이엇 ID 추가에 X-Owner-Secret 머리글 필요 (owner-secret.ts) */
+  /** 설정돼 있으면 롤토체스 방 생성과 라이엇 ID 추가에 X-Owner-Secret 머리글 필요 (owner-secret.ts). 메이플 방은 누구나, 대신 소유자 몫을 남김 */
   ownerSecret?: string;
+  /** 롤토체스를 모두에게 엶 (MAPLE_ROOM_TFT_OPEN=true). Riot 운영용 키 승인 전에는 끔 */
+  tftOpen?: boolean;
   /** 루프백으로만 듣는 서버. CF-Connecting-IP 신뢰 */
   trustProxy?: boolean;
 }
@@ -141,26 +143,29 @@ const sameSecret = (want: string, got: unknown): boolean => {
 };
 
 export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): Route {
-  const ownerOnly = Boolean(options.ownerSecret);
+  const guarded = Boolean(options.ownerSecret);
+  // 롤토체스 방 만들기와 라이엇 ID 추가가 소유자만인지
+  const ownerOnly = guarded && !options.tftOpen;
   const isOwner = (req: IncomingMessage) => options.ownerSecret !== undefined && sameSecret(options.ownerSecret, req.headers['x-owner-secret']);
   async function api(req: IncomingMessage, res: ServerResponse, parts: string[], url: URL): Promise<void> {
     const query = url.searchParams;
     const method = req.method ?? 'GET';
     // /api/rooms
     if (parts.length === 1) {
-      // 첫 화면이 만들기 칸을 보일지 (운영은 소유자가 Dash 에서만)
-      if (method === 'GET') return send(res, 200, { create: ownerOnly ? 'owner' : 'open' });
+      // soon = 아직 모두에게 안 연 게임 (스위치가 꺼졌거나 키가 없음). 첫 화면이 「준비 중」 으로 보임
+      if (method === 'GET') return send(res, 200, { create: 'open', soon: gameIds().filter((id) => id !== DEFAULT_GAME && (ownerOnly || !isAvailableGame(id))) });
       if (method !== 'POST') return send(res, 405, { error: 'method' });
       // 다른 사이트의 form POST (text/plain, 머리글 없는 단순 요청) 로 방을 만들지 못하게. JSON 은 프리플라이트를 거침
       if (!isJsonRequest(req)) return send(res, 415, { error: 'content_type' }, { Connection: 'close' });
       const body = await readJson(req);
-      if (ownerOnly && !isOwner(req)) return send(res, 403, { error: 'create_secret' });
+      const owner = isOwner(req);
       // 게임 선택은 방 생성 한도를 쓰기 전에 거절
       const game = body.game ?? DEFAULT_GAME;
+      if (game === 'tft' && ownerOnly && !owner) return send(res, 403, { error: 'owner_only' });
       if (!isAvailableGame(game)) return send(res, 400, { error: 'game_unavailable' });
-      // 잠금 값이 맞은 요청은 소유자라 IP 별 상한을 안 봄 (Dash 를 거치면 IP 가 늘 같음). 서비스 하루 상한은 그대로
-      const ip = ownerOnly ? '' : normalizeIp(clientIp(req, Boolean(options.trustProxy)));
-      const created = store.createRoom(body.name, ip, game);
+      // 소유자 값이 맞은 요청은 소유자라 IP 별 상한을 안 봄 (Dash 를 거치면 IP 가 늘 같음). 서비스 하루 상한은 그대로
+      const ip = owner ? '' : normalizeIp(clientIp(req, Boolean(options.trustProxy)));
+      const created = store.createRoom(body.name, ip, game, guarded && !owner);
       if (created === 'full') return send(res, 429, { error: 'rooms_full' });
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });

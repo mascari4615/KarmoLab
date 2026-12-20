@@ -103,7 +103,7 @@ function translate(error: unknown, onBadKey?: () => void): never {
       onBadKey?.();
       throw new Error('no_key');
     }
-    if (error.kind === 'upstream' || error.kind === 'rate_limited') throw new TransientError(`riot ${error.status ?? ''}`);
+    if (error.kind === 'upstream' || error.kind === 'rate_limited' || error.kind === 'bad_id') throw new TransientError(`riot ${error.status ?? ''}`);
   }
   throw error;
 }
@@ -158,6 +158,21 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
     matchCache.set(gameId, slim);
     if (matchCache.size > TFT_MATCH_CACHE) matchCache.delete(matchCache.keys().next().value as string);
     return slim;
+  };
+  /**
+   * 이 사람의 판 목록에서 나온 판. 참가자 식별값은 받은 키의 것이라, 기억한 판에 이 사람이 없으면 옛 키의 것으로 보고 한 번 새로 받음.
+   * 그래도 없으면 받는 사이 키가 바뀐 것: 안 세는 판으로 기억하지 않게 일시 오류로
+   */
+  const ownMatch = async (source: TftSource, gameId: string, puuid: string, background = false): Promise<TftMatchDto> => {
+    const has = (m: TftMatchDto): boolean => m.info.participants.some((p) => p.puuid === puuid);
+    const cached = matchCache.has(gameId);
+    let match = await matchOf(source, gameId, background);
+    if (cached && !has(match)) {
+      matchCache.delete(gameId);
+      match = await matchOf(source, gameId, background);
+    }
+    if (!has(match)) throw new TransientError('riot 식별값 바뀜');
+    return match;
   };
 
   return {
@@ -218,10 +233,21 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
 
     async recentGame(puuid, gameId, roomMeter) {
       try {
-        return checkGame(gameId, await matchOf(sourceFor(roomMeter), gameId, true), puuid);
+        return checkGame(gameId, await ownMatch(sourceFor(roomMeter), gameId, puuid, true), puuid);
       } catch (error) {
         // 없어진 판: 안 세는 판으로 기억해 갱신마다 다시 묻지 않게
         if (error instanceof TftError && error.kind === 'not_found') return { id: gameId, at: 0, p: null };
+        return translateKey(error);
+      }
+    },
+
+    async playedIn(puuid, gameId, roomMeter) {
+      // 기억한 판의 식별값은 옛 키의 것일 수 있어 늘 새로 받음
+      matchCache.delete(gameId);
+      try {
+        return (await matchOf(sourceFor(roomMeter), gameId)).info.participants.some((p) => p.puuid === puuid);
+      } catch (error) {
+        if (error instanceof TftError && error.kind === 'not_found') return null;
         return translateKey(error);
       }
     },
@@ -239,7 +265,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         const games: CheckedGame[] = [];
         for (const matchId of ids) {
           try {
-            const match = await matchOf(source, matchId);
+            const match = await ownMatch(source, matchId, id);
             matches.push(match);
             games.push(checkGame(matchId, match, id));
           } catch (error) {
@@ -274,6 +300,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         const meta: CharacterMeta = { name: '', cls: point.tierLabel, world: 'KR', guild: '', created: day };
         return { point, meta, unionFetched: false, games };
       } catch (error) {
+        if (error instanceof TftError && error.kind === 'bad_id') throw new Error('bad_id');
         if (error instanceof TftError && error.kind === 'not_found') return null;
         return translateKey(error);
       }

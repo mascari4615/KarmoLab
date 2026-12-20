@@ -43,10 +43,14 @@ describe('글자 표', () => {
   });
   it('첫 화면은 게임 공통: 한 게임으로 사이트를 부르지 않고, 게임마다 예시 카드가 하나씩', () => {
     const start = /<section[^>]*id="start"[\s\S]*?<\/section>/.exec(html)![0].replace(/<!--[\s\S]*?-->/g, '');
-    const copy = start.slice(0, start.indexOf('class="ob-previews"'));
+    const copy = start.slice(0, start.indexOf('class="ob-previews"')).replace(/<fieldset class="ob-games">[\s\S]*?<\/fieldset>/, '');
     assert.doesNotMatch(copy, /메이플|롤토체스|data-t/);
     assert.equal([...start.matchAll(/class="ob-preview"/g)].length, Object.keys(g.TABLE).length);
     for (const id of Object.keys(g.TABLE)) assert.ok(start.includes(`</svg>${g.TABLE[id].short}</b>`), id);
+  });
+  it('게임 탭 아이콘 크기는 폭 조건 밖 (폰에서 300px 로 늘어나지 않게)', () => {
+    const css = fs.readFileSync(new URL('../public/css/home.css', import.meta.url), 'utf8');
+    assert.match(css, /^\.room-head \.game-switch button svg\{flex:none;width:18px;height:18px;/m);
   });
   it('빠진 키는 메이플 값으로', () => {
     assert.equal(g.tIn('tft', 'demoTip'), g.tIn('maple', 'demoTip'));
