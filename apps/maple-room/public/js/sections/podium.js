@@ -3,6 +3,7 @@
 import { $, esc } from '../core.js';
 import { md, exp, num } from '../format.js';
 import { spotlight, waitHtml, who, nameOf } from '../spotlight.js';
+import { t } from '../games.js';
 
 let shown = { d: '', n: 0 };
 
@@ -16,7 +17,7 @@ export default {
     const p = d.podium;
     $('pdDay').textContent = md(p.d);
     if (!p.ready) { el.innerHTML = '<div class="empty">전날 하루 증가가 잡히면 1, 2, 3등을 펼쳐 봐요</div>'; return; }
-    if (!p.podium.length) { el.innerHTML = `<div class="empty">${md(p.d)} 은 모두 쉬었어요</div>`; return; }
+    if (!p.podium.length) { el.innerHTML = `<div class="empty">${t('podiumRested', md(p.d))}</div>`; return; }
     // 3등부터 거꾸로 펼침. 지난 기간을 보는 중이면 처음부터 모두
     if (shown.d !== p.d) shown = { d: p.d, n: d.past ? 3 : 0 };
     const ranks = [...new Set(p.podium.map((x) => x.rank))].sort((a, b) => b - a);

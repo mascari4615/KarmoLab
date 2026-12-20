@@ -1,4 +1,5 @@
 // 멤버 관리 (편집 링크 전용). 빼기 = 숨김, 기록은 남음
+import { t } from '../games.js';
 import { $, esc, API, state, code, colorOf, api, act, WARN } from '../core.js';
 
 export default {
@@ -16,6 +17,6 @@ export default {
       li.appendChild(b);
       list.appendChild(li);
     }
-    if (!state.room.members.length) list.innerHTML = '<li class="empty">아직 멤버가 없어요. 위 칸에 캐릭터 닉네임을 넣어 추가하세요.</li>';
+    if (!state.room.members.length) list.innerHTML = `<li class="empty">${esc(t('manageEmpty'))}</li>`;
   },
 };

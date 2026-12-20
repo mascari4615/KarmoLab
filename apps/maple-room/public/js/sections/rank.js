@@ -14,6 +14,10 @@ import { faceAvatar, roomFaces, ghostHero } from '../face.js';
 import { lv, tidy, ago, expUnit, inUnit } from '../format.js';
 import { backdropClass, contests } from '../contests.js';
 import { isSpectator, poseFace, showcaseChips, watchList } from '../prefs.js';
+import { t, gainKind, currentGame } from '../games.js';
+
+// 내림 표지: Lucide arrow-down (ISC). 오늘 점수가 줄어든 줄 (롤토체스)
+const DOWN = '<svg class="dn" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
 
 // 최근 하루 증가 (레벨 1 = 100%). 점이 하나뿐이면 null. 「하루 1등」 은 여기서 정하지 않음 (서버 총 경험치 증가 기준 하나)
 const lastGain = (m) => (m.series.length > 1 ? prog(m.series[m.series.length - 1]) - prog(m.series[m.series.length - 2]) : null);
@@ -85,15 +89,21 @@ function rowViewRaw(m, d, units, todayRank) {
     const best = c ? [['m1', c.gold, '1등'], ['m2', c.silver, '2등'], ['m3', c.bronze, '3등']].find((x) => x[1] > 0) : null;
     const say = c ? `하루 1등 ${c.gold}번, 2등 ${c.silver}번, 3등 ${c.bronze}번` : '';
     const medals = best ? `<span class="mt ${best[0]}" title="${esc(say)}" aria-label="${esc(say)}"><i aria-hidden="true"></i>${best[1]}</span>` : '';
-    const total = inUnit(e.totalExp, units.total);
-    const up = !d.firstDay && e.todayGain && e.todayGain !== '0';
+    // 롤토체스는 서버가 만든 글자 (label = 지금 티어, todayGainLabel = 부호 있는 오늘 증가). 메이플은 둘 다 없음
+    const label = e.todayGainLabel;
+    const kind = label != null ? gainKind(label) : '';
+    const total = e.label != null ? '' : inUnit(e.totalExp, units.total);
+    const up = kind ? !d.firstDay && kind === 'up' : !d.firstDay && e.todayGain && e.todayGain !== '0';
+    const down = !d.firstDay && kind === 'down';
     // 오른쪽 위 굵은 수 = 오늘 오른 양. 첫날은 비교할 어제가 없어 누적이 굵은 수
-    const big = d.firstDay ? `<b class="today first num">${esc(total)}</b>`
-      : up ? `<b class="today num" data-raw="${esc(e.todayGain)}">+${esc(inUnit(e.todayGain, units.gain))}</b>`
-        : '<b class="today zero">쉼</b>';
+    const big = d.firstDay ? (total ? `<b class="today first num">${esc(total)}</b>` : '')
+      : up ? (label != null ? `<b class="today num">${esc(label)}</b>` : `<b class="today num" data-raw="${esc(e.todayGain)}">+${esc(inUnit(e.todayGain, units.gain))}</b>`)
+        : down ? `<b class="today down num">${DOWN}${esc(String(label).replace(/^[-−]/, ''))}</b>`
+          : `<b class="today zero">${t('rest')}</b>`;
     // 순서는 누적이라 굵은 수가 위아래로 안 줄 섬. 오늘 몇 등인지를 누적 앞에 붙여 「오늘 누가 이겼나」 를 바로 읽게 (5회차 뒤 빈 세션 리뷰)
     const tr = up && todayRank ? `<span class="trk${todayRank === 1 ? ' t1' : ''}">오늘 ${todayRank}등</span> ` : '';
-    return { big, total: d.firstDay ? '' : total, totalHtml: tr, short: d.firstDay ? '' : up ? '+' + inUnit(e.todayGain, units.gain) : '쉼', chip, lv: lv(e.lv, e.rate), medals, today: up ? Number(e.todayGain) : 0 };
+    const short = d.firstDay ? '' : up ? (label != null ? label : '+' + inUnit(e.todayGain, units.gain)) : down ? label : t('rest');
+    return { big, total: d.firstDay ? '' : total, totalHtml: tr, short, chip, lv: e.label ?? lv(e.lv, e.rate), medals, today: up ? Number(e.todayGain) : 0, down };
   }
   const g = lastGain(m);
   return { big: g == null ? '<b class="today zero">내일부터</b>' : `<b class="today first num">${esc(lv(p.lv))}</b>`, total: '', short: '', chip: '', lv: lv(p.lv, p.rate), medals: '', today: 0 };
@@ -103,8 +113,9 @@ function rowViewRaw(m, d, units, todayRank) {
 function emptyRows() {
   const can = state.room.canEdit;
   const ghost = [1, 2, 3].map((i) => `<li class="rk-ghost" aria-hidden="true"><span class="pos"><span class="medal num">${i}</span></span><span class="av sm"></span><div class="who"><div class="nm"><span class="gl" style="width:${[72, 56, 64][i - 1]}px"></span></div><div class="meta"><span class="gl" style="width:${[88, 70, 80][i - 1]}px"></span></div></div><div class="xp"><span class="gl" style="width:44px"></span></div></li>`).join('');
-  const why = can ? '' : `<small>${isDemo() ? '모의 방은 닉네임을 추가할 수 없어요.' : '닉네임 추가는 편집 링크에서만 돼요.'}</small>`;
-  return ghost + `<li class="rank-empty"><ol class="steps"><li><b>닉네임 추가</b>오늘 레벨과 경험치를 받아요</li><li><b>내일</b>하루 증가로 1등이 정해져요</li><li><b>매일</b>칭호, 메달, 결투가 쌓여요</li></ol>${can ? '<button type="button" class="primary" id="rankAdd">닉네임 추가</button>' : ''}${why}</li>`;
+  const why = can ? '' : `<small>${isDemo() ? t('noAddDemo') : t('noAddView')}</small>`;
+  const [addT, recvT] = t('rankEmpty');
+  return ghost + `<li class="rank-empty"><ol class="steps"><li><b>${addT}</b>${recvT}</li><li><b>내일</b>하루 증가로 1등이 정해져요</li><li><b>매일</b>칭호, 메달, 결투가 쌓여요</li></ol>${can ? '<button type="button" class="primary" id="rankAdd">${addT}</button>' : ''}${why}</li>`;
 }
 
 // 오늘 일어난 일: 서버 소식의 오늘 묶음에서 중요도 순 셋. 없으면 빈 칸 (구역 머리가 요약을 말함)
@@ -163,8 +174,10 @@ export default {
     const top = Math.max(0, ...views.map((v) => v.today));
     // 머리 요약: 몇 명 올랐나, 쉬었나, 순위가 바뀌었나
     const upN = views.filter((v) => v.today > 0).length, moved = moves.filter((x) => x && x.kind !== 'new').length;
-    $('rankBadge').textContent = !rows.length ? '' : !ok ? '레벨 순 (계산 중)' : d.firstDay ? '기록 첫날' : `${upN}명 오름${rows.length - upN ? `, ${rows.length - upN}명 쉼` : ''}${moved ? `, ${moved}명 자리 바뀜` : ''}`;
+    const downN = views.filter((v) => v.down).length;
+    $('rankBadge').textContent = !rows.length ? '' : !ok ? t('rankBadgeWait') : d.firstDay ? '기록 첫날' : t('rankBadge', upN, rows.length - upN - downN, moved, downN);
     $('rankCap').classList.toggle('hide', !ok || !rows.length);
+    [$('rankCap').firstElementChild.textContent, $('rankCap').lastElementChild.textContent] = t('rankCap');
     if (ok && d.firstDay) $('rankCap').lastElementChild.textContent = '누적';
     const list = $('rank');
     list.style.setProperty('--rows', String(Math.ceil(rows.length / 2)));
@@ -178,7 +191,7 @@ export default {
           <span class="pos">${i < 3 ? `<span class="medal num" aria-hidden="true">${i + 1}</span>` : `<span class="no num" aria-hidden="true">${i + 1}</span>`}${mvHtml}</span>
           ${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}
           <div class="who"><div class="nm"><span class="nm-t">${esc(m.name)}</span>${v.chip}</div><div class="meta num"><span title="${esc(m.cls)}">${esc(v.lv)}</span>${z ? `<span class="zone ${z}" title="이번 주 2부 리그 ${z === 'up' ? '승급권' : '강등권'}">${z === 'up' ? '승급' : '강등'}</span>` : ''}${v.medals}${showcaseChips(m.id)}</div>${m.warning ? `<div class="warn-line">${esc(WARN[m.warning] || m.warning)}</div>` : ''}</div>
-          <div class="xp">${v.big}${v.total ? `<small class="tot num">${v.totalHtml || ''}${esc(v.total)}</small>` : ''}</div>
+          <div class="xp">${v.big}${v.total || v.totalHtml ? `<small class="tot num">${v.totalHtml || ''}${esc(v.total)}</small>` : ''}</div>
         </li>`;
       }).join('')
       : emptyRows();
@@ -194,11 +207,11 @@ export default {
     const more = $('rankNews');
     if (more) more.onclick = () => dispatchEvent(new CustomEvent('maple-open', { detail: 'feedBox' }));
     // 접힌 띠 (폰, 경쟁 > 오늘 말고 다른 곳). 멤버 칸 하나 = 얼굴 + 등수, 이름, 오늘 증가. 6명이 한 줄에 다 보임
-    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].total || '').replace(/^\+/, ''))}</span></button>`).join('');
+    $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === t('rest') || !views[i].short ? ' zero' : views[i].down ? ' down' : ''}">${esc((views[i].short || views[i].total || '').replace(/^\+/, ''))}</span></button>`).join('');
     // 빈 방의 「닉네임 추가」 는 머리의 친구 추가 아이콘과 같은 일 (onboard.js 가 칸을 열고 입력에 초점)
     const addBtn = $('rankAdd');
     if (addBtn) addBtn.onclick = () => $('addFriends').click();
-    const open = (id) => { location.hash = roomHash() + '/m/' + id + '/history'; };
+    const open = (id) => { if (currentGame() !== 'maple') return; location.hash = roomHash() + '/m/' + id + '/history'; };
     for (const li of list.querySelectorAll('.rk')) {
       li.onclick = () => open(li.dataset.id);
       li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(li.dataset.id); } };

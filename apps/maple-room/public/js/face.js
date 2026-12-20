@@ -1,6 +1,7 @@
 // 상태 표정과 트랙 동작 (아이디어 22, 21). 넥슨 캐릭터 그림 주소의 emotion, action 코드를 고름
 // 그림은 같은 출처 대리 /img/char/<해시>?a=<동작>&e=<표정> (src/routes/img.ts). 그림 없는 멤버는 직업 첫 글자 원 + 상태 글자
 import { esc, prog, colorOf } from './core.js';
+import { t } from './games.js';
 
 // 표정 우선순위: 오늘 1등 > 레벨업 > 역주행 > 99% 지옥 > 파괴 추정 > 기본
 export const MOODS = [
@@ -71,5 +72,5 @@ export function faceAvatar(m, face, cls = '') {
 export function ghostHero() {
   return '<div class="hero ghost"><div class="hero-fig"><span class="av hero-av" aria-hidden="true"></span><span class="hero-crown num" aria-hidden="true">1</span></div>'
     + '<div class="hero-text"><small class="hero-k">오늘 1등 자리</small><b class="hero-name">가장 많이 올린 친구</b>'
-    + '<p class="hero-line">닉네임을 넣고 하루가 지나면 그날 경험치를 가장 많이 올린 친구가 여기 크게 떠요</p></div></div>';
+    + '<p class="hero-line">' + t('ghostLine') + '</p></div></div>';
 }

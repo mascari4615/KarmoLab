@@ -2,6 +2,7 @@
 // 방, 갱신 시각, 멤버 기록 길이가 바뀌면 다시 받음. 받은 뒤 render() 한 번
 // 모양은 css/sections/derived.css (dv- 접두) + app.css 공용 클래스
 import { state, api, isDemo, demoQuery, code, render, colorOf, esc, dataKey } from './core.js';
+import { shortName } from './games.js';
 
 let cur = { key: '', room: '', data: null };
 
@@ -31,7 +32,7 @@ export function notReady(d) {
 const byId = (id) => state.room.members.find((m) => m.id === id);
 export const colorById = (id) => { const m = byId(id); return m ? colorOf(m) : 'var(--fg-3)'; };
 /** 글 안의 사람: 색 점 + 이름 */
-export const who = (id, name) => `<span class="dv-who"><i style="background:${colorById(id)}"></i>${esc(name)}</span>`;
+export const who = (id, name) => `<span class="dv-who"><i style="background:${colorById(id)}"></i>${esc(shortName(name))}</span>`;
 /** 사람 칩 (고정) */
 export const personChip = (id, name, extra = '') => `<span class="chip static"><i style="background:${colorById(id)}"></i>${esc(name)}${extra}</span>`;
 /** 총 경험치 순위 순서의 멤버 목록 */

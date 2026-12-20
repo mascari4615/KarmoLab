@@ -112,3 +112,8 @@
 .ob-mine li a{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);min-height:var(--touch);padding:0 var(--sp-3);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:inherit;text-decoration:none}
 .ob-mine li a b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ob-mine li a small{color:var(--fg-3);white-space:nowrap}
 .ob-forget{min-height:var(--touch);padding:0 var(--sp-3);font-size:var(--fs-xs);background:transparent;color:var(--fg-3)}
+
+/* 게임 고르기 (방 만들기 위). 한 줄 분할 버튼, 고를 수 없는 게임은 흐리게 (이유는 title) */
+.ob-games{justify-self:start}
+.ob-game{font-weight:700;font-size:var(--fs-sm)}
+.ob-game:disabled{opacity:.45;cursor:not-allowed}

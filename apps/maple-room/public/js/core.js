@@ -3,6 +3,7 @@
 
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
+import { t, gameOf, setGame, currentGame, errorsOf, setRoomNames, shortName, sectionAllowed, applyStatic, DEFAULT_GAME } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -120,9 +121,22 @@ export async function api(path, method = 'GET', body, extraHeaders = {}) {
   return json;
 }
 export const say = (el, text, err) => { el.textContent = text; el.className = 'msg' + (err ? ' err' : ''); };
-export const ERR = { no_key: '서버에 넥슨 키가 없어 지금은 닉네임을 넣을 수 없어요.', not_found: '넥슨에서 그 닉네임을 못 찾았어요. 띄어쓰기 없이 캐릭터 이름 그대로 넣었는지 확인해 주세요.', duplicate: '이미 방에 있는 캐릭터예요.', full: '방이 가득 찼어요. 한 방에는 12명까지 들어가요.', busy: '친구 기록을 받는 중이에요. 몇 초 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했어요. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방이에요. 링크가 잘리지 않았는지 확인해 주세요.', upstream: '넥슨에서 응답이 없어요. 잠시 뒤 다시 눌러 주세요.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자까지예요.', rooms_full: '지금은 서버의 방이 모두 찼어요 (최대 20개). 예시 방을 먼저 둘러봐 주세요.', forbidden: '편집 링크로만 바꿀 수 있어요.', budget: '오늘 넥슨 조회를 서비스 전체가 다 썼어요. 자정이 지나면 다시 넣을 수 있어요. 이미 넣은 친구 기록은 그대로 쌓여요.', no_member: '없는 멤버예요.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼어요. 남은 기록은 내일 이어서 받아요.', add_quota: '오늘 넣을 수 있는 닉네임 조회를 다 썼어요. 자정이 지나면 다시 넣을 수 있어요.', ip_limit: '이 인터넷에서는 하루에 방을 2개까지 만들 수 있어요. 내일 다시 만들어 주세요.', day_limit: '오늘 만들 수 있는 방이 모두 만들어졌어요. 내일 다시 와 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요해요.' };
+export const ERR = { no_key: '서버에 넥슨 키가 없어 지금은 닉네임을 넣을 수 없어요.', not_found: '넥슨에서 그 닉네임을 못 찾았어요. 띄어쓰기 없이 캐릭터 이름 그대로 넣었는지 확인해 주세요.', duplicate: '이미 방에 있는 캐릭터예요.', full: '방이 가득 찼어요. 한 방에는 12명까지 들어가요.', busy: '친구 기록을 받는 중이에요. 몇 초 뒤에 다시 눌러 주세요.', cooldown: '방금 갱신했어요. 1분 뒤에 다시 눌러 주세요.', no_room: '없는 방이에요. 링크가 잘리지 않았는지 확인해 주세요.', upstream: '넥슨에서 응답이 없어요. 잠시 뒤 다시 눌러 주세요.', bad_request: '닉네임은 공백 없이 한글, 영문, 숫자 12자까지예요.', rooms_full: '지금은 서버의 방이 모두 찼어요 (최대 20개). 예시 방을 먼저 둘러봐 주세요.', forbidden: '편집 링크로만 바꿀 수 있어요.', budget: '오늘 넥슨 조회를 서비스 전체가 다 썼어요. 자정이 지나면 다시 넣을 수 있어요. 이미 넣은 친구 기록은 그대로 쌓여요.', no_member: '없는 멤버예요.', quota: '오늘 이 방의 넥슨 조회 몫을 다 썼어요. 남은 기록은 내일 이어서 받아요.', add_quota: '오늘 넣을 수 있는 닉네임 조회를 다 썼어요. 자정이 지나면 다시 넣을 수 있어요.', ip_limit: '이 인터넷에서는 하루에 방을 2개까지 만들 수 있어요. 내일 다시 만들어 주세요.', day_limit: '오늘 만들 수 있는 방이 모두 만들어졌어요. 내일 다시 와 주세요.', create_secret: '방 만들기에는 운영자 비밀이 필요해요.', game_unavailable: '아직 열리지 않은 게임이에요.' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
-export const WARN = { identity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀)' };
+export const WARN = { identity: t('warnIdentity') };
+// 첫 화면에서 고른 게임 (js/onboard.js 가 정함). 방이 없을 때 글자 기준
+export const pick = { id: DEFAULT_GAME };
+/** 화면 게임을 바꿈: 글자 표, 오류 문구, index.html 의 data-t 글자를 그 게임 것으로. 같은 게임을 다시 불러도 안전 */
+export function useGame(id) {
+  const g = setGame(id);
+  Object.assign(ERR, errorsOf(g));
+  WARN.identity = t('warnIdentity');
+  if (typeof document !== 'undefined' && document.querySelector) {
+    applyStatic(document, g);
+    document.title = t('brand');
+  }
+  return g;
+}
 
 // 버튼 줄 (조회 기간, 지표, 보기 방식). 누르면 상태 바꾸고 다시 그림
 export function buttonRow(id, items, cur, fn) {
@@ -138,7 +152,7 @@ const sections = [];
 // 구역을 다 그린 뒤 부르는 함수 (구역이 아닌 머리 쪽 안내, js/onboard.js)
 export const afterRender = [];
 export function mountSections(list) {
-  for (const s of list) { $('room').insertAdjacentHTML('beforeend', s.html); sections.push(s); }
+  for (const s of list) { $('room').insertAdjacentHTML('beforeend', s.html); s.el = $('room').lastElementChild; sections.push(s); }
 }
 
 export function render() {
@@ -147,7 +161,14 @@ export function render() {
   const vis = visible();
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '멤버를 선택해 주세요.' : '닉네임을 추가해 주세요.' };
-  for (const s of sections) s.render(ctx);
+  // 이 게임에 없는 구역은 그리지 않고 숨김 (메이플은 모두 그림). 숨긴 표시는 이 모듈이 단 것만 되돌림
+  const game = currentGame();
+  for (const s of sections) {
+    const ok = sectionAllowed(game, s.html);
+    if (s.el && !ok && !s.gameOff) { s.el.classList.add('hide'); s.gameOff = true; }
+    else if (s.el && ok && s.gameOff) { s.el.classList.remove('hide'); s.gameOff = false; }
+    if (ok) s.render(ctx);
+  }
   for (const f of afterRender) f(ctx);
   paintDataAge();
 }
@@ -177,7 +198,7 @@ setInterval(paintDataAge, 60000).unref?.();
 // 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체). 기준 시각은 머리 #dataAge
 function refreshSummary(r) {
   const parts = [];
-  if (r.lastRun?.failed) parts.push(`넥슨 일시 오류로 못 받은 기록 ${r.lastRun.failed}건 (다음 갱신에 다시 받음)`);
+  if (r.lastRun?.failed) parts.push(t('refreshFailed', r.lastRun.failed));
   if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회 몫 이 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');
 }
@@ -187,7 +208,12 @@ let wasBusy = false;
 export async function load(quiet) {
   try { state.room = await api(isDemo() ? 'api/demo' + demoQuery() : API + '/' + code()); }
   catch (e) { if (e.status === 404) { showStart(ERR.no_room); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오지 못했습니다.', true); if (!state.room) $('start').classList.remove('hide'); return; }
+  // 게임 (방 JSON game, 없으면 메이플): 글자 표, 보이는 이름, 구역 거르기가 이 값을 따름
+  const game = useGame(gameOf(state.room));
+  setRoomNames(game, state.room.members);
+  if (game !== DEFAULT_GAME) for (const m of state.room.members) { m.fullName = m.name; m.name = shortName(m.name); }
   $('start').classList.add('hide'); $('room').classList.remove('hide');
+  paintGame(game);
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만
@@ -198,7 +224,7 @@ export async function load(quiet) {
   render();
   clearTimeout(poll);
   const busyNow = Boolean(state.room.busy);
-  if (busyNow) { poll = setTimeout(() => load(true), 3000); say($('msg'), '넥슨에서 기록을 받는 중입니다. 곧 그래프가 채워집니다.', false); }
+  if (busyNow) { poll = setTimeout(() => load(true), 3000); say($('msg'), t('fetching'), false); }
   // 받는 중이 끝나면 안내 문구도 마지막 갱신 시각으로 교체
   else if (!quiet || wasBusy) say($('msg'), refreshSummary(state.room), false);
   wasBusy = busyNow;
@@ -211,12 +237,19 @@ export async function load(quiet) {
   if (notice) say($('notice'), notice, false);
 }
 
+// 방 머리의 게임 표지 (메이플 아닌 방만)와 아래 고지 (롤토체스)
+function paintGame(game) {
+  const tag = $('gameTag'), legal = $('legal');
+  if (tag) { tag.classList.toggle('hide', game === DEFAULT_GAME); tag.dataset.game = game; tag.textContent = t('name'); }
+  if (legal) { legal.textContent = t('legal'); legal.classList.toggle('hide', !t('legal')); }
+}
+
 export async function act(fn) {
   try { say($('msg'), '처리 중…'); await fn(); await load(true); if (!state.room.busy) say($('msg'), '완료', false); }
   catch (e) { say($('msg'), ERR[e.message] || '실패했습니다.', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); state.room = null; state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); }
+export function showStart(text) { clearTimeout(poll); state.room = null; useGame(pick.id); paintGame(DEFAULT_GAME); $('legal')?.classList.add('hide'); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); }
 // 같은 방 안에서 상세 조각만 바뀌면 다시 받지 않고 그리기만
 let routedRoom = '';
 export const route = () => {

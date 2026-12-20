@@ -4,8 +4,8 @@
 import { $ } from '../core.js';
 import { md, exp, num, expUnit, inUnit } from '../format.js';
 import { spotlight, waitHtml, who, nameOf } from '../spotlight.js';
+import { t } from '../games.js';
 
-const DOT = { up: '오름', rest: '쉼', none: '기록 없음', future: '아직' };
 // 단톡방에 붙이는 글자 그림: 오름, 쉼, 기록 없음, 아직
 const CELL = { up: '■', rest: '□', none: 'x', future: '-' };
 
@@ -27,7 +27,7 @@ export default {
     const w = d.week;
     $('wrLeft').textContent = d.past ? `${md(w.start)} ~ ${md(w.end)}` : w.left > 1 ? `마감까지 ${num(w.left)}일 (오늘 포함)` : '오늘 마감';
     if (!w.ready) { el.innerHTML = '<div class="empty">기록 둘째 날부터 이번 주 합이 쌓여요. 주는 목요일에 시작해 수요일에 끝나요</div>'; return; }
-    const dots = (r) => `<span class="d4-wk" aria-label="이번 주 7일">${r.dots.map((x) => `<i class="d4-wk-${x}" title="${DOT[x]}"></i>`).join('')}</span>`;
+    const dots = (r) => `<span class="d4-wk" aria-label="이번 주 7일">${r.dots.map((x) => `<i class="d4-wk-${x}" title="${t('dotLabels')[x]}"></i>`).join('')}</span>`;
     // 목록 하나는 단위 하나 (format.js expUnit)
     const unit = expUnit(w.rows.map((r) => r.sum));
     const tail = (r) => (r.rank == null ? `<span class="d4-mute">${d.past ? '잴 날 없음' : '내일부터'}</span>` : r.rank === 1 ? '<span class="d4-up">1등</span>' : `1등과 ${exp(r.gap)}${w.left > 0 && !d.past ? `, 하루 ${exp(r.perDay)}씩` : ''}`);

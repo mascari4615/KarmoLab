@@ -2,6 +2,7 @@
 // chart.js 는 값 축 그래프라 순위 (뒤집힌 정수 축, 끝 이름표) 는 여기서 작게 그림
 import { $, esc } from '../core.js';
 import { derived, notReady, colorById, svgWidth } from '../derived.js';
+import { shortName } from '../games.js';
 
 const DAYS = 30;
 
@@ -38,7 +39,7 @@ export default {
       const last = i === pts.length - 1;
       if ((i % step === 0 && pts.length - 1 - i >= step) || last) out += `<text x="${x(i)}" y="${H - 6}" text-anchor="${last ? 'end' : i === 0 ? 'start' : 'middle'}" font-size="11" fill="currentColor" opacity=".55">${esc(p.d.slice(5).replace('-', '/'))}</text>`;
     });
-    const names = new Map(d.members.map((m) => [m.id, m.name]));
+    const names = new Map(d.members.map((m) => [m.id, shortName(m.name)]));
     for (const id of ids) {
       const c = colorById(id);
       const seg = pts.map((p, i) => (p.ranks[id] == null ? null : `${x(i).toFixed(1)},${y(p.ranks[id])}`)).filter(Boolean);

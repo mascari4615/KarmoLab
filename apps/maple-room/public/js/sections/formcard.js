@@ -3,6 +3,7 @@
 import { $, esc } from '../core.js';
 import { md } from '../format.js';
 import { spotlight, waitHtml, colorById, nameOf, initialOf } from '../spotlight.js';
+import { currentGame } from '../games.js';
 
 const ARROW = { up: '▲', down: '▼', flat: '-' };
 
@@ -20,7 +21,8 @@ export default {
     const card = (r) => `<li class="sp-fm" style="--c:${colorById(r.id)}">`
       + `<div class="sp-fm-head"><i class="sp-dot" style="--c:${colorById(r.id)}">${esc(initialOf(d, r.id))}</i><b>${esc(nameOf(d, r.id))}</b><span class="sp-tag fm-${r.trend}">${ARROW[r.trend]} ${esc(f.labels[r.trend])}</span></div>`
       + `<table class="sp-fm-t"><thead><tr><th></th><th>최근 7일</th><th>기간</th><th></th></tr></thead><tbody>`
-      + r.metrics.map((m) => `<tr><th>${esc(m.label)}</th><td class="num"><b>${esc(m.recent)}</b></td><td class="num">${esc(m.season)}</td><td class="num sp-fm-d fm-${m.dir}">${m.dir === 'flat' ? '' : ARROW[m.dir] + ' '}${esc(m.delta)}</td></tr>`).join('')
+      // 7일당 레벨업 줄은 레벨이 있는 게임 (메이플) 에만
+      + r.metrics.filter((m) => currentGame() === 'maple' || m.key !== 'ups').map((m) => `<tr><th>${esc(m.label)}</th><td class="num"><b>${esc(m.recent)}</b></td><td class="num">${esc(m.season)}</td><td class="num sp-fm-d fm-${m.dir}">${m.dir === 'flat' ? '' : ARROW[m.dir] + ' '}${esc(m.delta)}</td></tr>`).join('')
       + '</tbody></table></li>';
     const wait2 = f.rows.filter((r) => !r.ready);
     el.innerHTML = `<ul class="sp-fms">${ready.map(card).join('')}</ul>`

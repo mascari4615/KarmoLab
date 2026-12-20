@@ -5,8 +5,9 @@
 import { $, esc, state, fmt, prog, series, dailyOf, shownMembers, visible, colorOf, buttonRow, render } from '../core.js';
 import { drawLines } from '../chart.js';
 import { faceAvatar } from '../face.js';
+import { t } from '../games.js';
 
-const METRICS = [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']];
+// 지표 이름표와 축 단위는 게임 표 (games.js). 롤토체스는 점수 선과 일일 변화만 (전투력과 유니온은 메이플 전용)
 const DAYS = [[7, '7일'], [14, '14일'], [30, '30일'], [60, '60일']];
 
 // 멤버 얼굴 단추: 누르면 그래프, 표, 요일 막대에서 끄고 켬. 이름은 aria-label 과 title
@@ -44,6 +45,9 @@ export default {
     // 멤버가 아직 없으면 구역째 숨김 (빈 축을 그리지 않음. 빈 상태는 순위 카드가 맡음)
     $('chartBox').classList.toggle('hide', !visible().length);
     $('chart').classList.toggle('hide', empty);
+    const METRICS = t('chartMetrics');
+    if (!METRICS.some(([k]) => k === state.metric)) state.metric = 'prog';
+    $('chart').setAttribute('aria-label', t('chartAria'));
     buttonRow('metrics', METRICS, state.metric, (k) => (state.metric = k));
     buttonRow('range', DAYS, state.days, (k) => (state.days = k));
     // 증가분 = 시작점 맞추기. 일일 성장은 이미 차이값이라 끔
@@ -74,9 +78,9 @@ export default {
       return sign && v > 0 ? '+' + s : s;
     };
     // 축 단위는 맨 위 눈금 뒤. 일일 성장은 선이 엉켜서 가장 높은 선만 진하게 (이름표를 탭하면 바꿈)
-    const unit = state.metric === 'prog' ? 'Lv' : state.metric === 'daily' ? 'Lv/일' : state.metric === 'power' ? '전투력' : state.metric === 'union' ? '유니온' : '';
+    const unit = t('chartUnit')[state.metric] ?? '';
     const ok = drawLines($('chart'), { lines, floorZero: state.metric === 'daily', tick, unit, dimOthers: state.metric === 'daily', startNote: 'D+1 에 첫 선이 그려져요' });
-    const base = state.metric === 'daily' ? '전날 대비 레벨 증가 (1 = 한 레벨, 빈 날이 있으면 그 사이 하루 평균).' : state.metric === 'prog' ? '레벨 + 경험치%/100.' : '';
+    const base = t('chartBase')[state.metric] ?? '';
     const extra = [single.length ? `기록 하루뿐이라 선이 없음: ${single.join(', ')}` : '', missing.length ? `이 기간 값 없음: ${missing.join(', ')}` : ''].filter(Boolean).join('. ');
     $('note').textContent = ok ? [base, extra].filter(Boolean).join(' ') : extra;
   },

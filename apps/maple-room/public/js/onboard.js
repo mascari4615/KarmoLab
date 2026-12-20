@@ -3,17 +3,20 @@
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
 // - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번), 기록 첫날이면 「내일 아침이면」 안내
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
-import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender } from './core.js';
+import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender, pick, useGame } from './core.js';
+import { t, currentGame, parseRiotIds, validName, pickGame, pickStore, TABLE } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel } from './myrooms.js';
 
 const MAX_MEMBERS = 12;
-// 서버 store.ts isValidNickname 과 같은 규칙 (글자와 숫자 1~12자, 공백 없음)
-const NICK = /^[\p{L}\p{N}]{1,12}$/u;
+// 이름 형식 판정은 games.js validName (메이플 닉네임 1~12자, 롤토체스 Riot ID 이름#태그)
 const introKey = () => 'maple-room-intro:' + code();
 // 내 방 목록 저장소 (사생활 모드나 Node 시험에서는 없는 것처럼)
 const mineStore = { getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k, v) => localStorage.setItem(k, v) };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 사생활 모드 */ } } };
+
+/** 붙여 넣은 글을 이름 목록으로. 메이플 = 닉네임 (아래), 롤토체스 = Riot ID (쉼표와 줄바꿈으로만, games.js parseRiotIds) */
+export const parseNames = (text, game = currentGame()) => (game === 'tft' ? parseRiotIds(text) : parseNicknames(text));
 
 /** 붙여 넣은 글을 닉네임 목록으로. 쉼표, 띄어쓰기, 줄바꿈, 가운데 구분 문자로 나누고 대소문자 무시 중복 제거 */
 export function parseNicknames(text) {
@@ -32,11 +35,11 @@ export function parseNicknames(text) {
 const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', dup: '이미 있음', missing: '못 찾음', bad: '형식 확인', held: '오늘 한도', nospace: '자리 없음', fail: '실패' };
 // 줄마다 붙는 짧은 풀이 (아래 공통 풀이와 별도, 어느 이름의 이야기인지 바로 보이게)
 const ROWHINT = {
-  missing: () => '넥슨에 이 이름의 캐릭터가 없어요. 철자를 확인해 주세요',
-  bad: (n) => { const odd = [...new Set(n.match(/[^\p{L}\p{N}]/gu) || [])].join(' '); return odd ? `${odd} 는 닉네임에 못 써요` : '12자까지예요'; },
+  missing: () => t('rowMissing'),
+  bad: (n) => t('rowBad', n),
   held: () => '자정이 지나면 다시 넣을 수 있어요 (입력 칸에 남겨 둠)',
   nospace: () => '방 자리 12명이 다 찼어요',
-  fail: () => '넥슨 응답이 없었어요. 잠시 뒤 다시 넣어 주세요',
+  fail: () => t('rowFail'),
 };
 let rows = [];
 let adding = false;
@@ -73,13 +76,14 @@ async function addOne(name) {
 
 async function addAll() {
   if (adding) return;
-  const names = parseNicknames($('obNicks').value);
-  if (!names.length) { say($('obAddMsg'), '친구 캐릭터 닉네임을 하나 이상 넣어 주세요.', true); $('obNicks').focus(); return; }
+  const game = currentGame();
+  const names = parseNames($('obNicks').value, game);
+  if (!names.length) { say($('obAddMsg'), t('nickEmpty'), true); $('obNicks').focus(); return; }
   adding = true; stopNote = '';
   say($('obAddMsg'), '');
-  const have = new Set(visible().map((m) => m.name.toLowerCase()));
+  const have = new Set(visible().map((m) => (m.fullName || m.name).toLowerCase()));
   let free = MAX_MEMBERS - visible().length;
-  rows = names.map((n) => ({ name: n, st: !NICK.test(n) ? 'bad' : have.has(n.toLowerCase()) ? 'dup' : 'wait', info: '' }));
+  rows = names.map((n) => ({ name: n, st: !validName(game, n) ? 'bad' : have.has(n.toLowerCase()) ? 'dup' : 'wait', info: '' }));
   for (const r of rows) if (r.st === 'wait' && free-- <= 0) r.st = 'nospace';
   paintRows();
   $('obAdd').disabled = true;
@@ -91,7 +95,7 @@ async function addAll() {
     const res = await addOne(r.name);
     if (res.room) {
       const m = res.room.members.find((x) => x.name.toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
-      r.st = 'ok'; r.info = m ? `Lv.${m.series?.[m.series.length - 1]?.lv ?? ''} ${m.cls || ''}`.trim() : '';
+      r.st = 'ok'; r.info = m ? t('addedInfo', m) : '';
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') r.st = 'dup';
     else if (res.error === 'bad_request') r.st = 'bad';
@@ -132,9 +136,9 @@ async function copyText(text, msgEl, label) {
 
 async function shareView() {
   const url = viewShareUrl();
-  const text = `${state.room?.name || '메이플 친구방'}: 우리 캐릭터 성장 순위를 매일 같이 봐요`;
+  const text = t('shareText', state.room?.name);
   if (navigator.share) {
-    try { await navigator.share({ title: '메이플 친구방', text, url }); say($('obShareMsg'), '보냈어요. 친구는 순위와 그래프만 볼 수 있어요.'); return; }
+    try { await navigator.share({ title: t('shareTitle'), text, url }); say($('obShareMsg'), '보냈어요. 친구는 순위와 그래프만 볼 수 있어요.'); return; }
     catch (e) { if (e?.name === 'AbortError') return; }
   }
   await copyText(url, $('obShareMsg'), '보기 링크');
@@ -144,7 +148,7 @@ async function shareView() {
 function previewRows(members) {
   const top = members.map((m) => ({ m, p: m.series?.[m.series.length - 1] })).filter((x) => x.p).sort((a, b) => b.p.lv - a.p.lv || b.p.rate - a.p.rate).slice(0, 3);
   if (!top.length) return '<li class="ob-pv-none">닉네임을 넣으면 여기에 친구가 볼 순위가 미리 나와요.</li>';
-  return top.map(({ m, p }, i) => row(i + 1, m.name, m.cls, `Lv.${p.lv}`, '', state.room.members.indexOf(m))).join('');
+  return top.map(({ m, p }, i) => row(i + 1, m.name, m.cls, t('previewLv', p), '', state.room.members.indexOf(m))).join('');
 }
 
 const row = (rank, name, cls, lv, gain, ci) => `<li><span class="ob-medal ob-m${rank}">${rank}</span><span class="ob-av" style="--c:${COLORS[Math.max(0, ci) % COLORS.length]}">${esc((cls || name || '?').slice(0, 1))}</span><span class="ob-who"><b>${esc(name)}</b><small>${esc(lv)}</small></span>${gain ? `<span class="ob-gain num">${esc(gain)}</span>` : ''}</li>`;
@@ -158,9 +162,9 @@ function panelHtml() {
     <p class="msg" id="obEditMsg" aria-live="polite"></p>
   </div>
   <div class="ob-step" id="obStep1">
-    <h2 class="ob-h"><span class="ob-n">1</span>친구 닉네임 넣기 <small class="ob-count num" id="obCount"></small></h2>
-    <p class="ob-p">캐릭터 닉네임을 한 번에 여러 개 붙여 넣어도 돼요. 쉼표나 줄바꿈으로 나눠요.</p>
-    <textarea id="obNicks" rows="2" maxlength="400" placeholder="예: 꾸준토끼, 주말전사, 늦깎이" aria-label="친구 캐릭터 닉네임 여러 개" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <h2 class="ob-h"><span class="ob-n">1</span><span id="obStep1T">${t('step1')}</span> <small class="ob-count num" id="obCount"></small></h2>
+    <p class="ob-p" id="obHelp">${esc(t('nickHelp'))}</p>
+    <textarea id="obNicks" rows="2" maxlength="400" placeholder="${esc(t('nickPlaceholder'))}" aria-label="${esc(t('nickAria'))}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <button type="button" id="obAdd" class="primary ob-wide">방에 넣기</button>
     <p class="msg" id="obAddMsg" aria-live="polite"></p>
     <ul class="ob-status" id="obStatus" aria-live="polite"></ul>
@@ -205,6 +209,11 @@ function paint() {
     panelCode = code();
     if (!adding) { userOpen = false; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; say($('obAddMsg'), ''); }
   }
+  // 게임이 바뀌어도 (메이플 방 -> 롤토체스 방) 입력 칸 글자를 따라감
+  $('obStep1T').textContent = t('step1');
+  $('obHelp').textContent = t('nickHelp');
+  $('obNicks').placeholder = t('nickPlaceholder');
+  $('obNicks').setAttribute('aria-label', t('nickAria'));
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
   // 편집 링크로 연 방은 이 브라우저에 기억 (보기 링크와 모의 방은 키가 없어 저장 안 됨)
   if (canEdit && editKey()) rememberRoom(mineStore, { code: code(), editKey: editKey(), name: r.name });
@@ -226,20 +235,20 @@ function paint() {
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
     $('obFriendPv').innerHTML = previewRows(members);
-    $('obFriendNote').textContent = members.length ? firstDay() ? '오늘은 기록 첫날이라 레벨 순이에요. 내일 아침부터 하루 동안 오른 경험치로 1등이 정해져요.' : '매일 새벽 기록을 모아 오늘 가장 많이 올린 친구가 맨 위에 와요.' : '';
+    $('obFriendNote').textContent = members.length ? firstDay() ? t('friendFirst') : t('friendDaily') : '';
     $('obStep2').classList.toggle('ob-later', !members.length);
     $('obDone').classList.toggle('hide', !members.length);
   }
   // 보기 링크로 처음 온 친구
   const intro = !canEdit && !demo && store.get(introKey()) !== '1';
   $('obIntro').classList.toggle('hide', !intro);
-  if (intro) $('obIntro').innerHTML = '<p><b>친구들끼리 메이플 성장을 겨루는 방이에요.</b> 매일 새벽 기록을 모아 그날 가장 많이 올린 사람이 1등이 돼요. 보기 전용이라 둘러보기만 하면 돼요.</p><button type="button" id="obIntroOk">알겠어요</button><a class="ob-own" href="./">우리도 방 만들기</a>';
+  if (intro) $('obIntro').innerHTML = t('introHtml');
   // 기록 첫날 (멤버는 있는데 날짜가 하루뿐). 모의 첫날 방도 같은 안내
   const first = members.length > 0 && firstDay() && !open;
   $('obFirst').classList.toggle('hide', !first);
   if (first) {
     const b = recordBounds();
-    $('obFirst').innerHTML = `<p><b>기록 첫날 (${esc(shortDate(b.last))})</b> 오늘은 레벨과 경험치만 모았어요. 내일 아침이면 하루 동안 누가 얼마나 올렸는지, 오늘의 1등과 메달, 연속 성장 기록이 생겨요.</p>`;
+    $('obFirst').innerHTML = t('firstHtml', esc(shortDate(b.last)));
   }
 }
 const firstDay = () => { const b = recordBounds(); return Boolean(b.first) && b.first === b.last; };
@@ -287,7 +296,7 @@ async function create(e) {
   $('make').disabled = true;
   say($('startMsg'), '방을 만드는 중이에요.');
   try {
-    const r = await api(API, 'POST', { name: $('roomName').value }, secret ? { 'X-Create-Secret': secret } : {});
+    const r = await api(API, 'POST', { name: $('roomName').value, game: pick.id }, secret ? { 'X-Create-Secret': secret } : {});
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
     if (err.message === 'create_secret') $('createSecret').classList.remove('hide');
@@ -295,11 +304,48 @@ async function create(e) {
   } finally { $('make').disabled = false; }
 }
 
+// ---- 게임 고르기 (방 만들기 위) ----
+const PICK_REASON = '아직 열리지 않았어요';
+const picked = pickStore({ getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) });
+
+function paintPick(list) {
+  const el = $('gamePick');
+  el.innerHTML = list.map((g) => {
+    const on = g.id === pick.id;
+    return `<button type="button" role="radio" class="ob-game${on ? ' on' : ''}" data-id="${esc(g.id)}" data-game="${esc(g.id)}" aria-checked="${on}"${g.available ? '' : ` disabled title="${PICK_REASON}"`}>${esc(Object.hasOwn(TABLE, g.id) ? TABLE[g.id].short : g.name)}</button>`;
+  }).join('');
+}
+
+/** 게임 목록을 받아 둘 이상이면 고르기 줄을 보임. 기억한 게임이 있으면 그것, 없으면 메이플 */
+async function gamePicker() {
+  let list = [];
+  try { list = await fetch('api/games').then((r) => (r.ok ? r.json() : [])); } catch { /* 목록 없음 = 메이플 하나 */ }
+  if (!Array.isArray(list) || list.length < 2) return;
+  const el = $('gamePick');
+  pick.id = pickGame(list, picked.get());
+  // 이미 방이 열렸으면 (주소로 바로 들어옴) 그 방의 게임 글자를 건드리지 않음
+  if (!state.room) useGame(pick.id);
+  document.querySelector('.ob-preview')?.classList.toggle('hide', pick.id !== 'maple');
+  el.classList.remove('hide');
+  paintPick(list);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-id]');
+    if (!b || b.disabled || b.dataset.id === pick.id) return;
+    pick.id = b.dataset.id;
+    picked.set(pick.id);
+    useGame(pick.id);
+    // 예시 방은 메이플 것뿐
+    document.querySelector('.ob-preview')?.classList.toggle('hide', pick.id !== 'maple');
+    paintPick(list);
+  });
+}
+
 // Node 시험 (src/screen-onboard.test.ts) 이 parseNicknames 만 불러도 끝나게 문서가 있을 때만
 if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
   landingPreview();
   seasonDefault();
+  gamePicker();
   paintMine();
   $('obMine').addEventListener('click', (e) => { const b = e.target.closest('.ob-forget'); if (b) { forgetRoom(mineStore, b.dataset.code); paintMine(); } });
   window.addEventListener('hashchange', paintMine);

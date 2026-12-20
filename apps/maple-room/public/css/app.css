@@ -554,3 +554,10 @@ button.note-btn{display:none}
 @keyframes age-fresh{0%,30%{color:var(--sky)}}
 @keyframes age-busy{50%{opacity:.25}}
 .rk .today{display:inline-block;transform-origin:right center}
+
+/* 게임 표지 (방 머리, 메이플 아닌 방만)와 게임사 고지 (롤토체스 방 맨 아래) */
+.game-tag{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:var(--sky-soft);color:var(--sky);white-space:nowrap}
+.legal{margin:var(--sp-5) 0 var(--sp-4);font-size:var(--fs-2xs);line-height:1.5;color:var(--fg-3)}
+/* 오늘 점수가 줄어든 줄 (롤토체스): 올라간 초록과 다른 부드러운 붉은색 + 아래 화살표. 쉼보다 눈에 띄고 오름보다 조용하게 */
+.xp .today.down,.rs-g.down{color:color-mix(in srgb,var(--down) 78%,var(--fg-3))}
+.xp .today.down .dn{width:.8em;height:.8em;margin-right:2px;vertical-align:-.05em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
