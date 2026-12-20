@@ -145,6 +145,11 @@ interface State {
 
 export interface StoreOptions {
   roomDailyCalls?: number;
+  /**
+   * 방 몫 전체 풀 (방 몫 x 방 상한). 방이 적은 날 남는 몫을 먼저 온 방이 더 쓰게 하는 한도.
+   * 생략하면 roomDailyCalls 도 생략한 운영 기본은 ROOM_DAILY_CALLS x MAX_ROOMS, roomDailyCalls 만 준 시험은 늘리지 않음 (방 몫 그대로)
+   */
+  roomPoolCalls?: number;
   /** 멤버 추가 전용 몫. 방마다, 서비스 전체 */
   roomAddDailyCalls?: number;
   addDailyCalls?: number;
@@ -210,6 +215,7 @@ export class MapleRoomStore {
   private readonly statePath: string;
   private readonly now: () => number;
   private readonly roomDailyCalls: number;
+  private readonly roomPoolCalls: number;
   private readonly roomAddDailyCalls: number;
   private readonly addDailyCalls: number;
   private readonly createsPerIpPerDay: number;
@@ -227,6 +233,7 @@ export class MapleRoomStore {
     this.statePath = statePath;
     this.now = now;
     this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
+    this.roomPoolCalls = options.roomPoolCalls ?? (options.roomDailyCalls === undefined ? ROOM_DAILY_CALLS * MAX_ROOMS : this.roomDailyCalls);
     this.roomAddDailyCalls = options.roomAddDailyCalls ?? ROOM_ADD_DAILY_CALLS;
     this.addDailyCalls = options.addDailyCalls ?? addDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
@@ -306,11 +313,36 @@ export class MapleRoomStore {
     this.save();
   }
 
-  /** 오늘 이 방에 남은 넥슨 호출 몫 */
+  /** 방이 오늘 쓴 넥슨 호출 수 */
+  private spentToday(room: Room): number {
+    return room.calls?.day === kstDate(this.now()) ? room.calls.count : 0;
+  }
+
+  /**
+   * 이 방의 오늘 한도 = 보장 몫 (roomDailyCalls) + 풀에 남는 여유.
+   * - 여유 = 풀 - 다른 방들의 max(보장 몫, 쓴 양) 합 - 오늘 더 만들 수 있는 방 x 보장 몫. 방이 적은 날 처음 넣은 멤버의 과거 채우기가 빨라짐
+   * - 어떤 방 수에서도 모든 방의 max(보장 몫, 쓴 양) 합이 풀 (방 상한 x 보장 몫) 을 안 넘음. 방이 중간에 생겨도 보장 몫은 그대로 (생성 수는 저장본이라 재시작해도 같음)
+   */
+  private roomLimit(room: Room): number {
+    const base = this.roomDailyCalls;
+    if (this.roomPoolCalls <= base) return base;
+    const rooms = Object.values(this.state.rooms);
+    const others = rooms.reduce((n, r) => (r === room ? n : n + Math.max(base, this.spentToday(r))), 0);
+    return Math.max(base, this.roomPoolCalls - others - this.newRoomsToday() * base);
+  }
+
+  /** 오늘 더 만들 수 있는 방 수 (하루 생성 상한과 방 상한 안) */
+  private newRoomsToday(): number {
+    const today = kstDate(this.now());
+    const created = this.state.createdToday?.day === today ? this.state.createdToday.count : 0;
+    return Math.max(0, Math.min(this.createsPerDay - created, MAX_ROOMS - Object.keys(this.state.rooms).length));
+  }
+
+  /** 오늘 이 방에 남은 넥슨 호출 몫 (보장 몫 + 풀 여유) */
   quotaLeft(code: string): number {
     const room = this.getRoom(code);
     if (!room) return 0;
-    return room.calls?.day === kstDate(this.now()) ? Math.max(0, this.roomDailyCalls - room.calls.count) : this.roomDailyCalls;
+    return Math.max(0, this.roomLimit(room) - this.spentToday(room));
   }
 
   /** 몫 초과로 못 받은 날짜가 남은 방 */
@@ -324,7 +356,7 @@ export class MapleRoomStore {
       spend: () => {
         const today = kstDate(this.now());
         if (room.calls?.day !== today) room.calls = { day: today, count: 0 };
-        if (room.calls.count >= this.roomDailyCalls - reserve) throw new Error('quota');
+        if (room.calls.count >= this.roomLimit(room) - reserve) throw new Error('quota');
         room.calls.count += 1;
       },
     };
@@ -976,9 +1008,9 @@ export class MapleRoomStore {
   weeklyReserve(): number {
     const today = kstDate(this.now());
     const rooms = Object.values(this.state.rooms);
-    const roomLeft = rooms.reduce((n, room) => n + this.quotaLeft(room.code), 0);
-    const created = this.state.createdToday?.day === today ? this.state.createdToday.count : 0;
-    const newRooms = Math.max(0, Math.min(this.createsPerDay - created, MAX_ROOMS - rooms.length));
+    // 보장 몫만 남김. 풀 여유 (roomLimit 의 덤) 는 방마다 겹쳐 세지 않게 뺌 (남으면 주간이 써도 됨)
+    const roomLeft = rooms.reduce((n, room) => n + Math.max(0, this.roomDailyCalls - this.spentToday(room)), 0);
+    const newRooms = this.newRoomsToday();
     const detailLeft = Math.max(0, this.detailDailyCalls - this.client.poolUsed('detail', today));
     const addLeft = Math.max(0, this.addDailyCalls - (this.state.addCallsToday?.day === today ? this.state.addCallsToday.count : 0));
     return roomLeft + newRooms * this.roomDailyCalls + detailLeft + addLeft + WEEKLY_MARGIN_CALLS;

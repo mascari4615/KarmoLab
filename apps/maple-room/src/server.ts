@@ -15,7 +15,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NexonMapleClient, DEFAULT_DAILY_CALLS, detailDailyCallsFor, kstDate } from './collect/nexon.ts';
-import { MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
+import { MAX_ROOMS, MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
 import { SocialStore } from './social.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
@@ -45,6 +45,8 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
   createsPerDay: positiveInt(process.env.MAPLE_ROOM_CREATES_PER_DAY),
   // 방별 몫은 예산과 같은 비율로 (예산 / 방 상한)
   roomDailyCalls: roomDailyCallsFor(dailyBudget),
+  // 방 몫 풀 = 보장 몫 x 방 상한. 방이 적은 날 남는 몫을 먼저 온 방의 과거 채우기에 씀 (합은 예산 안)
+  roomPoolCalls: roomDailyCallsFor(dailyBudget) * MAX_ROOMS,
   // 멤버 추가 전용 몫 (서비스 전체 = 예산의 10%, 방 몫과 상세 몫과 합쳐 예산 안)
   addDailyCalls: addDailyCallsFor(dailyBudget),
   // 주간 수집이 남길 몫 계산용 (상세 탭 몫과 같은 값)

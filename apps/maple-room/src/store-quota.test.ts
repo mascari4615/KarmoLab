@@ -128,7 +128,8 @@ describe('방 몫 분배 (리뷰 2)', () => {
     const got = new Map<string, number>();
     for (let day = 1; day <= 2; day += 1) {
       advance(DAY);
-      assert.equal(store.refresh(code).ok, true);
+      const r = store.refresh(code);
+      assert.equal(r.ok, true, JSON.stringify(r));
       await store.idle(code);
       const today = kstDate(now());
       for (const m of members(store, code)) if (m.series.some((p) => p.d === today && p.live)) got.set(m.name, (got.get(m.name) ?? 0) + 1);
@@ -294,7 +295,7 @@ describe('방 몫 분배 (리뷰 2)', () => {
   });
 
   it('기본 몫 (36) 으로도 12명 방은 매일 전원 오늘 기록을 받는다', async () => {
-    const { store, code, advance, now } = setup();
+    const { store, code, advance, now } = setup({ roomDailyCalls: 36 });
     for (const n of NAMES) {
       await store.idle(code);
       assert.equal((await store.addMember(code, n)).ok, true);
@@ -302,7 +303,8 @@ describe('방 몫 분배 (리뷰 2)', () => {
     await store.idle(code);
     for (let day = 1; day <= 3; day += 1) {
       advance(DAY);
-      assert.equal(store.refresh(code).ok, true);
+      const r = store.refresh(code);
+      assert.equal(r.ok, true, JSON.stringify(r));
       await store.idle(code);
       const today = kstDate(now());
       for (const m of members(store, code)) assert.ok(m.series.some((p) => p.d === today), `day ${day} ${m.name}`);
