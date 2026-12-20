@@ -4,6 +4,7 @@
  * - MAPLE_ROOM_DATA            저장 폴더 (기본 이 앱의 data/)
  * - NODE_ENV=production        방 만들기와 라이엇 ID 추가를 소유자만으로 잠금 (owner-secret.ts, 값은 서버가 스스로 만듦)
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
+ * - MAPLE_ROOM_MAX_ROOMS       방 수 상한 (기본 20). 방별 몫 = 예산 / 이 값이라 예산과 같이 올림
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
  * - MAPLE_ROOM_IP_SECRET       IP 가명 열쇠의 비밀 (32자 이상). 없으면 메모리 무작위와 경고 (재시작하면 IP 상한이 비워짐)
  * - RIOT_API_KEY               Riot 키 (개발용). 운영은 Dash 환경 변수 칸의 값만 (api-keys.ts)
@@ -47,14 +48,16 @@ removeLegacyKeyFile(dataDir);
 ipSecret();
 
 const dailyBudget = positiveInt(process.env.MAPLE_ROOM_DAILY_BUDGET) ?? DEFAULT_DAILY_CALLS;
+const maxRooms = positiveInt(process.env.MAPLE_ROOM_MAX_ROOMS) ?? MAX_ROOMS;
 const client = new NexonMapleClient(() => apiKey('NEXON_API_KEY'), undefined, 250, dailyBudget, path.join(dataDir, 'nexon-budget.json'));
 client.onBadKey = (key) => rejectKey('NEXON_API_KEY', key);
 const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.json'), undefined, {
   createsPerDay: positiveInt(process.env.MAPLE_ROOM_CREATES_PER_DAY),
+  maxRooms,
   // 방별 몫은 예산과 같은 비율로 (예산 / 방 상한)
-  roomDailyCalls: roomDailyCallsFor(dailyBudget),
+  roomDailyCalls: roomDailyCallsFor(dailyBudget, maxRooms),
   // 방 몫 풀 = 보장 몫 x 방 상한. 방이 적은 날 남는 몫을 먼저 온 방의 과거 채우기에 씀 (합은 예산 안)
-  roomPoolCalls: roomDailyCallsFor(dailyBudget) * MAX_ROOMS,
+  roomPoolCalls: roomDailyCallsFor(dailyBudget, maxRooms) * maxRooms,
   // 멤버 추가 전용 몫 (서비스 전체 = 예산의 10%, 방 몫과 상세 몫과 합쳐 예산 안)
   addDailyCalls: addDailyCallsFor(dailyBudget),
   // 주간 수집이 남길 몫 계산용 (상세 탭 몫과 같은 값)

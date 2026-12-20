@@ -24,6 +24,7 @@ npm run typecheck
 | `NODE_ENV` | 없음 | `production` 이면 라이엇 ID 추가와 롤토체스 방 만들기를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
 | `MAPLE_ROOM_TFT_OPEN` | 없음 | `true` 면 롤토체스 방 만들기와 라이엇 ID 추가를 모두에게 엶 (남용 방지 절) |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
+| `MAPLE_ROOM_MAX_ROOMS` | `20` | 방 수 상한. 방별 몫 = 나머지 예산 / 이 값이라 예산과 같이 올림. 운영은 서비스 단계 키 뒤 100 (사용자 2026-12-21, 예산 20,000, 하루 생성 10) |
 | `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 상세 탭 몫 = 예산의 10%, 멤버 추가 몫 = 예산의 10% (최소 48), 방별 몫 = (예산 - 상세 몫 - 추가 몫) / 방 상한 20 (900 이면 상세 90, 추가 90, 방 36). 서비스 단계 키로 바꾸면 이것만 올림 |
 | `RIOT_API_KEY`, `RIOT_DAILY_CAP`, `TFT_FIXTURES` | 없음, `1000`, 없음 | TFT 방. 자세히는 아래 게임 이음새 절의 TFT |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
@@ -44,7 +45,7 @@ npm run typecheck
 - 자리: 코드 `C:\ProgramData\karmo-maple\repo` (전용 sparse checkout), 데이터 `C:\ProgramData\karmo-maple\data` (`MAPLE_ROOM_DATA`, 코드 밖이라 배포가 안 지움), 로그 `C:\ProgramData\karmo-maple\logs`
 - 처음 한 번: MOIS2 관리자 PowerShell 에서 `deploy/install-mois2.ps1`. 폴더, 서비스 등록, 레지스트리 키와 폴더 잠금까지. 서비스는 켜지 않음
 - 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
-- 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`
+- 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`, `MAPLE_ROOM_MAX_ROOMS`
 - 비밀: 저장소 secret `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고). `NEXON_API_KEY` 는 Dash 로 옮기는 동안만 남은 예비. 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
 - 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
   - 서비스 로그에 `NEXON_API_KEY: Dash 값`, `배포 값`, `키 없음` 중 하나만 남음 (값은 안 남김). 못 읽은 때는 쓰던 키를 유지

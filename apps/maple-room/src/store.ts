@@ -32,7 +32,7 @@ import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } fro
 import type { FrozenSeason } from './derive/season-archive.ts';
 import { WEEKLY_CALLS_PER_MEMBER } from './collect/weekly.ts';
 
-/** 방 수 상한. 넥슨 키 하루 약 1000회 한도 기준 (사용자 결정 2026-12-18) */
+/** 방 수 상한 기본값. 넥슨 개발 단계 키 하루 약 1000회 기준 (사용자 결정 2026-12-18). 운영은 MAPLE_ROOM_MAX_ROOMS (서비스 단계 키 뒤 100, 사용자 2026-12-21) */
 export const MAX_ROOMS = 20;
 /** 방당 보이는 멤버 상한 */
 export const MAX_MEMBERS_PER_ROOM = 12;
@@ -61,8 +61,8 @@ export const addDailyCallsFor = (dailyBudget: number): number => Math.max(ROOM_A
  * 방마다 하루 넥슨 몫 = (전역 예산 - 상세 탭 몫 - 멤버 추가 몫) / 방 상한 (900 이면 720 / 20 = 36). 과거 채우기도 여기서 차감, 넘으면 다음 날.
  * 12명 방의 오늘 기록 한 회차 (실시간 2 + 그날 첫 union 1 = 36회) 가 들어가야 함 (시험 store-quota.test.ts)
  */
-export const roomDailyCallsFor = (dailyBudget: number): number =>
-  Math.max(1, Math.floor((dailyBudget - detailDailyCallsFor(dailyBudget) - addDailyCallsFor(dailyBudget)) / MAX_ROOMS));
+export const roomDailyCallsFor = (dailyBudget: number, maxRooms: number = MAX_ROOMS): number =>
+  Math.max(1, Math.floor((dailyBudget - detailDailyCallsFor(dailyBudget) - addDailyCallsFor(dailyBudget)) / maxRooms));
 export const ROOM_DAILY_CALLS = roomDailyCallsFor(DEFAULT_DAILY_CALLS);
 /** 넥슨에 없던 닉네임을 다시 묻지 않는 시간 (같은 닉네임 반복 조회로 추가 몫을 태우지 않게) */
 export const MISSING_NICKNAME_TTL_MS = 3600e3;
@@ -227,6 +227,8 @@ export interface StoreOptions {
   roomTftDailyCalls?: number;
   createsPerIpPerDay?: number;
   createsPerDay?: number;
+  /** 방 수 상한. 생략 = MAX_ROOMS. 방 몫 (roomDailyCalls) 도 이 값으로 나눈 것을 같이 줌 */
+  maxRooms?: number;
   /** 상세 탭 하루 몫 (collect/detail.ts 와 같은 값). 주간 수집이 남겨 둘 몫 계산에 씀 */
   detailDailyCalls?: number;
   /** TFT 재료 (시험이 주입). 생략하면 환경 (RIOT_API_KEY, TFT_FIXTURES) 에서 처음 쓸 때 만듦 */
@@ -370,6 +372,7 @@ export class MapleRoomStore {
   private readonly roomTftDailyCalls: number;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
+  private readonly maxRooms: number;
   private readonly detailDailyCalls: number;
   /** 방 생성 IP 가명 (날마다 바뀌는 열쇠, 열쇠는 환경 변수 MAPLE_ROOM_IP_SECRET 에서 만들어 재시작해도 그날 IP 별 생성 수가 이어짐, daily-hmac.ts) */
   private readonly ipTags: DailyHmac;
@@ -386,8 +389,9 @@ export class MapleRoomStore {
     this.client = client;
     this.statePath = statePath;
     this.now = now;
+    this.maxRooms = options.maxRooms ?? MAX_ROOMS;
     this.roomDailyCalls = options.roomDailyCalls ?? ROOM_DAILY_CALLS;
-    this.roomPoolCalls = options.roomPoolCalls ?? (options.roomDailyCalls === undefined ? ROOM_DAILY_CALLS * MAX_ROOMS : this.roomDailyCalls);
+    this.roomPoolCalls = options.roomPoolCalls ?? (options.roomDailyCalls === undefined ? ROOM_DAILY_CALLS * this.maxRooms : this.roomDailyCalls);
     this.roomAddDailyCalls = options.roomAddDailyCalls ?? ROOM_ADD_DAILY_CALLS;
     this.addDailyCalls = options.addDailyCalls ?? addDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.roomTftAddDailyAttempts = options.roomTftAddDailyAttempts ?? ROOM_TFT_ADD_DAILY_ATTEMPTS;
@@ -585,7 +589,7 @@ export class MapleRoomStore {
   private newRoomsToday(): number {
     const today = kstDate(this.now());
     const created = this.state.createdToday?.day === today ? this.state.createdToday.count : 0;
-    return Math.max(0, Math.min(this.createsPerDay - created, MAX_ROOMS - Object.keys(this.state.rooms).length));
+    return Math.max(0, Math.min(this.createsPerDay - created, this.maxRooms - Object.keys(this.state.rooms).length));
   }
 
   /** 오늘 이 방에 남은 넥슨 호출 몫 (보장 몫 + 풀 여유) */
@@ -778,7 +782,7 @@ export class MapleRoomStore {
     if (ipKey && (creations[ipKey]?.count ?? 0) >= this.createsPerIpPerDay) return 'ip_limit';
     if (this.state.createdToday?.day !== today) this.state.createdToday = { day: today, count: 0 };
     if (this.state.createdToday.count >= this.createsPerDay - (keepForOwner ? OWNER_CREATES_PER_DAY : 0)) return 'day_limit';
-    if (Object.keys(this.state.rooms).length >= MAX_ROOMS - (keepForOwner ? OWNER_ROOMS : 0)) return 'full';
+    if (Object.keys(this.state.rooms).length >= this.maxRooms - (keepForOwner ? OWNER_ROOMS : 0)) return 'full';
     let code = '';
     do code = newRoomCode();
     while (Object.hasOwn(this.state.rooms, code));
