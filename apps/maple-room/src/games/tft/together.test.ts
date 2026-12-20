@@ -53,6 +53,13 @@ describe('첫 화면 재료', () => {
     assert.deepEqual(h.favorites, { A: ['Leona', 'Alune'], B: h.favorites.B, C: [] });
     assert.deepEqual(h.stars, { A: 1, B: 2, C: 0 });
   });
+
+  it('새 시즌을 한 사람을 숨겨도 시즌은 그대로 (지난 시즌 판이 이번 시즌으로 안 나옴)', () => {
+    const old = log({ id: 'x', at: 5, p: 1, s: 15, u: [['Old', 3]] });
+    const h = tftHome([{ id: 'B', log: old }], [old, a]);
+    assert.equal(h.season, 19);
+    assert.deepEqual([h.favorites.B, h.stars.B], [[], 0]);
+  });
 });
 
 describe('챔피언 표와 그림 주소', () => {

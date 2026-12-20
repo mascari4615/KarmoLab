@@ -106,6 +106,21 @@ describe('메이플 첫 화면', () => {
     assert.match(seen(v.mapleHome(room(3), result(3), ui())), /곧 추월 3일 뒤 친구2가 친구1를/);
     assert.doesNotMatch(v.mapleHome(room(2), result(2), ui()), /곧 추월/);
   });
+  it('오늘이나 어제 기록이 빈 사람: 마지막 값까지 막대, 오늘 몫은 안 칠함, 기록 없으면 짧은 줄', () => {
+    const d = result(3);
+    d.race.lines[0].values = [8, null as any]; d.race.lines[1].values = [null as any, 9]; d.race.lines[2].values = [null as any, null as any];
+    const html = v.mapleHome(room(3), d, ui());
+    const bars = [...html.matchAll(/<i style="width:([\d.]+)%"><\/i><i style="left:[\d.]+%;width:([\d.]+)%">/g)].map((m: any) => [m[1], m[2]]);
+    assert.deepEqual(bars, [['100.0', '0.0'], ['88.9', '0.0']]);
+    assert.match(html, /h-lane none[\s\S]*이번 시즌 기록 없음/);
+  });
+  it('오늘 전투력은 어제와 오늘 기록이 다 있을 때만', () => {
+    const r = room(2); r.members[1].series[0].d = '2026-12-15';
+    assert.match(seen(v.mapleHome(r, result(2), ui({ more: true }))), /오늘 전투력 친구0 \+10\.0% 친구1 -/);
+  });
+  it('동점이면 둘 다 1등', () => {
+    assert.equal((v.board('x', [['가', 3, '3번'], ['나', 3, '3번'], ['다', 1, '1번']]).match(/class="top"/g) ?? []).length, 2);
+  });
   it('조사', () => {
     assert.equal(v.josa('마보갓맛', '이', '가'), '마보갓맛이');
     assert.equal(v.josa('티메토', '을', '를'), '티메토를');

@@ -104,6 +104,8 @@ export function resolvePeriod(p, bounds) {
   return from <= to ? { from, to, kind } : null;
 }
 export function viewerPeriod() {
+  // 첫 화면은 늘 방 기본 기간 (기간 칩이 전체 기록에만 있음)
+  if (homeScreen.render && isHome()) return null;
   const q = new URLSearchParams(hashParts().query);
   let p = RELATIVE.has(q.get('k')) ? { kind: q.get('k') } : q.get('from') && q.get('to') ? { from: q.get('from'), to: q.get('to'), kind: q.get('k') || '' } : null;
   if (!p) { try { p = JSON.parse(localStorage.getItem(periodStoreKey()) || 'null'); } catch { p = null; } }
@@ -255,11 +257,20 @@ if (typeof document !== 'undefined') $('bootRetry')?.addEventListener('click', (
 
 let poll = 0;
 let wasBusy = false;
+// 늦게 온 앞 요청이 지금 화면을 덮지 않게 (게임이나 방을 빨리 바꿀 때)
+let turn = 0, loadedFor = '';
 export async function load(quiet) {
-  try { state.room = await api(isDemo() ? 'api/demo' + demoQuery() : API + '/' + code()); }
+  const mine = ++turn, target = roomHash();
+  try {
+    const room = await api(isDemo() ? 'api/demo' + demoQuery() : API + '/' + code());
+    if (mine !== turn) return;
+    state.room = room; loadedFor = target;
+  }
   catch (e) {
+    if (mine !== turn) return;
     if (e.status === 404) { boot(''); showMissing(e.body); return; }
-    if (state.room) say($('msg'), ERR[e.message] || '불러오기 실패', true); else boot('fail', ERR[e.message] || '방을 불러오지 못함');
+    // 다른 방이나 게임을 열다 실패하면 앞 화면을 남기지 않음
+    if (state.room && loadedFor === target) say($('msg'), ERR[e.message] || '불러오기 실패', true); else boot('fail', ERR[e.message] || '방을 불러오지 못함');
     return;
   }
   boot('');
@@ -319,7 +330,7 @@ export function paintSwitch(room, game) {
   const shown = list.filter((g) => g.count > 0 || g.id === game);
   const adds = room.canEdit && !room.demo ? list.filter((g) => g.count === 0 && g.id !== game && g.available) : [];
   el.classList.toggle('hide', !shown.length && !adds.length);
-  el.innerHTML = shown.map((g) => `<button type="button" role="radio" data-game="${esc(g.id)}" aria-checked="${g.id === game}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${g.id === game ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
+  el.innerHTML = shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${g.id === game}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${g.id === game ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
     + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
 }
 // 누르면 주소가 바뀌어 (기록이 쌓임) 뒤로 가기가 앞 게임을 되살림

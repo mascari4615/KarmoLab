@@ -1,9 +1,10 @@
 /**
  * 롤토체스 첫 화면 재료 (순수 함수). 저장된 최근 판에서 같이한 판, 자주 쓴 챔피언, 3성 수를 셈. 새 호출 없음
  * - 지금 시즌 판만 (recent.ts inSeason). 시즌이 바뀌면 지난 시즌 값이 섞이지 않고 비워짐
+ * - 시즌은 everyone (숨긴 멤버 포함) 으로 정함: 새 시즌을 한 사람을 숨겨도 방이 지난 시즌으로 안 돌아감
  * - 같이한 판 = 같은 판 id 를 가진 멤버가 둘 이상. 판 id 는 밖으로 안 나감
  */
-import { currentSeason, inSeason, seasonSince, type RecentLog } from './recent.ts';
+import { currentSeason, inSeason, RECENT_PAGE, seasonSince, type RecentLog } from './recent.ts';
 
 export interface HomeMember {
   id: string;
@@ -20,26 +21,27 @@ export interface TftHome {
   together: TogetherGame[];
   /** 멤버 id -> 많이 쓴 순 챔피언 id (같으면 평균 등수가 좋은 것) */
   favorites: Record<string, string[]>;
-  /** 멤버 id -> 3성 이상 만든 수 */
+  /** 멤버 id -> 최근 20판에서 3성 이상 만든 수 */
   stars: Record<string, number>;
 }
 
 /** 화면에 내보내는 같이한 판 상한 */
-export const TOGETHER_MAX = 40;
+export const TOGETHER_MAX = 300;
+/** 쓴 챔피언까지 싣는 최신 판 수 (나머지는 등수만, 맞대결 셈에 씀) */
+export const TOGETHER_UNITS = 40;
 
-export function tftHome(members: HomeMember[]): TftHome {
-  const logs = members.map((m) => m.log);
-  const season = currentSeason(logs);
-  const since = seasonSince(logs, season);
+export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undefined> = members.map((m) => m.log)): TftHome {
+  const season = currentSeason(everyone);
+  const since = seasonSince(everyone, season);
   const byGame = new Map<string, TogetherGame>();
   const favorites: TftHome['favorites'] = {};
   const stars: TftHome['stars'] = {};
   for (const { id, log } of members) {
     const used = new Map<string, number[]>();
     stars[id] = 0;
-    for (const g of log ? inSeason(log, season, since) : []) {
+    for (const [i, g] of (log ? inSeason(log, season, since) : []).entries()) {
       const u = [...(g.u ?? [])].sort((a, b) => b[1] - a[1]);
-      stars[id] += u.filter(([, star]) => star >= 3).length;
+      if (i < RECENT_PAGE) stars[id] += u.filter(([, star]) => star >= 3).length;
       for (const c of new Set(u.map(([c]) => c))) used.set(c, [...(used.get(c) ?? []), g.p]);
       const game = byGame.get(g.id) ?? { at: g.at, r: [] };
       game.r.push({ id, p: g.p, u });
@@ -49,6 +51,9 @@ export function tftHome(members: HomeMember[]): TftHome {
     favorites[id] = [...used].sort((a, b) => b[1].length - a[1].length || avg(a[1]) - avg(b[1])).map(([c]) => c);
   }
   const together = [...byGame.values()].filter((g) => g.r.length > 1).sort((a, b) => b.at - a.at).slice(0, TOGETHER_MAX);
-  for (const g of together) g.r.sort((a, b) => a.p - b.p);
+  together.forEach((g, i) => {
+    g.r.sort((a, b) => a.p - b.p);
+    if (i >= TOGETHER_UNITS) for (const r of g.r) r.u = [];
+  });
   return { season, since, together, favorites, stars };
 }

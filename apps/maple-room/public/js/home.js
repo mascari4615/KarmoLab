@@ -70,7 +70,7 @@ box.addEventListener('error', (e) => {
   if (!img.isConnected || img.closest('.av')) return; // 얼굴은 face.js 가 글자로 바꿈
   const un = img.closest('.h-un'), spr = img.closest('.h-spr'), row = img.parentElement.classList.contains('h-fr');
   const spare = document.createElement(un ? 'b' : 'span');
-  if (un) spare.textContent = img.alt.slice(0, 2);
+  if (un) spare.textContent = img.alt.slice(0, 2).trim();
   else if (spr) { spr.classList.add('none'); spare.className = 'av'; spare.style.setProperty('--c', '#c5cad6'); spare.textContent = [...spr.dataset.name][0]; }
   else if (row) spare.className = 'h-ph';
   else { img.remove(); return; }

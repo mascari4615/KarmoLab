@@ -2,7 +2,7 @@
  * 롤토체스 티어 표시 (public/js/tier.js) 와 게임 전환 버튼 (core.js paintSwitch) 화면 시험.
  * - 티어: 미배치, 단계, 마스터 이상, 글자와 점수 어긋남, 낯선 글자, 그래프 눈금
  * - 순위 줄, 그래프, 얼굴 글자에 티어가 영어나 숫자만으로 남지 않음
- * - 전환 버튼: 글자 없이 아이콘, 이름은 aria-label 과 title, 선택은 aria-checked
+ * - 전환 버튼: 아이콘과 이름, 선택은 aria-pressed
  */
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,7 +149,7 @@ describe('게임 전환 버튼', () => {
       assert.match(b, /<svg /);
       const name = ['메이플', '롤토체스'][i];
       assert.ok(b.includes(`aria-label="${name}" title="${name}"`), b);
-      assert.ok(b.includes(`aria-checked="${i === 1}"`), b);
+      assert.ok(b.includes(`aria-pressed="${i === 1}"`), b);
       assert.equal(b.includes('class="on"'), i === 1);
     });
     assert.notEqual(buttons[0].match(/<svg[\s\S]*<\/svg>/)![0], buttons[1].match(/<svg[\s\S]*<\/svg>/)![0]);

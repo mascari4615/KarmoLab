@@ -77,7 +77,7 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
 function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId) {
   const room = roomView(full, game);
   const shown = room.members.filter((m) => !m.hidden);
-  const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent }))) : null;
+  const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent })), room.members.map((m) => m.recent)) : null;
   return {
     code: room.code,
     name: room.name,

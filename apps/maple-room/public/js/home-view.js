@@ -20,7 +20,8 @@ const LONG_NAME = 9;
 
 const round = (cls, html) => `<div class="${cls}">${html}</div>`;
 const head = (title, note = '') => `<div class="h-hd"><h2>${title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
-const face = (m) => faceAvatar(m, null).replace('aria-hidden="true"', `role="img" aria-label="${esc(m.name)}"`);
+// 얼굴 옆에는 늘 이름 글자가 있어 (폰의 좁은 줄은 화면 읽기용으로만) 그림은 읽지 않음
+const face = (m) => faceAvatar(m, null);
 const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
 const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
@@ -28,7 +29,7 @@ const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : ''
 /** 작은 순위표. rows = [이름, 값, 글자]. 값이 null 이면 맨 아래 「-」 */
 export function board(title, rows) {
   const sorted = [...rows].sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity));
-  return `<div><h3>${title}</h3>${sorted.map(([n, v, s], i) => `<p${i === 0 && v ? ' class="top"' : ''}><span>${esc(n)}</span><span>${v == null ? '-' : esc(s)}</span></p>`).join('')}</div>`;
+  return `<div><h3>${title}</h3>${sorted.map(([n, v, s]) => `<p${v && v === sorted[0][1] ? ' class="top"' : ''}><span>${esc(n)}</span><span>${v == null ? '-' : esc(s)}</span></p>`).join('')}</div>`;
 }
 
 const allLink = () => `<a class="h-all" href="${esc(allHash())}">전체 기록${RIGHT}</a>`;
@@ -64,7 +65,7 @@ function unit([id, star], champs) {
   const c = champs[id];
   const stars = star > 3 ? `${star}★` : star > 1 ? '★'.repeat(star) : '';
   const name = c?.name ?? '';
-  return `<span class="h-un" title="${esc(`${name} ${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(name)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i>${stars}</i>` : ''}</span>`;
+  return `<span class="h-un" title="${esc(`${name} ${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
 }
 const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
   + `${r.u.length ? `<div class="h-us">${r.u.map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
@@ -98,7 +99,7 @@ export function tftHome(room, ui, now = Date.now()) {
     const vs = versus(games, me.id, list).filter(([, a, b], i) => a + b > 0 || list.length <= ROOMY);
     duo = `<div class="h-sec h-duo"><div>${head('마지막으로 같이한 판', ago(games[0].at, now) + (wait ? `, ${wait}` : ''))}${lineup(games[0], by, x.champs)}${rows}`
       + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</div>`
-      + `<div class="h-st">${head('맞대결', esc(me.name))}${vs.map(([m, a, b]) => `<div class="h-vs${a + b ? '' : ' no'}">${face(m)}<span>${esc(m.name)}</span><b>${a + b ? `${a}<u>:</u>${b}` : '아직 없음'}</b></div>`).join('')}</div></div>`;
+      + `<div class="h-st">${head('맞대결', `${esc(me.name)} 승 : 패, 등수가 높으면 승`)}${vs.length ? '' : '<p class="h-say">아직 없음</p>'}${vs.map(([m, a, b]) => `<div class="h-vs${a + b ? '' : ' no'}">${face(m)}<span>${esc(m.name)}</span><b>${a + b ? `${a}<u>:</u>${b}` : '아직 없음'}</b></div>`).join('')}</div></div>`;
   } else if (list.length > 1) duo = `<div class="h-sec">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</div>`;
 
   const today = kstToday(now);
@@ -109,7 +110,7 @@ export function tftHome(room, ui, now = Date.now()) {
     return `<div class="h-rc"><div class="w">${face(m)}<span>${esc(m.name)}${note ? `<small>${note}</small>` : ''}</span></div><div class="sq">${(s?.list ?? []).map((p) => `<i class="p${p}">${p}</i>`).join('')}</div><strong>${s ? s.avg.toFixed(1) : '-'}<small>평균</small></strong></div>`;
   }).join('')}<div class="h-tb">${board('최근 1등', list.map((m) => [m.name, sum.get(m)?.firsts, `${sum.get(m)?.firsts}번`]))}`
     + `${board('최근 꼴찌', list.map((m) => { const n = sum.get(m)?.list.filter((p) => p === 8).length; return [m.name, n, `${n}번`]; }))}`
-    + `${board('3성 만든 수', list.map((m) => { const n = sum.get(m) ? x.people[m.id]?.stars ?? 0 : null; return [m.name, n, `${n}번`]; }))}`
+    + `${board('최근 3성', list.map((m) => { const n = sum.get(m) ? x.people[m.id]?.stars ?? 0 : null; return [m.name, n, `${n}번`]; }))}`
     + `${board(`최근 ${WEEK_DAYS}일`, list.map((m) => { const s = sum.get(m); return [m.name, s?.week, `${s?.week}${s?.weekMore ? '+' : ''}판`]; }))}</div></div>`;
   return hero + round('h-in', duo + foot(ui, details));
 }
@@ -135,8 +136,12 @@ export function nextPass(d, by) {
 /** 소식 글 다듬기: 칭호 머리, 덧붙은 괄호를 뺌 */
 const newsText = (s) => tidy(s.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\(하루[^)]*\)/, '').replace(/도착 \(방 \d+착\)/, '달성'));
 
+const lastValue = (line) => line?.values.findLast((n) => n != null) ?? null;
 function lane(m, line, d, max) {
-  const v = line?.values ?? [], now = v.at(-1) ?? 0, before = v.length > 1 ? v.at(-2) ?? 0 : now;
+  if (lastValue(line) == null) return `<div class="h-lane none"><div class="w"><b>${esc(m.name)}</b><small>Lv.${lastPoint(m)?.lv ?? '-'}${fails(m)}</small></div><small>이번 시즌 기록 없음</small></div>`;
+  const v = line?.values ?? [];
+  // 오늘 값이 비면 마지막 값까지만 (오늘 몫 없음), 어제 값이 비면 오늘 몫을 모르니 안 나눔
+  const now = lastValue(line) ?? 0, before = v.at(-1) == null ? now : v.at(-2) ?? now;
   const at = (n) => (max > 0 ? Math.min(100, Math.max(0, (n / max) * 100)) : 0).toFixed(1);
   const first = v.findIndex((n) => n != null);
   const late = first > 0 ? `, ${md(d.race.dates[first])}부터` : '';
@@ -162,22 +167,22 @@ export function mapleHome(room, d, ui) {
   if (!ok) return `${stage}<div class="h-in"><div class="h-sec">${head('시즌 달리기')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div><div class="h-more">${allLink()}</div></div>`;
 
   const lines = new Map(d.race.lines.map((l) => [l.memberId, l]));
-  const runners = [...order].sort((a, b) => (lines.get(b.id)?.values.at(-1) ?? -1) - (lines.get(a.id)?.values.at(-1) ?? -1));
-  const max = Math.max(0, ...d.race.lines.map((l) => l.values.at(-1) ?? 0));
-  const own = d.period?.source === 'viewer';
-  const run = `<div class="h-sec">${head(own ? `${md(d.period.from)}부터 ${md(d.period.to)}까지` : '시즌 달리기', max > 0 ? '얻은 경험치, 밝은 부분이 오늘' : '기록 첫날, 내일부터 출발')}${runners.map((m) => lane(m, lines.get(m.id), d, max)).join('')}</div>`;
+  const runners = [...order].sort((a, b) => (lastValue(lines.get(b.id)) ?? -1) - (lastValue(lines.get(a.id)) ?? -1));
+  const max = Math.max(0, ...d.race.lines.map((l) => lastValue(l) ?? 0));
+  const run = `<div class="h-sec">${head('시즌 달리기', max > 0 ? '얻은 경험치, 밝은 부분이 오늘' : '기록 첫날, 내일부터 출발')}${runners.map((m) => lane(m, lines.get(m.id), d, max)).join('')}</div>`;
 
   const news = (d.news ?? []).flatMap((g) => g.items.map((it) => ({ ...it, day: g.d }))).filter((n) => by.has(n.memberId) && !/^title:(mvp|steady|specUp)/.test(n.kind)).slice(0, NEWS_MAX);
   const feed = news.length ? `<div>${head('소식')}${news.slice(0, ui.news ? undefined : NEWS_SHOWN).map((n) => `<div class="h-nw">${face(by.get(n.memberId))}<span>${esc(newsText(n.text))}</span><time>${md(n.day)}</time></div>`).join('')}`
     + `${news.length > NEWS_SHOWN ? `<button type="button" class="h-less" data-key="news">${ui.news ? '접기' : '더 보기'}</button>` : ''}</div>` : '';
   const pass = nextPass(d, by);
   const gap = pass ? (Number(d.exp[pass.hi.id].totalExp) - Number(d.exp[pass.lo.id].totalExp)) / 1e8 : 0;
-  const chase = pass ? `<div>${head('곧 추월')}<div class="h-chase">${body(pass.lo)}<div><strong>${pass.days}일 뒤</strong>${esc(josa(pass.lo.name, '이', '가'))} ${esc(josa(pass.hi.name, '을', '를'))}<br>총 경험치 ${eok(gap)} 차이<br>하루 평균 기준</div></div></div>` : '';
+  const chase = pass ? `<div>${head('곧 추월')}<div class="h-chase">${body(pass.lo)}<div><strong>${pass.days}일 뒤</strong>${esc(josa(pass.lo.name, '이', '가'))} ${esc(josa(pass.hi.name, '을', '를'))}<br>총 경험치 ${eok(gap)} 차이<br>최근 7일 평균으로 셈</div></div></div>` : '';
   const pair = feed || chase ? `<div class="h-sec${feed && chase ? ' h-duo' : ''}">${feed}${chase}</div>` : '';
 
+  const [yesterday, today] = d.race.dates.slice(-2);
   const power = (m, k) => m.series.at(k)?.power ?? null;
   const details = () => `<div class="h-det"><div class="h-tb">${board('전투력', order.map((m) => [m.name, power(m, -1), big(power(m, -1))]))}`
-    + `${board('오늘 전투력', order.map((m) => { const a = power(m, -1), b = power(m, -2), x = a && b ? (a / b - 1) * 100 : null; return [m.name, x, `${x > 0 ? '+' : ''}${x?.toFixed(1)}%`]; }))}`
+    + `${board('오늘 전투력', order.map((m) => { const a = power(m, -1), b = power(m, -2), x = a && b && m.series.at(-1).d === today && m.series.at(-2).d === yesterday ? (a / b - 1) * 100 : null; return [m.name, x, `${x > 0 ? '+' : ''}${x?.toFixed(1)}%`]; }))}`
     + `${board('오늘 경험치', order.map((m) => { const e = d.exp[m.id]; return [m.name, d.firstDay || e?.todayGain == null ? null : Number(e.todayGain), e?.todayGainText ?? '']; }))}`
     + `${board('하루 1등', order.map((m) => { const n = d.medals?.counts?.find((c) => c.memberId === m.id)?.gold ?? 0; return [m.name, n, `${n}번`]; }))}</div></div>`;
   return stage + round('h-in', run + pair + foot(ui, details));

@@ -8,9 +8,10 @@ body[data-game=maple]{--acc:#ffb05c}
 .logo i{font-style:normal;color:var(--acc)}
 .room-head{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 28px;min-height:var(--head);margin:0;position:relative;z-index:3}
 .room-head .game-switch{display:flex;gap:6px;padding:0;border:0;background:none;overflow:visible}
-.room-head .game-switch button{min-height:44px;padding:0 10px;gap:7px;font-size:15px;font-weight:650;color:var(--fg-2);border:0;border-radius:0;background:none;box-shadow:none}
+.room-head .game-switch button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 10px;gap:7px;font-size:15px;font-weight:650;color:var(--fg-2);border:0;border-radius:0;background:none;box-shadow:none}
 .room-head .game-switch button.on{color:var(--fg)}
-.room-head .game-switch button.on::after{left:0;right:0;bottom:0;border-radius:0}
+.room-head .game-switch button.on::after{content:"";position:absolute;height:2px;background:var(--acc);left:8px;right:8px;bottom:4px;border-radius:0}
+#room.at-home:has(.h-stage) .game-switch button.on::after{background:#fff;box-shadow:0 1px 3px #123a}
 .room-head .game-switch .game-add{color:var(--fg-3)}
 .room-head .game-switch .game-add svg+svg{display:none}
 .room-head #demoBanner{margin-left:auto}
@@ -103,7 +104,7 @@ body.at-home main{max-width:none;padding:0}
 #home .many .h-fr:not(.on){min-height:52px}
 .many .h-fr:not(.on)>:is(img,.h-ph){width:36px;height:36px;margin-inline:8px}
 .many .h-fr:not(.on) b{font-size:16px;display:inline;margin-right:10px}
-.many .h-fr:not(.on) small{font-size:14px}
+.many .h-fr:not(.on) small{font-size:14px;display:inline-block;white-space:nowrap}
 .h-hero.none{min-height:min(600px,80vh)}
 .h-fr.ghost{opacity:.55}
 .h-bars u{display:block;width:150px;height:14px;border-radius:7px;background:var(--surface-2);margin:8px 0}
@@ -161,13 +162,15 @@ body.at-home main{max-width:none;padding:0}
 .h-cast{position:absolute;inset:0;width:min(1000px,100%);margin:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .h-ch{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:16px}
 .h-spr.hi{--z:2}
-.h-cast .tag{background:#000b;color:#fff;border-radius:5px;padding:4px 11px;font-weight:650;margin-top:7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-cast .tag{background:#000b;color:#fff;border-radius:5px;padding:4px 11px;font-weight:650;margin-top:7px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .h-bub{background:#fffdf6;color:#5a6070;border-radius:14px;padding:11px 18px;margin-bottom:14px;text-align:center;position:relative;z-index:1;line-height:1.1;white-space:nowrap}
 .h-bub::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-top-color:#fffdf6;border-bottom:0}
 .h-bub b{font-size:27px;font-weight:800;color:#b95300}
 .h-bub small{display:block;font-size:14px;font-weight:600;margin-top:4px}
 .h-lane{display:grid;grid-template-columns:170px minmax(0,1fr) 90px;gap:24px;align-items:end;padding-bottom:30px}
+.h-lane.none{display:flex;align-items:baseline;gap:24px;padding-bottom:14px}
 .h-lane b{display:block;font-size:19px;overflow-wrap:anywhere}
+.h-lane.none b{display:inline;margin-right:10px;font-size:16px;font-weight:650}
 .h-lane small{color:var(--fg-3);font-size:14px}
 .h-lane strong{text-align:right;font-size:22px;font-weight:750;line-height:1.2;white-space:nowrap}
 .way{position:relative;height:104px;margin-right:60px}
@@ -236,7 +239,9 @@ main:has(#boot:not(.hide))>.logo{display:none}
   .h-ln{gap:4px 14px}
   #home .h-ln{padding-left:70px}
   .h-ln time{font-size:13px}
-  .h-ln em{display:none}
+  /* 이름은 화면 읽기에만 */
+  .h-ln em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .h-ln>span{position:relative}
   .h-rc{grid-template-columns:minmax(0,1fr) 70px;gap:12px}
   .h-rc .sq{grid-column:1/-1;order:9;gap:4px}
   .h-rc .sq i{width:calc((100% - 36px)/10);height:28px}
@@ -261,5 +266,12 @@ main:has(#boot:not(.hide))>.logo{display:none}
   .h-lane .way{grid-column:1/-1;order:9;height:74px;margin-right:38px}
   .way .h-spr{--z:.65}
   .h-lane strong{font-size:19px}
+}
+@media (max-width:380px){
+  .logo{font-size:17px}
+  .room-head .game-switch button{padding:0 5px;font-size:13px}
+  .room-head .head-act>*{width:36px;min-width:0}
+  .h-ln{column-gap:10px}
+  #home .h-ln{padding-left:58px;padding-right:26px}
 }
 @media (prefers-reduced-motion:reduce){.h-art.in,.h-sk,#boot .h-rank,#refresh.spin svg{animation:none!important}}
