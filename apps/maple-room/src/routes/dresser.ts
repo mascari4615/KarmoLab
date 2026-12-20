@@ -6,6 +6,7 @@
  * - GET  /api/demo/dresser                      모의 방 (fixtures/demo-dresser.json, 시계 = 모의 기록 마지막 날). 쓰기 403
  * app.ts 목록에서 roomsRoute 보다 앞
  */
+import { scopeKey, viewOf as roomViewOf } from '../room-view.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -38,14 +39,15 @@ function demoBallots(demoPath: string, from: string): Record<string, Ballot[]> {
 export function dresserRoute(store: MapleRoomStore, votes: VoteStore, demoPath: string, options: DresserOptions = {}): Route {
   const now = options.now ?? (() => Date.now());
 
-  async function real(req: IncomingMessage, res: ServerResponse, code: string): Promise<void> {
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+  async function real(req: IncomingMessage, res: ServerResponse, code: string, game: string | null): Promise<void> {
+    const room = isValidRoomCode(code) ? roomViewOf(store, code, game) : null;
     if (!room) return send(res, 404, { error: 'no_room' });
+    const key = scopeKey(code, room.game!);
     const members: DressMember[] = withPublicIds(room).members.filter((m) => !m.hidden);
     const clockDay = kstDate(now());
     const token = req.headers['x-voter-token'];
-    const viewOf = (mine: string | null) => dresserView(members, votes.ballots(code, 'dress'), clockDay, mine);
-    if (req.method === 'GET') return send(res, 200, viewOf(isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null));
+    const viewOf = (mine: string | null) => dresserView(members, votes.ballots(key, 'dress'), clockDay, mine);
+    if (req.method === 'GET') return send(res, 200, viewOf(isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null));
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     if (!isJsonRequest(req)) return send(res, 415, { error: 'content_type' }, { Connection: 'close' });
     const body = await readJson(req);
@@ -57,9 +59,9 @@ export function dresserRoute(store: MapleRoomStore, votes: VoteStore, demoPath: 
     if (!target) return send(res, 400, { error: 'no_member' });
     if (!outfitNow(target)) return send(res, 409, { error: 'no_outfit' });
     if (!viewOf(null).canVote) return send(res, 409, { error: 'few_members' });
-    const result = votes.cast(code, weekStart(clockDay), true, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(members.length), 'dress');
+    const result = votes.cast(key, weekStart(clockDay), true, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(members.length), 'dress');
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
-    return send(res, 200, viewOf(VoteStore.voterKey(code, token)));
+    return send(res, 200, viewOf(VoteStore.voterKey(key, token)));
   }
 
   return async (req, res, url, parts) => {
@@ -73,7 +75,7 @@ export function dresserRoute(store: MapleRoomStore, votes: VoteStore, demoPath: 
       return true;
     }
     if (parts.length === 4 && parts[1] === 'rooms' && parts[3] === 'dresser') {
-      await real(req, res, parts[2]);
+      await real(req, res, parts[2], url.searchParams.get('game'));
       return true;
     }
     return false;

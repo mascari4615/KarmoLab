@@ -14,6 +14,7 @@
  * - 매일 수집                    KST 02:10 뒤 하루 한 번 모든 방 (collect/daily-run.ts). 마지막 실행은 data/maple-room-daily.json
  * - SIGTERM, SIGINT           새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
  */
+import { codeOfKey } from './room-view.ts';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,8 +80,8 @@ server.headersTimeout = 10_000;
 // 없어진 방의 투표와 놀이 기록도 같이 정리
 const sweep = () => {
   store.sweep();
-  votes.forget((code) => !!store.getRoom(code));
-  social.forget((code) => !!store.getRoom(code));
+  votes.forget((key) => !!store.getRoom(codeOfKey(key)));
+  social.forget((key) => !!store.getRoom(codeOfKey(key)));
   social.pruneAll(kstDate(Date.now()));
 };
 const sweeper = setInterval(sweep, 3600e3);

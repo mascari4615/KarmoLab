@@ -3,11 +3,12 @@
  * - 편집 키는 X-Edit-Key 머리글로. 주소창에는 # 뒤에만 있어 서버 기록과 Referer 에 안 남음
  * - 방 목록 API 없음 (검색 제외 정책)
  *
- * - POST /api/rooms                               { name, game? }   -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도). game 기본 maple, 모르거나 준비 중이면 400 game_unavailable
- * - GET  /api/rooms/:code                                           -> 방. 6시간 지난 방은 자동 갱신 시작
- * - POST /api/rooms/:code/members                 { nickname }      -> 방 (편집 키). TFT 방은 nickname 칸에 'gameName#tag' (라이엇 ID)
- * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키). 기록은 남김. id = 공개 id
- * - POST /api/rooms/:code/refresh                                   -> 방 (편집 키)
+ * - 방 하나에 게임이 섞임: 멤버마다 game. 응답의 멤버, 갱신 시각은 한 게임 보기 (room-view.ts), games = 멤버가 있는 게임 목록
+ * - POST /api/rooms                               { name, game? }   -> 방 + editKey (이때 한 번만). Content-Type application/json 필수 (본문이 비어도). game 은 기본 게임 힌트만 (생략 가능), 모르거나 준비 중이면 400 game_unavailable
+ * - GET  /api/rooms/:code?game=<id>                                 -> 방 (그 게임 보기, 생략 = 기본 게임). 6시간 지난 방은 자동 갱신 시작
+ * - POST /api/rooms/:code/members                 { nickname, game? } -> 방 (편집 키), 넣은 게임 보기. game 생략 = '#' 있으면 tft (라이엇 ID), 아니면 maple
+ * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키), 그 멤버 게임 보기. 기록은 남김. id = 공개 id
+ * - POST /api/rooms/:code/refresh                 { game? }         -> 방 (편집 키). game 또는 ?game 생략 = 기본 게임
  */
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -15,7 +16,11 @@ import { isValidMemberId, isValidMemberInput, isValidRoomCode, publicId, type Ma
 import { clientIp, isJsonRequest, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { equipmentView } from '../collect/equipment.ts';
 import { registerImage } from './img.ts';
-import { DEFAULT_GAME, isAvailableGame } from '../games/registry.ts';
+import { DEFAULT_GAME, GAMES, isAvailableGame } from '../games/registry.ts';
+import { gameIds } from '../games/registry.ts';
+import type { GameId } from '../games/adapter.ts';
+import { detectGame } from '../store.ts';
+import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 
 export interface RoomsOptions {
   /** 설정돼 있으면 방 생성에 X-Create-Secret 머리글 필요 (운영자 비밀) */
@@ -44,24 +49,27 @@ function publicMember(m: Member) {
   };
 }
 
-/** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감 */
-function view(room: Room, store: MapleRoomStore, canEdit: boolean) {
+/** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
+function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId) {
+  const room = roomView(full, game);
   return {
     code: room.code,
     name: room.name,
-    game: room.game ?? DEFAULT_GAME,
+    game,
+    /** 멤버가 있는 게임 (편집 키면 숨긴 멤버만 있는 게임도). available = 키가 있어 추가와 갱신이 되나 */
+    games: roomGames(full, canEdit).map((id) => ({ id, name: GAMES[id].name, count: full.members.filter((m) => !m.hidden && memberGame(m) === id).length, available: store.hasKeyFor(id) })),
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
     canEdit,
     /** 오늘 방 몫이 다해 못 받은 날짜가 남음. 다음 날 이어서 */
-    deferred: store.isDeferred(room.code),
-    quotaLeft: store.quotaLeft(room.code),
-    /** 오늘 방 게임의 전체 예산에서 남은 호출 수 (메이플 = 넥슨, TFT = Riot) */
-    budgetLeft: store.budgetLeftOf(room.code),
+    deferred: store.isDeferred(room.code, game),
+    quotaLeft: store.quotaLeft(room.code, game),
+    /** 오늘 보는 게임의 전체 예산에서 남은 호출 수 (메이플 = 넥슨, TFT = Riot) */
+    budgetLeft: store.budgetLeftOf(room.code, game),
     /** 마지막 갱신 결과 (끝난 시각, 일시 오류로 못 받은 수) */
     lastRun: room.lastRun ?? null,
     /** 자동 갱신 간격 ms (몫에 맞춰 6~24시간) */
-    autoRefreshMs: store.autoRefreshAfter(room.code),
+    autoRefreshMs: store.autoRefreshAfter(room.code, game),
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
     members: (canEdit ? room.members : room.members.filter((m) => !m.hidden)).map((m) => ({ ...publicMember(m), ...freshness(room, m, store.isBusy(room.code)) })),
@@ -103,7 +111,8 @@ const sameSecret = (want: string, got: unknown): boolean => {
 };
 
 export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): Route {
-  async function api(req: IncomingMessage, res: ServerResponse, parts: string[], _url: URL): Promise<void> {
+  async function api(req: IncomingMessage, res: ServerResponse, parts: string[], url: URL): Promise<void> {
+    const query = url.searchParams;
     const method = req.method ?? 'GET';
     // /api/rooms
     if (parts.length === 1) {
@@ -120,7 +129,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       if (created === 'ip_limit') return send(res, 429, { error: 'ip_limit' });
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
       if (created === 'busy') return send(res, 503, { error: 'busy' });
-      return send(res, 200, { ...view(created.room, store, true), editKey: created.editKey });
+      return send(res, 200, { ...view(created.room, store, true, pickGame(created.room, game)), editKey: created.editKey });
     }
     const code = parts[1];
     if (!isValidRoomCode(code)) return send(res, parts.length === 2 ? 404 : 400, { error: parts.length === 2 ? 'no_room' : 'bad_request' });
@@ -134,27 +143,30 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
         return send(res, 404, retiredAt === null ? { error: 'no_room', reason: 'unknown' } : { error: 'no_room', reason: 'retired', retiredAt });
       }
       // ?check=1: 있는지만 (열람과 자동 갱신을 안 일으킴. 내 방 목록의 백그라운드 확인용)
-      if (_url.searchParams.get('check') === '1') return send(res, 200, { exists: true });
+      if (query.get('check') === '1') return send(res, 200, { exists: true });
       store.touch(code);
-      store.autoRefreshIfStale(code);
-      return send(res, 200, view(store.getRoom(code)!, store, canEdit));
+      const game = pickGame(store.getRoom(code)!, query.get('game'));
+      store.autoRefreshIfStale(code, game);
+      return send(res, 200, view(store.getRoom(code)!, store, canEdit, game));
     }
     if (method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
     if (!canEdit) return send(res, 403, { error: 'forbidden' });
     // 성공한 편집 키 행동만 방 활동 (정리 판정). 거절, 잘못된 요청은 안 셈
-    const edited = () => {
+    const edited = (game: GameId) => {
       store.markActive(code);
-      send(res, 200, view(store.getRoom(code)!, store, true));
+      send(res, 200, view(store.getRoom(code)!, store, true, game));
     };
     if (parts.length === 3 && parts[2] === 'members') {
-      // 방의 게임이 입력 규칙을 정함 (메이플 닉네임, TFT 라이엇 ID). 본문 칸 이름은 둘 다 nickname
-      const game = store.getRoom(code)!.game;
+      // 게임이 입력 규칙을 정함 (메이플 닉네임, TFT 라이엇 ID). 본문 칸 이름은 둘 다 nickname. game 생략 = 모양으로 판정
+      if (typeof body.nickname !== 'string') return send(res, 400, { error: 'bad_request' });
+      if (body.game !== undefined && !(gameIds() as unknown[]).includes(body.game)) return send(res, 400, { error: 'bad_request' });
+      const game: GameId = (body.game as GameId | undefined) ?? detectGame(body.nickname);
       if (!isValidMemberInput(game, body.nickname)) return send(res, 400, { error: 'bad_request' });
       if (!store.hasKeyFor(game)) return send(res, 503, { error: 'no_key' });
       try {
-        const result = await store.addMember(code, body.nickname);
+        const result = await store.addMember(code, body.nickname, game);
         if (!result.ok) return send(res, result.error === 'not_found' ? 404 : 409, { error: result.error });
       } catch (error) {
         const failure = upstreamError(error);
@@ -163,29 +175,32 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
         else console.error('[maple-room] 멤버 추가 실패:', error);
         return send(res, failure.status, { error: failure.error });
       }
-      return edited();
+      return edited(game);
     }
     if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'hidden') {
       if (!isValidMemberId(parts[3]) || typeof body.hidden !== 'boolean') return send(res, 400, { error: 'bad_request' });
-      const was = Boolean(store.getRoom(code)!.members.find((m) => m.pid === parts[3])?.hidden);
+      const target = store.getRoom(code)!.members.find((m) => m.pid === parts[3]);
+      const was = Boolean(target?.hidden);
+      const game = target ? memberGame(target) : DEFAULT_GAME;
       const result = store.setHidden(code, parts[3], body.hidden);
       if (result !== 'ok') return send(res, result === 'full' ? 409 : 404, { error: result });
       // 같은 값 다시 보내기는 활동 아님
-      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true));
-      return edited();
+      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true, game));
+      return edited(game);
     }
     if (parts.length === 3 && parts[2] === 'refresh') {
-      if (!store.hasKeyFor(store.getRoom(code)!.game)) return send(res, 503, { error: 'no_key' });
-      const result = store.refresh(code);
+      const game = pickGame(store.getRoom(code)!, body.game ?? query.get('game'));
+      if (!store.hasKeyFor(game)) return send(res, 503, { error: 'no_key' });
+      const result = store.refresh(code, game);
       if (!result.ok) return send(res, result.error === 'quota' ? 429 : result.error === 'budget' ? 503 : 409, { error: result.error, retryMs: result.retryMs ?? 0 });
-      return edited();
+      return edited(game);
     }
     return send(res, 404, { error: 'not_found' });
   }
 
-  return async (req, res, _url, parts) => {
+  return async (req, res, url, parts) => {
     if (parts[0] !== 'api' || parts[1] !== 'rooms') return false;
-    await api(req, res, parts.slice(1), _url);
+    await api(req, res, parts.slice(1), url);
     return true;
   };
 }

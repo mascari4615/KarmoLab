@@ -5,6 +5,7 @@
  * - 방 갱신 시각 + 멤버 마지막 점이 같으면 메모리 캐시 재사용 (bundleKey)
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
+import { scopeKey, viewOf } from '../room-view.ts';
 import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { bundleKey, jsonSafe } from '../derive/bundle.ts';
@@ -77,12 +78,12 @@ export function recordsRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     const code = parts[2];
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    const room = isValidRoomCode(code) ? viewOf(store, code, url.searchParams.get('game')) : null;
     if (!room) {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(code, room, seasonOf(room), url.searchParams));
+    send(res, 200, compute(scopeKey(code, room.game!), room, seasonOf(room), url.searchParams));
     return true;
   };
 }

@@ -21,6 +21,7 @@ import type { GameAdapter, GameId } from './games/adapter.ts';
 import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
 import { tftTierLabel } from './games/tft.ts';
+import { defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
 import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } from './room-settings.ts';
@@ -110,6 +111,8 @@ export interface Member extends CharacterMeta {
   /** TFT 멤버의 'gameName#tagLine' (서버 전용, 조회용). name 에는 gameName 만 */
   riotId?: string;
   series: Point[];
+  /** 멤버가 속한 게임. 옛 저장본에는 없음 = 읽을 때 방 게임 (없으면 메이플) 으로 채움 */
+  game?: GameId;
   /** 방에서 뺀 멤버. 기록 보존, 보기 링크에 안 보임 */
   hidden?: boolean;
   /** 아직 못 받은 날짜 (몫 초과로 미룸). 다음 갱신이 이어서 받음 */
@@ -131,6 +134,8 @@ export interface Room {
   name: string;
   /** 방이 쓰는 게임 (games/registry.ts). 옛 저장본에는 없음 = 읽을 때 maple 로 채움 */
   game?: GameId;
+  /** 비메이플 게임의 갱신 시각과 마지막 갱신 결과 (메이플은 refreshedAt, lastRun 칸). room-view.ts 가 읽음 */
+  runs?: Partial<Record<GameId, { refreshedAt: number; lastRun?: { at: number; failed: number } }>>;
   createdAt: number;
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
@@ -250,6 +255,9 @@ export const isValidRiotId = (raw: unknown): raw is string => {
 };
 
 /** 게임별 멤버 입력 검사. 메이플은 닉네임 규칙 그대로 */
+/** 입력 한 줄의 게임: '#' 이 있으면 라이엇 ID (TFT), 아니면 메이플 닉네임 */
+export const detectGame = (raw: string): GameId => (raw.includes('#') ? 'tft' : 'maple');
+
 export const isValidMemberInput = (game: GameId | undefined, raw: unknown): raw is string => (game === 'tft' ? isValidRiotId(raw) : isValidNickname(raw));
 
 /** 'gameName#tagLine' -> [gameName, tagLine] (isValidRiotId 통과한 값만) */
@@ -270,9 +278,17 @@ function migrate(state: State): State {
     for (const member of room.members) member.pid ??= newPid();
     // 게임 칸이 없던 옛 방은 메이플 (저장 버전은 그대로, 다음 저장에 칸이 같이 써짐)
     room.game ??= DEFAULT_GAME;
+    // 멤버 게임 칸이 없던 저장본: 방 게임을 물려받음 (옛 TFT 방 = TFT 멤버만 있는 방)
+    for (const member of room.members) member.game ??= room.game;
+    // 옛 TFT 방의 갱신 시각과 결과는 TFT 칸으로 옮김 (방 칸은 메이플 몫)
+    if (room.game === 'tft' && !room.runs?.tft && room.members.length) {
+      room.runs = { ...room.runs, tft: { refreshedAt: room.refreshedAt, ...(room.lastRun ? { lastRun: room.lastRun } : {}) } };
+      room.refreshedAt = 0;
+      delete room.lastRun;
+    }
     // TFT 점에 추가 칸이 빠진 옛 저장본 (lv 만 있는 점) 은 lv 를 랭크 점수로 읽어 채움. 배치 전 (lv 0) 은 그대로
-    if (room.game === 'tft') {
-      for (const member of room.members) {
+    {
+      for (const member of room.members.filter((m) => m.game === 'tft')) {
         // puuid 가 ocid 칸에 들어 있던 저장본: 넥슨 수집기가 집지 않게 옮김
         if (member.ocid) {
           member.puuid ??= member.ocid;
@@ -358,9 +374,35 @@ export class MapleRoomStore {
     return found;
   }
 
-  /** 방의 어댑터 (게임 칸이 없는 옛 방은 메이플) */
-  private adapterOf(room: Room): GameAdapter {
-    return this.adapter(room.game);
+  /** 한 게임의 방 보기 (멤버만 그 게임). game 생략 = 방 기본 게임. 방이 없으면 null */
+  view(code: string, raw?: unknown): Room | null {
+    const room = this.getRoom(code);
+    return room ? roomView(room, pickGame(room, raw)) : null;
+  }
+
+  /** 게임 칸 값 -> 방 기본 게임 (모르는 값도 기본) */
+  gameOf(room: Room, raw?: unknown): GameId {
+    return pickGame(room, raw);
+  }
+
+  /** 한 게임의 보이는 멤버 */
+  private visibleOf(room: Room, game: GameId): Member[] {
+    return room.members.filter((m) => !m.hidden && memberGame(m) === game);
+  }
+
+  /** 게임별 갱신 시각 (메이플은 방 칸, 나머지는 runs) */
+  private refreshedAtOf(room: Room, game: GameId): number {
+    return game === DEFAULT_GAME ? room.refreshedAt : (room.runs?.[game]?.refreshedAt ?? 0);
+  }
+
+  private setRefreshedAt(room: Room, game: GameId, at: number): void {
+    if (game === DEFAULT_GAME) room.refreshedAt = at;
+    else (room.runs ??= {})[game] = { ...room.runs?.[game], refreshedAt: at };
+  }
+
+  private setLastRun(room: Room, game: GameId, lastRun: { at: number; failed: number }): void {
+    if (game === DEFAULT_GAME) room.lastRun = lastRun;
+    else (room.runs ??= {})[game] = { refreshedAt: room.runs?.[game]?.refreshedAt ?? 0, lastRun };
   }
 
   /** 방 게임의 키가 있나. 어댑터를 못 만들면 (TFT 키를 뺀 서버에 남은 옛 방) false */
@@ -491,17 +533,17 @@ export class MapleRoomStore {
   }
 
   /** 오늘 이 방에 남은 넥슨 호출 몫 (보장 몫 + 풀 여유) */
-  quotaLeft(code: string): number {
+  quotaLeft(code: string, game?: GameId): number {
     const room = this.getRoom(code);
     if (!room) return 0;
-    // TFT 방은 방별 몫이 없고 Riot 하루 상한 하나
-    if (room.game === 'tft') return this.callsLeftFor('tft');
+    // TFT 는 방별 몫이 없고 Riot 하루 상한 하나
+    if ((game ?? DEFAULT_GAME) === 'tft') return this.callsLeftFor('tft');
     return Math.max(0, this.roomLimit(room) - this.spentToday(room));
   }
 
   /** 몫 초과로 못 받은 날짜가 남은 방 */
-  isDeferred(code: string): boolean {
-    return Boolean(this.getRoom(code)?.members.some((m) => !m.hidden && m.pending?.length));
+  isDeferred(code: string, game: GameId = DEFAULT_GAME): boolean {
+    return Boolean(this.getRoom(code)?.members.some((m) => !m.hidden && memberGame(m) === game && m.pending?.length));
   }
 
   /** 방 몫 계량기. 몫을 넘으면 quota 로 던짐. reserve = 이 작업이 남겨 둘 몫 (매일 수집이 오늘 기록 몫을 남김) */
@@ -730,14 +772,15 @@ export class MapleRoomStore {
    * - 이미 보이는 멤버와 같은 닉네임은 넥슨 호출 전에 duplicate
    * - 과거 채우기는 뒤에서 방에 남은 몫으로, 멤버 사이를 돌아가며 하루씩. 모자라면 다음 날 이어서
    */
-  async addMember(code: string, nickname: string): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
+  async addMember(code: string, nickname: string, game: GameId = detectGame(nickname)): Promise<{ ok: true; member: Member } | { ok: false; error: AddMemberError }> {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
-    if (room.members.filter((m) => !m.hidden).length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
+    // 상한은 게임마다 따로 (한 게임이 차도 다른 게임은 넣을 수 있음)
+    if (this.visibleOf(room, game).length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
-    if (room.game === 'tft') return this.addTftMember(room, nickname);
+    if (game === 'tft') return this.addTftMember(room, nickname);
     const wanted = nickname.trim().toLowerCase();
-    if (room.members.some((m) => !m.hidden && m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
+    if (this.visibleOf(room, 'maple').some((m) => m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
     const asked = nickname.trim().normalize('NFC');
     const missKey = `${code}|${asked}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
@@ -745,7 +788,7 @@ export class MapleRoomStore {
     let handedOff = false;
     try {
       const meter = this.addMeter(room);
-      const adapter = this.adapterOf(room);
+      const adapter = this.adapter('maple');
       const found = await adapter.resolveId(asked, meter);
       if (found === 'missing') {
         for (const [key, at] of this.missing) if (this.now() - at >= MISSING_NICKNAME_TTL_MS) this.missing.delete(key);
@@ -753,7 +796,7 @@ export class MapleRoomStore {
       }
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
       const { id: ocid, display: id } = found;
-      const existing = room.members.find((m) => m.id === id);
+      const existing = room.members.find((m) => m.id === id && memberGame(m) === 'maple');
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
       if (existing) {
         // 숨긴 멤버 복귀. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
@@ -763,11 +806,11 @@ export class MapleRoomStore {
         this.save();
         return { ok: true, member: existing };
       }
-      if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
+      if (room.members.filter((m) => memberGame(m) === 'maple').length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       const live = await adapter.snapshot(ocid, undefined, meter, true);
       if (!live) return { ok: false, error: 'not_found' };
       live.point.d = kstDate(this.now());
-      const member: Member = { id, pid: newPid(), ocid, unionDay: live.point.d, liveAt: this.now(), ...live.meta, series: [live.point] };
+      const member: Member = { id, pid: newPid(), game: 'maple', ocid, unionDay: live.point.d, liveAt: this.now(), ...live.meta, series: [live.point] };
       const pending = this.backfillDates(member.created, new Set([live.point.d]));
       if (pending.length) member.pending = pending;
       room.lastAddedAt = this.now();
@@ -795,21 +838,22 @@ export class MapleRoomStore {
     // 같은 계정의 다른 철자 (대소문자, 앞뒤 공백, 유니코드 조합) 가 한 칸을 쓰도록 키를 맞춤
     const wanted = full.trim().normalize('NFC').toLowerCase();
     // Riot 를 부르기 전에 거를 것 전부 먼저: 이미 있는 멤버, 저장 상한, 없음 기억
-    if (room.members.some((m) => !m.hidden && m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
-    if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM && !room.members.some((m) => m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'full' };
+    const tftMembers = room.members.filter((m) => memberGame(m) === 'tft');
+    if (tftMembers.some((m) => !m.hidden && m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
+    if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM && !tftMembers.some((m) => m.riotId?.toLowerCase() === wanted)) return { ok: false, error: 'full' };
     const missKey = `${room.code}|${wanted}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
     // 시도 몫 (방, 전체). 넘으면 Riot 호출 없이 add_quota (메이플 추가와 같은 오류)
     this.spendTftAddAttempt(room);
     const guard = this.lock(room.code);
     try {
-      const adapter = this.adapterOf(room);
+      const adapter = this.adapter('tft');
       const roomMeter = this.tftRoomMeter(room);
       const found = await adapter.resolveId(full, roomMeter);
       if (found === 'missing') this.rememberMissing(missKey);
       if (!found || found === 'missing') return { ok: false, error: 'not_found' };
       const { id: puuid, display: id } = found;
-      const existing = room.members.find((m) => m.id === id);
+      const existing = tftMembers.find((m) => m.id === id);
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
       if (existing) {
         // 숨긴 멤버 복귀. 이름이 바뀌었을 수 있어 새 Riot ID 로 갱신
@@ -821,10 +865,10 @@ export class MapleRoomStore {
         this.save();
         return { ok: true, member: existing };
       }
-      if (room.members.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
+      if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       const live = await adapter.snapshot(puuid, undefined, roomMeter);
       if (!live) return { ok: false, error: 'not_found' };
-      const member: Member = { id, pid: newPid(), puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
+      const member: Member = { id, pid: newPid(), game: 'tft', puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
       room.lastAddedAt = this.now();
       room.members.push(member);
       this.save();
@@ -839,10 +883,10 @@ export class MapleRoomStore {
    * - Riot 계량기가 다하거나 키가 틀리면 멈춤 (남은 멤버는 다음 회차). 일시 오류와 못 찾음은 그 멤버만 건너뜀
    */
   private async refreshTft(room: Room): Promise<void> {
-    const adapter = this.adapterOf(room);
+    const adapter = this.adapter('tft');
     const roomMeter = this.tftRoomMeter(room);
     let failed = 0;
-    const order = room.members.filter((m) => !m.hidden && m.puuid).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
+    const order = room.members.filter((m) => !m.hidden && m.puuid && memberGame(m) === 'tft').sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
     for (const member of order) {
       try {
         const live = await adapter.snapshot(member.puuid!, undefined, roomMeter);
@@ -861,7 +905,7 @@ export class MapleRoomStore {
         if (!(error instanceof TransientError)) console.error('[maple-room] TFT 갱신 실패:', error);
       }
     }
-    room.lastRun = { at: this.now(), failed };
+    this.setLastRun(room, 'tft', { at: this.now(), failed });
     this.save();
   }
 
@@ -871,7 +915,7 @@ export class MapleRoomStore {
     if (!room) return 'no_room';
     const member = room.members.find((m) => m.pid === pid);
     if (!member) return 'no_member';
-    if (!hidden && member.hidden && room.members.filter((m) => !m.hidden).length >= MAX_MEMBERS_PER_ROOM) return 'full';
+    if (!hidden && member.hidden && this.visibleOf(room, memberGame(member)).length >= MAX_MEMBERS_PER_ROOM) return 'full';
     if (hidden) member.hidden = true;
     else delete member.hidden;
     this.save();
@@ -906,7 +950,7 @@ export class MapleRoomStore {
    */
   private async backfillRound(room: Room, reserve = 0, fromDate = ''): Promise<{ outOfCalls: boolean; failed: number }> {
     // 지난 날을 못 받는 게임 (TFT) 은 채우지 않음
-    if (!this.adapterOf(room).supportsBackfill) return { outOfCalls: false, failed: 0 };
+    if (!this.adapter('maple').supportsBackfill) return { outOfCalls: false, failed: 0 };
     const meter = this.meter(room, reserve);
     const skip = new Set<Member>();
     // 이번 회차에 일시 오류가 난 날짜. 같은 회차에서는 다시 안 부름 (다음 갱신에)
@@ -918,17 +962,17 @@ export class MapleRoomStore {
     let streak = 0;
     for (;;) {
       const queue = MapleRoomStore.rotate(
-        room.members.filter((m) => !m.hidden && m.ocid && !skip.has(m) && nextDate(m)),
+        room.members.filter((m) => !m.hidden && memberGame(m) === 'maple' && m.ocid && !skip.has(m) && nextDate(m)),
         room.backfillCursor,
       );
       if (!queue.length) return { outOfCalls: false, failed };
       for (const member of queue) {
-        if (this.quotaLeft(room.code) - reserve < CONFIRM_CALLS || this.adapterOf(room).callsLeft < CONFIRM_CALLS) return { outOfCalls: true, failed };
+        if (this.quotaLeft(room.code) - reserve < CONFIRM_CALLS || this.adapter('maple').callsLeft < CONFIRM_CALLS) return { outOfCalls: true, failed };
         const pending = member.pending!;
         const date = nextDate(member)!;
         room.backfillCursor = publicId(member);
         try {
-          const got = await this.adapterOf(room).snapshot(member.ocid!, date, meter);
+          const got = await this.adapter('maple').snapshot(member.ocid!, date, meter);
           if (got) MapleRoomStore.upsert(member, got.point, room, this.now());
           pending.splice(pending.indexOf(date), 1);
           if (member.retries) delete member.retries[date];
@@ -962,37 +1006,38 @@ export class MapleRoomStore {
   }
 
   /** 갱신 간격 안이면 남은 ms, 아니면 0 */
-  cooldownLeft(code: string): number {
+  cooldownLeft(code: string, game?: GameId): number {
     const room = this.getRoom(code);
     if (!room) return 0;
-    return Math.max(0, room.refreshedAt + REFRESH_COOLDOWN_MS - this.now());
+    return Math.max(0, this.refreshedAtOf(room, game ?? defaultGameOf(room)) + REFRESH_COOLDOWN_MS - this.now());
   }
 
   /** 멤버 전원 기록 이어 채우기. 마지막 확정일 다음 날부터 어제까지 + 못 받은 날 + 오늘 실시간 */
-  refresh(code: string): { ok: true } | { ok: false; error: RefreshError; retryMs?: number } {
+  refresh(code: string, game?: GameId): { ok: true } | { ok: false; error: RefreshError; retryMs?: number } {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
+    const which = game ?? defaultGameOf(room);
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
-    const left = this.cooldownLeft(code);
+    const left = this.cooldownLeft(code, which);
     if (left > 0) return { ok: false, error: 'cooldown', retryMs: left };
-    if (room.game === 'tft') {
+    if (which === 'tft') {
       // 방별 몫 없음. Riot 하루 상한만
       if (this.callsLeftFor('tft') === 0) return { ok: false, error: 'budget' };
-      room.refreshedAt = this.now();
+      this.setRefreshedAt(room, 'tft', this.now());
       this.lock(code).hold(this.refreshTft(room));
       return { ok: true };
     }
     if (this.quotaLeft(code) === 0) return { ok: false, error: 'quota' };
-    if (this.adapterOf(room).callsLeft === 0) return { ok: false, error: 'budget' };
+    if (this.adapter('maple').callsLeft === 0) return { ok: false, error: 'budget' };
     room.refreshedAt = this.now();
     this.lock(code).hold(this.refreshAll(room));
     return { ok: true };
   }
 
   /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간 */
-  autoRefreshAfter(code: string): number {
+  autoRefreshAfter(code: string, game?: GameId): number {
     const room = this.getRoom(code);
-    const members = room ? room.members.filter((m) => !m.hidden).length : 0;
+    const members = room ? this.visibleOf(room, game ?? defaultGameOf(room)).length : 0;
     return Math.max(AUTO_REFRESH_AFTER_MS, autoRefreshInterval(members, this.roomDailyCalls));
   }
 
@@ -1001,12 +1046,14 @@ export class MapleRoomStore {
    * - 보기 링크로도 일어남. 간격과 방별 하루 몫이 상한 역할
    * - 멤버 없는 방, 키 없음, 작업 중, 오늘 몫 소진이면 건너뜀
    */
-  autoRefreshIfStale(code: string): boolean {
+  autoRefreshIfStale(code: string, game?: GameId): boolean {
     const room = this.getRoom(code);
-    if (!room || !this.hasKeyFor(room.game) || this.busy.has(code)) return false;
-    if (!room.members.some((m) => !m.hidden)) return false;
-    if (this.now() - Math.max(room.refreshedAt, room.lastAddedAt ?? 0) < this.autoRefreshAfter(code)) return false;
-    return this.refresh(code).ok;
+    if (!room) return false;
+    const which = game ?? defaultGameOf(room);
+    if (!this.hasKeyFor(which) || this.busy.has(code)) return false;
+    if (!this.visibleOf(room, which).length) return false;
+    if (this.now() - Math.max(this.refreshedAtOf(room, which), room.lastAddedAt ?? 0) < this.autoRefreshAfter(code, which)) return false;
+    return this.refresh(code, which).ok;
   }
 
   /**
@@ -1039,10 +1086,10 @@ export class MapleRoomStore {
     const reserve = opts.reserve ?? 0;
     const withLive = opts.live ?? true;
     const meter = this.meter(room, reserve);
-    const adapter = this.adapterOf(room);
+    const adapter = this.adapter('maple');
     const roomLeft = () => Math.max(0, this.quotaLeft(room.code) - reserve);
     let failed = 0;
-    const order = room.members.filter((m) => !m.hidden).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
+    const order = this.visibleOf(room, 'maple').sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
     for (const member of order) {
       try {
         const ocid = await this.resolveOcid(adapter, member, meter);
@@ -1092,7 +1139,7 @@ export class MapleRoomStore {
     // 장비는 성장 기록 뒤 남은 몫으로 멤버마다 하루 1회 (collect/equipment.ts). 몫이 다하면 그날은 멈춤
     const equipSource = nexonEquipmentSource(this.client, meter, roomLeft);
     for (const member of room.members) {
-      if (member.hidden || !member.ocid) continue;
+      if (member.hidden || !member.ocid || memberGame(member) !== 'maple') continue;
       try {
         await collectEquipmentDaily(member, member.ocid, this.now(), equipSource);
       } catch (error) {
@@ -1107,7 +1154,7 @@ export class MapleRoomStore {
     // 심볼, 헥사는 장비 뒤. 몫이 모자라면 그 멤버는 건너뛰고 다음 날
     const snapSource = nexonSnapshotSource(this.client, meter, roomLeft);
     for (const member of room.members) {
-      if (member.hidden || !member.ocid) continue;
+      if (member.hidden || !member.ocid || memberGame(member) !== 'maple') continue;
       try {
         const result = await collectSnapshotDaily(member, member.ocid, this.now(), snapSource);
         if (result === 'low_budget') break;
@@ -1151,9 +1198,18 @@ export class MapleRoomStore {
     const room = this.getRoom(code);
     if (!room) return 'no_room';
     if (this.closing) return 'closing';
-    const visible = room.members.filter((m) => !m.hidden);
-    if (!visible.length || !this.hasKeyFor(room.game)) return 'empty';
-    if (room.game === 'tft') {
+    // 멤버가 있는 게임마다 자기 어댑터로 (메이플 멤버만 넥슨, TFT 멤버만 Riot). 합친 결과: closing > budget > ok > 나머지 첫 결과
+    const results: Array<'ok' | 'empty' | 'quota' | 'budget'> = [];
+    for (const game of roomGames(room)) results.push(await this.runDailyGame(code, room, game));
+    if (!results.length) return 'empty';
+    if (this.closing) return 'closing';
+    return results.includes('budget') ? 'budget' : results.includes('ok') ? 'ok' : results[0];
+  }
+
+  private async runDailyGame(code: string, room: Room, game: GameId): Promise<'ok' | 'empty' | 'quota' | 'budget'> {
+    const visible = this.visibleOf(room, game);
+    if (!visible.length || !this.hasKeyFor(game)) return 'empty';
+    if (game === 'tft') {
       // 지난 날 채우기 없음 (supportsBackfill false): 오늘 점 한 회차만. 한도가 다하면 'quota' (전체 매일 수집은 계속, 넥슨 방이 뒤에 있을 수 있음)
       if (this.callsLeftFor('tft') < 3) return 'quota';
       const tftGuard = this.lock(code);
@@ -1164,7 +1220,7 @@ export class MapleRoomStore {
       }
       return 'ok';
     }
-    if (this.adapterOf(room).callsLeft < CONFIRM_CALLS) return 'budget';
+    if (this.adapter('maple').callsLeft < CONFIRM_CALLS) return 'budget';
     const today = kstDate(this.now());
     const until = confirmedUntil(this.now());
     const waiting = visible.filter((m) => !m.liveAt || kstDate(m.liveAt) !== today).length;
@@ -1238,8 +1294,8 @@ export class MapleRoomStore {
     const room = this.getRoom(code);
     if (!room) return 'no_room';
     if (this.busy.has(code) || this.closing) return 'busy';
-    // 페이서는 메이플 전용 (넥슨 시계열 비교)
-    if (room.game === 'tft') return 'not_found';
+    // 페이서는 메이플 전용 (넥슨 시계열 비교). 메이플 멤버가 없고 다른 게임 멤버만 있는 방은 거절
+    if (room.members.length && !room.members.some((m) => memberGame(m) === 'maple')) return 'not_found';
     const asked = nickname.trim().normalize('NFC');
     const current = room.settings?.pacer;
     if (current && current.name.toLowerCase() === asked.toLowerCase()) return 'same';
@@ -1249,7 +1305,7 @@ export class MapleRoomStore {
     const guard = this.lock(code);
     try {
       const meter = this.addMeter(room);
-      const adapter = this.adapterOf(room);
+      const adapter = this.adapter('maple');
       const resolved = await adapter.resolveId(asked, meter);
       if (resolved === 'missing') this.missing.set(missKey, this.now());
       if (!resolved || resolved === 'missing') return 'not_found';
@@ -1307,7 +1363,7 @@ export class MapleRoomStore {
     const room = this.getRoom(code);
     if (!room) return null;
     const today = kstDate(this.now());
-    const waiting = room.members.filter((m) => !m.hidden && (!m.liveAt || kstDate(m.liveAt) !== today)).length;
+    const waiting = room.members.filter((m) => !m.hidden && memberGame(m) === 'maple' && (!m.liveAt || kstDate(m.liveAt) !== today)).length;
     return this.meter(room, Math.min(this.roomDailyCalls, waiting * CONFIRM_CALLS));
   }
 
@@ -1344,8 +1400,9 @@ export class MapleRoomStore {
   }
 
   /** 방의 게임 기준 오늘 남은 호출 수 (메이플 = 넥슨, TFT = Riot) */
-  budgetLeftOf(code: string): number {
-    return this.callsLeftFor(this.getRoom(code)?.game);
+  budgetLeftOf(code: string, game?: GameId): number {
+    const room = this.getRoom(code);
+    return this.callsLeftFor(game ?? (room ? defaultGameOf(room) : undefined));
   }
 
   /** 주간 계정 수집 (collect/weekly.ts) 이 같은 클라이언트 (하루 예산 하나) 로 부르고, 멤버 weekly 를 고친 뒤 저장 */

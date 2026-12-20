@@ -11,6 +11,7 @@
  * - GET  /api/demo/social                                모의 방 (fixtures/demo-social.json). 쓰기는 403
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
+import { scopeKey, viewOf } from '../room-view.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -130,17 +131,19 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
   }
 
   function view(code: string, room: Room, req: IncomingMessage) {
+    const key = scopeKey(code, room.game!);
     // 방 기본 기간 (보는 사람 기간 없음, 짝과 내기 판정이 방 기준). 시즌 끝날 뒤 기록은 안 봄
     const { droom, period } = seasonRoomOf(room);
     const clockDay = kstDate(now());
     // 희귀도 표본: 이 방 오늘 칭호 보유 수 (이름 없이 수만)
-    if (droom.tracks.length) social.noteRarity(code, { day: droom.today, members: droom.tracks.length, holders: holdersOf(todayTitles(droom).awards) });
+    if (droom.tracks.length) social.noteRarity(key, { day: droom.today, members: droom.tracks.length, holders: holdersOf(todayTitles(droom).awards) });
     const token = req.headers['x-voter-token'];
-    const mine = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
-    return { ...socialView(droom, code, social.data(code), clockDay, mine, social.rarityEntries()), period: periodJson(period) };
+    const mine = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null;
+    return { ...socialView(droom, key, social.data(key), clockDay, mine, social.rarityEntries()), period: periodJson(period) };
   }
 
   async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {
+    const key = scopeKey(code, room.game!);
     const body = await readJson(req);
     const visible = room.members.filter((m) => !m.hidden);
     const isVisible = (id: unknown) => isValidMemberId(id) && visible.some((m) => publicId(m) === id);
@@ -157,7 +160,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!isVisible(body.to)) return send(res, 400, { error: 'no_member' });
       const to = body.to as string;
       if (what === 'cheer') {
-        const r = social.cheer(code, clockDay, token, name, to, ip);
+        const r = social.cheer(key, clockDay, token, name, to, ip);
         return r.ok ? done() : fail(r.error);
       }
       const pct = body.pct;
@@ -166,7 +169,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       const day = body.day === undefined ? addDays(clockDay, 1) : body.day;
       if (!isDate(day)) return send(res, 400, { error: 'bad_request' });
       if (day > addDays(clockDay, 1)) return send(res, 400, { error: 'bad_request' });
-      const r = social.predict(code, clockDay, day, token, name, to, Math.round(pct * 10) / 10, ip);
+      const r = social.predict(key, clockDay, day, token, name, to, Math.round(pct * 10) / 10, ip);
       return r.ok ? done() : fail(r.error);
     }
 
@@ -178,7 +181,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       const to = body.to as string;
       const track = derivedRoomOf(room, seasonOf(room).start).tracks.find((t) => t.id === to);
       if (!track || grewOn(track, clockDay)) return send(res, 409, { error: 'already_up' });
-      const r = social.poke(code, clockDay, token, to, ip);
+      const r = social.poke(key, clockDay, token, to, ip);
       return r.ok ? done() : fail(r.error);
     }
 
@@ -191,7 +194,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       if (!line || !lineOpen(line, clockDay, new Set(visible.map(publicId)))) return send(res, 400, { error: 'bad_line' });
       const text = cleanComment(body.text);
       if (!text) return send(res, 400, { error: 'bad_comment' });
-      const r = social.comment(code, clockDay, token, name, body.line as string, text, ip);
+      const r = social.comment(key, clockDay, token, name, body.line as string, text, ip);
       return r.ok ? done() : fail(r.error);
     }
 
@@ -205,10 +208,10 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     // 댓글 지우기: 새 쓰기 상한과 따로 (댓글이 몰려 방 상한이 차도 편집자가 지울 수 있게)
     if (what === 'comment') {
       if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return send(res, 400, { error: 'bad_request' });
-      if (!social.guardRemove(code)) return fail('rate_limit');
-      return social.removeComment(code, body.remove, clockDay) ? edited() : send(res, 404, { error: 'no_comment' });
+      if (!social.guardRemove(key)) return fail('rate_limit');
+      return social.removeComment(key, body.remove, clockDay) ? edited() : send(res, 404, { error: 'no_comment' });
     }
-    if (!social.guardRoom(code)) return fail('rate_limit');
+    if (!social.guardRoom(key)) return fail('rate_limit');
     const droom = derivedRoomOf(room, seasonOf(room).start);
     const lvOf = (id: string) => {
       const t = droom.tracks.find((x) => x.id === id);
@@ -218,11 +221,11 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     if (what === 'goal') {
       if (!isVisible(body.member)) return send(res, 400, { error: 'no_member' });
       const member = body.member as string;
-      const before = JSON.stringify(social.data(code).goals[member] ?? null);
+      const before = JSON.stringify(social.data(key).goals[member] ?? null);
       // 같은 값 다시 저장은 활동 아님
-      const goalDone = () => (JSON.stringify(social.data(code).goals[member] ?? null) === before ? done() : edited());
+      const goalDone = () => (JSON.stringify(social.data(key).goals[member] ?? null) === before ? done() : edited());
       if (body.level === null) {
-        social.setGoal(code, member, null, clockDay);
+        social.setGoal(key, member, null, clockDay);
         return goalDone();
       }
       const cur = lvOf(member);
@@ -230,14 +233,14 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
       const by = body.by;
       if (!cur || !Number.isInteger(level) || (level as number) <= cur.lv || (level as number) > MAX_LEVEL) return send(res, 400, { error: 'bad_level' });
       if (!isDate(by) || by <= clockDay || by > addDays(clockDay, SOCIAL_RULES.goalMaxDays)) return send(res, 400, { error: 'bad_date' });
-      social.setGoal(code, member, { memberId: member, level: level as number, by, set: clockDay, startT: cur.T.toString() }, clockDay);
+      social.setGoal(key, member, { memberId: member, level: level as number, by, set: clockDay, startT: cur.T.toString() }, clockDay);
       return goalDone();
     }
 
     // 내기
     if (body.remove !== undefined) {
       if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return send(res, 400, { error: 'bad_request' });
-      return social.removeBet(code, body.remove, clockDay) ? edited() : send(res, 404, { error: 'no_bet' });
+      return social.removeBet(key, body.remove, clockDay) ? edited() : send(res, 404, { error: 'no_bet' });
     }
     const { a, b, metric } = body;
     if (!isVisible(a) || !isVisible(b) || a === b) return send(res, 400, { error: 'no_member' });
@@ -250,14 +253,14 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     }
     // 열린 수 = 판정이 끝나지 않은 저장 내기 전부. 숨긴 멤버의 내기 (판정 못 함 = null) 도 셈 (숨김, 복귀로 상한을 넘지 못하게)
     const openCount = social
-      .data(code)
+      .data(key)
       .bets.map((x) => judgeBet(droom, x, clockDay))
       .filter((x) => !x || x.state === 'open').length;
-    const r = social.addBet(code, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}) }, openCount, clockDay);
+    const r = social.addBet(key, { a: a as string, b: b as string, metric, week: metric === 'level' ? clockDay : weekStart(clockDay), ...(level ? { level } : {}) }, openCount, clockDay);
     return r.ok ? edited() : fail(r.error);
   }
 
-  return async (req, res, _url, parts) => {
+  return async (req, res, url, parts) => {
     if (parts[0] !== 'api') return false;
     if (parts[1] === 'demo' && parts[2] === 'social' && parts.length <= 4) {
       if (req.method === 'GET' && parts.length === 3) demo(req, res);
@@ -266,7 +269,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     }
     if (parts[1] !== 'rooms' || parts[3] !== 'social' || parts.length > 5) return false;
     const code = parts[2];
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    const room = isValidRoomCode(code) ? viewOf(store, code, url.searchParams.get('game')) : null;
     if (!room) {
       send(res, 404, { error: 'no_room' });
       return true;

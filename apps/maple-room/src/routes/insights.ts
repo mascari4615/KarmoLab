@@ -12,6 +12,7 @@
  * - 응답 seasonStart 는 늘 방 시즌 시작일. 보는 사람 기간의 시작은 period.from (계산 창만 기간)
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
+import { scopeKey, viewOf } from '../room-view.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isValidRoomCode, withPublicIds, type MapleRoomStore, type Room } from '../store.ts';
@@ -135,7 +136,7 @@ export function insightsRoute(store: MapleRoomStore, demoPath: string, options: 
       return true;
     }
     const code = parts[2];
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    const room = isValidRoomCode(code) ? viewOf(store, code, url.searchParams.get('game')) : null;
     if (!room) {
       send(res, 404, { error: 'no_room' });
       return true;
@@ -143,7 +144,7 @@ export function insightsRoute(store: MapleRoomStore, demoPath: string, options: 
     const s = roomsSample();
     // 이 방 멤버를 먼저 (같은 캐릭터가 다른 방에 있으면 dedupe 가 앞의 것만 남김). 이 방은 지금 기록으로 다시
     const samples = [...roomSamples(room.members, kstDate(now())), ...[...s.byRoom.entries()].filter(([c]) => c !== code).flatMap(([, list]) => list)];
-    send(res, 200, compute(code, room, seasonOf(room), url.searchParams, samples, '|p' + s.print, room.settings?.challenges ?? []));
+    send(res, 200, compute(scopeKey(code, room.game!), room, seasonOf(room), url.searchParams, samples, '|p' + s.print, room.settings?.challenges ?? []));
     return true;
   };
 }

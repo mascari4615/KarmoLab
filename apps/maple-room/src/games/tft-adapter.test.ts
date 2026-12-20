@@ -235,8 +235,8 @@ describe('TFT 방 (HTTP, 가짜 원본)', () => {
   }
   const json = { 'Content-Type': 'application/json' };
   const createTft = async (base: string) => (await fetch(`${base}/api/rooms`, { method: 'POST', headers: json, body: JSON.stringify({ name: 't', game: 'tft' }) })).json() as Promise<{ code: string; editKey: string; game: string }>;
-  const add = (base: string, r: { code: string; editKey: string }, nickname: unknown) =>
-    fetch(`${base}/api/rooms/${r.code}/members`, { method: 'POST', headers: { ...json, 'X-Edit-Key': r.editKey }, body: JSON.stringify({ nickname }) });
+  const add = (base: string, r: { code: string; editKey: string }, nickname: unknown, game?: string) =>
+    fetch(`${base}/api/rooms/${r.code}/members`, { method: 'POST', headers: { ...json, 'X-Edit-Key': r.editKey }, body: JSON.stringify({ nickname, ...(game ? { game } : {}) }) });
 
   it('방 만들기, 멤버 추가 (puuid 키, gameName 만 이름), 갱신, 중복, 오류 경로, 넥슨 무호출', async () => {
     await withServer(async ({ base, store, nexon }) => {
@@ -259,7 +259,7 @@ describe('TFT 방 (HTTP, 가짜 원본)', () => {
       // 중복 (대소문자 무시, 같은 puuid)
       assert.equal((await add(base, room, 'friend one#kr1')).status, 409);
       // 입력 규칙
-      assert.equal((await add(base, room, '닉네임')).status, 400);
+      assert.equal((await add(base, room, '닉네임', 'tft')).status, 400);
       assert.equal((await add(base, room, 'ab#KR1')).status, 400);
       // 없는 계정은 404, 배치 전은 추가됨
       assert.equal((await add(base, room, 'FakeNotFound#KR1')).status, 404);
@@ -272,7 +272,7 @@ describe('TFT 방 (HTTP, 가짜 원본)', () => {
       assert.equal(r.status, 200);
       await store.idle(room.code);
       const after = store.getRoom(room.code)!;
-      assert.equal(after.lastRun?.failed, 0);
+      assert.equal(store.view(room.code, 'tft')!.lastRun?.failed, 0); // TFT 갱신 결과는 runs.tft 칸 (방 보기가 lastRun 자리로 읽음)
       assert.ok(after.members.every((m) => m.liveAt && m.series.length === 1 && !m.pending));
       assert.equal(nexon.urls.length, 0, '넥슨 호출 없음');
       // 두 번째 갱신은 간격 안이라 409

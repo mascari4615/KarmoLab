@@ -5,6 +5,7 @@
  * - 응답: homework (derive/homework.ts), weekly (derive/ranking.ts), hall (derive/hall.ts), extra (derive/weekly-extra.ts)
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
+import { viewOf } from '../room-view.ts';
 import { isValidRoomCode, withPublicIds, type MapleRoomStore, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
 import { homeworkGrid } from '../derive/homework.ts';
@@ -54,7 +55,7 @@ export function accountRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     const code = parts[2];
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    const room = isValidRoomCode(code) ? viewOf(store, code, url.searchParams.get('game')) : null;
     if (!room) {
       send(res, 404, { error: 'no_room' });
       return true;

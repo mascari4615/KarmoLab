@@ -17,6 +17,7 @@ import { buildRoom, isSeasonCharacter, type DerivedRoom } from '../derive/exp.ts
 import { seasonOf, type Season } from '../room-settings.ts';
 import { clipRoom, periodJson, periodOf, type Period } from '../period.ts';
 import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
+import { scopeKey, viewOf } from '../room-view.ts';
 import { formatExp } from '../derive/common.ts';
 import { cleanVoterName, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
 import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
@@ -105,19 +106,20 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, resolve), period: periodJson(periodOf(src.room, null, { start: src.seasonStart, end: null })), demo: true });
   }
 
-  async function real(req: IncomingMessage, res: ServerResponse, code: string, what: 'votes'): Promise<void> {
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+  async function real(req: IncomingMessage, res: ServerResponse, code: string, what: 'votes', game: string | null): Promise<void> {
+    const room = isValidRoomCode(code) ? viewOf(store, code, game) : null;
     if (!room) return send(res, 404, { error: 'no_room' });
+    const key = scopeKey(code, room.game!);
     const nowMs = now();
     const clockDay = kstDate(nowMs);
-    const resolveFor = (droom: DerivedRoom) => resolver(droom, nowMs, { frozen: (w) => votes.frozen(code, w), freeze: (w, f) => votes.freeze(code, w, f) });
+    const resolveFor = (droom: DerivedRoom) => resolver(droom, nowMs, { frozen: (w) => votes.frozen(key, w), freeze: (w, f) => votes.freeze(key, w, f) });
     const token = req.headers['x-voter-token'];
     const spectators = spectatorIds(room.settings?.prefs);
     const contestRoom = () => withoutSpectators(derivedRoomOf(room, seasonOf(room).start), spectators);
     if (what === 'votes' && req.method === 'GET') {
       const droom = contestRoom();
-      const mineKey = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
-      return send(res, 200, { ...view(droom, votes.ballots(code), clockDay, mineKey, resolveFor(droom)), period: periodJson(periodOf(room)) });
+      const mineKey = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null;
+      return send(res, 200, { ...view(droom, votes.ballots(key), clockDay, mineKey, resolveFor(droom)), period: periodJson(periodOf(room)) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
@@ -134,20 +136,20 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const win = voteWindow(clockDay);
     // 상한은 화면 집계와 같은 표만 셈 (지금 후보에게 간 표). 구경만, 숨김이 된 멤버에게 간 묵은 표가 자리를 차지하지 않게
     const candidates = new Set(players.map((m) => publicId(m)));
-    const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(players.length), 'mvp', (p) => candidates.has(p));
+    const result = votes.cast(key, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(players.length), 'mvp', (p) => candidates.has(p));
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
     const droom = contestRoom();
-    return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), resolveFor(droom)));
+    return send(res, 200, view(droom, votes.ballots(key), clockDay, VoteStore.voterKey(key, token), resolveFor(droom)));
   }
 
-  return async (req, res, _url, parts) => {
+  return async (req, res, url, parts) => {
     if (parts[0] !== 'api') return false;
     if (parts.length === 3 && parts[1] === 'demo' && parts[2] === 'votes') {
       demo(req, res);
       return true;
     }
     if (parts.length === 4 && parts[1] === 'rooms' && parts[3] === 'votes') {
-      await real(req, res, parts[2], parts[3]);
+      await real(req, res, parts[2], parts[3], url.searchParams.get('game'));
       return true;
     }
     return false;

@@ -11,6 +11,7 @@
  * - 검색 제외: X-Robots-Tag 와 meta robots noindex
  * - app.ts 목록에서 roomsRoute 보다 앞 (/api/rooms/:code/clubs)
  */
+import { viewOf } from '../room-view.ts';
 import type { ServerResponse } from 'node:http';
 import { isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { SECURITY_HEADERS, send, type Route } from '../http.ts';
@@ -103,7 +104,7 @@ export function shareRoute(store: MapleRoomStore, demoPath: string, origin: stri
       const src = demoSource(demoPath, v);
       return { id: 'demo' + src.variant, room: src.room, seasonStart: src.seasonStart };
     }
-    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    const room = isValidRoomCode(code) ? viewOf(store, code) : null;
     return room ? { id: code, room, seasonStart: seasonOf(room).start, seasonEnd: seasonOf(room).end } : null;
   };
 
