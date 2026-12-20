@@ -365,17 +365,19 @@ describe('TFT 저장본과 매일 수집', () => {
   });
 
   it('매일 수집: TFT 방은 오늘 점만 받고 채우기와 넥슨 호출이 없다', async () => {
+    // 낮 시각 고정: KST 새벽에는 어제 마감 점이 하나 더 생김 (그 경계는 collect/daily-games.test.ts)
+    const now = () => Date.parse(`${kstDate(Date.now())}T12:00:00+09:00`);
     const nexon = nexonSpy();
     const calls: Array<{ fn: string; args: unknown[] }> = [];
-    const fake = createFakeTftSource();
+    const fake = createFakeTftSource({ now });
     const spy: TftSource = {
       getPuuid: (...a) => (calls.push({ fn: 'getPuuid', args: a }), fake.getPuuid(...a)),
       getLeague: (...a) => (calls.push({ fn: 'getLeague', args: a }), fake.getLeague(...a)),
       listMatchIds: (...a) => (calls.push({ fn: 'listMatchIds', args: a }), fake.listMatchIds(...a)),
       getMatch: (...a) => (calls.push({ fn: 'getMatch', args: a }), fake.getMatch(...a)),
     };
-    const meter = new RiotMeter(1000);
-    const store = new MapleRoomStore(nexon.client, tmpState(), undefined, { createsPerDay: 1000, tft: { source: spy, meter, hasKey: true, fake: true } });
+    const meter = new RiotMeter(1000, now);
+    const store = new MapleRoomStore(nexon.client, tmpState(), now, { createsPerDay: 1000, tft: { source: spy, meter, hasKey: true, fake: true } });
     const created = store.createRoom('t', '', 'tft');
     assert.ok(typeof created !== 'string');
     const code = (created as { room: { code: string } }).room.code;
@@ -387,7 +389,7 @@ describe('TFT 저장본과 매일 수집', () => {
     member.created = '2020-01-01';
     assert.equal(member.pending, undefined);
     calls.length = 0;
-    const collector = new DailyCollector(store, path.join(path.dirname(tmpState()), 'daily.json'), () => Date.parse(`${kstDate(Date.now())}T12:00:00Z`) , () => {});
+    const collector = new DailyCollector(store, path.join(path.dirname(tmpState()), 'daily.json'), now, () => {});
     assert.deepEqual(store.dailyOrder(), [code]);
     assert.equal(await store.runDaily(code), 'ok');
     await store.idle(code);
