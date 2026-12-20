@@ -4,7 +4,7 @@
 // - 보기 링크로 처음 온 친구: 무엇인지 한 줄 (방마다 한 번), 기록 첫날이면 「내일 아침이면」 안내
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender } from './core.js';
-import { t, tIn, errorsOf, currentGame, parseEntries, validName, PANEL } from './games.js';
+import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, PANEL } from './games.js';
 import { shortDate } from './derived.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
@@ -81,7 +81,7 @@ async function addAll() {
   adding = true; stopNote = '';
   say($('obAddMsg'), '');
   const here = currentGame();
-  const have = new Set(visible().map((m) => (m.fullName || m.name).toLowerCase()));
+  const have = new Set(visible().map((m) => fullIdOf(m).toLowerCase()));
   // 게임마다 남은 자리 (보는 게임은 화면 멤버, 나머지는 방의 게임별 수)
   const free = {};
   for (const g of state.room.games ?? []) free[g.id] = MAX_MEMBERS - g.count;
@@ -103,7 +103,7 @@ async function addAll() {
     const res = await addOne(r.name, r.game);
     const errs = errorsOf(r.game);
     if (res.room) {
-      const m = res.room.members.find((x) => x.name.toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
+      const m = res.room.members.find((x) => fullIdOf(x).toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
       r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m) : '';
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') r.st = 'dup';

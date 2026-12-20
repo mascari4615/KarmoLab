@@ -254,8 +254,18 @@ export function displayNames(game, fullIds) {
   return out;
 }
 
+/** 멤버의 전체 id. 롤토체스는 서버가 준 riotId ('이름#태그'), 그 밖에는 이름 그대로 */
+export const fullIdOf = (m) => m.fullName || m.riotId || m.name;
+
 /** 방을 받을 때 한 번: 멤버 전체 id 로 보이는 이름 표를 만듦 */
-export function setRoomNames(game, members) { roomNames = displayNames(game, (members ?? []).map((m) => m.name)); }
+export function setRoomNames(game, members) { roomNames = displayNames(game, (members ?? []).map(fullIdOf)); }
+
+/** 방을 받을 때 한 번: 이름 표를 만들고 (메이플 밖이면) 멤버 이름을 보이는 이름으로, 전체 id 는 fullName 에 */
+export function applyRoomNames(game, members) {
+  setRoomNames(game, members);
+  if (game === DEFAULT_GAME) return;
+  for (const m of members ?? []) { m.fullName = fullIdOf(m); m.name = roomNames.get(m.fullName) ?? m.name; }
+}
 
 /** 화면에 적을 이름. 메이플은 그대로, 롤토체스는 이름#태그 에서 이름 (표에 없어도 태그를 뗌) */
 export function shortName(name) {

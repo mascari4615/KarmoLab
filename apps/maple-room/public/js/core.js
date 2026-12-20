@@ -4,7 +4,7 @@
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
 import { readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
-import { t, gameOf, setGame, currentGame, errorsOf, setRoomNames, shortName, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE } from './games.js';
+import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -218,8 +218,7 @@ export async function load(quiet) {
   catch (e) { if (e.status === 404) { showMissing(e.body); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오지 못했습니다.', true); if (!state.room) $('start').classList.remove('hide'); return; }
   // 게임 (방 JSON game, 없으면 메이플): 글자 표, 보이는 이름, 구역 거르기가 이 값을 따름
   const game = useGame(gameOf(state.room));
-  setRoomNames(game, state.room.members);
-  if (game !== DEFAULT_GAME) for (const m of state.room.members) { m.fullName = m.name; m.name = shortName(m.name); }
+  applyRoomNames(game, state.room.members);
   $('start').classList.add('hide'); $('room').classList.remove('hide');
   paintGame(game);
   paintSwitch(state.room, game);

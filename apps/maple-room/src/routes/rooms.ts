@@ -35,6 +35,8 @@ function publicMember(m: Member) {
   return {
     id: publicId(m),
     name: m.name,
+    // TFT 멤버만: 'gameName#tag'. 같은 gameName 의 다른 태그를 화면이 구분하는 값 (메이플 응답은 그대로)
+    ...(m.riotId ? { riotId: m.riotId } : {}),
     cls: m.cls,
     world: m.world,
     guild: m.guild,
