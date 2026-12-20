@@ -5,11 +5,14 @@
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender } from './core.js';
 import { shortDate } from './derived.js';
+import { readMine, rememberRoom, forgetRoom, agoLabel } from './myrooms.js';
 
 const MAX_MEMBERS = 12;
 // 서버 store.ts isValidNickname 과 같은 규칙 (글자와 숫자 1~12자, 공백 없음)
 const NICK = /^[\p{L}\p{N}]{1,12}$/u;
 const introKey = () => 'maple-room-intro:' + code();
+// 내 방 목록 저장소 (사생활 모드나 Node 시험에서는 없는 것처럼)
+const mineStore = { getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k, v) => localStorage.setItem(k, v) };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 사생활 모드 */ } } };
 
 /** 붙여 넣은 글을 닉네임 목록으로. 쉼표, 띄어쓰기, 줄바꿈, 가운데 구분 문자로 나누고 대소문자 무시 중복 제거 */
@@ -142,9 +145,9 @@ const row = (rank, name, cls, lv, gain, ci) => `<li><span class="ob-medal ob-m${
 function panelHtml() {
   return `<div class="ob-card">
   <div class="ob-private">
-    <p class="ob-private-h"><span class="ob-lock" aria-hidden="true"></span>먼저, 지금 주소는 내 편집 링크예요 <span class="ob-badge">나만 보관</span></p>
-    <p class="ob-p">닉네임을 넣고 빼는 링크예요. 잃어버리면 되찾을 수 없으니 북마크하거나 나에게 보내 두세요. 단톡방에는 올리지 마세요.</p>
-    <button type="button" id="obCopyEdit">편집 링크 복사해 두기 (나만)</button>
+    <p class="ob-private-h"><span class="ob-lock" aria-hidden="true"></span>이 주소는 내 편집 링크 <span class="ob-badge">나만</span></p>
+    <p class="ob-p">이 브라우저에 저장했어요. 다른 기기는 링크를 복사해 가세요. 단톡방엔 올리지 마세요.</p>
+    <button type="button" id="obCopyEdit">편집 링크 복사 (나만)</button>
     <p class="msg" id="obEditMsg" aria-live="polite"></p>
   </div>
   <div class="ob-step" id="obStep1">
@@ -190,6 +193,8 @@ function paint() {
   if (!el || !r) return;
   mountPanel();
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
+  // 편집 링크로 연 방은 이 브라우저에 기억 (보기 링크와 모의 방은 키가 없어 저장 안 됨)
+  if (canEdit && editKey()) rememberRoom(mineStore, { code: code(), editKey: editKey(), name: r.name });
   const members = visible();
   // 친구 추가 칸은 보여 줄 순위가 아직 없는 빈 방, 넣는 중, 사용자가 연 동안만 앞에 둠. 친구가 있으면 순위가 첫 화면 (사용자 2026-12-20)
   const open = canEdit && (members.length === 0 || adding || userOpen);
@@ -229,6 +234,15 @@ const firstDay = () => { const b = recordBounds(); return Boolean(b.first) && b.
 afterRender.push(paint);
 
 // ---- 첫 화면 ----
+
+/** 「내 방」 줄. 이 브라우저에 저장된 편집 링크를 한 번에 열기. 비면 칸 자체를 숨김 */
+function paintMine() {
+  const el = $('obMine');
+  if (!el) return;
+  const list = readMine(mineStore);
+  el.classList.toggle('hide', !list.length);
+  el.innerHTML = list.length ? '<p class="ob-mine-h">내 방</p><ul>' + list.map((e) => `<li><a href="#${e.code}/${e.editKey}"><b>${esc(e.name)}</b><small>${agoLabel(e.savedAt)}</small></a><button type="button" class="ob-forget" data-code="${e.code}" title="이 기기에서 잊기" aria-label="${esc(e.name)} 이 기기에서 잊기">잊기</button></li>`).join('') + '</ul>' : '';
+}
 
 async function landingPreview() {
   const el = $('obPreview');
@@ -273,5 +287,8 @@ if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
   landingPreview();
   seasonDefault();
+  paintMine();
+  $('obMine').addEventListener('click', (e) => { const b = e.target.closest('.ob-forget'); if (b) { forgetRoom(mineStore, b.dataset.code); paintMine(); } });
+  window.addEventListener('hashchange', paintMine);
   if (state.room) paint();
 }

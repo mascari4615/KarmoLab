@@ -104,3 +104,12 @@
 .ob-note b{color:var(--fg)}
 .ob-note button{flex:none}
 .ob-own{display:inline-flex;align-items:center;min-height:var(--touch);padding:0 var(--sp-2);color:var(--sky);font-weight:700;font-size:var(--fs-sm)}
+
+/* 내 방 (이 브라우저에 저장된 편집 링크). 방 만들기 위 */
+.ob-mine{display:grid;gap:var(--sp-2);margin:0 0 var(--sp-3)}.ob-mine.hide{display:none}
+.ob-mine-h{margin:0;font-weight:800;font-size:var(--fs-sm)}
+.ob-mine ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}
+.ob-mine li{display:flex;gap:var(--sp-2);align-items:stretch}
+.ob-mine li a{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);min-height:var(--touch);padding:0 var(--sp-3);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);color:inherit;text-decoration:none}
+.ob-mine li a b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ob-mine li a small{color:var(--fg-3);white-space:nowrap}
+.ob-forget{min-height:var(--touch);padding:0 var(--sp-3);font-size:var(--fs-xs);background:transparent;color:var(--fg-3)}
