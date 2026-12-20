@@ -565,7 +565,12 @@ button.note-btn{display:none}
 /* 게임 표지 (방 머리, 메이플 아닌 방만)와 게임사 고지 (롤토체스 방 맨 아래) */
 .game-switch{flex:none}
 .game-switch button{min-height:32px;min-width:32px;padding:0 var(--sp-2);font-size:var(--fs-sm);font-weight:700}
-.game-switch .game-add{display:inline-flex;align-items:center;justify-content:center;padding:0}
+.game-switch button{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.game-switch button:not(.game-add){padding:0 var(--sp-3)}
+.game-switch button.on{color:var(--acc)}
+.game-switch button.on::after{content:"";position:absolute;left:25%;right:25%;bottom:3px;height:2px;border-radius:var(--pill);background:var(--acc)}
+.game-switch .game-add{padding:0}
+.game-switch button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .game-switch .game-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .legal{margin:var(--sp-5) 0 var(--sp-4);font-size:var(--fs-2xs);line-height:1.5;color:var(--fg-3)}
 /* 오늘 점수가 줄어든 줄 (롤토체스): 올라간 초록과 다른 부드러운 붉은색 + 아래 화살표. 쉼보다 눈에 띄고 오름보다 조용하게 */
