@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRoom } from './exp.ts';
-import { defaultGoal, goalProgress, reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
+import { reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
 import { demoInput, demoRoom, member, mk, seasonOpts } from './test-helpers.ts';
 
 test('방 이어달리기', () => {
@@ -43,18 +43,6 @@ test('주간 보스: 체력 = 지난주 방 합 x 1.1, 목요일 초기화, 막�
   const fb = weeklyBoss(fresh);
   assert.equal(fb.firstWeek, true);
   assert.equal(fb.hp, fresh.table.need[200] * 2n);
-});
-
-test('공동 목표 게이지: 이번 주 레벨업 합 (가상 출발점은 빼고)', () => {
-  const room = demoRoom();
-  const g = defaultGoal(room);
-  assert.deepEqual([g.kind, g.target, g.from], ['levels', 12, '2026-12-17']);
-  const p = goalProgress(room);
-  assert.equal(p.current, 3); // 꾸준토끼 259->260, 늦깎이 250->251, 뉴비샛별 231->232
-  assert.equal(p.text, '이번 주 방 레벨업 3/12레벨');
-  const exp = goalProgress(room, { kind: 'exp', target: 1, from: '2026-12-17', label: '오늘 1조' });
-  assert.equal(exp.done, false);
-  assert.match(exp.text, /^오늘 1조 0\.6\/1조$/);
 });
 
 test('오늘의 한 줄: 우선순위 (첫날 > 추월 > 고지 > 1등 > 아무도)', () => {

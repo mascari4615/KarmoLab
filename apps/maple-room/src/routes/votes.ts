@@ -1,10 +1,9 @@
 /**
- * 친구 투표와 공동 목표 값 API. 저장은 votes.ts (방 저장본과 별도 파일).
- * - GET  /api/rooms/:code/votes                  -> 이번 주 투표 창, 집계, 지난 주 판정, 예언자판, 목표 값. X-Voter-Token 이 있으면 내 표
+ * 친구 투표 API. 저장은 votes.ts (방 저장본과 별도 파일).
+ * - GET  /api/rooms/:code/votes                  -> 이번 주 투표 창, 집계, 지난 주 판정, 예언자판. X-Voter-Token 이 있으면 내 표
  *   지난 주 판정은 다음 목요일 2시 (KST, 넥슨 확정) 뒤 그 주 마지막 날 확정값이 기록에 들어온 첫 계산에서 votes 저장소에 확정 기록하고
  *   이후엔 저장본만 씀 (기록이 늘거나 멤버를 숨겨도 소급 변경 없음). 그 전에는 「확정 대기」 중간 집계, 예언자 없음
  * - POST /api/rooms/:code/votes  { name, pick }  -> 투표 (보기 링크 가능, X-Voter-Token 필수, 속도 제한)
- * - POST /api/rooms/:code/goal   { target }      -> 공동 목표 값 (편집 키). null 이면 기본값
  * - GET  /api/demo/votes                         -> 모의 방 (fixtures/demo-votes.json, 시계 = 모의 기록 마지막 날). 쓰기는 403
  * - 구경만 멤버 (2차 B15) 는 MVP 판정과 고르기 후보에서 빠짐 (member-prefs.ts withoutSpectators, /derived 메달판과 같은 집합).
  *   이미 확정 기록된 주는 저장본 그대로 (소급 변경 없음)
@@ -19,7 +18,7 @@ import { seasonOf, type Season } from '../room-settings.ts';
 import { clipRoom, periodJson, periodOf, type Period } from '../period.ts';
 import { freezeReady, frozenResult, judgeWeek, pendingResult, prophetBoard, voteWindow, weekMvp, VOTE_RULES, type Ballot, type FrozenWeek, type WeekResult } from '../derive/vote.ts';
 import { formatExp } from '../derive/common.ts';
-import { cleanVoterName, GOAL_TARGET_MAX, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
+import { cleanVoterName, isValidVoterToken, voterCapFor, VoteStore } from '../votes.ts';
 import { spectatorIds, withoutSpectators } from '../derive/member-prefs.ts';
 import { demoPrefs, demoSource } from './demo.ts';
 
@@ -48,7 +47,6 @@ export function seasonRoomOf(room: Pick<Room, 'name' | 'members'> & { settings?:
 
 interface DemoVotes {
   weeks: Record<string, Ballot[]>;
-  goalTarget?: number | null;
 }
 
 /** 지난 주 하나의 판정: 저장된 확정값 > (확정 조건이면) 지금 계산해 확정 기록 > 확정 대기 */
@@ -65,7 +63,7 @@ export function resolver(droom: DerivedRoom, nowMs: number, store: { frozen(w: s
   };
 }
 
-function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: string, mineKey: string | null, goalTarget: number | null, resolve: Resolve) {
+function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: string, mineKey: string | null, resolve: Resolve) {
   const win = voteWindow(clockDay);
   // 이번 주 표는 지금 후보 (droom = 구경만, 숨김 뺀 멤버) 에게 간 것만. 구경만이 되기 전에 받은 표는
   // 집계, 투표자 수, 표 목록, 내 표에서 모두 빠짐 (내 표가 빠지면 다시 고를 수 있음). 지난 주는 그대로
@@ -88,7 +86,6 @@ function view(droom: DerivedRoom, ballots: Record<string, Ballot[]>, clockDay: s
     current: { voters: cur.length, tally: now.tally, ballots: cur.map((b) => ({ name: b.name, pick: b.pick })), leader: now.mvp, text: now.text },
     results: past.map((p) => p.result),
     prophets: prophetBoard(past),
-    goalTarget,
   };
 }
 
@@ -105,10 +102,10 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     // 모의 방 시계 = 기록 마지막 날 정오 (KST). 확정은 저장 없이 메모리에서만
     const memo = new Map<string, FrozenWeek>();
     const resolve = resolver(droom, Date.parse(`${droom.today}T12:00:00+09:00`), { frozen: (w) => memo.get(w) ?? null, freeze: (w, f) => (memo.set(w, f), f) });
-    send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, dv.goalTarget ?? null, resolve), period: periodJson(periodOf(src.room, null, { start: src.seasonStart, end: null })), demo: true });
+    send(res, 200, { ...view(droom, dv.weeks, droom.today, isValidVoterToken(token) ? token : null, resolve), period: periodJson(periodOf(src.room, null, { start: src.seasonStart, end: null })), demo: true });
   }
 
-  async function real(req: IncomingMessage, res: ServerResponse, code: string, what: 'votes' | 'goal'): Promise<void> {
+  async function real(req: IncomingMessage, res: ServerResponse, code: string, what: 'votes'): Promise<void> {
     const room = isValidRoomCode(code) ? store.getRoom(code) : null;
     if (!room) return send(res, 404, { error: 'no_room' });
     const nowMs = now();
@@ -120,20 +117,10 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     if (what === 'votes' && req.method === 'GET') {
       const droom = contestRoom();
       const mineKey = isValidVoterToken(token) ? VoteStore.voterKey(code, token) : null;
-      return send(res, 200, { ...view(droom, votes.ballots(code), clockDay, mineKey, votes.goalTarget(code), resolveFor(droom)), period: periodJson(periodOf(room)) });
+      return send(res, 200, { ...view(droom, votes.ballots(code), clockDay, mineKey, resolveFor(droom)), period: periodJson(periodOf(room)) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
-    if (what === 'goal') {
-      if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
-      const t = body.target;
-      if (t !== null && !(Number.isInteger(t) && (t as number) >= 1 && (t as number) <= GOAL_TARGET_MAX)) return send(res, 400, { error: 'bad_request' });
-      const before = votes.goalTarget(code);
-      votes.setGoalTarget(code, t as number | null);
-      // 실제로 바뀐 편집만 방 활동
-      if (votes.goalTarget(code) !== before) store.markActive(code);
-      return send(res, 200, { goalTarget: votes.goalTarget(code) });
-    }
     if (!isValidVoterToken(token)) return send(res, 400, { error: 'bad_request' });
     const name = cleanVoterName(body.name);
     const pick = body.pick;
@@ -150,19 +137,17 @@ export function votesRoute(store: MapleRoomStore, votes: VoteStore, demoPath: st
     const result = votes.cast(code, win.week, win.open, token, name, pick, normalizeIp(clientIp(req, Boolean(options.trustProxy))), voterCapFor(players.length), 'mvp', (p) => candidates.has(p));
     if (!result.ok) return send(res, result.error === 'rate_limit' || result.error === 'new_voter_limit' ? 429 : 409, { error: result.error });
     const droom = contestRoom();
-    return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), votes.goalTarget(code), resolveFor(droom)));
+    return send(res, 200, view(droom, votes.ballots(code), clockDay, VoteStore.voterKey(code, token), resolveFor(droom)));
   }
 
   return async (req, res, _url, parts) => {
     if (parts[0] !== 'api') return false;
-    if (parts.length === 3 && parts[1] === 'demo' && (parts[2] === 'votes' || parts[2] === 'goal')) {
-      if (parts[2] === 'goal' && req.method === 'GET') send(res, 405, { error: 'method' });
-      else demo(req, res);
+    if (parts.length === 3 && parts[1] === 'demo' && parts[2] === 'votes') {
+      demo(req, res);
       return true;
     }
-    if (parts.length === 4 && parts[1] === 'rooms' && (parts[3] === 'votes' || parts[3] === 'goal')) {
-      if (parts[3] === 'goal' && req.method === 'GET') send(res, 405, { error: 'method' });
-      else await real(req, res, parts[2], parts[3]);
+    if (parts.length === 4 && parts[1] === 'rooms' && parts[3] === 'votes') {
+      await real(req, res, parts[2], parts[3]);
       return true;
     }
     return false;

@@ -47,7 +47,7 @@ export interface DemoSource {
   from: string;
   seasonStart: string;
   /** 창 안 투표 (주 시작이 from 의 주 이상) */
-  votes: { weeks: Record<string, Ballot[]>; goalTarget: number | null };
+  votes: { weeks: Record<string, Ballot[]> };
 }
 
 const textCache = new Map<string, { mtimeMs: number; text: string }>();
@@ -184,10 +184,10 @@ export function demoSource(demoPath: string, v: string | null | undefined): Demo
   alignDemoWeekly(room);
   attachSnapshots(room, path.join(dir, 'demo-detail.json'));
   const votesText = readCached(path.join(dir, 'demo-votes.json'));
-  const raw = votesText ? (JSON.parse(votesText) as { weeks?: Record<string, Ballot[]>; goalTarget?: number | null }) : {};
+  const raw = votesText ? (JSON.parse(votesText) as { weeks?: Record<string, Ballot[]> }) : {};
   const firstWeek = weekStart(from);
   const weeks = Object.fromEntries(Object.entries(raw.weeks ?? {}).filter(([w]) => w >= firstWeek));
-  return { variant, room, from, seasonStart: dates.length ? from : EMPTY_SEASON_START, votes: { weeks, goalTarget: raw.goalTarget ?? null } };
+  return { variant, room, from, seasonStart: dates.length ? from : EMPTY_SEASON_START, votes: { weeks } };
 }
 
 export function demoRoute(demoPath: string): Route {

@@ -1,4 +1,4 @@
-// 방 놀이 (투표, 공동 목표 값, 결산) 자료 받기. 구역 vote, goal, recap 이 같이 씀
+// 방 놀이 (투표, 결산) 자료 받기. 구역 vote, recap 이 같이 씀
 // derived.js 와 같은 방식: 방, 갱신 시각이 바뀌면 다시 받고, 받은 뒤 render() 한 번
 import { state, api, isDemo, demoUrl, demoRoomId, code, render } from './core.js';
 

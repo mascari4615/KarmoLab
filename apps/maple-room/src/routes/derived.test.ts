@@ -41,7 +41,7 @@ describe('derived', () => {
   it('모의 방 묶음에 구역별 값이 다 있다', async () => {
     const { status, body } = await get('/api/demo/derived');
     assert.equal(status, 200);
-    for (const k of ['exp', 'todayLine', 'titles', 'medals', 'rankSeries', 'overtakes', 'milestones', 'segmentRecords', 'personalBest', 'relay', 'weeklyBoss', 'goal', 'reachForecast', 'hexagon', 'score', 'news', 'race', 'rivals'])
+    for (const k of ['exp', 'todayLine', 'titles', 'medals', 'rankSeries', 'overtakes', 'milestones', 'segmentRecords', 'personalBest', 'relay', 'weeklyBoss', 'reachForecast', 'hexagon', 'score', 'news', 'race', 'rivals'])
       assert.ok(k in body, k);
     assert.equal(body.today, '2026-12-17');
     assert.equal(body.members.length, 7); // 여섯 + 구경만 한 명 (demo-spectator.json)

@@ -9,7 +9,7 @@ import { buildRoom, compareSentence, isSeasonCharacter, lastOnOrBefore, overtake
 import { hexagon } from './hexagon.ts';
 import { accountNews, type AccountMember } from './account-news.ts';
 import { groupByDate, newsFeed, type EquipNewsInput } from './news.ts';
-import { goalProgress, reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
+import { reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
 import { roomScore, SCORE_GRADES, SCORE_WEIGHTS } from './score.ts';
 import { challengeNews, type Challenge } from './double-challenge.ts';
 import { isFirstDay, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, ranksOn, rankSeries, segmentRecords, todayTitles } from './titles.ts';
@@ -163,7 +163,6 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     }),
     relay: relay(room, today, seasonStart),
     weeklyBoss: { ...boss, hpText: formatExp(boss.hp), dealtText: formatExp(boss.dealt), remainingText: formatExp(boss.remaining), contributions: boss.contributions.map((c) => ({ ...c, dealtText: formatExp(c.dealt) })) },
-    goal: goalProgress(room, undefined, today),
     reachForecast: reachForecast(room, target, today),
     hexagon: hexagon(room, today),
     score: { ...roomScore(room, today), grades: SCORE_GRADES, weights: SCORE_WEIGHTS },

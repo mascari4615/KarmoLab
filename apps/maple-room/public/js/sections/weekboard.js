@@ -38,22 +38,19 @@ export default {
     const wait = notReady(d);
     if (wait) { el.innerHTML = wait; return; }
     if (!d.members.length) { el.innerHTML = '<div class="empty">멤버가 생기면 이번 주 판이 열려요</div>'; return; }
-    const b = d.weeklyBoss, g = d.goal;
+    const b = d.weeklyBoss;
     const v = votesData(), s = socialData();
-    const end = addDays(g.goal.from, 6);
+    const end = addDays(b.weekStart, 6);
     const left = Math.max(0, daysBetween(d.today, end));
-    $('wbWeek').textContent = `${shortDate(g.goal.from)} ~ ${shortDate(end)}`;
+    $('wbWeek').textContent = `${shortDate(b.weekStart)} ~ ${shortDate(end)}`;
     // 보스: 남은 체력 (격파면 0)
     const hpLeft = b.defeated ? 0 : b.remainingRatio;
-    // 공동 목표: 편집 링크가 바꾼 값이 있으면 그 값 (goal.js 와 같은 규칙)
-    const target = (v && !v.error && v.goalTarget) || g.goal.target;
     // 짝: 이번 주 성공 조 수
     const pairs = s && !s.error ? s.pairs.now.pairs : null;
     const won = pairs ? pairs.filter((p) => p.state === 'success').length : 0;
     const rings = ring(hpLeft, b.defeated ? '격파' : `${Math.round(hpLeft * 100)}%`, '보스 체력', 'boss', 'bossBox')
-      + ring(target ? g.current / target : 0, `${g.current}/${target}`, '공동 목표 Lv', 'goal', 'goalBox')
       + ring(pairs?.length ? won / pairs.length : 0, pairs ? (pairs.length ? `${won}/${pairs.length}` : '-') : '…', '짝 성공', 'pair', 'pairsBox');
-    const line = `${left ? `새 주까지 ${left}일` : '오늘이 이번 주 마지막 날'}. ${b.defeated ? `${b.name} 격파` : `${b.name} 체력 ${Math.round(hpLeft * 100)}% 남음`}, 공동 목표 ${Math.max(0, target - g.current) ? `${target - g.current}레벨 남음` : '달성'}`;
+    const line = `${left ? `새 주까지 ${left}일` : '오늘이 이번 주 마지막 날'}. ${b.defeated ? `${b.name} 격파` : `${b.name} 체력 ${Math.round(hpLeft * 100)}% 남음`}`;
     // 오늘 할 수 있는 것 (쓰기 놀이). 모의 방은 모양만 보기
     const demo = isDemo();
     const items = [];

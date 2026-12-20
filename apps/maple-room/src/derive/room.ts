@@ -1,8 +1,8 @@
 /**
- * 방 단위 파생: 이어달리기, 주간 보스 체력바, 공동 목표 게이지, 오늘의 한 줄, 도달 예상.
+ * 방 단위 파생: 이어달리기, 주간 보스 체력바, 오늘의 한 줄, 도달 예상.
  */
 import { addDays, forecastDate, formatExp, formatPct, josa, shortDate, weekStart } from './common.ts';
-import { daysToLevel, dayOf, gainPercent, lastOnOrBefore, periodBase, type DerivedRoom, type Track } from './exp.ts';
+import { daysToLevel, dayOf, gainPercent, lastOnOrBefore, type DerivedRoom, type Track } from './exp.ts';
 import { gainOn, isFirstDay, milestoneOrder, overtakes } from './titles.ts';
 
 export const ROOM_RULES = {
@@ -10,8 +10,6 @@ export const ROOM_RULES = {
   bossGrowth: 1.1,
   /** 첫 주 보스 체력 = 멤버마다 (주 시작 레벨의 필요 경험치 x 이 값) 의 합 */
   firstWeekLevelsPerMember: 2,
-  /** 기본 공동 목표: 이번 주 방 레벨업 합 = 멤버 수 x 이 값 */
-  goalLevelsPerMember: 2,
 } as const;
 
 const growthDay = (room: DerivedRoom, d: string): boolean => room.tracks.some((t) => (gainOn(t, d) ?? 0n) > 0n);
@@ -120,46 +118,6 @@ export function weeklyBoss(room: DerivedRoom, asOf: string = room.today): Weekly
     ? `이번 주 보스 ${name} 격파! 막타 ${lastHit.name} (${shortDate(lastHit.d)})`
     : `이번 주 보스 ${name} 체력 ${formatPct(remainingRatio * 100, 0)}% 남음 (${formatExp(remaining)})`;
   return { weekStart: ws, name, hp, dealt: cum, remaining, remainingRatio, defeated: !!lastHit, lastHit, firstWeek, contributions, text };
-}
-
-// ---------------------------------------------------------------- 공동 목표
-
-export interface RoomGoal {
-  kind: 'levels' | 'exp';
-  target: number;
-  from: string;
-  label?: string;
-}
-
-export interface GoalProgress {
-  goal: RoomGoal;
-  current: number;
-  ratio: number;
-  done: boolean;
-  text: string;
-}
-
-/** 기본 목표: 이번 주 (목요일부터) 방 레벨업 합 = 멤버 수 x 2 */
-export function defaultGoal(room: DerivedRoom, asOf: string = room.today): RoomGoal {
-  return { kind: 'levels', target: Math.max(1, room.tracks.length * ROOM_RULES.goalLevelsPerMember), from: weekStart(asOf), label: '이번 주 방 레벨업' };
-}
-
-/** kind=levels: from 이후 오른 레벨 수 합. kind=exp: from 이후 경험치 합 (target 은 조 단위) */
-export function goalProgress(room: DerivedRoom, goal: RoomGoal = defaultGoal(room), asOf: string = room.today): GoalProgress {
-  let current = 0;
-  for (const t of room.tracks) {
-    // 가상 출발점 (Lv1 0%) 은 기준에서 뺌. 생성 당일 레벨을 목표 진척으로 세지 않음
-    const start = periodBase(t, goal.from);
-    const end = lastOnOrBefore(t, asOf);
-    if (!start || !end) continue;
-    if (goal.kind === 'levels') current += Math.max(0, end.lv - start.lv);
-    else current += Number((end.T - start.T) / 10n ** 8n) / 10_000;
-  }
-  const ratio = Math.min(1, goal.target ? current / goal.target : 0);
-  const unit = goal.kind === 'levels' ? '레벨' : '조';
-  const shown = goal.kind === 'levels' ? String(current) : current.toFixed(1);
-  const text = `${goal.label ?? '방 공동 목표'} ${shown}/${goal.target}${unit}${ratio >= 1 ? ' 달성!' : ''}`;
-  return { goal, current, ratio, done: ratio >= 1, text };
 }
 
 // ---------------------------------------------------------------- 오늘의 한 줄

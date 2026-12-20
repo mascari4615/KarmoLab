@@ -1,5 +1,5 @@
 /* 이번 주 판 (js/sections/weekboard.js, wb- 접두). 값은 tokens.css 변수만 */
-.wb-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2)}
+.wb-rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2)}
 .wb-ring{position:relative;display:grid;justify-items:center;gap:2px;min-height:var(--touch);padding:var(--sp-2) 0;border:0;background:none;border-radius:var(--radius);color:var(--fg)}
 .wb-ring:hover{background:var(--surface-2)}
 .wb-ring svg{width:76px;height:76px;display:block}
@@ -9,7 +9,7 @@
 .wb-ring b{position:absolute;top:calc(var(--sp-2) + 38px);left:0;right:0;transform:translateY(-50%);font-size:var(--fs-md);font-weight:900;letter-spacing:-.02em;text-align:center}
 .wb-ring small{font-size:var(--fs-xs);font-weight:700;color:var(--fg-2)}
 /* 고리 색은 사람 색 (파랑, 보라, 자주 등) 과 하락 빨강을 피해 무채색, 강조, 상승 (개편 5) */
-.wb-ring.boss{--rc:var(--fg-2)}.wb-ring.goal{--rc:var(--acc)}.wb-ring.pair{--rc:var(--up)}
+.wb-ring.boss{--rc:var(--fg-2)}.wb-ring.pair{--rc:var(--up)}
 .wb-line{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);font-weight:600;color:var(--fg-2);text-align:center;text-wrap:balance}
 .wb-play{margin-top:var(--sp-4);border-top:1px solid var(--line);padding-top:var(--sp-3)}
 .wb-play-head{display:flex;align-items:baseline;gap:var(--sp-2);font-size:var(--fs-sm);font-weight:800;margin-bottom:var(--sp-2)}

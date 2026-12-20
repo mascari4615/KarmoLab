@@ -34,7 +34,7 @@ const LAYOUT = {
   '결투': ['경쟁', '대결'], '리그': ['경쟁', '대결'], '토너먼트': ['경쟁', '대결'],
   '레이스': ['경쟁', '시즌'], trackBox: ['경쟁', '시즌'], '변동': ['경쟁', '시즌'], climbBox: ['경쟁', '시즌'],
   serverBox: ['경쟁', '업적'], trophyBox: ['경쟁', '업적'], '배경': ['소식', '놀이'],
-  weekBox: ['주간', '함께'], bossBox: ['주간', '함께'], goalBox: ['주간', '함께'], pairsBox: ['주간', '함께'],
+  weekBox: ['주간', '함께'], bossBox: ['주간', '함께'], pairsBox: ['주간', '함께'],
   voteBox: ['주간', '함께'], cheerBox: ['주간', '함께'], pokeBox: ['주간', '함께'], myGoalBox: ['주간', '함께'], betsBox: ['주간', '함께'],
   recapBox: ['주간', '결산'], '썬데이': ['주간', '결산'], rarityBox: ['주간', '결산'],
   grassBox: ['기록', '잔디'], ghostBox: ['기록', '잔디'], thenNowBox: ['기록', '비교'], clubsBox: ['기록', '비교'],

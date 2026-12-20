@@ -1,6 +1,5 @@
 {
   "note": "모의 방 투표 (GET /api/demo/votes). 시계 = 모의 기록 마지막 날 2026-12-17 (목). 지난 세 주는 확정, 이번 주는 투표 중",
-  "goalTarget": null,
   "weeks": {
     "2026-11-26": [
       { "voter": "demo-v1", "name": "민트", "pick": "demo00000001" },

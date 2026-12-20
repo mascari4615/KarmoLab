@@ -19,7 +19,7 @@ npm run typecheck
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503 |
-| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표와 공동 목표 값, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
+| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
 | `MAPLE_ROOM_CREATE_SECRET` | 없음 | 설정하면 방 생성에 `X-Create-Secret` 머리글 필요 (화면은 403 뒤 입력 칸을 보임). 없으면 IP 제한만 |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
@@ -73,13 +73,13 @@ npm run typecheck
 - 방마다 하루 넥슨 몫 = (하루 예산 - 상세 몫 - 멤버 추가 몫) / 방 상한 (720 / 20 = 36회). 방 몫 합 + 상세 몫 + 추가 몫이 예산을 안 넘음 (점검 6차 하1). 12명 방의 오늘 기록 한 회차 (36회) 가 들어감. 단 매일 새벽 수집이 어제 확정값을 먼저 받으므로 7명 넘는 방은 개발 키 예산에서 낮 실시간이 그만큼 줄어듦 (아래 「하루 예산 분배」). 과거 채우기도 몫에서 차감. 넘으면 남은 날짜는 다음 날 갱신이 이어서 받고 화면에 안내. 몫이 0 이면 수동 갱신은 429 quota
 - 하루 호출 수는 KST 날짜별로 파일에 남아 재시작해도 이어짐
 
-## 친구 투표, 공동 목표, 주간 보스, 결산 (WP7b)
+## 친구 투표, 주간 보스, 결산 (WP7b)
 
 - 투표: 이번 주 MVP 맞히기. 주 = 목요일 0시 (KST) 부터 7일, 투표는 목, 금만 (`derive/vote.ts VOTE_RULES.openDays`). 주가 끝나면 그 주 경험치 증가 합 1등이 MVP (동점 모두, 아무도 안 오르면 없음), 맞힌 투표자가 「예언자」. 같은 기기는 창 안에서 표를 바꿀 수 있음
 - 판정 확정: 다음 목요일 2시 (KST, 넥슨이 수요일 값을 확정) 가 지나고 기록에 수요일 확정값 (실시간 점 아님) 이나 그 뒤 날이 들어온 첫 계산에서 그 주 MVP 를 `maple-room-votes.json` 의 `results` 에 저장. 이후엔 저장본만 써서 기록이 늘거나 멤버를 숨겨도 소급 변경 없음. 그 전에는 「확정 대기」 (잠정 1등, 예언자 없음). 예언자는 저장된 MVP 와 그 주 표로 셈
 - 투표 권한: 보기 링크로도 투표 (가벼운 쓰기). 로그인 대신 기기 토큰 (화면 localStorage, 32자) + 투표자 이름 (12자). 서버는 토큰을 방 코드와 섞은 sha256 앞 24자로만 저장. 숨긴 멤버는 못 고름, 멤버 둘 이상일 때만
 - 남용 방지 (`votes.ts VOTE_LIMITS`): 방 한 주 투표자 max(30, 보이는 멤버 x 3) 명 (`voterCapFor`, 화면 집계와 같이 지금 후보에게 간 표만 셈: 구경만, 숨김이 된 멤버에게 간 묵은 표는 칸을 차지하지 않음, `cast` 의 `counts`), IP 분당 쓰기 6회, 방 시간당 새 투표자 첫 표 120회, 같은 기기 표 바꾸기는 기기 시간당 6회 (방 상한을 안 씀), IP (/64) 마다 방 한 주 새 투표자 3명, IPv6 /48 묶음마다 6명 (토큰이나 /64 를 바꿔 여러 표 막기). 한 주 새 투표자 수는 저장본 (`newVoters`, IP 가명만, 이번 주 것만) 이라 재시작해도 이어짐. 분, 시간 속도 기록은 메모리
-- 공동 목표: `/derived` 의 goal (이번 주 레벨업 합, 기본 멤버 수 x 2). 편집 링크가 목표 값을 바꾸면 (`POST /api/rooms/:code/goal`, 1~300, null 이면 기본) 화면이 그 값으로 게이지를 그림
+- 공동 목표 (이번 주 방 레벨업 합) 는 2026-12-20 에 뺐음: 270대는 한 레벨에 몇 주라 게이지가 안 움직이고 레벨은 각자 올리는 것이라 같이 채운다는 느낌이 없었음 (사용자). `/derived` 의 goal, `POST /api/rooms/:code/goal`, `goal.js`, 저장된 `goalTarget` 모두 없음. 옛 저장본의 `goalTarget` 은 읽지 않고 남아만 있음
 - 주간 보스: `/derived` 의 weeklyBoss. 체력바, 막타, 기여도 막대 (1등 대비, 체력 대비 %)
 - 결산 카드: `GET /api/rooms/:code/recap?kind=week|lastWeek|season` (`derive/recap.ts`). 멤버별 기간 칭호 (MVP, 레벨업왕, 꾸준왕, 한방왕, 메달 수집가, 잠수왕. 동점 모두, 대표는 앞 순서), 메달, 점수 등급, 최고의 하루. 화면은 1080 x 1920 canvas 를 그대로 보여 주고 「이미지로 저장」이 그 PNG 를 내려받게 함 (외부 라이브러리 없음)
 - 모의 방: `fixtures/demo-votes.json` (지난 세 주 확정, 이번 주 3표). 시계 = 모의 기록 마지막 날 2026-12-17. 쓰기는 403
@@ -396,7 +396,7 @@ npm run typecheck
   - `common.ts` 입력 모델 (`MemberInput`, `DayPoint`), KST 날짜 산술, `seasonDay`, `forecastDate`, `formatExp` (4.28조, 4,567억, 1만)
   - `exp.ts` + `exp-table.json` 레벨별 필요 경험치 표, 총 경험치 T (BigInt), 멤버 트랙 (구멍 보간, 시즌 캐릭터 가상 출발점), 비교 문장, 추월과 도달 예상. 표 정본은 memo `projects/maple-room/data/exp-table/exp-table.json` (사본, 해시 같아야 함)
   - `titles.ts` 칭호, 메달판, 순위 시계열, 추월, 레벨 고지 도착 순서, 구간 기록, 내 최고 하루
-  - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 공동 목표, 도달 예상
+  - `room.ts` 오늘의 한 줄, 방 이어달리기, 주간 보스, 도달 예상
   - `hexagon.ts` 육각형 6축, `score.ts` 우리만의 점수와 단풍 6등급, `news.ts` 소식 피드, `symbols.ts` 심볼과 헥사 스냅샷 정규화
   - `vote.ts` 투표 창, 주간 MVP, 판정과 예언자판. `recap.ts` 이번 주, 지난 주, 시즌 결산
   - `bundle.ts` 위 계산을 묶어 `/derived` 응답 하나로 (BigInt 는 10진 문자열, 표시 글자는 `*Text`). 시즌 시작일 기본 `SEASON_START` 2026-12-17 (실제 방은 방 설정 `room-settings.ts seasonOf`, 끝날은 `seasonEnd`), 모의 방은 기록 첫날 (변형은 창 첫날)
@@ -426,7 +426,7 @@ npm run typecheck
 - `js/chart.js` SVG 꺾은선 공용 (날짜 가로축, 눈금, 빈 값 끊기)
 - `js/dates.js` 날짜 계산 공용 (기간 자르기, 구멍 평균). DOM 없음, `src/screen-dates.test.ts` 가 시험
 - `js/sections/index.js` 구역 등록 목록 (한 줄에 하나, 화면 위에서 아래 순서)
-- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 weekboard (이번 주 판), headline, rank, detail, race, badges, score, boss, goal, vote, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage 와 계정 구역 homework, server, trophy, hall
+- `js/sections/<구역>.js` 구역 하나 = `{ html, render(ctx) }`. 지금 weekboard (이번 주 판), headline, rank, detail, race, badges, score, boss, vote, charts, rankmove, rival, hexagon, feed, table, weekday, equipment, recap, manage 와 계정 구역 homework, server, trophy, hall
 - `js/account.js` 계정 묶음 (`/account`) 받기와 보관. 모양은 `css/sections/account.css` (`ac-` 접두)
 - `js/play.js` 투표 묶음 (`/votes`) 과 결산 (`/recap`) 받기, 기기 투표 토큰. 모양은 `css/sections/play.css` (`pl-` 접두)
 - `js/derived.js` 파생 묶음 (`/derived`) 받기와 보관, 파생 구역 공용 도구 (사람 표시, 고르기 칩). 모양은 `css/sections/derived.css` (`dv-` 접두)
@@ -448,7 +448,7 @@ npm run typecheck
   | 경쟁 | 시즌 | 시즌 레이스, 아바타 트랙, 순위 변동, 등반 (시즌 흐름은 여기 한 곳) |
   | 경쟁 | 업적 | 서버 순위, 업적 레이스, 단계 칭호 |
   | 경쟁 | 직업 | 직업 순위, 부캐, 패션왕, 연무장 (jobplay), 직업 1위까지 (joblead) |
-  | 주간 | 함께 | 이번 주 판, 주간 보스, 공동 목표, 짝 퀘스트, (접힌 쓰기 놀이: 투표, 응원, 찌르기, 내 목표, 내기) |
+  | 주간 | 함께 | 이번 주 판, 주간 보스, 짝 퀘스트, (접힌 쓰기 놀이: 투표, 응원, 찌르기, 내 목표, 내기) |
   | 주간 | 결산 | 결산 카드, 썬데이, 칭호 희귀도 |
   | 주간 | 마감 | 주 마감 레이스와 격자 복사, 주간 빙고, 지난 주 이맘때, 짝 연속 (4차) |
   | 기록 | 잔디 / 비교 | 잔디, 고스트, 활동 링 / 시즌 첫날의 나, 성향 클럽, 궁합, 구간 최고 |
@@ -521,7 +521,7 @@ npm run typecheck
 | WP4 칭호, 메달, 순위 변동, 라이벌, 오늘의 한 줄 | `src/derive/titles.ts`, `derive/room.ts`, `derive/news.ts` (+ 시험), `src/routes/derived.ts`, `public/js/sections/headline.js`, `badges.js`, `rankmove.js`, `rival.js`, `feed.js` | `sections/index.js`, `app.ts` |
 | WP5 육각형, 시즌 레이스, 우리만의 점수 | `src/derive/hexagon.ts`, `derive/score.ts`, `derive/symbols.ts` (+ 시험), `public/js/sections/hexagon.js`, `race.js`, `score.js` | `sections/index.js` |
 | WP6 장비 소식 | `src/collect/equipment.ts`, `src/derive/equipment-news.ts` (+ 시험), `public/js/sections/equipment.js` | `sections/index.js` |
-| WP7 심볼, 헥사 소식, 피드, 투표, 공동 목표, 결산 | `src/collect/symbol.ts`, `collect/hexa.ts`, `src/derive/feed.ts`, `derive/recap.ts` (+ 시험), `src/routes/votes.ts`, `public/js/sections/feed.js`, `sections/vote.js`, `sections/goal.js`, `sections/recap.js` | `sections/index.js`, `app.ts` |
+| WP7 심볼, 헥사 소식, 피드, 투표, 결산 | `src/collect/symbol.ts`, `collect/hexa.ts`, `src/derive/feed.ts`, `derive/recap.ts` (+ 시험), `src/routes/votes.ts`, `public/js/sections/feed.js`, `sections/vote.js`, `sections/recap.js` | `sections/index.js`, `app.ts` |
 | WP8b 개인 기록 (터줏대감, 휴식권, 단짝, 핸디캡, 등반, 잔디, 고스트, 시즌 첫날) | `src/derive/streaks.ts`, `derive/handicap.ts`, `derive/then-now.ts` (+ 시험), `src/routes/records.ts` (`/records`), `public/js/records.js`, `public/js/sections/climb.js`, `grass.js`, `ghost.js`, `then-now.js`, `css/sections/records.css`. 네 구역은 탭 "기록" 하나 (climb 만 data-tab, 나머지 data-notab) | `sections/index.js`, `app.ts`, `index.html` link |
 | WP8d 방 안 쓰기 놀이 (짝, 응원, 예측, 개인 목표, 내기, 희귀도) | `src/social.ts`, `src/derive/social.ts`, `src/routes/social.ts` (+ 시험), `fixtures/demo-social.json`, `public/js/social.js`, `public/js/sections/pairs.js`, `cheer.js`, `mygoal.js`, `bets.js`, `rarity.js`, `css/sections/social.css` | `sections/index.js`, `app.ts`, `server.ts` (저장소와 정리), `index.html` link |
 | WP8e 공유, 표정, 트랙, 클럽 | `src/derive/clubs.ts`, `src/og-png.ts`, `src/routes/share.ts` (+ 시험), `public/js/face.js` (+ `src/screen-face.test.ts`), `public/js/sections/track.js` (트랙과 다시보기 한 구역), `clubs.js` (결산 탭에 묶임), `sharecard.js`, `css/sections/share.css` | `sections/index.js`, `app.ts`, `index.html` link |

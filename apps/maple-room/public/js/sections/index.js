@@ -11,7 +11,6 @@ export const SECTIONS = [
   'score',
   'weekboard',
   'boss',
-  'goal',
   'pairs',
   'vote',
   'cheer',

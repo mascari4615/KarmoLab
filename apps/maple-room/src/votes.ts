@@ -41,9 +41,6 @@ export const prefix48 = (ipKey: string): string | null => {
   return m ? `${m[1]}:${m[2]}:${m[3]}::/48` : null;
 };
 
-/** 방 공동 목표 (이번 주 레벨업 합) 값 범위 */
-export const GOAL_TARGET_MAX = 300;
-
 export const isValidVoterToken = (raw: unknown): raw is string => typeof raw === 'string' && /^[a-f0-9]{32}$/.test(raw);
 
 /** 투표자 이름: 앞뒤 공백 빼고 1~12자, 글자, 숫자, 공백, _- 만 */
@@ -66,8 +63,6 @@ interface RoomPlay {
   results?: Record<string, FrozenWeek>;
   /** 2차 B22 베스트 드레서: 주 시작 (목) -> 투표자 해시 -> 표. 옛 저장본에는 없음 */
   dress?: Record<string, Record<string, Stored>>;
-  /** 편집 링크가 정한 공동 목표 (이번 주 레벨업 합). 없으면 기본값 */
-  goalTarget?: number;
 }
 
 interface State {
@@ -244,18 +239,6 @@ export class VoteStore {
     (r.results ??= {})[week] = result;
     this.save();
     return result;
-  }
-
-  goalTarget(code: string): number | null {
-    return this.state.rooms[code]?.goalTarget ?? null;
-  }
-
-  /** null 이면 기본값으로 */
-  setGoalTarget(code: string, target: number | null): void {
-    const r = this.room(code);
-    if (target == null) delete r.goalTarget;
-    else r.goalTarget = target;
-    this.save();
   }
 
   /** 없어진 방 정리 */

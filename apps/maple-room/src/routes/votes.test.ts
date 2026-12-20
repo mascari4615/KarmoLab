@@ -273,17 +273,6 @@ describe('친구 투표', () => {
     assert.equal((await getVotes()).results[0].final, true);
   });
 
-  it('공동 목표 값은 편집 키만, 범위 확인, null 이면 기본값', async () => {
-    const goal = (body: unknown, key?: string) => fetch(`${base}/api/rooms/${CODE}/goal`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Edit-Key': key } : {}) }, body: JSON.stringify(body) });
-    assert.equal((await goal({ target: 20 })).status, 403);
-    assert.equal((await goal({ target: 0 }, EDIT)).status, 400);
-    assert.equal((await goal({ target: 1.5 }, EDIT)).status, 400);
-    assert.equal((await goal({ target: 20 }, EDIT)).status, 200);
-    assert.equal((await getVotes()).goalTarget, 20);
-    assert.equal((await goal({ target: null }, EDIT)).status, 200);
-    assert.equal((await getVotes()).goalTarget, null);
-  });
-
   it('모의 방은 읽기만, 지난 주 예언자가 보임', async () => {
     const res = await fetch(`${base}/api/demo/votes`, { method: 'POST', body: '{}' });
     assert.equal(res.status, 403);
