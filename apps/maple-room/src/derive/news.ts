@@ -7,6 +7,7 @@
 import { addDays, josa, shortDate } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { diffHexa, diffSymbols, symbolNews } from './symbols.ts';
+import { hasLevels, isSigned, profileOf } from './profile.ts';
 import { milestoneOrder, overtakes, personalBest, TITLE_RULES, todayTitles, type TitleKey } from './titles.ts';
 
 export interface NewsItem {
@@ -29,6 +30,8 @@ export const NEWS_SCORE = {
   milestoneFirst: 10,
   overtake: 75,
   regress: 55,
+  /** 부호 게임에서 하루 증가가 음수 (롤토체스 LP 하락) */
+  drop: 40,
   personalBest: 50,
   levelUp: 35,
   levelUpExtraPerLevel: 3,
@@ -86,7 +89,7 @@ export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] 
         out.push({ d: cur.d, memberId: t.id, kind: 'season_start', text: `${t.name} 새 캐릭터 출발 (Lv.${cur.lv})`, score: NEWS_SCORE.seasonStart });
         continue;
       }
-      if (cur.lv > prev.lv) {
+      if (hasLevels(t) && cur.lv > prev.lv) {
         const n = cur.lv - prev.lv;
         out.push({
           d: cur.d,
@@ -96,8 +99,11 @@ export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] 
           score: NEWS_SCORE.levelUp + (n - 1) * NEWS_SCORE.levelUpExtraPerLevel,
         });
       }
-      if (cur.gain != null && cur.gain < 0n && !cur.filled)
-        out.push({ d: cur.d, memberId: t.id, kind: 'regress', text: `${t.name} 뒷걸음질 (경험치 감소, 사망 추정)`, score: NEWS_SCORE.regress });
+      // 부호 게임은 내려가는 게 정상 흐름이라 「사망 추정」 이 아니라 하락 소식 (레벨 없는 게임엔 사망 개념이 없음)
+      if (cur.gain != null && cur.gain < 0n && !cur.filled) {
+        if (isSigned(t)) out.push({ d: cur.d, memberId: t.id, kind: 'drop', text: `${t.name} ${profileOf(t).formatGain(cur.gain)} 하락`, score: NEWS_SCORE.drop });
+        else out.push({ d: cur.d, memberId: t.id, kind: 'regress', text: `${t.name} 뒷걸음질 (경험치 감소, 사망 추정)`, score: NEWS_SCORE.regress });
+      }
       for (const s of symbolNews(t.name, diffSymbols(prev.symbols, cur.symbols), diffHexa(prev.hexa, cur.hexa)))
         out.push({ d: cur.d, memberId: t.id, kind: s.kind, text: s.text, score: s.score });
     }

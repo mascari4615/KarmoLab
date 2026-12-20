@@ -9,6 +9,7 @@
  */
 import { addDays } from './common.ts';
 import { dayOf, type DerivedRoom, type Track } from './exp.ts';
+import { clampGain, hasLevels, isSigned } from './profile.ts';
 
 export const CHEMISTRY_RULES = { window: 28, minDays: 7 } as const;
 
@@ -68,10 +69,11 @@ export function chemistry(room: DerivedRoom, asOf: string = room.today, start = 
     for (const d of dates) {
       const x = exactGain(tr, d);
       if (x == null) continue;
-      g.set(d, x < 0n ? 0n : x);
-      if (dayOf(tr, d)!.lv > dayOf(tr, addDays(d, -1))!.lv) ups.add(d);
+      g.set(d, clampGain(tr, x));
+      if (hasLevels(tr) && dayOf(tr, d)!.lv > dayOf(tr, addDays(d, -1))!.lv) ups.add(d);
     }
-    const sum = [...g.values()].reduce((a, b) => a + b, 0n);
+    // 부호 게임은 평균 절댓값으로 나눔 (오르내림이 상쇄돼 평균이 0 이하가 되면 모양을 못 비교하므로)
+    const sum = [...g.values()].reduce((a, b) => a + (isSigned(tr) && b < 0n ? -b : b), 0n);
     const avg = g.size ? sum / BigInt(g.size) : 0n;
     norm.set(tr.id, new Map([...g.entries()].map(([d, v]) => [d, avg > 0n ? Number((v * 1000n) / avg) / 1000 : 0])));
     levelUp.set(tr.id, ups);

@@ -4,15 +4,17 @@
  * - 합 = 주 안 실제 하루 증가 합 (끝날의 실시간 점도 넣음, 진행 중 값). 같은 합은 같은 등수
  * - left = 끝날 포함 남은 날 (목요일이면 7). 1등과의 차와 남은 날로 나눈 하루 필요량 (1등이 더 안 오른다는 가정)
  * - 이번 주 잴 수 있는 날이 없는 멤버는 rank null (맨 뒤, 1등과의 차 없음)
- * - dots = 이번 주 7칸 (up 오름, rest 쉼, none 잴 수 없음, future 아직 안 온 날). 겨루는 판이라 구경만 멤버는 빠짐
+ * - dots = 이번 주 7칸 (up 오름, rest 쉼, down 내림 (부호 게임만, 증가가 줄 수 있을 때), none 잴 수 없음, future 아직 안 온 날).
+ *   부호 게임 (롤토체스 LP) 은 합이 음수일 수 있고 (내린 날은 합에서 그만큼 깎임), 등수는 합의 부호 그대로 순서. 메이플은 줄어든 날을 0 (쉼) 으로 읽음. 겨루는 판이라 구경만 멤버는 빠짐
  * - last = 지난 주 마감 결과 (위 셋). 지난 주가 기간 앞이면 기간 안 날만
  * 순수 함수
  */
 import { addDays, dayDiff, weekStart } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { exactGain } from './chemistry.ts';
+import { clampGain } from './profile.ts';
 
-type Dot = 'up' | 'rest' | 'none' | 'future';
+type Dot = 'up' | 'rest' | 'down' | 'none' | 'future';
 
 function sums(room: DerivedRoom, start: string, end: string, from: string) {
   const rows = room.tracks.map((tr) => {
@@ -23,10 +25,10 @@ function sums(room: DerivedRoom, start: string, end: string, from: string) {
       if (d > end) { dots.push('future'); continue; }
       const g = d < from ? null : exactGain(tr, d);
       if (g == null) { dots.push('none'); continue; }
-      const v = g < 0n ? 0n : g;
+      const v = clampGain(tr, g);
       measured++;
       sum += v;
-      dots.push(v > 0n ? 'up' : 'rest');
+      dots.push(v > 0n ? 'up' : v < 0n ? 'down' : 'rest');
     }
     return { id: tr.id, sum, measured, dots };
   });

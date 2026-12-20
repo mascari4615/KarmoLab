@@ -1,12 +1,13 @@
 /**
  * 3차 아이디어 묶음 (/spotlight) 공용: 기간 안 「실제 하루 증가」 목록과 작은 수 도구.
  * - 실제 하루 = 그날과 전날 둘 다 실제 점 (가상 출발점, 나눠 채운 날 제외. chemistry.ts exactGain 과 같은 기준)
- * - 경험치가 줄어든 날 (역주행) 은 0 으로 봄 (비교와 점유율이 음수로 뒤집히지 않게)
+ * - 경험치가 줄어든 날 (역주행) 은 0 으로 봄 (비교와 점유율이 음수로 뒤집히지 않게). 부호 게임 (profile.ts signed) 은 줄어든 값 그대로
  * 순수 함수만
  */
 import { addDays, weekday } from './common.ts';
 import { dayOf, type Track } from './exp.ts';
 import { exactGain } from './chemistry.ts';
+import { clampGain, hasLevels } from './profile.ts';
 
 export interface GainDay {
   d: string;
@@ -31,8 +32,8 @@ export function exactDays(tr: Track, from: string, to: string, settled = false):
     if (g == null) continue;
     // settled: 기간 끝날의 실시간 점 (아직 하루가 안 끝남) 은 뺌. 판정이 하루 안에서 뒤집히지 않게 (member-summary.ts 와 같은 생각)
     if (settled && d === to && dayOf(tr, d)!.live) continue;
-    const up = dayOf(tr, d)!.lv - dayOf(tr, addDays(d, -1))!.lv;
-    out.push({ d, gain: g < 0n ? 0n : g, up: Math.max(0, up), wd: weekday(d) });
+    const up = hasLevels(tr) ? dayOf(tr, d)!.lv - dayOf(tr, addDays(d, -1))!.lv : 0;
+    out.push({ d, gain: clampGain(tr, g), up: Math.max(0, up), wd: weekday(d) });
   }
   return out;
 }

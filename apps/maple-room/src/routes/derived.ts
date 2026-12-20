@@ -3,6 +3,7 @@
  * - GET /api/rooms/:code/derived  보기 링크로 읽기 가능. 숨긴 멤버 제외, 멤버 id 만 (ocid 없음)
  * - GET /api/demo/derived         모의 방. ?v=day1|day2|empty 는 routes/demo.ts demoSource 변형 (시즌 시작일도 거기서)
  * - 장비 소식 (collect/equipment.ts 가 멤버에 쌓은 news) 을 소식 피드에 섞음. 모의 방은 demo-equipment.json
+ * - 게임: 방의 game 이 메이플이 아니면 어댑터로 게임 프로필 (derive/profile.ts) 을 만들어 묶음에 넘김 (부호 있는 증가, 레벨 말 없음, label 글자). 메이플은 프로필 없음 = 이전과 같은 출력
  * - 계산은 요청 때. 방 갱신 시각 + 멤버 마지막 점이 같으면 메모리 캐시 재사용
  * - app.ts 목록에서 roomsRoute 보다 앞에 둠 (roomsRoute 가 /api/rooms/* 전체를 맡아서)
  */
@@ -20,6 +21,18 @@ import { PeriodCache } from '../period-cache.ts';
 
 import { demoPrefs } from './demo.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
+import { buildProfile, type GameProfile } from '../derive/profile.ts';
+
+/** 방의 게임 프로필. 메이플 (기본) 이나 어댑터를 못 받는 준비 중 게임은 undefined = 메이플로 읽음 */
+export function roomProfile(store: Pick<MapleRoomStore, 'adapter'>, room: Pick<Room, 'game'>): GameProfile | undefined {
+  const game = room.game ?? 'maple';
+  if (game === 'maple') return undefined;
+  try {
+    return buildProfile(game, store.adapter(game));
+  } catch {
+    return undefined;
+  }
+}
 
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */
 export const DEMO_SEASON_START = '2026-10-19';
@@ -41,7 +54,7 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
     const key = bundleKey(room) + '|eq' + (equip?.length ?? 0) + '|sn' + snapshotCount(room.members) + '|run' + (room.lastRun?.at ?? 0) + '|ac' + accountKey(room.members) + settingsKey(room);
     const hit = cache.get(cacheId, key, period);
     if (hit !== undefined) return hit;
-    const opts: BundleOptions = { seasonStart: use.start, seasonEnd: use.end, equip, badge: seasonBadge(season, recordSpan(room.members).last), period: periodJson(period), challenges, spectators };
+    const opts: BundleOptions = { seasonStart: use.start, seasonEnd: use.end, equip, badge: seasonBadge(season, recordSpan(room.members).last), period: periodJson(period), challenges, spectators, profile: roomProfile(store, room) };
     // 멤버 id 는 방 응답과 같은 공개 id (ocid 앞자리 아님)
     // 심볼, 헥사 스냅샷을 그날 점에 붙여 육각형, 소식, 칭호가 읽게 (collect/snapshot.ts)
     // 계산은 기간으로, 응답의 seasonStart, seasonEnd 는 방 시즌 (보는 사람 기간은 period 필드)

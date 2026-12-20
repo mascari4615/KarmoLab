@@ -12,6 +12,7 @@ import { groupByDate, newsFeed, type EquipNewsInput } from './news.ts';
 import { reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
 import { roomScore, SCORE_GRADES, SCORE_WEIGHTS } from './score.ts';
 import { challengeNews, type Challenge } from './double-challenge.ts';
+import { isOtherGame, profileOf, type GameProfile } from './profile.ts';
 import { isFirstDay, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, ranksOn, rankSeries, segmentRecords, todayTitles } from './titles.ts';
 
 /** 챌린저스 시즌 시작일 (기획 문서 기본 가정). 그 뒤 생성 캐릭터는 생성 전날 Lv1 0% 에서 출발 */
@@ -44,6 +45,8 @@ export interface BundleOptions {
   challenges?: Challenge[];
   /** 구경만 멤버 id (2차 B15, 방 설정 prefs). 오늘 1등 (머리 카드, 메달판, MVP 칭호) 과 놀림 칭호에서 뺌 */
   spectators?: string[];
+  /** 게임 프로필 (profile.ts). 없으면 메이플. 메이플이 아니면 exp 항목에 label, todayGainLabel 이 붙고 레벨 말 (고지, 도달 예상, 레벨업 소식) 이 빠짐 */
+  profile?: GameProfile;
 }
 
 /** BigInt 를 10진 문자열로 바꾼 깊은 복사 */
@@ -60,6 +63,7 @@ export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string 
   const first = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0];
   if (!first) return { start: seasonStart, unit: '억', dates: [] as string[], lines: [] as Array<{ memberId: string; values: Array<number | null>; totalText: string }> };
   const start = first > seasonStart ? first : seasonStart;
+  const other = isOtherGame(room);
   const from = [start, addDays(upTo, -(SERIES_DAYS - 1))].sort()[1];
   const dates: string[] = [];
   for (let d = from; d <= upTo; d = addDays(d, 1)) dates.push(d);
@@ -69,12 +73,13 @@ export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string 
     const values = dates.map((d) => {
       const p = t.byDate.get(d);
       if (!p || !base || p.d < base.d) return null;
-      return Number((p.T - base.T) / 1_000_000n) / 100;
+      // 메이플은 억 단위. 다른 게임은 점수 차 그대로 (롤토체스 LP)
+      return other ? Number(p.T - base.T) : Number((p.T - base.T) / 1_000_000n) / 100;
     });
     const last = lastOnOrBefore(t, upTo);
-    return { memberId: t.id, values, totalText: base && last ? formatExp(last.T - base.T) : '-' };
+    return { memberId: t.id, values, totalText: base && last ? (other ? profileOf(room).formatGain(last.T - base.T) : formatExp(last.T - base.T)) : '-' };
   });
-  return { start, unit: '억', dates, lines };
+  return { start, unit: other ? profileOf(room).gainUnit : '억', dates, lines };
 }
 
 /** 방 머리 시즌 배지: 며칠째 (common.ts seasonDay, 끝날에서 멈춤), 끝날이 있으면 남은 날 (오늘 포함, 끝날이면 1), 지났으면 끝 */
@@ -102,13 +107,16 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
   const seasonStart = opts.seasonStart ?? SEASON_START;
   const seasonEnd = opts.seasonEnd ?? null;
   const members = input.members.filter((m) => !m.hidden).map((m): MemberInput => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  const room = buildRoom({ name: input.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(opts.period ? { today: opts.period.to } : {}) });
+  const room = buildRoom({ name: input.name, members }, { virtualStart: (m) => isSeasonCharacter(m, seasonStart), ...(opts.period ? { today: opts.period.to } : {}), ...(opts.profile ? { profile: opts.profile } : {}) });
   const today = room.today;
   const ranks = ranksOn(room, today);
   const firstDay = isFirstDay(room, today);
   const spectators = new Set(opts.spectators ?? []);
 
-  const exp: Record<string, { lv: number; rate: number; totalExp: string; formatExp: string; todayGain: string | null; todayGainText: string | null; paceText: string | null; rank: number | null; d: string }> = {};
+  // 메이플이 아닌 게임: 서버가 만든 표시 글자 label (현재 단계), todayGainLabel (부호 있는 하루 증가). 메이플은 이 두 키가 아예 없음
+  const other = isOtherGame(room);
+  const plusGain = (g: bigint): string => (other ? profileOf(room).formatGain(g) : `+${formatExp(g)}`);
+  const exp: Record<string, { lv: number; rate: number; totalExp: string; formatExp: string; todayGain: string | null; todayGainText: string | null; paceText: string | null; rank: number | null; d: string; label?: string; todayGainLabel?: string | null }> = {};
   for (const t of room.tracks) {
     const p = lastOnOrBefore(t, today);
     if (!p || p.virtual) continue;
@@ -124,6 +132,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
       paceText: a7 == null ? null : formatExp(a7),
       rank: ranks.get(t.id) ?? null,
       d: p.d,
+      ...(other ? { label: profileOf(room).formatProgress(p), todayGainLabel: g == null ? null : profileOf(room).formatGain(g) } : {}),
     };
   }
 
@@ -151,7 +160,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     titles: todayTitles(room, today, spectators),
     medals: {
       counts: medals.counts,
-      today: todayMedal ? todayMedal.podium.map((r) => ({ ...r, gainText: `+${formatExp(r.gain)}` })) : null,
+      today: todayMedal ? todayMedal.podium.map((r) => ({ ...r, gainText: plusGain(r.gain) })) : null,
     },
     rankSeries: rankSeries(room, today).slice(-SERIES_DAYS),
     overtakes: ot.filter((o) => o.d >= addDays(today, -13)).reverse(),
@@ -159,7 +168,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     segmentRecords: segmentRecords(room, today),
     personalBest: room.tracks.map((t) => {
       const pb = personalBest(t, today);
-      return { ...pb, text: personalBestText(pb), bestText: pb.best ? `+${formatExp(pb.best.gain)}` : null };
+      return { ...pb, text: personalBestText(pb), bestText: pb.best ? plusGain(pb.best.gain) : null };
     }),
     relay: relay(room, today, seasonStart),
     weeklyBoss: { ...boss, hpText: formatExp(boss.hp), dealtText: formatExp(boss.dealt), remainingText: formatExp(boss.remaining), contributions: boss.contributions.map((c) => ({ ...c, dealtText: formatExp(c.dealt) })) },

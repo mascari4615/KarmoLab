@@ -63,13 +63,15 @@ import { laurel } from '../derive/laurel.ts';
 import { dailyFact } from '../derive/daily-fact.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
+import { roomProfile } from './derived.ts';
+import type { GameProfile } from '../derive/profile.ts';
 import { demoPrefs } from './member-prefs.ts';
 
-export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string, prefs: RoomSettings['prefs'] = {}, upTo?: string): unknown {
+export function spotlightBody(room: Pick<Room, 'name' | 'members'>, from: string, prefs: RoomSettings['prefs'] = {}, upTo?: string, profile?: GameProfile): unknown {
   const visible = room.members.filter((m) => !m.hidden);
   // 심볼, 헥사 스냅샷을 그날 점에 붙여 심볼 지도와 헥사 진행판이 읽게 (collect/snapshot.ts)
   const members = withSnapshots(visible).map((m) => ({ id: m.id, name: m.name, cls: m.cls, created: m.created, series: m.series ?? [] }));
-  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, from), ...(upTo ? { today: upTo } : {}) });
+  const droom = buildRoom({ name: room.name, members }, { virtualStart: (m) => isSeasonCharacter(m, from), ...(upTo ? { today: upTo } : {}), ...(profile ? { profile } : {}) });
   const today = droom.today;
   const comp = withoutSpectators(droom, spectatorIds(prefs));
   const compIds = new Set(comp.tracks.map((t) => t.id));
@@ -134,7 +136,7 @@ export function spotlightRoute(store: MapleRoomStore, demoPath: string): Route {
     if (hit !== undefined) return hit;
     // past: 기간 끝이 가장 늦은 기록보다 앞 (지난 기간을 보는 중). 게이지와 예보가 「오늘」, 「내일」 대신 그날 기준으로 말함
     const last = recordSpan(room.members).last;
-    const body = { ...(spotlightBody(clipRoom(withPublicIds(room), period), computeSeason(period, season).start, prefs ?? room.settings?.prefs ?? {}, period.to) as object), period: periodJson(period), past: !!last && period.to < last };
+    const body = { ...(spotlightBody(clipRoom(withPublicIds(room), period), computeSeason(period, season).start, prefs ?? room.settings?.prefs ?? {}, period.to, roomProfile(store, room)) as object), period: periodJson(period), past: !!last && period.to < last };
     cache.set(id, key, period, body);
     return body;
   }

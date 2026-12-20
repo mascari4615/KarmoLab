@@ -8,6 +8,7 @@
 import { addDays, dayDiff, weekStart } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { exactGain } from './chemistry.ts';
+import { clampGain } from './profile.ts';
 import { rel } from './spot-days.ts';
 
 export function weekVsLast(room: DerivedRoom, from: string, to: string = room.today) {
@@ -19,7 +20,7 @@ export function weekVsLast(room: DerivedRoom, from: string, to: string = room.to
   const sumOf = (id: string, days: string[]) => {
     const tr = room.tracks.find((t) => t.id === id)!;
     let s = 0n, k = 0;
-    for (const d of days) { const g = exactGain(tr, d); if (g != null) { s += g < 0n ? 0n : g; k++; } }
+    for (const d of days) { const g = exactGain(tr, d); if (g != null) { s += clampGain(tr, g); k++; } }
     return { s, k };
   };
   const rows = room.tracks.map((tr) => {

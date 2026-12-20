@@ -4,6 +4,7 @@
 import { addDays, forecastDate, formatExp, formatPct, josa, shortDate, weekStart } from './common.ts';
 import { daysToLevel, dayOf, gainPercent, lastOnOrBefore, type DerivedRoom, type Track } from './exp.ts';
 import { gainOn, isFirstDay, milestoneOrder, overtakes } from './titles.ts';
+import { hasLevels, profileOf } from './profile.ts';
 
 export const ROOM_RULES = {
   /** 보스 체력 = 지난주 방 합 x 이 값 */
@@ -84,6 +85,8 @@ function sumGains(room: DerivedRoom, from: string, to: string): bigint {
 
 export function weeklyBoss(room: DerivedRoom, asOf: string = room.today): WeeklyBoss {
   const ws = weekStart(asOf);
+  // 경험치 표 체력으로 세우는 메이플식 보스. 레벨 없는 게임은 같은 모양의 빈 값 (보스 없음)
+  if (!hasLevels(room)) return { weekStart: ws, name: '', hp: 0n, dealt: 0n, remaining: 0n, remainingRatio: 0, defeated: false, lastHit: null, firstWeek: true, contributions: room.tracks.map((t) => ({ memberId: t.id, name: t.name, dealt: 0n })), text: '' };
   const prevFrom = addDays(ws, -7);
   const earliest = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? asOf;
   const prevSum = sumGains(room, prevFrom, addDays(ws, -1));
@@ -130,13 +133,14 @@ export interface TodayLine {
 /** 첫 화면 문장 하나. 우선순위: 첫날 > 추월 > 고지 도착 > 오늘 1등 > 아무도 안 오름 */
 /** spectators = 구경만 멤버 id (2차 B15). 「오늘 1등」 줄에서만 뺌 (추월, 도착 소식은 그대로) */
 export function todayLine(room: DerivedRoom, asOf: string = room.today, spectators: ReadonlySet<string> = new Set()): TodayLine {
+  const levels = hasLevels(room);
   if (room.tracks.length === 0) return { kind: 'waiting', text: '닉네임을 넣으면 오늘부터 기록이 쌓여요' };
   if (isFirstDay(room, asOf)) {
     const top = room.tracks
       .map((t) => ({ t, p: lastOnOrBefore(t, asOf) }))
       .filter((r) => r.p && !r.p.virtual)
       .sort((a, b) => (b.p!.T > a.p!.T ? 1 : -1))[0];
-    const tail = top ? ` 지금 가장 높은 레벨 ${top.t.name} Lv.${top.p!.lv}` : '';
+    const tail = top ? (levels ? ` 지금 가장 높은 레벨 ${top.t.name} Lv.${top.p!.lv}` : ` 지금 가장 앞선 ${top.t.name} ${profileOf(room).formatProgress(top.p!)}`) : '';
     return { kind: 'first_day', text: `기록 첫날이에요. 내일부터 누가 얼마나 올랐는지 보여요.${tail}` };
   }
   const passes = overtakes(room, asOf).filter((o) => o.d === asOf);
@@ -145,6 +149,7 @@ export function todayLine(room: DerivedRoom, asOf: string = room.today, spectato
     const more = passes.length > 1 ? ` 외 ${passes.length - 1}건` : '';
     return { kind: 'overtake', text: `${o.passer}${josa(o.passer, '이', '가')} ${o.passed}${josa(o.passed, '을', '를')} 추월${more}` };
   }
+  // 레벨 고지는 레벨이 있는 게임만 (milestoneOrder 가 레벨 없는 게임엔 빈 목록)
   const arrivals = milestoneOrder(room, asOf)
     .flatMap((b) => b.arrivals.filter((a) => a.d === asOf).map((a) => ({ level: b.level, a })))
     .sort((x, y) => y.level - x.level);
@@ -157,6 +162,7 @@ export function todayLine(room: DerivedRoom, asOf: string = room.today, spectato
     .filter((r) => r.g != null && r.g > 0n && r.cur && r.prev && !spectators.has(r.t.id));
   if (rows.length === 0) return { kind: 'nobody', text: hasAnyGain(room, asOf) ? '오늘은 아직 아무도 안 뛰었어요' : '오늘 기록을 기다리는 중이에요' };
   const top = rows.reduce((a, b) => (b.g! > a.g! ? b : a));
+  if (!levels) return { kind: 'mvp', text: `오늘 1등 ${top.t.name} ${profileOf(room).formatGain(top.g!)}` };
   const pct = gainPercent(top.prev!, top.cur!);
   const lvUp = top.cur!.lv > top.prev!.lv ? `, Lv.${top.prev!.lv} -> ${top.cur!.lv}` : '';
   return { kind: 'mvp', text: `오늘 1등 ${top.t.name} +${formatPct(pct)}% (약 ${formatExp(top.g!)}${lvUp})` };
@@ -173,6 +179,8 @@ export interface ReachForecast {
 
 /** 지금 7일 페이스면 target 레벨까지 n일, 누가 먼저 */
 export function reachForecast(room: DerivedRoom, target = 270, asOf: string = room.today): ReachForecast {
+  // 레벨이 없는 게임은 목표 레벨이 없음. 같은 모양의 빈 값
+  if (!hasLevels(room)) return { target: 0, rows: room.tracks.map((t) => ({ memberId: t.id, name: t.name, days: null, date: null, reached: false })), first: null, text: '' };
   const rows = room.tracks.map((t: Track) => {
     const days = daysToLevel(t, target, asOf, room.table);
     return { memberId: t.id, name: t.name, days, date: days == null ? null : addDays(asOf, days), reached: days === 0 };

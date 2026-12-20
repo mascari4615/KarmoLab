@@ -6,6 +6,7 @@
 import { addDays, dayIndex, formatExp, formatPct, formatPower, josa, shortDate } from './common.ts';
 import { dayOf, lastOnOrBefore, realDays, recentGains, type DerivedRoom, type Track, type TrackDay } from './exp.ts';
 import { diffHexa, diffSymbols } from './symbols.ts';
+import { hasLevels } from './profile.ts';
 
 export const TITLE_RULES = {
   /** 꾸준왕: 연속 성장일 최소 */
@@ -440,6 +441,8 @@ export interface MilestoneBoard {
  * 그 사람이 늦게 들어왔으면 들어오기 전 도착의 순번은 안 바뀜
  */
 export function milestoneOrder(room: DerivedRoom, upTo: string = room.today, levels: number[] = MILESTONES): MilestoneBoard[] {
+  // 레벨이 없는 게임 (롤토체스) 은 고지가 없음
+  if (!hasLevels(room)) return [];
   return levels
     .map((level) => {
       const got = room.tracks

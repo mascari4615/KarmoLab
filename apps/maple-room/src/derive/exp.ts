@@ -8,6 +8,7 @@
 import rawTable from './exp-table.json' with { type: 'json' };
 import { addDays, dayDiff, formatExp, isDate, josa, ratio, type DayPoint, type MemberInput, type RoomInput } from './common.ts';
 import { normalizeHexa, normalizeSymbols, type HexaSnap, type SymbolSnap } from './symbols.ts';
+import type { GameProfile } from './profile.ts';
 
 export interface ExpTable {
   maxLevel: number;
@@ -92,6 +93,8 @@ export interface Track {
   created: string | null;
   days: TrackDay[];
   byDate: Map<string, TrackDay>;
+  /** 메이플이 아닌 게임일 때만 붙음 (profile.ts). 없으면 메이플 */
+  profile?: GameProfile;
 }
 
 export interface DerivedRoom {
@@ -100,6 +103,8 @@ export interface DerivedRoom {
   today: string;
   tracks: Track[];
   table: ExpTable;
+  /** 메이플이 아닌 게임일 때만 붙음 (profile.ts). 없으면 메이플 */
+  profile?: GameProfile;
 }
 
 export interface BuildOptions {
@@ -108,6 +113,8 @@ export interface BuildOptions {
   virtualStart?: boolean | ((m: MemberInput) => boolean);
   includeHidden?: boolean;
   table?: ExpTable;
+  /** 게임 프로필. 없으면 메이플 (경험치 표로 T, 레벨 있음, 증가는 줄지 않음) */
+  profile?: GameProfile;
 }
 
 /** 가상 출발점 (생성 전날 Lv1) 을 두는 첫 실제 점 레벨 상한. 고지 (200 부터) 를 가상 점에서 넘지 않게 */
@@ -137,12 +144,13 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
     byD.set(p.d, p);
   }
   const pts = [...byD.values()].sort((a, b) => a.d.localeCompare(b.d));
-  const wantVirtual = typeof opts.virtualStart === 'function' ? opts.virtualStart(m) : !!opts.virtualStart;
+  const levels = opts.profile ? opts.profile.hasLevels : true;
+  const wantVirtual = levels && typeof opts.virtualStart === 'function' ? opts.virtualStart(m) : !!opts.virtualStart;
   const raw: TrackDay[] = pts.map((p) => ({
     d: p.d,
-    lv: clampLv(p.lv, t),
+    lv: levels ? clampLv(p.lv, t) : p.lv,
     rate: p.rate ?? 0,
-    T: totalExp(p.lv, p.rate, t),
+    T: opts.profile ? opts.profile.progress(p, t) : totalExp(p.lv, p.rate, t),
     gain: null,
     power: typeof p.power === 'number' ? p.power : null,
     union: typeof p.union === 'number' ? p.union : null,
@@ -165,7 +173,8 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
       const gap = dayDiff(prev.d, p.d);
       for (let k = 1; k < gap; k++) {
         const T = prev.T + ((p.T - prev.T) * BigInt(k)) / BigInt(gap);
-        const { lv, rate } = levelFromTotal(T, t);
+        // 레벨이 없는 게임은 보간 점의 레벨, % 를 앞 점 그대로 (표시는 실제 점만 씀)
+        const { lv, rate } = levels ? levelFromTotal(T, t) : { lv: prev.lv, rate: prev.rate };
         days.push({ d: addDays(prev.d, k), lv, rate, T, gain: null, power: null, union: null, symbols: null, hexa: null, live: false, virtual: false, filled: true });
       }
     }
@@ -173,7 +182,7 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
   }
   // 가상 출발점 바로 뒤 첫 실제 점은 증가 없음 (null): 기록 1점뿐인 멤버가 Lv1 부터의 전부를 하루 증가로 받지 않게
   for (let i = 1; i < days.length; i++) days[i].gain = days[i - 1].virtual ? null : days[i].T - days[i - 1].T;
-  return { id: m.id, name: m.name, cls: m.cls ?? '', created, days, byDate: new Map(days.map((x) => [x.d, x])) };
+  return { id: m.id, name: m.name, cls: m.cls ?? '', created, days, byDate: new Map(days.map((x) => [x.d, x])), ...(opts.profile ? { profile: opts.profile } : {}) };
 }
 
 export function buildRoom(input: RoomInput, opts: BuildOptions = {}): DerivedRoom {
@@ -181,7 +190,7 @@ export function buildRoom(input: RoomInput, opts: BuildOptions = {}): DerivedRoo
   const lastReal = members.flatMap((m) => m.series.map((p) => p.d)).filter(isDate).sort().pop();
   const today = opts.today ?? lastReal ?? '1970-01-01';
   const tracks = members.map((m) => buildTrack(m, { ...opts, today }));
-  return { name: input.name ?? '친구방', today, tracks, table: opts.table ?? EXP_TABLE };
+  return { name: input.name ?? '친구방', today, tracks, table: opts.table ?? EXP_TABLE, ...(opts.profile ? { profile: opts.profile } : {}) };
 }
 
 // ---------------------------------------------------------------- 트랙 조회

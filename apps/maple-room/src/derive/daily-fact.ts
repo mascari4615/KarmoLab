@@ -14,6 +14,7 @@
 import { addDays, dayDiff, weekday } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { exactGain } from './chemistry.ts';
+import { clampGain } from './profile.ts';
 import { datesBetween } from './spot-days.ts';
 
 function fnv(s: string): number {
@@ -26,7 +27,7 @@ export interface Fact { key: string; n: number; id?: string; extra?: number }
 
 export function dailyFact(room: DerivedRoom, comp: DerivedRoom, from: string, to: string = room.today) {
   const facts: Fact[] = [];
-  const g = (tr: (typeof room.tracks)[number], d: string) => { const x = exactGain(tr, d); return x == null ? null : x < 0n ? 0n : x; };
+  const g = (tr: (typeof room.tracks)[number], d: string) => { const x = exactGain(tr, d); return x == null ? null : clampGain(tr, x); };
   // 단독 1등 연속
   const soleTop = (d: string) => {
     const xs = comp.tracks.map((tr) => ({ id: tr.id, v: g(tr, d) })).filter((x): x is { id: string; v: bigint } => x.v != null && x.v > 0n);

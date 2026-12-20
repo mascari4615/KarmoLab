@@ -10,6 +10,7 @@ import type { DerivedRoom } from './exp.ts';
 import { exactDays, meanGain, type GainDay } from './spot-days.ts';
 import { one } from './awards.ts';
 import { firstRealDay } from './chemistry.ts';
+import { hasLevels } from './profile.ts';
 
 export const FORM_RULES = { recent: 7, minRecent: 3, swing: 15 } as const;
 export const FORM_LABEL = { up: '상승세', down: '하락세', flat: '유지' } as const;
@@ -41,12 +42,14 @@ export function form(room: DerivedRoom, from0: string, today: string = room.toda
     const ru = (recent.reduce((s, x) => s + x.up, 0) * 7) / recent.length;
     const su = (all.reduce((s, x) => s + x.up, 0) * 7) / all.length;
     const avgDelta = pctDelta(ra, sa);
-    const metrics = [
+    const metrics: Array<{ key: string; label: string; recent: string; season: string; delta: string; dir: Dir }> = [
       { key: 'avg', label: '하루 평균', recent: formatExp(ra), season: formatExp(sa), delta: signed(avgDelta, '%'), dir: dirOf(avgDelta, 5) },
       { key: 'grew', label: '오른 날', recent: `${Math.round(rg)}%`, season: `${Math.round(sg)}%`, delta: signed(Math.round(rg - sg), '%p'), dir: dirOf(rg - sg, 5) },
       { key: 'best', label: '최고 하루', recent: formatExp(rb), season: formatExp(sb), delta: rb >= sb ? '기간 최고' : signed(pctDelta(rb, sb), '%'), dir: (rb >= sb && rb > 0n ? 'up' : 'flat') as Dir },
       { key: 'ups', label: '7일당 레벨업', recent: one(ru), season: one(su), delta: signed(Math.round((ru - su) * 10) / 10, ''), dir: dirOf(ru - su, 0.1) },
     ];
+    // 레벨업이 없는 게임은 「7일당 레벨업」 지표를 뺌
+    if (!hasLevels(room)) metrics.splice(metrics.findIndex((m) => m.key === 'ups'), 1);
     return { id: tr.id, ready: true, need: '', trend: dirOf(avgDelta, FORM_RULES.swing), avgDelta, metrics };
   });
   rows.sort((a, b) => Number(b.ready) - Number(a.ready) || (b.avgDelta ?? 0) - (a.avgDelta ?? 0));

@@ -12,6 +12,7 @@
 import { addDays, weekStart } from './common.ts';
 import { dayOf, type DerivedRoom, type Track } from './exp.ts';
 import { exactGain } from './chemistry.ts';
+import { isSigned } from './profile.ts';
 
 export const BINGO_CELLS = ['levelup', 'milestone', 'pb', 'double', 'everyone', 'allday', 'comeback', 'triple', 'streak7'] as const;
 export type BingoKey = (typeof BINGO_CELLS)[number];
@@ -38,7 +39,7 @@ function card(room: DerivedRoom, start: string, end: string, from: string) {
     return best;
   };
   const runTo = (tr: Track, d: string): number => { let n = 0; for (let x = d; x >= from; x = addDays(x, -1)) { const g = gainOn(tr, x); if (g == null || g <= 0n) break; n++; } return n; };
-  const restBefore = (tr: Track, d: string): number => { let n = 0; for (let x = addDays(d, -1); x >= from; x = addDays(x, -1)) { const g = gainOn(tr, x); if (g == null || g > 0n) break; n++; } return n; };
+  const restBefore = (tr: Track, d: string): number => { let n = 0; for (let x = addDays(d, -1); x >= from; x = addDays(x, -1)) { const g = gainOn(tr, x); if (g == null || g > 0n || (g < 0n && isSigned(tr))) break; n++; } return n; };
   // 모두 한 번씩: 주 안에 잴 수 있는 날이 있던 멤버 모두가 한 번 이상 오른 날 (마지막으로 첫 성장을 한 날)
   const firstUp = new Map<string, string>();
   const active = new Set<string>();
