@@ -114,3 +114,24 @@ test('TFT 방 derived: 멤버마다 exp 항목, 점수 순위, 부호 있는 증
     await close();
   }
 });
+
+test('TFT 방 derived: 소식과 칭호 글자에 LP 단위가 붙고 레벨 말 (새 캐릭터 출발 Lv.) 이 없음', async () => {
+  const { base, code, close } = await build();
+  try {
+    const d = (await (await fetch(`${base}/api/rooms/${code}/derived`)).json()) as {
+      titles: { awards: Array<{ key: string; value: string; text: string }> };
+      news: Array<{ items: Array<{ text: string; kind: string }> }>;
+    };
+    const mvp = d.titles.awards.find((a) => a.key === 'mvp')!;
+    assert.match(mvp.value, /^\+\d+LP$/);
+    assert.match(mvp.text, /\+\d+LP$/);
+    const chaser = d.titles.awards.find((a) => a.key === 'chaser');
+    if (chaser) assert.match(chaser.value, /^\d+LP 좁힘$/);
+    const texts = d.news.flatMap((g) => g.items.map((i) => i.text));
+    assert.ok(texts.some((x) => /MVP/.test(x) && /LP/.test(x)), '소식에 MVP LP 줄');
+    for (const x of texts) assert.doesNotMatch(x, /새 캐릭터|Lv\./, x);
+    for (const x of texts.filter((x) => /좁힘/.test(x))) assert.match(x, /\d+LP 좁힘/, x);
+  } finally {
+    await close();
+  }
+});

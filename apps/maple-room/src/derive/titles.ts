@@ -6,7 +6,7 @@
 import { addDays, dayIndex, formatExp, formatPct, formatPower, josa, shortDate } from './common.ts';
 import { dayOf, lastOnOrBefore, realDays, recentGains, type DerivedRoom, type Track, type TrackDay } from './exp.ts';
 import { diffHexa, diffSymbols } from './symbols.ts';
-import { hasLevels } from './profile.ts';
+import { hasLevels, profileOf } from './profile.ts';
 
 export const TITLE_RULES = {
   /** 꾸준왕: 연속 성장일 최소 */
@@ -163,6 +163,8 @@ export const SPECTATOR_SKIP_TITLES: ReadonlySet<TitleKey> = new Set<TitleKey>(['
 /** spectators = 구경만 멤버 id (2차 B15). 오늘 1등과 놀림 칭호에서 뺌, 나머지 칭호는 그대로 */
 export function todayTitles(room: DerivedRoom, asOf: string = room.today, spectators: ReadonlySet<string> = new Set()): TitlesResult {
   const R = TITLE_RULES;
+  // 하루 증가 단위 (메이플은 빈 글자라 출력이 그대로, 롤토체스는 LP)
+  const gu = profileOf(room).gainUnit;
   const ranked = (t: Track) => !spectators.has(t.id);
   const awards: TitleAward[] = [];
   const locked: TitlesResult['locked'] = [];
@@ -186,7 +188,7 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today, specta
   // 오늘의 MVP: 총 경험치 증가 최대
   const growers = withGain.filter((t) => gainOn(t, asOf)! > 0n && ranked(t));
   if (withGain.length === 0) lock('mvp', '내일부터 열림');
-  for (const r of maxBy(growers, (t) => gainOn(t, asOf)!)) give('mvp', r, `+${formatExp(gainOn(r, asOf)!)}`, `오늘 가장 많이 오른 ${r.name} +${formatExp(gainOn(r, asOf)!)}`);
+  for (const r of maxBy(growers, (t) => gainOn(t, asOf)!)) give('mvp', r, `+${formatExp(gainOn(r, asOf)!)}${gu}`, `오늘 가장 많이 오른 ${r.name} +${formatExp(gainOn(r, asOf)!)}${gu}`);
 
   // 꾸준왕: 연속 성장일 최대. 보간 날은 빼고, 자기 평균의 1/4 도 못 오른 날은 성장으로 안 셈
   const streaks = on.map((t) => ({ t, n: growthStreak(t, asOf, steadyFloor(t, asOf)) })).filter((x) => x.n >= R.steadyMinDays);
@@ -257,7 +259,7 @@ export function todayTitles(room: DerivedRoom, asOf: string = room.today, specta
       return closed > 0n ? { t, ahead, closed } : null;
     })
     .filter((x): x is { t: Track; ahead: Track; closed: bigint } => !!x);
-  for (const x of maxBy(chase, (x) => x.closed)) give('chaser', x.t, `${formatExp(x.closed)} 좁힘`, `${x.t.name}, ${x.ahead.name}${josa(x.ahead.name, '과', '와')}의 격차 ${formatExp(x.closed)} 좁힘`);
+  for (const x of maxBy(chase, (x) => x.closed)) give('chaser', x.t, `${formatExp(x.closed)}${gu} 좁힘`, `${x.t.name}, ${x.ahead.name}${josa(x.ahead.name, '과', '와')}의 격차 ${formatExp(x.closed)}${gu} 좁힘`);
 
   // 철벽 1위: 총 경험치 1위 연속 일수
   const top = [...ranksOn(room, asOf)].find(([, r]) => r === 1)?.[0];
