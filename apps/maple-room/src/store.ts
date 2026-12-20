@@ -315,7 +315,7 @@ function migrate(state: State): State {
 }
 
 /** 매일 수집 방 하나의 결과 (runDaily) */
-export type DailyResult = 'ok' | 'no_room' | 'empty' | 'quota' | 'budget' | 'closing' | 'skipped';
+export type DailyResult = 'ok' | 'no_room' | 'empty' | 'quota' | 'budget' | 'closing' | 'retry' | 'no_key' | 'skipped';
 /** 매일 수집이 게임별 멈춤을 주고받는 상자. skip = 이미 멈춘 게임 (건너뜀), stopped = runDaily 가 새로 멈춘 게임을 채움 */
 export interface DailyControl {
   skip: ReadonlySet<GameId>;
@@ -898,18 +898,23 @@ export class MapleRoomStore {
   /**
    * TFT 방 갱신 한 회차 = 보이는 멤버의 오늘 점 하나씩 (오래 안 받은 멤버부터). 지난 날 채우기, 장비, 주간 수집 없음.
    * - Riot 계량기가 다하거나 키가 틀리면 멈춤 (남은 멤버는 다음 회차). 일시 오류와 못 찾음은 그 멤버만 건너뜀
-   * - closePrevious (매일 수집만): 지난 날을 못 받는 게임이라, 어제 점이 없는 멤버에게 지금 값을 어제의 마감 점으로도 씀 (closePreviousTft)
+   * - failed = 못 받은 멤버 수 (한도로 멈추면 남은 멤버도 셈 = 화면의 일시 오류). 키 거절 (no_key) 은 운영 문제라 남은 멤버를 세지 않음
+   * - closePrevious (매일 수집만): 지난 날을 못 받는 게임이라, 어제 점이 없는 멤버에게 지금 값을 어제의 마감 점으로도 씀 (tftClosingPoint)
    */
-  private async refreshTft(room: Room, closePrevious = false): Promise<void> {
+  private async refreshTft(room: Room, closePrevious = false): Promise<{ failed: number; retryable: boolean; stop?: 'budget' | 'quota' | 'no_key' }> {
     const adapter = this.adapter('tft');
     const roomMeter = this.tftRoomMeter(room);
     let failed = 0;
+    let retryable = false;
+    let stop: 'budget' | 'quota' | 'no_key' | undefined;
     const order = room.members.filter((m) => !m.hidden && m.puuid && memberGame(m) === 'tft').sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
+    let left = order.length;
     for (const member of order) {
       try {
         const live = await adapter.snapshot(member.puuid!, undefined, roomMeter);
         if (!live) {
           failed += 1;
+          left -= 1;
           continue;
         }
         MapleRoomStore.upsert(member, live.point, room, this.now());
@@ -918,15 +923,27 @@ export class MapleRoomStore {
         member.liveAt = this.now();
         member.cls = live.meta.cls || member.cls;
         await this.followTftName(adapter, member, roomMeter);
+        left -= 1;
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
-        if (message === 'budget' || message === 'quota' || message === 'no_key') break;
+        if (message === 'budget' || message === 'quota' || message === 'no_key') {
+          stop = message;
+          break;
+        }
         failed += 1;
-        if (!(error instanceof TransientError)) console.error('[maple-room] TFT 갱신 실패:', error);
+        left -= 1;
+        if (error instanceof TransientError) retryable = true;
+        else console.error('[maple-room] TFT 갱신 실패:', error);
       }
+    }
+    // 한도로 멈춘 회차의 남은 멤버도 못 받은 것 (조용히 성공으로 보이지 않게)
+    if (stop === 'budget' || stop === 'quota') {
+      failed += left;
+      retryable = true;
     }
     this.setLastRun(room, 'tft', { at: this.now(), failed });
     this.save();
+    return { failed, retryable, stop };
   }
 
   /**
@@ -1244,6 +1261,7 @@ export class MapleRoomStore {
    *   (우선순위 어제 확정값 > 오늘 기록 > 장비 > 스냅샷)
    * - 갱신 간격 (cooldown) 무시. 같은 방 작업 중이면 끝날 때까지 기다림
    * - budget = 넥슨 전역 예산 소진 (메이플만 멈춤), quota = 이 방 몫 없음 (다음 방, TFT 는 Riot 한도라 TFT 만 멈춤), closing = 종료 중
+   * - retry = TFT 일부를 못 받음 (한도, 일시 오류): 방을 끝낸 것으로 안 치고 같은 날 나중에 다시. no_key = 키 없음이나 거절 (끝낸 것으로 안 침, 재시도 없음)
    * - skipped = 이 방의 게임이 모두 멈춘 상태라 건드리지 않음. ctl 로 collect/daily-run.ts 가 게임별 멈춤을 주고받음
    */
   async runDaily(code: string, ctl?: DailyControl): Promise<DailyResult> {
@@ -1256,7 +1274,7 @@ export class MapleRoomStore {
     if (!room) return 'no_room';
     if (this.closing) return 'closing';
     // 멤버가 있는 게임마다 자기 어댑터로 (메이플 멤버만 넥슨, TFT 멤버만 Riot). 멈춘 게임 (ctl.skip) 은 건너뜀.
-    // 합친 결과: closing > budget > ok > 나머지 첫 결과
+    // 합친 결과: closing > retry > budget > ok > 나머지 첫 결과
     const results: DailyResult[] = [];
     let skipped = 0;
     for (const game of roomGames(room)) {
@@ -1267,27 +1285,31 @@ export class MapleRoomStore {
       const result = await this.runDailyGame(code, room, game);
       results.push(result);
       // 게임별 멈춤: 넥슨 예산 소진은 메이플만, Riot 한도와 키 거절은 TFT 만 멈춤 (서로의 방을 막지 않음)
-      if (result === 'budget' || (game === 'tft' && result === 'quota')) ctl?.stopped.add(game);
+      if (result === 'budget' || (game === 'tft' && (result === 'quota' || result === 'no_key'))) ctl?.stopped.add(game);
+      if (result === 'retry' && game === 'tft' && this.callsLeftFor('tft') < 3) ctl?.stopped.add(game);
     }
     if (!results.length) return skipped ? 'skipped' : 'empty';
     if (this.closing) return 'closing';
-    return results.includes('budget') ? 'budget' : results.includes('ok') ? 'ok' : results[0];
+    return results.includes('retry') ? 'retry' : results.includes('budget') ? 'budget' : results.includes('ok') ? 'ok' : results[0];
   }
 
   private async runDailyGame(code: string, room: Room, game: GameId): Promise<DailyResult> {
     const visible = this.visibleOf(room, game);
     if (!visible.length) return 'empty';
-    if (!this.hasKeyFor(game)) return 'empty';
+    if (!this.hasKeyFor(game)) return game === 'tft' ? 'no_key' : 'empty';
     if (game === 'tft') {
       // 지난 날 채우기 없음 (supportsBackfill false): 오늘 점 한 회차만 (+ 어제 마감 점). 한도가 다하면 'quota' (넥슨 방 수집은 계속)
       if (this.callsLeftFor('tft') < 3) return 'quota';
       const tftGuard = this.lock(code);
+      let run: Awaited<ReturnType<MapleRoomStore['refreshTft']>>;
       try {
-        await this.refreshTft(room, true);
+        run = await this.refreshTft(room, true);
       } finally {
         tftGuard.release();
       }
-      return 'ok';
+      // 키 거절은 운영 문제라 재시도도 실패로 세지도 않음 (방은 끝낸 것으로 안 침). 한도와 일시 오류는 같은 날 나중에 다시
+      if (run.stop === 'no_key') return 'no_key';
+      return run.failed > 0 && run.retryable ? 'retry' : 'ok';
     }
     if (this.adapter('maple').callsLeft < CONFIRM_CALLS) return 'budget';
     const today = kstDate(this.now());

@@ -77,9 +77,12 @@ export function tftTierLabel(p: { rankScore?: number | null; tier?: string | nul
 const isUnranked = (p: ProgressInput): boolean => (p.rankScore === null) || (p.rankScore === undefined && p.tier == null && p.lv <= 0);
 
 /** Riot 오류 -> 방 저장소가 이미 아는 오류 (bad_key = no_key, 한도 = quota, 서버 오류 = 일시 오류) */
-function translate(error: unknown): never {
+function translate(error: unknown, onBadKey?: () => void): never {
   if (error instanceof TftError) {
-    if (error.kind === 'bad_key') throw new Error('no_key');
+    if (error.kind === 'bad_key') {
+      onBadKey?.();
+      throw new Error('no_key');
+    }
     if (error.kind === 'rate_limited') throw new Error('quota');
     if (error.kind === 'upstream') throw new TransientError(`riot ${error.status ?? ''}`);
   }
@@ -89,6 +92,14 @@ function translate(error: unknown): never {
 export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
   const { meter } = options;
   const now = options.now ?? Date.now;
+  // 키가 거절되면 (401, 403) 한 번만 알림. 키 값은 안 적음. 시작 로그의 「키 있음」 만으로는 만료를 모름
+  let badKeyLogged = false;
+  const translateKey = (error: unknown): never =>
+    translate(error, () => {
+      if (badKeyLogged) return;
+      badKeyLogged = true;
+      console.error('[maple-room] TFT: 키가 거절됨 (만료 확인)');
+    });
   // 호출 하나마다 (방 계량기가 있으면 그것 먼저, 그다음) Riot 계량기를 지남. 방 몫이 다하면 전역 차감과 호출 모두 없음
   const raw = options.source;
   const sourceFor = (extra?: CallMeter): TftSource => {
@@ -123,7 +134,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         return { id: puuid, display: puuid.slice(0, TFT_MEMBER_KEY_LENGTH) };
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return 'missing';
-        return translate(error);
+        return translateKey(error);
       }
     },
 
@@ -175,7 +186,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         return { point, meta, unionFetched: false };
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return null;
-        return translate(error);
+        return translateKey(error);
       }
     },
 

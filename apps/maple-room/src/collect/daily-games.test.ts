@@ -153,3 +153,72 @@ describe('게임별 멈춤 (매일 수집 한 번에 여러 게임)', () => {
     assert.ok(store.getRoom(maple)!.members[0].series.some((p) => p.d === '2026-12-17' && !p.live), '메이플 어제 확정값');
   });
 });
+
+describe('TFT 일부만 받음과 키 거절', () => {
+  it('5명 중 2명 뒤 한도: failed 3, 방은 끝낸 것으로 안 치고 간격 뒤 같은 날 다시 받아 끝냄', async () => {
+    const { store, mode, dir, logs, collector, makeRoom, setNow } = setup();
+    const code = await makeRoom(['A#KR1', 'B#KR1', 'C#KR1', 'D#KR1', 'E#KR1']);
+    setNow(D18_0215);
+    mode.current = { kind: 'quota', after: 2 };
+    const daily = collector();
+    await daily.tick();
+    assert.equal(store.getRoom(code)!.runs?.tft?.lastRun?.failed, 3);
+    assert.deepEqual(doneOf(dir), [], '일부만 받은 방은 끝낸 것이 아님');
+    assert.match(logs.at(-1)!, /다시 돌 방 1개/);
+    // 간격 전에는 안 돎
+    assert.equal(daily.due(), false);
+    // 간격 뒤 한도 풀림: 남은 멤버를 받고 끝냄
+    setNow(D18_0215 + DAILY_RETRY_MS + 1);
+    mode.current = { kind: 'ok' };
+    assert.equal(daily.due(), true);
+    await daily.tick();
+    assert.equal(store.getRoom(code)!.runs?.tft?.lastRun?.failed, 0);
+    assert.deepEqual(doneOf(dir), [code]);
+    assert.equal(daily.due(), false);
+  });
+
+  it('계속 못 받아도 방당 3번까지만 (한도 소진 낭비 없음)', async () => {
+    const { store, mode, collector, makeRoom, setNow } = setup();
+    const code = await makeRoom(['A#KR1', 'B#KR1']);
+    setNow(D18_0215);
+    mode.current = { kind: 'quota', after: 0 };
+    const daily = collector();
+    let runs = 0;
+    for (let i = 0; i < 6; i += 1) {
+      if (!daily.due()) {
+        setNow(D18_0215 + (i + 1) * (DAILY_RETRY_MS + 1));
+        continue;
+      }
+      runs += 1;
+      await daily.tick();
+      setNow(D18_0215 + (i + 1) * (DAILY_RETRY_MS + 1));
+    }
+    assert.equal(runs, 3);
+    assert.equal(store.getRoom(code)!.runs?.tft?.lastRun?.failed, 2);
+  });
+
+  it('키 거절 (no_key): 방을 끝낸 것으로 안 치고 실패로 세지도 않고 다시 돌지도 않음, 다른 방은 계속', async () => {
+    const { store, mode, dir, logs, collector, makeRoom, setNow } = setup();
+    const tft = await makeRoom(['A#KR1', 'B#KR1']);
+    const maple = await makeRoom(['aaaa']);
+    store.getRoom(tft)!.members.forEach((m) => (m.liveAt = 0));
+    setNow(D18_0215);
+    mode.current = { kind: 'bad_key' };
+    const daily = collector();
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args.join(' '));
+    try {
+      await daily.tick();
+      // 키 거절 알림은 어댑터당 한 번 (다른 방에서 또 거절돼도 반복 안 함)
+      await store.runDaily(tft);
+    } finally {
+      console.error = original;
+    }
+    assert.deepEqual(errors.filter((e) => e.includes('키가 거절됨')), ['[maple-room] TFT: 키가 거절됨 (만료 확인)']);
+    assert.equal(store.getRoom(tft)!.runs?.tft?.lastRun?.failed ?? 0, 0);
+    assert.deepEqual(doneOf(dir), [maple]);
+    assert.equal(daily.due(), false, '그날은 끝 (재시도 없음)');
+    assert.match(logs.at(-1)!, /TFT 멈춤/);
+  });
+});
