@@ -13,8 +13,6 @@ async function copy(text, label) {
 }
 
 // 방 만들기는 js/onboard.js (첫 화면)
-$('add').onclick = () => { const n = $('nick').value.trim(); if (n) act(async () => { await api(`${API}/${code()}/members`, 'POST', { nickname: n }); $('nick').value = ''; }); };
-$('nick').onkeydown = (e) => { if (e.key === 'Enter') $('add').click(); };
 $('refresh').onclick = () => act(() => api(`${API}/${code()}/refresh`, 'POST', {}));
 $('copyView').onclick = () => copy(viewLink(), '보기 링크');
 $('copyEdit').onclick = () => copy(editLink(), '편집 링크');

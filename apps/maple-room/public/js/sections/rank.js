@@ -195,9 +195,9 @@ export default {
     if (more) more.onclick = () => dispatchEvent(new CustomEvent('maple-open', { detail: 'feedBox' }));
     // 접힌 띠 (폰, 경쟁 > 오늘 말고 다른 곳). 멤버 칸 하나 = 얼굴 + 등수, 이름, 오늘 증가. 6명이 한 줄에 다 보임
     $('rankStrip').innerHTML = rows.map((m, i) => `<button type="button" class="rs${views[i].today > 0 && views[i].today === top ? ' lead' : ''}${views[i].stale ? ' stale' : ''}" data-id="${esc(m.id)}" style="--c:${colorOf(m)}" aria-label="${i + 1}위 ${esc(m.name)} ${esc(views[i].short)}, 상세 보기"><span class="rs-av">${faceAvatar(m, poseFace(m.id, faces[m.id]), 'sm')}<span class="rs-no num${i < 3 ? ' m' + (i + 1) : ''}">${i + 1}</span></span><span class="rs-nm">${esc(m.name)}</span><span class="rs-g num${views[i].short === '쉼' || !views[i].short ? ' zero' : ''}">${esc((views[i].short || views[i].total || '').replace(/^\+/, ''))}</span></button>`).join('');
-    // 빈 방의 「닉네임 추가」 는 머리 줄 닉네임 칸으로 보냄 (편집 링크)
+    // 빈 방의 「닉네임 추가」 는 머리의 친구 추가 아이콘과 같은 일 (onboard.js 가 칸을 열고 입력에 초점)
     const addBtn = $('rankAdd');
-    if (addBtn) addBtn.onclick = () => { const nick = $('nick'); nick.scrollIntoView({ block: 'center' }); nick.focus(); };
+    if (addBtn) addBtn.onclick = () => $('addFriends').click();
     const open = (id) => { location.hash = roomHash() + '/m/' + id + '/history'; };
     for (const li of list.querySelectorAll('.rk')) {
       li.onclick = () => open(li.dataset.id);

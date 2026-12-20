@@ -174,7 +174,7 @@ function panelHtml() {
 function mountPanel() {
   const el = $('onboard');
   if (el.dataset.ready) return;
-  el.innerHTML = panelHtml() + '<div class="ob-mini hide" id="obMini"><button type="button" id="obOpen">친구 더 넣기, 보기 링크 보내기</button></div><div class="ob-note hide" id="obIntro"></div><div class="ob-note hide" id="obFirst"></div>';
+  el.innerHTML = panelHtml() + '<div class="ob-note hide" id="obIntro"></div><div class="ob-note hide" id="obFirst"></div>';
   el.dataset.ready = '1';
   $('obAdd').onclick = addAll;
   $('obNicks').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addAll(); };
@@ -182,7 +182,8 @@ function mountPanel() {
   $('obCopyView').onclick = () => copyText(viewShareUrl(), $('obShareMsg'), '보기 링크');
   $('obCopyEdit').onclick = () => copyText(editUrl(), $('obEditMsg'), '편집 링크');
   $('obDone').onclick = () => { userOpen = false; paint(); };
-  $('obOpen').onclick = () => { userOpen = true; paint(); $('obNicks').focus(); };
+  // 머리의 친구 추가 아이콘: 칸을 열고 닫음. 친구가 있는 방은 평소 접혀 있음
+  $('addFriends').onclick = () => { userOpen = !userOpen; paint(); if (userOpen) $('obNicks').focus(); };
   el.addEventListener('click', (e) => { if (e.target.id === 'obIntroOk') { store.set(introKey(), '1'); paint(); } });
 }
 
@@ -200,15 +201,11 @@ function paint() {
   const open = canEdit && (members.length === 0 || adding || userOpen);
   el.classList.toggle('hide', false);
   el.querySelector('.ob-card').classList.toggle('hide', !open);
-  $('obMini').classList.toggle('hide', !canEdit || open);
-  // 안내 칸이 열려 있으면 머리의 한 명 추가 줄과 편집 링크 설명은 겹치니 숨김
   if (open) {
-    $('editRow').classList.add('hide'); $('editHint').classList.add('hide');
     // 빈 방 순위 카드의 「닉네임 추가」 (rank.js) 는 숨은 한 명 칸 대신 여기 붙여 넣기 칸으로
     const rankAdd = $('rankAdd');
     if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
   }
-  else if (canEdit) { $('editHint').classList.add('hide'); $('editRow').classList.remove('hide'); }
   if (open) {
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();

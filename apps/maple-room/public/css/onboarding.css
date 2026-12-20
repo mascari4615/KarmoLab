@@ -96,7 +96,6 @@
 .ob-lock{width:12px;height:10px;border-radius:2px;background:var(--warn);position:relative;margin-top:4px}
 .ob-lock::before{content:"";position:absolute;left:2px;top:-6px;width:4px;height:5px;border:2px solid var(--warn);border-bottom:0;border-radius:4px 4px 0 0}
 .ob-done{background:transparent;border-color:var(--line);color:var(--fg-2)}
-.ob-mini button{width:100%;margin-top:var(--sp-2);background:transparent;border-style:dashed;color:var(--fg-2)}
 
 /* 한 줄 안내 (보기 링크 첫 방문, 기록 첫날) */
 .ob-note{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-2);padding:var(--sp-3);border-radius:var(--radius);background:var(--sky-soft);border:1px solid color-mix(in srgb,var(--sky) 30%,transparent)}

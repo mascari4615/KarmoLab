@@ -190,9 +190,9 @@ export async function load(quiet) {
   $('start').classList.add('hide'); $('room').classList.remove('hide');
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
-  // 편집 줄은 편집 링크에서만. 보기 링크는 조회만
-  $('editRow').classList.toggle('hide', !canEdit);
-  $('editHint').classList.toggle('hide', !canEdit);
+  // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만
+  $('addFriends').classList.toggle('hide', !canEdit);
+  $('refresh').classList.toggle('hide', !canEdit);
   $('copyEdit').classList.toggle('hide', !canEdit);
   $('linkRow').classList.toggle('hide', demo);
   render();
