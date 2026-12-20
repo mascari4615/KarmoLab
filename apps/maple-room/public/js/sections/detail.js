@@ -124,7 +124,7 @@ const popHtml = (d) => `<div class="dt-big"><small>인기도</small><b>${esc(fmt
 
 const dday = (n) => (n <= 0 ? '오늘' : `${n}일 뒤`);
 function etaHtml(eta) {
-  if (eta === 'short') return empty('예상 레벨업일: 최근 7일 안 기록 2일부터');
+  if (eta === 'short') return empty('예상 레벨업일: 최근 7일 안 기록 이틀째부터');
   if (eta === 'flat') return empty('예상 레벨업일 없음 (최근 7일 성장 없음)');
   return `<div class="dt-grid"><div><small>다음 레벨 Lv.${esc(eta.next.level)}</small><b>${esc(eta.next.dateText ?? md(eta.next.date))}</b><small>${esc(dday(eta.next.days))}</small></div><div><small>다음 5단위 Lv.${esc(eta.next5.level)}</small><b>${esc(eta.next5.dateText ?? md(eta.next5.date))}</b><small>${esc(dday(eta.next5.days))}</small></div></div>
     <p class="sub dt-note">${esc(md(eta.from))} ~ ${esc(md(eta.to))}${eta.live ? ' (오늘 실시간 포함)' : ''} 하루 평균 ${esc(fix(eta.pace * 100, 1))}% 기준</p>`;
@@ -133,7 +133,7 @@ function etaHtml(eta) {
 function historyHtml(d) {
   const rows = [...d.rows].reverse();
   // 기록 하루뿐이면 그래프 대신 안내 (빈 축을 두지 않음)
-  const graphHtml = d.rows.length > 1 ? '<div class="seg dt-graphbtn" id="dtGraph"></div><svg id="dtChart" class="dt-chart" viewBox="0 0 900 300"></svg>' : empty('그래프: 기록 2일부터');
+  const graphHtml = d.rows.length > 1 ? '<div class="seg dt-graphbtn" id="dtGraph"></div><svg id="dtChart" class="dt-chart" viewBox="0 0 900 300"></svg>' : empty('그래프: 기록 이틀째부터');
   return `${etaHtml(d.eta)}${graphHtml}
     <div class="scroll"><table class="dt-hist"><tr><th>날짜</th><th>레벨</th><th title="레벨 안 경험치% 가 전날보다 오른 만큼 (%p, 한 레벨 = 100)">전날 대비</th><th>전투력</th><th class="w">유니온</th></tr>${rows.map((r) => `<tr><td>${esc(md(r.d))}${r.live ? ' <small>실시간</small>' : ''}</td><td>${esc(lvText(r.lv, r.rate))}</td><td>${r.gain == null ? '-' : esc((r.gain < 0 ? '' : '+') + fix(r.gain * 100, 1) + '%p')}</td><td>${esc(fmt(r.power))}</td><td class="w">${esc(num(r.union))}</td></tr>`).join('')}</table></div>`;
 }

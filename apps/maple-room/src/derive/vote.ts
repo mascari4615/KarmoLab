@@ -100,7 +100,7 @@ export function judgeWeek(room: DerivedRoom, ws: string, ballots: Ballot[], cloc
       ? `지금까지 1등 ${names} (주가 끝나면 확정)`
       : open
         ? '성장 없음'
-        : '기록 2일부터'
+        : '기록 이틀째부터'
     : !mvp
       ? open
         ? `${label} MVP 없음 (성장 없음)`

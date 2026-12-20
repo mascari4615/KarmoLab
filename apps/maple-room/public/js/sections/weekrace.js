@@ -26,7 +26,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const w = d.week;
     $('wrLeft').textContent = d.past ? `${md(w.start)} ~ ${md(w.end)}` : w.left > 1 ? `마감까지 ${num(w.left)}일 (오늘 포함)` : '오늘 마감';
-    if (!w.ready) { el.innerHTML = '<div class="empty">기록 2일부터 (한 주 = 목~수)</div>'; return; }
+    if (!w.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터 (한 주 = 목~수)</div>'; return; }
     const dots = (r) => `<span class="d4-wk" aria-label="이번 주 7일">${r.dots.map((x) => `<i class="d4-wk-${x}" title="${t('dotLabels')[x]}"></i>`).join('')}</span>`;
     // 목록 하나는 단위 하나 (format.js expUnit)
     const unit = expUnit(w.rows.map((r) => r.sum));

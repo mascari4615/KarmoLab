@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const s = d.stripes;
     $('sbRange').textContent = `${md(s.from)} ~ ${md(s.to)}`;
-    if (!s.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!s.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const row = (r) => `<li><span class="sp-who"><i style="background:${colorById(r.id)}"></i>${esc(nameOf(d, r.id))}</span>`
       + `<span class="sx-sb" role="img" aria-label="${esc(nameOf(d, r.id))} 줄무늬" style="--n:${s.dates}">${[...r.cells].map((c) => `<i class="sx-s${c === '-' ? 'x' : c}"></i>`).join('')}</span></li>`;
     el.innerHTML = `<ul class="sx-sbs">${s.rows.map(row).join('')}</ul>`

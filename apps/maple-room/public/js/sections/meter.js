@@ -13,7 +13,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const m = d.meter;
     $('mtRange').textContent = `${md(m.from)} ~ ${md(m.to)}`;
-    if (!m.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!m.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const cell = (v, label) => `<div class="sx-mt-cell"><b class="num">${v}</b><small>${esc(label)}</small></div>`;
     el.innerHTML = `<div class="sx-mt"><span class="sx-mt-big num">${esc(m.totalText)}</span><span class="sx-mt-sub">${num(m.members)}명이 ${num(m.days)}일 동안 함께</span></div>`
       + `<div class="sx-mt-grid">${cell(esc(m.perDayText), '하루 평균')}${cell(num(m.levels), '레벨업 합')}${cell(num(m.grewDays), '성장한 날 합')}</div>`

@@ -84,7 +84,7 @@ export function hexagon(room: DerivedRoom, asOf: string = room.today): HexagonRe
   return {
     asOf,
     hidden,
-    reason: hidden ? '육각형은 기록 2일부터' : undefined,
+    reason: hidden ? '육각형은 기록 이틀째부터' : undefined,
     axes: AXES,
     members: tracks.map((t, i) => ({ memberId: t.id, name: t.name, today: nToday[i], yesterday: nY[i], raw: rawToday[i] })),
   };

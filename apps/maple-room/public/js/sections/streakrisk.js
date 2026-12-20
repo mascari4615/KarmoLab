@@ -13,7 +13,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const r = d.risk;
     $('rkDay').textContent = d.past ? `${md(r.d)} 기준` : r.live ? '오늘 진행 중' : `${md(r.d)} 끝`;
-    if (!r.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!r.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const line = (x, tail) => `<li>${who(d, x.id)}<span class="sp-right"><b class="num">${num(x.streak)}일</b>${tail}</span></li>`;
     const risk = r.atRisk.length ? `<h3 class="d4-h">아직 안 오름</h3><ul class="sp-list">${r.atRisk.map((x) => line(x, d.past ? '그날 안 오름' : '오늘 안 오르면 끊김')).join('')}</ul>` : '';
     const broken = r.broken.length ? `<h3 class="d4-h">끊김</h3><ul class="sp-list">${r.broken.map((x) => line(x, '이어 오던 연속')).join('')}</ul>` : '';

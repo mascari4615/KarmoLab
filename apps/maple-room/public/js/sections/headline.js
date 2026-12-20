@@ -56,7 +56,7 @@ export default {
     $('headlineDay').textContent = shortDate(d.today) + ' 기준';
     const cards = (d.overtakes ?? []).slice(0, 4).map((o) => `<div class="dv-card"><small>${esc(shortDate(o.d))}${o.d === d.today ? ' 오늘' : ''} 추월</small><b>${who(o.passerId, o.passer)}</b><span class="muted">앞지른 상대 ${who(o.passedId, o.passed)}</span></div>`).join('');
     // 예상 문장 (reachForecast) 은 메이플 묶음에만 있음. 없으면 그 줄을 뺌
-    const forecast = d.firstDay ? '기록 2일부터' : d.reachForecast ? tidy(d.reachForecast.text) : '';
+    const forecast = d.firstDay ? '기록 이틀째부터' : d.reachForecast ? tidy(d.reachForecast.text) : '';
     body.innerHTML = (forecast ? `<p class="dv-big">${esc(forecast)}</p>` : '')
       + (cards ? `<div class="dv-cards">${cards}</div>` : d.firstDay ? '' : `<p class="dv-line">최근 2주 추월 없음</p>`);
   },

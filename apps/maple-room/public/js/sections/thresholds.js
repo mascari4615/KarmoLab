@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const t = d.thresholds;
     $('thDay').textContent = d.past ? `${md(t.d)} 기준` : t.live ? '오늘 진행 중' : `${md(t.d)} 끝`;
-    if (!t.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!t.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     // 줄 높이를 줄이려 아직 안 된 문턱은 가까운 둘만 칸으로, 이미 된 것은 한 줄 글로
     const chip = (x) => `<span class="d4-th"><small>${label(d, x)}</small><b class="num">+${exp(x.need)}</b></span>`;
     const doneLine = (m) => { const ok = m.items.filter((x) => x.done); return ok.length ? `<small class="d4-th-done">${ok.map((x) => `${label(d, x)} ${doneText(x)}`).join(', ')}</small>` : ''; };

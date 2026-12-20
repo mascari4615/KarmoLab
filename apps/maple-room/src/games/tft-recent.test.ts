@@ -37,6 +37,7 @@ function history(count: number) {
     count,
     casual: (_n: number) => false,
     broken: new Set<number>(),
+    gone: new Set<number>(),
     down: false,
     gate: null as Promise<void> | null,
     details: [] as number[],
@@ -60,6 +61,7 @@ function history(count: number) {
       state.total += 1;
       state.details.push(n);
       if (state.gate) await state.gate;
+      if (state.gone.has(n)) throw new TftError('not_found', 'x', 404);
       if (state.down || state.broken.has(n)) throw new TftError('upstream', 'x', 503);
       return {
         info: {
@@ -195,6 +197,35 @@ describe('최근 판 채우기', () => {
     assert.deepEqual(h.state.details, [30]);
     assert.deepEqual(nums(), range(39, 20));
     assert.equal(store.view(code, 'tft')!.lastRun!.failed, 0);
+  });
+
+  it('없어진 판 (404) 은 그 판만 빼고 추가와 갱신이 되고, 다시 묻지 않음', async () => {
+    const h = history(40);
+    h.state.gone.add(39);
+    h.state.gone.add(25);
+    const { store, code, member, nums, add, refresh } = setup(h);
+    await add('Alpha');
+    assert.deepEqual(nums().slice(0, 18), range(38, 20).filter((n) => n !== 25));
+    await refresh();
+    assert.ok(!h.state.details.includes(25), '옛 판은 본 것으로 기억');
+    assert.equal(member().recent!.todo, 0);
+    assert.equal(store.view(code, 'tft')!.lastRun!.failed, 0);
+  });
+
+  it('다른 게임의 친구 추가가 이 게임의 기준 시각과 자동 갱신을 미루지 않음', async () => {
+    const h = history(3);
+    const { store, code, add, clock } = setup(h);
+    await add('Alpha');
+    const at = clock.t;
+    assert.equal(store.view(code, 'tft')!.lastAddedAt, at);
+    clock.t += 23 * HOUR;
+    const room = store.getRoom(code)!;
+    room.lastAddedAt = clock.t;
+    (room.addedAt ??= {}).maple = clock.t;
+    assert.equal(store.view(code, 'tft')!.lastAddedAt, at);
+    clock.t += 2 * HOUR;
+    assert.equal(store.autoRefreshIfStale(code, 'tft'), true);
+    await store.idle(code);
   });
 
   it('Riot 장애 (연달아 실패) 면 셋에서 멈춤', async () => {

@@ -16,7 +16,7 @@ export default {
     const t = d.tiers;
     $('tiersRange').textContent = `${md(t.from)} ~ ${md(t.to)}, ${num(t.days)}일`;
     if (t.members.every((m) => !m.items.length && !m.streak.best)) {
-      el.innerHTML = '<div class="empty">기록 2일부터 (1번 동, 5번 은, 20번 금, 50번 무지개)</div>';
+      el.innerHTML = '<div class="empty">기록 이틀째부터 (1번 동, 5번 은, 20번 금, 50번 무지개)</div>';
       return;
     }
     if (!t.members.some((m) => m.memberId === pick)) pick = [...t.members].sort((a, b) => b.tiered - a.tiered)[0].memberId;

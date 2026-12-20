@@ -285,7 +285,7 @@ export function overtakeDays(chaser: Track, leader: Track, asOf: string): Overta
   const pl = pace(leader, asOf);
   const base = { chaser: chaser.name, leader: leader.name, gap };
   if (gap <= 0n) return { ...base, closing: null, days: 0, date: asOf, text: `${chaser.name}${josa(chaser.name, '이', '가')} 이미 앞섬` };
-  if (pc == null || pl == null) return { ...base, closing: null, days: null, date: null, text: '페이스 기록이 모자람 (기록 2일부터)' };
+  if (pc == null || pl == null) return { ...base, closing: null, days: null, date: null, text: '페이스 기록이 모자람 (기록 이틀째부터)' };
   const closing = pc - pl;
   if (closing <= 0n) return { ...base, closing, days: null, date: null, text: `지금 페이스로는 ${leader.name}${josa(leader.name, '을', '를')} 못 따라잡음` };
   const days = Number((gap + closing - 1n) / closing);

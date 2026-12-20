@@ -48,13 +48,13 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const ms = d.markers.members.filter((m) => m.points.length);
-    if (ms.every((m) => m.points.length < 2 && !m.markers.length)) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (ms.every((m) => m.points.length < 2 && !m.markers.length)) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     if (!ms.some((m) => m.memberId === pick)) { pick = [...ms].sort((a, b) => b.markers.length - a.markers.length)[0].memberId; sel = -1; }
     const m = ms.find((x) => x.memberId === pick);
     if (sel >= m.markers.length) sel = -1;
     const list = [...m.markers].map((k, i) => ({ k, i })).reverse().slice(0, 6);
     el.innerHTML = `<div class="chips" id="markPick">${oneChips(d, pick, ms.map((x) => x.memberId))}</div>`
-      + (m.points.length < 2 ? `<div class="empty">${esc(m.name)} 기록 하루 (2일부터 표시)</div>` : '<svg class="in-svg" id="markSvg" role="img" aria-label="레벨 진행선과 사건 표식"></svg>')
+      + (m.points.length < 2 ? `<div class="empty">${esc(m.name)} 기록 하루 (이틀째부터 표시)</div>` : '<svg class="in-svg" id="markSvg" role="img" aria-label="레벨 진행선과 사건 표식"></svg>')
       + (sel >= 0 ? `<p class="in-pick">${esc(md(m.markers[sel].d))} ${esc(KIND[m.markers[sel].kind])}: ${esc(tidy(m.markers[sel].label))}${m.markers[sel].est ? ' (추정)' : ''}</p>` : '')
       + (list.length ? '<ul class="in-list">' + list.map(({ k, i }) => `<li class="in-mrow${i === sel ? ' on' : ''}" data-i="${i}"><span class="in-icon k-${k.kind}">${ICON[k.kind]}</span><small class="num">${esc(md(k.d))}</small><span class="in-text">${esc(tidy(k.label))}${k.est ? ' <small>추정</small>' : ''}</span></li>`).join('') + '</ul>'
         : `<p class="sec-note">${esc(m.name)} 기간 안 사건 없음</p>`)

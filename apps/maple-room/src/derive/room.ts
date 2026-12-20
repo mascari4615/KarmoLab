@@ -35,7 +35,7 @@ export interface Relay {
 export function relay(room: DerivedRoom, asOf: string = room.today, start?: string): Relay {
   // 비교할 증가가 아직 하나도 없으면 (첫날, 빈 방) 세지 않음. 가상 출발점 바로 뒤 점은 증가가 없어 여기 걸림
   const anyGain = room.tracks.some((t) => t.days.some((x) => x.d <= asOf && x.gain != null && (!start || x.d >= start)));
-  if (!anyGain) return { days: 0, best: 0, atRisk: false, text: room.tracks.length ? '방 이어달리기 기록 2일부터' : '' };
+  if (!anyGain) return { days: 0, best: 0, atRisk: false, text: room.tracks.length ? '방 이어달리기 기록 이틀째부터' : '' };
   const firstRecord = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? asOf;
   const base = start && start > firstRecord ? start : firstRecord;
   // 출발선 = 첫 기록 날 (그날은 증가가 없어 성장일로 못 셈)
@@ -192,6 +192,6 @@ export function reachForecast(room: DerivedRoom, target = 270, asOf: string = ro
     ? `이 속도면 ${first.name}${josa(first.name, '이', '가')} ${target}에 가장 먼저 (${first.days}일 뒤, ${forecastDate(first.date, asOf)})`
     : reached.length
       ? `${target} 도착: ${reached.join(', ')}`
-      : `${target} 도달 예상은 기록 2일부터`;
+      : `${target} 도달 예상은 기록 이틀째부터`;
   return { target, rows, first, text };
 }

@@ -25,7 +25,7 @@ import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } fr
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
 import { RECENT_PAGE, addRecent, emptyRecent, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
-import { defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
+import { lastAddedOf, defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
 import type { WeeklyLog } from './derive/ranking.ts';
 import { mergePacerPoint, pruneDuelPairs, type DuelPair, type RoomSettings } from './room-settings.ts';
@@ -162,6 +162,8 @@ export interface Room {
   refreshedAt: number;
   /** 마지막 멤버 추가 시각. 자동 갱신 판정에만 사용 (추가 직후 같은 값 재조회 방지) */
   lastAddedAt?: number;
+  /** 게임마다 마지막 추가 시각. 다른 게임의 추가가 기준 시각과 자동 갱신을 미루지 않게 (room-view.ts lastAddedOf) */
+  addedAt?: Partial<Record<GameId, number>>;
   /** 갱신 때 새 점의 레벨이나 경험치가 실제로 바뀐 마지막 시각 (넥슨 기록 변화). 정리 판정 14일, 60일 규칙 */
   lastChangedAt?: number;
   /** 편집 키 행동이 실제로 상태를 바꾼 마지막 시각. 정리 판정 14일 규칙에만 (60일 규칙은 넥슨 기록 변화만) */
@@ -871,6 +873,7 @@ export class MapleRoomStore {
       const pending = this.backfillDates(member.created, new Set([live.point.d]));
       if (pending.length) member.pending = pending;
       room.lastAddedAt = this.now();
+      (room.addedAt ??= {}).maple = room.lastAddedAt;
       room.members.push(member);
       this.save();
       guard.hold(this.backfillRound(room).then(({ failed }) => {
@@ -909,7 +912,11 @@ export class MapleRoomStore {
       const roomMeter = this.tftRoomMeter(room);
       const found = await adapter.resolveId(full, roomMeter);
       if (found === 'missing') this.rememberMissing(missKey);
-      if (!found || found === 'missing') return { ok: false, error: 'not_found' };
+      if (!found || found === 'missing') {
+        // 쓴 시도와 호출 몫을 남김 (재시작으로 되돌아가지 않게)
+        this.save();
+        return { ok: false, error: 'not_found' };
+      }
       const { id: puuid, display: id } = found;
       const existing = tftMembers.find((m) => m.id === id);
       if (existing && !existing.hidden) return { ok: false, error: 'duplicate' };
@@ -930,6 +937,7 @@ export class MapleRoomStore {
       const member: Member = { id, pid: newPid(), game: 'tft', puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
       MapleRoomStore.noteGames(member, live.games);
       room.lastAddedAt = this.now();
+      (room.addedAt ??= {}).tft = room.lastAddedAt;
       room.members.push(member);
       this.save();
       this.fillRecent(room, [member]);
@@ -1228,7 +1236,7 @@ export class MapleRoomStore {
     const which = game ?? defaultGameOf(room);
     if (!this.hasKeyFor(which) || this.busy.has(code)) return false;
     if (!this.visibleOf(room, which).length) return false;
-    if (this.now() - Math.max(this.refreshedAtOf(room, which), room.lastAddedAt ?? 0) < this.autoRefreshAfter(code, which)) return false;
+    if (this.now() - Math.max(this.refreshedAtOf(room, which), lastAddedOf(room, which) ?? 0) < this.autoRefreshAfter(code, which)) return false;
     return this.refresh(code, which).ok;
   }
 

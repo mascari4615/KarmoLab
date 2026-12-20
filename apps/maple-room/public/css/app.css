@@ -174,6 +174,7 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .rank{list-style:none;margin:0 calc(var(--sp-4) * -1);padding:0}
 .rk{position:relative;display:grid;grid-template-columns:30px 36px minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);min-height:56px;padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--line);cursor:pointer;transition:background .15s}
 .rk:hover{background:var(--surface-2)}
+.rk:not([role=link]){cursor:default}
 .rk:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
 .rk:first-child{border-top:0}
 /* 이번 주 리그 표지 (레벨 줄). 승급권 초록, 강등권 빨강. 줄 왼쪽 색띠는 1위 줄에 빨강이 붙으면 고장처럼 읽혀 글자 표지로 (빈 세션 리뷰) */
@@ -454,13 +455,13 @@ td .nm i{width:8px;height:8px;border-radius:50%;flex:none}
   .room-main > #rankBox .rank{margin:0 calc(var(--sp-5) * -1)}
   .room-main > #rankBox .rk{grid-template-columns:40px 48px minmax(0,230px) minmax(0,1fr) minmax(150px,auto);gap:var(--sp-4);min-height:68px;padding:var(--sp-2) var(--sp-5)}
   /* 최근 판 줄이 있는 목록 (롤토체스): 이름과 오른쪽 칸의 빈자리를 막대에 줌 */
-  .room-main > #rankBox .rank:has(.tp) .rk{grid-template-columns:40px 48px minmax(0,190px) minmax(0,1fr) minmax(110px,auto)}
+  .room-main > #rankBox .rank:has(.tp) .rk{grid-template-columns:40px 48px minmax(0,176px) minmax(0,1fr) minmax(110px,auto)}
   .room-main > #rankBox .rk .who{display:contents}
   /* 이름은 통째로, 칭호는 자리가 없으면 아랫줄. 티어 칸 폭을 맞춰 막대가 위아래로 줄 섬. 막대 20칸 = 158px */
   .room-main > #rankBox .rank:has(.tp) .nm{flex-wrap:wrap;gap:2px var(--sp-2)}
   .room-main > #rankBox .rank:has(.tp) .nm-t{max-width:calc(100% - 34px)}
   .room-main > #rankBox .rank:has(.tp) .tchip{order:1}
-  .room-main > #rankBox .rank:has(.tp) .tier{min-width:86px}
+  .room-main > #rankBox .rank:has(.tp) .tier{min-width:100px}
   .room-main > #rankBox .rank:has(.tp) .tp-bars{flex:0 1 158px}
   .room-main > #rankBox .rank:has(.tp) .tp-when{order:1}
   .room-main > #rankBox .rank:has(.tp) .tp-wk{display:none}

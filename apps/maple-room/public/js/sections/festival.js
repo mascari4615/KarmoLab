@@ -16,7 +16,7 @@ export default {
     const f = d.festival;
     $('fsCount').textContent = `축제일 ${num(f.count)}번`;
     if (f.small) { el.innerHTML = `<div class="empty">멤버 ${f.min}명부터</div>`; return; }
-    if (!f.anyUp) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!f.anyUp) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const cell = (c) => c.n == null ? '<i class="sx-fs-c out"></i>'
       : `<i class="sx-fs-c${c.fest ? ' fest' : c.n ? ' some' : ''}" title="${md(c.d)} 레벨업 ${c.n}명">${c.n ? c.n : ''}</i>`;
     const cal = `<div class="sx-fs-cal" role="img" aria-label="최근 ${f.weeks.length}주 레벨업 달력">${HEAD.map((h) => `<b>${h}</b>`).join('')}${f.weeks.map((w) => w.map(cell).join('')).join('')}</div>`;

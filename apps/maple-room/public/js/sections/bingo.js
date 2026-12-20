@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const b = d.bingo;
     $('bgLines').textContent = b.lines.length ? `빙고 ${num(b.lines.length)}줄` : `${num(b.filled)}칸 칠함`;
-    if (!b.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!b.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const inLine = new Set(b.lines.flatMap((l) => l.split('').map(Number)));
     const cell = (c, i) => `<button type="button" class="d4-bg${c.done ? ' done' : ''}${inLine.has(i) ? ' line' : ''}${picked === c.key ? ' on' : ''}" data-k="${c.key}" aria-pressed="${picked === c.key}">${LABEL[c.key]}${c.done ? `<small>${md(c.d)}</small>` : ''}</button>`;
     const pc = b.cells.find((c) => c.key === picked);

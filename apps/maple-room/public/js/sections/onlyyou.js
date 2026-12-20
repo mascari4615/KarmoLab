@@ -18,7 +18,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const o = d.only;
     $('oyRange').textContent = `${md(o.from)} ~ ${md(o.to)}`;
-    if (!o.ready || o.order.length < 2) { el.innerHTML = '<div class="empty">멤버 2명, 기록 2일부터</div>'; return; }
+    if (!o.ready || o.order.length < 2) { el.innerHTML = '<div class="empty">멤버 2명, 기록 이틀째부터</div>'; return; }
     if (!o.order.includes(pickA)) pickA = o.order[0];
     if (!o.order.includes(pickB) || pickB === pickA) pickB = o.order.find((id) => id !== pickA);
     // 짝 열쇠는 멤버 순서 앞 + 뒤

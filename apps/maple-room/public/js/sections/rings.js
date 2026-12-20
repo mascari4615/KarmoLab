@@ -26,7 +26,7 @@ export default {
     $('ringDay').textContent = `${md(R.asOf)} 기준, 별 = 셋 다 닫힘`;
     const legend = '<div class="in-legend"><span class="in-key"><i class="r-exp"></i>경험치 (평소만큼)</span><span class="in-key"><i class="r-hw"></i>숙제 (심볼)</span><span class="in-key"><i class="r-acc"></i>접속 (7일 안)</span></div>';
     const first = R.members.every((m) => m.today.exp == null && m.days.every((x) => x.exp == null));
-    el.innerHTML = legend + (first ? '<div class="empty">경험치 링: 기록 2일부터. 숙제 링: 심볼 기록 2일부터</div>' : '')
+    el.innerHTML = legend + (first ? '<div class="empty">경험치 링: 기록 이틀째부터. 숙제 링: 심볼 기록 이틀째부터</div>' : '')
       + '<ul class="in-list">' + R.members.map((m) => {
         const t = m.today;
         const hw = m.homeworkLatest;

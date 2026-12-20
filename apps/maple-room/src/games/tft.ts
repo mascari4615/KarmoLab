@@ -92,15 +92,14 @@ export function tftTierLabel(p: { rankScore?: number | null; tier?: string | nul
 /** 점수가 아직 없는 (배치 전) 점인가 */
 const isUnranked = (p: ProgressInput): boolean => (p.rankScore === null) || (p.rankScore === undefined && p.tier == null && p.lv <= 0);
 
-/** Riot 오류 -> 방 저장소가 이미 아는 오류 (bad_key = no_key, 한도 = quota, 서버 오류 = 일시 오류) */
+/** Riot 오류 -> 방 저장소가 이미 아는 오류 (bad_key = no_key, 서버 오류와 Riot 의 429 = 일시 오류. quota 는 우리 방 몫이 다한 것만) */
 function translate(error: unknown, onBadKey?: () => void): never {
   if (error instanceof TftError) {
     if (error.kind === 'bad_key') {
       onBadKey?.();
       throw new Error('no_key');
     }
-    if (error.kind === 'rate_limited') throw new Error('quota');
-    if (error.kind === 'upstream') throw new TransientError(`riot ${error.status ?? ''}`);
+    if (error.kind === 'upstream' || error.kind === 'rate_limited') throw new TransientError(`riot ${error.status ?? ''}`);
   }
   throw error;
 }
@@ -210,6 +209,8 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       try {
         return checkGame(gameId, await matchOf(sourceFor(roomMeter), gameId, true), puuid);
       } catch (error) {
+        // 없어진 판: 안 세는 판으로 기억해 갱신마다 다시 묻지 않게
+        if (error instanceof TftError && error.kind === 'not_found') return { id: gameId, at: 0, p: null };
         return translateKey(error);
       }
     },
@@ -224,7 +225,18 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         const league = await source.getLeague(id);
         const ids = await source.listMatchIds(id, { startTime: kstDayStartSec(day), endTime: kstDayStartSec(shiftDay(day, 1)), count: TFT_MATCHES_PER_DAY });
         const matches: TftMatchDto[] = [];
-        for (const matchId of ids) matches.push(await matchOf(source, matchId));
+        const games: CheckedGame[] = [];
+        for (const matchId of ids) {
+          try {
+            const match = await matchOf(source, matchId);
+            matches.push(match);
+            games.push(checkGame(matchId, match, id));
+          } catch (error) {
+            // 판 하나가 없어진 것 (404) 은 사람이 없는 것과 다름: 그 판만 빼고 셈
+            if (!(error instanceof TftError && error.kind === 'not_found')) throw error;
+            games.push({ id: matchId, at: 0, p: null });
+          }
+        }
         // 일반 게임 (1090 등) 이 순위 통계를 흐리지 않게 랭크 큐만 셈
         const counted = matches.filter((m) => TFT_COUNTED_QUEUES.includes(m.info.queue_id));
         const snap = buildDailySnapshot(day, league ? [league] : null, counted, id);
@@ -249,7 +261,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         };
         // 이름은 저장소가 입력한 Riot ID 에서 가져옴. 여기서는 단계만 채움
         const meta: CharacterMeta = { name: '', cls: point.tierLabel, world: 'KR', guild: '', created: day };
-        return { point, meta, unionFetched: false, games: ids.map((gameId, i) => checkGame(gameId, matches[i], id)) };
+        return { point, meta, unionFetched: false, games };
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return null;
         return translateKey(error);

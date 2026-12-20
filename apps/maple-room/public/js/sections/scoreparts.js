@@ -14,7 +14,7 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const sp = d.scoreParts;
-    if (sp.hidden || !sp.rows.length) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (sp.hidden || !sp.rows.length) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const legend = sp.rows[0].parts.map((p) => `<span class="in-key"><i class="ax-${AXIS.includes(p.axis) ? p.axis : 'exp'}"></i>${esc(p.label)} <small class="num">${num(p.max)}</small></span>`).join('');
     el.innerHTML = `<div class="in-legend">${legend}</div><ul class="in-list">`
       + sp.rows.map((r) => `<li class="in-col"><div class="in-row">${who(d, r.memberId)}<span class="badge">${esc(r.grade)}</span><b class="in-right num">${num(r.score)}</b></div>`

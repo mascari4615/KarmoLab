@@ -50,7 +50,7 @@ test('심볼, 헥사 축 (실제 응답)', () => {
 test('첫날은 숨김, 정규화는 0 최대도 안전', () => {
   const first = hexagon(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1, 100]]), mk('b', [['2026-12-17', 210, 1, 50]])] }));
   assert.equal(first.hidden, true);
-  assert.equal(first.reason, '육각형은 기록 2일부터');
+  assert.equal(first.reason, '육각형은 기록 이틀째부터');
   const n = normalizeAxes([{ exp: 0, pace: null, steady: 0, power: null, symbol: null, hexa: 0 }]);
   assert.deepEqual(n[0], { exp: 0, pace: null, steady: 0, power: null, symbol: null, hexa: 0 });
 });

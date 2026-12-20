@@ -1,6 +1,7 @@
 // 화면 공용. 상태, API 호출, 라우팅 (주소 # 뒤), 이스케이프, 구역 등록과 그리기 순서
 // 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
 
+import { kstToday } from './tftrecent.js';
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
 import { readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
@@ -206,7 +207,8 @@ setInterval(paintDataAge, 60000).unref?.();
 // 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체). 기준 시각은 머리 #dataAge
 function refreshSummary(r) {
   const parts = [];
-  if (r.lastRun?.stop) parts.push(ERR[r.lastRun.stop]);
+  // 한도 안내는 그날만 (자정에 풀림)
+  if (r.lastRun?.stop) { if (kstToday(r.lastRun.at) === kstToday()) parts.push(ERR[r.lastRun.stop]); }
   else if (r.lastRun?.failed) parts.push(t('refreshFailed', r.lastRun.failed));
   if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회: 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');
@@ -237,7 +239,9 @@ export async function load(quiet) {
   // 받는 중이 끝나면 안내 문구도 마지막 갱신 시각으로 교체
   else if (!quiet || wasBusy) say($('msg'), refreshSummary(state.room), false);
   // 롤토체스 최근 판을 뒤에서 채우는 중: 방은 쓸 수 있으니 글자 없이 다시 읽기만 (빈 칸이 차오름)
-  if (!busyNow && state.room.filling) poll = setTimeout(() => load(true), 3000);
+  // 글을 쓰는 중에는 다시 그리지 않고 미룸 (초점과 한글 조합이 끊기지 않게)
+  const refill = () => { if (document.activeElement?.matches?.('input,textarea')) poll = setTimeout(refill, 3000); else load(true); };
+  if (!busyNow && state.room.filling) poll = setTimeout(refill, 3000);
   wasBusy = busyNow;
   // 방 몫을 다 써 못 받은 날이 남음. 받는 중 안내와 따로 둠
   const deferred = Boolean(state.room.deferred) && !busyNow;

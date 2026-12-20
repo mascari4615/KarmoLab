@@ -179,7 +179,7 @@ describe('TFT 어댑터', () => {
       getMatch: async () => { throw new TftError(kind, 'x'); },
     });
     await assert.rejects(make(fail('bad_key')).adapter.resolveId('Name#KR1'), { message: 'no_key' });
-    await assert.rejects(make(fail('rate_limited')).adapter.snapshot('P'), { message: 'quota' });
+    await assert.rejects(make(fail('rate_limited')).adapter.snapshot('P'), { message: 'transient' });
     await assert.rejects(make(fail('upstream')).adapter.resolveId('Name#KR1'), { message: 'transient' });
   });
 

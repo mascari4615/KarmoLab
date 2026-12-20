@@ -74,5 +74,5 @@ const GEM = '<svg class="tier-gem" viewBox="0 0 16 16" aria-hidden="true"><path 
 /** 티어 한 칸 html. 보석, 이름 + 단계, LP (옵션 lp: false 면 LP 생략). 전체 영어 원문은 title 과 aria-label */
 export function tierBadge(t, { lp = true } = {}) {
   if (!t) return '';
-  return `<span class="tier${t.unranked ? ' none' : ''}" style="--tc:${t.color}" role="img" title="${esc(t.en)}" aria-label="${esc(t.en)}">${GEM}<b>${esc(tierName(t))}</b>${lp && t.lp != null ? `<small class="num">${t.lp}</small>` : ''}</span>`;
+  return `<span class="tier${t.unranked ? ' none' : ''}" style="--tc:${t.color}" role="img" title="${esc(t.en)}" aria-label="${esc(t.en)}">${GEM}<b>${esc(tierName(t))}</b>${lp && t.lp != null ? `<small class="num">${t.lp}LP</small>` : ''}</span>`;
 }

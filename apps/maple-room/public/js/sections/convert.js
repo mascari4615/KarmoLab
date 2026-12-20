@@ -13,7 +13,7 @@ export default {
     const wait = waitHtml(d);
     if (wait) { el.innerHTML = wait; return; }
     const rows = d.convert;
-    if (!rows.length) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!rows.length) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const keys = [['level', '레벨 %']];
     for (const r of rows) for (const u of r.units) if (!keys.some(([k]) => k === u.key)) keys.push([u.key, u.label]);
     if (!keys.some(([k]) => k === unit)) unit = 'level';

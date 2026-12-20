@@ -10,7 +10,7 @@ export default {
   render() {
     const svg = $('hexagon'), pickEl = $('hexPick'), note = $('hexNote'), waitEl = $('hexWait');
     const d = derived();
-    const wait = notReady(d) || (d.hexagon.hidden ? `<div class="empty">${esc(d.hexagon.reason || '기록 2일부터')}</div>` : null);
+    const wait = notReady(d) || (d.hexagon.hidden ? `<div class="empty">${esc(d.hexagon.reason || '기록 이틀째부터')}</div>` : null);
     if (wait) { svg.innerHTML = ''; svg.style.height = '0'; pickEl.innerHTML = ''; note.textContent = ''; waitEl.innerHTML = wait; return; }
     waitEl.innerHTML = '';
     const hx = d.hexagon;

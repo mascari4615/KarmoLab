@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const p = d.perfect;
     $('pwWeeks').textContent = `기간 안 온전한 주 ${num(p.fullWeeks)}개`;
-    if (!p.ready) { el.innerHTML = '<div class="empty">기록 2일부터 (완벽한 주 = 목~수 7일 모두 성장)</div>'; return; }
+    if (!p.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터 (완벽한 주 = 목~수 7일 모두 성장)</div>'; return; }
     const week = (w) => `<span class="sx-pw-w${w.perfect ? ' perfect' : ''}${w.alive ? ' alive' : ''}" title="${md(w.start)} 주${w.perfect ? ', 완벽' : w.alive ? ', 진행 중' : ''}">${w.dots.map((x) => `<i class="sx-pw-${x}" title="${LABEL()[x]}"></i>`).join('')}</span>`;
     const row = (m) => `<li><span class="sp-who"><i style="background:${colorById(m.id)}"></i>${esc(nameOf(d, m.id))}</span><span class="sx-pw-ws">${m.weeks.map(week).join('')}</span><span class="sx-pw-n"><b class="num">${num(m.perfect)}</b>${m.best > 1 ? `<small>연속 ${m.best}</small>` : ''}</span></li>`;
     el.innerHTML = `<ul class="sp-list sx-pw">${p.members.map(row).join('')}</ul>`

@@ -17,7 +17,7 @@ export default {
     // 첫날은 시즌 캐릭터의 가상 출발점 보간 때문에 혼자 1위인 날이 생겨서 그리지 않음
     if (wait || d.firstDay || pts.length < 2 || !ids.length) {
       svg.innerHTML = ''; svg.style.height = '0'; note.textContent = '';
-      waitEl.innerHTML = wait || '<div class="empty">기록 2일부터</div>';
+      waitEl.innerHTML = wait || '<div class="empty">기록 이틀째부터</div>';
       return;
     }
     // 기간 내내 순위가 그대로면 평평한 선만 남아서 그래프 대신 한 줄

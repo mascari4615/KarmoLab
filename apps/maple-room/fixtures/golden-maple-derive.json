@@ -1,6 +1,6 @@
 {
- "demo/bundle": "458cf07e6233462077743dbfcd7d44c77f9b103aa328c1a65b10f0bec96c6649",
- "demo/bundle-late-season": "09ee831f2ccaee1749f0cf65da7b95eab03ce57c9765a19ff115e574b23fee12",
+ "demo/bundle": "718984187da4398575d873c9481af5e03ba83157aa16cd61a16d0247c2eda83a",
+ "demo/bundle-late-season": "6cf1d3a35d01eb8fc6dff9de928b54d8b616ab7b7133e615c91361d90212ca58",
  "demo/spotlight/today": "b84da9b0610b1d93da9433fc87eebe79f93facac78296ae7af88b739d83672dd",
  "demo/spotlight/from": "61341b09a3c76a1d7be2c4e0bd7aa6a050c7aa655d73a1c54be8c8a16e4f76f9",
  "demo/spotlight/members": "c78049a849059df6109e1e2d28cdfb7453c74c0f52c821563653daf33669bbe0",
@@ -44,7 +44,7 @@
  "demo/spotlight/laurel": "f9bd1f3615d24f2d9a79ab6dd9a69e668cf16216e4589ce6726beeede0ab01c6",
  "demo/spotlight/fact": "4bd721d58efb37242025080c71e25e0fb1d316135c9649966fac54bf07ea8b9e",
  "edge/bundle": "d45f530226e14f6e21eb91b1944f42712adc750205ad8013c6ce18b247facaf5",
- "edge/bundle-late-season": "e877f9a958e9444efbbfbb1ab9861ff4741f2fc6c4cccbddeb73c524b8383f78",
+ "edge/bundle-late-season": "196521eb02bac5a111314d7eb5af0137a916fda51aabb219334ef3e65d6fcbba",
  "edge/spotlight/today": "cc7d4957f8c2411e74e19066ff9d260f24f920351711b007b746bcc70f7ecc85",
  "edge/spotlight/from": "6acf9310c02192cab48cdfeae19ab82af37f5c20d585b2916003e16d89ec701d",
  "edge/spotlight/members": "aae4e280b1224c0e4960fcae409256ef754f27bc737a20e37d29228c722ff69b",

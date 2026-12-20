@@ -18,7 +18,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const g = d.gap;
     $('gpRange').textContent = `${md(g.from)} ~ ${md(g.to)}`;
-    if (!g.ready) { el.innerHTML = `<div class="empty">${g.rows.length < 2 ? '멤버 2명부터' : '기록 2일부터'}</div>`; return; }
+    if (!g.ready) { el.innerHTML = `<div class="empty">${g.rows.length < 2 ? '멤버 2명부터' : '기록 이틀째부터'}</div>`; return; }
     if (pick && !g.rows.some((r) => r.id === pick)) pick = null;
     const W = widthOf(el);
     // 레벨이 아주 낮은 새 캐릭터 하나가 눈금을 다 먹지 않게: 50레벨 넘게 떨어진 선은 맨 아래에 붙임

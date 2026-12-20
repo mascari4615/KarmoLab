@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const r = d.ranks;
     $('rsGames').textContent = `${md(r.from)} ~ ${md(r.to)}, ${num(r.games)}판`;
-    if (!r.ready) { el.innerHTML = '<div class="empty">멤버 2명, 기록 2일부터</div>'; return; }
+    if (!r.ready) { el.innerHTML = '<div class="empty">멤버 2명, 기록 이틀째부터</div>'; return; }
     const row = (x, i) => `<li class="sx-rs"><span class="sp-rank">${i + 1}</span><span class="sp-who"><i style="background:${colorById(x.id)}"></i>${esc(nameOf(d, x.id))}</span>`
       + `<span class="sx-rs-bar" title="${x.counts.map((n, k) => `${k + 1}등 ${n}번`).join(', ')}">${x.counts.map((n, k) => (n ? `<i style="flex:${n};background:${rankColor(k)}"></i>` : '')).join('')}</span>`
       + `<span class="sx-rs-avg"><b class="num">${x.avg.toFixed(2)}</b><small>${num(x.wins)}승</small></span></li>`;

@@ -199,7 +199,7 @@ test('내 최고 하루', () => {
   assert.equal(rabbit.newToday, true);
   assert.equal(personalBestText(rabbit), `꾸준토끼 최고 하루 12/17 +${'1,896억'} (오늘 경신)`);
   const one = buildRoom({ members: [mk('한점', [['2026-12-17', 200, 1]])] });
-  assert.equal(personalBestText(personalBest(one.tracks[0], '2026-12-17')), '한점 최고 하루는 기록 2일부터');
+  assert.equal(personalBestText(personalBest(one.tracks[0], '2026-12-17')), '한점 최고 하루는 기록 이틀째부터');
   assert.equal(totalExp(1, 0), 0n);
 });
 

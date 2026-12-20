@@ -37,7 +37,7 @@ export default {
       lines: rebased.map((l) => ({ name: names.get(l.memberId) || '', color: colorById(l.memberId), points: dates.map((dt, i) => ({ d: dt, v: l.vals[i] })) })),
       floorZero: true,
       tick,
-      startNote: '기록 2일부터 선 표시',
+      startNote: '기록 이틀째부터 선 표시',
     });
     const lead = [...rebased].sort((a, b) => (b.vals.at(-1) ?? -1) - (a.vals.at(-1) ?? -1))[0];
     note.textContent = lead && lead.vals.at(-1) != null && dates.length > 1

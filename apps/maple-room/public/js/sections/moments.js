@@ -16,7 +16,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const m = d.moments;
     $('mmRange').textContent = `${md(m.from)} ~ ${md(m.to)}`;
-    if (!m.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!m.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const card = (c) => `<li class="sx-mm" style="--c:${colorById(c.ids[0])}">`
       + `<span class="sp-aw-label">${esc(c.label)}</span>`
       + `<b class="sx-mm-day num">${md(c.d)} <small>${wd(c.d)}</small></b>`

@@ -17,7 +17,7 @@ export default {
     const p = d.power;
     $('piRange').textContent = `${md(p.from)} ~ ${md(p.to)}`;
     const ok = p.members.filter((m) => m.ready);
-    if (!ok.length) { el.innerHTML = '<div class="empty">전투력 기록 2일부터</div>'; return; }
+    if (!ok.length) { el.innerHTML = '<div class="empty">전투력 기록 이틀째부터</div>'; return; }
     const near = ok.flatMap((m) => m.vals).filter((v) => v != null && v <= FAR);
     const far = ok.some((m) => m.last > FAR);
     const yMax = Math.ceil(Math.max(110, ...near) / 10) * 10;

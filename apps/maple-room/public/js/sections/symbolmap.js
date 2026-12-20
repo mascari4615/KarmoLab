@@ -24,7 +24,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const s = d.symbols;
     $('smDay').textContent = s.day ? `${md(s.day)} 기준` : '기준';
-    if (!s.ready) { el.innerHTML = '<div class="empty">심볼 기록 2일부터</div>'; return; }
+    if (!s.ready) { el.innerHTML = '<div class="empty">심볼 기록 이틀째부터</div>'; return; }
     const ms = s.members.filter((m) => m.day);
     const short = shortNames(s.cols);
     const head = `<span></span>${s.cols.map((c, i) => `<b class="sx-sm-h k-${c.kind}" title="${esc(c.region)}">${esc(short[i])}</b>`).join('')}<b class="sx-sm-h">합</b>`;

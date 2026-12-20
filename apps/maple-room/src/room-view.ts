@@ -30,13 +30,19 @@ export function pickGame(room: Pick<Room, 'members' | 'game'>, raw: unknown): Ga
   return typeof raw === 'string' && (gameIds() as string[]).includes(raw) ? (raw as GameId) : defaultGameOf(room);
 }
 
+/** 이 게임의 마지막 추가 시각. 게임별 칸이 없는 옛 저장본은 게임이 하나일 때만 방 칸을 씀 */
+export function lastAddedOf(room: Pick<Room, 'members' | 'lastAddedAt' | 'addedAt'>, game: GameId): number | undefined {
+  return room.addedAt?.[game] ?? (roomGames(room, true).some((g) => g !== game) ? undefined : room.lastAddedAt);
+}
+
 /** 한 게임의 방 보기. 멤버는 원본 객체 그대로 (수정이 원본에 닿음), 배열만 새로 */
 export function roomView(room: Room, game: GameId): Room {
   const members = room.members.filter((m) => memberGame(m) === game);
-  if (game === DEFAULT_GAME) return { ...room, game, members };
+  const lastAddedAt = lastAddedOf(room, game);
+  if (game === DEFAULT_GAME) return { ...room, game, members, lastAddedAt };
   const run = room.runs?.[game];
   const { lastRun: _drop, ...rest } = room;
-  return { ...rest, game, members, refreshedAt: run?.refreshedAt ?? 0, ...(run?.lastRun ? { lastRun: run.lastRun } : {}) };
+  return { ...rest, game, members, lastAddedAt, refreshedAt: run?.refreshedAt ?? 0, ...(run?.lastRun ? { lastRun: run.lastRun } : {}) };
 }
 
 /** 투표, 응원 같은 방 기록의 저장 키. 메이플 = 방 코드 그대로 (옛 기록 유지), 다른 게임 = 코드~게임 (게임마다 판정과 확정이 따로라 섞이지 않게) */

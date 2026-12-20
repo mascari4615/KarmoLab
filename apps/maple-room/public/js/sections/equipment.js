@@ -102,7 +102,7 @@ export default {
     const members = visible();
     const has = members.some((m) => m.equipment?.card);
     if (!has) {
-      $('eqNews').innerHTML = '<div class="empty">장비 기록 2일부터</div>';
+      $('eqNews').innerHTML = '<div class="empty">장비 기록 이틀째부터</div>';
       $('eqCmp').innerHTML = '';
       return;
     }

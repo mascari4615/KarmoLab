@@ -16,7 +16,7 @@ export default {
     const wait = notReady(d);
     if (wait) { el.innerHTML = wait; return; }
     const s = d.score;
-    if (s.hidden) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (s.hidden) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const rows = s.members.map((m) => `<tr><td>${who(m.memberId, m.name)}</td><td><span class="dv-score">${m.score}</span></td><td><span class="dv-grade">${esc(m.grade)} ${change(m)}</span></td><td>${delta(m)}</td></tr>`).join('');
     const used = s.usedAxes.map((k) => `${AXIS[k] || k} ${Math.round((s.weights[k] || 0) * 100)}`).join(', ');
     const grades = [...s.grades].reverse().map((g) => `<span class="chip static">${esc(g.name)}<small class="num">${g.min}+</small></span>`).join('');

@@ -12,7 +12,7 @@ function card(d, id) {
     + `<div class="num">${lv(e.lv, e.rate)}</div>`
     + `<div class="num">총 경험치 ${esc(tidy(e.formatExp))}</div>`
     + `<div class="muted num">${esc(d.firstDay ? '오늘 증가는 내일부터' : '오늘 ' + tidy(e.todayGainText ?? '기록 없음'))}</div>`
-    + `<div class="muted num">7일 평균 ${esc(e.paceText ?? '기록 2일부터')}</div></div>`;
+    + `<div class="muted num">7일 평균 ${esc(e.paceText ?? '기록 이틀째부터')}</div></div>`;
 }
 
 export default {

@@ -25,7 +25,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const f = d.fact;
     $('dfDay').textContent = md(f.d);
-    if (!f.ready) { el.innerHTML = '<div class="empty">멤버 2명이나 기록 2일부터</div>'; return; }
+    if (!f.ready) { el.innerHTML = '<div class="empty">멤버 2명이나 기록 이틀째부터</div>'; return; }
     if (cur.d !== f.d) cur = { d: f.d, i: f.pick };
     const x = f.facts[cur.i % f.facts.length];
     el.innerHTML = `<p class="d4-fact">${TEXT[x.key](d, x)}</p>`

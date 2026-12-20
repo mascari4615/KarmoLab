@@ -66,7 +66,7 @@ export default {
     const d = derived();
     const wait = notReady(d);
     const n = d && !wait ? d.race.dates.length : 0;
-    $('trackWait').innerHTML = wait || (n < 2 ? '<div class="empty">기록 2일부터</div>' : '');
+    $('trackWait').innerHTML = wait || (n < 2 ? '<div class="empty">기록 이틀째부터</div>' : '');
     $('trackBody').classList.toggle('hide', Boolean(wait) || n < 2);
     if (wait || n < 2) { stop(); return; }
     // 묶음이 바뀌면 (다른 방, 새 기록) 오늘로

@@ -11,7 +11,7 @@ export default {
     const el = $('dow');
     if (empty) { el.innerHTML = `<div class="none span-all">${esc(emptyText)}</div>`; return; }
     // 아무도 이어진 이틀 기록이 없으면 멤버마다 같은 안내를 되풀이하지 않고 한 줄
-    if (!shownMembers().some((m) => dailyExact(series(m)).some((v) => v != null))) { el.innerHTML = '<div class="empty span-all">기록 2일부터</div>'; return; }
+    if (!shownMembers().some((m) => dailyExact(series(m)).some((v) => v != null))) { el.innerHTML = '<div class="empty span-all">기록 이틀째부터</div>'; return; }
     let html = '<span></span>' + NAMES.map((n, i) => `<span class="h${i === 0 || i === 6 ? ' we' : ''}">${n}</span>`).join('');
     shownMembers().forEach((m) => {
       const s = series(m), dl = dailyExact(s), sum = Array(7).fill(0);
@@ -19,7 +19,7 @@ export default {
       const mx = Math.max(...sum);
       const c = colorOf(m);
       html += `<span class="nm" style="color:${c}">${esc(m.name)}</span>`;
-      if (!dl.some((v) => v != null)) { html += '<span class="none">기록 2일부터</span>'; return; }
+      if (!dl.some((v) => v != null)) { html += '<span class="none">기록 이틀째부터</span>'; return; }
       html += sum.map((v, i) => {
         const k = mx > 0 ? v / mx : 0;
         // 0 은 바탕 그대로, 나머지는 15~100% 농도

@@ -15,7 +15,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const a = d.awards;
     $('awRange').textContent = `${md(a.from)} ~ ${md(a.to)}`;
-    if (!a.awards.some((x) => x.ready)) { el.innerHTML = '<div class="empty">기록 2일부터 (안정왕, 막판 스퍼트는 7일)</div>'; return; }
+    if (!a.awards.some((x) => x.ready)) { el.innerHTML = '<div class="empty">기록 이틀째부터 (안정왕, 막판 스퍼트는 7일)</div>'; return; }
     const card = (x) => {
       if (!x.ready) return `<li class="sp-aw off" title="${esc(x.desc)}"><span class="sp-aw-label">${esc(x.label)}</span><span class="sp-aw-need">${esc(x.need)}</span></li>`;
       const names = x.leaders.map((id) => esc(nameOf(d, id))).join(', ');

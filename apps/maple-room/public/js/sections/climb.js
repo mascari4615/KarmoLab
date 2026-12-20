@@ -63,7 +63,7 @@ function handicapHtml(d) {
   const rows = b.rows;
   const out = d.members.filter((m) => !rows.some((r) => r.memberId === m.id));
   let html = `<div class="seg rc-seg" id="hcSeg">${[['season', '시즌'], ['week', '최근 7일']].map(([k, l]) => `<button type="button" data-k="${k}" class="${k === board ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  if (!rows.length) return html + '<div class="empty">기록 2일부터</div>';
+  if (!rows.length) return html + '<div class="empty">기록 이틀째부터</div>';
   html += '<ol class="rc-list">' + rows.map((r) => `<li><span class="rc-rank num${r.rank <= 3 ? ' rc-m' + r.rank : ''}">${r.rank}</span>${personChip(r.memberId, r.name, ` <small class="num">Lv.${r.fromLv}${r.floored ? '*' : ''}</small>`)}<span class="rc-val"><b class="num">${r.score.toFixed(2)}</b><small class="num">경험치 순 ${r.plainRank}등</small></span></li>`).join('') + '</ol>';
   if (rows.some((r) => r.floored)) html += '<p class="sec-note">* Lv.200 아래 출발이라 Lv.200 무게로 셈</p>';
   if (out.length) html += `<p class="sec-note">기록 하루뿐: ${out.map((m) => esc(m.name)).join(', ')} (내일부터)</p>`;

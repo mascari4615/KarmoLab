@@ -34,7 +34,7 @@ export default {
     const base = (m) => (m.baseText ? `${esc(m.name)} ${esc(m.baseText)}${m.baseKind === 'pace' ? '' : ' (레벨 기준)'}` : `${esc(m.name)} 기준 없음`);
     el.innerHTML = `<div class="chips" id="duelPick">${pickChips(d, pick)}</div>`
       + `<p class="ct-score"><span>${who(d, a.id)}<b class="num">${a.total}</b></span><span class="ct-vs">:</span><span><b class="num">${b.total}</b>${who(d, b.id)}</span></p>`
-      + `<p class="ct-lead">${none ? '점수 없음 (기록 2일부터)' : lead}<small class="num"> (주 최대 ${d.rules.weekCap.toLocaleString('ko-KR')})</small>${pinnedNow ? ' <span class="badge acc">지정된 짝</span>' : ''}</p>`
+      + `<p class="ct-lead">${none ? '점수 없음 (기록 이틀째부터)' : lead}<small class="num"> (주 최대 ${d.rules.weekCap.toLocaleString('ko-KR')})</small>${pinnedNow ? ' <span class="badge acc">지정된 짝</span>' : ''}</p>`
       + `<div class="ct-scroll"><table class="ct-grid"><thead><tr><th></th>${w.dates.map((x) => `<th>${dow(x)}<small>${shortDate(x)}</small></th>`).join('')}</tr></thead><tbody>`
       + [a, b].map((m) => `<tr><td>${who(d, m.id)}</td>${m.scores.map((s, i) => cell(s, m.est[i])).join('')}</tr>`).join('')
       + '</tbody></table></div>'

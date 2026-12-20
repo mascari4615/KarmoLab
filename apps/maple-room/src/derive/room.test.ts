@@ -17,7 +17,7 @@ test('방 이어달리기', () => {
   assert.equal(ri.text, '방 이어달리기 2일째, 오늘 성장 없음');
   // 첫날 (비교할 증가가 없음) 은 세지 않음. 시즌 캐릭터 가상 출발점이 있어도 같음 (모의 방 첫날 50일째 회귀)
   const first = relay(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] }));
-  assert.deepEqual([first.days, first.text], [0, '방 이어달리기 기록 2일부터']);
+  assert.deepEqual([first.days, first.text], [0, '방 이어달리기 기록 이틀째부터']);
   const seasonFirst = relay(buildRoom({ members: [mk('a', [['2026-12-17', 232, 1]], { created: '2026-10-29' })] }, { virtualStart: true }));
   assert.deepEqual([seasonFirst.days, seasonFirst.best], [0, 0]);
   assert.equal(relay(buildRoom({ members: [] })).text, '');
@@ -73,5 +73,5 @@ test('도달 예상: 이 속도면 270 까지 n일, 누가 먼저', () => {
   assert.equal(f.rows.find((r) => r.name === '오늘시작')!.days, null);
   const done = reachForecast(demoRoom(), 250);
   assert.equal(done.rows.find((r) => r.name === '잠수함')!.reached, true);
-  assert.equal(reachForecast(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] }), 270).text, '270 도달 예상은 기록 2일부터');
+  assert.equal(reachForecast(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] }), 270).text, '270 도달 예상은 기록 이틀째부터');
 });

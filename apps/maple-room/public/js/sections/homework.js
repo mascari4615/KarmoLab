@@ -37,7 +37,7 @@ export default {
     if (wait) { el.innerHTML = ''; $('hwNote').textContent = ''; return; }
     const hw = d.homework;
     if (!hw.day || !hw.rows.length) {
-      el.innerHTML = '<div class="empty">심볼 기록 2일부터</div>';
+      el.innerHTML = '<div class="empty">심볼 기록 이틀째부터</div>';
       $('hwNote').textContent = '';
       $('hwDay').textContent = '추정';
       return;

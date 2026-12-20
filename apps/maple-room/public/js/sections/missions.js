@@ -17,7 +17,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const r = d.missions;
     $('msStreak').textContent = r.streak ? `연속 ${num(r.streak)}일` : '연속 없음';
-    if (!r.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!r.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const value = (m) => (isExp(m.key) ? `${exp(m.value)} / ${exp(m.goal)}` : m.key === 'levelup' || m.key === 'double' ? (m.done ? '' : '아직') : `${num(m.value)} / ${num(m.goal)}명`);
     const item = (m) => `<li class="d4-ms${m.done ? ' done' : ''}"><div class="d4-ms-head"><b>${TITLE[m.key]}</b><span class="num">${m.done ? '끝' : ''} ${value(m)}</span></div>`
       + `<span class="d4-bar" aria-hidden="true"><i style="width:${m.done ? 100 : share(m).toFixed(1)}%"></i></span>`

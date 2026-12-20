@@ -76,7 +76,7 @@ describe('티어 읽기', () => {
   });
   it('칸 html: 보석, 한국어 이름, LP 수. 영어 원문은 title 과 aria-label 에만', () => {
     const html = tier.tierBadge(tier.tftTier('Gold II 12LP', 1412));
-    assert.equal(visibleText(html), '골드 2 12');
+    assert.equal(visibleText(html), '골드 2 12LP');
     assert.match(html, /class="tier-gem"/);
     assert.match(html, /title="Gold II 12LP" aria-label="Gold II 12LP"/);
     assert.ok(html.includes(g.TFT_TIER_COLORS[3]));
@@ -99,12 +99,12 @@ describe('티어가 나오는 자리', () => {
     g.setGame('tft');
     core.state.room = { members: [m] };
     const before = rowView(m, null, null, 0);
-    assert.equal(visibleText(before.lvHtml), '플래티넘 4 10');
+    assert.equal(visibleText(before.lvHtml), '플래티넘 4 10LP');
     const e = { lv: 1610, rate: 0, label: 'Platinum IV 10LP', todayGain: '198', todayGainLabel: '+198LP', totalExp: '1610' };
     const d = { firstDay: false, exp: { a: e }, medals: { today: [], counts: [] }, awards: [], titles: [], members: [m] };
     const after = rowView(m, d, { gain: ['LP', 1], total: ['LP', 1] }, 2);
-    assert.equal(visibleText(after.lvHtml), '플래티넘 4 10');
-    assert.doesNotMatch(visibleText(after.lvHtml), /[A-Za-z]/);
+    assert.equal(visibleText(after.lvHtml), '플래티넘 4 10LP');
+    assert.doesNotMatch(visibleText(after.lvHtml).replace('LP', ''), /[A-Za-z]/);
   });
   it('그래프 점: 값 글자는 티어, 표식은 티어 이름이 오른 날만 (「Lv.」 없음)', () => {
     const pts = tierPoints(series);

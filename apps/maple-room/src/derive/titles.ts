@@ -526,7 +526,7 @@ export function personalBest(tr: Track, upTo: string): PersonalBest {
 }
 
 export function personalBestText(pb: PersonalBest): string {
-  if (!pb.best) return `${pb.name} 최고 하루는 기록 2일부터`;
+  if (!pb.best) return `${pb.name} 최고 하루는 기록 이틀째부터`;
   return `${pb.name} 최고 하루 ${shortDate(pb.best.d)} +${formatExp(pb.best.gain)}${pb.newToday ? ' (오늘 경신)' : ''}`;
 }
 

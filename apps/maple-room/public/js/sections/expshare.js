@@ -30,7 +30,7 @@ export default {
     if (wait) { el.innerHTML = wait; return; }
     const s = d.share;
     $('shRange').textContent = `${md(s.from)} ~ ${md(s.to)}`;
-    if (!s.ready) { el.innerHTML = '<div class="empty">기록 2일부터</div>'; return; }
+    if (!s.ready) { el.innerHTML = '<div class="empty">기록 이틀째부터</div>'; return; }
     const W = widthOf(el);
     const n = s.days.length;
     const bw = (W - 2) / n;
