@@ -1,4 +1,4 @@
-﻿// 시험 실행기: fast (기본) / slow / all
+// 시험 실행기: fast (기본) / slow / all
 // - *.slow.test.ts = 시뮬레이션 같은 무거운 시험, 평소 npm test 제외
 // - fast 예산 초과 = 실패 처리, 느린 시험 재유입 방지
 import { spawnSync } from 'node:child_process';
@@ -6,7 +6,8 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const mode = process.argv[2] ?? 'fast';
-const FAST_BUDGET_MS = Number(process.env.FAST_TEST_BUDGET_MS ?? 20000);
+// 예산 30초: 측정값 14초 (한가한 PC) ~ 22초 (게임이 도는 PC), 무거운 시뮬레이션 (65초대) 이 다시 들어오면 잡히는 값
+const FAST_BUDGET_MS = Number(process.env.FAST_TEST_BUDGET_MS ?? 30000);
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
