@@ -3,6 +3,7 @@
 
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
+import { readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
 import { t, gameOf, setGame, currentGame, errorsOf, setRoomNames, shortName, sectionAllowed, applyStatic, DEFAULT_GAME } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
@@ -207,7 +208,7 @@ let poll = 0;
 let wasBusy = false;
 export async function load(quiet) {
   try { state.room = await api(isDemo() ? 'api/demo' + demoQuery() : API + '/' + code()); }
-  catch (e) { if (e.status === 404) { showStart(ERR.no_room); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오지 못했습니다.', true); if (!state.room) $('start').classList.remove('hide'); return; }
+  catch (e) { if (e.status === 404) { showMissing(e.body); return; } say($(state.room ? 'msg' : 'startMsg'), ERR[e.message] || '불러오지 못했습니다.', true); if (!state.room) $('start').classList.remove('hide'); return; }
   // 게임 (방 JSON game, 없으면 메이플): 글자 표, 보이는 이름, 구역 거르기가 이 값을 따름
   const game = useGame(gameOf(state.room));
   setRoomNames(game, state.room.members);
@@ -249,7 +250,23 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패했습니다.', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); state.room = null; useGame(pick.id); paintGame(DEFAULT_GAME); $('legal')?.classList.add('hide'); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); }
+export function showStart(text) { clearTimeout(poll); state.room = null; useGame(pick.id); paintGame(DEFAULT_GAME); $('legal')?.classList.add('hide'); state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+// 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
+export function showMissing(body) {
+  showStart('');
+  const saved = readMine(localMineStore()).some((e) => e.code === code());
+  $('nfText').textContent = missingText(body?.reason, body?.retiredAt);
+  $('nfSaved').classList.toggle('hide', !saved);
+  $('nfForget').classList.toggle('hide', !saved);
+  $('nfBox').classList.remove('hide');
+}
+if (typeof document !== 'undefined') $('nfBox')?.addEventListener('click', (e) => {
+  const id = e.target.closest('button')?.id;
+  if (id === 'nfForget') forgetRoom(localMineStore(), code());
+  if (id !== 'nfForget' && id !== 'nfNew') return;
+  location.hash = '';
+  if (id === 'nfNew') $('roomName')?.focus();
+});
 // 같은 방 안에서 상세 조각만 바뀌면 다시 받지 않고 그리기만
 let routedRoom = '';
 export const route = () => {

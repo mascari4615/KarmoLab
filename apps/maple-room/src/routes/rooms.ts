@@ -103,7 +103,7 @@ const sameSecret = (want: string, got: unknown): boolean => {
 };
 
 export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): Route {
-  async function api(req: IncomingMessage, res: ServerResponse, parts: string[]): Promise<void> {
+  async function api(req: IncomingMessage, res: ServerResponse, parts: string[], _url: URL): Promise<void> {
     const method = req.method ?? 'GET';
     // /api/rooms
     if (parts.length === 1) {
@@ -128,7 +128,13 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     // /api/rooms/:code
     if (parts.length === 2) {
       if (method !== 'GET') return send(res, 405, { error: 'method' });
-      if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
+      if (!store.getRoom(code)) {
+        // 없는 이유만 (다른 방 정보는 안 냄): 오래 안 써서 정리됐으면 retired + 정리 시각, 아니면 unknown
+        const retiredAt = store.retiredAt(code);
+        return send(res, 404, retiredAt === null ? { error: 'no_room', reason: 'unknown' } : { error: 'no_room', reason: 'retired', retiredAt });
+      }
+      // ?check=1: 있는지만 (열람과 자동 갱신을 안 일으킴. 내 방 목록의 백그라운드 확인용)
+      if (_url.searchParams.get('check') === '1') return send(res, 200, { exists: true });
       store.touch(code);
       store.autoRefreshIfStale(code);
       return send(res, 200, view(store.getRoom(code)!, store, canEdit));
@@ -179,7 +185,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
 
   return async (req, res, _url, parts) => {
     if (parts[0] !== 'api' || parts[1] !== 'rooms') return false;
-    await api(req, res, parts.slice(1));
+    await api(req, res, parts.slice(1), _url);
     return true;
   };
 }

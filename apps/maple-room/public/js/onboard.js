@@ -6,7 +6,7 @@
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, recordBounds, visible, COLORS, afterRender, pick, useGame } from './core.js';
 import { t, currentGame, parseRiotIds, validName, pickGame, pickStore, TABLE } from './games.js';
 import { shortDate } from './derived.js';
-import { readMine, rememberRoom, forgetRoom, agoLabel } from './myrooms.js';
+import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState } from './myrooms.js';
 
 const MAX_MEMBERS = 12;
 // 이름 형식 판정은 games.js validName (메이플 닉네임 1~12자, 롤토체스 Riot ID 이름#태그)
@@ -263,7 +263,24 @@ function paintMine() {
   if (!el) return;
   const list = readMine(mineStore);
   el.classList.toggle('hide', !list.length);
-  el.innerHTML = list.length ? '<p class="ob-mine-h">내 방</p><ul>' + list.map((e) => `<li><a href="#${e.code}/${e.editKey}"><b>${esc(e.name)}</b><small>${agoLabel(e.savedAt)}</small></a><button type="button" class="ob-forget" data-code="${e.code}" title="이 기기에서 잊기" aria-label="${esc(e.name)} 이 기기에서 잊기">잊기</button></li>`).join('') + '</ul>' : '';
+  el.innerHTML = list.length ? '<p class="ob-mine-h">내 방</p><ul>' + list.map((e) => `<li data-code="${e.code}"><a href="#${e.code}/${e.editKey}"><b>${esc(e.name)}</b><small>${agoLabel(e.savedAt)}</small></a><button type="button" class="ob-forget" data-code="${e.code}" title="이 기기에서 잊기" aria-label="${esc(e.name)} 이 기기에서 잊기">잊기</button></li>`).join('') + '</ul>' : '';
+  if (list.length) markMissing(list);
+}
+
+/** 서버에 없는 저장 방을 줄에 표시 (뒤에서 한 번씩 확인, 렌더를 막지 않고 지우지도 않음). 없으면 날짜 글자 대신 경고 아이콘, 이유는 title 과 aria-label */
+const WARN_SVG = '<svg class="ob-gone-ico" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+async function markMissing(list) {
+  const results = await checkRooms(list, (c) => fetch(`${API}/${c}?check=1`));
+  for (const li of $('obMine').querySelectorAll('li[data-code]')) {
+    const st = rowState(li.dataset.code, results);
+    if (!st.missing || li.classList.contains('ob-gone')) continue;
+    li.classList.add('ob-gone');
+    const a = li.querySelector('a');
+    a.title = st.text;
+    a.setAttribute('aria-label', `${li.querySelector('b').textContent}, ${st.text}`);
+    const small = a.querySelector('small');
+    small.outerHTML = `<span class="ob-gone-i" role="img" aria-label="${esc(st.text)}" title="${esc(st.text)}">${WARN_SVG}</span>`;
+  }
 }
 
 async function landingPreview() {

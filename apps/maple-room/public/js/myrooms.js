@@ -34,3 +34,48 @@ export function agoLabel(savedAt, now = Date.now()) {
   const d = Math.max(0, Math.floor((now - savedAt) / 86400000));
   return d === 0 ? '오늘' : d === 1 ? '어제' : `${d}일 전`;
 }
+
+// ---- 없는 방의 이유 (서버 GET /api/rooms/:code 404 의 reason, 확인용은 ?check=1) ----
+export const CHECK_MAX = 10;
+const KST_MS = 9 * 3600e3;
+/** 「12월 20일」 (KST) */
+export function dayLabel(ms) {
+  const d = new Date(ms + KST_MS);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+}
+
+/** 이유 글. retired 는 정리 날짜까지, 그 밖은 서버가 모르는 방 (정리, 서버 데이터 교체, 주소 잘림 셋 다 가능) */
+export function missingText(reason, retiredAt) {
+  if (reason === 'retired' && Number.isFinite(retiredAt)) return `오래 안 써서 정리된 방이에요 (${dayLabel(retiredAt)})`;
+  return '이 서버에 이 방이 없어요. 오래 안 써서 정리됐거나 서버 데이터가 바뀌었을 수 있어요, 주소가 잘렸을 수도 있어요';
+}
+
+/**
+ * 저장된 방들이 서버에 있는지 한 번씩 확인 (최대 10개 동시, 지우지 않음).
+ * fetchOne(code) -> Response 비슷한 것 ({ status, json() }). 반환: code -> 'ok' | { reason, retiredAt }. 네트워크 오류나 404 밖은 빠짐 (표시 안 함)
+ */
+export async function checkRooms(list, fetchOne) {
+  const out = new Map();
+  await Promise.all(list.slice(0, CHECK_MAX).map(async (e) => {
+    try {
+      const res = await fetchOne(e.code);
+      if (res.status === 200) out.set(e.code, 'ok');
+      else if (res.status === 404) {
+        const body = await res.json().catch(() => ({}));
+        out.set(e.code, { reason: body.reason === 'retired' ? 'retired' : 'unknown', retiredAt: body.retiredAt });
+      }
+    } catch { /* 네트워크 오류는 모름 = 표시 안 함 */ }
+  }));
+  return out;
+}
+
+/** 줄 상태. 없는 방이면 { missing: true, text }, 있거나 모르면 { missing: false } */
+export function rowState(code, results) {
+  const r = results.get(code);
+  return r && r !== 'ok' ? { missing: true, text: missingText(r.reason, r.retiredAt) } : { missing: false };
+}
+
+/** 브라우저 localStorage 를 저장소 모양으로 (막힌 환경은 빈 저장소) */
+export function localMineStore() {
+  return { getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k, v) => localStorage.setItem(k, v) };
+}

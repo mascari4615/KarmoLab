@@ -117,3 +117,14 @@
 .ob-games{justify-self:start}
 .ob-game{font-weight:700;font-size:var(--fs-sm)}
 .ob-game:disabled{opacity:.45;cursor:not-allowed}
+
+/* 서버에 없는 방: 내 방 줄 표시와 없는 방 안내 (이유는 글, 아이콘은 줄 끝) */
+.ob-mine li.ob-gone a{opacity:.6}
+.ob-gone-i{display:inline-flex;color:var(--warn,var(--fg-3))}
+.ob-gone-ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ob-missing{order:0;display:grid;align-content:start;grid-template-columns:auto 1fr;gap:var(--sp-1) var(--sp-3);align-items:start;margin:0 0 var(--sp-3);padding:var(--sp-3);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line-strong)}
+.ob-missing.hide{display:none}
+.ob-missing>svg{grid-row:1/4;width:20px;height:20px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--warn,var(--fg-3))}
+#nfBox p{margin:0;font-size:var(--fs-sm);line-height:1.5}
+#nfSaved{color:var(--fg-3)}
+.ob-missing-act{grid-column:2;display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}

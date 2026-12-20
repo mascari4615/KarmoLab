@@ -86,6 +86,9 @@ export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
 export const INACTIVE_ROOM_TTL_MS = 60 * DAY_MS;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
+/** 묘비 보관 기간과 개수 상한 */
+export const TOMBSTONE_TTL_MS = 90 * DAY_MS;
+export const TOMBSTONE_MAX = 500;
 /** 열람 시각 저장 간격. 열 때마다 전체 파일을 쓰지 않게 */
 const OPENED_SAVE_GAP_MS = 3600e3;
 /** 주간 수집이 남길 몫에 더하는 여유. 멤버 한 묶음 (6회) 이 문턱 확인 뒤 겹친 갱신과 맞물려도 방 몫을 안 넘게 */
@@ -172,6 +175,8 @@ interface State {
   tftAddCallsToday?: { day: string; count: number };
   /** 그날 정리된 방이 풀에서 차지하던 양 (방마다 max(보장 몫, 풀 사용량)). 정리돼도 쓴 호출은 사라지지 않게 roomLimit 의 others 에 더함 */
   retiredSpentToday?: { day: string; count: number };
+  /** 정리된 방 묘비. 방 코드 -> 정리 시각 (ms). 없는 방이 정리돼서인지 알려 주는 용도 (이유는 늘 오래 안 써서) */
+  retired?: Record<string, number>;
 }
 
 export interface StoreOptions {
@@ -385,7 +390,7 @@ export class MapleRoomStore {
     if (!fs.existsSync(this.statePath)) return { version: 1, rooms: {} };
     try {
       const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<State>;
-      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, tftAddCallsToday: parsed.tftAddCallsToday, retiredSpentToday: parsed.retiredSpentToday });
+      return migrate({ version: 1, rooms: parsed.rooms ?? {}, creations: parsed.creations ?? {}, createdToday: parsed.createdToday, addCallsToday: parsed.addCallsToday, tftAddCallsToday: parsed.tftAddCallsToday, retiredSpentToday: parsed.retiredSpentToday, retired: parsed.retired });
     } catch (error) {
       // 깨진 저장본은 덮어쓰기 전에 옆으로 보존
       const aside = `${this.statePath}.corrupt-${Date.now()}`;
@@ -620,7 +625,23 @@ export class MapleRoomStore {
     if (this.state.retiredSpentToday?.day !== today) this.state.retiredSpentToday = { day: today, count: 0 };
     this.state.retiredSpentToday.count += Math.max(this.roomDailyCalls, this.poolSpent(room));
     delete this.state.rooms[room.code];
+    this.bury(room.code, now);
     return true;
+  }
+
+  /** 묘비 기록. 90일 지난 것과 500개 넘는 오래된 것은 버림 */
+  private bury(code: string, now: number): void {
+    const tombs = (this.state.retired ??= {});
+    tombs[code] = now;
+    for (const [c, at] of Object.entries(tombs)) if (now - at > TOMBSTONE_TTL_MS) delete tombs[c];
+    const extra = Object.entries(tombs).sort((a, b) => a[1] - b[1]).slice(0, Math.max(0, Object.keys(tombs).length - TOMBSTONE_MAX));
+    for (const [c] of extra) delete tombs[c];
+  }
+
+  /** 오래 안 써서 정리된 방이면 정리 시각, 아니면 null (90일 지난 묘비는 없는 셈) */
+  retiredAt(code: string): number | null {
+    const at = Object.hasOwn(this.state.retired ?? {}, code) ? this.state.retired![code] : undefined;
+    return at !== undefined && this.now() - at <= TOMBSTONE_TTL_MS ? at : null;
   }
 
   /**

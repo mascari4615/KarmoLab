@@ -14,6 +14,10 @@ const m = (await import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(im
   forgetRoom: (s: Store, code: string) => Entry[];
   agoLabel: (t: number, now?: number) => string;
   MINE_MAX: number;
+  missingText: (reason: string | undefined, retiredAt?: number) => string;
+  checkRooms: (list: Array<{ code: string }>, f: (code: string) => Promise<{ status: number; json: () => Promise<unknown> }>) => Promise<Map<string, unknown>>;
+  rowState: (code: string, results: Map<string, unknown>) => { missing: boolean; text?: string };
+  CHECK_MAX: number;
 };
 const mem = (): Store => { const o = new Map<string, string>(); return { getItem: (k) => o.get(k) ?? null, setItem: (k, v) => void o.set(k, v) }; };
 const code = (i: number) => `room${String(i).padStart(6, '0')}`;
@@ -59,5 +63,37 @@ describe('내 방 보관', () => {
     const mk = (i: number, savedAt: unknown) => ({ code: code(i), editKey: KEY, name: 'x', savedAt });
     s.setItem('maple-room-mine', JSON.stringify([mk(1, 5), mk(2, 'abc'), mk(3, null), { code: code(4), editKey: KEY, name: 'x' }]));
     assert.deepEqual(m.readMine(s).map((e) => e.code), [code(1)]);
+  });
+});
+
+describe('없는 방 이유와 줄 상태', () => {
+  const res = (status: number, body: unknown = {}) => Promise.resolve({ status, json: async () => body });
+  it('정리된 방은 날짜 (KST) 와 함께, 그 밖은 서버가 모르는 방 문구', () => {
+    // 2026-12-18T16:00Z = KST 12-19 01:00
+    assert.equal(m.missingText('retired', Date.parse('2026-12-18T16:00:00Z')), '오래 안 써서 정리된 방이에요 (12월 19일)');
+    assert.match(m.missingText('unknown'), /^이 서버에 이 방이 없어요/);
+    // 시각이 빠진 retired 는 거짓 날짜 대신 모르는 방 문구
+    assert.equal(m.missingText('retired'), m.missingText('unknown'));
+  });
+  it('확인 결과: 200 있음, 404 이유 그대로, 오류와 그 밖은 표시 안 함', async () => {
+    const list = ['a', 'b', 'c', 'd', 'e'].map((c) => ({ code: c }));
+    const out = await m.checkRooms(list, (c) => (c === 'a' ? res(200) : c === 'b' ? res(404, { reason: 'retired', retiredAt: 5 }) : c === 'c' ? res(404, { reason: 'x' }) : c === 'd' ? res(500) : Promise.reject(new Error('net'))));
+    assert.equal(out.get('a'), 'ok');
+    assert.deepEqual(out.get('b'), { reason: 'retired', retiredAt: 5 });
+    assert.deepEqual(out.get('c'), { reason: 'unknown', retiredAt: undefined });
+    assert.equal(out.has('d'), false);
+    assert.equal(out.has('e'), false);
+  });
+  it('최대 10개만 확인', async () => {
+    let n = 0;
+    await m.checkRooms(Array.from({ length: 14 }, (_, i) => ({ code: code(i) })), () => { n++; return res(200); });
+    assert.equal(n, m.CHECK_MAX);
+  });
+  it('줄 상태: 없는 방만 missing, 있거나 모르는 방은 그대로', () => {
+    const results = new Map<string, unknown>([['a', 'ok'], ['b', { reason: 'unknown' }]]);
+    assert.deepEqual(m.rowState('a', results), { missing: false });
+    assert.deepEqual(m.rowState('z', results), { missing: false });
+    assert.equal(m.rowState('b', results).missing, true);
+    assert.match(m.rowState('b', results).text ?? '', /이 서버에 이 방이 없어요/);
   });
 });

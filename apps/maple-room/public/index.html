@@ -38,6 +38,12 @@
 <!-- 첫 화면 (온보딩 개편 2026-12-18). 그림과 동작은 js/onboard.js, 모양은 css/onboarding.css -->
 <section id="start" class="hide ob-start">
   <div class="ob-copy">
+    <div id="nfBox" class="ob-missing hide" role="alert">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <p id="nfText"></p>
+      <p id="nfSaved" class="hide">내 방 목록에 있던 방이에요</p>
+      <div class="ob-missing-act"><button type="button" id="nfForget" class="hide">지우기</button><button type="button" id="nfNew">새 방 만들기</button></div>
+    </div>
     <p class="ob-kicker" data-t="kicker">메이플스토리 친구 리그</p>
     <h1 data-t-html="h1Html">오늘 누가 제일 많이<br>올렸는지 친구들과 겨뤄요</h1>
     <p class="ob-lead" data-t="lead">캐릭터 닉네임만 넣으면 매일 새벽 기록을 모아 순위, 메달, 그래프로 보여 줘요. 로그인 없이 링크 하나로 같이 봐요.</p>
