@@ -137,8 +137,10 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
   const t = opts.table ?? EXP_TABLE;
   const created = isDate(m.created) ? m.created : null;
   const byD = new Map<string, DayPoint>();
+  // rate 가 null 인 점은 메이플 (레벨 있는 게임) 에서만 구멍. 레벨 없는 게임 (롤토체스) 점은 rate 가 늘 null 이고 T 는 어댑터 progress 에서 옴
+  const needsRate = !opts.profile || opts.profile.hasLevels;
   for (const p of m.series ?? []) {
-    if (!p || !isDate(p.d) || typeof p.lv !== 'number' || p.rate == null) continue;
+    if (!p || !isDate(p.d) || typeof p.lv !== 'number' || (needsRate && p.rate == null)) continue;
     if (created && p.d < created) continue;
     if (opts.today && p.d > opts.today) continue;
     byD.set(p.d, p);
@@ -169,7 +171,8 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
   for (const p of raw) {
     const prev = days[days.length - 1];
     // 가상 출발점과 첫 실제 점 사이는 메우지 않음 (그 사이 성장은 모름. 보간하면 가짜 레벨업, 고지 도착, 이어달리기가 생김)
-    if (prev && !prev.virtual) {
+    // 배치 전 점 (T < 0, 어댑터 progress 가 -1n) 과도 메우지 않음: 보간은 가짜 점수를 만듦
+    if (prev && !prev.virtual && prev.T >= 0n && p.T >= 0n) {
       const gap = dayDiff(prev.d, p.d);
       for (let k = 1; k < gap; k++) {
         const T = prev.T + ((p.T - prev.T) * BigInt(k)) / BigInt(gap);
@@ -181,7 +184,8 @@ export function buildTrack(m: MemberInput, opts: BuildOptions = {}): Track {
     days.push({ ...p });
   }
   // 가상 출발점 바로 뒤 첫 실제 점은 증가 없음 (null): 기록 1점뿐인 멤버가 Lv1 부터의 전부를 하루 증가로 받지 않게
-  for (let i = 1; i < days.length; i++) days[i].gain = days[i - 1].virtual ? null : days[i].T - days[i - 1].T;
+  // 배치 전 점 (T < 0) 쪽 증가도 null (배치 전 -> 첫 랭크 점수를 하루 증가로 받지 않게). 메이플은 T 가 늘 0 이상이라 영향 없음
+  for (let i = 1; i < days.length; i++) days[i].gain = days[i - 1].virtual || days[i - 1].T < 0n || days[i].T < 0n ? null : days[i].T - days[i - 1].T;
   return { id: m.id, name: m.name, cls: m.cls ?? '', created, days, byDate: new Map(days.map((x) => [x.d, x])), ...(opts.profile ? { profile: opts.profile } : {}) };
 }
 

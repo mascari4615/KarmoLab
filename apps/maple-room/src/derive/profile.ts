@@ -6,17 +6,14 @@
  * - 프로필이 없으면 (옛 호출 전부) 메이플. 트랙과 방에는 메이플이 아닐 때만 profile 이 붙음 (메이플 출력은 이 층이 없던 때와 같음)
  * 순수 함수. exp.ts 는 이 파일의 타입만 가져옴 (순환 없음)
  */
-import type { GameAdapter } from '../games/adapter.ts';
+import type { GameAdapter, ProgressInput } from '../games/adapter.ts';
 import { formatExp, formatPct } from './common.ts';
 import { EXP_TABLE, totalExp, type ExpTable } from './exp.ts';
 
 export type GainKind = 'monotonic' | 'signed';
 
-/** 저장된 점에서 파생이 읽는 두 값 (Point 의 lv, rate) */
-export interface ProgressPoint {
-  lv: number;
-  rate: number | null;
-}
+/** 저장된 점에서 파생이 읽는 값 (Point 의 lv, rate + 게임별 추가 칸. 롤토체스는 rankScore, tier, rank) */
+export type ProgressPoint = ProgressInput;
 
 export interface GameProfile {
   id: string;
@@ -60,7 +57,11 @@ export function buildProfile(id: string, adapter: Pick<GameAdapter, 'progress' |
     gainKind: traits.gainKind,
     hasLevels: traits.hasLevels,
     gainUnit: traits.gainUnit,
-    progress: (p) => BigInt(Math.round(adapter.progress(p))),
+    // 어댑터 progress 는 number 나 bigint (롤토체스는 bigint, 배치 전 -1n). Math.round 에 bigint 를 넣으면 던짐
+    progress: (p) => {
+      const v = adapter.progress(p);
+      return typeof v === 'bigint' ? v : BigInt(Math.round(v));
+    },
     formatProgress: (p) => adapter.formatProgress(p),
     levelLabel: (lv) => adapter.levelLabel({ lv }),
     formatGain: signedGain(traits.gainUnit),

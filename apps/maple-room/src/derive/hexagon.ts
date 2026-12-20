@@ -41,7 +41,8 @@ export function rawAxes(tr: Track, asOf: string): AxisValues {
   const g14 = recentGains(tr, asOf, 14);
   const sym = lastWith(tr, asOf, (x) => symbolProgress(x.symbols)?.ratio ?? null);
   return {
-    exp: real ? Number(real.T) : null,
+    // 배치 전 점 (T = -1) 은 0 으로: 음수 축값이 점수와 등급을 깨지 않게 (메이플은 T 가 늘 0 이상이라 같음)
+    exp: real ? Math.max(0, Number(real.T)) : null,
     pace: a7 == null ? null : Number(a7 > 0n ? a7 : 0n),
     steady: g14.length >= STEADY_MIN_GAINS ? g14.filter((g) => g > 0n).length / g14.length : null,
     power: lastWith(tr, asOf, (x) => x.power),
