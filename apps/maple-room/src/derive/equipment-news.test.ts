@@ -41,12 +41,12 @@ test('어제 대비 소식이 쌓이고 놀림이 붙는다, 전체 스냅샷은
   let log = addSnapshot(emptyLog(), d0, '2026-12-14', '친구A');
   const d1 = edit(d0, '무기', (it) => { it.star = 22; });
   log = addSnapshot(log, d1, '2026-12-15', '친구A');
-  assert.deepEqual(log.news.map((n) => [n.text, n.score, n.tease]), [['친구A 무기 22성', 100, '진짜로?']]);
+  assert.deepEqual(log.news.map((n) => [n.text, n.score, n.tease]), [['친구A 무기 22성', 100, '22성 이상']]);
   const d2 = edit(d1, '모자', (it) => { it.star = 3; it.pot = [parseOptionLine('INT +3%')!]; it.flame = { int: 10 }; });
   log = addSnapshot(log, d2, '2026-12-16', '친구A');
   const boom = log.news.find((n) => n.d === '2026-12-16')!;
   assert.equal(boom.kind, 'destroy_suspect');
-  assert.match(boom.text, /터졌나\?/);
+  assert.match(boom.text, /파괴 추정/);
   assert.ok(boom.tease);
   assert.equal(log.full.length, FULL_KEEP);
   assert.deepEqual(log.full.map((s) => s.d), ['2026-12-15', '2026-12-16']);

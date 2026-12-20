@@ -131,10 +131,10 @@ const sameBrief = (a: DaySummary, b: DaySummary) => JSON.stringify(a.slots) === 
 /** 소식 옆 한마디. 파괴 추정은 확정 표현 금지 (6.3) */
 export function teaseOf(e: EquipEvent): string | undefined {
   switch (e.kind) {
-    case 'destroy_suspect': return '오늘은 다들 위로해 주세요';
-    case 'star_down': return '별이 하나 떨어졌어요';
-    case 'pot_reset': return e.score === 20 ? '돌렸는데 더 나빠짐' : undefined;
-    case 'star_up': return typeof e.after === 'number' && e.after >= 22 ? '진짜로?' : undefined;
+    case 'destroy_suspect': return '위로의 시간';
+    case 'star_down': return '별 하나 하락';
+    case 'pot_reset': return e.score === 20 ? '재설정 후 하락' : undefined;
+    case 'star_up': return typeof e.after === 'number' && e.after >= 22 ? '22성 이상' : undefined;
     case 'pot_grade_up': return e.after === '레전드리' ? '축하 박수' : undefined;
     default: return undefined;
   }

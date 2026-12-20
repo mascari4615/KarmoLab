@@ -98,7 +98,7 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   if (first && end && spanDays > 0) {
     const avg = (end.T - first.T) / BigInt(spanDays);
     stats.push({ key: 'avg', label: '평균 일일', value: formatExp(avg), sub: `레벨 ${((lvPct(end) - lvPct(first)) / spanDays).toFixed(1)}% / 일, ${spanDays}일` });
-  } else stats.push({ key: 'avg', label: '평균 일일', value: null, note: stale ?? '기록 둘째 날부터' });
+  } else stats.push({ key: 'avg', label: '평균 일일', value: null, note: stale ?? '기록 2일부터' });
 
   // 2. 최대 하루: 전날도 실제 점인 날만 (구멍 뒤 몰린 증가 제외)
   let best: { d: string; g: bigint } | null = null;
@@ -107,7 +107,7 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
     if (g != null && g > 0n && (!best || g > best.g)) best = { d: x.d, g };
   }
   const anyClean = win.some((x) => cleanGain(tr, x) != null);
-  stats.push(best ? { key: 'max', label: '최대 하루', value: formatExp(best.g), sub: best.d } : { key: 'max', label: '최대 하루', value: null, note: real.length < 2 ? '기록 둘째 날부터' : stale ? stale : anyClean ? `최근 ${SUMMARY_WINDOW_DAYS}일 성장한 날 없음` : '이어진 이틀 기록이 생기면' });
+  stats.push(best ? { key: 'max', label: '최대 하루', value: formatExp(best.g), sub: best.d } : { key: 'max', label: '최대 하루', value: null, note: real.length < 2 ? '기록 2일부터' : stale ? stale : anyClean ? `최근 ${SUMMARY_WINDOW_DAYS}일 성장한 날 없음` : '이어진 이틀 기록이 생기면' });
 
   // 3. 휴식일: 창 안 실제 점 중 증가 0 인 날 (오늘은 아직 안 끝나 빼고, 구멍 날은 모르는 날이라 뺌)
   const judged = win.filter((x) => x.d !== today && x.gain != null);
@@ -122,17 +122,17 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   const todayPending = !todayX || todayX.gain == null || todayX.gain <= 0n;
   const now = todayPending ? streakAt(tr, addDays(today, -1)) : streakAt(tr, today);
   const longest = bestStreak(tr, today);
-  stats.push(real.length >= 2 ? { key: 'streak', label: '연속 성장', value: `${now}일`, sub: `최장 ${longest}일${todayPending && now && todayX ? ', 오늘 기다리는 중' : ''}` } : { key: 'streak', label: '연속 성장', value: null, note: '기록 둘째 날부터' });
+  stats.push(real.length >= 2 ? { key: 'streak', label: '연속 성장', value: `${now}일`, sub: `최장 ${longest}일${todayPending && now && todayX ? ', 오늘 기다리는 중' : ''}` } : { key: 'streak', label: '연속 성장', value: null, note: '기록 2일부터' });
 
   // 5. 마지막 레벨업: 이웃한 실제 점 사이 레벨이 오른 마지막 날 (사이에 구멍이 있으면 「약」)
   let up: { d: string; to: number; approx: boolean } | null = null;
   for (let i = 1; i < real.length; i++) if (real[i].lv > real[i - 1].lv) up = { d: real[i].d, to: real[i].lv, approx: dayDiff(real[i - 1].d, real[i].d) > 1 };
-  stats.push(up ? { key: 'levelup', label: '마지막 레벨업', value: up.d, sub: `Lv.${up.to}${up.approx ? ' (구멍 사이, 약)' : ''}` } : { key: 'levelup', label: '마지막 레벨업', value: null, note: real.length < 2 ? '기록 둘째 날부터' : '기록 안에 레벨업 없음' });
+  stats.push(up ? { key: 'levelup', label: '마지막 레벨업', value: up.d, sub: `Lv.${up.to}${up.approx ? ' (구멍 사이, 약)' : ''}` } : { key: 'levelup', label: '마지막 레벨업', value: null, note: real.length < 2 ? '기록 2일부터' : '기록 안에 레벨업 없음' });
 
   // 6. 다음 레벨 예상: 경험치표 총 경험치 / 최근 7일 평균 (exp.ts daysToLevel)
   const next = last ? daysToLevel(tr, last.lv + 1, today, room.table) : null;
   const a7 = pace(tr, today);
-  const etaWhy = real.length < 2 ? '기록 둘째 날부터' : a7 == null || a7 <= 0n ? '최근 7일 성장이 없어 못 냄' : '지금 페이스로는 10년 넘게 걸림';
+  const etaWhy = real.length < 2 ? '기록 2일부터' : a7 == null || a7 <= 0n ? '최근 7일 성장 없음' : '지금 페이스로는 10년 넘게 걸림';
   stats.push(next != null && last ? { key: 'eta', label: '다음 레벨 예상', value: addDays(today, next), sub: `Lv.${last.lv + 1}, ${next <= 0 ? '오늘' : `${next}일 뒤`}` } : { key: 'eta', label: '다음 레벨 예상', value: null, note: etaWhy });
 
   // 7. 시즌 누적: 첫 화면 시즌 레이스 (bundle.ts seasonRace) 와 같은 기준점. 출발일 = max(시즌 시작, 방 첫 기록),
@@ -141,7 +141,7 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   const start = roomFirst > seasonStart ? roomFirst : seasonStart;
   const base = lastOnOrBefore(tr, start) ?? tr.days[0] ?? null;
   if (base && last && last.d > base.d) stats.push({ key: 'season', label: '시즌 누적', value: gainText(last.T - base.T), sub: base.virtual ? `생성 (Lv.1) 부터, Lv.${last.lv}` : `${base.d} 부터, Lv.${base.lv} → Lv.${last.lv}` });
-  else stats.push({ key: 'season', label: '시즌 누적', value: null, note: '시즌 기록 둘째 날부터' });
+  else stats.push({ key: 'season', label: '시즌 누적', value: null, note: '시즌 기록 2일부터' });
 
   // 8. 방 안 순위 변화: 오늘과 7일 전 (방 기록이 그보다 짧으면 이 멤버 첫 기록일)
   const rankNow = ranksOn(room, today).get(tr.id) ?? null;
@@ -151,10 +151,10 @@ function summaryStats(room: DerivedRoom, tr: Track, seasonStart: string) {
   if (rankNow != null && rankThen != null) {
     const delta = rankThen - rankNow;
     stats.push({ key: 'rank', label: '방 안 순위', value: `${rankNow}위`, sub: `${thenD} ${rankThen}위에서 ${delta > 0 ? `${delta}계단 올라감` : delta < 0 ? `${-delta}계단 내려감` : '그대로'}`, tone: delta > 0 ? 'up' : delta < 0 ? 'down' : undefined });
-  } else stats.push({ key: 'rank', label: '방 안 순위', value: rankNow != null ? `${rankNow}위` : null, sub: rankNow != null ? '비교는 기록 둘째 날부터' : undefined, note: rankNow == null ? '기록이 생기면' : undefined });
+  } else stats.push({ key: 'rank', label: '방 안 순위', value: rankNow != null ? `${rankNow}위` : null, sub: rankNow != null ? '비교는 기록 2일부터' : undefined, note: rankNow == null ? '기록이 생기면' : undefined });
 
   const missing = stats.filter((s) => s.value == null).length;
-  const fill = real.length === 0 ? '기록이 아직 없어요. 첫 갱신 뒤에 채워져요' : real.length <= 2 && missing ? `기록 ${real.length}일째라 ${missing}칸이 비어 있어요. 빈 칸마다 아래에 채워지는 때를 적었어요` : null;
+  const fill = real.length === 0 ? '기록 대기' : real.length <= 2 && missing ? `기록 ${real.length}일째, 대기 ${missing}칸` : null;
   return { stats, fill, realDays: real.length };
 }
 
@@ -229,7 +229,7 @@ function changeList(m: SummaryMember) {
   });
   return {
     groups,
-    held: [{ field: '닉네임', reason: '하루 점에 닉네임을 남기지 않고 지금 이름 하나만 저장해서 바뀐 날을 모름 (갱신은 ocid 로 따라가 이름만 덮어씀)' }],
+    held: [{ field: '닉네임', reason: '변경일 기록 없음 (현재 닉네임만 저장)' }],
   };
 }
 
@@ -261,7 +261,7 @@ function weekdayPattern(tr: Track, today: string) {
   return {
     days,
     lossDays,
-    note: days === 0 ? '이어진 이틀 기록이 생기면 보여요' : days < 7 ? `하루 증가가 ${days}일뿐이라 요일 차이가 아직 안 보여요 (7일부터)` : null,
+    note: days === 0 ? '연속 2일 기록부터' : days < 7 ? `하루 증가 ${days}일 (요일 비교는 7일부터)` : null,
     rows: order.map((w, i) => ({
       label: WEEKDAY_LABEL[w],
       count: cnt[w],

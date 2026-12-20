@@ -40,17 +40,17 @@ export function dayNotes(room: DerivedRoom, asOf: string = room.today): DayNote[
   return room.tracks.map((tr): DayNote => {
     const p = dayOf(tr, asOf);
     const base = { memberId: tr.id, name: tr.name, live: Boolean(p?.live) };
-    if (!p || p.virtual) return { ...base, text: '오늘 기록을 아직 못 받았어요', kind: 'none', gainText: null };
+    if (!p || p.virtual) return { ...base, text: '오늘 기록 대기', kind: 'none', gainText: null };
     const lvText = `Lv.${p.lv} ${formatPct(p.rate, 2)}%`;
     if (realDays(tr, asOf).length <= 1 || p.gain == null) {
       // 생성일 문장은 만든 지 한 달 안 캐릭터만 (몇 년 된 캐릭터의 「생성 1021일 만에」 는 뜻이 없음)
-      const text = tr.created && tr.created <= asOf && dayDiff(tr.created, asOf) < 30 ? `생성 ${dayDiff(tr.created, asOf) + 1}일 만에 ${lvText}` : `기록 첫날 ${lvText}, 내일부터 비교해요`;
+      const text = tr.created && tr.created <= asOf && dayDiff(tr.created, asOf) < 30 ? `생성 ${dayDiff(tr.created, asOf) + 1}일 만에 ${lvText}` : `기록 첫날 ${lvText}`;
       return { ...base, text, kind: 'first', gainText: null };
     }
     const g = p.gain;
     if (g <= 0n) {
       const idle = idleDays(tr, asOf);
-      return { ...base, text: idle >= 2 ? `${idle}일째 그대로 (${lvText})` : `오늘은 아직 그대로 (${lvText})`, kind: 'flat', gainText: null };
+      return { ...base, text: idle >= 2 ? `${idle}일째 그대로 (${lvText})` : `오늘 변화 없음 (${lvText})`, kind: 'flat', gainText: null };
     }
     const parts: string[] = [];
     const prev = dayOf(tr, addDays(asOf, -1));

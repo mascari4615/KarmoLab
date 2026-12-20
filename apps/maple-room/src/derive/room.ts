@@ -35,7 +35,7 @@ export interface Relay {
 export function relay(room: DerivedRoom, asOf: string = room.today, start?: string): Relay {
   // 비교할 증가가 아직 하나도 없으면 (첫날, 빈 방) 세지 않음. 가상 출발점 바로 뒤 점은 증가가 없어 여기 걸림
   const anyGain = room.tracks.some((t) => t.days.some((x) => x.d <= asOf && x.gain != null && (!start || x.d >= start)));
-  if (!anyGain) return { days: 0, best: 0, atRisk: false, text: room.tracks.length ? '방 이어달리기는 내일부터 세요' : '' };
+  if (!anyGain) return { days: 0, best: 0, atRisk: false, text: room.tracks.length ? '방 이어달리기 기록 2일부터' : '' };
   const firstRecord = room.tracks.flatMap((t) => t.days.filter((x) => !x.virtual).map((x) => x.d)).sort()[0] ?? asOf;
   const base = start && start > firstRecord ? start : firstRecord;
   // 출발선 = 첫 기록 날 (그날은 증가가 없어 성장일로 못 셈)
@@ -53,7 +53,7 @@ export function relay(room: DerivedRoom, asOf: string = room.today, start?: stri
     run = counted(x) ? run + (run === 0 && startLine && x === addDays(base, 1) ? 2 : 1) : 0;
     best = Math.max(best, run);
   }
-  const text = atRisk ? `방 이어달리기 ${days}일째, 오늘 아무도 안 뛰었어요` : days > 0 ? `방 이어달리기 ${days}일째` : '방 이어달리기가 끊겼어요. 오늘 누가 다시 시작할까요';
+  const text = atRisk ? `방 이어달리기 ${days}일째, 오늘 성장 없음` : days > 0 ? `방 이어달리기 ${days}일째` : '방 이어달리기 중단';
   return { days, best, atRisk, text };
 }
 
@@ -134,14 +134,14 @@ export interface TodayLine {
 /** spectators = 구경만 멤버 id (2차 B15). 「오늘 1등」 줄에서만 뺌 (추월, 도착 소식은 그대로) */
 export function todayLine(room: DerivedRoom, asOf: string = room.today, spectators: ReadonlySet<string> = new Set()): TodayLine {
   const levels = hasLevels(room);
-  if (room.tracks.length === 0) return { kind: 'waiting', text: '닉네임을 넣으면 오늘부터 기록이 쌓여요' };
+  if (room.tracks.length === 0) return { kind: 'waiting', text: '멤버 없음' };
   if (isFirstDay(room, asOf)) {
     const top = room.tracks
       .map((t) => ({ t, p: lastOnOrBefore(t, asOf) }))
       .filter((r) => r.p && !r.p.virtual)
       .sort((a, b) => (b.p!.T > a.p!.T ? 1 : -1))[0];
-    const tail = top ? (levels ? ` 지금 가장 높은 레벨 ${top.t.name} Lv.${top.p!.lv}` : ` 지금 가장 앞선 ${top.t.name} ${profileOf(room).formatProgress(top.p!)}`) : '';
-    return { kind: 'first_day', text: `기록 첫날이에요. 내일부터 누가 얼마나 올랐는지 보여요.${tail}` };
+    const tail = top ? (levels ? `, 최고 레벨 ${top.t.name} Lv.${top.p!.lv}` : `, 선두 ${top.t.name} ${profileOf(room).formatProgress(top.p!)}`) : '';
+    return { kind: 'first_day', text: `기록 첫날${tail}` };
   }
   const passes = overtakes(room, asOf).filter((o) => o.d === asOf);
   if (passes.length) {
@@ -160,7 +160,7 @@ export function todayLine(room: DerivedRoom, asOf: string = room.today, spectato
   const rows = room.tracks
     .map((t) => ({ t, g: gainOn(t, asOf), cur: dayOf(t, asOf), prev: dayOf(t, addDays(asOf, -1)) }))
     .filter((r) => r.g != null && r.g > 0n && r.cur && r.prev && !spectators.has(r.t.id));
-  if (rows.length === 0) return { kind: 'nobody', text: hasAnyGain(room, asOf) ? '오늘은 아직 아무도 안 뛰었어요' : '오늘 기록을 기다리는 중이에요' };
+  if (rows.length === 0) return { kind: 'nobody', text: hasAnyGain(room, asOf) ? '오늘 성장 없음' : '오늘 기록 대기' };
   const top = rows.reduce((a, b) => (b.g! > a.g! ? b : a));
   if (!levels) return { kind: 'mvp', text: `오늘 1등 ${top.t.name} ${profileOf(room).formatGain(top.g!)}` };
   const pct = gainPercent(top.prev!, top.cur!);

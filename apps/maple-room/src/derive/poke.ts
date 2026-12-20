@@ -42,7 +42,7 @@ export function wokeNews(room: DerivedRoom, pokes: PokeIn[], from: string, to: s
   for (const t of room.tracks) {
     const byDay = new Map<string, Set<string>>();
     for (const p of pokes) if (p.to === t.id && p.d >= from && p.d <= to) byDay.set(p.d, (byDay.get(p.d) ?? new Set()).add(p.v));
-    for (const [d, set] of byDay) if (grewOn(t, d)) out.push({ d, memberId: t.id, name: t.name, pokes: set.size, text: `${t.name} 찔리고 일어남 (${set.size}명이 찔렀어요)` });
+    for (const [d, set] of byDay) if (grewOn(t, d)) out.push({ d, memberId: t.id, name: t.name, pokes: set.size, text: `${t.name} 찔리고 일어남 (찌름 ${set.size}명)` });
   }
   return out.sort((a, b) => b.d.localeCompare(a.d) || b.pokes - a.pokes || a.name.localeCompare(b.name));
 }

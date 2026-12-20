@@ -205,7 +205,7 @@ test('스타포스 파괴 추정 (b): 같은 이름, 별 급락, 잠재와 추�
   assert.equal(ev[0].kind, 'destroy_suspect');
   assert.equal(ev[0].score, 90);
   const news = newsFeed('친구A', ev);
-  assert.equal(news[0].text, '친구A 무기 터졌나? (도전자의 스펠링스태프 18성, 지금 0성)');
+  assert.equal(news[0].text, '친구A 무기 파괴 추정 (도전자의 스펠링스태프 18성, 지금 0성)');
 });
 
 test('스타포스 파괴 추정 (a): 18성 모자가 모든 프리셋에서 사라짐', () => {
@@ -215,7 +215,7 @@ test('스타포스 파괴 추정 (a): 18성 모자가 모든 프리셋에서 사
   const ev = diffEquipment(parseEquipment(y), parseEquipment(t));
   assert.equal(ev.length, 1);
   assert.equal(ev[0].kind, 'destroy_suspect');
-  assert.equal(newsFeed('친구A', ev)[0].text, '친구A 모자 터졌나? (도전자의 모자 18성, 지금 비어 있음)');
+  assert.equal(newsFeed('친구A', ev)[0].text, '친구A 모자 파괴 추정 (도전자의 모자 18성, 지금 비어 있음)');
 });
 
 test('스타포스 하락 (같은 개체, 잠재 그대로)', () => {

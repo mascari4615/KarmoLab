@@ -120,7 +120,7 @@ describe('찌르기 (B1)', () => {
     const v = await view();
     assert.equal(v.poke.woke.length, 1);
     assert.equal(v.poke.woke[0].memberId, 'demo00000003');
-    assert.match(v.poke.woke[0].text, /찔리고 일어남 \(1명이 찔렀어요\)/);
+    assert.match(v.poke.woke[0].text, /찔리고 일어남 \(찌름 1명\)/);
   });
 });
 

@@ -2,7 +2,7 @@
  * 그래프 사건 표식 (B27). 멤버 레벨 진행선 (레벨 + 경험치%/100, 실제 점만) 위에 사건 표식.
  * - 레벨 고지: 200 위 5단위 (200, 205, ...) 에 처음 닿은 날 (titles.ts arrivalAt, 나눠 채운 날 도착은 est). 시즌 전 도착은 안 셈
  * - 장비 대박: 장비 소식 중 별 강화 (star_up), 잠재 등급 상승 (pot_grade_up), 에디 등급 상승 (add_grade_up) 의 중요도 60 이상
- * - 터졌나: 장비 소식 destroy_suspect (파괴 추정)
+ * - 파괴 표식: 장비 소식 destroy_suspect (파괴 추정)
  * - 그래프는 실제 관측 점만 그리고 표식은 그날 점 위 (그날 점이 없으면 앞 점 높이)
  */
 import { lastOnOrBefore, realDays, type DerivedRoom } from './exp.ts';

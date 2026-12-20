@@ -43,7 +43,7 @@ describe('찌르기 판정 (B1)', () => {
     ];
     const w = wokeNews(room, pokes, '2026-12-11', '2026-12-17');
     assert.equal(w.length, 1);
-    assert.deepEqual([w[0].memberId, w[0].pokes, w[0].text], ['a', 2, '가 찔리고 일어남 (2명이 찔렀어요)']);
+    assert.deepEqual([w[0].memberId, w[0].pokes, w[0].text], ['a', 2, '가 찔리고 일어남 (찌름 2명)']);
   });
 });
 

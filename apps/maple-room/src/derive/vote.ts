@@ -99,12 +99,12 @@ export function judgeWeek(room: DerivedRoom, ws: string, ballots: Ballot[], cloc
     ? mvp
       ? `지금까지 1등 ${names} (주가 끝나면 확정)`
       : open
-        ? '아직 아무도 안 올랐어요'
-        : '1등은 내일부터 보여요 (어제 기록과 비교해서)'
+        ? '성장 없음'
+        : '기록 2일부터'
     : !mvp
       ? open
-        ? `${label} MVP 없음 (아무도 안 올랐어요)`
-        : `${label} 기록이 모자라 판정 없음`
+        ? `${label} MVP 없음 (성장 없음)`
+        : `${label} 판정 없음 (기록 부족)`
       : prophets.length
         ? `${label} MVP ${names}, 예언자 ${prophets.join(', ')}`
         : `${label} MVP ${names}, 맞힌 사람 없음`;
@@ -154,7 +154,7 @@ export function frozenResult(ws: string, frozen: FrozenWeek, ballots: Ballot[]):
   const prophets = ballots.filter((b) => ids.has(b.pick)).map((b) => b.name);
   const label = `${shortDate(ws)} ~ ${shortDate(addDays(ws, 6))}`;
   const names = frozen.mvp.map((m) => m.name).join(', ');
-  const text = !frozen.mvp.length ? `${label} MVP 없음 (아무도 안 올랐어요)` : prophets.length ? `${label} MVP ${names}, 예언자 ${prophets.join(', ')}` : `${label} MVP ${names}, 맞힌 사람 없음`;
+  const text = !frozen.mvp.length ? `${label} MVP 없음 (성장 없음)` : prophets.length ? `${label} MVP ${names}, 예언자 ${prophets.join(', ')}` : `${label} MVP ${names}, 맞힌 사람 없음`;
   return { week: ws, label, final: true, mvp: frozen.mvp, mvpGainText: frozen.mvpGainText, voters: ballots.length, prophets, tally: tallyOf(ballots), text };
 }
 

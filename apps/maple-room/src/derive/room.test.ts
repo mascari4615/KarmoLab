@@ -14,10 +14,10 @@ test('방 이어달리기', () => {
   const ri = relay(idle);
   // 12/15 첫 기록 (출발선) + 12/16 성장 = 2일째, 12/17 은 아직 아무도 안 뜀
   assert.deepEqual([ri.days, ri.atRisk], [2, true]);
-  assert.equal(ri.text, '방 이어달리기 2일째, 오늘 아무도 안 뛰었어요');
+  assert.equal(ri.text, '방 이어달리기 2일째, 오늘 성장 없음');
   // 첫날 (비교할 증가가 없음) 은 세지 않음. 시즌 캐릭터 가상 출발점이 있어도 같음 (모의 방 첫날 50일째 회귀)
   const first = relay(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]])] }));
-  assert.deepEqual([first.days, first.text], [0, '방 이어달리기는 내일부터 세요']);
+  assert.deepEqual([first.days, first.text], [0, '방 이어달리기 기록 2일부터']);
   const seasonFirst = relay(buildRoom({ members: [mk('a', [['2026-12-17', 232, 1]], { created: '2026-10-29' })] }, { virtualStart: true }));
   assert.deepEqual([seasonFirst.days, seasonFirst.best], [0, 0]);
   assert.equal(relay(buildRoom({ members: [] })).text, '');
@@ -53,13 +53,13 @@ test('오늘의 한 줄: 우선순위 (첫날 > 추월 > 고지 > 1등 > 아무�
   assert.deepEqual(todayLine(room, '2026-12-14'), { kind: 'mvp', text: '오늘 1등 늦깎이 +176.9% (약 3,742억, Lv.253 -> 255)' });
   assert.equal(todayLine(room, '2026-11-12').text, '오늘 1등 꾸준토끼 +31.3% (약 473억)');
   const first = buildRoom({ members: [mk('농끈배메', [['2026-12-17', 266, 3]]), mk('티메토', [['2026-12-17', 260, 50]])] });
-  assert.deepEqual(todayLine(first), { kind: 'first_day', text: '기록 첫날이에요. 내일부터 누가 얼마나 올랐는지 보여요. 지금 가장 높은 레벨 농끈배메 Lv.266' });
+  assert.deepEqual(todayLine(first), { kind: 'first_day', text: '기록 첫날, 최고 레벨 농끈배메 Lv.266' });
   const input = demoInput();
   member(input, '늦깎이').series.push({ d: '2026-12-18', lv: 259, rate: 70, power: 46000000, union: 5310 });
   member(input, '주말전사').series.push({ d: '2026-12-18', lv: 259, rate: 80, power: 48560000, union: 6550 });
   assert.deepEqual(todayLine(buildRoom(input, seasonOpts)), { kind: 'overtake', text: '주말전사가 늦깎이를 추월' });
   const still = buildRoom({ members: [mk('a', [['2026-12-16', 200, 1], ['2026-12-17', 200, 1]])] });
-  assert.deepEqual(todayLine(still), { kind: 'nobody', text: '오늘은 아직 아무도 안 뛰었어요' });
+  assert.deepEqual(todayLine(still), { kind: 'nobody', text: '오늘 성장 없음' });
   const lvUp = buildRoom({ members: [mk('a', [['2026-12-16', 201, 90], ['2026-12-17', 202, 10]])] });
   assert.equal(todayLine(lvUp).text.endsWith(', Lv.201 -> 202)'), true);
   assert.equal(todayLine(buildRoom({ members: [] })).kind, 'waiting');

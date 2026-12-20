@@ -44,7 +44,7 @@ describe('요약 지표 8칸', () => {
     assert.match(stat(r, 'season').value!, /^\+/);
     // 휴식일, 마지막 레벨업 (기록 안에 레벨업 없음) 두 칸
     assert.match(stat(r, 'levelup').note!, /레벨업 없음/);
-    assert.match(r!.fill!, /기록 2일째라 2칸/);
+    assert.match(r!.fill!, /기록 2일째, 대기 2칸/);
   });
 
   it('휴식일: 증가 0 인 날만, 오늘 0 은 안 끝나 빼고, 구멍 날은 모르는 날이라 뺌', () => {

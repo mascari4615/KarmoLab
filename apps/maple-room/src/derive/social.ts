@@ -280,7 +280,7 @@ export function goalView(room: DerivedRoom, g: GoalIn, asOf: string): GoalView |
   const p = pace(t, asOf);
   const base = { memberId: t.id, name: t.name, level: g.level, by: g.by, set: g.set, lv: now.lv, rate: now.rate, daysLeft, progress };
   if (left <= 0n) return { ...base, progress: 1, state: 'done', needText: null, paceText: null, text: `Lv${g.level} 도착. 약속 지킴` };
-  if (asOf > g.by) return { ...base, state: 'missed', needText: null, paceText: null, text: `기한이 지났어요. Lv${g.level} 까지 ${formatExp(left)} 남음` };
+  if (asOf > g.by) return { ...base, state: 'missed', needText: null, paceText: null, text: `기한 지남, Lv${g.level} 까지 ${formatExp(left)}` };
   const days = BigInt(Math.max(1, daysLeft + 1));
   const need = left / days;
   const ahead = p != null && p >= need;
@@ -391,7 +391,7 @@ export function judgeBet(room: DerivedRoom, bet: BetIn, clockDay: string): BetVi
   const winner = done && cmp !== 0 ? (cmp > 0 ? A : B) : null;
   const loser = winner ? (winner === A ? B : A) : null;
   const text = !done
-    ? bet.metric === 'level' ? `누가 먼저 Lv${bet.level} 에 닿을까` : `${shortDate(addDays(bet.week, 6))} 이 지나면 판정`
+    ? bet.metric === 'level' ? `Lv${bet.level} 선착` : `${shortDate(addDays(bet.week, 6))} 마감 뒤 판정`
     : winner ? `${winner.name} 승` : '비김';
   return { ...head, a: { memberId: A.id, name: A.name, value: av }, b: { memberId: B.id, name: B.name, value: bv }, state: done ? 'done' : 'open', winner: winner?.id ?? null, loserName: loser?.name ?? null, text };
 }

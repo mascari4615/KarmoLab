@@ -557,7 +557,7 @@ export function newsLine(character: string, e: EquipEvent): NewsLine {
   switch (e.kind) {
     case 'star_up': text = `${p} ${e.after}성`; break;
     case 'star_down': text = `${p} 스타포스 하락 (${e.before}성에서 ${e.after}성)`; break;
-    case 'destroy_suspect': text = `${p} 터졌나? (${e.name} ${e.before}성${e.after == null ? ', 지금 비어 있음' : `, 지금 ${e.after}성`})`; break;
+    case 'destroy_suspect': text = `${p} 파괴 추정 (${e.name} ${e.before}성${e.after == null ? ', 지금 비어 있음' : `, 지금 ${e.after}성`})`; break;
     case 'pot_grade_up': text = label ? `${p} ${e.after} 달성, ${label}` : `${p} ${e.after} 달성`; break;
     case 'pot_reset': text = label ? `${p} ${label}` : `${p} 잠재 재설정`; break;
     case 'add_grade_up': text = label ? `${p} 에디셔널 ${e.after} 달성, ${label}` : `${p} 에디셔널 ${e.after} 달성`; break;
