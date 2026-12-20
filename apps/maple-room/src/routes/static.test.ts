@@ -34,6 +34,20 @@ after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
+/** 관리 화면 주소와 운영 안내는 공개 결과물에 안 나감 (사용자 2026-12-21) */
+const PRIVATE = /dash\.mascari4615|\bDash\b|#machines|Mois2|운영자/;
+
+describe('공개 결과물에 관리 화면 흔적 없음', () => {
+  it('화면 파일 전부 (주석 포함)', () => {
+    const files = (fs.readdirSync(publicDir, { recursive: true }) as string[]).filter((f) => /\.(?:html|js|css|json|svg|txt|webmanifest)$/.test(f));
+    assert.ok(files.length > 20);
+    assert.deepEqual(files.filter((f) => PRIVATE.test(fs.readFileSync(path.join(publicDir, f), 'utf8'))), []);
+  });
+  it('서버가 만드는 응답: 첫 화면, 약관, 만들기 상태, 예시 방, 없는 공유 링크', async () => {
+    for (const url of ['/', '/legal', '/api/rooms', '/api/demo', '/s/aaaaaaaaaaaa', '/healthz']) assert.doesNotMatch(await (await fetch(base + url)).text(), PRIVATE, url);
+  });
+});
+
 describe('화면 파일 캐시 깨기', () => {
   it('셸은 no-store, 참조는 /v/<id>/, 그 경로는 immutable, healthz build 와 같은 id', async () => {
     const shell = await fetch(`${base}/`);

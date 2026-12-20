@@ -29,8 +29,8 @@ export function parseNicknames(text) {
   return out;
 }
 
-// 이름마다 상태: wait (차례 기다림), run (넥슨 확인 중), ok, dup, missing, bad (형식), held (오늘 한도), nospace (자리 없음), owner (운영자만 추가), fail
-const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', dup: '이미 있음', missing: '못 찾음', bad: '형식 확인', held: '오늘 한도', nospace: '자리 없음', owner: '운영자만', fail: '실패' };
+// 이름마다 상태: wait (차례 기다림), run (넥슨 확인 중), ok, dup, missing, bad (형식), held (오늘 한도), nospace (자리 없음), owner (추가 닫힘), fail
+const LABEL = { wait: '기다리는 중', run: '확인 중', ok: '들어옴', dup: '이미 있음', missing: '못 찾음', bad: '형식 확인', held: '오늘 한도', nospace: '자리 없음', owner: '준비 중', fail: '실패' };
 // 줄마다 붙는 짧은 풀이 (아래 공통 풀이와 별도, 어느 이름의 이야기인지 바로 보이게)
 const ROWHINT = {
   missing: (r) => tIn(r.game, 'rowMissing'),
@@ -297,12 +297,11 @@ async function seasonDefault() {
   } catch { /* 문구 기본값 그대로 */ }
 }
 
-/** 만들기 칸은 서버가 열어 둘 때만. 운영은 소유자가 Dash 에서 만들므로 그리로 가는 길과 이유 */
+/** 만들기 칸은 서버가 열어 둘 때만 */
 async function createDoor() {
   try {
     const d = await fetch(API).then((r) => r.json());
     if (d.create === 'open') for (const id of ['obCreate', 'obHow', 'nfNew']) $(id).classList.remove('hide');
-    else $('obOwner').classList.remove('hide');
   } catch { /* 못 물으면 닫힌 채로 */ }
 }
 

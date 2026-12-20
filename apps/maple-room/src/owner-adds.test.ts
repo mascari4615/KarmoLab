@@ -110,11 +110,11 @@ describe('라이엇 ID 추가는 소유자만', () => {
     assert.deepEqual(v.games.filter((g) => g.ownerAdds).map((g) => g.id), ['tft']);
   });
 
-  it('빈 롤토체스 방의 첫 화면: 운영자만이면 알리라는 말, 아니면 넣으라는 말', async () => {
+  it('빈 롤토체스 방의 첫 화면: 닫혀 있으면 준비 중, 아니면 넣으라는 말', async () => {
     const { state } = await import('../public/js/core.js' as string);
     const { emptyHome } = await import('../public/js/home-view.js' as string);
     state.room = { canEdit: true, games: [{ id: 'tft', ownerAdds: true }] };
-    assert.match(emptyHome('tft'), /운영자에게/);
+    assert.match(emptyHome('tft'), /준비 중/);
     state.room = { canEdit: true, games: [{ id: 'tft' }] };
     assert.match(emptyHome('tft'), /Riot ID를 넣으면/);
     state.room = null;

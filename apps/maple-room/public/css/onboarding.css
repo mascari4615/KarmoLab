@@ -13,15 +13,10 @@
 #start.ob-start .ob-lead{color:var(--fg-2);font-size:var(--fs-md);line-height:1.55;margin:0 0 var(--sp-4)}
 .ob-create{display:grid;gap:var(--sp-2);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow)}
 .ob-create.hide{display:none}
-.ob-go{display:grid;place-items:center;min-height:48px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface-3);color:var(--fg);font-size:var(--fs-md);font-weight:800;text-decoration:none}
-.ob-go:hover{border-color:var(--acc)}
 .ob-open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
 .ob-open .ob-label,.ob-open .msg{grid-column:1/-1}
 .ob-open input{min-width:0;min-height:var(--touch);padding:0 var(--sp-3);background:var(--bg);border:1px solid var(--line-strong);font-size:16px}
 .ob-open button{min-height:var(--touch);font-weight:700}
-/* 운영: 누구나 누를 수 있는 들어가기가 주된 버튼. 만들기가 열린 서버는 방 만들기가 주된 버튼 */
-.ob-create.hide~.ob-open .ob-enter{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
-.ob-create:not(.hide):not(#obOwner)~.ob-open .ob-enter{background:var(--surface-3);color:var(--fg);border-color:var(--line-strong)}
 .ob-label{font-size:var(--fs-sm);font-weight:700;color:var(--fg-2)}
 .ob-label span{font-weight:500;color:var(--fg-3)}
 .ob-create input{min-height:var(--touch);padding:0 var(--sp-3);background:var(--bg);border:1px solid var(--line-strong);font-size:16px}
@@ -63,7 +58,7 @@
   #start.ob-start{gap:var(--sp-5);padding:var(--sp-6) 0}
   .ob-copy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-3);align-items:stretch}
   .ob-copy>*{grid-column:1/-1}.ob-copy>.ob-create{grid-column:1}.ob-copy>.ob-open{grid-column:2;margin-top:0;align-content:start}
-  .ob-copy>.ob-create.hide~.ob-create.hide~.ob-open{grid-column:1}
+  .ob-copy>.ob-create.hide~.ob-open{grid-column:1 / -1}
   .ob-previews{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ob-pv-go{justify-self:start;padding:0 var(--sp-4)}
   #start.ob-start h1{font-size:40px}
