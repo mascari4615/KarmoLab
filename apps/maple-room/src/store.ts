@@ -314,6 +314,14 @@ function migrate(state: State): State {
   return state;
 }
 
+/** 매일 수집 방 하나의 결과 (runDaily) */
+export type DailyResult = 'ok' | 'no_room' | 'empty' | 'quota' | 'budget' | 'closing' | 'skipped';
+/** 매일 수집이 게임별 멈춤을 주고받는 상자. skip = 이미 멈춘 게임 (건너뜀), stopped = runDaily 가 새로 멈춘 게임을 채움 */
+export interface DailyControl {
+  skip: ReadonlySet<GameId>;
+  stopped: Set<GameId>;
+}
+
 export class MapleRoomStore {
   private state: State;
   /** 방 코드 -> 진행 중 작업. 같은 방 작업 겹침 방지 */
@@ -1235,9 +1243,10 @@ export class MapleRoomStore {
    *   방 몫이 둘 다 담으면 (6명 이하, 방 몫 36) 오늘 기록 한 회차를 남기고, 못 담으면 확정값을 먼저 받고 남은 만큼만 남김
    *   (우선순위 어제 확정값 > 오늘 기록 > 장비 > 스냅샷)
    * - 갱신 간격 (cooldown) 무시. 같은 방 작업 중이면 끝날 때까지 기다림
-   * - budget = 전역 예산 소진 (매일 수집 멈춤), quota = 이 방 몫 없음 (다음 방), closing = 종료 중
+   * - budget = 넥슨 전역 예산 소진 (메이플만 멈춤), quota = 이 방 몫 없음 (다음 방, TFT 는 Riot 한도라 TFT 만 멈춤), closing = 종료 중
+   * - skipped = 이 방의 게임이 모두 멈춘 상태라 건드리지 않음. ctl 로 collect/daily-run.ts 가 게임별 멈춤을 주고받음
    */
-  async runDaily(code: string): Promise<'ok' | 'no_room' | 'empty' | 'quota' | 'budget' | 'closing'> {
+  async runDaily(code: string, ctl?: DailyControl): Promise<DailyResult> {
     // 기다린 뒤 잠금까지는 동기 코드라 사이에 다른 작업이 못 끼어듦
     for (;;) {
       await this.idle(code);
@@ -1246,19 +1255,31 @@ export class MapleRoomStore {
     const room = this.getRoom(code);
     if (!room) return 'no_room';
     if (this.closing) return 'closing';
-    // 멤버가 있는 게임마다 자기 어댑터로 (메이플 멤버만 넥슨, TFT 멤버만 Riot). 합친 결과: closing > budget > ok > 나머지 첫 결과
-    const results: Array<'ok' | 'empty' | 'quota' | 'budget'> = [];
-    for (const game of roomGames(room)) results.push(await this.runDailyGame(code, room, game));
-    if (!results.length) return 'empty';
+    // 멤버가 있는 게임마다 자기 어댑터로 (메이플 멤버만 넥슨, TFT 멤버만 Riot). 멈춘 게임 (ctl.skip) 은 건너뜀.
+    // 합친 결과: closing > budget > ok > 나머지 첫 결과
+    const results: DailyResult[] = [];
+    let skipped = 0;
+    for (const game of roomGames(room)) {
+      if (ctl?.skip.has(game)) {
+        skipped += 1;
+        continue;
+      }
+      const result = await this.runDailyGame(code, room, game);
+      results.push(result);
+      // 게임별 멈춤: 넥슨 예산 소진은 메이플만, Riot 한도와 키 거절은 TFT 만 멈춤 (서로의 방을 막지 않음)
+      if (result === 'budget' || (game === 'tft' && result === 'quota')) ctl?.stopped.add(game);
+    }
+    if (!results.length) return skipped ? 'skipped' : 'empty';
     if (this.closing) return 'closing';
     return results.includes('budget') ? 'budget' : results.includes('ok') ? 'ok' : results[0];
   }
 
-  private async runDailyGame(code: string, room: Room, game: GameId): Promise<'ok' | 'empty' | 'quota' | 'budget'> {
+  private async runDailyGame(code: string, room: Room, game: GameId): Promise<DailyResult> {
     const visible = this.visibleOf(room, game);
-    if (!visible.length || !this.hasKeyFor(game)) return 'empty';
+    if (!visible.length) return 'empty';
+    if (!this.hasKeyFor(game)) return 'empty';
     if (game === 'tft') {
-      // 지난 날 채우기 없음 (supportsBackfill false): 오늘 점 한 회차만. 한도가 다하면 'quota' (전체 매일 수집은 계속, 넥슨 방이 뒤에 있을 수 있음)
+      // 지난 날 채우기 없음 (supportsBackfill false): 오늘 점 한 회차만 (+ 어제 마감 점). 한도가 다하면 'quota' (넥슨 방 수집은 계속)
       if (this.callsLeftFor('tft') < 3) return 'quota';
       const tftGuard = this.lock(code);
       try {

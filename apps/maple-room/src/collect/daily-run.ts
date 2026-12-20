@@ -3,12 +3,13 @@
  * - KST 02:10 이후 첫 확인 때 하루 한 번. 모든 방을 오늘 기록이 오래된 순으로 (store.dailyOrder), 방마다 store.runDaily
  * - 마지막 실행 날짜와 끝낸 방을 파일에 남김. 재시작해도 같은 날 다시 돌지 않고, 중간에 멈췄으면 남은 방만 이어서
  * - 실행 중 겹침 방지 (확인이 겹쳐도 하나만), 종료 신호 때 다음 방으로 넘어가지 않음
- * - 전역 예산이 다하면 그날은 멈춤 (남은 방은 다음 날이나 방을 열 때)
+ * - 전역 예산이 다하면 그 게임만 멈춤 (넥슨 예산 = 메이플 방, Riot 한도 = TFT 방. 남은 방은 다음 날이나 방을 열 때)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { kstDate } from './nexon.ts';
-import type { MapleRoomStore } from '../store.ts';
+import type { DailyControl, MapleRoomStore } from '../store.ts';
+import type { GameId } from '../games/adapter.ts';
 import { runWeeklyPass } from './weekly.ts';
 import { runPacerPass } from './pacer.ts';
 
@@ -16,6 +17,8 @@ import { runPacerPass } from './pacer.ts';
 export const DAILY_RUN_AFTER_MIN_KST = 2 * 60 + 10;
 /** 시각 확인 간격 */
 export const DAILY_CHECK_MS = 5 * 60e3;
+/** 게임별 멈춤 판정에 쓰는 게임 목록 (둘 다 멈추면 남은 방을 돌 필요 없음) */
+const ALL_GAMES: readonly GameId[] = ['maple', 'tft'];
 
 interface RunFile {
   /** 마지막으로 시작한 KST 날짜 */
@@ -101,6 +104,8 @@ export class DailyCollector {
     const before = this.store.budgetLeft;
     let rooms = 0;
     let stopReason = '';
+    // 게임별 멈춤: 넥슨 예산 소진은 메이플 방만, Riot 한도와 키 거절은 TFT 방만 건너뜀 (서로의 방을 막지 않음)
+    const ctl: DailyControl = { skip: new Set<GameId>(), stopped: new Set<GameId>() };
     for (const code of this.store.dailyOrder()) {
       if (this.stopped) {
         stopReason = 'stop';
@@ -109,7 +114,7 @@ export class DailyCollector {
       if (this.state.done.includes(code)) continue;
       let result: Awaited<ReturnType<DailyRunner['runDaily']>>;
       try {
-        result = await this.store.runDaily(code);
+        result = await this.store.runDaily(code, { skip: new Set(ctl.stopped), stopped: ctl.stopped });
       } catch (error) {
         console.error('[maple-room] 매일 수집 방 실패:', error instanceof Error ? error.message : error);
         result = 'ok';
@@ -118,19 +123,21 @@ export class DailyCollector {
         stopReason = 'stop';
         break;
       }
+      // 게임을 모르는 실행기 (시험용 가짜) 의 budget 은 예전처럼 전체 멈춤
+      if (result === 'budget' && !ctl.stopped.size) ALL_GAMES.forEach((g) => ctl.stopped.add(g));
+      // 건드리지 않은 방 (게임이 모두 멈춤) 은 끝낸 것으로 안 침
+      if (result === 'skipped') continue;
       this.state.done.push(code);
       this.save();
       if (result === 'ok') rooms += 1;
-      if (result === 'budget') {
-        stopReason = 'budget';
-        break;
-      }
+      if (ALL_GAMES.every((g) => ctl.stopped.has(g))) break;
     }
+    if (ctl.stopped.has('maple')) stopReason ||= 'budget';
     // 종료 신호로 멈춘 날은 끝냄 표시를 안 해서 재시작 뒤 남은 방만 이어서 돎
     if (stopReason !== 'stop') this.state.finished = true;
     this.save();
     // 방 코드는 보기 링크 비밀이라 로그에 안 남김
-    this.log(`[maple-room] 매일 수집 ${today}: 방 ${rooms}개${resumed ? ` (이어서, 앞서 ${resumed}개)` : ''}, 넥슨 호출 ${Math.max(0, before - this.store.budgetLeft)}회${stopReason ? `, 멈춤 ${stopReason}` : ''}`);
+    this.log(`[maple-room] 매일 수집 ${today}: 방 ${rooms}개${resumed ? ` (이어서, 앞서 ${resumed}개)` : ''}, 넥슨 호출 ${Math.max(0, before - this.store.budgetLeft)}회${stopReason ? `, 멈춤 ${stopReason}` : ''}${ctl.stopped.has('tft') ? ', TFT 멈춤' : ''}`);
     if (!stopReason) await runPacerPass(this.store, this.now(), this.log, () => this.stopped); // 페이서 (방 몫, collect/pacer.ts)
     // 주간 계정 (WP8c) 은 모든 방을 끝낸 뒤, 방 몫과 상세 몫 분배에서 남는 전역 예산으로만 (우선순위 맨 뒤, store.weeklyReserve, collect/weekly.ts)
     if (!stopReason) await runWeeklyPass(this.store, this.now(), this.log, () => this.stopped);

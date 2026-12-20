@@ -121,3 +121,35 @@ describe('TFT 어제 마감 점 (KST 날짜 경계)', () => {
     assert.deepEqual(tftSeries(store, code).map((p) => p.d), ['2026-12-16', '2026-12-18']);
   });
 });
+
+describe('게임별 멈춤 (매일 수집 한 번에 여러 게임)', () => {
+  it('넥슨 예산이 다한 날에도 뒤에 있는 TFT 방은 수집, 메이플 방은 멈춤', async () => {
+    const { store, client, logs, collector, makeRoom, setNow } = setup(60);
+    const mapleA = await makeRoom(['aaaa']);
+    const tft = await makeRoom(['Alpha#KR1']);
+    const mapleB = await makeRoom(['bbbb']);
+    // 방 순서 = 오늘 기록이 오래된 순: 메이플 방이 TFT 방보다 앞 (넥슨 예산 소진 방이 먼저 돎)
+    for (const code of [mapleA, mapleB]) store.getRoom(code)!.members[0].liveAt = 0;
+    setNow(D18_0215);
+    for (let i = 0; i < 2000 && store.budgetLeft > 0; i += 1) await client.get('/id', { character_name: `zz${i}` }).catch(() => undefined);
+    assert.equal(store.budgetLeft, 0);
+    const before = tftSeries(store, tft).length;
+    await collector().tick();
+    assert.ok(store.getRoom(tft)!.members[0].series.some((p) => p.d === '2026-12-18'), 'TFT 방이 수집됨');
+    assert.ok(tftSeries(store, tft).length > before);
+    assert.match(logs.at(-1)!, /멈춤 budget/);
+    // 멈춘 날의 메이플 방은 오늘 기록 없음
+    assert.ok(!store.getRoom(mapleB)!.members[0].series.some((p) => p.d === '2026-12-18'));
+  });
+
+  it('Riot 한도가 다해도 메이플 방은 수집', async () => {
+    const { store, mode, collector, makeRoom, setNow } = setup();
+    const tft = await makeRoom(['Alpha#KR1', 'Beta#KR1']);
+    const maple = await makeRoom(['aaaa']);
+    store.getRoom(tft)!.members.forEach((m) => (m.liveAt = 0));
+    setNow(D18_0215);
+    mode.current = { kind: 'quota', after: 0 };
+    await collector().tick();
+    assert.ok(store.getRoom(maple)!.members[0].series.some((p) => p.d === '2026-12-17' && !p.live), '메이플 어제 확정값');
+  });
+});
