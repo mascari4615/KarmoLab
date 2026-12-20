@@ -64,7 +64,7 @@ import { laurel } from '../derive/laurel.ts';
 import { dailyFact } from '../derive/daily-fact.ts';
 import { snapshotCount, withSnapshots } from '../collect/snapshot.ts';
 import { demoSource } from './demo.ts';
-import { roomProfile } from './derived.ts';
+import { roomProfile, sendIfUnavailable } from './derived.ts';
 import type { GameProfile } from '../derive/profile.ts';
 import { demoPrefs } from './member-prefs.ts';
 
@@ -161,7 +161,11 @@ export function spotlightRoute(store: MapleRoomStore, demoPath: string): Route {
       send(res, 404, { error: 'no_room' });
       return true;
     }
-    send(res, 200, compute(scopeKey(code, room.game!), room, seasonOf(room), url.searchParams));
+    try {
+      send(res, 200, compute(scopeKey(code, room.game!), room, seasonOf(room), url.searchParams));
+    } catch (error) {
+      if (!sendIfUnavailable(res, error, room.game)) throw error;
+    }
     return true;
   };
 }

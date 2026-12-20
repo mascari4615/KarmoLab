@@ -15,13 +15,22 @@ import { listen } from '../test-listen.ts';
 const demoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'demo-room.json');
 const CODE = 'abcdefghij';
 let room: Room;
+let tftRoom: Room;
 let server: Server;
 let base = '';
 
 before(async () => {
   const demo = JSON.parse(fs.readFileSync(demoPath, 'utf8')) as Room;
   room = { ...demo, code: CODE, editKeyHash: 'x', members: demo.members.map((m) => ({ ...m, ocid: `ocid-${m.id}` }) as never) };
-  const store = { getRoom: (c: string) => (c === CODE ? room : null) } as unknown as MapleRoomStore;
+  // TFT 방: 키 없이 재시작한 서버처럼 어댑터를 못 받음
+  const TFT_CODE = 'tftroomabc';
+  tftRoom = { ...room, code: TFT_CODE, game: 'tft', members: room.members.map((m) => ({ ...m, game: 'tft' }) as never) };
+  const store = {
+    getRoom: (c: string) => (c === CODE ? room : c === TFT_CODE ? tftRoom : null),
+    adapter: () => {
+      throw new Error('game_unavailable');
+    },
+  } as unknown as MapleRoomStore;
   const route = derivedRoute(store, demoPath);
   server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://local');
@@ -91,5 +100,41 @@ describe('derived', () => {
     assert.equal((await get('/api/rooms/zzzzzzzzzz/derived')).status, 404);
     assert.equal((await get('/api/rooms/BAD/derived')).status, 404);
     assert.equal((await fetch(`${base}/api/demo/derived`, { method: 'POST' })).status, 405);
+  });
+
+  it('TFT 방은 어댑터를 못 받으면 메이플 모양이 아니라 game_unavailable (503)', async () => {
+    const warn = console.warn;
+    const logged: string[] = [];
+    console.warn = (...a: unknown[]) => void logged.push(a.join(' '));
+    try {
+      const { status, body } = await get('/api/rooms/tftroomabc/derived');
+      assert.equal(status, 503);
+      assert.equal(body.error, 'game_unavailable');
+      assert.ok(!('exp' in body) && !('members' in body));
+    } finally {
+      console.warn = warn;
+    }
+    assert.equal(logged.length, 1);
+    assert.match(logged[0], /tft/);
+  });
+
+  it('스포트라이트도 같은 응답', async () => {
+    const { spotlightRoute } = await import('./spotlight.ts');
+    const route = spotlightRoute({ getRoom: (c: string) => (c === 'tftroomabc' ? tftRoom : null), adapter: () => { throw new Error('game_unavailable'); } } as never, demoPath);
+    const srv = http.createServer(async (req, res) => {
+      const url = new URL(req.url ?? '/', 'http://local');
+      if (!(await route(req, res, url, url.pathname.split('/').filter(Boolean)))) res.writeHead(404).end();
+    });
+    const b = await listen(srv);
+    const w = console.warn;
+    console.warn = () => {};
+    try {
+      const res = await fetch(b + '/api/rooms/tftroomabc/spotlight');
+      assert.equal(res.status, 503);
+      assert.equal(((await res.json()) as any).error, 'game_unavailable');
+    } finally {
+      console.warn = w;
+      await new Promise<void>((r) => srv.close(() => r()));
+    }
   });
 });

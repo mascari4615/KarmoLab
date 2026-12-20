@@ -23,16 +23,30 @@ import { PeriodCache } from '../period-cache.ts';
 import { demoPrefs } from './demo.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 import { buildProfile, type GameProfile } from '../derive/profile.ts';
+import type { GameId } from '../games/adapter.ts';
+import { gameReason } from '../games/registry.ts';
 
-/** 방의 게임 프로필. 메이플 (기본) 이나 어댑터를 못 받는 준비 중 게임은 undefined = 메이플로 읽음 */
+/**
+ * 방의 게임 프로필. 메이플 (기본) 은 프로필 없음 = 이전과 같은 출력.
+ * - 다른 게임은 어댑터를 못 받으면 game_unavailable 을 던짐 (메이플로 읽으면 점수가 경험치로 해석되어 증가가 0 으로 납작해짐)
+ * - 던진 오류는 unavailableOf 가 받아 응답으로 바꿈. 로그는 한 줄, 키 내용 없음
+ */
 export function roomProfile(store: Pick<MapleRoomStore, 'adapter'>, room: Pick<Room, 'game'>): GameProfile | undefined {
   const game = room.game ?? 'maple';
   if (game === 'maple') return undefined;
   try {
     return buildProfile(game, store.adapter(game));
   } catch {
-    return undefined;
+    console.warn(`[maple-room] 게임 프로필 없음 (${game}): game_unavailable`);
+    throw new Error('game_unavailable');
   }
+}
+
+/** roomProfile 이 던진 game_unavailable 이면 503 응답을 보내고 true (reason = 닫힌 이유, 모르면 no_key) */
+export function sendIfUnavailable(res: Parameters<typeof send>[0], error: unknown, game: GameId | undefined): boolean {
+  if (!(error instanceof Error) || error.message !== 'game_unavailable') return false;
+  send(res, 503, { error: 'game_unavailable', reason: (game && gameReason(game)) || 'no_key' });
+  return true;
 }
 
 /** 전체 모의 방 시즌 시작일 = 모의 기록 첫 날 (변형은 demoSource 의 seasonStart) */
@@ -85,7 +99,11 @@ export function derivedRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     // 장비 소식의 멤버 id 도 묶음과 같은 공개 id (저장 id 는 ocid 앞자리라 이름표와 안 맞아 소식이 전부 빠졌음)
-    send(res, 200, compute(scopeKey(code, room.game!), room, seasonOf(room), url.searchParams, equipNewsInputs(withPublicIds(room).members), room.settings?.challenges, [...spectatorIds(room.settings?.prefs)]));
+    try {
+      send(res, 200, compute(scopeKey(code, room.game!), room, seasonOf(room), url.searchParams, equipNewsInputs(withPublicIds(room).members), room.settings?.challenges, [...spectatorIds(room.settings?.prefs)]));
+    } catch (error) {
+      if (!sendIfUnavailable(res, error, room.game)) throw error;
+    }
     return true;
   };
 }

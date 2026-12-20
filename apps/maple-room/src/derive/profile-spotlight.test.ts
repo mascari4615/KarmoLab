@@ -17,7 +17,7 @@ test('부호 게임 방: spotlightBody 가 던지지 않음, 주 마감 합이 �
   assert.equal(body.form.rows.every((r: any) => !r.metrics.some((m: any) => m.key === 'ups')), true);
 });
 
-test('roomProfile: 메이플은 프로필 없음, 다른 게임은 어댑터로, 준비 중 게임은 없음', async () => {
+test('roomProfile: 메이플은 프로필 없음, 다른 게임은 어댑터로, 어댑터를 못 받는 비메이플은 game_unavailable', async () => {
   const { roomProfile } = await import('../routes/derived.ts');
   const store = { adapter: (g: string) => { if (g !== 'tft') throw new Error('game_unavailable'); return adapter as never; } } as never;
   assert.equal(roomProfile(store, {}), undefined);
@@ -25,5 +25,5 @@ test('roomProfile: 메이플은 프로필 없음, 다른 게임은 어댑터로,
   const p = roomProfile(store, { game: 'tft' })!;
   assert.equal(p.gainKind, 'signed');
   assert.equal(p.hasLevels, false);
-  assert.equal(roomProfile({ adapter: () => { throw new Error('game_unavailable'); } } as never, { game: 'tft' }), undefined);
+  assert.throws(() => roomProfile({ adapter: () => { throw new Error('game_unavailable'); } } as never, { game: 'tft' }), /game_unavailable/);
 });
