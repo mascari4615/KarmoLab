@@ -89,7 +89,7 @@ test('메달: 오른 날만 시상대. 하락 날은 메달 없음', () => {
   assert.deepEqual(byDay['2026-12-23'], ['가']); // 가 +20, 나 -5
   const gold = Object.fromEntries(m.counts.map((c) => [c.name, c.gold]));
   assert.deepEqual(byDay['2026-12-21'], ['가']); // 가 +28, 나 0
-  assert.deepEqual(gold, { 가: 3, 나: 3 });
+  assert.deepEqual(gold, { '가': 3, '나': 3 });
 });
 
 test('소식: 레벨업과 사망 추정 없음, 하락 소식은 중립 문구', () => {

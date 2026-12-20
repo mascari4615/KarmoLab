@@ -204,7 +204,7 @@ describe('TFT 어댑터', () => {
 
 describe('라이엇 ID 검증', () => {
   const ok = ['Hello#KR1', '친구하나#KR1', 'Two Words#abc12', 'a.b_c-d#ZZ9Z', 'ABC#123', '가나다라마바사아자차카타파하가나#KR1', '  Pad Ok#KR1  '];
-  const bad = ['', 'ab#KR1', 'Hello#K1', 'Hello#KR1234', 'Hello#KR!1', 'Hello', '#KR1', 'Hello#', '가나다라마바사아자차카타파하가나다#KR1', ' #KR1', 'Hel lo  x#KR1', 'He<llo#KR1', 'Hello#KR1#KR2', 'Hello\n#KR1', 7, null, undefined, {}];
+  const bad = ['', 'ab#KR1', 'Hello#K1', 'Hello#KR1234', 'Hello#KR!1', 'Hello', '#KR1', 'Hello#', '가나다라마바사아자차카타파하가나다#KR1', ' #KR1', 'He llo  x#KR1', 'He<llo#KR1', 'Hello#KR1#KR2', 'Hello\n#KR1', 7, null, undefined, {}];
   for (const v of ok) it(`통과 ${JSON.stringify(v)}`, () => assert.equal(isValidRiotId(v), true));
   for (const v of bad) it(`거절 ${JSON.stringify(v)}`, () => assert.equal(isValidRiotId(v), false));
 
