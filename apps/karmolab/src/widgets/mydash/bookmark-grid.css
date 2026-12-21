@@ -272,9 +272,9 @@ button.bm-dpic { cursor: zoom-in; }
   --crepe-font-title: inherit; --crepe-font-default: inherit; --crepe-font-code: ui-monospace, Consolas, monospace;
   --crepe-shadow-1: 0 1px 3px rgba(0, 0, 0, .2); --crepe-shadow-2: 0 2px 8px rgba(0, 0, 0, .25); }
 .bm .bm-doc .ProseMirror { min-height: 220px; padding: 12px 8px 12px 56px; outline: none; font-size: var(--f2); line-height: 28px; }
-.bm .bm-doc .ProseMirror h1 { font-size: 28px; line-height: 40px; font-weight: 700; }
-.bm .bm-doc .ProseMirror h2 { font-size: 22px; line-height: 34px; font-weight: 700; }
-.bm .bm-doc .ProseMirror h3 { font-size: 18px; line-height: 30px; font-weight: 700; }
+.bm .bm-doc .ProseMirror h1 { font-size: calc(var(--f3) + 8px); line-height: 40px; font-weight: 700; }
+.bm .bm-doc .ProseMirror h2 { font-size: var(--f3); line-height: 32px; font-weight: 700; }
+.bm .bm-doc .ProseMirror h3 { font-size: var(--f2); line-height: 28px; font-weight: 700; }
 .bm-fold { border-top: 1px solid var(--bm-line); }
 .bm-fold summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; cursor: pointer; list-style: none; font-size: var(--f1); font-weight: 700; color: var(--bm-text); }
 .bm-fold summary::-webkit-details-marker { display: none; }
