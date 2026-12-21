@@ -12,6 +12,10 @@ export type CardItem = {
   addedAt: string;
   recordedAt: string;
   note: string;
+  /** memo 안 그림 경로. 첫 장이 표지 */
+  images: string[];
+  /** 받은 그림. 표지는 목록을 만들 때, 나머지는 상세를 열 때 채움 */
+  media?: { kind: 'memo'; photos: Array<{ url: string }> };
   /** 덱은 카드 묶음 (한 카드가 여러 덱), 태그는 북마크의 주제 축과 같은 것 */
   axes: { intent: string[]; deck: string[]; topic: string[]; status: string };
 };
@@ -40,8 +44,20 @@ export function parseCardItem(path: string, raw: string): CardItem | null {
     addedAt: added,
     recordedAt: added,
     note: match[2].trim(),
+    images: list(meta.images),
     axes: { intent: [], deck: list(meta.decks), topic: list(meta.tags), status: 'tagged' },
   };
+}
+
+/* 비공개 저장소의 그림은 주소로 못 걸어 받아서 이 화면의 blob 주소로 바꿈 */
+const pictures = new Map<string, Promise<string>>();
+export function cardPicture(repo: DashRepoWrite, path: string): Promise<string> {
+  let url = pictures.get(path);
+  if (!url) {
+    url = repo.readBlob ? repo.readBlob(path).then((blob) => URL.createObjectURL(blob)).catch(() => { pictures.delete(path); return ''; }) : Promise.resolve('');
+    pictures.set(path, url);
+  }
+  return url;
 }
 
 /** 동시에 읽을 카드 수 */
@@ -65,6 +81,13 @@ export async function loadCardItems(repo: DashRepoWrite): Promise<{ items: CardI
     for (let i = 0; i < files.length; i += LIMIT) {
       const read = await Promise.all(files.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => parseCardItem(e.path, raw)).catch(() => null)));
       for (const it of read) if (it) items.push(it); else missed++;
+    }
+    for (let i = 0; i < items.length; i += LIMIT) {
+      await Promise.all(items.slice(i, i + LIMIT).map(async (it) => {
+        if (!it.images.length) return;
+        const cover = await cardPicture(repo, it.images[0]);
+        it.media = { kind: 'memo', photos: cover ? [{ url: cover }] : [] };
+      }));
     }
     return { items, events, failed: missed ? missed + '장 못 읽음' : '' };
   } catch {

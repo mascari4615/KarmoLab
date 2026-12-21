@@ -82,7 +82,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
     summary = { ...summary, data: { items: summary.data.items.slice() } };
     document.documentElement.setAttribute('data-theme', theme);
     window.bookmarkWrites = [];
-    const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', list: async (d) => Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => ({ name: p.slice(d.length + 1), path: p, type: 'file' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
+    const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', readBlob: async () => (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')).blob(), list: async (d) => Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => ({ name: p.slice(d.length + 1), path: p, type: 'file' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
       readJson: async (p) => {
         if (p.endsWith('/summary.json')) return summary;
         if (p.endsWith('/axes.json')) return axes;
@@ -958,4 +958,13 @@ test('본문: 저장이 거절돼도 친 글은 다시 열면 남아 있음', as
   await page.locator('.bm-doc[data-body="kgh1"] .ProseMirror').getByText('잃으면 안 되는 글').waitFor();
   await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'note' && w.note === '잃으면 안 되는 글'));
   assert.equal(await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.draft:kgh1')), null);
+});
+
+test('직접 쓰는 카드의 memo 그림이 표지와 상세에 뜨고 크게 보기가 됨', async (t) => {
+  const card = `---\nid: hud\ntitle: 전투 화면\ntype: memo\ndecks: [WM HUD]\nimages: [wm/design/a.png, wm/design/b.png]\nadded: ${T}\n---\n\n정한 것.\n`;
+  const { page, errors } = await open(t, { files: { 'cards/hud.md': card } });
+  await page.locator('.bm-card[data-id="card:hud"] img[src^="blob:"]').waitFor();
+  await page.locator('.bm-card[data-id="card:hud"] [data-open]').click();
+  await page.locator('.bm-detail [data-part="media"] img[src^="blob:"]').nth(1).waitFor();
+  assert.deepEqual(errors, []);
 });

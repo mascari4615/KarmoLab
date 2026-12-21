@@ -34,7 +34,7 @@ import { dashRegistry, esc, safeLinkUrl } from './kit';
 import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { createMediaViewer, nextItem, type MediaItem } from '../../../../../packages/media-browser/index.js';
-import { loadCardItems } from './bookmark-cards';
+import { cardPicture, loadCardItems } from './bookmark-cards';
 import gridCss from './bookmark-grid.css';
 import { isPending as judgePending } from './bookmark-judge';
 import { mountRoom } from './bookmark-room';
@@ -87,7 +87,7 @@ import type { TagGroup } from './bookmark-detail';
   };
   type MediaPhoto = { url: string; w?: number; h?: number };
   type Media = {
-    kind?: 'tweet' | 'page';
+    kind?: 'tweet' | 'page' | 'memo';
     text?: string | null;
     who?: { name?: string; handle?: string } | null;
     photos?: MediaPhoto[] | null;
@@ -304,7 +304,8 @@ import type { TagGroup } from './bookmark-detail';
     const title = text(it.label) || text(media.title) || text(media.text) || text(it.id);
     const photos = media.photos || (media.image ? [{ url: media.image }] : []);
     const images: MediaItem[] = photos.flatMap((photo, index) => {
-      const src = safeLinkUrl(picUrl(text(photo.url), 'orig'));
+      /* 직접 쓰는 카드의 그림은 이 화면에서 만든 blob 주소 */
+      const src = media.kind === 'memo' ? text(photo.url) : safeLinkUrl(picUrl(text(photo.url), 'orig'));
       return src ? [{ id: text(it.id) + '::image:' + index, kind: 'image', src, title }] : [];
     });
     const video = safeLinkUrl(media.video?.src);
@@ -788,10 +789,23 @@ import type { TagGroup } from './bookmark-detail';
       if (m && m.kind === 'tweet' && m.who) return [text(m.who.name), m.who.handle ? '@' + text(m.who.handle) : ''].filter(Boolean).join(' ');
       return text(it.author) || hostOf(it.url);
     }
+    const restAsked = new Set<string>();
+    /** 상세를 처음 열 때 표지 다음 그림들 */
+    function loadRest(it: Item): void {
+      const paths = (it as Item & { images?: string[] }).images;
+      const media = mediaOf(it);
+      if (!paths || paths.length < 2 || !media?.photos || restAsked.has(text(it.id))) return;
+      restAsked.add(text(it.id));
+      void Promise.all(paths.slice(1).map((path) => cardPicture(repo, path))).then((urls) => {
+        media.photos?.push(...urls.filter(Boolean).map((url) => ({ url })));
+        model.onChange?.();
+      });
+    }
     function detailOf(it: Item): ReturnType<RoomModel['detail']> {
       const m = mediaOf(it);
       const id = text(it.id);
-      const tweet = !!m && m.kind === 'tweet' && !m.deleted;
+      const tweet = !!m && (m.kind === 'tweet' || m.kind === 'memo') && !m.deleted;
+      loadRest(it);
       const ph = tweet && m && m.photos && m.photos.length ? m.photos[0] : null;
       const poster = tweet && m && m.video && m.video.poster ? picUrl(m.video.poster, 'medium') : '';
       const page = m && m.kind === 'page' && m.image ? safeLinkUrl(m.image) : '';
