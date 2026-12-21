@@ -13,6 +13,7 @@
     "@karmo/ai": "file:../../packages/ai",
     "@karmo/arcade": "file:../../packages/arcade",
     "@karmo/meaning": "file:../../packages/meaning",
+    "@milkdown/crepe": "^7.25.0",
     "badapple": "file:../../packages/badapple",
     "qrcode-generator": "^1.4.4",
     "tlock-js": "^0.9.0",

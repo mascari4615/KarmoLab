@@ -763,7 +763,8 @@ import type { TagGroup } from './bookmark-detail';
     function titleOf(it: Item): string {
       const m = mediaOf(it);
       const first = m && m.kind === 'tweet' && !m.deleted ? text(m.text).trim().split('\n')[0] : '';
-      return first || headOf(it, stateOf(it).note);
+      /* 본문이 마크다운이라 제목에는 첫 줄의 기호를 뗌 */
+      return first || headOf(it, stateOf(it).note.replace(/^[\s#>*-]+(\[[ x]\]\s*)?/, ''));
     }
     function haystackOf(it: Item): string {
       const m = mediaOf(it);

@@ -47,7 +47,7 @@ const files = {
   [`data/kakao-daily/${Y}.json`]: { schema: 'kakao-daily/1', date: Y, runs: [{ id: 'r2', startedAt: at(Y, '02', '00'), finishedAt: at(Y, '02', '01'), error: 'export 실패', links: [] }, { id: 'r3', startedAt: at(Y, '03', '00'), finishedAt: at(Y, '03', '01'), error: 'lane-commit 실패', links: [] }] },
 };
 const bundle = path.join(temp, 'bookmarks.js');
-await build({ stdin: { contents: `import './src/widgets/mydash/bookmarks.ts';`, resolveDir: root }, bundle: true, outfile: bundle, format: 'iife', logLevel: 'silent', loader: { '.css': 'text' } });
+await build({ stdin: { contents: `import './src/widgets/mydash/bookmarks.ts'; import './src/dash-editor.ts';`, resolveDir: root }, bundle: true, outfile: bundle, format: 'iife', logLevel: 'silent', loader: { '.css': 'text' } });
 const html = `<!doctype html><html lang="ko" data-site="dash"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>북마크 방 시험</title>
 <link rel="stylesheet" href="/src/widgets/mydash/mydash.css"><link rel="stylesheet" href="/src/widgets/mydash/dash.css">
 <style>html,body{height:100%;margin:0;background:#c9d6e4}#root{height:100%}</style><div id="root" class="myd-main"></div><script src="/bookmarks.js"></script></html>`;
@@ -281,9 +281,9 @@ test('검색 결과가 없으면 글자 한 줄과 해결 버튼 하나, 메뉴 
 test('상세의 내가 쓴 말은 note 이벤트, 분류 칩은 tag 이벤트로 저장', async (t) => {
   const { page } = await open(t);
   await page.locator('.bm-card[data-id="x1"] [data-open]').click();
-  await page.locator('#bm-note').fill('메모 하나');
-  await page.locator('#bm-note').press('Enter');
-  await page.locator('#bm-note').blur();
+  await page.locator('.bm-doc .ProseMirror').click();
+  await page.keyboard.type('메모 하나');
+  await page.locator('.bm-doc .ProseMirror').blur();
   await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'note'));
   await page.locator('.bm-detail [data-tag="intent"]').first().click();
   await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'tag'));
@@ -906,4 +906,56 @@ test('덱에 넣기는 분류 판정이 아니라서 대기에 남고 deck 이�
   assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.type, w.deck])), [['deck', ['WM']]]);
   assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), before);
   assert.deepEqual(errors, []);
+});
+
+test('본문: 마크다운을 쓰는 모습 그대로 편집하고, 열기만 해서는 저장 안 함', async (t) => {
+  const { page, errors } = await open(t);
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  const body = page.locator('.bm-doc .ProseMirror');
+  await body.waitFor();
+  await page.locator('.bm-card[data-id="kgh2"] [data-open]').click();
+  await page.locator('.bm-doc[data-body="kgh2"] .ProseMirror').click();
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites), [], '열기만 하면 저장 없음');
+  await page.keyboard.type('## 큰 제목');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- 첫 줄');
+  await body.locator('h2').waitFor();
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.waitForFunction(() => window.bookmarkWrites.length === 1);
+  const sent = await page.evaluate(() => window.bookmarkWrites[0]);
+  assert.deepEqual([sent.type, sent.target], ['note', 'kgh2']);
+  assert.match(sent.note, /^## 큰 제목\n\n[*-] 첫 줄/);
+  await page.locator('.bm-card[data-id="kgh2"] [data-open]').click();
+  await page.locator('.bm-doc[data-body="kgh2"] h2').waitFor();
+  if (process.env.BM_CARD_SHOT) await page.screenshot({ path: process.env.BM_CARD_SHOT });
+  assert.deepEqual(errors, []);
+});
+
+test('본문: / 메뉴를 Esc 로 닫아도 편집기에 남아 글자가 단축키가 안 됨', async (t) => {
+  const { page, errors } = await open(t);
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  const body = page.locator('.bm-doc .ProseMirror');
+  await body.click();
+  await page.keyboard.type('/');
+  await page.locator('.milkdown-slash-menu').waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('2');
+  assert.match(await body.textContent(), /2/);
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.filter((w) => w.type !== 'note')), []);
+  assert.deepEqual(errors, []);
+});
+
+test('본문: 저장이 거절돼도 친 글은 다시 열면 남아 있음', async (t) => {
+  const { page } = await open(t);
+  await page.evaluate(() => { window.denyNow = true; });
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.locator('.bm-doc .ProseMirror').click();
+  await page.keyboard.type('잃으면 안 되는 글');
+  await page.locator('.bm-card[data-id="kgh2"] [data-open]').click();
+  await page.locator('.bm-doc[data-body="kgh2"] .ProseMirror').waitFor();
+  await page.evaluate(() => { window.denyNow = false; });
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.locator('.bm-doc[data-body="kgh1"] .ProseMirror').getByText('잃으면 안 되는 글').waitFor();
+  await page.waitForFunction(() => window.bookmarkWrites.some((w) => w.type === 'note' && w.note === '잃으면 안 되는 글'));
+  assert.equal(await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.draft:kgh1')), null);
 });

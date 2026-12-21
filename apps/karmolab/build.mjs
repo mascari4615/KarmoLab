@@ -182,6 +182,8 @@ if (!entryPoints.includes('src/blog-app.ts')) entryPoints.push('src/blog-app.ts'
 if (!entryPoints.includes('src/about-page.ts')) entryPoints.push('src/about-page.ts');
 /* `src/dash-calendar.ts` 도 화면에 안 적혀 있음. 부르는 곳이 dash 번들 안 (`planner/calendar-loader.ts`), 플래너를 열 때만 (2026-10-07) */
 if (!entryPoints.includes('src/dash-calendar.ts')) entryPoints.push('src/dash-calendar.ts');
+/* 카드 본문 편집기도 dash 번들 안 (`mydash/card-body.ts`) 에서만 부름 */
+if (!entryPoints.includes('src/dash-editor.ts')) entryPoints.push('src/dash-editor.ts');
 console.log(`[build] 자동으로 찾은 묶음 대상 ${entryPoints.length}개`);
 
 for (const rel of entryPoints) {

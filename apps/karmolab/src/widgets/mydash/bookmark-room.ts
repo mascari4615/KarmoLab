@@ -17,6 +17,7 @@ import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from '.
 import type { Day, Seen } from './bookmark-kakao';
 import { activeHtml, cardHtml, emptyHtml, JUDGE_NAME, railHtml, roomShell, stripHtml, toastHtml, toolsHtml } from './bookmark-view';
 import { convoShell, DETAIL_PARTS, detailParts, detailShell } from './bookmark-detail';
+import { createCardBody } from './card-body';
 import type { DetailPart } from './bookmark-detail';
 import { mountSplit } from './bookmark-split';
 import { TAG_AXES } from './bookmark-room-types';
@@ -233,6 +234,13 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   /** 지금 그려진 조각들. 같은 항목이면 바뀐 조각만 갈아 끼움 (재생 중인 영상, 입력 중인 메모 유지) */
   let drawn: { id: string; parts: Partial<Record<DetailPart, string>> } = { id: '', parts: {} };
+  const body = createCardBody(async (id, text) => {
+    const r = await m.sendNote(id, text);
+    const ok = r === 'sent' || r === 'queued';
+    if (!ok) showToast(m.sendWord(r), true);
+    else { replaceCard(id); paintCur(false); }
+    return ok;
+  });
   function paintDetail(): void {
     const it = S.open && S.open !== 'convo' ? byId.get(S.open) : undefined;
     if (S.open && S.open !== 'convo' && !it) S.open = '';
@@ -244,6 +252,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     /* 상세가 화면을 덮는 동안 밑에 깔린 목록은 초점과 클릭을 안 받음 */
     const covered = !!S.open && (S.wide || isPhone());
     for (const under of [wrap.querySelector('.bm-strip'), el('left')]) (under as HTMLElement).inert = covered;
+    /* 다른 카드로 가기 전에 적던 본문을 저장 */
+    if (!it || drawn.id !== it.id) body.close();
     if (!S.open) { detailEl.textContent = ''; drawn = { id: '', parts: {} }; return; }
     const held = detailEl.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const heldKey = !held ? '' : held.id ? '#' + held.id : held.matches('.bm-dmain, .bm-dscroll') ? '.' + held.classList[0] : held.dataset.tag ? '[data-tag="' + held.dataset.tag + '"][data-value="' + CSS.escape(held.dataset.value || '') + '"]' : held.dataset.j ? '[data-j="' + held.dataset.j + '"]' : held.dataset.act ? '[data-act="' + held.dataset.act + '"]' : '';
@@ -263,7 +273,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
         const v = known(d);
         convo = convoFor(d, v ? focusFor(v, seen, it.url || '') : null, false);
       }
-      const parts = detailParts({ id: it.id, title: m.title(it), src: it.src || '', bot: isBotItem(it), date: d, time: seen?.time || '', who: m.who(it), judge: judgeOf(s), note: s.note,
+      const parts = detailParts({ id: it.id, title: m.title(it), src: it.src || '', bot: isBotItem(it), date: d, time: seen?.time || '', who: m.who(it), judge: judgeOf(s), 
         ...m.detail(it), tags: m.tagGroups(it), convo }, S.wide);
       if (drawn.id !== it.id) { detailEl.innerHTML = detailShell(); drawn = { id: it.id, parts: {} }; }
       for (const p of DETAIL_PARTS) {
@@ -271,6 +281,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
         (detailEl.querySelector('[data-part="' + p + '"]') as HTMLElement).innerHTML = parts[p];
         drawn.parts[p] = parts[p];
       }
+      const host = detailEl.querySelector<HTMLElement>('[data-body]');
+      if (host) body.show(it.id, host, s.note);
     }
     if (heldKey && !detailEl.contains(document.activeElement)) detailEl.querySelector<HTMLElement>(heldKey)?.focus({ preventScroll: true });
   }
@@ -681,8 +693,6 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       if (name && it && !m.tagsOf(it, 'deck').includes(name)) void tagToggle('deck', name);
       return;
     }
-    if (t.id !== 'bm-note' || !S.open) return;
-    void m.sendNote(S.open, t.value).then((r) => { if (r !== 'sent' && r !== 'queued') showToast(m.sendWord(r), true); });
   });
   function onKey(e: KeyboardEvent): void {
     if (!ctx.isCurrent() || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -690,6 +700,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const tag = tg ? tg.tagName : '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!tg?.isContentEditable;
     if (typing) { if (e.key === 'Escape') {
+        /* 편집기의 / 메뉴가 먼저 쓴 Esc. 초점을 빼면 이어 친 글자가 판정 단축키가 됨 */
+        if (e.defaultPrevented && tg?.closest('.bm-doc')) return;
         e.preventDefault();
         /* 적던 덱 이름은 버림. 값이 남으면 blur 가 change 를 일으켜 저장됨 */
         if (tg?.hasAttribute('data-newdeck')) (tg as HTMLInputElement).value = '';
@@ -742,6 +754,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   const phoneLine = window.matchMedia('(max-width: 640px)');
   phoneLine.addEventListener('change', paintDetail);
   ctx.onDispose(() => {
+    body.dispose();
     phoneLine.removeEventListener('change', paintDetail);
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', onHash);

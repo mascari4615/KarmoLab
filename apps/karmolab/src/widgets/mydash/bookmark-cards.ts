@@ -39,7 +39,7 @@ export function parseCardItem(path: string, raw: string): CardItem | null {
     subhead: KIND[meta.type] || meta.type,
     addedAt: added,
     recordedAt: added,
-    note: match[2].trim().split('\n').find((line) => line && !line.startsWith('#')) || '',
+    note: match[2].trim(),
     axes: { intent: [], deck: list(meta.decks), topic: list(meta.tags), status: 'tagged' },
   };
 }

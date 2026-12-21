@@ -20,7 +20,6 @@ export type DetailData = {
   time: string;
   who: string;
   judge: Judge | null;
-  note: string;
   /** 큰 그림 주소, 없으면 빈 글자 */
   image: string;
   /** 둘째 사진부터 */
@@ -71,12 +70,12 @@ function topHtml(wide: boolean, link: string | null): string {
     (link ? '<a class="bm-btn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="원본 열기" title="원본 열기">원본 ↗</a>' : '');
 }
 
-export const DETAIL_PARTS = ['top', 'media', 'info', 'convo', 'judge', 'note', 'tags'] as const;
+export const DETAIL_PARTS = ['top', 'media', 'info', 'body', 'convo', 'judge', 'tags'] as const;
 export type DetailPart = (typeof DETAIL_PARTS)[number];
 
 export function detailShell(): string {
   const part = (p: DetailPart): string => '<div data-part="' + p + '"></div>';
-  return '<div class="bm-dtop" data-part="top"></div><div class="bm-dscroll" tabindex="-1"><div class="bm-dmain" tabindex="-1">' + part('media') + part('info') + part('convo') + '</div><div class="bm-dside">' + part('judge') + part('note') + part('tags') + '</div></div>';
+  return '<div class="bm-dtop" data-part="top"></div><div class="bm-dscroll" tabindex="-1"><div class="bm-dmain" tabindex="-1">' + part('media') + part('info') + part('body') + part('convo') + '</div><div class="bm-dside">' + part('judge') + part('tags') + '</div></div>';
 }
 
 export function detailParts(d: DetailData, wide: boolean): Record<DetailPart, string> {
@@ -88,7 +87,8 @@ export function detailParts(d: DetailData, wide: boolean): Record<DetailPart, st
   }
   return {
     top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.judge), info, convo: d.convo, tags: tagsHtml(d.tags),
-    note: '<label class="bm-noterow"><span class="bm-pl s24">' + ic('memo') + '</span><input type="text" id="bm-note" aria-label="내가 쓴 말" placeholder="내가 쓴 말" value="' + esc(d.note) + '" autocomplete="off"></label>',
+    /* 편집기가 들어갈 자리. 글자가 같아야 다시 안 그려 편집 중인 내용이 남음 */
+    body: '<div class="bm-doc" data-body="' + esc(d.id) + '" aria-label="본문"></div>',
   };
 }
 
