@@ -34,6 +34,7 @@ import { dashRegistry, esc, safeLinkUrl } from './kit';
 import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { createMediaViewer, nextItem, type MediaItem } from '../../../../../packages/media-browser/index.js';
+import { loadCardItems } from './bookmark-cards';
 import gridCss from './bookmark-grid.css';
 import { isPending as judgePending } from './bookmark-judge';
 import { mountRoom } from './bookmark-room';
@@ -175,7 +176,7 @@ import type { TagGroup } from './bookmark-detail';
   /** 일괄 적용에서 쓰기 요청 사이 간격 ms. 한 건씩 순차라 왕복 시간이 여기 더해진다 */
   const BULK_GAP_MS = 150;
   /** 출처 칸 차례. 나머지는 뒤에 이름순으로 붙는다 */
-  const SRC_ORDER = ['x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo'];
+  const SRC_ORDER = ['card', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo'];
   const KST_OFFSET_MS = 9 * 3600000;
   /** 새로 들어옴 필터의 기간 (일) */
   const FRESH_DAYS = 7;
@@ -482,7 +483,7 @@ import type { TagGroup } from './bookmark-detail';
       '<div class="bm"><div class="tool-status">' +
       esc(t('mydash.bm.loading', undefined, '저장소에서 받는 중...')) +
       '</div></div>';
-    const [rawSummary, rawAxes] = await Promise.all([repo.readJson<Summary>(SUMMARY_PATH), repo.readJson<AxesFile>(AXES_PATH).catch((): AxesFile => ({}))]);
+    const [rawSummary, rawAxes, cards] = await Promise.all([repo.readJson<Summary>(SUMMARY_PATH), repo.readJson<AxesFile>(AXES_PATH).catch((): AxesFile => ({})), loadCardItems(repo)]);
 
     const major = schemaMajor(rawSummary.schema);
     if (major !== null && major !== SCHEMA_MAJOR) {
@@ -499,7 +500,7 @@ import type { TagGroup } from './bookmark-detail';
       return;
     }
 
-    const items = itemsOf(rawSummary);
+    const items: Item[] = itemsOf(rawSummary).concat(cards);
     const axes = axesOf(rawAxes);
     const foldedMs = Date.parse(text(rawSummary.foldedThrough));
     const foldedThrough = isFinite(foldedMs) ? foldedMs : -1;
@@ -542,7 +543,7 @@ import type { TagGroup } from './bookmark-detail';
 
     function axisLabel(key: string): string {
       const a = axisByKey.get(key);
-      return (a && text(a.label)) || key;
+      return (a && text(a.label)) || (key === 'deck' ? '덱' : key);
     }
     /** 그 축에서 고를 수 있는 값. retired 는 새로 못 고름 (이미 달린 항목에는 그대로 보임) */
     function axisPicks(key: string): Array<{ key: string; label: string }> {

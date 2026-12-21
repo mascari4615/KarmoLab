@@ -82,7 +82,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
     summary = { ...summary, data: { items: summary.data.items.slice() } };
     document.documentElement.setAttribute('data-theme', theme);
     window.bookmarkWrites = [];
-    const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', list: async () => [], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
+    const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', list: async (d) => Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => ({ name: p.slice(d.length + 1), path: p, type: 'file' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
       readJson: async (p) => {
         if (p.endsWith('/summary.json')) return summary;
         if (p.endsWith('/axes.json')) return axes;
@@ -865,4 +865,18 @@ test('날짜 판은 화면 안에서 스크롤, 폰 분류 판은 닫기 버튼�
   await page.locator('.bm-card [data-open]').first().click();
   await page.locator('.bm-jbig [data-j="soon"]').click();
   assert.ok((await page.locator('.bm-toast').boundingBox()).y < 100);
+});
+
+test('카드 파일이 카드 출처로 뜨고 작업 상태가 제목 앞에, 대기에는 안 들어감', async (t) => {
+  const card = `---\nid: orb\ntitle: 경험치 오브 발광\ntype: task\nstatus: 확인 중\ndecks: [WM, 화면]\ntags: [dev]\nadded: ${T}\n---\n\n노트북에서 확인 중.\n`;
+  const { page, errors } = await open(t, { files: { 'cards/orb.md': card, 'cards/README.md': '# 카드' } });
+  assert.match(await page.locator('.bm-card[data-id="card:orb"]').textContent(), /\[확인 중\] 경험치 오브 발광/);
+  await page.locator('.bm-rail [aria-label^="화면"]').first().click();
+  assert.deepEqual(await ids(page), ['card:orb']);
+  await page.locator('.bm-rail [aria-label^="화면"]').first().click();
+  await page.locator('.bm-rail [aria-label^="카드"]').click();
+  assert.deepEqual(await ids(page), ['card:orb']);
+  if (process.env.BM_CARD_SHOT) await page.screenshot({ path: process.env.BM_CARD_SHOT });
+  assert.equal(await page.locator('[data-chip="s:pending"]').isDisabled(), true);
+  assert.deepEqual(errors, []);
 });

@@ -7,8 +7,8 @@ import type { CardPic } from './bookmark-view';
 import type { DetailData, TagGroup } from './bookmark-detail';
 
 /** 거르기에 쓰는 태그 칸 (필터 판의 차례) */
-export type TagAxis = 'topic' | 'domain' | 'form' | 'intent';
-export const TAG_AXES: readonly TagAxis[] = ['topic', 'domain', 'form', 'intent'];
+export type TagAxis = 'deck' | 'topic' | 'domain' | 'form' | 'intent';
+export const TAG_AXES: readonly TagAxis[] = ['deck', 'topic', 'domain', 'form', 'intent'];
 export type Tagging = { intent: string[]; topic: string[]; domain: string | null };
 export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
 export type RoomState = { intent: string[]; topic: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };

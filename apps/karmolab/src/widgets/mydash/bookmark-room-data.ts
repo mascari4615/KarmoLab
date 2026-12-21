@@ -25,7 +25,7 @@ export const isScope = (v: unknown): v is Scope => SCOPES.some(([k]) => k === v)
 export const inScope = (scope: Scope, src: string | undefined): boolean => scope === 'all' || (src === 'kakao-group') === (scope === 'collected');
 
 export type TagFilter = Record<TagAxis, string[]>;
-export const noTags = (): TagFilter => ({ topic: [], domain: [], form: [], intent: [] });
+export const noTags = (): TagFilter => ({ deck: [], topic: [], domain: [], form: [], intent: [] });
 /** 그 칸에 값이 하나도 없는 항목을 고르는 값 */
 export const NONE = '';
 

@@ -9,7 +9,7 @@ import { JUDGES } from './bookmark-judge';
 import type { Judge } from './bookmark-judge';
 
 export const JUDGE_NAME: Record<Judge, string> = { now: '지금', soon: '곧', someday: '언젠가', drop: '버림' };
-export const SRC_NAME: Record<string, string> = { x: 'X', edge: '브라우저', kakao: '내 채팅', 'kakao-group': '단체방', youtube: '유튜브', memo: '메모' };
+export const SRC_NAME: Record<string, string> = { x: 'X', edge: '브라우저', kakao: '내 채팅', 'kakao-group': '단체방', youtube: '유튜브', memo: '메모', card: '카드' };
 
 export type CardPic = { url: string; more: number; w?: number; h?: number; video: boolean };
 export type CardData = {
@@ -40,7 +40,7 @@ export function ic(name: string): string {
 function mark(name: string): string {
   return '<i class="bm-mk bm-mk-' + name + '" aria-hidden="true"></i>';
 }
-const SRC_MARK: Record<string, string> = { edge: 'globe', memo: 'memo', kakao: 'me', 'kakao-group': 'talk' };
+const SRC_MARK: Record<string, string> = { card: 'doc', edge: 'globe', memo: 'memo', kakao: 'me', 'kakao-group': 'talk' };
 function srcMark(src: string): string {
   if (src === 'x') return '<span class="bm-gl" aria-hidden="true">X</span>';
   if (src === 'youtube') return '<i class="bm-gl-yt" aria-hidden="true"></i>';
@@ -59,6 +59,7 @@ function srcInner(src: string, bot: boolean): string {
   else if (src === 'edge') inner = '<span class="bm-sg" aria-hidden="true">e</span>';
   else if (src === 'youtube') inner = '<i class="bm-sg-yt" aria-hidden="true"></i>';
   else if (src === 'memo') inner = ic('memo');
+  else if (src === 'card') inner = mark('doc');
   else if (src === 'kakao') inner = ic('talk') + '<span class="bm-badge">' + ic('me') + '</span>';
   else inner = ic('talk');
   return bot ? inner + '<span class="bm-badge">' + ic('set') + '</span>' : inner;

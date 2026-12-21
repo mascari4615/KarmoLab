@@ -142,9 +142,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     return { id: it.id, src: it.src || '', bot: isBotItem(it), title: m.title(it), pic, who: m.who(it), time: seen?.time || '',
       judge: judgeOf(m.stateOf(it)), pending: m.isPending(it), form: m.tagsOf(it, 'form')[0] || '', selected: S.cur === it.id, picked: picker.has(it.id), tags: cardTags(it) };
   }
-  /** 카드에는 주제와 영역만, 셋까지 (같은 이름은 한 번) */
+  /** 카드에는 덱, 주제, 영역만, 셋까지 (같은 이름은 한 번) */
   function cardTags(it: RoomItem): Array<{ key: string; label: string }> {
-    return (['topic', 'domain'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
+    return (['deck', 'topic', 'domain'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
       .filter((x, i, all) => all.findIndex((y) => y.label === x.label) === i).slice(0, 3);
   }
   function seenFor(it: RoomItem): Seen | undefined {
