@@ -24,7 +24,7 @@ export const ORIGIN_BY_HOST = {
   blog: 'https://karmolab-blog.pages.dev',
   dash: 'https://karmolab-dash.pages.dev',
   edit: 'https://karmo-edit.pages.dev',
-  // 고객센터 (apps/help). 이름 연결은 wrangler.toml routes 에 help 줄을 더할 때 (DNS 생성, 사용자 승인 뒤)
+  // 고객센터 (apps/help)
   help: 'https://karmo-help.pages.dev',
 };
 

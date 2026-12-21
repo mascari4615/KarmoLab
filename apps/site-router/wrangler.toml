@@ -10,6 +10,7 @@ routes = [
   { pattern = "blog.mascari4615.com", custom_domain = true },
   { pattern = "dash.mascari4615.com", custom_domain = true },
   { pattern = "edit.mascari4615.com", custom_domain = true },
+  { pattern = "help.mascari4615.com", custom_domain = true },
   { pattern = "mascari4615.com", custom_domain = true },
   { pattern = "www.mascari4615.com", custom_domain = true },
 ]
