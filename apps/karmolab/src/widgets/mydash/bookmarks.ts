@@ -304,7 +304,7 @@ import type { TagGroup } from './bookmark-detail';
     const title = text(it.label) || text(media.title) || text(media.text) || text(it.id);
     const photos = media.photos || (media.image ? [{ url: media.image }] : []);
     const images: MediaItem[] = photos.flatMap((photo, index) => {
-      /* 직접 쓰는 카드의 그림은 이 화면에서 만든 blob 주소 */
+      /* 직접 쓰는 카드의 그림은 받아서 만든 data 주소 */
       const src = media.kind === 'memo' ? text(photo.url) : safeLinkUrl(picUrl(text(photo.url), 'orig'));
       return src ? [{ id: text(it.id) + '::image:' + index, kind: 'image', src, title }] : [];
     });

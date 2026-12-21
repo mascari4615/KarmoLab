@@ -963,8 +963,8 @@ test('본문: 저장이 거절돼도 친 글은 다시 열면 남아 있음', as
 test('직접 쓰는 카드의 memo 그림이 표지와 상세에 뜨고 크게 보기가 됨', async (t) => {
   const card = `---\nid: hud\ntitle: 전투 화면\ntype: memo\ndecks: [WM HUD]\nimages: [wm/design/a.png, wm/design/b.png]\nadded: ${T}\n---\n\n정한 것.\n`;
   const { page, errors } = await open(t, { files: { 'cards/hud.md': card } });
-  await page.locator('.bm-card[data-id="card:hud"] img[src^="blob:"]').waitFor();
+  await page.locator('.bm-card[data-id="card:hud"] img[src^="data:image"]').waitFor();
   await page.locator('.bm-card[data-id="card:hud"] [data-open]').click();
-  await page.locator('.bm-detail [data-part="media"] img[src^="blob:"]').nth(1).waitFor();
+  await page.locator('.bm-detail [data-part="media"] img[src^="data:image"]').nth(1).waitFor();
   assert.deepEqual(errors, []);
 });

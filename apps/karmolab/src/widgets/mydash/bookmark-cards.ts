@@ -49,12 +49,20 @@ export function parseCardItem(path: string, raw: string): CardItem | null {
   };
 }
 
-/* 비공개 저장소의 그림은 주소로 못 걸어 받아서 이 화면의 blob 주소로 바꿈 */
+/* 비공개 저장소의 그림은 주소로 못 걸어 받아서 data 주소로 바꿈. 거둘 것이 없음 */
+function dataUrl(blob: Blob): Promise<string> {
+  return new Promise((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 const pictures = new Map<string, Promise<string>>();
 export function cardPicture(repo: DashRepoWrite, path: string): Promise<string> {
   let url = pictures.get(path);
   if (!url) {
-    url = repo.readBlob ? repo.readBlob(path).then((blob) => URL.createObjectURL(blob)).catch(() => { pictures.delete(path); return ''; }) : Promise.resolve('');
+    url = repo.readBlob ? repo.readBlob(path).then(dataUrl).catch(() => { pictures.delete(path); return ''; }) : Promise.resolve('');
     pictures.set(path, url);
   }
   return url;
