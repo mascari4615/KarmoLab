@@ -785,6 +785,7 @@ import type { TagGroup } from './bookmark-detail';
       return img ? { url: img, more: 0, video: false } : null;
     }
     function whoOf(it: Item): string {
+      if (text(it.id).startsWith('card:')) return '';
       const m = mediaOf(it);
       if (m && m.kind === 'tweet' && m.who) return [text(m.who.name), m.who.handle ? '@' + text(m.who.handle) : ''].filter(Boolean).join(' ');
       return text(it.author) || hostOf(it.url);
