@@ -1,11 +1,11 @@
-/* 북마크 방의 카드 출처.
+/* 북마크 방의 항목은 하나하나가 카드. 여기는 그중 직접 쓰는 것 (작업, 메모).
    원본은 private memo 의 `cards/<이름>.md`. 생성 파일을 거치지 않고 바로 읽어, 작업 상태를 고치면 다음 열기에 반영.
    `cards/links/` 의 링크 줄은 summary.json 에 이미 있어 여기서는 안 읽음. */
 import type { DashRepoWrite } from './kit';
 
 export type CardItem = {
   id: string;
-  src: 'card';
+  src: 'task' | 'memo';
   url: string;
   label: string;
   subhead: string;
@@ -33,7 +33,7 @@ export function parseCardItem(path: string, raw: string): CardItem | null {
   const added = meta.added || meta.measured || '';
   return {
     id: 'card:' + meta.id,
-    src: 'card',
+    src: meta.type === 'task' ? 'task' : 'memo',
     url: /^https?:\/\//.test(meta.source || '') ? meta.source : BLOB + path,
     label: (meta.status ? '[' + meta.status + '] ' : '') + meta.title,
     subhead: KIND[meta.type] || meta.type,

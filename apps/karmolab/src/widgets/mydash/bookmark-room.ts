@@ -491,9 +491,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (!ok) S.undo.push({ ...before[0], many: before });
   }
   async function tagMany(ids: string[], add: Tagging): Promise<boolean> {
-    const before: Before[] = ids.map((id) => { const s = stateById(id); return { id, before: { priority: s.priority, status: s.status }, tag: { intent: s.intent.slice(), topic: s.topic.slice(), domain: s.domain } }; });
+    const before: Before[] = ids.map((id) => { const s = stateById(id); return { id, before: { priority: s.priority, status: s.status }, tag: { intent: s.intent.slice(), topic: s.topic.slice(), deck: s.deck.slice(), domain: s.domain } }; });
     const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])];
-    const jobs = ids.map((id) => { const s = stateById(id); return { id, tag: { intent: union(s.intent, add.intent), topic: union(s.topic, add.topic), domain: add.domain || s.domain } }; });
+    const jobs = ids.map((id) => { const s = stateById(id); return { id, tag: { intent: union(s.intent, add.intent), topic: union(s.topic, add.topic), deck: union(s.deck, add.deck), domain: add.domain || s.domain } }; });
     const ok = await finishMany(ids, m.sendMany(jobs), ids.length + '건에 분류 추가', true);
     if (ok) S.undo.push({ ...before[0], many: before });
     return ok;
@@ -587,11 +587,11 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   /** 상세에서 분류를 바꿔 목록의 조건에 안 맞게 된 카드가 있을 수 있음 (상세를 닫을 때 다시 거름) */
   let retagged = false;
-  async function tagToggle(axis: 'intent' | 'topic' | 'domain', value: string): Promise<void> {
+  async function tagToggle(axis: 'deck' | 'intent' | 'topic' | 'domain', value: string): Promise<void> {
     const it = byId.get(S.open);
     if (!it) return;
     const s = m.stateOf(it);
-    const tag = { intent: s.intent.slice(), topic: s.topic.slice(), domain: s.domain };
+    const tag = { intent: s.intent.slice(), topic: s.topic.slice(), deck: s.deck.slice(), domain: s.domain };
     if (axis === 'domain') tag.domain = tag.domain === value ? null : value;
     else { const list2 = tag[axis]; const at = list2.indexOf(value); if (at >= 0) list2.splice(at, 1); else list2.push(value); }
     /* 화면 값은 보내기 시작할 때 이미 바뀜. 네트워크를 기다리지 않고 먼저 그리고, 실패하면 되돌아온 값으로 다시 */
@@ -620,7 +620,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (t.dataset.arr) return arrClick(t.dataset.arr);
     if (t.dataset.chip) return chipClick(t.dataset.chip);
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }
-    if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'intent' | 'topic' | 'domain', t.dataset.value || '');
+    if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'deck' | 'intent' | 'topic' | 'domain', t.dataset.value || '');
     /* 판정 버튼은 상세에만 있음 */
     if (t.dataset.j) return void judge(t.dataset.j as Judge, S.open);
     if (t.dataset.open) { S.cur = t.dataset.open; return openDetail(t.dataset.open); }
@@ -672,6 +672,13 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       S.sort = sort; S.limit = FIRST_LIMIT;
       try { localStorage.setItem(SORT_KEY, sort); } catch { /* 저장 막힘 */ }
       paintFeed(); paintCur(false); scrollEl.scrollTop = 0;
+      return;
+    }
+    if (t.hasAttribute('data-newdeck') && S.open) {
+      /* 쉼표와 대괄호는 카드 파일의 목록 표기라 이름에서 뺌 */
+      const name = t.value.replace(/[\[\],]/g, '').trim();
+      const it = byId.get(S.open);
+      if (name && it && !m.tagsOf(it, 'deck').includes(name)) void tagToggle('deck', name);
       return;
     }
     if (t.id !== 'bm-note' || !S.open) return;

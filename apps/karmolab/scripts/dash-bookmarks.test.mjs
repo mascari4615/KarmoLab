@@ -867,21 +867,26 @@ test('날짜 판은 화면 안에서 스크롤, 폰 분류 판은 닫기 버튼�
   assert.ok((await page.locator('.bm-toast').boundingBox()).y < 100);
 });
 
-test('카드 파일이 카드 출처로 뜨고 작업 상태가 제목 앞에, 대기에는 안 들어감', async (t) => {
+test('직접 쓰는 카드는 다른 항목과 섞여 뜨고, 작업 상태가 제목 앞에, 보관된 판정 이벤트를 덮음', async (t) => {
   const card = `---\nid: orb\ntitle: 경험치 오브 발광\ntype: task\nstatus: 확인 중\ndecks: [WM, 화면]\ntags: [dev]\nadded: ${T}\n---\n\n노트북에서 확인 중.\n`;
-  const { page, errors } = await open(t, { files: { 'cards/orb.md': card, 'cards/README.md': '# 카드' } });
+  const kept = { events: [{ v: 1, at: `${T}T01:00:00.000Z`, device: 'abcdef', type: 'tag', target: 'card:orb', intent: [], topic: ['dev'], deck: ['WM', '보관'], domain: null }] };
+  const { page, errors } = await open(t, { files: { 'cards/orb.md': card, 'cards/README.md': '# 카드', 'data/bookmarks/card-events.json': kept } });
   assert.match(await page.locator('.bm-card[data-id="card:orb"]').textContent(), /\[확인 중\] 경험치 오브 발광/);
-  await page.locator('.bm-rail [aria-label^="화면"]').first().click();
+  assert.equal(await page.locator('.bm-rail [aria-label^="카드"]').count(), 0, '카드는 출처가 아님');
+  await page.locator('.bm-rail [aria-label^="보관"]').first().click();
   assert.deepEqual(await ids(page), ['card:orb']);
-  await page.locator('.bm-rail [aria-label^="화면"]').first().click();
-  await page.locator('.bm-rail [aria-label^="카드"]').click();
-  assert.deepEqual(await ids(page), ['card:orb']);
+  assert.deepEqual(errors, []);
+});
+
+test('어느 항목이든 상세에서 새 덱 이름을 적으면 덱이 붙고 덱 칸에 뜸', async (t) => {
+  const { page, errors } = await open(t);
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.locator('.bm-detail [data-newdeck]').fill('WM UI');
+  await page.locator('.bm-detail [data-newdeck]').press('Enter');
+  await page.waitForFunction(() => window.bookmarkWrites.length === 1);
+  const sent = await page.evaluate(() => window.bookmarkWrites[0]);
+  assert.deepEqual([sent.type, sent.target, sent.deck], ['tag', 'kgh1', ['WM UI']]);
+  assert.equal(await page.locator('.bm-detail [data-tag="deck"][data-value="WM UI"]').getAttribute('aria-pressed'), 'true');
   if (process.env.BM_CARD_SHOT) await page.screenshot({ path: process.env.BM_CARD_SHOT });
-  assert.equal(await page.locator('[data-chip="s:pending"]').isDisabled(), true);
-  await page.locator('.bm-card[data-id="card:orb"]').focus().catch(() => {});
-  await page.locator('body').click({ position: { x: 5, y: 500 } });
-  await page.keyboard.press('2');
-  assert.match(await page.locator('.bm-toast').textContent(), /카드 파일/);
-  assert.deepEqual(await writes(page), [], '카드 판정은 저장하지 않음');
   assert.deepEqual(errors, []);
 });

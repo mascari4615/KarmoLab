@@ -123,6 +123,7 @@ import type { TagGroup } from './bookmark-detail';
     intent?: string[];
     /** 주제 (성인 등). tag 이벤트에 실린다. 사용자 2026-09-19: 화면에서 분류를 못 하잖아 */
     topic?: string[];
+    deck?: string[];
     domain?: string | null;
     priority?: string | null;
     status?: string;
@@ -134,6 +135,7 @@ import type { TagGroup } from './bookmark-detail';
   type ItemState = {
     intent: string[];
     topic: string[];
+    deck: string[];
     domain: string | null;
     priority: string | null;
     status: string;
@@ -176,7 +178,7 @@ import type { TagGroup } from './bookmark-detail';
   /** 일괄 적용에서 쓰기 요청 사이 간격 ms. 한 건씩 순차라 왕복 시간이 여기 더해진다 */
   const BULK_GAP_MS = 150;
   /** 출처 칸 차례. 나머지는 뒤에 이름순으로 붙는다 */
-  const SRC_ORDER = ['card', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo'];
+  const SRC_ORDER = ['task', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo'];
   const KST_OFFSET_MS = 9 * 3600000;
   /** 새로 들어옴 필터의 기간 (일) */
   const FRESH_DAYS = 7;
@@ -591,6 +593,7 @@ import type { TagGroup } from './bookmark-detail';
       return {
         intent: axisValues(it, 'intent'),
         topic: axisValues(it, 'topic'),
+        deck: axisValues(it, 'deck'),
         domain: domain || null,
         priority: axisValues(it, 'priority')[0] || null,
         status: axisValues(it, 'status')[0] || 'unsorted',
@@ -607,6 +610,7 @@ import type { TagGroup } from './bookmark-detail';
           s.topic = ev.topic.filter((x) => typeof x === 'string');
           if (s.topic.length) s.topicByUser = true;
         }
+        if (Array.isArray(ev.deck)) s.deck = ev.deck.filter((x) => typeof x === 'string');
         if (ev.domain !== undefined) s.domain = typeof ev.domain === 'string' ? ev.domain : null;
         s.tagged = true;
         /* tag 가 오면 unsorted 를 tagged 로 올린다. 생성기 applyEvent 와 같은 규칙 */
@@ -701,6 +705,9 @@ import type { TagGroup } from './bookmark-detail';
           }
         })
       );
+      /* 직접 쓰는 카드의 이벤트는 summary 에 접히지 않아 생성기가 따로 모아 둠 (foldedThrough 와 무관) */
+      const kept = await repo.readJson<{ events?: unknown[] }>(DATA_DIR + '/card-events.json').catch(() => null);
+      for (const raw of kept?.events || []) if (isEvent(raw)) noteEvent(raw);
       for (const bag of perMonth) {
         for (const raw of bag) {
           if (!isEvent(raw)) continue;
@@ -732,16 +739,17 @@ import type { TagGroup } from './bookmark-detail';
       detail: (it) => detailOf(it as Item), tagGroups: (it) => tagGroupsOf(it as Item), nowCap,
       tagsOf: (it, axis) => {
         const s = stateOf(it as Item);
+        if (axis === 'deck') return s.deck;
         if (axis === 'topic') return s.topic;
         if (axis === 'intent') return s.intent;
         if (axis === 'domain') return s.domain ? [s.domain] : [];
         return axisValues(it as Item, axis);
       },
       axisLabel, tagLabel: valueLabel,
-      tagChoices: () => (['topic', 'domain', 'intent'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) })).filter((g) => g.chips.length),
+      tagChoices: () => [{ axis: 'deck' as const, label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: false })) }, ...(['topic', 'domain', 'intent'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) }))].filter((g) => g.chips.length),
       sendJudge: (id, events) => sendBatch(id, events.map((e) => e.type === 'priority' ? makeEvent('priority', id, { priority: e.priority }) : makeEvent('status', id, { status: e.status }))),
       sendNote: (id, note) => sendBatch(id, [makeEvent('note', id, { note })]),
-      sendTag: (id, tag) => sendBatch(id, [makeEvent('tag', id, { intent: tag.intent, topic: tag.topic, domain: tag.domain })]),
+      sendTag: (id, tag) => sendBatch(id, [makeEvent('tag', id, { intent: tag.intent, topic: tag.topic, deck: tag.deck, domain: tag.domain })]),
       sendMany: (jobs) => sendMany(jobs.map((j) => ({ target: j.id, outs: [
         ...(j.tag ? [makeEvent('tag', j.id, j.tag)] : []),
         ...(j.events || []).map((e) => e.type === 'priority' ? makeEvent('priority', j.id, { priority: e.priority }) : makeEvent('status', j.id, { status: e.status })),
@@ -760,7 +768,7 @@ import type { TagGroup } from './bookmark-detail';
       const m = mediaOf(it);
       const body = m ? [m.text, m.title, m.description, m.who && m.who.name].map(text).join(' ') : '';
       const s = stateOf(it);
-      const tags = [...s.topic.map((v) => valueLabel('topic', v)), ...s.intent.map((v) => valueLabel('intent', v)), s.domain ? valueLabel('domain', s.domain) : ''].join(' ');
+      const tags = [...s.deck, ...s.topic.map((v) => valueLabel('topic', v)), ...s.intent.map((v) => valueLabel('intent', v)), s.domain ? valueLabel('domain', s.domain) : ''].join(' ');
       return (displayLabel(it, s.note) + ' ' + text(it.author) + ' ' + s.note + ' ' + body + ' ' + tags).toLowerCase();
     }
     /** 카드 그림: 첫 사진, 없으면 영상 포스터, 없으면 페이지 대표 그림 */
@@ -793,14 +801,20 @@ import type { TagGroup } from './bookmark-detail';
         preview: needsXPreview(it) ? { message: retryMessage.get(id) || previewReason(m?.reason), busy: retrying.has(id) } : null,
       };
     }
+    /** 지금 쓰이는 덱 이름 전부. 덱은 따로 정의하지 않고 카드에 달린 이름이 곧 덱 */
+    function deckNames(): string[] {
+      const names = new Set<string>();
+      for (const it of items) for (const d of stateOf(it).deck) names.add(d);
+      return [...names].sort((a, b) => a.localeCompare(b));
+    }
     function tagGroupsOf(it: Item): TagGroup[] {
       const s = stateOf(it);
       const make = (axis: 'intent' | 'topic' | 'domain', on: (v: string) => boolean): TagGroup => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ key: p.key, label: p.label, on: on(p.key) })) });
-      return [make('intent', (v) => s.intent.indexOf(v) >= 0), make('topic', (v) => s.topic.indexOf(v) >= 0), make('domain', (v) => s.domain === v)];
+      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('intent', (v) => s.intent.indexOf(v) >= 0), make('topic', (v) => s.topic.indexOf(v) >= 0), make('domain', (v) => s.domain === v)];
     }
     /** 보내기가 안 끝난 갈래 중 더 나쁜 쪽 */
     function worse(a: SendResult, b: SendResult): SendResult {
-      const rank: Record<SendResult, number> = { sent: 0, queued: 1, collided: 2, denied: 3, readonly: 4 };
+      const rank: Record<SendResult, number> = { sent: 0, queued: 1, collided: 2, denied: 3 };
       return rank[b] > rank[a] ? b : a;
     }
     /* 연달아 눌러 여러 전송이 겹칠 때 되돌림: 실패한 것은 건너뛰고 그 앞 값으로 */
@@ -830,8 +844,6 @@ import type { TagGroup } from './bookmark-detail';
      * 권한 없음이나 시각 충돌로 못 보내면 원래 값으로 되돌림
      */
     async function sendBatch(target: string, outs: Outgoing[]): Promise<SendResult> {
-      /* 생성기가 모르는 대상의 이벤트는 다음 굽기에 사라짐. 저장한 척하지 않고 거절 */
-      if (target.startsWith('card:')) return 'readonly';
       applyFirst(target, outs);
       let worst: SendResult = 'sent';
       for (const o of outs) {
@@ -846,7 +858,6 @@ import type { TagGroup } from './bookmark-detail';
     async function sendMany(jobs: Array<{ target: string; outs: Outgoing[] }>): Promise<SendResult> {
       const all = jobs.flatMap((j) => j.outs);
       if (!all.length) return 'sent';
-      if (jobs.some((j) => j.target.startsWith('card:'))) return 'readonly';
       for (const j of jobs) applyFirst(j.target, j.outs);
       try {
         await repo.putNewJsonMany(all.map((o) => ({ path: o.path, value: o.ev })), 'dash: ' + all[0].ev.type + ' ' + jobs.length + '건');
@@ -889,6 +900,7 @@ import type { TagGroup } from './bookmark-detail';
       };
       if (fields.intent) ev.intent = fields.intent;
       if (fields.topic) ev.topic = fields.topic;
+      if (fields.deck) ev.deck = fields.deck;
       if (fields.domain !== undefined) ev.domain = fields.domain;
       if (fields.priority !== undefined) ev.priority = fields.priority;
       if (fields.status !== undefined) ev.status = fields.status;
@@ -905,7 +917,7 @@ import type { TagGroup } from './bookmark-detail';
     }
 
     /** `collided` 는 새 시각으로 다시 보내도 또 이미 있는 것. 사람이 다시 눌러야 한다 */
-    type SendResult = 'sent' | 'queued' | 'denied' | 'collided' | 'readonly';
+    type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
 
     function applySent(ev: DashEvent): void {
       noteEvent(ev);
@@ -945,7 +957,6 @@ import type { TagGroup } from './bookmark-detail';
     }
 
     function sendWord(r: SendResult): string {
-      if (r === 'readonly') return '카드는 memo 의 카드 파일에서 고칩니다';
       if (r === 'sent') return t('mydash.bm.save.ok', undefined, '저장함');
       if (r === 'queued') {
         return t('mydash.bm.save.queued', undefined, '네트워크 실패. 큐에 넣었고 다음에 다시 보냅니다');

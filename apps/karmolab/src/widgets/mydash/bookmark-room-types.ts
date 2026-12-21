@@ -9,11 +9,10 @@ import type { DetailData, TagGroup } from './bookmark-detail';
 /** 거르기에 쓰는 태그 칸 (필터 판의 차례) */
 export type TagAxis = 'deck' | 'topic' | 'domain' | 'form' | 'intent';
 export const TAG_AXES: readonly TagAxis[] = ['deck', 'topic', 'domain', 'form', 'intent'];
-export type Tagging = { intent: string[]; topic: string[]; domain: string | null };
+export type Tagging = { intent: string[]; topic: string[]; deck: string[]; domain: string | null };
 export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
-export type RoomState = { intent: string[]; topic: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
-/** readonly: 카드는 원본이 파일이라 화면에서 판정, 메모, 태그를 안 받음 */
-export type SendResult = 'sent' | 'queued' | 'denied' | 'collided' | 'readonly';
+export type RoomState = { intent: string[]; topic: string[]; deck: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
+export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
 export type RoomModel = {
   ctx: DashPanelCtx<DashRepoWrite>;
   items: RoomItem[];

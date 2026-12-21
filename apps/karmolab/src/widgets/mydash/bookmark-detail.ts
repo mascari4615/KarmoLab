@@ -9,7 +9,7 @@ import { ic, judgeBig, md, srcIcon } from './bookmark-view';
 import type { Judge } from './bookmark-judge';
 
 export type TagChip = { key: string; label: string; on: boolean };
-export type TagGroup = { axis: 'intent' | 'topic' | 'domain'; label: string; chips: TagChip[] };
+export type TagGroup = { axis: 'deck' | 'intent' | 'topic' | 'domain'; label: string; chips: TagChip[] };
 
 export type DetailData = {
   id: string;
@@ -60,8 +60,8 @@ function mediaHtml(d: DetailData): string {
 }
 
 function tagsHtml(groups: TagGroup[]): string {
-  return groups.filter((g) => g.chips.length).map((g) => '<div class="bm-tg" role="group" aria-label="' + esc(g.label) + '"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
-    '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('') + '</div>').join('');
+  return groups.filter((g) => g.axis === 'deck' || g.chips.length).map((g) => '<div class="bm-tg" role="group" aria-label="' + esc(g.label) + '"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
+    '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('') + (g.axis === 'deck' ? '<input type="text" class="bm-tag" data-newdeck aria-label="새 덱" placeholder="새 덱" size="8">' : '') + '</div>').join('');
 }
 
 function topHtml(wide: boolean, link: string | null): string {

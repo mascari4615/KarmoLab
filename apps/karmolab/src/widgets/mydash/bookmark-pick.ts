@@ -26,7 +26,7 @@ export type PickOptions = {
   judge: (ids: string[], kind: Judge) => Promise<boolean>;
   tag: (ids: string[], add: Tagging) => Promise<boolean>;
 };
-const emptyDraft = (): Tagging => ({ intent: [], topic: [], domain: null });
+const emptyDraft = (): Tagging => ({ intent: [], topic: [], deck: [], domain: null });
 
 export function createPicker(o: PickOptions) {
   const ids = new Set<string>();
@@ -59,8 +59,8 @@ export function createPicker(o: PickOptions) {
     sync();
   }
   function menuHtml(): string {
-    const total = draft.intent.length + draft.topic.length + (draft.domain ? 1 : 0);
-    const isOn = (axis: string, v: string): boolean => axis === 'domain' ? draft.domain === v : draft[axis as 'intent' | 'topic'].includes(v);
+    const total = draft.deck.length + draft.intent.length + draft.topic.length + (draft.domain ? 1 : 0);
+    const isOn = (axis: string, v: string): boolean => axis === 'domain' ? draft.domain === v : draft[axis as 'deck' | 'intent' | 'topic'].includes(v);
     return '<div class="bm-pmenu" role="dialog" aria-label="고른 항목 분류"><div class="bm-pscroll">' + o.m.tagChoices().map((g) =>
       '<div class="bm-tg"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
         '<button type="button" class="bm-tag" data-pt="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + isOn(g.axis, c.key) + '">' + esc(c.label) + '</button>').join('') + '</div>').join('') +
@@ -116,7 +116,7 @@ export function createPicker(o: PickOptions) {
       else if (t.dataset.pt) {
         const v = t.dataset.value || '';
         if (t.dataset.pt === 'domain') draft.domain = draft.domain === v ? null : v;
-        else { const l = draft[t.dataset.pt as 'intent' | 'topic']; const at = l.indexOf(v); if (at >= 0) l.splice(at, 1); else l.push(v); }
+        else { const l = draft[t.dataset.pt as 'deck' | 'intent' | 'topic']; const at = l.indexOf(v); if (at >= 0) l.splice(at, 1); else l.push(v); }
         o.paint();
       } else return false;
       return true;
