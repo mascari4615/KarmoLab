@@ -40,4 +40,5 @@ export type RoomModel = {
   openMedia(it: RoomItem, trigger: HTMLElement): void;
   retryPreview(id: string): Promise<void>;
   onChange: (() => void) | null;
+  onPictures?: (() => void) | null;
 };

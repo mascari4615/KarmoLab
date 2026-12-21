@@ -34,7 +34,7 @@ import { dashRegistry, esc, safeLinkUrl } from './kit';
 import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { createMediaViewer, nextItem, type MediaItem } from '../../../../../packages/media-browser/index.js';
-import { cardPicture, loadCardItems } from './bookmark-cards';
+import { cardPicture, loadCardCovers, loadCardItems } from './bookmark-cards';
 import gridCss from './bookmark-grid.css';
 import { isPending as judgePending } from './bookmark-judge';
 import { mountRoom } from './bookmark-room';
@@ -779,7 +779,7 @@ import type { TagGroup } from './bookmark-detail';
       const m = mediaOf(it);
       if (!m) return null;
       const ph = m.photos && m.photos.length ? m.photos[0] : null;
-      if (ph && ph.url) return { url: picUrl(ph.url, 'small'), more: (m.photos as MediaPhoto[]).length - 1, w: ph.w, h: ph.h, video: false };
+      if (ph && ph.url) return { url: picUrl(ph.url, 'small'), more: ((it as Item & { images?: string[] }).images || (m.photos as MediaPhoto[])).length - 1, w: ph.w, h: ph.h, video: false };
       if (m.video && m.video.poster) return { url: picUrl(m.video.poster, 'small'), more: 0, w: m.video.w, h: m.video.h, video: true };
       const img = m.image ? safeLinkUrl(m.image) : '';
       return img ? { url: img, more: 0, video: false } : null;
@@ -799,6 +799,8 @@ import type { TagGroup } from './bookmark-detail';
       restAsked.add(text(it.id));
       void Promise.all(paths.slice(1).map((path) => cardPicture(repo, path))).then((urls) => {
         media.photos?.push(...urls.filter(Boolean).map((url) => ({ url })));
+        /* 못 받은 그림이 있으면 다음에 열 때 다시 받음 */
+        if (urls.some((url) => !url)) { media.photos?.splice(1); restAsked.delete(text(it.id)); return; }
         model.onChange?.();
       });
     }
@@ -1061,6 +1063,7 @@ import type { TagGroup } from './bookmark-detail';
 
 
     await mountRoom(model, wrap);
+    void loadCardCovers(repo, loaded.items, () => { if (ctx.isCurrent()) model.onPictures?.(); });
   }
 
   /* 탭 이름은 **등록하는 순간** 셸 소관, 그 자리는 기다릴 곳 없어 되받을 글 동봉 방식.

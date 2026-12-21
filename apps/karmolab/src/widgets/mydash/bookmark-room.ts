@@ -287,6 +287,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (heldKey && !detailEl.contains(document.activeElement)) detailEl.querySelector<HTMLElement>(heldKey)?.focus({ preventScroll: true });
   }
   m.onChange = () => { if (S.open) paintDetail(); };
+  /* 카드 표지는 방을 그린 뒤에 도착 */
+  m.onPictures = () => { paintFeed(); paintCur(false); if (S.open) paintDetail(); };
 
   /* ── 주소 ── */
   function urlParts(): string[] {

@@ -60,6 +60,18 @@ export function cardPicture(repo: DashRepoWrite, path: string): Promise<string> 
   return url;
 }
 
+/** 표지는 방을 그린 뒤에 채움. 받는 동안 일반 북마크가 기다리지 않게 */
+export async function loadCardCovers(repo: DashRepoWrite, items: CardItem[], painted: () => void): Promise<void> {
+  const left = items.filter((it) => it.images.length);
+  for (let i = 0; i < left.length; i += LIMIT) {
+    await Promise.all(left.slice(i, i + LIMIT).map(async (it) => {
+      const cover = await cardPicture(repo, it.images[0]);
+      if (cover && !it.media) it.media = { kind: 'memo', photos: [{ url: cover }] };
+    }));
+    painted();
+  }
+}
+
 /** 동시에 읽을 카드 수 */
 const LIMIT = 8;
 /** 직접 쓰는 카드에 화면에서 한 판정 모음 (생성기가 씀) */
@@ -81,13 +93,6 @@ export async function loadCardItems(repo: DashRepoWrite): Promise<{ items: CardI
     for (let i = 0; i < files.length; i += LIMIT) {
       const read = await Promise.all(files.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => parseCardItem(e.path, raw)).catch(() => null)));
       for (const it of read) if (it) items.push(it); else missed++;
-    }
-    for (let i = 0; i < items.length; i += LIMIT) {
-      await Promise.all(items.slice(i, i + LIMIT).map(async (it) => {
-        if (!it.images.length) return;
-        const cover = await cardPicture(repo, it.images[0]);
-        it.media = { kind: 'memo', photos: cover ? [{ url: cover }] : [] };
-      }));
     }
     return { items, events, failed: missed ? missed + '장 못 읽음' : '' };
   } catch {
