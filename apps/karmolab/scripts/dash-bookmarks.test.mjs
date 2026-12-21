@@ -869,7 +869,7 @@ test('날짜 판은 화면 안에서 스크롤, 폰 분류 판은 닫기 버튼�
 
 test('직접 쓰는 카드는 다른 항목과 섞여 뜨고, 작업 상태가 제목 앞에, 보관된 판정 이벤트를 덮음', async (t) => {
   const card = `---\nid: orb\ntitle: 경험치 오브 발광\ntype: task\nstatus: 확인 중\ndecks: [WM, 화면]\ntags: [dev]\nadded: ${T}\n---\n\n노트북에서 확인 중.\n`;
-  const kept = { events: [{ v: 1, at: `${T}T01:00:00.000Z`, device: 'abcdef', type: 'tag', target: 'card:orb', intent: [], topic: ['dev'], deck: ['WM', '보관'], domain: null }] };
+  const kept = { events: [{ v: 1, at: `${T}T01:00:00.000Z`, device: 'abcdef', type: 'deck', target: 'card:orb', deck: ['WM', '보관'] }] };
   const { page, errors } = await open(t, { files: { 'cards/orb.md': card, 'cards/README.md': '# 카드', 'data/bookmarks/card-events.json': kept } });
   assert.match(await page.locator('.bm-card[data-id="card:orb"]').textContent(), /\[확인 중\] 경험치 오브 발광/);
   assert.equal(await page.locator('.bm-rail [aria-label^="카드"]').count(), 0, '카드는 출처가 아님');
@@ -885,8 +885,25 @@ test('어느 항목이든 상세에서 새 덱 이름을 적으면 덱이 붙고
   await page.locator('.bm-detail [data-newdeck]').press('Enter');
   await page.waitForFunction(() => window.bookmarkWrites.length === 1);
   const sent = await page.evaluate(() => window.bookmarkWrites[0]);
-  assert.deepEqual([sent.type, sent.target, sent.deck], ['tag', 'kgh1', ['WM UI']]);
+  assert.deepEqual([sent.type, sent.target, sent.deck], ['deck', 'kgh1', ['WM UI']]);
   assert.equal(await page.locator('.bm-detail [data-tag="deck"][data-value="WM UI"]').getAttribute('aria-pressed'), 'true');
   if (process.env.BM_CARD_SHOT) await page.screenshot({ path: process.env.BM_CARD_SHOT });
+  assert.deepEqual(errors, []);
+});
+
+test('덱에 넣기는 분류 판정이 아니라서 대기에 남고 deck 이벤트만 보냄. Escape 는 저장하지 않음', async (t) => {
+  const { page, errors } = await open(t);
+  await pendingView(page);
+  const first = (await ids(page))[0];
+  const before = await page.locator('[data-chip="s:pending"] .bm-n').textContent();
+  await page.locator('.bm-card[data-id="' + first + '"] [data-open]').click();
+  const input = page.locator('.bm-detail [data-newdeck]');
+  await input.fill('버릴 이름');
+  await input.press('Escape');
+  await input.fill('WM');
+  await input.press('Enter');
+  await page.waitForFunction(() => window.bookmarkWrites.length >= 1);
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.type, w.deck])), [['deck', ['WM']]]);
+  assert.equal(await page.locator('[data-chip="s:pending"] .bm-n').textContent(), before);
   assert.deepEqual(errors, []);
 });

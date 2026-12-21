@@ -689,7 +689,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const tg = e.target as HTMLElement | null;
     const tag = tg ? tg.tagName : '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!tg?.isContentEditable;
-    if (typing) { if (e.key === 'Escape') { e.preventDefault(); tg?.blur(); } return; }
+    if (typing) { if (e.key === 'Escape') {
+        e.preventDefault();
+        /* 적던 덱 이름은 버림. 값이 남으면 blur 가 change 를 일으켜 저장됨 */
+        if (tg?.hasAttribute('data-newdeck')) (tg as HTMLInputElement).value = '';
+        tg?.blur();
+      } return; }
     const k = e.key;
     // 영상에 초점이 있으면 방향키는 탐색과 음량
     if (tag === 'VIDEO' && k.startsWith('Arrow')) return;

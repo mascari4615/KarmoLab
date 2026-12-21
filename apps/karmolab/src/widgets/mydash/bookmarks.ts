@@ -112,7 +112,7 @@ import type { TagGroup } from './bookmark-detail';
   };
 
   /** 이벤트가 건드리는 축 갈래. 갈래 하나가 파일 하나 */
-  type EvType = 'tag' | 'status' | 'priority' | 'note' | 'preview';
+  type EvType = 'tag' | 'deck' | 'status' | 'priority' | 'note' | 'preview';
   type DashEvent = {
     v: number;
     at: string;
@@ -355,7 +355,7 @@ import type { TagGroup } from './bookmark-detail';
      달이 통째로 접힌 것이 확실할 때만 건너뛰므로 (그 달의 마지막 ms 까지 접혔을 때),
      생성기가 접다 만 달은 다시 읽힌다. 받은 뒤 `at` 으로 한 번 더 잰다. */
 
-  const EV_TYPES: EvType[] = ['tag', 'priority', 'status', 'note', 'preview'];
+  const EV_TYPES: EvType[] = ['tag', 'deck', 'priority', 'status', 'note', 'preview'];
 
   function evAt(ev: DashEvent): number {
     const n = Date.parse(text(ev.at));
@@ -604,13 +604,15 @@ import type { TagGroup } from './bookmark-detail';
     }
 
     function applyEvent(s: ItemState, ev: DashEvent): void {
-      if (ev.type === 'tag') {
+      if (ev.type === 'deck') {
+        /* 덱은 분류 판정이 아님. 대기와 상태를 안 건드림 */
+        if (Array.isArray(ev.deck)) s.deck = ev.deck.filter((x) => typeof x === 'string');
+      } else if (ev.type === 'tag') {
         if (Array.isArray(ev.intent)) s.intent = ev.intent.filter((x) => typeof x === 'string');
         if (Array.isArray(ev.topic)) {
           s.topic = ev.topic.filter((x) => typeof x === 'string');
           if (s.topic.length) s.topicByUser = true;
         }
-        if (Array.isArray(ev.deck)) s.deck = ev.deck.filter((x) => typeof x === 'string');
         if (ev.domain !== undefined) s.domain = typeof ev.domain === 'string' ? ev.domain : null;
         s.tagged = true;
         /* tag 가 오면 unsorted 를 tagged 로 올린다. 생성기 applyEvent 와 같은 규칙 */
@@ -706,8 +708,7 @@ import type { TagGroup } from './bookmark-detail';
         })
       );
       /* 직접 쓰는 카드의 이벤트는 summary 에 접히지 않아 생성기가 따로 모아 둠 (foldedThrough 와 무관) */
-      const kept = await repo.readJson<{ events?: unknown[] }>(DATA_DIR + '/card-events.json').catch(() => null);
-      for (const raw of kept?.events || []) if (isEvent(raw)) noteEvent(raw);
+      for (const raw of loaded.events) if (isEvent(raw)) noteEvent(raw);
       for (const bag of perMonth) {
         for (const raw of bag) {
           if (!isEvent(raw)) continue;
@@ -749,9 +750,9 @@ import type { TagGroup } from './bookmark-detail';
       tagChoices: () => [{ axis: 'deck' as const, label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: false })) }, ...(['topic', 'domain', 'intent'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) }))].filter((g) => g.chips.length),
       sendJudge: (id, events) => sendBatch(id, events.map((e) => e.type === 'priority' ? makeEvent('priority', id, { priority: e.priority }) : makeEvent('status', id, { status: e.status }))),
       sendNote: (id, note) => sendBatch(id, [makeEvent('note', id, { note })]),
-      sendTag: (id, tag) => sendBatch(id, [makeEvent('tag', id, { intent: tag.intent, topic: tag.topic, deck: tag.deck, domain: tag.domain })]),
+      sendTag: (id, tag) => sendBatch(id, tagEvents(id, tag)),
       sendMany: (jobs) => sendMany(jobs.map((j) => ({ target: j.id, outs: [
-        ...(j.tag ? [makeEvent('tag', j.id, j.tag)] : []),
+        ...(j.tag ? tagEvents(j.id, j.tag) : []),
         ...(j.events || []).map((e) => e.type === 'priority' ? makeEvent('priority', j.id, { priority: e.priority }) : makeEvent('status', j.id, { status: e.status })),
       ] }))),
       sendWord, retryPreview,
@@ -806,6 +807,16 @@ import type { TagGroup } from './bookmark-detail';
       const names = new Set<string>();
       for (const it of items) for (const d of stateOf(it).deck) names.add(d);
       return [...names].sort((a, b) => a.localeCompare(b));
+    }
+    /** 바뀐 갈래만 보냄. 덱만 바꿨는데 분류 이벤트가 같이 가면 자동 주제가 사람 판정이 되어 대기에서 빠짐 */
+    function tagEvents(id: string, tag: { intent: string[]; topic: string[]; deck: string[]; domain: string | null }): Outgoing[] {
+      const it = itemById.get(id);
+      const s = it ? stateOf(it) : null;
+      const same = (a: string[], b: string[]): boolean => a.length === b.length && a.every((v) => b.indexOf(v) >= 0);
+      const outs: Outgoing[] = [];
+      if (!s || !same(s.intent, tag.intent) || !same(s.topic, tag.topic) || s.domain !== tag.domain) outs.push(makeEvent('tag', id, { intent: tag.intent, topic: tag.topic, domain: tag.domain }));
+      if (!s || !same(s.deck, tag.deck)) outs.push(makeEvent('deck', id, { deck: tag.deck }));
+      return outs;
     }
     function tagGroupsOf(it: Item): TagGroup[] {
       const s = stateOf(it);
