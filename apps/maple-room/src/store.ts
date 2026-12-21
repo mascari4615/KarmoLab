@@ -104,6 +104,10 @@ export const STALE_ROOM_TTL_MS = 14 * DAY_MS;
 export const INACTIVE_ROOM_TTL_MS = 60 * DAY_MS;
 /** 어떤 방이든 이만큼 안 열리면 정리 (기록 있으면 보관 파일로) */
 export const IDLE_ROOM_TTL_MS = 30 * DAY_MS;
+/** 정리된 방 보관 파일의 수명. 고객센터 KarmoGG 부록의 보관 기간과 같은 값 (apps/help site.json karmogg-archive-retention) */
+export const ARCHIVE_KEEP_DAYS = 30;
+/** 보관 파일 이름 = <방 코드>-<정리한 KST 날짜>.json. 이 모양이 아닌 파일은 안 건드림 */
+const ARCHIVE_FILE = /^[a-z0-9]+-(\d{4}-\d{2}-\d{2})\.json$/i;
 /** 묘비 보관 기간과 개수 상한 */
 export const TOMBSTONE_TTL_MS = 90 * DAY_MS;
 export const TOMBSTONE_MAX = 500;
@@ -734,6 +738,33 @@ export class MapleRoomStore {
     return true;
   }
 
+  /** 정리한 날부터 30일 된 보관 파일 완전 삭제. 실패는 다음 정리 주기에 다시. 파일 이름에 방 코드가 있어 로그에는 개수와 오류 코드만 */
+  private pruneArchive(now: number): void {
+    if (!this.statePath) return;
+    const dir = path.join(path.dirname(this.statePath), 'archive');
+    const cut = kstDate(now - ARCHIVE_KEEP_DAYS * DAY_MS);
+    let names: string[];
+    try {
+      names = fs.readdirSync(dir);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? 'unknown';
+      if (code !== 'ENOENT') console.error('[maple-room] 보관 폴더 읽기 실패:', code);
+      return;
+    }
+    let removed = 0;
+    for (const name of names) {
+      const date = ARCHIVE_FILE.exec(name)?.[1];
+      if (!date || date > cut) continue;
+      try {
+        fs.rmSync(path.join(dir, name));
+        removed += 1;
+      } catch (error) {
+        console.error('[maple-room] 보관 파일 지우기 실패:', (error as NodeJS.ErrnoException).code ?? 'unknown');
+      }
+    }
+    if (removed) console.log(`[maple-room] ${ARCHIVE_KEEP_DAYS}일 지난 보관 파일 ${removed}개 삭제`);
+  }
+
   /** 묘비 기록. 90일 지난 것과 500개 넘는 오래된 것은 버림 */
   private bury(code: string, now: number): void {
     const tombs = (this.state.retired ??= {});
@@ -751,10 +782,12 @@ export class MapleRoomStore {
 
   /**
    * 오래된 방 정리. 멤버 0명이고 생성 뒤 하루 지난 방 (열람 무관), 30일 넘게 안 열린 방,
-   * 방 활동과 열람이 둘 다 14일 넘게 없는 방, 열람과 편집과 무관하게 넥슨 기록 변화가 60일 넘게 없는 방. 기록 있는 방은 지우기 전에 보관 파일로 (retire)
+   * 방 활동과 열람이 둘 다 14일 넘게 없는 방, 열람과 편집과 무관하게 넥슨 기록 변화가 60일 넘게 없는 방. 기록 있는 방은 지우기 전에 보관 파일로 (retire).
+   * 보관 파일은 30일 뒤 완전 삭제 (pruneArchive)
    */
   sweep(): number {
     const now = this.now();
+    this.pruneArchive(now);
     let removed = 0;
     for (const room of Object.values(this.state.rooms)) {
       const idle = now - Math.max(room.createdAt, room.openedAt ?? 0, room.lastAddedAt ?? 0);

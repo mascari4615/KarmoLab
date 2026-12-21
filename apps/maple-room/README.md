@@ -19,7 +19,7 @@ npm run typecheck
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503. 운영은 Dash 환경 변수 칸의 값이 먼저, 없으면 배포가 넣은 값 (아래 배포 절의 키) |
-| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관, `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
+| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관 (30일 뒤 완전 삭제), `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
 | `NODE_ENV` | 없음 | `production` 이면 라이엇 ID 추가와 롤토체스 방 만들기를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
 | `MAPLE_ROOM_TFT_OPEN` | 없음 | `true` 면 롤토체스 방 만들기와 라이엇 ID 추가를 모두에게 엶 (남용 방지 절) |
@@ -70,7 +70,7 @@ npm run typecheck
 - 라이엇 ID 추가: 운영은 소유자만 (사용자 2026-12-20 "본인만 추가하게 막기"). 편집 링크로 넣으면 403 `owner_only`, 화면은 준비 중이라고만 보임. 소유자는 Dash 의 `KarmoGG` 칸에 방 링크와 ID 를 넣음 (`X-Owner-Secret`). 이미 있는 멤버, 숨기기와 되돌리기, 메이플 닉네임 추가는 그대로. 시험 `src/owner-adds.test.ts`
 - 롤토체스 여는 스위치: `MAPLE_ROOM_TFT_OPEN` 이 정확히 `true` 일 때만 방 만들기와 라이엇 ID 추가를 모두에게 엶. Riot 개인용 키는 공개 이용이 금지라 운영용 (Production) 키 승인 전에는 안 켬. 켜기 = 저장소 변수를 넣고 배포 워크플로를 손으로 한 번 (코드 변경 없음)
 - Riot 키를 다른 앱의 것으로 바꾸면 옛 식별값 (puuid) 이 400. 갱신 때 라이엇 ID 로 새 식별값을 받고, 저장한 최근 판에 그 사람이 있을 때만 기록을 이어 씀 (멤버마다 최대 3회 더 부름). 딴 사람이거나 견줄 판이 없으면 안 잇고 `warning: identity`, 친구를 지금 이름으로 다시 넣으면 이어짐. 시험 `src/games/tft-relink.test.ts`
-- 정리 (방을 만들 때와 한 시간마다, 기록 있는 방은 지우기 전 `data/archive/<코드>-<날짜>.json`). 방이 20개로 가득 차면 생성은 `rooms_full`, 생성 요청이 남의 방을 회수하는 경로는 없음
+- 정리 (방을 만들 때와 한 시간마다, 기록 있는 방은 지우기 전 `data/archive/<코드>-<날짜>.json`, 이 파일은 30일 뒤 완전 삭제 (`ARCHIVE_KEEP_DAYS`, 고객센터 KarmoGG 부록과 같은 값)). 방이 20개로 가득 차면 생성은 `rooms_full`, 생성 요청이 남의 방을 회수하는 경로는 없음
 
   | 규칙 | 기준 | 열람으로 연장 | 편집으로 연장 |
   | --- | --- | --- | --- |

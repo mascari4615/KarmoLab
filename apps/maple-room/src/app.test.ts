@@ -691,6 +691,24 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     assert.ok(archived[0].startsWith(kept.code));
   });
 
+  it('보관 파일은 정리한 날부터 30일에 완전 삭제, 그 전 것과 이름이 다른 파일은 그대로', async () => {
+    const room = await addTimeto();
+    const dir = path.join(path.dirname(statePath), 'archive');
+    const mine = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith(room.code)) : []);
+    const retiredAt = NOW + 31 * DAY;
+    clock = retiredAt;
+    store.sweep();
+    assert.equal(mine().length, 1);
+    fs.writeFileSync(path.join(dir, 'note.json'), '{}');
+    clock = retiredAt + 29 * DAY;
+    store.sweep();
+    assert.equal(mine().length, 1, '29일째는 유지');
+    clock = retiredAt + 30 * DAY;
+    store.sweep();
+    assert.equal(mine().length, 0, '30일째 삭제');
+    assert.ok(fs.existsSync(path.join(dir, 'note.json')));
+  });
+
   it('방마다 하루 넥슨 몫, 넘으면 남은 날은 다음 날 이어서 받는다', async () => {
     store = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), statePath, () => clock, { roomDailyCalls: 10, createsPerDay: 1000 });
     await new Promise<void>((r) => server.close(() => r()));
