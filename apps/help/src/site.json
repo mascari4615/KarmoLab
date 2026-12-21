@@ -34,6 +34,7 @@
     "privacy-officer": "Mascari4615 고객센터 (운영자 본인)",
     "inquiry-retention": "1년",
     "karmogg-archive-retention": "삭제된 날부터 30일. 그 뒤 완전 삭제",
-    "karmogg-log-retention": "30일. 그 뒤 완전 삭제"
+    "karmogg-log-retention": "30일. 그 뒤 완전 삭제",
+    "effective-date": "2026-12-21"
   }
 }
