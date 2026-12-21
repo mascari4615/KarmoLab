@@ -12,7 +12,8 @@ export const TAG_AXES: readonly TagAxis[] = ['deck', 'topic', 'domain', 'form', 
 export type Tagging = { intent: string[]; topic: string[]; domain: string | null };
 export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
 export type RoomState = { intent: string[]; topic: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
-export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
+/** readonly: 카드는 원본이 파일이라 화면에서 판정, 메모, 태그를 안 받음 */
+export type SendResult = 'sent' | 'queued' | 'denied' | 'collided' | 'readonly';
 export type RoomModel = {
   ctx: DashPanelCtx<DashRepoWrite>;
   items: RoomItem[];

@@ -411,7 +411,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const name = now ? JUDGE_NAME[now] : '대기';
     showToast(name + ' ' + (now === 'now' ? countOf('now') + '/' + m.nowCap() : countOf(now || 'pending')));
     const result = await sending;
-    if (result === 'denied' || result === 'collided') {
+    if (result !== 'sent' && result !== 'queued') {
       /* 늦게 온 실패가 보고 있는 카드를 옮기지 않음 */
       step.dead = true;
       const at = S.undo.indexOf(step);
@@ -451,7 +451,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     paintChrome();
     followCur(last.id);
     const r = await sending;
-    if (r === 'denied' || r === 'collided') {
+    if (r !== 'sent' && r !== 'queued') {
       if (!last.dead) S.undo.push(last);
       settle(last.id);
       showToast(m.sendWord(r), true);
@@ -471,7 +471,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     };
     repaint();
     const r = await sending;
-    if (r === 'denied' || r === 'collided') { repaint(); showToast(m.sendWord(r), true); return false; }
+    if (r !== 'sent' && r !== 'queued') { repaint(); showToast(m.sendWord(r), true); return false; }
     if (r === 'queued') showToast(m.sendWord(r), true); else showToast(done, false, canUndo);
     return true;
   }
@@ -600,7 +600,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const sending = m.sendTag(it.id, tag);
     repaint();
     const r = await sending;
-    if (r === 'denied' || r === 'collided') { showToast(m.sendWord(r), true); repaint(); }
+    if (r !== 'sent' && r !== 'queued') { showToast(m.sendWord(r), true); repaint(); }
   }
 
   wrap.addEventListener('click', onClick);
@@ -675,7 +675,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       return;
     }
     if (t.id !== 'bm-note' || !S.open) return;
-    void m.sendNote(S.open, t.value).then((r) => { if (r === 'denied' || r === 'collided') showToast(m.sendWord(r), true); });
+    void m.sendNote(S.open, t.value).then((r) => { if (r !== 'sent' && r !== 'queued') showToast(m.sendWord(r), true); });
   });
   function onKey(e: KeyboardEvent): void {
     if (!ctx.isCurrent() || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;

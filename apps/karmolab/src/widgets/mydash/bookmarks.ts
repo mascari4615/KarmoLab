@@ -483,7 +483,7 @@ import type { TagGroup } from './bookmark-detail';
       '<div class="bm"><div class="tool-status">' +
       esc(t('mydash.bm.loading', undefined, '저장소에서 받는 중...')) +
       '</div></div>';
-    const [rawSummary, rawAxes, cards] = await Promise.all([repo.readJson<Summary>(SUMMARY_PATH), repo.readJson<AxesFile>(AXES_PATH).catch((): AxesFile => ({})), loadCardItems(repo)]);
+    const [rawSummary, rawAxes, loaded] = await Promise.all([repo.readJson<Summary>(SUMMARY_PATH), repo.readJson<AxesFile>(AXES_PATH).catch((): AxesFile => ({})), loadCardItems(repo)]);
 
     const major = schemaMajor(rawSummary.schema);
     if (major !== null && major !== SCHEMA_MAJOR) {
@@ -500,14 +500,14 @@ import type { TagGroup } from './bookmark-detail';
       return;
     }
 
-    const items: Item[] = itemsOf(rawSummary).concat(cards);
+    const items: Item[] = itemsOf(rawSummary).concat(loaded.items);
     const axes = axesOf(rawAxes);
     const foldedMs = Date.parse(text(rawSummary.foldedThrough));
     const foldedThrough = isFinite(foldedMs) ? foldedMs : -1;
     status(
       t('mydash.bm.status.scoped', { n: items.filter(it => it.src !== 'kakao-group').length,
         m: items.filter(it => it.src === 'kakao-group').length, when: bakedAgo(rawSummary.generatedAt) },
-        '내 자료 {n}건, 단체방 수집 {m}건, {when}')
+        '내 자료 {n}건, 단체방 수집 {m}건, {when}') + (loaded.failed ? ', 카드 ' + loaded.failed : '')
     );
 
     /* 묶음 열쇠. 항목에 달려 오면 그대로, `data.bundles` 로 오면 표로 뒤집어 붙인다. */
@@ -800,7 +800,7 @@ import type { TagGroup } from './bookmark-detail';
     }
     /** 보내기가 안 끝난 갈래 중 더 나쁜 쪽 */
     function worse(a: SendResult, b: SendResult): SendResult {
-      const rank: Record<SendResult, number> = { sent: 0, queued: 1, collided: 2, denied: 3 };
+      const rank: Record<SendResult, number> = { sent: 0, queued: 1, collided: 2, denied: 3, readonly: 4 };
       return rank[b] > rank[a] ? b : a;
     }
     /* 연달아 눌러 여러 전송이 겹칠 때 되돌림: 실패한 것은 건너뛰고 그 앞 값으로 */
@@ -830,6 +830,8 @@ import type { TagGroup } from './bookmark-detail';
      * 권한 없음이나 시각 충돌로 못 보내면 원래 값으로 되돌림
      */
     async function sendBatch(target: string, outs: Outgoing[]): Promise<SendResult> {
+      /* 생성기가 모르는 대상의 이벤트는 다음 굽기에 사라짐. 저장한 척하지 않고 거절 */
+      if (target.startsWith('card:')) return 'readonly';
       applyFirst(target, outs);
       let worst: SendResult = 'sent';
       for (const o of outs) {
@@ -844,6 +846,7 @@ import type { TagGroup } from './bookmark-detail';
     async function sendMany(jobs: Array<{ target: string; outs: Outgoing[] }>): Promise<SendResult> {
       const all = jobs.flatMap((j) => j.outs);
       if (!all.length) return 'sent';
+      if (jobs.some((j) => j.target.startsWith('card:'))) return 'readonly';
       for (const j of jobs) applyFirst(j.target, j.outs);
       try {
         await repo.putNewJsonMany(all.map((o) => ({ path: o.path, value: o.ev })), 'dash: ' + all[0].ev.type + ' ' + jobs.length + '건');
@@ -902,7 +905,7 @@ import type { TagGroup } from './bookmark-detail';
     }
 
     /** `collided` 는 새 시각으로 다시 보내도 또 이미 있는 것. 사람이 다시 눌러야 한다 */
-    type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
+    type SendResult = 'sent' | 'queued' | 'denied' | 'collided' | 'readonly';
 
     function applySent(ev: DashEvent): void {
       noteEvent(ev);
@@ -942,6 +945,7 @@ import type { TagGroup } from './bookmark-detail';
     }
 
     function sendWord(r: SendResult): string {
+      if (r === 'readonly') return '카드는 memo 의 카드 파일에서 고칩니다';
       if (r === 'sent') return t('mydash.bm.save.ok', undefined, '저장함');
       if (r === 'queued') {
         return t('mydash.bm.save.queued', undefined, '네트워크 실패. 큐에 넣었고 다음에 다시 보냅니다');

@@ -44,13 +44,21 @@ export function parseCardItem(path: string, raw: string): CardItem | null {
   };
 }
 
-/** 카드를 못 읽어도 북마크 방은 그려야 하므로 실패는 빈 목록 */
-export async function loadCardItems(repo: DashRepoWrite): Promise<CardItem[]> {
+/** 동시에 읽을 카드 수 */
+const LIMIT = 8;
+
+/** 카드를 못 읽어도 북마크 방은 그려야 함. 못 읽은 것은 failed 로 상태 줄에 알림 (없는 것과 구별) */
+export async function loadCardItems(repo: DashRepoWrite): Promise<{ items: CardItem[]; failed: string }> {
   try {
     const files = (await repo.list(DIR)).filter((e) => e.type === 'file' && e.name.endsWith('.md') && e.name !== 'README.md');
-    const items = await Promise.all(files.map((e) => repo.readText(e.path).then((raw) => parseCardItem(e.path, raw)).catch(() => null)));
-    return items.filter((it): it is CardItem => !!it);
+    const items: CardItem[] = [];
+    let missed = 0;
+    for (let i = 0; i < files.length; i += LIMIT) {
+      const read = await Promise.all(files.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => parseCardItem(e.path, raw)).catch(() => null)));
+      for (const it of read) if (it) items.push(it); else missed++;
+    }
+    return { items, failed: missed ? missed + '장 못 읽음' : '' };
   } catch {
-    return [];
+    return { items: [], failed: '목록 못 읽음' };
   }
 }

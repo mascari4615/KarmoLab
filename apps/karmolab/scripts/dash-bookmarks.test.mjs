@@ -878,5 +878,10 @@ test('카드 파일이 카드 출처로 뜨고 작업 상태가 제목 앞에, �
   assert.deepEqual(await ids(page), ['card:orb']);
   if (process.env.BM_CARD_SHOT) await page.screenshot({ path: process.env.BM_CARD_SHOT });
   assert.equal(await page.locator('[data-chip="s:pending"]').isDisabled(), true);
+  await page.locator('.bm-card[data-id="card:orb"]').focus().catch(() => {});
+  await page.locator('body').click({ position: { x: 5, y: 500 } });
+  await page.keyboard.press('2');
+  assert.match(await page.locator('.bm-toast').textContent(), /카드 파일/);
+  assert.deepEqual(await writes(page), [], '카드 판정은 저장하지 않음');
   assert.deepEqual(errors, []);
 });
