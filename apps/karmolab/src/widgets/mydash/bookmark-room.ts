@@ -451,7 +451,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     paintChrome();
     followCur(last.id);
     const r = await sending;
-    if (r !== 'sent' && r !== 'queued') {
+    if (r && r !== 'sent' && r !== 'queued') {
       if (!last.dead) S.undo.push(last);
       settle(last.id);
       showToast(m.sendWord(r), true);
