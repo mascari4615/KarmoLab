@@ -30,6 +30,7 @@ import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
 import { DailyCollector } from './collect/daily-run.ts';
+import { accessLogTo, pruneOldFiles } from './retention.ts';
 import { IP_SECRET_ENV, IP_SECRET_MIN_LENGTH, ipSecret, removeLegacyKeyFile } from './daily-hmac.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -70,10 +71,13 @@ const production = process.env.NODE_ENV === 'production';
 const ownerSecret = loadOwnerSecret(dataDir, production);
 // 롤토체스를 모두에게 여는 스위치. 저장소 변수 MAPLE_ROOM_TFT_OPEN -> 배포가 넣음. 정확히 'true' 만 켬
 const tftOpen = process.env.MAPLE_ROOM_TFT_OPEN === 'true';
+// 운영의 접속 기록은 날짜별 파일로 (30일 뒤 삭제, retention.ts). 개발은 화면 출력 그대로
+const accessDir = path.join(dataDir, 'access');
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     ownerSecret,
     tftOpen,
+    accessLog: production ? accessLogTo(accessDir) : undefined,
     trustProxy: isLoopbackHost(host),
     // 상세 탭도 같은 클라이언트 = 하루 예산 하나
     // 상세 몫은 예산의 10% (방 몫, 추가 몫과 합쳐 예산 안), 사용 수는 호출 수 파일에
@@ -91,6 +95,8 @@ server.headersTimeout = 10_000;
 // 오래된 방 정리 주기 1시간 (방 생성이 없는 날 대비)
 // 없어진 방의 투표와 놀이 기록도 같이 정리
 const sweep = () => {
+  // 서비스 출력 폴더 = 데이터 폴더 옆 logs (deploy/install-mois2.ps1)
+  pruneOldFiles({ dataDir, accessDir, serviceLogDir: production ? path.join(dataDir, '..', 'logs') : null });
   store.sweep();
   votes.forget((key) => !!store.getRoom(codeOfKey(key)));
   social.forget((key) => !!store.getRoom(codeOfKey(key)));

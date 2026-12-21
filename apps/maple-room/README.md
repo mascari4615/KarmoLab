@@ -19,7 +19,7 @@ npm run typecheck
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
 | `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503. 운영은 Dash 환경 변수 칸의 값이 먼저, 없으면 배포가 넣은 값 (아래 배포 절의 키) |
-| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관 (30일 뒤 완전 삭제), `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
+| `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관 (30일 뒤 완전 삭제), `access/` 접근 로그 (30일), `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
 | `NODE_ENV` | 없음 | `production` 이면 라이엇 ID 추가와 롤토체스 방 만들기를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
 | `MAPLE_ROOM_TFT_OPEN` | 없음 | `true` 면 롤토체스 방 만들기와 라이엇 ID 추가를 모두에게 엶 (남용 방지 절) |
@@ -367,6 +367,7 @@ npm run typecheck
 
 로그와 그 밖
 
+- 접근 로그 자리: 운영은 데이터 폴더 `access/access-<KST 날짜>.log`, 개발은 화면 출력. 보관 30일 (`src/retention.ts`, 시작 때와 한 시간마다). 깨진 저장본 (`*.json.corrupt-<ms>`) 과 nssm 이 나눈 옛 `stdout-*.log`, `stderr-*.log` 도 30일. 쓰는 중인 `stdout.log` 는 안 건드리므로, 처음 운영에 올릴 때 옛 접근 로그가 든 파일을 `nssm rotate karmo-maple-room` 으로 한 번 나눔. 시험 `src/retention.test.ts`
 - 접근 로그 한 줄: 시각, 메서드, 가린 경로 (`/api/rooms/:code/...`, 방 코드는 보기 링크 비밀), 상태, ms, IP 가명 8자. 편집 키 (머리글), 닉네임 (본문), IP 원문, 방 코드는 안 남음. `/healthz`, 화면 파일은 안 남김
 - IP 가명 = KST 날마다 (투표는 주마다) 바뀌는 열쇠의 HMAC (`src/daily-hmac.ts`). 평범한 해시는 IPv4 전수 대입으로 되돌려짐. 방 생성 (`store`), 쓰기 놀이 (`social`), 투표 (`votes`) 의 단위 열쇠 = HMAC(`MAPLE_ROOM_IP_SECRET`, `용도|단위`). 비밀이 서비스 환경 (레지스트리 `AppEnvironmentExtra`, SYSTEM 과 관리자만) 에만 있고 데이터 폴더에는 열쇠가 없어 폴더만 가진 사람은 가명을 되돌릴 수 없음. 같은 비밀이라 재시작해도 같은 날, 같은 주 안에서 같은 가명이고 하루, 한 주 상한 (IP 하루 생성 2, IP 마다 방 하루 새 기기 3, IP 마다 방 한 주 새 투표자 3과 /48 6) 이 배포마다 비워지지 않음 (점검 6차 중2). 비밀이 없으면 메모리 대체 값 (재시작하면 상한이 비워짐). 비밀 바꾸기: `gh secret set MAPLE_ROOM_IP_SECRET` 뒤 배포, 그날 (투표는 그 주) 상한이 한 번 비워짐. 비밀을 가진 사람은 지난 날 가명도 다시 계산할 수 있으나 저장본에는 이번 날, 이번 주 가명만 남음. 옛 열쇠 파일 `maple-room-keys.json` (7일치 열쇠를 폴더에 남겼음) 은 서버 시작 때 지움 (`removeLegacyKeyFile`, 종료 조건: MOIS2 에 파일이 없고 2027-01-18 이 지나면 함수와 호출 줄을 지움). 저장본에는 IP 원문과 평범한 해시가 없음. 접근 로그와 그림 대리 가명은 메모리 열쇠 그대로 (재시작하면 바뀜). 시험 `src/restart-limits.test.ts` (서버를 두 번 띄움, 비밀에서 같은 가명, 열쇠 파일 없음)
 - 오류 로그에도 방 코드를 안 남김
