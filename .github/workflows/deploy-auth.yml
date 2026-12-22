@@ -62,7 +62,7 @@ jobs:
   # 공개 스위치: 저장소 변수 AUTH_DEPLOY_ENABLED 가 'true' 일 때만 MOIS2 에 올린다. 꺼져 있으면 시험만.
   # 켜는 것은 옮기기 (apps/auth/README.md) 를 마친 뒤.
   # 켜기: gh variable set AUTH_DEPLOY_ENABLED --body true --repo Mascari4615/KarmoLab
-  # secrets: AUTH_DISCORD_CLIENT_SECRET, AUTH_KEY_KL, AUTH_KEY_KARMOGG (32자 이상)
+  # secrets: DISCORD_CLIENT_SECRET (봇과 같은 디스코드 앱), AUTH_KEY_KL, AUTH_KEY_KARMOGG (32자 이상)
   # variables: AUTH_CLIENT_ID, AUTH_ADMIN_IDS
   # 비어 있는 값은 서비스에 이미 있는 값을 그대로 둠
   deploy:
@@ -118,7 +118,7 @@ jobs:
         env:
           CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
           ADMIN_IDS: ${{ vars.AUTH_ADMIN_IDS }}
-          DISCORD_CLIENT_SECRET: ${{ secrets.AUTH_DISCORD_CLIENT_SECRET }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           AUTH_KEY_KL: ${{ secrets.AUTH_KEY_KL }}
           AUTH_KEY_KARMOGG: ${{ secrets.AUTH_KEY_KARMOGG }}
         run: |
