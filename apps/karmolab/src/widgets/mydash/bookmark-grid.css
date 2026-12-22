@@ -414,3 +414,19 @@ html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #
 .bm-card.is-text .bm-pic { order: 3; flex: 1; width: 100%; height: auto; min-height: 0; display: block; background: none; text-align: left; }
 .bm-card.is-text .bm-meta { order: 4; margin: 0; height: 32px; flex: none; }
 .bm-snip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--bm-text2); font-size: var(--f1); line-height: 20px; max-height: 60px; }
+
+/* 옆 목록: 짙은 남색 기둥. 본문과 바로 갈림. 고른 줄만 흰 칸 */
+.bm-side { background: var(--bm-navy); border-right: 0; color: var(--bm-white); padding: 12px 0; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
+.bm .bm-nav { min-height: 36px; padding: 0 16px; color: var(--bm-white); font-weight: 600; font-size: var(--f2); }
+.bm .bm-nav.sub { padding-left: 36px; font-size: var(--f1); min-height: 32px; }
+.bm .bm-nav .bm-n, .bm-fgroup summary .bm-n { font-size: var(--f1); font-weight: 600; color: rgba(255, 255, 255, 0.55); font-variant-numeric: tabular-nums; }
+.bm .bm-nav:hover, .bm-fgroup summary:hover { background: rgba(255, 255, 255, 0.1); }
+.bm .bm-nav[aria-pressed="true"] { background: var(--bm-white); color: var(--bm-navy); font-weight: 800; }
+.bm .bm-nav[aria-pressed="true"] .bm-n { color: var(--bm-ink2); }
+.bm-navh { margin: 16px 0 4px; padding: 12px 16px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.55); }
+.bm-fgroup summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; cursor: pointer; list-style: none; font-size: var(--f2); font-weight: 600; }
+.bm-fgroup summary::-webkit-details-marker { display: none; }
+.bm-fgroup summary::before { content: ''; flex: none; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+.bm-fgroup[open] summary::before { transform: rotate(45deg); }
+.bm-fgroup summary .bm-n { margin-left: auto; }
+.bm .bm-fgroup summary:focus-visible { box-shadow: inset 0 0 0 2px var(--bm-white); }

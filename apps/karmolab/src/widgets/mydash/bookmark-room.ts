@@ -126,7 +126,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     /* 닫혀 있어도 그려 둠. 열 때 바로 보이고 숫자가 늘 최신 */
     railEl.innerHTML = railHtml(data, panel || 'cond');
     condsEl.scrollTop = top;
-    sideEl.innerHTML = sideHtml(data, lastRunFailed(known(S.date)));
+    const opened = new Set([...sideEl.querySelectorAll<HTMLElement>('details[open]')].map((d) => d.dataset.g || ''));
+    sideEl.innerHTML = sideHtml(data, lastRunFailed(known(S.date)), opened);
     sideEl.scrollTop = sideTop;
     toolsEl.innerHTML = toolsHtml(data);
     refocus(key);

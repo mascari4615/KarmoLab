@@ -102,6 +102,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
 /* 조건 목록은 검색 칸을, 덱 목록은 덱 단추를 눌러 열고, 고른 뒤 닫음 */
 const openCond = async (page) => { if (!(await page.locator('.bm-conds [data-strip]').isVisible())) await page.locator('#bm-q').click(); };
 const tap = async (page, key) => {
+  if (key.startsWith('t:deck:')) await page.evaluate(() => document.querySelectorAll('.bm-side details').forEach((d) => { d.open = true; }));
   if (key.startsWith('t:deck:')) return page.locator('.bm-nav[data-nav="' + key.slice(7) + '"]').click();
   const c = page.locator('.bm [data-chip="' + key + '"]');
   if (!(await c.isVisible())) await page.locator('#bm-q').click();
@@ -915,6 +916,7 @@ test('직접 쓰는 카드는 다른 항목과 섞여 뜨고, 작업 상태가 �
   const { page, errors } = await open(t, { files: { 'cards/orb.md': card, 'cards/README.md': '# 카드', 'data/bookmarks/card-events.json': kept } });
   assert.match(await page.locator('.bm-card[data-id="card:orb"]').textContent(), /\[확인 중\] 경험치 오브 발광/);
   assert.equal(await page.locator('.bm-conds [aria-label^="카드"]').count(), 0, '카드는 출처가 아님');
+  await page.evaluate(() => document.querySelectorAll('.bm-side details').forEach((d) => { d.open = true; }));
   await page.locator('.bm-nav[data-nav="보관"]').click();
   assert.deepEqual(await ids(page), ['card:orb']);
   assert.deepEqual(errors, []);

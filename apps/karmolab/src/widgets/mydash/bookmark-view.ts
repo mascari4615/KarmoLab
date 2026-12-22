@@ -167,8 +167,8 @@ function row(label: string, body: string, cls = ''): string {
   return '<div class="bm-row' + cls + '" role="group" aria-label="' + esc(label) + '"><b>' + esc(label) + '</b><div class="bm-chips">' + body + '</div></div>';
 }
 
-/** 왼쪽 목록: 볼 곳 (내 북마크, 단체방, 모두) 과 덱. 첫 낱말이 같은 덱은 묶어 보임 */
-export function sideHtml(r: RailData, warn = false): string {
+/** 왼쪽 목록: 볼 곳과 덱. 첫 낱말이 같은 덱은 접는 묶음 하나, 낱개는 많은 순 여덟만 보이고 나머지는 "더 보기" */
+export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> = new Set()): string {
   const item = (attr: string, label: string, n: number, on: boolean, sub = false): string =>
     '<button type="button" class="bm-nav' + (sub ? ' sub' : '') + '" ' + attr + ' aria-pressed="' + on + '"><span>' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
   const chips = (r.tags.find((g) => g.axis === 'deck')?.chips || []).filter((c) => c.key);
@@ -177,16 +177,22 @@ export function sideHtml(r: RailData, warn = false): string {
   for (const c of chips) size.set(head(c.key), (size.get(head(c.key)) || 0) + 1);
   const groups = new Map<string, typeof chips>();
   for (const c of chips) { const k = (size.get(head(c.key)) || 0) > 1 ? head(c.key) : ''; groups.set(k, [...(groups.get(k) || []), c]); }
+  const fold = (key: string, label: string, n: number, inner: string, hasOn: boolean): string =>
+    '<details class="bm-fgroup" data-g="' + esc(key) + '"' + (hasOn || opened.has(key) ? ' open' : '') + '><summary><span>' + esc(label) + '</span>' + (n ? '<span class="bm-n">' + n + '</span>' : '') + '</summary>' + inner + '</details>';
   /* 가져오기 실패는 조건 목록에 숨기지 않음 */
   let h = warn ? '<button type="button" class="bm-nav bm-navwarn" data-act="convo"><span><span class="bm-wm" aria-hidden="true">!</span> 가져오기 실패</span></button>' : '';
-  h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !chips.some((c) => c.on))).join('') + '<hr>';
+  h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !chips.some((c) => c.on))).join('');
+  h += '<p class="bm-navh">덱</p>';
   for (const [k, list] of groups) {
     if (!k) continue;
-    h += '<p class="bm-navh">' + esc(k) + '</p>' + [...list].sort((a, b) => a.label.localeCompare(b.label)).map((c) => item('data-nav="' + esc(c.key) + '"', c.label === k ? k : c.label.slice(k.length + 1), c.n, c.on, true)).join('');
+    const rows = [...list].sort((a, b) => b.n - a.n).map((c) => item('data-nav="' + esc(c.key) + '"', c.label === k ? k : c.label.slice(k.length + 1), c.n, c.on, true)).join('');
+    h += fold(k, k, 0, rows, list.some((c) => c.on));
   }
-  /* 묶음 (지금은 WM) 이 위, 낱개 덱이 아래 */
-  if (groups.size > 1) h += '<hr>';
-  for (const c of groups.get('') || []) h += item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
+  const singles = [...(groups.get('') || [])].sort((a, b) => b.n - a.n);
+  const nav = (c: (typeof chips)[number]): string => item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
+  const rest = singles.slice(8);
+  h += singles.slice(0, 8).map(nav).join('');
+  if (rest.length) h += fold('more', '더 보기', rest.length, rest.map(nav).join(''), rest.some((c) => c.on));
   return h;
 }
 
