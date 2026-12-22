@@ -19,7 +19,7 @@ AUTH_CREATE_DB=1 AUTH_DATA=./data node src/server.ts   # 로컬 첫 실행
 | `AUTH_CREATE_DB=1` | DB 가 없을 때 새로 만듦. 평소에는 넣지 않음 |
 | `AUTH_PUBLIC_PORT`, `AUTH_INTERNAL_PORT` | 기본 4640, 4641. 주소는 127.0.0.1 고정 |
 | `CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `AUTH_OAUTH_REDIRECT_URI` | 디스코드 로그인. redirect 기본 `https://auth.mascari4615.com/auth/discord/callback` |
-| `ADMIN_IDS` | 운영자 디스코드 id 목록 (쉼표) |
+| `ADMIN_IDS` | 운영자 디스코드 id 목록 (쉼표). 바꾸고 다시 켜면 달라진 계정이 `account.updated` 로 실림 |
 | `AUTH_KEY_KL`, `AUTH_KEY_KARMOGG` | 내부 API 열쇠, 32자 이상. 없으면 그 서비스는 못 부름 |
 | `KARMOLAB_RP_ID`, `KARMOLAB_RP_ORIGINS` | 패스키. 기본 rpId `blog.mascari4615.com` (바꾸면 기존 패스키가 안 열림) |
 
@@ -27,7 +27,15 @@ AUTH_CREATE_DB=1 AUTH_DATA=./data node src/server.ts   # 로컬 첫 실행
 
 WAL, `synchronous=FULL`, `BEGIN IMMEDIATE`. 기동 때와 하루마다 `VACUUM INTO` 백업 (14개).
 DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하지 않음.
-백업에서 되살리기: 서비스를 멈추고 `auth.db`, `auth.db-wal`, `auth.db-shm` 을 치운 뒤 백업을 `auth.db` 로 복사. 되살리면 변경 번호가 뒤로 가므로 읽는 서비스는 `409 reset_required` 를 받고 snapshot 부터 다시 읽음.
+### 백업에서 되살리기
+
+1. 서비스를 멈춤
+2. `auth.db`, `auth.db-wal`, `auth.db-shm` 을 치우고 백업을 `auth.db` 로 복사
+3. 꼭 이어서: `npm run rotate-epoch -- --data C:\ProgramData\karmo-auth\data`
+4. 서비스를 켬
+
+3 을 빼면 안 됨. 백업의 epoch 는 옛것 그대로라, 변경 번호가 다시 쌓여 읽는 쪽의 cursor 를 지나면 되살린 것을 아무도 못 알아챔. epoch 를 바꾸면 읽는 서비스는 `409 reset_required` 를 받고 snapshot 부터 다시 읽으며 자기 로그인을 끊음.
+계정 서버의 로그인은 백업 시점 것이 되살아남 (그 뒤에 로그아웃한 것 포함).
 
 ## 공개 API (`https://auth.mascari4615.com`)
 
@@ -69,13 +77,14 @@ DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하
 
 - 복구 코드: 28 자 (138 비트), 네 자씩. 옛 8 자 코드도 그대로 통함
 - 연결 코드: 손으로 치는 것 12 자, 데스크톱 로그인이 주소에 실어 보내는 것 28 자
-- 실패만 셈. 주소 (`CF-Connecting-IP`) 별과 전체 둘 다, 넘으면 429 `too_many_attempts` (`/auth/recovery`, `/auth/link`, `/auth/passkey`, `/me/merge`)
+- 실패만 셈. 넘으면 429 `too_many_attempts` (`/auth/recovery`, `/auth/link`, `/auth/passkey`, `/me/merge`)
+- 주소 (`CF-Connecting-IP`) 별 상한은 전부에. 전체 상한은 짧은 코드 (28 자 미만: 옛 8 자 복구 코드, 손으로 치는 12 자 연결 코드) 에만. 남이 실패를 쌓아도 28 자 코드와 패스키 로그인은 안 막힘
 
-| 갈래 | 창 | 주소별 | 전체 |
+| 갈래 | 창 | 주소별 | 전체 (짧은 코드만) |
 | --- | --- | --- | --- |
 | 복구 코드 | 1시간 | 10 | 100 |
 | 연결 코드 | 15분 | 10 | 50 (닿으면 손으로 치는 코드를 전부 버림) |
-| 패스키 | 15분 | 20 | 1000 |
+| 패스키 | 15분 | 20 | 없음 |
 
 ## 다른 서비스의 로그인
 
@@ -104,7 +113,7 @@ DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하
 
 | type | 칸 | 읽는 쪽이 할 일 |
 | --- | --- | --- |
-| `account.updated` | `accountId`, `account` (이미 지워졌으면 null) | 사본 갱신. 새 계정도 이 종류 |
+| `account.updated` | `accountId`, `account` (이미 지워졌으면 null) | 사본 갱신 (`admin` 포함). 새 계정, `ADMIN_IDS` 변경도 이 종류 |
 | `account.deleted` | `accountId`, `handles` (옛 이름 포함) | 사회 데이터 삭제, 글쓴이 지우기, following / blocked 에서 이름 제거 |
 | `account.merged` | `keepId`, `mergedId`, `keepHandle`, `mergedHandle` | 사회 데이터 합치기 (기록 합집합, 발자국 날짜별 합, following / blocked 합집합), `mergedId` 세션 끊기 |
 | `session.revoked` | `accountId`, `sessionIds` | 그 세션에서 만든 자기 세션 끊기 |

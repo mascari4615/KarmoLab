@@ -1,11 +1,17 @@
-// 맞혀 보기 (복구 코드, 연결 코드, 패스키) 를 막는 실패 횟수 상한. 주소별과 전체 둘 다, 메모리에만
+// 맞혀 보기 (복구 코드, 연결 코드, 패스키) 를 막는 실패 횟수 상한. 메모리에만
+// 주소별 상한은 전부에, 전체 상한은 짧은 코드 (옛 복구 코드, 손으로 치는 연결 코드) 에만.
+// 긴 코드와 패스키는 맞힐 수 없으므로, 남이 실패를 쌓아 모두를 막는 일이 없게 함
 import type { IncomingMessage } from 'node:http';
 
 export interface LimitRule {
   windowMs: number;
   perClient: number;
-  global: number;
+  /** 짧은 코드의 전체 상한. 짧은 코드가 없는 갈래는 생략 */
+  shortGlobal?: number;
 }
+
+/** 기억하는 주소 수 상한. 넘으면 오래 조용했던 것부터 잊음 */
+const MAX_CLIENTS = 10_000;
 
 /**
  * 바깥 요청은 cloudflared 가 루프백으로 넘기므로 상대 주소는 CF-Connecting-IP 에 있음.
@@ -17,7 +23,8 @@ export function clientKey(req: IncomingMessage): string {
 }
 
 export class FailureLimit {
-  private failures: { at: number; client: string }[] = [];
+  private readonly clients = new Map<string, number[]>();
+  private shared: number[] = [];
   private readonly rule: LimitRule;
   private readonly now: () => number;
 
@@ -26,22 +33,28 @@ export class FailureLimit {
     this.now = now;
   }
 
-  private recent(): { at: number; client: string }[] {
+  private recent(times: number[]): number[] {
     const since = this.now() - this.rule.windowMs;
-    // 막힌 뒤에는 더 안 쌓이므로 길이는 global 을 안 넘음
-    this.failures = this.failures.filter((entry) => entry.at > since);
-    return this.failures;
+    return times.filter((at) => at > since);
   }
 
-  blocked(client: string): boolean {
-    const recent = this.recent();
-    if (recent.length >= this.rule.global) return true;
-    return recent.filter((entry) => entry.client === client).length >= this.rule.perClient;
+  /** `short` = 전체 상한까지 보는 시도 */
+  blocked(client: string, short = false): boolean {
+    if (short && this.rule.shortGlobal !== undefined) {
+      this.shared = this.recent(this.shared);
+      if (this.shared.length >= this.rule.shortGlobal) return true;
+    }
+    return this.recent(this.clients.get(client) ?? []).length >= this.rule.perClient;
   }
 
   /** 실패 하나를 적음. 이번 것으로 전체 상한에 닿았으면 true */
-  fail(client: string): boolean {
-    this.failures.push({ at: this.now(), client });
-    return this.recent().length === this.rule.global;
+  fail(client: string, short = false): boolean {
+    const times = [...this.recent(this.clients.get(client) ?? []), this.now()];
+    this.clients.delete(client);
+    this.clients.set(client, times);
+    if (this.clients.size > MAX_CLIENTS) this.clients.delete(this.clients.keys().next().value!);
+    if (!short || this.rule.shortGlobal === undefined) return false;
+    this.shared = [...this.recent(this.shared), this.now()];
+    return this.shared.length === this.rule.shortGlobal;
   }
 }

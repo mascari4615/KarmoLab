@@ -4,6 +4,7 @@ import { clientKey } from '../attempt-limit.ts';
 import { sendJson } from '../http/respond.ts';
 import { bufToB64url, CHALLENGE_TTL_MS, verifyRegistration } from '../passkey.ts';
 import { DISPLAY_NAME_MAX } from '../store/accounts.ts';
+import { isShortCode } from '../store/codes.ts';
 import { TtlMap } from '../ttl-map.ts';
 import { clearSession, currentSession, device, publicAccount, signedIn, throttled, type Deps, type Limits, type Route } from './context.ts';
 
@@ -52,11 +53,12 @@ export function meRoutes(deps: Deps, limits: Limits): Route[] {
       path: '/me/merge',
       // 지금 로그인한 계정이 받는 쪽. 합칠 계정은 그 계정의 복구 코드로 증명
       handle: mine((ctx, account) => {
-        if (throttled(ctx, limits.recovery)) return;
+        const short = isShortCode(ctx.body.code);
+        if (throttled(ctx, limits.recovery, short)) return;
         const otherId = store.codes.consumeRecovery(ctx.body.code);
         const other = otherId ? store.accounts.byId(otherId) : null;
         if (!other) {
-          limits.recovery.fail(clientKey(ctx.req));
+          limits.recovery.fail(clientKey(ctx.req), short);
           return sendJson(ctx.res, 401, { error: 'bad_code' });
         }
         if (other.id === account.id) return sendJson(ctx.res, 400, { error: 'same_account' });

@@ -7,6 +7,7 @@ import { redirect, sendJson } from '../http/respond.ts';
 import { bufToB64url, CHALLENGE_TTL_MS, verifyAssertion } from '../passkey.ts';
 import { TtlMap } from '../ttl-map.ts';
 import { clientKey } from '../attempt-limit.ts';
+import { isShortCode } from '../store/codes.ts';
 import { clearSession, currentSession, device, publicAccount, startSession, throttled, type Ctx, type Deps, type Limits, type Route } from './context.ts';
 
 const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
@@ -69,12 +70,13 @@ export function loginRoutes(deps: Deps, limits: Limits): Route[] {
   }
 
   function recovery(ctx: Ctx): void {
-    if (throttled(ctx, limits.recovery)) return;
+    const short = isShortCode(ctx.body.code);
+    if (throttled(ctx, limits.recovery, short)) return;
     const id = store.codes.consumeRecovery(ctx.body.code);
     const account = id ? store.accounts.byId(id) : null;
     // 없는 코드인지 쓴 코드인지 안 알려 줌
     if (!account) {
-      limits.recovery.fail(clientKey(ctx.req));
+      limits.recovery.fail(clientKey(ctx.req), short);
       return sendJson(ctx.res, 401, { error: 'bad_code' });
     }
     startSession(deps, ctx, account.id, 'recovery-used');
@@ -82,11 +84,12 @@ export function loginRoutes(deps: Deps, limits: Limits): Route[] {
   }
 
   function link(ctx: Ctx): void {
-    if (throttled(ctx, limits.link)) return;
+    const short = isShortCode(ctx.body.code);
+    if (throttled(ctx, limits.link, short)) return;
     const id = store.codes.consumeLink(ctx.body.code);
     const account = id ? store.accounts.byId(id) : null;
     if (!account) {
-      if (limits.link.fail(clientKey(ctx.req))) store.codes.dropTypedLinks();
+      if (limits.link.fail(clientKey(ctx.req), short)) store.codes.dropTypedLinks();
       return sendJson(ctx.res, 401, { error: 'bad_code' });
     }
     startSession(deps, ctx, account.id, 'link-used');

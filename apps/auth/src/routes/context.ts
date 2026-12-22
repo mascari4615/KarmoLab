@@ -22,14 +22,14 @@ export interface Limits {
 
 const MINUTE = 60 * 1000;
 export const createLimits = (now: () => number): Limits => ({
-  recovery: new FailureLimit({ windowMs: 60 * MINUTE, perClient: 10, global: 100 }, now),
-  link: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 10, global: 50 }, now),
-  passkey: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 20, global: 1000 }, now),
+  recovery: new FailureLimit({ windowMs: 60 * MINUTE, perClient: 10, shortGlobal: 100 }, now),
+  link: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 10, shortGlobal: 50 }, now),
+  passkey: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 20 }, now),
 });
 
 /** 상한에 걸린 상대면 429 로 답하고 true */
-export function throttled(ctx: Ctx, limit: FailureLimit): boolean {
-  if (!limit.blocked(clientKey(ctx.req))) return false;
+export function throttled(ctx: Ctx, limit: FailureLimit, short = false): boolean {
+  if (!limit.blocked(clientKey(ctx.req), short)) return false;
   sendJson(ctx.res, 429, { error: 'too_many_attempts' });
   return true;
 }

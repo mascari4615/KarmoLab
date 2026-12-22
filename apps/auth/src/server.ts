@@ -1,4 +1,5 @@
 // 실행 진입: node src/server.ts
+import { announceAdminChanges } from './admin.ts';
 import { createPublicServer } from './app.ts';
 import { HOST, loadConfig } from './config.ts';
 import { AuthDb } from './db.ts';
@@ -15,6 +16,8 @@ const config = loadConfig();
 const db = AuthDb.open(config.dataDir, { create: config.createDb });
 
 const store = createStore(db);
+const adminChanges = announceAdminChanges(store);
+if (adminChanges) console.log(`[auth] 운영자 변경 ${adminChanges}건을 변경 목록에 실음`);
 const deps = { store, oauth: oauthConfig(), rp: relyingParty(), fetcher: fetch, tickets: new Tickets(store.now) };
 if (!deps.oauth.ready) console.warn('[auth] CLIENT_ID 나 DISCORD_CLIENT_SECRET 없음, 디스코드 로그인 꺼짐');
 

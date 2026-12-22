@@ -75,3 +75,31 @@ test('패스키 실패도 상한', async (t) => {
   for (let i = 0; i < 20; i += 1) assert.equal((await attempt()).status, 401);
   assert.equal((await attempt()).status, 429);
 });
+
+test('남이 실패를 쌓아도 긴 복구 코드와 데스크톱 표, 패스키는 안 막힘', async (t) => {
+  const { base, call, signIn, store } = await startAuth(t);
+  const { account } = signIn();
+  const [long] = store.codes.issueRecovery(account.id);
+  const desktop = store.codes.issueDesktopLink(account.id);
+  const wrongLong = 'A'.repeat(28);
+  for (let i = 0; i < 100; i += 1) await from(base, `10.0.2.${i}`, '/auth/recovery', 'NOPE');
+  for (let i = 0; i < 50; i += 1) await from(base, `10.0.3.${i}`, '/auth/link', 'NOPE');
+  for (let i = 0; i < 200; i += 1) assert.equal((await from(base, `10.0.4.${i}`, '/auth/recovery', wrongLong)).status, 401);
+  assert.equal((await from(base, '9.9.9.9', '/auth/recovery', long!)).status, 200);
+  assert.equal((await from(base, '9.9.9.9', '/auth/link', desktop)).status, 200);
+  // 짧은 코드만 전체 상한
+  assert.equal((await from(base, '9.9.9.9', '/auth/recovery', 'NOPE')).status, 429);
+  // 긴 코드도 주소별로는 막힘
+  for (let i = 0; i < 10; i += 1) await from(base, '8.8.8.8', '/auth/recovery', wrongLong);
+  assert.equal((await from(base, '8.8.8.8', '/auth/recovery', wrongLong)).status, 429);
+  // 패스키는 주소별만
+  for (let i = 0; i < 25; i += 1) {
+    const challenge = await json(await call('/auth/passkey/challenge', { method: 'POST' }));
+    const res = await fetch(`${base}/auth/passkey`, {
+      method: 'POST',
+      headers: { Origin: BLOG, 'Content-Type': 'application/json', 'CF-Connecting-IP': `10.0.5.${i}` },
+      body: JSON.stringify({ key: challenge.key, id: 'none' }),
+    });
+    assert.equal(res.status, 401);
+  }
+});

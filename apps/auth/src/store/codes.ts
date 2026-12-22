@@ -23,9 +23,14 @@ function randomCode(length: number): string {
 /** 옮겨 적기 쉽게 네 자씩 */
 const grouped = (code: string): string => code.match(/.{1,4}/g)!.join('-');
 
+const normalize = (raw: unknown): string => String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** 맞힐 여지가 있는 길이 (옛 복구 코드, 손으로 치는 연결 코드). 긴 입력은 짧은 코드의 해시와 맞을 수 없음 */
+export const isShortCode = (raw: unknown): boolean => normalize(raw).length < LONG_CODE_LENGTH;
+
 /** 옛 장부와 같은 섞기. 이미 적어 둔 복구 코드가 그대로 통함. 대소문자와 붙임표 무시 */
 export function hashCode(raw: string): string {
-  const normalized = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const normalized = normalize(raw);
   return crypto.createHash('sha256').update(`karmolab-code:${normalized}`).digest('hex');
 }
 

@@ -9,7 +9,8 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.ts",
     "test": "node --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json",
-    "migrate": "node --disable-warning=ExperimentalWarning src/migrate/cli.ts"
+    "migrate": "node --disable-warning=ExperimentalWarning src/migrate/cli.ts",
+    "rotate-epoch": "node --disable-warning=ExperimentalWarning src/rotate-epoch.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
