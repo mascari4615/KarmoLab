@@ -34,6 +34,9 @@ export interface CrewMember {
   log?: RecentLog;
   lol?: LolGame[];
   steam?: SteamLog;
+  /** 롤과 스팀: 마지막으로 받은 때, 아직 상세를 못 받은 판이 있나 */
+  fetchedAt?: number;
+  pending?: boolean;
   /** 구경만 하는 멤버: 메달과 상에서 뺌 */
   watch?: boolean;
 }
@@ -172,9 +175,11 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       const best = top(played, (x) => -x.v), most = top(best.list, (x) => x.n);
       tft = { list: most.list.map((x) => x.r), v: -best.v };
     }
-    const fought = racers.flatMap((r) => { const l = r.lol.filter((g) => kstDate(g.at) === d); return l.length > 1 ? [{ r, v: kda(l) }] : []; });
+    // 롤과 스팀도 어제 것은 자정 뒤에 다 받고 나서. 스팀은 새벽 6시까지 받은 몫이 어제로 들어감
+    const late = (game: GameId) => d === addDays(to, -1) && racers.some((r) => r.mine.some((m) => m.game === game && !m.steam?.hidden && ((m.fetchedAt ?? Infinity) <= dayEnd(d) || m.pending)));
+    const fought = late('lol') ? [] : racers.flatMap((r) => { const l = r.lol.filter((g) => kstDate(g.at) === d); return l.length > 1 ? [{ r, v: kda(l) }] : []; });
     const lolBest = fought.length > 1 ? top(fought, (x) => x.v) : null;
-    const sat = racers.filter((r) => r.minutes(d) >= STEAM_LEAST);
+    const sat = late('steam') || now < dayEnd(addDays(to, -1)) + 6 * 3600e3 && d === addDays(to, -1) ? [] : racers.filter((r) => r.minutes(d) >= STEAM_LEAST);
     const won: Partial<Record<GameId, { list: Row[]; v: number }>> = {
       ...(maple ? { maple } : {}), ...(tft ? { tft } : {}),
       ...(lolBest ? { lol: { list: lolBest.list.map((x) => x.r), v: lolBest.v } } : {}),
@@ -262,7 +267,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       if (list.length > 1) news.push({ key: lineKey(d, 'play', app), at: dayEnd(d) - 2, d, k: 'play', ids: list.sort((a, b) => b.min - a.min).map((x) => x.row.id), n: list.reduce((n, x) => n + x.min, 0), who: names.get(app) ?? app });
       for (const { row, min } of list) {
         // 총합이 받은 날들의 몫뿐이면 이번에 처음 켠 것
-        const days = row.mine.flatMap((m) => m.steam?.days ?? []), total = Math.max(0, ...row.mine.map((m) => m.steam?.games[app]?.[1] ?? 0));
+        const days = row.mine.flatMap((m) => m.steam?.days ?? []), total = row.mine.reduce((n, m) => n + (m.steam?.games[app]?.[1] ?? 0), 0);
         const first = days.map((x) => x.d).filter((x) => days.some((y) => y.d === x && y.g[app])).sort()[0];
         if (first === d && total <= days.reduce((n, x) => n + (x.g[app] ?? 0), 0)) news.push({ key: lineKey(d, 'start', `${row.id}|${app}`), at: dayEnd(d) - 3, d, k: 'start', ids: [row.id], n: min, who: names.get(app) ?? app });
       }

@@ -137,7 +137,16 @@ export function createLolAdapter(o: LolOptions): PlayAdapter {
           } else if (!missing(error)) throw error;
         }
       }
-      addLol(log, id, match && lolGameOf(id, match, puuid));
+      let mine = puuid;
+      if (match && !match.info.participants.some((p) => p.puuid === mine) && member.riotId) {
+        // 새 응답에도 없으면 키가 바뀌어 식별값이 달라진 것. 판을 버리지 않고 다시 찾음
+        const found = await resolveId(member.riotId);
+        if (found !== 'missing') {
+          mine = found.id;
+          Object.assign(member, { puuid: found.id, id: found.display });
+        }
+      }
+      addLol(log, id, match && lolGameOf(id, match, mine));
       return true;
     },
 

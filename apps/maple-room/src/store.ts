@@ -1086,8 +1086,10 @@ export class MapleRoomStore {
         this.save();
         return { ok: false, error: 'not_found' };
       }
-      const old = mine.find((m) => m.id === found.display);
+      // 키가 바뀌면 롤 식별값도 바뀜: 숨긴 멤버는 라이엇 ID 로도 찾아 옛 기록에 이어 붙임
+      const old = mine.find((m) => m.id === found.display) ?? (game === 'lol' ? mine.find((m) => m.hidden && m.riotId?.toLowerCase() === input.toLowerCase()) : undefined);
       if (old && !old.hidden) return { ok: false, error: 'duplicate', member: old };
+      if (old && game === 'lol') Object.assign(old, { id: found.display, puuid: found.id });
       if (!old && mine.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       const today = kstDate(this.now());
       const member: Member = old ?? {
@@ -1114,7 +1116,8 @@ export class MapleRoomStore {
   private async refreshPlay(room: Room, game: PlayGame, closing = false): Promise<{ failed: number; retryable: boolean; stop?: 'budget' | 'no_key' }> {
     const adapter = this.adapter(game) as PlayAdapter;
     const today = kstDate(this.now());
-    const day = closing && new Date(this.now() + 9 * 3600e3).getUTCHours() < 6 ? shiftDay(today, -1) : today;
+    // 스팀은 새벽 6시 전에 받은 몫을 늘 어제 것으로 (자정 직후 방을 열어도 어젯밤이 오늘로 안 넘어감)
+    const day = (closing || game === 'steam') && new Date(this.now() + 9 * 3600e3).getUTCHours() < 6 ? shiftDay(today, -1) : today;
     const order = this.visibleOf(room, game).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
     let failed = 0;
     let retryable = false;
@@ -1159,6 +1162,8 @@ export class MapleRoomStore {
       try {
         for (let m = next(); m && !this.closing && this.getRoom(room.code) === room; m = next()) {
           if (!(await adapter.fillOne!(m))) break;
+          // 새 판도 기록 변화 (배치 전이라 점수가 늘 0 인 방이 정리되지 않게)
+          room.lastChangedAt = this.now();
           if (++got % 10 === 0) this.save();
         }
       } catch (error) {

@@ -81,6 +81,25 @@ describe('롤', () => {
     assert.equal(m.lol!.games[0]!.id, 'KR_6');
   });
 
+  it('다른 앱의 키로 바꿈: 남은 판을 안 버리고, 숨긴 친구를 다시 넣으면 옛 기록에 이어짐', async () => {
+    const { w, store, code } = lolWorld();
+    await store.addMember(code, 'Alpha#KR1', 'lol');
+    await store.idle(code);
+    const m = store.getRoom(code)!.members[0]!, changed = store.getRoom(code)!.lastChangedAt!;
+    // 옛 키의 식별값
+    m.puuid = m.id = 'old-key-puuid';
+    m.lol!.todo = ['KR_7'];
+    w.now += HOUR;
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual([m.lol!.games[0]!.id, m.lol!.skip.includes('KR_7'), m.puuid], ['KR_7', false, 'alpha0000000puuid']);
+    assert.ok(store.getRoom(code)!.lastChangedAt! > changed, '새 판이 들어온 방은 안 정리됨');
+    m.puuid = m.id = 'old-key-puuid';
+    m.hidden = true;
+    assert.equal((await store.addMember(code, 'alpha#kr1', 'lol')).ok, true);
+    assert.deepEqual([store.getRoom(code)!.members.length, m.hidden, m.lol!.games.length], [1, undefined, 4]);
+  });
+
   it('목록: 아는 판이 섞이면 더 옛날을 안 물음. 없는 사람은 안 셈', () => {
     const log = emptyLol();
     assert.equal(queueLol(log, ['KR_9', 'KR_10']), false);
@@ -124,10 +143,10 @@ describe('스팀', () => {
     assert.deepEqual([m.name, m.steamId, m.steam!.days, m.series[0]!.lv], ['가나', '76561198000000001', [], 630]);
     w.now = T0 + 2 * HOUR;
     w.games[0]!.playtime_forever = 690;
-    w.games[1]!.playtime_forever = 9030;
+    w.games[1]!.playtime_forever = 80;
     store.refresh(code, 'steam');
     await store.idle(code);
-    assert.deepEqual(m.steam!.days, [{ d: '2026-12-20', g: { 570: 90, 730: 120 } }]);
+    assert.deepEqual(m.steam!.days, [{ d: '2026-12-20', g: { 570: 90, 730: 30 } }]);
     w.now = Date.parse('2026-12-21T02:10:00+09:00');
     w.games[0]!.playtime_forever = 750;
     assert.equal(await store.runDaily(code), 'ok');
@@ -152,6 +171,23 @@ describe('스팀', () => {
     assert.equal(await store.runDaily(code), 'no_key');
   });
 
+  it('자정 직후에 열어도 어젯밤 몫은 어제로. 늦게 올라온 몫은 안 잘리고, 갑자기 공개된 시간과 오래 빈 동안은 안 셈', async () => {
+    const { w, store, code } = steamWorld();
+    await store.addMember(code, 'gaben', 'steam');
+    const m = store.getRoom(code)!.members[0]!;
+    const pull = async (when: string, min: number) => { w.now = Date.parse(`2026-12-${when}:00+09:00`); w.games[0]!.playtime_forever = min; store.refresh(code, 'steam'); await store.idle(code); };
+    await pull('20T22:00', 600);
+    await pull('20T22:02', 720);
+    assert.deepEqual(m.steam!.days, [{ d: '2026-12-20', g: { 570: 120 } }], '2분 만에 올라온 두 시간');
+    await pull('21T00:10', 780);
+    assert.equal(m.steam!.days[0]!.g[570], 180);
+    await pull('21T12:00', 90_000);
+    await pull('24T12:00', 90_500);
+    assert.deepEqual(m.steam!.days, [{ d: '2026-12-20', g: { 570: 180 } }]);
+    await pull('24T13:00', 90_550);
+    assert.deepEqual(m.steam!.days[1], { d: '2026-12-24', g: { 570: 50 } });
+  });
+
   it('같이 가진 게임: 해 본 것 먼저, 아무도 안 한 것은 따로', () => {
     const log = (games: Record<string, [string, number]>) => ({ games, owned: 3, two: [['1', 30]] as Array<[string, number]>, days: [], at: 0 });
     const home = steamHome([{ id: 'a', log: log({ 1: ['하나', 300], 2: ['둘', 0], 3: ['셋', 500] }) }, { id: 'b', log: log({ 1: ['하나', 10], 2: ['둘', 5] }) }]);
@@ -174,6 +210,15 @@ describe('우리 합산', () => {
     const foes = crewOf([lol('a', [g('20', at('18', 20), 9), g('21', at('18', 21), 9)]), lol('b', [foe(20), foe(21)])], [], T0);
     assert.deepEqual(foes.news.filter((n) => n.k === 'meet').map((n) => [n.n, n.won]), [[2, undefined]], '서로 적이던 판은 이긴 수를 안 셈');
     assert.equal(crewOf([lol('a', [g('20', at('18', 20), 9)]), lol('b', [foe(20)])], [], T0).news.length, 0, '한 판은 소식 아님');
+  });
+
+  it('어제 메달은 자정 뒤에 다 받고 나서. 계정 둘을 쓰는 사람의 하던 게임은 시작이 아님', () => {
+    const two = [g('1', at('19', 20), 9), g('2', at('19', 21), 9)], more = { fetchedAt: at('20', 3) };
+    const medals = (x: object) => crewOf([{ ...lol('a', two), ...more }, { ...lol('b', two), ...more, ...x }], [], T0).news.filter((n) => n.k === 'medal').length;
+    assert.deepEqual([medals({}), medals({ pending: true }), medals({ fetchedAt: at('19', 22) })], [1, 0, 0]);
+    const one = { id: 'x', name: 'x', members: ['a', 'b'] };
+    const c = crewOf([steam('a', 100, [{ d: '2026-12-18', g: { 570: 40 } }]), steam('b', 70, [{ d: '2026-12-18', g: { 570: 65 } }])], [one] as never, T0);
+    assert.deepEqual([c.people.length, c.news.filter((n) => n.k === 'start').length], [1, 0]);
   });
 
   it('스팀: 오래 한 사람 메달, 같은 게임을 한 날, 처음 켠 게임', () => {

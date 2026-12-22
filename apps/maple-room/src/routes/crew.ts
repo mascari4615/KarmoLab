@@ -37,7 +37,8 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       const casual = log?.casual?.filter((g) => season === null || (g.s === undefined ? g.at >= since : g.s === season));
       return {
         id, name: m.name, game: memberGame(m), series: memberGame(m) === 'maple' ? (m.series ?? []) : [],
-        ...(m.lol ? { lol: m.lol.games } : {}), ...(m.steam ? { steam: m.steam } : {}),
+        ...(m.lol ? { lol: m.lol.games, pending: m.lol.todo.length > 0 } : {}), ...(m.steam ? { steam: m.steam } : {}),
+        ...(m.lol || m.steam ? { fetchedAt: m.liveAt ?? 0 } : {}),
         ...(log ? { log: { ...log, games: inSeason(log, season, since), casual } } : {}),
         ...(watch.has(id) ? { watch: true } : {}),
       };

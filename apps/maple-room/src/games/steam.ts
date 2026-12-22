@@ -12,6 +12,8 @@ const API = 'https://api.steampowered.com';
 /** 개인 계정 번호의 시작. 이 값 + 친구 코드 = 계정 번호 */
 const BASE = 76561197960265728n;
 const KEEP_GAMES = 1500, KEEP_DAYS = 60;
+/** 이보다 오래 못 받았으면 (뺐다 다시 넣음, 서버 멈춤) 그 사이를 하루에 몰지 않고 기준만 다시 잡음 */
+const GAP_MS = 36 * 3_600_000;
 
 export interface SteamLog {
   /** 게임 번호 -> [이름, 총 플레이 분] */
@@ -22,6 +24,8 @@ export interface SteamLog {
   /** 받은 사이에 늘어난 분. 오래된 날부터 */
   days: Array<{ d: string; g: Record<string, number> }>;
   at: number;
+  /** 총합이 마지막으로 바뀐 때. 스팀이 늦게 올린 몫이 잘리지 않게 여기부터 잼 */
+  moved?: number;
   /** 게임 목록이 비공개 */
   hidden?: boolean;
 }
@@ -97,7 +101,9 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       if (!who) return null;
       member.name = Array.from(String(who.personaname ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()).slice(0, 32).join('') || `스팀 ${steamid.slice(-4)}`;
       if (typeof who.avatarfull === 'string') member.image = who.avatarfull;
-      const { games } = await call('IPlayerService/GetOwnedGames/v1', { steamid, include_appinfo: '1', include_played_free_games: '1' });
+      const owned = await call('IPlayerService/GetOwnedGames/v1', { steamid, include_appinfo: '1', include_played_free_games: '1' });
+      // 공개인데 게임이 없으면 수만 옴
+      const games = owned.games ?? (owned.game_count === 0 ? [] : null);
       const old = member.steam;
       if (!Array.isArray(games)) {
         // 비공개: 앞에 받은 기록은 그대로 둠
@@ -105,15 +111,19 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       } else {
         const list = (games as OwnedGame[]).filter((g) => Number.isInteger(g.appid)).sort((a, b) => (b.playtime_forever ?? 0) - (a.playtime_forever ?? 0));
         const days = old?.days ?? [];
-        // 처음이거나 비공개였던 동안의 몫을 그날 한 것으로 치지 않게, 그때는 기준만 잡음
-        if (old && !old.hidden) {
-          const most = Math.ceil((now() - old.at) / 60_000);
+        const grew = list.map((g): [string, number] => [String(g.appid), (g.playtime_forever ?? 0) - (old?.games[g.appid]?.[1] ?? 0)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]);
+        const sum = grew.reduce((n, [, m]) => n + m, 0), since = old?.moved ?? old?.at ?? 0;
+        let left = Math.ceil((now() - since) / 60_000);
+        // 처음, 비공개였던 동안, 오래 못 받은 동안, 지난 시간의 두 배가 넘게 는 것 (시간을 막 공개함) 은 그날 한 것으로 안 침
+        const fair = old && !old.hidden && now() - old.at <= GAP_MS && sum <= left * 2;
+        if (fair && sum) {
           const mine = days.find((x) => x.d === day) ?? { d: day, g: {} };
-          for (const g of list) {
-            const more = Math.min(most, (g.playtime_forever ?? 0) - (old.games[g.appid]?.[1] ?? 0));
-            if (more > 0) mine.g[g.appid] = (mine.g[g.appid] ?? 0) + more;
+          for (const [app, m] of grew) {
+            const more = Math.min(left, m);
+            left -= more;
+            if (more) mine.g[app] = (mine.g[app] ?? 0) + more;
           }
-          if (Object.keys(mine.g).length && !days.includes(mine)) days.push(mine);
+          if (!days.includes(mine)) days.push(mine);
         }
         member.steam = {
           games: Object.fromEntries(list.slice(0, KEEP_GAMES).map((g) => [g.appid, [String(g.name ?? g.appid).slice(0, 80), g.playtime_forever ?? 0]])),
@@ -121,6 +131,7 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
           two: list.flatMap((g): Array<[string, number]> => (g.playtime_2weeks ? [[String(g.appid), g.playtime_2weeks]] : [])).sort((a, b) => b[1] - a[1]),
           days: days.sort((a, b) => a.d.localeCompare(b.d)).slice(-KEEP_DAYS),
           at: now(),
+          moved: fair && !sum ? since : now(),
         };
       }
       return { d: day, lv: minutesOf(member.steam), rate: null, power: null, union: null };
