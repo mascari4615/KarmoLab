@@ -263,8 +263,19 @@ function runChart(order, d) {
     + `<div class="m-legend">${drawn.map((l) => `<span style="--c:${colorOf(by.get(l.memberId))}"><i></i>${esc(by.get(l.memberId).name)} <b>${esc(l.totalText ?? eok(last(l)))}</b></span>`).join('')}</div>`;
 }
 
+/** 챌린저스 (시즌 서버) 와 본서버 나눠 보기. 방에 둘 다 있을 때만 단추. 서버 이름은 넥슨이 주는 값 (챌린저스, 챌린저스2 ...) */
+const REALMS = [['', '전체'], ['season', '챌린저스'], ['main', '본서버']];
+const realmOf = (m) => (/^챌린저스/.test(m.world ?? '') ? 'season' : 'main');
+export function byRealm(people, ui) {
+  if (new Set(people.map(realmOf)).size < 2) return { people, on: '', chips: '' };
+  const on = REALMS.some(([k]) => k === ui.realm) ? ui.realm : '';
+  return { people: people.filter((m) => !on || realmOf(m) === on), on, chips: `<div class="h-mode" role="group" aria-label="서버">${REALMS.map(([k, name]) => `<button type="button" data-key="realm:${k}" aria-pressed="${on === k}">${name}</button>`).join('')}</div>` };
+}
+/** 직업과 서버 */
+export const jobOf = (m) => [m.cls, m.world].filter(Boolean).map(esc).join(', ');
+
 export function mapleHome(room, d, ui) {
-  const people = visible().filter((m) => m.series.length);
+  const { people, chips } = byRealm(visible().filter((m) => m.series.length), ui);
   if (!people.length) return emptyHome('maple');
   const ok = Boolean(d && !d.error);
   // 구경만 하는 친구는 겨루는 셈 (순위, 하루 등수, 오늘 1등, 격차) 에서 빼고 맨 아래
@@ -289,8 +300,8 @@ export function mapleHome(room, d, ui) {
       + `<span class="m-lv"><b><em>Lv.</em>${e?.lv ?? p?.lv ?? '-'}${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</b><small>${gap}</small></span></button>`;
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
-    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>오늘 1등</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${esc(me.cls || '')}</small></span></div>`
-    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}">${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 최신</p>` : ''}</div></div></div>`;
+    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>오늘 1등</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
+    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}">${chips}${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 최신</p>` : ''}</div></div></div>`;
   if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', '바로 위와의 격차'].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 

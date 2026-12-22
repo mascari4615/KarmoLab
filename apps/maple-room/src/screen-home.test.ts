@@ -166,6 +166,18 @@ describe('메이플 첫 화면', () => {
     late.members[0].series = [{ d: '2026-12-20', lv: 270, rate: 1 }, { d: '2026-12-22', lv: 275, rate: 1 }];
     assert.doesNotMatch(v.mapleHome(late, result(1), ui()), /Lv \+/);
   });
+  it('챌린저스와 본서버: 둘 다 있을 때만 단추, 고른 서버끼리 순위', () => {
+    const r = room(3);
+    r.members.forEach((m: any, i: number) => { m.world = i === 1 ? '스카니아' : '챌린저스2'; });
+    const all = v.mapleHome(r, result(3), ui());
+    assert.match(seen(all), /전체 챌린저스 본서버/);
+    assert.match(seen(all), /친구0 비숍, 챌린저스2/);
+    const season = v.mapleHome(r, result(3), ui({ realm: 'season' }));
+    assert.equal((season.match(/class="m-row[ "]/g) ?? []).length, 2);
+    assert.doesNotMatch(season, /친구1/);
+    assert.match(seen(season), /2 비 친구2 .*?1위와/);
+    assert.doesNotMatch(v.mapleHome(room(3), result(3), ui({ realm: 'main' })), /realm:/);
+  });
   it('첫날과 혼자인 방', () => {
     const first = { ...result(2), firstDay: true, race: { dates: ['2026-12-20'], lines: [{ memberId: 'm0', values: [0] }, { memberId: 'm1', values: [0] }] }, rivals: {} };
     for (const html of [v.mapleHome(room(2), first, ui()), v.mapleHome(room(1), result(1), ui())]) assert.doesNotMatch(html, /undefined|null|NaN|Infinity|바로 위와의 격차/);

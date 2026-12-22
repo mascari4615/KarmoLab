@@ -6,7 +6,7 @@ import { esc, visible, lastPoint, state, allHash, roomHash, viewHash } from './c
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn } from './home-view.js';
+import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf } from './home-view.js';
 export { dailyGains };
 
 export const PAGES = {
@@ -162,7 +162,7 @@ function mapleRecent(list, d, ui) {
   const cast = few ? list : [me];
   const stage = scene(`<div class="h-cast n${cast.length}">${cast.map((m) => `<button type="button" class="h-ch a-ch" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">${body(m, ' hi')}<span class="tag">${esc(m.name)}</span></button>`).join('')}</div>`);
   const e = d.exp[me.id], pace = paces(d).get(me.id), line = d.race.lines.find((l) => l.memberId === me.id), best = mine.reduce((a, g) => (!a || g.gain > a.gain ? g : a), null);
-  const top = `${few ? '' : picks(list, me.id, 'me')}<div class="a-who${longName(me.name)}"><div><h1>${named(me)}</h1><p>${esc(me.cls || '')}${fails(me)}</p></div></div>`
+  const top = `${few ? '' : picks(list, me.id, 'me')}<div class="a-who${longName(me.name)}"><div><h1>${named(me)}</h1><p>${jobOf(me)}${fails(me)}</p></div></div>`
     + sums([['레벨', `${lvOf(me, d)}${e?.rate != null ? `<small>${Number(e.rate).toFixed(1)}%</small>` : ''}`], ['이번 시즌', d.firstDay ? '-' : esc(line?.totalText ?? '-')], [`${WEEK_DAYS}일 평균`, pace == null ? '-' : eok(pace / 1e8)], ['가장 많이 얻은 날', best && best.gain > 0 ? `${eok(best.gain)}<small>${md(best.d)}</small>` : '-']]);
   const max = Math.max(0, ...[...all.entries()].filter(([id]) => list.some((m) => m.id === id)).flatMap(([, g]) => g.map((q) => q.gain)));
   const ids = new Set(list.map((m) => m.id));
@@ -185,9 +185,9 @@ function mapleBoard(list, d, ui) {
     { k: 'today', name: '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },
     { k: 'pace', name: `${WEEK_DAYS}일 평균`, val: (m) => pace.get(m.id) ?? null, txt: (m) => eok(pace.get(m.id) / 1e8) },
     { k: 'power', name: '전투력', val: power, txt: (m) => big(power(m)) },
-    { k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` },
+    ...(ui.realm ? [] : [{ k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` }]),
   ];
-  const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}</a><small>${esc(m.cls || '')}${fails(m)}</small></span>`;
+  const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}</a><small>${jobOf(m)}${fails(m)}</small></span>`;
   return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세')}${table(cols, list, ui.sort, who)}</div>`);
 }
 
@@ -236,10 +236,10 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
     const toggle = chips ? inside(chips) : '';
     return top + toggle + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
   }
-  const people = visible().filter((m) => m.series.length);
+  const { people, on, chips } = byRealm(visible().filter((m) => m.series.length), ui);
   if (!people.length) return top + emptyHome('maple');
   const name = PAGES.maple.find(([k]) => k === page)[1];
   if (!d) return top + inside(`<div class="a-sec" aria-busy="true">${head(name, '계산 중')}${people.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</div>`);
   if (d.error) return top + inside(`<div class="a-sec">${head(name)}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div>`);
-  return top + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, ui);
+  return top + (chips ? inside(chips) : '') + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, { ...ui, realm: on });
 }

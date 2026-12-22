@@ -358,6 +358,7 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
 .m-me .tag small{margin-left:7px;color:#d6dae4;font-weight:550}
 .m-me .h-bub{position:absolute;left:calc(50% + 84px);top:34%;margin:0}
 .m-me .h-bub::after{display:none}
+#home .m-board .h-mode{padding-inline:10px}
 #home .m-row{display:grid;grid-template-columns:22px 44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:68px;padding:7px 10px;border-radius:12px;color:var(--fg);cursor:pointer}
 #home .m-row.on{background:color-mix(in srgb,var(--surface-2) 88%,transparent)}
 #home .m-row:not(.on):hover{background:color-mix(in srgb,var(--surface-2) 45%,transparent)}
