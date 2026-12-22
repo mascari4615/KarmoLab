@@ -85,10 +85,12 @@ box.addEventListener('click', (e) => {
   else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);
   else if (k === 'pick') { ui.pick = v; ui.gm = null; ui.n = {}; }
   else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm' || k === 'by') { ui[k] = v; delete ui.n.duel; }
+  else if (k === 'fun') ui.fun = { ...ui.fun, [v]: (ui.fun?.[v] ?? 0) + 1 };
   else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'retry') { retryDerived(); render(); return; }
   else ui[k] = !ui[k];
   paint();
+  if (k === 'fun') box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.classList.add('in');
   // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
   if (k === 'n' && !box.contains(document.activeElement)) box.querySelector(`[data-from="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
 });

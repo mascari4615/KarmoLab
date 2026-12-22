@@ -422,6 +422,47 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
   .m-lv b{font-size:19px}
 }
 
+/* ---- 재미 카드 두 장 (js/fun-cards.js) ---- */
+.f-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:4px 0 16px}
+.f-row>:only-child{grid-column:1/-1}
+#home .f-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:end;min-height:164px;padding:0 16px 0 6px;border-radius:14px;background:var(--surface-2);overflow:hidden;text-align:left}
+#home button.f-card{cursor:pointer}
+#home button.f-card:hover{background:var(--surface-3)}
+/* 날개나 무기 같은 큰 치장이 글자를 덮지 않게 그림 칸에서 자르고 끝을 흐림 */
+.f-cast{contain:size;display:flex;justify-content:center;align-items:flex-end;align-self:stretch;width:150px;padding-bottom:18px;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 10%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 10%,#000 84%,transparent)}
+.duo .f-cast{width:224px}
+.f-cast .h-spr{--z:1.35}
+/* 원래 왼쪽을 봄. 둘이면 마주 보고, 엇갈린 사이는 등을 돌림 */
+.duo .f-cast:not(.away) .h-spr:first-child>img,.f-cast.away .h-spr:last-child>img{transform:scaleX(-1)}
+.f-cast .av+.av,.f-cast .none+.none{margin-left:10px}
+#home .f-cast .none{width:auto;padding-bottom:26px}
+#home .f-cast .av{width:64px;height:64px;font-size:24px}
+.f-text{align-self:center;min-width:0;padding:16px 0}
+.f-text>small{display:block;font-size:14px;font-weight:700;color:var(--acc)}
+.f-text>b{display:flex;flex-wrap:wrap;gap:0 14px;margin:3px 0 6px;font-size:23px;font-weight:850;letter-spacing:-.02em;line-height:1.25}
+.f-text>b span{overflow-wrap:anywhere}
+.f-line{display:block;font-size:15px;color:var(--fg-2)}
+.f-line strong{font-size:17px;font-weight:800;color:var(--fg)}
+.f-next{align-self:stretch;display:flex;align-items:center;color:var(--fg-3)}
+.f-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.f-dots{position:absolute;right:16px;bottom:12px;display:flex;gap:5px}
+.f-dots i{width:6px;height:6px;border-radius:3px;background:var(--line-strong)}
+.f-dots i.on{background:var(--fg-2)}
+.f-card.in .f-cast,.f-card.in .f-text{animation:h-in .25s}
+@media (max-width:900px){
+  .f-row{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
+}
+@media (max-width:640px){
+  #home .f-card{gap:10px;min-height:128px;padding:0 10px 0 2px}
+  .f-cast{width:104px;padding-bottom:14px}
+  .duo .f-cast{width:136px}
+  .f-cast .h-spr{--z:1.05}
+  .f-text{padding:12px 0 18px}
+  .f-text>b{font-size:19px}
+  #home .f-cast .av{width:48px;height:48px;font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){.f-card.in :is(.f-cast,.f-text){animation:none}}
+
 /* ---- 같은 사람 묶기 (js/people.js) ---- */
 .p-box{width:min(560px,100% - 24px);max-height:min(720px,100dvh - 32px);padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--fg);flex-direction:column;overflow:hidden}
 .p-box[open]{display:flex}

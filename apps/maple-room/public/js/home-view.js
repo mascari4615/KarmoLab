@@ -8,6 +8,7 @@ import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { faceAvatar } from './face.js';
 import { ago, big, eok, md, tidy } from './format.js';
 import { addBlocked } from './games.js';
+import { funCards } from './fun-cards.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -386,5 +387,5 @@ export function mapleHome(room, d, ui) {
     return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? '-' : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date)}</small>` : ''}</strong></div>`;
   }).join('')) : '';
   const runCard = card('시즌 달리기', `${md(d.seasonStart ?? dates[0])}부터 얻은 경험치`, runChart(order, d));
-  return hero + round('h-in', `<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);
+  return hero + round('h-in', `${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);
 }

@@ -13,6 +13,7 @@ import { reachForecast, relay, todayLine, weeklyBoss } from './room.ts';
 import { roomScore, SCORE_GRADES, SCORE_WEIGHTS } from './score.ts';
 import { challengeNews, type Challenge } from './double-challenge.ts';
 import { isOtherGame, profileOf, type GameProfile } from './profile.ts';
+import { duoFacts } from './duo.ts';
 import { isFirstDay, medalBoard, milestoneOrder, overtakes, personalBest, personalBestText, ranksOn, rankSeries, segmentRecords, todayTitles } from './titles.ts';
 
 /** 챌린저스 시즌 시작일 (기획 문서 기본 가정). 그 뒤 생성 캐릭터는 생성 전날 Lv1 0% 에서 출발 */
@@ -161,6 +162,8 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     exp,
     todayLine: todayLine(room, today, spectators),
     titles: todayTitles(room, today, spectators),
+    // 첫 화면 재미 카드의 두 사람 값 (메이플만)
+    ...(other ? {} : { duo: duoFacts(room, opts.period?.source === 'viewer' ? opts.period.from : '') }),
     medals: {
       counts: medals.counts,
       today: todayMedal ? todayMedal.podium.map((r) => ({ ...r, gainText: plusGain(r.gain) })) : null,
