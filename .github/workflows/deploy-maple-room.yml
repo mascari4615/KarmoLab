@@ -137,6 +137,8 @@ jobs:
           NEXON_API_KEY: ${{ secrets.NEXON_API_KEY }}
           # IP 가명 열쇠의 비밀 (32자 이상). 열쇠를 데이터 폴더에 남기지 않아 폴더만으로 가명을 못 되돌림. 없으면 앱이 메모리 값과 경고.
           MAPLE_ROOM_IP_SECRET: ${{ secrets.MAPLE_ROOM_IP_SECRET }}
+          # 계정 서버 내부 API 열쇠 (32자 이상). deploy-auth.yml 과 같은 secret. 없으면 로그인만 닫힘
+          AUTH_KEY_KARMOGG: ${{ secrets.AUTH_KEY_KARMOGG }}
           CREATES_PER_DAY: ${{ vars.MAPLE_ROOM_CREATES_PER_DAY }}
           MAX_ROOMS: ${{ vars.MAPLE_ROOM_MAX_ROOMS }}
           DAILY_BUDGET: ${{ vars.MAPLE_ROOM_DAILY_BUDGET }}
@@ -152,6 +154,9 @@ jobs:
           }
           if ([string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET) -or $env:MAPLE_ROOM_IP_SECRET.Length -lt 32) {
             Write-Output "::warning title=ip-secret-missing::secret MAPLE_ROOM_IP_SECRET is empty or shorter than 32 chars. IP limits reset on every restart (in-memory key)."
+          }
+          if ([string]::IsNullOrEmpty($env:AUTH_KEY_KARMOGG) -or $env:AUTH_KEY_KARMOGG.Length -lt 32) {
+            Write-Output "::warning title=auth-key-missing::secret AUTH_KEY_KARMOGG is empty or shorter than 32 chars. Sign-in is unavailable."
           }
           $nssm = (Get-Command nssm.exe -ErrorAction SilentlyContinue).Source
           if (-not $nssm) {
@@ -182,6 +187,7 @@ jobs:
           )
           if (-not [string]::IsNullOrEmpty($env:NEXON_API_KEY)) { $envList += "NEXON_API_KEY=$($env:NEXON_API_KEY)" }
           if (-not [string]::IsNullOrEmpty($env:MAPLE_ROOM_IP_SECRET)) { $envList += "MAPLE_ROOM_IP_SECRET=$($env:MAPLE_ROOM_IP_SECRET)" }
+          if (-not [string]::IsNullOrEmpty($env:AUTH_KEY_KARMOGG)) { $envList += "AUTH_KEY_KARMOGG=$($env:AUTH_KEY_KARMOGG)" }
           if ($env:CREATES_PER_DAY -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_CREATES_PER_DAY=$($env:CREATES_PER_DAY)" }
           if ($env:MAX_ROOMS -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_MAX_ROOMS=$($env:MAX_ROOMS)" }
           if ($env:DAILY_BUDGET -match '^[1-9][0-9]*$') { $envList += "MAPLE_ROOM_DAILY_BUDGET=$($env:DAILY_BUDGET)" }

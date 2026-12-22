@@ -42,10 +42,8 @@ import { NexonMapleClient } from './collect/nexon.ts';
 export const DEFAULT_PORT = 4630;
 
 export type HandlerOptions = Omit<RoomsOptions, 'viewer'> & {
-  /** 로그인 쿠키 서명 비밀. 없으면 프로세스 메모리 값 (재시작하면 로그아웃) */
-  sessionSecret?: string;
-  /** 계정 서버 (봇) 주소. 표를 확인하러 감 */
-  accountUrl?: string;
+  /** 로그인 세션 (계정 서버 주소와 열쇠를 가짐). 없으면 로그인 닫힘. 변경 목록 읽기 (start, stop) 는 부른 쪽 몫 */
+  sessions?: Sessions;
   /** 상세 탭 수집기. store 와 같은 넥슨 클라이언트로 (하루 예산 공유). 안 주면 키 없는 수집기 */
   collector?: DetailCollector;
   /** 투표 저장소. 없으면 메모리만 (시험) */
@@ -95,7 +93,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   // 화면 파일 빌드 id. 셸의 /v/<id>/ 경로와 /healthz 가 같은 값
   const build = assetBuild(publicDir);
   const social = options.social ?? new SocialStore(null, options.now);
-  const sessions = new Sessions(options.sessionSecret, options.now);
+  const sessions = options.sessions ?? new Sessions({ now: options.now });
   const routes: Route[] = [
     healthRoute(build),
     oldHostRoute(),
@@ -116,7 +114,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     seasonsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/seasons)
     spotlightRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/spotlight)
     dresserRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/dresser)
-    sessionRoute(sessions, { accountUrl: options.accountUrl }),
+    sessionRoute(sessions),
     roomsRoute(store, { ...options, viewer: (req) => sessions.viewer(req) }),
     demoRoute(demoPath),
     staticRoute(publicDir, build),

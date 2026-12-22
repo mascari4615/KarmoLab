@@ -6,7 +6,8 @@
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
  * - MAPLE_ROOM_MAX_ROOMS       방 수 상한 (기본 20). 방별 몫 = 예산 / 이 값이라 예산과 같이 올림
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
- * - MAPLE_ROOM_ACCOUNT_URL     로그인 표를 확인할 계정 서버 (기본 http://127.0.0.1:4615 = 같은 기계의 KarmoLab 봇)
+ * - AUTH_KEY_KARMOGG           계정 서버 내부 API 열쇠 (32자 이상, 계정 서버와 같은 값). 없으면 로그인만 닫힘
+ * - MAPLE_ROOM_AUTH_URL        계정 서버 내부 API (기본 http://127.0.0.1:4641 = 같은 기계의 apps/auth)
  * - MAPLE_ROOM_IP_SECRET       IP 가명 열쇠의 비밀 (32자 이상). 없으면 메모리 무작위와 경고 (재시작하면 IP 상한이 비워짐)
  * - RIOT_API_KEY               Riot 키 (개발용). 운영은 Dash 환경 변수 칸의 값만 (api-keys.ts)
  * - RIOT_DAILY_CAP            하루 Riot 호출 상한 (기본 1000, 넥슨 예산과 별개)
@@ -17,7 +18,7 @@
  * - SIGTERM, SIGINT           새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
  */
 import { loadOwnerSecret } from './owner-secret.ts';
-import { DEFAULT_ACCOUNT_URL, loadSessionSecret } from './session.ts';
+import { KEY_MIN_LENGTH, SESSIONS_FILE, Sessions } from './session.ts';
 import { MachineKeys, apiKey, rejectKey } from './api-keys.ts';
 import { tftMode } from './games/tft-runtime.ts';
 import { codeOfKey } from './room-view.ts';
@@ -75,11 +76,15 @@ const ownerSecret = loadOwnerSecret(dataDir, production);
 const tftOpen = process.env.MAPLE_ROOM_TFT_OPEN === 'true';
 // 운영의 접속 기록은 날짜별 파일로 (30일 뒤 삭제, retention.ts). 개발은 화면 출력 그대로
 const accessDir = path.join(dataDir, 'access');
+// 로그인 세션. 열쇠가 있으면 계정 서버의 변경 목록을 읽어 끊음
+const authKey = process.env.AUTH_KEY_KARMOGG;
+if ((authKey?.length ?? 0) < KEY_MIN_LENGTH) console.warn(`[maple-room] AUTH_KEY_KARMOGG 없음 또는 ${KEY_MIN_LENGTH}자 미만, 로그인 닫힘`);
+const sessions = new Sessions({ authUrl: process.env.MAPLE_ROOM_AUTH_URL || undefined, key: authKey, file: path.join(dataDir, SESSIONS_FILE) });
+sessions.start();
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     ownerSecret,
-    sessionSecret: loadSessionSecret(dataDir),
-    accountUrl: process.env.MAPLE_ROOM_ACCOUNT_URL || DEFAULT_ACCOUNT_URL,
+    sessions,
     tftOpen,
     accessLog: production ? accessLogTo(accessDir) : undefined,
     trustProxy: isLoopbackHost(host),
@@ -127,6 +132,7 @@ async function stop(signal: string): Promise<void> {
   console.log(`[maple-room] ${signal}, 진행 중 작업을 마치고 종료`);
   clearInterval(sweeper);
   keys?.stop();
+  sessions.stop();
   // 매일 수집은 다음 방으로 안 넘어감. 진행 중인 방은 store.shutdown 이 기다리고, 끝낸 방 기록까지 남긴 뒤 종료 (상한 10초)
   // 주간 수집은 방 잠금 밖이라 shutdown 이 안 기다림: 같은 10초 안에 지금 멤버를 마치게 기다리고 그 값까지 한 번 더 저장 (nssm 12초)
   const dailyStopped = daily.stop();

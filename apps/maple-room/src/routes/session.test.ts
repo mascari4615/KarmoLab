@@ -1,6 +1,6 @@
 /**
- * 로그인 (표 확인과 쿠키) 과 롤토체스 권한 표. 계정 서버는 가짜 (한 번 쓰는 표, 받는 쪽 확인).
- * 표의 만료와 재사용 판정 자체는 봇 시험 (karmolab-ticket.test.ts)
+ * 로그인 (표 확인, 세션, 변경 목록으로 끊기) 과 롤토체스 권한 표. 계정 서버는 가짜 (한 번 쓰는 표, 변경 목록).
+ * 표의 만료와 받는 쪽 판정 자체는 apps/auth 시험
  */
 import { describe, it, before, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,10 +13,11 @@ import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient, type Fetcher } from '../collect/nexon.ts';
 import { listen } from '../test-listen.ts';
-import { loadSessionSecret, Sessions, SESSION_COOKIE, SESSION_SECRET_FILE, SESSION_TTL_MS } from '../session.ts';
+import { Sessions, SESSION_COOKIE, SESSIONS_FILE, SESSION_TTL_MS, STALE_AFTER_MS } from '../session.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OWNER = 'open-sesame';
+const KEY = 'g'.repeat(40);
 
 delete process.env.RIOT_API_KEY;
 before(() => {
@@ -24,10 +25,15 @@ before(() => {
 });
 
 /** 표 이름 = 계정. 한 번 쓰면 사라짐 */
-let tickets: Map<string, { accountId: string; handle: string; displayName: string; admin: boolean }>;
-let asked: Array<{ ticket?: string; aud?: string }>;
+let tickets: Map<string, { accountId: string; sessionId: string; handle: string; displayName: string; admin: boolean }>;
+/** 가짜 계정 서버의 장부. 변경 번호 = 배열 순서 + 1 */
+let feed: { epoch: string; changes: Array<Record<string, unknown>> };
+let asked: string[];
+let onVerify: (() => Promise<unknown>) | null;
 let servers: Server[];
 let base: string;
+let authUrl: string;
+let sessions: Sessions;
 let dir: string;
 let clock: number;
 
@@ -37,43 +43,72 @@ async function start(handler: http.RequestListener): Promise<string> {
   return listen(server);
 }
 
-beforeEach(async () => {
-  servers = [];
-  asked = [];
-  tickets = new Map([
-    ['admin-ticket', { accountId: 'a1', handle: 'owner', displayName: '주인', admin: true }],
-    ['friend-ticket', { accountId: 'a2', handle: 'friend', displayName: '친구', admin: false }],
-  ]);
-  clock = Date.parse('2026-12-20T03:00:00Z');
-  const accountUrl = await start((req, res) => {
-    let raw = '';
-    req.on('data', (c) => (raw += c));
-    req.on('end', () => {
-      const body = JSON.parse(raw) as { ticket: string; aud: string };
-      asked.push(body);
-      const account = req.url === '/kl/auth/ticket/verify' && body.aud === 'karmogg' ? tickets.get(body.ticket) : undefined;
-      tickets.delete(body.ticket);
-      res.writeHead(account ? 200 : 401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(account ?? { error: 'bad_ticket' }));
-    });
+const stop = (server: Server) => new Promise<void>((r) => (server.closeAllConnections(), server.close(() => r())));
+
+const fakeAuth: http.RequestListener = (req, res) => {
+  let raw = '';
+  req.on('data', (c) => (raw += c));
+  req.on('end', async () => {
+    const answer = (status: number, body: unknown) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    const url = new URL(req.url!, 'http://auth.local');
+    asked.push(url.pathname);
+    if (req.headers.authorization !== `Bearer ${KEY}`) return answer(401, { error: 'bad_key' });
+    const latest = feed.changes.length;
+    if (url.pathname === '/internal/snapshot') return answer(200, { epoch: feed.epoch, cursor: latest, accounts: [], aliases: [], tombstones: [] });
+    if (url.pathname === '/internal/changes') {
+      const since = Number(url.searchParams.get('since'));
+      if (since > latest || url.searchParams.get('epoch') !== feed.epoch) return answer(409, { error: 'reset_required', epoch: feed.epoch });
+      // 한 칸씩 나눠 줘서 more 이어 읽기도 지남
+      const changes = feed.changes.slice(since, since + 1).map((c, i) => ({ cursor: since + i + 1, at: 'now', ...c }));
+      const cursor = since + changes.length;
+      return answer(200, { epoch: feed.epoch, cursor, more: cursor < latest, changes });
+    }
+    const { ticket } = JSON.parse(raw) as { ticket: string };
+    const account = tickets.get(ticket);
+    tickets.delete(ticket);
+    await onVerify?.();
+    answer(account ? 200 : 401, account ?? { error: 'bad_ticket' });
   });
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-session-'));
+};
+
+const savedSessions = () => new Sessions({ authUrl, key: KEY, file: path.join(dir, SESSIONS_FILE), now: () => clock });
+
+async function app(): Promise<string> {
   const nexon = new NexonMapleClient('k', (async () => ({ status: 404, json: async () => ({}) })) as Fetcher, 0);
   const store = new MapleRoomStore(nexon, path.join(dir, 's.json'), () => clock, { createsPerDay: 1000 });
-  base = await start(
+  return start(
     createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
       ownerSecret: OWNER,
-      sessionSecret: 'test-secret',
-      accountUrl,
+      sessions,
       trustProxy: true,
       accessLog: null,
       now: () => clock,
     }),
   );
+}
+
+beforeEach(async () => {
+  servers = [];
+  asked = [];
+  onVerify = null;
+  feed = { epoch: 'e1', changes: [] };
+  tickets = new Map([
+    ['admin-ticket', { accountId: 'a1', sessionId: 's1', handle: 'owner', displayName: '주인', admin: true }],
+    ['friend-ticket', { accountId: 'a2', sessionId: 's2', handle: 'friend', displayName: '친구', admin: false }],
+    ['friend-again', { accountId: 'a2', sessionId: 's3', handle: 'friend', displayName: '친구', admin: false }],
+  ]);
+  clock = Date.parse('2026-12-20T03:00:00Z');
+  authUrl = await start(fakeAuth);
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maple-session-'));
+  sessions = savedSessions();
+  base = await app();
 });
 
 afterEach(async () => {
-  for (const s of servers) await new Promise<void>((r) => (s.closeAllConnections(), s.close(() => r())));
+  for (const s of servers) await stop(s);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -109,54 +144,132 @@ async function add(code: string, headers: Record<string, string>): Promise<numbe
 const tftOf = async (code: string, headers: Record<string, string>) =>
   ((await (await call(`/api/rooms/${code}?game=tft`, { headers })).json()) as RoomView).games.find((g) => g.id === 'tft')!;
 
+const viewerOf = async (headers: Record<string, string>, at = base) =>
+  ((await (await fetch(`${at}/api/session`, { headers })).json()) as { account: { handle: string; displayName: string; admin: boolean } | null }).account?.handle ?? null;
+
 describe('로그인', () => {
   it('표를 확인해 HttpOnly Secure Lax 쿠키를 주고, 같은 표는 다시 못 씀', async () => {
     const res = await call('/api/session', { body: { ticket: 'friend-ticket' } });
     const set = res.headers.get('set-cookie')!;
     for (const part of [SESSION_COOKIE + '=', 'HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']) assert.ok(set.includes(part), part);
-    assert.deepEqual(asked, [{ ticket: 'friend-ticket', aud: 'karmogg' }]);
     const me = await (await call('/api/session', { headers: { Cookie: set.split(';')[0] } })).json();
-    assert.deepEqual(me, { account: { handle: 'friend', displayName: '친구', admin: false } });
+    assert.deepEqual(me, { account: { handle: 'friend', displayName: '친구', admin: false }, available: true });
+    const saved = fs.readFileSync(path.join(dir, SESSIONS_FILE), 'utf8');
+    assert.ok(!saved.includes(set.split(';')[0].split('=')[1]), '쿠키 값은 저장 안 함');
     const again = await call('/api/session', { body: { ticket: 'friend-ticket' } });
     assert.equal(again.status, 401);
     assert.equal(again.headers.get('set-cookie'), null);
   });
 
-  it('JSON 이 아닌 쓰기는 거절, 로그아웃은 쿠키를 지움', async () => {
+  it('JSON 이 아닌 쓰기는 거절, 로그아웃은 이 세션만 버림', async () => {
     const form = await fetch(`${base}/api/session`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"ticket":"admin-ticket"}' });
     assert.equal(form.status, 415);
     assert.equal(asked.length, 0);
-    const out = await call('/api/session/logout', { body: {} });
+    const mine = await login('friend-ticket');
+    const other = await login('friend-again');
+    const out = await call('/api/session/logout', { headers: mine, body: {} });
     assert.match(out.headers.get('set-cookie')!, /Max-Age=0/);
+    assert.deepEqual([await viewerOf(mine), await viewerOf(other)], [null, 'friend']);
   });
 
-  it('계정 서버가 없으면 502 로 닫히고 나머지는 그대로', async () => {
-    await new Promise<void>((r) => (servers[0].closeAllConnections(), servers[0].close(() => r())));
-    const res = await call('/api/session', { body: { ticket: 'admin-ticket' } });
-    assert.equal(res.status, 502);
-    assert.equal(res.headers.get('set-cookie'), null);
+  it('열쇠가 없거나 틀리면 로그인만 닫히고 나머지는 그대로', async () => {
+    for (const key of [undefined, 'short', 'x'.repeat(40)]) {
+      sessions = new Sessions({ authUrl, key, now: () => clock });
+      base = await app();
+      const res = await call('/api/session', { body: { ticket: 'admin-ticket' } });
+      assert.equal(res.status, 503);
+      assert.equal(res.headers.get('set-cookie'), null);
+      assert.deepEqual(await (await call('/api/session')).json(), { account: null, available: false });
+      assert.equal((await make('maple')).status, 200);
+    }
+    assert.equal(tickets.size, 3);
+  });
+
+  it('계정 서버가 1분 넘게 안 되면 로그인 상태도 닫힘', async () => {
+    const admin = await login('admin-ticket');
+    await stop(servers[0]);
+    assert.equal(await sessions.sync(), false);
+    assert.equal(await viewerOf(admin), 'owner');
+    clock += STALE_AFTER_MS;
+    assert.equal(await viewerOf(admin), null);
+    assert.equal((await make('tft', admin)).status, 403);
+    assert.equal((await call('/api/session', { body: { ticket: 'friend-ticket' } })).status, 503);
     assert.equal((await make('maple')).status, 200);
   });
 
-  it('위조, 다른 비밀, 만료 쿠키는 로그아웃으로', async () => {
-    const good = (await login('friend-ticket')).Cookie;
-    const [name, value] = good.split('=');
-    const [body, mac] = value.split('.');
-    const forgedBody = Buffer.from(JSON.stringify({ accountId: 'a2', handle: 'friend', displayName: '친구', admin: true, exp: clock + 1e9 })).toString('base64url');
-    const otherSecret = new Sessions('other-secret', () => clock).issue({ accountId: 'x', handle: 'x', displayName: 'x', admin: true }).split(';')[0];
-    for (const cookie of [`${name}=${forgedBody}.${mac}`, `${name}=${body}.`, `${name}=${body}`, `${name}=${forgedBody}`, otherSecret]) {
-      assert.deepEqual(await (await call('/api/session', { headers: { Cookie: cookie } })).json(), { account: null }, cookie);
-      assert.equal((await make('tft', { Cookie: cookie })).status, 403);
-    }
+  it('위조 값과 만료 쿠키는 로그아웃으로', async () => {
+    const good = await login('friend-ticket');
+    assert.equal(await viewerOf({ Cookie: `${SESSION_COOKIE}=${'A'.repeat(43)}` }), null);
     clock += SESSION_TTL_MS + 1;
-    assert.deepEqual(await (await call('/api/session', { headers: { Cookie: good } })).json(), { account: null });
+    await sessions.sync();
+    assert.equal(await viewerOf(good), null);
+  });
+});
+
+describe('변경 목록', () => {
+  const both = async () => {
+    const admin = await login('admin-ticket');
+    const friend = await login('friend-ticket');
+    const state = async () => {
+      assert.equal(await sessions.sync(), true);
+      return [await viewerOf(admin), await viewerOf(friend)];
+    };
+    return { admin, friend, state };
+  };
+
+  it('session.revoked, account.deleted, account.merged 는 해당 세션만 끊고 account.updated 는 값을 바꿈', async () => {
+    for (const change of [
+      { type: 'session.revoked', accountId: 'a2', sessionIds: ['s2'] },
+      { type: 'account.deleted', accountId: 'a2', handles: ['friend'] },
+      { type: 'account.merged', keepId: 'a1', mergedId: 'a2', keepHandle: 'owner', mergedHandle: 'friend' },
+    ]) {
+      tickets.set('friend-ticket', { accountId: 'a2', sessionId: 's2', handle: 'friend', displayName: '친구', admin: false });
+      tickets.set('admin-ticket', { accountId: 'a1', sessionId: 's1', handle: 'owner', displayName: '주인', admin: true });
+      const { state } = await both();
+      feed.changes.push(change);
+      assert.deepEqual(await state(), ['owner', null], change.type);
+    }
+    tickets.set('admin-ticket', { accountId: 'a1', sessionId: 's1', handle: 'owner', displayName: '주인', admin: true });
+    const admin = await login('admin-ticket');
+    feed.changes.push({ type: 'account.updated', accountId: 'a1', account: { id: 'a1', handle: 'renamed', displayName: '새 이름', admin: false } });
+    await sessions.sync();
+    assert.equal(await viewerOf(admin), 'renamed');
+    assert.equal((await make('tft', admin)).status, 403);
   });
 
-  it('비밀은 데이터 폴더에 한 번 만들고 다시 읽음', () => {
-    const first = loadSessionSecret(dir);
-    assert.match(first, /^[0-9a-f]{64}$/);
-    assert.equal(fs.readFileSync(path.join(dir, SESSION_SECRET_FILE), 'utf8'), first);
-    assert.equal(loadSessionSecret(dir), first);
+  it('읽은 자리를 저장해 재시작 뒤 이어 읽고, 꺼져 있던 동안의 끊김도 반영', async () => {
+    const { admin, friend, state } = await both();
+    feed.changes.push({ type: 'account.updated', accountId: 'zz', account: null });
+    assert.deepEqual(await state(), ['owner', 'friend']);
+    feed.changes.push({ type: 'session.revoked', accountId: 'a2', sessionIds: ['s2'] });
+    asked = [];
+    sessions = savedSessions();
+    const after = await app();
+    assert.equal(await viewerOf(admin, after), null, '읽기 전에는 닫힘');
+    await sessions.sync();
+    assert.deepEqual([await viewerOf(admin, after), await viewerOf(friend, after)], ['owner', null]);
+    assert.deepEqual(asked, ['/internal/changes']);
+  });
+
+  it('409 reset_required 면 세션을 전부 버리고 snapshot 부터', async () => {
+    const { state } = await both();
+    feed = { epoch: 'e2', changes: [] };
+    asked = [];
+    assert.deepEqual(await state(), [null, null]);
+    assert.deepEqual(asked, ['/internal/changes', '/internal/snapshot', '/internal/changes']);
+    tickets.set('friend-ticket', { accountId: 'a2', sessionId: 's2', handle: 'friend', displayName: '친구', admin: false });
+    assert.equal(await viewerOf(await login('friend-ticket')), 'friend');
+  });
+
+  it('표 확인과 세션 저장 사이에 읽힌 끊김도 반영', async () => {
+    await sessions.sync();
+    onVerify = async () => {
+      feed.changes.push({ type: 'session.revoked', accountId: 'a2', sessionIds: ['s2'] });
+      await sessions.sync();
+    };
+    const res = await call('/api/session', { body: { ticket: 'friend-ticket' } });
+    assert.equal(res.status, 401);
+    assert.equal(res.headers.get('set-cookie'), null);
   });
 });
 

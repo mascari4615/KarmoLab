@@ -22,7 +22,8 @@ npm run typecheck
 | `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관 (30일 뒤 완전 삭제), `access/` 접근 로그 (30일), `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
 | `NODE_ENV` | 없음 | `production` 이면 라이엇 ID 추가와 롤토체스 방 만들기를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
-| `MAPLE_ROOM_ACCOUNT_URL` | `http://127.0.0.1:4615` | 로그인 표를 확인하는 계정 서버 (같은 기계의 KarmoLab 봇). 로그인 절 |
+| `AUTH_KEY_KARMOGG` | 없음 | 계정 서버 내부 API 열쇠 (32자 이상, 계정 서버와 같은 값). 없으면 로그인만 닫힘. 로그인 절 |
+| `MAPLE_ROOM_AUTH_URL` | `http://127.0.0.1:4641` | 계정 서버 내부 API (같은 기계의 `apps/auth`) |
 | `MAPLE_ROOM_TFT_OPEN` | 없음 | `true` 면 롤토체스 방 만들기와 라이엇 ID 추가를 모두에게 엶 (남용 방지 절) |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `MAPLE_ROOM_MAX_ROOMS` | `20` | 방 수 상한. 방별 몫 = 나머지 예산 / 이 값이라 예산과 같이 올림. 운영은 서비스 단계 키 뒤 100 (사용자 2026-12-21, 예산 20,000, 하루 생성 10) |
@@ -90,19 +91,20 @@ npm run typecheck
 
 ## 로그인 (Karmo 계정 1단계)
 
-계정 정본은 KarmoLab 봇 (`bot.mascari4615.com`), 여기는 빌려 씀. 로그인이 없어도 보기, 방 만들기 (메이플), 편집은 그대로.
+계정 정본은 계정 서버 (`auth.mascari4615.com`, `apps/auth`), 여기는 빌려 씀. 로그인이 없어도 보기, 방 만들기 (메이플), 편집은 그대로.
 
-1. 「디스코드 로그인」 -> 봇 `/kl/auth/discord?return=<karmogg 주소>`. # 뒤 (방 코드, 편집 키) 는 보내지 않고 탭의 sessionStorage 에 두었다가 되돌림
-2. 돌아오면 (`kl_login=ok`) 화면이 봇 `POST /kl/auth/ticket {aud:"karmogg"}` 로 표를 받음 (세션 쿠키 + 허용 출처. 60초, 한 번)
-3. 화면이 `POST /api/session {ticket}` -> 서버가 봇 `POST /kl/auth/ticket/verify {ticket, aud}` 로 확인 -> `__Host-kgg_session` 쿠키 (HttpOnly, Secure, SameSite=Lax, 7일, HMAC 서명, 비밀은 데이터 폴더 `session-secret.txt`)
+1. 「디스코드 로그인」 -> `GET https://auth.mascari4615.com/auth/discord?return=<karmogg 주소>`. # 뒤 (방 코드, 편집 키) 는 보내지 않고 탭의 sessionStorage 에 두었다가 되돌림
+2. 돌아오면 (`kl_login=ok`) 화면이 `POST /auth/ticket {aud:"karmogg"}` 로 표를 받음 (계정 서버 쿠키 + 허용 출처. 60초, 한 번)
+3. 화면이 `POST /api/session {ticket}` -> 서버가 `POST http://127.0.0.1:4641/internal/ticket/verify` (Bearer `AUTH_KEY_KARMOGG`) 로 확인 -> `__Host-kgg_session` 쿠키 (HttpOnly, Secure, SameSite=Lax, 7일, 무작위 값)
+4. 서버는 세션 (쿠키 해시, accountId, sessionId) 과 변경 목록을 읽은 자리를 데이터 폴더 `maple-room-sessions.json` 에 두고, 10초마다 `/internal/changes` 를 읽어 `session.revoked`, `account.deleted`, `account.merged` 의 세션을 끊음. 409 `reset_required` 면 전부 끊고 snapshot 부터
 
-- 봇이 안 되면 로그인만 실패 (502 `account_unavailable`), 나머지는 그대로
-- `GET /api/session`, `POST /api/session/logout` (여기 쿠키만 지움). 코드 `src/session.ts`, `src/routes/session.ts`, `public/js/session.js`, 시험 `src/routes/session.test.ts`, 봇 쪽 `karmolab-ticket.ts`
-- 운영자 (봇의 `ADMIN_IDS`): 소유자 값과 같은 권한 (롤토체스 방 만들기, 라이엇 ID 추가. 편집 키 없이도 API 는 받음, 화면의 추가 칸은 편집 링크에만)
+- 닫힌 쪽: 열쇠가 없거나 목록을 1분 넘게 못 읽으면 로그인과 로그인 상태만 꺼짐 (503 `account_unavailable`), 나머지는 그대로
+- `GET /api/session`, `POST /api/session/logout` (KarmoGG 세션만 끝냄. 계정 서버는 이 출처에 표 받기만 허용, KarmoLab 로그인은 그대로). 코드 `src/auth-client.ts`, `src/session.ts`, `src/routes/session.ts`, `public/js/session.js`, 시험 `src/routes/session.test.ts`
+- 운영자 (계정 서버의 `ADMIN_IDS`): 소유자 값과 같은 권한 (롤토체스 방 만들기, 라이엇 ID 추가. 편집 키 없이도 API 는 받음, 화면의 추가 칸은 편집 링크에만)
 - 그 밖의 로그인: 편집 링크가 있고 소유자가 만든 방 (`ownerMade`: 소유자가 롤토체스 방을 만들었거나 라이엇 ID 를 넣은 방) 일 때만 라이엇 ID 추가. 이 표시는 이 기능 뒤의 행동부터 남음 (전의 방은 소유자가 한 명 넣으면 열림)
 - 화면: 로그아웃 상태면 「디스코드 로그인 필요」, 로그인했는데 권한이 없으면 「준비 중」
-- 운영자 표시는 로그인 때 값이라 `ADMIN_IDS` 에서 빼도 7일 남을 수 있음. 급하면 `session-secret.txt` 삭제 + 재시작 (모두 로그아웃)
-- 로컬 개발 주소 (127.0.0.1:4630) 는 봇의 표 허용 출처에 없음. 로그인 확인은 운영에서
+- 운영자 표시는 로그인 때 값 (계정 변경이 오면 갱신) 이라 `ADMIN_IDS` 에서 빼도 7일 남을 수 있음. 급하면 `maple-room-sessions.json` 삭제 + 재시작 (모두 로그아웃)
+- 로컬 개발 주소 (127.0.0.1:4630) 는 계정 서버의 표 허용 출처에 없음. 브라우저 로그인 확인은 운영에서
 
 ## 친구 투표, 주간 보스, 결산 (WP7b)
 
