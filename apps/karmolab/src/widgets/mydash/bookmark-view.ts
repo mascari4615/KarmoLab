@@ -111,7 +111,7 @@ export function md(date: string): string {
 /** 방의 틀. 검색 칸은 다시 그리지 않음 (초점, 캐럿, 한글 조합 유지) */
 export function roomShell(q: string): string {
   return '<header class="bm-strip"><button type="button" class="bm-mbtn" data-act="menu" aria-label="메뉴" title="메뉴 (Esc)"><i></i><i></i><i></i></button>' +
-    '<label class="bm-qbox">' + mark('find') + '<input id="bm-q" type="search" aria-label="검색" placeholder="검색" value="' + esc(q) + '" autocomplete="off"></label>' +
+    '<label class="bm-qbox">' + mark('find') + '<input id="bm-q" type="search" aria-label="검색" placeholder="검색, 조건" value="' + esc(q) + '" autocomplete="off"></label>' +
     '<button type="button" class="bm-btn bm-fopen" data-act="decks" aria-controls="bm-conds" aria-expanded="false">덱</button>' +
     '<div class="bm-group0 bm-tools" data-tools></div><div class="bm-conds" id="bm-conds" data-rail role="group" aria-label="조건" hidden></div></header>' +
     '<div class="bm-body"><div class="bm-left" data-left><section class="bm-feed"><div class="bm-dayline" data-strip></div><div class="bm-fbar" data-fbar></div><div class="bm-scroll" data-scroll><div data-groups></div></div></section></div>' +

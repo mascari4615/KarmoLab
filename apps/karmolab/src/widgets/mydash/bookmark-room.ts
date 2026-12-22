@@ -81,6 +81,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (next === panel) return;
     panel = next;
     railEl.hidden = !panel;
+    /* 덱 목록은 덱 단추 밑에. 폰은 폭 전체 */
+    railEl.style.left = panel === 'deck' && !isPhone() ? deckBtn.offsetLeft + 'px' : '';
     deckBtn.setAttribute('aria-expanded', String(panel === 'deck'));
     if (panel) paintRail();
   }
