@@ -1,0 +1,208 @@
+name: Deploy Karmo auth (auth.mascari4615.com)
+
+# 계정 서버 prod 배포. main push 중 apps/auth 가 바뀌면 시험을 돌리고, 저장소 변수가 켜져 있을 때만
+# MOIS2 러너가 전용 checkout 을 맞추고 nssm 서비스 karmo-auth 를 다시 켠 뒤 /healthz 를 찌른다.
+# 본뜬 것: deploy-maple-room.yml. 일회 설치: apps/auth/deploy/install-mois2.ps1.
+# pull_request_target 절대 사용 X (포크 PR RCE 경로).
+#
+# run 블록 안의 문자열은 영문만 (러너가 옛 글자표로 읽어 한글 문자열의 따옴표가 먹힌 실측, 봇 워크플로 참고).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/auth/**'
+      - '.github/workflows/deploy-auth.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-auth
+  cancel-in-progress: false
+
+jobs:
+  tip:
+    runs-on: ubuntu-latest
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/${{ github.repository }}/commits/${{ github.ref_name }}" --jq .sha)
+          if [ "$tip" = "${{ github.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Stale run, skipping. mine=${{ github.sha }} tip=$tip" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  test:
+    needs: tip
+    if: needs.tip.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/auth
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: apps/auth
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  # 공개 스위치: 저장소 변수 AUTH_DEPLOY_ENABLED 가 'true' 일 때만 MOIS2 에 올린다. 꺼져 있으면 시험만.
+  # 켜는 것은 옮기기 (apps/auth/README.md) 를 마친 뒤.
+  # 켜기: gh variable set AUTH_DEPLOY_ENABLED --body true --repo Mascari4615/KarmoLab
+  # secrets: AUTH_DISCORD_CLIENT_SECRET, AUTH_KEY_KL, AUTH_KEY_KARMOGG (32자 이상)
+  # variables: AUTH_CLIENT_ID, AUTH_ADMIN_IDS
+  # 비어 있는 값은 서비스에 이미 있는 값을 그대로 둠
+  deploy:
+    needs: [tip, test]
+    if: needs.tip.outputs.current == 'true' && vars.AUTH_DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, windows, laptop, karmolab-bot]
+    timeout-minutes: 10
+    env:
+      AUTH_ROOT: 'C:\ProgramData\karmo-auth'
+      AUTH_REPO: 'C:\ProgramData\karmo-auth\repo'
+      AUTH_APP: 'C:\ProgramData\karmo-auth\repo\apps\auth'
+      SERVICE: 'karmo-auth'
+      HEALTH_URL: 'http://127.0.0.1:4640/healthz'
+      INTERNAL_HEALTH_URL: 'http://127.0.0.1:4641/healthz'
+    steps:
+      - name: Require an installed service and a migrated database
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          if (-not (Get-Service -Name $env:SERVICE -ErrorAction SilentlyContinue)) {
+            throw "Service $($env:SERVICE) not installed. Run apps/auth/deploy/install-mois2.ps1 once on MOIS2 (admin)."
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $env:AUTH_ROOT 'data\auth.db'))) {
+            throw 'data\auth.db not found. Run the migration first (apps/auth/README.md). Nothing was deployed.'
+          }
+
+      - name: Sync dedicated checkout to this commit
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $repo = $env:AUTH_REPO
+          & git config --global --add safe.directory ($repo -replace '\\', '/') 2>&1 | Out-Null
+          if (-not (Test-Path -LiteralPath (Join-Path $repo '.git'))) {
+            New-Item -ItemType Directory -Force -Path $repo | Out-Null
+            & git -C $repo init -q
+            & git -C $repo remote add origin 'https://github.com/${{ github.repository }}.git'
+            & git -C $repo sparse-checkout set --cone apps/auth
+            Write-Host "Created sparse checkout at $repo"
+          }
+          $prev = (& git -C $repo rev-parse --verify -q HEAD 2>$null)
+          if (-not $prev) { $prev = '' }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "PREV_SHA=$prev`n")
+          & git -C $repo fetch --depth 1 origin '${{ github.sha }}' 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "git fetch failed (exit $LASTEXITCODE)" }
+          & git -C $repo reset --hard FETCH_HEAD 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "git reset failed (exit $LASTEXITCODE)" }
+          & git -C $repo clean -fd 2>&1 | Out-Null
+          Write-Host "prev=$prev now=$(& git -C $repo rev-parse --short HEAD)"
+          if (-not (Test-Path -LiteralPath (Join-Path $env:AUTH_APP 'src\server.ts'))) { throw 'apps/auth/src/server.ts missing in checkout' }
+
+      # No runtime dependencies, so there is no npm install step.
+      - name: Configure service and restart
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        env:
+          CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
+          ADMIN_IDS: ${{ vars.AUTH_ADMIN_IDS }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.AUTH_DISCORD_CLIENT_SECRET }}
+          AUTH_KEY_KL: ${{ secrets.AUTH_KEY_KL }}
+          AUTH_KEY_KARMOGG: ${{ secrets.AUTH_KEY_KARMOGG }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $nssm = (Get-Command nssm.exe -ErrorAction SilentlyContinue).Source
+          if (-not $nssm) {
+            $f = Get-ChildItem `
+              'C:\Users\masca\AppData\Local\Microsoft\WinGet\Links\nssm.exe', `
+              'C:\Users\masca\AppData\Local\Microsoft\WinGet\Packages\NSSM.NSSM_*\nssm*\win64\nssm.exe', `
+              'C:\ProgramData\chocolatey\bin\nssm.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($f) { $nssm = $f.FullName }
+          }
+          if (-not $nssm) { throw 'nssm.exe not found' }
+          $node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
+          if (-not $node) { throw 'node.exe not found on PATH' }
+
+          foreach ($pair in @(@('Application', $node), @('AppParameters', '--disable-warning=ExperimentalWarning src\server.ts'), @('AppDirectory', $env:AUTH_APP))) {
+            & $nssm set $env:SERVICE $pair[0] $pair[1] | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "nssm set $($pair[0]) failed (exit $LASTEXITCODE)" }
+          }
+
+          # Written to the registry directly so values never show up on a command line. Values are not printed.
+          $param = "HKLM:\SYSTEM\CurrentControlSet\Services\$($env:SERVICE)\Parameters"
+          $existing = (Get-ItemProperty -Path $param -Name 'AppEnvironmentExtra' -ErrorAction SilentlyContinue).AppEnvironmentExtra
+          $envList = @(
+            "AUTH_DATA=$($env:AUTH_ROOT)\data",
+            'AUTH_PUBLIC_PORT=4640',
+            'AUTH_INTERNAL_PORT=4641',
+            'NODE_ENV=production'
+          )
+          foreach ($n in @('CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'ADMIN_IDS', 'AUTH_KEY_KL', 'AUTH_KEY_KARMOGG')) {
+            $value = [Environment]::GetEnvironmentVariable($n)
+            if (-not [string]::IsNullOrEmpty($value)) { $envList += "$n=$value"; continue }
+            $keep = @($existing | Where-Object { $_ -like "$n=*" })
+            if ($keep.Count -gt 0) { $envList += $keep[0] }
+            else { Write-Output "::warning title=auth-env-missing::$n is not set. See the workflow comments." }
+          }
+          Set-ItemProperty -Path $param -Name 'AppEnvironmentExtra' -Value ([string[]]$envList) -Type MultiString -ErrorAction Stop
+          Write-Host "AppEnvironmentExtra set: $($envList.Count) entries (values not printed)"
+
+          Restart-Service -Name $env:SERVICE -Force -ErrorAction Stop
+          Start-Sleep -Seconds 3
+          Write-Host "status: $((Get-Service -Name $env:SERVICE).Status)"
+
+      - name: Smoke /healthz (roll back on failure)
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Test-Health {
+            for ($i = 0; $i -lt 6; $i++) {
+              try {
+                $a = Invoke-WebRequest -Uri $env:HEALTH_URL -TimeoutSec 5 -UseBasicParsing
+                $b = Invoke-WebRequest -Uri $env:INTERNAL_HEALTH_URL -TimeoutSec 5 -UseBasicParsing
+                if ($a.StatusCode -eq 200 -and $b.StatusCode -eq 200) { return $true }
+              } catch { }
+              Start-Sleep -Seconds 5
+            }
+            return $false
+          }
+          if (Test-Health) {
+            Write-Host 'karmo-auth healthy'
+            exit 0
+          }
+          Write-Output "::error title=auth-not-answering::healthz silent after 30s - see $($env:AUTH_ROOT)\logs\stderr.log"
+          if ($env:PREV_SHA) {
+            & git -C $env:AUTH_REPO fetch --depth 1 origin $env:PREV_SHA 2>&1 | Out-Null
+            & git -C $env:AUTH_REPO reset --hard $env:PREV_SHA 2>&1
+            Restart-Service -Name $env:SERVICE -Force -ErrorAction SilentlyContinue
+            if (Test-Health) {
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "ROLLED BACK to $($env:PREV_SHA): new build did not answer /healthz. Old build is serving."
+            } else {
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'FAIL: new build and rollback both silent. karmo-auth is DOWN.'
+            }
+          } else {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'FAIL: first deploy did not answer /healthz. karmo-auth is DOWN.'
+          }
+          throw 'karmo-auth did not answer /healthz after deploy'
+
+      - name: Smoke through tunnel (warning only)
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        run: |
+          try {
+            $r = Invoke-WebRequest -Uri 'https://auth.mascari4615.com/healthz' -TimeoutSec 15 -UseBasicParsing
+            Write-Host "tunnel healthz $($r.StatusCode)"
+          } catch {
+            Write-Output "::warning title=auth-tunnel::https://auth.mascari4615.com/healthz failed: $($_.Exception.Message). Local is healthy; check DNS and the tunnel."
+          }
