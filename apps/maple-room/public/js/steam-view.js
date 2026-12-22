@@ -3,6 +3,7 @@
 // - 재료 = 방 응답의 steam (src/games/steam.ts). 하루 시간은 KarmoGG 가 받기 시작한 뒤부터만 앎
 import { colorOf, esc, visible } from './core.js';
 import { kstToday } from './tftrecent.js';
+import { steamFun } from './fun-games.js';
 import { emptyHome, face, fails, head, longName, ROOMY } from './home-view.js';
 
 const COMMON_SHOWN = 6, DAYS = 7;
@@ -49,5 +50,5 @@ export function steamHome(room, ui, now = Date.now()) {
   const help = shut.length ? `<p class="s-shut">${shut.map((m) => esc(m.name)).join(', ')}: ${PRIVATE}. 스팀의 프로필 편집, 개인정보 설정에서 「내 프로필」과 「게임 세부 정보」를 공개로 바꾸면 나옴</p>`.replace(/[「」]/g, '"') : '';
   const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${line}<p class="t-key"><span>최근 2주 동안 한 시간 순</span></p>${help}</div></div></div>`;
   const [left, idle] = common(x, new Map(people.map((m) => [m.id, m])), ui), right = daily(x, people, now) + idle;
-  return hero + `<div class="h-in"><div class="t-grid${left && right ? '' : ' solo'}">${left}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
+  return hero + `<div class="h-in">${steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
 }

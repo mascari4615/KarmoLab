@@ -9,6 +9,7 @@ import { faceAvatar } from './face.js';
 import { ago, big, eok, md, tidy } from './format.js';
 import { addBlocked } from './games.js';
 import { funCards } from './fun-cards.js';
+import { tftFun } from './fun-games.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -208,7 +209,7 @@ export function tftHome(full, ui, now = Date.now()) {
       + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
   } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
 
-  return hero + round('h-in', (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
+  return hero + round('h-in', tftFun(list, games, room.people, ui.fun, now) + (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
 }
 
 /** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */
