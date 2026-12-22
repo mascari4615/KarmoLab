@@ -120,7 +120,7 @@ DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하
 2. 봇을 멈춤. 옮긴 뒤 옛 장부에 쓰인 변화는 사라짐
 3. MOIS2 (관리자), main checkout 의 `apps/auth` 에서:
    ```
-   npm run migrate -- forward --state <봇>\data\karmolab-accounts-state.json --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social.json
+   npm run migrate -- forward --state <봇>\data\karmolab-accounts-state.json --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social-state.json
    ```
    `errors` 가 비고 개수가 맞으면 `--write`
 4. secrets, variables (`.github/workflows/deploy-auth.yml` 머리말), 디스코드 개발자 포털 redirect 추가, `auth.mascari4615.com` DNS 와 터널 (-> `127.0.0.1:4640`)
@@ -132,8 +132,8 @@ DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하
 ### 되돌리기
 
 ```
-npm run migrate -- reverse --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social.json --out <새 파일>
+npm run migrate -- reverse --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social-state.json --out <새 파일>
 ```
 
 `--write` 로 쓴 파일을 옛 장부 자리에 둠. 옮긴 뒤의 새 계정, 이름 변경, 삭제가 반영됨. 세션은 비어 있음.
-사회 데이터는 봇이 `karmolab-social.json` 모양 (`{ version: 1, accounts: { <id>: { records, ... } } }`) 을 유지해야 실림.
+사회 데이터는 봇이 `karmolab-social-state.json` 모양 (`{ version: 1, accounts: { <id>: { records, ... } } }`) 을 유지해야 실림.
