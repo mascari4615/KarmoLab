@@ -125,6 +125,11 @@ export function getKarmolabAccountSync(): AccountSync | null {
   return singleton;
 }
 
+/** 다음 주기를 안 기다리고 지금 한 번 반영 (audit:cron 의 수동 실행 진입) */
+export async function runKarmolabAccountSyncTick(): Promise<void> {
+  await getKarmolabAccountSync()?.catchUp();
+}
+
 export function startKarmolabAccountSync(): void {
   const sync = getKarmolabAccountSync();
   if (!sync) console.warn('[karmolab-sync] AUTH_KEY_KL 없음. 로그인과 계정 갱신이 꺼짐');
