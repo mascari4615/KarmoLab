@@ -1014,3 +1014,15 @@ test('직접 쓰는 카드의 memo 그림이 표지와 상세에 뜨고 크게 �
   await page.locator('.bm-detail [data-part="media"] img[src^="data:image"]').nth(1).waitFor();
   assert.deepEqual(errors, []);
 });
+
+test('문서가 곧 카드: 목록에서 뜨고 베껴 묶은 카드는 빠지며, 본문은 열 때 읽음', async (t) => {
+  const index = { cards: [{ p: 'wm/plan.md', t: '놀이 기획', d: ['WM 기획'], a: T.slice(0, 10), s: '첫머리만' }] };
+  const copy = `---\nid: copy\ntitle: 베낀 묶음\ntype: canon\ndecks: [WM 기획]\ndocs: [wm/plan.md]\nadded: ${T}\n---\n\n베낀 글.\n`;
+  const { page, errors } = await open(t, { files: { 'data/cards/index.json': index, 'cards/copy.md': copy, 'wm/plan.md': '# 놀이 기획\n\n원본에만 있는 문장.\n' } });
+  await page.locator('.bm-card[data-id="card:wm/plan.md"]').waitFor();
+  assert.equal(await page.locator('.bm-card[data-id="card:copy"]').count(), 0);
+  await page.locator('.bm-card[data-id="card:wm/plan.md"] [data-open]').click();
+  await page.locator('.bm-doc .ProseMirror').getByText('원본에만 있는 문장').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites), []);
+  assert.deepEqual(errors, []);
+});

@@ -1,5 +1,6 @@
 /* 북마크 방의 항목은 하나하나가 카드. 여기는 그중 직접 쓰는 것 (작업, 메모).
    원본은 private memo 의 `cards/<이름>.md`. 생성 파일을 거치지 않고 바로 읽어, 작업 상태를 고치면 다음 열기에 반영.
+   memo 의 나머지 문서도 그 자체가 카드. 목록 (`data/cards/index.json`) 만 받고 본문은 열 때 원본에서 읽음.
    `cards/links/` 의 링크 줄은 summary.json 에 이미 있어 여기서는 안 읽음. */
 import type { DashRepoWrite } from './kit';
 
@@ -14,7 +15,10 @@ export type CardItem = {
   note: string;
   /** memo 안 그림 경로. 첫 장이 표지 */
   images: string[];
-  /** 받은 그림. 표지는 목록을 만들 때, 나머지는 상세를 열 때 채움 */
+  /** 문서 카드의 원본 경로. 본문을 아직 안 읽었으면 `unread` 이고 `note` 는 첫머리만 */
+  path?: string;
+  unread?: boolean;
+  /** 받은 그림. 표지는 카드를 그릴 때, 나머지는 상세를 열 때 채움 */
   media?: { kind: 'memo'; photos: Array<{ url: string }> };
   /** 덱은 카드 묶음 (한 카드가 여러 덱), 태그는 북마크의 주제 축과 같은 것 */
   axes: { intent: string[]; deck: string[]; topic: string[]; status: string };
@@ -68,15 +72,45 @@ export function cardPicture(repo: DashRepoWrite, path: string): Promise<string> 
   return url;
 }
 
-/** 표지는 방을 그린 뒤에 채움. 받는 동안 일반 북마크가 기다리지 않게 */
-export async function loadCardCovers(repo: DashRepoWrite, items: CardItem[], painted: () => void): Promise<void> {
-  const left = items.filter((it) => it.images.length);
-  for (let i = 0; i < left.length; i += LIMIT) {
-    await Promise.all(left.slice(i, i + LIMIT).map(async (it) => {
-      const cover = await cardPicture(repo, it.images[0]);
-      if (cover && !it.media) it.media = { kind: 'memo', photos: [{ url: cover }] };
-    }));
-    painted();
+/* 문서 안 상대 링크는 GitHub 주소로. 그림은 상세의 그림 칸에 따로 나오므로 글에서는 링크만 */
+export function documentBody(path: string, raw: string): string {
+  const text = raw.replace(/\r\n/g, '\n').replace(/^\uFEFF?(---\n[\s\S]*?\n---\n)?/, '').trim().replace(/^# .*\n+/, '');
+  const base = BLOB + path;
+  return text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (all, bang: string, label: string, target: string) => {
+    if (/^([a-z]+:|#)/i.test(target)) return all;
+    let url: string;
+    try { url = new URL(target, base).href; } catch { return all; }
+    return '[' + (bang ? '그림: ' : '') + (label || target) + '](' + url + ')';
+  });
+}
+
+type Indexed = { p: string; t: string; d?: string[]; a?: string; g?: string[]; s?: string; i?: string[] };
+const INDEX = 'data/cards/index.json';
+
+export function indexedCard(row: Indexed): CardItem {
+  return {
+    id: 'card:' + row.p,
+    src: 'memo',
+    url: BLOB + row.p.replace(/ /g, '%20'),
+    label: row.t,
+    subhead: '문서',
+    addedAt: row.a || '',
+    recordedAt: row.a || '',
+    note: row.s || '',
+    images: row.i || [],
+    path: row.p,
+    unread: true,
+    axes: { intent: [], deck: row.d || [], topic: row.g || [], status: 'tagged' },
+  };
+}
+
+/** 목록이 아직 없으면 null. 그때는 `cards/` 를 통째로 읽던 방식 그대로 */
+async function loadIndex(repo: DashRepoWrite): Promise<CardItem[] | null> {
+  try {
+    return (await repo.readJson<{ cards?: Indexed[] }>(INDEX)).cards?.map(indexedCard) ?? null;
+  } catch (e) {
+    if ((e as { kind?: string }).kind === 'notfound') return null;
+    throw e;
   }
 }
 
@@ -95,12 +129,17 @@ export async function loadCardItems(repo: DashRepoWrite): Promise<{ items: CardI
     if ((e as { kind?: string }).kind !== 'notfound') return { items: [], events, failed: '판정을 못 읽어 숨김' };
   }
   try {
+    const documents = await loadIndex(repo);
     const files = (await repo.list(DIR)).filter((e) => e.type === 'file' && e.name.endsWith('.md') && e.name !== 'README.md');
-    const items: CardItem[] = [];
+    const items: CardItem[] = documents ?? [];
     let missed = 0;
     for (let i = 0; i < files.length; i += LIMIT) {
-      const read = await Promise.all(files.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => parseCardItem(e.path, raw)).catch(() => null)));
-      for (const it of read) if (it) items.push(it); else missed++;
+      const read = await Promise.all(files.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => ({ raw, card: parseCardItem(e.path, raw) })).catch(() => null)));
+      for (const got of read) {
+        if (!got?.card) { missed++; continue; }
+        /* 목록이 있으면 문서를 베껴 묶은 카드 (`docs:`) 는 겹치므로 뺌 */
+        if (!documents || !/^docs:/m.test(got.raw)) items.push(got.card);
+      }
     }
     return { items, events, failed: missed ? missed + '장 못 읽음' : '' };
   } catch {

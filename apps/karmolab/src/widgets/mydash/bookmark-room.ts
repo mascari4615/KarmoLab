@@ -289,7 +289,11 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
         drawn.parts[p] = parts[p];
       }
       const host = detailEl.querySelector<HTMLElement>('[data-body]');
-      if (host) body.show(it.id, host, s.note);
+      if (host && m.unread(it)) host.textContent = '본문 읽는 중';
+      else if (host) {
+        if (host.textContent === '본문 읽는 중') host.textContent = '';
+        body.show(it.id, host, s.note);
+      }
     }
     if (heldKey && !detailEl.contains(document.activeElement)) detailEl.querySelector<HTMLElement>(heldKey)?.focus({ preventScroll: true });
   }

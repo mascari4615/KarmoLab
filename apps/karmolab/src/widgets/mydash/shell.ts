@@ -67,7 +67,7 @@ import { startPlannerSync } from '../planner/sync-store';
   const API = 'https://api.github.com';
   const STORE_KEY = 'karmolab.mydash.gh';
   /** 생성기가 `<경로>.gz` 를 같이 쓰는 파일. 읽을 때 gz 를 먼저 받음 (fetchFresh) */
-  const GZ_PATHS = ['data/bookmarks/summary.json'];
+  const GZ_PATHS = ['data/bookmarks/summary.json', 'data/cards/index.json'];
   const OUTBOX_KEY = 'karmolab.mydash.outbox';
   const DEVICE_KEY = 'karmolab.mydash.device';
   const CONFIG_URL = '/apps/karmolab/data/mydash-config.json';

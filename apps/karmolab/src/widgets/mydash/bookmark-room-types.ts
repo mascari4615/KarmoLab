@@ -20,6 +20,8 @@ export type RoomModel = {
   isPending(it: RoomItem): boolean;
   title(it: RoomItem): string;
   haystack(it: RoomItem): string;
+  /** 본문을 아직 못 읽음. 그동안 편집기를 안 띄움 */
+  unread(it: RoomItem): boolean;
   pic(it: RoomItem): CardPic | null;
   who(it: RoomItem): string;
   detail(it: RoomItem): Pick<DetailData, 'image' | 'images' | 'video' | 'playable' | 'viewable' | 'blurb' | 'youtube' | 'link' | 'preview'>;

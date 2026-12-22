@@ -34,7 +34,7 @@ import { dashRegistry, esc, safeLinkUrl } from './kit';
 import type { DashPanelCtx, DashRepoWrite } from './kit';
 import { t, loadNamespace } from '../../lib/i18n';
 import { createMediaViewer, nextItem, type MediaItem } from '../../../../../packages/media-browser/index.js';
-import { cardPicture, loadCardCovers, loadCardItems } from './bookmark-cards';
+import { cardPicture, documentBody, loadCardItems, type CardItem } from './bookmark-cards';
 import gridCss from './bookmark-grid.css';
 import { isPending as judgePending } from './bookmark-judge';
 import { mountRoom } from './bookmark-room';
@@ -744,6 +744,7 @@ import type { TagGroup } from './bookmark-detail';
     const model: RoomModel = {
       ctx, items, onChange: null,
       stateOf, isPending: (it) => judgePending(it, stateOf(it as Item)),
+      unread: (it) => !!(it as unknown as CardItem).unread && !latest.get(text(it.id))?.has('note'),
       title: (it) => titleOf(it as Item), haystack: (it) => haystackOf(it as Item), pic: (it) => picOf(it as Item), who: (it) => whoOf(it as Item),
       detail: (it) => detailOf(it as Item), tagGroups: (it) => tagGroupsOf(it as Item), nowCap,
       tagsOf: (it, axis) => {
@@ -781,6 +782,7 @@ import type { TagGroup } from './bookmark-detail';
     }
     /** 카드 그림: 첫 사진, 없으면 영상 포스터, 없으면 페이지 대표 그림 */
     function picOf(it: Item): CardPic | null {
+      loadCover(it);
       const m = mediaOf(it);
       if (!m) return null;
       const ph = m.photos && m.photos.length ? m.photos[0] : null;
@@ -794,6 +796,35 @@ import type { TagGroup } from './bookmark-detail';
       const m = mediaOf(it);
       if (m && m.kind === 'tweet' && m.who) return [text(m.who.name), m.who.handle ? '@' + text(m.who.handle) : ''].filter(Boolean).join(' ');
       return text(it.author) || hostOf(it.url);
+    }
+    /* 문서 카드가 수천 장이라 표지는 그려지는 카드만 받음. 다시 그리기는 모아서 한 번 */
+    const coverAsked = new Set<string>();
+    let coverPaint = 0;
+    function loadCover(it: Item): void {
+      const paths = (it as Item & { images?: string[] }).images;
+      const id = text(it.id);
+      if (!paths?.length || mediaOf(it) || coverAsked.has(id)) return;
+      coverAsked.add(id);
+      void cardPicture(repo, paths[0]).then((url) => {
+        if (!url) return void coverAsked.delete(id);
+        const media = { kind: 'memo' as const, photos: [{ url }] };
+        summaryMedia.set(id, media);
+        it.media = media;
+        if (!coverPaint) coverPaint = window.setTimeout(() => { coverPaint = 0; if (ctx.isCurrent()) model.onPictures?.(); }, 150);
+      });
+    }
+    /* 문서 카드의 본문은 열 때 원본에서. 읽기 전에는 편집기를 안 띄움 (첫머리를 본문으로 저장하지 않게) */
+    const bodyAsked = new Set<string>();
+    function loadBody(it: Item): void {
+      const card = it as unknown as CardItem;
+      if (!card.unread || bodyAsked.has(card.id)) return;
+      bodyAsked.add(card.id);
+      void repo.readText(card.path!).then((raw) => {
+        card.note = documentBody(card.path!, raw);
+        card.unread = false;
+        rebuildStates([it]);
+        if (ctx.isCurrent()) model.onChange?.();
+      }).catch(() => { bodyAsked.delete(card.id); });
     }
     const restAsked = new Set<string>();
     /** 상세를 처음 열 때 표지 다음 그림들 */
@@ -813,6 +844,7 @@ import type { TagGroup } from './bookmark-detail';
       const m = mediaOf(it);
       const id = text(it.id);
       const tweet = !!m && (m.kind === 'tweet' || m.kind === 'memo') && !m.deleted;
+      loadBody(it);
       loadRest(it);
       const ph = tweet && m && m.photos && m.photos.length ? m.photos[0] : null;
       const poster = tweet && m && m.video && m.video.poster ? picUrl(m.video.poster, 'medium') : '';
@@ -1068,7 +1100,6 @@ import type { TagGroup } from './bookmark-detail';
 
 
     await mountRoom(model, wrap);
-    void loadCardCovers(repo, loaded.items, () => { if (ctx.isCurrent()) model.onPictures?.(); });
   }
 
   /* 탭 이름은 **등록하는 순간** 셸 소관, 그 자리는 기다릴 곳 없어 되받을 글 동봉 방식.
