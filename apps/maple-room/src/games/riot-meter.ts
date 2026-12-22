@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { kstDay } from './tft/stats.ts';
 
-export const RIOT_DEFAULT_DAILY_CAP = 1000;
+export const RIOT_DEFAULT_DAILY_CAP = 10_000;
 
 /** 양의 정수 환경 변수, 아니면 기본값 */
 export function riotDailyCap(raw: string | undefined): number {

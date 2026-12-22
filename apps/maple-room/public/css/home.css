@@ -6,6 +6,10 @@ body[data-game=maple]{--acc:#ffb05c}
 /* ---- 머리 (첫 화면과 전체 기록 공용) ---- */
 .logo{font-size:25px;font-weight:850;letter-spacing:-.03em;color:var(--fg);text-decoration:none;line-height:44px}
 .logo i{font-style:normal;color:var(--acc)}
+.logo{white-space:nowrap}
+.logo .mark{display:inline-block;width:1em;height:1em;margin-right:.28em;vertical-align:-.13em}
+.logo .mark rect{fill:var(--acc);stroke:none}
+.logo .mark path{fill:#fff;stroke:none}
 .room-head{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 28px;min-height:var(--head);margin:0;position:relative;z-index:3}
 .room-head .game-switch{display:flex;gap:6px;padding:0;border:0;background:none;overflow:visible}
 .room-head .game-switch button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 10px;gap:7px;font-size:15px;font-weight:650;color:var(--fg-2);border:0;border-radius:0;background:none;box-shadow:none}

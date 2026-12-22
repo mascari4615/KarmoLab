@@ -196,9 +196,9 @@ describe('TFT 어댑터', () => {
     assert.equal(deps.meter.left, 7);
     assert.equal(deps.fake, true);
     assert.equal(createTftDeps({ RIOT_API_KEY: 'k' })!.fake, false);
-    assert.equal(createTftDeps({ RIOT_API_KEY: 'k' })!.meter.left, 1000);
+    assert.equal(createTftDeps({ RIOT_API_KEY: 'k' })!.meter.left, 10_000);
     assert.equal(createTftDeps({}), null);
-    assert.equal(createTftDeps({ TFT_FIXTURES: '1', RIOT_DAILY_CAP: 'abc' })!.meter.left, 1000);
+    assert.equal(createTftDeps({ TFT_FIXTURES: '1', RIOT_DAILY_CAP: 'abc' })!.meter.left, 10_000);
   });
 });
 
@@ -226,7 +226,7 @@ describe('TFT 방 (HTTP, 가짜 원본)', () => {
     process.env.TFT_FIXTURES = '1';
     const nexon = nexonSpy();
     const statePath = tmpState();
-    const store = new MapleRoomStore(nexon.client, statePath, undefined, { createsPerDay: 1000, tft: opts.tft });
+    const store = new MapleRoomStore(nexon.client, statePath, undefined, { createsPerDay: 1000, tftOlder: false, tft: opts.tft });
     const server = http.createServer(createHandler(store, publicDir, demoPath, { accessLog: null }));
     const base = await listen(server);
     try {
@@ -251,7 +251,7 @@ describe('TFT 방 (HTTP, 가짜 원본)', () => {
       assert.equal(body.members[0].name, 'Friend One');
       assert.ok(body.members[0].cls);
       assert.equal(body.members[0].series.length, 1);
-      assert.ok(body.budgetLeft < 1000 && body.budgetLeft > 0, 'Riot 계량기를 보여줌');
+      assert.ok(body.budgetLeft < 10_000 && body.budgetLeft > 0, 'Riot 계량기를 보여줌');
       assert.equal(JSON.stringify(body).includes('puuid'), false);
       const stored = store.getRoom(room.code)!.members[0] as Member;
       assert.equal(stored.id, stored.puuid!.slice(0, 12));

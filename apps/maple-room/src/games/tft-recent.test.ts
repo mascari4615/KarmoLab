@@ -79,7 +79,7 @@ function setup(h: ReturnType<typeof history>, options: StoreOptions = {}) {
   const now = () => clock.t;
   const statePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maple-tft-recent-')), 'state.json');
   const client = new NexonMapleClient('k', (async () => ({ status: 404, json: async () => ({}) })) as Fetcher, 0);
-  const store = new MapleRoomStore(client, statePath, now, { createsPerDay: 1000, tft: { source: h.source, meter: new RiotMeter(100000, now), hasKey: true, now, fake: true }, ...options });
+  const store = new MapleRoomStore(client, statePath, now, { createsPerDay: 1000, tftOlder: false, tft: { source: h.source, meter: new RiotMeter(100000, now), hasKey: true, now, fake: true }, ...options });
   const { room, editKey } = store.createRoom('t', '', 'tft') as { room: { code: string }; editKey: string };
   const code = room.code;
   const member = (i = 0): Member => store.getRoom(code)!.members[i];
@@ -254,7 +254,7 @@ describe('최근 판 채우기', () => {
     assert.deepEqual(nums(), range(39, 20));
   });
 
-  it('여러 번 쌓여도 최근 50판까지만', async () => {
+  it('여러 번 쌓여도 1000판까지는 다 남음', async () => {
     const h = history(40);
     const { nums, add, refresh } = setup(h, { roomTftDailyCalls: 1000 });
     await add('Alpha');
@@ -262,8 +262,8 @@ describe('최근 판 채우기', () => {
       h.state.count = n;
       await refresh();
     }
-    assert.equal(RECENT_KEEP, 50);
-    assert.deepEqual(nums(), range(99, 50));
+    assert.equal(RECENT_KEEP, 1000);
+    assert.deepEqual(nums(), range(99, 20));
   });
 
   it('채우는 동안 방이 잠기지 않음: 갱신은 바로 답하고 다음 친구도 들어감', async () => {

@@ -241,8 +241,9 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
       return top + (chips ? inside(chips) : '') + { games: tftGames, versus: tftVersus }[page]({ ...full, tft: cut.x }, list, ui, now);
     }
     // 최근과 순위표는 고른 모드의 판으로 셈
-    const part = scoped(full, list, ui.mode, ui.mode === 'duo' ? ui.kind : '');
-    const toggle = list.length > 1 ? inside(modeSwitch(ui.mode, list.length) + (ui.mode === 'duo' ? kindSwitch(part.kind, part.shared) : '')) : '';
+    const part = scoped(full, list, ui.mode, ui.kind);
+    const chips = modeSwitch(ui.mode, list.length) + kindSwitch(part.kind, part.shared);
+    const toggle = chips ? inside(chips) : '';
     return top + toggle + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
   }
   const people = visible().filter((m) => m.series.length);

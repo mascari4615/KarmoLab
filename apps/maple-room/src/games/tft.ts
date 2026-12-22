@@ -14,6 +14,7 @@ import { keyVersion } from '../api-keys.ts';
 import { TransientError, kstDate, type CallMeter, type CharacterMeta, type Point } from '../collect/nexon.ts';
 import type { GameAdapter, ProgressInput } from './adapter.ts';
 import type { RiotMeter } from './riot-meter.ts';
+import type { MatchStore } from './tft-match-store.ts';
 import { TftError } from './tft/client.ts';
 import { APEX_BASE, APEX_TIERS, formatRankScore } from './tft/rank-score.ts';
 import { buildDailySnapshot } from './tft/snapshot.ts';
@@ -85,6 +86,8 @@ export function tftClosingPoint(point: TftPoint, day: string): TftPoint {
 export interface TftAdapterOptions {
   source: TftSource;
   meter: RiotMeter;
+  /** 받은 판 상세를 남기는 곳. 없으면 메모리에만 */
+  matches?: MatchStore;
   /** 진짜 키가 있나 (가짜 원본이면 true) */
   readonly hasKey?: boolean;
   now?: () => number;
@@ -146,10 +149,13 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
 
   // 매치 기억. 쓰는 칸만 남겨 작게, 오래된 것부터 버림. 기억에 있으면 계량기도 안 지남
   const matchCache = new Map<string, TftMatchDto>();
-  const matchOf = async (source: TftSource, gameId: string, background = false): Promise<TftMatchDto> => {
+  const matchOf = async (source: TftSource, gameId: string, background = false, fresh = false): Promise<TftMatchDto> => {
     const hit = matchCache.get(gameId);
     if (hit) return hit;
-    const { info } = await source.getMatch(gameId, { background });
+    const saved = fresh ? undefined : options.matches?.read(gameId);
+    const full = saved ?? (await source.getMatch(gameId, { background }));
+    if (!saved) options.matches?.write(gameId, full);
+    const { info } = full;
     const slim: TftMatchDto = {
       info: {
         game_datetime: info.game_datetime,
@@ -174,11 +180,11 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
    */
   const ownMatch = async (source: TftSource, gameId: string, puuid: string, background = false): Promise<TftMatchDto> => {
     const has = (m: TftMatchDto): boolean => m.info.participants.some((p) => p.puuid === puuid);
-    const cached = matchCache.has(gameId);
+    const cached = matchCache.has(gameId) || options.matches?.read(gameId) !== undefined;
     let match = await matchOf(source, gameId, background);
     if (cached && !has(match)) {
       matchCache.delete(gameId);
-      match = await matchOf(source, gameId, background);
+      match = await matchOf(source, gameId, background, true);
     }
     if (!has(match)) throw new TransientError('riot 식별값 바뀜');
     return match;
@@ -298,7 +304,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       // 기억한 판의 식별값은 옛 키의 것일 수 있어 늘 새로 받음
       matchCache.delete(gameId);
       try {
-        return (await matchOf(sourceFor(roomMeter), gameId)).info.participants.some((p) => p.puuid === puuid);
+        return (await matchOf(sourceFor(roomMeter), gameId, false, true)).info.participants.some((p) => p.puuid === puuid);
       } catch (error) {
         if (error instanceof TftError && error.kind === 'not_found') return null;
         return translateKey(error);

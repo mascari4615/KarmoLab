@@ -9,6 +9,8 @@ import { RiotMeter, riotDailyCap } from './riot-meter.ts';
 import { TftClient } from './tft/client.ts';
 import { DdragonVersions } from './tft/ddragon.ts';
 import { createFakeTftSource } from './tft-fake-source.ts';
+import { createMatchStore, type MatchStore } from './tft-match-store.ts';
+import path from 'node:path';
 import type { TftSource } from './tft-source.ts';
 
 export interface TftDeps {
@@ -17,6 +19,8 @@ export interface TftDeps {
   /** 지금 키가 있나 (Dash 에서 넣고 지우면 바뀜) */
   readonly hasKey: boolean;
   now?: () => number;
+  /** 받은 판 상세를 남기는 곳 (데이터 폴더가 있을 때) */
+  matches?: MatchStore;
   /** Data Dragon 버전 (프로필 아이콘 그림 주소용). 없으면 상수 버전 */
   ddragon?: DdragonVersions;
   /** 가짜 원본인가 (시작 로그와 시험 표시용) */
@@ -48,5 +52,6 @@ export function createTftDeps(env: TftEnv = process.env, o: { budgetPath?: strin
     now: o.now,
     fake: false,
     ddragon,
+    ...(o.budgetPath ? { matches: createMatchStore(path.join(path.dirname(o.budgetPath), 'tft-matches')) } : {}),
   };
 }

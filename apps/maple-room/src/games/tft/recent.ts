@@ -5,7 +5,9 @@
  * - seen = 받아 봤지만 안 세는 판 (일반, 더블업 등) 의 id. 다시 받지 않으려는 기억, 최대 SEEN_KEEP (오래 넣은 것부터 버림)
  * - 상한을 넘겨 버린 id 는 목록 조회 창 (최근 두 쪽 = 40판) 밖이라 다시 안 나옴
  */
-export const RECENT_KEEP = 50;
+export const RECENT_KEEP = 1000;
+/** 쓴 챔피언까지 남기는 최신 판 수 (저장 파일을 작게. 상세는 판 저장에 있음) */
+export const UNITS_KEEP = 50;
 export const SEEN_KEEP = 60;
 /** 목록 한 쪽 = 화면 줄의 판 수 */
 export const RECENT_PAGE = 20;
@@ -40,11 +42,18 @@ export interface RecentLog {
   kinds?: true;
   /** 옮기기 전의 seen (본인 확인에만 씀) */
   old?: string[];
+  /** 최근 판 번호 (최신순, 최대 DEEP_IDS). 처음 한 번 길게 받고 뒤로는 새 번호만 앞에 붙임 */
+  ids?: string[];
   /** 아직 못 받은 판 수 (어림). 화면의 흐린 빈 칸 */
   todo: number;
   /** 둘째 쪽까지 다 봄. 비랭크가 많은 멤버의 둘째 쪽을 갱신마다 다시 보지 않으려는 표시 */
   deep?: true;
 }
+
+/** 한 사람의 받아 둘 판 번호 수 */
+export const DEEP_IDS = 1000;
+/** 앞의 것이 새것. 겹치면 한 번만 */
+export const mergeIds = (newer: string[], older: string[]): string[] => [...new Set([...newer, ...older])].slice(0, DEEP_IDS);
 
 export const emptyRecent = (todo = 0): RecentLog => ({ games: [], seen: [], casual: [], kinds: true, todo });
 
@@ -58,12 +67,15 @@ export function addRecent(log: RecentLog, game: CheckedGame): void {
   }
   const { id, at, p, s, u, k, q } = game;
   if (k) {
-    log.casual = [...(log.casual ?? []), { id, at, p, k, ...(q !== undefined ? { q } : {}), ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
+    log.casual = trim([...(log.casual ?? []), { id, at, p, k, ...(q !== undefined ? { q } : {}), ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at));
     return;
   }
   // 시즌 없이 저장된 옛 판이면 새 값으로 바꿈
-  log.games = [...log.games.filter((g) => g.id !== id), { id, at, p, ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
+  log.games = trim([...log.games.filter((g) => g.id !== id), { id, at, p, ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at));
 }
+
+/** 오래된 판의 챔피언은 뺌 */
+const trim = (games: RecentGame[]): RecentGame[] => games.slice(0, RECENT_KEEP).map(({ u, ...g }, i) => (u && i < UNITS_KEEP ? { ...g, u } : g));
 
 /** 여러 멤버의 판에서 지금 시즌 = 가장 큰 세트 번호. 시즌이 적힌 판이 없으면 null */
 export function currentSeason(logs: Array<RecentLog | undefined>): number | null {

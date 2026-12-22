@@ -69,7 +69,7 @@ export function versus(games, me, members) {
 const KIND = { normal: '일반', double: '더블업', hyper: '초고속', other: '기타' };
 /** 판 종류 거르기. '' = 모두, 'rank' = 랭크 */
 export const ofKind = (games, kind) => (kind ? games.filter((g) => (g.k ?? 'rank') === kind) : games);
-/** 같이한 판에 종류가 둘 이상일 때만 나오는 고르기 */
+/** 판에 종류가 둘 이상일 때만 나오는 고르기 */
 export function kindSwitch(kind, games) {
   const have = ['rank', 'normal', 'double', 'hyper', 'other'].filter((k) => games.some((g) => (g.k ?? 'rank') === k));
   if (have.length < 2) return '';
@@ -127,9 +127,15 @@ export function scoped(room, list, mode, kind = '') {
   const ids = new Set(list.map((m) => m.id));
   const shared = x.together.filter((g) => g.r.filter((r) => ids.has(r.id)).length > 1).sort((a, b) => b.at - a.at);
   // 고른 종류의 판이 없으면 (방을 옮긴 뒤 등) 모두
-  const on = shared.some((g) => (g.k ?? 'rank') === kind) ? kind : '';
+  const every = mode === 'duo' ? shared : [...shared, ...list.flatMap((m) => x.recent?.[m.id] ?? [])];
+  const on = every.some((g) => (g.k ?? 'rank') === kind) ? kind : '';
   const games = ofKind(shared, on);
-  if (mode !== 'duo') return { list, x: { ...x, together: games }, shared, kind: on };
+  if (mode !== 'duo') {
+    const recent = Object.fromEntries(list.filter((m) => x.recent?.[m.id] && (on || x.recent[m.id].some((g) => g.k))).map((m) => [m.id, ofKind(x.recent[m.id], on)]));
+    const solo = list.map((m) => (recent[m.id] ? { ...m, recent: averaged(recent[m.id], on).map((g) => ({ at: g.at, p: g.p })) } : m));
+    const people = Object.fromEntries(Object.entries(x.people).map(([id, p]) => [id, recent[id] && p.stars !== null ? { ...p, stars: recent[id].slice(0, RECENT_GAMES).reduce((n, g) => n + (g.u ?? []).filter(([, star]) => star >= 3).length, 0) } : p]));
+    return { list: solo, x: { ...x, together: games, people, recent: { ...x.recent, ...recent } }, shared: every, kind: on };
+  }
   // 더블업, 기타 등수는 8인 등수와 달라 그 종류만 고른 때만 평균에 씀
   const counted = averaged(games, on);
   const mine = list.map((m) => ({ ...m, together: true, recentTodo: 0, doubles: games.filter((g) => !counted.includes(g) && g.r.some((r) => r.id === m.id)).length,
@@ -137,7 +143,7 @@ export function scoped(room, list, mode, kind = '') {
   const people = Object.fromEntries(Object.entries(x.people).map(([id, p]) => [id, { ...p, stars: null }]));
   // 판마다 목록은 같이한 판 (비랭크 포함) 에서 만듦
   const recent = Object.fromEntries(mine.map((m) => [m.id, games.flatMap((g) => g.r.filter((r) => r.id === m.id).map((r) => ({ at: g.at, p: r.p, u: r.u, k: g.k })))]));
-  return { list: mine, x: { ...x, together: games, people, recent }, shared, kind: on };
+  return { list: mine, x: { ...x, together: games, people, recent }, shared: every, kind: on };
 }
 
 /** 전체 전적과 같이 한 판 사이 전환. 친구가 둘부터 */
@@ -165,7 +171,7 @@ export function tftHome(room, ui, now = Date.now()) {
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small>${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}">${modeSwitch(ui.mode, list.length)}${ui.mode === 'duo' ? kindSwitch(kind, shared) : ''}${rank}${key}</div></div></div>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}">${modeSwitch(ui.mode, list.length)}${kindSwitch(kind, shared)}${rank}${key}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -180,7 +186,7 @@ export function tftHome(room, ui, now = Date.now()) {
         + (open ? round('h-op', seats(g, by, x.champs)) : '');
     }).join('');
     last = `<section class="t-card t-last">${head('마지막으로 같이한 판', ago(games[0].at, now) + (games[0].k ? `, ${KIND[games[0].k]}` : '') + (wait ? `, ${wait}` : ''))}`
-      + `${ui.mode === 'duo' ? '' : kindSwitch(kind, shared)}${best ? `<p class="t-lead">${esc(by.get(best.id).name)} ${best.p}등</p>` : ''}${seats(games[0], by, x.champs)}${rows}`
+      + `${best ? `<p class="t-lead">${esc(by.get(best.id).name)} ${best.p}등</p>` : ''}${seats(games[0], by, x.champs)}${rows}`
       + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</section>`;
 
     const all = duels(games, list);

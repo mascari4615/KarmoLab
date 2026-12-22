@@ -24,7 +24,7 @@ export interface TftHome {
   since: number;
   together: TogetherGame[];
   /** 멤버 id -> 최근 20판 (최신순). u = 별 많은 순 챔피언 */
-  recent: Record<string, Array<{ at: number; p: number; u: Array<[string, number]> }>>;
+  recent: Record<string, Array<{ at: number; p: number; k?: CasualKind; u: Array<[string, number]> }>>;
   /** 멤버 id -> 많이 쓴 순 챔피언 id (같으면 평균 등수가 좋은 것) */
   favorites: Record<string, string[]>;
   /** 멤버 id -> 최근 20판에서 3성 이상 만든 수 */
@@ -35,6 +35,10 @@ export interface TftHome {
 export const TOGETHER_MAX = 300;
 /** 쓴 챔피언까지 싣는 최신 판 수 (나머지는 등수만, 맞대결 셈에 씀) */
 export const TOGETHER_UNITS = 40;
+/** 한 사람의 최근 판에서 챔피언까지 싣는 수 */
+export const RECENT_SHOWN = 40;
+/** 화면에 내보내는 한 사람의 최근 판 상한 */
+export const RECENT_SENT = 200;
 
 const byStars = (g: RecentGame): Array<[string, number]> => [...(g.u ?? [])].sort((a, b) => b[1] - a[1]);
 
@@ -49,10 +53,12 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
     const used = new Map<string, number[]>();
     stars[id] = 0;
     const games = log ? inSeason(log, season, since) : [];
-    recent[id] = games.slice(0, RECENT_PAGE).map((g) => ({ at: g.at, p: g.p, u: byStars(g) }));
+    // 랭크와 비랭크를 함께 (화면이 종류로 거르고 최근 20판을 셈). 챔피언은 앞의 판만
+    const casual = (log?.casual ?? []).filter((g) => season === null || g.s === season);
+    recent[id] = [...games, ...casual].sort((a, b) => b.at - a.at).slice(0, RECENT_SENT).map((g, i) => ({ at: g.at, p: g.p, ...(g.k ? { k: g.k } : {}), u: i < RECENT_SHOWN ? byStars(g) : [] }));
     const share = (g: RecentGame, u = byStars(g)) => {
       const game = byGame.get(g.id) ?? { at: g.at, ...(g.k ? { k: g.k } : {}), r: [] };
-      game.r.push({ id, p: g.p, u });
+      if (!game.r.some((x) => x.id === id)) game.r.push({ id, p: g.p, u });
       byGame.set(g.id, game);
     };
     for (const [i, g] of games.entries()) {
@@ -62,7 +68,7 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
       share(g, u);
     }
     // 비랭크 판은 같이한 판에만
-    for (const g of log?.casual ?? []) if (season === null || g.s === season) share(g);
+    for (const g of casual) share(g);
     const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
     favorites[id] = [...used].sort((a, b) => b[1].length - a[1].length || avg(a[1]) - avg(b[1])).map(([c]) => c);
   }

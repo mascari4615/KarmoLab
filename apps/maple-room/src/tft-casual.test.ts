@@ -16,7 +16,7 @@ describe('비랭크 판', () => {
     assert.ok(knowsGame(log, 'd1'));
   });
 
-  it('같이한 판에는 셈, 개인 최근에는 안 셈', () => {
+  it('같이한 판에는 셈, 개인 최근은 종류와 함께', () => {
     const logs = ['a', 'b'].map((id) => {
       const log = emptyRecent(0);
       addRecent(log, ranked);
@@ -25,7 +25,7 @@ describe('비랭크 판', () => {
     });
     const home = tftHome(logs);
     assert.deepEqual(home.together.map((g) => g.k ?? 'ranked'), ['double', 'ranked']);
-    assert.equal(home.recent.a.length, 1);
+    assert.deepEqual(home.recent.a.map((g) => g.k ?? 'ranked'), ['double', 'ranked']);
   });
 });
 
@@ -50,5 +50,19 @@ describe('더블업만 같이 한 방', () => {
     const games = [{ at: 1, k: 'double', r: [{ id: 'a', p: 2 }, { id: 'b', p: 2 }] }];
     const part = v.scoped({ tft: { together: games, champs: {}, people: {} } }, [{ id: 'a' }, { id: 'b' }], 'duo');
     assert.deepEqual(part.list[0].recent.map((g: { p: number }) => g.p), [2]);
+  });
+});
+
+describe('전체 전적의 판 종류', () => {
+  it('개인 판도 종류로 거름', async () => {
+    // @ts-ignore 브라우저 모듈
+    const v = await import('../public/js/home-view.js');
+    const recent = { a: [{ at: 2, p: 1, k: 'normal', u: [] }, { at: 1, p: 6, u: [] }] };
+    const room = { tft: { together: [], champs: {}, people: {}, recent } };
+    const list = [{ id: 'a', recent: [{ at: 1, p: 6 }] }];
+    const ps = (kind: string) => v.scoped(room, list, '', kind).list[0].recent.map((g: { p: number }) => g.p);
+    assert.deepEqual(ps(''), [1, 6]);
+    assert.deepEqual(ps('rank'), [6]);
+    assert.deepEqual(ps('normal'), [1]);
   });
 });

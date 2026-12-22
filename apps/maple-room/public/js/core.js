@@ -285,7 +285,7 @@ export async function load(quiet) {
   $('start').classList.add('hide'); $('room').classList.remove('hide');
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
-  $('logo').href = roomHash(); $('backHome').href = allHash();
+  $('backHome').href = allHash();
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만

@@ -55,11 +55,11 @@ describe('첫 화면 재료', () => {
     assert.deepEqual(h.recent, { A: [{ at: 20, p: 1, u: [['Leona', 2]] }, { at: 10, p: 4, u: [['Alune', 3], ['Leona', 1]] }], B: [{ at: 10, p: 2, u: [['Mel', 4], ['Galio', 3]] }], C: [] });
   });
 
-  it('같이한 판은 최신 40판만 챔피언을 싣고 나머지는 cut, 멤버별 최근 판은 20판까지', () => {
+  it('같이한 판은 최신 40판만 챔피언을 싣고 나머지는 cut, 멤버별 최근 판은 200판까지', () => {
     const many = log(...Array.from({ length: 45 }, (_, i): RecentGame => ({ id: `g${i}`, at: i + 1, p: 1, s: 19, u: [['Leona', 1]] })));
     const h = tftHome([{ id: 'A', log: many }, { id: 'B', log: many }]);
     assert.deepEqual([h.together.length, h.together.filter((g) => g.cut).length, h.together[39].r[0].u.length, h.together[40].r[0].u.length], [45, 5, 1, 0]);
-    assert.equal(h.recent.A.length, 20);
+    assert.equal(h.recent.A.length, 45);
   });
 
   it('새 시즌을 한 사람을 숨겨도 시즌은 그대로 (지난 시즌 판이 이번 시즌으로 안 나옴)', () => {

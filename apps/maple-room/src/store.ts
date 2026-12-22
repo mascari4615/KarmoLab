@@ -79,12 +79,14 @@ export const TFT_ADD_DAILY_ATTEMPTS = 100;
  * 12명 방 한 회차는 보통 60 안쪽, 최악은 12 x 22 = 264.
  * 방 하나가 Riot 하루 상한 (기본 1000) 을 혼자 태우지 못하게 함. 상한은 방 전체 합이 아니라 방 하나의 몫
  */
-export const ROOM_TFT_DAILY_CALLS = 600;
+export const ROOM_TFT_DAILY_CALLS = 3000;
 /**
  * 최근 판 채우기 (games/tft-recent-fill.ts) 가 방 몫에서 남기는 양. 채우기는 급하지 않으므로 추가와 갱신이 먼저
  * - 아직 안 들어온 친구 한 명 = 6 (계정, 순위, 목록, 오늘 판 셋). 방을 만든 날에만 빈 자리만큼
  * - 이미 있는 멤버 한 명 = 4 (그날 갱신 한 회차)
  */
+/** 지난 판을 받을 때 남기는 몫 (친구 추가, 추천, 갱신) */
+export const TFT_KEEP_FOR_USE = 300;
 export const TFT_KEEP_PER_OPEN_SEAT = 6;
 export const TFT_KEEP_PER_MEMBER = 4;
 /** 채우기가 Riot 하루 상한에서 남기는 양 (다른 방의 추가, 갱신, 매일 수집) */
@@ -233,6 +235,8 @@ export interface StoreOptions {
   roomTftAddDailyAttempts?: number;
   tftAddDailyAttempts?: number;
   roomTftDailyCalls?: number;
+  /** 최근 창 밖의 지난 판까지 받기 (기본 켬. 최근 창만 보는 시험에서 끔) */
+  tftOlder?: boolean;
   createsPerIpPerDay?: number;
   createsPerDay?: number;
   /** 방 수 상한. 생략 = MAX_ROOMS. 방 몫 (roomDailyCalls) 도 이 값으로 나눈 것을 같이 줌 */
@@ -378,6 +382,7 @@ export class MapleRoomStore {
   private readonly roomTftAddDailyAttempts: number;
   private readonly tftAddDailyAttempts: number;
   private readonly roomTftDailyCalls: number;
+  private readonly tftOlder: boolean;
   private readonly createsPerIpPerDay: number;
   private readonly createsPerDay: number;
   private readonly maxRooms: number;
@@ -405,6 +410,7 @@ export class MapleRoomStore {
     this.roomTftAddDailyAttempts = options.roomTftAddDailyAttempts ?? ROOM_TFT_ADD_DAILY_ATTEMPTS;
     this.tftAddDailyAttempts = options.tftAddDailyAttempts ?? TFT_ADD_DAILY_ATTEMPTS;
     this.roomTftDailyCalls = options.roomTftDailyCalls ?? ROOM_TFT_DAILY_CALLS;
+    this.tftOlder = options.tftOlder ?? true;
     this.createsPerIpPerDay = options.createsPerIpPerDay ?? ROOM_CREATES_PER_IP_PER_DAY;
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
@@ -1026,7 +1032,8 @@ export class MapleRoomStore {
   resumeRecent(): void {
     if (!this.hasKeyFor('tft')) return;
     for (const room of Object.values(this.state.rooms)) {
-      const members = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning && (!m.recent?.kinds || m.recent.todo > 0));
+      const linked = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning);
+      const members = linked.filter((m) => !m.recent?.kinds || m.recent.todo > 0 || !m.recent.ids);
       if (members.length) this.fillRecent(room, members);
     }
   }
@@ -1045,6 +1052,8 @@ export class MapleRoomStore {
       adapter,
       meter: this.tftRoomMeter(room),
       mayCall,
+      mayDig: () => this.tftOlder && (room.tftCalls?.day !== kstDate(this.now()) || room.tftCalls.count < this.roomTftDailyCalls - TFT_KEEP_FOR_USE) && adapter.callsLeft > TFT_KEEP_FOR_USE,
+      members: () => this.visibleOf(room, 'tft').filter((m) => !m.warning),
       alive: () => !this.closing && this.getRoom(room.code) === room,
       save: () => this.save(),
     });
