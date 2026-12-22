@@ -1,0 +1,127 @@
+# Karmo 계정 서버 (auth.mascari4615.com)
+
+신원 데이터를 쓰는 유일한 곳. Node 22.18 이상, `.ts` 직접 실행, 런타임 의존성 0, 저장은 `node:sqlite`.
+
+- 여기 있는 것: id, handle, 보이는 이름, 그림 주소, 가입일, 디스코드 신원, 복구 코드, 패스키, 보안 기록, handle 색인 (옛 이름, 지운 이름), 세션. 메모리: 연결 코드, OAuth state, 패스키 도전값, 로그인 표
+- 봇에 남는 것: records, footprint, visibility, card, works, notify, weeklyDm, weeklyDmSentWeek, following, blocked
+
+```
+npm test
+npm run typecheck
+AUTH_CREATE_DB=1 AUTH_DATA=./data node src/server.ts   # 로컬 첫 실행
+```
+
+## 환경 변수
+
+| 이름 | 뜻 |
+| --- | --- |
+| `AUTH_DATA` | `auth.db` 와 `backups/` 폴더. 기본 `apps/auth/data` |
+| `AUTH_CREATE_DB=1` | DB 가 없을 때 새로 만듦. 평소에는 넣지 않음 |
+| `AUTH_PUBLIC_PORT`, `AUTH_INTERNAL_PORT` | 기본 4640, 4641. 주소는 127.0.0.1 고정 |
+| `CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `AUTH_OAUTH_REDIRECT_URI` | 디스코드 로그인. redirect 기본 `https://auth.mascari4615.com/auth/discord/callback` |
+| `ADMIN_IDS` | 운영자 디스코드 id 목록 (쉼표) |
+| `AUTH_KEY_KL`, `AUTH_KEY_KARMOGG` | 내부 API 열쇠, 32자 이상. 없으면 그 서비스는 못 부름 |
+| `KARMOLAB_RP_ID`, `KARMOLAB_RP_ORIGINS` | 패스키. 기본 rpId `blog.mascari4615.com` (바꾸면 기존 패스키가 안 열림) |
+
+## 저장
+
+WAL, `synchronous=FULL`, `BEGIN IMMEDIATE`. 기동 때와 하루마다 `VACUUM INTO` 백업 (14개).
+DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하지 않음.
+백업에서 되살리기: 서비스를 멈추고 `auth.db`, `auth.db-wal`, `auth.db-shm` 을 치운 뒤 백업을 `auth.db` 로 복사. 되살리면 변경 번호가 뒤로 가므로 읽는 서비스는 `409 reset_required` 를 받고 snapshot 부터 다시 읽음.
+
+## 공개 API (`https://auth.mascari4615.com`)
+
+- 쿠키 `__Host-karmo_auth` (HttpOnly, Secure, SameSite=None, 90일). 화면은 `credentials: 'include'`
+- GET 이 아닌 모든 요청은 허락한 `Origin` 필수 (몸통이 없어도). 아니면 403 `bad_origin`
+- 허락 출처: blog, lab, `localhost:4000`, 루프백 8800~8899. KarmoGG 출처는 `/auth/ticket` 만
+- 오류: `{ error, requestId }`, 머리 `X-KL-Request-Id`
+- `account` 모양: `{ handle, displayName, avatarPath, joinedAt }`. `avatarPath` 는 봇의 `/kl/u/<handle>/avatar` (없으면 null)
+
+| 경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /healthz` | | `{ ok, login: 'discord' \| 'disabled' }` |
+| `GET /auth/discord?return=<url>` | | 디스코드로 302. 돌아올 때 `?kl_login=ok\|failed\|unconfigured`. 데스크톱 (`http://127.0.0.1:<port>/kl/desktop-callback`) 은 `&code=` 도 |
+| `POST /auth/logout` | | `{ ok }` |
+| `POST /auth/recovery` | `{ code }` | `{ account, left }`, 401 `bad_code` |
+| `POST /auth/link` | `{ code }` | `{ account }`, 401 `bad_code` |
+| `POST /auth/passkey/challenge` | | `{ key, challenge, rpId }` |
+| `POST /auth/passkey` | `{ key, id, clientDataJSON, authenticatorData, signature }` | `{ account }`, 400 `challenge_expired`, 401 `bad_passkey` |
+| `POST /auth/ticket` | `{ aud: 'kl' \| 'karmogg' }` | `{ ticket }` (60초, 한 번). 400 `bad_audience`, 403 `bad_origin`, 401 `not_signed_in` |
+| `GET /me` | | `{ account: null }` 또는 `{ account: { ..., profileUrl } }` |
+| `PATCH /me` | `{ displayName }` | `{ account }`, 400 `bad_name` |
+| `DELETE /me` | | `{ ok }`. 되돌릴 수 없음 |
+| `POST /me/merge` | `{ code }` (합칠 계정의 복구 코드) | `{ account, mergedHandle }`, 401 `bad_code`, 400 `same_account` |
+| `GET /me/recovery-codes` | | `{ left }` |
+| `POST /me/recovery-codes` | | `{ codes, note }` |
+| `POST /me/link-code` | | `{ code, expiresAt }` |
+| `GET /me/sessions` | | `{ sessions: [{ id, createdAt, lastSeenAt, device, current }] }` |
+| `POST /me/sessions/<id>/revoke` | | `{ revoked }` |
+| `POST /me/sessions/revoke-others` | | `{ revoked: <개수> }` |
+| `GET /me/security` | | `{ events: [{ at, kind, device?, detail? }] }` |
+| `GET /me/passkeys` | | `{ passkeys: [{ id, label, createdAt, lastUsedAt }] }` |
+| `POST /me/passkeys/challenge` | | `{ challenge, rp: { id, name }, user: { id, name, displayName }, exclude }` |
+| `POST /me/passkeys` | `{ clientDataJSON, attestationObject, label? }` | `{ passkeys }`, 400 `challenge_expired` / `bad_passkey`, 409 `already_registered` |
+| `DELETE /me/passkeys/<id>` | | `{ removed, passkeys }` |
+
+로그인이 필요한 경로는 없으면 401 `not_signed_in`.
+
+## 다른 서비스의 로그인
+
+1. 화면: `POST https://auth.mascari4615.com/auth/ticket {aud}` (`credentials: 'include'`)
+2. 화면이 표를 자기 서비스 서버에 건넴
+3. 서버: `POST http://127.0.0.1:4641/internal/ticket/verify {ticket}`
+4. 서버는 자기 세션에 `accountId` 와 `sessionId` 를 함께 담고, 변경 목록의 `session.revoked`, `account.deleted`, `account.merged` 를 보고 끊음
+
+## 내부 API (`http://127.0.0.1:4641`, 터널에 올리지 않음)
+
+`Authorization: Bearer <서비스 열쇠>`. 열쇠가 aud 를 정함. 틀리면 401 `bad_key`. `GET /healthz` 만 열쇠 없이.
+
+계정 모양은 열쇠마다 다름.
+
+- `kl`: `{ id, handle, displayName, admin, avatarUrl, createdAt, discordId, discordUsername }`
+- `karmogg`: `{ id, handle, displayName, admin }`
+
+| 경로 | 응답 |
+| --- | --- |
+| `POST /internal/ticket/verify {ticket}` | `{ accountId, handle, displayName, admin, sessionId }` (`kl` 은 `avatarUrl`, `createdAt`, `discordId`, `discordUsername` 추가). 401 `bad_ticket` (없음, 지남, 다른 aud, 그사이 로그아웃) |
+| `GET /internal/snapshot` | `{ epoch, cursor, accounts: [...], aliases: [{ handle, accountId }], tombstones: [handle] }` |
+| `GET /internal/changes?since=<cursor>&epoch=<epoch>&limit=<=500` | `{ epoch, cursor, more, changes }`, 409 `{ error: 'reset_required', epoch }` |
+| `POST /internal/events` (`kl` 만) | `{ accountId, kind: 'visibility-changed', detail?, device? }` -> `{ ok }` |
+
+`changes` 의 한 칸은 `{ cursor, type, at, ... }`.
+
+| type | 칸 | 읽는 쪽이 할 일 |
+| --- | --- | --- |
+| `account.updated` | `accountId`, `account` (이미 지워졌으면 null) | 사본 갱신. 새 계정도 이 종류 |
+| `account.deleted` | `accountId`, `handles` (옛 이름 포함) | 사회 데이터 삭제, 글쓴이 지우기, following / blocked 에서 이름 제거 |
+| `account.merged` | `keepId`, `mergedId`, `keepHandle`, `mergedHandle` | 사회 데이터 합치기 (기록 합집합, 발자국 날짜별 합, following / blocked 합집합), `mergedId` 세션 끊기 |
+| `session.revoked` | `accountId`, `sessionIds` | 그 세션에서 만든 자기 세션 끊기 |
+
+읽는 법: 처음에 `snapshot`, 그 `cursor` 와 `epoch` 로 `changes` 를 이어 읽음. 처리한 `cursor` 는 자기 쪽에 저장. 같은 칸을 두 번 처리해도 안전하게.
+세션 만료 (90일) 는 목록에 안 실림.
+
+## Cutover (옮기기)
+
+`npm run migrate` 는 `--write` 가 없으면 미리 보기. 옛 파일은 읽기만 하고, 이미 있는 파일은 덮어쓰지 않음.
+
+1. MOIS2 (관리자): `deploy/install-mois2.ps1`
+2. 봇을 멈춤. 옮긴 뒤 옛 장부에 쓰인 변화는 사라짐
+3. MOIS2 (관리자), main checkout 의 `apps/auth` 에서:
+   ```
+   npm run migrate -- forward --state <봇>\data\karmolab-accounts-state.json --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social.json
+   ```
+   `errors` 가 비고 개수가 맞으면 `--write`
+4. secrets, variables (`.github/workflows/deploy-auth.yml` 머리말), 디스코드 개발자 포털 redirect 추가, `auth.mascari4615.com` DNS 와 터널 (-> `127.0.0.1:4640`)
+5. `AUTH_DEPLOY_ENABLED=true` 후 workflow 실행
+6. 봇과 화면을 새 API 로 바꾼 판 배포
+
+모두 다시 로그인해야 함 (쿠키 주소가 바뀜). 옮기기 전에 지운 계정의 이름은 옛 장부에 안 남아 있어 tombstone 이 안 됨.
+
+### 되돌리기
+
+```
+npm run migrate -- reverse --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social.json --out <새 파일>
+```
+
+`--write` 로 쓴 파일을 옛 장부 자리에 둠. 옮긴 뒤의 새 계정, 이름 변경, 삭제가 반영됨. 세션은 비어 있음.
+사회 데이터는 봇이 `karmolab-social.json` 모양 (`{ version: 1, accounts: { <id>: { records, ... } } }`) 을 유지해야 실림.
