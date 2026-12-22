@@ -42,6 +42,7 @@ const summary = { schema: 'bookmarks/1', generatedAt: new Date().toISOString(), 
   item('kg2', { src: 'kakao-group', subhead: '사람이 공유', url: 'https://example.com/kg2', axes: { intent: ['learn'], status: 'tagged' } }),
 ] } };
 const axes = { axes: [{ key: 'priority', label: '우선순위', cap: { now: 8 }, values: [{ key: 'now', label: '지금' }, { key: 'soon', label: '곧' }, { key: 'someday', label: '언젠가' }] }] };
+const cardIndex = { cards: [{ p: 'projects/a/plan.md', t: '문서 카드', d: ['덱'], a: today, s: '첫머리만' }] };
 const TOKEN = JSON.stringify({ token: 'fixture', expiresAt: null, refresh: null, refreshExpiresAt: null });
 
 async function open(t, { hash = '', width = 1440 } = {}) {
@@ -59,6 +60,8 @@ async function open(t, { hash = '', width = 1440 } = {}) {
       if (route.request().method() === 'PUT') return json(201, { content: {} });
       if (api.pathname.endsWith('/contents/data/bookmarks/summary.json')) return json(200, summary);
       if (api.pathname.endsWith('/contents/data/bookmarks/axes.json')) return json(200, axes);
+      if (api.pathname.endsWith('/contents/data/cards/index.json')) return json(200, cardIndex);
+      if (api.pathname.endsWith('/contents/projects/a/plan.md')) return route.fulfill({ status: 200, contentType: 'text/plain', headers: cors, body: '# 문서 카드\n\n원본에만 있는 문장.\n' });
       return json(404, { message: 'Not Found' });
     }
     return route.abort();
@@ -105,4 +108,15 @@ test('없는 날짜 주소는 방을 죽이지 않고 날짜 없는 방으로', 
   assert.equal(await alias.page.evaluate(() => location.hash), '#bookmarks');
   assert.equal(await alias.page.locator('text=Invalid time value').count(), 0);
   assert.deepEqual(alias.errors, []);
+});
+
+test('문서 카드 주소로 들어오면 목록이 아니라 그 카드의 본문 (PC, 폰)', async (t) => {
+  for (const width of [1440, 390]) {
+    const { page, errors } = await open(t, { hash: '#bookmarks//i%3Acard%3Aprojects%2Fa%2Fplan.md', width });
+    const body = page.locator('.bm-doc .ProseMirror').getByText('원본에만 있는 문장');
+    await body.waitFor({ timeout: 8000 });
+    await page.reload();
+    await body.waitFor({ timeout: 8000 });
+    assert.deepEqual(errors, []);
+  }
 });
