@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { crewOf } from '../crew.ts';
 import { MapleRoomStore, isValidMemberInput } from '../store.ts';
@@ -214,6 +214,10 @@ describe('스팀', () => {
 });
 
 describe('라이엇 계정 하나로 두 게임', () => {
+  // 롤토체스는 가짜 원본일 때도 켜져 있어야 함 (키가 없는 CI)
+  const saved = process.env.TFT_FIXTURES;
+  before(() => { process.env.TFT_FIXTURES = '1'; });
+  after(() => { if (saved === undefined) delete process.env.TFT_FIXTURES; else process.env.TFT_FIXTURES = saved; });
   /** 롤토체스 쪽은 시험용 가짜 */
   function both(tftGames = true) {
     const { lol, w } = lolWorld();
