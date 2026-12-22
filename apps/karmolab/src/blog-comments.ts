@@ -5,6 +5,8 @@
  * 글은 막지 않는다. 모양, 익명 이름표, 대댓글, 좋아요, 삭제 규칙은 커뮤니티 글 상세와 같다.
  */
 import { renderMarkdown, escapeHtml as esc } from './lib/markdown/community';
+import { onAccountSettled } from './lib/account-ready';
+import { botBase, discordSignInUrl, syncSession } from './lib/karmo-session';
 
 interface AnonFace {
   name: string;
@@ -38,14 +40,12 @@ interface AccountBridge {
   signIn(): void;
 }
 
-type BlogWindow = Window & { KARMOLAB_API_BASE?: string; KarmoAccount?: AccountBridge };
+type BlogWindow = Window & { KarmoAccount?: AccountBridge };
 const bridge = (): BlogWindow => window as BlogWindow;
 
 const root = document.querySelector<HTMLElement>('[data-blog-comments]');
-const DEFAULT_API = 'https://bot.mascari4615.com';
-
 function apiBase(): string {
-  return bridge().KarmoAccount?.apiBase || bridge().KARMOLAB_API_BASE || DEFAULT_API;
+  return bridge().KarmoAccount?.apiBase || botBase();
 }
 
 function relativeTime(iso: string): string {
@@ -120,8 +120,7 @@ function signIn(): void {
     bridge().KarmoAccount?.signIn();
     return;
   }
-  const back = encodeURIComponent(location.href.split('#')[0]);
-  location.href = `${apiBase()}/kl/auth/discord?return=${back}`;
+  location.href = discordSignInUrl();
 }
 
 function failure(): void {
@@ -233,6 +232,10 @@ async function load(): Promise<void> {
   });
 }
 
-if (root) void load();
+// KarmoLab 셸은 account.js 가 로그인을 잇고, 글 페이지에는 그것이 없어 직접 이음
+if (root) {
+  if (bridge().KarmoAccount) onAccountSettled(() => void load());
+  else void syncSession().then(() => load());
+}
 
 export {};

@@ -21,7 +21,7 @@ import { appPath } from '../lib/site-base';
 
     interface Health {
         ok?: boolean;
-        login?: string;
+        auth?: string;
         backup?: { lastAt: string | null; count: number };
         pulse?: { toolsUsed: number; opensTotal: number; opensToday: number };
         visits?: { total: number; today: number };
@@ -143,7 +143,7 @@ import { appPath } from '../lib/site-base';
                 </div>
                 <div class="st-card">
                     <div class="st-card-name">${esc(t('status.t08'))}</div>
-                    <div class="st-card-value st-live"><span class="st-dot" data-up="${health.login === 'discord' ? '1' : '0'}"></span>${health.login === 'discord' ? t('status.t21') : t('status.t22')}</div>
+                    <div class="st-card-value st-live"><span class="st-dot" data-up="${health.auth === 'linked' ? '1' : '0'}"></span>${health.auth === 'linked' ? t('status.t21') : t('status.t22')}</div>
                     <div class="st-card-note">${esc(t('status.t09'))}</div>
                 </div>
                 <div class="st-card">

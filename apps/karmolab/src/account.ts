@@ -15,6 +15,16 @@ import { stampToday } from './stamps';
 import { isDesktop, invoke } from './tauri-bridge';
 import { t, loadNamespace } from './lib/i18n';
 import { toolIdFromPath } from './lib/site-base';
+import {
+    authBase,
+    botBase,
+    discordSignInUrl,
+    send,
+    signOutEverywhere,
+    syncSession,
+    type AccountSummary,
+    type Send,
+} from './lib/karmo-session';
 import { aboutUrl } from './lib/site-hosts';
 
 const esc = (v: unknown): string =>
@@ -29,30 +39,12 @@ interface Records {
     streaks: Record<string, StreakEntry>;
 }
 
-interface AccountSummary {
-    handle: string;
-    displayName: string;
-    avatarPath: string | null;
-    joinedAt: string;
-    profileUrl: string;
-}
-
-/**
- * 어디에 붙을까. 기본은 노트북의 그 서버다.
- *
- * `window.KARMOLAB_API_BASE` 를 두면 그쪽으로 붙는다. 로컬에서 봇을 띄워 놓고 이 화면을 그
- * 봇에 붙이는 길이다(TASK-KL-181). 이게 없으면 계정이 걸린 기능은 **배포해야만** 확인할 수
- * 있고, 그건 확인 루프가 없는 것과 같다. 같이 쓰기(copresence)도 같은 손잡이를 쓴다.
- */
-const API_BASE =
-    (typeof window !== 'undefined' && (window as { KARMOLAB_API_BASE?: string }).KARMOLAB_API_BASE) ||
-    'https://bot.mascari4615.com';
+/** 사회 데이터를 다루는 봇. 신원과 로그인은 계정 서버 (`lib/karmo-session.ts`) */
+const API_BASE = botBase();
+const AUTH_BASE = authBase();
 /** Files 화면 정본 주소. 앱은 Tauri `files_navigate` 로 창 전환, 웹은 이 링크 */
 const FILES_URL = 'https://files.mascari4615.com/';
 const USER_DATA_KEY = 'toolbox_user_data';
-
-/** 서버를 기다리다 화면이 멈추면 안 된다. 이 시간을 넘기면 없는 셈 친다. */
-const TIMEOUT_MS = 4000;
 
 /** 기록이 바뀔 때마다 보내면 쓰다듬기 한 번에 한 통이 된다. 잠잠해지면 한 번 보낸다. */
 const PUSH_DEBOUNCE_MS = 3000;
@@ -194,25 +186,15 @@ function offlineNote(show: boolean): void {
     else document.addEventListener('DOMContentLoaded', paint, { once: true });
 }
 
-async function call(path: string, init: RequestInit = {}): Promise<Response | null> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    try {
-        const response = await fetch(`${API_BASE}${path}`, {
-            ...init,
-            // 쿠키로 로그인을 유지한다. 이게 없으면 매 요청이 남남이 된다.
-            credentials: 'include',
-            signal: controller.signal,
-        });
-        noteStale(response);
-        return response;
-    } catch {
-        // 서버가 없다, 느리다, 터널이 끊겼다. 전부 계정 기능이 지금 없다로만 취급한다.
-        return null;
-    } finally {
-        clearTimeout(timer);
-    }
-}
+/** 못 닿으면 null. 낡은 저장분을 받았으면 한 줄 알림 */
+const request: Send = async (url, init) => {
+    const response = await send(url, init);
+    if (response) noteStale(response);
+    return response;
+};
+
+const call = (path: string, init: RequestInit = {}): Promise<Response | null> => request(`${API_BASE}${path}`, init);
+const callAuth = (path: string, init: RequestInit = {}): Promise<Response | null> => request(`${AUTH_BASE}${path}`, init);
 
 type Listener = (state: AccountState) => void;
 
@@ -299,24 +281,12 @@ async function refresh(): Promise<void> {
           여기서 함수가 통째로 죽어 **서버에 못 닿는다 쪽지가 영영 안 떴다**. 정작 그
           쪽지가 필요한 유일한 순간에. 말이 없으면 대비 문장으로 그린다(위 `offlineNote`). */
     await loadNamespace('account').catch(() => {});
-    const response = await call('/kl/me');
+    const session = await syncSession(request);
     state.loading = false;
-    if (!response || !response.ok) {
-        state.reachable = false;
-        state.account = null;
-        // 못 닿았다는 **사실**이 유일하게 믿을 수 있는 신호다 (TASK-KL-191 축8)
-        offlineNote(true);
-        emit();
-        return;
-    }
-    state.reachable = true;
-    offlineNote(false);
-    try {
-        const data = (await response.json()) as { account?: AccountSummary | null };
-        state.account = data.account ?? null;
-    } catch {
-        state.account = null;
-    }
+    state.reachable = session.reachable;
+    state.account = session.account;
+    // 못 닿았다는 **사실**이 유일하게 믿을 수 있는 신호 (TASK-KL-191 축8)
+    offlineNote(!session.reachable || !session.botReachable);
     emit();
     if (state.account) await syncNow();
 }
@@ -353,7 +323,7 @@ function loginNote(text: string | null): void {
 
 /** 브라우저에서 돌아온 코드로 이 창에 세션을 앉힌다. 실패해도 화면은 그대로 산다. */
 async function redeemLoginCode(code: string): Promise<boolean> {
-    const response = await call('/kl/auth/link', {
+    const response = await callAuth('/auth/link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),
@@ -370,11 +340,10 @@ async function redeemLoginCode(code: string): Promise<boolean> {
 
 function startDesktopSignIn(): void {
     loginNote(t('account.t07', undefined, '브라우저에서 로그인하세요. 끝나면 이 창이 알아서 붙습니다.'));
-    void invoke('desktop_login_start', { apiBase: API_BASE }).catch(() => {
+    void invoke('desktop_login_start', { apiBase: AUTH_BASE }).catch(() => {
         // 앱 쪽 문이 안 열렸다 = 브라우저도 안 떴다. 예전 길(창 넘김)로 물러선다.
         loginNote(null);
-        const back = encodeURIComponent(location.href.split('#')[0]);
-        location.href = `${API_BASE}/kl/auth/discord?return=${back}`;
+        location.href = discordSignInUrl();
     });
 }
 
@@ -400,8 +369,7 @@ const KarmoAccount = {
             startDesktopSignIn();
             return;
         }
-        const back = encodeURIComponent(location.href.split('#')[0]);
-        location.href = `${API_BASE}/kl/auth/discord?return=${back}`;
+        location.href = discordSignInUrl();
     },
     /**
      * 패스키로 로그인 (TASK-KL-156 D7).
@@ -411,7 +379,7 @@ const KarmoAccount = {
      */
     async signInWithPasskey(): Promise<boolean> {
         try {
-            const start = await call('/kl/auth/passkey/challenge', { method: 'POST' });
+            const start = await callAuth('/auth/passkey/challenge', { method: 'POST' });
             if (!start || !start.ok) return false;
             const options = (await start.json()) as { key: string; challenge: string; rpId: string };
             /* 반환형을 `Uint8Array<ArrayBuffer>` 로 못 박는다.
@@ -441,7 +409,7 @@ const KarmoAccount = {
             })) as PublicKeyCredential | null;
             if (!got) return false;
             const response = got.response as AuthenticatorAssertionResponse;
-            const done = await call('/kl/auth/passkey', {
+            const done = await callAuth('/auth/passkey', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -460,7 +428,11 @@ const KarmoAccount = {
         }
     },
     async signOut(): Promise<void> {
-        await call('/kl/auth/logout', { method: 'POST' });
+        if (!(await signOutEverywhere(request))) {
+            loginNote('로그아웃하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+            setTimeout(() => loginNote(null), 6000);
+            return;
+        }
         state.account = null;
         emit();
     },
@@ -473,6 +445,7 @@ const KarmoAccount = {
         return path ? `${API_BASE}${path}` : null;
     },
     apiBase: API_BASE,
+    authBase: AUTH_BASE,
 };
 
 /* ===== 흔적 남기기 (TASK-KL-098 Cycle 2) =====

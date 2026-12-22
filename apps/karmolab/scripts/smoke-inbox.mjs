@@ -56,15 +56,13 @@ await context.route('**/kl/notifications*', async (route) => {
 
 /* 로그인한 척. 종은 로그인해야 그려진다. 계정 응답을 가로채는 것이 가장 정직하다
  * (화면이 진짜로 걷는 길을 그대로 걷는다). */
-await context.route('**/kl/me', async (route) => {
-  await route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      account: { id: 'probe', handle: 'probe', displayName: '검사', avatarUrl: null, identities: {} },
-    }),
-  });
-});
+const PROBE = { handle: 'probe', displayName: '검사', avatarPath: null, joinedAt: '2026-01-01T00:00:00.000Z', profileUrl: '/u/?h=probe' };
+await context.route('https://auth.mascari4615.com/me', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ account: PROBE }) }),
+);
+await context.route('**/kl/session', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ account: { handle: PROBE.handle } }) }),
+);
 
 await page.goto(BASE, { waitUntil: 'networkidle', timeout: 30000 });
 await page.waitForFunction(() => document.querySelector('#klBell') !== null, undefined, { timeout: 20000 }).catch(() => {

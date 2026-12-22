@@ -36,6 +36,7 @@ import {
     type DocsBoardSummary,
 } from './community-docs';
 import { t, loadNamespace, locale } from '../lib/i18n';
+import { onAccountSettled } from '../lib/account-ready';
 
 (function (): void {
     interface Board {
@@ -502,7 +503,7 @@ import { t, loadNamespace, locale } from '../lib/i18n';
             <button type="button" class="btn btn-primary" data-signin>${esc(t('community.t27'))}</button>
             <button type="button" class="c-linkbtn" data-code-open>${esc(t('community.t28'))}</button>
             <form class="c-codeform" data-code-form hidden>
-                <input type="text" data-code-input maxlength="12" autocomplete="one-time-code"
+                <input type="text" data-code-input maxlength="40" autocomplete="one-time-code"
                     placeholder="${esc(t('community.t01'))}" aria-label="${esc(t('community.t02'))}">
                 <button type="submit" class="btn btn-primary">${esc(t('community.t29'))}</button>
             </form></div>`;
@@ -525,25 +526,28 @@ import { t, loadNamespace, locale } from '../lib/i18n';
             form.addEventListener('submit', async (event) => {
                 event.preventDefault();
                 const value = form.querySelector<HTMLInputElement>('[data-code-input]')?.value ?? '';
-                const base = window.KarmoAccount?.apiBase;
+                const base = window.KarmoAccount?.authBase;
                 if (!base || !value.trim()) return;
-                /* 어느 쪽 코드인지 사람에게 고르게 하지 않는다. 받은 사람은 그게 무슨 종류인지
-                   모른다. 짧은 것(기기)부터 대 보고, 아니면 복구 코드로 대 본다. */
-                for (const path of ['/kl/auth/link', '/kl/auth/recovery']) {
-                    try {
-                        const res = await fetch(`${base}${path}`, {
-                            method: 'POST',
-                            credentials: 'include',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ code: value.trim() }),
-                        });
-                        if (res.ok) {
-                            location.reload();
-                            return;
-                        }
-                    } catch {
-                        /* 다음 것을 대 본다 */
+                /* 어느 쪽 코드인지는 길이로 판정. 기기 코드는 12 자, 나머지는 복구 코드.
+                   둘 다 대 보면 실패 상한이 헛되이 닳음 */
+                const path = value.replace(/[^0-9a-z]/gi, '').length === 12 ? '/auth/link' : '/auth/recovery';
+                try {
+                    const res = await fetch(`${base}${path}`, {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ code: value.trim() }),
+                    });
+                    if (res.ok) {
+                        location.reload();
+                        return;
                     }
+                    if (res.status === 429) {
+                        Toolbox.showToast?.(toastFor('여러 번 틀렸어요. 한참 뒤에 다시 해 주세요.'));
+                        return;
+                    }
+                } catch {
+                    /* 아래 안내로 */
                 }
                 Toolbox.showToast?.(toastFor(t('community.t102')));
             }),
@@ -2105,6 +2109,10 @@ import { t, loadNamespace, locale } from '../lib/i18n';
     // 뒤로 가기로 목록↔글을 오갈 수 있어야 커뮤니티답다.
     // 이 화면이 열려 있을 때만 다시 그린다 (다른 도구를 보고 있을 때 끼어들지 않는다).
     window.addEventListener('popstate', () => {
+        if (host?.isConnected) void render();
+    });
+    // 봇 로그인이 이어진 뒤에 다시 그림. 그 전에 받은 화면은 로그아웃 모습
+    onAccountSettled(() => {
         if (host?.isConnected) void render();
     });
 

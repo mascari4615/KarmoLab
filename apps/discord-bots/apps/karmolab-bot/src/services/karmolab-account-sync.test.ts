@@ -199,6 +199,15 @@ describe('POST /kl/session', () => {
     expect((await post('t2')).status).toBe(401);
   });
 
+  it('프로필 꾸민 것은 본인만 읽는 길이 있다', async () => {
+    await serve(sync);
+    expect((await fetch(`${base}/kl/me/card`)).status).toBe(401);
+    auth.state.tickets.set('t1', { accountId: 'a', sessionId: 's1' });
+    const cookie = botCookie(await post('t1')).split(';')[0]!;
+    const res = await fetch(`${base}/kl/me/card`, { headers: { Cookie: cookie } });
+    expect(await res.json()).toEqual({ card: { bio: '', pins: [] } });
+  });
+
   it('다른 계정으로 다시 받으면 옛 봇 로그인은 버린다', async () => {
     await serve(sync);
     auth.state.tickets.set('t1', { accountId: 'a', sessionId: 's1' });

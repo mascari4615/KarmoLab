@@ -28,12 +28,12 @@ const LIVE = { id: 'live00000001', title: '주사위', ownerHandle: 'someone', l
 const STOPPED = { id: 'stop00000001', title: '멈춘 것', ownerHandle: 'someone', listed: true, runs: 9 };
 let reported = 0;
 
-await context.route('**/kl/me', (route) =>
-  route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ account: { id: 'p', handle: 'probe', displayName: '검사', identities: {} } }),
-  }),
+const PROBE = { handle: 'probe', displayName: '검사', avatarPath: null, joinedAt: '2026-01-01T00:00:00.000Z', profileUrl: '/u/?h=probe' };
+await context.route('https://auth.mascari4615.com/me', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ account: PROBE }) }),
+);
+await context.route('**/kl/session', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ account: { handle: PROBE.handle } }) }),
 );
 await context.route('**/kl/tools/user', (route) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tools: [LIVE, STOPPED] }) }),

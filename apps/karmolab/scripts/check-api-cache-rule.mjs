@@ -18,8 +18,8 @@ const shouldCache = [
   '/kl/play/board', '/kl/play/season', '/kl/u/karmo', '/kl/u/karmo/works', '/kl/u/karmo/follows',
 ];
 const mustNot = [
-  '/kl/me', '/kl/me/activity', '/kl/me/works', '/kl/me/missions', '/kl/me/sessions',
-  '/kl/me/security', '/kl/notifications', '/kl/me/passkeys', '/kl/me/visibility', '/kl/me/feed',
+  '/kl/session', '/kl/me/records', '/kl/me/card', '/kl/me/activity', '/kl/me/works', '/kl/me/missions',
+  '/kl/me/export', '/kl/notifications', '/kl/me/visibility', '/kl/me/feed',
 ];
 let bad = 0;
 for (const p of shouldCache) if (!re.test(p)) { console.log('✗ 받아 둬야 하는데 안 담김:', p); bad++; }

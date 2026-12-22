@@ -467,7 +467,8 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
      */
     function mountAccountTools(slot: Element, displayName: string): void {
         const base = window.KarmoAccount?.apiBase;
-        if (!base) return;
+        const auth = window.KarmoAccount?.authBase;
+        if (!base || !auth) return;
 
         const box = document.createElement('div');
         box.className = 'user-acct';
@@ -553,14 +554,14 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         slot.appendChild(box);
 
         const sessionSlot = box.querySelector<HTMLElement>('[data-sessions]');
-        void renderSessions(sessionSlot, base);
-        void renderSecurity(box.querySelector<HTMLElement>('[data-events]'), base);
+        void renderSessions(sessionSlot, auth);
+        void renderSecurity(box.querySelector<HTMLElement>('[data-events]'), auth);
 
         box.querySelector<HTMLFormElement>('[data-name-form]')?.addEventListener('submit', async (event) => {
             event.preventDefault();
             const value = box.querySelector<HTMLInputElement>('[data-name-input]')?.value ?? '';
             try {
-                const res = await fetch(`${base}/kl/me`, {
+                const res = await fetch(`${auth}/me`, {
                     method: 'PATCH',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
@@ -576,13 +577,13 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         box.querySelector('[data-revoke]')?.addEventListener('click', async () => {
             if (!confirm(t('user.t106'))) return;
             try {
-                const res = await fetch(`${base}/kl/me/sessions/revoke-others`, {
+                const res = await fetch(`${auth}/me/sessions/revoke-others`, {
                     method: 'POST',
                     credentials: 'include',
                 });
                 const body = (await res.json()) as { revoked?: number };
                 Toolbox.showToast?.(res.ok ? t('user.revoked', { n: body.revoked ?? 0 }) : t('user.t105'));
-                void renderSessions(sessionSlot, base);
+                void renderSessions(sessionSlot, auth);
             } catch {
                 Toolbox.showToast?.(t('user.t105'));
             }
@@ -591,7 +592,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         const leftSlot = box.querySelector('[data-recovery-left]');
         void (async () => {
             try {
-                const res = await fetch(`${base}/kl/me/recovery-codes`, { credentials: 'include' });
+                const res = await fetch(`${auth}/me/recovery-codes`, { credentials: 'include' });
                 if (!res.ok || !leftSlot) return;
                 const body = (await res.json()) as { left?: number };
                 leftSlot.textContent = body.left ? t('user.codesLeft', { n: body.left }) : t('user.t107');
@@ -603,7 +604,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         box.querySelector('[data-recovery-new]')?.addEventListener('click', async () => {
             if (!confirm(t('user.t109'))) return;
             try {
-                const res = await fetch(`${base}/kl/me/recovery-codes`, { method: 'POST', credentials: 'include' });
+                const res = await fetch(`${auth}/me/recovery-codes`, { method: 'POST', credentials: 'include' });
                 if (!res.ok) {
                     Toolbox.showToast?.(t('user.t105'));
                     return;
@@ -629,7 +630,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
 
         box.querySelector('[data-link-new]')?.addEventListener('click', async () => {
             try {
-                const res = await fetch(`${base}/kl/me/link-code`, { method: 'POST', credentials: 'include' });
+                const res = await fetch(`${auth}/me/link-code`, { method: 'POST', credentials: 'include' });
                 if (!res.ok) {
                     Toolbox.showToast?.(t('user.t105'));
                     return;
@@ -645,7 +646,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         mountVisibility(box.querySelector<HTMLElement>('[data-visibility]'), base);
         void renderBlocked(box.querySelector<HTMLElement>('[data-blocked]'), base);
         void mountWeekly(box, base);
-        mountPasskeys(box, base);
+        mountPasskeys(box, auth);
         void mountNotifyPrefs(box.querySelector<HTMLElement>('[data-notify]'), base);
         mountCard(box, base);
 
@@ -663,11 +664,13 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
             );
             if (!ok) return;
             try {
-                const res = await fetch(`${base}/kl/me`, { method: 'DELETE', credentials: 'include' });
+                const res = await fetch(`${auth}/me`, { method: 'DELETE', credentials: 'include' });
                 if (!res.ok) {
                     Toolbox.showToast?.(t('user.t105'));
                     return;
                 }
+                // 사회 데이터는 봇이 계정 서버의 변경 목록을 보고 지움. 이 창의 봇 쿠키는 바로 폐기
+                await fetch(`${base}/kl/session`, { method: 'DELETE', credentials: 'include' }).catch(() => null);
                 alert(t('user.t117'));
                 location.reload();
             } catch {
@@ -863,11 +866,11 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
      * 예전에는 2곳이라는 숫자 하나였다. 그것만 보고는 끊을 결심을 못 한다.
      * 무엇이 어디서 언제 쓰였는지가 보여야 이건 내가 아니다를 알아본다.
      */
-    async function renderSessions(slot: HTMLElement | null, base: string): Promise<void> {
+    async function renderSessions(slot: HTMLElement | null, auth: string): Promise<void> {
         if (!slot) return;
         let sessions: SessionRow[] = [];
         try {
-            const res = await fetch(`${base}/kl/me/sessions`, { credentials: 'include' });
+            const res = await fetch(`${auth}/me/sessions`, { credentials: 'include' });
             if (!res.ok) throw new Error(String(res.status));
             sessions = ((await res.json()) as { sessions?: SessionRow[] }).sessions ?? [];
         } catch {
@@ -892,7 +895,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
             button.addEventListener('click', async () => {
                 if (!confirm(t('user.t124'))) return;
                 try {
-                    const res = await fetch(`${base}/kl/me/sessions/${encodeURIComponent(button.dataset.revokeOne ?? '')}/revoke`, {
+                    const res = await fetch(`${auth}/me/sessions/${encodeURIComponent(button.dataset.revokeOne ?? '')}/revoke`, {
                         method: 'POST',
                         credentials: 'include',
                     });
@@ -901,7 +904,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
                 } catch {
                     Toolbox.showToast?.(t('user.t105'));
                 }
-                void renderSessions(slot, base);
+                void renderSessions(slot, auth);
             });
         });
     }
@@ -920,11 +923,11 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         'sessions-revoked': t('user.t131'),
     });
 
-    async function renderSecurity(slot: HTMLElement | null, base: string): Promise<void> {
+    async function renderSecurity(slot: HTMLElement | null, auth: string): Promise<void> {
         if (!slot) return;
         let events: Array<{ at: string; kind: string; device?: string; detail?: string }> = [];
         try {
-            const res = await fetch(`${base}/kl/me/security`, { credentials: 'include' });
+            const res = await fetch(`${auth}/me/security`, { credentials: 'include' });
             if (!res.ok) throw new Error(String(res.status));
             events = ((await res.json()) as { events?: typeof events }).events ?? [];
         } catch {
@@ -963,12 +966,11 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         let usedTools: string[] = [];
         try {
             const [meRes, actRes] = await Promise.all([
-                fetch(`${base}/kl/me`, { credentials: 'include' }),
+                fetch(`${base}/kl/me/card`, { credentials: 'include' }),
                 fetch(`${base}/kl/me/activity`, { credentials: 'include' }),
             ]);
             if (meRes.ok) {
-                const me = (await meRes.json()) as { account?: { card?: { bio: string; pins: string[] } } };
-                card = me.account?.card ?? card;
+                card = ((await meRes.json()) as { card?: { bio: string; pins: string[] } }).card ?? card;
             }
             if (actRes.ok) {
                 const activity = ((await actRes.json()) as { activity?: Footprint }).activity;
@@ -1116,7 +1118,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
 
-    function mountPasskeys(box: Element, base: string): void {
+    function mountPasskeys(box: Element, auth: string): void {
         const slot = box.querySelector<HTMLElement>('[data-passkeys]');
         const addButton = box.querySelector<HTMLButtonElement>('[data-passkey-add]');
         if (!slot || !addButton) return;
@@ -1128,7 +1130,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
 
         const paint = async (): Promise<void> => {
             try {
-                const res = await fetch(`${base}/kl/me/passkeys`, { credentials: 'include' });
+                const res = await fetch(`${auth}/me/passkeys`, { credentials: 'include' });
                 if (!res.ok) throw new Error(String(res.status));
                 const list = ((await res.json()) as { passkeys?: Array<{ id: string; label: string; lastUsedAt: string | null }> }).passkeys ?? [];
                 slot.innerHTML = list.length
@@ -1146,7 +1148,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
                 slot.querySelectorAll<HTMLButtonElement>('[data-passkey-del]').forEach((button) => {
                     button.addEventListener('click', async () => {
                         if (!confirm(t('user.t144'))) return;
-                        await fetch(`${base}/kl/me/passkeys/${encodeURIComponent(button.dataset.passkeyDel ?? '')}`, {
+                        await fetch(`${auth}/me/passkeys/${encodeURIComponent(button.dataset.passkeyDel ?? '')}`, {
                             method: 'DELETE',
                             credentials: 'include',
                         });
@@ -1161,7 +1163,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         addButton.addEventListener('click', async () => {
             addButton.disabled = true;
             try {
-                const start = await fetch(`${base}/kl/me/passkeys/challenge`, { method: 'POST', credentials: 'include' });
+                const start = await fetch(`${auth}/me/passkeys/challenge`, { method: 'POST', credentials: 'include' });
                 if (!start.ok) throw new Error(String(start.status));
                 const options = (await start.json()) as {
                     challenge: string;
@@ -1187,7 +1189,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
                 })) as PublicKeyCredential | null;
                 if (!created) throw new Error(t('user.err.145'));
                 const response = created.response as AuthenticatorAttestationResponse;
-                const res = await fetch(`${base}/kl/me/passkeys`, {
+                const res = await fetch(`${auth}/me/passkeys`, {
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
