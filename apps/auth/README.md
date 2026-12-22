@@ -123,22 +123,69 @@ DB 가 깨졌거나 비었거나, 없는데 백업이 남아 있으면 기동하
 
 ## Cutover (옮기기)
 
-`npm run migrate` 는 `--write` 가 없으면 미리 보기. 옛 파일은 읽기만 하고, 이미 있는 파일은 덮어쓰지 않음.
+브랜치를 한 번에 push 하면 계정 서버와 데이터가 없는 채로 봇과 화면이 배포됨. 두 번에 나눠 합치고, 그 사이에 데스크톱 판과 데이터 옮기기를 둠.
 
-1. MOIS2 (관리자): `deploy/install-mois2.ps1`
-2. 봇을 멈춤. 옮긴 뒤 옛 장부에 쓰인 변화는 사라짐
-3. MOIS2 (관리자), main checkout 의 `apps/auth` 에서:
+| 단계 | main 에 들어가는 것 | 그 push 로 일어나는 일 |
+| --- | --- | --- |
+| 합치기 A | `apps/auth`, `.github/workflows/deploy-auth.yml` 만 | 계정 서버 시험만. 배포는 `AUTH_DEPLOY_ENABLED` 가 `true` 일 때만 |
+| 데스크톱 (따로 승인) | `apps/karmolab-tauri` 커밋 | `karmolab-tauri-release.yml` 이 자동으로 판을 올려 배포 |
+| 합치기 B | 나머지 전부 | 봇, KarmoGG, 화면 자동 배포 |
+
+합치기 A 에 넣을 커밋은 `git log --reverse --oneline origin/main..<브랜치> -- apps/auth .github/workflows/deploy-auth.yml` 로 골라 cherry-pick. 다른 경로가 섞인 커밋이 나오면 멈추고 가름. 합치기 B 는 그 뒤 브랜치를 새 main 위로 rebase 해 합침.
+
+### 1. 합치기 A 와 계정 서버 준비
+
+1. `gh variable list` 에 `AUTH_DEPLOY_ENABLED=true` 가 없는지 확인하고 합치기 A
+2. MOIS2 (관리자 PowerShell): 계정 서버 전용 checkout 을 만듦. 배포 workflow 는 DB 가 생긴 뒤에야 돌아서 처음 것은 손으로
    ```
-   npm run migrate -- forward --state <봇>\data\karmolab-accounts-state.json --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social-state.json
+   git init -q C:\ProgramData\karmo-auth\repo
+   cd C:\ProgramData\karmo-auth\repo
+   git remote add origin https://github.com/Mascari4615/KarmoLab.git
+   git sparse-checkout set --cone apps/auth
+   git fetch --depth 1 origin main
+   git checkout -q FETCH_HEAD
+   powershell -ExecutionPolicy Bypass -File apps\auth\deploy\install-mois2.ps1
    ```
-   `errors` 가 비고 개수가 맞으면 `--write`
-4. secrets, variables (`.github/workflows/deploy-auth.yml` 머리말), 디스코드 개발자 포털 redirect 추가, `auth.mascari4615.com` DNS 와 터널 (-> `127.0.0.1:4640`)
-5. `AUTH_DEPLOY_ENABLED=true` 후 workflow 실행
-6. 봇과 화면을 새 API 로 바꾼 판 배포
+3. secrets, variables (`.github/workflows/deploy-auth.yml` 머리말), 디스코드 개발자 포털 redirect 추가, `auth.mascari4615.com` DNS 와 터널 (-> `127.0.0.1:4640`)
+
+### 2. 데스크톱 판 (소유자 승인 뒤)
+
+`apps/karmolab-tauri` 커밋만 main 에 올림. 새 판은 봇과 계정 서버 양쪽에 로그인하므로 옮기기 전에 내도 됨. release 가 끝난 것을 확인하고 다음으로.
+
+### 3. 봇을 멈추고 옮기기
+
+여기서 합치기 B 까지 봇이 꺼져 있음. 옮긴 뒤 옛 장부에 쓰인 변화는 사라지므로 다시 켜지지 않게 둠.
+
+1. `gh workflow disable deploy-discord-bots.yml` 후 돌고 있는 판이 없는지 확인. 이 workflow 는 봇 경로의 아무 push 에나 옛 봇을 다시 켬
+2. MOIS2 (관리자). 재부팅에도 안 켜지게:
+   ```
+   nssm stop karmolab-bot-prod
+   nssm set karmolab-bot-prod Start SERVICE_DEMAND_START
+   $bot = nssm get karmolab-bot-prod AppDirectory
+   Get-FileHash "$bot\data\karmolab-accounts-state.json"   # 적어 둠
+   ```
+   health 알림 (`yawnbot-health.yml`) 이 울리는 것은 정상
+3. 같은 창에서 계정 서버 checkout 의 코드로 옮김. 새 사회 파일 자리는 봇이 읽는 `<봇>\data\karmolab-social-state.json`
+   ```
+   cd C:\ProgramData\karmo-auth\repo\apps\auth
+   npm run migrate -- forward --state "$bot\data\karmolab-accounts-state.json" --data C:\ProgramData\karmo-auth\data --social "$bot\data\karmolab-social-state.json"
+   ```
+   `errors` 가 비고 개수가 맞으면 같은 명령에 `--write`
+4. `AUTH_DEPLOY_ENABLED=true` 후 `deploy-auth.yml` 실행. MOIS2 의 `/healthz` 확인
+
+### 4. 합치기 B
+
+1. 옛 장부의 해시가 적어 둔 값과 같은지 확인. 다르면 계정 서버를 멈추고 `data` 의 `auth.db*` 와 `backups`, 새 사회 파일을 치운 뒤 옮기기부터 다시
+2. secrets `AUTH_KEY_KL`, `AUTH_KEY_KARMOGG` 확인
+3. `gh workflow enable deploy-discord-bots.yml` 하고 곧바로 합치기 B (사이에 다른 push 가 끼면 옛 봇이 켜짐)
+4. 봇 배포가 끝나면 `nssm set karmolab-bot-prod Start SERVICE_AUTO_START`, `/kl/health` 확인
+5. 봇 배포가 실패하면 workflow 가 직전 dist (옛 봇) 를 켤 수 있음. 곧바로 `nssm stop karmolab-bot-prod` 하고 고쳐 올리거나 아래 되돌리기
 
 모두 다시 로그인해야 함 (쿠키 주소가 바뀜). 옮기기 전에 지운 계정의 이름은 옛 장부에 안 남아 있어 tombstone 이 안 됨.
 
 ### 되돌리기
+
+`npm run migrate` 는 `--write` 가 없으면 미리 보기. 옛 파일은 읽기만 하고, 이미 있는 파일은 덮어쓰지 않음.
 
 ```
 npm run migrate -- reverse --data C:\ProgramData\karmo-auth\data --social <봇>\data\karmolab-social-state.json --out <새 파일>
