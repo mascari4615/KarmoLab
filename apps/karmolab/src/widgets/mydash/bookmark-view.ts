@@ -162,8 +162,10 @@ function row(label: string, body: string, cls = ''): string {
   return '<div class="bm-row' + cls + '" role="group" aria-label="' + esc(label) + '"><b>' + esc(label) + '</b><div class="bm-chips">' + body + '</div></div>';
 }
 
+const ROW_CHIPS = 8;
+
 /** 필터 판: 출처, 형태, 상태는 아이콘 한 줄, 나머지는 글자 칩 */
-export function railHtml(r: RailData): string {
+export function railHtml(r: RailData, wide: ReadonlySet<string> = new Set()): string {
   const form = r.tags.find((g) => g.axis === 'form');
   const texts = (g: RailData['tags'][number], chips = g.chips): string => chips.map((c) => textChip('t:' + g.axis + ':' + c.key, c.key ? c.label : g.label + ' 없음', c.label, String(c.n), c.on)).join('');
   let h = '<div class="bm-chipscroll" id="bm-filters"><div class="bm-rowline">';
@@ -174,7 +176,14 @@ export function railHtml(r: RailData): string {
       texts(form, form.chips.filter((c) => !FORMS.includes(c.key))), ' is-form');
   }
   h += row('상태', r.status.map((s) => iconChip('s:' + s.key, s.label, s.n, s.on, s.zero, mark(STATUS_MARK[s.key]))).join('')) + '</div><div class="bm-rowline">';
-  for (const g of r.tags) if (g.axis !== 'form') h += row(g.label, texts(g));
+  /* 글자 줄은 많이 쓰는 것 몇 개만. 켜 둔 칩은 늘 보이고, 분류 없음은 펼쳤을 때만 */
+  for (const g of r.tags) {
+    if (g.axis === 'form') continue;
+    const all = wide.has(g.axis);
+    const shown = all ? g.chips : g.chips.filter((c, i) => c.on || !c.key || i < ROW_CHIPS);
+    const rest = g.chips.length - shown.length;
+    h += row(g.label, texts(g, shown) + (rest || all ? '<button type="button" class="bm-chip bm-more" data-act="morerow" data-row="' + esc(g.axis) + '" aria-expanded="' + all + '" aria-label="' + esc(g.label) + (all ? ' 접기' : ' ' + rest + '개 더') + '">' + (all ? '접기' : '+' + rest) + '</button>' : ''));
+  }
   return h + row('기간', r.periods.map((p) => textChip('c:' + p.key, p.label, p.label, '', p.on)).join('')) + '</div></div>';
 }
 

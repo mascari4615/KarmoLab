@@ -67,11 +67,13 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ ...(process.platform === 'win32' ? { channel: 'msedge' } : {}), headless: true });
 test.after(async () => { await browser.close(); server.close(); await fs.rm(temp, { recursive: true, force: true }); });
 
-async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files: extra = {}, denyWrites = false, theme = 'light', cards = true, extra: more = [], scope = 'all' } = {}) {
+async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files: extra = {}, denyWrites = false, theme = 'light', cards = true, extra: more = [], scope = 'all', fold = '' } = {}) {
   const context = await browser.newContext({ viewport: { width, height } });
   t.after(() => context.close());
   /* 목록 선택은 기기에 남는 값. 빈 글자면 처음 온 기기 */
   if (scope) await context.addInitScript((v) => { if (!localStorage.getItem('karmolab.mydash.bm.scope')) localStorage.setItem('karmolab.mydash.bm.scope', v); }, scope);
+  /* 필터 판은 펼쳐 둔 기기로 시작. null 이면 처음 온 기기 */
+  if (fold !== null) await context.addInitScript((v) => { if (localStorage.getItem('karmolab.mydash.bm.fold') === null) localStorage.setItem('karmolab.mydash.bm.fold', v); }, fold);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -830,6 +832,19 @@ test('사진이 여러 장이면 상세에 전부, 글자 필터 줄은 접고 �
   assert.equal(await chip(page, 'c:1').isVisible(), false);
   assert.equal(await chip(page, 'r:x').isVisible(), true, '아이콘 줄은 남음');
   assert.equal(await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.fold')), '1');
+});
+
+test('처음 온 기기는 필터 판이 접혀 있고, 펼친 글자 줄은 여덟 개까지 보이고 더 보기로 다 폄', async (t) => {
+  const many = Array.from({ length: 12 }, (_, i) => xItem('deck' + i, { addedAt: T, axes: { deck: ['덱' + i] } }));
+  const { page } = await open(t, { extra: many, fold: null });
+  assert.equal(await chip(page, 'c:1').isVisible(), false);
+  await page.locator('[data-act="filters"]').click();
+  const row = page.locator('.bm-row', { has: page.locator('[data-row="deck"]') });
+  assert.equal(await row.locator('[data-chip]').count(), 9, '여덟 개와 없음');
+  await page.locator('[data-act="morerow"][data-row="deck"]').click();
+  assert.ok(await row.locator('[data-chip]').count() >= 13);
+  await page.locator('[data-act="morerow"][data-row="deck"]').click();
+  assert.equal(await row.locator('[data-chip]').count(), 9, '여덟 개와 없음');
 });
 
 test('폰 폭에서 연 상세를 넓은 창으로 바꾸면 목록이 다시 눌림, j 뒤 Enter 는 보이는 카드를 엶', async (t) => {

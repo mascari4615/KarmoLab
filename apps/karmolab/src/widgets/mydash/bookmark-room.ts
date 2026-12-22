@@ -77,14 +77,16 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   mountSplit(splitEl, splitEl.parentElement as HTMLElement);
   const foldBtn = wrap.querySelector('[data-act="filters"]') as HTMLElement;
   function showFilters(on: boolean): void { wrap.classList.toggle('filters-open', on); foldBtn.setAttribute('aria-expanded', String(on)); }
-  /** 글자 필터 줄을 펴 두나. 고른 적이 없으면 낮은 화면에서만 접음 */
+  /** 글자 필터 줄을 펴 두나. 고른 적이 없으면 접음 */
   function restFilters(): boolean {
     if (isPhone()) return false;
     let kept: string | null = null;
     try { kept = localStorage.getItem(FOLD_KEY); } catch { /* 저장 막힘 */ }
-    return kept === null ? window.innerHeight >= 800 : !kept;
+    return kept === null ? false : !kept;
   }
   showFilters(restFilters());
+  /** 칩을 다 펼친 글자 줄 */
+  const wideRows = new Set<string>();
 
   const days = (): string[] => dayList(table, store.reportDays(), today);
   const known = (d: string): Day | null => store.known(d);
@@ -121,7 +123,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const data = railData(m, S);
     const key = focusKey();
     const top = railEl.querySelector('.bm-chipscroll')?.scrollTop || 0;
-    railEl.innerHTML = railHtml(data);
+    railEl.innerHTML = railHtml(data, wideRows);
     (railEl.querySelector('.bm-chipscroll') as HTMLElement).scrollTop = top;
     toolsEl.innerHTML = toolsHtml(data);
     (foldBtn.querySelector('[data-fcount]') as HTMLElement).textContent = String(activeFilters(m, S).length || '');
@@ -651,6 +653,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       const on = !wrap.classList.contains('filters-open');
       showFilters(on);
       if (!isPhone() && !S.open) setFlag(FOLD_KEY, !on);
+    }
+    else if (act === 'morerow') {
+      const k = t.dataset.row || '';
+      if (!wideRows.delete(k)) wideRows.add(k);
+      paintRail();
+      railEl.querySelector<HTMLElement>('[data-act="morerow"][data-row="' + CSS.escape(k) + '"]')?.focus({ preventScroll: true });
     }
     else if (act === 'wide') setWide(!S.wide);
     else if (act === 'scopeall') { setScope('all'); refilter(); }
