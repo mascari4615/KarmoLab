@@ -75,6 +75,7 @@ import {
   TEXT_MAX as CHAT_TEXT_MAX,
   type ChatEvent,
 } from '../services/karmolab-chat';
+import { isTicketOrigin, registerKarmolabTicketApi } from './karmolab-ticket';
 
 /** 쿠키 이름. 짧고 우리 것임이 드러나게. */
 const SESSION_COOKIE = 'kl_session';
@@ -147,7 +148,7 @@ function safeReturnUrl(raw: unknown): string {
   if (!value) return fallback;
   try {
     const url = new URL(value);
-    if (isAllowedOrigin(url.origin) || isDesktopReturn(url)) return url.toString();
+    if (isAllowedOrigin(url.origin) || isTicketOrigin(url.origin) || isDesktopReturn(url)) return url.toString();
     return fallback;
   } catch {
     return fallback;
@@ -387,7 +388,8 @@ export function registerKarmolabApi(
   // ── CORS. 아는 출처에만, 쿠키를 실어 보낼 수 있게 ──────────────────────────
   app.use('/kl', (req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
-    if (typeof origin === 'string' && isAllowedOrigin(origin)) {
+    // 표 서비스 출처(karmogg 등)는 표 받기 한 주소만. 나머지 /kl 은 안 열림
+    if (typeof origin === 'string' && (isAllowedOrigin(origin) || (req.path === '/auth/ticket' && isTicketOrigin(origin)))) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       // 기기 id 는 머리에 실려 온다 (change.identity-one). 허용 목록에 없으면 브라우저가 통째로 버린다.
@@ -443,6 +445,13 @@ export function registerKarmolabApi(
       pulse: traces.pulse(),
       visits: traces.visitStats(),
     });
+  });
+
+  // 다른 1차 서비스용 일회용 로그인 표. 반드시 위 CORS 뒤
+  registerKarmolabTicketApi(app, {
+    sessionAccount: (req) => store.accountForSession(readCookie(req, SESSION_COOKIE)),
+    accountById: (id) => store.byId(id),
+    isAdmin: (account) => isAdminAccount(account),
   });
 
   app.get('/kl/auth/discord', (req: Request, res: Response) => {
