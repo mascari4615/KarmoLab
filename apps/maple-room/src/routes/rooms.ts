@@ -224,7 +224,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
         const mates = await store.mates(code, parts[3]);
         if (mates === 'no_member') return send(res, 404, { error: mates });
         if (mates === 'no_key') return send(res, 503, { error: mates });
-        return send(res, 200, { mates });
+        return send(res, 200, { mates: mates.map(({ image, ...m }) => ({ ...m, ...(image ? { image: registerImage(image, 'icon') } : {}) })) });
       } catch (error) {
         const failure = upstreamError(error);
         if (failure.status !== 502) console.warn(`[maple-room] 같이 한 사람: ${failure.error}`);

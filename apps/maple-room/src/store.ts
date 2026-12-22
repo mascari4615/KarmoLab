@@ -1002,6 +1002,8 @@ export class MapleRoomStore {
       room.lastAddedAt = this.now();
       (room.addedAt ??= {}).tft = room.lastAddedAt;
       room.members.push(member);
+      // 사진을 못 받아도 추가는 됨 (다음 갱신에서 다시)
+      await this.followTftIcon(adapter, member, roomMeter).catch(() => {});
       this.save();
       this.fillRecent(room, [member]);
       return { ok: true, member };
@@ -1163,8 +1165,10 @@ export class MapleRoomStore {
     try {
       iconId = await adapter.profileIcon(member.puuid, meter);
     } catch (error) {
-      if (error instanceof TransientError) return;
-      throw error;
+      // 사진은 덤: 호출 몫이 다한 것만 위로, 나머지 (키에 그 API 가 없음 등) 는 사진만 건너뜀
+      const message = error instanceof Error ? error.message : '';
+      if (message === 'budget' || message === 'quota') throw error;
+      return;
     }
     member.iconCheckedAt = this.now();
     if (iconId != null) member.profileIconId = iconId;
@@ -1209,7 +1213,7 @@ export class MapleRoomStore {
   }
 
   /** 이 멤버와 최근에 여러 번 같이 한 사람 중 방에 없는 사람. 저장하지 않음. pid = 공개 id */
-  async mates(code: string, pid: string): Promise<'no_member' | 'no_key' | Array<{ riotId: string; games: number }>> {
+  async mates(code: string, pid: string): Promise<'no_member' | 'no_key' | Array<{ riotId: string; games: number; image?: string }>> {
     const room = this.getRoom(code);
     const member = room?.members.find((m) => m.pid === pid);
     if (!room || !member?.puuid || memberGame(member) !== 'tft') return 'no_member';
@@ -1219,7 +1223,11 @@ export class MapleRoomStore {
     if (this.roomTftDailyCalls - used <= TFT_MATES_KEEP_ROOM || adapter.callsLeft <= TFT_KEEP_GLOBAL) throw new Error('quota');
     const inRoom = new Set(room.members.flatMap((m) => (m.puuid && memberGame(m) === 'tft' ? [m.puuid] : [])));
     try {
-      return await adapter.mates(member.puuid, inRoom, this.tftRoomMeter(room));
+      const found = await adapter.mates(member.puuid, inRoom, this.tftRoomMeter(room));
+      return found.map(({ icon, ...m }) => {
+        const image = icon === undefined ? null : this.profileIconUrlOf({ profileIconId: icon } as Member);
+        return { ...m, ...(image ? { image } : {}) };
+      });
     } finally {
       this.save();
     }

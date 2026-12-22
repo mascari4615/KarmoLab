@@ -289,7 +289,7 @@ npm run typecheck
 - 첫 화면 그림: `icon` 은 티어 엠블럼 (`tft-regalia`) 과 챔피언 얼굴 (`tft-champion`), `art` 는 챔피언 큰 그림 (`champion/splash`). 모두 Data Dragon 의 정해진 경로 넷만 통과. `GET /img/scene/maple` 은 `MAPLE_ROOM_DATA/scene/maple.webp` (없으면 404)
 - 디스크 캐시 `MAPLE_ROOM_DATA/img-cache/`, 7일, 합계 64MB와 2000개를 넘으면 오래된 것부터. 재시작 뒤 등록부가 비어도 디스크에 있는 그림은 서빙
 - 캐릭터 그림: 갱신 때 basic 의 `character_image` 를 멤버 선택 필드 `image` 에 저장, 방 응답에는 `/img/char/<해시>` 만
-- 롤체 프로필 아이콘: 갱신이 이름 확인과 같은 20시간 주기에 Summoner-V4 (kr, `by-puuid`) 로 `profileIconId` 를 받아 멤버 `profileIconId` 에 저장 (Riot 계량기와 키 거절, 한도는 기존 호출과 같은 길). 그림 주소는 Data Dragon `https://ddragon.leagueoflegends.com/cdn/<버전>/img/profileicon/<id>.png` 로 조립 (버전 = `api/versions.json` 첫 항목 하루 캐시, 못 받으면 `games/tft/ddragon.ts` 상수). 방 응답에는 `/img/icon/<해시>` 만. 허용은 (호스트 + 경로) 쌍: 넥슨 호스트 일치, 또는 `ddragon.leagueoflegends.com` 의 `/cdn/<숫자.숫자.숫자>/img/profileicon/<숫자>.png` 한 경로 (쿼리 없음). icon 종류는 동작과 표정 변형 없음
+- 롤체 프로필 아이콘: 추가할 때 바로, 그 뒤에는 갱신이 이름 확인과 같은 20시간 주기에 TFT-SUMMONER-V1 (kr, `by-puuid`) 로 `profileIconId` 를 받아 멤버 `profileIconId` 에 저장 (Riot 계량기는 기존 호출과 같은 길. 호출 몫이 다한 것만 갱신을 멈추고 다른 실패는 사진만 건너뜀). 같이 한 사람 목록의 사진도 같은 조회. 그림 주소는 Data Dragon `https://ddragon.leagueoflegends.com/cdn/<버전>/img/profileicon/<id>.png` 로 조립 (버전 = `api/versions.json` 첫 항목 하루 캐시, 못 받으면 `games/tft/ddragon.ts` 상수). 방 응답에는 `/img/icon/<해시>` 만. 허용은 (호스트 + 경로) 쌍: 넥슨 호스트 일치, 또는 `ddragon.leagueoflegends.com` 의 `/cdn/<숫자.숫자.숫자>/img/profileicon/<숫자>.png` 한 경로 (쿼리 없음). icon 종류는 동작과 표정 변형 없음
 - 동작과 표정 (WP8e): `/img/char/<해시>?a=A02&e=E09`. 코드는 허용 목록만 (동작 A02, A04, A05, A07, 표정 E03, E09, E12, E13, E20, `public/js/face.js` 와 같음). 서버가 등록된 URL 에 `action`, `emotion` 을 붙인 URL 의 해시로 따로 캐시. 목록 밖 코드와 item 종류는 404
 
 ## 처음 쓰는 사람의 길 (온보딩, 2026-12-18)

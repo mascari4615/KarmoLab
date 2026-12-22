@@ -127,10 +127,12 @@ describe('재시작 뒤 그림 주소 버전', () => {
 });
 
 describe('TFT 프로필 아이콘 갱신', () => {
-  it('갱신이 아이콘 id 를 저장하고, 20시간 안에는 다시 안 묻고, 지나면 묻는다', async () => {
+  it('추가할 때 바로 받고, 20시간 안에는 다시 안 묻고, 지나면 묻는다', async () => {
     const { store, code, clock, calls } = setup();
     assert.equal((await store.addMember(code, 'Kim#KR1')).ok, true);
     const member = store.getRoom(code)!.members[0];
+    assert.equal(calls.summoner, 1);
+    assert.ok(Number.isInteger(member.profileIconId));
     clock.t += HOUR;
     store.refresh(code, 'tft');
     await store.idle(code);
@@ -165,7 +167,7 @@ describe('TFT 프로필 아이콘 갱신', () => {
     assert.equal(gone.store.getRoom(gone.code)!.members[0].profileIconId, undefined);
   });
 
-  it('키 거절은 no_key 로 갱신을 멈추고 키 값은 안 남김, 다음 회차에 다시 물음', async () => {
+  it('아이콘 API 가 거절돼도 추가와 갱신은 되고, 다음 회차에 다시 물음', async () => {
     let reject = true;
     const s = setup({ getSummoner: async (puuid) => { if (reject) throw new TftError('bad_key', 'bad', 403); return { profileIconId: 12 }; } });
     await s.store.addMember(s.code, 'C#KR1');
@@ -191,6 +193,10 @@ describe('TFT 프로필 아이콘 갱신', () => {
     // 이름 확인 없는 원본, 매치 없음: 갱신 한 번 = 리그 1 + 매치 목록 1, 그다음이 아이콘
     const s = setup({ getAccount: undefined, listMatchIds: async () => [] });
     await s.store.addMember(s.code, 'D#KR1');
+    const added = s.store.getRoom(s.code)!.members[0];
+    delete added.profileIconId;
+    delete added.iconCheckedAt;
+    s.calls.summoner = 0;
     let allowed = 2;
     s.deps.meter.spend = () => {
       if (allowed <= 0) throw new Error('budget');
@@ -242,6 +248,7 @@ describe('방 API 와 그림 대리', () => {
   it('아이콘 id 가 없는 멤버는 image 가 없음 (글자 원)', async () => {
     const { store, code } = setup();
     await store.addMember(code, 'Noi#KR1');
+    delete store.getRoom(code)!.members[0].profileIconId;
     const server = http.createServer(createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), { accessLog: null }));
     const base = await listen(server);
     try {

@@ -110,9 +110,9 @@ export class TftClient {
     return { gameName: a.gameName, tagLine: a.tagLine };
   }
 
-  /** puuid 로 소환사 정보 (프로필 아이콘 id). Summoner-V4, kr */
+  /** puuid 로 소환사 정보 (프로필 아이콘 id). TFT-SUMMONER-V1, kr. 롤 API 가 없는 TFT 키로도 읽힘 */
   async getSummoner(puuid: string): Promise<{ profileIconId: number }> {
-    const s = await this.get<{ profileIconId?: unknown }>(`${KR}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(puuid)}`);
+    const s = await this.get<{ profileIconId?: unknown }>(`${KR}/tft/summoner/v1/summoners/by-puuid/${encodeURIComponent(puuid)}`);
     return { profileIconId: typeof s.profileIconId === 'number' ? s.profileIconId : -1 };
   }
 

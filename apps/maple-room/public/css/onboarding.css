@@ -100,9 +100,17 @@
 :is(.ob-st-missing,.ob-st-bad,.ob-st-fail) .ob-st-chip{background:color-mix(in srgb,var(--down) 16%,transparent);color:var(--down)}
 :is(.ob-st-held,.ob-st-nospace,.ob-st-owner) .ob-st-chip{background:var(--warn-soft);color:var(--warn)}
 .ob-mates{list-style:none;margin:0;padding:0;display:grid}
-.ob-mates li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--sp-2);min-height:44px;border-top:1px solid var(--line)}
+.ob-mates li{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;align-items:center;gap:var(--sp-2);min-height:44px;border-top:1px solid var(--line)}
 .ob-mate-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ob-mate-n{font-size:var(--fs-xs);color:var(--fg-3)}
+.ob-av img{width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block}
+.ob-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ob-turn .7s linear infinite}
+.ob-st-run .ob-st-chip::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ob-turn .7s linear infinite}
+.ob-wait .ob-bar{grid-column:2/-1;height:12px;width:55%;border-radius:6px;background:var(--line)}
+.ob-wait li{animation:ob-pulse 1.1s ease-in-out infinite}
+.ob-wait .ob-av{background:var(--line);border-color:transparent}
+@keyframes ob-turn{to{transform:rotate(1turn)}}
+@keyframes ob-pulse{50%{opacity:.35}}
 .ob-hint{margin:0;font-size:var(--fs-xs);color:var(--fg-3);line-height:1.45}
 
 .ob-link{display:grid;gap:var(--sp-1);padding:var(--sp-3);border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--line-strong)}

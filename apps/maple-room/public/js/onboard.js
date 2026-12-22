@@ -130,17 +130,22 @@ async function addAll() {
   if (lastTft) await loadMates(lastTft);
 }
 
+/** 사진 원. 사진이 없으면 첫 글자 */
+const avatar = (name, image, color) => `<span class="ob-av" style="--c:${color}">${/^\/img\/(char|icon)\/[a-f0-9]{32}$/.test(image || '') ? `<img src="${esc(image)}" alt="">` : esc((name || '?').slice(0, 1))}</span>`;
+/** 같이 한 사람을 찾는 동안의 자리표시 줄 */
+const WAIT_ROWS = `<ul class="ob-mates ob-wait" aria-hidden="true">${'<li><span class="ob-av"></span><span class="ob-bar"></span></li>'.repeat(4)}</ul>`;
+
 /** 최근에 여러 번 같이 한 사람. 저장하지 않는 값이라 화면에만 둠. of = 누구 기준인지 */
 async function loadMates(of) {
   const box = $('obMates');
   if (!box) return;
   const room = code();
-  box.innerHTML = `<p class="ob-hint">${esc(of.name)} 님과 같이 한 사람 찾는 중</p>`;
+  box.innerHTML = `<p class="ob-hint" role="status"><span class="ob-spin" aria-hidden="true"></span>${esc(of.name)} 님과 같이 한 사람 찾는 중</p>${WAIT_ROWS}`;
   try {
     const { mates } = await api(`${API}/${room}/members/${encodeURIComponent(of.id)}/mates`, 'POST', {});
     if (room !== code()) return;
     box.innerHTML = mates.length
-      ? `<p class="ob-hint">${esc(of.name)} 님과 최근에 같이 한 사람</p><ul class="ob-mates">${mates.map((m) => `<li><span class="ob-mate-name">${esc(m.riotId)}</span><span class="ob-mate-n">${m.games}판</span><button type="button" data-mate="${esc(m.riotId)}">추가</button></li>`).join('')}</ul>`
+      ? `<p class="ob-hint">${esc(of.name)} 님과 최근에 같이 한 사람</p><ul class="ob-mates">${mates.map((m, i) => `<li>${avatar(m.riotId, m.image, COLORS[i % COLORS.length])}<span class="ob-mate-name">${esc(m.riotId)}</span><span class="ob-mate-n">${m.games}판</span><button type="button" data-mate="${esc(m.riotId)}">추가</button></li>`).join('')}</ul>`
       : `<p class="ob-hint">${esc(of.name)} 님과 최근 두 판 넘게 같이 한 사람 없음</p>`;
     for (const b of box.querySelectorAll('[data-mate]')) b.onclick = () => addMate(b);
   } catch (e) {
@@ -152,7 +157,7 @@ async function addMate(b) {
   if (adding) return;
   adding = true;
   b.disabled = true;
-  b.textContent = '넣는 중';
+  b.innerHTML = '<span class="ob-spin" aria-hidden="true"></span>넣는 중';
   const res = await addOne(b.dataset.mate, 'tft');
   adding = false;
   if (res.room || res.error === 'duplicate') b.textContent = '들어옴';
@@ -198,10 +203,10 @@ async function shareView() {
 function previewRows(members) {
   const top = members.map((m) => ({ m, p: m.series?.[m.series.length - 1] })).filter((x) => x.p).sort((a, b) => b.p.lv - a.p.lv || b.p.rate - a.p.rate).slice(0, 3);
   if (!top.length) return '<li class="ob-pv-none">멤버 없음</li>';
-  return top.map(({ m, p }, i) => row(i + 1, m.name, initialLetter(m), t('previewLv', p), '', state.room.members.indexOf(m))).join('');
+  return top.map(({ m, p }, i) => row(i + 1, m.name, initialLetter(m), t('previewLv', p), '', state.room.members.indexOf(m), m.image)).join('');
 }
 
-const row = (rank, name, cls, lv, gain, ci) => `<li><span class="ob-medal ob-m${rank}">${rank}</span><span class="ob-av" style="--c:${COLORS[Math.max(0, ci) % COLORS.length]}">${esc((cls || name || '?').slice(0, 1))}</span><span class="ob-who"><b>${esc(name)}</b><small>${esc(lv)}</small></span>${gain ? `<span class="ob-gain num">${esc(gain)}</span>` : ''}</li>`;
+const row = (rank, name, cls, lv, gain, ci, image) => `<li><span class="ob-medal ob-m${rank}">${rank}</span>${avatar(cls || name, image, COLORS[Math.max(0, ci) % COLORS.length])}<span class="ob-who"><b>${esc(name)}</b><small>${esc(lv)}</small></span>${gain ? `<span class="ob-gain num">${esc(gain)}</span>` : ''}</li>`;
 
 function panelHtml() {
   return `<div class="ob-card">

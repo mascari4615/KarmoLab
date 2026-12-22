@@ -241,7 +241,7 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
       } catch (error) {
         return translateKey(error);
       }
-      const out: Array<{ riotId: string; games: number }> = [];
+      const out: Array<{ riotId: string; games: number; icon?: number }> = [];
       for (const mate of countMates(puuid, matches).filter((m) => !skip.has(m.puuid))) {
         if (out.length >= MATES_MAX) break;
         let riotId = mate.riotId;
@@ -254,7 +254,17 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
             /* 건너뜀 */
           }
         }
-        if (riotId) out.push({ riotId, games: mate.games });
+        if (!riotId) continue;
+        let icon: number | undefined;
+        if (source.getSummoner) {
+          try {
+            const { profileIconId } = await source.getSummoner(mate.puuid);
+            if (Number.isInteger(profileIconId) && profileIconId >= 0) icon = profileIconId;
+          } catch {
+            /* 사진만 빠짐 */
+          }
+        }
+        out.push({ riotId, games: mate.games, ...(icon === undefined ? {} : { icon }) });
       }
       return out;
     },
