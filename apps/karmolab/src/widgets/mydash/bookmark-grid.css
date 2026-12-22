@@ -444,3 +444,9 @@ html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #
 .bm .bm-fgroup[data-g="more"] .bm-nav { padding-left: 24px; }
 .bm .bm-fgroup[data-g="more"] .bm-nav::after { display: none; }
 .bm .bm-fgroup summary:focus-visible { box-shadow: inset 0 0 0 2px var(--bm-accent); }
+
+/* 묶음 안의 묶음: 한 칸 더 들임 */
+.bm .bm-fgroup .bm-fgroup summary { padding-left: 48px; }
+.bm .bm-fgroup .bm-fgroup summary::before { left: 34px; }
+.bm .bm-fgroup .bm-fgroup .bm-nav { padding-left: 72px; }
+.bm .bm-fgroup .bm-fgroup .bm-nav::after { left: 55px; }

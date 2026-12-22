@@ -185,8 +185,18 @@ export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> 
   h += '<p class="bm-navh">덱</p>';
   for (const [k, list] of groups) {
     if (!k) continue;
-    const rows = [...list].sort((a, b) => b.n - a.n).map((c) => item('data-nav="' + esc(c.key) + '"', c.label === k ? k : c.label.slice(k.length + 1), c.n, c.on, true)).join('');
-    h += fold(k, k, 0, rows, list.some((c) => c.on));
+    /* 묶음 안에서도 둘째 낱말이 같은 덱이 셋 이상이면 한 번 더 묶음. 그 낱말만인 덱은 "기타" */
+    const rest = (c: (typeof chips)[number]): string => (c.label === k ? k : c.label.slice(k.length + 1));
+    const subs = new Map<string, typeof chips>();
+    for (const c of list) { const w = rest(c).split(' ')[0]; subs.set(w, [...(subs.get(w) || []), c]); }
+    const parts: Array<{ n: number; html: string }> = [];
+    for (const [w, sub] of subs) {
+      const leaf = (c: (typeof chips)[number], label: string): string => item('data-nav="' + esc(c.key) + '"', label, c.n, c.on, true);
+      if (sub.length < 3) { for (const c of sub) parts.push({ n: c.n, html: leaf(c, rest(c)) }); continue; }
+      const inner = [...sub].sort((a, b) => b.n - a.n).map((c) => leaf(c, rest(c) === w ? '기타' : rest(c).slice(w.length + 1))).join('');
+      parts.push({ n: Infinity, html: fold(k + ' ' + w, w, 0, inner, sub.some((c) => c.on)) });
+    }
+    h += fold(k, k, 0, parts.sort((a, b) => b.n - a.n).map((p) => p.html).join(''), list.some((c) => c.on));
   }
   const singles = [...(groups.get('') || [])].sort((a, b) => b.n - a.n);
   const nav = (c: (typeof chips)[number]): string => item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
