@@ -415,26 +415,32 @@ html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #
 .bm-card.is-text .bm-meta { order: 4; margin: 0; height: 32px; flex: none; }
 .bm-snip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--bm-text2); font-size: var(--f1); line-height: 20px; max-height: 60px; }
 
-/* 옆 목록: 짙은 남색 기둥. 본문과 바로 갈림. 고른 줄만 흰 칸 */
-.bm-side { background: var(--bm-navy); border-right: 0; color: var(--bm-white); padding: 12px 0; scrollbar-color: rgba(255, 255, 255, 0.35) transparent; }
-.bm .bm-nav { min-height: 36px; padding: 0 16px; color: var(--bm-white); font-weight: 600; font-size: var(--f2); }
-.bm .bm-nav.sub { padding-left: 36px; font-size: var(--f1); min-height: 32px; }
-.bm .bm-nav .bm-n, .bm-fgroup summary .bm-n { font-size: var(--f1); font-weight: 600; color: rgba(255, 255, 255, 0.55); font-variant-numeric: tabular-nums; }
-.bm .bm-nav:hover, .bm-fgroup summary:hover { background: rgba(255, 255, 255, 0.1); }
-.bm .bm-nav[aria-pressed="true"] { background: var(--bm-white); color: var(--bm-navy); font-weight: 800; }
-.bm .bm-nav[aria-pressed="true"] .bm-n { color: var(--bm-ink2); }
-.bm-navh { margin: 16px 0 4px; padding: 12px 16px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.55); }
-.bm-fgroup summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; cursor: pointer; list-style: none; font-size: var(--f2); font-weight: 600; }
+/* 옆 목록: Eagle, Raindrop 의 문법. 밝은 바탕, 줄마다 아이콘, 묶음은 화살표와 채운 폴더, 하위는 한 칸 들여 세로줄, 고른 줄만 옅게.
+   아이콘: Lucide (ISC, https://lucide.dev, 2026-12-22) folder, bookmark, users, layers */
+.bm-side { width: 240px; padding: 8px; }
+.bm .bm-nav { position: relative; min-height: 32px; padding: 0 8px 0 24px; justify-content: flex-start; font-size: var(--f1); font-weight: 500; }
+.bm .bm-nav > span:first-child, .bm-fgroup summary > span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.bm .bm-nav > span:first-child::before, .bm-fgroup summary > span:first-child::before { content: ''; flex: none; width: 16px; height: 16px; background: var(--bm-text2); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.bm .bm-nav { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E"); }
+.bm .bm-nav[data-scope="all"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 2 10 5-10 5L2 7z'/%3E%3Cpath d='m2 17 10 5 10-5'/%3E%3Cpath d='m2 12 10 5 10-5'/%3E%3C/svg%3E"); }
+.bm .bm-nav[data-scope="personal"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z'/%3E%3C/svg%3E"); }
+.bm .bm-nav[data-scope="collected"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
+.bm .bm-navwarn > span:first-child::before { display: none; }
+.bm .bm-nav .bm-n, .bm-fgroup summary .bm-n { margin-left: auto; font-size: var(--f1); font-weight: 500; color: var(--bm-text2); }
+.bm .bm-nav:hover, .bm-fgroup summary:hover { background: var(--bm-soft); }
+.bm .bm-nav[aria-pressed="true"] { background: var(--bm-accent-soft); color: var(--bm-text); font-weight: 700; }
+.bm .bm-nav[aria-pressed="true"] > span:first-child::before { background: var(--bm-accent); }
+.bm .bm-nav[aria-pressed="true"] .bm-n { color: var(--bm-text); }
+.bm-navh { margin: 16px 0 4px; padding: 0 8px; border: 0; font-size: var(--f1); font-weight: 700; color: var(--bm-text2); }
+.bm-fgroup summary { position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px 0 24px; cursor: pointer; list-style: none; font-size: var(--f1); font-weight: 700; --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E"); }
 .bm-fgroup summary::-webkit-details-marker { display: none; }
-.bm-fgroup summary::before { content: ''; flex: none; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
-.bm-fgroup[open] summary::before { transform: rotate(45deg); }
-.bm-fgroup summary .bm-n { margin-left: auto; }
-.bm .bm-fgroup summary:focus-visible { box-shadow: inset 0 0 0 2px var(--bm-white); }
-/* 묶음: 상위는 굵은 흰 줄, 하위는 어두운 상자 안의 작고 흐린 줄. 세로줄이 어디까지가 한 묶음인지 보임 */
-.bm .bm-fgroup summary { font-weight: 800; }
-.bm .bm-fgroup[open] > summary { background: rgba(0, 0, 0, 0.45); }
-.bm .bm-fgroup[open] { background: rgba(0, 0, 0, 0.35); margin-bottom: 12px; padding-bottom: 8px; }
-.bm .bm-fgroup .bm-nav { position: relative; min-height: 28px; padding-left: 44px; font-size: var(--f1); font-weight: 400; color: rgba(255, 255, 255, 0.75); }
-.bm .bm-fgroup .bm-nav::before { content: ""; position: absolute; left: 24px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.28); }
-.bm .bm-fgroup .bm-nav[aria-pressed="true"] { color: var(--bm-navy); font-weight: 800; }
-.bm .bm-fgroup .bm-nav[aria-pressed="true"]::before { background: var(--bm-accent); width: 4px; left: 23px; }
+.bm-fgroup summary::before { content: ''; position: absolute; left: 8px; width: 5px; height: 5px; border-right: 2px solid var(--bm-text2); border-bottom: 2px solid var(--bm-text2); transform: rotate(-45deg); }
+.bm-fgroup[open] > summary::before { transform: rotate(45deg); }
+.bm-fgroup summary > span:first-child::before { background: #d99b14; }
+.bm-fgroup[data-g="more"] summary { font-weight: 500; color: var(--bm-text2); }
+.bm-fgroup[data-g="more"] summary > span:first-child::before { display: none; }
+.bm .bm-fgroup .bm-nav { padding-left: 48px; }
+.bm .bm-fgroup .bm-nav::after { content: ''; position: absolute; left: 31px; top: 0; bottom: 0; width: 1px; background: var(--bm-line); }
+.bm .bm-fgroup[data-g="more"] .bm-nav { padding-left: 24px; }
+.bm .bm-fgroup[data-g="more"] .bm-nav::after { display: none; }
+.bm .bm-fgroup summary:focus-visible { box-shadow: inset 0 0 0 2px var(--bm-accent); }
