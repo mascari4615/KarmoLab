@@ -85,6 +85,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     /* 덱 목록은 덱 단추 밑에. 폰은 폭 전체 */
     condsEl.style.left = panel === 'deck' && !isPhone() ? deckBtn.offsetLeft + 'px' : '';
     deckBtn.setAttribute('aria-expanded', String(panel === 'deck'));
+    /* 옆 목록이 안 보이는 폭에서는 덱 단추가 그 목록을 왼쪽에 띄움 (CSS 가 .bm-conds 대신 보임) */
+    sideEl.closest('.bm')?.classList.toggle('decks-open', panel === 'deck');
     if (panel) paintRail();
   }
 
@@ -626,7 +628,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function onClick(e: MouseEvent): void {
     const at = e.target as HTMLElement;
     if (at.id === 'bm-q') return openPanel('cond');
-    if (panel && !at.closest('.bm-conds, [data-act="decks"]')) openPanel('');
+    if (panel && !at.closest('.bm-conds, .bm-side, [data-act="decks"]')) openPanel('');
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-open], a');
     if (S.pick && !(e.target as HTMLElement).closest('.bm-pop') && !(e.target as HTMLElement).closest('[data-act="dpick"]')) { S.pick = false; paintStrip(); }
     const card = (e.target as HTMLElement).closest<HTMLElement>('.bm-card');
@@ -648,6 +650,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       const k = t.dataset.nav;
       if (e.ctrlKey || e.metaKey || e.shiftKey) toggleTag('deck', k);
       else S.tags.deck = S.tags.deck.length === 1 && S.tags.deck[0] === k ? [] : [k];
+      openPanel('');
       return refilter();
     }
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }

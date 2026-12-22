@@ -868,8 +868,10 @@ test('사진이 여러 장이면 상세에 전부, 조건 목록은 검색 칸�
   assert.equal(await conds.isVisible(), false);
   await page.setViewportSize({ width: 860, height: 900 });
   await page.locator('[data-act="decks"]').click();
-  assert.equal(await conds.isVisible(), true);
-  assert.equal(await conds.locator('[data-chip^="s:"]').count(), 0, '좁은 창의 덱 목록에는 덱만');
+  assert.equal(await page.locator('.bm-side').isVisible(), true, '좁은 창의 덱 단추는 옆 목록을 띄움');
+  assert.equal(await conds.isVisible(), false);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.bm-side').isVisible(), false);
 });
 
 test('폰 폭에서 연 상세를 넓은 창으로 바꾸면 목록이 다시 눌림, j 뒤 Enter 는 보이는 카드를 엶', async (t) => {

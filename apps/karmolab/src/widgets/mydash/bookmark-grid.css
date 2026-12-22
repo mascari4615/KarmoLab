@@ -450,3 +450,19 @@ html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #
 .bm .bm-fgroup .bm-fgroup summary::before { left: 34px; }
 .bm .bm-fgroup .bm-fgroup .bm-nav { padding-left: 72px; }
 .bm .bm-fgroup .bm-fgroup .bm-nav::after { left: 55px; }
+
+/* 좁은 창: 덱 단추가 같은 폴더 목록을 왼쪽에 띄움 (칩 더미 대신) */
+@media (max-width: 899px) {
+  .bm.decks-open .bm-side { display: block; position: absolute; z-index: 25; left: 0; top: 57px; bottom: 0; width: min(300px, 85%); }
+  .bm.decks-open .bm-conds { display: none; }
+  .bm.decks-open .bm-nav, .bm.decks-open .bm-fgroup summary { min-height: 44px; }
+}
+@media (min-width: 900px) and (max-width: 1599px) {
+  .bm.has-detail.decks-open .bm-side { display: block; position: absolute; z-index: 25; left: 0; top: 57px; bottom: 0; }
+  .bm.has-detail.decks-open .bm-conds { display: none; }
+}
+/* 조건 목록 안 날짜 줄은 넘치면 다음 줄로 */
+.bm-conds > * { min-width: 0; }
+.bm-conds .bm-dayline, .bm-conds .bm-arrs { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 어두운 판은 그림자만으로 카드 경계가 안 보여 선을 둠 */
+html[data-site="dash"][data-theme="dark"] .bm-card { border-color: var(--bm-line); }
