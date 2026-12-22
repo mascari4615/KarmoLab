@@ -1,15 +1,21 @@
 // 시험 전용. 실제 HTTP 로 띄운 계정 서버 한 벌
 import type { TestContext } from 'node:test';
 import { createPublicServer } from './app.ts';
+import { createInternalServer } from './internal.ts';
+import { serviceKeys } from './service-keys.ts';
 import { AuthDb } from './db.ts';
 import { relyingParty } from './passkey.ts';
 import type { Deps } from './routes/context.ts';
 import { createStore } from './store/index.ts';
+import { Tickets } from './ticket.ts';
 import { listen } from './test-listen.ts';
 import { tempDir } from './testing.ts';
 
 export const BLOG = 'https://blog.mascari4615.com';
 export const GG = 'https://karmogg.mascari4615.com';
+
+export const KEY_KL = 'k'.repeat(40);
+export const KEY_GG = 'g'.repeat(40);
 
 export const discordUser = { discordId: '42', username: 'kar', displayName: '카모', avatarUrl: 'https://cdn.discordapp.com/avatars/42/a.png' };
 
@@ -28,13 +34,18 @@ export async function startAuth(t: TestContext, overrides: Partial<Deps> = {}) {
     oauth: { clientId: 'cid', clientSecret: 'sec', redirectUri: 'https://auth.mascari4615.com/auth/discord/callback', ready: true },
     rp: relyingParty({}),
     fetcher: fakeDiscord,
+    tickets: new Tickets(() => clock.at),
     ...overrides,
   };
   const server = createPublicServer(deps);
   const base = await listen(server);
+  const internal = createInternalServer(deps, serviceKeys({ AUTH_KEY_KL: KEY_KL, AUTH_KEY_KARMOGG: KEY_GG }));
+  const internalBase = await listen(internal);
   t.after(() => {
-    server.close();
-    server.closeAllConnections();
+    for (const s of [server, internal]) {
+      s.close();
+      s.closeAllConnections();
+    }
     db.close();
   });
 
@@ -56,5 +67,11 @@ export async function startAuth(t: TestContext, overrides: Partial<Deps> = {}) {
       redirect: 'manual',
     });
   };
-  return { db, store, clock, deps, base, call, signIn };
+  const inside = (path: string, key: string | null = KEY_KL, body?: unknown) =>
+    fetch(internalBase + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  return { db, store, clock, deps, base, call, signIn, inside };
 }

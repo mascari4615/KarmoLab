@@ -8,6 +8,7 @@ import type { Account } from '../store/accounts.ts';
 import { deviceLabel, type EventKind } from '../store/events.ts';
 import type { Store } from '../store/index.ts';
 import type { LiveSession } from '../store/sessions.ts';
+import type { Tickets } from '../ticket.ts';
 
 export const SESSION_COOKIE = '__Host-karmo_auth';
 
@@ -16,6 +17,7 @@ export interface Deps {
   oauth: OauthConfig;
   rp: RelyingParty;
   fetcher: typeof fetch;
+  tickets: Tickets;
 }
 
 export interface Ctx {

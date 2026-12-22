@@ -7,6 +7,7 @@ import { REQUEST_ID_HEADER, sendJson } from './http/respond.ts';
 import type { Deps, Route } from './routes/context.ts';
 import { loginRoutes } from './routes/login.ts';
 import { meRoutes } from './routes/me.ts';
+import { ticketRoutes } from './routes/ticket.ts';
 
 function match(routes: Route[], method: string, pathname: string): { route: Route; param: string } | null {
   for (const route of routes) {
@@ -25,7 +26,7 @@ function match(routes: Route[], method: string, pathname: string): { route: Rout
 const allowed = (origin: string, pathname: string): boolean => isSiteOrigin(origin) || (pathname === '/auth/ticket' && isTicketOrigin(origin));
 
 export function createPublicServer(deps: Deps): http.Server {
-  const routes = [...loginRoutes(deps), ...meRoutes(deps)];
+  const routes = [...loginRoutes(deps), ...meRoutes(deps), ...ticketRoutes(deps)];
 
   return http.createServer(async (req, res) => {
     try {
