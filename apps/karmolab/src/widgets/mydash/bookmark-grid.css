@@ -430,3 +430,11 @@ html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #
 .bm-fgroup[open] summary::before { transform: rotate(45deg); }
 .bm-fgroup summary .bm-n { margin-left: auto; }
 .bm .bm-fgroup summary:focus-visible { box-shadow: inset 0 0 0 2px var(--bm-white); }
+/* 묶음: 상위는 굵은 흰 줄, 하위는 어두운 상자 안의 작고 흐린 줄. 세로줄이 어디까지가 한 묶음인지 보임 */
+.bm .bm-fgroup summary { font-weight: 800; }
+.bm .bm-fgroup[open] > summary { background: rgba(0, 0, 0, 0.45); }
+.bm .bm-fgroup[open] { background: rgba(0, 0, 0, 0.35); margin-bottom: 12px; padding-bottom: 8px; }
+.bm .bm-fgroup .bm-nav { position: relative; min-height: 28px; padding-left: 44px; font-size: var(--f1); font-weight: 400; color: rgba(255, 255, 255, 0.75); }
+.bm .bm-fgroup .bm-nav::before { content: ""; position: absolute; left: 24px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.28); }
+.bm .bm-fgroup .bm-nav[aria-pressed="true"] { color: var(--bm-navy); font-weight: 800; }
+.bm .bm-fgroup .bm-nav[aria-pressed="true"]::before { background: var(--bm-accent); width: 4px; left: 23px; }
