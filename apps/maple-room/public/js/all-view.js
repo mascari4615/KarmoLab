@@ -1,16 +1,17 @@
 // 전체 기록 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-all.test.ts). 붙이기와 누르기는 home.js, 모양은 css/all.css
-// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다, 순위표, 소식, 맞대결
+// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 맞대결
 // - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
 import { esc, visible, lastPoint, state, allHash, roomHash, viewHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged } from './home-view.js';
+import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains } from './home-view.js';
+export { dailyGains };
 
 export const PAGES = {
   tft: [['recent', '최근'], ['board', '순위표'], ['games', '같이한 판'], ['versus', '맞대결']],
-  maple: [['recent', '날마다'], ['board', '순위표'], ['games', '소식'], ['versus', '맞대결']],
+  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '맞대결']],
 };
 /** 모르는 이름이면 첫 쪽 */
 export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? view : PAGES[game][0][0]);
@@ -150,14 +151,6 @@ function tftVersus(room, list, ui, now) {
 
 // ---- 메이플 ----
 
-/** 하루마다 얻은 경험치 (억). 멤버 id -> [{ d, gain }] 최신순. 전날 값이 비거나, 기록이 빠져 서버가 채운 날 (filled) 이 끼면 뺌 */
-export function dailyGains(race) {
-  return new Map(race.lines.map((l) => [l.memberId, race.dates.flatMap((d, i) => {
-    if (l.filled?.includes(d) || l.filled?.includes(race.dates[i - 1])) return [];
-    const now = l.values[i], before = l.values[i - 1];
-    return i && now != null && before != null ? [{ d, gain: now - before }] : [];
-  }).reverse()]));
-}
 const gainText = (v) => `${v > 0 ? '+' : ''}${eok(v)}`;
 const scene = (html, cls = '') => `<div class="h-stage a-stage${cls}"><img class="map" src="img/scene/maple" alt="">${html}</div>`;
 const paces = (d) => new Map((d.hexagon?.members ?? []).map((h) => [h.memberId, h.raw?.pace]));
@@ -179,7 +172,7 @@ function mapleRecent(list, d, ui) {
     const lv = me.series.find((s) => s.d === g.d)?.lv;
     return `<div class="a-dy"><time>${md(g.d)}</time><div class="bar"><i style="width:${(max > 0 && g.gain > 0 ? (g.gain / max) * 100 : 0).toFixed(1)}%"></i></div><b>${gainText(g.gain)}</b><span style="${placeColor(place || 8)}">${place && same.length > 1 ? `${place}등` : ''}</span><small>${lv ? `Lv.${lv}` : ''}</small></div>`;
   });
-  return stage + inside(`<div class="a-top">${top}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? `등수는 그날 친구들 가운데${line?.filled ? ', 기록이 빠진 날은 뺌' : ''}` : '')}${rows.length ? some(rows, FIRST.days, ui, 'days') : `<p class="h-say">${d.firstDay || lastPoint(me) ? '기록 이틀째부터 나옴' : '이번 시즌 기록 없음'}</p>`}</div>`);
+  return stage + inside(`<div class="a-top">${top}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? `등수는 그날 친구들 가운데${line?.filled ? ', 기록이 빠진 날은 뺌' : ''}` : '')}${rows.length ? some(rows, FIRST.days, ui, 'days') : `<p class="h-say">${d.firstDay || lastPoint(me) ? '기록 이틀째부터 나옴' : '이번 시즌 기록 없음'}</p>`}</div>${mapleNews(list, d, ui)}`);
 }
 
 function mapleBoard(list, d, ui) {
@@ -198,14 +191,13 @@ function mapleBoard(list, d, ui) {
   return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세')}${table(cols, list, ui.sort, who)}</div>`);
 }
 
+/** 날마다 쪽 아래의 소식 (날짜로 묶음). 꾸준왕은 날마다 같은 줄이 되풀이돼 뺌 */
 function mapleNews(list, d, ui) {
   const by = new Map(list.map((m) => [m.id, m]));
-  const on = by.has(ui.pick) ? ui.pick : '';
-  // 꾸준왕은 날마다 같은 줄이 되풀이돼 뺌
   const items = (d.news ?? []).flatMap((g) => g.items.map((it) => ({ ...it, day: g.d }))).filter((n) => by.has(n.memberId) && !/^title:steady/.test(n.kind));
-  const list2 = items.filter((n) => !on || n.memberId === on);
-  const rows = list2.map((n, i) => { const first = n.day !== list2[i - 1]?.day; return `${first ? `${i ? '</div></div>' : ''}<div class="a-nd"><h3 class="a-day">${md(n.day)}</h3><div>` : ''}<div class="h-nw">${face(by.get(n.memberId))}<span>${esc(newsText(n.text).replace(/^오늘 (?=가장 많이)/, '하루에 '))}</span></div>`; });
-  return inside(`<div class="a-sec">${head('소식')}${items.length ? picks(list, on, 'pick', '모두') : ''}${rows.length ? some(rows, FIRST.news, ui, 'news', '</div></div>') : '<p class="h-say">아직 없음</p>'}</div>`);
+  if (!items.length) return '';
+  const rows = items.map((n, i) => { const first = n.day !== items[i - 1]?.day; return `${first ? `${i ? '</div></div>' : ''}<div class="a-nd"><h3 class="a-day">${md(n.day)}</h3><div>` : ''}<div class="h-nw">${face(by.get(n.memberId))}<span>${esc(newsText(n.text).replace(/^오늘 (?=가장 많이)/, '하루에 '))}</span></div>`; });
+  return `<div class="h-sec">${head('모두의 소식')}${some(rows, FIRST.news, ui, 'news', '</div></div>')}</div>`;
 }
 
 function mapleVersus(list, d, ui) {
@@ -251,5 +243,5 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
   const name = PAGES.maple.find(([k]) => k === page)[1];
   if (!d) return top + inside(`<div class="a-sec" aria-busy="true">${head(name, '계산 중')}${people.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</div>`);
   if (d.error) return top + inside(`<div class="a-sec">${head(name)}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div>`);
-  return top + { recent: mapleRecent, board: mapleBoard, games: mapleNews, versus: mapleVersus }[page](mapleOrder(people, d), d, ui);
+  return top + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, ui);
 }

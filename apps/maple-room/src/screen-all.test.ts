@@ -170,12 +170,12 @@ describe('메이플', () => {
     assert.match(s, /친구0 1 : 1 더 얻은 날 친구1/);
     assert.match(s, /친구0가 총 경험치 1조 앞섬 최근 7일 평균이면 5일 뒤 역전/);
   });
-  it('소식: 날마다 묶고, 친구로 거르고, 되풀이되는 칭호는 뺌', () => {
-    const html = page('games', 2, d2);
+  it('소식은 날마다 쪽 아래: 날짜로 묶고, 되풀이되는 칭호는 뺌. 옛 소식 주소도 날마다로', () => {
+    const html = page('recent', 2, d2);
     assert.equal((html.match(/<div/g) ?? []).length, (html.match(/<\/div>/g) ?? []).length);
-    assert.match(seen(html), /12\/20 .*275 달성 12\/19 .*하루에 가장 많이 오른 친구1/);
+    assert.match(seen(html), /모두의 소식 12\/20 .*275 달성 12\/19 .*하루에 가장 많이 오른 친구1/);
     assert.doesNotMatch(html, /꾸준왕|3일 연속/);
-    assert.doesNotMatch(seen(page('games', 2, d2, { pick: 'm1' })), /275/);
+    assert.equal(page('games', 2, d2), html);
   });
   it('계산 중, 실패, 첫날, 많은 친구, 빈 방에도 네 쪽 모두 그려짐', () => {
     for (const view of VIEWS) {

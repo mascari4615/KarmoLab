@@ -8,7 +8,7 @@ import { tftHome, mapleHome } from './home-view.js';
 import { allPage, nav } from './all-view.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, news: false, mode: '', kind: '', sort: '', pick: '', gm: null, pair: '', n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', sort: '', pick: '', gm: null, pair: '', n: {} });
 let ui = fresh(), where = '', last = '', page = '';
 
 /** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */

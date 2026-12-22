@@ -2,7 +2,7 @@
  * 방 첫 화면 (public/js/home-view.js) 시험. 실제 응답 모양의 작은 자료로 글만 만들어 봄.
  * - 주소: 첫 화면, 전체 기록 (/all), 상세가 서로 안 섞임
  * - 롤토체스: 점수 순, 배치 전은 뒤, 맞대결, 같이한 판 없음, 그림 없음
- * - 메이플: 계산 중, 실패, 많은 친구, 곧 추월
+ * - 메이플: 계산 중, 실패, 많은 친구, 위아래 승부, 기록이 빈 친구
  * - 이름은 늘 글자로 (태그가 안 먹힘)
  */
 import { describe, it, afterEach } from 'node:test';
@@ -115,24 +115,38 @@ describe('메이플 첫 화면', () => {
     assert.match(html, /data-key="retry"/);
     assert.doesNotMatch(html, /data-key="more"/);
   });
-  it('친구가 많으면 마을에는 여섯, 오늘 1등은 늘 있음. 달리기에는 전부', () => {
-    const html = v.mapleHome(room(9), result(9), ui({ more: true }));
-    assert.equal((html.match(/class="h-ch[ "]/g) ?? []).length, 6);
-    assert.match(html, /class="h-ch best"[\s\S]*?친구8/);
-    assert.equal((html.match(/class="h-lane"/g) ?? []).length, 9);
-    assert.doesNotMatch(html, /undefined|NaN/);
+  it('순위 줄은 전부, 고른 친구가 마을에. 오늘 1등일 때만 말풍선', () => {
+    const html = v.mapleHome(room(9), result(9), ui());
+    assert.equal((html.match(/class="m-row[ "]/g) ?? []).length, 9);
+    assert.match(html, /class="tag">친구0</);
+    assert.doesNotMatch(html, /h-bub/);
+    assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /h-bub[\s\S]*\+9억[\s\S]*class="tag">친구8</);
+    assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
   });
-  it('곧 추월은 가장 이른 하나, 없으면 칸째 없음', () => {
-    assert.match(seen(v.mapleHome(room(3), result(3), ui())), /곧 추월 3일 뒤 친구2가 친구1를/);
-    assert.doesNotMatch(v.mapleHome(room(2), result(2), ui()), /곧 추월/);
+  it('위아래 승부: 바로 위아래 둘씩, 더 얻은 날 수와 오늘 격차, 역전 예상', () => {
+    const s = seen(v.mapleHome(room(3), result(3), ui()));
+    assert.match(s, /친구0 1위 대 2위 1 : 0 .*?친구1 오늘 격차 1억 줄음, 9일 뒤 역전/);
+    assert.match(s, /친구1 2위 대 3위 1 : 0 .*?친구2 오늘 격차 1억 줄음, 3일 뒤 역전/);
   });
-  it('오늘이나 어제 기록이 빈 사람: 마지막 값까지 막대, 오늘 몫은 안 칠함, 기록 없으면 짧은 줄', () => {
-    const d = result(3);
-    d.race.lines[0].values = [8, null as any]; d.race.lines[1].values = [null as any, 9]; d.race.lines[2].values = [null as any, null as any];
+  it('목표 레벨: 먼저 닿을 순서, 예상 없음은 뒤로, 모두 닿으면 칸째 없음', () => {
+    const goal = (rows: object[]) => ({ ...result(3), reachForecast: { target: 280, rows } });
+    const some = goal([{ memberId: 'm0', days: null, date: null, reached: false }, { memberId: 'm1', days: 9, date: '2026-12-29', reached: false }, { memberId: 'm2', days: 0, date: null, reached: true }]);
+    assert.match(seen(v.mapleHome(room(3), some, ui())), /280 먼저 찍기 최근 속도로 예상 .*친구2 Lv.270 도착 .*친구1 Lv.270 9일 뒤 12\/29 .*친구0 Lv.270 - /);
+    assert.doesNotMatch(v.mapleHome(room(1), goal([{ memberId: 'm0', reached: true }]), ui()), /먼저 찍기/);
+  });
+  it('기록이 빈 날과 늦은 친구: 등수 칸은 -, 오늘에는 안 셈, 그래프는 있는 값만', () => {
+    const d = result(3) as any;
+    d.race.lines[0].values = [8, null]; d.race.lines[2].values = [null, null];
+    d.exp.m0.d = '2026-12-19'; d.exp.m1.d = '2026-12-20'; delete d.exp.m2;
     const html = v.mapleHome(room(3), d, ui());
-    const bars = [...html.matchAll(/<i style="width:([\d.]+)%"><\/i><i style="left:[\d.]+%;width:([\d.]+)%">/g)].map((m: any) => [m[1], m[2]]);
-    assert.deepEqual(bars, [['100.0', '0.0'], ['88.9', '0.0']]);
-    assert.match(html, /h-lane none[\s\S]*이번 시즌 기록 없음/);
+    assert.match(seen(html), /친구0, 친구2: 오늘 기록 없음/);
+    assert.equal((html.match(/<polyline/g) ?? []).length, 2);
+    assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
+  });
+  it('첫날과 혼자인 방', () => {
+    const first = { ...result(2), firstDay: true, race: { dates: ['2026-12-20'], lines: [{ memberId: 'm0', values: [0] }, { memberId: 'm1', values: [0] }] }, rivals: {} };
+    for (const html of [v.mapleHome(room(2), first, ui()), v.mapleHome(room(1), result(1), ui())]) assert.doesNotMatch(html, /undefined|null|NaN|Infinity|위아래 승부/);
+    assert.match(seen(v.mapleHome(room(2), first, ui())), /기록 이틀째부터 나옴/);
   });
   it('조사', () => {
     assert.equal(v.josa('마보갓맛', '이', '가'), '마보갓맛이');
