@@ -11,7 +11,7 @@ export type GridOptions = {
   today: string;
   /** 카드 하나의 HTML */
   html: (it: RoomItem) => string;
-  /** 이름순이면 날짜 묶음 없이 한 덩어리 */
+  /** 이름순이나 갤러리 보기면 날짜 묶음 없이 한 덩어리 */
   flat: () => boolean;
 };
 
@@ -20,10 +20,18 @@ export function createGrid(host: HTMLElement, opt: GridOptions) {
   let date = '';
   let shown = 0;
   let totals = new Map<string, number>();
+  /* 벽돌 보기는 카드 높이가 제각각. 격자 줄을 잘게 쪼개 카드마다 제 높이만큼 차지 (덧붙여도 앞 카드가 안 움직이고 읽는 순서가 왼쪽에서 오른쪽) */
+  const sized = new ResizeObserver((entries) => {
+    for (const e of entries) {
+      const card = e.target as HTMLElement;
+      card.style.gridRowEnd = card.offsetHeight ? 'span ' + Math.ceil((card.offsetHeight + 16) / 4) : '';
+    }
+  });
   return {
     /** 비우고 새 목록으로 시작 (날짜별 합계를 이때 정함) */
     reset(list: RoomItem[]): void {
       host.textContent = '';
+      sized.disconnect();
       row = null; date = ''; shown = 0; totals = new Map();
       for (const it of list) totals.set(dayOf(it), (totals.get(dayOf(it)) || 0) + 1);
     },
@@ -43,8 +51,13 @@ export function createGrid(host: HTMLElement, opt: GridOptions) {
           host.appendChild(section);
         }
         row.insertAdjacentHTML('beforeend', opt.html(it));
+        if (host.dataset.look === 'wall') sized.observe(row.lastElementChild as Element);
       }
       shown = Math.min(to, list.length);
+    },
+    /** 카드 하나를 새로 그려 갈아 끼운 뒤 */
+    watch(card: Element): void {
+      if (host.dataset.look === 'wall') sized.observe(card);
     },
   };
 }

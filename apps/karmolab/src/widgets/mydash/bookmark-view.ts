@@ -116,6 +116,22 @@ export function md(date: string): string {
   return date.slice(5).replace('-', '.');
 }
 
+export type Look = 'list' | 'grid' | 'wall';
+
+/* Lucide (ISC, https://lucide.dev, 2026-12-22) list, layout-grid, layout-dashboard */
+const LOOKS: Array<[Look, string, string]> = [
+  ['list', '목록', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
+  ['grid', '격자', '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'],
+  ['wall', '벽돌', '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'],
+];
+
+/** 목록을 보는 방식 세 가지 */
+export function lookHtml(on: Look): string {
+  return '<div class="bm-looks" role="group" aria-label="보기">' + LOOKS.map(([key, label, path]) =>
+    '<button type="button" class="bm-look" data-act="look-' + key + '" aria-pressed="' + (key === on) + '" aria-label="' + label + ' 보기" title="' + label + ' 보기">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg></button>').join('') + '</div>';
+}
+
 /** 방의 틀. 검색 칸은 다시 그리지 않음 (초점, 캐럿, 한글 조합 유지) */
 export function roomShell(q: string): string {
   return '<header class="bm-strip"><button type="button" class="bm-mbtn" data-act="menu" aria-label="메뉴" title="메뉴 (Esc)"><i></i><i></i><i></i></button>' +

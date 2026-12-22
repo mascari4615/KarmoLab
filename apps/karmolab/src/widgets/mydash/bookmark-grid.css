@@ -466,3 +466,33 @@ html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #
 .bm-conds .bm-dayline, .bm-conds .bm-arrs { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 어두운 판은 그림자만으로 카드 경계가 안 보여 선을 둠 */
 html[data-site="dash"][data-theme="dark"] .bm-card { border-color: var(--bm-line); }
+
+/* 보기 셋: 목록 (가로 카드), 격자 (위 그림, 아래 제목, 같은 높이), 벽돌 (핀터레스트처럼 제 높이대로) */
+.bm-looks { display: flex; margin-left: auto; }
+.bm-look { width: 40px; height: 40px; display: grid; place-items: center; background: var(--bm-card); border: 1px solid var(--bm-line); margin-left: -1px; color: var(--bm-text2); }
+.bm-look svg { width: 20px; height: 20px; }
+.bm-look[aria-pressed="true"] { background: var(--bm-navy); border-color: var(--bm-navy); color: var(--bm-on-ink); }
+.bm-looks ~ button { margin-left: 0; }
+
+[data-look="grid"] .bm-cards, [data-look="wall"] .bm-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+[data-look="grid"] .bm-card, [data-look="wall"] .bm-card { display: flex; flex-direction: column; gap: 8px; }
+[data-look="grid"] .bm-card { height: 280px; }
+[data-look="grid"] .bm-card:not(.is-text) .bm-pic { flex: 1; width: 100%; height: auto; min-height: 0; }
+[data-look="grid"] .bm-card:not(.is-text) .bm-cap { flex: none; }
+[data-look="grid"] .bm-card .bm-snip { -webkit-line-clamp: 8; max-height: 160px; }
+
+[data-look="wall"] .bm-cards { grid-auto-rows: 4px; row-gap: 0; align-items: start; }
+[data-look="wall"] .bm-card { height: auto; grid-row-end: span 60; }
+[data-look="wall"] .bm-card:not(.is-text) .bm-pic { width: 100%; height: auto; min-height: 96px; }
+[data-look="wall"] .bm-card:not(.is-text) .bm-pic img { height: auto; min-height: 96px; max-height: 420px; }
+[data-look="wall"] .bm-card.is-text .bm-pic { flex: none; }
+[data-look="wall"] .bm-card .bm-snip { -webkit-line-clamp: 12; max-height: 240px; }
+[data-look="wall"] .bm-card .bm-ttl { -webkit-line-clamp: 3; }
+
+@media (max-width: 860px) {
+  /* 폰은 지금 보기 하나만 두고 누를 때마다 다음 보기 */
+  .bm-look[aria-pressed="false"] { display: none; }
+  [data-look="grid"] .bm-cards, [data-look="wall"] .bm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  [data-look="wall"] .bm-cards { row-gap: 0; }
+  [data-look="grid"] .bm-card { height: 220px; }
+}

@@ -1026,3 +1026,21 @@ test('문서가 곧 카드: 목록에서 뜨고 베껴 묶은 카드는 빠지�
   assert.deepEqual(await page.evaluate(() => window.bookmarkWrites), []);
   assert.deepEqual(errors, []);
 });
+
+test('보기: 격자와 벽돌로 바꾸면 카드가 여러 열로 서고, 다시 열어도 남음', async (t) => {
+  const { page, errors } = await open(t);
+  const lefts = () => page.locator('.bm-card').evaluateAll((list) => new Set(list.map((el) => Math.round(el.getBoundingClientRect().left))).size);
+  await page.locator('[data-act="look-grid"]').click();
+  assert.equal(await page.locator('[data-groups]').getAttribute('data-look'), 'grid');
+  assert.ok((await lefts()) >= 3);
+  await page.locator('[data-act="look-wall"]').click();
+  await page.waitForFunction(() => [...document.querySelectorAll('.bm-card')].every((el) => el.style.gridRowEnd));
+  const overlap = await page.locator('.bm-card').evaluateAll((list) => {
+    const r = list.map((el) => el.getBoundingClientRect());
+    return r.some((a, i) => r.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+  });
+  assert.equal(overlap, false);
+  assert.equal(await page.locator('.bm-group').count(), 1);
+  assert.equal(await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.look')), 'wall');
+  assert.deepEqual(errors, []);
+});
