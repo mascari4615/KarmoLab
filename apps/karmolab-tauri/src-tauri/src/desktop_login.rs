@@ -9,7 +9,10 @@
 //!
 //! 그래서: 브라우저로 내보내되, **되돌아올 자리**를 앱이 그 순간만 연다. 127.0.0.1 의
 //! 임시 포트 하나 → 서버가 「다른 기기 로그인 코드」를 실어 되돌려 보냄 → 앱이 그 코드를
-//! 자기 웹뷰에 건네고, 웹뷰가 `/kl/auth/link` 로 세션을 받아 온다(쿠키가 웹뷰 통에 앉는다).
+//! 자기 웹뷰에 건네고, 웹뷰가 계정 서버의 `/auth/link` 로 세션을 받아 온다(쿠키가 웹뷰 통에 앉는다).
+//!
+//! 옮기는 동안 두 서버를 다 받음: 새 계정 서버 (`auth.mascari4615.com`) 와 옛 봇 (`bot.mascari4615.com`).
+//! 옮기기 전에 내는 앱이 양쪽 화면과 다 붙어야 함. 옮긴 뒤의 판에서 봇 쪽 제거
 //!
 //! 새 계정 장치는 만들지 않았다 — 이미 있는 링크 코드(한 번 쓰면 사라짐·수 분)를 그대로 쓴다.
 //! 포트는 매번 다르고(고정 포트 선점 다툼 0), `nonce` 로 우리가 낸 요청만 받는다.
@@ -18,10 +21,24 @@ use std::time::{Duration, Instant};
 use tauri::{Manager, Url};
 use tiny_http::{Header, Response, Server};
 
-/// 되돌아올 경로. 서버(`karmolab-api.ts`)의 `DESKTOP_CALLBACK_PATH` 와 **같은 값**이어야 한다.
+/// 되돌아올 경로. 서버 (`apps/auth/src/http/origins.ts`) 의 `DESKTOP_CALLBACK_PATH` 와 **같은 값** 필수
 const CALLBACK_PATH: &str = "/kl/desktop-callback";
 /// 사람이 브라우저에서 로그인을 끝낼 때까지 기다리는 시간. 지나면 문을 닫는다(포트 반납).
 const WAIT: Duration = Duration::from_secs(180);
+
+/// 계정 서버
+const AUTH_HOST: &str = "auth.mascari4615.com";
+/// 옮기기 전의 계정 서버 (봇)
+const LEGACY_HOST: &str = "bot.mascari4615.com";
+
+/// 디스코드 로그인을 시작하는 길. 서버마다 다름
+fn sign_in_path(base: &Url) -> &'static str {
+    if base.host_str() == Some(LEGACY_HOST) {
+        "/kl/auth/discord"
+    } else {
+        "/auth/discord"
+    }
+}
 
 /// 브라우저로 내보내도 되는 계정 서버인가 — 아무 주소나 열어 주는 손잡이가 되면 안 된다.
 fn allowed_api_base(url: &Url) -> bool {
@@ -29,8 +46,8 @@ fn allowed_api_base(url: &Url) -> bool {
         return false;
     };
     match url.scheme() {
-        "https" => host == "bot.mascari4615.com",
-        // 로컬에서 봇을 띄워 놓고 붙이는 개발 경로 (`window.KARMOLAB_API_BASE`).
+        "https" => host == AUTH_HOST || host == LEGACY_HOST,
+        // 로컬에서 계정 서버를 띄워 놓고 붙이는 개발 경로 (`window.KARMOLAB_AUTH_BASE`)
         "http" => host == "localhost" || host == "127.0.0.1",
         _ => false,
     }
@@ -110,7 +127,7 @@ pub fn desktop_login_start(app: tauri::AppHandle, api_base: String) -> Result<()
     let return_url = format!("http://127.0.0.1:{port}{CALLBACK_PATH}?nonce={nonce}");
 
     let mut auth = base.clone();
-    auth.set_path("/kl/auth/discord");
+    auth.set_path(sign_in_path(&base));
     auth.query_pairs_mut().clear().append_pair("return", &return_url);
     open::that(auth.as_str()).map_err(|e| format!("브라우저를 못 열었어요: {e}"))?;
 
@@ -160,7 +177,7 @@ pub fn desktop_login_start(app: tauri::AppHandle, api_base: String) -> Result<()
 
 #[cfg(test)]
 mod tests {
-    use super::{allowed_api_base, parse_callback, safe_code};
+    use super::{allowed_api_base, parse_callback, safe_code, sign_in_path};
     use tauri::Url;
 
     fn u(raw: &str) -> Url {
@@ -169,11 +186,20 @@ mod tests {
 
     #[test]
     fn only_our_account_server_goes_out_to_the_browser() {
+        assert!(allowed_api_base(&u("https://auth.mascari4615.com")));
         assert!(allowed_api_base(&u("https://bot.mascari4615.com")));
+        assert!(!allowed_api_base(&u("https://auth.mascari4615.com.evil.example.com")));
         assert!(!allowed_api_base(&u("https://yawnbot.mascari4615.com")));
         assert!(allowed_api_base(&u("http://127.0.0.1:8813")));
         assert!(!allowed_api_base(&u("https://evil.example.com")));
         assert!(!allowed_api_base(&u("https://bot.mascari4615.com.evil.example.com")));
+    }
+
+    #[test]
+    fn each_server_gets_its_own_sign_in_path() {
+        assert_eq!(sign_in_path(&u("https://auth.mascari4615.com")), "/auth/discord");
+        assert_eq!(sign_in_path(&u("http://127.0.0.1:4640")), "/auth/discord");
+        assert_eq!(sign_in_path(&u("https://bot.mascari4615.com")), "/kl/auth/discord");
     }
 
     #[test]
