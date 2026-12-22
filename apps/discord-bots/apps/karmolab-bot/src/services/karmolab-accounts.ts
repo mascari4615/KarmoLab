@@ -1,23 +1,19 @@
 /**
- * KarmoLab 계정 저장소 (TASK-KL-098 Cycle 1).
+ * KarmoLab 계정의 **사회 데이터** (기록, 발자국, 공개 범위, 명함, 작업실, 알림, 따라가기).
  *
- * 왜 있나: 지금까지 KarmoLab 의 도전과제, 뱃지, 연속기록은 **브라우저 안에만** 있었다
- * (`apps/karmolab/src/widgets/user.ts` 의 localStorage). 브라우저를 지우면 증발하고,
- * 남에게는 한 글자도 안 보인다. 내 기록이 남는다, 북적북적의 정반대다.
- * 이 파일이 그 기록의 새 정본이다.
+ * 신원 (id, handle, 이름, 그림, 디스코드) 과 로그인은 계정 서버 (`apps/auth`) 소유
+ * 여기는 `AccountMirror` 읽기 전용, 봇 로그인은 `BotSessions` 담당
+ * 부르는 쪽에 내주는 것은 둘을 합친 `Account`
  *
- * 왜 자체 계정인가 (사용자 결정 2026-08-07): 기록, 프로필의 소유는 우리 서버다.
- * 디스코드는 **로그인 수단 하나**로 붙을 뿐이라, 나중에 패스키, 다른 수단을 같은 계정에
- * 더 걸 수 있다 (`identities` 가 배열이 아니라 종류별 칸인 이유).
- *
- * 저장 위치 = `data/karmolab-accounts-state.json` (`.gitignore` 의 `data/*-state.json` 에 이미 걸림).
- * server-stats 와 같은 패턴. 프로세스가 죽어도 남고, 레포에는 안 올라간다.
+ * 저장 = `data/karmolab-social-state.json` (`{ version: 1, accounts: { <id>: SocialData } }`).
+ * 계정 서버의 옮기기, 되돌리기 도구가 읽고 쓰는 모양
  */
-import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
 import { PKG_ROOT } from '../paths';
-import type { StoredPasskey } from './karmolab-passkey';
+import { AccountMirror } from './karmolab-account-mirror';
+import type { AuthAccount } from './karmolab-auth-client';
+import { BotSessions } from './karmolab-bot-sessions';
+import { readStateFile, writeStateFile } from './karmolab-state-file';
 
 /** 도구들이 쌓는 기록. 브라우저에 있던 모양을 그대로 받는다 (변환 없이 왕복). */
 export interface AccountRecords {
@@ -29,12 +25,6 @@ export interface AccountRecords {
   progress: Record<string, number>;
   /** 연속 기록. 트랙 id → 현재, 최장, 마지막 활동일 */
   streaks: Record<string, { current: number; longest: number; lastActivityDate: string | null }>;
-}
-
-export interface AccountIdentityDiscord {
-  discordId: string;
-  username: string;
-  linkedAt: string;
 }
 
 /**
@@ -72,32 +62,16 @@ function prevDayKey(key: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-export interface Account {
-  id: string;
-  /** 공개 주소에 쓰는 이름 (`/u/<handle>`). 소문자, 영숫자, `-`, `_` 만. */
-  handle: string;
-  displayName: string;
-  avatarUrl: string | null;
-  createdAt: string;
-  identities: { discord?: AccountIdentityDiscord };
+/** 봇이 갖는 것. 계정 id 마다 한 벌 */
+export interface SocialData {
   records: AccountRecords;
   recordsUpdatedAt: string | null;
-  /**
-   * 복구 코드. **들어오는 문이 하나뿐이면 그 문이 잠기는 날 계정을 통째로 잃는다.**
-   * 디스코드 계정을 잃거나 정지당하면 지금은 되찾을 방법이 하나도 없다.
-   *
-   * 원문은 저장하지 않는다. 되돌릴 수 없게 섞은 값만 둔다. 이 파일이 새어 나가도
-   * 그것으로는 아무도 로그인하지 못한다. 원문은 만들 때 딱 한 번 보여 준다.
-   */
-  recoveryCodes?: { hash: string; usedAt: string | null }[];
   /** 내가 언제 무엇을 열었나 (TASK-KL-152 C1). 없을 수 있다. 옛 계정은 이 칸 없이 저장돼 있다. */
   footprint?: AccountFootprint;
   /** 남에게 무엇을 보일지 (TASK-KL-152 C4). 없으면 지금까지처럼 전부 공개. */
   visibility?: Partial<AccountVisibility>;
   /** 프로필 꾸미기 (TASK-KL-152 C5). 안 채우면 지금과 똑같은 모습이다. */
   card?: ProfileCard;
-  /** 내 계정에 무슨 일이 있었나 (TASK-KL-152 C7). 최근 것부터. */
-  events?: AccountEvent[];
   /**
    * 내가 따라가는 사람 (TASK-KL-152 C8). handle 소문자.
    *
@@ -121,8 +95,6 @@ export interface Account {
   weeklyDm?: boolean;
   /** 마지막으로 보낸 주 (`YYYY-Www`). 같은 주에 두 번 보내지 않으려고 적는다. */
   weeklyDmSentWeek?: string;
-  /** 패스키 (TASK-KL-156 D7). 문이 하나뿐이면 그 문이 잠기는 날 계정을 잃는다. */
-  passkeys?: StoredPasskey[];
   /**
    * 작업실에 건 것 (TASK-KL-182 F3, F4).
    *
@@ -134,6 +106,9 @@ export interface Account {
   /** 어떤 알림을 받을까 (TASK-KL-175 E1). 없으면 지금까지처럼 전부 받는다. */
   notify?: Partial<NotifyPrefs>;
 }
+
+/** 신원 사본 + 사회 데이터 */
+export type Account = AuthAccount & SocialData;
 
 /**
  * 알림 종류 (TASK-KL-175 E1).
@@ -264,115 +239,15 @@ export const DEFAULT_VISIBILITY: AccountVisibility = {
   presence: false,
 };
 
-interface Session {
-  accountId: string;
-  createdAt: number;
-  expiresAt: number;
-  /** 어떤 기기, 브라우저인가 (TASK-KL-152 C6). 2곳이라는 숫자만으로는 끊을 결심을 못 한다. */
-  device?: string;
-  /** 이 로그인이 마지막으로 쓰인 시각. 몇 달 잠든 로그인을 알아볼 수 있어야 한다. */
-  lastSeenAt?: number;
-}
-
-/**
- * 보안 기록 (TASK-KL-152 C7).
- *
- * 내 계정에 무슨 일이 있었나를 계정 자신이 말할 수 있어야 한다. 로그인, 로그아웃, 복구코드
- * 사용은 지금까지 **아무 데도 안 남았다**. 남이 내 계정에 들어와도 알 방법이 없었다.
- *
- * 남기는 것은 **일어난 일과 기기 이름**뿐이다. 주소(IP)는 안 적는다. 있으면 언젠가 새고,
- * 없어도 내가 한 것인지는 시각과 기기로 충분히 가려진다.
- */
-export interface AccountEvent {
-  at: string;
-  kind: 'login' | 'logout' | 'recovery-used' | 'link-used' | 'name-changed' | 'visibility-changed' | 'sessions-revoked';
-  device?: string;
-  detail?: string;
-}
-
-/** 남기는 줄 수 상한. 오래된 것부터 버린다. 계정 파일이 끝없이 커지지 않게. */
-export const EVENT_KEEP = 50;
-
-/**
- * 브라우저가 밝힌 긴 문자열에서 **사람이 알아볼 이름**만 남긴다.
- * 원문을 그대로 두면 화면에 못 쓰고, 그 자체가 사람을 지목하는 표식이 된다.
- */
-export function deviceLabel(userAgent: unknown): string {
-  const ua = String(userAgent ?? '');
-  if (!ua) return '알 수 없는 기기';
-  const os =
-    /Windows/i.test(ua) ? 'Windows'
-    : /Android/i.test(ua) ? 'Android'
-    : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
-    : /Mac OS X|Macintosh/i.test(ua) ? 'macOS'
-    : /Linux/i.test(ua) ? 'Linux'
-    : '알 수 없는 기기';
-  const browser =
-    /Edg\//i.test(ua) ? 'Edge'
-    : /OPR\//i.test(ua) ? 'Opera'
-    : /Firefox\//i.test(ua) ? 'Firefox'
-    : /Chrome\//i.test(ua) ? 'Chrome'
-    : /Safari\//i.test(ua) ? 'Safari'
-    : '';
-  return browser ? `${os}, ${browser}` : os;
-}
-
-interface AccountsState {
+interface SocialState {
   version: 1;
-  accounts: Record<string, Account>;
-  /** `discord:<id>` → accountId. 로그인마다 전수 훑지 않으려고 둔다. */
-  identityIndex: Record<string, string>;
-  /** handle(소문자) → accountId. 중복 handle 방지 + 공개 프로필 조회. */
-  handleIndex: Record<string, string>;
-  sessions: Record<string, Session>;
+  accounts: Record<string, SocialData>;
 }
 
-const STATE_FILE = 'karmolab-accounts-state.json';
-
-/** 로그인 유지 기간. 도구 사이트는 어쩌다 한 번 오는 곳이라 짧으면 매번 다시 로그인이 된다. */
-export const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
-
-/** 보이는 이름 상한. 길면 목록이 깨지고, 긴 이름은 대개 장난이다. */
-export const DISPLAY_NAME_MAX = 24;
-
-/** 한 번에 만들어 주는 복구 코드 수. 적으면 금세 떨어지고, 많으면 아무도 안 챙긴다. */
-export const RECOVERY_CODE_COUNT = 8;
-
-/** 다른 기기 로그인 코드가 살아 있는 시간. 짧아야 한다. 화면에 떠 있는 동안만 쓰는 것이다. */
-export const LINK_CODE_TTL_MS = 5 * 60 * 1000;
-
-/** 사람이 옮겨 적을 코드. 헷갈리는 글자(0/O, 1/I/l)는 뺀다. */
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-function randomCode(length: number): string {
-  const bytes = crypto.randomBytes(length);
-  let out = '';
-  for (let i = 0; i < length; i += 1) out += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
-  return out;
-}
-
-/** 코드를 되돌릴 수 없게 섞는다. 사람이 적는 것이라 대소문자, 붙임표는 무시한다. */
-function hashCode(raw: string): string {
-  const normalized = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return crypto.createHash('sha256').update(`karmolab-code:${normalized}`).digest('hex');
-}
+const SOCIAL_FILE = 'karmolab-social-state.json';
 
 export function emptyRecords(): AccountRecords {
   return { achievements: [], badges: [], progress: {}, streaks: {} };
-}
-
-/**
- * 디스코드 사용자명 → 주소에 쓸 수 있는 handle.
- * 한글, 공백, 특수문자는 주소에서 깨지므로 떨어내고, 남는 게 없으면 임의 이름을 준다.
- */
-export function slugifyHandle(raw: string): string {
-  const base = String(raw ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 24);
-  return base.length >= 2 ? base : '';
 }
 
 /**
@@ -442,208 +317,123 @@ export interface PublicProfile {
 }
 
 export class KarmolabAccountStore {
-  private state: AccountsState;
+  private social: SocialState = { version: 1, accounts: {} };
+  /** 파일이 있는데 못 읽었으면 false. 덮어쓰지 않는다 */
+  private writable = true;
+  private readonly socialPath: string;
+  readonly mirror: AccountMirror;
+  readonly sessions: BotSessions;
 
-  /** 다른 기기 로그인 코드. 메모리에만. 몇 분짜리라 다시 뜨면 사라지는 게 맞다. */
-  private readonly linkCodes = new Map<string, { accountId: string; expiresAt: number }>();
-
-  constructor(private readonly statePath = path.join(PKG_ROOT, 'data', STATE_FILE)) {
-    this.state = this.load();
-    this.pruneSessions();
-  }
-
-  private load(): AccountsState {
+  constructor(dataDir = path.join(PKG_ROOT, 'data')) {
+    this.socialPath = path.join(dataDir, SOCIAL_FILE);
+    this.mirror = new AccountMirror(dataDir);
+    this.sessions = new BotSessions(dataDir);
     try {
-      if (fs.existsSync(this.statePath)) {
-        const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<AccountsState>;
-        return {
-          version: 1,
-          accounts: parsed.accounts ?? {},
-          identityIndex: parsed.identityIndex ?? {},
-          handleIndex: parsed.handleIndex ?? {},
-          sessions: parsed.sessions ?? {},
-        };
-      }
+      this.social = readStateFile<SocialState>(this.socialPath) ?? this.social;
     } catch (error) {
-      // 파일이 깨졌다고 로그인 자체를 못 하게 만들면 사이트가 통째로 멈춘다.
-      // 빈 상태로 계속 가되, 덮어쓰기 전에 사람이 볼 수 있게 크게 남긴다.
-      console.error('[karmolab-accounts] 상태 파일을 못 읽었다. 빈 상태로 시작한다:', error);
+      this.writable = false;
+      console.error('[karmolab-accounts] 사회 데이터를 못 읽었다. 저장을 멈춘다. 백업에서 되살릴 것:', error);
     }
-    return { version: 1, accounts: {}, identityIndex: {}, handleIndex: {}, sessions: {} };
   }
 
-  private save(): void {
+  private save(): boolean {
+    if (!this.writable) return false;
     try {
-      fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
-      // 같은 자리에 바로 쓰다가 프로세스가 죽으면 반쯤 쓰인 파일이 남아 다음 기동에서
-      // 계정 전체가 사라진다. 옆에 다 쓰고 갈아끼운다.
-      const tmp = `${this.statePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2) + '\n', 'utf-8');
-      fs.renameSync(tmp, this.statePath);
+      writeStateFile(this.socialPath, this.social);
+      return true;
     } catch (error) {
       console.error('[karmolab-accounts] 상태 저장 실패:', error);
+      return false;
     }
   }
 
-  private pruneSessions(): void {
-    const now = Date.now();
-    let removed = 0;
-    for (const [token, session] of Object.entries(this.state.sessions)) {
-      if (session.expiresAt <= now) {
-        delete this.state.sessions[token];
-        removed += 1;
-      }
-    }
-    if (removed > 0) this.save();
+  /** 계정 서버의 변경을 반영할 때. 못 적었으면 던져서 cursor 가 안 넘어가게 */
+  private saveOrThrow(): void {
+    if (!this.save()) throw new Error('사회 데이터를 저장하지 못함');
   }
 
-  /** 이미 쓰이는 handle 이면 뒤에 숫자를 붙여 비는 것을 찾는다. */
-  private uniqueHandle(desired: string): string {
-    const base = slugifyHandle(desired) || `karmo-${crypto.randomBytes(3).toString('hex')}`;
-    if (!this.state.handleIndex[base]) return base;
-    for (let n = 2; n < 1000; n += 1) {
-      const candidate = `${base}-${n}`;
-      if (!this.state.handleIndex[candidate]) return candidate;
-    }
-    return `${base}-${crypto.randomBytes(3).toString('hex')}`;
+  /** 쓰려는 자리. 계정이 없으면 null */
+  private edit(accountId: string): SocialData | null {
+    if (!this.mirror.byId(accountId)) return null;
+    return (this.social.accounts[accountId] ??= { records: emptyRecords(), recordsUpdatedAt: null });
   }
 
-  /**
-   * 디스코드로 들어온 사람을 계정에 잇는다. 처음이면 만들고, 있으면 표시 이름, 사진만 새로 맞춘다.
-   * 계정 정본은 우리 쪽이므로 handle 은 **처음 한 번만** 정해지고 이후 디스코드가 바뀌어도 안 흔들린다.
-   */
-  upsertFromDiscord(input: {
-    discordId: string;
-    username: string;
-    displayName: string;
-    avatarUrl: string | null;
-  }): Account {
-    const key = `discord:${input.discordId}`;
-    const existingId = this.state.identityIndex[key];
-    const now = new Date().toISOString();
-
-    if (existingId && this.state.accounts[existingId]) {
-      const account = this.state.accounts[existingId];
-      account.displayName = input.displayName || account.displayName;
-      account.avatarUrl = input.avatarUrl;
-      account.identities.discord = {
-        discordId: input.discordId,
-        username: input.username,
-        linkedAt: account.identities.discord?.linkedAt ?? now,
-      };
-      this.save();
-      return account;
-    }
-
-    const id = crypto.randomUUID();
-    const handle = this.uniqueHandle(input.username || input.displayName);
-    const account: Account = {
-      id,
-      handle,
-      displayName: input.displayName || input.username || handle,
-      avatarUrl: input.avatarUrl,
-      createdAt: now,
-      identities: { discord: { discordId: input.discordId, username: input.username, linkedAt: now } },
-      records: emptyRecords(),
-      recordsUpdatedAt: null,
-    };
-    this.state.accounts[id] = account;
-    this.state.identityIndex[key] = id;
-    this.state.handleIndex[handle] = id;
-    this.save();
-    return account;
+  private compose(identity: AuthAccount): Account {
+    return { records: emptyRecords(), recordsUpdatedAt: null, ...this.social.accounts[identity.id], ...identity };
   }
 
-  createSession(accountId: string, device?: string): { token: string; expiresAt: number } {
-    const token = crypto.randomBytes(32).toString('base64url');
-    const now = Date.now();
-    const expiresAt = now + SESSION_TTL_MS;
-    this.state.sessions[token] = { accountId, createdAt: now, expiresAt, device, lastSeenAt: now };
-    this.save();
-    return { token, expiresAt };
+  private all(): Account[] {
+    return this.mirror.all().map((identity) => this.compose(identity));
   }
 
-  /**
-   * 이 로그인이 방금 쓰였다 (TASK-KL-152 C6).
-   * 저장은 **하루 한 번**만 한다. 요청마다 파일을 쓰면 도구 한 번 열 때마다 디스크가 돈다.
-   */
-  touchSession(token: string | undefined | null, now: number = Date.now()): void {
-    if (!token) return;
-    const session = this.state.sessions[token];
-    if (!session) return;
-    if (session.lastSeenAt && now - session.lastSeenAt < 24 * 60 * 60 * 1000) return;
-    session.lastSeenAt = now;
-    this.save();
-  }
-
-  /** 무슨 일이 있었는지 한 줄 남긴다 (TASK-KL-152 C7). 주소(IP)는 안 적는다. 있으면 언젠가 샌다. */
-  noteEvent(accountId: string, kind: AccountEvent['kind'], input: { device?: string; detail?: string } = {}): void {
-    const account = this.state.accounts[accountId];
-    if (!account) return;
-    const events = account.events ?? [];
-    events.unshift({ at: new Date().toISOString(), kind, device: input.device, detail: input.detail });
-    account.events = events.slice(0, EVENT_KEEP);
-    this.save();
-  }
-
-  /** 내 보안 기록. 최근 것부터. */
-  eventsFor(accountId: string): AccountEvent[] {
-    return [...(this.state.accounts[accountId]?.events ?? [])];
-  }
-
-  /** 이 로그인 하나만 끊는다 (TASK-KL-152 C6). 이 기기만 빼고 전부로는 못 하는 일이 있다. */
-  revokeSession(accountId: string, sessionId: string): boolean {
-    for (const [token, session] of Object.entries(this.state.sessions)) {
-      if (session.accountId !== accountId) continue;
-      if (this.sessionId(token) !== sessionId) continue;
-      delete this.state.sessions[token];
-      this.save();
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * 화면에 내보낼 로그인 이름표.
-   * **토큰 자체는 절대 안 내보낸다**. 그걸 아는 사람은 그 계정으로 로그인할 수 있다.
-   */
-  private sessionId(token: string): string {
-    return crypto.createHash('sha256').update(`karmolab-session:${token}`).digest('hex').slice(0, 16);
+  createSession(accountId: string, authSessionId: string): { token: string; expiresAt: number } | null {
+    return this.sessions.create(accountId, authSessionId);
   }
 
   accountForSession(token: string | undefined | null): Account | null {
-    if (!token) return null;
-    const session = this.state.sessions[token];
-    if (!session) return null;
-    if (session.expiresAt <= Date.now()) {
-      delete this.state.sessions[token];
-      this.save();
-      return null;
-    }
-    return this.state.accounts[session.accountId] ?? null;
+    const id = this.sessions.accountId(token);
+    return id ? this.byId(id) : null;
   }
 
   destroySession(token: string | undefined | null): void {
-    if (!token || !this.state.sessions[token]) return;
-    delete this.state.sessions[token];
-    this.save();
+    this.sessions.destroy(token);
   }
 
   /**
-   * 보이는 이름 바꾸기.
-   *
-   * 지금까지 이름은 디스코드에서 온 것으로 **고정**이었다. 그런데 계정의 정본은 우리 쪽이고
-   * 디스코드는 들어오는 문 하나일 뿐이다. 문에 적힌 이름을 평생 달고 다닐 이유가 없다.
-   * 주소(handle)는 안 바꾼다: 남이 링크로 걸어 둔 자리가 깨진다.
+   * 지운 계정. 사회 데이터 폐기, 남의 따라가기와 막기에서 이름 제거
+   * 반복 호출해도 같은 결과
    */
-  setDisplayName(accountId: string, raw: unknown): Account | null {
-    const account = this.state.accounts[accountId];
-    if (!account) return null;
-    const name = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, DISPLAY_NAME_MAX);
-    if (!name) return null;
-    account.displayName = name;
-    this.save();
-    return account;
+  forgetAccount(accountId: string, handles: string[]): void {
+    delete this.social.accounts[accountId];
+    const gone = new Set(handles);
+    for (const data of Object.values(this.social.accounts)) {
+      if (data.following) data.following = data.following.filter((h) => !gone.has(h));
+      if (data.blocked) data.blocked = data.blocked.filter((h) => !gone.has(h));
+    }
+    this.saveOrThrow();
+    this.sessions.destroyAccount(accountId);
+  }
+
+  /**
+   * 계정 병합 (TASK-KL-156 D8).
+   *
+   * **아무것도 잃지 않는 방향으로만** 합친다: 기록은 합집합, 큰 쪽, 발자국은 날짜별 합,
+   * 따라가기/막기는 합집합. 합친 것과 지우는 것을 한 번에 적으므로, 같은 변경을 다시 받아도
+   * 같은 변경을 다시 받아도 발자국 이중 합산 없음
+   */
+  absorbAccount(keepId: string, mergedId: string, keepHandle: string, mergedHandle: string): void {
+    const gone = this.social.accounts[mergedId];
+    if (gone) {
+      const keep = (this.social.accounts[keepId] ??= { records: emptyRecords(), recordsUpdatedAt: null });
+      keep.records = mergeRecords(keep.records ?? emptyRecords(), gone.records ?? emptyRecords());
+      keep.recordsUpdatedAt = new Date().toISOString();
+
+      // 발자국은 날짜별 합. 두 계정을 번갈아 쓴 날이 하나로
+      const a = keep.footprint ?? { days: {}, tools: {}, firstSeenAt: null, lastSeenAt: null };
+      const b = gone.footprint ?? { days: {}, tools: {}, firstSeenAt: null, lastSeenAt: null };
+      const days: Record<string, number> = { ...a.days };
+      for (const [day, count] of Object.entries(b.days)) days[day] = (days[day] ?? 0) + count;
+      const tools: Record<string, number> = { ...a.tools };
+      for (const [id, count] of Object.entries(b.tools)) tools[id] = (tools[id] ?? 0) + count;
+      const firstSeen = [a.firstSeenAt, b.firstSeenAt].filter(Boolean).sort()[0] ?? null;
+      const lastSeen = [a.lastSeenAt, b.lastSeenAt].filter(Boolean).sort().pop() ?? null;
+      keep.footprint = { days, tools, firstSeenAt: firstSeen, lastSeenAt: lastSeen };
+
+      keep.following = [...new Set([...(keep.following ?? []), ...(gone.following ?? [])])];
+      keep.blocked = [...new Set([...(keep.blocked ?? []), ...(gone.blocked ?? [])])];
+      delete this.social.accounts[mergedId];
+    }
+    // 지운 이름을 따라가던, 막던 사람은 받는 쪽으로 이전
+    for (const [id, data] of Object.entries(this.social.accounts)) {
+      const rename = (list: string[]) =>
+        [...new Set(list.map((h) => (h === mergedHandle ? keepHandle : h)))]
+          .filter((h) => !(id === keepId && h === keepHandle))
+          .sort();
+      if (data.following) data.following = rename(data.following);
+      if (data.blocked) data.blocked = rename(data.blocked);
+    }
+    this.saveOrThrow();
+    this.sessions.destroyAccount(mergedId);
   }
 
   /**
@@ -653,7 +443,7 @@ export class KarmolabAccountStore {
    * 다녀간 날도 잔디에 칠해져야 한다. 도구를 안 연 날을 안 온 날로 적으면 거짓말이 된다.
    */
   noteFootprint(accountId: string, input: { toolId?: string | null; at?: Date } = {}): void {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return;
     const at = input.at ?? new Date();
     const key = kstDayKey(at);
@@ -700,7 +490,7 @@ export class KarmolabAccountStore {
     firstSeenAt: string | null;
     lastSeenAt: string | null;
   } {
-    const account = this.state.accounts[accountId];
+    const account = this.byId(accountId);
     const footprint = account?.footprint;
     const days = { ...(footprint?.days ?? {}) };
     const tools = { ...(footprint?.tools ?? {}) };
@@ -734,135 +524,9 @@ export class KarmolabAccountStore {
     };
   }
 
-  /** 지금 살아 있는 내 로그인들. 어디서 로그인돼 있나를 볼 수 있어야 끊을 수도 있다. */
-  sessionsFor(
-    accountId: string,
-    currentToken: string | null = null,
-  ): { id: string; createdAt: string; lastSeenAt: string | null; device: string; current: boolean }[] {
-    const now = Date.now();
-    return Object.entries(this.state.sessions)
-      .filter(([, session]) => session.accountId === accountId && session.expiresAt > now)
-      .map(([token, session]) => ({
-        id: this.sessionId(token),
-        createdAt: new Date(session.createdAt).toISOString(),
-        lastSeenAt: session.lastSeenAt ? new Date(session.lastSeenAt).toISOString() : null,
-        device: session.device || '알 수 없는 기기',
-        current: token === currentToken,
-      }))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }
-
-  /**
-   * 지금 쓰는 것만 남기고 나머지 로그인을 전부 끊는다.
-   * (기기를 잃어버렸거나 남의 컴퓨터에서 로그인한 채 나왔을 때 쓸 유일한 수단이다.)
-   * @returns 끊은 개수.
-   */
-  revokeOtherSessions(accountId: string, keepToken: string | null): number {
-    let removed = 0;
-    for (const [token, session] of Object.entries(this.state.sessions)) {
-      if (session.accountId !== accountId || token === keepToken) continue;
-      delete this.state.sessions[token];
-      removed += 1;
-    }
-    if (removed > 0) this.save();
-    return removed;
-  }
-
-  /**
-   * 계정을 지운다. **되돌릴 수 없다.**
-   *
-   * 계정, 기록, 로그인은 전부 사라진다. 이미 남긴 글은 이 함수가 안 건드린다. 답글이 달린
-   * 글을 통째로 지우면 그 답글들이 뜻을 잃는다. 글 쪽 처리는 부르는 쪽이 따로 한다
-   * (거기서 글쓴이를 지운 계정으로 바꾼다).
-   */
-  deleteAccount(accountId: string): Account | null {
-    const account = this.state.accounts[accountId];
-    if (!account) return null;
-    delete this.state.accounts[accountId];
-    delete this.state.handleIndex[account.handle.toLowerCase()];
-    for (const [key, id] of Object.entries(this.state.identityIndex)) {
-      if (id === accountId) delete this.state.identityIndex[key];
-    }
-    for (const [token, session] of Object.entries(this.state.sessions)) {
-      if (session.accountId === accountId) delete this.state.sessions[token];
-    }
-    this.save();
-    return account;
-  }
-
-  /**
-   * 복구 코드를 새로 만든다 (있던 것은 전부 버린다).
-   * @returns 사람에게 보여 줄 원문. **이때 한 번만** 볼 수 있다. 서버에는 안 남는다.
-   */
-  issueRecoveryCodes(accountId: string): string[] | null {
-    const account = this.state.accounts[accountId];
-    if (!account) return null;
-    const plain: string[] = [];
-    const stored: { hash: string; usedAt: string | null }[] = [];
-    for (let i = 0; i < RECOVERY_CODE_COUNT; i += 1) {
-      // 네 자씩 끊어 적어야 사람이 안 틀린다.
-      const code = `${randomCode(4)}-${randomCode(4)}`;
-      plain.push(code);
-      stored.push({ hash: hashCode(code), usedAt: null });
-    }
-    account.recoveryCodes = stored;
-    this.save();
-    return plain;
-  }
-
-  /** 아직 안 쓴 복구 코드가 몇 장 남았나. */
-  recoveryCodesLeft(accountId: string): number {
-    const account = this.state.accounts[accountId];
-    return (account?.recoveryCodes ?? []).filter((c) => c.usedAt === null).length;
-  }
-
-  /**
-   * 복구 코드로 들어온다. **한 장은 한 번만** 쓴다. 다시 쓸 수 있으면 적어 둔 종이가
-   * 영구 열쇠가 되고, 그건 비밀번호를 종이에 적어 두는 것과 같다.
-   */
-  consumeRecoveryCode(raw: unknown): Account | null {
-    const hash = hashCode(String(raw ?? ''));
-    if (!hash) return null;
-    for (const account of Object.values(this.state.accounts)) {
-      const entry = (account.recoveryCodes ?? []).find((c) => c.hash === hash && c.usedAt === null);
-      if (!entry) continue;
-      entry.usedAt = new Date().toISOString();
-      this.save();
-      return account;
-    }
-    return null;
-  }
-
-  /**
-   * 다른 기기에서 로그인할 짧은 코드를 낸다 (지금 로그인한 기기에서 만든다).
-   *
-   * **저장하지 않는다**. 몇 분만 사는 것이고, 봇이 다시 뜨면 사라지는 게 맞다.
-   * 디스코드 로그인이 안 되는 기기(티비, 남의 컴퓨터)에서 들어오는 길이다.
-   */
-  issueLinkCode(accountId: string, now: Date = new Date()): { code: string; expiresAt: string } | null {
-    if (!this.state.accounts[accountId]) return null;
-    for (const [code, entry] of this.linkCodes) {
-      if (entry.expiresAt <= now.getTime()) this.linkCodes.delete(code);
-    }
-    const code = `${randomCode(3)}-${randomCode(3)}`;
-    const expiresAt = now.getTime() + LINK_CODE_TTL_MS;
-    this.linkCodes.set(hashCode(code), { accountId, expiresAt });
-    return { code, expiresAt: new Date(expiresAt).toISOString() };
-  }
-
-  /** 그 코드로 들어온다. 한 번 쓰면 사라진다. */
-  consumeLinkCode(raw: unknown, now: Date = new Date()): Account | null {
-    const key = hashCode(String(raw ?? ''));
-    const entry = this.linkCodes.get(key);
-    if (!entry) return null;
-    this.linkCodes.delete(key);
-    if (entry.expiresAt <= now.getTime()) return null;
-    return this.state.accounts[entry.accountId] ?? null;
-  }
-
-  /** 브라우저가 보낸 기록을 서버 기록과 합쳐 저장한다.  /** 브라우저가 보낸 기록을 서버 기록과 합쳐 저장한다. 반환값 = 합쳐진 결과(브라우저가 이걸로 맞춘다). */
+  /** 브라우저가 보낸 기록을 서버 기록과 합쳐 저장한다. 반환값 = 합쳐진 결과(브라우저가 이걸로 맞춘다). */
   mergeRecordsForAccount(accountId: string, incoming: AccountRecords): AccountRecords {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) throw new Error(`없는 계정: ${accountId}`);
     account.records = mergeRecords(account.records ?? emptyRecords(), incoming ?? emptyRecords());
     account.recordsUpdatedAt = new Date().toISOString();
@@ -872,18 +536,19 @@ export class KarmolabAccountStore {
 
   /** 디스코드 id 로 계정 찾기. 주인에게 알림 보낼 때 쓴다. */
   accountForDiscordId(discordId: string): Account | null {
-    const id = this.state.identityIndex[`discord:${discordId}`];
-    return id ? (this.state.accounts[id] ?? null) : null;
+    const identity = this.mirror.byDiscordId(discordId);
+    return identity ? this.compose(identity) : null;
   }
 
   /** 계정 id 로 찾기. 알림이 들고 있는 것은 id 뿐이다 (TASK-KL-157). */
   byId(accountId: string): Account | null {
-    return this.state.accounts[accountId] ?? null;
+    const identity = this.mirror.byId(accountId);
+    return identity ? this.compose(identity) : null;
   }
 
   byHandle(handle: string): Account | null {
-    const id = this.state.handleIndex[String(handle ?? '').toLowerCase()];
-    return id ? (this.state.accounts[id] ?? null) : null;
+    const id = this.mirror.idByHandle(handle);
+    return id ? this.byId(id) : null;
   }
 
   /**
@@ -891,10 +556,10 @@ export class KarmolabAccountStore {
    * 자기 자신은 못 따라간다. 자기 글이 자기 피드에 두 번 뜨는 것뿐이라 아무 뜻이 없다.
    */
   setFollowing(accountId: string, targetHandle: string, on: boolean): string[] | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
     const handle = String(targetHandle ?? '').toLowerCase();
-    const target = this.state.handleIndex[handle];
+    const target = this.mirror.idByHandle(handle);
     if (!target || target === accountId) return null;
 
     const set = new Set(account.following ?? []);
@@ -907,7 +572,7 @@ export class KarmolabAccountStore {
 
   /** 내가 따라가는 사람들 (handle). 막은 사람은 여기서 이미 빠져 있다. */
   followingOf(accountId: string): string[] {
-    return [...(this.state.accounts[accountId]?.following ?? [])];
+    return [...(this.social.accounts[accountId]?.following ?? [])];
   }
 
   /**
@@ -917,18 +582,19 @@ export class KarmolabAccountStore {
    * 안 보이게와 못 하게를 같이 해야 막은 것이다.
    */
   setBlocked(accountId: string, targetHandle: string, on: boolean): string[] | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
+    const own = this.mirror.byId(accountId)!.handle;
     const handle = String(targetHandle ?? '').toLowerCase();
-    const targetId = this.state.handleIndex[handle];
+    const targetId = this.mirror.idByHandle(handle);
     if (!targetId || targetId === accountId) return null;
 
     const set = new Set(account.blocked ?? []);
     if (on) {
       set.add(handle);
       account.following = (account.following ?? []).filter((h) => h !== handle);
-      const target = this.state.accounts[targetId];
-      if (target) target.following = (target.following ?? []).filter((h) => h !== account.handle);
+      const target = this.social.accounts[targetId];
+      if (target) target.following = (target.following ?? []).filter((h) => h !== own);
     } else {
       set.delete(handle);
     }
@@ -939,13 +605,12 @@ export class KarmolabAccountStore {
 
   /** 내가 막은 사람들. */
   blockedBy(accountId: string): string[] {
-    return [...(this.state.accounts[accountId]?.blocked ?? [])];
+    return [...(this.social.accounts[accountId]?.blocked ?? [])];
   }
 
   /** 저 사람이 나를 막았나. 팔로우를 막을 때 쓴다(막은 사실 자체는 안 알려 준다). */
   isBlockedBy(targetHandle: string, viewerHandle: string): boolean {
-    const targetId = this.state.handleIndex[String(targetHandle ?? '').toLowerCase()];
-    const target = targetId ? this.state.accounts[targetId] : null;
+    const target = this.byHandle(targetHandle);
     return !!target?.blocked?.includes(String(viewerHandle ?? '').toLowerCase());
   }
 
@@ -956,7 +621,7 @@ export class KarmolabAccountStore {
    * 세 명 중 한 명이 가졌다고 33%라고 말하면 그건 수치가 아니라 착시다.
    */
   achievementRarity(minAccounts = 5): { total: number; enough: boolean; counts: Record<string, number> } {
-    const accounts = Object.values(this.state.accounts);
+    const accounts = this.all();
     const counts: Record<string, number> = {};
     for (const account of accounts) {
       for (const id of account.records?.achievements ?? []) {
@@ -973,7 +638,7 @@ export class KarmolabAccountStore {
   followerIdsOf(handle: string): string[] {
     const target = String(handle ?? '').toLowerCase();
     const ids: string[] = [];
-    for (const account of Object.values(this.state.accounts)) {
+    for (const account of this.all()) {
       if (!(account.following ?? []).includes(target)) continue;
       if ((account.blocked ?? []).includes(target)) continue;
       ids.push(account.id);
@@ -989,7 +654,7 @@ export class KarmolabAccountStore {
    */
   leaders(limit = 10): Array<{ handle: string; displayName: string; streak: number; activeDays: number }> {
     const rows: Array<{ handle: string; displayName: string; streak: number; activeDays: number }> = [];
-    for (const account of Object.values(this.state.accounts)) {
+    for (const account of this.all()) {
       const visible = this.visibilityFor(account.id);
       if (!visible.profile || !visible.activity) continue;
       const footprint = this.footprintFor(account.id);
@@ -1009,7 +674,7 @@ export class KarmolabAccountStore {
    * 발자국의 마지막 시각을 그대로 쓴다. 같은 뜻을 두 곳에 적지 않는다.
    */
   touchPresence(accountId: string, at: Date = new Date()): void {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return;
     const footprint = account.footprint ?? { days: {}, tools: {}, firstSeenAt: null, lastSeenAt: null };
     footprint.firstSeenAt = footprint.firstSeenAt ?? at.toISOString();
@@ -1020,8 +685,7 @@ export class KarmolabAccountStore {
 
   /** 이 사람이 지금 보고 있나 (본인이 켜 뒀을 때만 대답한다). */
   onlineNow(handle: string, windowMs = 5 * 60 * 1000, now: Date = new Date()): boolean | null {
-    const id = this.state.handleIndex[String(handle ?? '').toLowerCase()];
-    const account = id ? this.state.accounts[id] : null;
+    const account = this.byHandle(handle);
     if (!account) return null;
     if (!this.visibilityFor(account.id).presence) return null;
     const last = account.footprint?.lastSeenAt ? Date.parse(account.footprint.lastSeenAt) : 0;
@@ -1032,7 +696,7 @@ export class KarmolabAccountStore {
   followerCount(handle: string): number {
     const target = String(handle ?? '').toLowerCase();
     let count = 0;
-    for (const account of Object.values(this.state.accounts)) {
+    for (const account of this.all()) {
       if ((account.following ?? []).includes(target)) count += 1;
     }
     return count;
@@ -1040,65 +704,7 @@ export class KarmolabAccountStore {
 
   /** 내가 저 사람을 따라가고 있나. */
   isFollowing(accountId: string, handle: string): boolean {
-    return (this.state.accounts[accountId]?.following ?? []).includes(String(handle ?? '').toLowerCase());
-  }
-
-  /**
-   * 계정 병합 (TASK-KL-156 D8).
-   *
-   * 같은 사람이 두 계정이 되는 일은 실제로 생긴다. 디스코드로 한 번, 복구 코드로 잘못 한 번.
-   * **아무것도 잃지 않는 방향으로만** 합친다: 기록은 합집합, 큰 쪽, 발자국은 날짜별 합,
-   * 따라가기/막기는 합집합. 남는 이름(handle)은 **받는 쪽**이다. 남이 걸어 둔 링크가 깨지지
-   * 않는 쪽을 남긴다.
-   *
-   * 지우는 쪽의 로그인은 전부 끊는다. 합쳐 놓고 옛 문이 열려 있으면 합친 것이 아니다.
-   */
-  mergeAccounts(keepId: string, mergeId: string): Account | null {
-    const keep = this.state.accounts[keepId];
-    const gone = this.state.accounts[mergeId];
-    if (!keep || !gone || keepId === mergeId) return null;
-
-    keep.records = mergeRecords(keep.records ?? emptyRecords(), gone.records ?? emptyRecords());
-    keep.recordsUpdatedAt = new Date().toISOString();
-
-    // 발자국. 날짜별로 더한다. 두 계정을 번갈아 쓴 날이 하나로 합쳐진다.
-    const a = keep.footprint ?? { days: {}, tools: {}, firstSeenAt: null, lastSeenAt: null };
-    const b = gone.footprint ?? { days: {}, tools: {}, firstSeenAt: null, lastSeenAt: null };
-    const days: Record<string, number> = { ...a.days };
-    for (const [day, count] of Object.entries(b.days)) days[day] = (days[day] ?? 0) + count;
-    const tools: Record<string, number> = { ...a.tools };
-    for (const [id, count] of Object.entries(b.tools)) tools[id] = (tools[id] ?? 0) + count;
-    const firstSeen = [a.firstSeenAt, b.firstSeenAt].filter(Boolean).sort()[0] ?? null;
-    const lastSeen = [a.lastSeenAt, b.lastSeenAt].filter(Boolean).sort().pop() ?? null;
-    keep.footprint = { days, tools, firstSeenAt: firstSeen, lastSeenAt: lastSeen };
-
-    keep.following = [...new Set([...(keep.following ?? []), ...(gone.following ?? [])])]
-      .filter((handle) => handle !== keep.handle)
-      .sort();
-    keep.blocked = [...new Set([...(keep.blocked ?? []), ...(gone.blocked ?? [])])]
-      .filter((handle) => handle !== keep.handle)
-      .sort();
-    keep.events = [...(gone.events ?? []), ...(keep.events ?? [])]
-      .sort((x, y) => y.at.localeCompare(x.at))
-      .slice(0, EVENT_KEEP);
-
-    // 로그인 수단은 받는 쪽에 없던 것만 옮긴다 (있는 문을 덮어쓰지 않는다).
-    if (gone.identities?.discord && !keep.identities.discord) {
-      keep.identities.discord = gone.identities.discord;
-      this.state.identityIndex[`discord:${gone.identities.discord.discordId}`] = keep.id;
-    }
-
-    // 지우는 쪽의 로그인은 전부 끊는다.
-    for (const [token, session] of Object.entries(this.state.sessions)) {
-      if (session.accountId === mergeId) delete this.state.sessions[token];
-    }
-    // 남이 걸어 둔 옛 주소가 죽지 않게, 지운 이름은 받는 쪽을 가리키게 둔다.
-    this.state.handleIndex[gone.handle] = keep.id;
-    delete this.state.accounts[mergeId];
-
-    this.noteEvent(keep.id, 'name-changed', { detail: `계정 합침: @${gone.handle} → @${keep.handle}` });
-    this.save();
-    return keep;
+    return (this.social.accounts[accountId]?.following ?? []).includes(String(handle ?? '').toLowerCase());
   }
 
   /**
@@ -1109,7 +715,7 @@ export class KarmolabAccountStore {
    */
   dormantAccounts(days = 365, now: Date = new Date()): Array<{ handle: string; lastSeenAt: string | null; days: number }> {
     const rows: Array<{ handle: string; lastSeenAt: string | null; days: number }> = [];
-    for (const account of Object.values(this.state.accounts)) {
+    for (const account of this.all()) {
       const last = account.footprint?.lastSeenAt ?? account.createdAt;
       const gap = Math.floor((now.getTime() - Date.parse(last)) / 86400000);
       if (gap >= days) rows.push({ handle: account.handle, lastSeenAt: account.footprint?.lastSeenAt ?? null, days: gap });
@@ -1119,7 +725,7 @@ export class KarmolabAccountStore {
 
   /** 내가 마지막으로 다녀간 뒤 며칠 지났나. 보관 안내에 쓴다. */
   idleDaysOf(accountId: string, now: Date = new Date()): number {
-    const account = this.state.accounts[accountId];
+    const account = this.byId(accountId);
     if (!account) return 0;
     const last = account.footprint?.lastSeenAt ?? account.createdAt;
     return Math.max(0, Math.floor((now.getTime() - Date.parse(last)) / 86400000));
@@ -1137,22 +743,20 @@ export class KarmolabAccountStore {
     kind: 'following' | 'followers',
     viewerId: string | null = null,
   ): Array<{ handle: string; displayName: string; avatarPath: string | null; mutual: boolean }> {
-    const targetId = this.state.handleIndex[String(handle ?? '').toLowerCase()];
-    const target = targetId ? this.state.accounts[targetId] : null;
+    const target = this.byHandle(handle);
     if (!target) return [];
 
     const handles =
       kind === 'following'
         ? (target.following ?? [])
-        : Object.values(this.state.accounts)
+        : this.all()
             .filter((account) => (account.following ?? []).includes(target.handle))
             .map((account) => account.handle);
 
     const viewerFollowing = viewerId ? new Set(this.followingOf(viewerId)) : new Set<string>();
     const rows: Array<{ handle: string; displayName: string; avatarPath: string | null; mutual: boolean }> = [];
     for (const h of handles) {
-      const id = this.state.handleIndex[h];
-      const account = id ? this.state.accounts[id] : null;
+      const account = this.byHandle(h);
       if (!account) continue;
       if (!this.visibilityFor(account.id).profile) continue;
       rows.push({
@@ -1170,8 +774,7 @@ export class KarmolabAccountStore {
    * 발자국을 가렸으면 **null**. 빈 잔디가 아니라 아예 없는 것이다.
    */
   publicFootprint(handle: string): { days: Record<string, number>; streak: { current: number; longest: number } } | null {
-    const id = this.state.handleIndex[String(handle ?? '').toLowerCase()];
-    const account = id ? this.state.accounts[id] : null;
+    const account = this.byHandle(handle);
     if (!account) return null;
     const visible = this.visibilityFor(account.id);
     if (!visible.profile || !visible.activity) return null;
@@ -1196,7 +799,7 @@ export class KarmolabAccountStore {
   }
 
   worksOf(accountId: string): AccountWork[] {
-    return (this.state.accounts[accountId]?.works ?? []).map(KarmolabAccountStore.fillWork);
+    return (this.social.accounts[accountId]?.works ?? []).map(KarmolabAccountStore.fillWork);
   }
 
   /** 하나 건다. 벽이 다 차면 **가장 오래된 것을 내린다**. 거는 순간 실패하면 만든 것이 사라진다. */
@@ -1204,7 +807,7 @@ export class KarmolabAccountStore {
     accountId: string,
     input: { id: string; title?: unknown; toolId?: unknown; kind?: unknown; preview?: unknown; note?: unknown },
   ): AccountWork[] | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
     if (!/^[a-zA-Z0-9_-]{4,64}$/.test(String(input.id ?? ''))) return null;
     const works = account.works ?? [];
@@ -1227,7 +830,7 @@ export class KarmolabAccountStore {
   }
 
   removeWork(accountId: string, workId: string): AccountWork[] {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return [];
     account.works = (account.works ?? []).filter((work) => work.id !== workId);
     this.save();
@@ -1236,8 +839,7 @@ export class KarmolabAccountStore {
 
   /** 남에게 보일 작업실. 프로필을 잠갔으면 아예 없다. */
   publicWorks(handle: string): AccountWork[] | null {
-    const id = this.state.handleIndex[String(handle ?? '').toLowerCase()];
-    const account = id ? this.state.accounts[id] : null;
+    const account = this.byHandle(handle);
     if (!account) return null;
     if (!this.visibilityFor(account.id).profile) return null;
     const works = (account.works ?? []).map(KarmolabAccountStore.fillWork);
@@ -1246,12 +848,12 @@ export class KarmolabAccountStore {
 
   /** 지금 이 계정이 받기로 한 알림 갈래 (안 정했으면 전부). */
   notifyPrefsOf(accountId: string): NotifyPrefs {
-    return { ...DEFAULT_NOTIFY, ...(this.state.accounts[accountId]?.notify ?? {}) };
+    return { ...DEFAULT_NOTIFY, ...(this.social.accounts[accountId]?.notify ?? {}) };
   }
 
   /** 알림 갈래 바꾸기. 보낸 칸만. */
   setNotifyPrefs(accountId: string, patch: unknown): NotifyPrefs | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
     const next: Partial<NotifyPrefs> = { ...(account.notify ?? {}) };
     const source = (patch ?? {}) as Record<string, unknown>;
@@ -1268,62 +870,9 @@ export class KarmolabAccountStore {
     return this.notifyPrefsOf(accountId)[notifyBucket(source)];
   }
 
-  /* ── 패스키 (TASK-KL-156 D7) ─────────────────────────────────────── */
-
-  /** 내 패스키 목록. 공개키는 안 내보낸다(화면에 쓸 일이 없고, 안 내보내면 샐 일도 없다). */
-  passkeysOf(accountId: string): Array<{ id: string; label: string; createdAt: string; lastUsedAt: string | null }> {
-    return (this.state.accounts[accountId]?.passkeys ?? []).map((key) => ({
-      id: key.id,
-      label: key.label,
-      createdAt: key.createdAt,
-      lastUsedAt: key.lastUsedAt,
-    }));
-  }
-
-  addPasskey(accountId: string, passkey: StoredPasskey): boolean {
-    const account = this.state.accounts[accountId];
-    if (!account) return false;
-    const list = account.passkeys ?? [];
-    // 같은 열쇠를 두 번 담지 않는다.
-    if (list.some((key) => key.id === passkey.id)) return false;
-    list.push(passkey);
-    account.passkeys = list;
-    this.save();
-    return true;
-  }
-
-  removePasskey(accountId: string, passkeyId: string): boolean {
-    const account = this.state.accounts[accountId];
-    if (!account) return false;
-    const before = (account.passkeys ?? []).length;
-    account.passkeys = (account.passkeys ?? []).filter((key) => key.id !== passkeyId);
-    const removed = account.passkeys.length !== before;
-    if (removed) this.save();
-    return removed;
-  }
-
-  /** 이 자격증명 id 를 가진 계정과 그 열쇠. 로그인은 이것으로 찾는다(누구인지 미리 안 물어도 된다). */
-  accountForPasskey(passkeyId: string): { account: Account; passkey: StoredPasskey } | null {
-    for (const account of Object.values(this.state.accounts)) {
-      const passkey = (account.passkeys ?? []).find((key) => key.id === passkeyId);
-      if (passkey) return { account, passkey };
-    }
-    return null;
-  }
-
-  /** 쓰고 나면 사용 횟수와 시각을 적는다. 복제 신호를 알아보려면 이 값이 살아 있어야 한다. */
-  notePasskeyUse(accountId: string, passkeyId: string, signCount: number): void {
-    const account = this.state.accounts[accountId];
-    const passkey = (account?.passkeys ?? []).find((key) => key.id === passkeyId);
-    if (!passkey) return;
-    passkey.signCount = signCount;
-    passkey.lastUsedAt = new Date().toISOString();
-    this.save();
-  }
-
   /** 주간 발자국 DM 켜고 끄기 (TASK-KL-156 D6). */
   setWeeklyDm(accountId: string, on: boolean): boolean | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
     account.weeklyDm = !!on;
     this.save();
@@ -1333,9 +882,9 @@ export class KarmolabAccountStore {
   /** 지금 보낼 사람들. 켜 뒀고, 디스코드가 붙어 있고, 이번 주에 아직 안 보낸 계정. */
   weeklyDmTargets(week: string = kstWeekKey()): Array<{ accountId: string; discordId: string; displayName: string }> {
     const rows: Array<{ accountId: string; discordId: string; displayName: string }> = [];
-    for (const account of Object.values(this.state.accounts)) {
+    for (const account of this.all()) {
       if (!account.weeklyDm) continue;
-      const discordId = account.identities?.discord?.discordId;
+      const discordId = account.discordId;
       if (!discordId) continue;
       if (account.weeklyDmSentWeek === week) continue;
       rows.push({ accountId: account.id, discordId, displayName: account.displayName });
@@ -1345,7 +894,7 @@ export class KarmolabAccountStore {
 
   /** 보냈다고 적는다. 같은 주에 두 번 안 가게. */
   markWeeklyDmSent(accountId: string, week: string = kstWeekKey()): void {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return;
     account.weeklyDmSentWeek = week;
     this.save();
@@ -1353,12 +902,12 @@ export class KarmolabAccountStore {
 
   /** 이 사람이 주간 DM 을 켜 뒀나. */
   weeklyDmOn(accountId: string): boolean {
-    return !!this.state.accounts[accountId]?.weeklyDm;
+    return !!this.social.accounts[accountId]?.weeklyDm;
   }
 
   /** 프로필 꾸미기 읽기 (안 채웠으면 빈 것). */
   cardFor(accountId: string): ProfileCard {
-    const account = this.state.accounts[accountId];
+    const account = this.social.accounts[accountId];
     return { bio: account?.card?.bio ?? '', pins: account?.card?.pins ?? [] };
   }
 
@@ -1367,7 +916,7 @@ export class KarmolabAccountStore {
    * 도구 id 는 모양을 확인하고 최대 3개까지만 받는다(같은 것 두 번은 하나로).
    */
   setCard(accountId: string, patch: unknown): ProfileCard | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
     const source = (patch ?? {}) as Record<string, unknown>;
     const card: ProfileCard = { ...this.cardFor(accountId) };
@@ -1384,13 +933,13 @@ export class KarmolabAccountStore {
 
   /** 지금 이 계정의 공개 범위 (안 정했으면 전부 공개). */
   visibilityFor(accountId: string): AccountVisibility {
-    const account = this.state.accounts[accountId];
+    const account = this.social.accounts[accountId];
     return { ...DEFAULT_VISIBILITY, ...(account?.visibility ?? {}) };
   }
 
   /** 공개 범위 바꾸기. 보낸 칸만 바꾼다(모르는 칸은 무시). */
   setVisibility(accountId: string, patch: unknown): AccountVisibility | null {
-    const account = this.state.accounts[accountId];
+    const account = this.edit(accountId);
     if (!account) return null;
     const next: Partial<AccountVisibility> = { ...(account.visibility ?? {}) };
     const source = (patch ?? {}) as Record<string, unknown>;
@@ -1437,8 +986,8 @@ export class KarmolabAccountStore {
   /** 관측용. 지어낸 수가 아니라 실제 계정 수. */
   stats(): { accounts: number; sessions: number } {
     return {
-      accounts: Object.keys(this.state.accounts).length,
-      sessions: Object.keys(this.state.sessions).length,
+      accounts: this.mirror.all().length,
+      sessions: this.sessions.count(),
     };
   }
 }

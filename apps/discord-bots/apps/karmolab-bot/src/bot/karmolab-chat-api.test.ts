@@ -33,7 +33,7 @@ beforeEach(async () => {
   app.use(express.json());
   registerKarmolabApi(
     app,
-    new KarmolabAccountStore(path.join(tmpDir, 'state.json')),
+    new KarmolabAccountStore(tmpDir),
     new KarmolabTraceStore(path.join(tmpDir, 'traces.json')),
     undefined,
     new KarmolabPlayStore(path.join(tmpDir, 'plays.json')),

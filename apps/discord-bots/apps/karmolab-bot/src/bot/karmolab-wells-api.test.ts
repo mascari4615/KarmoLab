@@ -22,6 +22,7 @@ import { SteamLibrary } from '../services/karmolab-steam-library';
 import { WellSnapshotStore } from '../services/karmolab-well-snapshots';
 import { TasteStore } from '../services/karmolab-taste';
 import { KarmolabAccountStore } from '../services/karmolab-accounts';
+import { signUp } from '../services/karmolab-testing';
 
 let server: Server;
 let baseUrl: string;
@@ -95,7 +96,7 @@ beforeEach(async () => {
   // 쌓아 두는 자리도 임시 파일로. 안 그러면 시험이 운영 원장에 하루치를 적는다.
   snapshots = new WellSnapshotStore(path.join(tmpDir, 'snap.json'));
   taste = new TasteStore(path.join(tmpDir, 'taste.json'));
-  accounts = new KarmolabAccountStore(path.join(tmpDir, 'accounts.json'));
+  accounts = new KarmolabAccountStore(tmpDir);
 
   const app = express();
   app.use(express.json());
@@ -300,8 +301,8 @@ describe('오늘의 문제 (KL-190 ③)', () => {
 
 /** 로그인 왕복을 흉내 낼 수 없으니 세션을 직접 만들어 쿠키로 쓴다. */
 function signIn(name = 'tester', id = '42'): { cookie: string; handle: string } {
-  const account = accounts.upsertFromDiscord({ discordId: id, username: name, displayName: name, avatarUrl: null });
-  const session = accounts.createSession(account.id, 'vitest');
+  const account = signUp(accounts, { discordId: id, username: name, displayName: name, avatarUrl: null });
+  const session = accounts.createSession(account.id, 'auth-vitest')!;
   return { cookie: `kl_session=${session.token}`, handle: account.handle };
 }
 

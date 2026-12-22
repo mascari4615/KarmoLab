@@ -1217,6 +1217,43 @@ export class KarmolabTraceStore {
     return touched;
   }
 
+  /**
+   * 합쳐진 계정의 글쓴이 자리를 받는 쪽으로 이전 (옛 글을 본인이 지울 수 있게)
+   * 반복 호출해도 같은 결과
+   */
+  reassignAuthor(fromId: string, toId: string, toHandle: string): void {
+    if (!fromId || !toId || fromId === toId) return;
+    let changed = false;
+    const move = (ids: string[]): string[] => {
+      if (!ids.includes(fromId)) return ids;
+      changed = true;
+      return [...new Set(ids.map((id) => (id === fromId ? toId : id)))];
+    };
+    const own = (entry: { authorAccountId: string; authorHandle: string }): void => {
+      if (entry.authorAccountId !== fromId) return;
+      entry.authorAccountId = toId;
+      // 익명 글의 빈 이름 칸은 유지
+      if (entry.authorHandle) entry.authorHandle = toHandle;
+      changed = true;
+    };
+    for (const post of this.state.posts) {
+      own(post);
+      post.voterAccountIds = move(post.voterAccountIds);
+      post.likerAccountIds = move(post.likerAccountIds);
+      for (const reply of post.replies) {
+        own(reply);
+        reply.likerAccountIds = move(reply.likerAccountIds);
+      }
+    }
+    for (const thread of this.state.blogThreads) {
+      for (const reply of thread.replies) {
+        own(reply);
+        reply.likerAccountIds = move(reply.likerAccountIds);
+      }
+    }
+    if (changed) this.markDirty();
+  }
+
   /** 답글도 본인이나 주인만 지운다. 달린 대댓글도 같이 사라진다. */
   deleteReply(postId: string, replyId: string, accountId: string, isOwner: boolean): boolean {
     const post = this.state.posts.find((p) => p.id === postId);

@@ -5,6 +5,9 @@
  * 밖에 열려 있다. 계정 하나 때문에 새 서버, 새 요금제를 들이는 것보다, 살아 있는 것 위에
  * 얹는 쪽이 근본이다.
  *
+ * 로그인과 계정 관리는 계정 서버 (`apps/auth`) 몫이다. 여기는 표를 받아 만든 봇 쿠키로
+ * 여기는 표를 받아 만든 봇 쿠키로 신원 확인 (`karmolab-session-api.ts`), 그 사람의 사회 데이터 담당
+ *
  * 도메인이 다르다 (`blog.mascari4615.com` → `bot.mascari4615.com`). 그래서:
  *  - 쿠키는 `SameSite=None; Secure` 여야 브라우저가 보낸다 (둘 다 https 라 성립).
  *  - CORS 를 직접 답한다. 아무 데나 열지 않고 **아는 출처만** 허용한다.
@@ -18,14 +21,9 @@ import crypto from 'crypto';
 import {
   getKarmolabAccountStore,
   emptyRecords,
-  // 이름 바꾸기 라우트가 쓴다. 이 줄이 빠져 있어서 봇이 통째로 컴파일이 안 됐다 . 
-  // 내가 KL-112 에서 훅만 골라 담다가 라우트는 담고 이 한 줄을 빠뜨린 탓이다.
-  DISPLAY_NAME_MAX,
   type Account,
   type AccountRecords,
   type KarmolabAccountStore,
-  // 기기 이름표, 보안 기록 (TASK-KL-152 C6, C7)
-  deviceLabel,
   // 받은함이 갈래로 거르는 자 (TASK-KL-191 축7). 사람이 켜고 끄는 갈래와 같은 자여야 한다
   notifyBucket,
 } from '../services/karmolab-accounts';
@@ -61,21 +59,32 @@ import { getKarmolabFlowStore } from '../services/karmolab-flows';
 import { getKarmolabUserToolStore, KarmolabUserToolStore } from '../services/karmolab-userTools';
 import { missionState, missionsOfWeek } from '../services/karmolab-missions';
 import {
-  verifyRegistration,
-  verifyAssertion,
-  bufToB64url,
-  RP_ID,
-  RP_NAME,
-  CHALLENGE_TTL_MS,
-} from '../services/karmolab-passkey';
-import {
   // 클래스 자체를 값으로도 쓴다 (`keeperKey`). type 으로만 들이면 그 자리에서 못 부른다.
   KarmolabChatStore,
   getKarmolabChatStore,
   TEXT_MAX as CHAT_TEXT_MAX,
   type ChatEvent,
 } from '../services/karmolab-chat';
-import { isTicketOrigin, registerKarmolabTicketApi } from './karmolab-ticket';
+import { registerKarmolabSessionApi } from './karmolab-session-api';
+import { getKarmolabAccountSync, type AccountSync } from '../services/karmolab-account-sync';
+
+/** 계정 서버의 보안 기록에 실을 기기 이름. 원문 User-Agent 는 안 보낸다 */
+function deviceLabel(userAgent: unknown): string {
+  const ua = String(userAgent ?? '');
+  const os = /Windows/i.test(ua) ? 'Windows'
+    : /Android/i.test(ua) ? 'Android'
+    : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+    : /Mac OS X|Macintosh/i.test(ua) ? 'macOS'
+    : /Linux/i.test(ua) ? 'Linux'
+    : '알 수 없는 기기';
+  const browser = /Edg\//i.test(ua) ? 'Edge'
+    : /OPR\//i.test(ua) ? 'Opera'
+    : /Firefox\//i.test(ua) ? 'Firefox'
+    : /Chrome\//i.test(ua) ? 'Chrome'
+    : /Safari\//i.test(ua) ? 'Safari'
+    : '';
+  return browser ? `${os}, ${browser}` : os;
+}
 
 /** 쿠키 이름. 짧고 우리 것임이 드러나게. */
 const SESSION_COOKIE = 'kl_session';
@@ -122,37 +131,6 @@ function isAllowedOrigin(origin: string): boolean {
 function blogSlug(raw: unknown): string | null {
   const value = typeof raw === 'string' ? raw.trim() : '';
   return /^[a-z0-9](?:[a-z0-9-]{0,198}[a-z0-9])?$/.test(value) ? value : null;
-}
-
-/**
- * 데스크톱 앱이 되돌아오는 자리. **그 기계 안(loopback)** 에서만 (RFC 8252).
- *
- * 앱은 로그인을 자기 창(웹뷰)에서 돌리지 않는다. 그러면 사람이 앱 창 안에서 디스코드
- * 비밀번호를 치게 되고(그게 바로 가짜 로그인 창이 노리는 그림), 브라우저에 이미 있는
- * 로그인도 못 쓴다. 그래서 **시스템 브라우저**로 내보내고, 끝나면 앱이 그 순간만 열어 둔
- * 127.0.0.1 의 임시 포트로 되돌아온다. 포트는 앱이 그때그때 받는 값이라 못 박지 않는다 . 
- * 대신 집 안 주소 + 이 경로만 통과시킨다.
- */
-const DESKTOP_CALLBACK_PATH = '/kl/desktop-callback';
-
-function isDesktopReturn(url: URL): boolean {
-  if (url.protocol !== 'http:') return false;
-  if (url.hostname !== '127.0.0.1' && url.hostname !== '[::1]') return false;
-  return url.pathname === DESKTOP_CALLBACK_PATH;
-}
-
-/** 로그인 후 되돌아갈 수 있는 곳. 열린 리디렉트(아무 주소로나 튕겨 보내기)를 막는다. */
-function safeReturnUrl(raw: unknown): string {
-  const fallback = 'https://blog.mascari4615.com/';
-  const value = typeof raw === 'string' ? raw : '';
-  if (!value) return fallback;
-  try {
-    const url = new URL(value);
-    if (isAllowedOrigin(url.origin) || isTicketOrigin(url.origin) || isDesktopReturn(url)) return url.toString();
-    return fallback;
-  } catch {
-    return fallback;
-  }
 }
 
 function readCookie(req: Request, name: string): string | null {
@@ -222,64 +200,16 @@ function sanitizeRecords(raw: unknown): AccountRecords {
   return out;
 }
 
-/**
- * 로그인 왕복에 쓰는 일회용 표.
- * 왜 필요한가: 이게 없으면 남이 만든 링크로 사람을 로그인 흐름에 밀어 넣을 수 있다(CSRF).
- * 메모리에만 둔다. 봇이 재시작하면 진행 중이던 로그인만 한 번 실패하고, 다시 누르면 된다.
- */
-const pendingLogins = new Map<string, { returnUrl: string; expiresAt: number }>();
-const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
-
 /** 프로필 그림을 잠깐 들고 있는 자리. 같은 그림을 매번 디스코드에서 다시 받지 않으려고. */
 const avatarCache = new Map<string, { body: Buffer; contentType: string; expiresAt: number }>();
 const AVATAR_TTL_MS = 60 * 60 * 1000;
-
-function issueLoginState(returnUrl: string): string {
-  const now = Date.now();
-  for (const [key, value] of pendingLogins) {
-    if (value.expiresAt <= now) pendingLogins.delete(key);
-  }
-  const state = crypto.randomBytes(16).toString('base64url');
-  pendingLogins.set(state, { returnUrl, expiresAt: now + LOGIN_STATE_TTL_MS });
-  return state;
-}
-
-function consumeLoginState(state: unknown): string | null {
-  if (typeof state !== 'string') return null;
-  const entry = pendingLogins.get(state);
-  if (!entry) return null;
-  pendingLogins.delete(state);
-  if (entry.expiresAt <= Date.now()) return null;
-  return entry.returnUrl;
-}
-
-function discordAvatarUrl(user: { id: string; avatar: string | null }): string | null {
-  if (!user.avatar) return null;
-  const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
-  return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
-}
-
-/** OAuth 설정이 다 있는가. 없으면 라우트는 살아 있되 아직 안 켰다고 정직하게 답한다. */
-export function karmolabOauthConfig(env: NodeJS.ProcessEnv = process.env): {
-  clientId: string;
-  clientSecret: string;
-  redirectUri: string;
-  ready: boolean;
-} {
-  const clientId = String(env.CLIENT_ID ?? '').trim();
-  const clientSecret = String(env.DISCORD_CLIENT_SECRET ?? '').trim();
-  const redirectUri = String(
-    env.KARMOLAB_OAUTH_REDIRECT_URI ?? 'https://bot.mascari4615.com/kl/auth/discord/callback',
-  ).trim();
-  return { clientId, clientSecret, redirectUri, ready: Boolean(clientId && clientSecret && redirectUri) };
-}
 
 /**
  * 이 사람이 주인인가. 요청에 답을 달거나 상태를 바꿀 수 있는 사람.
  * 봇이 이미 쓰는 `ADMIN_IDS`(디스코드 id 목록)를 그대로 본다. 새 설정을 만들지 않는다.
  */
 function isAdminAccount(account: Account | null, env: NodeJS.ProcessEnv = process.env): boolean {
-  const discordId = account?.identities.discord?.discordId;
+  const discordId = account?.discordId;
   if (!discordId) return false;
   return String(env.ADMIN_IDS ?? '')
     .split(',')
@@ -335,6 +265,7 @@ export function registerKarmolabApi(
   plays: KarmolabPlayStore = getKarmolabPlayStore(),
   chat: KarmolabChatStore = getKarmolabChatStore(),
   packs: KarmolabPackStore = getKarmolabPackStore(),
+  sync: AccountSync | null = getKarmolabAccountSync(),
 ): void {
 
   /**
@@ -388,8 +319,7 @@ export function registerKarmolabApi(
   // ── CORS. 아는 출처에만, 쿠키를 실어 보낼 수 있게 ──────────────────────────
   app.use('/kl', (req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
-    // 표 서비스 출처(karmogg 등)는 표 받기 한 주소만. 나머지 /kl 은 안 열림
-    if (typeof origin === 'string' && (isAllowedOrigin(origin) || (req.path === '/auth/ticket' && isTicketOrigin(origin)))) {
+    if (typeof origin === 'string' && isAllowedOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       // 기기 id 는 머리에 실려 온다 (change.identity-one). 허용 목록에 없으면 브라우저가 통째로 버린다.
@@ -435,11 +365,11 @@ export function registerKarmolabApi(
 
   /** 브라우저가 계정 기능이 지금 되나를 물어보는 자리. 서버가 죽으면 이 요청이 실패하고, 브라우저는 조용히 예전처럼 동작한다. */
   app.get('/kl/health', (_req: Request, res: Response) => {
-    const config = karmolabOauthConfig();
     // 살아 있나만으로는 부족하다. 백업이 언제 돌았는지 안 보이면 안 도는 것을 모른다.
     res.json({
       ok: true,
-      login: config.ready ? 'discord' : 'disabled',
+      // 계정 서버를 읽는가. 로그인 자체의 상태는 계정 서버의 /healthz
+      auth: sync ? 'linked' : 'disabled',
       ...store.stats(),
       backup: backupInfo(),
       pulse: traces.pulse(),
@@ -447,142 +377,22 @@ export function registerKarmolabApi(
     });
   });
 
-  // 다른 1차 서비스용 일회용 로그인 표. 반드시 위 CORS 뒤
-  registerKarmolabTicketApi(app, {
-    sessionAccount: (req) => store.accountForSession(readCookie(req, SESSION_COOKIE)),
-    accountById: (id) => store.byId(id),
-    isAdmin: (account) => isAdminAccount(account),
+  // 봇 로그인. 반드시 위 CORS 뒤
+  registerKarmolabSessionApi(app, {
+    store,
+    sync,
+    cookie: { read: (req) => readCookie(req, SESSION_COOKIE), set: setSessionCookie, clear: clearSessionCookie },
+    isAllowedOrigin,
   });
 
-  app.get('/kl/auth/discord', (req: Request, res: Response) => {
-    const config = karmolabOauthConfig();
-    const returnUrl = safeReturnUrl(req.query.return);
-    if (!config.ready) {
-      // 눌렀는데 아무 일도 안 남이 제일 나쁘다. 왜 안 되는지 눈에 보이게 되돌려 보낸다.
-      res.redirect(`${returnUrl}${returnUrl.includes('?') ? '&' : '?'}kl_login=unconfigured`);
-      return;
-    }
-    const state = issueLoginState(returnUrl);
-    const url = new URL('https://discord.com/api/oauth2/authorize');
-    url.searchParams.set('client_id', config.clientId);
-    url.searchParams.set('redirect_uri', config.redirectUri);
-    url.searchParams.set('response_type', 'code');
-    // identify 만 받는다. 이메일, 서버 목록은 필요 없고, 안 받는 것이 제일 확실한 보호다.
-    url.searchParams.set('scope', 'identify');
-    url.searchParams.set('state', state);
-    // `prompt=none` 은 안 쓴다. 이미 허락한 사람의 클릭 한 번을 줄여 주지만, **한 번도 허락한
-    // 적 없는 사람**에게 어떻게 도는지는 디스코드 문서가 말하지 않는다 (오류로 튕기는지 화면을
-    // 띄우는지). 잘못 짚으면 신규 로그인이 전부 깨진다. 얻는 것(클릭 1회)보다 잃는 것이 크다.
-    res.redirect(url.toString());
-  });
-
-  app.get('/kl/auth/discord/callback', async (req: Request, res: Response) => {
-    const config = karmolabOauthConfig();
-    const returnUrl = consumeLoginState(req.query.state);
-    if (!returnUrl) {
-      res.status(400).type('text/html; charset=utf-8').send('<h1>로그인 요청이 만료됐어요</h1><p>처음부터 다시 눌러 주세요.</p>');
-      return;
-    }
-    const sep = returnUrl.includes('?') ? '&' : '?';
-    const code = typeof req.query.code === 'string' ? req.query.code : '';
-    if (!code || !config.ready) {
-      res.redirect(`${returnUrl}${sep}kl_login=failed`);
-      return;
-    }
-
-    try {
-      const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: config.clientId,
-          client_secret: config.clientSecret,
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: config.redirectUri,
-        }),
-      });
-      if (!tokenRes.ok) {
-        console.error('[karmolab-api] 디스코드 토큰 교환 실패:', tokenRes.status, await tokenRes.text());
-        res.redirect(`${returnUrl}${sep}kl_login=failed`);
-        return;
-      }
-      const token = (await tokenRes.json()) as { access_token?: string };
-      if (!token.access_token) {
-        res.redirect(`${returnUrl}${sep}kl_login=failed`);
-        return;
-      }
-
-      const userRes = await fetch('https://discord.com/api/users/@me', {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-      });
-      if (!userRes.ok) {
-        console.error('[karmolab-api] 디스코드 사용자 조회 실패:', userRes.status);
-        res.redirect(`${returnUrl}${sep}kl_login=failed`);
-        return;
-      }
-      const user = (await userRes.json()) as {
-        id: string;
-        username: string;
-        global_name?: string | null;
-        avatar: string | null;
-      };
-
-      const account = store.upsertFromDiscord({
-        discordId: user.id,
-        username: user.username,
-        displayName: user.global_name || user.username,
-        avatarUrl: discordAvatarUrl(user),
-      });
-      const device = deviceLabel(req.headers['user-agent']);
-      const session = store.createSession(account.id, device);
-      store.noteEvent(account.id, 'login', { device, detail: '디스코드' });
-      setSessionCookie(res, session.token, session.expiresAt - Date.now());
-      /* 데스크톱 앱은 이 쿠키를 못 받는다. 로그인이 **브라우저에서** 끝나기 때문이다.
-       * 그 자리는 이미 있는 다른 기기 로그인 코드로 메운다: 코드를 한 장 실어 보내면
-       * 앱이 자기 웹뷰에서 그 코드를 내밀어 세션을 받아 간다(`/kl/auth/link`).
-       * 새 계정 장치를 만들지 않았다. 한 번 쓰면 사라지고 몇 분만 사는 그 코드 그대로다. */
-      if (isDesktopReturn(new URL(returnUrl))) {
-        const link = store.issueLinkCode(account.id);
-        if (link) {
-          res.redirect(`${returnUrl}${sep}kl_login=ok&code=${encodeURIComponent(link.code)}`);
-          return;
-        }
-      }
-      res.redirect(`${returnUrl}${sep}kl_login=ok`);
-    } catch (error) {
-      console.error('[karmolab-api] 로그인 처리 중 오류:', error);
-      res.redirect(`${returnUrl}${sep}kl_login=failed`);
-    }
-  });
-
-  app.post('/kl/auth/logout', (req: Request, res: Response) => {
-    const leaving = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (leaving) store.noteEvent(leaving.id, 'logout', { device: deviceLabel(req.headers['user-agent']) });
-    store.destroySession(readCookie(req, SESSION_COOKIE));
-    clearSessionCookie(res);
-    res.json({ ok: true });
-  });
-
-  /** 지금 누구로 로그인돼 있나 + 서버에 있는 내 기록. 로그인 안 했으면 200 에 `account: null`. */
-  app.get('/kl/me', (req: Request, res: Response) => {
+  /** 내 기록. 로그인 정보 (이름, 그림) 는 계정 서버의 `/me` 가 답한다. */
+  app.get('/kl/me/records', (req: Request, res: Response) => {
     const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
     if (!account) {
-      res.json({ account: null });
+      res.status(401).json({ error: 'not_signed_in' });
       return;
     }
-    res.json({
-      account: {
-        handle: account.handle,
-        displayName: account.displayName,
-        // 내 화면에서도 디스코드 주소를 안 쓴다. 화면에 박힌 주소는 그대로 복사돼 남에게 간다.
-        avatarPath: account.avatarUrl ? `/kl/u/${encodeURIComponent(account.handle)}/avatar` : null,
-        joinedAt: account.createdAt,
-        profileUrl: `https://blog.mascari4615.com/u/?h=${encodeURIComponent(account.handle)}`,
-      },
-      records: account.records,
-      recordsUpdatedAt: account.recordsUpdatedAt,
-    });
+    res.json({ records: account.records, recordsUpdatedAt: account.recordsUpdatedAt });
   });
 
   /**
@@ -597,111 +407,6 @@ export function registerKarmolabApi(
     }
     const merged = store.mergeRecordsForAccount(account.id, sanitizeRecords(req.body));
     res.json({ records: merged });
-  });
-
-  /**
-   * 보이는 이름 바꾸기.
-   *
-   * 계정의 정본은 우리 쪽이고 디스코드는 들어오는 문 하나다. 문에 적힌 이름을 평생 달고
-   * 다닐 이유가 없다. 주소(handle)는 안 바꾼다: 남이 걸어 둔 링크가 깨진다.
-   */
-  app.patch('/kl/me', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    const previous = account.displayName;
-    const updated = store.setDisplayName(account.id, (req.body ?? {}).displayName);
-    if (updated) store.noteEvent(account.id, 'name-changed', { detail: `${previous} → ${updated.displayName}` });
-    if (!updated) {
-      res.status(400).json({ error: 'bad_name', maxLength: DISPLAY_NAME_MAX });
-      return;
-    }
-    res.json({ account: store.publicProfile(updated) });
-  });
-
-  /**
-   * 복구 코드 새로 만들기. **원문은 이 답에서 딱 한 번만** 나온다.
-   * 들어오는 문이 디스코드 하나뿐이면 그 문이 잠기는 날 계정을 통째로 잃는다.
-   */
-  app.post('/kl/me/recovery-codes', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    const codes = store.issueRecoveryCodes(account.id);
-    res.json({ codes, note: '지금 한 번만 보입니다. 안전한 곳에 옮겨 적어 두세요.' });
-  });
-
-  /** 남은 복구 코드 장 수 (원문은 안 준다. 서버도 모른다). */
-  app.get('/kl/me/recovery-codes', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json({ left: store.recoveryCodesLeft(account.id) });
-  });
-
-  /** 복구 코드로 들어온다. 디스코드 없이 계정을 되찾는 유일한 길이다. */
-  app.post('/kl/auth/recovery', (req: Request, res: Response) => {
-    const account = store.consumeRecoveryCode((req.body ?? {}).code);
-    if (!account) {
-      // 왜 틀렸는지(없는 코드인지 이미 쓴 코드인지) 안 알려 준다. 알려 주면 찍어 보는 데 쓰인다.
-      res.status(401).json({ error: 'bad_code' });
-      return;
-    }
-    const device = deviceLabel(req.headers['user-agent']);
-    const { token, expiresAt } = store.createSession(account.id, device);
-    store.noteEvent(account.id, 'recovery-used', { device });
-    setSessionCookie(res, token, expiresAt - Date.now());
-    res.json({ account: store.publicProfile(account), left: store.recoveryCodesLeft(account.id) });
-  });
-
-  /** 다른 기기에서 쓸 짧은 로그인 코드 (지금 로그인한 기기에서 만든다). */
-  app.post('/kl/me/link-code', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json(store.issueLinkCode(account.id));
-  });
-
-  /** 그 코드로 이 기기에 로그인한다. */
-  app.post('/kl/auth/link', (req: Request, res: Response) => {
-    const account = store.consumeLinkCode((req.body ?? {}).code);
-    if (!account) {
-      res.status(401).json({ error: 'bad_code' });
-      return;
-    }
-    const device = deviceLabel(req.headers['user-agent']);
-    const { token, expiresAt } = store.createSession(account.id, device);
-    store.noteEvent(account.id, 'link-used', { device });
-    setSessionCookie(res, token, expiresAt - Date.now());
-    res.json({ account: store.publicProfile(account) });
-  });
-
-  /**
-   * 게임(WM)이 이 코드 누구 거냐고 묻는 자리 (TASK-WM-218).
-   *
-   * ★ 새 계정 시스템을 만들지 않았다. 이미 있는 다른 기기 로그인 코드를 그대로 쓴다.
-   *   사람은 KarmoLab 에서 늘 하던 대로 코드를 받고, 게임에 그 코드를 적어 넣는다.
-   *   게임 창은 브라우저가 아니라 쿠키를 못 읽는다. 코드가 그 자리를 메운다.
-   *
-   * 여기서는 **세션을 만들지 않는다**(브라우저 로그인이 아니다). 손잡이 이름만 돌려준다.
-   * 코드는 한 번 쓰면 사라진다. 게임 서버가 그 뒤로는 자기 신원 장부로 그 사람을 기억한다.
-   */
-  app.get('/kl/link/verify', (req: Request, res: Response) => {
-    const account = store.consumeLinkCode(String(req.query.code ?? ''));
-    if (!account) {
-      res.status(404).json({ error: 'bad_code' });
-      return;
-    }
-    store.noteEvent(account.id, 'link-used', { device: '게임(WM)' });
-    res.json({ handle: account.handle, displayName: account.displayName });
   });
 
   /**
@@ -735,37 +440,6 @@ export function registerKarmolabApi(
       return;
     }
     res.json({ card });
-  });
-
-  /**
-   * 로그인 하나만 끊는다 (TASK-KL-152 C6).
-   *
-   * 이 기기만 빼고 전부로는 못 하는 일이 있다. 집 컴퓨터는 두고 카페에서 켠 것만 끄고 싶을 때.
-   * 목록에 나가는 것은 **토큰이 아니라 섞은 이름표**다. 토큰을 화면에 내보내면 그게 곧 열쇠가 된다.
-   */
-  app.post('/kl/me/sessions/:id/revoke', (req: Request, res: Response) => {
-    const token = readCookie(req, SESSION_COOKIE);
-    const account = store.accountForSession(token);
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    const revoked = store.revokeSession(account.id, String(req.params.id ?? ''));
-    if (revoked) store.noteEvent(account.id, 'sessions-revoked', { detail: '한 곳' });
-    res.json({ revoked });
-  });
-
-  /**
-   * 보안 기록 (TASK-KL-152 C7). 내 계정에 무슨 일이 있었나.
-   * 남이 내 계정에 들어와도 알 방법이 지금까지 하나도 없었다.
-   */
-  app.get('/kl/me/security', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json({ events: store.eventsFor(account.id) });
   });
 
   /**
@@ -931,7 +605,7 @@ export function registerKarmolabApi(
       return;
     }
     const on = store.setWeeklyDm(account.id, (req.body ?? {}).on !== false);
-    res.json({ weekly: on, hasDiscord: !!account.identities?.discord });
+    res.json({ weekly: on, hasDiscord: !!account.discordId });
   });
 
   /** 지금 켜져 있나. */
@@ -941,7 +615,7 @@ export function registerKarmolabApi(
       res.status(401).json({ error: 'not_signed_in' });
       return;
     }
-    res.json({ weekly: store.weeklyDmOn(account.id), hasDiscord: !!account.identities?.discord });
+    res.json({ weekly: store.weeklyDmOn(account.id), hasDiscord: !!account.discordId });
   });
 
   /**
@@ -991,37 +665,6 @@ export function registerKarmolabApi(
         `</head><body><p><a href="${esc(target)}">${esc(account.displayName)} 님의 프로필로 이동합니다.</a></p></body></html>`,
       ].join(''),
     );
-  });
-
-  /**
-   * 계정 합치기 (TASK-KL-156 D8).
-   *
-   * 지금 로그인한 계정이 **받는 쪽**이고, 합칠 계정은 그 계정의 복구 코드로 증명한다 . 
-   * 남의 계정을 흡수할 수 없어야 하므로 그 계정에 들어갈 수 있는 사람만 합칠 수 있다.
-   * 되돌릴 수 없다.
-   */
-  app.post('/kl/me/merge', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    // 합칠 쪽의 복구 코드. 이것이 곧 그 계정이 내 것이다의 증명이다.
-    const other = store.consumeRecoveryCode((req.body ?? {}).code);
-    if (!other) {
-      res.status(401).json({ error: 'bad_code' });
-      return;
-    }
-    if (other.id === account.id) {
-      res.status(400).json({ error: 'same_account' });
-      return;
-    }
-    const merged = store.mergeAccounts(account.id, other.id);
-    if (!merged) {
-      res.status(400).json({ error: 'cannot_merge' });
-      return;
-    }
-    res.json({ account: store.publicProfile(merged), mergedHandle: other.handle });
   });
 
   /**
@@ -1646,139 +1289,6 @@ export function registerKarmolabApi(
     res.json({ prefs });
   });
 
-  /* ── 패스키 (TASK-KL-156 D7) ──────────────────────────────────────
-   *
-   * 들어오는 문이 디스코드 하나뿐이면 그 문이 잠기는 날 계정을 잃는다. 패스키는 기기가 열쇠라
-   * 외부 등록도 secret 도 필요 없다. 도메인만 있으면 된다.
-   *
-   * 도전값은 **메모리에만, 몇 분만** 산다. 한 번 쓰면 버린다(같은 답을 두 번 못 쓰게).
-   */
-  const passkeyChallenges = new Map<string, { challenge: string; expiresAt: number }>();
-
-  function issueChallenge(key: string): string {
-    const challenge = bufToB64url(crypto.randomBytes(32));
-    passkeyChallenges.set(key, { challenge, expiresAt: Date.now() + CHALLENGE_TTL_MS });
-    return challenge;
-  }
-
-  function takeChallenge(key: string): string | null {
-    const found = passkeyChallenges.get(key);
-    passkeyChallenges.delete(key);
-    if (!found || found.expiresAt <= Date.now()) return null;
-    return found.challenge;
-  }
-
-  /** 등록 시작. 로그인한 사람만. 이미 있는 열쇠는 제외해 같은 기기를 두 번 담지 않는다. */
-  app.post('/kl/me/passkeys/challenge', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json({
-      challenge: issueChallenge(`reg:${account.id}`),
-      rp: { id: RP_ID, name: RP_NAME },
-      user: { id: bufToB64url(Buffer.from(account.id)), name: account.handle, displayName: account.displayName },
-      exclude: store.passkeysOf(account.id).map((key) => key.id),
-    });
-  });
-
-  /** 등록 마무리. 브라우저가 만든 것을 확인하고 담는다. */
-  app.post('/kl/me/passkeys', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    const challenge = takeChallenge(`reg:${account.id}`);
-    if (!challenge) {
-      res.status(400).json({ error: 'challenge_expired' });
-      return;
-    }
-    const body = req.body ?? {};
-    try {
-      const passkey = verifyRegistration({
-        challenge,
-        clientDataJSON: String(body.clientDataJSON ?? ''),
-        attestationObject: String(body.attestationObject ?? ''),
-        label: String(body.label ?? deviceLabel(req.headers['user-agent'])),
-      });
-      if (!store.addPasskey(account.id, passkey)) {
-        res.status(409).json({ error: 'already_registered' });
-        return;
-      }
-      store.noteEvent(account.id, 'login', { device: passkey.label, detail: '패스키 등록' });
-      res.json({ passkeys: store.passkeysOf(account.id) });
-    } catch (error) {
-      // 왜 틀렸는지 자세히 알려 주지 않는다. 찍어 보는 데 쓰인다.
-      console.warn('[karmolab-api] 패스키 등록 실패:', error instanceof Error ? error.message : error);
-      res.status(400).json({ error: 'bad_passkey' });
-    }
-  });
-
-  /** 내 패스키 목록 (공개키는 안 나간다). */
-  app.get('/kl/me/passkeys', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json({ passkeys: store.passkeysOf(account.id) });
-  });
-
-  /** 패스키 지우기. 마지막 하나여도 막지 않는다. 디스코드와 복구 코드가 남아 있다. */
-  app.delete('/kl/me/passkeys/:id', (req: Request, res: Response) => {
-    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    const removed = store.removePasskey(account.id, String(req.params.id ?? ''));
-    res.json({ removed, passkeys: store.passkeysOf(account.id) });
-  });
-
-  /** 로그인 시작. 로그인 전이라 도전값은 쿠키 없이 브라우저가 그대로 돌려준다. */
-  app.post('/kl/auth/passkey/challenge', (_req: Request, res: Response) => {
-    const key = crypto.randomUUID();
-    res.json({ key, challenge: issueChallenge(`auth:${key}`), rpId: RP_ID });
-  });
-
-  /**
-   * 패스키로 로그인.
-   * 누구인지 미리 안 물어도 된다. 자격증명 id 하나로 계정을 찾는다.
-   */
-  app.post('/kl/auth/passkey', (req: Request, res: Response) => {
-    const body = req.body ?? {};
-    const challenge = takeChallenge(`auth:${String(body.key ?? '')}`);
-    if (!challenge) {
-      res.status(400).json({ error: 'challenge_expired' });
-      return;
-    }
-    const found = store.accountForPasskey(String(body.id ?? ''));
-    if (!found) {
-      res.status(401).json({ error: 'bad_passkey' });
-      return;
-    }
-    try {
-      const signCount = verifyAssertion({
-        challenge,
-        clientDataJSON: String(body.clientDataJSON ?? ''),
-        authenticatorData: String(body.authenticatorData ?? ''),
-        signature: String(body.signature ?? ''),
-        passkey: found.passkey,
-      });
-      store.notePasskeyUse(found.account.id, found.passkey.id, signCount);
-      const device = deviceLabel(req.headers['user-agent']);
-      const { token, expiresAt } = store.createSession(found.account.id, device);
-      store.noteEvent(found.account.id, 'login', { device, detail: '패스키' });
-      setSessionCookie(res, token, expiresAt - Date.now());
-      res.json({ account: store.publicProfile(found.account) });
-    } catch (error) {
-      console.warn('[karmolab-api] 패스키 로그인 실패:', error instanceof Error ? error.message : error);
-      res.status(401).json({ error: 'bad_passkey' });
-    }
-  });
-
   /** 내 공개 범위 (TASK-KL-152 C4). */
   app.get('/kl/me/visibility', (req: Request, res: Response) => {
     const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
@@ -1799,35 +1309,13 @@ export function registerKarmolabApi(
     const visibility = store.setVisibility(account.id, req.body);
     if (visibility) {
       const off = Object.entries(visibility).filter(([, on]) => !on).map(([key]) => key);
-      store.noteEvent(account.id, 'visibility-changed', { detail: off.length ? `가림: ${off.join(', ')}` : '전부 공개' });
+      sync?.noteVisibility(account.id, off.length ? `가림: ${off.join(', ')}` : '전부 공개', deviceLabel(req.headers['user-agent']));
     }
     if (!visibility) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
     res.json({ visibility });
-  });
-
-  /** 지금 살아 있는 내 로그인들. 어디서 로그인돼 있나를 볼 수 있어야 끊을 수도 있다. */
-  app.get('/kl/me/sessions', (req: Request, res: Response) => {
-    const token = readCookie(req, SESSION_COOKIE);
-    const account = store.accountForSession(token);
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json({ sessions: store.sessionsFor(account.id, token) });
-  });
-
-  /** 지금 쓰는 것만 남기고 나머지 로그인을 끊는다 (기기를 잃어버렸을 때의 유일한 수단). */
-  app.post('/kl/me/sessions/revoke-others', (req: Request, res: Response) => {
-    const token = readCookie(req, SESSION_COOKIE);
-    const account = store.accountForSession(token);
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    res.json({ revoked: store.revokeOtherSessions(account.id, token) });
   });
 
   /**
@@ -1842,7 +1330,6 @@ export function registerKarmolabApi(
       res.status(401).json({ error: 'not_signed_in' });
       return;
     }
-    const activity = traces.activityOf(account.handle);
     res.setHeader('Content-Disposition', `attachment; filename="karmolab-${account.handle}.json"`);
     res.json({
       exportedAt: new Date().toISOString(),
@@ -1851,32 +1338,21 @@ export function registerKarmolabApi(
         displayName: account.displayName,
         joinedAt: account.createdAt,
         // 디스코드 id 는 안 넣는다. 이 파일이 남에게 넘어가도 계정이 드러나면 안 된다.
-        loginMethods: Object.keys(account.identities),
+        loginMethods: account.discordId ? ['discord'] : [],
       },
       records: account.records,
-      community: activity,
+      activity: store.footprintFor(account.id),
+      card: store.cardFor(account.id),
+      works: store.worksOf(account.id),
+      settings: {
+        visibility: store.visibilityFor(account.id),
+        notify: store.notifyPrefsOf(account.id),
+        weeklyDm: store.weeklyDmOn(account.id),
+      },
+      following: store.followingOf(account.id),
+      blocked: store.blockedBy(account.id),
+      community: traces.activityOf(account.handle),
     });
-  });
-
-  /**
-   * 계정 지우기. **되돌릴 수 없다.**
-   *
-   * 계정, 기록, 로그인은 사라진다. 이미 남긴 글은 남기되 **누가 썼는지를 지운다** . 
-   * 답글이 달린 글을 통째로 지우면 남의 답글이 뜻을 잃는다. 대화는 혼자 만든 것이 아니다.
-   * 그 사실을 부르는 쪽(화면)에서 먼저 밝히고 확인을 받는다.
-   */
-  app.delete('/kl/me', (req: Request, res: Response) => {
-    const token = readCookie(req, SESSION_COOKIE);
-    const account = store.accountForSession(token);
-    if (!account) {
-      res.status(401).json({ error: 'not_signed_in' });
-      return;
-    }
-    const touched = traces.forgetAuthor(account.id);
-    traces.flush();
-    store.deleteAccount(account.id);
-    clearSessionCookie(res);
-    res.json({ ok: true, postsKept: touched });
   });
 
   // ── 흔적 원장 (Cycle 2). 남의 자국이 보이는 자리 ────────────────────────
@@ -1908,13 +1384,8 @@ export function registerKarmolabApi(
     }
     const counted = traces.recordToolOpen(toolId, visitorKeyFor(req));
     // 로그인했으면 **내 것으로도** 적는다 (TASK-KL-152 C1). 익명 집계는 그대로. 두 벌은 쓰임이 다르다.
-    const sessionToken = readCookie(req, SESSION_COOKIE);
-    const account = store.accountForSession(sessionToken);
-    if (account) {
-      store.noteFootprint(account.id, { toolId });
-      // 이 로그인이 아직 쓰이고 있다는 표시 (TASK-KL-152 C6). 하루 한 번만 저장된다.
-      store.touchSession(sessionToken);
-    }
+    const account = store.accountForSession(readCookie(req, SESSION_COOKIE));
+    if (account) store.noteFootprint(account.id, { toolId });
     res.json({ counted, kind });
   });
 
@@ -3097,7 +2568,7 @@ export function registerKarmolabApi(
       discord: notes.discordEnabled(account.id),
       /* 디스코드로 못 보내는 계정(연결 안 됨)에는 칸 자체를 안 만든다 . 
          켤 수 없는 스위치가 보이는 것이 제일 나쁘다. */
-      discordAvailable: Boolean(account.identities.discord?.discordId),
+      discordAvailable: Boolean(account.discordId),
     });
   });
 
@@ -3108,7 +2579,7 @@ export function registerKarmolabApi(
       res.status(401).json({ error: 'not_signed_in' });
       return;
     }
-    if (!account.identities.discord?.discordId) {
+    if (!account.discordId) {
       res.status(400).json({ error: 'no_discord' });
       return;
     }

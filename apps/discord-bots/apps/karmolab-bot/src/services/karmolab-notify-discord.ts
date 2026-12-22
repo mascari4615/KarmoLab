@@ -66,7 +66,7 @@ export function wireDiscordNotifications(
         if (!shouldSend(notification)) return;
 
         const account = accounts.byId(notification.accountId);
-        const discordId = account?.identities.discord?.discordId;
+        const discordId = account?.discordId;
         if (!discordId) return;
 
         void (async () => {

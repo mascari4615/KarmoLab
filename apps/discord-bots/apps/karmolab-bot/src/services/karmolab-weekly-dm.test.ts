@@ -9,14 +9,13 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { KarmolabAccountStore, kstWeekKey } from './karmolab-accounts';
+import { signUp } from './karmolab-testing';
 import { weeklyMessage } from './karmolab-weekly-dm';
 
 let tmpDir: string;
-let statePath: string;
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kl156-weekly-'));
-  statePath = path.join(tmpDir, 'state.json');
 });
 afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
@@ -24,8 +23,8 @@ const discordUser = { discordId: '42', username: 'tester', displayName: '시험�
 
 describe('주간 발자국 DM (KL-156 D6)', () => {
   it('기본은 꺼짐. 켠 사람만 대상이 된다', () => {
-    const store = new KarmolabAccountStore(statePath);
-    const account = store.upsertFromDiscord(discordUser);
+    const store = new KarmolabAccountStore(tmpDir);
+    const account = signUp(store, discordUser);
     expect(store.weeklyDmOn(account.id)).toBe(false);
     expect(store.weeklyDmTargets()).toEqual([]);
 
@@ -34,8 +33,8 @@ describe('주간 발자국 DM (KL-156 D6)', () => {
   });
 
   it('같은 주에 두 번 안 간다', () => {
-    const store = new KarmolabAccountStore(statePath);
-    const account = store.upsertFromDiscord(discordUser);
+    const store = new KarmolabAccountStore(tmpDir);
+    const account = signUp(store, discordUser);
     store.setWeeklyDm(account.id, true);
     const week = kstWeekKey();
 

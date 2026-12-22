@@ -13,6 +13,7 @@ import os from 'os';
 import path from 'path';
 import { registerKarmolabApi } from './karmolab-api';
 import { KarmolabAccountStore } from '../services/karmolab-accounts';
+import { signUp } from '../services/karmolab-testing';
 import { KarmolabTraceStore } from '../services/karmolab-traces';
 import { KarmolabPlayStore } from '../services/karmolab-plays';
 import { KarmolabPackStore } from '../services/karmolab-packs';
@@ -27,7 +28,7 @@ let tmpDir: string;
 
 beforeEach(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kl098-api-'));
-  store = new KarmolabAccountStore(path.join(tmpDir, 'state.json'));
+  store = new KarmolabAccountStore(tmpDir);
   traces = new KarmolabTraceStore(path.join(tmpDir, 'traces.json'));
   // 놀이 기록도 임시 파일로 (TASK-KL-148). 안 넣으면 시험이 운영 원장에 판을 적는다.
   plays = new KarmolabPlayStore(path.join(tmpDir, 'plays.json'));
@@ -83,19 +84,19 @@ afterEach(async () => {
 
 /** 로그인 왕복(디스코드)을 흉내 낼 수 없으므로 세션을 직접 만들어 쿠키로 쓴다. */
 function signIn(): { cookie: string; handle: string } {
-  const account = store.upsertFromDiscord({
+  const account = signUp(store, {
     discordId: '42',
     username: 'tester',
     displayName: '시험용',
     avatarUrl: null,
   });
-  const { token } = store.createSession(account.id);
+  const { token } = store.createSession(account.id, 'auth-account')!;
   return { cookie: `kl_session=${encodeURIComponent(token)}`, handle: account.handle };
 }
 
 describe('계정 API. HTTP', () => {
   it('로그인 안 한 사람에게도 200 으로 답한다. 화면이 오류로 깨지면 안 된다', async () => {
-    const res = await fetch(`${baseUrl}/kl/me`);
+    const res = await fetch(`${baseUrl}/kl/session`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ account: null });
   });
@@ -106,7 +107,7 @@ describe('계정 API. HTTP', () => {
     'http://127.0.0.1:8813',
     'http://localhost:8820',
   ])('아는 출처의 계정과 표 목록 쿠키 허용 (%s)', async (origin) => {
-    for (const endpoint of ['/kl/me', '/kl/packs?sort=popular&needs=image&limit=40']) {
+    for (const endpoint of ['/kl/session', '/kl/packs?sort=popular&needs=image&limit=40']) {
       const res = await fetch(`${baseUrl}${endpoint}`, { headers: { Origin: origin } });
       expect(res.status).toBe(200);
       expect(res.headers.get('access-control-allow-origin')).toBe(origin);
@@ -119,7 +120,7 @@ describe('계정 API. HTTP', () => {
     'https://evil.example.com',
     'https://lab.mascari4615.com.evil.example.com',
   ])('모르는 출처의 계정과 표 목록 쿠키 차단 (%s)', async (origin) => {
-    for (const endpoint of ['/kl/me', '/kl/packs?sort=popular&needs=image&limit=40']) {
+    for (const endpoint of ['/kl/session', '/kl/packs?sort=popular&needs=image&limit=40']) {
       const res = await fetch(`${baseUrl}${endpoint}`, { headers: { Origin: origin } });
       expect(res.headers.get('access-control-allow-origin')).toBeNull();
       expect(res.headers.get('access-control-allow-credentials')).toBeNull();
@@ -155,9 +156,10 @@ describe('계정 API. HTTP', () => {
     expect(merged.records.achievements).toEqual(['first_chat', 'pet_100']);
     expect(merged.records.progress.pet_strokes).toBe(120);
 
-    const me = await fetch(`${baseUrl}/kl/me`, { headers: { Cookie: cookie } });
-    const body = (await me.json()) as { account: { handle: string } | null; records: { achievements: string[] } };
-    expect(body.account?.handle).toBe('tester');
+    const session = await (await fetch(`${baseUrl}/kl/session`, { headers: { Cookie: cookie } })).json();
+    expect(session).toEqual({ account: { handle: 'tester' } });
+    const me = await fetch(`${baseUrl}/kl/me/records`, { headers: { Cookie: cookie } });
+    const body = (await me.json()) as { records: { achievements: string[] } };
     expect(body.records.achievements).toEqual(['first_chat', 'pet_100']);
   });
 
@@ -187,9 +189,12 @@ describe('계정 API. HTTP', () => {
 
   it('로그아웃하면 쿠키가 지워지고 그 세션은 더 안 먹는다', async () => {
     const { cookie } = signIn();
-    const out = await fetch(`${baseUrl}/kl/auth/logout`, { method: 'POST', headers: { Cookie: cookie } });
+    const origin = 'https://blog.mascari4615.com';
+    // 남의 출처, 출처 없음의 로그아웃 요청 거절
+    expect((await fetch(`${baseUrl}/kl/session`, { method: 'DELETE', headers: { Cookie: cookie } })).status).toBe(403);
+    const out = await fetch(`${baseUrl}/kl/session`, { method: 'DELETE', headers: { Cookie: cookie, Origin: origin } });
     expect(out.headers.get('set-cookie')).toContain('Max-Age=0');
-    const after = await fetch(`${baseUrl}/kl/me`, { headers: { Cookie: cookie } });
+    const after = await fetch(`${baseUrl}/kl/session`, { headers: { Cookie: cookie } });
     expect(await after.json()).toEqual({ account: null });
   });
 
@@ -208,20 +213,6 @@ describe('계정 API. HTTP', () => {
     expect(body.profile.achievements).toEqual(['pet_100']);
 
     expect((await fetch(`${baseUrl}/kl/u/없는사람`)).status).toBe(404);
-  });
-
-  it('OAuth 설정이 없으면 로그인 단추가 조용히 죽는 대신 이유를 달고 되돌아온다', async () => {
-    const before = process.env.DISCORD_CLIENT_SECRET;
-    delete process.env.DISCORD_CLIENT_SECRET;
-    try {
-      const res = await fetch(`${baseUrl}/kl/auth/discord?return=https://blog.mascari4615.com/`, {
-        redirect: 'manual',
-      });
-      expect(res.status).toBe(302);
-      expect(res.headers.get('location')).toContain('kl_login=unconfigured');
-    } finally {
-      if (before !== undefined) process.env.DISCORD_CLIENT_SECRET = before;
-    }
   });
 
   // 사람 브라우저가 스스로 밝히는 이름. kl-test 같은 이름은 이제 사람으로 안 센다.
@@ -521,8 +512,8 @@ describe('계정 API. HTTP', () => {
     });
     const id = ((await posted.json()) as { id: string }).id;
 
-    const other = store.upsertFromDiscord({ discordId: '77', username: 'other', displayName: '남', avatarUrl: null });
-    const otherCookie = `kl_session=${encodeURIComponent(store.createSession(other.id).token)}`;
+    const other = signUp(store, { discordId: '77', username: 'other', displayName: '남', avatarUrl: null });
+    const otherCookie = `kl_session=${encodeURIComponent(store.createSession(other.id, 'auth-other')!.token)}`;
     expect(
       (await fetch(`${baseUrl}/kl/posts/${id}`, { method: 'DELETE', headers: { Cookie: otherCookie } })).status,
     ).toBe(403);
@@ -567,56 +558,6 @@ describe('계정 API. HTTP', () => {
     }
   });
 
-  it('데스크톱 앱이 되돌아올 자리(집 안 loopback)는 통과시킨다. 앱 로그인이 여기 걸려 죽었다', async () => {
-    const before = process.env.DISCORD_CLIENT_SECRET;
-    delete process.env.DISCORD_CLIENT_SECRET;
-    try {
-      const back = encodeURIComponent('http://127.0.0.1:54321/kl/desktop-callback?nonce=abc');
-      const res = await fetch(`${baseUrl}/kl/auth/discord?return=${back}`, { redirect: 'manual' });
-      const location = res.headers.get('location') ?? '';
-      // 되돌려 보낸 자리가 앱이 준 그 주소여야 한다 (blog 로 눌리면 앱은 영영 못 받는다).
-      expect(location).toContain('http://127.0.0.1:54321/kl/desktop-callback');
-      expect(location).toContain('nonce=abc');
-    } finally {
-      if (before !== undefined) process.env.DISCORD_CLIENT_SECRET = before;
-    }
-  });
-
-  it('집 안 주소라도 정해진 경로가 아니면, 남의 기계면 안 통과한다', async () => {
-    const before = process.env.DISCORD_CLIENT_SECRET;
-    delete process.env.DISCORD_CLIENT_SECRET;
-    try {
-      for (const bad of [
-        'http://127.0.0.1:54321/훔치기',
-        'http://evil.example.com/kl/desktop-callback',
-        'https://127.0.0.1:54321/kl/desktop-callback',
-      ]) {
-        const res = await fetch(`${baseUrl}/kl/auth/discord?return=${encodeURIComponent(bad)}`, {
-          redirect: 'manual',
-        });
-        const location = res.headers.get('location') ?? '';
-        expect(location).toContain('https://blog.mascari4615.com/');
-      }
-    } finally {
-      if (before !== undefined) process.env.DISCORD_CLIENT_SECRET = before;
-    }
-  });
-
-  it('로그인 후 돌아갈 주소는 아는 곳만. 아무 데로나 튕겨 보낼 수 없다', async () => {
-    process.env.CLIENT_ID = 'test-client';
-    process.env.DISCORD_CLIENT_SECRET = 'test-secret';
-    try {
-      const res = await fetch(`${baseUrl}/kl/auth/discord?return=https://evil.example.com/steal`, {
-        redirect: 'manual',
-      });
-      const location = res.headers.get('location') ?? '';
-      expect(location).toContain('discord.com/api/oauth2/authorize');
-      // state 는 서버가 들고 있고, 돌아갈 자리는 기본값으로 눌린다.
-      expect(location).not.toContain('evil.example.com');
-    } finally {
-      delete process.env.DISCORD_CLIENT_SECRET;
-    }
-  });
 });
 
 describe('글 하나. 커뮤니티 상세', () => {
@@ -750,13 +691,13 @@ describe('판, 좋아요, 조회. HTTP', () => {
 describe('이슈식 갤러리. 닫기 권한과 알림', () => {
   /** 두 번째 사람. 갤러리 주인과 글쓴이가 달라야 알림이 뜻을 갖는다. */
   function signInOther(): { cookie: string; handle: string } {
-    const account = store.upsertFromDiscord({
+    const account = signUp(store, {
       discordId: '99',
       username: 'other',
       displayName: '다른 사람',
       avatarUrl: null,
     });
-    const { token } = store.createSession(account.id);
+    const { token } = store.createSession(account.id, 'auth-account')!;
     return { cookie: `kl_session=${encodeURIComponent(token)}`, handle: account.handle };
   }
 
@@ -826,158 +767,7 @@ describe('이슈식 갤러리. 닫기 권한과 알림', () => {
   });
 });
 
-describe('다른 길로 들어오기. 복구 코드, 기기 코드', () => {
-  it('복구 코드는 만들 때 딱 한 번 보이고, 서버에는 원문이 안 남는다', async () => {
-    const { cookie } = signIn();
-    const made = await fetch(`${baseUrl}/kl/me/recovery-codes`, { method: 'POST', headers: { Cookie: cookie } });
-    const body = (await made.json()) as { codes: string[] };
-    expect(body.codes).toHaveLength(8);
-
-    const asked = await fetch(`${baseUrl}/kl/me/recovery-codes`, { headers: { Cookie: cookie } });
-    const left = (await asked.json()) as { left: number; codes?: unknown };
-    expect(left.left).toBe(8);
-    expect(left.codes).toBeUndefined();
-  });
-
-  it('복구 코드로 디스코드 없이 들어올 수 있고, 한 장은 한 번만 쓴다', async () => {
-    const { cookie } = signIn();
-    const made = await fetch(`${baseUrl}/kl/me/recovery-codes`, { method: 'POST', headers: { Cookie: cookie } });
-    const { codes } = (await made.json()) as { codes: string[] };
-
-    const first = await fetch(`${baseUrl}/kl/auth/recovery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: codes[0] }),
-    });
-    expect(first.status).toBe(200);
-    expect(first.headers.get('set-cookie')).toContain('kl_session=');
-
-    const again = await fetch(`${baseUrl}/kl/auth/recovery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: codes[0] }),
-    });
-    expect(again.status).toBe(401);
-
-    const left = await fetch(`${baseUrl}/kl/me/recovery-codes`, { headers: { Cookie: cookie } });
-    expect(((await left.json()) as { left: number }).left).toBe(7);
-  });
-
-  it('대소문자, 붙임표가 달라도 같은 코드로 본다. 사람이 옮겨 적는 것이다', async () => {
-    const { cookie } = signIn();
-    const made = await fetch(`${baseUrl}/kl/me/recovery-codes`, { method: 'POST', headers: { Cookie: cookie } });
-    const { codes } = (await made.json()) as { codes: string[] };
-    const messy = codes[1].toLowerCase().replace('-', ' ');
-    const res = await fetch(`${baseUrl}/kl/auth/recovery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: messy }),
-    });
-    expect(res.status).toBe(200);
-  });
-
-  it('아무 코드나 대면 안 들어와진다', async () => {
-    const res = await fetch(`${baseUrl}/kl/auth/recovery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: 'AAAA-AAAA' }),
-    });
-    expect(res.status).toBe(401);
-  });
-
-  it('새로 만들면 옛 코드는 못 쓴다', async () => {
-    const { cookie } = signIn();
-    const first = (await (
-      await fetch(`${baseUrl}/kl/me/recovery-codes`, { method: 'POST', headers: { Cookie: cookie } })
-    ).json()) as { codes: string[] };
-    await fetch(`${baseUrl}/kl/me/recovery-codes`, { method: 'POST', headers: { Cookie: cookie } });
-    const res = await fetch(`${baseUrl}/kl/auth/recovery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: first.codes[0] }),
-    });
-    expect(res.status).toBe(401);
-  });
-
-  it('기기 코드로 다른 기기에서 들어오고, 한 번 쓰면 사라진다', async () => {
-    const { cookie } = signIn();
-    const made = await fetch(`${baseUrl}/kl/me/link-code`, { method: 'POST', headers: { Cookie: cookie } });
-    const { code } = (await made.json()) as { code: string };
-    expect(code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
-
-    const used = await fetch(`${baseUrl}/kl/auth/link`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    });
-    expect(used.status).toBe(200);
-    expect(used.headers.get('set-cookie')).toContain('kl_session=');
-
-    const again = await fetch(`${baseUrl}/kl/auth/link`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    });
-    expect(again.status).toBe(401);
-  });
-
-  it('게임(WM)이 같은 코드로 누구 거냐를 묻고, 한 번 쓰면 사라진다', async () => {
-    const { cookie } = signIn();
-    const made = await fetch(`${baseUrl}/kl/me/link-code`, { method: 'POST', headers: { Cookie: cookie } });
-    const { code } = (await made.json()) as { code: string };
-
-    const asked = await fetch(`${baseUrl}/kl/link/verify?code=${encodeURIComponent(code)}`);
-    expect(asked.status).toBe(200);
-    const who = (await asked.json()) as { handle: string };
-    expect(who.handle).toBeTruthy();
-
-    // 세션은 안 만든다. 브라우저 로그인이 아니라 게임이 묻는 것이다.
-    expect(asked.headers.get('set-cookie')).toBeNull();
-
-    // 한 번 쓰면 사라진다.
-    expect((await fetch(`${baseUrl}/kl/link/verify?code=${encodeURIComponent(code)}`)).status).toBe(404);
-  });
-
-  it('없는 코드로 물으면 아무도 아니다', async () => {
-    expect((await fetch(`${baseUrl}/kl/link/verify?code=ZZZ-999`)).status).toBe(404);
-  });
-
-  it('로그인 안 하면 코드를 못 만든다', async () => {
-    expect((await fetch(`${baseUrl}/kl/me/recovery-codes`, { method: 'POST' })).status).toBe(401);
-    expect((await fetch(`${baseUrl}/kl/me/link-code`, { method: 'POST' })).status).toBe(401);
-  });
-});
-
-describe('계정. 이름, 내려받기, 지우기', () => {
-  function signInOther2(): { cookie: string; handle: string } {
-    const account = store.upsertFromDiscord({ discordId: '77', username: 'nam', displayName: '남', avatarUrl: null });
-    const { token } = store.createSession(account.id);
-    return { cookie: `kl_session=${encodeURIComponent(token)}`, handle: account.handle };
-  }
-
-  it('보이는 이름을 바꿀 수 있다. 주소는 그대로 (남이 걸어 둔 링크가 깨지면 안 된다)', async () => {
-    const { cookie, handle } = signIn();
-    const res = await fetch(`${baseUrl}/kl/me`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ displayName: '새 이름' }),
-    });
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { account: { displayName: string; handle: string } };
-    expect(body.account.displayName).toBe('새 이름');
-    expect(body.account.handle).toBe(handle);
-  });
-
-  it('빈 이름으로는 못 바꾼다', async () => {
-    const { cookie } = signIn();
-    const res = await fetch(`${baseUrl}/kl/me`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ displayName: '   ' }),
-    });
-    expect(res.status).toBe(400);
-  });
-
+describe('계정. 내려받기', () => {
   it('내 것을 내려받을 수 있고, 그 안에 디스코드 id 가 없다', async () => {
     const { cookie } = signIn();
     await fetch(`${baseUrl}/kl/posts`, {
@@ -994,36 +784,9 @@ describe('계정. 이름, 내려받기, 지우기', () => {
     expect(body.community).toBeTruthy();
   });
 
-  it('계정을 지우면 로그인이 끊기고, 남긴 글은 남되 누가 썼는지는 지워진다', async () => {
-    const { cookie } = signIn();
-    const posted = await fetch(`${baseUrl}/kl/posts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ board: 'free', title: '남는 글', text: '답글이 달릴 글' }),
-    });
-    const id = ((await posted.json()) as { id: string }).id;
-    const other = signInOther2();
-    await fetch(`${baseUrl}/kl/posts/${id}/replies`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: other.cookie },
-      body: JSON.stringify({ text: '남의 답글' }),
-    });
-
-    expect((await fetch(`${baseUrl}/kl/me`, { method: 'DELETE', headers: { Cookie: cookie } })).status).toBe(200);
-    expect((await (await fetch(`${baseUrl}/kl/me`, { headers: { Cookie: cookie } })).json()) as unknown).toEqual({
-      account: null,
-    });
-
-    const detail = await fetch(`${baseUrl}/kl/posts/${id}`);
-    const body = (await detail.json()) as { post: { authorHandle: string; replies: Array<{ text: string }> } };
-    expect(body.post.authorHandle).toBe('지운 계정');
-    expect(body.post.replies[0].text).toBe('남의 답글');
-  });
-
   it('로그인 안 하면 이 자리들은 전부 401. 남의 것을 못 만진다', async () => {
     expect((await fetch(`${baseUrl}/kl/me/export`)).status).toBe(401);
-    expect((await fetch(`${baseUrl}/kl/me/sessions`)).status).toBe(401);
-    expect((await fetch(`${baseUrl}/kl/me`, { method: 'DELETE' })).status).toBe(401);
+    expect((await fetch(`${baseUrl}/kl/me/records`)).status).toBe(401);
   });
 });
 
@@ -1412,8 +1175,8 @@ describe('표 API. HTTP', () => {
     const owner = signIn();
     const made = packs.create(owner.handle, body() as any);
     // 다른 사람의 세션
-    const other = store.upsertFromDiscord({ discordId: '99', username: 'other', displayName: '남', avatarUrl: null });
-    const otherCookie = `kl_session=${encodeURIComponent(store.createSession(other.id).token)}`;
+    const other = signUp(store, { discordId: '99', username: 'other', displayName: '남', avatarUrl: null });
+    const otherCookie = `kl_session=${encodeURIComponent(store.createSession(other.id, 'auth-other')!.token)}`;
 
     const put = await fetch(`${baseUrl}/kl/packs/${made.id}`, {
       method: 'PUT',
@@ -1522,19 +1285,4 @@ describe('계정 도메인 (KL-152)', () => {
     expect(self.status).toBe(400);
   });
 
-  it('로그인 목록에 토큰이 안 나간다, 하나만 끊을 수 있다', async () => {
-    const me = signIn();
-    const account = store.byHandle(me.handle)!;
-    store.createSession(account.id, 'Android, Firefox');
-
-    const body = await (await fetch(`${baseUrl}/kl/me/sessions`, { headers: { cookie: me.cookie } })).json();
-    expect(body.sessions).toHaveLength(2);
-    expect(JSON.stringify(body)).not.toContain(me.cookie.split('=')[1]);
-
-    const other = body.sessions.find((s: { current: boolean }) => !s.current);
-    const revoked = await (
-      await fetch(`${baseUrl}/kl/me/sessions/${other.id}/revoke`, { method: 'POST', headers: { cookie: me.cookie } })
-    ).json();
-    expect(revoked.revoked).toBe(true);
-  });
 });
