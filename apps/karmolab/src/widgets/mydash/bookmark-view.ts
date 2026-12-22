@@ -172,11 +172,13 @@ export function sideHtml(r: RailData, warn = false): string {
   /* 가져오기 실패는 조건 목록에 숨기지 않음 */
   let h = warn ? '<button type="button" class="bm-nav bm-navwarn" data-act="convo"><span><span class="bm-wm" aria-hidden="true">!</span> 가져오기 실패</span></button>' : '';
   h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !chips.some((c) => c.on))).join('') + '<hr>';
-  for (const c of groups.get('') || []) h += item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
   for (const [k, list] of groups) {
     if (!k) continue;
     h += '<p class="bm-navh">' + esc(k) + '</p>' + [...list].sort((a, b) => a.label.localeCompare(b.label)).map((c) => item('data-nav="' + esc(c.key) + '"', c.label === k ? k : c.label.slice(k.length + 1), c.n, c.on, true)).join('');
   }
+  /* 묶음 (지금은 WM) 이 위, 낱개 덱이 아래 */
+  if (groups.size > 1) h += '<hr>';
+  for (const c of groups.get('') || []) h += item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
   return h;
 }
 
