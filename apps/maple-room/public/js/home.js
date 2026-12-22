@@ -6,9 +6,10 @@ import { currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
 import { allPage, nav } from './all-view.js';
+import { openPeople } from './people.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', sort: '', pick: '', gm: null, pair: '', n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', n: {} });
 let ui = fresh(), where = '', last = '', page = '';
 
 /** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */
@@ -67,11 +68,12 @@ box.addEventListener('click', (e) => {
   if (!key) return;
   const [k, v] = key.split(':');
   if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  if (k === 'people') { openPeople(); return; }
   if (k === 'me') ui.me = v;
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
   else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);
   else if (k === 'pick') { ui.pick = v; ui.gm = null; ui.n = {}; }
-  else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm') { ui[k] = v; delete ui.n.duel; }
+  else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm' || k === 'by') { ui[k] = v; delete ui.n.duel; }
   else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'retry') { retryDerived(); render(); return; }
   else ui[k] = !ui[k];

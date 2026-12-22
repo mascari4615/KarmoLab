@@ -22,6 +22,7 @@ import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
 import { DDRAGON_FALLBACK_VERSION, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
+import { championsOf, joinPerson, leavePerson, renamePerson, type Person } from './people.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
 import { RECENT_PAGE, addRecent, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
@@ -198,6 +199,8 @@ export interface Room {
   /** 소유자 (운영자 계정 또는 소유자 값) 가 롤토체스 방을 만들었거나 라이엇 ID 를 넣은 방. 로그인한 친구가 편집 링크로 라이엇 ID 를 더할 수 있음 */
   ownerMade?: boolean;
   members: Member[];
+  /** 같은 사람의 캐릭터 묶음 (people.ts). 옛 저장본에는 없음 */
+  people?: Person[];
   /** 방 설정 (시즌, 페이서, 배경, 결투 짝). room-settings.ts. 옛 저장본에는 없음 = 기본값 */
   settings?: RoomSettings;
   /** 지난 시즌 보관함 (2차 B28, derive/season-archive.ts). 얼린 글자와 수만. 옛 저장본에는 없음 */
@@ -1245,6 +1248,44 @@ export class MapleRoomStore {
       return found.map(({ icon, ...m }) => {
         const image = icon === undefined ? null : this.profileIconUrlOf({ profileIconId: icon } as Member);
         return { ...m, ...(image ? { image } : {}) };
+      });
+    } finally {
+      this.save();
+    }
+  }
+
+  /** 같은 사람으로 묶기 (with = 그 사람의 다른 멤버, null = 빼기) 나 묶음 이름 바꾸기. pid = 공개 id */
+  setPerson(code: string, pid: string, change: { with: string | null } | { name: string }): 'ok' | 'no_member' | 'bad_request' {
+    const room = this.getRoom(code);
+    const shown = (id: string) => room?.members.find((m) => m.pid === id && !m.hidden);
+    if (!room || !shown(pid)) return 'no_member';
+    const people = room.people ?? [];
+    let next: Person[] | null;
+    if ('name' in change) next = renamePerson(people, pid, change.name);
+    else if (change.with === null) next = leavePerson(people, pid);
+    else {
+      const target = shown(change.with);
+      if (!target) return 'no_member';
+      next = joinPerson(people, pid, { pid: change.with, name: target.name }, crypto.randomBytes(6).toString('hex'));
+    }
+    if (!next) return 'bad_request';
+    if (next.length) room.people = next;
+    else delete room.people;
+    this.save();
+    return 'ok';
+  }
+
+  /** 같은 계정으로 보이는 캐릭터: 유니온 챔피언 이름. 방에 있으면 그 멤버의 공개 id 도. 넥슨 호출 1 (추가 몫), 저장 안 함 */
+  async alts(code: string, pid: string): Promise<'no_member' | 'no_key' | Array<{ name: string; cls: string; id?: string }>> {
+    const room = this.getRoom(code);
+    const member = room?.members.find((m) => m.pid === pid && !m.hidden);
+    if (!room || !member?.ocid || memberGame(member) !== 'maple') return 'no_member';
+    if (!this.hasKeyFor('maple')) return 'no_key';
+    try {
+      const found = championsOf(await this.client.get('/user/union-champion', { ocid: member.ocid }, this.addMeter(room)), member.name);
+      return found.map((c) => {
+        const here = room.members.find((m) => !m.hidden && memberGame(m) === 'maple' && m.name === c.name);
+        return here ? { ...c, id: publicId(here) } : c;
       });
     } finally {
       this.save();

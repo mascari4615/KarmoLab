@@ -9,6 +9,8 @@
  * - POST /api/rooms/:code/members                 { nickname, game? } -> 방 (편집 키), 넣은 게임 보기. game 생략 = '#' 있으면 tft (라이엇 ID), 아니면 maple.
  *   운영의 tft 추가 (편집 키만으로는 403 owner_only): X-Owner-Secret 또는 운영자 로그인 (편집 키 없이도 됨),
  *   또는 로그인 + 편집 키 + 소유자가 만든 방 (ownerMade). tft 방 만들기는 앞의 둘만. 멤버가 새로 들어오는 길은 여기 하나
+ * - POST /api/rooms/:code/members/:id/person { with: id | null } 또는 { name } -> 방 응답. 같은 사람으로 묶기, 빼기, 묶음 이름 (편집 키)
+ * - POST /api/rooms/:code/members/:id/alts                         -> { alts: [{ name, cls, id? }] } 유니온 챔피언의 캐릭터 이름 (편집 키, 넥슨 호출 1). id = 이미 방에 있음
  * - POST /api/rooms/:code/members/:id/mates                        -> { mates: [{ riotId, games }] } (롤토체스를 추가할 수 있는 사람만). 최근 20판에서 2판 이상 같이 한 방 밖 사람. 저장 안 함
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키), 그 멤버 게임 보기. 기록은 남김. id = 공개 id
  * - POST /api/rooms/:code/refresh                 { game? }         -> 방 (편집 키). game 또는 ?game 생략 = 기본 게임
@@ -87,6 +89,18 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
   return { season: home.season, together: home.together, recent: home.recent, champs, people };
 }
 
+/** 사람 묶음 (보이는 멤버 둘 이상만). 편집 화면에는 묶을 수 있는 모든 게임의 멤버도 */
+function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean) {
+  const shown = room.members.filter((m) => !m.hidden);
+  const ids = new Set(shown.map(publicId));
+  const people = (room.people ?? []).map((p) => ({ ...p, members: p.members.filter((id) => ids.has(id)) })).filter((p) => p.members.length > 1);
+  const roster = shown.map((m) => {
+    const { id, name, cls, world, image, riotId } = publicMember(m, store, null);
+    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}) };
+  });
+  return { ...(people.length ? { people } : {}), ...(canEdit ? { roster } : {}) };
+}
+
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
 function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId, gate: TftGate) {
   const room = roomView(full, game);
@@ -115,6 +129,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
     ...(home ? { tft: tftView(home, shown, store) } : {}),
+    ...peopleView(full, store, canEdit),
     members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
@@ -273,6 +288,25 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       // 같은 값 다시 보내기는 활동 아님
       if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true, game, gateOf(req, store.getRoom(code)!, true)));
       return edited(game);
+    }
+    if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'person') {
+      const other = body.with;
+      const change = typeof body.name === 'string' ? { name: body.name } : other === null ? { with: null } : typeof other === 'string' && isValidMemberId(other) ? { with: other } : null;
+      if (!isValidMemberId(parts[3]) || !change) return send(res, 400, { error: 'bad_request' });
+      const result = store.setPerson(code, parts[3], change);
+      if (result !== 'ok') return send(res, result === 'no_member' ? 404 : 400, { error: result });
+      return edited(pickGame(store.getRoom(code)!, query.get('game')));
+    }
+    if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'alts') {
+      if (!isValidMemberId(parts[3])) return send(res, 400, { error: 'bad_request' });
+      try {
+        const alts = await store.alts(code, parts[3]);
+        return typeof alts === 'string' ? send(res, alts === 'no_key' ? 503 : 404, { error: alts }) : send(res, 200, { alts });
+      } catch (error) {
+        const failure = upstreamError(error);
+        console.warn(`[maple-room] 같은 계정 후보: ${failure.error}`);
+        return send(res, failure.status, { error: failure.error });
+      }
     }
     if (parts.length === 3 && parts[2] === 'refresh') {
       const game = pickGame(store.getRoom(code)!, body.game ?? query.get('game'));

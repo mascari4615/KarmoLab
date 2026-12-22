@@ -60,7 +60,7 @@ export const demoUrl = (url) => { const q = demoQuery(); return q ? url + (url.i
 export const demoRoomId = () => 'demo' + demoQuery();
 export const visible = () => state.room.members.filter((m) => !m.hidden);
 // 색은 저장 순서 기준. 숨김과 끄기에도 같은 사람은 같은 색
-export const colorOf = (m) => COLORS[Math.max(0, state.room.members.indexOf(m)) % COLORS.length];
+export const colorOf = (m) => COLORS[Math.max(0, state.room.members.findIndex((x) => x.id === m.id)) % COLORS.length];
 export const lastPoint = (m) => m.series[m.series.length - 1];
 // 기간의 끝 = 방 전체에서 가장 늦은 기록 날짜. 기간은 점 개수가 아니라 날짜로 자름
 const endDate = () => state.room.members.reduce((end, m) => { const d = m.series.length ? lastPoint(m).d : ''; return d > end ? d : end; }, '');

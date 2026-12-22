@@ -358,7 +358,9 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
 .m-me .tag small{margin-left:7px;color:#d6dae4;font-weight:550}
 .m-me .h-bub{position:absolute;left:calc(50% + 84px);top:34%;margin:0}
 .m-me .h-bub::after{display:none}
-#home .m-board .h-mode{padding-inline:10px}
+#home .m-board .h-modes{padding-inline:10px}
+.h-modes{display:flex;flex-wrap:wrap;gap:0 18px}
+.m-nm>small{display:block;font-size:12px;color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #home .m-row{display:grid;grid-template-columns:22px 44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:68px;padding:7px 10px;border-radius:12px;color:var(--fg);cursor:pointer}
 #home .m-row.on{background:color-mix(in srgb,var(--surface-2) 88%,transparent)}
 #home .m-row:not(.on):hover{background:color-mix(in srgb,var(--surface-2) 45%,transparent)}
@@ -419,3 +421,35 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
   #home .m-row{gap:8px;padding-inline:2px}
   .m-lv b{font-size:19px}
 }
+
+/* ---- 같은 사람 묶기 (js/people.js) ---- */
+#peopleBox{width:min(560px,100% - 24px);max-height:min(720px,100dvh - 32px);padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--fg);flex-direction:column;overflow:hidden}
+#peopleBox[open]{display:flex}
+#peopleBox::backdrop{background:#000b}
+#peopleBox button{min-height:40px;border:0;border-radius:10px;background:var(--surface-3);color:var(--fg);padding:0 12px;font-weight:650;cursor:pointer}
+#peopleBox header{display:flex;justify-content:space-between;align-items:center}
+#peopleBox h2{margin:0;font-size:18px}
+#peopleBox header button{width:40px;padding:0;background:none;display:grid;place-items:center}
+#peopleBox header svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.p-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px;font-size:14px;color:var(--fg-3)}
+.p-bar b{color:var(--fg);font-size:16px;margin-right:4px}
+.p-note{margin:0;font-size:13px;color:var(--down,#ff8f8f)}
+.p-note:empty{display:none}
+#peopleBox ul{list-style:none;margin:0;padding:0}
+#peopleBox .p-list{overflow:auto;display:grid;gap:8px;align-content:start;padding:4px 2px}
+.p-list[aria-busy=true]{opacity:.6}
+.p-slot{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:10px;border-radius:12px;background:var(--surface-2);border:2px solid transparent}
+.p-slot.one{background:none;border:1px dashed var(--line-strong);padding:8px 10px}
+.p-slot.over{border:2px solid var(--acc)}
+.p-name{grid-column:1/-1;min-height:36px;border:0;border-bottom:1px solid var(--line-strong);border-radius:0;background:none;color:var(--fg);font-size:16px;font-weight:750;padding:0 4px}
+.p-chs{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+#peopleBox .p-ch{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 6px;text-align:left;cursor:grab;max-width:100%}
+#peopleBox .p-ch[aria-pressed=true]{outline:2px solid var(--acc)}
+.p-ch>span:last-child{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.p-ch small,.p-alts small{display:block;font-size:12px;font-weight:500;color:var(--fg-3)}
+#peopleBox .p-ch .av{width:34px;height:34px;font-size:14px;flex:none;pointer-events:none}
+#peopleBox .p-put{background:var(--acc);color:#221a0a}
+.p-alts{margin:6px 0;padding:10px;border-radius:12px;background:var(--surface-2);max-height:220px;overflow:auto;flex:none}
+.p-alts p{margin:0 0 6px;font-size:14px;color:var(--fg-2)}
+.p-alts li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
+.p-alts em{font-style:normal;color:var(--fg-3);font-size:14px}

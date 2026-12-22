@@ -178,6 +178,34 @@ describe('메이플 첫 화면', () => {
     assert.match(seen(season), /2 비 친구2 .*?1위와/);
     assert.doesNotMatch(v.mapleHome(room(3), result(3), ui({ realm: 'main' })), /realm:/);
   });
+  it('사람별: 묶은 캐릭터는 가장 높은 하나로, 이름은 묶음 이름', () => {
+    const r = room(3);
+    r.people = [{ id: 'p', name: '철수', members: ['m2', 'm0'] }];
+    assert.match(v.mapleHome(r, result(3), ui()), /data-key="by:person"/);
+    const html = v.mapleHome(r, result(3), ui({ by: 'person' }));
+    assert.equal((html.match(/class="m-row[ "]/g) ?? []).length, 2);
+    assert.match(seen(html), /1 비 철수 친구0 외 1 /);
+    r.people = undefined;
+    assert.doesNotMatch(v.mapleHome(r, result(3), ui({ by: 'person' })), /by:person|철수/);
+  });
+  it('사람별: 구경만 하는 캐릭터는 겨루는 캐릭터보다 앞서도 대표가 아님', () => {
+    const r = room(3);
+    r.people = [{ id: 'p', name: '철수', members: ['m2', 'm0'] }];
+    assert.match(seen(v.mapleHome(r, { ...result(3), spectators: ['m2'] }, ui({ by: 'person' }))), /철수 (친구0|친구2) 외 1/);
+    assert.deepEqual(v.mapleOrder([{ id: 'a', series: [{ lv: 2, rate: 0 }] }, { id: 'b', series: [{ lv: 1, rate: 0 }] }], { spectators: ['a'], exp: {} }).map((m: any) => m.id), ['b', 'a']);
+  });
+  it('사람별 롤토체스: 계정들의 판을 합치고, 같은 사람끼리 한 판은 같이 한 판이 아님', () => {
+    const game = (at: number, r: Array<[string, number]>) => ({ at, r: r.map(([id, p]) => ({ id, p, u: [] })) });
+    const order = [{ id: 'a', name: '가', recent: [{ at: 3, p: 1 }] }, { id: 'b', name: '나', recent: [{ at: 4, p: 5 }] }, { id: 'c', name: '다', recent: [] }];
+    const tft = { together: [game(3, [['a', 1], ['c', 2]]), game(4, [['b', 5], ['a', 3]]), game(5, [['b', 4], ['c', 6]])], recent: { a: [{ at: 3, p: 1 }], b: [{ at: 4, p: 5 }], c: [] }, people: { a: { stars: 1 }, b: { stars: 2 } } };
+    const out = v.byPerson({ people: [{ id: 'p', name: '철수', members: ['a', 'b'] }], tft }, order, { by: 'person' });
+    assert.deepEqual(out.list.map((m: any) => [m.name, m.recent.map((g: any) => g.p)]), [['철수', [5, 1]], ['다', []]]);
+    assert.deepEqual(out.room.tft.together.map((g: any) => g.r.map((x: any) => x.id + x.p)), [['a1', 'c2'], ['a4', 'c6']]);
+    assert.equal(out.room.tft.people.a.stars, 0);
+    const three = [['x', 3]];
+    const both = v.byPerson({ people: [{ id: 'p', name: '철수', members: ['a', 'b'] }], tft: { ...tft, recent: { a: [{ at: 9, p: 1, u: three }], b: [{ at: 9, p: 8, u: three }] } } }, [{ id: 'a', name: '가', recent: [{ at: 9, p: 1 }] }, { id: 'b', name: '나', recent: [{ at: 9, p: 8 }] }], { by: 'person' });
+    assert.deepEqual([both.list[0].recent, both.room.tft.people.a.stars], [[{ at: 9, p: 1 }], 1], '둘이 같은 판이면 높은 등수 하나');
+  });
   it('첫날과 혼자인 방', () => {
     const first = { ...result(2), firstDay: true, race: { dates: ['2026-12-20'], lines: [{ memberId: 'm0', values: [0] }, { memberId: 'm1', values: [0] }] }, rivals: {} };
     for (const html of [v.mapleHome(room(2), first, ui()), v.mapleHome(room(1), result(1), ui())]) assert.doesNotMatch(html, /undefined|null|NaN|Infinity|바로 위와의 격차/);

@@ -6,7 +6,7 @@ import { esc, visible, lastPoint, state, allHash, roomHash, viewHash } from './c
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf } from './home-view.js';
+import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
 export { dailyGains };
 
 export const PAGES = {
@@ -24,6 +24,7 @@ const FIRST = { recent: 5, days: 7, games: 8, news: 12, pairs: 6, duel: 6 }, STE
 export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', roomHash()], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)]), ['more', '더보기', allHash('more')]]
   .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 const inside = (html) => `<div class="h-in">${html}</div>`;
+const modes = (html) => (html ? inside(`<div class="h-modes">${html}</div>`) : '');
 const say = (title, text) => inside(`<div class="a-none"><h2>${title}</h2><p class="h-say">${text}</p></div>`);
 
 /** 좁은 칸에서는 이름 끝 태그 앞에서 먼저 줄바꿈 */
@@ -106,7 +107,7 @@ function tftBoard(room, list, ui, now) {
     { k: 'star', name: '3성', val: s((r, m) => x.people[m.id]?.stars ?? 0), txt: (m) => (x.people[m.id]?.stars === null ? '-' : `${x.people[m.id]?.stars ?? 0}번`) },
     { k: 'week', name: `${WEEK_DAYS}일 판`, val: s((r) => r.week), txt: s((r) => `${r.week}${r.weekMore ? '+' : ''}판`) },
   ];
-  const who = (m) => { const r = sum.get(m); return `${face(m)}<span><b>${esc(m.name)}</b><small>${gamesNote(room, m, r)}${fails(m)}</small></span>`; };
+  const who = (m) => { const r = sum.get(m); return `${face(m)}<span><b>${esc(m.name)}</b><small>${m.note ? `${esc(m.note)}, ` : ''}${gamesNote(room, m, r)}${fails(m)}</small></span>`; };
   return inside(`<div class="a-sec">${head('순위표', `최근 ${RECENT_GAMES}판 기준${some10 && list.some((m) => sum.get(m) && few(m)) ? `, 평균 순위는 ${ENOUGH}판부터` : ''}`)}${table(cols, list, ui.sort, who)}</div>`);
 }
 
@@ -185,9 +186,9 @@ function mapleBoard(list, d, ui) {
     { k: 'today', name: '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },
     { k: 'pace', name: `${WEEK_DAYS}일 평균`, val: (m) => pace.get(m.id) ?? null, txt: (m) => eok(pace.get(m.id) / 1e8) },
     { k: 'power', name: '전투력', val: power, txt: (m) => big(power(m)) },
-    ...(ui.realm ? [] : [{ k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` }]),
+    ...(ui.realm || ui.by ? [] : [{ k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` }]),
   ];
-  const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}</a><small>${jobOf(m)}${fails(m)}</small></span>`;
+  const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}</a><small>${m.note ? esc(m.note) : jobOf(m)}${fails(m)}</small></span>`;
   return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세')}${table(cols, list, ui.sort, who)}</div>`);
 }
 
@@ -222,24 +223,24 @@ function mapleVersus(list, d, ui) {
 export function allPage(game, view, room, d, ui, now = Date.now()) {
   const page = pageOf(game, view), top = nav(game, page);
   if (game === 'tft') {
-    const list = tftOrder(visible());
+    const whose = byPerson({ ...room, tft: { together: [], champs: {}, people: {}, recent: {}, ...room.tft } }, tftOrder(visible()), ui);
+    const { room: full, list } = whose, by = personSwitch(room, ui);
     if (!list.length) return top + emptyHome('tft');
-    const full = { ...room, tft: { together: [], champs: {}, people: {}, recent: {}, ...room.tft } };
     if (page === 'games' || page === 'versus') {
       const cut = scoped(full, list, '', ui.kind);
       const chips = kindSwitch(cut.kind, cut.shared);
-      return top + (chips ? inside(chips) : '') + { games: tftGames, versus: tftVersus }[page]({ ...full, tft: cut.x }, list, ui, now);
+      return top + modes(by + chips) + { games: tftGames, versus: tftVersus }[page]({ ...full, tft: cut.x }, list, ui, now);
     }
     // 최근과 순위표는 고른 모드의 판으로 셈
     const part = scoped(full, list, ui.mode, ui.kind);
     const chips = modeSwitch(ui.mode, list.length) + kindSwitch(part.kind, part.shared);
-    const toggle = chips ? inside(chips) : '';
-    return top + toggle + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
+    return top + modes(by + chips) + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
   }
-  const { people, on, chips } = byRealm(visible().filter((m) => m.series.length), ui);
+  const { people: every, on, chips } = byRealm(visible().filter((m) => m.series.length), ui);
+  const people = every.length ? byPerson(room, mapleOrder(every, d && !d.error ? d : null), ui).list : every;
   if (!people.length) return top + emptyHome('maple');
   const name = PAGES.maple.find(([k]) => k === page)[1];
   if (!d) return top + inside(`<div class="a-sec" aria-busy="true">${head(name, '계산 중')}${people.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</div>`);
   if (d.error) return top + inside(`<div class="a-sec">${head(name)}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div>`);
-  return top + (chips ? inside(chips) : '') + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, { ...ui, realm: on });
+  return top + modes(chips + personSwitch(room, ui)) + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, { ...ui, realm: on, by: room.people?.length ? ui.by : '' });
 }
