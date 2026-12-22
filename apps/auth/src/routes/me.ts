@@ -1,12 +1,13 @@
 // 내 계정 (로그인 필요): 이름, 삭제, 합치기, 복구 코드, 연결 코드, 로그인 목록, 보안 기록, 패스키
 import crypto from 'node:crypto';
+import { clientKey } from '../attempt-limit.ts';
 import { sendJson } from '../http/respond.ts';
 import { bufToB64url, CHALLENGE_TTL_MS, verifyRegistration } from '../passkey.ts';
 import { DISPLAY_NAME_MAX } from '../store/accounts.ts';
 import { TtlMap } from '../ttl-map.ts';
-import { clearSession, currentSession, device, publicAccount, signedIn, type Deps, type Route } from './context.ts';
+import { clearSession, currentSession, device, publicAccount, signedIn, throttled, type Deps, type Limits, type Route } from './context.ts';
 
-export function meRoutes(deps: Deps): Route[] {
+export function meRoutes(deps: Deps, limits: Limits): Route[] {
   const { store, rp } = deps;
   const challenges = new TtlMap<string>(CHALLENGE_TTL_MS, store.now);
   const mine = (handle: Parameters<typeof signedIn>[1]) => signedIn(deps, handle);
@@ -51,9 +52,13 @@ export function meRoutes(deps: Deps): Route[] {
       path: '/me/merge',
       // 지금 로그인한 계정이 받는 쪽. 합칠 계정은 그 계정의 복구 코드로 증명
       handle: mine((ctx, account) => {
+        if (throttled(ctx, limits.recovery)) return;
         const otherId = store.codes.consumeRecovery(ctx.body.code);
         const other = otherId ? store.accounts.byId(otherId) : null;
-        if (!other) return sendJson(ctx.res, 401, { error: 'bad_code' });
+        if (!other) {
+          limits.recovery.fail(clientKey(ctx.req));
+          return sendJson(ctx.res, 401, { error: 'bad_code' });
+        }
         if (other.id === account.id) return sendJson(ctx.res, 400, { error: 'same_account' });
         const merged = store.lifecycle.merge(account.id, other.id);
         if (!merged) return sendJson(ctx.res, 400, { error: 'cannot_merge' });

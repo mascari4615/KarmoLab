@@ -25,6 +25,10 @@ export class TtlMap<V> {
     return expiresAt;
   }
 
+  clear(): void {
+    this.entries.clear();
+  }
+
   /** 한 번 쓰고 버림. 없거나 지났으면 null */
   take(key: string): V | null {
     const entry = this.entries.get(key);

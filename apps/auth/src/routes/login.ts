@@ -6,14 +6,15 @@ import { readCookie, setCookie } from '../http/request.ts';
 import { redirect, sendJson } from '../http/respond.ts';
 import { bufToB64url, CHALLENGE_TTL_MS, verifyAssertion } from '../passkey.ts';
 import { TtlMap } from '../ttl-map.ts';
-import { clearSession, currentSession, device, publicAccount, startSession, type Ctx, type Deps, type Route } from './context.ts';
+import { clientKey } from '../attempt-limit.ts';
+import { clearSession, currentSession, device, publicAccount, startSession, throttled, type Ctx, type Deps, type Limits, type Route } from './context.ts';
 
 const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
 /** 로그인을 시작한 브라우저인지 확인하는 쿠키. 남이 만든 callback 링크로 남의 계정에 들여보내지 못하게 함 */
 const stateCookie = (state: string) => `__Host-karmo_oauth_${state}`;
 const EXPIRED_PAGE = '<!doctype html><meta charset="utf-8"><h1>로그인 요청이 만료됐어요</h1><p>처음부터 다시 눌러 주세요.</p>';
 
-export function loginRoutes(deps: Deps): Route[] {
+export function loginRoutes(deps: Deps, limits: Limits): Route[] {
   const { store, oauth, rp } = deps;
   const states = new TtlMap<string>(LOGIN_STATE_TTL_MS, store.now);
   const challenges = new TtlMap<string>(CHALLENGE_TTL_MS, store.now);
@@ -47,7 +48,7 @@ export function loginRoutes(deps: Deps): Route[] {
       const account = store.accounts.upsertFromDiscord(user);
       startSession(deps, ctx, account.id, 'login', '디스코드');
       // 데스크톱 앱은 브라우저의 쿠키를 못 받음. 연결 코드를 실어 보내면 앱이 /auth/link 로 세션을 받음
-      const extra: Record<string, string> = isDesktopReturn(new URL(returnUrl)) ? { code: store.codes.issueLink(account.id).code } : {};
+      const extra: Record<string, string> = isDesktopReturn(new URL(returnUrl)) ? { code: store.codes.issueDesktopLink(account.id) } : {};
       redirect(ctx.res, withQuery(returnUrl, { kl_login: 'ok', ...extra }));
     } catch (error) {
       console.error('[auth] 로그인 처리 중 오류:', error);
@@ -68,18 +69,26 @@ export function loginRoutes(deps: Deps): Route[] {
   }
 
   function recovery(ctx: Ctx): void {
+    if (throttled(ctx, limits.recovery)) return;
     const id = store.codes.consumeRecovery(ctx.body.code);
     const account = id ? store.accounts.byId(id) : null;
     // 없는 코드인지 쓴 코드인지 안 알려 줌
-    if (!account) return sendJson(ctx.res, 401, { error: 'bad_code' });
+    if (!account) {
+      limits.recovery.fail(clientKey(ctx.req));
+      return sendJson(ctx.res, 401, { error: 'bad_code' });
+    }
     startSession(deps, ctx, account.id, 'recovery-used');
     sendJson(ctx.res, 200, { account: publicAccount(account), left: store.codes.recoveryLeft(account.id) });
   }
 
   function link(ctx: Ctx): void {
+    if (throttled(ctx, limits.link)) return;
     const id = store.codes.consumeLink(ctx.body.code);
     const account = id ? store.accounts.byId(id) : null;
-    if (!account) return sendJson(ctx.res, 401, { error: 'bad_code' });
+    if (!account) {
+      if (limits.link.fail(clientKey(ctx.req))) store.codes.dropTypedLinks();
+      return sendJson(ctx.res, 401, { error: 'bad_code' });
+    }
     startSession(deps, ctx, account.id, 'link-used');
     sendJson(ctx.res, 200, { account: publicAccount(account) });
   }
@@ -92,12 +101,17 @@ export function loginRoutes(deps: Deps): Route[] {
   }
 
   function passkeyLogin(ctx: Ctx): void {
+    if (throttled(ctx, limits.passkey)) return;
     const { body } = ctx;
+    const reject = () => {
+      limits.passkey.fail(clientKey(ctx.req));
+      sendJson(ctx.res, 401, { error: 'bad_passkey' });
+    };
     const challenge = challenges.take(String(body.key ?? ''));
     if (!challenge) return sendJson(ctx.res, 400, { error: 'challenge_expired' });
     const found = store.passkeys.find(String(body.id ?? ''));
     const account = found ? store.accounts.byId(found.accountId) : null;
-    if (!found || !account) return sendJson(ctx.res, 401, { error: 'bad_passkey' });
+    if (!found || !account) return reject();
     let signCount: number;
     try {
       signCount = verifyAssertion(rp, {
@@ -109,7 +123,7 @@ export function loginRoutes(deps: Deps): Route[] {
       });
     } catch (error) {
       console.warn('[auth] 패스키 로그인 실패:', error instanceof Error ? error.message : error);
-      return sendJson(ctx.res, 401, { error: 'bad_passkey' });
+      return reject();
     }
     store.passkeys.noteUse(found.passkey.id, signCount);
     startSession(deps, ctx, account.id, 'login', '패스키');

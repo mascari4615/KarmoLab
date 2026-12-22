@@ -1,6 +1,7 @@
 // 라우트가 함께 쓰는 것: 요청 한 건, 로그인 확인, 쿠키, 밖으로 내보내는 계정 모양
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { OauthConfig } from '../discord.ts';
+import { clientKey, FailureLimit } from '../attempt-limit.ts';
 import { readCookie, setCookie } from '../http/request.ts';
 import { sendJson } from '../http/respond.ts';
 import type { RelyingParty } from '../passkey.ts';
@@ -11,6 +12,27 @@ import type { LiveSession } from '../store/sessions.ts';
 import type { Tickets } from '../ticket.ts';
 
 export const SESSION_COOKIE = '__Host-karmo_auth';
+
+/** 맞혀 보기 상한. 공개 라우트 전체가 한 벌을 같이 씀 */
+export interface Limits {
+  recovery: FailureLimit;
+  link: FailureLimit;
+  passkey: FailureLimit;
+}
+
+const MINUTE = 60 * 1000;
+export const createLimits = (now: () => number): Limits => ({
+  recovery: new FailureLimit({ windowMs: 60 * MINUTE, perClient: 10, global: 100 }, now),
+  link: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 10, global: 50 }, now),
+  passkey: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 20, global: 1000 }, now),
+});
+
+/** 상한에 걸린 상대면 429 로 답하고 true */
+export function throttled(ctx: Ctx, limit: FailureLimit): boolean {
+  if (!limit.blocked(clientKey(ctx.req))) return false;
+  sendJson(ctx.res, 429, { error: 'too_many_attempts' });
+  return true;
+}
 
 export interface Deps {
   store: Store;
