@@ -12,6 +12,8 @@ import { BadBody, clientIp, normalizeIp, send, type Route } from './http.ts';
 import { oldHostRoute } from './origin.ts';
 import { gamesRoute } from './routes/games.ts';
 import { roomsRoute, type RoomsOptions } from './routes/rooms.ts';
+import { sessionRoute } from './routes/session.ts';
+import { Sessions } from './session.ts';
 import { demoRoute } from './routes/demo.ts';
 import { derivedRoute } from './routes/derived.ts';
 import { votesRoute } from './routes/votes.ts';
@@ -39,7 +41,11 @@ import { NexonMapleClient } from './collect/nexon.ts';
 /** 기본 포트. 4620 은 런처 컴패니언 서버 몫이라 피함 */
 export const DEFAULT_PORT = 4630;
 
-export type HandlerOptions = RoomsOptions & {
+export type HandlerOptions = Omit<RoomsOptions, 'viewer'> & {
+  /** 로그인 쿠키 서명 비밀. 없으면 프로세스 메모리 값 (재시작하면 로그아웃) */
+  sessionSecret?: string;
+  /** 계정 서버 (봇) 주소. 표를 확인하러 감 */
+  accountUrl?: string;
   /** 상세 탭 수집기. store 와 같은 넥슨 클라이언트로 (하루 예산 공유). 안 주면 키 없는 수집기 */
   collector?: DetailCollector;
   /** 투표 저장소. 없으면 메모리만 (시험) */
@@ -89,6 +95,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   // 화면 파일 빌드 id. 셸의 /v/<id>/ 경로와 /healthz 가 같은 값
   const build = assetBuild(publicDir);
   const social = options.social ?? new SocialStore(null, options.now);
+  const sessions = new Sessions(options.sessionSecret, options.now);
   const routes: Route[] = [
     healthRoute(build),
     oldHostRoute(),
@@ -109,7 +116,8 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     seasonsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/seasons)
     spotlightRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/spotlight)
     dresserRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/dresser)
-    roomsRoute(store, options),
+    sessionRoute(sessions, { accountUrl: options.accountUrl }),
+    roomsRoute(store, { ...options, viewer: (req) => sessions.viewer(req) }),
     demoRoute(demoPath),
     staticRoute(publicDir, build),
   ];

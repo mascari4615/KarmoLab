@@ -7,7 +7,7 @@ import { tftTier, tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { faceAvatar } from './face.js';
 import { ago, big, eok, md, tidy } from './format.js';
-import { ownerAdds } from './games.js';
+import { addBlocked } from './games.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -41,7 +41,7 @@ const foot = (ui, body) => `<div class="h-more"><button type="button" class="h-f
 export function emptyHome(game) {
   const rows = [1, 2, 3].map((i) => `<div class="h-fr ghost"><i>${i}</i><span class="h-ph"></span><span class="h-bars"><u></u><u></u></span></div>`).join('');
   return `<div class="h-hero none"><div class="h-in"><div class="h-rank" aria-hidden="true">${rows}</div>`
-    + `<p class="h-say">${state.room.canEdit ? ownerAdds(state.room, game) ? 'Riot ID 추가는 준비 중' : `${game === 'tft' ? 'Riot ID' : '닉네임'}를 넣으면 순위 시작`.replace('닉네임를', '닉네임을') : '아직 친구 없음'}</p></div></div>`;
+    + `<p class="h-say">${state.room.canEdit ? addBlocked(state.room, game) || `${game === 'tft' ? 'Riot ID' : '닉네임'}를 넣으면 순위 시작`.replace('닉네임를', '닉네임을') : '아직 친구 없음'}</p></div></div>`;
 }
 
 // ---- 롤토체스 ----

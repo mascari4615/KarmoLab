@@ -134,6 +134,12 @@ export const PANEL = {
 
 /** 이 게임의 멤버 추가가 닫혀 있는지 */
 export const ownerAdds = (room, game) => Boolean(room?.games?.find?.((g) => g.id === game)?.ownerAdds);
+/** 닫혀 있는 이유 글자. 로그아웃이면 로그인 안내, 열려 있으면 빈 글자 */
+export function addBlocked(room, game) {
+  const g = room?.games?.find?.((x) => x.id === game);
+  if (!g?.ownerAdds) return '';
+  return g.needsLogin ? 'Riot ID 추가는 디스코드 로그인 필요' : errorsOf(game).owner_only;
+}
 
 // TFT 방에 보일 구역 (id 나 data-tab). 목록이 없는 게임은 모두 보임
 const ALLOWED = {

@@ -191,6 +191,8 @@ export interface Room {
   backfillCursor?: string;
   /** 편집 키 sha256 hex */
   editKeyHash: string;
+  /** 소유자 (운영자 계정 또는 소유자 값) 가 롤토체스 방을 만들었거나 라이엇 ID 를 넣은 방. 로그인한 친구가 편집 링크로 라이엇 ID 를 더할 수 있음 */
+  ownerMade?: boolean;
   members: Member[];
   /** 방 설정 (시즌, 페이서, 배경, 결투 짝). room-settings.ts. 옛 저장본에는 없음 = 기본값 */
   settings?: RoomSettings;
@@ -826,6 +828,13 @@ export class MapleRoomStore {
     this.state.createdToday.count += 1;
     this.save();
     return { room, editKey };
+  }
+
+  markOwnerMade(code: string): void {
+    const room = this.getRoom(code);
+    if (!room || room.ownerMade) return;
+    room.ownerMade = true;
+    this.save();
   }
 
   /** 잠금을 지금 걸고, 놓는 함수를 돌려줌 */

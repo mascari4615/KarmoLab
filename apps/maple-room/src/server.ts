@@ -6,6 +6,7 @@
  * - MAPLE_ROOM_CREATES_PER_DAY 서비스 전체 하루 방 생성 상한 (기본 5)
  * - MAPLE_ROOM_MAX_ROOMS       방 수 상한 (기본 20). 방별 몫 = 예산 / 이 값이라 예산과 같이 올림
  * - MAPLE_ROOM_DAILY_BUDGET    하루 넥슨 호출 예산 (기본 900). 방별 몫 = 예산 / 방 상한
+ * - MAPLE_ROOM_ACCOUNT_URL     로그인 표를 확인할 계정 서버 (기본 http://127.0.0.1:4615 = 같은 기계의 KarmoLab 봇)
  * - MAPLE_ROOM_IP_SECRET       IP 가명 열쇠의 비밀 (32자 이상). 없으면 메모리 무작위와 경고 (재시작하면 IP 상한이 비워짐)
  * - RIOT_API_KEY               Riot 키 (개발용). 운영은 Dash 환경 변수 칸의 값만 (api-keys.ts)
  * - RIOT_DAILY_CAP            하루 Riot 호출 상한 (기본 1000, 넥슨 예산과 별개)
@@ -16,6 +17,7 @@
  * - SIGTERM, SIGINT           새 요청을 끊고 진행 중 작업을 10초까지 기다려 저장한 뒤 종료 (nssm 재시작 대비)
  */
 import { loadOwnerSecret } from './owner-secret.ts';
+import { DEFAULT_ACCOUNT_URL, loadSessionSecret } from './session.ts';
 import { MachineKeys, apiKey, rejectKey } from './api-keys.ts';
 import { tftMode } from './games/tft-runtime.ts';
 import { codeOfKey } from './room-view.ts';
@@ -76,6 +78,8 @@ const accessDir = path.join(dataDir, 'access');
 const server = http.createServer(
   createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
     ownerSecret,
+    sessionSecret: loadSessionSecret(dataDir),
+    accountUrl: process.env.MAPLE_ROOM_ACCOUNT_URL || DEFAULT_ACCOUNT_URL,
     tftOpen,
     accessLog: production ? accessLogTo(accessDir) : undefined,
     trustProxy: isLoopbackHost(host),

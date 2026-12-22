@@ -1,6 +1,8 @@
 // 화면 진입. 구역을 등록 순서대로 붙이고 머리 줄 (추가, 갱신, 링크 복사) 을 잇고 라우팅 시작. 방 만들기와 처음 안내는 onboard.js
 import { $, API, state, code, editKey, say, api, act, render, route, mountSections } from './core.js';
 import { SECTIONS } from './sections/index.js';
+// 로그인 왕복에서 돌아온 주소를 route() 전에 되돌려야 해서 정적 import
+import './session.js';
 
 const loaded = await Promise.all(SECTIONS.map((name) => import(`./sections/${name}.js`)));
 mountSections(loaded.map((m) => m.default));

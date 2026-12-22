@@ -13,7 +13,12 @@ const SHAPE = /^[0-9a-f]{64}$/;
 
 export function loadOwnerSecret(dataDir: string, production: boolean): string | undefined {
   if (!production) return undefined;
-  const file = path.join(dataDir, OWNER_SECRET_FILE);
+  return loadOrMakeSecret(dataDir, OWNER_SECRET_FILE, '소유자 값 저장 실패, 방 만들기와 라이엇 ID 추가 닫힘');
+}
+
+/** 데이터 폴더의 64자 16진 비밀. 없으면 만들어 저장, 저장 못 하면 메모리 값 */
+export function loadOrMakeSecret(dataDir: string, fileName: string, failNote: string): string {
+  const file = path.join(dataDir, fileName);
   try {
     const saved = fs.readFileSync(file, 'utf8').trim();
     if (SHAPE.test(saved)) return saved;
@@ -25,7 +30,7 @@ export function loadOwnerSecret(dataDir: string, production: boolean): string | 
     fs.mkdirSync(dataDir, { recursive: true });
     fs.writeFileSync(file, made, { mode: 0o600 });
   } catch (error) {
-    console.error('[maple-room] 소유자 값 저장 실패, 방 만들기와 라이엇 ID 추가 닫힘:', (error as NodeJS.ErrnoException).code ?? 'unknown');
+    console.error(`[maple-room] ${failNote}:`, (error as NodeJS.ErrnoException).code ?? 'unknown');
   }
   return made;
 }

@@ -22,6 +22,7 @@ npm run typecheck
 | `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관 (30일 뒤 완전 삭제), `access/` 접근 로그 (30일), `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
 | `NODE_ENV` | 없음 | `production` 이면 라이엇 ID 추가와 롤토체스 방 만들기를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
+| `MAPLE_ROOM_ACCOUNT_URL` | `http://127.0.0.1:4615` | 로그인 표를 확인하는 계정 서버 (같은 기계의 KarmoLab 봇). 로그인 절 |
 | `MAPLE_ROOM_TFT_OPEN` | 없음 | `true` 면 롤토체스 방 만들기와 라이엇 ID 추가를 모두에게 엶 (남용 방지 절) |
 | `MAPLE_ROOM_CREATES_PER_DAY` | `5` | 서비스 전체 하루 방 생성 상한 |
 | `MAPLE_ROOM_MAX_ROOMS` | `20` | 방 수 상한. 방별 몫 = 나머지 예산 / 이 값이라 예산과 같이 올림. 운영은 서비스 단계 키 뒤 100 (사용자 2026-12-21, 예산 20,000, 하루 생성 10) |
@@ -67,7 +68,7 @@ npm run typecheck
 
 - 신원: 멤버마다 ocid 전체를 저장 (화면과 API 응답에는 안 나감). 갱신은 ocid 로만, 닉네임은 넥슨 basic 응답을 따라감. ocid 가 없는 옛 저장본은 이름으로 찾되 돌아온 ocid 앞 12자가 멤버 id 와 다르면 갱신을 건너뛰고 「닉네임 확인 필요」 표시
 - 방 생성: IP 당 하루 2개 (IPv6 는 /64 접두, IPv4-mapped 는 IPv4 로 정규화한 뒤 날마다 바뀌는 HMAC 가명으로만 저장). 서비스 전체 하루 5개 (`MAPLE_ROOM_CREATES_PER_DAY`). 운영도 누구나 만듦 (사용자 2026-12-21, 나중에 정식 서비스). 방 자리 5개 (`OWNER_ROOMS`) 와 하루 1개 (`OWNER_CREATES_PER_DAY`) 는 소유자 몫으로 남김: 남이 만들 수 있는 것은 방 15개, 하루 4개. 첫 화면에서 게임을 고르고 만듦. 롤토체스 (`game: tft`) 는 스위치 `MAPLE_ROOM_TFT_OPEN` 이 켜질 때까지 소유자만 (403 `owner_only`). `GET /api/rooms` = `{create:'open', soon:[아직 안 연 게임]}`
-- 라이엇 ID 추가: 운영은 소유자만 (사용자 2026-12-20 "본인만 추가하게 막기"). 편집 링크로 넣으면 403 `owner_only`, 화면은 준비 중이라고만 보임. 소유자는 Dash 의 `KarmoGG` 칸에 방 링크와 ID 를 넣음 (`X-Owner-Secret`). 이미 있는 멤버, 숨기기와 되돌리기, 메이플 닉네임 추가는 그대로. 시험 `src/owner-adds.test.ts`
+- 라이엇 ID 추가: 운영은 소유자만 (사용자 2026-12-20 "본인만 추가하게 막기"). 편집 링크로 넣으면 403 `owner_only`. 예외는 로그인 (아래 로그인 절). 소유자는 화면에서 로그인하거나 Dash 의 `KarmoGG` 칸에 방 링크와 ID 를 넣음 (`X-Owner-Secret`). 이미 있는 멤버, 숨기기와 되돌리기, 메이플 닉네임 추가는 그대로. 시험 `src/owner-adds.test.ts`
 - 롤토체스 여는 스위치: `MAPLE_ROOM_TFT_OPEN` 이 정확히 `true` 일 때만 방 만들기와 라이엇 ID 추가를 모두에게 엶. Riot 개인용 키는 공개 이용이 금지라 운영용 (Production) 키 승인 전에는 안 켬. 켜기 = 저장소 변수를 넣고 배포 워크플로를 손으로 한 번 (코드 변경 없음)
 - Riot 키를 다른 앱의 것으로 바꾸면 옛 식별값 (puuid) 이 400. 갱신 때 라이엇 ID 로 새 식별값을 받고, 저장한 최근 판에 그 사람이 있을 때만 기록을 이어 씀 (멤버마다 최대 3회 더 부름). 딴 사람이거나 견줄 판이 없으면 안 잇고 `warning: identity`, 친구를 지금 이름으로 다시 넣으면 이어짐. 시험 `src/games/tft-relink.test.ts`
 - 정리 (방을 만들 때와 한 시간마다, 기록 있는 방은 지우기 전 `data/archive/<코드>-<날짜>.json`, 이 파일은 30일 뒤 완전 삭제 (`ARCHIVE_KEEP_DAYS`, 고객센터 KarmoGG 부록과 같은 값)). 방이 20개로 가득 차면 생성은 `rooms_full`, 생성 요청이 남의 방을 회수하는 경로는 없음
@@ -86,6 +87,22 @@ npm run typecheck
 - 갱신 순서: 오늘 기록을 받은 지 오래된 멤버부터 전원 오늘 기록 먼저, 확정값과 과거 채우기는 남은 몫으로 라운드 로빈, 장비는 그 뒤
 - 방마다 하루 넥슨 몫 = (하루 예산 - 상세 몫 - 멤버 추가 몫) / 방 상한 (720 / 20 = 36회). 방 몫 합 + 상세 몫 + 추가 몫이 예산을 안 넘음 (점검 6차 하1). 12명 방의 오늘 기록 한 회차 (36회) 가 들어감. 단 매일 새벽 수집이 어제 확정값을 먼저 받으므로 7명 넘는 방은 개발 키 예산에서 낮 실시간이 그만큼 줄어듦 (아래 「하루 예산 분배」). 과거 채우기도 몫에서 차감. 넘으면 남은 날짜는 다음 날 갱신이 이어서 받고 화면에 안내. 방이 적은 날은 보장 몫 36 에 풀 (36 x 20 = 720) 의 남는 여유를 더 씀 (정리된 방이 그날 쓴 양과 멤버 추가 호출은 풀 계산에서 따로 처리, 같은 절) (아래 「방 몫 풀」). 몫이 0 이면 수동 갱신은 429 quota
 - 하루 호출 수는 KST 날짜별로 파일에 남아 재시작해도 이어짐
+
+## 로그인 (Karmo 계정 1단계)
+
+계정 정본은 KarmoLab 봇 (`bot.mascari4615.com`), 여기는 빌려 씀. 로그인이 없어도 보기, 방 만들기 (메이플), 편집은 그대로.
+
+1. 「디스코드 로그인」 -> 봇 `/kl/auth/discord?return=<karmogg 주소>`. # 뒤 (방 코드, 편집 키) 는 보내지 않고 탭의 sessionStorage 에 두었다가 되돌림
+2. 돌아오면 (`kl_login=ok`) 화면이 봇 `POST /kl/auth/ticket {aud:"karmogg"}` 로 표를 받음 (세션 쿠키 + 허용 출처. 60초, 한 번)
+3. 화면이 `POST /api/session {ticket}` -> 서버가 봇 `POST /kl/auth/ticket/verify {ticket, aud}` 로 확인 -> `__Host-kgg_session` 쿠키 (HttpOnly, Secure, SameSite=Lax, 7일, HMAC 서명, 비밀은 데이터 폴더 `session-secret.txt`)
+
+- 봇이 안 되면 로그인만 실패 (502 `account_unavailable`), 나머지는 그대로
+- `GET /api/session`, `POST /api/session/logout` (여기 쿠키만 지움). 코드 `src/session.ts`, `src/routes/session.ts`, `public/js/session.js`, 시험 `src/routes/session.test.ts`, 봇 쪽 `karmolab-ticket.ts`
+- 운영자 (봇의 `ADMIN_IDS`): 소유자 값과 같은 권한 (롤토체스 방 만들기, 라이엇 ID 추가. 편집 키 없이도 API 는 받음, 화면의 추가 칸은 편집 링크에만)
+- 그 밖의 로그인: 편집 링크가 있고 소유자가 만든 방 (`ownerMade`: 소유자가 롤토체스 방을 만들었거나 라이엇 ID 를 넣은 방) 일 때만 라이엇 ID 추가. 이 표시는 이 기능 뒤의 행동부터 남음 (전의 방은 소유자가 한 명 넣으면 열림)
+- 화면: 로그아웃 상태면 「디스코드 로그인 필요」, 로그인했는데 권한이 없으면 「준비 중」
+- 운영자 표시는 로그인 때 값이라 `ADMIN_IDS` 에서 빼도 7일 남을 수 있음. 급하면 `session-secret.txt` 삭제 + 재시작 (모두 로그아웃)
+- 로컬 개발 주소 (127.0.0.1:4630) 는 봇의 표 허용 출처에 없음. 로그인 확인은 운영에서
 
 ## 친구 투표, 주간 보스, 결산 (WP7b)
 
@@ -671,7 +688,7 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 ## 한계
 
 - 넥슨 호출은 키당 하루 약 1000회. 캐릭터 하나 처음 넣을 때 최대 약 94회라 방 몫 36회로는 며칠에 나눠 채움
-- 로그인 없음. 편집 키를 잃으면 되찾는 길 없음
+- 로그인은 라이엇 ID 권한에만 씀. 편집 키를 잃으면 되찾는 길 없음
 - 경험치 절대량은 `derive/exp-table.json` 이 아는 레벨 (1~350) 까지만. 넥슨이 필요 경험치를 바꾸면 표 갱신 필요
 - 같은 방 작업 중 (과거 채우기, 갱신) 의 추가와 갱신은 busy 로 거절
 - 저장은 JSON 파일 하나. 프로세스 하나 전제 (여러 프로세스가 같은 폴더를 쓰면 덮어씀)

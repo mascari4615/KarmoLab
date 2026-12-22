@@ -277,3 +277,8 @@ main:has(#boot:not(.hide))>.logo{display:none}
   #home .h-ln{padding-left:58px;padding-right:26px}
 }
 @media (prefers-reduced-motion:reduce){.h-art.in,.h-sk,#boot .h-rank,#refresh.spin svg{animation:none!important}}
+
+/* 로그인 줄 (js/session.js). 첫 화면과 방 모두 맨 위 오른쪽 */
+.kl-account{display:flex;justify-content:flex-end;align-items:center;gap:var(--sp-2);max-width:1120px;margin:0 auto;padding:var(--sp-1) var(--sp-4) 0;min-height:32px;font-size:var(--fs-sm);color:var(--fg-2)}
+.kl-account button{min-height:32px;padding:0 var(--sp-3);font-size:var(--fs-sm);background:transparent}
+main:has(#boot:not(.hide)) > .kl-account{display:none}

@@ -3,7 +3,7 @@
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
-import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds } from './games.js';
+import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds, addBlocked } from './games.js';
 import { shortDate } from './derived.js';
 import { importMoved } from './moved.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState, roomPath } from './myrooms.js';
@@ -86,7 +86,7 @@ async function addAll() {
   free[here] = MAX_MEMBERS - visible().length;
   rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : ownerAdds(state.room, e.game) ? 'owner' : 'wait', info: '' }));
   const blocked = rows.find((r) => r.st === 'owner');
-  if (blocked) stopNote = errorsOf(blocked.game).owner_only;
+  if (blocked) stopNote = addBlocked(state.room, blocked.game);
   for (const r of rows) {
     if (r.st !== 'wait') continue;
     const left = free[r.game] ?? MAX_MEMBERS;
@@ -109,7 +109,7 @@ async function addAll() {
     else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
     else if (res.error === 'bad_request') r.st = 'bad';
     else if (res.error === 'full') { r.st = 'nospace'; stop[r.game] = 'nospace'; }
-    else if (res.error === 'owner_only') { r.st = 'owner'; stop[r.game] = 'owner'; stopNote = errs.owner_only; }
+    else if (res.error === 'owner_only') { r.st = 'owner'; stop[r.game] = 'owner'; stopNote = addBlocked(state.room, r.game) || errs.owner_only; }
     else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop[r.game] = 'held'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     else { r.st = 'fail'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     paintRows();
@@ -126,10 +126,12 @@ async function addAll() {
   await load(true);
 }
 
+const needsLogin = (game) => Boolean(state.room?.games?.find((g) => g.id === game)?.needsLogin);
+
 function paintRows() {
   const el = $('obStatus');
   if (!el) return;
-  el.innerHTML = rows.map((r) => `<li class="ob-st-${r.st}"><span class="ob-st-name">${esc(r.name)}</span><span class="ob-st-chip">${LABEL[r.st]}</span>${r.info || ROWHINT[r.st] ? `<span class="ob-st-info">${esc(r.info || ROWHINT[r.st](r))}</span>` : ''}</li>`).join('');
+  el.innerHTML = rows.map((r) => `<li class="ob-st-${r.st}"><span class="ob-st-name">${esc(r.name)}</span><span class="ob-st-chip">${r.st === 'owner' && needsLogin(r.game) ? '로그인 필요' : LABEL[r.st]}</span>${r.info || ROWHINT[r.st] ? `<span class="ob-st-info">${esc(r.info || ROWHINT[r.st](r))}</span>` : ''}</li>`).join('');
   // 멈춘 이유 (서버 오류 문구, 한도와 자정) 는 목록 아래 한 줄
   $('obHints').innerHTML = stopNote ? `<p class="ob-hint">${esc(stopNote)}</p>` : '';
 }
@@ -236,7 +238,7 @@ function paint() {
   if (open) {
     $('obNicks').placeholder = ownerAdds(r, 'tft') ? PANEL.nickOnly : PANEL.placeholder;
     // 롤토체스를 보는 중이면 넣어 보기 전에 이유부터
-    if (!rows.length) $('obHints').innerHTML = ownerAdds(r, currentGame()) ? `<p class="ob-hint">${esc(errorsOf(currentGame()).owner_only)}</p>` : '';
+    if (!rows.length) $('obHints').innerHTML = ownerAdds(r, currentGame()) ? `<p class="ob-hint">${esc(addBlocked(r, currentGame()))}</p>` : '';
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
     $('obFriendPv').innerHTML = previewRows(members);
