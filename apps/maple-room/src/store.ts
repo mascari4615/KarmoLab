@@ -82,6 +82,8 @@ export const MISSING_CACHE_MAX_ENTRIES = 5000;
  * TFT 멤버 추가 시도 (성공 + 없음) 하루 몫. 방마다 12명 x 2 (오타 한 번씩), 서비스 전체 100.
  * Riot 호출 한 번이 아니라 시도 한 번 단위: 추가 하나는 계정 1 + 순위 1 + 매치 목록 1 + 오늘 매치 (최대 20) 라 호출 수로 세면 예측이 어려움
  */
+/** 순위와 띠에 쓰는 판 수 (화면 lol-view.js COUNTED) */
+const LOL_FIRST = 20;
 const FRIENDS_CACHE_MS = 10 * 60_000;
 /** 다른 게임 기록이 없던 라이엇 계정을 다시 보는 간격 */
 const OTHER_CHECK_MS = 7 * 24 * 3600_000;
@@ -1266,11 +1268,14 @@ export class MapleRoomStore {
     return member;
   }
 
-  /** 롤 판 상세를 뒤에서. 한 사람씩 끝까지. 일시 오류나 남길 몫만 남으면 멈추고 다음 갱신이 이어 받음 */
+  /** 롤 판 상세를 뒤에서. 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지. 일시 오류나 남길 몫만 남으면 멈추고 다음 갱신이 이어 받음 */
   private fillPlay(room: Room): void {
     if (this.playFills.has(room.code) || !this.hasKeyFor('lol')) return;
     const adapter = this.adapter('lol') as PlayAdapter;
-    const next = () => this.visibleOf(room, 'lol').find((m) => adapter.behind?.(m));
+    const next = () => {
+      const left = this.visibleOf(room, 'lol').filter((m) => adapter.behind?.(m));
+      return left.find((m) => m.lol!.games.length < LOL_FIRST) ?? left[0];
+    };
     if (!adapter.fillOne || !next()) return;
     const run = async (): Promise<void> => {
       let got = 0;

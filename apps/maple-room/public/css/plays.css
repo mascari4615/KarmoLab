@@ -3,7 +3,7 @@ body[data-game=lol]{--acc:#c8aa6e}
 body[data-game=steam]{--acc:#66c0f4}
 .t-p.lose{background:#8a3f4a;color:#ffe9ec}
 #home .t-strip .t-p{width:20px}
-.h-fr .l-tier{display:block}
+.h-fr .l-tier{display:block;flex-basis:100%}
 .l-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .l-seat .h-un{width:40px;height:40px;flex:none;border:0}
 .l-seat small,.s-game small,.s-day small{display:block;color:var(--fg-2);font-size:13px}

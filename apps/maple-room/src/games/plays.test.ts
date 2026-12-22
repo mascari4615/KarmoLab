@@ -64,6 +64,20 @@ describe('롤', () => {
     assert.deepEqual(home.favorites.Alpha, [{ c: 103, n: 3, w: 1 }]);
   });
 
+  it('모두의 최근 20판을 먼저 받고 나서 한 사람씩 끝까지', async () => {
+    const { w, store, code } = lolWorld();
+    await store.addMember(code, 'Alpha#KR1', 'lol');
+    await store.addMember(code, 'Beta#KR1', 'lol');
+    await store.idle(code);
+    const members = store.getRoom(code)!.members;
+    members.forEach((m, i) => { m.lol = { games: [], skip: [], todo: Array.from({ length: 25 }, (_, n) => `KR_${(i + 1) * 100 + 25 - n}`) }; });
+    w.details.length = 0;
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual([19, 20, 39, 40, 45].map((i) => w.details[i]!.slice(3, 4)), ['1', '2', '2', '1', '2']);
+    assert.deepEqual(members.map((m) => m.lol!.games.length), [25, 25]);
+  });
+
   it('키가 끊기면 판을 버리지 않고 멈췄다가, 다시 넣고 갱신하면 이어 받음', async () => {
     const { w, store, code } = lolWorld();
     await store.addMember(code, 'Alpha#KR1', 'lol');
