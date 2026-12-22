@@ -8,7 +8,6 @@ import { createServer, type Server } from 'http';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { BLOG, GG, KEY_GG, KEY_KL, startAuth } from '../../../../../auth/src/testing-server';
 import { Sessions } from '../../../../../maple-room/src/session';
 import { sessionRoute } from '../../../../../maple-room/src/routes/session';
 import { KarmolabAccountStore } from './karmolab-accounts';
@@ -32,8 +31,12 @@ async function listen(server: Server): Promise<string> {
 const cookieNamed = (res: Response, name: string) =>
   res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))!.split(';')[0]!;
 
-describe('계정 서버와 그 손님들', () => {
+// 계정 서버는 node:sqlite (Node 22 이상). 봇 배포 러너의 Node 20 에서는 건너뜀
+const canRunAuth = Number(process.versions.node.split('.')[0]) >= 22;
+
+describe.skipIf(!canRunAuth)('계정 서버와 그 손님들', () => {
   it('로그인부터 계정 삭제까지', async () => {
+    const { BLOG, GG, KEY_GG, KEY_KL, startAuth } = await import('../../../../../auth/src/testing-server');
     const auth = await startAuth({ after: (fn: () => void) => cleanups.push(fn) } as never);
     const internal = (await (async () => {
       // startAuth 는 내부 주소를 직접 안 내주므로 같은 설정으로 한 벌 더 띄움
