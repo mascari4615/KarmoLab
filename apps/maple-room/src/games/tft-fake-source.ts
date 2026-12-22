@@ -131,7 +131,7 @@ export function createFakeTftSource(options: FakeTftOptions = {}): TftSource {
               level: 7 + (hashInt(puuid, day, nth, 'lv') % 3),
               units: Array.from({ length: 8 }, (_, i) => ({ character_id: `Fake${1 + ((hashInt(puuid, 'comp') + i * 3) % 30)}`, tier: 1 + (hashInt(puuid, day, nth, i) % 3) })),
             },
-            ...others.map((placement) => ({ puuid: `fake-other-${placement}`, placement, level: 7 })),
+            ...others.map((placement) => ({ puuid: `fake-other-${placement}`, placement, level: 7, riotIdGameName: `FakeMate${placement}`, riotIdTagline: 'KR1' })),
           ],
         },
       };

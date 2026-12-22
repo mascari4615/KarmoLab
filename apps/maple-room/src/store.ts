@@ -89,6 +89,8 @@ export const TFT_KEEP_PER_OPEN_SEAT = 6;
 export const TFT_KEEP_PER_MEMBER = 4;
 /** 채우기가 Riot 하루 상한에서 남기는 양 (다른 방의 추가, 갱신, 매일 수집) */
 export const TFT_KEEP_GLOBAL = 200;
+/** 같이 한 사람 찾기는 방 몫이 이만큼 넘게 남아 있을 때만 (한 번에 20번 남짓 씀, 갱신 몫을 먹지 않게) */
+export const TFT_MATES_KEEP_ROOM = 100;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
 export const ROOM_CREATES_PER_IP_PER_DAY = 2;
 /** 서비스 전체 하루 방 생성 상한 기본값. MAPLE_ROOM_CREATES_PER_DAY 로 조정 */
@@ -1204,6 +1206,23 @@ export class MapleRoomStore {
     if (kst.getUTCHours() * 60 + kst.getUTCMinutes() > TFT_CLOSE_WINDOW_MIN) return;
     if (member.created > yesterday || member.series.some((p) => p.d === yesterday)) return;
     MapleRoomStore.upsert(member, tftClosingPoint(point, yesterday), room, this.now());
+  }
+
+  /** 이 멤버와 최근에 여러 번 같이 한 사람 중 방에 없는 사람. 저장하지 않음. pid = 공개 id */
+  async mates(code: string, pid: string): Promise<'no_member' | 'no_key' | Array<{ riotId: string; games: number }>> {
+    const room = this.getRoom(code);
+    const member = room?.members.find((m) => m.pid === pid);
+    if (!room || !member?.puuid || memberGame(member) !== 'tft') return 'no_member';
+    const adapter = this.hasKeyFor('tft') ? this.adapter('tft') : null;
+    if (!adapter?.mates) return 'no_key';
+    const used = room.tftCalls?.day === kstDate(this.now()) ? room.tftCalls.count : 0;
+    if (this.roomTftDailyCalls - used <= TFT_MATES_KEEP_ROOM || adapter.callsLeft <= TFT_KEEP_GLOBAL) throw new Error('quota');
+    const inRoom = new Set(room.members.flatMap((m) => (m.puuid && memberGame(m) === 'tft' ? [m.puuid] : [])));
+    try {
+      return await adapter.mates(member.puuid, inRoom, this.tftRoomMeter(room));
+    } finally {
+      this.save();
+    }
   }
 
   /** 멤버 숨김과 복귀. 기록은 지우지 않음. pid = 공개 id */

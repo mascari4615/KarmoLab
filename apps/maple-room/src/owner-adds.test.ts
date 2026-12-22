@@ -120,3 +120,29 @@ describe('라이엇 ID 추가는 소유자만', () => {
     state.room = null;
   });
 });
+
+describe('같이 한 사람', () => {
+  const mates = (id: string, head: Record<string, string>) => call(`/api/rooms/${room.code}/members/${id}/mates`, {}, head);
+  type Mates = { error?: string; mates?: Array<{ riotId: string; games: number }> };
+
+  it('추가할 수 있는 사람에게만. 방에 있는 사람은 빠지고 저장 파일에 남의 식별값이 안 남음', async () => {
+    assert.equal((await add({ nickname: 'Base#KR1', game: 'tft' }, { 'X-Owner-Secret': OWNER })).status, 200);
+    const base = store.getRoom(room.code)!.members.find((m) => m.riotId === 'Base#KR1')!;
+
+    assert.equal((await mates(base.pid!, edit())).status, 403);
+    assert.equal((await mates(base.pid!, {})).status, 403);
+
+    const got = await mates(base.pid!, { 'X-Owner-Secret': OWNER });
+    assert.equal(got.status, 200);
+    const list = (got.body as Mates).mates!;
+    assert.ok(list.length > 0 && list.length <= 8);
+    assert.ok(list.every((m) => m.games >= 2 && m.riotId.startsWith('FakeMate') && !('puuid' in m)));
+    assert.ok(!list.some((m) => m.riotId === 'Base#KR1'));
+    await store.idle(room.code);
+    assert.ok(!JSON.stringify(store.getRoom(room.code)).includes('FakeMate'));
+  });
+
+  it('없는 멤버', async () => {
+    assert.equal((await mates('0'.repeat(16), { 'X-Owner-Secret': OWNER })).status >= 400, true);
+  });
+});

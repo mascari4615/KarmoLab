@@ -9,6 +9,7 @@
  *
  * 호출은 Riot 계량기 (riot-meter.ts) 로만 셈. 넥슨 예산과 별개
  */
+import { MATES_MAX, MATES_WINDOW, countMates } from './tft-mates.ts';
 import { keyVersion } from '../api-keys.ts';
 import { TransientError, kstDate, type CallMeter, type CharacterMeta, type Point } from '../collect/nexon.ts';
 import type { GameAdapter, ProgressInput } from './adapter.ts';
@@ -147,8 +148,9 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         game_datetime: info.game_datetime,
         queue_id: info.queue_id,
         tft_set_number: info.tft_set_number,
-        participants: info.participants.map(({ puuid, placement, level, units }) => ({
+        participants: info.participants.map(({ puuid, placement, level, units, riotIdGameName, riotIdTagline }) => ({
           puuid,
+          ...(riotIdGameName ? { riotIdGameName, riotIdTagline } : {}),
           placement,
           level,
           ...(units ? { units: units.map(({ character_id, tier }) => ({ character_id, tier })) } : {}),
@@ -221,6 +223,40 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         if (error instanceof TftError && error.kind === 'not_found') return null;
         return translateKey(error);
       }
+    },
+
+    async mates(puuid, skip, roomMeter) {
+      const source = sourceFor(roomMeter);
+      const matches: TftMatchDto[] = [];
+      try {
+        for (const id of await source.listMatchIds(puuid, { count: MATES_WINDOW })) {
+          try {
+            matches.push(await ownMatch(source, id, puuid));
+          } catch (error) {
+            // 없어진 판 하나는 건너뜀. 몫이 다했으면 받은 것까지로 셈
+            if (error instanceof Error && error.message === 'quota' && matches.length) break;
+            if (!(error instanceof TransientError) && !(error instanceof TftError && error.kind === 'not_found')) throw error;
+          }
+        }
+      } catch (error) {
+        return translateKey(error);
+      }
+      const out: Array<{ riotId: string; games: number }> = [];
+      for (const mate of countMates(puuid, matches).filter((m) => !skip.has(m.puuid))) {
+        if (out.length >= MATES_MAX) break;
+        let riotId = mate.riotId;
+        if (!riotId && source.getAccount) {
+          // 판에 이름이 없으면 계정 조회. 실패하면 그 사람만 빠짐
+          try {
+            const account = await source.getAccount(mate.puuid);
+            riotId = `${account.gameName}#${account.tagLine}`;
+          } catch {
+            /* 건너뜀 */
+          }
+        }
+        if (riotId) out.push({ riotId, games: mate.games });
+      }
+      return out;
     },
 
     async recentIds(puuid, start, count, roomMeter) {

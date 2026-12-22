@@ -9,6 +9,7 @@
  * - POST /api/rooms/:code/members                 { nickname, game? } -> 방 (편집 키), 넣은 게임 보기. game 생략 = '#' 있으면 tft (라이엇 ID), 아니면 maple.
  *   운영의 tft 추가 (편집 키만으로는 403 owner_only): X-Owner-Secret 또는 운영자 로그인 (편집 키 없이도 됨),
  *   또는 로그인 + 편집 키 + 소유자가 만든 방 (ownerMade). tft 방 만들기는 앞의 둘만. 멤버가 새로 들어오는 길은 여기 하나
+ * - POST /api/rooms/:code/members/:id/mates                        -> { mates: [{ riotId, games }] } (롤토체스를 추가할 수 있는 사람만). 최근 20판에서 2판 이상 같이 한 방 밖 사람. 저장 안 함
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키), 그 멤버 게임 보기. 기록은 남김. id = 공개 id
  * - POST /api/rooms/:code/refresh                 { game? }         -> 방 (편집 키). game 또는 ?game 생략 = 기본 게임
  */
@@ -213,7 +214,24 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
     const adding = parts.length === 3 && parts[2] === 'members';
-    if (!canEdit && !(adding && isManager(req))) return send(res, 403, { error: 'forbidden' });
+    const asking = parts.length === 5 && parts[2] === 'members' && parts[4] === 'mates';
+    if (!canEdit && !((adding || asking) && isManager(req))) return send(res, 403, { error: 'forbidden' });
+    // 같이 한 사람: 추가할 수 있는 사람에게만 (다른 사람의 Riot ID 가 나감)
+    if (asking) {
+      if (!isValidMemberId(parts[3])) return send(res, 400, { error: 'bad_request' });
+      if (!mayAddTft(req, store.getRoom(code)!, canEdit)) return send(res, 403, { error: 'owner_only' });
+      try {
+        const mates = await store.mates(code, parts[3]);
+        if (mates === 'no_member') return send(res, 404, { error: mates });
+        if (mates === 'no_key') return send(res, 503, { error: mates });
+        return send(res, 200, { mates });
+      } catch (error) {
+        const failure = upstreamError(error);
+        if (failure.status !== 502) console.warn(`[maple-room] 같이 한 사람: ${failure.error}`);
+        else console.error('[maple-room] 같이 한 사람 실패:', error);
+        return send(res, failure.status, { error: failure.error });
+      }
+    }
     // 성공한 편집 키 행동만 방 활동 (정리 판정). 거절, 잘못된 요청은 안 셈
     const edited = (game: GameId) => {
       store.markActive(code);

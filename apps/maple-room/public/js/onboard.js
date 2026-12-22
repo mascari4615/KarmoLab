@@ -96,6 +96,8 @@ async function addAll() {
   $('obAdd').disabled = true;
   // 한도에 막히면 그 게임만 멈춤 (다른 게임 줄은 계속)
   const stop = {};
+  // 같이 한 사람은 이번에 마지막으로 들어온 롤토체스 멤버 기준
+  let lastTft = null;
   for (const r of rows) {
     if (r.st !== 'wait') continue;
     if (stop[r.game]) { r.st = stop[r.game]; continue; }
@@ -105,6 +107,7 @@ async function addAll() {
     if (res.room) {
       const m = res.room.members.find((x) => fullIdOf(x).toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
       r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m) : '';
+      if (m && r.game === 'tft') lastTft = { id: m.id, name: m.name };
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
     else if (res.error === 'bad_request') r.st = 'bad';
@@ -123,6 +126,41 @@ async function addAll() {
   // 들어온 사람은 입력 칸에서 빼고, 다시 넣어 볼 이름만 남김
   $('obNicks').value = rows.filter((r) => ['missing', 'bad', 'held', 'fail'].includes(r.st)).map((r) => r.name).join(', ');
   say($('obAddMsg'), ok ? `${ok}명 추가됨` : '', false);
+  await load(true);
+  if (lastTft) await loadMates(lastTft);
+}
+
+/** 최근에 여러 번 같이 한 사람. 저장하지 않는 값이라 화면에만 둠. of = 누구 기준인지 */
+async function loadMates(of) {
+  const box = $('obMates');
+  if (!box) return;
+  const room = code();
+  box.innerHTML = `<p class="ob-hint">${esc(of.name)} 님과 같이 한 사람 찾는 중</p>`;
+  try {
+    const { mates } = await api(`${API}/${room}/members/${encodeURIComponent(of.id)}/mates`, 'POST', {});
+    if (room !== code()) return;
+    box.innerHTML = mates.length
+      ? `<p class="ob-hint">${esc(of.name)} 님과 최근에 같이 한 사람</p><ul class="ob-mates">${mates.map((m) => `<li><span class="ob-mate-name">${esc(m.riotId)}</span><span class="ob-mate-n">${m.games}판</span><button type="button" data-mate="${esc(m.riotId)}">추가</button></li>`).join('')}</ul>`
+      : `<p class="ob-hint">${esc(of.name)} 님과 최근 두 판 넘게 같이 한 사람 없음</p>`;
+    for (const b of box.querySelectorAll('[data-mate]')) b.onclick = () => addMate(b);
+  } catch (e) {
+    if (room === code()) box.innerHTML = `<p class="ob-hint">${esc(errorsOf('tft')[e.message] || ERR[e.message] || '같이 한 사람을 못 불러옴')}</p>`;
+  }
+}
+
+async function addMate(b) {
+  if (adding) return;
+  adding = true;
+  b.disabled = true;
+  b.textContent = '넣는 중';
+  const res = await addOne(b.dataset.mate, 'tft');
+  adding = false;
+  if (res.room || res.error === 'duplicate') b.textContent = '들어옴';
+  else {
+    b.textContent = '추가';
+    b.disabled = false;
+    say($('obAddMsg'), errorsOf('tft')[res.error] || ERR[res.error] || '추가 실패', true);
+  }
   await load(true);
 }
 
@@ -180,6 +218,7 @@ function panelHtml() {
     <p class="msg" id="obAddMsg" aria-live="polite"></p>
     <ul class="ob-status" id="obStatus" aria-live="polite"></ul>
     <div id="obHints"></div>
+    <div id="obMates"></div>
   </div>
   <div class="ob-step" id="obStep2">
     <h2 class="ob-h"><span class="ob-n">2</span>보기 링크 공유</h2>
@@ -216,7 +255,7 @@ function paint() {
   // 다른 방으로 옮겼으면 앞 방에서 열어 둔 칸, 이름 줄, 입력 글을 비움
   if (panelCode !== code()) {
     panelCode = code();
-    if (!adding) { userOpen = false; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; say($('obAddMsg'), ''); }
+    if (!adding) { userOpen = false; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; $('obMates').innerHTML = ''; say($('obAddMsg'), ''); }
   }
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
   // 편집 링크로 연 방은 이 브라우저에 기억 (보기 링크와 모의 방은 키가 없어 저장 안 됨)
@@ -236,6 +275,12 @@ function paint() {
     if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
   }
   if (open) {
+    // 이미 넣은 사람 기준으로도 볼 수 있게: 마지막 롤토체스 멤버 기준 단추 하나 (눌러야 부름)
+    const last = currentGame() === 'tft' && !ownerAdds(r, 'tft') ? members[members.length - 1] : null;
+    if (last && !$('obMates').childElementCount) {
+      $('obMates').innerHTML = `<button type="button" class="ob-wide">${esc(last.name)} 님과 같이 한 사람 보기</button>`;
+      $('obMates').firstChild.onclick = () => loadMates({ id: last.id, name: last.name });
+    }
     $('obNicks').placeholder = ownerAdds(r, 'tft') ? PANEL.nickOnly : PANEL.placeholder;
     // 롤토체스를 보는 중이면 넣어 보기 전에 이유부터
     if (!rows.length) $('obHints').innerHTML = ownerAdds(r, currentGame()) ? `<p class="ob-hint">${esc(addBlocked(r, currentGame()))}</p>` : '';

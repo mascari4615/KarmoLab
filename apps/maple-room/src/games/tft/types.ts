@@ -25,6 +25,9 @@ export interface TftLeagueEntryDto {
 
 export interface TftParticipantDto {
   puuid: string;
+  /** 그 판 때의 Riot ID. 옛 판에는 없을 수 있음 */
+  riotIdGameName?: string;
+  riotIdTagline?: string;
   placement: number;
   level: number;
   win?: boolean;

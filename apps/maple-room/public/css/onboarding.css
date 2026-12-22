@@ -99,6 +99,10 @@
 .ob-st-run .ob-st-chip{background:var(--sky-soft);color:var(--sky)}
 :is(.ob-st-missing,.ob-st-bad,.ob-st-fail) .ob-st-chip{background:color-mix(in srgb,var(--down) 16%,transparent);color:var(--down)}
 :is(.ob-st-held,.ob-st-nospace,.ob-st-owner) .ob-st-chip{background:var(--warn-soft);color:var(--warn)}
+.ob-mates{list-style:none;margin:0;padding:0;display:grid}
+.ob-mates li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--sp-2);min-height:44px;border-top:1px solid var(--line)}
+.ob-mate-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob-mate-n{font-size:var(--fs-xs);color:var(--fg-3)}
 .ob-hint{margin:0;font-size:var(--fs-xs);color:var(--fg-3);line-height:1.45}
 
 .ob-link{display:grid;gap:var(--sp-1);padding:var(--sp-3);border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--line-strong)}

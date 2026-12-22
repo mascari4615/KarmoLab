@@ -49,6 +49,8 @@ export interface GameAdapter {
   profileIcon?(id: string, meter?: CallMeter): Promise<number | null>;
   /** 최근 판 id 목록 (최신순, 큐 구분 없음). 게임이 지원할 때만 */
   recentIds?(id: string, start: number, count: number, meter?: CallMeter): Promise<string[]>;
+  /** 최근 판에서 여러 번 같이 한 사람 (많이 한 순). skip = 이미 방에 있는 식별값. 게임이 지원할 때만 */
+  mates?(id: string, skip: ReadonlySet<string>, meter?: CallMeter): Promise<Array<{ riotId: string; games: number }>>;
   /** 판 하나에서 이 사람의 시각과 등수 (안 세는 판은 등수 null). 게임이 지원할 때만 */
   recentGame?(id: string, gameId: string, meter?: CallMeter): Promise<CheckedGame>;
   /** 이 판에 이 사람이 있나 (식별값을 다시 찾은 뒤 같은 사람인지). 게임이 지원할 때만. null = 판이 없어져 모름 */
