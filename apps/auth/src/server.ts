@@ -2,13 +2,21 @@
 import { createPublicServer } from './app.ts';
 import { HOST, loadConfig } from './config.ts';
 import { AuthDb } from './db.ts';
+import { oauthConfig } from './discord.ts';
+import { relyingParty } from './passkey.ts';
+import { createStore } from './store/index.ts';
 
 const BACKUP_EVERY_MS = 24 * 60 * 60 * 1000;
 
 const config = loadConfig();
 const db = AuthDb.open(config.dataDir, { create: config.createDb });
 
+const store = createStore(db);
+const deps = { store, oauth: oauthConfig(), rp: relyingParty(), fetcher: fetch };
+if (!deps.oauth.ready) console.warn('[auth] CLIENT_ID 나 DISCORD_CLIENT_SECRET 없음, 디스코드 로그인 꺼짐');
+
 const backup = () => {
+  store.sessions.prune();
   try {
     console.log(`[auth] 백업: ${db.backup(config.dataDir)}`);
   } catch (error) {
@@ -18,7 +26,7 @@ const backup = () => {
 backup();
 setInterval(backup, BACKUP_EVERY_MS).unref();
 
-const servers = [createPublicServer(db).listen(config.publicPort, HOST, () => console.log(`[auth] public http://${HOST}:${config.publicPort}`))];
+const servers = [createPublicServer(deps).listen(config.publicPort, HOST, () => console.log(`[auth] public http://${HOST}:${config.publicPort}`))];
 
 const stop = () => {
   for (const server of servers) server.close();
