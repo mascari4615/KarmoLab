@@ -1,5 +1,5 @@
 // 첫 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-home.test.ts). 붙이기와 누르기는 home.js, 모양은 css/home.css
-// - 롤토체스: 마지막으로 같이한 판, 티어와 최근 10판 띠, 같은 판에서 누가 위였나. 재료 = 방 응답의 tft (src/games/tft/together.ts), 지금 시즌만
+// - 롤토체스: 고른 친구가 자주 쓴 챔피언의 큰 그림 옆에 순위 (최근 10판 띠와 칭호), 아래에 같이한 판과 누가 위였나. 재료 = 방 응답의 tft (src/games/tft/together.ts), 지금 시즌만
 // - 메이플: 마을에 순위대로 선 캐릭터, 아래에 시즌 달리기, 소식, 곧 추월. 재료 = 파생 묶음 (derived.js)
 // - 자세한 값은 「기록 자세히」 펼침, 더 보려면 「전체 기록」 (주소 /all, all-view.js)
 import { esc, prog, visible, lastPoint, isStale, state, allHash } from './core.js';
@@ -118,17 +118,19 @@ export function tftHome(room, ui, now = Date.now()) {
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
   const given = titles(list, sum, x.people);
 
+  const me = by.get(ui.me) ?? list[0];
+  const art = x.people[me.id]?.art;
   const rank = list.map((m, i) => {
-    const t = tierOf(m), s = sum.get(m);
+    const t = tierOf(m), on = m === me, em = x.people[m.id]?.emblem;
     const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
-    const note = why ?? gamesNote(room, m, s);
-    const strip = (s?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
-    return `<div class="t-row" style="--tc:${t.color}"><i class="t-no">${t.unranked ? '-' : i + 1}</i>${face(m)}<div class="t-who"><b>${esc(m.name)}</b>${label ? `<em>${label}</em>` : ''}`
-      + `<small class="t-tier">${esc(tier)}${fails(m)}</small>${note ? `<small>${note}</small>` : ''}</div><div class="t-strip">${strip}</div></div>`;
+    const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${t.unranked ? '-' : i + 1}</i>`
+      + `${em ? `<img src="${esc(em)}" alt="">` : '<span class="h-ph"></span>'}<span><b>${esc(m.name)}</b><small>${esc(tier)}${fails(m)}</small>`
+      + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : `<small>${gamesNote(room, m, sum.get(m))}</small>`}</span></button>`;
   }).join('');
-  const table = `<section class="t-card t-rank">${head('티어', `최근 ${STRIP}판, 오른쪽이 최신`)}${rank}`
-    + `<p class="t-key"><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span><span><i class="t-p low"></i>5등 아래</span></p></section>`;
+  const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}">${rank}${key}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -164,7 +166,7 @@ export function tftHome(room, ui, now = Date.now()) {
     + `${board('최근 꼴찌', list.map((m) => { const n = sum.get(m)?.list.filter((p) => p === 8).length; return [m.name, n, `${n}번`]; }))}`
     + `${board('최근 3성', list.map((m) => { const n = sum.get(m) ? x.people[m.id]?.stars ?? 0 : null; return [m.name, n, `${n}번`]; }))}`
     + `${board(`최근 ${WEEK_DAYS}일`, list.map((m) => { const s = sum.get(m); return [m.name, s?.week, `${s?.week}${s?.weekMore ? '+' : ''}판`]; }))}</div></div>`;
-  return round('h-in', `<div class="t-grid${last ? '' : ' solo'}">${last}${table}${versus}</div>` + foot(ui, details));
+  return hero + round('h-in', (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : '') + foot(ui, details));
 }
 
 /** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */

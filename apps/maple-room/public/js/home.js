@@ -73,6 +73,10 @@ box.addEventListener('click', (e) => {
   // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
   if (k === 'n' && !box.contains(document.activeElement)) box.querySelector(`[data-from="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
 });
+// 고르기 전에 큰 그림을 미리 받음
+const preload = (e) => { const src = e.target.closest?.('[data-art]')?.dataset.art; if (src) new Image().src = src; };
+box.addEventListener('pointerover', preload);
+box.addEventListener('focusin', preload);
 // 그림을 못 받으면: 큰 그림은 티어 색 바탕, 마을은 하늘, 나머지는 빈 칸
 box.addEventListener('error', (e) => {
   const img = e.target;
