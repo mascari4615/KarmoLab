@@ -100,9 +100,11 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
   return { page, errors, context };
 }
 /* 조건 목록은 검색 칸을, 덱 목록은 덱 단추를 눌러 열고, 고른 뒤 닫음 */
+const openCond = async (page) => { if (!(await page.locator('.bm-conds [data-strip]').isVisible())) await page.locator('#bm-q').click(); };
 const tap = async (page, key) => {
+  if (key.startsWith('t:deck:')) return page.locator('.bm-nav[data-nav="' + key.slice(7) + '"]').click();
   const c = page.locator('.bm [data-chip="' + key + '"]');
-  if (!(await c.isVisible())) await page.locator(key.startsWith('t:deck:') ? '[data-act="decks"]' : '#bm-q').click();
+  if (!(await c.isVisible())) await page.locator('#bm-q').click();
   await c.click();
   if (await page.locator('.bm-conds').isVisible()) await page.keyboard.press('Escape');
 };
@@ -206,7 +208,9 @@ test('날짜 이동은 주소에 실려 history 항목이 쌓이고 뒤로 가�
   await page.locator('#bm-q').fill('');
   await tap(page, 's:soon');
   await tap(page, 's:pending');
+  await openCond(page);
   await page.locator('[data-act="dprev"]').click();
+  await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => location.hash), '#bookmarks/' + Y);
   assert.equal(await page.evaluate(() => history.length), len0 + 1);
   assert.deepEqual(await ids(page), ['edge1']);
@@ -251,6 +255,7 @@ test('상세는 주소에 쌓이고 좁아진 목록의 필터 판은 버튼으�
 
 test('대화 버튼은 그날 요약과 원문을 한 패널로, 오류 날은 실패 틀과 실행 기록', async (t) => {
   const { page } = await open(t);
+  await openCond(page);
   await page.locator('[data-act="convo"].bm-cvbtn').click();
   await page.waitForSelector('.bm-detail .bm-room');
   assert.match(await page.locator('.bm-detail').textContent(), /글 공유/);
@@ -258,7 +263,10 @@ test('대화 버튼은 그날 요약과 원문을 한 패널로, 오류 날은 �
   assert.match(await page.locator('.bm-detail .bm-msgs').textContent(), /이 글 봤어요/);
   await page.locator('[data-act="close"]').click();
   await page.waitForFunction(() => location.hash === '#bookmarks');
+  await openCond(page);
   await page.locator('[data-act="dprev"]').click();
+  await page.keyboard.press('Escape');
+  await openCond(page);
   await page.locator('.bm-warnb').click();
   await page.waitForSelector('.bm-detail .bm-runs');
   const runs = await page.locator('.bm-detail .bm-runs').textContent();
@@ -269,6 +277,7 @@ test('대화 버튼은 그날 요약과 원문을 한 패널로, 오류 날은 �
 
 test('읽기 실패한 날은 글자 한 줄과 다시 읽기 버튼 하나', async (t) => {
   const { page } = await open(t, { hash: '#bookmarks/' + BAD, cards: false });
+  await openCond(page);
   await page.locator('[data-act="convo"].bm-cvbtn').click();
   await page.waitForSelector('.bm-failbox');
   assert.match(await page.locator('.bm-failbox').textContent(), /대화를 읽지 못했습니다/);
@@ -363,6 +372,7 @@ test('칩과 날짜 버튼을 키보드로 눌러도 초점이 그 버튼에 남
   await page.locator('[data-chip="s:soon"]').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.chip), 's:soon');
+  await openCond(page);
   await page.locator('[data-act="dprev"]').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.act), 'dprev');
@@ -434,7 +444,9 @@ test('열람 화면에서는 판정 뒤 넘어가지 않고, 같은 키를 다�
 test('상세를 연 채 위 칩으로 목록을 바꿔도 숫자 키는 상세의 항목을 판정', async (t) => {
   const { page } = await open(t);
   await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await openCond(page);
   await page.locator('.bm-arr[data-arr="yt"]').click();
+  await page.keyboard.press('Escape');
   await page.locator('.bm-dscroll').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('3');
   await page.waitForFunction(() => window.bookmarkWrites.length === 1);
@@ -495,12 +507,8 @@ const tagged = [
 ];
 const chip = (page, key) => page.locator('.bm [data-chip="' + key + '"]');
 const count = async (page, key) => {
-  /* 덱 칩은 덱 목록을 열어야 그려짐 */
-  const deck = key.startsWith('t:deck:') && !(await chip(page, key).count());
-  if (deck) await page.locator('[data-act="decks"]').click();
-  const n = Number(await chip(page, key).locator('.bm-n').textContent());
-  if (deck) await page.keyboard.press('Escape');
-  return n;
+  const c = key.startsWith('t:deck:') ? page.locator('.bm-nav[data-nav="' + key.slice(7) + '"]') : chip(page, key);
+  return Number(await c.locator('.bm-n').textContent());
 };
 
 test('처음 온 기기는 내 북마크만, 단체방과 모두는 칩으로 바꾸고 고른 목록은 남음', async (t) => {
@@ -560,7 +568,9 @@ test('가려진 목록에만 있으면 그렇게 말하고 모두 보기로 풀�
   assert.deepEqual(await ids(page), ['kgh1']);
   await tap(page, 'l:personal');
   await page.locator('[data-act="reset"]').click();
+  await openCond(page);
   await page.locator('.bm-arr[data-arr="kgH"]').click();
+  await page.keyboard.press('Escape');
   assert.ok((await ids(page)).includes('kgh1'));
   await page.locator('[data-act="reset"]').click();
   assert.equal(await chip(page, 'l:personal').getAttribute('aria-pressed'), 'true', '해제하면 고른 목록으로 돌아옴');
@@ -708,7 +718,9 @@ test('목록에서 사라진 카드는 선택에서도 빠짐', async (t) => {
 
 test('상세를 연 채 끈 날짜는 닫아도 안 돌아오고, 뒤로 앞으로 가도 태그 조건이 남음', async (t) => {
   const { page } = await open(t, { extra: tagged });
+  await openCond(page);
   await page.locator('[data-act="dprev"]').click();
+  await page.keyboard.press('Escape');
   await page.locator('.bm-card[data-id="edge1"] [data-open]').click();
   await page.locator('.bm-on[data-un="range"]').click();
   const n = (await ids(page)).length;
@@ -729,7 +741,9 @@ test('상세를 연 채 끈 날짜는 닫아도 안 돌아오고, 뒤로 앞으�
 test('줄의 단체방을 켠 뒤 조건을 하나씩 꺼도 고른 목록으로 돌아오고 초점이 이어짐', async (t) => {
   const { page } = await open(t, { scope: 'personal' });
   const n = (await ids(page)).length;
+  await openCond(page);
   await page.locator('.bm-arr[data-arr="kgH"]').click();
+  await page.keyboard.press('Escape');
   await page.locator('.bm-on').first().focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'bm-on');
@@ -851,9 +865,10 @@ test('사진이 여러 장이면 상세에 전부, 조건 목록은 검색 칸�
   await page.locator('#bm-q').click();
   await page.locator('[data-pa="start"]').click();
   assert.equal(await conds.isVisible(), false);
+  await page.setViewportSize({ width: 860, height: 900 });
   await page.locator('[data-act="decks"]').click();
   assert.equal(await conds.isVisible(), true);
-  assert.equal(await conds.locator('[data-chip^="s:"]').count(), 0, '덱 목록에는 덱만');
+  assert.equal(await conds.locator('[data-chip^="s:"]').count(), 0, '좁은 창의 덱 목록에는 덱만');
 });
 
 test('폰 폭에서 연 상세를 넓은 창으로 바꾸면 목록이 다시 눌림, j 뒤 Enter 는 보이는 카드를 엶', async (t) => {
@@ -876,10 +891,13 @@ test('폰 폭에서 연 상세를 넓은 창으로 바꾸면 목록이 다시 �
 test('날짜 판은 화면 안에서 스크롤, 폰 분류 판은 닫기 버튼으로 닫힘, 폰 상세의 알림은 위에', async (t) => {
   const many = Array.from({ length: 70 }, (_, i) => link('old' + i, 'edge', { addedAt: kst(-i - 2) }));
   const { page } = await open(t, { width: 390, height: 844, extra: many });
+  await openCond(page);
   await page.locator('[data-act="dpick"]').click();
   const pop = await page.locator('.bm-pop').evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, scroll: el.scrollHeight > el.clientHeight }));
   assert.ok(pop.bottom <= 844 && pop.scroll, JSON.stringify(pop));
+  await openCond(page);
   await page.locator('[data-act="dpick"]').click();
+  await page.keyboard.press('Escape');
   await page.locator('[data-pa="start"]').click();
   await page.locator('.bm-card [data-open]').first().click();
   await page.locator('[data-pa="menu"]').click();
@@ -897,8 +915,7 @@ test('직접 쓰는 카드는 다른 항목과 섞여 뜨고, 작업 상태가 �
   const { page, errors } = await open(t, { files: { 'cards/orb.md': card, 'cards/README.md': '# 카드', 'data/bookmarks/card-events.json': kept } });
   assert.match(await page.locator('.bm-card[data-id="card:orb"]').textContent(), /\[확인 중\] 경험치 오브 발광/);
   assert.equal(await page.locator('.bm-conds [aria-label^="카드"]').count(), 0, '카드는 출처가 아님');
-  await page.locator('[data-act="decks"]').click();
-  await page.locator('.bm-conds [aria-label^="보관"]').first().click();
+  await page.locator('.bm-nav[data-nav="보관"]').click();
   assert.deepEqual(await ids(page), ['card:orb']);
   assert.deepEqual(errors, []);
 });

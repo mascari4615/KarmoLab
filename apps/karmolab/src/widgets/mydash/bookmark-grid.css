@@ -374,3 +374,21 @@ button.bm-dpic { cursor: zoom-in; }
   .bm-dpic .bm-main, .bm-dvid { max-height: 44vh; }
 }
 @media (prefers-reduced-motion: reduce) { .bm * { transition: none !important; animation: none !important; } }
+
+/* 왼쪽 덱 목록. 넓은 창에서 늘 보이고, 그때 덱 단추는 숨김 */
+.bm-side { display: none; flex: none; width: 216px; overflow-y: auto; scrollbar-width: thin; padding: 12px 8px; border-right: 1px solid var(--bm-line); background: var(--bm-glass-strong); }
+.bm-side hr { border: 0; border-top: 1px solid var(--bm-line); margin: 8px 0; }
+.bm-nav { width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; border: 0; background: transparent; color: var(--bm-text); font-weight: 600; text-align: left; }
+.bm-nav.sub { padding-left: 20px; }
+.bm-nav:hover { background: var(--bm-soft); }
+.bm-nav .bm-n { font-weight: 600; color: var(--bm-text2); font-variant-numeric: tabular-nums; }
+.bm .bm-nav[aria-pressed="true"] { background: var(--bm-accent); color: var(--bm-on-ink); }
+.bm-navh { margin: 12px 0 4px; padding: 0 8px; font-size: var(--f1); font-weight: 700; color: var(--bm-text2); }
+.bm-rows { display: grid; gap: 12px; }
+.bm-conds .bm-dayline { padding: 12px 0 0; border-top: 1px solid var(--bm-line); }
+.bm-dayline[hidden] { display: none; }
+@media (min-width: 900px) { .bm-side { display: block; } .bm .bm-fopen { display: none; } }
+@media (min-width: 900px) and (max-width: 1599px) { .bm.has-detail .bm-side { display: none; } .bm.has-detail .bm-fopen { display: inline-flex; } }
+/* 조건 목록 안의 날짜 판은 흐름에 놓음 (목록이 스크롤해서 떠 있으면 잘림) */
+.bm-conds .bm-dnav { position: static; flex-wrap: wrap; }
+.bm-conds .bm-pop { position: static; flex: 1 1 100%; width: auto; max-height: 200px; box-shadow: none; }

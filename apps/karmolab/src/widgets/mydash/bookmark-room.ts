@@ -15,7 +15,7 @@ import type { Judge, JudgeEvent } from './bookmark-judge';
 import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, kstDay } from './bookmark-days';
 import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
 import type { Day, Seen } from './bookmark-kakao';
-import { activeHtml, cardHtml, emptyHtml, JUDGE_NAME, railHtml, roomShell, stripHtml, toastHtml, toolsHtml } from './bookmark-view';
+import { activeHtml, cardHtml, emptyHtml, JUDGE_NAME, railHtml, sideHtml, roomShell, stripHtml, toastHtml, toolsHtml } from './bookmark-view';
 import { convoShell, DETAIL_PARTS, detailParts, detailShell } from './bookmark-detail';
 import { createCardBody } from './card-body';
 import type { DetailPart } from './bookmark-detail';
@@ -72,7 +72,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   wrap.classList.add('bm');
   wrap.innerHTML = roomShell(S.qRaw);
   const el = (name: string): HTMLElement => wrap.querySelector('[data-' + name + ']') as HTMLElement;
-  const stripEl = el('strip'), railEl = el('rail'), fbarEl = el('fbar'), scrollEl = el('scroll'), groupsEl = el('groups'), detailEl = el('detail'), splitEl = el('split'), toastEl = el('toast'), toolsEl = el('tools');
+  const stripEl = el('strip'), railEl = el('rail'), condsEl = wrap.querySelector('.bm-conds') as HTMLElement, sideEl = el('side'), fbarEl = el('fbar'), scrollEl = el('scroll'), groupsEl = el('groups'), detailEl = el('detail'), splitEl = el('split'), toastEl = el('toast'), toolsEl = el('tools');
   mountSplit(splitEl, splitEl.parentElement as HTMLElement);
   const deckBtn = wrap.querySelector('[data-act="decks"]') as HTMLElement;
   /** 검색 칸 밑에 뜬 목록. 비었으면 닫힘 */
@@ -80,9 +80,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function openPanel(next: '' | 'cond' | 'deck'): void {
     if (next === panel) return;
     panel = next;
-    railEl.hidden = !panel;
+    condsEl.hidden = !panel;
+    stripEl.hidden = panel !== 'cond';
     /* 덱 목록은 덱 단추 밑에. 폰은 폭 전체 */
-    railEl.style.left = panel === 'deck' && !isPhone() ? deckBtn.offsetLeft + 'px' : '';
+    condsEl.style.left = panel === 'deck' && !isPhone() ? deckBtn.offsetLeft + 'px' : '';
     deckBtn.setAttribute('aria-expanded', String(panel === 'deck'));
     if (panel) paintRail();
   }
@@ -96,10 +97,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
 
   /** 초점이 칩, 날짜, 도구 줄 버튼에 있으면 그 선택자 (판을 다시 그린 뒤 초점을 돌려주려고) */
   function focusKey(): string {
-    const t = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-chip],[data-arr],[data-act],[data-day],[data-pa],[data-pj],[data-pt]');
+    const t = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-chip],[data-nav],[data-scope],[data-arr],[data-act],[data-day],[data-pa],[data-pj],[data-pt]');
     if (!t || !wrap.contains(t)) return '';
     if (t.dataset.pt) return '[data-pt="' + t.dataset.pt + '"][data-value="' + CSS.escape(t.dataset.value || '') + '"]';
-    for (const k of ['chip', 'arr', 'act', 'day', 'pa', 'pj']) if (t.dataset[k]) return '[data-' + k + '="' + CSS.escape(t.dataset[k] || '') + '"]';
+    for (const k of ['chip', 'nav', 'scope', 'arr', 'act', 'day', 'pa', 'pj']) if (t.dataset[k]) return '[data-' + k + '="' + CSS.escape(t.dataset[k] || '') + '"]';
     return '';
   }
   const refocus = (key: string): void => { if (key) wrap.querySelector<HTMLElement>(key)?.focus({ preventScroll: true }); };
@@ -121,10 +122,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function paintRail(): void {
     const data = railData(m, S);
     const key = focusKey();
-    const top = railEl.scrollTop;
+    const top = condsEl.scrollTop, sideTop = sideEl.scrollTop;
     /* 닫혀 있어도 그려 둠. 열 때 바로 보이고 숫자가 늘 최신 */
     railEl.innerHTML = railHtml(data, panel || 'cond');
-    railEl.scrollTop = top;
+    condsEl.scrollTop = top;
+    sideEl.innerHTML = sideHtml(data, lastRunFailed(known(S.date)));
+    sideEl.scrollTop = sideTop;
     toolsEl.innerHTML = toolsHtml(data);
     refocus(key);
   }
@@ -245,7 +248,6 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function paintDetail(): void {
     const it = S.open && S.open !== 'convo' ? byId.get(S.open) : undefined;
     if (S.open && S.open !== 'convo' && !it) S.open = '';
-    if (S.open) openPanel('');
     wrap.classList.toggle('has-detail', !!S.open);
     wrap.classList.toggle('is-wide', !!S.open && S.wide);
     detailEl.hidden = splitEl.hidden = !S.open;
@@ -351,6 +353,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     box?.focus({ preventScroll: true });
   }
   function openDetail(what: string): void {
+    openPanel('');
     const was = !!S.open;
     S.open = what;
     if (what !== 'convo') S.cur = what;
@@ -636,6 +639,14 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (t.dataset.ft) { const k = tagKey(t.dataset.ft); if (k && !S.tags[k[0]].includes(k[1])) { toggleTag(...k); refilter(); } return; }
     if (t.dataset.arr) return arrClick(t.dataset.arr);
     if (t.dataset.chip) return chipClick(t.dataset.chip);
+    if (t.dataset.scope) { S.tags.deck = []; return chipClick('l:' + t.dataset.scope); }
+    /* 왼쪽 덱은 하나만 고름. Ctrl, Shift 를 누르면 더함. 다시 누르면 풀림 */
+    if (t.dataset.nav !== undefined) {
+      const k = t.dataset.nav;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) toggleTag('deck', k);
+      else S.tags.deck = S.tags.deck.length === 1 && S.tags.deck[0] === k ? [] : [k];
+      return refilter();
+    }
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }
     if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'deck' | 'topic', t.dataset.value || '');
     /* 판정 버튼은 상세에만 있음 */

@@ -113,8 +113,8 @@ export function roomShell(q: string): string {
   return '<header class="bm-strip"><button type="button" class="bm-mbtn" data-act="menu" aria-label="메뉴" title="메뉴 (Esc)"><i></i><i></i><i></i></button>' +
     '<label class="bm-qbox">' + mark('find') + '<input id="bm-q" type="search" aria-label="검색" placeholder="검색, 조건" value="' + esc(q) + '" autocomplete="off"></label>' +
     '<button type="button" class="bm-btn bm-fopen" data-act="decks" aria-controls="bm-conds" aria-expanded="false">덱</button>' +
-    '<div class="bm-group0 bm-tools" data-tools></div><div class="bm-conds" id="bm-conds" data-rail role="group" aria-label="조건" hidden></div></header>' +
-    '<div class="bm-body"><div class="bm-left" data-left><section class="bm-feed"><div class="bm-dayline" data-strip></div><div class="bm-fbar" data-fbar></div><div class="bm-scroll" data-scroll><div data-groups></div></div></section></div>' +
+    '<div class="bm-group0 bm-tools" data-tools></div><div class="bm-conds" id="bm-conds" role="group" aria-label="조건" hidden><div class="bm-rows" data-rail></div><div class="bm-dayline" data-strip></div></div></header>' +
+    '<div class="bm-body"><nav class="bm-side" data-side aria-label="덱"></nav><div class="bm-left" data-left><section class="bm-feed"><div class="bm-fbar" data-fbar></div><div class="bm-scroll" data-scroll><div data-groups></div></div></section></div>' +
     '<div class="bm-split" data-split role="separator" tabindex="0" aria-orientation="vertical" aria-label="목록과 상세의 폭" title="끌어서 폭 조절, 두 번 눌러 처음대로" hidden></div>' +
     '<aside class="bm-detail" data-detail hidden aria-label="상세"></aside></div><div class="bm-toasts" data-toast></div>';
 }
@@ -157,6 +157,27 @@ function textChip(key: string, label: string, text: string, n: string, on: boole
 }
 function row(label: string, body: string, cls = ''): string {
   return '<div class="bm-row' + cls + '" role="group" aria-label="' + esc(label) + '"><b>' + esc(label) + '</b><div class="bm-chips">' + body + '</div></div>';
+}
+
+/** 왼쪽 목록: 볼 곳 (내 북마크, 단체방, 모두) 과 덱. 첫 낱말이 같은 덱은 묶어 보임 */
+export function sideHtml(r: RailData, warn = false): string {
+  const item = (attr: string, label: string, n: number, on: boolean, sub = false): string =>
+    '<button type="button" class="bm-nav' + (sub ? ' sub' : '') + '" ' + attr + ' aria-pressed="' + on + '"><span>' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
+  const chips = (r.tags.find((g) => g.axis === 'deck')?.chips || []).filter((c) => c.key);
+  const head = (k: string): string => k.split(' ')[0];
+  const size = new Map<string, number>();
+  for (const c of chips) size.set(head(c.key), (size.get(head(c.key)) || 0) + 1);
+  const groups = new Map<string, typeof chips>();
+  for (const c of chips) { const k = (size.get(head(c.key)) || 0) > 1 ? head(c.key) : ''; groups.set(k, [...(groups.get(k) || []), c]); }
+  /* 가져오기 실패는 조건 목록에 숨기지 않음 */
+  let h = warn ? '<button type="button" class="bm-nav bm-navwarn" data-act="convo"><span><span class="bm-wm" aria-hidden="true">!</span> 가져오기 실패</span></button>' : '';
+  h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !chips.some((c) => c.on))).join('') + '<hr>';
+  for (const c of groups.get('') || []) h += item('data-nav="' + esc(c.key) + '"', c.label, c.n, c.on);
+  for (const [k, list] of groups) {
+    if (!k) continue;
+    h += '<p class="bm-navh">' + esc(k) + '</p>' + [...list].sort((a, b) => a.label.localeCompare(b.label)).map((c) => item('data-nav="' + esc(c.key) + '"', c.label === k ? k : c.label.slice(k.length + 1), c.n, c.on, true)).join('');
+  }
+  return h;
 }
 
 /** 검색 칸 밑에 뜨는 조건 목록. 덱 단추로 열면 덱만 */
