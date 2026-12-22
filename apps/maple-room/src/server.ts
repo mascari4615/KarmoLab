@@ -124,6 +124,7 @@ const startDaily = () => {
   if (dailyStarted || stopping || !store.hasAnyKey) return;
   dailyStarted = true;
   daily.start();
+  store.resumeRecent();
 };
 
 async function stop(signal: string): Promise<void> {

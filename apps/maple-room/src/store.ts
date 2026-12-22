@@ -1022,6 +1022,15 @@ export class MapleRoomStore {
    * 최근 판 채우기 시작 (기다리지 않음, 방 잠금 밖). 방 몫과 전역 몫에 남길 양이 있으면 거기서 멈추고 다음 갱신이 이어 받음.
    * 남길 양은 호출마다 다시 셈 (친구가 들어올수록 빈 자리 몫이 줄어듦)
    */
+  /** 서버를 켤 때: 덜 받았거나 옛 형식 (비랭크를 안 남김) 인 방의 최근 판을 이어 받음. 몫 규칙은 채우기와 같음 */
+  resumeRecent(): void {
+    if (!this.hasKeyFor('tft')) return;
+    for (const room of Object.values(this.state.rooms)) {
+      const members = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning && (!m.recent?.kinds || m.recent.todo > 0));
+      if (members.length) this.fillRecent(room, members);
+    }
+  }
+
   private fillRecent(room: Room, members: Member[]): void {
     const adapter = this.adapter('tft');
     if (!adapter.recentIds || !adapter.recentGame) return;
@@ -1127,7 +1136,7 @@ export class MapleRoomStore {
 
   /** 저장한 최근 판 (랭크가 없으면 안 세는 판) 에 그 식별값이 있나. null = 견줄 판이 없음 */
   private async samePlayer(adapter: GameAdapter, member: Member, puuid: string, meter: CallMeter): Promise<boolean | null> {
-    const game = member.recent?.games[0]?.id ?? member.recent?.seen.at(-1);
+    const game = member.recent?.games[0]?.id ?? member.recent?.casual?.[0]?.id ?? member.recent?.seen.at(-1) ?? member.recent?.old?.at(-1);
     return game && adapter.playedIn ? adapter.playedIn(puuid, game, meter) : null;
   }
 

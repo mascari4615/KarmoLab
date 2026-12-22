@@ -17,7 +17,7 @@ import type { RiotMeter } from './riot-meter.ts';
 import { TftError } from './tft/client.ts';
 import { APEX_BASE, APEX_TIERS, formatRankScore } from './tft/rank-score.ts';
 import { buildDailySnapshot } from './tft/snapshot.ts';
-import type { CheckedGame } from './tft/recent.ts';
+import type { CasualKind, CheckedGame } from './tft/recent.ts';
 import { kstDayStartSec, placementTimeline, shiftDay } from './tft/stats.ts';
 import type { TftMatchDto } from './tft/types.ts';
 import type { TftSource } from './tft-source.ts';
@@ -26,6 +26,8 @@ import type { TftSource } from './tft-source.ts';
 export const TFT_MEMBER_KEY_LENGTH = 12;
 /** 게임 수와 순위 통계에 세는 큐 (1100 = 랭크 TFT, 1090 = 일반). 넓히려면 여기만 */
 export const TFT_COUNTED_QUEUES: readonly number[] = [1100];
+/** 같이한 판에만 세는 비랭크 큐 */
+export const TFT_CASUAL_QUEUES: Readonly<Record<number, CasualKind>> = { 1090: 'normal', 1130: 'hyper', 1160: 'double', 1210: 'normal' };
 /** 하루 매치 상세를 받는 상한 (호출 수 보호) */
 export const TFT_MATCHES_PER_DAY = 20;
 
@@ -34,8 +36,13 @@ export const TFT_MATCH_CACHE = 400;
 
 /** 매치 하나에서 이 사람 몫만. 랭크 큐가 아니거나 이 사람이 없으면 등수 null */
 export function checkGame(gameId: string, match: TftMatchDto, puuid: string): CheckedGame {
-  const mine = TFT_COUNTED_QUEUES.includes(match.info.queue_id) ? placementTimeline(puuid, [match])[0] : undefined;
-  const base = { id: gameId, at: match.info.game_datetime, p: mine?.placement ?? null };
+  const queue = match.info.queue_id;
+  const ranked = TFT_COUNTED_QUEUES.includes(queue);
+  const k: CasualKind | undefined = ranked ? undefined : TFT_CASUAL_QUEUES[queue] ?? 'other';
+  const mine = placementTimeline(puuid, [match])[0];
+  // 더블업 등수는 두 사람 한 팀의 등수 (1~4)
+  const place = mine && k === 'double' ? Math.ceil(mine.placement / 2) : mine?.placement;
+  const base = { id: gameId, at: match.info.game_datetime, p: place ?? null, ...(mine && k ? { k, q: queue } : {}) };
   if (!mine) return base;
   const units = match.info.participants.find((p) => p.puuid === puuid)?.units;
   return { ...base, s: match.info.tft_set_number, ...(units?.length ? { u: units.map((u): [string, number] => [u.character_id, u.tier]) } : {}) };

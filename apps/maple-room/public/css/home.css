@@ -357,3 +357,8 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
 .ico-maple :is(#gameSwitch button[data-game=maple]:not(.game-add),.ob-games label:has(>input[value=maple]),.ob-preview:nth-of-type(1) .ob-pv-head b)>svg>*{display:none}
 .ico-tft :is(#gameSwitch button[data-game=tft]:not(.game-add),.ob-games label:has(>input[value=tft]),.ob-preview:nth-of-type(2) .ob-pv-head b)>svg{width:20px;height:20px;background:url(/img/scene/icon-tft) center/contain no-repeat;stroke:none;fill:none}
 .ico-tft :is(#gameSwitch button[data-game=tft]:not(.game-add),.ob-games label:has(>input[value=tft]),.ob-preview:nth-of-type(2) .ob-pv-head b)>svg>*{display:none}
+
+.h-mode.k{flex-wrap:wrap}
+.h-mode.k button{min-height:30px;font-size:12px}
+/* 비랭크 판 표시 */
+.g-k{display:block;font-style:normal;font-size:11px;color:var(--fg-3);white-space:nowrap}

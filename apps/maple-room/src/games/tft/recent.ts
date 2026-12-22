@@ -10,7 +10,13 @@ export const SEEN_KEEP = 60;
 /** 목록 한 쪽 = 화면 줄의 판 수 */
 export const RECENT_PAGE = 20;
 
+/** 랭크가 아닌 판의 종류. 같이한 판에만 씀 (개인 기록과 순위에는 안 셈) */
+export type CasualKind = 'normal' | 'double' | 'hyper' | 'other';
+
 export interface RecentGame {
+  k?: CasualKind;
+  /** 비랭크 판의 Riot 큐 번호 (어떤 판인지 가리는 근거) */
+  q?: number;
   id: string;
   /** 판 시각 (Riot game_datetime, epoch 밀리초) */
   at: number;
@@ -28,15 +34,21 @@ export type CheckedGame = Omit<RecentGame, 'p'> & { p: number | null };
 export interface RecentLog {
   games: RecentGame[];
   seen: string[];
+  /** 비랭크 판 (최신순, 최대 RECENT_KEEP). 옛 저장본에는 없음 = 다음 채우기가 seen 을 비우고 다시 받음 */
+  casual?: RecentGame[];
+  /** 비랭크를 남기는 형식. 없으면 다음 채우기가 seen 을 old 로 옮기고 다시 받음 */
+  kinds?: true;
+  /** 옮기기 전의 seen (본인 확인에만 씀) */
+  old?: string[];
   /** 아직 못 받은 판 수 (어림). 화면의 흐린 빈 칸 */
   todo: number;
   /** 둘째 쪽까지 다 봄. 비랭크가 많은 멤버의 둘째 쪽을 갱신마다 다시 보지 않으려는 표시 */
   deep?: true;
 }
 
-export const emptyRecent = (todo = 0): RecentLog => ({ games: [], seen: [], todo });
+export const emptyRecent = (todo = 0): RecentLog => ({ games: [], seen: [], casual: [], kinds: true, todo });
 
-export const knowsGame = (log: RecentLog, id: string): boolean => log.games.some((g) => g.id === id && g.s !== undefined) || log.seen.includes(id);
+export const knowsGame = (log: RecentLog, id: string): boolean => log.games.some((g) => g.id === id && g.s !== undefined) || log.seen.includes(id) || !!log.casual?.some((g) => g.id === id);
 
 export function addRecent(log: RecentLog, game: CheckedGame): void {
   if (knowsGame(log, game.id)) return;
@@ -44,7 +56,11 @@ export function addRecent(log: RecentLog, game: CheckedGame): void {
     log.seen = [...log.seen, game.id].slice(-SEEN_KEEP);
     return;
   }
-  const { id, at, p, s, u } = game;
+  const { id, at, p, s, u, k, q } = game;
+  if (k) {
+    log.casual = [...(log.casual ?? []), { id, at, p, k, ...(q !== undefined ? { q } : {}), ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
+    return;
+  }
   // 시즌 없이 저장된 옛 판이면 새 값으로 바꿈
   log.games = [...log.games.filter((g) => g.id !== id), { id, at, p, ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
 }

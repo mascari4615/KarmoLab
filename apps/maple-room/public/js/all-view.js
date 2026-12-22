@@ -6,7 +6,7 @@ import { esc, visible, lastPoint, state, allHash, roomHash, viewHash } from './c
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch } from './home-view.js';
+import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged } from './home-view.js';
 
 export const PAGES = {
   tft: [['recent', '최근'], ['board', '순위표'], ['games', '같이한 판'], ['versus', '맞대결']],
@@ -77,14 +77,14 @@ function tftRecent(room, list, ui, now) {
   const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
   const hero = `${inside(`<div class="a-pick">${picks(list, me.id, 'me')}</div>`)}<div class="a-hero${p?.art ? '' : ' noart'}" style="--tc:${t.color}">${p?.art ? `<img class="h-art" src="${esc(p.art)}" alt="">` : ''}${inside(`<div class="a-who${longName(me.name)}">${p?.emblem ? `<img src="${esc(p.emblem)}" alt="">` : ''}<div><h1>${named(me)}</h1><p>${esc(tier)}${fails(me)}</p></div></div>`
     + `${s ? sums([['평균 등수', s.avg.toFixed(1)], ['4등 안', `${Math.round(s.top4Rate * 100)}%`], ['1등', `${s.firsts}번`], ['3성', p?.stars === null ? '-' : `${p?.stars ?? 0}번`]]) : ''}`)}</div>`;
-  if (!s) return hero + say('최근 판', room.filling && me.recentTodo ? '판 받는 중' : '이번 시즌 기록 없음');
-  const wait = me.recentTodo && s.list.length < RECENT_GAMES ? (room.filling ? ', 판 받는 중' : ', 아직 못 받은 판 있음') : '';
-  const strip = `<div class="h-sec">${head('등수 흐름', `${s.list.length}판, 왼쪽이 최신${wait}`)}<p class="a-sr">${s.list.map((n) => `${n}등`).join(', ')}</p><div class="a-strip" aria-hidden="true">${s.list.map((n) => `<i style="${placeColor(n)};--p:${n}"><b>${n}</b></i>`).join('')}</div></div>`;
+  if (!s && !games.length) return hero + say('최근 판', room.filling && me.recentTodo ? '판 받는 중' : '이번 시즌 기록 없음');
+  const wait = s && me.recentTodo && s.list.length < RECENT_GAMES ? (room.filling ? ', 판 받는 중' : ', 아직 못 받은 판 있음') : '';
+  const strip = !s ? '' : `<div class="h-sec">${head('등수 흐름', `${s.list.length}판, 왼쪽이 최신${wait}`)}<p class="a-sr">${s.list.map((n) => `${n}등`).join(', ')}</p><div class="a-strip" aria-hidden="true">${s.list.map((n) => `<i style="${placeColor(n)};--p:${n}"><b>${n}</b></i>`).join('')}</div></div>`;
   const met = new Map(x.together.map((g) => [`${g.at}`, g]));
   const rows = games.map((g) => {
     const others = (met.get(`${g.at}`)?.r ?? []).filter((r) => r.id !== me.id && by.has(r.id));
     const mate = others.length && met.get(`${g.at}`).r.some((r) => r.id === me.id) ? others : [];
-    return `<div class="a-gm" style="${placeColor(g.p)}"><strong>${g.p}<small>등</small></strong><time>${ago(g.at, now)}</time>`
+    return `<div class="a-gm" style="${placeColor(g.p)}"><strong>${g.p}<small>등</small></strong><time>${ago(g.at, now)}${kindTag(g)}</time>`
       + usedUnits(g.u, x.champs)
       + `<div class="a-with">${mate.map((r) => `<span title="${esc(by.get(r.id).name)} ${r.p}등">${face(by.get(r.id))}<b style="${placeColor(r.p)}">${r.p}등</b><em class="a-sr">${esc(by.get(r.id).name)}</em></span>`).join('')}</div></div>`;
   });
@@ -111,7 +111,7 @@ function tftBoard(room, list, ui, now) {
 
 function tftGames(room, list, ui, now) {
   const x = room.tft, by = new Map(list.map((m) => [m.id, m]));
-  const seen = x.together.map((g) => ({ at: g.at, r: g.r.filter((r) => by.has(r.id)) })).filter((g) => g.r.length > 1);
+  const seen = x.together.map((g) => ({ at: g.at, k: g.k, r: g.r.filter((r) => by.has(r.id)) })).filter((g) => g.r.length > 1);
   if (!seen.length) return say('같이한 판', list.length < 2 ? '친구 둘부터 나옴' : room.filling ? '판 받는 중' : '이번 시즌에는 아직 없음');
   const on = by.has(ui.pick) ? ui.pick : '';
   const games = seen.filter((g) => !on || g.r.some((r) => r.id === on));
@@ -123,10 +123,10 @@ function tftGames(room, list, ui, now) {
     day = d;
     const has = g.r.some((r) => r.u.length), is = has && open === g.at;
     const people = g.r.map((r) => `<span style="${placeColor(r.p)}"><b>${r.p}등</b>${face(by.get(r.id))}<em>${esc(by.get(r.id).name)}</em></span>`).join('');
-    const time = `<time>${new Date(g.at + 9 * 3600e3).toISOString().slice(11, 16)}</time>`;
+    const time = `<time>${new Date(g.at + 9 * 3600e3).toISOString().slice(11, 16)}${kindTag(g)}</time>`;
     return title + (has ? `<button type="button" class="h-ln" data-key="gm:${g.at}" aria-expanded="${is}">${time}${people}${DOWN}</button>` : `<div class="h-ln">${time}${people}</div>`) + (is ? `<div class="h-op">${lineup(g, by, x.champs)}</div>` : '');
   });
-  const tops = list.map((m) => { const r = seen.flatMap((g) => g.r.filter((q) => q.id === m.id)); return [m, r.length, r.length ? r.reduce((a, q) => a + q.p, 0) / r.length : null]; }).filter(([, n]) => n).sort((a, b) => a[2] - b[2]);
+  const tops = list.map((m) => { const r = averaged(seen, seen.every((g) => (g.k ?? 'rank') === ui.kind) ? ui.kind : '').flatMap((g) => g.r.filter((q) => q.id === m.id)); return [m, r.length, r.length ? r.reduce((a, q) => a + q.p, 0) / r.length : null]; }).filter(([, n]) => n).sort((a, b) => a[2] - b[2]);
   return inside(`<div class="a-sec h-duo"><div>${head('같이한 판', `최근 ${seen.length}판`)}${picks(list.filter((m) => tops.some(([t]) => t === m)), on, 'pick', '모두')}${rows.length ? some(rows, FIRST.games, ui, 'games') : '<p class="h-say">아직 없음</p>'}</div>`
     + `<div class="h-st">${head('같이할 때 평균')}${tops.map(([m, n, v]) => `<div class="h-vs">${face(m)}<span>${esc(m.name)}<small>${n}판</small></span><b>${v.toFixed(1)}</b></div>`).join('')}</div></div>`);
 }
@@ -137,12 +137,13 @@ function tftVersus(room, list, ui, now) {
   const all = pairs(list, (a, b) => { const r = versus(x.together, a.id, [b])[0]; return [r[1], r[2]]; });
   const cur = all.find(([a, b]) => pairKey(a, b) === ui.pair) ?? all[0];
   const [a, b, w, l] = cur;
-  const games = x.together.map((g) => ({ at: g.at, cut: g.cut, a: g.r.find((r) => r.id === a.id), b: g.r.find((r) => r.id === b.id) })).filter((g) => g.a && g.b);
+  const games = x.together.map((g) => ({ at: g.at, k: g.k, cut: g.cut, a: g.r.find((r) => r.id === a.id), b: g.r.find((r) => r.id === b.id) })).filter((g) => g.a && g.b);
   const art = (m, side) => { const src = x.people[m.id]?.art; return `<div class="a-side ${side}" style="--tc:${tierOf(m).color}">${src ? `<img src="${esc(src)}" alt="">` : ''}</div>`; };
-  const avg = (k) => (games.reduce((s, g) => s + g[k].p, 0) / games.length).toFixed(1);
-  const name = (m, k) => `<div class="${longName(m.name).trim()}"><h1>${named(m)}</h1>${games.length ? `<p>평균 ${avg(k)}등</p>` : ''}</div>`;
+  const solo = averaged(games, games.every((g) => (g.k ?? 'rank') === ui.kind) ? ui.kind : '');
+  const avg = (k) => (solo.reduce((s, g) => s + g[k].p, 0) / solo.length).toFixed(1);
+  const name = (m, k) => `<div class="${longName(m.name).trim()}"><h1>${named(m)}</h1>${solo.length ? `<p>평균 ${avg(k)}등</p>` : ''}</div>`;
   const hero = `<div class="a-duel">${art(a, 'l')}${art(b, 'r')}${inside(`${name(a, 'a')}<strong>${games.length ? `${w}<u>:</u>${l}` : '<small>아직 없음</small>'}</strong>${name(b, 'b')}`)}</div>`;
-  const rows = games.map((g) => `<div class="a-vs"><div class="l">${usedUnits(g.a.u, x.champs, g.cut)}<strong class="${g.a.p < g.b.p ? 'win' : ''}" style="${placeColor(g.a.p)}">${g.a.p}<small>등</small></strong></div><time>${ago(g.at, now)}</time>`
+  const rows = games.map((g) => `<div class="a-vs"><div class="l">${usedUnits(g.a.u, x.champs, g.cut)}<strong class="${g.a.p < g.b.p ? 'win' : ''}" style="${placeColor(g.a.p)}">${g.a.p}<small>등</small></strong></div><time>${ago(g.at, now)}${kindTag(g)}</time>`
     + `<div class="r"><strong class="${g.b.p < g.a.p ? 'win' : ''}" style="${placeColor(g.b.p)}">${g.b.p}<small>등</small></strong>${usedUnits(g.b.u, x.champs, g.cut)}</div></div>`);
   return hero + inside(`<div class="h-sec">${head('만난 판', games.length ? `최근 ${games.length}판, 등수가 높으면 승` : '이번 시즌에는 아직 없음')}${some(rows, FIRST.duel, ui, 'duel')}</div>${all.length > 1 ? `<div class="h-sec">${pairList(all, cur, ui)}</div>` : ''}`);
 }
@@ -234,10 +235,14 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
     const list = tftOrder(visible());
     if (!list.length) return top + emptyHome('tft');
     const full = { ...room, tft: { together: [], champs: {}, people: {}, recent: {}, ...room.tft } };
-    if (page === 'games' || page === 'versus') return top + { games: tftGames, versus: tftVersus }[page](full, list, ui, now);
+    if (page === 'games' || page === 'versus') {
+      const cut = scoped(full, list, '', ui.kind);
+      const chips = kindSwitch(cut.kind, cut.shared);
+      return top + (chips ? inside(chips) : '') + { games: tftGames, versus: tftVersus }[page]({ ...full, tft: cut.x }, list, ui, now);
+    }
     // 최근과 순위표는 고른 모드의 판으로 셈
-    const part = scoped(full, list, ui.mode);
-    const toggle = list.length > 1 ? inside(modeSwitch(ui.mode, list.length)) : '';
+    const part = scoped(full, list, ui.mode, ui.mode === 'duo' ? ui.kind : '');
+    const toggle = list.length > 1 ? inside(modeSwitch(ui.mode, list.length) + (ui.mode === 'duo' ? kindSwitch(part.kind, part.shared) : '')) : '';
     return top + toggle + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
   }
   const people = visible().filter((m) => m.series.length);

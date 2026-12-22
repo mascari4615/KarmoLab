@@ -132,7 +132,7 @@ describe('최근 판 채우기', () => {
     await add('Alpha');
     assert.deepEqual(nums(), range(59, 20).filter((n) => n % 2 === 1));
     assert.deepEqual(h.state.recentLists, [0, 20]);
-    assert.equal(member().recent!.seen.length, 19, '20판이 차면 거기서 멈춤');
+    assert.equal(member().recent!.casual!.length, 19, '20판이 차면 거기서 멈춤. 비랭크는 따로 남음');
     await refresh();
     assert.deepEqual(h.state.recentLists, [0]);
     assert.deepEqual(h.state.details, []);

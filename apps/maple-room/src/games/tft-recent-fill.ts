@@ -61,6 +61,13 @@ export class TftRecentFiller {
     for (const m of members) {
       if (!m.puuid || queue.has(m)) continue;
       m.recent ??= emptyRecent(RECENT_PAGE);
+      // 비랭크를 안 남기던 옛 저장본: 봤다고만 적은 판을 한 번 다시 받음
+      if (!m.recent.kinds) {
+        m.recent.kinds = true;
+        m.recent.old = m.recent.seen;
+        m.recent.seen = [];
+        delete m.recent.deep;
+      }
       queue.set(m, { page: 0, ids: null, fullPage: false, failed: 0 });
     }
     if (running || !queue.size) return;

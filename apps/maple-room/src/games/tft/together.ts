@@ -4,7 +4,7 @@
  * - 시즌은 everyone (숨긴 멤버 포함) 으로 정함: 새 시즌을 한 사람을 숨겨도 방이 지난 시즌으로 안 돌아감
  * - 같이한 판 = 같은 판 id 를 가진 멤버가 둘 이상. 판 id 는 밖으로 안 나감
  */
-import { currentSeason, inSeason, RECENT_PAGE, seasonSince, type RecentGame, type RecentLog } from './recent.ts';
+import { currentSeason, inSeason, RECENT_PAGE, seasonSince, type CasualKind, type RecentGame, type RecentLog } from './recent.ts';
 
 export interface HomeMember {
   id: string;
@@ -14,6 +14,8 @@ export interface TogetherGame {
   at: number;
   /** 오래된 판이라 쓴 챔피언을 안 실음 (u 가 빔). 기록이 없는 것과 구분 */
   cut?: true;
+  /** 비랭크 판의 종류. 없음 = 랭크 */
+  k?: CasualKind;
   /** 등수 순. u = 별 많은 순 챔피언 [id, 별] */
   r: Array<{ id: string; p: number; u: Array<[string, number]> }>;
 }
@@ -48,14 +50,19 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
     stars[id] = 0;
     const games = log ? inSeason(log, season, since) : [];
     recent[id] = games.slice(0, RECENT_PAGE).map((g) => ({ at: g.at, p: g.p, u: byStars(g) }));
+    const share = (g: RecentGame, u = byStars(g)) => {
+      const game = byGame.get(g.id) ?? { at: g.at, ...(g.k ? { k: g.k } : {}), r: [] };
+      game.r.push({ id, p: g.p, u });
+      byGame.set(g.id, game);
+    };
     for (const [i, g] of games.entries()) {
       const u = byStars(g);
       if (i < RECENT_PAGE) stars[id] += u.filter(([, star]) => star >= 3).length;
       for (const c of new Set(u.map(([c]) => c))) used.set(c, [...(used.get(c) ?? []), g.p]);
-      const game = byGame.get(g.id) ?? { at: g.at, r: [] };
-      game.r.push({ id, p: g.p, u });
-      byGame.set(g.id, game);
+      share(g, u);
     }
+    // 비랭크 판은 같이한 판에만
+    for (const g of log?.casual ?? []) if (season === null || g.s === season) share(g);
     const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
     favorites[id] = [...used].sort((a, b) => b[1].length - a[1].length || avg(a[1]) - avg(b[1])).map(([c]) => c);
   }
