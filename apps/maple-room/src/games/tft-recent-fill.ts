@@ -1,7 +1,7 @@
 /**
  * 최근 판 채우기. 방마다 한 줄기, 방 잠금 밖에서 뒤로 돎 (갱신 응답과 친구 추가를 막지 않음)
  * - 멤버마다: 최근 판 id 목록 한 번 -> 처음 보는 판만 상세. 멤버 사이를 돌아가며 한 판씩 (몫이 모자라도 모두 조금씩, 최신 판부터)
- * - 그다음 (fillOlder): 사람마다 판 번호를 끝까지 (최대 1000) 받아 두고 이번 시즌 판을 전부 받음. 몫이 넉넉할 때만
+ * - 그다음 (fillOlder): 사람마다 판 번호를 끝까지 (최대 1000) 받아 두고 이번 시즌 판을 한 사람씩 전부 받음. 몫이 넉넉할 때만
  * - 랭크 판이 20개가 안 차고 첫 쪽이 꽉 찼으면 둘째 쪽까지 한 번만 (TFT match-v1 목록에 큐 거르기가 없음). 그 이상은 안 감
  * - 멈춤: 남길 몫에 닿음 (mayCall), 한도나 키 거절, 연달아 셋 실패. 받은 만큼은 저장돼 있고 나머지는 다음 갱신이 이어 받음
  * - 상세 하나의 실패는 그 판만 건너뜀 (본 것으로 기억하지 않아 다음 갱신에 다시)
@@ -126,7 +126,7 @@ export class TftRecentFiller {
 }
 
 /**
- * 최근 창 (40판) 밖의 판: 사람마다 판 번호를 길게 받아 이번 시즌의 모르는 판을 전부 받음. 여럿이 한 판 (같이한 판) 부터, 사람을 돌아가며.
+ * 최근 창 (40판) 밖의 판: 사람마다 판 번호를 길게 받아 이번 시즌의 모르는 판을 전부 받음. 방 순서대로 한 사람씩 끝까지, 그 안에서는 여럿이 한 판 (같이한 판) 부터.
  * 끝난 판의 상세는 판 저장에 남아 다시 호출하지 않음
  */
 async function fillOlder(port: FillPort, interrupted: () => boolean): Promise<void> {
@@ -170,18 +170,19 @@ async function fillOlder(port: FillPort, interrupted: () => boolean): Promise<vo
     m,
     ids: (m.recent!.ids ?? []).filter((id) => !knowsGame(m.recent!, id)).sort((a, b) => Number(holders.get(b)! > 1) - Number(holders.get(a)! > 1)),
   }));
-  while (wants.some((w) => w.ids.length)) {
-    for (const w of wants) {
-      const { m, ids } = w;
-      const id = ids.shift();
-      if (id === undefined || knowsGame(m.recent!, id)) continue;
+  // 한 사람을 끝까지 받고 다음 사람. 다 받은 사람은 호출 없이 지나감
+  for (const { m, ids } of wants) {
+    while (ids.length) {
+      const id = ids.shift()!;
+      if (knowsGame(m.recent!, id)) continue;
       const got = await call(async () => {
         const game = await adapter.recentGame!(m.puuid!, id, meter);
         const season = currentSeason(members.map((x) => x.recent));
         // 지난 시즌 판은 화면에 안 씀. 목록이 최신순이라 그 뒤도 지난 시즌: 여럿이 한 판이 아니면 거기서 멈춤
         if (season !== null && game.s !== undefined && game.s < season && holders.get(id)! < 2) {
           m.recent!.ids = m.recent!.ids!.slice(0, m.recent!.ids!.indexOf(id));
-          w.ids = ids.filter((x) => m.recent!.ids!.includes(x));
+          const left = new Set(m.recent!.ids);
+          ids.splice(0, ids.length, ...ids.filter((x) => left.has(x)));
           return;
         }
         addRecent(m.recent!, game);

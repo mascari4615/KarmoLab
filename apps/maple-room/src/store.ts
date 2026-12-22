@@ -23,7 +23,7 @@ import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
 import { DDRAGON_FALLBACK_VERSION, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
-import { RECENT_PAGE, addRecent, emptyRecent, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
+import { RECENT_PAGE, addRecent, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
 import { lastAddedOf, defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
@@ -1033,7 +1033,7 @@ export class MapleRoomStore {
     if (!this.hasKeyFor('tft')) return;
     for (const room of Object.values(this.state.rooms)) {
       const linked = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning);
-      const members = linked.filter((m) => !m.recent?.kinds || m.recent.todo > 0 || !m.recent.ids);
+      const members = linked.filter((m) => !m.recent?.kinds || m.recent.todo > 0 || !m.recent.ids || m.recent.ids.some((id) => !knowsGame(m.recent!, id)));
       if (members.length) this.fillRecent(room, members);
     }
   }

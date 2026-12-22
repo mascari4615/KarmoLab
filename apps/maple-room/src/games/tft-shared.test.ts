@@ -38,6 +38,30 @@ describe('최근 창 밖의 같이 한 판', () => {
     assert.deepEqual(calls.filter((c) => c.endsWith(' 100') || c.startsWith('game ')), []);
   });
 
+  it('지난 판은 한 사람씩 끝까지. 다시 켜면 다 받은 사람은 건너뛰고 남은 판부터', async () => {
+    const own: Record<string, string[]> = { x: Array.from({ length: 60 }, (_, i) => `KR_x${i}`), y: Array.from({ length: 60 }, (_, i) => `KR_y${i}`) };
+    const members: RecentOwner[] = [{ puuid: 'x' }, { puuid: 'y' }];
+    const got: string[] = [];
+    let left = Infinity;
+    const p: FillPort = { ...port(members), mayDig: () => left > 0 };
+    p.adapter = {
+      recentIds: async (puuid: string, start: number, count: number) => own[puuid]!.slice(start, start + count),
+      recentGame: async (puuid: string, id: string) => (left--, got.push(puuid), { id, at: 1, p: 3, s: 16 }),
+    } as never;
+    const run = async (budget: number): Promise<string> => {
+      left = budget;
+      got.length = 0;
+      const filler = new TftRecentFiller();
+      filler.start('room', members, p);
+      await filler.idle('room');
+      return got.join('');
+    };
+    // 최근 20판씩은 돌아가며, 그 뒤는 x 부터
+    assert.equal(await run(50), 'xy'.repeat(20) + 'x'.repeat(10));
+    assert.equal(await run(Infinity), 'x'.repeat(30) + 'y'.repeat(40));
+    assert.equal(await run(Infinity), '');
+  });
+
   it('겹치는 판을 찾는 중에 들어온 멤버의 최근 판도 채움', async () => {
     const members: RecentOwner[] = [{ puuid: 'a' }, { puuid: 'b' }];
     const late: RecentOwner = { puuid: 'c' };
