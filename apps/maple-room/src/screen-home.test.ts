@@ -52,15 +52,27 @@ describe('롤토체스 첫 화면', () => {
 
   it('점수 순, 배치 전은 순위 없이 맨 뒤', () => {
     const s = seen(v.tftHome(tftRoom([c, a, b]), ui(), NOW));
-    assert.match(s, /^1 나무 플래티넘 1, 16LP 2 가람 골드 2, 12LP - 다온 배치 전/);
+    assert.match(s, /1 나 나무 플래티넘 1, 16LP .*2 가 가람 골드 2, 12LP .*- 다 다온 배치 전/);
   });
-  it('맞대결은 고른 친구 기준, 만난 적 없으면 「아직 없음」', () => {
-    assert.deepEqual(v.versus(games, 'a', [a, b, c]).map(([m, w, l]: any) => [m.id, w, l]), [['b', 1, 1], ['c', 0, 0]]);
-    assert.match(seen(v.tftHome(tftRoom([a, b, c], { together: games }), ui({ me: 'a' }), NOW)), /맞대결 가람 .*아직 없음/);
+  it('맞대결은 만난 둘마다 위였던 횟수, 안 만난 사람은 따로', () => {
+    assert.deepEqual(v.duels(games, [a, b, c]).map((d: any) => [d.a.id, d.b.id, d.w, d.l, d.n]), [['a', 'b', 1, 1, 2]]);
+    const s = seen(v.tftHome(tftRoom([a, b, c], { together: games }), ui(), NOW));
+    assert.match(s, /나무 1번 위 2판 ?아직 적음 가 가람 1번 위/);
+    assert.match(s, /다온: 같이한 판 없음/);
   });
-  it('이름을 모르는 챔피언, 그림 없는 큰 그림도 그려짐', () => {
+  it('띠는 최근 10판, 오른쪽이 최신. 칭호는 10판 이상에게 하나씩', () => {
+    const recent = (ps: number[]) => ps.map((p, i) => ({ p, at: NOW - (i + 1) * 3600e3 }));
+    const many = { ...a, recent: recent([1, 8, 8, 8, 8, 8, 8, 8, 8, 8, 2]) };
+    const few = { ...b, recent: recent([1, 1, 1]) };
+    const html = v.tftHome(tftRoom([many, few]), ui(), NOW);
+    const strip = [...html.matchAll(/<div class="t-strip">([\s\S]*?)<\/div>/g)].map((m: any) => seen(m[1]));
+    assert.equal(strip[1], '8 8 8 8 8 8 8 8 8 1');
+    assert.match(seen(html), /가람 1등 사냥꾼 .*11판 중 1등 1번/);
+    assert.equal((html.match(/<em>/g) ?? []).length, 1);
+  });
+  it('이름을 모르는 챔피언도 그려짐, 3성은 테두리', () => {
     const html = v.tftHome(tftRoom([a, b], { together: games }), ui({ op: games[1].at }), NOW);
-    assert.match(html, /h-hero noart/);
+    assert.match(html, /h-un s3/);
     assert.match(seen(html), /★★★/);
     assert.doesNotMatch(html, /undefined|null|NaN/);
   });

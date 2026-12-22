@@ -1,5 +1,5 @@
 // 첫 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-home.test.ts). 붙이기와 누르기는 home.js, 모양은 css/home.css
-// - 롤토체스: 고른 친구가 자주 쓴 챔피언의 큰 그림 옆에 순위, 아래에 같이한 판과 맞대결. 재료 = 방 응답의 tft (src/games/tft/together.ts), 지금 시즌만
+// - 롤토체스: 마지막으로 같이한 판, 티어와 최근 10판 띠, 같은 판에서 누가 위였나. 재료 = 방 응답의 tft (src/games/tft/together.ts), 지금 시즌만
 // - 메이플: 마을에 순위대로 선 캐릭터, 아래에 시즌 달리기, 소식, 곧 추월. 재료 = 파생 묶음 (derived.js)
 // - 자세한 값은 「기록 자세히」 펼침, 더 보려면 「전체 기록」 (주소 /all, all-view.js)
 import { esc, prog, visible, lastPoint, isStale, state, allHash } from './core.js';
@@ -50,7 +50,21 @@ export const tierOf = (m) => { const p = lastPoint(m); return tftTier(p?.tierLab
 /** 점수 순, 배치 전은 뒤로 */
 export const tftOrder = (members) => [...members].sort((a, b) => Number(tierOf(a).unranked) - Number(tierOf(b).unranked) || (lastPoint(b)?.lv ?? 0) - (lastPoint(a)?.lv ?? 0));
 
-/** 고른 친구와 나머지의 맞대결 [멤버, 이긴 수, 진 수], 많이 만난 순 */
+/** 같은 판에서 만난 두 사람마다 { n 만난 판, a, b, w a 가 위, l b 가 위 }. w >= l, 많이 만난 순 */
+export function duels(games, members) {
+  const out = [];
+  members.forEach((a, k) => members.slice(k + 1).forEach((b) => {
+    let w = 0, l = 0;
+    for (const g of games) {
+      const x = g.r.find((r) => r.id === a.id), y = g.r.find((r) => r.id === b.id);
+      if (x && y) x.p < y.p ? w++ : l++;
+    }
+    if (w + l) out.push(w >= l ? { n: w + l, a, b, w, l } : { n: w + l, a: b, b: a, w: l, l: w });
+  }));
+  return out.sort((x, y) => y.n - x.n);
+}
+
+/** 고른 친구와 나머지의 맞대결 [멤버, 이긴 수, 진 수], 많이 만난 순 (전체 기록의 맞대결 쪽) */
 export function versus(games, me, members) {
   return members.filter((m) => m.id !== me).map((m) => {
     let won = 0, lost = 0;
@@ -66,45 +80,82 @@ export function unit([id, star], champs) {
   const c = champs[id];
   const stars = star > 3 ? `${star}★` : star > 1 ? '★'.repeat(star) : '';
   const name = c?.name ?? '';
-  return `<span class="h-un" title="${esc(`${name} ${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
+  return `<span class="h-un${star > 2 ? ' s3' : ''}" title="${esc(`${name} ${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
 }
 export const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
   + `${r.u.length ? `<div class="h-us">${r.u.map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
+
+/** 등수 칸 색은 셋: 1등, 4등 안, 그 밖 */
+const place = (p) => `<i class="t-p ${p === 1 ? 'first' : p <= 4 ? 'top' : 'low'}">${p}</i>`;
+/** 순위 줄의 띠에 담는 판 수, 칭호를 주는 최소 판 수, 이보다 적게 만난 둘은 흐리게, 처음 보이는 둘 수 */
+const STRIP = 10, TITLE_MIN = 10, DUEL_FEW = 5, DUELS_SHOWN = 4;
+
+/** 칭호는 한 사람에 하나, 판이 모자란 사람은 빼고. id -> [이름, 근거] */
+export function titles(list, sum, people) {
+  const given = new Map();
+  for (const [label, count, say] of [
+    ['1등 사냥꾼', (s) => s.firsts, (n, v) => `${n}판 중 1등 ${v}번`],
+    ['순방 장인', (s) => s.list.filter((p) => p <= 4).length, (n, v) => `${n}판 중 4등 안 ${v}번`],
+    ['3성 장인', (s, m) => people[m.id]?.stars ?? 0, (n, v) => `${n}판에서 3성 ${v}개`],
+  ]) {
+    const free = list.filter((m) => !given.has(m.id) && (sum.get(m)?.list.length ?? 0) >= TITLE_MIN);
+    const rate = (m) => count(sum.get(m), m) / sum.get(m).list.length;
+    const best = free.sort((a, b) => rate(b) - rate(a))[0];
+    if (best && rate(best) > 0) given.set(best.id, [label, say(sum.get(best).list.length, count(sum.get(best), best))]);
+  }
+  return given;
+}
+
+const seats = (g, by, champs) => g.r.filter((r) => by.has(r.id)).sort((a, b) => a.p - b.p).map((r) => `<div class="t-seat">${place(r.p)}${face(by.get(r.id))}<div><b>${esc(by.get(r.id).name)}</b>`
+  + `${r.u.length ? `<div class="h-us">${[...r.u].sort((a, b) => b[1] - a[1]).map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
 
 export function tftHome(room, ui, now = Date.now()) {
   const list = tftOrder(visible());
   if (!list.length) return emptyHome('tft');
   const x = room.tft ?? { together: [], champs: {}, people: {} };
   const by = new Map(list.map((m) => [m.id, m]));
-  const me = by.get(ui.me) ?? list[0];
-  const art = x.people[me.id]?.art;
-  const mine = tierOf(me);
-  const rank = list.map((m, i) => {
-    const t = tierOf(m), on = m === me, em = x.people[m.id]?.emblem;
-    const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${t.unranked ? '-' : i + 1}</i>`
-      + `${em ? `<img src="${esc(em)}" alt="">` : '<span class="h-ph"></span>'}<span><b>${esc(m.name)}</b><small>${esc(tier)}${fails(m)}</small></span></button>`;
-  }).join('');
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${mine.color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}">${rank}</div></div></div>`;
-
-  const games = x.together;
-  const wait = room.filling ? '판 받는 중' : '';
-  let duo = '';
-  if (games.length) {
-    const rest = games.slice(1, ui.all ? undefined : 1 + GAMES_SHOWN);
-    const rows = rest.map((g, k) => {
-      const open = ui.op === g.at;
-      return `<button type="button" class="h-ln" data-key="op:${g.at}" aria-expanded="${open}"><time>${ago(g.at, now)}</time>${g.r.filter((r) => by.has(r.id)).map((r) => `<span style="${placeColor(r.p)}"><b>${r.p}등</b>${face(by.get(r.id))}<em>${esc(by.get(r.id).name)}</em></span>`).join('')}${DOWN}</button>`
-        + (open ? round('h-op', lineup(g, by, x.champs)) : '');
-    }).join('');
-    const vs = versus(games, me.id, list).filter(([, a, b], i) => a + b > 0 || list.length <= ROOMY);
-    duo = `<div class="h-sec h-duo"><div>${head('마지막으로 같이한 판', ago(games[0].at, now) + (wait ? `, ${wait}` : ''))}${lineup(games[0], by, x.champs)}${rows}`
-      + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</div>`
-      + `<div class="h-st">${head('맞대결', `${esc(me.name)} 승 : 패, 등수가 높으면 승`)}${vs.length ? '' : '<p class="h-say">아직 없음</p>'}${vs.map(([m, a, b]) => `<div class="h-vs${a + b ? '' : ' no'}">${face(m)}<span>${esc(m.name)}</span><b>${a + b ? `${a}<u>:</u>${b}` : '아직 없음'}</b></div>`).join('')}</div></div>`;
-  } else if (list.length > 1) duo = `<div class="h-sec">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</div>`;
-
   const today = kstToday(now);
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
+  const given = titles(list, sum, x.people);
+
+  const rank = list.map((m, i) => {
+    const t = tierOf(m), s = sum.get(m);
+    const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
+    const [label, why] = given.get(m.id) ?? [];
+    const note = why ?? gamesNote(room, m, s);
+    const strip = (s?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
+    return `<div class="t-row" style="--tc:${t.color}"><i class="t-no">${t.unranked ? '-' : i + 1}</i>${face(m)}<div class="t-who"><b>${esc(m.name)}</b>${label ? `<em>${label}</em>` : ''}`
+      + `<small class="t-tier">${esc(tier)}${fails(m)}</small>${note ? `<small>${note}</small>` : ''}</div><div class="t-strip">${strip}</div></div>`;
+  }).join('');
+  const table = `<section class="t-card t-rank">${head('티어', `최근 ${STRIP}판, 오른쪽이 최신`)}${rank}`
+    + `<p class="t-key"><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span><span><i class="t-p low"></i>5등 아래</span></p></section>`;
+
+  // 숨긴 친구를 빼고 둘 이상 남는 판만
+  const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
+  const wait = room.filling ? '판 받는 중' : '';
+  let last = '', versus = '';
+  if (games.length) {
+    const best = games[0].r.filter((r) => by.has(r.id)).sort((a, b) => a.p - b.p)[0];
+    const rest = games.slice(1, ui.all ? undefined : 1 + GAMES_SHOWN);
+    const rows = rest.map((g) => {
+      const open = ui.op === g.at;
+      return `<button type="button" class="h-ln" data-key="op:${g.at}" aria-expanded="${open}"><time>${ago(g.at, now)}</time>${g.r.filter((r) => by.has(r.id)).map((r) => `<span style="${placeColor(r.p)}"><b>${r.p}등</b>${face(by.get(r.id))}<em>${esc(by.get(r.id).name)}</em></span>`).join('')}${DOWN}</button>`
+        + (open ? round('h-op', seats(g, by, x.champs)) : '');
+    }).join('');
+    last = `<section class="t-card t-last">${head('마지막으로 같이한 판', ago(games[0].at, now) + (wait ? `, ${wait}` : ''))}`
+      + `${best ? `<p class="t-lead">${esc(by.get(best.id).name)} ${best.p}등</p>` : ''}${seats(games[0], by, x.champs)}${rows}`
+      + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</section>`;
+
+    const all = duels(games, list);
+    const side = (m, n, cls) => `<div class="t-side${cls}">${face(m)}<div><span>${esc(m.name)}</span><b>${n}번 위</b></div></div>`;
+    const lines = all.slice(0, ui.duos ? undefined : DUELS_SHOWN).map((d) => `<div class="t-duel${d.n < DUEL_FEW ? ' few' : ''}">${side(d.a, d.w, '')}`
+      + `<small>${d.n}판${d.n < DUEL_FEW ? '<br>아직 적음' : ''}</small>${side(d.b, d.l, ' r')}</div>`).join('');
+    const alone = list.filter((m) => !all.some((d) => d.a === m || d.b === m));
+    versus = `<section class="t-card t-vs">${head('같은 판에서 누가 위였나', `같이한 ${games.length}판`)}${lines}`
+      + `${all.length > DUELS_SHOWN ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${all.length}쌍 다 보기`}</button>` : ''}`
+      + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
+  } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
+
   const details = () => `<div class="h-det"><p class="h-cap">최근 ${RECENT_GAMES}판 등수, 왼쪽이 최신</p>${list.map((m) => {
     const s = sum.get(m);
     const note = gamesNote(room, m, s);
@@ -113,7 +164,7 @@ export function tftHome(room, ui, now = Date.now()) {
     + `${board('최근 꼴찌', list.map((m) => { const n = sum.get(m)?.list.filter((p) => p === 8).length; return [m.name, n, `${n}번`]; }))}`
     + `${board('최근 3성', list.map((m) => { const n = sum.get(m) ? x.people[m.id]?.stars ?? 0 : null; return [m.name, n, `${n}번`]; }))}`
     + `${board(`최근 ${WEEK_DAYS}일`, list.map((m) => { const s = sum.get(m); return [m.name, s?.week, `${s?.week}${s?.weekMore ? '+' : ''}판`]; }))}</div></div>`;
-  return hero + round('h-in', duo + foot(ui, details));
+  return round('h-in', `<div class="t-grid${last ? '' : ' solo'}">${last}${table}${versus}</div>` + foot(ui, details));
 }
 
 /** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */
