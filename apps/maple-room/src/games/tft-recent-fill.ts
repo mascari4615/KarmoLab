@@ -155,7 +155,9 @@ async function fillOlder(port: FillPort, interrupted: () => boolean): Promise<vo
     const ok = await call(async () => {
       // 목록 끝까지 (한 쪽이 덜 차면 끝)
       let ids: string[] = [];
-      for (let start = 0; start < DEEP_IDS && port.mayDig(); start += ID_PAGE) {
+      for (let start = 0; start < DEEP_IDS; start += ID_PAGE) {
+        // 몫이 모자라 끊긴 목록은 안 남김. 남기면 나머지 판이 있는 줄 모르게 됨
+        if (!port.mayDig()) return;
         const page = await adapter.recentIds!(m.puuid!, start, ID_PAGE, meter);
         ids = ids.concat(page);
         if (page.length < ID_PAGE) break;
@@ -178,8 +180,9 @@ async function fillOlder(port: FillPort, interrupted: () => boolean): Promise<vo
       const got = await call(async () => {
         const game = await adapter.recentGame!(m.puuid!, id, meter);
         const season = currentSeason(members.map((x) => x.recent));
-        // 지난 시즌 판은 화면에 안 씀. 목록이 최신순이라 그 뒤도 지난 시즌: 여럿이 한 판이 아니면 거기서 멈춤
-        if (season !== null && game.s !== undefined && game.s < season && holders.get(id)! < 2) {
+        // 지난 시즌 판은 화면에 안 씀. 번호 목록이 최신순이라 이 판부터 뒤는 모두 지난 시즌: 목록에서 자름.
+        // 특별 모드 (other) 는 지금 해도 옛 세트 번호라 기준으로 안 씀
+        if (season !== null && game.k !== 'other' && game.s !== undefined && game.s < season) {
           m.recent!.ids = m.recent!.ids!.slice(0, m.recent!.ids!.indexOf(id));
           const left = new Set(m.recent!.ids);
           ids.splice(0, ids.length, ...ids.filter((x) => left.has(x)));

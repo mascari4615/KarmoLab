@@ -2,7 +2,7 @@
  * 방 첫 화면 (public/js/home-view.js) 시험. 실제 응답 모양의 작은 자료로 글만 만들어 봄.
  * - 주소: 첫 화면, 전체 기록 (/all), 상세가 서로 안 섞임
  * - 롤토체스: 점수 순, 배치 전은 뒤, 맞대결, 같이한 판 없음, 그림 없음
- * - 메이플: 계산 중, 실패, 많은 친구, 위아래 승부, 기록이 빈 친구
+ * - 메이플: 계산 중, 실패, 많은 친구, 바로 위와의 격차, 기록이 빈 친구
  * - 이름은 늘 글자로 (태그가 안 먹힘)
  */
 import { describe, it, afterEach } from 'node:test';
@@ -105,7 +105,7 @@ describe('메이플 첫 화면', () => {
   const result = (n: number) => ({
     firstDay: false, news: [], medals: { counts: [] },
     exp: Object.fromEntries(Array.from({ length: n }, (_, i) => ['m' + i, { rank: i + 1, lv: 270, todayGain: String((i + 1) * 1e8), todayGainText: `+${i + 1}억`, totalExp: String(1e13 - i * 1e11) }])),
-    race: { dates: ['2026-12-19', '2026-12-20'], lines: Array.from({ length: n }, (_, i) => ({ memberId: 'm' + i, values: [1, 10 - i], totalText: `${10 - i}억` })) },
+    race: { dates: ['2026-12-19', '2026-12-20'], lines: Array.from({ length: n }, (_, i) => ({ memberId: 'm' + i, values: [1, 2 + i], totalText: `${2 + i}억` })) },
     rivals: n > 2 ? { 'm0|m1': { higher: 'm0', forecast: '9일 뒤 추월' }, 'm1|m2': { higher: 'm1', forecast: '3일 뒤 추월' } } : {},
   });
 
@@ -123,10 +123,15 @@ describe('메이플 첫 화면', () => {
     assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /h-bub[\s\S]*\+9억[\s\S]*class="tag">친구8</);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
   });
-  it('위아래 승부: 바로 위아래 둘씩, 더 얻은 날 수와 오늘 격차, 역전 예상', () => {
-    const s = seen(v.mapleHome(room(3), result(3), ui()));
-    assert.match(s, /친구0 1위 대 2위 1 : 0 .*?친구1 오늘 격차 1억 줄음, 9일 뒤 역전/);
-    assert.match(s, /친구1 2위 대 3위 1 : 0 .*?친구2 오늘 격차 1억 줄음, 3일 뒤 역전/);
+  it('바로 위와의 격차: 며칠 새 벌어졌나 좁혀졌나, 역전 예상. 승패는 안 셈', () => {
+    const html = v.mapleHome(room(3), result(3), ui()), s = seen(html);
+    assert.match(s, /친구0 1일 동안 1억 좁혀짐 .*?친구1 9일 뒤 역전/);
+    assert.match(s, /친구1 1일 동안 1억 좁혀짐 .*?친구2 3일 뒤 역전/);
+    assert.doesNotMatch(s, /승|\d : \d/);
+    const race = { dates: ['a', 'b', 'c'], lines: [{ memberId: 'x', values: [0, 5, null] }, { memberId: 'y', values: [null, 1, 2] }] };
+    assert.equal(v.gapMove(race, { id: 'x' }, { id: 'y' }), null);
+    race.lines[1].values = [0, 1, 2];
+    assert.deepEqual(v.gapMove(race, { id: 'x' }, { id: 'y' }), { days: 1, move: 4 });
   });
   it('목표 레벨: 먼저 닿을 순서, 예상 없음은 뒤로, 모두 닿으면 칸째 없음', () => {
     const goal = (rows: object[]) => ({ ...result(3), reachForecast: { target: 280, rows } });
@@ -139,13 +144,31 @@ describe('메이플 첫 화면', () => {
     d.race.lines[0].values = [8, null]; d.race.lines[2].values = [null, null];
     d.exp.m0.d = '2026-12-19'; d.exp.m1.d = '2026-12-20'; delete d.exp.m2;
     const html = v.mapleHome(room(3), d, ui());
-    assert.match(seen(html), /친구0, 친구2: 오늘 기록 없음/);
+    assert.match(seen(html), /친구0, 친구2: 하루치를 셀 기록 없음/);
     assert.equal((html.match(/<polyline/g) ?? []).length, 2);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
   });
+  it('구경만 하는 친구는 맨 아래, 번호와 오늘 1등과 격차에서 빠짐', () => {
+    const d = { ...result(3), spectators: ['m2'] };
+    const html = v.mapleHome(room(3), d, ui({ me: 'm2' })), s = seen(html);
+    assert.doesNotMatch(html, /h-bub/);
+    assert.match(s, /- 비 친구2 .*?구경 중/);
+    assert.equal((html.match(/class="m-duel"/g) ?? []).length, 1);
+    assert.match(v.mapleHome(room(3), d, ui({ me: 'm1' })), /h-bub/);
+  });
+  it('전날이 추정값이면 오늘 1등이 아님. 레벨은 그날과 전날 기록이 둘 다 있을 때만', () => {
+    const d = result(2) as any;
+    d.race.lines[1].filled = ['2026-12-19'];
+    const html = v.mapleHome(room(2), d, ui());
+    assert.match(html, /h-bub[\s\S]*class="tag">친구0</);
+    assert.match(seen(html), /친구1: 하루치를 셀 기록 없음/);
+    const late = room(1);
+    late.members[0].series = [{ d: '2026-12-20', lv: 270, rate: 1 }, { d: '2026-12-22', lv: 275, rate: 1 }];
+    assert.doesNotMatch(v.mapleHome(late, result(1), ui()), /Lv \+/);
+  });
   it('첫날과 혼자인 방', () => {
     const first = { ...result(2), firstDay: true, race: { dates: ['2026-12-20'], lines: [{ memberId: 'm0', values: [0] }, { memberId: 'm1', values: [0] }] }, rivals: {} };
-    for (const html of [v.mapleHome(room(2), first, ui()), v.mapleHome(room(1), result(1), ui())]) assert.doesNotMatch(html, /undefined|null|NaN|Infinity|위아래 승부/);
+    for (const html of [v.mapleHome(room(2), first, ui()), v.mapleHome(room(1), result(1), ui())]) assert.doesNotMatch(html, /undefined|null|NaN|Infinity|바로 위와의 격차/);
     assert.match(seen(v.mapleHome(room(2), first, ui())), /기록 이틀째부터 나옴/);
   });
   it('조사', () => {

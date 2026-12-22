@@ -1,17 +1,17 @@
 // 전체 기록 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-all.test.ts). 붙이기와 누르기는 home.js, 모양은 css/all.css
-// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 맞대결
+// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 비교 (승패 없이 경험치 차이)
 // - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
 import { esc, visible, lastPoint, state, allHash, roomHash, viewHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains } from './home-view.js';
+import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn } from './home-view.js';
 export { dailyGains };
 
 export const PAGES = {
   tft: [['recent', '최근'], ['board', '순위표'], ['games', '같이한 판'], ['versus', '맞대결']],
-  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '맞대결']],
+  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '비교']],
 };
 /** 모르는 이름이면 첫 쪽 */
 export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? view : PAGES[game][0][0]);
@@ -66,8 +66,8 @@ const pairKey = (a, b) => [a.id, b.id].sort().join('|');
 export function pairs(list, score) {
   return list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b, ...score(a, b)])).sort((x, y) => y[2] + y[3] - x[2] - x[3]);
 }
-const pairList = (all, now, ui) => `<div class="a-prs">${head('모든 맞대결')}<div>${some(all.map(([a, b, w, l]) => `<button type="button" class="a-pr" data-key="pair:${esc(pairKey(a, b))}" aria-pressed="${now[0] === a && now[1] === b}">${face(a)}<span>${named(a)}</span>`
-  + `<b>${w + l ? `${w}<u>:</u>${l}` : '-'}</b><span>${named(b)}</span>${face(b)}</button>`), FIRST.pairs, ui, 'pairs')}</div></div>`;
+const pairList = (all, now, ui, title = '모든 맞대결', mid = (w, l) => (w + l ? `${w}<u>:</u>${l}` : '-')) => `<div class="a-prs">${head(title)}<div>${some(all.map(([a, b, w, l]) => `<button type="button" class="a-pr" data-key="pair:${esc(pairKey(a, b))}" aria-pressed="${now[0] === a && now[1] === b}">${face(a)}<span>${named(a)}</span>`
+  + `<b>${mid(w, l)}</b><span>${named(b)}</span>${face(b)}</button>`), FIRST.pairs, ui, 'pairs')}</div></div>`;
 
 // ---- 롤토체스 ----
 
@@ -201,23 +201,21 @@ function mapleNews(list, d, ui) {
 }
 
 function mapleVersus(list, d, ui) {
-  if (list.length < 2) return say('맞대결', '친구 둘부터 나옴');
+  if (list.length < 2) return say('비교', '친구 둘부터 나옴');
   const all = dailyGains(d.race);
-  const days = (a, b) => (all.get(a.id) ?? []).flatMap((g) => { const o = (all.get(b.id) ?? []).find((q) => q.d === g.d); return o ? [{ d: g.d, a: g.gain, b: o.gain }] : []; });
-  const duels = pairs(list, (a, b) => { const g = days(a, b); return [g.filter((q) => q.a > q.b).length, g.filter((q) => q.b > q.a).length]; });
-  const cur = duels.find(([a, b]) => pairKey(a, b) === ui.pair) ?? duels[0];
-  const [a, b, w, l] = cur, games = days(a, b);
-  const stage = scene(`<div class="h-cast a-two"><div class="h-ch flip">${body(a, ' hi')}<span class="tag">${esc(a.name)}</span></div><div class="h-ch">${games.length ? `<div class="h-bub a-score"><b>${w}<u>:</u>${l}</b><small>더 얻은 날</small></div>` : ''}</div><div class="h-ch">${body(b, ' hi')}<span class="tag">${esc(b.name)}</span></div></div>`);
-  const ea = d.exp[a.id], eb = d.exp[b.id];
-  const gap = ea && eb ? (Number(ea.totalExp) - Number(eb.totalExp)) / 1e8 : null;
-  const lead = gap == null || !gap ? '' : `<p class="a-gap">${esc(josa((gap > 0 ? a : b).name, '이', '가'))} 총 경험치 <b>${eok(Math.abs(gap))}</b> 앞섬</p>`;
-  const r = d.rivals?.[`${a.id}|${b.id}`] ?? d.rivals?.[`${b.id}|${a.id}`];
-  const when = Number(/(\d+)일 뒤/.exec(r?.forecast ?? '')?.[1]);
-  const chase = Number.isFinite(when) ? `<p class="h-say">최근 ${WEEK_DAYS}일 평균이면 ${when}일 뒤 역전</p>` : '';
+  const total = (m) => (d.exp[m.id]?.totalExp == null ? null : Number(d.exp[m.id].totalExp) / 1e8);
+  // 짝 = [a, b, 총 경험치 차이 (억, 기록이 없으면 null)]. 순위에서 가까운 둘부터
+  const duos = list.flatMap((a, i) => list.slice(i + 1).map((b, k) => [a, b, total(a) == null || total(b) == null ? null : total(a) - total(b), k])).sort((x, y) => x[3] - y[3]);
+  const [a, b, gap] = duos.find(([a, b]) => pairKey(a, b) === ui.pair) ?? duos[0], cur = [a, b];
+  const games = (all.get(a.id) ?? []).flatMap((g) => { const o = (all.get(b.id) ?? []).find((q) => q.d === g.d); return o ? [{ d: g.d, a: g.gain, b: o.gain }] : []; });
+  const stage = scene(`<div class="h-cast a-two"><div class="h-ch flip">${body(a, ' hi')}<span class="tag">${esc(a.name)}</span></div><div class="h-ch">${gap == null ? '' : `<div class="h-bub a-score m-gap"><b>${eok(Math.abs(gap))}</b><small>총 경험치 차이</small></div>`}</div><div class="h-ch">${body(b, ' hi')}<span class="tag">${esc(b.name)}</span></div></div>`);
+  const [hi, lo] = gap < 0 ? [b, a] : [a, b], g = gapMove(d.race, hi, lo), when = passIn(d, a, b);
+  const lead = gap ? `<p class="a-gap">${esc(josa(hi.name, '이', '가'))} 앞섬${g ? `, 최근 ${g.days}일 동안 ${g.move ? `<b>${eok(Math.abs(g.move))}</b> ` : ''}${moved(g.move)}` : ''}</p>` : '';
+  const chase = when ? `<p class="h-say">최근 ${WEEK_DAYS}일 평균이면 ${when}일 뒤 역전</p>` : '';
   const max = Math.max(1, ...games.flatMap((g) => [g.a, g.b]));
   const pct = (v) => Math.max(0, (v / max) * 100).toFixed(1);
   const rows = games.map((g) => `<div class="a-bt"><b class="${g.a > g.b ? 'win' : ''}">${gainText(g.a)}</b><div class="bar l"><i class="${g.a > g.b ? 'win' : ''}" style="width:${pct(g.a)}%"></i></div><time>${md(g.d)}</time><div class="bar"><i class="${g.b > g.a ? 'win' : ''}" style="width:${pct(g.b)}%"></i></div><b class="${g.b > g.a ? 'win' : ''}">${gainText(g.b)}</b></div>`);
-  return stage + inside(`<div class="a-top">${lead}${chase}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? '많이 얻은 쪽이 승' : '기록 이틀째부터 나옴')}${some(rows, FIRST.duel, ui, 'duel')}</div>${duels.length > 1 ? `<div class="h-sec">${pairList(duels, cur, ui)}</div>` : ''}`);
+  return stage + inside(`<div class="a-top">${lead}${chase}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? '' : '기록 이틀째부터 나옴')}${some(rows, FIRST.duel, ui, 'duel')}</div>${duos.length > 1 ? `<div class="h-sec">${pairList(duos, cur, ui, '다른 둘', (v) => (v == null ? '-' : eok(Math.abs(v))))}</div>` : ''}`);
 }
 
 /** 전체 기록 한 쪽. d = 메이플 파생 묶음 (null = 계산 중, { error } = 실패) */

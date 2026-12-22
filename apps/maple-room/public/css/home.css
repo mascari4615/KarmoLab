@@ -390,7 +390,8 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
 .m-duel .t-side.r{text-align:right}
 .m-duel p{margin:0;text-align:center}
 .m-duel p b{display:block;font-size:18px}
-.m-duel small{font-size:12px;color:var(--fg-3)}
+.m-duel small{display:block;font-size:12px;color:var(--fg-3)}
+#home .m-gap b{font-size:32px}
 .m-duel>small{display:block;margin-top:4px;font-weight:700}
 #home .m-grid .h-less{display:grid;place-items:center;width:100%;margin:0 0 -10px;border-top:1px solid var(--line);font-size:14px;text-decoration:none}
 #home .m-chart{display:block;width:100%;height:auto;stroke-width:2.5}

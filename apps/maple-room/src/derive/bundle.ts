@@ -77,8 +77,8 @@ export function seasonRace(room: DerivedRoom, seasonStart: string, upTo: string 
       return other ? Number(p.T - base.T) : Number((p.T - base.T) / 1_000_000n) / 100;
     });
     const last = lastOnOrBefore(t, upTo);
-    // 기록이 빠져 앞뒤로 채운 날. 하루 몫을 세는 화면이 추정값을 실제처럼 쓰지 않게
-    const filled = dates.filter((d) => t.byDate.get(d)?.filled);
+    // 기록이 빠져 앞뒤로 채운 날과 생성 전날의 가상 점. 하루 몫을 세는 화면이 추정값을 실제처럼 쓰지 않게
+    const filled = dates.filter((d) => t.byDate.get(d)?.filled || t.byDate.get(d)?.virtual);
     return { memberId: t.id, values, ...(filled.length ? { filled } : {}), totalText: base && last ? (other ? profileOf(room).formatGain(last.T - base.T) : formatExp(last.T - base.T)) : '-' };
   });
   return { start, unit: other ? profileOf(room).gainUnit : '억', dates, lines };
@@ -156,6 +156,7 @@ export function deriveBundle(input: BundleInput, opts: BundleOptions = {}) {
     season: opts.badge ?? seasonBadge(seasonStart, seasonEnd, today),
     ...(opts.period ? { period: opts.period } : {}),
     firstDay,
+    spectators: [...spectators],
     members: room.tracks.map((t) => ({ id: t.id, name: t.name, cls: t.cls })),
     exp,
     todayLine: todayLine(room, today, spectators),
