@@ -25,8 +25,8 @@ export const PERSONAL_LIMITS: RateLimit[] = [{ max: 20, windowMs: 1_000 }, { max
 /** 개발 키 한도는 확인 못 함. 보수적으로 10초당 10 */
 export const DEV_LIMITS: RateLimit[] = [{ max: 10, windowMs: 10_000 }];
 
-const ASIA = 'https://asia.api.riotgames.com';
-const KR = 'https://kr.api.riotgames.com';
+export const ASIA = 'https://asia.api.riotgames.com';
+export const KR = 'https://kr.api.riotgames.com';
 const MAX_RETRY_WAIT_MS = 30_000;
 
 export interface FetchResponseLike {
@@ -134,7 +134,7 @@ export class TftClient {
     return this.get<TftMatchDto>(`${ASIA}/tft/match/v1/matches/${encodeURIComponent(id)}`, o.background);
   }
 
-  private async get<T>(url: string, background = false, retried = false): Promise<T> {
+  protected async get<T>(url: string, background = false, retried = false): Promise<T> {
     await this.limiter.acquire(background);
     const key = this.key();
     if (!key) throw new TftError('bad_key', 'Riot API 키 없음');

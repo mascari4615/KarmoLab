@@ -1,7 +1,7 @@
 /**
  * 같은 출처 그림 대리. 넥슨 그림 (캐릭터 그림, 장비와 심볼 아이콘) 을 /img/<종류>/<해시> 로 서빙해 CSP img-src 'self' 를 유지.
  * - SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 registerImage 로 등록하고 해시로 가리킴
- * - 등록 조건: https, 호스트 open.api.nexon.com 정확 일치 (또는 ddragon.leagueoflegends.com 의 프로필 아이콘, 롤체 챔피언 얼굴, 티어 문장, 챔피언 큰 그림 네 경로만), 포트와 계정 정보 없음, 길이 2KB 이하
+ * - 등록 조건: https, 호스트 open.api.nexon.com 정확 일치 (또는 ddragon.leagueoflegends.com 의 프로필 아이콘, 롤체 챔피언 얼굴, 티어 문장, 챔피언 큰 그림, 롤 챔피언 얼굴 경로만, 또는 스팀 두 호스트의 정해진 경로만), 포트와 계정 정보 없음, 길이 2KB 이하
  * - 받기 조건: 리다이렉트 따라가지 않음 (3xx 는 실패), 200 만, content-type 은 png, gif, jpeg, webp 만 (svg 거절), 512KB 상한, 5초 시간 제한
  * - 디스크 캐시: MAPLE_ROOM_DATA/img-cache/<해시>.<확장자>. 7일 지나면 다시 받음. 합계 64MB, 2000개를 넘으면 오래된 것부터 지움
  * - 등록부는 메모리 (최근 4000개). 재시작 뒤에는 방이나 상세를 열 때 다시 등록되고, 디스크에 있는 그림은 등록 없이도 서빙
@@ -22,7 +22,12 @@ export type ImgKind = (typeof IMG_KINDS)[number];
 export const IMG_ALLOWED_HOST = 'open.api.nexon.com';
 /** 롤체 프로필 아이콘 (Data Dragon). 호스트를 통째로 풀지 않고 (호스트 + 경로 패턴) 쌍으로만 */
 export const IMG_ICON_HOST = 'ddragon.leagueoflegends.com';
-const ICON_PATH = /^\/cdn\/(?:\d{1,3}\.\d{1,3}\.\d{1,3}\/img\/(?:profileicon\/\d{1,7}|tft-champion\/\w{1,60}|tft-regalia\/[A-Z][a-z]{2,12})\.png|img\/champion\/splash\/[A-Za-z]{2,20}_\d{1,3}\.jpg)$/;
+const ICON_PATH = /^\/cdn\/(?:\d{1,3}\.\d{1,3}\.\d{1,3}\/img\/(?:profileicon\/\d{1,7}|tft-champion\/\w{1,60}|champion\/[A-Za-z]{2,20}|tft-regalia\/[A-Z][a-z]{2,12})\.png|img\/champion\/splash\/[A-Za-z]{2,20}_\d{1,3}\.jpg)$/;
+/** 스팀 프로필 사진과 게임 그림. 호스트마다 그 경로 모양만 */
+const STEAM_PATHS: Record<string, RegExp> = {
+  'avatars.steamstatic.com': /^\/[a-f0-9]{40}(?:_medium|_full)?\.jpg$/,
+  'cdn.cloudflare.steamstatic.com': /^\/steam\/apps\/\d{1,8}\/(?:header|library_hero)\.jpg$/,
+};
 /** 방 배경 (남의 게임 그림이라 저장소에 없음). 운영자가 <데이터 폴더>/scene/<이름>.webp 로 두면 /img/scene/<이름> 으로 서빙, 없으면 404 */
 export const IMG_SCENES = ['maple', 'icon-maple', 'icon-tft'];
 export const IMG_MAX_BYTES = 512 * 1024;
@@ -66,7 +71,8 @@ export function allowedImageUrl(raw: unknown): string | null {
   }
   if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return null;
   // 호스트마다 규칙이 따로: 넥슨은 호스트 일치, Data Dragon 은 ICON_PATH 네 경로 (쿼리 없음, 정규화된 경로로 판정)
-  const okHost = u.hostname === IMG_ALLOWED_HOST || (u.hostname === IMG_ICON_HOST && !u.search && ICON_PATH.test(u.pathname));
+  const okHost = u.hostname === IMG_ALLOWED_HOST || (u.hostname === IMG_ICON_HOST && !u.search && ICON_PATH.test(u.pathname))
+    || (!u.search && Object.hasOwn(STEAM_PATHS, u.hostname) && STEAM_PATHS[u.hostname]!.test(u.pathname));
   if (!okHost) return null;
   u.hash = '';
   return u.toString();

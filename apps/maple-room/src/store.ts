@@ -9,6 +9,14 @@
  * - 신원 = ocid 전체 (서버 전용). 갱신은 ocid 로만, 닉네임은 basic 응답을 따라감
  * - 남용 방지 = 방 생성 IP 당 하루 상한, 빈 방 (생성 뒤 하루) 과 오래 안 열린 방, 활동과 열람이 둘 다 14일 없는 방 정리, 방마다 하루 넥슨 몫
  */
+import { apiKey } from './api-keys.ts';
+import { createLolAdapter, LOL_KEY } from './games/lol.ts';
+import { LolClient } from './games/lol/client.ts';
+import type { LolLog } from './games/lol/log.ts';
+import { isPlayGame, isRiotGame, type PlayAdapter, type PlayGame } from './games/play.ts';
+import { RiotMeter } from './games/riot-meter.ts';
+import { createSteamAdapter, parseSteam, STEAM_KEY, type SteamLog } from './games/steam.ts';
+import { createMatchStore } from './games/tft-match-store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -18,9 +26,9 @@ import { collectEquipmentDaily, nexonEquipmentSource } from './collect/equipment
 import type { EquipmentLog } from './derive/equipment-news.ts';
 import { collectSnapshotDaily, nexonSnapshotSource, type SnapshotLog } from './collect/snapshot.ts';
 import type { DaySnapshotResult, GameAdapter, GameId } from './games/adapter.ts';
-import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
+import { DEFAULT_GAME, gameIds, getAdapter, isAvailableGame } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
-import { DDRAGON_FALLBACK_VERSION, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
+import { DDRAGON_FALLBACK_VERSION, DdragonVersions, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
 import { championsOf, joinPerson, leavePerson, renamePerson, unitePeople, type Person } from './people.ts';
 import { ClaimDesk, type Claim } from './claims.ts';
@@ -93,6 +101,10 @@ export const TFT_KEEP_PER_OPEN_SEAT = 6;
 export const TFT_KEEP_PER_MEMBER = 4;
 /** 채우기가 Riot 하루 상한에서 남기는 양 (다른 방의 추가, 갱신, 매일 수집) */
 export const TFT_KEEP_GLOBAL = 200;
+/** 롤과 스팀 각각의 하루 호출 상한 (서비스 전체) */
+export const PLAY_DAILY_CALLS = 10_000;
+/** 롤과 스팀: 방을 열 때 이만큼 지났으면 다시 받음 (한 사람에 2회 안팎) */
+export const PLAY_REFRESH_MS = 30 * 60_000;
 /** 같이 한 사람 찾기는 방 몫이 이만큼 넘게 남아 있을 때만 (한 번에 20번 남짓 씀, 갱신 몫을 먹지 않게) */
 export const TFT_MATES_KEEP_ROOM = 100;
 /** 같은 IP (IPv6 는 /64) 가 하루에 만들 수 있는 방 수 */
@@ -147,6 +159,11 @@ export interface Member extends CharacterMeta {
   iconCheckedAt?: number;
   /** TFT 멤버의 최근 랭크 판 (games/tft/recent.ts). 공개 응답에는 시각과 등수만. 옛 저장본에는 없음 = 다음 갱신이 채움 */
   recent?: RecentLog;
+  /** 롤 판 기록 (games/lol/log.ts) */
+  lol?: LolLog;
+  /** 스팀 계정 번호와 게임별 시간 (games/steam.ts) */
+  steamId?: string;
+  steam?: SteamLog;
   series: Point[];
   /** 멤버가 속한 게임. 옛 저장본에는 없음 = 읽을 때 방 게임 (없으면 메이플) 으로 채움 */
   game?: GameId;
@@ -251,6 +268,8 @@ export interface StoreOptions {
   detailDailyCalls?: number;
   /** TFT 재료 (시험이 주입). 생략하면 환경 (RIOT_API_KEY, TFT_FIXTURES) 에서 처음 쓸 때 만듦 */
   tft?: TftDeps | null;
+  /** 롤과 스팀 어댑터 (시험이 주입). 생략하면 환경의 키로 */
+  plays?: Partial<Record<PlayGame, PlayAdapter>>;
 }
 
 /** 마지막 갱신 결과. stop = 한도로 멈춘 회차 (일시 오류와 구분해 화면이 이유를 말함) */
@@ -316,7 +335,7 @@ export const isValidRiotId = (raw: unknown): raw is string => {
 /** 입력 한 줄의 게임: '#' 이 있으면 라이엇 ID (TFT), 아니면 메이플 닉네임 */
 export const detectGame = (raw: string): GameId => (raw.includes('#') ? 'tft' : 'maple');
 
-export const isValidMemberInput = (game: GameId | undefined, raw: unknown): raw is string => (game === 'tft' ? isValidRiotId(raw) : isValidNickname(raw));
+export const isValidMemberInput = (game: GameId | undefined, raw: unknown): raw is string => (isRiotGame(game) ? isValidRiotId(raw) : game === 'steam' ? parseSteam(raw) !== null : isValidNickname(raw));
 
 /** 'gameName#tagLine' -> [gameName, tagLine] (isValidRiotId 통과한 값만) */
 const splitRiotId = (riotId: string): [string, string] => {
@@ -403,6 +422,10 @@ export class MapleRoomStore {
   private tft: TftDeps | null | undefined;
   /** 최근 판 채우기 (방 잠금 밖) */
   private readonly filler = new TftRecentFiller();
+  /** 롤 판 상세를 뒤에서 받는 방 */
+  private readonly playFills = new Map<string, Promise<void>>();
+  /** 롤 챔피언 이름과 그림 (Data Dragon, 키 없음) */
+  private readonly lolArt = new DdragonVersions({ now: () => this.now(), fetch: (url) => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000) }) });
 
   constructor(client: NexonMapleClient, statePath: string, now: () => number = () => Date.now(), options: StoreOptions = {}) {
     this.client = client;
@@ -421,6 +444,7 @@ export class MapleRoomStore {
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.tft = options.tft ?? undefined;
+    for (const [game, adapter] of Object.entries(options.plays ?? {})) this.adapters.set(game as PlayGame, adapter);
     this.ipTags = new DailyHmac(now, kstDate, { secret: statePath ? ipSecret() : null, purpose: 'store' });
     this.state = this.load();
   }
@@ -440,10 +464,27 @@ export class MapleRoomStore {
   adapter(game: GameId = DEFAULT_GAME): GameAdapter {
     let found = this.adapters.get(game);
     if (!found) {
-      found = getAdapter(game, { nexon: this.client, tft: game === 'tft' ? this.tftDeps() : null });
+      found = isPlayGame(game) ? this.playAdapter(game) : getAdapter(game, { nexon: this.client, tft: game === 'tft' ? this.tftDeps() : null });
       this.adapters.set(game, found);
     }
     return found;
+  }
+
+  /** 롤과 스팀 어댑터. 키가 없으면 game_unavailable (다음에 다시 봄) */
+  private playAdapter(game: PlayGame): PlayAdapter {
+    if (!isAvailableGame(game)) throw new Error('game_unavailable');
+    const dir = this.statePath ? path.dirname(this.statePath) : '';
+    const meter = new RiotMeter(PLAY_DAILY_CALLS, this.now, dir ? path.join(dir, `${game}-budget.json`) : '');
+    if (game === 'steam') {
+      return createSteamAdapter({ meter, now: this.now, apiKey: () => apiKey(STEAM_KEY), fetch: (url) => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) }) });
+    }
+    return createLolAdapter({
+      client: new LolClient({ fetch: globalThis.fetch as never, apiKey: () => apiKey(LOL_KEY) }),
+      meter,
+      now: this.now,
+      hasKey: () => apiKey(LOL_KEY) !== null,
+      ...(dir ? { matches: createMatchStore(path.join(dir, 'lol-matches')) } : {}),
+    });
   }
 
   /** 한 게임의 방 보기 (멤버만 그 게임). game 생략 = 방 기본 게임. 방이 없으면 null */
@@ -488,7 +529,7 @@ export class MapleRoomStore {
 
   /** 어느 게임이든 키가 있나 (매일 수집을 돌릴지) */
   get hasAnyKey(): boolean {
-    return this.hasKey || this.hasKeyFor('tft');
+    return gameIds().some((game) => this.hasKeyFor(game));
   }
 
   /** 방 게임의 오늘 남은 호출 수. 어댑터가 없으면 0 */
@@ -540,13 +581,14 @@ export class MapleRoomStore {
 
   /** 최근 판을 뒤에서 채우는 중인가 (방은 안 잠김) */
   isFilling(code: string): boolean {
-    return this.filler.isFilling(code);
+    return this.filler.isFilling(code) || this.playFills.has(code);
   }
 
   /** 시험과 종료 때 진행 중 작업 대기 (뒤에서 도는 최근 판 채우기까지) */
   async idle(code: string): Promise<void> {
-    while (this.busy.has(code) || this.filler.isFilling(code)) {
+    while (this.busy.has(code) || this.isFilling(code)) {
       await this.busy.get(code);
+      await this.playFills.get(code);
       await this.filler.idle(code);
     }
   }
@@ -555,7 +597,7 @@ export class MapleRoomStore {
   async shutdown(timeoutMs = 10_000): Promise<void> {
     this.closing = true;
     let timer: NodeJS.Timeout | undefined;
-    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes()])].map((code) => this.idle(code)));
+    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes(), ...this.playFills.keys()])].map((code) => this.idle(code)));
     await Promise.race([waitAll, new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
     clearTimeout(timer);
     this.save();
@@ -621,6 +663,7 @@ export class MapleRoomStore {
       const used = room.tftCalls?.day === kstDate(this.now()) ? room.tftCalls.count : 0;
       return Math.max(0, Math.min(this.roomTftDailyCalls - used, this.callsLeftFor('tft')));
     }
+    if (isPlayGame(game)) return this.callsLeftFor(game);
     return Math.max(0, this.roomLimit(room) - this.spentToday(room));
   }
 
@@ -899,6 +942,7 @@ export class MapleRoomStore {
     if (this.visibleOf(room, game).length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
     if (game === 'tft') return this.addTftMember(room, nickname);
+    if (isPlayGame(game)) return this.addPlayMember(room, game, nickname);
     const wanted = nickname.trim().toLowerCase();
     if (this.visibleOf(room, 'maple').some((m) => m.name.toLowerCase() === wanted)) return { ok: false, error: 'duplicate' };
     if (room.settings?.pacer?.name.toLowerCase() === wanted) return { ok: false, error: 'pacer' };
@@ -1024,6 +1068,112 @@ export class MapleRoomStore {
     }
   }
 
+  /** 롤, 스팀 멤버 추가. 신원 = 게임사 식별값. 시도 몫은 롤토체스 추가와 같이 셈 */
+  private async addPlayMember(room: Room, game: PlayGame, raw: string): Promise<AddMemberResult> {
+    const input = game === 'lol' ? splitRiotId(raw).join('#') : raw.trim();
+    const mine = room.members.filter((m) => memberGame(m) === game);
+    const same = game === 'lol' ? mine.find((m) => !m.hidden && m.riotId?.toLowerCase() === input.toLowerCase()) : undefined;
+    if (same) return { ok: false, error: 'duplicate', member: same };
+    const missKey = `${room.code}|${game}|${input.toLowerCase()}`;
+    if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return { ok: false, error: 'not_found' };
+    this.spendTftAddAttempt(room);
+    const guard = this.lock(room.code);
+    try {
+      const adapter = this.adapter(game) as PlayAdapter;
+      const found = await adapter.resolveId(input);
+      if (!found || found === 'missing') {
+        this.rememberMissing(missKey);
+        this.save();
+        return { ok: false, error: 'not_found' };
+      }
+      const old = mine.find((m) => m.id === found.display);
+      if (old && !old.hidden) return { ok: false, error: 'duplicate', member: old };
+      if (!old && mine.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
+      const today = kstDate(this.now());
+      const member: Member = old ?? {
+        id: found.display, pid: newPid(), game, name: game === 'lol' ? splitRiotId(input)[0] : input, cls: '', world: '', guild: '', created: today, series: [],
+        ...(game === 'lol' ? { puuid: found.id, riotId: input } : { steamId: found.id }),
+      };
+      const point = await adapter.pull(member, today);
+      if (!point) return { ok: false, error: 'not_found' };
+      MapleRoomStore.upsert(member, point, room, this.now());
+      member.liveAt = this.now();
+      delete member.hidden;
+      if (!old) room.members.push(member);
+      room.lastAddedAt = this.now();
+      (room.addedAt ??= {})[game] = room.lastAddedAt;
+      this.save();
+      this.fillPlay(room);
+      return { ok: true, member };
+    } finally {
+      guard.release();
+    }
+  }
+
+  /** 롤, 스팀 갱신 한 회차. closing = 새벽 수집: 늘어난 양을 어제 것으로 적음 */
+  private async refreshPlay(room: Room, game: PlayGame, closing = false): Promise<{ failed: number; retryable: boolean; stop?: 'budget' | 'no_key' }> {
+    const adapter = this.adapter(game) as PlayAdapter;
+    const today = kstDate(this.now());
+    const day = closing && new Date(this.now() + 9 * 3600e3).getUTCHours() < 6 ? shiftDay(today, -1) : today;
+    const order = this.visibleOf(room, game).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
+    let failed = 0;
+    let retryable = false;
+    let stop: 'budget' | 'no_key' | undefined;
+    for (const [i, member] of order.entries()) {
+      try {
+        const point = await adapter.pull(member, day);
+        if (!point) {
+          failed += 1;
+          continue;
+        }
+        MapleRoomStore.upsert(member, point, room, this.now());
+        member.series.sort((a, b) => a.d.localeCompare(b.d));
+        member.liveAt = this.now();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        if (message === 'budget' || message === 'no_key') {
+          stop = message;
+          if (message === 'budget') failed += order.length - i;
+          else console.error(`[maple-room] ${game}: 키가 거절됨 (Dash 의 값 확인)`);
+          break;
+        }
+        failed += 1;
+        if (error instanceof TransientError) retryable = true;
+        else console.error(`[maple-room] ${game} 갱신 실패:`, message);
+      }
+    }
+    this.setLastRun(room, game, { at: this.now(), failed, ...(stop === 'budget' ? { stop } : {}) });
+    this.save();
+    if (!stop) this.fillPlay(room);
+    return { failed, retryable: retryable || stop === 'budget', stop };
+  }
+
+  /** 롤 판 상세를 뒤에서. 한 사람씩 끝까지. 일시 오류나 남길 몫만 남으면 멈추고 다음 갱신이 이어 받음 */
+  private fillPlay(room: Room): void {
+    if (this.playFills.has(room.code) || !this.hasKeyFor('lol')) return;
+    const adapter = this.adapter('lol') as PlayAdapter;
+    const next = () => this.visibleOf(room, 'lol').find((m) => adapter.behind?.(m));
+    if (!adapter.fillOne || !next()) return;
+    const run = async (): Promise<void> => {
+      let got = 0;
+      try {
+        for (let m = next(); m && !this.closing && this.getRoom(room.code) === room; m = next()) {
+          if (!(await adapter.fillOne!(m))) break;
+          if (++got % 10 === 0) this.save();
+        }
+      } catch (error) {
+        console.warn('[maple-room] 롤 판 채우기 멈춤:', error instanceof Error ? error.message : '');
+      }
+      if (got) this.save();
+    };
+    this.playFills.set(room.code, run().finally(() => this.playFills.delete(room.code)));
+  }
+
+  /** 롤 챔피언 이름과 그림 주소 */
+  lolChampionOf(no: number): TftChampion | undefined {
+    return this.lolArt.lolChampion(no);
+  }
+
   /** 하루 점을 만들며 받은 판을 최근 판 목록에도 (새 호출 없음) */
   private static noteGames(member: Member, games: CheckedGame[] = []): void {
     const log = (member.recent ??= emptyRecent(RECENT_PAGE));
@@ -1036,6 +1186,7 @@ export class MapleRoomStore {
    */
   /** 서버를 켤 때: 덜 받았거나 옛 형식 (비랭크를 안 남김) 인 방의 최근 판을 이어 받음. 몫 규칙은 채우기와 같음 */
   resumeRecent(): void {
+    for (const room of Object.values(this.state.rooms)) this.fillPlay(room);
     if (!this.hasKeyFor('tft')) return;
     for (const room of Object.values(this.state.rooms)) {
       const linked = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning);
@@ -1202,8 +1353,9 @@ export class MapleRoomStore {
   profileIconUrlOf(member: Member): string | null {
     if (member.profileIconId === undefined) return null;
     // 버전 갱신 (하루 한 번, 키와 Riot 몫 없음). 기다리지 않음. 재시작하면 버전 기억이 비므로 아이콘 확인이 아니라 주소를 만들 때
-    void this.tft?.ddragon?.refresh();
-    return profileIconUrl(member.profileIconId, this.tft?.ddragon?.current() ?? DDRAGON_FALLBACK_VERSION);
+    const art = memberGame(member) === 'lol' ? this.lolArt : this.tft?.ddragon;
+    void art?.refresh();
+    return profileIconUrl(member.profileIconId, art?.current() ?? DDRAGON_FALLBACK_VERSION);
   }
 
   /** 티어 문장 그림 주소 (Data Dragon). 배치 전은 배치 중 문장 */
@@ -1218,8 +1370,8 @@ export class MapleRoomStore {
   }
 
   /** 챔피언 목록 준비를 짧게 기다림 (재시작 뒤 첫 열람이 이름 없이 뜨지 않게). 늦으면 그냥 진행 */
-  async artReady(waitMs = 2500): Promise<void> {
-    const job = this.tft?.ddragon?.refresh();
+  async artReady(waitMs = 2500, game: GameId = 'tft'): Promise<void> {
+    const job = (game === 'lol' ? this.lolArt : this.tft?.ddragon)?.refresh();
     if (job) await Promise.race([job, new Promise((resolve) => setTimeout(resolve, waitMs).unref())]);
   }
 
@@ -1464,6 +1616,12 @@ export class MapleRoomStore {
       this.lock(code).hold(this.refreshTft(room).then(() => undefined));
       return { ok: true };
     }
+    if (isPlayGame(which)) {
+      if (this.callsLeftFor(which) === 0) return { ok: false, error: 'budget' };
+      this.setRefreshedAt(room, which, this.now());
+      this.lock(code).hold(this.refreshPlay(room, which).then(() => undefined));
+      return { ok: true };
+    }
     if (this.quotaLeft(code) === 0) return { ok: false, error: 'quota' };
     if (this.adapter('maple').callsLeft === 0) return { ok: false, error: 'budget' };
     room.refreshedAt = this.now();
@@ -1471,9 +1629,10 @@ export class MapleRoomStore {
     return { ok: true };
   }
 
-  /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간 */
+  /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간. 롤과 스팀은 30분 */
   autoRefreshAfter(code: string, game?: GameId): number {
     const room = this.getRoom(code);
+    if (isPlayGame(game ?? (room && defaultGameOf(room)))) return PLAY_REFRESH_MS;
     const members = room ? this.visibleOf(room, game ?? defaultGameOf(room)).length : 0;
     return Math.max(AUTO_REFRESH_AFTER_MS, autoRefreshInterval(members, this.roomDailyCalls));
   }
@@ -1647,7 +1806,7 @@ export class MapleRoomStore {
       const result = await this.runDailyGame(code, room, game);
       results.push(result);
       // 게임별 멈춤: 넥슨 예산 소진은 메이플만, Riot 한도와 키 거절은 TFT 만 멈춤 (서로의 방을 막지 않음)
-      if (result === 'budget' || (game === 'tft' && (result === 'quota' || result === 'no_key'))) ctl?.stopped.add(game);
+      if (result === 'budget' || (game !== 'maple' && (result === 'quota' || result === 'no_key'))) ctl?.stopped.add(game);
       if (result === 'retry' && game === 'tft' && this.callsLeftFor('tft') < 3) ctl?.stopped.add(game);
     }
     if (!results.length) return skipped ? 'skipped' : 'empty';
@@ -1658,7 +1817,16 @@ export class MapleRoomStore {
   private async runDailyGame(code: string, room: Room, game: GameId): Promise<DailyResult> {
     const visible = this.visibleOf(room, game);
     if (!visible.length) return 'empty';
-    if (!this.hasKeyFor(game)) return game === 'tft' ? 'no_key' : 'empty';
+    if (!this.hasKeyFor(game)) return game === 'maple' ? 'empty' : 'no_key';
+    if (isPlayGame(game)) {
+      const playGuard = this.lock(code);
+      try {
+        const run = await this.refreshPlay(room, game, true);
+        return run.stop === 'no_key' ? 'no_key' : run.stop ? 'quota' : run.failed > 0 && run.retryable ? 'retry' : 'ok';
+      } finally {
+        playGuard.release();
+      }
+    }
     if (game === 'tft') {
       // 지난 날 채우기 없음 (supportsBackfill false): 오늘 점 한 회차만 (+ 어제 마감 점). 한도가 다하면 'quota' (넥슨 방 수집은 계속)
       if (this.callsLeftFor('tft') < 3) return 'quota';

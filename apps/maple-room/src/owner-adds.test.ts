@@ -105,9 +105,9 @@ describe('라이엇 ID 추가는 소유자만', () => {
     assert.equal((await add({ nickname: '꾸준토끼' })).body.error, 'not_found');
   });
 
-  it('화면이 이유를 보일 수 있게 방 응답이 롤토체스에만 ownerAdds 를 싣는다', async () => {
+  it('화면이 이유를 보일 수 있게 방 응답이 라이엇 게임에만 ownerAdds 를 싣는다', async () => {
     const v = (await (await fetch(`${base}/api/rooms/${room.code}`, { headers: edit() })).json()) as View;
-    assert.deepEqual(v.games.filter((g) => g.ownerAdds).map((g) => g.id), ['tft']);
+    assert.deepEqual(v.games.filter((g) => g.ownerAdds).map((g) => g.id), ['tft', 'lol']);
   });
 
   it('빈 롤토체스 방의 첫 화면: 닫혀 있으면 준비 중, 아니면 넣으라는 말', async () => {

@@ -33,7 +33,7 @@ describe('첫 화면과 안내 칸 자리', () => {
     assert.match(start, /href="#demo"/);
   });
   it('시작하는 길이 예시보다 먼저: 받은 링크 칸은 늘 보임', () => {
-    assert.deepEqual([...start.matchAll(/name="game" value="(\w+)"/g)].map((m) => m[1]), ['maple', 'tft']);
+    assert.deepEqual([...start.matchAll(/name="game" value="(\w+)"/g)].map((m) => m[1]), ['maple', 'tft', 'lol', 'steam']);
     assert.match(start, /롤토체스<small class="hide">준비 중<\/small>/);
     assert.match(start, /<form id="obOpen" class="ob-open">/);
     for (const id of ['obMine', 'obCreate', 'obOpen']) assert.ok(start.indexOf(`id="${id}"`) < start.indexOf('ob-previews'), id);

@@ -5,7 +5,7 @@ import { kstToday } from './tftrecent.js';
 import { lastDays, dailyRates } from './dates.js';
 import { big, clock, asOf } from './format.js';
 import { ROOM_HASH, readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
-import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE } from './games.js';
+import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE, isOnePage } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -289,7 +289,7 @@ export async function load(quiet) {
   $('start').classList.add('hide'); $('room').classList.remove('hide');
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
-  $('backHome').href = allHash();
+  $('backHome').href = isOnePage(game) ? gameHash(game) : allHash();
   if ($('oldLink')) $('oldLink').href = gameHash(game) + '/all/' + OLD;
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
@@ -324,10 +324,12 @@ const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><p
 // Lucide users (ISC)
 const US = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 const gameName = (g) => (Object.hasOwn(TABLE, g.id) ? TABLE[g.id].short : g.name);
-// 게임 아이콘: Lucide leaf (메이플, 단풍잎에 가장 가까운 것), chess-pawn (롤토체스) (ISC). 글자 대신 아이콘, 이름은 aria-label 과 title
+// 게임 아이콘: Lucide leaf (메이플, 단풍잎에 가장 가까운 것), chess-pawn (롤토체스), swords (롤), gamepad-2 (스팀) (ISC). 글자 대신 아이콘, 이름은 aria-label 과 title
 const GAME_ICON = {
   maple: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/></svg>',
   tft: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>',
+  lol: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>',
+  steam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>',
 };
 export function paintSwitch(room, game) {
   const el = $('gameSwitch');
@@ -346,7 +348,7 @@ export function paintSwitch(room, game) {
 }
 // 공식 게임 아이콘 (남의 그림이라 저장소에 없음, /img/scene/icon-<게임>). 받아지면 html 에 표시해 CSS 가 선 아이콘 대신 그림
 if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
-  for (const id of Object.keys(GAME_ICON)) {
+  for (const id of ['maple', 'tft']) {
     const pic = new Image();
     pic.onload = () => document.documentElement.classList.add(`ico-${id}`);
     pic.src = `/img/scene/icon-${id}`;

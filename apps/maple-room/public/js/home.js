@@ -2,9 +2,11 @@
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 고른 친구와 펼침은 이 탭에서만 기억. 방이나 게임이 바뀌면 처음으로
 import { $, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash } from './core.js';
-import { currentGame } from './games.js';
+import { currentGame, isOnePage } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
+import { lolHome } from './lol-view.js';
+import { steamHome } from './steam-view.js';
 import { allPage, nav } from './all-view.js';
 import { usHome } from './us-view.js';
 import { crew, usClick, usSubmit } from './us.js';
@@ -42,8 +44,8 @@ function paint() {
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
   const view = isAll() ? `all/${allView()}` : '';
   if (view !== page) { page = view; ui.n = {}; }
-  const d = us ? crew() : game === 'tft' ? null : derived();
-  const html = us ? usHome(d, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
+  const d = us ? crew() : game === 'maple' ? derived() : null;
+  const html = us ? usHome(d, ui) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
   document.body.dataset.game = game;
   if (html === last) return;
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
@@ -63,7 +65,7 @@ homeScreen.render = paint;
 homeScreen.bar = () => {
   const el = $('moreNav');
   document.body.dataset.game = currentGame();
-  const html = nav(currentGame(), 'more');
+  const html = isOnePage(currentGame()) ? '' : nav(currentGame(), 'more');
   if (el && el.innerHTML !== html) el.innerHTML = html;
 };
 // 같은 방 안에서 쪽만 바뀌면 방을 다시 받기 전에 바로 그림 (받은 뒤 값이 같으면 그대로)

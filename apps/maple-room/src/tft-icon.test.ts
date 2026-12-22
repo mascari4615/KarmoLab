@@ -61,7 +61,7 @@ describe('Data Dragon 버전과 그림 주소', () => {
     await dd.refresh();
     assert.equal(dd.current(), '16.1.1');
     const D = 'https://ddragon.leagueoflegends.com/';
-    const lists = (v: string) => [`${D}cdn/${v}/data/ko_KR/tft-champion.json`, `${D}cdn/${v}/data/en_US/champion.json`];
+    const lists = (v: string) => [`${D}cdn/${v}/data/ko_KR/tft-champion.json`, `${D}cdn/${v}/data/ko_KR/champion.json`];
     assert.deepEqual(calls, [`${D}api/versions.json`, ...lists('16.1.1')]);
     assert.equal(dd.champion('DA_19_Ahri')?.name, '아리');
     // 하루 안 = 다시 안 받음

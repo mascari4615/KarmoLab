@@ -58,7 +58,7 @@ describe('글자 표', () => {
     assert.equal(g.tIn('maple', 'rest'), '쉼');
   });
   it('오류 문구에 겹낫표, 가운뎃점, 긴 줄표 없음 (화면 문구 규칙)', () => {
-    for (const game of ['maple', 'tft']) for (const [k, v] of Object.entries(g.errorsOf(game))) assert.doesNotMatch(v as string, /[—–·「」『』‘’“”]/, game + k);
+    for (const game of Object.keys(g.TABLE)) for (const [k, v] of Object.entries(g.errorsOf(game))) assert.doesNotMatch(v as string, /[—–·「」『』‘’“”]/, game + k);
   });
   it('setGame, t: 지금 게임을 따라 바뀌고 모르는 id 는 메이플', () => {
     g.setGame('tft');
@@ -178,6 +178,12 @@ describe('숫자 단위 전환 (format.js)', () => {
 });
 
 describe('붙여 넣기 나누기 (games.js parseEntries, onboard.js parseNames)', () => {
+  it('롤과 스팀: 고른 게임으로. 스팀 주소는 빗금에서 안 나뉨', () => {
+    assert.deepEqual(g.parseEntries('가나다, Hide on bush#KR1', 'lol'), [{ name: '가나다#KR1', game: 'lol' }, { name: 'Hide on bush#KR1', game: 'lol' }]);
+    const url = 'https://steamcommunity.com/id/gaben/';
+    assert.deepEqual(g.parseEntries(`${url} 39734273`, 'steam'), [{ name: url, game: 'steam' }, { name: '39734273', game: 'steam' }]);
+    assert.deepEqual([url, '39734273', '가나', 'https://evil.example/id/x', 'steamcommunity.com/profiles/abc'].map((x) => g.validName('steam', x)), [true, true, false, false, false]);
+  });
   it('닉네임은 띄어쓰기로도, Riot ID 는 쉼표와 줄바꿈으로만 (이름 안 띄어쓰기 유지), 섞여도 한 번에', async () => {
     const { parseNames } = (await import(pathToFileURL(path.join(pub, 'js', 'onboard.js')).href)) as any;
     assert.deepEqual(parseNames('가나 다라'), ['가나', '다라']);

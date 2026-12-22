@@ -1,0 +1,56 @@
+/* 롤과 스팀 첫 화면. js/lol-view.js, js/steam-view.js 짝, 접두 l- 와 s-. 나머지 틀은 css/home.css */
+body[data-game=lol]{--acc:#c8aa6e}
+body[data-game=steam]{--acc:#66c0f4}
+.t-p.lose{background:#8a3f4a;color:#ffe9ec}
+#home .t-strip .t-p{width:20px}
+.h-fr .l-tier{display:block}
+.l-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.l-seat .h-un{width:40px;height:40px;flex:none;border:0}
+.l-seat small,.s-game small,.s-day small{display:block;color:var(--fg-2);font-size:13px}
+#home .l-kda{margin-left:auto;font-size:17px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t-lead.l-win{color:#5fc79c}
+.l-who{display:flex;flex-wrap:wrap;gap:4px}
+#home .l-who .av{width:24px;height:24px;font-size:11px}
+#home .h-ln.l-ln b{font-size:15px;color:var(--fg)}
+.l-ln small{color:var(--fg-3);font-size:13px}
+.l-pair{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.l-pair>div b{font-size:14px;overflow-wrap:anywhere}
+.l-pair .m-bar{display:block;margin-top:6px}
+#home .l-pair p{margin:0;text-align:right}
+#home .l-pair p b{display:block;font-size:18px}
+#home .l-pair p small{color:var(--fg-3);font-size:12px}
+.l-fav ul,.s-games{list-style:none;margin:0;padding:0}
+.l-fav li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.l-fav li>b{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.l-champs{display:flex;gap:10px}
+.l-champs>span{display:flex;align-items:center;gap:5px}
+.l-champs small{font-size:12px;line-height:1.3;color:var(--fg-2)}
+
+.s-hero .h-art{object-position:50% 40%}
+.s-now{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.s-now>span{display:flex;align-items:center;gap:8px}
+.s-now img{width:66px;height:31px;object-fit:cover;border-radius:4px;flex:none}
+#home .h-fr .s-now small{font-size:13px;color:var(--fg-2);white-space:normal}
+.s-shut{margin:12px 0 0;font-size:13px;color:var(--fg-2)}
+.s-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.s-game{min-width:0;border-radius:10px;overflow:hidden;background:var(--bg)}
+.s-game>img{display:block;width:100%;aspect-ratio:460/215;object-fit:cover}
+.s-game>div{padding:10px 12px 12px}
+.s-game b{display:block;font-size:15px;overflow-wrap:anywhere}
+.s-game .l-who{margin-top:8px}
+.s-day{display:grid;grid-template-columns:auto minmax(0,1fr) 126px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.s-day b{font-size:14px;overflow-wrap:anywhere}
+.s-bars{display:flex;align-items:flex-end;gap:4px;height:44px}
+.s-bars i{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:3px;background:var(--line)}
+.s-bars u{display:block;width:100%;border-radius:3px;background:var(--c)}
+@media (max-width:640px){
+  .s-games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .s-game b{font-size:14px}
+  .l-champs{gap:6px}
+}
+/* 스팀 순위 줄: 시간과 가진 게임 수는 줄마다 */
+.s-hero .h-fr small{display:block}
+/* 폰: 아직 안 하는 게임은 이름 없는 + 만 남아 구별이 안 됨. 친구 추가 팝업에서 고름 */
+@media (max-width:640px){
+  .game-switch:has(.us) .game-add{display:none}
+}

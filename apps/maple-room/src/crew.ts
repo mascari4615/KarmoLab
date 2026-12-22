@@ -1,15 +1,18 @@
 /**
  * 「우리」 화면 재료: 게임이 달라도 같은 사람들끼리 보는 최근 7일. 순수 함수, 새 호출 없음
  * - 게임 점수를 하나로 환산하지 않음. 게임마다 그날 가장 잘한 사람에게 메달 하나 (둘 이상 한 날만, 오늘은 아직 안 끝나서 뺌)
- *   메이플 = 그날 번 경험치, 롤토체스 = 그날 평균 등수 (8인 판 2판 이상)
+ *   메이플 = 그날 번 경험치, 롤토체스 = 그날 평균 등수 (8인 판 2판 이상), 롤 = 그날 KDA (2판 이상), 스팀 = 그날 한 시간 (30분 이상)
  * - 상 = 최근 7일에서 눈에 띈 것. 놀리는 상은 없음, 한 사람은 두 개까지 (단짝은 따로), 기준에 못 미치면 그 상은 없음
- * - 소식 = 모여서 한 롤토체스, 하루 메달, 레벨 고지, 1등 여러 번 한 날. key = 반응과 댓글이 붙는 줄 열쇠 (derive/comments.ts 모양)
+ * - 소식 = 모여서 한 롤토체스와 롤, 하루 메달, 레벨 고지, 1등 여러 번 한 날, 같은 날 같이 한 스팀 게임, 처음 켠 스팀 게임. key = 반응과 댓글이 붙는 줄 열쇠 (derive/comments.ts 모양)
  * - 사람 = Room.people 묶음, 안 묶인 멤버는 혼자. 메이플 하루는 캐릭터 중 가장 많이 번 것, 롤토체스는 계정들의 판을 합침
  */
 import crypto from 'node:crypto';
 import type { Person } from './people.ts';
 import { addDays, kstDate } from './derive/common.ts';
 import { dailyGain } from './derive/exp.ts';
+import type { GameId } from './games/adapter.ts';
+import { kda, type LolGame } from './games/lol/log.ts';
+import type { SteamLog } from './games/steam.ts';
 import type { RecentGame, RecentLog } from './games/tft/recent.ts';
 
 export const CREW_DAYS = 7;
@@ -19,14 +22,18 @@ const NEWS_MAX = 14;
 const AWARDS_EACH = 2;
 /** 레벨 고지: 5 단위, 이 레벨부터 */
 const LV_STEP = 5, LV_FROM = 200;
+/** 스팀에서 한 것으로 치는 분 */
+const STEAM_LEAST = 30;
 
 export interface CrewMember {
   id: string;
   name: string;
-  game: 'maple' | 'tft';
+  game: GameId;
   /** live = 하루가 끝나기 전에 받은 값 */
   series: Array<{ d: string; lv: number; rate: number | null; live?: boolean }>;
   log?: RecentLog;
+  lol?: LolGame[];
+  steam?: SteamLog;
   /** 구경만 하는 멤버: 메달과 상에서 뺌 */
   watch?: boolean;
 }
@@ -35,18 +42,21 @@ export interface CrewPerson {
   id: string;
   name: string;
   members: string[];
-  medals: { maple: number; tft: number };
+  medals: Record<GameId, number>;
   /** 뭐라도 한 날 수 */
   active: number;
-  /** 오래된 날부터. maple = 그날 방 최고 대비 0~1 (안 오름 0, 모름 null), tft = 판 수 */
-  days: Array<{ d: string; maple: number | null; tft: number }>;
+  /** 오래된 날부터. maple = 그날 방 최고 대비 0~1 (안 오름 0, 모름 null), tft, lol = 판 수, steam = 분 */
+  days: Array<{ d: string; maple: number | null; tft: number; lol: number; steam: number }>;
   tft: { games: number; avg: number | null; top4: number; firsts: number } | null;
+  lol: { games: number; wins: number; kda: number } | null;
+  /** 7일 동안 한 스팀 (분). 스팀 계정이 없으면 null */
+  steam: number | null;
   /** 7일 동안 번 경험치 (억) */
   exp: number | null;
 }
 
 export interface CrewAward {
-  k: 'exp' | 'top4' | 'firsts' | 'streak' | 'games' | 'active' | 'night' | 'duo';
+  k: 'exp' | 'top4' | 'firsts' | 'streak' | 'games' | 'active' | 'night' | 'duo' | 'lolwin' | 'kda' | 'aram' | 'steam';
   ids: string[];
   v: number;
   n?: number;
@@ -56,9 +66,13 @@ export interface CrewNews {
   key: string;
   at: number;
   d: string;
-  k: 'meet' | 'medal' | 'lv' | 'firsts';
+  k: 'meet' | 'medal' | 'lv' | 'firsts' | 'play' | 'start';
+  /** meet: 어느 게임 */
+  g?: 'tft' | 'lol';
+  /** meet (롤): 모두 한 편이던 판의 이긴 수 */
+  won?: number;
   ids: string[];
-  /** meet: 판 수, lv: 레벨, firsts: 1등 수 */
+  /** meet: 판 수, lv: 레벨, firsts: 1등 수, play와 start: 분 */
   n?: number;
   to?: number;
   /** meet: 가장 여러 번 위였던 사람들과 횟수 */
@@ -66,7 +80,9 @@ export interface CrewNews {
   /** medal */
   maple?: { ids: string[]; v: number };
   tft?: { ids: string[]; v: number };
-  /** lv: 캐릭터 이름 */
+  lol?: { ids: string[]; v: number };
+  steam?: { ids: string[]; v: number };
+  /** lv: 캐릭터 이름, play와 start: 스팀 게임 이름 */
   who?: string;
 }
 
@@ -76,7 +92,7 @@ export interface Crew {
   people: CrewPerson[];
   awards: CrewAward[];
   news: CrewNews[];
-  total: { games: number; exp: number; meets: number };
+  total: { games: number; lol: number; steam: number; exp: number; meets: number };
 }
 
 const eight = (g: RecentGame) => g.k !== 'double' && g.k !== 'other';
@@ -118,7 +134,18 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       }
     }
     const racing = mine.some((m) => !m.watch);
-    return { id, name, mine, maples, racing, gains, games: [...games.values()].sort((a, b) => a.at - b.at), medals: { maple: 0, tft: 0 } };
+    const lol = new Map<string, LolGame>();
+    for (const m of mine) for (const g of m.lol ?? []) { const d = kstDate(g.at); if (d >= from && d <= to && !lol.has(g.id)) lol.set(g.id, g); }
+    // 날짜 -> 스팀 게임 번호 -> 분
+    const steam = new Map<string, Map<string, number>>();
+    for (const m of mine) for (const { d, g } of m.steam?.days ?? []) {
+      if (d < from || d > to) continue;
+      const day = steam.get(d) ?? new Map<string, number>();
+      for (const [app, min] of Object.entries(g)) day.set(app, (day.get(app) ?? 0) + min);
+      steam.set(d, day);
+    }
+    const minutes = (d: string) => [...(steam.get(d)?.values() ?? [])].reduce((a, b) => a + b, 0);
+    return { id, name, mine, maples, racing, gains, games: [...games.values()].sort((a, b) => a.at - b.at), lol: [...lol.values()].sort((a, b) => a.at - b.at), steam, minutes, medals: { maple: 0, tft: 0, lol: 0, steam: 0 } };
   });
   type Row = (typeof rows)[number];
   const news: CrewNews[] = [];
@@ -145,30 +172,58 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       const best = top(played, (x) => -x.v), most = top(best.list, (x) => x.n);
       tft = { list: most.list.map((x) => x.r), v: -best.v };
     }
-    for (const r of maple?.list ?? []) r.medals.maple += 1;
-    for (const r of tft?.list ?? []) r.medals.tft += 1;
-    if (maple || tft) {
-      const pack = (x: { list: Row[]; v: number }) => ({ ids: x.list.map((r) => r.id), v: x.v });
-      news.push({ key: lineKey(d, 'medal', d), at: dayEnd(d), d, k: 'medal', ids: [...new Set([...(maple?.list ?? []), ...(tft?.list ?? [])].map((r) => r.id))], ...(maple ? { maple: pack(maple) } : {}), ...(tft ? { tft: pack(tft) } : {}) });
+    const fought = racers.flatMap((r) => { const l = r.lol.filter((g) => kstDate(g.at) === d); return l.length > 1 ? [{ r, v: kda(l) }] : []; });
+    const lolBest = fought.length > 1 ? top(fought, (x) => x.v) : null;
+    const sat = racers.filter((r) => r.minutes(d) >= STEAM_LEAST);
+    const won: Partial<Record<GameId, { list: Row[]; v: number }>> = {
+      ...(maple ? { maple } : {}), ...(tft ? { tft } : {}),
+      ...(lolBest ? { lol: { list: lolBest.list.map((x) => x.r), v: lolBest.v } } : {}),
+      ...(sat.length > 1 ? { steam: top(sat, (r) => r.minutes(d)) } : {}),
+    };
+    const games = Object.entries(won) as Array<[GameId, { list: Row[]; v: number }]>;
+    for (const [game, x] of games) for (const r of x.list) r.medals[game] += 1;
+    if (games.length) {
+      news.push({ key: lineKey(d, 'medal', d), at: dayEnd(d), d, k: 'medal', ids: [...new Set(games.flatMap(([, x]) => x.list.map((r) => r.id)))], ...Object.fromEntries(games.map(([game, x]) => [game, { ids: x.list.map((r) => r.id), v: x.v }])) });
     }
   }
 
-  // 모여서 한 롤토체스: 둘 이상이 같은 판, 90분 안에 겹치는 사람이 이어 하면 한 자리
+  // 모여서 한 롤토체스와 롤: 둘 이상이 같은 판, 90분 안에 겹치는 사람이 이어 하면 한 자리
   const shared = new Map<string, { at: number; g: RecentGame; r: Array<{ row: Row; p: number }> }>();
   for (const row of rows) for (const g of row.games) {
     const x = shared.get(g.id) ?? { at: g.at, g, r: [] };
     x.r.push({ row, p: g.p });
     shared.set(g.id, x);
   }
+  /** 90분 안에 겹치는 사람이 이어 하면 한 자리 */
+  const sittings = <T extends { at: number; r: Array<{ row: Row }> }>(list: T[]): T[][] => {
+    const out: T[][] = [];
+    for (const x of list) {
+      const last = out.findLast((l) => x.at - l.at(-1)!.at <= MEET_GAP_MS && l.some((y) => y.r.some((r) => x.r.some((q) => q.row === r.row))));
+      if (last) last.push(x);
+      else out.push([x]);
+    }
+    return out;
+  };
   const together = [...shared.values()].filter((x) => x.r.length > 1).sort((a, b) => a.at - b.at);
-  const meets: Array<typeof together> = [];
-  for (const x of together) {
-    const last = meets.findLast((l) => x.at - l.at(-1)!.at <= MEET_GAP_MS && l.some((y) => y.r.some((r) => x.r.some((q) => q.row === r.row))));
-    if (last) last.push(x);
-    else meets.push([x]);
+  const meets = sittings(together);
+  const fights = new Map<string, { id: string; at: number; r: Array<{ row: Row; g: LolGame }> }>();
+  for (const row of rows) for (const g of row.lol) {
+    const x = fights.get(g.id) ?? { id: g.id, at: g.at, r: [] };
+    x.r.push({ row, g });
+    fights.set(g.id, x);
+  }
+  const lolTogether = [...fights.values()].filter((x) => x.r.length > 1).sort((a, b) => a.at - b.at);
+  const lolMeets = sittings(lolTogether);
+  for (const list of lolMeets) {
+    // 한 판은 소식으로 치지 않음 (칼바람 한 판마다 줄이 생기지 않게)
+    if (list.length < 2) continue;
+    const count = new Map<string, number>();
+    for (const x of list) for (const r of x.r) count.set(r.row.id, (count.get(r.row.id) ?? 0) + 1);
+    const first = list[0]!, d = kstDate(first.at), allied = list.every((x) => x.r.every((r) => r.g.t === x.r[0]!.g.t));
+    news.push({ key: lineKey(d, 'meet', first.id), at: first.at, to: list.at(-1)!.at, d, k: 'meet', g: 'lol', n: list.length, ids: [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id), ...(allied ? { won: list.filter((x) => x.r[0]!.g.w).length } : {}) });
   }
   const pairs = new Map<string, number>();
-  for (const x of together) {
+  for (const x of [...together, ...lolTogether]) {
     const ids = x.r.map((r) => r.row.id).sort();
     ids.forEach((a, i) => { for (const b of ids.slice(i + 1)) pairs.set(`${a}|${b}`, (pairs.get(`${a}|${b}`) ?? 0) + 1); });
   }
@@ -179,7 +234,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       if (eight(x.g)) { const w = top(x.r, (r) => -r.p).list[0]!; wins.set(w.row.id, (wins.get(w.row.id) ?? 0) + 1); }
     }
     const first = list[0]!, d = kstDate(first.at), best = wins.size ? top([...wins], ([, n]) => n) : null;
-    news.push({ key: lineKey(d, 'meet', first.g.id), at: first.at, to: list.at(-1)!.at, d, k: 'meet', n: list.length, ids: [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id), ...(best && list.length > 1 ? { best: { ids: best.list.map(([id]) => id), n: best.v } } : {}) });
+    news.push({ key: lineKey(d, 'meet', first.g.id), at: first.at, to: list.at(-1)!.at, d, k: 'meet', g: 'tft', n: list.length, ids: [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id), ...(best && list.length > 1 ? { best: { ids: best.list.map(([id]) => id), n: best.v } } : {}) });
   }
 
   // 레벨 고지와 1등 여러 번 한 날
@@ -198,23 +253,40 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       if (wins.length > 1) news.push({ key: lineKey(d, 'firsts', row.id), at: wins.at(-1)!.at, d, k: 'firsts', ids: [row.id], n: wins.length });
     }
   }
+  // 스팀: 같은 날 둘 이상이 한 게임, 처음 켠 게임
+  const names = new Map(members.flatMap((m) => Object.entries(m.steam?.games ?? {}).map(([app, [name]]): [string, string] => [app, name])));
+  for (const d of dates) {
+    const by = new Map<string, Array<{ row: Row; min: number }>>();
+    for (const row of rows) for (const [app, min] of row.steam.get(d) ?? []) if (min >= STEAM_LEAST) by.set(app, [...(by.get(app) ?? []), { row, min }]);
+    for (const [app, list] of by) {
+      if (list.length > 1) news.push({ key: lineKey(d, 'play', app), at: dayEnd(d) - 2, d, k: 'play', ids: list.sort((a, b) => b.min - a.min).map((x) => x.row.id), n: list.reduce((n, x) => n + x.min, 0), who: names.get(app) ?? app });
+      for (const { row, min } of list) {
+        // 총합이 받은 날들의 몫뿐이면 이번에 처음 켠 것
+        const days = row.mine.flatMap((m) => m.steam?.days ?? []), total = Math.max(0, ...row.mine.map((m) => m.steam?.games[app]?.[1] ?? 0));
+        const first = days.map((x) => x.d).filter((x) => days.some((y) => y.d === x && y.g[app])).sort()[0];
+        if (first === d && total <= days.reduce((n, x) => n + (x.g[app] ?? 0), 0)) news.push({ key: lineKey(d, 'start', `${row.id}|${app}`), at: dayEnd(d) - 3, d, k: 'start', ids: [row.id], n: min, who: names.get(app) ?? app });
+      }
+    }
+  }
   news.sort((a, b) => b.at - a.at);
 
   const best = new Map(dates.map((d) => [d, Math.max(0, ...rows.map((r) => r.gains.get(d) ?? 0))]));
   const people: CrewPerson[] = rows.map((r) => {
     const days = dates.map((d) => {
       const g = r.gains.get(d), most = best.get(d)!;
-      return { d, maple: g === undefined ? null : most > 0 ? g / most : 0, tft: r.games.filter((x) => kstDate(x.at) === d).length };
+      return { d, maple: g === undefined ? null : most > 0 ? g / most : 0, tft: r.games.filter((x) => kstDate(x.at) === d).length, lol: r.lol.filter((x) => kstDate(x.at) === d).length, steam: r.minutes(d) };
     });
     const p = r.games.filter(eight).map((g) => g.p);
     return {
       id: r.id, name: r.name, members: r.mine.map((m) => m.id), medals: r.medals, days,
-      active: days.filter((x) => x.tft > 0 || (x.maple ?? 0) > 0).length,
+      active: days.filter((x) => x.tft > 0 || x.lol > 0 || x.steam >= STEAM_LEAST || (x.maple ?? 0) > 0).length,
       tft: r.games.length ? { games: r.games.length, avg: p.length ? avg(p) : null, top4: p.filter((x) => x <= 4).length, firsts: p.filter((x) => x === 1).length } : null,
+      lol: r.lol.length ? { games: r.lol.length, wins: r.lol.filter((g) => g.w).length, kda: kda(r.lol) } : null,
+      steam: r.mine.some((m) => m.steam && !m.steam.hidden) ? days.reduce((n, x) => n + x.steam, 0) : null,
       exp: r.gains.size ? [...r.gains.values()].reduce((a, b) => a + b, 0) : null,
     };
   });
-  const medals = (p: CrewPerson) => p.medals.maple + p.medals.tft;
+  const medals = (p: CrewPerson) => Object.values(p.medals).reduce((a, b) => a + b, 0);
   people.sort((a, b) => medals(b) - medals(a) || b.active - a.active || (b.tft?.games ?? 0) - (a.tft?.games ?? 0) || (b.exp ?? 0) - (a.exp ?? 0));
 
   // 상: 눈에 띄는 순. 1등이 둘보다 많으면 (너무 흔함) 그 상은 없음
@@ -235,13 +307,17 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
     give('top4', each((r) => { const p = places(r); return p.length >= 8 ? p.filter((x) => x <= 4).length / p.length : 0; }, (r) => places(r).length), 0.5);
     give('firsts', each((r) => places(r).filter((x) => x === 1).length), 2);
     give('streak', each((r) => { let run = 0, long = 0; for (const p of places(r)) { run = p <= 4 ? run + 1 : 0; long = Math.max(long, run); } return long; }), 4);
-    give('games', each((r) => r.games.length), 10);
+    give('lolwin', each((r) => (r.lol.length >= 8 ? r.lol.filter((g) => g.w).length / r.lol.length : 0), (r) => r.lol.length), 0.5);
+    give('kda', each((r) => (r.lol.length >= 5 ? kda(r.lol) : 0), (r) => r.lol.length), 3);
+    give('aram', each((r) => r.lol.filter((g) => g.q === 'aram').length), 5);
+    give('steam', each((r) => people.find((p) => p.id === r.id)!.steam ?? 0), 300);
+    give('games', each((r) => r.games.length + r.lol.length), 10);
     give('active', each((r) => people.find((p) => p.id === r.id)!.active), 5);
-    give('night', each((r) => r.games.filter((g) => new Date(g.at + 9 * 3600e3).getUTCHours() < 6).length), 3);
+    give('night', each((r) => [...r.games, ...r.lol].filter((g) => new Date(g.at + 9 * 3600e3).getUTCHours() < 6).length), 3);
     if (rows.length > 2) give('duo', [...pairs].map(([k, v]) => ({ ids: k.split('|'), v })), 3);
   }
   return {
     from, to, people, awards, news: news.slice(0, NEWS_MAX),
-    total: { games: new Set(rows.flatMap((r) => r.games.map((g) => g.id))).size, exp: people.reduce((n, p) => n + (p.exp ?? 0), 0), meets: meets.length },
+    total: { games: new Set(rows.flatMap((r) => r.games.map((g) => g.id))).size, lol: fights.size, steam: people.reduce((n, p) => n + (p.steam ?? 0), 0), exp: people.reduce((n, p) => n + (p.exp ?? 0), 0), meets: meets.length + lolMeets.length },
   };
 }

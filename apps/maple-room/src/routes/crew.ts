@@ -36,7 +36,8 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       const id = publicId(m), log = m.recent;
       const casual = log?.casual?.filter((g) => season === null || (g.s === undefined ? g.at >= since : g.s === season));
       return {
-        id, name: m.name, game: memberGame(m) === 'tft' ? 'tft' : 'maple', series: m.series ?? [],
+        id, name: m.name, game: memberGame(m), series: memberGame(m) === 'maple' ? (m.series ?? []) : [],
+        ...(m.lol ? { lol: m.lol.games } : {}), ...(m.steam ? { steam: m.steam } : {}),
         ...(log ? { log: { ...log, games: inSeason(log, season, since), casual } } : {}),
         ...(watch.has(id) ? { watch: true } : {}),
       };
@@ -57,7 +58,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       }];
     }));
     const members = Object.fromEntries(room.members.filter((m) => !m.hidden).map((m) => {
-      const image = registerImage(m.image, 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
+      const image = registerImage(m.image, m.steamId ? 'icon' : 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
       return [publicId(m), { name: m.name, game: memberGame(m), ...(image ? { image } : {}) }];
     }));
     return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit: store.canEdit(code, req.headers['x-edit-key']) };

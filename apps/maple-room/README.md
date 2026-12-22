@@ -29,6 +29,8 @@ npm run typecheck
 | `MAPLE_ROOM_MAX_ROOMS` | `20` | 방 수 상한. 방별 몫 = 나머지 예산 / 이 값이라 예산과 같이 올림. 운영은 서비스 단계 키 뒤 100 (사용자 2026-12-21, 예산 20,000, 하루 생성 10) |
 | `MAPLE_ROOM_DAILY_BUDGET` | `900` | 하루 넥슨 호출 예산. 상세 탭 몫 = 예산의 10%, 멤버 추가 몫 = 예산의 10% (최소 48), 방별 몫 = (예산 - 상세 몫 - 추가 몫) / 방 상한 20 (900 이면 상세 90, 추가 90, 방 36). 서비스 단계 키로 바꾸면 이것만 올림 |
 | `RIOT_API_KEY`, `RIOT_DAILY_CAP`, `TFT_FIXTURES` | 없음, `10000`, 없음 | TFT 방. 자세히는 아래 게임 이음새 절의 TFT |
+| `RIOT_LOL_API_KEY` | 없음 | 롤. 롤 앱의 키 (롤토체스 키와 다름, 식별값도 앱마다 다름) |
+| `STEAM_API_KEY` | 없음 | 스팀 Web API 키 |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
 | `HOST` | `127.0.0.1` | 외부 공개는 터널이나 리버스 프록시 뒤에서. 루프백일 때만 `CF-Connecting-IP` 를 믿음 |
 
@@ -49,7 +51,7 @@ npm run typecheck
 - 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
 - 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`, `MAPLE_ROOM_MAX_ROOMS`
 - 비밀: 저장소 secret `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고). `NEXON_API_KEY` 는 Dash 로 옮기는 동안만 남은 예비. 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
-- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
+- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY`, `RIOT_LOL_API_KEY`, `STEAM_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
   - 서비스 로그에 `NEXON_API_KEY: Dash 값`, `배포 값`, `키 없음` 중 하나만 남음 (값은 안 남김). 못 읽은 때는 쓰던 키를 유지
   - Riot 은 Dash 값만 씀. 넥슨만 Dash 값이 없거나 넥슨이 그 값을 거절하면 (`OPENAPI00005`) 배포 값으로 돌아감. 옮기기가 끝나면 `DEPLOY_FALLBACK`, 워크플로의 `NEXON_API_KEY`, `src/api-keys.test.ts` 의 넥슨 배포 값 시험 둘을 같이 지움
   - 기계 범위 환경 변수라 그 PC 의 다른 프로그램도 평문으로 읽을 수 있음
@@ -495,6 +497,11 @@ npm run typecheck
 
 다크가 기본, 폰 (375 폭) 우선. 값은 `css/tokens.css` 변수만 쓰고 색과 크기를 직접 적지 않는다.
 
+- 롤과 스팀 (`src/games/lol.ts`, `src/games/steam.ts`, 공통 면 `src/games/play.ts`, 화면 `js/lol-view.js`, `js/steam-view.js`, `css/plays.css`). 키가 없으면 탭과 고르기에서 안 보임
+  - 롤: 추가와 갱신은 티어와 판 목록만, 판 상세는 뒤에서 한 사람씩 끝까지 (`store.ts fillPlay`, 한 사람 300판). 상세는 `lol-matches` 에 남겨 같이 한 친구가 다시 안 받음. 추가 권한은 롤토체스와 같음 (개인 키). 증바람 (큐 2400) 은 라이엇이 비공개
+  - 스팀: 언제 했는지를 안 주므로 받을 때마다 총합의 차이를 그날에 적음. 처음과 비공개였던 동안은 기준만 잡음. 새벽 수집분은 어제 몫. 편집 링크면 누구나 추가
+  - 두 게임은 첫 화면 한 쪽 (`games.js isOnePage`). 방을 열 때 30분이 지났으면 다시 받음 (`PLAY_REFRESH_MS`), 게임마다 하루 `PLAY_DAILY_CALLS`
+  - 「우리」: 롤 메달 = 그날 KDA (2판부터), 스팀 메달 = 그날 한 시간 (30분부터)
 - 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 게임마다 하나 `--acc` (메이플 주황, 롤토체스 금색, `home.css`), 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-2xs` (11, 멤버 칸 띠의 숫자만) `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
 - 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
 - 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`

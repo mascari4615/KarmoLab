@@ -108,6 +108,44 @@ const TFT = {
   dotLabels: { up: '오름', rest: '그대로', none: '기록 없음', future: '아직' },
 };
 
+const LOL = {
+  ...TFT,
+  name: '롤',
+  short: '롤',
+  errors: { ...TFT.errors, no_key: '롤 키 없음 (아직 준비 중)' },
+  shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 롤 전적`,
+  extTitle: 'OP.GG에서 열기 (새 탭)',
+};
+
+const STEAM = {
+  ...MAPLE,
+  name: '스팀',
+  short: '스팀',
+  errors: {
+    no_key: '스팀 키 없음 (아직 준비 중)',
+    not_found: '스팀에 없는 계정 (프로필 주소 확인)',
+    bad_request: '스팀 프로필 주소, 친구 코드, 사용자 지정 주소만 가능',
+    upstream: '스팀 응답 없음',
+    budget: '오늘 스팀 조회 한도 (서비스 전체, 자정 초기화)',
+    quota: '오늘 스팀 조회 한도 (자정 초기화)',
+    add_quota: '오늘 추가 한도 (자정 초기화)',
+    duplicate: '이미 있는 계정',
+  },
+  warnIdentity: '스팀 계정 확인 필요',
+  refreshFailed: (n) => `스팀 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
+  fetching: '스팀 기록 받는 중',
+  units: [['분', 1]],
+  eokUnits: false,
+  lv: (min) => `${Math.round(min / 60)}시간`,
+  rowMissing: '스팀에 없는 계정',
+  rowFail: '스팀 응답 없음',
+  rowBad: () => '프로필 주소나 친구 코드 필요',
+  addedInfo: (m, room) => (room?.steam?.people?.[m.id]?.hidden ? '게임 목록 비공개 (스팀 개인정보 설정에서 게임 세부 정보 공개 필요)' : ''),
+  previewLv: (p) => `${Math.round(p.lv / 60)}시간`,
+  shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 스팀 플레이 시간`,
+  extTitle: '스팀 프로필 열기 (새 탭)',
+};
+
 // 롤체 티어 색 (아바타 링). 점수 = 티어 400 단위 (src/games/tft/rank-score.ts), 마스터 이상은 2800 부터 한 색
 // - 순서 Iron, Bronze, Silver, Gold, Platinum, Emerald, Diamond
 export const TFT_TIER_COLORS = ['#8a8f98', '#b9763f', '#aeb9c7', '#e8b843', '#3fc5b7', '#3fbf6f', '#6f8bff'];
@@ -120,14 +158,21 @@ export function tftTierColor(score) {
   return TFT_TIER_COLORS[Math.floor(score / 400)];
 }
 
-export const TABLE = { maple: MAPLE, tft: TFT };
+export const TABLE = { maple: MAPLE, tft: TFT, lol: LOL, steam: STEAM };
+/** 이름#태그 로 부르는 게임 */
+const isRiot = (game) => game === 'tft' || game === 'lol';
+/** 첫 화면 한 쪽뿐인 게임 (전체 기록 쪽이 없음) */
+export const isOnePage = (game) => game === 'lol' || game === 'steam';
 
 // 친구 넣기 칸 글자 (게임 공통: 한 칸에 닉네임과 Riot ID 를 섞어 넣음)
 export const PANEL = {
   title: '친구 넣기',
   placeholder: '예: 꾸준토끼, 이름#KR1',
   tft: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
-  aria: '친구 닉네임이나 Riot ID 여러 개',
+  lol: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
+  steam: '예: steamcommunity.com/id/이름, 친구 코드 (쉼표로 나눔)',
+  steamHint: '스팀 개인정보 설정에서 게임 세부 정보가 공개여야 시간이 보임',
+  aria: '친구 닉네임, Riot ID, 스팀 주소 여러 개',
   empty: '닉네임이나 Riot ID 필요',
   // Riot ID 추가가 닫혀 있을 때 (방 응답 games[].ownerAdds)
   nickOnly: '예: 꾸준토끼',
@@ -145,6 +190,8 @@ export function addBlocked(room, game) {
 // TFT 방에 보일 구역 (id 나 data-tab). 목록이 없는 게임은 모두 보임
 const ALLOWED = {
   tft: new Set(['rankBox', 'headlineBox', '변동', '폼 카드', '주 마감', '지난 주 이맘때', '성장 줄무늬', '완벽한 주', 'feedBox', '어제 시상식', 'chartBox', 'manageBox']),
+  lol: new Set(['manageBox']),
+  steam: new Set(['manageBox']),
 };
 
 /** 방 JSON -> 게임 id. 모르는 값, 없는 값은 메이플 */
@@ -238,25 +285,33 @@ export function parseEntries(text, game = DEFAULT_GAME) {
   for (const chunk of String(text ?? '').split(/[\r\n,，;]+/u)) {
     const s = chunk.trim();
     if (!s) continue;
+    if (game === 'steam') { for (const raw of s.split(/\s+/u)) push(raw, 'steam'); continue; }
     // 롤토체스를 고른 채 태그 없이 적으면 한국 기본 태그로 찾아 봄 (Riot 은 이름만으로 찾는 조회가 없음)
-    if (game === 'tft' || s.includes('#')) {
+    if (isRiot(game) || s.includes('#')) {
       const full = s.includes('#') ? s : `${s}#KR1`;
       const p = splitRiotId(full);
-      push(p ? `${p.name}#${p.tag}` : full, 'tft');
+      push(p ? `${p.name}#${p.tag}` : full, game === 'lol' ? 'lol' : 'tft');
     } else for (const raw of s.split(/[\s、/|]+/u)) push(raw.trim().replace(/^@/, ''), 'maple');
   }
   return out;
 }
 
 /** 이름이 게임 형식에 맞나 (화면의 「형식 확인」 판정) */
-export const validName = (game, name) => (game === 'tft' ? isRiotId(name) : NICK.test(name));
+export const validName = (game, name) => (isRiot(game) ? isRiotId(name) : game === 'steam' ? validSteam(name) : NICK.test(name));
+
+/** 스팀 프로필 주소, 계정 번호, 친구 코드, 사용자 지정 주소 이름. 서버 src/games/steam.ts parseSteam 과 같은 규칙 */
+export function validSteam(raw) {
+  const m = /^(?:https?:\/\/)?(?:www\.)?steamcommunity\.com\/(id|profiles)\/([^/?#\s]+)\/?(?:[?#].*)?$/i.exec(raw);
+  const word = m ? m[2] : raw;
+  return m?.[1].toLowerCase() === 'profiles' ? /^7656119\d{10}$/.test(word) : /^[A-Za-z0-9_-]{2,32}$/.test(word);
+}
 
 // ---- 보이는 이름 ----
 
 /** 방 멤버 이름 (전체 id) 목록 -> Map(전체 id, 보이는 이름). 롤토체스는 게임 이름만, 같은 이름이 둘이면 태그까지 */
 export function displayNames(game, fullIds) {
   const out = new Map();
-  if (game !== 'tft') { for (const n of fullIds) out.set(n, n); return out; }
+  if (!isRiot(game)) { for (const n of fullIds) out.set(n, n); return out; }
   const base = (n) => { const i = String(n).lastIndexOf('#'); return i > 0 ? n.slice(0, i).trim() : n; };
   const count = new Map();
   for (const n of fullIds) count.set(base(n).toLowerCase(), (count.get(base(n).toLowerCase()) || 0) + 1);
@@ -265,7 +320,7 @@ export function displayNames(game, fullIds) {
 }
 
 /** 그림 없는 얼굴 원의 한 글자. 메이플은 직업, 롤토체스는 이름 (cls 가 영어 티어라 「G」 하나로는 틀린 정보) */
-export const initialLetter = (m) => ((current === 'tft' ? '' : m?.cls) || m?.name || '?').slice(0, 1);
+export const initialLetter = (m) => ((current !== 'maple' ? '' : m?.cls) || m?.name || '?').slice(0, 1);
 
 /** 멤버의 전체 id. 롤토체스는 서버가 준 riotId ('이름#태그'), 그 밖에는 이름 그대로 */
 export const fullIdOf = (m) => m.fullName || m.riotId || m.name;
@@ -274,14 +329,16 @@ export const fullIdOf = (m) => m.fullName || m.riotId || m.name;
 // 게임별 허용 호스트 (고정). 주소는 이 호스트의 https 만 만들고, 닉네임은 항상 encodeURIComponent
 // - 메이플 = 메이플 스카우터 (환산 주스탯). 주소 형식은 제3자 글 기준이고 사이트가 자동 접근을 막아 (403) 직접 확인은 못 함
 // - 롤토체스 = 롤체지지 KR 프로필 /profile/kr/<이름>-<태그> (이름#태그 를 하이픈으로 이음, 열림 확인)
-export const EXTERNAL_HOSTS = { maple: 'maplescouter.com', tft: 'lolchess.gg' };
+export const EXTERNAL_HOSTS = { maple: 'maplescouter.com', tft: 'lolchess.gg', lol: 'www.op.gg', steam: 'steamcommunity.com' };
 
 /** 멤버 -> 외부 전적 주소 또는 null (닉네임이나 태그를 모르면 null). DOM 없음 */
 export function externalProfile(game, m) {
   if (!m || !Object.hasOwn(EXTERNAL_HOSTS, game)) return null;
   const host = EXTERNAL_HOSTS[game];
-  if (game === 'tft') {
+  if (game === 'steam') return /^\d{17}$/.test(m.steamId ?? '') ? `https://${host}/profiles/${m.steamId}` : null;
+  if (isRiot(game)) {
     const p = splitRiotId(m.fullName || m.riotId);
+    if (p && game === 'lol') return `https://${host}/summoners/kr/${encodeURIComponent(p.name)}-${encodeURIComponent(p.tag)}`;
     return p ? `https://${host}/profile/kr/${encodeURIComponent(p.name)}-${encodeURIComponent(p.tag)}` : null;
   }
   const name = String(m.name ?? '');
@@ -300,14 +357,14 @@ export function applyRoomNames(game, members) {
 
 /** 화면에 적을 이름. 메이플은 그대로, 롤토체스는 이름#태그 에서 이름 (표에 없어도 태그를 뗌) */
 export function shortName(name) {
-  if (current !== 'tft') return name;
+  if (!isRiot(current)) return name;
   const s = String(name ?? '');
   return roomNames.get(s) ?? (s.lastIndexOf('#') > 0 ? s.slice(0, s.lastIndexOf('#')).trim() : s);
 }
 
 /** 서버 문장 안의 전체 id 를 보이는 이름으로 (롤토체스만) */
 export function shortenText(text) {
-  if (current !== 'tft' || !roomNames.size) return text;
+  if (!isRiot(current) || !roomNames.size) return text;
   let s = String(text ?? '');
   for (const [full, shown] of roomNames) if (full !== shown && s.includes(full)) s = s.split(full).join(shown);
   return s;

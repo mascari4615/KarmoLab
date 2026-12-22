@@ -198,12 +198,12 @@ describe('방 API', () => {
       assert.equal(first.status, 200);
       assert.equal(first.body.game, 'maple');
       // 편집 키는 등록된 게임 전부 (멤버 없는 게임은 count 0)
-      assert.deepEqual(first.body.games.map((g: any) => [g.id, g.count]), [['maple', 1], ['tft', 0]]);
+      assert.deepEqual(first.body.games.map((g: any) => [g.id, g.count]), [['maple', 1], ['tft', 0], ['lol', 0], ['steam', 0]]);
       const second = await a.post(`/api/rooms/${a.code}/members`, { nickname: 'Alpha#KR1' });
       assert.equal(second.status, 200);
       assert.equal(second.body.game, 'tft');
       assert.deepEqual(second.body.members.map((m: any) => m.name), ['Alpha']);
-      assert.deepEqual(second.body.games.map((g: any) => [g.id, g.count, g.available]), [['maple', 1, true], ['tft', 1, true]]);
+      assert.deepEqual(second.body.games.map((g: any) => [g.id, g.count, g.available]), [['maple', 1, true], ['tft', 1, true], ['lol', 0, false], ['steam', 0, false]]);
       // 읽기: 기본 = 메이플, ?game=tft = TFT
       assert.deepEqual((await a.get(`/api/rooms/${a.code}`)).members.map((m: any) => m.name), ['aaaa']);
       assert.deepEqual((await a.get(`/api/rooms/${a.code}?game=tft`)).members.map((m: any) => m.name), ['Alpha']);

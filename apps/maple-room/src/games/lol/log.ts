@@ -1,0 +1,110 @@
+/** 롤 판 기록: 멤버에 남기는 작은 모양과 화면 재료. 순수 함수 */
+import type { LolMatch } from './client.ts';
+
+export type LolKind = 'aram' | 'solo' | 'flex' | 'normal' | 'etc';
+const KIND: Record<number, LolKind> = { 450: 'aram', 420: 'solo', 440: 'flex', 400: 'normal', 430: 'normal', 480: 'normal', 490: 'normal' };
+export const lolKind = (queueId: number): LolKind => KIND[queueId] ?? 'etc';
+
+export interface LolGame {
+  id: string;
+  /** 끝난 시각 (ms) */
+  at: number;
+  q: LolKind;
+  /** 이김 1, 짐 0 */
+  w: 0 | 1;
+  k: number;
+  d: number;
+  a: number;
+  /** 챔피언 번호 */
+  c: number;
+  /** 팀 (같은 판에서 편 가르기) */
+  t: number;
+  /** 판 길이 (초) */
+  s: number;
+  /** 챔피언에게 준 피해와 그 팀 안 등수 */
+  dm: number;
+  dr: number;
+}
+
+export interface LolLog {
+  /** 최신순 */
+  games: LolGame[];
+  /** 아직 상세를 안 받은 판 id (최신순) */
+  todo: string[];
+  /** 안 세는 판 (다시하기, 없어진 판). 다시 묻지 않게 */
+  skip: string[];
+}
+
+/** 한 사람에 남기는 판 수 */
+export const LOL_KEEP = 300;
+export const emptyLol = (): LolLog => ({ games: [], todo: [], skip: [] });
+/** 판 번호 (KR_7654321) 는 나중 판일수록 큼 */
+const gameNo = (id: string): number => Number(/(\d+)$/.exec(id)?.[1] ?? 0);
+
+/** 새 판 목록을 할 일에. 이미 아는 판이 섞여 있었으면 true (더 옛날 쪽을 물을 필요 없음) */
+export function queueLol(log: LolLog, ids: string[]): boolean {
+  const known = new Set([...log.games.map((g) => g.id), ...log.todo, ...log.skip]);
+  const fresh = ids.filter((id) => !known.has(id));
+  log.todo = [...new Set([...fresh, ...log.todo])].sort((a, b) => gameNo(b) - gameNo(a)).slice(0, LOL_KEEP);
+  return fresh.length < ids.length;
+}
+
+/** 판 하나에서 이 사람의 기록. 다시하기 (5분 안에 끝난 무효 판) 와 없는 사람은 null */
+export function lolGameOf(id: string, match: LolMatch, puuid: string): LolGame | null {
+  const { info } = match;
+  const me = info.participants.find((p) => p.puuid === puuid);
+  if (!me || (me.gameEndedInEarlySurrender && info.gameDuration < 300)) return null;
+  const dm = me.totalDamageDealtToChampions ?? 0;
+  const team = info.participants.filter((p) => p.teamId === me.teamId);
+  return {
+    id, at: info.gameEndTimestamp ?? info.gameCreation + info.gameDuration * 1000, q: lolKind(info.queueId), w: me.win ? 1 : 0,
+    k: me.kills, d: me.deaths, a: me.assists, c: me.championId, t: me.teamId, s: info.gameDuration,
+    dm, dr: 1 + team.filter((p) => (p.totalDamageDealtToChampions ?? 0) > dm).length,
+  };
+}
+
+export function addLol(log: LolLog, id: string, game: LolGame | null): void {
+  log.todo = log.todo.filter((x) => x !== id);
+  if (!game) log.skip = [id, ...log.skip.filter((x) => x !== id)].slice(0, 100);
+  else if (!log.games.some((g) => g.id === id)) log.games = [...log.games, game].sort((a, b) => b.at - a.at).slice(0, LOL_KEEP);
+}
+
+/** (처치 + 도움) / 죽음. 한 번도 안 죽었으면 1 로 나눔 */
+export function kda(list: Array<Pick<LolGame, 'k' | 'd' | 'a'>>): number {
+  const sum = (key: 'k' | 'd' | 'a') => list.reduce((n, g) => n + g[key], 0);
+  return (sum('k') + sum('a')) / Math.max(1, sum('d'));
+}
+
+const RECENT = 60, TOGETHER = 150, FAVORITES = 3;
+
+export interface LolHome {
+  recent: Record<string, Array<Omit<LolGame, 'id'>>>;
+  /** 둘 이상이 있던 판, 최신순 */
+  together: Array<{ at: number; q: LolKind; s: number; r: Array<{ id: string } & Pick<LolGame, 'w' | 'k' | 'd' | 'a' | 'c' | 't' | 'dm' | 'dr'>> }>;
+  /** 많이 한 챔피언, 많은 순 */
+  favorites: Record<string, Array<{ c: number; n: number; w: number }>>;
+  /** 아직 안 받은 판 수 */
+  todo: Record<string, number>;
+}
+
+export function lolHome(members: Array<{ id: string; log?: LolLog }>): LolHome {
+  const out: LolHome = { recent: {}, together: [], favorites: {}, todo: {} };
+  const shared = new Map<string, LolHome['together'][number]>();
+  for (const { id, log = emptyLol() } of members) {
+    out.recent[id] = log.games.slice(0, RECENT).map(({ id: _, ...g }) => g);
+    out.todo[id] = log.todo.length;
+    const champs = new Map<number, { c: number; n: number; w: number }>();
+    for (const g of log.games) {
+      const c = champs.get(g.c) ?? { c: g.c, n: 0, w: 0 };
+      c.n += 1;
+      c.w += g.w;
+      champs.set(g.c, c);
+      const s = shared.get(g.id) ?? { at: g.at, q: g.q, s: g.s, r: [] };
+      s.r.push({ id, w: g.w, k: g.k, d: g.d, a: g.a, c: g.c, t: g.t, dm: g.dm, dr: g.dr });
+      shared.set(g.id, s);
+    }
+    out.favorites[id] = [...champs.values()].sort((a, b) => b.n - a.n || b.w - a.w).slice(0, FAVORITES);
+  }
+  out.together = [...shared.values()].filter((g) => g.r.length > 1).sort((a, b) => b.at - a.at).slice(0, TOGETHER);
+  return out;
+}

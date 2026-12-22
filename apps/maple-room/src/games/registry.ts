@@ -9,6 +9,9 @@ import type { GameAdapter, GameId } from './adapter.ts';
 import { createMapleAdapter } from './maple.ts';
 import { createTftAdapter } from './tft.ts';
 import { tftMode, type TftDeps, type TftEnv } from './tft-runtime.ts';
+import { apiKey } from '../api-keys.ts';
+import { LOL_KEY } from './lol.ts';
+import { STEAM_KEY } from './steam.ts';
 
 /** 어댑터를 만들 재료. 게임이 늘면 여기에 클라이언트가 늘어남 */
 export interface GameDeps {
@@ -33,6 +36,9 @@ export const GAMES: Record<GameId, GameEntry> = {
       return createTftAdapter(deps.tft);
     },
   },
+  // 롤과 스팀의 어댑터는 저장소가 만듦 (store.ts playAdapter)
+  lol: { name: '롤', status: 'env' },
+  steam: { name: '스팀', status: 'env' },
 };
 
 export const DEFAULT_GAME: GameId = 'maple';
@@ -45,8 +51,8 @@ export function isAvailableGame(id: unknown, env: TftEnv = process.env): id is G
   if (typeof id !== 'string' || !Object.hasOwn(GAMES, id)) return false;
   const status = GAMES[id as GameId].status;
   if (status === 'available') return true;
-  if (status === 'env') return id === 'tft' && tftMode(env) !== null;
-  return false;
+  if (status !== 'env') return false;
+  return id === 'tft' ? tftMode(env) !== null : apiKey(id === 'lol' ? LOL_KEY : STEAM_KEY, env) !== null;
 }
 
 /** 닫힌 이유. 열려 있으면 null */
@@ -59,7 +65,9 @@ export function gameReason(id: GameId, env: TftEnv = process.env): 'no_key' | 'p
 /** 어댑터. 알 수 없거나 닫혔으면 Error('game_unavailable') */
 export function getAdapter(id: unknown, deps: GameDeps, env: TftEnv = process.env): GameAdapter {
   if (!isAvailableGame(id, env)) throw new Error('game_unavailable');
-  return GAMES[id].create!(deps);
+  const { create } = GAMES[id];
+  if (!create) throw new Error('game_unavailable');
+  return create(deps);
 }
 
 /** GET /api/games 본문. 닫힌 게임에만 reason */

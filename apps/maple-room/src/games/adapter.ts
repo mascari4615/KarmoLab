@@ -8,7 +8,7 @@ import type { CallMeter, CharacterMeta, Point } from '../collect/nexon.ts';
 import type { CheckedGame } from './tft/recent.ts';
 
 /** 열려 있거나 준비 중인 게임 id. 저장 파일의 room.game 값 */
-export type GameId = 'maple' | 'tft';
+export type GameId = 'maple' | 'tft' | 'lol' | 'steam';
 
 /** 어댑터가 돌려주는 하루 점. 기존 NexonMapleClient.point 의 반환형 그대로 (point 가 저장되는 {lv, rate, power, union} 모양) */
 export interface DaySnapshotResult {

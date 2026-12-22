@@ -15,7 +15,7 @@ const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const g = (await import(pathToFileURL(path.join(pub, 'js', 'games.js')).href)) as any;
 const x = (await import(pathToFileURL(path.join(pub, 'js', 'extlink.js')).href)) as any;
 
-const HOSTS: Record<string, string> = { maple: 'maplescouter.com', tft: 'lolchess.gg' };
+const HOSTS: Record<string, string> = { maple: 'maplescouter.com', tft: 'lolchess.gg', lol: 'www.op.gg', steam: 'steamcommunity.com' };
 
 describe('externalProfile 주소', () => {
   it('메이플: 스카우터 닉네임 주소, 한글은 퍼센트 인코딩', () => {
@@ -68,6 +68,11 @@ describe('externalProfile 안전', () => {
   it('메이플 닉네임 규칙에 안 맞으면 링크 없음', () => {
     assert.equal(g.externalProfile('maple', { name: 'a/b' }), null);
     assert.equal(g.externalProfile('maple', { name: '열세글자열세글자열세글자열' }), null);
+  });
+  it('롤은 OP.GG, 스팀은 계정 번호로만', () => {
+    assert.equal(g.externalProfile('lol', { riotId: '가 나다#KR1' }), `https://www.op.gg/summoners/kr/${encodeURIComponent('가 나다')}-KR1`);
+    assert.equal(g.externalProfile('steam', { name: 'x', steamId: '76561198000000001' }), 'https://steamcommunity.com/profiles/76561198000000001');
+    assert.equal(g.externalProfile('steam', { name: 'x' }), null);
   });
   it('허용 호스트 표는 게임마다 하나', () => {
     assert.deepEqual({ ...g.EXTERNAL_HOSTS }, HOSTS);

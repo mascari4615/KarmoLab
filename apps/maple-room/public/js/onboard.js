@@ -110,7 +110,7 @@ async function addAll() {
     const errs = errorsOf(r.game);
     if (res.room) {
       const m = res.room.members.find((x) => fullIdOf(x).toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
-      r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m) : '';
+      r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m, res.room) : '';
       if (m && r.game === 'tft') lastTft = { id: m.id, name: m.name };
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
@@ -276,14 +276,14 @@ const pickedGame = () => addGame ?? (ownerAdds(state.room, currentGame()) ? 'map
 /** 넣을 게임 고르기와 그에 맞는 입력 안내. 방에 게임이 하나뿐이면 고르는 줄을 숨김 */
 function paintGames() {
   const r = state.room;
-  const games = r.games ?? [];
+  const games = (r.games ?? []).filter((g) => g.available || g.count > 0);
   const now = pickedGame();
   const box = $('obGames');
   box.classList.toggle('hide', games.length < 2);
   box.innerHTML = games.map((g) => `<button type="button" data-game="${esc(g.id)}" class="${g.id === now ? 'on' : ''}" aria-pressed="${g.id === now}">${esc(tIn(g.id, 'short'))}</button>`).join('');
-  $('obNicks').placeholder = now === 'tft' && !ownerAdds(r, 'tft') ? PANEL.tft : PANEL.nickOnly;
+  $('obNicks').placeholder = now === 'maple' || ownerAdds(r, now) ? PANEL.nickOnly : PANEL[now];
   // 고른 게임에 못 넣는 이유는 넣어 보기 전에
-  if (!rows.length) $('obHints').innerHTML = ownerAdds(r, now) ? `<p class="ob-hint">${esc(addBlocked(r, now))}</p>` : '';
+  if (!rows.length) $('obHints').innerHTML = ownerAdds(r, now) || now === 'steam' ? `<p class="ob-hint">${esc(addBlocked(r, now) || PANEL.steamHint)}</p>` : '';
 }
 
 /** 방이 그려질 때마다 (core.js afterRender). 편집 줄과 안내 칸 보이기를 여기서 정함 */

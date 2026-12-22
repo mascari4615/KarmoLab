@@ -6,6 +6,8 @@ import { faceAvatar } from './face.js';
 import { head } from './home-view.js';
 import { table } from './all-view.js';
 import { ago, eok, md } from './format.js';
+import { TABLE } from './games.js';
+import { hours } from './steam-view.js';
 
 const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3 4M17 6h3v1a4 4 0 0 1-3 4"/></svg>';
 const TALK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>';
@@ -13,7 +15,7 @@ const SMILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="1
 const REACT_NAMES = ['최고', '웃김', '불탐', '박수', '놀람', '슬픔'];
 const NEWS_SHOWN = 6;
 const round1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
-const medals = (p) => p.medals.maple + p.medals.tft;
+const medals = (p) => Object.values(p.medals).reduce((a, b) => a + b, 0);
 /** 화면에서 소식 하나를 부르는 짧은 이름 (열쇠 안의 종류_해시) */
 export const newsId = (n) => n.key.split('|')[1].replace('crew:', '');
 
@@ -23,7 +25,7 @@ function figure(p, d) {
   return mine.find((m) => m.game === 'maple' && m.image) ?? mine.find((m) => m.image) ?? { ...mine[0], name: p.name };
 }
 const face = (p, d) => faceAvatar(figure(p, d), null);
-const medalLine = (p) => [p.medals.maple ? `메이플 ${p.medals.maple}` : '', p.medals.tft ? `롤토체스 ${p.medals.tft}` : ''].filter(Boolean).join(', ');
+const medalLine = (p) => Object.keys(TABLE).filter((g) => p.medals[g]).map((g) => `${TABLE[g].short} ${p.medals[g]}`).join(', ');
 
 function podium(d) {
   const got = d.people.filter((p) => medals(p) > 0);
@@ -31,8 +33,8 @@ function podium(d) {
   const place = (p) => 1 + got.filter((x) => medals(x) > medals(p)).length;
   const three = got.slice(0, 3);
   // 방 모두가 한 것
-  const { games, meets, exp } = d.total ?? {};
-  const week = [exp >= 1 ? `다 같이 번 경험치 ${eok(exp)}` : '', games ? `롤토체스 ${games}판` : '', meets ? `모인 자리 ${meets}번` : ''].filter(Boolean).join(', ');
+  const { games, lol, steam, meets, exp } = d.total ?? {};
+  const week = [exp >= 1 ? `다 같이 번 경험치 ${eok(exp)}` : '', games ? `롤토체스 ${games}판` : '', lol ? `롤 ${lol}판` : '', steam ? `스팀 ${hours(steam)}` : '', meets ? `모인 자리 ${meets}번` : ''].filter(Boolean).join(', ');
   // 가운데가 1등
   const order = three.length === 3 ? [three[1], three[0], three[2]] : three;
   return `<section class="u-pod" aria-label="최근 7일 메달"><div class="u-steps">${order.map((p) => {
@@ -46,7 +48,11 @@ const AWARD = {
   top4: ['순방왕', (a) => `${a.n ? `${a.n}판 중 ` : ''}4등 안 ${Math.round(a.v * 100)}%`],
   firsts: ['1등 사냥꾼', (a) => `1등 ${a.v}번`],
   streak: ['연속 순방', (a) => `${a.v}판 내리 4등 안`],
-  games: ['판수왕', (a) => `롤토체스 ${a.v}판`],
+  games: ['판수왕', (a) => `라이엇 게임 ${a.v}판`],
+  lolwin: ['승리왕', (a) => `롤 ${a.n}판 중 ${Math.round(a.v * 100)}% 승리`],
+  kda: ['KDA왕', (a) => `롤 ${a.n}판 KDA ${round1(a.v)}`],
+  aram: ['칼바람 단골', (a) => `칼바람 ${a.v}판`],
+  steam: ['스팀 붙박이', (a) => `스팀 ${hours(a.v)}`],
   active: ['개근', (a) => `7일 중 ${a.v}일`],
   night: ['새벽반', (a) => `자정부터 6시 사이 ${a.v}판`],
   duo: ['단짝', (a) => `같이 ${a.v}판`],
@@ -62,10 +68,13 @@ function awards(d, by) {
 /** 소식 한 줄의 제목과 설명 */
 function newsText(n, by) {
   const names = (ids) => ids.map((id) => `<b>${esc(by.get(id)?.name ?? '')}</b>`).join(', ');
+  if (n.k === 'meet' && n.g === 'lol') return [`${names(n.ids)} 롤 ${n.n}판`, n.won == null ? '' : `같은 편으로 ${n.won}승 ${n.n - n.won}패`];
+  if (n.k === 'play') return [`${names(n.ids)} 같은 날 <b>${esc(n.who)}</b>`, `합쳐서 ${hours(n.n)}`];
+  if (n.k === 'start') return [`${names(n.ids)} <b>${esc(n.who)}</b> 시작`, `첫날 ${hours(n.n)}`];
   if (n.k === 'meet') return [`${names(n.ids)} 롤토체스 ${n.n}판`, n.best ? `가장 여러 번 앞선 사람 ${names(n.best.ids)}, ${n.best.n}판` : ''];
   if (n.k === 'lv') return [`<b>${esc(n.who)}</b> ${n.n} 레벨 도착`, ''];
   if (n.k === 'firsts') return [`${names(n.ids)} 하루에 1등 ${n.n}번`, ''];
-  return [`${md(n.d)} 메달`, [n.maple ? `메이플 ${names(n.maple.ids)} 경험치 ${eok(n.maple.v)}` : '', n.tft ? `롤토체스 ${names(n.tft.ids)} 평균 ${round1(n.tft.v)}등` : ''].filter(Boolean).join('<br>')];
+  return [`${md(n.d)} 메달`, [n.maple ? `메이플 ${names(n.maple.ids)} 경험치 ${eok(n.maple.v)}` : '', n.tft ? `롤토체스 ${names(n.tft.ids)} 평균 ${round1(n.tft.v)}등` : '', n.lol ? `롤 ${names(n.lol.ids)} KDA ${round1(n.lol.v)}` : '', n.steam ? `스팀 ${names(n.steam.ids)} ${hours(n.steam.v)}` : ''].filter(Boolean).join('<br>')];
 }
 
 function newsItem(n, d, by, ui, now) {
@@ -98,14 +107,29 @@ const COLS = [
   { k: 'avg', name: '평균 등수', low: true, val: (p) => p.tft?.avg ?? null, txt: (p) => `${round1(p.tft.avg)}등` },
   { k: 'top4', name: '4등 안', val: (p) => (p.tft?.avg ? p.tft.top4 : null), txt: (p) => `${p.tft.top4}번` },
   { k: 'firsts', name: '1등', val: (p) => (p.tft?.avg ? p.tft.firsts : null), txt: (p) => `${p.tft.firsts}번` },
+  { k: 'lol', name: '롤 판', val: (p) => p.lol?.games ?? null, txt: (p) => `${p.lol.games}판` },
+  { k: 'win', name: '롤 승', val: (p) => p.lol?.wins ?? null, txt: (p) => `${p.lol.wins}승` },
+  { k: 'kda', name: 'KDA', val: (p) => p.lol?.kda ?? null, txt: (p) => round1(p.lol.kda) },
+  { k: 'steam', name: '스팀', val: (p) => p.steam ?? null, txt: (p) => hours(p.steam) },
 ];
-/** 하루 한 칸: 위 = 메이플, 아래 = 롤토체스, 진할수록 많이 */
-const strip = (p) => `<span class="u-days" role="img" aria-label="7일 중 ${p.active}일 게임">${p.days.map((x) => `<i title="${md(x.d)}${x.maple > 0 ? ' 메이플' : ''}${x.tft ? ` 롤토체스 ${x.tft}판` : ''}"><u class="m" style="--v:${x.maple > 0 ? round1(0.35 + 0.65 * x.maple) : 0}"></u><u class="t" style="--v:${x.tft ? round1(Math.min(1, 0.35 + x.tft / 10)) : 0}"></u></i>`).join('')}</span>`;
+const fill = (n, full) => (n ? round1(Math.min(1, 0.35 + n / full)) : 0);
+/** 줄마다 [칸 모양, 이름, 0~1 값, 말] */
+const LANES = {
+  maple: ['m', (x) => (x.maple > 0 ? round1(0.35 + 0.65 * x.maple) : 0), () => '메이플'],
+  tft: ['t', (x) => fill(x.tft, 10), (x) => `롤토체스 ${x.tft}판`],
+  lol: ['l', (x) => fill(x.lol, 10), (x) => `롤 ${x.lol}판`],
+  steam: ['s', (x) => fill(x.steam, 240), (x) => `스팀 ${hours(x.steam)}`],
+};
+/** 방이 하는 게임만 줄로 */
+const lanesOf = (d) => Object.keys(LANES).filter((g) => Object.values(d.members).some((m) => m.game === g));
+/** 하루 한 칸, 게임마다 한 줄, 진할수록 많이 */
+const strip = (p, lanes) => `<span class="u-days" role="img" aria-label="7일 중 ${p.active}일 게임">${p.days.map((x) => `<i title="${[md(x.d), ...lanes.filter((g) => x[g] > 0).map((g) => LANES[g][2](x))].join(' ')}">${lanes.map((g) => `<u class="${LANES[g][0]}" style="--v:${LANES[g][1](x)}"></u>`).join('')}</i>`).join('')}</span>`;
 function board(d, ui) {
   // 아무도 값이 없는 열은 뺌
   const cols = COLS.filter((c) => d.people.some((p) => c.val(p) != null));
-  return `<section class="u-board">${head('지표', '최근 7일, 머리를 누르면 그 순서')}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${strip(p)}</span>`)}`
-    + '<p class="t-key"><span><i class="u-dot m"></i>메이플</span><span><i class="u-dot t"></i>롤토체스</span><span>한 칸이 하루, 오른쪽이 오늘</span></p></section>';
+  const lanes = lanesOf(d);
+  return `<section class="u-board">${head('지표', '최근 7일, 머리를 누르면 그 순서')}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${strip(p, lanes)}</span>`)}`
+    + `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p></section>`;
 }
 
 export function usHome(d, ui, now = Date.now()) {

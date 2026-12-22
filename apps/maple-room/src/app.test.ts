@@ -638,7 +638,7 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
       const res = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...(secret ? { 'X-Owner-Secret': secret } : {}) }, body });
       return [res.status, ((await res.json()) as { error?: string }).error];
     };
-    assert.deepEqual(await (await fetch(`${base}/api/rooms`)).json(), { create: 'open', soon: ['tft'] });
+    assert.deepEqual(await (await fetch(`${base}/api/rooms`)).json(), { create: 'open', soon: ['tft', 'lol', 'steam'] });
     assert.deepEqual(await make('198.51.100.1', undefined, '{"game":"tft"}'), [403, 'owner_only']);
     assert.deepEqual(await make('198.51.100.1', 'wrong', '{"game":"tft"}'), [403, 'owner_only']);
     assert.equal((await make('198.51.100.1'))[0], 200);
@@ -653,7 +653,7 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     process.env.TFT_FIXTURES = '1';
     const opened = new MapleRoomStore(new NexonMapleClient('test-key', fakeNexon, 0), path.join(dir, 'o.json'), () => now);
     const on = await listen(createHandler(opened, publicDir, demoPath, { ownerSecret: 'open-sesame', trustProxy: true, tftOpen: true }));
-    assert.deepEqual(await (await fetch(`${on.base}/api/rooms`)).json(), { create: 'open', soon: [] });
+    assert.deepEqual(await (await fetch(`${on.base}/api/rooms`)).json(), { create: 'open', soon: ['lol', 'steam'] });
     const tft = () => fetch(`${on.base}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.1' }, body: '{"game":"tft"}' });
     const first = (await (await tft()).json()) as { game: string; games: Array<{ id: string; ownerAdds?: boolean }> };
     assert.equal(first.game, 'tft');

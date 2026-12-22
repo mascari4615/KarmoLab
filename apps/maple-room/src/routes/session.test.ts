@@ -296,7 +296,7 @@ describe('롤토체스 권한', () => {
     assert.equal((await make('tft', admin)).status, 200);
     assert.equal((await make('tft', { 'X-Owner-Secret': OWNER })).status, 200);
     const soon = async (headers: Record<string, string>) => ((await (await call('/api/rooms', { headers })).json()) as { soon: string[] }).soon;
-    assert.deepEqual([await soon({}), await soon(friend), await soon(admin)], [['tft'], ['tft'], []]);
+    assert.deepEqual([await soon({}), await soon(friend), await soon(admin)], [['tft', 'lol', 'steam'], ['tft', 'lol', 'steam'], ['lol', 'steam']]);
   });
 
   it('소유자가 만든 방: 로그인 + 편집 키인 친구는 추가, 하나라도 없으면 거절', async () => {

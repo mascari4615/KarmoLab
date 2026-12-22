@@ -240,7 +240,10 @@ describe('Data Dragon 프로필 아이콘 허용 (호스트 + 경로 쌍)', () =
       'https://ddragon.leagueoflegends.com@evil.example/cdn/15.24.1/img/profileicon/4821.png', // 계정 칸 속임
       'https://ddragon.leagueoflegends.com.evil.example/cdn/15.24.1/img/profileicon/4821.png', // 접미 속임
       'https://cdn.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png', // 다른 호스트
-      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/Ahri.png', // 다른 경로 (챔피언)
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/item/1001.png', // 다른 경로 (아이템)
+      'https://avatars.steamstatic.com/x.jpg', // 스팀: 경로 모양
+      'https://cdn.cloudflare.steamstatic.com/steam/apps/570/movie.mp4',
+      `https://evil.example/${'a'.repeat(40)}.jpg`,
       'https://ddragon.leagueoflegends.com/cdn/15.24.1/data/ko_KR/champion.json', // 그림 아님
       'https://ddragon.leagueoflegends.com/api/versions.json',
       'https://ddragon.leagueoflegends.com/cdn/latest/img/profileicon/4821.png', // 버전 형식
@@ -249,11 +252,13 @@ describe('Data Dragon 프로필 아이콘 허용 (호스트 + 경로 쌍)', () =
       'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/abc.png', // 숫자 아님
       'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png?x=1', // 쿼리
       'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png/', // 끝 슬래시
-      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/../champion/Ahri.png', // 경로 탈출 (정규화 뒤 거절)
+      'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/../item/1001.png', // 경로 탈출 (정규화 뒤 거절)
       'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/%2e%2e/x.png',
       'https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/4821.png/../../x.png',
     ];
     for (const raw of bad) assert.equal(allowedImageUrl(raw), null, raw);
+    // 롤 챔피언 얼굴, 스팀 프로필 사진과 게임 그림
+    for (const raw of ['https://ddragon.leagueoflegends.com/cdn/15.24.1/img/champion/Ahri.png', `https://avatars.steamstatic.com/${'a'.repeat(40)}_full.jpg`, 'https://cdn.cloudflare.steamstatic.com/steam/apps/570/header.jpg']) assert.equal(allowedImageUrl(raw), raw);
     // 넥슨 쪽은 그대로 (이 호스트 규칙이 서로 새지 않음)
     assert.equal(allowedImageUrl('https://open.api.nexon.com/cdn/15.24.1/img/profileicon/4821.png'), 'https://open.api.nexon.com/cdn/15.24.1/img/profileicon/4821.png');
     assert.equal(allowedImageUrl(ICON), ICON);

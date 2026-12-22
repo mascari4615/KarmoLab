@@ -71,6 +71,15 @@ export function championTable(tft: unknown, lol: unknown, version: string): Map<
   return out;
 }
 
+/** 롤 챔피언 번호 -> 한글 이름과 그림 */
+export function lolTable(lol: unknown, version: string): Map<number, TftChampion> {
+  const data = (lol as { data?: Record<string, any> } | null)?.data ?? {};
+  return new Map(Object.entries(data).flatMap(([key, c]): Array<[number, TftChampion]> =>
+    /^[A-Za-z]{2,20}$/.test(key) && /^\d+$/.test(c?.key) && typeof c.name === 'string'
+      ? [[Number(c.key), { name: c.name, icon: `https://${DDRAGON_HOST}/cdn/${version}/img/champion/${key}.png`, art: `https://${DDRAGON_HOST}/cdn/img/champion/splash/${key}_${ART_SKIN[key] ?? 0}.jpg` }]]
+      : []));
+}
+
 export interface DdragonFetchResponse {
   ok: boolean;
   json(): Promise<unknown>;
@@ -89,6 +98,7 @@ export class DdragonVersions {
   private nextAt = 0;
   private inflight: Promise<void> | null = null;
   private table = new Map<string, TftChampion>();
+  private lol = new Map<number, TftChampion>();
   /** 표를 만든 버전. 버전이 바뀌면 다시 받음 */
   private tableVersion = '';
 
@@ -105,6 +115,11 @@ export class DdragonVersions {
   /** 챔피언 이름과 그림. 아직 못 받았으면 undefined */
   champion(id: string): TftChampion | undefined {
     return this.table.get(id);
+  }
+
+  /** 롤 챔피언 (번호로). 아직 못 받았으면 undefined */
+  lolChampion(no: number): TftChampion | undefined {
+    return this.lol.get(no);
   }
 
   /** 하루가 지났으면 versions.json 을 받아 첫 항목을 저장하고 챔피언 표를 맞춤. 실패해도 던지지 않고 이전 값을 유지 */
@@ -138,7 +153,7 @@ export class DdragonVersions {
     const version = this.version;
     try {
       const [tft, lol] = await Promise.all(
-        ['ko_KR/tft-champion', 'en_US/champion'].map(async (name) => {
+        ['ko_KR/tft-champion', 'ko_KR/champion'].map(async (name) => {
           const res = await f(`https://${DDRAGON_HOST}/cdn/${version}/data/${name}.json`);
           return res.ok ? res.json() : null;
         }),
@@ -146,6 +161,7 @@ export class DdragonVersions {
       const table = championTable(tft, lol, version);
       if (!table.size) return false;
       this.table = table;
+      this.lol = lolTable(lol, version);
       this.tableVersion = version;
       return true;
     } catch {
