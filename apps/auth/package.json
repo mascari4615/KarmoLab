@@ -1,0 +1,18 @@
+{
+  "name": "karmo-auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Karmo 계정 서버. 신원 데이터를 쓰는 유일한 곳. Node 내장 http, sqlite 만 사용, 런타임 의존성 0",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "migrate": "node --disable-warning=ExperimentalWarning src/migrate/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.0"
+  }
+}
