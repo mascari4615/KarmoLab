@@ -169,11 +169,11 @@ export function tftHome(full, ui, now = Date.now()) {
     const [label, why] = given.get(m.id) ?? [];
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${t.unranked ? '-' : i + 1}</i>`
-      + `${face(m)}<span><b>${esc(m.name)}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${fails(m)}</small>`
+      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${fails(m)}</small>`
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small>${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${personSwitch(room, ui)}</div>${kindSwitch(kind, shared)}${rank}${key}</div></div></div>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div></div>${kindSwitch(kind, shared)}${rank}${key}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -302,6 +302,7 @@ export function byPerson(room, order, ui) {
   for (const { m, all } of reps.values()) if (crew[m.id] && all.length > 1) crew[m.id] = { ...crew[m.id], stars: tripled(recent[m.id].filter((g) => !g.k)) };
   return { room: { ...room, tft: { ...x, together, recent, people: crew } }, list };
 }
+const VERIFIED = '<svg class="c-ok" viewBox="0 0 24 24" role="img" aria-label="본인 확인됨"><title>본인 확인됨</title><path d="M20 6 9 17l-5-5"/></svg>';
 /** 캐릭터별과 사람별 전환. 묶음이 없으면 편집하는 사람에게 묶기 단추만 */
 export function personSwitch(room, ui) {
   const any = room.people?.length > 0, edit = room.canEdit && (room.roster?.length ?? 0) > 1;

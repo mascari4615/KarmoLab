@@ -10,6 +10,7 @@
  *   운영의 tft 추가 (편집 키만으로는 403 owner_only): X-Owner-Secret 또는 운영자 로그인 (편집 키 없이도 됨),
  *   또는 로그인 + 편집 키 + 소유자가 만든 방 (ownerMade). tft 방 만들기는 앞의 둘만. 멤버가 새로 들어오는 길은 여기 하나
  * - POST /api/rooms/:code/members/:id/person { with: id | null } 또는 { name } -> 방 응답. 같은 사람으로 묶기, 빼기, 묶음 이름 (편집 키)
+ * - POST /api/rooms/:code/members/:id/claim { step: start | check | release } -> { image } 또는 { ok }: 라이엇 계정 본인 확인. 로그인만 필요, 편집 키 불필요 (편집 키는 풀기만)
  * - POST /api/rooms/:code/members/:id/alts                         -> { alts: [{ name, cls, id? }] } 유니온 챔피언의 캐릭터 이름 (편집 키, 넥슨 호출 1). id = 이미 방에 있음
  * - POST /api/rooms/:code/members/:id/mates                        -> { mates: [{ riotId, games }] } (롤토체스를 추가할 수 있는 사람만). 최근 20판에서 2판 이상 같이 한 방 밖 사람. 저장 안 함
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키), 그 멤버 게임 보기. 기록은 남김. id = 공개 id
@@ -102,7 +103,7 @@ function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean) {
 }
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
-function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId, gate: TftGate) {
+function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId, gate: TftGate, me?: string) {
   const room = roomView(full, game);
   const shown = room.members.filter((m) => !m.hidden);
   const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent })), room.members.map((m) => m.recent)) : null;
@@ -130,7 +131,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     dataAt: dataAt(room),
     ...(home ? { tft: tftView(home, shown, store) } : {}),
     ...peopleView(full, store, canEdit),
-    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...freshness(room, m, store.isBusy(room.code)) })),
+    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true, ...(m.claim.accountId === me ? { mine: true } : {}) } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 
@@ -223,11 +224,28 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       const game = pickGame(store.getRoom(code)!, query.get('game'));
       store.autoRefreshIfStale(code, game);
       if (game === 'tft') await store.artReady();
-      return send(res, 200, view(store.getRoom(code)!, store, canEdit, game, gateOf(req, store.getRoom(code)!, canEdit)));
+      return send(res, 200, view(store.getRoom(code)!, store, canEdit, game, gateOf(req, store.getRoom(code)!, canEdit), viewer(req)?.accountId));
     }
     if (method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
+    if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'claim') {
+      const step = body.step;
+      if (!isValidMemberId(parts[3]) || (step !== 'start' && step !== 'check' && step !== 'release')) return send(res, 400, { error: 'bad_request' });
+      const who = viewer(req);
+      const freeing = step === 'release' && canEdit;
+      if (!who && !freeing) return send(res, 401, { error: 'needs_login' });
+      try {
+        const result = await store.claim(code, parts[3], who?.accountId ?? '', step, canEdit);
+        if (typeof result === 'object') return send(res, 200, { image: registerImage(result.image, 'icon') });
+        if (result === 'ok') return send(res, 200, { ok: true });
+        return send(res, { no_member: 404, no_key: 503, claim_limit: 429, forbidden: 403, taken: 409, no_icon: 502, not_yet: 409, expired: 409 }[result], { error: result });
+      } catch (error) {
+        const failure = upstreamError(error);
+        console.warn(`[maple-room] 계정 본인 확인: ${failure.error}`);
+        return send(res, failure.status, { error: failure.error });
+      }
+    }
     const adding = parts.length === 3 && parts[2] === 'members';
     const asking = parts.length === 5 && parts[2] === 'members' && parts[4] === 'mates';
     if (!canEdit && !((adding || asking) && isManager(req))) return send(res, 403, { error: 'forbidden' });
@@ -250,7 +268,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     // 성공한 편집 키 행동만 방 활동 (정리 판정). 거절, 잘못된 요청은 안 셈
     const edited = (game: GameId) => {
       store.markActive(code);
-      send(res, 200, view(store.getRoom(code)!, store, true, game, gateOf(req, store.getRoom(code)!, canEdit)));
+      send(res, 200, view(store.getRoom(code)!, store, true, game, gateOf(req, store.getRoom(code)!, canEdit), viewer(req)?.accountId));
     };
     if (adding) {
       // 게임이 입력 규칙을 정함 (메이플 닉네임, TFT 라이엇 ID). 본문 칸 이름은 둘 다 nickname. game 생략 = 모양으로 판정
@@ -286,7 +304,7 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       const result = store.setHidden(code, parts[3], body.hidden);
       if (result !== 'ok') return send(res, result === 'full' ? 409 : 404, { error: result });
       // 같은 값 다시 보내기는 활동 아님
-      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true, game, gateOf(req, store.getRoom(code)!, true)));
+      if (was === body.hidden) return send(res, 200, view(store.getRoom(code)!, store, true, game, gateOf(req, store.getRoom(code)!, true), viewer(req)?.accountId));
       return edited(game);
     }
     if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'person') {

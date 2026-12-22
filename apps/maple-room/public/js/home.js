@@ -7,6 +7,7 @@ import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
 import { allPage, nav } from './all-view.js';
 import { openPeople } from './people.js';
+import { openClaim } from './claim.js';
 
 const box = $('home');
 const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', n: {} });
@@ -69,6 +70,7 @@ box.addEventListener('click', (e) => {
   const [k, v] = key.split(':');
   if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (k === 'people') { openPeople(); return; }
+  if (k === 'claim') { openClaim(); return; }
   if (k === 'me') ui.me = v;
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
   else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);

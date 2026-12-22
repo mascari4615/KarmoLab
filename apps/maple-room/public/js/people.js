@@ -98,6 +98,7 @@ async function take(a) {
 function mount() {
   box = document.createElement('dialog');
   box.id = 'peopleBox';
+  box.className = 'p-box';
   box.setAttribute('aria-label', '같은 사람 묶기');
   document.body.append(box);
   box.addEventListener('click', async (e) => {

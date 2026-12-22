@@ -22,7 +22,8 @@ import { DEFAULT_GAME, getAdapter } from './games/registry.ts';
 import { createTftDeps, type TftDeps } from './games/tft-runtime.ts';
 import { DDRAGON_FALLBACK_VERSION, emblemUrl, profileIconUrl, type TftChampion } from './games/tft/ddragon.ts';
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
-import { championsOf, joinPerson, leavePerson, renamePerson, type Person } from './people.ts';
+import { championsOf, joinPerson, leavePerson, renamePerson, unitePeople, type Person } from './people.ts';
+import { ClaimDesk, type Claim } from './claims.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
 import { RECENT_PAGE, addRecent, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
@@ -140,6 +141,8 @@ export interface Member extends CharacterMeta {
   nameCheckedAt?: number;
   /** TFT 멤버의 프로필 아이콘 id (Summoner-V4). 그림 주소는 Data Dragon 버전과 조립 (routes/rooms.ts) */
   profileIconId?: number;
+  /** 라이엇 계정 본인 확인 (claims.ts). 화면에는 확인됐다는 것만 */
+  claim?: Claim;
   /** 프로필 아이콘을 마지막에 확인한 시각. 이름 확인과 같은 간격 */
   iconCheckedAt?: number;
   /** TFT 멤버의 최근 랭크 판 (games/tft/recent.ts). 공개 응답에는 시각과 등수만. 옛 저장본에는 없음 = 다음 갱신이 채움 */
@@ -1273,6 +1276,57 @@ export class MapleRoomStore {
     else delete room.people;
     this.save();
     return 'ok';
+  }
+
+  private readonly claims = new ClaimDesk();
+
+  /**
+   * 라이엇 계정 본인 확인. start = 바꿀 아이콘 지정 (그림 주소), check = 바뀌었는지 확인, release = 풀기 (확인한 본인이나 방 편집자)
+   * 같은 KarmoLab 계정으로 확인한 계정들은 한 사람으로 묶음
+   */
+  async claim(code: string, pid: string, accountId: string, step: 'start' | 'check' | 'release', canEdit = false): Promise<'ok' | 'taken' | 'no_member' | 'no_key' | 'no_icon' | 'not_yet' | 'expired' | 'claim_limit' | 'forbidden' | { image: string }> {
+    const room = this.getRoom(code);
+    const member = room?.members.find((m) => m.pid === pid && !m.hidden);
+    if (!room || !member?.puuid || memberGame(member) !== 'tft') return 'no_member';
+    if (step === 'release') {
+      if (!canEdit && member.claim?.accountId !== accountId) return 'forbidden';
+      if (member.claim?.joined && room.people) room.people = leavePerson(room.people, pid);
+      if (!room.people?.length) delete room.people;
+      delete member.claim;
+      this.save();
+      return 'ok';
+    }
+    const taken = () => member.claim !== undefined && member.claim.accountId !== accountId;
+    if (taken()) return 'taken';
+    const adapter = this.hasKeyFor('tft') ? this.adapter('tft') : null;
+    if (!adapter?.profileIcon) return 'no_key';
+    const key = `${code}/${pid}/${accountId}`;
+    const wanted = this.claims.wanted(key, this.now());
+    if (step === 'check' && wanted === null) return 'expired';
+    if (!this.claims.spend(accountId, kstDate(this.now()))) return 'claim_limit';
+    try {
+      const icon = await adapter.profileIcon(member.puuid, this.tftRoomMeter(room));
+      if (icon === null) return 'no_icon';
+      // 확인용으로 잠시 바꾼 아이콘이라 멤버의 프로필 사진으로는 안 남김
+      if (step === 'start') {
+        const wantedIcon = this.claims.start(key, [icon, member.profileIconId], this.now());
+        const image = this.profileIconUrlOf({ profileIconId: wantedIcon } as Member);
+        return image ? { image } : 'no_icon';
+      }
+      if (icon !== wanted) return 'not_yet';
+      if (taken()) return 'taken';
+      this.claims.done(key);
+      member.claim = { accountId, at: this.now(), ...(member.claim?.joined ? { joined: true as const } : {}) };
+      const mine = room.members.find((m) => m !== member && !m.hidden && m.claim?.accountId === accountId);
+      if (mine?.claim) {
+        const before = new Set((room.people ?? []).flatMap((p) => p.members));
+        room.people = unitePeople(room.people ?? [], { pid, name: member.name }, { pid: publicId(mine), name: mine.name }, crypto.randomBytes(6).toString('hex'));
+        for (const m of [member, mine]) if (!before.has(publicId(m))) m.claim!.joined = true;
+      }
+      return 'ok';
+    } finally {
+      this.save();
+    }
   }
 
   /** 같은 계정으로 보이는 캐릭터: 유니온 챔피언 이름. 방에 있으면 그 멤버의 공개 id 도. 넥슨 호출 1 (추가 몫), 저장 안 함 */

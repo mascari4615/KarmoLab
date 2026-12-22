@@ -27,6 +27,15 @@ export function joinPerson(people: Person[], pid: string, target: { pid: string;
   return [...rest, { id: newId, name: cleanName(target.name) || '이름 없음', members: [target.pid, pid] }];
 }
 
+/** 같은 사람으로 확인된 둘. 묶음이 있으면 통째로 합치고 (이름은 b 쪽 먼저) 아무도 빼지 않음 */
+export function unitePeople(people: Person[], a: { pid: string; name: string }, b: { pid: string; name: string }, newId: string): Person[] {
+  const from = people.find((p) => p.members.includes(a.pid)), to = people.find((p) => p.members.includes(b.pid));
+  if (!from) return joinPerson(people, a.pid, b, newId);
+  if (!to) return joinPerson(people, b.pid, a, newId);
+  if (from === to) return people;
+  return people.filter((p) => p !== from).map((p) => (p === to ? { ...p, members: [...p.members, ...from.members] } : p));
+}
+
 /** 묶음 이름 바꾸기. 빈 이름이나 묶음이 없으면 null */
 export function renamePerson(people: Person[], pid: string, raw: string): Person[] | null {
   const name = cleanName(raw);
