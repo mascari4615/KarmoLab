@@ -22,7 +22,6 @@ import { dashRegistry, esc } from './kit';
 import type { DashPanelCtx, DashRepoRead } from './kit';
 import { createLocalServers } from './local-servers';
 import { createMachineEnv } from './machine-env';
-import { createKarmoggRoom } from './karmogg-room';
 import { hashParts, writeHash, type UrlWrite } from './nav-url';
 
 (function (): void {
@@ -541,7 +540,6 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
     ctx.onDispose(() => ls.dispose());
     /* 상세의 환경 변수 칸. 자기 DOM 을 들고 있다가 다시 그릴 때 자리에 붙인다 */
     const envBox = createMachineEnv({ ghToken: () => ctx.ghToken(), isCurrent: () => ctx.isCurrent() });
-    const kggBox = createKarmoggRoom({ ghToken: () => ctx.ghToken() });
 
     /** 서비스 재시작. 첫 누름은 확인 대기, 같은 단추를 한 번 더 눌러야 보낸다 */
     const armed: Record<string, number> = {};
@@ -888,7 +886,6 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
         '<div class="mc-sec">' + notesHtml(m) + '</div>' +
         '<div class="mc-sec">' + dailyHtml(m) + '</div>' +
         envBox.slotHtml() +
-        kggBox.slotHtml(m.id) +
         '</section>';
       return (
         '<button type="button" class="mc-back" data-back="1">&lsaquo; 머신</button>' +
@@ -928,7 +925,6 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       const m = detail ? byId(detail) : null;
       ls.beforeRepaint();
       if (m) envBox.beforeRepaint();
-      kggBox.beforeRepaint();
       if (m) {
         const box = wrap.querySelector('[data-logbox]') as HTMLElement | null;
         const keepScroll = box ? box.scrollTop : -1;
@@ -941,7 +937,6 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       }
       ls.attach(wrap);
       if (m) envBox.attach(wrap, m.id);
-      kggBox.attach(wrap);
       paintStatus();
     }
 
