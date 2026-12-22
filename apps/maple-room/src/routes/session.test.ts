@@ -237,6 +237,20 @@ describe('변경 목록', () => {
     assert.equal((await make('tft', admin)).status, 403);
   });
 
+  it('account.updated 의 admin (ADMIN_IDS 변경) 을 따라 운영자 권한을 거두고 줌, 재시작 뒤에도', async () => {
+    const { admin, friend, state } = await both();
+    const flip = (accountId: string, handle: string, isAdmin: boolean) =>
+      feed.changes.push({ type: 'account.updated', accountId, account: { id: accountId, handle, displayName: handle, admin: isAdmin } });
+    flip('a1', 'owner', false);
+    flip('a2', 'friend', true);
+    await state();
+    assert.deepEqual([(await make('tft', admin)).status, (await make('tft', friend)).status], [403, 200]);
+    sessions = savedSessions();
+    base = await app();
+    await sessions.sync();
+    assert.deepEqual([(await make('tft', admin)).status, (await make('tft', friend)).status], [403, 200]);
+  });
+
   it('읽은 자리를 저장해 재시작 뒤 이어 읽고, 꺼져 있던 동안의 끊김도 반영', async () => {
     const { admin, friend, state } = await both();
     feed.changes.push({ type: 'account.updated', accountId: 'zz', account: null });
