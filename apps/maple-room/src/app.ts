@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DailyHmac } from './daily-hmac.ts';
 import type { MapleRoomStore } from './store.ts';
+import { crewRoute } from './routes/crew.ts';
 import { BadBody, clientIp, normalizeIp, send, type Route } from './http.ts';
 import { oldHostRoute } from './origin.ts';
 import { gamesRoute } from './routes/games.ts';
@@ -108,6 +109,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     contestsRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/contests)
     insightsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/insights)
     socialRoute(store, social, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞
+    crewRoute(store, social, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/crew)
     shareRoute(store, demoPath), // roomsRoute 보다 앞 (/s/:code, /api/rooms/:code/clubs)
     settingsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/settings)
     memberPrefsRoute(store, demoPath, { now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/prefs)

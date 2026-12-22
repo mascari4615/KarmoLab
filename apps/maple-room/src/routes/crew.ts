@@ -1,0 +1,102 @@
+/**
+ * 「우리」 화면 API: 모든 게임을 합친 최근 7일 (src/crew.ts) 과 소식에 달린 반응, 익명 댓글. 게임사 호출 0
+ * - GET  /api/rooms/:code/crew                              보기 링크. X-Voter-Token 이 있으면 내가 누른 반응과 내 댓글 표시
+ * - POST /api/rooms/:code/crew/react   { line, e, on }      반응 켜고 끄기 (보기 링크, 토큰). e = REACTIONS 순번
+ * - POST /api/rooms/:code/crew/comment { line, text }       익명 댓글 (보기 링크, 토큰). 이름은 받지도 저장하지도 않음
+ * - POST /api/rooms/:code/crew/comment { remove }           지우기: 단 기기 또는 편집 키
+ * - 지금 보이는 소식 줄에만 달림. 저장은 social.ts (키 = 코드~crew), 7일 뒤 삭제
+ * - app.ts 목록에서 roomsRoute 보다 앞
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { crewOf, type CrewMember } from '../crew.ts';
+import { kstDate } from '../derive/common.ts';
+import { spectatorIds } from '../derive/member-prefs.ts';
+import { inSeason } from '../games/tft/recent.ts';
+import { tftHome } from '../games/tft/together.ts';
+import { memberGame } from '../room-view.ts';
+import { cleanShortText, REACTIONS, type SocialError, type SocialStore } from '../social.ts';
+import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
+import { isValidVoterToken, VoteStore } from '../votes.ts';
+import { registerImage } from './img.ts';
+
+const COMMENT_MAX = 60;
+const FULL: SocialError[] = ['full', 'line_full', 'line_mine'];
+
+export function crewRoute(store: MapleRoomStore, social: SocialStore, options: { trustProxy?: boolean; now?: () => number } = {}): Route {
+  const now = options.now ?? Date.now;
+
+  function crew(room: Room) {
+    const shown = room.members.filter((m) => !m.hidden);
+    const tfts = shown.filter((m) => memberGame(m) === 'tft');
+    const watch = spectatorIds(room.settings?.prefs);
+    // 롤토체스는 지금 시즌 판만 (다른 화면과 같은 규칙)
+    const { season, since } = tftHome(tfts.map((m) => ({ id: publicId(m), log: m.recent })), tfts.map((m) => m.recent));
+    const members: CrewMember[] = shown.map((m) => {
+      const id = publicId(m), log = m.recent;
+      const casual = log?.casual?.filter((g) => season === null || (g.s === undefined ? g.at >= since : g.s === season));
+      return {
+        id, name: m.name, game: memberGame(m) === 'tft' ? 'tft' : 'maple', series: m.series ?? [],
+        ...(log ? { log: { ...log, games: inSeason(log, season, since), casual } } : {}),
+        ...(watch.has(id) ? { watch: true } : {}),
+      };
+    });
+    return crewOf(members, room.people ?? [], now());
+  }
+
+  function view(code: string, room: Room, req: IncomingMessage) {
+    const key = `${code}~crew`, token = req.headers['x-voter-token'];
+    const me = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null;
+    const made = crew(room), { reacts, comments } = social.data(key);
+    const talk = Object.fromEntries(made.news.map((n) => {
+      const on = reacts.filter((r) => r.k === n.key);
+      return [n.key, {
+        reacts: REACTIONS.map((_, e) => on.filter((r) => r.e === e).length),
+        mine: on.filter((r) => r.v === me).map((r) => r.e),
+        comments: comments.filter((c) => c.k === n.key).sort((a, b) => a.at - b.at).map((c) => ({ id: c.id, text: c.text, at: c.at, mine: me !== null && c.v === me })),
+      }];
+    }));
+    const members = Object.fromEntries(room.members.filter((m) => !m.hidden).map((m) => {
+      const image = registerImage(m.image, 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
+      return [publicId(m), { name: m.name, game: memberGame(m), ...(image ? { image } : {}) }];
+    }));
+    return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit: store.canEdit(code, req.headers['x-edit-key']) };
+  }
+
+  async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {
+    const body = await readJson(req);
+    const key = `${code}~crew`, day = kstDate(now()), ip = normalizeIp(clientIp(req, Boolean(options.trustProxy)));
+    const token = req.headers['x-voter-token'];
+    const bad = (error: string) => send(res, 400, { error });
+    const answer = (r: { ok: true } | { ok: false; error: SocialError }) => (r.ok ? send(res, 200, view(code, room, req)) : send(res, FULL.includes(r.error) ? 409 : 429, { error: r.error }));
+    if (what === 'comment' && body.remove !== undefined) {
+      if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return bad('bad_request');
+      const editor = store.canEdit(code, req.headers['x-edit-key']);
+      const mine = isValidVoterToken(token) && social.data(key).comments.some((c) => c.id === body.remove && c.v === VoteStore.voterKey(key, token));
+      if (!editor && !mine) return send(res, 403, { error: 'forbidden' });
+      if (!social.guardRemove(key)) return send(res, 429, { error: 'rate_limit' });
+      return social.removeComment(key, body.remove, day) ? send(res, 200, view(code, room, req)) : send(res, 404, { error: 'no_comment' });
+    }
+    if (!isValidVoterToken(token)) return bad('bad_request');
+    const line = body.line;
+    if (typeof line !== 'string' || !crew(room).news.some((n) => n.key === line)) return bad('bad_line');
+    if (what === 'react') {
+      if (!Number.isInteger(body.e) || !REACTIONS[body.e as number] || typeof body.on !== 'boolean') return bad('bad_request');
+      return answer(social.react(key, day, token, line, body.e as number, body.on, ip));
+    }
+    const text = cleanShortText(body.text, COMMENT_MAX);
+    return text ? answer(social.comment(key, day, token, '', line, text, ip)) : bad('bad_comment');
+  }
+
+  return async (req, res, _url, parts) => {
+    if (parts[0] !== 'api' || parts[1] !== 'rooms' || parts[3] !== 'crew' || parts.length > 5) return false;
+    const code = parts[2]!;
+    const room = isValidRoomCode(code) ? store.getRoom(code) : null;
+    const what = parts[4];
+    if (!room || (what !== undefined && what !== 'react' && what !== 'comment')) send(res, 404, { error: 'not_found' });
+    else if (req.method !== (what ? 'POST' : 'GET')) send(res, 405, { error: 'method' });
+    else if (what) await write(req, res, code, room, what);
+    else send(res, 200, view(code, room, req));
+    return true;
+  };
+}

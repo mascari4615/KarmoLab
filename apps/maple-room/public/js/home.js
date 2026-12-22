@@ -1,16 +1,18 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 고른 친구와 펼침은 이 탭에서만 기억. 방이나 게임이 바뀌면 처음으로
-import { $, state, homeScreen, code, render, isAll, allView, isPlain, roomHash } from './core.js';
+import { $, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash } from './core.js';
 import { currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
 import { allPage, nav } from './all-view.js';
+import { usHome } from './us-view.js';
+import { crew, usClick, usSubmit } from './us.js';
 import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', filt: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
 let ui = fresh(), where = '', last = '', page = '';
 
 /** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */
@@ -34,16 +36,19 @@ function measure(img) {
 }
 
 function paint() {
-  const game = currentGame();
+  const us = isUs(), game = us ? 'us' : currentGame();
   const key = `${code()}|${game}`;
   if (key !== where) { where = key; ui = fresh(); last = ''; }
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
   const view = isAll() ? `all/${allView()}` : '';
   if (view !== page) { page = view; ui.n = {}; }
-  const d = game === 'tft' ? null : derived();
-  const html = isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
+  const d = us ? crew() : game === 'tft' ? null : derived();
+  const html = us ? usHome(d, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
   document.body.dataset.game = game;
   if (html === last) return;
+  // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
+  if (us && !ui.force && document.activeElement?.matches?.('#home input')) return;
+  ui.force = false;
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
   const art = box.querySelector('.h-art')?.getAttribute('src');
   box.innerHTML = html;
@@ -57,6 +62,7 @@ homeScreen.render = paint;
 // 옛 구역 화면 (더보기) 에도 같은 탭 줄
 homeScreen.bar = () => {
   const el = $('moreNav');
+  document.body.dataset.game = currentGame();
   const html = nav(currentGame(), 'more');
   if (el && el.innerHTML !== html) el.innerHTML = html;
 };
@@ -69,6 +75,7 @@ box.addEventListener('click', (e) => {
   if (!key) return;
   const [k, v] = key.split(':');
   if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  if (k === 'us') { usClick(key.split(':').slice(1), ui); return; }
   if (k === 'people') { openPeople(); return; }
   if (k === 'claim') { openClaim(); return; }
   if (k === 'me') ui.me = v;
@@ -83,6 +90,9 @@ box.addEventListener('click', (e) => {
   // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
   if (k === 'n' && !box.contains(document.activeElement)) box.querySelector(`[data-from="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
 });
+// 우리 화면의 익명 댓글. 쓰던 글은 다시 그려도 남음
+box.addEventListener('input', (e) => { const id = e.target.closest('form[data-us]')?.dataset.us; if (id) ui.draft = { ...ui.draft, [id]: e.target.value }; });
+box.addEventListener('submit', (e) => { const id = e.target.dataset.us; if (id) { e.preventDefault(); usSubmit(id, ui); } });
 // 고르기 전에 큰 그림을 미리 받음
 const preload = (e) => { const src = e.target.closest?.('[data-art]')?.dataset.art; if (src) new Image().src = src; };
 box.addEventListener('pointerover', preload);

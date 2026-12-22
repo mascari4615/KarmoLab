@@ -118,7 +118,7 @@ describe('롤토체스', () => {
       const html = page(view, members, {}, tft);
       assert.doesNotMatch(html, BROKEN, `${view} ${members.length}`);
       assert.match(html, /aria-current="page"/);
-      assert.match(html, /all\/more/);
+      assert.doesNotMatch(html, /all\/more/, '옛 화면은 방 아래 링크로만');
     }
     g.setGame('tft');
     core.state.room = { code: 'abcdefghij', members: [a, b] };

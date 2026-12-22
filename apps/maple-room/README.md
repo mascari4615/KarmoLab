@@ -461,7 +461,12 @@ npm run typecheck
 화면 (`public/`, 빌드 없는 ES 모듈)
 
 - `js/home.js` (붙이기, 누르기), `js/home-view.js` (글 만들기, DOM 없음), `css/home.css` (`h-` 접두, 방 머리 포함) 방 첫 화면. 방 주소를 열면 이 화면. 캐릭터 상세 `/m/` 은 옛 구역 화면 위에 뜨고, 닫으면 열었던 쪽으로 돌아감. 첫 화면에서는 구역을 안 그려 구역용 묶음도 안 부름
-- `js/all-view.js` (글 만들기, DOM 없음, 시험 `src/screen-all.test.ts`), `css/all.css` (`a-` 접두) 기록 네 쪽과 방 화면 탭 줄 (`nav`: 홈, 네 쪽, 더보기 = 옛 구역 화면 `/all/more`). 주소 `/all/<쪽>`: `recent` (롤토체스 최근 20판, 메이플 날마다), `board` 순위표, `games` (롤토체스 같이한 판. 메이플 소식은 날마다 쪽 아래), `versus` 맞대결 (메이플은 비교: 승패 없이 총 경험치 차이). 쪽이 없으면 `recent`. 그리기와 누르기는 `home.js`. 아래 구역과 탭은 전부 「그 밖의 기록」 (`/all/more`)
+- 「우리」 화면 = 게임을 안 고른 방 주소 (`#코드`, `core.isUs`). 친구가 없는 방과 모의 방은 전처럼 게임 첫 화면. 게임 화면은 `#코드/g/<게임>`
+  - `js/us-view.js` (글, 시험 `src/screen-us.test.ts`), `js/us.js` (받기와 쓰기), `css/us.css` (`u-` 접두). 재료 `GET /api/rooms/:code/crew` = `src/crew.ts` (순수, 시험 `src/crew.test.ts`)
+  - 최근 7일. 메달 (게임마다 그날 가장 잘한 한 명, 오늘은 뺌), 상, 소식, 지표 표. 게임 점수를 하나로 환산하지 않음
+  - 소식 반응 (`POST /crew/react`, `social.ts REACTIONS` 순번) 과 익명 댓글 (`POST /crew/comment`, 60자, 이름을 받지 않음). 저장 키 `코드~crew`, 7일. 지우기는 단 기기 또는 편집 링크
+  - 덜 쓰는 고르기 (판 종류, 사람별, 서버, 내 계정 확인) 는 단추 하나 뒤 (`home-view.js filters`)
+- `js/all-view.js` (글 만들기, DOM 없음, 시험 `src/screen-all.test.ts`), `css/all.css` (`a-` 접두) 기록 네 쪽과 방 화면 탭 줄 (`nav`: 홈, 네 쪽. 옛 화면은 방 아래 「방 설정과 옛 기록」 링크 = 옛 구역 화면 `/all/more`). 주소 `/all/<쪽>`: `recent` (롤토체스 최근 20판, 메이플 날마다), `board` 순위표, `games` (롤토체스 같이한 판. 메이플 소식은 날마다 쪽 아래), `versus` 맞대결 (메이플은 비교: 승패 없이 총 경험치 차이). 쪽이 없으면 `recent`. 그리기와 누르기는 `home.js`. 아래 구역과 탭은 전부 「그 밖의 기록」 (`/all/more`)
 - 비랭크 판 (일반, 초고속, 더블업, 그 밖은 「기타」) 은 같이한 판에만 셈. 화면에서 종류별로 거름 (`ofKind`, `kindSwitch`, 전체 전적과 같이 한 판 모두. 티어는 랭크). 서버를 켜면 덜 받은 방을 이어 받음 (`resumeRecent`)
 - 최근 40판 밖의 같이 한 판: 멤버마다 판 번호를 끝까지 (최대 1000) 받아 두고 (`recent.ids`, 처음 한 번) 이번 시즌의 모르는 판을 방 순서대로 한 사람씩 끝까지 받음 (그 안에서는 같이 한 판부터). 다 받은 사람은 건너뛰고, 서버를 다시 켜도 남은 판부터 이어 받음. 랭크, 비랭크 각 1000판까지 남기고 챔피언은 최신 50판만. 방 몫 3000, 전역 10000 (`RIOT_DAILY_CAP`), 사용할 몫 300 은 남김
 - 받은 판 상세는 `<데이터>/tft-matches/<판 번호>.json` (`tft-match-store.ts`). 다시 받지 않음 (`recent.casual`, `TFT_CASUAL_QUEUES`). 더블업 등수는 팀 등수라 평균에 안 섞음. 개인 기록과 순위는 랭크만

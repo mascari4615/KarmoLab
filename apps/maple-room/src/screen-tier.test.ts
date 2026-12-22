@@ -142,8 +142,9 @@ describe('게임 전환 버튼', () => {
   it('두 게임: 아이콘과 이름 탭 둘, 지금 게임만 선택', () => {
     const { html, hidden } = paint({ games }, 'tft');
     assert.equal(hidden, false);
-    assert.equal(visibleText(html).replaceAll(' ', ''), '메이플롤토체스');
-    const buttons = html.match(/<button[\s\S]*?<\/button>/g) ?? [];
+    assert.equal(visibleText(html).replaceAll(' ', ''), '우리메이플롤토체스');
+    const [us, ...buttons] = html.match(/<button[\s\S]*?<\/button>/g) ?? [];
+    assert.match(us!, /data-game=""[^>]*aria-pressed="false"/);
     assert.equal(buttons.length, 2);
     buttons.forEach((b, i) => {
       assert.match(b, /<svg /);

@@ -44,12 +44,14 @@ export const allHash = (view = '') => roomHash() + '/all' + (view ? '/' + view :
 export const viewHash = () => roomHash() + (isAll() ? '/all' + (allView() ? '/' + allView() : '') : '');
 /** 방 첫 화면인가 */
 export const isHome = () => !isAll() && !hashParts().member;
+/** 「우리」 화면인가: 게임을 안 고른 방 주소 (#코드). 친구가 없는 방과 모의 방은 게임 첫 화면 */
+export const isUs = () => isHome() && !selectedGame() && !isDemo() && Boolean(state.room?.games?.some((g) => g.count > 0));
 /** 새 모습 화면인가 (첫 화면과 전체 기록 네 쪽). 아니면 옛 구역 화면 */
 export const isPlain = () => !hashParts().member && !(isAll() && allView() === OLD);
 /** 첫 화면과 전체 기록 네 쪽 그리기 (js/home.js 가 채움). 비어 있으면 늘 옛 구역 */
 export const homeScreen = { render: null };
 // 같은 방의 다른 게임 보기 주소
-export const gameHash = (game) => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + '/g/' + game : ''; };
+export const gameHash = (game) => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + (game ? '/g/' + game : '') : ''; };
 // 모의 방 = 고정 파일, 서버 저장소와 분리. 읽기 전용
 export const isDemo = () => hashParts().code.startsWith('demo');
 // 모의 방 변형 질의 (?v=day1). 기본 모의 방이면 빈 문자열 (서버 routes/demo.ts demoVariant)
@@ -193,6 +195,8 @@ export function render() {
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '선택한 멤버 없음' : '멤버 없음' };
   const home = isPlain() && Boolean(homeScreen.render);
+  // 같은 방 안에서 주소만 바뀐 때도 켜진 탭이 맞게
+  paintSwitch(r, currentGame());
   if (!home) homeScreen.bar?.();
   $('room').classList.toggle('at-home', home);
   document.body?.classList?.toggle('at-home', home);
@@ -286,6 +290,7 @@ export async function load(quiet) {
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
   $('backHome').href = allHash();
+  if ($('oldLink')) $('oldLink').href = gameHash(game) + '/all/' + OLD;
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만
@@ -316,6 +321,8 @@ export async function load(quiet) {
 
 // 게임 바꾸개. 멤버가 있는 게임이 둘 이상이면 이름 조각, 편집 링크면 아직 멤버 없는 열린 게임마다 + 아이콘. 그 밖에는 안 보임
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+// Lucide users (ISC)
+const US = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 const gameName = (g) => (Object.hasOwn(TABLE, g.id) ? TABLE[g.id].short : g.name);
 // 게임 아이콘: Lucide leaf (메이플, 단풍잎에 가장 가까운 것), chess-pawn (롤토체스) (ISC). 글자 대신 아이콘, 이름은 aria-label 과 title
 const GAME_ICON = {
@@ -326,11 +333,16 @@ export function paintSwitch(room, game) {
   const el = $('gameSwitch');
   if (!el) return;
   const list = Array.isArray(room.games) ? room.games : [];
-  const shown = list.filter((g) => g.count > 0 || g.id === game);
+  const us = isUs();
+  const shown = list.filter((g) => g.count > 0 || (g.id === game && !us));
   const adds = room.canEdit && !room.demo ? list.filter((g) => g.count === 0 && g.id !== game && g.available) : [];
   el.classList.toggle('hide', !shown.length && !adds.length);
-  el.innerHTML = shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${g.id === game}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${g.id === game ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
+  const on = (g) => !us && g.id === game;
+  const first = !isDemo() && list.some((g) => g.count > 0) ? `<button type="button" data-game="" class="us${us ? ' on' : ''}" aria-pressed="${us}">${US}<span>우리</span></button>` : '';
+  const html = first + shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${on(g)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${on(g) ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
     + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
+  // 같으면 그대로 (초점 유지)
+  if (el.painted !== html) { el.innerHTML = html; el.painted = html; }
 }
 // 공식 게임 아이콘 (남의 그림이라 저장소에 없음, /img/scene/icon-<게임>). 받아지면 html 에 표시해 CSS 가 선 아이콘 대신 그림
 if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
@@ -344,7 +356,10 @@ if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
 if (typeof document !== 'undefined' && $('gameSwitch')) {
   $('gameSwitch').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-game]');
-    if (b && b.dataset.game !== state.room?.game) location.hash = gameHash(b.dataset.game);
+    const to = b ? gameHash(b.dataset.game) : '';
+    if (!to || to === location.hash) return;
+    addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true });
+    location.hash = to;
   });
 }
 

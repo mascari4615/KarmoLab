@@ -2,11 +2,11 @@
 // - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 비교 (승패 없이 경험치 차이)
 // - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
-import { esc, visible, lastPoint, state, allHash, roomHash, viewHash } from './core.js';
+import { esc, visible, lastPoint, state, allHash, gameHash, viewHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { filters, DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, lineup, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
 export { dailyGains };
 
 export const PAGES = {
@@ -20,8 +20,8 @@ export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? v
 const ENOUGH = 10;
 const FIRST = { recent: 5, days: 7, games: 8, news: 12, pairs: 6, duel: 6 }, STEP = 20;
 
-/** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름 | 'more' (옛 구역 화면) */
-export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', roomHash()], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)]), ['more', '더보기', allHash('more')]]
+/** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. 옛 구역 화면 ('more') 은 방 아래 「방 설정과 옛 기록」 으로만 감 */
+export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', gameHash(game)], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)])]
   .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 const inside = (html) => `<div class="h-in">${html}</div>`;
 const modes = (html) => (html ? inside(`<div class="h-modes">${html}</div>`) : '');
@@ -229,12 +229,12 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
     if (page === 'games' || page === 'versus') {
       const cut = scoped(full, list, '', ui.kind);
       const chips = kindSwitch(cut.kind, cut.shared);
-      return top + modes(by + chips) + { games: tftGames, versus: tftVersus }[page]({ ...full, tft: cut.x }, list, ui, now);
+      return top + modes(filters(ui, chips + by)) + { games: tftGames, versus: tftVersus }[page]({ ...full, tft: cut.x }, list, ui, now);
     }
     // 최근과 순위표는 고른 모드의 판으로 셈
     const part = scoped(full, list, ui.mode, ui.kind);
-    const chips = modeSwitch(ui.mode, list.length) + kindSwitch(part.kind, part.shared);
-    return top + modes(by + chips) + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
+    const chips = modeSwitch(ui.mode, list.length), kinds = kindSwitch(part.kind, part.shared);
+    return top + modes(chips + filters(ui, kinds + by)) + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, ui, now);
   }
   const { people: every, on, chips } = byRealm(visible().filter((m) => m.series.length), ui);
   const people = every.length ? byPerson(room, mapleOrder(every, d && !d.error ? d : null), ui).list : every;
@@ -242,5 +242,5 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
   const name = PAGES.maple.find(([k]) => k === page)[1];
   if (!d) return top + inside(`<div class="a-sec" aria-busy="true">${head(name, '계산 중')}${people.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</div>`);
   if (d.error) return top + inside(`<div class="a-sec">${head(name)}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div>`);
-  return top + modes(chips + personSwitch(room, ui)) + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, { ...ui, realm: on, by: room.people?.length ? ui.by : '' });
+  return top + modes(filters(ui, chips + personSwitch(room, ui))) + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, { ...ui, realm: on, by: room.people?.length ? ui.by : '' });
 }

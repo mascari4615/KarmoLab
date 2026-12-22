@@ -69,6 +69,12 @@ export function versus(games, me, members) {
 const KIND = { normal: '일반', double: '더블업', hyper: '초고속', other: '기타' };
 /** 판 종류 거르기. '' = 모두, 'rank' = 랭크 */
 export const ofKind = (games, kind) => (kind ? games.filter((g) => (g.k ?? 'rank') === kind) : games);
+/** 덜 쓰는 고르기를 단추 하나 뒤로. 단추에는 기본이 아닌 지금 고른 것 */
+export function filters(ui, html) {
+  if (!html) return '';
+  const on = [...html.matchAll(/data-key="[a-z]+:[^":]+" aria-pressed="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  return `<div class="h-mode"><button type="button" data-key="filt" aria-expanded="${Boolean(ui.filt)}">${on.length ? on.join(', ') : '더 고르기'}</button></div><div class="h-modes h-filts"${ui.filt ? '' : ' hidden'}>${html}</div>`;
+}
 /** 판에 종류가 둘 이상일 때만 나오는 고르기 */
 export function kindSwitch(kind, games) {
   const have = ['rank', 'normal', 'double', 'hyper', 'other'].filter((k) => games.some((g) => (g.k ?? 'rank') === k));
@@ -173,7 +179,7 @@ export function tftHome(full, ui, now = Date.now()) {
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small>${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div></div>${kindSwitch(kind, shared)}${rank}${key}</div></div></div>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${filters(ui, `${kindSwitch(kind, shared)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div>`)}</div>${rank}${key}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -350,7 +356,7 @@ export function mapleHome(room, d, ui) {
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
     + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>오늘 1등</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
-    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${chips}${personSwitch(room, ui)}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 최신</p>` : ''}</div></div></div>`;
+    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 최신</p>` : ''}</div></div></div>`;
   if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', '바로 위와의 격차'].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 

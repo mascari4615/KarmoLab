@@ -1,0 +1,79 @@
+/* 「우리」 화면. js/us-view.js 짝, 접두 u- */
+body[data-game=us]{--acc:#f0b13c}
+body.at-home[data-game=us] #refresh{display:none}
+.u-wait{padding:80px 0;color:var(--fg-3)}
+.u-top{background:radial-gradient(640px 300px at 50% 100%,color-mix(in srgb,var(--acc) 20%,transparent),transparent);margin-bottom:16px}
+.u-pod{width:min(760px,100% - 40px);margin-inline:auto;padding-top:20px}
+.u-steps{display:flex;align-items:flex-end;justify-content:center;gap:10px}
+.u-step{flex:1 1 0;min-width:0;max-width:220px;text-align:center}
+.u-step>b{display:block;font-size:17px;font-weight:750;overflow-wrap:anywhere;line-height:1.25}
+.u-step>small{display:block;color:var(--fg-2);font-size:13px;margin:2px 0 8px}
+.u-step.p1>b{font-size:22px}
+/* 캐릭터 그림은 300x300, 발은 위에서 201 자리 */
+.u-fig{height:110px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding-bottom:6px}
+.u-fig.char{position:relative;padding:0}
+#home .u-fig.char img{position:absolute;left:50%;top:-93px;width:300px;height:300px;max-width:none;transform:translateX(-50%)}
+#home .u-fig .av{width:76px;height:76px;font-size:28px}
+#home .u-step.p1 .u-fig .av{width:92px;height:92px}
+.u-block{border-radius:10px 10px 0 0;background:color-mix(in srgb,var(--mc) 26%,var(--surface-2));border-top:3px solid var(--mc);padding:8px 6px;min-height:58px}
+.u-step.p1{--mc:var(--pl1)}.u-step.p2{--mc:var(--pl2)}.u-step.p3{--mc:var(--pl3)}
+.u-step.p1 .u-block{min-height:104px}.u-step.p2 .u-block{min-height:78px}
+.u-block i{display:block;font-style:normal;font-weight:850;font-size:24px;line-height:1.1;color:var(--mc)}
+.u-block span{font-size:13px;color:var(--fg-2)}
+.u-how{margin:10px 0 0;color:var(--fg-3);font-size:13px}
+.u-pod .u-how{text-align:center}
+
+.u-news ol,.u-aw ul{list-style:none;margin:0;padding:0}
+.u-n{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.u-n:first-child{border-top:0;padding-top:4px}
+.u-n>time{flex:none;color:var(--fg-3);font-size:12px;padding-top:3px}
+.u-tx{flex:1;min-width:0}
+.u-tx p{margin:0;font-size:15px;overflow-wrap:anywhere}
+.u-tx>small{display:block;color:var(--fg-2);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.u-tx>small b{font-weight:650;color:var(--fg)}
+.u-ic{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--pl1) 18%,transparent);color:var(--pl1)}
+#home .u-ic svg{width:18px;height:18px}
+.u-faces{flex:none;display:flex;align-items:flex-start;width:34px;flex-wrap:wrap;gap:2px}
+#home .u-faces .av{width:34px;height:34px;font-size:14px}
+#home .u-faces .av:not(:only-child){width:16px;height:16px;font-size:9px}
+.u-act,.u-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#home .u-rx{display:inline-flex;align-items:center;gap:5px;min-height:34px;min-width:40px;justify-content:center;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:16px;line-height:1}
+#home .u-rx span{font-size:13px;font-weight:650;color:var(--fg-2)}
+#home .u-rx[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}
+#home .u-rx.add{color:var(--fg-3)}
+#home .u-rx svg{width:17px;height:17px}
+#home .u-pick .u-rx{min-width:44px;min-height:44px;font-size:20px}
+.u-talk{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.u-talk p{display:flex;gap:10px;align-items:baseline;padding:4px 0}
+.u-talk p span{flex:1;min-width:0;overflow-wrap:anywhere}
+.u-talk time,#home .u-talk p button{flex:none;font-size:12px;color:var(--fg-3)}
+#home .u-talk p button{text-decoration:underline;min-height:28px}
+.u-talk form{display:flex;gap:8px;margin-top:6px}
+.u-talk input{flex:1;min-width:0;min-height:40px;font-size:16px}
+#home .u-talk form button{flex:none;padding:0 14px;border-radius:8px;background:var(--fg);color:var(--bg);font-weight:700;font-size:14px}
+#home .u-err{color:var(--warn);font-size:13px;margin-top:6px}
+
+.u-aw li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.u-aw li:first-child{border-top:0;padding-top:4px}
+.u-aw li>div{min-width:0}
+.u-aw em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--acc)}
+.u-aw b{display:block;font-size:16px;overflow-wrap:anywhere}
+.u-aw small{color:var(--fg-2);font-size:13px}
+
+.u-board{margin-top:36px}
+.u-board .h-hd{margin-bottom:10px}
+.u-days{display:flex;gap:3px;margin-top:4px}
+.u-days i{display:grid;gap:2px;width:12px}
+.u-days u{display:block;height:6px;border-radius:2px;background:var(--line);text-decoration:none}
+.u-days .m,.u-dot.m{--k:#ff9d4d}.u-days .t,.u-dot.t{--k:#6aa8ff}
+.u-days u:not([style$=":0"]){background:color-mix(in srgb,var(--k) calc(var(--v)*100%),var(--bg))}
+.t-key .u-dot{background:var(--k)}
+.old-link{color:inherit;font-size:inherit}
+.h-filts{flex:1 0 100%}
+.h-filts[hidden]{display:none}
+@media (max-width:640px){
+  .u-steps{gap:6px}
+  .u-step>b{font-size:14px}.u-step.p1>b{font-size:17px}
+  .u-step>small{font-size:12px}
+  .u-n{gap:10px}
+}

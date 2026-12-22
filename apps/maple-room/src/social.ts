@@ -59,6 +59,10 @@ export const SOCIAL_LIMITS = {
   commentsPerRoomPerDay: 200,
   /** 댓글 지우기 (편집 키): 방 시간당 */
   commentRemovesPerRoomPerHour: 120,
+  /** 반응: 방이 들고 있는 수 (7일치), 한 IP 분당, 같은 기기 시간당 */
+  reactsPerRoom: 2000,
+  reactsPerIpPerMinute: 30,
+  reactsPerTokenPerHour: 120,
   /** 찌르기를 남겨 두는 일수 (화면은 7일만 씀) */
   keepPokeDays: 7,
 } as const;
@@ -78,6 +82,17 @@ export function cleanShortText(raw: unknown, max: number): string | null {
   if (/https?\s*:|www\s*\.|:\s*\/\s*\/|[a-z0-9-]\s*[.。]\s*[a-z]{2,}\b/i.test(k)) return null;
   if (/\p{Nd}{4,}/u.test(k.replace(/[\s.\-_,()/:|~+*#]/g, ''))) return null;
   return s;
+}
+
+/** 소식 반응 고르기 (순번으로 저장, 뒤에만 더함) */
+export const REACTIONS = ['👍', '😂', '🔥', '👏', '😮', '😢'] as const;
+
+/** 반응 하나: 줄 열쇠, 기기 해시, REACTIONS 순번, 시각 */
+interface React {
+  k: string;
+  v: string;
+  e: number;
+  at: number;
 }
 
 /** 소식 댓글 20자 */
@@ -109,6 +124,8 @@ interface RoomSocial {
   pokes?: PokeIn[];
   /** 소식 한 줄 댓글 (옛 저장본에는 없음) */
   comments?: CommentIn[];
+  /** 소식 반응 (옛 저장본에는 없음) */
+  reacts?: React[];
 }
 
 interface State {
@@ -203,6 +220,7 @@ export class SocialStore {
     r.bets ??= [];
     r.pokes ??= [];
     r.comments ??= [];
+    r.reacts ??= [];
     return r;
   }
 
@@ -253,7 +271,8 @@ export class SocialStore {
       r.cheers.some((c) => c.d === day && c.v === voter) ||
       r.preds.some((p) => Math.abs(p.at - this.now()) < 86400e3 && p.v === voter) ||
       (r.pokes ?? []).some((p) => p.d === day && p.v === voter) ||
-      (r.comments ?? []).some((c) => c.v === voter && kstDate(c.at) === day)
+      (r.comments ?? []).some((c) => c.v === voter && kstDate(c.at) === day) ||
+      (r.reacts ?? []).some((c) => c.v === voter && kstDate(c.at) === day)
     );
   }
 
@@ -313,6 +332,34 @@ export class SocialStore {
     list.push({ id, k: line, v, name, text, at: this.now() });
     this.save();
     return { ok: true, id };
+  }
+
+  /** 소식 반응 켜고 끄기. 같은 기기는 줄마다 같은 반응 하나. 끄기는 상한 없음 (켠 만큼만 가능). 줄 확인은 부르는 쪽 */
+  react(code: string, day: string, token: string, line: string, e: number, on: boolean, ipKey: string): Result {
+    const v = VoteStore.voterKey(code, token);
+    this.prune(code, day);
+    const r = this.room(code), list = r.reacts!;
+    const had = list.findIndex((x) => x.k === line && x.v === v && x.e === e);
+    if (had >= 0 === on) return { ok: true };
+    if (!on) {
+      list.splice(had, 1);
+      this.save();
+      return { ok: true };
+    }
+    if (list.length >= SOCIAL_LIMITS.reactsPerRoom) return { ok: false, error: 'full' };
+    this.pruneMemory();
+    const ipHash = this.ipTags.tag(ipKey);
+    const gate = this.admit(
+      [
+        [`rx|${code}|${ipHash}`, SOCIAL_LIMITS.reactsPerIpPerMinute, 60e3],
+        [`rxh|${code}|${v}`, SOCIAL_LIMITS.reactsPerTokenPerHour, 3600e3],
+      ],
+      { code, day, voter: v, ipKey, seen: this.seenToday(r, day, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
+    list.push({ k: line, v, e, at: this.now() });
+    this.save();
+    return { ok: true };
   }
 
   /** 댓글 지우기 속도 (편집 키). 새 쓰기 상한과 따로 */
@@ -420,9 +467,9 @@ export class SocialStore {
       .filter((x): x is RarityEntry => !!x);
   }
 
-  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[]; pokes: PokeIn[]; comments: CommentIn[] } {
+  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[]; pokes: PokeIn[]; comments: CommentIn[]; reacts: React[] } {
     const r = this.state.rooms[code];
-    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [], pokes: r?.pokes ?? [], comments: r?.comments ?? [] };
+    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [], pokes: r?.pokes ?? [], comments: r?.comments ?? [], reacts: r?.reacts ?? [] };
   }
 
   /** 오래된 응원, 예측, 끝난 지 오래된 내기 정리 */
@@ -437,6 +484,7 @@ export class SocialStore {
     // 댓글은 단 시각에서 7일
     const cut = this.now() - COMMENT_RULES.keepDays * 86400e3;
     r.comments = r.comments!.filter((c) => c.at > cut);
+    r.reacts = r.reacts!.filter((c) => c.at > cut);
   }
 
   /** 하루 정리 주기 (server.ts 한 시간마다). 모든 방의 오래된 응원, 예측, 내기 */
