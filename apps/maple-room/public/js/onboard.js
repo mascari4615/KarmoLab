@@ -76,7 +76,7 @@ async function addOne(name, game) {
 
 async function addAll() {
   if (adding) return;
-  const entries = parseEntries($('obNicks').value, addGame ?? currentGame());
+  const entries = parseEntries($('obNicks').value, pickedGame());
   if (!entries.length) { say($('obAddMsg'), PANEL.empty, true); $('obNicks').focus(); return; }
   adding = true; stopNote = '';
   say($('obAddMsg'), '');
@@ -254,6 +254,7 @@ function mountPanel() {
     const b = e.target.closest('button[data-game]');
     if (!b || adding) return;
     addGame = b.dataset.game;
+    rows = []; stopNote = ''; $('obStatus').innerHTML = ''; say($('obAddMsg'), '');
     paintGames();
     $('obNicks').focus();
   };
@@ -261,11 +262,14 @@ function mountPanel() {
   $('addFriends').onclick = () => { userOpen = !userOpen; paint(); if (userOpen) $('obNicks').focus(); };
 }
 
+/** 고른 게임. 안 골랐으면 보는 게임, 거기 못 넣는 사람은 메이플 (닉네임을 Riot ID 로 읽지 않게) */
+const pickedGame = () => addGame ?? (ownerAdds(state.room, currentGame()) ? 'maple' : currentGame());
+
 /** 넣을 게임 고르기와 그에 맞는 입력 안내. 방에 게임이 하나뿐이면 고르는 줄을 숨김 */
 function paintGames() {
   const r = state.room;
   const games = r.games ?? [];
-  const now = addGame ?? currentGame();
+  const now = pickedGame();
   const box = $('obGames');
   box.classList.toggle('hide', games.length < 2);
   box.innerHTML = games.map((g) => `<button type="button" data-game="${esc(g.id)}" class="${g.id === now ? 'on' : ''}" aria-pressed="${g.id === now}">${esc(tIn(g.id, 'short'))}</button>`).join('');

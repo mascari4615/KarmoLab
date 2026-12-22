@@ -126,7 +126,7 @@ export const TABLE = { maple: MAPLE, tft: TFT };
 export const PANEL = {
   title: '친구 넣기',
   placeholder: '예: 꾸준토끼, 이름#KR1',
-  tft: '예: 이름#태그 (태그를 안 적으면 KR1)',
+  tft: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
   aria: '친구 닉네임이나 Riot ID 여러 개',
   empty: '닉네임이나 Riot ID 필요',
   // Riot ID 추가가 닫혀 있을 때 (방 응답 games[].ownerAdds)
