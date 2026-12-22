@@ -112,9 +112,9 @@ export function md(date: string): string {
 export function roomShell(q: string): string {
   return '<header class="bm-strip"><button type="button" class="bm-mbtn" data-act="menu" aria-label="메뉴" title="메뉴 (Esc)"><i></i><i></i><i></i></button>' +
     '<label class="bm-qbox">' + mark('find') + '<input id="bm-q" type="search" aria-label="검색" placeholder="검색" value="' + esc(q) + '" autocomplete="off"></label>' +
-    '<button type="button" class="bm-btn bm-fopen" data-act="filters" aria-controls="bm-filters">필터<b data-fcount></b></button>' +
-    '<div class="bm-group0" data-strip></div><div class="bm-group0 bm-tools" data-tools></div></header>' +
-    '<div class="bm-body"><div class="bm-left" data-left><aside class="bm-rail" data-rail aria-label="필터"></aside><section class="bm-feed"><div class="bm-fbar" data-fbar></div><div class="bm-scroll" data-scroll><div data-groups></div></div></section></div>' +
+    '<button type="button" class="bm-btn bm-fopen" data-act="decks" aria-controls="bm-conds" aria-expanded="false">덱</button>' +
+    '<div class="bm-group0 bm-tools" data-tools></div><div class="bm-conds" id="bm-conds" data-rail role="group" aria-label="조건" hidden></div></header>' +
+    '<div class="bm-body"><div class="bm-left" data-left><section class="bm-feed"><div class="bm-dayline" data-strip></div><div class="bm-fbar" data-fbar></div><div class="bm-scroll" data-scroll><div data-groups></div></div></section></div>' +
     '<div class="bm-split" data-split role="separator" tabindex="0" aria-orientation="vertical" aria-label="목록과 상세의 폭" title="끌어서 폭 조절, 두 번 눌러 처음대로" hidden></div>' +
     '<aside class="bm-detail" data-detail hidden aria-label="상세"></aside></div><div class="bm-toasts" data-toast></div>';
 }
@@ -143,11 +143,8 @@ export type RailData = {
   periods: Array<{ key: string; label: string; on: boolean }>;
 };
 
-/** 목록 고르기와 정렬 */
 export function toolsHtml(r: RailData): string {
-  return '<div class="bm-seg" role="group" aria-label="목록">' + r.scopes.map((s) =>
-    '<button type="button" data-chip="l:' + s.key + '" aria-pressed="' + s.on + '" title="' + esc(s.label) + ' ' + s.n + '건">' + esc(s.label) + '<span class="bm-n">' + s.n + '</span></button>').join('') + '</div>' +
-    '<select class="bm-sort" aria-label="정렬">' + r.sorts.map((s) => '<option value="' + s.key + '"' + (s.key === r.sort ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>';
+  return '<select class="bm-sort" aria-label="정렬">' + r.sorts.map((s) => '<option value="' + s.key + '"' + (s.key === r.sort ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>';
 }
 
 /** 아이콘 버튼. 이름과 건수는 가리키거나 초점이 가면 뜨고, 켜지면 옆에 보임 */
@@ -162,29 +159,22 @@ function row(label: string, body: string, cls = ''): string {
   return '<div class="bm-row' + cls + '" role="group" aria-label="' + esc(label) + '"><b>' + esc(label) + '</b><div class="bm-chips">' + body + '</div></div>';
 }
 
-const ROW_CHIPS = 8;
-
-/** 필터 판: 출처, 형태, 상태는 아이콘 한 줄, 나머지는 글자 칩 */
-export function railHtml(r: RailData, wide: ReadonlySet<string> = new Set()): string {
-  const form = r.tags.find((g) => g.axis === 'form');
+/** 검색 칸 밑에 뜨는 조건 목록. 덱 단추로 열면 덱만 */
+export function railHtml(r: RailData, mode: 'cond' | 'deck'): string {
+  const group = (axis: string): RailData['tags'][number] | undefined => r.tags.find((g) => g.axis === axis);
   const texts = (g: RailData['tags'][number], chips = g.chips): string => chips.map((c) => textChip('t:' + g.axis + ':' + c.key, c.key ? c.label : g.label + ' 없음', c.label, String(c.n), c.on)).join('');
-  let h = '<div class="bm-chipscroll" id="bm-filters"><div class="bm-rowline">';
+  const deck = group('deck'), topic = group('topic'), form = group('form');
+  if (mode === 'deck') return deck ? row(deck.label, texts(deck)) : '<p class="bm-nothing">덱 없음</p>';
+  let h = row('목록', r.scopes.map((s) => textChip('l:' + s.key, s.label, s.label, String(s.n), s.on)).join(''));
   h += row('출처', r.srcs.map((s) => iconChip('r:' + s.key, s.label, String(s.n), s.on, !s.n, srcMark(s.key))).join('') +
     (r.bot.n || r.bot.on ? iconChip('bot', '봇 포함', String(r.bot.n), r.bot.on, false, BOT_MARK) : ''));
   if (form) {
     h += row(form.label, FORMS.map((k) => ({ k, c: form.chips.find((c) => c.key === k) })).filter((x) => x.c).map(({ k, c }) => c ? iconChip('t:form:' + k, c.label, String(c.n), c.on, !c.n, formMark(k)) : '').join('') +
       texts(form, form.chips.filter((c) => !FORMS.includes(c.key))), ' is-form');
   }
-  h += row('상태', r.status.map((s) => iconChip('s:' + s.key, s.label, s.n, s.on, s.zero, mark(STATUS_MARK[s.key]))).join('')) + '</div><div class="bm-rowline">';
-  /* 글자 줄은 많이 쓰는 것 몇 개만. 켜 둔 칩은 늘 보이고, 분류 없음은 펼쳤을 때만 */
-  for (const g of r.tags) {
-    if (g.axis === 'form') continue;
-    const all = wide.has(g.axis);
-    const shown = all ? g.chips : g.chips.filter((c, i) => c.on || !c.key || i < ROW_CHIPS);
-    const rest = g.chips.length - shown.length;
-    h += row(g.label, texts(g, shown) + (rest || all ? '<button type="button" class="bm-chip bm-more" data-act="morerow" data-row="' + esc(g.axis) + '" aria-expanded="' + all + '" aria-label="' + esc(g.label) + (all ? ' 접기' : ' ' + rest + '개 더') + '">' + (all ? '접기' : '+' + rest) + '</button>' : ''));
-  }
-  return h + row('기간', r.periods.map((p) => textChip('c:' + p.key, p.label, p.label, '', p.on)).join('')) + '</div></div>';
+  h += row('상태', r.status.map((s) => iconChip('s:' + s.key, s.label, s.n, s.on, s.zero, mark(STATUS_MARK[s.key]))).join(''));
+  if (topic) h += row(topic.label, texts(topic));
+  return h + row('기간', r.periods.map((p) => textChip('c:' + p.key, p.label, p.label, '', p.on)).join(''));
 }
 
 export function emptyHtml(kind: 'query' | 'failday' | 'filter' | 'scope', date: string): string {

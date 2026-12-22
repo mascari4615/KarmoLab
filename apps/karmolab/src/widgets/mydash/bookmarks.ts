@@ -545,8 +545,10 @@ import type { TagGroup } from './bookmark-detail';
     for (const a of axes) if (a && typeof a.key === 'string') axisByKey.set(a.key, a);
 
     function axisLabel(key: string): string {
+      if (key === 'deck') return '덱';
+      if (key === 'topic') return '태그';
       const a = axisByKey.get(key);
-      return (a && text(a.label)) || (key === 'deck' ? '덱' : key);
+      return (a && text(a.label)) || key;
     }
     /** 그 축에서 고를 수 있는 값. retired 는 새로 못 고름 (이미 달린 항목에는 그대로 보임) */
     function axisPicks(key: string): Array<{ key: string; label: string }> {
@@ -638,6 +640,11 @@ import type { TagGroup } from './bookmark-detail';
         /* 같은 갈래에 둘 다 있으면 늦은 쪽. 시각이 같으면 개별이 이긴다 */
         const win = !a ? b : !b ? a : evAt(a) >= evAt(b) ? a : b;
         if (win) applyEvent(s, win);
+      }
+      /* 영역과 왜 담았나는 덱으로 보임. 원래 값은 그대로 두고, 덱을 한 번이라도 고치면 그 목록이 정본 */
+      if (!mine?.get('deck') && !theirs?.get('deck')) {
+        const extra = [...s.intent.map((v) => valueLabel('intent', v)), ...(s.domain ? [valueLabel('domain', s.domain)] : [])];
+        s.deck = [...new Set([...s.deck, ...extra])];
       }
       return s;
     }
@@ -743,12 +750,10 @@ import type { TagGroup } from './bookmark-detail';
         const s = stateOf(it as Item);
         if (axis === 'deck') return s.deck;
         if (axis === 'topic') return s.topic;
-        if (axis === 'intent') return s.intent;
-        if (axis === 'domain') return s.domain ? [s.domain] : [];
         return axisValues(it as Item, axis);
       },
       axisLabel, tagLabel: valueLabel,
-      tagChoices: () => [{ axis: 'deck' as const, label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: false })) }, ...(['topic', 'domain', 'intent'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) }))].filter((g) => g.chips.length),
+      tagChoices: () => [{ axis: 'deck' as const, label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: false })) }, ...(['topic'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) }))].filter((g) => g.chips.length),
       sendJudge: (id, events) => sendBatch(id, events.map((e) => e.type === 'priority' ? makeEvent('priority', id, { priority: e.priority }) : makeEvent('status', id, { status: e.status }))),
       sendNote: (id, note) => sendBatch(id, [makeEvent('note', id, { note })]),
       sendTag: (id, tag) => sendBatch(id, tagEvents(id, tag)),
@@ -838,8 +843,8 @@ import type { TagGroup } from './bookmark-detail';
     }
     function tagGroupsOf(it: Item): TagGroup[] {
       const s = stateOf(it);
-      const make = (axis: 'intent' | 'topic' | 'domain', on: (v: string) => boolean): TagGroup => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ key: p.key, label: p.label, on: on(p.key) })) });
-      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('intent', (v) => s.intent.indexOf(v) >= 0), make('topic', (v) => s.topic.indexOf(v) >= 0), make('domain', (v) => s.domain === v)];
+      const make = (axis: 'topic', on: (v: string) => boolean): TagGroup => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ key: p.key, label: p.label, on: on(p.key) })) });
+      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('topic', (v) => s.topic.indexOf(v) >= 0)];
     }
     /** 보내기가 안 끝난 갈래 중 더 나쁜 쪽 */
     function worse(a: SendResult, b: SendResult): SendResult {

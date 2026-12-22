@@ -30,7 +30,6 @@ import type { Scope, Status } from './bookmark-room-data';
 const SORT_KEY = 'karmolab.mydash.bm.sort';
 const SCOPE_KEY = 'karmolab.mydash.bm.scope';
 /** PC 에서 필터 판을 접어 둠, 상세를 화면 가득 봄 */
-const FOLD_KEY = 'karmolab.mydash.bm.fold';
 const WIDE_KEY = 'karmolab.mydash.bm.wide';
 const ROOM = 'bookmarks';
 const FIRST_LIMIT = 40;
@@ -75,18 +74,16 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   const el = (name: string): HTMLElement => wrap.querySelector('[data-' + name + ']') as HTMLElement;
   const stripEl = el('strip'), railEl = el('rail'), fbarEl = el('fbar'), scrollEl = el('scroll'), groupsEl = el('groups'), detailEl = el('detail'), splitEl = el('split'), toastEl = el('toast'), toolsEl = el('tools');
   mountSplit(splitEl, splitEl.parentElement as HTMLElement);
-  const foldBtn = wrap.querySelector('[data-act="filters"]') as HTMLElement;
-  function showFilters(on: boolean): void { wrap.classList.toggle('filters-open', on); foldBtn.setAttribute('aria-expanded', String(on)); }
-  /** 글자 필터 줄을 펴 두나. 고른 적이 없으면 접음 */
-  function restFilters(): boolean {
-    if (isPhone()) return false;
-    let kept: string | null = null;
-    try { kept = localStorage.getItem(FOLD_KEY); } catch { /* 저장 막힘 */ }
-    return kept === null ? false : !kept;
+  const deckBtn = wrap.querySelector('[data-act="decks"]') as HTMLElement;
+  /** 검색 칸 밑에 뜬 목록. 비었으면 닫힘 */
+  let panel: '' | 'cond' | 'deck' = '';
+  function openPanel(next: '' | 'cond' | 'deck'): void {
+    if (next === panel) return;
+    panel = next;
+    railEl.hidden = !panel;
+    deckBtn.setAttribute('aria-expanded', String(panel === 'deck'));
+    if (panel) paintRail();
   }
-  showFilters(restFilters());
-  /** 칩을 다 펼친 글자 줄 */
-  const wideRows = new Set<string>();
 
   const days = (): string[] => dayList(table, store.reportDays(), today);
   const known = (d: string): Day | null => store.known(d);
@@ -122,11 +119,11 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function paintRail(): void {
     const data = railData(m, S);
     const key = focusKey();
-    const top = railEl.querySelector('.bm-chipscroll')?.scrollTop || 0;
-    railEl.innerHTML = railHtml(data, wideRows);
-    (railEl.querySelector('.bm-chipscroll') as HTMLElement).scrollTop = top;
+    const top = railEl.scrollTop;
+    /* 닫혀 있어도 그려 둠. 열 때 바로 보이고 숫자가 늘 최신 */
+    railEl.innerHTML = railHtml(data, panel || 'cond');
+    railEl.scrollTop = top;
     toolsEl.innerHTML = toolsHtml(data);
-    (foldBtn.querySelector('[data-fcount]') as HTMLElement).textContent = String(activeFilters(m, S).length || '');
     refocus(key);
   }
   /** 검색어를 바꿈 (칸 값은 건드리지 않음, 비우기는 칸도 비움) */
@@ -145,9 +142,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     return { id: it.id, src: it.src || '', bot: isBotItem(it), title: m.title(it), pic, who: m.who(it), time: seen?.time || '',
       judge: judgeOf(m.stateOf(it)), pending: m.isPending(it), form: m.tagsOf(it, 'form')[0] || '', selected: S.cur === it.id, picked: picker.has(it.id), tags: cardTags(it) };
   }
-  /** 카드에는 덱, 주제, 영역만, 셋까지 (같은 이름은 한 번) */
+  /** 카드에는 덱과 태그만, 셋까지 (같은 이름은 한 번) */
   function cardTags(it: RoomItem): Array<{ key: string; label: string }> {
-    return (['deck', 'topic', 'domain'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
+    return (['deck', 'topic'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
       .filter((x, i, all) => all.findIndex((y) => y.label === x.label) === i).slice(0, 3);
   }
   function seenFor(it: RoomItem): Seen | undefined {
@@ -246,8 +243,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function paintDetail(): void {
     const it = S.open && S.open !== 'convo' ? byId.get(S.open) : undefined;
     if (S.open && S.open !== 'convo' && !it) S.open = '';
-    /* 상세가 열려 있는 동안은 글자 필터 줄을 접어 내용에 높이를 줌 (필터 버튼으로 다시 폄) */
-    if (!!S.open !== wrap.classList.contains('has-detail')) showFilters(S.open ? false : restFilters());
+    if (S.open) openPanel('');
     wrap.classList.toggle('has-detail', !!S.open);
     wrap.classList.toggle('is-wide', !!S.open && S.wide);
     detailEl.hidden = splitEl.hidden = !S.open;
@@ -603,13 +599,12 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   /** 상세에서 분류를 바꿔 목록의 조건에 안 맞게 된 카드가 있을 수 있음 (상세를 닫을 때 다시 거름) */
   let retagged = false;
-  async function tagToggle(axis: 'deck' | 'intent' | 'topic' | 'domain', value: string): Promise<void> {
+  async function tagToggle(axis: 'deck' | 'topic', value: string): Promise<void> {
     const it = byId.get(S.open);
     if (!it) return;
     const s = m.stateOf(it);
     const tag = { intent: s.intent.slice(), topic: s.topic.slice(), deck: s.deck.slice(), domain: s.domain };
-    if (axis === 'domain') tag.domain = tag.domain === value ? null : value;
-    else { const list2 = tag[axis]; const at = list2.indexOf(value); if (at >= 0) list2.splice(at, 1); else list2.push(value); }
+    const list2 = tag[axis]; const at = list2.indexOf(value); if (at >= 0) list2.splice(at, 1); else list2.push(value);
     /* 화면 값은 보내기 시작할 때 이미 바뀜. 네트워크를 기다리지 않고 먼저 그리고, 실패하면 되돌아온 값으로 다시 */
     const repaint = (): void => { paintDetail(); replaceCard(it.id); paintCur(false); paintChrome(); };
     retagged = true;
@@ -621,6 +616,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
 
   wrap.addEventListener('click', onClick);
   function onClick(e: MouseEvent): void {
+    const at = e.target as HTMLElement;
+    if (at.id === 'bm-q') return openPanel('cond');
+    if (panel && !at.closest('.bm-conds, [data-act="decks"]')) openPanel('');
     const t = (e.target as HTMLElement).closest<HTMLElement>('button, [data-open], a');
     if (S.pick && !(e.target as HTMLElement).closest('.bm-pop') && !(e.target as HTMLElement).closest('[data-act="dpick"]')) { S.pick = false; paintStrip(); }
     const card = (e.target as HTMLElement).closest<HTMLElement>('.bm-card');
@@ -629,6 +627,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (!t && card) return openDetail(card.dataset.id || '');
     if (!t || t.tagName === 'A') return;
     const act = t.dataset.act;
+    if (act === 'decks') return openPanel(panel === 'deck' ? '' : 'deck');
     if (t.dataset.day) return setDate(t.dataset.day);
     if (picker.button(t)) return;
     if (t.dataset.un !== undefined) return dropFilter(t.dataset.un);
@@ -636,7 +635,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (t.dataset.arr) return arrClick(t.dataset.arr);
     if (t.dataset.chip) return chipClick(t.dataset.chip);
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }
-    if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'deck' | 'intent' | 'topic' | 'domain', t.dataset.value || '');
+    if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'deck' | 'topic', t.dataset.value || '');
     /* 판정 버튼은 상세에만 있음 */
     if (t.dataset.j) return void judge(t.dataset.j as Judge, S.open);
     if (t.dataset.open) { S.cur = t.dataset.open; return openDetail(t.dataset.open); }
@@ -649,17 +648,6 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     else if (act === 'close') closeDetail();
     else if (act === 'prev') move(-1);
     else if (act === 'nextc') move(1);
-    else if (act === 'filters') {
-      const on = !wrap.classList.contains('filters-open');
-      showFilters(on);
-      if (!isPhone() && !S.open) setFlag(FOLD_KEY, !on);
-    }
-    else if (act === 'morerow') {
-      const k = t.dataset.row || '';
-      if (!wideRows.delete(k)) wideRows.add(k);
-      paintRail();
-      railEl.querySelector<HTMLElement>('[data-act="morerow"][data-row="' + CSS.escape(k) + '"]')?.focus({ preventScroll: true });
-    }
     else if (act === 'wide') setWide(!S.wide);
     else if (act === 'scopeall') { setScope('all'); refilter(); }
     else if (act === 'reset') resetFilters();
@@ -684,7 +672,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   });
   wrap.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.id !== 'bm-q' || composing || (e as InputEvent).isComposing) return;
+    if (t.id !== 'bm-q') return;
+    openPanel('');
+    if (composing || (e as InputEvent).isComposing) return;
     runQuery(t.value);
   });
   wrap.addEventListener('change', (e) => {
@@ -709,6 +699,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const tg = e.target as HTMLElement | null;
     const tag = tg ? tg.tagName : '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!tg?.isContentEditable;
+    if (tg?.id === 'bm-q' && e.key === 'ArrowDown') { e.preventDefault(); openPanel('cond'); return; }
+    if (panel && e.key === 'Escape') { e.preventDefault(); openPanel(''); return; }
     if (typing) { if (e.key === 'Escape') {
         /* 편집기의 / 메뉴가 먼저 쓴 Esc. 초점을 빼면 이어 친 글자가 판정 단축키가 됨 */
         if (e.defaultPrevented && tg?.closest('.bm-doc')) return;

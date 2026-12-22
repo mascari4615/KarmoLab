@@ -6,9 +6,9 @@ import type { JudgeEvent } from './bookmark-judge';
 import type { CardPic } from './bookmark-view';
 import type { DetailData, TagGroup } from './bookmark-detail';
 
-/** 거르기에 쓰는 태그 칸 (필터 판의 차례) */
-export type TagAxis = 'deck' | 'topic' | 'domain' | 'form' | 'intent';
-export const TAG_AXES: readonly TagAxis[] = ['deck', 'topic', 'domain', 'form', 'intent'];
+/** 거르기에 쓰는 칸. 덱 (사람이 묶은 것), 태그 (topic), 형태. 영역과 왜 담았나는 덱에 합쳐 보임 */
+export type TagAxis = 'deck' | 'topic' | 'form';
+export const TAG_AXES: readonly TagAxis[] = ['form', 'topic', 'deck'];
 export type Tagging = { intent: string[]; topic: string[]; deck: string[]; domain: string | null };
 export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
 export type RoomState = { intent: string[]; topic: string[]; deck: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };

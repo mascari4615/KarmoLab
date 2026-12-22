@@ -90,7 +90,7 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 .bm-wm { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; background: var(--bm-navy); color: var(--bm-white); font-weight: 800; font-size: var(--f1); line-height: 1; }
 
 /* 도구 줄 */
-.bm-strip { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bm-glass-strong); border-bottom: 1px solid var(--bm-line); }
+.bm-strip { position: relative; z-index: 8; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bm-glass-strong); border-bottom: 1px solid var(--bm-line); }
 .bm-group0 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bm-tools { margin-left: auto; }
 .bm-seg { display: flex; }
@@ -121,7 +121,7 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 .bm [aria-pressed="true"] > .bm-n { color: inherit; }
 .bm-dtext[aria-expanded="true"] { background: var(--bm-soft); }
 .bm-warnb { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; border: 2px solid var(--bm-navy); background: var(--bm-card); font-weight: 800; }
-.bm-pop { position: absolute; z-index: 20; left: -1px; top: 44px; width: 320px; max-height: calc(100dvh - 96px); overflow-y: auto; scrollbar-width: thin; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px; background: var(--bm-card); border: 1px solid var(--bm-line); box-shadow: var(--bm-shadow); }
+.bm-pop { position: absolute; z-index: 20; left: -1px; top: 44px; width: 320px; max-height: calc(100dvh - 180px); overflow-y: auto; scrollbar-width: thin; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px; background: var(--bm-card); border: 1px solid var(--bm-line); box-shadow: var(--bm-shadow); }
 .bm-pop button { height: 56px; display: grid; place-items: center; align-content: center; border: 1px solid var(--bm-line); font-variant-numeric: tabular-nums; position: relative; background: var(--bm-card); color: var(--bm-text); }
 .bm-pop button:hover { background: var(--bm-soft); }
 .bm-pop button b { font-size: var(--f2); font-weight: 800; line-height: 1.2; }
@@ -130,14 +130,13 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 .bm-pop button[aria-pressed="true"] { border-color: var(--bm-accent); box-shadow: inset 0 -3px 0 var(--bm-accent); }
 
 /* 필터 판: 아이콘 한 줄, 글자 칩 한 줄. 필터 버튼으로 글자 줄을 접음 */
-.bm-rail { position: relative; z-index: 2; flex: none; background: var(--bm-glass-strong); border-bottom: 1px solid var(--bm-line); }
-.bm-chipscroll { display: grid; gap: 8px; max-height: 40vh; padding: 8px 16px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
-.bm:not(.filters-open) .bm-chipscroll { max-height: none; overflow: visible; }
-.bm-rowline { display: flex; flex-wrap: wrap; gap: 8px 32px; }
-.bm:not(.filters-open) .bm-rowline + .bm-rowline { display: none; }
-.bm-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.bm-row > b { flex: none; font-size: var(--f1); font-weight: 700; color: var(--bm-text2); }
+.bm-conds { position: absolute; z-index: 20; left: 16px; right: 16px; top: calc(100% - 4px); max-width: 960px; max-height: 60vh; overflow-y: auto; scrollbar-width: thin; display: grid; gap: 12px; padding: 16px; background: var(--bm-card); border: 1px solid var(--bm-line); box-shadow: var(--bm-shadow); }
+.bm-conds[hidden] { display: none; }
+.bm-row { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.bm-row > b { flex: none; width: 40px; line-height: 40px; font-size: var(--f1); font-weight: 700; color: var(--bm-text2); }
 .bm-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.bm-nothing { margin: 0; color: var(--bm-text2); }
+.bm-dayline { position: relative; z-index: 6; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; }
 .bm-f { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; height: 48px; padding: 0 9px; border: 1px solid var(--bm-line); background: var(--bm-card); font-weight: 700; white-space: nowrap; }
 .bm-f:hover:not(:disabled) { border-color: var(--bm-accent); }
 .bm .bm-f:disabled { opacity: 1; }
@@ -159,8 +158,6 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 
 .bm-body { flex: 1; min-height: 0; display: flex; }
 .bm-left { flex: 1 1 0; min-width: min(424px, 45%); display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
-/* 상세 옆에서 좁아진 목록은 필터 버튼을 눌러야 판이 나옴 (켜진 조건은 목록 위 칩에 보임) */
-@media (min-width: 641px) { @container (max-width: 840px) { .bm.has-detail:not(.filters-open) .bm-rail { display: none; } } }
 
 /* 켜진 조건 */
 .bm-on { display: inline-flex; align-items: center; gap: 8px; height: 40px; max-width: 240px; padding: 0 12px; border: 1px solid var(--bm-accent); background: var(--bm-accent); color: var(--bm-on-ink); font-weight: 700; white-space: nowrap; overflow: hidden; }
@@ -337,7 +334,7 @@ button.bm-dpic { cursor: zoom-in; }
   .bm-mbtn { width: 48px; height: 48px; }
   .bm-strip { padding: 8px; }
   .bm-qbox { flex: 1 1 0; max-width: none; }
-  .bm-group0 { flex: 1 1 100%; }
+  .bm-dayline .bm-dnav, .bm-dayline .bm-arrs { flex: 1 1 100%; }
   .bm-dnav { flex: 1; }
   .bm-dtext { flex: 1; }
   .bm-tools { flex-wrap: nowrap; margin: 0; }
@@ -353,15 +350,10 @@ button.bm-dpic { cursor: zoom-in; }
   .bm-btn { min-width: 48px; }
   .bm-dtop { height: 64px; }
   .bm-dnav { position: static; }
-  .bm-pop { left: 8px; right: 8px; top: 120px; width: auto; max-height: calc(100dvh - 136px); }
+  .bm-pop { left: 0; right: 0; top: 52px; width: auto; max-height: calc(100dvh - 240px); }
   .bm-feed { padding: 8px 8px 0; }
-  .bm-chipscroll { padding: 8px; max-height: 50vh; }
-  .bm-row { align-items: flex-start; gap: 8px; }
+  .bm-conds { left: 8px; right: 8px; padding: 8px; }
   .bm-row > b { width: 32px; line-height: 48px; }
-  .bm-rowline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  /* 접힌 동안은 출처와 상태만 */
-  .bm:not(.filters-open) .bm-row.is-form { display: none; }
-  .bm:not(.filters-open) .bm-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   /* 분류 판은 아래에 붙여 추가 버튼이 늘 보이게 */
   .bm-pmenu { position: fixed; z-index: 20; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: calc(100% - 16px); grid-template-rows: minmax(0, 1fr) auto; }
   .bm-ctag { height: 36px; padding-right: 12px; }
