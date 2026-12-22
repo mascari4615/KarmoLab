@@ -126,6 +126,7 @@ export const TABLE = { maple: MAPLE, tft: TFT };
 export const PANEL = {
   title: '친구 넣기',
   placeholder: '예: 꾸준토끼, 이름#KR1',
+  tft: '예: 이름#태그 (태그를 안 적으면 KR1)',
   aria: '친구 닉네임이나 Riot ID 여러 개',
   empty: '닉네임이나 Riot ID 필요',
   // Riot ID 추가가 닫혀 있을 때 (방 응답 games[].ownerAdds)
@@ -186,10 +187,10 @@ export function sectionAllowed(game, html) {
 
 // ---- Riot ID (롤토체스) ----
 
-// 서버 store.ts isValidRiotId 와 같은 규칙. 게임 이름 3~16자 (글자, 숫자, _ . -, 낱말 사이 공백 하나), 태그 영문 숫자 3~5자.
+// 서버 store.ts isValidRiotId 와 같은 규칙. 게임 이름 3~16자 (글자, 숫자, _ . -, 낱말 사이 공백 하나), 태그 글자와 숫자 3~5자 (한글, 일본어 태그가 실제로 있음).
 // 검사 전에 NFC 로 합침 (조합형 한글이 글자 수에서 달라지지 않게)
 const RIOT_NAME = /^[\p{L}\p{M}\p{N}_.-]+(?: [\p{L}\p{M}\p{N}_.-]+)*$/u;
-const RIOT_TAG = /^[A-Za-z0-9]{3,5}$/;
+const RIOT_TAG = /^[\p{L}\p{M}\p{N}]{3,5}$/u;
 const RIOT_NAME_MIN = 3, RIOT_NAME_MAX = 16;
 // 메이플 닉네임 (서버 store.ts isValidNickname 과 같은 규칙)
 const NICK = /^[\p{L}\p{N}]{1,12}$/u;
@@ -225,7 +226,7 @@ export function parseRiotIds(text) {
  * 붙여 넣은 글 -> [{ name, game }]. 쉼표와 줄바꿈으로 나눈 조각 중 '#' 이 있으면 Riot ID (띄어쓰기 유지, tft),
  * 없으면 닉네임 (띄어쓰기 등으로 더 나눔, maple). 게임마다 대소문자 무시 중복 제거
  */
-export function parseEntries(text) {
+export function parseEntries(text, game = DEFAULT_GAME) {
   const seen = new Set();
   const out = [];
   const push = (name, game) => {
@@ -237,9 +238,11 @@ export function parseEntries(text) {
   for (const chunk of String(text ?? '').split(/[\r\n,，;]+/u)) {
     const s = chunk.trim();
     if (!s) continue;
-    if (s.includes('#')) {
-      const p = splitRiotId(s);
-      push(p ? `${p.name}#${p.tag}` : s, 'tft');
+    // 롤토체스를 고른 채 태그 없이 적으면 한국 기본 태그로 찾아 봄 (Riot 은 이름만으로 찾는 조회가 없음)
+    if (game === 'tft' || s.includes('#')) {
+      const full = s.includes('#') ? s : `${s}#KR1`;
+      const p = splitRiotId(full);
+      push(p ? `${p.name}#${p.tag}` : full, 'tft');
     } else for (const raw of s.split(/[\s、/|]+/u)) push(raw.trim().replace(/^@/, ''), 'maple');
   }
   return out;

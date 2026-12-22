@@ -39,10 +39,12 @@ describe('서버 Riot ID 검사: NFC 먼저', () => {
     assert.equal(isValidRiotId(nfd('힣'.repeat(17)) + '#KR1'), false);
   });
 
-  it('앞뒤 공백은 뗌, 태그는 영문 숫자만 (한글 태그 거절)', () => {
+  it('앞뒤 공백은 뗌, 태그는 글자와 숫자 (한글, 일본어 태그가 실제로 있음)', () => {
     assert.equal(isValidRiotId('  Kim#KR1  '), true);
-    assert.equal(isValidRiotId('가나다#한국1'), false);
-    assert.equal(isValidRiotId('가나다#KR１'), false);
+    assert.equal(isValidRiotId('메까이#메까이'), true);
+    assert.equal(isValidRiotId('영 웅#星詠み'), true);
+    assert.equal(isValidRiotId('가나다#K_1'), false);
+    assert.equal(isValidRiotId('가나다#KR'), false);
   });
 
   it('HTTP: 조합형 짧은 이름은 400 이고 Riot 를 부르지 않음', async () => {
@@ -79,10 +81,16 @@ describe('화면 Riot ID 검사 (games.js)', () => {
     assert.deepEqual(g.parseRiotIds(nfd('가나다') + '#KR1'), ['가나다#KR1']);
   });
 
-  it('한글 등 영문 숫자 밖 태그는 거절 (서버와 같음)', () => {
-    assert.equal(g.isRiotId('가나다#한국1'), false);
-    assert.equal(g.isRiotId('가나다#ＫＲ１'), false);
-    assert.equal(g.validName('tft', '가나다#한국1'), false);
+  it('한글, 일본어 태그를 받고 기호는 거절 (서버와 같음)', () => {
+    assert.equal(g.isRiotId('메까이#메까이'), true);
+    assert.equal(g.isRiotId('영 웅#星詠み'), true);
+    assert.equal(g.isRiotId('가나다#K_1'), false);
+    assert.equal(g.validName('tft', '가나다#한국1'), true);
+  });
+
+  it('롤토체스를 고르면 태그 없는 이름은 KR1 로 찾음', () => {
+    assert.deepEqual(g.parseEntries('영 웅, 메까이#메까이', 'tft'), [{ name: '영 웅#KR1', game: 'tft' }, { name: '메까이#메까이', game: 'tft' }]);
+    assert.deepEqual(g.parseEntries('꾸준토끼', 'maple'), [{ name: '꾸준토끼', game: 'maple' }]);
   });
 
   it('같은 입력은 서버와 화면이 같은 쪽으로 판정 (이름 글자 종류, 길이, 태그)', () => {

@@ -287,7 +287,7 @@ export const cleanRoomName = (raw: unknown): string => {
 };
 
 /**
- * 라이엇 ID = 'gameName#tagLine'. gameName 3~16자 (글자, 숫자, 공백, _ . -, 앞뒤 공백 없음), tagLine 영숫자 3~5자.
+ * 라이엇 ID = 'gameName#tagLine'. gameName 3~16자 (글자, 숫자, 공백, _ . -, 앞뒤 공백 없음), tagLine 글자와 숫자 3~5자 (한글, 일본어 포함).
  * 글자 수는 글자 단위 (한글 1자 = 1)
  */
 export const isValidRiotId = (raw: unknown): raw is string => {
@@ -299,7 +299,7 @@ export const isValidRiotId = (raw: unknown): raw is string => {
   const name = text.slice(0, at);
   const tag = text.slice(at + 1);
   const length = Array.from(name).length;
-  return length >= 3 && length <= 16 && /^[\p{L}\p{M}\p{N}_.-]+(?: [\p{L}\p{M}\p{N}_.-]+)*$/u.test(name) && /^[A-Za-z0-9]{3,5}$/.test(tag);
+  return length >= 3 && length <= 16 && /^[\p{L}\p{M}\p{N}_.-]+(?: [\p{L}\p{M}\p{N}_.-]+)*$/u.test(name) && /^[\p{L}\p{M}\p{N}]{3,5}$/u.test(tag);
 };
 
 /** 게임별 멤버 입력 검사. 메이플은 닉네임 규칙 그대로 */

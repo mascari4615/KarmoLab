@@ -620,7 +620,7 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 
 입력과 신원
 
-- 멤버 추가 본문은 메이플과 같은 `{ nickname }` 칸에 라이엇 ID `gameName#tagLine`. 검증은 방의 게임으로 분기 (`store.ts isValidMemberInput`): gameName 3~16자 (글자, 숫자, 공백, `_ . -`, 앞뒤 공백 없음) + `#` + tagLine 영숫자 3~5자. 메이플 닉네임 규칙은 그대로
+- 멤버 추가 본문은 메이플과 같은 `{ nickname }` 칸에 라이엇 ID `gameName#tagLine`. 검증은 방의 게임으로 분기 (`store.ts isValidMemberInput`): gameName 3~16자 (글자, 숫자, 공백, `_ . -`, 앞뒤 공백 없음) + `#` + tagLine 글자와 숫자 3~5자 (한글, 일본어 포함). 화면의 추가 칸은 게임을 먼저 고르고, 롤토체스에서 태그를 안 적으면 `#KR1` 로 찾음 (Riot 은 이름만으로 찾는 조회가 없음). 메이플 닉네임 규칙은 그대로
 - 멤버 키 `id` = puuid 앞 12자 (메이플 ocid 앞 12자와 같은 길이), 중복 판정도 이 키와 riotId (대소문자 무시). 저장한 `name` = gameName 만, `riotId` = 전체 (조회용, 서버 전용), `puuid` = 전체 (서버 전용). TFT 멤버에는 `ocid` 가 없어 넥슨 수집기 (주간, 장비, 심볼) 가 건너뜀
 - 못 찾음 = `resolveId` 가 `'missing'` (404 `not_found`, 한 시간 기억). 키 만료 = Error `no_key` (503), 호출 한도 = `quota` (429), Riot 서버 오류 = 일시 오류 (502 `upstream`), 계량기 상한 = `budget` (503)
 

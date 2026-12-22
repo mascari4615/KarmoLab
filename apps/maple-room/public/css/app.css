@@ -588,3 +588,4 @@ a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;s
 /* 오늘 점수가 줄어든 줄 (롤토체스): 올라간 초록과 다른 부드러운 붉은색 + 아래 화살표. 쉼보다 눈에 띄고 오름보다 조용하게 */
 .xp .today.down,.rs-g.down{color:color-mix(in srgb,var(--down) 78%,var(--fg-3))}
 .xp .today.down .dn{display:inline-block;width:.8em;height:.8em;margin-right:2px;vertical-align:-.05em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ob-games{align-self:flex-start;margin-bottom:var(--sp-2)}

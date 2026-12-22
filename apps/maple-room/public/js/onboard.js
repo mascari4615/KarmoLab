@@ -43,6 +43,8 @@ let rows = [];
 let adding = false;
 // 친구 추가 칸을 사용자가 열어 둔 동안 (이 화면에서만). 방에 친구가 있으면 기본은 접힘
 let userOpen = false;
+// 넣을 게임. 칸을 열 때는 보는 게임, 그 뒤는 사용자가 고른 것
+let addGame = null;
 let stopNote = '';
 // 칸의 상태가 어느 방 것인지 (방이 바뀌면 비움)
 let panelCode = '';
@@ -74,7 +76,7 @@ async function addOne(name, game) {
 
 async function addAll() {
   if (adding) return;
-  const entries = parseEntries($('obNicks').value);
+  const entries = parseEntries($('obNicks').value, addGame ?? currentGame());
   if (!entries.length) { say($('obAddMsg'), PANEL.empty, true); $('obNicks').focus(); return; }
   adding = true; stopNote = '';
   say($('obAddMsg'), '');
@@ -218,6 +220,7 @@ function panelHtml() {
   </div>
   <div class="ob-step" id="obStep1">
     <h2 class="ob-h"><span class="ob-n">1</span><span>${PANEL.title}</span> <small class="ob-count num" id="obCount"></small></h2>
+    <div class="seg ob-games" id="obGames" role="group" aria-label="넣을 게임"></div>
     <textarea id="obNicks" rows="2" maxlength="400" placeholder="${esc(PANEL.placeholder)}" aria-label="${esc(PANEL.aria)}" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <button type="button" id="obAdd" class="primary ob-wide">방에 넣기</button>
     <p class="msg" id="obAddMsg" aria-live="polite"></p>
@@ -246,9 +249,29 @@ function mountPanel() {
   $('obShare').onclick = shareView;
   $('obCopyView').onclick = () => copyText(viewShareUrl(), $('obShareMsg'), '보기 링크');
   $('obCopyEdit').onclick = () => copyText(editUrl(), $('obEditMsg'), '편집 링크');
-  $('obDone').onclick = () => { userOpen = false; paint(); };
+  $('obDone').onclick = () => { userOpen = false; addGame = null; paint(); };
+  $('obGames').onclick = (e) => {
+    const b = e.target.closest('button[data-game]');
+    if (!b || adding) return;
+    addGame = b.dataset.game;
+    paintGames();
+    $('obNicks').focus();
+  };
   // 머리의 친구 추가 아이콘: 칸을 열고 닫음. 친구가 있는 방은 평소 접혀 있음
   $('addFriends').onclick = () => { userOpen = !userOpen; paint(); if (userOpen) $('obNicks').focus(); };
+}
+
+/** 넣을 게임 고르기와 그에 맞는 입력 안내. 방에 게임이 하나뿐이면 고르는 줄을 숨김 */
+function paintGames() {
+  const r = state.room;
+  const games = r.games ?? [];
+  const now = addGame ?? currentGame();
+  const box = $('obGames');
+  box.classList.toggle('hide', games.length < 2);
+  box.innerHTML = games.map((g) => `<button type="button" data-game="${esc(g.id)}" class="${g.id === now ? 'on' : ''}" aria-pressed="${g.id === now}">${esc(tIn(g.id, 'short'))}</button>`).join('');
+  $('obNicks').placeholder = now === 'tft' && !ownerAdds(r, 'tft') ? PANEL.tft : PANEL.nickOnly;
+  // 고른 게임에 못 넣는 이유는 넣어 보기 전에
+  if (!rows.length) $('obHints').innerHTML = ownerAdds(r, now) ? `<p class="ob-hint">${esc(addBlocked(r, now))}</p>` : '';
 }
 
 /** 방이 그려질 때마다 (core.js afterRender). 편집 줄과 안내 칸 보이기를 여기서 정함 */
@@ -260,7 +283,7 @@ function paint() {
   // 다른 방으로 옮겼으면 앞 방에서 열어 둔 칸, 이름 줄, 입력 글을 비움
   if (panelCode !== code()) {
     panelCode = code();
-    if (!adding) { userOpen = false; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; $('obMates').innerHTML = ''; say($('obAddMsg'), ''); }
+    if (!adding) { userOpen = false; addGame = null; rows = []; stopNote = ''; $('obNicks').value = ''; $('obStatus').innerHTML = ''; $('obHints').innerHTML = ''; $('obMates').innerHTML = ''; say($('obAddMsg'), ''); }
   }
   const demo = isDemo(), canEdit = Boolean(r.canEdit) && !demo;
   // 편집 링크로 연 방은 이 브라우저에 기억 (보기 링크와 모의 방은 키가 없어 저장 안 됨)
@@ -286,9 +309,7 @@ function paint() {
       $('obMates').innerHTML = `<button type="button" class="ob-wide">${esc(last.name)} 님과 같이 한 사람 보기</button>`;
       $('obMates').firstChild.onclick = () => loadMates({ id: last.id, name: last.name });
     }
-    $('obNicks').placeholder = ownerAdds(r, 'tft') ? PANEL.nickOnly : PANEL.placeholder;
-    // 롤토체스를 보는 중이면 넣어 보기 전에 이유부터
-    if (!rows.length) $('obHints').innerHTML = ownerAdds(r, currentGame()) ? `<p class="ob-hint">${esc(addBlocked(r, currentGame()))}</p>` : '';
+    paintGames();
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
     $('obFriendPv').innerHTML = previewRows(members);
