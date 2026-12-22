@@ -18,6 +18,7 @@ export type CardData = {
   bot: boolean;
   title: string;
   pic: CardPic | null;
+  text?: string;
   who: string;
   time: string;
   judge: Judge | null;
@@ -75,15 +76,22 @@ export function judgeBig(judge: Judge | null): string {
     '<button type="button" class="bm-jb2' + (judge === k ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + (judge === k) + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + mark(STATUS_MARK[k]) + '<span>' + JUDGE_NAME[k] + '</span></button>').join('') + '</div>';
 }
 
-/** 왼쪽 그림, 오른쪽 정보. 그림이 없으면 그 자리에 형태 아이콘 */
+/** 본문 첫머리: 머리표, 표, 링크 주소 같은 표기를 빼고 글자만 */
+export function snippetOf(raw: string): string {
+  return raw.slice(0, 2000).replace(/^---\n[\s\S]*?\n---\n/, '').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '').replace(/^\s*\|?[-:| ]+\|?\s*$/gm, ' ')
+    .replace(/https?:\/\/\S+/g, ' ').replace(/[*_`|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+/** 그림이 있으면 왼쪽 그림, 오른쪽 정보. 없으면 제목 아래에 본문 첫머리 (그것도 없으면 형태 아이콘) */
 export function cardHtml(c: CardData): string {
   const tab = c.selected ? '0' : '-1';
-  let h = '<article class="bm-card' + (c.selected ? ' is-sel' : '') + (c.picked ? ' is-picked' : '') + (c.bot ? ' is-bot' : '') + '" data-id="' + esc(c.id) + '">';
+  let h = '<article class="bm-card' + (c.selected ? ' is-sel' : '') + (c.picked ? ' is-picked' : '') + (c.bot ? ' is-bot' : '') + (!c.pic && c.text ? ' is-text' : '') + '" data-id="' + esc(c.id) + '">';
   h += '<button type="button" class="bm-pic" data-open="' + esc(c.id) + '" tabindex="' + tab + '" aria-label="' + esc(c.title) + ' 열기">';
   if (c.pic) {
     h += '<img src="' + esc(c.pic.url) + '" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">' +
       (c.pic.video ? '<span class="bm-play" aria-hidden="true">▶</span>' : '') + (c.pic.more > 0 ? '<span class="bm-cnt">+' + c.pic.more + '</span>' : '');
-  } else h += formMark(c.form);
+  } else h += c.text ? '<span class="bm-snip">' + esc(c.text) + '</span>' : formMark(c.form);
   h += '</button><div class="bm-cap"><b class="bm-ttl">' + esc(c.title) + '</b><span class="bm-who">' + (c.time ? '<time>' + esc(c.time) + '</time> ' : '') + esc(c.who) + '</span>';
   h += '<div class="bm-meta"><span class="bm-src" role="img" aria-label="' + esc(SRC_NAME[c.src] || c.src) + (c.bot ? ' 봇' : '') + '" title="' + esc(SRC_NAME[c.src] || c.src) + (c.bot ? ' 봇' : '') + '">' + (c.bot ? BOT_MARK : srcMark(c.src)) + '</span>';
   h += '<span class="bm-ctags">' + c.tags.map((x) => '<button type="button" class="bm-ctag" data-ft="' + esc(x.key) + '" tabindex="' + tab + '" title="' + esc(x.label) + ' 태그로 거르기">' + esc(x.label) + '</button>').join('') + '</span>';

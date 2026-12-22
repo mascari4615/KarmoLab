@@ -15,7 +15,7 @@ import type { Judge, JudgeEvent } from './bookmark-judge';
 import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, kstDay } from './bookmark-days';
 import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
 import type { Day, Seen } from './bookmark-kakao';
-import { activeHtml, cardHtml, emptyHtml, JUDGE_NAME, railHtml, sideHtml, roomShell, stripHtml, toastHtml, toolsHtml } from './bookmark-view';
+import { activeHtml, cardHtml, snippetOf, emptyHtml, JUDGE_NAME, railHtml, sideHtml, roomShell, stripHtml, toastHtml, toolsHtml } from './bookmark-view';
 import { convoShell, DETAIL_PARTS, detailParts, detailShell } from './bookmark-detail';
 import { createCardBody } from './card-body';
 import type { DetailPart } from './bookmark-detail';
@@ -144,7 +144,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function cardData(it: RoomItem): Parameters<typeof cardHtml>[0] {
     const pic = m.pic(it);
     const seen = seenFor(it);
-    return { id: it.id, src: it.src || '', bot: isBotItem(it), title: m.title(it), pic, who: m.who(it), time: seen?.time || '',
+    const title = m.title(it);
+    const body = pic ? '' : snippetOf(m.stateOf(it).note || String((it as { text?: unknown }).text || ''));
+    return { id: it.id, src: it.src || '', bot: isBotItem(it), title, text: body.startsWith(title) ? body.slice(title.length).trim() : body, pic, who: m.who(it), time: seen?.time || '',
       judge: judgeOf(m.stateOf(it)), pending: m.isPending(it), form: m.tagsOf(it, 'form')[0] || '', selected: S.cur === it.id, picked: picker.has(it.id), tags: cardTags(it) };
   }
   /** 카드에는 덱과 태그만, 셋까지 (같은 이름은 한 번) */

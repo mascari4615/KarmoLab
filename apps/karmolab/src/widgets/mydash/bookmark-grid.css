@@ -392,3 +392,25 @@ button.bm-dpic { cursor: zoom-in; }
 /* 조건 목록 안의 날짜 판은 흐름에 놓음 (목록이 스크롤해서 떠 있으면 잘림) */
 .bm-conds .bm-dnav { position: static; flex-wrap: wrap; }
 .bm-conds .bm-pop { position: static; flex: 1 1 100%; width: auto; max-height: 200px; box-shadow: none; }
+
+/* 층: 바닥은 한 단 어둡게, 카드와 옆 목록과 윗줄은 그 위에 떠 있음 */
+.bm { --bm-floor: color-mix(in srgb, var(--text-primary) 11%, var(--dash-paper)); --bm-lift: 0 1px 2px rgba(16, 22, 36, 0.18), 0 4px 12px rgba(16, 22, 36, 0.12); }
+html[data-site="dash"][data-theme="dark"] .bm { --bm-floor: color-mix(in srgb, #000 40%, var(--dash-paper)); --bm-lift: 0 1px 2px rgba(0, 0, 0, 0.6), 0 6px 16px rgba(0, 0, 0, 0.45); }
+.bm-feed { background: var(--bm-floor); }
+.bm-strip { background: var(--bm-card); box-shadow: 0 2px 10px rgba(16, 22, 36, 0.18); }
+.bm-side { position: relative; z-index: 2; background: var(--bm-card); box-shadow: 2px 0 10px rgba(16, 22, 36, 0.14); }
+.bm-cards { gap: 16px; padding: 2px; }
+.bm-card { border-color: transparent; box-shadow: var(--bm-lift); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.bm-card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16, 22, 36, 0.2), 0 10px 24px rgba(16, 22, 36, 0.2); }
+.bm-card.is-bot { border-color: var(--bm-line); }
+.bm-gh2 b { font-size: var(--f3); }
+@media (prefers-reduced-motion: reduce) { .bm-card { transition: none; } .bm-card:hover { transform: none; } }
+/* 그림 없는 카드는 글 카드: 제목, 본문 첫머리, 아래 줄. 그림 카드와 한눈에 갈림 */
+.bm-card.is-text { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 6px; border-top: 3px solid var(--bm-navy); }
+.bm-card.is-text .bm-cap { display: contents; }
+.bm-card.is-text .bm-ttl { order: 1; -webkit-line-clamp: 1; flex: none; }
+.bm-card.is-text .bm-who { order: 2; margin: 0; flex: none; }
+.bm-card.is-text .bm-who:empty { display: none; }
+.bm-card.is-text .bm-pic { order: 3; flex: 1; width: 100%; height: auto; min-height: 0; display: block; background: none; text-align: left; }
+.bm-card.is-text .bm-meta { order: 4; margin: 0; height: 32px; flex: none; }
+.bm-snip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--bm-text2); font-size: var(--f1); line-height: 20px; max-height: 60px; }
