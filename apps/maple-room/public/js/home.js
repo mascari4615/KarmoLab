@@ -5,10 +5,10 @@ import { $, state, homeScreen, code, render, isAll, allView, isPlain, roomHash }
 import { currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
-import { allPage } from './all-view.js';
+import { allPage, nav } from './all-view.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, news: false, sort: '', pick: '', gm: null, pair: '', n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, news: false, mode: '', sort: '', pick: '', gm: null, pair: '', n: {} });
 let ui = fresh(), where = '', last = '', page = '';
 
 /** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */
@@ -39,7 +39,7 @@ function paint() {
   const view = isAll() ? `all/${allView()}` : '';
   if (view !== page) { page = view; ui.n = {}; }
   const d = game === 'tft' ? null : derived();
-  const html = isAll() ? allPage(game, allView(), state.room, d, ui) : game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui);
+  const html = isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
   document.body.dataset.game = game;
   if (html === last) return;
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
@@ -52,6 +52,12 @@ function paint() {
   if (focus) box.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 homeScreen.render = paint;
+// 옛 구역 화면 (더보기) 에도 같은 탭 줄
+homeScreen.bar = () => {
+  const el = $('moreNav');
+  const html = nav(currentGame(), 'more');
+  if (el && el.innerHTML !== html) el.innerHTML = html;
+};
 // 같은 방 안에서 쪽만 바뀌면 방을 다시 받기 전에 바로 그림 (받은 뒤 값이 같으면 그대로)
 let at = roomHash();
 addEventListener('hashchange', () => { const same = at === roomHash(); at = roomHash(); if (same && state.room && isPlain()) render(); });
@@ -65,7 +71,7 @@ box.addEventListener('click', (e) => {
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
   else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);
   else if (k === 'pick') { ui.pick = v; ui.gm = null; ui.n = {}; }
-  else if (k === 'sort' || k === 'pair') { ui[k] = v; delete ui.n.duel; }
+  else if (k === 'sort' || k === 'pair' || k === 'mode') { ui[k] = v; delete ui.n.duel; }
   else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'retry') { retryDerived(); render(); return; }
   else ui[k] = !ui[k];

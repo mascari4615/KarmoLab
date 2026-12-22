@@ -67,7 +67,9 @@ async function paint(box, failed) {
       await fetch('api/session/logout', { ...JSON_POST, body: '{}' });
       location.reload();
     });
-    box.replaceChildren(note(account.displayName), out);
+    const who = note(account.displayName);
+    who.className = 'kl-who';
+    box.replaceChildren(who, out);
   } else if (!available) box.replaceChildren(note('로그인 일시 불가'));
   else box.replaceChildren(...(failed ? [note('로그인 실패, 다시 시도 필요')] : []), loginButton());
 }
@@ -83,5 +85,14 @@ async function start(box, result) {
 
 if (typeof document !== 'undefined') {
   const box = document.getElementById('klAccount');
-  if (box) start(box, takeReturn());
+  if (box) {
+    const room = document.getElementById('room'), home = box.nextElementSibling;
+    const place = () => {
+      const bar = room.classList.contains('hide') ? null : room.querySelector('.room-head .head-act:not(.hide)');
+      if (bar && box.parentElement !== bar) bar.append(box);
+      else if (!bar && box.nextElementSibling !== home) home.before(box);
+    };
+    if (room && home) { new MutationObserver(place).observe(room, { attributes: true, attributeFilter: ['class'], subtree: true }); place(); }
+    start(box, takeReturn());
+  }
 }

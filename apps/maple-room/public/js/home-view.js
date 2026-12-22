@@ -27,16 +27,6 @@ export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
 export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
 
-/** 작은 순위표. rows = [이름, 값, 글자]. 값이 null 이면 맨 아래 「-」 */
-export function board(title, rows) {
-  const sorted = [...rows].sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity));
-  return `<div><h3>${title}</h3>${sorted.map(([n, v, s]) => `<p${v && v === sorted[0][1] ? ' class="top"' : ''}><span>${esc(n)}</span><span>${v == null ? '-' : esc(s)}</span></p>`).join('')}</div>`;
-}
-
-const allLink = () => `<a class="h-all" href="${esc(allHash())}" data-key="nav:all">전체 기록${RIGHT}</a>`;
-const foot = (ui, body) => `<div class="h-more"><button type="button" class="h-fold" data-key="more" aria-expanded="${ui.more}">기록 자세히${DOWN}</button>`
-  + `${allLink()}</div>${ui.more ? body() : ''}`;
-
 /** 친구가 없는 방 */
 export function emptyHome(game) {
   const rows = [1, 2, 3].map((i) => `<div class="h-fr ghost"><i>${i}</i><span class="h-ph"></span><span class="h-bars"><u></u><u></u></span></div>`).join('');
@@ -109,10 +99,30 @@ export function titles(list, sum, people) {
 const seats = (g, by, champs) => g.r.filter((r) => by.has(r.id)).sort((a, b) => a.p - b.p).map((r) => `<div class="t-seat">${place(r.p)}${face(by.get(r.id))}<div><b>${esc(by.get(r.id).name)}</b>`
   + `${r.u.length ? `<div class="h-us">${[...r.u].sort((a, b) => b[1] - a[1]).map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
 
-export function tftHome(room, ui, now = Date.now()) {
-  const list = tftOrder(visible());
-  if (!list.length) return emptyHome('tft');
+/**
+ * 「같이 한 판」 모드: 친구마다 최근 판 목록을 둘 이상 함께한 판의 등수로 바꿔 끼움.
+ * 3성 수는 모든 판을 센 값이라 이 모드에서는 비움. 나머지 모드는 그대로
+ */
+export function scoped(room, list, mode) {
   const x = room.tft ?? { together: [], champs: {}, people: {} };
+  if (mode !== 'duo') return { list, x };
+  const ids = new Set(list.map((m) => m.id));
+  const games = x.together.filter((g) => g.r.filter((r) => ids.has(r.id)).length > 1).sort((a, b) => b.at - a.at);
+  const mine = list.map((m) => ({ ...m, together: true, recentTodo: 0, recent: games.flatMap((g) => g.r.filter((r) => r.id === m.id).map((r) => ({ at: g.at, p: r.p }))) }));
+  const people = Object.fromEntries(Object.entries(x.people).map(([id, p]) => [id, { ...p, stars: null }]));
+  const at = new Set(games.map((g) => `${g.at}`));
+  const recent = Object.fromEntries(Object.entries(x.recent ?? {}).map(([id, l]) => [id, l.filter((g) => at.has(`${g.at}`))]));
+  return { list: mine, x: { ...x, people, recent } };
+}
+
+/** 전체 전적과 같이 한 판 사이 전환. 친구가 둘부터 */
+export const modeSwitch = (mode, count) => (count < 2 ? '' : `<div class="h-mode" role="group" aria-label="셀 판">${[['', '전체 전적'], ['duo', '같이 한 판']]
+  .map(([k, name]) => `<button type="button" data-key="mode:${k}" aria-pressed="${(mode || '') === k}">${name}</button>`).join('')}</div>`);
+
+export function tftHome(room, ui, now = Date.now()) {
+  const all0 = tftOrder(visible());
+  if (!all0.length) return emptyHome('tft');
+  const { list, x } = scoped(room, all0, ui.mode);
   const by = new Map(list.map((m) => [m.id, m]));
   const today = kstToday(now);
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
@@ -126,11 +136,11 @@ export function tftHome(room, ui, now = Date.now()) {
     const [label, why] = given.get(m.id) ?? [];
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${t.unranked ? '-' : i + 1}</i>`
-      + `${em ? `<img src="${esc(em)}" alt="">` : '<span class="h-ph"></span>'}<span><b>${esc(m.name)}</b><small>${esc(tier)}${fails(m)}</small>`
+      + `${face(m)}<span><b>${esc(m.name)}</b><small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${fails(m)}</small>`
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small>${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}">${rank}${key}</div></div></div>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}">${modeSwitch(ui.mode, list.length)}${rank}${key}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -158,19 +168,11 @@ export function tftHome(room, ui, now = Date.now()) {
       + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
   } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
 
-  const details = () => `<div class="h-det"><p class="h-cap">최근 ${RECENT_GAMES}판 등수, 왼쪽이 최신</p>${list.map((m) => {
-    const s = sum.get(m);
-    const note = gamesNote(room, m, s);
-    return `<div class="h-rc"><div class="w">${face(m)}<span>${esc(m.name)}${note ? `<small>${note}</small>` : ''}</span></div><div class="sq">${(s?.list ?? []).map((p) => `<i class="p${p}">${p}</i>`).join('')}</div><strong>${s ? s.avg.toFixed(1) : '-'}<small>평균</small></strong></div>`;
-  }).join('')}<div class="h-tb">${board('최근 1등', list.map((m) => [m.name, sum.get(m)?.firsts, `${sum.get(m)?.firsts}번`]))}`
-    + `${board('최근 꼴찌', list.map((m) => { const n = sum.get(m)?.list.filter((p) => p === 8).length; return [m.name, n, `${n}번`]; }))}`
-    + `${board('최근 3성', list.map((m) => { const n = sum.get(m) ? x.people[m.id]?.stars ?? 0 : null; return [m.name, n, `${n}번`]; }))}`
-    + `${board(`최근 ${WEEK_DAYS}일`, list.map((m) => { const s = sum.get(m); return [m.name, s?.week, `${s?.week}${s?.weekMore ? '+' : ''}판`]; }))}</div></div>`;
-  return hero + round('h-in', (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : '') + foot(ui, details));
+  return hero + round('h-in', (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
 }
 
 /** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */
-export const gamesNote = (room, m, s) => (!s ? (m.recentTodo && room.filling ? '판 받는 중' : '이번 시즌 기록 없음') : s.list.length >= RECENT_GAMES ? '' : m.recentTodo && room.filling ? '판 받는 중' : `${m.recentTodo ? '받은 기록' : '이번 시즌'} ${s.list.length}판`);
+export const gamesNote = (room, m, s) => (m.together ? (!s ? '같이 한 판 없음' : s.list.length >= RECENT_GAMES ? '' : `같이 한 ${s.list.length}판`) : !s ? (m.recentTodo && room.filling ? '판 받는 중' : '이번 시즌 기록 없음') : s.list.length >= RECENT_GAMES ? '' : m.recentTodo && room.filling ? '판 받는 중' : `${m.recentTodo ? '받은 기록' : '이번 시즌'} ${s.list.length}판`);
 
 // ---- 메이플 ----
 
@@ -224,7 +226,7 @@ export function mapleHome(room, d, ui) {
   const stage = `<div class="h-stage"><img class="map" src="img/scene/maple" alt=""><div class="h-cast n${cast.length}">${cast.map((m) => `<div class="h-ch${m === top ? ' best' : ''}">`
     + `${m === top && gain(m) > 0 ? `<div class="h-bub"><b>${esc(d.exp[m.id].todayGainText)}</b><small>오늘 경험치 1등</small></div>` : ''}${body(m, ' hi')}<span class="tag">${esc(m.name)}</span></div>`).join('')}</div></div>`;
   if (!d) return `${stage}<div class="h-in"><div class="h-sec" aria-busy="true">${head('시즌 달리기', '계산 중')}${order.map(() => '<div class="h-sk"></div>').join('')}</div></div>`;
-  if (!ok) return `${stage}<div class="h-in"><div class="h-sec">${head('시즌 달리기')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div><div class="h-more">${allLink()}</div></div>`;
+  if (!ok) return `${stage}<div class="h-in"><div class="h-sec">${head('시즌 달리기')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div></div>`;
 
   const lines = new Map(d.race.lines.map((l) => [l.memberId, l]));
   const runners = [...order].sort((a, b) => (lastValue(lines.get(b.id)) ?? -1) - (lastValue(lines.get(a.id)) ?? -1));
@@ -239,11 +241,5 @@ export function mapleHome(room, d, ui) {
   const chase = pass ? `<div>${head('곧 추월')}<div class="h-chase">${body(pass.lo)}<div><strong>${pass.days}일 뒤</strong>${esc(josa(pass.lo.name, '이', '가'))} ${esc(josa(pass.hi.name, '을', '를'))}<br>총 경험치 ${eok(gap)} 차이<br>최근 7일 평균으로 셈</div></div></div>` : '';
   const pair = feed || chase ? `<div class="h-sec${feed && chase ? ' h-duo' : ''}">${feed}${chase}</div>` : '';
 
-  const [yesterday, today] = d.race.dates.slice(-2);
-  const power = (m, k) => m.series.at(k)?.power ?? null;
-  const details = () => `<div class="h-det"><div class="h-tb">${board('전투력', order.map((m) => [m.name, power(m, -1), big(power(m, -1))]))}`
-    + `${board('오늘 전투력', order.map((m) => { const a = power(m, -1), b = power(m, -2), x = a && b && m.series.at(-1).d === today && m.series.at(-2).d === yesterday ? (a / b - 1) * 100 : null; return [m.name, x, `${x > 0 ? '+' : ''}${x?.toFixed(1)}%`]; }))}`
-    + `${board('오늘 경험치', order.map((m) => { const e = d.exp[m.id]; return [m.name, d.firstDay || e?.todayGain == null ? null : Number(e.todayGain), e?.todayGainText ?? '']; }))}`
-    + `${board('하루 1등', order.map((m) => { const n = d.medals?.counts?.find((c) => c.memberId === m.id)?.gold ?? 0; return [m.name, n, `${n}번`]; }))}</div></div>`;
-  return stage + round('h-in', run + pair + foot(ui, details));
+  return stage + round('h-in', run + pair);
 }

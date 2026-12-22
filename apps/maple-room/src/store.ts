@@ -79,7 +79,7 @@ export const TFT_ADD_DAILY_ATTEMPTS = 100;
  * 12명 방 한 회차는 보통 60 안쪽, 최악은 12 x 22 = 264.
  * 방 하나가 Riot 하루 상한 (기본 1000) 을 혼자 태우지 못하게 함. 상한은 방 전체 합이 아니라 방 하나의 몫
  */
-export const ROOM_TFT_DAILY_CALLS = 300;
+export const ROOM_TFT_DAILY_CALLS = 600;
 /**
  * 최근 판 채우기 (games/tft-recent-fill.ts) 가 방 몫에서 남기는 양. 채우기는 급하지 않으므로 추가와 갱신이 먼저
  * - 아직 안 들어온 친구 한 명 = 6 (계정, 순위, 목록, 오늘 판 셋). 방을 만든 날에만 빈 자리만큼

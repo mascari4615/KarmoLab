@@ -43,6 +43,8 @@ let rows = [];
 let adding = false;
 // 친구 추가 칸을 사용자가 열어 둔 동안 (이 화면에서만). 방에 친구가 있으면 기본은 접힘
 let userOpen = false;
+/** 넣는 중에 사람이 팝업을 닫음 */
+let dismissed = false;
 // 넣을 게임. 칸을 열 때는 보는 게임, 그 뒤는 사용자가 고른 것
 let addGame = null;
 let stopNote = '';
@@ -235,7 +237,7 @@ function panelHtml() {
     <p class="msg" id="obShareMsg" aria-live="polite"></p>
     <div class="ob-friend"><p class="ob-friend-h">친구 화면 미리보기</p><ol class="ob-rows" id="obFriendPv"></ol></div>
   </div>
-  <button type="button" id="obDone" class="ob-done">접기</button>
+  <button type="button" id="obDone" class="ob-done">닫기</button>
 </div>`;
 }
 
@@ -249,7 +251,13 @@ function mountPanel() {
   $('obShare').onclick = shareView;
   $('obCopyView').onclick = () => copyText(viewShareUrl(), $('obShareMsg'), '보기 링크');
   $('obCopyEdit').onclick = () => copyText(editUrl(), $('obEditMsg'), '편집 링크');
-  $('obDone').onclick = () => { userOpen = false; addGame = null; paint(); };
+  const close = () => { dismissed = true; userOpen = false; addGame = null; paint(); $('addFriends').focus(); };
+  $('obDone').onclick = close;
+  // 팝업 바깥 (어두운 곳) 누르기와 Esc 로도 닫음. 넣는 중에는 결과가 보이게 둠
+  const popped = () => el.querySelector('.ob-card.pop:not(.hide)');
+  el.addEventListener('click', (e) => { if (e.target === el && popped()) close(); });
+  addEventListener('popstate', () => { if (popped()) { dismissed = true; userOpen = false; addGame = null; paint(); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && popped()) close(); });
   $('obGames').onclick = (e) => {
     const b = e.target.closest('button[data-game]');
     if (!b || adding) return;
@@ -259,7 +267,7 @@ function mountPanel() {
     $('obNicks').focus();
   };
   // 머리의 친구 추가 아이콘: 칸을 열고 닫음. 친구가 있는 방은 평소 접혀 있음
-  $('addFriends').onclick = () => { userOpen = !userOpen; paint(); if (userOpen) $('obNicks').focus(); };
+  $('addFriends').onclick = () => { dismissed = false; userOpen = !userOpen; paint(); if (userOpen) $('obNicks').focus(); };
 }
 
 /** 고른 게임. 안 골랐으면 보는 게임, 거기 못 넣는 사람은 메이플 (닉네임을 Riot ID 로 읽지 않게) */
@@ -295,12 +303,14 @@ function paint() {
   const members = visible();
   // 친구 추가 칸은 보여 줄 순위가 아직 없는 빈 방, 넣는 중, 사용자가 연 동안만 앞에 둠. 친구가 있으면 순위가 첫 화면 (사용자 2026-12-20)
   // 빈 방 판정은 숨긴 멤버도 센 실제 수 (모두 숨긴 방이 접을 수 없는 칸으로 남지 않게)
-  const open = canEdit && (r.members.length === 0 || adding || userOpen);
+  const open = canEdit && (r.members.length === 0 || (adding && !dismissed) || userOpen);
   el.classList.toggle('hide', false);
   const af = $('addFriends');
   af.setAttribute('aria-expanded', String(open));
   af.setAttribute('aria-controls', 'onboard');
   el.querySelector('.ob-card').classList.toggle('hide', !open);
+  // 친구가 있는 방은 팝업, 빈 방은 화면 안에 (닫으면 할 일이 없는 화면이 되므로)
+  el.querySelector('.ob-card').classList.toggle('pop', r.members.length > 0);
   if (open) {
     // 빈 방 순위 카드의 「닉네임 추가」 (rank.js) 는 숨은 한 명 칸 대신 여기 붙여 넣기 칸으로
     const rankAdd = $('rankAdd');

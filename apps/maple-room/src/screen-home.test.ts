@@ -52,7 +52,7 @@ describe('롤토체스 첫 화면', () => {
 
   it('점수 순, 배치 전은 순위 없이 맨 뒤', () => {
     const s = seen(v.tftHome(tftRoom([c, a, b]), ui(), NOW));
-    assert.match(s, /^1 나무 플래티넘 1, 16LP .*2 가람 골드 2, 12LP .*- 다온 배치 전/);
+    assert.match(s, /1 나 나무 플래티넘 1, 16LP .*2 가 가람 골드 2, 12LP .*- 다 다온 배치 전/);
   });
   it('맞대결은 만난 둘마다 위였던 횟수, 안 만난 사람은 따로', () => {
     assert.deepEqual(v.duels(games, [a, b, c]).map((d: any) => [d.a.id, d.b.id, d.w, d.l, d.n]), [['a', 'b', 1, 1, 2]]);
@@ -76,11 +76,19 @@ describe('롤토체스 첫 화면', () => {
     assert.match(seen(html), /★★★/);
     assert.doesNotMatch(html, /undefined|null|NaN/);
   });
-  it('같이한 판이 없거나 기록이 없으면 빈 글, 평균은 「-」', () => {
-    const html = v.tftHome(tftRoom([a, b]), ui({ more: true }), NOW);
+  it('같이한 판이 없거나 기록이 없으면 빈 글', () => {
+    const html = v.tftHome(tftRoom([a, b]), ui(), NOW);
     assert.match(seen(html), /이번 시즌에는 아직 없음/);
-    assert.match(seen(html), /이번 시즌 기록 없음 - 평균/);
+    assert.match(seen(html), /이번 시즌 기록 없음/);
     assert.doesNotMatch(html, /undefined|null|NaN/);
+  });
+  it('같이 한 판 모드는 둘 이상 함께한 판의 등수만 셈', () => {
+    const recent = (ps: number[]) => ps.map((p, i) => ({ p, at: NOW - (i + 1) * 3600e3 }));
+    const room = tftRoom([{ ...a, recent: recent([1, 1, 1]) }, { ...b, recent: recent([4, 4]) }], { together: games });
+    const strips = (mode: string) => [...v.tftHome(room, ui({ mode }), NOW).matchAll(/<span class="t-strip">([\s\S]*?)<\/span>/g)].map((m: any) => seen(m[1]));
+    assert.deepEqual(strips(''), ['4 4', '1 1 1']);
+    assert.deepEqual(strips('duo'), ['1 5', '8 2']);
+    assert.match(v.tftHome(room, ui({ mode: 'duo' }), NOW), /data-key="mode:duo" aria-pressed="true"/);
   });
   it('이름의 태그는 글자로', () => {
     const html = v.tftHome(tftRoom([tftMember('x', '<img src=x>', 1412, 'Gold II'), b], { together: games.map((x) => ({ ...x, r: x.r.map((r) => (r.id === 'a' ? { ...r, id: 'x' } : r)) })) }), ui({ more: true }), NOW);
@@ -125,13 +133,6 @@ describe('메이플 첫 화면', () => {
     const bars = [...html.matchAll(/<i style="width:([\d.]+)%"><\/i><i style="left:[\d.]+%;width:([\d.]+)%">/g)].map((m: any) => [m[1], m[2]]);
     assert.deepEqual(bars, [['100.0', '0.0'], ['88.9', '0.0']]);
     assert.match(html, /h-lane none[\s\S]*이번 시즌 기록 없음/);
-  });
-  it('오늘 전투력은 어제와 오늘 기록이 다 있을 때만', () => {
-    const r = room(2); r.members[1].series[0].d = '2026-12-15';
-    assert.match(seen(v.mapleHome(r, result(2), ui({ more: true }))), /오늘 전투력 친구0 \+10\.0% 친구1 -/);
-  });
-  it('동점이면 둘 다 1등', () => {
-    assert.equal((v.board('x', [['가', 3, '3번'], ['나', 3, '3번'], ['다', 1, '1번']]).match(/class="top"/g) ?? []).length, 2);
   });
   it('조사', () => {
     assert.equal(v.josa('마보갓맛', '이', '가'), '마보갓맛이');

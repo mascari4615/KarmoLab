@@ -6,7 +6,6 @@
 .a-nav a{flex:none;display:flex;align-items:center;min-height:48px;color:var(--fg-3);font-size:19px;font-weight:650;text-decoration:none;letter-spacing:-.01em}
 .a-nav a:hover,.a-nav a[aria-current]{color:var(--fg)}
 .a-nav a[aria-current]{font-weight:800}
-.a-nav .a-back{width:44px;margin:0 -24px 0 -11px;justify-content:center}
 .a-sec{padding-top:48px}
 .a-none{padding:72px 0 120px}
 .a-none h2{margin-bottom:16px}
@@ -179,7 +178,6 @@
 @media (max-width:640px){
   .a-nav{gap:20px;min-height:60px}
   .a-nav a{font-size:16px}
-  .a-nav .a-back{width:36px;margin:0 -12px 0 -9px}
   .a-sec{padding-top:28px}
   .a-nd{grid-template-columns:50px minmax(0,1fr)}
   .a-nd>div{grid-template-columns:minmax(0,1fr)}
@@ -252,3 +250,31 @@
   .a-bt{grid-template-columns:68px minmax(0,1fr) 44px minmax(0,1fr) 68px;gap:8px;min-height:56px}
   .a-bt b{font-size:15px}
 }
+
+/* ---- 탭 한 줄 (모든 화면) ---- */
+:root{--nav:72px}
+.a-nav{min-height:var(--nav)}
+#home>.a-nav{position:relative;z-index:3}
+#home>.a-nav+.h-hero,#home>.a-nav+.h-stage{margin-top:calc(-1*(var(--head) + var(--nav)))}
+#home>.a-nav+.h-hero>.h-in{padding-top:calc(var(--head) + var(--nav) + 24px)}
+@media (max-width:640px){#home>.a-nav+.h-hero:not(.noart,.none)>.h-in{padding-top:366px}}
+@media (max-width:640px){#home>.a-nav+.h-hero:not(.noart,.none)>.h-in{padding-top:366px}}
+.room-head:has(.ob-card:not(.hide):not(.pop))~#home>.a-nav+:is(.h-hero,.h-stage){margin-top:24px}
+#home>.a-nav:has(+.h-stage) a{color:#fff;text-shadow:0 1px 3px #123a}
+#home>.a-nav:has(+.h-stage) a:not([aria-current]){opacity:.85}
+/* 더보기 화면: 뒤로 화살표와 방 이름 대신 탭 */
+#room .all-bar #backHome,#room .all-bar #roomTitle{display:none}
+#moreNav{flex:1;min-width:0}
+#moreNav .a-nav{width:100%}
+/* 전체 전적 / 같이 한 판 */
+.h-mode{display:flex;gap:4px;margin:0 0 12px}
+.h-mode button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--fg-2);font-size:14px;font-weight:650}
+.h-mode button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+@media (max-width:900px){
+  :root{--nav:60px}
+  .a-nav{gap:14px}
+  .a-nav a{font-size:15px}
+}
+/* 밝은 큰 그림 위에서도 탭이 읽히게 */
+#home>.a-nav:has(+.h-hero:not(.none)) a{color:#fff;text-shadow:0 1px 4px #000,0 0 12px #000}
+#home>.a-nav:has(+.h-hero:not(.none)) a:not([aria-current]){opacity:.82}

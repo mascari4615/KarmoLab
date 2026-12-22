@@ -193,6 +193,7 @@ export function render() {
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '선택한 멤버 없음' : '멤버 없음' };
   const home = isPlain() && Boolean(homeScreen.render);
+  if (!home) homeScreen.bar?.();
   $('room').classList.toggle('at-home', home);
   document.body?.classList?.toggle('at-home', home);
   // 새 모습 화면에서는 옛 구역을 안 그림 (구역마다 따로 받는 묶음도 안 부름)
