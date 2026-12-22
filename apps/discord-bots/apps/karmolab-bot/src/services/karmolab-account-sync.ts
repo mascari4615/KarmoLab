@@ -29,7 +29,7 @@ export class AccountSync {
 
   private async read(): Promise<void> {
     const { mirror } = this.store;
-    if (!mirror.epoch) return this.resync(false);
+    if (!mirror.epoch) return this.resync(mirror.lost);
     for (;;) {
       const page = await this.client.changes(mirror.cursor, mirror.epoch);
       if (page === 'reset') return this.resync(true);

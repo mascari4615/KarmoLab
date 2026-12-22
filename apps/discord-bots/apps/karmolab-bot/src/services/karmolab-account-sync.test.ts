@@ -139,6 +139,27 @@ describe('계정 변경 반영', () => {
     expect(social.b.records.achievements).toEqual(['y']);
   });
 
+  it('사본 파일이 있는데 못 읽으면 잃은 것으로 보고 봇 로그인을 모두 끊는다', async () => {
+    const file = path.join(tmpDir, 'karmolab-accounts-mirror-state.json');
+    for (const broken of ['{"version":1,"epo', 'null', '{}']) {
+      await sync.catchUp();
+      const session = store.createSession('a', 's1')!;
+      fs.writeFileSync(file, broken);
+      const reopened = new KarmolabAccountStore(tmpDir);
+      await new AccountSync(auth.client, reopened, traces).catchUp();
+      expect(reopened.accountForSession(session.token), broken).toBeNull();
+      expect(reopened.byHandle('kar')?.id).toBe('a');
+      store = new KarmolabAccountStore(tmpDir);
+      sync = new AccountSync(auth.client, store, traces);
+    }
+  });
+
+  it('사본 파일이 아직 없으면 로그인은 남긴다', async () => {
+    const session = store.createSession('a', 's1')!;
+    await sync.catchUp();
+    expect(store.accountForSession(session.token)?.handle).toBe('kar');
+  });
+
   it('계정 서버에 못 닿으면 던지고, 사본은 그대로', async () => {
     await sync.catchUp();
     const down = new AccountSync(
