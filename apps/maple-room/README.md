@@ -55,6 +55,7 @@ npm run typecheck
   - 기계 범위 환경 변수라 그 PC 의 다른 프로그램도 평문으로 읽을 수 있음
 - 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
 - 메이플 첫 화면 배경: 데이터 폴더의 `scene\maple.webp` 를 손으로 한 번 넣음 (남의 게임 그림이라 저장소에 없음). 없으면 하늘과 땅 색으로 그림
+- 게임 아이콘: 같은 폴더의 `icon-maple.webp`, `icon-tft.webp` (공식 아이콘을 손으로 넣음, 저장소에 없음). 없으면 선 아이콘
 
 ## 방 정책 (사용자 결정 2026-12-18)
 

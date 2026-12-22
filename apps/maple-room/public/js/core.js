@@ -332,6 +332,14 @@ export function paintSwitch(room, game) {
   el.innerHTML = shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${g.id === game}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${g.id === game ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
     + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
 }
+// 공식 게임 아이콘 (남의 그림이라 저장소에 없음, /img/scene/icon-<게임>). 받아지면 html 에 표시해 CSS 가 선 아이콘 대신 그림
+if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
+  for (const id of Object.keys(GAME_ICON)) {
+    const pic = new Image();
+    pic.onload = () => document.documentElement.classList.add(`ico-${id}`);
+    pic.src = `/img/scene/icon-${id}`;
+  }
+}
 // 누르면 주소가 바뀌어 (기록이 쌓임) 뒤로 가기가 앞 게임을 되살림
 if (typeof document !== 'undefined' && $('gameSwitch')) {
   $('gameSwitch').addEventListener('click', (e) => {

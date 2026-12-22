@@ -24,7 +24,7 @@ export const IMG_ALLOWED_HOST = 'open.api.nexon.com';
 export const IMG_ICON_HOST = 'ddragon.leagueoflegends.com';
 const ICON_PATH = /^\/cdn\/(?:\d{1,3}\.\d{1,3}\.\d{1,3}\/img\/(?:profileicon\/\d{1,7}|tft-champion\/\w{1,60}|tft-regalia\/[A-Z][a-z]{2,12})\.png|img\/champion\/splash\/[A-Za-z]{2,20}_\d{1,3}\.jpg)$/;
 /** 방 배경 (남의 게임 그림이라 저장소에 없음). 운영자가 <데이터 폴더>/scene/<이름>.webp 로 두면 /img/scene/<이름> 으로 서빙, 없으면 404 */
-export const IMG_SCENES = ['maple'];
+export const IMG_SCENES = ['maple', 'icon-maple', 'icon-tft'];
 export const IMG_MAX_BYTES = 512 * 1024;
 export const IMG_TIMEOUT_MS = 5000;
 export const IMG_CACHE_TTL_MS = 7 * 86400e3;
