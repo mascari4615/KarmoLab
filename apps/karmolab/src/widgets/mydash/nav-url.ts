@@ -11,15 +11,24 @@
 
 export type UrlWrite = 'push' | 'replace';
 
-/** 지금 해시의 조각들. `#machines/Mois2` -> ['machines', 'Mois2'], 해시 없음 -> [] */
-export function hashParts(): string[] {
-  let raw = location.hash.replace(/^#/, '');
+/** 퍼센트 문자 풀기. 깨진 것은 있는 그대로 */
+function decode(raw: string): string {
   try {
-    raw = decodeURIComponent(raw);
+    return decodeURIComponent(raw);
   } catch {
-    /* 깨진 퍼센트 문자는 있는 그대로 */
+    return raw;
   }
-  return raw ? raw.split('/') : [];
+}
+
+/**
+ * 지금 해시의 조각들. `#machines/Mois2` -> ['machines', 'Mois2'], 해시 없음 -> []
+ * 먼저 자르고 조각마다 푼다: 문서 카드의 이름은 경로라 조각 안에 `%2F` 가 있음 (`i:card:wm/plan.md`).
+ * 통째로 인코딩된 주소 (`#machines%2FMois2`) 는 자를 `/` 가 없으므로 풀고 나서 자름
+ */
+export function hashParts(): string[] {
+  const raw = location.hash.replace(/^#/, '');
+  if (!raw) return [];
+  return raw.includes('/') ? raw.split('/').map(decode) : decode(raw).split('/');
 }
 
 /** 해시 조각 문자열 (`machines/Mois2`, 홈은 빈 문자열) */

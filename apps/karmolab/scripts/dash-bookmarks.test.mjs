@@ -1027,6 +1027,25 @@ test('문서가 곧 카드: 목록에서 뜨고 베껴 묶은 카드는 빠지�
   assert.deepEqual(errors, []);
 });
 
+test('문서 카드 주소: 경로에 / 가 있어도 바로 열리고, 뒤로 앞으로에도 그 카드', async (t) => {
+  const index = { cards: [{ p: 'wm/plan.md', t: '놀이 기획', d: ['WM 기획'], a: T.slice(0, 10), s: '첫머리만' }] };
+  const files = { 'data/cards/index.json': index, 'wm/plan.md': '# 놀이 기획\n\n원본에만 있는 문장.\n' };
+  const doc = (page) => page.locator('.bm-doc .ProseMirror').getByText('원본에만 있는 문장').waitFor({ timeout: 8000 });
+  for (const hash of ['#bookmarks//i%3Acard%3Awm%2Fplan.md', '#bookmarks/' + T + '/i%3Acard%3Awm%2Fplan.md']) {
+    const { page, errors } = await open(t, { hash, files });
+    await doc(page);
+    assert.deepEqual(errors, []);
+  }
+  const { page, errors } = await open(t, { files });
+  await page.locator('.bm-card[data-id="card:wm/plan.md"] [data-open]').click();
+  await doc(page);
+  await page.goBack();
+  await page.waitForFunction(() => location.hash === '#bookmarks');
+  await page.goForward();
+  await doc(page);
+  assert.deepEqual(errors, []);
+});
+
 test('보기: 격자와 벽돌로 바꾸면 카드가 여러 열로 서고, 다시 열어도 남음', async (t) => {
   const { page, errors } = await open(t);
   const lefts = () => page.locator('.bm-card').evaluateAll((list) => new Set(list.map((el) => Math.round(el.getBoundingClientRect().left))).size);
