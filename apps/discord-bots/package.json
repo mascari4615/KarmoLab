@@ -11,8 +11,8 @@
     "build": "npm run audit:cron && npm --prefix ../../packages/ai run build && npm -w packages/discord-bot-common run build && npm -w apps/karmolab-bot run build",
     "build:karmolab-bot": "npm run audit:cron && npm --prefix ../../packages/ai run build && npm -w packages/discord-bot-common run build && npm -w apps/karmolab-bot run build",
     "test": "npm -w apps/karmolab-bot run test",
-  "test:karmolab-bot": "npm -w apps/karmolab-bot run test",
-  "dev": "npm -w apps/karmolab-bot run dev",
+    "test:karmolab-bot": "npm -w apps/karmolab-bot run test",
+    "dev": "npm -w apps/karmolab-bot run dev",
     "dev:karmolab-bot": "npm -w apps/karmolab-bot run dev",
     "tunnel:prod": "npm -w apps/karmolab-bot run tunnel:prod",
     "webhook:upsert": "npm -w apps/karmolab-bot run webhook:upsert",
@@ -24,5 +24,8 @@
   },
   "devDependencies": {
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "parse5": "^8.1.1"
   }
 }
