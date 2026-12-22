@@ -37,6 +37,8 @@ export interface CrewMember {
   /** 롤과 스팀: 마지막으로 받은 때, 아직 상세를 못 받은 판이 있나 */
   fetchedAt?: number;
   pending?: boolean;
+  /** 라이엇 계정. 롤토체스와 롤에서 같으면 한 사람 */
+  riotId?: string;
   /** 구경만 하는 멤버: 메달과 상에서 뺌 */
   watch?: boolean;
 }
@@ -118,7 +120,14 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
     for (const m of mine) grouped.add(m.id);
     return mine.length ? [{ id: g.id, name: mine.length > 1 ? g.name : mine[0]!.name, mine }] : [];
   });
-  for (const m of members) if (!grouped.has(m.id)) units.push({ id: m.id, name: m.name, mine: [m] });
+  // 같은 라이엇 계정의 다른 게임은 묶지 않아도 한 사람
+  const account = (m: CrewMember) => m.riotId?.toLowerCase();
+  for (const m of members) {
+    if (grouped.has(m.id)) continue;
+    const same = account(m) && units.find((u) => u.mine.some((x) => x.game !== m.game && account(x) === account(m)));
+    if (same) same.mine.push(m);
+    else units.push({ id: m.id, name: m.name, mine: [m] });
+  }
 
   const rows = units.map(({ id, name, mine }) => {
     const games = new Map<string, RecentGame>();

@@ -12,6 +12,7 @@
  * - POST /api/rooms/:code/members/:id/person { with: id | null } 또는 { name } -> 방 응답. 같은 사람으로 묶기, 빼기, 묶음 이름 (편집 키)
  * - POST /api/rooms/:code/members/:id/claim { step: start | check | release } -> { image } 또는 { ok }: 라이엇 계정 본인 확인. 로그인만 필요, 편집 키 불필요 (편집 키는 풀기만)
  * - POST /api/rooms/:code/members/:id/alts                         -> { alts: [{ name, cls, id? }] } 유니온 챔피언의 캐릭터 이름 (편집 키, 넥슨 호출 1). id = 이미 방에 있음
+ * - POST /api/rooms/:code/steam-friends                            -> { friends: [{ id, name, n, image?, closed? }], hidden? } (편집 키). 방의 스팀 멤버와 친구인데 방에 없는 사람
  * - POST /api/rooms/:code/members/:id/mates                        -> { mates: [{ riotId, games }] } (롤토체스를 추가할 수 있는 사람만). 최근 20판에서 2판 이상 같이 한 방 밖 사람. 저장 안 함
  * - POST /api/rooms/:code/members/:id/hidden      { hidden }        -> 방 (편집 키), 그 멤버 게임 보기. 기록은 남김. id = 공개 id
  * - POST /api/rooms/:code/refresh                 { game? }         -> 방 (편집 키). game 또는 ?game 생략 = 기본 게임
@@ -275,6 +276,20 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       } catch (error) {
         const failure = upstreamError(error);
         console.warn(`[maple-room] 계정 본인 확인: ${failure.error}`);
+        return send(res, failure.status, { error: failure.error });
+      }
+    }
+    // 스팀 친구 추천: 편집할 수 있는 사람에게만
+    if (parts.length === 3 && parts[2] === 'steam-friends') {
+      if (!canEdit) return send(res, 403, { error: 'forbidden' });
+      try {
+        const list = await store.steamFriends(code);
+        if (list === 'no_member') return send(res, 404, { error: list });
+        if (list === 'no_key') return send(res, 503, { error: list });
+        return send(res, 200, list ? { friends: list.map(({ image, ...f }) => ({ ...f, ...(image ? { image: registerImage(image, 'icon') } : {}) })) } : { friends: [], hidden: true });
+      } catch (error) {
+        const failure = upstreamError(error);
+        console.warn(`[maple-room] 스팀 친구: ${failure.error}`);
         return send(res, failure.status, { error: failure.error });
       }
     }

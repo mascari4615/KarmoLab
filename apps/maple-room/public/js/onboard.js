@@ -132,6 +132,7 @@ async function addAll() {
   say($('obAddMsg'), ok ? `${ok}명 추가됨` : '', false);
   await load(true);
   if (lastTft) await loadMates(lastTft);
+  else if (rows.some((r) => r.game === 'steam' && r.st === 'ok') && pickedGame() === 'steam') await loadFriends();
 }
 
 /** 사진 원. 사진이 없으면 첫 글자 */
@@ -139,36 +140,59 @@ const avatar = (name, image, color) => `<span class="ob-av" style="--c:${color}"
 /** 같이 한 사람을 찾는 동안의 자리표시 줄 */
 const WAIT_ROWS = `<ul class="ob-mates ob-wait" aria-hidden="true">${'<li><span class="ob-av"></span><span class="ob-bar"></span></li>'.repeat(4)}</ul>`;
 
+/** 추천 칸에 지금 그려진 것 { kind, pick, room }. 게임이나 방을 옮기면 paint 가 비우고, 늦게 온 답은 버림 */
+let drawn = null;
+function drawMates(kind) {
+  const mine = drawn = { kind, pick: pickedGame(), room: code() };
+  return (html) => {
+    if (drawn !== mine || mine.room !== code() || mine.pick !== pickedGame()) return;
+    $('obMates').innerHTML = html;
+    for (const b of $('obMates').querySelectorAll('[data-mate]')) b.onclick = () => addMate(b);
+  };
+}
+
 /** 최근에 여러 번 같이 한 사람. 저장하지 않는 값이라 화면에만 둠. of = 누구 기준인지 */
 async function loadMates(of) {
-  const box = $('obMates');
-  if (!box) return;
+  const put = drawMates('tft');
   const room = code();
-  box.innerHTML = `<p class="ob-hint" role="status"><span class="ob-spin" aria-hidden="true"></span>${esc(of.name)} 님과 같이 한 사람 찾는 중</p>${WAIT_ROWS}`;
+  put(`<p class="ob-hint" role="status"><span class="ob-spin" aria-hidden="true"></span>${esc(of.name)} 님과 같이 한 사람 찾는 중</p>${WAIT_ROWS}`);
   try {
     const { mates } = await api(`${API}/${room}/members/${encodeURIComponent(of.id)}/mates`, 'POST', {});
-    if (room !== code()) return;
-    box.innerHTML = mates.length
+    put(mates.length
       ? `<p class="ob-hint">${esc(of.name)} 님과 최근에 같이 한 사람</p><ul class="ob-mates">${mates.map((m, i) => `<li>${avatar(m.riotId, m.image, COLORS[i % COLORS.length])}<span class="ob-mate-name">${esc(m.riotId)}</span><span class="ob-mate-n">${m.games}판</span><button type="button" data-mate="${esc(m.riotId)}">추가</button></li>`).join('')}</ul>`
-      : `<p class="ob-hint">${esc(of.name)} 님과 최근 두 판 넘게 같이 한 사람 없음</p>`;
-    for (const b of box.querySelectorAll('[data-mate]')) b.onclick = () => addMate(b);
+      : `<p class="ob-hint">${esc(of.name)} 님과 최근 두 판 넘게 같이 한 사람 없음</p>`);
   } catch (e) {
-    if (room === code()) box.innerHTML = `<p class="ob-hint">${esc(errorsOf('tft')[e.message] || ERR[e.message] || '같이 한 사람을 못 불러옴')}</p>`;
+    put(`<p class="ob-hint">${esc(errorsOf('tft')[e.message] || ERR[e.message] || '같이 한 사람을 못 불러옴')}</p>`);
+  }
+}
+
+/** 방의 스팀 멤버와 친구인 사람. 스팀을 고르면 바로 부름. 저장하지 않음 */
+async function loadFriends() {
+  const room = code(), put = drawMates('steam');
+  put(`<p class="ob-hint" role="status"><span class="ob-spin" aria-hidden="true"></span>스팀 친구 찾는 중</p>${WAIT_ROWS}`);
+  try {
+    const { friends, hidden } = await api(`${API}/${room}/steam-friends`, 'POST', {});
+    put(friends.length
+      ? `<p class="ob-hint">방 친구의 스팀 친구</p><ul class="ob-mates ob-long">${friends.map((m, i) => `<li>${avatar(m.name, m.image, COLORS[i % COLORS.length])}<span class="ob-mate-name">${esc(m.name)}</span><span class="ob-mate-n">${m.closed ? '비공개' : m.n > 1 ? `${m.n}명과 친구` : ''}</span><button type="button" data-mate="${esc(m.id)}" data-in="steam" aria-label="${esc(m.name)} 추가">추가</button></li>`).join('')}</ul>`
+      : `<p class="ob-hint">${hidden ? '스팀 친구 목록이 비공개. 스팀 개인정보 설정에서 친구 목록을 공개로 바꾸면 추천이 나옴' : '더 추천할 스팀 친구 없음'}</p>`);
+  } catch (e) {
+    put(`<p class="ob-hint">${esc(errorsOf('steam')[e.message] || ERR[e.message] || '스팀 친구를 못 불러옴')}</p>`);
   }
 }
 
 async function addMate(b) {
+  const game = b.dataset.in ?? 'tft';
   if (adding) return;
   adding = true;
   b.disabled = true;
   b.innerHTML = '<span class="ob-spin" aria-hidden="true"></span>넣는 중';
-  const res = await addOne(b.dataset.mate, 'tft');
+  const res = await addOne(b.dataset.mate, game);
   adding = false;
   if (res.room || res.error === 'duplicate') b.textContent = '들어옴';
   else {
     b.textContent = '추가';
     b.disabled = false;
-    say($('obAddMsg'), errorsOf('tft')[res.error] || ERR[res.error] || '추가 실패', true);
+    say($('obAddMsg'), errorsOf(game)[res.error] || ERR[res.error] || '추가 실패', true);
   }
   await load(true);
 }
@@ -262,8 +286,8 @@ function mountPanel() {
     const b = e.target.closest('button[data-game]');
     if (!b || adding) return;
     addGame = b.dataset.game;
-    rows = []; stopNote = ''; $('obStatus').innerHTML = ''; say($('obAddMsg'), '');
-    paintGames();
+    rows = []; stopNote = ''; $('obStatus').innerHTML = ''; $('obMates').innerHTML = ''; drawn = null; say($('obAddMsg'), '');
+    paint();
     $('obNicks').focus();
   };
   // 머리의 친구 추가 아이콘: 칸을 열고 닫음. 친구가 있는 방은 평소 접혀 있음
@@ -283,7 +307,7 @@ function paintGames() {
   box.innerHTML = games.map((g) => `<button type="button" data-game="${esc(g.id)}" class="${g.id === now ? 'on' : ''}" aria-pressed="${g.id === now}">${esc(tIn(g.id, 'short'))}</button>`).join('');
   $('obNicks').placeholder = now === 'maple' || ownerAdds(r, now) ? PANEL.nickOnly : PANEL[now];
   // 고른 게임에 못 넣는 이유는 넣어 보기 전에
-  if (!rows.length) $('obHints').innerHTML = ownerAdds(r, now) || now === 'steam' ? `<p class="ob-hint">${esc(addBlocked(r, now) || PANEL.steamHint)}</p>` : '';
+  if (!rows.length) $('obHints').innerHTML = now !== 'maple' || ownerAdds(r, now) ? `<p class="ob-hint">${esc((ownerAdds(r, now) && addBlocked(r, now)) || (now === 'steam' ? PANEL.steamHint : PANEL.riotHint))}</p>` : '';
 }
 
 /** 방이 그려질 때마다 (core.js afterRender). 편집 줄과 안내 칸 보이기를 여기서 정함 */
@@ -317,12 +341,15 @@ function paint() {
     if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
   }
   if (open) {
+    if (drawn && (drawn.pick !== pickedGame() || drawn.room !== code())) { drawn = null; $('obMates').innerHTML = ''; }
     // 이미 넣은 사람 기준으로도 볼 수 있게: 마지막 롤토체스 멤버 기준 단추 하나 (눌러야 부름)
-    const last = currentGame() === 'tft' && !ownerAdds(r, 'tft') ? members[members.length - 1] : null;
+    const last = pickedGame() === 'tft' && currentGame() === 'tft' && !ownerAdds(r, 'tft') ? members[members.length - 1] : null;
     if (last && !$('obMates').childElementCount) {
+      drawn = { kind: 'ask', pick: 'tft', room: code() };
       $('obMates').innerHTML = `<button type="button" class="ob-wide">${esc(last.name)} 님과 같이 한 사람 보기</button>`;
       $('obMates').firstChild.onclick = () => loadMates({ id: last.id, name: last.name });
     }
+    if (pickedGame() === 'steam' && drawn?.kind !== 'steam' && !adding && r.games?.some((g) => g.id === 'steam' && g.count)) loadFriends();
     paintGames();
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();

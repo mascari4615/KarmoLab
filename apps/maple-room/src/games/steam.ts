@@ -4,14 +4,14 @@
  * - 하루 점: lv = 지금까지 한 시간 (분). 호출은 추가 = 최대 3, 갱신 = 2
  */
 import { TransientError, type FetchResult } from '../collect/nexon.ts';
-import type { PlayAdapter } from './play.ts';
+import type { PlayAdapter, SteamFriend } from './play.ts';
 import type { RiotMeter } from './riot-meter.ts';
 
 export const STEAM_KEY = 'STEAM_API_KEY';
 const API = 'https://api.steampowered.com';
 /** 개인 계정 번호의 시작. 이 값 + 친구 코드 = 계정 번호 */
 const BASE = 76561197960265728n;
-const KEEP_GAMES = 1500, KEEP_DAYS = 60;
+const KEEP_GAMES = 1500, KEEP_DAYS = 60, FRIENDS_ASKED = 300;
 /** 이보다 오래 못 받았으면 (뺐다 다시 넣음, 서버 멈춤) 그 사이를 하루에 몰지 않고 기준만 다시 잡음 */
 const GAP_MS = 36 * 3_600_000;
 
@@ -29,6 +29,9 @@ export interface SteamLog {
   /** 게임 목록이 비공개 */
   hidden?: boolean;
 }
+
+/** 표시 이름에서 보이지 않는 글자를 뺌 */
+const cleanName = (raw: unknown, steamid: string): string => Array.from(String(raw ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()).slice(0, 32).join('') || `스팀 ${steamid.slice(-4)}`;
 
 /** 붙여 넣은 글 -> 찾을 것. 프로필 주소, 계정 번호, 친구 코드, 사용자 주소 이름. 모양이 틀리면 null. 화면 games.js validSteam 과 같은 규칙 */
 export function parseSteam(raw: unknown): { id: string } | { vanity: string } | null {
@@ -58,7 +61,8 @@ interface OwnedGame {
 
 export function createSteamAdapter(o: SteamOptions): PlayAdapter {
   const now = o.now ?? Date.now;
-  async function call(path: string, query: Record<string, string>): Promise<any> {
+  /** closed: 401 을 비공개로 읽고 null (친구 목록) */
+  async function call(path: string, query: Record<string, string>, closed = false): Promise<any> {
     const key = o.apiKey();
     if (!key) throw new Error('no_key');
     o.meter.spend();
@@ -69,9 +73,11 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
     } catch {
       throw new TransientError('steam');
     }
+    if (closed && res.status === 401) return null;
     if (res.status === 401 || res.status === 403) throw new Error('no_key');
     if (res.status !== 200) throw new TransientError(`steam ${res.status}`);
-    return ((await res.json()) as { response?: unknown }).response ?? {};
+    const body = (await res.json()) as { response?: unknown; friendslist?: unknown };
+    return body.response ?? body.friendslist ?? {};
   }
 
   return {
@@ -99,7 +105,7 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       const steamid = member.steamId!;
       const who = (await call('ISteamUser/GetPlayerSummaries/v2', { steamids: steamid })).players?.[0];
       if (!who) return null;
-      member.name = Array.from(String(who.personaname ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()).slice(0, 32).join('') || `스팀 ${steamid.slice(-4)}`;
+      member.name = cleanName(who.personaname, steamid);
       if (typeof who.avatarfull === 'string') member.image = who.avatarfull;
       const owned = await call('IPlayerService/GetOwnedGames/v1', { steamid, include_appinfo: '1', include_played_free_games: '1' });
       // 공개인데 게임이 없으면 수만 옴
@@ -135,6 +141,28 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
         };
       }
       return { d: day, lv: minutesOf(member.steam), rate: null, power: null, union: null };
+    },
+
+    async friends(ids) {
+      const known = new Map<string, number>();
+      let open = false;
+      for (const steamid of ids) {
+        const list = (await call('ISteamUser/GetFriendList/v1', { steamid, relationship: 'friend' }, true))?.friends;
+        if (!Array.isArray(list)) continue;
+        open = true;
+        for (const f of list) if (/^7656119\d{10}$/.test(f?.steamid)) known.set(f.steamid, (known.get(f.steamid) ?? 0) + 1);
+      }
+      if (!open) return null;
+      // 여럿과 친구인 사람부터 이름을 물음 (한 번에 100명)
+      const want = [...known].sort((a, b) => b[1] - a[1]).slice(0, FRIENDS_ASKED).map(([id]) => id);
+      const found: Array<SteamFriend & { seen: number }> = [];
+      for (let i = 0; i < want.length; i += 100) {
+        for (const p of (await call('ISteamUser/GetPlayerSummaries/v2', { steamids: want.slice(i, i + 100).join() })).players ?? []) {
+          if (!known.has(p?.steamid)) continue;
+          found.push({ id: p.steamid, name: cleanName(p.personaname, p.steamid), n: known.get(p.steamid)!, seen: Number(p.lastlogoff) || 0, ...(typeof p.avatarfull === 'string' ? { image: p.avatarfull } : {}), ...(p.communityvisibilitystate === 3 ? {} : { closed: true as const }) });
+        }
+      }
+      return found.sort((a, b) => Number(a.closed ?? false) - Number(b.closed ?? false) || b.n - a.n || b.seen - a.seen).map(({ seen: _, ...f }) => f);
     },
 
     progress: (p) => p.lv,

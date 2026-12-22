@@ -171,6 +171,7 @@ export const PANEL = {
   tft: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
   lol: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
   steam: '예: steamcommunity.com/id/이름, 친구 코드 (쉼표로 나눔)',
+  riotHint: '한 번만 넣으면 롤토체스와 롤에 같이 나옴 (해 본 게임만)',
   steamHint: '스팀 개인정보 설정에서 게임 세부 정보가 공개여야 시간이 보임',
   aria: '친구 닉네임, Riot ID, 스팀 주소 여러 개',
   empty: '닉네임이나 Riot ID 필요',

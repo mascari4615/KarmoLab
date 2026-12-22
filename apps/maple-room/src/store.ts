@@ -13,7 +13,7 @@ import { apiKey } from './api-keys.ts';
 import { createLolAdapter, LOL_KEY } from './games/lol.ts';
 import { LolClient } from './games/lol/client.ts';
 import type { LolLog } from './games/lol/log.ts';
-import { isPlayGame, isRiotGame, type PlayAdapter, type PlayGame } from './games/play.ts';
+import { isPlayGame, isRiotGame, type PlayAdapter, type SteamFriend, type PlayGame } from './games/play.ts';
 import { RiotMeter } from './games/riot-meter.ts';
 import { createSteamAdapter, parseSteam, STEAM_KEY, type SteamLog } from './games/steam.ts';
 import { createMatchStore } from './games/tft-match-store.ts';
@@ -82,6 +82,9 @@ export const MISSING_CACHE_MAX_ENTRIES = 5000;
  * TFT 멤버 추가 시도 (성공 + 없음) 하루 몫. 방마다 12명 x 2 (오타 한 번씩), 서비스 전체 100.
  * Riot 호출 한 번이 아니라 시도 한 번 단위: 추가 하나는 계정 1 + 순위 1 + 매치 목록 1 + 오늘 매치 (최대 20) 라 호출 수로 세면 예측이 어려움
  */
+const FRIENDS_CACHE_MS = 10 * 60_000;
+/** 다른 게임 기록이 없던 라이엇 계정을 다시 보는 간격 */
+const OTHER_CHECK_MS = 7 * 24 * 3600_000;
 export const ROOM_TFT_ADD_DAILY_ATTEMPTS = MAX_MEMBERS_PER_ROOM * 2;
 export const TFT_ADD_DAILY_ATTEMPTS = 100;
 /**
@@ -159,6 +162,8 @@ export interface Member extends CharacterMeta {
   iconCheckedAt?: number;
   /** TFT 멤버의 최근 랭크 판 (games/tft/recent.ts). 공개 응답에는 시각과 등수만. 옛 저장본에는 없음 = 다음 갱신이 채움 */
   recent?: RecentLog;
+  /** 라이엇 계정의 다른 게임 (롤토체스면 롤) 에 기록이 없던 마지막 확인 시각 */
+  otherCheckedAt?: number;
   /** 롤 판 기록 (games/lol/log.ts) */
   lol?: LolLog;
   /** 스팀 계정 번호와 게임별 시간 (games/steam.ts) */
@@ -424,6 +429,10 @@ export class MapleRoomStore {
   private readonly filler = new TftRecentFiller();
   /** 롤 판 상세를 뒤에서 받는 방 */
   private readonly playFills = new Map<string, Promise<void>>();
+  /** 스팀 친구 추천. 방 -> 잠깐 기억한 목록 */
+  private readonly steamCircles = new Map<string, { key: string; at: number; list: SteamFriend[] | null }>();
+  /** 라이엇 계정의 다른 게임을 뒤에서 찾는 중인 방 */
+  private readonly riotLinks = new Map<string, Promise<void>>();
   /** 롤 챔피언 이름과 그림 (Data Dragon, 키 없음) */
   private readonly lolArt = new DdragonVersions({ now: () => this.now(), fetch: (url) => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000) }) });
 
@@ -581,13 +590,14 @@ export class MapleRoomStore {
 
   /** 최근 판을 뒤에서 채우는 중인가 (방은 안 잠김) */
   isFilling(code: string): boolean {
-    return this.filler.isFilling(code) || this.playFills.has(code);
+    return this.filler.isFilling(code) || this.playFills.has(code) || this.riotLinks.has(code);
   }
 
   /** 시험과 종료 때 진행 중 작업 대기 (뒤에서 도는 최근 판 채우기까지) */
   async idle(code: string): Promise<void> {
     while (this.busy.has(code) || this.isFilling(code)) {
       await this.busy.get(code);
+      await this.riotLinks.get(code);
       await this.playFills.get(code);
       await this.filler.idle(code);
     }
@@ -597,7 +607,7 @@ export class MapleRoomStore {
   async shutdown(timeoutMs = 10_000): Promise<void> {
     this.closing = true;
     let timer: NodeJS.Timeout | undefined;
-    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes(), ...this.playFills.keys()])].map((code) => this.idle(code)));
+    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes(), ...this.playFills.keys(), ...this.riotLinks.keys()])].map((code) => this.idle(code)));
     await Promise.race([waitAll, new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
     clearTimeout(timer);
     this.save();
@@ -1048,6 +1058,7 @@ export class MapleRoomStore {
         delete existing.hidden;
         this.save();
         this.fillRecent(room, [existing]);
+        this.linkRiot(room);
         return { ok: true, member: existing };
       }
       if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
@@ -1055,6 +1066,8 @@ export class MapleRoomStore {
       if (!live) return { ok: false, error: 'not_found' };
       const member: Member = { id, pid: newPid(), game: 'tft', puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
       MapleRoomStore.noteGames(member, live.games);
+      const late = this.cameMeanwhile(room, 'tft', id);
+      if (late) return late;
       room.lastAddedAt = this.now();
       (room.addedAt ??= {}).tft = room.lastAddedAt;
       room.members.push(member);
@@ -1062,6 +1075,7 @@ export class MapleRoomStore {
       await this.followTftIcon(adapter, member, roomMeter).catch(() => {});
       this.save();
       this.fillRecent(room, [member]);
+      this.linkRiot(room);
       return { ok: true, member };
     } finally {
       guard.release();
@@ -1098,6 +1112,8 @@ export class MapleRoomStore {
       };
       const point = await adapter.pull(member, today);
       if (!point) return { ok: false, error: 'not_found' };
+      const late = old ? null : this.cameMeanwhile(room, game, member.id);
+      if (late) return late;
       MapleRoomStore.upsert(member, point, room, this.now());
       member.liveAt = this.now();
       delete member.hidden;
@@ -1106,6 +1122,7 @@ export class MapleRoomStore {
       (room.addedAt ??= {})[game] = room.lastAddedAt;
       this.save();
       this.fillPlay(room);
+      if (game === 'lol') this.linkRiot(room);
       return { ok: true, member };
     } finally {
       guard.release();
@@ -1148,7 +1165,105 @@ export class MapleRoomStore {
     this.setLastRun(room, game, { at: this.now(), failed, ...(stop === 'budget' ? { stop } : {}) });
     this.save();
     if (!stop) this.fillPlay(room);
+    if (!stop && game === 'lol') this.linkRiot(room);
     return { failed, retryable: retryable || stop === 'budget', stop };
+  }
+
+  /**
+   * 롤토체스와 롤은 라이엇 계정이 같음: 한쪽에만 있는 친구를 다른 쪽에도 넣음 (사용자 2026-12-23). 방 잠금 밖, 기다리지 않음
+   * - 그 게임 기록이 없으면 안 넣고 일주일 뒤에 다시 봄. 한쪽에서 뺀 (hidden) 친구는 다시 안 넣음
+   * - 추가 시도 몫은 안 씀 (사람이 넣은 것이 아님). 호출은 각 계량기 안에서
+   */
+  private linkRiot(room: Room): void {
+    if (this.closing || this.riotLinks.has(room.code) || !this.hasKeyFor('tft') || !this.hasKeyFor('lol')) return;
+    const tried = new Set<Member>();
+    const next = () => room.members.find((m) => !tried.has(m) && this.lacksOther(room, m));
+    if (!next()) return;
+    const run = async (): Promise<void> => {
+      const added: Member[] = [];
+      try {
+        for (let m = next(); m && !this.closing && this.getRoom(room.code) === room; m = next()) {
+          tried.add(m);
+          let other: Member | null;
+          try {
+            other = await this.otherGame(room, m);
+          } catch (error) {
+            // 한도와 키는 모두에게 같으니 멈춤. 나머지는 이 친구만 다음 갱신에
+            if (['budget', 'quota', 'no_key'].includes(error instanceof Error ? error.message : '')) throw error;
+            console.warn('[maple-room] 라이엇 계정 잇기 실패:', error instanceof Error ? error.message : '');
+            continue;
+          }
+          // 받는 사이에 방이 사라졌거나, 뺐거나, 사람이 먼저 넣었으면 그만
+          if (this.getRoom(room.code) !== room || !this.lacksOther(room, m)) continue;
+          const mine = other ? room.members.filter((x) => memberGame(x) === other.game) : [];
+          if (!other || mine.some((x) => x.id === other.id)) m.otherCheckedAt = this.now();
+          else {
+            room.members.push(other);
+            added.push(other);
+            tried.add(other);
+            (room.addedAt ??= {})[other.game!] = this.now();
+          }
+          this.save();
+        }
+      } catch (error) {
+        console.warn('[maple-room] 라이엇 계정 잇기 멈춤:', error instanceof Error ? error.message : '');
+      }
+      const tft = added.filter((m) => memberGame(m) === 'tft');
+      if (tft.length) this.fillRecent(room, tft);
+      if (added.length > tft.length) this.fillPlay(room);
+    };
+    this.riotLinks.set(room.code, run().finally(() => this.riotLinks.delete(room.code)));
+  }
+
+  /** 추가하느라 묻는 사이에 계정 잇기 (linkRiot) 가 먼저 넣었거나 자리를 채웠나 */
+  private cameMeanwhile(room: Room, game: GameId, id: string): { ok: false; error: AddMemberError; member?: Member } | null {
+    const mine = room.members.filter((m) => memberGame(m) === game), member = mine.find((m) => m.id === id);
+    if (member) return { ok: false, error: 'duplicate', member };
+    return this.noSeat(room, game) ? { ok: false, error: 'full' } : null;
+  }
+
+  private noSeat(room: Room, game: GameId): boolean {
+    const mine = room.members.filter((m) => memberGame(m) === game);
+    return mine.length >= MAX_STORED_MEMBERS_PER_ROOM || mine.filter((m) => !m.hidden).length >= MAX_MEMBERS_PER_ROOM;
+  }
+
+  /** 라이엇 계정인데 다른 쪽 게임에 없는 멤버인가 (그 게임에 자리가 없으면 묻지도 않음) */
+  private lacksOther(room: Room, m: Member): boolean {
+    const game = memberGame(m), name = m.riotId?.toLowerCase();
+    if (!name || m.hidden || m.warning || (game !== 'tft' && game !== 'lol') || this.now() - (m.otherCheckedAt ?? -Infinity) < OTHER_CHECK_MS) return false;
+    const other = game === 'tft' ? 'lol' : 'tft';
+    return !room.members.some((x) => memberGame(x) === other && x.riotId?.toLowerCase() === name) && !this.noSeat(room, other);
+  }
+
+  /** 같은 계정의 다른 게임 멤버. 그 게임 기록이 없으면 null */
+  private async otherGame(room: Room, from: Member): Promise<Member | null> {
+    const riotId = from.riotId!, base = { pid: newPid(), riotId, name: from.name };
+    if (memberGame(from) === 'tft') {
+      const adapter = this.adapter('lol') as PlayAdapter;
+      const found = await adapter.resolveId(riotId);
+      if (!found || found === 'missing') return null;
+      const today = kstDate(this.now());
+      const member: Member = { ...base, id: found.display, game: 'lol', cls: '', world: '', guild: '', created: today, series: [], puuid: found.id };
+      const point = await adapter.pull(member, today);
+      if (!point || !(member.lol?.todo.length || point.lv > 0)) return null;
+      MapleRoomStore.upsert(member, point, room, this.now());
+      member.liveAt = this.now();
+      return member;
+    }
+    const adapter = this.adapter('tft'), meter = this.tftRoomMeter(room);
+    const found = await adapter.resolveId(riotId, meter);
+    if (!found || found === 'missing' || !adapter.recentIds) return null;
+    // 이름과 키가 다 바뀌어 못 알아보는, 뺐거나 못 이은 친구일 수 있음. 그 사람이면 다시 안 넣음
+    for (const before of room.members.filter((m) => memberGame(m) === 'tft' && m.id !== found.display && (m.hidden || m.warning))) {
+      if (await this.samePlayer(adapter, before, found.id, meter)) return null;
+    }
+    if (!(await adapter.recentIds(found.id, 0, 1, meter)).length) return null;
+    const live = await adapter.snapshot(found.id, undefined, meter);
+    if (!live) return null;
+    const member: Member = { id: found.display, game: 'tft', puuid: found.id, liveAt: this.now(), ...live.meta, ...base, series: [live.point] };
+    MapleRoomStore.noteGames(member, live.games);
+    await this.followTftIcon(adapter, member, meter).catch(() => {});
+    return member;
   }
 
   /** 롤 판 상세를 뒤에서. 한 사람씩 끝까지. 일시 오류나 남길 몫만 남으면 멈추고 다음 갱신이 이어 받음 */
@@ -1191,7 +1306,10 @@ export class MapleRoomStore {
    */
   /** 서버를 켤 때: 덜 받았거나 옛 형식 (비랭크를 안 남김) 인 방의 최근 판을 이어 받음. 몫 규칙은 채우기와 같음 */
   resumeRecent(): void {
-    for (const room of Object.values(this.state.rooms)) this.fillPlay(room);
+    for (const room of Object.values(this.state.rooms)) {
+      this.fillPlay(room);
+      this.linkRiot(room);
+    }
     if (!this.hasKeyFor('tft')) return;
     for (const room of Object.values(this.state.rooms)) {
       const linked = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning);
@@ -1274,6 +1392,7 @@ export class MapleRoomStore {
     this.save();
     // 하루 점을 다 받은 뒤 남은 몫으로. 한도나 키로 멈춘 회차는 다음에
     if (!stop) this.fillRecent(room, order);
+    if (!stop) this.linkRiot(room);
     return { failed, retryable, stop };
   }
 
@@ -1412,6 +1531,23 @@ export class MapleRoomStore {
     } finally {
       this.save();
     }
+  }
+
+  /** 방의 스팀 멤버들과 친구인데 방에 없는 사람. 10분 동안만 메모리에 (저장 안 함). null = 친구 목록이 모두 비공개 */
+  async steamFriends(code: string): Promise<'no_member' | 'no_key' | SteamFriend[] | null> {
+    const room = this.getRoom(code), ids = room ? this.visibleOf(room, 'steam').flatMap((m) => m.steamId ?? []) : [];
+    if (!room || !ids.length) return 'no_member';
+    const adapter = this.hasKeyFor('steam') ? (this.adapter('steam') as PlayAdapter) : null;
+    if (!adapter?.friends) return 'no_key';
+    const key = ids.toSorted().join();
+    let known = this.steamCircles.get(code);
+    if (known?.key !== key || this.now() - known.at > FRIENDS_CACHE_MS) {
+      known = { key, at: this.now(), list: await adapter.friends(ids) };
+      this.steamCircles.set(code, known);
+      for (const [c, k] of this.steamCircles) if (this.now() - k.at > FRIENDS_CACHE_MS) this.steamCircles.delete(c);
+    }
+    const inRoom = new Set(room.members.map((m) => m.steamId));
+    return known.list && known.list.filter((f) => !inRoom.has(f.id)).slice(0, 100);
   }
 
   /** 같은 사람으로 묶기 (with = 그 사람의 다른 멤버, null = 빼기) 나 묶음 이름 바꾸기. pid = 공개 id */

@@ -11,6 +11,7 @@ import { createLolAdapter } from './lol.ts';
 import { lolGameOf, lolHome, emptyLol, queueLol } from './lol/log.ts';
 import { RiotMeter } from './riot-meter.ts';
 import { createSteamAdapter, parseSteam, steamHome } from './steam.ts';
+import { createFakeTftSource } from './tft-fake-source.ts';
 import { createMatchStore } from './tft-match-store.ts';
 import { TftError } from './tft/client.ts';
 
@@ -110,11 +111,14 @@ describe('롤', () => {
 });
 
 function steamWorld() {
-  const w = { now: T0, open: true, status: 200, urls: [] as string[], games: [{ appid: 570, name: 'Dota 2', playtime_forever: 600, playtime_2weeks: 120 }, { appid: 730, name: 'CS2', playtime_forever: 30 }] };
+  const w = { now: T0, open: true, friends: true, status: 200, urls: [] as string[], games: [{ appid: 570, name: 'Dota 2', playtime_forever: 600, playtime_2weeks: 120 }, { appid: 730, name: 'CS2', playtime_forever: 30 }] };
   const steam = createSteamAdapter({
     meter: new RiotMeter(1000, () => w.now), now: () => w.now, apiKey: () => 'secret',
     fetch: async (url) => {
       w.urls.push(url);
+      const id = (n: number) => `7656119800000000${n}`;
+      if (url.includes('FriendList')) return { status: w.friends ? 200 : 401, json: async () => ({ friendslist: { friends: [1, 3, 2].map((n) => ({ steamid: id(n) })) } }) };
+      if (url.includes('0003')) return { status: 200, json: async () => ({ response: { players: [1, 3, 2].map((n) => ({ steamid: id(n), personaname: n === 2 ? '다라' : '', communityvisibilitystate: n === 3 ? 1 : 3 })) } }) };
       const body = url.includes('Vanity') ? (url.includes('vanityurl=none') ? { success: 42 } : { success: 1, steamid: '76561198000000001' })
         : url.includes('Summaries') ? { players: [{ personaname: ' 가나\u202e ', avatarfull: `https://avatars.steamstatic.com/${'a'.repeat(40)}_full.jpg` }] } : w.open ? { games: w.games } : {};
       return { status: w.status, json: async () => ({ response: body }) };
@@ -188,6 +192,19 @@ describe('스팀', () => {
     assert.deepEqual(m.steam!.days[1], { d: '2026-12-24', g: { 570: 50 } });
   });
 
+  it('친구 추천: 방 멤버의 공개 친구 목록, 방에 있는 사람은 뺌. 비공개 목록은 키 오류가 아님', async () => {
+    const { w, store, code } = steamWorld();
+    assert.equal(await store.steamFriends(code), 'no_member');
+    await store.addMember(code, 'gaben', 'steam');
+    assert.deepEqual(await store.steamFriends(code), [{ id: '76561198000000002', name: '다라', n: 1 }, { id: '76561198000000003', name: '스팀 0003', n: 1, closed: true }]);
+    const asked = w.urls.length;
+    await store.steamFriends(code);
+    assert.equal(w.urls.length, asked, '10분 안에는 다시 안 물음');
+    w.now += HOUR;
+    w.friends = false;
+    assert.equal(await store.steamFriends(code), null);
+  });
+
   it('같이 가진 게임: 해 본 것 먼저, 아무도 안 한 것은 따로', () => {
     const log = (games: Record<string, [string, number]>) => ({ games, owned: 3, two: [['1', 30]] as Array<[string, number]>, days: [], at: 0 });
     const home = steamHome([{ id: 'a', log: log({ 1: ['하나', 300], 2: ['둘', 0], 3: ['셋', 500] }) }, { id: 'b', log: log({ 1: ['하나', 10], 2: ['둘', 5] }) }]);
@@ -196,7 +213,76 @@ describe('스팀', () => {
   });
 });
 
+describe('라이엇 계정 하나로 두 게임', () => {
+  /** 롤토체스 쪽은 시험용 가짜 */
+  function both(tftGames = true) {
+    const { lol, w } = lolWorld();
+    const source = createFakeTftSource({ now: () => w.now });
+    if (!tftGames) source.listMatchIds = async () => [];
+    const tft = { source, meter: new RiotMeter(100_000, () => w.now), hasKey: true, now: () => w.now, fake: true };
+    const store = new MapleRoomStore(nexon(), path.join(dirOf(), 's.json'), () => w.now, { plays: { lol }, tft, tftOlder: false });
+    const { code } = (store.createRoom('방') as { room: { code: string } }).room;
+    const list = () => store.getRoom(code)!.members.map((m) => `${m.game}:${m.name}${m.hidden ? ':뺌' : ''}`);
+    return { w, store, code, list };
+  }
+  it('롤토체스에 넣으면 롤에도, 롤에 넣으면 롤토체스에도', async () => {
+    const { store, code, list } = both();
+    assert.equal((await store.addMember(code, 'Alpha#KR1', 'tft')).ok, true);
+    await store.idle(code);
+    assert.deepEqual(list(), ['tft:Alpha', 'lol:Alpha']);
+    assert.equal(store.getRoom(code)!.members[1]!.lol!.games.length, 3, '판도 이어서 받음');
+    await store.addMember(code, 'Beta#KR1', 'lol');
+    await store.idle(code);
+    assert.deepEqual(list().slice(2), ['lol:Beta', 'tft:Beta']);
+  });
+  it('이미 있던 방은 서버를 켤 때. 뺀 쪽은 다시 안 넣음', async () => {
+    const { store, code, list } = both();
+    await store.addMember(code, 'Alpha#KR1', 'tft');
+    await store.idle(code);
+    const room = store.getRoom(code)!;
+    room.members.pop();
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual(list(), ['tft:Alpha', 'lol:Alpha']);
+    room.members[1]!.hidden = true;
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual(list(), ['tft:Alpha', 'lol:Alpha:뺌']);
+  });
+  it('잇는 중에 손으로 넣어도 한 번만. 자리가 없으면 묻지도 않음', async () => {
+    const { w, store, code, list } = both();
+    await store.addMember(code, 'Alpha#KR1', 'tft');
+    await store.addMember(code, 'Alpha#KR1', 'lol');
+    await store.idle(code);
+    assert.deepEqual(list(), ['tft:Alpha', 'lol:Alpha']);
+    const room = store.getRoom(code)!, lol = room.members[1]!;
+    for (let i = 0; i < 11; i++) room.members.push({ ...lol, id: `x${i}`, pid: `x${i}`, riotId: `X${i}#KR1`, otherCheckedAt: w.now });
+    room.members.splice(1, 1);
+    room.members.push({ ...lol, id: 'last', pid: 'last', riotId: 'Last#KR1', otherCheckedAt: w.now });
+    const calls = w.calls;
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual([w.calls, list().filter((x) => x.startsWith('lol')).length], [calls, 12]);
+  });
+  it('한 적 없는 게임에는 안 넣고, 바로 다시 묻지 않음', async () => {
+    const { w, store, code, list } = both(false);
+    await store.addMember(code, 'Beta#KR1', 'lol');
+    await store.idle(code);
+    assert.deepEqual(list(), ['lol:Beta']);
+    const calls = w.calls;
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual([list(), w.calls], [['lol:Beta'], calls]);
+  });
+});
+
 describe('우리 합산', () => {
+  it('라이엇 ID 가 같은 롤토체스와 롤은 묶지 않아도 한 사람', () => {
+    const m = (id: string, game: string, riotId: string) => ({ id, name: id, game, series: [], riotId });
+    const c = crewOf([m('a', 'tft', 'Al#KR1'), m('b', 'lol', 'al#kr1'), m('c', 'lol', 'x#KR1')] as never, [], T0);
+    assert.deepEqual(c.people.map((p) => p.members), [['a', 'b'], ['c']]);
+  });
+
   const at = (d: string, h: number) => Date.parse(`2026-12-${d}T${String(h).padStart(2, '0')}:00:00+09:00`);
   const g = (id: string, when: number, k: number, more = {}) => ({ id, at: when, q: 'aram' as const, w: 1 as const, k, d: 1, a: 0, c: 1, t: 100, s: 900, dm: 1, dr: 1, ...more });
   const lol = (id: string, games: ReturnType<typeof g>[]) => ({ id, name: id, game: 'lol' as const, series: [], lol: games });
