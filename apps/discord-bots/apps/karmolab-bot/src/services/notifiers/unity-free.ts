@@ -12,14 +12,16 @@ import {
   type Client,
   type SendableChannels,
 } from 'discord.js';
-import { load } from 'cheerio';
 import { channelIdFor } from '../channel-provision';
+import { attr, findElements, parseHtml, textOf, type HtmlNode } from '../html-dom';
 import { notificationServices } from '../notification-services';
 import { createStateStore } from './state-store';
 
 const PUBLISHER_SALE_URL = 'https://assetstore.unity.com/ko-KR/publisher-sale';
 const EMBED_IMAGE_ATTACHMENT = 'atkup-publisher-og.jpg';
 const EMBED_COLOR = 0x00bcd4;
+const HIDDEN_TAGS = new Set(['script', 'style']);
+const BLOCK_TAGS = new Set(['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'section', 'article']);
 
 export interface PublisherSaleAssetInfo {
   couponCode: string | null;
@@ -48,19 +50,13 @@ function extractGiftPackageHrefFromRawHtml(html: string): string | null {
   return m ? m[1] : null;
 }
 
-function findGiftAssetUrl($: ReturnType<typeof load>, html: string): string | null {
-  let found: string | null = null;
-  $('a[href*="/packages/"]').each((_, el) => {
-    if (found) return;
-    const $a = $(el);
-    const href = $a.attr('href');
-    if (!href || !href.includes('/packages/')) return;
-    const blob = [$a.text(), $a.attr('aria-label') ?? '', $a.attr('title') ?? ''].join(' ');
-    if (textLooksLikeGiftCta(blob)) {
-      found = normalizeAssetStoreHref(href);
-    }
-  });
-  if (found) return found;
+function findGiftAssetUrl(doc: HtmlNode, html: string): string | null {
+  for (const a of findElements(doc, (el) => el.tagName === 'a')) {
+    const href = attr(a, 'href');
+    if (!href?.includes('/packages/')) continue;
+    const blob = [textOf(a), attr(a, 'aria-label') ?? '', attr(a, 'title') ?? ''].join(' ');
+    if (textLooksLikeGiftCta(blob)) return normalizeAssetStoreHref(href);
+  }
 
   const fallback = extractGiftPackageHrefFromRawHtml(html);
   return fallback ? normalizeAssetStoreHref(fallback) : null;
@@ -77,9 +73,9 @@ async function fetchUnityAssetImage(assetUrl: string): Promise<string | null> {
     if (!res.ok) return null;
 
     const html = await res.text();
-    const $ = load(html);
+    const doc = parseHtml(html);
 
-    const ogImage = $('meta[property="og:image"]').attr('content');
+    const ogImage = attr(findElements(doc, (el) => el.tagName === 'meta' && attr(el, 'property') === 'og:image')[0], 'content');
     if (ogImage) {
       try {
         return new URL(ogImage, assetUrl).href;
@@ -88,7 +84,7 @@ async function fetchUnityAssetImage(assetUrl: string): Promise<string | null> {
       }
     }
 
-    const firstImg = $('img').first().attr('src');
+    const firstImg = attr(findElements(doc, (el) => el.tagName === 'img')[0], 'src');
     if (firstImg) {
       try {
         return new URL(firstImg, assetUrl).href;
@@ -116,13 +112,10 @@ export async function fetchPublisherSaleAssetInfo(): Promise<PublisherSaleAssetI
   }
 
   const html = await res.text();
-  const $ = load(html);
-  const body = $('body').clone();
-  body.find('script, style').remove();
-  body.find('p, div, li, h1, h2, h3, h4, h5, h6, br, section, article').each((_, el) => {
-    $(el).after(' ');
-  });
-  const bodyText = body.text().replace(/\s+/g, ' ').trim();
+  const doc = parseHtml(html);
+  const [body] = findElements(doc, (el) => el.tagName === 'body');
+  const rawText = body ? textOf(body, { skip: HIDDEN_TAGS, after: (el) => (BLOCK_TAGS.has(el.tagName) ? ' ' : '') }) : '';
+  const bodyText = rawText.replace(/\s+/g, ' ').trim();
 
   const couponMatch = bodyText.match(/coupon code\s+([A-Z0-9]+)/i);
   const couponCode = couponMatch ? couponMatch[1] : null;
@@ -130,7 +123,7 @@ export async function fetchPublisherSaleAssetInfo(): Promise<PublisherSaleAssetI
   const nameMatch = bodyText.match(/Add\s+(.+?)\s+to your cart/i);
   const assetName = nameMatch ? nameMatch[1].trim() : null;
 
-  const assetUrl = findGiftAssetUrl($, html);
+  const assetUrl = findGiftAssetUrl(doc, html);
 
   let promoText: string | null = null;
   const promoMatch = bodyText.match(/promotion end[s]?\s+[^.]+?\./i);

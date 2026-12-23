@@ -1,3 +1,5 @@
+import { attr, childElements, findElements, parseHtml, textOf } from '../html-dom';
+
 export interface ResetPost {
   id: string;
   text: string;
@@ -37,13 +39,13 @@ export async function fetchResetPostLink(input: string, author: string, fetcher:
   const body = await response.json() as { html?: string; author_url?: string };
   const expectedAuthors = [`https://x.com/${author}`, `https://twitter.com/${author}`].map(s => s.toLowerCase());
   if (typeof body.html !== 'string' || body.html.length > 100_000 || !expectedAuthors.includes(body.author_url?.replace(/\/$/, '').toLowerCase())) throw new Error('X 원문의 작성자를 확인하지 못했어요.');
-  const $ = load(body.html);
-  const block = $('blockquote.twitter-tweet').first();
-  const permalink = block.children('a').last().attr('href') || '';
+  const [block] = findElements(parseHtml(body.html), (el) => el.tagName === 'blockquote' && (attr(el, 'class') ?? '').split(/\s+/).includes('twitter-tweet'));
+  const links = block ? childElements(block, 'a') : [];
+  const permalink = attr(links[links.length - 1], 'href') || '';
   const verified = parsePostUrl(permalink);
   if (verified.id !== target.id || verified.author.toLowerCase() !== author.toLowerCase()) throw new Error('X 원문의 트윗 번호가 일치하지 않아요.');
-  block.find('br').replaceWith('\n');
-  const text = block.children('p').first().text().trim();
+  const [paragraph] = childElements(block, 'p');
+  const text = paragraph ? textOf(paragraph, { after: (el) => (el.tagName === 'br' ? '\n' : '') }).trim() : '';
   if (!text) throw new Error('X 원문 본문이 비어 있어요.');
   // X Snowflake 생성 시각. HTML에는 날짜만 있어 초 단위 기준은 ID에서 복원
   const posted = Number((BigInt(target.id) >> 22n) + 1288834974657n);
@@ -129,4 +131,3 @@ export function classifyResetPost(post: ResetPost): ResetSignal | null {
 export function formatKst(iso: string): string {
   return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) + ' KST';
 }
-import { load } from 'cheerio';
