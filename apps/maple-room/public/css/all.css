@@ -131,12 +131,14 @@
 
 /* ---- 메이플 ---- */
 .a-stage{height:400px;margin-top:0}
-#home .a-stage::before{display:none}
-/* 마을이 머리 아래에 있어 머리는 어두운 바탕 그대로 */
-#room.at-home:has(.a-stage) .room-head{text-shadow:none}
-#room.at-home:has(.a-stage) .logo i{color:var(--acc)}
-#room.at-home:has(.a-stage) .game-switch button:not(.on){color:var(--fg-2)}
-#room.at-home:has(.a-stage) .game-switch button.on::after{background:var(--acc);box-shadow:none}
+/* 홈과 달리 왼쪽이 어둡지 않아, 머리와 탭 두 줄 높이까지 위를 어둡게 */
+#home .a-stage::before{height:calc(var(--head) + var(--nav) + 32px);background:linear-gradient(color-mix(in srgb,var(--bg) 92%,transparent),color-mix(in srgb,var(--bg) 62%,transparent) 68%,transparent)}
+/* 고르는 줄이 사이에 끼면 마을이 머리 아래에 있어 머리는 어두운 바탕 그대로 */
+#home .h-in:not(.a-nav)+.a-stage::before{display:none}
+#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .room-head{text-shadow:none}
+#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .logo i{color:var(--acc)}
+#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .game-switch button:not(.on){color:var(--fg-2)}
+#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .game-switch button.on::after{background:var(--acc);box-shadow:none}
 #home .a-ch{color:inherit;cursor:pointer}
 .a-ch[aria-pressed=false] .h-spr{filter:brightness(.72) saturate(.8)}
 .a-ch:is([aria-pressed=false]:hover) .h-spr{filter:none}

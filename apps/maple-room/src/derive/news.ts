@@ -4,7 +4,7 @@
  * 정렬: 중요도 (score) 내림차순, 같으면 최근 날짜 먼저.
  * 점수 기준 (아이디어 문서 27번 아침 신문): 레벨 고지 > 장비 대박 > 추월 > 잠수 3일 > 일반 성장
  */
-import { addDays, josa, shortDate } from './common.ts';
+import { addDays, formatPower, josa, shortDate } from './common.ts';
 import { dayOf, type DerivedRoom } from './exp.ts';
 import { diffHexa, diffSymbols, symbolNews } from './symbols.ts';
 import { hasLevels, isSigned, profileOf } from './profile.ts';
@@ -36,7 +36,11 @@ export const NEWS_SCORE = {
   levelUp: 35,
   levelUpExtraPerLevel: 3,
   seasonStart: 30,
+  powerDip: 45,
 } as const;
+
+/** 전투력 하루 실종: 전날의 절반 아래로 떨어졌다가 다음 날 전날의 80% 이상. 낮은 전투력은 평소에도 크게 흔들려 뺌 */
+export const POWER_DIP = { least: 1_000_000, drop: 0.5, back: 0.8 } as const;
 
 /** 칭호 새로 받은 날의 소식 점수. 첫날 전용 칭호는 소식에 안 넣음 */
 export const TITLE_NEWS_SCORE: Partial<Record<TitleKey, number>> = {
@@ -85,6 +89,11 @@ export function newsFeed(room: DerivedRoom, opts: NewsOptions = {}): NewsItem[] 
       }
       const prev = dayOf(t, addDays(cur.d, -1));
       if (!prev) continue;
+      // 돌아온 날의 소식. 확정된 값만 (오늘 값은 더 바뀌어 줄이 생겼다 사라짐)
+      const eve = dayOf(t, addDays(cur.d, -2));
+      if (eve?.power && prev.power && cur.power && !eve.live && !prev.live && !cur.live
+        && eve.power >= POWER_DIP.least && prev.power <= eve.power * POWER_DIP.drop && cur.power >= eve.power * POWER_DIP.back)
+        out.push({ d: cur.d, memberId: t.id, kind: 'power_dip', text: `${t.name} 전투력 하루 실종: ${[eve, prev, cur].map((p) => formatPower(p.power!)).join(', ')}`, score: NEWS_SCORE.powerDip });
       const est = cur.filled ? ' (추정)' : '';
       if (prev.virtual) {
         // 레벨 없는 게임 (롤토체스) 은 「새 캐릭터 (Lv.)」 가 없는 말이라 소식을 내지 않음

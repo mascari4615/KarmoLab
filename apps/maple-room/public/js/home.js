@@ -1,7 +1,8 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
-// - 고른 친구와 펼침은 이 탭에서만 기억. 방이나 게임이 바뀌면 처음으로
+// - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
 import { $, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash } from './core.js';
+import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
 import { currentGame, isOnePage } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
@@ -14,8 +15,20 @@ import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', filt: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', party: '', ch: '', log: false, tap: false, filt: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
 let ui = fresh(), where = '', last = '', page = '';
+const device = safeStore(() => localStorage), tab = safeStore(() => sessionStorage);
+const PICKED = 'maple-room-picked', SCROLLS = 'maple-room-scroll';
+/** 이 기기에서 「나」 로 둔 친구 (게임 -> 멤버 id). 로그인으로 정한 나가 있으면 그쪽 */
+const myIds = () => (code() ? readMap(device, meKey(code())) : {});
+/** 그리는 동안만 그 친구를 나로 (방 자료를 그대로 둬 방 편집과 계정 확인이 섞이지 않게) */
+function drawAs(id, draw) {
+  const m = serverMe(state.room.members) ? null : state.room.members.find((x) => x.id === id);
+  if (!m) return draw();
+  const was = m.mine;
+  m.mine = true;
+  try { return draw(); } finally { m.mine = was; }
+}
 
 /** 캐릭터 그림 (넥슨 300x300, 발 자리는 늘 같음) 에서 머리 끝까지 높이. 말풍선이 머리 바로 위에 오게 */
 const FOOT = 201;
@@ -40,12 +53,15 @@ function measure(img) {
 function paint() {
   const us = isUs(), game = us ? 'us' : currentGame();
   const key = `${code()}|${game}`;
-  if (key !== where) { where = key; ui = fresh(); last = ''; }
+  if (key !== where) { where = key; ui = fresh(); last = ''; if (!us) ui.me = startRow(state.room.members, readMap(tab, PICKED)[key], myIds()[game]); }
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
   const view = isAll() ? `all/${allView()}` : '';
-  if (view !== page) { page = view; ui.n = {}; }
+  if (view !== page) { page = view; ui.n = {}; ui.ch = ''; }
   const d = us ? crew() : game === 'maple' ? derived() : null;
-  const html = us ? usHome(d, ui, undefined, new Set((state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
+  const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
+  const drawBody = () => (us ? usHome(d, ui, undefined, new Set(marked.length ? marked : Object.values(myIds()))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
+  const mine = us ? '' : myIds()[game] ?? '', body = drawAs(mine, drawBody);
+  const control = us || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
   document.body.dataset.game = game;
   if (html === last) return;
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
@@ -53,14 +69,43 @@ function paint() {
   ui.force = false;
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
   const art = box.querySelector('.h-art')?.getAttribute('src');
-  box.innerHTML = html;
+  box.innerHTML = body;
+  // 고른 줄 바로 아래 한 번만. 순위 줄이 단추라 그 안에는 못 넣음
+  if (control) box.querySelector(`:is(.h-fr,.m-row)[data-key="${CSS.escape(`me:${ui.me}`)}"]`)?.insertAdjacentHTML('afterend', control);
   last = html;
   const now = box.querySelector('.h-art');
   if (now && now.getAttribute('src') !== art) now.classList.add('in');
   for (const img of box.querySelectorAll('.h-spr img')) img.complete ? measure(img) : img.addEventListener('load', () => measure(img), { once: true });
-  if (focus) box.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+  // 나로 두기는 누르면 열쇠가 바뀌므로 같은 자리의 단추로
+  if (focus) (box.querySelector(`[data-key="${CSS.escape(focus)}"]`) ?? (focus.startsWith('mine:') ? box.querySelector('[data-key^="mine:"]') : null))?.focus({ preventScroll: true });
 }
-homeScreen.render = paint;
+homeScreen.render = () => { paint(); settle(); };
+
+// 뒤로, 앞으로 가면 그 주소에서 보던 자리로. 새로 연 주소는 지금처럼 맨 위
+// - 한 번 본 방문 기록에는 seen 을 적어 둠: popstate 는 새 링크에서도 와서 그것만으로는 못 가름
+// - 자료가 늦게 오면 화면이 짧아 못 내려가므로 닿을 때까지 그릴 때마다 다시. 사람이 움직이면 그만둠
+const WAIT_MS = 6000;
+const scrolls = readMap(tab, SCROLLS);
+let here = location.hash, want = null;
+const seen = () => { if (!history.state?.seen) history.replaceState({ ...(history.state || {}), seen: true }, ''); };
+const goBack = () => { const y = scrolls[location.hash]; want = y > 0 ? { y, hash: location.hash, until: Date.now() + WAIT_MS } : null; };
+function settle() {
+  if (!want) return;
+  if (want.hash !== location.hash || Date.now() > want.until) { want = null; return; }
+  const { y } = want;
+  scrollTo({ top: y, behavior: 'instant' });
+  if (document.documentElement.scrollHeight - innerHeight >= y) want = null;
+}
+// 그린 뒤에도 글꼴이나 늦은 자료로 화면이 길어짐
+if (box && typeof ResizeObserver !== 'undefined') new ResizeObserver(settle).observe(box);
+addEventListener('popstate', (e) => { if (location.hash === here) return; here = location.hash; want = null; if (e.state?.seen) goBack(); });
+addEventListener('hashchange', () => { here = location.hash; seen(); });
+addEventListener('scroll', () => { if (!want && location.hash === here) scrolls[here] = Math.round(scrollY); }, { passive: true });
+for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => { want = null; }, { passive: true });
+addEventListener('pagehide', () => writeMap(tab, SCROLLS, scrolls));
+// 다른 페이지에서 뒤로 왔거나 새로고침
+if (history.state?.seen && performance.getEntriesByType?.('navigation')[0]?.type !== 'navigate') goBack();
+seen();
 // 옛 구역 화면 (더보기) 에도 같은 탭 줄
 homeScreen.bar = () => {
   const el = $('moreNav');
@@ -76,15 +121,19 @@ box.addEventListener('click', (e) => {
   const key = e.target.closest('[data-key]')?.dataset.key;
   if (!key) return;
   const [k, v] = key.split(':');
-  if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (k === 'us') { usClick(key.split(':').slice(1), ui); return; }
   if (k === 'people') { openPeople(); return; }
+  if (k === 'add') { $('addFriends').click(); return; }
   if (k === 'claim') { openClaim(); return; }
-  if (k === 'me') ui.me = v;
+  if (k === 'me') { ui.me = v; ui.tap = true; ui.ch = ''; ui.log = false; writeMap(tab, PICKED, { ...readMap(tab, PICKED), [where]: v }); }
+  else if (k === 'mine') writeMap(device, meKey(code()), { ...myIds(), [currentGame()]: v });
+  // 닫기 단추도 같은 열쇠라 닫으면 초점이 챔피언 그림으로 돌아감
+  else if (k === 'ch') { const to = key.slice(3); ui.ch = ui.ch === to ? '' : to; }
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
   else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);
   else if (k === 'pick') { ui.pick = v; ui.gm = null; ui.n = {}; }
-  else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm' || k === 'by') { ui[k] = v; delete ui.n.duel; }
+  else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm' || k === 'by' || k === 'party') { ui[k] = v; delete ui.n.duel; }
   else if (k === 'fun') ui.fun = { ...ui.fun, [v]: (ui.fun?.[v] ?? 0) + 1 };
   else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'retry') { retryDerived(); render(); return; }
@@ -94,6 +143,8 @@ box.addEventListener('click', (e) => {
   // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
   if (k === 'n' && !box.contains(document.activeElement)) box.querySelector(`[data-from="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
 });
+// 펼친 챔피언은 Esc 로도 닫힘 (팝업이 떠 있으면 팝업 먼저)
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.ch && !document.querySelector('dialog[open]')) { ui.ch = ''; paint(); } });
 // 우리 화면의 익명 댓글. 쓰던 글은 다시 그려도 남음
 box.addEventListener('input', (e) => { const id = e.target.closest('form[data-us]')?.dataset.us; if (id) ui.draft = { ...ui.draft, [id]: e.target.value }; });
 box.addEventListener('submit', (e) => { const id = e.target.dataset.us; if (id) { e.preventDefault(); usSubmit(id, ui); } });

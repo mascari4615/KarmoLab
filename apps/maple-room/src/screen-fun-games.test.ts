@@ -41,14 +41,99 @@ it('롤: 연승, 콤비, 적으로 만난 판. 챔피언 이름을 모르면 한
     together: [...Array(5)].map((_, i) => ({ at: i, r: [r('a', i ? 1 : 0), r('b', i ? 1 : 0)] })).concat([{ at: 9, r: [r('a', 1), r('b', 0, 200)] }]),
   };
   const text = all((t) => f.lolFun([m('a'), m('b')], x, any, [], t, NOW));
-  for (const say of ['지금 3연승', '한 판에 14킬', '최근 5판에서 안 죽은 판 1번', '최근 5판에서 &lt;i&gt;a 5판', '같은 편 5판에서 4승', '다른 편으로 1판', '같은 편으로 5판']) assert.ok(text.includes(say), `${say}: ${text}`);
+  for (const say of ['지금 3연승', '최근 5판에서 안 죽은 판 1번', '최근 5판에서 &lt;i&gt;a 5판', '같은 편 5판에서 4승', '다른 편으로 1판', '같은 편으로 5판']) assert.ok(text.includes(say), `${say}: ${text}`);
   const say = (y: object, fits = any as (g: any) => boolean, groups: object[] = []) => all((t) => f.lolFun([m('a'), m('b')], { ...x, ...y }, fits, groups, t, NOW));
   assert.doesNotMatch(say({ champs: {} }), /한 우물/);
   assert.doesNotMatch(say({ todo: { a: 3 } }), /연승|최근/, '덜 받은 사람');
-  assert.doesNotMatch(say({}, (g) => g.q === 'rank'), /연승|14킬|같은 편/, '고른 종류만');
+  assert.doesNotMatch(say({}, (g) => g.q === 'rank'), /연승|같은 편/, '고른 종류만');
   assert.doesNotMatch(say({}, any, [{ id: 'p', members: ['a', 'b'] }]), /편으로|콤비/, '같은 사람');
   assert.doesNotMatch(say({ together: x.together.map((y) => ({ ...y, q: 'etc' })) }), /편으로|콤비/, '편이 여럿인 판');
   assert.equal(f.lolFun([m('a')], { recent: {}, champs: {}, together: [] }, any, [], {}, NOW), '');
+});
+
+const MIN = 60e3, DAY = 24 * 60 * MIN;
+/** 눌러서 나오는 카드마다 글 하나 */
+const cards = (draw: (turn: object) => string) => { const out = new Set<string>(); for (let i = 0; i < 12; i++) for (const c of draw({ solo: i, duo: i }).split(/(?=<(?:button|div)[^>]*class="f-card)/).slice(1)) out.add(seen(c.slice(c.indexOf('<span class="f-text"'))).replace(/ 다음 기록 보기.*/, '')); assert.doesNotMatch([...out].join(), /NaN|undefined|Infinity/); return [...out]; };
+const has = (list: string[], text: string) => assert.ok(list.includes(text), `${text}: ${list.join(' | ')}`);
+const none = (list: string[], label: string) => assert.ok(!list.some((c) => c.startsWith(label)), `${label}: ${list.join(' | ')}`);
+/** 오래된 순 등수 -> 최신순 판. gap 분 간격, 마지막 판이 end */
+const places = (list: number[], gap = 30, end = NOW - DAY, k = {}) => list.map((p, i) => ({ p, at: end - (list.length - 1 - i) * gap * MIN, ...k })).reverse();
+const tft = (list: any[], games: any[] = [], people: any[] = [], logs?: object) => cards((t) => f.tftFun(list, games, people, t, NOW, logs));
+
+it('롤토체스: 8등 연속 기록, 한자리에서 몇 판', () => {
+  const twenty = [...Array(12).fill(4), ...Array(8).fill(8)];
+  const list = tft([m('a', { recent: places(twenty, 90) })]);
+  has(list, '방 기네스 &lt;i&gt;a 20판 중 8판 연속 8등');
+  has(list, '한자리에서 몇 판 &lt;i&gt;a 12/18 07:30부터 12/19 12:00까지 끝낸 20판 평균 5.6등');
+  none(tft([m('a', { recent: places(twenty.slice(1)) })]), '방 기네스');
+  has(tft([m('a', { recent: places(Array(8).fill(4), 30) })]), '한자리에서 몇 판 &lt;i&gt;a 12/19 08:30부터 12:00까지 끝낸 8판 평균 4.0등');
+  // 90분을 넘기면 다른 자리, 7판은 모자람
+  none(tft([m('a', { recent: places(Array(8).fill(4), 91) })]), '한자리');
+  none(tft([m('a', { recent: places(Array(7).fill(4)) })]), '한자리');
+  // 더블업은 판 수에만, 평균에서는 뺌
+  const log = places(Array(8).fill(4)).map((g, i) => (i === 3 ? { ...g, p: 1, k: 'double' } : g));
+  has(tft([m('a', { recent: log.filter((g: any) => !g.k) })], [], [], { a: log }), '한자리에서 몇 판 &lt;i&gt;a 12/19 08:30부터 12:00까지 끝낸 8판 평균 4.0등 (7판)');
+});
+
+it('롤토체스: 망한 다음 판은 같은 자리의 바로 다음 판만, 여덟 번부터', () => {
+  const pairs = (n: number, gap = 30) => [...Array(n)].flatMap((_, i) => places([7, 6, 1, 1], gap, NOW - (i + 1) * DAY));
+  has(tft([m('a', { recent: pairs(8) })]), '망한 다음 판 &lt;i&gt;a 7, 8등 바로 다음 8판 평균 6.0등 (평소 3.8등)');
+  none(tft([m('a', { recent: pairs(7) })]), '망한');
+  none(tft([m('a', { recent: pairs(8, 91) })]), '망한');
+  none(tft([m('a', { recent: pairs(8), recentTodo: 1 })]), '망한');
+});
+
+it('롤토체스: 셋 이상 모인 판의 꼴찌. 한 사람의 두 계정은 하나, 더블업은 뺌', () => {
+  const list = [m('a'), m('b'), m('c')];
+  const games = (n: number, more = {}) => [...Array(n)].map((_, i) => ({ at: NOW - i * DAY, r: [{ id: 'a', p: i < 6 ? 8 : 1 }, { id: 'b', p: i % 2 ? 2 : 3 }, { id: 'c', p: i % 2 ? 3 : 2 }], ...more }));
+  has(tft(list, games(10)), '모였다 하면 꼴찌 &lt;i&gt;a 친구 셋 이상 모인 10판에서 6번 꼴찌');
+  none(tft(list, games(9)), '모였다');
+  none(tft(list, games(10, { k: 'double' })), '모였다');
+  none(tft(list, games(10), [{ id: 'p', members: ['b', 'c'] }]), '모였다');
+  none(tft(list.slice(0, 2), games(10)), '모였다');
+});
+
+it('롤토체스: 엇갈린 판은 10분 안, 같이 한 판과 같은 사람은 뺌', () => {
+  const days = (shift: number, n = 2) => ({ recent: [...Array(n)].map((_, i) => ({ p: 4, at: NOW - (i + 1) * DAY + shift * MIN })) });
+  has(tft([m('a', days(0)), m('b', days(10))]), '엇갈린 판 &lt;i&gt;a &lt;i&gt;b 10분 사이로 따로 끝난 판 2번');
+  none(tft([m('a', days(0)), m('b', days(11))]), '엇갈린');
+  none(tft([m('a', days(0)), m('b', days(0))]), '엇갈린');
+  none(tft([m('a', days(0, 1)), m('b', days(5, 1))]), '엇갈린');
+  none(tft([m('a', days(0)), m('b', days(5))], [], [{ id: 'p', members: ['a', 'b'] }]), '엇갈린');
+  // 한 판이 양옆 두 판과 가까워도 한 번
+  const b = { recent: [1, -5, 5].map((x) => ({ p: 4, at: NOW - DAY + (x === 1 ? -DAY : x * MIN) })) };
+  none(tft([m('a', days(0, 1)), m('b', b)]), '엇갈린');
+});
+
+const lol = (recent: Record<string, any[]>, more = {}, fits: (g: any) => boolean = () => true) => cards((t) => f.lolFun(Object.keys(recent).map((id) => m(id)), { recent, todo: {}, champs: {}, together: [], ...more }, fits, [], t, NOW));
+const play = (i: number, more = {}) => ({ at: NOW - (i + 1) * DAY, q: 'solo', w: i % 2, k: 3, d: 2, a: 1, c: 1, s: 1700, dm: 9000, ...more });
+
+it('롤: 방 기네스는 스무 판부터, 같이 한 판은 하나로, 기타는 뺌', () => {
+  const a = [play(0, { w: 0, k: 34 }), play(1, { w: 1, k: 2, d: 18, a: 17 }), play(2, { w: 0, dm: 108311 }), play(3, { w: 0, d: 25 }), play(4, { q: 'etc', w: 1, k: 50, d: 40 })];
+  const rest = [...Array(16)].map((_, i) => play(i + 5));
+  const list = lol({ a, b: [play(0), ...rest] });
+  has(list, '방 기네스 &lt;i&gt;a 20판 중 최다 킬 34킬');
+  has(list, '방 기네스 &lt;i&gt;a 20판 중 이긴 판 최다 데스 2/18/17');
+  has(list, '방 기네스 &lt;i&gt;a 20판 중 진 판 최다 피해 108,311');
+  none(lol({ a, b: [play(0), ...rest.slice(1)] }), '방 기네스');
+});
+
+it('롤: 이기고 끄는 사람은 두 판 이상 앉은 자리 여덟 번부터, 종류를 고르면 없음', () => {
+  const nights = (n: number, from = 1) => [...Array(n)].flatMap((_, i) => [play(0, { at: NOW - (i + from) * DAY, w: 1 }), play(0, { at: NOW - (i + from) * DAY - 90 * MIN, w: 0 })]);
+  has(lol({ a: nights(8) }), '이기고 끄는 사람 &lt;i&gt;a 승률 50% (16판), 마지막 판은 8번 중 8번 승리');
+  none(lol({ a: nights(7) }), '이기고');
+  // 방금 끝난 판은 아직 앉아 있는 자리
+  none(lol({ a: nights(8, 0) }), '이기고');
+  none(lol({ a: nights(8) }, { todo: { a: 1 } }), '이기고');
+  none(lol({ a: [...nights(8), play(40, { q: 'aram' })] }, {}, (g) => g.q === 'solo'), '이기고');
+});
+
+it('롤: 빨리 끝내야 하는 사람은 양쪽 열 판부터, 칼바람은 뺌', () => {
+  const games = (n: number, q = 'solo') => [...Array(n)].flatMap((_, i) => [play(i * 2, { q, s: 1500, w: i < 8 ? 1 : 0 }), play(i * 2 + 1, { q, s: 1801, w: i < 4 ? 1 : 0 })]);
+  has(lol({ a: games(10) }), '빨리 끝내야 하는 사람 &lt;i&gt;a 승률 25분까지 80% (10판), 30분 넘으면 40% (10판)');
+  none(lol({ a: games(9) }), '빨리');
+  none(lol({ a: games(10, 'aram') }), '빨리');
+  none(lol({ a: games(10).map((g) => (g.s === 1801 ? { ...g, s: 1800 } : g)) }), '빨리');
 });
 
 it('스팀: 비공개 친구는 빼고, 합친 나머지 줄은 게임으로 안 침', () => {

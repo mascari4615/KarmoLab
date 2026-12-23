@@ -67,7 +67,18 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-days u{display:block;height:6px;border-radius:2px;background:var(--line);text-decoration:none}
 .u-days .m,.u-dot.m{--k:#ff9d4d}.u-days .t,.u-dot.t{--k:#6aa8ff}.u-days .l,.u-dot.l{--k:#d8b765}.u-days .s,.u-dot.s{--k:#4fd1a5}
 .u-days u:not([style$=":0"]){background:color-mix(in srgb,var(--k) calc(var(--v)*100%),var(--bg))}
-.t-key .u-dot{background:var(--k)}
+.t-key .u-dot{width:11px;height:11px;border-radius:3px;background:var(--k)}
+.u-clock{max-width:480px;margin-bottom:16px;font-size:12px;color:var(--fg-3)}
+.u-clock div{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px}
+.u-clock i{height:16px;border-radius:2px;background:color-mix(in srgb,var(--acc) calc(var(--v)*80%),var(--line))}
+.u-clock i.top{outline:2px solid var(--fg-2)}
+.u-clock p{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 2px}
+.u-clock small{font-size:13px;color:var(--fg-2)}
+.u-board .h-hd{align-items:center}
+#home .u-group{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--fg-2)}
+#home .u-group:hover{color:var(--fg);background:var(--surface-2)}
+#home .u-group svg{width:20px;height:20px}
+#home .u-more{display:none}
 .old-link{color:inherit;font-size:inherit}
 .h-filts{flex:1 0 100%}
 .h-filts[hidden]{display:none}
@@ -76,4 +87,11 @@ body.at-home[data-game=us] #refresh{display:none}
   .u-step>b{font-size:14px}.u-step.p1>b{font-size:17px}
   .u-step>small{font-size:12px}
   .u-n{gap:10px}
+  /* 지표는 다섯 명부터. 나는 맨 위, 다섯 밖이면 다섯째 자리를 대신함 */
+  .u-board tbody{display:flex;flex-direction:column}
+  .u-board tbody tr{min-height:64px}
+  .u-board tbody tr:has(.me-tag){order:-1}
+  .u-board:not(.open) tbody tr:nth-child(n+6):not(:has(.me-tag)),
+  .u-board:not(.open) tbody:has(tr:nth-child(n+6) .me-tag) tr:nth-child(5):not(:has(.me-tag)){display:none}
+  #home .u-more{display:block}
 }

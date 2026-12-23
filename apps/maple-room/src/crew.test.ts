@@ -66,6 +66,131 @@ describe('계산', () => {
   });
 });
 
+describe('상의 주인', () => {
+  const places = (id: string, list: number[]) => tft(id, list.map((p, i): [string, number, number] => [`${id}${i}`, at('17', 8 + Math.floor(i / 4), (i % 4) * 15), p]));
+  const awards = (list: CrewMember[]) => crewOf(list, [], NOW).awards.map((a) => [a.k, a.ids, a.v]);
+  it('진짜 1등이 상 두 개를 채웠으면 그 상은 없음, 2등에게 안 넘김', () => {
+    // x: 4등 안 비율, 1등 수, 연속, 판 수 모두 1등. y: 연속과 판 수가 기준은 넘음
+    const x = places('x', Array(20).fill(1)), y = places('y', [8, 8, 8, 8, 8, 8, 2, 2, 2, 2, 2, 8]);
+    assert.deepEqual(awards([x, y]), [['top4', ['x'], 1], ['firsts', ['x'], 20]]);
+  });
+  it('같은 1등은 둘 다, 그중 하나가 찼으면 없음', () => {
+    const y = places('y', [1, 1, 8, 8, 8, 8, 8, 8, 8, 8]), z = places('z', [1, 1, 8, 8, 8, 8, 8, 8, 8, 8]);
+    assert.deepEqual(awards([y, z]), [['firsts', ['y', 'z'], 2], ['games', ['y', 'z'], 10]]);
+    // x 는 순방왕과 1등 사냥꾼, 판 수는 y 와 같음
+    assert.deepEqual(awards([places('x', Array(10).fill(1)), y]), [['top4', ['x'], 1], ['firsts', ['x'], 10]]);
+  });
+});
+
+describe('장비 소식과 메달 줄', () => {
+  const gear = (d: string, text: string, score: number, kind = 'star_up') => ({ d: `2026-12-${d}`, text, score, kind });
+  it('한 사람 하루 한 줄, 큰 것부터 셋, 나쁜 일은 빼고, 묶어도 열쇠 그대로', () => {
+    const a = maple('a', [0, 1, 2, 3, 4], { equip: [gear('18', 'a 신발 20성', 10), gear('18', 'a 심장 레전드리 달성', 80, 'pot_grade_up'), gear('18', 'a 벨트 상위 장비로 교체 (띠)', 25, 'replace_up'), gear('18', 'a 장갑 20성', 10), gear('18', 'a 모자 파괴 추정', 90, 'destroy_suspect'), gear('18', 'a 모자 추옵 45추에서 40추', 10, 'flame_change'), gear('17', 'a 망토 20성', 10), gear('01', 'a 무기 22성', 100)] });
+    const find = (c: ReturnType<typeof crewOf>) => c.news.filter((n) => n.k === 'gear');
+    const alone = find(crewOf([a], [], NOW));
+    assert.deepEqual(alone.map((n) => [n.d, n.ids, n.n, n.lines]), [['2026-12-18', ['a'], 4, ['심장 레전드리 달성', '벨트 상위 장비로 교체 (띠)', '신발 20성']]]);
+    const linked = find(crewOf([a, tft('x', [])], [{ id: 'p', name: '철수', members: ['x', 'a'] }], NOW));
+    assert.deepEqual(linked.map((n) => [n.key, n.ids]), [[alone[0]!.key, ['p']]]);
+  });
+  it('캐릭터마다 한 줄: 묶고 숨기고 더해도 열쇠 그대로, 둘 이상이면 캐릭터 이름', () => {
+    const own = (id: string) => maple(id, [0, 1, 2, 3], { equip: [gear('18', `${id} 무기 22성`, 100)] });
+    const lines = (list: CrewMember[], members?: string[]) => crewOf(list, members ? [{ id: 'p', name: '철수', members }] : [], NOW).news.filter((n) => n.k === 'gear');
+    const alone = lines([own('b')])[0]!, both = lines([own('a'), own('b')], ['a', 'b']);
+    assert.equal(alone.who, undefined);
+    assert.deepEqual(both.map((n) => [n.who, n.ids, n.lines]), [['a', ['p'], ['무기 22성']], ['b', ['p'], ['무기 22성']]]);
+    assert.equal(both[1]!.key, alone.key);
+    assert.equal(lines([own('a'), own('b')])[1]!.key, alone.key);
+  });
+  it('해금: 6차 전직과 해방', () => {
+    const m = maple('a', [0, 1, 2]);
+    m.series[1]!.clv = 5; m.series[2]!.clv = 6; m.series[1]!.lib = 0; m.series[2]!.lib = 1;
+    assert.deepEqual(crewOf([m], [], NOW).news.filter((n) => n.k === 'gear').map((n) => [n.d, n.lines]), [['2026-12-17', ['6차 전직 완료', '제네시스 해방 1단계 (0 -> 1)']]]);
+  });
+  it('자리가 모자라면 지난 메달부터 빠지고, 반응이 달린 메달은 같은 열쇠로 남음', () => {
+    const grow = [maple('m1', [0, 10, 20, 30, 40, 50]), maple('m2', [0, 5, 10, 15, 20, 25])];
+    const busy = Array.from({ length: 13 }, (_, i) => tft(`t${i}`, [[`${i}a`, at('17', 1), 1], [`${i}b`, at('17', 2), 1]]));
+    const medals = (keep?: Set<string>) => crewOf([...grow, ...busy], [], NOW, keep).news.filter((n) => n.k === 'medal');
+    assert.deepEqual(medals().map((n) => n.d), ['2026-12-19']);
+    const old = crewOf(grow, [], NOW).news.find((n) => n.d === '2026-12-16')!.key;
+    assert.deepEqual(medals(new Set([old])).map((n) => n.key).at(-1), old);
+    assert.equal(medals(new Set([old])).length, 2);
+  });
+});
+
+describe('승급, 상위권 점령, 판 시각', () => {
+  /** scores = 12/15 부터 하루 하나. null 배치 전, undefined 기록 없음 */
+  const ranked = (id: string, scores: Array<number | null | undefined>, more: Partial<CrewMember> = {}): CrewMember => ({
+    id, name: id, game: 'tft', series: scores.flatMap((s, i) => (s === undefined ? [] : [{ d: `2026-12-${15 + i}`, lv: s ?? 0, rate: null, rankScore: s }])), ...more,
+  });
+  const tiers = (list: CrewMember[], now = NOW) => crewOf(list, [], now).news.filter((n) => n.k === 'tier').map((n) => [n.d.slice(-2), n.g, n.ids[0], ...n.tier!]);
+
+  it('티어가 오른 날만, 두 게임 모두', () => {
+    assert.deepEqual(tiers([ranked('a', [1900, 1992, 2062]), ranked('b', [732, 732, 904], { game: 'lol' })]), [
+      ['17', 'tft', 'a', 'Platinum I', 'Emerald IV'], ['17', 'lol', 'b', 'Bronze I', 'Silver III'],
+    ]);
+    assert.deepEqual(tiers([ranked('a', [390, 0, 410])]), [['17', 'tft', 'a', 'Iron IV', 'Bronze IV']]);
+    assert.deepEqual(tiers([ranked('gap', [790, undefined, undefined, 810])]), [['18', 'tft', 'gap', 'Bronze I', 'Silver IV']]);
+  });
+
+  it('승급이 아닌 것: 단계만, 강등, 배치, 시즌 초기화, 경계 되찾기', () => {
+    assert.deepEqual(tiers([ranked('division', [1210, 1390, 1599])]), []);
+    assert.deepEqual(tiers([ranked('down', [2010, 1990, 1500])]), []);
+    assert.deepEqual(tiers([ranked('placed', [null, null, 1300])]), []);
+    assert.deepEqual(tiers([ranked('first', [undefined, undefined, 1300])]), []);
+    assert.deepEqual(tiers([ranked('reset', [1300, null, 1700])]), []);
+    assert.deepEqual(tiers([ranked('reset2', [2100, 300, 500, 900])]), []);
+    assert.deepEqual(tiers([ranked('bounce', [1990, 2010, 1990, 2010, 1980, 2020])]), [['16', 'tft', 'bounce', 'Platinum I', 'Emerald IV']]);
+    assert.deepEqual(tiers([{ ...ranked('old', []), series: [{ d: '2026-12-16', lv: 0, rate: null }, { d: '2026-12-17', lv: 900, rate: null }] }]), [], '점수 칸 없는 배치 전');
+  });
+
+  it('마스터 위는 이름으로', () => {
+    const p = (d: string, tier: string, s: number) => ({ d, lv: s, rate: null, rankScore: s, tier, rank: 'I' });
+    assert.deepEqual(tiers([{ id: 'm', name: 'm', game: 'lol', series: [p('2026-12-16', 'MASTER', 3000), p('2026-12-17', 'MASTER', 3300), p('2026-12-18', 'GRANDMASTER', 3310)] }]), [['18', 'lol', 'm', 'Master', 'Grandmaster']]);
+  });
+
+  it('끝난 날의 승급만, 다시 받거나 날이 지나도 열쇠가 같음', () => {
+    const a = ranked('a', [790, 790, 790, 790, 790, 810]);
+    assert.deepEqual(tiers([a]), [], '오늘은 아직 떨어질 수 있음');
+    assert.deepEqual(tiers([a], Date.parse('2026-12-21T05:59:00+09:00')), [], '새벽 마감 전');
+    const key = (m: CrewMember, now: number) => crewOf([m], [], now).news.find((n) => n.k === 'tier')?.key;
+    const first = key(a, Date.parse('2026-12-21T06:00:00+09:00'));
+    assert.match(first!, /^2026-12-20[|]crew:tier_[0-9a-f]{12}[|][|]0$/);
+    assert.ok(parseLineKey(first));
+    assert.equal(key(ranked('a', [790, 790, 790, 790, 790, 810, 700]), NOW + 86400e3), first, '다음 날 떨어져도 그대로');
+    assert.equal(key(a, NOW + 3 * 86400e3), first);
+  });
+
+  it('승급은 그날 메달 위, 자리가 모자라면 가장 오래된 메달 자리로', () => {
+    const grow = [maple('m1', [0, 10, 20, 30, 40, 50]), maple('m2', [0, 5, 10, 15, 20, 25])];
+    const few = crewOf([...grow, ranked('a', [undefined, undefined, 790, 810])], [], NOW).news;
+    assert.deepEqual(few.map((n) => [n.d.slice(-2), n.k]), [['19', 'medal'], ['18', 'tier'], ['18', 'medal'], ['17', 'medal'], ['16', 'medal']]);
+    // 소식이 14개를 넘게: 여섯 사람이 이틀 동안 하루에 1등 두 번
+    const busy = Array.from({ length: 6 }, (_, i) => tft(`t${i}`, ['18', '19'].flatMap((d): Array<[string, number, number]> => [[`${i}${d}a`, at(d, 1), 1], [`${i}${d}b`, at(d, 2), 1]])));
+    const full = crewOf([...grow, ...busy, ranked('a', [790, 810])], [], NOW).news;
+    assert.equal(full.length, 14);
+    assert.deepEqual([full.at(-1)!.k, full.at(-1)!.d], ['tier', '2026-12-16']);
+    assert.deepEqual(full.filter((n) => n.k === 'medal').map((n) => n.d), ['2026-12-19']);
+  });
+
+  const table = (places: number[], k?: string) => crewOf(places.map((p, i) => tft(`p${i}`, [['g', at('18'), p, k]])), [], NOW).news.find((n) => n.k === 'meet')?.sweep;
+  it('상위권 점령: 친구 셋부터, 여럿이면 1~4등 모두', () => {
+    assert.deepEqual(table([8, 5, 1, 2, 3, 4]), [1, 2, 3, 4, 5, 8]);
+    assert.deepEqual(table([4, 1, 2]), [1, 2, 4]);
+    assert.deepEqual(table([5, 2, 3, 4]), [2, 3, 4, 5]);
+    assert.equal(table([1, 2]), undefined);
+    assert.equal(table([1, 2, 5]), undefined);
+    assert.equal(table([1, 2, 4, 7, 8]), undefined);
+    assert.equal(table([1, 2, 3], 'double'), undefined, '더블업 등수는 팀 등수');
+  });
+
+  it('판 시각: 50판부터, 같이 한 판은 한 번, 한국 시각', () => {
+    const games = (n: number) => Array.from({ length: n }, (_, i): [string, number, number] => [`g${i}`, at('18', i < 10 ? 0 : 22, i), 5]);
+    assert.equal(crewOf([tft('x', games(49)), tft('y', games(49))], [], NOW).hours, undefined);
+    const hours = crewOf([tft('x', games(50)), tft('y', games(50))], [], NOW).hours!;
+    assert.deepEqual([hours.length, hours[0], hours[22], hours.reduce((a, b) => a + b, 0)], [24, 10, 40, 50]);
+  });
+});
+
 describe('API', () => {
   let store: MapleRoomStore, server: http.Server, base = '', code = '', editKey = '';
   const tok = (n: number) => n.toString(16).padStart(32, '0');
@@ -115,5 +240,30 @@ describe('API', () => {
     const again = (await call('/comment', { line, text: '둘째' })).body.talk[line].comments[0];
     assert.equal((await call('/comment', { remove: again.id }, tok(2), editKey)).status, 200);
     assert.equal((await call('/nope', { a: 1 })).status, 404);
+  });
+
+  it('심볼과 헥사 해금은 스냅샷에서', async () => {
+    const m = store.getRoom(code)!.members[1]! as any, region = (name: string) => ({ region: name, kind: 'authentic', level: 1, growth: 1, require: 29, max: 11 });
+    const hexa = (level: number) => ({ cores: [{ name: '오리진', type: '스킬 코어', level }], levelSum: level });
+    m.snapshots = { list: [{ d: '2026-12-17', symbols: { regions: [region('세르니움')] }, hexa: hexa(0) }, { d: '2026-12-18', symbols: { regions: [region('세르니움'), region('아르크스')] }, hexa: hexa(1) }] };
+    const seen = (await call('')).body.news.filter((n: any) => n.k === 'gear');
+    assert.deepEqual(seen.map((n: any) => [n.d, n.ids, n.lines]), [['2026-12-18', [m.pid], ['헥사 오리진 해금', '새 심볼 해금: 아르크스']]]);
+    delete m.snapshots;
+  });
+
+  it('티어 점과 장비가 화면까지, 묶기 표시는 편집자에게만', async () => {
+    const members = store.getRoom(code)!.members, tftId = 'c'.repeat(12);
+    assert.equal((await call('', undefined, tok(1), editKey)).body.canGroup, undefined, '한 게임뿐');
+    (members[0] as any).equipment = { v: 1, full: [], history: [], card: null, news: [{ d: '2026-12-18', text: `${members[0]!.name} 무기 22성`, score: 100, kind: 'star_up', slot: '무기' }] };
+    members.push({ id: 'o-tft', pid: tftId, name: '티', cls: '', world: '', guild: '', created: '2026-12-15', image: '', game: 'tft', series: [{ d: '2026-12-18', lv: 1900, rate: null, power: null, union: null, rankScore: 1900 }, { d: '2026-12-19', lv: 2062, rate: null, power: null, union: null, rankScore: 2062 }] } as any);
+    const seen = (await call('')).body;
+    assert.deepEqual(seen.news.filter((n: any) => n.k === 'tier').map((n: any) => [n.d, n.ids, n.tier]), [['2026-12-19', [tftId], ['Platinum I', 'Emerald IV']]]);
+    assert.deepEqual(seen.news.filter((n: any) => n.k === 'gear').map((n: any) => [n.d, n.lines]), [['2026-12-18', ['무기 22성']]]);
+    assert.equal(seen.canGroup, undefined);
+    assert.equal((await call('', undefined, tok(1), editKey)).body.canGroup, true);
+    store.getRoom(code)!.people = [{ id: 'p', name: '티', members: [tftId, 'a'.repeat(12)] }];
+    assert.equal((await call('', undefined, tok(1), editKey)).body.canGroup, undefined, '남은 혼자는 한 게임');
+    members.at(-1)!.hidden = true;
+    assert.equal((await call('')).body.news.some((n: any) => n.k === 'tier'), false, '숨긴 멤버');
   });
 });

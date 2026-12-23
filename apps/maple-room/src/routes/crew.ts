@@ -10,6 +10,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
 import { mayEdit } from '../editors.ts';
+import { withSnapshots } from '../collect/snapshot.ts';
 import { crewOf, type CrewMember } from '../crew.ts';
 import { kstDate } from '../derive/common.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
@@ -27,17 +28,19 @@ const FULL: SocialError[] = ['full', 'line_full', 'line_mine'];
 export function crewRoute(store: MapleRoomStore, social: SocialStore, options: { trustProxy?: boolean; now?: () => number } = {}): Route {
   const now = options.now ?? Date.now;
 
-  function crew(room: Room) {
+  function crew(code: string, room: Room) {
     const shown = room.members.filter((m) => !m.hidden);
     const tfts = shown.filter((m) => memberGame(m) === 'tft');
     const watch = spectatorIds(room.settings?.prefs);
     // 롤토체스는 지금 시즌 판만 (다른 화면과 같은 규칙)
     const { season, since } = tftHome(tfts.map((m) => ({ id: publicId(m), log: m.recent })), tfts.map((m) => m.recent));
-    const members: CrewMember[] = shown.map((m) => {
+    // 심볼과 헥사는 점이 아니라 스냅샷에 있음
+    const members: CrewMember[] = withSnapshots(shown).map((m) => {
       const id = publicId(m), log = m.recent;
       const casual = log?.casual?.filter((g) => season === null || (g.s === undefined ? g.at >= since : g.s === season));
       return {
-        id, name: m.name, game: memberGame(m), series: memberGame(m) === 'maple' ? (m.series ?? []) : [],
+        id, name: m.name, game: memberGame(m), series: m.series ?? [],
+        ...(m.equipment ? { equip: m.equipment.news } : {}),
         ...(m.riotId ? { riotId: m.riotId } : {}),
         ...(m.lol ? { lol: m.lol.games, pending: m.lol.todo.length > 0 } : {}), ...(m.steam ? { steam: m.steam } : {}),
         ...(m.lol || m.steam ? { fetchedAt: m.liveAt ?? 0 } : {}),
@@ -45,13 +48,21 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
         ...(watch.has(id) ? { watch: true } : {}),
       };
     });
-    return crewOf(members, room.people ?? [], now());
+    // 반응이나 댓글이 달린 소식은 밀려나지 않게
+    const { reacts, comments } = social.data(`${code}~crew`);
+    return crewOf(members, room.people ?? [], now(), new Set([...reacts, ...comments].map((x) => x.k)));
+  }
+
+  /** 안 묶인 멤버가 두 게임 이상에 있나 (묶기 단추를 보일 때) */
+  function ungrouped(room: Room): boolean {
+    const held = new Set(room.people?.flatMap((p) => p.members));
+    return new Set(room.members.filter((m) => !m.hidden && !held.has(publicId(m))).map(memberGame)).size > 1;
   }
 
   function view(code: string, room: Room, req: IncomingMessage) {
     const key = `${code}~crew`, token = req.headers['x-voter-token'];
     const me = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null;
-    const made = crew(room), { reacts, comments } = social.data(key);
+    const made = crew(code, room), { reacts, comments } = social.data(key);
     const talk = Object.fromEntries(made.news.map((n) => {
       const on = reacts.filter((r) => r.k === n.key);
       return [n.key, {
@@ -64,7 +75,8 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       const image = registerImage(m.image, m.steamId ? 'icon' : 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
       return [publicId(m), { name: m.name, game: memberGame(m), ...(image ? { image } : {}) }];
     }));
-    return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit: mayEdit(store, code, req) };
+    const canEdit = mayEdit(store, code, req);
+    return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit, ...(canEdit && ungrouped(room) ? { canGroup: true } : {}) };
   }
 
   async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {
@@ -83,7 +95,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     }
     if (!isValidVoterToken(token)) return bad('bad_request');
     const line = body.line;
-    if (typeof line !== 'string' || !crew(room).news.some((n) => n.key === line)) return bad('bad_line');
+    if (typeof line !== 'string' || !crew(code, room).news.some((n) => n.key === line)) return bad('bad_line');
     if (what === 'react') {
       if (!Number.isInteger(body.e) || !REACTIONS[body.e as number] || typeof body.on !== 'boolean') return bad('bad_request');
       return answer(social.react(key, day, token, line, body.e as number, body.on, ip));

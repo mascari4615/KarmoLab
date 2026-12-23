@@ -1,19 +1,23 @@
 // 「우리」 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-us.test.ts). 받기와 누르기는 us.js, 모양은 css/us.css
 // - 재료 = GET /api/rooms/:code/crew (src/crew.ts). 게임 점수는 섞지 않고 메달, 상, 소식으로만 게임을 가로지름
 // - 순서: 메달 시상대, 소식 (반응과 익명 댓글), 상, 지표 표
-import { esc } from './core.js';
+import { code, esc } from './core.js';
 import { faceAvatar } from './face.js';
 import { head, ME } from './home-view.js';
 import { table } from './all-view.js';
-import { ago, eok, md } from './format.js';
+import { ago, eok, md, tidy } from './format.js';
 import { TABLE } from './games.js';
 import { hours } from './steam-view.js';
+import { tftTier, tierName } from './tier.js';
 
 const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3 4M17 6h3v1a4 4 0 0 1-3 4"/></svg>';
 const TALK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>';
 const SMILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>';
 const REACT_NAMES = ['최고', '웃김', '불탐', '박수', '놀람', '슬픔'];
 const NEWS_SHOWN = 6;
+/** 폰의 지표에 먼저 보이는 사람 수 (css/us.css 의 nth-child 와 같은 값) */
+const PEOPLE_SHOWN = 5;
+const GROUP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v1"/></svg>';
 const round1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
 const medals = (p) => Object.values(p.medals).reduce((a, b) => a + b, 0);
 /** 화면에서 소식 하나를 부르는 짧은 이름 (열쇠 안의 종류_해시) */
@@ -65,13 +69,16 @@ function awards(d, by) {
   }).join('')}</ul></section>`;
 }
 
+const COUNT = ['', '', '', '셋', '넷', '다섯', '여섯', '일곱', '여덟'];
 /** 소식 한 줄의 제목과 설명 */
 function newsText(n, by) {
   const names = (ids) => ids.map((id) => `<b>${esc(by.get(id)?.name ?? '')}</b>`).join(', ');
   if (n.k === 'meet' && n.g === 'lol') return [`${names(n.ids)} 롤 ${n.n}판`, n.won == null ? '' : `같은 편으로 ${n.won}승 ${n.n - n.won}패`];
   if (n.k === 'play') return [`${names(n.ids)} 같은 날 <b>${esc(n.who)}</b>`, `합쳐서 ${hours(n.n)}`];
   if (n.k === 'start') return [`${names(n.ids)} <b>${esc(n.who)}</b> 시작`, `첫날 ${hours(n.n)}`];
-  if (n.k === 'meet') return [`${names(n.ids)} 롤토체스 ${n.n}판`, n.best ? `가장 여러 번 앞선 사람 ${names(n.best.ids)}, ${n.best.n}판` : ''];
+  if (n.k === 'gear') return [`${n.who ? `<b>${esc(n.who)}</b>` : names(n.ids)} ${esc(tidy(n.lines[0]))}`, [...n.lines.slice(1).map((x) => esc(tidy(x))), n.n > n.lines.length ? `그 밖에 ${n.n - n.lines.length}개` : ''].filter(Boolean).join('<br>')];
+  if (n.k === 'tier') return [`${names(n.ids)} ${n.tier.map((x) => esc(tierName(tftTier(x)))).join('에서 ')}`, `${TABLE[n.g].short} 승급`];
+  if (n.k === 'meet') return [`${names(n.ids)} 롤토체스 ${n.n}판`, n.sweep ? `친구 ${COUNT[n.sweep.length]}이 ${n.sweep.join(', ')}등` : n.best ? `가장 여러 번 앞선 사람 ${names(n.best.ids)}, ${n.best.n}판` : ''];
   if (n.k === 'lv') return [`<b>${esc(n.who)}</b> ${n.n} 레벨 도착`, ''];
   if (n.k === 'firsts') return [`${names(n.ids)} 하루에 1등 ${n.n}번`, ''];
   return [`${md(n.d)} 메달`, [n.maple ? `메이플 ${names(n.maple.ids)} 경험치 ${eok(n.maple.v)}` : '', n.tft ? `롤토체스 ${names(n.tft.ids)} 평균 ${round1(n.tft.v)}등` : '', n.lol ? `롤 ${names(n.lol.ids)} KDA ${round1(n.lol.v)}` : '', n.steam ? `스팀 ${names(n.steam.ids)} ${hours(n.steam.v)}` : ''].filter(Boolean).join('<br>')];
@@ -92,11 +99,24 @@ function newsItem(n, d, by, ui, now) {
     + `${ui.err?.id === id ? `<p class="u-err" role="alert">${esc(ui.err.text)}</p>` : ''}</div><time>${ago(Math.min(n.at, now), now)}</time></li>`;
 }
 
+/** 접었을 때의 줄: 메달은 가장 새 날만 (지난 메달은 다 보기에). 밀려난 승급은 메달 자리로 (서버 crew.ts fitNews 와 같은 규칙) */
+function firstNews(all) {
+  const medal = all.find((n) => n.k === 'medal'), pool = all.filter((n) => n.k !== 'medal' || n === medal);
+  const out = pool.slice(0, NEWS_SHOWN);
+  for (const n of pool.slice(NEWS_SHOWN).filter((x) => x.k === 'tier')) {
+    const i = out.findLastIndex((x) => x.k === 'medal');
+    if (i < 0) break;
+    out.splice(i, 1);
+    out.push(n);
+  }
+  return out;
+}
+
 function news(d, by, ui, now) {
   if (!d.news.length) return `<section class="t-card">${head('소식')}<p class="u-how">최근 7일 소식 없음. 게임을 하면 자동으로 올라옴</p></section>`;
-  const list = ui.news ? d.news : d.news.slice(0, NEWS_SHOWN);
+  const first = firstNews(d.news), list = ui.news ? d.news : first;
   return `<section class="t-card u-news">${head('소식', '반응과 댓글은 익명')}<ol>${list.map((n) => newsItem(n, d, by, ui, now)).join('')}</ol>`
-    + `${d.news.length > NEWS_SHOWN ? `<button type="button" class="h-less" data-key="news">${ui.news ? '접기' : `소식 ${d.news.length}개 다 보기`}</button>` : ''}</section>`;
+    + `${d.news.length > first.length ? `<button type="button" class="h-less" data-key="news">${ui.news ? '접기' : `소식 ${d.news.length}개 다 보기`}</button>` : ''}</section>`;
 }
 
 const COLS = [
@@ -122,13 +142,34 @@ const LANES = {
 };
 /** 방이 하는 게임만 줄로 */
 const lanesOf = (d) => Object.keys(LANES).filter((g) => Object.values(d.members).some((m) => m.game === g));
-/** 하루 한 칸, 게임마다 한 줄, 진할수록 많이 */
-const strip = (p, lanes) => `<span class="u-days" role="img" aria-label="7일 중 ${p.active}일 게임">${p.days.map((x) => `<i title="${[md(x.d), ...lanes.filter((g) => x[g] > 0).map((g) => LANES[g][2](x))].join(' ')}">${lanes.map((g) => `<u class="${LANES[g][0]}" style="--v:${LANES[g][1](x)}"></u>`).join('')}</i>`).join('')}</span>`;
+/** 하루 한 칸, 그 사람이 한 게임마다 한 줄, 진할수록 많이 */
+const strip = (p, all) => {
+  const lanes = all.filter((g) => p.days.some((x) => x[g] > 0));
+  return !lanes.length ? '' : `<span class="u-days" role="img" aria-label="7일 중 ${p.active}일 게임">${p.days.map((x) => `<i title="${[md(x.d), ...lanes.filter((g) => x[g] > 0).map((g) => LANES[g][2](x))].join(' ')}">${lanes.map((g) => `<u class="${LANES[g][0]}" style="--v:${LANES[g][1](x)}"></u>`).join('')}</i>`).join('')}</span>`;
+};
+/** 지난 판들이 있던 시각 (KST). 판이 적으면 서버가 안 보냄 */
+function clock(d) {
+  if (!d.hours) return '';
+  const most = Math.max(...d.hours), peak = d.hours.flatMap((n, h) => (n === most ? [`${h}시`] : [])).join(', ');
+  const say = `지난 7일 롤토체스와 롤, ${peak}에 ${most}판으로 최다`;
+  return `<div class="u-clock"><div role="img" aria-label="${say}">${d.hours.map((n, h) => `<i title="${h}시 ${n}판"${n === most ? ' class="top"' : ''} style="--v:${n ? round1(0.2 + 0.8 * n / most) : 0}"></i>`).join('')}</div>`
+    + `<p aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span></p><small>${say}</small></div>`;
+}
+/** 더 보기는 새로고침해도 그대로 (이 탭, 방마다) */
+function openBoard(ui) {
+  const key = `us:board:${code()}`;
+  try {
+    ui.board ??= sessionStorage.getItem(key) === '1';
+    sessionStorage.setItem(key, ui.board ? '1' : '');
+  } catch { /* 저장을 막은 브라우저: 이 화면 동안만 */ }
+  return Boolean(ui.board);
+}
 function board(d, ui, mine) {
   // 아무도 값이 없는 열은 뺌
   const cols = COLS.filter((c) => d.people.some((p) => c.val(p) != null));
-  const lanes = lanesOf(d);
-  return `<section class="u-board">${head('지표', '최근 7일, 머리를 누르면 그 순서')}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}${strip(p, lanes)}</span>`)}`
+  const lanes = lanesOf(d), open = openBoard(ui), rest = d.people.length - PEOPLE_SHOWN;
+  return `<section class="u-board${open ? ' open' : ''}"><div class="h-hd"><h2>지표</h2><span>최근 7일, 머리를 누르면 그 순서</span>${d.canGroup ? `<button type="button" class="u-group" data-key="people" aria-label="같은 사람 묶기" title="같은 사람 묶기">${GROUP}</button>` : ''}</div>${clock(d)}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}${strip(p, lanes)}</span>`)}`
+    + `${rest > 0 ? `<button type="button" class="h-less u-more" data-key="board" aria-expanded="${open}">${open ? '접기' : `${rest}명 더 보기`}</button>` : ''}`
     + `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p></section>`;
 }
 

@@ -4,6 +4,8 @@
  *   메이플 = 그날 번 경험치, 롤토체스 = 그날 평균 등수 (8인 판 2판 이상), 롤 = 그날 KDA (2판 이상), 스팀 = 그날 한 시간 (30분 이상)
  * - 상 = 최근 7일에서 눈에 띈 것. 놀리는 상은 없음, 한 사람은 두 개까지 (단짝은 따로), 기준에 못 미치면 그 상은 없음
  * - 소식 = 모여서 한 롤토체스와 롤, 하루 메달, 레벨 고지, 1등 여러 번 한 날, 같은 날 같이 한 스팀 게임, 처음 켠 스팀 게임. key = 반응과 댓글이 붙는 줄 열쇠 (derive/comments.ts 모양)
+ * - 승급 = 롤토체스와 롤의 티어가 오른 날 (단계만 오른 것, 배치, 시즌 초기화, 강등은 소식이 아님). 자리가 모자라면 하루 메달 자리에 들어감
+ * - 시각 = 롤토체스와 롤 판이 몇 시에 있었나 (지난 기록, 50판부터)
  * - 사람 = Room.people 묶음, 안 묶인 멤버는 혼자. 메이플 하루는 캐릭터 중 가장 많이 번 것, 롤토체스는 계정들의 판을 합침
  */
 import crypto from 'node:crypto';
@@ -13,6 +15,10 @@ import { dailyGain } from './derive/exp.ts';
 import type { GameId } from './games/adapter.ts';
 import { kda, type LolGame } from './games/lol/log.ts';
 import type { SteamLog } from './games/steam.ts';
+import { memberAccountNews } from './derive/account-news.ts';
+import { diffHexa, diffSymbols, normalizeHexa, normalizeSymbols, symbolNews } from './derive/symbols.ts';
+import { tftTierLabel } from './games/tft.ts';
+import { APEX_BASE, APEX_TIERS } from './games/tft/rank-score.ts';
 import type { RecentGame, RecentLog } from './games/tft/recent.ts';
 
 export const CREW_DAYS = 7;
@@ -24,13 +30,21 @@ const AWARDS_EACH = 2;
 const LV_STEP = 5, LV_FROM = 200;
 /** 스팀에서 한 것으로 치는 분 */
 const STEAM_LEAST = 30;
+/** 승급: 앞선 이만큼의 날에 이미 있던 티어면 되찾은 것이라 소식이 아님 (경계를 오르내리는 사람이 날마다 뜨지 않게) */
+const TIER_LOOKBACK = 7;
+/** 새벽 수집이 어제 점을 마감하는 때 (KST 시). 그 전에는 어제 티어도 아직 바뀔 수 있음 */
+const DAY_SETTLED = 6;
+/** 판 시각을 보이는 최소 판 수 */
+const HOURS_LEAST = 50;
 
 export interface CrewMember {
   id: string;
   name: string;
   game: GameId;
   /** live = 하루가 끝나기 전에 받은 값 */
-  series: Array<{ d: string; lv: number; rate: number | null; live?: boolean }>;
+  series: Array<{ d: string; lv: number; rate: number | null; live?: boolean; rankScore?: number | null; tier?: string | null; rank?: string | null; symbols?: unknown; hexa?: unknown; lib?: number; clv?: number }>;
+  /** 메이플: 쌓인 장비 소식 (derive/equipment-news.ts) */
+  equip?: Array<{ d: string; text: string; score: number; kind: string }>;
   log?: RecentLog;
   lol?: LolGame[];
   steam?: SteamLog;
@@ -71,23 +85,29 @@ export interface CrewNews {
   key: string;
   at: number;
   d: string;
-  k: 'meet' | 'medal' | 'lv' | 'firsts' | 'play' | 'start';
-  /** meet: 어느 게임 */
+  k: 'meet' | 'medal' | 'lv' | 'firsts' | 'play' | 'start' | 'tier' | 'gear';
+  /** meet, tier: 어느 게임 */
   g?: 'tft' | 'lol';
   /** meet (롤): 모두 한 편이던 판의 이긴 수 */
   won?: number;
   ids: string[];
-  /** meet: 판 수, lv: 레벨, firsts: 1등 수, play와 start: 분 */
+  /** meet: 판 수, gear: 일 수, lv: 레벨, firsts: 1등 수, play와 start: 분 */
   n?: number;
   to?: number;
   /** meet: 가장 여러 번 위였던 사람들과 횟수 */
   best?: { ids: string[]; n: number };
+  /** meet (롤토체스): 친구들이 상위권을 휩쓴 판의 친구 등수, 작은 것부터 */
+  sweep?: number[];
+  /** tier: 앞뒤 단계 글자 (Platinum I) */
+  tier?: [string, string];
+  /** gear: 그날 장비와 해금, 큰 것부터 몇 줄. 전체 수는 n */
+  lines?: string[];
   /** medal */
   maple?: { ids: string[]; v: number };
   tft?: { ids: string[]; v: number };
   lol?: { ids: string[]; v: number };
   steam?: { ids: string[]; v: number };
-  /** lv: 캐릭터 이름, play와 start: 스팀 게임 이름 */
+  /** lv: 캐릭터 이름, gear: 메이플 캐릭터가 둘 이상인 사람의 캐릭터 이름, play와 start: 스팀 게임 이름 */
   who?: string;
 }
 
@@ -97,6 +117,8 @@ export interface Crew {
   people: CrewPerson[];
   awards: CrewAward[];
   news: CrewNews[];
+  /** KST 0시부터 23시까지 판 수. 판이 적으면 없음 */
+  hours?: number[];
   total: { games: number; lol: number; steam: number; exp: number; meets: number };
 }
 
@@ -111,7 +133,65 @@ function top<T>(list: T[], val: (x: T) => number): { list: T[]; v: number } {
   return { list: list.filter((x) => val(x) === v), v };
 }
 
-export function crewOf(members: CrewMember[], groups: Person[], now: number): Crew {
+type Point = CrewMember['series'][number];
+/** 배치 전은 null. 점수 칸이 없는 옛 점은 lv 가 점수, 0 이하면 배치 전 */
+const scoreOf = (p: Point): number | null => (p.rankScore !== undefined ? p.rankScore : p.lv > 0 ? p.lv : null);
+/** 티어 순서. 마스터 위는 점수로 못 가려 이름으로 */
+const tierStep = (p: Point, score: number): number => (score < APEX_BASE ? Math.floor(score / 400) : APEX_BASE / 400 + Math.max(0, APEX_TIERS.findIndex((t) => t === p.tier?.toUpperCase())));
+
+/** 그날 티어가 오른 앞뒤 단계. 직전 점이 배치 전이면 첫 배치라 아님 */
+function promotion(series: Point[], d: string): [string, string] | null {
+  const now = series.find((p) => p.d === d), past = series.filter((p) => p.d < d && p.d >= addDays(d, -TIER_LOOKBACK)).sort((a, b) => a.d.localeCompare(b.d));
+  const last = past.at(-1), score = now && scoreOf(now);
+  if (!now || !last || score == null || scoreOf(last) === null) return null;
+  const high = Math.max(...past.map((p) => { const s = scoreOf(p); return s === null ? -1 : tierStep(p, s); }));
+  return tierStep(now, score) > high ? [tftTierLabel(last), tftTierLabel(now)] : null;
+}
+
+/** 상위권 점령: 넷까지는 4등 안에 셋, 다섯부터는 1~4등 모두 (여럿이면 셋쯤은 흔함) */
+const swept = (places: number[]): boolean => { const n = places.filter((p) => p <= 4).length; return n === 4 || (n === 3 && places.length <= 4); };
+
+/** 최신순 자르기. 밀려난 승급은 메달 자리로 */
+function fitNews(news: CrewNews[], max: number): CrewNews[] {
+  const out = news.slice(0, max);
+  for (const n of news.slice(max)) {
+    if (n.k !== 'tier') continue;
+    const i = out.findLastIndex((x) => x.k === 'medal');
+    if (i < 0) break;
+    out.splice(i, 1);
+    out.push(n);
+  }
+  return out;
+}
+/** 메달은 가장 새 날만 다른 소식과 겨루고 지난 메달은 남는 자리에. 반응이나 댓글이 달린 줄 (keep) 은 자리와 상관없이 남김 */
+function pickNews(news: CrewNews[], keep: ReadonlySet<string>): CrewNews[] {
+  const medal = news.find((n) => n.k === 'medal'), old = (n: CrewNews) => n.k === 'medal' && n !== medal;
+  const picked = new Set(fitNews(news.filter((n) => !old(n)), NEWS_MAX));
+  for (const n of news) if (old(n) && picked.size < NEWS_MAX) picked.add(n);
+  return news.filter((n) => picked.has(n) || keep.has(n.key));
+}
+
+/** 장비 소식 중 좋은 일만 (하락, 파괴, 재설정은 뺌). 추옵은 오른 것만 20점 이상 (items.ts) */
+const GEAR_GOOD = new Set(['pot_grade_up', 'add_grade_up', 'star_up', 'replace_up', 'exceptional', 'flame_change']);
+const UNLOCKS = new Set(['symbol_new', 'symbol_max', 'hexa_unlock', 'account:liberation', 'account:sixth_job']);
+/** 하루에 이만한 일이 하나는 있어야 소식 */
+const GEAR_LEAST = 20;
+const GEAR_LINES = 3;
+
+/** 메이플 캐릭터의 장비와 해금. 글은 이름을 뺀 나머지 */
+function gearOf(m: CrewMember, dates: string[]): Array<{ d: string; text: string; score: number }> {
+  const out = (m.equip ?? []).filter((e) => GEAR_GOOD.has(e.kind) && (e.kind !== 'flame_change' || e.score >= 20)).map(({ d, text, score }) => ({ d, text, score }));
+  const on = new Map(m.series.map((p) => [p.d, p]));
+  for (const d of dates) {
+    const a = on.get(addDays(d, -1)), b = on.get(d);
+    if (!a || !b) continue;
+    for (const s of symbolNews(m.name, diffSymbols(normalizeSymbols(a.symbols), normalizeSymbols(b.symbols)), diffHexa(normalizeHexa(a.hexa), normalizeHexa(b.hexa)))) if (UNLOCKS.has(s.kind)) out.push({ d, text: s.text, score: s.score });
+  }
+  for (const n of memberAccountNews({ id: m.id, name: m.name, series: m.series }, dates[0]!, dates.at(-1)!)) if (UNLOCKS.has(n.kind)) out.push({ d: n.d, text: n.text, score: n.score });
+  return out.map((x) => ({ ...x, text: x.text.startsWith(`${m.name} `) ? x.text.slice(m.name.length + 1) : x.text }));
+}
+
+export function crewOf(members: CrewMember[], groups: Person[], now: number, keep: ReadonlySet<string> = new Set()): Crew {
   const to = kstDate(now), from = addDays(to, -(CREW_DAYS - 1));
   const dates = Array.from({ length: CREW_DAYS }, (_, i) => addDays(from, i));
   const byId = new Map(members.map((m) => [m.id, m])), grouped = new Set<string>();
@@ -248,7 +328,10 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
       if (eight(x.g)) { const w = top(x.r, (r) => -r.p).list[0]!; wins.set(w.row.id, (wins.get(w.row.id) ?? 0) + 1); }
     }
     const first = list[0]!, d = kstDate(first.at), best = wins.size ? top([...wins], ([, n]) => n) : null;
-    news.push({ key: lineKey(d, 'meet', first.g.id), at: first.at, to: list.at(-1)!.at, d, k: 'meet', g: 'tft', n: list.length, ids: [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id), ...(best && list.length > 1 ? { best: { ids: best.list.map(([id]) => id), n: best.v } } : {}) });
+    // 친구가 많은 판, 같으면 등수 합이 작은 판
+    const sweep = list.filter((x) => eight(x.g)).map((x) => x.r.map((r) => r.p).sort((a, b) => a - b)).filter(swept)
+      .sort((a, b) => b.length - a.length || avg(a) - avg(b))[0];
+    news.push({ key: lineKey(d, 'meet', first.g.id), at: first.at, to: list.at(-1)!.at, d, k: 'meet', g: 'tft', n: list.length, ids: [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id), ...(best && list.length > 1 ? { best: { ids: best.list.map(([id]) => id), n: best.v } } : {}), ...(sweep ? { sweep } : {}) });
   }
 
   // 레벨 고지와 1등 여러 번 한 날
@@ -265,6 +348,23 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
     for (const d of dates) {
       const wins = row.games.filter((g) => g.p === 1 && eight(g) && kstDate(g.at) === d);
       if (wins.length > 1) news.push({ key: lineKey(d, 'firsts', row.id), at: wins.at(-1)!.at, d, k: 'firsts', ids: [row.id], n: wins.length });
+    }
+  }
+  // 승급: 끝난 날만 (오늘 올랐다가 떨어지면 줄과 반응이 사라짐). 그날 메달보다 위에 오게 1ms 뒤
+  const settled = kstDate(now - DAY_SETTLED * 3600e3);
+  for (const row of rows) for (const m of row.mine) {
+    if (m.game !== 'tft' && m.game !== 'lol') continue;
+    for (const d of dates) {
+      const tier = d < settled ? promotion(m.series, d) : null;
+      if (tier) news.push({ key: lineKey(d, 'tier', m.id), at: dayEnd(d) + 1, d, k: 'tier', g: m.game, ids: [row.id], tier });
+    }
+  }
+  // 장비와 해금: 캐릭터마다 하루 한 줄. 열쇠는 그 캐릭터 id 만으로 (묶거나 숨기거나 더해도 그대로)
+  for (const row of rows) for (const m of row.maples) {
+    const all = gearOf(m, dates);
+    for (const d of dates) {
+      const list = all.filter((x) => x.d === d).sort((a, b) => b.score - a.score);
+      if (list.length && list[0]!.score >= GEAR_LEAST) news.push({ key: lineKey(d, 'gear', m.id), at: dayEnd(d) - 4, d, k: 'gear', ids: [row.id], n: list.length, lines: list.slice(0, GEAR_LINES).map((x) => x.text), ...(row.maples.length > 1 ? { who: m.name } : {}) });
     }
   }
   // 스팀: 같은 날 둘 이상이 한 게임, 처음 켠 게임
@@ -303,12 +403,14 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
   const medals = (p: CrewPerson) => Object.values(p.medals).reduce((a, b) => a + b, 0);
   people.sort((a, b) => medals(b) - medals(a) || b.active - a.active || (b.tft?.games ?? 0) - (a.tft?.games ?? 0) || (b.exp ?? 0) - (a.exp ?? 0));
 
-  // 상: 눈에 띄는 순. 1등이 둘보다 많으면 (너무 흔함) 그 상은 없음
+  // 상: 눈에 띄는 순. 진짜 1등이 이미 두 개를 받았으면 그 상은 없음 (2등에게 넘기면 틀린 이름이 됨).
+  // 1등이 둘보다 많으면 (너무 흔함) 그 상은 없음
   const awards: CrewAward[] = [], held = new Map<string, number>();
   const give = (k: CrewAward['k'], list: Array<{ ids: string[]; v: number; n?: number }>, least: number) => {
-    const free = list.filter((x) => x.v >= least && (k === 'duo' || x.ids.every((id) => (held.get(id) ?? 0) < AWARDS_EACH)));
-    if (!free.length) return;
-    const won = top(free, (x) => x.v);
+    const able = list.filter((x) => x.v >= least);
+    if (!able.length) return;
+    const won = top(able, (x) => x.v);
+    if (k !== 'duo' && won.list.some((x) => x.ids.some((id) => (held.get(id) ?? 0) >= AWARDS_EACH))) return;
     if (k === 'duo' ? won.list.length > 1 : won.list.length > 2) return;
     const ids = won.list.flatMap((x) => x.ids);
     for (const id of ids) held.set(id, (held.get(id) ?? 0) + 1);
@@ -330,8 +432,12 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number): Cr
     give('night', each((r) => [...r.games, ...r.lol].filter((g) => new Date(g.at + 9 * 3600e3).getUTCHours() < 6).length), 3);
     if (rows.length > 2) give('duo', [...pairs].map(([k, v]) => ({ ids: k.split('|'), v })), 3);
   }
+  // 같이 한 판은 한 번만
+  const played = [...new Map(rows.flatMap((r) => [...r.games, ...r.lol]).map((g) => [g.id, g.at])).values()];
+  const hours = Array.from({ length: 24 }, () => 0);
+  for (const at of played) hours[new Date(at + 9 * 3600e3).getUTCHours()]! += 1;
   return {
-    from, to, people, awards, news: news.slice(0, NEWS_MAX),
+    from, to, people, awards, news: pickNews(news, keep), ...(played.length >= HOURS_LEAST ? { hours } : {}),
     total: { games: new Set(rows.flatMap((r) => r.games.map((g) => g.id))).size, lol: fights.size, steam: people.reduce((n, p) => n + (p.steam ?? 0), 0), exp: people.reduce((n, p) => n + (p.exp ?? 0), 0), meets: meets.length + lolMeets.length },
   };
 }

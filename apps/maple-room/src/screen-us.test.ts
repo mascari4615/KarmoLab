@@ -44,3 +44,67 @@ it('게임을 안 고른 방 주소만 우리 화면', () => {
   core.state.room = { members: [], games: [{ id: 'maple', count: 0 }] };
   assert.equal(at('#abcdefghij'), false, '친구 없는 방');
 });
+
+it('승급, 상위권 점령, 판 시각', () => {
+  core.state.room = { members: [], games: [{ id: 'tft', count: 2 }] };
+  const quiet = { reacts: [0, 0, 0, 0, 0, 0], mine: [], comments: [] };
+  const show = (news: any[], more: object = {}) => {
+    const list = news.map((n, i) => ({ key: `2026-12-19|crew:${n.k}_${String(i).padStart(12, '0')}||0`, at: NOW - i, d: '2026-12-19', ids: ['a'], ...n }));
+    return usHome(data({ news: list, talk: Object.fromEntries(list.map((n) => [n.key, quiet])), ...more }), {}, NOW);
+  };
+  const tier = { k: 'tier', g: 'tft', tier: ['Platinum I', 'Emerald IV'] };
+  assert.match(show([tier]), /<p><b>&lt;b&gt;가<\/b> 플래티넘 1에서 에메랄드 4<\/p><small>롤토체스 승급<\/small>/);
+  assert.match(show([{ ...tier, g: 'lol', tier: ['Bronze I', 'Silver III'] }]), /브론즈 1에서 실버 3<\/p><small>롤 승급</);
+  const meet = { k: 'meet', g: 'tft', n: 6, ids: ['a', 'b'], best: { ids: ['a'], n: 3 } };
+  const swept = show([{ ...meet, sweep: [1, 2, 3, 4, 5, 8] }]);
+  assert.match(swept, /롤토체스 6판<\/p><small>친구 여섯이 1, 2, 3, 4, 5, 8등<\/small>/);
+  assert.doesNotMatch(swept, /앞선 사람/);
+  assert.match(show([meet]), /가장 여러 번 앞선 사람/);
+
+  // 접힌 여섯 줄: 밀려난 승급이 가장 오래된 메달 자리로
+  const medal = { k: 'medal', tft: { ids: ['a'], v: 2 } }, short = show([medal, ...Array(4).fill(meet), medal, tier]);
+  assert.equal(short.match(/class="u-n"/g)!.length, 6);
+  assert.match(short, /에메랄드 4/);
+  assert.equal(short.match(/12\/19 메달/g)!.length, 1);
+  assert.doesNotMatch(show([...Array(6).fill(meet), tier]), /에메랄드 4/, '메달이 없으면 순서대로');
+
+  const hours = Array.from({ length: 24 }, (_, h) => (h === 22 ? 40 : h === 0 ? 10 : 0));
+  const strip = show([meet], { hours });
+  assert.equal(strip.match(/<i title="\d+시 \d+판"/g)!.length, 24);
+  assert.match(strip, /<i title="22시 40판" class="top" style="--v:1.0">/);
+  assert.match(strip, /<small>지난 7일 롤토체스와 롤, 22시에 40판으로 최다<\/small>/);
+  assert.doesNotMatch(show([meet]), /u-clock/);
+});
+
+it('지난 메달은 다 보기에, 장비 소식, 묶기 단추, 다섯 명 먼저', () => {
+  const quiet = { reacts: [0, 0, 0, 0, 0, 0], mine: [], comments: [] };
+  const list = [0, 1, 2].map((i) => ({ key: `2026-12-1${9 - i}|crew:medal_${String(i).padStart(12, '0')}||0`, at: NOW - i, d: `2026-12-1${9 - i}`, k: 'medal', ids: ['a'], tft: { ids: ['a'], v: 2 } }));
+  const gear = { key: '2026-12-18|crew:gear_0123456789ab||0', at: NOW - 9, d: '2026-12-18', k: 'gear', ids: ['a'], n: 5, lines: ['심장 달성', '<i>띠', '신발 20성'] };
+  const d = data({ news: [...list, gear], talk: Object.fromEntries([...list, gear].map((n, i) => [n.key, i === 2 ? { ...quiet, reacts: [3, 0, 0, 0, 0, 0] } : quiet])) });
+  const shut = usHome(d, {}, NOW), open = usHome(d, { news: true }, NOW);
+  assert.deepEqual([shut.match(/1\d 메달/g), open.match(/1\d 메달/g)], [['19 메달'], ['19 메달', '18 메달', '17 메달']]);
+  assert.match(shut, /소식 4개 다 보기/);
+  assert.match(open, /us:rx:medal_000000000002:0"[^>]*>A<span>3</);
+  assert.match(shut, /<\/b> 심장 달성<\/p><small>&lt;i&gt;띠<br>신발 20성<br>그 밖에 2개<\/small>/);
+
+  const two = { ...gear, who: '<i>둘째' };
+  assert.match(usHome(data({ news: [two], talk: { [gear.key]: quiet } }), {}, NOW), /<p><b>&lt;i&gt;둘째<.b> 심장 달성</, '캐릭터가 둘이면 캐릭터 이름');
+
+  assert.doesNotMatch(shut, /data-key="people"|data-key="board"/);
+  assert.match(usHome(data({ canGroup: true }), {}, NOW), /<h2>지표<\/h2>.*data-key="people" aria-label="같은 사람 묶기"/);
+  const many = data({ people: Array.from({ length: 8 }, (_, i) => person(`p${i}`, `p${i}`, 0)), members: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`p${i}`, { name: `p${i}`, game: 'lol' }])), awards: [], news: [], talk: {} });
+  assert.match(usHome(many, {}, NOW), /class="u-board".*data-key="board" aria-expanded="false">3명 더 보기/s);
+  // 새로 읽은 화면 (빈 ui) 에서도 펼친 그대로
+  const kept = new Map<string, string>(), before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) } });
+  usHome(many, { board: true }, NOW);
+  assert.match(usHome(many, {}, NOW), /class="u-board open".*aria-expanded="true">접기/s);
+  if (before) Object.defineProperty(globalThis, 'sessionStorage', before); else delete (globalThis as any).sessionStorage;
+});
+
+it('안 한 게임은 그 사람 줄에 없음', () => {
+  const html = usHome(data(), {}, NOW), lanes = html.match(/<span class="u-days".*?<\/span>/gs)!;
+  assert.equal(lanes.length, 2);
+  assert.doesNotMatch(lanes[0]!, /class="t"/);
+  assert.match(lanes[0]!, /class="m"/);
+});

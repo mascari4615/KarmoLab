@@ -50,6 +50,26 @@ export const isUs = () => isHome() && !selectedGame() && !isDemo() && Boolean(st
 export const isPlain = () => !hashParts().member && !(isAll() && allView() === OLD);
 /** 첫 화면과 전체 기록 네 쪽 그리기 (js/home.js 가 채움). 비어 있으면 늘 옛 구역 */
 export const homeScreen = { render: null };
+/** 옛 구역 화면 받기 (js/main.js 가 채움, 구역 파일이 100개가 넘어 들어갈 때만). 비어 있으면 이미 붙은 것으로 봄 (Node 시험) */
+export const oldScreen = { load: null };
+let oldState = '';
+function startOld() {
+  if (!oldScreen.load || oldState === 'wait' || oldState === 'ready') return;
+  oldState = 'wait';
+  // 받는 사이 다른 화면으로 갔거나 새 방이 아직 안 왔으면 그리지 않음 (방이 오면 load 가 그림)
+  oldScreen.load().then(() => 'ready', (e) => { console.error(e); return 'fail'; }).then((s) => { oldState = s; if (state.room && !stale() && !isPlain()) render(); });
+}
+/** 옛 구역을 그려도 되나. 아니면 기다림이나 오류를 보임. 실패 뒤 단추는 새로고침: 사파리와 파이어폭스는 한 번 실패한 모듈을 다시 안 받음 */
+function oldReady() {
+  if (!oldScreen.load) return true;
+  if (!oldState) startOld();
+  const ready = oldState === 'ready', fail = oldState === 'fail';
+  $('room').classList.toggle('old-wait', !ready);
+  $('oldBox').classList.toggle('hide', ready);
+  $('oldText').textContent = fail ? '화면을 불러오지 못함' : '불러오는 중';
+  $('oldRetry').classList.toggle('hide', !fail);
+  return ready;
+}
 // 같은 방의 다른 게임 보기 주소
 export const gameHash = (game) => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + (game ? '/g/' + game : '') : ''; };
 // 모의 방 = 고정 파일, 서버 저장소와 분리. 읽기 전용
@@ -156,7 +176,7 @@ export const say = (el, text, err) => {
   clearTimeout(toast);
   if (text) toast = setTimeout(() => { el.textContent = ''; }, err ? 8000 : 3000);
 };
-export const ERR = { no_key: '넥슨 키 없음', not_found: '넥슨에 없는 닉네임 (철자 확인)', duplicate: '이미 있는 캐릭터', pacer: '페이서로 등록된 캐릭터 (방 설정에서 해제)', full: '방 정원 초과 (12명)', busy: '다른 기록 받는 중', cooldown: '갱신 간격 1분', no_room: '없는 방 (링크 확인 필요)', upstream: '넥슨 응답 없음', bad_request: '닉네임 형식 오류 (공백 없이 12자 이내)', rooms_full: '지금은 방 자리가 다 참 (안 쓰는 방이 정리되면 다시 가능)', forbidden: '편집 링크 전용', budget: '오늘 넥슨 조회 한도 (서비스 전체, 자정 초기화)', no_member: '없는 멤버', quota: '오늘 이 방의 넥슨 조회 한도 (자정 초기화)', add_quota: '오늘 닉네임 추가 한도 (자정 초기화)', ip_limit: '오늘 방 만들기 한도 (연결당 2개)', day_limit: '오늘 만들 수 있는 방이 다 참 (자정 초기화)', game_unavailable: '준비 중인 게임' };
+export const ERR = { no_key: '넥슨 키 없음', not_found: '넥슨에 없는 닉네임 (철자 확인)', duplicate: '이미 있는 캐릭터', pacer: '페이서로 등록된 캐릭터 (방 설정에서 해제)', full: '방 정원 초과 (12명)', busy: '다른 기록 받는 중', cooldown: '갱신 간격 1분', no_room: '없는 방, 링크 확인', upstream: '넥슨 응답 없음', bad_request: '닉네임 형식 오류 (공백 없이 12자 이내)', rooms_full: '지금은 방 자리가 다 참 (안 쓰는 방이 정리되면 다시 가능)', forbidden: '편집 링크 전용', budget: '오늘 넥슨 조회 한도 (서비스 전체, 자정 초기화)', no_member: '없는 멤버', quota: '오늘 이 방의 넥슨 조회 한도 (자정 초기화)', add_quota: '오늘 닉네임 추가 한도 (자정 초기화)', ip_limit: '오늘 방 만들기 한도 (연결당 2개)', day_limit: '오늘 만들 수 있는 방이 다 참 (자정 초기화)', game_unavailable: '준비 중인 게임' };
 // 신원 경고. 옛 기록의 닉네임이 지금은 다른 캐릭터를 가리켜 갱신을 멈춘 멤버
 export const WARN = { identity: t('warnIdentity') };
 /** 화면 게임을 바꿈: 글자 표, 오류 문구, index.html 의 data-t 글자를 그 게임 것으로. 같은 게임을 다시 불러도 안전 */
@@ -188,8 +208,20 @@ export function mountSections(list) {
   for (const s of list) { const n = $('room').children.length; $('room').insertAdjacentHTML('beforeend', s.html); s.el = $('room').children[n] ?? null; sections.push(s); }
 }
 
+/** 주소는 바뀌었는데 그 방이 아직 안 옴 (state 는 앞 게임) */
+const stale = () => state.room === loadedRoom && loadedFor !== roomHash();
+/** 롤과 스팀은 옛 구역 화면과 멤버 상세가 비어 있어 그 주소를 게임 첫 화면으로 (뒤로 가기에 빈 화면이 안 남게 바꿔치기) */
+function leaveEmpty() {
+  // 앞 게임으로 새 주소를 바꾸면 안 됨
+  if (stale()) return;
+  if (!isOnePage(currentGame()) || isPlain()) return;
+  history.replaceState(history.state, '', gameHash(currentGame()));
+  loadedFor = routedRoom = roomHash(); loadedRoom = state.room;
+}
+
 export function render() {
   const r = state.room;
+  leaveEmpty();
   $('roomTitle').textContent = r.name + (r.busy ? ' (기록 받는 중)' : '');
   const vis = visible();
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
@@ -202,11 +234,14 @@ export function render() {
   document.body?.classList?.toggle('at-home', home);
   // 새 모습 화면에서는 옛 구역을 안 그림 (구역마다 따로 받는 묶음도 안 부름)
   if (home) {
+    // 상세를 연 채 첫 화면으로 오면 스크롤 잠금이 남지 않게
+    document.body?.classList?.remove('dt-open');
     homeScreen.render(ctx);
     for (const f of afterRender) f(ctx);
     paintDataAge();
     return;
   }
+  if (!oldReady()) { for (const f of afterRender) f(ctx); paintDataAge(); return; }
   // 이 게임에 없는 구역은 그리지 않고 숨김 (메이플은 모두 그림). 숨긴 표시는 이 모듈이 단 것만 되돌림
   const game = currentGame();
   for (const s of sections) {
@@ -262,24 +297,35 @@ function boot(kind, text = '') {
   $('bootText').textContent = text;
   if (kind) { $('start').classList.add('hide'); $('room').classList.add('hide'); }
 }
-if (typeof document !== 'undefined') $('bootRetry')?.addEventListener('click', () => { boot('wait'); load(); });
+if (typeof document !== 'undefined') {
+  $('bootRetry')?.addEventListener('click', () => { boot('wait'); load(); });
+  $('oldRetry')?.addEventListener('click', () => { location.reload(); });
+}
+
+/** 방을 못 받은 이유. 방 읽기는 우리 서버 일이라, 서버가 어느 쪽 한도나 키인지 말했고 게임도 알 때만 그 이름을 씀 */
+export function loadErrorText(error, game = selectedGame()) {
+  const named = ['budget', 'quota', 'no_key'].includes(error) && Object.hasOwn(TABLE, game);
+  return named ? errorsOf(game)[error] : '방을 불러오지 못함';
+}
 
 let poll = 0;
 let wasBusy = false;
 // 늦게 온 앞 요청이 지금 화면을 덮지 않게 (게임이나 방을 빨리 바꿀 때)
-let turn = 0, loadedFor = '';
+let turn = 0, loadedFor = '', loadedRoom = null;
 export async function load(quiet) {
   const mine = ++turn, target = roomHash();
   try {
     const room = await api(isDemo() ? 'api/demo' + demoQuery() : API + '/' + code());
     if (mine !== turn) return;
-    state.room = room; loadedFor = target;
+    state.room = loadedRoom = room; loadedFor = target;
   }
   catch (e) {
     if (mine !== turn) return;
     if (e.status === 404) { boot(''); showMissing(e.body); return; }
     // 다른 방이나 게임을 열다 실패하면 앞 화면을 남기지 않음
-    if (state.room && loadedFor === target) say($('msg'), ERR[e.message] || '불러오기 실패', true); else boot('fail', ERR[e.message] || '방을 불러오지 못함');
+    const same = state.room && loadedFor === target;
+    const text = loadErrorText(e.message, selectedGame() || (same ? currentGame() : ''));
+    if (same) say($('msg'), text, true); else boot('fail', text);
     return;
   }
   boot('');
@@ -290,7 +336,10 @@ export async function load(quiet) {
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
   $('backHome').href = isOnePage(game) ? gameHash(game) : allHash();
-  if ($('oldLink')) $('oldLink').href = gameHash(game) + '/all/' + OLD;
+  if ($('oldLink')) {
+    $('oldLink').href = gameHash(game) + '/all/' + OLD;
+    $('oldLink').classList.toggle('hide', isOnePage(game));
+  }
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만
@@ -339,7 +388,7 @@ export function paintSwitch(room, game) {
   const adds = room.canEdit && !room.demo ? list.filter((g) => g.count === 0 && g.id !== game && g.available) : [];
   el.classList.toggle('hide', !shown.length && !adds.length);
   const on = (g) => !us && g.id === game;
-  const first = !isDemo() && list.some((g) => g.count > 0) ? `<button type="button" data-game="" class="us${us ? ' on' : ''}" aria-pressed="${us}">${US}<span>우리</span></button>` : '';
+  const first = !isDemo() && list.some((g) => g.count > 0) ? `<button type="button" data-game="" class="us${us ? ' on' : ''}" aria-pressed="${us}" aria-label="우리" title="우리">${US}<span>우리</span></button>` : '';
   const html = first + shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${on(g)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${on(g) ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
     + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
   // 같으면 그대로 (초점 유지)
@@ -390,6 +439,9 @@ if (typeof document !== 'undefined') $('nfBox')?.addEventListener('click', (e) =
 let routedRoom = '';
 export const route = () => {
   const room = roomHash();
+  if (oldState === 'fail') oldState = '';
+  // 옛 화면 주소로 바로 왔으면 방과 같이 받기 시작
+  if (room && !isPlain() && !isOnePage(selectedGame())) startOld();
   if (room && state.room && room === routedRoom) { render(); return; }
   routedRoom = room;
   if (code() || isDemo()) { state.off.clear(); if (!state.room) boot('wait'); load(); } else showStart(location.hash.length > 1 ? ERR.no_room : '');

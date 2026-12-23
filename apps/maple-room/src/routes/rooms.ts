@@ -81,6 +81,19 @@ function publicMember(m: Member, store: MapleRoomStore, home: TftHome | null) {
   };
 }
 
+/**
+ * 큰 그림을 겹치지 않게 나눔: 순위 순으로, 앞사람이 쓴 그림이면 그 사람이 다음으로 많이 쓴 챔피언. 남은 것이 없으면 겹쳐도 첫 그림
+ * ranked = 순위 순 [멤버 id, 많이 쓴 순 그림]. 같은 기록이면 늘 같은 결과
+ */
+export function spreadArt<T extends { art: string | null }>(ranked: Array<[string, T[]]>): Map<string, T | undefined> {
+  const used = new Set<string | null>();
+  return new Map(ranked.map(([id, list]) => {
+    const pick = list.find((c) => !used.has(c.art)) ?? list[0];
+    if (pick) used.add(pick.art);
+    return [id, pick];
+  }));
+}
+
 /** 롤토체스 첫 화면 재료. 그림은 모두 같은 출처 대리 경로로, 이름을 모르는 챔피언은 champs 에 없음 */
 function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
   const champs: Record<string, { name: string; icon: string | null }> = {};
@@ -88,10 +101,15 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
     const c = champs[id] ? undefined : store.championOf(id);
     if (c) champs[id] = { name: c.name, icon: registerImage(c.icon, 'icon') };
   }
+  // 배치 전 (점수 0) 은 맨 뒤, 점수가 같으면 방에 넣은 순
+  const score = (m: Member) => m.series.at(-1)?.lv ?? 0;
+  const arts = spreadArt([...members].sort((a, b) => score(b) - score(a)).map((m) => {
+    const id = publicId(m);
+    return [id, (home.favorites[id] ?? []).flatMap((c) => store.championOf(c) ?? []).filter((c) => c.art)];
+  }));
   const people = Object.fromEntries(
     members.map((m) => {
-      const id = publicId(m);
-      const art = (home.favorites[id] ?? []).map((c) => store.championOf(c)).find((c) => c?.art);
+      const id = publicId(m), art = arts.get(id);
       return [id, { emblem: registerImage(store.emblemUrlOf(m), 'icon'), art: registerImage(art?.art, 'art'), artName: art?.name ?? null, stars: home.stars[id] ?? 0 }];
     }),
   );

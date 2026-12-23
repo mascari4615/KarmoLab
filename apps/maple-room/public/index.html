@@ -60,15 +60,21 @@
     </div>
     <h1>친구끼리 오늘의 순위</h1>
     <p class="ob-lead">방 링크만 있으면 열림, 매일 새벽 자동 기록</p>
+    <form id="obOpen" class="ob-open">
+      <label for="roomLink" class="ob-label">방 링크로 들어가기</label>
+      <input id="roomLink" placeholder="방 링크 붙여 넣기" maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" class="ob-enter">들어가기</button>
+      <p class="msg" id="startMsg" aria-live="polite"></p>
+    </form>
     <div id="obMine" class="ob-mine hide"></div>
     <form id="obCreate" class="ob-create hide">
-      <!-- 게임 고르기. 아직 안 연 게임은 js/onboard.js 가 못 고르게 하고 「준비 중」 -->
+      <!-- 게임 고르기. 고른 게임의 예시가 옆에 보임 (js/onboard.js paintGame) -->
       <fieldset class="ob-games">
         <legend class="ob-label">게임</legend>
         <label><input type="radio" name="game" value="maple" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/></svg>메이플</label>
-        <label><input type="radio" name="game" value="tft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>롤토체스<small class="hide">준비 중</small></label>
-        <label><input type="radio" name="game" value="lol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>롤<small class="hide">준비 중</small></label>
-        <label><input type="radio" name="game" value="steam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>스팀<small class="hide">준비 중</small></label>
+        <label><input type="radio" name="game" value="tft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>롤토체스</label>
+        <label><input type="radio" name="game" value="lol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>롤</label>
+        <label><input type="radio" name="game" value="steam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>스팀</label>
       </fieldset>
       <label for="roomName" class="ob-label">방 이름 <span>(비워 두면 친구방)</span></label>
       <input id="roomName" placeholder="예: 주말 모임방" maxlength="30" autocomplete="off">
@@ -76,33 +82,27 @@
       <p class="ob-season" id="obSeason"></p>
       <p class="msg" id="makeMsg" aria-live="polite"></p>
     </form>
-    <form id="obOpen" class="ob-open">
-      <label for="roomLink" class="ob-label">방 링크로 들어가기</label>
-      <input id="roomLink" placeholder="방 링크 붙여 넣기" maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button type="submit" class="ob-enter">들어가기</button>
-      <p class="msg" id="startMsg" aria-live="polite"></p>
-    </form>
     <ol id="obHow" class="ob-how hide" aria-label="시작하는 순서"><li>방 만들기</li><li>친구 추가</li><li>링크 공유</li></ol>
   </div>
-  <!-- 게임마다 같은 크기의 예시 카드 하나. 메이플 = 모의 방 실제 값 (js/onboard.js), 나머지 = 모의 방이 없어 고정 예시. 아이콘 = core.js GAME_ICON 과 같은 Lucide (ISC) -->
+  <!-- 고른 게임의 예시 카드 하나만 보임. 메이플 = 모의 방 실제 값 (js/onboard.js), 나머지 = 모의 방이 없어 고정 예시. 아이콘 = core.js GAME_ICON 과 같은 Lucide (ISC) -->
   <div class="ob-previews">
-    <div class="ob-preview">
+    <div class="ob-preview" data-game="maple">
       <span class="ob-pv-head"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/></svg>메이플</b><span class="ob-badge">예시</span></span>
       <ol class="ob-rows" id="obPreview"><li class="ob-pv-none">예시 순위를 불러오는 중</li></ol>
     </div>
-    <div class="ob-preview">
+    <div class="ob-preview" data-game="tft" hidden>
       <span class="ob-pv-head"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="m14.5 10 1.5 8"/><path d="M7 10h10"/><path d="m8 18 1.5-8"/><circle cx="12" cy="6" r="4"/></svg>롤토체스</b><span class="ob-badge">예시</span></span>
       <ol class="ob-rows"><li><span class="ob-medal ob-m1">1</span><span class="ob-av" style="--c:#3fc5b7">참</span><span class="ob-who"><b>참치김밥</b><small>플래티넘 4</small></span><span class="ob-gain num">+52 LP</span></li><li><span class="ob-medal ob-m2">2</span><span class="ob-av" style="--c:#e8b843">새</span><span class="ob-who"><b>새벽네시</b><small>골드 1</small></span><span class="ob-gain num">+31 LP</span></li><li><span class="ob-medal ob-m3">3</span><span class="ob-av" style="--c:#e8b843">귤</span><span class="ob-who"><b>귤까는중</b><small>골드 3</small></span><span class="ob-gain num">+18 LP</span></li></ol>
     </div>
-    <div class="ob-preview">
+    <div class="ob-preview" data-game="lol" hidden>
       <span class="ob-pv-head"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>롤</b><span class="ob-badge">예시</span></span>
       <ol class="ob-rows"><li><span class="ob-medal ob-m1">1</span><span class="ob-av" style="--c:#5ea8ff">참</span><span class="ob-who"><b>참치김밥</b><small>KDA 4.1</small></span><span class="ob-gain num">승률 65%</span></li><li><span class="ob-medal ob-m2">2</span><span class="ob-av" style="--c:#b892ff">귤</span><span class="ob-who"><b>귤까는중</b><small>KDA 3.2</small></span><span class="ob-gain num">승률 55%</span></li><li><span class="ob-medal ob-m3">3</span><span class="ob-av" style="--c:#38c9d6">새</span><span class="ob-who"><b>새벽네시</b><small>KDA 2.4</small></span><span class="ob-gain num">승률 40%</span></li></ol>
     </div>
-    <div class="ob-preview">
+    <div class="ob-preview" data-game="steam" hidden>
       <span class="ob-pv-head"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>스팀</b><span class="ob-badge">예시</span></span>
       <ol class="ob-rows"><li><span class="ob-medal ob-m1">1</span><span class="ob-av" style="--c:#38c9d6">새</span><span class="ob-who"><b>새벽네시</b><small>게임 142개</small></span><span class="ob-gain num">2주 31시간</span></li><li><span class="ob-medal ob-m2">2</span><span class="ob-av" style="--c:#5ea8ff">참</span><span class="ob-who"><b>참치김밥</b><small>게임 58개</small></span><span class="ob-gain num">2주 12시간</span></li><li><span class="ob-medal ob-m3">3</span><span class="ob-av" style="--c:#b892ff">귤</span><span class="ob-who"><b>귤까는중</b><small>게임 210개</small></span><span class="ob-gain num">2주 3시간</span></li></ol>
     </div>
-    <a class="ob-pv-go" href="#demo">메이플 예시 방 둘러보기</a>
+    <a class="ob-pv-go" id="obDemo" href="#demo">메이플 예시 방 둘러보기</a>
   </div>
   <a class="ob-legal" href="/legal">Data based on NEXON Open API</a>
 </section>
@@ -115,12 +115,14 @@
     <!-- 게임 탭: 멤버가 있는 게임, 편집 링크면 아직 멤버 없는 게임도. js/core.js 가 채움 -->
     <div id="gameSwitch" class="game-switch hide" role="group" aria-label="게임"></div>
     <span id="demoBanner" class="badge warn demo hide" title="고정 예시 (닉네임 추가, 갱신 불가)" data-t-title="demoTip">모의 데이터</span>
+    <!-- 폰에서만 보임: 아래 할 일을 메뉴로 엶 (js/main.js). Lucide ellipsis-vertical (ISC) -->
+    <button id="headMenu" type="button" class="icon" aria-expanded="false" aria-controls="linkRow" aria-label="방 메뉴" title="방 메뉴"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
     <div class="head-act" id="linkRow">
       <!-- 아이콘: Lucide link, link-2, user-plus, refresh-cw (ISC). 친구 추가와 갱신은 편집 링크에서만 -->
-      <button id="addFriends" class="icon acc hide" aria-expanded="false" aria-controls="onboard" aria-label="친구 추가" title="친구 추가, 보기 링크 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></button>
-      <button id="refresh" class="icon hide" aria-label="기록 갱신" title="기록 갱신"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
-      <button id="copyView" class="icon" aria-label="보기 링크 복사" title="보기 링크 복사"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
-      <button id="editRoom" class="icon acc" aria-label="방 편집" title="방 편집"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84.84-2.87a2 2 0 0 1 .5-.85z"/></svg></button>
+      <button id="addFriends" class="icon acc hide" aria-expanded="false" aria-controls="onboard" aria-label="친구 추가" title="친구 추가, 보기 링크 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>친구 추가</span></button>
+      <button id="refresh" class="icon hide" aria-label="기록 갱신" title="기록 갱신"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span>기록 갱신</span></button>
+      <button id="copyView" class="icon" aria-label="보기 링크 복사" title="보기 링크 복사"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>보기 링크 복사</span></button>
+      <button id="editRoom" class="icon acc" aria-label="방 편집" title="방 편집"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84.84-2.87a2 2 0 0 1 .5-.85z"/></svg><span>방 편집</span></button>
     </div>
     <div class="all-bar"><div id="moreNav"></div><a class="icon" id="backHome" href="#" aria-label="전체 기록" title="전체 기록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a><h1 id="roomTitle"></h1></div>
     <p class="msg hide" id="notice"></p>
@@ -130,6 +132,8 @@
   <!-- 오늘 1등 머리 카드. headline 구역이 채움 (묶음 전에는 rank.js 기본 문장). README 디자인 규칙 -->
   <div id="headline" class="headline" aria-live="polite"></div>
   <nav id="tabs" class="tabs" aria-label="구역 묶음"></nav>
+  <!-- 옛 구역을 받는 동안과 못 받았을 때 (js/core.js oldReady) -->
+  <div id="oldBox" class="old-box hide"><p id="oldText" role="status"></p><button type="button" id="oldRetry" class="primary hide">다시 받기</button></div>
   <!-- 방 첫 화면. js/home.js 가 채움 -->
   <div id="home"></div>
   <p class="msg num" id="msg" role="status"></p>
@@ -137,7 +141,6 @@
 </div>
 </main>
 <script type="module" src="js/main.js"></script>
-<script type="module" src="js/shell.js"></script>
 <script type="module" src="js/onboard.js"></script>
 <script type="module" src="js/home.js"></script>
 </body></html>

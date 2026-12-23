@@ -19,6 +19,19 @@ body[data-game=steam]{--acc:#66c0f4}
 #home .l-pair p{margin:0;text-align:right}
 #home .l-pair p b{display:block;font-size:18px}
 #home .l-pair p small{color:var(--fg-3);font-size:12px}
+/* 모인 수마다 승률, 둘과 셋, 누가 딜했나 */
+#home .l-size{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 10px;font-size:14px;color:var(--fg-2)}
+#home .l-size svg{width:17px;height:17px;color:var(--fg-3)}
+.l-size b{color:var(--fg)}
+#home .l-size .top b{color:var(--acc)}
+#home .l-party button{min-width:52px;min-height:40px;text-align:center}
+.l-dmg{display:inline-flex;align-items:center;gap:4px;margin-top:5px;font-size:13px;color:var(--fg-3)}
+#home .l-dmg svg{width:14px;height:14px}
+#home .l-dmg b{font-size:13px;color:var(--fg)}
+/* 고른 친구의 최근 판 */
+#home .l-log{margin:4px 0 16px}
+.l-log>div:not(.h-hd){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:0 28px}
+.l-log .h-hd h2{overflow-wrap:anywhere}
 .l-fav ul,.s-games{list-style:none;margin:0;padding:0}
 .l-fav li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .l-fav li>b{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
@@ -48,9 +61,12 @@ body[data-game=steam]{--acc:#66c0f4}
   .s-game b{font-size:14px}
   .l-champs{gap:6px}
 }
+/* 롤토체스 순위 줄: 판이 없다는 말은 티어와 다른 줄 */
+.h-rank .h-fr:is(.on,:not(.on)) small.gm{display:block}
 /* 스팀 순위 줄: 시간과 가진 게임 수는 줄마다 */
 .s-hero .h-fr small{display:block}
 /* 폰: 아직 안 하는 게임은 이름 없는 + 만 남아 구별이 안 됨. 친구 추가 팝업에서 고름 */
 @media (max-width:640px){
   .game-switch:has(.us) .game-add{display:none}
+  .room-head .game-switch:not(:has(.us)) button.game-add span{display:inline}
 }

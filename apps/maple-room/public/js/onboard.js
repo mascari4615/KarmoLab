@@ -276,7 +276,7 @@ function mountPanel() {
   $('obShare').onclick = shareView;
   $('obCopyView').onclick = () => copyText(viewShareUrl(), $('obShareMsg'), '보기 링크');
   $('obCopyEdit').onclick = () => copyText(editUrl(), $('obEditMsg'), '편집 링크');
-  const close = () => { dismissed = true; userOpen = false; addGame = null; paint(); $('addFriends').focus(); };
+  const close = () => { dismissed = true; userOpen = false; addGame = null; paint(); ($('addFriends').offsetParent ? $('addFriends') : $('headMenu')).focus(); };
   $('obDone').onclick = close;
   // 팝업 바깥 (어두운 곳) 누르기와 Esc 로도 닫음. 넣는 중에는 결과가 보이게 둠
   const popped = () => el.querySelector('.ob-card.pop:not(.hide)');
@@ -438,14 +438,26 @@ async function seasonDefault() {
 
 const gamePicks = () => [...$('obCreate').querySelectorAll('[name=game]')];
 
-/** 만들기 칸은 서버가 열어 둘 때만. 아직 안 연 게임 (soon) 은 못 고름 */
+/** 아직 새 방을 안 연 게임 (서버 soon) */
+let soon = [];
+/** 고른 게임의 예시만 보임. 안 연 게임도 예시는 볼 수 있고, 만들기 단추만 막음 */
+function paintGame() {
+  const game = gamePicks().find((p) => p.checked)?.value ?? 'maple';
+  for (const card of document.querySelectorAll('.ob-preview')) card.hidden = card.dataset.game !== game;
+  // 모의 방과 시즌 시작일은 메이플뿐
+  $('obDemo').classList.toggle('hide', game !== 'maple');
+  $('obSeason').classList.toggle('hide', game !== 'maple');
+  const closed = soon.includes(game);
+  $('make').disabled = closed;
+  $('make').textContent = closed ? '지금은 만들 수 없음' : '방 만들기';
+}
+
+/** 만들기 칸은 서버가 열어 둘 때만 */
 async function createDoor() {
   try {
     const d = await fetch(API).then((r) => r.json());
-    for (const pick of gamePicks()) {
-      pick.disabled = (d.soon || []).includes(pick.value);
-      pick.parentElement.querySelector('small')?.classList.toggle('hide', !pick.disabled);
-    }
+    soon = d.soon || [];
+    paintGame();
     if (d.create === 'open') for (const id of ['obCreate', 'obHow', 'nfNew']) $(id).classList.remove('hide');
   } catch { /* 못 물으면 닫힌 채로 */ }
 }
@@ -470,14 +482,14 @@ async function create(e) {
     location.hash = r.code + '/' + r.editKey;
   } catch (err) {
     say($('makeMsg'), ERR[err.message] || '방 만들기 실패', true);
-  } finally { $('make').disabled = false; }
+  } finally { paintGame(); }
 }
 
 // Node 시험 (src/screen-onboard.test.ts) 이 parseNicknames 만 불러도 끝나게 문서가 있을 때만
 if (typeof document !== 'undefined' && $('obCreate')) {
   $('obCreate').addEventListener('submit', create);
-  // 시즌 시작일은 메이플 방 이야기
-  $('obCreate').addEventListener('change', (e) => { if (e.target.name === 'game') $('obSeason').classList.toggle('hide', e.target.value !== 'maple'); });
+  $('obCreate').addEventListener('change', (e) => { if (e.target.name === 'game') paintGame(); });
+  paintGame();
   $('obOpen').addEventListener('submit', openRoom);
   createDoor();
   landingPreview();

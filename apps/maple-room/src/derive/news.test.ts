@@ -75,3 +75,20 @@ test('첫날 방은 칭호 소식 없음', () => {
   const feed = newsFeed(buildRoom({ members: [mk('a', [['2026-12-17', 200, 1]]), mk('b', [['2026-12-17', 210, 1]])] }));
   assert.deepEqual(feed, []);
 });
+
+test('전투력 하루 실종: 떨어진 다음 날 돌아온 것만, 숫자 셋', () => {
+  const dips = (powers: Array<number | null>, live = -1) => {
+    const m = mk('농끈배메', powers.map((p, i) => [`2026-12-${19 + i}`, 274, 10 + i, p ?? undefined]));
+    if (live >= 0) m.series[live].live = true;
+    return newsFeed(buildRoom({ members: [m] })).filter((n) => n.kind === 'power_dip').map((n) => [n.d, n.text]);
+  };
+  const real = [20719647, 30952615, 9121434, 30495491, 31681077];
+  assert.deepEqual(dips(real), [['2026-12-22', '농끈배메 전투력 하루 실종: 3,095만, 912만, 3,050만']]);
+  assert.deepEqual(dips(real.slice(0, 4), 3), [], '돌아온 날 값이 아직 확정 전');
+  assert.deepEqual(dips(real.slice(0, 3)), [], '아직 안 돌아옴');
+  assert.deepEqual(dips(real.slice(2)), [], '떨어지기 전날을 모름');
+  assert.deepEqual(dips([30952615, null, 30495491]), [], '빈 날');
+  assert.deepEqual(dips([32046599, 22925745, 25303470, 25303470, 33959117]), [], '평소 흔들림');
+  assert.deepEqual(dips([30952615, 9121434, 20000000]), [], '덜 돌아옴');
+  assert.deepEqual(dips([900000, 100000, 900000]), [], '낮은 전투력');
+});

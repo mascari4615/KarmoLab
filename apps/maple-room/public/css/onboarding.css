@@ -3,17 +3,16 @@
 /* ---- 첫 화면 ---- */
 #start.ob-start{display:grid;gap:var(--sp-5);padding:var(--sp-5) var(--sp-4);background:transparent;border:0;box-shadow:none}
 #start.ob-start.hide{display:none}
-/* 폰: 제목과 한 줄 설명, 내 방, 만들기와 들어가기, 그다음 예시 카드. .ob-copy 를 풀어 순서만 바꿈 */
+/* 받은 링크 칸이 맨 앞, 그다음 내 방과 만들기, 고른 게임의 예시 하나 */
 @media (max-width:899px){
   #start.ob-start{gap:0}
-  .ob-copy{display:contents}
-  #start.ob-start h1{order:2}#start.ob-start .ob-lead{order:3}.ob-mine{order:3}.ob-create{order:4}.ob-open{order:5}.ob-how{order:6}.ob-previews{order:7;margin-top:var(--sp-5)}.ob-legal{order:8}
+  .ob-previews{margin-top:var(--sp-5)}
 }
 #start.ob-start h1{font-size:var(--fs-2xl);line-height:1.22;margin:0 0 var(--sp-3);letter-spacing:-.035em}
 #start.ob-start .ob-lead{color:var(--fg-2);font-size:var(--fs-md);line-height:1.55;margin:0 0 var(--sp-4)}
 .ob-create{display:grid;gap:var(--sp-2);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow)}
 .ob-create.hide{display:none}
-.ob-open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.ob-open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-2);margin-bottom:var(--sp-3);padding:var(--sp-4);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-lg)}
 .ob-open .ob-label,.ob-open .msg{grid-column:1/-1}
 .ob-open input{min-width:0;min-height:var(--touch);padding:0 var(--sp-3);background:var(--bg);border:1px solid var(--line-strong);font-size:16px}
 .ob-open button{min-height:var(--touch);font-weight:700}
@@ -25,10 +24,8 @@
 .ob-games label{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 var(--sp-2);min-height:48px;padding:0 var(--sp-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg);font-weight:700;cursor:pointer}
 .ob-games label:has(:checked){border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .ob-games label:has(:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
-.ob-games label:has(:disabled){color:var(--fg-3);cursor:not-allowed}
 .ob-games input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
 .ob-games svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ob-games small{font-size:var(--fs-sm);font-weight:500}
 .ob-create button{min-height:48px;font-size:var(--fs-md);font-weight:800}
 #start.ob-start .ob-season{margin:0;font-size:var(--fs-xs);color:var(--fg-3);line-height:1.45}
 #start.ob-start .msg{margin:0}
@@ -40,7 +37,7 @@
 /* 예시 리그 미리보기 (누르면 예시 방) */
 .ob-previews{display:grid;gap:var(--sp-3)}
 .ob-preview{display:grid;gap:var(--sp-1);padding:var(--sp-4);border-radius:var(--radius-lg);background:var(--surface-lead);border:1px solid var(--line);box-shadow:var(--shadow)}
-.ob-preview.hide{display:none}
+.ob-preview[hidden]{display:none}
 .ob-pv-head{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-lg);font-weight:900;letter-spacing:-.03em}
 .ob-badge{display:inline-block;padding:2px var(--sp-2);border-radius:var(--pill);background:var(--surface-3);color:var(--fg-2);font-size:var(--fs-xs);font-weight:700;letter-spacing:0;vertical-align:middle}
 .ob-pv-head b{display:flex;align-items:center;gap:var(--sp-2)}
@@ -65,12 +62,15 @@
 .ob-gain{font-weight:800;color:var(--up);font-size:var(--fs-md)}
 
 @media (min-width:900px){
-  #start.ob-start{gap:var(--sp-5);padding:var(--sp-6) 0}
-  .ob-copy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-3);align-items:stretch}
-  .ob-copy>*{grid-column:1/-1}.ob-copy>.ob-create{grid-column:1}.ob-copy>.ob-open{grid-column:2;margin-top:0;align-content:start}
-  .ob-copy>.ob-create.hide~.ob-open{grid-column:1 / -1}
-  .ob-previews{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ob-pv-go{justify-self:start;padding:0 var(--sp-4)}
+  #start.ob-start{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 var(--sp-5);padding:var(--sp-6) 0}
+  /* 제목 줄은 두 칸, 그 아래 왼쪽은 할 일, 오른쪽은 예시 (윗선을 링크 칸에 맞춤) */
+  .ob-copy{display:contents}
+  .ob-copy>*{grid-column:1}
+  #start.ob-start :is(.ob-missing,h1,.ob-lead){grid-column:1/-1}
+  .ob-missing{grid-row:1}#start.ob-start h1{grid-row:2}#start.ob-start .ob-lead{grid-row:3}
+  .ob-open{grid-row:4}.ob-mine{grid-row:5}.ob-create{grid-row:6}.ob-how{grid-row:7}
+  .ob-previews{grid-column:2;grid-row:4/span 4;align-self:start}
+  .ob-legal{grid-column:1/-1;grid-row:8;margin-top:var(--sp-5)}
   #start.ob-start h1{font-size:40px}
 }
 
@@ -150,3 +150,9 @@
 #nfBox p{margin:0;font-size:var(--fs-sm);line-height:1.5}
 #nfSaved{color:var(--fg-3)}
 .ob-missing-act{grid-column:2;display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
+
+/* 옛 구역 화면을 받는 동안: 빈 탭 줄과 머리 카드 대신 이 칸만 */
+#room.old-wait:not(.at-home)>:not(.room-head,#oldBox,.room-foot,#msg){display:none!important}
+#room.at-home>.old-box{display:none}
+.old-box{grid-column:1/-1;display:grid;justify-items:start;gap:var(--sp-3);min-height:40vh;align-content:start;padding:var(--sp-5) 0}
+.old-box p{margin:0;font-size:var(--fs-md);font-weight:700}
