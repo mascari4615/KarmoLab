@@ -21,6 +21,7 @@ export const notificationDefinitions: NotificationDefinition[] = [
   { id: 'digest', title: '변경 요약', description: '저장소의 변경 내용을 요약한 소식', group: '개발' },
   { id: 'local', title: '기기와 앱', description: '연결된 로컬 앱이 보내는 운영 소식', group: '운영' },
   { id: 'wm-device-log', title: '폰 실행 오류', description: 'WM 폰 실행 중 발생한 오류 안내', group: '운영' },
+  { id: 'key-expiry', title: '개발 키 만료 예고', description: 'KarmoGG 롤토체스 개발 키 (24시간) 의 만료 전 안내와 만료 안내', group: '운영', fields: [{ key: 'before', label: '만료 전 안내 (시간)', type: 'number', default: 2, min: 1, max: 12 }] },
   { id: 'ops', title: '봇 운영', description: '시작, 종료와 오류 등 운영 소식', group: '운영' },
   { id: 'brain-resurface', title: '기억 다시보기', description: '저장한 기록과 아이디어 다시 꺼내보기', group: '일상' },
   { id: 'weekly-wrapped', title: '주간 결산', description: '결산을 켠 서버의 한 주 활동 요약', group: '일상' },

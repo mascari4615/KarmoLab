@@ -93,6 +93,7 @@ import {
   stopCharacterStateSnapshot,
 } from './services/character-state-snapshot';
 import { startMemoSync, stopMemoSync } from './services/memo-sync';
+import { keyExpiryNotifierDetail, keyExpiryNotifierRunning, startKeyExpiryNotifier, stopKeyExpiryNotifier } from './services/notifiers/key-expiry';
 import { startUnityFreeNotifier, stopUnityFreeNotifier, unityFreeNotifierRunning } from './services/notifiers/unity-free';
 import { getServerStatsRecorder } from './services/server-stats';
 import { startWeeklyWrapped, stopWeeklyWrapped, weeklyWrappedRunning } from './services/notifiers/weekly-wrapped';
@@ -586,6 +587,7 @@ client.once('clientReady', async () => {
 
   startPresenceRotation(client);
   await notificationServices.bind('unity-free', { start: () => startUnityFreeNotifier(client), stop: stopUnityFreeNotifier, isRunning: unityFreeNotifierRunning });
+  await notificationServices.bind('key-expiry', { start: () => startKeyExpiryNotifier(client, memoRepoPath, OWNER_ID), stop: stopKeyExpiryNotifier, isRunning: keyExpiryNotifierRunning, detail: keyExpiryNotifierDetail });
   await notificationServices.bind('personal', { start: () => personalNotifications.start(), stop: () => personalNotifications.stop(), isRunning: () => personalNotifications.isRunning(), detail: () => personalNotifications.settings().enabled ? '플래너의 일정 설정 사용' : '플래너의 오늘 안내 설정 꺼짐' });
   await notificationServices.bind('codex-reset', { start: explicit => startCodexResetNotifier(client, explicit), stop: stopCodexResetNotifier, isRunning: codexResetNotifierRunning, detail: codexResetNotifierDetail });
   // TASK-YB-021: outbound heartbeat (push 모델, 자체 구현. 제3자 의존 0).
@@ -820,6 +822,7 @@ async function gracefulShutdown(reason: string): Promise<void> {
   stopCharacterStateSnapshot();
   stopMemoSync();
   stopUnityFreeNotifier();
+  stopKeyExpiryNotifier();
   personalNotifications.stop();
   stopNewsNotifier();
   await stopCodexResetNotifier();
