@@ -83,6 +83,15 @@ async function check(client: Client, ownerId: string): Promise<void> {
   store.save(memory);
 }
 
+/** 한 번 확인. 앞 확인이 아직 보내는 중이면 건너뜀 */
+export async function runKeyExpiryTick(client: Client, ownerId: string): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try { await check(client, ownerId); }
+  catch (e) { console.warn('[KeyExpiry] 안내 실패:', e instanceof Error ? e.message : e); }
+  finally { busy = false; }
+}
+
 /** memoRoot = laptop-ops 가 있는 memo 저장소. 시각 기록이 없는 기계 (개발 PC) 에서는 보낼 것이 없음 */
 export function startKeyExpiryNotifier(client: Client, memoRoot: string, ownerId: string): void {
   stopKeyExpiryNotifier();
@@ -91,15 +100,8 @@ export function startKeyExpiryNotifier(client: Client, memoRoot: string, ownerId
     console.warn('[KeyExpiry] MEMO_REPO_PATH 없음. 만료 예고 비활성');
     return;
   }
-  const run = async (): Promise<void> => {
-    if (busy) return;
-    busy = true;
-    try { await check(client, ownerId); }
-    catch (e) { console.warn('[KeyExpiry] 안내 실패:', e instanceof Error ? e.message : e); }
-    finally { busy = false; }
-  };
-  timer = setInterval(() => void run(), CHECK_MS);
-  void run();
+  timer = setInterval(() => void runKeyExpiryTick(client, ownerId), CHECK_MS);
+  void runKeyExpiryTick(client, ownerId);
 }
 export function stopKeyExpiryNotifier(): void {
   if (timer) clearInterval(timer);
