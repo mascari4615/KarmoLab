@@ -13,6 +13,7 @@ import type { Point } from '../collect/nexon.ts';
 import { DetailCollector, isNexonTab } from '../collect/detail.ts';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { send, type Route } from '../http.ts';
+import { mayEdit } from '../editors.ts';
 import { proxyIcons } from './img.ts';
 import { demoEquipSnap, demoSource } from './demo.ts';
 import { demoDetailTab } from './demo-detail.ts';
@@ -108,7 +109,7 @@ export function detailRoute(store: MapleRoomStore, collector: DetailCollector, d
         return true;
       }
       room = store.getRoom(parts[2]);
-      canEdit = store.canEdit(parts[2], req.headers['x-edit-key']);
+      canEdit = mayEdit(store, parts[2], req);
     }
     if (!room) {
       send(res, 404, { error: 'no_room' });

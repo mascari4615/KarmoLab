@@ -13,6 +13,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidRoomCode, type MapleRoomStore, type Room } from '../store.ts';
 import { isJsonRequest, readJson, send, type Route } from '../http.ts';
+import { mayEdit } from '../editors.ts';
 import { bundleKey, jsonSafe } from '../derive/bundle.ts';
 import { kstDate, weekStart } from '../derive/common.ts';
 import type { DerivedRoom } from '../derive/exp.ts';
@@ -88,7 +89,7 @@ export function memberPrefsRoute(store: MapleRoomStore, demoPath: string, option
     const body = await readJson(req);
     const room = store.getRoom(code);
     if (!room) return send(res, 404, { error: 'no_room' });
-    if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
+    if (!mayEdit(store, code, req)) return send(res, 403, { error: 'forbidden' });
     const member = body.member;
     if (!isValidMemberId(member)) return send(res, 400, { error: 'bad_request' });
     const current = view(code, room, true) as unknown as { members: Array<{ id: string; options: Array<{ key: string }> }> };
@@ -169,7 +170,7 @@ export function memberPrefsRoute(store: MapleRoomStore, demoPath: string, option
       if (req.method !== 'GET') return (send(res, 405, { error: 'method' }), true);
       const room = store.getRoom(code);
       if (!room) return (send(res, 404, { error: 'no_room' }), true);
-      send(res, 200, view(code, room, store.canEdit(code, req.headers['x-edit-key'])));
+      send(res, 200, view(code, room, mayEdit(store, code, req)));
       return true;
     }
     if (req.method !== 'POST') return (send(res, 405, { error: 'method' }), true);

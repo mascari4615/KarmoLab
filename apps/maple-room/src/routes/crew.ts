@@ -9,6 +9,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { mayEdit } from '../editors.ts';
 import { crewOf, type CrewMember } from '../crew.ts';
 import { kstDate } from '../derive/common.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
@@ -63,7 +64,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       const image = registerImage(m.image, m.steamId ? 'icon' : 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
       return [publicId(m), { name: m.name, game: memberGame(m), ...(image ? { image } : {}) }];
     }));
-    return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit: store.canEdit(code, req.headers['x-edit-key']) };
+    return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit: mayEdit(store, code, req) };
   }
 
   async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {
@@ -74,7 +75,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     const answer = (r: { ok: true } | { ok: false; error: SocialError }) => (r.ok ? send(res, 200, view(code, room, req)) : send(res, FULL.includes(r.error) ? 409 : 429, { error: r.error }));
     if (what === 'comment' && body.remove !== undefined) {
       if (typeof body.remove !== 'string' || !/^[a-f0-9]{12}$/.test(body.remove)) return bad('bad_request');
-      const editor = store.canEdit(code, req.headers['x-edit-key']);
+      const editor = mayEdit(store, code, req);
       const mine = isValidVoterToken(token) && social.data(key).comments.some((c) => c.id === body.remove && c.v === VoteStore.voterKey(key, token));
       if (!editor && !mine) return send(res, 403, { error: 'forbidden' });
       if (!social.guardRemove(key)) return send(res, 429, { error: 'rate_limit' });

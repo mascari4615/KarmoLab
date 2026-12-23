@@ -121,6 +121,7 @@
 .ob-friend{padding:var(--sp-3);border-radius:var(--radius-sm);border:1px dashed var(--line-strong)}
 .ob-friend-h{margin:0 0 var(--sp-1);font-size:var(--fs-xs);font-weight:800;color:var(--fg-3)}
 .ob-private{display:grid;gap:var(--sp-2);padding:var(--sp-3);border-radius:var(--radius-sm);background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.ob-private.hide{display:none}
 .ob-private-h{display:flex;align-items:center;gap:var(--sp-2);margin:0;font-weight:800;font-size:var(--fs-sm)}
 .ob-private .ob-badge{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
 .ob-lock{width:12px;height:10px;border-radius:2px;background:var(--warn);position:relative;margin-top:4px}

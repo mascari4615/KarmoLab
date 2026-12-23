@@ -248,8 +248,6 @@ main:has(#boot:not(.hide))>.logo{display:none}
   .room-head .game-add span{display:none}
   .room-head .head-act{gap:2px}
   .room-head .head-act>*{width:40px}
-  /* 편집 링크 복사는 친구 추가 칸 안에도 있음 */
-  .room-head #copyEdit{display:none}
   .h-sec{padding-top:60px}
   .h-hero{min-height:0}
   .h-art{width:100%;top:52px;height:350px;-webkit-mask:linear-gradient(transparent,#000 14%,#000 62%,transparent);mask:linear-gradient(transparent,#000 14%,#000 62%,transparent)}
@@ -491,6 +489,17 @@ main:has(#boot:not(.hide)) > .kl-account{display:none}
 .p-ch small,.p-alts small{display:block;font-size:12px;font-weight:500;color:var(--fg-3)}
 .p-box .p-ch .av{width:34px;height:34px;font-size:14px;flex:none;pointer-events:none}
 .p-box .p-put{background:var(--acc);color:#221a0a}
+.e-me{margin:4px 0 8px;font-size:14px;line-height:1.5;color:var(--fg-2)}
+.e-me.ok{color:#6fd6a0}
+.p-box .e-login{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#5865f2;color:#fff}
+.e-login svg{width:20px;height:20px;fill:currentColor}
+.e-act:empty{display:none}
+.e-list{overflow:auto;margin-top:8px}
+.e-list[aria-busy=true]{opacity:.6}
+.e-list h3{margin:12px 0 4px;font-size:14px;color:var(--fg-3)}
+.e-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
+.e-who{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
+.p-box .e-who .av{width:34px;height:34px;font-size:14px;flex:none}
 .p-alts{margin:6px 0;padding:10px;border-radius:12px;background:var(--surface-2);max-height:220px;overflow:auto;flex:none}
 .p-alts p{margin:0 0 6px;font-size:14px;color:var(--fg-2)}
 .p-alts li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}

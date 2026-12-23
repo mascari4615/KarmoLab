@@ -27,7 +27,7 @@ export interface AccountCopy {
 export type Change =
   | { type: 'account.updated'; accountId: string; account: AccountCopy | null }
   | { type: 'account.deleted'; accountId: string }
-  | { type: 'account.merged'; mergedId: string }
+  | { type: 'account.merged'; keepId: string; mergedId: string }
   | { type: 'session.revoked'; sessionIds: string[] };
 
 export interface Position {

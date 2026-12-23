@@ -21,6 +21,7 @@ import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidMemberInput, isValidRoomCode, publicId, type MapleRoomStore, type Member, type Room } from '../store.ts';
 import { clientIp, isJsonRequest, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { accountOf, mayEdit } from '../editors.ts';
 import { equipmentView } from '../collect/equipment.ts';
 import { registerImage } from './img.ts';
 import { DEFAULT_GAME, GAMES, isAvailableGame } from '../games/registry.ts';
@@ -131,7 +132,7 @@ function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean) {
     const { id, name, cls, world, image, riotId } = publicMember(m, store, null);
     return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}) };
   });
-  return { ...(people.length ? { people } : {}), ...(canEdit ? { roster } : {}) };
+  return { ...(people.length ? { people } : {}), ...(canEdit ? { roster, removed: room.members.filter((m) => m.hidden).map((m) => ({ id: publicId(m), name: m.name, game: memberGame(m) })) } : {}) };
 }
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
@@ -150,6 +151,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     /** 최근 판을 뒤에서 채우는 중 (방은 안 잠김). 화면이 다시 읽을 신호 */
     filling: isRiotGame(game) && store.isFilling(room.code),
     canEdit,
+    /** 로그인한 계정에 연결된 방인가. 로그아웃이면 없음 */
+    ...(me ? { linked: store.isEditor(room.code, me) } : {}),
     /** 오늘 방 몫이 다해 못 받은 날짜가 남음. 다음 날 이어서 */
     deferred: store.isDeferred(room.code, game),
     quotaLeft: store.quotaLeft(room.code, game),
@@ -238,11 +241,13 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       if (created === 'day_limit') return send(res, 429, { error: 'day_limit' });
       if (created === 'busy') return send(res, 503, { error: 'busy' });
       if (isRiotGame(game) && owner) store.markOwnerMade(created.room.code);
+      const maker = accountOf(req);
+      if (maker) store.addEditor(created.room.code, maker);
       return send(res, 200, { ...view(created.room, store, true, pickGame(created.room, game), gateOf(req, created.room, true)), editKey: created.editKey });
     }
     const code = parts[1];
     if (!isValidRoomCode(code)) return send(res, parts.length === 2 ? 404 : 400, { error: parts.length === 2 ? 'no_room' : 'bad_request' });
-    const canEdit = store.canEdit(code, req.headers['x-edit-key']);
+    const canEdit = mayEdit(store, code, req);
     // /api/rooms/:code
     if (parts.length === 2) {
       if (method !== 'GET') return send(res, 405, { error: 'method' });
@@ -254,6 +259,9 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
       // ?check=1: 있는지만 (열람과 자동 갱신을 안 일으킴. 내 방 목록의 백그라운드 확인용)
       if (query.get('check') === '1') return send(res, 200, { exists: true });
       store.touch(code);
+      // 로그인한 채 편집 링크로 방을 열면 그 계정에 연결. 다음부터 로그인만으로 편집
+      const account = accountOf(req);
+      if (account && canEdit) store.addEditor(code, account);
       const game = pickGame(store.getRoom(code)!, query.get('game'));
       store.autoRefreshIfStale(code, game);
       if (isRiotGame(game)) await store.artReady(undefined, game);

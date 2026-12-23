@@ -2,6 +2,7 @@
 // - 첫 화면 (#start): 한 문장, 모의 방 리그 미리보기 (메이플 = 실제 /api/demo/derived 값, 롤토체스 = 고정 예시), 방 만들기 하나, 예시 방 링크
 // - 방을 만든 편집 링크 (#onboard): 1 닉네임 여러 개 붙여 넣기 (이름마다 상태), 2 보기 링크 보내기 (복사, 폰은 공유 시트, 친구가 볼 화면 미리보기), 편집 링크는 비공개 칸
 // 서버 규칙 (예산, 추가 몫, 방 20개, 멤버 12명) 은 그대로. 여러 닉네임은 기존 한 명 추가 API 를 차례로 부름
+import { accountName } from './session.js';
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
 import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds, addBlocked } from './games.js';
 import { shortDate } from './derived.js';
@@ -353,6 +354,8 @@ function paint() {
     paintGames();
     $('obCount').textContent = `${members.length}/${MAX_MEMBERS}명`;
     $('obViewUrl').textContent = viewShareUrl();
+    // 로그인으로 편집하는 중이면 주소에 키가 없음
+    $('obCopyEdit').closest('.ob-private').classList.toggle('hide', !editKey());
     $('obFriendPv').innerHTML = previewRows(members);
     $('obStep2').classList.toggle('ob-later', !members.length);
     $('obDone').classList.toggle('hide', !members.length);
@@ -363,13 +366,35 @@ afterRender.push(paint);
 
 // ---- 첫 화면 ----
 
-/** 「내 방」 줄. 이 브라우저에 저장된 편집 링크를 한 번에 열기. 비면 칸 자체를 숨김 */
+/** 로그인 계정에 연결된 방 (서버 routes/my-rooms.ts). 첫 화면을 열 때마다. gone = 방금 뺀 방 (늦게 온 옛 목록이 되살리지 않게) */
+let linked = [];
+const gone = new Set();
+async function loadLinked() {
+  try { linked = (await api('api/my-rooms')).rooms.filter((r) => !gone.has(r.code)); } catch { return; }
+  paintMine();
+}
+
+async function forget(room) {
+  const row = linked.find((r) => r.code === room);
+  forgetRoom(mineStore, room);
+  gone.add(room);
+  linked = linked.filter((r) => r.code !== room);
+  paintMine();
+  if (!accountName && !row) return;
+  try { await api('api/my-rooms', 'POST', { forget: room }); }
+  catch {
+    if (row) { linked = [...linked, row]; paintMine(); }
+    say($('startMsg'), '내 방에서 빼지 못함, 다시 시도 필요', true);
+  } finally { gone.delete(room); }
+}
+
+/** 「내 방」 줄: 이 브라우저에 저장된 편집 링크와 계정에 연결된 방. 비면 칸 자체를 숨김 */
 function paintMine() {
   const el = $('obMine');
   if (!el) return;
-  const list = readMine(mineStore);
+  const saved = readMine(mineStore), list = [...saved, ...linked.filter((r) => !saved.some((e) => e.code === r.code))];
   el.classList.toggle('hide', !list.length);
-  el.innerHTML = list.length ? '<p class="ob-mine-h">내 방</p><ul>' + list.map((e) => `<li data-code="${e.code}"><a href="#${e.code}/${e.editKey}"><b>${esc(e.name)}</b><small>${agoLabel(e.savedAt)}</small></a><button type="button" class="ob-forget" data-code="${e.code}" title="이 기기에서 잊기" aria-label="${esc(e.name)} 이 기기에서 잊기">잊기</button></li>`).join('') + '</ul>' : '';
+  el.innerHTML = list.length ? '<p class="ob-mine-h">내 방</p><ul>' + list.map((e) => `<li data-code="${e.code}"><a href="#${e.code}${e.editKey ? `/${e.editKey}` : ''}"><b>${esc(e.name)}</b>${e.savedAt ? `<small>${agoLabel(e.savedAt)}</small>` : ''}</a><button type="button" class="ob-forget" data-code="${e.code}" title="내 방에서 빼기 (방은 그대로)" aria-label="${esc(e.name)} 내 방에서 빼기">잊기</button></li>`).join('') + '</ul>' : '';
   if (list.length) markMissing(list);
 }
 
@@ -385,7 +410,7 @@ async function markMissing(list) {
     a.title = st.text;
     a.setAttribute('aria-label', `${li.querySelector('b').textContent}, ${st.text}`);
     const small = a.querySelector('small');
-    small.outerHTML = `<span class="ob-gone-i" role="img" aria-label="${esc(st.text)}" title="${esc(st.text)}">${WARN_SVG}</span>`;
+    if (small) small.outerHTML = `<span class="ob-gone-i" role="img" aria-label="${esc(st.text)}" title="${esc(st.text)}">${WARN_SVG}</span>`;
   }
 }
 
@@ -459,7 +484,8 @@ if (typeof document !== 'undefined' && $('obCreate')) {
   seasonDefault();
   paintMine();
   importMoved(paintMine);
-  $('obMine').addEventListener('click', (e) => { const b = e.target.closest('.ob-forget'); if (b) { forgetRoom(mineStore, b.dataset.code); paintMine(); } });
-  window.addEventListener('hashchange', paintMine);
+  $('obMine').addEventListener('click', (e) => { const b = e.target.closest('.ob-forget'); if (b) { forget(b.dataset.code); } });
+  window.addEventListener('hashchange', () => { paintMine(); if (!code()) loadLinked(); });
+  loadLinked();
   if (state.room) paint();
 }

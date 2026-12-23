@@ -12,6 +12,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidNickname, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { isJsonRequest, readJson, send, type Route } from '../http.ts';
+import { mayEdit } from '../editors.ts';
 import { kstDate } from '../derive/common.ts';
 import { BACKDROPS } from '../derive/backdrops.ts';
 import { checkSeason, maxLevelOf, nextDuelWeek, publicSettings } from '../room-settings.ts';
@@ -62,7 +63,7 @@ export function settingsRoute(store: MapleRoomStore, demoPath: string, options: 
     const body = await readJson(req);
     const room = store.getRoom(code);
     if (!room) return send(res, 404, { error: 'no_room' });
-    if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
+    if (!mayEdit(store, code, req)) return send(res, 403, { error: 'forbidden' });
     const today = kstDate(now());
     const done = (result: 'ok' | 'same' | 'no_room') => {
       if (result === 'no_room') return send(res, 404, { error: 'no_room' });
@@ -131,7 +132,7 @@ export function settingsRoute(store: MapleRoomStore, demoPath: string, options: 
       if (req.method !== 'GET') return (send(res, 405, { error: 'method' }), true);
       const room = store.getRoom(code);
       if (!room) return (send(res, 404, { error: 'no_room' }), true);
-      send(res, 200, view(room, store.canEdit(code, req.headers['x-edit-key'])));
+      send(res, 200, view(room, mayEdit(store, code, req)));
       return true;
     }
     if (req.method !== 'POST') return (send(res, 405, { error: 'method' }), true);

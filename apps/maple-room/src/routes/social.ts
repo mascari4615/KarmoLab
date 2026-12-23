@@ -19,6 +19,7 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { clientIp, normalizeIp, readJson, send, type Route } from '../http.ts';
+import { mayEdit } from '../editors.ts';
 import { addDays, isDate, kstDate, weekStart } from '../derive/common.ts';
 import { dayOf, lastOnOrBefore, type DerivedRoom } from '../derive/exp.ts';
 import { seasonOf } from '../room-settings.ts';
@@ -216,7 +217,7 @@ export function socialRoute(store: MapleRoomStore, social: SocialStore, demoPath
     }
 
     // 여기부터 편집 키
-    if (!store.canEdit(code, req.headers['x-edit-key'])) return send(res, 403, { error: 'forbidden' });
+    if (!mayEdit(store, code, req)) return send(res, 403, { error: 'forbidden' });
     // 성공한 편집만 방 활동 (정리 판정)
     const edited = () => {
       store.markActive(code);

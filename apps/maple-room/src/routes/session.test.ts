@@ -287,6 +287,54 @@ describe('변경 목록', () => {
   });
 });
 
+describe('로그인으로 편집', () => {
+  const roomOf = async (code: string, headers: Record<string, string>) => (await (await call(`/api/rooms/${code}`, { headers })).json()) as { canEdit: boolean; linked?: boolean };
+  const mine = async (headers: Record<string, string>) => ((await (await call('/api/my-rooms', { headers })).json()) as { rooms: Array<{ code: string }> }).rooms.map((r) => r.code);
+  const rename = (code: string, headers: Record<string, string>) => call(`/api/rooms/${code}/settings/season`, { headers, body: { start: '2026-12-01', end: null } });
+
+  it('편집 링크를 한 번 연 계정은 다른 기기에서 키 없이 편집, 빼면 다시 보기만', async () => {
+    const { room } = await make('maple');
+    const friend = await login('friend-ticket'), phone = await login('friend-again');
+    assert.deepEqual([(await roomOf(room.code, friend)).canEdit, (await roomOf(room.code, friend)).linked], [false, false], '보기 링크로는 연결 안 됨');
+    assert.equal((await rename(room.code, friend)).status, 403);
+    assert.equal((await roomOf(room.code, { ...friend, 'X-Edit-Key': 'f'.repeat(32) })).canEdit, false, '틀린 키');
+    assert.equal((await roomOf(room.code, { ...friend, 'X-Edit-Key': room.editKey })).linked, true);
+    assert.equal((await roomOf(room.code, phone)).canEdit, true);
+    assert.equal((await rename(room.code, phone)).status, 200);
+    assert.deepEqual([await mine(phone), await mine({}), (await roomOf(room.code, {})).canEdit], [[room.code], [], false]);
+    assert.equal((await rename(room.code, await login('admin-ticket'))).status, 403, '다른 계정');
+    assert.equal((await call('/api/my-rooms', { headers: phone, body: { forget: room.code } })).status, 200);
+    assert.deepEqual([await mine(phone), (await roomOf(room.code, phone)).canEdit], [[], false]);
+  });
+
+  it('첫 화면의 확인 (check=1) 은 연결 안 함. 계정이 합쳐지면 연결도 옮기고, 지우면 사라짐', async () => {
+    const { room } = await make('maple');
+    const friend = { ...(await login('friend-ticket')), 'X-Edit-Key': room.editKey };
+    await call(`/api/rooms/${room.code}?check=1`, { headers: friend });
+    assert.deepEqual(await mine(friend), []);
+    await roomOf(room.code, friend);
+    const admin = await login('admin-ticket');
+    feed.changes.push({ type: 'account.merged', keepId: 'a1', mergedId: 'a2', keepHandle: 'owner', mergedHandle: 'friend' });
+    await sessions.sync();
+    assert.deepEqual(await mine(admin), [room.code]);
+    tickets.set('back', { accountId: 'a1', sessionId: 's9', handle: 'owner', displayName: '주인', admin: true });
+    feed.changes.push({ type: 'account.deleted', accountId: 'a1', handles: ['owner'] });
+    await sessions.sync();
+    assert.deepEqual(await mine(await login('back')), []);
+  });
+
+  it('로그인한 채 만든 방은 바로 내 방. 형제 주소에서 온 쓰기와 로그아웃한 쿠키는 거절, 계정 id 는 안 나감', async () => {
+    const friend = await login('friend-ticket');
+    const { room } = await make('maple', friend);
+    assert.deepEqual(await mine(friend), [room.code]);
+    assert.equal((await rename(room.code, { ...friend, 'Sec-Fetch-Site': 'same-site' })).status, 403);
+    assert.equal((await rename(room.code, { ...friend, 'Sec-Fetch-Site': 'same-origin' })).status, 200);
+    assert.ok(!(await (await call(`/api/rooms/${room.code}`, { headers: friend })).text()).includes('"a2"'));
+    await call('/api/session/logout', { headers: friend, body: {} });
+    assert.equal((await rename(room.code, friend)).status, 403);
+  });
+});
+
 describe('롤토체스 권한', () => {
   it('방 만들기: 운영자 계정과 소유자 값만', async () => {
     const admin = await login('admin-ticket');

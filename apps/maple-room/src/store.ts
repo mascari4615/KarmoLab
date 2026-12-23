@@ -84,6 +84,7 @@ export const MISSING_CACHE_MAX_ENTRIES = 5000;
  */
 /** 순위와 띠에 쓰는 판 수 (화면 lol-view.js COUNTED) */
 const LOL_FIRST = 20;
+const MAX_EDITORS_PER_ROOM = 30;
 const FRIENDS_CACHE_MS = 10 * 60_000;
 /** 다른 게임 기록이 없던 라이엇 계정을 다시 보는 간격 */
 const OTHER_CHECK_MS = 7 * 24 * 3600_000;
@@ -223,6 +224,8 @@ export interface Room {
   backfillCursor?: string;
   /** 편집 키 sha256 hex */
   editKeyHash: string;
+  /** 로그인만으로 편집하는 계정 id (editors.ts). 화면에는 안 나감 */
+  editors?: string[];
   /** 소유자 (운영자 계정 또는 소유자 값) 가 롤토체스 방을 만들었거나 라이엇 ID 를 넣은 방. 로그인한 친구가 편집 링크로 라이엇 ID 를 더할 수 있음 */
   ownerMade?: boolean;
   members: Member[];
@@ -763,6 +766,40 @@ export class MapleRoomStore {
     const want = Buffer.from(room.editKeyHash, 'hex');
     const got = Buffer.from(hashKey(key), 'hex');
     return want.length === got.length && crypto.timingSafeEqual(want, got);
+  }
+
+  isEditor(code: string, accountId: string): boolean {
+    return this.getRoom(code)?.editors?.includes(accountId) ?? false;
+  }
+
+  /** 계정을 방에 연결. 가득 찼으면 그대로 (편집 링크로는 계속 편집) */
+  addEditor(code: string, accountId: string): void {
+    const room = this.getRoom(code);
+    if (!room || room.editors?.includes(accountId) || (room.editors?.length ?? 0) >= MAX_EDITORS_PER_ROOM) return;
+    (room.editors ??= []).push(accountId);
+    this.save();
+  }
+
+  dropEditor(code: string, accountId: string): void {
+    const room = this.getRoom(code);
+    if (!room?.editors?.includes(accountId)) return;
+    room.editors = room.editors.filter((id) => id !== accountId);
+    if (!room.editors.length) delete room.editors;
+    this.save();
+  }
+
+  /** 지워진 (to 없음) 계정과 합쳐진 계정의 연결을 모든 방에서 바꿈 */
+  moveEditor(from: string, to: string | null): void {
+    for (const room of this.roomsOf(from)) {
+      if (to) room.editors = [...new Set(room.editors!.map((id) => (id === from ? to : id)))];
+      else this.dropEditor(room.code, from);
+    }
+    if (to) this.save();
+  }
+
+  /** 계정에 연결된 방. 최근에 연 순 */
+  roomsOf(accountId: string): Room[] {
+    return Object.values(this.state.rooms).filter((r) => r.editors?.includes(accountId)).sort((a, b) => (b.openedAt ?? 0) - (a.openedAt ?? 0));
   }
 
   /**

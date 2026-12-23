@@ -5,7 +5,11 @@ const AUTH = 'https://auth.mascari4615.com';
 const SAVED_HASH = 'karmogg-login-hash';
 const JSON_POST = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
 
-function login() {
+/** 로그인한 계정 이름. 로그아웃이면 빈 글자 */
+export let accountName = '';
+export let canLogin = false;
+
+export function login() {
   try { sessionStorage.setItem(SAVED_HASH, location.hash); } catch { /* 저장 못 하면 첫 화면으로 돌아옴 */ }
   location.assign(`${AUTH}/auth/discord?return=${encodeURIComponent(location.origin + location.pathname)}`);
 }
@@ -38,7 +42,7 @@ function button(text, onClick) {
 }
 
 /** 디스코드 로고. 글자색을 따라감 */
-function loginButton() {
+export function loginButton() {
   const b = button('디스코드 로그인', login);
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -61,6 +65,9 @@ async function paint(box, failed) {
   let account = null;
   let available = false;
   try { ({ account, available } = await (await fetch('api/session')).json()); } catch { /* 로그인 불가로 보임 */ }
+  accountName = account?.displayName ?? '';
+  canLogin = available;
+  dispatchEvent(new Event('kgg-account'));
   if (account) {
     // KarmoGG 세션만 끝냄. 계정 서버는 이 출처에 표 받기만 허용, KarmoLab 로그인은 그대로
     const out = button('로그아웃', async () => {

@@ -13,6 +13,8 @@ import { BadBody, clientIp, normalizeIp, send, type Route } from './http.ts';
 import { oldHostRoute } from './origin.ts';
 import { gamesRoute } from './routes/games.ts';
 import { roomsRoute, type RoomsOptions } from './routes/rooms.ts';
+import { signIn } from './editors.ts';
+import { myRoomsRoute } from './routes/my-rooms.ts';
 import { sessionRoute } from './routes/session.ts';
 import { Sessions } from './session.ts';
 import { demoRoute } from './routes/demo.ts';
@@ -95,6 +97,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   const build = assetBuild(publicDir);
   const social = options.social ?? new SocialStore(null, options.now);
   const sessions = options.sessions ?? new Sessions({ now: options.now });
+  sessions.onAccount = (from, to) => store.moveEditor(from, to);
   const routes: Route[] = [
     healthRoute(build),
     oldHostRoute(),
@@ -117,6 +120,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     spotlightRoute(store, demoPath), // roomsRoute 보다 앞 (/api/rooms/:code/spotlight)
     dresserRoute(store, votes, demoPath, { trustProxy: options.trustProxy, now: options.now }), // roomsRoute 보다 앞 (/api/rooms/:code/dresser)
     sessionRoute(sessions),
+    myRoomsRoute(store),
     roomsRoute(store, { ...options, viewer: (req) => sessions.viewer(req) }),
     demoRoute(demoPath),
     staticRoute(publicDir, build),
@@ -139,6 +143,8 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
           return '';
         }
       });
+      const who = parts[0] === 'api' ? sessions.viewer(req) : null;
+      if (who) signIn(req, who.accountId);
       for (const route of routes) if (await route(req, res, url, parts)) return;
       return send(res, 404, { error: 'not_found' });
     } catch (error) {

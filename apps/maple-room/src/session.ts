@@ -157,7 +157,12 @@ export class Sessions {
     }
   }
 
+  /** 계정이 지워지거나 합쳐짐. 방에 연결된 계정도 따라 바꿈 (app.ts). 같은 칸이 다시 와도 같은 결과 */
+  onAccount: ((from: string, to: string | null) => void) | null = null;
+
   private apply(change: Change): void {
+    if (change.type === 'account.deleted') this.onAccount?.(change.accountId, null);
+    else if (change.type === 'account.merged') this.onAccount?.(change.mergedId, change.keepId);
     for (const journal of this.pending) journal.push(change);
     for (const [hash, entry] of this.entries) {
       const next = applied(entry, change);
