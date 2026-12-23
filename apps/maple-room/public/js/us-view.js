@@ -3,7 +3,7 @@
 // - 순서: 메달 시상대, 소식 (반응과 익명 댓글), 상, 지표 표
 import { esc } from './core.js';
 import { faceAvatar } from './face.js';
-import { head } from './home-view.js';
+import { head, ME } from './home-view.js';
 import { table } from './all-view.js';
 import { ago, eok, md } from './format.js';
 import { TABLE } from './games.js';
@@ -124,18 +124,19 @@ const LANES = {
 const lanesOf = (d) => Object.keys(LANES).filter((g) => Object.values(d.members).some((m) => m.game === g));
 /** 하루 한 칸, 게임마다 한 줄, 진할수록 많이 */
 const strip = (p, lanes) => `<span class="u-days" role="img" aria-label="7일 중 ${p.active}일 게임">${p.days.map((x) => `<i title="${[md(x.d), ...lanes.filter((g) => x[g] > 0).map((g) => LANES[g][2](x))].join(' ')}">${lanes.map((g) => `<u class="${LANES[g][0]}" style="--v:${LANES[g][1](x)}"></u>`).join('')}</i>`).join('')}</span>`;
-function board(d, ui) {
+function board(d, ui, mine) {
   // 아무도 값이 없는 열은 뺌
   const cols = COLS.filter((c) => d.people.some((p) => c.val(p) != null));
   const lanes = lanesOf(d);
-  return `<section class="u-board">${head('지표', '최근 7일, 머리를 누르면 그 순서')}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${strip(p, lanes)}</span>`)}`
+  return `<section class="u-board">${head('지표', '최근 7일, 머리를 누르면 그 순서')}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}${strip(p, lanes)}</span>`)}`
     + `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p></section>`;
 }
 
-export function usHome(d, ui, now = Date.now()) {
+/** mine = 내가 고른 나의 멤버 id */
+export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   if (!d) return '<div class="h-in u-wait" role="status">불러오는 중</div>';
   if (d.error) return '<div class="h-in u-wait"><p>불러오지 못함</p><button type="button" class="h-less" data-key="us:retry">다시 받기</button></div>';
   const by = new Map(d.people.map((p) => [p.id, p]));
   const right = awards(d, by);
-  return `<div class="u-top">${podium(d)}</div><div class="h-in"><div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right}</div>${board(d, ui)}</div>`;
+  return `<div class="u-top">${podium(d)}</div><div class="h-in"><div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right}</div>${board(d, ui, mine)}</div>`;
 }

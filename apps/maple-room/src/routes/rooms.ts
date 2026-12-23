@@ -10,6 +10,7 @@
  *   운영의 tft 추가 (편집 키만으로는 403 owner_only): X-Owner-Secret 또는 운영자 로그인 (편집 키 없이도 됨),
  *   또는 로그인 + 편집 키 + 소유자가 만든 방 (ownerMade). tft 방 만들기는 앞의 둘만. 멤버가 새로 들어오는 길은 여기 하나
  * - POST /api/rooms/:code/members/:id/person { with: id | null } 또는 { name } -> 방 응답. 같은 사람으로 묶기, 빼기, 묶음 이름 (편집 키)
+ * - POST /api/rooms/:code/members/:id/me { on } -> { ok }: 「이게 나」 고르기 (src/me.ts). 로그인만 필요, 고른 본인에게만 보임
  * - POST /api/rooms/:code/members/:id/claim { step: start | check | release } -> { image } 또는 { ok }: 라이엇 계정 본인 확인. 로그인만 필요, 편집 키 불필요 (편집 키는 풀기만)
  * - POST /api/rooms/:code/members/:id/alts                         -> { alts: [{ name, cls, id? }] } 유니온 챔피언의 캐릭터 이름 (편집 키, 넥슨 호출 1). id = 이미 방에 있음
  * - POST /api/rooms/:code/steam-friends                            -> { friends: [{ id, name, n, image?, closed? }], hidden? } (편집 키). 방의 스팀 멤버와 친구인데 방에 없는 사람
@@ -30,6 +31,7 @@ import type { GameId } from '../games/adapter.ts';
 import { detectGame } from '../store.ts';
 import { publicRecent } from '../games/tft/recent.ts';
 import type { SessionAccount } from '../session.ts';
+import { mineOf } from '../me.ts';
 import { tftHome, type TftHome } from '../games/tft/together.ts';
 import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 import { lolHome } from '../games/lol/log.ts';
@@ -123,22 +125,23 @@ function steamView(members: Member[]) {
   return { ...home, games, art };
 }
 
-/** 사람 묶음 (보이는 멤버 둘 이상만). 편집 화면에는 묶을 수 있는 모든 게임의 멤버도 */
-function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean) {
+/** 사람 묶음 (보이는 멤버 둘 이상만). 편집하거나 로그인했으면 모든 게임의 멤버도 (묶기, 빼기, 나 고르기) */
+function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean, mine: ReturnType<typeof mineOf> | null) {
   const shown = room.members.filter((m) => !m.hidden);
   const ids = new Set(shown.map(publicId));
   const people = (room.people ?? []).map((p) => ({ ...p, members: p.members.filter((id) => ids.has(id)) })).filter((p) => p.members.length > 1);
   const roster = shown.map((m) => {
     const { id, name, cls, world, image, riotId } = publicMember(m, store, null);
-    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}) };
+    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
   });
-  return { ...(people.length ? { people } : {}), ...(canEdit ? { roster, removed: room.members.filter((m) => m.hidden).map((m) => ({ id: publicId(m), name: m.name, game: memberGame(m) })) } : {}) };
+  return { ...(people.length ? { people } : {}), ...(canEdit || mine ? { roster } : {}), ...(canEdit ? { removed: room.members.filter((m) => m.hidden).map((m) => ({ id: publicId(m), name: m.name, game: memberGame(m) })) } : {}) };
 }
 
 /** 보기 링크에는 숨긴 멤버 제외. 편집 키 해시는 어디에도 안 나감. game = 보는 게임 (멤버, 갱신 시각, 몫이 그 게임 것) */
 function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId, gate: TftGate, me?: string) {
   const room = roomView(full, game);
   const shown = room.members.filter((m) => !m.hidden);
+  const mine = me ? mineOf(full, me) : null;
   const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent })), room.members.map((m) => m.recent)) : null;
   return {
     code: room.code,
@@ -166,8 +169,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     dataAt: dataAt(room),
     ...(home ? { tft: tftView(home, shown, store) } : {}),
     ...(game === 'lol' ? { lol: lolView(shown, store) } : game === 'steam' ? { steam: steamView(shown) } : {}),
-    ...peopleView(full, store, canEdit),
-    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true, ...(m.claim.accountId === me ? { mine: true } : {}) } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
+    ...peopleView(full, store, canEdit, mine),
+    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 
@@ -270,6 +273,13 @@ export function roomsRoute(store: MapleRoomStore, options: RoomsOptions = {}): R
     if (method !== 'POST') return send(res, 405, { error: 'method' });
     const body = await readJson(req);
     if (!store.getRoom(code)) return send(res, 404, { error: 'no_room' });
+    if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'me') {
+      if (!isValidMemberId(parts[3]) || typeof body.on !== 'boolean') return send(res, 400, { error: 'bad_request' });
+      const account = accountOf(req);
+      if (!account) return send(res, 401, { error: 'needs_login' });
+      const result = store.pickMe(code, account, parts[3], body.on);
+      return result === 'ok' || result === 'same' ? send(res, 200, { ok: true }) : send(res, { no_member: 404, me_limit: 429, taken: 409, verified: 409, me_full: 409 }[result], { error: result });
+    }
     if (parts.length === 5 && parts[2] === 'members' && parts[4] === 'claim') {
       const step = body.step;
       if (!isValidMemberId(parts[3]) || (step !== 'start' && step !== 'check' && step !== 'release')) return send(res, 400, { error: 'bad_request' });

@@ -45,7 +45,7 @@ function paint() {
   const view = isAll() ? `all/${allView()}` : '';
   if (view !== page) { page = view; ui.n = {}; }
   const d = us ? crew() : game === 'maple' ? derived() : null;
-  const html = us ? usHome(d, ui) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
+  const html = us ? usHome(d, ui, undefined, new Set((state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui));
   document.body.dataset.game = game;
   if (html === last) return;
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림

@@ -24,10 +24,10 @@ export class ClaimDesk {
   private calls = { day: '', used: new Map<string, number>() };
 
   /** 오늘 조회 한 번. 넘으면 false */
-  spend(accountId: string, day: string): boolean {
+  spend(accountId: string, day: string, limit = CLAIM_CALLS_PER_DAY): boolean {
     if (this.calls.day !== day) this.calls = { day, used: new Map() };
     const used = this.calls.used.get(accountId) ?? 0;
-    if (used >= CLAIM_CALLS_PER_DAY) return false;
+    if (used >= limit) return false;
     this.calls.used.set(accountId, used + 1);
     return true;
   }

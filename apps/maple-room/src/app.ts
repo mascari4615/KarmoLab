@@ -97,7 +97,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
   const build = assetBuild(publicDir);
   const social = options.social ?? new SocialStore(null, options.now);
   const sessions = options.sessions ?? new Sessions({ now: options.now });
-  sessions.onAccount = (from, to) => store.moveEditor(from, to);
+  sessions.onAccount = (from, to) => store.moveAccount(from, to);
   const routes: Route[] = [
     healthRoute(build),
     oldHostRoute(),

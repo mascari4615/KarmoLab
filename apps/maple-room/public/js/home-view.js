@@ -25,6 +25,8 @@ const round = (cls, html) => `<div class="${cls}">${html}</div>`;
 export const head = (title, note = '') => `<div class="h-hd"><h2>${title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 // 얼굴 옆에는 늘 이름 글자가 있어 (폰의 좁은 줄은 화면 읽기용으로만) 그림은 읽지 않음
 export const face = (m) => faceAvatar(m, null);
+/** 로그인한 내가 고른 나 (서버 src/me.ts). 내 화면에만 */
+export const ME = '<i class="me-tag">나</i>';
 export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
 export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
@@ -177,7 +179,7 @@ export function tftHome(full, ui, now = Date.now()) {
     const [label, why] = given.get(m.id) ?? [];
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${t.unranked ? '-' : i + 1}</i>`
-      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${fails(m)}</small>`
+      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${fails(m)}</small>`
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small>${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
@@ -353,7 +355,7 @@ export function mapleHome(room, d, ui) {
     const gap = out ? '구경 중' : total(m) == null ? '' : up ? (total(up) == null ? '' : `${i}위와 ${eok(total(up) - total(m))}`) : total(down) == null ? '' : `${eok(total(m) - total(down))} 앞섬`;
     const rate = e?.rate ?? p?.rate;
     return `<button type="button" class="m-row${m === me ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" aria-pressed="${m === me}"><i>${out ? '-' : i + 1}</i>${face(m)}`
-      + `<span class="m-nm"><b>${esc(m.name)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}${days.length ? `<span class="t-strip">${days.map((day) => dayCell(dayPlace(rivals, m.id, day))).join('')}</span>` : ''}</span>`
+      + `<span class="m-nm${m.mine ? ' mine' : ''}"><b>${esc(m.name)}</b>${m.mine ? ME : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}${days.length ? `<span class="t-strip">${days.map((day) => dayCell(dayPlace(rivals, m.id, day))).join('')}</span>` : ''}</span>`
       + `<span class="m-lv"><b><em>Lv.</em>${e?.lv ?? p?.lv ?? '-'}${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</b><small>${gap}</small></span></button>`;
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`

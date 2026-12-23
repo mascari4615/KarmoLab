@@ -4,7 +4,7 @@
 import { colorOf, esc, visible } from './core.js';
 import { kstToday } from './tftrecent.js';
 import { steamFun } from './fun-games.js';
-import { emptyHome, face, fails, head, longName, ROOMY } from './home-view.js';
+import { emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
 
 const COMMON_SHOWN = 6, DAYS = 7;
 /** 분 -> 글. 한 시간 미만은 분으로 */
@@ -42,7 +42,7 @@ export function steamHome(room, ui, now = Date.now()) {
   const line = order.map((m, i) => {
     const p = x.people[m.id], on = m === me, n = two(p), games = (n ? p.two : p?.top ?? []).filter(([id]) => id).slice(0, on ? 3 : 1);
     const say = p?.hidden && !p.owned ? PRIVATE : n ? `최근 2주 ${hours(n)}` : '최근 2주 쉼';
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.art[m.id] ?? '')}" aria-pressed="${on}" style="--tc:#66c0f4"><i>${n ? i + 1 : '-'}</i>${face(m)}<span><b>${esc(m.name)}</b><small>${say}${fails(m)}</small>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.art[m.id] ?? '')}" aria-pressed="${on}" style="--tc:#66c0f4"><i>${n ? i + 1 : '-'}</i>${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${say}${fails(m)}</small>`
       + `${on && p?.owned ? `<small>게임 ${p.owned.toLocaleString('ko-KR')}개, 모두 ${hours(p.total)}</small>` : ''}`
       + `${games.length ? `<span class="s-now">${games.map(([id, min]) => `<span>${cover(x.games[id])}<small>${esc(x.games[id]?.name ?? '')} ${hours(min)}</small></span>`).join('')}</span>` : ''}</span></button>`;
   }).join('');

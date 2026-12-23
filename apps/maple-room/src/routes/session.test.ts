@@ -335,6 +335,26 @@ describe('로그인으로 편집', () => {
   });
 });
 
+describe('이게 나', () => {
+  type Seen = { roster?: Array<{ id: string; mine?: true }>; members: Array<{ id: string; mine?: true }> };
+  const see = async (code: string, headers: Record<string, string>) => (await (await call(`/api/rooms/${code}`, { headers })).json()) as Seen;
+
+  it('보기 링크로도 로그인하면 고름. 고른 본인에게만 보이고, 로그아웃과 형제 주소는 거절', async () => {
+    const friend = await login('friend-ticket'), admin = await login('admin-ticket');
+    const { room } = await make('tft', admin);
+    const key = { 'X-Edit-Key': room.editKey };
+    assert.equal(await add(room.code, admin), 200);
+    const id = (await see(room.code, {})).members[0]!.id;
+    const pick = async (headers: Record<string, string>, body: unknown = { on: true }, who = id) => (await call(`/api/rooms/${room.code}/members/${who}/me`, { headers, body })).status;
+    assert.deepEqual([await pick({}), await pick(key), await pick({ ...friend, 'Sec-Fetch-Site': 'same-site' }), await pick(friend, { on: 1 }), await pick(friend)], [401, 401, 401, 400, 200]);
+    const mine = async (headers: Record<string, string>) => { const r = await see(room.code, headers); return [r.members[0]!.mine, r.roster?.[0]?.mine]; };
+    assert.deepEqual([await mine(friend), await mine(admin), await mine({})], [[true, true], [undefined, undefined], [undefined, undefined]]);
+    assert.equal((await see(room.code, {})).roster, undefined);
+    assert.equal(await pick(friend, { on: false }), 200);
+    assert.deepEqual(await mine(friend), [undefined, undefined]);
+  });
+});
+
 describe('롤토체스 권한', () => {
   it('방 만들기: 운영자 계정과 소유자 값만', async () => {
     const admin = await login('admin-ticket');

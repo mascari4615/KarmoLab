@@ -2,6 +2,15 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 
+it('친구 줄: 로그인하면 이게 나, 편집하면 빼기. 본인 확인한 계정은 못 끔', async () => {
+  const { listHtml } = await import(new URL('../public/js/editroom.js', import.meta.url).href);
+  const roster = [{ id: 'a', name: '가', game: 'maple', mine: true }, { id: 'b', name: '나', game: 'steam' }, { id: 'c', name: '다', game: 'tft', mine: true, sure: true }];
+  const count = (html: string, what: RegExp) => (html.match(what) ?? []).length;
+  const friend = listHtml({ roster, canEdit: false, linked: false }), owner = listHtml({ roster, canEdit: true, linked: true }), key = listHtml({ roster, canEdit: true });
+  assert.deepEqual([friend, owner, key].map((h) => [count(h, /data-mine/g), count(h, /data-out/g)]), [[3, 0], [3, 3], [0, 3]]);
+  assert.deepEqual([count(friend, /aria-pressed="true"/g), count(friend, / disabled/g)], [2, 1]);
+});
+
 it('권한 한 줄: 로그아웃, 연결 전, 연결됨, 자리 없음, 켜 둔 사이 풀린 로그인', async () => {
   const { standing } = await import(new URL('../public/js/editroom.js', import.meta.url).href);
   const say = (room: object, name = '', key = false) => { const s = standing(room, name, key); return [s.ok, s.login, s.text.split('.')[0]]; };

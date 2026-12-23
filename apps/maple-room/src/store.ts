@@ -32,6 +32,7 @@ import { DDRAGON_FALLBACK_VERSION, DdragonVersions, emblemUrl, profileIconUrl, t
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
 import { championsOf, joinPerson, leavePerson, renamePerson, unitePeople, type Person } from './people.ts';
 import { ClaimDesk, type Claim } from './claims.ts';
+import { ME_CHANGES_PER_DAY, moveMe, pickMe, type PickResult } from './me.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
 import { RECENT_PAGE, addRecent, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
@@ -231,6 +232,8 @@ export interface Room {
   members: Member[];
   /** 같은 사람의 캐릭터 묶음 (people.ts). 옛 저장본에는 없음 */
   people?: Person[];
+  /** 계정마다 고른 「이게 나」 (me.ts). 고른 본인에게만 보임 */
+  me?: Record<string, string[]>;
   /** 방 설정 (시즌, 페이서, 배경, 결투 짝). room-settings.ts. 옛 저장본에는 없음 = 기본값 */
   settings?: RoomSettings;
   /** 지난 시즌 보관함 (2차 B28, derive/season-archive.ts). 얼린 글자와 수만. 옛 저장본에는 없음 */
@@ -788,13 +791,25 @@ export class MapleRoomStore {
     this.save();
   }
 
-  /** 지워진 (to 없음) 계정과 합쳐진 계정의 연결을 모든 방에서 바꿈 */
-  moveEditor(from: string, to: string | null): void {
-    for (const room of this.roomsOf(from)) {
+  /** 지워진 (to 없음) 계정과 합쳐진 계정의 연결, 고른 나, 본인 확인을 모든 방에서 바꿈 */
+  moveAccount(from: string, to: string | null): void {
+    const linked = this.roomsOf(from);
+    for (const room of linked) {
       if (to) room.editors = [...new Set(room.editors!.map((id) => (id === from ? to : id)))];
       else this.dropEditor(room.code, from);
     }
-    if (to) this.save();
+    const moved = Object.values(this.state.rooms).filter((room) => moveMe(room, from, to));
+    if (linked.length || moved.length) this.save();
+  }
+
+  /** 「이게 나」 고르기와 끄기 */
+  pickMe(code: string, accountId: string, pid: string, on: boolean): PickResult | 'me_limit' {
+    const room = this.getRoom(code);
+    if (!room) return 'no_member';
+    if (!this.picks.spend(accountId, kstDate(this.now()), ME_CHANGES_PER_DAY)) return 'me_limit';
+    const result = pickMe(room, accountId, pid, on);
+    if (result === 'ok') this.save();
+    return result;
   }
 
   /** 계정에 연결된 방. 최근에 연 순 */
@@ -1614,6 +1629,7 @@ export class MapleRoomStore {
   }
 
   private readonly claims = new ClaimDesk();
+  private readonly picks = new ClaimDesk();
 
   /**
    * 라이엇 계정 본인 확인. start = 바꿀 아이콘 지정 (그림 주소), check = 바뀌었는지 확인, release = 풀기 (확인한 본인이나 방 편집자)

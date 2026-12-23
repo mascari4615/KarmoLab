@@ -5,7 +5,7 @@ import { esc, visible } from './core.js';
 import { tierName } from './tier.js';
 import { ago, md } from './format.js';
 import { lolFun } from './fun-games.js';
-import { DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, tierOf, tftOrder } from './home-view.js';
+import { DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
 
 const COUNTED = 20, LEAST = 5, STRIP = 10, GAMES_SHOWN = 3, PAIRS_SHOWN = 4, PAIR_LEAST = 2;
 export const LOL_KINDS = { aram: '칼바람', rank: '랭크', normal: '일반', etc: '그 밖' };
@@ -72,7 +72,7 @@ export function lolHome(room, ui, now = Date.now()) {
     const tier = t.unranked ? '' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
     const say = list.length ? `${sum(list, 'w')}승 ${list.length - sum(list, 'w')}패${list.length >= LEAST ? ` (${pct(sum(list, 'w'), list.length)})` : ''}, KDA ${one(kdaOf(list))}` : x.todo[m.id] && room.filling ? '판 받는 중' : '받은 판 없음';
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${placed ? i + 1 : '-'}</i>${face(m)}<span><b>${esc(m.name)}</b>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${placed ? i + 1 : '-'}</i>${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b>`
       + `<small>${say}${fails(m)}</small>${tier ? `<small class="l-tier">${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}</small>` : ''}${label ? `<em title="${esc(why)}">${label}</em>` : ''}`
       + `${list.length ? `<span class="t-strip">${list.slice(0, STRIP).reverse().map(wl).join('')}</span>` : ''}</span></button>`;
   }).join('');
