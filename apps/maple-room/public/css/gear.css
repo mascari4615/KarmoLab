@@ -41,6 +41,9 @@
 :is(.gr-hx,.gr-sy) a:hover{text-decoration:underline;text-underline-offset:4px}
 .gr-hx small{display:block;font-size:14px;color:var(--fg-2)}
 .gr-hx b{font-size:24px;font-weight:780;letter-spacing:-.03em;text-align:right;white-space:nowrap}
+#home .gr-hx.s li{grid-template-columns:44px minmax(0,1fr) auto}
+.gr-hx.s li>span{text-align:right}
+.gr-hx.s b{display:block;font-size:20px}
 .gr-bar{height:12px;border-radius:6px;background:var(--surface-2);overflow:hidden}
 .gr-bar i{display:block;height:100%;border-radius:6px;background:var(--acc)}
 .gr-line{display:grid;grid-template-columns:64px minmax(0,1fr) 220px;gap:16px}

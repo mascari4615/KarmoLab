@@ -106,11 +106,26 @@ describe('롤토체스 첫 화면', () => {
   it('갱신이 멈춘 까닭: 이름이 남의 것이 된 친구는 짧게, 가리키면 할 일까지. 그냥 실패와 구별', () => {
     g.setGame('tft');
     assert.match(v.fails({ warning: 'identity', stale: true }), /^<em class="h-stale" title="Riot ID 확인 필요 \([^"]*다시 넣으면 이어짐\)">Riot ID 확인 필요<\/em>$/);
-    assert.match(v.fails({ stale: true }), />갱신 실패</);
+    assert.match(v.fails({ stale: true }), /<em class="h-stale">갱신 실패</);
+    assert.match(v.fails({ stale: true, lastFetchedAt: '2026-12-19T00:00:00Z' }), /title="[^"]+ 전 받음">갱신 실패</);
+    // 순위 줄에 실제로 붙음
+    const room = tftRoom([{ ...a, warning: 'identity' }, b]);
+    assert.equal(v.tftHome(room, ui(), NOW).match(/h-stale/g)?.length, 1);
     assert.equal(v.fails({}), '');
   });
   it('친구가 없으면 안내', () => {
     assert.match(seen(v.tftHome(tftRoom([]), ui(), NOW)), /아직 친구 없음/);
+  });
+});
+
+describe('메이플 시즌 끝날', () => {
+  it('끝날을 정했을 때만, 남은 날과 끝난 날', () => {
+    const say = (seasonEnd: string | null, season: object | null) => v.seasonNote({ seasonEnd, season });
+    assert.equal(say(null, { day: 4, left: null, over: false }), '');
+    assert.equal(say('2026-12-28', { day: 4, left: 9, over: false }), '시즌 9일 남음');
+    assert.equal(say('2026-12-20', { day: 4, left: 1, over: false }), '시즌 마지막 날');
+    assert.equal(say('2026-12-20', { day: 4, left: null, over: true }), '시즌 끝, 12/20까지의 순위');
+    assert.equal(v.seasonNote(null), '');
   });
 });
 

@@ -1074,10 +1074,11 @@ export class MapleRoomStore {
       const { id: ocid, display: id } = found;
       if (room.settings?.pacer?.ocid === ocid) return { ok: false, error: 'pacer' };
       const existing = room.members.find((m) => m.id === id && memberGame(m) === 'maple');
-      if (existing && !existing.hidden) return { ok: false, error: 'duplicate', member: existing };
+      if (existing && !existing.hidden && !existing.warning) return { ok: false, error: 'duplicate', member: existing };
       if (existing) {
-        // 숨긴 멤버 복귀. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
+        // 숨긴 멤버 복귀, 이름이 바뀌어 멈춘 멤버 잇기. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
         existing.ocid = ocid;
+        if (existing.name.toLowerCase() !== wanted) existing.name = asked;
         delete existing.warning;
         delete existing.hidden;
         this.save();

@@ -581,7 +581,7 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .p-box :is(.e-set,.e-do) :is(input,select){min-height:40px;padding:0 10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--fg);font-size:15px;color-scheme:dark}
 .e-set p{margin:0;font-size:14px;line-height:1.5;color:var(--fg-2)}
 .p-box .e-watch[aria-pressed=true]{background:var(--acc);color:#221a0a}
-@media (max-width:560px){.e-list li.e-pose{flex-wrap:wrap}.e-pose .e-do{flex:1 0 100%;flex-wrap:wrap}}
+@media (max-width:560px){.e-list li:is(.e-pose,:has(.e-mine)){flex-wrap:wrap}.e-pose .e-do{flex:1 0 100%;flex-wrap:wrap}.e-list li:has(.e-mine){padding:6px 0}.e-list li:has(.e-mine) .e-do{margin-left:auto}}
 .e-list{overflow:auto;margin-top:8px}
 .e-list[aria-busy=true]{opacity:.6}
 .e-list h3{margin:12px 0 4px;font-size:14px;color:var(--fg-3)}

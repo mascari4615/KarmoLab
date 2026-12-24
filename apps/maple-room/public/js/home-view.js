@@ -29,7 +29,7 @@ const round = (cls, html) => `<div class="${cls}">${html}</div>`;
 /** to = 누르면 가는 상세 (deepHash). 카드 전체가 눌림 */
 export const head = (title, note = '', to = '') => `<div class="h-hd"><h2>${to ? `<a class="dp-card" href="${esc(to)}" data-key="deep:open">${title}${RIGHT}</a>` : title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 // 얼굴 옆에는 늘 이름 글자가 있어 (폰의 좁은 줄은 화면 읽기용으로만) 그림은 읽지 않음
-export const face = (m) => faceAvatar(m, null);
+export const face = (m) => faceAvatar(m);
 /** 로그인한 내가 고른 나 (서버 src/me.ts). 내 화면에만 */
 export const ME = '<i class="me-tag">나</i>';
 export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
@@ -37,7 +37,9 @@ export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 export const folded = (list, n) => (list.length === n + 1 ? n + 1 : n);
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
 /** 갱신을 못 받는 친구. 이름이 다른 사람 것이 되어 멈췄으면 그 까닭 (할 일은 방 편집 창에) */
-export const fails = (m) => (m.warning ? `<em class="h-stale" title="${esc(t('warnIdentity'))}">${esc(t('warnIdentity').split(' (')[0])}</em>` : isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
+export const fails = (m) => (m.warning ? `<em class="h-stale" title="${esc(t('warnIdentity'))}">${esc(t('warnIdentity').split(' (')[0])}</em>` : isStale(m) ? `<em class="h-stale"${m.lastFetchedAt ? ` title="${ago(m.lastFetchedAt)} 받음"` : ''}>갱신 실패</em>` : '');
+/** 끝날을 정한 시즌이면 남은 날이나 끝난 날 (서버 /derived season). 끝난 뒤 순위는 그날에 멈춤 */
+export const seasonNote = (d) => (!d?.seasonEnd || !d.season ? '' : d.season.over ? `시즌 끝, ${md(d.seasonEnd)}까지의 순위` : d.season.left == null ? '' : d.season.left < 2 ? '시즌 마지막 날' : `시즌 ${d.season.left}일 남음`);
 
 /** 혼자인 방은 겨룰 것이 없음: 편집하는 사람에게 친구 추가 단추 */
 export const addAlone = (room, game) => (visible().length === 1 && room.canEdit && !ownerAdds(room, game) ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '');
@@ -242,7 +244,7 @@ export const gamesNote = (room, m, s) => (m.together ? (!s ? (m.doubles ? `더�
 
 /** 받침에 따라 조사. 한글이 아닌 이름은 받침 없음으로 */
 export const josa = (name, withFinal, without) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c < 11172 && c % 28 ? withFinal : without); };
-export const body = (m, cls = '', q = poseOf(m)) => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image + q)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m, null)}</span>`);
+export const body = (m, cls = '', q = poseOf(m)) => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image + q)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m)}</span>`);
 
 /** 소식 글 다듬기: 칭호 머리, 덧붙은 괄호를 뺌 */
 export const newsText = (s) => tidy(s.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\(하루[^)]*\)/, '').replace(/도착 \(방 \d+착\)/, '달성'));
@@ -380,7 +382,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const gains = ok ? new Map([...dailyGains(d.race)].filter(([id]) => by.has(id))) : new Map();
   const rivals = new Map([...gains].filter(([id]) => !watch.has(id)));
   // 말풍선, 등수 칸, 얻은 경험치 목록은 모두 같은 날 (day). 오늘 = 기록의 마지막 날. 늦은 친구와, 전날이 비어 추정인 값은 셈에서 빠짐 (null)
-  const day = settledDay(rivals, dates, now), word = day === end ? '오늘' : '어제';
+  const day = settledDay(rivals, dates, now), over = ok && Boolean(d.season?.over), word = over ? md(day) : day === end ? '오늘' : '어제', season = ok ? seasonNote(d) : '';
   const today = (m) => gains.get(m.id)?.find((g) => g.d === day)?.gain ?? null;
   const todayText = (m) => { const e = d.exp[m.id]; return (day === end && e?.d === end && e.todayGainText) || `${today(m) > 0 ? '+' : ''}${eok(today(m))}`; };
   const me = by.get(ui.me) ?? order[0], alone = racers.length < 2, best = dayPlace(rivals, me.id, day) === 1;
@@ -398,7 +400,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
     + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
-    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${day === end ? '최신' : '어제'}</p>` : ''}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div></div>`;
+    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${over ? md(day) : day === end ? '최신' : '어제'}</p>` : ''}${season ? `<p class="t-key">${season}</p>` : ''}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div></div>`;
   if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', ...(alone ? [] : ['바로 위와의 격차'])].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 
@@ -411,7 +413,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
     return `<div class="m-got${alone ? ' solo' : ''}">${alone ? '' : dayCell(dayPlace(rivals, m.id, day))}${face(m)}<div><b>${esc(m.name)}</b>${meter(m, most > 0 ? today(m) / most : 0)}</div><strong>${esc(todayText(m))}${note ? `<small${hot ? ' class="hot"' : ''}>${note}</small>` : ''}</strong></div>`;
   }).join('');
   const late = order.filter((m) => today(m) == null);
-  const gotCard = card(`${word} 얻은 경험치`, day ? `${md(day)} 기록` : '', d.firstDay || !run.length ? '<p class="h-say">기록 이틀째부터 나옴</p>'
+  const gotCard = card(`${word} 얻은 경험치`, !day ? '' : over ? '시즌 마지막 기록' : `${md(day)} 기록`, d.firstDay || !run.length ? '<p class="h-say">기록 이틀째부터 나옴</p>'
     : `${got}${late.length ? `<p class="t-alone">${late.map((m) => esc(m.name)).join(', ')}: 하루치를 셀 기록 없음</p>` : ''}${more('recent', '날마다 보기')}`, { t: 'w' });
 
   const pairs = d.firstDay ? [] : racers.slice(1).flatMap((lo, i) => { const g = gapMove(d.race, racers[i], lo); return g ? [{ hi: racers[i], lo, ...g }] : []; });

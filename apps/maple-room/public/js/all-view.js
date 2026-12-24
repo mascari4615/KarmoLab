@@ -1,11 +1,11 @@
 // 전체 기록 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-all.test.ts). 붙이기와 누르기는 home.js, 모양은 css/all.css
-// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표 (아래에 서버 순위), 비교 (승패 없이 경험치 차이), 장비 (gear-view.js), 챌섭 (시즌 공략, challengers-view.js)
+// - 한 쪽에 한 가지씩: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표 (아래에 서버 순위), 비교 (승패 없이 경험치 차이), 장비 (gear-view.js), 챌섭 (시즌 공략, challengers-view.js)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
 import { esc, visible, lastPoint, allHash, gameHash, viewHash, deepHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { folded, filters, DOWN, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { folded, filters, seasonNote, DOWN, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
 import { gearPage, serverBoard, watchers } from './gear-view.js';
 import { challengersPage } from './challengers-view.js';
 export { dailyGains };
@@ -284,13 +284,13 @@ function mapleBoard(list, d, ui) {
   const power = (m) => lastPoint(m)?.power ?? null;
   const cols = [
     { k: 'exp', name: '레벨', val: e((v) => Number(v.totalExp)), txt: e((v) => `${v.lv}<small>${Number(v.rate ?? 0).toFixed(1)}%</small>`) },
-    { k: 'today', name: '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },
+    { k: 'today', name: d.season?.over ? md(d.seasonEnd) : '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },
     { k: 'pace', name: `${WEEK_DAYS}일 평균`, val: (m) => pace.get(m.id) ?? null, txt: (m) => eok(pace.get(m.id) / 1e8) },
     { k: 'power', name: '전투력', val: power, txt: (m) => big(power(m)) },
     ...(ui.realm || ui.by ? [] : [{ k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` }]),
   ].map(watchers(d));
   const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}${m.mine ? ME : ''}</a><small>${m.note ? esc(m.note) : jobOf(m)}${fails(m)}</small></span>`;
-  return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세', deepHash('maple', list[0].id))}${table(cols, list, ui.sort, who)}</div>${serverBoard(list, ui.acc, ui, d)}`);
+  return inside(`<div class="a-sec">${head('순위표', seasonNote(d) || '이름을 누르면 캐릭터 상세', deepHash('maple', list[0].id))}${table(cols, list, ui.sort, who)}</div>${serverBoard(list, ui.acc, ui, d)}`);
 }
 
 /** 날마다 쪽 아래의 소식 (날짜로 묶음). 꾸준왕은 날마다 같은 줄이 되풀이돼 뺌 */
