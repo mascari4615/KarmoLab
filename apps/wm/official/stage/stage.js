@@ -3,11 +3,10 @@
 import * as THREE from 'three';
 import { loadAvatar, createLight } from './avatar.js';
 import { Rig, softly } from './rig.js'; import { Pose } from './pose.js';
-export { THREE };
 
 export class Stage {
   constructor(canvas, { still = false, density = Math.min(devicePixelRatio || 1, 2), random } = {}) {
-    this.canvas = canvas; this.still = still; this.density = density; this.random = random; this.places = {}; this.dolls = {}; this.rig = new Rig(); this.place = null; this.pointer = null; this.on = {}; this.slow = 0; this.frames = 0;
+    this.canvas = canvas; this.still = still; this.density = density; this.random = random; this.places = {}; this.dolls = {}; this.rig = new Rig(); this.place = null; this.pointer = null; this.on = {}; this.spent = this.frames = 0;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!random }); this.renderer.toneMapping = THREE.CustomToneMapping; this.ray = new THREE.Raycaster(); this.resize();
   }
   async addPlace(name, place) { await place.load(this); this.places[name] = place; this.fit(place); await place.warm?.(this.renderer, this.rig.camera); await this.tailor(place, Object.values(this.dolls)); return place; }
@@ -22,7 +21,7 @@ export class Stage {
   put(name, spot) {
     const d = this.dolls[name]; if (!d) return; if (spot && this.size[0] / this.size[1] < .9 && 'tall' in spot) spot = spot.tall && { ...spot, ...spot.tall }; const a = d.avatar, old = d.spot && this.places[d.spot.place]; old?.undress?.(d); [a.body.material, a.face.material] = d.plain; d.spot = spot; d.awake = 0; d.lids = 1; a.group.removeFromParent(); d.shadow.removeFromParent(); if (!spot) return;
     const p = this.places[spot.place], y = spot.at[1] + (p.floor?.(spot.at[0], spot.at[2]) || 0); p.scene.add(a.group, d.shadow); a.group.position.set(spot.at[0], y, spot.at[2]); a.group.rotation.set((spot.pitch || 0) * Math.PI / 180, (spot.yaw || 0) * Math.PI / 180, (spot.roll || 0) * Math.PI / 180, 'YXZ'); p.dress?.(d);
-    a.restExpression = spot.rest || 'neutral'; a.express(a.restExpression); a.play(spot.clip || 'Idle', { fade: 0 }); a.blink(spot.lids ?? null); if (!spot.look) a.lookAt(null); else a.lookAt(...spot.look); d.pose.set(spot.pose || null, 0); a.update(.001); a.snap(); if (p.light) a.light.set(p.light); d.shadow.visible = spot.floor !== undefined || (!spot.roll && !spot.at[1]); if (d.shadow.visible) { a.bones.Hips.getWorldPosition(v); d.shadow.position.set(v.x, y - spot.at[1] + (spot.floor ?? 0) + .014, v.z); const k = spot.size || .95; d.shadow.scale.set(k, k * .8, 1); } this.shine = true;
+    a.restExpression = spot.rest || 'neutral'; a.express(a.restExpression); a.play(spot.clip || 'Idle', { fade: 0 }); a.blink(spot.lids ?? null); if (!spot.look) a.lookAt(null); else a.lookAt(...spot.look); d.pose.set(spot.pose || null, 0); a.update(.001); a.snap(); if (p.light) a.light.set(p.light); d.shadow.visible = spot.floor !== undefined || (!spot.roll && !spot.at[1]); if (d.shadow.visible) { a.bones.Hips.getWorldPosition(v); const k = spot.size || .95, lies = !!spot.roll; if (lies) { a.headCenter(w); v.lerp(w, .5); } d.shadow.position.set(v.x, y - spot.at[1] + (spot.floor ?? 0) + .014, v.z); d.shadow.scale.set(lies ? k * 1.7 : k, k * (lies ? 1.1 : .8), 1); } this.shine = true;
   }
   // the framing in scene space
   frame(shot, place = this.place) { return place?.frame ? place.frame(shot) : shot; }
@@ -46,18 +45,23 @@ export class Stage {
   // asleep on her feet: she opens her eyes for a pointer that comes close or for a touch, and nods off again after a while
   doze(d, dt) {
     const a = d.avatar, p = this.pointer; if (p) { a.headCenter(v); const h = this.rig.project(v), k = this.size[0] / this.size[1]; if (Math.hypot((p[0] - h.x) * k, p[1] - h.y - .06) < .24) d.awake = d.spot.dozes; }
-    d.awake = Math.max(0, (d.awake || 0) - dt); d.nod = (d.nod || 0) + dt; const up = d.awake > 0; d.lids = softly(d.lids ?? 1, up ? .12 : 1, up ? 9 : 2.2, dt); a.blink(d.lids < .16 ? null : d.lids); if (!up) a.lookAt(.12 * Math.sin(d.nod * .5), -.55 - .3 * Math.max(0, Math.sin(d.nod * .9)) ** 3);
+    d.awake = Math.max(0, (d.awake || 0) - dt); d.nod = (d.nod || 0) + dt; const up = d.awake > 0; d.lids = softly(d.lids ?? 1, up ? .12 : 1, up ? 9 : 2.2, dt); a.blink(d.lids < .16 ? null : d.lids); if (!up) a.lookAt(.12 * Math.sin(d.nod * .5), -(d.spot.droop ?? .55) - .3 * Math.max(0, Math.sin(d.nod * .9)) ** 3);
   }
   draw() { const p = this.place; if (!p) return; if (p.render) p.render(this.rig.camera); else this.renderer.render(p.scene, this.rig.camera); }
-  start() { let last = 0; const loop = (t) => { this.raf = requestAnimationFrame(loop); const dt = last ? Math.min(.1, (t - last) / 1000) : .016; last = t; this.update(dt); this.draw(); this.adapt(dt); }; if (!this.raf) this.raf = requestAnimationFrame(loop); }
+  start() { let last = 0; this.spent = this.frames = 0; const loop = (t) => { this.raf = requestAnimationFrame(loop); const real = last ? (t - last) / 1000 : 0, dt = last ? Math.min(.1, real) : .016; last = t; this.update(dt); this.draw(); if (real) this.adapt(real); }; if (!this.raf) this.raf = requestAnimationFrame(loop); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
-  // a device that cannot keep up gets fewer pixels first, then the still picture
-  adapt(dt) { this.slow = softly(this.slow, dt > .024 ? 1 : 0, .8, dt); if (++this.frames > 90 && this.slow > .6) { this.slow = 0; this.frames = 0; if (this.density > 1) { this.density = Math.max(1, this.density - .35); this.resize(); } else if (this.place?.heavy) this.on.slow?.(); } }
+  // a device that cannot keep up gets fewer pixels first, then the still picture. One that is held at 30 frames a second
+  // (a phone saving power) gains nothing from fewer pixels, so it gets them back and is left alone
+  adapt(real) {
+    this.spent += real; if (++this.frames < 6 || this.spent < 1.6) return; const mean = this.spent / this.frames; this.spent = this.frames = 0; const { tried } = this; this.tried = null;
+    if (tried && mean > tried.mean * .88 && mean < .045) { this.density = tried.density; this.resize(); this.settled = true; } if (this.settled || mean < .022) return;
+    if (this.density > 1) { this.tried = { mean, density: this.density }; this.density = mean > .06 ? 1 : Math.max(1, this.density - .4); this.resize(); } else if (mean > .045) this.on.slow?.();
+  }
 }
 const REACT = {
   yon: [{ express: 'surprised', hold: .5 }, { express: 'angry', hold: 2.4 }, { express: 'sweat', hold: 2.4 }],
   ring: [{ express: 'surprised', hold: .6, clip: 'Victory' }, { express: 'determined', hold: 2, clip: 'Cast' }],
-  alisa: [{ express: 'happy', hold: 2.2 }, { express: 'surprised', hold: 1 }, { express: 'joy', hold: 2 }],
+  alisa: [{ express: 'happy', hold: 2.2 }, { express: 'surprised', hold: 1 }],
 };
-const v = new THREE.Vector3();
+const v = new THREE.Vector3(), w = new THREE.Vector3();
 let blob; const shadow = () => { if (!blob) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(40,24,30,.62)'); r.addColorStop(.45, 'rgba(40,24,30,.34)'); r.addColorStop(1, 'rgba(40,24,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); blob = new THREE.CanvasTexture(c); blob.colorSpace = THREE.SRGBColorSpace; } const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.scale.set(.95, .7, 1); m.renderOrder = -1; return m; };

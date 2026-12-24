@@ -58,7 +58,7 @@ vec3 aerial(vec3 c, vec3 w){ float d=distance(w,uCam); float h=clamp((d-uHaze.x)
 
 export const WIND = `
 uniform vec4 uWind; uniform float uTime;
-vec3 wind(vec3 p, float lift){ vec2 dir=normalize(uWind.xy+1e-5); float along=dot(p.xz,dir), t=uTime*uWind.z; float gust=sin(along*.35-t)*.5+.5, fl=sin(dot(p,vec3(3.1,2.3,2.7))+t*2.6); return vec3(uWind.x,0.,uWind.y)*((gust*1.3-.3)+fl*.28)*lift*uWind.w; }`;
+vec3 wind(vec3 p, float lift){ vec2 dir=normalize(uWind.xy+1e-5); float along=dot(p.xz,dir), t=uTime*uWind.z; float gust=sin(along*.35-t)*.5+.5, fl=sin(dot(p,vec3(3.1,2.3,2.7))+t*3.); return vec3(uWind.x,0.,uWind.y)*((gust*1.3-.3)+fl*.28)*lift*uWind.w; }`;
 
 export const shader = (o) => {
   const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, ...o, defines: { TAPS: Stage.taps, ...(o.defines || {}) }, uniforms: { ...U, ...(o.uniforms || {}) }, fragmentShader: `layout(location=0) out highp vec4 outColor;\n${o.fragmentShader}` });
@@ -69,7 +69,7 @@ const FS = `out vec2 vUv; void main(){ vUv=vec2((gl_VertexID<<1)&2, gl_VertexID&
 const pass = (frag, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, vertexShader: `precision highp float;\n${FS}`, fragmentShader: `precision highp float; precision highp int; in vec2 vUv; layout(location=0) out vec4 outColor;\n${frag}` });
 
 export class Stage {
-  static taps = 12;
+  static taps = 12; static fine = true;
   constructor(renderer, { samples = 4, shadowSize = 4096, bloom = .30, half = true } = {}) {
     this.r = renderer;
     this.scene = new THREE.Scene(); this.samples = samples; this.half = half;
@@ -97,7 +97,7 @@ void main(){ vec3 c=max(texture(t,vUv).rgb,0.); c+=texture(b,vUv).rgb*bloom; c*=
   l=luma(c); c=max(mix(vec3(l),c,saturation),0.);
   vec3 x=max(c-shoulder,0.); c=min(c,vec3(shoulder))+(1.-shoulder)*(1.-exp(-x/(1.-shoulder)));
   c=mix(c*12.92,1.055*pow(max(c,1e-6),vec3(1./2.4))-.055,step(.0031308,c)); c+=(ign(gl_FragCoord.xy)-.5)/255.; outColor=vec4(c,1.); }`, { t: T(), b: T(), res: { value: new THREE.Vector2() }, ...this.grade });
-    this.casters = []; this.size = [0, 0];
+    this.casters = []; this.ghosts = []; this.size = [0, 0];
   }
   resize(w, h) {
     if (this.size[0] === w && this.size[1] === h) return; this.size = [w, h]; 
@@ -126,7 +126,8 @@ void main(){ vec3 c=max(texture(t,vUv).rgb,0.); c+=texture(b,vUv).rgb*bloom; c*=
   render(camera, { center, radius = 45, target = null, shadow = true } = {}) {
     const keep = [this.r.autoClear, this.r.toneMapping, this.r.info.autoReset]; this.r.autoClear = true; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
     this.r.info.reset(); camera.updateMatrixWorld(true); U.uCam.value.copy(camera.position); if (center && shadow) this.shadowPass(center, radius); this.stats = { shadowCalls: this.r.info.render.calls, shadowTris: this.r.info.render.triangles };
-    this.r.setRenderTarget(this.hdr); this.r.setClearColor(0x000000, 1); this.r.clear(true, true, true); this.r.render(this.scene, camera); this.stats.calls = this.r.info.render.calls - this.stats.shadowCalls; this.stats.tris = this.r.info.render.triangles - this.stats.shadowTris;
+    for (const o of this.ghosts) o.visible = false; // ghosts leave their shadow in the picture but not themselves
+    this.r.setRenderTarget(this.hdr); this.r.setClearColor(0x000000, 1); this.r.clear(true, true, true); this.r.render(this.scene, camera); for (const o of this.ghosts) o.visible = true; this.stats.calls = this.r.info.render.calls - this.stats.shadowCalls; this.stats.tris = this.r.info.render.triangles - this.stats.shadowTris;
     let src = this.hdr.texture, k = 0; for (const t of this.chain) { this.down.uniforms.t.value = src; this.down.uniforms.px.value.set(1 / (t.width * 2), 1 / (t.height * 2)); this.down.uniforms.knee.value = k === 0 ? .9 : 0; this.quad(this.down, t); src = t.texture; k++; }
     for (let i = this.ups.length - 1; i >= 0; i--) { this.up.uniforms.t.value = src; this.up.uniforms.b.value = this.chain[i].texture; const w = i === this.ups.length - 1 ? this.chain[i + 1] : this.ups[i + 1]; this.up.uniforms.px.value.set(1 / w.width, 1 / w.height); this.quad(this.up, this.ups[i]); src = this.ups[i].texture; }
     this.final.uniforms.t.value = this.hdr.texture; this.final.uniforms.b.value = src; this.final.uniforms.res.value.set(...this.size); this.quad(this.final, target); this.r.setRenderTarget(null); [this.r.autoClear, this.r.toneMapping, this.r.info.autoReset] = keep;

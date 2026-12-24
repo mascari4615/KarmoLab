@@ -1,6 +1,6 @@
 // The game's 3D slimes. Port of JellyToon.shader (body pass), drawn solid, with the scene's sun, shadow and contact shade
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { model } from '../pack.js';
 import { LIGHT, shader, U } from './lib.js';
 import { height } from './ground.js';
 const s = (r, g, b) => new THREE.Color(r, g, b).convertSRGBToLinear();
@@ -16,7 +16,12 @@ void main(){ float face=vC.a; vec3 n=normalize(vN), v=normalize(uCam-vW); vec3 g
   vec3 r=normalize(cross(vec3(0.,1.,0.),v)), up=cross(v,r); vec3 nv=vec3(dot(n,r),dot(n,up),dot(n,v)); float d=1.-clamp(dot(nv,normalize(vec3(-.45,.55,.7))),0.,1.); float aa=fwidth(d); float spot=(1.-smoothstep(.006-aa,.012+aa,d))*smoothstep(.45,.55,vH); c=mix(c,c_spot*1.05,spot*(1.-face)); c+=pow(1.-clamp(dot(n,v),0.,1.),2.5)*.45*lit*(1.-face)*c_rim; float al=face>.5?1.:max(mix(.62,.97,e),spot); outColor=vec4(aerial(c,vW),al); }` }); };
 const depth = shader({ colorWrite: false, side: THREE.DoubleSide, uniforms: { uSq: { value: new THREE.Vector2(1, 1) } }, vertexShader: V, fragmentShader: `void main(){ outColor=vec4(1.); }` });
 let geos;
+// The leaf inside the jelly is made for a camera that looks down on it. At eye height it lies across the face like a scratch, so it is left out, and the eyes stand a hair out of the skin instead of flickering through it
+function clean(g) {
+  const p = g.attributes.position, c = g.attributes.color, all = g.index.array, body = 964 * 3, keep = []; for (let i = body; i < all.length; i += 3) if (c.getX(all[i]) <= .2) keep.push(all[i], all[i + 1], all[i + 2]);
+  for (const i of new Set(keep)) p.setZ(i, p.getZ(i) + .012); const next = new all.constructor(body + keep.length); next.set(all.subarray(0, body)); next.set(keep, body); g.setIndex(new THREE.BufferAttribute(next, 1));
+}
 export async function slime(stage, world, { kind = 'Leaf', x, z, yaw = 0, s: size = .5, squash = 0 }) {
-  geos ??= await new Promise((ok, no) => new GLTFLoader().load(slime.url || '/glb/slime.glb', g => { const o = {}; g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); ok(o); }, null, no));
-  const g = geos['Slime_' + kind]; if (!g.groups.length) { g.addGroup(0, 964 * 3, 0); g.addGroup(964 * 3, g.index.count - 964 * 3, 1); } const m = new THREE.Mesh(g, [material(kind, false), material(kind, true)]); for (const q of m.material) q.uniforms.uSq.value.set(1 - squash, 1 + squash * .5); m.renderOrder = 3; m.scale.setScalar(size); m.position.set(x, height(x, z) - .015, z); m.rotation.y = yaw; m.name = 'slime'; stage.scene.add(m); stage.cast(m, [depth, depth]); world.contact.blob(x, z, size * .78, .95, .5); return m;
+  geos ??= await model(slime.url).then(g => { const o = {}; g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); return o; });
+  const g = geos['Slime_' + kind]; if (!g.groups.length) { clean(g); g.addGroup(0, 964 * 3, 0); g.addGroup(964 * 3, g.index.count - 964 * 3, 1); } const m = new THREE.Mesh(g, [material(kind, false), material(kind, true)]); for (const q of m.material) q.uniforms.uSq.value.set(1 - squash, 1 + squash * .5); m.renderOrder = 3; m.scale.setScalar(size); m.position.set(x, height(x, z) - .015, z); m.rotation.y = yaw; m.name = 'slime'; stage.scene.add(m); stage.cast(m, [depth, depth]); world.contact.blob(x, z, size * .78, .95, .5); return m;
 }

@@ -9,8 +9,9 @@ export function shafts(r0, W, strength = .2, n = 18) {
     fragmentShader: `${NOISE} uniform vec3 uSunTint; uniform float uStrength; in vec2 vU; in vec2 vN; in float vF; void main(){ float a=1.-abs(vU.x), l=smoothstep(0.,.25,vU.y)*(1.-smoothstep(.45,1.,vU.y)), s=.55+.45*skyNoise(vec2(vN.x*3.,vN.y*4.)); outColor=vec4(vec3(1.,.93,.74)*a*a*l*s*vF*uStrength,0.); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 50; return o;
 }
+// they start behind the place where characters stand, so none floats across a face
 export function motes(r0, W, eye, n = 90) {
-  const r = rng(31), P = [], A = [], c = eye || new THREE.Vector3(); for (let i = 0; i < n; i++) { const z = c.z - 3.5 - r() * 24, x = c.x + (r() - .5) * 26; P.push(x, W(x, z) + .25 + r() ** 2.2 * 3.4, z); A.push(r(), r()); }
+  const r = rng(31), P = [], A = [], c = eye || new THREE.Vector3(); for (let i = 0; i < n; i++) { const z = c.z - 8.5 - r() * 22, x = c.x + (r() - .5) * 26; P.push(x, W(x, z) + .25 + r() ** 2.2 * 3.4, z); A.push(r(), r()); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(A, 2));
   const m = shader({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uRes: { value: 720 } },
     vertexShader: `in vec2 aR; uniform float uTime, uRes; out float vA; void main(){ vec3 w=position+vec3(sin(uTime*.31+aR.x*40.)*.5,sin(uTime*.23+aR.y*50.)*.35,cos(uTime*.27+aR.x*30.)*.5); vec4 p=projectionMatrix*viewMatrix*vec4(w,1.); gl_Position=p; gl_PointSize=clamp((.012+.016*aR.y)*uRes*projectionMatrix[1][1]*.5/p.w,uRes*.0016,uRes*.0085); vA=.35+.55*aR.x; }`,

@@ -29,21 +29,27 @@ void main(){ float t=vK.x; vec3 root=mix(uRootA,uRootB,vK.y), tip=mix(uTipA,uTip
 // frustum test on the ground plane so only blades a camera can see are kept
 export function visible(cams, margin = 1.5) {
   const fr = cams.map(c => { c.updateMatrixWorld(true); const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); return { f, p: c.position.clone() }; }); const s = new THREE.Sphere(new THREE.Vector3(), margin);
-  return (x, y, z) => { s.center.set(x, y, z); let best = Infinity; for (const { f, p } of fr) if (f.intersectsSphere(s)) best = Math.min(best, Math.hypot(p.x - x, p.y - y, p.z - z)); return best; };
+  return (x, y, z, q = margin) => { s.center.set(x, y, z); s.radius = q; let best = Infinity; for (const { f, p } of fr) if (f.intersectsSphere(s)) best = Math.min(best, Math.hypot(p.x - x, p.y - y, p.z - z)); return best; };
 }
 
 // meadow: how tall and how thick the grass is at a point
 export const meadow = (x, z) => { const d = pathDist(x, z), wild = fractal(x * .06 + 11, z * .06 + 3, 77, 3), near = smooth(.05, 2.6, d + (wild - .5) * 2.2); return { d, wild, tall: near * smooth(.30, .70, wild) }; };
 
+// Every square metre has its own random numbers, so a tuft stands in the same place for every camera, window and quality level
+const square = (x, z, k) => rng(Math.imul(x + 911, 73856093) ^ Math.imul(z + 677, 19349663) ^ Math.imul(k + 1, 83492791));
 export async function grass(stage, tex, contact, cams, { density = 1, seed = 5, avoid = () => false, rings = [[0, 9, 34, 4], [9, 24, 17, 2], [24, 62, 5.5, 1]] } = {}) {
-  const see = visible(cams, 1.0), r = rng(seed), mat = grassMaterial(tex, contact), group = new THREE.Group(); let total = 0; const cam = cams[0].position;
+  const see = visible(cams, 1.0), mat = grassMaterial(tex, contact), group = new THREE.Group(); let total = 0;
   for (const [k, [a, b, perM2, segs]] of rings.entries()) {
-    const lists = [[], [], []], R = b + 2, area = 4 * R * R, n = Math.floor(area * perM2 * density); const cx = cams.reduce((s, c) => s + c.position.x, 0) / cams.length, cz = cams.reduce((s, c) => s + c.position.z, 0) / cams.length;
-    for (let i = 0; i < n; i++) {
-      if (!(i & 127) && busy()) await rest(); const x = cx + (r() * 2 - 1) * R, z = cz + (r() * 2 - 1) * R, r1 = r(), r2 = r(), r3 = r(), r4 = r(), r5 = r(); const m = meadow(x, z); let on = 1; if (m.d < 1.1) { const q = edgeAt(x, z); if (q.e < .03) { on = q.isle > .55 ? .86 : 0; if (!on && !(q.e > -.9 && r1 > .955)) continue; if (!on) on = .8; } else on = .72 + .28 * smooth(.03, .5, q.e); }
-      const keep = m.d < 1.1 ? 1 : .5 + .5 * m.tall; if (r2 > keep) continue; const y = height(x, z), dist = see(x, y + .1, z); if (dist === Infinity) continue; const lo = k ? a - 1.5 * r5 : 0, hi = b + 3 * (r5 - .5); if (dist < lo || dist > hi || avoid(x, z)) continue;
-      const s = on * (.62 + .55 * r3) * Math.max(.76, .62 + .95 * m.tall) * (k === 2 ? 1.5 : k === 1 ? 1.12 : 1); lists[Math.floor(r4 * 3)].push({ x, y: y - .015, z, s, r: r1 * 40, a: r3, b: m.wild > .62 ? r2 * .8 : r2 * .25 });
-    }
+    const lists = [[], [], []], done = new Set(), R = b + 2;
+    for (const { position: e } of cams) for (let X = Math.floor(e.x - R); X < e.x + R; X++) { if (busy()) await rest(); for (let Z = Math.floor(e.z - R); Z < e.z + R; Z++) {
+      const id = X * 8192 + Z; if (done.has(id)) continue; done.add(id); const far = see(X + .5, height(X + .5, Z + .5), Z + .5, 1.9); if (far === Infinity || far > b + 3.5 || far < a - 3.5) continue;
+      const r = square(X, Z, k + seed), n = Math.floor(perM2 * (density[k] ?? density) + r());
+      for (let i = 0; i < n; i++) {
+        const x = X + r(), z = Z + r(), r1 = r(), r2 = r(), r3 = r(), r4 = r(), r5 = r(); const m = meadow(x, z); let on = 1; if (m.d < 1.1) { const q = edgeAt(x, z); if (q.e < .03) { on = q.isle > .55 ? .86 : 0; if (!on && !(q.e > -.9 && r1 > .955)) continue; if (!on) on = .8; } else on = .72 + .28 * smooth(.03, .5, q.e); }
+        const keep = m.d < 1.1 ? 1 : .5 + .5 * m.tall; if (r2 > keep) continue; const y = height(x, z), dist = see(x, y + .1, z); if (dist === Infinity) continue; const lo = k ? a - 1.5 * r5 : 0, hi = b + 3 * (r5 - .5); if (dist < lo || dist > hi || avoid(x, z)) continue;
+        const s = on * (.62 + .55 * r3) * Math.max(.76, .62 + .95 * m.tall) * (k === 2 ? 1.5 : k === 1 ? 1.12 : 1); lists[Math.floor(r4 * 3)].push({ x, y: y - .015, z, s, r: r1 * 40, a: r3, b: m.wild > .62 ? r2 * .8 : r2 * .25 });
+      }
+    } }
     for (const [i, l] of lists.entries()) { await rest(); const g = fill(tuft({ blades: k === 2 ? 7 : 9, segs, radius: k === 2 ? .2 : .13, h: [.17, .34], w: k === 2 ? [.045, .07] : [.022, .036], bend: [.25, .8], seed: 100 + i * 7 + k }), l); const o = new THREE.Mesh(g, mat); o.frustumCulled = false; group.add(o); total += g.index.count / 3 * l.length; }
   }
   group.userData.tris = total; stage.scene.add(group); return group;
@@ -67,13 +73,17 @@ void main(){ vec4 t=texture(tLayers,vec3(vU,vL.x)); float lod=max(0.,log2(max(le
   vec3 V=normalize(uCam-vW); float sh=mix(.15,1.,shadowAt(vW,vec3(0.,1.,0.),1.)); float nl=clamp((uSunDir.y+.45)/1.45,0.,1.); vec3 al=t.rgb*mix(.66,.82,vL.y); float thru=pow(clamp(dot(-V,uSunDir),0.,1.),3.)*.6;
   vec3 c=al*(uSunColor*sh*(nl+thru)*mix(.55,1.,1.-vU.y)+ambient(vec3(0.,1.,0.))*mix(.5,1.,1.-vU.y)); outColor=vec4(aerial(c,vW),a); }` });
 }
-export async function flowers(stage, tex, cams, { count = 60000, seed = 9, radius = 60, avoid = () => false, kinds = [9, 9, 10, 11, 12], size = [.17, .30], patches = null } = {}) {
-  const see = visible(cams, .6), r = rng(seed), l = [], f = [], sp = [], cx = cams[0].position.x, cz = cams[0].position.z - radius * .55;
+// Each flower takes the same number of random numbers whether it is seen or not, so the meadow is the same for every camera and quality level
+export async function flowers(stage, tex, cams, { count = 60000, seed = 9, radius = 60, center = [.9, -20], avoid = () => false, kinds = [9, 9, 10, 11, 12], size = [.17, .30], patches = null, extra = [] } = {}) {
+  const see = visible(cams, .6), r = rng(seed), l = [], [cx, cz] = center, kind = (u) => kinds[Math.floor(u * kinds.length)];
   // drifts of one colour each, like ForestFloor.BuildFlowers
-  const drift = (patches || []).concat(Array.from({ length: 120 }, () => ({ x: cx + (r() * 2 - 1) * radius, z: cz + (r() * 2 - 1) * radius, r: .8 + r() * 2.6, k: kinds[Math.floor(r() * kinds.length)], n: 40 + r() * 120 })));
-  for (const d of drift) { if (busy()) await rest(); for (let i = 0; i < d.n; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * d.r * (.6 + .6 * r()), x = d.x + Math.cos(a) * q, z = d.z + Math.sin(a) * q * .8; if (pathDist(x, z) < .12 || avoid(x, z)) continue; const y = height(x, z), dist = see(x, y, z); if (dist === Infinity) continue; const s = size[0] + (size[1] - size[0]) * r(); l.push({ x, y: y + (d.lift ?? .02), z, s: s * (dist > 25 ? .82 : dist < 6 ? .78 : 1), r: r() * 6.283, a: r() < .8 ? d.k : kinds[Math.floor(r() * kinds.length)], b: r() }); } }
+  const drift = (patches || []).concat(Array.from({ length: 120 }, () => ({ x: cx + (r() * 2 - 1) * radius, z: cz + (r() * 2 - 1) * radius, r: .8 + r() * 2.6, k: kind(r()), n: 40 + r() * 120 })));
+  const bed = (d, r, no = avoid) => { for (let i = 0; i < d.n; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * d.r * (.6 + .6 * r()), s = r(), t = r(), u = r(), v = r(), w = r(), x = d.x + Math.cos(a) * q, z = d.z + Math.sin(a) * q * .8; if (pathDist(x, z) < .12 || no(x, z)) continue; const y = height(x, z), dist = see(x, y, z); if (dist === Infinity) continue; l.push({ x, y: y + (d.lift ?? .02), z, s: (size[0] + (size[1] - size[0]) * s) * (dist > 25 ? .82 : dist < 6 ? .78 : 1), r: t * 6.283, a: u < .8 ? d.k : kind(v), b: w }); } };
+  for (const d of drift) { if (busy()) await rest(); bed(d, r); }
+  // beds for one framing only, [x, z, radius, kind, number], with numbers of their own so that nothing else moves
+  extra.forEach(([x, z, q, k, n], i) => bed({ x, z, r: q, k, n }, rng(900 + i), () => false));
   // loose single flowers between the drifts
-  for (let i = 0; i < count; i++) { if (!(i & 127) && busy()) await rest(); const x = cx + (r() * 2 - 1) * radius, z = cz + (r() * 2 - 1) * radius, w = fractal(x * .05 + 40, z * .05, 55, 2), q = r(), k = r(); if (q > smooth(.5, .8, w) * .10 + .006 || pathDist(x, z) < .15 || avoid(x, z)) continue; const y = height(x, z); if (see(x, y, z) === Infinity) continue; l.push({ x, y: y + .02, z, s: size[0] + (size[1] - size[0]) * r(), r: r() * 6.283, a: kinds[Math.floor(k * kinds.length)], b: r() }); }
+  for (let i = 0; i < count; i++) { if (!(i & 127) && busy()) await rest(); const x = cx + (r() * 2 - 1) * radius, z = cz + (r() * 2 - 1) * radius, q = r(), k = r(), s = r(), t = r(), w = r(); if (q > .106 || q > smooth(.5, .8, fractal(x * .05 + 40, z * .05, 55, 2)) * .10 + .006 || pathDist(x, z) < .15 || avoid(x, z)) continue; const y = height(x, z); if (see(x, y, z) === Infinity) continue; l.push({ x, y: y + .02, z, s: size[0] + (size[1] - size[0]) * s, r: t * 6.283, a: kind(k), b: w }); }
   const mat = cardMaterial(tex, true), flat = cardMaterial(tex, false), mk = (g, list, m = flat) => { const o = new THREE.Mesh(fill(g, list), m); o.frustumCulled = false; stage.scene.add(o); o.userData.tris = g.index.count / 3 * list.length; return o; };
   return { flowers: mk(cards(1, 1, 1), l, mat), n: l.length, mat, fern: (list) => mk(frond(), list), spike: (list) => mk(cards(2, 1, .42), list) };
 }

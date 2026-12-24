@@ -6,8 +6,12 @@ export const POSES = {
   peek: { Hips: [8, 0, 0], Spine: [12, 0, 0], Chest: [8, 0, 4], Neck: [-8, 0, 3], Head: [-14, 0, 10], UpperArm_L: [38, 0, -16], UpperArm_R: [38, 0, 16], LowerArm_L: [-20, -40, 0], LowerArm_R: [-20, 40, 0], UpperLeg_L: [-8, 0, 0], UpperLeg_R: [-8, 0, 0] },
   hips: { Chest: [-4, 0, 0], Head: [6, 0, -4], UpperArm_L: [10, 0, -44], UpperArm_R: [10, 0, 44], LowerArm_L: [-30, -96, 0], LowerArm_R: [-30, 96, 0], UpperLeg_L: [0, 0, -5], UpperLeg_R: [0, 0, 5] },
   wave: { Chest: [0, 0, -3], Head: [4, 0, -7], UpperArm_L: [4, 0, -14], LowerArm_L: [-16, 0, 0], UpperArm_R: [-20, 0, 128], LowerArm_R: [-14, 0, 22] },
-  sit: { Hips: [-10, 0, 0], Spine: [10, 0, 0], Chest: [8, 0, 0], Neck: [6, 0, 0], Head: [6, 0, 4], UpperLeg_L: [-74, -10, 0], UpperLeg_R: [-74, 10, 0], LowerLeg_L: [70, 0, 0], LowerLeg_R: [58, 0, 0], Foot_L: [6, 0, 0], Foot_R: [14, 0, 0], UpperArm_L: [-34, 0, -10], UpperArm_R: [-34, 0, 10], LowerArm_L: [-48, -26, 0], LowerArm_R: [-48, 26, 0] },
-  sleep: { Spine: [10, 0, 0], Chest: [10, 0, 0], Neck: [6, 0, 0], Head: [6, 0, 6], UpperLeg_L: [-58, 0, 0], UpperLeg_R: [-44, 0, 0], LowerLeg_L: [62, 0, 0], LowerLeg_R: [50, 0, 0], UpperArm_L: [-56, 0, -4], UpperArm_R: [-62, 0, 4], LowerArm_L: [-64, -10, 0], LowerArm_R: [-70, 10, 0] },
+  // asleep on her feet, and somebody who has to look at that from close by
+  nod: { Hips: [2, 0, 0], Spine: [4, 0, 1], Chest: [4, 0, 1], Neck: [0, 0, 2], Head: [-3, 4, 8], UpperArm_L: [-14, 0, 6], UpperArm_R: [-14, 0, -6], LowerArm_L: [-10, 0, 0], LowerArm_R: [-10, 0, 0], UpperLeg_L: [-12, 0, 0], UpperLeg_R: [-12, 0, 0], LowerLeg_L: [14, 0, 0], LowerLeg_R: [14, 0, 0], Foot_L: [-6, 0, 0], Foot_R: [-6, 0, 0] },
+  lean: { Hips: [24, 0, 0], Spine: [12, 0, 0], Chest: [8, 0, 2], Neck: [-10, 0, 3], Head: [-16, 0, 12], UpperArm_L: [38, 0, -16], UpperArm_R: [38, 0, 16], LowerArm_L: [-20, -40, 0], LowerArm_R: [-20, 40, 0], UpperLeg_L: [-30, 0, 0], UpperLeg_R: [-14, 0, 0], LowerLeg_L: [8, 0, 0], LowerLeg_R: [34, 0, 0], Foot_R: [10, 0, 0] },
+  sit: { Hips: [-8, 0, 0], Spine: [10, 0, 0], Chest: [8, 0, 0], Neck: [6, 0, 0], Head: [4, 0, 9], UpperLeg_L: [-82, -4, 0], UpperLeg_R: [-78, 6, 0], LowerLeg_L: [58, 0, 0], LowerLeg_R: [46, 0, 0], Foot_L: [4, 0, 0], Foot_R: [8, 0, 0], UpperArm_L: [-13, -86, 5], UpperArm_R: [-13, 86, -5], LowerArm_L: [4, -22, 3], LowerArm_R: [4, 22, -3] },
+  // curled up on her right side (the spot turns her over): knees drawn up, hands before the cheek
+  sleep: { Spine: [14, 0, -4], Chest: [15, 0, -4], Neck: [6, 0, 2], Head: [4, 0, 6], UpperLeg_L: [-74, -30, 0], UpperLeg_R: [-60, 10, 0], LowerLeg_L: [118, 0, 0], LowerLeg_R: [112, 0, 0], Foot_L: [34, 0, 0], Foot_R: [34, 0, 0], UpperArm_L: [-91, -12, -95], UpperArm_R: [-29, 40, 0], LowerArm_L: [-11, 16, 18], LowerArm_R: [-114, -8, 0] },
 };
 const D = Math.PI / 180, q = new Quaternion(), one = new Quaternion();
 export class Pose {

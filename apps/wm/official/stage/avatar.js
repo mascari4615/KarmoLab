@@ -361,8 +361,8 @@ export class Avatar {
     this._expression = name; this._holdLeft = hold; if (this.still) { this._weights = this.info.expressions.map(e => (e === name ? 1 : 0)); this._writeFace(); } return this;
   }
 
-  /** Blink now, or hold the lids at an amount from 0 to 1 (null gives the lids back to the timer). */
-  blink(amount) { if (amount === undefined) this._blinkT = 0; else this._pinned = amount; return this; }
+  /** Blink now, or hold the lids at an amount from 0 to 1 (null gives the lids back to the timer). sleepy is a face with half open lids; whoever rests in it without anybody holding her lids is asleep. */
+  blink(amount) { if (amount === undefined) this._blinkT = 0; else { this._pinned = amount; if (amount !== null) this._held = true; } return this; }
 
   _nextBlink() { return MathUtils.lerp(...BLINK.every, this.random()); }
 
@@ -374,7 +374,7 @@ export class Avatar {
   }
 
   _writeFace() {
-    const f = this.face.morphTargetInfluences, m = this._morph, b = this._pinned ?? this._blink; f[m.blink] = b; this.info.expressions.forEach((e, i) => { const w = this._weights[i]; f[m[e]] = w; if (m[`blink@${e}`] !== undefined) f[m[`blink@${e}`]] = w * b; });
+    const f = this.face.morphTargetInfluences, m = this._morph, asleep = this.restExpression === 'sleepy' && !this._held ? this._weights[this.info.expressions.indexOf('sleepy')] || 0 : 0, b = this._pinned ?? Math.max(this._blink, asleep); f[m.blink] = b; this.info.expressions.forEach((e, i) => { const w = this._weights[i]; f[m[e]] = w; if (m[`blink@${e}`] !== undefined) f[m[`blink@${e}`]] = w * b; });
     f[m.look_x] = this._eye.x * GAZE.iris[0]; f[m.look_y] = this._eye.y * GAZE.iris[1]; for (const l of this._eyeball) l.visible = b < BLINK.shut;
   }
 
