@@ -63,8 +63,11 @@ const alone = async () => {
   await phase(p, 'podium', 0, 90000);
   await p.waitForTimeout(500);
   await shot(p, 'podium');
-  await phase(p, 'lobby', 0, 20000);
-  await p.waitForTimeout(200);
+  // 혼자 하면 시상대가 남아 있다가, 한 판 더를 누르면 바로 첫 판
+  await p.waitForTimeout(1500);
+  assert.equal(await p.evaluate(() => arcade.v.phase), 'podium');
+  await p.click('#start');
+  await phase(p, 'title', 1, 5000);
   await shot(p, 'again');
 };
 const friends = async () => {

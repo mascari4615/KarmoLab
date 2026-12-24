@@ -10,11 +10,14 @@ export const HEARTS = 3;
 export const FOODS = ['고흐', '하녀', '술꾼', '룰랭 부인', '바베 할매', '오니지', '백조', '하품 아재'];
 const LATE = 1.2; // 인터넷이 느린 사람의 누름을 이만큼까지 기다려 줌
 const GRACE = 0.7;
-const TIME = { title: 2.7, how: 2.3, result: 3.8, podium: 11 };
+const TIME = { title: 2.7, known: 1.6, result: 3.8, podium: 9 };
+/** 요령을 읽을 시간. 이 방에서 모두 해 본 게임이면 짧게 */
+const read = (g) => Math.min(3.6, 1.1 + g.how.length * 0.075);
 
 export class Party {
-  constructor({ send, rand = Math.random, fill = 4, games = Object.keys(GAMES), rounds = ROUNDS }) {
-    Object.assign(this, { send, rand, fill, games, rounds, p: [], nextId: 1, phase: 'lobby', clock: 0, end: 0, round: 0, game: '', seed: 0, st: new Map(), log: [], res: null });
+  constructor({ send, rand = Math.random, fill = 4, games = Object.keys(GAMES), rounds = ROUNDS, stay = false }) {
+    // stay 면 시상대에서 다음 판을 누를 때까지 기다림 (혼자 하기)
+    Object.assign(this, { send, rand, fill, games, rounds, stay, p: [], nextId: 1, phase: 'lobby', clock: 0, end: 0, round: 0, game: '', seed: 0, st: new Map(), log: [], res: null });
   }
 
   add(name, bot = false) {
@@ -25,7 +28,7 @@ export class Party {
       this.st.delete(b.id);
     }
     const food = FOODS.findIndex((_, i) => !this.p.some((q) => q.food === i));
-    const q = { id: this.nextId++, name: name || (bot ? '봇 ' : '') + FOODS[food], food, bot, hearts: this.phase === 'lobby' || this.round === 1 ? HEARTS : 0, pts: 0, last: 0, late: this.phase === 'play' };
+    const q = { id: this.nextId++, name: name || (bot ? '봇 ' : '') + FOODS[food], food, bot, hearts: this.phase === 'lobby' || this.round === 1 ? HEARTS : 0, pts: 0, wins: 0, last: 0, late: this.phase === 'play', seen: new Set() };
     if (bot) q.mind = { skill: 0.1 + this.rand() * 0.6, r: this.rand, next: 0 };
     this.p.push(q);
     if (this.data) this.st.set(q.id, fresh(GAMES[this.game], this.data));
@@ -40,17 +43,18 @@ export class Party {
     if (this.p.length < n) this.tell();
   }
 
-  start() {
-    if (this.phase !== 'lobby' || !this.p.length) return false;
+  /** first 는 미리 그림을 받아 둔 첫 게임 */
+  start(first) {
+    if (!(this.phase === 'lobby' || (this.stay && this.phase === 'podium')) || !this.p.length) return false;
     while (this.p.length < this.fill) this.add('', true);
-    for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0, last: 0 });
+    for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0, wins: 0, last: 0 });
     this.round = 0;
     this.bag = [];
-    this.nextRound();
+    this.nextRound(first);
     return true;
   }
 
-  nextRound() {
+  nextRound(first) {
     this.round += 1;
     if (!this.bag.length) {
       this.bag = [...this.games];
@@ -58,7 +62,8 @@ export class Party {
         const j = Math.floor(this.rand() * (i + 1));
         [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
       }
-      if (this.bag[this.bag.length - 1] === this.game) this.bag.unshift(this.bag.pop()); // 같은 게임이 잇달아 나오지 않게
+      if (first) this.bag.push(...this.bag.splice(this.bag.indexOf(first), 1));
+      else if (this.bag[this.bag.length - 1] === this.game) this.bag.unshift(this.bag.pop()); // 같은 게임이 잇달아 나오지 않게
     }
     this.game = this.bag.pop();
     this.seed = Math.floor(this.rand() * 2 ** 31);
@@ -116,13 +121,15 @@ export class Party {
       if (g.done && this.p.every((q) => g.done(this.st.get(q.id), t))) this.end = Math.min(this.end, this.clock + 0.5);
     }
     if (this.clock < this.end) return;
-    if (this.phase === 'title') this.go('how', TIME.how);
-    else if (this.phase === 'how') this.go('play', GAMES[this.game].dur + GRACE);
-    else if (this.phase === 'play') this.judge();
-    else if (this.phase === 'result') this.isOver() ? this.go('podium', TIME.podium) : this.nextRound();
+    if (this.phase === 'title') this.go('how', this.p.every((q) => q.bot || q.seen.has(this.game)) ? TIME.known : read(GAMES[this.game]));
+    else if (this.phase === 'how') {
+      for (const q of this.p) q.seen.add(this.game);
+      this.go('play', GAMES[this.game].dur + GRACE);
+    } else if (this.phase === 'play') this.judge();
+    else if (this.phase === 'result') this.isOver() ? this.go('podium', this.stay ? 1e6 : TIME.podium) : this.nextRound();
     else {
       this.p = this.p.filter((q) => !q.bot);
-      for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0 });
+      for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0, wins: 0 });
       this.data = null;
       this.log = [];
       this.st.clear();
@@ -156,7 +163,10 @@ export class Party {
     const under = out.filter((x) => x.score < line);
     if (out.length > n && under.length) out = under;
     for (const x of out) x.q.hearts -= 1;
-    for (const x of row) x.q.pts += row.length - row.findIndex((y) => y.score === x.score);
+    for (const x of row) {
+      x.q.pts += row.length - row.findIndex((y) => y.score === x.score);
+      if (best > 0 && x.score === best) x.q.wins += 1;
+    }
     const back = this.isOver() ? [] : row.filter((x) => x.score > 0 && x.score === best && x.q.hearts <= 0 && !out.includes(x));
     for (const x of back) x.q.hearts = 1;
     this.res = { row: row.map((x) => [x.q.id, x.score]), out: out.map((x) => x.q.id), back: back.map((x) => x.q.id) };
@@ -166,7 +176,7 @@ export class Party {
   /** 지금 장면 전부. 막 들어온 사람도 이것만 받으면 됨 */
   view() {
     const { phase, round, game, seed, res } = this;
-    return { t: 'state', phase, round, game, seed, res, now: Math.round((this.clock - this.from || 0) * 1000) / 1000, left: Math.max(0, Math.round((this.end - this.clock) * 1000) / 1000), p: this.p.map((q) => [q.id, q.name, q.food, q.bot ? 1 : 0, q.hearts, q.pts]) };
+    return { t: 'state', phase, round, game, seed, res, now: Math.round((this.clock - this.from || 0) * 1000) / 1000, left: Math.max(0, Math.round((this.end - this.clock) * 1000) / 1000), p: this.p.map((q) => [q.id, q.name, q.food, q.bot ? 1 : 0, q.hearts, q.pts, q.wins]) };
   }
 
   tell() {
@@ -175,4 +185,5 @@ export class Party {
 }
 
 export const problem = (game, seed, round) => GAMES[game].make(rng(seed), 1 + (round - 1) * 0.055);
-export const ranking = (p) => [...p].sort((a, b) => b.hearts - a.hearts || b.pts - a.pts || a.id - b.id);
+/** 목숨이 많은 순, 같으면 1등을 많이 한 순 */
+export const ranking = (p) => [...p].sort((a, b) => b.hearts - a.hearts || b.wins - a.wins || b.pts - a.pts || a.id - b.id);

@@ -3,6 +3,7 @@
  * 화면도 서버도 모름. 같은 씨앗과 같은 누름이면 어디서 돌려도 같은 결과라, 누름만 주고받아도 모두의 화면이 맞음
  *
  * 게임 하나: title 세 박자 제목, how 설명, keys 버튼 이름, unit 점수 단위, dur 초
+ *   hold 가 있으면 0.3초 넘게 누르고 있다가 뗀 것도 한 번 누름으로 침 (app.mjs)
  *   make(r, k) 이번 판의 문제. r 은 난수, k 는 뒤 판일수록 커지는 빠르기
  *   init(d) 한 사람의 상태, tick(s, t, d) t 초까지 흘림, press(s, b, t, d) 누름
  *   bot(s, t, d, q) 봇이 지금 누를 버튼 (없으면 -1). q 는 { skill 0~1, r, next }
@@ -15,7 +16,9 @@ export const rng = (seed) => () => {
 };
 const int = (r, n) => Math.floor(r() * n);
 const add = (s, n, t) => {
-  s.score = Math.max(0, s.score + n);
+  const was = s.score;
+  s.score = Math.max(0, was + n);
+  s.lost = was - s.score; // 깎였으면 얼마나. 그림에 적음
   s.at = t;
 };
 /** 봇이 생각하는 틈. 솜씨가 좋을수록 짧음 */
@@ -27,9 +30,9 @@ const wait = (q, t, fast, slow) => {
 
 const mom = {
   title: ['엄마 몰래', '이불 속에서', '게임하기!'],
-  how: '아무 버튼이나 마구 눌러라! 엄마가 보면 멈춰라.',
+  how: '아무거나 마구 눌러라! 쿵쿵 하면 멈춰라.',
   keys: ['딸깍', '딸깍', '딸깍'],
-  unit: '판',
+  unit: '번',
   dur: 10,
   make(r, k) {
     const list = [];
@@ -49,6 +52,7 @@ const mom = {
   press(s, b, t, d) {
     const m = mom.look(d, t);
     if (m?.real && t >= m.open) {
+      if (t < m.open + 0.2) return; // 멈추던 손가락은 봐줌
       add(s, -Math.ceil(s.score * 0.6), t);
       s.caught = t;
       s.stun = t + 1.3;
@@ -97,8 +101,9 @@ const parcel = {
 
 const ramen = {
   title: ['컵라면 물은', '딱 선까지', '부어라!'],
-  how: '한 번 누르면 붓고, 다시 누르면 멈춘다. 빨간 선에 딱!',
+  how: '누르면 붓고, 또 누르면 멈춘다. 빨간 선에 딱!',
   keys: ['왼쪽 컵', '가운데 컵', '오른쪽 컵'],
+  hold: true,
   unit: '점',
   dur: 8,
   make: (r, k) => ({ line: [0, 1, 2].map(() => 0.5 + r() * 0.38), rate: [0, 1, 2].map(() => (0.24 + r() * 0.26) * k) }),
@@ -378,9 +383,9 @@ const shoe = {
 };
 
 const mosquito = {
-  title: ['아빠 얼굴에', '모기 앉았다', '때려라!'],
+  title: ['모기가', '앉았다', '때려라!'],
   how: '모기가 앉은 자리를 찰싹! 흰 나방은 놔둬라.',
-  keys: ['왼쪽 볼', '이마', '오른쪽 볼'],
+  keys: ['등', '어깨', '볼'],
   unit: '마리',
   dur: 11,
   make(r, k) {
@@ -403,7 +408,7 @@ const mosquito = {
     s.slap = t;
     s.sx = b;
     s.ok = i >= 0 && d.list[i].bug;
-    if (i >= 0) s.gone[i] = 1;
+    if (i >= 0) s.gone[i] = t;
     if (s.ok) add(s, 1, t);
     else {
       add(s, -1, t);

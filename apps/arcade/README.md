@@ -29,18 +29,23 @@
 
 | 조각 | 작품 | 소장 |
 |---|---|---|
-| kitchen, table, maid, stream, t_ramen1~3, p1, h1 | 페르메이르, 우유 따르는 하녀 | Rijksmuseum SK-A-2344 |
-| dad_sleep, dad_wake, hand, t_mos3, p2, h2 | 프란스 할스, 유쾌한 술꾼 | Rijksmuseum SK-A-135 |
+| kitchen, maid, t_ramen1~3, p1, h1 | 페르메이르, 우유 따르는 하녀 | Rijksmuseum SK-A-2344 |
+| sleep, armL, armR, t_mos1~3 | 얀 리번스, 삼손과 델릴라 | Rijksmuseum SK-A-1627 |
+| g1, g6 (t_mos1 에도) | 안셀무스 더 보트, 모기 열세 마리 | Rijksmuseum RP-T-BR-2017-1-6-75 |
+| p2, h2 | 프란스 할스, 유쾌한 술꾼 | Rijksmuseum SK-A-135 |
 | p6, h6 | 얀 아셀레인, 위협받는 백조 | Rijksmuseum SK-A-4 |
-| room, board, b1 | 반 고흐, 침실 | Art Institute of Chicago 1926.417 |
+| room, board, board_d, b1 | 반 고흐, 침실 | Art Institute of Chicago 1926.417 |
 | gogh, gogh_sleep, t_mom2, p0, h0 | 반 고흐, 자화상 (1887) | Art Institute of Chicago 1954.326 |
 | roulin, t_mom3, b0, b2, p3, h3 | 반 고흐, 룰랭 부인 | The Met 1996.435 |
 | p4, h4 | 프란스 할스, 말레 바베 | The Met 71.76 |
 | p5, h5 | 도슈사이 샤라쿠, 오타니 오니지 | The Met JP2822 |
 | yell, fist1, fist2, front, p7, h7 | 조제프 뒤크뢰, 하품하는 자화상 | Getty 71.PA.56 |
-| gnat | 요리스 후프나겔, 각다귀와 장미 | Getty 86.MV.527.45 |
+| table | 필리프 루소, 햄이 있는 정물 | The Met 1982.320 |
 | moth | 얀 반 케설, 나비와 벌레와 까치밥 | Getty (object 103R6G) |
 | halo | 아치 액자의 금박 | The Met 1975.1.42b |
-| f0~f4 | 액자 | The Met 1975.1.2349, .2549, .2351, .2122, .2297 |
+| f0 | 금테 액자 | Rijksmuseum SK-L-7015 |
+| f1~f4 | 액자 | The Met 1975.1.2549, .2351, .2122, .2297 |
 
-`c0~c2`, `c0f~c2f` (컵라면) 와 `console` (게임기) 은 직접 만듦.
+`c0~c2`, `c0f~c2f`, `spill`, `stream` (컵라면과 국물과 물줄기), `mark` (손자국), `console` (게임기) 은 직접 만듦.
+
+`src/art/s/` 는 폰에 보내는 작은 그림. `art/` 의 조각을 고치면 같이 다시 줄일 것 (폭 600 넘으면 0.6배, 나머지 0.75배, `b0~b2` 는 제외).
