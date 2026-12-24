@@ -19,6 +19,7 @@
  * 사용: node scripts/smoke-shell-i18n.mjs [--bless]
  */
 import { launchOrSkip } from './lib/browser.mjs';
+import { untilTrue } from './lib/settle.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -107,6 +108,9 @@ for (const [code, page] of PAGES) {
   const tab = await ctx.newPage();
   const res = await tab.goto(`http://127.0.0.1:${PORT_IN_USE}/${page}`, { waitUntil: 'domcontentloaded' });
   /* 이름은 말 묶음이 온 뒤에 정해진다. 받아오기가 끝날 시간을 준다. */
+  /* 바쁜 기계는 스크립트가 다 오기도 전에 아래 시간이 지나 안 보고 통과. 다 온 뒤부터 지켜보기 */
+  await untilTrue(tab, () => document.readyState === 'complete');
+  /* 재움-의도: 늦게 새는 한국어를 지켜보는 시간. 0개가 합격이라 사라지기를 기다리면 잠깐 뜬 한국어를 놓침 */
   await tab.waitForTimeout(3500);
   /* ★ **여기서 0 은 없다가 아니라 안 봤다일 수 있다** (2026-08-21).
    * 이 검사의 통과 조건이 <b>보이는 한글 0개</b>다. 그래서 장이 404 라 화면이 비면

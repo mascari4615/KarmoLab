@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WAIT } from './lib/waits.mjs';
-import { untilRead as readUntil, untilTrue } from './lib/settle.mjs';
+import { untilRead as readUntil } from './lib/settle.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '..');
@@ -36,7 +36,7 @@ const check = (name, condition, detail) => {
    시간 상한 (12분) 을 넘겨 빨강이 아니라 못 돌림이 됨 */
 const untilRead = (page, read, accept, options) =>
   readUntil(page, read, accept, failures.length ? { ...options, max: WAIT / 4 } : options);
-/** 1초 내리 그 수인가 (250ms 마다 읽을 때). 다시 붙은 직후 서버가 옛 연결의 닫힘을 뒤늦게 처리하면 한 번 더 빠졌다 돌아옴 */
+/** 1초 내리 그 수인가 (250ms 마다 읽을 때). 창이 다시 붙는 순간 커서를 다 지웠다 새로 그리는 깜빡임을 답으로 안 읽음 */
 const steady = (want) => {
   let calm = 0;
   return (n) => { calm = n === want ? calm + 1 : 0; return calm >= 4; };
@@ -56,6 +56,7 @@ let registerKarmolabApi;
 let express;
 let stores;
 let rooms;
+let IDLE_MS;
 try {
   express = require_('express');
   ({ registerKarmolabApi } = require_(dist));
@@ -67,6 +68,7 @@ try {
   };
   // 라우트가 쓰는 것과 **같은 하나**를 든다. 다른 것을 들면 여기서 뺀 사람이 저기 남는다.
   rooms = require_(path.join(KARMOLAB_BOT, 'dist/src/services/karmolab-rooms.js')).getKarmolabRoomStore();
+  ({ IDLE_MS } = require_(path.join(KARMOLAB_BOT, 'dist/src/services/karmolab-rooms.js')));
 } catch (error) {
   cantRun(`karmolab-bot 빌드 산출물을 못 불렀다: ${error.message}`);
 }
@@ -168,17 +170,19 @@ try {
   const before = rooms.members('home').map((m) => m.id);
   check('방 인원', before.length === 2, `방에 둘이 있어야 하는데 ${before.length}명 (${before.join(', ')})`);
   for (const id of before) rooms.leave('home', id);
-  /* 본 그 순간의 답을 단언에 넘김. 다시 재면 그새 스스로 돌아온 커서를 남은 커서로 읽음 */
-  const gone = await untilTrue(b.page, () => document.querySelectorAll('.kl-cursor').length === 0);
-  check('잘림 반영', gone, '서버에서 뺐는데 B 화면에 커서가 남아 있다');
+  await b.page.waitForFunction(() => document.querySelectorAll('.kl-cursor').length === 0, null, { timeout: 5000 }).catch(() => {});
+  check('잘림 반영', (await b.page.evaluate(cursors)) === 0, '서버에서 뺐는데 B 화면에 커서가 남아 있다');
 
   /* 여기서부터가 이 검사의 이유다. **마우스를 안 움직인다**. 잘린 창은 가만히 있어도
      스스로 돌아와야 한다(살아 있다고 말하는 주기 신호 + 없다는 답에 대한 재입장). */
+  /* A 가 돌아온 0.3초쯤 뒤 B 도 돌아오며 제 화면을 비웠다 다시 그림. 본 직후 한 번 더 재면 그 틈의 0 을 읽음 */
   const returned = await untilRead(b.page, () => b.page.evaluate(cursors), steady(1), { interval: 250, max: Math.max(WAIT, 20000) });
   check('스스로 재입장', returned === 1, '잘린 뒤 20초가 지나도 A 커서가 안 돌아왔다 (재입장 없음)');
   /* 둘 다 돌아온다. 다만 주기 신호가 창마다 다른 순간에 울린다. A 가 보인다와
      둘 다 방에 있다를 같은 시각으로 묶으면 검사가 순서를 가정하는 것이 된다. */
-  const after = await untilRead(b.page, () => rooms.members('home').length, steady(2), { interval: 250, max: Math.max(WAIT, 15000) });
+  const deadline = Date.now() + 15000;
+  while (rooms.members('home').length < 2 && Date.now() < deadline) await b.page.waitForTimeout(250);
+  const after = rooms.members('home').length;
   check('서버 인원', after === 2, `재입장 뒤에도 방 인원이 ${after}명 (둘 다 스스로 안 돌아왔다)`);
 
   // ③ 창을 떠나면 이제 안 보인다가 반드시 나간다. 안 나가면 남의 화면에 멈춘 커서가 남는다.
@@ -218,7 +222,9 @@ try {
   };
   const t2 = await openTab();
   const t3 = await openTab();
-  const asOne = await untilRead(t3, mine, steady(1), { interval: 250 });   // 1초 내리 한 명이어야 뽑기가 끝난 것
+  /* 1초 내리 한 명이어야 뽑기가 끝난 것. 기다리기는 서버의 침묵 시한 절반까지만.
+     더 기다리면 뽑기가 안 서도 조용한 뒤 탭들이 방에서 빠져 한 명으로 읽힘 (CI 상한 30초에서 확인) */
+  const asOne = await untilRead(t3, mine, steady(1), { interval: 250, max: Math.min(WAIT, IDLE_MS / 2) });
   /* 사람 수는 커서만의 이야기가 아니다. 접속자 수와 채팅 지금 여기도 같은 사람으로
      묶여야 한다 (change.identity-one). 탭 셋이 열려 있는 지금 재는 것이 가장 정직하다. */
   const onlineOf = (page) =>

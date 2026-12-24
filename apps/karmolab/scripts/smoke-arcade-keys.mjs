@@ -10,7 +10,7 @@
  *   ③ 엔터가 **진짜로 둔다** (판이 바뀐다)
  *   ④ 키로 놀 수 있는 놀이가 몇 개인가. 그림판만 쓰는 놀이는 손이 그대로 마우스다
  */
-import { untilTrue, untilSettled } from './lib/settle.mjs';
+import { untilRead, untilTrue, untilSettled } from './lib/settle.mjs';
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
 import { WAIT } from './lib/waits.mjs';
@@ -35,6 +35,31 @@ const br = await chromium.launch();
 const p = await (await br.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 try {
   await p.route('**/__dev', (r) => r.abort());
+  /* 프레임 간격 조절 손잡이. `__frameGapMs` 보다 촘촘한 프레임은 건너뛰고, 놀이에 준 프레임의 간격을 적어 둠. 0 이면 그대로 */
+  await p.addInitScript(() => {
+    window.__frameGapMs = 0;
+    window.__frameGaps = [];
+    const realRequest = window.requestAnimationFrame.bind(window);
+    const realCancel = window.cancelAnimationFrame.bind(window);
+    const waiting = new Map();
+    let served = 0;
+    let lastId = 0;
+    window.requestAnimationFrame = (callback) => {
+      const id = lastId += 1;
+      const onFrame = (now) => {
+        if (now !== served) {
+          if (now - served < window.__frameGapMs) { waiting.set(id, realRequest(onFrame)); return; }
+          window.__frameGaps.push(now - served);
+          served = now;
+        }
+        waiting.delete(id);
+        callback(now);
+      };
+      waiting.set(id, realRequest(onFrame));
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => { realCancel(waiting.get(id)); waiting.delete(id); };
+  });
   const res = await p.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 20000 });
   if (!res || !res.ok()) cantRun = `dev 서버가 안 뜬다 (${PAGE})`;
 } catch (e) {
@@ -74,6 +99,8 @@ const openGame = async (id) => {
   await p.waitForSelector(`[data-solo="${id}"]`, { state: 'visible', timeout: 20000 });
   await p.click(`[data-solo="${id}"]`);
   await p.waitForFunction(() => document.querySelector('#acIntro')?.style.display === 'none', null, { timeout: 20000 });
+  /* 놀이 조각을 받는 동안은 앞 놀이의 판이 그대로 서 있음. 아래 두 기다림이 그 판을 보고 지나가지 않게 */
+  await untilTrue(p, (gameId) => window.__arcade?.game === gameId, { args: id });
   /* ★ **150ms 재우고 키를 누르면 판마다 다른 놀이가 빨개진다** (2026-08-16, 실측).
      소개가 사라진 뒤에도 판은 아직 그려지는 중이다. 그때 화살표를 누르면 아무 데도 안 간다.
      같은 날 CI 는 `president` 가, 내 자리는 `한붓그리기` 가 빨갰다(둘 다 제품은 멀쩡).
@@ -333,7 +360,8 @@ if (!cantRun) {
     ['airhockey', () => window.__arcade?.state?.paddles?.[0]?.x]
   ]) {
     await openGame(id);
-    await p.waitForTimeout(400);
+    /* 라켓 자리가 숫자로 선 뒤부터 잼 */
+    await untilRead(p, () => p.evaluate(read), (at) => typeof at === 'number');
     /* **벽 안쪽에서 재야 한다.** 한 방향으로 계속 밀면 라켓이 벽에 붙어 시간에 비례가
        깨진 것처럼 보인다(실측: 22.4 → 10.6 은 라켓이 아니라 벽이 낸 수다).
        그래서 오른쪽으로 잠깐, 왼쪽으로 그 두 배. 가운데를 오가며 잰다. */
@@ -360,29 +388,37 @@ if (!cantRun) {
        곧 시간이라 둘이 똑같아 보인다(되돌려 봤더니 안 빨개졌다). 그래서 **프레임률을 실제로
        떨어뜨려** 같은 시간 동안 얼마나 가는지 본다. 시간으로 움직이면 거의 같고,
        프레임 수로 움직이면 느려진 만큼 덜 간다. */
-    const cdp = await p.context().newCDPSession(p);
-    const run = async (rate) => {
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    const run = async (gapMs) => {
+      await p.evaluate((ms) => { window.__frameGapMs = ms; window.__frameGaps = []; }, gapMs);
       const a = await p.evaluate(read);
       await p.keyboard.down('ArrowRight');
       await p.waitForTimeout(400);
       await p.keyboard.up('ArrowRight');
-      /* 재움-의도: CPU 감속별로 같은 0.15초의 추가 이동량을 읽어 프레임 종속 여부를 비교한다. */
+      /* 재움-의도: 프레임 간격별로 같은 0.15초의 추가 이동량을 읽어 프레임 종속 여부를 비교한다. */
       await p.waitForTimeout(150);
       const b = await p.evaluate(read);
+      const gaps = await p.evaluate(() => window.__frameGaps);
       await p.keyboard.down('ArrowLeft');
       await p.waitForTimeout(400);
       await p.keyboard.up('ArrowLeft');
       await p.waitForTimeout(150);
-      return Math.abs(b - a);
+      return { moved: Math.abs(b - a), frames: gaps.length, widest: Math.max(0, ...gaps) };
     };
-    const slowdownRatio = await bestOf(
-      async () => ({ fast: await run(1), slow: await run(8) }),
-      (r) => r.slow > r.fast * 0.6,
-    );
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    check(`${id}: 화면이 느려져도 같은 속도다 (프레임 수 X)`, slowdownRatio.hit,
-      `보통 ${slowdownRatio.last.fast.toFixed(1)}, 8배 느린 화면 ${slowdownRatio.last.slow.toFixed(1)} (${slowdownRatio.tries}판째)`);
+    /* 놀이는 0.25초 넘게 벌어진 프레임의 시간을 버리므로(`key-drive.ts`) 그 판은 못 잰 판.
+       프레임 수가 반으로 안 줄어든 판도 둘을 못 가름. CPU 를 8배 늦추던 방식은 바쁜 기계에서 그 0.25초를 넘겼음 */
+    const isMeasured = ({ fast, slow }) => slow.widest <= 250 && slow.frames <= fast.frames / 2;
+    const pairs = [];
+    for (let i = 0; i < 6 && pairs.filter(isMeasured).length < 3; i += 1) {
+      pairs.push({ fast: await run(0), slow: await run(120) });
+      const now = pairs.at(-1);
+      if (isMeasured(now) && now.slow.moved > now.fast.moved * 0.6) break;
+    }
+    await p.evaluate(() => { window.__frameGapMs = 0; });
+    const measured = pairs.filter(isMeasured);
+    const shown = measured.at(-1) ?? pairs.at(-1);
+    const detail = `보통 ${shown.fast.moved.toFixed(1)} (${shown.fast.frames}장), 뜸한 화면 ${shown.slow.moved.toFixed(1)} (${shown.slow.frames}장, 가장 벌어진 틈 ${shown.slow.widest.toFixed(0)}ms) (${pairs.length}판째)`;
+    if (measured.length === 0) console.log(`  [-] ${id}: 이 기계의 화면이 너무 느려 프레임 종속 여부는 못 쟀음. ${detail}`);
+    else check(`${id}: 화면이 느려져도 같은 속도다 (프레임 수 X)`, shown.slow.moved > shown.fast.moved * 0.6, detail);
     /* **마우스가 밀려나지 않았나** (TASK-KL-317). 키를 넣으면서 마우스 길을 끊으면
        고친 게 아니라 바꾼 것이다. 둘 다 살아야 한다. 판 위를 한 번 지나가 본다. */
     /* 판을 화면 안으로 끌어온 **뒤** 자리를 잰다. 안 그러면 화면 밖 좌표에 마우스를 두고

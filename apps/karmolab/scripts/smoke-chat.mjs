@@ -310,10 +310,19 @@ try {
   check('입력칸', (await a.page.inputValue('#klChatInput')) === '', '보낸 뒤에도 입력칸에 글자가 남아 있다');
 
   // ⑥ 연달아 치면 막고, **왜 막혔는지가 화면에 뜬다**. 조용히 안 보내지는 게 제일 나쁘다.
-  await a.page.fill('#klChatInput', '연달아');
-  await a.page.press('#klChatInput', 'Enter');
-  await a.page.waitForFunction(() => (document.querySelector('#klChatStatus')?.textContent || '').length > 0, null, { timeout: WAIT });
-  const status = (await a.page.locator('#klChatStatus').textContent()) ?? '';
+  // 막는 간격은 1.2초. 느린 기계는 두 번째 말이 그보다 늦게 닿아 그냥 보내지므로, 막힐 때까지 바로 이어 보냄
+  const statusOf = async () => (await a.page.locator('#klChatStatus').textContent()) ?? '';
+  let status = '';
+  for (let i = 0; i < 8 && status === ''; i += 1) {
+    await a.page.fill('#klChatInput', `연달아 ${i + 1}`);
+    await a.page.press('#klChatInput', 'Enter');
+    await a.page.waitForFunction(
+      () => (document.querySelector('#klChatStatus')?.textContent || '') !== '' || document.querySelector('#klChatInput')?.value === '',
+      null,
+      { timeout: WAIT },
+    );
+    status = await statusOf();
+  }
   check('막힌 이유', /천천히|기다|쉬/.test(status), `막혔는데 이유가 안 보인다: ${JSON.stringify(status)}`);
 
   // ⑦ 닫아 두면 새 줄이 안 읽음으로 쌓인다. 켜 두고 딴짓하는 자리라 이게 없으면 아무도 안 본다.

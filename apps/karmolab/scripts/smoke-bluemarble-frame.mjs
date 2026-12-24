@@ -11,6 +11,7 @@
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
 import { untilSettled } from './lib/settle.mjs';
+import { WAIT } from './lib/waits.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -27,13 +28,11 @@ const check = (ok, why) => {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 await page.goto(`${BASE}#bluemarble`, { waitUntil: 'domcontentloaded' });
-await page.waitForSelector('.bm-canvas', { timeout: 20000 });
-// 제목이 다 떠오를 때까지 (1.4초에 걸쳐 나타난다)
-await page.waitForTimeout(2400);
 
 /* ① 제목이 실제로 크게 그려졌는가. 캔버스에서 밝은 점이 걸친 가로 범위를 잰다 */
-const title = await page.evaluate(() => {
+const measureTitle = (untilShown) => {
   const cv = document.querySelector('.bm-canvas');
+  if (!cv) return null;
   const c = cv.getContext('2d', { willReadFrequently: true });
   const h = cv.height;
   const w = cv.width;
@@ -63,8 +62,14 @@ const title = await page.evaluate(() => {
       lit += 1;
     }
   }
-  return { span: max > min ? (max - min) / w : 0, lit, w };
-});
+  const measured = { span: max > min ? (max - min) / w : 0, lit, w };
+  return !untilShown || (measured.span > 0.6 && measured.lit > 60) ? measured : null;
+};
+/* 제목은 처음 몇 초만 떠 있다 진다 (1.4초에 걸쳐 나타나 4.6초부터 잦아듦). 바쁜 기계는 캔버스를 보고 나서 재면
+   이미 진 뒤라, 캔버스가 서기 전부터 그림마다 재다가 다 떠오른 그림을 잡음. 끝내 안 뜨면 마지막 그림으로 판정 */
+const titleShown = page.waitForFunction(measureTitle, true, { timeout: 20000 + WAIT }).then((shown) => shown.jsonValue(), () => null);
+await page.waitForSelector('.bm-canvas', { timeout: 20000 });
+const title = (await titleShown) ?? await page.evaluate(measureTitle, false);
 if (process.env.DEBUG) console.log('[dbg] 제목:', title);
 /* ★ **한글 글꼴은 안 올 수도 있다. 그건 설계다** (2026-08-14).
    `css/fonts.css` 의 한글 조각은 `font-display: optional` 이다. 첫 화면을 늦추지 않으려고

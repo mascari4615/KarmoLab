@@ -103,6 +103,12 @@ check(await radioChip.count(), '겹 단추 목록에 라디오가 있어야 한�
 /* ② 켜면 목록을 받아 말한다 */
 const canvas = page.locator('.bm-canvas');
 const before = await canvas.screenshot();
+/* 이 말은 방송이 울리면 곧 다음 말로 바뀜. 바쁜 기계는 바뀐 뒤에야 물어서 놓침. 누르기 전부터 나온 말을 다 적어 둠 */
+await page.evaluate(() => {
+  const line = document.querySelector('.bm-line');
+  window.__said = [];
+  new MutationObserver(() => window.__said.push(line.textContent)).observe(line, { childList: true });
+});
 await radioChip.click({ force: true });
 /* ★ **못 기다렸으면 그 말을 하라. 죽지 말고** (2026-08-16, 실측). 여기서 15초를 넘기면
    Playwright 가 예외를 던지고 검사가 **통째로 죽었다**. 라이브 점검 20개 요약에는
@@ -113,10 +119,7 @@ await radioChip.click({ force: true });
 /* 맞은 순간의 글을 그대로 받아 둔다. 다시 읽으면 저절로 울린 곳이 실패해
    "그 자리는 지금 아무도 방송하지 않습니다" 로 이미 바뀌어 있었음 (CI 2026-11-01, 방송 readyState 0) */
 const seen = await page
-  .waitForFunction(() => {
-    const text = document.querySelector('.bm-line')?.textContent || '';
-    return /방송 중|못 받았/.test(text) ? text : false;
-  }, undefined, {
+  .waitForFunction(() => window.__said.find((text) => /방송 중|못 받았/.test(text)) || false, undefined, {
     timeout: 15000,
   })
   .then((handle) => handle.jsonValue())

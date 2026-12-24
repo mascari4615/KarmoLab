@@ -121,9 +121,14 @@ await page.addInitScript(() => {
     box.rafBy[at] = (box.rafBy[at] || 0) + 1;
     return realRaf.call(window, cb);
   };
+  /* 느린 기계는 예약도 덜 함. 느린 바퀴 뒤의 멀쩡한 바퀴가 는 것으로 읽힘. 그린 장수를 같이 세어 60장 기준으로 환산 */
+  let frames = 0;
+  const beat = () => { frames += 1; realRaf.call(window, beat); };
+  beat();
   realSetInterval(() => {
-    box.rafLoops = rafCalls;
+    box.rafLoops = Math.round((rafCalls * 60) / Math.max(1, frames));
     rafCalls = 0;
+    frames = 0;
     box.ticks += 1;
   }, 1000);
 });

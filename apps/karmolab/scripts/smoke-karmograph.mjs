@@ -2644,7 +2644,9 @@ const phoneAtRest = async (m, up) => {
 await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 있다 (KL-271)', async () => {
   /* 실측 2026-08-14(폰): 오른쪽 끝 카드를 고르면 도구 줄이 화면 밖으로 나갔다(오른쪽 472 > 390) . 
      복제, 지우기가 통째로 사라진다. 위쪽 끝에서는 이미 아래로 뒤집게 돼 있었다. */
-  const ph = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  // 브라우저 언어가 한국어가 아니면 언어 안내 띠가 load 뒤 한가할 때 끼어들어 판을 51px 밀어냄.
+  // 첫 카드를 고른 뒤에 오면 다음 카드가 시트 밑으로 들어가 안 눌림. 언제 올지 몰라 멎기로는 못 기다리므로, 띠가 안 뜨는 한국어로 고정
+  const ph = await browser.newContext({ serviceWorkers: 'block', locale: 'ko-KR', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const m = await ph.newPage();
   await m.goto(URL, { waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
@@ -2674,12 +2676,14 @@ await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 �
     await m.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
     await untilTrue(m, (want) => (document.querySelector('.ck-node.is-selected')?.textContent || '').includes(want)
       && Boolean(document.querySelector('.km-root').dataset.kmPan), { args: label });
-    const bar = await untilRested(m, () => m.evaluate(() => {
+    const bar = await untilRested(m, () => m.evaluate((want) => {
       const el = document.querySelector('.km-mini');
       if (!el || el.classList.contains('hidden')) return null;
+      // 누른 것이 빗나가면 앞 카드가 골라진 채. 그 도구 줄을 재면 이 카드는 안 재고 통과
+      if (!(document.querySelector('.ck-node.is-selected')?.textContent || '').includes(want)) return null;
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: innerWidth, vh: innerHeight };
-    }));
+    }, label));
     if (!bar) throw new Error(`${label} 을 골랐는데 도구 줄이 없다`);
     if (bar.right > bar.vw + 1 || bar.left < -1) throw new Error(`${label} 에서 도구 줄이 옆으로 넘친다: ${Math.round(bar.left)}~${Math.round(bar.right)} / ${bar.vw}`);
     if (bar.top < -1 || bar.bottom > bar.vh + 1) throw new Error(`${label} 에서 도구 줄이 위아래로 넘친다: ${Math.round(bar.top)}~${Math.round(bar.bottom)} / ${bar.vh}`);
@@ -5529,8 +5533,15 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   // 폰에서 노드를 만드는 길은 **빈 곳 두 번 두드리기**다(툴바에 만들기 버튼은 없다).
   const cx = canvas.x + canvas.width * 0.5;
   const cy = canvas.y + canvas.height * 0.45;
-  await m.touchscreen.tap(cx, cy);
-  await m.touchscreen.tap(cx, cy);
+  /* 빈 판에서는 첫 두드림에 시트가 올라오며 곧 이 자리를 덮음. 하나씩 보내면 바쁜 기계에서 둘째가
+     시트에 먹히므로 넷을 한꺼번에 보내고, 떼고 다시 댄 사이는 시각으로 찍음 */
+  const tapTwice = (x, y) => {
+    const t = Date.now() / 1000 - 0.2;
+    return Promise.all([['touchStart', 0], ['touchEnd', 0.03], ['touchStart', 0.13], ['touchEnd', 0.16]]
+      .map(([type, at]) => cdp.send('Input.dispatchTouchEvent',
+        { type, timestamp: t + at, touchPoints: type === 'touchStart' ? [{ x, y }] : [] })));
+  };
+  await tapTwice(cx, cy);
   if (await untilRead(m, () => m.locator('.ck-node').count(), (n) => n > 0) === 0) {
     // 두드리기로 안 생기면 손가락만 쓰는 사람은 **노드를 못 만든다**. 그 자체가 결함이다.
     throw new Error('폰에서 빈 곳을 두 번 두드려도 노드가 안 생긴다');
@@ -5577,8 +5588,7 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   }
   const low = await m.locator('.km-canvas').boundingBox();
   const cards = await m.locator('.ck-node').count();
-  await m.touchscreen.tap(low.x + low.width * 0.5, low.y + low.height * 0.78);
-  await m.touchscreen.tap(low.x + low.width * 0.5, low.y + low.height * 0.78);
+  await tapTwice(low.x + low.width * 0.5, low.y + low.height * 0.78);
   await untilRead(m, () => m.locator('.ck-node').count(), (n) => n > cards);
   await phoneAtRest(m, true);
   const cover = await untilSettled(m, () => m.evaluate(() => {

@@ -28,11 +28,14 @@ const browser = await chromium.launch();
 const context = await browser.newContext();
 await context.route('https://bot.mascari4615.com/**', (route) => route.abort());
 await context.addInitScript(() => {
-  window.__tick = { interval: 0, raf: 0, timeout: 0 };
+  window.__tick = { interval: 0, raf: 0, timeout: 0, frames: 0 };
   const si = window.setInterval.bind(window);
   window.setInterval = (fn, ms, ...rest) => si(() => { window.__tick.interval += 1; fn(); }, ms, ...rest);
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (fn) => raf((t) => { window.__tick.raf += 1; fn(t); });
+  /* 느린 기계는 장수가 줄어 도는 고리도 덜 불림. 그린 장수를 같이 세어 둠 */
+  const beat = () => { window.__tick.frames += 1; raf(beat); };
+  beat();
   const st = window.setTimeout.bind(window);
   window.setTimeout = (fn, ms, ...rest) => st(() => { window.__tick.timeout += 1; typeof fn === 'function' && fn(); }, ms, ...rest);
 });
@@ -48,7 +51,9 @@ async function sample(label) {
   const before = await page.evaluate(() => ({ ...window.__tick }));
   await page.waitForTimeout(2000);   // 재움-의도: 이 2초 동안 콜백이 몇 번 불리나가 잰 값
   const after = await page.evaluate(() => ({ ...window.__tick }));
-  const delta = { interval: after.interval - before.interval, raf: after.raf - before.raf, timeout: after.timeout - before.timeout };
+  // rAF 는 120장 (60fps × 2초) 기준으로 환산. 문턱과 같은 잣대
+  const raf = Math.round(((after.raf - before.raf) * 120) / Math.max(1, after.frames - before.frames));
+  const delta = { interval: after.interval - before.interval, raf, timeout: after.timeout - before.timeout };
   console.log(`${label.padEnd(28)} interval ${String(delta.interval).padStart(5)}, rAF ${String(delta.raf).padStart(5)}, timeout ${String(delta.timeout).padStart(5)}  (2초 동안)`);
   return delta;
 }
@@ -66,7 +71,13 @@ async function assertSamePage(where) {
   }
 }
 
-const base = await sample('첫 화면 (아무것도 안 열고)');
+// 느린 기계는 첫 화면의 타이머가 덜 걸린 채로 재서, 늦게 걸린 것이 위젯이 남긴 것으로 보임. 두 번 재서 같을 때까지
+let base = await sample('첫 화면 (아무것도 안 열고)');
+for (let i = 0; i < 6; i += 1) {
+  const before = base;
+  base = await sample('첫 화면 다시');
+  if (Math.abs(base.interval - before.interval) <= 4) break;
+}
 
 const failures = [];
 
