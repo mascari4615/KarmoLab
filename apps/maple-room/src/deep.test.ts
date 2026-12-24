@@ -7,7 +7,7 @@ import type { LolGame } from './games/lol/log.ts';
 import type { RecentGame } from './games/tft/recent.ts';
 
 const T = '2026-12-20', ms = (d: string, h = 21) => Date.parse(`${d}T${String(h).padStart(2, '0')}:00:00+09:00`);
-const past = (id: string, more: Partial<Past> = {}): Past => ({ id, members: [id], racing: true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
+const past = (id: string, more: Partial<Past> = {}): Past => ({ id, members: [id], racing: () => true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
 const lol = (id: string, d: string, more: Partial<LolGame> = {}, h = 21): LolGame => ({ id, at: ms(d, h), q: 'aram', w: 1, k: 5, d: 5, a: 5, c: 1, t: 100, s: 1200, dm: 1000, dr: 2, ...more });
 const tft = (id: string, d: string, p: number, more: Partial<RecentGame> = {}): RecentGame => ({ id, at: ms(d), p, ...more });
 const ask = (more = {}) => ({ ...DEEP_ALL, ...more });
@@ -43,7 +43,7 @@ describe('판이 있는 게임', () => {
   it('견줄 것: 친구 평균은 다섯 판부터, 친구를 고르면 그 친구가 없던 판', () => {
     assert.equal(see().vs, undefined);
     const many = (id: string, w: 0 | 1, n: number) => past(id, { lol: Array.from({ length: n }, (_, i) => lol(`${id}${i}`, '2026-12-17', { w }, i)) });
-    const ps = [a, many('c', 1, 5), many('d', 0, 10), many('e', 0, 4), { ...many('w', 0, 9), racing: false }];
+    const ps = [a, many('c', 1, 5), many('d', 0, 10), many('e', 0, 4), { ...many('w', 0, 9), racing: () => false }];
     assert.deepEqual([deepPlays(ps, 'a', 'lol', ask(), T)!.vs!.n, deepPlays(ps, 'a', 'lol', ask(), T)!.vs!.stat.v], [2, 0.5]);
     const c = many('c', 1, 8), half = past('h', { lol: c.lol.slice(0, 3) });
     assert.deepEqual([deepPlays([c, half], 'c', 'lol', ask({ f: 'h' }), T)!.vs].map((x) => [x!.k, x!.n]), [['without', 5]]);
@@ -71,7 +71,7 @@ describe('판이 있는 게임', () => {
 
 describe('날마다 재는 게임', () => {
   it('메이플: 전날 기록이 없는 날은 빼고, 하루 1등은 겨루는 친구끼리', () => {
-    const p = (id: string, g: number[], racing = true) => past(id, { racing, level: { maple: new Map([['2026-12-16', 200], ['2026-12-17', 201], ['2026-12-18', 202], ['2026-12-20', 205]]), loa: new Map() }, gains: new Map([['2026-12-17', g[0]!], ['2026-12-18', g[1]!]].filter(([, v]) => v) as Array<[string, number]>) });
+    const p = (id: string, g: number[], racing = true) => past(id, { racing: () => racing, level: { maple: new Map([['2026-12-16', 200], ['2026-12-17', 201], ['2026-12-18', 202], ['2026-12-20', 205]]), loa: new Map() }, gains: new Map([['2026-12-17', g[0]!], ['2026-12-18', g[1]!]].filter(([, v]) => v) as Array<[string, number]>) });
     const d = deepDays([p('a', [10, 0]), p('b', [5, 7]), p('w', [99, 99], false)], 'a', 'maple', ask(), T)!;
     assert.deepEqual(d.days, [{ d: '2026-12-17', v: 10, lv: 201, at: 1 }, { d: '2026-12-18', v: 0, lv: 202 }]);
     assert.deepEqual([d.stat!.sum, d.stat!.firsts, d.stat!.on, d.stat!.run, d.vs!.stat.avg], [10, 1, 1, 1, 6]);

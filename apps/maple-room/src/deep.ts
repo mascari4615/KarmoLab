@@ -108,7 +108,7 @@ export function deepPlays(all: Past[], id: string, game: 'lol' | 'tft', ask: Dee
   const met = (p: Past, x: Play) => playsOf(p, game).by.has(x.id), out = ask.q ? 0 : mine.list.filter((x) => odd(x) && fits(x, 'q') && near(x)).length;
   // 상대 편으로 만난 판은 「없을 때」 도 「친구 없이」 도 아님
   const alone = pal ? mine.list.filter((x) => fits(x) && !met(pal, x)) : [];
-  const rivals = pal ? [] : others.filter((p) => p.racing).flatMap((p) => { const l = playsOf(p, game).list.filter((x) => fits(x)); return l.length >= LEAST ? [statOf(l)!] : []; });
+  const rivals = pal ? [] : others.filter((p) => p.racing(game)).flatMap((p) => { const l = playsOf(p, game).list.filter((x) => fits(x)); return l.length >= LEAST ? [statOf(l)!] : []; });
   const average = (stats: Array<Record<string, number>>) => Object.fromEntries(Object.keys(stats[0]!).map((k) => [k, mean(stats.flatMap((s) => (s[k] === undefined ? [] : [s[k]])))]));
   const vs = pal ? (alone.length >= LEAST ? { k: 'without', n: alone.length, stat: statOf(alone)! } : undefined) : rivals.length ? { k: 'friends', n: rivals.length, stat: average(rivals) } : undefined;
 
@@ -189,8 +189,8 @@ export function deepDays(all: Past[], id: string, game: 'maple' | 'steam' | 'loa
   const whole = new Map(all.filter(has).map((p) => [p.id, dayValues(p, game, today, app, start)]));
   const inSpan = (x: Day) => !span || (x.d >= span.from && x.d <= span.to), fits = (x: Day) => inSpan(x) && (ask.y < 0 || weekday(x.d) === ask.y);
   const cuts = new Map([...whole].map(([k, l]) => [k, l.filter(fits)])), list = cuts.get(id) ?? [];
-  const racers = all.filter((p) => p !== me && p.racing && cuts.has(p.id)), on = new Map(racers.map((p) => [p.id, new Map(cuts.get(p.id)!.map((x) => [x.d, x.v]))]));
-  const racing = me.racing && racers.length > 0;
+  const racers = all.filter((p) => p !== me && p.racing(game) && cuts.has(p.id)), on = new Map(racers.map((p) => [p.id, new Map(cuts.get(p.id)!.map((x) => [x.d, x.v]))]));
+  const racing = me.racing(game) && racers.length > 0;
   // 그날 기록이 있는 친구가 나뿐이면 등수가 없음
   const raced = (d: string) => racing && racers.some((p) => on.get(p.id)!.has(d)), against = list.filter((x) => raced(x.d)).length;
   const days = list.map((x) => ({ ...x, ...(x.v > 0 && raced(x.d) ? { at: 1 + racers.filter((p) => (on.get(p.id)!.get(x.d) ?? 0) > x.v).length } : {}) }));

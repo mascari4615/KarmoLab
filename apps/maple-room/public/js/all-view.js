@@ -204,7 +204,7 @@ function tftBoard(room, list, ui, now) {
     { k: 'last', name: '꼴찌', low: true, out, val: s((r) => r.list.filter((n) => n === 8).length), txt: s((r) => `${r.list.filter((n) => n === 8).length}번`) },
     { k: 'star', name: '3성', val: s((r, m) => x.people[m.id]?.stars ?? 0), txt: (m) => (x.people[m.id]?.stars === null ? '-' : `${x.people[m.id]?.stars ?? 0}번`) },
     { k: 'week', name: `${WEEK_DAYS}일 판`, val: s((r) => r.week), txt: s((r) => `${r.week}${r.weekMore ? '+' : ''}판`) },
-  ];
+  ].map((c) => ({ ...c, out: (m) => Boolean(m.watch || c.out?.(m)) }));
   const who = (m) => { const r = sum.get(m); return `${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${m.note ? `${esc(m.note)}, ` : ''}${gamesNote(room, m, r)}${fails(m)}</small></span>`; };
   return inside(`<div class="a-sec">${head('순위표', `최근 ${RECENT_GAMES}판 기준${some10 && list.some((m) => sum.get(m) && few(m)) ? `, 평균 순위는 ${ENOUGH}판부터` : ''}`, deepHash('tft', list[0].id))}${table(cols, list, ui.sort, who)}</div>`);
 }
@@ -281,7 +281,8 @@ function mapleBoard(list, d, ui) {
   const e = (f) => (m) => { const v = d.exp[m.id]; return v ? f(v) : null; };
   const pace = paces(d);
   const gold = new Map((d.medals?.counts ?? []).map((c) => [c.memberId, c.gold]));
-  const power = (m) => lastPoint(m)?.power ?? null;
+  // 끝난 시즌은 다른 칸처럼 끝날까지의 값
+  const power = (m) => (d.season?.over ? m.series.findLast((p) => p.d <= d.seasonEnd) : lastPoint(m))?.power ?? null;
   const cols = [
     { k: 'exp', name: '레벨', val: e((v) => Number(v.totalExp)), txt: e((v) => `${v.lv}<small>${Number(v.rate ?? 0).toFixed(1)}%</small>`) },
     { k: 'today', name: d.season?.over ? md(d.seasonEnd) : '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },

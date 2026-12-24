@@ -11,15 +11,15 @@ g.matchMedia ??= () => ({ matches: false });
 g.addEventListener ??= () => {};
 g.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 g.CSS ??= { escape: (s: string) => s };
-g.document = { getElementById: () => null, addEventListener() {}, querySelector: () => null, body: { append() {}, dataset: {} }, activeElement: null, createElement: () => { const n = node(); made.push(n); return n; } };
+g.document = { getElementById: () => null, addEventListener() {}, querySelector: () => null, body: { append() {}, dataset: {}, classList: { contains: () => false, toggle() {}, add() {}, remove() {} } }, activeElement: null, createElement: () => { const n = node(); made.push(n); return n; } };
 
 const core = await js('core.js');
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
 let sent: Array<[string, any]> = [], down = new Set<string>();
-let answers: Record<string, unknown> = {}, hold = false;
+let answers: Record<string, unknown> = {}, hold = false, posted: object = { changed: true };
 g.fetch = async (url: string, o: any = {}) => {
   const key = String(url).split('/').slice(3).join('/').split('?')[0]!;
-  if (o.method === 'POST') { sent.push([key, JSON.parse(o.body)]); return { ok: true, status: 200, headers: new Headers(), json: async () => ({ changed: true }) }; }
+  if (o.method === 'POST') { sent.push([key, JSON.parse(o.body)]); return { ok: true, status: 200, headers: new Headers(), json: async () => posted }; }
   sent.push([key, null]);
   // 답이 오면 화면을 다시 그리므로, 받기 횟수만 세는 시험에서는 답을 안 줌
   if (hold) return new Promise(() => {});
@@ -60,6 +60,37 @@ it('방 편집 창: 메이플 친구가 없어도 구경만과 페이서 풀기.
   press(box, 'do', 'pacer');
   await settle();
   assert.deepEqual(sent.filter(([, body]) => body), [['prefs/member', { member: 'b', spectator: false }], ['settings/pacer', { nickname: null }]]);
+});
+
+it('방 편집 창: 되돌리면 설정을 다시 받음, 해제한 뒤 초점은 시즌 단추로, 지워진 지난 시즌은 알림', async () => {
+  setUp();
+  // 되돌린 뒤에는 방도 다시 받음. 여기서는 그 받기가 실패해도 (둘레 화면이 없음) 설정은 받아야 함
+  down.add('');
+  const any: any = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : any), set: () => true, apply: () => any });
+  g.document.getElementById = () => any;
+  const { openEdit } = await js('editroom.js');
+  openEdit();
+  await settle();
+  const box: any = made.find((x) => x.on.click);
+  const looked: string[] = [], find = box.querySelector;
+  box.contains = () => true;
+  box.querySelector = (sel: string) => { looked.push(sel); return find(sel); };
+  g.document.activeElement = { dataset: { do: 'pacer' } };
+  try {
+    sent = [];
+    press(box, 'do', 'pacer');
+    await settle();
+    assert.ok(looked.includes('[data-do="pacer"]'), '누른 것부터 찾음');
+    sent = [];
+    press(box, 'back', 'b');
+    await settle();
+    assert.ok(sent.some(([k, body]) => k === 'members/b/hidden' && body?.hidden === false));
+    assert.ok(sent.some(([k, body]) => k === 'prefs' && !body), '되돌린 친구의 구경만을 다시 받음');
+    posted = { changed: true, dropped: true };
+    press(box, 'do', 'season');
+    await settle();
+    assert.match(box.innerHTML, /가장 오래된 지난 시즌은 지워짐/);
+  } finally { g.document.getElementById = () => null; posted = { changed: true }; g.document.activeElement = null; box.contains = () => false; box.querySelector = find; }
 });
 
 it('다시 그린 뒤 초점: 누른 것, 없어졌으면 가까운 것, 아니면 닫기', async () => {

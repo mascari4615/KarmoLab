@@ -64,7 +64,10 @@ export function lpToday(m, today) {
 }
 const lpMove = (n) => (n ? ` <span class="t-lp ${n > 0 ? 'up' : 'down'}" role="img" aria-label="오늘 ${n > 0 ? '+' : '-'}${Math.abs(n)}LP" title="오늘 ${n > 0 ? '+' : '-'}${Math.abs(n)}LP">${n > 0 ? '▲' : '▼'}${Math.abs(n)}</span>` : '');
 /** 점수 순, 배치 전은 뒤로 */
-export const tftOrder = (members) => [...members].sort((a, b) => Number(tierOf(a).unranked) - Number(tierOf(b).unranked) || (lastPoint(b)?.lv ?? 0) - (lastPoint(a)?.lv ?? 0));
+/** 구경만 하는 친구는 맨 아래. 번호 없이 「구경 중」 */
+export const watchLast = (list, of = (x) => x) => [...list.filter((x) => !of(x).watch), ...list.filter((x) => of(x).watch)];
+export const WATCH = '<small class="gm">구경 중</small>';
+export const tftOrder = (members) => watchLast([...members].sort((a, b) => Number(tierOf(a).unranked) - Number(tierOf(b).unranked) || (lastPoint(b)?.lv ?? 0) - (lastPoint(a)?.lv ?? 0)));
 
 /** 같은 판에서 만난 두 사람마다 { n 만난 판, a, b, w a 가 위, l b 가 위 }. w >= l, 많이 만난 순 */
 export function duels(games, members) {
@@ -192,7 +195,7 @@ export function tftHome(full, ui, now = Date.now()) {
   const by = new Map(list.map((m) => [m.id, m])), raw = new Map(visible().map((m) => [m.id, m]));
   const today = kstToday(now);
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
-  const alone = list.length === 1, given = alone ? new Map() : titles(list, sum, x.people);
+  const alone = list.length === 1, given = alone ? new Map() : titles(list.filter((m) => !m.watch), sum, x.people);
 
   const me = by.get(ui.me) ?? list[0];
   const art = x.people[me.id]?.art;
@@ -201,8 +204,8 @@ export function tftHome(full, ui, now = Date.now()) {
     const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${t.unranked ? '-' : i + 1}</i>`}`
-      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${lpMove(lpToday(raw.get(m.id) ?? m, today))}${fails(m)}</small>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${t.unranked || m.watch ? '-' : i + 1}</i>`}`
+      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${lpMove(lpToday(raw.get(m.id) ?? m, today))}${fails(m)}</small>${m.watch ? WATCH : ''}`
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small class="gm">${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = list.some((m) => sum.get(m)?.list.length) ? `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>` : '';
@@ -291,6 +294,8 @@ export const moved = (v) => (v > 0 ? '벌어짐' : v < 0 ? '좁혀짐' : '그대
 const PASS_DAYS = 90;
 /** 추월까지 남은 날 (최근 속도). 없거나 너무 멀면 undefined */
 export const passIn = (d, a, b) => {
+  // 끝난 시즌의 순위는 더 안 바뀜
+  if (d.season?.over) return undefined;
   const days = /(\d+)일 뒤/.exec((d.rivals?.[`${a.id}|${b.id}`] ?? d.rivals?.[`${b.id}|${a.id}`])?.forecast ?? '')?.[1];
   return Number(days) <= PASS_DAYS ? days : undefined;
 };

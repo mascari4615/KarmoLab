@@ -19,7 +19,7 @@ const T = '2026-12-20', WEEK = { from: '2026-12-14', to: T };
 const at = (d: string, h = 20, m = 0) => Date.parse(`${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+09:00`);
 const lol = (id: string, d: string, more: Partial<LolGame> = {}, h = 20): LolGame => ({ id, at: at(d, h), q: 'aram', w: 1, k: 1, d: 1, a: 1, c: 1, t: 100, s: 1800, dm: 1, dr: 1, ...more });
 const tft = (id: string, d: string, p: number, h = 20) => ({ id, at: at(d, h), p });
-const past = (id: string, more: Partial<Past> = {}): Past => ({ id, members: [id], racing: true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
+const past = (id: string, more: Partial<Past> = {}): Past => ({ id, members: [id], racing: () => true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
 const kinds = (list: Story[]) => list.map((x) => `${x.s}:${x.ids.join('+')}:${x.v}`);
 
 describe('이야깃거리', () => {
@@ -30,7 +30,8 @@ describe('이야깃거리', () => {
     const same = (more: Partial<Past>) => storiesOf([past('a', { lol: [lol('1', '2026-12-15', { k: 25 })] }), past('b', more)], WEEK, T).length;
     assert.deepEqual([same({ lol: [lol('0', '2026-12-05', { k: 24 })] }), same({}), same({ lol: [lol('0', '2026-11-20', { k: 25 })] })], [0, 0, 0], '두 주가 안 쌓였거나 앞 기록이 없거나 같은 값');
     assert.equal(storiesOf([past('a', { lol: [old, lol('1', '2026-12-15', { k: 31 })] })], WEEK, T).length, 0, '혼자인 방');
-    assert.equal(storiesOf([past('a', { racing: false, lol: [lol('1', '2026-12-15', { k: 31 })] }), past('b', { lol: [old] }), past('c')], WEEK, T).length, 0, '구경만 하는 사람');
+    assert.equal(storiesOf([past('a', { racing: (g?: string) => g !== 'lol', lol: [lol('1', '2026-12-15', { k: 31 })] }), past('b', { lol: [old] }), past('c')], WEEK, T).length, 0, '롤만 구경');
+    assert.equal(storiesOf([past('a', { racing: () => false, lol: [lol('1', '2026-12-15', { k: 31 })] }), past('b', { lol: [old] }), past('c')], WEEK, T).length, 0, '구경만 하는 사람');
   });
 
   it('전 기록: 같은 값이면 먼저 세운 사람, 핑을 안 센 옛 판은 기록이 아님, 끈 사람은 이름이 안 나옴', () => {

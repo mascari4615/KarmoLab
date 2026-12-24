@@ -99,7 +99,7 @@ export const gearPage = (list, d, ui) => inside(`${news(list, ui)}${hall(list, u
 function side(extra, by) {
   const line = (r, small, big, note) => { const m = by.get(r.memberId); return `<li>${face(m)}<div>${link(m, 'summary')}<small>${esc(small)}</small></div><span><b>${esc(big)}</b><small>${esc(note)}</small></span></li>`; };
   const alts = (extra?.alts?.rows ?? []).filter((r) => by.has(r.memberId) && (r.role === 'alt' || r.growing)), clothes = (extra?.fashion?.rows ?? []).filter((r) => by.has(r.memberId) && r.changes > 0), kings = new Set(extra?.fashion?.kings);
-  return (alts.length ? sec('본캐와 부캐', '공격대에서 가장 높은 캐릭터가 본캐', `<ul class="gr-hx s">${alts.map((r) => line(r, r.role === 'alt' ? `부캐, 본캐는 ${r.main.cls} Lv.${r.main.lv}` : '본캐', r.growing ? '부캐 키우는 중' : '', r.detail || '')).join('')}</ul>`) : '')
+  return (alts.length ? sec('본캐와 부캐', '공격대에서 가장 높은 캐릭터가 본캐', `<ul class="gr-hx s">${alts.map((r) => line(r, r.role === 'alt' ? `부캐, 본캐는 ${r.main.cls} Lv.${r.main.lv}` : r.role === 'main' ? '본캐' : '', r.growing ? '부캐 키우는 중' : '', r.detail || '')).join('')}</ul>`) : '')
     + (clothes.length ? sec('패션왕', '최근 8주 동안 옷을 갈아입은 주', `<ul class="gr-hx s">${clothes.map((r) => line(r, r.added.length ? `새 옷 ${r.added.join(', ')}` : '', `${r.changes}번`, [kings.has(r.memberId) ? '패션왕' : '', r.newThisWeek ? '이번 주에 바꿈' : ''].filter(Boolean).join(', '))).join('')}</ul>`) : '');
 }
 
