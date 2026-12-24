@@ -167,6 +167,67 @@ if (!cantRun) {
     await p.waitForSelector('[data-obj]', { timeout: WAIT });
   }
 
+  /* ── 입체도 자판으로 둔다 (2026-12-24) ── 입체가 기본인데 판이 그림판 하나라 고를 단추가 없었다.
+     오목 (바둑판), 솔리테어 (카드 상) 는 투명 단추로, 낚시는 누르고 있기로, 조준 막대는 화살표로 */
+  await p.evaluate(() => localStorage.setItem('karmolab.arcade.dim', '3d'));
+  const state = (f) => p.evaluate(f);
+  await openGame('gomoku');
+  await p.waitForSelector('#acView canvas', { timeout: WAIT });
+  await p.waitForFunction(() => (document.querySelector('.ac-stagekeys button')?.style.width ?? '') !== '', null, { timeout: WAIT });
+  const cursor = () => state(() => Number(document.querySelector('.ac-stagekeys .ac-key')?.dataset.id));
+  for (let i = 0; i < 4; i += 1) await p.keyboard.press('ArrowRight');
+  const spot0 = await cursor();
+  for (let i = 0; i < 2; i += 1) await p.keyboard.press('ArrowDown');
+  const spot = await cursor();
+  const side = await state(() => Math.sqrt(document.querySelectorAll('.ac-stagekeys button').length));
+  check('입체 오목: 화살표가 점을 짚는다', spot0 > 0 && spot === spot0 + side * 2, `${spot0}번에서 ${spot}번 (한 줄 ${side})`);
+  await p.keyboard.press('Enter');
+  check('입체 오목: 엔터가 둔다', await untilTrue(p, (i) => window.__arcade?.state?.board?.[i] === 1, { max: 3000, args: spot }).then(() => state(() => window.__arcade.state.board.includes(1))));
+  await quit();
+
+  await openGame('solitaire');
+  await p.waitForFunction(() => (document.querySelector('.ac-stagekeys button')?.style.width ?? '') !== '', null, { timeout: WAIT });
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('Enter');
+  await untilTrue(p, () => (window.__arcade?.state?.waste?.length ?? 0) > 0, { max: 3000 });
+  check('입체 솔리테어: 엔터가 더미를 뽑는다', await state(() => window.__arcade.state.waste.length > 0));
+  await quit();
+
+  await openGame('bowling');
+  await p.waitForSelector('#acBwHintF', { timeout: WAIT });
+  await p.focus('#acBwHintF');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#acBwAim', { timeout: WAIT });
+  await p.focus('#acBwAim');
+  const aim0 = await state(() => document.querySelector('#acBwAim').value);
+  await p.keyboard.press('ArrowRight');
+  check('조준 막대가 화살표로 움직인다', (await state(() => document.querySelector('#acBwAim').value)) !== aim0);
+  await quit();
+
+  await openGame('fishing');
+  /* 던지고, 물면 채고, 당기는 동안 누르고 있기. 놓치면 다시 던짐 */
+  let held = false;
+  for (let i = 0; i < 6 && !held; i += 1) {
+    await p.keyboard.press('Enter');
+    const bit = await p.waitForFunction(() => {
+      const a = window.__arcade;
+      return !!document.querySelector('#acFiGo.ac-bite') && !a.state.fight[a.mySeat];
+    }, null, { timeout: 15000, polling: 30 }).then(() => true, () => false);
+    if (!bit) continue;
+    await p.keyboard.press('Enter');
+    if (!(await p.waitForFunction(() => !!window.__arcade.state.fight[window.__arcade.mySeat], null, { timeout: 1500, polling: 30 }).then(() => true, () => false))) continue;
+    await p.keyboard.down('Enter');
+    const on = await p.waitForFunction(() => window.__arcade.state.fight[window.__arcade.mySeat]?.hold === true, null, { timeout: 1000, polling: 30 }).then(() => true, () => false);
+    await p.keyboard.up('Enter');
+    const off = on && await p.waitForFunction(() => window.__arcade.state.fight[window.__arcade.mySeat]?.hold !== true, null, { timeout: 1000, polling: 30 }).then(() => true, () => false);
+    held = on && off;
+    break;
+  }
+  check('낚시: 엔터를 누르는 동안만 당긴다', held);
+  await quit();
+  await p.evaluate(() => localStorage.setItem('karmolab.arcade.dim', '2d'));
+  await p.waitForSelector('[data-obj]', { timeout: WAIT });
+
   /* ── 한붓그리기: 그림판인데도 키로 긋는다 (TASK-KL-317) ──────────────
      이 놀이는 canvas 가 아니라 **고르기**였다. 선을 누르는 것이 곧 수다. 그래서 그림은
      그대로 두고 **지금 그을 수 있는 선 위에 투명 단추**만 얹어 껍데기 규약에 태웠다.

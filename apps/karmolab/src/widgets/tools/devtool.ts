@@ -31,6 +31,7 @@ const SPEC_BY_ID = {
 } as Record<string, Parameters<typeof readInvocation>[0]>;
 import { sniff, type DataKind } from './shared/sniff';
 import { flatten, tally, deepest } from './shared/json-tree';
+import { countChars } from './shared/text';
 import { t, loadNamespace } from '../../lib/i18n';
 
 (function (): void {
@@ -198,7 +199,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       try {
         const tree = drawTree(JSON.parse(v));
         box.appendChild(tree);
-        const chars0 = [...v].length;
+        const chars0 = countChars(v);
         return t('devtool.meta', { what: s.why, chars: chars0 }, `${s.why}, ${chars0.toLocaleString()}자`);
       } catch {
         /* 깨진 JSON 은 못 편다. 그럴 때가 보기 좋게 가 가장 필요한 순간이라 글자로 보여 준다 */
@@ -211,7 +212,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     head.textContent = v.slice(0, 1600);
     box.appendChild(head);
 
-    const chars = [...v].length;
+    const chars = countChars(v);
     return t('devtool.meta', { what: s.why || '글', chars }, `${s.why || '글'}, ${chars.toLocaleString()}자`);
   }
 

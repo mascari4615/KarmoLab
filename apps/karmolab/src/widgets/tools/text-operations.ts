@@ -3,8 +3,7 @@ import type { TextOperation, TextOperationResult } from './shared/text-operation
 import { engToKor, korToEng } from '../../core/hangulkey';
 import { compose, decompose, initials, split } from '../../core/jamo';
 import { encode } from './shared/image';
-import { countChars, countWords } from './shared/text';
-import { byteLength, manuscriptSheets, sentenceCount } from '../../core/charcount';
+import { byteLength, countChars, countWords, manuscriptSheets, sentenceCount } from './shared/text';
 import { STOP, stripParticle } from '../../core/wordfreq';
 import { loadPdfLib, pdfBlob } from './shared/pdf';
 import { countEdits, diffLines } from '../../core/diff';
