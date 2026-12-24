@@ -20,7 +20,7 @@ export function standing(room, name, hasKey) {
 
 const SAY = { taken: '다른 사람이 본인 확인한 계정', me_full: '이 방에서 고른 사람이 가득 참', me_limit: '오늘 바꾼 횟수가 너무 많음, 내일 다시', needs_login: '로그인 풀림. 다시 로그인 필요' };
 const meButton = (m) => `<button type="button" class="e-mine" data-mine="${esc(m.id)}" aria-pressed="${Boolean(m.mine)}" aria-label="${esc(m.name)} 이게 나"${m.sure ? ' disabled title="라이엇 본인 확인한 계정과 같은 사람"' : ''}>이게 나</button>`;
-const row = (m, off, room) => `<li><span class="e-who"><span class="av" aria-hidden="true">${m.image ? `<img src="${esc(m.image)}" alt="">` : esc(initialLetter(m))}</span><span>${esc(m.name)}</span></span><span class="e-do">${!off && room.linked !== undefined ? meButton(m) : ''}${room.canEdit ? `<button type="button" data-${off ? 'back' : 'out'}="${esc(m.id)}" aria-label="${esc(m.name)} ${off ? '되돌리기' : '빼기'}">${off ? '되돌리기' : '빼기'}</button>` : ''}</span></li>`;
+const row = (m, off, room) => `<li><span class="e-who"><span class="av" aria-hidden="true">${m.image ? `<img src="${esc(m.image)}" alt="">` : esc(initialLetter(m))}</span><span>${esc(m.name)}${m.warning ? `<small class="e-warn">${esc(tIn(m.game, 'warnIdentity'))}</small>` : ''}</span></span><span class="e-do">${!off && room.linked !== undefined ? meButton(m) : ''}${room.canEdit ? `<button type="button" data-${off ? 'back' : 'out'}="${esc(m.id)}" aria-label="${esc(m.name)} ${off ? '되돌리기' : '빼기'}">${off ? '되돌리기' : '빼기'}</button>` : ''}</span></li>`;
 
 export function listHtml(room) {
   const parts = GAMES.map((g) => [g, (room.roster ?? []).filter((m) => m.game === g)]).filter(([, list]) => list.length);
@@ -29,13 +29,14 @@ export function listHtml(room) {
     + (gone.length ? `<h3>뺀 친구</h3><ul>${gone.map((m) => row(m, true, room)).join('')}</ul>` : '');
 }
 
-/** 메이플만의 설정: 시즌 날짜, 시즌 끝내기, 서 있는 모습과 구경만. s = 서버 /settings, /seasons, /prefs 묶음 */
+/** 메이플만의 설정: 시즌 날짜, 시즌 끝내기, 서 있는 모습과 구경만. 페이서는 새로 못 걸고, 걸어 둔 방에서 풀기만 (걸려 있으면 그 캐릭터를 친구로 못 넣음). s = 서버 /settings, /seasons, /prefs 묶음 */
 export function mapleHtml({ settings, seasons, prefs }, ask, maple = new Set(prefs.members.map((m) => m.id))) {
   const cast = prefs.members.filter((m) => maple.has(m.id));
   const opt = (k, on) => `<option value="${esc(k)}"${k === on ? ' selected' : ''}>${esc(prefs.poses.labels[k])}</option>`;
   const end = !seasons.endLimit ? '' : ask ? `<p>${esc(md(ask))}까지의 순위를 지난 시즌으로 남기고, 다음 날부터 새 시즌. 되돌릴 수 없음</p><div><button type="button" class="p-put" data-do="end">시즌 끝내기</button><button type="button" data-do="keep">그만두기</button></div>`
     : `<div><label>이번 시즌을 끝낼 날<input type="date" name="last" value="${esc(seasons.defaultEnd ?? '')}" max="${esc(seasons.endLimit)}"></label><button type="button" data-do="ask">시즌 끝내기</button></div>`;
   return `<h3>메이플 시즌</h3><div class="e-set"><div><label>시작일<input type="date" name="start" value="${esc(settings.seasonStart)}" max="${esc(settings.today)}"></label><label>끝날 (비우면 계속)<input type="date" name="end" value="${esc(settings.seasonEnd ?? '')}"></label><button type="button" data-do="season">날짜 저장</button></div>${end}</div>`
+    + (settings.pacer ? `<h3>페이서</h3><div class="e-set"><div><span>${esc(settings.pacer.name)}</span><button type="button" data-do="pacer">해제</button></div></div>` : '')
     + (!cast.length ? '' : `<h3>메이플 캐릭터 모습</h3><ul>${cast.map((m) => `<li class="e-pose"><span class="e-who">${esc(m.name)}</span><span class="e-do"><select data-a="${esc(m.id)}" aria-label="${esc(m.name)} 동작"><option value="">자동</option>${prefs.poses.actions.map((k) => opt(k, m.pose?.a)).join('')}</select>${m.pose ? `<select data-e="${esc(m.id)}" aria-label="${esc(m.name)} 표정">${prefs.poses.emotions.map((k) => opt(k, m.pose.e)).join('')}</select>` : ''}<button type="button" class="e-watch" data-watch="${esc(m.id)}" aria-pressed="${Boolean(m.spectator)}" title="순위와 메달에서 뺌">구경만</button></span></li>`).join('')}</ul>`);
 }
 const BAD = {
@@ -120,6 +121,7 @@ function mount() {
     else if (act === 'copy') copyKey();
     else if (on('watch')) put('prefs/member', { member: on('watch'), spectator: e.target.closest('[data-watch]').getAttribute('aria-pressed') !== 'true' });
     else if (act === 'season') put('settings/season', { start: date('start'), end: date('end') || null });
+    else if (act === 'pacer') put('settings/pacer', { nickname: null });
     else if (act === 'ask') { sure = date('last'); note = sure ? '' : '끝낼 날을 고르기'; good = false; paint(); box.querySelector(sure ? '[data-do=end]' : '[name=last]')?.focus(); }
     else if (act === 'keep') { sure = false; paint(); }
     else if (act === 'end') put('seasons/end', { end: sure });

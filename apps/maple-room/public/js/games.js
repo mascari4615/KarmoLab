@@ -12,7 +12,7 @@ const MAPLE = {
   // 방 머리 (index.html). 첫 화면 글자는 게임 공통이라 이 표에 없음
   brand: 'KarmoGG',
   demoTip: '고정 예시 (닉네임 추가, 갱신 불가)',
-  // 오류와 경고 (core.js ERR, WARN 에 덮어씀). 여기 없는 키는 core.js 기본
+  // 오류와 경고 (core.js ERR 에 덮어씀). 여기 없는 키는 core.js 기본
   errors: {
     no_key: '넥슨 키 없음',
     not_found: '넥슨에 없는 닉네임 (철자 확인)',

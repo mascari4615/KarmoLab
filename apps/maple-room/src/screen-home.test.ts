@@ -103,6 +103,12 @@ describe('롤토체스 첫 화면', () => {
     const html = v.tftHome(tftRoom([tftMember('x', '<img src=x>', 1412, 'Gold II'), b], { together: games.map((x) => ({ ...x, r: x.r.map((r) => (r.id === 'a' ? { ...r, id: 'x' } : r)) })) }), ui({ more: true }), NOW);
     assert.doesNotMatch(html, /<img src=x>/);
   });
+  it('갱신이 멈춘 까닭: 이름이 남의 것이 된 친구는 짧게, 가리키면 할 일까지. 그냥 실패와 구별', () => {
+    g.setGame('tft');
+    assert.match(v.fails({ warning: 'identity', stale: true }), /^<em class="h-stale" title="Riot ID 확인 필요 \([^"]*다시 넣으면 이어짐\)">Riot ID 확인 필요<\/em>$/);
+    assert.match(v.fails({ stale: true }), />갱신 실패</);
+    assert.equal(v.fails({}), '');
+  });
   it('친구가 없으면 안내', () => {
     assert.match(seen(v.tftHome(tftRoom([]), ui(), NOW)), /아직 친구 없음/);
   });

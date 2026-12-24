@@ -84,4 +84,7 @@ it('방 편집의 메이플 설정: 다른 게임 계정은 빼고, 끝내기는
   assert.match(html, /data-watch="a" aria-pressed="true"/);
   assert.match(html, /data-do="ask"/);
   assert.match(mapleHtml(set, '2026-12-19', new Set(['a'])), /12\/19까지의 순위를[\s\S]*data-do="end"/);
+  // 페이서는 걸어 둔 방에서만 풀 수 있게 나옴
+  assert.doesNotMatch(html, /페이서/);
+  assert.match(mapleHtml({ ...set, settings: { ...set.settings, pacer: { name: '<u>빠름' } } }, false, new Set(['a'])), /<h3>페이서<\/h3>[\s\S]*&lt;u&gt;빠름[\s\S]*data-do="pacer"/);
 });
