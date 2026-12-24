@@ -22,9 +22,11 @@ npm run build
 
 ## 공식 게임 사이트
 
-`official/data/site.json`은 홈 구성과 화면 문구, `news.json`은 공지, `wiki-editorial.json`은 위키 편집과 표현 규칙을 관리한다. 화면 템플릿은 이 자료를 읽는다. 생성된 HTML과 `*.generated.json`은 편집 대상이 아니다. 정본 인물 문서에 공개 소개와 대표 대사를 지정하면 위키와 검색에 자동으로 등장한다. 홈 장면은 같은 기록을 읽으며, 삽화를 준비한 인물만 홈에 배치한다. 검색 색인과 장면 선택 자료는 별도 JSON 파일로 제공한다.
+`official/data/site.json`은 홈, 인물, 세계 페이지의 구성과 화면 문구, `news.json`은 공지, `wiki-editorial.json`은 위키 편집과 표현 규칙을 관리한다. 화면 템플릿은 이 자료를 읽는다. 생성된 HTML과 `*.generated.json`은 편집 대상이 아니다. 정본 인물 문서에 공개 소개와 대표 대사를 지정하면 위키와 검색에 자동으로 등장한다. 홈과 인물 페이지는 같은 기록을 읽으며, `site.json`의 `people`에 삽화와 소개를 준비한 인물만 배치한다. 검색 색인은 별도 JSON 파일로 제공한다.
 
 다운로드의 정본은 WM GitHub Releases다. 새 개발판은 공개된 prerelease, ZIP, 빌드 manifest, 태그 커밋과 해시가 일치해야 선택된다. 과거 파일의 빌드 종류는 원래대로 보존한다. 위키는 현재 다운로드의 정확한 태그와 커밋에서 Unity 자료를 읽는다.
+
+게임 서버가 꺼져 5xx를 돌려주거나 연결되지 않으면 라우터가 `/play/`에서 휴무 안내(503)를 보낸다. 홈은 `/official/play-status.json`으로 상태를 읽고 입장 링크를 바꾼다. 다른 게임 경로와 WebSocket은 그대로 통과한다.
 
 메인 브랜치의 사이트 변경과 서명된 WM 릴리스 또는 memo 편집 이벤트로 `Deploy WM official site`를 실행한다. 15분 일정이 누락된 신호를 다시 확인한다. 소스가 동일하면 배포를 생략하고 추출이나 검증 실패 시 직전 성공본이 계속 제공된다. 운영 자료가 가리키는 빌드는 `/official/source-state.json`에서 확인한다.
 
