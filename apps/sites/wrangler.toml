@@ -1,0 +1,10 @@
+name = "karmo-sites"
+compatibility_date = "2026-09-22"
+
+# 만든 사이트 소개 한 장. custom_domain 이면 wrangler 가 DNS 까지 만듦. 배포는 main 반영 때 (.github/workflows/deploy-sites.yml)
+routes = [
+  { pattern = "sites.mascari4615.com", custom_domain = true },
+]
+
+[assets]
+directory = "./src"

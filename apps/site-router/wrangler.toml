@@ -15,9 +15,5 @@ routes = [
   { pattern = "www.mascari4615.com", custom_domain = true },
 ]
 
-# 첫 장의 사이트 그림 (/home/*.webp). 나머지 경로는 그대로 Worker 로
-[assets]
-directory = "./assets"
-
 [vars]
 ORIGIN = "https://karmolab-lab.pages.dev"
