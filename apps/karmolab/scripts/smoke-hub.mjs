@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { withoutRetired } from './lib/retired-operations.mjs';
-import { untilSettled } from './lib/settle.mjs';
+import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // 앱 셸과 도구 목록은 lab 에 산다 (주소 셋 나누기 뒤). blog 기본값이라 로컬 실행이 첫 화면 없음 넷으로 빨갰음 (2026-11-02)
@@ -52,20 +52,13 @@ async function openToolList(target = page) {
     await list.locator(':scope > summary').click();
   }
 }
-/** 걸러 찾기가 **끝났나**. 보이는 카드 수가 두 번 연속 같으면 끝난 것으로 본다.
-    시간을 박으면 느린 판에서 옛 수를 읽는다(`quality.md` § 재우고 읽지 마라). */
-async function untilFiltered(page, max = 5000) {
-  const count = () => page.evaluate(() =>
-    document.querySelectorAll('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card').length);
-  const done = Date.now() + max;
-  let head = -1;
-  while (Date.now() < done) {
-    const current = await count();
-    if (current === head) return;
-    head = current;
-    await page.waitForTimeout(120);
-  }
-}
+/** 그 말로 걸러 찾기가 **끝났나**. 거른 바로 뒤 같은 손잡이가 주소의 `q` 를 고쳐 쓰는 것이 끝 신호.
+    카드 칸의 수로는 판정 불가 (걸러도 숨길 뿐 칸 수는 그대로) */
+const untilFiltered = (page, q) =>
+  untilTrue(page, (want) => new URL(location.href).searchParams.get('q') === want, { args: q });
+/** 미뤄 둔 스타일(`media=print` 로 받아 load 뒤 켜는 것)이 다 켜졌나. 그 전에는 크기도 굴러가는 칸도 다름 */
+const untilStyled = (target) =>
+  untilTrue(target, () => [...document.querySelectorAll('link[data-deferred]')].every((l) => l.media === 'all'));
 
 const problems = [];
 
@@ -151,7 +144,7 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
     await find.fill('PDF');
     /* ★ 시간을 박지 말고 **걸러진 뒤**를 기다린다 (2026-08-17). 400ms 는 느린 판에서 모자라
        거른 수와 분류 숫자가 안 맞는다로 애먼 빨강이 난다(같은 부류로 오늘 라이브가 빨갰다). */
-    await untilFiltered(page);
+    await untilFiltered(page, 'PDF');
 
     // 화면에 보이는 카드 수와 분류 옆 숫자의 합은 늘 같아야 한다.
     // 걸러 찾기, 분류 숫자, 목차가 각각 따로 갱신되므로, 하나만 손보면 조용히 어긋난다.
@@ -191,7 +184,7 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
 
     // 걸러 놓고 엔터를 누르면 맨 앞 도구로 간다.
     await find.fill('글자수');
-    await untilFiltered(page);
+    await untilFiltered(page, '글자수');
     const firstHref = await page.evaluate(() => {
       const c = [...document.querySelectorAll('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card')].filter((x) => x.getBoundingClientRect().height > 0)[0];
       return c ? c.getAttribute('href') : null;
@@ -224,11 +217,11 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
     await page.waitForFunction(() => /[?&]q=/.test(location.href), null, { timeout: 5000 }).catch(() => {});
     if (!/[?&]q=/.test(page.url())) problems.push('걸러 찾은 결과가 주소에 안 남는다');
     const shared = await page.goto(`${BASE}/t/?q=PDF`, { waitUntil: 'networkidle', timeout: 25000 });
-    await page.waitForTimeout(600);
-    const fromLink = await page.evaluate(() => ({
+    const readFind = () => page.evaluate(() => ({
       value: document.getElementById('hubFind')?.value || '',
       shown: [...document.querySelectorAll('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card')].filter((c) => c.getBoundingClientRect().height > 0).length
     }));
+    const fromLink = await untilRead(page, readFind, (f) => f.value === 'PDF' && f.shown > 0);
     if (shared.status() !== 200 || fromLink.value !== 'PDF' || fromLink.shown === 0) {
       problems.push(`검색어가 붙은 주소로 들어가면 그 상태로 안 열린다 (칸="${fromLink.value}" 보이는 카드 ${fromLink.shown})`);
     }
@@ -240,11 +233,7 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
       waitUntil: 'networkidle',
       timeout: 25000
     });
-    await page.waitForTimeout(600);
-    const fromKorean = await page.evaluate(() => ({
-      value: document.getElementById('hubFind')?.value || '',
-      shown: [...document.querySelectorAll('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card')].filter((c) => c.getBoundingClientRect().height > 0).length
-    }));
+    const fromKorean = await untilRead(page, readFind, (f) => f.value === ko && f.shown > 0);
     if (korean.status() !== 200 || fromKorean.value !== ko || fromKorean.shown === 0) {
       problems.push(`한글 검색어가 붙은 주소가 깨진다 (칸="${fromKorean.value}" 보이는 카드 ${fromKorean.shown})`);
     }
@@ -275,7 +264,7 @@ if (state.firstHref) {
   const s = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const sp = await s.newPage();
   await sp.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 30000 });
-  await sp.waitForTimeout(400);
+  await untilStyled(sp);
   await openToolList(sp);
   /* 내려가는 자리가 **문서라고 단정하지 않는다** (TASK-KL-129).
    * 목록이 앱 셸 안으로 들어오면서 실제로 굴러가는 것은 본문 칸(.main-content)이다.
@@ -290,11 +279,10 @@ if (state.firstHref) {
   else {
     await sp.mouse.move(640, 450);
     await sp.mouse.wheel(0, 1200);
-    await sp.waitForTimeout(400);
-    const y = await sp.evaluate(
+    const y = await untilRead(sp, () => sp.evaluate(
       (which) => (which === 'main' ? document.querySelector('.main-content').scrollTop : document.scrollingElement.scrollTop),
       scroller
-    );
+    ), (top) => top >= 100);
     if (y < 100) problems.push(`바퀴를 굴려도 안 내려간다. 아래가 통째로 갇혔다 (${scroller} scrollTop ${y})`);
   }
   await sp.close();
@@ -307,9 +295,9 @@ if (state.firstHref) {
 {
   const phone = await (await browser.newContext({ viewport: { width: 375, height: 720 } })).newPage();
   await phone.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 30000 });
-  await phone.waitForTimeout(700);
+  await untilStyled(phone);
   await openToolList(phone);
-  const m = await phone.evaluate(() => {
+  const m = await untilSettled(phone, () => phone.evaluate(() => {
     /* 보이지 않는 닻은 안 센다 (2026-09-05). 채팅 닻(#klChatDock)은 옆줄 밑에 1x1 `visibility:hidden`
        으로 남아 있어 누르기 작은 것으로 찍혔다. 사람이 누르는 자리가 아니다 */
     const near = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
@@ -348,7 +336,7 @@ if (state.firstHref) {
     }
     const inputs = [...document.querySelectorAll('input')].filter(near).map((e) => parseFloat(getComputedStyle(e).fontSize));
     return { clipped: clipped.slice(0, 2), smallTap: [...new Set(smallTap)].slice(0, 2), tinyText: [...new Set(tinyText)].slice(0, 2), inputs };
-  });
+  }));
   if (m.clipped.length) problems.push(`폰에서 잘려 못 보는 것. ${m.clipped.join(' , ')}`);
   if (m.smallTap.length) problems.push(`폰에서 누르기 작은 것. ${m.smallTap.join(' , ')}`);
   if (m.tinyText.length) problems.push(`폰에서 글씨가 작은 것. ${m.tinyText.join(' , ')}`);
@@ -374,6 +362,7 @@ const home = await (await browser.newContext({ viewport: { width: 1280, height: 
 const homeErrs = [];
 home.on('pageerror', (e) => homeErrs.push(String(e.message).slice(0, 70)));
 const homeRes = await home.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 30000 });
+// 재움-의도: 늦게 실리는 조각이 던지는 오류(homeErrs)가 나올 틈. 안 나오는 것이 정상이라 기다릴 신호가 없음
 await home.waitForTimeout(1200);
 
 // 첫 화면(`/index.html`)은 배포가 복사해 만든다. 로컬 사본에는 없을 수 있는데,
@@ -391,7 +380,7 @@ if (homeStale) console.log('  (첫 화면 판정 건너뜀. 배포 사본이 소
 const homeMissing = homeRes.status() === 404 || homeStale;
 if (!homeMissing && homeRes.status() !== 200) problems.push(`첫 화면이 안 열린다 (http ${homeRes.status()})`);
 
-const homeState = homeMissing ? null : await home.evaluate(() => {
+const readHome = () => home.evaluate(() => {
   const landing = document.querySelector('.landing-page, #page-home');
   const toHub = [...document.querySelectorAll('a[href*="/t/"]')].filter(
     (a) => a.getBoundingClientRect().height > 0
@@ -414,6 +403,8 @@ const homeState = homeMissing ? null : await home.evaluate(() => {
     text: (document.body.innerText || '').trim().length
   };
 });
+const homeState = homeMissing ? null : await untilRead(home, readHome, (h) =>
+  !h.bgMissing && !h.bgBuried && h.landingVisible && h.hubLinks > 0 && h.navItems >= 10);
 if (homeState) {
   if (homeState.bgMissing) problems.push('배경 판때기(.app-bg)가 없다. 격자, 홀로그램이 통째로 안 나온다');
   if (homeState.bgBuried) problems.push('배경 판때기가 body 바탕색에 덮인다. 격자가 안 보인다 (body 는 바탕색을 갖지 마라)');

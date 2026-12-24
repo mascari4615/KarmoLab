@@ -18,7 +18,7 @@
  * 왜 전부를 빨강으로 안 하나: 250자리가 이미 있다. 늘 빨간 검사는 곧 꺼진다.
  * **톱니**로 둔다. 지금 수를 기준선으로 박고 **늘면 빨강**, 갚으면 기준선이 저절로 조여진다.
  *
- * 사용: node scripts/audit-sleep-then-read.mjs [--write-baseline]
+ * 사용: node scripts/audit-sleep-then-read.mjs [--write-baseline] [--list] [--where <파일>...]
  * exit: 0 = 안 늘었다 / 1 = 늘었다 / 2 = 볼 파일이 없다(못 쟀다)
  */
 import fs from 'node:fs';
@@ -29,8 +29,14 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const gateDir = path.join(root, 'scripts');
 const baselineFile = path.join(root, 'data/sleep-then-read-baseline.json');
 
-/** 값을 읽는 꼴. 이것이 재운 직후에 오면 옛 값을 읽을 수 있다. */
-const READ_CALL = /[.](evaluate|[$][$]eval|[$]eval|textContent|innerText|screenshot|boundingBox)[(]/;
+/**
+ * 값을 읽는 꼴. 이것이 재운 직후에 오면 옛 값을 읽을 수 있다.
+ * - 2026-12-25: `count`, `isVisible`, `inputValue` 등 locator 읽기 추가. 전에는 86자리가 눈 밖
+ */
+const READ_CALL = /[.](evaluate|evaluateAll|[$][$]eval|[$]eval|textContent|allTextContents|innerText|allInnerTexts|innerHTML|inputValue|getAttribute|isVisible|isHidden|isChecked|isDisabled|isEnabled|count|screenshot|boundingBox)[(]/;
+const SLEEP_CALL = 'waitForTimeout(';
+/** 조건 기다리기. 재움과 읽기 사이에 있으면 제대로 기다린 것 */
+const PROPER_WAIT = /waitFor(?!Timeout)|until(True|Settled|Read)[(]/;
 
 function listFiles(dir) {
   const out = [];
@@ -42,27 +48,50 @@ function listFiles(dir) {
   return out;
 }
 
-const hits = [];
-const files = listFiles(gateDir);
-for (const file of files) {
+/** 파일 하나에서 재우고 바로 읽는 줄 번호 (1부터) */
+function sleepThenReadLines(file) {
+  const found = [];
   const lines = fs.readFileSync(file, 'utf8').split(String.fromCharCode(10));
   for (let i = 0; i < lines.length; i += 1) {
-    if (!lines[i].includes('waitForTimeout(')) continue;
+    if (!lines[i].includes(SLEEP_CALL)) continue;
     /* ★ **재우는 것이 곧 재려는 것일 때가 있다** (2026-08-16). 눌러 놓고 0.5초 뒤에도 표시가
        남아 있나처럼 **시간이 지난 뒤의 상태**가 판정 대상이면 재우는 게 맞다. 그건 빚이 아니다.
        그 자리에는 재우는 줄(또는 바로 윗줄)에 `재움-의도` 를 적어 둔다. 표시가 없는 것만 센다.
        (표시를 남발하면 이 자가 죽는다. 무엇을 재려고 재우는지 한 줄로 같이 적을 것.) */
     const precedingLines = lines.slice(Math.max(0, i - 3), i + 1).join(String.fromCharCode(10));
     if (precedingLines.includes('재움-의도')) continue;
+    /* 같은 줄에서 재우고 읽기. 한 줄에 여러 동작을 적은 검사에 숨어 있던 꼴. 재움마다 따로 봄 */
+    const afterSleeps = lines[i].split(SLEEP_CALL).slice(1);
+    if (afterSleeps.some((rest) => READ_CALL.test(rest.split(PROPER_WAIT)[0]))) {
+      found.push(i + 1);
+      continue;
+    }
+    if (PROPER_WAIT.test(afterSleeps.at(-1))) continue;
     for (let j = i + 1; j < Math.min(i + 3, lines.length); j += 1) {
       /* 사이에 조건 기다리기가 있으면 제대로 기다린 것이다. 세지 않는다. */
-      if (lines[j].includes('waitFor') && !lines[j].includes('waitForTimeout')) break;
+      if (PROPER_WAIT.test(lines[j])) break;
       if (READ_CALL.test(lines[j])) {
-        hits.push(`${path.relative(root, file).split(path.sep).join('/')}:${i + 1}`);
+        found.push(i + 1);
         break;
       }
     }
   }
+  return found;
+}
+
+const files = listFiles(gateDir);
+const hits = files.flatMap((file) =>
+  sleepThenReadLines(file).map((line) => `${path.relative(root, file).split(path.sep).join('/')}:${line}`)
+);
+
+/* 파일을 콕 집어 자리를 모두 보기: `--where <파일>...`. 기준선 판정 없음 */
+const whereAt = process.argv.indexOf('--where');
+if (whereAt >= 0) {
+  for (const file of process.argv.slice(whereAt + 1)) {
+    const lineNumbers = sleepThenReadLines(path.resolve(file));
+    console.log(`[sleep-then-read] ${file} ${lineNumbers.length}자리${lineNumbers.length ? `: ${lineNumbers.join(', ')}` : ''}`);
+  }
+  process.exit(0);
 }
 
 if (files.length === 0) {

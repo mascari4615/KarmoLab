@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -79,9 +80,8 @@ await page.waitForTimeout(700);
 
 await page.selectOption('#orbitaMidi', 'fake-1');
 await page.click('#orbitaPlay');
-await page.waitForTimeout(3000);
 
-const seen = await page.evaluate(() => ({
+const seen = await untilRead(page, () => page.evaluate(() => ({
   osc: window.__osc,
   midi: window.__midi.length,
   noteOn: window.__midi.filter((m) => (m[0] & 0xf0) === 0x90).length,
@@ -96,7 +96,7 @@ const seen = await page.evaluate(() => ({
     for (let i = 3; i < d.length; i += 4 * 37) if (d[i] > 8) n++;
     return n;
   })()
-}));
+})), (now) => now.osc >= 5 && now.noteOn >= 5 && now.rings === 4 && now.swatches >= 3 && now.lit >= 50 && now.stopLabel.includes('STOP'));
 
 /* 찍기. 클릭 한 번이 실제로 저장까지 가는지.
    저장은 **바뀔 때만** 일어나므로, 처음엔 저장본이 아예 없다. 그 0 을 원래 개수로 삼으면
@@ -155,7 +155,8 @@ const shotIdx = process.argv.indexOf('--shot');
 if (shotIdx > 0 && process.argv[shotIdx + 1]) await page.screenshot({ path: process.argv[shotIdx + 1] });
 
 await page.click('#orbitaPlay');
-await page.waitForTimeout(200);
+await untilRead(page, () => page.locator('#orbitaPlay').textContent(), (label) => !label.includes('STOP'));
+/* 재움-의도: 멈춘 뒤 0.7초 동안 새 음이 예약되나 */
 const stopped = await page.evaluate(() => {
   const n = window.__osc;
   return new Promise((r) => setTimeout(() => r({ before: n, after: window.__osc }), 700));

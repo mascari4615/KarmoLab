@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import * as esbuild from 'esbuild';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -70,9 +71,8 @@ const problems = [];
 
 await page.goto(BASE + '/apps/karmolab/index.html#meong', { waitUntil: 'load', timeout: 30000 });
 await page.waitForSelector('.meong-canvas', { timeout: 20000 });
-await page.waitForTimeout(1200);
 
-const seen = await page.evaluate(() => {
+const seen = await untilRead(page, () => page.evaluate(() => {
   const c = document.querySelector('.meong-canvas');
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let lit = 0;
@@ -86,7 +86,7 @@ const seen = await page.evaluate(() => {
     hint: (document.querySelector('.meong-hint') || {}).textContent || '',
     rows: document.querySelectorAll('.meong-panel .meong-row').length
   };
-});
+}), (now) => now.lit >= 40 && now.buttons >= 5 && now.rows >= 5 && now.hint.trim() && !/^meong\./.test(now.hint.trim()));
 
 if (seen.lit < 40) problems.push(`캔버스가 거의 비어 있다. 밝은 픽셀 ${seen.lit}개`);
 if (seen.buttons < 5) problems.push(`손잡이 단추가 모자라다. ${seen.buttons}개`);
@@ -110,9 +110,12 @@ const canvasSig = () => page.evaluate(() => {
   }
   return a + ':' + b;
 });
-await page.click('.meong-dock .meong-btn:nth-child(1)');
-await page.waitForTimeout(150);
+const pauseButton = page.locator('.meong-dock .meong-btn:nth-child(1)');
+const runningGlyph = await pauseButton.textContent();
+await pauseButton.click();
+await untilRead(page, () => pauseButton.textContent(), (glyph) => glyph !== runningGlyph);
 const a1 = await canvasSig();
+/* 재움-의도: 멈춘 뒤에도 그림이 그대로인지 지켜보는 시간 */
 await page.waitForTimeout(800);
 const a2 = await canvasSig();
 if (a1 !== a2) problems.push('멈춤을 눌렀는데 그림이 계속 움직인다');

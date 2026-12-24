@@ -12,6 +12,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -84,17 +85,16 @@ await page.route('https://fake.invalid/dead', (route) => route.abort());
 
 await page.goto(`${BASE}#bluemarble`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('.bm-canvas', { timeout: 20000 });
-await page.waitForTimeout(1200);
+await untilTrue(page, () => document.querySelector('.bm-chips button'));   // 겹 단추는 말 묶음을 받은 뒤에 섬
 
 /* ① 겹 단추가 붙었는가 */
 /* 조작부는 가만 두면 숨는다(지구를 보라고 만든 화면이다). 사람이 하듯 먼저 깨운다. */
 const openMenu = async () => {
   const box = await page.locator('.bm-canvas').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(200);
   const menu = page.locator('.bm-menu');
-  if (await menu.isVisible()) await menu.click({ force: true });
-  await page.waitForTimeout(350);
+  if (await untilRead(page, () => menu.isVisible(), Boolean)) await menu.click({ force: true });
+  await untilTrue(page, () => getComputedStyle(document.querySelector('.bm-chips')).opacity === '1');   // 다 펼쳐진 뒤
 };
 await openMenu();
 const radioChip = page.locator('.bm-chips button', { hasText: '라디오' }).first();
@@ -135,8 +135,7 @@ const said = seen;
 check(/3곳|3 places|3か所/.test(said || ''), `받은 자리 수를 말해야 한다 (지금: ${said})`);
 
 /* ③ 고리가 실제로 화면에 찍히는가. 겹을 켜기 전과 픽셀이 달라야 한다 */
-await page.waitForTimeout(900);
-const after = await canvas.screenshot();
+const after = await untilRead(page, () => canvas.screenshot(), (shot) => Buffer.compare(before, shot) !== 0);
 check(Buffer.compare(before, after) !== 0, '겹을 켜면 지구본 그림이 달라져야 한다(고리가 찍힌다)');
 
 /* ③-b 켜자마자 한 곳이 저절로 울려야 한다. 켜 놓고 이제 뭘 하지가 되면 없는 기능이다 */
@@ -191,7 +190,7 @@ for (let i = 0; i < 40 && !played; i += 1) {
   const x = hit.x - hit.w * 0.35 + (hit.w * 0.7 * (i % 8)) / 7;
   const y = hit.y - hit.h * 0.3 + (hit.h * 0.6 * Math.floor(i / 8)) / 4;
   await page.mouse.click(x, y);
-  await page.waitForTimeout(260);
+  await page.waitForTimeout(260);   // 재움-의도: 빗나간 자리는 아무 신호도 없음. 다음 자리로 넘어가기 전의 틈
   const line = (await page.locator('.bm-line').textContent()) || '';
   const t = await page.evaluate(() => document.querySelector('audio')?.currentTime || 0);
   if (/그곳은|Radio|테스트/.test(line) || t > 0) played = line || `(바늘 ${t}s)`;
@@ -202,10 +201,9 @@ if (played) check(!/죽은 방송국/.test(played), `죽은 국은 건너뛰어�
 /* ⑤ 겹을 끄면 소리가 멈춘다 */
 if (played) {
   await radioChip.click({ force: true });
-  await page.waitForTimeout(400);
-  const stillPlaying = await page.evaluate(() =>
+  const stillPlaying = await untilRead(page, () => page.evaluate(() =>
     [...document.querySelectorAll('audio')].some((a) => !a.paused)
-  );
+  ), (playing) => !playing);
   check(!stillPlaying, '겹을 끄면 소리가 멈춰야 한다');
 }
 

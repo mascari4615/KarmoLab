@@ -20,11 +20,13 @@
  *   가르는 물음: **기다리면 값이 멈추나(→ 이 자), 늘어나나(→ 재우기)**.
  */
 
+import { WAIT } from './waits.mjs';
+
 /**
  * 값이 멎을 때까지 기다린다. `읽기` 는 페이지에서 값을 가져오는 함수(비동기 가능).
  * 두 번 연속 같은 값이면 멎은 것으로 보고 그 값을 준다. 끝내 안 멎으면 마지막 값을 준다.
  */
-export async function untilSettled(page, read, { interval = 120, max = 5000 } = {}) {
+export async function untilSettled(page, read, { interval = 120, max = WAIT } = {}) {
   let head = await read();
   const done = Date.now() + max;
   while (Date.now() < done) {
@@ -40,9 +42,25 @@ export async function untilSettled(page, read, { interval = 120, max = 5000 } = 
  * 원하는 상태가 될 때까지 기다린다. 끝내 안 되면 **거짓**을 주고 넘어간다 . 
  * 던지지 않는다(그 자리에서 죽으면 무엇이 안 됐는지 못 적는다. 같은 날 세 번 겪었다).
  */
-export async function untilTrue(page, predicate, { max = 5000, args } = {}) {
+export async function untilTrue(page, predicate, { max = WAIT, args } = {}) {
   return page
     .waitForFunction(predicate, args, { timeout: max })
     .then(() => true)
     .catch(() => false);
+}
+
+/**
+ * 읽은 값이 조건에 맞을 때까지 다시 읽기. 끝내 안 맞으면 **마지막 값** 반환 (던지지 않음)
+ * - `untilTrue` 로 못 쓰는 자리용. 읽기가 locator, 여러 프레임, 노드 쪽 상태를 거칠 때
+ * - 전에 잰 값과 견주는 자리의 기본꼴. `untilRead(page, readCount, (n) => n > before)`
+ * - 받은 값을 그대로 단언에 넘김. 조건과 단언이 같아야 검사가 안 약해짐
+ */
+export async function untilRead(page, read, accept, { interval = 60, max = WAIT } = {}) {
+  let value = await read();
+  const done = Date.now() + max;
+  while (!accept(value) && Date.now() < done) {
+    await page.waitForTimeout(interval);   // 재움-의도: 다시 읽기 전의 틈
+    value = await read();
+  }
+  return value;
 }

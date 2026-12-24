@@ -1,5 +1,5 @@
 /** 흥 의 닫힌 제작 흐름을 실제 브라우저에서 검증한다 (TASK-KL-220). */
-import { untilTrue } from '../../karmolab/scripts/lib/settle.mjs';
+import { untilRead, untilSettled, untilTrue } from '../../karmolab/scripts/lib/settle.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +33,7 @@ catch (error) {
    위젯 스타일이 안 붙어 `block` 이 읽혔다. 화면이 깨진 게 아니라 **아직 안 꾸며진 것**이다
    (라이브 점검 조각 하나가 그렇게 섰다). 시간을 재우지 말고 **모양이 붙기를** 기다린다.
    끝내 안 붙으면 아래 판정이 그대로 빨갛게 말한다. 진짜 회귀는 그대로 잡힌다. */
-await untilTrue(page, () => getComputedStyle(document.querySelector('.hu-work')).display === 'grid', { max: 5000 });
+await untilTrue(page, () => getComputedStyle(document.querySelector('.hu-work')).display === 'grid');
 const problems=[];
 const initial=await page.evaluate(()=>({tracks:document.querySelectorAll('.hu-track-row').length,clips:document.querySelectorAll('.hu-clip').length,notes:document.querySelectorAll('.hu-note').length,layout:getComputedStyle(document.querySelector('.hu-work')).display}));
 /* 우클릭은 드래그/브라우저 메뉴로 새지 않고 위젯 메뉴만 열어야 한다. */
@@ -43,12 +43,13 @@ const contextLabels=await page.locator('.hu-context [role=menuitem]').allTextCon
 const clipStartAfterContext=await page.locator('.hu-clip').first().evaluate((element)=>element.style.left);
 await page.keyboard.press('Escape');
 await page.keyboard.press('e');const selectTool=await page.locator('.hu-root').getAttribute('data-tool');await page.keyboard.press('p');const drawTool=await page.locator('.hu-root').getAttribute('data-tool');await page.keyboard.press('e');
-await page.keyboard.press('Control+c');const firstLaneBox=await page.locator('.hu-lane[data-kind=midi]').first().boundingBox();await page.mouse.click(firstLaneBox.x+420,firstLaneBox.y+38);await page.keyboard.press('Control+v');await page.waitForTimeout(80);const clipCountAfterPaste=await page.locator('.hu-clip').count();
+await page.keyboard.press('Control+c');const firstLaneBox=await page.locator('.hu-lane[data-kind=midi]').first().boundingBox();await page.mouse.click(firstLaneBox.x+420,firstLaneBox.y+38);await page.keyboard.press('Control+v');const clipCountAfterPaste=await untilRead(page,()=>page.locator('.hu-clip').count(),(count)=>count===initial.clips+1);
 /* 다중 선택. box drag 로 묶고, 한 clip 을 끌면 묶음 전체가 같은 거리만큼 간다. */
 await page.keyboard.press('e');
 /* 좁은 화면에서도 두 clip 이 한 화면에 들어오도록 먼저 축소한다 (mobile 390px). */
-for(let step=0;step<4;step++)await page.click('[data-act=zoom-out]');
-await page.waitForTimeout(80);
+/* 누를 때마다 박 폭이 바뀐 것을 보고 다음으로. 덜 줄어든 자리를 재면 아래 끌기가 빗나감 */
+const beatWidth=()=>page.locator('.hu-root').evaluate((element)=>parseFloat(element.style.getPropertyValue('--hu-beat')));
+for(let step=0;step<4;step++){const before=await beatWidth();await page.click('[data-act=zoom-out]');await untilRead(page,beatWidth,(width)=>width<before);}
 const multiClipBoxes=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').evaluateAll((elements)=>elements.map((element)=>{const box=element.getBoundingClientRect();return {left:box.left,top:box.top,right:box.right,bottom:box.bottom};}));
 const viewport=page.viewportSize();
 const multiLaneBox=await page.locator('.hu-lane[data-kind=midi]').first().boundingBox();
@@ -58,50 +59,49 @@ const bandTop=Math.min(...multiClipBoxes.map((box)=>box.top))+3;
 const bandBottom=Math.max(...multiClipBoxes.map((box)=>box.bottom))-3;
 await page.mouse.move(bandRight,bandTop);await page.mouse.down();await page.mouse.move(bandLeft,bandBottom,{steps:6});await page.mouse.up();
 /* 재우지 말고 **골라질 때까지**. 바쁜 기계에서는 80ms 안에 표시가 안 붙어 0 으로 읽힌다. */
-await untilTrue(page,()=>document.querySelectorAll('.hu-lane[data-kind=midi] .hu-clip.is-selected').length>0,{max:3000});
+await untilTrue(page,()=>document.querySelectorAll('.hu-lane[data-kind=midi] .hu-clip.is-selected').length>1);
 const boxSelected=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip.is-selected').count();
 /* 클립 소리 끄기. 트랙 전체를 끄지 않고 한 부분만 빼 본다. */
 await page.keyboard.press('m');
 /* 소리 끄기 표시가 붙을 때까지. 무엇을 기다리는지 아는 자리다. */
-await untilTrue(page,()=>document.querySelectorAll('.hu-clip.is-muted').length>0,{max:3000});
+await untilTrue(page,()=>document.querySelectorAll('.hu-clip.is-muted').length>0);
 const mutedCount=await page.locator('.hu-clip.is-muted').count();
-await page.waitForTimeout(400);
-const mutedSaved=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks.reduce((sum,track)=>sum+track.clips.filter((clip)=>clip.mute).length,0):-1;});
-await page.keyboard.press('m');await page.waitForTimeout(140);
-const mutedAfterToggle=await page.locator('.hu-clip.is-muted').count();
+const mutedSaved=await untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks.reduce((sum,track)=>sum+track.clips.filter((clip)=>clip.mute).length,0):-1;}),(count)=>count>0);
+await page.keyboard.press('m');
+const mutedAfterToggle=await untilRead(page,()=>page.locator('.hu-clip.is-muted').count(),(count)=>count===0);
 /* 묶음 clipboard. 선택한 clip 전부가 재생 헤드 기준으로 상대 간격을 지킨 채 붙는다. */
 const clipCountBeforeMultiCopy=await page.locator('.hu-clip').count();
-await page.keyboard.press('Control+c');await page.keyboard.press('Control+v');await page.waitForTimeout(140);
-const clipCountAfterMultiPaste=await page.locator('.hu-clip').count();
-await page.keyboard.press('Delete');await page.waitForTimeout(140);
-const clipCountAfterMultiPasteUndo=await page.locator('.hu-clip').count();
+await page.keyboard.press('Control+c');await page.keyboard.press('Control+v');
+const clipCountAfterMultiPaste=await untilRead(page,()=>page.locator('.hu-clip').count(),(count)=>count===clipCountBeforeMultiCopy*2);
+await page.keyboard.press('Delete');
+const clipCountAfterMultiPasteUndo=await untilRead(page,()=>page.locator('.hu-clip').count(),(count)=>count===clipCountBeforeMultiCopy);
 /* 붙여넣기가 선택을 사본으로 옮겼으니 원본을 다시 묶어 준다. */
-await page.mouse.move(bandRight,bandTop);await page.mouse.down();await page.mouse.move(bandLeft,bandBottom,{steps:6});await page.mouse.up();await page.waitForTimeout(100);
+await page.mouse.move(bandRight,bandTop);await page.mouse.down();await page.mouse.move(bandLeft,bandBottom,{steps:6});await page.mouse.up();await untilTrue(page,()=>document.querySelectorAll('.hu-lane[data-kind=midi] .hu-clip.is-selected').length>1);
 const startsBeforeMultiMove=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.left)));
 const dragTarget=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').first().boundingBox();
 /* sticky track head 가 lane 왼쪽을 덮고 오른쪽 8px 은 resize handle 이라, 실제로 clip 본체가
    드러나는 x 를 화면에서 직접 찾는다. */
 const grabY=dragTarget.y+22;
 const grabX=await page.evaluate(([left,right,y])=>{for(let x=left+6;x<right-14;x+=4){const element=document.elementFromPoint(x,y);if(element&&element.closest('.hu-clip')&&!element.closest('[data-resize]'))return x;}return left+18;},[dragTarget.x,dragTarget.x+dragTarget.width,grabY]);
-await page.mouse.move(grabX,grabY);await page.mouse.down();await page.mouse.move(grabX+72,grabY,{steps:4});await page.mouse.up();await page.waitForTimeout(120);
-const startsAfterMultiMove=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.left)));
+await page.mouse.move(grabX,grabY);await page.mouse.down();await page.mouse.move(grabX+72,grabY,{steps:4});await page.mouse.up();
+const startsAfterMultiMove=await untilRead(page,()=>page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.left))),(starts)=>{const deltas=starts.map((value,index)=>value-(startsBeforeMultiMove[index]??0));return deltas.length>1&&deltas[0]>0&&deltas.every((value)=>Math.abs(value-deltas[0])<=0.6);});
 const multiDeltas=startsAfterMultiMove.map((value,index)=>value-(startsBeforeMultiMove[index]??0));
 /* 되돌려 놓는다. 이후 검사(짧은 loop 재생)가 clip 위치에 의존한다. */
 const dragBack=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').first().boundingBox();
 const backX=await page.evaluate(([left,right,y])=>{for(let x=left+6;x<right-14;x+=4){const element=document.elementFromPoint(x,y);if(element&&element.closest('.hu-clip')&&!element.closest('[data-resize]'))return x;}return left+18;},[dragBack.x,dragBack.x+dragBack.width,dragBack.y+22]);
-await page.mouse.move(backX,dragBack.y+22);await page.mouse.down();await page.mouse.move(backX-72,dragBack.y+22,{steps:4});await page.mouse.up();await page.waitForTimeout(120);
-const startsAfterMultiRestore=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.left)));
+await page.mouse.move(backX,dragBack.y+22);await page.mouse.down();await page.mouse.move(backX-72,dragBack.y+22,{steps:4});await page.mouse.up();
+const startsAfterMultiRestore=await untilRead(page,()=>page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.left))),(starts)=>starts.every((value,index)=>Math.abs(value-(startsBeforeMultiMove[index]??0))<=0.6));
 const clipCountBeforeMultiDuplicate=await page.locator('.hu-clip').count();
-await page.keyboard.press('Control+b');await page.waitForTimeout(120);
-const clipCountAfterMultiDuplicate=await page.locator('.hu-clip').count();
-await page.keyboard.press('Delete');await page.waitForTimeout(120);
-const clipCountAfterMultiDelete=await page.locator('.hu-clip').count();
-for(let step=0;step<4;step++)await page.click('[data-act=zoom-in]');await page.waitForTimeout(80);
+await page.keyboard.press('Control+b');
+const clipCountAfterMultiDuplicate=await untilRead(page,()=>page.locator('.hu-clip').count(),(count)=>count===clipCountBeforeMultiDuplicate*2);
+await page.keyboard.press('Delete');
+const clipCountAfterMultiDelete=await untilRead(page,()=>page.locator('.hu-clip').count(),(count)=>count===clipCountBeforeMultiDuplicate);
+for(let step=0;step<4;step++){const before=await beatWidth();await page.click('[data-act=zoom-in]');await untilRead(page,beatWidth,(width)=>width>before);}
 const volume=page.locator('[data-track-volume]').first();const volumeBefore=Number(await volume.inputValue());await volume.evaluate((element)=>{for(const value of ['0.2','0.35','0.5']){element.value=value;element.dispatchEvent(new Event('input',{bubbles:true}));}});await page.keyboard.press('Control+z');const volumeAfterMergedUndo=Number(await page.locator('[data-track-volume]').first().inputValue());await page.keyboard.press('Control+y');const volumeAfterMergedRedo=Number(await page.locator('[data-track-volume]').first().inputValue());
 await page.locator('.hu-clip').last().dispatchEvent('dblclick',{button:0});await page.waitForSelector('.hu-editor.is-expanded');await page.click('[data-act=toggle-editor]');
 /* 선택하면서 타임라인을 다시 그린 뒤 이미 제거된 요소에 pointer capture를 걸었던 회귀를 직접 밟는다. */
 const firstClipBox=await page.locator('.hu-clip.is-selected').boundingBox();
-await page.mouse.move(firstClipBox.x+40,firstClipBox.y+30);await page.mouse.down();await page.mouse.move(firstClipBox.x+75,firstClipBox.y+30,{steps:3});await page.mouse.up();await page.waitForTimeout(80);
+await page.mouse.move(firstClipBox.x+40,firstClipBox.y+30);await page.mouse.down();await page.mouse.move(firstClipBox.x+75,firstClipBox.y+30,{steps:3});await page.mouse.up();await untilRead(page,()=>page.locator('.hu-clip.is-selected').boundingBox(),(box)=>box!==null&&box.x>firstClipBox.x);
 /* FL Studio처럼 MIDI 클립 더블클릭 → 큰 피아노롤. 그 안에서 음을 수정해 재렌더되어도
    사용자가 보고 있던 세로 위치가 맨 위로 튀지 않아야 한다. */
 await page.locator('.hu-clip.is-selected').dispatchEvent('dblclick',{button:0});await page.waitForSelector('.hu-editor.is-expanded');
@@ -111,15 +111,16 @@ const editorClosedByEscape=await page.locator('.hu-editor.is-expanded').count()=
 await page.locator('.hu-clip.is-selected').dispatchEvent('dblclick',{button:0});await page.waitForSelector('.hu-editor.is-expanded');
 const editorShotIndex=process.argv.indexOf('--editor-shot');if(editorShotIndex>0&&process.argv[editorShotIndex+1])await page.screenshot({path:process.argv[editorShotIndex+1],fullPage:true});
 await page.click('[data-act=toggle-editor]');
-await page.locator('.hu-piano').evaluate((element)=>{element.scrollTop=260;});
+/* 스크롤 유지는 바뀌면 안 되는 값이라, 다시 그린 것부터 확인하고 읽음. 표시는 옛 요소에만 남음 */
+await page.locator('.hu-piano').evaluate((element)=>{element.scrollTop=260;element.dataset.beforeEdit='1';});
 const existingNoteBox=await page.locator('.hu-note').first().boundingBox();
-await page.mouse.move(existingNoteBox.x+4,existingNoteBox.y+5);await page.mouse.down();await page.mouse.move(existingNoteBox.x+14,existingNoteBox.y-16,{steps:2});await page.mouse.up();await page.waitForTimeout(80);
+await page.mouse.move(existingNoteBox.x+4,existingNoteBox.y+5);await page.mouse.down();await page.mouse.move(existingNoteBox.x+14,existingNoteBox.y-16,{steps:2});await page.mouse.up();await untilTrue(page,()=>document.querySelector('.hu-piano:not([data-before-edit])')!==null);
 const rollScrollAfter=await page.locator('.hu-piano').evaluate((element)=>element.scrollTop);
 /* 기존 오디오 도구와 같은 WAV 경로를 실제 파일로 밟는다. 0.25초 사인파를 브라우저 파일 입력에 넣어
    decode → asset 저장 → 오디오 클립 배치까지 확인한다. */
 const sampleRate=8000,frames=2000,wavBytes=Buffer.alloc(44+frames*2);wavBytes.write('RIFF',0);wavBytes.writeUInt32LE(36+frames*2,4);wavBytes.write('WAVEfmt ',8);wavBytes.writeUInt32LE(16,16);wavBytes.writeUInt16LE(1,20);wavBytes.writeUInt16LE(1,22);wavBytes.writeUInt32LE(sampleRate,24);wavBytes.writeUInt32LE(sampleRate*2,28);wavBytes.writeUInt16LE(2,32);wavBytes.writeUInt16LE(16,34);wavBytes.write('data',36);wavBytes.writeUInt32LE(frames*2,40);for(let index=0;index<frames;index++)wavBytes.writeInt16LE(Math.sin(index/sampleRate*Math.PI*2*220)*9000,44+index*2);
-await page.locator('[data-file=audio]').setInputFiles({name:'smoke-tone.wav',mimeType:'audio/wav',buffer:wavBytes});await page.waitForTimeout(400);
-const audioWave=await page.locator('.hu-lane[data-kind=audio] .hu-wave-svg path').getAttribute('d');
+await page.locator('[data-file=audio]').setInputFiles({name:'smoke-tone.wav',mimeType:'audio/wav',buffer:wavBytes});
+const audioWave=await untilRead(page,()=>page.locator('.hu-lane[data-kind=audio] .hu-wave-svg path').getAttribute('d'),(path)=>(path||'').length>=100);
 await page.locator('.hu-lane[data-kind=audio] .hu-clip').dispatchEvent('dblclick',{button:0});await page.waitForSelector('.hu-editor.is-expanded .hu-audio-wave');
 const audioEditorShotIndex=process.argv.indexOf('--audio-editor-shot');if(audioEditorShotIndex>0&&process.argv[audioEditorShotIndex+1])await page.screenshot({path:process.argv[audioEditorShotIndex+1],fullPage:true});
 const largeAudioWave=await page.locator('.hu-editor.is-expanded .hu-audio-wave path').getAttribute('d');await page.keyboard.press('Escape');
@@ -128,28 +129,28 @@ const afterAddTrack=await page.locator('.hu-track-row').count();await page.click
 await page.keyboard.press('p');
 const lane=page.locator('.hu-lane[data-kind=midi]').last();
 /* 좌표 hit-test 는 sticky head, 눈금자, 가로 스크롤에 흔들린다. 요소에 직접 이벤트를 준다 (clientX=0 → beat 0). */
-await lane.dispatchEvent('dblclick',{button:0});await page.waitForTimeout(140);
+await lane.dispatchEvent('dblclick',{button:0});await untilTrue(page,()=>document.querySelector('.hu-editor.is-expanded [data-piano]')!==null);
 const piano=page.locator('[data-piano]');
-await piano.dblclick({position:{x:180,y:120}});await page.waitForTimeout(120);
-const noteCountBeforeFlDuplicate=await page.locator('.hu-note').count();await page.keyboard.press('Control+b');await page.waitForTimeout(80);const noteCountAfterFlDuplicate=await page.locator('.hu-note').count();
-const resizeHandle=page.locator('.hu-note-handle').last();const resizeBox=await resizeHandle.boundingBox();const noteWidthBefore=await resizeHandle.locator('..').evaluate((element)=>element.getBoundingClientRect().width);await page.mouse.move(resizeBox.x+2,resizeBox.y+3);await page.mouse.down();await page.mouse.move(resizeBox.x+70,resizeBox.y+3,{steps:3});await page.mouse.up();await page.waitForTimeout(80);const noteWidthAfter=await page.locator('.hu-note').last().evaluate((element)=>element.getBoundingClientRect().width);
+await piano.dblclick({position:{x:180,y:120}});
+const noteCountBeforeFlDuplicate=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count>0);await page.keyboard.press('Control+b');const noteCountAfterFlDuplicate=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===noteCountBeforeFlDuplicate+1);
+const resizeHandle=page.locator('.hu-note-handle').last();const resizeBox=await resizeHandle.boundingBox();const noteWidthBefore=await resizeHandle.locator('..').evaluate((element)=>element.getBoundingClientRect().width);await page.mouse.move(resizeBox.x+2,resizeBox.y+3);await page.mouse.down();await page.mouse.move(resizeBox.x+70,resizeBox.y+3,{steps:3});await page.mouse.up();const noteWidthAfter=await untilRead(page,()=>page.locator('.hu-note').last().evaluate((element)=>element.getBoundingClientRect().width),(width)=>width>noteWidthBefore);
 /* MIDI 건반. 기기가 없어도 죽지 않고 사람에게 뭐라도 말해야 한다. */
 const midiButton=await page.locator('[data-note-act=midi]').count();
 const midiTitleBefore=await page.locator('[data-note-act=midi]').getAttribute('title');
-await page.click('[data-note-act=midi]');await page.waitForTimeout(500);
-const midiTitleAfter=await page.locator('[data-note-act=midi]').getAttribute('title');
+await page.click('[data-note-act=midi]');
+const midiTitleAfter=await untilRead(page,()=>page.locator('[data-note-act=midi]').getAttribute('title'),(title)=>Boolean(title)&&title!==midiTitleBefore);
 const midiAlive=await page.locator('.hu-piano').count();
 /* 자판 건반. 켜면 Z~M 이 음이 되고, 끄면 도구 단축키로 돌아온다. */
 const notesBeforeStep=await page.locator('.hu-note').count();
-await page.click('[data-note-act=step]');await page.waitForTimeout(140);
-const stepOn=await page.locator('[data-note-act=step]').evaluate((element)=>element.classList.contains('is-on'));
-for(const key of ['z','x','c','v']){await page.keyboard.press(key);await page.waitForTimeout(70);}
-const notesAfterStep=await page.locator('.hu-note').count();
-await page.keyboard.press('Backspace');await page.waitForTimeout(120);
-const notesAfterStepBack=await page.locator('.hu-note').count();
-await page.click('[data-note-act=step]');await page.waitForTimeout(140);
-await page.keyboard.press('e');await page.waitForTimeout(120);
-const toolAfterStepOff=await page.locator('.hu-root').getAttribute('data-tool');
+await page.click('[data-note-act=step]');
+const stepOn=await untilRead(page,()=>page.locator('[data-note-act=step]').evaluate((element)=>element.classList.contains('is-on')),(on)=>on);
+for(const key of ['z','x','c','v'])await page.keyboard.press(key);
+const notesAfterStep=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===notesBeforeStep+4);
+await page.keyboard.press('Backspace');
+const notesAfterStepBack=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===notesAfterStep-1);
+await page.click('[data-note-act=step]');await untilTrue(page,()=>document.querySelector('[data-note-act=step].is-on')===null);
+await page.keyboard.press('e');
+const toolAfterStepOff=await untilRead(page,()=>page.locator('.hu-root').getAttribute('data-tool'),(tool)=>tool==='select');
 await page.keyboard.press('p');await page.waitForTimeout(80);
 /* piano roll 다중 선택. 빈 칸 box drag 로 음을 묶고, 하나를 끌면 전부 같이 간다. */
 await page.keyboard.press('e');
@@ -159,42 +160,43 @@ const noteBandLeft=Math.max(pianoSurface.x+70,Math.min(...noteBoxes.map((box)=>b
 const noteBandRight=Math.min(pianoSurface.x+pianoSurface.width-2,Math.max(...noteBoxes.map((box)=>box.right))+6);
 const noteBandTop=Math.max(pianoSurface.y+2,Math.min(...noteBoxes.map((box)=>box.top))-8);
 const noteBandBottom=Math.min(pianoSurface.y+pianoSurface.height-2,Math.max(...noteBoxes.map((box)=>box.bottom))+8);
-await page.mouse.move(noteBandRight,noteBandBottom);await page.mouse.down();await page.mouse.move(noteBandLeft,noteBandTop,{steps:6});await page.mouse.up();await page.waitForTimeout(100);
-const notesBoxSelected=await page.locator('.hu-note.is-selected').count();
+await page.mouse.move(noteBandRight,noteBandBottom);await page.mouse.down();await page.mouse.move(noteBandLeft,noteBandTop,{steps:6});await page.mouse.up();
+const notesBoxSelected=await untilRead(page,()=>page.locator('.hu-note.is-selected').count(),(count)=>count>1&&count===noteBoxes.length);
 const noteTopsBefore=await page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top)));
 const noteGrabY=(noteBoxes[0].top+noteBoxes[0].bottom)/2;
 const noteGrabX=await page.evaluate(([left,right,y])=>{for(let x=left+3;x<right-9;x+=3){const element=document.elementFromPoint(x,y);if(element&&element.closest('.hu-note')&&!element.closest('[data-note-resize]'))return x;}return left+3;},[noteBoxes[0].left,noteBoxes[0].right,noteGrabY]);
-await page.mouse.move(noteGrabX,noteGrabY);await page.mouse.down();await page.mouse.move(noteGrabX,noteGrabY-32,{steps:4});await page.mouse.up();await page.waitForTimeout(120);
-const noteTopsAfter=await page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top)));
+await page.mouse.move(noteGrabX,noteGrabY);await page.mouse.down();await page.mouse.move(noteGrabX,noteGrabY-32,{steps:4});await page.mouse.up();
+const noteTopsAfter=await untilRead(page,()=>page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top))),(tops)=>{const deltas=tops.map((value,index)=>value-(noteTopsBefore[index]??0));return deltas.length>1&&deltas[0]<0&&deltas.every((value)=>Math.abs(value-deltas[0])<=0.6);});
 const noteDeltas=noteTopsAfter.map((value,index)=>value-(noteTopsBefore[index]??0));
 const noteCountBeforeGroupDelete=await page.locator('.hu-note').count();
-await page.keyboard.press('Control+b');await page.waitForTimeout(140);
-const noteCountAfterGroupDuplicate=await page.locator('.hu-note').count();
-await page.keyboard.press('Delete');await page.waitForTimeout(140);
-const noteCountAfterGroupDelete=await page.locator('.hu-note').count();
+await page.keyboard.press('Control+b');
+const noteCountAfterGroupDuplicate=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===noteCountBeforeGroupDelete*2);
+await page.keyboard.press('Delete');
+const noteCountAfterGroupDelete=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===noteCountBeforeGroupDelete);
 /* 이후 검사는 note 한 개 선택 상태를 전제한다. 수식어 없이 하나를 눌러 묶음을 접는다. */
 await page.keyboard.press('p');
 const focusBox=await page.locator('.hu-note').first().boundingBox();
 const focusY=focusBox.y+focusBox.height/2;
 const focusX=await page.evaluate(([left,right,y])=>{for(let x=left+3;x<right-9;x+=3){const element=document.elementFromPoint(x,y);if(element&&element.closest('.hu-note')&&!element.closest('[data-note-resize]'))return x;}return left+3;},[focusBox.x,focusBox.x+focusBox.width,focusY]);
-await page.mouse.click(focusX,focusY);await page.waitForTimeout(100);
-const focusedNotes=await page.locator('.hu-note.is-selected').count();
+await page.mouse.click(focusX,focusY);
+const focusedNotes=await untilRead(page,()=>page.locator('.hu-note.is-selected').count(),(count)=>count===1);
 /* 피아노롤 도구. quantize / transpose / velocity 가 고른 음에만 닿는다. */
 const notePitchesBeforeTranspose=await page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top)));
 /* 지금은 음 하나만 골라 둔 상태. 도구는 고른 음에만 닿아야 한다.
    ±12 는 음역 천장에 걸려 왕복이 비대칭이라(정상) 여기선 ±1 로 잰다. 천장 규칙은 단위 테스트가 덮는다. */
-await page.click('[data-note-act=up]');await page.waitForTimeout(120);
-const notePitchesAfterTranspose=await page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top)));
+await page.click('[data-note-act=up]');
+const notePitchesAfterTranspose=await untilRead(page,()=>page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top))),(tops)=>tops.filter((value,index)=>Math.abs(value-notePitchesBeforeTranspose[index])>0.6).length===1);
 const transposedCount=notePitchesAfterTranspose.filter((value,index)=>Math.abs(value-notePitchesBeforeTranspose[index])>0.6).length;
-await page.click('[data-note-act=down]');await page.waitForTimeout(120);
-const notePitchesAfterUndoTranspose=await page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top)));
+await page.click('[data-note-act=down]');
+const notePitchesAfterUndoTranspose=await untilRead(page,()=>page.locator('.hu-note').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.top))),(tops)=>tops.every((value,index)=>Math.abs(value-notePitchesBeforeTranspose[index])<=0.6));
 const velocityBars=await page.locator('.hu-vel').count();
 const velocityHeightsBefore=await page.locator('.hu-vel').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.height)));
 await page.locator('[data-note-velocity]').evaluate((element)=>{element.value='1';element.dispatchEvent(new Event('input',{bubbles:true}));});
-await page.waitForTimeout(120);
-const velocityHeightsAfter=await page.locator('.hu-vel').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.height)));
-const quantizeStatus=await (async()=>{await page.click('[data-note-act=quantize]');await page.waitForTimeout(120);return page.locator('[data-role=status]').textContent();})();
-const noteCountBeforePaste=await page.locator('.hu-note').count();await page.keyboard.press('Control+c');await page.keyboard.press('Control+v');await page.waitForTimeout(80);const noteCountAfterPaste=await page.locator('.hu-note').count();
+const velocityHeightsAfter=await untilRead(page,()=>page.locator('.hu-vel').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.height))),(heights)=>heights.filter((value,index)=>value>velocityHeightsBefore[index]).length===1);
+/* 보고는 자동 저장 250ms 뒤 '저장됨' 으로 덮임. 지나간 문구까지 모아 두고 그 안에서 찾음 */
+await page.locator('[data-role=status]').evaluate((element)=>{window.__ksStatusSeen=[];new MutationObserver(()=>window.__ksStatusSeen.push(element.textContent)).observe(element,{childList:true});});
+await page.click('[data-note-act=quantize]');const quantizeStatus=await untilRead(page,()=>page.evaluate(()=>window.__ksStatusSeen.join(' / ')),(seen)=>/Quantized|grid/.test(seen));
+const noteCountBeforePaste=await page.locator('.hu-note').count();await page.keyboard.press('Control+c');await page.keyboard.press('Control+v');const noteCountAfterPaste=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===noteCountBeforePaste+1);
 /* 확장 편집기가 열려 있을 때만 접는다. 무조건 toggle 하면 오히려 열려서 툴바를 덮는다. */
 if(await page.locator('.hu-editor.is-expanded').count())await page.click('[data-act=toggle-editor]');
 const arrangerScrollBefore=await page.locator('[data-role=scroll]').evaluate((element)=>{element.scrollLeft=300;return element.scrollLeft;});await page.click('[data-act=zoom-in]');const arrangerScrollAfter=await page.locator('[data-role=scroll]').evaluate((element)=>element.scrollLeft);

@@ -14,6 +14,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { livePage } from './lib/live-url.mjs';
+import { untilTrue } from './lib/settle.mjs';
 import { retiredTarget } from './lib/retired-operations.mjs';
 
 const URL_TARGET = livePage('/');
@@ -115,7 +116,8 @@ if (stillMissing.length) problems.push(`받아야 할 조각이 없다(404): ${s
 await page.goto(`${URL_TARGET}#home`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.landing-palette input', { state: 'visible', timeout: 15000 });
 await page.fill('.landing-palette input', 'json');
-await page.waitForTimeout(500);
+// 이름으로 찾은 줄이 설 때까지. 안 떠야 하는 단추는 그 뒤에 봐야 뜻이 있음
+await untilTrue(page, () => /json/i.test(document.querySelector('.landing-palette .kp-mark')?.textContent || ''));
 if (await page.locator('.kp-ask').count()) problems.push('이름으로 찾아지는데도 하려는 일로 찾기가 떠 있다');
 
 // Same question survives an index refresh; newer input and view instances own later replies.
