@@ -17,9 +17,12 @@ export const BTN = ['#c0271f', '#224f9f', '#187c55'];
 
 /** 벽에 붙는 작품 이름, 제목 화면의 색과 세 번 당겨 보는 자리 [그림, 가운데 x, y (0~1), 배율] */
 export const WORKS = {
-  ramen: { name: '라면 물 붓는 하녀', by: '페르메이르, 1660년경', color: '#14356d', shots: [['t_ramen1', 0.6, 0.4, 1], ['t_ramen2', 0.5, 0.62, 1.06], ['t_ramen3', 0.42, 0.55, 1.08]], art: ['kitchen', 'table', 'maid', 'c0', 'c0f', 'c1', 'c1f', 'c2', 'c2f', 'stream', 'spill'] },
-  mom: { name: '게임하는 고흐의 방', by: '반 고흐, 1889년', color: '#23462b', shots: [['room', 0.6, 0.45, 1], ['t_mom2', 0.5, 0.42, 1.1], ['t_mom3', 0.5, 0.45, 1.25]], art: ['room', 'board', 'board_d', 'gogh', 'gogh_sleep', 'roulin', 'console', 'fist1', 'fist2'] },
-  mosquito: { name: '모기 앉은 삼손', by: '얀 리번스, 1627년경', color: '#4a2413', shots: [['t_mos1', 0.52, 0.5, 1], ['t_mos2', 0.52, 0.42, 1.1], ['t_mos3', 0.6, 0.5, 1]], art: ['sleep', 'armL', 'armR', 'g1', 'g6', 'moth', 'mark'] },
+  ramen: { name: '라면 물 붓는 하녀', by: '페르메이르, 1660년경', color: '#14356d', shots: [['t_ramen1', 0.6, 0.4, 1], ['t_ramen2', 0.5, 0.62, 1.06], ['t_ramen3', 0.42, 0.55, 1.08]], art: ['kitchen', 'table', 'maid', 'c0', 'c0f', 'c1', 'c1f', 'c2', 'c2f', 'stream', 'spill'],
+    demo: { loop: 2.5, hits: [[0, 0.35], [0, 1.25]], d: { line: [0.72, 0.6, 0.8], rate: [0.8, 0.4, 0.4] } } },
+  mom: { name: '게임하는 고흐의 방', by: '반 고흐, 1889년', color: '#23462b', shots: [['room', 0.6, 0.45, 1], ['t_mom2', 0.5, 0.42, 1.1], ['t_mom3', 0.5, 0.45, 1.25]], art: ['room', 'board', 'board_d', 'gogh', 'gogh_sleep', 'roulin', 'console', 'fist1', 'fist2'],
+    demo: { loop: 2.9, hits: [[0, 0.2], [2, 0.36], [0, 0.52], [1, 0.68], [2, 0.84], [0, 1]], d: { list: [{ warn: 1.15, open: 1.75, close: 9, real: true }] } } },
+  mosquito: { name: '모기 앉은 삼손', by: '얀 리번스, 1627년경', color: '#4a2413', shots: [['t_mos1', 0.52, 0.5, 1], ['t_mos2', 0.52, 0.42, 1.1], ['t_mos3', 0.6, 0.5, 1]], art: ['sleep', 'armL', 'armR', 'g1', 'moth', 'mark'],
+    demo: { loop: 1.9, hits: [[2, 0.95]], d: { list: [{ x: 2, t: 0.2, end: 9, bug: true }, { x: 1, t: 0.2, end: 9, bug: false }] } } },
 };
 export const COMMON = ['yell', 'halo', 'f0', 'f1', 'f2', 'f3', 'f4'];
 
@@ -70,26 +73,26 @@ export function card(s, x, y, px, { bg = '#f6f4ee', col = '#111', z = 1, rot = 0
 const pop = (x) => 1 + Math.max(0, 0.12 - x) * 5;
 /** 망한 것과 깎인 점수. 어느 게임이든 그림 아래 가운데에 빨간 이름표로 */
 const oops = (s, lost, x) => card(lost > 0 ? `${s} -${lost}` : s, 200, 262, 34, { bg: '#d40f1c', col: '#fff', z: pop(x), rot: -0.04 });
-function shade(x, y, rx, ry, a) {
+function shade(x, y, rx, ry, a, rgb = '0,0,0') {
   c.save();
   c.translate(x, y);
   c.scale(rx, ry);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-  g.addColorStop(0, `rgba(0,0,0,${a})`);
-  g.addColorStop(0.6, `rgba(0,0,0,${a * 0.6})`);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  g.addColorStop(0, `rgba(${rgb},${a})`);
+  g.addColorStop(0.6, `rgba(${rgb},${a * 0.6})`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = g;
   c.fillRect(-1, -1, 2, 2);
   c.restore();
 }
 const halo = (x, y, d, t) => put('halo', x, y, d, { ax: d / 2, ay: d / 2, rot: hold(t) * 0.5 });
-const yell = (x, y, w, t) => put('yell', x, y, w, { ax: w * 0.52, ay: w * 0.62, rot: 0.08 + (Math.floor(t * 12) % 2 ? 0.07 : -0.05), sx: 1, sy: 1 });
+const yell = (x, y, w, t, lean = 0.08) => put('yell', x, y, w, { ax: w * 0.52, ay: w * 0.62, rot: lean + (Math.floor(t * 12) % 2 ? 0.07 : -0.05), sx: 1, sy: 1 });
 
 const S = {
   /** 하녀 셋이 컵라면 셋에 물을 부음. 부을 때의 몸짓이 원래 그림 그대로 */
   ramen(s, t, d) {
     put('kitchen', 0, 0, 400);
-    const at = [16, 135, 254];
+    const at = [21, 138, 255];
     const lv = [0, 1, 2].map((i) => GAMES.ramen.level(s, i, t, d));
     const pour = [0, 1, 2].map((i) => s.on[i] >= 0 && !s.end[i]);
     const since = (i) => t - (s.stop[i] ?? t);
@@ -133,6 +136,11 @@ const S = {
         c.strokeStyle = 'rgba(255,214,160,.95)';
         c.stroke();
       }
+      // 덜 찼으면 컵 속이 어두움
+      c.beginPath();
+      c.ellipse(cx, my, 29 * k, 7.6 * k, 0, 0, 7);
+      c.fillStyle = `rgba(20,8,2,${0.72 * (1 - L)})`;
+      c.fill();
       // 맞춰야 하는 선
       const [y, r] = rim(d.line[i]);
       c.beginPath();
@@ -202,8 +210,8 @@ const S = {
       c.rotate(r);
       put('console', -34, -17.5, 68);
       if (!caught) {
-        put('fist2', -51, -12, 29);
-        put('fist1', 23, -10, 30);
+        put('fist2', -46, -13, 31);
+        put('fist1', 17, -12, 32);
       }
       c.restore();
     };
@@ -226,19 +234,28 @@ const S = {
     const awake = t < s.stun;
     const hit = t - s.slap;
     const jolt = hit < 0.12 ? (Math.floor(t * 24) % 2 ? 3 : -3) : 0;
+    put('sleep', 0, 0, 400);
     c.save();
     c.translate(jolt, 0);
     put('sleep', 0, 0, 400);
+    // 손자국은 손이 떨어진 뒤에
+    if (hit > 0.17 && hit < 1.4) {
+      const [x, y, rot] = [[126, 262, 0.7], [176, 220, 0.9], [296, 222, -0.6]][s.sx];
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      put('mark', x, y, 52, { ax: 27, ay: 41, rot, a: 0.6 * (1 - hit / 1.4) });
+      c.restore();
+    }
     d.list.forEach((m, j) => {
       const gone = s.gone[j];
       if (t < m.t || t > (gone || m.end) + (gone ? 0.6 : 0.25)) return;
       const [x, y] = spot[m.x];
-      const n = m.bug ? ['g1', 'g6'][j % 2] : 'moth';
-      const w = m.bug ? [84, 70][j % 2] : 74;
-      const at = m.bug ? [[0.42, 0.42], [0.42, 0.42]][j % 2] : [0.5, 0.4];
+      const n = m.bug ? 'g1' : 'moth';
+      const w = m.bug ? 98 : 74;
+      const [ax, ay] = m.bug ? [w * 0.42, w * 0.34] : [w * 0.5, w * 0.36];
       if (gone) {
         // 맞은 자리에 납작해진 채로 잠깐
-        if (m.bug && gone > 0) put(n, x, y, w, { ax: w * at[0], ay: w * at[1], sx: 1.1, sy: 0.42, rot: 0.5 });
+        if (m.bug) put(n, x, y, w, { ax, ay, sx: 1.15, sy: 0.5, rot: 0.6 });
         return;
       }
       const inn = Math.max(0, 1 - (t - m.t) * 9);
@@ -246,18 +263,13 @@ const S = {
       const fly = inn + out;
       const buzz = Math.floor(t * 12) % 2 ? 1 : -1;
       const side = m.x === 2 ? -1 : 1;
-      if (fly < 0.1) shade(x + 5, y + 8, w * 0.3, w * 0.16, 0.42);
-      put(n, x + fly * side * -150 + buzz * 0.7, y - fly * 130 + buzz * 0.5, w, { ax: w * at[0], ay: w * at[1], sx: side * (m.bug ? 1 : 1 - (buzz > 0 ? 0.12 : 0)), rot: m.bug ? 0.04 * buzz : 0 });
+      if (fly < 0.1) {
+        if (m.bug) shade(x, y, w * 0.55, w * 0.42, 0.5, '255,206,160');
+        shade(x + 4, y + 7, w * 0.26, w * 0.13, 0.45);
+      }
+      put(n, x + fly * side * -150 + buzz * 0.9, y - fly * 130 + buzz * 0.6, w, { ax, ay, sx: side * (m.bug ? 1 : 1 - (buzz > 0 ? 0.12 : 0)), rot: m.bug ? 0.05 * buzz : 0 });
     });
-    // 손자국
-    if (hit < 1.4) {
-      const [x, y] = spot[s.sx];
-      c.save();
-      c.globalCompositeOperation = 'multiply';
-      put('mark', x, y, 58, { ax: 30, ay: 46, rot: [0.5, 0.9, -0.5][s.sx], a: 0.75 * (1 - hit / 1.4) });
-      c.restore();
-    }
-    if (awake) yell(272, 196, 134, t);
+    if (awake) yell(286, 206, 128, t, 1.15);
     // 팔. 때리는 순간 곧장 내려가 있다가 돌아옴
     const back = hold(Math.max(0, hit - 0.17)) * 7;
     const down = hit < 0.42 ? Math.max(0, 1 - back) : 0;

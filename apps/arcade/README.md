@@ -31,7 +31,7 @@
 |---|---|---|
 | kitchen, maid, t_ramen1~3, p1, h1 | 페르메이르, 우유 따르는 하녀 | Rijksmuseum SK-A-2344 |
 | sleep, armL, armR, t_mos1~3 | 얀 리번스, 삼손과 델릴라 | Rijksmuseum SK-A-1627 |
-| g1, g6 (t_mos1 에도) | 안셀무스 더 보트, 모기 열세 마리 | Rijksmuseum RP-T-BR-2017-1-6-75 |
+| g1, t_mos1 의 모기 | 안셀무스 더 보트, 모기 열세 마리 | Rijksmuseum RP-T-BR-2017-1-6-75 |
 | p2, h2 | 프란스 할스, 유쾌한 술꾼 | Rijksmuseum SK-A-135 |
 | p6, h6 | 얀 아셀레인, 위협받는 백조 | Rijksmuseum SK-A-4 |
 | room, board, board_d, b1 | 반 고흐, 침실 | Art Institute of Chicago 1926.417 |

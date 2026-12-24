@@ -557,6 +557,26 @@ function wallText(s, main, seat) {
     if (!tall()) y += px * 0.7;
   }
 }
+/** 요령 화면의 시범. 정해 둔 대로 눌러 보이고, 같은 때에 아래 버튼도 같이 눌림 */
+let shown = -1;
+function demo(q, r, t) {
+  const g = GAMES[v.game];
+  const { d, hits, loop } = WORKS[v.game].demo;
+  const at = t % loop;
+  const s = fresh(g, d);
+  for (const [b, x] of hits) {
+    if (x > at) break;
+    push(g, s, b, x, d);
+    if (at - x < 0.18) shown = b;
+  }
+  flow(g, s, at, d);
+  const [mine, real] = [st.get(q.id), data];
+  st.set(q.id, s);
+  data = d;
+  picture(q, r, at);
+  st.set(q.id, mine);
+  data = real;
+}
 function play(t, waiting) {
   const g = GAMES[v.game];
   const mine = v.p.find((q) => q.id === me) || v.p[0];
@@ -566,8 +586,11 @@ function play(t, waiting) {
   const tt = Math.min(t, g.dur);
   hall(waiting ? [main] : [main, ...seat]);
   const my = st.get(mine.id);
-  flow(g, my, tt, data);
-  picture(mine, main, tt, calm ? 0 : shake);
+  if (waiting) demo(mine, main, t);
+  else {
+    flow(g, my, tt, data);
+    picture(mine, main, tt, calm ? 0 : shake);
+  }
   label(main, g, waiting ? null : my);
   rest.forEach((q, i) => {
     const s = st.get(q.id);
@@ -604,14 +627,14 @@ function play(t, waiting) {
     card('그만', mid, main.y + main.w * 0.36, main.w * 0.13, { z: 1 + Math.max(0, 0.1 - t + g.dur) * 5 });
   }
 }
-const how = () => play(0, true);
+const how = (t) => play(t, true);
 /** 등수대로 걸어 놓고, 꼴찌는 액자가 떨어짐 */
 function result(t) {
   const g = GAMES[v.game];
   const n = v.res.row.length;
   const area = H - PAD - 54;
   const edge = 14 + W * 0.03; // 기운 액자가 화면 끝에 닿지 않게
-  const { cw, at } = grid(n, W - edge * 2, area, 18, 62, 340, 0.12);
+  const { cw, at } = grid(n, W - edge * 2, area, 24, 62, 340, 0.1);
   const rank = v.res.row.map(([, pts]) => v.res.row.findIndex((o) => o[1] === pts));
   const spots = v.res.row.map((_, i) => hang(rank[i] ? mine4(i) : 'f0', ...at(i, edge, 54), cw));
   hall(spots, true);
@@ -624,7 +647,7 @@ function result(t) {
     const back = v.res.back.includes(id);
     const late1 = Math.max(0, t - 1.3);
     // 못 하나로 매달려 기울어짐
-    const swing = out && late1 ? 0.13 + Math.exp(-late1 * 5) * Math.sin(late1 * 22) * 0.14 : 0;
+    const swing = out && late1 ? 0.09 + Math.exp(-late1 * 5) * Math.sin(late1 * 22) * 0.14 : 0;
     c.save();
     c.translate(r.ox + r.ow * 0.12, r.oy);
     c.rotate(swing);
@@ -645,7 +668,7 @@ function result(t) {
     text(`${rank[i] + 1}  ${q.name}`, r.ox + 2, y, px, q.id === me ? '#ffd76a' : '#fff', 'left', 900, r.ow - 4);
     const dot = Math.min(5.5, cw * 0.05);
     const full = `${pts}${g.unit}`;
-    text(wide(full, px) > r.ow - dot * 9 ? pts : full, r.ox + r.ow - 2, y + px * 1.3, px, '#fff', 'right');
+    text(wide(full, px) > r.ow - dot * 12 ? pts : full, r.ox + r.ow - 2, y + px * 1.3, px, '#fff', 'right');
     const before = q.hearts + (out ? 1 : 0) - (back ? 1 : 0);
     dots(late1 ? q.hearts : before, r.ox + 8, y + px * 1.3, dot);
     // 잃은 목숨은 벽에서 떨어짐
@@ -795,6 +818,8 @@ function frame(ms) {
   else if (v.phase === 'lobby') lobby();
   else ({ title, how, play, result, podium })[v.phase](Math.max(0, t));
   $('bar').hidden = mode === 'home' || !v.p.length || !(v.phase === 'lobby' || (mode === 'solo' && v.phase === 'podium' && t > 1.6));
+  pads.forEach((e, b) => e.classList.toggle('demo', b === shown));
+  shown = -1;
   $('pads').classList.toggle('off', v.phase === 'play' && t < (st.get(me)?.stun || 0)); // 굳어 있는 동안
   $('copy').hidden = mode !== 'room';
   const start = mode === 'solo' ? '한 판 더' : v.p.length < 4 ? '시작 (빈자리는 봇)' : '시작';

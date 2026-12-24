@@ -42,7 +42,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd76a;outline-offse
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--pad) + 18px);display:flex;gap:10px;width:min(440px,calc(100vw - 32px))}#bar .b{flex:1 0 auto;padding:12px 8px}
 #pads{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(880px,calc(100vw - 20px))}
 .pad{height:var(--h);padding:0;touch-action:none;display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px;font-weight:900;background:var(--c) center/cover;box-shadow:0 5px 0 rgba(0,0,0,.45);text-shadow:0 1px 3px rgba(0,0,0,.45)}
-.pad.on{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.45);filter:brightness(.8)}
+.pad.on,.pad.demo{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.45);filter:brightness(.8)}
 .off .pad{filter:brightness(.38)}.pad svg{height:26px;fill:#fff}.keys .pad::after{content:attr(data-key);font:900 17px/1 system-ui,sans-serif;opacity:.7}.pad span{white-space:nowrap}
 #top{position:fixed;right:max(12px,env(safe-area-inset-right));top:7px;display:flex;gap:4px}
 #top button{background:none;padding:0 10px;font-size:14px;min-height:42px;opacity:.8}#top button:hover{opacity:1}
