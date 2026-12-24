@@ -666,7 +666,7 @@ function podium(t) {
     const [x, y, z] = i < 3 ? T3[i] : down && i === n - 1 ? [3.3, 0, 2.2] : [(i - 3 - (back - 1) / 2) * gap, top, -0.7];
     return { i: q.food, x, y, z, s: i < 3 || (down && i === n - 1) ? 1 : s, r: -x * 0.06, pose: i === 0 ? 'cheer' : i === n - 1 ? 'cry' : i < 3 ? 'glad' : 'dull' };
   });
-  if (ready3()) drawTown(c, W, H, D, who, tall() ? [0, 3.4, 16.4, 0, -0.55, 0, 42] : [2.7, 2.7, 13.6, 2.7, 2.0, 0, 34], t, { steps: true, riser: back ? [back * gap + 0.3, top, -0.7] : null });
+  if (ready3()) drawTown(c, W, H, D, who, tall() ? [0, 3.4, 16.4, 0, -0.55, 0, 42] : [2.7, 2.7, 13.6, 2.7, 2.0, 0, 34], t, { steps: true, risers: back ? [[back * gap + 0.3, top, -0.7]] : [] });
   const area = H - 84; // 아래는 '한 판 더' 자리
   const lineH = Math.min(tall() ? 42 : 54, (tall() ? area * 0.44 : area - 90) / (n + 0.4));
   const x = tall() ? 22 : W * 0.62;
@@ -696,10 +696,11 @@ function lobby() {
   const who = v.p.map((q, i) => {
     const row = Math.floor(i / cols);
     const k = row === rows - 1 ? n - row * cols : cols;
-    return { i: q.food, x: ((i % cols) - (k - 1) / 2) * 1.85 + (tall() ? 0 : 0.2), z: 2.2 - row * 1.9, y: 0, r: 0, pose: q.id === me ? 'wave' : i % 3 === 1 ? 'glad' : i % 3 === 2 ? 'dull' : 'idle' };
+    return { i: q.food, x: ((i % cols) - (k - 1) / 2) * 1.85 + (tall() ? 0 : 0.2), z: 2.2 - row * 1.5, y: row * 1.75, r: 0, pose: q.id === me ? 'wave' : i % 3 === 1 ? 'glad' : i % 3 === 2 ? 'dull' : 'idle' };
   });
-  const cam = tall() ? [0, 3.1, 12.5, 0, 2.1, 0, 38] : [0.2, 2.9, 10.4, 0.2, 2.0, 0, 33];
-  const tag = ready3() ? drawTown(c, W, H, D, who, cam, last / 1000) : [];
+  const cam = tall() ? [0, 3.4, 19.4, 0, 1.7, 0, 38] : rows > 1 ? [0.2, 3.4, 14.6, 0.2, 2.3, 0, 34] : [0.2, 2.9, 11.6, 0.2, 1.45, 0, 34];
+  const risers = Array.from({ length: rows - 1 }, (_, r) => [Math.min(cols, n - (r + 1) * cols) * 1.85, (r + 1) * 1.75, 0.7 - r * 1.5, tall() ? 0 : 0.2]); // 뒷줄은 상자 위에
+  const tag = ready3() ? drawTown(c, W, H, D, who, cam, last / 1000, { risers }) : [];
   text(n < 2 ? '친구를 불러라' : `${n}명 모였다`, W / 2, tall() ? 96 : 66, Math.min(52, W / 9), '#fff');
   v.p.forEach((q, i) => { if (tag[i]) text(q.name, tag[i][0], tag[i][1] - 6, 16, q.id === me ? '#ffd84a' : '#fff', 'center', 900, W / cols - 6); });
 }
@@ -709,7 +710,7 @@ const FRONT2 = [{ i: 5, x: -1.5, y: 1.1, z: -0.8, r: 0.12, pose: 'idle', s: 0.84
 function front(t) {
   hall();
   const low = H < 480; // 눕힌 폰. 버튼이 높이를 많이 먹어서 사람을 위로
-  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 4.3, 14, 0, 1.95, 0, 37] : low ? [0.35, 1.9, 11.2, 0.35, 1.2, 0, 37] : [0.35, 1.9, 9.9, 0.35, 1.82, 0, 36], calm ? 0 : t, { riser: tall() ? [4.7, 1.1, -0.8] : null });
+  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 4.3, 14, 0, 1.95, 0, 37] : low ? [0.35, 1.9, 11.2, 0.35, 1.2, 0, 37] : [0.35, 1.9, 9.9, 0.35, 1.82, 0, 36], calm ? 0 : t, { risers: tall() ? [[4.7, 1.1, -0.8]] : [] });
   const px = tall() ? Math.min(W * 0.27, H * 0.16) : Math.min(W * 0.115, H * 0.2);
   card('오락실', W / 2, tall() ? H * 0.16 : low ? px * 0.72 : H * 0.145, px, { col: '#ffd84a' });
 }

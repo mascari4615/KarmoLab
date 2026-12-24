@@ -27,8 +27,9 @@ export function boot() {
       s.add(b);
       return b;
     });
-    const riser = mesh(new T.BoxGeometry(1, 1, 1), mat(pix(96, 64, (g, d) => { for (let y = 0; y < 2; y += 1) for (let x = 0; x < 4; x += 1) { const [a, b] = [x * 24, y * 32]; d(a, b, '#4f86bd', 24, 32); d(a, b, '#7fb0dc', 24, 3); d(a, b + 29, '#35648f', 24, 3); d(a, b, '#35648f', 1, 32); d(a + 5, b + 8, '#35648f', 14, 5); d(a + 4, b + 17, '#6a9ccb', 16, 9); } }))); riser.visible = false; s.add(riser); // 뒤에 선 사람들의 음료 상자
-    town = { s, steps, riser, cast: [], cam: new T.PerspectiveCamera(32, 1, 0.1, 80) };
+    const crate = mat(pix(96, 64, (g, d) => { for (let y = 0; y < 2; y += 1) for (let x = 0; x < 4; x += 1) { const [a, b] = [x * 24, y * 32]; d(a, b, '#4f86bd', 24, 32); d(a, b, '#7fb0dc', 24, 3); d(a, b + 29, '#35648f', 24, 3); d(a, b, '#35648f', 1, 32); d(a + 5, b + 8, '#35648f', 14, 5); d(a + 4, b + 17, '#6a9ccb', 16, 9); } }));
+    const risers = [0, 1].map(() => { const b = mesh(new T.BoxGeometry(1, 1, 1), crate); b.visible = false; s.add(b); return b; }); // 뒤에 선 사람들의 음료 상자
+    town = { s, steps, risers, cast: [], cam: new T.PerspectiveCamera(32, 1, 0.1, 80) };
     ramen = new Ramen();
     state = 'ok';
   } catch (e) {
@@ -49,7 +50,7 @@ const POSE = {
   cry: (p, t) => { arm(p, 1.0 + swing(t, 13) * 0.3); p.head.rotation.set(0.08, 0, swing(t, 11) * 0.06); p.face('ouch', 'wail', 'tear'); },
 };
 /** 동네를 그림. who: [{ i, x, y, z, r, pose }], s 는 크기. cam: [눈 x y z, 보는 곳 x y z, 화각]. 머리 위 자리를 돌려줌 */
-export function drawTown(ctx, W, H, D, who, cam, t, { steps = false, riser } = {}) {
+export function drawTown(ctx, W, H, D, who, cam, t, { steps = false, risers = [] } = {}) {
   const w = W * D;
   const h = H * D;
   const [rw, rh] = [Math.ceil(w), Math.ceil(h)];
@@ -65,8 +66,7 @@ export function drawTown(ctx, W, H, D, who, cam, t, { steps = false, riser } = {
   bg.repeat.set(rw / 512 / z, Math.min(1, rh / 256 / z));
   bg.offset.set((t * 0.003) % 1, 1 - bg.repeat.y);
   town.steps.forEach((b) => { b.visible = steps; });
-  town.riser.visible = Boolean(riser);
-  if (riser) { const [wide, y, z] = riser; town.riser.scale.set(wide, y, 1.1); town.riser.position.set(0, y / 2, z); }
+  town.risers.forEach((b, i) => { const q = risers[i]; b.visible = Boolean(q); if (q) { b.scale.set(q[0], q[1], 1.1); b.position.set(q[3] || 0, q[1] / 2, q[2]); } }); // [너비, 높이, 앞뒤, 옆]
   town.cast.forEach((p) => { if (p) p.g.visible = false; });
   const tt = t;
   for (const q of who) {
