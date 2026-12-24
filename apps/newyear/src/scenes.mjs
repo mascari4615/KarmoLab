@@ -6,9 +6,8 @@
  *   from     어디서부터 틀지 (초, 기본 0)
  *   measured 잰 방법: frame (화면을 눈으로), audio (소리 크기 변화와 스펙트로그램), caption (공식 자막 시각을 소리로 대조),
  *            lyric (가사나 자막의 시각만 앎. 소리로 대조하지 못해 1초까지 어긋날 수 있음)
- *   still    기다리는 동안 보일 그림. 없으면 올린 사람의 표지, 1~3 은 유튜브가 뽑은 프레임 (로고와 글씨가 없는 것으로 고름)
- *   narrow   옛 4:3 비율로 올라온 영상
- *   crop, at 영상의 검은 띠를 잘라 낼 배율과 기준점. stillCrop, stillAt 은 그림만 다를 때
+ *   still    설정 창에 보일 그림. 없으면 올린 사람의 표지, 1~3 은 유튜브가 뽑은 프레임 (로고와 글씨가 없는 것으로 고름)
+ *   crop, at 영상의 검은 띠를 잘라 낼 배율과 기준점
  *
  * 공식 자막의 줄 시각은 실제 노래보다 1초까지 이름. 자막만 보고 적은 hit 은 lyric 으로 표시
  * 영상이 지워지거나 다른 사이트 재생이 막히면 `npm run check:live` 가 알려 줌
@@ -32,7 +31,7 @@ export const SCENES = [
     videoId: 'WKGs20VchQs',
     hit: 20.55,
     measured: 'audio',
-    still: 3, stillCrop: 1.36, stillAt: '40% 0',
+    still: 3,
   },
 
   {
@@ -167,7 +166,7 @@ export const SCENES = [
     videoId: 'mJZZNHekEQw',
     hit: 90.45,
     measured: 'frame',
-    crop: 1.35, stillCrop: 1.35,
+    crop: 1.35,
   },
   {
     id: 'delorean',
@@ -201,7 +200,6 @@ export const SCENES = [
     moment: '3분 넘게 참던 드럼이 터지는 첫 타',
     videoId: 'YkADj0TPrJA',
     hit: 196.6,
-    narrow: true,
     measured: 'audio',
     still: 1, crop: 1.34,
   },
@@ -213,7 +211,6 @@ export const SCENES = [
     moment: '첫 후렴 "It\'s the final countdown" 이 시작되는 순간',
     videoId: '9jK-NcRmVcw',
     hit: 117.95,
-    narrow: true,
     measured: 'audio',
     still: 2, crop: 1.35,
   },
@@ -225,7 +222,6 @@ export const SCENES = [
     moment: '"It\'s gonna take a lot" 으로 후렴이 열리는 순간',
     videoId: 'FTQbiNvZqaY',
     hit: 70.0,
-    narrow: true,
     measured: 'audio',
     still: 1, crop: 1.39,
   },
@@ -292,7 +288,6 @@ export const SCENES = [
     moment: '느린 도입이 끝나고 "Don\'t stop me now" 를 끊어 치는 첫 타',
     videoId: 'HgzGwKwLmgM',
     hit: 28.05,
-    narrow: true,
     measured: 'audio',
     still: 2, crop: 1.34,
   },
@@ -538,7 +533,6 @@ export const SCENES = [
     moment: '첫 사람이 박수치며 축하를 건네는 순간',
     videoId: 'hf1DkBQRQj4',
     hit: 14.72,
-    narrow: true,
     measured: 'frame',
     still: 1, crop: 1.34,
   },
@@ -800,7 +794,6 @@ export const SCENES = [
     moment: '첫 후렴 가사가 화면에 뜨는 순간',
     videoId: 'bVZGOuNojfs',
     hit: 67.6,
-    narrow: true,
     measured: 'frame',
     still: 2, crop: 1.34,
   },
@@ -812,7 +805,6 @@ export const SCENES = [
     moment: '첫 후렴이 시작되는 순간',
     videoId: '04854XqcfCY',
     hit: 34.1,
-    narrow: true,
     measured: 'lyric',
     crop: 1.34,
   },
@@ -945,7 +937,7 @@ export const SCENES = [
     videoId: 'jf8-3h--kqs',
     hit: 239.1,
     measured: 'frame',
-    crop: 1.42, stillCrop: 1.42,
+    crop: 1.42,
   },
   {
     id: 'zenzenzense',
@@ -1031,7 +1023,7 @@ export const SCENES = [
     videoId: 'xRVucq2gXT0',
     hit: 36.2,
     measured: 'frame',
-    crop: 1.35, stillCrop: 1.35,
+    crop: 1.35,
   },
   {
     id: 'giga-drill-break',
@@ -1041,7 +1033,6 @@ export const SCENES = [
     moment: '"브레이크" 와 함께 드릴이 내리꽂히는 순간',
     videoId: 's65n0PmvIm4',
     hit: 133.7,
-    narrow: true,
     measured: 'frame',
     still: 2, crop: 1.34,
   },
@@ -1053,7 +1044,6 @@ export const SCENES = [
     moment: '긴 정적을 깨는 "And I"',
     videoId: '3JWTaaS7LdU',
     hit: 190.4,
-    narrow: true,
     measured: 'lyric',
     still: 3, crop: 1.35,
   },
@@ -1065,7 +1055,6 @@ export const SCENES = [
     moment: '첫 후렴의 마지막 고음',
     videoId: 'djV11Xbc914',
     hit: 71.5,
-    narrow: true,
     measured: 'lyric',
     still: 2, crop: 1.34,
   },

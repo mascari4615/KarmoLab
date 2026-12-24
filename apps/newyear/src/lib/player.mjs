@@ -66,7 +66,7 @@ export class ScenePlayer {
   /**
    * @param host 플레이어가 들어갈 빈 요소
    * @param scene 장면 데이터
-   * @param env { now(): ms, target(): ms, audible(): boolean }
+   * @param env { now(): ms, target(): ms, volume(): 0~100, audible(): boolean }
    */
   constructor(host, scene, env) {
     this.host = host;
@@ -306,10 +306,11 @@ export class ScenePlayer {
   applyVolume() {
     const want = this.env.audible() && !this.forcedMute;
     if (want) {
-      if (this.player.isMuted()) {
-        this.player.unMute();
-        this.player.setVolume(100);
-      }
+      const volume = this.env.volume();
+      const muted = this.player.isMuted();
+      if (muted) this.player.unMute();
+      if (muted || this.volume !== volume) this.player.setVolume(volume);
+      this.volume = volume;
       return;
     }
     // isMuted 는 틀에서 늦게 오는 값이라 믿지 않고, 들리면 안 되는 화면에는 이따금 다시 못 박음
