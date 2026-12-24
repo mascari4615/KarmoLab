@@ -386,6 +386,7 @@
     "test:dash-bookmarks": "node --test scripts/dash-bookmarks.test.mjs",
     "test:dash-bookmarks-shell": "node --test scripts/dash-bookmarks-shell.test.mjs",
     "test:bookmark-judge": "node --test scripts/dash-bookmark-judge.test.mjs",
+    "test:dash-journal": "node --test scripts/dash-journal.test.mjs scripts/dash-journal-room.test.mjs",
     "test:names": "node scripts/check-input-names.mjs",
     "test:navigation": "node scripts/smoke-navigation.mjs",
     "test:new-tool": "node scripts/test-new-tool.mjs",

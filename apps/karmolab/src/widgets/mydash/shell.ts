@@ -504,7 +504,7 @@ import { startPlannerSync } from '../planner/sync-store';
      *
      * 주소를 통째로 받는 이유는 목록의 다음 장. Link 머리표가 준 주소를 그대로 다시 부름.
      */
-    async function callUrl(url: string, accept: string, label: string, retried = false, etag?: string): Promise<Response> {
+    async function callUrl(url: string, accept: string, label: string, retried = false, etag?: string, fresh = false): Promise<Response> {
       const token = await liveToken(cfg);
       if (!token) throw new DashError('auth', '로그인이 필요하다');
       let res: Response;
@@ -512,7 +512,7 @@ import { startPlannerSync } from '../planner/sync-store';
       /* 판 표식이 있으면 바뀌었을 때만 본문. 브라우저 HTTP 캐시가 끼면 304 가 200 으로 바뀌어 와 no-store */
       if (etag) headers['if-none-match'] = etag;
       try {
-        res = await fetch(url, etag ? { headers, cache: 'no-store' } : { headers });
+        res = await fetch(url, etag ? { headers, cache: 'no-store' } : fresh ? { headers, cache: 'no-cache' } : { headers });
       } catch {
         throw new DashError('net', 'GitHub 에 못 닿았다');
       }
@@ -520,7 +520,7 @@ import { startPlannerSync } from '../planner/sync-store';
       if (res.status === 401) {
         /* 토큰이 죽었다. 그 사이 다른 탭이 새 토큰을 적었으면 그것으로 한 번 더 */
         const now = loadSaved();
-        if (!retried && now && now.token !== token) return callUrl(url, accept, label, true, etag);
+        if (!retried && now && now.token !== token) return callUrl(url, accept, label, true, etag, fresh);
         dropToken((s) => s.token === token);
         throw new DashError('auth', '토큰이 만료됐다');
       }
@@ -885,7 +885,8 @@ import { startPlannerSync } from '../planner/sync-store';
           encodeURIComponent(branch) + '?recursive=1';
         let res: Response;
         try {
-          res = await callUrl(url, 'application/vnd.github+json', branch + ' 트리');
+          /* 응답에 60초 보관이 붙어 와, 그대로 두면 방금 쓴 이벤트가 새로고침 뒤 1분 동안 안 보임. 늘 새 판인지 물음 */
+          res = await callUrl(url, 'application/vnd.github+json', branch + ' 트리', false, undefined, true);
         } catch (e) {
           if ((e as DashError).kind === 'notfound') return [];
           throw e;
@@ -916,6 +917,7 @@ import { startPlannerSync } from '../planner/sync-store';
       putNewJson,
       putNewJsonMany,
       enqueueJson,
+      queued: (prefix) => readOutbox().filter((x) => x.path.startsWith(prefix)).map((x) => x.value),
       flushOutbox,
       eventsBranch,
       deviceId: deviceId(),
@@ -971,6 +973,8 @@ import { startPlannerSync } from '../planner/sync-store';
       {
         label: t('mydash.nav.kept', undefined, '모은 것'),
         items: [
+          /* 그림일지. 하루마다 썸네일 한 장 (사용자 2026-12-24 "KarmoDash 좀 내가 마음에 들게") */
+          { id: 'journal', label: '그림일지', panel: 'journal' },
           /* 판정 대기는 따로 방이 아니라 북마크 방의 상태 칩 (사용자 2026-09-23 합침, 기본 화면은 전체).
              카톡 메모 방도 없앰. 스크랩과 직접 적은 메모를 한 곳에서 보고 나눔 (사용자 2026-09-24 "일단 북마크로 하자").
              카톡 정리 방도 북마크에 병합 (사용자 2026-12-02), 옛 주소 `#kakao-daily` 는 room-alias.ts */
