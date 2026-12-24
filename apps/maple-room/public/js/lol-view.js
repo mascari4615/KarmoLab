@@ -7,7 +7,7 @@ import { ago, md } from './format.js';
 import { lolFun } from './fun-games.js';
 import { styleCards } from './style-view.js';
 import { dayCard, gameLines, lineCount } from './know-view.js';
-import { folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
+import { addAlone, folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
 
 const COUNTED = 20, LEAST = 5, STRIP = 10, GAMES_SHOWN = 3, PAIRS_SHOWN = 4, PAIR_LEAST = 2, LOG_SHOWN = 6;
 /** 셋이 같이한 판, 피해량을 견준 판, 모인 수마다 최소 판 수. 「잘 안 죽음」 은 죽음 사이가 이만큼 (분) 은 돼야 */
@@ -136,7 +136,7 @@ export function lolHome(room, ui, now = Date.now()) {
   const rate = (r) => (r.list.length >= LEAST ? sum(r.list, 'w') / r.list.length : -1);
   const tiers = tftOrder(people);
   rows.sort(kind === 'rank' ? (a, b) => tiers.indexOf(a.m) - tiers.indexOf(b.m) : (a, b) => rate(b) - rate(a) || kdaOf(b.list) - kdaOf(a.list) || b.list.length - a.list.length);
-  const given = lolTitles(rows);
+  const given = lolTitles(rows), alone = rows.length === 1;
   const me = people.find((m) => m.id === ui.me) ?? rows[0].m;
   const art = x.people[me.id]?.art;
 
@@ -146,13 +146,14 @@ export function lolHome(room, ui, now = Date.now()) {
     const tier = t.unranked ? '' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
     const say = list.length ? `${sum(list, 'w')}승 ${list.length - sum(list, 'w')}패${list.length >= LEAST ? ` (${pct(sum(list, 'w'), list.length)})` : ''}, KDA ${one(kdaOf(list))}` : x.todo[m.id] && room.filling ? '판 받는 중' : '받은 판 없음';
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${placed ? i + 1 : '-'}</i>${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${placed ? i + 1 : '-'}</i>`}${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b>`
       + `<small>${say}${fails(m)}</small>${tier ? `<small class="l-tier">${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}</small>` : ''}${label ? `<em title="${esc(why)}">${label}</em>` : ''}`
       + `${list.length ? `<span class="t-strip">${list.slice(0, STRIP).reverse().map(wl).join('')}</span>` : ''}</span></button>`;
   }).join('');
   const chips = kinds.length > 1 ? `<div class="h-mode k" role="group" aria-label="판 종류">${[['', '모두'], ...kinds.map((k) => [k, LOL_KINDS[k]])].map(([k, name]) => `<button type="button" data-key="kind:${k}" aria-pressed="${kind === k}">${name}</button>`).join('')}</div>` : '';
   const how = kind === 'rank' ? '솔로 랭크 티어 순' : `최근 ${COUNTED}판 승률 순, ${LEAST}판부터`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${rows.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips)}</div>${line}<p class="t-key"><span>${how}</span><span>띠는 최근 ${STRIP}판, 오른쪽이 최신</span></p></div></div></div>`;
+  const key = `${alone ? '' : `<span>${how}</span>`}${rows.some((r) => r.list.length) ? `<span>띠는 최근 ${STRIP}판, 오른쪽이 최신</span>` : ''}`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${rows.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips)}</div>${line}${key ? `<p class="t-key">${key}</p>` : ''}${addAlone(room, 'lol')}</div></div></div>`;
 
   const by = new Map(people.map((m) => [m.id, m]));
   const games = x.together.filter(fits);

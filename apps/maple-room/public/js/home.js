@@ -1,9 +1,9 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash } from './core.js';
+import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash } from './core.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
-import { currentGame, isOnePage } from './games.js';
+import { TABLE, currentGame, isOnePage } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
 import { lolHome } from './lol-view.js';
@@ -68,7 +68,9 @@ function paint() {
   const known = code() ? knowOf(us ? '' : game) : null;
   ui.know = known && { ...known, self: selfOf() };
   const drawBody = () => (us ? usHome(d, ui, undefined, new Set(marked.length ? marked : Object.values(myIds()))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
-  const mine = us ? '' : myIds()[game] ?? '', body = drawAs(mine, drawBody);
+  const mine = us ? '' : myIds()[game] ?? '', drawnBody = drawAs(mine, drawBody);
+  // 제목이 없는 화면에는 화면 읽기용 제목 (방 이름과 게임)
+  const body = /<h1/.test(drawnBody) ? drawnBody : `<h1 class="a-sr">${esc(state.room.name)}, ${us ? '우리' : TABLE[game].short}</h1>${drawnBody}`;
   const control = us || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
   document.body.dataset.game = game;
   if (html === last) { ui.force = false; return; }

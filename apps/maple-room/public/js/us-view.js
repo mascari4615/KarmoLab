@@ -1,7 +1,7 @@
 // 「우리」 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-us.test.ts). 받기와 누르기는 us.js, 모양은 css/us.css
 // - 재료 = GET /api/rooms/:code/crew (src/crew.ts). 게임 점수는 섞지 않고 메달, 상, 소식으로만 게임을 가로지름
 // - 순서: 메달 시상대, 소식 (반응과 익명 댓글), 상, 지표 표
-import { code, esc } from './core.js';
+import { code, esc, state } from './core.js';
 import { faceAvatar } from './face.js';
 import { head, ME } from './home-view.js';
 import { table } from './all-view.js';
@@ -55,8 +55,8 @@ const AWARD = {
   firsts: ['1등 사냥꾼', (a) => `1등 ${a.v}번`],
   streak: ['연속 순방', (a) => `${a.v}판 내리 4등 안`],
   games: ['판수왕', (a) => `라이엇 게임 ${a.v}판`],
-  lolwin: ['승리왕', (a) => `롤 ${a.n}판 중 ${Math.round(a.v * 100)}% 승리`],
-  kda: ['KDA왕', (a) => `롤 ${a.n}판 KDA ${round1(a.v)}`],
+  lolwin: ['승리왕', (a) => `롤 ${a.n ? `${a.n}판 중 ` : ''}${Math.round(a.v * 100)}% 승리`],
+  kda: ['KDA왕', (a) => `롤 ${a.n ? `${a.n}판 ` : ''}KDA ${round1(a.v)}`],
   aram: ['칼바람 단골', (a) => `칼바람 ${a.v}판`],
   steam: ['스팀 붙박이', (a) => `스팀 ${hours(a.v)}`],
   active: ['개근', (a) => `7일 중 ${a.v}일`],
@@ -127,10 +127,10 @@ const COLS = [
   { k: 'exp', name: '번 경험치', val: (p) => p.exp, txt: (p) => eok(p.exp) },
   { k: 'games', name: '롤체 판', val: (p) => p.tft?.games ?? null, txt: (p) => `${p.tft.games}판` },
   { k: 'avg', name: '평균 등수', low: true, val: (p) => p.tft?.avg ?? null, txt: (p) => `${round1(p.tft.avg)}등` },
-  { k: 'top4', name: '4등 안', val: (p) => (p.tft?.avg ? p.tft.top4 : null), txt: (p) => `${p.tft.top4}번` },
-  { k: 'firsts', name: '1등', val: (p) => (p.tft?.avg ? p.tft.firsts : null), txt: (p) => `${p.tft.firsts}번` },
+  { k: 'top4', played: true, name: '4등 안', val: (p) => (p.tft?.avg ? p.tft.top4 : null), txt: (p) => `${p.tft.top4}번` },
+  { k: 'firsts', played: true, name: '1등', val: (p) => (p.tft?.avg ? p.tft.firsts : null), txt: (p) => `${p.tft.firsts}번` },
   { k: 'lol', name: '롤 판', val: (p) => p.lol?.games ?? null, txt: (p) => `${p.lol.games}판` },
-  { k: 'win', name: '롤 승', val: (p) => p.lol?.wins ?? null, txt: (p) => `${p.lol.wins}승` },
+  { k: 'win', played: true, name: '롤 승', val: (p) => p.lol?.wins ?? null, txt: (p) => `${p.lol.wins}승` },
   { k: 'kda', name: 'KDA', val: (p) => p.lol?.kda ?? null, txt: (p) => round1(p.lol.kda) },
   { k: 'steam', name: '스팀', val: (p) => p.steam ?? null, txt: (p) => hours(p.steam) },
   { k: 'loa', name: '로아 레벨', val: (p) => p.loa ?? null, txt: (p) => (p.loa ? `+${p.loa}` : '0') },
@@ -169,13 +169,13 @@ function openBoard(ui) {
   return Boolean(ui.board);
 }
 function board(d, ui, mine) {
-  // 아무도 값이 없는 열은 뺌
-  const cols = COLS.filter((c) => d.people.some((p) => c.val(p) != null));
+  // 아무도 값이 없거나 모두 0인 열은 뺌. 판을 했는데 0번, 0승인 것은 (played) 기록이라 둠
+  const cols = COLS.filter((c) => d.people.some((p) => c.val(p) || (c.played && c.val(p) != null)));
   // 한 명만 남으면 접지 않음
-  const lanes = lanesOf(d), rest = d.people.length - PEOPLE_SHOWN, open = openBoard(ui) || rest === 1;
-  return `<section class="u-board${open ? ' open' : ''}"><div class="h-hd"><h2>지표</h2><span>최근 7일, 머리를 누르면 그 순서</span>${d.canGroup ? `<button type="button" class="u-group" data-key="people" aria-label="같은 사람 묶기" title="같은 사람 묶기">${GROUP}</button>` : ''}</div>${clock(d)}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}${strip(p, lanes)}</span>`)}`
-    + `${rest > 1 ? `<button type="button" class="h-less u-more" data-key="board" aria-expanded="${open}">${open ? '접기' : `${rest}명 더 보기`}</button>` : ''}`
-    + `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p></section>`;
+  const lanes = lanesOf(d).filter((g) => d.people.some((p) => p.days.some((x) => x[g] > 0))), rest = d.people.length - PEOPLE_SHOWN, open = openBoard(ui) || rest === 1;
+  return `<section class="u-board${open ? ' open' : ''}"><div class="h-hd"><h2>지표</h2><span>최근 7일${cols.length > 1 && d.people.length > 1 ? ', 머리를 누르면 그 순서' : ''}</span>${d.canGroup ? `<button type="button" class="u-group" data-key="people" aria-label="같은 사람 묶기" title="같은 사람 묶기">${GROUP}</button>` : ''}</div>${clock(d)}${!cols.length ? '<p class="h-say">게임을 하면 여기에 쌓임</p>' : table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}${strip(p, lanes)}</span>`)}`
+    + `${rest > 1 && cols.length ? `<button type="button" class="h-less u-more" data-key="board" aria-expanded="${open}">${open ? '접기' : `${rest}명 더 보기`}</button>` : ''}`
+    + `${lanes.length ? `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p>` : ''}</section>`;
 }
 
 /** 게임이 바뀌어도 그대로인 버릇 (src/derive/across.ts). [높은 쪽, 낮은 쪽, 재는 것, 글] */
@@ -201,5 +201,7 @@ export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   if (d.error) return '<div class="h-in u-wait"><p>불러오지 못함</p><button type="button" class="h-less" data-key="us:retry">다시 받기</button></div>';
   const by = new Map(d.people.map((p) => [p.id, p]));
   const right = awards(d, by) + discordCard(d.discord, (id) => (by.has(id) ? { name: by.get(id).name, face: face(by.get(id), d) } : null)) + across(d, by);
-  return `<div class="u-top">${podium(d)}</div><div class="h-in">${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>${board(d, ui, mine)}</div>`;
+  // 혼자면 메달과 상이 없음
+  const add = d.people.length === 1 && state.room?.canEdit ? '<div class="u-alone"><p>둘부터 메달과 상이 나옴</p><button type="button" class="h-btn" data-key="add">친구 추가</button></div>' : '';
+  return `<div class="u-top">${podium(d)}</div><div class="h-in">${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>${add}${board(d, ui, mine)}</div>`;
 }

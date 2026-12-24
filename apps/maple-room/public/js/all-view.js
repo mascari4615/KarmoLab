@@ -53,12 +53,12 @@ export function table(cols, list, sort, who) {
   const c = cols.find((x) => x.k === sort) ?? cols[0];
   const num = (m, x = c) => { const v = x.val(m); return v == null || !Number.isFinite(v) || x.out?.(m) ? null : x.low ? -v : v; };
   const rows = [...list].sort((a, b) => (num(b) ?? -Infinity) - (num(a) ?? -Infinity) || 0);
-  // 절반 넘게 똑같이 1등이면 강조할 사람이 없음
+  // 혼자거나 절반 넘게 똑같이 1등이면 강조할 사람이 없음
   const best = new Map(cols.map((x) => {
     const got = list.map((m) => num(m, x)).filter((v) => v != null), max = Math.max(...got), same = got.filter((v) => v === max).length;
-    return [x, same > 1 && same * 2 > got.length ? null : max];
+    return [x, list.length < 2 || (same > 1 && same * 2 > got.length) ? null : max];
   }));
-  const place = (m) => (num(m) == null ? '-' : 1 + rows.filter((r) => (num(r) ?? -Infinity) > num(m)).length);
+  const place = (m) => (list.length < 2 ? '' : num(m) == null ? '-' : 1 + rows.filter((r) => (num(r) ?? -Infinity) > num(m)).length);
   return `<div class="a-scroll"><table class="a-tb" role="table" aria-colcount="${cols.length + 2}"><thead role="rowgroup"><tr role="row"><th role="columnheader" aria-colindex="1" class="r"><span class="a-sr">순위</span></th><th role="columnheader" aria-colindex="2" class="w"><span class="a-sr">친구</span></th>`
     + `${cols.map((x, i) => `<th role="columnheader" aria-colindex="${i + 3}" aria-sort="${x === c ? (x.low ? 'ascending' : 'descending') : 'none'}"><button type="button" data-key="sort:${x.k}">${x.name}</button></th>`).join('')}</tr></thead><tbody role="rowgroup">`
     + `${rows.map((m) => `<tr role="row"><td role="cell" aria-colindex="1" class="r">${place(m)}</td><td role="cell" aria-colindex="2" class="w"><div>${who(m)}</div></td>${cols.map((x, i) => {

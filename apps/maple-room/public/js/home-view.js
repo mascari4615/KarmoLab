@@ -8,7 +8,7 @@ import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { faceAvatar } from './face.js';
 import { shiftDate } from './dates.js';
 import { ago, big, eok, md, tidy } from './format.js';
-import { addBlocked } from './games.js';
+import { addBlocked, ownerAdds } from './games.js';
 import { funCards } from './fun-cards.js';
 import { tftFun } from './fun-games.js';
 import { mapleStyle, styleCards } from './style-view.js';
@@ -35,6 +35,9 @@ export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 export const folded = (list, n) => (list.length === n + 1 ? n + 1 : n);
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
 export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
+
+/** 혼자인 방은 겨룰 것이 없음: 편집하는 사람에게 친구 추가 단추 */
+export const addAlone = (room, game) => (visible().length === 1 && room.canEdit && !ownerAdds(room, game) ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '');
 
 /** 친구가 없는 방 */
 export function emptyHome(game) {
@@ -186,7 +189,7 @@ export function tftHome(full, ui, now = Date.now()) {
   const by = new Map(list.map((m) => [m.id, m])), raw = new Map(visible().map((m) => [m.id, m]));
   const today = kstToday(now);
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
-  const given = titles(list, sum, x.people);
+  const alone = list.length === 1, given = alone ? new Map() : titles(list, sum, x.people);
 
   const me = by.get(ui.me) ?? list[0];
   const art = x.people[me.id]?.art;
@@ -195,12 +198,12 @@ export function tftHome(full, ui, now = Date.now()) {
     const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}"><i>${t.unranked ? '-' : i + 1}</i>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${t.unranked ? '-' : i + 1}</i>`}`
       + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${lpMove(lpToday(raw.get(m.id) ?? m, today))}${fails(m)}</small>`
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small class="gm">${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
-  const key = `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${filters(ui, `${kindSwitch(kind, shared)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div>`)}</div>${rank}${key}</div></div></div>`;
+  const key = list.some((m) => sum.get(m)?.list.length) ? `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>` : '';
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${list.length > ROOMY ? ' many' : ''}"><div class="h-modes">${modeSwitch(ui.mode, list.length)}${filters(ui, `${kindSwitch(kind, shared)}${personSwitch(room, ui)}<div class="h-mode"><button type="button" data-key="claim">내 계정 확인</button></div>`)}</div>${rank}${key}${addAlone(room, 'tft')}</div></div></div>`;
 
   // 숨긴 친구를 빼고 둘 이상 남는 판만
   const games = x.together.filter((g) => g.r.filter((r) => by.has(r.id)).length > 1);
@@ -379,22 +382,23 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const day = settledDay(rivals, dates, now), word = day === end ? '오늘' : '어제';
   const today = (m) => gains.get(m.id)?.find((g) => g.d === day)?.gain ?? null;
   const todayText = (m) => { const e = d.exp[m.id]; return (day === end && e?.d === end && e.todayGainText) || `${today(m) > 0 ? '+' : ''}${eok(today(m))}`; };
-  const me = by.get(ui.me) ?? order[0], best = dayPlace(rivals, me.id, day) === 1;
+  const me = by.get(ui.me) ?? order[0], alone = racers.length < 2, best = dayPlace(rivals, me.id, day) === 1;
 
-  const days = dates.slice(1, dates.indexOf(day) + 1).slice(-DAYS_SHOWN);
+  // 혼자면 하루 등수는 늘 1등이라 뺌
+  const days = alone ? [] : dates.slice(1, dates.indexOf(day) + 1).slice(-DAYS_SHOWN);
   const rows = order.map((m, i) => {
     const e = ok ? d.exp[m.id] : null, p = lastPoint(m), out = watch.has(m.id), up = racers[i - 1], down = racers[i + 1];
     const total = (q) => (ok && d.exp[q?.id]?.totalExp != null ? Number(d.exp[q.id].totalExp) / 1e8 : null);
-    const gap = out ? '구경 중' : total(m) == null ? '' : up ? (total(up) == null ? '' : `${i}위와 ${eok(total(up) - total(m))}`) : total(down) == null ? '' : `${eok(total(m) - total(down))} 앞섬`;
+    const gap = out ? '구경 중' : total(m) == null ? '' : up ? (total(up) == null ? '' : `${i}위와 ${total(up) > total(m) ? eok(total(up) - total(m)) : '같음'}`) : total(down) == null ? '' : total(m) > total(down) ? `${eok(total(m) - total(down))} 앞섬` : '2위와 같음';
     const rate = e?.rate ?? p?.rate;
-    return `<button type="button" class="m-row${m === me ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" aria-pressed="${m === me}"><i>${out ? '-' : i + 1}</i>${face(m)}`
+    return `<button type="button" class="m-row${order.length === 1 ? ' solo' : ''}${m === me ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">${order.length === 1 ? '' : `<i>${out ? '-' : i + 1}</i>`}${face(m)}`
       + `<span class="m-nm${m.mine ? ' mine' : ''}"><b>${esc(m.name)}</b>${m.mine ? ME : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}${days.length ? `<span class="t-strip">${days.map((x) => dayCell(dayPlace(rivals, m.id, x))).join('')}</span>` : ''}</span>`
       + `<span class="m-lv"><b><em>Lv.</em>${e?.lv ?? p?.lv ?? '-'}${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</b><small>${gap}</small></span></button>`;
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
-    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word} 1등</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
-    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${day === end ? '최신' : '어제'}</p>` : ''}</div></div></div>`;
-  if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', '바로 위와의 격차'].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
+    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
+    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${day === end ? '최신' : '어제'}</p>` : ''}${addAlone(room, 'maple')}</div></div></div>`;
+  if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', ...(alone ? [] : ['바로 위와의 격차'])].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 
   const card = (title, note, html) => `<section class="t-card">${head(title, note)}${html}</section>`;
@@ -403,7 +407,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const got = run.map((m) => {
     const lvOn = (day) => m.series.find((p) => p.d === day)?.lv, lv = lvOn(day) - lvOn(dates[dates.indexOf(day) - 1]), hot = record.has(m.id);
     const note = [lv > 0 ? `Lv +${lv}` : '', hot ? '하루 신기록' : ''].filter(Boolean).join(', ');
-    return `<div class="m-got">${dayCell(dayPlace(rivals, m.id, day))}${face(m)}<div><b>${esc(m.name)}</b>${meter(m, most > 0 ? today(m) / most : 0)}</div><strong>${esc(todayText(m))}${note ? `<small${hot ? ' class="hot"' : ''}>${note}</small>` : ''}</strong></div>`;
+    return `<div class="m-got${alone ? ' solo' : ''}">${alone ? '' : dayCell(dayPlace(rivals, m.id, day))}${face(m)}<div><b>${esc(m.name)}</b>${meter(m, most > 0 ? today(m) / most : 0)}</div><strong>${esc(todayText(m))}${note ? `<small${hot ? ' class="hot"' : ''}>${note}</small>` : ''}</strong></div>`;
   }).join('');
   const late = order.filter((m) => today(m) == null);
   const gotCard = card(`${word} 얻은 경험치`, day ? `${md(day)} 기록` : '', d.firstDay || !run.length ? '<p class="h-say">기록 이틀째부터 나옴</p>'
@@ -418,9 +422,9 @@ export function mapleHome(room, d, ui, now = Date.now()) {
 
   const goal = d.reachForecast, goalRows = (goal?.rows ?? []).filter((r) => by.has(r.memberId));
   const wait = (r) => (r.reached ? -1 : r.days ?? Infinity);
-  const goalCard = goalRows.some((r) => !r.reached) ? card(`${goal.target} 먼저 찍기`, '최근 속도로 예상', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? 0 : wait(a) - wait(b))).map((r) => {
+  const goalCard = goalRows.some((r) => !r.reached) ? card(order.length > 1 ? `${goal.target} 먼저 찍기` : `${goal.target}까지`, goalRows.some((r) => !r.reached && r.days != null) ? '최근 속도로 예상' : '', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? order.indexOf(by.get(a.memberId)) - order.indexOf(by.get(b.memberId)) : wait(a) - wait(b))).map((r) => {
     const m = by.get(r.memberId), e = d.exp[m.id], lv = e?.lv ?? lastPoint(m).lv;
-    return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? '-' : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date, end.slice(0, 4))}</small>` : ''}</strong></div>`;
+    return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? `${goal.target - lv}레벨 남음` : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date, end.slice(0, 4))}</small>` : ''}</strong></div>`;
   }).join('')) : '';
   const runCard = card('시즌 달리기', `${md(d.seasonStart ?? dates[0])}부터 얻은 경험치`, runChart(order, d));
   return hero + round('h-in', `${d.race && !watch.has(me.id) ? mapleStyle(d, racers, me, ui.know, ui.err) : ''}${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);

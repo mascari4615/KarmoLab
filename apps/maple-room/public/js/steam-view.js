@@ -5,9 +5,8 @@ import { colorOf, esc, visible } from './core.js';
 import { kstToday } from './tftrecent.js';
 import { steamFun } from './fun-games.js';
 import { steamStyle } from './style-view.js';
-import { ownerAdds } from './games.js';
 import { ago, md } from './format.js';
-import { DOWN, emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
+import { addAlone, DOWN, emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
 
 const COMMON_SHOWN = 6, FEATS_SHOWN = 6, DAYS = 7, MONTH_MS = 30 * 86400e3;
 /** 분 -> 글. 한 시간 미만은 분으로 */
@@ -123,9 +122,8 @@ export function steamHome(room, ui, now = Date.now()) {
   const dark = (m) => !x.people[m.id] || x.people[m.id].hidden || x.people[m.id].quiet;
   const chips = group('2주 동안 쉼', rest.filter((m) => !all && !dark(m))) + group('시간이 안 보임', rest.filter((m) => all || dark(m)));
   const closed = people.filter((m) => x.people[m.id]?.hidden), quiet = people.filter((m) => x.people[m.id]?.quiet && !x.people[m.id].hidden);
-  const add = room.canEdit && !ownerAdds(room, 'steam') ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '';
   const span = alone ? '' : modes('by', all ? 'all' : 'two', '한 시간', [['two', '최근 2주'], ['all', '전체']]);
-  const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${alone ? add : ''}</div></div></div>`;
+  const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${addAlone(room, 'steam')}</div></div></div>`;
   const by = new Map(people.map((m) => [m.id, m])), [play, idle] = common(x, by, ui);
   const left = board(x, by, ui) + feats(x, by, ui, now) + idle, right = life(x, me) + daily(x, people, now) + play;
   return hero + `<div class="h-in">${openHelp(people, closed, quiet, x, ui)}${alone ? '' : steamStyle(x, people, me, ui.know, ui.err)}${alone ? '' : steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;

@@ -44,6 +44,11 @@ describe('주소', () => {
 });
 
 describe('롤토체스 첫 화면', () => {
+  it('판이 하나도 없으면 띠 범례도 없음, 혼자면 순위 숫자 없음', () => {
+    const m = tftMember('a', '가람', 1412, 'Gold II'), html = v.tftHome(tftRoom([m]), ui(), NOW);
+    assert.doesNotMatch(html, /t-key|<i>1<\/i>/);
+    assert.match(v.tftHome(tftRoom([m, tftMember('b', '나무', 1916, 'Platinum I')]), ui(), NOW), /<i>1<\/i>/);
+  });
   const a = tftMember('a', '가람', 1412, 'Gold II'), b = tftMember('b', '나무', 1916, 'Platinum I'), c = tftMember('c', '다온', 0, '배치 전');
   const games = [
     { at: NOW - 86400e3, r: [{ id: 'a', p: 2, u: [['TFT_Ekko', 3]] }, { id: 'b', p: 5, u: [] }] },
@@ -139,10 +144,19 @@ describe('메이플 첫 화면', () => {
     race.lines[1].values = [0, 1, 2];
     assert.deepEqual(v.gapMove(race, { id: 'x' }, { id: 'y' }), { days: 1, move: 4 });
   });
+  it('혼자인 방: 순위, 하루 등수, 1등 없이 친구 추가 (편집하는 사람만)', () => {
+    const one = (canEdit: boolean) => { const r = room(1); r.canEdit = canEdit; return v.mapleHome(r, result(1), ui()); };
+    assert.match(one(true), /data-key="add"/);
+    assert.doesNotMatch(one(false), /data-key="add"/);
+    assert.doesNotMatch(one(true), /1등|하루 등수|t-strip|m-got"><i/);
+    assert.doesNotMatch(v.mapleHome(room(2), result(2), ui()), /data-key="add"/);
+    assert.doesNotMatch(v.mapleHome(room(1), null, ui()), /바로 위와의 격차/);
+    assert.match(v.mapleHome(room(2), null, ui()), /바로 위와의 격차/);
+  });
   it('목표 레벨: 먼저 닿을 순서, 예상 없음은 뒤로, 모두 닿으면 칸째 없음', () => {
     const goal = (rows: object[]) => ({ ...result(3), reachForecast: { target: 280, rows } });
     const some = goal([{ memberId: 'm0', days: null, date: null, reached: false }, { memberId: 'm1', days: 9, date: '2026-12-29', reached: false }, { memberId: 'm2', days: 0, date: null, reached: true }]);
-    assert.match(seen(v.mapleHome(room(3), some, ui())), /280 먼저 찍기 최근 속도로 예상 .*친구2 Lv.270 도착 .*친구1 Lv.270 9일 뒤 12\/29 .*친구0 Lv.270 - /);
+    assert.match(seen(v.mapleHome(room(3), some, ui())), /280 먼저 찍기 최근 속도로 예상 .*친구2 Lv.270 도착 .*친구1 Lv.270 9일 뒤 12\/29 .*친구0 Lv.270 10레벨 남음 /);
     assert.doesNotMatch(v.mapleHome(room(1), goal([{ memberId: 'm0', reached: true }]), ui()), /먼저 찍기/);
   });
   it('기록이 빈 날과 늦은 친구: 등수 칸은 -, 오늘에는 안 셈, 그래프는 있는 값만', () => {

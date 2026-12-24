@@ -82,6 +82,26 @@ body.at-home[data-game=us] #refresh{display:none}
 .old-link{color:inherit;font-size:inherit}
 .h-filts{flex:1 0 100%}
 .h-filts[hidden]{display:none}
+/* 좁은 PC 와 태블릿: 열이 많아도 옆으로 안 밀리게 */
+@media (min-width:641px) and (max-width:1000px){
+  .u-board .a-tb{font-size:14px}
+  .u-board .a-tb th button{font-size:12px;padding-left:5px}
+  .u-board .a-tb td{padding-left:5px}
+  .u-board .a-tb td.on{font-size:16px}
+  .u-board .a-tb .r{width:26px;padding:0;font-size:17px}
+  .u-board .a-tb .w{padding:0}
+  .u-board .a-tb .w div{gap:10px}
+  .u-board .u-days{gap:2px}
+  .u-board .u-days i{width:9px}
+}
+@media (min-width:641px) and (max-width:720px){
+  .u-board{padding-inline:10px}
+  .u-board .a-tb th button,.u-board .a-tb td{padding-left:3px}
+  .u-board .a-tb .r{width:20px}
+  .u-board .a-tb .w div{gap:6px}
+  #home .u-board .a-tb .av{width:28px;height:28px}
+}
+.u-alone{margin-top:16px;text-align:center;color:var(--fg-2)}
 @media (max-width:640px){
   .u-steps{gap:6px}
   .u-step>b{font-size:14px}.u-step.p1>b{font-size:17px}

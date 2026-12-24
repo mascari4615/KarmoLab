@@ -199,5 +199,5 @@ it('순위표 강조: 절반 넘게 똑같이 1등이면 아무도 강조 안 �
   assert.equal(tops([7, 7, 7, 4]), 0);
   assert.equal(tops([7, 7, 4, 3]), 2);
   assert.equal(tops([7, 4, null]), 1);
-  assert.equal(tops([7]), 1);
+  assert.equal(tops([7]), 0, '혼자면 강조할 사람이 없음');
 });

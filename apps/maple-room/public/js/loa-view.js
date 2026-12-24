@@ -3,7 +3,7 @@
 // - 재료 = 방 응답의 loa (src/routes/rooms.ts loaView) 와 멤버의 하루 점 (lv = 아이템 레벨, power = 전투력)
 import { colorOf, esc, lastPoint, visible } from './core.js';
 import { shiftDate } from './dates.js';
-import { emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
+import { addAlone, emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
 import { kstToday } from './tftrecent.js';
 
 const DAYS = 7, ROSTER_SHOWN = 6, DAY_STARTS = 6 * 3600e3;
@@ -66,8 +66,7 @@ export function loaHome(room, ui, now = Date.now()) {
       + `${on ? `<small>${[sub, m.world].filter(Boolean).map(esc).join(', ')}</small>${gap > 0 && score(m) ? `<small>바로 위와 ${num(gap)} 차이</small>` : ''}` : ''}${sum ? `<em>7일 동안 +${num(sum)}</em>` : ''}</span></button>`;
   }).join('');
   const modes = alone ? '' : `<div class="h-mode k" role="group" aria-label="순위 기준">${[['lv', '아이템 레벨'], ['power', '전투력']].map(([k, name]) => `<button type="button" data-key="by:${k}" aria-pressed="${power === (k === 'power')}">${name}</button>`).join('')}</div>`;
-  const add = alone && room.canEdit ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '';
-  const hero = `<div class="h-hero o-hero${art ? '' : ' noart'}" style="--tc:${TINT}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${modes}${line}${add}</div></div></div>`;
+  const hero = `<div class="h-hero o-hero${art ? '' : ' noart'}" style="--tc:${TINT}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${modes}${line}${addAlone(room, 'loa')}</div></div></div>`;
   const left = week(weeks) + teams(order, x), right = roster(x, me, ui);
   return hero + `<div class="h-in"><div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
 }

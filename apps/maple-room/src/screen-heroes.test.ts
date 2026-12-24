@@ -59,9 +59,9 @@ it('어제로 돌리는 것은 둘 이상인 방의 정오 전만', () => {
   assert.match(html('m1', at('11:59:59')), /어제 1등/);
   assert.match(html('m0', at('12:00:00')), /오늘 1등/);
   assert.match(seen(html('m0', at('23:00:00'))), /오늘 얻은 경험치 12\/20 기록/);
-  // 혼자인 방은 아침에도 오늘
-  assert.match(maple([[2, 3]])('m0'), /<b>\+3억<\/b><small>오늘 1등<\/small>/);
-  assert.match(maple([[2, 3], [5, 9]], { spectators: ['m1'] })('m0'), /오늘 1등/);
+  // 혼자인 방은 아침에도 오늘, 겨룰 사람이 없어 1등은 안 붙음
+  assert.match(maple([[2, 3]])('m0'), /<b>\+3억<\/b><small>오늘<\/small>/);
+  assert.match(maple([[2, 3], [5, 9]], { spectators: ['m1'] })('m0'), /<small>오늘<\/small>/);
 });
 
 it('오늘 바뀐 점수: 티어를 넘어도 이어 셈, 어제 기록이 없거나 배치 전이면 없음', () => {

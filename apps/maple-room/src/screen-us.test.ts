@@ -111,3 +111,24 @@ it('안 한 게임은 그 사람 줄에 없음', () => {
   assert.doesNotMatch(lanes[0]!, /class="t"/);
   assert.match(lanes[0]!, /class="m"/);
 });
+
+it('공동 상은 판 수가 저마다라 말하지 않음', () => {
+  core.state.room = { members: [], games: [] };
+  const html = usHome(data({ awards: [{ k: 'kda', ids: ['a', 'b'], v: 7.6 }, { k: 'lolwin', ids: ['a', 'b'], v: 0.62 }] }), {}, NOW);
+  assert.doesNotMatch(html, /undefined/);
+  assert.match(html, /롤 KDA 7\.6/);
+  assert.match(html, /롤 62% 승리/);
+});
+
+it('혼자거나 기록이 없는 방: 0뿐인 열, 쓸 데 없는 범례, 순위 숫자 없음', () => {
+  core.state.room = { members: [], games: [], canEdit: true };
+  const one = usHome(data({ people: [person('a', '가', 0)], awards: [], news: [] }), {}, NOW);
+  assert.doesNotMatch(one, /sort:medal|class="(on )?top"|class="r">1</);
+  assert.match(one, /data-key="add"/);
+  const lost = { ...person('a', '가', 0), lol: { games: 2, wins: 0, kda: 3 } };
+  assert.match(usHome(data({ people: [lost], awards: [], news: [] }), {}, NOW), /sort:win/, '두 판 하고 0승은 기록');
+  const idle = { ...person('a', '가', 0), active: 0, days: [{ d: '2026-12-20' }], lol: null, steam: null, exp: null };
+  const none = usHome(data({ people: [idle, { ...idle, id: 'b', members: ['b'] }], awards: [], news: [] }), {}, NOW);
+  assert.match(none, /게임을 하면 여기에 쌓임/);
+  assert.doesNotMatch(none, /<table|u-dot|data-key="add"/);
+});

@@ -67,7 +67,7 @@ function row(t, me) {
   // 폰에서는 점을 가리켜 볼 수 없어 견줄 친구 한 명은 이름으로. 끝이면 바로 다음 친구, 아니면 가장 높은 친구
   const others = t.of.filter((x) => x.m !== me).sort((a, b) => b.v - a.v), top = others[0], low = others.at(-1), name = (x) => `${esc(x.m.name)} ${t.say(x.v)}`;
   const place = !top ? '' : t.v > top.v ? `가장 높음, 다음은 ${name(top)}` : t.v < low.v ? `가장 낮음, 다음은 ${name(low)}` : top.v > low.v ? `가장 높은 친구는 ${name(top)}` : '모두 같음';
-  return `<li><div><b>${t.name}</b><strong>${t.say(t.v)}</strong></div>${others.length ? `${line(t, me)}<small>${place}. 친구 평균 ${t.say(mean(others.map((x) => x.v)))}</small>` : ''}</li>`;
+  return `<li><div><b>${t.name}</b><strong>${t.say(t.v)}</strong></div>${others.length ? `${line(t, me)}<small>${others.length === 1 ? name(top) : `${place}. 친구 평균 ${t.say(mean(others.map((x) => x.v)))}`}</small>` : ''}</li>`;
 }
 
 /** 이긴 판과 진 판이 저마다 이만큼은 있어야 비율을 말함 */
