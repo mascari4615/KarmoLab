@@ -11,6 +11,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -50,17 +51,21 @@ page.on('request', (r) => {
 
 await page.goto(`${BASE}#explainshell`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('#exLine', { timeout: 20000 });
-await page.waitForTimeout(700);
 
 /* ① 열자마자 뜯어 놓은 것이 있다 */
-const rows0 = await page.locator('.ex-table tr').count();
+const rows0 = await untilRead(page, () => page.locator('.ex-table tr').count(), (n) => n >= 3);
 check(rows0 >= 3, `열면 바로 조각이 보여야 한다 (지금 ${rows0}줄)`);
 
 /* ② 붙은 옵션이 하나씩 갈라져 설명을 받는다 */
 await page.fill('#exLine', 'tar -xzvf a.tar.gz');
-await page.waitForTimeout(400);
-const toks = await page.locator('.ex-tok code').allTextContents();
-for (const want of ['-x', '-z', '-v', '-f']) {
+const flags = ['-x', '-z', '-v', '-f'];
+/* 처음 떠 있는 보기 줄에도 같은 옵션. 새 줄이 그려졌다는 표는 파일 이름 조각뿐 */
+const toks = await untilRead(
+  page,
+  () => page.locator('.ex-tok code').allTextContents(),
+  (list) => list.includes('a.tar.gz') && flags.every((want) => list.includes(want))
+);
+for (const want of flags) {
   check(toks.includes(want), `붙은 옵션이 갈라져야 한다: ${want}`);
 }
 const unknowns = await page.locator('.ex-unknown').count();
@@ -68,16 +73,14 @@ check(unknowns <= 1, `아는 옵션은 사전에 없습니다로 남지 않아�
 
 /* ③ 파이프 너머는 다른 명령으로 나뉜다 */
 await page.fill('#exLine', 'ls -la | grep foo | wc -l');
-await page.waitForTimeout(400);
-const segs = await page.locator('.ex-seg').count();
+const segs = await untilRead(page, () => page.locator('.ex-seg').count(), (n) => n === 3);
 check(segs === 3, `파이프로 이어진 세 명령이 따로 보여야 한다 (지금 ${segs})`);
 const joins = await page.locator('.ex-join').count();
 check(joins === 2, `이음말 설명이 둘 (지금 ${joins})`);
 
 /* ④ 위험한 줄에서 경고가 뜬다 */
 await page.fill('#exLine', 'sudo rm -rf / --no-preserve-root');
-await page.waitForTimeout(400);
-check(await page.locator('.ex-danger').isVisible(), '되돌릴 수 없는 명령에는 경고가 떠야 한다');
+check(await untilRead(page, () => page.locator('.ex-danger').isVisible(), Boolean), '되돌릴 수 없는 명령에는 경고가 떠야 한다');
 const dangerText = await page.locator('.ex-danger').innerText();
 check(/안전장치|되돌릴/.test(dangerText), `왜 위험한지 말해야 한다 (지금 ${dangerText.slice(0, 40)})`);
 
@@ -88,11 +91,11 @@ check((await page.locator('.ex-danger strong').count()) > 0, '강조는 굵은 �
 
 /* ⑥ 멀쩡한 줄에는 겁주지 않는다 */
 await page.fill('#exLine', 'ls -la');
-await page.waitForTimeout(400);
-check((await page.locator('.ex-danger').count()) === 0, '멀쩡한 명령에는 경고가 없어야 한다');
+check((await untilRead(page, () => page.locator('.ex-danger').count(), (n) => n === 0)) === 0, '멀쩡한 명령에는 경고가 없어야 한다');
 
 /* ⑦ 약속: 바깥으로 아무것도 안 나간다 */
 await page.fill('#exLine', 'ssh deploy@secret-host.internal -i ~/.ssh/id_rsa');
+/* 재움-의도: 늦게 나가는 요청까지 붙잡는 시간. 아무것도 안 나가야 통과라 기다릴 신호 없음 */
 await page.waitForTimeout(900);
 /* 붙여넣은 줄에서만 나오는 조각들. 이게 어디로든 실려 나가면 약속이 깨진 것이다. */
 const secrets = ['secret-host.internal', 'id_rsa', 'deploy@'];

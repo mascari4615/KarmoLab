@@ -1,6 +1,7 @@
 /** Wrong-kind uploads must be rejected without breaking valid uploads (TASK-KL-303). */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilTrue } from './lib/settle.mjs';
 
 const failures = [];
 const check = (name, condition, detail) => {
@@ -28,7 +29,9 @@ try {
   ]) {
     const page = await open(tool);
     await page.setInputFiles('#pfFile', file);
-    await page.waitForTimeout(900);
+    // 물리치는 말이 서거나 (바른 답) 파일 줄이 열릴 때까지 (틀린 답)
+    await untilTrue(page, () => /갈래가 아닙니다|Not the kind|種類ではありません/.test(document.querySelector('#pfDropHint')?.innerText || '')
+      || document.querySelector('#pfFileBar')?.hidden === false);
     const hint = (await page.locator('#pfDropHint').innerText().catch(() => '')).trim();
     check(`${tool}: wrong kind`, /갈래가 아닙니다|Not the kind|種類ではありません/.test(hint), hint);
     check(`${tool}: names file`, hint.includes(file.name), hint);

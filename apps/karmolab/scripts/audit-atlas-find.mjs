@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atlasPath } from './lib/atlas-file.mjs';
 
-import { untilSettled } from './lib/settle.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ATLAS = atlasPath(path.join(root, 'scripts'));
 if (!fs.existsSync(ATLAS) || !fs.existsSync(path.join(root, 'js/widgets/memo-atlas.js'))) {
@@ -53,14 +53,15 @@ const sample = (parsed.docs.find((d) => d.title && d.title.length > 4) || {}).ti
 const word = sample.split(/[\s—·]+/).filter((w) => w.length >= 2)[0] || sample.slice(0, 4);
 for (const q of [word, '없을말zzq9']) {
   await page.fill('#host .atlas-find', q);
-  await untilSettled(page, () => page.evaluate(() => window.__atlasFound ?? null));
+  /* 머리말에 친 말이 적히면 그 말로 찾은 뒤. 걸린 수만 보면 앞 말의 수를 읽을 수 있음 */
+  await untilTrue(page, (typed) => document.querySelector('#host .atlas-count')?.textContent.startsWith(typed), { args: q });
   const r = await page.evaluate(() => ({ found: window.__atlasFound, visible: window.__atlasVisible, scale: window.__atlasScale, say: document.querySelector('#host .atlas-count')?.textContent }));
   console.log(`  찾기 "${q}" → 걸린 글 ${r.found}, 화면 속 점 ${r.visible}, 배율 ${Number(r.scale).toFixed(2)}`);
   if (q === word && r.found > 0 && r.visible > 0) foundSome = true;
   if (q !== word && r.found > 0) falsePositive = true;
 }
 await page.fill('#host .atlas-find', '');
-await page.waitForTimeout(200);
+await untilTrue(page, () => !document.querySelector('#host .atlas-count')?.textContent.includes('없을말zzq9'));
 
 
 // 2) 점을 눌러 닮은 글이 뜨나 + 눌러서 옮겨 가나
@@ -82,8 +83,7 @@ console.log(near ? `  점 누름 → ${near.title}, 닮은 글 ${near.n}개, 첫
 if (near) {
   const before = await page.evaluate(() => document.querySelector('#host .atlas-card-title')?.textContent);
   await page.click('#host .atlas-near [data-atlas-goto]');
-  await untilSettled(page, () => page.evaluate(() => JSON.stringify([window.__atlasScale, window.__atlasVisible, window.__atlasPlaced?.length, window.__atlasLabelBoxes?.length, document.querySelector('#host')?.textContent?.length])));
-  const after = await page.evaluate(() => ({ t: document.querySelector('#host .atlas-card-title')?.textContent, s: window.__atlasScale }));
+  const after = await untilRead(page, () => page.evaluate(() => ({ t: document.querySelector('#host .atlas-card-title')?.textContent, s: window.__atlasScale })), (now) => now.t !== before);
   console.log(`  닮은 글 누름 → ${before} → ${after.t}, 배율 ${Number(after.s).toFixed(2)}`);
   moved = before !== after.t;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,11 +16,12 @@ test('one public character source edit reaches the homepage, character page and 
     const app = join(folder, 'apps/wm');
     const dest = join(app, 'official');
     cpSync(official, dest, {recursive: true, filter: path => !/(?:^|[/\\])\.wrangler(?:[/\\]|$)/.test(path)});
-    cpSync(new URL('../public/fonts', import.meta.url), join(app, 'public/fonts'), {recursive: true});
+    for (const shared of ['fonts/pretendard', 'fonts/pretendard-OFL.txt', 'css/pretendard.css']) cpSync(new URL('../../karmolab/' + shared, import.meta.url), join(folder, 'apps/karmolab', shared), {recursive: true});
+    symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), join(app, 'node_modules'));
     const book = join(folder,'apps/karmolab/data/worldbook.json');
     mkdirSync(join(folder, 'apps/karmolab/data'), {recursive:true});
     const source = read(new URL('../../karmolab/data/worldbook.json', import.meta.url));
-    const id = read(join(dest, 'data/site.json')).home.people.order[0];
+    const id = read(join(dest, 'data/site.json')).people.order[0];
     source.docs = source.docs.filter(doc => !doc.id.startsWith('characters/'));
     const record = { id: 'characters/' + id };
     source.docs.push(record);
@@ -58,7 +59,7 @@ test('one public character source edit reaches the homepage, character page and 
 });
 
 test('presentation modules do not contain authored Korean content or embedded release facts', () => {
-  for (const file of ['build.mjs','home.mjs','story.mjs','presentation.mjs','router.mjs','site.js','news.mjs','wiki.mjs','wiki.js']) {
+  for (const file of readdirSync(official, {recursive: true}).filter(name => /\.m?js$/.test(name) && !/\.test\.mjs$|^test-|^sync-/.test(name))) {
     const source = readFileSync(join(official,file),'utf8');
     assert.doesNotMatch(source, /[가-힣]|\bv\d+\.\d+\.\d+\b/i, file);
   }

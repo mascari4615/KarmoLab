@@ -57,11 +57,14 @@ const out = await page.evaluate(async () => {
   const rec = host.querySelector('#vrStart');
   if (!rec) return { ok: false, why: '녹음 단추가 없다' };
   rec.click();
-  await new Promise((r) => setTimeout(r, 1200));
   const stop = host.querySelector('#vrStop');
+  // 멈추기 단추가 켜지면 녹음이 시작된 뒤. 상한은 아래 인코딩과 같음
+  const budget = Number(window.__budgetMs || 60000) / 100;
+  for (let i = 0; i < budget && stop?.disabled; i += 1) await new Promise((r) => setTimeout(r, 100));
+  if (stop?.disabled) return { ok: false, why: '녹음이 시작되지 않았다' };
+  await new Promise((r) => setTimeout(r, 1200));   // 재움-의도: 녹음할 1.2초
   if (stop) stop.click();
   /* 인코딩까지 기다린다. 상한은 부르는 쪽이 정한다 (바쁜 기계에서 12초는 모자랐다) */
-  const budget = Number(window.__budgetMs || 60000) / 100;
   for (let i = 0; i < budget; i += 1) {
     if (host.querySelector('#vrSave') && !host.querySelector('#vrSave').disabled) break;
     await new Promise((r) => setTimeout(r, 100));

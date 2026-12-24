@@ -43,7 +43,7 @@ for (const id of SAMPLE) {
   const page = await ctx.newPage();
   await page.coverage.startCSSCoverage();
   await page.goto(`${BASE}/t/${id}/`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1200);   // 재움-의도: 늦게 붙는 요소가 쓰는 규칙까지 쓰인 것으로 세는 시간
   const cov = await page.coverage.stopCSSCoverage();
 
   /* ★ **브라우저에게 직접 묻는다** (2026-08-17). 여태는 blocks를 우리가 추론했다 . 

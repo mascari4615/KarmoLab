@@ -10,6 +10,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from '../../karmolab/scripts/lib/serve-static.mjs';
+import { untilTrue } from '../../karmolab/scripts/lib/settle.mjs';
 import { WAIT } from '../../karmolab/scripts/lib/waits.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
@@ -119,9 +120,15 @@ check(shape && shape.quiet >= 1, `조용한 데도 한 픽셀은 남는다. 안 
 
 /* ④ 파형을 누르면 그 자리로 옮겨 간다 */
 const waveBox = await page.locator('#sdWave').boundingBox();
+/* 누른 자리부터 끝까지 0.6초. 바쁜 판에서는 스페이스보다 먼저 저절로 끝나고, 그 뒤의 스페이스는 다시 틀기. 재생만 느리게 */
+await page.evaluate(() => { document.querySelector('#sdPlayer').playbackRate = 0.0625; });
+/** 옮겨 가기가 끝난 뒤의 자리. 옮기는 동안에는 가려던 자리가 그대로 읽힘 */
+const landedAt = async () => {
+  await untilTrue(page, () => !document.querySelector('#sdPlayer').seeking);
+  return page.evaluate(() => document.querySelector('#sdPlayer').currentTime);
+};
 await page.mouse.click(waveBox.x + waveBox.width * 0.8, waveBox.y + waveBox.height / 2);
-await page.waitForTimeout(400);
-const at = await page.evaluate(() => document.querySelector('#sdPlayer').currentTime);
+const at = await landedAt();
 check(at > 1.5, `파형을 누른 자리로 옮겨 간다 (지금 ${at.toFixed(2)}초)`);
 
 /* ④-나 **파형을 자판으로도** (TASK-KL-294). 누르는 건 마우스가 있어야 하는 조작이다 */
@@ -130,13 +137,11 @@ const t0 = await page.evaluate(() => document.querySelector('#sdPlayer').current
 /* 앞 판에서 눌러 **재생 중**이다. 스페이스로 멈추고 재야 0 으로 갔나를 볼 수 있다
  * (안 멈추면 Home 직후에도 시간이 흘러 0.1초쯤으로 읽힌다. 첫 판에 그래서 빨갰다). */
 await page.keyboard.press('Space');
-await page.waitForTimeout(150);
+check(await untilTrue(page, () => { const player = document.querySelector('#sdPlayer'); return player.paused && !player.ended; }), '재생 중에 스페이스를 누르면 멈춘다');
 await page.keyboard.press('Home');
-await page.waitForTimeout(150);
-check((await page.evaluate(() => document.querySelector('#sdPlayer').currentTime)) === 0, 'Home 으로 처음으로 간다');
+check((await landedAt()) === 0, 'Home 으로 처음으로 간다');
 await page.keyboard.press('ArrowRight');
-await page.waitForTimeout(150);
-const t2 = await page.evaluate(() => document.querySelector('#sdPlayer').currentTime);
+const t2 = await landedAt();
 check(t2 > 0, `화살표로 앞으로 간다 (지금 ${t2.toFixed(1)}초)`);
 check((await page.locator('#sdWave').getAttribute('role')) === 'slider', '무엇을 미는 자리인지 밝힌다');
 check(!!(await page.locator('#sdWave').getAttribute('aria-label')), '이름이 있다');
@@ -184,7 +189,8 @@ for (const job of ['audiofade', 'audiolevel', 'audiospeed', 'audiocut']) {
   await page.waitForSelector('#pfJobs:visible', { timeout: WAIT });
   await page.locator(`.pf-job[data-job="${job}"]`).click();
   await page.waitForSelector('#pfMount:visible', { timeout: 20000 });
-  await page.waitForTimeout(700);
+  /* 작업 칸은 따라온 소리를 다 읽은 뒤에 열림. 안 읽은 채로 세면 소리틀이 안 느는 것이 당연함 */
+  check(await untilTrue(page, () => !!document.querySelector('#pfHost [data-ke="work"]:not([hidden])')), `${job} 도 따라온 소리를 읽는다`);
 }
 const ctxCount = await page.evaluate(() => window.__ctxCount);
 check(ctxCount <= 2, `소리 도구 다섯을 오가도 소리틀은 한둘이어야 한다 (지금 ${ctxCount}개)`);

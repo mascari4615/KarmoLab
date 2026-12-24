@@ -21,7 +21,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { waitForA11yScreen } from './lib/a11y-ready.mjs';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -103,6 +105,8 @@ page.on('pageerror', (e) => errs.push(e.message));
  * 둘이면 브라우저가 전환을 통째로 버린다. 그런데 조용히 버린다. */
 async function namesOnPage(url) {
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+  await waitForA11yScreen(page).catch(() => {});   // 화면이 선 뒤부터 셈
+  // 재움-의도: 늦게 붙는 조각이 같은 이름을 하나 더 달고 나오는지. 다 붙었다는 신호가 없음
   await page.waitForTimeout(1200);
   return page.evaluate(() => {
     const seen = {};
@@ -135,25 +139,32 @@ const cdp = await ctx.newCDPSession(page);
 const rulesets = [];
 const attempts = [];
 const failures = [];
+const ended = [];
 cdp.on('Preload.ruleSetUpdated', (e) => rulesets.push(e.ruleSet));
 cdp.on('Preload.preloadingAttemptSourcesUpdated', (e) => attempts.push(...(e.preloadingAttemptSources || [])));
-cdp.on('Preload.prerenderStatusUpdated', (e) => { if (e.status === 'Failure') failures.push(e.prerenderStatus); });
+cdp.on('Preload.prerenderStatusUpdated', (e) => {
+  if (e.status === 'Failure') failures.push(e.prerenderStatus);
+  if (!/Pending|Running/.test(e.status)) ended.push(e.status);
+});
 await cdp.send('Preload.enable');
+const oldRulesets = rulesets.length;       // 켜자마자 지금 화면의 규칙집이 먼저 옴
 await page.reload({ waitUntil: 'load' });
-await page.waitForTimeout(1500);
+await untilRead(page, () => rulesets.length, (n) => n > oldRulesets);
 
 const link = page.locator('a[href^="/t/"]:not([href$="/t/"])').first();
 if (!(await link.count())) {
   problems.push('목록에서 도구로 가는 링크를 못 찾았다. 미리 돌 대상이 없다');
 } else {
   await link.hover();
-  await page.waitForTimeout(2500);           // moderate = 올려 둔 채 잠깐
+  const tried = () => attempts.filter((a) => a.key.action === 'Prerender' && /\/t\/[^/]+\//.test(a.key.url));
+  // moderate = 올려 둔 채 잠깐. 시도가 잡히고 그 끝까지 와야 막힌 까닭을 앎
+  await untilRead(page, () => tried().length && ended.length, Boolean);
 
   const bad = rulesets.filter((r) => r.errorType);
   if (bad.length) problems.push(`미리받기 규칙이 성립하지 않는다. ${bad[0].errorType} ${bad[0].errorMessage || ''}`);
   if (!rulesets.length) problems.push('미리받기 규칙집이 아예 안 잡혔다. 화면에서 사라졌다');
 
-  const pre = attempts.filter((a) => a.key.action === 'Prerender' && /\/t\/[^/]+\//.test(a.key.url));
+  const pre = tried();
   if (!pre.length) problems.push('도구 주소를 미리 **실행**하려는 시도가 하나도 없다. 규칙이 prefetch 로 되돌아갔거나 주소가 안 걸린다');
 
   /* 자동화 탓 말고 다른 이유로 막혔다면 그건 우리가 고칠 것이다. */
@@ -192,11 +203,12 @@ if (!(await link.count())) {
   });
   await bfCdp.send('Page.enable');
   await bf.goto(`${BASE}/t/`, { waitUntil: 'load', timeout: 30000 });
-  await bf.waitForTimeout(1200);
+  await waitForA11yScreen(bf).catch(() => {});
+  await bf.waitForTimeout(1200);   // 재움-의도: 늦게 받는 조각이 되살림을 막는 감시를 다는지까지. 다 받았다는 신호가 없음
   await bf.goto(`${BASE}/t/loan/`, { waitUntil: 'load', timeout: 30000 });
   await bf.waitForTimeout(1000);
   await bf.goBack({ waitUntil: 'commit' });
-  await bf.waitForTimeout(1500);
+  await untilRead(bf, () => reasons.length, Boolean);   // 까닭은 한 번에 다 옴. 자동화에서는 늘 하나는 있음
 
   /* 자동화 때문에 늘 뜨는 것들. 실사용자에게는 안 뜬다. */
   const notOurs = new Set(['BackForwardCacheDisabledForDelegate', 'BrowsingInstanceNotSwapped']);

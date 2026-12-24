@@ -62,7 +62,8 @@ if (!cantRun) {
   }
   await p.click(`[data-team="${id}"]`);
   await p.waitForFunction(() => document.querySelector('#acIntro')?.style.display === 'none', null, { timeout: 45000 });
-  await p.waitForTimeout(800);
+  await untilTrue(p, () => document.querySelectorAll('#acSeats .ac-seat').length === 4
+    && document.querySelectorAll('.ac-seat.ac-team0').length === 2 && document.querySelectorAll('.ac-seat.ac-team1').length === 2);
 
   const seats = await p.locator('#acSeats .ac-seat').allTextContents();
   check('넷이 앉는다', seats.length === 4, JSON.stringify(seats));

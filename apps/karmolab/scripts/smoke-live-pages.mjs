@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { withoutRetired } from './lib/retired-operations.mjs';
 import { liveBuildUrl, buildRevision } from './lib/live-url.mjs';
+import { untilSettled, untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BASE = process.env.BASE || 'https://blog.mascari4615.com';
@@ -109,17 +110,20 @@ async function checkOne(page, id) {
   /* 도구 화면이 그려질 때까지 기다린다. 고정 시간(700ms)으로 재면 **늦게 뜨는 도구가 억울하게
    * 걸린다.** 실제로 글자표(코드 두 덩이를 받는다)가 세 번 다 빈 화면으로 잡혔는데,
    * 3초 뒤에 보면 멀쩡히 떠 있었다. 진짜로 안 뜨는 페이지는 이 기다림이 끝나고 그대로 걸린다. */
-  await page
-    .waitForFunction(
-      (toolId) => {
-        const vis = (e) => e && e.getBoundingClientRect().height > 0;
-        const own = document.getElementById('page-' + toolId);
-        return vis(own) && own.querySelectorAll('*').length >= 8;
-      },
-      id,
-      { timeout: 8000 }
-    )
-    .catch(() => {});
+  /* 빌드 때 떠 둔 그림은 스크립트가 돌기 전부터 보임. 셸의 첫 이동(`data-view`)과 위젯 도착까지 봐야
+   * 튕긴 장이 드러남. 데스크톱 전용은 위젯을 안 부르고 안내 한 줄만 그림 */
+  await untilTrue(
+    page,
+    (toolId) => {
+      const vis = (e) => e && e.getBoundingClientRect().height > 0;
+      const own = document.getElementById('page-' + toolId);
+      const tool = document.documentElement.dataset.view && Toolbox.getTools().find((t) => t.id === toolId);
+      return vis(own) && own.querySelectorAll('*').length >= 8 &&
+        !!tool && (!tool._deferred || !!own.querySelector('.tool-desktop-only-note'));
+    },
+    { args: id }
+  );
+  // 재움-의도: 화면이 선 뒤에도 늦게 튕기는지, 늦게 부른 파일이 없는지(404), 늦은 오류가 나는지 지켜보는 창
   await page.waitForTimeout(300);
   const state = await page.evaluate((toolId) => {
     const el = document.getElementById('page-' + toolId);
@@ -197,8 +201,12 @@ async function checkOne(page, id) {
    * (참고표 여섯 장이 실제로 그랬다). 옆으로 굴릴 수 있는 영역은 괜찮으니 뺀다. */
   const wide = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 720 }); // 흔한 폰 폭
-  await page.waitForTimeout(250);
-  state.clipped = await page.evaluate(() => {
+  /* 폭을 줄이면 옆줄 자리가 전환(transition)으로 비켜나고, 글꼴은 load 뒤 한가할 때 옴. 하나라도 덜 끝나면
+   * 없는 잘림이 찍힘 (옆줄만큼 밀린 본문, 컴퓨터 글꼴이라 19px 넓은 파일 칸) */
+  await untilTrue(page, () => innerWidth === 375 && document.fonts.status === 'loaded' &&
+    [...document.fonts].some((f) => f.family === 'KarmoSans' && f.status === 'loaded') &&
+    !document.getAnimations().some((a) => a instanceof CSSTransition && a.effect.target.closest('.app-layout')));
+  state.clipped = await untilSettled(page, () => page.evaluate(() => {
     const hits = [];
     for (const e of document.querySelectorAll('body *')) {
       if (e.scrollWidth <= e.clientWidth + 2) continue;
@@ -217,7 +225,7 @@ async function checkOne(page, id) {
       hits.push(`${what} ${e.scrollWidth}>${e.clientWidth}`);
     }
     return hits.slice(0, 2).join(' , ');
-  });
+  }));
 
   /* 손가락으로 누를 수 있는 크기인가 (TASK-KL-089).
    * 체크 상자는 그 자체가 13px 이라, 라벨까지 합쳐도 22px 밖에 안 되는 것이 21장 있었다.
