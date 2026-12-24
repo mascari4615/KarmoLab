@@ -62,11 +62,11 @@ export function gamePeriod(all: Past[], game: GameId, span: Span, was: Span | nu
       const past = was && whole[0]!.d <= was.from ? whole.filter((x) => inside(x.d, was) && !odd(x)) : [], n = new Map<string, number>();
       for (const x of used) n.set(x.d, (n.get(x.d) ?? 0) + 1);
       rows.push({
-        p, fit: p.racing && list.length >= least, sort: stat ? (game === 'lol' ? stat.v! : -stat.v!) : -Infinity, stat: stat ?? {},
+        p, fit: p.racing(game) && list.length >= least, sort: stat ? (game === 'lol' ? stat.v! : -stat.v!) : -Infinity, stat: stat ?? {},
         row: { id: p.id, ...(stat ? { v: stat.v! } : {}), n: used.length, ...(past.length >= least ? { was: statOf(past)!.v! } : {}), days: pack(dates.map((d) => n.get(d) ?? 0)), picks: count(used.flatMap((x) => x.chars.map((c): [string, number] => [c, 1]))).slice(0, 5) },
       });
     }
-    const racing = rows.filter((r) => r.p.racing).map((r) => r.p);
+    const racing = rows.filter((r) => r.p.racing(game)).map((r) => r.p);
     racing.forEach((p, i) => racing.slice(i + 1).forEach((q) => {
       if (own(p.id, q.id)) return;
       const other = new Map(cut.get(q.id)!.map((x) => [x.id, x])), met = cut.get(p.id)!.flatMap((x) => { const y = other.get(x.id); return y && y.side === x.side ? [[x, y] as const] : []; });
@@ -79,14 +79,14 @@ export function gamePeriod(all: Past[], game: GameId, span: Span, was: Span | nu
     // 스팀은 방이 받기 시작한 날부터 0
     const first = game === 'steam' ? all.reduce<string | undefined>((a, p) => { const d = p.steam.keys().next().value; return d && (!a || d < a) ? d : a; }, undefined) : undefined;
     const values = new Map<string, Day[]>(all.map((p) => [p.id, game === 'steam' && !p.steam.size ? [] : dayValues(p, game, today, '', first)]));
-    const racing = all.filter((p) => p.racing), here = new Map(all.map((p) => [p.id, new Map(values.get(p.id)!.filter((x) => inside(x.d, span)).map((x) => [x.d, x.v]))]));
+    const racing = all.filter((p) => p.racing(game)), here = new Map(all.map((p) => [p.id, new Map(values.get(p.id)!.filter((x) => inside(x.d, span)).map((x) => [x.d, x.v]))]));
     for (const p of all) {
       const list = values.get(p.id)!, days = list.filter((x) => inside(x.d, span)), stat = dayStat(days);
       if (!stat || !(stat.sum > 0)) continue;
       const past = was && list[0]!.d <= was.from ? dayStat(list.filter((x) => inside(x.d, was))) : null, on = here.get(p.id)!, picks = game === 'steam' ? count([...p.steam].flatMap(([d, g]) => (inside(d, span) ? [...g] : []))) : [];
       // 혼자 기록한 날은 1등이 아님 (deep.ts 와 같은 규칙)
       const firsts = days.filter((x) => x.v > 0 && racing.some((q) => q !== p && here.get(q.id)!.has(x.d)) && racing.every((q) => q === p || (here.get(q.id)!.get(x.d) ?? 0) <= x.v)).length;
-      rows.push({ p, fit: p.racing, sort: stat.sum, stat: { best: stat.best, on: stat.on, run: stat.run, firsts, kinds: picks.length }, row: { id: p.id, v: stat.sum, ...(past ? { was: past.sum } : {}), days: pack(dates.map((d) => on.get(d) ?? null)), picks: picks.slice(0, 5) } });
+      rows.push({ p, fit: p.racing(game), sort: stat.sum, stat: { best: stat.best, on: stat.on, run: stat.run, firsts, kinds: picks.length }, row: { id: p.id, v: stat.sum, ...(past ? { was: past.sum } : {}), days: pack(dates.map((d) => on.get(d) ?? null)), picks: picks.slice(0, 5) } });
     }
     // 이 기간에 하나도 안 얻은 친구는 순위에도 없으니 짝도 없음
     const met = game === 'maple' ? racing.filter((p) => rows.some((r) => r.p === p)) : [];

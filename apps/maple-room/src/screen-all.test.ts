@@ -72,6 +72,13 @@ describe('롤토체스', () => {
     assert.match(page('board', [a, b, c], { sort: 'avg' }), /aria-sort="ascending"><button type="button" data-key="sort:avg"/);
     assert.match(seen(page('board', [a, b, c])), /- 다 다온 이번 시즌 기록 없음/);
   });
+  it('순위표: 구경만 하는 친구는 값만 보이고 순위와 강조에서 빠짐. 갱신이 멈춘 까닭도', () => {
+    const html = page('board', [{ ...b, watch: true }, { ...a, warning: 'identity' }]);
+    assert.deepEqual([...html.matchAll(/class="r">([^<]*)<\/td>/g)].map((m) => m[1]), ['1', '-']);
+    assert.ok(html.indexOf('가람') < html.indexOf('나무'));
+    assert.match(html, /class="on out">/);
+    assert.equal(html.match(/h-stale/g)?.length, 1);
+  });
   it('같은 값은 같은 등수', () => {
     const cols = [{ k: 'x', name: '값', val: (m: any) => m.x, txt: (m: any) => String(m.x) }];
     const html = v.table(cols, [{ x: 3 }, { x: 5 }, { x: 5 }, { x: null }], '', () => '');
@@ -172,6 +179,16 @@ describe('메이플', () => {
     assert.match(s, /친구0 1조 총 경험치 차이 친구1/);
     assert.match(s, /친구0가 앞섬, 최근 2일 동안 20억 벌어짐 최근 7일 평균이면 5일 뒤 역전/);
     assert.doesNotMatch(s, /승|맞대결/);
+  });
+  it('순위표: 끝난 시즌은 끝날까지의 값과 이름. 갱신이 멈춘 까닭', () => {
+    const over = { ...d2, seasonEnd: '2026-12-18', season: { left: null, over: true } };
+    core.state.room = { code: 'abcdefghij', members: [0, 1].map((i) => ({ ...person(i), ...(i ? { warning: 'identity' } : {}), series: dates.map((d, k) => ({ d, lv: 260, rate: 1, power: 5e7 + k * 1e7 + i * 1e6 })) })), canEdit: false };
+    const at = (d: object) => v.allPage('maple', 'board', core.state.room, d, ui()) as string, ended = at(over), live = at(d2);
+    assert.match(ended, /시즌 끝, 12\/18까지의 순위/);
+    assert.match(ended, /data-key="sort:today">12\/18</);
+    assert.match(live, /data-key="sort:today">오늘</);
+    assert.deepEqual([ended, live].map((x) => [/6,000만/.test(x), /8,000만/.test(x)]), [[true, false], [false, true]]);
+    assert.equal(ended.match(/h-stale/g)?.length, 1);
   });
   it('소식은 날마다 쪽 아래: 날짜로 묶고, 되풀이되는 칭호는 뺌. 옛 소식 주소도 날마다로', () => {
     const html = page('recent', 2, d2);

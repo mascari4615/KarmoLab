@@ -113,6 +113,11 @@ describe('롤토체스 첫 화면', () => {
     assert.equal(v.tftHome(room, ui(), NOW).match(/h-stale/g)?.length, 1);
     assert.equal(v.fails({}), '');
   });
+  it('구경만 하는 친구: 점수가 높아도 맨 아래, 번호와 칭호 없이', () => {
+    const html = v.tftHome(tftRoom([{ ...a, series: [{ d: '2026-12-20', lv: 9999, tierLabel: 'Gold II' }], watch: true }, b]), ui(), NOW);
+    assert.deepEqual([...html.matchAll(/data-key="me:(\w+)"[^>]*><i>([^<]*)</g)].map((m: any) => [m[1], m[2]]), [['b', '1'], ['a', '-']]);
+    assert.equal(html.match(/구경 중/g)?.length, 1);
+  });
   it('친구가 없으면 안내', () => {
     assert.match(seen(v.tftHome(tftRoom([]), ui(), NOW)), /아직 친구 없음/);
   });
@@ -139,6 +144,17 @@ describe('메이플 첫 화면', () => {
     rivals: n > 2 ? { 'm0|m1': { higher: 'm0', forecast: '9일 뒤 추월' }, 'm1|m2': { higher: 'm1', forecast: '3일 뒤 추월' } } : {},
   });
 
+  it('끝난 시즌: 끝난 날과 그날의 말, 역전 예상 없음. 갱신이 멈춘 친구는 순위 줄에 까닭', () => {
+    const r = room(3), live = v.mapleHome(r, { ...result(3), seasonEnd: '2026-12-28', season: { left: 9, over: false } }, ui());
+    assert.match(live, /시즌 9일 남음/);
+    assert.match(live, /3일 뒤 역전/);
+    r.members[1] = { ...r.members[1], warning: 'identity' };
+    const html = v.mapleHome(r, { ...result(3), seasonEnd: '2026-12-20', season: { left: null, over: true } }, ui());
+    assert.match(seen(html), /시즌 끝, 12\/20까지의 순위/);
+    assert.match(html, /12\/20 얻은 경험치/);
+    assert.doesNotMatch(html, /오늘 얻은|일 뒤 역전/);
+    assert.equal(html.match(/h-stale/g)?.length, 1);
+  });
   it('계산 중에는 뼈대, 실패면 다시 받기', () => {
     assert.match(v.mapleHome(room(2), null, ui()), /h-sk/);
     const html = v.mapleHome(room(2), { error: true }, ui());

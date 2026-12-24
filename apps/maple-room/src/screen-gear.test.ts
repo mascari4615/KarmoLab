@@ -78,6 +78,10 @@ it('서버 순위의 날짜: 지난 기록은 날짜로, 화살표는 이번 것
   assert.match(html, /1위는 290레벨 \(12\/18\)/);
   assert.match(html, /부캐, 본캐는 아크 Lv\.278/);
   assert.match(html, /<b>2번<\/b><small>패션왕, 이번 주에 바꿈/);
+  // 공격대를 못 받아 본캐인지 모르면 아무 말도 안 함
+  const unknown = serverBoard(list, { ...acc, extra: { ...acc.extra, alts: { rows: [{ memberId: 'b', role: null, main: null, growing: true, detail: '유니온 +47 (7일)' }] } } }, ui());
+  assert.match(unknown, /부캐 키우는 중/);
+  assert.doesNotMatch(unknown.split('부캐 키우는 중')[0]!.split('<li>').at(-1)!, /본캐/);
   assert.equal(html.split('본캐와 부캐')[1]!.match(/<li>/g)?.length, 2, '부캐 한 명, 옷 갈아입은 한 명만');
   assert.doesNotMatch(html, BROKEN);
 });

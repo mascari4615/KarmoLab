@@ -26,6 +26,15 @@ describe('계산', () => {
     assert.deepEqual(day.people.filter((p) => p.medals.tft).map((p) => p.id), ['x'], '한 판만 한 사람은 겨루지 않음');
   });
 
+  it('구경만은 그 게임에서만 빠짐: 한 사람의 메이플은 구경, 롤토체스는 겨룸', () => {
+    const people = [{ id: 'p', name: '하나', members: ['a', 'x'] }], more = [maple('b', [0, 5, 20, 20, 20, 21]), maple('c', [0, 1, 2, 3, 4, 5]), tft('y', [['3', at('18'), 2], ['4', at('18', 21), 4]])];
+    const c = crewOf([maple('a', [0, 90, 91, 92, 93, 94], { watch: true }), tft('x', [['1', at('18'), 1], ['2', at('18', 21), 3]]), ...more], people as never, NOW), p = c.people.find((x) => x.members.includes('a'))!;
+    assert.deepEqual([p.medals.maple, p.medals.tft], [0, 1]);
+    assert.ok(!c.awards.some((a) => a.k === 'exp' && a.ids.includes(p.id)));
+    const maples = c.period.ranks.find((r) => r.g === 'maple')!.list;
+    assert.equal(maples.find((x) => x.id === p.id)!.at, null);
+  });
+
   it('모여서 한 판: 90분 안이면 한 자리, 더블업은 앞선 사람을 안 셈', () => {
     const c = crewOf([tft('x', [['1', at('18', 20), 1], ['2', at('18', 21), 5], ['3', at('19', 20), 2, 'double']]), tft('y', [['1', at('18', 20), 4], ['2', at('18', 21), 8], ['3', at('19', 20), 2, 'double']])], [], NOW);
     const meets = c.news.filter((n) => n.k === 'meet');
