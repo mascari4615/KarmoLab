@@ -33,10 +33,6 @@ const CLOCK_GAP_MS = 60 * 60 * 1000; // 시계를 다시 재는 간격. 잴 때�
 const CLOCK_BACK_MS = 10 * 60 * 1000; // 탭으로 돌아왔을 때는 이만큼 지났을 때만
 const PEEK_SEC = 14; // 눌러서 볼 때 그 순간 이만큼 앞부터
 const READY_SEC = 30; // 누르기 전에는 출발 이만큼 앞에 세워 둠. 플레이어가 이때 첫머리를 미리 받아 둠
-const STALL_MS = 250;
-const STALL_NEAR_MS = 1200; // 그 순간 앞뒤로는 잠깐 끊겨도 그림으로 덮지 않음
-const NEAR_SEC = 3;
-const TITLE_SEC = 3; // 재생을 시작하면 유튜브가 제목을 띄우는 시간. 그동안 그림으로 덮음
 
 const state = {
   offset: 0,
@@ -50,7 +46,7 @@ const state = {
   ytDown: false,
 };
 
-/** 지금 장면과 다음 장면. 이어 틀 때는 차례 (s번호), 멈춰 있을 때는 장면 (r번호) 으로 찾음. playAt 은 누른 사람에게 그 순간이 올 때 @type {Map<string, { key: string, slot: number | null, playAt: number, scene: object, el: HTMLElement, player: ScenePlayer, playingSince: number, stalledSince: number }>} */
+/** 지금 장면과 다음 장면. 이어 틀 때는 차례 (s번호), 멈춰 있을 때는 장면 (r번호) 으로 찾음. playAt 은 누른 사람에게 그 순간이 올 때 @type {Map<string, { key: string, slot: number | null, playAt: number, scene: object, el: HTMLElement, player: ScenePlayer, started: boolean }>} */
 const tiles = new Map();
 /** 재생이 안 되는 것으로 드러난 장면 */
 const dead = new Set();
@@ -159,7 +155,7 @@ function makeTile(key, slot) {
   el.append(host, still);
   sharpen(el, scene);
   $('screen').append(el);
-  const t = { key, slot, scene, el, player: null, playAt: 0, playingSince: 0, stalledSince: 0 };
+  const t = { key, slot, scene, el, player: null, playAt: 0, started: false };
   const target = () => (slot === null ? t.playAt || now() + (scene.hit - scene.from + READY_SEC) * 1000 : slotMoment(slot));
   t.player = new ScenePlayer(host, scene, { now, target, audible: () => state.soundOn && key === current });
   return t;
@@ -206,22 +202,12 @@ function tick() {
   // 화면 갱신이 멈춘 브라우저에서도 숫자와 자정 전환은 이 박자로 넘어감
   renderCount();
   syncTiles();
-  const t0 = performance.now();
   for (const t of tiles.values()) {
     t.player.tick();
-    // 끝나면 유튜브가 다시 보기 단추를 띄우므로 그 전에 그림으로 덮음
-    const playing = t.player.phase === 'playing' && !t.player.nearEnd();
-    if (playing) {
-      t.playingSince ||= t0;
-      t.stalledSince = 0;
-    } else {
-      // 잠깐 끊긴 것은 두고, 오래 막히면 검은 칸 대신 그림으로 복귀
-      t.stalledSince ||= t0;
-      if (t.player.phase !== 'buffering' || t.player.nearEnd() || t0 - t.stalledSince > (Math.abs(t.player.pos() - t.scene.hit) < NEAR_SEC ? STALL_NEAR_MS : STALL_MS)) t.playingSince = 0;
-    }
-    // 유튜브의 제목이 사라진 뒤에 드러냄. 그 순간이 코앞이면 기다리지 않음
-    const settled = t.playingSince && (t0 - t.playingSince > TITLE_SEC * 1000 || t.player.pos() > t.scene.hit - 0.5);
-    t.el.classList.toggle('live', Boolean(settled));
+    // 그림은 틀기 전과 끝난 뒤에만. 한 번 돌기 시작한 영상은 덮지 않음
+    if (t.player.phase === 'playing') t.started = true;
+    else if (t.player.phase !== 'buffering') t.started = false;
+    t.el.classList.toggle('live', t.started);
   }
   const { player } = currentTile();
   const down = state.ytDown || player.fatal;

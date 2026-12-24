@@ -25,7 +25,6 @@ const RETRY_GAP_MS = 1500;
 const SEEK_AHEAD = 0.1; // 건너뛴 뒤 다시 돌기까지 걸리는 시간만큼 앞을 겨눔. 모자랐으면 그만큼 늘림
 const SEEK_AHEAD_MAX = 4;
 const READY_TIMEOUT_MS = 20000; // 영상 틀이 이 안에 안 서면 막힌 것으로 봄
-const END_SEC = 0.6;
 const HUSH_AGAIN_MS = 1000;
 const BLOCK_WAIT_MS = 3000; // 소리 있는 재생이 이만큼 안 걸리면 소리를 끄고 재생부터 함
 const RELEASE_SEC = 120; // 출발이 이보다 멀어지면 (자정 1시간 뒤 다음 해로 넘어갈 때) 플레이어를 놓음
@@ -328,12 +327,6 @@ export class ScenePlayer {
     this.forcedMute = false;
     this.blockedSince = 0;
     if (this.player && this.ready && this.pos() >= this.from()) this.applyVolume();
-  }
-
-  nearEnd() {
-    if (!this.player || !this.ready) return false;
-    const duration = this.player.getDuration() || 0;
-    return duration > 0 && this.player.getCurrentTime() > duration - END_SEC;
   }
 
   /** 소리를 끄는 즉시. 다음 박자를 기다리지 않음 */

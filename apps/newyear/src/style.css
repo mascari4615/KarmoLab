@@ -98,8 +98,8 @@ body.offline #people { visibility: hidden; }
 .tile-still { background: #111; object-fit: cover; transform: scale(var(--still-crop, 1)); transform-origin: var(--still-at, 50% 50%); pointer-events: none; }
 /* 4:3 영상의 640px 그림. 큰 그림으로 바뀌면 풀림 */
 .tile.small-still .tile-still { transform: scale(1.04); }
-/* 드러날 때만 서서히. 덮을 때는 유튜브 단추가 비치지 않게 바로 */
-.tile.live .tile-still { opacity: 0; transition: opacity 0.6s; }
+/* 돌기 시작하면 바로 영상 */
+.tile.live .tile-still { visibility: hidden; }
 /* 유튜브 자체가 막힌 경우만 예외로 글을 보임. 말하지 않으면 자정에 아무것도 안 나옴 */
 body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: auto; height: auto; clip-path: none; white-space: normal; padding: 14px; text-align: center; line-height: 1.5; background: #fff; color: #000; z-index: 3; }
 
