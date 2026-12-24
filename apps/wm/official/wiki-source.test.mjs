@@ -323,3 +323,16 @@ test(
     );
   },
 );
+
+test("an item page keeps what makes the item apart from what it is used for", () => {
+  const input = fixture(), { pages } = buildWikiData(input), { labels } = input.editorial;
+  const parts = (path) => { const panel = pages.find((p) => p.path === path).panel, use = panel.indexOf(`>${labels.uses}<`), make = panel.indexOf(`>${labels.make}<`); return { make: make < 0 ? "" : panel.slice(make, use < 0 ? undefined : use), use: use < 0 ? "" : panel.slice(use) }; };
+  // a melted ore is written the other way round in the game data, and the wiki turns it
+  const { melted = [] } = input.editorial.obtain ?? {};
+  for (const craft of input.gameplay.crafts.filter((entry) => !melted.includes(entry.id))) {
+    const link = `/official/wiki/crafts/${craft.id}/`, own = parts(`wiki/items/${craft.resultItemId}/`);
+    assert.ok(own.make.includes(link), `${craft.id} is missing from the item it makes`);
+    if (!craft.items.some((part) => part.itemId === craft.resultItemId)) assert.ok(!own.use.includes(link), `${craft.id} is no use of its own result`);
+    for (const part of craft.items) assert.ok(parts(`wiki/items/${part.itemId}/`).use.includes(link), `${craft.id} is missing from its material`);
+  }
+});

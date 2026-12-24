@@ -68,7 +68,7 @@ try {
     panel: `<p>${escape(labels.missingHelp)}</p><p>${link(site.base + 'wiki/', labels.toWiki)}</p><p>${link('/', labels.toHome)}</p>` }, true);
   await writeFile(path.join(root,'404.html'),notFound);
   await writeFile(path.join(temp,'404.html'),notFound);
-  await writeFile(path.join(root,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map(p=>'<url><loc>'+canonical(p.path)+'</loc></url>').join('')}</urlset>\n`);
+  await writeFile(path.join(root,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.filter(p=>!p.unlisted).map(p=>'<url><loc>'+canonical(p.path)+'</loc></url>').join('')}</urlset>\n`);
   await writeFile(path.join(root,'feed.xml'),feed());
   await writeFile(path.join(root,'robots.txt'),`User-agent: *\nAllow: /\n\nSitemap: ${domain}sitemap.xml\n`);
   await rm(output,{recursive:true,force:true});

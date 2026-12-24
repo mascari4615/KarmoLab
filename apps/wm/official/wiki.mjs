@@ -204,10 +204,10 @@ export function buildWikiData(input = {}) {
     record('enemies', enemy, enemy.description || `${say('appears')} ${times.join(', ') || clock(seen(enemy))}`, facts([...(times.length ? [[say('appears'), html(times.join(', '))]] : []), ...special(0, 'elite'), ...special(1, 'swarm'), ...(loot.length ? [[say('drops'), loot.map(id => to('items', id)).join(', ')]] : [])]), html(enemy.type === 1 ? say('boss') : enemy.description ?? ''));
   }
   for (const item of data.items) {
-    const found = droppers(item), many = fromMany(found), weapon = names.weapons.has(item.id), sold = merchant.has(item.id), crafts = data.crafts.filter(craft => craft.resultItemId === item.id || craft.items.some(part => part.itemId === item.id)), buildings = data.buildings.filter(building => building.costItemId === item.id);
+    const found = droppers(item), many = fromMany(found), weapon = names.weapons.has(item.id), sold = merchant.has(item.id), recipes = data.crafts.filter(craft => craft.resultItemId === item.id), crafts = data.crafts.filter(craft => craft.items.some(part => part.itemId === item.id)), buildings = data.buildings.filter(building => building.costItemId === item.id);
     const from = [...(many ? [html(say('dungeonEnemy', { dungeon: data.dungeon.name }))] : found.map(enemy => to('enemies', enemy.id))), ...(field.has(item.id) ? [html(data.dungeon.name)] : []), ...(sold ? [html(say('merchant'))] : [])];
     record('items', item, from.length ? `${say('where')}: ${from.map(text => text.replace(/<[^>]*>/g, '')).join(', ')}` : weapon ? say('weaponInfo') : absent,
-      `${weapon ? `<p>${link(route(`wiki/weapons/${item.id}/`), say('weaponInfo'))}</p>` : from.length ? '' : `<p>${html(absent)}</p>`}${facts([...(from.length ? [[say('where'), from.join(', ')]] : []), [say('capacity'), html(item.maxAmount.toLocaleString('en-US'))]])}${crafts.length || buildings.length ? `${heading(say('uses'))}<p>${html(say('pending'))}</p>${list([...crafts.map(craft => `${to('crafts', craft.id)} <small>${html(titles.get('crafts'))}</small>`), ...buildings.map(building => `${to('buildings', building.id)} <small>${html(titles.get('buildings'))}</small>`)])}` : ''}`);
+      `${weapon ? `<p>${link(route(`wiki/weapons/${item.id}/`), say('weaponInfo'))}</p>` : from.length ? '' : `<p>${html(absent)}</p>`}${facts([...(from.length ? [[say('where'), from.join(', ')]] : []), [say('capacity'), html(item.maxAmount.toLocaleString('en-US'))]])}${recipes.length || crafts.length || buildings.length ? `<p>${html(say('pending'))}</p>` : ''}${recipes.length ? heading(say('make')) + list(recipes.map(craft => to('crafts', craft.id))) : ''}${crafts.length || buildings.length ? `${heading(say('uses'))}${list([...crafts.map(craft => `${to('crafts', craft.id)} <small>${html(titles.get('crafts'))}</small>`), ...buildings.map(building => `${to('buildings', building.id)} <small>${html(titles.get('buildings'))}</small>`)])}` : ''}`);
   }
   const amount = (id, count) => `${thing(id)} ${html(say('pieces', { count }))}`;
   for (const craft of data.crafts) record('crafts', craft, `${say('chance')} ${craft.percentage}%`, facts([[say('result'), amount(craft.resultItemId, craft.resultAmount)], [say('material'), craft.items.map(part => amount(part.itemId, part.amount)).join(', ')], [say('chance'), html(craft.percentage + '%')]]));
@@ -232,11 +232,14 @@ export function buildWikiData(input = {}) {
     }
   }
 
+  // what the lists show is what a player can meet. The rest keeps its address, but neither the search nor the sitemap leads there; a weapon is found once, not again as the item it also is
+  const twins = new Set(data.weapons.map(weapon => `wiki/items/${weapon.id}/`)), listed = new Set(Object.values(lists).flat().map(row => row.path)), offered = page => !pending(page.category) && (page.index || listed.has(page.path) && !twins.has(page.path));
+
   // ---- the window round every page
   const listOf = new Map(Object.keys(lists).map(category => [category, rowsOf(category)]));
   const shown = category => pending(category) ? 'items' : category;
   const columns = { weapons: `${say('doll')}, ${say('where')}`, evolutions: say('weapon'), enemies: say('firstSeen'), items: say('where'), crafts: say('chance'), buildings: say('size') };
-  const finished = pages.map(({ category, name, text, picked, ...page }) => ({ ...page,
+  const finished = pages.map(({ category, name, text, picked, ...page }) => ({ ...page, unlisted: !offered({ category, ...page }),
     tabs: editorial.tabs.map(([id, glyph]) => ({ icon: glyph, text: titles.get(id), href: route(id === 'guide' ? 'wiki/' : `wiki/${id}/`), on: id === shown(category) })),
     count: `<span id="wiki-count">${html(titles.get(category))} <b>${lists[category].length}</b>${columns[category] ? `<small>${html(columns[category])}</small>` : ''}</span><span id="wiki-search-status" role="status"></span>`,
     tools: tools + (pending(category) && page.index ? `<p class="pending">${html(say('pending'))}</p>` : ''), listName: titles.get(category),
@@ -245,12 +248,10 @@ export function buildWikiData(input = {}) {
 
   const paths = new Set(pages.map(page => route(page.path)));
   for (const page of finished) for (const match of (page.panel + page.rows.map(row => `href="${row.href}"`).join('')).matchAll(/href="(\/official\/wiki\/[^"#]*)/g)) if (!paths.has(match[1])) throw new Error(`Broken wiki relation: ${match[1]}`);
-  const twins = new Set(data.weapons.map(weapon => `wiki/items/${weapon.id}/`)), listed = new Set(Object.values(lists).flat().map(row => row.path));
   return {
     pages: finished,
     searchIndex: {
-      // only what the lists show, which is what a player can meet. The rest keeps its address; a weapon is found once, not again as the item it also is
-      entries: pages.filter(page => !page.index && !twins.has(page.path) && !pending(page.category) && listed.has(page.path)).map(({ path, name, description, category, text }) => ({ path: route(path), title: name, description: own(description).trim(), category, text })),
+      entries: pages.filter(page => !page.index && offered(page)).map(({ path, name, description, category, text }) => ({ path: route(path), title: name, description: own(description).trim(), category, text })),
       labels: { count: editorial.labels.searchCount, empty: say('empty'), categories: Object.fromEntries(titles) },
     },
   };
