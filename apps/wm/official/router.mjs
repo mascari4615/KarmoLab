@@ -8,17 +8,32 @@ function redirect(url, pathname) {
 
 const originTimeout = 8000;
 
-// The game server is a separate machine and may be off. Its gateway error is
-// replaced by a page of ours; every other game path is still passed through.
-async function closedPage(request, url, env) {
+// Files that search engines and feed readers ask for at the root. The game
+// server owns every other root path, but these must answer while it is off.
+const ownFiles = new Map([['/', '/official/'], ['/robots.txt', '/official/robots.txt'], ['/sitemap.xml', '/official/sitemap.xml'], ['/feed.xml', '/official/feed.xml'], ['/favicon.ico', '/official/assets/favicon.png']]);
+
+const isNavigation = (request) => request.headers.get('Accept')?.includes('text/html');
+
+async function missingPage(request, url, env) {
   const page = new URL(url);
-  page.pathname = '/official/play-closed';
+  page.pathname = '/official/404';
   page.search = '';
   const asset = await env.ASSETS.fetch(new Request(page, { method: request.method }));
   const headers = new Headers(asset.headers);
   headers.set('Cache-Control', 'no-store');
-  headers.set('Retry-After', '60');
-  return new Response(asset.body, { status: 503, headers });
+  return new Response(asset.body, { status: 404, headers });
+}
+
+// The game server is a separate machine and is often off on purpose. A visitor
+// then gets our own page instead of a gateway error; the calls of the game
+// itself always see the unchanged answer.
+async function gamePath(request, url, env, originFetch) {
+  if (!isNavigation(request)) return originFetch(request);
+  try {
+    const response = await originFetch(request);
+    if (response.status < 500) return response;
+  } catch { /* unreachable server */ }
+  return url.pathname === '/index.html' ? redirect(url, '/') : missingPage(request, url, env);
 }
 
 async function playStatus(url, originFetch) {
@@ -33,7 +48,8 @@ async function playStatus(url, originFetch) {
   return Response.json({ open }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-async function gamePage(request, url, env, originFetch) {
+// The world itself. While it is closed the address leads to the front page.
+async function gamePage(request, url, originFetch) {
   const source = new URL(url);
   source.pathname = '/index.html';
   const headers = new Headers(request.headers);
@@ -41,8 +57,8 @@ async function gamePage(request, url, env, originFetch) {
   let response;
   try {
     response = await originFetch(new Request(source, { method: request.method, headers, redirect: 'manual', signal: AbortSignal.timeout(originTimeout) }));
-  } catch { return closedPage(request, url, env); }
-  if (response.status >= 500) return closedPage(request, url, env);
+  } catch { return redirect(url, '/'); }
+  if (response.status >= 500) return redirect(url, '/');
   if (response.status === 206) return new Response('Game page temporarily unavailable.', { status: 502, headers: { 'Cache-Control': 'no-store' } });
   if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) return response;
   const html = request.method === 'HEAD' ? null : await response.text();
@@ -54,23 +70,35 @@ async function gamePage(request, url, env, originFetch) {
   return new Response(output, { status: response.status, statusText: response.statusText, headers: outputHeaders });
 }
 
+// Script parts carry a hash of their content in the name and the typeface never
+// changes, so a browser may keep both. Everything else is asked for again.
+const lasting = /^\/official\/(?:js\/.+-[A-Z0-9]{8}\.js|fonts\/.+\.woff2)$/;
+
+async function ownAsset(request, url, env) {
+  const asset = await env.ASSETS.fetch(request);
+  if (asset.status !== 200 || !lasting.test(url.pathname)) return asset;
+  const headers = new Headers(asset.headers);
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  return new Response(asset.body, { status: asset.status, headers });
+}
+
 // Route Worker subrequests use the existing DNS origin, not the matching Route Worker.
 export async function routeRequest(request, env, originFetch = fetch) {
   const url = new URL(request.url);
   if (request.headers.get('Upgrade') || !isPageMethod(request)) return originFetch(request);
 
-  if (url.pathname === '/') {
+  if (ownFiles.has(url.pathname)) {
     const asset = new URL(url);
-    asset.pathname = '/official/';
+    asset.pathname = ownFiles.get(url.pathname);
     return env.ASSETS.fetch(new Request(asset, request));
   }
   if (['/official', '/official/', '/official/index.html'].includes(url.pathname)) return redirect(url, '/');
   if (url.pathname === '/official/play-status.json') return playStatus(url, originFetch);
-  if (url.pathname.startsWith('/official/')) return env.ASSETS.fetch(request);
+  if (url.pathname.startsWith('/official/')) return ownAsset(request, url, env);
   if (url.pathname === '/play') return redirect(url, '/play/');
-  if (url.pathname === '/play/' || url.pathname === '/play/index.html') return gamePage(request, url, env, originFetch);
+  if (url.pathname === '/play/' || url.pathname === '/play/index.html') return gamePage(request, url, originFetch);
 
-  return originFetch(request);
+  return gamePath(request, url, env, originFetch);
 }
 
 export default { fetch(request, env) { return routeRequest(request, env); } };

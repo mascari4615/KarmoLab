@@ -148,18 +148,50 @@ test('unexpected partial origin game HTML fails closed rather than serving broke
   assert.equal(response.headers.get('Content-Range'), null);
 });
 
-test('a stopped game server shows the closed page as an uncached 503, for gateway errors and failed connections', async () => {
+test('a stopped game server sends the play address to the front page, for gateway errors and failed connections', async () => {
   for (const origin of [async () => new Response('gateway', { status: 502 }), async () => { throw new TypeError('unreachable'); }]) {
     for (const method of ['GET', 'HEAD']) {
       const { calls, env } = setup();
       const response = await routeRequest(new Request(host + '/play/?token=x', { method }), env, origin);
-      assert.equal(response.status, 503);
+      assert.equal(response.status, 307);
       assert.equal(response.headers.get('Cache-Control'), 'no-store');
-      assert.ok(response.headers.get('Retry-After'));
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0][1].url, host + '/official/play-closed');
+      assert.equal(response.headers.get('Location'), host + '/?token=x');
+      assert.equal(calls.length, 0);
     }
   }
+});
+
+test('robots, sitemap, feed and favicon answer without the game server', async () => {
+  for (const [path, asset] of [['/robots.txt', '/official/robots.txt'], ['/sitemap.xml', '/official/sitemap.xml'], ['/feed.xml', '/official/feed.xml'], ['/favicon.ico', '/official/assets/favicon.png']]) {
+    const { calls, env, origin } = setup();
+    const response = await routeRequest(new Request(host + path), env, origin);
+    assert.equal(await response.text(), 'official');
+    assert.deepEqual(calls.map(([kind, request]) => [kind, request.url]), [['asset', host + asset]]);
+  }
+});
+
+test('a visitor on an unknown path of a stopped game server sees our missing page, the game sees the raw answer', async () => {
+  const page = { Accept: 'text/html,application/xhtml+xml' };
+  for (const origin of [async () => new Response('gateway', { status: 530 }), async () => { throw new TypeError('unreachable'); }]) {
+    const { calls, env } = setup();
+    const response = await routeRequest(new Request(host + '/missing?x=1', { headers: page }), env, origin);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(calls[0][1].url, host + '/official/404');
+    const home = await routeRequest(new Request(host + '/index.html', { headers: page }), env, origin);
+    assert.equal(home.status, 307);
+    assert.equal(home.headers.get('Location'), host + '/');
+  }
+  const gateway = new Response('gateway', { status: 502 });
+  for (const path of ['/health', '/walk.mjs', '/api/save']) {
+    const { calls, env } = setup();
+    assert.equal(await routeRequest(new Request(host + path, { headers: { Accept: '*/*' } }), env, async () => gateway), gateway);
+    assert.equal(calls.length, 0);
+  }
+  const { env, origin } = setup();
+  const open = await routeRequest(new Request(host + '/versus.html', { headers: page }), env, origin);
+  assert.equal(open.status, 200);
+  assert.match(await open.text(), /world/);
 });
 
 test('play status reports the game server without exposing its response', async () => {
@@ -174,4 +206,16 @@ test('play status reports the game server without exposing its response', async 
     assert.equal(requested.url, host + '/index.html');
     assert.equal(calls.length, 0);
   }
+});
+
+test('hashed script parts and the typeface stay in the browser, everything else is asked for again', async () => {
+  for (const [path, kept] of [['js/live-K3J2H4GQ.js', true], ['fonts/PretendardVariable.subset.91.woff2', true], ['js/page.js', false], ['ui.css', false], ['assets/title-ko.webp', false], ['news/', false]]) {
+    const { env, origin } = setup();
+    const response = await routeRequest(new Request(host + '/official/' + path), env, origin);
+    assert.equal(response.headers.get('Cache-Control'), kept ? 'public, max-age=31536000, immutable' : null, path);
+    assert.equal(await response.text(), 'official');
+  }
+  const { origin } = setup();
+  const missing = await routeRequest(new Request(host + '/official/js/live-K3J2H4GQ.js'), { ASSETS: { fetch: async () => new Response('gone', { status: 404 }) } }, origin);
+  assert.deepEqual([missing.status, missing.headers.get('Cache-Control')], [404, null]);
 });
