@@ -31,7 +31,7 @@ const person = (id: string, name = id, more = {}) => ({ id, name, cls: 'Gold II'
 describe('롤토체스', () => {
   const page = (view: string, members: any[], tft: object, ui = {}) => {
     games.setGame('tft');
-    core.state.room = { code: 'abcdefghij', members, filling: false, canEdit: false, tft: { season: 19, together: [], champs: { J: { name: '징<크스', icon: null }, K: { name: '카이사', icon: null } }, people: {}, recent: {}, ...tft } };
+    core.state.room = { code: 'abcdefghij', members, filling: false, canEdit: false, tft: { season: 19, together: [], champs: { J: { name: '<i>징크스', icon: null }, K: { name: '카이사', icon: null } }, people: {}, recent: {}, ...tft } };
     return v.allPage('tft', view, core.state.room, null, { me: '', sort: '', pick: '', gm: null, pair: '', kind: '', n: {}, ...ui }, NOW) as string;
   };
   const a = person('a', '가람'), b = person('b', '<b>나');
@@ -84,7 +84,7 @@ describe('롤토체스', () => {
     const html = page('games', [a, b], { together });
     assert.equal((html.match(/class="a-dup"/g) ?? []).length, 2);
     assert.doesNotMatch(html.split('a-dup').slice(1).join(), /^"><span class="h-un"[^>]*카이사/);
-    assert.doesNotMatch(html, /<b>나|징<크/);
+    assert.doesNotMatch(html, /<b>나|<i>징/);
   });
   it('챔피언을 누르면 다섯 판부터 친구 평균. 모자란 챔피언은 안 눌림', () => {
     const list = (p: number, n: number, u: any[]) => times(n, (i) => ({ at: NOW - i * 1000, p, u }));
@@ -97,7 +97,7 @@ describe('롤토체스', () => {
     assert.match(shut, new RegExp(`data-key="ch:${NOW}:J" aria-expanded="false"`));
     assert.doesNotMatch(shut, /a-own/);
     const open = page('recent', [a, b], { recent }, { me: 'a', ch: `${NOW}:J` });
-    assert.match(seen(open), /징&lt;크스 평균 등수 .*&lt;b&gt;나 5판 2\.0 가 가람 6판 4\.0/);
+    assert.match(seen(open), /&lt;i&gt;징크스 평균 등수 .*&lt;b&gt;나 5판 2\.0 가 가람 6판 4\.0/);
     assert.equal((open.match(/class="a-own"/g) ?? []).length, 1);
     assert.match(open, /aria-label="닫기"/);
     assert.doesNotMatch(page('recent', [a], { recent: { a: recent.a.slice(2) } }), /a-tap/);
@@ -120,7 +120,7 @@ describe('롤', () => {
   const solo = (more = {}) => ({ at: NOW - 3600e3, q: 'normal', w: 1, k: 5, d: 2, a: 7, c: 1, t: 100, s: 1800, dm: 1, dr: 2, ...more });
   const home = (lol: object, ui = {}) => {
     games.setGame('lol');
-    core.state.room = { members: people, games: [{ id: 'lol', count: 4 }], lol: { recent: {}, together: [], favorites: {}, todo: {}, champs: { 1: { name: '아<리', icon: null } }, people: {}, ...lol } };
+    core.state.room = { members: people, games: [{ id: 'lol', count: 4 }], lol: { recent: {}, together: [], favorites: {}, todo: {}, champs: { 1: { name: '<i>아리', icon: null } }, people: {}, ...lol } };
     return l.lolHome(core.state.room, ui, NOW) as string;
   };
 
@@ -158,7 +158,7 @@ describe('롤', () => {
   });
   it('고른 친구의 최근 판: 고른 종류만, 여섯 판 뒤는 펼침', () => {
     const recent = { a: [solo(), solo({ q: 'aram', w: 0, k: 1, d: 9, a: 3 })], b: times(8, () => solo()) };
-    assert.match(seen(home({ recent }, { me: 'a' })), /&lt;i&gt;가 최근 판 아&lt; 아&lt;리 일반, 1시간 전 5\/2\/7 승 아&lt; 아&lt;리 칼바람, 1시간 전 1\/9\/3 패/);
+    assert.match(seen(home({ recent }, { me: 'a' })), /&lt;i&gt;가 최근 판 &lt;i &lt;i&gt;아리 일반, 1시간 전 5\/2\/7 승 &lt;i &lt;i&gt;아리 칼바람, 1시간 전 1\/9\/3 패/);
     const rows = (html: string) => (html.split('l-log')[1].split('</section>')[0].match(/l-seat/g) ?? []).length;
     assert.deepEqual([rows(home({ recent }, { me: 'a', kind: 'aram' })), rows(home({ recent }, { me: 'b' })), rows(home({ recent }, { me: 'b', log: true }))], [1, 6, 8]);
     assert.doesNotMatch(home({ recent }, { me: 'c' }), /l-log/);
