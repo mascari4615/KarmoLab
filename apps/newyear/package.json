@@ -2,7 +2,7 @@
   "name": "newyear",
   "private": true,
   "type": "module",
-  "description": "newyear.mascari4615.com 올해의 막차: 자정 정각에 장면이 터지도록 유튜브 영상을 맞춰 트는 새해 카운트다운",
+  "description": "arrivederci.mascari4615.com 올해의 막차: 자정 정각에 장면이 터지도록 유튜브 영상을 맞춰 트는 새해 카운트다운",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "check:live": "node scripts/check-live.mjs",
