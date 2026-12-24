@@ -1,0 +1,82 @@
+/**
+ * 시각 계산. 브라우저와 시험 (node --test) 이 같이 쓴다. DOM 을 건드리지 않음
+ *
+ * 장면 (scene) 의 뜻
+ *   hit   영상 안에서 그 순간이 터지는 자리 (초)
+ *   from  영상을 어디서부터 틀지 (초, 기본 0). 긴 영상의 앞부분을 건너뛸 때
+ * 자정 (target) 에 hit 이 오도록, 출발 시각은 target - (hit - from)
+ */
+
+/** 축하 구간: 자정 뒤 이만큼은 다음 해로 넘기지 않고 지난 자정을 가리킨다 */
+export const CELEBRATE_MS = 60 * 60 * 1000;
+
+/** 지금 기준으로 맞출 새해 자정 (기기 시간대). 1월 1일 0시부터 한 시간은 방금 지난 자정 */
+export function targetFor(nowMs, celebrateMs = CELEBRATE_MS) {
+  const y = new Date(nowMs).getFullYear();
+  const thisJan1 = new Date(y, 0, 1).getTime();
+  if (nowMs >= thisJan1 && nowMs - thisJan1 < celebrateMs) return { year: y, at: thisJan1 };
+  return { year: y + 1, at: new Date(y + 1, 0, 1).getTime() };
+}
+
+export function leadSeconds(scene) {
+  return scene.hit - (scene.from || 0);
+}
+
+/** 이 장면의 재생을 시작할 시각 (ms) */
+export function departAt(targetMs, scene, nudge = 0) {
+  return targetMs - (leadSeconds(scene) + nudge) * 1000;
+}
+
+/** 지금 영상이 있어야 할 자리 (초). from 보다 작으면 아직 출발 전 */
+export function expectedPos(targetMs, nowMs, scene, nudge = 0) {
+  return scene.hit + nudge - (targetMs - nowMs) / 1000;
+}
+
+/** 남은 시간을 일, 시, 분, 초, 10분의 1초로. 음수는 0 */
+export function parts(ms) {
+  const t = Math.max(0, ms);
+  const s = Math.floor(t / 1000);
+  return {
+    days: Math.floor(s / 86400),
+    hours: Math.floor(s / 3600) % 24,
+    minutes: Math.floor(s / 60) % 60,
+    seconds: s % 60,
+    tenths: Math.floor((t % 1000) / 100),
+    totalSeconds: s,
+  };
+}
+
+export const pad2 = (n) => String(n).padStart(2, '0');
+
+/** 시각을 HH:MM:SS 로 (기기 시간대) */
+export function clockText(ms) {
+  const d = new Date(ms);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+
+/** 길이 (초) 를 M:SS 로 */
+export function spanText(sec) {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${pad2(s % 60)}`;
+}
+
+/** 왕복 한 번에서 기기 시계와 서버 시계의 차 (서버 - 기기, ms) */
+export function clockOffset(sentMs, serverMs, receivedMs) {
+  return serverMs - (sentMs + receivedMs) / 2;
+}
+
+/** 여러 표본 중 왕복이 가장 짧았던 것의 차를 고른다. 표본이 없으면 null */
+export function bestOffset(samples) {
+  let best = null;
+  for (const s of samples) {
+    const trip = s.received - s.sent;
+    if (trip < 0) continue;
+    if (!best || trip < best.trip) best = { trip, offset: clockOffset(s.sent, s.server, s.received) };
+  }
+  return best;
+}
+
+/** 장면 목록을 출발이 이른 순서로 (긴 것부터) */
+export function byDeparture(scenes) {
+  return [...scenes].sort((a, b) => leadSeconds(b) - leadSeconds(a));
+}

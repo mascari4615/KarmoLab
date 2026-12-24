@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>올해의 막차: 새해 정각에 터지는 장면 시각표</title>
+<meta name="description" content="자정 정각에 그 장면이 터지도록 영상을 알아서 틀어 주는 새해 카운트다운. 아리베데르치부터 새해 첫 곡까지, 장면마다 출발 시각이 있습니다.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:title" content="올해의 막차: 새해 정각에 터지는 장면 시각표">
+<meta property="og:description" content="자정 정각에 그 장면이 터지도록 영상을 알아서 틀어 줍니다.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#14173A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314173A'/%3E%3Ccircle cx='16' cy='20' r='8' fill='%23FF6A45'/%3E%3Crect y='20' width='32' height='12' fill='%2314173A'/%3E%3Crect x='5' y='22' width='22' height='2.5' rx='1' fill='%23FFCB3D'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Saira+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="fireworks" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="brand" href="./">올해의 막차</a>
+  <p class="brand-sub">자정 정각에 터지는 장면 시각표</p>
+  <div class="top-actions">
+    <button type="button" id="rehearse" class="btn">30초 뒤를 자정으로 리허설</button>
+    <button type="button" id="sound" class="btn btn-strong" aria-pressed="false">소리 켜기</button>
+    <button type="button" id="fullscreen" class="btn btn-quiet">전체 화면</button>
+  </div>
+</header>
+
+<main>
+  <section class="count">
+    <h1 id="headline" aria-live="polite">2027년까지</h1>
+    <div class="digits" id="digits" role="timer" aria-label="새해까지 남은 시간">
+      <span class="unit" id="u-days"><b id="d-days">0</b><i>일</i></span>
+      <span class="unit"><b id="d-hours">00</b><i>시간</i></span>
+      <span class="sep" aria-hidden="true">:</span>
+      <span class="unit"><b id="d-minutes">00</b><i>분</i></span>
+      <span class="sep" aria-hidden="true">:</span>
+      <span class="unit" id="u-seconds"><b id="d-seconds">00</b><i>초</i></span>
+      <span class="tenths" id="d-tenths" aria-hidden="true"></span>
+    </div>
+    <p class="clock-note" id="clock-note">시계를 맞추는 중입니다</p>
+  </section>
+
+  <div class="layout">
+    <section class="stage" aria-labelledby="stage-title">
+      <div class="screen" id="screen">
+        <div class="player" id="player"></div>
+        <div class="cover" id="cover">
+          <img id="cover-img" alt="" referrerpolicy="strict-origin-when-cross-origin">
+          <div class="cover-text">
+            <p class="cover-when" id="cover-when"></p>
+            <p class="cover-left" id="cover-left"></p>
+          </div>
+        </div>
+      </div>
+      <div class="stage-info">
+        <p class="stage-kind" id="stage-kind"></p>
+        <h2 id="stage-title"></h2>
+        <p class="stage-moment" id="stage-moment"></p>
+        <p class="stage-status" id="stage-status"></p>
+        <div class="stage-tools">
+          <div class="nudge" role="group" aria-label="순간 미세 조정">
+            <button type="button" class="btn btn-small" id="nudge-early">0.1초 일찍</button>
+            <output id="nudge-value">조정 없음</output>
+            <button type="button" class="btn btn-small" id="nudge-late">0.1초 늦게</button>
+          </div>
+          <p class="hint">블루투스 스피커나 TV 는 소리가 늦게 납니다. 리허설로 들어 보고 그만큼 일찍으로 옮기세요.</p>
+          <p class="manual"><span id="manual-text"></span> <button type="button" class="btn btn-small btn-quiet" id="manual-copy">시각 복사</button></p>
+        </div>
+      </div>
+      <div class="side-wall" id="wall" hidden>
+        <h3>같이 트는 장면</h3>
+        <div class="wall-grid" id="wall-grid"></div>
+      </div>
+    </section>
+
+    <section class="board" aria-labelledby="board-title">
+      <div class="board-head">
+        <h2 id="board-title">출발 시각표</h2>
+        <p class="board-lead">장면마다 자정에 닿으려면 떠나야 하는 시각입니다. 고르면 그 시각에 알아서 재생합니다.</p>
+        <div class="filters" id="filters" role="group" aria-label="갈래"></div>
+      </div>
+      <ol class="rows" id="rows"></ol>
+      <form class="custom" id="custom">
+        <h3>내 영상 넣기</h3>
+        <label>유튜브 주소 <input type="text" id="custom-url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" spellcheck="false" required></label>
+        <label>자정에 올 순간 (분:초, 또는 초) <input type="text" id="custom-hit" placeholder="1:17 또는 77.5" autocomplete="off" required></label>
+        <button type="submit" class="btn">시각표에 추가</button>
+        <p class="custom-note" id="custom-note" role="status"></p>
+      </form>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p>영상은 각 유튜브 채널의 것이고 이 사이트는 재생 시각만 맞춥니다. 영상이 지워졌거나 다른 사이트 재생이 막혔으면 그 장면을 골랐을 때 알려 줍니다.</p>
+  <p>자정은 이 기기의 시간대 기준입니다. <a href="https://lab.mascari4615.com/">KarmoLab</a> 에서 만들었습니다.</p>
+</footer>
+
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

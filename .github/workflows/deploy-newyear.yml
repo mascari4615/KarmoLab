@@ -1,0 +1,47 @@
+name: Deploy new year countdown (newyear.mascari4615.com)
+
+# 새해 카운트다운 (apps/newyear) 의 Cloudflare Pages 프로젝트 karmo-newyear 배포. memo projects/newyear/README.md
+# 손 실행 전용 (`gh workflow run deploy-newyear.yml --ref main`)
+# 이름 연결: site-router 의 newyear 원본 (src/route.mjs) + wrangler.toml routes 의 newyear 줄 (DNS 생성)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-newyear
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: apps/newyear
+        run: npm test
+      - name: Videos still playable
+        working-directory: apps/newyear
+        run: npm run check:live
+      - name: Build
+        working-directory: apps/newyear
+        run: npm run build
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+        run: |
+          ACC=ce18bd3c1df233b3cd533ef0623cbafe
+          curl -s -o /dev/null -w "create karmo-newyear %{http_code}\n" -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' \
+            "https://api.cloudflare.com/client/v4/accounts/$ACC/pages/projects" \
+            --data '{"name":"karmo-newyear","production_branch":"main"}'
+          npx --yes wrangler@4 pages deploy apps/newyear/dist --project-name karmo-newyear --branch main --commit-dirty=true
