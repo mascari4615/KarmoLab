@@ -15,7 +15,7 @@ const tft = (id: string, d: string, p: number, more = {}) => ({ id, at: ms(d), p
 describe('게임 하나의 기간', () => {
   const run = (w: number[], d: string, tag: string, more: Partial<LolGame> = {}) => w.map((x, i) => lol(`${tag}${i}`, d, { w: x as 0 | 1, ...more }, 10 + i));
   it('롤: 승률 순, 판이 적거나 구경만 하면 등수 없이 뒤에. 상세와 같은 값', () => {
-    const all = [past('few', { lol: run([1, 1], '2026-12-15', 'f') }), past('a', { lol: run([1, 0, 0], '2026-12-15', 'x') }), past('b', { lol: run([1, 1, 0], '2026-12-15', 'x', { k: 9 }) }), past('w', { racing: () => false, lol: run([1, 1, 1, 1], '2026-12-16', 'w') }), past('none')];
+    const all = [past('few', { lol: run([1, 1], '2026-12-15', 'f') }), past('a', { lol: run([1, 0, 0], '2026-12-15', 'x') }), past('b', { lol: run([1, 1, 0], '2026-12-15', 'x', { k: 9 }) }), past('w', { racing: (g?: string) => g !== 'lol', lol: run([1, 1, 1, 1], '2026-12-16', 'w') }), past('none')];
     const r = gamePeriod(all, 'lol', WEEK, null, T);
     assert.deepEqual(r.list.map((x) => [x.id, x.at, x.n]), [['b', 1, 3], ['a', 2, 3], ['w', null, 4], ['few', null, 2]]);
     assert.deepEqual(r.list[0]!.days, [0, 3, 0, 0, 0, 0, 0]);

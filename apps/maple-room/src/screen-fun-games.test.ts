@@ -66,6 +66,7 @@ it('롤토체스: 8등 연속 기록, 한자리에서 몇 판', () => {
   has(list, '방 기네스 &lt;i&gt;a 20판 중 8판 연속 8등');
   has(list, '한자리에서 몇 판 &lt;i&gt;a 12/18 07:30부터 12/19 12:00까지 끝낸 20판 평균 5.6등');
   none(tft([m('a', { recent: places(twenty.slice(1)) })]), '방 기네스');
+  none(tft([m('a', { recent: places(twenty, 90), watch: true })]), '방 기네스');
   has(tft([m('a', { recent: places(Array(8).fill(4), 30) })]), '한자리에서 몇 판 &lt;i&gt;a 12/19 08:30부터 12:00까지 끝낸 8판 평균 4.0등');
   // 90분을 넘기면 다른 자리, 7판은 모자람
   none(tft([m('a', { recent: places(Array(8).fill(4), 91) })]), '한자리');
@@ -88,6 +89,7 @@ it('롤토체스: 셋 이상 모인 판의 꼴찌. 한 사람의 두 계정은 �
   const games = (n: number, more = {}) => [...Array(n)].map((_, i) => ({ at: NOW - i * DAY, r: [{ id: 'a', p: i < 6 ? 8 : 1 }, { id: 'b', p: i % 2 ? 2 : 3 }, { id: 'c', p: i % 2 ? 3 : 2 }], ...more }));
   has(tft(list, games(10)), '모였다 하면 꼴찌 &lt;i&gt;a 친구 셋 이상 모인 10판에서 6번 꼴찌');
   none(tft(list, games(9)), '모였다');
+  none(tft([m('a', { watch: true }), m('b'), m('c')], games(10)), '모였다');
   none(tft(list, games(10, { k: 'double' })), '모였다');
   none(tft(list, games(10), [{ id: 'p', members: ['b', 'c'] }]), '모였다');
   none(tft(list.slice(0, 2), games(10)), '모였다');
@@ -116,6 +118,8 @@ it('롤: 방 기네스는 스무 판부터, 같이 한 판은 하나로, 기타�
   has(list, '방 기네스 &lt;i&gt;a 20판 중 이긴 판 최다 데스 2/18/17');
   has(list, '방 기네스 &lt;i&gt;a 20판 중 진 판 최다 피해 108,311');
   none(lol({ a, b: [play(0), ...rest.slice(1)] }), '방 기네스');
+  // 구경만 하는 친구는 방 기록에 이름이 안 남음
+  none(cards((t) => f.lolFun([m('a', { watch: true }), m('b')], { recent: { a, b: [play(0), ...rest] }, todo: {}, champs: {}, together: [] }, () => true, [], t, NOW)), '방 기네스');
 });
 
 it('롤: 이기고 끄는 사람은 두 판 이상 앉은 자리 여덟 번부터, 종류를 고르면 없음', () => {

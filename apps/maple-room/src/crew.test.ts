@@ -33,6 +33,21 @@ describe('계산', () => {
     assert.ok(!c.awards.some((a) => a.k === 'exp' && a.ids.includes(p.id)));
     const maples = c.period.ranks.find((r) => r.g === 'maple')!.list;
     assert.equal(maples.find((x) => x.id === p.id)!.at, null);
+    // 구경만인 게임의 판은 새벽반, 개근, 판 수에 안 셈
+    const see = (n: number, watch: boolean) => {
+      const late = ['14', '15', '16', '17', '18', '19'].flatMap((d) => Array.from({ length: n }, (_, i): [string, number, number] => [`${d}-${i}`, at(d, 2, i * 30), 5]));
+      const c = crewOf([{ ...tft('p', late), watch }, maple('p2', [0]), maple('q', [0])], [{ id: 'g', name: '하나', members: ['p', 'p2'] }] as never, NOW);
+      return [c.awards.map((a) => a.k).filter((k) => ['night', 'active', 'games'].includes(k)), c.period.best.some((b) => b.k === 'games')];
+    };
+    assert.deepEqual([see(1, true), see(2, true)], [[[], false], [[], false]]);
+    assert.deepEqual([see(1, false)[0], see(2, false)], [['active', 'night'], [['games', 'active'], true]]);
+  });
+
+  it('한 게임에 계정이 둘이고 하나만 구경만이면 겨루는 계정으로만 셈', () => {
+    const solo = (id: string, k: number, n: number, more: Partial<CrewMember> = {}): CrewMember => ({ id, name: id, game: 'lol', series: [], lol: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, at: at('18', 10 + i), q: 'solo', w: 1, k, d: 1, a: 0, c: 1, t: 100, s: 1500, dm: 1, dr: 1 })) as never, ...more });
+    const c = crewOf([solo('main', 1, 2), solo('smurf', 30, 8, { watch: true }), solo('foe', 10, 2)], [{ id: 'g', name: '하나', members: ['main', 'smurf'] }] as never, NOW), p = c.people.find((x) => x.members.includes('main'))!;
+    assert.deepEqual([p.members, p.medals.lol, p.lol!.games], [['main', 'smurf'], 0, 2]);
+    assert.deepEqual(c.period.best.find((b) => b.k === 'kills')?.ids, ['foe']);
   });
 
   it('모여서 한 판: 90분 안이면 한 자리, 더블업은 앞선 사람을 안 셈', () => {

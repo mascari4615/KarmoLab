@@ -10,7 +10,7 @@
  * - 사람 = Room.people 묶음, 안 묶인 멤버는 혼자. 메이플 하루는 캐릭터 중 가장 많이 번 것, 롤토체스는 계정들의 판을 합침
  */
 import type { Person } from './people.ts';
-import { byDay, lineKey, racingIn } from './crew-stories.ts';
+import { byDay, countedIn, lineKey, racingIn } from './crew-stories.ts';
 import { periodOf, type Period, type Span } from './crew-period.ts';
 import { addDays, kstDate } from './derive/common.ts';
 import { acrossOf, type Across } from './derive/across.ts';
@@ -216,6 +216,10 @@ export function unitsOf(members: CrewMember[], groups: Person[]): Array<{ id: st
   return units;
 }
 
+/** 그날 뭐라도 했나. on 을 주면 그 게임들만 */
+const did = (x: CrewPerson['days'][number], on: (game: GameId) => boolean = () => true): boolean =>
+  (on('tft') && x.tft > 0) || (on('lol') && x.lol > 0) || (on('steam') && x.steam >= STEAM_LEAST) || (on('loa') && x.loa > 0) || (on('maple') && (x.maple ?? 0) > 0);
+
 export function crewOf(members: CrewMember[], groups: Person[], now: number, keep: ReadonlySet<string> = new Set(), span?: Span): Crew {
   const today = kstDate(now), to = span?.to ?? today, from = span?.from ?? addDays(to, -(CREW_DAYS - 1));
   const dates: string[] = [];
@@ -224,8 +228,9 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
 
   const wideFrom = addDays(from, -1), wideTo = addDays(to, 1);
   const rows = units.map(({ id, name, mine }) => {
+    const counted = countedIn(mine);
     const games = new Map<string, RecentGame>(), nearGames = new Map<string, RecentGame>(), nearLol = new Map<string, LolGame>();
-    for (const m of mine) for (const g of [...(m.log?.games ?? []), ...(m.log?.casual ?? [])]) {
+    for (const m of counted) for (const g of [...(m.log?.games ?? []), ...(m.log?.casual ?? [])]) {
       const d = kstDate(g.at), had = games.get(g.id);
       if (d >= wideFrom && d <= wideTo) nearGames.set(g.id, g);
       if (d >= from && d <= to && (!had || g.p < had.p)) games.set(g.id, g);
@@ -233,7 +238,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     const maples = mine.filter((m) => m.game === 'maple');
     // 날짜 -> 캐릭터 중 가장 많이 번 경험치 (억). 전날 기록이 없으면 모름
     const gains = new Map<string, number>();
-    for (const m of maples) {
+    for (const m of counted) if (m.game === 'maple') {
       const on = new Map(m.series.map((p) => [p.d, p]));
       for (const d of dates) {
         const g = dailyGain(on.get(addDays(d, -1)) ?? null, on.get(d) ?? null);
@@ -242,10 +247,10 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     }
     const racing = racingIn(mine);
     const lol = new Map<string, LolGame>();
-    for (const m of mine) for (const g of m.lol ?? []) { const d = kstDate(g.at); if (d >= wideFrom && d <= wideTo) nearLol.set(g.id, g); if (d >= from && d <= to && !lol.has(g.id)) lol.set(g.id, g); }
+    for (const m of counted) for (const g of m.lol ?? []) { const d = kstDate(g.at); if (d >= wideFrom && d <= wideTo) nearLol.set(g.id, g); if (d >= from && d <= to && !lol.has(g.id)) lol.set(g.id, g); }
     // 날짜 -> 스팀 게임 번호 -> 분
     const steam = new Map<string, Map<string, number>>(), open = new Map<string, Map<string, number>>();
-    for (const m of mine) for (const { d, g } of m.steam?.days ?? []) {
+    for (const m of counted) for (const { d, g } of m.steam?.days ?? []) {
       if (d < from || d > to) continue;
       // 비공개로 바꾼 사람의 지난 시간은 순위와 그림 칸 (open) 에 안 씀
       for (const to of m.steam!.hidden ? [steam] : [steam, open]) {
@@ -256,7 +261,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     }
     // 날짜 -> 오른 아이템 레벨. 앞선 최고를 넘은 만큼, 바로 앞 기록이 7일 안일 때만 (public/js/loa-view.js loaWeek 와 같음)
     const honed = new Map<string, number>();
-    for (const m of mine) if (m.game === 'loa') {
+    for (const m of counted) if (m.game === 'loa') {
       let best = Infinity, last = '';
       for (const p of [...m.series].sort((a, b) => a.d.localeCompare(b.d))) {
         if (p.d >= from && p.d <= to && last >= addDays(from, -1) && p.lv > best) honed.set(p.d, Math.round(((honed.get(p.d) ?? 0) + p.lv - best) * 100) / 100);
@@ -422,7 +427,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     const p = r.games.filter(eight).map((g) => g.p);
     return {
       id: r.id, name: r.name, members: r.mine.map((m) => m.id), medals: r.medals, days,
-      active: days.filter((x) => x.tft > 0 || x.lol > 0 || x.steam >= STEAM_LEAST || x.loa > 0 || (x.maple ?? 0) > 0).length,
+      active: days.filter((x) => did(x)).length,
       tft: r.games.length ? { games: r.games.length, avg: p.length ? avg(p) : null, top4: p.filter((x) => x <= 4).length, firsts: p.filter((x) => x === 1).length } : null,
       lol: r.lol.length ? { games: r.lol.length, wins: r.lol.filter((g) => g.w).length, kda: kda(r.lol) } : null,
       steam: r.mine.some((m) => m.steam && !m.steam.hidden) ? days.reduce((n, x) => n + x.steam, 0) : null,
@@ -461,8 +466,8 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     give('aram', each('lol', (r) => r.lol.filter((g) => g.q === 'aram').length), 5);
     give('steam', each('steam', (r) => people.find((p) => p.id === r.id)!.steam ?? 0), 300);
     give('games', each(undefined, (r) => (r.racing('tft') ? r.games.length : 0) + (r.racing('lol') ? r.lol.length : 0)), 10);
-    give('active', each(undefined, (r) => people.find((p) => p.id === r.id)!.active), 5);
-    give('night', each(undefined, (r) => [...r.games, ...r.lol].filter((g) => new Date(g.at + 9 * 3600e3).getUTCHours() < 6).length), 3);
+    give('active', each(undefined, (r) => people.find((p) => p.id === r.id)!.days.filter((x) => did(x, r.racing)).length), 5);
+    give('night', each(undefined, (r) => [...(r.racing('tft') ? r.games : []), ...(r.racing('lol') ? r.lol : [])].filter((g) => new Date(g.at + 9 * 3600e3).getUTCHours() < 6).length), 3);
     if (rows.length > 2) give('duo', [...pairs].map(([k, v]) => ({ ids: k.split('|'), v })), 3);
   }
   // 같이 한 판은 한 번만
