@@ -31,6 +31,8 @@ export const face = (m) => faceAvatar(m, null);
 /** 로그인한 내가 고른 나 (서버 src/me.ts). 내 화면에만 */
 export const ME = '<i class="me-tag">나</i>';
 export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
+/** 접었을 때 보일 줄 수. 한 줄만 남으면 단추 대신 그 줄을 보임 */
+export const folded = (list, n) => (list.length === n + 1 ? n + 1 : n);
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
 export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
 
@@ -218,11 +220,11 @@ export function tftHome(full, ui, now = Date.now()) {
 
     const all = duels(games, list);
     const side = (m, n, cls) => `<div class="t-side${cls}">${face(m)}<div><span>${esc(m.name)}</span><b>${n}번 위</b></div></div>`;
-    const lines = all.slice(0, ui.duos ? undefined : DUELS_SHOWN).map((d) => `<div class="t-duel${d.n < DUEL_FEW ? ' few' : ''}">${side(d.a, d.w, '')}`
+    const lines = all.slice(0, ui.duos ? undefined : folded(all, DUELS_SHOWN)).map((d) => `<div class="t-duel${d.n < DUEL_FEW ? ' few' : ''}">${side(d.a, d.w, '')}`
       + `<small>${d.n}판${d.n < DUEL_FEW ? '<br>아직 적음' : ''}</small>${side(d.b, d.l, ' r')}</div>`).join('');
     const alone = list.filter((m) => !all.some((d) => d.a === m || d.b === m));
     versus = `<section class="t-card t-vs">${head('같은 판에서 누가 위였나', `같이한 ${games.length}판`)}${lines}`
-      + `${all.length > DUELS_SHOWN ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${all.length}쌍 다 보기`}</button>` : ''}`
+      + `${all.length > folded(all, DUELS_SHOWN) ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${all.length}쌍 다 보기`}</button>` : ''}`
       + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
   } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
 
@@ -279,8 +281,13 @@ export function gapMove(race, hi, lo) {
   return { days: end - from, move: a[end] - a[from] - (b[end] - b[from]) };
 }
 export const moved = (v) => (v > 0 ? '벌어짐' : v < 0 ? '좁혀짐' : '그대로');
-/** 추월까지 남은 날 (최근 속도). 없으면 undefined */
-export const passIn = (d, a, b) => /(\d+)일 뒤/.exec((d.rivals?.[`${a.id}|${b.id}`] ?? d.rivals?.[`${b.id}|${a.id}`])?.forecast ?? '')?.[1];
+/** 이보다 먼 추월은 7일 속도로 말할 수 없음 */
+const PASS_DAYS = 90;
+/** 추월까지 남은 날 (최근 속도). 없거나 너무 멀면 undefined */
+export const passIn = (d, a, b) => {
+  const days = /(\d+)일 뒤/.exec((d.rivals?.[`${a.id}|${b.id}`] ?? d.rivals?.[`${b.id}|${a.id}`])?.forecast ?? '')?.[1];
+  return Number(days) <= PASS_DAYS ? days : undefined;
+};
 
 function runChart(order, d) {
   const lines = d.race.lines.filter((l) => order.some((m) => m.id === l.memberId)), dates = d.race.dates;
@@ -403,17 +410,17 @@ export function mapleHome(room, d, ui, now = Date.now()) {
     : `${got}${late.length ? `<p class="t-alone">${late.map((m) => esc(m.name)).join(', ')}: 하루치를 셀 기록 없음</p>` : ''}${more('recent', '날마다 보기')}`);
 
   const pairs = d.firstDay ? [] : racers.slice(1).flatMap((lo, i) => { const g = gapMove(d.race, racers[i], lo); return g ? [{ hi: racers[i], lo, ...g }] : []; });
-  const gapRows = (ui.duos ? pairs : pairs.slice(0, DUELS_SHOWN)).map(({ hi, lo, days, move }) => {
+  const gapRows = (ui.duos ? pairs : pairs.slice(0, folded(pairs, DUELS_SHOWN))).map(({ hi, lo, days, move }) => {
     const side = (m, cls) => `<div class="t-side${cls}">${face(m)}<div><span>${esc(m.name)}</span></div></div>`, when = passIn(d, hi, lo);
     return `<div class="m-duel"><div>${side(hi, '')}<p><small>${days}일 동안</small>${move ? `<b>${eok(Math.abs(move))}</b>` : ''}<small${move < 0 ? ' class="hot"' : ''}>${moved(move)}</small></p>${side(lo, ' r')}</div>${when ? `<small class="hot">${when}일 뒤 역전</small>` : ''}</div>`;
   }).join('');
-  const gapCard = pairs.length ? card('바로 위와의 격차', '', `${gapRows}${pairs.length > DUELS_SHOWN ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${pairs.length}쌍 다 보기`}</button>` : ''}${more('versus', '둘 골라 비교')}`) : '';
+  const gapCard = pairs.length ? card('바로 위와의 격차', '', `${gapRows}${pairs.length > folded(pairs, DUELS_SHOWN) ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${pairs.length}쌍 다 보기`}</button>` : ''}${more('versus', '둘 골라 비교')}`) : '';
 
   const goal = d.reachForecast, goalRows = (goal?.rows ?? []).filter((r) => by.has(r.memberId));
   const wait = (r) => (r.reached ? -1 : r.days ?? Infinity);
   const goalCard = goalRows.some((r) => !r.reached) ? card(`${goal.target} 먼저 찍기`, '최근 속도로 예상', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? 0 : wait(a) - wait(b))).map((r) => {
     const m = by.get(r.memberId), e = d.exp[m.id], lv = e?.lv ?? lastPoint(m).lv;
-    return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? '-' : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date)}</small>` : ''}</strong></div>`;
+    return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? '-' : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date, end.slice(0, 4))}</small>` : ''}</strong></div>`;
   }).join('')) : '';
   const runCard = card('시즌 달리기', `${md(d.seasonStart ?? dates[0])}부터 얻은 경험치`, runChart(order, d));
   return hero + round('h-in', `${d.race && !watch.has(me.id) ? mapleStyle(d, racers, me, ui.know, ui.err) : ''}${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);

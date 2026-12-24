@@ -78,7 +78,7 @@ export function tftFun(list, games, people, turn = {}, now = Date.now(), logs = 
   // 더블업 짝은 등수가 같아 duels 에 안 들어감. 단짝은 같이 있던 판을 그대로 셈
   const mates = list.flatMap((a, i) => list.slice(i + 1).filter((b) => !same(a, b)).map((b) => ({ a, b, n: count(games, (g) => g.r.some((r) => r.id === a.id) && g.r.some((r) => r.id === b.id)) })));
   const two = (d) => [d.a, d.b];
-  duo.add('rival', '팽팽한 라이벌', best(met.filter((d) => d.w - d.l <= 1), (d) => d.n, 5), two, (d) => [`위아래가 갈린 ${d.n}판,`, `${d.w} 대 ${d.l}`, '']);
+  duo.add('rival', '팽팽한 라이벌', best(met.filter((d) => d.w - d.l <= 1), (d) => d.n, 5), two, (d) => [`위아래가 갈린 ${d.n}판,`, `${d.w}\u00a0대\u00a0${d.l}`, '']);
   duo.add('side', '1등과 2등을 나란히', best(pairs, top2, 1), two, (d) => ['둘이서', `${top2(d)}번`, '']);
   // 둘이 같이 있던 판 (끝난 시각이 같음) 은 빼고, 한 판이 두 번 안 세이게 적은 쪽
   const lone = (a, b) => { const at = new Set(b.log.map((g) => g.at)); return a.log.filter((g) => plain(g) && !at.has(g.at)); };

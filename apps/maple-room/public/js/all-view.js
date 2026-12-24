@@ -6,7 +6,7 @@ import { esc, visible, lastPoint, state, allHash, gameHash, viewHash } from './c
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { filters, DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { folded, filters, DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
 import { challengersPage } from './challengers-view.js';
 export { dailyGains };
 
@@ -32,10 +32,11 @@ const say = (title, text) => inside(`<div class="a-none"><h2>${title}</h2><p cla
 const named = (m) => esc(m.name).replace('#', '<wbr>#');
 /** 긴 목록을 조금씩. list 는 글 조각들 */
 function some(list, first, ui, key, end = '') {
-  const more = ui.n?.[key] ?? 0, n = first + more * STEP;
+  const more = ui.n?.[key] ?? 0, from = first + (more - 1) * STEP, to = from + STEP;
+  const n = folded(list, to);
   // 새로 보인 줄 앞자리. 「더 보기」 가 사라질 때 초점이 갈 곳 (home.js)
   const mark = more ? `<span class="a-sr" tabindex="-1" data-from="${key}">새로 보인 줄</span>` : '';
-  return list.slice(0, more ? n - STEP : n).join('') + (more ? mark + list.slice(n - STEP, n).join('') : '') + end + (list.length > n ? `<button type="button" class="h-less" data-key="n:${key}">${list.length - n}개 더 보기</button>` : '');
+  return list.slice(0, more ? from : n).join('') + (more ? mark + list.slice(from, n).join('') : '') + end + (list.length > n ? `<button type="button" class="h-less" data-key="n:${key}">${list.length - n}개 더 보기</button>` : '');
 }
 /** 친구 고르기 줄. key = 누르면 바뀌는 값, all 이 있으면 맨 앞에 「모두」 */
 const picks = (list, on, key, all = '') => `<div class="a-pks" role="group" aria-label="친구 고르기">${all ? `<button type="button" class="a-pk all" data-key="${key}:" aria-pressed="${!on}"><span>${all}</span></button>` : ''}`
@@ -52,7 +53,11 @@ export function table(cols, list, sort, who) {
   const c = cols.find((x) => x.k === sort) ?? cols[0];
   const num = (m, x = c) => { const v = x.val(m); return v == null || !Number.isFinite(v) || x.out?.(m) ? null : x.low ? -v : v; };
   const rows = [...list].sort((a, b) => (num(b) ?? -Infinity) - (num(a) ?? -Infinity) || 0);
-  const best = new Map(cols.map((x) => [x, Math.max(...list.map((m) => num(m, x) ?? -Infinity))]));
+  // 절반 넘게 똑같이 1등이면 강조할 사람이 없음
+  const best = new Map(cols.map((x) => {
+    const got = list.map((m) => num(m, x)).filter((v) => v != null), max = Math.max(...got), same = got.filter((v) => v === max).length;
+    return [x, same > 1 && same * 2 > got.length ? null : max];
+  }));
   const place = (m) => (num(m) == null ? '-' : 1 + rows.filter((r) => (num(r) ?? -Infinity) > num(m)).length);
   return `<div class="a-scroll"><table class="a-tb" role="table" aria-colcount="${cols.length + 2}"><thead role="rowgroup"><tr role="row"><th role="columnheader" aria-colindex="1" class="r"><span class="a-sr">순위</span></th><th role="columnheader" aria-colindex="2" class="w"><span class="a-sr">친구</span></th>`
     + `${cols.map((x, i) => `<th role="columnheader" aria-colindex="${i + 3}" aria-sort="${x === c ? (x.low ? 'ascending' : 'descending') : 'none'}"><button type="button" data-key="sort:${x.k}">${x.name}</button></th>`).join('')}</tr></thead><tbody role="rowgroup">`
@@ -167,7 +172,9 @@ function tftRecent(room, list, ui, now) {
     + `${s ? sums([['평균 등수', s.avg.toFixed(1)], ['4등 안', `${Math.round(s.top4Rate * 100)}%`], ['1등', `${s.firsts}번`], ['3성', p?.stars === null ? '-' : `${p?.stars ?? 0}번`], ...(hours ? [['새벽 평균', `${hours.dawn.toFixed(1)}<small>저녁 ${hours.evening.toFixed(1)}</small>`]] : [])]) : ''}`)}</div>`;
   if (!s && !games.length) return hero + say('최근 판', room.filling && me.recentTodo ? '판 받는 중' : '이번 시즌 기록 없음');
   const wait = s && me.recentTodo && s.list.length < RECENT_GAMES ? (room.filling ? ', 판 받는 중' : ', 아직 못 받은 판 있음') : '';
-  const strip = !s ? '' : `<div class="h-sec">${head('등수 흐름', `${s.list.length}판, 왼쪽이 최신${wait}`)}<p class="a-sr">${s.list.map((n) => `${n}등`).join(', ')}</p><div class="a-strip" aria-hidden="true">${s.list.map((n) => `<i style="${placeColor(n)};--p:${n}"><b>${n}</b></i>`).join('')}</div></div>`;
+  // 받은 순서는 최신부터. 홈의 띠와 같은 방향으로 뒤집음
+  const flow = s ? [...s.list].reverse() : [];
+  const strip = !s ? '' : `<div class="h-sec">${head('등수 흐름', `${s.list.length}판, 오른쪽이 최신${wait}`)}<p class="a-sr">${flow.map((n) => `${n}등`).join(', ')}</p><div class="a-strip" aria-hidden="true">${flow.map((n, i) => `<i style="${placeColor(n)};--p:${n}${i ? '' : `;grid-column-start:${RECENT_GAMES + 1 - flow.length}`}"><b>${n}</b></i>`).join('')}</div></div>`;
   const met = new Map(x.together.map((g) => [`${g.at}`, g]));
   const rows = games.map((g) => {
     const others = (met.get(`${g.at}`)?.r ?? []).filter((r) => r.id !== me.id && by.has(r.id));

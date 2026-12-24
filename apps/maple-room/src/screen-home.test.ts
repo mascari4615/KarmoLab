@@ -131,6 +131,8 @@ describe('메이플 첫 화면', () => {
     const html = v.mapleHome(room(3), result(3), ui()), s = seen(html);
     assert.match(s, /친구0 1일 동안 1억 좁혀짐 .*?친구1 9일 뒤 역전/);
     assert.match(s, /친구1 1일 동안 1억 좁혀짐 .*?친구2 3일 뒤 역전/);
+    assert.equal(v.passIn({ rivals: { 'x|y': { forecast: '90일 뒤 추월' } } }, { id: 'y' }, { id: 'x' }), '90');
+    assert.equal(v.passIn({ rivals: { 'x|y': { forecast: '457일 뒤 추월' } } }, { id: 'x' }, { id: 'y' }), undefined, '먼 예상은 말하지 않음');
     assert.doesNotMatch(s, /승|\d : \d/);
     const race = { dates: ['a', 'b', 'c'], lines: [{ memberId: 'x', values: [0, 5, null] }, { memberId: 'y', values: [null, 1, 2] }] };
     assert.equal(v.gapMove(race, { id: 'x' }, { id: 'y' }), null);

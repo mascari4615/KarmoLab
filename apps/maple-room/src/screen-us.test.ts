@@ -94,6 +94,9 @@ it('지난 메달은 다 보기에, 장비 소식, 묶기 단추, 다섯 명 먼
   assert.match(usHome(data({ canGroup: true }), {}, NOW), /<h2>지표<\/h2>.*data-key="people" aria-label="같은 사람 묶기"/);
   const many = data({ people: Array.from({ length: 8 }, (_, i) => person(`p${i}`, `p${i}`, 0)), members: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`p${i}`, { name: `p${i}`, game: 'lol' }])), awards: [], news: [], talk: {} });
   assert.match(usHome(many, {}, NOW), /class="u-board".*data-key="board" aria-expanded="false">3명 더 보기/s);
+  const six = usHome({ ...many, people: many.people.slice(0, 6) }, {}, NOW);
+  assert.match(six, /class="u-board open"/, '한 명만 남으면 접지 않음');
+  assert.doesNotMatch(six, /data-key="board"/);
   // 새로 읽은 화면 (빈 ui) 에서도 펼친 그대로
   const kept = new Map<string, string>(), before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) } });

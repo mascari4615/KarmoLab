@@ -137,7 +137,7 @@ describe('롤', () => {
     assert.deepEqual(l.partySizes(list), [{ size: 4, n: 15, w: 9 }]);
     const two = home({ together: list }), three = home({ together: list }, { party: '3' });
     assert.match(seen(two), /같은 편일 때 둘이 같이 이긴 비율 모인 수마다 승률 4명 60% 둘 셋/);
-    assert.match(seen(two), /피해량이 더 많았던 판 21 : 18/);
+    assert.match(seen(two), /피해량 앞선 판 21 : 18/);
     assert.match(two, /title="피해량이 더 많았던 판, 서포터는 불리"/);
     assert.match(seen(three), /셋이 같이 이긴 비율 .*60% 25판 15승/);
     assert.doesNotMatch(three, /l-dmg|<i>가/);
