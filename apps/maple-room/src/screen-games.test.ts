@@ -54,18 +54,16 @@ describe('글자 표', () => {
   });
   it('빠진 키는 메이플 값으로', () => {
     assert.equal(g.tIn('tft', 'demoTip'), g.tIn('maple', 'demoTip'));
-    assert.equal(g.tIn('tft', 'rest'), '그대로');
-    assert.equal(g.tIn('maple', 'rest'), '쉼');
   });
   it('오류 문구에 겹낫표, 가운뎃점, 긴 줄표 없음 (화면 문구 규칙)', () => {
     for (const game of Object.keys(g.TABLE)) for (const [k, v] of Object.entries(g.errorsOf(game))) assert.doesNotMatch(v as string, /[—–·「」『』‘’“”]/, game + k);
   });
   it('setGame, t: 지금 게임을 따라 바뀌고 모르는 id 는 메이플', () => {
     g.setGame('tft');
-    assert.equal(g.t('rest'), '그대로');
+    assert.equal(g.t('short'), '롤토체스');
     g.setGame('nope');
     assert.equal(g.currentGame(), 'maple');
-    assert.equal(g.t('rest'), '쉼');
+    assert.equal(g.t('short'), '메이플');
     assert.equal(g.t('lv', 266, '79.23%'), 'Lv.266 79.23%');
   });
 });

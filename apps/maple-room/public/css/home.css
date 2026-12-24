@@ -46,8 +46,6 @@ a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;s
 body.at-home{background:var(--bg)}
 body.at-home main{max-width:none;padding:0}
 #room.at-home:not(.hide){display:block}
-#room.at-home>:not(.room-head,#home,.room-foot,#msg){display:none!important}
-#room:not(.at-home)>#home{display:none}
 #room.at-home .room-head,#room.at-home .room-foot,.h-in{width:min(1120px,100% - 48px);margin-inline:auto}
 /* 오른쪽 단추는 한 묶음 */
 @media (min-width:641px){#room.at-home .head-act{background:#0006;border-radius:12px}}
