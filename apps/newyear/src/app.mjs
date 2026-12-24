@@ -36,6 +36,8 @@ const REHEARSAL_AFTER_MS = 25000; // 미리 보기의 자정 뒤 이만큼 보�
 const REHEARSAL_GUARD_MS = 3 * 60 * 1000; // 진짜 자정이 이 안이면 미리 보기 안 함
 const NARROW_PX = 700;
 const IDLE_MS = 2500;
+const CLOCK_GAP_MS = 60 * 60 * 1000; // 시계를 다시 재는 간격. 잴 때마다 요청 5번이고 하루 무료 요청은 계정 전체가 10만 번
+const CLOCK_BACK_MS = 10 * 60 * 1000; // 탭으로 돌아왔을 때는 이만큼 지났을 때만
 const STALL_MS = 250;
 const STALL_NEAR_MS = 1200; // 그 순간 앞뒤로는 잠깐 끊겨도 그림으로 덮지 않음
 const NEAR_SEC = 3;
@@ -53,6 +55,7 @@ const asMap = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const state = {
   offset: 0,
   clockFine: false,
+  clockAt: 0,
   rehearsalAt: null,
   soundOn: false,
   focusId: SCENES[0].id,
@@ -449,6 +452,7 @@ async function syncClock() {
   // 정밀하게 맞춘 뒤에는 실패하거나 거친 회차가 그 값을 덮지 않음
   if (state.clockFine && result.kind !== 'fine') return;
   state.clockFine = result.kind === 'fine';
+  state.clockAt = performance.now();
   state.offset = result.offset;
 }
 
@@ -613,7 +617,7 @@ function start() {
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    syncClock();
+    if (!state.clockFine || performance.now() - state.clockAt > CLOCK_BACK_MS) syncClock();
     keepAwake();
   });
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, keepAwake);
@@ -628,7 +632,7 @@ function start() {
   requestAnimationFrame(frame);
   steady(tick, 200);
   syncClock();
-  setInterval(syncClock, 10 * 60 * 1000);
+  setInterval(syncClock, CLOCK_GAP_MS);
   // 유튜브가 막힌 환경 (광고 차단기, 회사망) 은 자정 직전이 아니라 들어오자마자 알림
   openYouTube();
 }
