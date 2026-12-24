@@ -94,7 +94,8 @@ body.offline #people { visibility: hidden; }
 .tile-player, .tile-still { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tile-player { transform: scale(var(--crop, 1)); transform-origin: var(--at, 50% 50%); pointer-events: none; }
 .tile-player iframe { position: absolute; left: 0; top: 0; width: calc(100% * var(--frame, 1)); height: calc(100% * var(--frame, 1)); transform: scale(calc(1 / var(--frame, 1))); transform-origin: 0 0; border: 0; }
-.tile-still { object-fit: cover; transform: scale(var(--still-crop, 1)); transform-origin: var(--still-at, 50% 50%); pointer-events: none; }
+/* 바탕색이 있어 그림을 못 받아도 뒤의 유튜브 제목과 오류 화면이 비치지 않음 */
+.tile-still { background: #111; object-fit: cover; transform: scale(var(--still-crop, 1)); transform-origin: var(--still-at, 50% 50%); pointer-events: none; }
 /* 4:3 영상의 640px 그림. 큰 그림으로 바뀌면 풀림 */
 .tile.small-still .tile-still { transform: scale(1.04); }
 /* 드러날 때만 서서히. 덮을 때는 유튜브 단추가 비치지 않게 바로 */
