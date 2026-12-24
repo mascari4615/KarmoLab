@@ -34,8 +34,10 @@ describe('주소', () => {
     assert.deepEqual(at('#abcdefghij/g/tft/all'), [true, '', true, '#abcdefghij/g/tft/all', '']);
     assert.deepEqual(at('#abcdefghij/g/tft/all/versus'), [true, 'versus', true, '#abcdefghij/g/tft/all/versus', '']);
     assert.deepEqual(at('#abcdefghij/all/more'), [true, 'more', false, '#abcdefghij/all/more', '']);
-    assert.deepEqual(at('#abcdefghij/all/board/m/aa/history'), [true, 'board', false, '#abcdefghij/all/board', 'aa']);
-    assert.deepEqual(at('#abcdefghij/all/m/aa/history'), [true, '', false, '#abcdefghij/all', 'aa']);
+    assert.deepEqual(at('#abcdefghij/all/board/m/aa/history'), [true, 'board', true, '#abcdefghij/all/board', 'aa']);
+    assert.deepEqual(at('#abcdefghij/all/m/aa/history'), [true, '', true, '#abcdefghij/all', 'aa']);
+    // 옛 화면에서 연 상세는 옛 화면 위에 그대로
+    assert.deepEqual(at('#abcdefghij/all/more/m/aa/history'), [true, 'more', false, '#abcdefghij/all/more', 'aa']);
     assert.equal(core.detailTarget().tab, 'history');
     at('#abcdefghij');
     assert.equal(core.allHash('games'), '#abcdefghij/all/games');

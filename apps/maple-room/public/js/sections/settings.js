@@ -29,10 +29,10 @@ const md = (s) => `${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`;
 let cur = { room: '', data: null, loading: false, drawn: false };
 
 function load() {
-  const room = code();
+  const room = code() + (state.edits ?? 0);
   if (cur.room === room && (cur.data || cur.loading)) return cur.data;
   cur = { room, data: null, loading: true, drawn: false };
-  api(`${API}/${room}/settings`)
+  api(`${API}/${code()}/settings`)
     .then((d) => { if (cur.room === room) { cur.data = d; cur.loading = false; draw(); } })
     .catch(() => { if (cur.room === room) { cur.loading = false; cur.data = { error: true }; draw(); } });
   return null;

@@ -16,8 +16,8 @@ export function seasonNow(all: Past[]): { season: number; since: number; on: (x:
   const g = all.flatMap((p) => p.tft), season = g.reduce((a, x) => Math.max(a, x.s ?? 0), 0), since = season ? g.reduce((a, x) => (x.s === season ? Math.min(a, x.at) : a), Infinity) : 0;
   return { season, since, on: (x) => (x.tft?.s === undefined ? x.at >= since : x.tft.s === season) };
 }
-/** from = 메이플의 이번 시즌 첫날 (t 가 s 일 때) */
-export interface DeepAsk { from?: string; t: string; q: string; f: string; c: string; h: number; y: number }
+/** from = 메이플의 이번 시즌 첫날 (t 가 s 일 때). 지난 시즌 (s1, s2) 이면 to 까지 */
+export interface DeepAsk { from?: string; to?: string; t: string; q: string; f: string; c: string; h: number; y: number }
 export const DEEP_ALL: DeepAsk = { t: 'all', q: '', f: '', c: '', h: -1, y: -1 };
 
 /** 화면에 주는 판 수, 표의 줄 수 */
@@ -181,7 +181,7 @@ export function dayStat(list: Day[]) {
 export function deepDays(all: Past[], id: string, game: 'maple' | 'steam' | 'loa', ask: DeepAsk, today: string, shelf: Shelf = new Map()) {
   const me = all.find((p) => p.id === id);
   if (!me) return null;
-  const span = ask.t === 's' && ask.from ? { from: ask.from, to: today } : spanOf(ask.t, today), has = (p: Past) => (game === 'steam' ? p.steam.size > 0 || shelf.has(p.id) : p.level[game].size > 0);
+  const span = /^s\d*$/.test(ask.t) && ask.from ? { from: ask.from, to: ask.to ?? today } : spanOf(ask.t, today), has = (p: Past) => (game === 'steam' ? p.steam.size > 0 || shelf.has(p.id) : p.level[game].size > 0);
   const app = game === 'steam' ? ask.c : '';
   const start = all.reduce<string | undefined>((a, p) => { const d = p.steam.keys().next().value; return d && (!a || d < a) ? d : a; }, undefined);
   // 지금 레벨은 조건과 상관없이 마지막 기록

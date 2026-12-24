@@ -41,6 +41,8 @@ export const whoLink = (d) => `${location.origin}${location.pathname}#${code()}?
 export const whoHash = (member, p) => `${roomHash()}?who=${member}${p ? `&p=${p}` : ''}`;
 
 export const sendButton = (key, on) => `<button type="button" class="s-send" data-key="${key}">${SEND}${on ? '복사됨' : '보내기'}</button>`;
+/** 보는 기간을 그림 한 장으로 (js/snap.js) */
+export const snapButton = '<button type="button" class="s-send" data-key="snap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/></svg>그림 저장</button>';
 /** 그림: 챔피언이나 게임, 메이플은 그 캐릭터, 없으면 얼굴 */
 function art(x, ids, kit) {
   if (x.vsArt && x.art) return `<img src="${esc(x.art)}" alt=""><img class="vs" src="${esc(x.vsArt)}" alt="">`;
