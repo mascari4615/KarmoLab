@@ -5,9 +5,16 @@
 import { toScreen } from './map.mjs';
 
 const MOVE_GAP_MS = 80;
+const MOVE_GAP_EACH_MS = 4; // 방은 커서를 초당 240개까지만 나눠 줌 (hall.mjs CROWD). 그보다 자주 보내도 안 보이고 방만 밀림
 const PING_MS = 25000;
 const DEAD_MS = 60000;
-const RETRY_MAX_MS = 30000;
+const RETRY_MAX_MS = 5 * 60 * 1000; // 찬 방을 두드리는 요청이 하루 무료 요청을 다 쓰지 않게
+
+/** 커서를 보내는 간격. 사람이 늘수록 드물게 */
+export const moveGap = (people) => Math.max(MOVE_GAP_MS, people * MOVE_GAP_EACH_MS);
+
+/** 다시 들어가 보기까지. 처음 몇 번은 바로, 계속 안 되면 드물게. luck 은 0~1, 한꺼번에 몰리지 않게 흩음 */
+export const retryGap = (tries, luck) => Math.min(RETRY_MAX_MS, 1000 * 2 ** tries) * (0.5 + luck / 2);
 
 /** 방 연결. 끊기면 간격을 늘려 가며 다시 */
 export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
@@ -15,6 +22,8 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
   let tries = 0;
   let heard = 0;
   let pending = null;
+  let sent = '';
+  let people = 1;
   let timer = 0;
 
   function connect() {
@@ -27,9 +36,11 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
       heard = performance.now();
       if (e.data === 'pong') return;
       const d = JSON.parse(e.data);
+      if (d.n) people = d.n;
       if (d.t === 'hi') {
         // 들어가자마자 쫓겨나는 경우에 재시도 간격이 풀리지 않게 인사를 받은 뒤에
         tries = 0;
+        sent = '';
         onHello(d);
       } else if (d.t === 'm') onMoves(d);
       else if (d.t === 'c') onChat(d);
@@ -38,7 +49,7 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
     ws.onclose = () => {
       onState(false);
       tries += 1;
-      setTimeout(connect, Math.min(RETRY_MAX_MS, 1000 * 2 ** tries) * (0.5 + Math.random() / 2));
+      setTimeout(connect, retryGap(tries, Math.random()));
     };
   }
   const open = () => ws?.readyState === WebSocket.OPEN;
@@ -55,8 +66,11 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
       if (timer) return;
       timer = setTimeout(() => {
         timer = 0;
-        if (open() && pending) ws.send(JSON.stringify({ t: 'm', x: Math.round(pending.x), y: Math.round(pending.y) }));
-      }, MOVE_GAP_MS);
+        const next = JSON.stringify({ t: 'm', x: Math.round(pending.x), y: Math.round(pending.y) });
+        if (!open() || next === sent) return;
+        sent = next;
+        ws.send(next);
+      }, moveGap(people));
     },
     /** 보냈으면 true. 흐르는 글은 방에서 되돌아온 것으로 띄움 (내 화면에만 뜨고 남에게 안 간 글이 없게) */
     chat(text) {
