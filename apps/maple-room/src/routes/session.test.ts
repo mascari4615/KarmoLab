@@ -438,7 +438,8 @@ describe('디스코드 게임 기록 설정', () => {
     assert.equal((await crewOf()).discord, undefined, '확인 없이 둘이 고른 사람');
     await call(`/api/rooms/${room.code}/members/${pid}/me`, { headers: owner, body: { on: false } });
     assert.equal((await crewOf()).discord.length, 1);
-    assert.ok(!JSON.stringify(await crewOf()).includes('a2'), '계정 구별 값은 안 나감');
+    // 무작위 16진수 사람 id 안에 우연히 든 a2 는 빼고, 따로 떨어진 값만 봄
+    assert.doesNotMatch(JSON.stringify(await crewOf()), /(?<![0-9a-z])a2(?![0-9a-z])/i, '계정 구별 값은 안 나감');
     assert.equal((await body(await call('/api/discord', { headers: me, body: { mode: 'me' } }))).week.min, 60);
     assert.equal((await crewOf()).discord, undefined);
     assert.deepEqual(await body(await call('/api/discord', { headers: me, body: { mode: 'off' } })), { mode: 'off' });
