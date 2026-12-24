@@ -330,28 +330,35 @@ export function byPerson(room, order, ui) {
     reps.get(key).all.push(m);
     repId.set(m.id, reps.get(key).m.id);
   }
+  // 구경만인 계정의 판은 겨루는 계정이 있으면 안 섞음 (src/crew-stories.ts countedIn 과 같은 규칙)
+  const out = new Set();
+  for (const r of reps.values()) {
+    const racing = r.all.filter((m) => !m.watch);
+    r.used = racing.length ? racing : r.all;
+    for (const m of r.all) if (!r.used.includes(m)) out.add(m.id);
+  }
   // 두 계정이 같은 판에 있으면 (끝난 시각이 같음) 높은 등수 하나
   const merged = (games) => {
     const best = new Map();
     for (const g of games) if (!best.has(g.at) || g.p < best.get(g.at).p) best.set(g.at, g);
     return [...best.values()].sort((a, b) => b.at - a.at);
   };
-  const list = [...reps.values()].map(({ m, p, all }) => (!p ? m : {
+  const list = [...reps.values()].map(({ m, p, all, used }) => (!p ? m : {
     ...m, name: p.name, note: `${m.name}${all.length > 1 ? ` 외 ${all.length - 1}` : ''}`,
-    ...(all.some((x) => x.recent) ? { recent: merged(all.flatMap((x) => x.recent ?? [])), recentTodo: all.some((x) => x.recentTodo) } : {}),
+    ...(used.some((x) => x.recent) ? { recent: merged(used.flatMap((x) => x.recent ?? [])), recentTodo: used.some((x) => x.recentTodo) } : {}),
   }));
   if (!room.tft) return { room, list };
   const x = room.tft;
   const together = (x.together ?? []).map((g) => {
     const best = new Map();
-    for (const r of g.r) { const id = repId.get(r.id) ?? r.id; if (!best.has(id) || r.p < best.get(id).p) best.set(id, { ...r, id }); }
+    for (const r of g.r) { if (out.has(r.id)) continue; const id = repId.get(r.id) ?? r.id; if (!best.has(id) || r.p < best.get(id).p) best.set(id, { ...r, id }); }
     return { ...g, r: [...best.values()] };
   }).filter((g) => g.r.length > 1);
-  const recent = Object.fromEntries([...reps.values()].map(({ m, all }) => [m.id, merged(all.flatMap((q) => x.recent?.[q.id] ?? []))]));
+  const recent = Object.fromEntries([...reps.values()].map(({ m, used }) => [m.id, merged(used.flatMap((q) => x.recent?.[q.id] ?? []))]));
   const crew = { ...x.people };
-  for (const { m, all } of reps.values()) if (crew[m.id] && all.length > 1) crew[m.id] = { ...crew[m.id], stars: tripled(recent[m.id].filter((g) => !g.k)) };
+  for (const { m, used } of reps.values()) if (crew[m.id] && used.length > 1) crew[m.id] = { ...crew[m.id], stars: tripled(recent[m.id].filter((g) => !g.k)) };
   // 계정마다 잰 버릇은 합칠 수 없어, 여러 계정을 묶은 사람은 뺌
-  const single = new Set([...reps.values()].filter((r) => r.all.length === 1).map((r) => r.m.id));
+  const single = new Set([...reps.values()].filter((r) => r.used.length === 1).map((r) => r.m.id));
   const only = (box) => Object.fromEntries(Object.entries(box ?? {}).filter(([id]) => single.has(id)));
   return { room: { ...room, tft: { ...x, together, recent, people: crew, style: only(x.style), quits: only(x.quits), shift: only(x.shift), company: only(x.company) } }, list };
 }

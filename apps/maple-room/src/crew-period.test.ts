@@ -79,6 +79,9 @@ describe('검토에서 나온 것', () => {
     const steam = (id: string, hidden: boolean) => ({ id, name: id, game: 'steam' as const, series: [], steam: { hidden, games: { 10: ['게임', 300] }, days: [{ d: D, g: { 10: 300 } }] } });
     const p = crewOf([steam('a', true), steam('b', false)] as never, [], at('2026-12-12')).period;
     assert.deepEqual([p.ranks.map((r) => r.list.map((x) => x.id)), p.lineup.map((x) => x.id)], [[['b']], ['b']]);
+    // 겨루는 계정이 비공개면, 구경만인 공개 계정이 있어도 시간을 안 보임
+    const own = (more: object) => crewOf([steam('a', true), { ...steam('b', false), ...more }, steam('c', false)] as never, [{ id: 'g', name: '하나', members: ['a', 'b'] }] as never, at('2026-12-12')).people.find((p) => p.members.includes('a'))!.steam;
+    assert.deepEqual([own({ watch: true }), own({}) !== null], [null, true]);
   });
   it('한 사람이 최다 처치를 두 번 해도 그 사람', () => {
     const p = periodOf([row('a', { lol: [game('1', at(D), { k: 25 }), game('2', at(D, 21), { k: 25 })] }), row('b', { lol: [game('3', at(D), { k: 12 })] })], 7);

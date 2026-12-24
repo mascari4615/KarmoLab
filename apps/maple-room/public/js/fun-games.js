@@ -98,8 +98,8 @@ export function lolFun(people, x, fits, groups, turn = {}, now = Date.now()) {
   const solo = maker(), duo = maker();
   const wins = (r) => run(r.g, (g) => g.w), clean = (r) => count(r.g, (g) => g.d === 0);
   // 방 기네스: 사람마다 가장 센 판. 기타 (아레나 등) 는 수가 달라 뺌. 같이 한 판은 한 판으로 셈
-  const feats = rows.flatMap((r) => r.g.filter((g) => g.q !== 'etc').map((g) => ({ m: r.m, g }))), total = new Set(feats.map((f) => f.g.at)).size;
-  const feat = (key, ok, val, least, line) => solo.add(key, '방 기네스', total >= LEAST.records ? best(feats.filter((f) => !f.m.watch && ok(f.g)), (f) => val(f.g), least) : null, (f) => [f.m], (f) => line(f.g));
+  const feats = rows.filter((r) => !r.m.watch).flatMap((r) => r.g.filter((g) => g.q !== 'etc').map((g) => ({ m: r.m, g }))), total = new Set(feats.map((f) => f.g.at)).size;
+  const feat = (key, ok, val, least, line) => solo.add(key, '방 기네스', total >= LEAST.records ? best(feats.filter((f) => ok(f.g)), (f) => val(f.g), least) : null, (f) => [f.m], (f) => line(f.g));
   const fav = (r) => { const n = new Map(); for (const g of r.g) n.set(g.c, (n.get(g.c) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]; };
   const love = (r) => { const [c, n] = fav(r); return n >= 5 && x.champs[c] ? n / r.g.length : 0; };
   solo.add('wins', '연승 중', best(full, wins, 3), (r) => [r.m], (r) => ['지금', `${wins(r)}연승`, '']);
