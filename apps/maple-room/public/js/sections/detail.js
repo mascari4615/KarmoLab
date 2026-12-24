@@ -186,15 +186,48 @@ function sheet(m, tab) {
   $('dtFoot').textContent = state.room.demo ? '모의 데이터' : LOCAL_TABS.has(tab) ? '방 기록 (넥슨 조회 없음)' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
 }
 
-export default {
-  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div></section>
-  <div id="detail" class="dt-sheet hide"><div class="dt-panel" id="dtPanel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
+/** 상세 창. 어느 화면 위에나 뜨게 구역 밖에 하나만 둠 */
+const SHEET = `<div id="detail" class="dt-sheet hide"><div class="dt-panel" id="dtPanel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy" class="icon" aria-label="이 탭 링크 복사" title="이 탭 링크 복사 (보기 링크)">${LINK_ICON}</button><button id="dtClose" class="icon" aria-label="닫기" title="닫기 (Esc)">${CLOSE_ICON}</button></div></div>
     <div class="dt-tabs" id="dtTabs" role="tablist"></div>
     <div class="sub" id="dtMsg"></div>
     <div id="dtBody" class="dt-body"></div>
     <div class="sub dt-foot" id="dtFoot"></div>
-  </div></div>`,
+  </div></div>`;
+/** 열린 동안 뒤 화면은 초점과 화면 읽기에서 빼고, 닫으면 누른 자리로 */
+let from = null;
+function show(on) {
+  const box = $('detail'), was = document.body.classList.contains('dt-open');
+  box.classList.toggle('hide', !on);
+  document.body.classList.toggle('dt-open', on);
+  if (on === was) return;
+  if (on) from = document.activeElement;
+  for (const el of document.body.children) if (el !== box && el.tagName !== 'SCRIPT') el.inert = on;
+  if (on) { $('dtClose').focus({ preventScroll: true }); return; }
+  const href = from?.getAttribute?.('href'), back = from?.isConnected ? from : href ? document.querySelector(`a[href="${CSS.escape(href)}"]`) : null;
+  back?.focus({ preventScroll: true });
+  from = null;
+}
+if (typeof addEventListener === 'function') addEventListener('kgg-leave', () => { if ($('detail')) show(false); });
+export function renderDetail() {
+  if (!state.room) return;
+  if (!$('detail')) document.body.insertAdjacentHTML('beforeend', SHEET);
+  const t = detailTarget();
+  // 편집 링크는 숨긴 멤버도 열람 (서버 규칙과 같음)
+  const m = t.member ? (state.room.canEdit ? state.room.members : visible()).find((x) => x.id === t.member) : null;
+  const box = $('detail');
+  show(Boolean(m));
+  if (!m) return;
+  const tab = TABS.some(([k]) => k === t.tab) ? t.tab : DEFAULT_TAB;
+  $('dtMsg').textContent = '';
+  $('dtClose').onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+  $('dtCopy').onclick = async () => { const link = shareLink(m.id, tab); try { await navigator.clipboard.writeText(link); $('dtMsg').textContent = '보기 링크 복사됨'; } catch { $('dtMsg').textContent = link; } };
+  sheet(m, tab);
+}
+
+export default {
+  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div></section>`,
   render() {
     const pick = $('detailPick'); pick.innerHTML = '';
     const list = visible();
@@ -206,19 +239,7 @@ export default {
       b.onclick = () => open(m.id);
       pick.appendChild(b);
     }
-    const t = detailTarget();
-    // 편집 링크는 숨긴 멤버도 열람 (서버 규칙과 같음)
-    const m = t.member ? (state.room.canEdit ? state.room.members : list).find((x) => x.id === t.member) : null;
-    const box = $('detail');
-    box.classList.toggle('hide', !m);
-    document.body.classList.toggle('dt-open', Boolean(m));
-    if (!m) return;
-    const tab = TABS.some(([k]) => k === t.tab) ? t.tab : DEFAULT_TAB;
-    $('dtMsg').textContent = '';
-    $('dtClose').onclick = close;
-    box.onclick = (e) => { if (e.target === box) close(); };
-    $('dtCopy').onclick = async () => { const link = shareLink(m.id, tab); try { await navigator.clipboard.writeText(link); $('dtMsg').textContent = '보기 링크 복사됨'; } catch { $('dtMsg').textContent = link; } };
-    sheet(m, tab);
+    renderDetail();
   },
 };
 
