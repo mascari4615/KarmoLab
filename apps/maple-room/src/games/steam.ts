@@ -20,6 +20,8 @@ const GAP_MS = 36 * 3_600_000;
 const FEAT_GAMES = 200, FEAT_RECENT = 40, FEAT_RARE = 20, FEAT_RARE_EACH = 4;
 /** 업적이 이만큼 이어서 실패하면 스팀 탓으로 보고 멈춤. 하나만 실패하면 그 게임만 다음 갱신으로 미룸 */
 const FAILS_MAX = 3;
+/** 물어본 게임이 이만큼 모두 비공개여야 계정의 업적이 비공개 */
+const SHUT_ASKED = 5;
 /** 갱신과 추가가 쓸 몫은 남김 */
 const CALLS_KEPT = 1000;
 
@@ -38,6 +40,8 @@ export interface SteamAch {
   got: Record<string, [number, number, number]>;
   feats: SteamFeat[];
   todo: string[];
+  /** 하나도 못 받은 채 비공개라고 답한 게임 수 */
+  no?: number;
 }
 
 export interface SteamLog {
@@ -53,7 +57,7 @@ export interface SteamLog {
   moved?: number;
   /** 게임 목록이 비공개 */
   hidden?: boolean;
-  /** 게임은 보이는데 업적은 비공개라고 스팀이 답함 */
+  /** 게임은 보이는데 업적은 비공개. 스팀은 공개 계정에서도 몇몇 게임만 비공개라고 답하므로 여러 게임이 모두 그럴 때만 */
   shut?: true;
   level?: number;
   /** 계정을 만든 날 */
@@ -228,6 +232,14 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       let found: Awaited<ReturnType<typeof achievements>>, more: any[] = [];
       try {
         found = await achievements(steamid, app);
+        if (found === 'shut') {
+          // 이 게임만 막힌 것인지, 전에 받았던 게임이 있으면 그것으로 다시 확인
+          const good = Object.entries(ach.got).find(([id, [, all]]) => id !== app && all > 0)?.[0];
+          if (good ? (await achievements(steamid, good)) !== 'shut' : (ach.no ?? 0) + 1 < SHUT_ASKED && ach.todo.length > 1) {
+            if (!good) ach.no = (ach.no ?? 0) + 1;
+            found = null;
+          }
+        } else delete ach.no;
         if (found !== 'shut' && found?.done.length) more = (await call('IPlayerService/GetTopAchievementsForGames/v1', { steamid, language: 'koreana', max_achievements: '1000', 'appids[0]': app })).games?.[0]?.achievements ?? [];
         fails = 0;
       } catch (error) {
@@ -239,10 +251,11 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       }
       if (found === 'shut') {
         Object.assign(ach, { got: {}, feats: [], todo: [] });
+        delete ach.no;
         member.steam!.shut = true;
         return true;
       }
-      delete member.steam!.shut;
+      if (!ach.no) delete member.steam!.shut;
       let feats: SteamFeat[] = [];
       if (found?.done.length) {
         // 비율과 그림은 다른 답에 있고 둘을 잇는 번호가 없음. 이름과 설명이 같은 하나가 있을 때만 이음

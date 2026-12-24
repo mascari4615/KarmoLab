@@ -128,7 +128,7 @@ describe('롤', () => {
 });
 
 function steamWorld() {
-  const w = { now: T0, open: true, friends: true, shut: false, broken: '', twins: false, status: 200, urls: [] as string[], games: [{ appid: 570, name: 'Dota 2', playtime_forever: 600, playtime_2weeks: 120 }, { appid: 730, name: 'CS2', playtime_forever: 30 }] };
+  const w = { now: T0, open: true, friends: true, shut: false, closed: '', broken: '', twins: false, status: 200, urls: [] as string[], games: [{ appid: 570, name: 'Dota 2', playtime_forever: 600, playtime_2weeks: 120 }, { appid: 730, name: 'CS2', playtime_forever: 30 }] };
   const steam = createSteamAdapter({
     meter: new RiotMeter(5000, () => w.now), now: () => w.now, apiKey: () => 'secret',
     fetch: async (url) => {
@@ -137,7 +137,7 @@ function steamWorld() {
       if (url.includes('FriendList')) return { status: w.friends ? 200 : 401, json: async () => ({ friendslist: { friends: [1, 3, 2].map((n) => ({ steamid: id(n) })) } }) };
       if (url.includes('0003')) return { status: 200, json: async () => ({ response: { players: [1, 3, 2].map((n) => ({ steamid: id(n), personaname: n === 2 ? '다라' : '', communityvisibilitystate: n === 3 ? 1 : 3 })) } }) };
       if (w.broken && url.includes(`appid=${w.broken}`)) return { status: 500, json: async () => ({}) };
-      if (url.includes('GetPlayerAchievements')) return w.shut ? { status: 403, json: async () => ({ playerstats: { error: 'Profile is not public', success: false } }) }
+      if (url.includes('GetPlayerAchievements')) return w.shut || (w.closed && url.includes(`appid=${w.closed}&`)) ? { status: 403, json: async () => ({ playerstats: { error: 'Profile is not public', success: false } }) }
         : { status: 200, json: async () => ({ playerstats: { achievements: [{ achieved: 1, unlocktime: 1_700_000_000, name: '첫 승', description: '이기십시오' }, { achieved: 0, unlocktime: 0, name: '둘' }] } }) };
       if (url.includes('GetTopAchievements')) return { status: 200, json: async () => ({ response: { games: [{ achievements: Array(w.twins ? 2 : 1).fill({ name: '첫 승', player_percent_unlocked: '0.5', icon: `${'b'.repeat(40)}.jpg` }) }] } }) };
       if (url.includes('GetSteamLevel') && w.status === 200) return { status: 200, json: async () => ({ response: { player_level: 25 } }) };
@@ -255,6 +255,21 @@ describe('스팀 업적과 상점', () => {
     w.shut = false;
     await again();
     assert.deepEqual([m.steam!.ach!.got, m.steam!.shut], [{ 570: [1, 2, 640] }, undefined], '공개로 바꾸면 다음 갱신에 돌아옴');
+  });
+
+  it('공개 계정에서 한 게임만 비공개라고 답하면 그 게임만 건너뜀. 맨 먼저 묻든 나중에 묻든', async () => {
+    const { w, store, code } = steamWorld();
+    for (const g of w.games) Object.assign(g, { has_community_visible_stats: true });
+    w.closed = '570';
+    await store.addMember(code, 'gaben', 'steam');
+    await store.idle(code);
+    const m = store.getRoom(code)!.members[0]!;
+    assert.deepEqual([m.steam!.shut, m.steam!.ach!.got, m.steam!.ach!.no], [undefined, { 570: [0, 0, 600], 730: [1, 2, 30] }, undefined]);
+    w.games[0]!.playtime_forever = 640;
+    w.now += HOUR;
+    store.refresh(code, 'steam');
+    await store.idle(code);
+    assert.deepEqual([m.steam!.shut, m.steam!.ach!.got[730]], [undefined, [1, 2, 30]], '받은 업적을 지우지 않음');
   });
 
   it('한 게임만 실패하면 다음 게임으로, 이름이 같은 업적은 비율을 안 지어냄, 목록이 비공개가 되면 업적도 지움', async () => {
