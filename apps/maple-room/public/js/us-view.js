@@ -32,8 +32,8 @@ function figure(p, d) {
 const face = (p, d) => faceAvatar(figure(p, d), null);
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토'];
-const monthName = (m, now) => `${m.slice(0, 4) === new Date(now + 9 * 3600e3).toISOString().slice(0, 4) ? '' : `<small>${m.slice(0, 4)}년</small> `}${Number(m.slice(5))}월`;
-const step = (m, n) => { const [y, k] = m.split('-').map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7); };
+export const monthName = (m, now) => `${m.slice(0, 4) === new Date(now + 9 * 3600e3).toISOString().slice(0, 4) ? '' : `<small>${m.slice(0, 4)}년</small> `}${Number(m.slice(5))}월`;
+export const step = (m, n) => { const [y, k] = m.split('-').map(Number); return new Date(Date.UTC(y, k - 1 + n, 1)).toISOString().slice(0, 7); };
 const at = (m) => `${roomHash()}${m ? `?p=${m}` : ''}`;
 /** 같은 사람 묶기 */
 const groupButton = (d) => (d.canGroup ? `<button type="button" class="u-group" data-key="people" aria-label="같은 사람 묶기" title="같은 사람 묶기">${GROUP}</button>` : '');
@@ -213,8 +213,10 @@ function across(d, by) {
   }).join('')}</ul></section>`;
 }
 
+/** 이야깃거리 묶음. 게임 하나의 기간 화면 (when-view.js) 도 씀 */
+export const storyPart = (d, ui, now, by) => stories(d, ui, now, { ...kitOf(d, by), id: newsId, bar: (id, t, always) => talkBar(id, t, d, ui, always), tail: (id, t) => talkTail(id, t, d, ui), box: (id, t) => talkBox(id, t, d, ui, now) });
 /** 이야깃거리와 명장면에 주는 이름, 얼굴, 캐릭터 */
-function kitOf(d, by) {
+export function kitOf(d, by) {
   return { name: (id) => by.get(id)?.name ?? '', face: (id) => (by.has(id) ? face(by.get(id), d) : ''), char: (id) => { const m = by.has(id) ? figure(by.get(id), d) : null; return m?.game === 'maple' && m.image ? m.image : ''; } };
 }
 /** 한 사람의 명장면 (?who=) */
@@ -234,5 +236,5 @@ export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   // 혼자면 메달과 상이 없음
   const add = d.people.length === 1 && state.room?.canEdit ? '<div class="u-alone"><p>둘부터 메달과 상이 나옴</p><button type="button" class="h-btn" data-key="add">친구 추가</button></div>' : '';
   const below = month ? (right ? `<div class="u-wide">${right}</div>` : '') : `${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>`;
-  return `${title(d, now)}${lineup(d, by, mine)}<div class="h-in">${stories(d, ui, now, { ...kitOf(d, by), id: newsId, bar: (id, t, always) => talkBar(id, t, d, ui, always), tail: (id, t) => talkTail(id, t, d, ui), box: (id, t) => talkBox(id, t, d, ui, now) })}${best(d, by)}${ranks(d, by, mine)}${below}${add}</div>`;
+  return `${title(d, now)}${lineup(d, by, mine)}<div class="h-in">${storyPart(d, ui, now, by)}${best(d, by)}${ranks(d, by, mine)}${below}${add}</div>`;
 }

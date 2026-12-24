@@ -11,7 +11,13 @@ import { monthSpan } from './crew-period.ts';
 import type { LolGame } from './games/lol/log.ts';
 import type { RecentGame } from './games/tft/recent.ts';
 
-export interface DeepAsk { t: string; q: string; f: string; c: string; h: number; y: number }
+/** 롤토체스의 이번 시즌: 받은 판의 가장 새 시즌. 시즌이 안 적힌 옛 판은 시각으로. 기간 화면 (game-period.ts) 과 같이 씀 */
+export function seasonNow(all: Past[]): { season: number; since: number; on: (x: Play) => boolean } {
+  const g = all.flatMap((p) => p.tft), season = g.reduce((a, x) => Math.max(a, x.s ?? 0), 0), since = season ? g.reduce((a, x) => (x.s === season ? Math.min(a, x.at) : a), Infinity) : 0;
+  return { season, since, on: (x) => (x.tft?.s === undefined ? x.at >= since : x.tft.s === season) };
+}
+/** from = 메이플의 이번 시즌 첫날 (t 가 s 일 때) */
+export interface DeepAsk { from?: string; t: string; q: string; f: string; c: string; h: number; y: number }
 export const DEEP_ALL: DeepAsk = { t: 'all', q: '', f: '', c: '', h: -1, y: -1 };
 
 /** 화면에 주는 판 수, 표의 줄 수 */
@@ -46,10 +52,10 @@ function groups<T, K>(list: T[], keys: (x: T) => K[]): Map<K, T[]> {
 
 // ---- 판이 있는 게임 ----
 
-interface Play { id: string; at: number; d: string; kind: string; good: boolean; chars: string[]; side: number; lol?: LolGame; tft?: RecentGame }
+export interface Play { id: string; at: number; d: string; kind: string; good: boolean; chars: string[]; side: number; lol?: LolGame; tft?: RecentGame }
 const cache = new WeakMap<Past, Map<string, { list: Play[]; by: Map<string, Play> }>>();
 /** 이 사람의 판, 오래된 순 */
-function playsOf(p: Past, game: 'lol' | 'tft') {
+export function playsOf(p: Past, game: 'lol' | 'tft') {
   const had = cache.get(p) ?? new Map<string, { list: Play[]; by: Map<string, Play> }>();
   cache.set(p, had);
   let mine = had.get(game);
@@ -62,10 +68,10 @@ function playsOf(p: Past, game: 'lol' | 'tft') {
   return mine;
 }
 /** 등수가 8인 등수가 아닌 판. 종류를 안 고르면 평균을 흐리므로 뺌 */
-const odd = (x: Play) => x.kind === 'double' || x.kind === 'other';
+export const odd = (x: Play) => x.kind === 'double' || x.kind === 'other';
 
 /** 숫자들. 판이 없으면 null. 롤토체스의 gold 부터는 잰 판에서만 */
-function statOf(list: Play[]): Record<string, number> | null {
+export function statOf(list: Play[]): Record<string, number> | null {
   if (!list.length) return null;
   const n = list.length, runs = { up: longest(list, (x) => x.good), down: longest(list, (x) => !x.good) };
   if (list[0]!.lol) {
@@ -86,15 +92,13 @@ export function deepPlays(all: Past[], id: string, game: 'lol' | 'tft', ask: Dee
   const me = all.find((p) => p.id === id);
   if (!me) return null;
   const others = all.filter((p) => p !== me), mine = playsOf(me, game), span = spanOf(ask.t, today);
-  const seasons = game === 'tft' ? all.flatMap((p) => p.tft.flatMap((g) => (g.s === undefined ? [] : [g.s]))) : [];
-  const season = seasons.reduce((a, b) => Math.max(a, b), 0);
-  const since = season ? all.reduce((a, p) => Math.min(a, p.tft.find((g) => g.s === season)?.at ?? Infinity), Infinity) : 0;
+  const { season, on } = seasonNow(game === 'tft' ? all : []);
   const plain = mine.list.some((x) => !odd(x)), counts = [...groups(mine.list, (x) => [x.kind])].sort((a, b) => b[1].length - a[1].length), rift = (k: string) => k === 'rank' || k === 'normal';
   // 이 사람이 안 한 종류는 조건에서 뺌. 더블업만 하는 사람은 가장 많이 한 종류로: 등수 체계가 다른 판과 섞이지 않게
   const known = counts.some(([k]) => k === ask.q || (game === 'lol' && ask.q === 'rift' && rift(k)));
   ask = { ...ask, q: known ? ask.q : plain || !counts.length ? '' : counts[0]![0] };
   const kindOk = (x: Play) => (ask.q === 'rift' ? rift(x.kind) : ask.q ? x.kind === ask.q : !odd(x));
-  const fits = (x: Play, skip = ''): boolean => (!span || (x.d >= span.from && x.d <= span.to)) && (ask.t !== 's' || (x.tft?.s === undefined ? x.at >= since : x.tft.s === season))
+  const fits = (x: Play, skip = ''): boolean => (!span || (x.d >= span.from && x.d <= span.to)) && (ask.t !== 's' || on(x))
     && (skip === 'q' || kindOk(x)) && (skip === 'c' || !ask.c || x.chars.includes(ask.c)) && (skip === 'h' || ask.h < 0 || bandOf(x.at) === ask.h) && (skip === 'y' || ask.y < 0 || weekday(x.d) === ask.y);
   const withMe = (p: Past, x: Play): Play | undefined => { const y = playsOf(p, game).by.get(x.id); return y && y.side === x.side ? y : undefined; };
   const pal = others.find((p) => p.id === ask.f), near = (x: Play) => !pal || Boolean(withMe(pal, x));
@@ -142,7 +146,7 @@ export function deepPlays(all: Past[], id: string, game: 'lol' | 'tft', ask: Dee
 
 /** 스팀에서 한 사람의 게임마다 총 플레이 분과 업적 [딴 수, 모든 수] */
 export type Shelf = Map<string, { all: Record<string, number>; got: Record<string, [number, number]> }>;
-interface Day { d: string; v: number; lv?: number }
+export interface Day { d: string; v: number; lv?: number }
 
 /** 하루마다의 값, 오래된 날부터. 메이플 = 얻은 경험치 (억), 로아 = 오른 아이템 레벨 (앞선 최고를 넘은 만큼), 스팀 = 한 시간 (분, app 만) */
 export function dayValues(p: Past, game: 'maple' | 'steam' | 'loa', today: string, app = '', first = p.steam.keys().next().value): Day[] {
@@ -166,7 +170,7 @@ export function dayValues(p: Past, game: 'maple' | 'steam' | 'loa', today: strin
   });
 }
 
-function dayStat(list: Day[]) {
+export function dayStat(list: Day[]) {
   if (!list.length) return null;
   const values = list.map((x) => x.v), best = list.reduce((a, b) => (b.v > a.v ? b : a));
   let run = 0, most = 0, last = '';
@@ -177,7 +181,7 @@ function dayStat(list: Day[]) {
 export function deepDays(all: Past[], id: string, game: 'maple' | 'steam' | 'loa', ask: DeepAsk, today: string, shelf: Shelf = new Map()) {
   const me = all.find((p) => p.id === id);
   if (!me) return null;
-  const span = spanOf(ask.t, today), has = (p: Past) => (game === 'steam' ? p.steam.size > 0 || shelf.has(p.id) : p.level[game].size > 0);
+  const span = ask.t === 's' && ask.from ? { from: ask.from, to: today } : spanOf(ask.t, today), has = (p: Past) => (game === 'steam' ? p.steam.size > 0 || shelf.has(p.id) : p.level[game].size > 0);
   const app = game === 'steam' ? ask.c : '';
   const start = all.reduce<string | undefined>((a, p) => { const d = p.steam.keys().next().value; return d && (!a || d < a) ? d : a; }, undefined);
   // 지금 레벨은 조건과 상관없이 마지막 기록

@@ -3,6 +3,7 @@
  * - GET  /api/rooms/:code/crew[?p=YYYY-MM]                 보기 링크. X-Voter-Token 이 있으면 내가 누른 반응과 내 댓글 표시. p = 달 (기록이 있는 첫 달부터 이번 달까지, 아니면 최근 7일)
  * - 달은 멤버가 든 기록에 달마다 남긴 파일 (history.ts) 을 더해 셈. 소식은 최근 7일에만, 이야깃거리 (crew-stories.ts) 는 달에도
  * - &s=<이야깃거리>&t=YYYY-MM-DD = 링크로 받은 이야깃거리. 그날까지의 기간에서 찾아 맨 앞에
+ * - &g=<게임>[&p=YYYY-MM|week|s] = 그 게임만의 기간 (src/game-period.ts). s = 롤토체스와 메이플의 이번 시즌. 이야깃거리도 그 게임 것만
  * - GET  /api/rooms/:code/crew/who?id=<멤버>[&p=YYYY-MM|week]  한 사람의 명장면. p 가 없으면 남은 기록 전부
  * - GET  /api/rooms/:code/crew/deep?g=<게임>&id=<멤버>[&t=w|m|s|YYYY-MM&q=&f=&c=&h=&y=]  카드 상세 (src/deep.ts). 조건이 틀리면 없는 것으로 봄
  * - POST /api/rooms/:code/crew/quiet   { id, s, on }       흑역사 끄기. 본인 확인한 계정만
@@ -20,7 +21,7 @@ import { withSnapshots } from '../collect/snapshot.ts';
 import { crewOf, unitsOf, type Crew, type CrewMember } from '../crew.ts';
 import { pastOf, portraitOf, SHAMES, storiesOf, type Past, type Shame, type Story } from '../crew-stories.ts';
 import { monthSpan, nextMonth, prevMonth, type Lineup, type Span } from '../crew-period.ts';
-import { deepDays, deepPlays, DEEP_ALL, type DeepAsk, type Shelf } from '../deep.ts';
+import { deepDays, deepPlays, DEEP_ALL, type DeepAsk, type Shelf, seasonNow } from '../deep.ts';
 import { addDays, kstDate } from '../derive/common.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 import { LOL_KEEP } from '../games/lol/log.ts';
@@ -32,6 +33,9 @@ import { joinRows, liveRows, type History, type HistoryRows } from '../history.t
 import { mineOf } from '../me.ts';
 import { memberGame } from '../room-view.ts';
 import { imageKind, spreadArt } from './rooms.ts';
+import { dayCount, gamePeriod } from '../game-period.ts';
+import type { GameId } from '../games/adapter.ts';
+import { seasonOf } from '../room-settings.ts';
 import { cleanShortText, REACTIONS, type SocialError, type SocialStore } from '../social.ts';
 import { isValidMemberId, isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { isValidVoterToken, VoteStore } from '../votes.ts';
@@ -44,6 +48,7 @@ const WIDE_MAX = 3;
 const COMPARE_FROM = 7;
 /** 훑은 기록을 들고 있는 방 수 */
 const PASTS_MAX = 8;
+const isGameId = (g: string): g is GameId => ['maple', 'tft', 'lol', 'steam', 'loa'].includes(g);
 /** 읽기만 하는 것 */
 const READS = ['who', 'deep'];
 const FULL: SocialError[] = ['full', 'line_full', 'line_mine'];
@@ -96,17 +101,17 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     return made;
   }
   const quietOf = (room: Room, members: string[]): Set<Shame> => new Set(members.flatMap((id) => room.quiet?.[id] ?? []));
-  type Asked = { p?: string | null; s?: string | null; t?: string | null };
+  type Asked = { p?: string | null; s?: string | null; t?: string | null; g?: string | null };
   function stories(code: string, room: Room, span: Span, asked: Asked): Story[] {
     const list = pastsOf(code, room), today = kstDate(now()), { reacts, comments } = social.data(`${code}~crew`);
     const talked = new Set([...reacts, ...comments].map((x) => x.k)), members = new Map(list.map((p) => [p.id, p.members]));
     const quiet = (id: string, s: Shame) => quietOf(room, members.get(id) ?? []).has(s);
-    const made = storiesOf(list, span, today, { quiet, keep: (key) => talked.has(key) });
+    const made = storiesOf(list, span, today, { quiet, keep: (key) => talked.has(key), ...(asked.g ? { game: asked.g as GameId } : {}) });
     if (!asked.s || !/^say_[a-z]+_[a-f0-9]{12}$/.test(asked.s)) return made;
     const mark = `|crew:${asked.s}|`, is = (x: Story) => x.key.includes(mark);
     let found = made.find(is);
     const t = asked.t ?? '';
-    if (!found && /^\d{4}-\d\d-\d\d$/.test(t) && t <= today && !Number.isNaN(Date.parse(t))) for (const from of [addDays(t, -6), t, `${t.slice(0, 7)}-01`]) found ??= storiesOf(list, { from, to: t }, today, { quiet, max: Infinity }).find(is);
+    if (!found && /^\d{4}-\d\d-\d\d$/.test(t) && t <= today && !Number.isNaN(Date.parse(t))) for (const from of [addDays(t, -6), t, `${t.slice(0, 7)}-01`]) found ??= storiesOf(list, { from, to: t }, today, { quiet, max: Infinity, ...(asked.g ? { game: asked.g as GameId } : {}) }).find(is);
     return found ? [found, ...made.filter((x) => !is(x))] : made;
   }
   /** 가로로 쓰는 그림, 세로 그림 (tall), 이름 */
@@ -144,8 +149,9 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     if (!me || !game || game !== get('g')) return null;
     const ids = new Set(shown.filter((m) => memberGame(m) === game).map(publicId)), num = (k: string, max: number) => { const v = get(k); return v !== null && /^\d$/.test(v) && Number(v) <= max ? Number(v) : -1; };
     const t = get('t') ?? '', q = get('q') ?? '', f = get('f') ?? '', c = get('c') ?? '';
+    const since = (game === 'maple' && mapleSeason(room)?.from) || '';
     const ask: DeepAsk = {
-      ...DEEP_ALL, t: ['w', 'm'].includes(t) || (t === 's' && game === 'tft') || /^\d{4}-(?:0[1-9]|1[0-2])$/.test(t) ? t : 'all', q: /^[a-z]{1,8}$/.test(q) ? q : '',
+      ...DEEP_ALL, ...(since ? { from: since } : {}), t: ['w', 'm'].includes(t) || (t === 's' && (game === 'tft' || since)) || /^\d{4}-(?:0[1-9]|1[0-2])$/.test(t) ? t : 'all', q: /^[a-z]{1,8}$/.test(q) ? q : '',
       f: f !== id && ids.has(f) ? f : '', c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/.test(c) ? c : '', h: num('h', 3), y: num('y', 6),
     };
     // 물음표 핑을 끈 사람의 핑은 여기서도 안 보임
@@ -172,7 +178,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     const made = deepDays(all, id, game, ask, today, game === 'steam' ? shelf : undefined);
     if (!made) return null;
     const of = Object.fromEntries([...new Set([...made.apps.map((x) => x.c), ...(ask.c ? [ask.c] : [])])].flatMap((k) => { const y = art('steam', k); return y.of ? [[k, { name: y.of, icon: y.art ?? null }]] : []; }));
-    return { ...base, ...made, of, art: game === 'loa' ? registerImage(me.image, imageKind(me)) : game === 'steam' ? art('steam', ask.c || made.apps[0]?.c).art : undefined };
+    return { ...base, ...made, ...(since ? { season: true } : {}), of, art: game === 'loa' ? registerImage(me.image, imageKind(me)) : game === 'steam' ? art('steam', ask.c || made.apps[0]?.c).art : undefined };
   }
   const faces = (room: Room) => Object.fromEntries(room.members.filter((m) => !m.hidden).map((m) => {
     const image = registerImage(m.image, imageKind(m)) ?? registerImage(store.profileIconUrlOf(m), 'icon');
@@ -265,12 +271,41 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     return new Set(room.members.filter((m) => !m.hidden && !held.has(publicId(m))).map(memberGame)).size > 1;
   }
 
-  function view(code: string, room: Room, req: IncomingMessage, asked: Asked = {}) {
-    const key = `${code}~crew`, token = req.headers['x-voter-token'];
-    const me = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null;
-    const { made, when } = chosen(code, room, asked.p ?? null), { reacts, comments } = social.data(key);
-    const art = pictures(room), told = stories(code, room, { from: made.from, to: made.to }, asked).map((x) => ({ ...x, ...art(x.g, x.app), ...(x.vs ? { vsArt: art(x.g, x.vs).art } : {}) }));
-    const talk = Object.fromEntries([...made.news, ...told].map((n) => {
+  /** 메이플의 이번 시즌: 방 설정의 첫날 기록이 0 이라 (홈의 시즌 달리기) 얻은 날은 그 다음 날부터 */
+  function mapleSeason(room: Room): { start: string; from: string } | null {
+    const { start } = seasonOf(room);
+    return start < kstDate(now()) ? { start, from: addDays(start, 1) } : null;
+  }
+  /** 게임 하나의 기간 */
+  function gameWhen(code: string, room: Room, game: GameId, raw: string | null) {
+    const shown = room.members.filter((m) => !m.hidden && memberGame(m) === game), ids = new Set(shown.map(publicId));
+    const today = kstDate(now()), first = firstMonth(code, room), last = today.slice(0, 7), all = kept(code, room).each().filter((p) => ids.has(p.id));
+    const tft = seasonNow(game === 'tft' ? all : []), season = game === 'maple' ? mapleSeason(room) : tft.season ? { start: kstDate(tft.since), from: kstDate(tft.since) } : null;
+    const month = raw && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(raw) && raw >= first && raw <= last ? raw : null, seasonal = !month && raw === 's' && season !== null;
+    const span = month ? monthSpan(month, today) : seasonal ? { from: season.from, to: today } : { from: addDays(today, -6), to: today };
+    const before = month ? monthSpan(prevMonth(month), today) : null, days = dayCount(span), cut = before && addDays(before.from, days - 1);
+    // 진행 중인 달은 앞 달의 같은 날까지와, 이레째부터. 최근 7일은 그 앞 7일과
+    const was = !month ? (seasonal ? null : { from: addDays(span.from, -7), to: addDays(span.from, -1) }) : month < last ? before : days >= COMPARE_FROM ? { from: before!.from, to: cut! < before!.to ? cut! : before!.to } : null;
+    const partial = (game === 'lol' || game === 'tft') && month && !whole({ ...room, members: shown }, monthRows(code, room, month), span.from);
+    return { game, all, span, from: seasonal ? season.start : span.from, made: gamePeriod(all, game, span, was, today, { own: (a, b) => (room.people ?? []).some((p) => p.members.includes(a) && p.members.includes(b)), ...(seasonal && tft.season ? { on: tft.on } : {}) }), when: { first, last, ...(month ? { month } : seasonal ? { season: true } : { week: true }), ...(season ? { seasons: true } : {}), ...(was && month === last ? { until: was.to } : {}), ...(partial ? { partial: true } : {}) } };
+  }
+  /** 게임 하나의 기간 화면 묶음 */
+  function gameView(code: string, room: Room, req: IncomingMessage, asked: Asked, x: NonNullable<ReturnType<typeof gameWhen>>) {
+    const { game, made, span, when } = x, art = pictures(room), of = new Map(room.members.map((m) => [publicId(m), m]));
+    const picked = spreadArt(made.list.map((r) => [r.id, r.picks.map(([k, n]) => { const p = art(game, k); return { name: p.of, n, art: (made.list.length > 2 ? p.tall : null) ?? p.art ?? null }; }).filter((p) => p.name)] as [string, Array<{ name?: string; n: number; art: string | null }>]));
+    const list = made.list.map(({ picks: _, ...r }) => {
+      const p = picked.get(r.id), m = of.get(r.id)!, own = game === 'loa' && m.image ? registerImage(m.image, imageKind(m)) : p?.art;
+      return { ...r, ...(own ? { art: own } : {}), ...(p ? { of: p.name, ofN: p.n } : {}) };
+    });
+    // 이야깃거리의 사람도 이 게임의 이름과 얼굴로
+    const people = unitsOf(room.members.filter((m) => !m.hidden).map((m): CrewMember => ({ id: publicId(m), name: m.name, game: memberGame(m), series: [], ...(m.riotId ? { riotId: m.riotId } : {}) })), room.people ?? []).map((u) => { const mine = u.mine.filter((m) => m.game === game); return mine.length ? { ...u, name: mine[0]!.name, mine } : u; });
+    return { game, from: x.from, to: span.to, when, step: made.step, list, tops: made.tops, pairs: made.pairs, people: peopleOf(people), members: faces(room), news: [], ...talkOf(code, room, req, span, asked, []), emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit: mayEdit(store, code, req) };
+  }
+  /** 이야깃거리와, 소식과 이야깃거리에 달린 반응과 댓글 */
+  function talkOf(code: string, room: Room, req: IncomingMessage, span: Span, asked: Asked, news: Array<{ key: string }>) {
+    const key = `${code}~crew`, token = req.headers['x-voter-token'], me = isValidVoterToken(token) ? VoteStore.voterKey(key, token) : null, { reacts, comments } = social.data(key);
+    const art = pictures(room), told = stories(code, room, span, asked).map((x) => ({ ...x, ...art(x.g, x.app), ...(x.vs ? { vsArt: art(x.g, x.vs).art } : {}) }));
+    const talk = Object.fromEntries([...news, ...told].map((n) => {
       const on = reacts.filter((r) => r.k === n.key);
       return [n.key, {
         reacts: REACTIONS.map((_, e) => on.filter((r) => r.e === e).length),
@@ -278,12 +313,23 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
         comments: comments.filter((c) => c.k === n.key).sort((a, b) => a.at - b.at).map((c) => ({ id: c.id, text: c.text, at: c.at, mine: me !== null && c.v === me })),
       }];
     }));
+    return { stories: told, talk };
+  }
+
+  function view(code: string, room: Room, req: IncomingMessage, asked: Asked = {}) {
+    const game = asked.g && isGameId(asked.g) ? gameWhen(code, room, asked.g, asked.p ?? null) : null;
+    if (game) return gameView(code, room, req, asked, game);
+    asked = { ...asked, g: null };
+    const { made, when } = chosen(code, room, asked.p ?? null);
     const canEdit = mayEdit(store, code, req), discord = when.month ? [] : shared(room, made.people);
-    return { ...made, period: { ...made.period, lineup: lineup(room, made) }, when, members: faces(room), stories: told, talk, ...(discord.length ? { discord } : {}), emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit, ...(canEdit && ungrouped(room) ? { canGroup: true } : {}) };
+    return { ...made, period: { ...made.period, lineup: lineup(room, made) }, when, members: faces(room), ...talkOf(code, room, req, { from: made.from, to: made.to }, asked, made.news), ...(discord.length ? { discord } : {}), emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit, ...(canEdit && ungrouped(room) ? { canGroup: true } : {}) };
   }
 
   /** 지금 보이는 줄. */
   function lines(code: string, room: Room, asked: Asked): Set<string> {
+    const game = asked.g && isGameId(asked.g) ? gameWhen(code, room, asked.g, asked.p ?? null) : null;
+    if (game) return new Set(stories(code, room, game.span, asked).map((x) => x.key));
+    asked = { ...asked, g: null };
     const { made } = chosen(code, room, asked.p ?? null);
     return new Set([...made.news, ...stories(code, room, { from: made.from, to: made.to }, asked)].map((x) => x.key));
   }
@@ -292,7 +338,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     const body = await readJson(req);
     const key = `${code}~crew`, day = kstDate(now()), ip = normalizeIp(clientIp(req, Boolean(options.trustProxy)));
     const token = req.headers['x-voter-token'];
-    const text1 = (x: unknown) => (typeof x === 'string' ? x : null), asked: Asked = { p: text1(body.p), s: text1(body.s), t: text1(body.t) };
+    const text1 = (x: unknown) => (typeof x === 'string' ? x : null), asked: Asked = { p: text1(body.p), s: text1(body.s), t: text1(body.t), g: text1(body.g) };
     const bad = (error: string) => send(res, 400, { error });
     const answer = (r: { ok: true } | { ok: false; error: SocialError }) => (r.ok ? send(res, 200, view(code, room, req, asked)) : send(res, FULL.includes(r.error) ? 409 : 429, { error: r.error }));
     if (what === 'quiet') {
@@ -336,7 +382,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       await Promise.all((['lol', 'tft'] as const).filter((g) => room.members.some((m) => memberGame(m) === g)).map((g) => store.artReady(undefined, g)));
       const get = (k: string) => url.searchParams.get(k);
       if (what === 'deep') { const page = deep(code, room, get); send(res, page ? 200 : 404, page ?? { error: 'no_member' }); return true; }
-      if (what !== 'who') { send(res, 200, view(code, room, req, { p: get('p'), s: get('s'), t: get('t') })); return true; }
+      if (what !== 'who') { send(res, 200, view(code, room, req, { p: get('p'), s: get('s'), t: get('t'), g: get('g') })); return true; }
       const id = get('id') ?? '', page = isValidMemberId(id) ? who(code, room, req, id, get('p')) : null;
       send(res, page ? 200 : 404, page ?? { error: 'no_member' });
     }

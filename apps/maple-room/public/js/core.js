@@ -49,6 +49,10 @@ export const usAsk = () => {
   const q = new URLSearchParams(hashParts().query), who = q.get('who') ?? '', s = q.get('s') ?? '', t = q.get('t') ?? '';
   return { who: /^[A-Za-z0-9_-]{1,32}$/.test(who) ? who : '', s: /^say_[a-z]+_[a-f0-9]{12}$/.test(s) ? s : '', t: /^\d{4}-\d\d-\d\d$/.test(t) ? t : '', week: q.get('p') === 'week' };
 };
+/** 게임 홈에서 보는 기간 (?p=week, YYYY-MM, s 이번 시즌, js/when-view.js). 없으면 지금 화면. 모의 방에는 없음 */
+export const gameWhen = () => { const h = hashParts(), p = new URLSearchParams(h.query).get('p') ?? ''; return code() && h.game && !h.all && !new URLSearchParams(h.query).has('deep') && /^(?:week|s|\d{4}-(?:0[1-9]|1[0-2]))$/.test(p) ? p : ''; };
+/** 상세의 기간 조건에 맞는 기간 화면 */
+export const deepWhen = (t) => (t === 'w' ? 'week' : t === 's' || /^\d{4}-/.test(t ?? '') ? t : '');
 /** 카드 상세 (?deep=멤버 와 조건, js/deep-view.js). 안 보는 중이면 null. 모의 방에는 없음 */
 export const deepAsk = () => {
   const h = hashParts(), q = new URLSearchParams(h.query), id = q.get('deep') ?? '';
@@ -424,7 +428,9 @@ if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
 if (typeof document !== 'undefined' && $('gameSwitch')) {
   $('gameSwitch').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-game]');
-    const to = b ? gameHash(b.dataset.game) : '';
+    // 고른 달은 게임을 옮겨도 그대로. 주는 「우리」 의 기본이라 게임 사이에서만
+    const now = isUs() ? usMonth() : gameWhen() || deepWhen(deepAsk()?.t), keep = /^\d/.test(now) || (now === 'week' && b?.dataset.game) || (now === 's' && ['tft', 'maple'].includes(b?.dataset.game)) ? `?p=${now}` : '';
+    const to = b ? gameHash(b.dataset.game) + keep : '';
     if (!to || to === location.hash) return;
     addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true });
     location.hash = to;
