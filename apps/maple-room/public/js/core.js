@@ -394,10 +394,11 @@ export function paintSwitch(room, game) {
     + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
   // 같으면 그대로 (초점 유지)
   if (el.painted !== html) { el.innerHTML = html; el.painted = html; }
+  if (typeof dispatchEvent === 'function') dispatchEvent(new Event('kgg-room'));
 }
 // 공식 게임 아이콘 (남의 그림이라 저장소에 없음, /img/scene/icon-<게임>). 받아지면 html 에 표시해 CSS 가 선 아이콘 대신 그림
 if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
-  for (const id of ['maple', 'tft']) {
+  for (const id of Object.keys(GAME_ICON)) {
     const pic = new Image();
     pic.onload = () => document.documentElement.classList.add(`ico-${id}`);
     pic.src = `/img/scene/icon-${id}`;
@@ -419,7 +420,7 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME);state.off.clear(); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+export function showStart(text) { clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME);state.off.clear(); dispatchEvent(new Event('kgg-room')); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
 // 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
 export function showMissing(body) {
   showStart('');

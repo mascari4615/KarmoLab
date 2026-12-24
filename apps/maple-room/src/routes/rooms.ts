@@ -102,10 +102,10 @@ export function spreadArt<T extends { art: string | null }>(ranked: Array<[strin
 
 /** 롤토체스 첫 화면 재료. 그림은 모두 같은 출처 대리 경로로, 이름을 모르는 챔피언은 champs 에 없음 */
 function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
-  const champs: Record<string, { name: string; icon: string | null }> = {};
+  const champs: Record<string, { name: string; icon: string | null; cost?: number }> = {};
   for (const { u } of [...home.together.flatMap((g) => g.r), ...Object.values(home.recent).flat()]) for (const [id] of u) {
     const c = champs[id] ? undefined : store.championOf(id);
-    if (c) champs[id] = { name: c.name, icon: registerImage(c.icon, 'icon') };
+    if (c) champs[id] = { name: c.name, icon: registerImage(c.icon, 'icon'), ...(c.cost ? { cost: c.cost } : {}) };
   }
   // 배치 전 (점수 0) 은 맨 뒤, 점수가 같으면 방에 넣은 순
   const score = (m: Member) => m.series.at(-1)?.lv ?? 0;

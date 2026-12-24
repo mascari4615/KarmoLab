@@ -51,6 +51,8 @@ export interface TftChampion {
   icon: string;
   /** 큰 그림 주소. 롤 본편에 없는 유닛은 null */
   art: string | null;
+  /** 롤토체스 코스트. 롤 챔피언은 없음 */
+  cost?: number;
 }
 
 /** 두 목록 (tft-champion.json, champion.json) 에서 챔피언 표. 모양이 다르면 빈 표 */
@@ -66,6 +68,7 @@ export function championTable(tft: unknown, lol: unknown, version: string): Map<
       name: c.name,
       icon: `https://${DDRAGON_HOST}/cdn/${version}/img/tft-champion/${file}`,
       art: key ? `https://${DDRAGON_HOST}/cdn/img/champion/splash/${key}_${ART_SKIN[key] ?? 0}.jpg` : null,
+      ...(Number.isInteger(c.cost) ? { cost: c.cost } : {}),
     });
   }
   return out;

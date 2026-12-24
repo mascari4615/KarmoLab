@@ -105,7 +105,9 @@ export function unit([id, star], champs) {
   const c = champs[id];
   const stars = star > 3 ? `${star}★` : star > 1 ? '★'.repeat(star) : '';
   const name = c?.name ?? '';
-  return `<span class="h-un${star > 2 ? ' s3' : ''}" title="${esc(`${name} ${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
+  // 4, 5코스트 3성은 3성 표시 위에 빛 (up4, up5)
+  const up = star > 2 && c?.cost > 3 ? ` up${Math.min(c.cost, 5)}` : '';
+  return `<span class="h-un${star > 2 ? ' s3' : ''}${up}" title="${esc(`${name} ${up ? `${c.cost}코스트 ` : ''}${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
 }
 export const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
   + `${r.u.length ? `<div class="h-us">${r.u.map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');

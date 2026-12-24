@@ -77,10 +77,12 @@ describe('챔피언 표와 그림 주소', () => {
     assert.deepEqual(got, ['Leona', 'KSante', 'Ahri', 'Akali', 'Akali', 'MonkeyKing', 'JarvanIV', null]);
   });
   it('표의 그림 주소는 모두 대리 허용 주소, 본편에 없는 유닛은 큰 그림만 없음', () => {
-    const t = championTable({ data: { a: { id: 'DA_19_Ahri', name: '아리', image: { icon: 'DA_19_Ahri.png' } }, b: { id: 'DA_BaronNashor19', name: '내셔 남작', image: { full: 'DA_BaronNashor19.png' } }, c: { id: 1 } } }, { data: { Ahri: {} } }, '16.24.1');
+    const t = championTable({ data: { a: { id: 'DA_19_Ahri', name: '아리', cost: 4, image: { icon: 'DA_19_Ahri.png' } }, b: { id: 'DA_BaronNashor19', name: '내셔 남작', image: { full: 'DA_BaronNashor19.png' } }, c: { id: 1 } } }, { data: { Ahri: {} } }, '16.24.1');
     assert.equal(t.size, 2);
     const ahri = t.get('DA_19_Ahri')!;
     assert.equal(ahri.name, '아리');
+    assert.equal(ahri.cost, 4);
+    assert.equal('cost' in t.get('DA_BaronNashor19')!, false);
     for (const u of [ahri.icon, ahri.art, t.get('DA_BaronNashor19')!.icon, emblemUrl('GOLD', '16.24.1'), emblemUrl(null, '16.24.1')]) assert.equal(allowedImageUrl(u), u);
     assert.equal(t.get('DA_BaronNashor19')!.art, null);
     assert.equal(championTable('x', null, '16.24.1').size, 0);

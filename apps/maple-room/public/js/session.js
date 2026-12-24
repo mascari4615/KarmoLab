@@ -1,6 +1,9 @@
 // 디스코드 로그인. 계정 서버 (auth.mascari4615.com) 에서 일회용 표를 받아 우리 서버에 건넴 (src/routes/session.ts)
 // - 로그인 왕복 주소에는 # 뒤 (방 코드, 편집 키) 를 싣지 않고 이 탭의 sessionStorage 에 두었다가 되돌림
 // - 계정 서버가 안 되면 로그인만 실패하고 나머지 화면은 그대로
+import { currentGame } from './games.js';
+import { esc, state } from './core.js';
+import { faceAvatar } from './face.js';
 import { openSettings } from './settings.js';
 
 const AUTH = 'https://auth.mascari4615.com';
@@ -57,15 +60,52 @@ export function loginButton() {
   return b;
 }
 
-/** 내 설정 (settings.js). 아이콘만 */
-function settingsButton(name) {
-  const b = button('', () => openSettings(name));
-  b.className = 'kl-set';
-  b.title = '내 설정';
-  b.setAttribute('aria-label', '내 설정');
-  // Lucide settings (ISC)
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
-  return b;
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+// Lucide settings, log-out (ISC)
+const GEAR = icon('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>');
+const LEAVE = icon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>');
+
+/** 내 얼굴: 이 방에서 「이게 나」 로 고른 캐릭터나 계정의 그림. 지금 보는 게임 먼저, 없으면 이름 첫 글자 */
+function faceHtml() {
+  const mine = (state.room?.members ?? []).filter((m) => m.mine && m.image);
+  const m = mine.find((x) => (x.game ?? 'maple') === currentGame()) ?? mine[0];
+  const first = esc([...accountName][0] ?? '');
+  // 그림을 못 받을 때의 글자도 계정 이름 첫 글자
+  return m ? faceAvatar(m, null).replace(/data-fb="[^"]*"/, () => `data-fb="${first}"`) : `<span class="av" style="--c:var(--acc)" aria-hidden="true">${first}</span>`;
+}
+
+/** 얼굴 하나를 누르면 내 설정과 로그아웃. 폰의 방 메뉴 안에서는 펼친 채로 (home.css) */
+function accountMenu(name, logout) {
+  const open = button('', () => show(pop.hidden));
+  open.className = 'kl-btn';
+  open.setAttribute('aria-haspopup', 'true');
+  const pop = document.createElement('div');
+  pop.className = 'kl-pop';
+  const show = (on) => { pop.hidden = !on; open.setAttribute('aria-expanded', String(on)); };
+  // 창을 닫으면 창을 열기 전 초점으로 돌아감. 숨는 줄 대신 남아 있는 단추에 초점을 둠
+  const set = button('내 설정', () => { show(false); (open.offsetParent ? open : document.getElementById('headMenu'))?.focus(); openSettings(name); }), out = button('로그아웃', logout);
+  set.insertAdjacentHTML('afterbegin', GEAR);
+  out.insertAdjacentHTML('afterbegin', LEAVE);
+  const who = document.createElement('p');
+  who.className = 'kl-who';
+  pop.append(who, set, out);
+  let last = '';
+  const paintFace = () => {
+    const face = faceHtml();
+    if (face === last) return;
+    last = face;
+    open.innerHTML = `${face}<span>${esc(name)}</span>`;
+    who.innerHTML = `${face}<span>${esc(name)}</span>`;
+  };
+  open.title = open.ariaLabel = `${name}, 내 계정`;
+  paintFace();
+  show(false);
+  addEventListener('kgg-room', paintFace);
+  addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target) && !open.contains(e.target)) show(false); });
+  for (const el of [open, pop]) el.addEventListener('focusout', (e) => { if (e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== open) show(false); });
+  addEventListener('hashchange', () => show(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { show(false); open.focus(); } });
+  return [open, pop];
 }
 
 function note(text) {
@@ -83,13 +123,10 @@ async function paint(box, failed) {
   dispatchEvent(new Event('kgg-account'));
   if (account) {
     // KarmoGG 세션만 끝냄. 계정 서버는 이 출처에 표 받기만 허용, KarmoLab 로그인은 그대로
-    const out = button('로그아웃', async () => {
+    box.replaceChildren(...accountMenu(account.displayName, async () => {
       await fetch('api/session/logout', { ...JSON_POST, body: '{}' });
       location.reload();
-    });
-    const who = note(account.displayName);
-    who.className = 'kl-who';
-    box.replaceChildren(who, settingsButton(account.displayName), out);
+    }));
   } else if (!available) box.replaceChildren(note('로그인 일시 불가'));
   else box.replaceChildren(...(failed ? [note('로그인 실패, 다시 시도 필요')] : []), loginButton());
 }

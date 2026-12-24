@@ -76,6 +76,10 @@ describe('롤토체스 첫 화면', () => {
     assert.match(seen(html), /★★★/);
     assert.doesNotMatch(html, /undefined|null|NaN/);
   });
+  it('빛은 4, 5코스트 3성에만, 코스트를 모르면 3성 표시만', () => {
+    const cls = (cost: number | undefined, star: number) => /class="([^"]*)"/.exec(v.unit(['x', star], { x: { name: '티모', cost } }))![1];
+    assert.deepEqual([[4, 3], [5, 3], [3, 3], [5, 2], [undefined, 3]].map(([c, s]) => cls(c, s!)), ['h-un s3 up4', 'h-un s3 up5', 'h-un s3', 'h-un', 'h-un s3']);
+  });
   it('같이한 판이 없거나 기록이 없으면 빈 글', () => {
     const html = v.tftHome(tftRoom([a, b]), ui(), NOW);
     assert.match(seen(html), /이번 시즌에는 아직 없음/);
