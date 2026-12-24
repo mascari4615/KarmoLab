@@ -28,7 +28,8 @@
   <div class="count" id="count" role="timer" aria-labelledby="headline"></div>
 
   <div class="tools" id="tools">
-    <button type="button" id="test" aria-label="테스트. 30초 뒤를 자정으로 미리 보기" title="테스트. 30초 뒤를 자정으로 미리 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l7 5.5-7 5.5zM12.5 6.5l7 5.5-7 5.5z"/></svg></button>
+    <button type="button" id="test" aria-label="테스트. 자정을 미리 보기" title="테스트. 자정을 미리 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l7 5.5-7 5.5zM12.5 6.5l7 5.5-7 5.5z"/></svg></button>
+    <button type="button" id="open-settings" aria-label="설정" title="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
     <button type="button" id="fullscreen" aria-label="전체 화면" title="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/></svg></button>
     <button type="button" id="sound" aria-pressed="false" aria-label="소리 켜기" title="소리 켜기">
       <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>
@@ -50,6 +51,20 @@
   <input type="text" id="chat-text" maxlength="60" aria-label="채팅" autocomplete="off" enterkeyhint="send">
   <button type="submit" aria-label="보내기" title="보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </form>
+
+<dialog id="settings" aria-label="설정">
+  <form method="dialog" id="face">
+    <button type="submit" class="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2>숫자</h2>
+    <div class="faces">
+      <label><input type="radio" name="face" value="left"><span>남은 시간</span></label>
+      <label><input type="radio" name="face" value="dday"><span>D-DAY</span></label>
+      <label><input type="radio" name="face" value="clock"><span>현재 시간</span></label>
+    </div>
+    <h2>자정에 볼 장면</h2>
+    <div id="scenes"></div>
+  </form>
+</dialog>
 
 <p class="sr" id="status" role="status"></p>
 <script type="module" src="./app.mjs"></script>

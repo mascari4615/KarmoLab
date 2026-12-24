@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, restIndex, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
+import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
 import { SCENES, KIND_LABEL } from '../src/scenes.mjs';
 
 const at = (...args) => new Date(...args).getTime();
@@ -120,10 +120,28 @@ test('평소에는 멈춰 있고 자정 30분 전부터 이어지다 자정 장�
   assert.equal(showSlot(NEW_YEAR + FINALE_MS), null);
 });
 
-test('멈춘 장면은 한 시간마다 바뀌고 자정 장면은 새해에만', () => {
-  assert.equal(restIndex(NEW_YEAR + FINALE_MS, SCENES.length), 0);
-  const seen = new Set();
-  for (let h = 1; h < SCENES.length; h += 1) seen.add(restIndex(NEW_YEAR - h * 3600e3, SCENES.length));
-  assert.equal(seen.size, SCENES.length - 1);
-  assert.ok(!seen.has(0));
+test('자정 장면은 처음부터 나오고, 앞 장면의 순간을 자르지 않는다', () => {
+  const last = slotAt(NEW_YEAR);
+  assert.equal(showSlot(NEW_YEAR - 20000, 20.55), last);
+  assert.equal(showSlot(NEW_YEAR - 21000, 20.55), last - 1);
+  assert.equal(showSlot(NEW_YEAR - 200000, 200), last);
+  for (const s of SCENES) {
+    const lead = s.hit - (s.from || 0);
+    const before = showSlot(NEW_YEAR - lead * 1000 - 1, lead);
+    assert.ok(before < last && slotMoment(before) + 3000 <= NEW_YEAR - lead * 1000, s.id);
+  }
+});
+
+test('숫자는 고른 대로, 마지막 1분은 초를 센다', () => {
+  const target = { year: 2027, at: at(2027, 0, 1) };
+  const noon = at(2026, 11, 24, 12, 5, 9);
+  assert.equal(faceText('dday', noon, target), 'D-8');
+  assert.equal(faceText('dday', at(2026, 11, 31, 23, 50), target), 'D-1');
+  assert.equal(faceText('clock', noon, target), '12:05:09');
+  assert.equal(faceText('left', noon, target), '179:54:51');
+  for (const mode of ['left', 'dday', 'clock']) {
+    assert.equal(faceText(mode, target.at - 10000, target), '10');
+    assert.equal(faceText(mode, target.at, target), '2027');
+  }
+  assert.equal(faceText('clock', target.at + 61000, target), '00:01:01');
 });

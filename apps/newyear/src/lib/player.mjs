@@ -140,6 +140,8 @@ export class ScenePlayer {
               /* 틀을 못 얻어도 재생에는 지장 없다 */
             }
           },
+          // 자막 기능은 재생 뒤 아무 때나 올라옴. 올라올 때마다 끔
+          onApiChange: () => this.captionsOff(),
           onError: (e) => this.onPlayerError(e.data),
         },
       });
@@ -265,11 +267,6 @@ export class ScenePlayer {
       return;
     }
     this.blockedSince = 0;
-    if (state === PLAYING && !this.captionsOff) {
-      // 유튜브 자막이 화면을 덮지 않게. 계정 설정에 따라 저절로 켜지기도 함
-      this.captionsOff = true;
-      p.unloadModule?.('captions');
-    }
     this.phase = state === BUFFERING ? 'buffering' : 'playing';
     const drift = p.getCurrentTime() - pos;
     this.drift = drift;
@@ -327,6 +324,17 @@ export class ScenePlayer {
     this.forcedMute = false;
     this.blockedSince = 0;
     if (this.player && this.ready && this.pos() >= this.from()) this.applyVolume();
+  }
+
+  /** 실제로 돌고 있는 자리 (초). 아직이면 null */
+  playingPos() {
+    return this.player && this.ready && this.player.getPlayerState() === 1 ? this.player.getCurrentTime() : null;
+  }
+
+  /** 유튜브 자막 끄기. 계정 설정에 따라 저절로 켜지기도 함. 영상에 박힌 자막은 못 끔 */
+  captionsOff() {
+    this.player?.setOption?.('captions', 'track', {});
+    this.player?.unloadModule?.('captions');
   }
 
   /** 소리를 끄는 즉시. 다음 박자를 기다리지 않음 */

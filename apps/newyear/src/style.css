@@ -18,7 +18,8 @@ body {
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* ---------- 숫자 ---------- */
-.top { flex: none; position: relative; z-index: 1; display: grid; place-items: center; padding: 1.6vh var(--pad); pointer-events: none; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7)) drop-shadow(0 1px 10px rgb(0 0 0 / 0.55)); }
+.top { flex: none; position: relative; z-index: 1; display: grid; place-items: center; padding: 1.6vh var(--pad); pointer-events: none; }
+.count, .tools { filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7)) drop-shadow(0 1px 10px rgb(0 0 0 / 0.55)); }
 .top button { pointer-events: auto; }
 .count {
   font-size: clamp(44px, 9vh, 104px);
@@ -26,12 +27,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 아이콘. 마우스를 멈추면 물러남 ---------- */
+/* 평소에는 숫자가 화면의 주인공 */
+body.resting .top { position: fixed; inset: 0; padding: 0; place-content: center; }
+body.resting .count { font-size: min(18vw, 46vh); }
+body.resting .screen { display: none; }
+
+/* ---------- 아이콘. 영상이 나올 때 마우스를 멈추면 물러남 ---------- */
 .tools {
-  position: absolute;
+  position: fixed;
   right: calc(var(--pad) - 10px);
-  top: 50%;
-  translate: 0 -50%;
+  top: 24px;
   display: flex;
   align-items: center;
 }
@@ -43,10 +48,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 [aria-pressed='true'] > .when-on { display: block; }
 /* 손가락 기기에서는 숨기지 않음. 안 보이는 단추를 누르게 됨 */
 @media (hover: hover) {
-  body.idle .tools:not(:focus-within) button:not(#sound[aria-pressed='false'], #test), body.idle .tools:not(:focus-within) output { opacity: 0; }
+  body.idle:not(.resting) .tools:not(:focus-within) button:not(#sound[aria-pressed='false'], #test), body.idle:not(.resting) .tools:not(:focus-within) output { opacity: 0; }
 }
 /* 소리가 꺼져 있거나 막혔으면 소리 단추만은 남음 */
-#sound[aria-pressed='false'], #sound.blocked, #test { opacity: 1; }
+#sound[aria-pressed='false'], #sound.blocked, #test, #open-settings { opacity: 1; }
 #test:disabled { opacity: 0.3; cursor: default; }
 #sound.blocked { animation: blink 0.7s ease-in-out infinite alternate; }
 @keyframes blink { to { opacity: 0.25; } }
@@ -93,23 +98,44 @@ body.offline #people { visibility: hidden; }
 .tile.small-still .tile-still { transform: scale(1.04); }
 /* 돌기 시작하면 바로 영상 */
 .tile.live .tile-still { visibility: hidden; }
+/* ---------- 설정 ---------- */
+dialog { border: 0; padding: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); border-radius: 16px; background: #141414; color: #fff; overflow: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+dialog form { padding: 24px; }
+dialog h2 { margin: 0 0 14px; font-size: 18px; font-weight: 500; }
+dialog h3 { margin: 22px 0 10px; font-size: 14px; font-weight: 500; color: #a8a8a8; }
+dialog .close { position: sticky; top: 12px; float: right; z-index: 1; width: 40px; height: 40px; margin: -10px -10px 0 0; display: grid; place-items: center; border-radius: 50%; background: #141414; }
+dialog input { position: absolute; opacity: 0; pointer-events: none; }
+dialog label { position: relative; cursor: pointer; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; }
+.faces span { display: block; padding: 14px 18px; border-radius: 24px; background: #2a2a2a; }
+.faces input:checked + span { background: #fff; color: #000; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 10px; }
+.scenes img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #2a2a2a; }
+.scenes span { display: block; margin-top: 7px; font-size: 14px; line-height: 1.35; color: #cfcfcf; }
+.scenes input:checked + img { outline: 3px solid #fff; outline-offset: 2px; }
+.scenes input:checked ~ span { color: #fff; }
+dialog input:focus-visible ~ span { text-decoration: underline; text-underline-offset: 4px; }
+
 /* 유튜브 자체가 막힌 경우만 예외로 글을 보임. 말하지 않으면 자정에 아무것도 안 나옴 */
 body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: auto; height: auto; clip-path: none; white-space: normal; padding: 14px; text-align: center; line-height: 1.5; background: #fff; color: #000; z-index: 3; }
 
 /* 가운데 숫자와 오른쪽 단추가 부딪히는 폭부터 숫자를 왼쪽으로 */
 @media (max-width: 1200px) {
-  .top { justify-items: start; }
-  .count { font-size: min(9vh, 8vw); }
+  body:not(.resting) .top { justify-items: start; }
+  body:not(.resting) .count { font-size: min(9vh, 8vw); }
 }
 @media (max-width: 700px) {
   :root { --pad: 12px; }
-  .top { justify-items: center; padding: 12px var(--pad) 2px; }
-  .count { font-size: min(15vw, 64px); }
-  .tools { position: static; translate: none; }
+  body:not(.resting) .top { justify-items: center; padding: 60px var(--pad) 2px; }
+  body:not(.resting) .count { font-size: min(15vw, 64px); }
+  .tools { top: 10px; right: 6px; }
   .tools button { width: 40px; }
   #fullscreen { display: none; }
   .chat input { font-size: 16px; }
-  .flow { top: 124px; }
+  dialog form { padding: 24px 18px; }
+  .faces span { padding: 14px 13px; }
+  .flow { top: 132px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

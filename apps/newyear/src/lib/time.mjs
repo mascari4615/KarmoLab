@@ -24,11 +24,12 @@ export const BEAT_MS = 30000;
 export const BEAT_AFTER_MS = 15400;
 const SEOUL_MS = 9 * 3600 * 1000;
 
-/** 자정 이만큼 전부터 장면이 쉬지 않고 이어짐. 그 전에는 멈춰 있고 누른 사람에게만 한 번 */
+/** 자정 이만큼 전부터 장면이 쉬지 않고 이어짐. 그 전에는 숫자만 */
 export const SHOW_MS = 30 * 60 * 1000;
 /** 자정 장면을 끝까지 두는 시간 */
 export const FINALE_MS = 10 * 60 * 1000;
-const HOUR_MS = 3600 * 1000;
+/** 앞 장면의 그 순간이 지나고 적어도 이만큼 뒤에 자정 장면이 시작 */
+const BREATH_MS = 3000;
 
 /** 가장 가까운 한국의 새해 자정 (ms) */
 export function seoulNewYear(nowMs) {
@@ -37,19 +38,31 @@ export function seoulNewYear(nowMs) {
   return nowMs - a < b - nowMs ? a : b;
 }
 
-/** 이어서 트는 시간이면 그 차례의 번호, 아니면 null. 자정 장면에서 멈춤 */
-export function showSlot(nowMs) {
+/**
+ * 이어서 트는 시간이면 그 차례의 번호, 아니면 null
+ * 자정 장면은 영상 처음부터 나옴 (lead 는 처음부터 그 순간까지의 초). 그 앞 장면은 자정 장면이 시작할 때까지 이어짐
+ */
+export function showSlot(nowMs, lead = 0) {
   const last = seoulNewYear(nowMs) / BEAT_MS;
+  const midnight = slotMoment(last);
+  if (nowMs >= midnight + FINALE_MS) return null;
+  const finale = midnight - Math.max(lead * 1000, BEAT_MS - BEAT_AFTER_MS);
+  if (nowMs >= finale) return last;
   const slot = slotAt(nowMs);
-  if (slot < last - SHOW_MS / BEAT_MS || nowMs >= slotMoment(last) + FINALE_MS) return null;
-  return Math.min(slot, last);
+  if (slot < last - SHOW_MS / BEAT_MS) return null;
+  return Math.min(slot, last - 1, Math.floor((finale - BREATH_MS) / BEAT_MS));
 }
 
-/** 멈춰 있을 때 보일 장면의 자리. 한 시간마다 바뀌고 모두에게 같음. 자정 장면 (0) 은 새해 첫 한 시간에만 */
-export function restIndex(nowMs, count) {
-  const since = nowMs - seoulNewYear(nowMs);
-  if (since >= 0 && since < HOUR_MS) return 0;
-  return 1 + (Math.floor(nowMs / HOUR_MS) % (count - 1));
+/** 숫자 자리에 보일 글. left 남은 시간, dday 남은 날, clock 지금 시각. 마지막 1분은 무엇을 골랐든 초를 셈 */
+export function faceText(mode, nowMs, { year, at }) {
+  const left = at - nowMs;
+  if (left <= 0 && (mode !== 'clock' || left > -60000)) return String(year);
+  if (left > 60000 || left <= 0) {
+    const d = new Date(nowMs);
+    if (mode === 'clock') return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+    if (mode === 'dday') return `D-${Math.round((at - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000)}`;
+  }
+  return countText(left);
 }
 
 /** 지금 보일 차례의 번호. 1970년부터 센 30초 박자라 모두에게 같음 */
