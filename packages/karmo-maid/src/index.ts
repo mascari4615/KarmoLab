@@ -85,7 +85,8 @@ export { tactfulAttention, windowsIdleMs, type TactOptions } from './attention/t
 
 export { echoBrain, silentBrain } from './brain/echo';
 export { assistantBrain, type AssistantBrainOptions } from './brain/assistant';
-export { claudeCliBrain, type ClaudeCliBrainOptions, type PlainThinker, type SwitchableBrain } from './brain/claude-cli';
+export { claudeCliBrain, quietClaude, type ClaudeCliBrainOptions, type PlainThinker, type SwitchableBrain } from './brain/claude-cli';
+export { LiveClaude, LiveUnsupported, type LiveOptions, type LivePart, type LiveSession } from './brain/claude-live';
 export { grokCliBrain, grokJsonText, grokStreamText, type GrokCliBrainOptions } from './brain/grok-cli';
 export {
   pickBrain,
