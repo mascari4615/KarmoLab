@@ -1,5 +1,4 @@
 import { chromium } from 'playwright';
-import { untilTrue } from '../../apps/karmolab/scripts/lib/settle.mjs';
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 700, height: 800 }, deviceScaleFactor: 1 });
 const errs = [];
@@ -14,7 +13,7 @@ await p.addInitScript(() => {
   };
 });
 await p.goto('http://localhost:8777/', { waitUntil: 'networkidle' });
-await untilTrue(p, () => window.__modelDrawn || document.title === '로드 실패');
+await p.waitForFunction(() => window.__modelDrawn || document.title === '로드 실패').catch(() => errs.push('모델이 안 그려짐'));
 await p.locator('#stage').screenshot({ path: 'C:/Users/masca/work/timeto-3d/out3/live.png' });
 console.log('errors:', errs.slice(0, 5));
 await b.close();
