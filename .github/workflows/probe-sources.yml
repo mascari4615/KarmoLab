@@ -1,0 +1,14 @@
+name: Probe calendar sources
+# 한 번 쓰고 지우는 임시 워크플로. GitHub 서버에서 공식 사이트가 이름을 밝힌 요청에 답하는지만 본다. secret 을 쓰지 않는다
+on: { push: { branches: [claude/elegant-fermat-y6nabr] } }
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          for u in 'https://web-news.gryphline.com/api/bulletin' 'https://ak.hypergryph.com/api/news?category=ACTIVITY&page=1' 'https://schaledb.com/data/kr/localization.min.json'; do
+            curl -sS -m 30 -A 'mirae-calendar/1.0' -o out -w "%{http_code} %{size_download}B %{time_total}s $u\n" "$u" || true
+            head -c 160 out | tr '\n' ' '; echo; rm -f out
+          done
