@@ -1,12 +1,8 @@
-# hidden-tab 기준선 — 숨김을 안 보는 채로 이미 도는 화면들. 여기 없는 새 것만 막는다.
+# hidden-tab 기준선. 숨김을 안 보는 채로 이미 도는 화면들. 여기 없는 새 것만 막는다.
 # 숨김을 보게 하면 그 줄을 지운다. 지운 줄이 다시 나타나면 그때부터 빨강이다.
 # 둘째 칸 = 판단 끝난 예외(숨어도 계속 돌아야 하는 이유).
 # 갱신: node scripts/audit-hidden-tab-cpu.mjs --write-baseline
 src/widgets/arcade/open-rooms.ts	예외: 「나 여기 있다」를 알리는 심장박동이다. 숨었다고 멈추면 남들 화면에서 내가 나간 것으로 보인다 - 2026-08-14 확인
 src/widgets/chat.ts	예외: SSE 가 끊겼을 때의 폴백 폴링이다. 숨었다고 멈추면 덮어 둔 사이 온 말을 못 받는다 - 2026-08-14 확인
 src/widgets/font.ts	예외: 가챠 굴리는 애니메이션이라 15번 돌고 스스로 끝난다(오래 안 남는다) - 2026-08-14 확인
-src/widgets/heung/audio-engine.ts
-src/widgets/heung/heung.ts
-src/widgets/imageedit.ts
 src/widgets/tools/shared/screen-capture.ts	예외: 화면 지켜보기의 프레임 시계다. 다른 창을 보는 동안 도는 것이 이 도구의 쓰임이라 탭이 숨어도 돌아야 한다. 그래서 일부러 Worker 안 setInterval 이다(주 스레드 시계는 숨은 탭에서 1초로 늦춰진다) - 2026-09-03 확인
-src/widgets/tools/videotrim.ts	예외: 이 시계가 **녹화를 끝내는 판정**을 한다(구간 끝에 닿으면 stop). 숨었다고 멈추면 녹화가 안 끝난다 - 2026-08-14 확인

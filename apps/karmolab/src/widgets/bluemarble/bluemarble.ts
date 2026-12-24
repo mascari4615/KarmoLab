@@ -15,6 +15,7 @@
  *
  * 안 보이면 멈춘다. 켜 두는 물건이라 더 중요하다(탭이 가려지면 rAF, 받아오기 둘 다 정지).
  */
+import { download, encode } from '../tools/shared/image';
 import { t, loadNamespace, fmtRelative } from '../../lib/i18n';
 import { CITIES } from './cities';
 import { subsolar, subsolarBody, toVec, distanceKm } from './sky';
@@ -1527,14 +1528,9 @@ import { LOOK_NM, REFRESH_MS, loadSky, nearestPlane, planeSay, sameSky, type Pla
             c.font = '15px ui-monospace, monospace';
             c.fillText(t('bluemarble.card.credit'), 44, H2 - 34);
 
-            const blob = await new Promise<Blob | null>((res) => cv.toBlob(res, 'image/png'));
+            const blob = await encode(cv, 'png').catch(() => null);
             if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `earth-${new Date(clockMs()).toISOString().slice(0, 10)}.png`;
-            a.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+            download(blob, `earth-${new Date(clockMs()).toISOString().slice(0, 10)}.png`);
             say(t('bluemarble.card.saved'));
           }
 

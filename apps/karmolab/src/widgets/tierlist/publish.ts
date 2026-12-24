@@ -1,3 +1,4 @@
+import { download } from '../tools/shared/image';
 import { t } from '../../lib/i18n';
 import { isAppPath } from '../../lib/site-base';
 
@@ -411,12 +412,7 @@ import { isAppPath } from '../../lib/site-base';
     }
 
     function downloadJson(filename: string, obj: unknown) {
-        const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-        const link = document.createElement('a');
-        link.download = filename;
-        link.href = URL.createObjectURL(blob);
-        link.click();
-        URL.revokeObjectURL(link.href);
+        download(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), filename);
     }
 
     async function showJsonPreview() {
