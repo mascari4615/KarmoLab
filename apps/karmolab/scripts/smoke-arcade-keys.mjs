@@ -200,7 +200,8 @@ if (!cantRun) {
   await p.evaluate(() => localStorage.setItem('karmolab.arcade.dim', '3d'));
   const state = (f) => p.evaluate(f);
   await openGame('gomoku');
-  await p.waitForSelector('#acView canvas', { timeout: WAIT });
+  /* 3D 첫 그림은 느린 기계에서 화면을 10초 넘게 붙듦 */
+  await p.waitForSelector('#acView canvas', { timeout: Math.max(WAIT, 30000) });
   await p.waitForFunction(() => (document.querySelector('.ac-stagekeys button')?.style.width ?? '') !== '', null, { timeout: WAIT });
   const cursor = () => state(() => Number(document.querySelector('.ac-stagekeys .ac-key')?.dataset.id));
   for (let i = 0; i < 4; i += 1) await p.keyboard.press('ArrowRight');
@@ -368,15 +369,16 @@ if (!cantRun) {
       await p.keyboard.down('ArrowRight');
       await p.waitForTimeout(150);
       await p.keyboard.up('ArrowRight');
+      const shortFrames = await p.evaluate(() => window.__frameGaps.length);
       const a1 = await untilChanged(read, a0);
       await p.keyboard.down('ArrowLeft');
       await p.waitForTimeout(300);
       await p.keyboard.up('ArrowLeft');
       const a2 = await untilChanged(read, a1);
       const widest = await p.evaluate(() => Math.max(0, ...window.__frameGaps));
-      return { at0: a0, at1: a1, short: a1 - a0, long: a1 - a2, isClean: widest <= DROPPED_GAP_MS && !(await isOver()) };
+      return { at0: a0, at1: a1, short: a1 - a0, long: a1 - a2, isClean: shortFrames >= 3 && widest <= DROPPED_GAP_MS && !(await isOver()) };
     };
-    /* 느린 기계는 0.15초에 그림이 한두 장뿐이라 짧은 쪽이 크게 튐. 맞는 판이 나올 때까지 여덟 판.
+    /* 0.15초에 그림이 세 장도 안 되면 멀쩡한 놀이도 한 번 누르면 한 칸과 똑같이 보여 못 잰 판. 맞는 판이 나올 때까지 여덟 판.
        틀린 제품 (한 번 누르면 한 칸) 은 몇 판을 재도 안 맞음 */
     const isProportional = (m) => m.short > 1 && m.long > m.short * 1.5 && m.long < m.short * 2.8;
     const runs = [];

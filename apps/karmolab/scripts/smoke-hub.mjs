@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { withoutRetired } from './lib/retired-operations.mjs';
 import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
+import { WAIT } from './lib/waits.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // 앱 셸과 도구 목록은 lab 에 산다 (주소 셋 나누기 뒤). blog 기본값이라 로컬 실행이 첫 화면 없음 넷으로 빨갰음 (2026-11-02)
@@ -60,6 +61,15 @@ const untilFiltered = (page, q) =>
 const untilStyled = (target) =>
   untilTrue(target, () => [...document.querySelectorAll('link[data-deferred]')].every((l) => l.media === 'all'));
 
+/** 조용해질 때까지, 되는 만큼만. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음 */
+const calm = (target) => target.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
+/** 장 열기. 꼭 기다리는 것은 load 까지 */
+const openPage = async (target, url, timeout) => {
+  const res = await target.goto(url, { waitUntil: 'load', timeout });
+  await calm(target);
+  return res;
+};
+
 const problems = [];
 
 /* ★ **못 받은 파일이 있으면 그 기능만 조용히 죽는다** (2026-08-17, 실주소에서 뒤늦게 들켰다).
@@ -76,7 +86,7 @@ page.on('response', (r) => {
   if (hashed.test(u.split('?')[0])) return;
   notFetched.push(`${r.status()} ${u.split('/').slice(-2).join('/')}`);
 });
-const res = await page.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 30000 });
+const res = await openPage(page, `${BASE}/t/`, 30000);
 if (res.status() !== 200) problems.push(`목록 페이지가 안 열린다 (http ${res.status()})`);
 
 /* 관문에서 받다 만 것. 화면이 멀쩡해도 기능이 빠진 것이다. */
@@ -190,12 +200,12 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
       return c ? c.getAttribute('href') : null;
     });
     await page.press('#hubFind', 'Enter');
-    await page.waitForLoadState('networkidle');
+    await calm(page);
     if (!firstHref || !new URL(page.url()).pathname.startsWith(firstHref)) {
       problems.push(`걸러 놓고 엔터를 눌러도 그 도구로 안 간다 (${new URL(page.url()).pathname})`);
     }
     // 다시 목록으로 돌아와 이어서 본다 (페이지가 바뀌었으므로 손잡이를 새로 잡는다)
-    await page.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 25000 });
+    await openPage(page, `${BASE}/t/`, 25000);
     await page.waitForTimeout(500);
     find = await page.$('#hubFind');
 
@@ -216,7 +226,7 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
     /* 주소에 남는 것을 보는 자리다. 주소가 바뀔 때까지 기다린다. */
     await page.waitForFunction(() => /[?&]q=/.test(location.href), null, { timeout: 5000 }).catch(() => {});
     if (!/[?&]q=/.test(page.url())) problems.push('걸러 찾은 결과가 주소에 안 남는다');
-    const shared = await page.goto(`${BASE}/t/?q=PDF`, { waitUntil: 'networkidle', timeout: 25000 });
+    const shared = await openPage(page, `${BASE}/t/?q=PDF`, 25000);
     const readFind = () => page.evaluate(() => ({
       value: document.getElementById('hubFind')?.value || '',
       shown: [...document.querySelectorAll('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card')].filter((c) => c.getBoundingClientRect().height > 0).length
@@ -229,10 +239,7 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
     /* 한글 검색어도 마찬가지여야 한다. 이 사이트를 쓰는 사람 대부분이 한글로 친다.
      * 주소에 실릴 때 글자가 한 번 감싸지므로, 푸는 쪽이 어긋나면 **한글 링크만** 조용히 깨진다. */
     const ko = '이미지';
-    const korean = await page.goto(`${BASE}/t/?q=${encodeURIComponent(ko)}`, {
-      waitUntil: 'networkidle',
-      timeout: 25000
-    });
+    const korean = await openPage(page, `${BASE}/t/?q=${encodeURIComponent(ko)}`, 25000);
     const fromKorean = await untilRead(page, readFind, (f) => f.value === ko && f.shown > 0);
     if (korean.status() !== 200 || fromKorean.value !== ko || fromKorean.shown === 0) {
       problems.push(`한글 검색어가 붙은 주소가 깨진다 (칸="${fromKorean.value}" 보이는 카드 ${fromKorean.shown})`);
@@ -244,11 +251,11 @@ if (state.groups < 3) problems.push(`분류 묶음이 ${state.groups}개뿐이�
 if (state.firstHref) {
   // 앞 단계에서 걸러 놓은 상태로 오면 첫 카드가 숨어 있어 눌리지 않는다.
   // 거르지 않은 목록으로 돌아와서 누른다. 카드 차례가 바뀌어도 흔들리지 않는다.
-  await page.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 25000 });
+  await openPage(page, `${BASE}/t/`, 25000);
   await untilStyled(page);   // 스타일이 늦게 켜지면 누르는 사이 카드 자리가 바뀜
   await openToolList();
   await page.locator('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card:visible').first().click();
-  await page.waitForLoadState('networkidle');
+  await calm(page);
   const landed = new URL(page.url()).pathname;
   if (!landed.startsWith(state.firstHref)) problems.push(`카드를 눌렀더니 엉뚱한 곳으로 간다 (${landed})`);
 } else {
@@ -263,7 +270,7 @@ if (state.firstHref) {
 {
   const s = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const sp = await s.newPage();
-  await sp.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 30000 });
+  await openPage(sp, `${BASE}/t/`, 30000);
   await untilStyled(sp);
   await openToolList(sp);
   /* 내려가는 자리가 **문서라고 단정하지 않는다** (TASK-KL-129).
@@ -294,7 +301,7 @@ if (state.firstHref) {
  * 이미 같은 검사가 걸려 있는데 정작 관문에는 없었다. 실제로 분류 옆 숫자가 11px 이었다. */
 {
   const phone = await (await browser.newContext({ viewport: { width: 375, height: 720 } })).newPage();
-  await phone.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 30000 });
+  await openPage(phone, `${BASE}/t/`, 30000);
   await untilStyled(phone);
   await openToolList(phone);
   const m = await untilSettled(phone, () => phone.evaluate(() => {
@@ -361,7 +368,7 @@ if (state.firstHref) {
 const home = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 const homeErrs = [];
 home.on('pageerror', (e) => homeErrs.push(String(e.message).slice(0, 70)));
-const homeRes = await home.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 30000 });
+const homeRes = await openPage(home, `${BASE}/`, 30000);
 // 재움-의도: 늦게 실리는 조각이 던지는 오류(homeErrs)가 나올 틈. 안 나오는 것이 정상이라 기다릴 신호가 없음
 await home.waitForTimeout(1200);
 

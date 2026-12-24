@@ -3844,6 +3844,8 @@ await step('꾸미기 규칙. 이 칸이 이 값이면 이 색이 실제로 먹�
   await openPanel(page, 'node');
   const rbox = await page.locator('.km-canvas').boundingBox();
   await page.mouse.dblclick(rbox.x + rbox.width * 0.75, rbox.y + rbox.height * 0.35);
+  // 카드 위 이름칸이 뜬 뒤에 적음. 적는 도중에 뜨면 초점을 가져가 글자가 그 칸으로 샘
+  await page.waitForSelector('.km-inline', { timeout: ms(4000) });
   await page.waitForSelector('[data-km="fld-new"]', { timeout: ms(4000) });
   await page.fill('[data-km="edit-label"]', '규칙대상');
   await page.fill('[data-km="fld-new"]', '진영');
@@ -3903,6 +3905,7 @@ await step('카드를 다른 카드 위에 떨어뜨리면 이어진다', async 
       const el = document.querySelector('[data-km="edit-label"]');
       return !!el && el.isConnected && el.value === '';
     }, null, { timeout: ms(4000) });
+    await page.waitForSelector('.km-inline', { timeout: ms(4000) });   // 적는 도중에 뜨면 글자가 이름칸으로 샘
     await page.fill('[data-km="edit-label"]', name3);
     await page.waitForFunction((n) => [...document.querySelectorAll('.ck-node')]
       .some((el) => (el.textContent || '').includes(n)), name3, { timeout: ms(4000) });
@@ -3950,6 +3953,7 @@ await step('카드 안으로 파고들면 그 이름의 판이 열린다', async
   await page.waitForFunction(() => document.querySelectorAll('.ck-node').length === 0, null, { timeout: ms(4000) });
   const vbox = await page.locator('.km-canvas').boundingBox();
   await page.mouse.dblclick(vbox.x + vbox.width * 0.35, vbox.y + vbox.height * 0.4);
+  await page.waitForSelector('.km-inline', { timeout: ms(4000) });
   await page.waitForSelector('[data-km="node-dive"]', { timeout: ms(4000) });
   await page.fill('[data-km="edit-label"]', '마왕성');
   const mapsBefore = await page.locator('[data-km="maps"] option').count();
@@ -3974,10 +3978,10 @@ await step('본. 한 벌을 떠서 다른 맵에 찍는다', async () => {
   // 같은 덩어리를 판마다 다시 그리면 모양도 이름도 조금씩 갈린다. 본은 **맵을 건너**야 값이 있다.
   const sbox = await page.locator('.km-canvas').boundingBox();
   await page.mouse.dblclick(sbox.x + sbox.width * 0.2, sbox.y + sbox.height * 0.7);
-  await page.waitForSelector('[data-km="edit-label"]', { timeout: ms(4000) });
+  await page.waitForSelector('.km-inline', { timeout: ms(4000) });
   await page.fill('[data-km="edit-label"]', '본갑');
   await page.mouse.dblclick(sbox.x + sbox.width * 0.42, sbox.y + sbox.height * 0.7);
-  await page.waitForSelector('[data-km="edit-label"]', { timeout: ms(4000) });
+  await page.waitForSelector('.km-inline', { timeout: ms(4000) });
   await page.fill('[data-km="edit-label"]', '본을');
 
   // Shift+드래그로 둘을 고른다.
@@ -4030,7 +4034,7 @@ await step('이 카드로 오는 링크로 열면 그 카드가 골라져 있다
   await page.waitForFunction(() => document.querySelectorAll('.ck-node').length === 0, null, { timeout: ms(4000) });
   const abox = await page.locator('.km-canvas').boundingBox();
   await page.mouse.dblclick(abox.x + abox.width * 0.3, abox.y + abox.height * 0.3);
-  await page.waitForSelector('[data-km="edit-label"]', { timeout: ms(4000) });
+  await page.waitForSelector('.km-inline', { timeout: ms(4000) });
   await page.fill('[data-km="edit-label"]', '가리킨카드');
   // 링크는 **만들자마자 골라져 있는 그 카드**로 뽑는다. 다시 고르러 가면 어느 카드가 골렸나에
   // 기대게 되고, 그 기대가 틀리면 검사가 엉뚱한 카드를 가리킨다(실제로 그렇게 한 번 틀렸다).
@@ -4280,7 +4284,7 @@ await step('카드를 두 번 누르면 이름을 그 자리에서 고친다 (En
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
   const box = await m.locator('.km-canvas').boundingBox();
   await m.mouse.dblclick(box.x + box.width * 0.4, box.y + box.height * 0.4);
-  await m.waitForSelector('[data-km="edit-label"]', { timeout: ms(4000) });
+  await m.waitForSelector('.km-inline', { timeout: ms(4000) });
   await m.fill('[data-km="edit-label"]', '고칠카드');
   await m.waitForFunction(() => [...document.querySelectorAll('.ck-node text')]
     .some((t) => (t.textContent || '').includes('고칠카드')), null, { timeout: ms(4000) });
