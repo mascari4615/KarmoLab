@@ -1,5 +1,5 @@
 // 전체 기록 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-all.test.ts). 붙이기와 누르기는 home.js, 모양은 css/all.css
-// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 비교 (승패 없이 경험치 차이)
+// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 비교 (승패 없이 경험치 차이), 챌섭 (시즌 공략, challengers-view.js)
 // - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
 import { esc, visible, lastPoint, state, allHash, gameHash, viewHash } from './core.js';
@@ -7,11 +7,12 @@ import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
 import { filters, DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { challengersPage } from './challengers-view.js';
 export { dailyGains };
 
 export const PAGES = {
   tft: [['recent', '최근'], ['board', '순위표'], ['games', '같이한 판'], ['versus', '맞대결']],
-  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '비교']],
+  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '비교'], ['guide', '챌섭']],
 };
 /** 모르는 이름이면 첫 쪽 */
 export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? view : PAGES[game][0][0]);
@@ -329,6 +330,8 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
     const chips = modeSwitch(ui.mode, list.length), kinds = kindSwitch(part.kind, part.shared);
     return top + modes(chips + filters(ui, kinds + by)) + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, { ...ui, kind: part.kind }, now);
   }
+  // 공략이라 친구가 없는 방과 계산 중에도 보임
+  if (page === 'guide') return top + challengersPage(visible(), now);
   const { people: every, on, chips } = byRealm(visible().filter((m) => m.series.length), ui);
   const people = every.length ? byPerson(room, mapleOrder(every, d && !d.error ? d : null), ui).list : every;
   if (!people.length) return top + emptyHome('maple');
