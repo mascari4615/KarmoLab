@@ -4,7 +4,8 @@
  * - 경로는 js, css, fonts 폴더 아래 확장자 맞는 파일만. 점으로 시작하는 조각, 역슬래시 거절
  * - 캐시 깨기: 빌드 id (js, css 내용 해시 12자) 를 경로에 넣어 /v/<id>/js/..., /v/<id>/css/..., /v/<id>/fonts/... 로 서빙.
  *   index.html 은 매번 그 경로로 바꿔 내보내고 no-store. 모듈의 상대 import 와 css 의 상대 url 은 같은 접두를 따라감.
- *   지금 id 의 경로는 1년 immutable (앞단 캐시가 옛 파일을 붙잡지 않게 주소 자체가 바뀜). 옛 id 로 온 요청은 지금 파일을 no-cache 로
+ *   지금 id 의 경로는 1년 immutable (앞단 캐시가 옛 파일을 붙잡지 않게 주소 자체가 바뀜). 옛 id 로 온 요청은 지금 파일을 no-cache 로,
+ *   이번 배포로 없어진 모듈이면 새 화면으로 다시 여는 모듈을 (RELOAD)
  * - 접두 없는 /js/..., /css/..., /fonts/... 도 그대로 서빙 (no-cache, 글꼴은 1년). 배포 직전에 받은 옛 셸 대비
  */
 import fs from 'node:fs';
@@ -21,6 +22,17 @@ const ASSET_TYPES: Record<string, { dir: string; ext: string; type: string; cach
   // 글꼴은 파일 이름이 바뀌지 않는 한 그대로라 접두 없이도 1년 (바꿀 때는 이름을 바꿈)
   fonts: { dir: 'fonts', ext: '.woff2', type: 'font/woff2', cache: IMMUTABLE },
 };
+
+/**
+ * 배포 전에 열어 둔 탭이 나중에 받는 모듈 (캐릭터 상세 등) 을 찾는데 그 파일이 없어졌을 때. 주소 (#) 는 그대로라 보던 곳이 새 화면으로 열림.
+ * 옛 id 하나에 한 번만: 다시 열어도 옛 셸이 오면 끝없이 돌지 않고 실패로 두어 화면이 알림을 띄움
+ */
+const RELOAD = `const id = import.meta.url.split('/v/')[1].slice(0, 12), key = 'maple-room-old-build';
+if (sessionStorage.getItem(key) === id) throw new Error('old build');
+sessionStorage.setItem(key, id);
+location.reload();
+await new Promise(() => {});
+`;
 
 const SAFE_PART = /^[a-z0-9][a-z0-9._-]*$/i;
 const BUILD_ID = /^[a-f0-9]{12}$/;
@@ -134,9 +146,16 @@ export function staticRoute(publicDir: string, build: () => string = assetBuild(
     if (!parts.every((p) => SAFE_PART.test(p)) || !parts.at(-1)!.endsWith(asset.ext)) return false;
     const file = path.resolve(root, ...parts);
     if (!file.startsWith(path.join(root, asset.dir) + path.sep)) return false;
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+    const found = fs.existsSync(file) && fs.statSync(file).isFile();
+    const gone = !found && parts !== rawParts && !current && asset === ASSET_TYPES.js;
+    if (!found && !gone) return false;
     if (method !== 'GET' && method !== 'HEAD') {
       send(res, 405, { error: 'method' });
+      return true;
+    }
+    if (gone) {
+      res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': asset.type, 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(RELOAD) });
+      res.end(method === 'HEAD' ? undefined : RELOAD);
       return true;
     }
     const cache = current ? IMMUTABLE : asset.cache;
