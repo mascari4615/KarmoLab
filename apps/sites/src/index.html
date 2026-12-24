@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- 만든 사이트와 서비스 소개 한 장. 한 줄은 그 사이트가 스스로 쓰는 말만, 그림은 그 서비스의 캐릭터나 아이콘 (img).
+     네 칸이 창을 채우고, 가리킨 칸이 넓어짐 (memo systems/sites-page.md).
+     KarmoGG 는 롤토체스 키 심사 중이라 넣지 않음 (심사 중 공개 이용 금지. memo projects/maple-room/service-launch-prep.md) -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mascari4615 사이트</title>
+<meta property="og:title" content="Mascari4615 사이트">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sites.mascari4615.com/">
+<meta property="og:image" content="https://sites.mascari4615.com/img/yawn-night-1440.webp">
+<meta name="description" content="마녀: 귀찮아!, KarmoLab, KarmoEdit, 올해의 막차">
+<link rel="canonical" href="https://sites.mascari4615.com/">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c0f16;color:#fff}
+body{font:16px/1.5 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",system-ui,sans-serif;word-break:keep-all;display:flex;flex-direction:column}
+a{color:inherit;text-decoration:none}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+main{flex:1;display:flex;min-height:0}
+.site{container-type:inline-size;position:relative;flex:1;min-width:0;overflow:hidden;transition:flex-grow .45s cubic-bezier(.2,.7,.2,1)}
+main:not(:hover) .wm,.site:hover,.site:focus-visible{flex-grow:2.6}
+main:has(:focus-visible) .site:not(:focus-visible){flex-grow:1}
+.site::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(8,10,18,.85))}
+.site:focus-visible{outline:3px solid #fff;outline-offset:-6px}
+.wm{background:url(/img/yawn-night-1440.webp) 60% 30%/cover}
+.lab{background:url(/img/sky-twilight.webp) center/cover}
+.edit{background:url(/img/sky-dusk.webp) center/cover}
+.last{background:#000}
+.site img{position:absolute;left:50%}
+.lab img{bottom:0;height:92%;width:auto;transform:translateX(-50%)}
+.edit img{top:38%;width:min(62%,220px);height:auto;transform:translate(-50%,-50%);filter:invert(1) hue-rotate(180deg)}
+#left{position:absolute;inset:38% 0 auto;text-align:center;font-size:min(3.4vw,52px);line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;transform:translateY(-50%)}
+.text{position:absolute;z-index:1;left:28px;right:16px;bottom:24px;white-space:nowrap}
+.text b{display:block;font-size:min(2.6vw,32px);line-height:1.25;font-weight:900}
+.text span{display:block;opacity:0;transition:opacity .3s}
+@container (min-width:320px){.text span{opacity:1}}
+nav{display:flex;flex-wrap:wrap;gap:0 28px;padding:6px 28px}
+nav a{padding:10px 0;font-weight:700}
+nav a:hover{text-decoration:underline}
+nav a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:700px){
+main{flex-direction:column}.site{flex-grow:1!important;min-height:130px}
+.wm{background-position:50% 22%}
+.text{left:20px;bottom:14px}.text b{font-size:25px}.text span{font-size:14px}
+.lab img{bottom:auto;top:4%;height:190%;left:76%}.edit img{width:92px;left:80%;top:46%}
+#left{inset:26% auto auto 20px;font-size:36px}
+nav{padding:4px 20px;gap:0 22px}}
+@media(prefers-reduced-motion:reduce){.site,.text span{transition:none}}
+</style></head><body>
+<h1>Mascari4615</h1>
+<main>
+  <a class="site wm" href="https://wm.mascari4615.com/"><div class="text"><b>마녀: 귀찮아!</b><span>숲속 마녀 욘과 인형들의 이야기</span></div></a>
+  <a class="site lab" href="https://lab.mascari4615.com/"><img src="/img/mascot-karmolab-running.webp" alt="" width="1024" height="1536"><div class="text"><b>KarmoLab</b><span>손에 잡히는 도구들이 있는 작업실</span></div></a>
+  <a class="site edit" href="https://edit.mascari4615.com/"><img src="/img/karmo-edit.png" alt="" width="256" height="256"><div class="text"><b>KarmoEdit</b><span>이미지, 영상, 소리, 자막 도구</span></div></a>
+  <a class="site last" href="https://arrivederci.mascari4615.com/"><strong id="left" aria-hidden="true"></strong><div class="text"><b>올해의 막차</b><span>새해 자정 정각에 그 장면이 터집니다</span></div></a>
+</main>
+<nav aria-label="링크"><a href="https://blog.mascari4615.com/">Blog</a><a href="https://blog.mascari4615.com/about/">소개</a><a href="https://help.mascari4615.com/">고객센터</a><a href="https://github.com/Mascari4615">GitHub</a></nav>
+<script>
+// 새해까지 남은 시간 (기기 시간대). 새해가 되면 다음 해로
+const left = document.getElementById('left');
+const pad = (n) => String(n).padStart(2, '0');
+function show() {
+  const now = new Date();
+  const s = Math.floor((new Date(now.getFullYear() + 1, 0, 1) - now) / 1000);
+  left.textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+}
+show();
+setInterval(show, 250);
+</script>
+</body></html>

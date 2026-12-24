@@ -18,8 +18,9 @@ export const moveGap = (people) => Math.max(MOVE_GAP_MS, people * MOVE_GAP_EACH_
 export const retryGap = (tries, luck) => Math.min(RETRY_MAX_MS, 1000 * 2 ** tries) * (0.5 + luck / 2);
 
 /** 방 연결. 끊기면 간격을 늘려 가며 다시 */
-export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
+export function joinRoom(key, { onHello, onMoves, onChat, onRefuse, onState }) {
   let ws = null;
+  let retry = 0;
   let tries = 0;
   let heard = 0;
   let pending = null;
@@ -28,12 +29,16 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
   let timer = 0;
 
   function connect() {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room`);
+    const mine = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room?r=${encodeURIComponent(key)}`);
+    ws = mine;
+    // 방을 옮긴 뒤 늦게 온 앞 방의 말은 버림
     ws.onopen = () => {
+      if (ws !== mine) return;
       heard = performance.now();
       onState(true);
     };
     ws.onmessage = (e) => {
+      if (ws !== mine) return;
       heard = performance.now();
       if (e.data === 'pong') return;
       const d = JSON.parse(e.data);
@@ -48,9 +53,10 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
       else if (d.t === 'no') onRefuse();
     };
     ws.onclose = () => {
+      if (ws !== mine) return;
       onState(false);
       tries += 1;
-      setTimeout(connect, retryGap(tries, Math.random()));
+      retry = setTimeout(connect, retryGap(tries, Math.random()));
     };
   }
   const open = () => ws?.readyState === WebSocket.OPEN;
@@ -62,6 +68,21 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
   connect();
 
   return {
+    /** 다른 방으로 */
+    go(next) {
+      const old = ws;
+      key = next;
+      ws = null;
+      tries = 0;
+      sent = '';
+      people = 1;
+      clearTimeout(retry);
+      clearTimeout(timer);
+      timer = 0;
+      onState(false);
+      old?.close();
+      connect();
+    },
     move(p) {
       pending = p;
       if (timer) return;

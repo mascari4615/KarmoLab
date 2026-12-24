@@ -1,7 +1,9 @@
 /**
  * 올해의 막차. 화면 조립과 상태.
- * 평소에는 숫자만. 큰 화면 하나에 같은 때에는 모두가 같은 장면을 보고, 자정 장면만 각자 고를 수 있음
+ * 방은 시간과 영상으로 정해지고 (lib/room.mjs) 주소 ?r= 에 담김. 기본은 새해 방. 사람, 커서, 채팅은 방마다 따로
+ * 평소에는 숫자만. 큰 화면 하나에 같은 때에는 모두가 같은 장면을 보고, 자정 장면만 방마다 다름
  * 자정 30분 전부터는 30초마다 다음 장면의 그 순간이 이어지고 자정 장면에서 끝남. 다음 장면은 뒤에서 소리 없이 미리 돎
+ * 시간을 직접 정한 방은 그 시간에 영상 하나만 나옴
  * 테스트 단추는 고른 장면을 바로 틀고 그 순간을 자정으로 침. 누른 사람에게만
  * 시각 계산과 차례 lib/time.mjs, 재생 맞추기 lib/player.mjs, 커서와 채팅 lib/together.mjs (방은 worker/), 시계 보정 lib/clock.mjs
  */
@@ -10,6 +12,7 @@ import { targetFor, faceText, showSlot, slotMoment, sceneIndex, standIn, leadSec
 import { joinRoom, createCursors, createFlow, STAGE_W, STAGE_H } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi, YT_DOWN } from './lib/player.mjs';
 import { measureClock } from './lib/clock.mjs';
+import { HOME, ROOM_KEEP_MS, readRoom, roomKey, ownScene, videoIdOf, secondsOf } from './lib/room.mjs';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -32,8 +35,14 @@ const store = {
 const IDLE_MS = 2500;
 const CLOCK_GAP_MS = 60 * 60 * 1000; // 시계를 다시 재는 간격. 잴 때마다 요청 5번이고 하루 무료 요청은 계정 전체가 10만 번
 const CLOCK_BACK_MS = 10 * 60 * 1000; // 탭으로 돌아왔을 때는 이만큼 지났을 때만
-const TEST_SEC = 30; // 테스트에서 앞부분이 이보다 긴 영상은 그 순간 이만큼 앞부터
+const TEST_SECS = [30, 10, 5, 3]; // 테스트를 그 순간 몇 초 앞부터 틀지. 앞부분이 짧은 영상은 처음부터
 const TEST_WAIT_MS = 12000; // 영상이 이만큼 안 나오면 숫자만이라도 셈
+
+/** 주소에 적힌 방. 없으면 지난번에 고른 새해 방, 그것도 없으면 기본 방 */
+function firstRoom() {
+  const asked = new URLSearchParams(location.search).get('r');
+  return readRoom(asked, Date.now()) || readRoom(`ny.${store.read('newyear.scene', '')}`, Date.now()) || readRoom(HOME, Date.now());
+}
 
 const state = {
   offset: 0,
@@ -47,12 +56,16 @@ const state = {
   others: store.read('newyear.others', true) !== false,
   /** 테스트를 누른 때 (performance.now). 테스트가 아니면 0 */
   testing: 0,
+  /** 테스트를 몇 초 앞부터 틀지 */
+  testSec: TEST_SECS.find((x) => x === store.read('newyear.test', 0)) || TEST_SECS[0],
   /** 테스트의 자정. 영상이 돌기 시작해야 정해지고 그 전에는 0 */
   testAt: 0,
-  /** left 남은 시간, dday, clock 지금 시각 */
-  face: ['dday', 'clock'].includes(store.read('newyear.face', 'left')) ? store.read('newyear.face', 'left') : 'left',
-  /** 자정에 볼 장면의 자리 */
-  pick: Math.max(0, SCENES.findIndex((x) => x.id === store.read('newyear.scene', ''))),
+  /** 테스트 영상이 마지막으로 돌고 있던 때 */
+  testSeen: 0,
+  /** left 남은 시간, clock 지금 시각 */
+  face: store.read('newyear.face', 'left') === 'clock' ? 'clock' : 'left',
+  /** 지금 있는 방 { key, at, scene }. at 은 그 순간, 새해면 null */
+  room: firstRoom(),
   arrived: null,
   ytDown: false,
 };
@@ -69,11 +82,16 @@ const cursors = createCursors($('cursors'));
 const flow = createFlow($('flow'));
 
 const now = () => Date.now() + state.offset;
-const realTarget = () => targetFor(now());
+/** 방의 그 순간 { at, done, year }. done 은 그 순간부터 보일 글, year 는 새해 방에만 */
+const realTarget = () => {
+  if (state.room.at !== null) return { at: state.room.at, done: timeText(state.room.at) };
+  const t = targetFor(now());
+  return { ...t, done: String(t.year) };
+};
 /** 테스트에 쓸 장면. 앞부분이 길면 줄임. 유튜브는 초 단위로만 시작하므로 정수로 */
-const testScene = (scene) => ({ ...scene, from: Math.floor(Math.max(scene.from || 0, scene.hit - TEST_SEC)) });
+const testScene = (scene) => ({ ...scene, from: Math.floor(Math.max(scene.from || 0, scene.hit - state.testSec)) });
 /** 영상이 아직 안 돌면 첫머리에 멈춰 있는 자정 (1ms 는 반올림으로 출발 전이 되지 않게) */
-const testMoment = () => state.testAt || now() + leadSeconds(testScene(SCENES[pickIndex()])) * 1000 - 1;
+const testMoment = () => state.testAt || now() + leadSeconds(testScene(pickScene())) * 1000 - 1;
 /** 숫자가 세는 자정. 테스트 중이면 테스트의 자정 */
 const shownTarget = () => (state.testing ? { ...realTarget(), at: testMoment() } : realTarget());
 const currentTile = () => tiles.get(current);
@@ -91,13 +109,24 @@ const shake = (el) => {
 
 /* ---------- 숫자 ---------- */
 
+/** 시각을 짧게. 오늘이면 시각만 */
+function timeText(ms) {
+  const d = new Date(ms);
+  return d.toLocaleString('ko', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', ...(d.toDateString() === new Date().toDateString() ? {} : { month: 'long', day: 'numeric' }) });
+}
+
+function headlineText({ year, done }, arrived) {
+  if (year) return arrived ? `${year}년입니다. 새해 복 많이 받으세요` : `${year}년까지 남은 시간`;
+  return arrived ? done : `${done}까지 남은 시간`;
+}
+
 let shownCount = '';
 function renderCount() {
   const target = shownTarget();
   const arrived = target.at <= now();
   if (arrived !== state.arrived) {
     state.arrived = arrived;
-    $('headline').textContent = arrived ? `${target.year}년입니다. 새해 복 많이 받으세요` : `${target.year}년까지 남은 시간`;
+    $('headline').textContent = headlineText(target, arrived);
   }
   const text = faceText(state.testing ? 'left' : state.face, now(), target);
   if (text === shownCount) return;
@@ -119,8 +148,11 @@ const stillUrl = (scene) => `https://i.ytimg.com/vi/${scene.videoId}/mq${scene.s
 
 const skip = (i) => dead.has(SCENES[i].id);
 /** 고른 장면. 못 트는 것이면 다른 것 */
-const pickIndex = () => standIn(state.pick, SCENES.length, skip);
-const pickLead = () => leadSeconds(SCENES[pickIndex()]);
+const pickScene = () => (dead.has(state.room.scene.id) ? SCENES[standIn(Math.max(0, SCENES.indexOf(state.room.scene)), SCENES.length, skip)] : state.room.scene);
+const pickLead = () => leadSeconds(pickScene());
+const slotScene = (slot) => SCENES[sceneIndex(slot, SCENES.length, skip)];
+/** 이어 트는 시간에 t 에 나올 차례 */
+const showAt = (t) => showSlot(t, pickLead(), (slot) => leadSeconds(slotScene(slot)));
 
 /** target 은 그 순간이 올 시각을 주는 함수 */
 function makeTile(key, scene, target) {
@@ -146,17 +178,29 @@ function dropTile(t) {
 /** 지금 보일 것과 뒤에 준비할 것 */
 function wanted() {
   const t = now();
-  if (state.testing) return [['test', testScene(SCENES[pickIndex()]), testMoment]];
-  const slot = showSlot(t, pickLead());
-  const next = showSlot(t + BEAT_MS, pickLead());
+  if (state.testing) return [['test', testScene(pickScene()), testMoment]];
+  const { at } = state.room;
+  // 시간을 정한 방은 그 영상 하나. 시작하기 전에 미리 준비
+  if (at !== null) return onAir(t) || onAir(t + BEAT_MS) ? [['room', pickScene(), () => at]] : [];
+  const slot = showAt(t);
+  // 바로 다음에 나올 차례. 한 박자 뒤만 보면 늦게 들어오는 짧은 장면을 건너뛰고 그다음 것을 준비함
+  let next = slot;
+  for (let ahead = 1000; next === slot && ahead <= BEAT_MS; ahead += 1000) next = showAt(t + ahead);
   return [...new Set([slot, next])].filter((x) => x !== null).map((x) => {
     const midnight = slotMoment(x) === seoulNewYear(t);
-    return [`s${x}`, SCENES[midnight ? pickIndex() : sceneIndex(x, SCENES.length, skip)], () => slotMoment(x)];
+    return [`s${x}`, midnight ? pickScene() : slotScene(x), () => slotMoment(x)];
   });
 }
 
+/** t 에 영상이 보일 때인가 */
+function onAir(t) {
+  const { at } = state.room;
+  if (at === null) return showAt(t) !== null;
+  return t >= at - pickLead() * 1000 && t < at + ROOM_KEEP_MS;
+}
+
 /** 테스트를 누를 수 있나. 진짜로 이어 틀 때와 그 직전에는 끼어들지 않음 */
-const testable = () => showSlot(now(), pickLead()) === null && showSlot(now() + 2 * BEAT_MS, pickLead()) === null;
+const testable = () => !onAir(now()) && !onAir(now() + 2 * BEAT_MS);
 
 function endTest() {
   state.testing = 0;
@@ -173,9 +217,14 @@ function fixTest(t) {
 }
 
 function syncTiles() {
-  // 테스트는 여운까지 보이고 저절로 끝남
-  if (state.testAt && now() > state.testAt + BEAT_AFTER_MS) endTest();
-  $('test').disabled = Boolean(state.testing);
+  // 테스트는 영상이 끝나면 끝남. 영상이 안 도는 채로 그 순간이 지났으면 숫자만 보이고 끝남
+  const test = tiles.get('test')?.player;
+  if (test && test.playingPos() !== null) state.testSeen = performance.now();
+  const stuck = now() > state.testAt + BEAT_AFTER_MS && performance.now() - state.testSeen > TEST_WAIT_MS;
+  // 긴 영상을 보는 중에 진짜로 이어 틀 때가 오면 비켜 줌
+  if (state.testing && ((state.testAt && (test?.phase === 'ended' || stuck)) || !testable())) endTest();
+  $('test').classList.toggle('running', Boolean(state.testing));
+  label($('test'), state.testing ? '테스트 끝내기' : '테스트. 자정을 미리 보기');
   $('test').hidden = !state.testing && !testable();
   for (const t of [...tiles.values()]) {
     if (!t.player.error) continue;
@@ -188,9 +237,10 @@ function syncTiles() {
   for (const t of [...tiles.values()]) if (!list.some(([key]) => key === t.key)) dropTile(t);
   for (const [key, scene, target] of list) if (!tiles.has(key)) tiles.set(key, makeTile(key, scene, target));
   // 준비만 하는 첫 장면은 아직 보이지 않음
-  current = state.testing || showSlot(now(), pickLead()) !== null ? list[0][0] : null;
+  current = state.testing || onAir(now()) ? list[0][0] : null;
   const t = currentTile();
-  document.body.classList.toggle('resting', !t);
+  // 영상이 다 끝나면 검은 화면 대신 숫자를 크게
+  document.body.classList.toggle('resting', !t || t.player.phase === 'ended');
   for (const x of tiles.values()) x.el.classList.toggle('on', x === t);
   const name = t ? (t.scene.work ? `${t.scene.title}, ${t.scene.work}` : t.scene.title) : '영상';
   if ($('stage').getAttribute('aria-label') !== name) $('stage').setAttribute('aria-label', name);
@@ -306,19 +356,96 @@ function startTest(again = false) {
 
 /* ---------- 설정 ---------- */
 
-function buildSettings() {
+function openSettings() {
+  $('face').elements.namedItem('face').value = state.face;
+  $('face').elements.namedItem('test').value = String(state.testSec);
+  $('settings').showModal();
+}
+
+function onSetting(e) {
+  if (e.target.name === 'face') {
+    state.face = e.target.value;
+    store.write('newyear.face', state.face);
+    renderCount();
+  } else if (e.target.name === 'test') {
+    state.testSec = Number(e.target.value);
+    store.write('newyear.test', state.testSec);
+  }
+}
+
+/* ---------- 방 ---------- */
+
+const ROOMS_MS = 15000; // 열어 둔 목록을 새로 받는 간격
+
+function showRoomUrl(replace) {
+  const url = state.room.key === HOME ? '/' : `/?r=${state.room.key}`;
+  history[replace ? 'replaceState' : 'pushState'](null, '', url);
+}
+
+function enterRoom(next) {
+  if (next.key === state.room.key) return;
+  state.room = next;
+  if (next.at === null && !next.scene.own) store.write('newyear.scene', next.scene.id);
+  endTest();
+  state.arrived = null;
+  for (const t of [...tiles.values()]) dropTile(t);
+  room.go(next.key);
+  tick();
+}
+
+function moveTo(next) {
+  if (next.key !== state.room.key) {
+    enterRoom(next);
+    showRoomUrl(false);
+  }
+  $('rooms').close();
+}
+
+/** 지금 사람이 있는 방. 새해 기본 방과 내가 있는 방은 비어도 보임 */
+async function loadRooms() {
+  let list = [];
+  try {
+    const res = await fetch('/api/rooms', { cache: 'no-store' });
+    if (res.ok) list = await res.json();
+  } catch {
+    /* 못 받으면 늘 보이는 방만 */
+  }
+  const people = new Map(list.map(({ key, n }) => [key, n]));
+  const here = state.room.key;
+  people.set(here, Math.max(people.get(here) || 0, Number($('people').textContent)));
+  const keys = [...new Set([here, HOME, ...people.keys()])];
+  $('room-list').replaceChildren(...keys.map((key) => [key, readRoom(key, now())]).filter(([, r]) => r).map(([key, r]) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'room';
+    if (key === here) row.setAttribute('aria-current', 'true');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = stillUrl(r.scene);
+    const when = document.createElement('b');
+    when.textContent = r.at === null ? '새해' : timeText(r.at);
+    const title = document.createElement('span');
+    title.textContent = r.scene.title;
+    const n = document.createElement('i');
+    n.textContent = `${people.get(key) || 0}명`;
+    row.append(img, when, title, n);
+    row.addEventListener('click', () => moveTo(r));
+    return row;
+  }));
+}
+
+function buildScenes() {
   const list = $('scenes');
   for (const [kind, name] of Object.entries(KIND_LABEL)) {
     const group = document.createElement('div');
     group.className = 'scenes';
-    for (const [i, scene] of SCENES.entries()) {
+    for (const scene of SCENES) {
       if (scene.kind !== kind) continue;
       const card = document.createElement('label');
       const radio = document.createElement('input');
       radio.type = 'radio';
       radio.name = 'scene';
-      radio.value = String(i);
-      radio.checked = i === state.pick;
+      radio.value = scene.id;
       const img = document.createElement('img');
       img.loading = 'lazy';
       img.alt = '';
@@ -335,24 +462,63 @@ function buildSettings() {
   }
 }
 
-function openSettings() {
-  if (!$('scenes').childElementCount) buildSettings();
-  $('face').elements.namedItem('face').value = state.face;
-  $('settings').showModal();
+/** datetime-local 칸에 넣을 글 (기기 시간대) */
+const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+let roomsTimer = 0;
+function openRooms() {
+  if (!$('scenes').childElementCount) buildScenes();
+  const box = $('make').elements;
+  const { at, scene } = state.room;
+  box.namedItem('when').value = at === null ? 'ny' : 'own';
+  $('make-at').value = localInput(at ?? Math.ceil(now() / 3600000) * 3600000);
+  $('make-at').min = localInput(now());
+  box.namedItem('scene').value = scene.own ? 'own' : scene.id;
+  $('make-url').value = scene.own ? `https://youtu.be/${scene.videoId}` : '';
+  $('make-hit').value = scene.own ? `${Math.floor(scene.hit / 60)}:${(scene.hit % 60).toFixed(1).padStart(4, '0')}` : '';
+  loadRooms();
+  clearInterval(roomsTimer);
+  roomsTimer = setInterval(() => ($('rooms').open ? document.visibilityState === 'visible' && loadRooms() : clearInterval(roomsTimer)), ROOMS_MS);
+  $('rooms').showModal();
 }
 
-function onSetting(e) {
-  if (e.target.name === 'face') {
-    state.face = e.target.value;
-    store.write('newyear.face', state.face);
-    renderCount();
-  } else if (e.target.name === 'scene') {
-    state.pick = Number(e.target.value);
-    store.write('newyear.scene', SCENES[state.pick].id);
-    // 이미 준비한 자정 장면은 새로 고른 것으로
-    for (const t of [...tiles.values()]) if (slotMoment(Number(t.key.slice(1))) === seoulNewYear(now())) dropTile(t);
-    tick();
+/** 칸 옆에 까닭을 띄움 */
+function wrong(input, text) {
+  input.setCustomValidity(text);
+  input.reportValidity();
+}
+
+async function makeRoom(e) {
+  e.preventDefault();
+  const box = $('make').elements;
+  let at = null;
+  if (box.namedItem('when').value === 'own') {
+    at = new Date($('make-at').value).getTime();
+    if (!(at > now())) return wrong($('make-at'), '지금보다 뒤의 시간을 골라 주세요');
   }
+  let scene = SCENES.find((x) => x.id === box.namedItem('scene').value);
+  if (!scene) {
+    const id = videoIdOf($('make-url').value);
+    if (!id) return wrong($('make-url'), '유튜브 영상 주소를 넣어 주세요');
+    const hit = secondsOf($('make-hit').value);
+    scene = hit === null ? null : ownScene(id, hit);
+    if (!scene) return wrong($('make-hit'), '1:23.4 처럼 적어 주세요');
+    const res = await fetch(`/api/video?id=${id}`).then((r) => r.json()).catch(() => ({ ok: true }));
+    if (!res.ok) return wrong($('make-url'), '다른 사이트에서 틀 수 없는 영상입니다');
+  }
+  const next = readRoom(roomKey(at, scene), now());
+  if (!next) return wrong($('make-at'), '1년 안의 시간을 골라 주세요');
+  moveTo(next);
+}
+
+async function copyRoom() {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('copy').textContent = '복사했습니다';
+  } catch {
+    $('copy').textContent = location.href;
+  }
+  setTimeout(() => ($('copy').textContent = '이 방 주소 복사'), 3000);
 }
 
 function wake() {
@@ -375,7 +541,7 @@ function showPeople(n) {
 }
 
 function startRoom() {
-  room = joinRoom({
+  room = joinRoom(state.room.key, {
     onHello(d) {
       cursors.hello(d);
       showPeople(d.n);
@@ -433,6 +599,7 @@ function onKey(e) {
 
 function start() {
   setOthers(state.others);
+  showRoomUrl(true);
   startRoom();
   const stage = $('stage');
   for (const type of ['pointermove', 'pointerdown']) {
@@ -444,11 +611,20 @@ function start() {
   }
   // 화면을 누르면 소리만 켜짐. 끄는 것은 단추로만 (실수로 자정에 끄지 않게)
   stage.addEventListener('click', () => (!state.soundOn || currentTile()?.player.forcedMute) && setSound(true));
-  $('test').addEventListener('click', () => startTest());
+  $('test').addEventListener('click', () => {
+    if (!state.testing) return startTest();
+    endTest();
+    tick();
+  });
   $('open-settings').addEventListener('click', openSettings);
   $('settings').addEventListener('change', onSetting);
+  $('open-rooms').addEventListener('click', openRooms);
+  $('make').addEventListener('submit', makeRoom);
+  $('make').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
+  $('copy').addEventListener('click', copyRoom);
   // 바깥을 눌러도 닫힘
-  $('settings').addEventListener('click', (e) => e.target === $('settings') && $('settings').close());
+  for (const box of document.querySelectorAll('dialog')) box.addEventListener('click', (e) => e.target === box && box.close());
+  window.addEventListener('popstate', () => enterRoom(readRoom(new URLSearchParams(location.search).get('r') || HOME, now()) || readRoom(HOME, now())));
   $('chat').addEventListener('submit', sendChat);
   // 마우스로 누른 단추에 초점이 남으면 다음 Enter 가 채팅이 아니라 그 단추를 다시 누름
   for (const box of [$('tools'), $('others')]) {

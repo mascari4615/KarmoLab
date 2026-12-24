@@ -1,0 +1,9 @@
+{
+  "name": "karmo-sites",
+  "private": true,
+  "type": "module",
+  "description": "sites.mascari4615.com. 만든 사이트와 서비스 소개 한 장 (정적 파일)",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -259,3 +259,6 @@ apps/discord-bots/apps/karmolab-bot/data/codex-reset-browser/
 /apps/discord-bots/apps/karmolab-bot/data/user-presence.json.tmp
 /apps/discord-bots/apps/karmolab-bot/data/notification-services.*.json
 /apps/discord-bots/apps/karmolab-bot/data/notification-services.*.json.tmp
+
+# wrangler dev 의 임시 파일
+.wrangler/

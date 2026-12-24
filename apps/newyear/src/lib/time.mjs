@@ -20,7 +20,7 @@ export function targetFor(nowMs, celebrateMs = CELEBRATE_MS) {
 
 /** 장면 하나의 그 순간에서 다음 장면의 그 순간까지. 자정이 이 박자 위에 있음 */
 export const BEAT_MS = 30000;
-/** 순간이 지난 뒤 이만큼 여운을 보이고 다음 장면으로. 가장 앞이 짧은 장면 (14.65초) 도 기다림 없이 이어지는 길이 */
+/** 순간이 지난 뒤 이만큼 여운을 보이고 다음 장면으로. 앞이 더 짧은 장면은 그만큼 늦게 들어오고 앞 장면이 그때까지 이어짐 */
 export const BEAT_AFTER_MS = 15400;
 const SEOUL_MS = 9 * 3600 * 1000;
 
@@ -41,26 +41,27 @@ export function seoulNewYear(nowMs) {
 /**
  * 이어서 트는 시간이면 그 차례의 번호, 아니면 null
  * 자정 장면은 영상 처음부터 나옴 (lead 는 처음부터 그 순간까지의 초). 그 앞 장면은 자정 장면이 시작할 때까지 이어짐
+ * leadOf 는 그 차례 장면의 lead. 짧으면 영상이 시작할 때까지 앞 장면에 머묾
  */
-export function showSlot(nowMs, lead = 0) {
+export function showSlot(nowMs, lead = (BEAT_MS - BEAT_AFTER_MS) / 1000, leadOf = () => Infinity) {
   const last = seoulNewYear(nowMs) / BEAT_MS;
   const midnight = slotMoment(last);
   if (nowMs >= midnight + FINALE_MS) return null;
-  const finale = midnight - Math.max(lead * 1000, BEAT_MS - BEAT_AFTER_MS);
+  const finale = midnight - lead * 1000;
   if (nowMs >= finale) return last;
-  const slot = slotAt(nowMs);
+  const due = slotAt(nowMs);
+  const slot = nowMs < slotMoment(due) - leadOf(due) * 1000 ? due - 1 : due;
   if (slot < last - SHOW_MS / BEAT_MS) return null;
   return Math.min(slot, last - 1, Math.floor((finale - BREATH_MS) / BEAT_MS));
 }
 
-/** 숫자 자리에 보일 글. left 남은 시간, dday 남은 날, clock 지금 시각. 마지막 1분은 무엇을 골랐든 초를 셈 */
-export function faceText(mode, nowMs, { year, at }) {
+/** 숫자 자리에 보일 글. left 남은 시간, clock 지금 시각. 마지막 1분은 무엇을 골랐든 초를 셈. done 은 그 순간부터 보일 글 */
+export function faceText(mode, nowMs, { done, at }) {
   const left = at - nowMs;
-  if (left <= 0 && (mode !== 'clock' || left > -60000)) return String(year);
+  if (left <= 0 && (mode !== 'clock' || left > -60000)) return done;
   if (left > 60000 || left <= 0) {
     const d = new Date(nowMs);
     if (mode === 'clock') return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-    if (mode === 'dday') return `D-${Math.round((at - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000)}`;
   }
   return countText(left);
 }

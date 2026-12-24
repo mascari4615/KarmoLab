@@ -1,0 +1,40 @@
+name: Deploy sites page (sites.mascari4615.com)
+
+# 만든 사이트 소개 한 장 (apps/sites, 정적 파일) 배포. main 에서 바뀌면 자동
+# 손 실행은 `gh workflow run deploy-sites.yml --ref main`. DNS 는 wrangler.toml 의 custom_domain 이 만듦. memo systems/sites-page.md
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/sites/**'
+      - '.github/workflows/deploy-sites.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-sites
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: apps/sites
+        run: npm test
+      - name: Deploy Worker
+        working-directory: apps/sites
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+        run: npx --yes wrangler@4 deploy

@@ -175,6 +175,8 @@
   "user.t169": "지금까지 쌓은 거 보여줄게요~",
   "user.t170": "아직 아무도",
   "user.t171": "<p style=\"font-size:var(--font-size-sm);color:var(--text-secondary);margin:0;\">아직 기록이 없어요. 플래너에서 오늘 완료를 눌러보세요.</p>",
+  "user.t172": "복구 코드 새로 만듦",
+  "user.t173": "패스키 지움",
   "user.revoked": "{n}곳을 끊었어요",
   "user.codesLeft": "{n}장 남음",
   "user.codeValid": "{code} (5분)",

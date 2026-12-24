@@ -2,7 +2,7 @@
 async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', onConversation = () => {}, image = null } = {}) {
   if (!resume && (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4000)) throw new Error('영상 설명을 확인하세요');
   const run = async (action, value) => {
-    const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
+    const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' || action === 'attach' || action === 'submit' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
       if (location.hostname !== 'gemini.google.com') return { error: 'Gemini 로그인이나 페이지 확인 필요' };
       if (isResume && location.href !== expected) return { error: 'Gemini 작업 대화가 바뀜' };
       const button = (label) => [...document.querySelectorAll('button,[role="menuitemcheckbox"]')].find((e) =>
@@ -20,33 +20,62 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
         const file = new File([bytes], img.name || 'source.png', { type: img.mime });
         const dt = new DataTransfer();
         dt.items.add(file);
-        const fileInput = [...document.querySelectorAll('input[type="file"]')].find(e => !e.disabled && (!e.accept || /image|\*/i.test(e.accept)));
+        const inputs = [...document.querySelectorAll('input[type="file"]')].filter(e => !e.disabled);
+        const fileInput = inputs.find(e => /image/i.test(e.accept || '')) || inputs.find(e => !e.accept || /\*/.test(e.accept));
         if (fileInput) {
           fileInput.files = dt.files;
           fileInput.dispatchEvent(new Event('input', { bubbles: true }));
           fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-        } else {
-          editor.focus();
-          const paste = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
-          editor.dispatchEvent(paste);
+          return { ok: true, method: 'file-input' };
         }
-        return { ok: true };
+        editor.focus();
+        const dropTarget = editor.closest('input-area-v2, .input-area, rich-textarea, form') || editor;
+        editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        for (const ev of ['dragenter', 'dragover', 'drop']) {
+          dropTarget.dispatchEvent(new DragEvent(ev, { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }
+        return { ok: true, method: 'main-paste-drop' };
       }
       if (op === 'attachReady') {
-        const hasPreview = document.querySelector('img[src^="blob:"], img[src^="data:image/"], button[aria-label*="제거"], button[aria-label*="Remove file"], button[aria-label*="Remove image"]');
+        const hasPreview = document.querySelector('uploader-file-preview, [data-test-id*="file-preview"], [data-test-id*="image-preview"], img[src^="blob:"], img[src^="data:image/"], button[aria-label*="제거"], button[aria-label*="삭제"], button[aria-label*="Remove file"], button[aria-label*="Remove image"], button[aria-label*="Cancel upload"]');
         return hasPreview ? { ok: true } : { pending: true };
+      }
+      if (op === 'attachDiag') {
+        const inputs = [...document.querySelectorAll('input[type="file"]')].map(e => e.accept || '*');
+        const imgs = [...document.querySelectorAll('img')].map(e => (e.src || '').slice(0, 48)).slice(0, 8);
+        const btns = [...document.querySelectorAll('button')].map(e => (e.getAttribute('aria-label') || e.innerText || '').trim()).filter(s => /파일|사진|이미지|제거|삭제|업로드|frame|image|photo|upload|remove/i.test(s)).slice(0, 10);
+        return { ok: true, info: JSON.stringify({ inputs, imgs, btns }) };
       }
       if (op === 'submit') {
         const videoOption = button('동영상 만들기') || button('Create video');
         if (videoOption && (videoOption.disabled || videoOption.getAttribute('aria-disabled') === 'true')) return { error: 'Gemini에서 현재 동영상 만들기를 사용할 수 없음' };
         const editor = document.querySelector('[contenteditable="true"][role="textbox"]');
-        const placeholder = editor?.getAttribute('data-placeholder') || '';
-        if (!editor || !button('동영상 선택 해제') && !button('Remove video') && !/동영상을 설명|describe (your|the) video/i.test(placeholder)) return { pending: true };
-        editor.focus(); document.execCommand('insertText', false, text);
+        const placeholder = editor?.getAttribute('data-placeholder') || editor?.getAttribute('aria-label') || '';
+        const hasVideoChip = !!button('동영상 선택 해제') || !!button('Remove video') || !!button('동영상') || !!button('Video') || /동영상을 설명|describe (your|the) video/i.test(placeholder);
+        if (!editor || !hasVideoChip) return { pending: true };
+        editor.click();
+        editor.focus();
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(editor);
+          range.collapse(false);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } catch {}
+        document.execCommand('insertText', false, text);
+        if ((editor.innerText || '').trim().length < 5) {
+          editor.textContent = text;
+        }
         editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+        return (editor.innerText || '').trim().length >= 5 ? { ok: true } : { pending: true };
+      }
+      if (op === 'send') {
+        const el = button('메시지 보내기') || button('Send message') || button('보내기') || button('제출') || document.querySelector('button.send-button, button[aria-label*="보내기"], button[aria-label*="Send"]');
+        if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return { pending: true };
+        el.click();
         return { ok: true };
       }
-      if (op === 'send') { const el = button('메시지 보내기') || button('Send message'); if (!el || el.disabled) return { pending: true }; el.click(); return { ok: true }; }
       if (op === 'resend') {
         const editor = document.querySelector('[contenteditable="true"][role="textbox"]');
         const el = button('메시지 보내기') || button('Send message');
@@ -104,7 +133,8 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
     await wait('mode', '', 10000);
     if (image) {
       await wait('attach', image, 15000);
-      await wait('attachReady', '', 12000);
+      await wait('attachReady', '', 4000).catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     await wait('submit', prompt, 45000);
     await wait('send', '', 10000);

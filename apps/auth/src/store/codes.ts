@@ -5,6 +5,8 @@ import { TtlMap } from '../ttl-map.ts';
 
 export const RECOVERY_CODE_COUNT = 8;
 export const LINK_CODE_TTL_MS = 5 * 60 * 1000;
+/** 한 계정이 동시에 들고 있는 연결 코드. 넘으면 자기 옛 코드부터 버림 */
+const LINKS_PER_ACCOUNT = 5;
 
 /** 헷갈리는 글자 (0/O, 1/I/l) 제외 */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -43,8 +45,9 @@ export class Codes {
   constructor(db: AuthDb, now: () => number) {
     this.db = db;
     this.now = now;
-    this.typedLinks = new TtlMap(LINK_CODE_TTL_MS, now);
-    this.desktopLinks = new TtlMap(LINK_CODE_TTL_MS, now);
+    const perAccount = { of: (accountId: string) => accountId, max: LINKS_PER_ACCOUNT };
+    this.typedLinks = new TtlMap(LINK_CODE_TTL_MS, now, perAccount);
+    this.desktopLinks = new TtlMap(LINK_CODE_TTL_MS, now, perAccount);
   }
 
   /** 있던 코드는 버리고 새로. 원문은 이 반환값뿐 */
