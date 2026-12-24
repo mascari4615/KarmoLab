@@ -89,14 +89,30 @@ describe('화면 파일 캐시 깨기', () => {
     const url = `${base}/v/000000000000/js/sections/gone.js`, res = await fetch(url);
     assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [200, 'text/javascript; charset=utf-8', 'no-store']);
     assert.equal((await fetch(url, { method: 'POST' })).status, 405);
-    const run = new Function('sessionStorage', 'location', `return (async () => { ${(await res.text()).replaceAll('import.meta.url', JSON.stringify(url))} })()`);
-    const kept = new Map<string, string>();
-    let reloads = 0;
-    const tab = [{ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) }, { reload: () => reloads++ }];
-    // 다시 여는 동안은 끝나지 않아 옛 화면이 실패를 알리지 않음
-    assert.equal(await Promise.race([run(...tab).then(() => 'done'), new Promise((r) => setTimeout(r, 20, 'waiting'))]), 'waiting');
-    await assert.rejects(run(...tab), /old build/);
-    assert.equal(reloads, 1);
+    // 탭 하나 = sessionStorage, 문서 하나 = globalThis. 시계와 타이머는 시험이 돌림
+    const text = await res.text(), kept = new Map<string, string>();
+    let now = 1e12, reloads = 0;
+    const page = () => {
+      const timers: Array<() => void> = [], own = {};
+      const args = { sessionStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }, location: { reload: () => void reloads++ }, globalThis: own, Date: { now: () => now }, setTimeout: (f: () => void) => void timers.push(f) };
+      const run = new Function(...Object.keys(args), `return (async () => { ${text} })()`);
+      return { open: () => { let end = ''; const p = (run(...Object.values(args)) as Promise<void>).then(() => { end = 'ok'; }, (e: Error) => { end = e.message; }); return { end: () => end, p }; }, ring: () => timers.splice(0).forEach((f) => f()) };
+    };
+    const settle = () => new Promise((r) => setImmediate(r));
+    const old = page(), many = [old.open(), old.open(), old.open()];
+    await settle();
+    assert.deepEqual([reloads, many.map((x) => x.end())], [1, ['', '', '']], '여러 모듈이 와도 한 번만 다시 열고 그동안 실패를 안 알림');
+    old.ring();
+    await settle();
+    assert.deepEqual(many.map((x) => x.end()), Array(3).fill('old build'), '다시 열기가 멈춘 탭은 실패로 끝남');
+    now += 5000;
+    const again = page().open();
+    await settle();
+    assert.deepEqual([reloads, again.end()], [1, 'old build'], '바로 또 옛 셸이면 돌지 않음');
+    now += 60000;
+    const later = page().open();
+    await settle();
+    assert.deepEqual([reloads, later.end()], [2, ''], '나중 배포에서는 다시 열림');
   });
 
   it('파일이 바뀌면 빌드 id 가 바뀌고, 셸 참조 바꾸기는 상대 경로만', () => {
