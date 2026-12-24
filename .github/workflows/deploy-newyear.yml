@@ -1,9 +1,15 @@
 name: Deploy new year countdown (newyear.mascari4615.com)
 
 # 새해 카운트다운 (apps/newyear) 의 Worker karmo-newyear 배포. 정적 파일과 같이 보는 방 (Durable Object) 한 묶음
-# 손 실행 전용 (`gh workflow run deploy-newyear.yml --ref main`). DNS 는 wrangler.toml 의 custom_domain 이 만듦. memo projects/newyear/README.md
+# main 에서 apps/newyear 가 바뀌면 자동 (사용자 결정 2026-12-24). 시험과 영상 확인을 통과해야 나감. 새해 자정 앞뒤에는 main 에 올리지 않음
+# 손 실행은 `gh workflow run deploy-newyear.yml --ref main`. DNS 는 wrangler.toml 의 custom_domain 이 만듦. memo projects/newyear/README.md
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/newyear/**'
+      - '.github/workflows/deploy-newyear.yml'
   workflow_dispatch:
 
 permissions:
