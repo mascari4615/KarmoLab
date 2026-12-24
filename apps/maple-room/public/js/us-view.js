@@ -2,7 +2,7 @@
 // - 재료 = GET /api/rooms/:code/crew (src/crew.ts). 게임 점수는 섞지 않고 메달, 상, 소식으로만 게임을 가로지름
 // - 기간 = 최근 7일이나 한 달 (주소 ?p=YYYY-MM). 순서: 친구마다 가장 많이 한 것 (누르면 그 사람의 명장면), 이야깃거리, 큰 숫자 넷, 게임별 순위, 소식 (최근 7일만, 반응과 익명 댓글), 상
 // - 게임별 순위에는 그 게임을 한 친구만. 다섯 게임을 열로 둔 친구 표는 안 함 (모두가 다섯 게임을 하지 않음)
-import { esc, roomHash, state } from './core.js';
+import { deepHash, esc, roomHash, state } from './core.js';
 import { faceAvatar } from './face.js';
 import { head, ME } from './home-view.js';
 import { ago, eok, md, tidy } from './format.js';
@@ -83,9 +83,16 @@ const BEST = {
   games: (x, n) => ['롤과 롤토체스', `${x.v}판`, n(x.ids)],
   loa: (x, n) => ['오른 아이템 레벨', `+${x.v}`, `${n(x.ids)}, 로아`],
 };
+/** 이 사람들의 그 게임 상세로. ids = 사람 id, 둘째는 같이 있던 (견줄) 친구 */
+const deepOf = (d, by, g, ids) => {
+  const at = ids.slice(0, 2).map((id) => by.get(id)?.members.find((m) => d.members[m]?.game === g));
+  return at[0] ? deepHash(g, at[0], { t: d.when.month ?? 'w', f: at[1] }) : '';
+};
+const goTo = (to, html) => (to ? `<a class="dp-row" href="${esc(to)}" data-key="deep:open">${html}</a>` : html);
+const GAME = { duo: 'lol', rival: 'tft', kills: 'lol', exp: 'maple', steam: 'steam', loa: 'loa' };
 function best(d, by) {
   const names = (ids) => ids.map((id) => esc(by.get(id)?.name ?? '')).join(', ');
-  return !d.period.best.length ? '' : `<dl class="u-best">${d.period.best.map((x) => { const [what, v, say] = BEST[x.k](x, names); return `<div><dt>${what}</dt><dd><strong>${v}</strong><b>${say}</b></dd></div>`; }).join('')}</dl>`;
+  return !d.period.best.length ? '' : `<dl class="u-best">${d.period.best.map((x) => { const [what, v, say] = BEST[x.k](x, names); return `<div><dt>${goTo(GAME[x.k] ? deepOf(d, by, GAME[x.k], x.k === 'duo' || x.k === 'rival' ? x.ids : x.ids.slice(0, 1)) : '', what)}</dt><dd><strong>${v}</strong><b>${say}</b></dd></div>`; }).join('')}</dl>`;
 }
 
 /** 게임마다 재는 것과 값 */
@@ -98,7 +105,7 @@ function ranks(d, by, mine) {
     const few = list.some((x) => x.at === null) && list.some((x) => x.at !== null);
     return `<section><h2><img src="img/scene/icon-${g}" alt="">${TABLE[g].short}<small>${RANK[g][0]}</small></h2><ol>${list.map((x) => {
       const p = by.get(x.id);
-      return `<li${x.at === 1 ? ' class="top"' : x.at === null && few ? ' class="few"' : ''}><i>${x.at ?? ''}</i><span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}</span>${x.n ? `<small>${x.n}판</small>` : ''}<b>${RANK[g][1](x)}</b></li>`;
+      return `<li${x.at === 1 ? ' class="top"' : x.at === null && few ? ' class="few"' : ''}><i>${x.at ?? ''}</i><span>${goTo(deepOf(d, by, g, [x.id]), esc(p.name))}${p.members.some((id) => mine.has(id)) ? ME : ''}</span>${x.n ? `<small>${x.n}판</small>` : ''}<b>${RANK[g][1](x)}</b></li>`;
     }).join('')}</ol></section>`;
   }).join('')}</div>`;
 }
