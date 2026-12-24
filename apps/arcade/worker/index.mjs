@@ -1,21 +1,27 @@
 /**
- * 밀지 마 Worker. 정적 파일은 src/ 가 그대로 나가고 여기는 /api/room 만 받음
- * 방 하나가 Durable Object 하나. 규칙은 src/sim.mjs, 여기는 연결과 박자
+ * 오락실 Worker. 정적 파일은 src/ 가 그대로 나가고 여기는 /api/room 만 받음
+ * 방 하나가 Durable Object 하나. 진행은 src/party.mjs, 여기는 연결과 박자
  */
 import { DurableObject } from 'cloudflare:workers';
-import { Sim, MAX } from '../src/sim.mjs';
+import { Party, MAX } from '../src/party.mjs';
 
-const TICK_MS = 33;
+const TICK_MS = 50;
 const IDLE_MS = 10 * 60 * 1000; // 아무 입력 없이 켜 둔 탭은 내보냄
-const MSG_PER_S = 40;
+const MSG_PER_S = 30;
+const AWAY_MS = 40000; // 경기 중에 끊긴 사람의 자리를 맡아 두는 시간
 export const cleanName = (s) => String(s ?? '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim().slice(0, 10);
 
 export class Table extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.sim = new Sim();
     this.who = new Map();
+    this.away = new Map();
+    this.party = this.fresh();
     this.timer = 0;
+  }
+
+  fresh() {
+    return new Party({ send: (m) => this.say(JSON.stringify(m)) });
   }
 
   async fetch() {
@@ -48,29 +54,31 @@ export class Table extends DurableObject {
     if (!d || typeof d !== 'object') return;
     w.heard = Date.now();
     if (d.t === 'j' && !w.id) {
-      const q = this.sim.add(cleanName(d.name));
+      w.key = typeof d.key === 'string' ? d.key.slice(0, 40) : '';
+      const old = w.key && this.away.get(w.key);
+      if (old) this.away.delete(w.key);
+      const q = (old && this.party.p.find((o) => o.id === old.id)) || this.party.add(cleanName(d.name));
       if (!q) return ws.close(1013, 'full');
       w.id = q.id;
-      ws.send(JSON.stringify({ t: 'w', you: q.id }));
-      this.names();
-    } else if (d.t === 'i') this.sim.input(w.id, Number(d.x), Number(d.y), d.h);
-    else if (d.t === 's' && w.id && this.sim.start()) this.names();
+      ws.send(JSON.stringify({ t: 'you', id: q.id }));
+      ws.send(JSON.stringify(this.party.view()));
+    } else if (d.t === 'b') this.party.press(w.id, d.b, d.at);
+    else if (d.t === 'x') w.key = '';
+    else if (d.t === 's' && w.id) this.party.start();
   }
 
   leave(ws) {
     const w = this.who.get(ws);
     if (!w) return;
     this.who.delete(ws);
-    this.sim.remove(w.id);
+    if (w.id && w.key && this.party.phase !== 'lobby') this.away.set(w.key, { id: w.id, at: Date.now() });
+    else this.party.remove(w.id);
     if (!this.who.size) {
       clearInterval(this.timer);
       this.timer = 0;
-      this.sim = new Sim();
-    } else this.names();
-  }
-
-  names() {
-    this.say(JSON.stringify({ t: 'n', n: Object.fromEntries(this.sim.p.map((q) => [q.id, q.name])) }));
+      this.party = this.fresh();
+      this.away.clear();
+    }
   }
 
   say(text) {
@@ -85,12 +93,13 @@ export class Table extends DurableObject {
 
   tick() {
     const now = Date.now();
-    let dt = Math.min(0.2, (now - this.last) / 1000);
+    for (const [key, a] of this.away) {
+      if (now - a.at < AWAY_MS && this.party.phase !== 'lobby') continue;
+      this.away.delete(key);
+      this.party.remove(a.id);
+    }
+    this.party.step(Math.min(1, (now - this.last) / 1000));
     this.last = now;
-    for (; dt > 0; dt -= 1 / 60) this.sim.step(Math.min(dt, 1 / 60));
-    const ev = this.sim.events;
-    this.sim.events = [];
-    this.say(JSON.stringify({ t: 's', s: this.sim.pack(), ev }));
     for (const [ws, w] of this.who) {
       if (now - w.heard < IDLE_MS) continue;
       ws.close(1001, 'idle');

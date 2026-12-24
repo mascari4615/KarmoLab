@@ -1,0 +1,177 @@
+/**
+ * 한 방의 진행. 서버 (worker) 와 혼자 하기 (app.mjs) 가 같은 것을 돌림
+ * 나가는 말: { t: 'state', ... } 장면이 바뀌거나 사람이 드나들 때, { t: 'p', id, b, at } 누가 무엇을 눌렀나
+ */
+import { GAMES, rng, fresh, flow, push } from './games.mjs';
+
+export const MAX = 8;
+export const ROUNDS = 10;
+export const HEARTS = 3;
+export const FOODS = ['만두', '두부', '귤', '김밥', '토마토', '달걀', '송편', '감자'];
+const LATE = 1.2; // 인터넷이 느린 사람의 누름을 이만큼까지 기다려 줌
+const GRACE = 0.7;
+const TIME = { title: 2.7, how: 2.3, result: 3.8, podium: 11 };
+
+export class Party {
+  constructor({ send, rand = Math.random, fill = 4 }) {
+    Object.assign(this, { send, rand, fill, p: [], nextId: 1, phase: 'lobby', clock: 0, end: 0, round: 0, game: '', seed: 0, st: new Map(), res: null });
+  }
+
+  add(name, bot = false) {
+    if (this.p.length >= MAX) {
+      const b = bot ? null : this.p.find((q) => q.bot);
+      if (!b) return null;
+      this.p.splice(this.p.indexOf(b), 1);
+      this.st.delete(b.id);
+    }
+    const food = FOODS.findIndex((_, i) => !this.p.some((q) => q.food === i));
+    const q = { id: this.nextId++, name: name || FOODS[food], food, bot, hearts: this.phase === 'lobby' ? HEARTS : 0, pts: 0, wins: 0, last: 0 };
+    if (bot) q.mind = { skill: 0.25 + this.rand() * 0.6, r: this.rand, next: 0 };
+    this.p.push(q);
+    if (this.data) this.st.set(q.id, fresh(GAMES[this.game], this.data));
+    this.tell();
+    return q;
+  }
+
+  remove(id) {
+    const n = this.p.length;
+    this.p = this.p.filter((q) => q.id !== id);
+    this.st.delete(id);
+    if (this.p.length < n) this.tell();
+  }
+
+  start() {
+    if (this.phase !== 'lobby' || !this.p.length) return false;
+    while (this.p.length < this.fill) this.add('', true);
+    for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0, wins: 0, last: 0 });
+    this.round = 0;
+    this.bag = [];
+    this.nextRound();
+    return true;
+  }
+
+  nextRound() {
+    this.round += 1;
+    if (!this.bag.length) {
+      this.bag = Object.keys(GAMES).filter((k) => k !== this.game);
+      for (let i = this.bag.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(this.rand() * (i + 1));
+        [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
+      }
+    }
+    this.game = this.bag.pop();
+    this.seed = Math.floor(this.rand() * 2 ** 31);
+    this.res = null;
+    this.data = problem(this.game, this.seed, this.round);
+    this.st = new Map(this.p.map((q) => [q.id, fresh(GAMES[this.game], this.data)]));
+    for (const q of this.p) {
+      q.last = 0;
+      if (q.bot) q.mind = { skill: q.mind.skill, r: this.rand, next: 0.25 + this.rand() * 0.3 };
+    }
+    this.go('title', TIME.title);
+  }
+
+  go(phase, sec) {
+    this.phase = phase;
+    this.from = this.clock;
+    this.end = this.clock + sec;
+    this.tell();
+  }
+
+  press(id, b, at) {
+    const s = this.st.get(id);
+    const q = this.p.find((o) => o.id === id);
+    if (this.phase !== 'play' || !s || !q || ![0, 1, 2].includes(b) || !Number.isFinite(at)) return;
+    const now = this.clock - this.from;
+    const t = Math.round(Math.max(q.last, now - LATE, Math.min(at, now + 0.15)) * 1000) / 1000;
+    if (t >= GAMES[this.game].dur) return;
+    q.last = t;
+    // 막힌 누름도 보냄. 보는 쪽도 같은 규칙으로 막음
+    push(GAMES[this.game], s, b, t, this.data);
+    this.send({ t: 'p', id, b, at: t });
+  }
+
+  step(dt) {
+    this.clock += dt;
+    if (this.phase === 'lobby') return;
+    if (this.phase === 'play') {
+      const g = GAMES[this.game];
+      const t = this.clock - this.from;
+      if (t < g.dur) {
+        for (const q of this.p) {
+          if (!q.bot) continue;
+          const s = this.st.get(q.id);
+          flow(g, s, t, this.data);
+          if (t < s.stun) continue;
+          const b = g.bot(s, t, this.data, q.mind);
+          if (b >= 0) this.press(q.id, b, t);
+        }
+      }
+      // 모두 끝냈으면 기다리지 않음
+      if (g.done && this.p.every((q) => g.done(this.st.get(q.id), t))) this.end = Math.min(this.end, this.clock + 0.5);
+    }
+    if (this.clock < this.end) return;
+    if (this.phase === 'title') this.go('how', TIME.how);
+    else if (this.phase === 'how') this.go('play', GAMES[this.game].dur + GRACE);
+    else if (this.phase === 'play') this.judge();
+    else if (this.phase === 'result') this.isOver() ? this.go('podium', TIME.podium) : this.nextRound();
+    else {
+      this.p = this.p.filter((q) => !q.bot);
+      for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0, wins: 0 });
+      this.data = null;
+      this.st.clear();
+      this.go('lobby', 0);
+    }
+  }
+
+  alive() {
+    return this.p.filter((q) => q.hearts > 0);
+  }
+
+  isOver() {
+    return this.round >= ROUNDS || this.alive().length <= 1;
+  }
+
+  judge() {
+    const g = GAMES[this.game];
+    const row = this.p.map((q) => {
+      const s = this.st.get(q.id);
+      flow(g, s, g.dur, this.data);
+      return { q, score: s.score, at: s.at };
+    });
+    // 점수가 같으면 먼저 낸 사람이 위
+    const cmp = (a, b) => b.score - a.score || a.at - b.at;
+    row.sort(cmp);
+    const live = row.filter((x) => x.q.hearts > 0);
+    const n = live.length < 2 ? 0 : Math.max(1, Math.floor(live.length / 2.5));
+    const line = live[live.length - n];
+    // 꼴찌 줄에 걸린 사람과 똑같은 사람도 같이. 모두 똑같으면 아무도 안 깎임
+    const out = n && cmp(live[0], line) ? live.filter((x) => cmp(x, line) >= 0) : [];
+    for (const x of out) x.q.hearts -= 1;
+    row.forEach((x, i) => {
+      x.q.pts += row.length - i;
+    });
+    const top = row[0];
+    if (top.score > 0) top.q.wins += 1;
+    let back = 0;
+    if (top.q.hearts <= 0 && top.score > 0 && !out.includes(top) && !this.isOver()) {
+      top.q.hearts = 1;
+      back = top.q.id;
+    }
+    this.res = { row: row.map((x) => [x.q.id, x.score]), out: out.map((x) => x.q.id), back };
+    this.go('result', TIME.result);
+  }
+
+  /** 지금 장면 전부. 막 들어온 사람도 이것만 받으면 됨 */
+  view() {
+    const { phase, round, game, seed, res } = this;
+    return { t: 'state', phase, round, game, seed, res, now: Math.round((this.clock - this.from || 0) * 1000) / 1000, left: Math.max(0, Math.round((this.end - this.clock) * 1000) / 1000), p: this.p.map((q) => [q.id, q.name, q.food, q.bot ? 1 : 0, q.hearts, q.pts, q.wins]) };
+  }
+
+  tell() {
+    this.send(this.view());
+  }
+}
+
+export const problem = (game, seed, round) => GAMES[game].make(rng(seed), 1 + (round - 1) * 0.055);
+export const ranking = (p) => [...p].sort((a, b) => b.hearts - a.hearts || b.pts - a.pts || a.id - b.id);

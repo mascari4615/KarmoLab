@@ -1,8 +1,8 @@
 {
-  "name": "shove",
+  "name": "arcade",
   "private": true,
   "type": "module",
-  "description": "밀지 마: 링크로 들어와 밥상 위에서 서로 밀어 떨어뜨리는 8인 실시간 게임",
+  "description": "오락실: 링크로 들어와 버튼 셋으로 짧은 게임을 이어 하는 8인 파티게임",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "serve": "npx --yes wrangler@4 dev --port 8824"

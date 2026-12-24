@@ -1,10 +1,10 @@
-name = "karmo-shove"
+name = "karmo-arcade"
 main = "worker/index.mjs"
 compatibility_date = "2026-09-22"
 
-# custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 main 반영 때 자동 (.github/workflows/deploy-shove.yml)
+# custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 main 반영 때 자동 (.github/workflows/deploy-arcade.yml)
 routes = [
-  { pattern = "shove.mascari4615.com", custom_domain = true },
+  { pattern = "arcade.mascari4615.com", custom_domain = true },
 ]
 
 [assets]

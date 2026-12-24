@@ -1,21 +1,21 @@
-name: Deploy shove (shove.mascari4615.com)
+name: Deploy arcade (arcade.mascari4615.com)
 
-# 밀지 마 (apps/shove) 의 Worker karmo-shove 배포. 정적 파일과 방 (Durable Object) 한 묶음
-# main 에서 apps/shove 가 바뀌면 자동. 시험을 통과해야 나감. DNS 는 wrangler.toml 의 custom_domain 이 만듦
+# 오락실 (apps/arcade) 의 Worker karmo-arcade 배포. 정적 파일과 방 (Durable Object) 한 묶음
+# main 에서 apps/arcade 가 바뀌면 자동. 시험을 통과해야 나감. DNS 는 wrangler.toml 의 custom_domain 이 만듦
 
 on:
   push:
     branches: [main]
     paths:
-      - 'apps/shove/**'
-      - '.github/workflows/deploy-shove.yml'
+      - 'apps/arcade/**'
+      - '.github/workflows/deploy-arcade.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-shove
+  group: deploy-arcade
   cancel-in-progress: false
 
 jobs:
@@ -30,10 +30,10 @@ jobs:
         with:
           node-version: 22
       - name: Test
-        working-directory: apps/shove
+        working-directory: apps/arcade
         run: npm test
       - name: Deploy Worker
-        working-directory: apps/shove
+        working-directory: apps/arcade
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
