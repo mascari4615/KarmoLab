@@ -5,9 +5,13 @@
 import fs from 'fs';
 import path from 'path';
 import { PKG_ROOT, enhancementImgDir } from '../paths';
+import { readStateFile, writeStateFile } from './karmolab-state-file';
 
 const DATA_DIR = path.join(PKG_ROOT, 'data');
-const GAMEDATA_PATH = path.join(DATA_DIR, 'gamedata.json');
+/* 재화와 검의 정본. 이름이 `-state.json` 이라 git 이 안 보고 백업에 든다.
+   옛 자리 `gamedata.json` 은 git 이 추적해, 배포의 reset --hard 가 옛 판으로 되돌렸다. 새 파일이 없을 때만 읽는다 */
+const GAMEDATA_FILE = 'gamedata-state.json';
+const LEGACY_GAMEDATA_FILE = 'gamedata.json';
 const PROBABILITIES_PATH = path.join(DATA_DIR, 'probabilities.json');
 const CHAT_PATH = path.join(DATA_DIR, 'chat.json');
 const MESSAGES_PATH = path.join(DATA_DIR, 'bot_messages.json');
@@ -52,6 +56,9 @@ export class GameDataService {
   messages: Record<string, string> = {};
   weaponLores: Record<string, { stages?: { level: number; lore: string }[] }> = {};
   private _saveTimer: ReturnType<typeof setInterval> | null = null;
+  private unreadable = false;
+
+  constructor(private readonly dataDir = DATA_DIR) {}
 
   async initialize(): Promise<void> {
     try {
@@ -96,15 +103,7 @@ export class GameDataService {
       console.error('[GameData] 무기 Lore 데이터 로드 실패:', e instanceof Error ? e.message : e);
     }
 
-    try {
-      if (fs.existsSync(GAMEDATA_PATH)) {
-        this.users = JSON.parse(fs.readFileSync(GAMEDATA_PATH, 'utf-8'));
-        console.log(`[GameData] ${Object.keys(this.users).length}명의 유저 데이터 로드 완료`);
-      }
-    } catch (e: unknown) {
-      console.error('[GameData] gamedata.json 로드 실패:', e instanceof Error ? e.message : e);
-      this.users = {};
-    }
+    this.loadUsers();
 
     this._saveTimer = setInterval(() => this.saveGameData(), 5 * 60 * 1000);
   }
@@ -138,10 +137,26 @@ export class GameDataService {
     return this.users[id];
   }
 
-  saveGameData(): void {
+  loadUsers(): void {
+    const file = path.join(this.dataDir, GAMEDATA_FILE);
     try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(GAMEDATA_PATH, JSON.stringify(this.users, null, 2), 'utf-8');
+      this.users = readStateFile<Record<string, UserData>>(file)
+        ?? readStateFile<Record<string, UserData>>(path.join(this.dataDir, LEGACY_GAMEDATA_FILE))
+        ?? {};
+      this.unreadable = false;
+      console.log(`[GameData] ${Object.keys(this.users).length}명의 유저 데이터 로드 완료`);
+    } catch (e: unknown) {
+      this.users = {};
+      this.unreadable = true;
+      console.error('[GameData] 유저 데이터를 못 읽음. 원본을 지키려고 저장도 멈춤:', e instanceof Error ? e.message : e);
+    }
+  }
+
+  saveGameData(): void {
+    /* 못 읽은 채로 저장하면 빈 목록이 원본을 덮는다 */
+    if (this.unreadable) return;
+    try {
+      writeStateFile(path.join(this.dataDir, GAMEDATA_FILE), this.users);
       console.log(`[GameData] 저장 완료 (${Object.keys(this.users).length}명)`);
     } catch (e: unknown) {
       console.error('[GameData] 저장 실패:', e instanceof Error ? e.message : e);

@@ -810,6 +810,10 @@ function shutdownMemory(): void {
 }
 
 async function gracefulShutdown(reason: string): Promise<void> {
+  /* 디스코드에 알리는 동안 서비스 관리자가 먼저 끝낼 수 있다. 잃으면 안 되는 것부터 적는다 */
+  gameData.saveGameData();
+  getServerStatsRecorder().flush();
+  getKarmolabNotificationStore().flush();
   if (opsCtx) {
     await reportShutdown(opsCtx, reason);
   }
