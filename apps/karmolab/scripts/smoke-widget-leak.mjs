@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { browserReady } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -93,7 +94,7 @@ const page = await browser.newPage();
 /* 카운터를 **첫 스크립트보다 먼저** 심는다. 앱이 걸어 둔 것부터 세야 하므로 나중에 심으면
    이미 걸린 것을 놓친다. 세기만 하고 동작은 그대로 흘려보낸다. */
 await page.addInitScript(() => {
-  const box = { intervals: 0, rafLoops: 0 };
+  const box = { intervals: 0, rafLoops: 0, ticks: 0 };
   window.__leak = box;
   const realSetInterval = window.setInterval;
   const realClearInterval = window.clearInterval;
@@ -123,6 +124,7 @@ await page.addInitScript(() => {
   realSetInterval(() => {
     box.rafLoops = rafCalls;
     rafCalls = 0;
+    box.ticks += 1;
   }, 1000);
 });
 
@@ -161,9 +163,10 @@ async function idleCounts() {
   /* **가라앉을 때까지 기다렸다가** 잰다. 위젯을 막 닫은 직후에는 그 위젯의 마지막 프레임들이
      아직 흐르고 있어서, 바로 재면 가만히 둔 화면이 아니라 방금 닫은 직후를 재게 된다.
      실측으로 그 차이가 113 ↔ 177 이었다. 상한을 그 위에 잡으면 애먼 빨간불이 난다. */
-  await page.waitForTimeout(3000);
-  await page.evaluate(() => { window.__leak.rafLoops = 0; window.__leak.rafBy = {}; });
-  await page.waitForTimeout(1600); // 카운터가 한 바퀴 돌 시간
+  await page.waitForTimeout(3000); // 재움-의도: 닫은 위젯의 마지막 프레임이 흘러나갈 시간. 다 흘렀다는 신호가 없음
+  const from = await page.evaluate(() => { window.__leak.rafLoops = 0; window.__leak.rafBy = {}; return window.__leak.ticks; });
+  // 카운터가 온전한 한 바퀴를 셀 때까지. 바쁜 기계는 늦게 돌아 0 을 읽음. 화면 안에서 기다리면 그 고리까지 세므로 밖에서 물음
+  await untilRead(page, () => page.evaluate(() => window.__leak.ticks), (ticks) => ticks >= from + 2);
   return page.evaluate(() => ({ ...window.__leak }));
 }
 

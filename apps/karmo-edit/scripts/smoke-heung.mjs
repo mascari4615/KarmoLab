@@ -206,159 +206,170 @@ const rulerY=rulerBox.y+15;
 /* 눈금자 왼쪽 172px 은 sticky 머리라 눌러도 안 먹는다. 실제로 눈금이 드러난 x 를 찾는다. */
 const rulerX=await page.evaluate(([y])=>{const ruler=document.querySelector('[data-role=ruler]');const box=ruler.getBoundingClientRect();for(let x=Math.max(2,box.left)+4;x<Math.min(window.innerWidth-4,box.right);x+=6){const el=document.elementFromPoint(x,y);if(el===ruler||(el&&el.closest('[data-role=ruler]')&&!el.closest('.hu-ruler-head')))return x;}return box.left+200;},[rulerY]);
 const playheadBeforeRulerClick=await page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left));
-await page.mouse.click(rulerX,rulerY);await page.waitForTimeout(120);
-const playheadAfterRulerClick=await page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left));
+await page.mouse.click(rulerX,rulerY);
 const rulerExpected=await page.evaluate(([x])=>{const box=document.querySelector('[data-role=ruler]').getBoundingClientRect();return 172+(x-box.left-172);},[rulerX]);
-await page.mouse.move(rulerX+20,rulerY);await page.mouse.down();await page.mouse.move(Math.min(rulerX+220,(page.viewportSize().width)-6),rulerY,{steps:5});await page.mouse.up();await page.waitForTimeout(120);
-const loopAfterDrag=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
+const playheadAfterRulerClick=await untilRead(page,()=>page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left)),(left)=>left!==playheadBeforeRulerClick&&Math.abs(left-rulerExpected)<=40);
+const loopBeforeDrag=await page.locator('.hu-loop').evaluate((element)=>parseFloat(element.style.left));await page.mouse.move(rulerX+20,rulerY);await page.mouse.down();await page.mouse.move(Math.min(rulerX+220,(page.viewportSize().width)-6),rulerY,{steps:5});await page.mouse.up();
+const loopAfterDrag=await untilRead(page,()=>page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)})),(loop)=>loop.left!==loopBeforeDrag&&loop.width>60);
 await page.locator('[data-loop-edge=end]').hover({force:true});
 const loopGripHit=await page.evaluate(()=>{const grip=document.querySelector('[data-loop-edge=end]').getBoundingClientRect();const x=grip.left+grip.width/2,y=grip.top+grip.height/2;const el=document.elementFromPoint(x,y);return {x,y,edge:el?.dataset?.loopEdge||null};});
-await page.mouse.move(loopGripHit.x,loopGripHit.y);await page.mouse.down();await page.mouse.move(loopGripHit.x+120,loopGripHit.y,{steps:4});await page.mouse.up();await page.waitForTimeout(120);
-const loopAfterGrip=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
-await page.click('[data-act=back]');await page.locator('[data-project-ins=loopEnd]').fill('0.25');await page.locator('[data-project-ins=loopEnd]').press('Tab');await page.waitForTimeout(800);const engineBefore=await page.evaluate(()=>({close:window.__ksClose,param:window.__ksParamUpdates}));await page.click('[data-act=play]');await page.waitForTimeout(180);await page.locator('[data-track-volume]').first().evaluate((element)=>{element.value='0.42';element.dispatchEvent(new Event('input',{bubbles:true}));});await page.waitForTimeout(520);const engineDuring=await page.evaluate(()=>({close:window.__ksClose,param:window.__ksParamUpdates}));await page.click('[data-act=stop]');
+await page.mouse.move(loopGripHit.x,loopGripHit.y);await page.mouse.down();await page.mouse.move(loopGripHit.x+120,loopGripHit.y,{steps:4});await page.mouse.up();
+const loopAfterGrip=await untilRead(page,()=>page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)})),(loop)=>loop.width>loopAfterDrag.width+40);
+await page.click('[data-act=back]');await page.locator('[data-project-ins=loopEnd]').fill('0.25');await page.locator('[data-project-ins=loopEnd]').press('Tab');await untilTrue(page,(width)=>parseFloat(document.querySelector('.hu-loop').style.width)<width,{args:loopAfterGrip.width});
+/* 재생 헤드가 뒤로 돌아간 횟수. 구간이 정말 반복됐는지 시간 대신 이것으로 셈 */
+await page.locator('[data-role=playhead]').evaluate((element)=>{let last=parseFloat(element.style.left);window.__ksLoops=0;new MutationObserver(()=>{const left=parseFloat(element.style.left);if(left<last)window.__ksLoops++;last=left;}).observe(element,{attributes:true,attributeFilter:['style']});});
+const engineBefore=await untilSettled(page,()=>page.evaluate(()=>({close:window.__ksClose,param:window.__ksParamUpdates})));await page.click('[data-act=play]');await untilTrue(page,()=>parseFloat(document.querySelector('[data-role=playhead]').style.left)>172);await page.locator('[data-track-volume]').first().evaluate((element)=>{element.value='0.42';element.dispatchEvent(new Event('input',{bubbles:true}));});
+/* 두 바퀴 돌고 방금 볼륨이 저장까지 된 뒤. 저장이 밀려 있으면 '저장됨' 이 아래 녹음 대상 문구를 덮음 */
+await untilTrue(page,()=>window.__ksLoops>1&&JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.tracks[0].volume===0.42);const engineDuring=await page.evaluate(()=>({close:window.__ksClose,param:window.__ksParamUpdates}));await page.click('[data-act=stop]');
 /* 녹음 대상(●), 박자 소리. 죽어 있던 단추가 실제 상태를 갖는다. */
 const armButtons=page.locator('[data-track-act=arm]');
 const armDisabledOnMidi=await armButtons.first().isDisabled();
 const audioArm=page.locator('.hu-track-row').filter({has:page.locator('.hu-lane[data-kind=audio]')}).locator('[data-track-act=arm]').first();
-await audioArm.click();await page.waitForTimeout(100);
-const armedOn=await audioArm.evaluate((element)=>element.classList.contains('is-on'));
+await audioArm.click();
+const armedOn=await untilRead(page,()=>audioArm.evaluate((element)=>element.classList.contains('is-on')),(on)=>on);
 const armStatus=await page.locator('[data-role=status]').textContent();
 /* 무장한 오디오 트랙에 음원을 넣으면 그 트랙으로 들어간다. */
 const armedLaneClipsBefore=await page.locator('.hu-lane[data-kind=audio]').last().locator('.hu-clip').count();
-await audioArm.click();await page.waitForTimeout(80);
-const armedOff=await audioArm.evaluate((element)=>element.classList.contains('is-on'));
-await page.click('[data-act=metronome]');await page.waitForTimeout(80);
-const metronomeOn=await page.locator('[data-act=metronome]').evaluate((element)=>element.classList.contains('is-on'));
+await audioArm.click();
+const armedOff=await untilRead(page,()=>audioArm.evaluate((element)=>element.classList.contains('is-on')),(on)=>!on);
+await page.click('[data-act=metronome]');
+const metronomeOn=await untilRead(page,()=>page.locator('[data-act=metronome]').evaluate((element)=>element.classList.contains('is-on')),(on)=>on);
 const clicksBefore=await page.evaluate(()=>window.__ksOsc);
-await page.click('[data-act=play]');await page.waitForTimeout(700);await page.click('[data-act=stop]');
+await page.click('[data-act=play]');await untilTrue(page,(count)=>window.__ksOsc>count,{args:clicksBefore});await page.click('[data-act=stop]');
 const clicksAfter=await page.evaluate(()=>window.__ksOsc);
-await page.click('[data-act=metronome]');await page.waitForTimeout(80);
-const metronomeOff=await page.locator('[data-act=metronome]').evaluate((element)=>element.classList.contains('is-on'));
+await page.click('[data-act=metronome]');
+const metronomeOff=await untilRead(page,()=>page.locator('[data-act=metronome]').evaluate((element)=>element.classList.contains('is-on')),(on)=>!on);
 /* 구간 이름표. 눈금자 더블클릭으로 만들고, 눌러 그 자리로 가고, Alt+←/→ 로 건너뛴다. */
 page.once('dialog',(dialog)=>dialog.accept('Chorus'));
 const markerRuler=await page.locator('[data-role=ruler]').boundingBox();
 const markerX=await page.evaluate(([y])=>{const ruler=document.querySelector('[data-role=ruler]');const box=ruler.getBoundingClientRect();for(let x=Math.max(2,box.left)+4;x<Math.min(window.innerWidth-4,box.right);x+=6){const el=document.elementFromPoint(x,y);if(el&&el.closest('[data-role=ruler]')&&!el.closest('.hu-ruler-head')&&!el.closest('[data-marker]'))return x;}return box.left+240;},[markerRuler.y+15]);
-await page.mouse.dblclick(markerX,markerRuler.y+15);await page.waitForTimeout(200);
-const markerCount=await page.locator('[data-marker]').count();
+await page.mouse.dblclick(markerX,markerRuler.y+15);
+const markerCount=await untilRead(page,()=>page.locator('[data-marker]').count(),(count)=>count===1);
 const markerText=await page.locator('[data-marker]').first().textContent();
-await page.click('[data-act=back]');await page.waitForTimeout(80);
-const playheadBeforeMarkerJump=await page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left));
-await page.locator('[data-marker]').first().click();await page.waitForTimeout(120);
-const playheadAfterMarkerJump=await page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left));
-await page.click('[data-act=back]');await page.waitForTimeout(80);
+await page.click('[data-act=back]');
+const playheadBeforeMarkerJump=await untilRead(page,()=>page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left)),(left)=>left===172);
+await page.locator('[data-marker]').first().click();
+const playheadAfterMarkerJump=await untilRead(page,()=>page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left)),(left)=>left>playheadBeforeMarkerJump+10);
+await page.click('[data-act=back]');await untilTrue(page,(left)=>parseFloat(document.querySelector('[data-role=playhead]').style.left)===left,{args:playheadBeforeMarkerJump});
 await page.locator('.hu-root').click({position:{x:5,y:5}});
-await page.keyboard.press('Alt+ArrowRight');await page.waitForTimeout(120);
-const playheadAfterMarkerKey=await page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left));
-await page.locator('[data-marker]').first().click({button:'right'});await page.waitForTimeout(140);
-const markerCountAfterDelete=await page.locator('[data-marker]').count();
+await page.keyboard.press('Alt+ArrowRight');
+const playheadAfterMarkerKey=await untilRead(page,()=>page.locator('[data-role=playhead]').evaluate((element)=>parseFloat(element.style.left)),(left)=>Math.abs(left-playheadAfterMarkerJump)<=1);
+await page.locator('[data-marker]').first().click({button:'right'});
+const markerCountAfterDelete=await untilRead(page,()=>page.locator('[data-marker]').count(),(count)=>count===0);
 /* 처음 여는 사람 안내. 한 번 닫으면 다시 안 뜬다. */
 const guideVisible=await page.locator('[data-role=guide]:not([hidden])').count();
-await page.click('[data-act=guide-close]');await page.waitForTimeout(120);
-const guideAfterClose=await page.locator('[data-role=guide]:not([hidden])').count();
+await page.click('[data-act=guide-close]');
+const guideAfterClose=await untilRead(page,()=>page.locator('[data-role=guide]:not([hidden])').count(),(count)=>count===0);
 const guideRemembered=await page.evaluate(()=>localStorage.getItem('karmolab_heung_guide_v1'));
 /* 빈 줄 안내는 지금 든 도구를 따라간다. */
-await page.keyboard.press('p');await page.waitForTimeout(120);
-const hintDraw=await page.locator('.hu-lane-hint').first().textContent().catch(()=>'');
-await page.keyboard.press('e');await page.waitForTimeout(120);
-const hintSelect=await page.locator('.hu-lane-hint').first().textContent().catch(()=>'');
+await page.keyboard.press('p');await untilTrue(page,()=>document.querySelector('.hu-root').dataset.tool==='draw');
+const hintDraw=(await page.locator('.hu-lane-hint').allTextContents())[0]||'';
+await page.keyboard.press('e');await untilTrue(page,()=>document.querySelector('.hu-root').dataset.tool==='select');
+const hintSelect=(await page.locator('.hu-lane-hint').allTextContents())[0]||'';
 await page.keyboard.press('p');await page.waitForTimeout(120);
 /* 단축키 도움말. ? 로 열고 Escape 로 닫는다. */
 await page.locator('.hu-root').click({position:{x:5,y:5}});
-await page.keyboard.press('?');await page.waitForTimeout(160);
-const helpKeys=await page.locator('.hu-help kbd').count();
+await page.keyboard.press('?');
+const helpKeys=await untilRead(page,()=>page.locator('.hu-help kbd').count(),(count)=>count>=15);
 const helpDialog=await page.locator('.hu-help[role=dialog]').count();
-await page.keyboard.press('Escape');await page.waitForTimeout(160);
-const helpAfterEscape=await page.locator('.hu-help').count();
-await page.click('[data-act=help]');await page.waitForTimeout(160);
-const helpFromButton=await page.locator('.hu-help').count();
-await page.click('[data-help-act=close]');await page.waitForTimeout(160);
-const helpAfterClose=await page.locator('.hu-help').count();
+await page.keyboard.press('Escape');
+const helpAfterEscape=await untilRead(page,()=>page.locator('.hu-help').count(),(count)=>count===0);
+await page.click('[data-act=help]');
+const helpFromButton=await untilRead(page,()=>page.locator('.hu-help').count(),(count)=>count===1);
+await page.click('[data-help-act=close]');
+const helpAfterClose=await untilRead(page,()=>page.locator('.hu-help').count(),(count)=>count===0);
 /* 셋잇단 격자. 고르면 화면 눈금도 같이 바뀐다(격자와 음이 어긋나면 못 쓴다). */
 const gridBefore=await page.locator('.hu-root').evaluate((element)=>getComputedStyle(element).getPropertyValue('--hu-grid').trim());
-await page.selectOption('[data-bind=snap]','0.3333333333333333');await page.waitForTimeout(200);
-const gridTriplet=await page.locator('.hu-root').evaluate((element)=>getComputedStyle(element).getPropertyValue('--hu-grid').trim());
-await page.waitForTimeout(400);
-const snapSaved=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.snap:-1;});
-await page.selectOption('[data-bind=snap]','0.25');await page.waitForTimeout(200);
-const gridBack=await page.locator('.hu-root').evaluate((element)=>getComputedStyle(element).getPropertyValue('--hu-grid').trim());
+await page.selectOption('[data-bind=snap]','0.3333333333333333');
+const gridTriplet=await untilRead(page,()=>page.locator('.hu-root').evaluate((element)=>getComputedStyle(element).getPropertyValue('--hu-grid').trim()),(grid)=>grid!==gridBefore);
+const snapSaved=await untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.snap:-1;}),(snap)=>Math.abs(snap-1/3)<=0.001);
+await page.selectOption('[data-bind=snap]','0.25');
+const gridBack=await untilRead(page,()=>page.locator('.hu-root').evaluate((element)=>getComputedStyle(element).getPropertyValue('--hu-grid').trim()),(grid)=>grid===gridBefore);
 /* 스윙. 고르면 저장에 남고, 껐다 켜면 정박으로 돌아온다(위치는 안 건드린다). */
 const noteBeatsBeforeSwing=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks.flatMap((t)=>t.clips).flatMap((c)=>c.notes||[]).map((n)=>n.beat).join(','):'';});
-await page.selectOption('[data-bind=swing]','0.3');await page.waitForTimeout(450);
-const swingSaved=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.swing:-1;});
+await page.selectOption('[data-bind=swing]','0.3');
+const swingSaved=await untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.swing:-1;}),(swing)=>swing===0.3);
 const noteBeatsAfterSwing=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks.flatMap((t)=>t.clips).flatMap((c)=>c.notes||[]).map((n)=>n.beat).join(','):'';});
-await page.selectOption('[data-bind=swing]','0');await page.waitForTimeout(450);
-const swingOff=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.swing:-1;});
+await page.selectOption('[data-bind=swing]','0');
+const swingOff=await untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.swing:-1;}),(swing)=>swing===0);
 /* TAP 으로 BPM, 선택 구간 반복 재생, Space 두 번이면 처음으로. */
 const bpmBefore=await page.locator('[data-bind=bpm]').inputValue();
 for(let tap=0;tap<6;tap++)await page.click('[data-act=tap]');
-await page.waitForTimeout(150);
-const bpmAfterTap=Number(await page.locator('[data-bind=bpm]').inputValue());
+const bpmAfterTap=Number(await untilRead(page,()=>page.locator('[data-bind=bpm]').inputValue(),(bpm)=>Number(bpm)>=60&&Number(bpm)<=300&&bpm!==bpmBefore));
 const loopBeforeSelection=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
-await page.click('[data-act=play-selection]');await page.waitForTimeout(60);
+await page.click('[data-act=play-selection]');await untilTrue(page,(before)=>{const loop=document.querySelector('.hu-loop').style;return parseFloat(loop.left)!==before.left||parseFloat(loop.width)!==before.width;},{args:loopBeforeSelection});
 const loopOnDuringSelection=await page.locator('[data-act=loop]').evaluate((element)=>element.classList.contains('is-on'));
 const loopDuringSelection=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
 await page.waitForTimeout(180);
-await page.click('[data-act=stop]');await page.waitForTimeout(150);
+<<<<<<< /tmp/claude-0/s/133283772339/scratchpad/flaky/collect/apps/karmo-edit/scripts/smoke-heung.mjs
+await page.click('[data-act=stop]');await untilTrue(page,(before)=>{const loop=document.querySelector('.hu-loop').style;return Math.abs(parseFloat(loop.left)-before.left)<=1&&Math.abs(parseFloat(loop.width)-before.width)<=1;},{args:loopBeforeSelection});
 const loopAfterSelection=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
+=======
+await page.click('[data-act=stop]');await page.waitForTimeout(150);
+import * as settle from '../../karmolab/scripts/lib/settle.mjs';
+const loopAfterSelection=await settle.untilRead(page,()=>page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)})),(loop)=>Math.abs(loop.left-loopBeforeSelection.left)<=1&&Math.abs(loop.width-loopBeforeSelection.width)<=1);
+>>>>>>> /tmp/claude-0/s/133283772339/scratchpad/lanes/L2/apps/karmo-edit/scripts/smoke-heung.mjs
 /* 클립 잠금. 다 짠 부분을 실수로 못 건드리게. */
 await page.locator('.hu-clip.is-selected').first().click({button:'right'});await page.waitForSelector('.hu-context:not([hidden])');
-await page.locator('.hu-context [role=menuitem]').filter({hasText:'잠금'}).first().click();await page.waitForTimeout(160);
+await page.locator('.hu-context [role=menuitem]').filter({hasText:'잠금'}).first().click();await untilTrue(page,()=>document.querySelector('.hu-clip.is-locked'));
 const lockedCount=await page.locator('.hu-clip.is-locked').count();
 const lockedBox=await page.locator('.hu-clip.is-locked').first().boundingBox();
 const lockedLeftBefore=await page.locator('.hu-clip.is-locked').first().evaluate((element)=>parseFloat(element.style.left));
 const lockedGrabX=await page.evaluate(([left,right,y])=>{for(let x=left+6;x<right-14;x+=4){const el=document.elementFromPoint(x,y);if(el&&el.closest('.hu-clip'))return x;}return left+18;},[lockedBox.x,lockedBox.x+lockedBox.width,lockedBox.y+lockedBox.height/2]);
 await page.mouse.move(lockedGrabX,lockedBox.y+lockedBox.height/2);await page.mouse.down();
+/* 재움-의도: 잠긴 클립이 끌려도 안 움직임을 확인할 틈 */
 await page.mouse.move(lockedGrabX+80,lockedBox.y+lockedBox.height/2,{steps:4});await page.mouse.up();await page.waitForTimeout(160);
 const lockedLeftAfter=await page.locator('.hu-clip.is-locked').first().evaluate((element)=>parseFloat(element.style.left));
 const clipsBeforeLockedDelete=await page.locator('.hu-clip').count();
-await page.keyboard.press('Delete');await page.waitForTimeout(160);
+/* 잠긴 클립은 그대로 남으므로, 지우기를 처리했다는 신호는 선택 풀림 */
+await page.keyboard.press('Delete');await untilTrue(page,()=>!document.querySelector('.hu-clip.is-selected'));
 const clipsAfterLockedDelete=await page.locator('.hu-clip').count();
 await page.locator('.hu-clip.is-locked').first().click({button:'right'});await page.waitForSelector('.hu-context:not([hidden])');
-await page.locator('.hu-context [role=menuitem]').filter({hasText:'잠금'}).first().click();await page.waitForTimeout(160);
+await page.locator('.hu-context [role=menuitem]').filter({hasText:'잠금'}).first().click();await untilTrue(page,()=>!document.querySelector('.hu-clip.is-locked'));
 const lockedAfterUnlock=await page.locator('.hu-clip.is-locked').count();
 /* 트랙 접기, 순서 바꾸기. 곡이 길어지면 세로가 모자란다. */
 const laneHeightBefore=await page.locator('.hu-track-row').first().locator('.hu-lane').evaluate((element)=>element.getBoundingClientRect().height);
-await page.locator('[data-track-act=fold]').first().click();await page.waitForTimeout(120);
-const laneHeightFolded=await page.locator('.hu-track-row').first().locator('.hu-lane').evaluate((element)=>element.getBoundingClientRect().height);
-await page.locator('[data-track-act=fold]').first().click();await page.waitForTimeout(120);
-const laneHeightUnfolded=await page.locator('.hu-track-row').first().locator('.hu-lane').evaluate((element)=>element.getBoundingClientRect().height);
+await page.locator('[data-track-act=fold]').first().click();
+const laneHeightFolded=await settle.untilRead(page,()=>page.locator('.hu-track-row').first().locator('.hu-lane').evaluate((element)=>element.getBoundingClientRect().height),(height)=>height<laneHeightBefore-10);
+await page.locator('[data-track-act=fold]').first().click();
+const laneHeightUnfolded=await settle.untilRead(page,()=>page.locator('.hu-track-row').first().locator('.hu-lane').evaluate((element)=>element.getBoundingClientRect().height),(height)=>Math.abs(height-laneHeightBefore)<=2);
 /* 줄 높이. 촘촘한 트랙은 키운다. */
 const rowHeightBefore=await page.locator('.hu-track-row').first().evaluate((element)=>element.getBoundingClientRect().height);
 const resizeGrip=await page.locator('[data-track-resize]').first().boundingBox();
 await page.mouse.move(resizeGrip.x+resizeGrip.width/2,resizeGrip.y+3);await page.mouse.down();
-await page.mouse.move(resizeGrip.x+resizeGrip.width/2,resizeGrip.y+63,{steps:5});await page.mouse.up();await page.waitForTimeout(160);
-const rowHeightAfter=await page.locator('.hu-track-row').first().evaluate((element)=>element.getBoundingClientRect().height);
-await page.waitForTimeout(400);
-const rowHeightSaved=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks[0].height:-1;});
+await page.mouse.move(resizeGrip.x+resizeGrip.width/2,resizeGrip.y+63,{steps:5});await page.mouse.up();
+const rowHeightAfter=await settle.untilRead(page,()=>page.locator('.hu-track-row').first().evaluate((element)=>element.getBoundingClientRect().height),(height)=>height>rowHeightBefore+30);
+const rowHeightSaved=await settle.untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks[0].height:-1;}),(height)=>height>100);
 const namesBeforeReorder=await page.locator('[data-track-name]').evaluateAll((elements)=>elements.map((element)=>element.value));
 const gripBox=await page.locator('[data-track-grip]').first().boundingBox();
 const lastRowBox=await page.locator('.hu-track-row').last().boundingBox();
 await page.mouse.move(gripBox.x+5,gripBox.y+7);await page.mouse.down();
 await page.mouse.move(gripBox.x+5,lastRowBox.y+lastRowBox.height-6,{steps:6});
-await page.mouse.up();await page.waitForTimeout(160);
-const namesAfterReorder=await page.locator('[data-track-name]').evaluateAll((elements)=>elements.map((element)=>element.value));
+await page.mouse.up();
+const namesAfterReorder=await settle.untilRead(page,()=>page.locator('[data-track-name]').evaluateAll((elements)=>elements.map((element)=>element.value)),(names)=>names.length===namesBeforeReorder.length&&names[0]!==namesBeforeReorder[0]&&names[names.length-1]===namesBeforeReorder[0]);
 /* 볼륨 자동화 줄. A 로 열고, 빈 곳을 눌러 점을 놓고, 우클릭으로 지운다. */
-await page.locator('[data-track-act=auto]').first().click();await page.waitForTimeout(120);
+await page.locator('[data-track-act=auto]').first().click();await untilTrue(page,()=>document.querySelector('[data-auto]'));
 const autoLaneOpen=await page.locator('[data-auto]').count();
 const autoBox=await page.locator('[data-auto]').first().boundingBox();
 const autoX=await page.evaluate(([left,right,y])=>{for(let x=left+20;x<right-10;x+=6){const el=document.elementFromPoint(x,y);if(el&&el.closest('[data-auto]'))return x;}return left+40;},[autoBox.x,autoBox.x+Math.min(autoBox.width,600),autoBox.y+12]);
-await page.mouse.click(autoX,autoBox.y+12);await page.waitForTimeout(140);
-await page.mouse.click(autoX+90,autoBox.y+36);await page.waitForTimeout(140);
+await page.mouse.click(autoX,autoBox.y+12);await untilTrue(page,()=>document.querySelector('[data-auto-point]'));
+await page.mouse.click(autoX+90,autoBox.y+36);await untilTrue(page,()=>document.querySelectorAll('[data-auto-point]').length>=2);
 const autoPointCount=await page.locator('[data-auto-point]').count();
 const autoPathBefore=await page.locator('[data-auto] path').first().getAttribute('d');
-await page.locator('[data-auto-point]').first().click({button:'right'});await page.waitForTimeout(140);
-const autoPointAfterDelete=await page.locator('[data-auto-point]').count();
-await page.waitForTimeout(400);
+await page.locator('[data-auto-point]').first().click({button:'right'});
+const autoPointAfterDelete=await settle.untilRead(page,()=>page.locator('[data-auto-point]').count(),(count)=>count===autoPointCount-1);
 /* 같은 줄에서 항목을 팬으로 바꾸면 팬 점을 따로 찍는다. */
 await page.locator('[data-auto]').first().scrollIntoViewIfNeeded();
-await page.locator('[data-auto-param=pan]').first().click();await page.waitForTimeout(160);
+await page.locator('[data-auto-param=pan]').first().click();await untilTrue(page,()=>document.querySelector('[data-auto]')?.dataset.autoKind==='pan');
 const panLaneKind=await page.locator('[data-auto]').first().getAttribute('data-auto-kind');
 const panPointsBefore=await page.locator('[data-auto] [data-auto-point]').count();
 const panBox=await page.locator('[data-auto]').first().boundingBox();
 const panSpot=await page.evaluate(([left,right,top,bottom])=>{const l=Math.max(4,left),r=Math.min(window.innerWidth-4,right),t=Math.max(4,top),b=Math.min(window.innerHeight-4,bottom);for(let y=t+4;y<b-2;y+=3){for(let x=l+8;x<r-8;x+=6){const el=document.elementFromPoint(x,y);if(el&&el.closest('[data-auto]')&&!el.closest('[data-auto-point]')&&!el.closest('[data-auto-param]'))return {x,y};}}return null;},[panBox.x,panBox.x+panBox.width,panBox.y,panBox.y+panBox.height]);
 if(!panSpot)problems.push('자동화 줄에서 누를 자리를 못 찾았다');
-if(panSpot){await page.mouse.click(panSpot.x,panSpot.y);await page.waitForTimeout(160);}
-const panPointsAfter=await page.locator('[data-auto] [data-auto-point]').count();
+if(panSpot)await page.mouse.click(panSpot.x,panSpot.y);
+const panPointsAfter=await settle.untilRead(page,()=>page.locator('[data-auto] [data-auto-point]').count(),(count)=>count===panPointsBefore+1);
+/* 지운 볼륨 점과 찍은 팬 점이 함께 적힌 저장까지 */
+await untilTrue(page,([volume,pan])=>{const tracks=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.tracks||[];const count=(kind)=>tracks.reduce((sum,track)=>sum+(track.automation?.[kind]||[]).length,0);return count('volume')===volume&&count('pan')===pan;},{args:[autoPointAfterDelete,panPointsAfter]});
 const autoSaved=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks.reduce((sum,track)=>sum+((track.automation?.volume||[]).length)+((track.automation?.pan||[]).length),0):-1;});
 /* 믹서 미터. 페이더 위치가 아니라 실제로 나는 소리를 그린다. */
 /* 타악기 격자. 드럼 트랙 클립을 열면 격자가 뜨고, 칸을 누르면 음이 켜진다 */
@@ -372,17 +383,16 @@ let gridCells=0, gridNotesAdded=0, gridScrollNeeded=null;
   await page.selectOption('[data-ins=instrument]','drum');
   await page.waitForTimeout(200);
   await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').first().dblclick();
-  await page.waitForTimeout(300);
+  await untilTrue(page,()=>document.querySelectorAll('.hu-editor.is-expanded [data-grid-pitch]').length>=8*4);
   gridCells=await page.locator('[data-grid-pitch]').count();
   if(gridCells){
     const before=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1'));return raw.tracks.reduce((sum,track)=>sum+track.clips.reduce((count,clip)=>count+(clip.notes||[]).length,0),0);});
     for(const index of [0,4,8,12]) await page.locator('[data-grid-pitch]').nth(index).click();
-    await page.waitForTimeout(700);
-    const after=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1'));return raw.tracks.reduce((sum,track)=>sum+track.clips.reduce((count,clip)=>count+(clip.notes||[]).length,0),0);});
+    const after=await settle.untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1'));return raw.tracks.reduce((sum,track)=>sum+track.clips.reduce((count,clip)=>count+(clip.notes||[]).length,0),0);}),(count)=>count===before+4);
     gridNotesAdded=after-before;
     /* 격자에서 피아노롤로 오갈 수 있나. 자동 스크롤 자체는 단위 검사가 잰다 */
     await page.click('[data-act=grid-off]');
-    await page.waitForTimeout(400);
+    await untilTrue(page,()=>document.querySelector('[data-piano]')&&!document.querySelector('[data-grid-pitch]'));
     gridScrollNeeded=await page.evaluate(()=>{
       const key=document.querySelector('[data-key-pitch="42"]');
       const piano=document.querySelector('[data-piano]');
@@ -407,7 +417,7 @@ let offScaleRows=0, ghostCount=0;
   await page.waitForTimeout(300);
   await page.selectOption('[data-project-ins=scaleId]','major');
   await page.selectOption('[data-project-ins=scaleRoot]','0');
-  await page.waitForTimeout(300);
+  await untilTrue(page,()=>document.querySelectorAll('.hu-off-scale').length>=10);
   offScaleRows=await page.locator('.hu-off-scale').count();
   ghostCount=await page.locator('.hu-ghost-note').count();
   await page.selectOption('[data-project-ins=scaleId]','off');
@@ -419,13 +429,12 @@ let offScaleRows=0, ghostCount=0;
 let presetCount=0, presetApplied='';
 {
   await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').first().click();
-  await page.waitForTimeout(120);
+  await untilTrue(page,()=>document.querySelectorAll('[data-ins=preset] option').length>=11);
   presetCount=await page.locator('[data-ins=preset] option').count();
   if(presetCount>1){
     await page.selectOption('[data-ins=preset]','bell');
     /* 자동 저장 250ms 뒤. 그 전에 읽으면 안 붙은 것처럼 보인다 */
-    await page.waitForTimeout(600);
-    presetApplied=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');const track=raw?.tracks?.find((item)=>item.presetId);return track?`${track.presetId}:${track.instrument}:${track.fm?.amount}`:'';});
+    presetApplied=await settle.untilRead(page,()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');const track=raw?.tracks?.find((item)=>item.presetId);return track?`${track.presetId}:${track.instrument}:${track.fm?.amount}`:'';}),(text)=>text.startsWith('bell:sine:')&&!text.endsWith(':0'));
   }
 }
 
@@ -434,74 +443,67 @@ let presetCount=0, presetApplied='';
 let drumMeterMoved=false, drumOptionSeen=0;
 {
   await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').first().click();
-  await page.waitForTimeout(120);
+  await untilTrue(page,()=>document.querySelector('[data-ins=instrument] option[value=drum]'));
   drumOptionSeen=await page.locator('[data-ins=instrument] option[value=drum]').count();
   if(drumOptionSeen){
     await page.selectOption('[data-ins=instrument]','drum');
     await page.waitForTimeout(160);
     await page.click('[data-side=mixer]');await page.waitForTimeout(80);
     await page.click('[data-act=play]');
-    for(let tick=0;tick<24;tick++){
-      await page.waitForTimeout(60);
-      const widths=await page.evaluate(()=>[...document.querySelectorAll('[data-meter] span')].map((element)=>parseFloat(element.style.width)||0));
-      if(widths.some((value)=>value>3)){drumMeterMoved=true;break;}
-    }
+    drumMeterMoved=await untilTrue(page,()=>[...document.querySelectorAll('[data-meter] span')].some((element)=>(parseFloat(element.style.width)||0)>3));
     await page.click('[data-act=stop]');await page.waitForTimeout(120);
     await page.click('[data-side=inspector]');await page.waitForTimeout(80);
     await page.selectOption('[data-ins=instrument]','sawtooth');
     await page.waitForTimeout(160);
   }
 }
-await page.click('[data-side=mixer]');await page.waitForTimeout(100);
+await page.click('[data-side=mixer]');await untilTrue(page,()=>document.querySelectorAll('[data-meter]').length>=2);
 const meterCount=await page.locator('[data-meter]').count();
+/* 재움-의도: 재생 전 미터가 저절로 안 움직임을 확인할 틈 */
+await page.waitForTimeout(100);
 const meterBeforePlay=await page.locator('[data-meter-db]').first().textContent();
 await page.click('[data-act=play]');
 let meterMoved=false,meterDbSeen='';
-for(let tick=0;tick<24;tick++){
-  await page.waitForTimeout(60);
-  const shot=await page.evaluate(()=>({widths:[...document.querySelectorAll('[data-meter] span')].map((element)=>parseFloat(element.style.width)||0),dbs:[...document.querySelectorAll('[data-meter-db]')].map((element)=>element.textContent)}));
-  const hot=shot.widths.findIndex((value)=>value>3);
-  if(hot>=0){meterMoved=true;meterDbSeen=shot.dbs[hot]||'';break;}
-}
+const meterShot=await settle.untilRead(page,()=>page.evaluate(()=>({widths:[...document.querySelectorAll('[data-meter] span')].map((element)=>parseFloat(element.style.width)||0),dbs:[...document.querySelectorAll('[data-meter-db]')].map((element)=>element.textContent)})),(shot)=>shot.widths.some((value)=>value>3));
+const hotMeter=meterShot.widths.findIndex((value)=>value>3);
+if(hotMeter>=0){meterMoved=true;meterDbSeen=meterShot.dbs[hotMeter]||'';}
+/* 재움-의도: 멈춘 뒤 미터가 다시 안 차오름을 확인할 틈 */
 await page.click('[data-act=stop]');await page.waitForTimeout(120);
 const meterAfterStop=await page.locator('[data-meter] span').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.width)||0));
 await page.click('[data-side=inspector]');await page.waitForTimeout(80);
-await page.fill('[data-bind=project-name]','Smoke Song');await page.locator('[data-bind=project-name]').press('Tab');await page.waitForTimeout(400);
-const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null'));
+await page.fill('[data-bind=project-name]','Smoke Song');await page.locator('[data-bind=project-name]').press('Tab');
+const saved=await settle.untilRead(page,()=>page.evaluate(()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')),(project)=>project?.name==='Smoke Song');
 const projectDownload=page.waitForEvent('download',{timeout:10000});await page.click('[data-act=save]');let projectDownloadEvent;try{projectDownloadEvent=await projectDownload;}catch(error){const state=await page.evaluate(()=>({expanded:document.querySelector('.hu-editor')?.className,status:document.querySelector('[data-role=status]')?.textContent,tool:document.querySelector('.hu-root')?.getAttribute('data-tool')}));throw new Error(`project download missing: ${JSON.stringify(state)}, ${errors.join(' | ')}`,{cause:error});}const portable=JSON.parse(fs.readFileSync(await projectDownloadEvent.path(),'utf8'));
 const portableNoteCount=portable.tracks.flatMap((track)=>track.clips).flatMap((clip)=>clip.notes||[]).length;
-await page.locator('[data-file=project]').setInputFiles({name:'roundtrip.karmo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(portable))});await page.waitForTimeout(500);
+/* 입력마다 자동 저장이 걸리고, 250ms 뒤 저장 알림이 상태줄의 결과 글을 덮음. 결과를 읽을 단계는 마지막 입력의 저장이 끝난 뒤 시작 */
+await page.evaluate(()=>document.addEventListener('input',()=>{window.__ksInput=new Date().toISOString();},true));
+const inputSaved=()=>untilTrue(page,()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.updatedAt>window.__ksInput);
+await page.locator('[data-file=project]').setInputFiles({name:'roundtrip.karmo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(portable))});await inputSaved();
 const reopened=await page.evaluate(()=>({name:document.querySelector('[data-bind=project-name]').value,tracks:document.querySelectorAll('.hu-track-row').length,assets:JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.assets?.length}));
 /* 내보내기 판. 범위, 표본율, 채널, 정규화를 정하고 나간다. */
 /* 트랙별 내보내기. ZIP 하나로 묶여 나온다. */
 await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export');
-await page.locator('[data-export=stems]').check();
+await page.locator('[data-export=stems]').check();await inputSaved();
 const stemsDownload=page.waitForEvent('download',{timeout:60000});
 await page.click('[data-export-act=go]');
 let stemsFile=null;
 try{const got=await stemsDownload;stemsFile={name:got.suggestedFilename(),size:fs.statSync(await got.path()).size};}
 catch(error){problems.push('트랙별 내보내기가 안 나왔다: '+(await page.locator('[data-role=export-note]').textContent().catch(()=>'-')));}
-await page.waitForTimeout(200);
-const stemsStatus=await page.locator('[data-role=status]').textContent();
+const stemsStatus=await settle.untilRead(page,()=>page.locator('[data-role=status]').textContent(),(text)=>/트랙 \d+개/.test(text||''));
 
 await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export');
 await page.locator('[data-export=stems]').uncheck();
 const exportRangeOptions=await page.locator('[data-export=range] option').allTextContents();
 await page.selectOption('[data-export=sampleRate]','22050');
-await page.selectOption('[data-export=mono]','1');
+await page.selectOption('[data-export=mono]','1');await inputSaved();
 const wavDownload=page.waitForEvent('download');await page.click('[data-export-act=go]');let download;try{download=await wavDownload;}catch(e){throw new Error('export 실패: '+await page.locator('[data-role=status]').textContent()+' | note='+(await page.locator('[data-role=export-note]').textContent().catch(()=>'-'))+' | errors='+errors.slice(0,2).join(' ~ '));}
 const exportStatus=await page.locator('[data-role=status]').textContent();
-await page.waitForTimeout(200);
+await untilTrue(page,()=>!document.querySelector('.hu-export'));
 const exportClosed=await page.locator('.hu-export').count()===0;const wavPath=await download.path();const wav=fs.readFileSync(wavPath);await page.waitForTimeout(200);
 /* 이음매 듣기. 재고 나서 그 자리부터 반복 재생이 시작돼야 한다 */
 await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export');
 await page.click('[data-export-act=seam]');
-let seamNote='';
-for(let tick=0;tick<40;tick++){
-  await page.waitForTimeout(120);
-  seamNote=(await page.locator('[data-role=status]').textContent())||'';
-  if(seamNote.includes('이음매 차이'))break;
-}
+const seamNote=await settle.untilRead(page,async()=>(await page.locator('[data-role=status]').textContent())||'',(text)=>text.includes('이음매 차이'));
 const seamClosed=await page.locator('.hu-export').count()===0;
 const seamPlaying=await page.locator('[data-act=play].is-on, [data-act=play]').first().isVisible();
 await page.click('[data-act=stop]');await page.waitForTimeout(150);
@@ -546,11 +548,10 @@ const closeOverlays=async()=>{
     const open=await page.locator('.hu-modal-backdrop.is-open').count();
     if(!open)return true;
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(220);
-    if(await page.locator('.hu-modal-backdrop.is-open').count()){
+    if(!await untilTrue(page,()=>!document.querySelector('.hu-modal-backdrop.is-open'))){
       /* 키로 안 걷히면 덮개를 직접 누른다. 사람이 하는 것과 같은 길 */
       await page.locator('.hu-modal-backdrop').click({force:true});
-      await page.waitForTimeout(220);
+      await untilTrue(page,()=>!document.querySelector('.hu-modal-backdrop.is-open'));
     }
   }
   return (await page.locator('.hu-modal-backdrop.is-open').count())===0;
@@ -578,7 +579,7 @@ let oggInfo=null;
     await page.selectOption('[data-export=format]','wav');
     await page.waitForTimeout(200);
     await page.click('[data-export-act=cancel]');
-    await page.waitForTimeout(200);
+    await untilTrue(page,()=>!document.querySelector('.hu-export'));
   }catch(error){ oggInfo={error:String(error).slice(0,80),
     state: await page.evaluate(()=>({backdrop:document.querySelector('[data-role=backdrop]')?.className,dialog:Boolean(document.querySelector('.hu-export')),status:document.querySelector('[data-role=status]')?.textContent})).catch(()=>null) }; }
   finally{ if(await page.locator('.hu-export [data-export-act=cancel]').count())await page.click('.hu-export [data-export-act=cancel]').catch(()=>{}); await closeOverlays(); }
@@ -587,7 +588,7 @@ let oggInfo=null;
 /* 게임용 루프 지점. 켜면 WAV 안에 smpl 덩어리가 들어가야 한다 */
 await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export');
 await page.check('[data-export=loopPoints]');
-await page.waitForTimeout(150);
+await untilTrue(page,()=>document.querySelector('.hu-export .hu-hint'));
 unityHint=await page.locator('.hu-export .hu-hint').count();
 const loopDownload=page.waitForEvent('download',{timeout:20000});
 await page.click('[data-export-act=go]');
@@ -602,8 +603,9 @@ let laneCountsBeforeCross=[],laneCountsAfterCross=[];
 if(!mobile){
   await page.locator('[data-role=scroll]').evaluate((element)=>{element.scrollTop=0;element.scrollLeft=0;});
   await page.locator('.hu-lane[data-kind=midi]').last().scrollIntoViewIfNeeded();
-  await page.waitForTimeout(120);
-  laneCountsBeforeCross=await midiLaneCounts();
+  /* 스크롤로 드러난 클립은 다음 프레임에 그려짐. 두 프레임을 넘긴 뒤 멎은 수 */
+  await page.evaluate(()=>new Promise((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  laneCountsBeforeCross=await settle.untilSettled(page,midiLaneCounts);
   const crossSource=await page.locator('.hu-lane[data-kind=midi]').first().locator('.hu-clip').first().boundingBox();
   const crossTargetLane=await page.locator('.hu-lane[data-kind=midi]').last().boundingBox();
   const crossY=crossSource.y+crossSource.height/2;
@@ -611,8 +613,8 @@ if(!mobile){
   await page.mouse.move(crossX,crossY);await page.mouse.down();
   const liveTarget=await page.locator('.hu-lane[data-kind=midi]').last().boundingBox();
   for(const y of [crossY,(crossY+liveTarget.y+30)/2,liveTarget.y+30,liveTarget.y+40])await page.mouse.move(crossX+4,y,{steps:3});
-  await page.mouse.up();await page.waitForTimeout(180);
-  laneCountsAfterCross=await midiLaneCounts();
+  await page.mouse.up();
+  laneCountsAfterCross=await settle.untilRead(page,midiLaneCounts,(counts)=>counts[0]===laneCountsBeforeCross[0]-1&&counts[counts.length-1]===laneCountsBeforeCross[laneCountsBeforeCross.length-1]+1);
 }
 
 /* 글자 칸 안 되돌리기는 글자만. 예전엔 BPM 고치다 누른 Ctrl+Z 로 곡 전체가 되감김.
@@ -621,25 +623,26 @@ await page.locator('[data-bind=bpm]').click();
 await page.locator('[data-bind=bpm]').fill('128');
 await page.locator('[data-bind=bpm]').press('Enter');
 /* 자동 저장 250ms 지연. 그 전에 읽으면 옛 값이라 가짜 빨강 */
-await page.waitForTimeout(600);
+await inputSaved();
 const shapeOf=()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');if(!raw)return '없음';return raw.tracks.map((track)=>track.clips.map((clip)=>(clip.notes||[]).length).join('/')).join('|');});
 const shapeBeforeFieldUndo=await shapeOf();
 await page.locator('[data-bind=bpm]').click();
 /* 세 번. 한 번은 BPM 하나만 되감겨 모양이 그대로라 판별 불가 */
 for(let step=0;step<3;step++){await page.keyboard.press('Control+z');await page.waitForTimeout(120);}
+/* 재움-의도: 곡이 되감겼다면 그 자동 저장 (250ms) 까지 끝나야 모양에 드러남 */
 await page.waitForTimeout(600);
 const shapeAfterFieldUndo=await shapeOf();
 
 /* 되돌린 뒤에도 고른 것 유지. 첫 트랙으로 튀면 편집기 닫힘 */
 await page.locator('.hu-clip').first().click();
-await page.waitForTimeout(120);
+await untilTrue(page,()=>document.querySelector('.hu-clip')?.classList.contains('is-selected'));
 const pickedBeforeUndo=await page.locator('.hu-clip.is-selected').count();
 await page.keyboard.press('Control+z');
-await page.waitForTimeout(220);
+await untilTrue(page,()=>document.querySelector('[data-role=status]')?.textContent==='되돌림');
 const pickedAfterUndo=await page.locator('.hu-clip.is-selected').count();
 /* 원복. 뒤 검사가 클립과 음 개수를 센다 */
 await page.keyboard.press('Control+y');
-await page.waitForTimeout(220);
+await untilTrue(page,()=>document.querySelector('[data-role=status]')?.textContent==='다시 실행');
 
 /* 클립 수는 화면이 아니라 프로젝트에서 센다. 화면 밖 클립은 안 그리므로(KL-220 14회차)
    DOM 개수는 지금 보이는 것이지 가진 것이 아니다. */

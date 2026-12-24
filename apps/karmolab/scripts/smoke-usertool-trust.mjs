@@ -14,6 +14,7 @@
  */
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
+import { untilRead } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 const BASE = livePage('/');
@@ -82,14 +83,16 @@ if ((await page.locator('.ut-stage-head button[data-report]').count()) !== 1) {
   problems.push('열어 본 자리에 신고 단추가 없다');
 } else {
   await page.locator('.ut-stage-head button[data-report]').click();
-  await page.waitForTimeout(800);
+  // 답까지 받아 단추가 되살아난 뒤에 셈. 첫 요청만 보고 세면 두 번 보내는 고장이 안 걸림
+  await untilRead(page, async () => reported > 0
+    && page.evaluate(() => !document.querySelector('.ut-stage-head button[data-report]')?.disabled), Boolean);
   if (reported !== 1) problems.push('신고를 눌렀는데 서버로 안 갔다');
 }
 
 // ③ 세워진 도구. 소스가 안 오고, 왜 못 여는지 말한다
 await page.locator('button[data-run]').nth(1).click();
-await page.waitForTimeout(900);
-const stageText = (await page.locator('#utStage').textContent()) ?? '';
+const readStage = async () => (await page.locator('#utStage').textContent()) ?? '';
+const stageText = await untilRead(page, readStage, (text) => text.includes('멈춰 있습니다'));
 if (!stageText.includes('멈춰 있습니다')) problems.push(`세워진 도구인데 안내가 없다: ${stageText.slice(0, 60)}`);
 if ((await page.locator('#utStage iframe').count()) !== 0) problems.push('세워진 도구인데 상자가 떠 있다');
 

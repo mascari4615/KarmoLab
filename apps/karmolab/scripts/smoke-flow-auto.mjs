@@ -56,6 +56,7 @@ const fireResult = () =>
  *    안 그러면 자동이 됐다가 아니라 원래 넘어가고 있었다를 자동이라 부르게 된다. */
 await seed(false);
 await fireResult();
+// 재움-의도: 세는 초(4초)보다 길게 두고 혼자 넘어가는지 봄. 안 넘어가는 것이 정상이라 기다릴 신호가 없음
 await page.waitForTimeout(6000);
 const manualStayed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('karmolab_flow_run') || '{}').at);
 if (manualStayed !== 0) problems.push(`자동을 껐는데 혼자 ${manualStayed + 1}단계로 갔다`);
@@ -82,6 +83,7 @@ await seed(true);
 await fireResult();
 await page.waitForSelector('.flow-bar-auto', { timeout: 5000 });
 await page.locator('.flow-bar button', { hasText: '잠깐' }).first().click();
+// 재움-의도: 남은 초(4초)가 다 지나도 안 넘어가는지 봄. 안 넘어가는 것이 정상이라 기다릴 신호가 없음
 await page.waitForTimeout(6000);
 const stopped = await page.evaluate(() => JSON.parse(sessionStorage.getItem('karmolab_flow_run') || '{}').at);
 if (stopped !== 0) problems.push(`잠깐을 눌렀는데 ${stopped + 1}단계로 넘어갔다`);

@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const blogRoot = path.dirname(path.dirname(root));
@@ -60,12 +61,13 @@ async function askPalette(q) {
   await page.evaluate(() => Toolbox.switchPage('home'));
   await page.waitForSelector('.kp-inline .kp-input', { timeout: 45000 });
   await page.locator('.kp-inline .kp-input').fill(q);
-  await page.waitForTimeout(250);
+  // 둘러보기 칩은 빈 칸일 때만 있음. 걷혔으면 친 말로 다시 그린 것 (답이 없어야 하는 말도 같은 신호)
+  await untilTrue(page, () => !document.querySelector('.kp-inline .kp-browse-chip'));
   return page.$$eval('.kp-inline .kp-answer-value', (els) => els.map((e) => e.textContent.trim()));
 }
 
-/** 그 도구를 열어 값을 넣고 화면에 나온 글을 통째로 읽는다. */
-async function askTool(toolId, fills) {
+/** 그 도구를 열어 값을 넣고 화면에 나온 글을 통째로 읽는다. `has` 는 부르는 쪽 단언과 같은 조건 */
+async function askTool(toolId, fills, has) {
   await page.goto(`${BASE}/t/${toolId}/`, { waitUntil: 'networkidle', timeout: 30000 });
   /* ★ 고정 900ms 로는 부족하다 (2026-08-12). 위젯은 말 묶음(i18n)을 받아 온 **뒤에** 그린다 . 
    *   느린 판에서는 그 사이에 값을 넣게 되고, `.catch(() => {})` 가 그 실패를 삼켜
@@ -88,11 +90,17 @@ async function askTool(toolId, fills) {
       throw new Error(`${toolId}: ${String(error.message).slice(0, 60)}. ${JSON.stringify(why)}`);
     });
   }
+  /* 넣기 전부터 떠 있는 답에도 맞는 수가 들어 있을 수 있음 (1GB 의 1000MB).
+     기본값과 다른 값을 넣는 도구는 답이 바뀐 뒤에 읽음 */
+  const readTool = () => page.locator(`#page-${toolId}`).innerText();
+  const old = await readTool();
+  let changes = false;
   for (const [sel, val] of fills) {
+    if ((await page.inputValue(sel)) !== val) changes = true;
     await page.fill(sel, val);
   }
-  await page.waitForTimeout(700);
-  return page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+  if (changes) await untilRead(page, readTool, (text) => text !== old);
+  return untilRead(page, () => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')), has);
 }
 
 /* ── px → rem ────────────────────────────────────────────── */
@@ -101,8 +109,9 @@ async function askTool(toolId, fills) {
   if (!answers.length) problems.push('24px to rem 을 쳤는데 답이 안 나온다');
   else {
     const mine = answers[0];
-    const tool = await askTool('cssunit', [['#cuRoot', '16'], ['#cuValue', '24']]);
-    if (!tool.includes(mine.replace(/\s/g, ''))) {
+    const has = (text) => text.includes(mine.replace(/\s/g, ''));
+    const tool = await askTool('cssunit', [['#cuRoot', '16'], ['#cuValue', '24']], has);
+    if (!has(tool)) {
       problems.push(`px→rem 답이 도구와 다르다. 팔레트 ${mine} 인데 도구 화면에 그 값이 없다`);
     }
   }
@@ -113,10 +122,11 @@ async function askTool(toolId, fills) {
   const answers = await askPalette('1024kb');
   if (!answers.length) problems.push('1024kb 를 쳤는데 답이 안 나온다');
   else {
-    const tool = await askTool('bytesize', [['#bsValue', '1024']]);
     // 도구는 단위를 골라야 하므로 값만 견준다 (1024KB = 1.024MB, 1000000 바이트 계열)
     const nums = answers.map((a) => a.replace(/[^\d.]/g, '')).filter(Boolean);
-    if (!nums.some((n) => tool.includes(n))) {
+    const has = (text) => nums.some((n) => text.includes(n));
+    const tool = await askTool('bytesize', [['#bsValue', '1024']], has);
+    if (!has(tool)) {
       problems.push(`바이트 답이 도구와 다르다. 팔레트 ${answers.join(', ')} 중 어느 값도 도구 화면에 없다`);
     }
   }

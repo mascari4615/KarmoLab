@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const URL_TARGET = livePage('/');
 const problems = [];
@@ -42,14 +43,15 @@ for (let i = 0; i < 20; i += 1) {
 await page.waitForSelector('#bmH', { timeout: 15000 });
 
 // ① 값을 넣기 전에는 단추가 없어야 한다. 눌러도 아무 일 없는 단추가 제일 나쁘다.
-await page.waitForTimeout(900);
 /* 이 도구는 기본값(170, 65)이 박혀 있어 열자마자 답이 있다. 그러면 단추도 바로 붙는 것이
    맞다. 답이 없을 때 안 붙는다는 값을 지워서 본다. */
+const readCard = () => page.evaluate(() =>
+  window.KarmoResultCard?.readResult(document.getElementById('bmH').closest('.tool-page'), 'x'));
+// 카드 조각은 도구가 열린 뒤 따로 실림. 기본값의 답이 읽힌 다음에 지워야 지워진 것을 볼 수 있음
+await untilRead(page, readCard, Boolean);
 await page.fill('#bmH', '');
 await page.dispatchEvent('#bmH', 'input');
-await page.waitForTimeout(400);
-const card0 = await page.evaluate(() =>
-  window.KarmoResultCard.readResult(document.getElementById('bmH').closest('.tool-page'), 'x'));
+const card0 = await untilRead(page, readCard, (data) => !data);
 if (card0) problems.push('값을 지웠는데도 카드에 담을 답이 있다고 한다');
 
 // ② 진짜 값을 넣는다 → 답이 생기고 단추가 붙는다.

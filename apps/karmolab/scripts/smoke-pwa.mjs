@@ -18,6 +18,7 @@
  *       BASE=http://127.0.0.1:8797/apps/blog node scripts/smoke-pwa.mjs
  */
 import { liveBase } from './lib/live-url.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 const BASE = liveBase();
 const APP = '/';
@@ -92,18 +93,20 @@ if (isLive) {
   try {
     // 워커가 제어를 잡으려면 한 번 방문한 뒤 다시 들어가야 한다.
     await page.goto(`${ORIGIN}${APP}t/loan/`, { waitUntil: 'networkidle', timeout: 45000 });
-    await page.waitForTimeout(2500);
+    // 등록하는 조각은 첫 그림 뒤에 늦게 실림. 워커가 켜진 뒤에 다시 들어가야 제어가 잡힘
+    await untilRead(page, () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active), Boolean);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForTimeout(1500);
-    const controlled = await page.evaluate(() => !!navigator.serviceWorker.controller);
+    const controlled = await untilTrue(page, () => !!navigator.serviceWorker.controller);
     if (!controlled) problems.push('서비스 워커가 페이지를 제어하지 않는다 (설치해도 끊기면 빈 화면)');
+    // 워커는 장을 내준 다음 따로 담음. 다 담기 전에 끊으면 이 장이 아니라 첫 화면 껍데기가 나옴
+    await untilRead(page, () => page.evaluate(async () => !!(await caches.match(location.href))), Boolean);
 
     await ctx.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
-    const r = await page.evaluate(() => ({
+    const r = await untilRead(page, () => page.evaluate(() => ({
       tool: (document.querySelector('.tool-page.active')?.getBoundingClientRect().height || 0) > 60,
       text: (document.body.innerText || '').length
-    }));
+    })), (now) => now.tool || now.text >= 200);
     if (!r.tool && r.text < 200) problems.push(`끊으면 빈 화면이 된다 (글 ${r.text}자)`);
     else offlineNote = `끊어도 열린다 (글 ${r.text}자)`;
     await ctx.setOffline(false);

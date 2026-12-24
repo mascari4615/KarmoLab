@@ -23,6 +23,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
+import { WAIT } from './lib/waits.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const blogRoot = path.dirname(path.dirname(root));
@@ -90,11 +92,16 @@ async function gotoHome() {
   await page.waitForSelector('.kp-inline .kp-input', { timeout: 15000 });
 }
 
+/** 앱이 다 켜졌나. 단축키 손잡이는 켜기의 맨 끝에 붙어, 그 전에 누른 키는 버려짐 */
+const untilBooted = (target) => untilTrue(target, () => !!window.__klMarks?.some(([name]) => name === 'shell:ready')
+  || !!window.KLPerf?.snapshot().marks.some((mark) => mark.name === 'shell:ready'));
+
 async function type(q) {
   const input = page.locator('.kp-inline .kp-input');
+  const old = await page.$('.kp-inline .kp-list > *');
   await input.fill(q);
-  // 결과는 input 이벤트로 그려진다. 한 틱 준다.
-  await page.waitForTimeout(120);
+  // 결과는 input 이벤트가 목록을 통째로 갈아 그림. 앞 목록이 떨어져 나가야 새로 그린 것
+  if (old) await untilRead(page, () => old.evaluate((el) => el.isConnected), (on) => !on);
 }
 
 async function rowTitles(scope = '.kp-inline') {
@@ -170,16 +177,24 @@ await page.waitForFunction(() => document.querySelectorAll('.kp-inline .kp-row')
 await page.locator('.kp-inline .kp-row').first().hover();
 const renderCalls = await page.evaluate(() => window.__paletteScrollCalls);
 if (renderCalls !== 0) problems.push(`검색 재렌더나 hover가 결과 scrollIntoView를 호출했다 (${renderCalls})`);
-for (let index = 0; index < 3; index++) await page.locator('.kp-inline .kp-input').press('ArrowDown');
-await page.locator('.kp-inline .kp-input').press('ArrowUp');
-const navigation = await page.evaluate(() => {
-  const list = document.querySelector('.kp-inline .kp-list');
-  const input = document.querySelector('.kp-inline .kp-input');
-  const active = list.querySelector('.kp-row.is-active');
-  const box = list.getBoundingClientRect(), row = active.getBoundingClientRect();
-  return { calls: window.__paletteScrollCalls, scroll: list.scrollTop, visible: row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
-    focus: document.activeElement === input, aria: input.getAttribute('aria-activedescendant') === active.id };
-});
+/* 첫 글자가 부른 큰 색인들은 올 때마다 줄을 새로 그리고 고른 줄을 맨 위로 되돌림.
+   누르는 사이에 새로 그려졌으면 그 판은 버리고 다시 누름 */
+const pressArrows = async () => {
+  const head = await page.$('.kp-inline .kp-row');
+  await page.evaluate(() => { window.__paletteScrollCalls = 0; });
+  for (let index = 0; index < 3; index++) await page.locator('.kp-inline .kp-input').press('ArrowDown');
+  await page.locator('.kp-inline .kp-input').press('ArrowUp');
+  const state = await page.evaluate(() => {
+    const list = document.querySelector('.kp-inline .kp-list');
+    const input = document.querySelector('.kp-inline .kp-input');
+    const active = list.querySelector('.kp-row.is-active');
+    const box = list.getBoundingClientRect(), row = active.getBoundingClientRect();
+    return { calls: window.__paletteScrollCalls, scroll: list.scrollTop, visible: row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+      focus: document.activeElement === input, aria: input.getAttribute('aria-activedescendant') === active.id };
+  });
+  return { ...state, redrawn: !(await head.evaluate((el) => el.isConnected)) };
+};
+const navigation = await untilRead(page, pressArrows, (state) => !state.redrawn);
 if (navigation.calls < 4 || navigation.scroll <= 0 || !navigation.visible || !navigation.focus || !navigation.aria) {
   problems.push(`화살표 선택행 스크롤, 가시성이나 입력 접근성이 깨졌다 (${JSON.stringify(navigation)})`);
 }
@@ -198,7 +213,8 @@ if (queryReset.calls !== navigation.calls || queryReset.scroll !== 0 || !queryRe
 }
 console.log('[smoke-palette] scroll fixture ' + JSON.stringify({ mode: paletteSource ? 'source' : 'artifact', renderCalls, navigation, queryReset }));
 await type('텍스트 도구');
-let titles = await rowTitles();
+const textToolFirst = (list) => !!list[0]?.includes('텍스트 도구');
+let titles = await untilRead(page, rowTitles, textToolFirst);
 if (!titles.length) problems.push('텍스트 도구 로 찾은 결과가 0개다');
 else if (!titles[0].includes('텍스트 도구')) problems.push(`텍스트 도구 첫 결과가 엉뚱하다. ${titles[0]}`);
 
@@ -207,7 +223,7 @@ if (!markText) problems.push('일치한 글자가 강조되지 않는다');
 
 /* ── ③ 초성으로 찾기 ───────────────────────────────────────── */
 await type('ㅌㅅㅌㄷㄱ');
-titles = await rowTitles();
+titles = await untilRead(page, rowTitles, (list) => list.some((t) => t.includes('텍스트 도구')));
 if (!titles.some((t) => t.includes('텍스트 도구'))) {
   problems.push(`초성 ㅌㅅㅌㄷㄱ 로 텍스트 도구 가 안 나온다. 나온 것: ${titles.slice(0, 3).join(', ') || '없음'}`);
 }
@@ -218,16 +234,17 @@ if (!titles.some((t) => t.includes('텍스트 도구'))) {
 
 /* ── ④ 메뉴에 숨겨진 묶음 탭도 찾아진다 ────────────────────── */
 await type('base64');
-titles = await rowTitles();
+titles = await untilRead(page, rowTitles, (list) => list.length > 0);
 if (!titles.length) problems.push('묶음 탭으로 들어간 도구(base64)가 안 찾아진다. 메뉴 대비 늘어난 면적이 0이다');
 
 /* ── ⑤ 없는 말 = 막다른 길이 아니다 ────────────────────────── */
 await type('ZZZQQQ없는말');
-const emptyLink = await page.$('.kp-inline .kp-empty-link');
+const emptyLink = await untilRead(page, () => page.$('.kp-inline .kp-empty-link'), Boolean);
 if (!emptyLink) problems.push('결과 0건일 때 다음 갈 곳이 없다');
 
 /* ── ⑥ Enter 로 실제로 열린다 ──────────────────────────────── */
 await type('텍스트 도구');
+await untilRead(page, rowTitles, textToolFirst);
 await page.keyboard.press('Enter');
 /* change.tool-page-navigation: 제 주소가 있는 도구는 해시 대신 실제 장으로 옮긴다. */
 await page.waitForURL(url => url.pathname === '/t/text/', { timeout: 15000 })
@@ -236,9 +253,10 @@ await page.waitForSelector('#page-text.active #pfText', { state: 'visible', time
   .catch(() => problems.push('Enter 로 연 텍스트 도구의 입력칸이 안 붙었다'));
 
 /* ── ⑦ 도구를 보는 중에 Ctrl+K 로 뜨고 Esc 로 닫힌다 ───────── */
+await untilBooted(page);
 await page.keyboard.press('Control+k');
 /* ★ 시간을 박지 말고 뜨기를 기다린다. 200ms 는 느린 판에서 모자란다(같은 꼴로 라이브가 빨갰다). */
-await page.waitForSelector('.kp-overlay .kp-input', { timeout: 4000 }).catch(() => {});
+await page.waitForSelector('.kp-overlay .kp-input', { timeout: WAIT }).catch(() => {});
 if (!(await page.$('.kp-overlay .kp-input'))) problems.push('Ctrl+K 로 팔레트가 안 뜬다');
 else {
   const ovFocused = await page.evaluate(
@@ -246,8 +264,7 @@ else {
   );
   if (!ovFocused) problems.push('뜬 팔레트가 포커스를 안 가져간다. 바로 칠 수 없다');
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
-  if (await page.$('.kp-overlay')) problems.push('Esc 로 팔레트가 안 닫힌다');
+  if (!(await untilTrue(page, () => !document.querySelector('.kp-overlay')))) problems.push('Esc 로 팔레트가 안 닫힌다');
 }
 
 /* ── ⑧ 연 도구가 최근 맨 위에 온다 ─────────────────────── */
@@ -255,8 +272,8 @@ await page.evaluate(() => Toolbox.switchPage('home'));
 await page.waitForURL(url => url.pathname === '/', { timeout: 15000 });
 await page.waitForSelector('.kp-inline .kp-input', { state: 'visible', timeout: 15000 });
 await page.locator('.kp-inline .kp-input').fill('');
-await page.waitForTimeout(150);
-const sections = await page.$$eval('.kp-inline .kp-section', (els) => els.map((e) => e.textContent.trim()));
+const readSections = () => page.$$eval('.kp-inline .kp-section', (els) => els.map((e) => e.textContent.trim()));
+const sections = await untilRead(page, readSections, (list) => list.includes('최근'));
 if (!sections.includes('최근')) {
   problems.push(`도구를 쓰고 돌아왔는데 최근 칸이 없다. 나온 칸: ${sections.join(', ') || '없음'}`);
 } else {
@@ -290,12 +307,19 @@ if (chipsAfterUse.length) {
      `.first()` 는 그것을 눌러 <b>딴 장으로 이동</b>했고, 그래서 팔레트가 통째로 사라진 뒤
      창이 안 뜬다, 0줄뿐이다, 부모 밑에 안 붙었다, 돌아갈 길이 없다가 <b>한꺼번에</b> 났다.
      제품이 아니라 <b>누르는 자리가 틀렸다</b>. 이 파일이 08-16 에 겪은 것과 같은 부류다. */
+  /* 늦게 오는 나머지 목록(아이콘, 설명)과 이번 주 통계는 창을 새로 그려 펼친 갈래를 덮음. 둘 다 온 뒤에 누름 */
+  await untilTrue(page, () => (!window.KARMOLAB_META_LITE || !!window.KARMOLAB_META_REST) && !document.querySelector('[data-reserving]:empty'));
   await page.locator('.kp-inline .kp-browse-chip:not(.kp-browse-chip--index)').first().click();
-  await page.waitForTimeout(600);
+  const readCategory = () => page.evaluate(() => ({
+    input: !!document.querySelector('.kp-overlay .kp-input'),
+    rows: document.querySelectorAll('.kp-overlay .kp-row').length,
+    back: !!document.querySelector('.kp-overlay .kp-back')
+  }));
+  const category = await untilRead(page, readCategory, (c) => c.input && c.rows > 0 && c.back);
 
-  const opened = await page.$$eval('.kp-overlay .kp-row', (els) => els.length);
+  const opened = category.rows;
   const children = await page.$$eval('.kp-overlay .kp-row-child', (els) => els.length);
-  if (!(await page.$('.kp-overlay .kp-input'))) problems.push('첫 화면 갈래를 눌렀는데 창이 안 뜬다');
+  if (!category.input) problems.push('첫 화면 갈래를 눌렀는데 창이 안 뜬다');
   /* 50줄이던 잣대는 창고(2026-08-29, 넉 주 안 연 도구 105개)와 숨김(2026-08-31 사용자 결정) 전의 것.
      지금 갈래 하나에 보이는 도구는 1~18개다 (2026-09-05 라이브 실측: 개발 1, 놀이 18). 묶음 안 도구도
      숨김이라 부모 밑 탭은 잴 수가 없다. 지금 지키는 것은 창이 뜨고 줄이 있고 돌아갈 길이 있는가 */
@@ -306,8 +330,7 @@ if (chipsAfterUse.length) {
   if (!back) problems.push('갈래를 펼친 뒤 되돌아갈 길이 없다. 막다른 골목이다');
   else {
     await back.click();
-    await page.waitForTimeout(300);
-    if (!(await page.$('.kp-overlay .kp-browse-chip'))) problems.push('되돌아가기를 눌렀는데 안 돌아온다');
+    if (!(await untilTrue(page, () => !!document.querySelector('.kp-overlay .kp-browse-chip')))) problems.push('되돌아가기를 눌렀는데 안 돌아온다');
   }
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -347,8 +370,8 @@ else {
   if (!kpOpen) problems.push('머리띠 검색 버튼을 눌렀는데 팔레트가 안 뜬다');
   else {
     await page.keyboard.type('pdf');
-    await page.waitForTimeout(400);
-    const kpValue = await page.$eval('.kp-overlay .kp-input', (el) => el.value).catch(() => null);
+    const readTyped = () => page.$eval('.kp-overlay .kp-input', (el) => el.value).catch(() => null);
+    const kpValue = await untilRead(page, readTyped, (value) => value === 'pdf');
     if (kpValue !== 'pdf') problems.push(`팔레트가 ${kpValue}를 받았다. 버튼을 누른 뒤 친 글자(pdf)가 그대로 들어가야 한다`);
   }
   await page.keyboard.press('Escape');
@@ -369,7 +392,7 @@ if (!fs.existsSync(path.join(blogRoot, 'apps/blog/t/loan/index.html'))) {
   const asked = [];
   tp.on('request', (r) => asked.push(r.url()));
   await tp.goto(`${BASE}/t/loan/`, { waitUntil: 'load', timeout: 30000 });
-  await tp.waitForTimeout(1200);
+  await tp.waitForTimeout(1200);   // 재움-의도: 부팅 뒤 늦게라도 아래 셋을 부르나. 안 부르는 것이 정상이라 기다릴 신호가 없음
   const bootHas = (n) => asked.some((u) => u.includes(n));
   if (bootHas('palette.js')) problems.push('도구 화면이 부팅 때 팔레트를 받는다. 미룬 것이 되돌아왔다');
   if (bootHas('widgets-index.js')) problems.push('도구 화면이 부팅 때 검색 목록을 받는다. 미룬 것이 되돌아왔다');
@@ -377,13 +400,16 @@ if (!fs.existsSync(path.join(blogRoot, 'apps/blog/t/loan/index.html'))) {
      받아 놓고 안 그리면 아무도 못 알아챈다. 안 받는 것까지 잠근다. */
   if (bootHas('home-scene.js')) problems.push('도구 화면이 첫 화면 배경 장식을 받는다. 거기엔 붙을 자리가 없다');
 
+  await untilBooted(tp);
   await tp.keyboard.press('Control+k');
-  await tp.waitForSelector('.kp-overlay .kp-input', { timeout: 8000 })
+  await tp.waitForSelector('.kp-overlay .kp-input', { timeout: WAIT })
     .catch(() => problems.push('도구 화면에서 ⌘K 를 눌러도 팔레트가 안 열린다 (미룬 뒤 조용히 죽음)'));
   if (!bootHas('palette.js')) problems.push('⌘K 를 눌렀는데 팔레트를 받으러 가지 않았다');
   await tp.keyboard.type('대출');
-  await tp.waitForTimeout(500);
-  const rows = await tp.$$eval('.kp-overlay .kp-row', (els) => els.length).catch(() => 0);
+  // 치기 전에도 최근 줄이 있음. 둘러보기 칩이 걷힌 뒤의 줄만 찾은 결과
+  const readFound = () => tp.evaluate(() => (document.querySelector('.kp-overlay .kp-browse-chip')
+    ? 0 : document.querySelectorAll('.kp-overlay .kp-row').length)).catch(() => 0);
+  const rows = await untilRead(tp, readFound, (n) => n > 0);
   if (!rows) problems.push('도구 화면에서 연 팔레트가 대출을 하나도 못 찾는다. 검색 목록이 안 따라왔다');
   await tp.close();
 }

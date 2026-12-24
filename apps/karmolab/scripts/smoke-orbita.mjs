@@ -156,7 +156,6 @@ if (shotIdx > 0 && process.argv[shotIdx + 1]) await page.screenshot({ path: proc
 
 await page.click('#orbitaPlay');
 await untilRead(page, () => page.locator('#orbitaPlay').textContent(), (label) => !label.includes('STOP'));
-/* 재움-의도: 멈춘 뒤 0.7초 동안 새 음이 예약되나 */
 const stopped = await page.evaluate(() => {
   const n = window.__osc;
   return new Promise((r) => setTimeout(() => r({ before: n, after: window.__osc }), 700));
