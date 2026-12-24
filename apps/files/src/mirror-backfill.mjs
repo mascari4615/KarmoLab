@@ -15,6 +15,8 @@ import { loadFilesEnv } from './env-file.mjs';
 import { startReader } from './reader-rclone.mjs';
 import { rcloneStore, startRcloneDaemon } from './store-rclone.mjs';
 import { fileChunkKeys, listFiles, thumbKeys, unlockVault } from './vault.mjs';
+import { indexLock } from './index-lock.mjs';
+import { syncIndex } from './store-tee.mjs';
 import { mirrorable } from './mirror-policy.mjs';
 import { budgetLine, capFromEnv, makeBudget, measureRemote } from './mirror-budget.mjs';
 
@@ -85,16 +87,17 @@ let already = 0;
 let failed = 0;
 
 // hdr, idx 가 없으면 화면이 클라우드 자체를 못 연다. 먼저 보장한다.
-for (const key of ['hdr', 'idx']) {
-  if (have.has(key)) {
-    already += 1;
-    continue;
+if (have.has('hdr')) already += 1;
+else {
+  const bytes = await primary.get('hdr');
+  if (bytes) {
+    if (!dry) await extra.put('hdr', bytes);
+    copied += 1;
   }
-  const bytes = await primary.get(key);
-  if (!bytes) continue;
-  if (!dry) await extra.put(key, bytes);
-  copied += 1;
 }
+// idx 는 있어도 낡았을 수 있다. 있나가 아니라 같은가를 본다.
+if (!dry && (await syncIndex(primary, extra, indexLock()))) copied += 1;
+else already += 1;
 
 for (const f of targets) {
   if (stoppedByBudget) break;

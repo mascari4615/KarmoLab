@@ -231,7 +231,7 @@ export class KarmolabFlowStore {
       return flow;
     }
     const weekday = Math.min(6, Math.max(0, Math.round(Number(input.weekday) || 0)));
-    const hour = Math.min(23, Math.max(0, Math.round(Number(input.hour) || 9)));
+    const hour = Math.min(23, Math.max(0, Math.round(Number(input.hour ?? 9)) || 0));
     flow.reminder = { weekday, hour, lastFiredWeek: flow.reminder?.lastFiredWeek ?? null };
     this.save();
     return flow;

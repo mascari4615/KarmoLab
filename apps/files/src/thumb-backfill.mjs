@@ -22,7 +22,7 @@ import { attachSums } from './sums.mjs';
 import { rcloneStore, startRcloneDaemon } from './store-rclone.mjs';
 import { flushIndex, getFile, listFiles, putThumb, setTimes, unlockVault } from './vault.mjs';
 import { takenAtOf } from './vault-node.mjs';
-import { teeStore } from './store-tee.mjs';
+import { syncIndex, teeStore } from './store-tee.mjs';
 import { thumbKind } from './thumb.mjs';
 import { hasFfmpeg, makeThumb, makeThumbFromBytes, probeVideo } from './thumb-node.mjs';
 
@@ -151,6 +151,11 @@ for (const f of todo) {
 /* 마지막 한 판. 이걸 빼먹으면 마지막 묶음이 통째로 사라진다 */
 await ledger.flush();
 await flushIndex(session);
+if (extra && !dry) {
+    await syncIndex(primary, extra, indexLock()).catch((e) => {
+        console.error('열람 저장의 색인을 못 맞췄다. 새 미리보기가 화면에 안 보일 수 있다:', e?.message ?? e);
+    });
+}
 
 console.log(
     `끝. 구움 ${made} (디스크 ${fromDisk}, 클라우드 ${fromCloud}), 시각 ${timed}, ` +

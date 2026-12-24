@@ -162,6 +162,20 @@ describe('agent-bus', () => {
       expect(got).not.toContain('before');
     });
 
+    it('한글이 든 말도 빠짐없이 받는다', async () => {
+      const root = await freshRoot('korean');
+      const got: string[] = [];
+      const sub = subscribeBusEvents(root, 'ch1', (e) => got.push(e.text), { intervalMs: 20 });
+      await wait(50);
+      const said = [0, 1, 2, 3].map((i) => `안녕하세요 벼루입니다 ${i}`);
+      for (const text of said) {
+        await publishBusEvent(root, { type: 'channel-msg', channelId: 'ch1', source: 'discord', text });
+        await wait(60);
+      }
+      sub.stop();
+      expect(got).toEqual(said);
+    });
+
     it('stop 후 추가 publish = onEvent 호출 X', async () => {
       const root = await freshRoot('stop');
       const got: string[] = [];

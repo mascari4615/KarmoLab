@@ -14,7 +14,7 @@
 # 끝나면 한글 파일 이름을 받는 검사용으로 이 환경 변수를 켜고 돌린다:
 #   export LANG=C.UTF-8 LC_ALL=C.UTF-8
 #
-# 하지 않는 것: 통짜 `npm run build` (gen:related 가 HuggingFace 모델을 받다 막힘), 시스템 패키지 설치.
+# 하지 않는 것: 통짜 `npm run build` (gen:related 가 HuggingFace 모델을 받다 막힘).
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -58,26 +58,28 @@ if [ ! -f "$BA/dist/index.js" ] && [ "$CHECK_ONLY" = 0 ] && [ "$(has_dir "$BA/no
 fi
 need "packages/badapple/dist" "$([ -f "$BA/dist/index.js" ] && echo 1 || echo 0)"
 
+AI="$ROOT/packages/ai"
+if [ ! -f "$AI/dist/index.js" ] && [ "$CHECK_ONLY" = 0 ] && [ "$(has_dir "$AI/node_modules")" = 1 ]; then
+  say "packages/ai 빌드"
+  (cd "$AI" && npm run -s build >/dev/null 2>&1) || say "실패: ai 빌드"
+fi
+need "packages/ai/dist" "$([ -f "$AI/dist/index.js" ] && echo 1 || echo 0)"
+
 # --- 3. Playwright 가 기대하는 Chromium 리비전이 컨테이너에 없으면, 있는 것을 그 이름으로 잇는다 ---
 PW="${PLAYWRIGHT_BROWSERS_PATH:-/opt/pw-browsers}"
 if [ -d "$PW" ] && [ "$(has_dir "$LAB/node_modules/playwright-core")" = 1 ]; then
   EXP="$(cd "$LAB" && node -e "try{console.log(require('playwright-core').chromium.executablePath())}catch(e){}" 2>/dev/null)"
   REV="$(echo "$EXP" | sed -n 's#.*/chromium-\([0-9][0-9]*\)/.*#\1#p')"
-  if [ -n "$REV" ] && [ ! -x "$EXP" ] && [ "$CHECK_ONLY" = 0 ]; then
-    FULL="$(ls -d "$PW"/chromium-[0-9]*/chrome-linux 2>/dev/null | grep -v "chromium-$REV/" | head -1)"
-    HEAD="$(ls -d "$PW"/chromium_headless_shell-[0-9]*/chrome-linux 2>/dev/null | grep -v "shell-$REV/" | head -1)"
-    if [ -n "$FULL" ]; then
-      mkdir -p "$PW/chromium-$REV" && ln -sfn "$FULL" "$PW/chromium-$REV/chrome-linux64" && touch "$PW/chromium-$REV/INSTALLATION_COMPLETE"
-      say "Chromium 링크: chromium-$REV -> $(basename "$(dirname "$FULL")")"
-    fi
-    if [ -n "$HEAD" ]; then
-      SH="$PW/chromium_headless_shell-$REV/chrome-headless-shell-linux64"
-      mkdir -p "$SH"
-      for f in "$HEAD"/*; do ln -sfn "$f" "$SH/$(basename "$f")"; done
-      ln -sfn "$HEAD/headless_shell" "$SH/chrome-headless-shell"
-      touch "$PW/chromium_headless_shell-$REV/INSTALLATION_COMPLETE"
-      say "헤드리스 셸 링크: chromium_headless_shell-$REV"
-    fi
+  if [ -n "$REV" ] && [ "$CHECK_ONLY" = 0 ]; then
+    # 컨테이너가 판 번호와 무관하게 주는 고정 이름 (`chromium`, `chromium_headless_shell`) 을 부른다.
+    # 폴더 구조를 짐작하면 이미지가 바뀔 때 조용히 어긋난다 (2026-12-24 실측: chrome-linux 가 chrome-linux64 로)
+    bridge() { # 고정 이름, 기대 경로, 라벨
+      { [ -x "$PW/$1" ] && [ ! -x "$2" ]; } || return 0
+      mkdir -p "$(dirname "$2")" && printf '#!/bin/sh\nexec "%s" "$@"\n' "$PW/$1" > "$2" && chmod +x "$2" &&
+        touch "$(dirname "$(dirname "$2")")/INSTALLATION_COMPLETE" && say "$3 연결: 판 $REV"
+    }
+    bridge chromium "$EXP" "Chromium"
+    bridge chromium_headless_shell "$PW/chromium_headless_shell-$REV/chrome-headless-shell-linux64/chrome-headless-shell" "헤드리스 셸"
   fi
   BROWSER_OK="$(cd "$LAB" && node -e "
     const {chromium}=require('playwright-core');
@@ -86,6 +88,30 @@ if [ -d "$PW" ] && [ "$(has_dir "$LAB/node_modules/playwright-core")" = 1 ]; the
 else
   need "Chromium (Playwright 경로 $PW 또는 playwright-core 없음)" 0
 fi
+
+# --- 3.5. verify 가 부르는 바이너리 둘. 없으면 봇의 재기동 시험 8건과 오탈자 단계가 빨갛다 ---
+#   판을 고정하고 받은 파일의 sha256 을 대조한다. typos 는 verify.yml 과 같은 판이어야 판정이 같다
+TYPOS_VERSION=1.50.2
+fetch_bin() { # 이름, 주소, sha256, 풀 폴더
+  local tmp; tmp="$(mktemp -d)"
+  if curl -fsSL -m 180 -o "$tmp/a.tgz" "$2" && echo "$3  $tmp/a.tgz" | sha256sum -c --quiet - >/dev/null 2>&1; then
+    mkdir -p "$4" && tar xzf "$tmp/a.tgz" -C "$4" && chmod +x "$4/$1" && ln -sfn "$4/$1" "/usr/local/bin/$1" && say "$1 설치"
+  else
+    say "실패: $1 받기 또는 sha256 대조"
+  fi
+  rm -rf "$tmp"
+}
+if [ "$CHECK_ONLY" = 0 ] && [ "$(uname -sm)" = "Linux x86_64" ] && [ -w /usr/local/bin ]; then
+  command -v typos >/dev/null || fetch_bin typos \
+    "https://github.com/crate-ci/typos/releases/download/v$TYPOS_VERSION/typos-v$TYPOS_VERSION-x86_64-unknown-linux-musl.tar.gz" \
+    abcb3e257c7c2abeff4d903f7fe68071357637605bdb283ce2251f44bc70dc09 /opt/typos
+  command -v pwsh >/dev/null || fetch_bin pwsh \
+    "https://github.com/PowerShell/PowerShell/releases/download/v7.4.6/powershell-7.4.6-linux-x64.tar.gz" \
+    6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561 /opt/pwsh
+fi
+need "typos" "$(command -v typos >/dev/null && echo 1 || echo 0)"
+need "pwsh" "$(command -v pwsh >/dev/null && echo 1 || echo 0)"
+grep -q "crate-ci/typos@.*v$TYPOS_VERSION\$" "$ROOT/.github/workflows/verify.yml" || say "주의: verify.yml 의 typos 판이 $TYPOS_VERSION 이 아니다. 이 파일의 판과 sha256 도 올릴 것"
 
 # --- 4. 검사가 읽는 산출물. 순서가 중요하다: 도구 장 -> 언어 장 (하나만 다시 구우면 i18n:pair 가 빨갛다) ---
 if [ "$(has_dir "$LAB/node_modules")" = 1 ]; then

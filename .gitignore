@@ -128,6 +128,9 @@ assets/js/graph-view/
 # 글롭 = 새 notifier 가 같은 함정 반복 안 하게. TASK-YB-007 / YB-027.
 apps/discord-bots/apps/karmolab-bot/data/*-state.json
 apps/discord-bots/apps/karmolab-bot/data/codex-reset-state.json.tmp
+apps/discord-bots/apps/karmolab-bot/data/*-state.json.broken-*
+# 한 번 읽는 쪽지. 이름이 `-state.json` 이 아니라 배포마다 지워지고 있었다 (2026-12-24)
+apps/discord-bots/apps/karmolab-bot/data/karmolab-burn-notes.json
 
 # 등급전 장부. 사람들의 점수와 패보 (change.arcade-online).
 # 여기 없으면 배포마다 git clean -fd 가 지워 모든 점수가 1500 으로 돌아간다.

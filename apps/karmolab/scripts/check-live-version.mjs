@@ -45,7 +45,7 @@ async function read() {
  *
  * 그래서 검사에 들어가기 전에 **판이 잠잠해질 때까지** 기다린다: 서빙되는 커밋이
  * SETTLE_MS 동안 안 바뀌면 그때 시작한다. 끝내 계속 바뀌면 지금은 잴 수 없다로 물러선다
- * (거짓 빨강보다 낫다. 다음 시계 판이 곧 다시 잰다).
+ * (거짓 빨강보다 낫다. 다음 시계 판이 다시 잰다. 하루 세 번 돈다).
  */
 const SETTLE_MS = Number(process.env.SETTLE_MS || 45000);
 const SETTLE_GIVEUP_MS = Number(process.env.SETTLE_GIVEUP_MS || 240000);

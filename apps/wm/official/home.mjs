@@ -1,67 +1,71 @@
-import { homeNews, currentDownload } from './news.mjs';
-import { site, labels, scenes, html, navName } from './presentation.mjs';
+import { homeNews, currentDownload, changes } from './news.mjs';
+import { site, labels, people, html, icon, more, scene, figure } from './presentation.mjs';
 
 const root = site.base;
-const asset = root + 'assets/';
+const { hero, game, people: cast, places, news, join } = site.home;
+const fill = (text, values) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => html(values[key]));
 
-export function icon(name, size = 18) {
-  const shapes = {
-    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
-    play: '<path d="m7 4 12 8-12 8Z"/>',
-    next: '<path d="m9 5 7 7-7 7"/>',
-    open: '<path d="M6 18 18 6M7 6h11v11"/>',
-  };
-  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`;
-}
-
-function stage() {
-  const first = scenes[0];
-  const tabs = scenes.map((scene, index) => `<button type="button" data-scene="${index}" aria-label="${html(scene.name)} ${html(labels.show)}" aria-pressed="${index === 0}">
-    <img src="${asset}${html(scene.id)}-face.webp" alt="" width="64" height="64"><span>${html(scene.name)}</span>
-  </button>`).join('');
-  const dialogue = first ? `<div class="scene-foot">
-        <div class="scene-line" aria-live="polite" aria-atomic="true"><a id="speaker" href="${html(first.href)}">${html(first.name)} ${icon('next',12)}</a><p id="art-caption">${html(first.line)}</p></div>
-        <div class="scene-controls" hidden role="group" data-source="${root}scenes.json" data-play="${html(labels.play)}" data-pause="${html(labels.pause)}" aria-label="${html(labels.choose)}">${tabs}<button type="button" id="scene-play" aria-label="${html(labels.play)}" title="${html(labels.play)}" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path class="play-symbol" d="M5 3l12 7-12 7Z"/><path class="pause-symbol" d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg></button></div>
-        <noscript><a href="${root}wiki/world/">${html(labels.profile)}</a></noscript>
-      </div>` : '';
+function opening() {
   return `<section class="opening" aria-labelledby="game-title">
-    <div class="scene" id="scene">
-      ${first ? `<img id="scene-art" width="1440" height="810" fetchpriority="high" src="${asset}${html(first.file)}-1440.webp" srcset="${asset}${html(first.file)}-800.webp 800w, ${asset}${html(first.file)}-1440.webp 1440w" sizes="100vw" alt="${html(first.alt)}">` : `<img id="scene-art" src="${asset}${html(site.art.news)}" alt="">`}
-
-      <div class="scene-shade" aria-hidden="true"></div>
-    </div>
-    <div class="stage-inner">
-      <div class="game-intro">
-        <h1 id="game-title"><span class="sr-only">${html(site.name)}</span><img src="${asset}${html(site.art.logo)}" width="760" height="321" alt=""></h1>
-        <p class="premise">${html(site.home.premise)}</p>
-        <p class="build-channel">${html(labels.development)}${currentDownload?.isDevelopment ? ' / ' + html(currentDownload.version) : ''}</p>
-        <div class="entry-actions"><a class="primary" href="${root}download/">${icon('download')}${html(currentDownload?.isDevelopment ? labels.devDownload : labels.legacyDownload)}</a><a class="play-link" href="${html(site.links.game)}">${icon('play',15)}${html(labels.game)}</a></div>
-      </div>
-      ${dialogue}
+    <div class="room"><div class="room-stage">${scene(hero.art, hero.alt, { eager: true, className: 'room-art' })}<span class="lamp" aria-hidden="true"></span><span class="lamp lantern" aria-hidden="true"></span></div></div>
+    <div class="opening-copy">
+      <h1 id="game-title"><span class="sr-only">${html(site.name)}</span><img src="${root}assets/${html(site.art.logo)}" width="760" height="321" alt=""></h1>
+      <p class="premise">${html(hero.premise)}</p>
+      <p class="genre">${html(hero.genre)}</p>
+      <div class="actions"><a class="primary" href="${root}download/">${icon('download')}${html(currentDownload?.isDevelopment ? labels.devDownload : labels.legacyDownload)}</a><a class="secondary" href="#game">${html(hero.more)} ${icon('down', 16)}</a></div>
     </div>
   </section>`;
 }
 
-export function home(wikiPages) {
+function outside(facts) {
+  const [lead, ...rest] = game.moments.map(moment => ({ ...moment, title: fill(moment.title, { minutes: facts.bossSeconds / 60 }) }));
+  const moment = (entry, className) => `<article class="moment ${className}">${scene('game-' + entry.art, entry.alt)}<div><h3>${entry.title}</h3><p>${html(entry.text)}</p></div></article>`;
+  return `<section class="outside" id="game" aria-labelledby="game-heading">
+    <div class="doorway"><div class="doorway-view">${scene(game.art, game.alt)}</div></div>
+    <div class="outside-copy"><h2 id="game-heading">${html(game.title)}</h2><p>${html(game.lead)}</p></div>
+    <div class="moments">${moment(lead, 'moment-lead')}${rest.map(entry => moment(entry, '')).join('')}</div>
+    <div class="outside-foot"><p>${html(game.status)}</p>${more(root + game.guidePath, game.guide)}${more(root + 'wiki/', game.wiki)}<small>${html(game.captures)}</small></div>
+  </section>`;
+}
+
+function household() {
+  return `<section class="household" aria-labelledby="people-heading">
+    <div class="household-head"><h2 id="people-heading">${html(cast.title)}</h2><p>${html(cast.lead)}</p></div>
+    <ul class="table">${people.map(person => `<li class="seat seat-${person.id}"><a class="seat-figure" href="${root}characters/#${person.id}" tabindex="-1" aria-hidden="true">${figure(person)}</a>
+      <div class="seat-copy"><h3><a href="${root}characters/#${person.id}">${html(person.name)}</a></h3><p class="line${person.record ? '' : ' silent'}">${html(person.line)}</p><p>${html(person.relation)}</p></div></li>`).join('')}</ul>
+    <p class="household-more">${more(root + 'characters/', cast.more)}</p>
+  </section>`;
+}
+
+function neighbourhood() {
+  return `<section class="neighbourhood" aria-labelledby="places-heading">${scene(places.art, places.alt)}
+    <div class="note"><h2 id="places-heading">${html(places.title)}</h2><p>${html(places.lead)}</p>
+      <ol>${places.stops.map(([name, text]) => `<li><h3>${html(name)}</h3><p>${html(text)}</p></li>`).join('')}</ol>${more(root + 'world/', places.more)}</div>
+  </section>`;
+}
+
+const day = value => `<time datetime="${html(value)}">${html(value.replaceAll('-', '.'))}</time>`;
+function lately() {
   const latest = homeNews.find(entry => entry.kind === 'update');
-  const rows = homeNews.filter(entry => entry !== latest).slice(0, 4).map(entry =>
-    `<a class="news-row" href="${html(entry.href)}"><span class="news-kind">${html(entry.category)}</span><strong>${html(entry.title)}</strong><time datetime="${html(entry.date)}">${html(entry.date.replaceAll('-', '.'))}</time>${icon('next', 14)}</a>`).join('');
-  const guides = site.home.guides.map(step => {
-    const page = wikiPages.find(entry => entry.path === step.path);
-    if (!page) throw new Error('Missing homepage guide ' + step.path);
-    return `<a class="play-step" href="${root}${html(page.path)}"><img src="${asset}play-${html(step.art)}.webp" alt="${html(step.alt)}" width="960" height="540" loading="lazy"><h3>${html(page.title.split(' | ')[0])} ${icon('next',15)}</h3><p>${html(page.description)}</p></a>`;
-  }).join('');
-  const feature = latest ? `<a class="latest-feature" href="${html(latest.href)}"><img src="${asset}${html(site.art.news)}" width="1120" height="630" loading="lazy" alt=""><div><small>${html(latest.category)} <time datetime="${html(latest.date)}">${html(latest.date.replaceAll('-', '.'))}</time></small><strong>${html(latest.title)}</strong></div></a>` : '';
-  return {
-    path: '', section: 'home', title: site.name, description: site.home.description,
-    body: stage() + `
-    <section class="home-section" aria-labelledby="latest">
-      <div class="section-head"><h2 id="latest">${html(labels.news)}</h2><a class="text-link" href="${root}news/">${html(navName('news'))} ${icon('next',14)}</a></div>
-      <div class="news-layout">${feature}<div class="news-list">${rows}<a class="more-updates" href="${root}updates/">${html(labels.updates)} ${icon('next',14)}</a></div></div>
-    </section>
-    <section class="home-section guide-section" aria-labelledby="play">
-      <div class="section-head"><h2 id="play">${html(labels.guide)}</h2><a class="text-link" href="${root}wiki/">${html(navName('wiki'))} ${icon('next',14)}</a></div>
-      <div class="play-gallery">${guides}</div><p class="capture-note">${html(labels.captures)}</p>
-    </section>`,
-  };
+  const rows = homeNews.filter(entry => entry !== latest && entry.summary).slice(0, 3);
+  return `<section class="lately" aria-labelledby="news-heading">
+    <div class="lately-head"><h2 id="news-heading">${html(news.title)}</h2><p>${more(root + 'news/', news.all)}${more(root + 'updates/', news.updates)}</p></div>
+    <div class="lately-body">${latest ? `<article class="latest"><h3><a href="${html(latest.href)}">${html(latest.title)}</a></h3>${day(latest.date)}<ul>${changes(latest.release).map(line => `<li>${html(line)}</li>`).join('')}</ul></article>` : ''}
+    <div class="rows">${rows.map(entry => `<a href="${html(entry.href)}"><strong>${html(entry.title)}</strong><span>${html(entry.summary)}</span>${day(entry.date)}</a>`).join('')}</div></div>
+  </section>`;
+}
+
+function arrival() {
+  const size = currentDownload ? `<p>${fill(join.size, { mb: Math.round(currentDownload.asset.bytes / 1e6) })}. ${html(join.download)}</p>` : '';
+  return `<section class="arrival" aria-labelledby="join-heading">
+    <div class="arrival-art">${scene(join.art, join.alt)}<p class="shout" lang="ko">${html(join.quote)}</p></div>
+    <div class="arrival-body"><div><h2 id="join-heading">${html(join.title)}</h2>${size}<a class="primary" href="${root}download/">${icon('download')}${html(currentDownload?.isDevelopment ? labels.devDownload : labels.legacyDownload)}</a>
+      <p class="world-door" data-play-status="${html(site.links.status)}" data-closed="${html(join.worldClosed)}"><span>${html(join.world)}</span> ${more(site.links.game, labels.game)}</p></div>
+      <div id="follow"><h2>${html(join.followTitle)}</h2><p>${html(join.follow)}</p><ul class="follow">${[['youtube', join.youtube], ['devlog', join.devlog], ['feed', join.feed]].map(([key, name]) => `<li><a href="${html(site.links[key])}">${html(name)} ${icon('open', 15)}</a></li>`).join('')}</ul></div></div>
+  </section>`;
+}
+
+export function home(facts) {
+  return { path: '', section: 'home', title: site.name, description: site.home.description,
+    body: opening() + outside(facts) + household() + neighbourhood() + lately() + arrival() };
 }

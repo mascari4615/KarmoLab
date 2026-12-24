@@ -6,6 +6,8 @@
 - 목록: `manifest.json` (이 파일이 main 에 올라가면 런처가 raw 주소로 읽음). 개발 중 로컬 파일은 `KARMO_LAUNCHER_MANIFEST=<경로>`
 - 백엔드 `src-tauri/src/lib.rs`, 화면 `ui/` (번들러 없음)
 - 로컬 실행: `npm run dev`. 릴리스 없이 실제 앱으로 확인. 식별자가 달라 설치된 런처와 같이 켜지고, 제목 옆 버전이 `v0.0.0-dev`, 자동 업데이트 안 함. 데이터 폴더도 별도지만 NSIS 앱 설치와 제거는 이 PC 의 실제 앱을 건드림. 앱 자동 업데이트 설정이 켜져 있으면 로컬 판도 실제 앱을 업데이트함. 설치된 런처가 자동 업데이트되면 로컬 판도 같이 꺼짐 (2026-11-05 시각 일치로 판단, 실행 파일 이름이 같음). 다시 `npm run dev`
+- 화면만 보기: `node scripts/ui/serve.mjs` 뒤 브라우저. 실제 `ui/` 에 가짜 백엔드 (`scripts/ui/fake.js`) 만 끼움. 앱과 같은 CSP, Windows 없이도 됨. 상황 (처음 까는 PC, 오프라인, 받다가 실패 등) 은 주소 뒤에 붙임
+- 시험: `npm test` (판단과 무대 계산, Rust), `npm run test:ui` (Playwright 로 화면을 실제로 누름)
 - 설치판: `npm run build` (NSIS). 실측 시험: `cd src-tauri && cargo test -- --include-ignored`
 - 설치 형식 (`install.format`): `nsis` (설치 프로그램, 상태는 HKCU Uninstall 레지스트리, 런처 밖에서 깐 것도 보임, minisign 서명 필수), `zip` (런처 데이터 폴더 `apps/<id>` 에 풂, 상태는 `.karmo-version`, GitHub 자산 sha256 필수, 실행 설정은 설치된 묶음의 `karmo-launch.json` (`entry`, `exe`, `console`, `env`) 이 정본이고 그 파일이 없는 옛 묶음만 목록의 `install.entry`, `install.exe`, `install.env` 로 띄우되 터미널은 숨기지 않음, 끄기는 그 `exe` 와 그것을 띄운 `cmd.exe`, `node.exe` 부모까지 강제 종료), `local` (받지 않음, 작업 폴더 아래 `local.path` 가 있으면 `local.run` 실행)
 - 최신 판 (`source.type`): `tauri-latest` (catalog 먼저, 없으면 latest.json), `gh-release` (`repo` 릴리스에서 `tag_prefix`, `asset_prefix`, `asset_suffix` 가 맞는 첫 자산)
@@ -22,9 +24,13 @@
 - 자동 업데이트: 판단은 `ui/updates.js` (시험 `node --test scripts/updates.test.mjs`), 실행은 `ui/app.js` 받기 줄. 30분마다 확인, 자동은 줄을 서서 동시에 둘, 손으로 누른 것은 바로 시작, 앱이 떠 있으면 꺼질 때까지 미룸. 앱별 방식 `auto`, `priority`, `launch`, `off`. 설정은 `settings.json` 의 `prefs`. 실측 memo `notes/launcher/e2e-auto-update-2026-11-05.ps1`
 - 로컬 서버 항목: `local.open`의 루프백 HTTP 주소에서 상태 확인과 시작·중지 대기에 쓸 포트를 읽음. 이미 열려 있으면 브라우저만 엶. 주소가 없는 기존 항목은 `local.port` 사용. `local.stop`은 끄는 명령 (`{path}` 치환), 두 번 눌러 실행하고 포트가 닫히길 15초까지 기다림. `local.remote`는 HTTPS 원격 주소, 이 PC에 파일이 없으면 주 버튼, 있으면 보조 버튼.
 - 트레이 시작: 인자 `--tray`. Windows 시작 등록은 설정에서 켤 때만 (HKCU Run)
-- 설정: 판 전체 화면. 런처 관리인 그림 `ui/img/mascot-launcher.webp`, 대사 목록 `launcher.cast.lines.settings` (원본 memo `characters/mascot-launcher/launcher.json`). 캐릭터를 끄면 그림과 대사 없음
+- 설정: 판 전체 화면. 런처 관리인이 서고 대사는 목록 `launcher.cast.lines.settings` (원본 memo `characters/mascot-launcher/launcher.json`). 하늘 (`prefs.sky`: `now`, `day`, `dusk`, `night`, `system`), 화면 움직임 (`prefs.motion`), 캐릭터 표시 (`prefs.mdd`). 옛 `prefs.theme` 는 `skyMode()` 가 이어받음
 - 마스코트: `art.mascot` 은 `ui/img/mascot-<이름>.webp` (공개), `art.mascot_private` 는 memo `data/launcher/mascots/` 경로 (비공개, 토큰으로 받아 하루 캐시). 없거나 못 읽으면 그림 없음 (기본 캐릭터 없음). 그림 규격 1024x1536 투명. `art.poses` 에 적은 표정은 파일 이름 뒤 `-running`, `-busy`, `-error` 로 찾고, 적지 않은 표정은 평소 그림. 캐릭터를 누르면 있는 표정을 차례로 6초 보여 주고 실제 상태로 복귀, 대사는 실제 상태를 따름
-- 로고와 대표색: 마스코트와 별개. `art.logo` 는 `ui/img/logo-<이름>.webp`, `art.logo_private` 는 memo `data/launcher/mascots/` 경로. 128x128 단색 마스크, 색은 화면에서 입힘. `art.accent` 는 6자리 색, 정본은 이 목록 자체. 목록 줄 왼쪽 색 띠, 고른 줄과 시작 버튼 색. 캐릭터를 꺼도 유지. 로고 없는 앱은 `art.icon`
+- 움직임: 그림은 그대로 두고 화소만 옮겨 눈 깜박임, 시선, 고개, 숨, 말하는 입, 머리카락을 움직임. 그림마다 자료 하나 `ui/rig/mascot-<이름>.png` (비공개는 그림 옆 `.rig.png`), 만드는 법 [scripts/rig](scripts/rig/README.md). 자료가 없는 그림은 숨만 쉼
+- 로고와 대표색: 마스코트와 별개. `art.logo` 는 `ui/img/logo-<이름>.webp`, `art.logo_private` 는 memo `data/launcher/mascots/` 경로. 128x128 단색 마스크, 색은 화면에서 입힘. 로고 윤곽은 별자리가 됨. `art.accent` 는 6자리 색, 정본은 이 목록 자체. 목록의 고른 줄, 시작 버튼, 판 모서리 색. 캐릭터를 꺼도 유지. 로고 없는 앱은 `art.icon`
 - 런처 자체 로고: 제목 줄 `ui/img/logo-launcher.webp` (마스크, 색 `#d9701a` 고정, 고른 앱 색을 안 따라감), 작업 표시줄과 트레이와 설치 화면은 `src-tauri/icons`. 다시 만들기는 memo `notes/launcher/logos/apply-launcher-logo.mjs` (`npx tauri icon` 뒤 ico 의 16, 24px 만 윤곽 보강)
-- 화면 배치 (2026-11-16, memo `notes/launcher/actions-mock-2026-11-16`): 배경 그림은 판 전체, 판은 유리 (반투명 블러, `--glass`). 왼쪽 목록은 맨 위 버튼로 펼침과 아이콘만 (`prefs.sideSlim`, 접으면 검색과 필터를 풂, 이름과 상태는 마우스를 올리면). 본문 단 `.main` 은 목록 오른쪽부터 캐릭터 앞 (오른쪽 492, 캐릭터 없으면 56) 까지, 판이 캐릭터를 가리지 않음. 단 안에 제목과 버전 줄, 플레이 바 (`.acts`: 큰 버튼, 기록이나 진행, 작은 버튼, 더 보기 메뉴), 탭 칸 (릴리스, 정보, 빌드 고르기는 속성 창). 받는 중엔 큰 버튼이 일시정지, 취소는 오른쪽 작은 버튼, 윗변이 진행 바, 속도와 남은 시간. 진행 이벤트는 숫자만 바꿈 (`paintProgress`)
+- 하늘: 창 전체가 지금 시각의 하늘. 해 높이로 낮, 노을, 밤 그림을 섞고 달은 실제 위상과 뜨고 지는 때를 따름 (`ui/scene/hours.js`, 위치를 묻지 않고 서울 위도). 12월에서 2월 사이 며칠과 성탄 전날, 성탄에는 눈. 고른 앱의 로고가 별자리로 뜨고 쓴 시간만큼 별이 켜짐 (120시간이면 다, `ui/scene/stars.js`)
+- 무대: 하늘과 캐릭터는 WebGL2 화면 하나 (`ui/scene/`), 배치와 색은 `ui/stage.js`. 보고 있으면 화면 속도, 20초 가만두면 느리게, 창을 숨기면 멈춤. WebGL 이 없으면 같은 그림을 정지로. 화면 움직임을 끄거나 Windows 가 동작 줄이기면 멈춘 한 장
+- 화면 배치: 왼쪽 위에 목록 (맨 위 버튼으로 아이콘만, `prefs.sideSlim`, 접으면 검색과 필터를 풂), 위쪽은 빈 하늘, 아래쪽 본문 단 `.main` 에 제목과 판 번호, 유리판 하나 (`.slab`). 유리판은 플레이 바 (`.acts`: 큰 버튼, 기록이나 진행, 작은 버튼, 더 보기 메뉴) 와 릴리스 글. 본문은 캐릭터 앞에서 멈춤. 받는 중엔 큰 버튼이 일시정지, 윗변이 진행 바. 진행 이벤트는 숫자만 바꿈 (`paintProgress`)
+- 창이 좁아지면 차례로: 목록이 아이콘만, 캐릭터가 작아지다 쉼, 안내 글과 릴리스 글을 접음 (`fit()`)
 - 창 크기 조절: 틀 없는 투명 창이라 판 가장자리 손잡이 (`.rz`) 가 `startResizeDragging` 을 부름

@@ -16,7 +16,8 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { Application, Request, Response } from 'express';
+import express from 'express';
+import type { Application, NextFunction, Request, Response } from 'express';
 import type { Client } from 'discord.js';
 
 import { PKG_ROOT } from '../paths';
@@ -127,12 +128,12 @@ export function mountDeviceLog(app: Application, client: Client | null): void {
   const notify: NotifyState = { lastByFingerprint: new Map(), windowStart: Date.now(), sentInWindow: 0 };
   const counters: Counters = { batches: 0, lines: 0, errors: 0, rejected: 0, lastAt: null };
 
-  app.post('/device-log', async (req: Request, res: Response) => {
-    if (!authorizeIngest(req)) {
-      counters.rejected++;
-      res.sendStatus(401);
-      return;
-    }
+  const known = (req: Request, res: Response, next: NextFunction): void => {
+    if (authorizeIngest(req)) return next();
+    counters.rejected++;
+    res.sendStatus(401);
+  };
+  app.post('/device-log', known, express.json({ limit: '2mb' }), async (req: Request, res: Response) => {
     const parsed = parseBatch(req.body);
     if (!parsed.batch) {
       counters.rejected++;

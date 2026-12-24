@@ -20,6 +20,9 @@
 
 import { graphemeCount } from '../../../core/charcount';
 
+/** 원고지, 문장, 바이트도 도구는 이 문으로 받음 (코어를 저마다 부르면 세는 법이 다시 갈림) */
+export { byteLength, manuscriptSheets, sentenceCount } from '../../../core/charcount';
+
 export interface TextCount {
   /** 사람이 세는 글자 수 (자소 묶음). 이모지 한 덩이는 1 */
   chars: number;

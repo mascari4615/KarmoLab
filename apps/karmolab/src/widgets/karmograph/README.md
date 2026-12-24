@@ -52,7 +52,7 @@ npm run smoke:karmograph                 # 60여 항목 화면 검사
 npm run test:karmograph                  # 브라우저 없는 알맹이 시험
 ```
 
-**CI 에서도 돈다**. `.github/workflows/karmograph-browser-check.yml` (매시 23분 + 손 호출).
+**CI 에서도 돈다**. `.github/workflows/karmograph-browser-check.yml` (하루 세 번, 검사 파일을 고친 push, 손 호출).
 배포는 안 막는다. 그 워크플로는 **먼저 앱을 짓고**(`node build.mjs`) 위젯 묶음이 실제로 나올 때까지
 기다린 뒤 검사한다. 개발 서버는 짓는 도중에도 index.html 을 200 으로 준다(2026-08-12 사고).
 

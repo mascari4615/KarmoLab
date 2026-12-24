@@ -19,17 +19,17 @@ const files = [
 ];
 
 test('버리고 되살리기', () => {
-    let t = putTrash(emptyTrash(), ['a/x.png'], 1000);
-    assert.equal(inTrash(t, 'a/x.png'), true);
+    let t = putTrash(emptyTrash(), [{ path: 'a/x.png' }], 1000);
+    assert.equal(inTrash(t, { path: 'a/x.png' }), true);
     /* 두 번 버려도 처음 버린 때가 남는다. 그게 알고 싶은 값이다 */
-    t = putTrash(t, ['a/x.png'], 9999);
+    t = putTrash(t, [{ path: 'a/x.png' }], 9999);
     assert.equal(t.items['a/x.png'], 1000);
     t = takeTrash(t, ['a/x.png']);
-    assert.equal(inTrash(t, 'a/x.png'), false);
+    assert.equal(inTrash(t, { path: 'a/x.png' }), false);
 });
 
 test('목록에서 버린 것을 빼고, 휴지통 보기에서는 그것만', () => {
-    const t = putTrash(emptyTrash(), ['a/y.png'], 1);
+    const t = putTrash(emptyTrash(), [{ path: 'a/y.png' }], 1);
     assert.deepEqual(applyTrash(files, t).map((f) => f.path), ['a/x.png', 'a/z.png']);
     assert.deepEqual(applyTrash(files, t, { showTrash: true }).map((f) => f.path), ['a/y.png']);
 });
@@ -45,7 +45,7 @@ test('깨진 값이 와도 화면이 안 죽는다', () => {
 });
 
 test('몇 개, 합쳐서 몇 바이트', () => {
-    const t = putTrash(emptyTrash(), ['a/x.png', 'a/z.png'], 1);
+    const t = putTrash(emptyTrash(), [{ path: 'a/x.png' }, { path: 'a/z.png' }], 1);
     assert.deepEqual(trashSummary(files, t), { count: 2, bytes: 400 });
 });
 
@@ -65,7 +65,7 @@ test('클라우드에 담고 꺼낸다. 없으면 빈 것', async () => {
     const s = await createVault(memoryStore(), 'pw', { iterations: 1000 });
     await putFile(s, 'a/x.png', new Uint8Array([1]));
     assert.deepEqual(await readTrash(s), emptyTrash(), '없는 것은 고장이 아니다');
-    await writeTrash(s, putTrash(emptyTrash(), ['a/x.png'], 1234));
+    await writeTrash(s, putTrash(emptyTrash(), [{ path: 'a/x.png' }], 1234));
     assert.deepEqual((await readTrash(s)).items, { 'a/x.png': 1234 });
 });
 

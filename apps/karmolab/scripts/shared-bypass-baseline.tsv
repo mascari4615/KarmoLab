@@ -1,48 +1,7 @@
-# shared-bypass 기준선 — 이미 진 빚. 여기 없는 새 우회만 막는다.
+# shared-bypass 기준선. 이미 진 빚. 여기 없는 새 우회만 막는다.
 # 갚으면 그 줄을 지운다. 지운 줄이 다시 나타나면 그때부터 빨강이다.
 # 갱신: node scripts/audit-shared-bypass.mjs --write-baseline
-AUDIO-DECODE	src/widgets/heung/heung.ts
-AUDIO-DECODE	src/widgets/heung/storage.ts
-IMG-ENCODE	src/widgets/bluemarble/bluemarble.ts
-IMG-ENCODE	src/widgets/bon/bon.ts
-IMG-ENCODE	src/widgets/imageconvert/core.ts	예외: 자체 배경칠(fillAlpha/bg)+mime 문자열 API(webp 등)+품질 클램프를 갖는 다른 계약이다. 공용 encode 로 바꾸면 중복 제거가 아니라 재작성 — 2026-08-14 확인
-IMG-ENCODE	src/widgets/imageedit.ts
-IMG-ENCODE	src/widgets/karmograph/karmograph.ts
-IMG-ENCODE	src/widgets/tools/bgremove.ts
-IMG-ENCODE	src/widgets/tools/docscan.ts
-IMG-ENCODE	src/widgets/tools/idphoto.ts
-IMG-ENCODE	src/widgets/tools/mermaidlite.ts
-IMG-ENCODE	src/widgets/tools/text-operations.ts
-IMG-LOAD	src/widgets/bluemarble/textures.ts
-IMG-LOAD	src/widgets/bluemarble/tiles.ts
-IMG-LOAD	src/widgets/bon/bon.ts
-IMG-LOAD	src/widgets/imageconvert/core.ts	예외: objectUrl 을 호출자에게 넘겨 그쪽이 거둔다(공용은 60초 뒤 스스로 거둠). 계약이 다름 — 2026-08-14 확인
-IMG-LOAD	src/widgets/imageconvert/widget.ts	예외: 결과 크기만 재려고 만드는 임시 Image (주소는 미리보기 것을 재사용) — 2026-08-14 확인
-IMG-LOAD	src/widgets/imageedit.ts
-IMG-LOAD	src/widgets/karmograph/karmograph.ts
+IMG-LOAD	src/widgets/bluemarble/textures.ts	예외: 밖에서 받는 지도 그림이라 `crossOrigin="anonymous"` 가 있어야 픽셀을 읽는다. 거둘 objectURL 도 없다 - 2026-12-24 확인
+IMG-LOAD	src/widgets/bluemarble/tiles.ts	예외: 밖에서 받는 지도 그림이라 `crossOrigin="anonymous"` 가 있어야 픽셀을 읽는다. 거둘 objectURL 도 없다 - 2026-12-24 확인
 IMG-LOAD	src/widgets/territory/geomap.ts	예외: 지도 타일은 **문자열 주소**라 거둘 objectURL 이 없다(공용의 값어치가 여기엔 안 걸린다). 게다가 타일을 캔버스에 구우므로 crossOrigin="anonymous" 가 필수인데 공용은 그 손잡이가 없다 — 그냥 옮기면 캔버스가 오염돼 굽기가 죽는다 (2026-08-21)
-IMG-LOAD	src/widgets/tierlist/storage.ts
-IMG-LOAD	src/widgets/tools/bgremove.ts
-IMG-LOAD	src/widgets/tools/docscan.ts
-IMG-LOAD	src/widgets/tools/dupphoto.ts
-IMG-LOAD	src/widgets/tools/idphoto.ts
-IMG-LOAD	src/widgets/tools/mermaidlite.ts
-IMG-LOAD	src/widgets/tools/ocr.ts
-OBJECT-URL	src/widgets/bluemarble/bluemarble.ts
-OBJECT-URL	src/widgets/bon/bon.ts
-OBJECT-URL	src/widgets/heung/heung.ts
-OBJECT-URL	src/widgets/imageconvert/core.ts	예외: 위와 같은 이유(주소 수명을 호출자가 쥔다) — 2026-08-14 확인
-OBJECT-URL	src/widgets/imageconvert/widget.ts	예외: 결과 **미리보기 주소**(outPreviewUrl)라 화면이 다 쓸 때까지 살아 있어야 하고 다음 변환 때 직접 거둔다(revokeOutPreview). 내려받기는 공용으로 옮김 — 2026-08-14 확인
-OBJECT-URL	src/widgets/imageedit.ts
-OBJECT-URL	src/widgets/karmograph/karmograph.ts
-OBJECT-URL	src/widgets/meok/rembg.ts	예외: 내려받기가 아니라 **워커 코드**를 주소로 만들어 `new Worker(url)` 에 넘긴다. 공용 download 의 일이 아니다 — 2026-08-14 확인
-OBJECT-URL	src/widgets/tierlist/publish.ts
-OBJECT-URL	src/widgets/tools/bgremove.ts
-OBJECT-URL	src/widgets/tools/docscan.ts
-OBJECT-URL	src/widgets/tools/dupphoto.ts
-OBJECT-URL	src/widgets/tools/idphoto.ts
 OBJECT-URL	src/widgets/tools/img2pdf.ts	예외: 썸네일 목록 주소는 화면이 계속 쥐고 있어야 해서 공용 download 로는 못 덮는다. 다시 그릴 때 앞 판을 거두는 방식으로 누수만 고쳤다 — 2026-08-14 확인
-OBJECT-URL	src/widgets/tools/mermaidlite.ts
-OBJECT-URL	src/widgets/tools/ocr.ts
-OBJECT-URL	src/widgets/tools/printkit.ts
-OBJECT-URL	src/widgets/tools/video2img.ts	예외: 필름 스트립 썸네일 주소라 화면이 계속 쥐고 있어야 한다. 새 영상을 물릴 때 앞 판을 모두 거둔다(load 안 revoke 루프) — 2026-08-14 확인

@@ -80,6 +80,7 @@ export class Rooms extends DurableObject {
     const names = [...ctx.storage.kv.list()].map(([name]) => name);
     this.lobby = new Lobby({
       names,
+      first: [HOME],
       count: (name) => env.ROOM.get(env.ROOM.idFromName(name)).people(),
       forget: (name) => ctx.storage.kv.delete(name),
     });

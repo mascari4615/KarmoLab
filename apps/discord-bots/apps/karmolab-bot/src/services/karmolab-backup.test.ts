@@ -88,4 +88,16 @@ describe('백업', () => {
     expect(outcome.made).not.toBeNull();
     expect(outcome.info.count).toBe(1);
   });
+
+  it('매시간 바뀌어도 2주 전 하루로 돌아갈 수 있다', async () => {
+    const { runBackup } = await load();
+    const start = Date.UTC(2026, 7, 1);
+    for (let hour = 0; hour < 20 * 24; hour += 6) {
+      writeState('x-state.json', String(hour));
+      runBackup(new Date(start + hour * 3600_000));
+    }
+    const names = fs.readdirSync(path.join(tmpRoot, 'data', 'backups')).sort();
+    expect(names[0].slice(0, 11)).toBe('20260807-18');
+    expect(names.length).toBeLessThanOrEqual(28);
+  });
 });

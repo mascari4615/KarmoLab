@@ -8,6 +8,7 @@
  * 화면이 어긋날 수 없다.
  */
 
+import { download, encode, loadImage } from '../tools/shared/image';
 import { History } from '../../lib/history';
 import { addLayer, createDoc, isPaintable, mergeDown, moveLayer, removeLayer, type Doc, type Node } from './model';
 import { alignTo, applyBox, bounds, fitToDoc, handleAt, hitTest, movePoint, pointAt, resizeBox, type Align, type Handle } from './geom';
@@ -637,40 +638,19 @@ function buildBon(container: HTMLElement): void {
   });
 
   /* ── 내보내기 ──────────────────────────────── */
-  function download(blob: Blob, name: string): void {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   /**
    * PNG 는 SVG 를 그림으로 한 번 거쳐 굽는다. **`scale` 배로 크게 굽는다**. 게임은 보통
    * 2~4 배 짜리를 쓰고, 벡터라 크게 구워도 안 뭉개진다.
    */
   async function renderPng(scale = 1): Promise<Blob> {
     const svg = toSvg(doc);
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    try {
-      const image = new Image();
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error('SVG 를 그림으로 못 읽었다'));
-        image.src = url;
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(doc.w * scale));
-      canvas.height = Math.max(1, Math.round(doc.h * scale));
-      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG 로 못 구웠다'))), 'image/png');
-      });
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const image = await loadImage(new Blob([svg], { type: 'image/svg+xml' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(doc.w * scale));
+    canvas.height = Math.max(1, Math.round(doc.h * scale));
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return encode(canvas, 'png');
   }
 
   async function exportPng(): Promise<void> {

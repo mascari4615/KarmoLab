@@ -124,6 +124,8 @@ describe('흐름 예약 (KL-183 B)', () => {
     const flow = store.create('karmo', { title: 'x', steps })!;
     expect(store.setReminder(flow.id, 'ring', { weekday: 1, hour: 9 })).toBeNull();
     expect(store.setReminder(flow.id, 'karmo', { weekday: 1, hour: 9 })!.reminder).toMatchObject({ weekday: 1, hour: 9 });
+    expect(store.setReminder(flow.id, 'karmo', { weekday: 1, hour: 0 })!.reminder!.hour).toBe(0);
+    expect(store.setReminder(flow.id, 'karmo', { weekday: 1 })!.reminder!.hour).toBe(9);
     expect(store.setReminder(flow.id, 'karmo', { on: false })!.reminder).toBeUndefined();
   });
 

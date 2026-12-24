@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   DAILY_LIMIT,
   MIN_GAP_MS,
-  RouteMemory,
+  TOTAL_DAILY_LIMIT, RouteMemory,
   buildPrompt,
   loadCatalog,
   normalizeQuery,
@@ -136,4 +136,12 @@ describe('도구 목록', () => {
     }) as unknown as typeof fetch;
     expect((await loadCatalog(Date.now(), dead)).length).toBe(1);
   });
+});
+
+it('주소를 바꿔 가며 물어도 하루 합계에서 멈추고, 다음 날 풀린다', () => {
+  const memory = new RouteMemory();
+  const day = Date.UTC(2026, 11, 24);
+  for (let i = 0; i < TOTAL_DAILY_LIMIT; i += 1) expect(memory.allow(`ip${i}`, day)).toBe(true);
+  expect(memory.allow('fresh', day)).toBe(false);
+  expect(memory.allow('fresh', day + 24 * 3600e3)).toBe(true);
 });

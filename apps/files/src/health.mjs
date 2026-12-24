@@ -129,7 +129,8 @@ const has = want.filter((f) => f.thumb);
 say('[health] 미리보기', `${has.length} / ${want.length}`, want.length ? `(${Math.round((has.length / want.length) * 100)}%)` : '');
 /* 시각 몫. 이것도 실패로 안 친다. 없으면 날짜 칸이 빌 뿐이다 */
 /* 휴지통. 실패로 안 친다. 얼마나 쌓였는지만 */
-const trash = await readTrash(session);
+/* 화면은 휴지통을 열람 저장에만 쓴다. Drive 를 보면 늘 비어 보인다 */
+const trash = await readTrash(r2Remote ? { ...session, store: rcloneStore(r2Remote) } : session);
 const bin = trashSummary(files, trash);
 say('[health] 휴지통', `${bin.count}개`, `(${(bin.bytes / 1024 / 1024).toFixed(1)} MB)`);
 

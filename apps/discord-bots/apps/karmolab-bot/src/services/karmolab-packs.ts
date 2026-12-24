@@ -562,7 +562,8 @@ export class KarmolabPackStore {
     const last = this.recentOpens.get(key) ?? 0;
     if (now.getTime() - last < 10 * 60 * 1000) return 0;
 
-    const known = new Set(pack.items.map((i) => i.name));
+    /* `__proto__` 라는 항목 이름은 표의 칸이 아니라 모든 객체의 원형이다. 세지 않는다 */
+    const known = new Set(pack.items.map((i) => i.name).filter((name) => !(name in {})));
     if (!this.state.tallies) this.state.tallies = {};
     const table = (this.state.tallies[packId] ??= {});
     const bump = (name: string): { seen: number; wins: number } => (table[name] ??= { seen: 0, wins: 0 });

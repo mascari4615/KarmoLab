@@ -146,7 +146,7 @@
 .ac-bowl.ac-bowl-w{right:0;bottom:0;transform:translate(52%,52%)}
 .ac-bowl.ac-bowl-w::after{background:var(--ac-bowl-w)}
 .ac-stage:has(.ac-t3){background:none}
-.ac-t3{width:100%;aspect-ratio:1;max-width:100%;margin:0 auto;border-radius:var(--radius-xl);overflow:hidden}
+.ac-t3{position:relative;width:100%;aspect-ratio:1;max-width:100%;margin:0 auto;border-radius:var(--radius-xl);overflow:hidden}
 .ac-t3.ac-waiting{opacity:.92}
 .ac-t3.ac-t3room{position:relative;border-radius:0}
 #acPlay.ac-bare:has(.ac-t3room):not(.ac-roomfill){position:relative}
@@ -1061,6 +1061,8 @@
   .ac-controls{grid-column:2;grid-row:3;flex-wrap:wrap;margin-top:0}
 }
 .ac-stage:focus{outline:none}
+.ac-stagekeys{position:absolute;inset:0;pointer-events:none}
+.ac-stagekeys button{position:absolute;padding:0;border:0;background:none}
 .ac-key{outline:3px solid var(--accent);outline-offset:1px;border-radius:var(--radius-sm)}
 .ac-stage:fullscreen{max-width:none;width:100vw;height:100vh;min-height:0;background:var(--bg-primary);padding:var(--space-lg)}
 .ac-stage:fullscreen{--ac-goban-cap:96vh}

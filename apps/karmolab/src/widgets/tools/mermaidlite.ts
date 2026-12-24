@@ -7,6 +7,7 @@
  * 진짜 mermaid 를 안 쓴다. 이 저장소엔 그 꾸러미가 없고(3MB), 우리가 그리는 건
  * 흐름도와 표 관계 둘이다. 못 읽는 줄은 **숨기지 않고** 아래에 적는다.
  */
+import { download, encode, loadImage } from './shared/image';
 import { check, parse, toSvg, spec } from '../../core/mermaidlite';
 import { escapeHtml as esc } from './shared/text';
 import { markLive } from './shared/say';
@@ -88,15 +89,6 @@ import { t, loadNamespace } from '../../lib/i18n';
       status.textContent = t('mermaidlite.status.ok', { nodes: diagram.nodes.length, edges: diagram.edges.length });
     }
 
-    function download(blob: Blob, name: string): void {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-
     input.addEventListener('input', render);
     $<HTMLButtonElement>('#mlSvg').onclick = (): void => {
       if (svg === '') return;
@@ -104,15 +96,15 @@ import { t, loadNamespace } from '../../lib/i18n';
       status.textContent = t('mermaidlite.status.savedSvg');
     };
     /* PNG 는 SVG 를 그림으로 한 번 그려서 만든다. 밖으로 아무것도 안 보낸다. */
-    $<HTMLButtonElement>('#mlPng').onclick = (): void => {
+    $<HTMLButtonElement>('#mlPng').onclick = async (): Promise<void> => {
       if (svg === '') return;
       const el = pic.querySelector('svg');
       if (el === null) return;
       const width = Number(el.getAttribute('width') ?? 800);
       const height = Number(el.getAttribute('height') ?? 600);
       const scale = 2;
-      const image = new Image();
-      image.onload = (): void => {
+      try {
+        const image = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
         const canvas = document.createElement('canvas');
         canvas.width = width * scale;
         canvas.height = height * scale;
@@ -121,16 +113,11 @@ import { t, loadNamespace } from '../../lib/i18n';
         ctx.fillStyle = matchMedia('(prefers-color-scheme: dark)').matches ? '#161a21' : '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
-          if (blob === null) return;
-          download(blob, 'diagram.png');
-          status.textContent = t('mermaidlite.status.savedPng');
-        }, 'image/png');
-      };
-      image.onerror = (): void => {
+        download(await encode(canvas, 'png'), 'diagram.png');
+        status.textContent = t('mermaidlite.status.savedPng');
+      } catch {
         status.textContent = t('mermaidlite.status.pngFail');
-      };
-      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
     };
     $<HTMLButtonElement>('#mlCopy').onclick = async (): Promise<void> => {
       if (svg === '') return;
