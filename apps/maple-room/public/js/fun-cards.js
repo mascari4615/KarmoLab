@@ -2,7 +2,7 @@
 // - 새 지표를 만들지 않음. 한 사람 = 오늘의 칭호 (derived.titles), 두 사람 = 성장 궁합과 함께 오른 날 (derived.duo)
 // - 하루에 하나씩 먼저 보임 (날짜로 돌림, 모두에게 같음). 누르면 다음 것
 // - 첫 화면이 이미 말하는 것 (오늘 1등, 순위 1위) 은 뺌. 셋 이상이 같이 받은 칭호도 뺌
-import { esc } from './core.js';
+import { deepHash, esc } from './core.js';
 import { body } from './home-view.js';
 
 const GROW = '?a=A02', TOP = '?a=A05&e=E13', AWAY = '?a=A04', HELL = '?a=A07&e=E20';
@@ -58,23 +58,24 @@ export function duoCards(d, by, people = []) {
 }
 
 const NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-function card(kind, list, turn) {
+function card(kind, list, turn, game) {
   if (!list.length) return '';
   const at = turn % list.length, c = list[at], many = list.length > 1;
   const line = c.line ? `<span class="f-line">${esc(c.line[0])}${c.line[0] ? ' ' : ''}<strong>${esc(c.line[1])}</strong>${/^째/.test(c.line[2]) ? '' : ' '}${esc(c.line[2])}</span>` : '';
   const inner = `<span class="f-cast${c.key === 'apart' ? ' away' : ''}">${c.who.map((m) => body(m, '', c.pose)).join('')}</span>`
     + `<span class="f-text"><small>${esc(c.label)}</small><b>${c.who.map((m) => `<span>${esc(m.name)}</span>`).join('')}</b>${line}</span>`
-    + (many ? `<span class="f-next">${NEXT}<span class="f-dots" aria-hidden="true">${list.map((_, i) => `<i${i === at ? ' class="on"' : ''}></i>`).join('')}</span><span class="f-sr">다음 기록 보기, ${list.length}개 중 ${at + 1}번째</span></span>` : '');
-  return many ? `<button type="button" class="f-card ${kind}" data-key="fun:${kind}" title="다음">${inner}</button>` : `<div class="f-card ${kind}">${inner}</div>`;
+    + (many ? `<button type="button" class="f-next" data-key="fun:${kind}" title="다음">${NEXT}<span class="f-dots" aria-hidden="true">${list.map((_, i) => `<i${i === at ? ' class="on"' : ''}></i>`).join('')}</span><span class="f-sr">다음 기록 보기, ${list.length}개 중 ${at + 1}번째</span></button>` : '');
+  const to = deepHash(game, c.who[0].id, { f: c.who[1]?.id });
+  return `<div class="f-card ${kind}">${to ? `<a class="dp-card" href="${esc(to)}" data-key="deep:open" aria-label="${esc(c.who.map((m) => m.name).join(', '))} 통계 자세히"></a>` : ''}${inner}</div>`;
 }
 
 /** 카드 줄. d = 파생 묶음, by = 보이는 친구 id -> 멤버, turn = { solo, duo } 누른 횟수 */
 export function funCards(d, by, people, turn = {}) {
   if (d.firstDay) return '';
-  return cardRow(soloCards(d, by), duoCards(d, by, people), Math.floor(Date.parse(d.today ?? '') / 864e5) || 0, turn);
+  return cardRow(soloCards(d, by), duoCards(d, by, people), Math.floor(Date.parse(d.today ?? '') / 864e5) || 0, turn, 'maple');
 }
 /** 한 사람 목록과 두 사람 목록 -> 카드 두 장. day 로 하루에 하나씩 돌림 */
-export function cardRow(solo, duo, day, turn = {}) {
-  const html = card('solo', solo, day + (turn.solo ?? 0)) + card('duo', duo, day + (turn.duo ?? 0));
+export function cardRow(solo, duo, day, turn = {}, game = '') {
+  const html = card('solo', solo, day + (turn.solo ?? 0), game) + card('duo', duo, day + (turn.duo ?? 0), game);
   return html && `<div class="f-row" role="group" aria-label="오늘의 재미 기록">${html}</div>`;
 }

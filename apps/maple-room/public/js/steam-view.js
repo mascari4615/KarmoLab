@@ -1,7 +1,8 @@
 // 스팀 첫 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-plays.test.ts). 붙이기와 누르기는 home.js, 모양은 css/plays.css
 // - 순위 (최근 2주나 전체), 게임마다 겨루기, 업적, 고른 친구의 인생 게임, 여럿이 하는 게임, 날마다 한 시간, 같이 사 놓고 안 한 게임
 // - 재료 = 방 응답의 steam (src/games/steam-home.ts). 하루 시간은 KarmoGG 가 받기 시작한 뒤부터만 앎
-import { colorOf, esc, visible } from './core.js';
+import { colorOf, deepHash, esc, visible } from './core.js';
+import { deepButton, deepLink } from './deep-view.js';
 import { kstToday } from './tftrecent.js';
 import { steamFun } from './fun-games.js';
 import { steamStyle } from './style-view.js';
@@ -22,22 +23,22 @@ const PRIVATE = '게임 목록 비공개', QUIET = '시간 비공개';
 const modes = (key, on, label, list) => `<div class="h-mode k" role="group" aria-label="${label}">${list.map(([k, name]) => `<button type="button" data-key="${key}:${k}" aria-pressed="${on === k}">${name}</button>`).join('')}</div>`;
 
 /** 게임 하나를 골라 친구끼리 겨루기 */
-function board(x, by, ui) {
+function board(x, by, ui, me) {
   const list = (x.board ?? []).map((g) => ({ ...g, of: g.of.filter(([id]) => by.has(id)) })).filter((g) => g.of.length > 1);
   if (!list.length) return '';
   const on = list.find((g) => g.id === ui.pick) ?? list[0], most = on.of[0][1];
   const picks = list.length > 1 ? `<div class="s-picks" role="group" aria-label="게임">${list.map((g) => `<button type="button" data-key="pick:${esc(g.id)}" aria-pressed="${g === on}" aria-label="${nameOf(x, g.id)}" title="${nameOf(x, g.id)}"><span>${nameOf(x, g.id)}</span>${cover(x.games[g.id])}</button>`).join('')}</div>` : '';
-  const rows = on.of.map(([id, min, done, all], i) => { const m = by.get(id); return `<li><i>${i + 1}</i>${face(m)}<div><b>${esc(m.name)}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(m)}"></u></span></div><p><b>${hours(min)}</b>${all ? `<small>업적 ${done}/${all}</small>` : ''}</p></li>`; }).join('');
-  return `<section class="t-card">${head('게임마다 순위', '플레이 시간')}${picks}<h3 class="s-title">${nameOf(x, on.id)}</h3><ol class="s-board">${rows}</ol></section>`;
+  const rows = on.of.map(([id, min, done, all], i) => { const m = by.get(id); return `<li><i>${i + 1}</i>${face(m)}<div><b>${deepLink(esc(m.name), 'steam', m.id, { c: on.id })}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(m)}"></u></span></div><p><b>${hours(min)}</b>${all ? `<small>업적 ${done}/${all}</small>` : ''}</p></li>`; }).join('');
+  return `<section class="t-card">${head('게임마다 순위', '플레이 시간', deepHash('steam', on.of.some(([id]) => id === me.id) ? me.id : on.of[0][0], { c: on.id }))}${picks}<h3 class="s-title">${nameOf(x, on.id)}</h3><ol class="s-board">${rows}</ol></section>`;
 }
 
-function feats(x, by, ui, now) {
+function feats(x, by, ui, now, me) {
   const all = { recent: (x.feats?.recent ?? []).filter((f) => by.has(f.id)), rare: (x.feats?.rare ?? []).filter((f) => by.has(f.id)) };
   if (!all.recent.length && !all.rare.length) return '';
   const kind = ui.kind === 'rare' || !all.recent.length ? 'rare' : 'recent', list = all[kind], shown = list.slice(0, ui.feats ? undefined : FEATS_SHOWN);
   const when = (t) => (!t ? '' : now - t < MONTH_MS ? ago(t, now) : md(kstToday(t), kstToday(now).slice(0, 4)));
   const row = (f) => `<li><span class="s-icon">${f.icon ? `<img src="${esc(f.icon)}" alt="" loading="lazy">` : ''}</span><div><b>${esc(f.n)}</b>${f.s ? `<small>${esc(f.s)}</small>` : ''}<span class="s-by">${face(by.get(f.id))}<span>${esc(by.get(f.id).name)}, ${nameOf(x, f.a)}${f.more ? ` <em>외 ${f.more}개</em>` : ''}</span></span></div><p>${f.p == null ? '' : `<b${f.p < 10 ? ' class="rare"' : ''}>${rate(f.p)}</b>`}<small>${when(f.t)}</small></p></li>`;
-  return `<section class="t-card">${head('업적', '%는 온 세상에서 딴 사람')}${all.recent.length && all.rare.length ? modes('kind', kind, '업적 순서', [['recent', '최근'], ['rare', '드문 것']]) : ''}<ul class="s-feats">${shown.map(row).join('')}</ul>${list.length > FEATS_SHOWN ? `<button type="button" class="h-less" data-key="feats">${ui.feats ? '접기' : `${list.length}개 다 보기`}</button>` : ''}</section>`;
+  return `<section class="t-card">${head('업적', '%는 온 세상에서 딴 사람', deepHash('steam', me.id))}${all.recent.length && all.rare.length ? modes('kind', kind, '업적 순서', [['recent', '최근'], ['rare', '드문 것']]) : ''}<ul class="s-feats">${shown.map(row).join('')}</ul>${list.length > FEATS_SHOWN ? `<button type="button" class="h-less" data-key="feats">${ui.feats ? '접기' : `${list.length}개 다 보기`}</button>` : ''}</section>`;
 }
 
 /** 고른 친구: 인생 게임 다섯, 취향, 안 켠 게임 */
@@ -47,12 +48,12 @@ function life(x, me) {
   const most = p.top[0][1];
   const facts = [p.shut ? '업적 비공개' : '', p.level ? `레벨 <b>${p.level}</b>` : '', p.made ? `<b>${p.made.slice(0, 4)}년</b>부터` : '', p.feats ? `업적 <b>${p.feats.toLocaleString('ko-KR')}개</b>` : ''].filter(Boolean);
   const shelf = p.shelf ? `<p class="s-shelf">한 번도 안 켠 게임 <b>${p.shelf.n.toLocaleString('ko-KR')}개</b>${p.shelf.won ? `, 지금 정가로 <b>${won(p.shelf.won)}</b>` : ''}</p>` : '';
-  return `<section class="t-card">${head(`${esc(me.name)}의 인생 게임`)}${facts.length ? `<p class="s-facts">${facts.map((f) => `<span>${f}</span>`).join('')}</p>` : ''}`
-    + `<ol class="s-life">${p.top.map(([id, min]) => `<li><span class="s-cover">${cover(x.games[id])}</span><div><b>${nameOf(x, id)}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(me)}"></u></span></div><small>${hours(min)}</small></li>`).join('')}</ol>`
+  return `<section class="t-card">${head(`${esc(me.name)}의 인생 게임`, '', deepHash('steam', me.id))}${facts.length ? `<p class="s-facts">${facts.map((f) => `<span>${f}</span>`).join('')}</p>` : ''}`
+    + `<ol class="s-life">${p.top.map(([id, min]) => `<li><span class="s-cover">${cover(x.games[id])}</span><div><b>${deepLink(nameOf(x, id), 'steam', me.id, { c: id })}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(me)}"></u></span></div><small>${hours(min)}</small></li>`).join('')}</ol>`
     + `${p.tags?.length ? `<p class="s-tags" aria-label="취향">${p.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : ''}${shelf}</section>`;
 }
 
-function common(x, by, ui) {
+function common(x, by, ui, me) {
   const mine = x.common.map((c) => ({ ...c, of: c.of.filter(([id]) => by.has(id)).sort((a, b) => b[1] - a[1]) })).filter((c) => c.of.length > 1);
   const live = mine.filter((c) => !c.idle), idle = mine.filter((c) => c.idle);
   // 목록이 비공개인 사람은 없다고 말할 수 없음
@@ -63,21 +64,21 @@ function common(x, by, ui) {
     const [best, most] = c.of[0], lacks = open.filter((m) => !c.of.some(([id]) => id === m.id));
     const known = c.of.length + lacks.length === by.size;
     const say = c.of.length === by.size ? '모두 가짐' : c.idle || !lacks.length || lacks.length > 2 ? `${c.of.length}명 가짐` : `${lacks.map((m) => esc(m.name)).join(', ')}${known ? '만' : ''} 없음${buy(c)}`;
-    return `<li class="s-game">${cover(x.games[c.id])}<div><b>${nameOf(x, c.id)}</b><small>${say}</small>${c.idle || !most ? '' : `<small>가장 오래: ${esc(by.get(best).name)} ${hours(most)}</small>`}<span class="l-who" role="img" aria-label="${who(c)}" title="${who(c)}">${c.of.map(([id]) => face(by.get(id))).join('')}</span></div></li>`;
+    return `<li class="s-game">${cover(x.games[c.id])}<div><b>${deepLink(nameOf(x, c.id), 'steam', c.of.some(([id]) => id === me.id) ? me.id : best, { c: c.id })}</b><small>${say}</small>${c.idle || !most ? '' : `<small>가장 오래: ${esc(by.get(best).name)} ${hours(most)}</small>`}<span class="l-who" role="img" aria-label="${who(c)}" title="${who(c)}">${c.of.map(([id]) => face(by.get(id))).join('')}</span></div></li>`;
   };
   const shown = live.slice(0, ui.all ? undefined : COMMON_SHOWN);
-  return [(live.length ? `<section class="t-card">${head('같이 할 수 있는 게임', '여럿이 하는 게임, 많이 가진 순')}<ul class="s-games">${shown.map(tile).join('')}</ul>${live.length > COMMON_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `${live.length}개 다 보기`}</button>` : ''}</section>` : ''),
-    (idle.length ? `<section class="t-card">${head('같이 사 놓고 안 한 게임', [...by.values()].some((m) => x.people[m.id]?.quiet) ? '시간이 보이는 친구 기준' : '아무도 한 시간을 안 넘김')}<ul class="s-games">${idle.map(tile).join('')}</ul></section>` : '')];
+  return [(live.length ? `<section class="t-card">${head('같이 할 수 있는 게임', '여럿이 하는 게임, 많이 가진 순', deepHash('steam', me.id))}<ul class="s-games">${shown.map(tile).join('')}</ul>${live.length > COMMON_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `${live.length}개 다 보기`}</button>` : ''}</section>` : ''),
+    (idle.length ? `<section class="t-card">${head('같이 사 놓고 안 한 게임', [...by.values()].some((m) => x.people[m.id]?.quiet) ? '시간이 보이는 친구 기준' : '아무도 한 시간을 안 넘김', deepHash('steam', me.id))}<ul class="s-games">${idle.map(tile).join('')}</ul></section>` : '')];
 }
 
 /** 받기 시작한 뒤 늘어난 시간. 아직 아무도 안 늘었으면 칸이 없음 */
-function daily(x, people, now) {
+function daily(x, people, now, me) {
   const today = Date.parse(`${kstToday(now)}T00:00:00Z`);
   const dates = Array.from({ length: DAYS }, (_, i) => new Date(today - (DAYS - 1 - i) * 86400e3).toISOString().slice(0, 10));
   const rows = people.filter((m) => x.people[m.id] && !x.people[m.id].hidden).map((m) => ({ m, days: dates.map((d) => x.people[m.id].days.find((y) => y.d === d)?.m ?? 0) })).filter((r) => r.days.some(Boolean));
   if (!rows.length) return '';
   const max = Math.max(60, ...rows.flatMap((r) => r.days));
-  return `<section class="t-card">${head('날마다 한 시간', '최근 7일, 오른쪽이 오늘')}${rows.map(({ m, days }) => { const total = days.reduce((a, b) => a + b, 0); return `<div class="s-day">${face(m)}<div><b>${esc(m.name)}</b><small>${hours(total)}</small></div><span class="s-bars" role="img" aria-label="7일 동안 ${hours(total)}">${days.map((v, i) => `<i title="${dates[i].slice(5).replace('-', '/')} ${v ? hours(v) : '안 함'}"><u style="height:${v ? Math.max(8, (v / max) * 100).toFixed(0) : 0}%;--c:${colorOf(m)}"></u></i>`).join('')}</span></div>`; }).join('')}</section>`;
+  return `<section class="t-card">${head('날마다 한 시간', '최근 7일, 오른쪽이 오늘', deepHash('steam', me.id, { t: 'w' }))}${rows.map(({ m, days }) => { const total = days.reduce((a, b) => a + b, 0); return `<div class="s-day">${face(m)}<div><b>${deepLink(esc(m.name), 'steam', m.id, { t: 'w' })}</b><small>${hours(total)}</small></div><span class="s-bars" role="img" aria-label="7일 동안 ${hours(total)}">${days.map((v, i) => `<i title="${dates[i].slice(5).replace('-', '/')} ${v ? hours(v) : '안 함'}"><u style="height:${v ? Math.max(8, (v / max) * 100).toFixed(0) : 0}%;--c:${colorOf(m)}"></u></i>`).join('')}</span></div>`; }).join('')}</section>`;
 }
 
 // Lucide external-link, eye-off (ISC)
@@ -123,8 +124,8 @@ export function steamHome(room, ui, now = Date.now()) {
   const chips = group('2주 동안 쉼', rest.filter((m) => !all && !dark(m))) + group('시간이 안 보임', rest.filter((m) => all || dark(m)));
   const closed = people.filter((m) => x.people[m.id]?.hidden), quiet = people.filter((m) => x.people[m.id]?.quiet && !x.people[m.id].hidden);
   const span = alone ? '' : modes('by', all ? 'all' : 'two', '한 시간', [['two', '최근 2주'], ['all', '전체']]);
-  const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${addAlone(room, 'steam')}</div></div></div>`;
-  const by = new Map(people.map((m) => [m.id, m])), [play, idle] = common(x, by, ui);
-  const left = board(x, by, ui) + feats(x, by, ui, now) + idle, right = life(x, me) + daily(x, people, now) + play;
+  const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${x.people[me.id]?.hidden ? '' : deepButton('steam', me)}${addAlone(room, 'steam')}</div></div></div>`;
+  const by = new Map(people.map((m) => [m.id, m])), [play, idle] = common(x, by, ui, me);
+  const left = board(x, by, ui, me) + feats(x, by, ui, now, me) + idle, right = life(x, me) + daily(x, people, now, me) + play;
   return hero + `<div class="h-in">${openHelp(people, closed, quiet, x, ui)}${alone ? '' : steamStyle(x, people, me, ui.know, ui.err)}${alone ? '' : steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
 }

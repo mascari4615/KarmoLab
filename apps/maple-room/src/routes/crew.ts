@@ -4,6 +4,7 @@
  * - 달은 멤버가 든 기록에 달마다 남긴 파일 (history.ts) 을 더해 셈. 소식은 최근 7일에만, 이야깃거리 (crew-stories.ts) 는 달에도
  * - &s=<이야깃거리>&t=YYYY-MM-DD = 링크로 받은 이야깃거리. 그날까지의 기간에서 찾아 맨 앞에
  * - GET  /api/rooms/:code/crew/who?id=<멤버>[&p=YYYY-MM|week]  한 사람의 명장면. p 가 없으면 남은 기록 전부
+ * - GET  /api/rooms/:code/crew/deep?g=<게임>&id=<멤버>[&t=w|m|s|YYYY-MM&q=&f=&c=&h=&y=]  카드 상세 (src/deep.ts). 조건이 틀리면 없는 것으로 봄
  * - POST /api/rooms/:code/crew/quiet   { id, s, on }       흑역사 끄기. 본인 확인한 계정만
  * - POST /api/rooms/:code/crew/react   { line, e, on, p?, s?, t? }      반응 켜고 끄기 (보기 링크, 토큰). e = REACTIONS 순번
  * - POST /api/rooms/:code/crew/comment { line, text }       익명 댓글 (보기 링크, 토큰). 이름은 받지도 저장하지도 않음
@@ -19,6 +20,7 @@ import { withSnapshots } from '../collect/snapshot.ts';
 import { crewOf, unitsOf, type Crew, type CrewMember } from '../crew.ts';
 import { pastOf, portraitOf, SHAMES, storiesOf, type Past, type Shame, type Story } from '../crew-stories.ts';
 import { monthSpan, nextMonth, prevMonth, type Lineup, type Span } from '../crew-period.ts';
+import { deepDays, deepPlays, DEEP_ALL, type DeepAsk, type Shelf } from '../deep.ts';
 import { addDays, kstDate } from '../derive/common.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 import { LOL_KEEP } from '../games/lol/log.ts';
@@ -42,6 +44,8 @@ const WIDE_MAX = 3;
 const COMPARE_FROM = 7;
 /** 훑은 기록을 들고 있는 방 수 */
 const PASTS_MAX = 8;
+/** 읽기만 하는 것 */
+const READS = ['who', 'deep'];
 const FULL: SocialError[] = ['full', 'line_full', 'line_mine'];
 
 export function crewRoute(store: MapleRoomStore, social: SocialStore, options: { trustProxy?: boolean; now?: () => number; discord?: DiscordPlays; history?: History } = {}): Route {
@@ -72,20 +76,24 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
   }
 
   /** 방의 남은 기록 전부. 새 기록이 오거나 사람이 바뀌면 다시 읽음 */
-  const pasts = new Map<string, { stamp: string; list: Past[] }>();
-  function pastsOf(code: string, room: Room): Past[] {
+  const pasts = new Map<string, { stamp: string; list: Past[]; each: () => Past[] }>();
+  const pastsOf = (code: string, room: Room): Past[] => kept(code, room).list;
+  function kept(code: string, room: Room): { list: Past[]; each: () => Past[] } {
     const shown = room.members.filter((m) => !m.hidden), watch = spectatorIds(room.settings?.prefs), today = kstDate(now());
     const stamp = JSON.stringify([today, room.people ?? [], [...watch], options.history?.months(code).length ?? 0, shown.map((m) => { const p = m.series.at(-1); return [publicId(m), m.riotId, m.series.length, p?.d, p?.lv, p?.rate, m.lol?.games.length, m.lol?.games[0]?.id, m.lol?.games.filter((g) => g.pg !== undefined).length, m.recent?.games.length, m.recent?.games[0]?.id, m.recent?.casual?.length, m.recent?.casual?.[0]?.id, m.steam?.hidden, m.steam?.days.at(-1)]; })]);
     const had = pasts.get(code);
     pasts.delete(code);
-    if (had?.stamp === stamp) { pasts.set(code, had); return had.list; }
-    const kept = options.history?.rows(code, options.history.months(code));
-    const rows = new Map(shown.map((m) => { const id = publicId(m), old = kept?.get(id), live = liveRows(m); return [id, old ? joinRows(old, live) : live] as const; }));
+    if (had?.stamp === stamp) { pasts.set(code, had); return had; }
+    const saved = options.history?.rows(code, options.history.months(code));
+    const rows = new Map(shown.map((m) => { const id = publicId(m), old = saved?.get(id), live = liveRows(m); return [id, old ? joinRows(old, live) : live] as const; }));
     const members = shown.map((m): CrewMember => ({ id: publicId(m), name: m.name, game: memberGame(m), series: m.series, ...(m.riotId ? { riotId: m.riotId } : {}), ...(m.steam ? { steam: m.steam } : {}), ...(watch.has(publicId(m)) ? { watch: true } : {}) }));
     const list = unitsOf(members, room.people ?? []).map((u) => pastOf(u, rows));
-    pasts.set(code, { stamp, list });
+    // 멤버 (계정, 캐릭터) 하나씩. 상세를 열 때만
+    let one: Past[] | null = null;
+    const made = { stamp, list, each: () => (one ??= members.map((m) => pastOf({ id: m.id, mine: [m] }, rows))) };
+    pasts.set(code, made);
     if (pasts.size > PASTS_MAX) pasts.delete(pasts.keys().next().value!);
-    return list;
+    return made;
   }
   const quietOf = (room: Room, members: string[]): Set<Shame> => new Set(members.flatMap((id) => room.quiet?.[id] ?? []));
   type Asked = { p?: string | null; s?: string | null; t?: string | null };
@@ -129,6 +137,42 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       friends: made.friends,
       shames: made.shames.filter((x) => sure || !quiet.has(x.s)).map((x) => ({ ...x, of: art(x.g, x.app).of, ...(sure && quiet.has(x.s) ? { quiet: true } : {}) })), ...(sure ? { sure: true } : {}),
     };
+  }
+  /** 카드 상세. 그 게임의 멤버가 아니면 null */
+  function deep(code: string, room: Room, get: (k: string) => string | null) {
+    const id = get('id') ?? '', shown = room.members.filter((m) => !m.hidden), me = shown.find((m) => publicId(m) === id), game = me && memberGame(me);
+    if (!me || !game || game !== get('g')) return null;
+    const ids = new Set(shown.filter((m) => memberGame(m) === game).map(publicId)), num = (k: string, max: number) => { const v = get(k); return v !== null && /^\d$/.test(v) && Number(v) <= max ? Number(v) : -1; };
+    const t = get('t') ?? '', q = get('q') ?? '', f = get('f') ?? '', c = get('c') ?? '';
+    const ask: DeepAsk = {
+      ...DEEP_ALL, t: ['w', 'm'].includes(t) || (t === 's' && game === 'tft') || /^\d{4}-(?:0[1-9]|1[0-2])$/.test(t) ? t : 'all', q: /^[a-z]{1,8}$/.test(q) ? q : '',
+      f: f !== id && ids.has(f) ? f : '', c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/.test(c) ? c : '', h: num('h', 3), y: num('y', 6),
+    };
+    // 물음표 핑을 끈 사람의 핑은 여기서도 안 보임
+    const face = faces(room), all = kept(code, room).each().filter((p) => ids.has(p.id)), today = kstDate(now()), art = pictures(room), names = Object.fromEntries(shown.filter((m) => ids.has(publicId(m))).map((m) => [publicId(m), face[publicId(m)]!]));
+    // 끈 것은 그 사람의 모든 계정에. 연패와 8등 연속을 끄면 최고 연패도 안 보임
+    const units = kept(code, room).list, off = (p: string) => quietOf(room, units.find((u) => u.members.includes(p))?.members ?? [p]);
+    const hush = new Set([...ids].filter((p) => off(p).has('ping'))), lost = new Set([...ids].filter((p) => off(p).has(game === 'tft' ? 'eighths' : 'lose')));
+    const base = { ask, today, members: names };
+    if (game === 'lol' || game === 'tft') {
+      const made = deepPlays(all, id, game, ask, today);
+      if (!made) return null;
+      const used = new Set([...made.chars.map((x) => x.c), ...(ask.c ? [ask.c] : []), ...made.plays.flatMap((x) => [x, ...x.seats]).flatMap((x) => ('c' in x ? [x.c as string] : 'u' in x ? (x.u as Array<[string, number]>).map(([u]) => u) : []))]);
+      const of = Object.fromEntries([...used].flatMap((k) => { const y = game === 'lol' ? store.lolChampionOf(Number(k)) : store.championOf(k); return y ? [[k, { name: y.name, icon: registerImage(y.icon, 'icon') }]] : []; }));
+      const quiet = <T extends { id: string }>(x: T, who = x.id): T => { if (!hush.has(who)) return x; const { ping: _, ...rest } = x as T & { ping?: number }; return rest as unknown as T; };
+      const stat = made.stat && Object.fromEntries(Object.entries(made.stat).filter(([k]) => !(k === 'ping' && hush.has(id)) && !(k === 'down' && lost.has(id)))), top = ask.c || (game === 'lol' ? made.chars[0]?.c : [...made.chars].sort((a, b) => b.n - a.n)[0]?.c);
+      // 끈 사람이 있으면 평균에서도 뺌 (한 명의 평균은 그 사람의 값)
+      if (hush.size && made.vs) delete made.vs.stat.ping;
+      if (lost.size && made.vs) delete made.vs.stat.down;
+      return { ...base, ...made, stat, plays: made.plays.map((x) => ({ ...quiet(x, id), seats: x.seats.map((y) => quiet(y)) })), of, art: art(game, top).art };
+    }
+    const shelf: Shelf = new Map(shown.filter((m) => m.steam && !m.steam.hidden).map((m) => [publicId(m), {
+      all: Object.fromEntries(Object.entries(m.steam!.games).map(([app, [, min]]) => [app, min])), got: Object.fromEntries(Object.entries(m.steam!.ach?.got ?? {}).map(([app, [done, full]]) => [app, [done, full] as [number, number]])),
+    }]));
+    const made = deepDays(all, id, game, ask, today, game === 'steam' ? shelf : undefined);
+    if (!made) return null;
+    const of = Object.fromEntries([...new Set([...made.apps.map((x) => x.c), ...(ask.c ? [ask.c] : [])])].flatMap((k) => { const y = art('steam', k); return y.of ? [[k, { name: y.of, icon: y.art ?? null }]] : []; }));
+    return { ...base, ...made, of, art: game === 'loa' ? registerImage(me.image, imageKind(me)) : game === 'steam' ? art('steam', ask.c || made.apps[0]?.c).art : undefined };
   }
   const faces = (room: Room) => Object.fromEntries(room.members.filter((m) => !m.hidden).map((m) => {
     const image = registerImage(m.image, imageKind(m)) ?? registerImage(store.profileIconUrlOf(m), 'icon');
@@ -284,13 +328,14 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     const code = parts[2]!;
     const room = isValidRoomCode(code) ? store.getRoom(code) : null;
     const what = parts[4];
-    if (!room || (what !== undefined && !['react', 'comment', 'quiet', 'who'].includes(what))) send(res, 404, { error: 'not_found' });
-    else if (req.method !== (what && what !== 'who' ? 'POST' : 'GET')) send(res, 405, { error: 'method' });
-    else if (what && what !== 'who') await write(req, res, code, room, what);
+    if (!room || (what !== undefined && !['react', 'comment', 'quiet', 'who', 'deep'].includes(what))) send(res, 404, { error: 'not_found' });
+    else if (req.method !== (what && !READS.includes(what) ? 'POST' : 'GET')) send(res, 405, { error: 'method' });
+    else if (what && !READS.includes(what)) await write(req, res, code, room, what);
     else {
       // 챔피언 이름과 그림 표
       await Promise.all((['lol', 'tft'] as const).filter((g) => room.members.some((m) => memberGame(m) === g)).map((g) => store.artReady(undefined, g)));
       const get = (k: string) => url.searchParams.get(k);
+      if (what === 'deep') { const page = deep(code, room, get); send(res, page ? 200 : 404, page ?? { error: 'no_member' }); return true; }
       if (what !== 'who') { send(res, 200, view(code, room, req, { p: get('p'), s: get('s'), t: get('t') })); return true; }
       const id = get('id') ?? '', page = isValidMemberId(id) ? who(code, room, req, id, get('p')) : null;
       send(res, page ? 200 : 404, page ?? { error: 'no_member' });

@@ -1,7 +1,7 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash, usAsk } from './core.js';
+import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash, usAsk, deepAsk } from './core.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
 import { TABLE, currentGame, isOnePage } from './games.js';
 import { derived, retryDerived } from './derived.js';
@@ -12,13 +12,15 @@ import { loaHome } from './loa-view.js';
 import { allPage, nav } from './all-view.js';
 import { usHome, usWho } from './us-view.js';
 import { crew, who, usClick, usSubmit } from './us.js';
+import { deep, copyDeep, goBack as leaveDeep, opened, retryDeep, setAsk } from './deep.js';
+import { deepPage } from './deep-view.js';
 import { knowClick, knowOf, knowSubmit } from './know.js';
 import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
 const box = $('home');
 const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', party: '', ch: '', log: false, tap: false, filt: false, help: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
-let ui = fresh(), where = '', last = '', page = '';
+let ui = fresh(), where = '', last = '', page = '', entered = false;
 const device = safeStore(() => localStorage), tab = safeStore(() => sessionStorage);
 const PICKED = 'maple-room-picked', SCROLLS = 'maple-room-scroll';
 /** 이 기기에서 「나」 로 둔 친구 (게임 -> 멤버 id). 로그인으로 정한 나가 있으면 그쪽 */
@@ -57,22 +59,22 @@ function measure(img) {
 /** 지금 그려져 있는 화면 (방, 게임, 쪽) */
 let drawn = '', told = '';
 function paint() {
-  const us = isUs(), game = us ? 'us' : currentGame();
+  const us = isUs(), game = us ? 'us' : currentGame(), ask = us ? null : deepAsk();
   const key = `${code()}|${game}`;
   if (key !== where) { where = key; ui = fresh(); last = ''; if (!us) ui.me = startRow(state.room.members, readMap(tab, PICKED)[key], myIds()[game]); }
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
-  const view = isAll() ? `all/${allView()}` : us ? usAsk().who : '';
-  if (view !== page) { page = view; ui.n = {}; ui.ch = ''; }
-  const asked = us ? usAsk() : null, d = us ? (asked.who ? who() : crew()) : game === 'maple' ? derived() : null;
+  const view = ask ? 'deep' : isAll() ? `all/${allView()}` : us ? usAsk().who : '';
+  if (view !== page) { entered = view === 'deep'; page = view; ui.n = {}; ui.deep = {}; ui.ch = ''; }
+  const asked = us ? usAsk() : null, d = ask ? deep() : us ? (asked.who ? who() : crew()) : game === 'maple' ? derived() : null;
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
   const mineSet = new Set(marked.length ? marked : Object.values(myIds()));
   const known = code() ? knowOf(us ? '' : game) : null;
   ui.know = known && { ...known, self: selfOf() };
-  const drawBody = () => (us ? (asked.who ? usWho(d, ui, mineSet) : usHome(d, ui, undefined, mineSet)) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
+  const drawBody = () => (ask ? deepPage(game, d, ask, ui) : us ? (asked.who ? usWho(d, ui, mineSet) : usHome(d, ui, undefined, mineSet)) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
   const mine = us ? '' : myIds()[game] ?? '', drawnBody = drawAs(mine, drawBody);
   // 제목이 없는 화면에는 화면 읽기용 제목 (방 이름과 게임)
   const body = /<h1/.test(drawnBody) ? drawnBody : `<h1 class="a-sr">${esc(state.room.name)}, ${us ? '우리' : TABLE[game].short}</h1>${drawnBody}`;
-  const control = us || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
+  const control = us || ask || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
   document.body.dataset.game = game;
   if (html === last) { ui.force = false; return; }
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
@@ -93,6 +95,8 @@ function paint() {
   for (const img of box.querySelectorAll('.h-spr img')) img.complete ? measure(img) : img.addEventListener('load', () => measure(img), { once: true });
   // 나로 두기는 누르면 열쇠가 바뀌므로 같은 자리의 단추로
   if (focus) (box.querySelector(`[data-key="${CSS.escape(focus)}"]`) ?? (focus.startsWith('mine:') ? box.querySelector('[data-key^="mine:"]') : null))?.focus({ preventScroll: true });
+  // 상세를 열거나 누른 조건이 사라지면 이름으로
+  if (ask && d && ((entered && !d.wait) || (focus && !box.contains(document.activeElement)))) { entered = false; box.querySelector('.dp-in h1, .dp-art h1')?.focus({ preventScroll: true }); }
 }
 homeScreen.render = () => { paint(); settle(); };
 
@@ -137,6 +141,7 @@ box.addEventListener('click', (e) => {
   if (!key) return;
   const [k, v] = key.split(':');
   if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  if (k === 'deep') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; deepClick(key.split(':').slice(1), e); return; }
   if (k === 'us') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; usClick(key.split(':').slice(1), ui); return; }
   if (k === 'kn') { knowClick(key.split(':').slice(1), ui); return; }
   if (k === 'people') { openPeople(); return; }
@@ -157,10 +162,32 @@ box.addEventListener('click', (e) => {
   // 누른 것은 글 칸에 초점이 남아 있어도 그림
   ui.force = true;
   paint();
-  if (k === 'fun') box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.classList.add('in');
+  if (k === 'fun') box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.closest('.f-card').classList.add('in');
   // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
   if (k === 'n' && !box.contains(document.activeElement)) box.querySelector(`[data-from="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
 });
+/** 카드 상세 누르기 (data-key 의 deep: 뒤) */
+const redraw = () => { here = location.hash; ui.force = true; paint(); };
+async function deepClick([what, k, ...rest], e) {
+  const v = rest.join(':'), my = ui.deep ?? {};
+  if (what === 'open') { opened(); addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  if (what === 'back') { if (leaveDeep()) e.preventDefault(); return; }
+  if (what === 'pick' || what === 'title') return;
+  if (what === 'send') { if (await copyDeep(box.querySelector('h1')?.lastChild?.textContent ?? '')) { ui.sent = 'deep'; setTimeout(() => { if (ui.sent === 'deep') { ui.sent = ''; paint(); } }, 2500); } }
+  else if (what === 'retry') retryDeep();
+  else if (what === 'set') { setAsk(asked(k, v)); ui.deep = { m: my.m, o: my.o }; }
+  else if (what === 'flip') { setAsk({ [k]: deepAsk()[k] === v ? '' : v }); ui.deep = { m: my.m, o: my.o }; }
+  else if (what === 'g') ui.deep = { ...my, g: e.target.closest('button').ariaExpanded === 'true' ? '-' : k };
+  else if (what === 'bar') ui.deep = { ...my, g: k };
+  else if (what === 'n') ui.deep = { ...my, n: { ...my.n, [k]: (my.n?.[k] ?? 0) + 1 } };
+  else ui.deep = { ...my, [what]: k };
+  redraw();
+  // 막대를 누르면 그 판으로
+  if (what === 'bar') box.querySelector(`[data-play="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+/** 사람을 바꾸면 그 사람에게 없을 수 있는 조건은 뺌 */
+const asked = (k, v) => ({ [k]: v, ...(k === 'id' ? { f: '', ...(currentGame() === 'steam' ? {} : { c: '' }) } : {}) });
+box.addEventListener('change', (e) => { const [k, what, at] = (e.target.dataset?.key ?? '').split(':'); if (k !== 'deep' || what !== 'pick') return; setAsk(asked(at, e.target.value)); ui.deep = { m: ui.deep?.m, o: ui.deep?.o }; redraw(); });
 // 펼친 챔피언은 Esc 로도 닫힘 (팝업이 떠 있으면 팝업 먼저)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.ch && !document.querySelector('dialog[open]')) { ui.ch = ''; paint(); } });
 // 우리 화면의 익명 댓글. 쓰던 글은 다시 그려도 남음

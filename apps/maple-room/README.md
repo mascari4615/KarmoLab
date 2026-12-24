@@ -478,6 +478,10 @@ npm run typecheck
     - 이야깃거리: 방 기록을 깬 판, 맞대결 뒤집힘, 연승, 추월, 오랜만에 켠 스팀 게임, 흑역사. 기준을 못 넘으면 있는 만큼만 보임. 「보내기」 는 편집 키 없는 주소를 복사 (`?s=<이야깃거리>&t=<보던 날>`, 새 기록에 밀려나도 열림)
     - 명장면: 친구 칸을 누르면 `#코드?who=<멤버>` (`&p=week` 나 달, 없으면 전체). `GET /crew/who?id=`
     - 흑역사 끄기 (`POST /crew/quiet`, `Room.quiet`) 는 본인 확인한 계정만. 끄면 본인에게만 보이고 이야깃거리에서도 빠짐
+  - 카드 상세: `src/deep.ts` (순수, 시험 `src/deep.test.ts`), `js/deep-view.js` (글, 시험 `src/screen-deep.test.ts`), `js/deep.js` (받기와 이동), `css/deep.css` (`dp-` 접두). `GET /crew/deep`
+    - 주소 `#코드/g/<게임>?deep=<멤버>` 뒤에 조건: `t` 기간 (`w`, `m`, `s` 롤토체스 시즌, `YYYY-MM`), `q` 종류, `f` 같은 편이나 견줄 친구, `c` 챔피언이나 스팀 게임, `h` 시간대, `y` 요일. 링크로 보내면 그 조건 그대로 열림
+    - 카드에서 여는 링크는 `deepHash`, `deepLink` (`dp-card` 는 카드 전체, `dp-row` 는 이름). 카드 안의 단추는 그 위에 있어야 함. 모의 방은 기록이 없어 링크도 없음
+    - 롤과 롤토체스는 판, 메이플과 스팀과 로아는 날짜 단위. 친구 평균은 같은 조건으로 다섯 판 넘게 한 친구끼리
   - 덜 쓰는 고르기 (판 종류, 사람별, 서버, 내 계정 확인) 는 단추 하나 뒤 (`home-view.js filters`)
 - `js/all-view.js` (글 만들기, DOM 없음, 시험 `src/screen-all.test.ts`), `css/all.css` (`a-` 접두) 기록 네 쪽과 방 화면 탭 줄 (`nav`: 홈, 네 쪽. 옛 화면은 방 아래 「방 설정과 옛 기록」 링크 = 옛 구역 화면 `/all/more`). 주소 `/all/<쪽>`: `recent` (롤토체스 최근 20판, 메이플 날마다), `board` 순위표, `games` (롤토체스 같이한 판. 메이플 소식은 날마다 쪽 아래), `versus` 맞대결 (메이플은 비교: 승패 없이 총 경험치 차이). 쪽이 없으면 `recent`. 그리기와 누르기는 `home.js`. 아래 구역과 탭은 전부 「그 밖의 기록」 (`/all/more`)
 - `js/challengers.js` (값과 출처), `js/challengers-view.js` (글 만들기, 시험 `src/screen-challengers.test.ts`), `css/challengers.css` (`c-` 접두) 메이플 「챌섭」 쪽, 주소 `/all/guide`. 친구가 없는 방에도 보임. 다음 시즌에는 `challengers.js` 만 바꿈. 조사 원본은 memo `projects/maple-room/challengers-guide-20261224.md`

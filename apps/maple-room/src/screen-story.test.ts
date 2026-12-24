@@ -38,7 +38,7 @@ it('명장면: 이름은 글자로, 끄기 단추는 본인 확인한 사람만'
   const html = usWho(d, {});
   assert.doesNotMatch(html, /<b>가<|role="switch"|undefined|NaN/);
   for (const say of [/<strong>31킬/, /방 최고/, /상대 편/, /징크스 6판/, /5 : 0/, /67%/, /기록이 시작된 3월부터/, /친구와 사이/]) assert.match(html, say);
-  assert.match(usWho(d, { scene: 'win' }), /s-hero[\s\S]*?<strong>8연승/);
+  assert.match(usWho(d, { scene: 'win' }), /s-best[\s\S]*?<strong>8연승/);
   assert.match(usWho(d, {}, new Set(['a'])), /친구와 나[\s\S]*data-key="claim"/);
   assert.match(usWho({ ...d, sure: true }, {}), /role="switch" aria-checked="false"/);
   assert.match(usWho({ ...d, scenes: [], friends: [], shames: [] }, {}), /이 기간 기록 없음/);
