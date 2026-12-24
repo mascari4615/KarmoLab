@@ -3,7 +3,6 @@ import { html, Frame, Field, Rows, Split, Call, Icon, Panel, useStage, u, px } f
 import { cmd } from '../lib/words.mjs'
 import { copyText } from '../lib/clip.mjs'
 import { toTeam } from '../lib/hand.mjs'
-import { cutRows } from '../lib/crowd.mjs'
 
 const WORD = '!시참'
 
@@ -89,18 +88,17 @@ export default {
   Stage({ v, act }) {
     const S = useStage()
     if (!v.now.length && !v.wait.length) return html`<${Frame} title="시청자 참여"><${Call} v=${v} act=${act} pre=${v.phase === 'open' ? '채팅에' : '시작하면 채팅에'} hint=${WORD} /><//>`
-    const lo = S.mini ? 34 : 48
     // 두 칸 위에 이름표. 목록은 그 아래부터
     const [fs, top] = S.mini ? [38, 58] : [56, 92]
-    const part = (t, h, rows, p) => html`<div class="hd" style=${`font-size:${u(fs)};height:${u(top)}`}>${t}</div><${Rows} rows=${rows} h=${h - top} min=${lo} ...${p} />`
+    const part = (t, h, rows, p) => html`<div class="hd" style=${`font-size:${u(fs)};height:${u(top)}`}>${t}</div><${Rows} rows=${rows} h=${h - top} unit="명" ...${p} />`
     // 한 판에 여럿이면 왼쪽을 넓혀 다 보이게
     const many = v.now.length > (S.mini ? 8 : 12) && !S.tall
     const cols = many ? 3 : v.now.length > (S.tall ? 6 : S.mini ? 4 : 5) ? 2 : 1
     const now = v.now.map(p => ({ id: p.id, t: p.t, end: act && end('안 옴, 다음 사람', 'skip', () => act.skip(p.id)) }))
     const wait = v.wait.map((p, i) => ({ id: p.id, n: i + 1, t: p.t, end: act && html`${i > 0 && end('맨 앞으로', 'up', () => act.first(p.id))}${end('빼기', 'close', () => act.drop(p.id))}` }))
     return html`<${Frame} area cls="t-queue" title="시청자 참여" say=${html`채팅에 <${Field} v=${v} act=${act} k="word" hint=${WORD} max=${12} />`} side=${v.count > 0 && `${v.count}명 대기`}>
-      <${Split} flip=${now.length > 0} at=${many ? .7 : .56} a=${(w, h) => (now.length ? part('지금', h, cutRows(now, h - top, lo, cols), { w, cols, gap: S.mini ? 26 : 56, max: S.mini ? 60 : 124 }) : part('다음', h, act ? wait : cutRows(wait, h - top, lo, 1, v.count), { w, max: S.mini ? 60 : 124 }))}
-      b=${now.length > 0 && wait.length > 0 && ((w, h) => part('다음', h, act ? wait : cutRows(wait, h - top, lo, 1, v.count), { w, max: S.mini ? 40 : 68 }))} />
+      <${Split} flip=${now.length > 0} at=${many ? .7 : .56} a=${(w, h) => (now.length ? part('지금', h, now, { w, cols, gap: S.mini ? 26 : 56, max: S.mini ? 60 : 124 }) : part('다음', h, wait, { w, total: v.count, max: S.mini ? 60 : 124 }))}
+      b=${now.length > 0 && wait.length > 0 && ((w, h) => part('다음', h, wait, { w, total: v.count, max: S.mini ? 40 : 68 }))} />
     <//>`
   },
   css: px(`

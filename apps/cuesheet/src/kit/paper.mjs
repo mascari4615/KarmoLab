@@ -1,5 +1,5 @@
 // 이미지로 내보내는 도구들의 종이. 비율 고르기, 저장이나 복사가 끝났다는 표시
-import { html, Stage, useStage, savePic, u, px } from '../kit/ui.mjs'
+import { html, Stage, useStage, savePic, u, px } from './ui.mjs'
 
 export const SIZE = { wide: [1920, 1080], tall: [1080, 1350], square: [1080, 1080] }
 export const NAME = { wide: '가로', tall: '세로', square: '정사각' }

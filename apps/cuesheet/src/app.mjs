@@ -121,6 +121,8 @@ function App() {
   const none = !!d?.needs?.(ts) && !s.people.length
   const mains = none ? [{ label: '명단 쓰기', on: () => { setSide('people'); document.querySelector('.side[data-k=people] li input')?.focus() } }] : [bar.main].flat().filter(Boolean)
 
+  // 옆 판에 지금 적을 것이 없으면 단추도 꺼짐
+  const bare = !!d?.side?.off?.(ts)
   // 준비물이 있는 도구는 넓은 화면에서 옆 판을 연 채로
   useEffect(() => { setPop(null); setSide(x => (x === 'chat' || x === 'people' ? x : d?.Side && d.side?.auto !== false && innerWidth > 900 ? 'tool' : null)); document.title = byId[id] ? byId[id].name + ' | 큐시트' : '큐시트' }, [id, d])
   useEffect(() => { if (d) room.set({ on: id, cues: s.cues.includes(id) ? s.cues : [...s.cues, id], recent: [id, ...(s.recent ?? []).filter(x => x !== id)].slice(0, 3) }) }, [id, d])
@@ -183,14 +185,14 @@ function App() {
     ${top}
     <main class="hold">
       ${d && html`<${Stage} edit cam=${s.look.cam} open=${room.taking(id)} key=${id}><${Safe}><${d.Stage} v=${room.view(id)} act=${act} s=${ts} room=${s} /><//><//>`}
-      ${side === 'tool' && d?.Side && html`<${d.Side} v=${room.view(id)} s=${ts} act=${act} room=${s} close=${() => setSide(null)} />`}
+      ${side === 'tool' && d?.Side && !bare && html`<${d.Side} v=${room.view(id)} s=${ts} act=${act} room=${s} close=${() => setSide(null)} />`}
       ${common}
       ${pop === 'opts' && bar.opts && html`<${Low}>${bar.opts.filter(Boolean).map((o, i) => html`<${Opt} key=${i} o=${o} />`)}<//>`}
       ${pop === 'kept' && html`<${Kept} s=${s} id=${id} ts=${ts} done=${() => setPop(null)} />`}
       ${pop === 'cast' && html`<${Cast} s=${s} id=${id} d=${d} />`}
     </main>
     <footer class="bar">
-      <div>${d?.Side && html`<${IcBtn} n=${d.side?.icon ?? 'list'} tip=${d.side?.tip ?? '목록'} on=${() => setSide(side === 'tool' ? null : 'tool')} open=${side === 'tool'} />`}${d?.save && html`<${IcBtn} n="folder" tip="보관함" on=${() => setPop(pop === 'kept' ? null : 'kept')} open=${pop === 'kept'} />`}${bar.left?.filter(Boolean).map(b => html`<${IcBtn} key=${b.tip} n=${b.icon} tip=${b.tip} on=${b.on} word=${b.word} hot=${b.hot} off=${b.off} />`)}
+      <div>${d?.Side && html`<${IcBtn} n=${d.side?.icon ?? 'list'} tip=${d.side?.tip ?? '목록'} on=${() => setSide(side === 'tool' ? null : 'tool')} open=${side === 'tool' && !bare} off=${bare} />`}${d?.save && html`<${IcBtn} n="folder" tip="보관함" on=${() => setPop(pop === 'kept' ? null : 'kept')} open=${pop === 'kept'} />`}${bar.left?.filter(Boolean).map(b => html`<${IcBtn} key=${b.tip} n=${b.icon} tip=${b.tip} on=${b.on} word=${b.word} hot=${b.hot} off=${b.off} />`)}
         <${IcBtn} n="undo" tip="되돌리기" on=${() => room.undo(id)} off=${!room.canUndo(id)} /></div>
       <div class="gos">${mains.map((m, i) => html`<button type="button" class="go" key=${i} onClick=${() => press(m)} disabled=${m.off}>${m.label}</button>`)}</div>
       <div>${bar.opts && html`<${IcBtn} n="opts" tip="설정" on=${() => setPop(pop === 'opts' ? null : 'opts')} open=${pop === 'opts'} />`}

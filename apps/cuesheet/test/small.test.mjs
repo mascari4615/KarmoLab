@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { streak } from '../src/tools/wins.mjs'
 import { steps } from '../src/tools/goal.mjs'
-import { few, short } from '../src/lib/few.mjs'
+import { crop, short } from '../src/lib/crop.mjs'
 import { draw, grid } from '../src/tools/number.mjs'
 import { cardsOf } from '../src/tools/card.mjs'
 
@@ -96,8 +96,8 @@ test('벌칙: 끝난 것에 1분을 더하면 다시 돌고, 같은 이름은 �
 })
 test('넘치는 목록은 온 줄까지만 남기고 남은 수를 적음', () => {
   const rows = Array.from({ length: 12 }, (_, i) => ({ id: i, t: '줄' + i }))
-  assert.equal(few(rows, 9e3, 34).length, 12)
-  const l = few(rows, 34 * 1.35 * 5, 34)
+  assert.equal(crop(rows, 9e3, 34).length, 12)
+  const l = crop(rows, 34 * 1.35 * 5, 34)
   assert.deepEqual([l.length, l.at(-1).t], [5, '외 8개'])
   assert.equal(short('아주 긴 이름을 적음', 6), '아주 긴…')
 })

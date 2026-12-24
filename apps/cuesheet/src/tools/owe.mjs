@@ -1,13 +1,9 @@
 // 업보 장부. 룰렛에서 나온 벌칙과 약속을 사람별로 적어 두고, 할 때마다 하나씩 지움
-import { html, Frame, Field, Rows, Split, Big, Win, Panel, IcBtn, Icon, u, useStage, useState, newId, px } from '../kit/ui.mjs'
+import { html, Only, Frame, Field, Rows, Split, Big, Win, Panel, IcBtn, Icon, u, useStage, useState, newId, px } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
 import { cmd } from '../lib/words.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { readOwe, groupOwe, addOwe } from '../lib/owe.mjs'
-import { near } from '../lib/near.mjs'
-import { Only } from '../lib/only.mjs'
-import { lead } from '../lib/lead.mjs'
-import { titleFit } from '../lib/title.mjs'
 
 const DAY = 864e5
 const NAME = '업보 장부'
@@ -88,15 +84,15 @@ export default {
   },
   line(v) {
     const title = v.title.trim() || NAME
-    if (v.cur) return lead([{ t: v.cur.who || '지금', v: v.cur.t, on: true }, { t: '남은 것', v: v.all + '개' }])
+    if (v.cur) return [{ t: v.cur.who || '지금', v: v.cur.t, on: true }, { t: '남은 것', v: v.all + '개' }]
     if (!v.all && v.off) return [{ t: title, v: '모두 끝냄', on: true }]
-    return lead([{ t: title, v: v.all + '개' }, ...v.rows.slice(0, 2).map(r => ({ t: r.t, v: r.n + '개' }))])
+    return [{ t: title, v: v.all + '개' }, ...v.rows.slice(0, 2).map(r => ({ t: r.t, v: r.n + '개' }))]
   },
 
   Stage({ v, act, s }) {
     const S = useStage()
     const lo = S.mini ? 34 : 48
-    const title = html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" style=${titleFit(S, v.title.trim() || NAME, { say: `채팅에 ${v.word}`, side: v.all + '개' })} />`
+    const title = html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" />`
     if (!v.rows.length && !v.cur && v.off > 0) return html`<${Win} t="모두 끝냄" title=${title} sub=${v.off + '개'} />`
     const empty = !v.rows.length && !v.cur
     if (empty && !act) return html`<${Only} t=${v.title.trim() || NAME} />`
@@ -109,13 +105,12 @@ export default {
       const unit = v.by === 'who' ? '명' : '개'
       const cells = all.map(r => ({ id: r.id, t: r.t, r: r.n + '개', dim: empty, sub: small && S.mini ? '' : few(r.in, cw * (small ? .34 : .5), Math.max(lo, fs * .5), v.by === 'who' ? '개' : '명'),
         click: act && !empty && (() => act.pick(s.list.find(x => (x[v.by] || '이름 없음') === r.id && x.id !== s.cur)?.id)) }))
-      const seen = act ? cells : near(cells, 0, h, lo, { unit, cols, total: empty ? 0 : v.kinds, most: S.mini ? 5 : Infinity })
-      return html`<${Rows} rows=${seen} w=${w} h=${h} cols=${cols} gap=${110} max=${max} />`
+      return html`<${Rows} rows=${cells} total=${empty ? cells.length : v.kinds} unit=${unit} most=${S.mini ? 5 : undefined} w=${w} h=${h} cols=${cols} gap=${110} max=${max} />`
     }
     const say = html`채팅에 <${Field} v=${v} act=${act} k="word" def=${WORD} max=${12} />`
     const look = v.look && `${v.look.who} ${v.title.trim() || '업보'}`
-    if (v.look && !v.cur) return html`<${Frame} area cls="t-owe" title=${html`<span class="cut" style=${titleFit(S, look, { say: `채팅에 ${v.word}`, side: '00개' })}>${look}</span>`} say=${say} side=${v.look.in.reduce((n, x) => n + x[1], 0) + '개'}>
-      <${Rows} rows=${near(v.look.in.map(([t, n], i) => ({ id: t + i, t, r: n + '개' })), 0, S.ah, lo)} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 120} /><//>`
+    if (v.look && !v.cur) return html`<${Frame} area cls="t-owe" title=${html`<span class="cut">${look}</span>`} say=${say} side=${v.look.in.reduce((n, x) => n + x[1], 0) + '개'}>
+      <${Rows} rows=${v.look.in.map(([t, n], i) => ({ id: t + i, t, r: n + '개' }))} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 120} /><//>`
     return html`<${Frame} area cls="t-owe" title=${title} say=${say} side=${v.all > 0 && html`<span class=${v.cur ? 'd2' : ''}>${v.all}개</span>`} right=${v.off > 0 && `끝낸 것 ${v.off}개`}>
       ${v.cur ? html`<${Split} flip at=${.6} a=${(w, h) => html`<div class="now" style=${`height:${u(h)}`}><p class="cut">${v.cur.who}</p><${Big} key=${v.cur.who + v.cur.t} box=${w} max=${h * (S.mini ? .4 : .44)}>${v.cur.t}<//>${v.cur.n > 1 && html`<p class="d2">${v.cur.n}개 남음</p>`}</div>`}
         b=${v.rows.length > 0 && ((w, h) => list(w, h, true))} />` : list(S.bw, S.ah)}

@@ -21,10 +21,11 @@ export const stageCss = px(`
 .inv .inv { --bg: var(--ink-on); --fg: var(--ink); --key: var(--ink); --on: var(--ink-on); --fg2: color-mix(in srgb, var(--ink) 68%, var(--ink-on)); --fg3: color-mix(in srgb, var(--ink) 46%, var(--ink-on)); --line: color-mix(in srgb, var(--ink) 18%, var(--ink-on)); --fill: color-mix(in srgb, var(--ink) 14%, var(--ink-on)); --w1: color-mix(in srgb, var(--ink) 6%, var(--ink-on)); --w2: var(--fill); }
 
 /* 한 장 */
-.fr { position: absolute; inset: 0; padding: 72u 96u 60u; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.fr { position: absolute; inset: 0; padding: 72u 96u 60u; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .fr-h, .fr-f { display: flex; justify-content: space-between; align-items: baseline; gap: 48u; position: relative; z-index: 2; }
 .fr-h { font-size: 72u; min-height: 76u; line-height: 76u; }
 .fr-h > :first-child { min-width: 0; flex: 1; }
+.fr-h > :first-child > .cut { display: block; }
 .fr-h .sd { white-space: nowrap; }
 .fr-h .say { font-size: .78em; }
 .fr-h .say:not(:last-child) { margin-right: .7em; }
@@ -36,9 +37,9 @@ export const stageCss = px(`
 .fr-f > .l { min-width: 0; }
 .fr-b { min-height: 0; min-width: 0; position: relative; }
 .ar { position: absolute; inset: 56u 0 28u; }
-.trial { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); font-style: normal; font-size: 44u; line-height: 1; padding: 10u 24u; background: var(--bg); color: var(--fg2); text-shadow: none; }
+.trial { position: absolute; z-index: 5; left: 50%; top: 0; transform: translateX(-50%); font-style: normal; font-size: 44u; line-height: 1; padding: 10u 24u; background: var(--bg); color: var(--fg2); text-shadow: none; }
 .stage[data-plate=clear] .trial { background: #131416; }
-.mini .trial { font-size: 30u; padding: 5u 14u; }
+.mini .trial { font-size: 30u; padding: 2u 14u; }
 .band .trial { left: auto; right: 0; top: 0; transform: none; display: grid; align-content: center; font-size: 34u; padding: 0 14u; }
 .stage.band:has(> .trial) > .in { right: 96u; }
 .sig { display: inline-block; width: 28u; height: 28u; background: var(--live); margin-right: 22u; vertical-align: .13em; }
@@ -198,7 +199,8 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 /* 바깥 여백 .14em 은 뒤집힌 이름의 띠가 잘리지 않을 자리 */
 .wall { position: absolute; inset: 56u 0 auto; overflow: hidden; margin: -.14em; padding: .14em; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .42em .85em; line-height: 1.12; color: var(--fg2); }
 .wall .k { background: var(--key); color: var(--on); box-shadow: 0 0 0 .14em var(--key); text-shadow: none; }
-.wall.long { mask: linear-gradient(#000 calc(100% - 60u), transparent); }
+.wall span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall .k { overflow: visible; }
 
 /* 차는 띠 */
 .ln { display: block; position: relative; height: var(--bar); background: var(--fill); overflow: hidden; }
@@ -209,6 +211,8 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 /* 화면을 채우는 시각과 수 (Huge). 띠는 화면 바닥을 끝에서 끝까지 */
 .huge { position: absolute; inset: 0; display: grid; align-content: center; }
 .huge > div:first-child { letter-spacing: -.045em; line-height: .84; white-space: nowrap; margin-left: -.03em; }
+.huge > .own:first-child { font-variant-numeric: proportional-nums; }
+.huge > .one:first-child { margin-left: -.13em; }
 .huge .ed { padding: 0; margin: 0; height: .84em; }
 .huge > .ln, .huge > .segs { position: absolute; left: -96u; right: -96u; bottom: -112u; height: 44u; }
 .huge > .segs .ln { height: 100%; }
@@ -217,7 +221,8 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 
 /* 늘어선 막대 (Bars) 와 큰 수 (Tall) */
 .bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: calc(200u / var(--n)); align-items: end; }
-.bars i { background: var(--fill); min-height: var(--hair); }
+/* 배경 없이 게임 위에 떠도 보이게 글자색에서 냄 */
+.bars i { background: color-mix(in srgb, var(--fg) 30%, transparent); min-height: var(--hair); }
 .bars .on { background: var(--key); }
 .tl { position: absolute; inset: 30u 0 0; display: grid; row-gap: 40u; }
 .mini .tl { inset: 10u 0 0; row-gap: 22u; }
@@ -225,8 +230,9 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 .tall .tl .hd { flex-direction: column; align-items: flex-start; justify-content: center; gap: 80u; }
 .tl .n { font-variant-numeric: proportional-nums; line-height: .86; letter-spacing: -.045em; white-space: nowrap; margin-left: -.03em; }
 .tl .n i { font-style: normal; font-size: .34em; letter-spacing: -.03em; margin-left: .16em; }
-.tl .t { display: grid; gap: 22u; font-size: 92u; min-width: 0; }
-.tl .t p { display: flex; justify-content: flex-end; align-items: baseline; gap: .3em; }
+.tl .t { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22u; font-size: 92u; min-width: 0; }
+.tl .n { flex: none; }
+.tl .t p { min-width: 0; display: flex; justify-content: flex-end; align-items: baseline; gap: .3em; }
 .tl .t i { font-style: normal; font-size: .54em; color: var(--fg2); letter-spacing: -.02em; order: -1; }
 .mini .tl .t { font-size: 54u; }
 .mini .tl .t i { font-size: .7em; }
@@ -235,6 +241,12 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 
 /* 세로로 긴 화면에서는 큰 글자를 가운데로 */
 .tall .call { top: 0; bottom: 0; display: grid; align-content: center; }
+
+/* 빈 방송 화면의 제목 (Only) */
+.only { position: absolute; left: 0; right: 0; bottom: 0; }
+.only p:not(.txt) { color: var(--fg2); font-size: 84u; margin-bottom: 28u; }
+.mini .only p:not(.txt) { font-size: 52u; margin-bottom: 14u; }
+.tall .only { top: 0; display: grid; align-content: center; }
 
 /* 결과를 크게 */
 .big { display: block; margin-left: -.03em; white-space: nowrap; letter-spacing: -.045em; word-spacing: .04em; line-height: 1.08; }

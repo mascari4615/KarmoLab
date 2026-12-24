@@ -104,7 +104,6 @@ export default {
   },
   css: px(`
 .t-which { grid-template-columns: minmax(0, 1fr); }
-.t-which .fr-h span.cut { display: block; }
 .t-which .vs b { font-variant-numeric: proportional-nums; }
 .t-which .vs small { font-size: .4em; letter-spacing: -.02em; margin-left: .7em; }
 `),

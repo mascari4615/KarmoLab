@@ -1,6 +1,6 @@
 // 목표. 지금 수가 화면 가득, 화면이 왼쪽부터 차오름
 import { html, Frame, Edit, Rows, Split, Num, Icon, Panel, Listing, u, fit, useStage, useList, item, px } from '../kit/ui.mjs'
-import { few, fits, short } from '../lib/few.mjs'
+import { fits, short } from '../lib/crop.mjs'
 
 const NAME = '목표'
 const make = (t = '', m) => item(t, { n: 0, goal: 100, unit: '', ...m })
@@ -29,9 +29,9 @@ export default {
     add(i, d) { const x = get().list[i]; const n = Math.max(0, x.n + d); if (n === x.n) return; set(s => ({ ...s, list: s.list.map((y, j) => (j === i ? { ...y, n } : y)) })); const st = [x.goal, ...steps(get().marks).map(m => m.at)]; st.some(g => x.n < g && n >= g) ? sfx.hit() : sfx.pop() },
     marks: marks => set({ marks }),
   }),
-  side: { icon: 'flag', tip: '중간 목표' },
+  side: { icon: 'flag', tip: '중간 목표', off: s => s.list.length > 1 },
   // 목표가 여럿이면 중간 목표를 화면에 안 쓰므로 판도 안 엶
-  Side: ({ s, act, close }) => s.list.length === 1 && html`<${Panel} title="중간 목표" close=${close}><${Listing} list=${s.marks} on=${act.marks} hint="50 치킨 먹방" max=${12} /><//>`,
+  Side: ({ s, act, close }) => html`<${Panel} title="중간 목표" close=${close}><${Listing} list=${s.marks} on=${act.marks} hint="50 치킨 먹방" max=${12} /><//>`,
   bar(s, a) {
     const many = s.list.length > 1
     const by = s.by >= 1000 ? 1000 : s.by >= 10 ? 10 : 1
@@ -67,7 +67,7 @@ export default {
       // 다 못 놓으면 남은 목표만
       const left = v.marks.filter(m => m.at > x.n)
       const list = v.marks.length > fits(H, lo) && left.length ? left : v.marks
-      return html`<div class="low"><${Rows} w=${w} h=${H} max=${max} rows=${few(list.map(m => ({ id: m.id, t: m.t || comma(m.at), r: m.t ? comma(m.at) : null, dim: m.at <= x.n })), H, lo)} /></div>`
+      return html`<div class="low"><${Rows} w=${w} h=${H} max=${max} rows=${list.map(m => ({ id: m.id, t: m.t || comma(m.at), r: m.t ? comma(m.at) : null, dim: m.at <= x.n }))} /></div>`
     }
     return html`<${Frame} area flip=${x.goal > 0 && x.n >= x.goal} cls="t-goal" title=${html`<${Edit} value=${x.t} on=${act && (t => act.put(0, { t }))} def=${NAME} max=${30} cls="cut" />`} say="후원 금액만큼" side=${html`<span class="d2">/ <${Edit} value=${comma(x.goal)} on=${act && (t => act.put(0, { goal: num(t) }))} max=${12} label="목표" /><${Edit} value=${x.unit} on=${act && (unit => act.put(0, { unit }))} def=${unitOf(v, 0)} max=${4} label="단위" /></span>`}>
       <div class="up"><${Split} h=${S.ah - 20} at=${.6} a=${(w, h) => { const t = comma(x.n); return html`<div class="n" style=${`font-size:${u(fit(t, w, h / .84))}`}><${Num} v=${x.n} /></div>` }}

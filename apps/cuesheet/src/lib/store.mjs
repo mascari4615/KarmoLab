@@ -144,15 +144,15 @@ export function createRoom({ defs, storage, channel = null, role = 'host' }) {
         const cur = toolState(id)
         let back
         // 제목, 칸, 설정을 고친 것이면 손댄 칸만. 그 뒤에 채팅과 시간이 바꾼 것은 남음
-        if (own && !defs[id]?.undo) back = { ...cur, ...Object.fromEntries(Object.keys(next).filter(k => s[k] !== next[k]).map(k => [k, s[k]])) }
+        if (own) back = { ...cur, ...Object.fromEntries(Object.keys(next).filter(k => s[k] !== next[k]).map(k => [k, s[k]])) }
         else {
           // 버튼으로 한 일이면 그때로. 남아 있던 시간이 그새 지났으면 남은 만큼 지금부터 다시
           back = { ...s, ...stay(id, cur) }
           if (s.endsAt > t && s.endsAt <= Date.now()) back.endsAt = Date.now() + s.endsAt - t
-          // 도구가 undo(그때, 지금) 로 스스로 정할 수도 있음
-          if (defs[id]?.undo) back = defs[id].undo(back, cur)
-          else if (s.phase === next.phase) for (const k of fed) if (s[k] === next[k]) back[k] = cur[k]
+          if (!defs[id]?.undo && s.phase === next.phase) for (const k of fed) if (s[k] === next[k]) back[k] = cur[k]
         }
+        // 도구가 undo(되돌아갈 상태, 지금) 로 마저 고칠 수도 있음
+        if (defs[id]?.undo) back = defs[id].undo(back, cur)
         const below = past[id].at(-1)
         if (below?.fed) for (const k of fed) below.fed.add(k)
         state = { ...state, tools: { ...state.tools, [id]: back } }

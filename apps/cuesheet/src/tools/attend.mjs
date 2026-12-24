@@ -4,7 +4,7 @@ import { cmd } from '../lib/words.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { dayNo, dayText, roll, mark, ranking } from '../lib/attend.mjs'
 import { toDraw } from '../lib/hand.mjs'
-import { fitCount } from '../lib/crowd.mjs'
+import { fitCount } from '../lib/crop.mjs'
 
 const WORD = '!출석'
 const SHOW = 160    // 방송 화면에 보내는 이름 수. 이보다 많으면 어차피 안 보임

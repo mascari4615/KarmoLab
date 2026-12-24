@@ -32,11 +32,14 @@ export function countVotes(votes, n) {
   return c
 }
 
-/** 합이 늘 100 인 백분율. 나머지가 큰 쪽부터 1씩 */
+/** 합이 100 인 백분율. 나머지가 큰 쪽부터 1씩.
+ *  표가 같은 보기가 있으면 그냥 반올림. 동점인데 27% 와 26% 로 보이는 것보다 합이 1 어긋나는 편이 나음 */
 export function percents(counts) {
   const total = counts.reduce((a, b) => a + b, 0)
   if (!total) return counts.map(() => 0)
   const raw = counts.map(c => (c * 100) / total)
+  const some = counts.filter(Boolean)
+  if (new Set(some).size < some.length) return raw.map(Math.round)
   const out = raw.map(Math.floor)
   const left = 100 - out.reduce((a, b) => a + b, 0)
   raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, left).forEach(([, i]) => out[i]++)

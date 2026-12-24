@@ -23,9 +23,11 @@ export async function putPic(file, max = 720) {
   try { await run('readwrite', s => s.put(blob, id)) } catch { /* 저장 공간 부족. 이번 창에서는 보임 */ }
   return id
 }
+/** 이미 꺼내 둔 주소. 아직이면 null */
+export const picNow = id => (/^(data:|https?:|blob:|\.?\/)/.test(id ?? '') ? id : cache.get(id) ?? null)
 export async function picUrl(id) {
   if (!id) return null
-  if (/^(data:|https?:|blob:|\.?\/)/.test(id)) return id
+  if (picNow(id)) return picNow(id)
   if (!cache.has(id)) { const b = await run('readonly', s => s.get(id)).catch(() => null); if (b) cache.set(id, URL.createObjectURL(b)) }
   return cache.get(id) ?? null
 }

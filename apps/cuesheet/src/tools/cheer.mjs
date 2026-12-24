@@ -1,5 +1,5 @@
 // 응원 게이지. 채팅이 칠 때마다 화면이 아래부터 차오르고, 다 차면 뒤집히며 하나 셈. 채팅이 많든 적든 스무 줄에서 몇백 줄까지 자동으로 맞춤
-import { html, Fill, Frame, Field, Num, useStage, u, fit, px } from '../kit/ui.mjs'
+import { html, Call, Fill, Frame, Field, Num, useStage, px } from '../kit/ui.mjs'
 import { plain } from '../lib/words.mjs'
 
 const FULL = 2200
@@ -41,7 +41,7 @@ export default {
   Stage({ v, act }) {
     const S = useStage()
     const body = html`<${Frame} title=${html`<${Field} v=${v} act=${act} k=title def="응원 게이지" max=${30} cls="cut" />`} side=${v.times > 0 && html`<${Num} v=${v.times} />번 채움`}>
-      <div class="call"><p>${v.phase === 'run' ? '채팅에' : '시작하면 채팅에'}</p><${Field} v=${v} act=${act} k=word cls="k" def=${ANY} max=${12} style=${`font-size:${u(fit(v.word || ANY, S.bw, S.bh * .62))};letter-spacing:-.045em;line-height:1.1`} /></div><//>`
+      <${Call} v=${v} act=${act} pre=${v.phase === 'run' ? '채팅에' : '시작하면 채팅에'} def=${ANY} /><//>`
     return html`<div class="t-cheer"><${Fill} by="y" p=${v.phase === 'run' ? v.n / v.need : 0} on=${v.phase === 'run'}>${body}<//></div>`
   },
   css: px(`

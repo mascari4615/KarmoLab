@@ -1,6 +1,6 @@
 // 시계. 방송 켠 시각을 눌러 두면 얼마나 했는지도 같이
 import { html, Frame, Field, useStage, useNow, clock } from '../kit/ui.mjs'
-import { BigTime, bigCss } from '../lib/bigtime.mjs'
+import { BigTime, bigCss } from '../kit/big-time.mjs'
 
 const DAY = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일']
 const HMS = ['시', '분', '초']

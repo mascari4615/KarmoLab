@@ -92,7 +92,6 @@ export default {
   },
   css: px(`
 .t-tw { grid-template-columns: minmax(0, 1fr); }
-.t-tw .fr-h span.cut { display: block; }
 .t-tw .call b { display: block; font-variant-numeric: proportional-nums; font-weight: 600; line-height: 1; letter-spacing: -.045em; margin-left: -.03em; }
 .t-tw .call .sec button { font-size: .4em; }
 .t-tw .fr-f .sec button { font-size: 1em; }

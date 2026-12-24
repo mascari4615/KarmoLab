@@ -86,7 +86,6 @@ export default {
   },
   css: px(`
 .t-first.now { animation: none; }
-.t-first .huge { font-variant-numeric: proportional-nums; }
 .t-first .rws li, .t-first .rws .cut { letter-spacing: -.03em; }
 .t-first .rws b { color: var(--fg2); font-size: .76em; position: relative; top: .1em; }
 .t-first .rws .k b { color: inherit; }

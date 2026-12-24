@@ -1,12 +1,10 @@
 // 승부예측. 마감까지 번호로 고르고, 경기가 끝나면 맞은 것을 눌러 맞힌 사람을 부름. 맞힌 수는 여러 판에 걸쳐 쌓임
 import { html, Frame, Field, TimeEdit, Remain, Rows, Wall, Win, Num, u, fit, fitWall, item, useStage, useList, px } from '../kit/ui.mjs'
-import { castVote, countVotes, leaders, readChoice } from '../lib/tally.mjs'
-import { shares } from '../lib/share.mjs'
+import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
 import { fakeName } from '../lib/chat.mjs'
 import { LATE } from '../lib/late.mjs'
 import { toDraw } from '../lib/hand.mjs'
-import { blanks } from '../lib/blank.mjs'
-import { titleFit } from '../lib/title.mjs'
+import { blanks } from '../lib/eg.mjs'
 
 const HINT = ['이긴다', '진다']
 const MAX = 8
@@ -110,7 +108,7 @@ export default {
 
   line(v) {
     if (v.phase === 'done') return [{ t: v.title.trim(), v: v.opts[v.hit]?.t, on: true }, { t: '적중', v: (v.counts[v.hit] ?? 0).toLocaleString('ko-KR') + '명' }]
-    const pct = shares(v.counts)
+    const pct = percents(v.counts)
     const top = leaders(v.counts)
     const keep = v.opts.length > 5 && pct.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1])
     const eg = blanks(v.opts.map(o => o.t), HINT)
@@ -122,10 +120,10 @@ export default {
     const edit = act && v.phase === 'edit'
     const L = useList(v.opts, act?.opts, { max: MAX, fixed: v.phase !== 'edit' })
     if (v.table) return html`<${Table} v=${v} />`
-    const title = html`<${Field} v=${v} act=${act} k=title ...${edit ? { hint: '무엇을 맞힐까' } : { def: '승부예측' }} max=${40} cls="cut" style=${titleFit(S, v.title.trim() || '무엇을 맞힐까', { say: '채팅에 번호', side: '0:00' })} />`
+    const title = html`<${Field} v=${v} act=${act} k=title ...${edit ? { hint: '무엇을 맞힐까' } : { def: '승부예측' }} max=${40} cls="cut" />`
     if (v.phase === 'done') return html`<${Done} v=${v} title=${title} />`
     const total = v.counts.reduce((a, b) => a + b, 0)
-    const pct = shares(v.counts)
+    const pct = percents(v.counts)
     const lead = leaders(v.counts)
     const max = Math.max(...pct)
     const cols = v.opts.length > (S.mini ? 4 : 5) && !S.tall ? 2 : 1

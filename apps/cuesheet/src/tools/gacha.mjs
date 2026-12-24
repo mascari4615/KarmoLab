@@ -132,7 +132,7 @@ export default {
           <${Num} v=${x.w} label="확률" on=${w => act.put(x.id, { w: w ?? 0 })} />
           <${Num} v=${x.n == null ? null : x.n - (s.given[x.id] ?? 0)} label="남은 수량" int on=${n => act.put(x.id, { n: n == null ? null : n + (s.given[x.id] ?? 0) })} />
           ${!same && html`<b>${gone ? '없음' : pct(p[i])}</b>`}<${IcBtn} n="close" on=${() => act.drop(x.id)} aria-label="빼기" /></li>` })}
-        <li class="new" onFocusOut=${e => !e.currentTarget.contains(e.relatedTarget) && done()} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { done(); name.current.focus() } }}>
+        <li class="new" onfocusout=${e => !e.currentTarget.contains(e.relatedTarget) && done()} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { done(); name.current.focus() } }}>
           <input ref=${name} value=${fresh.t} maxlength="60" placeholder="이름" aria-label="새 이름" onInput=${e => setFresh({ ...fresh, t: e.target.value })}
             onPaste=${e => { const ls = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim()); if (ls.length > 1) { e.preventDefault(); push(ls) } }} />
           <${Num} v=${fresh.w} label="새 확률" hint=${fresh.t ? '10' : ''} on=${w => setFresh({ ...fresh, w })} />

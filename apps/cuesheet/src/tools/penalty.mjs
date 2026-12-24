@@ -1,7 +1,6 @@
 // 벌칙 타이머. 이름 붙은 시간이 여러 개 같이 줄어듦
 import { html, Frame, Field, Edit, Rows, Icon, u, fit, useStage, useState, useNow, clock, readTime, newId, px } from '../kit/ui.mjs'
 import { effect } from '../lib/effect.mjs'
-import { few } from '../lib/few.mjs'
 
 const NAME = '벌칙'
 const HINT = '냥체 5분'
@@ -94,7 +93,7 @@ export default {
     const more = x => ({ id: x.id + '-do', t: '', end: html`<button type="button" onClick=${() => act.plus(x.id, -60)}>-1분</button><button type="button" onClick=${() => act.plus(x.id, 60)}>+1분</button><button type="button" onClick=${() => act.drop(x.id)}>지우기</button>` })
     const rows = v.list.flatMap(x => (spread && x.id === open ? [row(x), more(x)] : [row(x)]))
     return html`<${Frame} area cls="t-pen" title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" />`} side=${!v.run && n > 0 && html`<span class="d2">멈춤</span>`}>
-      <${Rows} rows=${act ? rows : few(rows, h, S.mini ? 34 : 48)} w=${S.bw} h=${h} max=${max} />
+      <${Rows} rows=${rows} w=${S.bw} h=${h} max=${max} />
       ${act && html`<${New} key=${n ? 'more' : 'first'} on=${act.push} top=${rowH * lines} fs=${n ? rowH * .5 : 0} />`}
     <//>`
   },

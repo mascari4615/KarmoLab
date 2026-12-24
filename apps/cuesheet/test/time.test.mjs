@@ -6,7 +6,7 @@ import { face } from '../src/tools/clock.mjs'
 import { sorted } from '../src/tools/dday.mjs'
 import { readDate, daysTo, dtext } from '../src/lib/date.mjs'
 import { rule } from '../src/tools/subathon.mjs'
-import { minutes } from '../src/lib/bigtime.mjs'
+import { minutes } from '../src/kit/big-time.mjs'
 import { readTime } from '../src/kit/ui.mjs'
 
 const later = ms => Date.now() + ms

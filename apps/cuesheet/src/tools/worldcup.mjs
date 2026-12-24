@@ -7,7 +7,6 @@ import { putPic, picFiles, choosePics } from '../lib/pics.mjs'
 import { cup, ranks, roundName, sizeOf, nameOf, tiles } from '../lib/worldcup.mjs'
 import PACKS from '../data/worldcup.mjs'
 import { LATE } from '../lib/late.mjs'
-import { titleFit } from '../lib/title.mjs'
 
 const MAX = 64
 /** 화면 가득 키워도 뭉개지지 않을 만큼 */
@@ -247,7 +246,7 @@ const round = v => (v.size === 2 ? '결승' : `${roundName(v.size)} ${v.no}/${v.
 const SAY = '채팅에 1이나 2'
 function Title({ v, act, side = '' }) {
   const S = useStage()
-  return html`<${Field} v=${v} act=${act} k="title" def=${v.hint} max=${40} cls="cut" style=${titleFit(S, v.title.trim() || v.hint, { say: SAY, side })} />`
+  return html`<${Field} v=${v} act=${act} k="title" def=${v.hint} max=${40} cls="cut" />`
 }
 /** 제목 줄 전부. 작은 판에서 투표 중에는 칠 말과 남은 시간만. 몇 강인지는 다음 경기로 넘어갈 때 보임 */
 const headOf = (S, v, act) => {

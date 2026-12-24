@@ -1,7 +1,7 @@
 // 공지 이미지. 방송, 휴방, 지각을 한 장으로 만들어 이미지와 글로 내보냄
 import { html, Frame, Edit, Text, u, fit, useStage, px } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
-import { first, said, fade, put, saveBtn, copyBtn, textBtn, ratios, Desk, CSS } from '../lib/paper.mjs'
+import { first, said, fade, put, saveBtn, copyBtn, textBtn, ratios, Desk, CSS } from '../kit/paper.mjs'
 import { readDate, daysTo, dateText } from '../lib/date.mjs'
 
 const KIND = { on: '오늘 방송', off: '오늘 휴방', late: '조금 늦어요', end: '방송 끝' }

@@ -3,8 +3,7 @@ import { html, Frame, Field, Text, TimeEdit, Remain, Win, Num, u, fitPara, useSt
 import { percents, readChoice } from '../lib/tally.mjs'
 import { toDraw } from '../lib/hand.mjs'
 import { LATE } from '../lib/late.mjs'
-import { blanks } from '../lib/blank.mjs'
-import { titleFit } from '../lib/title.mjs'
+import { blanks } from '../lib/eg.mjs'
 
 const HINT = ['찬성', '반대']
 const WARM = 8000   // 이보다 빨리는 안 끝남
@@ -103,7 +102,7 @@ export default {
     const edit = act && v.phase === 'ask'
     const eg = blanks([v.a, v.b], HINT)
     const say = v.each ? '채팅에 1이나 2 연타' : '채팅에 1이나 2'
-    const title = html`<${Field} v=${v} act=${act} k=title ...${edit ? { hint: '무엇을 겨룰까' } : { def: '줄다리기' }} max=${40} cls="cut" style=${titleFit(S, v.title.trim() || '무엇을 겨룰까', { say, side: '0:00' })} />`
+    const title = html`<${Field} v=${v} act=${act} k=title ...${edit ? { hint: '무엇을 겨룰까' } : { def: '줄다리기' }} max=${40} cls="cut" />`
     if (done && !snap) { const p = percents(v.n); return html`<${Win} title=${title} t=${won ? (v.side ? v.b : v.a) : '무승부'} sub=${won ? `${p[v.side]}% 대 ${p[1 - v.side]}%` : `${v.a} 대 ${v.b}`} right=${`${v.size.toLocaleString('ko-KR')}명`} />` }
     const p = v.phase === 'open' ? pull(v, now) : won ? v.side * 2 - 1 : 0
     const H = S.tall ? Math.min(S.ah, S.bw * 1.15) : S.ah

@@ -1,6 +1,6 @@
 // 카운터. 숫자를 누르면 1, 오른쪽 단추로 누르면 빼기
 import { html, Frame, Blocks, Edit, Field, useStage, item } from '../kit/ui.mjs'
-import { short } from '../lib/few.mjs'
+import { short } from '../lib/crop.mjs'
 
 const make = (t = '', n = 0, goal = 0) => item(t, { n, goal })
 const HINT = ['데스', '킬', '실수', '욕', '웃음', '물 마시기']

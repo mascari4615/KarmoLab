@@ -1,8 +1,7 @@
 // 순서표. 지금 순서가 시간만큼 차오르고, 밀리면 뒤 순서의 시각이 함께 밀림
-import { html, Frame, Field, Rows, Panel, Listing, Icon, useStage, useNow, useRef, useEffect, clock, item } from '../kit/ui.mjs'
+import { html, Only, Frame, Field, Rows, Panel, Listing, Icon, useStage, useNow, clock, item } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
-import { near, bring } from '../lib/near.mjs'
-import { Only } from '../lib/only.mjs'
+import { crop } from '../lib/crop.mjs'
 import { byId } from './index.mjs'
 
 const MIN = 60e3
@@ -72,8 +71,6 @@ export default {
   Stage({ v, act, s }) {
     const S = useStage()
     const now = useNow(v.phase === 'run', 250)
-    const box = useRef()
-    useEffect(() => { const ul = act && box.current?.querySelector('ul'); bring(ul, ul?.querySelector('li.k')) }, [v.cur])
     if (!act && !v.list.length) return html`<${Only} t=${v.title.trim() || '오늘 순서'} />`
     // 시각은 쓴 줄로만 셈. 빈 줄은 방송에 없음
     const at = v.list.findIndex(x => x.id === v.cur)
@@ -96,14 +93,14 @@ export default {
         end: act && html`${btn('5분 줄이기', () => act.more(x.id, -5), '-5')}${btn('5분 늘리기', () => act.more(x.id, 5), '+5')}${i > 0 && btn('위로', () => act.lift(x.id), html`<${Icon} n="up" />`)}${btn('지금 이것', () => act.to(x.id), html`<${Icon} n="play" />`)}${btn('빼기', () => act.drop(x.id), html`<${Icon} n="close" />`)}` }
     })
     const add = act && list.length < 24 && act.add
-    const seen = act ? cells : near(cells, cur, S.ah, lo, { most: S.mini ? 5 : Infinity })
+    const seen = act ? cells : crop(cells, S.ah, lo, { at: cur, most: S.mini ? 5 : undefined })
     // 띠는 처음부터 이름을 덮고, 시간이 다 차기 전에는 오른쪽 값 앞에서 멈춤 (short). 다 차면 줄이 통째로 뒤집힘
     const fs = Math.max(lo, Math.min(max, (S.ah / (seen.length + (add ? 1 : 0))) * .56))
     const wide = t => (width100(t || ' ', 600, -.03) * fs) / 100
     const stop = S.bw + S.pad - Math.max(...seen.map(x => (x.r == null ? 0 : wide(x.r) + fs * .5)), 0)
     const rows = seen.map(x => (x.on ? { ...x, p: x.done < 1 ? Math.min(1, Math.max((S.pad + wide(x.t) + fs * .45) / stop, x.done)) : 9 } : x))
     return html`<${Frame} area cls="t-sheet" title=${html`<${Field} v=${v} act=${act} k=title def="오늘 순서" max=${30} cls="cut" />`} side=${v.phase === 'done' ? '끝' : at >= 0 ? `${hm(times.at(-1) + Math.max(mins(last) * MIN, last.id === v.cur ? now - v.from : 0))}에 끝` : all > 0 && `모두 ${all >= 60 ? Math.floor(all / 60) + '시간 ' : ''}${all % 60 ? (all % 60) + '분' : ''}`}>
-      <div ref=${box}><${Rows} w=${S.bw} h=${S.ah} max=${max} hint="순서" add=${add} rows=${rows} short /></div><//>`
+      <${Rows} w=${S.bw} h=${S.ah} max=${max} hint="순서" add=${add} rows=${rows} at=${cur} short /><//>`
   },
   side: { icon: 'list', tip: '순서', auto: false },
   Side: ({ s, act, close }) => html`<${Panel} title="순서" n=${s.list.length} close=${close}><${Listing} list=${s.list} on=${list => act.set({ list })} hint="순서 | 분" sub=${{ k: 'm', hint: '분' }} make=${(t, more) => item(t, { m: 20, ...more })} pick=${x => act.to(x.id)} cur=${s.cur} tip="지금 이것" /><//>`,

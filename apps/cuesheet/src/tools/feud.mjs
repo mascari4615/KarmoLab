@@ -1,12 +1,11 @@
 // 많이 나온 답. 채팅에 물어 많이 나온 답을 가려 두고, 스트리머나 손님이 무엇이 있을지 맞힘
-import { html, Frame, Text, Edit, Remain, Rows, Num, Panel, u, useStage, useState, px } from '../kit/ui.mjs'
+import { html, Frame, Text, Edit, Remain, Rows, Num, Panel, useStage, useState, px } from '../kit/ui.mjs'
 import { word } from '../lib/cloud.mjs'
 import { plain } from '../lib/words.mjs'
 import { randInt } from '../lib/rand.mjs'
 import ASK from '../data/feud.mjs'
 import { LATE } from '../lib/late.mjs'
 import { width100 } from '../lib/fit.mjs'
-import { titleFit } from '../lib/title.mjs'
 
 const pick = old => { const l = ASK.map(x => x[0]).filter(q => q !== old); return l[randInt(l.length)] }
 /** 많이 나온 답. said { 사람: { k, t } } */
@@ -101,17 +100,16 @@ export default {
 .t-feud .rws > .d3 { color: var(--fg2); }
 `),
 }
-/** 제목 줄. 오른쪽은 틀린 답과 남은 기회. 둘을 뺀 자리에 질문을 맞추고, 자리가 모자라면 틀린 답부터 뺌 */
+/** 제목 줄. 오른쪽은 틀린 답과 남은 기회. 자리가 모자라면 틀린 답부터 뺌 */
 function head(v, S) {
   const [base, box] = S.mini ? [52, 30] : [72, 48]
   const em = (t, fs) => (width100(t, 600, -.03) * fs) / 100
   const play = v.phase === 'play'
   const left = play ? v.life * box + 60 : 0
   const last = play && v.last ? em(v.last, base) + base * .5 : 0
-  const free = S.tall ? S.bw : S.bw - left
-  const show = last > 0 && (S.tall || em(v.title, base) <= free - last)
+  const show = last > 0 && (S.tall || em(v.title, base) <= S.bw - left - last)
   return {
-    title: html`<span class="cut" style=${titleFit(S, v.title, { w: free - (show && !S.tall ? last : 0) })}>${v.title}</span>`,
+    title: html`<span class="cut">${v.title}</span>`,
     side: play && html`<span class="lf" aria-label="남은 기회">${show && html`<s>${v.last}</s>`}${Array.from({ length: v.life }, (_, i) => html`<i class=${i < v.life - v.miss ? '' : 'x'} />`)}</span>`,
   }
 }

@@ -2,7 +2,6 @@
 import { html, Frame, Field, Text, Win, Num, useStage, useState, useEffect, useLayoutEffect, useRef, u, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { word, layout } from '../lib/cloud.mjs'
-import { titleFit } from '../lib/title.mjs'
 import WORDS from '../data/cloud.mjs'
 
 const ASK = '오늘 기분을 한마디로'
@@ -74,7 +73,7 @@ export default {
     const S = useStage()
     if (v.phase === 'edit' || !v.words.length) return html`<${Frame} cls="t-cloud" title="한마디 모으기" say="채팅에 한마디">
       <div class="ask"><${Text} value=${v.title} on=${act && (title => act.set({ title: title.replace(/\\n/g, ' ') }))} hint=${ASK} w=${S.bw} h=${S.bh * .9} max=${S.h * .24} lh=${1.12} len=${60} /></div><//>`
-    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" def=${ASK} max=${60} style=${titleFit(S, v.title || ASK, { say: '채팅에 한마디' })} />`
+    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" def=${ASK} max=${60} />`
     if (v.win) return html`<${Win} title=${title} t=${v.win.t} sub=${`${v.win.n.toLocaleString('ko-KR')}명${v.win.tie ? '씩' : ''}`} />`
     return html`<${Frame} area cls="t-cloud" title=${title} say="채팅에 한마디" right=${html`<${Num} v=${v.count} />명`}><${Words} list=${v.words} out=${v.out} act=${act} w=${S.bw} h=${S.ah} /><//>`
   },

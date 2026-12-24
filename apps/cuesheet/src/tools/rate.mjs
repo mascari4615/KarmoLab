@@ -1,7 +1,6 @@
 // 별점. 채팅이 준 점수의 평균이 화면 가득. 다음 것으로 넘어가면 지난 것은 순위에 쌓임
 import { html, Frame, Field, Edit, Num, Rows, IcBtn, u, fit, newId, useStage, px } from '../kit/ui.mjs'
 import { norm } from '../lib/tally.mjs'
-import { titleFit } from '../lib/title.mjs'
 
 const KEEP = 60
 const one = n => n.toFixed(1)
@@ -96,7 +95,7 @@ export default {
     const done = v.phase === 'done'
     const edit = v.phase === 'edit'
     const say = `채팅에 1에서 ${v.max}`
-    const title = html`<${Field} v=${v} act=${act} k=title ...${act && edit ? { hint: '무엇을 평가할까' } : { def: '별점' }} max=${30} cls="cut" style=${titleFit(S, v.title.trim() || '무엇을 평가할까', { say })} auto=${!!act && edit && Date.now() - s.nextAt < 800} onKey=${e => { if (e.key === 'Enter' && edit) { e.target.blur(); act.start() } }} />`
+    const title = html`<${Field} v=${v} act=${act} k=title ...${act && edit ? { hint: '무엇을 평가할까' } : { def: '별점' }} max=${30} cls="cut" auto=${!!act && edit && Date.now() - s.nextAt < 800} onKey=${e => { if (e.key === 'Enter' && edit) { e.target.blur(); act.start() } }} />`
     // 스트리머의 점수. 채팅 평균과 헷갈리지 않게 이름을 붙이고 큰 수의 오른쪽에
     const mine = !edit && (act || v.mine) && html`<span class="me"><em>스트리머</em>${act ? html`<${Edit} value=${s.mine} on=${mine => act.set({ mine })} hint="점수" max=${4} />` : v.mine}</span>`
     const head = { title, say, side: S.tall && mine }

@@ -132,14 +132,14 @@ test('순서표: 비어 있어도 예시로 시작하고, 진행 화면과 방�
   assert.deepEqual(n.view.list.map(x => x.id), [1, 3], '빈 줄은 방송에 없음')
 })
 test('긴 목록: 지금 줄이 늘 보이고 남은 수를 적음', async () => {
-  const { near } = await import('../src/lib/near.mjs')
+  const { crop } = await import('../src/lib/crop.mjs')
   const rows = Array.from({ length: 20 }, (_, i) => ({ id: i, t: '' + i }))
   const h = 48 * 1.35 * 6
-  assert.deepEqual(near(rows, 0, h, 48).map(x => x.t), ['0', '1', '2', '3', '4', '외 15개'])
-  assert.deepEqual(near(rows, 10, h, 48).map(x => x.t), ['9', '10', '11', '12', '13', '외 6개'])
-  assert.deepEqual(near(rows, 19, h, 48).map(x => x.t), ['14', '15', '16', '17', '18', '19'])
-  assert.deepEqual(near(rows, 0, h, 48, { cols: 2, unit: '명', total: 50 }).at(-1).t, '외 39명')
-  assert.equal(near(rows.slice(0, 6), 5, h, 48).length, 6)
+  assert.deepEqual(crop(rows, h, 48).map(x => x.t), ['0', '1', '2', '3', '4', '외 15개'])
+  assert.deepEqual(crop(rows, h, 48, { at: 10 }).map(x => x.t), ['9', '10', '11', '12', '13', '외 6개'])
+  assert.deepEqual(crop(rows, h, 48, { at: 19 }).map(x => x.t), ['14', '15', '16', '17', '18', '19'])
+  assert.deepEqual(crop(rows, h, 48, { cols: 2, unit: '명', total: 50 }).at(-1).t, '외 39명')
+  assert.equal(crop(rows.slice(0, 6), h, 48, { at: 5 }).length, 6)
 })
 test('타임라인: 누른 때보다 조금 앞을 적고 글로 복사', async () => {
   const { toc } = await import('../src/tools/marks.mjs')

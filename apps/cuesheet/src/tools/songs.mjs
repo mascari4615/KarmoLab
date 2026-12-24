@@ -1,8 +1,6 @@
 // 노래책. 신청을 받아 줄을 세우고, 부른 곡은 셋리스트로
 import { html, Frame, Field, Rows, Split, Call, Panel, Seg, Icon, IcBtn, useStage, useState, item, fitPara, u, px } from '../kit/ui.mjs'
 import { cmd, plain } from '../lib/words.mjs'
-import { near } from '../lib/near.mjs'
-import { lead } from '../lib/lead.mjs'
 import { find, readSong } from '../lib/songs.mjs'
 import { shuffle, randInt } from '../lib/rand.mjs'
 import { copyText } from '../lib/clip.mjs'
@@ -76,26 +74,23 @@ export default {
   line(v) {
     const open = v.phase === 'open'
     const next = v.wait[0] && { t: '다음', v: v.wait[0].t }
-    if (v.now) return lead([{ t: '지금', v: v.now.t, on: true }, next || (open && { t: `채팅에 ${v.word}` })])
-    return lead([open ? { t: '채팅에', v: `${v.word} 제목`, on: true } : { t: '신청곡' }, next])
+    if (v.now) return [{ t: '지금', v: v.now.t, on: true }, next || (open && { t: `채팅에 ${v.word}` })]
+    return [open ? { t: '채팅에', v: `${v.word} 제목`, on: true } : { t: '신청곡' }, next]
   },
 
   Stage({ v, act, s }) {
     const S = useStage()
-    const lo = S.mini ? 34 : 48
     if (!v.now && !v.wait.length) return html`<${Frame} title="신청곡"><${Call} v=${v} act=${act} hint=${WORD} pre=${(v.phase === 'open' ? '' : '시작하면 ') + '채팅에 제목과 함께'} /><//>`
     const say = html`채팅에 <${Field} v=${v} act=${act} k="word" def=${WORD} max=${12} /> 제목`
     const tools = (x, i) => act && html`${i > 0 && btn('맨 앞으로', 'up', () => act.first(x.id))}${btn('빼기', 'close', () => act.drop(x.id))}`
-    const rows = (h, most, bare) => {
-      const l = (act ? s.wait : v.wait).map((x, i) => ({ id: x.id, t: x.t, sub: bare ? '' : x.who, end: tools(x, i) }))
-      return act ? l : near(l, 0, h, lo, { most, total: v.count, unit: '곡' })
-    }
+    const rows = bare => (act ? s.wait : v.wait).map((x, i) => ({ id: x.id, t: x.t, sub: bare ? '' : x.who, end: tools(x, i) }))
+    const all = { total: v.count, unit: '곡' }
     const side = v.count > 0 && `${v.count}곡 대기`
     // 아직 부르는 곡이 없으면 기다리는 곡이 화면을 다 씀
-    if (!v.now) return html`<${Frame} area cls="t-songs" title="신청곡" say=${say} side=${side}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 150} rows=${rows(S.ah, S.mini ? 5 : 6)} /><//>`
+    if (!v.now) return html`<${Frame} area cls="t-songs" title="신청곡" say=${say} side=${side}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 150} rows=${rows()} most=${S.mini ? 5 : 6} ...${all} /><//>`
     const low = S.mini ? 40 : 72
     const now = (w, h) => html`<div class="now" key=${v.now.id}><p class=${'t' + (S.still ? '' : ' pin')} style=${`width:${u(w)};font-size:${u(fitPara(v.now.t, w * .98, h - low * 2.2, { max: S.h * (!v.wait.length ? .42 : S.mini ? .24 : .27), min: low, tight: -.045, lh: 1.12 }))}`}>${v.now.t}</p><p class="a cut" style=${`width:${u(w)};font-size:${u(low)}`}>${v.now.a}${v.now.who && html`<i>${v.now.who}</i>`}</p></div>`
-    const next = (w, h) => html`<${Rows} w=${w} h=${h} max=${S.mini ? 44 : 76} rows=${rows(h, S.mini ? 5 : 8, S.mini)} />`
+    const next = (w, h) => html`<${Rows} w=${w} h=${h} max=${S.mini ? 44 : 76} rows=${rows(S.mini)} most=${S.mini ? 5 : 8} ...${all} />`
     return html`<${Frame} area cls="t-songs" title="신청곡" say=${say} side=${side}><${Split} flip at=${.6} a=${now} b=${v.wait.length > 0 && next} /><//>`
   },
   side: { icon: 'music', tip: '노래책', auto: false },

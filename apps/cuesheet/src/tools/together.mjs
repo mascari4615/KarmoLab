@@ -1,6 +1,6 @@
 // 같이보기. 영상은 내보내지 않고 재생 시각만 맞춤
 import { html, Frame, Field, u, fit, useStage, useNow, clock, px } from '../kit/ui.mjs'
-import { BigTime, bigCss } from '../lib/bigtime.mjs'
+import { BigTime, bigCss } from '../kit/big-time.mjs'
 
 const NAME = '같이보기'
 const at = (s, now) => (s.phase === 'run' ? s.at + now - s.from : s.at)

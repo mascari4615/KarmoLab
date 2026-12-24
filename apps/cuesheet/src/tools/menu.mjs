@@ -1,8 +1,6 @@
 // 리액션 메뉴판. 후원 금액마다 무엇을 하는지, 룰렛 칸마다 확률이 얼마인지
-import { html, Frame, Field, Rows, Panel, Listing, Icon, useStage, useNow, item, px } from '../kit/ui.mjs'
+import { html, Only, Frame, Field, Rows, Panel, Listing, Icon, useStage, useNow, item, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
-import { titleFit } from '../lib/title.mjs'
-import { Only } from '../lib/only.mjs'
 
 const NAME = '리액션 메뉴판'
 /** 적힌 값에서 원 단위 수. "1만 5천" 도 읽음. 숫자가 없으면 null */
@@ -85,7 +83,7 @@ export default {
     if (!all.length) return html`<${Only} t=${v.title.trim() || NAME} />`
     const count = pages > 1 && `${page + 1} / ${pages}`
     const both = v.unit === 'both'
-    return html`<${Frame} area cls="t-menu" title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" style=${titleFit(S, v.title.trim() || NAME, { side: (both ? '원 / 별풍선 ' : '') + (count || '') })} />`} side=${(both || count) && html`${both && html`<span class="d2">원 / 별풍선</span>`}${count && html`<span class="pg">${count}</span>`}`}>
+    return html`<${Frame} area cls="t-menu" title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" />`} side=${(both || count) && html`${both && html`<span class="d2">원 / 별풍선</span>`}${count && html`<span class="pg">${count}</span>`}`}>
       <${Rows} key=${page} rows=${rows} w=${S.bw} h=${S.ah} cols=${cols} gap=${gap} max=${max} />
     <//>`
   },

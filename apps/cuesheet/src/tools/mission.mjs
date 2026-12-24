@@ -1,7 +1,7 @@
 // 미션. 지금 하는 것이 화면 가득, 끝나면 성공과 실패
 import { html, Frame, Field, Text, Rows, Win, Remain, TimeEdit, Panel, Listing, IcBtn, useStage, item, clock, px } from '../kit/ui.mjs'
 import { cmd } from '../lib/words.mjs'
-import { few } from '../lib/few.mjs'
+import { fits } from '../lib/crop.mjs'
 
 const make = (t, m) => item(t, { bet: '', st: '', ...m })
 const HINT = ['맨손으로 보스 잡기', '한 판 동안 말 안 하기', '다음 판 1등 하기']
@@ -83,7 +83,7 @@ export default {
     // 넘치면 아직 안 한 것부터
     const all = v.list.length || !act ? v.list : HINT.map((t, i) => ({ id: 'h' + i, t, dim: true }))
     const rows = all.map(y => ({ id: y.id, t: y.t, sub: y.bet, st: y.st, dim: y.dim || y.st === 'no', r: y.st === 'ok' ? '성공' : y.st === 'no' ? '실패' : null, click: act && !y.dim && (() => act.start(y.id)) }))
-    const show = act ? rows : few(rows, S.ah, S.mini ? 34 : 48).length < rows.length ? few([...rows.filter(r => !r.st), ...rows.filter(r => r.st)], S.ah, S.mini ? 34 : 48) : rows
+    const show = act || rows.length <= fits(S.ah, S.mini ? 34 : 48) ? rows : [...rows.filter(r => !r.st), ...rows.filter(r => r.st)]
     return html`<${Frame} area cls="t-mission" title="미션" say=${say} side=${(act || v.secs > 0) && time}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} rows=${show} /><//>`
   },
   css: px(`

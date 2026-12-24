@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
-import { fitRows, cutRows, sheet, fitCount, crowd } from '../src/lib/crowd.mjs'
+import { fits, crop, sheet, fitCount } from '../src/lib/crop.mjs'
 
 // 글자 폭은 화면 없이 어림. 한글 한 칸, 나머지 반 칸 남짓
 globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: t => ({ width: [...t].reduce((w, c) => w + (c > '\u1100' ? 92 : c === ' ' ? 26 : 62), 0) }) }) }) }
@@ -59,21 +59,24 @@ test('띠: 네 명까지 이름, 넘으면 세 명과 남은 수', async () => {
 test('넘치는 줄은 온 줄까지만, 보인 수와 남은 수를 더하면 전부', () => {
   for (const cols of [1, 2, 3]) for (const h of [120, 300, 640]) for (const n of [1, 5, 9, 40, 100]) {
     const rows = Array.from({ length: n }, (_, i) => ({ id: i, n: i + 1, t: '이름' }))
-    const out = cutRows(rows, h, 48, cols)
+    const out = crop(rows, h, 48, { cols, unit: '명' })
     if (out.length === n) { assert.equal(out, rows); continue }
     const rest = Number(/외 (\d+)명/.exec(out.at(-1).t)[1])
     assert.equal(out.length - 1 + rest, n)
-    assert.equal(out.length - 1, fitRows(n, h, 48, cols))
+    assert.equal(out.length, fits(h, 48) * cols)
   }
   // 받은 줄보다 모두가 더 많으면 그만큼도 셈
-  assert.equal(cutRows([{ id: 1, t: '가' }], 60, 48, 1, 31).at(-1).t, '외 30명')
+  assert.equal(crop([{ id: 1, t: '가' }, { id: 2, t: '나' }], 130, 48, { total: 31, unit: '명' }).at(-1).t, '외 30명')
+  // 지금 줄은 앞의 한 줄과 함께 늘 보임
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: i, t: '줄' }))
+  for (let at = 0; at < 20; at++) assert.ok(crop(many, 48 * 1.35 * 5, 48, { at }).some(x => x.id === at))
 })
 test('이름 벽: 다 들어가면 그대로, 넘치면 남은 수', () => {
   const names = Array.from({ length: 140 }, (_, i) => '새벽고래' + i)
-  assert.equal(crowd(names.slice(0, 5), 1700, 600, { lo: 48 }).names.length, 5)
-  const c = crowd(names, 1700, 600, { lo: 48, total: 2000 })
-  const rest = Number(/외 ([\d,]+)명/.exec(c.names.at(-1))[1].replace(',', ''))
-  assert.equal(c.names.length - 1 + rest, 2000)
+  const ws = names.map(t => t.length * .9)
+  assert.equal(fitCount(ws.slice(0, 5), 1700, 600, 48), 5)
+  const n = fitCount(ws, 1700, 600, 48, 2000)
+  assert.ok(n > 20 && n < 140)
   assert.equal(fitCount([1, 1], 1700, 600, 48), 2)
 })
 test('뽑힌 쉰 명은 쪽을 나눠 모두 보임', () => {

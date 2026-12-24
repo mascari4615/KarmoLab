@@ -1,10 +1,8 @@
 // 주간 일정표. 월에서 일까지 일곱 줄. 가로, 세로, 정사각 이미지로 저장하거나 복사해 공지로 올림
-import { html, Frame, Edit, Text, Pic, useStage, useRef, fit, u, px } from '../kit/ui.mjs'
+import { html, Only, Frame, Edit, Text, Pic, useStage, useRef, fit, u, px } from '../kit/ui.mjs'
 import { DAYS, addDays, dayKey, dow, monday, md, span, blank, isBlank, real, readClock, readLine, spread, useDrop } from '../lib/schedule.mjs'
 import { putPic, choosePics } from '../lib/pics.mjs'
-import { Only } from '../lib/only.mjs'
-import { lead } from '../lib/lead.mjs'
-import { first, said, fade, put, saveBtn, copyBtn, ratios, Desk, CSS } from '../lib/paper.mjs'
+import { first, said, fade, put, saveBtn, copyBtn, ratios, Desk, CSS } from '../kit/paper.mjs'
 
 const TITLE = '이번 주 방송'
 const KEEP = 8
@@ -97,7 +95,7 @@ export default {
     const now = monday(v.day) === v.week ? dow(v.day) : v.day < v.week ? 0 : 7
     const on = v.rows.map((r, i) => ({ i, time: r.time, t: real(r.t) })).filter(r => r.i >= now)
     const today = on[0]?.i === dow(v.day) && monday(v.day) === v.week ? on.shift() : null
-    return lead([today && { t: DAYS[today.i], v: today.t ? `${today.time} ${today.t}`.trim() : '휴방', on: true }, ...on.filter(r => r.t).slice(0, 2).map(r => ({ t: DAYS[r.i], v: `${r.time} ${r.t}`.trim() })), !today && !on.some(r => r.t) && { t: v.title || TITLE }])
+    return [today && { t: DAYS[today.i], v: today.t ? `${today.time} ${today.t}`.trim() : '휴방', on: true }, ...on.filter(r => r.t).slice(0, 2).map(r => ({ t: DAYS[r.i], v: `${r.time} ${r.t}`.trim() })), !today && !on.some(r => r.t) && { t: v.title || TITLE }]
   },
   css: CSS + px(`
 .sch-drop { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; padding: 0 var(--pad); font-size: 220u; letter-spacing: -.045em; }

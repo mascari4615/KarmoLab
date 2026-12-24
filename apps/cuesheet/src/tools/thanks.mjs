@@ -1,7 +1,6 @@
 // 후원 읽기. 들어온 후원을 줄 세워 하나씩 크게. 읽은 것과 안 읽은 것이 갈려서 빠뜨리지 않음
 import { html, Frame, Big, Wall, Panel, useStage, newId, fit, fitPara, u } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
-import { crowd } from '../lib/crowd.mjs'
 
 const won = n => (n >= 1e4 && n % 1e4 === 0 ? `${(n / 1e4).toLocaleString('ko-KR')}만 원` : `${n.toLocaleString('ko-KR')}원`)
 const what = x => (x.sub ? `구독 ${x.sub}개월` : won(x.pay))
@@ -58,7 +57,7 @@ export default {
     const S = useStage()
     if (v.cur) return html`<${One} v=${v} x=${v.cur} />`
     if (!v.n) return html`<${Frame} area title="오늘 고마운 사람"><p class="d3" style=${`font-size:${u(fit('첫 후원을 기다리는 중', S.bw, S.mini ? 60 : 104))}`}>첫 후원을 기다리는 중</p><//>`
-    return html`<${Frame} title="오늘 고마운 사람" side=${v.n + '명'}><${Wall} ...${crowd(v.names, S.bw, S.ah + (S.mini ? 0 : 60), { lo: S.mini ? 34 : 48, max: S.mini ? 64 : 140, total: v.n })} /><//>`
+    return html`<${Frame} title="오늘 고마운 사람" side=${v.n + '명'}><${Wall} names=${v.names} total=${v.n} w=${S.bw} h=${S.ah + (S.mini ? 0 : 60)} max=${S.mini ? 64 : 140} /><//>`
   },
 }
 

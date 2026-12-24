@@ -9,7 +9,6 @@ import { nameOf } from '../lib/worldcup.mjs'
 import { usePics, PicList, PicFoot, picCss } from './worldcup.mjs'
 import PACKS from '../data/tier.mjs'
 import { LATE } from '../lib/late.mjs'
-import { titleFit } from '../lib/title.mjs'
 
 const MAX = 50
 const WIDE = 1280
@@ -298,7 +297,7 @@ function bigWord(S, t, rows) {
 /** w 는 제목이 쓸 폭. 투표 중에는 카드 위까지만 */
 function Title({ v, act, w, side }) {
   const S = useStage()
-  return html`<${Field} v=${v} act=${act} k="title" def=${v.hint} max=${40} cls="cut" style=${titleFit(w ? { ...S, open: false } : S, v.title.trim() || v.hint, { side, w })} />`
+  return html`<${Field} v=${v} act=${act} k="title" def=${v.hint} max=${40} cls="cut" style=${w && `max-width:${u(w)}`} />`
 }
 
 /** 카드마다의 자리. 줄은 화면 폭을 다 쓰고, 바닥 줄은 그림뿐이면 폭을 줄여 다 보이고 글이 섞이면 들어가는 만큼만 */

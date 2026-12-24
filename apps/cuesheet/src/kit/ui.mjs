@@ -5,7 +5,8 @@ import ICONS from './icons.mjs'
 import { px } from './stage-css.mjs'
 import { width100, clearFit, FONT } from '../lib/fit.mjs'
 import { clock } from '../lib/time.mjs'
-import { picUrl } from '../lib/pics.mjs'
+import { picUrl, picNow } from '../lib/pics.mjs'
+import { crop, fitCount } from '../lib/crop.mjs'
 import { shot, download } from '../lib/shot.mjs'
 
 export { clock, html, render, h, Component, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useCallback, px }
@@ -61,11 +62,31 @@ function useFonts() {
 export function Frame({ title, say, side, left, right, children, cls = '', area, flip }) {
   const { open } = useStage()
   const has = side != null && side !== false
+  const head = useTitle()
   return html`<div class=${'fr ' + (flip ? 'inv flip ' : '') + cls}>
-  <div class="fr-h"><div>${title}</div>${(open || has) && html`<div class="sd">${open && html`<i class="sig" />`}${open && say && html`<span class="say">${say}</span>`}${has && html`<span>${side}</span>`}</div>`}</div>
+  <div class="fr-h"><div ref=${head}>${title}</div>${(open || has) && html`<div class="sd">${open && html`<i class="sig" />`}${open && say && html`<span class="say">${say}</span>`}${has && html`<span>${side}</span>`}</div>`}</div>
   <div class="fr-b">${area ? html`<div class="ar">${children}</div>` : children}</div>
   <div class="fr-f">${left && html`<div class="l">${left}</div>`}${right != null && right !== false && html`<div class="r">${right}</div>`}</div>
 </div>`
+}
+
+/** 긴 제목은 오른쪽 글 (칠 말, 시간) 을 뺀 자리에 맞춰 줄임. 하한까지 줄여도 넘치면 말줄임 */
+function useTitle() {
+  const S = useStage()
+  const ref = useRef()
+  const was = useRef('')
+  useLayoutEffect(() => {
+    const el = ref.current
+    const all = [el, ...el.querySelectorAll('.cut, .ed')]
+    const k = [el.clientWidth, S.fonts, ...all.map(x => (x.value ?? x.textContent) + x.style.maxWidth)].join('|')
+    if (k === was.current) return
+    was.current = k
+    el.style.fontSize = ''
+    const part = Math.min(...all.map(x => (x.clientWidth && x.scrollWidth > x.clientWidth + 1 ? x.clientWidth / x.scrollWidth : 1)))
+    // 반올림으로 1px 모자라 말줄임이 되지 않게 조금 남김
+    if (part < 1) el.style.fontSize = Math.max(S.mini ? 34 / 52 : 48 / 72, part * .98) + 'em'
+  })
+  return ref
 }
 
 /** 게임 위에 얹는 한 줄. line 은 도구가 view 에서 뽑아 주는 칸들 [{ t 이름, v 값, p 찬 만큼 (0~1), on 이면 칸이 뒤집힘 }] */
@@ -73,13 +94,18 @@ export function Band({ line, v, room }) {
   const S = useStage()
   useNow(true, 250)
   const wide = (t, fs, tight) => (t || t === 0 ? (width100(String(t), 600, tight) * fs) / 100 : 0)
-  const cells = line(v, room).filter(Boolean).slice(0, 5).map(c => ({ ...c, a: wide(c.t, 44, -.03), b: wide(c.v, 58, -.04) }))
+  let cells = line(v, room).filter(Boolean).slice(0, 5).map(c => ({ ...c, a: wide(c.t, 44, -.03), b: wide(c.v, 58, -.04) }))
   // 칸 폭은 글 길이대로. 다 못 들어가면 글자를 함께 줄이고, 그래도 넘치면 이름부터 줄임
   const need = c => c.a + c.b + (c.a && c.b ? 24 : 0)
-  // 반올림으로 1px 모자라 말줄임이 되지 않게 조금 남김
-  const room0 = (S.w - cells.length * 64) * .98
-  const all = cells.reduce((n, c) => n + need(c), 0) || 1
-  const k = Math.min(1, Math.max(.64, room0 / all))
+  // 반올림으로 1px 모자라 말줄임이 되지 않게 조금 남김. 8 은 칸 사이
+  const free = l => (S.w - l.length * 64 - (l.length - 1) * 8) * .98
+  const sum = l => l.reduce((n, c) => n + need(c), 0) || 1
+  // 가장 작게 (이름 34) 해도 다 못 들어가면 뒤 칸부터 뺌. 뒤집힌 칸은 남김
+  const least = .78
+  while (cells.length > 1 && sum(cells) * least > free(cells)) { const i = cells.findLastIndex((c, i) => i > 0 && !c.on); cells = cells.filter((_, j) => j !== (i < 0 ? cells.length - 1 : i)) }
+  const room0 = free(cells)
+  const all = sum(cells)
+  const k = Math.min(1, Math.max(least, room0 / all))
   const more = Math.max(0, room0 - all * k) / (cells.length || 1)
   return html`<div class="bnd" style=${`--k:${k};grid-template-columns:${cells.map(c => `minmax(0,${Math.round(need(c) * k + more + 64)}fr)`).join(' ')}`}>${cells.map((c, i) => html`<${Fill} key=${i} p=${c.p ?? (c.on ? 1 : 0)} on=${!!c.on} cls=${c.a && c.b ? '' : 'one'}>
     ${c.a > 0 && html`<span class="cut" style=${`font-size:${u(44 * k)};min-width:${u(Math.min(c.a, 110) * k)}`}>${c.t}</span>`}${c.b > 0 && html`<b style=${`font-size:${u(58 * k)}`}>${c.v}</b>`}<//>`)}
@@ -120,6 +146,8 @@ export function fit(text, box, max, min = 0, weight = 600, tight = -.045) {
 /** 이름을 줄바꿈하며 늘어놓을 때 W x H (u) 에 다 들어가는 가장 큰 글자. Wall 부품과 짝 */
 export function fitWall(names, W, H, max = 108, min = 48) {
   const w = names.map(t => width100(t, 600, -.03) / 100)
+  // 아주 긴 이름 하나도 한 줄에 들어가게
+  max = Math.min(max, (W * .98) / Math.max(1, ...w))
   for (let fs = max; fs > min; fs *= .94) {
     let x = 0
     let n = 1
@@ -128,14 +156,18 @@ export function fitWall(names, W, H, max = 108, min = 48) {
   }
   return min
 }
-/** 이름 벽. first 는 지금 막 들어온 이름 */
-export function Wall({ names, first, w, h, max }) {
+/** 아직 채운 것이 없는데 방송에 띄운 화면. 제목만 구석에 남아 고장 난 것처럼 보이지 않게 크게. pre 는 그 위의 작은 글 */
+export function Only({ t, pre }) {
+  const S = useStage()
+  return html`<${Frame}><div class="only">${pre && html`<p>${pre}</p>`}<${Text} value=${t} w=${S.bw} h=${S.bh * .8} max=${S.h * .4} tight=${-.05} lh=${1.08} /></div><//>`
+}
+/** 이름 벽. first 는 지금 막 들어온 이름. 넘치면 온 줄까지만 보이고 끝에 "외 12명". names 가 이미 잘린 목록이면 total 에 모두 몇 명 */
+export function Wall({ names, first, w, h, max, total = names.length, unit = '명' }) {
   const lo = useStage().mini ? 34 : 48
   const fs = fitWall(names, w, h, max, lo)
-  const long = fs <= lo
-  // 넘칠 때는 줄 가운데가 잘리지 않게 온 줄까지만
-  const H = long ? Math.max(1, Math.floor((h + .42 * fs) / (1.54 * fs))) * 1.54 * fs - .42 * fs : h
-  return html`<div class=${'wall' + (long ? ' long' : '')} style=${`height:${u(H + fs * .28)};font-size:${u(fs)}`}>${names.map((t, i) => html`<span key=${t + (names.length - i)} class=${i === 0 && first ? 'k' : ''}>${t}</span>`)}</div>`
+  const n = fs > lo && total <= names.length ? total : fitCount(names.map(t => width100(t, 600, -.03) / 100), w, h, fs, total)
+  const list = n < total ? [...names.slice(0, n), `외 ${(total - n).toLocaleString('ko-KR')}${unit}`] : names
+  return html`<div class="wall" style=${`height:${u(h + fs * .28)};font-size:${u(fs)}`}>${list.map((t, i) => html`<span key=${t + (names.length - i)} class=${i === 0 && first ? 'k' : ''}>${t}</span>`)}</div>`
 }
 /** 여러 줄 글이 W x H (u) 에 들어가는 가장 큰 글자. 띄어쓰기에서만 줄을 바꿈 */
 export function fitPara(text, W, H, { max = 200, min = 48, weight = 600, tight = -.04, lh = 1.2 } = {}) {
@@ -172,8 +204,8 @@ export function Big({ children, box, max = 460, cls = '', tight = -.045, anim = 
 
 /** 보관한 그림. 없으면 빈 칸 */
 export function Pic({ id, cls = '', style, alt = '' }) {
-  const [src, set] = useState(null)
-  useEffect(() => { let on = true; picUrl(id).then(x => on && set(x)); return () => { on = false } }, [id])
+  const [src, set] = useState(() => picNow(id))
+  useEffect(() => { let on = true; const now = picNow(id); if (now) { set(now); return } picUrl(id).then(x => on && set(x)); return () => { on = false } }, [id])
   return src ? html`<img class=${'pic ' + cls} style=${style} src=${src} alt=${alt} draggable=${false} />` : null
 }
 
@@ -193,10 +225,10 @@ export async function savePic(Stg, v, { w = 1920, h = 1080, name = '큐시트', 
 }
 
 // 자주 쓰는 배치 ---------------------------------------------------------
-/** 칠 말을 화면 가득. 아직 아무도 안 왔을 때의 화면. Frame 에 area 없이 넣음 */
-export function Call({ v, act, k = 'word', pre = '채팅에', hint = '!참가', max = 12 }) {
+/** 칠 말을 화면 가득. 아직 아무도 안 왔을 때의 화면. Frame 에 area 없이 넣음. def 는 비워 두면 그대로 나가는 말 */
+export function Call({ v, act, k = 'word', pre = '채팅에', def, hint = def ?? '!참가', max = 12 }) {
   const S = useStage()
-  return html`<div class="call"><p>${pre}</p><${Field} v=${v} act=${act} k=${k} cls="k" hint=${hint} max=${max} style=${`font-size:${u(fit(v[k] || hint, S.bw, S.bh * .62))};letter-spacing:-.045em;line-height:1.1`} /></div>`
+  return html`<div class="call"><p>${pre}</p><${Field} v=${v} act=${act} k=${k} cls="k" def=${def} hint=${hint} max=${max} style=${`font-size:${u(fit(v[k] || hint, S.bw, S.bh * .62))};letter-spacing:-.045em;line-height:1.1`} /></div>`
 }
 
 /** 결과. 띠가 들어와 화면 전체가 뒤집힘. sub 는 근거 한 줄, band 는 가운데 띠가 이미 보이던 도구 */
@@ -210,7 +242,9 @@ export function Win({ t, sub, title, side, left, right, band, cls = '' }) {
 export function Huge({ t, cls = '', foot, secs, on, tall = .82 }) {
   const S = useStage()
   const fs = fit(t.replace(/\d/g, '0'), S.bw, S.bh * tall, 0, 600, -.045)
-  return html`<div class="huge"><div class=${cls} style=${`font-size:${u(fs)}`}>${on && S.edit ? html`<${TimeEdit} secs=${secs} on=${on} none="0:00" style=${`field-sizing:fixed;width:${u(((width100(t.replace(/\d/g, '0'), 600, -.045) + 14) * fs) / 100)}`} />` : t}</div>${foot}</div>`
+  // 흐르는 시각만 폭이 같은 숫자. 그 1 은 왼쪽이 비어 제목보다 안으로 들어가 보이므로 당김
+  const look = !/\d:\d/.test(t) ? ' own' : t[0] === '1' ? ' one' : ''
+  return html`<div class="huge"><div class=${cls + look} style=${`font-size:${u(fs)}`}>${on && S.edit ? html`<${TimeEdit} secs=${secs} on=${on} none="0:00" style=${`field-sizing:fixed;width:${u(((width100(t.replace(/\d/g, '0'), 600, -.045) + 14) * fs) / 100)}`} />` : t}</div>${foot}</div>`
 }
 /** 여러 토막으로 나눈 선. n 토막 가운데 at 개가 참. p 는 다음 토막이 찬 만큼 */
 export const Segs = ({ n, at, p = 0, on = true }) => html`<div class="segs">${Array.from({ length: n }, (_, i) => html`<i key=${i} class=${'ln' + (on && i <= at ? ' on' : '') + (i === at ? ' now' : '')} style=${`--p:${i < at ? 1 : i === at ? p : 0}`} />`)}</div>`
@@ -247,15 +281,19 @@ export function Split({ a, b, at = .56, h, flip }) {
     <div class=${flip ? 'slab' : ''}>${flip && html`<i class="inv" />`}<div class=${flip ? 'inv' : ''}>${S.tall ? a(S.bw, one) : a(one - (flip ? S.pad * (S.mini ? .6 : 1) : 0), H)}</div></div><div>${S.tall ? b(S.bw, two) : b(two, H)}</div></div>`
 }
 
-/** 줄 목록. 줄 높이와 글자는 칸 (w x h, u) 에 맞춰 저절로 커지고, 넘치면 아래가 흐려지며 이어짐
+/** 줄 목록. 줄 높이와 글자는 칸 (w x h, u) 에 맞춰 저절로 커짐. 넘치면 진행 화면에서는 굴려 보고, 방송 화면에서는 온 줄까지만 보이고 끝에 "외 3개"
+ *  at 지금 줄의 차례 (그 줄이 늘 보이게), most 방송 화면에서 많아도 이만큼, total 은 rows 가 이미 잘린 목록일 때 모두 몇 개, unit 남은 수의 단위
  *  rows: [{ id, n, t, r, sub, on, dim, click, bind, end, p }]
  *  short 면 가장 긴 띠도 오른쪽 값 앞에서 멈춤 (득표처럼 길이를 견주는 목록). 진행률처럼 다 차는 띠에는 주지 않음
  *  n 앞 번호 / t 글 / r 오른쪽 값 / sub 글 뒤 작은 글 / on 이면 줄이 뒤집힘 / dim 흐리게 / bind 고치기 (useList) / end 줄 끝에 마우스를 올리면 나올 것 / p (0~1) 를 주면 띠가 그만큼 참 */
-export function Rows({ rows, w, h, nw, cols = 1, gap = 96, max = 104, min, hint = '', add, edit = {}, cls = '', short }) {
+export function Rows({ rows, w, h, nw, cols = 1, gap = 96, max = 104, min, hint = '', add, edit = {}, cls = '', short, at: cur = 0, most, total, unit }) {
   const S = useStage()
   const ref = useRef()
-  useFlip(ref, rows.map(r => r.id).join())
   const lo = min ?? (S.mini ? 34 : 48)
+  const now = rows[cur]?.id
+  if (!S.edit) rows = crop(rows, h, lo, { at: cur, most, total, unit, cols })
+  useFlip(ref, rows.map(r => r.id).join())
+  useEffect(() => { if (S.edit && cur > 0) bring(ref.current, ref.current?.children[cur]) }, [now])
   const all = rows.length + (add ? 1 : 0)
   const n = Math.max(1, Math.ceil(all / cols))
   const long = n * lo * 1.35 > h + 2
@@ -279,7 +317,7 @@ export function Rows({ rows, w, h, nw, cols = 1, gap = 96, max = 104, min, hint 
   // 위에서 아래로 채우고 옆 칸으로. 넘치는 목록은 보이는 만큼 먼저 채운 뒤 그 아래를 가로로 이어 감
   const at = i => (i < vis * cols ? [(i % vis) + 1, Math.floor(i / vis) + 1] : [vis + Math.floor((i - vis * cols) / cols) + 1, ((i - vis * cols) % cols) + 1]).join('/')
   const cell = r => {
-    const style = `font-size:${u(fit(r.t, room(r, fs, small), fs, fs * .55, 600, -.03))}`
+    const style = `font-size:${u(fit(r.t, room(r, fs, small), fs, Math.min(lo, fs), 600, -.03))}`
     return html`${nk > 0 && html`<em style=${`width:${u(nk * fs)}`}>${r.n}</em>`}
         <span class="t">${r.bind ? html`<${Edit} ...${r.bind} hint=${r.hint ?? hint} cls="cut" ...${edit} style=${style} />` : html`<span class="cut" style=${style}>${r.t}</span>`}${r.sub && html`<small style=${`font-size:${u(small)}`}>${r.sub}</small>`}</span>
         ${r.r != null && html`<b>${r.r}</b>`}${r.end && html`<span class="end">${r.end}</span>`}`
@@ -287,6 +325,14 @@ export function Rows({ rows, w, h, nw, cols = 1, gap = 96, max = 104, min, hint 
   return html`<ul ref=${ref} class=${'rws ' + cls + (long ? ' long' : '') + (rule ? ' rule' : '')} style=${`--bl:${u(bleed)};width:${u(w + bleed * 2)};margin-left:${u(-bleed)};height:${u(h)};font-size:${u(fs)};column-gap:${u(gap - bleed * 2)};grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-rows:${u(rowH)}`}>
     ${rows.map((r, i) => html`<li key=${r.id} data-k=${r.id} style=${cols > 1 && `grid-area:${at(i)}`} class=${(r.on ? 'k' : r.dim ? 'd3' : '') + (r.click ? ' tap' : '') + (r.p == null ? '' : ' lvl')} onClick=${r.click}><${Fill} p=${(r.p ?? (r.on ? 1 : 0)) * (r.p == null ? 1 : reach)} on=${!!r.on}>${cell(r)}<//></li>`)}
     ${add && html`<li key="add" style=${cols > 1 && `grid-area:${at(rows.length)}`}><button type="button" class="plus" onClick=${add} aria-label="줄 더하기">+</button></li>`}</ul>`
+}
+
+/** 굴릴 수 있는 목록에서 지금 줄을 가운데쯤으로. 맨 위 줄이 잘리지 않게 줄 높이로 끊음. scrollIntoView 는 바깥 칸까지 굴려서 안 씀 */
+function bring(list, li) {
+  if (!list || !li) return
+  const one = li.offsetHeight || 1
+  const top = li.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+  list.scrollTop = Math.round((top - (list.clientHeight - one) / 2) / one) * one
 }
 
 /** 둘 중 하나. 화면을 반으로 가름 (세로로 긴 화면은 위아래). 앞선 쪽 (on) 이 아래부터 차오르며 통째로 뒤집힘. 얼마나 앞섰는지는 아래 큰 수 r
@@ -502,9 +548,10 @@ export function Listing({ list, on, hint = '쓰거나 붙여넣기', sub, make =
 // 틀 부품 ---------------------------------------------------------------
 export const IcBtn = ({ n, tip, on, word, hot, off, open, children, ...rest }) => html`<button type="button" class=${'ic' + (word ? ' word' : '')} data-tip=${tip} aria-label=${tip} onClick=${on} disabled=${off} aria-pressed=${hot == null ? undefined : !!hot} aria-expanded=${open == null ? undefined : !!open} ...${rest}>${n && html`<${Icon} n=${n} />`}${word}${children}</button>`
 export const Seg = ({ v, items, on }) => html`<div class="seg">${items.map(([k, t, tip]) => html`<button type="button" key=${k} aria-pressed=${v === k} aria-label=${tip} title=${tip} onClick=${() => on(k)}>${t}</button>`)}</div>`
-export const Step = ({ v, on, min = 0, max = 999, by = 1, unit = '' }) => {
+/** 수 하나. unit 은 뒤에 붙는 단위, none 은 0 일 때 보일 말 (제한이 없다는 뜻일 때) */
+export const Step = ({ v, on, min = 0, max = 999, by = 1, unit = '', none }) => {
   const go = n => on(Math.max(min, Math.min(max, n)))
-  return html`<div class="step"><button type="button" aria-label="줄이기" disabled=${v <= min} onClick=${() => go(v - by)}><${Icon} n="minus" /></button><input type="number" value=${v} min=${min} max=${max} onChange=${e => go(Math.round(+e.target.value) || min)} /><button type="button" aria-label="늘리기" disabled=${v >= max} onClick=${() => go(v + by)}><${Icon} n="plus" /></button></div>`
+  return html`<div class="step"><button type="button" aria-label="줄이기" disabled=${v <= min} onClick=${() => go(v - by)}><${Icon} n="minus" /></button><label><input type="number" value=${none && !v ? '' : v} placeholder=${none} min=${min} max=${max} style=${`--n:${String(none && !v ? none + none : v).length}`} onChange=${e => go(Math.round(+e.target.value) || min)} />${unit && !(none && !v) && html`<i>${unit}</i>`}</label><button type="button" aria-label="늘리기" disabled=${v >= max} onClick=${() => go(v + by)}><${Icon} n="plus" /></button></div>`
 }
 export const Switch = ({ v, on, label }) => html`<button type="button" class="sw" role="switch" aria-checked=${!!v} aria-label=${label} onClick=${() => on(!v)} />`
 /** 선택 하나를 줄로. { label, seg|step|sw|range|btn } */

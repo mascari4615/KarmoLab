@@ -1,5 +1,5 @@
 // 마지막 채팅. 채팅이 칠 때마다 시간이 처음으로 돌아가고, 시간이 다 됐을 때 마지막으로 친 사람이 이김. 한 줄마다 시간이 조금씩 짧아짐
-import { html, Frame, Field, Fill, Win, useStage, useNow, u, fit, fitPara, px } from '../kit/ui.mjs'
+import { html, Call, Frame, Field, Fill, Win, useStage, useNow, u, fit, fitPara, px } from '../kit/ui.mjs'
 import { plain } from '../lib/words.mjs'
 
 const NAME = '마지막 채팅'
@@ -40,7 +40,7 @@ export default {
     // 채팅은 마흔 글자까지. 잘리지 않게 두 줄까지 (세로 화면은 세 줄) 쓰고 그래도 길면 글자를 줄임
     const text = max => html`<span class="tx" style=${`font-size:${u(fitPara(v.text, S.bw, max * (S.tall ? 3.7 : 2.5), { max, min: S.mini ? 34 : 48, tight: -.03 }))};max-width:${u(S.bw)}`}>${v.text}</span>`
     if (v.phase === 'done') return html`<${Win} title=${html`<span class="cut">${v.title.trim() || NAME}</span>`} t=${v.who} sub=${text(S.mini ? 60 : 104)} side=${`채팅 ${v.n}개`} cls="t-last" />`
-    if (!v.who) return html`<${Frame} cls="t-last" title=${title}><div class="call"><p>${v.phase === 'run' ? '채팅에' : '시작하면 채팅에'}</p><${Field} v=${v} act=${act} k=word cls="k" def=${ANY} max=${12} style=${`font-size:${u(fit(v.word || ANY, S.bw, S.bh * .62))};letter-spacing:-.045em;line-height:1.1`} /></div><//>`
+    if (!v.who) return html`<${Frame} cls="t-last" title=${title}><${Call} v=${v} act=${act} pre=${v.phase === 'run' ? '채팅에' : '시작하면 채팅에'} def=${ANY} /><//>`
     const left = Math.max(0, v.endsAt - now)
     return html`<div class="t-last all"><${Fill} p=${left / span(v.secs, v.n)} on><${Frame} area title=${html`<span class="cut">${v.title.trim() || NAME}</span>`} say=${'채팅에 ' + (v.word.trim() || ANY)} side=${(left / 1000).toFixed(1)}>
       <div class="n"><p class="big" key=${v.n} style=${`font-size:${u(fit(v.who, S.bw, S.h * .36))}`}>${v.who}</p><p class="s">${text(S.mini ? 52 : 84)}</p></div><//><//></div>`

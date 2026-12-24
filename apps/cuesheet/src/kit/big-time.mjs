@@ -1,6 +1,6 @@
 // 화면을 채우는 시각. 타이머, 시계, 노방종, 뽀모도로, 같이보기가 같이 씀
 // 폭이 좁은 세로 화면에서는 한 줄로 두면 글자가 작아지므로 시, 분, 초를 줄로 쌓음
-import { html, Huge, Edit, useStage, useState, useRef, useEffect, u, fit, readTime, clock, px } from '../kit/ui.mjs'
+import { html, Huge, Edit, useStage, useState, useRef, useEffect, u, fit, readTime, clock, px } from './ui.mjs'
 
 const UNIT = ['시간', '분', '초']
 /** t 는 1:02:03 꼴의 글. pre 앞에 붙는 작은 글 (오전, 오후), units 쌓을 때 줄마다 붙는 말
@@ -24,11 +24,11 @@ export function BigTime({ t, pre = '', units = UNIT, min, cls = '', secs, on, fo
   if (fix) {
     const fs = fit(t.replace(/\d/g, '0'), S.bw, S.bh * tall, 0, 600, -.045)
     const body = min ? html`<div class="huge"><div class=${cls + one} style=${`font-size:${u(fs)}`}><${Minutes} secs=${secs} on=${on} style=${`field-sizing:fixed;width:${u(S.bw)}`} /></div>${foot}</div>`
-      : html`<${Huge} t=${t} cls=${cls + one} secs=${secs} on=${on} foot=${foot} tall=${tall} />`
+      : html`<${Huge} t=${t} cls=${cls} secs=${secs} on=${on} foot=${foot} tall=${tall} />`
     // 대문자로 적으면 이벤트 이름이 FocusOut 이 되어 안 불림
     return html`<div class="bt" ref=${box} onfocusout=${() => set(false)}>${body}</div>`
   }
-  if (!pre) return html`<${Huge} t=${t} cls=${cls + one} foot=${foot} tall=${tall} />`
+  if (!pre) return html`<${Huge} t=${t} cls=${cls} foot=${foot} tall=${tall} />`
   const fs = fit(t.replace(/\d/g, '0') + '0', S.bw, S.bh * tall, 0, 600, -.045)
   return html`<div class="huge"><div class=${cls} style=${`font-size:${u(fs)}`}><i class="pre">${pre}</i>${t}</div>${foot}</div>`
 }
@@ -42,11 +42,12 @@ export const minutes = t => (/^\s*\d+\s*$/.test(t) ? t.trim() + '분' : t)
 
 export const bigCss = px(`
 .bt { display: contents; }
-.huge > .one:first-child { margin-left: -.1em; }
 .huge .pre { font-style: normal; font-size: .3em; letter-spacing: -.03em; color: var(--fg2); margin: 0 .3em 0 .1em; }
 .huge > .stk { display: grid; gap: .1em; justify-items: start; }
-.huge > .stk .one { margin-left: -.07em; }
+.huge > .stk .one:last-child { margin-left: -.07em; }
 .huge > .stk p { line-height: .84; }
+/* 초만 폭이 같은 숫자. 시와 분은 1 옆이 벌어져 보임 */
+.huge > .stk p:not(:last-child) { font-variant-numeric: proportional-nums; }
 .huge > .stk p i { font-style: normal; font-size: .34em; letter-spacing: -.03em; margin-left: .2em; color: var(--fg2); }
 .huge > .stk .pre { font-size: 120u; line-height: 1; margin: 0 0 0 .12em; }
 `)

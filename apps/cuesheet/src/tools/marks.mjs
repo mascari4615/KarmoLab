@@ -1,10 +1,7 @@
 // 타임라인. 누를 때마다 방송 시각이 쌓이고, 끝나면 다시보기에 붙일 글로 복사
 import { html, Frame, Field, Rows, Huge, Icon, useStage, useNow, clock, item } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
-import { near } from '../lib/near.mjs'
-import { lead } from '../lib/lead.mjs'
-import { said, fade } from '../lib/paper.mjs'
-import { titleFit } from '../lib/title.mjs'
+import { said, fade } from '../kit/paper.mjs'
 
 const NAME = '타임라인'
 /** 이름을 안 쓴 기록 */
@@ -49,18 +46,18 @@ export default {
       ],
     }
   },
-  line(v) { const x = v.list.at(-1); return lead([{ v: v.phase === 'idle' ? '0:00' : up((v.end || Date.now()) - v.from) }, x && { t: up(x.at), v: x.t.trim() || BARE }]) },
+  line(v) { const x = v.list.at(-1); return [{ v: v.phase === 'idle' ? '0:00' : up((v.end || Date.now()) - v.from) }, x && { t: up(x.at), v: x.t.trim() || BARE }] },
   Stage({ v, act }) {
     const S = useStage()
     const now = useNow(v.phase === 'run', 250)
     const ran = up(v.phase === 'idle' ? 0 : (v.end || now) - v.from)
     const any = v.list.length > 0
-    const title = html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" style=${titleFit(S, v.title.trim() || NAME, { side: any ? ran.replace(/\d/g, '0') : '' })} />`
+    const title = html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`
     // 아직 기록이 없으면 켠 뒤로 지난 시각이 화면을 다 씀
     if (!any) return html`<${Frame} title=${title}><${Huge} t=${ran} /><//>`
     // 새것이 위
     const rows = [...v.list].reverse().map((x, i) => ({ id: x.id, t: x.t.trim() || (act ? '' : BARE), r: up(x.at), on: i === 0 && v.phase === 'run',
       bind: act && { value: x.t, on: t => act.put(x.id, t) }, end: act && html`<button type="button" aria-label="빼기" title="빼기" onClick=${() => act.drop(x.id)}><${Icon} n="close" /></button>` }))
-    return html`<${Frame} area title=${title} side=${ran}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} hint="무슨 일" rows=${act ? rows : near(rows, 0, S.ah, S.mini ? 34 : 48, { most: S.mini ? 5 : Infinity })} /><//>`
+    return html`<${Frame} area title=${title} side=${ran}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} hint="무슨 일" rows=${rows} most=${S.mini ? 5 : undefined} /><//>`
   },
 }

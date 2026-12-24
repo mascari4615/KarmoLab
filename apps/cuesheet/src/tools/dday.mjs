@@ -1,7 +1,7 @@
 // D-day. 가장 가까운 날이 크게, 나머지는 옆에. 해를 안 적은 날짜는 해마다 돌아옴
 import { html, Frame, Rows, Split, Big, Panel, Listing, useStage, useNow, item, u, fit, px } from '../kit/ui.mjs'
 import { readDate, daysTo, dtext, dateText } from '../lib/date.mjs'
-import { few, fits } from '../lib/few.mjs'
+import { fits } from '../lib/crop.mjs'
 
 /** 가까운 앞날부터. 지난 날은 뒤로 */
 export function sorted(list, now) {
@@ -49,7 +49,7 @@ export default {
     const lift = (fs, h) => { const row = tall(h) / Math.min(n, fits(tall(h), lo)); return row / 2 - .35 * Math.max(lo, Math.min(max, row * .56)) - .066 * fs }
     return html`<${Frame} area flip=${top.n === 0} cls="t-dd" title=${html`<span class="cut">${top.t}</span>`} side=${!S.mini && html`<span class="d2">${top.date}</span>`}>
       <${Split} at=${.62} a=${(w, h) => { const most = Math.min(h * .84, n ? 460 : 640); return html`<div class="t-dday" style=${n && !S.tall ? `bottom:${u(lift(fit(t, w, most, 40), h))}` : ''}><${Big} box=${w} max=${most}>${t}<//></div>` }}
-        b=${n > 0 && ((w, h) => html`<div class="low"><${Rows} rows=${few(rest.map(x => ({ id: x.id, t: x.t, r: dtext(x.n), dim: x.n < 0, click: act && (() => act.pick(x.id)) })), tall(h), lo)} w=${w} h=${tall(h)} max=${max} /></div>`)} />
+        b=${n > 0 && ((w, h) => html`<div class="low"><${Rows} rows=${rest.map(x => ({ id: x.id, t: x.t, r: dtext(x.n), dim: x.n < 0, click: act && (() => act.pick(x.id)) }))} w=${w} h=${tall(h)} max=${max} /></div>`)} />
     <//>`
   },
   css: px(`

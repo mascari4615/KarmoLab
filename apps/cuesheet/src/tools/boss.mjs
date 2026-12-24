@@ -1,5 +1,5 @@
 // 보스전. 채팅 한 줄이 한 대. 모인 사람 수로 체력을 정해서 작은 방송에서도 큰 방송에서도 판이 됨
-import { html, Frame, Field, Huge, Call, Win, Num, Remain, useStage, u, fit, px } from '../kit/ui.mjs'
+import { html, Frame, Field, Huge, Call, Win, Num, Remain, useStage, u, px } from '../kit/ui.mjs'
 import { randInt } from '../lib/rand.mjs'
 import { norm } from '../lib/tally.mjs'
 import { LATE } from '../lib/late.mjs'
@@ -74,7 +74,7 @@ export default {
     if (v.phase === 'lost') return html`<${Win} title="보스전" side=${v.n + '명'} t=${(v.title.trim() || '보스') + ' 승리'} sub=${`남은 체력 ${v.hp.toLocaleString('ko-KR')}`} />`
     const pre = v.phase === 'gather' ? '채팅에' : '시작하면 채팅에'
     if (v.phase !== 'fight') return html`<${Frame} title=${title} side=${v.phase === 'gather' && html`<${Num} v=${v.n} />명`} right=${v.phase === 'gather' && html`<${Remain} at=${v.endsAt} />`}>
-      ${v.any ? html`<${Call} v=${{ word: '아무 말' }} pre=${pre} />` : html`<div class="call"><p>${pre}</p><${Field} v=${v} act=${act} k=word cls="k" def=${ANY} max=${8} style=${`font-size:${u(fit(v.word || ANY, S.bw, S.bh * .62))};letter-spacing:-.045em;line-height:1.1`} /></div>`}<//>`
+      <${Call} v=${v.any ? { word: '아무 말' } : v} act=${v.any ? null : act} pre=${pre} def=${ANY} max=${8} /><//>`
     const hit = v.hits[0]
     return html`<${Frame} cls="t-boss" title=${title} say=${says(v)} side=${v.endsAt ? html`<${Remain} at=${v.endsAt} />` : v.n + '명'}
       left=${hit && html`<span class="ht" style=${`max-width:${u(S.bw)}`}>${v.hits.slice(0, S.tall ? 1 : 3).map(h => html`<span key=${h.id} class=${h.big ? 'big1' : ''}><i class="cut">${h.t}</i> <b>${h.n}</b></span>`)}</span>`}>
@@ -88,7 +88,6 @@ export default {
 .t-boss .ht b { font-weight: 600; color: var(--fg); }
 .t-boss .ht .big1 { color: var(--fg); }
 .t-boss .fr-f { transform: translateY(-24u); }
-.t-boss .huge > div:first-child { font-variant-numeric: proportional-nums; }
 .t-boss .shake { position: absolute; }
 .t-boss:has(.shake) .huge > div:first-child { animation: jolt .3s linear; }
 @keyframes jolt { 0%, 100% { transform: none; } 20% { transform: translate(-14u, 8u); } 45% { transform: translate(12u, -6u); } 70% { transform: translate(-6u, 3u); } }

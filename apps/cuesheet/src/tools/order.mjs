@@ -1,7 +1,7 @@
 // 순서 정하기. 섞어서 차례를 내고, 지금 차례를 크게
 import { html, Frame, Field, Rows, Split, Big, useStage, useList, useNow, items, item, u, px } from '../kit/ui.mjs'
 import { shuffle } from '../lib/rand.mjs'
-import { cutRows, fitRows } from '../lib/crowd.mjs'
+import { fits } from '../lib/crop.mjs'
 
 const HINT = ['새벽고래', '구름감자', '겨울딸기', '라면참새']
 const real = list => list.filter(x => x.t.trim())
@@ -41,10 +41,10 @@ export default {
     const max = S.mini ? 60 : 124
     const n = (v.out ?? v.list).length
     const cols = S.tall ? (n > 14 ? 2 : 1) : n > 16 ? 3 : n > 5 ? 2 : 1
-    const list = { w: S.bw, h: S.ah, cols, max, min: lo, gap: S.mini ? 40 : 96 }
+    const list = { w: S.bw, h: S.ah, cols, max, unit: '명', gap: S.mini ? 40 : 96 }
     if (!v.out) {
       const rows = v.list.map((x, i) => ({ id: x.id, t: x.t, hint: HINT[i] ?? '이름', bind: act && bind(x, i) }))
-      return html`<${Frame} area title=${title} side=${real(v.list).length > 0 && `${real(v.list).length}명`}><${Rows} ...${list} edit=${{ max: 24 }} add=${act && add} rows=${act ? rows : cutRows(rows, S.ah, lo, cols)} /><//>`
+      return html`<${Frame} area title=${title} side=${real(v.list).length > 0 && `${real(v.list).length}명`}><${Rows} ...${list} edit=${{ max: 24 }} add=${act && add} rows=${rows} /><//>`
     }
     // 차례가 시작되면 지금 사람을 크게, 다음 사람들은 옆에
     if (v.cur >= 0) {
@@ -53,14 +53,14 @@ export default {
       const rest = v.out.slice(v.cur + 1).map((x, i) => ({ id: x.id, n: v.cur + i + 2, t: x.t, click: act && (() => act.to(v.cur + i + 1)) }))
       return html`<${Frame} area cls="t-order" title=${title} side=${`${v.cur + 1}/${n}`}>
         <${Split} flip at=${.62} a=${(w, h) => html`${hd('지금')}<div class="me" style=${`height:${u(h - top)}`}><${Big} box=${w} max=${S.h * .3}>${v.out[v.cur].t}<//></div>`}
-        b=${rest.length > 0 && ((w, h) => html`${hd('다음')}<${Rows} w=${w} h=${h - top} max=${S.mini ? 46 : 84} min=${lo} rows=${cutRows(rest, h - top, lo)} />`)} /><//>`
+        b=${rest.length > 0 && ((w, h) => html`${hd('다음')}<${Rows} w=${w} h=${h - top} max=${S.mini ? 46 : 84} unit="명" rows=${rest} />`)} /><//>`
     }
     const shown = v.step ? v.open : Math.floor((now - v.at) / GAP)
     // 한 화면에 다 안 들어가면 방금 연 줄이 있는 쪽을 보임
-    const fits = fitRows(n, S.ah, lo, cols)
-    const from = fits < n && v.step ? Math.floor(Math.max(0, v.open - 1) / fits) * fits : 0
+    const all = fits(S.ah, lo) * cols
+    const from = all < n && v.step ? Math.floor(Math.max(0, v.open - 1) / (all - 1)) * (all - 1) : 0
     const rows = v.out.map((x, i) => ({ id: x.id, n: i + 1, t: i < shown || !v.at ? x.t : '', on: v.step && i === v.open - 1, click: act && v.open >= n && (() => act.to(i)) })).slice(from)
-    return html`<${Frame} area title=${title}><${Rows} ...${list} nw=${n > 9 ? 1.6 : 1.05} rows=${cutRows(rows, S.ah, lo, cols)} /><//>`
+    return html`<${Frame} area title=${title}><${Rows} ...${list} nw=${n > 9 ? 1.6 : 1.05} rows=${rows} /><//>`
   },
   css: px(`
 .t-order .hd { color: var(--fg2); line-height: 1.1; }

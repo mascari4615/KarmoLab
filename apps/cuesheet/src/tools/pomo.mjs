@@ -1,6 +1,6 @@
 // 뽀모도로. 집중과 휴식을 번갈아
 import { html, Frame, Field, Segs, useNow, clock } from '../kit/ui.mjs'
-import { BigTime, bigCss } from '../lib/bigtime.mjs'
+import { BigTime, bigCss } from '../kit/big-time.mjs'
 
 const TITLE = '뽀모도로'
 const NAME = { work: '집중', rest: '휴식', long: '긴 휴식' }

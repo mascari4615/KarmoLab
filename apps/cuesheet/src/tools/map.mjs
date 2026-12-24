@@ -1,7 +1,6 @@
 // 시청자 지도. 사는 곳을 치면 우리나라 모양대로 놓인 이름이 사람 수만큼 커짐
 import { html, Frame, Rows, Split, Num, u, useStage, useMemo, px } from '../kit/ui.mjs'
-import { leaders } from '../lib/tally.mjs'
-import { shares } from '../lib/share.mjs'
+import { leaders, percents } from '../lib/tally.mjs'
 import { place, readPlace } from '../lib/map.mjs'
 import { PLACES } from '../data/map.mjs'
 
@@ -42,7 +41,7 @@ export default {
     return ws[Math.floor(rnd() ** 1.6 * ws.length)]
   },
   rate: 12,
-  line(v) { const pct = shares(v.counts); const list = order(v.counts).slice(0, 2); return list.length ? list.map((x, k) => ({ t: name(x.i), v: pct[x.i] + '%', on: !k })) : [{ t: '시청자 지도' }, v.phase === 'open' && { v: '채팅에 내 지역' }] },
+  line(v) { const pct = percents(v.counts); const list = order(v.counts).slice(0, 2); return list.length ? list.map((x, k) => ({ t: name(x.i), v: pct[x.i] + '%', on: !k })) : [{ t: '시청자 지도' }, v.phase === 'open' && { v: '채팅에 내 지역' }] },
 
   acts: ({ get, set, sfx }) => ({
     start: () => set({ at: {}, phase: 'open' }),
@@ -57,7 +56,7 @@ export default {
 
   Stage({ v }) {
     const S = useStage()
-    const pct = shares(v.counts)
+    const pct = percents(v.counts)
     const tops = leaders(v.counts)
     const best = tops.length > 3 ? [] : tops
     const list = order(v.counts).filter(x => pct[x.i]).slice(0, 5)

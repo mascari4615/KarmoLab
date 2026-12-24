@@ -3,7 +3,6 @@ import { html, Frame, Field, Text, Panel, Listing, fit, useStage, useRef, useEff
 import { randInt } from '../lib/rand.mjs'
 import { norm } from '../lib/tally.mjs'
 import { width100 } from '../lib/fit.mjs'
-import { titleFit } from '../lib/title.mjs'
 import PACKS, { SAY } from '../data/topics.mjs'
 
 const NAME = '토크'
@@ -79,7 +78,7 @@ export default {
     const row = S.mini ? 60 : 100
     const foot = v.take ? row * 3 : 0
     const h = S.ah - foot - (v.take ? (S.mini ? 24 : 56) : 0)
-    return html`<${Frame} area cls="t-topics" title=${v.own ? html`<${Field} v=${{ name: v.title }} act=${act} k="name" def=${NAME} max=${20} cls="cut" style=${titleFit(S, v.title.trim() || NAME, { say: SAID })} />` : NAME} say=${SAID}>
+    return html`<${Frame} area cls="t-topics" title=${v.own ? html`<${Field} v=${{ name: v.title }} act=${act} k="name" def=${NAME} max=${20} cls="cut" />` : NAME} say=${SAID}>
       <div class="q pin" key=${v.no} style=${`height:${u(h)}`}><${Text} value=${v.q} on=${act && (q => act.set({ q }))} hint=${OWN[0]} w=${S.bw} h=${h} max=${S.mini ? 128 : S.tall ? 200 : 250} lh=${1.14} len=${120} /></div>
       ${v.take && html`<${Said} list=${v.box} row=${row} />`}
     <//>`

@@ -98,7 +98,6 @@ export default {
   },
   css: px(`
 .t-exam { grid-template-columns: minmax(0, 1fr); }
-.t-exam .fr-h span.cut { display: block; }
 .t-exam .a { position: absolute; left: 0; bottom: 0; }
 .t-exam .many { margin: 0; position: absolute; left: 0; bottom: 0; font-size: 420u; }
 .mini .t-exam .many { font-size: 200u; }

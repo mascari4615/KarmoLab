@@ -106,7 +106,10 @@ header.top > [data-tip]:last-child:hover::after { transform: none; }
 .step { display: flex; align-items: center; gap: 2px; }
 .step button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--fg2); }
 .step button:hover:not(:disabled) { background: var(--fill); color: var(--fg); }
-.step input { width: 56px; text-align: center; font-size: 17px; font-weight: 600; appearance: textfield; }
+.step label { display: flex; align-items: baseline; justify-content: center; min-width: 56px; font-size: 17px; font-weight: 600; cursor: text; }
+.step input { width: calc(var(--n) * 1ch + 4px); min-width: 1ch; text-align: right; font: inherit; font-variant-numeric: tabular-nums; appearance: textfield; }
+.step input::placeholder { color: inherit; }
+.step i { font-style: normal; color: var(--fg2); margin-left: 2px; }
 .step input::-webkit-inner-spin-button { appearance: none; }
 .sw { width: 46px; height: 28px; background: var(--fill2); position: relative; transition: background-color .16s; }
 .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; background: var(--fg2); transition: transform .18s var(--ease); }
@@ -224,12 +227,16 @@ header.top .find:focus-within { background: var(--fill); color: var(--fg); }
   .mark:has(+ .cues a)::before { display: none; }
   .mark:has(+ .cues a) svg.i { display: block; }
   header.top > [data-key=full] { display: none; }
-  /* 큰 단추가 한 줄을 다 쓰고 나머지는 그 아래. 넘치면 옆으로 밀어서 */
-  footer.bar { grid-template: auto auto / minmax(0, auto) minmax(0, auto); justify-content: space-between; gap: 4px; padding: 10px 12px 6px; }
-  footer.bar > .gos { grid-area: 1 / 1 / 2 / 3; }
-  footer.bar > .gos .go { flex: 1; }
-  footer.bar > div:not(.gos) { grid-row: 2; justify-content: flex-start; align-content: flex-start; flex-wrap: wrap; }
+  /* 큰 단추가 윗줄을 다 쓰고 나머지는 그 아래 한 흐름으로. 위 간격은 화면 바닥의 띠와 붙어 보이지 않을 만큼 */
+  footer.bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 22px 12px 6px; }
+  footer.bar > .gos { order: -1; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-bottom: 4px; }
+  footer.bar > .gos:has(.go:nth-child(2)) { grid-template-columns: 1fr 1fr; }
+  footer.bar > .gos:has(.go:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  footer.bar > .gos:has(.go:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+  footer.bar > .gos:has(.go:nth-child(2)) .go { height: 48px; padding: 0 6px; font-size: 17px; overflow: hidden; text-overflow: ellipsis; }
+  footer.bar > div:not(.gos) { display: contents; }
   footer.bar > div:not(.gos) > * { flex: none; }
+  footer.bar > div:last-child > :first-child { margin-left: auto; }
   footer.bar > .gos:empty { display: none; }
   footer.bar .ic.word { padding: 0 12px; }
   .home { display: block; overflow-y: auto; }

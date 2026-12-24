@@ -22,7 +22,7 @@
 - 주소는 `lib/route.mjs`. `<html data-route="hash">` 면 `#vote` 꼴로 바뀌어 하위 폴더나 파일 하나짜리 시안에서도 돌아감
 - 위 줄에 있는 도구는 모두 같이 돌아감. 다른 도구를 보는 동안에도 `chat` 과 `tick` 이 불림. 위 줄에서 빼면 멈춤
 - 진행하는 창은 하나 (`lib/host.mjs`). 두 번째로 연 창은 "여기서 진행" 을 눌러야 이어받고, 먼저 연 창은 저장과 전달을 멈춤
-- `/live?mini` 작은 판 (960x540 기준), `&band` 한 줄 (높이 96), `&clear` 배경 없음, `&on=timer` 그 도구만. 연습 채팅이 켜져 있으면 방송 화면 아래에 "연습" 이 남음 (꾸민 후원으로 오해받지 않게)
+- `/live?mini` 작은 판 (960x540 기준), `&band` 한 줄 (높이 96), `&clear` 배경 없음, `&on=timer` 그 도구만. 연습 채팅이 켜져 있으면 방송 화면 맨 위에 "연습" 이 남음 (꾸민 후원으로 오해받지 않게)
 - 상태는 이 브라우저에 저장. `lib/backup.mjs` 가 그림까지 파일 하나로 내려받고 불러옴
 
 ## 도구 하나의 모양
@@ -43,7 +43,7 @@ export default {
   bar: (s, act, room) => ({ main, left, right, opts }),      // main { label, on, off } 하나 (둘 이상이면 배열), left/right [{ icon, tip, on, word, hot, off }], opts 설정 줄
   key: (e, act, s) => bool,              // true 를 돌려주면 Space 주 버튼, F 화면만, B 가리기, PageUp/Down 이 그 글쇠에서 쉼. Ctrl+Z 는 늘 틀이 씀
   Stage: ({ v, act, s, room }) => html,  // 방송 화면에서는 v 만 옴. act 가 있으면 고칠 수 있는 진행 화면
-  side: { icon, tip }, Side: ({ v, s, act, room, close }) => html,   // 방송에 안 나가는 준비물 옆 판. 처음부터 펼쳐짐. 가끔 보는 것이면 side 에 auto: false
+  side: { icon, tip }, Side: ({ v, s, act, room, close }) => html,   // 방송에 안 나가는 준비물 옆 판. 처음부터 펼쳐짐. 가끔 보는 것이면 side 에 auto: false, 적을 것이 없는 때가 있으면 off: s => bool
   css: px(`.t-<id> { }`),
 }
 ```
@@ -54,6 +54,8 @@ export default {
 - 결과를 정하는 난수는 `lib/rand.mjs` (`randInt`, `sample`, `pickWeighted`). 연출은 `seeded(newSeed())` 로 씨앗을 상태에 넣어 두 화면이 같은 움직임. `Math.random` 금지
 - 시간은 `tick` 과 `useNow`, `useFrame` 으로만. 도구 안에서 `setInterval`, `localStorage`, `fetch` 금지
 - 명단은 `room.people` (`{ id, t }`) 하나를 같이 씀. 추첨으로 넘길 때는 `toDraw`, 팀 나누기로는 `toTeam` (`lib/hand.mjs`). 앞 판의 결과가 남지 않게 비우고 넘김
+- 백분율은 `percents` (`lib/tally.mjs`). 표가 같으면 수도 같게 보임
+- 비워 둔 칸의 예시는 `blanks`, `fill` (`lib/eg.mjs`), 넘치는 목록 자르기는 `crop` (`lib/crop.mjs`). `Rows` 와 `Wall` 은 이미 스스로 자름
 - 채팅 명령은 `cmd(text, '!신청')`, 같은 말 비교는 `plain()`, 번호 고르기는 `readChoice()`, 초성은 `choseong()`, 조사는 `josa()`
 - 채팅이 답하는 시간 제한은 `endsAt + LATE` (`lib/late.mjs`) 까지 받음. 시청자는 방송을 몇 초 늦게 봄
 - 사람별 점수는 `addScore`, `ranking` (`lib/score.mjs`)
@@ -63,10 +65,11 @@ export default {
 
 | 부품 | 쓰는 곳 |
 | --- | --- |
-| `Frame title say side left right area flip` | 모든 화면의 바탕. `say` 는 시청자가 칠 말로, 채팅을 받는 동안에만 오른쪽 위 주황 네모 옆에 나옴. `area` 를 주면 몸이 `S.bw` x `S.ah` 칸, `flip` 이면 화면이 통째로 뒤집힘 |
-| `Call v act k` | 칠 말을 화면 가득. 아직 아무도 안 왔을 때 |
+| `Frame title say side left right area flip` | 모든 화면의 바탕. `say` 는 시청자가 칠 말로, 채팅을 받는 동안에만 오른쪽 위 주황 네모 옆에 나옴. `area` 를 주면 몸이 `S.bw` x `S.ah` 칸, `flip` 이면 화면이 통째로 뒤집힘. 긴 제목은 오른쪽 글을 뺀 자리에 맞춰 저절로 줄어듦 |
+| `Call v act k def` | 칠 말을 화면 가득. 아직 아무도 안 왔을 때 |
+| `Only t pre` | 채운 것이 없는데 방송에 띄운 화면. 제목을 크게 |
 | `Win t sub title left right` | 결과. 띠가 들어와 화면이 뒤집히고 이름이 폭 가득 |
-| `Rows rows w h cols short` | 줄 목록. 한 목록은 같은 글자 크기. `short` 면 가장 긴 띠도 오른쪽 값 앞에서 멈춤 (득표처럼 길이를 견줄 때). `p` (0~1) 를 주면 줄이 곧 막대, `on` 이면 그 줄이 뒤집힘. 글자 크기는 높이에 맞춰 정해짐 |
+| `Rows rows w h cols at most total unit short` | 줄 목록. 넘치면 진행 화면은 굴려 보고, 방송 화면은 온 줄까지만 보이고 끝에 "외 3개". `at` 지금 줄이 늘 보임. 한 목록은 같은 글자 크기. `short` 면 가장 긴 띠도 오른쪽 값 앞에서 멈춤 (득표처럼 길이를 견줄 때). `p` (0~1) 를 주면 줄이 곧 막대, `on` 이면 그 줄이 뒤집힘. 글자 크기는 높이에 맞춰 정해짐 |
 | `Fill p on by` | 찬 만큼 뒤집히는 칸. 줄, 반쪽 화면, 한 줄 화면이 이것으로 되어 있음. 안을 두 번 그리므로 `ref` 를 넣지 않음 |
 | `Versus sides h click` | 둘 중 하나. 칸 `{ t, r, on, el, hint, edit }`. 앞선 쪽 (`on`) 이 통째로 뒤집히고 비율은 아래 큰 수 `r` |
 | `Blocks list cols` | 나란한 큰 수. 점수판처럼 화면을 칸으로 갈라 끝까지 |
@@ -74,9 +77,10 @@ export default {
 | 클래스 `hit` | 글 한 마디만 뒤집기 |
 | `Text value on w h` | 여러 줄 글을 칸에 꽉 차게 |
 | `Big`, `fit()`, `fitPara()` | 한 줄, 여러 줄 글자 크기 계산 |
-| `Wall names` | 이름 벽 |
+| `Wall names total` | 이름 벽. 넘치면 온 줄까지만 보이고 끝에 "외 12명" |
 | `Field v act k`, `Edit`, `TimeEdit` | 무대 위에서 바로 고치는 글자. 치는 중인 글자는 부품이 들고 있어 (`useOwn`) 화면이 다시 그려져도 사라지지 않음. `def` 는 비워 두면 방송에도 나가는 기본 글, `hint` 는 진행 화면에만 흐리게 보이는 예시 |
 | `Huge t foot secs on` | 화면을 채우는 시각이나 수. 화면 바닥을 따라 띠 |
+| `BigTime` (`kit/big-time.mjs`) | `Huge` 의 시각판. 폰 세로에서는 시, 분, 초를 줄로 쌓음 |
 | `Tall t unit list side`, `Bars` | 큰 수와 지나온 막대 |
 | `Segs n at p` | 토막 난 띠. 몇 번째인지, 몇 칸 찼는지 |
 | `Num`, `Remain`, `clock()` | 따라가는 숫자, 남은 시간, 시간 표기 |
@@ -104,7 +108,7 @@ export default {
 - 화면의 `act.set({ 칸 })` 은 그 칸만 되돌림
 - `acts` 안의 `set` 은 누르기 전 상태로 되돌리되, 그 뒤 채팅이 바꾼 칸은 남김
 - `stay: ['q']` 줄 선 후원처럼 되돌리기와 보관함이 건드리지 않는 칸
-- `undo(그때, 지금)` 을 두면 도구가 스스로 정함. 후원으로 늘어난 시간처럼 둘을 더해야 할 때
+- `undo(되돌아갈 상태, 지금)` 을 두면 도구가 마저 고침. 후원으로 늘어난 시간처럼 둘을 더해야 할 때
 - 명단을 바꾸는 동작도 같이 되돌아감 (`room.within`)
 
 ## 그리는 규칙

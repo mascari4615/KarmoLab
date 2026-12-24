@@ -2,7 +2,7 @@
 import { html, Frame, Field, Num, Remain, Call, Win, Wall, Rows, u, fit, useStage, useNow, useFrame, useRef, useMemo, px, ease } from '../kit/ui.mjs'
 import { sample, seeded, newSeed } from '../lib/rand.mjs'
 import { cmd } from '../lib/words.mjs'
-import { crowd, sheet } from '../lib/crowd.mjs'
+import { sheet } from '../lib/crop.mjs'
 import { LATE } from '../lib/late.mjs'
 import { toTeam } from '../lib/hand.mjs'
 
@@ -80,9 +80,8 @@ export default {
     const side = join && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`
     // 첫 이름이 들어오기 전에는 칠 말을 크게
     if (!v.count) return html`<${Frame} title=${note} side=${side}><${Call} v=${v} act=${act} pre=${join ? '채팅에' : '시작하면 채팅에'} hint=${WORD} /><//>`
-    const wall = crowd([...v.names].reverse(), S.bw, S.bh - 100, { lo: S.mini ? 34 : 48, total: v.count })
     return html`<${Frame} title=${note} say=${html`채팅에 <${Field} v=${v} act=${act} k=word hint=${WORD} max=${12} />`} side=${side} right=${html`<${Num} v=${v.count} />명`}>
-      <${Wall} ...${wall} first=${join} /><//>`
+      <${Wall} names=${[...v.names].reverse()} total=${v.count} w=${S.bw} h=${S.bh - 100} first=${join} /><//>`
   },
   css: px(`
 .t-reel, .t-reel .inv { position: absolute; inset: 0; overflow: hidden; }

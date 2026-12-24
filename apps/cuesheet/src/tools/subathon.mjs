@@ -1,7 +1,7 @@
 // 노방종. 후원과 구독이 들어올 때마다 남은 시간이 늘고, 정한 금액이면 줄어듦
 import { html, Frame, Field, useStage, useNow, clock, px } from '../kit/ui.mjs'
-import { BigTime, bigCss } from '../lib/bigtime.mjs'
-import { long } from '../lib/span.mjs'
+import { BigTime, bigCss } from '../kit/big-time.mjs'
+import { spell } from '../lib/time.mjs'
 import { LATE } from '../lib/late.mjs'
 
 const H = 3600e3
@@ -23,7 +23,7 @@ const add = (s, ms, t, now, hand) => {
 export const won = (s, pay) => Math.floor(pay / s.won) * s.per * 1000
 const comma = n => n.toLocaleString('ko-KR')
 /** 무엇을 하면 늘어나는지. "1,000원 1분, 구독 5분" */
-export const rule = s => [s.per > 0 && `${comma(s.won)}원 ${long(s.per * 1000)}`, s.sub > 0 && `구독 ${long(s.sub * 1000)}`].filter(Boolean).join(', ')
+export const rule = s => [s.per > 0 && `${comma(s.won)}원 ${spell(s.per * 1000)}`, s.sub > 0 && `구독 ${spell(s.sub * 1000)}`].filter(Boolean).join(', ')
 const leftOf = (v, now) => (v.phase === 'run' ? Math.max(0, v.endsAt - now) : v.phase === 'idle' ? v.secs * 1000 : v.left)
 const plus = x => `${x.ms < 0 ? '-' : '+'}${clock(Math.abs(x.ms))}${x.t && ' ' + x.t}`
 const FRESH = 6e3

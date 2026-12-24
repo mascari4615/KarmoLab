@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { addDays, dayKey, dow, monday, span, readClock, readLine, spread, blank, isBlank, real } from '../src/lib/schedule.mjs'
-import { SIZE, first, fade } from '../src/lib/paper.mjs'
+import { SIZE, first, fade } from '../src/kit/paper.mjs'
 
 const at = (d, h = 12) => new Date(2026, 11, d, h).getTime()
 const week = (over = {}) => ({ day: '2026-12-24', week: '2026-12-21', ...over })
@@ -106,7 +106,7 @@ test('주간 일정표: 한 줄 화면은 오늘과 다음 방송, 아주 긴 �
   const t = await open('schedule', { state: { ...week(), title: '' } })
   assert.deepEqual(t.d.line(t.view).filter(Boolean), [{ t: '이번 주 방송' }])
   t.act.pour(0, ['휴방', '저스트 채팅', '공포 게임', '휴방', '노래', '신작 게임'])
-  assert.deepEqual(t.d.line(t.view).filter(Boolean), [{ t: '목', v: '휴방', on: true }, { t: '금', v: '20:00 노래' }])
+  assert.deepEqual(t.d.line(t.view).filter(Boolean), [{ t: '목', v: '휴방', on: true }, { t: '금', v: '20:00 노래' }, { t: '토', v: '20:00 신작 게임' }])
   t.act.text(3, '아주 긴 방송 제목 '.repeat(20))
   assert.ok(t.d.line(t.view)[0].v.length > 20)
   assert.deepEqual(Object.values(SIZE), [[1920, 1080], [1080, 1350], [1080, 1080]])

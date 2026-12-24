@@ -1,6 +1,6 @@
 // 타이머. 숫자를 눌러 바로 고침
 import { html, Frame, Field, useNow, clock } from '../kit/ui.mjs'
-import { BigTime, bigCss } from '../lib/bigtime.mjs'
+import { BigTime, bigCss } from '../kit/big-time.mjs'
 
 const NAME = '타이머'
 const MOST = 359999

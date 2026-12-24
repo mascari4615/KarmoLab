@@ -1,6 +1,6 @@
 // 도전 횟수. 판마다 버틴 시간이 막대로 쌓임
 import { html, Frame, Field, Win, Tall, useStage, useNow, clock } from '../kit/ui.mjs'
-import { long } from '../lib/span.mjs'
+import { spell } from '../lib/time.mjs'
 
 const cur = (v, now) => v.cur + (v.phase === 'run' ? now - v.at : 0)
 const total = (v, now) => v.ran + (v.phase === 'run' ? now - v.from : 0)
@@ -43,7 +43,7 @@ export default {
     const S = useStage()
     const now = useNow(v.phase === 'run', 200)
     const title = html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`
-    if (v.phase === 'done') return html`<${Win} title=${title} t=${`${v.n}번 만에`} sub=${long(v.ran)} />`
+    if (v.phase === 'done') return html`<${Win} title=${title} t=${`${v.n}번 만에`} sub=${spell(v.ran)} />`
     const live = cur(v, now)
     const on = v.phase !== 'idle'
     const log = on ? [...v.log.map((ms, i) => ({ id: v.n - v.log.length + i, ms })), { id: v.n, ms: live, on: true }] : []

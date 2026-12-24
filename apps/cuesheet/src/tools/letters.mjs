@@ -106,7 +106,6 @@ export default {
 .t-letters .ask { display: flex; align-items: baseline; gap: .2em; letter-spacing: -.045em; line-height: 1.1; white-space: nowrap; }
 .t-letters .ask .ed { flex: none; }
 .t-letters .ask > span:last-child { color: var(--fg3); }
-.t-letters .huge { font-variant-numeric: proportional-nums; }
 .t-letters .bd { height: calc(100% - 36u); display: grid; align-content: center; }
 .t-letters .bd.from { align-content: start; }
 .t-letters .fr-f .l { color: var(--fg); }

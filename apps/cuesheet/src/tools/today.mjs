@@ -1,8 +1,5 @@
 // 오늘 할 일. 지금 할 것 하나만 뒤집힘, 끝낸 것은 흐리게
-import { html, Frame, Field, Rows, Icon, useStage, useList, useRef, useEffect, items, item, px } from '../kit/ui.mjs'
-import { near, bring } from '../lib/near.mjs'
-import { Only } from '../lib/only.mjs'
-import { titleFit } from '../lib/title.mjs'
+import { html, Only, Frame, Field, Rows, Icon, useStage, useList, items, item, px } from '../kit/ui.mjs'
 
 const NAME = '오늘 할 일'
 const HINT = ['출석 부르기', '사연 읽기', '게임 두 판', '다음 방송 공지']
@@ -39,13 +36,11 @@ export default {
     const cur = real(v.list).find(x => !x.done)
     const n = real(v.list).length
     const ok = n - real(v.list).filter(x => !x.done).length
-    const box = useRef()
-    useEffect(() => { const ul = act && box.current?.querySelector('ul'); bring(ul, ul?.querySelector('li.k')) }, [cur?.id])
     if (!act && !n) return html`<${Only} t=${v.title.trim() || NAME} />`
     const all = n > 0 && !cur
     const rows = list.map((x, i) => ({ id: x.id, t: x.t, hint: HINT[i] ?? '할 일', bind: act && bind(x, i), on: x.id === cur?.id, dim: x.done, end: act && html`<button type="button" aria-label=${x.done ? '안 했음' : '했음'} title=${x.done ? '안 했음' : '했음'} onClick=${() => act.flip(x.id)}><${Icon} n=${x.done ? 'undo' : 'check'} /></button>` }))
-    return html`<${Frame} area flip=${all} cls="t-today" title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" style=${titleFit(S, v.title.trim() || NAME, { side: `${ok} / ${n}` })} />`} side=${n > 0 && html`${ok}<span class="d2"> / ${n}</span>`}>
-      <div ref=${box}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} edit=${{ max: 40 }} add=${act && list.length < 30 && add} rows=${act ? rows : near(rows, rows.findIndex(x => x.on), S.ah, S.mini ? 34 : 48, { most: S.mini ? 5 : Infinity })} /></div><//>`
+    return html`<${Frame} area flip=${all} cls="t-today" title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`} side=${n > 0 && html`${ok}<span class="d2"> / ${n}</span>`}>
+      <${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} edit=${{ max: 40 }} add=${act && list.length < 30 && add} rows=${rows} at=${rows.findIndex(x => x.on)} most=${S.mini ? 5 : undefined} /><//>`
   },
   css: px(`
 .t-today .rws .d3:not([data-k=more]) .cut { text-decoration: line-through; text-decoration-thickness: max(2px, .06em); }

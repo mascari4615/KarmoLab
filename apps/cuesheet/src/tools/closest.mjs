@@ -3,7 +3,6 @@ import { html, Frame, Edit, Secret, Text, Win, Rows, Num, u, fit, useStage, px }
 import { fakeName } from '../lib/chat.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { nearest, readNumber, spread } from '../lib/closest.mjs'
-import { titleFit } from '../lib/title.mjs'
 
 const HINT = '이번 판 몇 킬 할까'
 const say = (n, unit) => n.toLocaleString('ko-KR') + unit
@@ -76,7 +75,7 @@ export default {
 
   Stage({ v, act, s }) {
     const S = useStage()
-    if (v.phase === 'show') return html`<${Win} title=${Quest(S, v)} t=${say(v.ans, v.unit)} sub=${v.hit > 0 && `${v.hit}명 적중`} />`
+    if (v.phase === 'show') return html`<${Win} title=${Quest(v)} t=${say(v.ans, v.unit)} sub=${v.hit > 0 && `${v.hit}명 적중`} />`
     if (v.phase === 'rank') return html`<${Rank} v=${v} />`
     const edit = v.phase === 'edit'
     const H = S.tall ? Math.min(S.ah, S.bw * 1.35) : S.ah
@@ -145,14 +144,14 @@ function Dots({ v, h }) {
 }
 
 /** 결과 화면의 제목 자리에 놓는 질문 */
-const Quest = (S, v, side) => html`<span class="cut" style=${titleFit(S, v.title, { side })}>${v.title}</span>`
+const Quest = v => html`<span class="cut">${v.title}</span>`
 
 /** 가까운 순. 맨 앞 한 사람만 큰 띠로 뒤집힘 */
 function Rank({ v }) {
   const S = useStage()
   const [one, ...rest] = v.top
   const ans = say(v.ans, v.unit)
-  const title = Quest(S, v, ans)
+  const title = Quest(v)
   if (!one) return html`<${Win} title=${title} side=${ans} t="전원 탈락" />`
   if (!rest.length) return html`<${Win} title=${title} side=${ans} t=${one.t} sub=${one.d ? `${say(one.n, v.unit)}, ${diff(one.d)}` : '적중'} />`
   const list = rest.slice(0, S.mini ? 3 : S.tall ? 8 : 6)
