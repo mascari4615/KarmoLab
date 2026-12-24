@@ -219,3 +219,18 @@ test('hashed script parts and the typeface stay in the browser, everything else 
   const missing = await routeRequest(new Request(host + '/official/js/live-K3J2H4GQ.js'), { ASSETS: { fetch: async () => new Response('gone', { status: 404 }) } }, origin);
   assert.deepEqual([missing.status, missing.headers.get('Cache-Control')], [404, null]);
 });
+
+test('a film is handed out in parts, as Safari asks for it', async () => {
+  const film = new Uint8Array(1000).map((_, i) => i % 251), env = { ASSETS: { fetch: async () => new Response(film, { headers: { 'Content-Type': 'video/mp4' } }) } };
+  const ask = (range, path = 'assets/scenes/fight.mp4') => routeRequest(new Request(host + '/official/' + path, { headers: range ? { Range: range } : {} }), env, async () => assert.fail('the game server was asked'));
+  for (const [range, from, to] of [['bytes=0-1', 0, 1], ['bytes=0-', 0, 999], ['bytes=-100', 900, 999], ['bytes=100-1999', 100, 999]]) {
+    const response = await ask(range);
+    assert.deepEqual([response.status, response.headers.get('Content-Range'), response.headers.get('Accept-Ranges'), response.headers.get('Content-Type')], [206, `bytes ${from}-${to}/1000`, 'bytes', 'video/mp4'], range);
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), film.slice(from, to + 1), range);
+  }
+  const past = await ask('bytes=5000-');
+  assert.deepEqual([past.status, past.headers.get('Content-Range')], [416, 'bytes */1000']);
+  const whole = await ask();
+  assert.deepEqual([whole.status, whole.headers.get('Accept-Ranges'), (await whole.arrayBuffer()).byteLength], [200, 'bytes', 1000]);
+  assert.equal((await ask('bytes=0-1', 'ui.css')).status, 200);
+});

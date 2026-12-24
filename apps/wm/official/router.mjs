@@ -74,8 +74,25 @@ async function gamePage(request, url, originFetch) {
 // changes, so a browser may keep both. Everything else is asked for again.
 const lasting = /^\/official\/(?:js\/.+-[A-Z0-9]{8}\.js|fonts\/.+\.woff2)$/;
 
+// Safari plays a film only when the server hands out parts of it, which the asset store does not.
+const film = /^\/official\/.+\.mp4$/;
+
+async function part(request, asset) {
+  const headers = new Headers(asset.headers), match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
+  headers.set('Accept-Ranges', 'bytes');
+  if (!match || (!match[1] && !match[2])) return new Response(asset.body, { status: 200, headers });
+  const bytes = await asset.arrayBuffer(), size = bytes.byteLength;
+  const from = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2])), to = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+  headers.delete('Content-Length');
+  if (from > to) { headers.set('Content-Range', `bytes */${size}`); return new Response(null, { status: 416, headers }); }
+  headers.set('Content-Range', `bytes ${from}-${to}/${size}`);
+  headers.set('Content-Length', String(to - from + 1));
+  return new Response(bytes.slice(from, to + 1), { status: 206, headers });
+}
+
 async function ownAsset(request, url, env) {
   const asset = await env.ASSETS.fetch(request);
+  if (asset.status === 200 && request.method === 'GET' && film.test(url.pathname)) return part(request, asset);
   if (asset.status !== 200 || !lasting.test(url.pathname)) return asset;
   const headers = new Headers(asset.headers);
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');
