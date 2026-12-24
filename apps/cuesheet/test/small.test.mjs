@@ -1,0 +1,142 @@
+// 전적, 카운터, 목표, 미션, 할 일, 순서, 숫자, 동전, 주사위, 카드
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { open } from './room.mjs'
+import { streak } from '../src/tools/wins.mjs'
+import { steps } from '../src/tools/goal.mjs'
+import { draw, grid } from '../src/tools/number.mjs'
+import { cardsOf } from '../src/tools/card.mjs'
+
+const later = ms => Date.now() + ms
+const key = (code, shiftKey) => ({ code, shiftKey, preventDefault() {} })
+
+test('연승은 마지막부터, 무승부는 끊지 않음', () => {
+  assert.deepEqual(streak([...'wllwdww']), { k: 'w', n: 3 })
+  assert.deepEqual(streak([]), { k: undefined, n: 0 })
+})
+test('전적: 숫자 키로 더하고 Shift 로 빼기. 0 아래로 안 감', async () => {
+  const t = await open('wins')
+  for (const k of ['Digit1', 'Digit1', 'Digit2', 'Digit3']) t.d.key(key(k), t.act, t.s)
+  assert.deepEqual([t.s.w, t.s.l, t.s.d], [2, 1, 0])
+  t.d.key(key('Digit2', true), t.act, t.s); t.d.key(key('Digit2', true), t.act, t.s)
+  assert.deepEqual([t.s.l, t.s.log.join('')], [0, 'ww'])
+  t.undo()
+  assert.equal(t.s.l, 1)
+})
+test('카운터: 여러 개, 키로 더하기, 수를 줄여도 앞의 것은 그대로', async () => {
+  const t = await open('count')
+  t.act.many(3); t.d.key(key('Digit2'), t.act); t.d.key(key('Digit2'), t.act); t.d.key(key('Digit9'), t.act)
+  assert.deepEqual(t.s.list.map(x => x.n), [0, 2, 0])
+  t.d.key(key('Digit1', true), t.act)
+  assert.equal(t.s.list[0].n, 0)
+  t.act.many(2)
+  assert.deepEqual(t.s.list.map(x => x.n), [0, 2])
+})
+test('목표: 중간 목표는 글 앞의 숫자 차례로', () => {
+  assert.deepEqual(steps([{ id: 1, t: '3만 여행' }, { id: 2, t: '5,000 치킨' }, { id: 3, t: '그냥 글' }, { id: 4, t: '100' }]).map(x => [x.at, x.t]), [[100, ''], [5000, '치킨'], [30000, '여행']])
+})
+test('목표: 후원 금액 더하기를 켰을 때만 첫 목표에 더해짐', async () => {
+  const t = await open('goal')
+  t.say('가', '', { pay: 3000 })
+  assert.equal(t.s.list[0].n, 0)
+  t.act.set({ pay: true }); t.say('가', '', { pay: 3000 }); t.say('나', '글만')
+  assert.equal(t.s.list[0].n, 3000)
+  t.act.add(0, -9999)
+  assert.equal(t.s.list[0].n, 0)
+})
+test('미션: 성공하면 다음 것, 시간이 다 되면 실패', async () => {
+  const t = await open('mission')
+  t.act.list([{ id: 'a', t: '하나' }, { id: 'b', t: '둘' }]); t.act.set({ secs: 60 })
+  t.press()
+  assert.equal(t.s.cur, 'a')
+  assert.equal(t.press(0), '성공')
+  assert.equal(t.press(), '다음 미션')
+  t.tick(later(61e3))
+  assert.deepEqual(t.s.list.map(x => x.st), ['ok', 'no'])
+  assert.equal(t.s.phase, 'end')
+})
+test('미션: 채팅 신청은 한 사람 세 개까지, 받아야 목록에 들어감. 신청 글은 방송 화면에 안 감', async () => {
+  const t = await open('mission')
+  t.say('가', '!미션 노래')
+  assert.equal(t.s.box.length, 0)
+  t.act.set({ take: true })
+  for (let i = 0; i < 5; i++) t.say('가', '!미션 노래 ' + i, { pay: 5000 })
+  assert.equal(t.s.box.length, 3)
+  assert.ok(!JSON.stringify(t.view).includes('노래'))
+  t.act.take(t.s.box[1])
+  assert.deepEqual([t.s.list.at(-1).t, t.s.list.at(-1).bet, t.s.box.length], ['노래 1', '5,000원', 2])
+})
+test('할 일: 위에서부터 끝내고 되돌릴 수 있음', async () => {
+  const t = await open('today')
+  t.act.list([{ id: 'a', t: '하나' }, { id: 'b', t: '둘' }])
+  t.press()
+  assert.deepEqual(t.s.list.map(x => !!x.done), [true, false])
+  assert.equal(t.press(), '다 했음')
+  assert.equal(t.press(), null)
+  t.act.flip('a')
+  assert.deepEqual(t.s.list.map(x => !!x.done), [false, true])
+})
+test('순서: 명단이 있으면 저절로 채워지고, 섞어도 사람이 그대로', async () => {
+  const t = await open('order', { people: ['가', '나', '다', '라'] })
+  t.press()
+  assert.deepEqual(t.s.out.map(x => x.t).sort(), ['가', '나', '다', '라'])
+  assert.equal(t.press(), '첫 차례')
+  assert.equal(t.s.cur, 0)
+  t.act.edit(); t.act.set({ step: true }); t.press()
+  assert.equal(t.press(), '1번 열기')
+  assert.equal(t.s.open, 1)
+})
+test('숫자: 안 겹치고 범위 안. 모자라면 남은 만큼', () => {
+  const s = { lo: 1, hi: 45, n: 6, used: [], skip: false, dup: false }
+  for (let i = 0; i < 200; i++) { const out = draw(s); assert.equal(new Set(out).size, 6); assert.ok(out.every(x => x >= 1 && x <= 45)) }
+  assert.deepEqual(draw({ ...s, lo: 5, hi: 3, n: 9 }).sort(), [3, 4, 5])
+  assert.deepEqual(draw({ ...s, hi: 3, n: 3, skip: true, used: [1, 3] }), [2])
+  assert.deepEqual(draw({ ...s, hi: 1, n: 1, skip: true, used: [1] }), [])
+  assert.equal(new Set(draw({ ...s, hi: 1e6, n: 30 })).size, 30)
+  assert.equal(draw({ ...s, hi: 2, n: 9, dup: true }).length, 9)
+})
+test('숫자: 나온 수 빼기는 다 나올 때까지 안 겹침', async () => {
+  const t = await open('number')
+  t.act.set({ lo: 1, hi: 4, n: 2, skip: true })
+  t.press(); t.tick(later(5e3)); const one = t.s.out
+  t.press(); t.tick(later(5e3))
+  assert.deepEqual([...one, ...t.s.out].sort(), [1, 2, 3, 4])
+  assert.equal(t.press(), '처음부터')
+  assert.deepEqual(t.s.used, [])
+})
+test('숫자 자리: 폭과 높이를 넘지 않음', () => {
+  for (const n of [1, 2, 5, 6, 20, 30]) { const g = grid(n, 1700, 700, 1.3, 90); assert.ok(g.cols * g.rows >= n); assert.ok(g.fs * 1.3 * g.cols + 90 * (g.cols - 1) <= 1701) }
+})
+test('동전: 3판 2승이면 먼저 두 번, 그 뒤에는 새 판', async () => {
+  const t = await open('coin')
+  t.act.set({ best: 3 })
+  let n = 0
+  while (!['a', 'b'].some(k => t.s.res.filter(x => x === k).length === 2)) { t.press(); t.tick(later(5e3)); n++ }
+  assert.ok(n >= 2 && n <= 3)
+  assert.equal(t.press(), '다시 던지기')
+  assert.equal(t.s.res.length, 1)
+})
+test('주사위: 면 수 안에서 나오고, 도는 중에는 못 누름', async () => {
+  const t = await open('dice')
+  t.act.shape({ n: 6, faces: 20 })
+  for (let i = 0; i < 50; i++) { t.press(); assert.equal(t.press(), null); assert.ok(t.s.vals.length === 6 && t.s.vals.every(x => x >= 1 && x <= 20)); t.tick(later(9e3)) }
+})
+test('카드: "꽝*8" 은 여덟 장, 100장까지', () => {
+  assert.deepEqual(cardsOf([{ t: '꽝*3' }, { t: '벌칙 x 2' }, { t: '면제' }, { t: ' ' }]), ['꽝', '꽝', '꽝', '벌칙', '벌칙', '면제'])
+  assert.equal(cardsOf([{ t: '꽝*999' }]).length, 100)
+})
+test('카드: 안 뒤집은 칸은 방송 화면에 안 가고, 채팅이 고른 칸이 뒤집힘', async () => {
+  const t = await open('card')
+  t.act.list([{ id: 'a', t: '꽝*3' }, { id: 'b', t: '비밀벌칙' }])
+  t.press()
+  assert.equal(t.view.open.length, 0)
+  assert.equal(t.view.deck, undefined)
+  t.press()
+  t.say('가', '3'); t.say('나', '3번'); t.say('다', '1'); t.say('라', '99')
+  t.tick(later(13e3))
+  assert.deepEqual(t.s.open, [2])
+  t.press(); t.say('가', '3'); t.tick(later(13e3))
+  assert.equal(t.s.open.length, 2)
+  t.act.all()
+  assert.equal(new Set(t.s.open).size, 4)
+})

@@ -1,0 +1,84 @@
+// 숫자 뽑기. 왼쪽부터 하나씩 멈춤
+import { html, Frame, Win, Edit, u, fit, useStage, useNow, px } from '../kit/ui.mjs'
+import { randInt, shuffle, seeded, newSeed } from '../lib/rand.mjs'
+
+const FIRST = 900
+const GAP = 520
+export const span = s => [Math.min(s.lo, s.hi), Math.max(s.lo, s.hi)]
+/** lo 에서 hi 까지 n 개. dup 이면 겹쳐도 됨. 남은 수가 모자라면 있는 만큼만 */
+export function draw(s) {
+  const [lo, hi] = span(s)
+  if (s.dup) return Array.from({ length: s.n }, () => lo + randInt(hi - lo + 1))
+  const used = new Set(s.skip ? s.used : [])
+  const n = Math.min(s.n, hi - lo + 1 - used.size)
+  if (n < 1) return []
+  // 범위가 아주 넓으면 다 늘어놓지 않고 겹치지 않을 때까지 뽑음
+  if (hi - lo > 5000) { const out = new Set(); while (out.size < n) { const x = lo + randInt(hi - lo + 1); if (!used.has(x)) out.add(x) } return [...out] }
+  return shuffle(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).filter(x => !used.has(x))).slice(0, n)
+}
+/** 칸이 가장 커지는 줄 수 */
+export function grid(n, w, h, em, gap) {
+  let best = { fs: 0 }
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols)
+    const fs = Math.min((w - (cols - 1) * gap) / cols / em, (h - (rows - 1) * gap * .5) / rows / .9)
+    if (fs > best.fs * 1.02) best = { fs, cols, rows }
+  }
+  return best
+}
+
+export default {
+  id: 'number',
+  save: ['lo', 'hi', 'n', 'dup', 'sort', 'skip'],
+  init: () => ({ lo: 1, hi: 45, n: 6, dup: false, sort: false, skip: false, out: [], used: [], at: 0, seed: 1, phase: 'idle' }),
+  demo: () => ({ lo: 1, hi: 45, n: 6, dup: false, sort: false, skip: false, out: [7, 23, 41, 12, 38, 3], used: [], at: Date.now() - 1000, seed: 5, phase: 'run' }),
+  tick: (s, now, room, act) => { if (s.phase !== 'run' || now < s.at + FIRST + (s.out.length - 1) * GAP) return s; act.sfx.hit(); return { ...s, phase: 'done' } },
+  acts: ({ get, set }) => ({
+    go() { const s = get(); const out = draw(s); if (!out.length) return; set({ out: s.sort ? out.toSorted((a, b) => a - b) : out, used: s.skip ? [...s.used, ...out] : [], at: Date.now(), seed: newSeed(), phase: 'run' }) },
+    end: (k, t) => { const n = parseInt(t.replace(/[^\d-]/g, ''), 10); set({ [k]: Number.isFinite(n) ? Math.max(-999999, Math.min(999999, n)) : 0, phase: 'idle', out: [], used: [] }) },
+    reset: () => set({ phase: 'idle', out: [], used: [] }),
+  }),
+  bar(s, a) {
+    const [lo, hi] = span(s)
+    const left = s.dup ? Infinity : hi - lo + 1 - (s.skip ? s.used.length : 0)
+    return {
+      left: [{ icon: 'reset', tip: '처음으로', on: a.reset, off: s.phase === 'idle' && !s.used.length }],
+      main: left < 1 ? { label: '처음부터', on: a.reset } : { label: s.phase === 'idle' ? '뽑기' : '한 번 더', on: a.go, off: s.phase === 'run' },
+      opts: [
+        { label: '몇 개', v: s.n, step: { min: 1, max: 30 }, on: n => a.set({ n, ...(s.phase === 'done' ? { phase: 'idle', out: [] } : {}) }) },
+        { label: '나온 수 빼기', v: s.skip, on: skip => a.set({ skip, used: skip ? s.out : [], ...(skip ? { dup: false } : {}) }) },
+        { label: '같은 수 또 나옴', v: s.dup, on: dup => a.set({ dup, ...(dup ? { skip: false } : {}) }) },
+        { label: '작은 수부터', v: s.sort, on: sort => a.set({ sort }) },
+      ],
+    }
+  },
+  line: v => [{ t: `${v.lo} ~ ${v.hi}`, v: v.phase === 'done' ? v.out.slice(0, 10).join('  ') : v.phase === 'run' ? '뽑는 중' : `${v.n}개`, on: v.phase === 'done' }],
+  Stage({ v, act }) {
+    const S = useStage()
+    const now = useNow(v.phase === 'run', 60)
+    const [lo, hi] = span(v)
+    const big = v.phase === 'idle'
+    const range = html`<${Edit} value=${String(v.lo)} on=${act && (t => act.end('lo', t))} max=${7} label="부터" /><span class="d3"> ~ </span><${Edit} value=${String(v.hi)} on=${act && (t => act.end('hi', t))} max=${7} label="까지" />`
+    const count = v.n > 1 && html`<span class="d2">${v.n}개</span>`
+    const left = v.skip && html`남은 수 ${(hi - lo + 1 - v.used.length).toLocaleString('ko-KR')}`
+    if (big) return html`<${Frame} title=${html`<span class="d2">숫자 뽑기</span>`} side=${count}><div class="huge"><div style=${`font-size:${u(fit(`${v.lo} ~ ${v.hi}`, S.bw * .97, S.bh * .9, 0, 600, -.045))}`}>${range}</div></div><//>`
+    if (v.phase === 'done' && v.out.length === 1) return html`<${Win} t=${String(v.out[0])} title=${range} side=${left} />`
+    const stop = v.phase === 'done' ? v.out.length : Math.max(0, Math.floor((now - v.at - FIRST) / GAP) + 1)
+    const wide = Math.max(String(lo).length, String(hi).length)
+    const gap = S.mini ? 40 : 90
+    const area = S.ah
+    const g = grid(v.out.length, S.bw, area, wide * .6 + .04, gap)
+    const fs = Math.min(g.fs, area / .84)
+    // 도는 동안 보이는 수. 씨앗이 같아 두 화면이 같음
+    const beat = Math.floor((now - v.at) / 90)
+    return html`<${Frame} area flip=${v.phase === 'done'} title=${range} side=${left || count}>
+      <div class="t-number" style=${`grid-template-columns:repeat(${g.cols},minmax(0,1fr));gap:${u(gap * .5)} ${u(gap)};font-size:${u(fs)};height:${u(area)}`}>${v.out.map((x, i) => (i < stop
+        ? html`<b key=${'d' + i} class="pin"><span class=${v.phase === 'run' && i === stop - 1 ? 'hit' : ''}>${x}</span></b>`
+        : html`<b key=${'r' + i} class="d3">${lo + Math.floor(seeded(v.seed + i * 977 + beat * 31)() * (hi - lo + 1))}</b>`))}</div><//>`
+  },
+  css: px(`
+.t-number { display: grid; align-content: center; }
+.t-number b { line-height: .9; letter-spacing: -.045em; font-weight: 600; margin-left: -.03em; white-space: nowrap; }
+.t-number .hit { display: inline-block; box-shadow: 0 0 0 .06em var(--key); }
+`),
+}
