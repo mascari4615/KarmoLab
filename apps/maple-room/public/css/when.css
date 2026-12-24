@@ -20,7 +20,7 @@
 #home .w-tops .av{flex:none;width:28px;height:28px;font-size:12px}
 .w-tops b{min-width:0;font-size:16px;overflow-wrap:anywhere;line-height:1.2}
 .w-list{list-style:none;margin:0;padding:0}
-.w-list li{position:relative;display:grid;grid-template-columns:20px 44px 200px minmax(0,1fr) 116px 130px;gap:16px;align-items:center;min-height:76px;border-top:1px solid var(--line)}
+.w-list li{position:relative;display:grid;grid-template-columns:20px 44px 200px minmax(0,1fr) 116px 156px;gap:16px;align-items:center;min-height:76px;border-top:1px solid var(--line)}
 .w-list.plain li{grid-template-columns:20px 44px 200px minmax(0,1fr) 116px}
 .w-list li:hover{background:color-mix(in srgb,var(--surface-2) 60%,transparent)}
 .w-list>li>i{font-style:normal;font-weight:700;color:var(--fg-3)}
@@ -31,7 +31,7 @@
 .w-list small{display:block;color:var(--fg-2);font-size:14px}
 .w-list li>b{font-size:26px;font-weight:780;letter-spacing:-.035em;text-align:right;white-space:nowrap}
 .w-list .top>i,.w-list .top>b{color:var(--acc)}
-.w-list .was{text-align:right}
+.w-list .was{text-align:right;white-space:nowrap}
 .w-list .was b{margin-left:6px;font-size:11px;color:var(--fg-3)}
 .w-list .was.up b{color:var(--up)}
 .w-bars{display:flex;align-items:flex-end;gap:2px;height:44px}
