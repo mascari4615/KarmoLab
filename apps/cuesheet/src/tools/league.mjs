@@ -99,7 +99,7 @@ export default {
         { btn: '명단으로 채우기', icon: 'people', off: named(room.people).length < 3 || named(room.people).length > 10, on: a.fill },
       ],
     }
-    const zero = { btn: '처음부터', icon: 'reset', on: a.again }
+    const zero = { btn: '처음으로', icon: 'reset', on: a.again }
     if (s.phase === 'end') return s.table ? { main: { label: '새 리그', on: a.again }, left: [{ icon: 'trophy', tip: '우승', on: () => a.set({ table: false }) }] } : { main: { label: '순위 보기', on: () => a.set({ table: true }) }, opts: [zero] }
     const g = s.games.find(x => x.id === s.at)
     const even = !s.draw && g.x === g.y
@@ -113,14 +113,14 @@ export default {
 
   Stage({ v, act }) {
     const S = useStage()
-    const title = html`<${Field} v=${v} act=${act} k=title hint="리그전" max=${30} cls="cut" />`
+    const title = html`<${Field} v=${v} act=${act} k=title def="리그전" max=${30} cls="cut" />`
     if (v.phase === 'edit') return html`<${Ready} v=${v} act=${act} title=${title} />`
     if (v.phase === 'end' && !v.table) return html`<${Win} title=${title} t=${v.win.join(', ')} sub="우승" />`
     if (v.phase === 'end') return html`<${Frame} area cls="t-league" title=${title}><${Table} v=${v} act=${act} w=${S.bw} h=${S.ah} /><//>`
     const now = (w, h) => html`<${Now} v=${v} act=${act} w=${w} h=${h} />`
     return html`<${Frame} area cls="t-league" title=${title} side=${v.rest > 0 && `남은 경기 ${v.rest}`} right=${v.off && `쉬는 팀 ${v.off}`}>
       ${S.mini ? now(S.bw, S.ah) : S.tall ? html`<${Split} at=${.42} a=${now} b=${(w, h) => html`<${Table} v=${v} act=${act} w=${w} h=${h} />`} />`
-        : html`<${Split} at=${.57} a=${(w, h) => html`<${Table} v=${v} act=${act} w=${w} h=${h} />`} b=${now} />`}<//>`
+        : html`<${Split} at=${Math.max(...v.rows.map(t => em(t.t))) > 7 ? .54 : .57} a=${(w, h) => html`<${Table} v=${v} act=${act} w=${w} h=${h} />`} b=${now} />`}<//>`
   },
 
   side: { icon: 'list', tip: '모든 경기' },
@@ -161,7 +161,6 @@ export default {
 .tall .t-league .now > *, .mini .t-league .now > * { padding-left: var(--pad); }
 .mini .t-league .now { margin-bottom: -40u; }
 .t-league .nx { list-style: none; margin: 0; padding: 0; overflow: hidden; color: var(--fg2); letter-spacing: -.03em; }
-.t-league .nx.long { mask: linear-gradient(#000 calc(100% - 1.4em), transparent); }
 .t-league .nx li { display: grid; align-items: center; }
 `),
 }
@@ -198,7 +197,7 @@ function Table({ v, act, w, h }) {
   return html`<ul ref=${ref} class="tb" style=${style}>
     <li class="hd" style=${`height:${u(top)}`}><i /><i />${col.map(x => html`<i key=${x[1]}>${x[0]}</i>`)}</li>
     ${v.rows.map(t => html`<li key=${t.id} data-k=${t.id} class=${v.phase === 'end' && t.at === 1 ? 'inv' : ''} style=${`height:${u(rowH)}`}><i>${t.at}</i>
-      <${Edit} value=${t.t} on=${act && (x => act.name(t.id, x))} label="팀 이름" max=${12} cls="cut nm" style=${`font-size:${u(fit(t.t, w - (need(col) - no) * k * fs - no * fs - 10, fs, 45, 600, -.03))}`} />
+      <${Edit} value=${t.t} on=${act && (x => act.name(t.id, x))} label="팀 이름" max=${12} cls="cut nm" style=${`font-size:${u(fit(t.t, w - (need(col) - no) * k * fs - no * fs - 10, fs, 48, 600, -.03))}`} />
       ${col.map(([, x]) => html`<i key=${x}>${x === 'diff' && t.diff > 0 ? '+' : ''}${t[x]}</i>`)}</li>`)}</ul>`
 }
 const em = t => width100(t, 600, -.03) / 100
@@ -208,16 +207,17 @@ function Now({ v, act, w, h }) {
   const S = useStage()
   const n = v.now
   const H = S.mini ? h : Math.min(h * (v.next.length ? .56 : .7), 420)
-  const fs = H * .5 * .74
-  const name = Math.min(...[n.a, n.b].map(t => fit(t, w - fs * 1.25 - 40, H * .21, 48)))
+  // 두 점수는 늘 같은 크기. 한쪽만 세 자리여도 이긴 쪽이 더 작아 보이지 않게
+  const fs = H * .5 * .74 * (Math.max(n.x, n.y) > 99 ? .62 : 1)
+  const name = Math.min(...[n.a, n.b].map(t => fit(t, w - fs * (Math.max(n.x, n.y) > 99 ? 1.9 : 1.25) - 40, H * .21, S.mini ? 34 : 48)))
   const one = (t, x, y, i) => html`<${act ? 'button' : 'div'} type=${act && 'button'} class=${x < y ? 'low' : ''} aria-label=${act && `${t} 1점`} onClick=${act && (e => { if (e.detail) e.currentTarget.blur(); act.add(i) })} onContextMenu=${act && (e => { e.preventDefault(); act.add(i, -1) })}>
-    <span class="cut" style=${`font-size:${u(name)}`}>${t}</span><b style=${`font-size:${u(Math.min(fs, x > 99 ? fs * .62 : fs))}`}><span key=${x} class=${S.still ? '' : 'pin'} style="display:inline-block">${x}</span></b><//>`
+    <span class="cut" style=${`font-size:${u(name)}`}>${t}</span><b style=${`font-size:${u(fs)}`}><span key=${x} class=${S.still ? '' : 'pin'} style="display:inline-block">${x}</span></b><//>`
   const gap = 44
   return html`<div class="now inv" style=${`height:${u(H + (S.mini ? 40 : 0))}`}>${one(n.a, n.x, n.y, 0)}${one(n.b, n.y, n.x, 1)}</div>
     ${!S.mini && html`<div style=${`margin-top:${u(gap)}`}><${Next} v=${v} w=${w} h=${h - H - gap} max=${56} /></div>`}`
 }
 
-/** 다음 경기들 */
+/** 다음 경기들. 넘치면 온 줄까지만. 몇 경기 남았는지는 위에 있음 */
 function Next({ v, w, h, max }) {
   const S = useStage()
   const n = v.next.length
@@ -225,5 +225,5 @@ function Next({ v, w, h, max }) {
   const fs = Math.max(S.mini ? 34 : 48, Math.min(max, (h / Math.max(1, n)) * .66, w / (a + b + 1)))
   const rowH = fs * 1.4
   const one = Math.max(w / 2, Math.min(w - (b + .2) * fs, (a + .8) * fs))
-  return html`<ul class=${'nx' + (n * rowH > h + 2 ? ' long' : '')} style=${`height:${u(Math.min(h, n * rowH))};font-size:${u(fs)}`}>${v.next.map(g => html`<li key=${g.id} style=${`height:${u(rowH)};grid-template-columns:${u(one)} minmax(0,1fr)`}>${[g.a, g.b].map((t, i) => html`<span key=${i} class="cut" style=${`font-size:${u(fit(t, (i ? w - one : one) - fs * .2, fs, S.mini ? 35 : 45, 600, -.03))}`}>${t}</span>`)}</li>`)}</ul>`
+  return html`<ul class="nx" style=${`font-size:${u(fs)}`}>${v.next.slice(0, Math.max(1, Math.floor((h + 2) / rowH))).map(g => html`<li key=${g.id} style=${`height:${u(rowH)};grid-template-columns:${u(one)} minmax(0,1fr)`}>${[g.a, g.b].map((t, i) => html`<span key=${i} class="cut" style=${`font-size:${u(fit(t, (i ? w - one : one) - fs * .2, fs, S.mini ? 34 : 48, 600, -.03))}`}>${t}</span>`)}</li>`)}</ul>`
 }

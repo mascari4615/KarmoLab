@@ -1,8 +1,9 @@
-// 응원 채우기. 채팅이 칠 때마다 화면이 아래부터 차오르고, 다 차면 뒤집히며 하나 셈. 채팅이 많든 적든 스무 줄에서 몇백 줄까지 저절로 맞춤
+// 응원 게이지. 채팅이 칠 때마다 화면이 아래부터 차오르고, 다 차면 뒤집히며 하나 셈. 채팅이 많든 적든 스무 줄에서 몇백 줄까지 자동으로 맞춤
 import { html, Fill, Frame, Field, Num, useStage, u, fit, px } from '../kit/ui.mjs'
 import { plain } from '../lib/words.mjs'
 
 const FULL = 2200
+const ANY = '아무 말'
 const AIM = 25e3   // 한 번 채우는 데 걸리게 할 시간
 
 export default {
@@ -34,23 +35,17 @@ export default {
   }),
   bar: (s, a) => ({
     main: s.phase === 'run' ? { label: '그만', on: a.stop } : { label: '시작', on: a.start },
-    right: [{ icon: 'reset', tip: '횟수를 0으로', on: a.zero, off: !s.times }],
+    left: [{ icon: 'reset', tip: '처음으로', on: a.zero, off: !s.times }],
   }),
-  line: v => [{ t: v.word.trim() || v.title.trim() || '응원', v: v.times + '번', p: v.n / v.need, on: true }],
+  line: v => [{ t: v.phase === 'run' ? `채팅에 ${v.word.trim() || ANY}` : v.title.trim() || '응원 게이지', v: v.times + '번', p: v.n / v.need, on: true }],
   Stage({ v, act }) {
     const S = useStage()
-    const word = v.word.trim() || '아무 말'
-    const body = html`<${Frame} area title=${html`<${Field} v=${v} act=${act} k=title hint="응원 채우기" max=${30} cls="cut" />`} side=${v.times > 0 && html`<${Num} v=${v.times} />번 채움`}>
-      <div class="w"><p>${v.phase === 'run' || v.word.trim() ? '채팅에' : '이 말을 치면 차오름'}</p><${Field} v=${v} act=${act} k=word hint="아무 말" max=${12} style=${`font-size:${u(fit(word, S.bw, S.h * .4))}`} />${!act && !v.word.trim() && html`<span style=${`font-size:${u(fit(word, S.bw, S.h * .4))}`}>${word}</span>`}</div><//>`
+    const body = html`<${Frame} title=${html`<${Field} v=${v} act=${act} k=title def="응원 게이지" max=${30} cls="cut" />`} side=${v.times > 0 && html`<${Num} v=${v.times} />번 채움`}>
+      <div class="call"><p>${v.phase === 'run' ? '채팅에' : '시작하면 채팅에'}</p><${Field} v=${v} act=${act} k=word cls="k" def=${ANY} max=${12} style=${`font-size:${u(fit(v.word || ANY, S.bw, S.bh * .62))};letter-spacing:-.045em;line-height:1.1`} /></div><//>`
     return html`<div class="t-cheer"><${Fill} by="y" p=${v.phase === 'run' ? v.n / v.need : 0} on=${v.phase === 'run'}>${body}<//></div>`
   },
   css: px(`
 .t-cheer, .t-cheer > .fl { position: absolute; inset: 0; }
 .t-cheer .f0 { isolation: isolate; }
-.t-cheer .w { position: absolute; left: 0; right: 0; bottom: 0; }
-.t-cheer .w p { margin: 0; font-size: 72u; color: var(--fg2); letter-spacing: -.03em; }
-.mini .t-cheer .w p { font-size: 40u; }
-.tall .t-cheer .w p { font-size: 56u; }
-.t-cheer .w .ed, .t-cheer .w span { letter-spacing: -.045em; line-height: 1.12; }
 `),
 }

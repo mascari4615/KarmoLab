@@ -11,15 +11,10 @@ export function extent(ink) {
   for (const l of ink) if (l.c !== ERASE) for (let i = 0; i < l.p.length; i++) { b[i % 2] = Math.min(b[i % 2], l.p[i]); b[2 + (i % 2)] = Math.max(b[2 + (i % 2)], l.p[i]) }
   return b[0] > b[2] ? null : b
 }
-/** 판 W x H 에 놓는 자리 { k 배율, x, y }. 높이에 맞추고, 그은 선이 옆으로 잘릴 때만 줄임
- *  into 를 주면 그림을 그 칸 [왼쪽, 위, 폭, 높이] 에 꽉 차게 */
-export function place(ink, W, H, into) {
+/** 판 W x H 에 놓는 자리 { k 배율, x, y }. 높이에 맞추고, 그은 선이 옆으로 잘릴 때만 줄임 */
+export function place(ink, W, H) {
   const b = extent(ink)
   const full = H / BOARD[1]
-  if (b && into) {
-    const k = Math.min(full * 1.3, into[2] / (b[2] - b[0] + 20), into[3] / (b[3] - b[1] + 20))
-    return { k, x: into[0] + into[2] / 2 - ((b[0] + b[2]) / 2) * k, y: into[1] + into[3] / 2 - ((b[1] + b[3]) / 2) * k }
-  }
   const [cx, cy] = [BOARD[0] / 2, BOARD[1] / 2]
   const need = b ? Math.min(W / 2 / Math.max(1, cx - b[0], b[2] - cx), H / 2 / Math.max(1, cy - b[1], b[3] - cy)) : full
   const k = need > full * .985 ? full : need * .97

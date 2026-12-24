@@ -14,8 +14,8 @@ export function readNumber(text) {
 const ko = n => n.toLocaleString('ko-KR')
 const num = t => Math.min(TOP, +String(t).replace(/\D/g, '') || 0)
 const own = s => (s.own === '' ? null : num(s.own))
-/** 시작할 수 있는지. 직접 넣은 정답이 범위 밖이면 못 시작 */
-const fine = s => s.hi > s.lo && (own(s) == null || (own(s) >= s.lo && own(s) <= s.hi))
+/** 시작할 수 없는 까닭. 없으면 '' */
+const stuck = s => (s.hi <= s.lo ? '범위가 너무 좁음' : own(s) != null && (own(s) < s.lo || own(s) > s.hi) ? '정답이 범위 밖' : '')
 
 export default {
   id: 'updown',
@@ -64,11 +64,11 @@ export default {
   // 맞힌 순간의 소리. 채팅이 상태를 바꾼 바로 뒤 한 번
   tick(s, now, room, act) { if (s.phase !== 'done' || !s.who || s.rang) return s; act.sfx.hit(); return { ...s, rang: true } },
   bar: (s, a) => ({
-    main: s.phase === 'ready' ? { label: '시작', on: a.start, off: !fine(s) } : s.phase === 'open' ? { label: '정답 공개', on: a.close } : { label: '새 게임', on: a.again },
-    left: s.phase === 'open' ? [{ icon: 'reset', tip: '처음부터', on: a.again }] : [],
+    main: s.phase === 'ready' ? stuck(s) ? { label: stuck(s), on: a.start, off: true } : { label: '시작', on: a.start } : s.phase === 'open' ? { label: '정답 공개', on: a.close } : { label: '새 게임', on: a.again },
+    left: s.phase === 'open' ? [{ icon: 'reset', tip: '처음으로', on: a.again }] : [],
     opts: [{ label: '한 사람', v: s.rule, seg: [['once', '한 번'], ['wait', '3초마다'], ['free', '계속']], on: rule => a.set({ rule }) }],
   }),
-  line: v => (v.phase === 'done' ? [{ t: v.who || '정답', v: v.ans, on: true }] : [v.phase === 'open' && v.last && { t: v.last.t, v: v.last.n + (v.last.up ? ' 업' : ' 다운') }, { v: v.a === v.b && v.phase === 'open' ? v.a : v.phase === 'open' ? `${v.a} ~ ${v.b}` : `${v.lo} ~ ${v.hi}`, on: true }]),
+  line: v => (v.phase === 'done' ? [{ t: v.who || '정답', v: v.ans, on: true }] : [v.phase === 'open' && v.last && { t: v.last.t, v: ko(v.last.n) + (v.last.up ? ' 업' : ' 다운') }, { v: v.phase !== 'open' ? `${ko(v.lo)} ~ ${ko(v.hi)}` : v.a === v.b ? ko(v.a) : `${ko(v.a)} ~ ${ko(v.b)}`, on: true }]),
 
   Stage({ v, act, s }) {
     const S = useStage()
@@ -77,30 +77,37 @@ export default {
     const ready = v.phase === 'ready'
     const [a, b] = ready ? [v.lo, v.hi] : [v.a, v.b]
     const one = !ready && a === b
-    const say = n => (ready ? String(n) : ko(n))
-    // 수, 전체 범위 띠, 방금 부른 사람을 한 덩이로
-    const [band, gap, row] = S.mini ? [54, 30, 60] : S.tall ? [130, 90, 110] : [104, 52, 100]
-    const w = n => width100(say(n).replace(/\d/g, '0'), 600, -.045) / 100
-    const fs = Math.min(S.bw * .98 / (one ? w(a) : w(a) + w(b) + .74), (S.tall ? S.bw : S.ah - band - gap * 2 - row) / .74)
+    // 수, 전체 범위 띠, 방금 부른 사람을 한 덩이로. 세로 화면은 띠 위아래로 수를 하나씩
+    const two = S.tall && !one
+    const [band, gap, row] = S.mini ? [54, 30, 60] : S.tall ? [130, 76, 110] : [104, 52, 100]
+    const w = n => width100(ko(n).replace(/\d/g, '0'), 600, -.045) / 100
+    // 쉼표 꼬리가 띠에 닿지 않게
+    const tail = Math.max(a, b) > 999 ? .13 : 0
+    const fs = Math.min(S.bw * .98 / (one ? w(a) : two ? Math.max(w(a), w(b)) : w(a) + w(b) + .74), (S.ah - band - gap * (two ? 3 : 2) - row) / ((.74 + tail) * (two ? 2 : 1)), S.tall ? S.h * .3 : S.h)
+    const dip = tail * fs
+    // 적는 칸의 폭. 1 은 다른 숫자보다 좁음
+    const box = n => (w(n) + .1 - .24 * (String(n).split('1').length - 1)) * fs
     const span = Math.max(1, v.hi - v.lo + 1)
     const wide = Math.max(.006, Math.min(1, (b - a + 1) / span))
     // 이름이 길면 이름만 작게
-    const tail = v.last && width100(ko(v.last.n) + (v.last.up ? '업' : '다운'), 600, -.03) / 100 + .7
-    const name = v.last && fit(v.last.t, S.bw - tail * row * .9, row * .9, row * .56, 600, -.03)
-    const cell = (n, k, label) => (ready && act ? html`<${Edit} value=${String(n)} on=${act[k]} label=${label} max=${9} onBlur=${act.sort} style=${`width:${u((w(n) + .1) * fs)}`} />` : html`<span><${Num} v=${n} /></span>`)
-    return html`<${Frame} area cls="t-updown" title="업다운" side=${ready && act && html`<${Secret} value=${s?.own ?? ''} on=${act.own} hint="무작위" max=${9} />`}>
+    const said = v.last && width100(ko(v.last.n) + (v.last.up ? '업' : '다운'), 600, -.03) / 100 + .7
+    const name = v.last && fit(v.last.t, S.bw - said * row * .9, row * .9, row * .56, 600, -.03)
+    const cell = (n, k, label) => (ready && act ? html`<${Edit} value=${ko(n)} on=${act[k]} label=${label} max=${11} onBlur=${act.sort} style=${`width:${u(box(n))}`} />` : html`<span><${Num} v=${n} /></span>`)
+    const row1 = x => html`<div class="n" style=${`font-size:${u(fs)}`}>${x}</div>`
+    return html`<${Frame} area cls="t-updown" title="업다운" say="채팅에 숫자" side=${ready && act && html`<${Secret} value=${s?.own ?? ''} on=${act.own} hint="무작위" max=${9} />`}>
       <div class="all">
-        <div class="n" style=${`font-size:${u(fs)}`}>${cell(a, 'lo', '가장 작은 수')}${!one && html`<i>~</i>${cell(b, 'hi', '가장 큰 수')}`}</div>
-        <i class="rng" style=${`height:${u(band)};margin-block:${u(gap)}`}><s style=${`left:${Math.max(0, Math.min(1 - wide, (a - v.lo) / span)) * 100}%;width:${wide * 100}%`} /></i>
-        <p style=${`font-size:${u(row * .9)};height:${u(row)}`}>${ready || !v.last ? '채팅에 숫자' : html`<span class="cut" style=${`font-size:${u(name)}`}>${v.last.t}</span><b>${ko(v.last.n)}</b><b class="w">${v.last.up ? '업' : '다운'}</b>`}</p>
+        ${row1(html`${cell(a, 'lo', '가장 작은 수')}${!one && !two && html`<i>~</i>${cell(b, 'hi', '가장 큰 수')}`}`)}
+        <i class="rng" style=${`height:${u(band)};margin-block:${u(gap + dip)} ${u(gap)}`}><s style=${`left:${Math.max(0, Math.min(1 - wide, (a - v.lo) / span)) * 100}%;width:${wide * 100}%`} /></i>
+        ${two && row1(cell(b, 'hi', '가장 큰 수'))}
+        <p style=${`font-size:${u(row * .9)};height:${u(row)};${two ? `margin-top:${u(gap + dip)}` : ''}`}>${ready ? '채팅에 숫자' : v.last && html`<span class="cut" style=${`font-size:${u(name)}`}>${v.last.t}</span><b>${ko(v.last.n)}</b><b class="w">${v.last.up ? '업' : '다운'}</b>`}</p>
       </div>
     <//>`
   },
   css: px(`
 .t-updown .all { position: absolute; inset: 0; display: grid; align-content: center; }
-.t-updown .n { white-space: nowrap; letter-spacing: -.045em; line-height: .74; margin-left: -.035em; transition: font-size .35s var(--ease); }
+.t-updown .n { font-variant-numeric: proportional-nums; white-space: nowrap; letter-spacing: -.045em; line-height: .74; margin-left: -.035em; transition: font-size .35s var(--ease); }
 .t-updown .n i { font-style: normal; color: var(--fg3); font-size: .72em; margin: 0 .16em; position: relative; top: -.06em; }
-.t-updown .n .ed { field-sizing: fixed; padding: 0; margin: 0 -.1em 0 0; height: .74em; vertical-align: baseline; }
+.t-updown .n .ed { field-sizing: fixed; padding: 0; margin: -.15em -.1em -.15em 0; height: 1.04em; line-height: 1.04em; vertical-align: baseline; }
 .t-updown .rng { position: relative; display: block; margin-inline: calc(var(--pad) * -1); background: var(--fill); }
 .t-updown .rng s { position: absolute; top: 0; bottom: 0; background: var(--key); transition: left .5s var(--ease), width .5s var(--ease); }
 .t-updown p { display: flex; align-items: center; gap: .32em; line-height: 1; letter-spacing: -.03em; color: var(--fg2); min-width: 0; white-space: nowrap; }

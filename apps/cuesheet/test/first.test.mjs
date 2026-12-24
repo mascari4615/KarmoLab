@@ -85,3 +85,10 @@ test('2,000명이 한꺼번에 쳐도 정원만 남고 긴 이름도 그대로',
   assert.equal(t.view.early, 1000)
   assert.ok(JSON.stringify(t.view).length < 3000)
 })
+test('받는 중 표시는 열린 동안에만. 세는 동안 채팅은 부정 출발로 셈', async () => {
+  const [t, at] = await go()
+  assert.equal(t.d.open(t.s), true); assert.equal(t.d.sig(t.s), false)
+  t.tick(at); assert.equal(t.d.sig(t.s), true)
+  t.say('가', '!손', { at: at + 1 }); t.press()
+  assert.equal(t.d.open(t.s), false); assert.equal(t.d.sig(t.s), false)
+})

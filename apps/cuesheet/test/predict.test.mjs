@@ -107,3 +107,8 @@ test('누가 무엇을 골랐는지는 방송 화면에 안 감. 이천 명도 �
   const many = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => ['u' + i, 0]))
   assert.equal(Object.keys(settle(t.s.sc, many, {}, 0)).length, 2000)
 })
+test('한 칸만 남아도 두 칸으로 시작. 예시는 쓴 말과 안 겹침', async () => {
+  const t = await open('predict')
+  t.act.opts([{ id: 'a', t: '진다' }]); t.press()
+  assert.deepEqual(t.s.opts.map(o => o.t), ['진다', '이긴다'])
+})

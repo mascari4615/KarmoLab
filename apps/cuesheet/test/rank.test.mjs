@@ -91,6 +91,7 @@ test('2,000명이어도 200줄까지, 방송에는 40줄까지', async () => {
   t.act.fill()
   assert.equal(t.s.rows.length, 200)
   assert.equal(t.view.rows.length, 40)
+  assert.equal(t.view.all, t.s.rows.length)
   t.press()
   assert.equal(t.s.rows.length, 200)
 })

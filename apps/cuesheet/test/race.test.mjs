@@ -55,7 +55,7 @@ test('결승선에 닿으면 멈추고, 잠깐 뒤 결과. 그사이 채팅은 �
 test('일찍 끝내면 앞선 사람, 같으면 먼저 닿은 사람', async () => {
   const t = await go(['가', '나', '다'])
   t.say('다', 'ㄱ', { at: 1000 }); t.say('나', 'ㄱ', { at: 1100 })
-  assert.equal(t.press(), '끝내기')
+  assert.equal(t.press(), '그만')
   assert.deepEqual(t.view.runs.map(r => r.t), ['다', '나', '가'])
   assert.deepEqual(ranked([{ n: 1, at: 5 }, { n: 2, at: 9 }, { n: 2, at: 7 }]).map(r => r.i), [2, 1, 0])
 })
@@ -123,4 +123,19 @@ test('연습 채팅은 주자들이 치고, 40초 안에 끝남', async () => {
   assert.ok(k / 14 > 8 && k / 14 < 40, String(k / 14))
   assert.equal(race.say({ ...race.init(), phase: 'join' }, () => 0), '!달려')
   for (const phase of ['idle', 'done']) assert.equal(race.say({ ...race.init(), phase }, () => .5), null)
+})
+test('말 이름을 하나만 쓰면 나머지는 예시로 채워 출발', async () => {
+  const t = await open('race')
+  t.act.set({ mode: 'cheer' })
+  t.act.horses(t.s.horses.map((x, i) => ({ ...x, t: i === 1 ? '초코' : '' })))
+  assert.equal(t.press(), '출발')
+  const names = t.s.runs.map(r => r.t)
+  assert.ok(names.length > 1 && names[1] === '초코' && new Set(names).size === names.length, String(names))
+})
+test('자리가 다 차면 채팅에 칠 말도 내려감', async () => {
+  const t = await open('race')
+  t.press()
+  assert.equal(race.open(t.s), true)
+  for (let i = 0; i < 12; i++) t.say('사람' + i, '!달려')
+  assert.equal(race.open(t.s), false)
 })

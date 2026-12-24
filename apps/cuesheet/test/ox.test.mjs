@@ -38,7 +38,7 @@ test('마감 전에는 마음을 바꿀 수 있고 같은 답은 한 번만 셈'
   t.press(); t.say('가', 'O'); t.say('가', 'O'); t.say('가', 'X'); t.say('가', 'x')
   assert.deepEqual(t.view.n, [0, 1])
 })
-test('시간이 다 되면 저절로 정답. 방송이 늦는 만큼 더 받고 그 뒤에는 안 받음', async () => {
+test('시간이 다 되면 자동으로 정답. 방송이 늦는 만큼 더 받고 그 뒤에는 안 받음', async () => {
   const t = await ready()
   t.press(); t.say('가', 'O')
   t.tick(later(10500)); assert.equal(t.s.phase, 'open')
@@ -123,13 +123,17 @@ test('넣은 문제가 먼저 나오고, 다 내면 처음 문제부터. 빈 문
   assert.equal(t.view.t, '내 문제')
   assert.equal(t.view.left, 1)
 })
-test('문제가 하나도 없으면 못 누름. 하는 중에 지워도 화면은 그대로', async () => {
+test('문제를 다 지워도 막히지 않고 기본 문제로. 하는 중에 지워도 화면은 그대로', async () => {
   const t = await ready()
   t.press(); t.act.list([])
   assert.equal(t.view.t, '하나')
   t.say('가', 'O'); t.press()
-  assert.equal(t.press(), null)
-  t.act.again(); assert.equal(t.press(), null)
+  assert.equal(t.press(), '다음 문제')
+  assert.ok(DATA.some(x => x[0] === t.view.t))
+  assert.equal(t.view.left, 1)
+  t.act.list([]); t.act.again()
+  assert.equal(t.press(), '시작')
+  assert.equal(t.s.qs.length, DATA.length)
 })
 test('남은 사람을 추첨 명단으로', async () => {
   const t = await ready()

@@ -1,6 +1,7 @@
 // 별점. 채팅이 준 점수의 평균이 화면 가득. 다음 것으로 넘어가면 지난 것은 순위에 쌓임
 import { html, Frame, Field, Edit, Num, Rows, IcBtn, u, fit, newId, useStage, px } from '../kit/ui.mjs'
 import { norm } from '../lib/tally.mjs'
+import { titleFit } from '../lib/title.mjs'
 
 const KEEP = 60
 const one = n => n.toFixed(1)
@@ -27,7 +28,7 @@ const table = s => [...(s.phase === 'done' ? [line(s)] : []), ...s.past].map(x =
 export default {
   id: 'rate',
   digits: true,
-  // votes { 사람: 점수 }, mine 진행자 점수 (쓴 그대로), past 지난 것 [{ id, t, n, avg, max, mine }], nextAt 다음으로 넘어온 때
+  // votes { 사람: 점수 }, mine 스트리머 점수 (쓴 그대로), past 지난 것 [{ id, t, n, avg, max, mine }], nextAt 다음으로 넘어온 때
   init: () => ({ title: '', max: 5, votes: {}, mine: '', phase: 'edit', past: [], table: false, nextAt: 0 }),
   demo: () => ({
     title: '민트초코', max: 5, mine: '4.5', phase: 'open', table: false, nextAt: 0,
@@ -79,23 +80,27 @@ export default {
       right: [list && s.phase !== 'open' && { word: '순위', tip: '지금까지 평가한 것', hot: s.table, on: a.table }],
       opts: [
         { label: '만점', v: s.max, seg: [[5, '5점'], [10, '10점']], on: max => a.set({ max, ...(s.phase !== 'edit' && { votes: {}, phase: 'edit' }) }) },
-        { btn: '순위 비우기', icon: 'trash', off: !s.past.length, on: a.clear },
+        { btn: '순위 지우기', icon: 'trash', off: !s.past.length, on: a.clear },
       ],
     }
   },
 
   line(v) {
     if (v.table) return v.list.slice(0, 2).map((x, i) => ({ t: x.t, v: one(x.avg), on: !i }))
-    return [{ t: v.title.trim() || '별점', v: v.n ? one(v.avg) : `1 ~ ${v.max}`, p: v.n ? v.avg / v.max : null, on: v.n > 0 }, v.mine && { t: '나', v: v.mine }]
+    return [{ t: v.title.trim() || '별점', v: v.n ? one(v.avg) : `1 ~ ${v.max}`, p: v.n ? v.avg / v.max : null, on: v.n > 0 }, v.mine && { t: '스트리머', v: v.mine }]
   },
 
   Stage({ v, act, s }) {
     const S = useStage()
     if (v.table) return html`<${Table} v=${v} act=${act} />`
     const done = v.phase === 'done'
-    const title = html`<${Field} v=${v} act=${act} k=title hint="무엇을 평가할까" max=${30} cls="cut" auto=${!!act && v.phase === 'edit' && Date.now() - s.nextAt < 800} onKey=${e => { if (e.key === 'Enter' && v.phase === 'edit') { e.target.blur(); act.start() } }} />`
-    const side = v.phase !== 'edit' && (act ? html`<span class="me">${s.mine && html`<em>나</em>`}<${Edit} value=${s.mine} on=${mine => act.set({ mine })} hint="내 점수" max=${4} /></span>` : v.mine && html`<span class="me"><em>나</em>${v.mine}</span>`)
-    if (!v.n) return html`<${Frame} cls="t-rate" title=${title} side=${side}><div class="call"><p>채팅에</p><span class=${'big' + (v.phase === 'edit' ? ' d3' : '')} style=${`font-size:${u(fit('1 ~ ' + v.max, S.bw, S.bh * .62))}`}>1 ~ ${v.max}</span></div><//>`
+    const edit = v.phase === 'edit'
+    const say = `채팅에 1에서 ${v.max}`
+    const title = html`<${Field} v=${v} act=${act} k=title ...${act && edit ? { hint: '무엇을 평가할까' } : { def: '별점' }} max=${30} cls="cut" style=${titleFit(S, v.title.trim() || '무엇을 평가할까', { say })} auto=${!!act && edit && Date.now() - s.nextAt < 800} onKey=${e => { if (e.key === 'Enter' && edit) { e.target.blur(); act.start() } }} />`
+    // 스트리머의 점수. 채팅 평균과 헷갈리지 않게 이름을 붙이고 큰 수의 오른쪽에
+    const mine = !edit && (act || v.mine) && html`<span class="me"><em>스트리머</em>${act ? html`<${Edit} value=${s.mine} on=${mine => act.set({ mine })} hint="점수" max=${4} />` : v.mine}</span>`
+    const head = { title, say, side: S.tall && mine }
+    if (!v.n) return html`<${Frame} cls="t-rate" ...${head}>${!S.tall && mine}<div class="call"><span class=${'big' + (edit ? ' d3' : '')} style=${`font-size:${u(fit('1 ~ ' + v.max, S.bw, S.bh * .62))}`}>1 ~ ${v.max}</span></div><//>`
     // 받는 동안은 막대가 크고, 마감하면 화면이 뒤집히며 평균이 커짐
     const [air, gap] = S.mini ? [14, 34] : [26, 64]
     const all = S.ah - (S.mini ? 0 : 20)
@@ -105,9 +110,9 @@ export default {
     const bars = S.tall ? S.bw * (done ? .4 : .5) : all - air - gap - fs * .74
     const H = air + fs * .74 + gap + bars
     const top = Math.max(...v.bins)
-    return html`<${Frame} area flip=${done} cls="t-rate" title=${title} side=${side} left=${v.phase === 'open' && `채팅에 1에서 ${v.max}까지`} right=${html`<${Num} v=${v.n} />명`}>
+    return html`<${Frame} area flip=${done} cls="t-rate" ...${head} right=${html`<${Num} v=${v.n} />명`}>
       <div class="sc" style=${`height:${u(H)}`}>
-        <b style=${`top:${u(air)};font-size:${u(fs)}`}><${Num} v=${v.avg} f=${one} /></b>
+        <b style=${`top:${u(air)};font-size:${u(fs)}`}><${Num} v=${v.avg} f=${one} /></b>${!S.tall && mine}
         <ol style=${`height:${u(bars)};font-size:${u(Math.max(S.mini ? 34 : 52, Math.min(72, bars * .22)))}`}>${v.bins.map((c, i) => html`<li key=${i} class=${c === top ? 'on' : ''}><i style=${`--h:${c / top}`} /><em>${i + 1}</em></li>`)}</ol>
       </div>
     <//>`
@@ -118,16 +123,21 @@ export default {
 .t-rate .rws small { font-size: max(.5em, 46u); }
 .t-rate .rws .end { position: absolute; right: var(--bl); }
 .t-rate .rws li:hover:has(.end) b { opacity: 0; }
-.t-rate .me { white-space: nowrap; }
+.t-rate .me { white-space: nowrap; line-height: 1; }
 .t-rate .me em { font-style: normal; color: var(--fg2); margin-right: .3em; }
+.stage:not(.tall) .t-rate .me { position: absolute; z-index: 1; right: 0; top: 26u; font-size: 84u; letter-spacing: -.04em; }
+.stage.mini .t-rate .me { top: 14u; font-size: 52u; }
+.stage:not(.tall) .t-rate .fr-b > .me { top: 56u; }
+.stage.mini .t-rate .fr-b > .me { top: 40u; }
+.t-rate :is(.sc b, .call .big) { font-variant-numeric: proportional-nums; }
 .t-rate .sc { position: absolute; left: 0; right: 0; top: 0; }
 .tall .t-rate .sc { top: 50%; transform: translateY(-50%); }
 .t-rate .sc b { position: absolute; left: -.03em; font-weight: 600; line-height: .74; letter-spacing: -.045em; white-space: nowrap; transition: font-size .6s var(--ease); }
 .t-rate .sc ol { position: absolute; left: calc(var(--pad) * -1); right: calc(var(--pad) * -1); bottom: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 8u; transition: height .6s var(--ease); }
 .t-rate .sc li { position: relative; }
 /* 점수가 앉는 밑단은 늘 차 있고 그 위로 자람 */
-.t-rate .sc i { position: absolute; inset: auto 0 0; height: calc(1.6em + (100% - 1.6em) * var(--h)); background: var(--fill); transition: height .5s var(--ease), background-color .3s; }
-.t-rate .sc em { position: absolute; left: 0; right: 0; bottom: .3em; text-align: center; font-style: normal; line-height: 1; color: var(--fg2); transition: color .3s; }
+.t-rate .sc li i { position: absolute; inset: auto 0 0; height: calc(1.6em + (100% - 1.6em) * var(--h)); background: var(--fill); transition: height .5s var(--ease), background-color .3s; }
+.t-rate .sc li em { position: absolute; left: 0; right: 0; bottom: .3em; text-align: center; font-style: normal; line-height: 1; color: var(--fg2); transition: color .3s; }
 .t-rate .sc .on i { background: var(--key); }
 .t-rate .sc .on em { color: var(--on); text-shadow: none; }
 `),
@@ -139,13 +149,15 @@ function Table({ v, act }) {
   const rows = v.list.map((x, i) => ({ ...x, n: i + 1 }))
   const now = rows.find(x => x.id === 'now')
   const cur = now ?? rows[0]
-  let list = rows
-  if (S.mini) { list = rows.slice(0, 5); if (now && now.n > 5) list[4] = now }
   const cols = S.tall || S.mini || rows.length < 7 ? 1 : 2
+  // 방송 화면은 굴릴 수 없으니 들어가는 만큼만. 막 평가한 것은 늘 보이고 나머지는 몇 개인지만
+  const most = S.mini ? 5 : act ? rows.length : Math.floor(S.ah / 65) * cols
+  let list = rows
+  if (rows.length > most) { list = rows.slice(0, most - 1); if (now && now.n >= most) list[most - 2] = now }
   return html`<${Frame} area cls="t-rate" title="별점 순위" side=${v.max + '점 만점'}>
-    <${Rows} w=${S.bw} h=${S.ah} cols=${cols} max=${Math.min(S.h * .11, S.bw * .09)} rows=${list.map(x => ({
-      id: x.id, n: x.n, t: x.t, sub: x.mine && !S.mini && list.length < 14 ? '나 ' + x.mine : null, r: one(x.avg), on: x === cur,
+    <${Rows} w=${S.bw} h=${S.ah} cols=${cols} max=${Math.min(S.h * .11, S.bw * .09)} rows=${[...list.map(x => ({
+      id: x.id, n: x.n, t: x.t, sub: x.mine && !S.mini && list.length < 14 ? '스트리머 ' + x.mine : null, r: one(x.avg), on: x === cur,
       end: act && x.id !== 'now' && html`<${IcBtn} n="close" on=${() => act.drop(x.id)} aria-label=${x.t + ' 빼기'} />`,
-    }))} />
+    })), ...(list.length < rows.length ? [{ id: 'more', n: '', t: `외 ${rows.length - list.length}개`, dim: true }] : [])]} />
   <//>`
 }

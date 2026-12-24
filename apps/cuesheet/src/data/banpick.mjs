@@ -1,4 +1,4 @@
-// 밴픽에서 찾는 이름들. "이름 | 줄여 부르는 말과 영어 이름". 초성은 이름에서 저절로 나옴
+// 밴픽에서 찾는 이름들. "이름 | 줄여 부르는 말과 영어 이름". 초성은 이름에서 나옴
 const read = t => t.trim().split('\n').map(x => { const [name, more = ''] = x.split('|'); return { t: name.trim(), also: more.trim().split(/\s+/).filter(Boolean) } }).sort((a, b) => a.t.localeCompare(b.t, 'ko'))
 
 export const CHAMPS = read(`
@@ -32,6 +32,7 @@ export const CHAMPS = read(`
 렉사이 | reksai
 렐 | rell
 렝가 | rengar
+로크 | locke
 루시안 | 루시 lucian
 룰루 | lulu
 르블랑 | 르블 leblanc lb
@@ -176,5 +177,7 @@ export const CHAMPS = read(`
 흐웨이 | hwei
 `)
 
-/** 처음 들어 있는 맵 일곱. 대회 맵은 철마다 바뀌므로 옆 판에서 고침 */
-export const MAPS = ['어센트', '바인드', '헤이븐', '로터스', '스플릿', '선셋', '아이스박스']
+/** 처음 들어 있는 맵 일곱. 2026년 10월부터의 경쟁전 맵. 철마다 바뀌므로 옆 판에서 넣고 뺌 */
+export const MAPS = ['서밋', '어비스', '선셋', '로터스', '코로드', '헤이븐', '바인드']
+/** 지금까지 나온 맵 전부 */
+export const ALL = [...MAPS, '어센트', '스플릿', '아이스박스', '브리즈', '프랙처', '펄']

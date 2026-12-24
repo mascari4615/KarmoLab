@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { LATE } from '../src/lib/late.mjs'
+import { shares } from '../src/lib/share.mjs'
 
 const ready = async () => { const t = await open('vote'); t.act.opts([{ id: 'a', t: '치킨' }, { id: 'b', t: '피자' }, { id: 'c', t: ' ' }]); return t }
 
@@ -60,4 +61,10 @@ test('숫자 선택지는 이름으로도 고름. 앞 번호와 겹치면 번호
   t.act.opts([['a', '3'], ['b', '5'], ['c', '10']].map(([id, t]) => ({ id, t }))); t.press()
   t.say('가', '5'); t.say('나', '10'); t.say('다', '3')
   assert.deepEqual(t.view.counts, [0, 1, 2])
+})
+test('동점인 보기는 같은 백분율', () => {
+  assert.deepEqual(shares([4, 3, 4, 4]), [27, 20, 27, 27])
+  assert.deepEqual(shares([1, 1, 1]), [33, 33, 33])
+  assert.deepEqual(shares([5, 3, 1, 0, 0]), [56, 33, 11, 0, 0])
+  assert.deepEqual(shares([0, 0]), [0, 0])
 })

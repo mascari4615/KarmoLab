@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { STEPS, COLS, worth, passed, zoomed, region, tiles, opened, fitBox, nameOf, shotKey, keep } from '../src/lib/reveal.mjs'
 import { ART, artUrl } from '../src/data/reveal.mjs'
+import { right } from '../src/tools/catch.mjs'
+import { LATE } from '../src/lib/late.mjs'
 
 const pics = ['고양이', '강아지, 개', '우산'].map((t, i) => ({ id: 'x' + i, t, pic: 'pic' + i }))
 const secs = 40
@@ -67,14 +69,20 @@ test('가려진 그림: 시간이 끝나면 맞힌 사람 없이 공개, 끝난 
   const t = await open('reveal', { state: { pics } })
   t.tick()
   t.press()
-  t.room.setTool('reveal', { at: Date.now() - secs * 1000 - 5 })
-  t.say('새벽고래', t.s.cur.t.split(',')[0])
+  const end = t.s.at + secs * 1000
+  t.tick(end + LATE - 1)
+  // 방송이 늦게 보이는 만큼은 마지막 단계로 더 기다림
+  assert.deepEqual([t.s.phase, t.s.step], ['run', STEPS - 1])
+  t.say('새벽고래', t.s.cur.t.split(',')[0], { at: end + LATE + 1 })
   assert.equal(t.s.phase, 'run')
-  t.tick()
+  t.tick(end + LATE)
   assert.equal(t.s.phase, 'done')
   assert.equal(t.s.win, null)
   t.say('새벽고래', t.s.cur.t.split(',')[0])
   assert.deepEqual(t.s.scores, {})
+  t.press()
+  t.say('', t.s.cur.t.split(',')[0], { at: t.s.at + secs * 1000 + LATE })
+  assert.equal(t.view.win.t, '익명')
 })
 
 test('가려진 그림: 멈추면 단계가 안 넘어가고, 이어서와 한 단계 더', async () => {
@@ -115,7 +123,7 @@ test('가려진 그림: 다 나오면 순위, 그다음 처음부터', async () 
   assert.equal(seen.size, 3)
   assert.equal(t.press(), '순위')
   assert.equal(t.view.ranks[0].n, 30)
-  assert.equal(t.press(), '처음부터')
+  assert.equal(t.press(), '새 게임')
   assert.equal(t.s.phase, 'run')
   assert.deepEqual(t.s.scores, {})
   assert.equal(t.s.used.length, 1)
@@ -132,7 +140,7 @@ test('가려진 그림: 답 없는 그림, 빈 목록, 아주 긴 답과 이름,
   t.press()
   assert.equal(t.view.word, '')
   t.act.list([])
-  assert.equal(t.press(), '처음부터')
+  assert.equal(t.press(), '새 게임')
   assert.equal(t.s.pics, ART)
   const long = '크리스마스 트리에 매달린 양말 속 선물'.repeat(3)
   const w = await open('reveal', { state: { pics: [{ id: 'a', t: long, pic: 'pp' }] } })
@@ -192,7 +200,9 @@ test('자리: 조금 잘리면 가득, 많이 잘리면 다 보이게', () => {
   assert.ok(t[2] === 1080 && t[3] < 610)
 })
 
-test('기본 그림: 답과 그림이 모두 있고 번호로 답이 새지 않음', () => {
+test('기본 그림: 답과 그림이 모두 있고 흔한 다른 말도 맞음, 옆 판은 닫힌 채', async () => {
+  for (const t of ['달걀', '달걀 후라이', '건널목', '엘피판', '도넛츠']) assert.ok(ART.some(a => right(a.t, t)), t)
+  assert.equal((await open('reveal')).d.side.auto, false)
   assert.ok(ART.length >= 20)
   for (const a of ART) { assert.ok(a.t); assert.ok(artUrl(a.pic).startsWith('data:image/svg+xml')); assert.ok(!/NaN|undefined/.test(decodeURIComponent(artUrl(a.pic)))) }
   assert.equal(new Set(ART.map(a => a.id)).size, ART.length)

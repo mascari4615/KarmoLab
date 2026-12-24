@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { open } from './room.mjs'
+
+const it = (...ts) => ts.map((t, i) => ({ id: 'i' + i, t }))
+/** 밀린 후원이 자동으로 도는 것은 다음 차례에 시작함 */
+const run = async (r, ms = 12e3) => { const now = Date.now() + ms; r.tick(now); await null; await null }
+const pays = (r, ...who) => { for (const w of who) r.say(w, '', { pay: 1000 }) }
+
+test('아무것도 안 쓰거나 하나만 써도 예시로 채워 돌아감', async () => {
+  const r = await open('wheel')
+  assert.equal(r.press(), '돌리기')
+  assert.deepEqual(r.s.items.map(x => x.t), ['치킨', '마라탕', '굶기'])
+  const q = await open('wheel', { state: { items: it('', '치킨', '') } })
+  assert.equal(q.press(), '돌리기')
+  assert.deepEqual(q.s.items.map(x => x.t).sort(), ['굶기', '마라탕', '치킨'])
+  const o = await open('wheel', { state: { items: it('춤') } })
+  o.press()
+  assert.deepEqual(o.s.items.map(x => x.t), ['춤', '치킨'])
+})
+test('걸린 칸은 멈춘 뒤에만 방송 화면에 감', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나') } })
+  r.press()
+  assert.deepEqual([Object.keys(r.view.spin).sort(), r.view.won], [['at', 'from', 'ms', 'to'], ''])
+  await run(r)
+  assert.equal(r.view.won, r.s.log[0].t)
+})
+test('뽑힌 칸 빼고 다시: 셋을 차례로, 마지막 칸은 바로, 다 뽑으면 처음부터', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나', '다'), take: true } })
+  assert.equal(r.press(), '돌리기'); await run(r)
+  assert.equal(r.press(), '한 번 더'); await run(r)
+  assert.equal(r.press(), '마지막 칸')
+  assert.equal(r.s.phase, 'done')
+  assert.deepEqual(r.s.log.map(x => x.t).sort(), ['가', '나', '다'])
+  assert.equal(r.press(), '처음부터')
+  assert.equal(r.s.phase, 'spin')
+  assert.ok(r.s.items.every(x => !x.out))
+})
+test('칸이 다 떨어져도 후원 횟수는 모두 돌아감', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나', '다'), take: true, price: 1000, secs: 1 } })
+  pays(r, '갑', '을', '병', '정', '무')
+  r.press()
+  for (let i = 0; i < 12 && r.s.log.length < 5; i++) await run(r)
+  assert.deepEqual(r.s.log.map(x => x.who), ['갑', '을', '병', '정', '무'])
+  assert.equal(r.s.wait.length, 0)
+})
+test('후원으로 도는 중에 설정을 고치고 되돌려도 기록과 줄이 남고 두 번 안 돎', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나'), price: 1000 } })
+  pays(r, '갑', '을')
+  r.press()
+  r.act.set({ secs: 4 })
+  pays(r, '병')
+  await run(r)
+  assert.deepEqual([r.s.phase, r.s.log.length], ['done', 1])
+  r.undo()
+  assert.deepEqual([r.s.secs, r.s.phase, r.s.log.length, r.s.wait.map(x => x.who).join('')], [7, 'done', 1, '을병'])
+  await run(r); await run(r); await run(r); await run(r)
+  assert.deepEqual(r.s.log.map(x => x.who), ['갑', '을', '병'])
+})
+test('도는 중에 되돌려도 후원으로 도는 것은 그대로, 손으로 돌린 것은 물림', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나'), price: 1000 } })
+  r.act.items(it('가', '나', '다'))
+  pays(r, '갑')
+  r.press()
+  const at = r.s.spin.at
+  r.undo()
+  assert.deepEqual([r.s.phase, r.s.spin.at, r.s.items.length], ['spin', at, 3])
+  await run(r)
+  assert.equal(r.s.log.length, 1)
+  r.press()
+  assert.equal(r.s.phase, 'spin')
+  r.undo()
+  assert.deepEqual([r.s.phase, r.s.spin.at], ['done', at])
+})
+test('도는 중에 다른 표를 꺼내도 그 후원이 다시 돎', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나'), price: 1000 } })
+  r.room.keep('wheel', '첫 표')
+  pays(r, '갑', '을')
+  r.press()
+  r.room.take('wheel', '첫 표')
+  assert.deepEqual([r.s.phase, r.s.wait.map(x => x.who).join('')], ['edit', '갑을'])
+  r.press()
+  await run(r)
+  assert.deepEqual(r.s.log.map(x => x.who), ['갑'])
+})
+test('값을 걸면 연습 채팅이 섞인 것을 방송 화면이 앎', async () => {
+  const r = await open('wheel')
+  assert.equal(r.room.faking('wheel'), false)
+  r.act.set({ price: 1000 })
+  assert.equal(r.room.faking('wheel'), true)
+})

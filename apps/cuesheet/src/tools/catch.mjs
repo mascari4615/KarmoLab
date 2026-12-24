@@ -21,7 +21,7 @@ export function masked(word, hint, count = true) {
 }
 const letters = t => [...names(t)[0]].filter(c => c !== ' ').length
 const COLORS = ['', '빨강', '노랑', '초록', '파랑', '갈색']
-const SIZES = ['가늘게', '보통', '굵게']
+const NIBS = [5, 9, 17]
 
 export const strap = px(`
 .strap { position: absolute; left: 0; right: 0; padding: 0 var(--pad); display: flex; align-items: center; justify-content: space-between; gap: 60u; z-index: 2; }
@@ -36,6 +36,7 @@ export const strap = px(`
 .sec .clue { display: inline-flex; }
 .clue i { font-style: normal; width: .96em; text-align: center; }
 .clue .s { width: .4em; }
+.clue .o:first-child { margin-left: -.2em; }
 .clue .o::before { content: ""; display: inline-block; width: .56em; height: .56em; border-radius: 50%; background: currentColor; vertical-align: .06em; }
 `)
 
@@ -53,7 +54,7 @@ export default {
   demoMs: 11000,
   // 제시어와 목록은 맞히기 전까지 안 보냄
   view: s => ({
-    phase: s.phase, board: s.board, ink: s.phase === 'idle' ? [] : s.ink.map(pack), endsAt: s.endsAt,
+    phase: s.phase, board: s.board && s.phase !== 'draw', ink: s.phase === 'idle' ? [] : s.ink.map(pack), endsAt: s.endsAt,
     mask: s.phase === 'draw' ? masked(s.cur.t, s.hint, s.count) : '',
     word: s.phase === 'done' ? names(s.cur.t)[0] : '', win: s.phase === 'done' ? s.win : null,
     ranks: s.board ? ranking(s.scores) : [],
@@ -61,7 +62,8 @@ export default {
   open: s => s.phase === 'draw',
   chat(s, m) {
     if (s.phase !== 'draw' || (s.endsAt && m.at > s.endsAt + LATE) || !right(s.cur.t, m.text)) return s
-    return { ...s, phase: 'done', endsAt: 0, win: { id: m.id, t: m.name }, scores: addScore(s.scores, m), ring: true }
+    const who = { id: m.id, name: m.name?.trim() || '익명' }
+    return { ...s, phase: 'done', endsAt: 0, win: { id: m.id, t: who.name }, scores: addScore(s.scores, who), ring: true }
   },
   say(s, rnd) {
     if (s.phase !== 'draw') return null
@@ -104,42 +106,42 @@ export default {
     wipe: () => set({ ink: [], rest: [] }),
   }),
 
-  side: { icon: 'list', tip: '제시어' },
+  // 옆 판이 처음부터 열리면 다음 제시어들이 방송에 보임
+  side: { icon: 'list', tip: '제시어', auto: false },
   Side({ s, act, close }) {
     // 선을 그을 때마다 긴 목록을 다시 만들지 않게 묶어 둠. 지금 제시어는 표시하지 않음 (창째로 내보내는 방송)
     const list = useMemo(() => html`<${Listing} list=${s.words} on=${act.words} hint="제시어" done=${x => s.used.includes(x.id)} pick=${act.play} tip="이 제시어로" />`, [s.words, s.used])
-    return html`<${Panel} title="제시어" n=${real(s.words).length} close=${close} acts=${[{ icon: 'reset', tip: '처음 목록으로', on: act.reset }, { icon: 'trash', tip: '비우기', on: () => act.words([]), off: !s.words.length }]}>${list}<//>`
+    return html`<${Panel} title="제시어" n=${real(s.words).length} close=${close} acts=${[{ icon: 'reset', tip: '처음으로', on: act.reset }, { icon: 'trash', tip: '모두 지우기', on: () => act.words([]), off: !s.words.length }]}>${list}<//>`
   },
   bar(s, a, room) {
     const opts = [
       { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [180, '3분'], [0, '없음']], on: secs => a.set({ secs }) },
       { label: '글자 수 보이기', v: s.count, on: count => a.set({ count }) },
     ]
-    const rank = { icon: 'trophy', tip: '순위', on: () => a.board(!s.board), hot: s.board, off: !Object.keys(s.scores).length }
-    if (s.phase === 'draw' && !s.board) {
+    if (s.phase === 'draw') {
       const { c, w, e } = s.pen
       return {
         left: [
-          { icon: 'shuffle', tip: '다른 제시어', on: () => a.play() }, { icon: 'trash', tip: '모두 지우기', on: a.wipe, off: !s.ink.length },
+          { icon: 'shuffle', tip: '다른 제시어', on: () => a.play() }, { icon: 'trash', tip: '그림 지우기', on: a.wipe, off: !s.ink.length },
           { icon: 'eraser', tip: '지우개 (E)', on: () => a.pen({ e: !e }), hot: e },
-          ...SIZES.map((tip, i) => ({ word: html`<i class="nib" style=${`--d:${[5, 9, 17][i]}px`} />`, tip, on: () => a.pen({ w: i, e }), hot: w === i })),
+          { word: html`<i class="nib" style=${`--d:${NIBS[w]}px`} />`, tip: '굵기 ([ ])', on: () => a.pen({ w: (w + 1) % NIBS.length, e }) },
         ],
         main: { label: '정답 공개', on: a.give },
         right: [
           ...COLORS.map((t, i) => ({ word: html`<i class="hue" style=${`--c:var(--pen${i})`} />`, tip: `${t || (room?.look.theme === 'light' ? '검정' : '하양')} (${i + 1})`, on: () => a.pen({ c: i }), hot: !e && c === i })),
-          { icon: 'bulb', tip: '초성 힌트', on: a.hint, off: s.hint >= letters(s.cur.t) }, rank,
+          { icon: 'bulb', tip: '초성 힌트', on: a.hint, off: s.hint >= letters(s.cur.t) },
         ],
         opts,
       }
     }
     return {
       left: s.board ? [{ icon: 'reset', tip: '점수 지우기', on: a.clear }] : s.phase === 'done' ? [{ icon: 'back', tip: '처음으로', on: a.home }] : [],
-      main: s.phase === 'draw' ? { label: '그림으로', on: () => a.board(false) } : { label: s.phase === 'idle' ? '시작' : '다음 제시어', on: () => a.play() },
-      right: [rank], opts,
+      main: { label: s.phase === 'idle' ? '시작' : '다음 제시어', on: () => a.play() },
+      right: [{ icon: 'trophy', tip: '순위', on: () => a.board(!s.board), hot: s.board, off: !Object.keys(s.scores).length }], opts,
     }
   },
   key(e, a, s) {
-    if (s.phase !== 'draw' || s.board) return
+    if (s.phase !== 'draw') return
     const n = /^Digit([1-6])$/.exec(e.code)?.[1]
     if (n) a.pen({ c: n - 1 })
     if (e.code === 'KeyE') a.pen({ e: !s.pen.e })
@@ -149,10 +151,10 @@ export default {
   Stage({ v, act, s }) {
     const S = useStage()
     if (v.board) return html`<${Frame} area title="순위"><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 120} rows=${v.ranks.slice(0, S.mini ? 5 : 10).map(r => ({ id: r.id, n: r.at, t: r.t, r: r.n + '점', on: r.at === 1 }))} /><//>`
-    if (v.phase === 'idle') return html`<${Frame}><${Call} v=${{ word: '정답' }} /><//>`
+    if (v.phase === 'idle') return html`<${Frame} title="그림 맞히기"><${Call} v=${{ word: '정답' }} /><//>`
     return html`<${Board} v=${v} act=${act} pen=${s?.pen} />${v.phase === 'done'
-      ? v.ink.length ? html`<${Strap} t=${v.word} by=${v.win?.t} />` : html`<${Win} t=${v.word} sub=${v.win?.t} />`
-      : html`<${Frame} cls="t-catch" title=${html`<${Clue} t=${v.mask} word=${s && names(s.cur.t)[0]} room=${v.endsAt ? 290 : 60} />`} side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} />`}`
+      ? v.ink.length ? html`<${Strap} t=${v.word} by=${v.win?.t} h=${strapH(S)} top=${0} />` : html`<${Win} title="그림 맞히기" t=${v.word} sub=${v.win?.t} />`
+      : html`<${Frame} cls="t-catch" title=${html`<${Clue} t=${v.mask} word=${s && names(s.cur.t)[0]} name="그림 맞히기" room=${S.tall ? 0 : v.endsAt ? 560 : 360} />`} say="채팅에 정답" side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} />`}`
   },
   line: v => (v.phase === 'draw' ? [{ t: '채팅에', v: v.mask.replace(/\*/g, '●') || '정답', on: true }, v.endsAt > 0 && { v: clock(Math.max(0, v.endsAt - Date.now())) }] : v.phase === 'done' ? [{ t: v.word, v: v.win?.t, on: !!v.win }] : [{ t: '채팅에', v: '정답', on: true }]),
   css: px(`
@@ -168,36 +170,36 @@ export default {
 .hue { width: 24px; height: 24px; border-radius: 50%; background: var(--c); position: relative; }
 .ic:has(> .hue), .ic:has(> .hue):hover, .ic:has(> .hue)[aria-pressed=true] { background: none; min-width: 40px; }
 .ic[aria-pressed=true] > .hue::after { content: ""; position: absolute; inset: -5px; border: 2px solid var(--fg); border-radius: 50%; }
-/* 폰에서는 색, 굵기, 주 단추를 세 줄로 */
+/* 폰에서는 색, 큰 단추, 나머지를 세 줄로. 색이 그림 바로 아래 */
 @media (max-width: 720px) {
-  #app:has(footer .hue):not(.air) { grid-template-rows: 52px minmax(0, 1fr) 178px; }
-  footer.bar:has(.hue) { grid-template-columns: 100%; justify-items: center; gap: 6px; padding: 0 8px; }
-  footer.bar:has(.hue) > div { gap: 0; justify-content: center; }
-  footer.bar:has(.hue) > div:first-child { order: 1; }
-  footer.bar:has(.hue) > .gos { order: 2; }
+  footer.bar:has(.hue) { grid-template: auto auto auto / 100%; }
+  footer.bar:has(.hue) > div:not(.gos) { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  footer.bar:has(.hue) > div:last-child { grid-area: 1 / 1; }
+  footer.bar:has(.hue) > .gos { grid-area: 2 / 1; }
+  footer.bar:has(.hue) > div:first-child { grid-area: 3 / 1; }
 }
 `) + strap,
 }
 
-/** 제목 자리의 글자 칸. 진행 화면에서는 눈 단추를 누르는 동안만 낱말이 보임 */
-export function Clue({ t, word, room }) {
+/** 제목 자리의 글자 칸. 글자 수를 안 보이면 name. 진행 화면에서는 눈 단추를 누르는 동안만 답이 보임. room 은 같은 줄의 다른 글이 쓰는 폭 */
+export function Clue({ t, word, name, room }) {
   const S = useStage()
   const [see, set] = useState(false)
   const cells = see ? word : t
-  // 글자가 많은 제시어는 시간과 겹치지 않게 줄임
-  const size = Math.min(S.mini ? 52 : 72, (S.bw - room * (S.mini ? .7 : 1) - (word ? 90 : 0)) / (3 + (t || word || '').length * .96))
-  return html`<span class="sec" style=${`font-size:${u(size)}`}>채팅에 <span class="k clue">${cells ? [...cells].map((c, i) => html`<i key=${i} class=${c === '*' ? 'o' : c === ' ' ? 's' : ''}>${c === '*' ? '' : c}</i>`) : '정답'}</span>${word && html`<button type="button" aria-label="누르는 동안 보기" onPointerDown=${() => set(true)} onPointerUp=${() => set(false)} onPointerLeave=${() => set(false)}><${Icon} n=${see ? 'show' : 'hide'} /></button>`}</span>`
+  // 글자가 많은 답은 칠 말, 시간과 겹치지 않게 줄임
+  const size = Math.min(S.mini ? 52 : 72, (S.bw - room * (S.mini ? .7 : 1) - (word ? 90 : 0)) / Math.max(1, (t || (see && word) || name).length * .96))
+  return html`<span class="sec" style=${`font-size:${u(size)}`}>${cells ? html`<span class="clue">${[...cells].map((c, i) => html`<i key=${i} class=${c === '*' ? 'o' : c === ' ' ? 's' : ''}>${c === '*' ? '' : c}</i>`)}</span>` : name}${word && html`<button type="button" aria-label="누르는 동안 보기" onPointerDown=${() => set(true)} onPointerUp=${() => set(false)} onPointerLeave=${() => set(false)}><${Icon} n=${see ? 'show' : 'hide'} /></button>`}</span>`
 }
 
-/** 결과 띠. 그림 아래로 들어와 답과 맞힌 사람. n 은 맞힌 점수 */
-const strapH = S => (S.mini ? S.h * .35 : S.tall ? S.h * .29 : S.h * .3)
-export function Strap({ t, by, n, h, top }) {
+/** 정답 띠의 높이. 글자 칸이 있던 자리에 들어와 그림을 가리지도 밀지도 않음 */
+const strapH = S => S.h * (S.mini ? .23 : S.tall ? .19 : .21)
+/** 결과 띠. 답과 맞힌 사람. n 은 맞힌 점수 */
+export function Strap({ t, by, n, h: H, top }) {
   const S = useStage()
-  const H = h ?? strapH(S)
   const w = by && !S.tall ? S.bw * .6 : S.bw
   const big = fit(t, w, Math.min(H * (S.tall ? .5 : .68), S.w * .2))
   const more = n ? 170 * (S.mini ? .7 : 1) : 0
-  return html`<div class=${'strap inv' + (S.still ? '' : ' in2')} style=${`height:${u(H)};${top == null ? 'bottom:0' : `top:${u(top)}`}`}>${t && html`<b class="cut" style=${`font-size:${u(big)};max-width:${u(w)}`}>${t}</b>`}${by && html`<p style=${`font-size:${u(Math.min(H * (S.tall ? .25 : .38), fit(by, (S.tall ? S.bw : S.bw * .36) - more, S.mini ? 60 : 104, S.mini ? 34 : 48, 600, -.04)))}`}><span class="cut">${by}</span>${n > 0 && html`<i>${n}점</i>`}</p>`}</div>`
+  return html`<div class=${'strap inv' + (S.still ? '' : ' in2')} style=${`height:${u(H)};top:${u(top)}`}>${t && html`<b class="cut" style=${`font-size:${u(big)};max-width:${u(w)}`}>${t}</b>`}${by && html`<p style=${`font-size:${u(Math.min(H * (S.tall ? .25 : .38), fit(by, (S.tall ? S.bw : S.bw * .36) - more, S.mini ? 60 : 104, S.mini ? 34 : 48, 600, -.04)))}`}><span class="cut">${by}</span>${n > 0 && html`<i>${n}점</i>`}</p>`}</div>`
 }
 
 /** 그림판의 종이. 다 그은 선은 dry 에 말려 두고 긋는 중인 선만 매번 다시 그림 */
@@ -243,8 +245,6 @@ function Board({ v, act, pen }) {
   m.hand ??= act && holder({ put: act.put, size: () => bytes(act.ink().map(pack)) })
   const hand = m.hand
   m.v = v
-  // 결과 띠가 덮지 않을 칸
-  m.into = [S.pad * S.u, S.pad * .6 * S.u, W - S.pad * 2 * S.u, H - (strapH(S) + S.pad * 1.2) * S.u]
 
   const paint = now => {
     const goal = m.v.ink
@@ -271,7 +271,7 @@ function Board({ v, act, pen }) {
       wet = all[m.i] ? [m.n >= len[0] ? all[m.i] : { ...all[m.i], q: cut(even(all[m.i]), m.n) }] : []
     }
     // 자리가 바뀌면 미끄러져 감
-    const to = place(act ? done : goal.map(unpack), W, H, m.v.phase === 'done' && m.into)
+    const to = place(act ? done : goal.map(unpack), W, H)
     const p = 1 - Math.exp(-(now - (m.at ?? now)) / 95)
     const at = m.cam
     m.cam = !at || S.still || !done.length || (Math.abs(at.k / to.k - 1) < .002 && Math.hypot(at.x - to.x, at.y - to.y) < .5) ? to : { k: at.k * (to.k / at.k) ** p, x: at.x + (to.x - at.x) * p, y: at.y + (to.y - at.y) * p }

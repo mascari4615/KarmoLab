@@ -12,18 +12,21 @@ test('줄: 가로 세로 대각선', () => {
   assert.equal(made(3, [0, 1, 2, 4, 6]).length, 2)
   assert.equal(made(4, Array.from({ length: 16 }, (_, i) => i)).length, 10)
 })
-test('비워 두고 시작하면 흐리게 보이던 예시가 그대로 들어감', async () => {
+test('비워 두고 시작하면 보이던 예시가 그대로 들어감', async () => {
   const t = await open('bingo')
   assert.equal(t.view.cells.length, 25)
   assert.equal(t.press(), '시작')
   assert.ok(t.view.cells.every(x => x.length > 1))
   assert.equal(new Set(t.view.cells).size, 25)
 })
-test('하나라도 쓰면 쓴 것만. 나머지 칸은 빈 칸', async () => {
+test('하나만 쓰고 시작하면 나머지는 안 쓴 예시로. 쓴 것과 겹치지 않음', async () => {
   const t = await open('bingo')
-  t.act.cell(3, '하품')
+  t.act.cell(3, '하품'); t.act.cell(0, '내 칸')
   t.press()
-  assert.equal(t.view.cells.filter(Boolean).length, 1)
+  assert.equal(t.view.cells[3], '하품')
+  assert.equal(t.view.cells[0], '내 칸')
+  assert.ok(t.view.cells.every(x => x.trim()))
+  assert.equal(new Set(t.view.cells).size, 25)
 })
 test('누르면 채워지고 다시 누르면 지워짐. 고치는 중에는 안 눌림', async () => {
   const t = await open('bingo')
@@ -95,7 +98,8 @@ test('칸 수를 바꾸면 글은 남고 칠한 것은 지워짐', async () => {
 test('칠한 뒤 칸을 고쳐도 칠한 것이 남음', async () => {
   const t = await open('bingo')
   t.press(); t.act.hit(2)
-  assert.equal(t.press(), '칸 고치기')
+  assert.equal(t.press(), null)
+  t.bar().left.find(x => x.tip === '칸 고치기').on()
   t.act.cell(2, '바꿈')
   assert.equal(t.press(), '이어서')
   assert.deepEqual(t.view.on, [2])

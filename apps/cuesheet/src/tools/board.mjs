@@ -1,5 +1,5 @@
-// 말판. 주사위를 굴려 둘레를 돌고 멈춘 칸을 함. 칸 글은 옆 판에서 고침
-import { html, Edit, Field, Panel, Listing, Text, u, fitPara, useStage, useNow, item, px } from '../kit/ui.mjs'
+// 벌칙 말판. 주사위를 굴려 둘레를 돌고 멈춘 칸을 함. 칸 글은 옆 판에서 고침
+import { html, Edit, Field, Panel, Listing, Text, u, fit, fitPara, useStage, useNow, item, px } from '../kit/ui.mjs'
 import { randInt } from '../lib/rand.mjs'
 import { SIZES, cell, hop, land } from '../lib/lap.mjs'
 import { paid, addPaid, takePaid, waiting, priceOpt, sayPaid } from '../lib/paid.mjs'
@@ -10,8 +10,11 @@ const ROLL = 1000
 const STEP = 210
 /** 밀린 후원을 이어 굴리기 전에 칸을 읽을 시간 */
 const REST = 3500
-const PACK = ['출발', '노래 한 소절', '물 한 컵', '반말 5분', '3칸 뒤로', '스쿼트 10개', '성대모사', '+10분', '꽝', '시청자 소원', '2칸 앞으로', '삼행시', '매운 과자', '1분 침묵', '한 번 더', '춤 10초', '출발로', '칭찬 세 번', '셀카 한 장', '한 판 더', '존댓말 5분', '노래 한 곡', '팔굽혀펴기 5개', '4칸 앞으로', '시 낭송', '+30분', '모르는 게임', '눈 감고 한 판']
+const PACK = ['출발', '노래 한 소절', '물 한 컵', '반말 5분', '3칸 뒤로', '스쿼트 10개', '성대모사', '+10분', '꽝', '시청자 소원', '2칸 앞으로', '삼행시', '매운 과자', '1분 침묵', '한 번 더', '춤 10초', '출발로', '칭찬 세 번', '셀카 한 장', '한 판 더', '존댓말 5분', '노래 한 곡', '플랭크 30초', '4칸 앞으로', '시 낭송', '+30분', '모르는 게임', '눈 감고 한 판']
+const NAME = '벌칙 말판'
 const pack = n => PACK.slice(0, n).map(t => item(t))
+/** 비운 칸은 안 쓴 예시로. 멈췄는데 할 것이 없는 칸이 없게 */
+const full = (list, n) => { const left = pack(n).filter(x => !list.some(y => y.t.trim() === x.t)); return Array.from({ length: Math.max(n, list.length) }, (_, i) => (i >= n || list[i]?.t.trim() ? list[i] : left.shift())) }
 const man = t => item(t, { at: 0, laps: 0 })
 /** 주사위를 멈춘 뒤 한 칸씩 걸어 다 갈 때까지 */
 const long = s => (s.val ? ROLL : 0) + Math.abs(s.step) * STEP + 120
@@ -21,7 +24,7 @@ export default {
   save: ['title', 'n', 'list'],
   // men 말들 / turn 지금 말 / val 주사위 눈 (칸이 시킨 이동이면 0) / step 이번에 갈 칸 / from 떠난 칸
   init: () => ({ title: '', n: 22, list: pack(22), men: [man('')], turn: 0, val: 0, step: 0, from: 0, at: 0, phase: 'ready', who: '', ...paid }),
-  demo: () => ({ title: '벌칙 말판', n: 22, list: pack(22), men: [{ ...man(''), at: 6, laps: 1 }], turn: 0, val: 4, step: 4, from: 2, at: 0, phase: 'done', who: '', ...paid }),
+  demo: () => ({ title: '', n: 22, list: pack(22), men: [{ ...man(''), at: 6, laps: 1 }], turn: 0, val: 4, step: 4, from: 2, at: 0, phase: 'done', who: '', ...paid }),
   view: s => ({ ...s, wait: s.wait.slice(0, 3), left: waiting(s) }),
   demoPress: [1200], demoMs: 6500,
 
@@ -40,7 +43,7 @@ export default {
     return s.phase === 'done' && s.wait.length && now >= s.at + long(s) + REST ? go(s, now) : s
   },
   acts: ({ get, set, sfx, owe }) => ({
-    next() { const s = get(); if (s.phase === 'go') return; sfx.tick(); set(go(s, Date.now())) },
+    next() { const s = get(); if (s.phase === 'go') return; sfx.tick(); set(go(s.phase === 'ready' ? { ...s, list: full(s.list, s.n) } : s, Date.now())) },
     size: n => set(s => ({ ...s, n, list: s.list.length >= n ? s.list : [...s.list, ...pack(n).slice(s.list.length)], ...zero(s.men) })),
     crew: k => set(s => ({ ...s, men: Array.from({ length: k }, (_, i) => s.men[i] ?? man('')), ...zero([]), turn: 0 })),
     name: (i, t) => set(s => ({ ...s, men: s.men.map((x, j) => (j === i ? { ...x, t } : x)) })),
@@ -54,7 +57,7 @@ export default {
     const more = done ? hop(here) : 0
     const to = done && sink(effect(here), a.of, room.tools)
     return {
-      left: [{ icon: 'reset', tip: '처음부터', on: a.again, off: s.phase === 'ready' }],
+      left: [{ icon: 'reset', tip: '처음으로', on: a.again, off: s.phase === 'ready' }],
       main: { label: more ? here : '굴리기', on: a.next, off: s.phase === 'go' },
       right: [to && { word: to.label, tip: here, on: to.run }, done && !more && !to && !blank(here) && { icon: 'edit', tip: '장부에 적기', on: () => a.bill({ who: s.who || me.t, t: here, n: 1 }) }],
       opts: [
@@ -64,7 +67,7 @@ export default {
       ],
     }
   },
-  line: v => [v.men.length > 1 && { t: v.men[v.turn].t || `${v.turn + 1}번`, v: v.men[v.turn].laps + '바퀴' }, { v: v.phase === 'done' ? v.list[v.men[v.turn].at]?.t : '굴리는 중', on: v.phase === 'done' }],
+  line: v => [v.phase !== 'ready' && v.men.length > 1 && { t: v.men[v.turn].t || `${v.turn + 1}번`, v: v.men[v.turn].laps + '바퀴' }, { v: v.phase === 'done' ? v.list[v.men[v.turn].at]?.t : v.phase === 'go' ? '굴리는 중' : v.title.trim() || NAME, on: v.phase === 'done' }],
 
   Stage({ v, act }) {
     const S = useStage()
@@ -85,40 +88,48 @@ export default {
     // 가운데 빈 자리
     const [iw, ih] = [(w + gap) * (cols - 2) - gap - (S.mini ? 40 : 100), (h + gap) * (rows - 2) - gap - (S.mini ? 30 : 70)]
     const face = rolling ? 1 + (Math.floor(now / 90) * 5) % 6 : v.val
+    const ready = v.phase === 'ready'
+    const title = fs => html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${20} cls="cut" style=${fs && `font-size:${u(fs)}`} />`
+    // 칸 글. 말이 선 칸은 이름표 자리를 빼고 맞춤. "한 번 더" 처럼 짧은 말은 한 글자만 떨어지지 않게 한 줄로
+    const tag = S.mini ? 46 : 64
+    const side = S.mini ? 8 : w < 200 ? w * .13 : 50
+    const write = (t, H) => (/\s/.test(t.trim()) && t.replace(/\s/g, '').length < 4
+      ? html`<span style=${`font-size:${u(fit(t, w - side, S.mini ? 36 : 60))};white-space:nowrap`}>${t}</span>`
+      : html`<span style=${`font-size:${u(fitPara(t, w - side, H - (S.mini ? 8 : 24), { max: Math.min(S.mini ? 36 : 60, ...t.split(/\s+/).map(x => fit(x, w - side, 60)).filter(k => k >= (S.mini ? 22 : 40))), min: S.mini ? 22 : 40, lh: 1.16 }))};max-width:${u(w - side * .6)}`}>${t}</span>`)
     const foot = (v.men.length > 1 ? v.men.map((x, i) => [x.t || `${i + 1}번`, x.laps, i]) : [[null, m.laps, 0]])
     return html`<div class="t-board" style=${`gap:${u(gap)};grid-template:repeat(${rows},minmax(0,1fr)) / repeat(${cols},minmax(0,1fr))`}>
       ${Array.from({ length: v.n }, (_, i) => {
         const [x, y] = place(i)
         const label = v.list[i]?.t ?? ''
-        const on = i === at && v.phase !== 'ready' && !rolling
+        const on = i === at && !ready && !rolling
         const others = v.men.flatMap((q, j) => (v.men.length > 1 && q.at === i && !(j === v.turn && v.phase === 'go') ? [j] : []))
-        return html`<div key=${i} class=${'c' + (on ? ' inv' : '')} style=${`grid-area:${y + 1} / ${x + 1}`} data-bleed>
-          <span style=${`font-size:${u(fitPara(label, w - (S.mini ? 14 : 30), h - (S.mini ? 14 : 30), { max: S.mini ? 34 : 60, min: S.mini ? 23 : 34, lh: 1.16 }))}`}>${label}</span>
+        return html`<div key=${i} class=${'c' + (on ? ' inv' : '')} style=${`grid-area:${y + 1} / ${x + 1}${others.length ? `;padding-bottom:${u(tag)}` : ''}`} data-bleed>
+          ${write(label, h - (others.length ? tag : 0))}
           ${others.length > 0 && html`<em>${others.map(j => html`<i key=${j}>${[...(v.men[j].t || String(j + 1))][0]}</i>`)}</em>`}</div>`
       })}
       <div class="mid" style=${`grid-area:2 / 2 / ${rows} / ${cols}`}>
-        <div class="hd"><${Field} v=${v} act=${act} k=title hint="말판" max=${20} cls="cut" /><span class="d2">${v.left > 0 ? `${v.left}번 남음` : v.who}</span></div>
-        <div class="now">${v.phase === 'ready' ? html`<p class="d2" style=${`font-size:${u(S.mini ? 60 : 130)}`}>${v.n}칸</p>`
+        <div class="hd">${ready ? html`<span />` : title()}<span class="d2">${v.left > 0 ? `${v.left}번 남음` : v.who}</span></div>
+        <div class="now">${ready ? html`<p>${title(fit(v.title || NAME, iw, S.mini ? 110 : 230))}</p>`
           : rolling ? html`<b style=${`font-size:${u(ih * .7)}`}>${face}</b>`
           : html`<${Text} value=${text} w=${iw} h=${ih * .58} max=${S.mini ? 120 : 230} />`}</div>
-        <div class="ft">${foot.map(([t0, laps, i]) => html`<span key=${i} class=${v.men.length > 1 && i === v.turn ? 'hit' : ''}>${v.men.length > 1 && html`<${Edit} value=${act ? v.men[i].t : t0} on=${act && (x => act.name(i, x))} hint=${`${i + 1}번`} max=${8} /> `}${laps}바퀴</span>`)}${v.val > 0 && v.phase !== 'ready' && !rolling && html`<span class="d2">주사위 ${v.val}</span>`}</div>
+        <div class="ft">${foot.map(([t0, laps, i]) => html`<span key=${i} class=${v.men.length > 1 && i === v.turn ? 'hit' : ''}>${v.men.length > 1 && html`<${Edit} value=${act ? v.men[i].t : t0} on=${act && (x => act.name(i, x))} def=${`${i + 1}번`} max=${8} /> `}${laps > 0 && laps + '바퀴'}</span>`)}${v.val > 0 && !ready && !rolling && html`<span class="d2">주사위 ${v.val}</span>`}</div>
       </div></div>`
   },
   side: { icon: 'list', tip: '칸', auto: false },
-  Side: ({ s, act, close }) => html`<${Panel} title="칸" n=${s.n} close=${close} acts=${[{ icon: 'refresh', tip: '보기로 채우기', on: () => act.set({ list: pack(s.n) }) }]}>
+  Side: ({ s, act, close }) => html`<${Panel} title="칸" n=${s.n} close=${close} acts=${[{ icon: 'refresh', tip: '예시로 채우기', on: () => act.set({ list: pack(s.n) }) }]}>
     <${Listing} list=${s.list} on=${list => act.set({ list })} hint="칸에 적을 것" max=${28} cur=${s.list[s.men[s.turn].at]?.id} done=${x => s.list.indexOf(x) >= s.n} /><//>`,
   css: px(`
 .t-board { position: absolute; inset: 0; display: grid; background: var(--bg); }
 .stage[data-plate=clear] .t-board { background: none; }
-.t-board .c { position: relative; min-width: 0; min-height: 0; background: var(--w1); display: grid; place-content: center; text-align: center; line-height: 1.16; letter-spacing: -.04em; word-break: keep-all; overflow-wrap: anywhere; overflow: hidden; padding: 0 12u; }
+.t-board .c { position: relative; min-width: 0; min-height: 0; background: var(--w1); display: grid; place-content: center; text-align: center; line-height: 1.16; letter-spacing: -.04em; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; overflow: hidden; }
 .t-board .c.inv { background: var(--bg); }
-.mini .t-board .c { padding: 0 4u; }
-.t-board em { position: absolute; left: 0; bottom: 0; display: flex; font-style: normal; font-size: 34u; }
-.t-board em i { font-style: normal; width: 1.5em; line-height: 1.5; background: var(--fg3); color: var(--bg); }
-.mini .t-board em { font-size: 22u; }
+.t-board em { position: absolute; left: 0; bottom: 0; display: flex; font-style: normal; font-size: 48u; }
+.t-board em i { font-style: normal; width: 1.34em; line-height: 1.34; background: var(--fg3); color: var(--bg); }
+.mini .t-board em { font-size: 34u; }
 .t-board .mid { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 36u 50u; min-width: 0; min-height: 0; }
 .mini .t-board .mid { padding: 14u 20u; }
 .t-board .hd, .t-board .ft { display: flex; justify-content: space-between; gap: 40u; font-size: 60u; line-height: 1.2; white-space: nowrap; min-width: 0; }
+.tall .t-board .ft { flex-wrap: wrap; gap: 12u 60u; justify-content: flex-start; }
 .mini .t-board .hd, .mini .t-board .ft { font-size: 38u; gap: 20u; }
 .t-board .now { display: grid; align-content: center; }
 .t-board .now b, .t-board .now p { font-weight: 600; letter-spacing: -.045em; line-height: 1.1; }

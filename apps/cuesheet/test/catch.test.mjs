@@ -45,6 +45,8 @@ test('그림 맞히기: 맞히기 전에는 제시어도 목록도 방송 화면
 })
 test('그림 맞히기: 같은 뜻, 띄어쓰기, 끝의 웃음은 맞는 말', () => {
   assert.ok(right('굴착기, 포클레인', '포클레인'))
+  const has = t => WORDS.some(w => right(w, t))
+  for (const t of ['굴삭기', '엠뷸런스', '헤어드라이기', '산타 할아버지', '달걀후라이', '계란', '도넛츠', '감튀', '휴지통', '비행접시', '케잌']) assert.ok(has(t), t)
   assert.ok(right('우물 안 개구리', '우물안개구리!'))
   assert.ok(right('TV, 티비', 'tv ㅋㅋ'))
   assert.ok(!right('고양이', 'ㅋㅋㅋ'))
@@ -74,7 +76,7 @@ test('그림 맞히기: 시간이 끝나면 맞힌 사람 없이 공개, 끝난 
   t.tick(Date.now() + 1e9)
   assert.equal(t.s.phase, 'draw')
 })
-test('그림 맞히기: 다 나오면 처음부터, 목록이 비면 기본 낱말, 고른 낱말로 바로', async () => {
+test('그림 맞히기: 다 나오면 처음부터, 목록이 비면 기본 제시어, 고른 제시어로 바로', async () => {
   const t = await open('catch')
   t.act.words([{ id: 'x', t: '하나' }, { id: 'y', t: '둘' }, { id: 'z', t: '  ' }, { id: 'q', t: ' , ' }])
   const seen = []
@@ -111,6 +113,18 @@ test('그림 맞히기: 2,000명이 함께 쳐도 한 명, 틀린 말은 상태�
   assert.equal(t.s, was)
   for (let i = 0; i < 2000; i++) t.say('사람' + i, was.cur.t.split(',')[0])
   assert.deepEqual(Object.values(t.s.scores).map(x => [x.t, x.n]), [['사람0', 1]])
+})
+test('그림 맞히기: 이름 없는 사람은 익명, 옆 판은 닫힌 채, 그리는 동안 단추는 폰 한 줄 (44px 여덟) 안', async () => {
+  const t = await open('catch')
+  assert.equal(t.d.side.auto, false)
+  t.press()
+  const bar = t.bar()
+  // 목록, 보관함, 되돌리기, 설정은 큐시트가 더함
+  assert.ok(bar.left.length + 3 <= 8 && bar.right.length + 1 <= 8)
+  assert.equal(bar.left.at(-1).tip, '굵기 ([ ])')
+  for (const w of [2, 0, 1]) { t.bar().left.at(-1).on(); assert.equal(t.s.pen.w, w) }
+  t.say('', t.s.cur.t.split(',')[0])
+  assert.equal(t.view.win.t, '익명')
 })
 test('선: 싸고 풀어도 그대로, 이어 그린 것만 이어짐으로 봄', () => {
   const l = { c: ERASE, w: 2, p: [0, 0, 1000, 562, -300, 40, 1300, 0, 1300, 1] }
@@ -156,12 +170,10 @@ test('선: 1분 내내 쉬지 않고 그어도 방송 화면으로 200KB 아래'
   }
   assert.ok(pause(0) >= 60)
 })
-test('판: 넓은 창에서 그려도 좁은 화면에 다 들어감, 결과에서는 정한 칸 안', () => {
+test('판: 넓은 창에서 그려도 좁은 화면에 다 들어감', () => {
   const ink = [line('a', -150, 30, 1150, 500)]
   const at = place(ink, 1600, 900)
   assert.ok(-150 * at.k + at.x >= 0 && 1150 * at.k + at.x <= 1600)
   assert.equal(place([line('a', 100, 30, 900, 500)], 1600, 900).k, 1.6)
   assert.equal(place([], 1600, 900).k, 1.6)
-  const to = place(ink, 1600, 900, [800, 100, 700, 700])
-  assert.ok(-150 * to.k + to.x >= 800 && 1150 * to.k + to.x <= 1500)
 })

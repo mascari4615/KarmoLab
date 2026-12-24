@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
+import { LATE } from '../src/lib/late.mjs'
 
-test('시험: 별 붙은 보기가 정답, 모두 채점, 방송 화면에 답이 미리 안 감', async () => {
+test('모의고사: 별 붙은 보기가 정답, 모두 채점, 방송 화면에 답이 미리 안 감', async () => {
   const { read, ranks } = await import('../src/tools/exam.mjs')
   assert.deepEqual(read('하나 / *둘/셋 '), { opts: ['하나', '둘', '셋'], hit: 1 })
   assert.deepEqual(read(''), { opts: [], hit: 0 })
@@ -11,7 +12,7 @@ test('시험: 별 붙은 보기가 정답, 모두 채점, 방송 화면에 답�
   assert.equal(r.view.all, 2)
   r.say('갑', '2'); r.say('을', '1'); r.say('병', '2'); r.say('병', '1a'); r.say('정', '9')
   assert.equal(JSON.stringify(r.view).includes('hit'), false)
-  assert.equal(r.press(), '정답 보기')
+  assert.equal(r.press(), '마감')
   assert.deepEqual([r.view.hit, r.view.counts], [1, [2, 1]])
   assert.equal(r.press(), '다음 문제')
   r.say('갑', '1'); r.say('을', 'x')
@@ -22,6 +23,34 @@ test('시험: 별 붙은 보기가 정답, 모두 채점, 방송 화면에 답�
   r.act.draw()
   assert.deepEqual([r.room.get().people.map(p => p.t), r.went], [['갑'], ['draw']])
   assert.deepEqual(ranks({}), [])
+})
+test('모의고사: 기본 문제는 시작할 때 보기를 섞고, 숫자 보기는 숫자로 쳐도 그 보기로 셈', async () => {
+  const { read } = await import('../src/tools/exam.mjs')
+  const at = new Set()
+  for (let i = 0; i < 60; i++) {
+    const r = await open('exam')
+    const was = read(r.s.list[0].c)
+    r.press()
+    const now = read(r.s.list[0].c)
+    assert.equal(now.opts[now.hit], was.opts[was.hit])
+    assert.deepEqual([...now.opts].sort(), [...was.opts].sort())
+    at.add(now.hit)
+  }
+  assert.equal(at.size, 4)
+  // 적은 문제는 적은 차례 그대로
+  const r = await open('exam', { state: { list: [{ id: 1, t: '몇 칸', c: '49 / *64 / 81 / 100' }] } })
+  r.press()
+  for (const [n, x] of [['가', '64'], ['나', '2'], ['다', '100'], ['라', '4'], ['마', '3'], ['바', '7']]) r.say(n, x)
+  assert.deepEqual(r.view.opts, ['49', '64', '81', '100'])
+  r.press()
+  assert.deepEqual(r.view.counts, [0, 2, 1, 2])
+})
+test('모의고사: 문제를 다 지워도 기본 문제로 시작', async () => {
+  const r = await open('exam')
+  r.act.set({ list: [] })
+  assert.equal(r.press(), '시작')
+  assert.equal(r.view.all, 5)
+  assert.ok(r.view.q)
 })
 test('N행시: 첫 글자가 맞는 줄만, 골라야 방송에 나감', async () => {
   const { fits } = await import('../src/tools/acro.mjs')
@@ -41,7 +70,7 @@ test('N행시: 첫 글자가 맞는 줄만, 골라야 방송에 나감', async (
   r.act.back()
   assert.deepEqual([r.s.phase, r.s.lines.length], ['open', 1])
 })
-test('마지막 한마디: 칠 때마다 시간이 돌아가고 점점 짧아짐, 혼자 이어 치지 못함', async () => {
+test('마지막 채팅: 칠 때마다 시간이 돌아가고 점점 짧아짐, 혼자 이어 치지 못함', async () => {
   const { span } = await import('../src/tools/last.mjs')
   assert.ok(span(10, 0) === 10000 && span(10, 20) < 5000 && span(10, 1e6) === 700)
   const r = await open('last')
@@ -56,7 +85,7 @@ test('마지막 한마디: 칠 때마다 시간이 돌아가고 점점 짧아짐
   const w = await open('last', { state: { word: '화이팅' } })
   w.press(); w.say('가', '안녕'); assert.equal(w.s.who, ''); w.say('가', '화이팅!!'); assert.equal(w.s.who, '가')
 })
-test('이어 세기: 건너뛰면 처음부터, 늦게 친 같은 숫자는 봐줌', async () => {
+test('숫자 이어 세기: 건너뛰면 처음부터, 늦게 친 같은 숫자는 봐줌', async () => {
   const r = await open('countup', { state: { goal: 4 } })
   r.press()
   r.say('가', '1'); r.say('가', '2'); r.say('나', '1'); r.say('나', '2'); r.say('다', '2'); r.say('다', 'ㅋㅋ')
@@ -66,7 +95,7 @@ test('이어 세기: 건너뛰면 처음부터, 늦게 친 같은 숫자는 봐�
   for (const [i, k] of ['가', '나', '다', '라'].entries()) r.say(k, String(i + 1))
   assert.deepEqual([r.s.phase, r.s.n, r.s.best], ['done', 4, 4])
 })
-test('1등 답: 같은 말끼리 세고, 부른 답이 맞으면 열리고 틀리면 기회가 줄어듦', async () => {
+test('많이 나온 답: 같은 말끼리 세고, 부른 답이 맞으면 열리고 틀리면 기회가 줄어듦', async () => {
   const { top, find } = await import('../src/tools/feud.mjs')
   assert.deepEqual(top({ a: { k: '귤', t: '귤' }, b: { k: '귤', t: '귤' }, c: { k: '떡', t: '떡' } }, 5).map(x => [x.t, x.n]), [['귤', 2], ['떡', 1]])
   const B = [{ k: '붕어빵' }, { k: '귤' }]
@@ -75,12 +104,12 @@ test('1등 답: 같은 말끼리 세고, 부른 답이 맞으면 열리고 틀�
   r.press()
   r.say('가', '붕어빵'); r.say('나', '붕어빵!!'); r.say('다', '귤'); r.say('다', '호떡'); r.say('라', 'ㅋㅋㅋ')
   assert.equal(r.view.n, 3)
-  assert.equal(r.press(), '그만 받기')
+  assert.equal(r.press(), '마감')
   assert.equal(JSON.stringify(r.view).includes('붕어빵'), false)
-  r.act.guess('붕어빵'); assert.deepEqual(r.view.board[0], { t: '붕어빵', n: 2, open: true })
+  r.act.guess('붕어빵'); assert.deepEqual(r.view.board[0], { t: '붕어빵', n: 2, p: 1, open: true })
   r.act.guess('귤'); assert.equal(r.s.miss, 1)
   r.act.guess('떡'); assert.equal(r.s.phase, 'done')
-  assert.equal(r.press(), '모두 열기'); assert.equal(r.view.board[1].t, '호떡'); assert.equal(r.press(), '다음 물음')
+  assert.equal(r.press(), '모두 열기'); assert.equal(r.view.board[1].t, '호떡'); assert.equal(r.press(), '다음 질문')
 })
 test('땅따먹기: 편을 정한 뒤 아무 말이나, 적은 편이 더 넓힘, 1초에 한 번', async () => {
   const { fresh, take, count } = await import('../src/lib/land.mjs')
@@ -108,25 +137,60 @@ test('사목: 떨어지고, 꽉 찬 줄은 못 두고, 가로 세로 대각선 �
   assert.deepEqual(line(r.d.demo().b), [])
   r.press()
   r.act.put(0); assert.equal(r.s.b, empty)
-  r.tick(r.s.endsAt); assert.equal(r.s.turn, '1')
-  r.say('가', '3'); r.say('나', '3'); r.say('다', '9'); r.tick(r.s.endsAt)
+  r.tick(r.s.endsAt + LATE); assert.equal(r.s.turn, '1')
+  r.say('가', '3'); r.tick(r.s.endsAt + LATE - 1); assert.equal(r.s.turn, '1')
+  r.say('나', '3'); r.say('다', '9'); r.tick(r.s.endsAt + LATE)
   assert.deepEqual([r.s.turn, r.s.b[37]], ['0', '1'])
   r.act.put(2); assert.deepEqual([r.s.turn, r.s.b[30], Object.keys(r.s.votes).length], ['1', '0', 0])
+})
+test('사목: 지금 두기는 바로, 제한 시간이 없으면 누를 때까지 기다림', async () => {
+  const r = await open('four', { state: { secs: 0 } })
+  assert.equal(r.press(), '시작')
+  assert.equal(r.press(), null)
+  r.say('가', '3'); r.tick(Date.now() + 1e7); assert.equal(r.s.turn, '1')
+  assert.equal(r.press(), '지금 두기'); r.tick(); assert.equal(r.s.turn, '0')
+  r.act.put(0); assert.deepEqual([r.s.turn, r.s.endsAt], ['1', 0])
+  r.bar().left[0].on(); assert.deepEqual([r.s.phase, r.view.b.includes('0')], ['idle', false])
+})
+test('땅따먹기: 한 칸만 앞서도 이김. 늦게 온 채팅까지 받고 끝남', async () => {
+  const r = await open('land', { state: { secs: 60 } })
+  r.press(); r.say('가', '1'); r.say('나', '2'); r.say('다', '1')
+  const line = r.d.line(r.view)
+  assert.equal(line.filter(x => x.on).length, 1)
+  assert.match(line[0].v, /^\d+칸$/)
+  r.tick(r.s.endsAt + LATE - 1); assert.equal(r.s.phase, 'run')
+  r.tick(r.s.endsAt + LATE); assert.equal(r.s.phase, 'done')
+  assert.equal(r.press(), '한 판 더'); assert.deepEqual([r.s.phase, r.s.size], ['run', [0, 0]])
 })
 test('시상식: 수상자는 발표 전까지 방송에 안 감, 표가 같으면 함께', async () => {
   const { read } = await import('../src/tools/award.mjs')
   assert.deepEqual([read('가 / *나'), read('가'), read('가/나').hit], [{ who: ['가', '나'], hit: 1 }, { who: ['가'], hit: 0 }, -1])
   const r = await open('award')
-  assert.equal(r.press(), null)
   r.act.set({ list: [{ id: 'a', t: '게임', c: '하나 / *둘' }, { id: 'b', t: '장면', c: '셋 / 넷' }, { id: 'c', t: '', c: '' }] })
   r.press()
   assert.equal(JSON.stringify(r.view).includes('hit') || r.view.vote, false)
   r.press(); assert.equal(r.view.won.t, '둘')
-  r.press(); assert.equal(r.press(), null)
-  r.say('가', '1'); r.say('나', '2'); r.press(); assert.deepEqual(r.view.won, { t: '셋, 넷', n: 1 })
+  r.press(); assert.equal(r.bar().main.label, '건너뛰기')
+  r.say('가', '1'); r.say('나', '2'); assert.equal(r.press(), '수상자 발표'); assert.deepEqual(r.view.won, { t: '셋, 넷', n: 1 })
   assert.equal(r.press(), '모두 보기'); assert.deepEqual(r.view.list, [{ t: '게임', w: '둘' }, { t: '장면', w: '셋, 넷' }])
 })
-test('응원 채우기: 다 차면 한 번 세고, 다음 양은 걸린 시간에 맞춤', async () => {
+test('시상식: 안 쓰고 시작하면 예시 후보로, 표가 없으면 건너뜀', async () => {
+  const r = await open('award')
+  assert.equal(r.press(), '시작')
+  assert.deepEqual([r.view.cat, r.view.who.length, r.view.all], ['올해의 게임', 4, 3])
+  r.press(); r.press(); r.press(); r.press()
+  assert.equal(r.view.cat, '올해의 시청자')
+  assert.equal(r.press(), '건너뛰기')
+  assert.deepEqual(r.view.list.map(x => x.t), ['올해의 게임', '올해의 명장면'])
+  assert.equal(r.press(), '처음으로')
+  // 부문 이름만 바꾸면 그 이름대로, 하나라도 후보를 쓰면 쓴 부문만
+  r.act.set({ list: [{ id: 'a', t: '올해의 노래', c: '' }] }); r.press()
+  assert.deepEqual([r.view.cat, r.view.all], ['올해의 노래', 1])
+  r.act.set({ phase: 'idle', list: [{ id: 'a', t: '노래', c: '' }, { id: 'b', t: '밥', c: '김밥 / 국밥' }] }); r.press()
+  assert.deepEqual([r.view.cat, r.view.who], ['밥', ['김밥', '국밥']])
+  r.press(); assert.equal(r.s.phase, 'idle')
+})
+test('응원 게이지: 다 차면 한 번 세고, 다음 양은 걸린 시간에 맞춤', async () => {
   const r = await open('cheer', { state: { word: '화이팅', need: 5 } })
   r.press()
   r.say('가', '안녕'); assert.equal(r.s.n, 0)

@@ -1,23 +1,27 @@
 // 추첨. 채팅으로 명단을 모으고 뽑음. 명단은 다른 도구와 같이 씀
-import { html, Frame, Field, Num, Call, Win, Wall, Rows, u, fit, useStage, useNow, useFrame, useRef, useMemo, clock, px, ease } from '../kit/ui.mjs'
+import { html, Frame, Field, Num, Remain, Call, Win, Wall, Rows, u, fit, useStage, useNow, useFrame, useRef, useMemo, px, ease } from '../kit/ui.mjs'
 import { sample, seeded, newSeed } from '../lib/rand.mjs'
-import { norm } from '../lib/tally.mjs'
+import { cmd } from '../lib/words.mjs'
+import { crowd, sheet } from '../lib/crowd.mjs'
 import { LATE } from '../lib/late.mjs'
 import { toTeam } from '../lib/hand.mjs'
 
+const WORD = '!참가'
+const TITLE = '추첨'
 const ROLL = 4600
+const PAGE = 5000   // 뽑힌 사람이 한 쪽에 안 들어갈 때 쪽마다 머무는 시간
 const pool = (s, room) => room.people.filter(p => p.t.trim() && !(s.once && s.used.includes(p.id)))
 
 export default {
   id: 'draw',
-  init: () => ({ word: '!참가', note: '', phase: 'idle', secs: 0, endsAt: 0, n: 1, once: true, used: [], picks: [], roll: null }),
-  demo: () => ({ word: '!참가', note: '내전 한 판 하실 분', phase: 'join', secs: 0, endsAt: 0, n: 1, once: true, used: [], picks: [], roll: null }),
-  // 방송 화면에는 최근에 들어온 이름만. 수천 명을 다 보내지 않음
-  view: (s, room) => ({ ...s, used: null, count: room.people.length, names: room.people.slice(-140).map(p => p.t) }),
+  init: () => ({ word: WORD, note: '', phase: 'idle', secs: 0, endsAt: 0, n: 1, once: true, used: [], picks: [], roll: null }),
+  demo: () => ({ word: WORD, note: '내전 한 판 하실 분', phase: 'join', secs: 0, endsAt: 0, n: 1, once: true, used: [], picks: [], roll: null }),
+  // 방송 화면에는 최근에 들어온 이름만. 수천 명을 다 보내지 않음. 뽑힌 사람은 다 돈 뒤에
+  view: (s, room) => ({ ...s, used: null, picks: s.phase === 'roll' ? [] : s.picks, count: room.people.length, names: room.people.slice(-140).map(p => p.t) }),
 
   open: s => s.phase === 'join',
   chat(s, m, room, live) {
-    if (s.phase !== 'join' || norm(m.text) !== norm(s.word) || room.people.some(p => p.id === m.id)) return s
+    if (s.phase !== 'join' || cmd(m.text, s.word.trim() || WORD) === null || room.people.some(p => p.id === m.id)) return s
     live.set({ people: [...room.people, { id: m.id, t: m.name, p: m.p }] })
     return s
   },
@@ -33,10 +37,11 @@ export default {
   },
 
   acts: ({ get, set, room, go, sfx }) => ({
-    join() { const s = get(); set({ phase: 'join', endsAt: s.secs ? Date.now() + s.secs * 1000 : 0, picks: [], roll: null }) },
+    join() { const s = get(); set({ word: s.word.trim() || WORD, phase: 'join', endsAt: s.secs ? Date.now() + s.secs * 1000 : 0, picks: [], roll: null }) },
     stop: () => set({ phase: 'idle', endsAt: 0 }),
-    pick(more) {
-      const s = get()
+    /** more 는 한 명 더, fresh 는 뽑힌 적 있는 사람까지 다시 */
+    pick(more, fresh) {
+      const s = fresh ? { ...get(), used: [] } : get()
       const from = pool(s, room.get())
       if (!from.length) return
       const picks = sample(from, more ? 1 : s.n)
@@ -52,32 +57,32 @@ export default {
   bar(s, a, room) {
     const left = pool(s, room).length
     const opts = [
-      { label: '뽑을 사람', v: s.n, step: { min: 1, max: 50 }, on: n => a.set({ n }) },
+      { label: '뽑을 인원', v: s.n, step: { min: 1, max: 50 }, on: n => a.set({ n }) },
       { label: '뽑힌 사람 빼기', v: s.once, on: once => a.set({ once }) },
-      { label: '모으는 시간', v: s.secs, seg: [[0, '없음'], [60, '1분'], [180, '3분']], on: secs => a.set({ secs }) },
-      { btn: '명단 비우기', icon: 'trash', off: !room.people.length, on: a.clear },
+      { label: '제한 시간', v: s.secs, seg: [[0, '없음'], [60, '1분'], [180, '3분']], on: secs => a.set({ secs }) },
+      { btn: '명단 모두 지우기', icon: 'trash', off: !room.people.length, on: a.clear },
     ]
-    if (s.phase === 'join') return { main: { label: '모집 끝', on: a.stop }, opts }
+    if (s.phase === 'join') return { main: { label: '마감', on: a.stop }, opts }
     if (s.phase === 'roll') return { main: { label: '뽑기', off: true, on() {} } }
-    if (s.phase === 'done') return { main: { label: '한 명 더', on: () => a.pick(true), off: !left }, left: [{ icon: 'people', tip: '다시 모으기', on: a.join }], right: s.picks.length > 1 ? [{ word: '팀 나누기', tip: '뽑힌 사람으로', on: a.keep }] : [], opts }
-    return room.people.length ? { main: { label: '뽑기', on: () => a.pick(), off: !left }, left: [{ icon: 'people', tip: '모집 열기', on: a.join }], opts } : { main: { label: '모집 시작', on: a.join, off: !s.word.trim() }, opts }
+    // 명단을 다 뽑았으면 처음부터
+    const all = { label: '다시 뽑기', on: () => a.pick(false, true) }
+    if (s.phase === 'done') return { main: left ? { label: '한 명 더', on: () => a.pick(true) } : all, left: [{ icon: 'people', tip: '다시 모으기', on: a.join }], right: s.picks.length > 1 ? [{ word: '팀 나누기', tip: '뽑힌 사람으로', on: a.keep }] : [], opts }
+    return room.people.some(p => p.t.trim()) ? { main: left ? { label: '뽑기', on: () => a.pick() } : all, left: [{ icon: 'people', tip: '모집 열기', on: a.join }], opts } : { main: { label: '모집 시작', on: a.join }, opts }
   },
-  line: v => (v.phase === 'done' ? v.picks.slice(0, 4).map(p => ({ v: p.t, on: true })) : v.phase === 'roll' ? [{ v: '뽑는 중' }] : [v.phase === 'join' ? { t: `채팅에 ${v.word}`, on: true } : { t: v.note?.trim() || '추첨' }, v.count > 0 && { t: '참가', v: v.count + '명' }]),
+  line: v => (v.phase === 'done' ? [...v.picks.slice(0, v.picks.length > 4 ? 3 : 4).map(p => ({ v: p.t, on: true })), v.picks.length > 4 && { v: `외 ${v.picks.length - 3}명` }] : v.phase === 'roll' ? [{ v: '뽑는 중' }] : [v.phase === 'join' ? { t: `채팅에 ${v.word}`, on: true } : { t: v.note.trim() || TITLE }, v.count > 0 && { t: '참가', v: v.count + '명' }]),
 
   Stage({ v, act }) {
     const S = useStage()
-    const now = useNow(v.phase === 'join' && v.endsAt > 0, 200)
     if (v.phase === 'roll') return html`<${Reel} v=${v} act=${act} />`
-    const note = html`<${Field} v=${v} act=${act} k=note hint="어떤 모집인지" max=${40} cls="cut" />`
+    const note = html`<${Field} v=${v} act=${act} k=note def=${TITLE} max=${40} cls="cut" />`
     if (v.phase === 'done') return html`<${Picks} v=${v} title=${note} />`
-    const names = [...v.names].reverse()
+    const join = v.phase === 'join'
+    const side = join && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`
     // 첫 이름이 들어오기 전에는 칠 말을 크게
-    if (!v.count) return html`<${Frame} cls="t-draw" title=${note} side=${v.endsAt > 0 && clock(Math.max(0, v.endsAt - now))}><${Call} v=${v} act=${act} /><//>`
-    return html`<${Frame} cls="t-draw" title=${note} say=${html`채팅에 <${Field} v=${v} act=${act} k=word hint="!참가" max=${12} />`}
-      side=${v.phase === 'join' && v.endsAt > 0 && clock(Math.max(0, v.endsAt - now))}
-      right=${html`<${Num} v=${v.count} />명`}>
-      <${Wall} names=${names} first=${v.phase === 'join'} w=${S.bw} h=${S.bh - 100} />
-    <//>`
+    if (!v.count) return html`<${Frame} title=${note} side=${side}><${Call} v=${v} act=${act} pre=${join ? '채팅에' : '시작하면 채팅에'} hint=${WORD} /><//>`
+    const wall = crowd([...v.names].reverse(), S.bw, S.bh - 100, { lo: S.mini ? 34 : 48, total: v.count })
+    return html`<${Frame} title=${note} say=${html`채팅에 <${Field} v=${v} act=${act} k=word hint=${WORD} max=${12} />`} side=${side} right=${html`<${Num} v=${v.count} />명`}>
+      <${Wall} ...${wall} first=${join} /><//>`
   },
   css: px(`
 .t-reel, .t-reel .inv { position: absolute; inset: 0; overflow: hidden; }
@@ -109,13 +114,18 @@ function Reel({ v, act }) {
     if (k >= 1) { act?.sfx.hit(); return false }
   }, [v.roll, gap])
   const list = els => reel.map((t, i) => html`<span key=${i} ref=${el => { els.current[i] = el }} style=${`font-size:${u(size[i])};visibility:hidden`}>${t}</span>`)
-  return html`<div class="t-reel" data-over>${list(base)}<div class="inv" style=${`clip-path:inset(calc(50% - ${u(gap / 2)}) 0)`} aria-hidden="true">${list(over)}</div></div>`
+  return html`<div class="t-reel" data-over data-bleed>${list(base)}<div class="inv" style=${`clip-path:inset(calc(50% - ${u(gap / 2)}) 0)`} aria-hidden="true">${list(over)}</div></div>`
 }
 
+/** 뽑힌 사람. 한 쪽에 다 안 들어가면 쪽이 돌아가며 모두 보임 */
 function Picks({ v, title }) {
   const S = useStage()
   const n = v.picks.length
+  const gap = S.mini ? 40 : 80
+  const g = n > 1 && sheet(v.picks.map(p => p.t), S.bw, S.ah, { lo: S.mini ? 34 : 48, max: S.h * .15, gap })
+  const now = useNow(g.pages > 1, 250)
   if (n === 1) return html`<${Win} t=${v.picks[0].t} title=${title} band />`
-  const cols = S.tall ? (n > 12 ? 2 : 1) : n <= 5 ? 1 : n <= 14 ? 2 : n <= 27 ? 3 : 4
-  return html`<${Frame} flip area title=${title} side=${n + '명'}><${Rows} rows=${v.picks.map(p => ({ id: p.id, t: p.t }))} w=${S.bw} h=${S.ah} cols=${cols} max=${S.h * .15} /><//>`
+  const page = Math.floor(Math.max(0, now - v.roll.at - ROLL) / PAGE) % g.pages
+  return html`<${Frame} flip area title=${title} side=${html`${g.pages > 1 && html`<span class="d2">${page + 1}/${g.pages}</span> `}${n}명`}>
+    <${Rows} key=${page} rows=${v.picks.slice(page * g.per, (page + 1) * g.per).map(p => ({ id: p.id, t: p.t }))} w=${S.bw} h=${S.ah} cols=${g.cols} gap=${gap} max=${S.h * .15} /><//>`
 }

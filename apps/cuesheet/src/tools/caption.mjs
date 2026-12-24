@@ -1,8 +1,8 @@
-// 제목학원. 그림 한 장에 채팅이 제목을 달고, 하나씩 띄워 ㅋ 를 친 사람 수로 우승을 가림
-import { html, Field, Num, Remain, Pic, Panel, Icon, IcBtn, Fill, Text, useStage, fit, u, px } from '../kit/ui.mjs'
+// 제목학원. 이미지 한 장에 채팅이 제목을 달고, 하나씩 띄워 ㅋ 를 친 사람 수로 우승을 가림
+import { html, Frame, Field, Num, Remain, Pic, Panel, IcBtn, Fill, Text, useStage, u, px } from '../kit/ui.mjs'
 import { putPic, choosePics } from '../lib/pics.mjs'
 import { useDrop } from '../kit/drop.mjs'
-import { shuffle } from '../lib/rand.mjs'
+import { randInt, shuffle } from '../lib/rand.mjs'
 import { cmd, plain } from '../lib/words.mjs'
 import { ART } from '../data/art.mjs'
 import LINES from '../data/caption.mjs'
@@ -26,14 +26,20 @@ const count = c => Object.keys(c.ha ?? {}).length
 export default {
   id: 'caption',
   // caps { id, t 제목, who, star 골라 둠, ha 웃은 사람 } / run 심사하는 차례 (id) , k 지금 몇째 / each 하나를 보는 시간
-  init: () => ({ pic: null, title: '', phase: 'ready', caps: [], run: [], k: 0, at: 0, each: 8, pickN: 6, secs: 0, endsAt: 0, no: 0 }),
-  demo: () => ({ pic: ART[2][1], title: '', phase: 'ask', caps: LINES.slice(0, 7).map((t, i) => ({ id: 'c' + i, uid: 'x' + i, t, who: ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '민트수달', '반숙호두'][i] })), run: [], k: 0, at: 0, each: 3, pickN: 3, secs: 0, endsAt: 0, no: 7 }),
+  init: () => ({ pic: ART[randInt(ART.length)][1], title: '', phase: 'ready', caps: [], run: [], k: 0, at: 0, each: 8, pickN: 6, secs: 0, endsAt: 0, no: 0 }),
+  demo: () => ({ pic: ART[2][1], title: '', phase: 'ask', caps: LINES.slice(0, 7).map((t, i) => ({ id: 'c' + i, uid: 'x' + i, t, who: ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '민트수달', '반숙호두'][i] })), run: [], k: 0, at: 0, each: 4, pickN: 2, secs: 0, endsAt: 0, no: 7 }),
   demoPress: [2200],
-  demoMs: 14500,
+  demoMs: 16500,
   view(s) {
-    const c = s.caps.find(x => x.id === s.run[s.k])
-    const best = Math.max(1, ...s.run.map(id => count(s.caps.find(x => x.id === id) ?? {})))
-    return { pic: s.pic, title: s.title, phase: s.phase, n: s.caps.length, endsAt: s.endsAt, k: s.k, all: s.run.length, cur: s.phase === 'judge' || s.phase === 'done' ? c && { id: c.id, t: c.t, who: s.phase === 'done' ? c.who : '', n: count(c), p: count(c) / best } : null }
+    const { pic, title, phase, endsAt, k } = s
+    const v = { pic, title, phase, endsAt, k, n: s.caps.length, all: s.run.length, cur: null }
+    const c = (phase === 'judge' || phase === 'done') && s.caps.find(x => x.id === s.run[k])
+    if (!c) return v
+    const n = count(c)
+    const best = Math.max(...s.run.map(id => count(s.caps.find(x => x.id === id) ?? {})))
+    // 띠는 제목을 쓴 사람 수에 견줌. 첫 제목이 한 명만 웃어도 가득 차지 않게
+    v.cur = { id: c.id, t: c.t, n, ...(phase === 'done' ? { who: c.who, win: n === best } : { p: n / Math.max(5, best, s.caps.length) }) }
+    return v
   },
   open: s => s.phase === 'ask' || s.phase === 'judge',
   chat(s, m) {
@@ -44,93 +50,93 @@ export default {
       return { ...s, no: s.no + 1, caps: [one, ...s.caps.filter(c => c.uid !== m.id || c.star)].slice(0, MAX) }
     }
     if (s.phase === 'judge' && laugh(m.text)) {
-      const id = s.run[s.k]
+      // 시청자는 몇 초 늦게 봄. 막 바뀐 뒤에 온 웃음은 앞 제목의 것
+      const id = s.run[s.k > 0 && m.at < s.at + LATE ? s.k - 1 : s.k]
       const c = s.caps.find(x => x.id === id)
       return !c || c.ha?.[m.id] ? s : { ...s, caps: s.caps.map(x => (x.id === id ? { ...x, ha: { ...x.ha, [m.id]: 1 } } : x)) }
     }
     return s
   },
-  say: (s, rnd) => (s.phase === 'ask' ? (rnd() < .3 ? LINES[Math.floor(rnd() * LINES.length)] : null) : rnd() < .3 + ((s.k * 7) % 5) * .13 ? 'ㅋㅋㅋㅋ' : '음'),
+  // 연습 채팅: 제목이 아니면 웃음만. 인사 같은 잡담이 제목으로 뽑히지 않게
+  say: (s, rnd) => (s.phase === 'ask' ? (rnd() < .3 ? LINES[Math.floor(rnd() * LINES.length)] : rnd() < .6 ? 'ㅋㅋㅋㅋ' : 'ㄷㄷ') : rnd() < .3 + ((s.k * 7) % 5) * .13 ? 'ㅋㅋㅋㅋ' : 'ㄷㄷ'),
   rate: 8,
   tick(s, now, room, act) {
     if (s.phase === 'ask' && s.endsAt && now >= s.endsAt + LATE) return judge(s, now)
-    if (s.phase === 'judge' && now >= s.at + s.each * 1000) { const t = step(s, now); act.sfx[t.phase === 'done' ? 'hit' : 'count'](); return t }
+    if (s.phase === 'judge' && now >= s.at + s.each * 1000 + (s.k + 1 < s.run.length ? 0 : LATE)) { const t = step(s, now); act.sfx[t.phase === 'done' ? 'hit' : 'count'](); return t }
     return s
   },
   acts: ({ get, set, sfx }) => ({
-    async pics(files) { const pic = await putPic(files[0], 1920); if (pic) set(s => ({ ...s, pic, phase: 'ready', caps: [], run: [], no: 0 })) },
-    ask: () => set(s => ({ ...s, phase: 'ask', caps: [], run: [], no: 0, endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 })),
+    pic: pic => set(s => ({ ...s, pic, phase: 'ready', caps: [], run: [], no: 0, endsAt: 0 })),
+    async pics(files) { const pic = await putPic(files[0], 1920); if (pic) this.pic(pic) },
+    ask: () => set(s => ({ ...s, pic: s.pic ?? ART[0][1], phase: 'ask', caps: [], run: [], no: 0, endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 })),
     judge() { set(judge(get(), Date.now())); sfx.pop() },
     step() { const t = step(get(), Date.now()); set(t); sfx[t.phase === 'done' ? 'hit' : 'count']() },
     star: id => set(s => ({ ...s, caps: s.caps.map(c => (c.id === id ? { ...c, star: !c.star } : c)) })),
     drop: id => set(s => ({ ...s, caps: s.caps.filter(c => c.id !== id) })),
     see(id) { const s = get(); const k = s.run.indexOf(id); if (s.phase === 'done' && k >= 0) set({ k }) },
+    back: () => set(s => ({ ...s, phase: 'ready', caps: [], run: [], no: 0, endsAt: 0 })),
   }),
   bar(s, a) {
-    const pic = { icon: 'image', tip: '그림 바꾸기', on: () => choose(a) }
+    const pic = { word: '이미지 바꾸기', tip: '끌어 놓거나 붙여넣어도 됨', on: () => choose(a) }
+    const back = { icon: 'reset', tip: '처음으로', on: a.back }
     const opts = [
-      { label: '받는 시간', v: s.secs, seg: [[0, '손으로'], [60, '1분'], [180, '3분']], on: secs => a.set({ secs }) },
-      { label: '심사할 제목', v: s.pickN, step: { min: 2, max: 20, unit: '개' }, on: pickN => a.set({ pickN }) },
-      { label: '하나에', v: s.each, step: { min: 3, max: 30, unit: '초' }, on: each => a.set({ each }) },
+      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [180, '3분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '심사할 제목', v: s.pickN, step: { min: 2, max: 20 }, on: pickN => a.set({ pickN }) },
+      { label: '제목마다 (초)', v: s.each, step: { min: 5, max: 30 }, on: each => a.set({ each }) },
     ]
-    if (!s.pic) return { main: { label: '그림 고르기', on: () => choose(a) }, opts }
-    if (s.phase === 'ask') return { left: [pic], main: { label: '심사 시작', on: a.judge, off: s.caps.length < 2 }, opts }
-    if (s.phase === 'judge') return { left: [pic], main: { label: s.k + 1 < s.run.length ? '다음 제목' : '우승 보기', on: a.step }, opts }
-    return { left: [pic], main: { label: s.phase === 'done' ? '제목 다시 받기' : '제목 받기', on: a.ask }, opts }
+    if (s.phase === 'ask') return { left: [back], main: { label: '심사 시작', on: a.judge, off: !s.caps.length }, opts }
+    if (s.phase === 'judge') return { left: [back], main: { label: s.k + 1 < s.run.length ? '다음 제목' : '우승 보기', on: a.step }, opts }
+    return { main: { label: s.phase === 'done' ? '제목 다시 받기' : '제목 받기', on: a.ask }, right: [pic], opts }
   },
-  line: v => (v.cur ? [{ t: v.cur.t, v: v.cur.n + '명', on: v.phase === 'done' }] : [{ t: '이 그림 제목은', v: v.n + '개' }]),
-  side: { icon: 'list', tip: '들어온 제목' },
-  Side: ({ s, act, close }) => html`<${Panel} title="제목" n=${s.caps.length} close=${close}><ul class="lst t-caps">
-    ${(s.phase === 'done' ? s.run.map(id => s.caps.find(c => c.id === id)).filter(Boolean).sort((a, b) => count(b) - count(a)) : s.caps).slice(0, 120).map(c => html`<li key=${c.id} class=${s.run[s.k] === c.id ? 'cur' : ''}><button type="button" class="txtb" onClick=${() => (s.phase === 'done' ? act.see(c.id) : act.star(c.id))}>${c.t}<small>${s.phase === 'done' ? `${c.who}, ${count(c)}명` : c.star ? '심사에 넣음' : ' '}</small></button>${s.phase !== 'done' && html`<${IcBtn} n="close" aria-label="빼기" on=${() => act.drop(c.id)} />`}</li>`)}</ul><//>`,
+  line: v => (v.cur ? [{ t: v.cur.t, v: v.cur.n + '명', on: v.phase === 'done' }] : [{ t: v.title.trim() || NAME, v: v.phase === 'ask' ? v.n + '개' : null }]),
+  side: { icon: 'list', tip: '이미지와 제목' },
+  Side: ({ s, act, close }) => (s.phase === 'ready' ? html`<${Panel} title="이미지" close=${close}>
+    <ul class="lst t-caps">${!ART.some(([, pic]) => pic === s.pic) && s.pic && html`<li class="cur"><i><${Pic} id=${s.pic} /></i>내 이미지</li>`}${ART.map(([t, pic]) => html`<li key=${t} class=${s.pic === pic ? 'cur' : ''}><i><img src=${pic} alt="" /></i><button type="button" class="txtb" onClick=${() => act.pic(pic)}>${t}</button></li>`)}</ul><//>`
+    : html`<${Panel} title="제목" n=${s.caps.length} close=${close}><ul class="lst">
+    ${(s.phase === 'done' ? s.run.map(id => s.caps.find(c => c.id === id)).filter(Boolean).sort((a, b) => count(b) - count(a)) : s.caps).slice(0, 120).map(c => html`<li key=${c.id} class=${s.run[s.k] === c.id ? 'cur' : ''}><button type="button" class="txtb" onClick=${() => (s.phase === 'done' ? act.see(c.id) : act.star(c.id))}>${c.t}${s.phase === 'done' ? html`<small>${c.who}, ${count(c)}명</small>` : c.star && html`<small>심사에 넣음</small>`}</button>${s.phase === 'ask' && html`<${IcBtn} n="close" aria-label="빼기" on=${() => act.drop(c.id)} />`}</li>`)}</ul><//>`),
 
   Stage({ v, act }) {
     const S = useStage()
     const over = useDrop(act?.pics)
     const c = v.cur
-    const done = v.phase === 'done'
-    const H = S.mini ? 128 : S.tall ? 300 : done ? 300 : 236
-    const W = S.w - S.pad * 2 - (S.mini ? 130 : S.tall ? 0 : 300)
-    const big = `font-size:${u(fit(v.title || CALL, W, H * .42))}`
-    const strip = html`<div class="st">${c
-      ? html`<${Text} key=${c.id} value=${c.t} w=${W} h=${H * (done && !S.tall ? .52 : .7)} max=${S.mini ? 72 : 150} lh=${1.12} cls="pin" />${done && html`<p class="cut">${c.who}</p>`}`
-      : act ? html`<${Field} v=${v} act=${act} k=title hint=${CALL} max=${24} cls="cut" style=${big} />` : html`<p class="txt" style=${big}>${v.title || CALL}</p>`}
-      <b>${c ? html`<${Num} v=${c.n} /><i>명 웃음</i>` : v.phase === 'ask' ? html`<${Num} v=${v.n} /><i>개</i>` : ''}</b></div>`
-    return html`<div class="t-caption" style=${`--h:${u(H)}`}>
-      ${v.pic ? html`<div class="pics"><${Pic} id=${v.pic} cls="back" /><${Pic} id=${v.pic} cls="front" /></div>` : html`<button type="button" class="none" disabled=${!act} onClick=${() => choose(act)}><${Icon} n="image" />${act && '그림을 끌어 놓거나 붙여 넣기'}</button>`}
-      ${v.pic && html`<div class="low"><${Fill} p=${c ? c.p : 0} on=${!!c}>${strip}<//></div>`}
-      ${v.pic && (v.phase === 'ask' || v.phase === 'judge') && html`<div class="tag"><i class="sig" />${v.phase === 'judge' ? html`<span>${v.k + 1} / ${v.all}</span>` : v.endsAt ? html`<${Remain} at=${v.endsAt} />` : ''}</div>`}
-      ${over && html`<div class="over inv">놓으면 넣음</div>`}</div>`
+    const done = v.phase === 'done' && c
+    const H = S.mini ? 136 : S.tall ? 400 : 224
+    // 옆에 놓일 웃은 사람 수 자리를 뺌
+    const W = S.bw - (done || S.tall ? 0 : S.mini ? 220 : 420)
+    // 다 차도 숫자 앞에서 멈춤
+    const reach = S.tall ? 1 : (S.pad + W) / S.w
+    const strip = c && html`<div class="st"><${Text} key=${c.id} value=${c.t} w=${W} h=${S.tall && !done ? H * .5 : H - (S.mini ? 20 : 52)} max=${S.mini ? 84 : 160} lh=${1.12} cls="pin" />${!done && html`<b><${Num} v=${c.n} /><i>명 웃음</i></b>`}</div>`
+    const side = done ? `${c.n}명 웃음` : c ? html`${v.k + 1}<span class="d2"> / ${v.all}</span>` : v.phase === 'ask' && (v.n > 0 || v.endsAt > 0) && html`${v.n > 0 && html`<span class=${v.endsAt ? 'd2' : ''}>${v.n}개</span>`}${v.endsAt > 0 && html`${v.n > 0 && ' '}<${Remain} at=${v.endsAt} />`}`
+    return html`<${Frame} cls="t-caption" flip=${!!done} title=${done ? html`<span class="cut">${c.win ? '우승 ' : ''}${c.who}</span>` : html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" />`} say=${c ? '웃기면 ㅋㅋ' : '채팅에 제목'} side=${side}>
+      <div class="pz" style=${`grid-template-rows:minmax(0,1fr)${c ? ' ' + u(H) : ''}`}>
+        <div class="pics"><${Pic} id=${v.pic} cls="back" /><${Pic} id=${v.pic} cls="front" /></div>
+        ${c && (done ? strip : html`<${Fill} p=${c.p * reach} on>${strip}<//>`)}
+      </div>
+      ${over && html`<div class="over inv">여기에 놓기</div>`}<//>`
   },
   css: px(`
-.t-caption, .t-caption .pics, .t-caption .over { position: absolute; inset: 0; overflow: hidden; }
-.t-caption .pics { bottom: var(--h); }
+.t-caption .pz { position: absolute; inset: 28u -96u -112u; display: grid; }
+.mini .t-caption .pz { inset: 22u -44u -40u; }
+.t-caption .pics { position: relative; overflow: hidden; }
 .t-caption .pic { position: absolute; inset: 0; width: 100%; height: 100%; }
 .t-caption .front { object-fit: contain; }
-.t-caption .back { object-fit: cover; filter: blur(60px) brightness(.45); transform: scale(1.12); }
+/* 흐린 가장자리가 비쳐 보이지 않게 칸보다 크게 */
+.t-caption .back { inset: -160u; width: calc(100% + 320u); height: calc(100% + 320u); object-fit: cover; filter: blur(60px) brightness(.45); }
 .stage[data-plate=clear] .t-caption .back { display: none; }
-.t-caption .low { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h); background: var(--bg); }
-.t-caption .low .fl > .f2 { display: none; }
-.t-caption .st { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 40u; padding: 0 var(--pad); position: relative; }
-.t-caption .st > .txt { flex: 1; letter-spacing: -.045em; text-wrap: wrap; }
-.t-caption .st > p:not(.txt) { position: absolute; left: var(--pad); bottom: 34u; font-size: 56u; color: var(--fg2); line-height: 1; }
-.mini .t-caption .st > p:not(.txt) { font-size: 36u; bottom: 10u; }
-.t-caption .st:has(> p:not(.txt)) > .txt { align-self: flex-start; margin-top: 40u; }
-.mini .t-caption .st:has(> p:not(.txt)) > .txt { margin-top: 14u; }
+.t-caption .fl { background: var(--bg); }
+.t-caption .st { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 40u; padding: 0 var(--pad); }
+.t-caption .st > .txt { letter-spacing: -.045em; }
 .t-caption .st b { font-weight: 600; font-size: 120u; letter-spacing: -.045em; white-space: nowrap; flex: none; }
 .mini .t-caption .st b { font-size: 64u; }
 .t-caption .st i { font-style: normal; font-size: 48u; color: var(--fg2); letter-spacing: -.02em; margin-left: .25em; }
 .mini .t-caption .st i { font-size: 34u; }
 .tall .t-caption .st { flex-direction: column; align-items: flex-start; justify-content: center; gap: 24u; }
-.tall .t-caption .st > .txt { flex: none; align-self: flex-start; margin: 0; }
-.tall .t-caption .st > p:not(.txt) { position: static; }
-.t-caption .tag { position: absolute; left: 0; top: 0; background: var(--bg); padding: 26u 40u 26u var(--pad); font-size: 64u; line-height: 1; }
-.mini .t-caption .tag { font-size: 44u; padding-block: 16u; padding-right: 24u; }
-.t-caption .none { position: absolute; inset: 0; width: 100%; display: grid; place-content: center; justify-items: center; gap: 40u; font-size: 72u; color: var(--fg2); opacity: 1; }
-.t-caption .none svg.i { width: 200u; height: 200u; stroke-width: 1.2; color: var(--fg3); }
-.t-caption .over { display: grid; place-content: center; font-size: 160u; letter-spacing: -.045em; }
+.t-caption .over { position: absolute; inset: -400u -96u -112u; z-index: 3; display: grid; place-content: center; font-size: 160u; letter-spacing: -.045em; }
+.t-caps i { width: 96px; height: 54px; flex: none; overflow: hidden; margin: 8px 0; background: var(--fill); }
+.t-caps img { display: block; width: 100%; height: 100%; object-fit: cover; }
 `),
 }
-const CALL = '채팅에 제목 쓰기'
+const NAME = '제목학원'
 const choose = async act => { const f = await choosePics(false); if (f.length) act.pics(f) }
 function judge(s, now) {
   const run = lineup(s.caps, s.pickN).map(c => c.id)

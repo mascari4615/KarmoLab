@@ -1,10 +1,11 @@
-// 주간 일정표. 월에서 일까지 일곱 줄. 가로, 세로, 정사각 그림으로 저장하거나 복사해 공지로 올림
-import { html, Stage, Frame, Edit, Text, Pic, useStage, useRef, savePic, fit, u, px } from '../kit/ui.mjs'
+// 주간 일정표. 월에서 일까지 일곱 줄. 가로, 세로, 정사각 이미지로 저장하거나 복사해 공지로 올림
+import { html, Frame, Edit, Text, Pic, useStage, useRef, fit, u, px } from '../kit/ui.mjs'
 import { DAYS, addDays, dayKey, dow, monday, md, span, blank, isBlank, real, readClock, readLine, spread, useDrop } from '../lib/schedule.mjs'
 import { putPic, choosePics } from '../lib/pics.mjs'
+import { Only } from '../lib/only.mjs'
+import { lead } from '../lib/lead.mjs'
+import { first, said, fade, put, saveBtn, copyBtn, ratios, Desk, CSS } from '../lib/paper.mjs'
 
-export const SIZE = { wide: [1920, 1080], tall: [1080, 1350], square: [1080, 1080] }
-const NAME = { wide: '가로', tall: '세로', square: '정사각' }
 const TITLE = '이번 주 방송'
 const KEEP = 8
 /** 처음 여는 사람에게 흐리게 보일 예시 */
@@ -25,7 +26,7 @@ function turn(s, week) {
   return { ...s, week, weeks, rows }
 }
 
-const init = () => { const day = dayKey(Date.now()); return { title: '', day, week: monday(day), rows: blank(), weeks: {}, hour: '20:00', ratio: 'wide', pic: null, side: 'left', pos: [50, 50], mark: false, dates: false, said: null } }
+const init = () => { const day = dayKey(Date.now()); return { title: '', day, week: monday(day), rows: blank(), weeks: {}, hour: '20:00', ratio: first(), pic: null, side: 'left', pos: [50, 50], mark: false, dates: false, said: null } }
 
 const view = s => ({ title: s.title, day: s.day, week: s.week, rows: s.rows, eg: isBlank(s.rows) ? eg(s) : null, ratio: s.ratio, pic: s.pic, side: s.side, pos: s.pos, mark: s.mark, dates: s.dates })
 
@@ -41,7 +42,7 @@ export default {
     const day = dayKey(now)
     // 월요일이 되면 새 주로. 미리 만들어 둔 앞으로의 주는 그대로
     if (day !== s.day) { const w = monday(day); const next = { ...s, day }; return s.week < w ? turn(next, w) : next }
-    return s.said && now > s.said.at + 1600 ? { ...s, said: null } : s
+    return fade(s, now)
   },
   acts: ({ get, set, sfx }) => ({
     text: (i, t) => set({ rows: get().rows.map((r, j) => (j === i ? { time: t.trim() && !r.t.trim() && !r.time ? get().hour : r.time, t } : r)) }),
@@ -61,29 +62,22 @@ export default {
       // 하나도 안 적었으면 흐리게 보이던 것이 그대로 들어감
       if (isBlank(get().rows)) set(s => ({ ...s, rows: eg(s).map(r => ({ ...r })) }))
       const s = get()
-      const [w, h] = SIZE[s.ratio]
-      const v = { ...view(s), rows: clean(s.rows) }
-      const done = await savePic(Poster, v, { w, h, copy, name: `${s.title.trim() || TITLE} ${span(s.week).replace(' ~ ', '-')} ${NAME[s.ratio]}` }).catch(() => null)
-      if (done) { sfx.pop(); set({ said: { k: copy ? 'copy' : 'save', at: Date.now() } }, false) }
+      if (await put(Poster, { ...view(s), rows: clean(s.rows), eg: null }, s.ratio, { copy, name: `${s.title.trim() || TITLE} ${span(s.week).replace(' ~ ', '-')}` })) { sfx.pop(); said(copy ? 'copy' : 'save', set) }
     },
   }),
   bar(s, a) {
-    const ok = k => s.said?.k === k
     return {
-      main: { label: ok('save') ? '저장됨' : '저장', on: () => a.out(false) },
+      main: saveBtn(s, () => a.out(false)),
       left: [
-        { icon: 'left', tip: '앞 주', on: () => a.go(-1) }, { icon: 'right', tip: '다음 주', on: () => a.go(1) },
+        { icon: 'left', tip: '이전 주', on: () => a.go(-1) }, { icon: 'right', tip: '다음 주', on: () => a.go(1) },
         { icon: 'repeat', tip: '지난주 불러오기', on: a.last, off: !before(s) },
-        ...(s.pic ? [{ icon: 'swap', tip: '그림을 반대쪽으로', on: () => a.side(s.side === 'left' ? 'right' : 'left') }, { icon: 'trash', tip: '그림 빼기', on: a.drop }] : [{ icon: 'image', tip: '그림 넣기', on: async () => a.pics(await choosePics(false)) }]),
+        ...(s.pic ? [{ icon: 'swap', tip: '이미지를 반대쪽으로', on: () => a.side(s.side === 'left' ? 'right' : 'left') }, { icon: 'trash', tip: '이미지 빼기', on: a.drop }] : [{ icon: 'image', tip: '이미지 넣기', on: async () => a.pics(await choosePics(false)) }]),
       ],
-      right: [
-        { icon: ok('copy') ? 'check' : 'copy', tip: '그림으로 복사', on: () => a.out(true), hot: ok('copy') },
-        ...Object.keys(SIZE).map(k => ({ word: NAME[k], tip: SIZE[k].join(' x '), on: () => a.ratio(k), hot: s.ratio === k })),
-      ],
+      right: [copyBtn(s, () => a.out(true)), ...ratios(s, a.ratio)],
       opts: [
         { label: '날짜 보이기', v: s.dates, on: dates => a.set({ dates }) },
         { label: '오늘 표시', v: s.mark, on: mark => a.set({ mark }) },
-        { btn: '이 주 비우기', icon: 'trash', on: a.wipe, off: isBlank(s.rows) },
+        { btn: '이 주 모두 지우기', icon: 'trash', on: a.wipe, off: isBlank(s.rows) },
       ],
     }
   },
@@ -91,24 +85,21 @@ export default {
   Stage({ v, act }) {
     const S = useStage()
     const over = useDrop(act?.pics)
+    // 아직 안 적은 주는 빈 요일 일곱 줄 대신 제목만
+    if (v.eg && !S.edit) return html`<${Only} t=${v.title || TITLE} pre=${span(v.week)} />`
     if (S.mini) return html`<${Mini} v=${v} />`
     if (!S.edit) return html`<${Poster} v=${v} />`
-    // 진행 화면은 저장될 비율 그대로의 종이 한 장
-    const [w, h] = SIZE[v.ratio]
-    const k = Math.min(S.w / w, S.h / h)
-    return html`<div class="sch-desk"><div style=${`width:${u(w * k)};height:${u(h * k)}`}><${Stage} edit><${Poster} v=${v} act=${act} /><//></div></div>${over && html`<div class="sch-drop inv">여기에 놓기</div>`}`
+    return html`<${Desk} ratio=${v.ratio}><${Poster} v=${v} act=${act} /><//>${over && html`<div class="sch-drop inv">여기에 놓기</div>`}`
   },
-  /** 오늘과 다음 방송 둘 */
+  /** 오늘과 다음 방송. 자리가 남는 만큼 둘까지 */
   line(v) {
     if (v.eg) return [{ t: v.title || TITLE }]
     const now = monday(v.day) === v.week ? dow(v.day) : v.day < v.week ? 0 : 7
     const on = v.rows.map((r, i) => ({ i, time: r.time, t: real(r.t) })).filter(r => r.i >= now)
     const today = on[0]?.i === dow(v.day) && monday(v.day) === v.week ? on.shift() : null
-    return [today && { t: DAYS[today.i], v: today.t ? `${today.time} ${today.t}`.trim() : '휴방', on: true }, ...on.filter(r => r.t).slice(0, 2).map(r => ({ t: DAYS[r.i], v: `${r.time} ${r.t}`.trim() })), !today && !on.some(r => r.t) && { t: v.title || TITLE }]
+    return lead([today && { t: DAYS[today.i], v: today.t ? `${today.time} ${today.t}`.trim() : '휴방', on: true }, ...on.filter(r => r.t).slice(0, 2).map(r => ({ t: DAYS[r.i], v: `${r.time} ${r.t}`.trim() })), !today && !on.some(r => r.t) && { t: v.title || TITLE }])
   },
-  css: px(`
-.sch-desk { position: absolute; inset: 0; display: grid; place-items: center; background: var(--w1); }
-.sch-desk > div { position: relative; }
+  css: CSS + px(`
 .sch-drop { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; padding: 0 var(--pad); font-size: 220u; letter-spacing: -.045em; }
 .sch { position: absolute; inset: 0; }
 .sch > * { position: absolute; }
@@ -136,10 +127,10 @@ export default {
 .schl .ed::placeholder { color: var(--fg3); }
 `),
 }
-/** 오늘 줄을 뒤집을지. 저장 그림과 그 미리보기에서는 고른 대로 */
+/** 오늘 줄을 뒤집을지. 저장할 이미지와 그 미리보기에서는 고른 대로 */
 const marked = (S, v) => (S.still || S.edit ? v.mark : true)
 
-/** 공지로 올리는 그림 한 장. 가로는 제목과 줄을 좌우로, 세로와 정사각은 위아래로
+/** 공지로 올리는 이미지 한 장. 가로는 제목과 줄을 좌우로, 세로와 정사각은 위아래로
  *  뒤집힌 곳은 하나. 오늘 줄을 표시하면 그 줄, 아니면 제목 칸 */
 export function Poster({ v, act }) {
   const S = useStage()
@@ -185,7 +176,7 @@ export function Poster({ v, act }) {
     <${List} ...${P} style=${at(0, y + top, W, H - cut - top)} w=${W} h=${H - cut - top} l=${pad} r=${pad * .8} k=${.57} /></div>`
 }
 
-/** 그림 칸. 진행 화면에서는 끌어서 보일 자리를 옮김 */
+/** 이미지 칸. 진행 화면에서는 끌어서 보일 자리를 옮김 */
 function Side({ v, act, style }) {
   const m = useRef({}).current
   const move = e => {

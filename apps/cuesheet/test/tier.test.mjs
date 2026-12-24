@@ -170,7 +170,6 @@ test('채팅 투표. 평균 자리로 가고 다음 카드로 저절로', async 
   const t = await table(3)
   assert.equal(t.press(), '채팅 투표')
   assert.equal(t.view.cur, 'c0')
-  assert.equal(t.bar().main.off, true)
   for (let i = 0; i < 6; i++) t.say('시청자' + i, i < 3 ? 'S' : 'B')
   assert.deepEqual(t.view.counts, [3, 0, 3, 0, 0])
   assert.equal(t.view.to, 1)
@@ -200,7 +199,7 @@ test('같은 줄 안에서도 평균 차례로', async () => {
   round(['A', 'A', 'A'])   // 1
   assert.deepEqual(names(t.s)[1], ['카드1', '카드2', '카드0'])
   assert.equal(t.s.phase, 'table')
-  assert.equal(t.bar().main.label, '그림 저장')
+  assert.equal(t.bar().main.label, '이미지 저장')
 })
 test('아무도 안 치면 시간을 다시 주고, 한 사람은 마지막 것 하나만', async () => {
   const t = await table(1)
@@ -211,8 +210,11 @@ test('아무도 안 치면 시간을 다시 주고, 한 사람은 마지막 것 
   assert.equal(t.s.endsAt, end + 15000)
   t.say('고래', 'S'); t.say('고래', 'S'); t.say('고래', 'D')
   assert.deepEqual(t.view.counts, [0, 0, 0, 0, 1])
+  t.act.stop(); t.press()
+  assert.equal(t.press(), '마감', '아무도 안 냈으면 표로')
+  assert.deepEqual([t.s.phase, t.d.open(t.s)], ['table', false])
 })
-test('투표 중에 직접 넣기, 그만하기, 카드 빼기', async () => {
+test('투표 중에 직접 넣기, 그만, 카드 빼기', async () => {
   const t = await table(4)
   t.act.hold('c2')
   t.press()
@@ -225,7 +227,7 @@ test('투표 중에 직접 넣기, 그만하기, 카드 빼기', async () => {
   t.act.cards(t.s.cards.filter(c => c.id !== 'c0'))
   t.tick(Date.now())
   assert.equal(t.view.cur, 'c1')
-  t.bar().right.find(b => b.tip === '그만하기').on()
+  t.bar().right.find(b => b.tip === '그만').on()
   assert.equal(t.s.phase, 'table')
   assert.equal(t.d.open(t.s), false)
   assert.deepEqual(names(t.s)[3], ['카드2'])
@@ -279,7 +281,7 @@ test('다른 주제는 아무것도 안 놓았을 때만', async () => {
   assert.equal(t.view.hint, PACKS[1][0] + ' 티어표')
   t.act.put(t.view.cards[0].id, 0)
   assert.equal(other(), undefined)
-  t.bar().left.find(b => b.tip === '모두 내리기').on()
+  t.bar().left.find(b => b.tip === '처음으로').on()
   other().on()
   assert.equal(t.view.hint, PACKS[2][0] + ' 티어표')
   assert.equal(t.view.title, '')

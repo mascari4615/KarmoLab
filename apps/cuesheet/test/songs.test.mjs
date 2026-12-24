@@ -72,3 +72,28 @@ test('노래책 3,000곡은 방송 화면에 안 나감', async () => {
   assert.ok(JSON.stringify(r.view).length < 2000)
   assert.equal(r.view.count, 20)
 })
+test('비어 있어도 큰 버튼이 꺼지지 않음: 신청 받기, 마감', async () => {
+  const r = await open('songs')
+  assert.equal(r.press(), '신청 받기')
+  assert.equal(r.press(), '마감')
+  assert.equal(r.s.phase, 'idle')
+})
+test('노래책이 비었으면 책에 있는 곡만 받기를 켜도 다 받음', async () => {
+  const r = await open('songs', { state: { only: true } })
+  r.press()
+  r.say('가', '!신청 막차')
+  assert.deepEqual(r.s.wait.map(x => x.t), ['막차'])
+})
+test('투표로: 아직 안 연 투표에 넘겨도 제한 시간과 표 바꾸기가 살아 있음', async () => {
+  const { default: vote } = await import('../src/tools/vote.mjs')
+  const r = await start()
+  r.act.vote()
+  assert.deepEqual(r.went, ['vote'])
+  const raw = r.room.get().tools.vote
+  assert.equal(raw.opts.length, 4)
+  assert.ok(raw.opts.every(x => x.id && x.t))
+  const v = await open('vote', { state: raw })
+  for (const k of Object.keys(vote.init())) assert.ok(k in v.s, k)
+  assert.equal(v.s.change, true)
+  assert.equal(v.s.secs, 60)
+})

@@ -66,7 +66,7 @@ export default {
     return {
       main: x ? (s.page < last ? { label: '다음 쪽', on: () => a.turn(1) } : left ? { label: '다음', on: a.any } : { label: '접기', on: a.fold })
         : left || on ? { label: '하나 열기', on: a.any, off: !left } : { label: '받기 시작', on: () => a.receive(true) },
-      left: [on ? { icon: 'lock', tip: '그만 받기', on: () => a.receive(false) } : (x || left > 0) && { icon: 'inbox', tip: '다시 받기', on: () => a.receive(true) }, x && { icon: 'close', tip: '접기', on: a.fold }],
+      left: [on ? { icon: 'lock', tip: '마감', on: () => a.receive(false) } : (x || left > 0) && { icon: 'inbox', tip: '다시 받기', on: () => a.receive(true) }, x && { icon: 'close', tip: '접기', on: a.fold }],
       right: last > 0 ? [{ icon: 'left', tip: '앞 쪽', on: () => a.turn(-1), off: s.page <= 0 }, { icon: 'right', tip: '다음 쪽', on: () => a.turn(1), off: s.page >= last }] : [],
       opts: [
         { label: '한 사람 한 통', v: s.one, on: one => a.set({ one }) },
@@ -74,15 +74,15 @@ export default {
       ],
     }
   },
-  line: v => [v.cur ? { t: v.title.trim(), v: v.cur.name } : { t: `채팅에 ${v.word}`, v: `${v.n.toLocaleString('ko-KR')}통`, on: v.phase === 'open' }],
+  line: v => [v.cur ? { t: v.title.trim() || TITLE, v: v.cur.name } : { t: v.phase === 'open' ? `채팅에 ${v.word} 내용` : v.title.trim() || TITLE, v: `${v.n.toLocaleString('ko-KR')}통`, on: v.phase === 'open' }],
 
   Stage({ v, act }) {
     const S = useStage()
-    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" hint=${TITLE} max=${40} />`
-    const how = v.phase === 'open' && html`<span>채팅에 ${v.word}</span>`
-    if (v.cur) return html`<${Letter} v=${v} title=${title} how=${how} />`
-    if (v.n) return html`<${Frame} cls="t-letters" title=${title} side=${how}><${Huge} t=${v.n.toLocaleString('ko-KR') + '통'} tall=${S.mini ? .9 : .98} /><//>`
-    return html`<${Frame} cls="t-letters" title=${title}><div class="call"><p>채팅에</p><div class="ask" style=${`font-size:${u(fit((v.word || WORD) + ' 내용', S.bw * .97, S.bh * .62))}`}><${Edit} value=${v.word} on=${act && (word => act.set({ word }))} hint=${WORD} max=${12} /><span>내용</span></div></div><//>`
+    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" def=${TITLE} max=${40} />`
+    const say = `채팅에 ${v.word} 내용`
+    if (v.cur) return html`<${Letter} v=${v} title=${title} say=${say} />`
+    if (v.n) return html`<${Frame} cls="t-letters" title=${title} say=${say}><${Huge} t=${v.n.toLocaleString('ko-KR') + '통'} tall=${S.mini ? .9 : .98} /><//>`
+    return html`<${Frame} cls="t-letters" title=${title}><div class="call"><p>${v.phase === 'open' ? '채팅에' : '시작하면 채팅에'}</p><div class="ask" style=${`font-size:${u(fit((v.word || WORD) + ' 내용', S.bw * .97, S.bh * .62))}`}><${Edit} value=${v.word} on=${act && (word => act.set({ word }))} hint=${WORD} max=${12} /><span>내용</span></div></div><//>`
   },
 
   side: { icon: 'inbox', tip: '받은 글' },
@@ -99,13 +99,14 @@ export default {
     }
     const rank = x => (s.cur === x.id ? 0 : x.read ? 2 : 1)
     const list = [0, 1, 2].flatMap(k => s.list.filter(x => rank(x) === k))
-    return html`<${Panel} title="받은 글" n=${s.list.length} close=${close} acts=${[{ icon: 'trash', tip: '비우기', on: act.clear, off: !s.list.length }]}>
+    return html`<${Panel} title="받은 글" n=${s.list.length} close=${close} acts=${[{ icon: 'trash', tip: '모두 지우기', on: act.clear, off: !s.list.length }]}>
       <ul class="l-letters">${list.map(row)}</ul><//>`
   },
   css: px(`
 .t-letters .ask { display: flex; align-items: baseline; gap: .2em; letter-spacing: -.045em; line-height: 1.1; white-space: nowrap; }
 .t-letters .ask .ed { flex: none; }
 .t-letters .ask > span:last-child { color: var(--fg3); }
+.t-letters .huge { font-variant-numeric: proportional-nums; }
 .t-letters .bd { height: calc(100% - 36u); display: grid; align-content: center; }
 .t-letters .bd.from { align-content: start; }
 .t-letters .fr-f .l { color: var(--fg); }
@@ -122,7 +123,7 @@ export default {
 `),
 }
 
-function Letter({ v, title, how }) {
+function Letter({ v, title, say }) {
   const S = useStage()
   const h = S.ah - (S.mini ? 0 : 36)
   const { id, pages, page, name } = v.cur
@@ -130,6 +131,6 @@ function Letter({ v, title, how }) {
   // 쪽마다 글자 크기가 달라지지 않게 제일 빽빽한 쪽에 맞춤
   const max = Math.min(...pages.map(t => fitPara(t, S.bw, h, { ...o, max: S.mini ? 84 : 150 })))
   const at = pages.length > 1 && html`<span>${page + 1}/${pages.length}</span>`
-  return html`<${Frame} area cls="t-letters" title=${S.mini ? html`<div class="cut">${name}</div>` : title} side=${S.mini ? at : how} left=${name} right=${at}>
+  return html`<${Frame} area cls="t-letters" title=${S.mini ? html`<div class="cut">${name}</div>` : title} say=${say} side=${S.mini && at} left=${name} right=${at}>
     <div key=${id + '.' + page} class=${'bd pin' + (pages.length > 1 ? ' from' : '')}><${Text} value=${pages[page]} w=${S.bw} h=${h} ...${o} max=${max} /></div><//>`
 }

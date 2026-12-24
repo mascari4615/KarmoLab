@@ -1,9 +1,9 @@
-// 팀장 경매. 선수를 한 명씩 올리고, 팀장이 부른 값을 진행자가 누름
+// 팀장 경매. 선수를 한 명씩 올리고, 팀장이 부른 값을 스트리머가 누름
 import { html, Frame, Fill, Field, Edit, TimeEdit, Rows, Split, Big, Num, Remain, Wall, fitWall, Panel, Listing, Opt, Seg, Icon, u, fit, clock, useStage, useState, useRef, useFrame, useList, item, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import { plain } from '../lib/words.mjs'
-import { place } from './bracket.mjs'
+import { toScore, toBracket } from '../lib/match.mjs'
 
 const HINT = ['새벽고래', '구름감자', '민트수달', '우주만두', '반숙호두', '하얀토끼', '작은해달', '느긋한오리', '비오는여우', '포도참새']
 const SAMPLE = ['겨울딸기 탑 라이너', '라면참새 정글', '노을젤리 미드', '고요한펭귄 원딜', '졸린너구리 서포터', '바삭한식빵 탑 라이너', '숨은두더지 정글', '포도우체통 미드', '조용한곰탱이 원딜', '배고픈도마뱀 서포터', '달콤한다람쥐 탑 라이너', '겨울수달 정글', '라면호두 미드', '구름젤리 원딜', '민트오리 서포터', '새벽해달 미드']
@@ -37,7 +37,7 @@ export function cap(s, t) {
   const n = seats(s, t.id)
   return n ? Math.max(0, left(s, t) - (s.spare ? n - 1 : 0)) : -1
 }
-/** 값 단추 넷. 한 번에 올리는 값이 10 이면 5 10 50 100 */
+/** 값 단추 넷. 입찰 단위가 10 이면 5 10 50 100 */
 export const adds = n => (n % 2 ? [n, n * 2, n * 5, n * 10] : [n / 2, n, n * 5, n * 10])
 const over = s => !s.queue.length || s.teams.every(t => !seats(s, t.id))
 const blank = { bid: 0, by: null, prev: null, endsAt: 0, left: null }
@@ -48,13 +48,13 @@ export default {
   id: 'auction',
   save: ['title', 'teams', 'list', 'size', 'secs', 'unit', 'spare', 'auto'],
   // teams 팀장과 처음 포인트 p, list 선수 전체, queue 아직 안 팔린 선수, sold 낙찰 { id, team, n }, at 지금 보이는 선수
-  // bid 와 by 는 지금 값과 부른 팀. by 가 없으면 bid 는 시작가. prev 는 바로 앞에 부른 값, 방금 부른 값을 고칠 때 씀
-  init: () => ({ title: '', teams: HINT.slice(0, 4).map(() => item('', { p: 1000 })), list: [], size: 5, secs: 10, unit: 10, spare: true, auto: false, phase: 'ready', at: null, queue: [], sold: [], ...blank }),
+  // began 시작한 때 / bid 와 by 는 지금 값과 부른 팀. by 가 없으면 bid 는 시작가. prev 는 바로 앞에 부른 값, 방금 부른 값을 고칠 때 씀
+  init: () => ({ title: '', teams: HINT.slice(0, 4).map(() => item('', { p: 1000 })), list: [], size: 5, secs: 10, unit: 10, spare: true, auto: false, phase: 'ready', began: 0, at: null, queue: [], sold: [], ...blank }),
   demo: () => {
     const sold = [[1, 0, 180], [2, 1, 460], [3, 3, 330], [4, 0, 100], [5, 2, 90], [6, 3, 290]].map(([i, t, n]) => ({ id: 'x' + i, team: 't' + t, n }))
     return {
       title: '팀장 경매', teams: HINT.slice(0, 4).map((t, i) => ({ id: 't' + i, t, p: 1000 })), list: SAMPLE, size: 5, secs: 10, unit: 10, spare: true, auto: false,
-      phase: 'bid', at: 'x0', queue: ['x0', ...SAMPLE.slice(7).map(x => x.id)], sold, bid: 340, by: 't1', prev: { by: 't0', n: 320 }, endsAt: Date.now() + 9e3, left: null,
+      phase: 'bid', began: Date.now(), at: 'x0', queue: ['x0', ...SAMPLE.slice(7).map(x => x.id)], sold, bid: 340, by: 't1', prev: { by: 't0', n: 320 }, endsAt: Date.now() + 9e3, left: null,
     }
   },
   demoPress: [4200, 6600],
@@ -74,10 +74,10 @@ export default {
 
   tick(s, now, room, act) {
     if (s.phase !== 'bid' || !s.endsAt) return s
-    // 되돌리거나 새로고침하면 끝나는 시각이 옛것. 남은 시간을 처음부터 다시
-    if (act.old(s.endsAt)) return { ...s, endsAt: act.until() }
+    // 되돌리거나 새로고침하면 끝나는 시각이 옛것. 남은 시간을 처음부터 다시. 끝난 지 오래면 (다른 날 연 것) 멈춰 둠
+    if (act.old(s.endsAt)) return now - s.endsAt > 60e3 ? { ...s, endsAt: 0, left: s.secs * 1000 } : { ...s, endsAt: act.until() }
     if (now < s.endsAt) act.count(s.endsAt - now)
-    // 저절로 된 낙찰도 되돌리기에 남김
+    // 시간이 끝나 된 낙찰도 되돌리기에 남김
     else if (s.auto) act.done()
     return s
   },
@@ -117,9 +117,9 @@ export default {
       time(secs) { const on = get().endsAt > 0 || get().left != null; set({ secs }); if (on) set({ endsAt: until(), left: null }, false) },
       mix: () => set(s => ({ ...s, list: shuffle(lineup(s, room.get())) })),
       fill: () => set(s => ({ ...s, list: lineup({ ...s, list: [] }, room.get()) })),
-      start() { push(s => { const list = lineup(s, room.get()); return lot({ ...s, teams: captains(s), list, queue: list.map(x => x.id), sold: [] }) }); sfx.pop() },
+      start() { push(s => { const list = lineup(s, room.get()); return lot({ ...s, teams: captains(s), list, queue: list.map(x => x.id), sold: [], began: Date.now() }) }); sfx.pop() },
 
-      /** 부르기. more 가 없으면 한 번에 올리는 값만큼, Infinity 면 부를 수 있는 끝까지
+      /** 부르기. more 가 없으면 입찰 단위만큼, Infinity 면 부를 수 있는 끝까지
        *  앞선 팀은 이어서 못 부름. 값을 정해 누르면 방금 부른 값을 고침 */
       call(id, more) {
         const s = get()
@@ -153,7 +153,7 @@ export default {
       /** 이 선수를 지금 올림. 이미 팔린 선수면 낙찰을 거두고 다시 */
       pick(id) {
         push(s => {
-          const at = s.phase === 'ready' ? { ...s, teams: captains(s), list: lineup(s, room.get()), sold: [] } : s
+          const at = s.phase === 'ready' ? { ...s, teams: captains(s), list: lineup(s, room.get()), sold: [], began: Date.now() } : s
           const all = s.phase === 'ready' ? at.list.map(x => x.id) : s.queue
           return lot({ ...at, sold: at.sold.filter(x => x.id !== id), queue: [id, ...all.filter(x => x !== id)] })
         })
@@ -161,13 +161,8 @@ export default {
       },
       end: () => push(s => ({ ...s, ...blank, phase: 'end' })),
       again: () => push(s => ({ ...s, ...blank, phase: 'ready', at: null, queue: [], sold: [] })),
-      bracket() {
-        const s = get()
-        const slots = place(s.teams.map(x => item(x.t)), [4, 8, 16].find(n => n >= s.teams.length)).map(x => x ?? item())
-        go('bracket')
-        room.setTool('bracket', { title: s.title, slots, wins: [] }, true)
-      },
-      score() { const sides = get().teams.map(x => item(x.t, { n: 0 })); go('score'); room.setTool('score', { sides }, true) },
+      bracket() { const s = get(); toBracket({ room, go }, s.teams.map(x => x.t), s.title.trim()) },
+      score() { const s = get(); toScore({ room, go }, s.teams.map(x => x.t), 'auction:' + s.began, s.title.trim()) },
     }
   },
   // 숫자 키는 팀장 (Shift 는 올인), QWER 은 방금 부른 값을 +5 +10 +50 +100 으로, 위아래는 한 칸씩
@@ -181,8 +176,8 @@ export default {
   },
   bar(s, a, room) {
     const opts = [
-      { label: '부르는 시간', v: s.secs, seg: [[5, '5초'], [10, '10초'], [20, '20초'], [0, '없음']], on: a.time },
-      { label: '한 번에', v: s.unit, seg: [[1, '1'], [5, '5'], [10, '10'], [50, '50'], [100, '100']], on: unit => a.set({ unit }) },
+      { label: '제한 시간', v: s.secs, seg: [[5, '5초'], [10, '10초'], [20, '20초'], [0, '없음']], on: a.time },
+      { label: '입찰 단위', v: s.unit, seg: [[1, '1'], [5, '5'], [10, '10'], [50, '50'], [100, '100']], on: unit => a.set({ unit }) },
       { label: '빈자리마다 1점 남기기', v: s.spare, on: spare => a.set({ spare }) },
       { label: '시간 끝나면 낙찰', v: s.auto, on: auto => a.set({ auto }) },
     ]
@@ -195,7 +190,7 @@ export default {
       left: over(s) ? [] : [{ icon: 'back', tip: '이어서', on: a.next }],
       right: [{ word: '대진표', tip: '이 팀으로', on: a.bracket }, s.teams.length < 5 && { word: '점수판', tip: '이 팀으로', on: a.score }],
     }
-    const end = [...opts, { btn: '경매 끝내기', icon: 'flag', on: a.end }]
+    const end = [...opts, { btn: '그만', icon: 'flag', on: a.end }]
     if (s.phase !== 'bid') return { main: { label: over(s) ? '팀 보기' : '다음 선수', on: a.next }, opts: end }
     return { main: { label: s.by ? '낙찰' : '유찰', on: a.done }, left: [(s.endsAt > 0 || s.left != null) && { icon: s.left == null ? 'pause' : 'play', tip: s.left == null ? '시간 멈춤' : '이어서', on: a.pause }], opts: end }
   },
@@ -207,7 +202,7 @@ export default {
 
   Stage({ v, act }) {
     const S = useStage()
-    const title = act ? html`<${Field} v=${v} act=${act} k=title hint="팀장 경매" max=${30} cls="cut" />` : v.title || '팀장 경매'
+    const title = html`<${Field} v=${v} act=${act} k=title def="팀장 경매" max=${30} cls="cut" />`
     if (v.phase === 'ready') return html`<${Ready} v=${v} act=${act} title=${title} />`
     if (v.phase === 'end') return html`<${Teams} v=${v} title=${title} />`
     if (v.phase !== 'bid') return html`<${Sold} v=${v} title=${title} />`
@@ -222,7 +217,7 @@ export default {
     const sold = new Set(s.sold.map(x => x.id))
     const own = tab === 'list'
     return html`<${Panel} title=${html`<div class="tabs"><${Seg} v=${tab} items=${[['list', '선수'], ['teams', '팀장']]} on=${setTab} /></div>`} n=${own ? s.list.length : s.teams.length} close=${close}
-      acts=${[own && s.phase === 'ready' && { icon: 'trash', tip: '비우기', off: !s.list.length, on: () => act.list([]) }]}
+      acts=${[own && s.phase === 'ready' && { icon: 'trash', tip: '모두 지우기', off: !s.list.length, on: () => act.list([]) }]}
       foot=${html`<div style="width:100%"><${Opt} o=${{ label: '한 팀 인원', v: s.size, step: { min: 2, max: 10 }, on: size => act.set({ size }) }} /></div>`}>
       ${own ? html`<${Listing} key="list" list=${s.list} on=${act.list} hint="이름 | 포지션" sub=${{ k: 'pos', hint: '포지션' }} pick=${x => act.pick(x.id)} tip="지금 올리기" cur=${s.phase === 'bid' && s.at} done=${x => sold.has(x.id)} />`
         : html`<${Listing} key="teams" list=${s.teams} on=${act.teams} hint="이름 | 포인트" sub=${{ k: 'p', hint: '포인트' }} max=${10} />`}
@@ -242,11 +237,6 @@ export default {
 .t-auction .num { position: relative; display: inline-block; min-width: .5em; }
 .t-auction .num i { font-style: normal; white-space: pre; }
 .t-auction .num .ed { position: absolute; inset: 0 -.12em 0 0; width: calc(100% + .12em); max-width: none; min-width: 0; padding: 0; margin: 0; text-overflow: clip; color: transparent; caret-color: var(--fg); }
-.t-auction .slots { grid-area: 2 / 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8u; align-content: center; }
-.t-auction .slots i { height: 14u; background: var(--line); }
-.t-auction .slots .on { background: var(--fg2); }
-.t-auction .now .slots .on { background: var(--fg); }
-.t-auction .d3 .slots .on { background: var(--fg3); }
 .t-auction .tms { position: absolute; inset: 0; display: grid; grid-auto-rows: minmax(0, 1fr); }
 .t-auction .tm { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-width: 0; padding: 0 var(--bl); }
 .t-auction .tm::after { content: ""; position: absolute; left: var(--bl); right: var(--bl); bottom: 0; height: var(--hair); background: var(--line); }
@@ -265,9 +255,13 @@ export default {
 .t-auction .ups button { padding: .2em .1em; margin: -.2em 0; }
 .t-auction .ups button:hover:not(:disabled) { color: var(--fg); }
 .t-auction .tm:hover .ups, .t-auction .ups:focus-within { opacity: 1; }
-.t-auction .tm:has(.ups):hover :is(.ros, .slots), .t-auction .tm:has(.ups:focus-within) :is(.ros, .slots) { opacity: 0; }
+.t-auction .tm:has(.ups):hover .ros, .t-auction .tm:has(.ups:focus-within) .ros { opacity: 0; }
 .t-auction .rws b { color: var(--fg2); }
-.t-auction .rws .end { position: absolute; left: 100%; }
+/* 줄 빼기. 줄 끝에 두면 옆 선수 목록에 붙어 어느 쪽 것인지 헷갈려 포인트 왼쪽에 둠 */
+.t-auction .rws b { position: relative; }
+.t-auction .rws .out { position: absolute; right: 100%; top: 0; bottom: 0; display: grid; place-items: center; font-size: .62em; padding: 0 .4em; background: var(--bg); opacity: 0; }
+.t-auction .rws li:hover .out, .t-auction .rws .out:focus-visible { opacity: 1; }
+.t-auction .rws .out:hover { color: var(--fg); }
 .t-auction .pool { position: absolute; inset: 0; }
 .t-auction .pool .wall { inset: 0 0 auto; }
 .t-auction .pool.d3 .wall { color: inherit; }
@@ -304,8 +298,7 @@ function Ready({ v, act, title }) {
   const L = useList(v.teams, act?.teams, { max: 10, make: t => item(t, { p: v.teams[0]?.p ?? 1000 }) })
   const rows = (act ? v.teams : named(v.teams)).map((t, i) => ({
     id: t.id, t: t.t, hint: HINT[i], bind: act && L.bind(t, i),
-    r: act ? html`<${NumEdit} label="포인트" value=${t.p} on=${p => act.teams(v.teams.map(x => (x.id === t.id ? { ...x, p } : x)))} />` : won(t.p),
-    end: act && v.teams.length > 2 && html`<button type="button" aria-label="빼기" onClick=${() => L.drop(i)}><${Icon} n="close" /></button>`,
+    r: act ? html`${v.teams.length > 2 && html`<button type="button" class="out" aria-label="빼기" onClick=${() => L.drop(i)}><${Icon} n="close" /></button>`}<${NumEdit} label="포인트" value=${t.p} on=${p => act.teams(v.teams.map(x => (x.id === t.id ? { ...x, p } : x)))} />` : won(t.p),
   }))
   const add = act && v.teams.length < 10
   const n = rows.length + (add ? 1 : 0)
@@ -334,11 +327,11 @@ function Lot({ v, act, w, h }) {
     <p style=${`font-size:${u(S.mini ? 44 : 60)}`}>${v.now?.pos}</p>
     <${Big} box=${w} max=${(h - H) * .58}>${v.now?.t ?? ''}<//>
     <div ref=${ref} class="bid" style=${`height:${u(H)};margin-top:${u(h * .045)}`}><${Fill} on p=${0}>
-      <span class="cut" style=${`font-size:${u(fit(by?.t, box, H * .46))}`}>${by?.t}</span>
+      <span class="cut" style=${`font-size:${u(fit(by?.t, box, H * .46, S.mini ? 34 : 48))}`}>${by?.t}</span>
       <b class=${by ? '' : 'd3'} style=${`font-size:${u(fs)}`}>${act ? html`<${NumEdit} value=${v.bid} on=${act.value} label=${by ? '지금 값' : '시작가'} />` : html`<${Num} v=${v.bid} f=${n => won(Math.round(n))} />`}</b><//></div></div>`
 }
 
-/** 경매 중 옆에 놓는 팀들. 줄을 누르면 부르고, 마우스를 올리면 값 단추. 팀이나 인원이 많아 뽑은 이름을 읽을 크기로 못 쓰면 찬 칸 수만 */
+/** 경매 중 옆에 놓는 팀들. 줄을 누르면 부르고, 마우스를 올리면 값 단추. 팀이나 인원이 많아 뽑은 이름을 읽을 크기로 못 쓰면 사람 수만 */
 function Bench({ v, act, w, h }) {
   const cols = v.teams.length > 5 ? 2 : 1
   const ch = h / Math.ceil(v.teams.length / cols)
@@ -346,8 +339,8 @@ function Bench({ v, act, w, h }) {
   const lines = t => { let [n, x] = [1, 0]; for (const k of [...t.got.map(y => wide(y.t, -.03)), ...Array(t.seats).fill(1)]) { if (x && (x + k) * rs > box) { n++; x = 0 } x += k + .5 } return n }
   const rs = 48
   const rows = Math.max(...v.teams.map(lines))
-  const slots = cols > 1 || rows * rs * 1.25 + 58 * 1.2 > ch
-  const sub = slots ? 48 : rows * rs * 1.25
+  const brief = cols > 1 || rows * rs * 1.25 + 58 * 1.2 > ch
+  const sub = (brief ? 1 : rows) * rs * 1.25
   const fs = Math.max(54, Math.min(92, ch * .36, (ch - sub - 16) / 1.2))
   // 마우스로 누른 뒤 초점이 남으면 스페이스가 낙찰 대신 그 단추를 또 누름
   const tap = f => e => { if (e.detail) e.currentTarget.blur(); f() }
@@ -357,9 +350,8 @@ function Bench({ v, act, w, h }) {
     const base = own ? v.turn ?? 0 : v.bid
     const pts = won(t.left)
     return html`<div key=${t.id} class=${'tm' + (own ? ' now' : live ? '' : ' d3')}>
-      <${act ? 'button' : 'div'} type=${act && 'button'} class="who" title=${act && i < 10 ? `숫자 키 ${(i + 1) % 10}` : undefined} style=${`font-size:${u(fs)}`} onClick=${act && tap(() => act.call(t.id))}><span class="cut" style=${`font-size:${u(fit(t.t, box - wide(pts, -.03) * fs - 28, fs, fs * .55, 600, -.03))}`}>${t.t}</span><b>${pts}</b><//>
-      ${slots ? html`<div class="slots" title=${t.got.map(x => x.t).join(', ')} style=${`height:${u(sub)}`}>${Array.from({ length: t.got.length + t.seats }, (_, k) => html`<i key=${k} class=${k < t.got.length ? 'on' : ''} />`)}</div>`
-        : html`<div class="ros" style=${`font-size:${u(rs)};height:${u(sub)}`}>${t.got.map(x => html`<span key=${x.id}>${x.t}</span>`)}${Array.from({ length: t.seats }, (_, k) => html`<i key=${k} />`)}</div>`}
+      <${act ? 'button' : 'div'} type=${act && 'button'} class="who" title=${act && i < 10 ? `숫자 키 ${(i + 1) % 10}` : undefined} style=${`font-size:${u(fs)}`} onClick=${act && tap(() => act.call(t.id))}><span class="cut" style=${`font-size:${u(fit(t.t, box - wide(pts, -.03) * fs - 28, fs, 48, 600, -.03))}`}>${t.t}</span><b>${pts}</b><//>
+      <div class="ros" title=${brief ? t.got.map(x => x.t).join(', ') : undefined} style=${`font-size:${u(rs)};height:${u(sub)}`}>${brief ? `선수 ${t.got.length} / ${t.got.length + t.seats}` : html`${t.got.map(x => html`<span key=${x.id}>${x.t}</span>`)}${Array.from({ length: t.seats }, (_, k) => html`<i key=${k} />`)}`}</div>
       ${act && live && html`<div class="ups" style=${`font-size:${u(Math.min(48, sub / 1.25, box / (adds(v.unit).reduce((a, n) => a + wide('+' + won(n), -.03), 0) + 2.6)))}`}>${adds(v.unit).map((n, k) => html`<button type="button" key=${k} disabled=${base + n > t.cap} title=${'QWER'[k]} onClick=${tap(() => act.call(t.id, n))}>+${won(n)}</button>`)}<button type="button" key="all" title="Shift 와 숫자 키" onClick=${tap(() => act.call(t.id, Infinity))}>올인</button></div>`}
     </div>`
   })}</div>`
@@ -373,7 +365,7 @@ function Sold({ v, title }) {
   const box = S.bw - wide(won(v.bid)) * fs - 60
   return html`<${Frame} flip=${!!by} cls="t-auction" title=${title} right=${'남은 선수 ' + v.rest}><div class="winr">
     <${Big} max=${S.h * .38} cls=${by ? '' : 'd3'}>${v.now?.t ?? ''}<//>
-    <p class="to" style=${`font-size:${u(fs)}`}>${by ? html`<span class="cut" style=${`font-size:${u(fit(by.t, box, fs))}`}>${by.t}</span><b>${won(v.bid)}</b>` : html`<span>유찰</span>`}</p></div><//>`
+    <p class="to" style=${`font-size:${u(fs)}`}>${by ? html`<span class="cut" style=${`font-size:${u(fit(by.t, box, fs, S.mini ? 34 : 48))}`}>${by.t}</span><b>${won(v.bid)}</b>` : html`<span>유찰</span>`}</p></div><//>`
 }
 
 /** 끝난 뒤 팀마다 한 칸. 가장 비싼 값만 뒤집힘. 칸이 좁으면 값을 빼고 이름을 크게 */
@@ -393,7 +385,7 @@ function Teams({ v, title }) {
   const cost = box > lo * 7.2
   const top = Math.max(...v.teams.flatMap(t => t.got.map(x => x.n)))
   return html`<${Frame} cls="t-auction" title=${title}><div class=${'cols' + ((rowH * most + head * 1.5 + 40) * lines - 40 > S.bh - 50 ? ' long' : '')} style=${`grid-template-columns:repeat(${cols},minmax(0,1fr));column-gap:${u(gap)}`}>${v.teams.map(t => html`<div key=${t.id}>
-    <h2 style=${`font-size:${u(head)}`}><div class="cut" style=${`font-size:${u(fit(t.t, box, head, head * .5, 600, -.03))}`}>${t.t}</div></h2>
-    ${t.got.map(x => html`<p key=${x.id} style=${`height:${u(rowH)};font-size:${u(fs)}`}><span class="cut" style=${`font-size:${u(fit(x.t, box - (cost ? wide(won(x.n), -.03) * fs + 28 : 0), fs, fs * .5, 600, -.03))}`}>${x.t}</span>${cost && html`<b class=${x.n === top ? 'top' : ''}>${won(x.n)}</b>`}</p>`)}
+    <h2 style=${`font-size:${u(head)}`}><div class="cut" style=${`font-size:${u(fit(t.t, box, head, lo, 600, -.03))}`}>${t.t}</div></h2>
+    ${t.got.map(x => html`<p key=${x.id} style=${`height:${u(rowH)};font-size:${u(fs)}`}><span class="cut" style=${`font-size:${u(fit(x.t, box - (cost ? wide(won(x.n), -.03) * fs + 28 : 0), fs, lo, 600, -.03))}`}>${x.t}</span>${cost && html`<b class=${x.n === top ? 'top' : ''}>${won(x.n)}</b>`}</p>`)}
   </div>`)}</div><//>`
 }

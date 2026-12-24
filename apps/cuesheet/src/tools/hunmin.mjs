@@ -1,4 +1,4 @@
-// 훈민정음. 초성에 맞는 낱말을 채팅이 겹치지 않게 쌓음
+// 훈민정음. 초성에 맞는 단어를 채팅이 겹치지 않게 쌓음
 import { html, Frame, Edit, Num, Rows, Split, Remain, Panel, IcBtn, clock, u, fit, fitWall, useState, useStage, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { readCho, wordsIn } from '../lib/hunmin.mjs'
@@ -8,7 +8,7 @@ import DATA from '../data/hunmin.mjs'
 import { LATE } from '../lib/late.mjs'
 
 const TOP = 2000
-const SHOW = 160    // 낱말 벽에 보낼 수. 가장 작은 글자로도 이만큼은 못 보임
+const SHOW = 160    // 단어 벽에 보낼 수. 가장 작은 글자로도 이만큼은 못 보임
 const pickCho = (len, not) => { const list = Object.keys(DATA).filter(k => k.length === len && k !== not); return list[randInt(list.length)] }
 /** 많이 낸 사람. 같으면 먼저 낸 사람이 위 */
 function makers(words, max) {
@@ -19,7 +19,7 @@ function makers(words, max) {
 
 export default {
   id: 'hunmin',
-  // words 새것이 앞. { w 낱말, id, t 낸 사람 } / ban 진행자가 뺀 말. 그 판에서는 다시 안 받음
+  // words 새것이 앞. { w 단어, id, t 낸 사람 } / ban 스트리머가 뺀 말. 그 판에서는 다시 안 받음
   init: () => ({ cho: pickCho(2), len: 2, words: [], ban: [], phase: 'ask', secs: 60, endsAt: 0 }),
   demo: () => {
     const N = ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '민트수달', '새벽고래', '겨울딸기', '새벽고래']
@@ -52,7 +52,7 @@ export default {
   },
 
   acts: ({ get, set, sfx }) => ({
-    cho: t => { const cho = readCho(t); if (cho && cho !== get().cho) set({ cho, len: cho.length === 3 ? 3 : 2 }) },
+    cho: t => { const cho = readCho(t); if (cho.length > 1 && cho !== get().cho) set({ cho, len: cho.length === 3 ? 3 : 2 }) },
     mix: () => set({ cho: pickCho(get().len, get().cho) }),
     len: len => set({ len, ...(get().phase === 'ask' ? { cho: pickCho(len) } : {}) }),
     start() { set({ phase: 'open', words: [], ban: [], endsAt: get().secs ? Date.now() + get().secs * 1000 : 0 }); sfx.pop() },
@@ -62,15 +62,15 @@ export default {
     again: () => set({ phase: 'ask', words: [], ban: [], endsAt: 0, cho: pickCho(get().len, get().cho) }),
     back: () => set({ phase: 'ask', words: [], ban: [], endsAt: 0 }),
   }),
-  side: { icon: 'list', tip: '나온 낱말', auto: false },
-  Side: ({ s, act, close }) => html`<${Panel} title="나온 낱말" n=${s.words.length} close=${close}><ul>${s.words.slice(0, 400).map(x => html`<li key=${x.w}><span class="txtb">${x.w}<small>${x.t}</small></span><${IcBtn} n="close" tip="빼기" on=${() => act.drop(x.w)} /></li>`)}</ul><//>`,
+  side: { icon: 'list', tip: '나온 단어', auto: false },
+  Side: ({ s, act, close }) => html`<${Panel} title="나온 단어" n=${s.words.length} close=${close}><ul>${s.words.slice(0, 400).map(x => html`<li key=${x.w}><span class="txtb">${x.w}<small>${x.t}</small></span><${IcBtn} n="close" tip="빼기" on=${() => act.drop(x.w)} /></li>`)}</ul><//>`,
   bar(s, a) {
     const opts = [
       { label: '무작위 초성', v: s.len, seg: [[2, '둘'], [3, '셋']], on: a.len },
-      { label: '시간', v: s.secs, seg: [[30, '30초'], [60, '60초'], [120, '2분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '60초'], [120, '2분'], [0, '없음']], on: secs => a.set({ secs }) },
     ]
-    if (s.phase === 'ask') return { left: [{ icon: 'shuffle', tip: '다른 초성', on: a.mix }], main: { label: '시작', on: a.start, off: s.cho.length < 2 }, opts }
-    if (s.phase === 'open') return { left: [{ icon: 'reset', tip: '처음부터', on: a.back }], main: { label: '마감', on: a.close }, opts }
+    if (s.phase === 'ask') return { left: [{ icon: 'shuffle', tip: '다른 초성', on: a.mix }], main: { label: '시작', on: a.start }, opts }
+    if (s.phase === 'open') return { left: [{ icon: 'reset', tip: '처음으로', on: a.back }], main: { label: '마감', on: a.close }, opts }
     return { left: [{ icon: 'reset', tip: '같은 초성으로', on: a.back }], main: { label: '다음 초성', on: a.again }, opts }
   },
   line: v => (v.phase === 'done' ? [{ v: `${v.cho} ${v.n}개`, on: true }, v.top[0] && { t: v.top[0].t, v: v.top[0].n }] : v.phase === 'open' ? [{ v: v.cho }, v.words[0] && { v: v.words[0], on: true }, { v: v.n + '개' }, v.endsAt > 0 && { v: clock(Math.max(0, v.endsAt - Date.now())) }] : [{ t: '훈민정음', v: v.cho }]),
@@ -78,7 +78,7 @@ export default {
   Stage({ v, act }) {
     const S = useStage()
     if (v.phase === 'done') return html`<${Done} v=${v} />`
-    // 첫 낱말이 오기 전에는 초성이 화면 가득. 오면 위로 줄고 아래가 낱말 벽. 막 들어온 것만 뒤집힘
+    // 첫 단어가 오기 전에는 초성이 화면 가득. 오면 위로 줄고 아래가 단어 벽. 막 들어온 것만 뒤집힘
     const ask = v.phase === 'ask'
     const full = !v.words.length
     const head = full ? S.ah : S.mini ? 118 : S.tall ? 260 : 210
@@ -86,7 +86,7 @@ export default {
     const h = S.ah - head - (S.mini ? 26 : 56)
     const lo = S.mini ? 34 : 48
     const fs = full ? 0 : fitWall(v.words, S.bw * .98, h - (S.mini ? 6 : 14), S.mini ? 64 : 116, lo)
-    return html`<${Frame} area cls="t-hunmin" title="훈민정음" side=${!ask && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} left=${full && '채팅에 낱말'} right=${v.n > 0 && html`<${Num} v=${v.n} />개`}>
+    return html`<${Frame} area cls="t-hunmin" title="훈민정음" say="채팅에 단어" side=${!ask && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} right=${v.n > 0 && html`<${Num} v=${v.n} />개`}>
       <div class="cho" onfocusin=${e => e.target.select?.()} onClick=${e => e.target.select?.()} style=${`height:${u(head)};font-size:${u(full ? big : head / .8)}`}>${ask && act ? html`<${Cho} v=${v} act=${act} />` : html`<span>${v.cho}</span>`}</div>
       ${!full && html`<div class=${'wall' + (fs <= lo ? ' long' : '')} style=${`height:${u(h)};font-size:${u(fs)}`}>${v.words.map((w, i) => (act ? html`<button type="button" key=${w} class=${i ? '' : 'k'} aria-label=${w + ' 빼기'} onClick=${() => act.drop(w)}>${w}</button>` : html`<span key=${w} class=${i ? '' : 'k'}>${w}</span>`))}</div>`}
     <//>`
@@ -98,7 +98,7 @@ export default {
 .t-hunmin .cho .ed:hover:not(:focus) { color: var(--fg2); }
 .t-hunmin .wall { inset: auto calc(var(--pad) * -.25) 0; padding: .16em calc(var(--pad) * .25) 0; letter-spacing: -.03em; }
 .t-hunmin .wall button:hover, .t-hunmin .wall button:focus-visible { text-decoration: line-through; text-decoration-thickness: .08em; }
-.t-hunmin .n { margin-left: -.04em; white-space: nowrap; letter-spacing: -.045em; line-height: .84; }
+.t-hunmin .n { font-variant-numeric: proportional-nums; margin-left: -.04em; white-space: nowrap; letter-spacing: -.045em; line-height: .84; }
 .t-hunmin .n i { font-style: normal; font-size: .4em; margin-left: .1em; letter-spacing: -.03em; }
 .t-hunmin .mid { position: absolute; inset: 0; display: grid; align-content: center; }
 .t-hunmin .j { margin-left: -.12em; }

@@ -49,7 +49,7 @@ export default {
     rules: rules => set({ rules }),
     count: n => set(s => ({ ...s, sides: Array.from({ length: n }, (_, i) => s.sides[i] ?? side()), log: s.log.filter(x => x.side < n) })),
     start: () => set(s => ({ ...s, endsAt: Date.now() + s.secs * 1000, over: false, go: false })),
-    stop: () => set({ endsAt: 0, over: true }),
+    stop: () => { set(s => ({ ...s, endsAt: 0, over: true, go: false })); sfx.hit() },
     reset: () => set(s => ({ ...s, sides: s.sides.map(x => ({ ...x, n: 0 })), log: [], endsAt: 0, over: false, go: false })),
     copy() { const s = get(); return copyText([s.title.trim() || '킬내기', ...s.sides.map((x, i) => `${name(s, i)} ${x.n}점 (${s.rules.map(r => [r.t, s.log.filter(l => l.side === i && l.t === r.t).length]).filter(r => r[1]).map(r => r.join(' ')).join(', ') || '없음'})`)].join('\n')) },
   }),
@@ -58,15 +58,15 @@ export default {
     const first = s.rules.find(r => roll(r.p))
     const opts = [
       { label: '사람이나 팀', v: s.sides.length, step: { min: 2, max: 4 }, on: a.count },
-      { label: '목표', v: s.goal, step: { min: 0, max: 9999, by: s.goal >= 100 ? 10 : 5, unit: '점' }, on: goal => a.set({ goal }) },
-      { label: '시간', v: s.secs / 60, step: { min: 0, max: 600, by: 10, unit: '분' }, on: m => a.set({ secs: m * 60 }) },
+      { label: '목표 점수', v: s.goal, step: { min: 0, max: 9999, by: s.goal >= 100 ? 10 : 5 }, on: goal => a.set({ goal }) },
+      { label: '제한 시간', v: s.secs / 60, seg: [[0, '없음'], [30, '30분'], [60, '1시간'], [120, '2시간'], [180, '3시간']], on: m => a.set(s.endsAt ? { secs: m * 60, endsAt: m && Date.now() + m * 60e3 } : { secs: m * 60 }) },
       { label: '배수', v: s.mul, seg: [[1, '그대로'], [1.5, '1.5배'], [2, '두 배']], on: mul => a.set({ mul }) },
     ]
-    const left = [{ icon: 'reset', tip: '처음부터', on: a.reset, off: !s.log.length && !s.endsAt }]
+    const left = [{ icon: 'reset', tip: '처음으로', on: a.reset, off: !s.log.length && !s.endsAt }]
     const right = [{ icon: 'copy', tip: '기록 복사', on: a.copy, off: !s.log.length }]
     if (w !== -1) return { left, main: { label: '이어서 하기', on: () => a.set({ go: true }) }, right, opts }
     return {
-      left: [...left, s.secs > 0 && (s.endsAt ? { icon: 'stop', tip: '여기서 끝', on: a.stop } : { icon: 'timer', tip: '시계 시작', on: a.start })],
+      left: [...left, s.secs > 0 && !s.endsAt && !s.go && { icon: 'timer', tip: '카운트다운 시작', on: a.start }, { icon: 'flag', tip: '그만', on: a.stop, off: !s.log.length && !s.endsAt }],
       main: s.sides.map((_, i) => ({ label: `${[...name(s, i)].slice(0, 6).join('')} ${first?.t ?? ''}`, on: () => a.hit(i, first), off: !first })),
       right,
       opts,
@@ -79,19 +79,21 @@ export default {
   Side: ({ s, act, close }) => html`<${Keys} s=${s} act=${act} close=${close} />`,
   Stage({ v, act }) {
     const S = useStage()
-    const title = html`<${Field} v=${v} act=${act} k=title hint="킬내기" max=${30} cls="cut" />`
+    const title = html`<${Field} v=${v} act=${act} k=title def="킬내기" max=${30} cls="cut" />`
     if (v.win === -2) return html`<${Win} title=${title} t="무승부" sub=${`${v.sides[0].n}점`} />`
-    if (v.win >= 0) return html`<${Win} title=${title} t=${v.sides[v.win].t || HINT(v.win)} sub=${v.sides.map((x, i) => (i === v.win ? x.n : `${x.t || HINT(i)} ${x.n}`)).sort((a, b) => (typeof a === 'number' ? -1 : 1)).join(', ')} />`
+    if (v.win >= 0) return html`<${Win} title=${title} t=${v.sides[v.win].t || HINT(v.win)} sub=${v.sides.length === 2 ? `${v.sides[v.win].n} : ${v.sides[1 - v.win].n}` : `${v.sides[v.win].n}점`} />`
     const top = Math.max(...v.sides.map(x => x.n))
     const lead = v.sides.filter(x => x.n === top).length === 1 && top > 0
     const n = v.sides.length
-    const cw = S.w / (S.tall ? 1 : n) - S.pad * 1.6
+    const cw = S.w / (S.tall ? 1 : n) - S.pad * 2 - 8
+    // 셋이 넘으면 칸이 좁아 방금 얻은 점수를 뺌. 누른 차례는 옆 판에 있음
+    const last = S.tall || n < 3
     const side = v.endsAt ? html`<${Remain} at=${v.endsAt} />` : [v.goal > 0 && `목표 ${v.goal}`, v.mul > 1 && `${v.mul}배`].filter(Boolean).join(', ')
     return html`<${Frame} title=${title} side=${side || null}>
       <${Blocks} cols=${S.tall ? 1 : n} list=${v.sides.map((x, i) => ({
         id: x.id, v: x.n, p: v.goal ? Math.max(0, x.n) / v.goal : 0, on: lead && x.n === top,
-        t: html`<${Edit} value=${x.t} on=${act && (t => act.name(i, t))} hint=${HINT(i)} max=${12} cls="cut" style=${`font-size:${u(fit(x.t || HINT(i), cw * .62, S.mini ? 52 : 84, S.mini ? 34 : 48))}`} />`,
-        note: v.last[i] && `${v.last[i].t} ${signed(v.last[i].n)}`,
+        t: html`<${Edit} value=${x.t} on=${act && (t => act.name(i, t))} def=${HINT(i)} max=${12} cls="cut" style=${`font-size:${u(fit(x.t || HINT(i), cw * (last ? .62 : 1), S.mini ? 52 : 84, S.mini ? 34 : 48))}`} />`,
+        note: last && v.last[i] && `${v.last[i].t} ${signed(v.last[i].n)}`,
         label: `${x.t || HINT(i)} 점수`,
       }))} /><//>`
   },
@@ -120,6 +122,6 @@ function Keys({ s, act, close }) {
       ${s.rules.map(r => html`<div key=${r.id}><input value=${r.t} aria-label="규칙 이름" maxlength="10" onInput=${e => put(r, { t: e.target.value })} /><input value=${r.p} aria-label=${r.t + ' 점수'} maxlength="9" onInput=${e => put(r, { p: e.target.value })} />
         ${s.sides.map((_, i) => html`<button type="button" class="p" key=${i} aria-label=${`${name(s, i)} ${r.t}`} onClick=${() => act.hit(i, r)}>${/~/.test(r.p) ? '?' : signed(roll(r.p))}</button>`)}<${IcBtn} n="close" aria-label=${r.t + ' 빼기'} on=${() => act.rules(s.rules.filter(x => x.id !== r.id))} /></div>`)}
     </div>
-    <ul class="lst"><li><input value=${t} placeholder="보너스 3 처럼 더하기" aria-label="규칙 더하기" onInput=${e => set(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && add()} /></li>
+    <ul class="lst"><li><input value=${t} placeholder="보너스 3" aria-label="규칙 더하기" onInput=${e => set(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && add()} /></li>
       ${s.log.slice(0, 60).map(x => html`<li key=${x.id}><div>${name(s, x.side)} ${x.t} ${signed(x.n)}</div><${IcBtn} n="close" aria-label="이 줄 지우기" on=${() => act.cut(x.id)} /></li>`)}</ul></div><//>`
 }

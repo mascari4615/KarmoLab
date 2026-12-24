@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { cells, mark, known, wordIn, fits } from '../src/lib/wordle.mjs'
 import WORDS from '../src/data/wordle.mjs'
+import { LATE } from '../src/lib/late.mjs'
 
 const j = t => cells(t).join('')
 test('자모 풀기: 홑글자와 쌍자음, ㅐ ㅒ ㅔ ㅖ 는 한 칸', () => {
@@ -42,7 +43,7 @@ test('표시: 자리까지 2, 다른 자리 1, 없음 0. 같은 자모는 정답
 test('자판 표시는 가장 좋은 것으로', () => {
   assert.deepEqual(known([{ c: ['ㄱ', 'ㅏ'], m: [1, 0] }, { c: ['ㄱ', 'ㅏ'], m: [2, 0] }, { c: ['ㄱ', 'ㅏ'], m: [0, 0] }]), { ㄱ: 2, ㅏ: 0 })
 })
-test('채팅에서 낱말만', () => {
+test('채팅에서 단어만', () => {
   for (const [t, w] of [['선물', '선물'], [' 선물 ㅋㅋㅋ', '선물'], ['선물!!', '선물'], ['선물 아님?', null], ['ㅋㅋㅋ', null], ['선', null], ['!참가', null], ['gift', null], ['1', null], ['', null], ['가나다라마바사', null]]) assert.equal(wordIn(t), w, t)
 })
 test('정답 묶음: 200개 넘고, 두세 글자, 칸 수가 맞고, 겹치지 않음', () => {
@@ -53,24 +54,24 @@ test('정답 묶음: 200개 넘고, 두세 글자, 칸 수가 맞고, 겹치지 
 })
 
 const start = async more => { const t = await open('wordle'); if (more) t.act.set(more); assert.equal(t.press(), '시작'); t.act.set({ word: { 5: '딸기', 6: '선물', 7: '고양이' }[t.s.n] }); return t }
-test('채팅: 시간이 되면 가장 많이 친 낱말이 들어감. 한 사람은 마지막 것 하나', async () => {
+test('채팅: 시간이 되면 가장 많이 친 단어이 들어감. 한 사람은 마지막 것 하나', async () => {
   const t = await start()
   t.say('가', '방송'); t.say('나', '얼음'); t.say('다', '방송'); t.say('가', '얼음'); t.say('라', 'ㅋㅋ'); t.say('마', '얼음ㅋㅋ')
   assert.deepEqual(t.view.top, [{ w: '얼음', n: 3 }, { w: '방송', n: 1 }])
   assert.equal(t.view.now, '얼음')
-  t.tick(Date.now() + 14e3)
+  t.tick(Date.now() + 15e3 + LATE - 500)
   assert.equal(t.view.rows.length, 0)
-  t.tick(Date.now() + 15.1e3)
+  t.tick(Date.now() + 15.1e3 + LATE)
   assert.equal(t.view.rows.length, 1)
   assert.deepEqual(t.view.rows[0].m, [0, 2, 1, 0, 0, 1])
   assert.equal(t.view.count, 0)
 })
-test('같은 수면 먼저 나온 낱말', async () => {
+test('같은 수면 먼저 나온 단어', async () => {
   const t = await start()
   t.say('가', '방송'); t.say('나', '얼음')
   assert.equal(t.view.now, '방송')
 })
-test('칸 수가 다른 낱말, 이미 넣은 낱말은 안 받음', async () => {
+test('칸 수가 다른 단어, 이미 넣은 단어은 안 받음', async () => {
   const t = await start()
   t.say('가', '딸기'); t.say('나', '고양이')
   assert.equal(t.view.count, 0)
@@ -80,7 +81,7 @@ test('칸 수가 다른 낱말, 이미 넣은 낱말은 안 받음', async () =>
 })
 test('아무도 안 치면 기회를 안 쓰고 다시 기다림', async () => {
   const t = await start()
-  t.tick(Date.now() + 16e3)
+  t.tick(Date.now() + 16e3 + LATE)
   assert.equal(t.view.rows.length, 0)
   assert.ok(t.s.endsAt > Date.now() + 25e3)
 })
@@ -93,7 +94,7 @@ test('맞히면 끝나고 정답이 나옴. 끝난 뒤 채팅은 안 받음', as
   assert.equal(t.view.word, '선물')
   t.say('나', '방송'); t.tick(Date.now() + 99e3)
   assert.equal(t.view.rows.length, 1)
-  assert.equal(t.press(), '다음 낱말')
+  assert.equal(t.press(), '다음 단어')
   assert.equal(t.view.phase, 'play')
   assert.equal(t.view.rows.length, 0)
 })

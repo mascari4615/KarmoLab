@@ -8,7 +8,7 @@ import { LATE } from '../src/lib/late.mjs'
 
 const start = async (cho = 'ㄱㅅ', more) => { const t = await open('hunmin'); t.act.set({ cho, ...more }, false); t.press(); return t }
 
-test('초성 읽기: 그대로, 낱말, 붙은 자음, 셋까지', () => {
+test('초성 읽기: 그대로, 단어, 붙은 자음, 셋까지', () => {
   assert.equal(readCho('ㄱㅅ'), 'ㄱㅅ')
   assert.equal(readCho('감사'), 'ㄱㅅ')
   assert.equal(readCho('ㄳ'), 'ㄱㅅ')
@@ -61,7 +61,7 @@ test('시간: 끝나고 조금 더 받고 그 뒤 채팅은 안 받음', async (
   u.tick(Date.now() + 9e6)
   assert.equal(u.s.phase, 'open')
 })
-test('초성 고르기: 무작위 둘과 셋, 직접, 하나뿐이면 시작 안 됨', async () => {
+test('초성 고르기: 무작위 둘과 셋, 직접, 하나뿐이면 안 바뀜', async () => {
   const t = await open('hunmin')
   assert.equal(t.s.cho.length, 2)
   const was = t.s.cho
@@ -73,8 +73,10 @@ test('초성 고르기: 무작위 둘과 셋, 직접, 하나뿐이면 시작 안
   assert.equal(t.s.cho, 'ㅎㄱ')
   t.act.cho('123')
   assert.equal(t.s.cho, 'ㅎㄱ')
+  // 하나뿐인 초성은 안 받음
   t.act.cho('ㅎ')
-  assert.equal(t.press(), null)
+  assert.equal(t.s.cho, 'ㅎㄱ')
+  assert.equal(t.press(), '시작')
 })
 test('다음 초성은 다른 초성, 같은 초성으로 돌아갈 수도 있음', async () => {
   const t = await start()
@@ -115,7 +117,7 @@ test('2,000개가 쌓여도 방송 화면은 160개까지, 가벼움', async () 
   assert.equal(t.view.top.length, 8)
   assert.ok(performance.now() - from < 2500, String(performance.now() - from))
 })
-test('묶음: 초성에 맞는 낱말만, 겹치지 않음', () => {
+test('묶음: 초성에 맞는 단어만, 겹치지 않음', () => {
   assert.ok(Object.keys(DATA).filter(k => k.length === 2).length >= 20)
   assert.ok(Object.keys(DATA).filter(k => k.length === 3).length >= 6)
   for (const [k, list] of Object.entries(DATA)) {

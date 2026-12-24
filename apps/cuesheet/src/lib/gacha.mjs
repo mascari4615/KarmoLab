@@ -14,7 +14,9 @@ export const pct = p => (p <= 0 ? '0%' : p < .01 ? '0.01%' : `${+p.toFixed(p < 1
 const num = t => { const x = parseFloat(String(t ?? '').replace(/[%,\s개]/g, '')); return Number.isFinite(x) && x >= 0 ? x : null }
 /** "치킨 | 1% | 3개", 탭, 쉼표로 나눈 줄을 { t, w, n } 으로. 확률이 없으면 10 */
 export function readLine(line) {
-  const [t, w, n] = line.split(/\t|\s*\|\s*|\s*,\s*/)
+  // 쉼표는 뒤가 수일 때만 나눔 (이름에 든 쉼표가 잘림)
+  const m = /^(.*?)\s*,\s*([\d.]+)\s*%?\s*(?:,\s*(\d+)\s*개?\s*)?$/.exec(line)
+  const [t, w, n] = /[\t|]/.test(line) || !m ? line.split(/\t|\s*\|\s*/) : m.slice(1)
   const k = num(n)
   return { t: (t ?? '').trim().slice(0, 40), w: Math.min(num(w) ?? 10, 1e6), n: k == null ? null : Math.min(Math.floor(k), 99999) }
 }

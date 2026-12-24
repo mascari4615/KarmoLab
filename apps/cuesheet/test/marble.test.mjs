@@ -162,12 +162,12 @@ test('뽑기: 1등, 꼴등, n등. 사람보다 큰 n 은 꼴등', async () => {
     assert.equal(t.view.win, t.s.run.names[t.s.order[k - 1]])
   }
 })
-test('구슬이 하나뿐이면 출발 못 함', async () => {
+test('이름을 하나만 쓰면 나머지 칸은 예시로 채워 출발', async () => {
   const t = await open('marble')
-  t.act.set({ items: [{ id: 'a', t: '혼자' }] })
-  assert.equal(t.press(), null)
-  t.act.set({ items: [{ id: 'a', t: '혼자*2' }] })
+  t.act.items(['', '구름감자', '', '', ''].map((t, i) => ({ id: 'a' + i, t })))
   assert.equal(t.press(), '출발')
+  assert.deepEqual(t.s.items.map(x => x.t), ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리'])
+  assert.equal(new Set(t.s.items.map(x => x.id)).size, 5)
 })
 test('200개가 넘으면 무작위 200개, 명단이 2,000명이어도 됨', async () => {
   const t = await open('marble', { people: names(2000).map(x => x.t) })

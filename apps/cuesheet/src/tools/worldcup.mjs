@@ -1,13 +1,13 @@
-// 이상형 월드컵. 그림이나 이름 둘 중 하나를 골라 우승까지. 고르는 사람은 진행자 또는 채팅
+// 이상형 월드컵. 이미지나 이름 둘 중 하나를 골라 우승까지. 고르는 사람은 스트리머 또는 채팅
 import { html, Frame, Versus, Wall, Field, Remain, Pic, Panel, Icon, IcBtn, u, fit, fitPara, useStage, useFrame, useNow, useRef, useState, useEffect, item, px, ease } from '../kit/ui.mjs'
 import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import { plain } from '../lib/words.mjs'
 import { putPic, picFiles, choosePics } from '../lib/pics.mjs'
-import { width100 } from '../lib/fit.mjs'
 import { cup, ranks, roundName, sizeOf, nameOf, tiles } from '../lib/worldcup.mjs'
 import PACKS from '../data/worldcup.mjs'
 import { LATE } from '../lib/late.mjs'
+import { titleFit } from '../lib/title.mjs'
 
 const MAX = 64
 /** 화면 가득 키워도 뭉개지지 않을 만큼 */
@@ -19,6 +19,13 @@ const STAY = 1200
 
 const real = list => list.filter(x => x.t.trim() || x.pic)
 const packed = k => PACKS[k][1].map(t => item(t))
+/** 붙일 후보. 하나만 쓴 채로도 돌아가게 나머지는 예시로 채움 */
+function field(s) {
+  const own = real(s.list)
+  if (own.length > 1) return own
+  const eg = PACKS[own.length ? 0 : s.pack ?? 0][1].filter(t => !own.some(x => plain(x.t) === plain(t)))
+  return [...own, ...eg.map((t, i) => ({ id: 'g' + i, t }))].slice(0, 16)
+}
 /** 경기 하나의 처음 상태 */
 const match = (s, now) => ({ at: now, votes: {}, pick: null, endsAt: s.by === 'chat' ? now + s.secs * 1000 : 0 })
 const pairOf = s => (s.phase === 'play' ? cup(s.run, s.wins).pair : null)
@@ -41,9 +48,9 @@ export default {
   view(s) {
     const base = { title: s.title, hint: (s.pack == null ? '이상형' : PACKS[s.pack][0]) + ' 월드컵', phase: s.phase }
     if (s.phase === 'edit') {
-      const list = real(s.list)
-      const n = list.length || PACKS[0][1].length
-      return { ...base, ghost: !list.length, list: list.length ? list : PACKS[s.pack ?? 0][1].map((t, i) => ({ id: 'g' + i, t })), size: sizeOf(s.cut ? Math.min(s.cut, n) : n) }
+      const list = field(s)
+      const n = list.length
+      return { ...base, ghost: real(s.list).length < 2, list, size: sizeOf(s.cut ? Math.min(s.cut, n) : n) }
     }
     if (s.phase === 'done') return { ...base, at: s.at, rank: s.rank, p: s.last, top: ranks(s.run, s.wins) }
     const { size, no, of, pair, soon } = cup(s.run, s.wins)
@@ -107,27 +114,27 @@ export default {
     start() {
       const s = get()
       const own = real(s.list)
-      const list = own.length ? own : packed(s.pack ?? 0)
-      if (list.length < 2) return
+      const list = field(s).map(x => (own.includes(x) ? x : item(x.t)))
       set({ list, title: s.title.trim() || (own.length ? '' : PACKS[s.pack ?? 0][0] + ' 월드컵'), run: shuffle(list).slice(0, s.cut || MAX), wins: [], ...match(s, Date.now()), phase: 'play', rank: false, miss: 0 })
       sfx.count()
     },
     pick(i) { const s = get(); if (s.phase !== 'play' || s.pick) return; set({ pick: { i, at: Date.now() }, endsAt: 0 }); sfx.pop() },
     ask: () => set({ votes: {}, endsAt: Date.now() + get().secs * 1000 }),
-    close() { const s = get(); const c = countVotes(s.votes, 2); const top = leaders(c); if (top.length === 1) { set({ endsAt: 0, pick: { i: top[0], at: Date.now(), p: percents(c)[top[0]] } }); sfx.pop() } },
+    /** 아무도 안 냈거나 동점이면 투표만 닫고 스트리머가 고름 */
+    close() { const s = get(); const c = countVotes(s.votes, 2); const top = leaders(c); if (top.length !== 1) return set({ endsAt: 0, votes: {} }); set({ endsAt: 0, pick: { i: top[0], at: Date.now(), p: percents(c)[top[0]] } }); sfx.pop() },
     by(by) { const s = get(); set({ by, ...(s.phase === 'play' && !s.pick ? { votes: {}, endsAt: by === 'chat' ? Date.now() + s.secs * 1000 : 0 } : {}) }) },
     back() { const s = get(); set({ ...match(s, Date.now()), wins: s.pick ? s.wins : s.wins.slice(0, -1), phase: 'play', rank: false }) },
     again: () => set({ phase: 'edit', run: [], wins: [], votes: {}, pick: null, endsAt: 0, rank: false }),
   }),
   bar(s, a) {
-    const n = real(s.list).length || PACKS[0][1].length
+    const n = field(s).length
     const cuts = [32, 16, 8].filter(k => k < n)
     const opts = [
-      { label: '고르기', v: s.by, seg: [['me', '내가'], ['chat', '채팅']], on: a.by },
-      { label: '투표 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초']], on: secs => a.set({ secs }) },
+      { label: '고르기', v: s.by, seg: [['me', '스트리머'], ['chat', '채팅']], on: a.by },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초']], on: secs => a.set({ secs }) },
       ...(s.phase === 'edit' && cuts.length ? [{ label: '몇 강', v: cuts.includes(s.cut) ? s.cut : 0, seg: [[0, String(sizeOf(n))], ...cuts.filter(k => k < sizeOf(n)).map(k => [k, String(k)])], on: cut => a.set({ cut }) }] : []),
     ]
-    if (s.phase === 'edit') return { main: { label: '시작', on: a.start, off: n < 2 }, left: s.pack != null ? [{ icon: 'shuffle', tip: '다른 주제', on: a.other }] : [], opts }
+    if (s.phase === 'edit') return { main: { label: '시작', on: a.start }, left: s.pack != null ? [{ icon: 'shuffle', tip: '다른 주제', on: a.other }] : [], opts }
     if (s.phase === 'done') {
       return s.rank
         ? { main: { label: '다시 하기', on: a.again }, left: [{ icon: 'back', tip: '우승 화면', on: () => a.set({ rank: false }) }], opts }
@@ -135,9 +142,9 @@ export default {
     }
     const asking = s.endsAt > 0 && !s.pick
     return {
-      main: asking ? { label: '마감', on: a.close, off: leaders(countVotes(s.votes, 2)).length !== 1 } : { label: '채팅 투표', on: a.ask, off: !!s.pick },
+      main: asking ? { label: '마감', on: a.close } : { label: '채팅 투표', on: a.ask, off: !!s.pick },
       left: [{ icon: 'back', tip: '앞 경기', on: a.back, off: !s.wins.length && !s.pick }],
-      right: [{ icon: 'stop', tip: '그만하기', on: a.again }],
+      right: [{ icon: 'stop', tip: '그만', on: a.again }],
       opts,
     }
   },
@@ -148,7 +155,7 @@ export default {
     a.pick(i)
   },
   line(v) {
-    if (v.phase === 'edit') return [{ t: v.title.trim() || v.hint, v: v.size + '강' }]
+    if (v.phase === 'edit') return [{ t: v.title.trim() || v.hint, v: roundName(v.size) }]
     if (v.phase === 'done') return [{ t: v.title.trim() || v.hint, v: v.top[0][0].t || '우승', on: true }]
     const c = v.pick ? [] : leaders(v.counts)
     const pct = percents(v.counts)
@@ -157,7 +164,7 @@ export default {
   },
 
   side: { icon: 'list', tip: '후보' },
-  Side: ({ s, act, close }) => html`<${Panel} title="후보" n=${s.list.length} close=${close} acts=${[{ icon: 'trash', tip: '비우기', off: !s.list.length, on: () => act.list([]) }]}
+  Side: ({ s, act, close }) => html`<${Panel} title="후보" n=${s.list.length} close=${close} acts=${[{ icon: 'trash', tip: '모두 지우기', off: !s.list.length, on: () => act.list([]) }]}
     foot=${html`<${PicFoot} on=${act.pics} miss=${s.miss} />`}><${PicList} list=${s.list} on=${act.list} pics=${act.pics} max=${MAX} /><//>`,
 
   Stage({ v, act }) {
@@ -168,11 +175,12 @@ export default {
     return v.pair.some(x => x.pic) ? html`<${Faces} ...${P} />` : html`<${Words} ...${P} />`
   },
   css: picCss() + px(`
+.t-worldcup .wall { color: var(--fg); }
 .t-worldcup.ghost .wall { color: var(--fg3); }
 .t-worldcup .rd { color: var(--fg2); }
 .t-worldcup .rd + span { margin-left: .5em; }
 
-/* 그림 칸. 제목 줄 바로 아래 (--top) 부터 화면 끝까지 */
+/* 이미지 칸. 제목 줄 바로 아래 (--top) 부터 화면 끝까지 */
 .wc { position: absolute; inset: var(--top) 0 0; overflow: hidden; color: #fff; }
 .wc .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; }
 .wcc { position: absolute; inset: 0; overflow: hidden; background: var(--w2); }
@@ -197,7 +205,7 @@ export default {
 .wc.act:hover .wcc:not(:hover) .pic { opacity: .62; }
 .t-worldcup.act .vs .tap:hover { background: var(--w1); }
 
-/* 준비한 후보와 순위. 빈틈없이 깐 그림 */
+/* 준비한 후보와 순위. 빈틈없이 깐 이미지 */
 .wc.all > div, .tall .wc.rank > div { display: flex; }
 .wc.rank { display: flex; }
 .tall .wc.rank { display: block; }
@@ -206,7 +214,7 @@ export default {
 .mini .wck { font-size: 34u; }
 .wct:has(.wck):has(.pic)::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 180u; background: linear-gradient(rgb(0 0 0 / .6), transparent); }
 
-/* 우승 그림은 제목 줄 뒤까지. 이름은 뒤집힌 띠에 */
+/* 우승 이미지는 제목 줄 뒤까지. 이름은 뒤집힌 띠에 */
 .wc.one { top: calc((1 - var(--c, 1)) * var(--top)); }
 .wc.one::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 300u; background: linear-gradient(rgb(0 0 0 / .62), transparent); }
 .wc.one > .inv { position: absolute; z-index: 2; inset: auto 0 0; padding: 36u var(--pad) 44u; clip-path: inset(0 calc((1 - var(--d, 1)) * 100%) 0 0); }
@@ -221,7 +229,7 @@ export default {
 .wcg b { font-weight: 600; font-size: 104u; letter-spacing: -.04em; margin-top: 44u; }
 .mini .wcg b { font-size: 60u; margin-top: 24u; }
 .wcg p { transform: scale(calc(.55 + .45 * var(--b, 1))); transform-origin: 0 50%; }
-.t-worldcup .vs p { line-height: 1.12; letter-spacing: -.045em; }
+.t-worldcup .vs b i { font-style: normal; margin-right: .5em; }
 
 /* 글만 있는 순위. 우승 줄만 화면 끝에서 끝까지 뒤집힘 */
 .wcr { list-style: none; padding: 0; margin: 0 calc(-1 * var(--pad)); }
@@ -232,26 +240,29 @@ export default {
 `),
 }
 
-/** 그림이 시작하는 높이 (u). 제목 줄 바로 아래 */
-const topOf = S => (S.mini ? 106 : 184)
+/** 이미지가 시작하는 높이 (u). 제목 줄 바로 아래. 폰은 제목 줄이 두 줄 */
+const topOf = S => (S.mini ? 106 : S.tall ? 264 : 184)
 const round = v => (v.size === 2 ? '결승' : `${roundName(v.size)} ${v.no}/${v.of}`)
 
-/** 제목. 오른쪽 글 (side) 을 피해 줄어듦. 방송 화면에서는 비어 있으면 묶음 이름 */
+const SAY = '채팅에 1이나 2'
 function Title({ v, act, side = '' }) {
   const S = useStage()
-  const base = S.mini ? 52 : 72
-  const t = v.title.trim() || v.hint
-  // 틈 48, 오른쪽 글 안의 사이, 채팅을 받는 중이라는 네모까지
-  const style = `font-size:${u(fit(t, S.bw - (side ? (width100(side, 600, -.03) / 100 + .5) * base + 56 + (S.open ? 50 : 0) : 0), base, base * .4, 600, -.03))}`
-  return act ? html`<${Field} v=${v} act=${act} k=title hint=${v.hint} max=${40} cls="cut" style=${style} />` : html`<span class="cut" style=${style}>${t}</span>`
+  return html`<${Field} v=${v} act=${act} k="title" def=${v.hint} max=${40} cls="cut" style=${titleFit(S, v.title.trim() || v.hint, { say: SAY, side })} />`
 }
-const Score = ({ v }) => {
+/** 제목 줄 전부. 작은 판에서 투표 중에는 칠 말과 남은 시간만. 몇 강인지는 다음 경기로 넘어갈 때 보임 */
+const headOf = (S, v, act) => {
+  const ask = v.endsAt > 0 && !v.pick
+  const t = ask ? (S.mini ? '0:00' : round(v) + ' 0:00') : round(v)
+  return { title: html`<${Title} v=${v} act=${act} side=${t} />`, say: SAY, side: html`<${Score} v=${v} />` }
+}
+function Score({ v }) {
+  const S = useStage()
   const now = useNow(v.endsAt > 0, 200)
   if (!v.endsAt || v.pick) return html`<span class="rd">${round(v)}</span>`
-  return html`<span class="rd">${round(v)}</span><span>${now >= v.endsAt + LATE && v.counts[0] ? '동점' : html`<${Remain} at=${v.endsAt} />`}</span>`
+  return html`${!S.mini && html`<span class="rd">${round(v)}</span>`}<span>${now >= v.endsAt + LATE && v.counts[0] ? '동점' : html`<${Remain} at=${v.endsAt} />`}</span>`
 }
 
-/** 낱말이 가운데서 끊기지 않는 가장 큰 글자. 여러 글을 주면 모두에 맞는 크기 */
+/** 단어가 가운데서 끊기지 않는 가장 큰 글자. 여러 글을 주면 모두에 맞는 크기 */
 const word = (ts, w, h, max, min, lh = 1.12) => Math.min(...ts.map(t => {
   const long = Math.min(...t.split(/\s+/).map(k => fit(k, w, max)))
   return Math.max(min, Math.min(long, fitPara(t, w, h, { max, min, lh })))
@@ -264,13 +275,14 @@ const line1 = (t, w, h, max, min) => { const one = fit(t, w, max); return one >=
 function Tile({ x, w, h, fs, tag, bare }) {
   const S = useStage()
   const pad = Math.min(S.pad, w * .12)
-  // 위아래는 옆 칸과 줄이 맞게 칸 크기와 무관
-  const edge = Math.min(S.mini ? 24 : 44, h * .13)
+  // 몇 강인지는 옆 칸과 줄이 맞게 칸 크기와 무관
+  const top = S.mini ? 24 : 44
+  const edge = Math.min(top, h * .13)
   const lo = S.mini ? 34 : 48
   const size = x.pic ? fs ?? line1(x.t, w - pad * 2, h * .4, Math.min(h * .24, w * .2, S.h * .16), lo) : word([x.t], w - pad * 2, h - pad * 2 - (tag ? lo * 1.6 : 0), S.h * .2, lo * .8)
   return html`<div class="wct" style=${`flex:${w} 1 0;height:${u(h)}`}>
     ${x.pic && html`<${Pic} id=${x.pic} alt=${x.t} />`}
-    ${tag && html`<b class="wck" style=${`left:${u(pad)};top:${u(edge)}`}>${tag}</b>`}
+    ${tag && html`<b class="wck" style=${`left:${u(pad)};top:${u(top)}`}>${tag}</b>`}
     ${x.t && !(x.pic && bare) && html`<div class="wcn" style=${`left:${u(pad)};right:${u(pad)};bottom:${u(edge)};font-size:${u(size)}`}><span class="txt">${x.t}</span></div>`}
   </div>`
 }
@@ -287,7 +299,7 @@ function Ready({ v, act, over }) {
   const fs = Math.min(...v.list.filter(x => x.pic && x.t).map(x => line1(x.t, w * .75, h * .5, Math.min(h * .24, S.h * .11), lo)), S.h * .11)
   let at = 0
   // 그림을 끌고 들어오면 판이 뒤집힘
-  return html`<${Frame} cls=${'t-worldcup' + (v.ghost ? ' ghost' : '') + (over ? ' inv' : '')} title=${html`<${Title} v=${v} act=${act} side=${v.size + '강'} />`} side=${html`<span class="rd">${v.size}강</span>`}>
+  return html`<${Frame} cls=${'t-worldcup' + (v.ghost ? ' ghost' : '') + (over ? ' inv' : '')} title=${html`<${Title} v=${v} act=${act} side=${roundName(v.size)} />`} side=${html`<span class="rd">${roundName(v.size)}</span>`}>
     ${!pics && html`<${Wall} names=${v.list.map(x => x.t)} w=${S.bw} h=${S.bh - 60} max=${S.h * (v.list.length > 6 ? .15 : .3)} />`}<//>
     ${pics && html`<div class="wc all" style=${`--top:${u(topOf(S))}`}>${rows.map((n, r) => html`<div key=${r}>${v.list.slice(at, at += n).map(x => html`<${Tile} key=${x.id} x=${x} w=${W / n} h=${h} fs=${fs} bare=${w < lo * 5.6 || h < lo * 3.6} />`)}</div>`)}</div>`}`
 }
@@ -305,11 +317,9 @@ function Words({ v, act }) {
     box.current?.style.setProperty('--b', ease.inOut(b))
     return b < 1
   }, [won?.at])
-  const head = { title: html`<${Title} v=${v} act=${act} side=${round(v) + (ask ? ' 0:00' : '')} />`, side: html`<${Score} v=${v} />` }
-  const cw = S.w / 2 - S.pad * 1.6
-  const fs = word(v.pair.map(x => x.t), cw, S.ah * .8 - (S.mini ? 20 : 60), S.h * .3, S.mini ? 34 : 48)
+  const head = headOf(S, v, act)
   return html`<div ref=${box} class="wcx" style=${`--top:${u(topOf(S))}`}><${Frame} area cls=${'t-worldcup' + (act ? ' act' : '')} ...${head}>
-    <${Versus} h=${S.ah} click=${act?.pick} sides=${v.pair.map((x, i) => ({ el: html`<p class="txt" style=${`font-size:${u(fs)};visibility:${won ? 'hidden' : 'visible'}`}>${x.t}</p>`, p: ask ? pct[i] / 100 : 0, on: top.length === 1 && top[0] === i, r: html`<span class="d2">${won ? '' : i + 1}</span>` }))} />
+    <${Versus} h=${S.ah} click=${act?.pick} sides=${v.pair.map((x, i) => ({ t: x.t, on: top.length === 1 && top[0] === i, r: html`<i class="d2">${i + 1}</i>${ask && pct[i] + '%'}` }))} />
   <//>${won && html`<div data-over><${Grown} x=${v.pair[won.i]} p=${won.p} cls=${'t-worldcup won' + (won.i ? ' r' : '')} ...${head} /></div>`}</div>`
 }
 /** 뒤집힌 화면 한 장에 이름 하나. 고른 순간과 우승이 같은 자리, 같은 크기 */
@@ -344,7 +354,7 @@ function Faces({ v, act }) {
   // 칸은 후보마다 하나. 미리 띄운 그림이 그대로 들어오고, 이긴 그림은 다음 두 칸이 덮을 때까지 뒤에 남음
   const ids = v.pair.map(x => x.id)
   const back = [v.prev && { ...v.prev, as: 'prev' }, ...v.soon.map(x => ({ ...x, as: 'soon' }))].filter(x => x && !ids.includes(x.id))
-  return html`<${Frame} cls="t-worldcup" title=${html`<${Title} v=${v} act=${act} side=${round(v) + (ask ? ' 0:00' : '')} />`} side=${html`<${Score} v=${v} />`} />
+  return html`<${Frame} cls="t-worldcup" ...${headOf(S, v, act)} />
     <div ref=${box} class=${'wc' + (act && !v.pick ? ' act' : '')} style=${`--top:${u(topOf(S))}`}>
       ${back.map(x => html`<div key=${x.id} class=${'wcc ' + x.as} aria-hidden="true"><${Pic} id=${x.pic} /></div>`)}
       ${v.pair.map((x, i) => html`<div key=${x.id} class=${'wcc ' + 'lr'[i] + (v.pick?.i === i ? ' won' : '')} role=${act && 'button'} aria-label=${act && (x.t || i + 1 + '번')} onClick=${act && (() => act.pick(i))}>
@@ -387,7 +397,7 @@ function Rank({ v, act }) {
       const t = list.map(x => x.t).join('  ')
       const gap = (list.length - 1) * .6
       const fs = Math.min(h * (i ? .54 : .7), fit(t, S.bw - lead, 999) * (1 - gap * .06))
-      return html`<li key=${i} class=${i ? '' : 'inv'} style=${`height:${u(h)};font-size:${u(Math.max(S.mini ? 30 : 44, fs))}`}><em style=${`width:${u(lead)}`}>${PLACE[i]}</em>${list.map(x => html`<span key=${x.id} class="cut">${x.t}</span>`)}</li>`
+      return html`<li key=${i} class=${i ? '' : 'inv'} style=${`height:${u(h)};font-size:${u(Math.max(S.mini ? 34 : 48, fs))}`}><em style=${`width:${u(lead)}`}>${PLACE[i]}</em>${list.map(x => html`<span key=${x.id} class="cut">${x.t}</span>`)}</li>`
     })}</ol><//>`
   }
   const H = S.h - topOf(S)
@@ -400,8 +410,8 @@ function Rank({ v, act }) {
     })}</div>`
 }
 
-// 그림을 넣는 부품. 티어표도 씀 ------------------------------------------
-/** 창 어디에 끌어 놓거나 붙여넣은 그림을 받음. 끌고 있는 동안 true */
+// 이미지를 넣는 부품. 티어표도 씀 ------------------------------------------
+/** 창 어디에 끌어 놓거나 붙여넣은 이미지를 받음. 끌고 있는 동안 true */
 export function usePics(on) {
   const [over, set] = useState(false)
   const f = useRef()
@@ -419,7 +429,7 @@ export function usePics(on) {
   }, [!!on])
   return over
 }
-/** 옆 판의 후보 목록. 앞 칸을 누르면 그 줄의 그림을 고름. 맨 위 칸에 쓰고 Enter, 여러 줄 붙여넣기도 됨 */
+/** 옆 판의 후보 목록. 앞 칸을 누르면 그 줄의 이미지를 고름. 맨 위 칸에 쓰고 Enter, 여러 줄 붙여넣기도 됨 */
 export function PicList({ list, on, pics, max, hint = '쓰거나 붙여넣기' }) {
   const [fresh, setFresh] = useState('')
   const push = ts => { on([...list, ...ts.map(t => item(t.trim().slice(0, 40)))].slice(0, max)); setFresh('') }
@@ -427,11 +437,11 @@ export function PicList({ list, on, pics, max, hint = '쓰거나 붙여넣기' }
     <li><input value=${fresh} placeholder=${hint} aria-label=${hint} disabled=${list.length >= max} onInput=${e => setFresh(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && fresh.trim() && push([fresh])}
       onPaste=${e => { const ts = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim()); if (ts.length > 1) { e.preventDefault(); push(ts) } }} /></li>
     ${list.map(x => html`<li key=${x.id}>
-      <button type="button" class="th" aria-label=${(x.t || '후보') + ' 그림 고르기'} onClick=${async () => { const [f] = await choosePics(false); if (f) pics([f], x.id) }}>${x.pic ? html`<${Pic} id=${x.pic} />` : html`<${Icon} n="image" />`}</button>
+      <button type="button" class="th" aria-label=${(x.t || '후보') + ' 이미지 고르기'} onClick=${async () => { const [f] = await choosePics(false); if (f) pics([f], x.id) }}>${x.pic ? html`<${Pic} id=${x.pic} />` : html`<${Icon} n="image" />`}</button>
       <div><input value=${x.t} maxlength="40" placeholder="이름" aria-label="이름" onInput=${e => on(list.map(y => (y.id === x.id ? { ...y, t: e.target.value } : y)))} /></div>
       <${IcBtn} n="close" on=${() => on(list.filter(y => y.id !== x.id))} aria-label="빼기" /></li>`)}</ul>`
 }
-export const PicFoot = ({ on, miss }) => html`<div class="pf"><button type="button" class="wide" onClick=${async () => { const fs = await choosePics(); if (fs.length) on(fs) }}><${Icon} n="image" />그림 넣기</button>${miss > 0 && html`<p>${miss}장은 읽지 못한 그림</p>`}</div>`
+export const PicFoot = ({ on, miss }) => html`<div class="pf"><button type="button" class="wide" onClick=${async () => { const fs = await choosePics(); if (fs.length) on(fs) }}><${Icon} n="image" />이미지 넣기</button>${miss > 0 && html`<p>${miss}장은 읽지 못한 이미지</p>`}</div>`
 /** 함수 선언이라 위의 도구 정의에서 먼저 불러도 됨 */
 export function picCss() {
   return px(`

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { addDays, dayKey, dow, monday, span, readClock, readLine, spread, blank, isBlank, real } from '../src/lib/schedule.mjs'
-import { SIZE } from '../src/tools/schedule.mjs'
+import { SIZE, first, fade } from '../src/lib/paper.mjs'
 
 const at = (d, h = 12) => new Date(2026, 11, d, h).getTime()
 const week = (over = {}) => ({ day: '2026-12-24', week: '2026-12-21', ...over })
@@ -94,7 +94,7 @@ test('주간 일정표: 월요일 새벽 여섯 시가 지나면 새 주. 미리
 
 test('주간 일정표: 하나도 안 적고 저장해도 흐리던 예시가 들어감, 비우기와 되돌리기', async () => {
   const t = await open('schedule', { state: week() })
-  assert.equal(t.press(), '저장')
+  assert.equal(t.press(), '이미지 저장')
   assert.ok(!isBlank(t.s.rows))
   t.act.wipe()
   assert.ok(isBlank(t.s.rows))
@@ -106,10 +106,36 @@ test('주간 일정표: 한 줄 화면은 오늘과 다음 방송, 아주 긴 �
   const t = await open('schedule', { state: { ...week(), title: '' } })
   assert.deepEqual(t.d.line(t.view).filter(Boolean), [{ t: '이번 주 방송' }])
   t.act.pour(0, ['휴방', '저스트 채팅', '공포 게임', '휴방', '노래', '신작 게임'])
-  assert.deepEqual(t.d.line(t.view).filter(Boolean), [{ t: '목', v: '휴방', on: true }, { t: '금', v: '20:00 노래' }, { t: '토', v: '20:00 신작 게임' }])
+  assert.deepEqual(t.d.line(t.view).filter(Boolean), [{ t: '목', v: '휴방', on: true }, { t: '금', v: '20:00 노래' }])
   t.act.text(3, '아주 긴 방송 제목 '.repeat(20))
   assert.ok(t.d.line(t.view)[0].v.length > 20)
   assert.deepEqual(Object.values(SIZE), [[1920, 1080], [1080, 1350], [1080, 1080]])
   t.act.go(-1)
   assert.ok(t.d.line(t.view).filter(Boolean).every(c => !/undefined/.test(JSON.stringify(c))))
+})
+test('이미지: 저장했다는 표시는 1.6초, 폰처럼 세로로 긴 화면이면 처음부터 세로', async () => {
+  const t = await open('schedule', { state: week() })
+  const at = Date.now()
+  t.act.set({ said: { k: 'save', at } })
+  assert.equal(t.bar().main.label, '저장됨')
+  assert.equal(fade(t.s, at + 1000).said.k, 'save')
+  assert.equal(fade(t.s, at + 1700).said, null)
+  assert.ok(!('said' in t.view))
+  assert.equal(first(), 'wide')
+  Object.assign(globalThis, { innerWidth: 390, innerHeight: 844 })
+  assert.equal(first(), 'tall')
+  delete globalThis.innerWidth; delete globalThis.innerHeight
+})
+test('공지 이미지: 비율과 표시는 일정표와 같고, 방송에는 표시가 안 나감', async () => {
+  const { when } = await import('../src/tools/post.mjs')
+  const now = at(24)
+  assert.equal(when('12/27', now).t, '12월 27일 (일)')
+  assert.equal(when(when('12/27', now).t, now).t, '12월 27일 (일)', '다듬은 글을 다시 읽어도 같음')
+  const t = await open('post')
+  assert.deepEqual(t.bar().right.map(x => x.word).filter(Boolean), ['글 복사', '가로', '세로', '정사각'])
+  t.act.set({ said: { k: 'save', at: Date.now() } })
+  assert.equal(t.bar().main.label, '저장됨')
+  assert.ok(!('said' in t.view))
+  t.tick(Date.now() + 1700)
+  assert.equal(t.bar().main.label, '이미지 저장')
 })

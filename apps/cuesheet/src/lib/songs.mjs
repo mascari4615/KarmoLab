@@ -2,7 +2,7 @@
 import { plain, choseong } from './words.mjs'
 
 const JA = /^[ㄱ-ㅎ]+$/
-/** 친 글에 맞는 곡. 제목이 똑같은 것 -> 제목 앞 -> 제목 안 -> 가수까지 넣어 모든 낱말이 있는 것 -> 초성 */
+/** 친 글에 맞는 곡. 제목이 똑같은 것 -> 제목 앞 -> 제목 안 -> 가수까지 넣어 모든 단어가 있는 것 -> 초성 */
 export function find(list, text) {
   const q = plain(text)
   if (!q) return []

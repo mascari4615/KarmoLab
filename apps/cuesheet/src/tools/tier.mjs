@@ -9,6 +9,7 @@ import { nameOf } from '../lib/worldcup.mjs'
 import { usePics, PicList, PicFoot, picCss } from './worldcup.mjs'
 import PACKS from '../data/tier.mjs'
 import { LATE } from '../lib/late.mjs'
+import { titleFit } from '../lib/title.mjs'
 
 const MAX = 50
 const WIDE = 1280
@@ -20,6 +21,12 @@ const FLY = 700
 const LAND = 2000
 
 const line = t => item(t, { ids: [] })
+/** 칠 말. 줄 이름이 길거나 줄이 많으면 다 늘어놓지 않음 */
+const sayOf = rows => {
+  const ts = rows.map((r, i) => r.t.trim() || String(i + 1))
+  if (ts.some(t => t.length > 2)) return '채팅에 줄 이름'
+  return '채팅에 ' + (ts.length > 5 ? `${ts[0]}에서 ${ts.at(-1)}` : ts.join(' '))
+}
 const ghosts = k => PACKS[k][1].map((t, i) => ({ id: `x${k}.${i}`, t }))
 const cardsOf = s => (s.cards.length ? s.cards : ghosts(s.pack ?? 0))
 const nameFor = s => (s.pack == null ? '티어표' : PACKS[s.pack][0] + ' 티어표')
@@ -72,7 +79,7 @@ const tool = {
     const i = Math.max(0, Math.min(n - 1, Math.round(mid + (rnd() + rnd() - 1) * 2.4)))
     const t = s.rows[i].t.trim() || String(i + 1)
     const k = rnd()
-    return k < .2 ? t.toLowerCase() : k < .34 ? t + '티어' : k < .4 ? t + t : t
+    return k < .2 ? t.toLowerCase() : k < .34 ? t + '티어' : k < .4 && t.length < 3 ? t + t : t
   },
   rate: 14,
   tick(s, now, room, act) {
@@ -154,7 +161,8 @@ const tool = {
       other: () => set({ pack: ((get().pack ?? -1) + 1) % PACKS.length, cards: [], title: '', hold: null }),
       clear: () => set({ rows: get().rows.map(r => ({ ...r, ids: [] })), avg: {}, hold: null }),
       ask() { const s = { ...get(), ...own(get()) }; set({ cards: s.cards, title: s.title, ...ask(s, Date.now(), s.hold) }); sfx.count() },
-      close() { const s = get(); const to = landing(countVotes(s.votes, s.rows.length)); if (!to || s.phase !== 'ask') return; set(land(s, to.row, Date.now(), to.avg)); sfx.pop() },
+      /** 아무도 안 냈으면 표로 */
+      close() { const s = get(); if (s.phase !== 'ask') return; const to = landing(countVotes(s.votes, s.rows.length)); if (!to) return a.stop(); set(land(s, to.row, Date.now(), to.avg)); sfx.pop() },
       stop: () => set({ ...table }),
       shot: () => shot(false),
       // 복사를 막아 둔 창에서는 파일로
@@ -165,18 +173,15 @@ const tool = {
   bar(s, a) {
     const opts = [
       { label: '줄 수', v: s.rows.length, seg: [3, 4, 5, 6, 7, 8].map(n => [n, String(n)]), on: a.size },
-      { label: '투표 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초']], on: secs => a.set({ secs }) },
     ]
-    if (s.phase !== 'table') {
-      const off = s.phase === 'land' || !landing(countVotes(s.votes, s.rows.length))
-      return { main: { label: '마감', on: a.close, off }, right: [{ icon: 'stop', tip: '그만하기', on: a.stop }], opts }
-    }
+    if (s.phase !== 'table') return { main: { label: '마감', on: a.close, off: s.phase === 'land' }, right: [{ icon: 'stop', tip: '그만', on: a.stop }], opts }
     const some = s.rows.some(r => r.ids.length)
     const left = poolOf(cardsOf(s), s.rows).length
     return {
-      main: left ? { label: '채팅 투표', on: a.ask } : { label: '그림 저장', on: a.shot },
-      left: some ? [{ icon: 'reset', tip: '모두 내리기', on: a.clear }] : s.pack != null ? [{ icon: 'shuffle', tip: '다른 주제', on: a.other }] : [],
-      right: [left > 0 && { icon: 'image', tip: '그림 저장', on: a.shot, off: !some }, { icon: 'copy', tip: '그림 복사', on: a.copy, off: !some }].filter(Boolean),
+      main: left ? { label: '채팅 투표', on: a.ask } : { label: '이미지 저장', on: a.shot },
+      left: some ? [{ icon: 'reset', tip: '처음으로', on: a.clear }] : s.pack != null ? [{ icon: 'shuffle', tip: '다른 주제', on: a.other }] : [],
+      right: [left > 0 && { icon: 'image', tip: '이미지 저장', on: a.shot, off: !some }, { icon: 'copy', tip: '이미지 복사', on: a.copy, off: !some }].filter(Boolean),
       opts,
     }
   },
@@ -203,7 +208,7 @@ const tool = {
   },
 
   side: { icon: 'list', tip: '카드' },
-  Side: ({ s, act, close }) => html`<${Panel} title="카드" n=${s.cards.length} close=${close} acts=${[{ icon: 'trash', tip: '비우기', off: !s.cards.length, on: () => act.cards([]) }]}
+  Side: ({ s, act, close }) => html`<${Panel} title="카드" n=${s.cards.length} close=${close} acts=${[{ icon: 'trash', tip: '모두 지우기', off: !s.cards.length, on: () => act.cards([]) }]}
     foot=${html`<${PicFoot} on=${act.pics} miss=${s.miss} />`}><${PicList} list=${s.cards} on=${act.cards} pics=${act.pics} max=${MAX} /><//>`,
 
   Stage({ v, act }) {
@@ -216,6 +221,7 @@ const tool = {
 /* 표. 줄 바탕 위에 모든 카드가 한 층. 자리가 바뀌면 미끄러져 감 */
 .tix > .tic { inset: var(--top) 0 0; }
 .tir { position: absolute; left: 0; right: 0; border-top: var(--hair) solid var(--line); display: flex; align-items: center; padding-left: var(--pad); transition: top .35s var(--ease), height .35s var(--ease); }
+.tir.end { border-bottom: var(--hair) solid var(--line); }
 .tir.inv { border-color: transparent; }
 .tir.to { background: var(--w1); }
 .tir.tap { cursor: pointer; }
@@ -241,6 +247,7 @@ const tool = {
 .tib .big1 { position: absolute; overflow: hidden; background: var(--w1); }
 .tib .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; }
 .tib .big1::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 300u; background: linear-gradient(rgb(0 0 0 / .62), transparent); }
+.tall .tib .big1::before { height: 460u; }
 .tib .big1:has(p)::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .8)); }
 .tib .big1 p { position: absolute; z-index: 2; left: var(--pad); right: var(--pad); bottom: 60u; color: #fff; }
 .mini .tib .big1 p { bottom: 34u; }
@@ -252,6 +259,7 @@ const tool = {
 .tiv > * { position: relative; display: flex; align-items: center; overflow: hidden; min-height: 0; border-top: var(--hair) solid var(--line); text-align: left; font: inherit; letter-spacing: -.04em; line-height: 1; color: inherit; }
 .tiv i { position: absolute; inset: 0; background: var(--fill); transform-origin: 0 50%; transform: scaleX(var(--p)); transition: transform .5s var(--ease), background-color .3s; }
 .tiv b { position: relative; font-weight: 600; font-size: var(--l); display: grid; place-items: center; align-self: stretch; transition: background-color .3s, color .3s; white-space: nowrap; }
+.tiv .nm { justify-items: start; padding-left: .25em; }
 .tiv .on i { background: var(--key); }
 .tiv .on b { background: var(--key); color: var(--on); }
 .tiv button { cursor: pointer; }
@@ -262,30 +270,35 @@ export default tool
 
 /** 그림이 시작하는 높이 (u). 제목 줄 바로 아래 */
 const topOf = S => (S.mini ? 106 : 184)
+/** 투표 화면의 제목 줄 아래. 폰은 칠 말과 시간이 둘째 줄 */
+const askTop = S => (S.tall ? 264 : topOf(S))
 const low = S => (S.mini ? 34 : 48)
+/** 대기 줄 오른쪽에 남은 수를 적을 폭 */
+const MORE = 200
 /** 투표 화면의 두 칸. 왼쪽 (세로로 긴 화면은 위) 이 카드 */
-function halves(S) {
+function halves(S, rows) {
   const top = topOf(S)
   if (S.tall) { const h = S.h * .54; return [{ x: 0, y: 0, w: S.w, h }, { x: 0, y: h, w: S.w, h: S.h - h }] }
-  const w = S.w * (S.mini ? .58 : .62)
+  // 칠 말과 시간이 카드 위로 넘어가지 않는 폭
+  const base = S.mini ? 52 : 72
+  const head = (width100(sayOf(rows), 600, -.03) * .78 + width100('0:00', 600, -.03)) / 100 * base + base * 2.1
+  const w = Math.min(S.w * (S.mini ? .58 : .62), S.w - S.pad - head)
   return [{ x: 0, y: 0, w, h: S.h }, { x: w, y: top, w: S.w - w, h: S.h - top }]
 }
-/** 낱말이 가운데서 끊기지 않는 가장 큰 글자 */
+/** 단어가 가운데서 끊기지 않는 가장 큰 글자 */
 const word = (t, w, h, max, min) => Math.max(min, Math.min(...t.split(/\s+/).map(k => fit(k, w, max)), fitPara(t, w, h, { max, min, lh: 1.12 })))
 /** 크게 띄운 글 카드의 자리와 글자 크기 */
-function bigWord(S, t) {
-  const [a] = halves(S)
+function bigWord(S, t, rows) {
+  const [a] = halves(S, rows)
   const w = a.w - S.pad * 1.9
-  const h = a.h - topOf(S) - (S.mini ? 40 : 60)
-  return { x: S.pad, y: topOf(S), w, h, fs: word(t || ' ', w, h, S.h * (S.tall ? .16 : .3), low(S)) }
+  const h = a.h - askTop(S) - (S.mini ? 40 : 60)
+  return { x: S.pad, y: askTop(S), w, h, fs: word(t || ' ', w, h, S.h * (S.tall ? .16 : .3), low(S)) }
 }
 
-function Title({ v, act, w, side = 0 }) {
+/** w 는 제목이 쓸 폭. 투표 중에는 카드 위까지만 */
+function Title({ v, act, w, side }) {
   const S = useStage()
-  const base = S.mini ? 52 : 72
-  const t = v.title.trim() || v.hint
-  const style = `font-size:${u(fit(t, (w ?? S.bw) - side, base, base * .4, 600, -.03))}`
-  return act ? html`<${Field} v=${v} act=${act} k=title hint=${v.hint} max=${40} cls="cut" style=${style} />` : html`<span class="cut" style=${style}>${t}</span>`
+  return html`<${Field} v=${v} act=${act} k="title" def=${v.hint} max=${40} cls="cut" style=${titleFit(w ? { ...S, open: false } : S, v.title.trim() || v.hint, { side, w })} />`
 }
 
 /** 카드마다의 자리. 줄은 화면 폭을 다 쓰고, 바닥 줄은 그림뿐이면 폭을 줄여 다 보이고 글이 섞이면 들어가는 만큼만 */
@@ -296,7 +309,7 @@ function lay(S, rows, pool, held, from) {
   const shape = pics.length ? Math.max(.72, Math.min(1.6, pics[pics.length >> 1])) : 1
   const top = topOf(S)
   const lo = low(S)
-  const gap = pics.length ? 28 : 12
+  const gap = 28
   const P = S.mini || !pool.length ? 0 : Math.min(pics.length ? 150 : 124, (S.h - top) / (rows.length + 1))
   const H = S.h - top - (P && P + gap)
   // 줄 글자 칸
@@ -314,10 +327,10 @@ function lay(S, rows, pool, held, from) {
   let rest = 0
   if (P) {
     const fs = Math.max(lo, Math.min(56, P * .5))
-    const cell = pool.every(c => c.pic) ? Math.max(30, Math.min(P * shape, W / pool.length)) : P * shape
+    const cell = pool.every(c => c.pic) ? Math.max(30, Math.min(P * shape, (S.w - S.pad) / pool.length)) : P * shape
     const end = S.w - (pics.length ? 0 : S.pad * .5)
-    // 글은 줄에 놓인 글과 왼쪽 끝을 맞춤
-    const x0 = X + (pool.some(c => c.pic) ? 0 : (em(geo.s) - fs) * .34)
+    // 표의 줄로 읽히지 않게 화면 왼쪽 여백부터
+    const x0 = S.pad - (pool.some(c => c.pic) ? 0 : fs * .34)
     const free = c => (c.pic ? cell : (width100(c.t || ' ', 600, -.04) / 100 + .8) * fs)
     const short = pool.reduce((n, c) => n + free(c), x0) > end
     const w = c => (short && !c.pic ? Math.min(free(c), 9 * fs) : free(c))
@@ -326,7 +339,7 @@ function lay(S, rows, pool, held, from) {
       let [x, n] = [x0, 0]
       for (const c of pool.slice(start)) { x += w(c); if (x > end + 1) break; n++ }
       if (start + n >= pool.length) return n
-      while (n > 1 && x > S.w - 150 - S.pad) x -= w(pool[start + --n])
+      while (n > 1 && x > S.w - MORE - S.pad) x -= w(pool[start + --n])
       return Math.max(1, n)
     }
     // 쥔 카드가 밖에 있으면 거기부터
@@ -385,36 +398,38 @@ function Table({ v, act }) {
     if (!g) return null
     const mine = drag?.id === c.id
     const w = mine && c.pic ? Math.max(g.w, 120) : g.w
-    const pos = mine ? `transform:translate(${u(drag.x - w / 2)},${u(drag.y - g.h / 2)})` : go?.id === c.id && !S.still ? fly(S, c, g) : `transform:translate(${u(g.x)},${u(g.y)})`
+    const pos = mine ? `transform:translate(${u(drag.x - w / 2)},${u(drag.y - g.h / 2)})` : go?.id === c.id && !S.still ? fly(S, c, g, v.rows) : `transform:translate(${u(g.x)},${u(g.y)})`
     const cls = 'tik' + (act ? ' act' : '') + (g.row == null ? ' low' : '') + (mine ? ' drag held' : v.hold === c.id ? ' held' : go?.id === c.id ? ' fly' : '') + (g.row === lit ? ' on' : '')
     // 그림은 1 칸 겹쳐 놓아 사이로 바탕이 비치지 않게
     const style = `width:${u(w + (c.pic ? 1 : 0))};height:${u(g.h)};font-size:${u(g.fs)};${pos}`
     const body = c.pic ? html`<${Pic} id=${c.pic} alt=${c.t} />` : html`<span class="cut">${c.t}</span>`
     return act
-      ? html`<button type="button" key=${c.id} class=${cls} style=${style} aria-label=${c.t || '그림'} aria-pressed=${v.hold === c.id} data-over=${mine || go?.id === c.id || undefined} onMouseDown=${e => e.preventDefault()} onPointerDown=${grab(c.id)} onPointerMove=${pull} onPointerUp=${drop} onPointerCancel=${() => { down.current = null; setDrag(null) }} onClick=${click(c.id)}>${body}</button>`
+      ? html`<button type="button" key=${c.id} class=${cls} style=${style} aria-label=${c.t || '이미지'} aria-pressed=${v.hold === c.id} data-over=${mine || go?.id === c.id || undefined} onMouseDown=${e => e.preventDefault()} onPointerDown=${grab(c.id)} onPointerMove=${pull} onPointerUp=${drop} onPointerCancel=${() => { down.current = null; setDrag(null) }} onClick=${click(c.id)}>${body}</button>`
       : html`<div key=${c.id} class=${cls} style=${style} data-over=${go?.id === c.id || undefined}>${body}</div>`
   }
   const slot = drag && L.at.get(drag.id)
+  // 작은 판에는 대기 줄이 없어 수만
+  const more = S.mini && !v.ghost ? poolOf(v.cards, v.rows).length : 0
   const wheel = act && L.rest + from > 0 ? e => setFrom(Math.max(0, Math.min(v.cards.length, (L.at.start ?? 0) + Math.sign(e.deltaY || e.deltaX)))) : undefined
-  return html`<${Frame} cls=${'t-tier' + (v.ghost ? ' t-ghost' : '')} title=${html`<${Title} v=${v} act=${act} />`} />
+  return html`<${Frame} cls=${'t-tier' + (v.ghost ? ' t-ghost' : '')} title=${html`<${Title} v=${v} act=${act} side=${more ? '00개 남음' : ''} />`} side=${more > 0 && html`<span class="d2">${more}개 남음</span>`} />
     <div ref=${box} class=${'tic' + (v.ghost ? ' t-ghost' : '')} style=${`--top:${u(L.top)};--l:${u(L.l)}`} onWheel=${wheel}>
       ${v.rows.map((r, i) => {
         const g = L.geo.rows[i]
         const tap = act && v.hold && !drag
-        return html`<div key=${r.id} class=${'tir' + (lit === i ? ' inv' : drag?.row === i ? ' to' : '') + (tap ? ' tap' : '')} style=${`top:${u(g.y)};height:${u(g.h)}`} onClick=${tap ? () => act.put(v.hold, i) : undefined}>
+        return html`<div key=${r.id} class=${'tir' + (lit === i ? ' inv' : drag?.row === i ? ' to' : '') + (tap ? ' tap' : '') + (L.P && i === v.rows.length - 1 ? ' end' : '')} style=${`top:${u(g.y)};height:${u(g.h)}`} onClick=${tap ? () => act.put(v.hold, i) : undefined}>
           <${Edit} value=${r.t} on=${act && !tap && (t => act.name(i, t))} max=${8} hint=${String(i + 1)} label="줄 이름" /></div>`
       })}
       ${slot && html`<i class="tis" style=${`left:${u(slot.x)};top:${u(slot.y)};width:${u(slot.w)};height:${u(slot.h)}`} />`}
       ${v.cards.map(card)}
-      ${L.rest > 0 && html`<button type="button" class="tim" disabled=${!act} style=${`right:0;top:${u(L.y)};height:${u(L.P)};width:${u(150 + S.pad)};font-size:${u(56)}`} aria-label="더 보기" onClick=${() => setFrom(L.at.next)}>+${L.rest}</button>`}
+      ${L.rest > 0 && html`<button type="button" class="tim" disabled=${!act} style=${`right:0;top:${u(L.y)};height:${u(L.P)};width:${u(MORE + S.pad)};font-size:${u(48)}`} aria-label="더 보기" onClick=${() => setFrom(L.at.next)}>외 ${L.rest}개</button>`}
     </div>`
 }
 /** 크게 떠 있던 자리에서 제자리로. --e 가 0 에서 1 */
-function fly(S, c, g) {
+function fly(S, c, g, rows) {
   const mix = (a, b) => `calc(${u(a)} + (${u(b)} - ${u(a)}) * var(--e, 1))`
   const top = topOf(S)
-  if (c.pic) { const [a] = halves(S); return `transform:translate(${mix(a.x, g.x)},${mix(a.y - top, g.y)});width:${mix(a.w, g.w)};height:${mix(a.h, g.h)}` }
-  const b = bigWord(S, c.t)
+  if (c.pic) { const [a] = halves(S, rows); return `transform:translate(${mix(a.x, g.x)},${mix(a.y - top, g.y)});width:${mix(a.w, g.w)};height:${mix(a.h, g.h)}` }
+  const b = bigWord(S, c.t, rows)
   const k = b.fs / g.fs
   return `transform-origin:0 0;transform:translate(${mix(b.x - g.fs * .34 * k, g.x)},${mix(b.y + b.h / 2 - (g.h * k) / 2 - top, g.y)}) scale(calc(${k} + (1 - ${k}) * var(--e, 1)))`
 }
@@ -423,7 +438,7 @@ function Ask({ v, act }) {
   const S = useStage()
   const box = useRef()
   const c = v.cards.find(x => x.id === v.cur)
-  const [a, b] = halves(S)
+  const [a, b] = halves(S, v.rows)
   useFrame(!S.still, () => {
     const e = Math.min(1, Math.max(0, (Date.now() - v.at) / ENTER))
     box.current?.style.setProperty('--e', ease.out4(e))
@@ -438,15 +453,15 @@ function Ask({ v, act }) {
   const cell = Math.max(Math.min(h, b.w * .3), l * (wide + .5))
   // 바닥 줄의 첫 자리에서 커져 올라옴
   const mix = (p, q) => `calc(${u(p)} + (${u(q)} - ${u(p)}) * var(--e, 1))`
-  const T = bigWord(S, c.t)
+  const T = bigWord(S, c.t, v.rows)
   const big = c.pic
     ? html`<div class="big1" style=${`left:${u(a.x)};top:${mix(S.h - 150, a.y)};width:${mix(150, a.w)};height:${mix(150, a.h)}`}><${Pic} id=${c.pic} alt=${c.t} />${c.t && html`<p class="txt" style=${`font-size:${u(word(c.t, a.w - S.pad * 2, S.h * .24, S.mini ? 60 : 118, low(S)))};opacity:var(--e, 1)`}>${c.t}</p>`}</div>`
     : html`<div class="word" style=${`left:${u(T.x)};top:${u(T.y)};width:${u(T.w)};height:${u(T.h)};transform-origin:0 100%;transform:scale(calc(.24 + .76 * var(--e, 1)))`}><p class="txt" style=${`font-size:${u(T.fs)}`}>${c.t}</p></div>`
   return html`<div class="tix" ref=${box}><div class="tib">${big}</div>
-    <${Frame} cls=${'t-tier' + (c.pic ? ' top1' : '')} title=${html`<${Title} v=${v} act=${act} w=${S.tall ? S.bw - 260 : a.w - S.pad - 40} />`} side=${html`<${Remain} at=${v.endsAt} />`} />
+    <${Frame} cls=${'t-tier' + (c.pic ? ' top1' : '')} title=${html`<${Title} v=${v} act=${act} w=${S.tall ? S.bw : a.w - S.pad - 40} />`} say=${sayOf(v.rows)} side=${html`<${Remain} at=${v.endsAt} />`} />
     <div class="tiv" style=${`left:${u(b.x)};top:${u(b.y)};width:${u(b.w)};height:${u(b.h)};grid-auto-rows:minmax(0,1fr);--l:${u(l)}`}>${v.rows.map((r, i) => {
       const p = total ? v.counts[i] / total : 0
-      const body = html`<i style=${`left:${u(cell)};--p:${p}`} /><b style=${`width:${u(cell)}`}>${r.t || i + 1}</b>`
+      const body = html`<i style=${`left:${u(cell)};--p:${p}`} /><b class=${wide > 1.2 ? 'nm' : ''} style=${`width:${u(cell)}`}>${r.t || i + 1}</b>`
       return act ? html`<button type="button" key=${r.id} class=${v.to === i ? 'on' : ''} onClick=${() => act.put(v.cur, i)}>${body}</button>` : html`<div key=${r.id} class=${v.to === i ? 'on' : ''}>${body}</div>`
     })}</div></div>`
 }

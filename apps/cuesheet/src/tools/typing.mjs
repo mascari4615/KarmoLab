@@ -69,8 +69,8 @@ export default {
       { label: '방송 지연 (초)', v: s.lag, step: { min: 0, max: 20 }, on: lag => a.set({ lag }) },
     ]
     if (s.phase === 'idle') return { main: { label: '시작', on: () => a.start() }, opts }
-    if (s.phase === 'done') return { left: [{ icon: 'back', tip: '처음으로', on: a.back }], main: { label: '다음 문장', on: () => a.start() }, opts }
-    return { left: [{ icon: 'back', tip: '그만두기', on: a.back }], main: { label: '마감', on: a.close, off: s.phase === 'count' }, opts }
+    if (s.phase === 'done') return { left: [{ icon: 'reset', tip: '처음으로', on: a.back }], main: { label: '다음 문장', on: () => a.start() }, opts }
+    return { left: [{ icon: 'reset', tip: '처음으로', on: a.back }], main: { label: '마감', on: a.close, off: s.phase === 'count' }, opts }
   },
   line: v => (v.phase === 'done' ? [{ t: v.list[0].t, v: sec(v.list[0].ms), on: true }] : v.phase === 'run' ? [{ t: v.text }] : [{ t: '타자 대결', v: v.phase === 'count' ? Math.max(1, Math.ceil((v.at - Date.now()) / 1000)) : null }]),
 
@@ -78,20 +78,20 @@ export default {
     const S = useStage()
     const now = useNow(v.phase === 'count', 60)
     const n = v.list.length
-    if (v.phase === 'idle') return html`<${Frame} title="타자 대결" side=${`${v.size}명까지`}><${Call} v=${{ word: '똑같이' }} /><//>`
+    if (v.phase === 'idle') return html`<${Frame} title="타자 대결" side=${`${v.size}명까지`}><${Call} v=${{ word: '똑같이' }} pre="시작하면 채팅에" /><//>`
     if (v.phase === 'count') { const t = String(Math.max(1, Math.ceil((v.at - now) / 1000))); return html`<${Frame} title="타자 대결"><${Huge} key=${t} t=${t} cls="pin" tall=${1.05} /><//>` }
     if (v.phase === 'done') return html`<${Result} v=${v} />`
     // 줄이 다 안 들어가면 막 들어온 쪽을 보여 줌. 빈 자리는 번호만
     const slots = k => Array.from({ length: Math.min(k, v.size) }, (_, i) => i + Math.max(0, Math.min(n + 1, v.size) - Math.min(k, v.size)))
     const row = i => ({ id: i, n: i + 1, t: v.list[i]?.t ?? '', r: v.list[i] ? sec(v.list[i].ms) : '' })
     const at = v.list.at(-1)
-    const text = (w, h) => html`<div class="say" style=${`height:${u(h)}`}><${Text} value=${v.text} w=${w} h=${h} max=${S.tall ? 170 : S.mini ? 120 : 210} lh=${1.16} tight=${-.045} /></div>`
-    return html`<${Frame} area cls="t-typing" title="타자 대결" side=${html`<span>${n}<span class="d2"> / ${v.size}</span></span>`}>${S.mini
+    const text = (w, h) => html`<div class="q" style=${`height:${u(h)}`}><${Text} value=${v.text} w=${w} h=${h} max=${S.tall ? 170 : S.mini ? 120 : 210} lh=${1.16} tight=${-.045} /></div>`
+    return html`<${Frame} area cls="t-typing" title="타자 대결" say="채팅에 똑같이" side=${html`<span>${n}<span class="d2"> / ${v.size}</span></span>`}>${S.mini
       ? html`${text(S.bw, S.ah - 86)}<p class="got">${at && html`<span class="cut">${n} ${at.t}</span><b>${sec(at.ms)}</b>`}</p>`
       : html`<${Split} at=${S.tall ? .5 : .6} a=${text} b=${(w, h) => html`<${Rows} w=${w} h=${h} max=${S.tall ? 72 : 76} rows=${slots(Math.floor(h / 88)).map(row)} />`} />`}<//>`
   },
   css: px(`
-.t-typing .say { display: grid; align-content: center; }
+.t-typing .q { display: grid; align-content: center; }
 .t-typing .got { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 40u; font-size: 50u; line-height: 1.2; color: var(--fg2); }
 .t-typing .got b { font-weight: 600; }
 .t-typing .one, .t-typing .etc { position: absolute; inset: 0; display: grid; align-content: center; }
@@ -114,9 +114,13 @@ function Result({ v }) {
   const rest = (w, h) => {
     const list = etc.slice(0, S.mini ? 4 : 9)
     const rowH = Math.min(h / list.length, S.mini ? 88 : S.tall ? 120 : 150)
-    const fs = Math.min(rowH * .56, S.mini ? 46 : 76)
-    const [msW, nW, numW] = [fs * 3.5, fs * 2.7, fs * (v.list.length > 9 ? 1.2 : .7)]
-    return html`<ol class="etc" style=${`grid-auto-rows:${u(rowH)};font-size:${u(fs)}`}>${list.map((x, i) => html`<li key=${i}><em style=${`width:${u(numW)}`}>${i + 2}</em><span class="cut" style=${`font-size:${u(fit(x.t, w - msW - (S.mini ? 0 : nW) - numW - fs * (S.mini ? .85 : 1.25), fs, fs * .6, 600, -.03))}`}>${x.t}</span>${!S.mini && html`<em style=${`width:${u(nW)};text-align:right`}>${x.n}타</em>`}<b style=${`width:${u(msW)}`}>${sec(x.ms)}</b></li>`)}</ol>`
+    const top = Math.min(rowH * .56, S.mini ? 46 : 76)
+    const wide = fs => [fs * 3.5, fs * 2.7, fs * (v.list.length > 9 ? 1.2 : .7)]
+    const each = (t, fs) => { const [msW, nW, numW] = wide(fs); return fit(t, w - msW - (S.mini ? 0 : nW) - numW - fs * (S.mini ? .85 : 1.25), fs, fs * .6, 600, -.03) }
+    // 한 목록의 글자는 같은 크기. 긴 이름이 있으면 다 같이 .75 까지 줄이고, 그래도 긴 이름만 따로 더 줄임
+    const fs = Math.max(top * .75, Math.min(...list.map(x => each(x.t, top))))
+    const [msW, nW, numW] = wide(fs)
+    return html`<ol class="etc" style=${`grid-auto-rows:${u(rowH)};font-size:${u(fs)}`}>${list.map((x, i) => html`<li key=${i}><em style=${`width:${u(numW)}`}>${i + 2}</em><span class="cut" style=${`font-size:${u(each(x.t, fs))}`}>${x.t}</span>${!S.mini && html`<em style=${`width:${u(nW)};text-align:right`}>${x.n}타</em>`}<b style=${`width:${u(msW)}`}>${sec(x.ms)}</b></li>`)}</ol>`
   }
   return html`<${Frame} flip area cls="t-typing" title="타자 대결" left=${v.text}><${Split} at=${S.tall ? .36 : v.list.length > 6 ? .4 : .46} a=${one} b=${etc.length > 0 && rest} /><//>`
 }

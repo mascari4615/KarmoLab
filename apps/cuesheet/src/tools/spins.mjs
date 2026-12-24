@@ -1,4 +1,4 @@
-// 후원 룰렛. 금액마다 다른 표를 두고, 그 금액이 들어오면 저절로 돌아 결과를 장부나 타이머로 보냄
+// 후원 룰렛. 금액마다 다른 표를 두고, 그 금액이 들어오면 자동으로 돌아 결과를 장부나 타이머로 보냄
 // 칸이 서른 개를 넘기도 해서 원판 대신 이름 줄이 가운데 띠를 지나감. 여러 번이면 한 번만 돌고 모아 보임
 import { html, Frame, Field, Win, Rows, Panel, goodsNote, IcBtn, useStage, useFrame, useRef, useState, u, fit, item, newId, ease, px } from '../kit/ui.mjs'
 import { pickWeighted, seeded, newSeed } from '../lib/rand.mjs'
@@ -41,53 +41,75 @@ export const again = t => { const m = /^(한|두|세|\d+)\s*번\s*더/.exec(t.tr
 
 const strip = (p, last, seed) => {
   const [r, list, out] = [seeded(seed), live(p).map(x => x.t.trim()), []]
-  while (out.length < LEN + 2) { const t = list[Math.floor(r() * list.length)]; if (t !== out.at(-1) || list.length < 2) out.push(t) }
-  out[LEN - 1] = last
+  // 이웃한 이름은 서로 다르게. 멈출 자리의 양옆도
+  const one = new Set(list).size < 2
+  while (out.length < LEN + 2) {
+    const i = out.length
+    const t = i === LEN - 1 ? last : list[Math.floor(r() * list.length)]
+    if (one || (t !== out.at(-1) && !(i === LEN - 2 && t === last)) || i === LEN - 1) out.push(t)
+  }
   return out
 }
 
 export default {
   id: 'spins',
   save: ['title', 'packs', 'more', 'bill', 'link', 'secs'],
-  // cur 고치는 표 / q { id, who, pack, n } / go 지금 도는 것
-  init: () => ({ title: '', packs: [pack('룰렛', 1000, 1, [row('노래 한 곡', 20), row('+10분', 20), row('존댓말 5분', 20), row('한 번 더', 10), row('꽝', 30)]), pack('모아 돌리기', 10000, 11, [row('노래 한 곡', 20), row('+10분', 25), row('존댓말 5분', 25), row('꽝', 30)])], cur: 0, q: [], phase: 'idle', go: null, hold: false, more: true, bill: true, link: true, secs: 4 }),
+  // cur 고치는 표 / q { id, who, pack, n, pay } 줄 선 후원 / go 지금 도는 것 { k 번호, id 표, res 결과, hand 손으로 돌린 것 } / last 결과를 이미 보낸 k / hand 손으로 돌린 수
+  init: () => ({ title: '', packs: [pack('룰렛', 1000, 1, [row('노래 한 곡', 20), row('+10분', 20), row('존댓말 5분', 20), row('한 번 더', 10), row('꽝', 30)]), pack('11연차', 10000, 11, [row('노래 한 곡', 20), row('+10분', 25), row('존댓말 5분', 25), row('꽝', 30)])], cur: 0, q: [], phase: 'idle', go: null, last: '', hand: 0, hold: false, more: true, bill: true, link: true, secs: 4 }),
   demo() {
     const rows = [row('용돈', 30), row('노래 한 소절', 15), row('+10분', 15), row('-10분', 8), row('성대모사', 10), row('한 번 더', 6), row('존댓말 5분', 10), row('다음 의상 고르기', 4), row('공포게임', 1.5), row('노방종', .5)]
-    const s = { ...this.init(), packs: [pack('일반', 1000, 1, rows), pack('열한 번', 10000, 11, rows), pack('벌칙만', 5000, 1, rows.slice(2, 8))] }
+    const s = { ...this.init(), packs: [pack('일반', 1000, 1, rows), pack('11연차', 10000, 11, rows), pack('벌칙만', 5000, 1, rows.slice(2, 8))] }
     return { ...s, q: [{ id: 'a', who: '새벽고래', pack: s.packs[0].id, n: 1 }, { id: 'b', who: '구름감자', pack: s.packs[1].id, n: 11 }] }
   },
   demoMs: 16500,
   open: s => !s.hold,
   sig: false,
-  view: s => ({ title: s.title, phase: s.phase, go: s.go, packs: s.packs.filter(p => p.price > 0).map(p => ({ id: p.id, t: p.t, price: p.price, times: p.times })), left: s.q.length }),
+  // 결과는 다 돈 뒤에만 보냄
+  view: s => ({ title: s.title, phase: s.phase, go: s.phase === 'spin' ? { ...s.go, res: [] } : s.go, packs: s.packs.filter(p => p.price > 0).map(p => ({ id: p.id, t: p.t, price: p.price, times: p.times })), left: s.q.length }),
+  // 되돌리기와 보관함은 줄 선 후원과 도는 중인 것을 안 건드림
+  stay: ['q', 'phase', 'go', 'last'],
+  /** 손으로 돌린 것을 되돌리면 멈춤. 후원으로 도는 것은 그대로 */
+  undo: (was, now) => (was.hand !== now.hand && now.go?.hand ? { ...was, phase: 'idle', go: null, q: now.q.filter(x => !x.hand) } : was),
   chat(s, m) {
     const hit = m.pay > 0 && match(s.packs, m.pay, s.more)
-    return hit ? { ...s, q: [...s.q, { id: newId(), who: m.name, pack: hit.p.id, n: hit.n }].slice(-500) } : s
+    return hit ? { ...s, q: [...s.q, { id: newId(), who: m.name, pack: hit.p.id, n: hit.n, pay: m.pay }].slice(-500) } : s
   },
   say: (s, rnd) => (rnd() < .06 && s.packs.length ? { pay: s.packs[Math.floor(rnd() ** 2 * s.packs.length)].price } : null),
   tick(s, now, room, act) {
-    if (s.phase === 'spin' && now >= s.go.at + s.go.ms + 600) queueMicrotask(() => act?.settle(false))
+    if (s.phase === 'spin' && now >= s.go.at + s.go.ms + 600) queueMicrotask(() => act?.settle())
     const rest = s.phase === 'show' && now >= s.go.end + (s.go.res.length > 1 ? 6000 : 3200)
-    if ((s.phase === 'idle' || rest) && s.q.length && !s.hold) queueMicrotask(() => act?.next(false))
+    if ((s.phase === 'idle' || rest) && s.q.length && !s.hold) queueMicrotask(() => act?.next())
     else if (rest) return { ...s, phase: 'idle', go: null }
     return s
   },
   acts: ({ get, set, room, of, owe, sfx }) => {
-    const begin = (who, id, n, q, keep) => {
-      const p = get().packs.find(x => x.id === id)
-      if (!p || !live(p).length) return set({ q }, keep)
-      const res = spin(p, n)
-      set({ q, phase: 'spin', go: { id, who, n, t: p.t.trim(), res, names: strip(p, res[0][0], newSeed()), at: Date.now() + 60, ms: get().secs * 1000, end: 0 } }, keep)
+    // 자동으로 돈 것은 되돌리기에 안 남김
+    const begin = (x, p, q, patch, keep = false) => {
+      const res = spin(p, x.n)
+      set({ ...patch, q, phase: 'spin', go: { k: newId(), id: p.id, who: x.who, n: x.n, pay: x.pay, hand: x.hand, t: p.t.trim(), res, names: strip(p, res[0][0], newSeed()), at: Date.now() + 60, ms: get().secs * 1000, end: 0 } }, keep)
     }
     return {
-      next(keep = true) { const s = get(); if (s.phase === 'spin' || !s.q.length) return; const [x, ...q] = s.q; begin(x.who, x.pack, x.n, q, keep) },
+      next() {
+        const s = get()
+        if (s.phase === 'spin' || !s.q.length) return
+        const [x, ...q] = s.q
+        // 그새 표가 지워졌거나 바뀌었으면 같은 금액의 표로. 그것도 없으면 장부에 남김
+        const old = s.packs.find(p => p.id === x.pack && live(p).length)
+        const to = old ? { p: old, n: x.n } : match(s.packs, x.pay, s.more)
+        if (to) return begin({ ...x, n: to.n }, to.p, q)
+        set({ q }, false)
+        if (x.who) owe([{ who: x.who, t: '후원 룰렛', n: x.n }])
+      },
       /** 후원 없이 지금 보는 표를 한 번. 시험이나 대신 돌리기 */
-      hand() { const s = get(); const p = s.packs[s.cur]; if (s.phase !== 'spin' && p) begin('', p.id, p.times, s.q, true) },
-      settle(keep = true) {
+      hand() { const s = get(); const p = s.packs[s.cur]; if (s.phase !== 'spin' && p && live(p).length) begin({ who: '', n: p.times, hand: true }, p, s.q, { hand: s.hand + 1 }, true) },
+      settle() {
         const s = get()
         if (s.phase !== 'spin') return
+        // 한 번 보낸 결과는 다시 안 보냄
+        if (s.go.k === s.last) return set({ phase: 'show', go: { ...s.go, end: Date.now() } }, false)
         const more = s.go.res.reduce((a, [t, n]) => a + again(t) * n, 0)
-        set({ phase: 'show', go: { ...s.go, end: Date.now() }, q: more ? [{ id: newId(), who: s.go.who, pack: s.go.id, n: more }, ...s.q] : s.q }, keep)
+        const { who, id, pay, hand } = s.go
+        set({ phase: 'show', last: s.go.k, go: { ...s.go, end: Date.now() }, q: more ? [{ id: newId(), who, pack: id, n: more, pay, hand }, ...s.q] : s.q }, false)
         sfx.hit()
         const debt = []
         for (const [t, n] of s.go.res) {
@@ -104,13 +126,13 @@ export default {
     }
   },
   bar: (s, a) => ({
-    left: [{ icon: s.hold ? 'play' : 'pause', tip: s.hold ? '후원 받기' : '잠시 안 받기', on: () => a.set({ hold: !s.hold }), hot: s.hold }],
+    left: [{ icon: s.hold ? 'play' : 'pause', tip: s.hold ? '이어서 돌리기' : '잠시 멈춤', on: () => a.set({ hold: !s.hold }), hot: s.hold }],
     main: s.phase === 'spin' ? { label: '바로 보기', on: a.settle } : s.q.length ? { label: `다음 ${s.q.length}`, on: a.next } : { label: '돌리기', on: a.hand, off: !s.packs[s.cur] || !live(s.packs[s.cur]).length },
     opts: [
       { label: '도는 시간', v: s.secs, seg: [[2, '2초'], [4, '4초'], [7, '7초']], on: secs => a.set({ secs }) },
-      { label: '몇 배를 보내면 그만큼', v: s.more, on: more => a.set({ more }) },
-      { label: '시간과 카운터에 바로', v: s.link, on: link => a.set({ link }) },
-      { label: '나머지는 장부에', v: s.bill, on: bill => a.set({ bill }) },
+      { label: '2배 후원이면 2번 돌리기', v: s.more, on: more => a.set({ more }) },
+      { label: '타이머와 카운터에 바로 반영', v: s.link, on: link => a.set({ link }) },
+      { label: '나머지 결과는 장부에 적기', v: s.bill, on: bill => a.set({ bill }) },
     ],
   }),
   line(v) {
@@ -127,11 +149,15 @@ export default {
     if (v.phase === 'show' && g.res.length === 1 && g.res[0][1] === 1) return html`<${Win} t=${g.res[0][0]} title=${g.who || g.t} side=${pct(g.res[0][2])} />`
     if (v.phase === 'show') {
       const most = S.mini ? 4 : S.tall ? 9 : 6
-      const rest = g.res.slice(most)
-      return html`<${Frame} area title=${g.who || g.t} side=${g.n + '번'} right=${rest.length > 0 && !S.mini && `이 밖에 ${rest.reduce((a, x) => a + x[1], 0)}`}><${Rows} w=${S.bw} h=${S.ah} rows=${g.res.slice(0, most).map(([t, n], i) => ({ id: t, t, r: n, on: i === 0 }))} /><//>`
+      const cut = g.res.length > most ? most - 1 : most
+      const rest = g.res.slice(cut).reduce((a, x) => a + x[1], 0)
+      return html`<${Frame} area title=${g.who || g.t} side=${g.n + '번'}><${Rows} w=${S.bw} h=${S.ah} rows=${[...g.res.slice(0, cut).map(([t, n], i) => ({ id: t, t, r: n, on: i === 0 })), ...(rest ? [{ id: ' ', t: '나머지', r: rest, dim: true }] : [])]} /><//>`
     }
     if (v.phase === 'spin') return html`<${Frame} area cls="t-spins" title=${g.who || g.t} side=${g.n > 1 ? g.n + '번' : null}><${Reel} key=${g.at} g=${g} act=${act} /><//>`
-    return html`<${Frame} area cls="t-spins idle" title=${html`<${Field} v=${v} act=${act} k=title hint="후원 룰렛" max=${24} cls="cut" />`}><${Rows} w=${S.bw} h=${S.ah} rows=${v.packs.slice(0, S.mini ? 4 : 7).map(p => ({ id: p.id, t: p.t || '룰렛', sub: p.times > 1 ? p.times + '번' : '', r: won(p.price) }))} hint="금액이 있는 표가 없음" /><//>`
+    // 넘치면 싼 것부터 온 줄까지만. 이름에 횟수가 있으면 (11연차) 옆에 또 안 적음
+    const most = S.mini ? 4 : 7
+    const cut = v.packs.length > most ? most - 1 : most
+    return html`<${Frame} area cls="t-spins idle" title=${html`<${Field} v=${v} act=${act} k=title def="후원 룰렛" max=${24} cls="cut" />`}><${Rows} w=${S.bw} h=${S.ah} rows=${[...v.packs.slice(0, cut).map(p => ({ id: p.id, t: p.t || '룰렛', sub: p.times > 1 && !p.t.includes(p.times) ? p.times + '번' : '', r: won(p.price) })), ...(v.packs.length > cut ? [{ id: ' ', t: `외 ${v.packs.length - cut}개`, r: '', dim: true }] : [])]} /><//>`
   },
   css: px(`
 .stage[data-plate=clear] .t-spins.idle { display: none; }
@@ -168,7 +194,7 @@ function Reel({ g, act }) {
     return p < 1
   }, [g.at, rh])
   const list = g.names.map((t, i) => html`<b key=${i} style=${`font-size:${u(fit(t, S.bw, rh * .66))}`}>${t}</b>`)
-  return html`<div class="reel" style=${`--rh:${u(rh)}`} data-bleed><div class="off" ref=${back}>${list}</div><div class="inv"><div ref=${band}>${list}</div></div></div>`
+  return html`<div class="reel" style=${`--rh:${u(rh)}`} data-bleed data-over><div class="off" ref=${back}>${list}</div><div class="inv"><div ref=${band}>${list}</div></div></div>`
 }
 
 /** 옆 판. 위에 금액 단추, 아래에 그 표의 칸. 무게는 합이 100 이 아니어도 비율로 셈 */

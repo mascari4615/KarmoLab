@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
-import { mask, parts, closed, hits, rhyme } from '../src/lib/chosung.mjs'
+import { mask, parts, closed, hits, rhyme, twins } from '../src/lib/chosung.mjs'
 import { choseong, plain } from '../src/lib/words.mjs'
-import DATA from '../src/data/chosung.mjs'
+import DATA, { ALT } from '../src/data/chosung.mjs'
 import { LATE } from '../src/lib/late.mjs'
 
 const own = (...ts) => ts.map((t, i) => ({ id: 'w' + i, t }))
@@ -14,7 +14,7 @@ test('초성: 연 자리만 글자, 빈칸과 숫자는 그대로', () => {
   assert.equal(mask('김치찌개', [2]), 'ㄱㅊ찌ㄱ')
   assert.equal(mask('신과 함께', [0, 1]), '신과 ㅎㄲ')
 })
-test('힌트: 짧은 말은 한 글자씩, 긴 말은 한 낱말씩, 마지막 하나는 안 열림', () => {
+test('힌트: 짧은 말은 한 글자씩, 긴 말은 한 단어씩, 마지막 하나는 안 열림', () => {
   assert.equal(parts('김치찌개').length, 4)
   assert.deepEqual(parts('소 잃고 외양간 고친다').length, 4)
   assert.equal(closed('사과', []).length, 2)
@@ -27,6 +27,9 @@ test('채점: 띄어쓰기는 안 보고, 긴 속담만 몇 글자 봐줌', () =
   assert.ok(hits('소 잃고 외양간 고친다', '소잃고 외양간고치기'))
   assert.ok(!hits('소 잃고 외양간 고친다', '소'))
   assert.ok(!hits('사과', '') && !hits('', ''))
+  // 흔한 다른 표기. 두 글자는 다른 말이 되므로 봐주지 않음
+  for (const [w, x] of [['돈가스', '돈까스'], ['부리토', '부리또'], ['짜장면', '자장면'], ['떡볶이', '떡뽁이'], ['리소토', '리조또'], ['싱가포르', '싱가폴'], ['쥬라기 공원', '쥐라기공원']]) assert.ok(hits(w, x), x)
+  assert.ok(!hits('가지', '까치') && !hits('돈가스', '돈가슴') && !hits('부리토', '부르토'))
   assert.equal(rhyme('사과', '포도'), '')
   assert.equal(rhyme('과자', '감자'), '감자')
   assert.equal(rhyme('과자', '과자'), '')
@@ -43,7 +46,7 @@ test('먼저 맞힌 사람이 점수, 그 뒤 채팅은 안 받음', async () =>
   assert.equal(t.view.who, '구름')
   assert.deepEqual(Object.values(t.s.score), [{ t: '구름', n: 1 }])
 })
-test('방송 화면: 끝나기 전에는 낱말도 다른 후보도 안 나감', async () => {
+test('방송 화면: 끝나기 전에는 단어도 다른 후보도 안 나감', async () => {
   const t = await start(['과자', '포도'])
   t.say('새벽', '감자')
   t.act.hint()
@@ -67,7 +70,7 @@ test('힌트 단추: 하나씩 열리고 하나 남으면 꺼짐', async () => {
   t.undo()
   assert.equal(t.s.shown.length, 1)
 })
-test('초성이 같은 다른 낱말: 진행자가 인정하면 그 사람 점수와 그 낱말', async () => {
+test('초성이 같은 다른 단어: 스트리머가 인정하면 그 사람 점수와 그 단어', async () => {
   const t = await start(['과자', '포도'])
   t.say('새벽', '감자')
   t.say('구름', '감자')
@@ -87,7 +90,17 @@ test('초성이 같은 다른 낱말: 진행자가 인정하면 그 사람 점�
   t.act.allow(t.s.alts[0])
   assert.equal(t.view.who, '노을')
 })
-test('시간: 끝나고 조금 더 받음. 저절로 다음은 4초 뒤', async () => {
+test('같은 묶음에 초성이 같은 단어: 바로 맞은 것. 연 글자와 다르면 아님', async () => {
+  const t = await start(['하마', '해마', '포도'])
+  t.say('새벽', '해마')
+  assert.equal(t.view.w, '해마')
+  assert.equal(t.view.who, '새벽')
+  assert.deepEqual(Object.values(t.s.score), [{ t: '새벽', n: 1 }])
+  assert.deepEqual(twins('하마', [], ['하마', '해마', '포도']), ['해마'])
+  assert.deepEqual(twins('하마', [0], ['하마', '해마', '포도']), [])
+  assert.deepEqual(twins('하마', [1], ['하마', '해마', '포도']), ['해마'])
+})
+test('시간: 끝나고 조금 더 받음. 자동으로 넘기기은 4초 뒤', async () => {
   const t = await start(['사과', '포도'], { secs: 15, auto: true })
   t.tick(t.s.endsAt + 1000)
   assert.equal(t.s.phase, 'open')
@@ -103,7 +116,7 @@ test('시간: 끝나고 조금 더 받음. 저절로 다음은 4초 뒤', async 
   assert.equal(t.s.w, '포도')
   assert.equal(t.s.phase, 'open')
 })
-test('저절로 다음: 낱말이 떨어지면 순위에 멈춤', async () => {
+test('자동으로 넘기기: 단어이 떨어지면 순위에 멈춤', async () => {
   const t = await start(['사과'], { auto: true })
   t.say('새벽', '사과')
   t.tick()
@@ -112,24 +125,29 @@ test('저절로 다음: 낱말이 떨어지면 순위에 멈춤', async () => {
   assert.equal(t.press(), '새 게임')
   assert.equal(t.s.phase, 'ready')
 })
-test('순위: 켜고 끄기, 낱말을 다 내면 주 버튼', async () => {
+test('순위: 켜고 끄기, 단어을 다 내면 주 버튼', async () => {
   const t = await start()
   t.say('새벽', '사과')
   t.act.rank()
   assert.equal(t.view.rank.length, 1)
   t.act.rank()
   assert.equal(t.view.rank, null)
-  assert.equal(t.press(), '다음 낱말')
+  assert.equal(t.press(), '다음 단어')
   t.press()
   assert.equal(t.press(), '순위')
   assert.equal(t.press(), '새 게임')
 })
-test('이상한 입력: 빈 이름, 빈 낱말, 한글이 없는 낱말, 긴 이름', async () => {
+test('이상한 입력: 빈 이름, 빈 단어, 한글이 없는 단어, 긴 이름', async () => {
   const t = await open('chosung')
   t.act.pick('own')
-  assert.equal(t.press(), null)
+  // 비었으면 본보기 단어로 시작
+  assert.equal(t.press(), '시작')
+  assert.equal(t.s.w, '딸기')
+  t.act.again()
   t.act.set({ own: own('', '  ', 'abc', '123') })
-  assert.equal(t.press(), null)
+  assert.equal(t.press(), '시작')
+  assert.equal(t.s.own.length, 9)
+  t.act.again()
   t.act.set({ own: own('사과') })
   assert.equal(t.press(), '시작')
   t.say('', ' 사과! ')
@@ -154,4 +172,9 @@ test('묶음: 여섯 가지, 겹치지 않고 모두 한글, 한 묶음에 마�
     assert.equal(new Set(list.map(plain)).size, list.length, k)
     for (const w of list) { assert.match(w, /^[가-힣 ]+$/, w); assert.ok(choseong(w)) }
   }
+})
+test('묶음: 욕으로 자주 쓰는 초성이 안 나옴, 다른 표기는 있는 단어에만', () => {
+  const all = new Set(Object.values(DATA).flatMap(x => x[1]))
+  for (const w of all) for (const c of choseong(w).split(' ')) assert.ok(!/^(ㅅㅂ|ㅂㅅ|ㅆㅂ)|^(ㅈㄹ|ㅁㅊ|ㅈㄴ|ㅅㄲ)$/.test(c), w)
+  for (const w in ALT) assert.ok(all.has(w), w)
 })

@@ -60,7 +60,10 @@ export default {
   }),
   demoPress: [],
 
-  view: s => ({ title: s.title, unit: s.unit, rows: ranked({ ...s, rows: s.rows.filter(x => x.t.trim() || x.v != null) }).slice(0, SHOW).map(({ id, t, at, r }) => ({ id, t, at, r })) }),
+  view(s) {
+    const all = ranked({ ...s, rows: s.rows.filter(x => x.t.trim() || x.v != null) })
+    return { title: s.title, unit: s.unit, all: all.length, rows: all.slice(0, SHOW).map(({ id, t, at, r }) => ({ id, t, at, r })) }
+  },
 
   acts: ({ get, set, room, sfx }) => {
     const put = (id, p) => set({ rows: get().rows.map(x => (x.id === id ? { ...x, ...p } : x)) })
@@ -98,12 +101,12 @@ export default {
   },
   bar: (s, a, room) => ({
     main: { label: '기록 더하기', on: a.add },
-    left: [{ icon: 'reset', tip: '기록만 비우기', on: a.zero, off: s.rows.every(x => x.v == null) }],
+    left: [{ icon: 'reset', tip: '처음으로', on: a.zero, off: s.rows.every(x => x.v == null) }],
     opts: [
       { label: '순서', v: s.low, seg: [[false, '높은 순'], [true, '낮은 순']], on: low => a.set({ low }) },
       { label: '단위', v: s.unit, seg: [['점', '점'], ['초', '초'], ['kg', 'kg'], ['', '없음']], on: a.unit },
       { btn: '명단으로 채우기', icon: 'people', off: !room.people.length, on: a.fill },
-      { btn: '모두 비우기', icon: 'trash', off: s.rows.every(empty), on: a.clear },
+      { btn: '모두 지우기', icon: 'trash', off: s.rows.every(empty), on: a.clear },
     ],
   }),
   // 폭 960 에 이름이 다 보이는 만큼만
@@ -117,8 +120,8 @@ export default {
     const S = useStage()
     // 1:23.45 처럼 적힌 기록에는 단위가 이미 보임
     const clock = v.rows.some(x => x.r?.includes(':'))
-    return html`<${Frame} area cls="t-rank" title=${html`<${Field} v=${v} act=${act} k=title hint="순위표" max=${30} cls="cut" />`} side=${!clock && html`<${Edit} value=${v.unit} on=${act && (unit => act.set({ unit }))} hint="단위" max=${6} />`}>
-      <${List} rows=${act ? ranked(s) : v.rows} act=${act} at=${s?.at} time=${v.unit.trim() === '초'} w=${S.bw} h=${S.ah} /><//>`
+    return html`<${Frame} area cls="t-rank" title=${html`<${Field} v=${v} act=${act} k=title def="순위표" max=${30} cls="cut" />`} side=${!clock && html`<${Edit} value=${v.unit} on=${act && (unit => act.set({ unit }))} hint=${v.rows.some(x => x.at) ? '' : '단위'} max=${6} />`}>
+      <${List} rows=${act ? ranked(s) : v.rows} all=${v.all} act=${act} at=${s?.at} time=${v.unit.trim() === '초'} w=${S.bw} h=${S.ah} /><//>`
   },
   css: px(`
 .t-rank ul { list-style: none; margin: 0 calc(var(--bl) * -1); padding: 0; display: grid; align-content: start; letter-spacing: -.03em; scrollbar-width: none; }
@@ -137,22 +140,24 @@ export default {
 
 const wide = t => width100(String(t).replace(/\d/g, '0'), 600, -.03) / 100
 
-function List({ rows, act, at, time, w, h }) {
+function List({ rows, all, act, at, time, w, h }) {
   const S = useStage()
   const ref = useRef()
   const [aim, setAim] = useState(null)
   useFlip(ref, rows.map(x => x.id).join())
-  if (S.mini) rows = rows.slice(0, 5)
 
   const lo = S.mini ? 34 : 48
   // 읽을 수 있는 크기로 한 단에 다 들어가면 한 단, 아니면 둘이나 셋
   const least = lo * 1.3
-  const fits = Math.max(1, Math.floor(h / least))
+  const fits = Math.min(S.mini ? 6 : 99, Math.max(1, Math.floor(h / least)))
   const cols = S.tall || S.mini ? 1 : rows.length <= Math.min(10, fits) ? 1 : rows.length <= fits * 2 ? 2 : 3
-  // 방송 화면은 굴릴 수 없으므로 들어가는 줄까지만
-  if (!act) rows = rows.slice(0, cols * fits)
-  const n = Math.ceil(rows.length / cols)
-  const rowH = Math.max(least, Math.min(S.mini ? 84 : 190, h / Math.max(1, n)))
+  // 방송 화면은 굴릴 수 없으므로 들어가는 줄까지만. 마지막 자리는 남은 사람 수
+  const most = cols * fits
+  const more = !act && all > most ? all - most + 1 : 0
+  if (!act) rows = rows.slice(0, more ? most - 1 : most)
+  const n = Math.ceil((rows.length + (more ? 1 : 0)) / cols)
+  // 굴리는 목록도 온 줄만 보이게
+  const rowH = n > fits ? h / fits : Math.max(least, Math.min(S.mini ? 84 : 190, h / Math.max(1, n)))
   const gap = cols > 1 ? 72 : 0
   const cw = (w - gap * (cols - 1)) / cols
   const rec = Math.max(1.6, ...rows.map(x => wide(x.r ?? '')))
@@ -177,9 +182,9 @@ function List({ rows, act, at, time, w, h }) {
 
   return html`<ul ref=${ref} class=${long ? 'long' : ''} style=${`--bl:${u(bleed)};height:${u(h)};font-size:${u(fs)};column-gap:${u(gap - (cols > 1 ? bleed * 2 : 0))};grid-template-columns:repeat(${cols},minmax(0,1fr));${long && cols > 1 ? `grid-auto-rows:${u(rowH)}` : `grid-auto-flow:column;grid-template-rows:repeat(${n},${u(rowH)})`}`}>${rows.map((x, i) => html`<li key=${x.id} data-k=${x.id} class=${x.at === 1 ? 'inv' : x.at || !rows[0].at ? '' : 'd3'}>
       <em style=${`width:${u(num * fs)}`}>${x.at}</em>
-      <span class="nm" data-f=${x.id + 't'}><${Edit} value=${x.t} on=${act && (t => act.name(x.id, t))} hint=${x.eg} label="이름" max=${20} cls="cut" onKey=${names(x, i)} onPaste=${paste} style=${`font-size:${u(fit(x.t, cw - (num + .9 + Math.max(1.6, wide(x.r ?? ''))) * fs - 12, fs, S.mini ? 32 : 45, 600, -.03))};max-width:100%`} /></span>
+      <span class="nm" data-f=${x.id + 't'}><${Edit} value=${x.t} on=${act && (t => act.name(x.id, t))} hint=${x.eg} label="이름" max=${20} cls="cut" onKey=${names(x, i)} onPaste=${paste} style=${`font-size:${u(fit(x.t, cw - (num + .9 + Math.max(1.6, wide(x.r ?? ''))) * fs - 12, fs, lo, 600, -.03))};max-width:100%`} /></span>
       <b data-f=${x.id + 'v'}>${act ? html`<${Record} x=${x} time=${time} act=${act} done=${() => next(i)} step=${step(i, 'v')} />` : x.r}</b>
-      ${act && html`<button type="button" class="end" aria-label="빼기" onClick=${() => act.drop(x.id)}><${Icon} n="close" /></button>`}</li>`)}</ul>`
+      ${act && html`<button type="button" class="end" aria-label="빼기" onClick=${() => act.drop(x.id)}><${Icon} n="close" /></button>`}</li>`)}${more > 0 && html`<li key="more" class="d2">외 ${more}명</li>`}</ul>`
 }
 
 /** 처음 누르거나 초점이 오면 전부 고름. 바로 치면 새 값이 됨. 누를 때는 손을 뗀 뒤에 골라야 풀리지 않음 */

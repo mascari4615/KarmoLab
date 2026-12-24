@@ -7,9 +7,10 @@ import { useDrop } from '../lib/schedule.mjs'
 import { putPic, choosePics } from '../lib/pics.mjs'
 import { addScore, ranking } from '../lib/score.mjs'
 import { randInt, newSeed } from '../lib/rand.mjs'
+import { LATE } from '../lib/late.mjs'
 
 const MAX = 200
-const LOST = '못 읽는 그림'
+const LOST = '못 읽는 이미지'
 /** 아직 안 나온 것 가운데 하나. 다 나왔으면 처음부터 */
 function next(s) {
   const all = s.pics.length ? s.pics : ART
@@ -46,9 +47,10 @@ export default {
   },
   open: s => s.phase === 'run',
   chat(s, m) {
-    if (s.phase !== 'run' || (s.held == null && m.at >= s.at + s.secs * 1000) || !right(s.cur.t, m.text)) return s
+    if (s.phase !== 'run' || (s.held == null && m.at > s.at + s.secs * 1000 + LATE) || !right(s.cur.t, m.text)) return s
     const n = worth(s.step)
-    return { ...s, phase: 'done', held: passed(s, m.at) / STEPS * s.secs * 1000, win: { id: m.id, t: m.name, n }, scores: addScore(s.scores, m, n), ring: true }
+    const who = { id: m.id, name: m.name?.trim() || '익명' }
+    return { ...s, phase: 'done', held: passed(s, m.at) / STEPS * s.secs * 1000, win: { id: m.id, t: who.name, n }, scores: addScore(s.scores, who, n), ring: true }
   },
   say(s, rnd) {
     if (s.phase !== 'run') return null
@@ -64,9 +66,10 @@ export default {
     if (s.phase === 'idle' && !(s.pics.length ? s.pics : ART).some(x => x.id === s.cur?.id)) return { ...s, ...from(s, next(s)) }
     if (!s.cur || s.phase === 'done') return s
     if (s.phase === 'run') {
-      const n = passed(s, now)
-      if (n >= STEPS) { act.sfx.end(); return { ...s, phase: 'done', held: s.secs * 1000, win: null } }
-      if (Math.floor(n) !== s.step) { act.sfx.tick(); s = { ...s, step: Math.floor(n) } }
+      if (s.held == null && now >= s.at + s.secs * 1000 + LATE) { act.sfx.end(); return { ...s, phase: 'done', held: s.secs * 1000, win: null } }
+      // 시간이 다 돼도 늦게 오는 채팅을 받는 동안은 마지막 단계 그대로
+      const n = Math.min(STEPS - 1, Math.floor(passed(s, now)))
+      if (n !== s.step) { act.sfx.tick(); s = { ...s, step: n } }
     }
     const key = shotKey(s)
     if (s.got !== key) { if (shotOf(key)) return { ...s, got: key }; act.need() } else if (s.phase === 'run') act.need(1)
@@ -87,7 +90,7 @@ export default {
     again() { set({ used: [], scores: {} }); this.play() },
     give() { const s = get(); set({ phase: 'done', held: s.secs * 1000, win: null }); sfx.end() },
     hold() { const s = get(); const ms = (passed(s, Date.now()) / STEPS) * s.secs * 1000; set(s.held == null ? { held: ms } : { held: null, at: Date.now() - ms }) },
-    skip() { const s = get(); const ms = ((s.step + 1) / STEPS) * s.secs * 1000; set(s.held == null ? { at: Date.now() - ms } : { held: ms }) },
+    skip() { const s = get(); if (s.step >= STEPS - 1) return this.give(); const ms = ((s.step + 1) / STEPS) * s.secs * 1000; set(s.held == null ? { at: Date.now() - ms } : { held: ms }) },
     mode: mode => set({ mode, got: null }),
     secs(secs) { const s = get(); const ms = (passed(s, Date.now()) / STEPS) * secs * 1000; set({ secs, ...(s.phase !== 'run' ? {} : s.held == null ? { at: Date.now() - ms } : { held: ms }) }) },
     board: board => set({ board }),
@@ -112,22 +115,23 @@ export default {
     },
   }),
 
-  side: { icon: 'list', tip: '그림과 답' },
-  Side: ({ s, act, close }) => html`<${Panel} title="그림" n=${s.pics.length} close=${close} acts=${[{ icon: 'reset', tip: '기본 그림으로', on: act.reset }, { icon: 'trash', tip: '비우기', on: () => act.list([]), off: !s.pics.length }]}
-    foot=${html`<button type="button" class="wide" onClick=${() => choose(act)}><${Icon} n="image" />그림 넣기</button>${s.miss > 0 && html`<p class="rv-miss">${LOST} ${s.miss}장</p>`}`}>
+  // 옆 판이 처음부터 열리면 답이 방송에 보임
+  side: { icon: 'list', tip: '이미지와 답', auto: false },
+  Side: ({ s, act, close }) => html`<${Panel} title="이미지" n=${s.pics.length} close=${close} acts=${[{ icon: 'reset', tip: '처음으로', on: act.reset }, { icon: 'trash', tip: '모두 지우기', on: () => act.list([]), off: !s.pics.length }]}
+    foot=${html`<button type="button" class="wide" onClick=${() => choose(act)}><${Icon} n="image" />이미지 넣기</button>${s.miss > 0 && html`<p class="rv-miss">${LOST} ${s.miss}장</p>`}`}>
     <ul class="lst rv-list">${s.pics.map(x => html`<li key=${x.id} class=${s.used.includes(x.id) ? 'done' : ''}>
-      <button type="button" class="th" aria-label=${(x.t || '이 그림') + ' 보이기'} onClick=${() => act.play(x)}><${Thumb} pic=${x.pic} /><${Icon} n="play" /></button>
+      <button type="button" class="th" aria-label=${(x.t || '이 이미지') + ' 내기'} onClick=${() => act.play(x)}><${Thumb} pic=${x.pic} /><${Icon} n="play" /></button>
       <div><input value=${x.t} maxlength="80" placeholder="답" aria-label="답" onInput=${e => act.names(x.id, e.target.value)} /></div>
       <${IcBtn} n="close" on=${() => act.list(s.pics.filter(y => y.id !== x.id))} aria-label="빼기" /></li>`)}</ul><//>`,
   bar(s, a) {
     const opts = [
       { label: '방식', v: s.mode, seg: [['pixel', '모자이크'], ['zoom', '확대'], ['tile', '조각']], on: a.mode },
-      { label: '드러나는 시간', v: s.secs, seg: [[20, '20초'], [40, '40초'], [60, '1분'], [120, '2분']], on: a.secs },
+      { label: '제한 시간', v: s.secs, seg: [[20, '20초'], [40, '40초'], [60, '1분'], [120, '2분']], on: a.secs },
       { label: '글자 수 보이기', v: s.count, on: count => a.set({ count }) },
     ]
     const some = Object.keys(s.scores).length > 0
     const rank = { icon: 'trophy', tip: '순위', on: () => a.board(!s.board), hot: s.board, off: !some }
-    const add = { icon: 'image', tip: '그림 넣기', on: () => choose(a) }
+    const add = { icon: 'image', tip: '이미지 넣기', on: () => choose(a) }
     if (s.phase === 'run' && !s.board) return {
       left: [{ icon: s.held == null ? 'pause' : 'play', tip: s.held == null ? '멈춤' : '이어서', on: a.hold, hot: s.held != null }],
       main: { label: '정답 공개', on: a.give },
@@ -136,7 +140,7 @@ export default {
     const end = s.phase === 'done' && !rest(s)
     return {
       left: s.board ? [{ icon: 'reset', tip: '점수 지우기', on: a.clear }] : [add],
-      main: s.phase === 'run' ? { label: '그림으로', on: () => a.board(false) } : s.phase === 'idle' ? { label: '시작', on: () => a.play() } : !end ? { label: '다음 그림', on: () => a.play() } : some && !s.board ? { label: '순위', on: () => a.board(true) } : { label: '처음부터', on: () => a.again() },
+      main: s.phase === 'run' ? { label: '그림으로', on: () => a.board(false) } : s.phase === 'idle' ? { label: '시작', on: () => a.play() } : !end ? { label: '다음 그림', on: () => a.play() } : some && !s.board ? { label: '순위', on: () => a.board(true) } : { label: '새 게임', on: () => a.again() },
       right: [rank], opts,
     }
   },
@@ -159,10 +163,12 @@ export default {
 .rv-bar { position: absolute; left: 0; right: 0; background: var(--bg); }
 .rv-bar .f0 { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); font-size: 72u; }
 .mini .rv-bar .f0 { font-size: 52u; }
+.tall .rv-bar .f0 { flex-direction: column; align-items: flex-start; justify-content: center; line-height: 76u; gap: 4u; }
 .stage[data-plate=clear] .rv-bar { --fill: #2b2d32; text-shadow: none; }
 .rv-bar .n { white-space: nowrap; }
 .rv-bar .sig { margin-right: 22u; }
 .mini .rv-bar .sig { margin-right: 16u; }
+.rv-bar .say { font-size: .78em; margin-right: .7em; }
 .rv-drop { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; padding: 0 var(--pad); font-size: 220u; letter-spacing: -.045em; }
 .rv-list .th { width: 64px; height: 40px; flex: none; overflow: hidden; background: var(--fill); display: grid; place-items: center; position: relative; }
 .rv-list .th > * { grid-area: 1 / 1; }
@@ -260,7 +266,7 @@ function Show({ v, word }) {
   const p = run ? passed(v, now) / STEPS : 0
   const y = at.top + at.h
   return html`<canvas ref=${ref} class="rv" role="img" aria-label="가려진 그림" />
-    <div class="rv-bar" style=${`top:${u(y)};height:${u(at.foot)}`}>${!done && html`<${Fill} p=${p}><${Clue} t=${v.mask} word=${run && word ? names(word)[0] : ''} room=${280} />${run && html`<span class="n">${S.open && html`<i class="sig" />`}${worth(v.step)}점</span>`}<//>`}</div>
+    <div class="rv-bar" style=${`top:${u(y)};height:${u(at.foot)}`}>${!done && html`<${Fill} p=${p}><${Clue} t=${v.mask} word=${run && word ? names(word)[0] : ''} name="가려진 그림" room=${S.tall ? 0 : 560} />${run && html`<span class="n">${S.open && html`<i class="sig" /><span class="say">채팅에 정답</span>`}${worth(v.step)}점</span>`}<//>`}</div>
     ${done && (v.word || v.win) && html`<${Strap} t=${v.word} by=${v.win?.t} n=${v.win?.n} h=${at.foot} top=${y} />`}`
 }
 

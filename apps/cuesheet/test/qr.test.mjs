@@ -165,20 +165,43 @@ test('주소: 앞을 채우고, 글과 다른 앱 주소는 그대로', () => {
   assert.equal(full('안녕'), '안녕')
   assert.equal(short('https://www.example.com/'), 'example.com')
 })
-test('여러 개를 차례로 돌고, 지운 뒤에도 남은 것을 띄움', async () => {
+test('첫 화면: 주소부터 붙여넣고, 하나뿐이면 링크 더하기, 둘부터 다음', async () => {
   const r = await open('qr')
-  assert.equal(r.press(), '링크 더하기')
-  assert.equal(r.s.list.length, 2)
+  assert.equal(r.bar().main.label, '주소 붙여넣기')
   r.act.put({ t: '카페', u: 'example.com/cafe' })
+  assert.equal(r.press(), '링크 더하기')
+  // 새 링크를 쓰는 동안 방송에는 앞의 링크가 남음
+  assert.deepEqual([r.view.now.u, r.view.air.t], ['', '카페'])
+  assert.equal(r.bar().main.label, '주소 붙여넣기')
+  // 빈 링크를 또 더해도 하나
+  r.act.add(); assert.equal(r.s.list.length, 2)
+  // 안 쓰고 되돌아가기
+  r.bar().left[0].on(); assert.equal(r.view.now.t, '카페')
+  assert.equal(r.press(), '링크 더하기')
+  r.act.put({ t: '노래', u: 'example.com/song' })
+  assert.equal(r.view.air, null)
+  assert.equal(r.press(), '다음'); assert.equal(r.view.now.t, '카페')
+  assert.equal(r.press(), '다음'); assert.equal(r.view.now.t, '노래')
+  r.act.add(); assert.equal(r.view.now.t, '')
+  r.act.step(1); assert.equal(r.view.now.t, '카페')
+})
+test('주소 붙여넣기: 복사해 둔 것이 주소일 때만 넣음', async () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const copied = t => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { readText: async () => t } } })
+  try {
+    const r = await open('qr')
+    copied('오늘 할 일 적은 글'); await r.act.paste(); assert.equal(r.view.now.u, '')
+    copied(' talk.example.com/yon '); await r.act.paste(); assert.equal(r.view.now.u, 'talk.example.com/yon')
+    copied('example.com/b'); await r.act.paste(); assert.equal(r.view.now.u, 'talk.example.com/yon')
+  } finally { Object.defineProperty(globalThis, 'navigator', had) }
+})
+test('지운 뒤에도 남은 것을 띄우고, 다 지우면 새로 하나', async () => {
+  const r = await open('qr')
+  r.act.put({ t: '카페', u: 'example.com/cafe' }); r.act.add(); r.act.put({ t: '노래', u: 'example.com/song' })
+  r.act.set({ list: r.s.list.filter(x => x.t !== '노래') })
   assert.equal(r.view.now.t, '카페')
-  assert.equal(r.press(), '다음')
-  assert.equal(r.view.now.t, '')
-  r.press()
-  assert.equal(r.view.now.t, '카페')
-  r.act.set({ list: r.s.list.filter(x => x.t !== '카페') })
-  assert.equal(r.view.now.t, '')
   r.act.set({ list: [] })
   assert.equal(r.view.now, null)
-  assert.equal(r.press(), '링크 더하기')
+  assert.equal(r.press(), '주소 붙여넣기')
   assert.ok(r.view.now)
 })

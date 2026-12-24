@@ -1,7 +1,8 @@
 // 한마디 모으기. 채팅의 짧은 답을 같은 말끼리 묶어 많이 나온 말일수록 크게
-import { html, Frame, Field, Text, Win, useStage, useState, useEffect, useLayoutEffect, useRef, fit, u, px } from '../kit/ui.mjs'
+import { html, Frame, Field, Text, Win, Num, useStage, useState, useEffect, useLayoutEffect, useRef, u, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { word, layout } from '../lib/cloud.mjs'
+import { titleFit } from '../lib/title.mjs'
 import WORDS from '../data/cloud.mjs'
 
 const ASK = '오늘 기분을 한마디로'
@@ -44,7 +45,8 @@ export default {
     if (!had && Object.keys(s.words).length >= KINDS) return s
     return { ...s, no: s.no + 1, says: { ...s.says, [m.id]: [...mine, w.k] }, words: { ...s.words, [w.k]: had ? { ...had, n: had.n + 1 } : { t: w.t, n: 1, no: s.no + 1 } } }
   },
-  say: (s, rnd) => (rnd() < .7 ? WORDS[Math.floor(rnd() ** 2.4 * WORDS.length)] + (rnd() < .2 ? 'ㅋㅋ' : '') : null),
+  // 연습 채팅: 잡담은 웃음소리만. 다른 말은 답으로 들어감
+  say: (s, rnd) => (rnd() < .7 ? WORDS[Math.floor(rnd() ** 2.4 * WORDS.length)] + (rnd() < .2 ? 'ㅋㅋ' : '') : 'ㅋㅋㅋㅋ'),
   rate: 4,
   // 되돌려도 그 사이에 온 답은 남김
   undo: (s, now) => (now.q === s.q && now.no > s.no ? { ...s, no: now.no, says: now.says, words: now.words } : s),
@@ -60,23 +62,21 @@ export default {
     const done = s.phase === 'done'
     const won = done && winner(ranked(s))
     return {
-      main: s.phase === 'edit' ? { label: '받기 시작', on: a.take } : done ? { label: '새 질문', on: a.fresh } : { label: '마감', on: a.close },
-      left: [done && { icon: 'inbox', tip: '더 받기', on: a.take }],
+      main: s.phase === 'edit' ? { label: '시작', on: a.take } : done ? { label: '새 질문', on: a.fresh } : { label: '마감', on: a.close },
+      left: [done && { icon: 'inbox', tip: '이어 받기', on: a.take }],
       right: [won && { word: '모두 보기', tip: '모은 말', hot: s.all, on: () => a.see(!s.all) }],
       opts: [{ label: '한 사람', v: s.many, seg: [[false, '하나'], [true, '여러 개']], on: many => a.set({ many }) }],
     }
   },
-  line: v => [{ t: v.title.trim() || '채팅에 한마디', v: v.words[0]?.n > 1 ? v.words[0].t : v.count ? `${v.count}명` : null, on: v.phase === 'done' }],
+  line: v => [{ t: v.title.trim() || ASK, v: v.words[0]?.n > 1 ? v.words[0].t : v.count ? `${v.count}명` : null, on: v.phase === 'done' }],
 
   Stage({ v, act }) {
     const S = useStage()
-    const count = `${v.count.toLocaleString('ko-KR')}명`
-    if (v.phase === 'edit' || !v.words.length) return html`<${Frame} cls="t-cloud" title=${html`<span class=${v.phase === 'open' ? '' : 'd2'}>채팅에 한마디</span>`}>
+    if (v.phase === 'edit' || !v.words.length) return html`<${Frame} cls="t-cloud" title="한마디 모으기" say="채팅에 한마디">
       <div class="ask"><${Text} value=${v.title} on=${act && (title => act.set({ title: title.replace(/\\n/g, ' ') }))} hint=${ASK} w=${S.bw} h=${S.bh * .9} max=${S.h * .24} lh=${1.12} len=${60} /></div><//>`
-    const wide = S.bw - (width100(count, 600, -.03) / 100) * (S.mini ? 52 : 72) - (S.mini ? 90 : 160)
-    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" hint=${ASK} max=${60} style=${`font-size:${u(fit(v.title || ASK, wide, S.mini ? 52 : 72, S.mini ? 34 : 48, 600, -.03))}`} />`
+    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" def=${ASK} max=${60} style=${titleFit(S, v.title || ASK, { say: '채팅에 한마디' })} />`
     if (v.win) return html`<${Win} title=${title} t=${v.win.t} sub=${`${v.win.n.toLocaleString('ko-KR')}명${v.win.tie ? '씩' : ''}`} />`
-    return html`<${Frame} area cls="t-cloud" title=${title} side=${html`<span>${count}</span>`}><${Words} list=${v.words} out=${v.out} act=${act} w=${S.bw} h=${S.ah + (S.mini ? 0 : 16)} /><//>`
+    return html`<${Frame} area cls="t-cloud" title=${title} say="채팅에 한마디" right=${html`<${Num} v=${v.count} />명`}><${Words} list=${v.words} out=${v.out} act=${act} w=${S.bw} h=${S.ah} /><//>`
   },
   css: px(`
 .t-cloud .ask { position: absolute; inset: 0; display: grid; align-content: center; }

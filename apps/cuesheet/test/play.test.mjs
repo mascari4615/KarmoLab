@@ -1,4 +1,4 @@
-// 말판, 윷놀이, 스무고개, 드래프트, 공지 그림
+// 벌칙 말판, 윷놀이, 스무고개, 드래프트, 공지 그림
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
@@ -10,7 +10,7 @@ import { hour, when, words } from '../src/tools/post.mjs'
 
 const go = (at, n) => { let m = { at: null, was: [] }; for (const k of at) m = walk(m, k); return walk(m, n) }
 
-test('말판 둘레는 칸이 겹치지 않고 옆 칸으로만 이어짐', () => {
+test('벌칙 말판 둘레는 칸이 겹치지 않고 옆 칸으로만 이어짐', () => {
   for (const n of Object.keys(SIZES).map(Number)) {
     const all = Array.from({ length: n }, (_, i) => cell(i, n))
     assert.equal(new Set(all.map(String)).size, n)
@@ -27,7 +27,7 @@ test('칸에 적힌 이동', () => {
   assert.deepEqual(land(20, 5, 22), { at: 3, laps: 1 })
   assert.deepEqual(land(1, -3, 22), { at: 20, laps: 0 })
 })
-test('말판: 굴리면 눈만큼 가고, 칸이 시킨 이동은 단추로', async () => {
+test('벌칙 말판: 굴리면 눈만큼 가고, 칸이 시킨 이동은 단추로', async () => {
   const r = await open('board')
   r.press()
   const { val, at } = r.s
@@ -42,7 +42,7 @@ test('말판: 굴리면 눈만큼 가고, 칸이 시킨 이동은 단추로', as
   assert.equal(r.s.men[0].at, 1)
   assert.equal(r.s.men[0].laps, 0)
 })
-test('말판: 후원만큼 이어서 굴림', async () => {
+test('벌칙 말판: 후원만큼 이어서 굴림', async () => {
   const r = await open('board', { state: { price: 1000 } })
   r.say('구름감자', '가자', { pay: 2500 })
   assert.equal(r.view.left, 2)
@@ -115,6 +115,9 @@ test('윷놀이 한 판이 끝까지 감', async () => {
 test('스무고개: 묻는 글과 정답 고르기', () => {
   assert.equal(ask('먹을 수 있나요??'), '먹을 수 있나요?')
   assert.equal(ask('!질문 살아 있나요'), '살아 있나요?')
+  assert.equal(ask('먹을 수 있나요ㅋㅋ'), '먹을 수 있나요?')
+  for (const x of ['물에 사는 건가요', '집에 있나', '비싼가요~', '살아 있음', '동물입니까', '먹는 거임']) assert.ok(ask(x), x)
+  for (const x of ['안녕하세요', '그러니까', '재밌다', '우리 어머니', '게임']) assert.equal(ask(x), null, x)
   assert.equal(ask('ㅋㅋㅋ'), null)
   assert.equal(ask('?'), null)
   assert.ok(right('정답 고양이!', '고양이') && right('고 양 이?', '고양이') && !right('고양이인가', '고양이') && !right('', ''))
@@ -135,11 +138,32 @@ test('스무고개: 정답은 끝날 때까지 방송 화면에 안 나감', asy
   assert.equal(r.view.who, '민트수달')
   assert.equal(r.view.ans, '해달')
 })
+test('스무고개: 질문을 다 쓴 뒤에도 정답은 받음. 정답을 안 적어도 시작', async () => {
+  const r = await open('twenty', { state: { ans: '해달', max: 2 } })
+  r.press()
+  for (const x of ['가', '나', '다']) r.say(x, '물에 사나요?')
+  r.press(); r.press(1); r.press(); r.press(2)
+  assert.deepEqual(r.s.log.map(x => x.a), ['n', 'm'])
+  assert.equal(r.view.phase, 'open')
+  assert.equal(r.view.ans, null)
+  r.say('라', '작은가요?')
+  assert.equal(r.view.n, 0)
+  r.say('마', '정답 해달')
+  assert.equal(r.view.who, '마')
+  const u = await open('twenty', { state: { ans: ' ' } })
+  assert.equal(u.press(), '시작')
+  assert.ok(u.s.ans.trim())
+  assert.ok(!JSON.stringify(u.view).includes(u.s.ans))
+  u.act.close()
+  assert.equal(u.view.ans, u.s.ans)
+  assert.equal(u.press(), '새 문제')
+  assert.notEqual(u.s.ans, '')
+})
 test('드래프트: 차례와 끝', async () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(k => turnOf(k, 3, true)), [0, 1, 2, 2, 1, 0, 0])
   assert.deepEqual([0, 1, 2, 3].map(k => turnOf(k, 2, false)), [0, 1, 0, 1])
   const r = await open('draft', { people: ['가', '나', '다', '라', '마', '바', '사'] })
-  assert.equal(r.press(), null)
+  assert.equal(r.bar().main.label, '팀장 뽑기')
   r.act.cap({ id: 'p0', t: '가' })
   r.act.cap({ id: 'p1', t: '나' })
   r.press()
@@ -178,4 +202,25 @@ test('뽑기판: 후원만큼 적은 번호부터 뒤집음', async () => {
   assert.equal(new Set(r.s.open).size, 3)
   assert.equal(r.s.who, '구름감자')
   assert.equal(r.view.wait, 0)
+})
+test('윷놀이: 던지는 동안 결과가 방송 화면에 안 나감. 이름을 비워도 팀 이름이 나옴', async () => {
+  const r = await open('yut')
+  r.press()
+  assert.equal(r.s.phase, 'toss')
+  assert.ok(r.s.last)
+  assert.equal(r.view.last, null)
+  r.tick(r.s.at + 5000)
+  assert.ok(r.view.last)
+  r.act.name(0, '')
+  assert.equal(r.d.line(r.view)[0].t, '우리 팀')
+})
+test('벌칙 말판: 비운 칸은 시작할 때 안 쓴 예시로', async () => {
+  const r = await open('board')
+  r.act.set({ list: [{ id: 'a', t: '출발' }, { id: 'b', t: '우리 방 벌칙' }, { id: 'c', t: ' ' }] })
+  r.press()
+  const t = r.s.list.map(x => x.t)
+  assert.equal(t.length, 22)
+  assert.equal(t[1], '우리 방 벌칙')
+  assert.ok(t.every(x => x.trim()))
+  assert.equal(new Set(t).size, 22)
 })

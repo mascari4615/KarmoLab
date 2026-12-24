@@ -1,6 +1,8 @@
 // 노래책. 신청을 받아 줄을 세우고, 부른 곡은 셋리스트로
 import { html, Frame, Field, Rows, Split, Call, Panel, Seg, Icon, IcBtn, useStage, useState, item, fitPara, u, px } from '../kit/ui.mjs'
 import { cmd, plain } from '../lib/words.mjs'
+import { near } from '../lib/near.mjs'
+import { lead } from '../lib/lead.mjs'
 import { find, readSong } from '../lib/songs.mjs'
 import { shuffle, randInt } from '../lib/rand.mjs'
 import { copyText } from '../lib/clip.mjs'
@@ -22,7 +24,7 @@ export default {
     return { word: WORD, phase: 'open', book, now: at(1, '새벽고래'), wait: [at(4, '구름감자'), at(0, '겨울딸기'), at(6, '라면참새'), at(2, '노을젤리')], sung: [], only: true, one: true, max: 20 }
   },
   demoPress: [4000, 7000],
-  view: s => ({ word: s.word, phase: s.phase, now: s.now && { id: s.now.id, t: s.now.t, a: s.now.a, who: s.now.who }, wait: s.wait.slice(0, 12).map(x => ({ id: x.id, t: x.t, who: x.who })), count: s.wait.length, no: s.sung.length + 1 }),
+  view: s => ({ word: s.word, phase: s.phase, now: s.now && { id: s.now.id, t: s.now.t, a: s.now.a, who: s.now.who }, wait: s.wait.slice(0, 12).map(x => ({ id: x.id, t: x.t, who: x.who })), count: s.wait.length }),
   open: s => s.phase === 'open',
   chat(s, m) {
     if (s.phase !== 'open' || !String(m.name ?? '').trim()) return s
@@ -30,12 +32,13 @@ export default {
     const t = cmd(m.text, s.word.trim() || WORD)?.slice(0, 60)
     if (!t || s.wait.length >= s.max || (s.one && s.wait.some(x => x.uid === m.id))) return s
     const hit = find(s.book, t)[0]
-    if (!hit && s.only) return s
+    // 노래책이 비었으면 책에 있는 곡만 받을 수 없음
+    if (!hit && s.only && s.book.length) return s
     const song = hit ? { t: hit.t, a: hit.a } : readSong(t)
     if ([s.now, ...s.wait].some(x => x && plain(x.t) === plain(song.t) && plain(x.a) === plain(song.a))) return s
     return { ...s, wait: [...s.wait, item(song.t, { a: song.a, who: m.name, uid: m.id })] }
   },
-  say(s, rnd) { const l = s.book.length ? s.book : s.only ? [] : BOOK.map(([t]) => ({ t })); return rnd() < .12 && l.length ? `${s.word} ${l[Math.floor(rnd() * l.length)].t}` : null },
+  say(s, rnd) { const l = s.book.length ? s.book : BOOK.map(([t]) => ({ t })); return rnd() < .12 ? `${s.word.trim() || WORD} ${l[Math.floor(rnd() * l.length)].t}` : null },
   rate: 3,
 
   acts: ({ get, set, go, sfx, room }) => ({
@@ -57,8 +60,9 @@ export default {
     clear: () => set({ now: null, wait: [], sung: [] }),
   }),
   bar: (s, a) => ({
-    main: !s.now && !s.wait.length && s.phase !== 'open' ? { label: '신청 받기', on: () => a.open(true) } : { label: s.now && !s.wait.length ? '곡 끝' : '다음 곡', on: a.next, off: !s.wait.length && !s.now },
-    left: [(s.phase === 'open' || s.now || s.wait.length > 0) && { icon: s.phase === 'open' ? 'lock' : 'inbox', tip: s.phase === 'open' ? '그만 받기' : '신청 받기', on: () => a.open(s.phase !== 'open') }],
+    // 줄도 곡도 없으면 받기를 켜고 끄는 것이 할 일. 꺼진 큰 버튼만 남지 않게
+    main: s.now || s.wait.length ? { label: s.now && !s.wait.length ? '곡 끝' : '다음 곡', on: a.next } : s.phase === 'open' ? { label: '마감', on: () => a.open(false) } : { label: '신청 받기', on: () => a.open(true) },
+    left: [(s.now || s.wait.length > 0) && (s.phase === 'open' ? { icon: 'lock', tip: '마감', on: () => a.open(false) } : { icon: 'inbox', tip: '신청 받기', on: () => a.open(true) })],
     right: [{ word: '투표로', tip: '곡 넷을 투표로', on: a.vote, off: s.wait.length < 2 && s.book.length < 2 }],
     opts: [
       { label: '노래책에 있는 곡만', v: s.only, on: only => a.set({ only }) },
@@ -66,23 +70,33 @@ export default {
       { label: '줄 길이', v: s.max, step: { min: 1, max: 100, unit: '곡' }, on: max => a.set({ max }) },
       { btn: '노래책에서 아무거나', icon: 'shuffle', off: !s.book.length, on: () => a.any() },
       { btn: `셋리스트 복사 (${s.sung.length + (s.now ? 1 : 0)}곡)`, icon: 'copy', off: !s.sung.length && !s.now, on: () => copyText(setlist(s)) },
-      { btn: '줄과 부른 곡 비우기', icon: 'trash', off: !s.wait.length && !s.now && !s.sung.length, on: a.clear },
+      { btn: '신청과 부른 곡 지우기', icon: 'trash', off: !s.wait.length && !s.now && !s.sung.length, on: a.clear },
     ],
   }),
-  line: v => (v.now ? [{ t: v.now.a || '지금', v: v.now.t, on: true }, v.wait[0] && { t: '다음', v: v.wait[0].t }] : [{ t: '채팅에', v: `${v.word} 제목`, on: true }]),
+  line(v) {
+    const open = v.phase === 'open'
+    const next = v.wait[0] && { t: '다음', v: v.wait[0].t }
+    if (v.now) return lead([{ t: '지금', v: v.now.t, on: true }, next || (open && { t: `채팅에 ${v.word}` })])
+    return lead([open ? { t: '채팅에', v: `${v.word} 제목`, on: true } : { t: '신청곡' }, next])
+  },
 
-  Stage({ v, act }) {
+  Stage({ v, act, s }) {
     const S = useStage()
-    if (!v.now && !v.wait.length) return html`<${Frame}><${Call} v=${v} act=${act} hint=${WORD} pre="채팅에 제목과 함께" /><//>`
-    const title = v.phase === 'open' ? html`<span class="cut"><span class="d2">채팅에</span> <${Field} v=${v} act=${act} k="word" hint=${WORD} max=${12} /> <span class="d2">제목</span></span>` : v.now && html`<span class="d2">${v.no}번째 곡</span>`
+    const lo = S.mini ? 34 : 48
+    if (!v.now && !v.wait.length) return html`<${Frame} title="신청곡"><${Call} v=${v} act=${act} hint=${WORD} pre=${(v.phase === 'open' ? '' : '시작하면 ') + '채팅에 제목과 함께'} /><//>`
+    const say = html`채팅에 <${Field} v=${v} act=${act} k="word" def=${WORD} max=${12} /> 제목`
     const tools = (x, i) => act && html`${i > 0 && btn('맨 앞으로', 'up', () => act.first(x.id))}${btn('빼기', 'close', () => act.drop(x.id))}`
+    const rows = (h, most, bare) => {
+      const l = (act ? s.wait : v.wait).map((x, i) => ({ id: x.id, t: x.t, sub: bare ? '' : x.who, end: tools(x, i) }))
+      return act ? l : near(l, 0, h, lo, { most, total: v.count, unit: '곡' })
+    }
     const side = v.count > 0 && `${v.count}곡 대기`
     // 아직 부르는 곡이 없으면 기다리는 곡이 화면을 다 씀
-    if (!v.now) return html`<${Frame} area cls="t-songs" title=${title} side=${side}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 150} rows=${v.wait.slice(0, 4).map((x, i) => ({ id: x.id, t: x.t, sub: x.who, end: tools(x, i) }))} /><//>`
+    if (!v.now) return html`<${Frame} area cls="t-songs" title="신청곡" say=${say} side=${side}><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 150} rows=${rows(S.ah, S.mini ? 5 : 6)} /><//>`
     const low = S.mini ? 40 : 72
-    const now = (w, h) => html`<div class="now" key=${v.now.id}><p class=${'t' + (S.still ? '' : ' pin')} style=${`font-size:${u(fitPara(v.now.t, w * .94, h - low * 2.2, { max: S.h * (!v.wait.length ? .42 : S.mini ? .24 : .27), min: low, tight: -.045, lh: 1.12 }))}`}>${v.now.t}</p><p class="a cut" style=${`font-size:${u(low)}`}>${v.now.a}${v.now.who && html`<i>${v.now.who}</i>`}</p></div>`
-    const next = (w, h) => html`<${Rows} w=${w} h=${h} max=${S.mini ? 44 : 76} rows=${v.wait.slice(0, S.mini ? 4 : 7).map((x, i) => ({ id: x.id, t: x.t, sub: S.mini ? '' : x.who, end: tools(x, i) }))} />`
-    return html`<${Frame} area cls="t-songs" title=${title} side=${side}><${Split} flip at=${.6} a=${now} b=${v.wait.length > 0 && next} /><//>`
+    const now = (w, h) => html`<div class="now" key=${v.now.id}><p class=${'t' + (S.still ? '' : ' pin')} style=${`width:${u(w)};font-size:${u(fitPara(v.now.t, w * .98, h - low * 2.2, { max: S.h * (!v.wait.length ? .42 : S.mini ? .24 : .27), min: low, tight: -.045, lh: 1.12 }))}`}>${v.now.t}</p><p class="a cut" style=${`width:${u(w)};font-size:${u(low)}`}>${v.now.a}${v.now.who && html`<i>${v.now.who}</i>`}</p></div>`
+    const next = (w, h) => html`<${Rows} w=${w} h=${h} max=${S.mini ? 44 : 76} rows=${rows(h, S.mini ? 5 : 8, S.mini)} />`
+    return html`<${Frame} area cls="t-songs" title="신청곡" say=${say} side=${side}><${Split} flip at=${.6} a=${now} b=${v.wait.length > 0 && next} /><//>`
   },
   side: { icon: 'music', tip: '노래책', auto: false },
   Side({ s, act, close }) {

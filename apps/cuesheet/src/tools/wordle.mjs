@@ -1,8 +1,10 @@
-// 단어 맞히기. 자모로 푼 칸을 여섯 번 안에 맞힘. 채팅이 가장 많이 친 낱말이 들어가거나, 혼자 침
+// 단어 맞히기. 자모로 푼 칸을 여섯 번 안에 맞힘. 채팅이 가장 많이 친 단어가 들어가거나, 혼자 침
 import { html, Frame, Rows, Win, Remain, Num, u, fit, useStage, useNow, useFrame, useRef, useEffect, useState, px } from '../kit/ui.mjs'
+import { width100 } from '../lib/fit.mjs'
 import { cells, mark, known, wordIn, fits } from '../lib/wordle.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import WORDS from '../data/wordle.mjs'
+import { LATE } from '../lib/late.mjs'
 
 const MAX = 6
 const EX = { 5: '딸기', 6: '공룡', 7: '고양이' }
@@ -52,7 +54,7 @@ export default {
     const w = wordIn(m.text)
     return !good(s, w) || s.votes[m.id] === w ? s : { ...s, votes: { ...s.votes, [m.id]: w } }
   },
-  // 연습 채팅: 지금까지의 표시에 맞는 낱말로 몰리고, 몇은 엉뚱한 것을 침
+  // 연습 채팅: 지금까지의 표시에 맞는 단어로 몰리고, 몇은 엉뚱한 것을 침
   say(s, rnd) {
     const near = fits(WORDS[s.n], s.tries.map(t => t.w), s.word)
     const k = s.tries.length * 31 + s.used.length * 17
@@ -61,7 +63,7 @@ export default {
   },
   rate: 8,
   tick(s, now) {
-    if (s.phase !== 'play' || !s.endsAt || now < s.endsAt) return s
+    if (s.phase !== 'play' || !s.endsAt || now < s.endsAt + LATE) return s
     const top = tops(s.votes)[0]
     // 아무도 안 쳤으면 한 번을 날리지 않고 다시 기다림
     return top ? put(s, top.w, now) : { ...s, endsAt: until(s, now) }
@@ -83,15 +85,15 @@ export default {
   }),
   bar(s, a) {
     const opts = [
-      { label: '누가', v: s.chat, seg: [[true, '채팅'], [false, '혼자']], on: a.mode },
+      { label: '맞히는 사람', v: s.chat, seg: [[true, '채팅'], [false, '스트리머']], on: a.mode },
       { label: '칸', v: s.len, seg: [[5, '5'], [6, '6'], [7, '7']], on: len => a.set({ len }) },
-      s.chat && { label: '한 번에', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초'], [0, '없음']], on: a.secs },
+      s.chat && { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초'], [0, '없음']], on: a.secs },
     ].filter(Boolean)
-    if (s.phase === 'play') return { left: [{ icon: 'flag', tip: '그만하고 정답 보기', on: a.quit }], main: { label: '넣기', on: a.enter, off: !good(s, s.chat ? tops(s.votes)[0]?.w : s.draft.trim()) }, opts }
-    if (s.phase === 'done') return { left: s.tries.length ? [{ icon: 'grid', tip: s.see ? '낱말 보기' : '판 보기', hot: s.see, on: a.see }] : [], main: { label: '다음 낱말', on: a.start }, opts }
+    if (s.phase === 'play') return { left: [{ icon: 'flag', tip: '그만', on: a.quit }], main: { label: '넣기', on: a.enter, off: !good(s, s.chat ? tops(s.votes)[0]?.w : s.draft.trim()) }, opts }
+    if (s.phase === 'done') return { left: s.tries.length ? [{ icon: 'grid', tip: s.see ? '단어 보기' : '판 보기', hot: s.see, on: a.see }] : [], main: { label: '다음 단어', on: a.start }, opts }
     return { main: { label: '시작', on: a.start }, opts }
   },
-  line: v => (v.phase === 'done' ? [{ v: v.word, on: true }, v.ok && { v: `${v.rows.length}번째` }] : [{ t: v.chat ? `채팅에 ${v.n}칸 낱말` : '단어 맞히기', v: v.now || `${v.rows.length} / ${MAX}` }]),
+  line: v => (v.phase === 'done' ? [{ v: v.word, on: true }, v.ok && { v: `${v.rows.length}번째` }] : [{ t: v.chat ? `채팅에 ${v.n}칸 단어` : '단어 맞히기', v: v.now || `${v.rows.length} / ${MAX}` }]),
 
   Stage({ v, act }) {
     const S = useStage()
@@ -124,11 +126,13 @@ export default {
     const ex = EX[v.n]
     const pre = cells(first ? ex : turning && v.chat ? '' : v.now)
     const k = known(turning ? v.rows.slice(0, -1) : v.rows)
-    // 오른쪽 큰 낱말: 막 넣은 것, 치는 중인 것, 끝나면 정답
+    // 오른쪽 큰 단어: 막 넣은 것, 치는 중인 것, 끝나면 정답
     const big = first ? ex : turning && (v.chat || !v.now) ? last.w : v.phase === 'done' ? v.word : v.now || last?.w || ' '
+    // 한 표짜리 띠도 단어 뒤에서 끝나게
+    const least = v.top.length ? Math.min(.6, (Math.max(...v.top.map(x => width100(x.w, 600, -.03))) / 100 * (S.mini ? 44 : 64) + 64) / (W * .84)) : 0
     const top = { w: W, h: H - kh - (board ? far * .5 : 0) }
-    return html`<${Frame} area cls="t-wordle" title="단어 맞히기" side=${v.phase === 'play' ? v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />` : v.phase === 'done' && !turning && (v.ok ? `${v.rows.length}번째` : '못 맞힘')}
-      left=${v.phase === 'play' && v.chat && `채팅에 ${v.n}칸 낱말`} right=${v.count > 0 && html`<${Num} v=${v.count} />명`}>
+    return html`<${Frame} area cls="t-wordle" title="단어 맞히기" say=${`채팅에 ${v.n}칸 단어`} side=${v.phase === 'play' ? v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />` : v.phase === 'done' && !turning && (v.ok ? `${v.rows.length}번째` : '못 맞힘')}
+      right=${v.count > 0 && html`<${Num} v=${v.count} />명`}>
       <div class="bd" style=${`width:${u(bw)};height:${u(bh)};gap:${u(gap)};grid-template:repeat(${MAX},minmax(0,1fr)) / repeat(${v.n},minmax(0,1fr));font-size:${u(c * .8)}`}>
         ${Array.from({ length: MAX * v.n }, (_, i) => {
           const r = Math.floor(i / v.n)
@@ -141,7 +145,7 @@ export default {
         ${act && v.phase === 'play' && !v.chat && html`<${Type} v=${v} act=${act} top=${v.rows.length * (c + gap)} h=${c} />`}
       </div>
       <div class="rt" style=${S.tall ? `top:${u(bh + far)};left:0` : `left:${u(bw + far)}`}>
-        ${v.top.length && !turning ? html`<${Rows} w=${top.w} h=${top.h} max=${S.mini ? 44 : 64} rows=${v.top.slice(0, Math.max(1, Math.min(4, Math.floor(top.h / (S.mini ? 62 : 88))))).map(x => ({ id: x.w, t: x.w, r: x.n, p: x.n / v.top[0].n }))} />`
+        ${v.top.length && !turning ? html`<${Rows} w=${top.w} h=${top.h} max=${S.mini ? 44 : 64} short rows=${v.top.slice(0, Math.max(1, Math.min(4, Math.floor(top.h / (S.mini ? 62 : 88))))).map(x => ({ id: x.w, t: x.w, r: x.n, p: least + (1 - least) * (x.n / v.top[0].n) }))} />`
         : html`<b class=${first || (v.phase === 'play' && !turning && !v.now) ? 'd3' : ''} style=${`font-size:${u(fit(big, top.w, Math.min(top.h * .8, 260)))}`}>${big}</b>`}
         ${board && html`<div class="kb" style=${`font-size:${u(kw * .68)};grid-auto-rows:${u(kw * .9)};width:${u(kw * 10)}`}>${KEYS.flatMap((l, r) => [...l].map((j, x) => j !== ' ' && html`<span key=${j} class=${j in k ? 'c' + k[j] : ''} style=${`grid-area:${r + 1}/${x + 1}`}>${j}</span>`))}</div>`}
       </div>
@@ -175,6 +179,6 @@ function Type({ v, act, top, h }) {
   // 칸이 뒤집히는 동안 무대가 옛 값으로 다시 그려져도 치던 글자가 남게 따로 들고 있음
   const [t, set] = useState(v.now)
   useEffect(() => { set(v.now); ref.current?.focus({ preventScroll: true }) }, [v.rows.length])
-  return html`<input ref=${ref} value=${t} maxlength="6" aria-label="낱말" autocomplete="off" autocapitalize="off" spellcheck=${false} style=${`top:${u(top)};height:${u(h)}`}
+  return html`<input ref=${ref} value=${t} maxlength="6" aria-label="단어" autocomplete="off" autocapitalize="off" spellcheck=${false} style=${`top:${u(top)};height:${u(h)}`}
     onInput=${e => { set(e.target.value); act.type(e.target.value) }} onKeyDown=${e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); act.enter() } if (e.key === 'Escape') e.target.blur() }} />`
 }

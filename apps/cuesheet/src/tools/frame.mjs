@@ -31,7 +31,7 @@ export default {
     const wide = v.place === 'b'
     const room = w * (wide ? .5 : v.say || act ? .52 : .8)
     const tag = (v.name || v.say || act) && v.place && html`<div class=${`tag inv at-${v.place}`} style=${`font-size:${u(fs)}`}>
-      ${(v.name || act) && html`<${Edit} value=${v.name} on=${act && (name => act.set({ name }))} hint="이름" max=${20} style=${`font-size:${u(fit(v.name || '이름', room, fs, fs * .5))}`} />`}
+      ${(v.name || act) && html`<${Edit} value=${v.name} on=${act && (name => act.set({ name }))} hint="이름" max=${20} cls="cut" style=${`font-size:${u(fit(v.name || '이름', room, fs, S.mini ? 34 : 48))}`} />`}
       ${(v.say || act) && html`<${Edit} value=${v.say} on=${act && (say => act.set({ say }))} hint="한마디" max=${30} cls="cut d2" style=${`font-size:${u(Math.max(S.mini ? 34 : 48, fs * .62))}`} />`}</div>`
     return html`<div class="t-frame"><div class="hole" style=${`width:${u(w)};height:${u(h)};--ln:${u(v.line * (S.mini ? .6 : 1))}`}>
       ${!own && html`<svg class="me" viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><circle cx="50" cy="42" r="17" /><path d="M14 100a36 34 0 0 1 72 0z" /></svg>`}
@@ -44,6 +44,8 @@ export default {
 .t-frame .me * { fill: var(--w2); }
 .t-frame .ln0 { position: absolute; inset: 0; border: var(--ln) solid var(--ink); }
 .t-frame .tag { position: absolute; display: flex; align-items: baseline; gap: .5em; padding: .24em .5em .28em; max-width: 100%; white-space: nowrap; letter-spacing: -.045em; line-height: 1.15; }
+.t-frame .tag > * { min-width: 0; }
+.t-frame .tag .d2 { letter-spacing: -.02em; }
 .t-frame .at-bl { left: 0; bottom: 0; }
 .t-frame .at-tl { left: 0; top: 0; }
 .t-frame .at-b { left: 0; right: 0; bottom: 0; justify-content: space-between; }

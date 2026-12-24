@@ -1,7 +1,7 @@
 // 시청자 지도 계산. 채팅에서 사는 곳 읽기, 이름이 겹치지 않게 놓기
 import { norm } from './tally.mjs'
 import { cmd } from './words.mjs'
-import { LOOSE, PLACES, WHERE } from '../data/map.mjs'
+import { BROAD, LOOSE, PLACES, WHERE } from '../data/map.mjs'
 
 const ME = new Set('저 저는 전 나 나는 난 여기 여긴 집 집은 지금 현재 고향 고향은 사는곳 사는곳은'.split(' '))
 const LIVE = new Set('삽니다 살아요 살아여 살음 삼 사는중 사는 거주 거주중 거주자 사람 시민 주민 출신 살고있어요 살고있음'.split(' '))
@@ -9,32 +9,47 @@ const END = /(?:이요|이에요|이예요|예요|에요|입니다|이여|이야
 const CUT = /(?:시|군|구|도)$/
 const find = w => WHERE.get(w) ?? (CUT.test(w) ? WHERE.get(w.replace(CUT, '')) : undefined) ?? -1
 const loose = w => LOOSE.has(w) || LOOSE.has(w.replace(/군$/, ''))
-/** 낱말 하나를 [시도, 나머지] 로. "경기수원" 처럼 붙여 쓴 것도 읽음 */
+/** 전남과 광주가 한 특별시가 된 뒤의 이름. 화면에는 둘을 따로 두므로 뒤에 오는 시군구로 가르고, 없으면 광주 */
+const JOINT = /^(?:전남광주|광주전남)(?:통합)?(?:특별)?시?/
+const [JN, GJ, GG] = ['전남', '광주', '경기'].map(t => WHERE.get(t))
+// 새로 생긴 구와 읍면동은 이름을 몰라도 받음. 그냥 하는 말과 겹치는 것은 뺌
+const PART = /^(?:[가-힣]{1,5}(?:동|읍)|[가-힣]{2,4}면|[동서남북내상하]면)$/
+const TALK = new Set('감동 활동 운동 행동 이동 노동 자동 아동 충동 출동 친구 야구 축구 농구 배구 탁구 누구 입구 지구 항구 식구'.split(' '))
+/** 그 시도 안의 이름인지 */
+const inside = (i, w) => loose(w) || find(w) === i || (i === GG && find(w) === GJ) || (!TALK.has(w) && (PART.test(w) || (find(w) < 0 && /^[가-힣]{1,5}구$/.test(w))))
+/** 시군 뒤에 끝말 없이 쓴 동네. "화성 봉담", "김해 장유". 말끝처럼 생긴 것은 뺌 */
+const village = w => /^[가-힣]{2,3}$/.test(w) && find(w) < 0 && !TALK.has(w) && !/[다요음함임네까아어해워지고]$/.test(w)
+/** 낱말 하나를 [시도, 시군까지 썼는지] 로. "경기수원" 처럼 붙여 쓴 것도 읽음 */
 function word(w) {
   const i = find(w)
-  if (i >= 0) return [i, '']
+  if (i >= 0) return [i, !BROAD.has(w)]
   for (let k = Math.min(w.length - 2, 7); k > 1; k--) {
     const j = find(w.slice(0, k))
-    if (j >= 0 && (inside(j, w.slice(k)))) return [j, '']
+    if (j >= 0 && inside(j, w.slice(k))) return [j, true]
   }
   return null
 }
-/** 그 시도 안의 이름인지. 읍면동은 이름을 몰라도 받음 */
-const inside = (i, w) => loose(w) || find(w) === i || (i === 2 && find(w) === 10) || /^[가-힣]{2,4}(?:동|읍|면)$/.test(w)
 
 /** 채팅 한 줄에서 시도 번호. 사는 곳만 쓴 글이 아니면 -1. "부산", "경기 수원", "!지역 부산", "저 대구 살아요" */
 export function readPlace(text) {
   const t = norm(cmd(text, '!지역') ?? text).toLowerCase()
   if (!t || t.length > 24) return -1
   const ws = t.split(/[\s,/]+/).filter(w => w && !ME.has(w) && !LIVE.has(w))
-  let at = -1
+  let [at, deep, joint] = [-1, false, false]
+  if (JOINT.test(ws[0])) { joint = true; at = GJ; ws[0] = ws[0].replace(JOINT, '') }
   for (const raw of ws) {
     const bare = raw.replace(END, '')
     if (at < 0) {
       const hit = word(raw) ?? (bare && word(bare))
       if (!hit) return -1
-      at = hit[0]
-    } else if (bare && !inside(at, raw) && !inside(at, bare)) return -1
+      ;[at, deep] = hit
+      continue
+    }
+    if (!bare) continue
+    const j = Math.max(find(raw), find(bare))
+    if (at === JN && !deep && j === GJ) { joint = true; at = GJ } else if (joint && at === GJ && j === JN) at = JN
+    else if (!inside(at, raw) && !inside(at, bare) && !(deep && (village(raw) || village(bare)))) return -1
+    deep ||= j >= 0
   }
   return at
 }

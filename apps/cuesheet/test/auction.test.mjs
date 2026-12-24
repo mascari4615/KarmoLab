@@ -242,7 +242,11 @@ test('끝나면 대진표와 점수판으로, 새 경매는 명단을 남김', a
   assert.deepEqual(t.room.get().tools.bracket.slots.map(x => x.t), ['팀장1', '', '팀장2', '팀장3'])
   right[1].on()
   assert.deepEqual(t.room.get().tools.score.sides.map(x => [x.t, x.n]), [['팀장1', 0], ['팀장2', 0], ['팀장3', 0]])
-  assert.deepEqual(t.went, ['bracket', 'score'])
+  // 점수판을 고친 뒤 다시 눌러도 같은 경매면 점수가 남음
+  t.room.setTool('score', x => ({ ...x, sides: x.sides.map(y => ({ ...y, n: 2 })) }))
+  t.bar().right.filter(Boolean)[1].on()
+  assert.deepEqual(t.room.get().tools.score.sides.map(x => x.n), [2, 2, 2])
+  assert.deepEqual(t.went, ['bracket', 'score', 'score'])
   t.press()
   assert.deepEqual([t.s.phase, t.s.list.length, t.s.sold.length], ['ready', 2, 0])
 })
@@ -266,4 +270,25 @@ test('선수 2,000명과 긴 이름에도 방송 화면에 보내는 것은 적�
   t.act.call('t0')
   t.press()
   assert.equal(t.view.teams[0].got.length, 1)
+})
+
+test('대진표를 한 번도 안 연 채 넘겨도 불러온 뒤 빠진 칸이 채워짐', async () => {
+  const { createRoom, actsFor } = await import('../src/lib/store.mjs')
+  const [{ default: auction }, { default: bracket }] = [await import('../src/tools/auction.mjs'), await import('../src/tools/bracket.mjs')]
+  const defs = { auction }
+  const room = createRoom({ defs })
+  room.setTool('auction', { ...auction.demo(), phase: 'end' })
+  actsFor('auction', auction, room, { go() {}, sfx: {} }).bracket()
+  defs.bracket = bracket
+  const s = room.tool('bracket')
+  for (const k in bracket.init()) assert.ok(k in s, k)
+  assert.deepEqual(s.slots.filter(x => x.t).length, 4)
+})
+
+test('다음 날 다시 열면 남은 시간이 멈춰 있음', async () => {
+  const t = await start({ list: P(3), secs: 10, auto: true })
+  t.act.call('t0')
+  const later = await open('auction', { state: { ...t.s, endsAt: Date.now() - 20 * 3600e3 } })
+  later.tick(); later.tick(Date.now() + 3600e3)
+  assert.deepEqual([later.s.phase, later.s.endsAt, later.s.left], ['bid', 0, 10e3])
 })

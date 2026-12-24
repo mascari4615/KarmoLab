@@ -17,18 +17,26 @@ test('흐르는 채팅은 최근 120줄, 방송 화면에는 띄운 말만', asy
   assert.equal(t.press(), '내리기')
   assert.deepEqual(t.view, { cur: null })
 })
-test('아무거나: 최근 30초 채팅에서, 명령과 띄웠던 말은 빼고', async () => {
+test('아무 말 띄우기: 최근 30초 채팅에서, 명령과 띄웠던 말은 빼고', async () => {
   const t = await open('say')
-  assert.equal(t.press(), null)
   const now = Date.now()
   t.say('옛날', '오래된 말', { at: now - 31e3 })
   for (const x of ['가', '나', '다']) t.say(x, x + '의 말', { at: now - 1e3 })
   t.say('라', '!투표 1', { at: now })
   const got = []
-  for (let i = 0; i < 3; i++) { assert.equal(t.press(), '아무거나'); got.push(t.s.cur.t); t.press() }
+  for (let i = 0; i < 3; i++) { assert.equal(t.press(), '아무 말 띄우기'); got.push(t.s.cur.t); assert.equal(t.press(), '내리기') }
   assert.deepEqual(got.sort(), ['가의 말', '나의 말', '다의 말'])
   t.press(); assert.equal(t.s.cur.t, '오래된 말')   // 방금 온 것이 없으면 그 앞에서
-  t.press(); assert.equal(t.press(), null)
+  // 다 띄웠으면 방금 내린 것만 빼고 다시
+  t.press(); assert.equal(t.press(), '아무 말 띄우기')
+  assert.match(t.s.cur.t, /의 말$/)
+})
+test('아무 말 띄우기: 채팅이 없으면 예시, 예시는 띄웠던 말에 안 남음', async () => {
+  const t = await open('say')
+  assert.equal(t.press(), '아무 말 띄우기')
+  assert.equal(t.view.cur.name, '예시')
+  assert.equal(t.press(), '내리기')
+  assert.deepEqual(t.s.past, [])
 })
 test('띄운 말은 최근 10개, 다시 띄우면 맨 앞으로', async () => {
   const t = await open('say')
@@ -40,7 +48,7 @@ test('띄운 말은 최근 10개, 다시 띄우면 맨 앞으로', async () => {
   assert.equal(t.s.past[0].t, '말 9')
   assert.equal(t.s.past.length, 10)
 })
-test('저절로 내려감: 띄운 때부터 10초, 안 내림이면 그대로', async () => {
+test('자동으로 내리기: 띄운 때부터 10초, 없음이면 그대로', async () => {
   const t = await open('say')
   t.say('가', '말'); t.act.show(t.s.feed[0])
   const at = t.s.cur.at

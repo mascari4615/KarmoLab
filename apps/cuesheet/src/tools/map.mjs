@@ -1,6 +1,7 @@
 // 시청자 지도. 사는 곳을 치면 우리나라 모양대로 놓인 이름이 사람 수만큼 커짐
 import { html, Frame, Rows, Split, Num, u, useStage, useMemo, px } from '../kit/ui.mjs'
-import { leaders, percents } from '../lib/tally.mjs'
+import { leaders } from '../lib/tally.mjs'
+import { shares } from '../lib/share.mjs'
 import { place, readPlace } from '../lib/map.mjs'
 import { PLACES } from '../data/map.mjs'
 
@@ -41,7 +42,7 @@ export default {
     return ws[Math.floor(rnd() ** 1.6 * ws.length)]
   },
   rate: 12,
-  line(v) { const pct = percents(v.counts); const list = order(v.counts).slice(0, 2); return list.length ? list.map((x, k) => ({ t: name(x.i), v: pct[x.i] + '%', on: !k })) : [{ t: '채팅에 사는 곳' }] },
+  line(v) { const pct = shares(v.counts); const list = order(v.counts).slice(0, 2); return list.length ? list.map((x, k) => ({ t: name(x.i), v: pct[x.i] + '%', on: !k })) : [{ t: '시청자 지도' }, v.phase === 'open' && { v: '채팅에 내 지역' }] },
 
   acts: ({ get, set, sfx }) => ({
     start: () => set({ at: {}, phase: 'open' }),
@@ -50,13 +51,13 @@ export default {
     again: () => set({ at: {}, phase: 'edit' }),
   }),
   bar: (s, a) => ({
-    main: s.phase === 'edit' ? { label: '시작', on: a.start } : s.phase === 'open' ? { label: '마감', on: a.close } : { label: '새로 받기', on: a.again },
+    main: s.phase === 'edit' ? { label: '시작', on: a.start } : s.phase === 'open' ? { label: '마감', on: a.close } : { label: '새 지도', on: a.again },
     right: [s.phase === 'done' && { word: '이어 받기', tip: '지금 지도에 더하기', on: a.more }],
   }),
 
   Stage({ v }) {
     const S = useStage()
-    const pct = percents(v.counts)
+    const pct = shares(v.counts)
     const tops = leaders(v.counts)
     const best = tops.length > 3 ? [] : tops
     const list = order(v.counts).filter(x => pct[x.i]).slice(0, 5)
@@ -64,7 +65,7 @@ export default {
     const land = Math.min(.62, (S.ah * WIDE) / (S.bw - (S.mini ? 50 : 120)))
     const rows = v.size ? list.map(x => ({ id: name(x.i), t: name(x.i), r: pct[x.i] + '%' })) : ['부산', '경기 수원', '강릉', '제주', '해외'].map(t => ({ id: t, t, r: '', dim: true }))
     const map = (w, h) => html`<${Land} counts=${v.counts} best=${best} w=${w} h=${h} />`
-    return html`<${Frame} area flip=${v.phase === 'done'} cls="t-map" title=${v.phase === 'done' ? '시청자 지도' : '채팅에 사는 곳'} side=${v.size > 0 && html`<${Num} v=${v.size} />명`}>
+    return html`<${Frame} area flip=${v.phase === 'done'} cls="t-map" title="시청자 지도" say="채팅에 내 지역" right=${v.size > 0 && html`<${Num} v=${v.size} />명`}>
       <${Split} at=${S.tall ? .62 : land} a=${map} b=${(w, h) => html`<${Rows} w=${w} h=${h} max=${Math.min(S.h * .085, w * .13)} rows=${rows} />`} />
     <//>`
   },
@@ -81,6 +82,6 @@ function Land({ counts, best, w, h }) {
   const S = useStage()
   const W = Math.min(w, h * WIDE)
   const H = Math.min(h, w * 1.15)
-  const at = useMemo(() => place(counts, W, H, { lo: Math.max(S.mini ? 34 : 46, H * .08), hi: H * .25, same: H * .096 }), [counts.join(), W, H])
+  const at = useMemo(() => place(counts, W, H, { lo: Math.max(S.mini ? 34 : 48, H * .08), hi: H * .25, same: H * .096 }), [counts.join(), W, H])
   return html`<div class="land" style=${`width:${u(W)};height:${u(H)}`}>${at.map((p, i) => html`<b key=${i} class=${best.includes(i) ? 'k' : counts[i] ? '' : 'd3'} style=${`left:${u(p.x)};top:${u(p.y)};font-size:${u(p.fs)}`}>${name(i)}</b>`)}</div>`
 }

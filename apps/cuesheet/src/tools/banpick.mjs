@@ -1,16 +1,21 @@
 // 밴픽. 차례대로 이름을 치거나 눌러 밴과 픽. 롤 대회 순서, 발로란트 맵, 직접 정한 순서
-import { html, Frame, Fill, Edit, Field, TimeEdit, Rows, Win, Remain, Panel, Listing, Seg, Icon, IcBtn, u, fit, fitWall, clock, useStage, useState, useRef, useFrame, items, px } from '../kit/ui.mjs'
+import { html, Frame, Fill, Edit, Field, TimeEdit, Rows, Win, Remain, Panel, Listing, Seg, Icon, IcBtn, u, fit, fitWall, clock, useStage, useState, useRef, useFrame, item, items, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { plain } from '../lib/words.mjs'
-import { LOL, mapSteps, find } from '../lib/banpick.mjs'
-import { CHAMPS, MAPS } from '../data/banpick.mjs'
+import { LOL, mapSteps, flip, find } from '../lib/banpick.mjs'
+import { lastTeams } from '../lib/match.mjs'
+import { CHAMPS, MAPS, ALL } from '../data/banpick.mjs'
 
-const hints = mode => (mode === 'lol' ? ['블루', '레드'] : ['1팀', '2팀'])
+/** 이름을 비워 둔 편의 이름. 방금 두 팀으로 나누고 이름을 지었으면 그 이름 */
+const hints = (s, state) => {
+  const t = s.a.trim() || s.b.trim() ? null : lastTeams(state)
+  return t?.own && t.names.length === 2 ? t.names : s.mode === 'lol' ? ['블루', '레드'] : ['1팀', '2팀']
+}
 const uniq = a => { const seen = new Set(); return a.filter(x => { const k = plain(x.t); return k && !seen.has(k) && seen.add(k) }) }
 /** 고를 수 있는 이름 전부. 직접 정한 순서에서 이름을 안 적었으면 비어 있고, 그때는 친 글이 그대로 들어감 */
 const pool = s => (s.mode === 'lol' ? CHAMPS : uniq(s.mode === 'map' ? s.maps : s.names))
-const plan = s => (s.mode === 'lol' ? LOL : s.mode === 'map' ? mapSteps(pool(s).length, s.best) : s.order)
-/** 이미 나온 이름. 피어리스면 지난 판들에서 고른 것까지 */
+const plan = s => (s.mode === 'free' ? s.order : flip(s.mode === 'lol' ? LOL : mapSteps(pool(s).length, s.best), s.first))
+/** 이미 나온 이름. 피어리스면 앞 세트에서 고른 것까지 */
 const gone = s => new Set([...s.done, ...(s.past ?? []).flat()].filter(Boolean).map(plain))
 const rest = s => { const no = gone(s); return pool(s).filter(x => !no.has(plain(x.t))) }
 export const ban = c => c >= 'a'
@@ -30,21 +35,22 @@ const fresh = { done: [], endsAt: 0, left: null, q: '', i: 0 }
 
 export default {
   id: 'banpick',
-  save: ['mode', 'a', 'b', 'secs', 'fearless', 'best', 'maps', 'order', 'names'],
-  // steps 이번 판의 차례, done 차례대로 고른 이름 (건너뛰면 null), past 지난 판마다 고른 이름들. q 와 i 는 치는 글과 고른 후보
-  init: () => ({ mode: 'lol', a: '', b: '', secs: 30, fearless: false, best: 3, maps: items(...MAPS), order: 'abABBAAB', names: [], phase: 'ready', steps: LOL, no: 1, past: [], ...fresh }),
+  save: ['mode', 'a', 'b', 'first', 'secs', 'fearless', 'best', 'maps', 'order', 'names'],
+  // steps 이번 세트의 차례, done 차례대로 고른 이름 (건너뛰면 null), past 앞 세트마다 고른 이름들. q 와 i 는 치는 글과 고른 후보
+  // first 먼저 하는 쪽 (0 왼쪽, 1 오른쪽) / auto 비워 두어 시작할 때 채운 두 이름. 처음으로 돌아가면 다시 비움
+  init: () => ({ mode: 'lol', a: '', b: '', first: 0, auto: null, secs: 30, fearless: false, best: 3, maps: items(...MAPS), order: 'abABBAAB', names: [], phase: 'ready', steps: LOL, no: 1, past: [], ...fresh }),
   demo: () => ({
-    mode: 'lol', a: '새벽팀', b: '노을팀', secs: 30, fearless: true, best: 3, maps: items(...MAPS), order: 'abABBAAB', names: [], phase: 'draft', steps: LOL, no: 2,
+    mode: 'lol', a: '새벽팀', b: '노을팀', first: 0, auto: null, secs: 30, fearless: true, best: 3, maps: items(...MAPS), order: 'abABBAAB', names: [], phase: 'draft', steps: LOL, no: 2,
     past: [['크산테', '바이', '아리', '징크스', '노틸러스', '나르', '세주아니', '탈리야', '카이사', '렐']],
     done: ['칼리스타', '스카너', '요네', '아지르', '럼블', '레나타 글라스크', '오로라', '제이스', '마오카이', '이즈리얼'], endsAt: Date.now() + 21e3, left: null, q: '블츠', i: 0,
   }),
   demoPress: [3500],
   demoMs: 7000,
 
-  view(s) {
+  view(s, room) {
     const steps = s.phase === 'ready' ? plan(s) : s.steps
     const left = s.mode === 'lol' ? [] : rest(s).map(x => x.t)
-    const [a, b] = hints(s.mode)
+    const [a, b] = hints(s, room)
     return {
       mode: s.mode, a: s.a, b: s.b, ha: a, hb: b, secs: s.secs, phase: s.phase, steps, done: s.done, no: s.no, endsAt: s.endsAt, left: s.left,
       past: s.fearless ? [...s.past].reverse().flat().filter(Boolean) : [], rest: left.length > 24 ? [] : left,
@@ -76,17 +82,17 @@ export default {
       put(pool(s).find(y => plain(y.t) === plain(t))?.t ?? t)
       sfx.hit()
     }
-    const clean = { ...fresh, phase: 'ready', no: 1, past: [] }
+    const clean = s => ({ ...s, ...fresh, a: s.a === s.auto?.[0] ? '' : s.a, b: s.b === s.auto?.[1] ? '' : s.b, auto: null, phase: 'ready', no: 1, past: [] })
     return {
       until, old: at => at !== mine,
       count(ms) { const n = Math.ceil(ms / 1000); if (n !== beep) { beep = n; if (n > 0 && n < 6) sfx.tick() } },
-      mode: mode => push(s => ({ ...s, ...clean, mode })),
+      mode: mode => push(s => ({ ...clean(s), mode })),
       time(secs) { const on = get().endsAt > 0 || get().left != null; set({ secs }); if (on) set({ endsAt: until(), left: null }, false) },
-      swap: () => set(s => ({ ...s, a: s.b, b: s.a })),
+      swap: () => set(s => { const [a, b] = hints(s, room.get()); return s.a.trim() || s.b.trim() ? { ...s, a: s.b, b: s.a, auto: s.auto && [s.auto[1], s.auto[0]] } : { ...s, a: b, b: a, auto: [b, a] } }),
       start() {
         push(s => {
-          const [a, b] = hints(s.mode)
-          const n = { ...s, ...fresh, a: s.a.trim() || a, b: s.b.trim() || b, steps: plan(s), phase: 'draft', past: s.fearless ? s.past : [] }
+          const [a, b] = hints(s, room.get())
+          const n = { ...s, ...fresh, a: s.a.trim() || a, b: s.b.trim() || b, auto: s.auto ?? [s.a.trim() ? null : a, s.b.trim() ? null : b], steps: plan(s), phase: 'draft', past: s.fearless ? s.past : [] }
           return over(n) ? { ...n, phase: 'done' } : { ...n, endsAt: until() }
         })
         sfx.pop()
@@ -99,9 +105,9 @@ export default {
       skip() { if (get().phase === 'draft') { put(null); sfx.pop() } },
       back: () => room.undo('banpick'),
       pause: () => (get().left == null ? push(s => ({ ...s, left: Math.max(0, s.endsAt - Date.now()), endsAt: 0 })) : set(s => ({ ...s, left: null, endsAt: (mine = Date.now() + s.left) }))),
-      /** 다음 판. 이번에 고른 이름은 지난 판으로 */
+      /** 다음 세트. 이번에 고른 이름은 앞 세트로 */
       next: () => push(s => (s.phase === 'done' ? { ...s, ...fresh, phase: 'ready', no: s.no + 1, past: [...s.past, [...s.steps].map((c, i) => !ban(c) && s.done[i]).filter(Boolean)].slice(-9) } : s)),
-      zero: () => push(s => ({ ...s, ...clean })),
+      zero: () => push(clean),
       order: order => set(s => ({ ...s, order: order.slice(0, 40) })),
     }
   },
@@ -110,23 +116,24 @@ export default {
     if (s.phase !== 'draft' || e.key.length > 1) return
     document.querySelector('.t-banpick .slot input')?.focus({ preventScroll: true })
   },
-  bar(s, a) {
+  bar(s, a, room) {
     const c = s.steps[s.done.length]
-    const time = { label: '한 번에', v: s.secs, seg: [[20, '20초'], [30, '30초'], [60, '1분'], [0, '없음']], on: a.time }
+    const time = { label: '제한 시간', v: s.secs, seg: [[20, '20초'], [30, '30초'], [60, '1분'], [0, '없음']], on: a.time }
     const less = s.mode !== 'map' && { label: '피어리스', v: s.fearless, on: fearless => a.set({ fearless }) }
-    const zero = { icon: 'reset', tip: '첫 판부터', on: a.zero }
+    const zero = { icon: 'reset', tip: '처음으로', on: a.zero }
     if (s.phase === 'draft') return {
       main: { label: ban(c) ? '밴' : '픽', on: a.enter, off: !aim(s) },
       left: [(s.endsAt > 0 || s.left != null) && { icon: s.left == null ? 'pause' : 'play', tip: s.left == null ? '시간 멈춤' : '이어서', on: a.pause }, { icon: 'skip', tip: '건너뛰기', on: a.skip }],
-      opts: [time, less, { btn: '첫 판부터', icon: 'reset', on: a.zero }].filter(Boolean),
+      opts: [time, less, { btn: '처음으로', icon: 'reset', on: a.zero }].filter(Boolean),
     }
-    if (s.phase === 'done') return { main: s.mode === 'map' ? { label: '새 밴픽', on: a.zero } : { label: '다음 판', on: a.next }, left: s.mode === 'map' ? [] : [zero], opts: [time, less].filter(Boolean) }
+    if (s.phase === 'done') return { main: s.mode === 'map' ? { label: '새 밴픽', on: a.zero } : { label: '다음 세트', on: a.next }, left: s.mode === 'map' ? [] : [zero], opts: [time, less].filter(Boolean) }
     return {
       main: { label: '시작', on: a.start, off: !plan(s) },
       left: [s.no > 1 && zero, { icon: 'swap', tip: '자리 바꾸기', on: a.swap }],
       opts: [
         { label: '종류', v: s.mode, seg: [['lol', '롤'], ['map', '발로란트 맵'], ['free', '직접']], on: a.mode },
-        s.mode === 'map' && { label: '판', v: s.best, seg: [[1, '1판'], [3, '3판'], [5, '5판']], on: best => a.set({ best }) },
+        s.mode === 'map' && { label: '세트 수', v: s.best, seg: [[1, '1세트'], [3, '3세트'], [5, '5세트']], on: best => a.set({ best }) },
+        s.mode !== 'free' && { label: s.mode === 'lol' ? '첫 픽' : '첫 밴', v: s.first, seg: [0, 1].map(i => [i, [s.a, s.b][i].trim() || hints(s, room)[i]]), on: first => a.set({ first }) },
         less, time,
       ].filter(Boolean),
     }
@@ -143,7 +150,7 @@ export default {
     const mid = S.mini ? 150 : S.tall ? 200 : 280
     const cw = (S.bw - mid) / 2
     const live = v.phase === 'draft'
-    const names = [[v.a, 'a', v.ha], [v.b, 'b', v.hb]].map(([t, k, hint]) => html`<${Field} v=${v} act=${act} k=${k} hint=${hint} max=${16} cls=${'cut' + (t || act ? '' : ' d3')} style=${`font-size:${u(fit(t || hint, cw, S.mini ? 52 : 72, S.mini ? 34 : 48, 600, -.03))}`} />`)
+    const names = [[v.a, 'a', v.ha], [v.b, 'b', v.hb]].map(([t, k, hint]) => html`<${Field} v=${v} act=${act} k=${k} def=${hint} max=${16} cls="cut" style=${`font-size:${u(fit(t || hint, cw, S.mini ? 52 : 72, S.mini ? 34 : 48, 600, -.03))}`} />`)
     const time = v.phase === 'ready' ? html`<${TimeEdit} secs=${v.secs} on=${act?.time} />` : !live ? null : v.endsAt > 0 ? html`<${Remain} at=${v.endsAt} />` : v.left != null && html`<span class="d3">${clock(v.left)}</span>`
     const title = html`<div class="two" style=${`grid-template-columns:${u(cw)} ${u(mid)} ${u(cw)}`}>${names[0]}<p>${time}</p>${names[1]}</div>`
     const no = v.no > 1 && v.no + '세트'
@@ -162,7 +169,9 @@ export default {
     }
     const pick = s.phase === 'draft' && (x => act.choose(x.t))
     const done = x => no.has(plain(x.t))
-    if (s.mode === 'map') return html`<${Panel} title="맵" n=${s.maps.length} close=${close}><${Listing} list=${s.maps} on=${maps => act.set({ maps })} hint="맵 이름" max=${15} pick=${pick} tip="고르기" done=${done} /><//>`
+    const out = ALL.filter(t => !s.maps.some(x => plain(x.t) === plain(t)))
+    if (s.mode === 'map') return html`<${Panel} title="맵" n=${s.maps.length} close=${close}><${Listing} list=${s.maps} on=${maps => act.set({ maps })} hint="맵 이름" max=${15} pick=${pick} tip="고르기" done=${done} />
+      ${out.length > 0 && s.phase === 'ready' && html`<div class="bp-out"><p>빠진 맵</p><div class="bp-all">${out.map(t => html`<button type="button" key=${t} onClick=${() => act.set({ maps: [...s.maps, item(t)] })}>${t}</button>`)}</div></div>`}<//>`
     const order = [...s.order]
     const put = (i, c) => act.order(order.map((x, k) => (k === i ? c : x)).join(''))
     return html`<${Panel} title=${html`<div class="tabs"><${Seg} v=${tab} items=${[['order', '차례'], ['names', '이름']]} on=${setTab} /></div>`} n=${tab === 'order' ? order.length : s.names.length} close=${close}>
@@ -177,6 +186,8 @@ export default {
 .bp-all button { text-align: left; font-size: 15px; padding: 9px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg2); opacity: 1; }
 .bp-all button:hover:not(:disabled) { background: var(--w2, rgb(127 127 127 / .16)); color: var(--fg); }
 .bp-all .no { text-decoration: line-through; color: var(--fg3); }
+.bp-out { padding: 10px 0 0; }
+.bp-out p { font-size: 14px; color: var(--fg2); padding: 0 20px; }
 .bp-ord { list-style: none; margin: 0; padding: 8px 20px 20px; overflow-y: auto; min-height: 0; }
 .bp-ord li { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 15px; }
 .bp-ord li > :last-child { margin-left: auto; }
@@ -193,7 +204,9 @@ export default {
 .t-banpick .bans { letter-spacing: -.03em; color: var(--fg2); }
 .t-banpick .bans > div { display: flex; flex-wrap: wrap; column-gap: .5em; }
 .t-banpick .side1 .bans > div { flex-direction: row-reverse; }
-.t-banpick .bans > div > * { position: relative; min-width: var(--c); height: var(--h); white-space: nowrap; line-height: var(--h); }
+.t-banpick .bans > div > * { position: relative; height: var(--h); white-space: nowrap; line-height: var(--h); }
+/* 빈 칸만 네 글자 폭을 잡아 둠. 이름이 들어온 칸까지 잡으면 이름 사이가 들쭉날쭉함 */
+.t-banpick .bans > div > .nil, .t-banpick .bans > div > .slot { min-width: var(--c); }
 .t-banpick .bans s { text-decoration-thickness: .07em; }
 .t-banpick .pk { position: relative; display: flex; align-items: center; white-space: nowrap; letter-spacing: -.045em; }
 .t-banpick .nil::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--hair); background: var(--line); }
@@ -213,6 +226,8 @@ export default {
 .t-banpick .rest button:hover { background: var(--key); color: var(--on); box-shadow: 0 0 0 .14em var(--key); }
 .t-banpick .past { position: absolute; left: 0; right: 0; bottom: 0; }
 .t-banpick .past .wall { inset: 0; color: var(--fg3); gap: .13em .7em; }
+.t-banpick .past s { text-decoration-thickness: .07em; }
+.t-banpick .past p { color: var(--fg2); margin-right: .3em; }
 .t-banpick .hits { display: flex; gap: 48u; }
 .t-banpick .hits button { color: var(--fg3); opacity: 1; white-space: nowrap; }
 .t-banpick .hits .on, .t-banpick .hits button:hover:not(:disabled) { color: var(--fg); }
@@ -237,17 +252,18 @@ function Hits({ s, act }) {
 function Slot({ v, act, s, cls, style }) {
   const ref = useRef()
   useFrame(true, () => { ref.current?.querySelector('.fl')?.style.setProperty('--p', burnt(v)); return v.endsAt > Date.now() }, [v.endsAt, v.left, v.secs])
+  const word = cls === 'pk' ? '픽' : '밴'
   const move = d => e => { e.preventDefault(); act.move(d) }
   const on = { Enter: () => act.enter(), ArrowRight: move(1), ArrowDown: move(1), Tab: move(1), ArrowLeft: move(-1), ArrowUp: move(-1) }
   const key = e => {
     if ((e.key === 'Backspace' || (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') && !s.q) { e.preventDefault(); act.back() }
     else if (s.q && on[e.key]) on[e.key](e)
   }
-  return html`<div ref=${ref} data-over class=${cls + ' slot'} style=${style}><div class="band"><${Fill} on p=${0}><span>${act ? s.q : ''}</span><//></div>
-    ${act && html`<${Edit} auto value=${s.q} on=${act.type} label=${cls === 'pk' ? '픽' : '밴'} max=${20} onKey=${key} />`}</div>`
+  return html`<div ref=${ref} data-over class=${cls + ' slot'} style=${style}><div class="band"><${Fill} on p=${0}><span>${(act && s.q) || word}</span><//></div>
+    ${act && html`<${Edit} auto value=${s.q} on=${act.type} label=${word} max=${20} onKey=${key} />`}</div>`
 }
 
-/** 두 팀의 밴과 픽. 아래에는 남은 맵, 피어리스면 지난 판에 고른 이름 */
+/** 두 팀의 밴과 픽. 아래에는 남은 맵, 피어리스면 앞 세트에서 고른 이름 */
 function Board({ v, act, s, cw, mid }) {
   const S = useStage()
   const at = v.phase === 'draft' ? v.done.length : -1
@@ -287,6 +303,12 @@ function Board({ v, act, s, cw, mid }) {
 }
 /** 폭 (글자 크기의 배수) 들을 늘어놓을 때 몇 줄인지 */
 const flow = (list, w, gap) => { let [n, x] = [1, 0]; for (const k of list) { if (x && x + k > w) { n++; x = 0 } x += k + gap } return n }
-/** 지난 판 이름들이 읽을 수 있는 가장 작은 글자로 차지하는 높이 */
-const pastH = (names, w) => flow(names.map(wide), w / 48, .7) * 60
-const Wall48 = ({ names, w, h }) => html`<div class=${'wall' + (pastH(names, w) > h + 2 ? ' long' : '')} style=${`font-size:${u(48)}`}>${names.map(t => html`<span key=${t}>${t}</span>`)}</div>`
+/** 앞 세트 이름들이 읽을 수 있는 가장 작은 글자로 차지하는 높이. 맨 앞은 이름표 */
+const USED = '앞 세트에서 씀'
+const pastH = (names, w) => flow([wide(USED) + .3, ...names.map(wide)], w / 48, .7) * 60
+/** 자리가 모자라면 온 줄까지만 놓고 나머지는 수로 */
+function Wall48({ names, w, h }) {
+  let some = names
+  while (some.length && pastH(some.length < names.length ? [...some, '외 00'] : some, w) > h + 2) some = some.slice(0, -1)
+  return html`<div class="wall" style=${`font-size:${u(48)}`}><p>${USED}</p>${some.map(t => html`<s key=${t}>${t}</s>`)}${some.length < names.length && html`<span>외 ${names.length - some.length}</span>`}</div>`
+}

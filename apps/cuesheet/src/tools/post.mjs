@@ -1,13 +1,14 @@
-// 공지 그림. 방송, 휴방, 지각을 한 장으로 만들어 그림과 글로 내보냄
-import { html, Frame, Edit, Text, savePic, u, fit, useStage, px } from '../kit/ui.mjs'
+// 공지 이미지. 방송, 휴방, 지각을 한 장으로 만들어 이미지와 글로 내보냄
+import { html, Frame, Edit, Text, u, fit, useStage, px } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
+import { first, said, fade, put, saveBtn, copyBtn, textBtn, ratios, Desk, CSS } from '../lib/paper.mjs'
 import { readDate, daysTo, dateText } from '../lib/date.mjs'
 
 const KIND = { on: '오늘 방송', off: '오늘 휴방', late: '조금 늦어요', end: '방송 끝' }
 const HINT = { on: '무엇을 하는지', off: '왜 쉬는지', late: '왜 늦는지', end: '다음에 할 것' }
 /** 날짜 글을 화면에 적을 모습으로. 비었으면 오늘 */
 export function when(day, now) {
-  const x = readDate(day)
+  const x = readDate(day.replace(/\s*\([일월화수목금토]\)$/, ''))
   if (!x && day.trim()) return { t: day.trim(), n: null }
   const d = new Date(now)
   const at = x ?? { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }
@@ -31,33 +32,36 @@ export function words(s, now) {
   return [`${s.kind === 'end' ? '방송이 끝났어요' : `${d} ${s.kind === 'off' ? '휴방' : s.kind === 'late' ? '늦게 켜요' : '방송'}`}`, [t, s.what.trim()].filter(Boolean).join(' '), s.note.trim()].filter(Boolean).join('\n')
 }
 
+const init = () => ({ kind: 'on', day: '', time: '오후 8시', what: '', note: '', ratio: first(), said: null })
+const view = ({ said, ...s }) => s
+
 export default {
   id: 'post',
-  save: ['kind', 'day', 'time', 'what', 'note'],
-  init: () => ({ kind: 'on', day: '', time: '오후 8시', what: '', note: '' }),
-  demo: () => ({ kind: 'on', day: '', time: '오후 8시', what: '시청자 내전 5 대 5', note: '참가는 채팅에 !시참' }),
-  acts: ({ get, room }) => ({
-    save: () => savePic(Pic1, room.view('post'), { name: '공지' }),
-    tall: () => savePic(Pic1, room.view('post'), { w: 1080, h: 1080, name: '공지' }),
-    pic: () => savePic(Pic1, room.view('post'), { copy: true }),
-    copy: () => copyText(words(get(), Date.now())),
+  save: ['kind', 'day', 'time', 'what', 'note', 'ratio'],
+  // ratio 종이 비율, said 방금 끝난 일 (저장, 복사)
+  init,
+  demo: () => ({ ...init(), what: '시청자 내전 5 대 5', note: '참가는 채팅에 !시참' }),
+  view,
+  tick: fade,
+  acts: ({ get, set, sfx }) => ({
+    async out(copy) { const s = get(); if (await put(Pic1, view(s), s.ratio, { copy, name: '공지 ' + when(s.day, Date.now()).t })) { sfx.pop(); said(copy ? 'copy' : 'save', set) } },
+    async copy() { if (await copyText(words(get(), Date.now()))) { sfx.pop(); said('text', set) } },
   }),
   bar: (s, a) => ({
-    left: [{ icon: 'copy', tip: '그림 복사', on: a.pic }],
-    main: { label: '그림 저장', on: a.save },
-    right: [{ word: '글 복사', tip: '붙여 넣을 글', on: a.copy }],
-    opts: [{ label: '종류', v: s.kind, seg: [['on', '방송'], ['off', '휴방'], ['late', '지각'], ['end', '끝']], on: kind => a.set({ kind }) }, { btn: '네모 그림으로 저장', icon: 'download', on: a.tall }],
+    main: saveBtn(s, () => a.out(false)),
+    right: [copyBtn(s, () => a.out(true)), textBtn(s, a.copy), ...ratios(s, ratio => a.set({ ratio }))],
+    opts: [{ label: '종류', v: s.kind, seg: [['on', '방송'], ['off', '휴방'], ['late', '지각'], ['end', '끝']], on: kind => a.set({ kind }) }],
   }),
   line: v => [{ t: KIND[v.kind], v: v.kind === 'on' || v.kind === 'late' ? hour(v.time) : v.what, on: true }],
-  Stage: p => html`<${Pic1} ...${p} />`,
-  css: px(`
-.t-post .top { position: absolute; left: -96u; right: -96u; top: -148u; padding: 0 96u; display: flex; align-items: center; }
+  Stage({ v, act }) { return useStage().edit ? html`<${Desk} ratio=${v.ratio}><${Pic1} v=${v} act=${act} /><//>` : html`<${Pic1} v=${v} />` },
+  css: CSS + px(`
+/* 판은 화면 끝에서 끝까지라 제목 줄 아래 칸이 아니라 화면에 맞춤 */
+.t-post .fr-b { position: static; }
+.t-post .top { position: absolute; left: 0; right: 0; top: 0; padding: 0 var(--pad); display: flex; align-items: center; }
 .t-post .top span, .t-post .top .ed { line-height: 1; letter-spacing: -.045em; }
-.t-post .low { position: absolute; left: 0; right: 0; bottom: -20u; display: grid; }
+.t-post .low { position: absolute; left: var(--pad); right: var(--pad); display: grid; }
 .t-post .low p, .t-post .low textarea { letter-spacing: -.04em; }
-.t-post .note { font-size: 64u; color: var(--fg2); margin-top: 32u; line-height: 1.2; }
-.mini .t-post .top { left: -44u; right: -44u; top: -86u; padding: 0 44u; }
-.mini .t-post .note { font-size: 40u; margin-top: 16u; }
+.t-post .note { color: var(--fg2); line-height: 1.2; }
 `),
 }
 
@@ -69,14 +73,18 @@ function Pic1({ v, act }) {
   const day = when(v.day, now)
   const big = time ? hour(v.time) || KIND[v.kind] : { off: '휴방', end: '방송 끝' }[v.kind]
   const H = S.h * (S.tall ? .4 : .46)
-  const low = S.h - H - (S.mini ? 120 : 250)
+  // 정사각은 폭이 좁아 가로와 같은 크기면 글자가 작음
+  const m = !S.tall && S.h > S.w * .8 ? 1.5 : 1
+  const pad = S.mini ? 34 : S.tall ? 90 : 72 * m
+  const [ds, ns, gap] = S.mini ? [52, 40, 10] : [80 * m, 64 * m, 24 * m]
+  const low = S.h - H - pad * 2 - ds * 1.3 - (v.note || act ? ns * 1.2 + gap : 0) - gap
   const set = k => act && (t => act.set({ [k]: t }))
   const fs = fit(big, S.bw * .92, H * .72)
   return html`<${Frame} cls="t-post">
     <div class="top inv" style=${`height:${u(H)}`}><${Edit} value=${time ? (act ? v.time : big) : big} on=${time && set('time')} hint="오후 8시" max=${16} label="시각" style=${`font-size:${u(time && act ? fit(v.time || '오후 8시', S.bw * .92, H * .72) : fs)}`} /></div>
-    <div class="low" style=${`font-size:${u(S.mini ? 52 : 80)}`}>
-      <span class="d2"><${Edit} value=${act ? v.day || '' : day.t} on=${set('day')} hint=${day.t} max=${16} label="날짜" cls="cut" />${v.kind === 'late' && ' 늦게 켜요'}</span>
-      <${Text} value=${v.what} on=${set('what')} hint=${HINT[v.kind]} w=${S.bw} h=${low - (S.mini ? 90 : 190)} max=${Math.min(S.h * .16, S.w * .14)} len=${60} />
-      ${(v.note || act) && html`<${Edit} value=${v.note} on=${set('note')} hint="덧붙일 말" max=${50} cls="note cut" />`}
+    <div class="low" style=${`bottom:${u(pad)};row-gap:${u(gap)};font-size:${u(ds)}`}>
+      <span class="d2"><${Edit} value=${act ? v.day || '' : day.t} on=${set('day')} onBlur=${act && (() => v.day.trim() && act.set({ day: day.t }))} def=${day.t} max=${16} label="날짜" cls="cut" />${v.kind === 'late' && ' 늦게 켜요'}</span>
+      <${Text} value=${v.what} on=${set('what')} hint=${HINT[v.kind]} w=${S.bw} h=${low} max=${Math.min(S.h * .16, S.w * .14)} len=${60} />
+      ${(v.note || act) && html`<${Edit} value=${v.note} on=${set('note')} hint="덧붙일 말" max=${50} cls="note cut" style=${`font-size:${u(ns)}`} />`}
     </div><//>`
 }

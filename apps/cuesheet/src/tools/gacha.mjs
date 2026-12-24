@@ -1,5 +1,5 @@
-// 채팅 뽑기. 한 줄 치면 하나 나옴. 확률과 수량은 옆 판에서
-import { html, Frame, Field, Call, Text, Split, Panel, IcBtn, useStage, useState, newId, fit, fitPara, u, px } from '../kit/ui.mjs'
+// 채팅 가챠. 한 줄 치면 하나 나옴. 확률과 수량은 옆 판에서
+import { html, Frame, Field, Call, Text, Split, Panel, IcBtn, useStage, useState, useRef, newId, fit, fitPara, u, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { cmd } from '../lib/words.mjs'
 import { copyText } from '../lib/clip.mjs'
@@ -21,7 +21,7 @@ const left = s => weights(s.items, s.given).some(w => w > 0)
 
 export default {
   id: 'gacha',
-  // items { id, t, w 확률, n 처음 수량 (null 은 계속) }, given 나간 수, limit 한 사람 한 번 one | 1분마다 min | 계속 any, last 사람마다 뽑은 때
+  // items { id, t, w 확률, n 처음 수량 (null 은 무제한) }, given 나간 수, limit 한 사람 한 번 one | 1분마다 min | 계속 any, last 사람마다 뽑은 때
   // log 나온 것 { k, uid, who, i 물건, t, rare }, 새것이 앞. seq 마지막 번호, hero 지금 크게 보이는 것 { k, at }
   init: () => ({ ...setOf(0), word: WORD, phase: 'idle', limit: 'one', seq: 0, copied: 0, ...none }),
   save: ['title', 'word', 'items', 'limit'],
@@ -48,7 +48,7 @@ export default {
     const x = s.items[i]
     const one = { k: s.seq + 1, uid: m.id, who: m.name, i: x.id, t: x.t.trim(), rare: rare(p[i], p.filter(q => q > 0).length) }
     const t = { ...s, seq: one.k, last: { ...s.last, [m.id]: m.at }, given: x.n == null ? s.given : { ...s.given, [x.id]: (s.given[x.id] ?? 0) + 1 }, log: [one, ...s.log].slice(0, FULL) }
-    return left(t) ? t : { ...t, phase: 'idle' }   // 수량이 다 나가면 저절로 닫힘
+    return left(t) ? t : { ...t, phase: 'idle' }   // 수량이 다 나가면 자동으로 닫힘
   },
   say: (s, rnd) => (rnd() < .3 ? s.word : null),
   rate: 3,
@@ -74,14 +74,18 @@ export default {
   },
 
   acts: ({ get, set, sfx }) => ({
-    take: () => set(s => ({ ...s, phase: 'open', word: s.word.trim() || WORD, title: s.title.trim() || SETS[0].title })),
+    // 나올 것이 없으면 채워서 받음. 다 나갔으면 처음 수량으로, 목록이 비었으면 예시로
+    take: () => set(s => {
+      const t = left(s) ? s : { ...s, ...none, items: left({ ...s, given: {} }) ? s.items : setOf(0).items }
+      return { ...t, phase: 'open', word: s.word.trim() || WORD }
+    }),
     close: () => set({ phase: 'idle' }),
     again: () => set(s => ({ ...s, ...none })),
     use: k => set(s => ({ ...s, ...setOf(k), ...none })),
-    items: items => set({ items }),
-    put: (id, p) => set({ items: get().items.map(x => (x.id === id ? { ...x, ...p } : x)) }),
+    items(items) { this.set({ items }) },
+    put(id, p) { this.set({ items: get().items.map(x => (x.id === id ? { ...x, ...p } : x)) }) },
     drop: id => set(s => ({ ...s, items: s.items.filter(x => x.id !== id) })),
-    add: ls => set(s => ({ ...s, items: [...s.items, ...ls.map(t => make(readLine(t))).filter(x => x.t)].slice(0, 200) })),
+    add: ls => set(s => ({ ...s, items: [...s.items, ...ls.map(x => make(typeof x === 'string' ? readLine(x) : x)).filter(x => x.t)].slice(0, 200) })),
     copy() {
       copyText(get().log.toReversed().map(x => `${x.who}\t${x.t}`).join('\n'))
       set({ copied: Date.now() }, false)
@@ -90,10 +94,10 @@ export default {
   }),
   bar(s, a) {
     return {
-      main: s.phase === 'open' ? { label: '닫기', on: a.close } : { label: '열기', on: a.take, off: !left(s) },
-      left: s.log.length ? [{ icon: 'reset', tip: '처음부터', on: a.again }] : [],
+      main: s.phase === 'open' ? { label: '마감', on: a.close } : { label: left(s) || !s.log.length ? '받기 시작' : '처음부터', on: a.take },
+      left: s.log.length ? [{ icon: 'reset', tip: '처음으로', on: a.again }] : [],
       right: s.log.length ? [{ icon: s.copied ? 'check' : 'copy', tip: '결과 복사', on: () => a.copy() }] : [],
-      opts: [{ label: '한 사람', v: s.limit, seg: [['one', '한 번'], ['min', '1분마다'], ['any', '계속']], on: limit => a.set({ limit }) }],
+      opts: [{ label: '한 사람', v: s.limit, seg: [['one', '한 번'], ['min', '1분마다'], ['any', '무제한']], on: limit => a.set({ limit }) }],
     }
   },
   line: v => (v.hero ? [{ t: v.hero.who, v: v.hero.t, on: v.hero.rare }] : [{ t: `채팅에 ${v.word}`, v: v.title.trim(), on: v.phase === 'open' }]),
@@ -101,11 +105,10 @@ export default {
   Stage({ v, act }) {
     const S = useStage()
     const on = v.phase === 'open'
-    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" hint=${SETS[0].title} max=${30} />`
+    const title = html`<${Field} v=${v} act=${act} k="title" cls="cut" def="채팅 가챠" max=${30} />`
     if (!v.hero) return html`<${Frame} title=${title}><${Call} v=${v} act=${act} hint=${WORD} /><//>`
     const h = v.hero
-    const how = on && html`<span>채팅에 ${v.word}</span>`
-    const top = S.mini && on ? { title: how } : { title, side: how }
+    const top = { title, say: on && `채팅에 ${v.word}` }
     if (h.rare) return html`<${Frame} key=${'r' + h.k} flip area cls="t-gacha" ...${top}><${Hero} h=${h} w=${S.bw} tall=${S.ah} /><//>`
     return html`<${Frame} key="n" area cls="t-gacha" ...${top}>
       <${Split} at=${S.tall ? .4 : .54} a=${(w, H) => html`<${Hero} key=${h.k} h=${h} w=${w} tall=${H} />`} b=${!S.mini && ((w, H) => html`<${Past} list=${v.list} w=${w} h=${H} />`)} /><//>`
@@ -113,19 +116,28 @@ export default {
 
   side: { icon: 'list', tip: '확률' },
   Side({ s, act, close }) {
-    const [fresh, setFresh] = useState('')
+    const blank = { t: '', w: null, n: null }
+    const [fresh, setFresh] = useState(blank)
+    const name = useRef()
     const p = percents(s.items, s.given)
-    const push = ls => { act.add(ls); setFresh('') }
+    // 적은 확률이 그대로 나오면 실제 칸은 같은 수가 두 번
+    const same = s.items.every((x, i) => !x.t.trim() || Math.abs(p[i] - x.w) < .05)
+    const push = ls => { act.add(ls); setFresh(blank) }
+    const done = () => fresh.t.trim() && push([fresh.w == null && fresh.n == null ? fresh.t : { t: fresh.t.trim(), w: fresh.w ?? 10, n: fresh.n }])
     return html`<${Panel} title="확률" n=${s.items.length} close=${close} foot=${SETS.map((x, k) => html`<button type="button" class="wide" onClick=${() => act.use(k)}>${x.title}</button>`)}>
       <ul class="l-gacha">
-        <li class="hd"><span>이름</span><span>확률</span><span>수량</span><span>실제</span></li>
+        <li class="hd"><span>이름</span><span>확률</span><span>수량</span>${!same && html`<span>실제</span>`}</li>
         ${s.items.map((x, i) => { const gone = x.n != null && (s.given[x.id] ?? 0) >= x.n; return html`<li key=${x.id} class=${gone ? 'gone' : ''}>
           <input value=${x.t} maxlength="40" aria-label="이름" onInput=${e => act.put(x.id, { t: e.target.value })} />
           <${Num} v=${x.w} label="확률" on=${w => act.put(x.id, { w: w ?? 0 })} />
           <${Num} v=${x.n == null ? null : x.n - (s.given[x.id] ?? 0)} label="남은 수량" int on=${n => act.put(x.id, { n: n == null ? null : n + (s.given[x.id] ?? 0) })} />
-          <b>${gone ? '없음' : pct(p[i])}</b><${IcBtn} n="close" on=${() => act.drop(x.id)} aria-label="빼기" /></li>` })}
-        <li><input value=${fresh} placeholder="치킨 | 1 | 3" aria-label="더하기" onInput=${e => setFresh(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && e.target.value.trim() && push([e.target.value])}
-          onPaste=${e => { const ls = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim()); if (ls.length > 1) { e.preventDefault(); push(ls) } }} /></li>
+          ${!same && html`<b>${gone ? '없음' : pct(p[i])}</b>`}<${IcBtn} n="close" on=${() => act.drop(x.id)} aria-label="빼기" /></li>` })}
+        <li class="new" onFocusOut=${e => !e.currentTarget.contains(e.relatedTarget) && done()} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { done(); name.current.focus() } }}>
+          <input ref=${name} value=${fresh.t} maxlength="60" placeholder="이름" aria-label="새 이름" onInput=${e => setFresh({ ...fresh, t: e.target.value })}
+            onPaste=${e => { const ls = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim()); if (ls.length > 1) { e.preventDefault(); push(ls) } }} />
+          <${Num} v=${fresh.w} label="새 확률" hint=${fresh.t ? '10' : ''} on=${w => setFresh({ ...fresh, w })} />
+          <${Num} v=${fresh.n} label="새 수량" int hint=${fresh.t ? '무제한' : ''} on=${n => setFresh({ ...fresh, n })} />
+          ${!same && html`<b />`}</li>
       </ul><//>`
   },
   css: px(`
@@ -139,9 +151,9 @@ export default {
 .l-gacha li { position: relative; gap: 6px; }
 .l-gacha li input { min-width: 0; text-overflow: ellipsis; }
 .l-gacha li .nb, .l-gacha .hd span + span { flex: none; width: 52px; text-align: right; }
-.l-gacha li b, .l-gacha .hd span:last-child { flex: none; width: 62px; text-align: right; font-size: 15px; font-weight: 500; color: var(--fg2); }
+.l-gacha li b, .l-gacha .hd span:nth-child(4) { flex: none; width: 62px; text-align: right; font-size: 15px; font-weight: 500; color: var(--fg2); }
+.l-gacha .hd span:nth-child(4) { font-size: inherit; color: inherit; }
 .l-gacha .hd { min-height: 32px; font-size: 13px; font-weight: 500; color: var(--fg3); border-top: 0; }
-.l-gacha .hd span:last-child { font-size: inherit; color: inherit; }
 .l-gacha .hd span:first-child { flex: 1; }
 .l-gacha .gone, .l-gacha .gone b { color: var(--fg3); }
 .l-gacha li .ic { position: absolute; right: -6px; background: var(--pop); }
@@ -184,8 +196,8 @@ function Past({ list, w, h }) {
 }
 
 /** 치는 동안은 친 글 그대로, 비우면 null */
-function Num({ v, on, label, int }) {
+function Num({ v, on, label, int, hint = int ? '무제한' : '0' }) {
   const [t, set] = useState(null)
-  return html`<input class="nb" inputmode="decimal" value=${t ?? v ?? ''} placeholder=${int ? '계속' : '0'} aria-label=${label} maxlength="8" onBlur=${() => set(null)}
+  return html`<input class="nb" inputmode="decimal" value=${t ?? v ?? ''} placeholder=${hint} aria-label=${label} maxlength="8" onBlur=${() => set(null)}
     onInput=${e => { const x = e.target.value; set(x); const n = parseFloat(x); on(Number.isFinite(n) && n >= 0 ? (int ? Math.floor(n) : n) : null) }} />`
 }

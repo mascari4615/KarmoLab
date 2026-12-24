@@ -8,7 +8,7 @@ import { shuffle } from '../lib/rand.mjs'
 import DATA from '../data/quizshow.mjs'
 import { LATE } from '../lib/late.mjs'
 
-const base = () => shuffle(DATA).map(l => { const { t, a } = readLine(l); return item(t, { a }) })
+const base = () => shuffle(DATA).map(l => { const { t, a } = readLine(l); return item(t, { a, mix: true }) })
 const good = q => !!q.t.trim() && answers(q)[0].length > 0
 const nextOf = s => s.qs.find(q => good(q) && !s.used[q.id])
 const none = { phase: 'ready', q: null, opt: null, no: 0, used: {}, tried: {}, got: {}, names: [], hit: 0, score: {}, rank: false, rang: false, endsAt: 0 }
@@ -63,9 +63,10 @@ export default {
   },
 
   acts: ({ get, set }) => {
-    const ask = q => { const s = get(); if (q && good(q)) set({ ...none, q, opt: choices(q), used: { ...s.used, [q.id]: 1 }, no: s.no + 1, phase: 'open', score: s.score, endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 }) }
+    const ask = q => { const s = get(); if (q && good(q)) set({ ...none, qs: s.qs, q, opt: choices(q), used: { ...s.used, [q.id]: 1 }, no: s.no + 1, phase: 'open', score: s.score, endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 }) }
     return {
-      next: () => ask(nextOf(get())),
+      // 낼 문제가 하나도 없으면 기본 문제를 뒤에 붙임
+      next() { if (!get().qs.some(good)) set({ qs: [...get().qs, ...base()], used: {} }); ask(nextOf(get())) },
       pick: ask,
       close: () => set({ phase: 'done' }),
       rank: () => set({ rank: !get().rank }),
@@ -82,15 +83,15 @@ export default {
   side: { icon: 'list', tip: '문제' },
   Side: ({ s, act, close }) => html`<${Panel} title="문제" n=${s.qs.length} close=${close} acts=${[
     s.qs.length ? { icon: 'shuffle', tip: '섞기', on: act.mix } : { icon: 'book', tip: '기본 문제', on: act.base },
-    { icon: 'trash', tip: '비우기', on: act.clear, off: !s.qs.length },
+    { icon: 'trash', tip: '모두 지우기', on: act.clear, off: !s.qs.length },
   ]}><${Sheet} s=${s} act=${act} /><//>`,
   bar(s, a) {
     const opts = [
       { label: '점수', v: s.mode, seg: [['first', '첫 정답만'], ['all', '맞힌 사람 모두']], on: mode => a.set({ mode }) },
-      { label: '시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초'], [0, '없음']], on: secs => a.set({ secs }) },
     ]
-    const back = { icon: 'reset', tip: '처음부터', on: a.again }
-    if (s.phase === 'ready') return { main: { label: '시작', on: a.next, off: !nextOf(s) }, opts }
+    const back = { icon: 'reset', tip: '처음으로', on: a.again }
+    if (s.phase === 'ready') return { main: { label: '시작', on: a.next }, opts }
     if (s.phase === 'open') return { left: [back], main: { label: '정답 공개', on: a.close }, opts }
     const scored = Object.keys(s.score).length > 0
     const main = nextOf(s) ? { label: '다음 문제', on: a.next } : s.rank || !scored ? { label: '새 퀴즈', on: a.again } : { label: '순위', on: a.rank }
@@ -114,7 +115,7 @@ export default {
     const cols = n > 3 && !S.tall ? 2 : 1
     const low = n ? Math.min(S.ah * .58, Math.ceil(n / cols) * (S.mini ? 92 : 190)) : 0
     const top = S.ah - low - (n ? (S.mini ? 24 : 50) : 0)
-    return html`<${Frame} area cls="t-quizshow" title=${`문제 ${v.no}`} side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} left=${n ? '채팅에 번호' : '채팅에 정답'} right=${v.mode === 'all' && v.hit > 0 && `${v.hit.toLocaleString('ko-KR')}명 정답`}>
+    return html`<${Frame} area cls="t-quizshow" title=${`문제 ${v.no}`} side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} say=${n ? '채팅에 번호' : '채팅에 정답'} right=${v.mode === 'all' && v.hit > 0 && `${v.hit.toLocaleString('ko-KR')}명 정답`}>
       <div class="q pin" key=${v.no} style=${`height:${u(top)}`}><${Text} value=${v.t} w=${S.bw} h=${top} max=${S.h * .27} lh=${1.16} /></div>
       ${n > 0 && html`<div class="opt"><${Rows} w=${S.bw} h=${low} cols=${cols} max=${S.mini ? 64 : 124} rows=${v.opt.map((t, i) => ({ id: i, n: i + 1, t }))} /></div>`}
     <//>`

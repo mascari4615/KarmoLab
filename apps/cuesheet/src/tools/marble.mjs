@@ -3,24 +3,24 @@ import { html, Frame, Win, Rows, Field, u, fit, px, item, items, useStage, useLi
 import { KINDS, MOST, HALF, TAIL, WIDE, bend, course, plan, show, shown, slots, span } from '../lib/marble.mjs'
 import { newSeed, randInt, sample, shuffle } from '../lib/rand.mjs'
 import { FONT, width100 } from '../lib/fit.mjs'
+import { fill } from '../lib/eg.mjs'
 
 const HINT = ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리']
 const HOLD = 450   // 누르고 바닥이 열리기까지
-const CALM = 40    // 이보다 많으면 등수가 너무 자주 바뀜. 이름을 미끄러뜨리지 않고 바로 바꿈
 
 /** '새벽고래*3' -> ['새벽고래', 3] */
 export function read(t) {
   const m = /^(.*?\S)\s*[*＊×]\s*(\d{1,3})$/.exec(t.trim())
   return m ? [m[1], Math.min(MOST, +m[2])] : [t.trim(), 1]
 }
-/** 하나도 안 쓰고 출발하면 흐리게 보이던 예시가 그대로 구슬 */
-const own = list => (list.some(x => x.t.trim()) ? list : HINT.map((t, i) => ({ ...(list[i] ?? item()), t })))
+const roll = list => list.flatMap(x => { const [t, n] = read(x.t); return t ? Array(n).fill(t) : [] })
+const own = list => fill(list, HINT, roll(list).length)
 /** 구슬마다 이름 하나 */
-export const marbles = list => own(list).flatMap(x => { const [t, n] = read(x.t); return t ? Array(n).fill(t) : [] })
+export const marbles = list => roll(own(list))
 const lay = kind => ({ kind: kind === 'any' ? KINDS[randInt(KINDS.length)] : kind, seed: newSeed() })
 const rank = (s, n) => (s.pick === 'first' ? 1 : s.pick === 'last' ? n : Math.min(s.nth, n))
 const tag = s => (s.pick === 'first' ? '1등' : s.pick === 'last' ? '꼴등' : s.nth + '등')
-const fill = people => (people.length > MOST ? sample(people, MOST) : people).map(p => item(p.t))
+const crew = people => (people.length > MOST ? sample(people, MOST) : people).map(p => item(p.t))
 
 /** 이름은 출발 번호에 무작위로 붙임. 물리는 번호만 알아서 어느 자리가 유리하든 이름에는 안 남음 */
 function race(s, map, tries) {
@@ -35,7 +35,7 @@ export default {
   id: 'marble',
   save: ['title', 'items', 'pick', 'nth', 'kind'],
   // map 다음 판의 코스, run 도는 판 (보이는 것만), order 들어온 순서. 출발할 때 진행 화면이 정한 것이 정본
-  init: room => ({ title: '', items: room?.people?.length > 1 ? fill(room.people) : items('', '', '', '', ''), pick: 'first', nth: 3, kind: 'any', map: lay('any'), phase: 'edit', run: null, order: [], all: false }),
+  init: room => ({ title: '', items: room?.people?.length > 1 ? crew(room.people) : items('', '', '', '', ''), pick: 'first', nth: 3, kind: 'any', map: lay('any'), phase: 'edit', run: null, order: [], all: false }),
   demo: () => {
     const s = { title: '치킨 받을 사람', items: items('새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '고요한펭귄', '졸린너구리', '민트수달'), pick: 'first', nth: 3, kind: 'any', map: lay('any'), phase: 'run', all: false }
     const r = race(s, s.map, 6)
@@ -56,7 +56,7 @@ export default {
   acts: ({ get, set, room }) => ({
     items: list => set({ items: list }),
     kind: kind => set({ kind, map: lay(kind) }),
-    fill: () => set(s => ({ ...s, items: fill(room.get().people), phase: 'edit', run: null, order: [] })),
+    fill: () => set(s => ({ ...s, items: crew(room.get().people), phase: 'edit', run: null, order: [] })),
     start() {
       const s = get()
       if (s.phase === 'run' || marbles(s.items).length < 2) return
@@ -83,7 +83,7 @@ export default {
 
   Stage({ v, act }) {
     const S = useStage()
-    const title = html`<${Field} v=${v} act=${act} k=title hint="누구를 뽑을까" max=${24} cls="cut" />`
+    const title = html`<${Field} v=${v} act=${act} k=title def="구슬 레이스" max=${24} cls="cut" />`
     if (v.phase === 'done' && !v.list) return html`<${Win} cls="t-marble" t=${v.win} title=${title} side=${html`<span class="d2">${v.tag}</span>`} />`
     if (v.phase === 'done') return html`<${Frame} area cls="t-marble" title=${title}><${Order} v=${v} /><//>`
     return html`<${Frame} area cls=${'t-marble ' + v.phase} title=${title} side=${html`<span class="d2">${v.tag} 뽑기</span>`} left=${v.run?.all > MOST && `${v.run.all.toLocaleString('ko-KR')}개 가운데 ${MOST}개`}><${Track} v=${v} act=${act} S=${S} /><//>`
@@ -98,12 +98,9 @@ export default {
 .t-marble .rk em, .t-marble .rk span { position: absolute; top: 0; white-space: nowrap; }
 .t-marble .rk em { font-style: normal; color: var(--fg2); }
 .t-marble .rk .inv { inset: 0; }
-.t-marble .rk .nm { transition: transform .2s var(--ease); animation: rk .16s; letter-spacing: -.03em; }
-.t-marble .rk.calm .nm, .t-marble .rk .now { transition: none; animation: none; }
+.t-marble .rk span { letter-spacing: -.03em; }
 .t-marble .rk.many em { font-size: .74em; }
 .t-marble .rws.many em { font-size: .92em; letter-spacing: -.04em; }
-.t-marble .rws.many .t { padding-left: .4em; }
-@keyframes rk { from { opacity: .3; } }
 `),
 }
 
@@ -118,11 +115,15 @@ function Track({ v, act, S }) {
   const lx = S.tall ? 0 : W + (S.mini ? 62 : 132)
   const ly = S.tall ? H - top + 40 : 0
   const [w, h] = [S.bw - lx, S.ah - ly]
+  // 방송 화면은 굴릴 수 없음. 넘치면 온 줄까지만 보이고 남은 수
+  const names = act ? v.items : own(v.items).filter(x => x.t.trim())
+  const fits = Math.max(2, Math.floor(h / ((S.mini ? 34 : 48) * 1.35)))
+  const list = act || names.length <= fits ? names : names.slice(0, fits - 1)
   return html`<i ref=${way} class="way" style=${`left:${u(-S.pad)};top:${u(-top)};height:${u(S.h)}`} />
     <${Board} v=${v} act=${act} way=${way} onTop=${setFive} style=${`left:0;top:${u(-top)};width:${u(W)};height:${u(H)}`} W=${W} H=${H} fade=${top} />
     <div class="to" style=${`left:${u(lx)};top:${u(ly)};width:${u(w)};height:${u(h)}`}>${v.phase === 'edit'
-      ? html`<${Rows} rows=${v.items.map((x, i) => ({ id: x.id, t: x.t, bind: act && L.bind(x, i), hint: HINT[i] ?? '이름' }))} w=${w} h=${h} max=${S.mini ? 52 : 84} add=${act && L.add} edit=${{ max: 30 }} />`
-      : html`<${Ranks} rows=${five} w=${w} h=${h} calm=${v.run?.names.length > CALM} />`}</div>`
+      ? html`<${Rows} rows=${[...list.map((x, i) => ({ id: x.id, t: x.t, bind: act && L.bind(x, i), hint: HINT[i] ?? '이름' })), ...(list.length < names.length ? [{ id: 'more', t: `외 ${names.length - list.length}개`, dim: true }] : [])]} w=${w} h=${h} max=${S.mini ? 52 : 84} add=${act && L.add} edit=${{ max: 30 }} />`
+      : html`<${Ranks} rows=${five} w=${w} h=${h} />`}</div>`
 }
 
 /** 가장 작게 써도 넘치는 이름은 줄임표로 */
@@ -133,8 +134,9 @@ function trim(t, box) {
   return a.join('').trim() + '…'
 }
 
-/** 달리는 동안의 다섯. 번호와 띠는 그대로 있고 이름만 자리를 바꿈. 띠에 드는 이름은 바로 앉아 띠가 안 비고, 나가는 이름은 경계에서 뒤집힘 */
-function Ranks({ rows, w, h, calm }) {
+/** 달리는 동안의 다섯. 번호와 띠는 그대로 있고 이름만 자리를 바꿈
+ *  미끄러뜨리지 않고 바로 바꿈. 등수가 자주 바뀌어 두 이름이 겹친 채 보이는 때가 많아짐 */
+function Ranks({ rows, w, h }) {
   const S = useStage()
   if (!rows.length) return null
   const [max, min] = S.mini ? [58, 36] : [104, 52]
@@ -143,21 +145,27 @@ function Ranks({ rows, w, h, calm }) {
   const num = fs * (rows.at(-1).n > 99 ? 1.75 : rows.at(-1).n > 9 ? 1.6 : 1.05)
   const lap = S.tall ? S.pad : S.mini ? 24 : 36   // 띠가 글 왼쪽으로 나가는 폭. 오른쪽은 화면 끝까지
   const all = html`${rows.map(r => html`<em key=${r.n} style=${`left:${u(lap)};transform:translateY(${u((r.n - rows[0].n) * rowH)})`}>${r.n}</em>`)}
-    ${rows.map(r => ({ ...r, y: r.n - rows[0].n, t: trim(r.t, ((w - num) / (fs * .56)) * 98) })).sort((a, b) => a.id - b.id).map(r => html`<span key=${'t' + r.id} class=${r.on ? 'nm now' : 'nm'} style=${`left:${u(lap + num)};font-size:${u(fit(r.t, w - num, fs, fs * .55, 600, -.03))};transform:translateY(${u(r.y * rowH)})`}>${r.t}</span>`)}`
+    ${rows.map(r => ({ ...r, y: r.n - rows[0].n, t: trim(r.t, ((w - num) / (fs * .56)) * 98) })).sort((a, b) => a.id - b.id).map(r => html`<span key=${'t' + r.id} style=${`left:${u(lap + num)};font-size:${u(fit(r.t, w - num, fs, fs * .55, 600, -.03))};transform:translateY(${u(r.y * rowH)})`}>${r.t}</span>`)}`
   const y = Math.max(0, rows.findIndex(r => r.on)) * rowH
-  // 오르내리는 이름끼리 스치므로 겹침 검사에서 뺌
-  return html`<div class=${'rk' + (rows.at(-1).n > 99 ? ' many' : '') + (calm ? ' calm' : '')} data-over style=${`left:${u(-lap)};width:${u(w + lap + S.pad)};height:${u(rowH * rows.length)};font-size:${u(fs)};line-height:${u(rowH)}`}>
+  // 띠 안팎으로 두 벌 그리므로 겹침 검사에서 뺌
+  return html`<div class=${'rk' + (rows.at(-1).n > 99 ? ' many' : '')} data-over style=${`left:${u(-lap)};width:${u(w + lap + S.pad)};height:${u(rowH * rows.length)};font-size:${u(fs)};line-height:${u(rowH)}`}>
     ${all}<div class="inv" aria-hidden="true" style=${`clip-path:inset(${u(y + 4)} 0 calc(100% - ${u(y + rowH - 4)}) 0)`}>${all}</div></div>`
 }
 
-/** 들어온 순서 전부 */
+/** 들어온 순서 전부. 방송 화면은 굴릴 수 없어 들어가는 데까지만. 뽑힌 하나는 늘 보임 */
 function Order({ v }) {
   const S = useStage()
   const n = v.list.length
   const cols = S.tall ? (n > 12 ? 2 : 1) : n <= 5 ? 1 : n <= 14 ? 2 : S.mini ? 2 : n <= 30 ? 3 : 4
   const cw = (S.bw - (cols - 1) * 96) / cols
-  const fs = Math.max(S.mini ? 34 : 48, Math.min(104, (S.ah / Math.ceil(n / cols)) * .56))
-  return html`<${Rows} rows=${v.list.map((t, i) => ({ id: i, n: i + 1, t: trim(t, ((cw - fs * (n > 99 ? 2 : n > 9 ? 1.6 : 1.05)) / (fs * .56)) * 98), on: i === v.k - 1 }))} w=${S.bw} h=${S.ah} cols=${cols} cls=${n > 99 ? 'many' : ''} />`
+  const lo = S.mini ? 34 : 48
+  const fs = Math.max(lo, Math.min(104, (S.ah / Math.ceil(n / cols)) * .56))
+  const row = (t, i) => ({ id: i, n: i + 1, t: trim(t, ((cw - fs * (n > 99 ? 2 : n > 9 ? 1.6 : 1.05)) / (fs * .56)) * 98), on: i === v.k - 1 })
+  const fits = Math.max(2, Math.floor(S.ah / (lo * 1.35))) * cols
+  const all = v.list.map(row)
+  const far = v.k > fits - 1
+  const list = !S.live || n <= fits ? all : [...all.slice(0, fits - (far ? 2 : 1)), ...(far ? [all[v.k - 1]] : []), { id: 'more', t: `외 ${n - fits + 1}개`, dim: true }]
+  return html`<${Rows} rows=${list} w=${S.bw} h=${S.ah} cols=${cols} cls=${n > 99 ? 'many' : ''} />`
 }
 
 const COLOR = ['bg', 'fg', 'fg2', 'fg3', 'line', 'w2', 'key', 'on']
@@ -372,10 +380,10 @@ function labels(g, { R, c, S, W, H, names, k, M, XX, YY, r, zoom, fade }) {
     const fs = size(i)
     const t = short(names[i])
     const [dx, dy] = places(r, wide(i), fs)[M.side[i]]
-    // 사라지는 중인 이름이 다른 이름에 닿으면 바로 비킴
+    // 사라지는 중인 이름이 다른 이름이나 판 끝에 닿으면 바로 비킴
     if (!want.has(i)) {
       const [a, b, e] = [XX(i) + dx, YY(i) + dy, wide(i) / 2]
-      if (boxes.some(q => a - e < q[2] && a + e > q[0] && b - fs * .5 < q[3] && b + fs * .5 > q[1])) { M.on[i] = 0; continue }
+      if (a - e < 0 || a + e > W || boxes.some(q => a - e < q[2] && a + e > q[0] && b - fs * .5 < q[3] && b + fs * .5 > q[1])) { M.on[i] = 0; continue }
     }
     const [x, y] = [XX(i) + dx - fs * .02, YY(i) + dy + fs * .04]
     g.globalAlpha = M.on[i]

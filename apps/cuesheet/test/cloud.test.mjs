@@ -5,7 +5,7 @@ import { word, layout } from '../src/lib/cloud.mjs'
 import WORDS from '../src/data/cloud.mjs'
 
 const wide = t => [...t].reduce((a, c) => a + (c === ' ' ? .2 : .83), 0)
-const go = async set => { const t = await open('cloud'); if (set) t.act.set(set); assert.equal(t.press(), '받기 시작'); return t }
+const go = async set => { const t = await open('cloud'); if (set) t.act.set(set); assert.equal(t.press(), '시작'); return t }
 const tops = t => t.view.words.map(x => [x.t, x.n])
 
 test('같은 말로 묶기: 띄어쓰기, 부호, 웃음소리 무시. 명령, 주소, 긴 글은 뺌', () => {

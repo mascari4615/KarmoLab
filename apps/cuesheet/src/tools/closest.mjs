@@ -1,7 +1,9 @@
-// 가까운 숫자. 저마다 숫자 하나를 내고, 정답을 열면 가까운 순으로 줄을 섬
+// 가까운 숫자 맞히기. 저마다 숫자 하나를 내고, 정답을 열면 가까운 순으로 줄을 섬
 import { html, Frame, Edit, Secret, Text, Win, Rows, Num, u, fit, useStage, px } from '../kit/ui.mjs'
 import { fakeName } from '../lib/chat.mjs'
+import { width100 } from '../lib/fit.mjs'
 import { nearest, readNumber, spread } from '../lib/closest.mjs'
+import { titleFit } from '../lib/title.mjs'
 
 const HINT = '이번 판 몇 킬 할까'
 const say = (n, unit) => n.toLocaleString('ko-KR') + unit
@@ -74,13 +76,15 @@ export default {
 
   Stage({ v, act, s }) {
     const S = useStage()
-    if (v.phase === 'show') return html`<${Win} title=${v.title} t=${say(v.ans, v.unit)} sub=${v.hit > 0 && `${v.hit}명 적중`} />`
+    if (v.phase === 'show') return html`<${Win} title=${Quest(S, v)} t=${say(v.ans, v.unit)} sub=${v.hit > 0 && `${v.hit}명 적중`} />`
     if (v.phase === 'rank') return html`<${Rank} v=${v} />`
     const edit = v.phase === 'edit'
     const H = S.tall ? Math.min(S.ah, S.bw * 1.35) : S.ah
     const fs = S.mini ? 52 : 84
     const long = { style: `max-width:${u(S.bw * .5)}` }
-    return html`<${Frame} area cls="t-closest" title=${html`<span class="d2">${v.phase === 'wait' ? '마감' : v.phase === 'open' ? '채팅에 숫자' : ''}</span>`} side=${v.size > 0 && html`<${Num} v=${v.size} />명`} left=${v.over && '넘으면 탈락'}>
+    // 넘으면 탈락은 칠 숫자를 바꾸는 규칙이라 작은 판에서도 보임
+    const name = !v.over ? '가까운 숫자 맞히기' : S.mini || S.tall ? '넘으면 탈락' : '가까운 숫자 맞히기, 넘으면 탈락'
+    return html`<${Frame} area cls="t-closest" title=${name} say="채팅에 숫자" side=${v.phase === 'wait' && '마감'} right=${v.size > 0 && html`<${Num} v=${v.size} />명`}>
       <div class="q" style=${`height:${u(H)}`}>
         <${Text} value=${v.title} on=${edit && act && (x => act.set({ title: x.replace(/\n/g, ' ') }))} hint=${HINT} w=${S.bw} h=${H * (S.mini ? .42 : .46)} max=${S.h * .25} lh=${1.14} len=${60} />
         <div class="a" style=${`top:${u(H * (S.mini ? .44 : .5))};font-size:${u(fs)}`}>${act ? html`<${Secret} value=${s.ans} on=${ans => act.set({ ans })} max=${16} ...${long} /><${Edit} value=${s.unit} on=${unit => act.set({ unit })} hint=${v.title ? '단위' : '킬'} max=${8} />` : (v.unit || v.title) && html`<span class="d3">?</span>${v.unit}`}</div>
@@ -115,7 +119,7 @@ export default {
 function Dots({ v, h }) {
   const S = useStage()
   const { sp } = v
-  const fs = S.mini ? 32 : 48
+  const fs = S.mini ? 34 : 48
   const plot = h - fs * 1.5
   if (!sp) return html`<div class="spr" style=${`height:${u(h)}`}><div class="plot" style=${`height:${u(plot)}`} /></div>`
   const n = sp.bins.length
@@ -126,8 +130,9 @@ function Dots({ v, h }) {
   const each = Math.max(1, top / room)
   const x = i => (n === 1 ? 50 : ((d / 2 + (S.bw - d) * (i / (n - 1))) / S.bw) * 100)
   const at = x(sp.at)
-  const label = say(sp.mid, v.unit)
-  const half = ((fs * label.length * .4) / S.bw) * 100
+  // 강조한 기둥이 정답으로 읽히지 않게 이름을 붙임
+  const label = '가운데 ' + say(sp.mid, v.unit)
+  const half = ((width100(label, 600, -.03) / 200 + .36) * fs / S.bw) * 100
   const mid = Math.max(half, Math.min(100 - half, at))
   const ends = n > 1 ? [say(sp.lo, ''), say(sp.hi, '')] : []
   const wide = t => ((fs * (t.length * .6 + .8)) / S.bw) * 100
@@ -139,13 +144,17 @@ function Dots({ v, h }) {
   </div>`
 }
 
+/** 결과 화면의 제목 자리에 놓는 질문 */
+const Quest = (S, v, side) => html`<span class="cut" style=${titleFit(S, v.title, { side })}>${v.title}</span>`
+
 /** 가까운 순. 맨 앞 한 사람만 큰 띠로 뒤집힘 */
 function Rank({ v }) {
   const S = useStage()
   const [one, ...rest] = v.top
   const ans = say(v.ans, v.unit)
-  if (!one) return html`<${Win} title=${v.title} side=${ans} t="전원 탈락" />`
-  if (!rest.length) return html`<${Win} title=${v.title} side=${ans} t=${one.t} sub=${one.d ? `${say(one.n, v.unit)}, ${diff(one.d)}` : '적중'} />`
+  const title = Quest(S, v, ans)
+  if (!one) return html`<${Win} title=${title} side=${ans} t="전원 탈락" />`
+  if (!rest.length) return html`<${Win} title=${title} side=${ans} t=${one.t} sub=${one.d ? `${say(one.n, v.unit)}, ${diff(one.d)}` : '적중'} />`
   const list = rest.slice(0, S.mini ? 3 : S.tall ? 8 : 6)
   const cols = S.mini || S.tall || list.length < 4 ? 1 : 2
   const h1 = S.ah * (S.mini ? .36 : S.tall ? .15 : .36)
@@ -153,7 +162,7 @@ function Rank({ v }) {
   // 이름 옆에 낸 답과 차이가 앉을 자리를 빼고 맞춤
   const fs2 = h1 * (S.tall ? .4 : .34)
   const tail = fs2 * (diff(one.d).length * .66 + (one.d ? say(one.n, v.unit).length * .4 : 0) + 1)
-  return html`<${Frame} area cls="t-closest" title=${html`<span class="cut">${v.title}</span>`} side=${ans} left=${v.out > 0 && `넘겨서 ${v.out}명 탈락`} right=${`${v.size.toLocaleString('ko-KR')}명`}>
+  return html`<${Frame} area cls="t-closest" title=${title} side=${ans} left=${v.out > 0 && `넘겨서 ${v.out}명 탈락`} right=${`${v.size.toLocaleString('ko-KR')}명`}>
     <div class="one inv" style=${`height:${u(h1)};font-size:${u(fs2)}`}><span class="big" style=${`font-size:${u(fit(one.t, S.bw - tail, h1 * .66))}`}>${one.t}</span>${one.d !== 0 && html`<small>${say(one.n, v.unit)}</small>`}<b>${diff(one.d)}</b></div>
     <div class="rest"><${Rows} w=${S.bw} h=${S.ah - h1 - gap} cols=${cols} max=${Math.min(S.h * .1, S.bw * .08)} rows=${list.map((p, i) => ({ id: p.id, t: p.t, sub: p.d && !S.mini ? say(p.n, v.unit) : null, r: diff(p.d) }))} /></div>
   <//>`

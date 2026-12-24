@@ -3,6 +3,8 @@ import { jamo, plain } from './words.mjs'
 
 /** 차례. a 왼쪽 b 오른쪽, 작은 글자는 밴 큰 글자는 픽 */
 export const LOL = 'abababABBAABbabaBAAB'
+/** 먼저 하는 쪽이 오른쪽이면 차례의 두 편을 바꿈. 진영과 첫 픽을 따로 고르는 대회 */
+export const flip = (steps, on) => (on ? [...steps].map(c => ({ a: 'b', b: 'a', A: 'B', B: 'A' })[c]).join('') : steps)
 
 /** 맵 n 개로 best 판. 두 번 밴, 픽, 나머지 밴을 하고 하나가 남음 */
 export function mapSteps(n, best) {

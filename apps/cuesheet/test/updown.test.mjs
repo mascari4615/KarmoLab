@@ -43,7 +43,9 @@ test('무작위 정답은 늘 범위 안', async () => {
 test('직접 넣은 정답이 범위 밖이면 못 시작, 범위를 고치면 됨', async () => {
   const t = await ready('500')
   assert.equal(t.press(), null)
-  t.act.hi('1000'); assert.equal(t.press(), '시작')
+  assert.equal(t.bar().main.label, '정답이 범위 밖')
+  t.act.hi('1,000'); assert.equal(t.s.hi, 1000)
+  assert.equal(t.press(), '시작')
   assert.equal(t.s.ans, 500)
 })
 test('범위: 글자는 버리고 거꾸로 적으면 바로 세움. 같은 수면 못 시작', async () => {

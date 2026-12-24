@@ -14,7 +14,7 @@ test('묶음마다 40개, 겹치는 질문 없음, 부호와 느낌표 없음', 
 test('열자마자 질문이 하나 떠 있고 누를 때마다 바뀜', async () => {
   const t = await open('topics')
   assert.ok(PACKS.light.list.includes(t.view.q))
-  assert.equal(t.view.title, '가볍게')
+  assert.equal(t.view.title, '', '묶음 이름은 방송에 안 나감')
   const was = t.view.q
   assert.equal(t.press(), '다음 질문')
   assert.notEqual(t.view.q, was)
@@ -32,7 +32,6 @@ test('묶음을 바꿨다가 돌아와도 나온 것은 안 나옴', async () =>
   const t = await open('topics')
   const was = t.view.q
   t.act.pack('if')
-  assert.equal(t.view.title, '만약에')
   assert.ok(PACKS.if.list.includes(t.view.q))
   t.act.pack('light')
   assert.notEqual(t.view.q, was)
@@ -94,7 +93,9 @@ test('아주 긴 답과 질문', async () => {
   t.act.take()
   t.say('가', '가나다라'.repeat(500), { at: 1e6 })
   assert.ok(t.view.box[0].t.length <= 40)
+  assert.equal(t.room.taking('topics'), true)
   t.act.set({ q: '' })
+  assert.equal(t.room.taking('topics'), false)
   t.say('나', '질문이 없을 때', { at: 2e6 })
   assert.equal(t.view.box.length, 1)
 })

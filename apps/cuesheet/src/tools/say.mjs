@@ -1,5 +1,5 @@
 // 채팅 띄우기. 흐르는 채팅은 옆 판에만, 고른 한마디만 방송 화면에 크게
-import { html, Text, Panel, useStage, useState, useEffect, useRef, fit, fitPara, u, px } from '../kit/ui.mjs'
+import { html, Frame, Text, Panel, useStage, useState, useEffect, useRef, fit, fitPara, u, px } from '../kit/ui.mjs'
 import { randInt } from '../lib/rand.mjs'
 import LINES from '../data/say.mjs'
 
@@ -7,19 +7,22 @@ const FEED = 120
 const PAST = 10
 const NEAR = 30e3
 const LONG = 300
-const GHOST = '오늘 방송 레전드네'
+// 채팅이 아직 없을 때 자리와 크기를 보는 글
+const SAMPLE = { id: 0, t: '채팅이 이렇게 뜸', name: '예시' }
 
-/** 아무거나에서 고를 만한 말. 명령과 이미 띄운 말은 빼고, 방금 온 것이 없으면 그 앞에서 */
+/** 아무 말 띄우기에서 고를 만한 말. 명령과 이미 띄운 말은 빼고, 방금 온 것이 없으면 그 앞에서. 다 띄웠으면 지금 것만 빼고 다시 */
 function some(s, now) {
   const seen = new Set(s.past.map(x => x.id))
-  const l = s.feed.filter(x => !x.t.startsWith('!') && !seen.has(x.id))
+  const all = s.feed.filter(x => !x.t.startsWith('!'))
+  const rest = all.filter(x => !seen.has(x.id))
+  const l = rest.length ? rest : all.filter(x => x.id !== s.past[0]?.id)
   const near = l.filter(x => now - x.at <= NEAR)
   return near.length ? near : l.slice(-20)
 }
 
 export default {
   id: 'say',
-  // feed 흐르는 채팅 { id, t, name, at }, no 마지막 번호, cur 띄운 말, past 띄웠던 말, name 이름 보이기, secs 저절로 내려가는 시간 (0 은 안 내림)
+  // feed 흐르는 채팅 { id, t, name, at }, no 마지막 번호, cur 띄운 말, past 띄웠던 말, name 이름 보이기, secs 자동으로 내려가는 시간 (0 은 없음)
   init: () => ({ feed: [], no: 0, cur: null, past: [], name: true, secs: 0 }),
   demo() {
     const now = Date.now()
@@ -43,19 +46,19 @@ export default {
 
   // 채팅이 늘 흐르므로 되돌리기에 안 남김. 다시 띄우기는 옆 판의 띄웠던 말로
   acts: ({ get, set, sfx }) => ({
-    show(x) { set(s => ({ ...s, cur: { ...x, at: Date.now() }, past: [x, ...s.past.filter(p => p.id !== x.id)].slice(0, PAST) }), false); sfx.pop() },
-    any() { const l = some(get(), Date.now()); if (l.length) this.show(l[randInt(l.length)]) },
+    show(x) { set(s => ({ ...s, cur: { ...x, at: Date.now() }, past: x.id ? [x, ...s.past.filter(p => p.id !== x.id)].slice(0, PAST) : s.past }), false); sfx.pop() },
+    any() { const l = some(get(), Date.now()); this.show(l.length ? l[randInt(l.length)] : get().past[0] ?? SAMPLE) },
     down: () => set({ cur: null }, false),
     pick: p => set(p, false),
   }),
   bar(s, a) {
     const off = !some(s, Date.now()).length
     return {
-      main: s.cur ? { label: '내리기', on: a.down } : { label: '아무거나', on: () => a.any(), off },
-      right: [s.cur && { icon: 'shuffle', tip: '아무거나', on: () => a.any(), off }],
+      main: s.cur ? { label: '내리기', on: a.down } : { label: '아무 말 띄우기', on: () => a.any() },
+      right: [s.cur && { icon: 'shuffle', tip: '다른 말 띄우기', on: () => a.any(), off }],
       opts: [
         { label: '이름 보이기', v: s.name, on: name => a.pick({ name }) },
-        { label: '저절로 내려감', v: s.secs, seg: [[0, '안 내림'], [10, '10초'], [30, '30초']], on: secs => a.pick({ secs }) },
+        { label: '자동으로 내리기', v: s.secs, seg: [[0, '없음'], [10, '10초'], [30, '30초']], on: secs => a.pick({ secs }) },
       ],
     }
   },
@@ -69,7 +72,8 @@ export default {
     if (v.cur) kept.current = v.cur
     useEffect(() => { if (v.cur || !kept.current) return; const t = setTimeout(() => { kept.current = null; up(n => n + 1) }, 300); return () => clearTimeout(t) }, [!v.cur])
     const x = kept.current
-    if (!x) return act ? html`<${One} S=${S} t=${GHOST} cls="d3" />` : html`<div class="say-off" />`
+    // 방송 화면은 비어 있음. 진행 화면에도 떠 있는 말처럼 보이는 큰 글자를 두지 않음
+    if (!x) return act ? html`<${Frame} title=${html`<span class="d3">채팅을 누르면 크게 뜸</span>`} />` : html`<div class="say-off" />`
     return html`<${One} key=${x.id + '.' + x.at} S=${S} t=${x.t} name=${x.name} cls=${'inv flip grow' + (v.cur ? '' : ' gone')} />`
   },
 

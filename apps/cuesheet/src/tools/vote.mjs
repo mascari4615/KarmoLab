@@ -1,9 +1,11 @@
 // 투표. 채팅에 번호나 이름을 치면 한 표
 import { html, Frame, Field, TimeEdit, Num, Remain, Rows, u, fit, useStage, useList, item, items, px } from '../kit/ui.mjs'
-import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
+import { castVote, countVotes, leaders, readChoice } from '../lib/tally.mjs'
+import { shares } from '../lib/share.mjs'
 import { LATE } from '../lib/late.mjs'
 import { toDraw } from '../lib/hand.mjs'
 import { blanks } from '../lib/blank.mjs'
+import { titleFit } from '../lib/title.mjs'
 
 const words = s => s.opts.map(o => o.t)
 /** 막대 길이. 1등이 늘 절반 넘게 차서 차이가 멀리서도 보임. 정확한 값은 숫자로 */
@@ -62,7 +64,7 @@ export default {
     return { main: { label: '시작', on: a.start, off: filled(s).length < 2 }, opts }
   },
   line(v) {
-    const pct = percents(v.counts)
+    const pct = shares(v.counts)
     const top = v.hide ? [] : leaders(v.counts)
     // 다섯 칸을 넘으면 앞선 넷만. 자리는 원래 순서대로
     const keep = v.opts.length > 5 ? pct.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]) : null
@@ -74,10 +76,10 @@ export default {
     const S = useStage()
     const edit = v.phase === 'edit'
     const L = useList(v.opts, act?.opts, { max: 20, fixed: !edit })
-    const pct = percents(v.counts)
+    const pct = shares(v.counts)
     const top = v.hide ? [] : leaders(v.counts)
     const max = Math.max(...pct)
-    const title = html`<${Field} v=${v} act=${act} k=title ...${act && edit ? { hint: '무엇을 고를까' } : { def: '투표' }} max=${40} cls="cut" />`
+    const title = html`<${Field} v=${v} act=${act} k=title ...${act && edit ? { hint: '무엇을 고를까' } : { def: '투표' }} max=${40} cls="cut" style=${titleFit(S, v.title.trim() || '무엇을 고를까', { say: '채팅에 번호', side: '0:00' })} />`
     const who = v.n > 0 && html`<${Num} v=${v.n} />명`
     if (v.phase === 'done' && top.length === 1) return html`<${Result} v=${v} i=${top[0]} pct=${pct} title=${title} who=${who} />`
     const side = v.phase === 'open' ? v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />` : edit ? html`<${TimeEdit} secs=${v.secs} on=${act?.secs} />` : top.length > 1 && '동점'
@@ -91,7 +93,7 @@ export default {
     })).filter((_, i) => keep.includes(i))
     if (most < v.opts.length) rows.push({ id: 'more', n: '', t: `외 ${v.opts.length - most}개`, dim: true, p: 0, r: '' })
     return html`<${Frame} area title=${title} say="채팅에 번호" side=${side} right=${who}>
-      <${Rows} w=${S.bw} h=${S.ah} cols=${v.opts.length > 6 && !S.tall ? 2 : 1} gap=${S.mini ? 56 : 96} max=${S.tall ? 150 : 132} short add=${edit && act && v.opts.length < 20 && L.add} rows=${rows} />
+      <${Rows} w=${S.bw} h=${S.ah} cols=${v.opts.length > 6 && !S.tall ? 2 : 1} gap=${S.mini ? 56 : 96} max=${S.tall ? 190 : 132} short add=${edit && act && v.opts.length < 20 && L.add} rows=${rows} />
     <//>`
   },
   css: px(`

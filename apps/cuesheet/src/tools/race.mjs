@@ -2,6 +2,7 @@
 import { html, Frame, Call, Win, Rows, Field, u, fit, px, items, useStage, useList, useEffect, useRef } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { cmd, plain } from '../lib/words.mjs'
+import { fill } from '../lib/eg.mjs'
 
 const MAX = 12
 const HORSES = 8
@@ -12,7 +13,7 @@ const CROWD = 3      // 응원이 1초에 이보다 몰리면 한 걸음이 줄�
 
 /** 앞선 순. 같은 자리면 먼저 온 쪽 */
 export const ranked = runs => runs.map((r, i) => ({ ...r, i })).sort((a, b) => b.n - a.n || a.at - b.at || a.i - b.i)
-const horses = list => { const a = list.filter(x => x.t.trim()); return a.length ? a : list.slice(0, HINT.length).map((x, i) => ({ ...x, t: HINT[i] })) }
+const horses = list => fill(list, HINT).filter(x => x.t.trim())
 /** 채팅에 들어 있는 말 이름. 여럿이면 앞에 나온 것, 겹치면 긴 것 */
 export function cheered(text, runs) {
   const t = plain(text)
@@ -43,7 +44,8 @@ export default {
       runs: list.map(r => ({ id: r.id, t: r.t, p: Math.min(1, r.n / s.goal) })), top: ranked(s.runs).find(r => r.n > 0)?.id ?? null }
   },
 
-  open: s => s.phase === 'join' || (s.phase === 'run' && !s.endAt),
+  // 자리가 다 차면 더 안 받음
+  open: s => (s.phase === 'join' && s.runs.length < MAX) || (s.phase === 'run' && !s.endAt),
   chat(s, m) {
     if (s.phase === 'join') {
       if (cmd(m.text, s.word) === null || s.runs.length >= MAX || s.runs.some(r => r.id === m.id)) return s
@@ -81,7 +83,7 @@ export default {
   acts: ({ get, set, sfx }) => {
     const run = runs => set({ phase: 'run', runs: lineUp(runs), hits: {}, pace: { r: 0, at: 0 }, endAt: 0, all: false })
     return {
-      horses: list => set({ horses: list }),
+      horses(list) { this.set({ horses: list }) },
       mode: mode => set({ mode, phase: 'idle', runs: [], all: false }),
       join: () => set(s => ({ ...s, word: s.word.trim() || WORD, phase: 'join', runs: [], all: false })),
       home: () => set({ phase: 'idle', runs: [], all: false }),
@@ -97,26 +99,25 @@ export default {
       { label: '거리', v: s.goal, seg: [[20, '짧게'], [40, '보통'], [80, '길게']], on: goal => a.set({ goal }) },
     ].filter(Boolean)
     if (s.phase === 'join') return { main: { label: '출발', on: a.run, off: s.runs.length < 2 }, left: [{ icon: 'reset', tip: '처음으로', on: a.home }], opts }
-    if (s.phase === 'run') return { main: { label: '끝내기', on: a.close, off: s.endAt > 0 }, opts }
+    if (s.phase === 'run') return { main: { label: '그만', on: a.close, off: s.endAt > 0 }, opts }
     if (s.phase === 'done') return { main: { label: '한 번 더', on: a.run }, left: [s.mode === 'join' ? { icon: 'people', tip: '다시 모으기', on: a.join } : { icon: 'edit', tip: '이름 고치기', on: a.home }], right: [{ icon: 'list', tip: '순위', hot: s.all, on: a.list }], opts }
     return { main: s.mode === 'join' ? { label: '모집 시작', on: a.join } : { label: '출발', on: a.run, off: horses(s.horses).length < 2 }, opts }
   },
   line: v => (v.phase === 'done' ? [{ v: v.runs[0].t, on: true }] : v.phase === 'run' ? [...v.runs].sort((a, b) => b.p - a.p).slice(0, 4).map(r => ({ t: r.t, p: r.p, on: r.id === v.top }))
-    : v.mode === 'join' ? [{ t: '채팅에', v: v.word }, v.runs.length > 0 && { t: '참가', v: v.runs.length + '명' }] : v.horses.map((x, i) => ({ t: x.t.trim() || HINT[i] })).filter(x => x.t)),
+    : v.mode === 'join' ? [{ t: '채팅에 ' + v.word, on: v.phase === 'join' }, v.runs.length > 0 && { t: '참가', v: v.runs.length + '명' }] : horses(v.horses).slice(0, 5).map(x => ({ t: x.t }))),
 
   Stage({ v, act }) {
     const S = useStage()
     const two = !S.tall && v.runs.length > (S.mini ? 5 : 8)   // 순위가 한 줄로 다 안 들어가면 두 단. 띠는 뺌
     const L = useList(v.horses, act?.horses, { max: HORSES })
     useEcho(v, act)
-    const note = html`<${Field} v=${v} act=${act} k=title hint="무엇을 걸고 달릴까" max=${24} cls="cut" />`
+    const note = html`<${Field} v=${v} act=${act} k=title def="채팅 레이스" max=${24} cls="cut" />`
     if (v.phase === 'done' && !v.all) return html`<${Win} t=${v.runs[0].t} title=${note} />`
     if (v.phase === 'done') return html`<${Frame} area title=${note}><${Rows} rows=${v.runs.map((r, i) => ({ id: r.id, n: i + 1, t: r.t, p: two ? null : Math.max(.002, r.p), on: i === 0 }))} w=${S.bw} h=${S.ah} cols=${two ? 2 : 1} /><//>`
-    if (v.phase === 'idle' && v.mode === 'cheer') return html`<${Frame} area title=${note}><${Rows} rows=${v.horses.map((x, i) => ({ id: x.id, t: x.t, bind: act && L.bind(x, i), hint: HINT[i] ?? '이름' }))} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} add=${act && L.add} edit=${{ max: 12 }} /><//>`
+    if (v.phase === 'idle' && v.mode === 'cheer') return html`<${Frame} area title=${note}><${Rows} rows=${(act ? v.horses : horses(v.horses)).map((x, i) => ({ id: x.id, t: x.t, bind: act && L.bind(x, i), hint: HINT[i] ?? '이름' }))} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} add=${act && L.add} edit=${{ max: 12 }} /><//>`
     if (!v.runs.length) return html`<${Frame} title=${note}><${Call} v=${v} act=${act} hint=${WORD} /><//>`
     const join = v.phase === 'join'
-    return html`<${Frame} cls="t-race" title=${join ? html`<span class="cut"><span class="d2">채팅에</span> ${v.word}</span>` : note} side=${join && `${v.runs.length} / ${MAX}`}
-      left=${join ? v.title : v.mode === 'join' ? '채팅을 칠 때마다 앞으로' : '채팅에 이름을 치면 앞으로'}><${Lanes} v=${v} /><//>`
+    return html`<${Frame} cls="t-race" title=${note} say=${join ? '채팅에 ' + v.word : v.mode === 'join' ? '채팅 칠 때마다 앞으로' : '채팅에 이름'} side=${join && `${v.runs.length} / ${MAX}`}><${Lanes} v=${v} /><//>`
   },
   css: px(`
 .t-race .goal { position: absolute; width: var(--bar); background: var(--fg3); transition: background-color .3s; }

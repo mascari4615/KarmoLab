@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { pull } from '../src/tools/tug.mjs'
+import { LATE } from '../src/lib/late.mjs'
 
 const later = ms => Date.now() + ms
 
@@ -47,7 +48,7 @@ test('팽팽하면 끝에 안 닿고, 사람이 많아도 같은 비율이면 �
 test('시간이 다 되면 앞선 쪽이 이기고 그 뒤 채팅은 안 셈', async () => {
   const t = await open('tug')
   t.press(); t.say('가', '1'); t.say('나', '1'); t.say('다', '2')
-  t.tick(later(31e3))
+  t.tick(later(30e3 + LATE))
   assert.deepEqual([t.s.phase, t.s.side], ['done', 0])
   t.say('라', '2'); t.say('마', '2')
   assert.deepEqual(t.view.n, [2, 1])
@@ -55,7 +56,7 @@ test('시간이 다 되면 앞선 쪽이 이기고 그 뒤 채팅은 안 셈', a
 test('비긴 채 시간이 다 되면 연장. 먼저 앞서는 쪽이 이김', async () => {
   const t = await open('tug')
   t.press(); t.say('가', '1'); t.say('나', '2')
-  t.tick(later(31e3))
+  t.tick(later(30e3 + LATE))
   assert.deepEqual([t.s.phase, t.s.last], ['open', true])
   t.tick(later(99e3))
   assert.equal(t.s.phase, 'open')
@@ -97,4 +98,13 @@ test('방송 화면에는 누가 어느 쪽인지 안 감. 2,000명도 셈', asy
   assert.deepEqual([t.view.n, t.view.size], [[1000, 1000], 2000])
   assert.ok(!JSON.stringify(t.view).includes('긴사람'))
   assert.ok(JSON.stringify(t.view).length < 400)
+})
+test('시간이 0 이 된 뒤 몇 초까지 온 표도 셈. 늦게 보는 시청자 몫', async () => {
+  const t = await open('tug')
+  t.press(); t.say('가', '1')
+  t.tick(later(30e3 + LATE - 500))
+  assert.equal(t.s.phase, 'open')
+  t.say('나', '2'); t.say('다', '2')
+  t.tick(later(30e3 + LATE))
+  assert.deepEqual([t.s.phase, t.s.side, t.view.n], ['done', 1, [1, 2]])
 })

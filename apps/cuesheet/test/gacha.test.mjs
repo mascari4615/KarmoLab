@@ -4,7 +4,7 @@ import { open } from './room.mjs'
 import { percents, rare, pct, readLine } from '../src/lib/gacha.mjs'
 
 const it = (...l) => l.map(([t, w, n = null], i) => ({ id: 'i' + i, t, w, n }))
-const go = async (items, more) => { const t = await open('gacha'); t.act.set({ ...(items && { items: it(...items) }), ...more }); assert.equal(t.press(), '열기'); return t }
+const go = async (items, more) => { const t = await open('gacha'); t.act.set({ ...(items && { items: it(...items) }), ...more }); assert.equal(t.press(), '받기 시작'); return t }
 const got = t => t.s.log.map(x => x.t)
 
 test('확률: 합이 100이 아니어도 비율로, 이름 없는 것과 0은 안 나옴', async () => {
@@ -15,14 +15,23 @@ test('확률: 합이 100이 아니어도 비율로, 이름 없는 것과 0은 �
   assert.equal(n('가') + n('나'), 2000)
   assert.ok(Math.abs(n('가') / 2000 - .25) < .05, String(n('가')))
 })
-test('수량이 다하면 빠지고, 다 나가면 저절로 닫힘', async () => {
+test('수량이 다하면 빠지고, 다 나가면 자동으로 닫힘', async () => {
   const t = await go([['치킨', 90, 1], ['커피', 10, 2]])
   for (const x of ['가', '나', '다', '라', '마']) t.say(x, '!뽑기')
   assert.deepEqual(got(t).sort(), ['치킨', '커피', '커피'])
   assert.equal(t.s.phase, 'idle')
-  assert.equal(t.press(), null)
-  t.bar().left[0].on()
-  assert.equal(t.press(), '열기')
+  assert.equal(t.press(), '처음부터')
+  assert.deepEqual([t.s.phase, t.s.log.length, t.s.given], ['open', 0, {}])
+  for (const x of ['가', '나', '다', '라', '마']) t.say(x, '!뽑기')
+  assert.deepEqual(got(t).sort(), ['치킨', '커피', '커피'])
+})
+test('목록을 다 지우고 눌러도 예시로 시작. 제목을 비우면 방송에도 도구 이름', async () => {
+  const t = await open('gacha')
+  t.act.set({ items: [], title: '' })
+  assert.equal(t.press(), '받기 시작')
+  t.say('가', '!뽑기')
+  assert.equal(t.s.log.length, 1)
+  assert.equal(t.s.title, '')
 })
 test('한 사람 한 번, 1분마다, 계속', async () => {
   const at = Date.now()
@@ -37,7 +46,7 @@ test('명령이 아니면 안 나오고, 닫으면 안 받음', async () => {
   t.say('가', '뽑기'); t.say('가', '!뽑기장'); t.say('가', '안녕')
   assert.equal(t.s.log.length, 0)
   t.say('가', '!뽑기 제발'); assert.equal(t.s.log.length, 1)
-  assert.equal(t.press(), '닫기')
+  assert.equal(t.press(), '마감')
   t.say('나', '!뽑기'); assert.equal(t.s.log.length, 1)
 })
 test('귀한 것: 5% 이하. 고르게 나눈 긴 목록은 아님', async () => {
@@ -69,6 +78,8 @@ test('방송 화면에는 확률과 남은 수량이 안 감', async () => {
 test('붙여넣기: 이름, 확률, 수량을 막대, 탭, 쉼표로', async () => {
   assert.deepEqual(readLine('치킨 | 1% | 3개'), { t: '치킨', w: 1, n: 3 })
   assert.deepEqual(readLine('커피\t2.5'), { t: '커피', w: 2.5, n: null })
+  assert.deepEqual(readLine('치킨, 콜라'), { t: '치킨, 콜라', w: 10, n: null })
+  assert.deepEqual(readLine('치킨, 콜라, 1.5%, 2개'), { t: '치킨, 콜라', w: 1.5, n: 2 })
   assert.deepEqual(readLine('꽝'), { t: '꽝', w: 10, n: null })
   assert.deepEqual([pct(12.5), pct(33.333), pct(.02), pct(.0001), pct(0)], ['12.5%', '33.3%', '0.02%', '0.01%', '0%'])
   const t = await open('gacha')

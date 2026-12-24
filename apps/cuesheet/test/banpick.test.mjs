@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
-import { LOL, mapSteps, find } from '../src/lib/banpick.mjs'
-import { CHAMPS } from '../src/data/banpick.mjs'
+import { LOL, mapSteps, flip, find } from '../src/lib/banpick.mjs'
+import { CHAMPS, MAPS, ALL } from '../src/data/banpick.mjs'
 import { hits, ban, side } from '../src/tools/banpick.mjs'
 
 const names = CHAMPS.map(x => x.t)
@@ -110,14 +110,14 @@ test('스무 번이면 끝. 끝난 뒤에는 안 받음', async () => {
   assert.equal(t.s.done.length, 20)
 })
 
-test('피어리스는 지난 판에 고른 것만 막음. 밴한 것은 풀림', async () => {
+test('피어리스는 앞 세트에서 고른 것만 막음. 밴한 것은 풀림', async () => {
   const t = await open('banpick')
   t.act.set({ fearless: true })
   t.press()
   fill(t)
   const [bans, picks] = [[], []]
   t.s.done.forEach((x, i) => (ban(LOL[i]) ? bans : picks).push(x))
-  assert.equal(t.press(), '다음 판')
+  assert.equal(t.press(), '다음 세트')
   assert.equal(t.s.no, 2)
   assert.deepEqual(t.view.past, picks)
   t.press()
@@ -205,9 +205,9 @@ test('맵 3판. 고른 차례가 세트 차례, 남은 하나가 마지막', asy
   t.act.mode('map')
   t.act.set({ a: '새벽팀', b: '노을팀' })
   t.press()
-  for (const m of ['어센트', '바인드', '헤이븐', '로터스', '스플릿', '선셋']) t.act.choose(m)
+  for (const m of ['서밋', '바인드', '헤이븐', '로터스', '어비스', '선셋']) t.act.choose(m)
   assert.equal(t.s.phase, 'done')
-  assert.deepEqual(t.view.sets, [{ t: '헤이븐', by: 0 }, { t: '로터스', by: 1 }, { t: '아이스박스' }])
+  assert.deepEqual(t.view.sets, [{ t: '헤이븐', by: 0 }, { t: '로터스', by: 1 }, { t: '코로드' }])
   assert.equal(t.press(), '새 밴픽')
   assert.deepEqual([t.s.phase, t.s.no], ['ready', 1])
 })
@@ -282,4 +282,47 @@ test('보기 상태에서 주 버튼을 누르면 바로 픽', async () => {
   assert.equal(t.press(), '픽')
   assert.equal(t.s.done[10], '블리츠크랭크')
   assert.ok(t.d.line(t.view, t.room.get()).length <= 5)
+})
+
+test('첫 픽을 레드로 하면 차례의 두 편이 바뀜. 맵도 먼저 밴하는 편을 고름', async () => {
+  assert.equal(flip('abAB', 0), 'abAB')
+  assert.equal(flip('abAB', 1), 'baBA')
+  const t = await open('banpick')
+  t.bar().opts.find(o => o?.label === '첫 픽').on(1)
+  t.press()
+  const seen = [...t.s.steps]
+  assert.equal(side(seen[0]), 1)
+  assert.equal(seen.findIndex(c => c === 'B') < seen.findIndex(c => c === 'A'), true)
+  assert.equal(seen.filter(c => c === 'A').length, 5)
+  t.act.mode('map')
+  assert.equal(t.bar().opts.some(o => o?.label === '첫 밴'), true)
+  assert.equal(t.view.steps, 'baBAba')
+  t.act.mode('free')
+  assert.equal(t.bar().opts.some(o => /^첫/.test(o?.label)), false)
+})
+
+test('두 팀으로 나누고 이름을 지었으면 그 이름으로. 처음으로 돌아가면 다시 최근 팀', async () => {
+  const t = await open('banpick')
+  const team = names => t.room.set({ tools: { ...t.room.get().tools, team: { phase: 'done', at: Date.now(), names, teams: [[], []] } } })
+  team([])
+  assert.deepEqual([t.view.ha, t.view.hb], ['블루', '레드'])
+  team(['김팀', '이팀'])
+  assert.deepEqual([t.view.ha, t.view.hb], ['김팀', '이팀'])
+  t.press()
+  assert.deepEqual([t.s.a, t.s.b], ['김팀', '이팀'])
+  t.act.zero()
+  team(['박팀', '최팀'])
+  assert.deepEqual([t.s.a, t.view.ha], ['', '박팀'])
+  t.act.swap()
+  assert.deepEqual([t.s.a, t.s.b], ['최팀', '박팀'])
+  // 직접 쓴 이름은 처음으로 돌아가도 남음
+  t.act.set({ a: '내 팀' })
+  t.press(); t.act.zero()
+  assert.equal(t.s.a, '내 팀')
+})
+
+test('처음 맵은 일곱, 나온 맵은 모두 이름이 다름', () => {
+  assert.equal(MAPS.length, 7)
+  assert.equal(new Set(ALL).size, ALL.length)
+  assert.ok(find('ㄹㅋ', CHAMPS).slice(0, 2).some(x => x.t === '로크'))
 })
