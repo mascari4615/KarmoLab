@@ -3,9 +3,14 @@ let ac;
 let out;
 let hush = false;
 let hiss;
+let woke = 0;
+/** 손댄 김에 소리를 켬. 기기가 막아 두었으면 쌓지 않고 버림. 쌓인 소리가 한꺼번에 터지지 않게 */
+const off = () => !ac || hush || document.hidden || (ac.state !== 'running' && performance.now() - woke > 1500);
 export function wake() {
+  woke = performance.now();
   try {
     if (!ac) {
+      unlock();
       ac = new AudioContext();
       out = ac.createDynamicsCompressor();
       const g = ac.createGain();
@@ -18,12 +23,25 @@ export function wake() {
     ac.resume();
   } catch { /* 소리 없는 기기 */ }
 }
+/** 아이폰은 손댈 때 한 번 말해 둬야 그 뒤로 목소리가 나옴 */
+function unlock() {
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  } catch { /* 목소리 없는 기기 */ }
+}
+export function doze(on) {
+  try {
+    if (on) { ac?.suspend(); speechSynthesis.cancel(); } else ac?.resume();
+  } catch { /* 소리 없는 기기 */ }
+}
 export function mute(v) {
   hush = v;
   if (v) try { speechSynthesis.cancel(); } catch { /* 목소리 없는 기기 */ }
 }
 export function tone(f, to, t, v = 0.3, type = 'square', delay = 0) {
-  if (!ac || hush) return;
+  if (off()) return;
   const o = ac.createOscillator();
   const g = ac.createGain();
   const n = ac.currentTime + delay;
@@ -37,7 +55,7 @@ export function tone(f, to, t, v = 0.3, type = 'square', delay = 0) {
   o.stop(n + t);
 }
 export function noise(t, v = 0.3, cut = 2000, delay = 0) {
-  if (!ac || hush) return;
+  if (off()) return;
   const s = ac.createBufferSource();
   const g = ac.createGain();
   const f = ac.createBiquadFilter();
@@ -62,7 +80,7 @@ export const fx = {
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f, i === 3 ? 0.5 : 0.13, 0.26, 'square', i * 0.11)),
 };
 export function shout(s, i) {
-  if (hush) return;
+  if (hush || document.hidden) return;
   try {
     const u = new SpeechSynthesisUtterance(s);
     u.lang = 'ko-KR';

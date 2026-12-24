@@ -27,7 +27,7 @@ const wait = (q, t, fast, slow) => {
 
 const mom = {
   title: ['엄마 몰래', '이불 속에서', '게임하기!'],
-  how: '아무 버튼이나 마구 눌러. 엄마가 문 열 때 누르면 반 넘게 날아간다!',
+  how: '아무 버튼이나 마구 눌러라! 엄마가 보면 멈춰라.',
   keys: ['딸깍', '딸깍', '딸깍'],
   unit: '판',
   dur: 10,
@@ -56,7 +56,11 @@ const mom = {
   },
   bot(s, t, d, q) {
     const m = mom.look(d, t);
-    if (m && t > m.warn + 0.55 - q.skill * 0.3 && q.r() > 0.03) return -1;
+    if (m && q.seen !== m.warn) {
+      q.seen = m.warn;
+      q.miss = q.r() < 0.4 - q.skill * 0.4; // 정신이 팔려 못 봄. 한 번 볼 때마다 한 번만 정함
+    }
+    if (m && !q.miss && t > m.warn + 0.55 - q.skill * 0.3) return -1;
     return wait(q, t, 0.11, 0.2) ? int(q.r, 3) : -1;
   },
 };
@@ -84,7 +88,7 @@ const parcel = {
   press(s, b, t, d) {
     s.to = b;
     if (d.seq[s.i] === b) {
-      s.i += 1;
+      s.i = (s.i + 1) % d.seq.length;
       add(s, 1, t);
     } else s.stun = t + 0.6;
   },
@@ -98,13 +102,14 @@ const ramen = {
   unit: '점',
   dur: 8,
   make: (r, k) => ({ line: [0, 1, 2].map(() => 0.5 + r() * 0.38), rate: [0, 1, 2].map(() => (0.24 + r() * 0.26) * k) }),
-  init: () => ({ on: [-1, -1, -1], lv: [0, 0, 0], end: [0, 0, 0], pts: [0, 0, 0] }),
+  init: () => ({ on: [-1, -1, -1], lv: [0, 0, 0], end: [0, 0, 0], pts: [0, 0, 0], stop: [] }),
   level: (s, i, t, d) => (s.end[i] || s.on[i] < 0 ? s.lv[i] : (t - s.on[i]) * d.rate[i]),
   tick(s, t, d) {
     for (let i = 0; i < 3; i += 1) {
       if (s.on[i] < 0 || s.end[i] || ramen.level(s, i, t, d) < 1.06) continue;
       s.lv[i] = 1.06;
       s.end[i] = 2; // 넘침
+      s.stop[i] = s.on[i] + 1.06 / d.rate[i];
     }
   },
   press(s, b, t, d) {
@@ -115,6 +120,7 @@ const ramen = {
     }
     s.lv[b] = ramen.level(s, b, t, d);
     s.end[b] = 1;
+    s.stop[b] = t;
     s.pts[b] = Math.max(0, Math.round(100 - Math.abs(s.lv[b] - d.line[b]) * 420));
     add(s, s.pts[b], t);
   },
@@ -157,7 +163,7 @@ const snack = {
       s.stun = t + 0.6;
     } else if (o.every((n, j) => n === s.n[j])) {
       s.n = [0, 0, 0];
-      s.i += 1;
+      s.i = (s.i + 1) % d.list.length;
       add(s, 1, t);
     }
   },
@@ -193,9 +199,9 @@ const price = {
     s.pick = b;
     if (d.list[s.i].ans === b) add(s, 1, t);
     else s.stun = t + 0.8;
-    s.i += 1;
+    s.i = (s.i + 1) % d.list.length;
   },
-  bot: (s, t, d, q) => (wait(q, t, 0.62, 1.2) ? (q.r() < 0.12 ? int(q.r, 3) : d.list[s.i].ans) : -1),
+  bot: (s, t, d, q) => (wait(q, t, 1.1, 2) ? (q.r() < 0.12 ? int(q.r, 3) : d.list[s.i].ans) : -1),
 };
 
 const meat = {
@@ -204,7 +210,7 @@ const meat = {
   keys: ['왼쪽 고기', '가운데 고기', '오른쪽 고기'],
   unit: '점',
   dur: 11,
-  make: (r, k) => ({ cook: [0, 1, 2].map((i) => Array.from({ length: 16 }, (_, j) => (1.5 + r() * 1.5 + (j ? 0 : i * 0.5)) / k)) }),
+  make: (r, k) => ({ cook: [0, 1, 2].map((i) => Array.from({ length: 32 }, (_, j) => (1.5 + r() * 1.5 + (j ? 0 : i * 0.5)) / k)) }),
   init: () => ({ n: [0, 0, 0], from: [0, 0, 0], say: ['', '', ''], sayAt: [-9, -9, -9] }),
   prog: (s, i, t, d) => (t - s.from[i]) / d.cook[i][s.n[i]],
   next(s, i, t, word) {
@@ -215,8 +221,7 @@ const meat = {
   },
   tick(s, t, d) {
     for (let i = 0; i < 3; i += 1) {
-      const burnt = s.from[i] + d.cook[i][s.n[i]] * 1.5;
-      if (t >= burnt) meat.next(s, i, burnt, '숯');
+      for (let burnt; t >= (burnt = s.from[i] + d.cook[i][s.n[i]] * 1.5);) meat.next(s, i, burnt, '숯');
     }
   },
   press(s, b, t, d) {
@@ -374,7 +379,7 @@ const shoe = {
 
 const mosquito = {
   title: ['아빠 얼굴에', '모기 앉았다', '때려라!'],
-  how: '모기가 앉은 자리를 찰싹! 헛손질하면 아빠가 깬다',
+  how: '모기가 앉은 자리를 찰싹! 흰 나방은 놔둬라.',
   keys: ['왼쪽 볼', '이마', '오른쪽 볼'],
   unit: '마리',
   dur: 11,

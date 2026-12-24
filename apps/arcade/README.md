@@ -4,15 +4,43 @@
 
 - `src/games.mjs` 게임 열 개의 규칙과 봇. 같은 씨앗과 같은 누름이면 어디서나 같은 결과
 - `src/party.mjs` 방의 진행 (제목, 요령, 하기, 결과, 시상대), 하트와 부활
-- `src/draw.mjs` 그림, `src/sound.mjs` 소리, `src/app.mjs` 화면과 입력과 연결
-- `worker/index.mjs` 방 서버. Durable Object 하나가 방 하나. 누름만 주고받고 점수는 서버가 매김
+- `src/draw.mjs` 게임마다의 장면, `src/art.mjs` 와 `src/art/` 그림 조각, `src/sound.mjs` 소리, `src/app.mjs` 화면과 입력과 연결
+- `worker/index.mjs` 방 서버. 방은 전부 Durable Object 하나 안에. 누름만 주고받고 점수는 서버가 매김
 
-게임을 더할 때: `games.mjs` 에 규칙, `draw.mjs` 의 `S` 에 같은 이름의 그림. 시험이 나머지를 봄. 새 글자는 `app.mjs` 의 `LETTERS` 에.
+그림은 미술관 명화를 오려 붙인 것. 인물과 배경은 원본 그대로 쓰고, 그림에 없는 물건 (컵라면, 게임기) 만 그 그림의 붓결로 만들어 끼움. 코드로 그린 캐릭터, 둥근 상자, 외곽선은 넣지 않음. 움직임은 오려 붙인 것답게 뚝뚝 끊김 (초당 12번)
+
+게임을 더할 때: `games.mjs` 에 규칙, `draw.mjs` 의 `S` 에 같은 이름의 장면, `WORKS` 에 제목 화면과 작품 이름. 시험이 나머지를 봄. 새 글자는 `app.mjs` 의 `LETTERS` 에.
 
 시험
 
 - `npm test` 규칙, 봇 솜씨 차이, 진행, 글자
+- `npm run serve` 를 켠 뒤 `node test/room.mjs http://localhost:8824/` 끊김, 자리, 쏟아붓는 연결, 방 마흔 개
 - `npm run serve` 를 켠 뒤 `node test/screen.mjs http://localhost:8824/ <사진 폴더>` 브라우저 셋이 한 방에서. 끝에 `full` 을 붙이면 시상대까지
 - `node test/gallery.mjs http://localhost:8824/ <사진 폴더>` 게임마다 그림
+- `node test/card.mjs` 링크 미리보기 그림 `src/card.jpg` 를 다시 구움. 첫 화면을 고친 뒤
 
 배포: main 반영 때 자동 (`.github/workflows/deploy-arcade.yml`), 주소 `arcade.mascari4615.com`.
+
+배포하면 하던 경기는 끊김 (방이 새 판으로 바로 바뀌고, 열려 있던 화면은 스스로 새로 받음). 사람 없을 때 올릴 것.
+
+## 그림 출처
+
+전부 미술관이 CC0 또는 Public Domain 으로 공개한 것 (2026-12-25 작품 페이지와 API 로 확인). 새로 더할 때도 이 표시가 있는 것만.
+
+| 조각 | 작품 | 소장 |
+|---|---|---|
+| kitchen, table, maid, stream, t_ramen1~3, p1, h1 | 페르메이르, 우유 따르는 하녀 | Rijksmuseum SK-A-2344 |
+| dad_sleep, dad_wake, hand, t_mos3, p2, h2 | 프란스 할스, 유쾌한 술꾼 | Rijksmuseum SK-A-135 |
+| p6, h6 | 얀 아셀레인, 위협받는 백조 | Rijksmuseum SK-A-4 |
+| room, board, b1 | 반 고흐, 침실 | Art Institute of Chicago 1926.417 |
+| gogh, gogh_sleep, t_mom2, p0, h0 | 반 고흐, 자화상 (1887) | Art Institute of Chicago 1954.326 |
+| roulin, t_mom3, b0, b2, p3, h3 | 반 고흐, 룰랭 부인 | The Met 1996.435 |
+| p4, h4 | 프란스 할스, 말레 바베 | The Met 71.76 |
+| p5, h5 | 도슈사이 샤라쿠, 오타니 오니지 | The Met JP2822 |
+| yell, fist1, fist2, front, p7, h7 | 조제프 뒤크뢰, 하품하는 자화상 | Getty 71.PA.56 |
+| gnat | 요리스 후프나겔, 각다귀와 장미 | Getty 86.MV.527.45 |
+| moth | 얀 반 케설, 나비와 벌레와 까치밥 | Getty (object 103R6G) |
+| halo | 아치 액자의 금박 | The Met 1975.1.42b |
+| f0~f4 | 액자 | The Met 1975.1.2349, .2549, .2351, .2122, .2297 |
+
+`c0~c2`, `c0f~c2f` (컵라면) 와 `console` (게임기) 은 직접 만듦.
