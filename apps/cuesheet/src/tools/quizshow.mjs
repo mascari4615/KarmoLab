@@ -15,6 +15,7 @@ const none = { phase: 'ready', q: null, opt: null, no: 0, used: {}, tried: {}, g
 
 export default {
   id: 'quizshow',
+  digits: true,
   save: ['qs', 'mode', 'secs'],
   // opt 보기 / tried 고르는 문제에 이미 답한 사람 / got 이번 문제를 맞힌 사람, names 앞선 셋, hit 맞힌 수 / rank 순위 화면
   init: () => ({ qs: base(), mode: 'first', secs: 20, ...none }),

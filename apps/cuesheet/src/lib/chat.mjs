@@ -2,12 +2,15 @@
 // { p: 플랫폼, uid: 플랫폼 안의 사용자 번호, name, role: 'viewer'|'sub'|'mod', text, at, pay: 후원 금액 (원), sub: 이번에 구독한 개월 수 }
 import { seeded } from './rand.mjs'
 
+// 풀어 쓴 한글과 전각 글자는 보통 글자로, 안 보이는 글자는 뺌. 이모지를 잇는 글자는 둠
+const plain = t => String(t ?? '').normalize('NFC').replace(/[\uff01-\uff5e]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[\u115f\u1160\u3164\uffa0\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/g, '').trim()
+
 /** clean: 들어오는 글과 이름을 거르는 함수. 도구와 화면은 거른 것만 봄 */
 export function createChat(clean = t => t) {
   const subs = new Set()
   return {
     on(f) { subs.add(f); return () => subs.delete(f) },
-    emit(m) { const e = { p: 'demo', role: 'viewer', at: Date.now(), pay: 0, sub: 0, ...m }; e.name = clean(e.name); e.text = clean(e.text); e.id = `${e.p}:${e.uid}`; for (const f of subs) f(e) },
+    emit(m) { const e = { p: 'demo', role: 'viewer', at: Date.now(), pay: 0, sub: 0, ...m }; e.name = clean(plain(e.name)) || (e.name && '이름 없음'); e.text = clean(plain(e.text)); e.id = `${e.p}:${e.uid}`; for (const f of subs) f(e) },
   }
 }
 

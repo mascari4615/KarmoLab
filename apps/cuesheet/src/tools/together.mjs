@@ -28,7 +28,7 @@ export default {
     right: [{ word: '+1초', tip: '앞으로 (오른쪽 화살표)', on: () => a.move(1) }, { word: '+5초', tip: '앞으로', on: () => a.move(5) }],
     opts: [{ label: '셋 세고 시작', v: s.count, on: count => a.set({ count }) }],
   }),
-  line(v) { const now = Date.now(); return [{ t: v.title.trim() || '같이보기', v: v.phase === 'count' ? Math.max(1, Math.ceil((v.goAt - now) / 1000)) : clock(at(v, now) - 999), on: v.phase === 'count' }] },
+  line(v) { const now = Date.now(); return [{ t: v.title.trim() || '같이보기', v: v.phase === 'count' ? Math.max(1, Math.ceil((v.goAt - now) / 1000)) : clock(at(v, now), { up: true }), on: v.phase === 'count' }] },
   Stage({ v, act }) {
     const S = useStage()
     const now = useNow(v.phase === 'run' || v.phase === 'count', 100)

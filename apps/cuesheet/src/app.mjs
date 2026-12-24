@@ -1,11 +1,13 @@
 // 틀: 길 찾기, 위 줄, 무대, 조작 줄, 명단, 방송 화면
-import { html, render, useState, useEffect, useRef, useMemo, Icon, IcBtn, Stage, Band, Opt, Panel, Listing, savePic } from './kit/ui.mjs'
+import { html, render, Component, useState, useEffect, useLayoutEffect, useRef, useMemo, Icon, IcBtn, Stage, Band, Opt, Panel, Listing, savePic } from './kit/ui.mjs'
 import { stageCss } from './kit/stage-css.mjs'
 import { createRoom, actsFor } from './lib/store.mjs'
 import { createChat, practice } from './lib/chat.mjs'
 import { sift, extra } from './lib/sift.mjs'
 import { here, go, watch, link, href, query, byHash } from './lib/route.mjs'
 import { beat } from './lib/beat.mjs'
+import { claim } from './lib/host.mjs'
+import { find } from './lib/find.mjs'
 import { sfx, setVolume } from './lib/sfx.mjs'
 import { pack, restore, pickFile } from './lib/backup.mjs'
 import { download } from './lib/shot.mjs'
@@ -28,6 +30,7 @@ const LIVE = here() === 'live'
 // 저장이나 창끼리 잇기를 막아 둔 브라우저에서도 화면은 열림
 const may = f => { try { return f() } catch { return null } }
 const channel = may(() => new BroadcastChannel('cue'))
+const host = LIVE ? null : await claim('cue.host', () => channel?.postMessage({ kind: 'save' }))
 const room = createRoom({ defs, storage: LIVE ? null : may(() => localStorage), channel, role: LIVE ? 'view' : 'host' })
 let more = [null, []]
 const chat = createChat(t => { const { sift: on, bad } = room.get().look; if (more[0] !== bad) more = [bad, extra(bad)]; return on === false ? t : sift(t, more[1]) })
@@ -49,20 +52,31 @@ function paint(look) {
   setVolume(look.sound)
 }
 
+/** 도구 하나가 그리다 멈춰도 나머지는 그대로. 다른 도구로 가면 다시 그림 */
+class Safe extends Component {
+  componentDidCatch(e) { console.error(e); this.setState({ bad: true }) }
+  render({ children }, { bad }) { return bad ? null : children }
+}
+
 // 방송 화면 -------------------------------------------------------------
 /** 도구 하나를 정한 크기로. size: full 전체, mini 구석, band 한 줄 */
-const Show = ({ d, v, s, size, clear, ...rest }) => (size === 'band' && !d.line ? null : html`<${Stage} live mini=${size === 'mini'} band=${size === 'band'} cam=${s.look.cam} open=${room.taking(d.id)} trial=${s.look.practice && !!d.chat && (d.sig !== false || !!d.open?.(room.tool(d.id)))} plate=${clear ? 'clear' : 'solid'} ...${rest}>${size === 'band' ? html`<${Band} line=${d.line} v=${v} room=${s} />` : html`<${d.Stage} v=${v} />`}<//>`)
-// 물음표 뒤로 정함. mini 구석, band 한 줄, clear 배경 없음, on=timer 그 도구만. 없으면 지금 하는 도구를 따라감
+const Show = ({ d, v, s, size, clear, ...rest }) => (size === 'band' && !d.line ? null : html`<${Stage} live mini=${size === 'mini'} band=${size === 'band'} cam=${s.look.cam} open=${room.taking(d.id)} trial=${room.faking(d.id)} plate=${clear ? 'clear' : 'solid'} ...${rest}><${Safe}>${size === 'band' ? html`<${Band} line=${d.line} v=${v} room=${s} />` : html`<${d.Stage} v=${v} />`}<//><//>`)
+// 물음표 뒤로 정함. mini 구석, band 한 줄, clear 배경 없음, green 초록 바탕, on=timer 그 도구만. 없으면 지금 하는 도구를 따라감
 function Live() {
   const s = useRoom()
   const q = useMemo(query, [])
   const id = q.get('on') || s.on
   const d = useDef(id)
-  const clear = q.has('clear') || !!d?.clear
+  const green = q.has('green')
+  const clear = green || q.has('clear') || !!d?.clear
   paint(s.look)
-  useEffect(() => { if (clear) root.style.background = document.body.style.background = 'transparent' }, [clear])
   const v = s.tools[id]
-  return html`<div class="hold">${d && v && !s.look.off && html`<${Show} key=${id} d=${d} v=${v} s=${s} size=${q.has('band') ? 'band' : q.has('mini') ? 'mini' : 'full'} clear=${clear} />`}</div>`
+  const size = q.has('band') ? 'band' : q.has('mini') ? 'mini' : 'full'
+  const on = d && v && !s.look.off
+  // 가렸거나 그릴 것이 없으면 바탕도 비움. 게임 위에 빈 네모가 남지 않게
+  useEffect(() => { root.style.background = document.body.style.background = green ? '#00b140' : clear || !on ? 'transparent' : ''; root.classList.toggle('green', green) }, [clear, on])
+  useEffect(() => { document.title = `방송 화면 ${{ full: '전체', mini: '구석', band: '한 줄' }[size]}${q.get('on') && byId[id] ? ' ' + byId[id].name : ''} | 큐시트` }, [])
+  return html`<div class="hold">${on && html`<${Show} key=${id} d=${d} v=${v} s=${s} size=${size} clear=${clear} />`}</div>`
 }
 
 // 진행 화면 -------------------------------------------------------------
@@ -70,12 +84,20 @@ const actsOf = {}
 const of = id => (defs[id] && room.get().tools[id] ? acts(id) : null)
 const owe = rows => load('owe').then(d => d && acts('owe').add(rows))
 const acts = id => (actsOf[id] ??= actsFor(id, defs[id], room, { go, sfx, of, owe }))
-/** 시작한 도구는 모두 같이 돌아감. 투표를 받으면서 룰렛을 열어도 투표는 계속 */
-const each = f => { for (const id in room.get().tools) if (defs[id]) f(id, defs[id]) }
+let rest = false
+/** 위 줄에 있는 도구는 모두 같이 돌아감. 투표를 받으면서 룰렛을 열어도 투표는 계속. 위 줄에서 빼면 멈춤 */
+const each = f => { const { tools, cues, on } = room.get(); if (!rest) for (const id in tools) if (defs[id] && (id === on || cues.includes(id))) f(id, defs[id]) }
+const DIGITS = /^!?\s*\d{1,3}\s*번?$/
 function engine() {
   const tick = () => each((id, d) => d.tick && room.setTool(id, x => d.tick(x, Date.now(), room.get(), acts(id))))
   for (const id in room.get().tools) load(id)
-  chat.on(m => { each((id, d) => d.chat && room.feed(id, m)); tick() })
+  chat.on(m => {
+    // 번호로 답하는 도구가 둘 열려 있으면 지금 보는 것만 번호를 셈
+    const { on } = room.get()
+    const mine = defs[on]?.digits && defs[on].open?.(room.tool(on)) && DIGITS.test(m.text)
+    each((id, d) => d.chat && !(mine && id !== on && d.digits) && room.feed(id, m))
+    tick()
+  })
   beat(tick)
 }
 /** 지금 채팅을 받는 도구들 */
@@ -88,31 +110,47 @@ function App() {
   const [pop, setPop] = useState(null)
   const [side, setSide] = useState(null)
   const [air, setAir] = useState(false)
+  const [off, setOff] = useState(false)
+  useEffect(() => { host?.lost.then(() => { rest = true; room.rest(); setVolume(0); setOff(true) }) }, [])
   const [idle, setIdle] = useState(false)
   paint(s.look)
   const ts = d && room.tool(id)
   const act = d && acts(id)
   const bar = d?.bar?.(ts, act, s) ?? {}
+  // 명단이 있어야 하는 도구인데 비었으면 명단부터
+  const none = !!d?.needs?.(ts) && !s.people.length
+  const mains = none ? [{ label: '명단 쓰기', on: () => { setSide('people'); document.querySelector('.side[data-k=people] li input')?.focus() } }] : [bar.main].flat().filter(Boolean)
 
   // 준비물이 있는 도구는 넓은 화면에서 옆 판을 연 채로
-  useEffect(() => { setPop(null); setSide(d?.Side && d.side?.auto !== false && innerWidth > 900 ? 'tool' : null); document.title = byId[id] ? byId[id].name + ' | 큐시트' : '큐시트' }, [id, d])
+  useEffect(() => { setPop(null); setSide(x => (x === 'chat' || x === 'people' ? x : d?.Side && d.side?.auto !== false && innerWidth > 900 ? 'tool' : null)); document.title = byId[id] ? byId[id].name + ' | 큐시트' : '큐시트' }, [id, d])
   useEffect(() => { if (d) room.set({ on: id, cues: s.cues.includes(id) ? s.cues : [...s.cues, id], recent: [id, ...(s.recent ?? []).filter(x => x !== id)].slice(0, 3) }) }, [id, d])
   const on = opened().join()
   useEffect(() => (on && s.look.practice ? practice(chat, { say: (rnd, uid) => { const ids = opened(); const k = ids.includes(here()) && rnd() < .8 ? here() : ids[Math.floor(rnd() * ids.length)]; return k ? defs[k].say?.(room.tool(k), rnd, uid) : null }, rate: Math.max(...on.split(',').map(k => defs[k].rate ?? 9)), seed: Date.now() % 1e6 }) : undefined), [on, s.look.practice])
   // 단축키
+  // 두 번 눌리거나 누른 사이에 버튼이 바뀌면 (시작 -> 마감) 뒤엣것은 받지 않음. 여럿이거나 +1 이면 빠르게 눌러도 됨
+  const hit = useRef({ t: 0 })
+  const press = m => {
+    const now = Date.now()
+    if (!m || m.off || (mains.length < 2 && !/^\+/.test(m.label) && now - hit.current.t < (hit.current.id === id && hit.current.label !== m.label ? 450 : 250))) return
+    hit.current = { t: now, label: m.label, id }
+    m.on()
+  }
   const main = useRef()
-  main.current = [bar.main].flat()[0]
+  main.current = () => press(mains[0])
   useEffect(() => {
     const f = e => {
       const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName)
       const tool = () => defs[here()]?.key?.(e, acts(here()), room.tool(here())) === true
+      // 첫 화면의 글쇠는 모두 찾기로
+      if (!byId[here()] || e.keyCode === 229) return
       if (e.key === 'Escape') { if (!typing && tool()) return; setPop(null); setSide(null); setAir(false); return }
       if (typing || e.isComposing) return
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); room.undo(here()); return }
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); room.undo(document.querySelector('.side[data-k=people]') ? 'people' : here()); return }
       if (e.ctrlKey || e.metaKey || e.altKey) return
       // 도구가 쓴 글쇠면 공통 단축키는 쉼
       if (tool()) return
-      if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (main.current && !main.current.off) main.current.on() }
+      if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!e.repeat) main.current() }
+      if (e.repeat) return
       if (e.code === 'KeyF') setAir(x => !x)
       if (e.code === 'KeyB') room.set({ look: { ...room.get().look, off: !room.get().look.off } })
       if (e.code === 'PageDown' || e.code === 'PageUp') { const c = room.get().cues; const to = c[c.indexOf(here()) + (e.code === 'PageDown' ? 1 : -1)]; if (to) go(to) }
@@ -130,29 +168,37 @@ function App() {
   }, [air])
 
   useEffect(() => { document.getElementById('app').className = (air ? 'air' : '') + (idle ? ' idle' : '') })
-  if (!byId[id]) return html`<${Home} s=${s} />`
+  // 판 밖을 누르면 닫힘. 판을 여는 단추는 스스로 여닫음
+  useEffect(() => {
+    if (!pop) return
+    const f = e => { if (!e.target.closest('.pop, [aria-expanded=true]')) setPop(null) }
+    addEventListener('pointerdown', f)
+    return () => removeEventListener('pointerdown', f)
+  }, [pop])
+  if (off) return html`<header class="top"><${Mark} /></header><main class="gone"><p>다른 창에서 진행 중</p><button type="button" class="go" onClick=${() => location.reload()}>여기서 진행</button></main>`
+  const top = html`<${Top} s=${s} id=${id} pop=${pop} setPop=${setPop} side=${side} setSide=${setSide} />`
+  const common = html`${side === 'people' && html`<${People} s=${s} close=${() => setSide(null)} />`}${side === 'chat' && html`<${Chat} s=${s} close=${() => setSide(null)} />`}${pop === 'look' && html`<${Look} s=${s} />`}`
+  if (!byId[id]) return html`<${Home} s=${s} pop=${pop} setPop=${setPop} side=${side} setSide=${setSide}>${common}<//>`
   return html`
-    <${Top} s=${s} id=${id} pop=${pop} setPop=${setPop} side=${side} setSide=${setSide} />
-    <main class="hold" onPointerDown=${() => pop && setPop(null)}>
-      ${d && html`<${Stage} edit cam=${s.look.cam} open=${room.taking(id)} key=${id}><${d.Stage} v=${room.view(id)} act=${act} s=${ts} room=${s} /><//>`}
+    ${top}
+    <main class="hold">
+      ${d && html`<${Stage} edit cam=${s.look.cam} open=${room.taking(id)} key=${id}><${Safe}><${d.Stage} v=${room.view(id)} act=${act} s=${ts} room=${s} /><//><//>`}
       ${side === 'tool' && d?.Side && html`<${d.Side} v=${room.view(id)} s=${ts} act=${act} room=${s} close=${() => setSide(null)} />`}
-      ${side === 'people' && html`<${People} s=${s} close=${() => setSide(null)} />`}
-      ${pop === 'opts' && html`<div class="pop" style="left:50%;margin-left:-170px;bottom:4px" onPointerDown=${e => e.stopPropagation()}>${bar.opts.filter(Boolean).map((o, i) => html`<${Opt} key=${i} o=${o} />`)}</div>`}
+      ${common}
+      ${pop === 'opts' && bar.opts && html`<${Low}>${bar.opts.filter(Boolean).map((o, i) => html`<${Opt} key=${i} o=${o} />`)}<//>`}
       ${pop === 'kept' && html`<${Kept} s=${s} id=${id} ts=${ts} done=${() => setPop(null)} />`}
-      ${side === 'chat' && html`<${Chat} s=${s} close=${() => setSide(null)} />`}
-      ${pop === 'look' && html`<${Look} s=${s} />`}
       ${pop === 'cast' && html`<${Cast} s=${s} id=${id} d=${d} />`}
     </main>
     <footer class="bar">
       <div>${d?.Side && html`<${IcBtn} n=${d.side?.icon ?? 'list'} tip=${d.side?.tip ?? '목록'} on=${() => setSide(side === 'tool' ? null : 'tool')} open=${side === 'tool'} />`}${d?.save && html`<${IcBtn} n="folder" tip="보관함" on=${() => setPop(pop === 'kept' ? null : 'kept')} open=${pop === 'kept'} />`}${bar.left?.filter(Boolean).map(b => html`<${IcBtn} key=${b.tip} n=${b.icon} tip=${b.tip} on=${b.on} word=${b.word} hot=${b.hot} off=${b.off} />`)}
         <${IcBtn} n="undo" tip="되돌리기" on=${() => room.undo(id)} off=${!room.canUndo(id)} /></div>
-      <div class="gos">${[bar.main].flat().filter(Boolean).map((m, i) => html`<button type="button" class="go" key=${i} onClick=${m.on} disabled=${m.off}>${m.label}</button>`)}</div>
+      <div class="gos">${mains.map((m, i) => html`<button type="button" class="go" key=${i} onClick=${() => press(m)} disabled=${m.off}>${m.label}</button>`)}</div>
       <div>${bar.opts && html`<${IcBtn} n="opts" tip="설정" on=${() => setPop(pop === 'opts' ? null : 'opts')} open=${pop === 'opts'} />`}
         ${bar.right?.filter(Boolean).map(b => html`<${IcBtn} key=${b.tip} n=${b.icon} tip=${b.tip} on=${b.on} word=${b.word} hot=${b.hot} off=${b.off} />`)}</div>
     </footer>`
 }
 
-const Mark = () => html`<a class="mark" ...${link('')}>큐시트</a>`
+const Mark = () => html`<a class="mark" ...${link('')}><${Icon} n="grid" />큐시트</a>`
 /** 연 도구가 차례대로. 그대로 오늘 방송 순서 */
 function Cues({ s, id }) {
   const list = (s.cues.length || !id ? s.cues : [id]).filter(c => byId[c])
@@ -161,50 +207,66 @@ function Cues({ s, id }) {
   useEffect(() => { box.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [id])
   return html`<nav class="cues" ref=${box}>${list.map(c => html`<span key=${c}><a ...${link(c)} aria-current=${c === id ? 'page' : undefined}>${byId[c].name}</a><button type="button" aria-label=${byId[c].name + ' 빼기'} onClick=${() => drop(c)}><${Icon} n="close" /></button></span>`)}</nav>`
 }
-function Top({ s, id, pop, setPop, side, setSide }) {
+function Top({ s, id, pop, setPop, side, setSide, children }) {
   const flip = (v, set, k) => () => set(v === k ? null : k)
-  return html`<header class="top"><${Mark} /><${Cues} s=${s} id=${id} />
+  return html`<header class="top"><${Mark} /><${Cues} s=${s} id=${id} />${children}
     <${IcBtn} n="people" tip="명단" on=${flip(side, setSide, 'people')} open=${side === 'people'}>${s.people.length || ''}<//>
     <${IcBtn} n="chat" tip="채팅" on=${flip(side, setSide, 'chat')} open=${side === 'chat'} />
     <${IcBtn} n="look" tip="모양" on=${flip(pop, setPop, 'look')} open=${pop === 'look'} />
-    <${IcBtn} n=${s.look.off ? 'hide' : 'live'} hot=${s.look.off || undefined} tip=${s.look.off ? '방송 화면 가림' : '방송 화면'} on=${flip(pop, setPop, 'cast')} open=${pop === 'cast'} />
-    <${IcBtn} n="full" tip="화면만 보기 (F)" data-key="full" on=${() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))} />
+    ${id && html`<${IcBtn} n=${s.look.off ? 'hide' : 'live'} tip="방송 화면" class=${'ic' + (s.look.off ? ' inv' : '')} on=${flip(pop, setPop, 'cast')} open=${pop === 'cast'}>${s.look.off ? '가림' : ''}<//>
+    <${IcBtn} n="full" tip="화면만 보기 (F)" data-key="full" on=${() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))} />`}
   </header>`
 }
 
+/** 아래 조작 줄에서 뜨는 판. 누른 단추 위에 뜸. 글쇠로 열면 첫 칸으로 초점 */
+function Low({ cls = '', children }) {
+  const ref = useRef()
+  useLayoutEffect(() => {
+    const by = document.querySelector('footer.bar [aria-expanded=true]')
+    const el = ref.current
+    if (!by || innerWidth <= 720) return
+    const [r, box] = [by.getBoundingClientRect(), el.parentElement.getBoundingClientRect()]
+    el.style.left = Math.max(8, Math.min(box.width - el.offsetWidth - 8, r.left + r.width / 2 - box.left - el.offsetWidth / 2)) + 'px'
+    if (by === document.activeElement) el.querySelector('button, input')?.focus()
+  }, [])
+  return html`<div class=${'pop low ' + cls} ref=${ref}>${children}</div>`
+}
 /** 이름 붙여 둔 것. 매번 쓰는 룰렛, 투표를 다시 꺼냄 */
 function Kept({ s, id, ts, done }) {
   const list = s.kept[id] ?? []
-  const [name, setName] = useState(ts.title?.trim() || byId[id].name + ' ' + (list.length + 1))
+  const has = t => list.some(x => x.name === t.trim())
+  // 제목이 없으면 안 쓴 번호를 붙임. 앞에 둔 것을 말없이 덮지 않게
+  const [name, setName] = useState(() => { let n = 1; while (has(byId[id].name + ' ' + n)) n++; return ts.title?.trim() || byId[id].name + ' ' + n })
+  const [sure, setSure] = useState(null)
   const put = () => name.trim() && room.keep(id, name.trim())
-  return html`<div class="pop kept" style="left:50%;margin-left:-170px;bottom:4px" onPointerDown=${e => e.stopPropagation()}>
-    <div class="opt"><input value=${name} maxlength="40" aria-label="이름" onInput=${e => setName(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && put()} /><button type="button" onClick=${put}>저장</button></div>
-    <ul>${list.map(x => html`<li key=${x.name}><button type="button" class="txtb" onClick=${() => { room.take(id, x.name); done() }}>${x.name}</button><${IcBtn} n="close" on=${() => room.unkeep(id, x.name)} aria-label=${x.name + ' 빼기'} /></li>`)}</ul></div>`
+  return html`<${Low} cls="kept">
+    <div class="opt"><input value=${name} maxlength="40" aria-label="이름" onInput=${e => setName(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && put()} /><button type="button" onClick=${put}>${has(name) ? '바꾸기' : '저장'}</button></div>
+    <ul>${list.map(x => html`<li key=${x.name}><button type="button" class="txtb" onClick=${() => { room.take(id, x.name); done() }}>${x.name}</button>${sure === x.name ? html`<button type="button" class="yes" onClick=${() => { room.unkeep(id, x.name); setSure(null) }}>지우기</button>` : html`<${IcBtn} n="trash" on=${() => setSure(x.name)} aria-label=${x.name + ' 지우기'} />`}</li>`)}</ul><//>`
 }
 
 const SIZE = { full: 'width=1280,height=720', mini: 'width=960,height=540', band: 'width=960,height=96' }
 /** 방송에 띄울 화면 고르기. 위에 있는 그림이 그대로 나감 */
 function Cast({ s, id, d }) {
   const [size, setSize] = useState('mini')
-  const [bare, setClear] = useState(false)
-  const clear = bare || !!d?.clear
+  const [bg, setBg] = useState('')
+  const clear = !!bg || !!d?.clear
   const [only, setOnly] = useState(false)
   const at = size === 'band' && !d?.line ? 'mini' : size
-  const url = href('live') + '?' + [at !== 'full' && at, clear && 'clear', only && 'on=' + id].filter(Boolean).join('&')
+  const url = href('live') + '?' + [at !== 'full' && at, bg || (clear && 'clear'), only && 'on=' + id].filter(Boolean).join('&')
   const look = p => room.set({ look: { ...room.get().look, ...p } })
   const cam = s.look.cam
-  return html`<div class="pop cast" style="right:20px;top:4px" onPointerDown=${e => e.stopPropagation()}>
-    <div class=${'game' + (cam < 0 ? ' flip' : '')}>
+  return html`<div class="pop cast up">
+    <div class=${'game' + (cam < 0 ? ' left' : '') + (bg === 'green' ? ' green' : '')}>
       <div class=${'at ' + at}>${d && !s.look.off && html`<${Show} key=${at} d=${d} v=${room.view(id)} s=${s} size=${at} clear=${clear} />`}</div>
-      <svg class="me" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="32" r="21" /><path d="M8 100a42 40 0 0 1 84 0z" /></svg></div>
+      ${(at !== 'full' || !!cam) && html`<svg class="me" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="32" r="21" /><path d="M8 100a42 40 0 0 1 84 0z" /></svg>`}</div>
     <${Opt} o=${{ label: '크기', v: at, seg: [['full', '전체'], ['mini', '구석'], d?.line && ['band', '한 줄']].filter(Boolean), on: setSize }} />
     ${at === 'full' && html`<${Opt} o=${{ label: '캠 자리', v: Math.sign(cam), seg: [[0, '없음'], [-1, '왼쪽'], [1, '오른쪽']], on: k => look({ cam: k * (Math.abs(cam) || 480) }) }} />
       ${!!cam && html`<${Opt} o=${{ label: '캠 폭', v: Math.abs(cam), range: { min: 320, max: 720, step: 20 }, on: w => look({ cam: Math.sign(cam) * w }) }} />`}`}
-    ${!d?.clear && html`<${Opt} o=${{ label: '배경', v: clear, seg: [[false, '있음'], [true, '없음']], on: setClear }} />`}
+    ${!d?.clear && html`<${Opt} o=${{ label: '배경', v: bg, seg: [['', '있음'], ['clear', '없음'], ['green', '초록']], on: setBg }} />`}
     <${Opt} o=${{ label: '도구를 바꾸면', v: only, seg: [[false, '따라감'], [true, '그대로']], on: setOnly }} />
     <${Opt} o=${{ label: '잠깐 가리기 (B)', v: s.look.off, on: off => look({ off }) }} />
     ${!byHash() && html`<${Opt} o=${{ btn: '창으로 열기', icon: 'live', on: () => open(url, 'cue' + url.replace(/\W/g, ''), SIZE[at]) }} />`}
-    <${Opt} o=${{ btn: '그림으로 저장', icon: 'image', on: () => savePic(d.Stage, room.view(id), { name: byId[id].name, plate: clear ? 'clear' : 'solid' }) }} />
+    <${Opt} o=${{ btn: '이미지로 저장', icon: 'image', on: () => savePic(d.Stage, room.view(id), { name: byId[id].name, plate: clear ? 'clear' : 'solid', cam, ...(at === 'mini' ? { mini: true } : at === 'band' ? { line: d.line, room: s, w: 1920, h: 192 } : {}) }) }} />
   </div>`
 }
 
@@ -220,26 +282,30 @@ function Chat({ s, close }) {
   return html`<aside class="side">
     <header>채팅<b></b><${IcBtn} n="close" tip="닫기" on=${close} /></header>
     <div class="feed"><div>${said.map(m => html`<p key=${m.at + m.id}><b>${m.name}</b>${m.text}</p>`)}</div></div>
-    <footer class="plat">${PLATFORMS.map(t => html`<div class="opt" key=${t}><span>${t}</span><button type="button" disabled>연결</button></div>`)}
+    <footer class="plat"><div class="opt"><span>연결 준비 중</span><div class="soon">${PLATFORMS.map(t => html`<span key=${t}>${t}</span>`)}</div></div>
       <${Opt} o=${{ label: '연습 채팅', v: s.look.practice, on: practice => look({ practice }) }} />
       <${Opt} o=${{ label: '욕설, 링크, 번호 가리기', v: s.look.sift !== false, on: sift => look({ sift }) }} />
       ${s.look.sift !== false && html`<input class="bad" value=${s.look.bad ?? ''} placeholder="더 가릴 말, 쉼표로" aria-label="더 가릴 말" onInput=${e => look({ bad: e.target.value })} />`}</footer></aside>`
 }
 
-const KEYS = ['', '#f2561d', '#ffd21f', '#3ddc84', '#35c2ff', '#8b7bff', '#ff5c93']
+// 주황은 채팅을 받는 중이라는 표시라 띠 색에는 없음
+const KEYS = ['', '#ffd21f', '#3ddc84', '#35c2ff', '#8b7bff', '#ff5c93']
 function Look({ s }) {
   const set = p => room.set({ look: { ...room.get().look, ...p } })
   const L = s.look
-  return html`<div class="pop" style="right:20px;top:4px" onPointerDown=${e => e.stopPropagation()}>
-    <${Opt} o=${{ label: '판', v: L.theme, seg: [['dark', '어둡게'], ['light', '밝게']], on: theme => set({ theme }) }} />
-    <${Opt} o=${{ label: '띠 색', el: html`<div class="dots">${KEYS.map(k => html`<button type="button" key=${k} style=${`--c:${k || 'linear-gradient(90deg, #131416 50%, #ebebed 50%)'}`} aria-label=${k || '흑백'} aria-pressed=${L.key === k} onClick=${() => set({ key: k })} />`)}</div>` }} />
+  const [bad, setBad] = useState(false)
+  return html`<div class="pop up">
+    <${Opt} o=${{ label: '화면', v: L.theme, seg: [['dark', '어둡게'], ['light', '밝게']], on: theme => set({ theme }) }} />
+    <${Opt} o=${{ label: '강조 색', el: html`<div class="dots">${KEYS.map(k => html`<button type="button" key=${k} style=${`--c:${k || 'linear-gradient(90deg, #131416 50%, #ebebed 50%)'}`} aria-label=${k || '흑백'} aria-pressed=${L.key === k} onClick=${() => set({ key: k })} />`)}</div>` }} />
     <${Opt} o=${{ label: '소리', v: L.sound, range: { min: 0, max: 1, step: .05 }, on: sound => { set({ sound }); setVolume(sound); sfx.pop() } }} />
-    <div class="opt"><span>모든 설정</span><button type="button" onClick=${async () => download(await pack(room.get()), '큐시트.json')}>내려받기</button><button type="button" onClick=${async () => { const f = await pickFile('.json,application/json'); const x = f && (await restore(f)); if (x) { for (const id in x.tools ?? {}) await load(id); room.load(x) } }}>불러오기</button></div>
+    <div class="opt"><span>모든 설정</span><button type="button" onClick=${async () => download(await pack(room.get()), '큐시트.json')}>내려받기</button><button type="button" onClick=${async () => { const f = await pickFile('.json,application/json'); const x = f && (await restore(f)); setBad(!!f && !x); if (x) { for (const id in x.tools ?? {}) await load(id); room.load(x) } }}>불러오기</button></div>
+    ${bad && html`<p class="note">큐시트에서 내려받은 파일이 아님</p>`}
   </div>`
 }
 
-const People = ({ s, close }) => html`<${Panel} title="명단" n=${s.people.length} close=${close} acts=${[{ icon: 'trash', tip: '비우기', off: !s.people.length, on: () => room.set({ people: [] }) }]}>
-  <${Listing} list=${s.people} on=${people => room.set({ people })} hint="이름을 쓰거나 붙여넣기" /><//>`
+const setPeople = people => room.within('people', () => room.set({ people }))
+const People = ({ s, close }) => { useEffect(() => { if (innerWidth > 720) document.querySelector('.side[data-k=people] li input')?.focus() }, []); return html`<${Panel} k="people" title="명단" n=${s.people.length} close=${close} acts=${[{ icon: 'undo', tip: '되돌리기', off: !room.canUndo('people'), on: () => room.undo('people') }, { icon: 'trash', tip: '모두 지우기', off: !s.people.length, on: () => setPeople([]) }]}>
+  <${Listing} split max=${5000} list=${s.people} on=${setPeople} hint="이름을 쓰거나 붙여넣기" /><//>` }
 
 // 첫 화면 ---------------------------------------------------------------
 const quiet = new Proxy({}, { get: () => () => {} })
@@ -267,43 +333,40 @@ function Preview({ id, plate }) {
 }
 const DEMO = ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '고요한펭귄', '졸린너구리', '민트수달', '반숙호두', '우주만두', '바삭한식빵', '비오는여우', '작은해달', '느긋한오리', '하얀토끼', '숨은두더지']
 
-function Home({ s }) {
+function Home({ s, pop, setPop, side, setSide, children }) {
   const [q, setQ] = useState('')
   const [over, setOver] = useState(null)
   const [turn, setTurn] = useState(0)
-  const [pop, setPop] = useState(null)
   const box = useRef()
-  const key = t => t.replace(/\s/g, '').toLowerCase()
-  const hit = t => !q || key(t.name + ' ' + (t.alias ?? '')).includes(key(q))
-  const found = q ? TOOLS.filter(hit).sort((a, b) => key(b.name).includes(key(q)) - key(a.name).includes(key(q))) : []
+  const found = q.trim() ? find(TOOLS, q) : []
+  const none = !!q.trim() && !found.length
+  const hit = t => !q.trim() || found.includes(t)
   // 큰 줄 셋은 최근에 쓴 것. 찾는 동안에는 찾은 것
   const big = found.length ? found.slice(0, 3).map(t => t.id) : [...new Set([...(s.recent ?? []), 'wheel', 'vote', 'draw'])].filter(x => byId[x]).slice(0, 3)
   const lit = over ?? [found[0]?.id ?? big[turn % 3]]
   const cur = lit[0]
   useEffect(() => { if (over || q) return; const t = setTimeout(() => setTurn(x => x + 1), defs[cur]?.demoMs ?? 7000); return () => clearTimeout(t) }, [turn, over, q])
   useEffect(() => {
-    const f = e => { if (e.ctrlKey || e.metaKey || e.altKey || e.target === box.current) return; if (e.key.length === 1 && e.key !== ' ' || e.keyCode === 229) box.current?.focus() }
+    const f = e => { if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.key.length === 1 && e.key !== ' ' || e.keyCode === 229) box.current?.focus() }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   }, [])
-  const open = ids => { room.set({ cues: ids }); go(ids[0]) }
+  // 오늘 순서 뒤에 붙임. 뒤 도구까지 미리 불러와 앞 도구의 결과가 갈 곳이 있게
+  const open = ids => { room.set({ cues: [...s.cues.filter(x => !ids.includes(x)), ...ids] }); for (const x of ids) load(x).then(() => room.tool(x)); go(ids[0]) }
   const see = ids => ({ onPointerEnter: () => setOver(ids), onFocus: () => setOver(ids) })
   const leave = () => setOver(null)
-  return html`<header class="top"><${Mark} /><${Cues} s=${s} />
-      <label class="find"><${Icon} n="search" /><input ref=${box} value=${q} placeholder="찾기" aria-label="도구 찾기" onInput=${e => { setQ(e.target.value); setOver(null) }} onKeyDown=${e => { if (e.isComposing) return; if (e.key === 'Enter' && found[0]) go(found[0].id); if (e.key === 'Escape') { setQ(''); e.target.blur() } }} /></label>
-      <${IcBtn} n="look" tip="모양" on=${() => setPop(pop ? null : 'look')} open=${!!pop} /></header>
-    <main class="home" onPointerDown=${() => pop && setPop(null)}>
-      <nav class="big3" onPointerLeave=${leave}>${big.map(x => html`<a key=${x} ...${link(x)} ...${see([x])} class=${cur === x ? 'inv' : ''}>${byId[x].name}</a>`)}</nav>
+  return html`<${Top} s=${s} pop=${pop} setPop=${setPop} side=${side} setSide=${setSide}><label class="find"><${Icon} n="search" /><input ref=${box} value=${q} placeholder="찾기" aria-label="도구 찾기" onInput=${e => { setQ(e.target.value); setOver(null) }} onKeyDown=${e => { if (e.isComposing) return; if (e.key === 'Enter' && found[0]) go(found[0].id); if (e.key === 'Escape') { setQ(''); e.target.blur() } }} /></label><//>
+    <main class=${'home' + (q.trim() ? ' q' : '')}>
+      <nav class="big3" onPointerLeave=${leave}>${none ? html`<p>${q.trim()} 없음</p>` : big.map(x => html`<a key=${x} ...${link(x)} ...${see([x])} class=${cur === x ? 'inv' : ''}>${byId[x].name}</a>`)}</nav>
       <a class="peek" ...${link(cur)} tabindex="-1" aria-hidden="true"><${Preview} key=${cur} id=${cur} /></a>
       <nav class="index" onPointerLeave=${leave}>${GROUPS.map(([g, label]) => html`<section key=${g}><h2>${label}</h2>${TOOLS.filter(t => t.group === g).map(t => html`<a key=${t.id} ...${link(t.id)} ...${see([t.id])} class=${(over && lit.includes(t.id) ? 'cur' : '') + (hit(t) ? '' : ' off')}>${t.name}</a>`)}
-        ${g === GROUPS[0][0] && html`<h2 class="more">한 번에</h2>${FLOWS.map(([name, ids]) => html`<a key=${name} href=${href(ids[0])} ...${see(ids)} class=${q ? 'off' : ''} onClick=${e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(ids) }}>${name}</a>`)}`}</section>`)}</nav>
-      ${pop && html`<${Look} s=${s} />`}
-    </main>`
+        ${g === 'dare' && html`<h2 class="more">묶음으로 열기</h2>${FLOWS.map(([name, ids]) => html`<a key=${name} href=${href(ids[0])} ...${see(ids)} class=${q ? 'off' : ''} onClick=${e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(ids) }}>${name}</a>`)}`}</section>`)}</nav>
+    </main><div class="lay">${children}</div>`
 }
 
 if (LIVE) document.getElementById('app').className = 'live'
 else engine()
 // 마우스로 누른 단추에 초점이 남으면 Space 가 주 버튼 대신 그 단추를 다시 누름
-addEventListener('click', e => { if (e.detail) e.target.closest?.('button')?.blur() })
+addEventListener('click', e => { if (e.detail) e.target.closest?.('button, input[type=range]')?.blur() })
 render(html`<${LIVE ? Live : App} />`, document.getElementById('app'))
 globalThis.cue = { room, chat, defs, load, go, savePic }

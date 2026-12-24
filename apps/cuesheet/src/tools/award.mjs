@@ -12,6 +12,7 @@ const real = s => s.list.filter(x => x.t.trim() && read(x.c).who.length)
 
 export default {
   id: 'award',
+  digits: true,
   save: ['title', 'list'],
   // list { id, t 부문, c 후보 }, won { 부문 id: { t, n 표 } }
   init: () => ({ title: '', list: ['올해의 게임', '올해의 명장면', '올해의 시청자'].map(t => item(t, { c: '' })), phase: 'idle', i: 0, votes: {}, won: {} }),

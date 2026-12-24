@@ -3,6 +3,7 @@ import { html, Frame, Field, Num, Call, Win, Wall, Rows, u, fit, useStage, useNo
 import { sample, seeded, newSeed } from '../lib/rand.mjs'
 import { norm } from '../lib/tally.mjs'
 import { LATE } from '../lib/late.mjs'
+import { toTeam } from '../lib/hand.mjs'
 
 const ROLL = 4600
 const pool = (s, room) => room.people.filter(p => p.t.trim() && !(s.once && s.used.includes(p.id)))
@@ -46,7 +47,7 @@ export default {
       set({ phase: 'roll', endsAt: 0, used: [...s.used, ...picks.map(p => p.id)], picks: more ? [...s.picks, ...picks] : picks, roll: { at: Date.now(), reel } })
     },
     clear: () => { room.set({ people: [] }); set({ used: [], picks: [], roll: null, phase: 'idle' }) },
-    keep: () => { const ids = new Set(get().picks.map(p => p.id)); room.set({ people: room.get().people.filter(p => ids.has(p.id)) }); go('team') },
+    keep: () => toTeam({ room, go }, get().picks),
   }),
   bar(s, a, room) {
     const left = pool(s, room).length
@@ -61,7 +62,7 @@ export default {
     if (s.phase === 'done') return { main: { label: '한 명 더', on: () => a.pick(true), off: !left }, left: [{ icon: 'people', tip: '다시 모으기', on: a.join }], right: s.picks.length > 1 ? [{ word: '팀 나누기', tip: '뽑힌 사람으로', on: a.keep }] : [], opts }
     return room.people.length ? { main: { label: '뽑기', on: () => a.pick(), off: !left }, left: [{ icon: 'people', tip: '모집 열기', on: a.join }], opts } : { main: { label: '모집 시작', on: a.join, off: !s.word.trim() }, opts }
   },
-  line: v => (v.phase === 'done' ? v.picks.slice(0, 4).map(p => ({ v: p.t, on: true })) : v.phase === 'roll' ? [{ v: '뽑는 중' }] : [{ t: '채팅에', v: v.word, on: true }, v.count > 0 && { t: '참가', v: v.count + '명' }]),
+  line: v => (v.phase === 'done' ? v.picks.slice(0, 4).map(p => ({ v: p.t, on: true })) : v.phase === 'roll' ? [{ v: '뽑는 중' }] : [v.phase === 'join' ? { t: `채팅에 ${v.word}`, on: true } : { t: v.note?.trim() || '추첨' }, v.count > 0 && { t: '참가', v: v.count + '명' }]),
 
   Stage({ v, act }) {
     const S = useStage()
@@ -72,10 +73,9 @@ export default {
     const names = [...v.names].reverse()
     // 첫 이름이 들어오기 전에는 칠 말을 크게
     if (!v.count) return html`<${Frame} cls="t-draw" title=${note} side=${v.endsAt > 0 && clock(Math.max(0, v.endsAt - now))}><${Call} v=${v} act=${act} /><//>`
-    return html`<${Frame} cls="t-draw" title=${html`<span class="cut"><span class="d2">채팅에</span> <${Field} v=${v} act=${act} k=word hint="!참가" max=${12} /></span>`}
-      side=${html`<${Num} v=${v.count} />명`}
-      left=${note}
-      right=${v.endsAt > 0 && clock(Math.max(0, v.endsAt - now))}>
+    return html`<${Frame} cls="t-draw" title=${note} say=${html`채팅에 <${Field} v=${v} act=${act} k=word hint="!참가" max=${12} />`}
+      side=${v.phase === 'join' && v.endsAt > 0 && clock(Math.max(0, v.endsAt - now))}
+      right=${html`<${Num} v=${v.count} />명`}>
       <${Wall} names=${names} first=${v.phase === 'join'} w=${S.bw} h=${S.bh - 100} />
     <//>`
   },

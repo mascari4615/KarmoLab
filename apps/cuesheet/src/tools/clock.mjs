@@ -29,11 +29,11 @@ export default {
       { label: '표시', v: s.h12, seg: [[false, '24시간'], [true, '오전 오후']], on: h12 => a.set({ h12 }) },
     ],
   }),
-  line(v) { const now = Date.now(); const f = face(now, v); const air = v.from && { t: '방송', v: clock(now - v.from - 999) }; const t = { t: v.title.trim() || today(now), v: `${f.half} ${f.t}`.trim() }; return v.big === 'air' && air ? [air, t] : [t, air] },
+  line(v) { const now = Date.now(); const f = face(now, v); const air = v.from && { t: '방송', v: clock(now - v.from, { up: true }) }; const t = { t: v.title.trim() || today(now), v: `${f.half} ${f.t}`.trim() }; return v.big === 'air' && air ? [air, t] : [t, air] },
   Stage({ v, act }) {
     const now = useNow(true, 200)
     const f = face(now, v)
-    const air = v.from ? clock(now - v.from - 999) : null
+    const air = v.from ? clock(now - v.from, { up: true }) : null
     const big = v.big === 'air' && air
     return html`<${Frame} title=${html`<${Field} v=${v} act=${act} k=title hint=${today(now)} max=${30} cls="cut" />${!act && !v.title && html`<span class="cut">${today(now)}</span>`}${f.half && !big && html`<span class="d2 half">${f.half}</span>`}`}
       side=${big ? html`<span class="d2">${f.half} ${f.t}</span>` : air ? html`<span><span class="d2">방송</span> ${air}</span>` : ''}>

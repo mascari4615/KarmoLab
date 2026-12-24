@@ -19,6 +19,7 @@ const fine = s => s.hi > s.lo && (own(s) == null || (own(s) >= s.lo && own(s) <=
 
 export default {
   id: 'updown',
+  digits: true,
   save: ['lo', 'hi', 'rule'],
   // lo, hi 처음 범위 / a, b 남은 범위 / ans 정답, own 직접 넣은 정답 / seen 사람마다 마지막에 부른 때
   init: () => ({ lo: 1, hi: 100, a: 1, b: 100, ans: null, own: '', phase: 'ready', rule: 'free', last: null, seen: {}, n: 0, who: '', rang: false }),

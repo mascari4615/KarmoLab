@@ -1,6 +1,7 @@
 // 찬반 줄다리기. 채팅이 양쪽에서 매듭을 끌고, 끝에 닿으면 그 자리에서 승리
 import { html, Frame, Field, Text, TimeEdit, Remain, Win, Num, u, fitPara, useStage, useNow, px } from '../kit/ui.mjs'
 import { percents, readChoice } from '../lib/tally.mjs'
+import { toDraw } from '../lib/hand.mjs'
 
 const HINT = ['찬성', '반대']
 const WARM = 8000   // 이보다 빨리는 안 끝남
@@ -20,6 +21,7 @@ const end = s => ({ ...s, phase: 'done', side: lead(s) ? (lead(s) + 1) / 2 : -1,
 
 export default {
   id: 'tug',
+  digits: true,
   save: ['title', 'a', 'b', 'each', 'secs'],
   // n 지금까지 끈 수 [왼쪽, 오른쪽], by { 사람: { t 이름, i 마지막에 끈 쪽 } }, last 연장 (한 칸이라도 앞서면 끝)
   init: () => ({ title: '', a: '', b: '', each: false, n: [0, 0], by: {}, phase: 'ask', secs: 30, at: 0, endsAt: 0, last: false, side: -1, doneAt: 0 }),
@@ -70,7 +72,7 @@ export default {
     },
     more() { set({ endsAt: Math.max(Date.now(), get().endsAt) + 30e3 }) },
     again: () => set({ phase: 'ask', n: [0, 0], by: {}, endsAt: 0, last: false, side: -1 }),
-    draw() { const s = get(); room.set({ people: Object.entries(s.by).filter(([, p]) => p.i === s.side).map(([id, p]) => ({ id, t: p.t })) }); go('draw') },
+    draw() { const s = get(); toDraw({ room, go }, Object.entries(s.by).filter(([, p]) => p.i === s.side).map(([id, p]) => ({ id, t: p.t }))) },
   }),
   bar: (s, a) => ({
     main: s.phase === 'ask' ? { label: '시작', on: a.start } : s.phase === 'open' ? { label: '마감', on: a.close } : { label: '새 대결', on: a.again },

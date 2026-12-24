@@ -2,6 +2,7 @@
 import { html, Frame, Field, Rows, Split, Call, Icon, Panel, useStage, px } from '../kit/ui.mjs'
 import { cmd } from '../lib/words.mjs'
 import { copyText } from '../lib/clip.mjs'
+import { toTeam } from '../lib/hand.mjs'
 
 const end = (label, icon, on) => html`<button type="button" aria-label=${label} title=${label} onClick=${e => { e.stopPropagation(); on() }}><${Icon} n=${icon} /></button>`
 
@@ -47,7 +48,7 @@ export default {
     drop: id => set(s => ({ ...s, wait: s.wait.filter(p => p.id !== id) })),
     first: id => set(s => ({ ...s, wait: [s.wait.find(p => p.id === id), ...s.wait.filter(p => p.id !== id)] })),
     clear: () => set({ now: [], wait: [], done: {} }),
-    team: () => { room.set({ people: get().now }); go('team') },
+    team: () => toTeam({ room, go }, get().now),
   }),
   bar(s, a) {
     const n = Math.min(s.size, s.wait.length)
@@ -62,7 +63,7 @@ export default {
       ],
     }
   },
-  line: v => (v.now.length ? [{ t: '지금', v: v.now.map(p => p.t).join(' ') }, v.count > 0 && { t: '다음', v: v.wait[0].t + (v.count > 1 ? ` 외 ${v.count - 1}` : '') }] : [{ t: '채팅에', v: v.word, on: true }, v.count > 0 && { t: '대기', v: v.count + '명' }]),
+  line: v => (v.now.length ? [{ t: '지금', v: v.now.map(p => p.t).join(' ') }, v.count > 0 && { t: '다음', v: v.wait[0].t + (v.count > 1 ? ` 외 ${v.count - 1}` : '') }] : [{ t: `채팅에 ${v.word}`, on: true }, v.count > 0 && { t: '대기', v: v.count + '명' }]),
 
   side: { icon: 'user', tip: '초대할 이름', auto: false },
   Side: ({ s, close }) => html`<${Panel} title="초대할 이름" close=${close}>
@@ -71,7 +72,7 @@ export default {
   Stage({ v, act }) {
     const S = useStage()
     if (!v.now.length && !v.wait.length) return html`<${Frame}><${Call} v=${v} act=${act} hint="!시참" /><//>`
-    return html`<${Frame} area cls="t-queue" title=${html`<span class="cut"><span class="d2">채팅에</span> <${Field} v=${v} act=${act} k="word" hint="!시참" max=${12} /></span>`} side=${v.count > 0 && `${v.count}명 대기`}>
+    return html`<${Frame} area cls="t-queue" title="시청자 참여" say=${html`채팅에 <${Field} v=${v} act=${act} k="word" hint="!시참" max=${12} />`} side=${v.count > 0 && `${v.count}명 대기`}>
       <${Split} flip=${v.now.length > 0} a=${(w, h) => html`<${Rows} rows=${v.now.map(p => ({ id: p.id, t: p.t, end: act && end('안 옴, 다음 사람', 'skip', () => act.skip(p.id)) }))} w=${w} h=${h} cols=${v.now.length > 5 && !S.tall ? 2 : 1} gap=${60} max=${S.mini ? 60 : 124} />`}
       b=${v.wait.length > 0 && ((w, h) => html`<${Rows} rows=${v.wait.map((p, i) => ({ id: p.id, n: i + 1, t: p.t, end: act && html`${i > 0 && end('맨 앞으로', 'up', () => act.first(p.id))}${end('빼기', 'close', () => act.drop(p.id))}` }))} w=${w} h=${h} max=${S.mini ? 40 : 68} min=${S.mini ? 34 : 48} />`)} />
     <//>`

@@ -3,7 +3,7 @@ import { html, Frame, Field, Rows, Icon, useStage, useNow, clock, item } from '.
 import { copyText } from '../lib/clip.mjs'
 
 /** 목차 글. 첫 줄은 언제나 0:00 */
-export const toc = list => [{ at: 0, t: '시작' }, ...list.filter(x => x.at > 0)].sort((a, b) => a.at - b.at).map(x => `${clock(Math.max(0, x.at - 999))} ${x.t.trim() || '표시'}`).join('\n')
+export const toc = list => [{ at: 0, t: '시작' }, ...list.filter(x => x.at > 0)].sort((a, b) => a.at - b.at).map(x => `${clock(x.at, { up: true })} ${x.t.trim() || '표시'}`).join('\n')
 
 export default {
   id: 'marks',
@@ -32,14 +32,14 @@ export default {
       { btn: '비우기', icon: 'trash', on: a.clear, off: s.phase === 'idle' },
     ],
   }),
-  line(v) { const x = v.list.at(-1); return [{ v: v.phase === 'idle' ? '0:00' : clock((v.end || Date.now()) - v.from - 999) }, x && { t: clock(x.at - 999), v: x.t || '표시' }] },
+  line(v) { const x = v.list.at(-1); return [{ v: v.phase === 'idle' ? '0:00' : clock((v.end || Date.now()) - v.from, { up: true }) }, x && { t: clock(x.at, { up: true }), v: x.t || '표시' }] },
   Stage({ v, act }) {
     const S = useStage()
     const now = useNow(v.phase === 'run', 250)
     const ran = v.phase === 'idle' ? 0 : (v.end || now) - v.from
     const list = [...v.list].reverse()
-    return html`<${Frame} area title=${html`<${Field} v=${v} act=${act} k=title hint="오늘 방송" max=${30} cls="cut" />`} side=${clock(Math.max(0, ran - 999))}>
-      ${list.length ? html`<${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} hint="무슨 일" rows=${list.slice(0, S.mini ? 4 : 200).map((x, i) => ({ id: x.id, t: x.t || (act ? '' : '표시'), r: clock(x.at - 999), on: i === 0 && v.phase === 'run',
+    return html`<${Frame} area title=${html`<${Field} v=${v} act=${act} k=title hint="오늘 방송" max=${30} cls="cut" />`} side=${clock(ran, { up: true })}>
+      ${list.length ? html`<${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} hint="무슨 일" rows=${list.slice(0, S.mini ? 4 : 200).map((x, i) => ({ id: x.id, t: x.t || (act ? '' : '표시'), r: clock(x.at, { up: true }), on: i === 0 && v.phase === 'run',
         bind: act && { value: x.t, on: t => act.put(x.id, t) }, end: act && html`<button type="button" aria-label="빼기" title="빼기" onClick=${() => act.drop(x.id)}><${Icon} n="close" /></button>` }))} />`
       : html`<p class="d3" style="position:absolute;bottom:0;margin:0;font-size:calc(104 * var(--u));letter-spacing:-.045em">${v.phase === 'run' ? '누른 때가 여기 쌓임' : '방송을 켜면서 함께 시작'}</p>`}<//>`
   },

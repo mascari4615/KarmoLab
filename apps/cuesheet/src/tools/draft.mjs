@@ -12,6 +12,7 @@ const need = (s, room) => { const n = Math.floor((s.picks.length + pool(s, room)
 
 export default {
   id: 'draft',
+  needs: s => s.phase === 'ready',
   // caps 팀장 (앞이 먼저 뽑음) / picks 뽑힌 차례대로 { id, t, team } / size 한 팀 사람 수, 0 이면 다 나눌 때까지
   init: () => ({ title: '', n: 2, size: 0, snake: true, secs: 0, endsAt: 0, caps: [], picks: [], phase: 'ready' }),
   demo: () => {

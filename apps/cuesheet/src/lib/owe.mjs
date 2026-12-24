@@ -37,7 +37,7 @@ export function addOwe(list, rows, make) {
   for (const r of rows) {
     const i = out.findIndex(x => x.who === r.who && x.t === r.t)
     if (i < 0) out.push(make(r))
-    else out[i] = { ...out[i], n: out[i].n + r.n }
+    else out[i] = { ...out[i], n: out[i].n + r.n, at: make(r).at ?? out[i].at }
   }
   return out
 }

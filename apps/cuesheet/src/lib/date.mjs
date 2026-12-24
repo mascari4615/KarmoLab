@@ -25,5 +25,5 @@ export const dtext = n => (n > 0 ? `D-${n}` : n === 0 ? 'D-DAY' : `+${(-n).toLoc
 const WEEK = '일월화수목금토'
 export function dateText(x, now) {
   const at = dayOf(now) + daysTo(x, now) * DAY + 432e5
-  return `${x.y && x.y !== new Date(now).getFullYear() ? x.y + '년 ' : ''}${x.m}월 ${x.d}일 ${WEEK[new Date(at).getDay()]}`
+  return `${x.y && x.y !== new Date(now).getFullYear() ? x.y + '년 ' : ''}${x.m}월 ${x.d}일 (${WEEK[new Date(at).getDay()]})`
 }

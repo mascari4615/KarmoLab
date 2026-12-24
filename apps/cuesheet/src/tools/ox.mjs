@@ -5,6 +5,7 @@ import { fakeName } from '../lib/chat.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import DATA from '../data/ox.mjs'
 import { LATE } from '../lib/late.mjs'
+import { toDraw } from '../lib/hand.mjs'
 
 const HOLD = 2600   // 한 사람만 남으면 정답을 이만큼 보이고 이름으로
 const FEW = 10      // 이만큼 남으면 사람 수 대신 이름
@@ -98,7 +99,7 @@ export default {
       },
       mix: () => set({ qs: shuffle(get().qs) }),
       base: () => set({ qs: base(), used: {} }),
-      toDraw() { room.set({ people: flat(get().alive).map(([id, t]) => ({ id, t })) }); go('draw') },
+      toDraw() { toDraw({ room, go }, flat(get().alive).map(([id, t]) => ({ id, t }))) },
     }
   },
   side: { icon: 'list', tip: '문제' },

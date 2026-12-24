@@ -9,6 +9,7 @@ const deck = () => shuffle(PAIRS.map((_, i) => i))
 
 export default {
   id: 'balance',
+  digits: true,
   init: () => { const left = deck(); return { left: left.slice(1), a: PAIRS[left[0]][0], b: PAIRS[left[0]][1], no: 1, votes: {}, phase: 'ask', secs: 20, endsAt: 0 } },
   demo: () => ({ left: deck(), a: '여름에 히터', b: '겨울에 에어컨', no: 3, votes: {}, phase: 'open', secs: 20, endsAt: Date.now() + 20e3 }),
   view: s => ({ a: s.a, b: s.b, no: s.no, phase: s.phase, endsAt: s.endsAt, counts: countVotes(s.votes, 2) }),
@@ -47,10 +48,10 @@ export default {
     const top = v.phase === 'done' ? leaders(v.counts) : []
     const total = v.counts[0] + v.counts[1]
     const edit = act && v.phase === 'ask'
-    return html`<${Frame} area title="밸런스 게임" side=${v.phase === 'open' && v.endsAt > 0 ? html`<${Remain} at=${v.endsAt} />` : html`<span class="d2">${v.no}</span>`}
-      left=${v.phase !== 'done' && '채팅에 1 이나 2'} right=${total > 0 && html`<${Num} v=${total} />명`}>
+    return html`<${Frame} area title="밸런스 게임" say="채팅에 1이나 2" side=${v.phase === 'open' && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`}
+      right=${total > 0 && html`<${Num} v=${total} />명`}>
       <${Versus} h=${S.ah} sides=${[v.a, v.b].map((t, i) => ({
-        t, p: v.phase === 'ask' ? 0 : v.phase === 'done' ? pct[i] / 100 : total ? .5 : 0, on: top.includes(i), hint: i ? '오른쪽' : '왼쪽',
+        t, on: top.includes(i), hint: i ? '오른쪽' : '왼쪽',
         r: v.phase === 'done' ? html`<${Num} v=${pct[i]} ms=${700} />%` : html`<span class="d2">${i + 1}</span>`,
         edit: edit && (x => act.set({ [i ? 'b' : 'a']: x })),
       }))} />

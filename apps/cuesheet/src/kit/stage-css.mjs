@@ -7,6 +7,9 @@ export const stageCss = px(`
   --key: var(--ink); --on: var(--ink-on); --w1: #1c1e21; --w2: #282a2f; --w3: #222428; --line: #303238; --fill: #2b2d32; }
 [data-theme=light] .stage { --w1: #dddee2; --w2: #cfd0d5; --w3: #d6d7db; --line: #c6c7cd; --fill: #d2d3d8; }
 .stage[data-plate=clear] { background: none; }
+/* 브라우저는 단추와 입력 칸의 그늘을 지움. 판 없이 띄울 때 숫자만 그늘이 빠지지 않게 */
+.stage :is(button, input, textarea) { text-shadow: inherit; }
+.green .stage[data-plate=clear], .green .stage[data-plate=clear] * { text-shadow: none; filter: none; }
 .in { position: absolute; inset: 0; }
 .cam { position: absolute; top: 0; bottom: 0; background: var(--w1); display: grid; place-items: center; font-size: 120u; color: var(--fg3); }
 
@@ -23,19 +26,25 @@ export const stageCss = px(`
 .fr-h { font-size: 72u; min-height: 76u; line-height: 76u; }
 .fr-h > :first-child { min-width: 0; flex: 1; }
 .fr-h .sd { white-space: nowrap; }
+.fr-h .say { font-size: .78em; }
+.fr-h .say:not(:last-child) { margin-right: .7em; }
+.fr-h > :first-child > .ed { vertical-align: top; }
+.tall .fr-h { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4u; min-height: 156u; }
+.tall .fr-h > * { flex: none !important; }
 .fr-f { font-size: 52u; color: var(--fg2); letter-spacing: -.02em; min-height: 52u; white-space: nowrap; }
 .fr-f > .r { margin-left: auto; }
 .fr-f > .l { min-width: 0; }
 .fr-b { min-height: 0; min-width: 0; position: relative; }
 .ar { position: absolute; inset: 56u 0 28u; }
-.trial { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); font-style: normal; font-size: 40u; line-height: 1; padding: 12u 24u; background: var(--bg); color: var(--fg2); text-shadow: none; }
+.trial { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); font-style: normal; font-size: 44u; line-height: 1; padding: 10u 24u; background: var(--bg); color: var(--fg2); text-shadow: none; }
 .stage[data-plate=clear] .trial { background: #131416; }
 .mini .trial { font-size: 30u; padding: 5u 14u; }
 .band .trial { left: auto; right: 0; top: 0; transform: none; display: grid; align-content: center; font-size: 34u; padding: 0 14u; }
 .stage.band:has(> .trial) > .in { right: 96u; }
 .sig { display: inline-block; width: 28u; height: 28u; background: var(--live); margin-right: 22u; vertical-align: .13em; }
 .sig:last-child { margin-right: 0; }
-.k { color: var(--key); }
+/* 고른 색은 띠에만 쓰고 글자에는 쓰지 않음. 밝은 바탕의 노란 글자처럼 묻히지 않게 */
+.k { color: var(--fg); }
 .d2 { color: var(--fg2); }
 .d3 { color: var(--fg3); }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding-block: .1em; margin-block: -.1em; }
@@ -60,9 +69,11 @@ export const stageCss = px(`
 .mini .fr { padding: 34u 44u 40u; }
 .mini .fr-h { font-size: 52u; min-height: 52u; line-height: 52u; }
 .mini .fr-f { display: none; }
+.mini .fr-h { gap: 28u; }
 .mini .ar { inset: 40u 0 0; }
 .stage.mini { --pad: 44u; --bar: max(3px, 16u); overflow: hidden; }
 .mini .sig { width: 22u; height: 22u; margin-right: 16u; }
+.mini .sig:last-child { margin-right: 0; }
 
 /* 찬 만큼 뒤집히는 칸 (Fill) */
 .fl { position: relative; height: 100%; }
@@ -78,7 +89,7 @@ export const stageCss = px(`
 
 /* 게임 위에 얹는 한 줄 (Band). 높이 96 */
 .stage.band { overflow: hidden; }
-.bnd { position: absolute; inset: 0; display: grid; }
+.bnd { position: absolute; inset: 0; display: grid; column-gap: 8u; }
 .bnd .fl > .f0, .bnd .fl > .f1 { display: flex; align-items: center; justify-content: space-between; gap: calc(24u * var(--k, 1)); padding: 0 32u; min-width: 0; }
 .bnd .one > .f0, .bnd .one > .f1 { justify-content: center; }
 .bnd span { padding-block: .2em; flex: 0 1 auto; }
@@ -86,7 +97,7 @@ export const stageCss = px(`
 .bnd > .sig { position: absolute; left: 0; top: 0; width: 14u; height: 100%; margin: 0; z-index: 3; }
 
 /* 판 없이 게임 위에 바로. 글자 뒤에만 그늘. 뒤집힌 띠는 그대로 불투명 */
-.stage[data-plate=clear] { --ink: #ebebed; --ink-on: #131416; --fg: #fff; --fg2: rgb(255 255 255 / .84); --fg3: rgb(255 255 255 / .55); --line: rgb(255 255 255 / .3); --fill: rgb(19 20 22 / .55); --w1: rgb(24 25 29 / .84); --w2: rgb(38 40 45 / .84); --w3: rgb(31 33 37 / .84); text-shadow: 0 2u 10u rgb(0 0 0 / .55), 0 0 3u rgb(0 0 0 / .5); }
+.stage[data-plate=clear] { --ink: #ebebed; --ink-on: #131416; --fg: #fff; --fg2: rgb(255 255 255 / .84); --fg3: rgb(255 255 255 / .74); --line: rgb(255 255 255 / .3); --fill: rgb(19 20 22 / .55); --w1: rgb(24 25 29 / .84); --w2: rgb(38 40 45 / .84); --w3: rgb(31 33 37 / .84); text-shadow: 0 2u 10u rgb(0 0 0 / .55), 0 0 3u rgb(0 0 0 / .5); }
 .stage[data-plate=clear] svg { filter: drop-shadow(0 2u 6u rgb(0 0 0 / .5)); }
 .stage[data-plate=clear] .inv { text-shadow: none; }
 .stage[data-plate=clear] .inv svg { filter: none; }
@@ -94,6 +105,7 @@ export const stageCss = px(`
 /* 무대 위 글자를 그 자리에서 고침 */
 .ed { display: inline-block; max-width: 100%; field-sizing: content; min-width: .6em; font: inherit; letter-spacing: inherit; line-height: inherit; padding: .1em .06em .1em 0; margin: -.1em 0; text-overflow: ellipsis; caret-color: var(--key); cursor: text; }
 .ed::placeholder { color: var(--fg3); opacity: 1; }
+.ed.def::placeholder { color: inherit; }
 .ed:hover:not(:focus) { background: linear-gradient(var(--fg3), var(--fg3)) 0 100% / 100% max(1px, 3u) no-repeat; }
 .ed:focus { background: linear-gradient(var(--key), var(--key)) 0 100% / 100% max(2px, 4u) no-repeat; }
 
@@ -118,7 +130,7 @@ export const stageCss = px(`
 .mini .slab > i { inset: -20u 0 -40u -44u; }
 .slab.all > i { right: -96u; }
 .tall .slab > i { right: -96u; bottom: -20u; }
-.fr-b:has(+ .fr-f > *) .slab > i { bottom: -4u; }
+.fr-b:has(+ .fr-f > .l) .slab > i { bottom: -4u; }
 
 /* 나란한 큰 수 (Blocks) */
 .blks { position: absolute; inset: 28u -96u -112u; display: grid; grid-auto-rows: minmax(0, 1fr); }
@@ -129,10 +141,10 @@ export const stageCss = px(`
 .blks p > :first-child { min-width: 0; }
 .blks small { font-size: .8em; color: var(--fg2); }
 .blks button { flex: 1; min-height: 0; display: grid; align-items: center; text-align: left; line-height: .86; letter-spacing: -.045em; margin-left: -.03em; opacity: 1; white-space: nowrap; }
-.blks button span { display: inline-block; }
+.blks button span { display: inline-block; font-variant-numeric: proportional-nums; }
 
 /* 글 한 마디만 뒤집을 때 */
-.hit { background: var(--key); color: var(--on); box-shadow: 0 0 0 .16em var(--key); text-shadow: none; }
+.hit { background: var(--key); color: var(--on); box-shadow: 0 0 0 .16em var(--key); margin-inline: .16em; text-shadow: none; }
 
 /* 줄 목록 (Rows). --bl 은 띠가 글 바깥으로 나가는 폭 */
 .rws { list-style: none; padding: 0; display: grid; align-content: start; scrollbar-width: none; }
@@ -142,10 +154,11 @@ export const stageCss = px(`
 .rws > .lvl { padding: 4u 0; }
 .rws.rule > li:not(.k)::after { content: ""; position: absolute; left: var(--bl); right: var(--bl); bottom: 0; height: var(--hair); background: var(--line); }
 .rws .cut, .rws em, .rws b, .bnd span, .wall span { letter-spacing: -.03em; }
-.rws em { font-style: normal; color: var(--fg2); flex: none; }
+.rws em { font-variant-numeric: proportional-nums; font-style: normal; color: var(--fg2); flex: none; }
 .rws .t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: .4em; }
 .rws .t > .cut { flex: 0 1 auto; }
 .rws small { color: var(--fg2); letter-spacing: -.02em; white-space: nowrap; }
+.rws .d3 small { color: inherit; }
 .rws b { font-weight: 600; padding-left: .4em; white-space: nowrap; }
 .rws .tap { cursor: pointer; }
 .rws .tap:hover:not(.k) { background: var(--w1); }
@@ -162,11 +175,13 @@ export const stageCss = px(`
 .vs { position: absolute; inset: -28u -96u -140u; display: grid; grid-template-columns: 1fr 1fr; gap: 8u; }
 .mini .vs { inset: -14u -44u -40u; gap: 6u; }
 .vs > div { min-width: 0; min-height: 0; }
-.vs .f0, .vs .f1 { display: flex; flex-direction: column; padding: 60u 60u 150u 96u; }
+.vs .f0, .vs .f1 { display: flex; flex-direction: column; padding: 60u 96u 150u 96u; }
 .vs > div + div .f0, .vs > div + div .f1 { padding-left: 88u; }
 .mini .vs .f0, .mini .vs .f1 { padding: 30u 24u 30u 44u; }
-.vs .w { flex: 1; min-height: 0; display: flex; align-items: center; }
-.vs b { font-weight: 600; line-height: 1; letter-spacing: -.045em; }
+.vs .w { flex: 1; min-height: 0; display: flex; align-items: flex-start; }
+.tall .vs { grid-template: 1fr 1fr / 1fr; inset: -4u -96u -60u; }
+.tall .vs .f0, .tall .vs .f1, .tall .vs > div + div .f0, .tall .vs > div + div .f1 { padding: 40u 96u 48u; }
+.vs b { white-space: nowrap; font-weight: 600; line-height: 1; letter-spacing: -.045em; }
 .vs .tap { cursor: pointer; }
 
 /* 칸에 맞춘 여러 줄 글 (Text) */
@@ -180,7 +195,8 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 .sec button:hover { color: var(--fg); }
 
 /* 이름 벽 */
-.wall { position: absolute; inset: 56u 0 auto; overflow: hidden; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .42em .85em; line-height: 1.12; color: var(--fg2); }
+/* 바깥 여백 .14em 은 뒤집힌 이름의 띠가 잘리지 않을 자리 */
+.wall { position: absolute; inset: 56u 0 auto; overflow: hidden; margin: -.14em; padding: .14em; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .42em .85em; line-height: 1.12; color: var(--fg2); }
 .wall .k { background: var(--key); color: var(--on); box-shadow: 0 0 0 .14em var(--key); text-shadow: none; }
 .wall.long { mask: linear-gradient(#000 calc(100% - 60u), transparent); }
 
@@ -207,7 +223,7 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 .mini .tl { inset: 10u 0 0; row-gap: 22u; }
 .tl .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 60u; min-height: 0; }
 .tall .tl .hd { flex-direction: column; align-items: flex-start; justify-content: center; gap: 80u; }
-.tl .n { line-height: .86; letter-spacing: -.045em; white-space: nowrap; margin-left: -.03em; }
+.tl .n { font-variant-numeric: proportional-nums; line-height: .86; letter-spacing: -.045em; white-space: nowrap; margin-left: -.03em; }
 .tl .n i { font-style: normal; font-size: .34em; letter-spacing: -.03em; margin-left: .16em; }
 .tl .t { display: grid; gap: 22u; font-size: 92u; min-width: 0; }
 .tl .t p { display: flex; justify-content: flex-end; align-items: baseline; gap: .3em; }
@@ -221,7 +237,7 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 .tall .call { top: 0; bottom: 0; display: grid; align-content: center; }
 
 /* 결과를 크게 */
-.big { display: block; white-space: nowrap; letter-spacing: -.045em; word-spacing: .04em; line-height: 1.08; }
+.big { display: block; margin-left: -.03em; white-space: nowrap; letter-spacing: -.045em; word-spacing: .04em; line-height: 1.08; }
 .pin { animation: pin .4s var(--ease); }
 @keyframes pin { from { opacity: 0; transform: translateY(.1em); } }
 @media (prefers-reduced-motion: reduce) { .pin, .flip, .flip.grow, .flip .pin { animation: none; } .fl > .f1, .fl > .f2 { transition: none; } }

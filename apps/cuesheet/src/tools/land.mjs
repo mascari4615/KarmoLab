@@ -9,6 +9,7 @@ const pct = land => { const [a, b] = count(land); const n = a + b || 1; const p 
 
 export default {
   id: 'land',
+  digits: true,
   save: ['sides', 'secs'],
   // who { 사람: { s 편, at 마지막으로 친 때 } }, size 편마다 사람 수. 적은 편은 한 번에 더 넓힘 (세 칸까지)
   init: () => ({ sides: [item(), item()], secs: 120, phase: 'idle', endsAt: 0, land: fresh(), who: {}, size: [0, 0], owe: [0, 0] }),

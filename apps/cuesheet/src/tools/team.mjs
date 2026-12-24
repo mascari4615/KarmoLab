@@ -3,20 +3,23 @@ import { html, Frame, Edit, Field, Wall, u, fit, useStage, useState, useRef, use
 import { splitTeams } from '../lib/teams.mjs'
 
 const name = i => `${i + 1}팀`
+const who = (s, room) => (s.from ?? room.people).filter(p => p.t.trim())
 
 export default {
   id: 'team',
-  init: () => ({ title: '', n: 2, names: [], teams: [], bench: [], at: 0, phase: 'idle' }),
+  needs: s => s.phase === 'idle' && !s.from,
+  // from: 추첨이나 대기열에서 넘겨받은 사람들. 없으면 (null) 명단 전체
+  init: () => ({ title: '', n: 2, names: [], teams: [], bench: [], at: 0, phase: 'idle', from: null }),
   demo: () => {
     const p = ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '고요한펭귄', '졸린너구리', '민트수달', '반숙호두', '우주만두'].map((t, i) => ({ id: 'd' + i, t }))
     return { title: '내전 5 대 5', n: 2, names: [], teams: [p.slice(0, 5), p.slice(5)], bench: [], at: Date.now(), phase: 'done' }
   },
-  view: (s, room) => (s.phase === 'idle' ? { ...s, bench: room.people.slice(0, 200), teams: Array.from({ length: s.n }, () => []) } : s),
+  view: (s, room) => (s.phase === 'idle' ? { ...s, from: null, all: who(s, room).length, bench: who(s, room).slice(0, 200), teams: Array.from({ length: s.n }, () => []) } : { ...s, from: null }),
   acts: ({ get, set, room, go, sfx }) => ({
     n: n => set({ n, phase: 'idle' }),
     name: (i, t) => set(s => ({ ...s, names: Object.assign([...s.names], { [i]: t }) })),
     deal() {
-      const people = room.get().people.filter(p => p.t.trim())
+      const people = who(get(), room.get())
       const by = Object.fromEntries(people.map(p => [p.id, { id: p.id, t: p.t }]))
       const r = splitTeams(people.map(p => p.id), { teams: get().n })
       set({ teams: r.teams.map(t => t.map(id => by[id])), bench: [], at: Date.now(), phase: 'done' })
@@ -38,10 +41,10 @@ export default {
   }),
   line: v => (v.phase === 'done' ? v.teams.map((t, i) => ({ t: v.names[i] || name(i), v: t.length > 3 ? t.length + '명' : t.map(p => p.t).join(' ') })) : [{ t: v.title.trim() || '팀 나누기', v: `${v.n}팀` }]),
   bar(s, a, room) {
-    const n = room.people.filter(p => p.t.trim()).length
+    const n = who(s, room).length
     return {
       main: { label: s.phase === 'done' ? '다시 나누기' : '나누기', on: a.deal, off: n < s.n },
-      left: s.phase === 'done' ? [{ icon: 'people', tip: '나누기 전으로', on: a.back }] : [],
+      left: s.phase === 'done' ? [{ icon: 'back', tip: '나누기 전으로', on: a.back }] : s.from ? [{ icon: 'people', tip: '명단 전체로', on: () => a.set({ from: null }) }] : [],
       right: s.phase === 'done' && s.n <= 4 ? [{ word: '점수판', tip: '이 팀으로', on: a.score }] : [],
       opts: [{ label: '팀', v: s.n, step: { min: 2, max: 8 }, on: a.n }],
     }
@@ -65,7 +68,7 @@ export default {
     const rowH = Math.min(S.mini ? 80 : 132, ((S.bh + (S.mini ? 18 : 84)) / lines - head - 20) / most)
     const fs = Math.min(rowH * .62, 84)
     const title = html`<${Field} v=${v} act=${act} k=title hint="팀 나누기" max=${30} cls="cut" />`
-    if (idle) return html`<${Frame} cls="t-team" title=${title} side=${v.bench.length || ''}>
+    if (idle) return html`<${Frame} cls="t-team" title=${title} side=${v.all ? v.all + '명' : ''}>
       <${Wall} names=${v.bench.map(p => p.t)} w=${S.bw} h=${S.bh - 100} />
       ${!v.bench.length && act && html`<p class="d3" style=${`font-size:${u(68)};margin-top:${u(60)}`}>명단이 비어 있음</p>`}
     <//>`

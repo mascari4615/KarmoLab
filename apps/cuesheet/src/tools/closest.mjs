@@ -10,6 +10,7 @@ const answer = s => readNumber(s.ans, s.unit)
 
 export default {
   id: 'closest',
+  digits: true,
   save: ['title', 'unit', 'over'],
   // picks { 사람: { t 이름, n 낸 답, k 낸 차례 } }, ans 정답 (쓴 그대로)
   // phase: edit 준비, open 받는 중, wait 마감, show 정답, rank 순위

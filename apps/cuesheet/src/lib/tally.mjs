@@ -6,11 +6,12 @@ const key = t => norm(t).toLowerCase().replace(/\s+/g, '')
 /** 채팅 한 줄에서 고른 번호 (0부터). 투표가 아니면 -1. "1", "1번", "!투표 1", "!1", 선택지 이름 그대로 */
 export function readChoice(text, options) {
   const t = norm(text)
-  const m = /^(?:!\s*(?:투표|vote)\s+|!)?(\d{1,2})\s*(?:번|\.|!)?$/i.exec(t)
+  const m = /^(?:!\s*(?:투표|vote)\s+|!)?(\d{1,3})\s*(?:번|\.|!)?$/i.exec(t)
   if (m) {
     const i = +m[1] - 1
-    return i >= 0 && i < options.length ? i : -1
+    if (i >= 0 && i < options.length) return i
   }
+  // 보기가 숫자면 (64칸, 100칸) 번호가 아닌 수는 이름으로 봄
   const k = key(t.replace(/^!\s*(?:투표|vote)\s+/i, ''))
   if (!k) return -1
   const hit = options.findIndex(o => key(o) === k)

@@ -54,7 +54,7 @@ export default {
     const fresh = last && now - last.at < 6e3
     const plus = last && html`${last.ms < 0 ? '-' : '+'}${clock(Math.abs(last.ms))} ${last.t}`
     return html`<${Frame} flip=${v.phase === 'done'} title=${html`<${Field} v=${v} act=${act} k=title hint="노방종" max=${30} cls="cut" />`}
-      side=${fresh && html`<span key=${last.id} class="hit pin">${plus}</span>`} left=${!fresh && plus} right=${v.phase !== 'idle' && html`지금까지 ${clock(ran - 999)}`}>
+      side=${fresh && html`<span key=${last.id} class="hit pin">${plus}</span>`} left=${!fresh && plus} right=${v.phase !== 'idle' && html`지금까지 ${clock(ran, { up: true })}`}>
       <${Huge} t=${clock(left)} cls=${v.phase === 'done' ? 'pin' : v.phase === 'pause' ? 'd2' : ''} secs=${v.secs} on=${v.phase === 'idle' && act && (secs => act.set({ secs: Math.min(secs, 359999) }))} tall=${1.06} />
     <//>`
   },

@@ -35,7 +35,7 @@ export default {
     right: s.phase === 'run' || s.phase === 'pause' ? [{ word: '성공', tip: '도전 끝', on: a.win }] : [],
     opts: [{ label: '몇 번째', v: s.n, step: { min: 1, max: 9999 }, on: n => a.set({ n }) }],
   }),
-  line(v) { const now = Date.now(); return [{ t: v.title.trim() || '도전', v: v.phase === 'done' ? `${v.n}번 만에` : v.n + '번째', on: v.phase === 'done' }, v.phase !== 'idle' && { t: '모두', v: clock(total(v, now) - 999) }] },
+  line(v) { const now = Date.now(); return [{ t: v.title.trim() || '도전', v: v.phase === 'done' ? `${v.n}번 만에` : v.n + '번째', on: v.phase === 'done' }, v.phase !== 'idle' && { t: '모두', v: clock(total(v, now), { up: true }) }] },
 
   Stage({ v, act }) {
     const S = useStage()
@@ -47,7 +47,7 @@ export default {
     const top = Math.max(30e3, ...log.slice(-50).map(x => x.ms))
     const on = v.phase !== 'idle'
     return html`<${Frame} title=${title} side=${(v.best || act) && html`<span class="d2"><${Field} v=${v} act=${act} k=best hint="최고 기록" max=${12} /></span>`}>
-      <${Tall} t=${v.n} unit="번째" list=${log.map(x => ({ id: x.id, on: x.on, p: x.ms / top }))} side=${[on && !S.mini && [clock(live - 999), '지금'], on && [clock(total(v, now) - 999), '모두', true]]} />
+      <${Tall} t=${v.n} unit="번째" list=${log.map(x => ({ id: x.id, on: x.on, p: x.ms / top }))} side=${[on && !S.mini && [clock(live, { up: true }), '지금'], on && [clock(total(v, now), { up: true }), '모두', true]]} />
     <//>`
   },
 }

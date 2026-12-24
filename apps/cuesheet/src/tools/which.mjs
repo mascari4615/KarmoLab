@@ -36,6 +36,7 @@ const fresh = { votes: {}, mine: -1, endsAt: 0 }
 
 export default {
   id: 'which',
+  digits: true,
   save: ['own', 'q'],
   // two 견주는 둘 [이름, 수] / mine 진행자가 고른 쪽 / no 푼 문제, me 진행자와 us 채팅이 맞힌 수 / own 내 문제
   init: () => deal({ deck: 'year', q: '', own: [], two: null, seen: [], no: 0, me: 0, us: 0, secs: 15, phase: 'ask', ...fresh }),

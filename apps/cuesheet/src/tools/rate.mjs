@@ -26,6 +26,7 @@ const table = s => [...(s.phase === 'done' ? [line(s)] : []), ...s.past].map(x =
 
 export default {
   id: 'rate',
+  digits: true,
   // votes { 사람: 점수 }, mine 진행자 점수 (쓴 그대로), past 지난 것 [{ id, t, n, avg, max, mine }], nextAt 다음으로 넘어온 때
   init: () => ({ title: '', max: 5, votes: {}, mine: '', phase: 'edit', past: [], table: false, nextAt: 0 }),
   demo: () => ({

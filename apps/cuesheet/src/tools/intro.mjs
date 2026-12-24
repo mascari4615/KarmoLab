@@ -85,5 +85,5 @@ const part = v => (v.kind === 'end' ? 1 : !down(v.kind) || v.phase === 'idle' ? 
 /** 시작 전에는 남은 시간, 자리 비움에는 지난 시간 */
 function left(v) {
   if (v.phase !== 'run') return ''
-  return down(v.kind) ? clock(Math.max(0, v.to - Date.now())) : v.kind === 'away' ? clock(Date.now() - v.from - 999) : ''
+  return down(v.kind) ? clock(Math.max(0, v.to - Date.now())) : v.kind === 'away' ? clock(Date.now() - v.from, { up: true }) : ''
 }

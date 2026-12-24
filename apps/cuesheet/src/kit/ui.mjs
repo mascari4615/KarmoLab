@@ -1,6 +1,6 @@
 // 도구가 가져다 쓰는 부품 한 벌
 import { goods } from '../lib/sift.mjs'
-import { html, render, h, createContext, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useCallback } from '../vendor/preact.mjs'
+import { html, render, h, Component, createContext, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useCallback } from '../vendor/preact.mjs'
 import ICONS from './icons.mjs'
 import { px } from './stage-css.mjs'
 import { width100, clearFit, FONT } from '../lib/fit.mjs'
@@ -8,7 +8,7 @@ import { clock } from '../lib/time.mjs'
 import { picUrl } from '../lib/pics.mjs'
 import { shot, download } from '../lib/shot.mjs'
 
-export { clock, html, render, h, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useCallback, px }
+export { clock, html, render, h, Component, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useCallback, px }
 
 export const Icon = ({ n }) => html`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[n] }} />`
 
@@ -41,7 +41,7 @@ export function Stage({ children, live = false, edit = false, plate = 'solid', s
   const fonts = useFonts()
   // 캠과 채팅이 놓일 칸. 음수면 왼쪽
   const gap = mini || band || box?.tall ? 0 : Math.abs(cam)
-  const ctx = useMemo(() => box && { ...box, w: box.w - gap, cam: gap > 0, pad: mini ? 44 : 96, bw: box.w - gap - (mini ? 88 : 192), bh: box.h - (mini ? 126 : 260), ah: box.h - (mini ? 166 : 344), live, edit, still, mini, open, fonts, clear: plate === 'clear' }, [box, live, edit, still, fonts, mini, gap, open, plate])
+  const ctx = useMemo(() => box && { ...box, w: box.w - gap, cam: gap > 0, pad: mini ? 44 : 96, bw: box.w - gap - (mini ? 88 : 192), bh: box.h - (mini ? 126 : box.tall ? 340 : 260), ah: box.h - (mini ? 166 : box.tall ? 424 : 344), live, edit, still, mini, open, fonts, clear: plate === 'clear' }, [box, live, edit, still, fonts, mini, gap, open, plate])
   return html`<div class=${'stage' + (mini ? ' mini' : band ? ' band' : box?.tall ? ' tall' : '')} ref=${ref} data-plate=${plate} style=${box && `--u:${box.u}px`}>${ctx && html`<${Stg.Provider} value=${ctx}><div class="in" style=${gap ? `${cam < 0 ? 'left' : 'right'}:${u(gap)}` : ''}>${children}</div><//>`}${trial && html`<i class="trial">연습</i>`}${gap > 0 && edit && html`<div class="cam" style=${`${cam < 0 ? 'left' : 'right'}:0;width:${u(gap)}`}><${Icon} n="user" /></div>`}</div>`
 }
 
@@ -56,12 +56,17 @@ function useFonts() {
 }
 
 /** 무대 한 장: 제목 줄, 몸, 바닥 줄. 자리는 모든 도구가 같음
+ *  title 무엇을 하는지 / say 시청자가 칠 말 ("채팅에 번호"). 채팅을 받는 동안에만 오른쪽 위 주황 네모 옆에 나옴. 모든 도구, 모든 크기에서 이 자리 하나 / side 남은 시간이나 수
  *  area 를 주면 몸이 제목과 바닥 줄에서 알맞게 떨어진 S.bw x S.ah 칸이 됨. flip 이면 화면이 통째로 뒤집힘 (결과) */
-export const Frame = ({ title, side, left, right, children, cls = '', area, flip }) => html`<div class=${'fr ' + (flip ? 'inv flip ' : '') + cls}>
-  <div class="fr-h"><div>${title}</div>${(useStage().open || (side != null && side !== false)) && html`<div class="sd">${useStage().open && html`<i class="sig" />`}${side != null && side !== false && html`<span>${side}</span>`}</div>`}</div>
+export function Frame({ title, say, side, left, right, children, cls = '', area, flip }) {
+  const { open } = useStage()
+  const has = side != null && side !== false
+  return html`<div class=${'fr ' + (flip ? 'inv flip ' : '') + cls}>
+  <div class="fr-h"><div>${title}</div>${(open || has) && html`<div class="sd">${open && html`<i class="sig" />`}${open && say && html`<span class="say">${say}</span>`}${has && html`<span>${side}</span>`}</div>`}</div>
   <div class="fr-b">${area ? html`<div class="ar">${children}</div>` : children}</div>
   <div class="fr-f">${left && html`<div class="l">${left}</div>`}${right != null && right !== false && html`<div class="r">${right}</div>`}</div>
 </div>`
+}
 
 /** 게임 위에 얹는 한 줄. line 은 도구가 view 에서 뽑아 주는 칸들 [{ t 이름, v 값, p 찬 만큼 (0~1), on 이면 칸이 뒤집힘 }] */
 export function Band({ line, v, room }) {
@@ -82,11 +87,11 @@ export function Band({ line, v, room }) {
 }
 
 /** 찬 만큼 판이 뒤집히는 칸. p 0~1, on 이면 반전 아니면 옅은 칸, by 는 x 왼쪽부터 / y 아래부터. 글자도 경계에서 같이 뒤집힘
- *  안의 것을 두 번 그리므로 ref 를 쓰는 것은 넣지 않음 */
-export function Fill({ p = 1, on, by = 'x', cls = '', children }) {
+ *  sweep 이면 다 찰 때도 차오르는 움직임을 보임. 안의 것을 두 번 그리므로 ref 를 쓰는 것은 넣지 않음 */
+export function Fill({ p = 1, on, by = 'x', cls = '', sweep, children }) {
   const S = useStage()
   const copy = useMemo(() => ({ ...S, edit: false }), [S])
-  const full = on && p >= .999
+  const full = on && p >= .999 && !sweep
   return html`<div class=${`fl ${by} ${cls}`} style=${`--p:${Math.max(0, Math.min(1, p || 0))}`}>${on ? null : html`<i class="f2" />`}<div class=${'f0' + (full ? ' inv' : '')}>${children}</div>${on && !full && html`<div class="f1 inv" aria-hidden="true" inert><${Stg.Provider} value=${copy}>${children}<//></div>`}</div>`
 }
 
@@ -127,7 +132,10 @@ export function fitWall(names, W, H, max = 108, min = 48) {
 export function Wall({ names, first, w, h, max }) {
   const lo = useStage().mini ? 34 : 48
   const fs = fitWall(names, w, h, max, lo)
-  return html`<div class=${'wall' + (fs <= lo ? ' long' : '')} style=${`height:${u(h)};font-size:${u(fs)}`}>${names.map((t, i) => html`<span key=${t + (names.length - i)} class=${i === 0 && first ? 'k' : ''}>${t}</span>`)}</div>`
+  const long = fs <= lo
+  // 넘칠 때는 줄 가운데가 잘리지 않게 온 줄까지만
+  const H = long ? Math.max(1, Math.floor((h + .42 * fs) / (1.54 * fs))) * 1.54 * fs - .42 * fs : h
+  return html`<div class=${'wall' + (long ? ' long' : '')} style=${`height:${u(H + fs * .28)};font-size:${u(fs)}`}>${names.map((t, i) => html`<span key=${t + (names.length - i)} class=${i === 0 && first ? 'k' : ''}>${t}</span>`)}</div>`
 }
 /** 여러 줄 글이 W x H (u) 에 들어가는 가장 큰 글자. 띄어쓰기에서만 줄을 바꿈 */
 export function fitPara(text, W, H, { max = 200, min = 48, weight = 600, tight = -.04, lh = 1.2 } = {}) {
@@ -141,7 +149,7 @@ export function fitPara(text, W, H, { max = 200, min = 48, weight = 600, tight =
       let x = 0
       n++
       for (const k of p) {
-        const w = k * fs
+        const w = (k * fs) / .98
         if (x && x + gap * fs + w > W) { n++; x = 0 }
         if (w > W) { if (whole && fs > min * 1.2) return false; n += Math.floor(w / W); x = w % W } else x += (x ? gap * fs : 0) + w
       }
@@ -170,10 +178,10 @@ export function Pic({ id, cls = '', style, alt = '' }) {
 }
 
 /** 도구의 무대를 정해진 크기의 PNG 로. Stg 는 도구의 Stage, v 는 view 가 준 것. copy 면 저장 대신 복사 */
-export async function savePic(Stg, v, { w = 1920, h = 1080, name = '큐시트', copy = false, plate } = {}) {
+export async function savePic(Stg, v, { w = 1920, h = 1080, name = '큐시트', copy = false, plate, mini, cam = 0, line, room } = {}) {
   const box = document.body.appendChild(document.createElement('div'))
   box.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;opacity:0;pointer-events:none;z-index:-1`
-  render(html`<${Stage} live still plate=${plate}><${Stg} v=${v} /><//>`, box)
+  render(html`<${Stage} live still plate=${plate} mini=${mini} band=${!!line} cam=${cam}>${line ? html`<${Band} line=${line} v=${v} room=${room} />` : html`<${Stg} v=${v} />`}<//>`, box)
   await new Promise(ok => setTimeout(ok, 250))   // 크기 재기, 보관한 그림 꺼내기
   await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})))
   const blob = await shot(box.firstElementChild)
@@ -232,51 +240,67 @@ export function Split({ a, b, at = .56, h, flip }) {
   const S = useStage()
   const H = h ?? S.ah
   if (!b) return flip ? html`<div class="spl"><div class="slab all"><i class="inv" /><div class="inv">${a(S.bw, H)}</div></div></div>` : a(S.bw, H)
-  const gap = S.mini ? 50 : S.tall ? 70 : 120
+  const gap = S.mini ? 50 : S.tall ? 70 : flip ? 88 : 120
   const one = ((S.tall ? H : S.bw) - gap) * at
   const two = (S.tall ? H : S.bw) - gap - one
   return html`<div class="spl" style=${S.tall ? `grid-template-rows:${u(one)} ${u(two)};row-gap:${u(gap)}` : `grid-template-columns:${u(one)} ${u(two)};column-gap:${u(gap)}`}>
-    <div class=${flip ? 'slab' : ''}>${flip && html`<i class="inv" />`}<div class=${flip ? 'inv' : ''}>${S.tall ? a(S.bw, one) : a(one - (flip ? gap * .3 : 0), H)}</div></div><div>${S.tall ? b(S.bw, two) : b(two, H)}</div></div>`
+    <div class=${flip ? 'slab' : ''}>${flip && html`<i class="inv" />`}<div class=${flip ? 'inv' : ''}>${S.tall ? a(S.bw, one) : a(one - (flip ? S.pad * (S.mini ? .6 : 1) : 0), H)}</div></div><div>${S.tall ? b(S.bw, two) : b(two, H)}</div></div>`
 }
 
 /** 줄 목록. 줄 높이와 글자는 칸 (w x h, u) 에 맞춰 저절로 커지고, 넘치면 아래가 흐려지며 이어짐
  *  rows: [{ id, n, t, r, sub, on, dim, click, bind, end, p }]
+ *  short 면 가장 긴 띠도 오른쪽 값 앞에서 멈춤 (득표처럼 길이를 견주는 목록). 진행률처럼 다 차는 띠에는 주지 않음
  *  n 앞 번호 / t 글 / r 오른쪽 값 / sub 글 뒤 작은 글 / on 이면 줄이 뒤집힘 / dim 흐리게 / bind 고치기 (useList) / end 줄 끝에 마우스를 올리면 나올 것 / p (0~1) 를 주면 띠가 그만큼 참 */
-export function Rows({ rows, w, h, nw, cols = 1, gap = 96, max = 104, min, hint = '', add, edit = {}, cls = '' }) {
+export function Rows({ rows, w, h, nw, cols = 1, gap = 96, max = 104, min, hint = '', add, edit = {}, cls = '', short }) {
   const S = useStage()
   const ref = useRef()
   useFlip(ref, rows.map(r => r.id).join())
   const lo = min ?? (S.mini ? 34 : 48)
-  const n = Math.ceil((rows.length + (add ? 1 : 0)) / cols)
-  const rowH = Math.max(lo / .56, Math.min(max / .58, h / Math.max(1, n)))
-  const fs = Math.max(lo, Math.min(max, rowH * .56))
+  const all = rows.length + (add ? 1 : 0)
+  const n = Math.max(1, Math.ceil(all / cols))
+  const long = n * lo * 1.35 > h + 2
+  // 넘칠 때는 온 줄만 보이게 줄 높이를 나눔
+  const vis = long ? Math.max(1, Math.floor((h + 2) / (lo / .56))) : n
+  const rowH = long ? h / vis : Math.min(max / .58, h / n)
   const cw = (w - (cols - 1) * gap) / cols
+  const nk = rows.some(r => r.n != null) ? nw ?? [1.05, 1.05, 1.6, 2.2][Math.min(3, Math.max(...rows.map(r => String(r.n ?? '').length)))] : 0
+  const aside = (r, fs) => (r.r == null ? 0 : typeof r.r === 'object' ? fs * 2.4 : (width100(String(r.r), 600, -.03) * fs) / 100 + fs * .5)
+  const room = (r, fs, small) => cw - nk * fs - aside(r, fs) - (r.sub ? (width100(r.sub, 600, -.02) * small) / 100 + fs * .4 : 0) - (r.bind ? fs * .2 : 0)
+  // 한 목록의 글자는 모두 같은 크기. 긴 줄이 있으면 다 같이 .68 까지 줄이고, 그래도 긴 줄만 따로 더 줄임
+  const top = Math.max(lo, Math.min(max, rowH * .56))
+  const same = Math.min(1, ...rows.map(r => { const s = Math.max(lo, top * .5); return room(r, top, s) / ((width100(r.t || ' ', 600, -.03) * top) / 98) }))
+  const fs = Math.max(lo, top * Math.max(.68, same))
   const small = Math.max(lo, fs * .5)
-  const num = rows.some(r => r.n != null) ? fs * (nw ?? [1.05, 1.05, 1.6, 2.2][Math.min(3, Math.max(...rows.map(r => String(r.n ?? '').length)))]) : 0
-  const long = n * rowH > h + 2
   // 화면 폭을 다 쓰는 목록은 띠가 화면 끝에서 끝까지
-  const bleed = cols === 1 && w > S.bw - 2 ? S.pad : Math.min(28, gap / 2)
+  const bleed = cols === 1 && w > S.bw - 2 ? S.pad : Math.min(28, gap * .35)
   const rule = rows.some(r => r.r != null) && !rows.some(r => r.p != null)
-  const cell = (r, side, box) => html`${num > 0 && html`<em style=${`width:${u(num)}`}>${r.n}</em>`}
-        <span class="t">${r.bind ? html`<${Edit} ...${r.bind} hint=${r.hint ?? hint} cls="cut" ...${edit} style=${`font-size:${u(fit(r.t, box, fs, fs * .55, 600, -.03))}`} />` : html`<span class="cut" style=${`font-size:${u(fit(r.t, box, fs, fs * .55, 600, -.03))}`}>${r.t}</span>`}${r.sub && html`<small style=${`font-size:${u(small)}`}>${r.sub}</small>`}</span>
+  // short: 가장 긴 띠도 오른쪽 값 앞에서 멈춤 (띠 끝이 숫자를 가르지 않게)
+  const reach = short ? 1 - (Math.max(...rows.map(r => aside(r, fs))) + bleed) / (cw + bleed * 2) : 1
+  // 위에서 아래로 채우고 옆 칸으로. 넘치는 목록은 보이는 만큼 먼저 채운 뒤 그 아래를 가로로 이어 감
+  const at = i => (i < vis * cols ? [(i % vis) + 1, Math.floor(i / vis) + 1] : [vis + Math.floor((i - vis * cols) / cols) + 1, ((i - vis * cols) % cols) + 1]).join('/')
+  const cell = r => {
+    const style = `font-size:${u(fit(r.t, room(r, fs, small), fs, fs * .55, 600, -.03))}`
+    return html`${nk > 0 && html`<em style=${`width:${u(nk * fs)}`}>${r.n}</em>`}
+        <span class="t">${r.bind ? html`<${Edit} ...${r.bind} hint=${r.hint ?? hint} cls="cut" ...${edit} style=${style} />` : html`<span class="cut" style=${style}>${r.t}</span>`}${r.sub && html`<small style=${`font-size:${u(small)}`}>${r.sub}</small>`}</span>
         ${r.r != null && html`<b>${r.r}</b>`}${r.end && html`<span class="end">${r.end}</span>`}`
-  return html`<ul ref=${ref} class=${'rws ' + cls + (long ? ' long' : '') + (rule ? ' rule' : '')} style=${`--bl:${u(bleed)};width:${u(w + bleed * 2)};margin-left:${u(-bleed)};height:${u(h)};font-size:${u(fs)};column-gap:${u(gap - bleed * 2)};grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-rows:${u(rowH)}${cols > 1 && !long ? `;grid-auto-flow:column;grid-template-rows:repeat(${n},${u(rowH)})` : ''}`}>
-    ${rows.map(r => {
-      const side = r.r == null ? 0 : typeof r.r === 'object' ? fs * 2.4 : (width100(String(r.r), 600, -.03) * fs) / 100 + fs * .5
-      const box = cw - num - side - (r.sub ? (width100(r.sub, 600, -.02) * small) / 100 + fs * .4 : 0) - (r.bind ? fs * .2 : 0)
-      return html`<li key=${r.id} data-k=${r.id} class=${(r.on ? 'k' : r.dim ? 'd3' : '') + (r.click ? ' tap' : '') + (r.p == null ? '' : ' lvl')} onClick=${r.click}><${Fill} p=${r.p ?? (r.on ? 1 : 0)} on=${!!r.on}>${cell(r, side, box)}<//></li>`
-    })}
-    ${add && html`<li key="add"><button type="button" class="plus" onClick=${add} aria-label="줄 더하기">+</button></li>`}</ul>`
+  }
+  return html`<ul ref=${ref} class=${'rws ' + cls + (long ? ' long' : '') + (rule ? ' rule' : '')} style=${`--bl:${u(bleed)};width:${u(w + bleed * 2)};margin-left:${u(-bleed)};height:${u(h)};font-size:${u(fs)};column-gap:${u(gap - bleed * 2)};grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-rows:${u(rowH)}`}>
+    ${rows.map((r, i) => html`<li key=${r.id} data-k=${r.id} style=${cols > 1 && `grid-area:${at(i)}`} class=${(r.on ? 'k' : r.dim ? 'd3' : '') + (r.click ? ' tap' : '') + (r.p == null ? '' : ' lvl')} onClick=${r.click}><${Fill} p=${(r.p ?? (r.on ? 1 : 0)) * (r.p == null ? 1 : reach)} on=${!!r.on}>${cell(r)}<//></li>`)}
+    ${add && html`<li key="add" style=${cols > 1 && `grid-area:${at(rows.length)}`}><button type="button" class="plus" onClick=${add} aria-label="줄 더하기">+</button></li>`}</ul>`
 }
 
-/** 둘 중 하나. 화면을 반으로 갈라 아래부터 p 만큼 차오름. 앞선 쪽 (on) 은 뒤집힘
- *  sides: [{ t, p (0~1), r (아래 큰 수), on, el (글 대신 그릴 것), edit }] */
+/** 둘 중 하나. 화면을 반으로 가름 (세로로 긴 화면은 위아래). 앞선 쪽 (on) 이 아래부터 차오르며 통째로 뒤집힘. 얼마나 앞섰는지는 아래 큰 수 r
+ *  sides: [{ t, r, on, el (글 대신 그릴 것), hint, edit }] */
 export function Versus({ sides, h, click }) {
   const S = useStage()
-  const cw = S.w / 2 - S.pad * 1.6
-  const foot = sides.some(x => x.r != null) ? h * .2 : 0
-  return html`<div class="vs">${sides.map((x, i) => html`<div key=${i} class=${click ? 'tap' : ''} onClick=${click && (e => e.target.tagName !== 'TEXTAREA' && click(i))}><${Fill} by="y" p=${x.p ?? 0} on=${!!x.on}>
-    <div class="w">${x.el ?? html`<${Text} value=${x.t} on=${x.edit} hint=${x.hint} w=${cw} h=${h - foot - (S.mini ? 40 : 60)} max=${S.h * .22} />`}</div>
+  const cw = S.tall ? S.w - S.pad * 2 : S.w / 2 - S.pad * 2
+  const H = S.tall ? (h + 60) / 2 : h
+  const foot = sides.some(x => x.r != null) ? H * (S.tall ? .26 : .2) : 0
+  const box = H - foot - (S.mini ? 56 : 96)
+  // 두 글은 같은 크기
+  const max = Math.min(S.h * .22, ...sides.map(x => (x.el ? S.h : fitPara(x.t || x.hint, cw, box, { max: S.h * .22, min: S.mini ? 34 : 48 }))))
+  return html`<div class="vs">${sides.map((x, i) => html`<div key=${i} class=${click ? 'tap' : ''} onClick=${click && (e => e.target.tagName !== 'TEXTAREA' && click(i))}><${Fill} by="y" p=${x.on ? 1 : 0} on sweep>
+    <div class="w">${x.el ?? html`<${Text} value=${x.t} on=${x.edit} hint=${x.hint} w=${cw} h=${box} max=${max} />`}</div>
     ${foot > 0 && html`<b style=${`font-size:${u(foot)}`}>${x.r}</b>`}<//></div>`)}</div>`
 }
 
@@ -294,7 +318,7 @@ export function Text({ value = '', on, hint = '', w, h, max = 200, min, weight =
 /** 방송에 보이면 안 되는 글 (정답). 진행 화면에서도 점으로만 보이고, 눈 단추를 누르는 동안만 보임. 방송 화면에는 view() 가 아예 보내지 않음 */
 export function Secret({ value, on, hint = '정답', max = 30, style, cls = '' }) {
   const [see, set] = useState(false)
-  return html`<span class=${'sec' + (see ? '' : ' hid')}><${Edit} value=${value} on=${on} hint=${hint} max=${max} cls=${'cut ' + cls} style=${style} /><button type="button" aria-label="누르는 동안 보기" onPointerDown=${() => set(true)} onPointerUp=${() => set(false)} onPointerLeave=${() => set(false)}><${Icon} n=${see ? 'show' : 'hide'} /></button></span>`
+  return html`<span class=${'sec' + (see ? '' : ' hid')} style=${style}><${Edit} value=${value} on=${on} hint=${hint} max=${max} cls=${'cut ' + cls} /><button type="button" aria-label="누르는 동안 보기" onPointerDown=${() => set(true)} onPointerUp=${() => set(false)} onPointerLeave=${() => set(false)}><${Icon} n=${see ? 'show' : 'hide'} /></button></span>`
 }
 
 // 고치기 ----------------------------------------------------------------
@@ -309,15 +333,16 @@ function useOwn(value, on) {
   }, [own])
   return [own && own.from === value ? own.t : value, e => { const t = e.target.value; set({ t, from: value }); on(t) }]
 }
-/** 무대 위 글자. 진행 화면에서는 그 자리에서 고치고 방송 화면에서는 글자만 */
-export function Edit({ value, on, hint = '', max = 60, onKey, onPaste, onBlur, cls = '', auto, label, style, lock }) {
+/** 무대 위 글자. 진행 화면에서는 그 자리에서 고치고 방송 화면에서는 글자만
+ *  hint 는 진행 화면에만 흐리게 보이는 예시. def 는 비워 두면 방송에도 그대로 나가는 기본 글 */
+export function Edit({ value, on, def, hint = def ?? '', max = 60, onKey, onPaste, onBlur, cls = '', auto, label, style, lock }) {
   const { edit } = useStage()
   const ref = useRef()
   const [t, input] = useOwn(value, on)
   useEffect(() => { if (auto && edit) ref.current?.focus({ preventScroll: true }) }, [auto])
-  if (!edit || !on || lock) return html`<span class=${cls} style=${style}>${value}</span>`
-  return html`<input ref=${ref} class=${'ed ' + cls} style=${style} value=${t} placeholder=${hint} maxlength=${max} aria-label=${label || hint} size=${Math.max(2, [...(t || hint)].length)} autocomplete="off" spellcheck=${false}
-    onInput=${input} onPaste=${onPaste} onBlur=${onBlur} onKeyDown=${e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !onKey) e.target.blur(); if (e.key === 'Escape') e.target.blur(); onKey?.(e) }} />`
+  if (!edit || !on || lock) return html`<span class=${cls} style=${style}>${value || def}</span>`
+  return html`<input ref=${ref} class=${'ed ' + (def ? 'def ' : '') + cls} style=${style} value=${t} placeholder=${hint} maxlength=${max} aria-label=${label || hint} size=${Math.max(2, [...(t || hint)].length)} autocomplete="off" spellcheck=${false}
+    onInput=${input} onPaste=${onPaste} onBlur=${onBlur} onKeyDown=${e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !onKey) { const all = [...document.querySelectorAll('.stage input.ed')]; const to = all.slice(all.indexOf(e.target) + 1).find(x => !x.value); to ? to.focus() : e.target.blur() } if (e.key === 'Escape') e.target.blur(); onKey?.(e) }} />`
 }
 
 /** 상태의 칸 하나를 그대로 고치는 글자. <Field v act k="title" /> */
@@ -343,9 +368,11 @@ export const newId = () => (Date.now().toString(36) + (idn++).toString(36)).slic
 export const item = (t = '', more) => ({ id: newId(), t, ...more })
 export const items = (...ts) => ts.map(t => item(t))
 
-/** 목록 고치기 규칙. Enter 는 아래에 새 줄, 빈 줄에서 Backspace 는 지우기, 여러 줄 붙여넣기는 여러 칸 */
-export function useList(list, set, { max = 60, make = item } = {}) {
-  const [focus, setFocus] = useState(null)
+/** 목록 고치기 규칙. Enter 는 아래 빈 줄로 가거나 새 줄, 빈 줄에서 Backspace 는 지우기, 여러 줄 붙여넣기는 여러 칸
+ *  fixed 면 (표를 받는 중) 글자만 고치고 줄 수는 그대로 */
+export function useList(list, set, { max = 60, make = item, fixed } = {}) {
+  const [focus, aim] = useState({})
+  const setFocus = id => aim(f => ({ id, n: (f.n ?? 0) + 1 }))
   const put = (i, patch) => set(list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   const addAt = (i, ts = ['']) => {
     const fresh = ts.slice(0, Math.max(0, max - list.length)).map(t => make(t))
@@ -355,25 +382,25 @@ export function useList(list, set, { max = 60, make = item } = {}) {
   }
   const drop = i => { set(list.filter((_, j) => j !== i)); setFocus(list[i - 1]?.id ?? list[i + 1]?.id ?? null) }
   return {
-    focus, addAt, drop, put,
+    focus: focus.id, addAt, drop, put,
     add: () => addAt(list.length),
     bind: (x, i) => ({
       value: x.t,
-      auto: focus === x.id,
+      auto: focus.id === x.id && focus.n,
       on: t => {
-        if (!/\n/.test(t)) return put(i, { t })
+        if (fixed || !/\n/.test(t)) return put(i, { t: t.replace(/\s*\n\s*/g, ' ') })
         const ts = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
         set([...list.slice(0, i), ...ts.slice(0, max - list.length + 1).map((s, k) => (k ? make(s) : { ...x, t: s })), ...list.slice(i + 1)])
       },
       onKey: e => {
-        if (e.key === 'Enter') { e.preventDefault(); addAt(i + 1) }
-        else if (e.key === 'Backspace' && !e.target.value && list.length > 1) { e.preventDefault(); drop(i) }
+        if (e.key === 'Enter') { e.preventDefault(); if (list[i + 1] && !list[i + 1].t) setFocus(list[i + 1].id); else if (fixed || !e.target.value) e.target.blur(); else addAt(i + 1) }
+        else if (e.key === 'Backspace' && !fixed && !e.target.value && list.length > 1) { e.preventDefault(); drop(i) }
         else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           const all = [...document.querySelectorAll('.stage .ed, .side li input')]
           all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus()
         }
       },
-      onPaste: e => paste(e, ts => { set([...list.slice(0, i), ...(x.t ? [x] : []), ...ts.slice(0, max - list.length + 1).map(s => make(s)), ...list.slice(i + 1)]) }),
+      onPaste: e => !fixed && paste(e, ts => { set([...list.slice(0, i), ...(x.t ? [x] : []), ...ts.slice(0, max - list.length + 1).map(s => make(s)), ...list.slice(i + 1)]) }),
     }),
   }
 }
@@ -447,22 +474,25 @@ export const ease = { out: k => 1 - (1 - k) ** 3, out4: k => 1 - (1 - k) ** 4, i
 // 방송에 안 나가는 준비물 (받은 글, 문제와 답, 노래책). 도구의 Side 가 Panel 을 돌려줌
 /** 후원으로 도는 뽑기에 물건을 적었을 때. 막지는 않고 알리기만 */
 export const goodsNote = list => { const w = goods(list); return w && html`<p class="note">확률로 물건 (${w}) 을 주면 치지직과 SOOP에서 제재받을 수 있음</p>` }
-export const Panel = ({ title, n, acts = [], foot, close, children }) => html`<aside class="side">
+export const Panel = ({ title, n, acts = [], foot, close, children, k }) => html`<aside class="side" data-k=${k}>
   <header>${title}<b>${n || ''}</b>${acts.filter(Boolean).map(b => html`<${IcBtn} key=${b.tip} n=${b.icon} tip=${b.tip} on=${b.on} off=${b.off} hot=${b.hot} />`)}${close && html`<${IcBtn} n="close" tip="닫기" on=${close} />`}</header>
   ${children}${foot && html`<footer>${foot}</footer>`}</aside>`
 
-/** 옆 판의 고치는 목록. 맨 위 칸에 쓰고 Enter, 여러 줄 붙여넣기도 됨
+/** 옆 판의 고치는 목록. 맨 위 칸에 쓰고 Enter, 여러 줄 붙여넣기도 됨. split 이면 (이름처럼 쉼표가 안 드는 것) 쉼표로도 나눔
  *  sub: { k, hint, secret } 둘째 줄 (답, 가수). 붙여넣을 때는 "글 | 둘째" 나 탭으로 나눔
  *  pick(x) 를 주면 줄마다 띄우기 단추. cur 는 지금 띄운 id, done(x) 는 흐리게 */
-export function Listing({ list, on, hint = '쓰거나 붙여넣기', sub, make = item, max = 2000, pick, cur, done, tip = '띄우기' }) {
+export function Listing({ list, on, hint = '쓰거나 붙여넣기', sub, make = item, max = 2000, pick, cur, done, tip = '띄우기', split }) {
   const [fresh, setFresh] = useState('')
   const [see, setSee] = useState(null)
   const read = t => { const [a, ...b] = t.split(/\t|\s*\|\s*/); return sub ? make(a.trim(), { [sub.k]: b.join(' ').trim() }) : make(t.trim()) }
-  const push = ts => { on([...list, ...ts.map(read)].slice(0, max)); setFresh('') }
+  // 이미 있는 줄은 자르지 않고 새로 더하는 수만 막음
+  const push = ts => { on([...list, ...ts.slice(0, Math.max(0, max - list.length)).map(read)]); setFresh('') }
   const put = (x, p) => on(list.map(y => (y.id === x.id ? { ...y, ...p } : y)))
-  return html`<ul class="lst">
-    <li><input value=${fresh} placeholder=${hint} aria-label=${hint} onInput=${e => setFresh(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && fresh.trim() && push([fresh])}
-      onPaste=${e => { const ts = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim()); if (ts.length > 1) { e.preventDefault(); push(ts) } }} /></li>
+  const box = useRef()
+  useEffect(() => { box.current?.querySelector('.cur')?.scrollIntoView({ block: 'nearest' }) }, [cur])
+  return html`<ul class="lst" ref=${box}>
+    <li><input value=${fresh} placeholder=${hint} aria-label=${hint} onInput=${e => setFresh(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && fresh.trim() && push(split ? lines(fresh) : [fresh])}
+      onPaste=${e => { const t = e.clipboardData.getData('text'); const ts = split ? lines(t) : t.split(/\r?\n/).filter(x => x.trim()); if (ts.length > 1) { e.preventDefault(); push(ts) } }} /></li>
     ${list.map(x => html`<li key=${x.id} class=${(cur === x.id ? 'cur' : '') + (done?.(x) ? ' done' : '')}>
       <div><input value=${x.t} aria-label=${hint} onInput=${e => put(x, { t: e.target.value })} />${sub && html`<input class=${'sub' + (sub.secret && see !== x.id && x[sub.k] ? ' hid' : '')} value=${x[sub.k] ?? ''} placeholder=${sub.hint} aria-label=${sub.hint} onFocus=${() => setSee(x.id)} onBlur=${() => setSee(null)} onInput=${e => put(x, { [sub.k]: e.target.value })} />`}</div>
       <${IcBtn} n="close" on=${() => on(list.filter(y => y.id !== x.id))} aria-label="빼기" />

@@ -3,6 +3,7 @@ import { html, Frame, Field, Text, TimeEdit, Remain, Rows, Num, Panel, Listing, 
 import { castVote, countVotes, percents, readChoice } from '../lib/tally.mjs'
 import { fakeName } from '../lib/chat.mjs'
 import { LATE } from '../lib/late.mjs'
+import { toDraw } from '../lib/hand.mjs'
 
 const START = [['문어의 심장은 몇 개', '하나 / 둘 / *셋 / 넷'], ['무지개의 가장 바깥 색', '보라 / *빨강 / 초록'], ['체스판은 모두 몇 칸', '49 / *64 / 81 / 100'], ['북극곰의 피부색', '하양 / 분홍 / *검정'], ['오륜기의 고리는 몇 개', '넷 / *다섯 / 여섯']]
 /** "하나 / *둘 / 셋" 을 보기와 정답 번호로. 별이 없으면 첫 보기가 정답 */
@@ -22,6 +23,7 @@ const ask = (s, i) => ({ ...s, phase: 'ask', i, votes: {}, names: {}, counts: []
 
 export default {
   id: 'exam',
+  digits: true,
   save: ['title', 'list', 'secs'],
   // list { id, t 문제, c 보기 }, sc 점수 { 사람: { t, n } }
   init: () => ({ title: '', list: START.map(([t, c]) => item(t, { c })), secs: 20, phase: 'idle', i: 0, endsAt: 0, votes: {}, names: {}, counts: [], sc: {} }),
@@ -52,7 +54,7 @@ export default {
     close() { set(grade(get())); sfx.hit() },
     next: () => set(s => (s.i + 1 < real(s).length ? ask(s, s.i + 1) : { ...s, phase: 'end' })),
     reset: () => set({ phase: 'idle', i: 0, votes: {}, names: {}, sc: {}, counts: [] }),
-    draw() { const s = get(); const r = ranks(s.sc); room.set({ people: r.filter(x => x.n === r[0].n).map(({ id, t }) => ({ id, t })) }); go('draw') },
+    draw() { const s = get(); const r = ranks(s.sc); toDraw({ room, go }, r.filter(x => x.n === r[0].n).map(({ id, t }) => ({ id, t }))) },
   }),
   bar(s, a) {
     const opts = [{ label: '한 문제', v: s.secs, seg: [[10, '10초'], [20, '20초'], [40, '40초'], [0, '손으로']], on: secs => a.set({ secs }) }]

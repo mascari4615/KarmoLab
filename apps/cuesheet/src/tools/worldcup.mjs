@@ -25,6 +25,7 @@ const pairOf = s => (s.phase === 'play' ? cup(s.run, s.wins).pair : null)
 
 export default {
   id: 'worldcup',
+  digits: true,
   save: ['title', 'list', 'by', 'secs', 'cut'],
   // pack 은 준비된 묶음을 손대지 않고 쓰는 동안의 번호. cut 은 몇 명만 뽑아 할지 (0 전부)
   init: () => ({ title: '', list: [], pack: 0, by: 'me', secs: 10, cut: 0, phase: 'edit', run: [], wins: [], votes: {}, endsAt: 0, at: 0, pick: null, last: null, rank: false, miss: 0 }),

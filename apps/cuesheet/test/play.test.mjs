@@ -161,9 +161,9 @@ test('공지 글', () => {
   assert.equal(hour('8:05'), '오전 8시 5분')
   assert.equal(hour('밤 12시'), '오전 12시')
   assert.equal(hour('방송 켜면'), '방송 켜면')
-  assert.equal(when('', now).t, '12월 25일 금')
-  assert.equal(words({ kind: 'on', day: '', time: '20시', what: '내전', note: '!시참' }, now), '12월 25일 금 방송\n오후 8시 내전\n!시참')
-  assert.equal(words({ kind: 'off', day: '12/26', time: '20시', what: '', note: '' }, now), '12월 26일 토 휴방')
+  assert.equal(when('', now).t, '12월 25일 (금)')
+  assert.equal(words({ kind: 'on', day: '', time: '20시', what: '내전', note: '!시참' }, now), '12월 25일 (금) 방송\n오후 8시 내전\n!시참')
+  assert.equal(words({ kind: 'off', day: '12/26', time: '20시', what: '', note: '' }, now), '12월 26일 (토) 휴방')
 })
 test('뽑기판: 후원만큼 적은 번호부터 뒤집음', async () => {
   const r = await open('card', { state: { price: 1000 } })

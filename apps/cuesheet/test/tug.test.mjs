@@ -86,6 +86,8 @@ test('이긴 쪽 사람만 추첨 명단으로, 되돌리기로 마감 취소', 
   assert.deepEqual(t.room.get().people.map(p => p.t), ['가', '나'])
   assert.deepEqual(t.went, ['draw'])
   t.undo()
+  assert.deepEqual([t.room.get().people.length, t.s.phase], [0, 'done'], '명단 먼저')
+  t.undo()
   assert.equal(t.s.phase, 'open')
 })
 test('방송 화면에는 누가 어느 쪽인지 안 감. 2,000명도 셈', async () => {

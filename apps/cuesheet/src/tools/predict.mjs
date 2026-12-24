@@ -3,6 +3,7 @@ import { html, Frame, Field, TimeEdit, Remain, Rows, Wall, Win, Num, u, fit, fit
 import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
 import { fakeName } from '../lib/chat.mjs'
 import { LATE } from '../lib/late.mjs'
+import { toDraw } from '../lib/hand.mjs'
 
 const HINT = ['이긴다', '진다']
 const MAX = 8
@@ -33,6 +34,7 @@ const hitters = s => Object.keys(s.votes).filter(id => s.votes[id] === s.hit)
 
 export default {
   id: 'predict',
+  digits: true,
   save: ['title', 'opts', 'secs'],
   // sc 맞힌 수 { 사람: { t 이름, n 모두, run 이어서 } }, games 지금까지 판 수. 보관함에서 꺼내도 순위는 그대로 이어짐
   init: room => ({ title: '', opts: [item(), item()], votes: {}, names: {}, phase: 'edit', secs: 120, endsAt: 0, hit: -1, sc: room?.tools?.predict?.sc ?? {}, games: room?.tools?.predict?.games ?? 0, table: false }),
@@ -80,7 +82,7 @@ export default {
     again: () => set({ phase: 'edit', votes: {}, names: {}, endsAt: 0, hit: -1, table: false }),
     table() { set({ table: !get().table }) },
     clear: () => set({ sc: {}, games: 0, table: false }),
-    draw() { const s = get(); room.set({ people: hitters(s).map(id => ({ id, t: s.names[id] ?? id })) }); go('draw') },
+    draw() { const s = get(); toDraw({ room, go }, hitters(s).map(id => ({ id, t: s.names[id] ?? id }))) },
   }),
   // 결과를 기다릴 때 1 에서 8 을 눌러도 고름
   key(e, a, s) { const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code); if (m && s.phase === 'wait') a.pick(m[1] - 1) },
@@ -124,10 +126,10 @@ export default {
       ...(v.phase !== 'edit' && { r: pct[i] === 100 ? '100%' : html`<${Num} v=${pct[i]} />%`, p: max ? (pct[i] / max) * (.55 + max * .0045) : 0, on: lead.includes(i), click: act && v.phase === 'wait' ? () => act.pick(i) : null }),
     }))
     const H = S.ah - (S.mini ? 0 : 24)
-    return html`<${Frame} area cls="t-predict" title=${title}
+    return html`<${Frame} area cls="t-predict" title=${title} say="채팅에 번호"
       side=${v.phase === 'wait' ? '마감' : v.phase === 'open' ? v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />` : html`<${TimeEdit} secs=${v.secs} on=${act && (secs => act.set({ secs }))} />`}
-      left=${v.phase === 'open' && '채팅에 번호만 치면 예측'} right=${total > 0 && html`<${Num} v=${total} />명`}>
-      <${Rows} rows=${rows} w=${S.bw} h=${H} cols=${cols} gap=${S.mini ? 56 : 96} max=${Math.min(S.h * .17, S.bw * .15)} add=${edit && v.opts.length < MAX && L.add} />
+      right=${total > 0 && html`<${Num} v=${total} />명`}>
+      <${Rows} rows=${rows} w=${S.bw} h=${H} cols=${cols} gap=${S.mini ? 56 : 96} max=${Math.min(S.h * .17, S.bw * .15)} short add=${edit && v.opts.length < MAX && L.add} />
     <//>`
   },
   // 글자 사이는 물려받으면 .stage 의 작은 글자 기준으로 굳음. 줄마다 다시 줌

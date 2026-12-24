@@ -17,6 +17,7 @@ const cols = (n, w, h) => { let best = [1, 0]; for (let c = 1; c <= n; c++) { co
 
 export default {
   id: 'card',
+  digits: true,
   save: ['title', 'list'],
   // deck 섞인 칸, open 뒤집은 칸 번호 (순서대로), at 마지막에 뒤집은 때, who 뒤집게 한 사람. ask 는 채팅이 고르는 중
   // want 후원 글에 적힌 번호들

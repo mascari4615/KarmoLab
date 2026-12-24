@@ -3,6 +3,7 @@ import { html, Frame, Field, Call, Rows, useStage, u, px } from '../kit/ui.mjs'
 import { cmd } from '../lib/words.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { dayNo, dayText, roll, mark, ranking } from '../lib/attend.mjs'
+import { toDraw } from '../lib/hand.mjs'
 
 const WORD = '!출석'
 const SHOW = 160    // 방송 화면에 보내는 이름 수. 이보다 많으면 어차피 안 보임
@@ -48,7 +49,7 @@ export default {
   acts: ({ get, set, room, go }) => ({
     take: on => set(s => ({ ...s, phase: on ? 'open' : 'idle', show: on ? 'wall' : s.show, word: s.word.trim() || WORD }), false),
     rank: () => set(s => ({ ...s, show: s.show === 'rank' ? 'wall' : 'rank' }), false),
-    draw() { const s = get(); room.set({ people: s.today.map(id => ({ id, t: s.book[id].t })) }); go('draw') },
+    draw() { const s = get(); toDraw({ room, go }, s.today.map(id => ({ id, t: s.book[id].t }))) },
     clear: () => set({ prev: 0, today: [], book: {}, show: 'wall', real: false }),
   }),
   bar(s, a) {

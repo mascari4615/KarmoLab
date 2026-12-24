@@ -8,11 +8,11 @@ const TIME = '((?:\\d+(?:\\.\\d+)?\\s*(?:시간|분|초)\\s*)+)'
 /** { sec } 시간 더하기 빼기 / { mul } 곱하기 / { n, t } 이름 붙은 수 더하기 빼기 / { hold, sec } 그동안 할 벌칙. 시킬 일이 없으면 null */
 export function effect(text) {
   const t = norm(text).replace(/−/g, '-')
-  let m = new RegExp(`([+-])\\s*${TIME}`).exec(t)
+  let m = new RegExp(`(?:^|\\s)([+-])\\s*${TIME}`).exec(t)
   if (m) return { sec: seconds(m[2]) * (m[1] === '-' ? -1 : 1) }
   if ((m = /^(?:곱하기|[x×*])\s*(\d+)$/i.exec(t))) return { mul: +m[1] }
   if ((m = /^(?:나누기|÷|\/)\s*(\d+)$/.exec(t)) && +m[1]) return { mul: 1 / m[1] }
-  if ((m = /^(.*?)\s*([+-])\s*(\d+)\s*(\D*)$/.exec(t))) return { n: +m[3] * (m[2] === '-' ? -1 : 1), t: (m[1] || m[4]).trim() }
+  if ((m = /^(?:(.*?)\s)?\s*([+-])\s*(\d+)\s*(\D*)$/.exec(t))) return { n: +m[3] * (m[2] === '-' ? -1 : 1), t: (m[1]?.trim() || m[4].trim()) }
   if ((m = new RegExp(`^(\\D+?)\\s*${TIME}$`).exec(t))) return { hold: m[1].trim(), sec: seconds(m[2]) }
   return null
 }
@@ -24,12 +24,14 @@ export function sink(e, of, tools) {
   const clock = [['subathon', '노방종'], ['timer', '타이머']].find(([id]) => /^(run|pause)$/.test(tools[id]?.phase) && !tools[id].up && of(id))
   if (e.sec != null || (e.mul && clock)) {
     if (!clock) return null
-    const s = tools[clock[0]]
-    const left = () => (s.phase === 'run' ? s.endsAt - Date.now() : s.left) / 1000
+    // 두 번 나온 곱하기는 두 번째에 늘어난 시간을 다시 읽어서
+    const left = () => { const s = of(clock[0]).now?.() ?? tools[clock[0]]; return (s.phase === 'run' ? s.endsAt - Date.now() : s.left) / 1000 }
     return { label: clock[1] + '에', run: () => of(clock[0]).plus(Math.round(e.sec ?? left() * (e.mul - 1))) }
   }
   const list = tools.count?.list
   if (!list || !of('count')) return null
-  const i = Math.max(0, list.findIndex(x => e.t && x.t.trim() && (x.t.includes(e.t) || e.t.includes(x.t.trim()))))
+  // 이름이 적혀 있으면 그 이름의 칸에만. 맞는 칸이 없으면 장부로 가게 null
+  const i = e.t ? list.findIndex(x => x.t.trim() && (x.t.includes(e.t) || e.t.includes(x.t.trim()))) : 0
+  if (i < 0 || !list[i]) return null
   return { label: (list[i].t.trim() || '카운터') + '에', run: () => of('count').plus(i, e.mul ? Math.round(list[i].n * (e.mul - 1)) : e.n) }
 }

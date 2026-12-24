@@ -17,6 +17,7 @@ const drop = (s, c, me) => {
 
 export default {
   id: 'four',
+  digits: true,
   // turn '0' 진행자 '1' 채팅, at 마지막에 떨어진 칸, four 이어진 넷
   init: () => ({ b: empty, turn: '1', phase: 'idle', at: -1, four: [], votes: {}, secs: 15, endsAt: 0, wins: { 0: 0, 1: 0 }, first: '1' }),
   demo: () => ({ b: '.'.repeat(14) + '..1....' + '..010..' + '..1001.' + '.011010', turn: '1', phase: 'run', at: 25, four: [], votes: { a: 4, b: 4, c: 2 }, secs: 15, endsAt: Date.now() + 9e3, wins: { 0: 1, 1: 2 }, first: '1' }),

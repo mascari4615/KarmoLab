@@ -4,6 +4,7 @@ import { norm } from '../lib/tally.mjs'
 
 export default {
   id: 'countup',
+  digits: true,
   save: ['title', 'goal'],
   // n 지금까지 센 수, best 가장 멀리 간 수, uid 마지막에 친 사람 (이어서 두 번은 못 침), broke 끊은 사람 { who, at }
   init: () => ({ title: '', goal: 100, phase: 'idle', n: 0, best: 0, uid: '', who: '', broke: null }),
