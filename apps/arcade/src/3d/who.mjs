@@ -73,6 +73,7 @@ export const person = (o) => {
   const head = new T.Group(); head.position.y = 0.52; hips.add(head);
   const R = [[0, 0.07, 0.07, 0, 0.2], [0.04, 0.2, 0.2, 0, 0.16], [0.14, 0.38, 0.38, 0, 0.07], [0.28, 0.485, 0.48, 0, 0.01], [0.5, 0.52, 0.52], [0.72, 0.5, 0.51], [0.88, 0.38, 0.4], [0.98, 0.2, 0.22], [1.0, 0, 0]];
   const skull = part(head, loft([...R].reverse(), 16, (x, y) => [x / 1.12 + 0.5, y / 1.02]), mat(face(skin, o.iris, 'open', 'smile')));
+  skull.receiveShadow = false; // 앞머리 그림자가 얼굴에 얼룩으로 지지 않게
   const at = (y) => { for (let i = 0; i < R.length - 1; i += 1) if (y >= R[i][0] && y <= R[i + 1][0]) { const k = (y - R[i][0]) / (R[i + 1][0] - R[i][0]); return [1, 2, 4].map((q) => (R[i][q] || 0) + ((R[i + 1][q] || 0) - (R[i][q] || 0)) * k); } return [0.1, 0.1, 0.1]; };
   const on = (deg, y, out = 1.1) => { const a = (deg * Math.PI) / 180, [rx, rz, cz] = at(Math.max(0, Math.min(1, y))); return [Math.sin(a) * (rx * out + 0.01), y, Math.cos(a) * (rz * out + 0.01) + cz * (y < 0.2 ? 0.4 : 1)]; };
   // 머리통을 덮는 머리카락. 얼굴 쪽만 비움

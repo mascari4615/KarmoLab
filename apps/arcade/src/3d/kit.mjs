@@ -65,9 +65,8 @@ export class Screen {
       depthTest: false,
       vertexShader: 'varying vec2 v;uniform vec2 k;void main(){v=uv*k;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `varying vec2 v;uniform sampler2D m;
-        float b(vec2 p){p=mod(p,2.);return p.x<1.?(p.y<1.?0.:.75):(p.y<1.?.5:.25);}
         void main(){vec3 c=texture2D(m,v).rgb;c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));
-          vec2 p=floor(gl_FragCoord.xy);float d=b(floor(p/2.))*.25+b(p);c=floor(c*31.+d*.85+.08)/31.;gl_FragColor=vec4(c,1.);}`,
+          gl_FragColor=vec4(c,1.);}`,
     }));
     this.qs = new T.Scene();
     this.qs.add(this.q);

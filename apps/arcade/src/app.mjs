@@ -40,7 +40,7 @@ let last = 0;
 const now = () => (local ? local.clock - local.from + Math.min(0.1, Math.max(0, clock() - last / 1000)) : clock() - began);
 
 // 글꼴은 글자 묶음마다 따로 내려받음. 캔버스가 처음 쓰는 글자가 다른 글꼴로 보이지 않게 쓸 글자를 전부 먼저 부름
-const LETTERS = '가간갈값갔강같개거걸게결겹겼경고곧골구그근기김까깍깔깨깼껏꽉꾼끄끊나날내넘넣녀년노놔누눌는늘늦니님다달담닷대더던데된둘둬뒤들등딱딸때떡또똑똥라랑래랭러럭렀려렸로록룰르른를릇리림링마막만말맞매맨머멈메면명모목몰무묵문물밑바반받발방배백버번베벽보복볶볼봇부분불붓비빈빠빨빵뻥쁘사살삼상새색생서선셋소속손수순술숨숯스시식신싹싼쏜씀아앉았앞애액얀어억엄없에연였오와완왔외왼운원웠위육으은음의이인일임있자작재적점접제져조주줍중지진집짝쪽찰찼창처천초추춘춰치친칠침컵켜켠쿵크큼택터튀트튼틀파판팔페품피하한할해했활흐흰히힌힘0123456789.,!?:/()m';
+const LETTERS = '가각간갈값갔강같개거걸게결겹겼경고곧골곱구그근기긴김까깍깔깨깼껏꼴꽉꾼끄끊나날내넘넣녀년노놔누눌는늘늦니님다달담닷대더던데된두둘둬뒤뒷들등딱딸때떡또똑똥라락랑래랭러럭렀려렸로록룰르른를릇리린림링마막만말맞매맨머멈메면명모목몰무묵문물밑바박반받발밥방배백버번베벽보복볶볼봇봉부분불붓비빈빙빛빠빨빵뻥쁘사살삼상새색생서선셋소속손수순술숨숯스슬시식신실싹싼쏜씀아앉았앞애액얀양어억엄없에연였영오와완왔외왼우운원웠위유육으은음의이인일임있자작재적점접젓정제져조졸주준줍중증지진집짝쪽찌찰찼창처천쳤초총추춘춰치친칠침컵켜켠쿵크큼탕택터투튀트튼틀파판팔페편품피하한할해했홍활흐흰히힌힘0123456789.,!?:/()m';
 const font = (s) => { for (const w of [700, 900]) document.fonts?.load(`${w} 40px 'Gothic A1'`, s).catch(() => {}); };
 font(LETTERS);
 window.arcadeFont = () => { font(LETTERS); document.fonts?.load("900 40px 'Gothic A1'", LETTERS).then(forget, () => {}); }; // 글꼴이 늦게 오면 그때 한 번 더
@@ -507,7 +507,7 @@ function label(r, g, s) {
   const x = Math.max(16, r.ox + 4);
   const right = Math.min(W - 16, r.ox + r.ow - 4);
   const y = r.oy + r.oh + 28;
-  if (r.ow >= 250 && WORKS[v.game].by) text(`${WORKS[v.game].name}, ${WORKS[v.game].by}`, x, y, 13, '#fff', 'left', 700);
+  if (r.ow >= 420 - (tall() ? 90 : 0) && WORKS[v.game].by) text(`${WORKS[v.game].name}, ${WORKS[v.game].by}`, x, y, 13, '#fff', 'left', 700);
   if (!s) return;
   const pts = score(s, g, true);
   text(pts, right, y, 31, '#fff', 'right');
@@ -704,9 +704,10 @@ const FRONT = [{ i: 3, x: -1.95, z: 0.9, r: 0.3, pose: 'dull' }, { i: 1, x: -0.6
 const FRONT2 = [{ i: 3, x: -1.35, z: -0.35, r: 0.3, pose: 'dull' }, { i: 1, x: 0.15, z: -0.5, r: 0.05, pose: 'glad' }, { i: 2, x: 1.5, z: -0.2, r: -0.3, pose: 'idle' }, { i: 0, x: -0.55, z: 1.5, r: 0.12, pose: 'wave' }, { i: 5, x: 0.85, z: 1.45, r: -0.15, pose: 'idle' }];
 function front(t) {
   hall();
-  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 1.7, 12.6, 0, 2.15, 0, 37] : [0.25, 1.7, 11.2, 0.25, 2.3, 0, 34], calm ? 0 : t);
+  const low = H < 480; // 눕힌 폰. 버튼이 높이를 많이 먹어서 사람을 위로
+  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 1.7, 12.6, 0, 2.15, 0, 37] : low ? [0.25, 1.9, 11.6, 0.25, 1.35, 0, 37] : [0.25, 1.7, 11.2, 0.25, 2.3, 0, 34], calm ? 0 : t);
   const px = tall() ? Math.min(W * 0.27, H * 0.16) : Math.min(W * 0.115, H * 0.2);
-  card('오락실', W / 2, tall() ? H * 0.16 : H * 0.145, px, { col: '#ffd84a' });
+  card('오락실', W / 2, tall() ? H * 0.16 : low ? px * 0.72 : H * 0.145, px, { col: '#ffd84a' });
 }
 function catchUp() {
   if (!late.length || (v.phase !== 'play' && v.phase !== 'result')) return;

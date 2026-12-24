@@ -18,7 +18,7 @@ export function boot() {
     const s = new T.Scene();
     s.background = sky();
     s.add(street());
-    lights(s, 9);
+    lights(s, 10.5);
     const steps = [[0, 0.8, '1'], [-1.3, 0.5, '2'], [1.3, 0.3, '3']].map(([x, h, n]) => {
       const side = mat(pix(32, 32, (g, d) => { d(0, 0, '#ffffff', 32, 32); d(0, 0, '#f7cf4a', 32, 5); d(0, 30, '#c0b8d0', 32, 2); word(g, n, 16, 18, 20, '#e2474f'); }));
       const top = mat(pix(4, 4, (g, d) => d(0, 0, '#ffe58c', 4, 4)));
@@ -45,7 +45,7 @@ const POSE = {
   cry: (p, t) => { p.arms[0].a.rotation.set(-1.9, 0, 0.5); p.arms[1].a.rotation.set(-1.9, 0, -0.5); p.head.rotation.set(0.2, 0, swing(t, 11) * 0.05); p.face('ouch', 'wail', 'tear'); },
 };
 /** 화면 점 하나의 크기 (기기 점 단위) */
-export const dotOf = (w, h) => Math.max(1, Math.round(w > h ? Math.min(w / 460, h / 290) : Math.min(w / 240, h / 430)));
+export const dotOf = (w, h) => Math.max(1, Math.round(w > h ? Math.min(w / 760, h / 470) : Math.min(w / 400, h / 740)));
 /** 동네를 그림. who: [{ i, x, y, z, r, pose }], cam: [눈 x y z, 보는 곳 x y z, 화각]. 머리 위 자리를 돌려줌 */
 export function drawTown(ctx, W, H, D, who, cam, t, { steps = false } = {}) {
   const w = W * D;
@@ -60,7 +60,8 @@ export function drawTown(ctx, W, H, D, who, cam, t, { steps = false } = {}) {
   c.updateProjectionMatrix();
   // 구름이 천천히 흘러감. 하늘 그림은 화면 비율에 맞춰 잘라 씀
   const bg = town.s.background;
-  bg.repeat.set(Math.min(1, (rw / 512) * 1.05), Math.min(1, (rh / 256) * 0.72));
+  const z = Math.max(rw / 512, rh / 290);
+  bg.repeat.set(rw / 512 / z, Math.min(1, rh / 256 / z));
   bg.offset.set((t * 0.003) % 1, 1 - bg.repeat.y);
   town.steps.forEach((b) => { b.visible = steps; });
   town.cast.forEach((p) => { if (p) p.g.visible = false; });
@@ -86,7 +87,7 @@ export function drawTown(ctx, W, H, D, who, cam, t, { steps = false } = {}) {
 export function drawRamen(ctx, t, cups, who, mem) {
   const m = ctx.getTransform();
   const w = Math.hypot(m.a, m.b) * 400;
-  const k = Math.max(1, Math.round(w / 400));
+  const k = Math.max(1, Math.round(w / 560));
   const rw = Math.max(40, Math.round(w / k));
   const rh = Math.round(rw * 0.75);
   ramen.set(t, cups, who, mem);
