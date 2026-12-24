@@ -16,9 +16,9 @@ const TIME = { title: 2.7, known: 1.6, result: 3.8, podium: 9 };
 const read = (g) => Math.min(3.6, 1.1 + g.how.length * 0.075);
 
 export class Party {
-  constructor({ send, rand = Math.random, fill = 4, games = Object.keys(GAMES), rounds = ROUNDS, stay = false }) {
+  constructor({ send, rand = Math.random, fill = 4, games = Object.keys(GAMES), rounds = ROUNDS, stay = false, look = Math.floor(rand() * 1000) }) {
     // stay 면 시상대에서 다음 판을 누를 때까지 기다림 (혼자 하기)
-    Object.assign(this, { send, rand, fill, games, rounds, stay, p: [], nextId: 1, phase: 'lobby', clock: 0, end: 0, round: 0, game: '', seed: 0, st: new Map(), log: [], res: null });
+    Object.assign(this, { send, rand, fill, games, rounds, stay, look, p: [], nextId: 1, phase: 'lobby', clock: 0, end: 0, round: 0, game: '', seed: 0, st: new Map(), log: [], res: null });
   }
 
   add(name, bot = false) {
@@ -47,6 +47,7 @@ export class Party {
   /** first 는 미리 그림을 받아 둔 첫 게임 */
   start(first) {
     if (!(this.phase === 'lobby' || (this.stay && this.phase === 'podium')) || !this.p.length) return false;
+    if (this.phase === 'podium') this.look += 1;
     while (this.p.length < this.fill) this.add('', true);
     for (const q of this.p) Object.assign(q, { hearts: HEARTS, pts: 0, wins: 0, last: 0 });
     this.round = 0;
@@ -134,6 +135,7 @@ export class Party {
       this.data = null;
       this.log = [];
       this.st.clear();
+      this.look += 1; // 한 판 끝날 때마다 다른 스킨으로
       this.go('lobby', 0);
     }
   }
@@ -176,8 +178,8 @@ export class Party {
 
   /** 지금 장면 전부. 막 들어온 사람도 이것만 받으면 됨 */
   view() {
-    const { phase, round, game, seed, res } = this;
-    return { t: 'state', phase, round, game, seed, res, now: Math.round((this.clock - this.from || 0) * 1000) / 1000, left: Math.max(0, Math.round((this.end - this.clock) * 1000) / 1000), p: this.p.map((q) => [q.id, q.name, q.food, q.bot ? 1 : 0, q.hearts, q.pts, q.wins]) };
+    const { phase, round, game, seed, res, look } = this;
+    return { t: 'state', phase, round, game, seed, res, look, now: Math.round((this.clock - this.from || 0) * 1000) / 1000, left: Math.max(0, Math.round((this.end - this.clock) * 1000) / 1000), p: this.p.map((q) => [q.id, q.name, q.food, q.bot ? 1 : 0, q.hearts, q.pts, q.wins]) };
   }
 
   tell() {

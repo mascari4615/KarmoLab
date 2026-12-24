@@ -3,6 +3,7 @@ import { GAMES, fresh, flow, push } from './games.mjs';
 import { Party, HEARTS, ROUNDS, problem, ranking } from './party.mjs';
 import { scene, WORKS, COMMON } from './draw.mjs';
 import { use, text, card, forget, FONT, INK, RED } from './ui.mjs';
+import { setSkin } from './3d/skin.mjs';
 import { boot, ready3, failed3, drawTown, drawShot, warm } from './3d/stage.mjs';
 import { art, ready, load } from './art.mjs';
 import { wake, doze, mute, fx, shout, music } from './sound.mjs';
@@ -67,6 +68,7 @@ function hear(m) {
     const old = v;
     const p = m.p.map(([id, name, f, bot, hearts, pts, wins]) => ({ id, name, food: f, bot, hearts, pts, wins }));
     v = { ...m, p };
+    setSkin(look = m.look || 0);
     const turn = old.phase !== m.phase || old.round !== m.round || old.seed !== m.seed;
     if (turn || Math.abs(now() - m.now) > 0.5) began = clock() - m.now;
     if (m.game && (m.game !== old.game || m.seed !== old.seed)) {
@@ -137,11 +139,13 @@ const rounds = Math.min(ROUNDS, Object.keys(WORKS).length);
 const pack = (g) => [...WORKS[g].shots.map((q) => q[0]), ...WORKS[g].art];
 // 첫 게임을 미리 정해 그 그림부터 받음
 const first = Object.keys(WORKS)[Math.floor(Math.random() * rounds)];
+let look = Math.floor(Math.random() * 1000); // 첫 화면의 스킨. 혼자 하기는 이걸로 시작
+setSkin(look);
 function solo() {
   wake();
   clear();
   mode = 'solo';
-  local = new Party({ send: hear, fill: 4, games: Object.keys(WORKS), rounds, stay: true });
+  local = new Party({ send: hear, fill: 4, games: Object.keys(WORKS), rounds, stay: true, look });
   me = local.add(myName() || '나').id;
   local.start(first);
   show();
@@ -734,6 +738,29 @@ function catchUp() {
 }
 
 /* ---------- 돌리기 ---------- */
+/** 미리 만들기. 한가할 때는 게임 장면을, 요령을 읽는 동안은 이번 판에 나올 사람들을 하나씩 */
+const spare = document.createElement('canvas').getContext('2d');
+let nextPrep = 0;
+let castFor = '';
+let castN = 0;
+function prepare(ms) {
+  if (!ready3() || ms < nextPrep) return;
+  nextPrep = ms + 90;
+  const o = WORKS[v.game];
+  if (v.phase === 'how' && o?.d3) {
+    const key = `${v.seed}.${v.look}`;
+    if (castFor !== key) { castFor = key; castN = 0; }
+    const q = v.p[castN];
+    castN += 1;
+    if (!q) return;
+    spare.setTransform(0.1, 0, 0, 0.1, 0, 0);
+    scene(spare, v.game, fresh(GAMES[v.game], data), 0, data, q.food);
+    use(c);
+  } else if (mode === 'home' || v.phase === 'lobby') {
+    if (!warm(Object.keys(WORKS).filter((g) => WORKS[g].d3).sort((a, b) => (b === first) - (a === first)).map((g) => [g, WORKS[g].d3]))) nextPrep = ms + 2000;
+    else nextPrep = ms + 350;
+  }
+}
 let slow = 0;
 let held = 0; // 그림을 기다린 시간
 function frame(ms) {
@@ -747,6 +774,7 @@ function frame(ms) {
   if (hold !== held > 0 && (hold || held)) note(hold ? '준비하는 중' : '');
   held = hold ? held + dt : 0;
   if (local && !hold) local.step(dt);
+  prepare(ms);
   catchUp();
   shake *= Math.exp(-11 * dt);
   c.setTransform(D, 0, 0, D, 0, 0);

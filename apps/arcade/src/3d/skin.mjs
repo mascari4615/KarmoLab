@@ -3,8 +3,10 @@
  * 스킨 하나는 make(i) 가 사람 하나를 돌려주는 함수. 사람은 who.mjs 의 person() 이 돌려주는 것과 같은 모양이면 됨
  */
 import { CAST, person } from './cast.mjs';
+import { DOLLS, doll } from './doll.mjs';
 
 export const SKINS = [
+  { name: '아이들', make: (i) => doll(DOLLS[i]) },
   { name: '탈', make: (i) => person(CAST[i]) },
 ];
 let now = 0;
