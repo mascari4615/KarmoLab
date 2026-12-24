@@ -167,9 +167,10 @@ if (target && (await menu.count())) {
    허용돼 있다. 이걸 안 가르면 검사가 늘 빨갛고, 그러면 사람이 검사를 꺼 버린다.
    그리고 `AbortError: Transition was skipped`. 화면 전환 애니메이션 도중에 우리가 주소를
    옮겨 버려서 나는 것이다. 언어를 고르면 페이지가 떠나는 게 **맞는 동작**이고, 떠나는 쪽이
-   이긴 흔적이 이 줄이다. */
+   이긴 흔적이 이 줄이다.
+   `InvalidStateError: Transition was aborted` 도 같은 까닭. 옮겨 간 곳이 이 검사판에 없는 장(404)이라 전환 효과가 안 켜져 있음 */
 const real = errors.filter(
-  (e) => !/404|Failed to load resource|CORS policy|Access to fetch|Transition was skipped/i.test(e)
+  (e) => !/404|Failed to load resource|CORS policy|Access to fetch|Transition was (skipped|aborted)/i.test(e)
 );
 if (real.length) fail.push('콘솔 오류: ' + real.slice(0, 3).join(' | '));
 

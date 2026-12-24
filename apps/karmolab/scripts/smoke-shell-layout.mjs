@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripFrontMatter } from './lib/serve-html.mjs';
+import { untilSettled } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -86,12 +87,19 @@ try {
     const drew = await page
       .waitForFunction((target) => {
         const owner = window.KARMOLAB_LAZY_META_BY_ID?.[target]?.bundle || target;
-        return document.getElementById('page-' + owner)?.classList.contains('active');
+        const tool = document.getElementById('page-' + owner);
+        /* 받는 동안의 기다림 판 (`-__lazy`) 과 빈 칸은 아직 안 그린 도구 */
+        return tool?.classList.contains('active') && !tool.querySelector('[id$="-__lazy"]')
+          && !!tool.querySelector('.tab-panel.active > *, .tool-desktop-only-note');
       }, id, { timeout: 25000 })
       .then(() => true)
       .catch(() => false);
     if (!drew) { skipped.push(`${id}: 도구 판이 안 그려졌다`); continue; }
-    await page.waitForTimeout(900);
+    /* 첫 조각 뒤에도 여러 번에 나눠 그림. 사이가 6배 느린 기계에서 0.25초라 그보다 넉넉한 간격으로 견줌 */
+    await untilSettled(page, () => page.evaluate(() => {
+      const tool = document.querySelector('.tool-page.active');
+      return [tool?.querySelectorAll('*').length, tool?.scrollWidth, tool?.scrollHeight, document.documentElement.scrollWidth];
+    }), { interval: 400 });
 
     const seen = await page.evaluate(() => {
       const page2 = document.querySelector('.tool-page.active');

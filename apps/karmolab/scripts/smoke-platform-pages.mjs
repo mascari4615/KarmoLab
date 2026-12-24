@@ -20,6 +20,7 @@
  *       BASE=http://127.0.0.1:8813/apps/karmolab/index.html node scripts/smoke-platform-pages.mjs
  */
 import { chromium } from 'playwright';
+import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
 
 /* ★ **여기서 여는 것은 앱 화면이지 블로그 첫 화면이 아니다** (2026-08-13).
  *
@@ -82,10 +83,13 @@ async function checkCommunityStartup() {
       });
       await page.goto(`${BASE}#community`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForSelector('#page-community.active', { timeout: 10000 });
+      // 커뮤니티가 제 `불러오는 중` 을 띄우고 계정을 기다리기 시작해야 늦은 시작. 조각을 받기도 전에 떠나면 깨울 것이 없음
+      await untilTrue(page, () => !!document.querySelector('#page-community .c-empty-row'));
       if (mode === 'leave') {
         await page.evaluate(() => Toolbox.switchPage('home'));
         release();
         await page.waitForFunction(() => Boolean(window.KarmoAccount?.apiBase), {}, { timeout: 10000 });
+        // 재움-의도: 늦게 온 계정이 떠난 화면을 깨워 읽기를 시작하거나 되돌려 놓지 않는지 지켜보는 창
         await page.waitForTimeout(250);
         if (reads || await page.locator('#page-community.active').count()) throw new Error('late startup changed a departed view');
       } else if (mode === 'timeout') {
@@ -119,6 +123,13 @@ async function check(width, height, label) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 120)));
+  /** 아직 답을 못 받은 봇 요청. 끝이 없는 흐름 연결은 안 셈 */
+  const waiting = new Set();
+  page.on('request', (r) => {
+    if (r.url().includes('bot.mascari4615.com') && r.resourceType() !== 'eventsource') waiting.add(r);
+  });
+  page.on('requestfinished', (r) => waiting.delete(r));
+  page.on('requestfailed', (r) => waiting.delete(r));
 
   for (const screen of SCREENS) {
     errors.length = 0;
@@ -155,20 +166,22 @@ async function check(width, height, label) {
     } catch {
       drew = false;
     }
-    // 늦게 오는 값(서버)까지 기다린 뒤에 넘침을 잰다. 먼저 재면 늘 안 넘친다.
+    // 재움-의도: 본문이 선 뒤에 늦은 스크립트 오류가 나는지 지켜보는 창
     await page.waitForTimeout(1500);
+    // 늦게 오는 값(서버)까지 기다린 뒤에 넘침을 잰다. 먼저 재면 늘 안 넘친다.
+    await untilRead(page, () => waiting.size, (left) => left === 0);
 
-    const overflow = await page.evaluate(
+    const overflow = await untilSettled(page, () => page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    const visibleMain = await page.evaluate((id) => {
+    ));
+    const visibleMain = await untilRead(page, () => page.evaluate((id) => {
       const main = document.querySelector(`#page-${id}.active`);
       if (!main) return false;
       const box = main.getBoundingClientRect();
       const x = Math.min(innerWidth - 1, Math.max(0, box.x + box.width / 2));
       const y = Math.min(innerHeight - 1, Math.max(0, box.y + Math.min(box.height / 2, 180)));
       return box.width > 0 && box.height > 0 && main.contains(document.elementFromPoint(x, y));
-    }, screen.hash);
+    }, screen.hash), (shown) => shown || !drew);
     if (drew && !visibleMain) failures.push(`${label} ${screen.name}: 실제 본문이 가려졌거나 화면 밖에 있다`);
 
     page.off('response', onResponse);

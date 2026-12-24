@@ -236,7 +236,7 @@ try {
   await browser.close();
   await site.stop?.();
   bot.kill();
-  await wait(300);
+  await wait(300);   // 재움-의도: 끝낸 봇이 자리를 비우는 시간. 판정 뒤
 }
 
 console.log(failures.length ? `[ranked-live] ❌ ${failures.length}건 실패` : '[ranked-live] ✅ 전부 통과');

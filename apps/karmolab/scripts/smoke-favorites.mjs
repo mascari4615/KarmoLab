@@ -12,6 +12,7 @@
  */
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 /* ★ **기본 주소가 없는 장이었다** (2026-08-14). 기본이 실서비스
    `https://.../t/favorites/` 였는데 그 장은 **애초에 안 찍힌다**. 즐겨찾기는
@@ -56,8 +57,7 @@ await page.click('.fav-kind-btn[data-kind="tool"]');
 await page.waitForSelector('.fav-tool-row[data-pick]', { timeout: 5000 });
 const pickedId = await page.locator('.fav-tool-row[data-pick]').first().getAttribute('data-pick');
 await page.locator('.fav-tool-row[data-pick]').first().click();
-await page.waitForTimeout(200);
-const tools1 = await countTools();
+const tools1 = await untilRead(page, countTools, (n) => n === 1);
 if (tools1 !== 1) problems.push(`도구 하나를 담았는데 화면엔 ${tools1}개다`);
 const shown = await page.locator(`.fav-item[data-tool-id="${pickedId}"]`).count();
 if (shown !== 1) problems.push(`담은 도구(${pickedId})가 화면에 없다`);
@@ -85,8 +85,7 @@ else {
     const at = before.indexOf(firstKey);
     await page.locator(`.fav-item-wrap[data-key="${firstKey}"] .fav-key`).focus();
     await page.keyboard.press('Control+ArrowRight');
-    await page.waitForTimeout(250);
-    const after = await keysNow();
+    const after = await untilRead(page, keysNow, (now) => now[at + 1] === firstKey && now[at] === before[at + 1]);
     if (after[at + 1] !== firstKey) {
         problems.push(`Ctrl+→ 를 눌렀는데 칸이 안 옮겨졌다. ${at}번에 ${before[at]}, ${at + 1}번에 ${after[at + 1]}`);
     }
@@ -101,8 +100,7 @@ await page.waitForSelector('.fav-layout', { timeout: 15000 });
 
 // ④ 빼기
 await page.locator(`.fav-item-wrap:has(.fav-item[data-tool-id="${pickedId}"]) .fav-remove`).click({ force: true });
-await page.waitForTimeout(200);
-const tools3 = await countTools();
+const tools3 = await untilRead(page, countTools, (n) => n === 0);
 if (tools3 !== 0) problems.push(`× 를 눌렀는데 도구가 ${tools3}개 남아 있다`);
 
 await browser.close();

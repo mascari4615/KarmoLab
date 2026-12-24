@@ -7,6 +7,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from './e2e-mount.mjs';
+import { untilRead } from '../../karmolab/scripts/lib/settle.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(app, '../karmolab/package.json'));
@@ -64,8 +65,8 @@ async function save(button, name) {
     for (let i = 0; i < 300; i++) {
       const fresh = readdirSync(downloads).find((f) => !before.has(f) && !f.endsWith('.tmp'));
       if (fresh) {
-        await page.waitForTimeout(300);
-        const toast = await page.evaluate(() => document.getElementById('statusToast')?.textContent || '');
+        // 알림은 앞 저장 것이 남아 있음. 이번 파일 이름이 적힐 때까지
+        const toast = await untilRead(page, () => page.evaluate(() => document.getElementById('statusToast')?.textContent || ''), (text) => text.includes(fresh));
         createdInApp.push(join(downloads, fresh));
         return { out: join(downloads, fresh), suggested: `${fresh} (알림: ${toast.trim().slice(0, 40)})` };
       }

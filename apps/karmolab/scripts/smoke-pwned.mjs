@@ -9,6 +9,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilTrue } from './lib/settle.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -94,7 +95,7 @@ await page.route(/api\.pwnedpasswords\.com\/range\//, async (route) => {
 await page.fill('#pcIn', SECRET + ' ');
 await page.fill('#pcIn', SECRET);
 await page.click('#pcPwned');
-await page.waitForFunction(() => /9,659,365|9659365/.test(document.querySelector('#pcPwnedMsg')?.textContent || ''), {
+await page.waitForFunction(() => /9,659,365|9659365/.test(document.querySelector('#pcPwnedMsg')?.textContent || ''), undefined, {
   timeout: 15000
 }).catch(() => {});
 const found = await page.locator('#pcPwnedMsg').innerText();
@@ -103,7 +104,7 @@ check(/쓰지 마|do not use|使わないで/.test(found), '유출된 것은 쓰
 
 /* ⑥ 비밀번호를 고치면 앞의 답은 지운다. 남의 답이 남아 있으면 안 된다 */
 await page.fill('#pcIn', SECRET + 'X');
-await page.waitForTimeout(300);
+await untilTrue(page, () => !document.querySelector('#pcPwnedMsg'));
 check((await page.locator('#pcPwnedMsg').count()) === 0, '비밀번호가 바뀌면 앞의 답은 사라져야 한다');
 
 process.stdout.write('\n');

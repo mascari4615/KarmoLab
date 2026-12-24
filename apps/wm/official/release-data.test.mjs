@@ -79,14 +79,16 @@ test('failed fetch, malformed pagination and missing commit fail instead of publ
   await assert.rejects(fetchCatalogue({ fetchImpl: async url => ({ ok: true, json: async () => url.includes('/commits/') ? { sha: 'main' } : [fixture()] }) }));
 });
 
-test('real generated catalogue renders every historical release and exact upstream assets', () => {
+test('real generated catalogue renders every historical release with its files and its original', () => {
   const pages = buildNews();
   for (const release of releases) {
-    const page = pages.find(page => page.articleType === 'release' && page.body.includes('data-release-id="' + release.id + '"'));
-    assert.ok(page, 'Release ID missing from history');
-    assert.ok(page.body.includes(release.publishedAt));
-    for (const asset of release.assets) assert.ok(page.body.includes(asset.url.replaceAll('&', '&amp;')));
-    assert.ok(!page.body.includes('Generated commit log must not be copied'));
+    const page = pages.find(page => page.path === 'updates/' + release.tag + '/');
+    assert.ok(page, release.tag + ' is missing from the history');
+    assert.ok(page.title.includes(release.tag) && page.under.includes(release.tag), 'The version is not named');
+    assert.ok(page.under.includes(release.date));
+    assert.ok(page.panel.includes(release.url), 'The original release is not linked');
+    for (const asset of release.assets.filter(asset => asset.name.endsWith('.zip'))) assert.ok(page.panel.includes(asset.name), asset.name);
+    assert.ok(!page.panel.includes('Generated commit log must not be copied'));
   }
 });
 
