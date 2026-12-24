@@ -161,6 +161,7 @@ export function validateEditorial(data) {
           "dungeonObjective",
           "progression",
           "timeline",
+          "dolls",
           "worldSection",
         ].includes(block.type)
       )

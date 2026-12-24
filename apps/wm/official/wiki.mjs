@@ -1,563 +1,256 @@
-import { existsSync, readFileSync } from "node:fs";
-import {
-  validateGameplay,
-  validateEditorial,
-  validateCharacters,
-  recordDisplayNames,
-} from "./wiki-data.mjs";
+import { existsSync, readFileSync } from 'node:fs';
+import { site, html, link, facts, icon } from './presentation.mjs';
+import { validateGameplay, validateEditorial, validateCharacters, recordDisplayNames } from './wiki-data.mjs';
 
-const readJson = (path) =>
-  JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-const esc = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
-const route = (path) => {
-  if (!/^wiki\/(?:[a-z0-9-]+\/)*$/.test(path))
-    throw new Error("Invalid wiki route");
-  return `/official/${path}`;
-};
-const time = (seconds) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-const substitute = (text, lookup) =>
-  String(text).replace(/\{\{([\w.]+)\}\}/g, (_, key) => {
-    const value = lookup(key);
-    if (value === undefined || value === null || typeof value === "object")
-      throw new Error(`Missing wiki fact: ${key}`);
-    return String(value);
-  });
-const stripMarkdown = (value) =>
-  value
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/\*\*|`/g, "")
-    .replace(/^>\s*/, "")
-    .trim();
+const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const kinds = ['weapons', 'evolutions', 'enemies', 'items', 'crafts', 'buildings'];
+const head = `<link rel="stylesheet" href="${site.base}wiki.css"><script src="${site.base}wiki.js" type="module"></script>`;
+const route = path => { if (!/^wiki\/(?:[a-z0-9-]+\/)*$/.test(path)) throw new Error('Invalid wiki route'); return site.base + path; };
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const fill = (text, lookup) => String(text).replace(/\{\{([\w.]+)\}\}/g, (_, key) => {
+  const value = lookup(key);
+  if (value === undefined || value === null || typeof value === 'object') throw new Error(`Missing wiki fact: ${key}`);
+  return String(value);
+});
+const unmark = value => value.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '').replace(/^>\s*/, '').trim();
+const table = (heads, rows, look) => `<table${look ? ` class="${look}"` : ''}><thead><tr>${heads.map(name => `<th scope="col">${html(name)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const list = items => `<ul class="plain">${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
+const heading = text => `<h2>${html(text)}</h2>`;
 
 export function buildWikiData(input = {}) {
-  const data = validateGameplay(
-    input.gameplay ?? readJson("./data/gameplay.generated.json"),
-  );
-  const editorial = validateEditorial(
-    input.editorial ?? readJson("./data/wiki-editorial.json"),
-  );
-  const characters = validateCharacters(
-    input.characters ?? readJson("./data/characters.generated.json"),
-  );
-  const worldbook =
-    input.worldbook ?? readJson("../../karmolab/data/worldbook.json");
-  if (
-    !Array.isArray(worldbook?.docs) ||
-    typeof worldbook.generatedAt !== "string"
-  )
-    throw new Error("Invalid public world source");
-  const categories = editorial.categories;
-  const labels = editorial.labels;
-  const label = (key, values = {}) => {
-    if (typeof editorial.labels[key] !== "string")
-      throw new Error(`Missing wiki label: ${key}`);
-    return substitute(editorial.labels[key], (name) => values[name]);
+  const data = { ...validateGameplay(input.gameplay ?? read('./data/gameplay.generated.json')) };
+  const editorial = validateEditorial(input.editorial ?? read('./data/wiki-editorial.json'));
+  const characters = validateCharacters(input.characters ?? read('./data/characters.generated.json'));
+  const worldbook = input.worldbook ?? read('../../karmolab/data/worldbook.json');
+  if (!Array.isArray(worldbook?.docs) || typeof worldbook.generatedAt !== 'string') throw new Error('Invalid public world source');
+  const { obtain } = editorial;
+  // who sells, owns or drops what is not part of the synced records; it was read by hand from one revision of the game
+  if (obtain.commit !== data.provenance.commit) console.warn('wiki-editorial.json: "obtain" describes another game revision, read it again');
+  // the furnace writes its recipe on what goes in, so what the records call the result is the material
+  data.crafts = data.crafts.map(craft => { const [out] = craft.items, made = obtain.melted?.includes(craft.id) && data.items.find(item => item.id === out.itemId); return made ? { ...craft, name: made.name, resultItemId: made.id, resultAmount: out.amount, items: [{ itemId: craft.resultItemId, amount: craft.resultAmount }] } : craft; });
+
+  const say = (key, values = {}) => {
+    if (typeof editorial.labels[key] !== 'string') throw new Error(`Missing wiki label: ${key}`);
+    return fill(editorial.labels[key], name => values[name]);
   };
-  const factText = (text) =>
-    substitute(text, (key) =>
-      key.split(".").reduce((value, part) => value?.[part], data),
-    );
-  const displayByPath = new Map();
-  for (const category of [
-    "items",
-    "crafts",
-    "buildings",
-    "weapons",
-    "evolutions",
-    "enemies",
-  ]) {
-    const names = recordDisplayNames(
-      data[category],
-      (name, id) => label("duplicateName", { name, id }),
-      [categories.find(([id]) => id === category)?.[1] ?? category],
-    );
-    for (const record of data[category])
-      displayByPath.set(`wiki/${category}/${record.id}/`, {
-        name: record.name,
-        display: names.get(record.id),
-      });
+  const fact = text => fill(text, key => key.split('.').reduce((value, part) => value?.[part], data));
+  const titles = new Map([...editorial.categories, ['guide', say('guide')], ['world', say('world')]]);
+
+  // ---- when an enemy comes
+  const seen = enemy => Math.min(...data.waves.filter(wave => wave.enemyIds.includes(enemy.id)).map(wave => wave.start), ...data.events.filter(event => event.enemyId === enemy.id).map(event => event.seconds));
+  function spans(enemy) {
+    const joined = [];
+    for (const { start, end } of data.waves.filter(wave => wave.enemyIds.includes(enemy.id)).sort((a, b) => a.start - b.start)) {
+      const last = joined.at(-1);
+      if (last && start <= last.end) last.end = Math.max(last.end, end); else joined.push({ start, end });
+    }
+    return joined.map(({ start, end }) => end > data.dungeon.duration ? clock(start) : `${clock(start)} ~ ${clock(end)}`);
   }
-  const characterNames = recordDisplayNames(
-    characters,
-    (name, id) => label("duplicateName", { name, id }),
-    [label("world")],
-  );
-  for (const character of characters)
-    displayByPath.set(`wiki/world/${character.id}/`, {
-      name: character.name,
-      display: characterNames.get(character.id),
-    });
-  const displayTitle = (path, title) =>
-    displayByPath.get(path)?.name === title
-      ? displayByPath.get(path).display
-      : title;
-  const link = (path, title) =>
-    `<a href="${route(path)}">${esc(displayTitle(path, title))}</a>`;
-  const table = (heads, rows) =>
-    `<div class="wiki-table-scroll" tabindex="0" aria-label="${esc(label("table"))}"><table><thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  const definition = (rows) =>
-    `<dl class="wiki-facts">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
-  const list = (rows) =>
-    rows.length
-      ? `<ul>${rows.map((row) => `<li>${row}</li>`).join("")}</ul>`
-      : "";
-  const directory = (rows) =>
-    `<ul class="wiki-cards">${rows.map((r) => `<li>${link(r.path, r.title)}${r.description ? `<p>${esc(r.description)}</p>` : ""}</li>`).join("")}</ul>`;
-  const names = new Map(
-    [...data.items, ...data.weapons].map((r) => [r.id, r.name]),
-  );
-  const itemIds = new Set(data.items.map((r) => r.id));
-  const itemLink = (id) => {
-    if (!names.has(id)) throw new Error(`Missing public item: ${id}`);
-    return link(
-      `wiki/${itemIds.has(id) ? "items" : "weapons"}/${id}/`,
-      names.get(id),
-    );
+
+  // ---- names: two records with one name must stay two entries
+  const names = {};
+  const twin = (category, record) => {
+    const same = data[category].filter(other => other.name === record.name).map(seen);
+    return category === 'enemies' && same.length > 1 && same.every(Number.isFinite) && new Set(same).size === same.length ? clock(seen(record)) : record.id;
   };
-  const enemyLink = (id) => {
-    const enemy = data.enemies.find((e) => e.id === id);
-    if (!enemy) throw new Error("Missing public enemy");
-    return link(`wiki/enemies/${id}/`, enemy.name);
+  for (const category of kinds) names[category] = recordDisplayNames(data[category], (name, id) => say('duplicateName', { name, id: twin(category, data[category].find(record => record.id === id)) }), [titles.get(category)]);
+  names.world = recordDisplayNames(characters, (name, id) => say('duplicateName', { name, id }), [say('world')]);
+  const to = (category, id) => {
+    if (!names[category].has(id)) throw new Error(`Missing public record: ${category} ${id}`);
+    return link(route(`wiki/${category}/${id}/`), names[category].get(id));
   };
-  const catalog = new Map(
-    categories.map(([id, title]) => [
-      `wiki/${id}/`,
-      {
-        path: `wiki/${id}/`,
-        title,
-        description: label("count", { count: data[id].length }),
-      },
-    ]),
-  );
-  const articleTitle = (article) =>
-    article.titleSource
-      ? (worldbook.docs.find(
-          (doc) =>
-            doc.id === article.titleSource && doc.visibility === "public",
-        )?.title ?? label("world"))
-      : factText(article.title);
-  for (const a of editorial.articles)
-    catalog.set(a.path, {
-      ...a,
-      title: articleTitle(a),
-      description: factText(a.description),
-    });
-  for (const c of characters)
-    catalog.set(`wiki/world/${c.id}/`, {
-      path: `wiki/world/${c.id}/`,
-      title: c.name,
-      description: c.line,
-    });
-  catalog.set("wiki/world/", {
-    path: "wiki/world/",
-    title: label("world"),
-    description: label("worldDescription"),
-  });
-  const lookup = (path) => {
-    if (!catalog.has(path))
-      throw new Error(`Missing editorial target: ${path}`);
-    return catalog.get(path);
+  const absent = say('absent', { dungeon: data.dungeon.name });
+  // sentences that many pages share find nothing
+  const own = text => [absent, say('pending')].reduce((rest, sentence) => rest.replaceAll(html(sentence), ' '), text);
+  const thing = id => to(names.items.has(id) ? 'items' : 'weapons', id);
+
+  // ---- where a thing comes from in the version people can download
+  const merchant = new Set(obtain.merchant), field = new Set(obtain.field), developer = new Set(obtain.developer), fixed = new Set(obtain.notRandom);
+  const dropped = enemy => (obtain.drops[enemy.id] ?? obtain.drops.common).filter(id => names.items.has(id));
+  const droppers = item => data.enemies.filter(enemy => dropped(enemy).includes(item.id));
+  const fromMany = found => found.length > data.enemies.length / 2;
+  const ownerOf = weapon => obtain.dolls.find(([, ...ids]) => ids.includes(weapon.id))?.[0];
+  const evolutionOf = weapon => data.evolutions.find(entry => weaponOf(entry) === weapon);
+  const weaponOf = entry => data.weapons.filter(weapon => entry.requirements.some(card => card.name.startsWith(weapon.name + ' '))).sort((a, b) => b.name.length - a.name.length)[0];
+  const ways = weapon => [merchant.has(weapon.id) && say('merchant'), !fixed.has(weapon.id) && say('random'), developer.has(weapon.id) && say('developer')].filter(Boolean);
+  const rank = weapon => obtain.dolls.flatMap(([, ...ids]) => ids).indexOf(weapon.id);
+
+  // ---- the entries of each category: what the list shows, in its order, with one value on the right
+  const armory = data.weapons.filter(weapon => !developer.has(weapon.id)).sort((a, b) => (rank(a) < 0) - (rank(b) < 0) || rank(a) - rank(b));
+  const shelf = data.items.filter(item => !names.weapons.has(item.id) && (droppers(item).length || field.has(item.id) || merchant.has(item.id))).sort((a, b) => droppers(b).length - droppers(a).length);
+  const horde = [...data.enemies].sort((a, b) => seen(a) - seen(b));
+  const entry = (category, record, note = '') => ({ path: `wiki/${category}/${record.id}/`, title: names[category].get(record.id), note });
+  const lists = {
+    weapons: armory.map(weapon => entry('weapons', weapon, ownerOf(weapon) || ways(weapon)[0])),
+    evolutions: data.evolutions.map(record => entry('evolutions', record, weaponOf(record)?.name)),
+    enemies: horde.map(enemy => entry('enemies', enemy, Number.isFinite(seen(enemy)) ? clock(seen(enemy)) : '')),
+    items: shelf.map(item => { const found = droppers(item); return entry('items', item, found.length ? fromMany(found) ? say('anyEnemy') : names.enemies.get(found[0].id) : field.has(item.id) ? data.dungeon.name : say('merchant')); }),
+    crafts: data.crafts.map(craft => entry('crafts', craft, `${craft.percentage}%`)),
+    buildings: data.buildings.map(building => entry('buildings', building, `${building.w} × ${building.l}`)),
+    guide: [], world: [],
   };
-  const navigation = (path, category) => {
-    if (path.split("/").length > 3)
-      return `<nav class="wiki-breadcrumb" aria-label="${esc(label("location"))}">${link("wiki/", label("home"))}<span aria-hidden="true">/</span>${link(`wiki/${category}/`, categories.find(([id]) => id === category)?.[1] ?? label(category))}</nav>`;
-    return `<nav class="wiki-nav" aria-label="${esc(label("categories"))}">${[["", label("all")], ["guide", label("guide")], ...categories, ["world", label("world")]].map(([id, title]) => `<a href="${route(id ? `wiki/${id}/` : "wiki/")}"${path === (id ? `wiki/${id}/` : "wiki/") ? ' aria-current="page"' : ""}>${esc(title)}</a>`).join("")}</nav>`;
-  };
+
+  // ---- pages
   const pages = [];
-  function add(path, title, description, body, category) {
+  const tools = `<form class="wiki-search plate" method="get" action="${route('wiki/')}" role="search" data-index="${site.base}wiki-search.json" data-error="${html(say('searchError'))}"><input id="wiki-query" name="q" type="search" aria-label="${html(say('search'))}" placeholder="${html(say('placeholder'))}" maxlength="160" autocomplete="off" enterkeyhint="search"><button type="submit" aria-label="${html(say('submit'))}">${icon('search')}</button></form><nav id="wiki-search-results" aria-label="${html(say('results'))}" hidden></nav>`;
+  const pending = category => category === 'crafts' || category === 'buildings';
+  function add(path, category, title, description, panel, extra = {}) {
     route(path);
-    title = displayTitle(path, title);
-    if (path === "wiki/")
-      body = body.replace(
-        "<form ",
-        `<form data-search-error="${esc(label("searchError"))}" `,
-      );
-    const source =
-      category === "world"
-        ? `<a href="https://lab.mascari4615.com/apps/karmolab/data/worldbook.json">${esc(label("worldSource"))}</a>`
-        : `<a href="${esc(data.provenance.repository)}/tree/${esc(data.provenance.commit)}">${esc(data.provenance.ref)}</a>`;
-    pages.push({
-      path,
-      title,
-      description,
-      section: "wiki",
-      category,
-      searchText: stripMarkdown(body.replace(/<[^>]*>/g, " ")).replace(
-        /\s+/g,
-        " ",
-      ),
-      body: `<article class="wiki-article">${navigation(path, category)}<header><h1>${esc(title)}</h1><p class="wiki-lede">${esc(description)}</p></header>${body}<aside class="wiki-provenance">${esc(label("source"))}: ${source}</aside></article>`,
-    });
+    const text = unmark(own([extra.under, panel].filter(Boolean).join(' ')).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ');
+    pages.push({ path, category, name: title, description, text, title: path === 'wiki/' ? title : `${title} | ${extra.index ? say('home') : titles.get(category)}`, section: 'wiki', head,
+      heading: extra.heading ?? title, under: extra.under ?? '', index: extra.index,
+      panel: `${pending(category) ? `<p>${html(say('pending'))}</p>` : ''}${panel}${category === 'world' ? '' : `<p class="fine">${html(say('source'))} ${link(`${data.provenance.repository}/tree/${data.provenance.commit}`, data.provenance.ref)}</p>`}` });
   }
-  function worldSection(block) {
-    const doc = worldbook.docs.find((doc) => doc.id === block.doc);
-    if (!doc || doc.visibility !== "public") return "";
-    if (typeof doc.body !== "string")
-      throw new Error(`Invalid public world document: ${block.doc}`);
+  const record = (category, entity, description, panel, under) => add(`wiki/${category}/${entity.id}/`, category, names[category].get(entity.id), description, panel, { under });
+
+  // ---- articles and the world, written or taken from the public world book
+  function passage(block, alone) {
+    const doc = worldbook.docs.find(item => item.id === block.doc);
+    if (!doc || doc.visibility !== 'public') return '';
+    if (typeof doc.body !== 'string') throw new Error(`Invalid public world document: ${block.doc}`);
     let lines = doc.body.split(/\r?\n/);
     if (block.section) {
-      const start = lines.findIndex((line) => line === `## ${block.section}`);
-      if (start < 0) return "";
-      lines = lines.slice(start + 1);
-      const end = lines.findIndex((line) => /^## /.test(line));
-      if (end >= 0) lines = lines.slice(0, end);
+      const start = lines.indexOf(`## ${block.section}`);
+      if (start < 0) return '';
+      const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+      lines = lines.slice(start + 1, end < 0 ? undefined : end);
     }
-    const safe = lines.filter(
-      (line) =>
-        !(editorial.worldOmitPatterns ?? []).some((pattern) =>
-          new RegExp(pattern).test(line),
-        ),
-    );
-    let html = "";
-    for (let i = 0; i < safe.length; i++) {
-      const line = safe[i].trim();
-      if (!line || /^#|^>/.test(line)) continue;
-      if (line.startsWith("|")) {
-        const rows = [];
-        while (i < safe.length && safe[i].trim().startsWith("|")) {
-          const cells = safe[i]
-            .trim()
-            .slice(1, -1)
-            .split("|")
-            .map(stripMarkdown);
-          if (!cells.every((c) => /^[-: ]+$/.test(c))) rows.push(cells);
-          i++;
-        }
-        i--;
-        if (rows.length > 1)
-          html += table(
-            rows[0],
-            rows.slice(1).map((row) => row.map(esc)),
-          );
-      } else if (!block.tablesOnly)
-        html += `<p>${esc(stripMarkdown(line.replace(/^- /, "")))}</p>`;
+    lines = lines.map(line => line.trim()).filter(line => line && !/^[#>]/.test(line) && !(editorial.worldOmitPatterns ?? []).some(pattern => new RegExp(pattern).test(line)));
+    const text = line => html(unmark(line));
+    let out = '';
+    for (let at = 0; at < lines.length;) {
+      const mark = /^[|-]/.exec(lines[at])?.[0], from = at;
+      do at++; while (mark && lines[at]?.startsWith(mark));
+      const group = lines.slice(from, at);
+      if (mark === '|') {
+        const rows = group.map(line => line.slice(1, -1).split('|').map(unmark)).filter(cells => !cells.every(cell => /^[-: ]+$/.test(cell)));
+        if (rows.length > 1) out += table(block.heads ?? rows[0], rows.slice(1).map(row => row.map(html)));
+      } else if (!block.tablesOnly) out += mark ? list(group.map(line => text(line.slice(2)))) : `<p>${text(group[0])}</p>`;
     }
-    return `${block.section ? `<h2>${esc(block.section)}</h2>` : ""}${html}`;
+    return out && block.section && !alone ? heading(block.section) + out : out;
   }
-  const timeline = () =>
-    table(
-      ["time", "event", "opponent", "amount"].map((k) => label(k)),
-      data.events.map((e) => [
-        time(e.seconds),
-        esc(label(e.type === 0 ? "elite" : "swarm")) +
-          (e.guaranteedChest ? `, ${esc(label("chest"))}` : ""),
-        enemyLink(e.enemyId),
-        esc(e.count),
-      ]),
-    );
-  function renderBlock(b) {
-    if (b.type === "heading") return `<h2>${esc(factText(b.text))}</h2>`;
-    if (b.type === "paragraph") return `<p>${esc(factText(b.text))}</p>`;
-    if (b.type === "links")
-      return list(b.paths.map((path) => link(path, lookup(path).title)));
-    if (b.type === "image") {
-      if (!/^[a-z0-9-]+$/.test(b.asset))
-        throw new Error("Invalid image reference");
-      return `<img class="wiki-landscape" src="/official/assets/${b.asset}.webp" alt="${esc(b.alt)}" width="960" height="540">`;
-    }
-    if (b.type === "controls")
-      return definition([[label("controls"), data.controls.join(" / ")]]);
-    if (b.type === "charges")
-      return definition(
-        [
-          ["reroll", "RerollCharges"],
-          ["skip", "SkipCharges"],
-          ["ban", "BanCharges"],
-        ].map(([key, field]) => [label(key), data.charges[field]]),
-      );
-    if (b.type === "dungeonObjective")
-      return `<p>${esc(data.dungeon.description)}</p>`;
-    if (b.type === "progression")
-      return `${definition([[label("expBase"), data.progression.base]])}<h2>${esc(label("expBands"))}</h2>${table(
-        ["fromLevel", "increment", "barrier"].map((k) => label(k)),
-        data.progression.bands.map((b) =>
-          [b.fromLevel, b.increment, b.barrierExtra].map(esc),
-        ),
-      )}`;
-    if (b.type === "timeline")
-      return `${timeline()}<h2>${esc(label("boss"))}</h2>${list(
-        data.enemies
-          .filter((e) => e.type === 1)
-          .map(
-            (e) =>
-              `${enemyLink(e.id)}: ${data.waves
-                .filter((w) => w.enemyIds.includes(e.id))
-                .map((w) => time(w.start))
-                .join(", ")}`,
-          ),
-      )}`;
-    if (b.type === "worldSection") return worldSection(b);
-    throw new Error(`Unsupported wiki block: ${b.type}`);
+  // everything=false leaves out what the list of enemies beside it already says
+  function timeline(everything) {
+    const moment = event => [`${say(event.type === 0 ? 'elite' : 'swarm')} ${to('enemies', event.enemyId)}`, event.count > 1 && html(say('count', { count: event.count })), event.guaranteedChest && html(say('chest'))].filter(Boolean).join(', ');
+    const first = horde.filter(enemy => Number.isFinite(seen(enemy))), boss = first.filter(enemy => enemy.type === 1);
+    const times = [...new Set([...(everything ? first : boss).map(seen), ...data.events.map(event => event.seconds)])].sort((a, b) => a - b);
+    return table([say('time'), ...(everything ? [say('arrivals')] : []), say('compareEnemies')], times.map(time => [clock(time),
+      ...(everything ? [first.filter(enemy => enemy.type !== 1 && seen(enemy) === time).map(enemy => to('enemies', enemy.id)).join(', ')] : []),
+      [...data.events.filter(event => event.seconds === time).map(moment), ...boss.filter(enemy => seen(enemy) === time).map(enemy => `${html(say('boss'))} ${to('enemies', enemy.id)}`)].join('<br>')]), everything ? 'times' : '');
   }
-  for (const a of editorial.articles) {
-    const rendered = a.blocks.map(renderBlock);
-    const body = rendered.join("");
-    const hasPublicSource = a.blocks.some(
-      (block, index) => block.type === "worldSection" && rendered[index],
-    );
-    if (
-      a.category === "world" &&
-      (!body ||
-        (a.blocks.some((block) => block.type === "worldSection") &&
-          !hasPublicSource))
-    ) {
-      catalog.delete(a.path);
-      continue;
-    }
-    add(a.path, articleTitle(a), factText(a.description), body, a.category);
+  function moves() {
+    const letters = data.controls.filter(key => /^[a-z]$/.test(key)).sort((a, b) => 'wasd'.indexOf(a) - 'wasd'.indexOf(b)).join('').toUpperCase();
+    const arrows = data.controls.filter(key => /^(?:up|down|left|right)Arrow$/.test(key));
+    return [letters, arrows.length === 4 && say('arrowKeys'), ...data.controls.filter(key => key.length > 1 && !arrows.includes(key))].filter(Boolean).join(', ');
   }
-  for (const c of characters) {
-    const portrait = existsSync(
-      new URL(`./assets/${c.id}.webp`, import.meta.url),
-    );
-    const introduction = `<div><p>${esc(c.summary)}</p>${c.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`;
-    add(
-      `wiki/world/${c.id}/`,
-      c.name,
-      c.line,
-      portrait
-        ? `<div class="wiki-character"><img src="/official/assets/${c.id}.webp" alt="${esc(label("bust", { name: c.name }))}" width="520" height="520">${introduction}</div>`
-        : introduction,
-      "world",
-    );
+  // what the next level asks for: the base, one step of the band for every level so far, and once more where a band begins
+  function levels() {
+    const { base, bands } = data.progression, number = value => value.toLocaleString('en-US');
+    const needs = level => bands.reduce((sum, band, at) => sum + band.increment * Math.max(0, Math.min(level, (bands[at + 1]?.fromLevel ?? Infinity) - 1) - band.fromLevel + 1) + (level === band.fromLevel ? band.barrierExtra : 0), base);
+    const rows = [[0, bands[0].fromLevel - 1]];
+    bands.forEach((band, at) => { const last = (bands[at + 1]?.fromLevel ?? Infinity) - 1, alone = band.barrierExtra > 0; if (alone) rows.push([band.fromLevel, band.fromLevel]); rows.push([band.fromLevel + alone, last, band.increment]); });
+    return rows.map(([from, to, step]) => to === Infinity ? [`${from} ~`, html(say('growing', { count: number(needs(from)), step }))] : from === to ? [from, number(needs(from))] : [`${from} ~ ${to}`, `${number(needs(from))} ~ ${number(needs(to))}`]);
   }
-  add(
-    "wiki/world/",
-    label("world"),
-    label("worldDescription"),
-    directory([
-      ...characters.map((c) => lookup(`wiki/world/${c.id}/`)),
-      ...editorial.articles
-        .filter((a) => a.category === "world" && catalog.has(a.path))
-        .map((a) => lookup(a.path)),
-    ]),
-    "world",
-  );
-  for (const category of [
-    "items",
-    "crafts",
-    "buildings",
-    "weapons",
-    "evolutions",
-    "enemies",
-  ]) {
-    const info = lookup(`wiki/${category}/`);
-    let body = "";
-    if (category === "items")
-      body = table(
-        [label("item"), label("capacity")],
-        data.items.map((i) => [
-          link(`wiki/items/${i.id}/`, i.name),
-          esc(i.maxAmount),
-        ]),
-      );
-    if (category === "crafts")
-      body = table(
-        ["craft", "result", "amount", "chance"].map((k) => label(k)),
-        data.crafts.map((c) => [
-          link(`wiki/crafts/${c.id}/`, c.name),
-          itemLink(c.resultItemId),
-          esc(c.resultAmount),
-          `${esc(c.percentage)}%`,
-        ]),
-      );
-    if (category === "buildings")
-      body = table(
-        ["building", "size", "material", "amount"].map((k) => label(k)),
-        data.buildings.map((b) => [
-          link(`wiki/buildings/${b.id}/`, b.name),
-          `${esc(b.w)} × ${esc(b.l)}`,
-          itemLink(b.costItemId),
-          esc(b.costAmount),
-        ]),
-      );
-    if (category === "weapons")
-      body = table(
-        ["weapon", "purchase", "sale"].map((k) => label(k)),
-        data.weapons.map((w) => [
-          link(`wiki/weapons/${w.id}/`, w.name),
-          esc(w.purchasePrice),
-          esc(w.salePrice),
-        ]),
-      );
-    if (category === "evolutions")
-      body = directory(
-        data.evolutions.map((e) => ({
-          path: `wiki/evolutions/${e.id}/`,
-          title: e.name,
-          description: e.requirements
-            .map((r) => `${r.name} × ${r.count}`)
-            .join(" + "),
-        })),
-      );
-    if (category === "enemies")
-      body = directory(
-        data.enemies.map((e) => ({
-          path: `wiki/enemies/${e.id}/`,
-          title: e.name,
-          description: data.waves
-            .filter((w) => w.enemyIds.includes(e.id))
-            .map((w) => `${time(w.start)} ~ ${time(w.end)}`)
-            .join(", "),
-        })),
-      );
-    add(info.path, info.title, info.description, body, category);
+  const blocks = {
+    heading: block => heading(fact(block.text)),
+    paragraph: block => `<p>${html(fact(block.text))}</p>`,
+    links: block => list(block.paths.map(path => link(route(path), articleAt(path)))),
+    image: block => { if (!/^[a-z0-9-]+$/.test(block.asset)) throw new Error('Invalid image reference'); return `<img class="shot" src="${site.base}assets/${block.asset}.webp" alt="${html(block.alt)}">`; },
+    controls: () => facts([[say('move'), html(moves())], ...editorial.keys.map(([name, key]) => [name, html(key)])]),
+    charges: () => facts([['reroll', 'RerollCharges'], ['skip', 'SkipCharges'], ['ban', 'BanCharges']].map(([key, field]) => [say(key), html(say('times', { count: data.charges[field] }))])),
+    dungeonObjective: () => `<p>${html(data.dungeon.description)}</p>`,
+    progression: () => table([say('level'), say('required')], levels()),
+    timeline: () => timeline(true),
+    dolls: () => table([say('doll'), say('signature'), say('gear')], obtain.dolls.map(([name, ...ids]) => [html(name), ...[ids.slice(0, 1), ids.slice(1)].map(part => part.filter(id => names.weapons.has(id)).map(id => to('weapons', id)).join('<br>'))]).filter(row => row[1])),
+    worldSection: (block, alone) => passage(block, alone),
+  };
+  const articleTitle = article => article.titleSource ? worldbook.docs.find(doc => doc.id === article.titleSource && doc.visibility === 'public')?.title ?? say('world') : fact(article.title);
+  const articleAt = path => { const article = editorial.articles.find(item => item.path === path); if (article) return articleTitle(article); const id = path.split('/')[1]; if (!titles.has(id)) throw new Error(`Missing editorial target: ${path}`); return titles.get(id); };
+
+  const order = person => { const at = site.people.order.indexOf(person.id); return at < 0 ? Infinity : at; };
+  const settled = text => !(editorial.characterOmitPatterns ?? []).some(pattern => new RegExp(pattern).test(text));
+  for (const person of [...characters].sort((a, b) => order(a) - order(b) || 0)) {
+    const face = `assets/people/${person.id}-640.webp`, portrait = existsSync(new URL('./' + face, import.meta.url)), name = names.world.get(person.id);
+    // a doll whose profile says nothing that still holds is told by the lines of the window of people
+    const told = person.paragraphs.filter(settled), kit = obtain.dolls.find(([doll]) => doll === name)?.slice(1).filter(id => names.weapons.has(id)) ?? [];
+    const text = (told.length ? told : site.people.cast[person.id]?.facts ?? []).map(line => `<p>${html(line)}</p>`).join('');
+    record('world', person, person.line, `${portrait ? `<img class="face" src="${site.base}${face}" alt="${html(say('portrait', { name }))}" width="640" height="640">` : ''}<p class="line">${html(person.line)}</p>${text}${kit.length ? facts([['signature', kit.slice(0, 1)], ['gear', kit.slice(1)]].filter(([, ids]) => ids.length).map(([key, ids]) => [say(key), ids.map(id => to('weapons', id)).join(', ')])) : ''}${order(person) < Infinity ? `<p>${link(site.base + 'characters/#' + person.id, say('people'))}</p>` : ''}${portrait ? `<p class="fine">${html(site.people.stage)}</p>` : ''}`, settled(person.summary) ? html(person.summary) : '');
+    lists.world.push(entry('world', person, say('person')));
+  }
+  for (const article of editorial.articles) {
+    const alone = article.blocks.filter(block => block.type === 'worldSection').length < 2, parts = article.blocks.map(block => blocks[block.type](block, alone));
+    if (article.category === 'world' && !article.blocks.some((block, index) => block.type === 'worldSection' && parts[index])) continue;
+    const title = articleTitle(article), under = fact(article.description);
+    add(article.path, article.category, title, under, parts.join(''), { under: html(under) });
+    lists[article.category].push({ path: article.path, title, note: article.note ?? '' });
+  }
+
+  // ---- records of the game
+  for (const weapon of data.weapons) {
+    const owner = ownerOf(weapon), evolution = evolutionOf(weapon), sold = merchant.has(weapon.id), from = ways(weapon);
+    record('weapons', weapon, weapon.description || [owner, ...from].filter(Boolean).join(', '), facts([
+      ...(owner ? [[say('owner'), html(owner)]] : []), ...(from.length ? [[say('where'), html(from.join(', '))]] : []),
+      ...(sold ? [[say('purchase'), html(say('money', { count: weapon.purchasePrice }))]] : []), [say('sale'), html(say('money', { count: weapon.salePrice }))],
+      ...(evolution ? [[say('evolution'), to('evolutions', evolution.id)]] : [])]), html(weapon.description));
+  }
+  for (const evolution of data.evolutions) {
+    const weapon = weaponOf(evolution), [gains, ...rest] = evolution.description.split(/\r?\n/), effects = gains.split(/,\s*/).map(gain => /^(.+) ([+-]\d+)$/.exec(gain)?.slice(1));
+    record('evolutions', evolution, evolution.description.replace(/\s+/g, ' ') || evolution.name, `${facts([...(weapon ? [[say('weapon'), to('weapons', weapon.id)]] : []), ...(effects.every(Boolean) ? effects.map(([name, value]) => [name, html(value)]) : [])])}${effects.every(Boolean) || !gains ? '' : `<p>${html(gains)}</p>`}
+      ${heading(say('cards'))}${facts(evolution.requirements.map(card => [card.name, html(say('times', { count: card.count }))]))}${rest.filter(Boolean).map(line => `<p>${html(line)}</p>`).join('')}`);
+  }
+  for (const enemy of data.enemies) {
+    const events = data.events.filter(event => event.enemyId === enemy.id), loot = dropped(enemy), special = (type, key) => { const found = events.filter(event => event.type === type); return found.length ? [[say(key), found.map(event => html([clock(event.seconds), event.count > 1 && say('count', { count: event.count }), event.guaranteedChest && say('chest')].filter(Boolean).join(', '))).join('<br>')]] : []; };
+    const times = spans(enemy);
+    record('enemies', enemy, enemy.description || `${say('appears')} ${times.join(', ') || clock(seen(enemy))}`, facts([...(times.length ? [[say('appears'), html(times.join(', '))]] : []), ...special(0, 'elite'), ...special(1, 'swarm'), ...(loot.length ? [[say('drops'), loot.map(id => to('items', id)).join(', ')]] : [])]), html(enemy.type === 1 ? say('boss') : enemy.description ?? ''));
   }
   for (const item of data.items) {
-    const crafts = data.crafts.filter((c) => c.resultItemId === item.id),
-      uses = data.crafts.filter((c) =>
-        c.items.some((i) => i.itemId === item.id),
-      ),
-      buildings = data.buildings.filter((b) => b.costItemId === item.id);
-    let body = definition([[label("capacity"), item.maxAmount]]);
-    if (crafts.length)
-      body += `<h2>${esc(label("craft"))}</h2>${list(crafts.map((c) => link(`wiki/crafts/${c.id}/`, c.name)))}`;
-    if (uses.length || buildings.length)
-      body += `<h2>${esc(label("uses"))}</h2>${list([...uses.map((c) => link(`wiki/crafts/${c.id}/`, c.name)), ...buildings.map((b) => link(`wiki/buildings/${b.id}/`, b.name))])}`;
-    if (data.weapons.some((w) => w.id === item.id))
-      body += `<p>${link(`wiki/weapons/${item.id}/`, label("weaponInfo"))}</p>`;
-    add(
-      `wiki/items/${item.id}/`,
-      item.name,
-      label("itemDescription", { capacity: item.maxAmount }),
-      body,
-      "items",
-    );
+    const found = droppers(item), many = fromMany(found), weapon = names.weapons.has(item.id), sold = merchant.has(item.id), crafts = data.crafts.filter(craft => craft.resultItemId === item.id || craft.items.some(part => part.itemId === item.id)), buildings = data.buildings.filter(building => building.costItemId === item.id);
+    const from = [...(many ? [html(say('dungeonEnemy', { dungeon: data.dungeon.name }))] : found.map(enemy => to('enemies', enemy.id))), ...(field.has(item.id) ? [html(data.dungeon.name)] : []), ...(sold ? [html(say('merchant'))] : [])];
+    record('items', item, from.length ? `${say('where')}: ${from.map(text => text.replace(/<[^>]*>/g, '')).join(', ')}` : weapon ? say('weaponInfo') : absent,
+      `${weapon ? `<p>${link(route(`wiki/weapons/${item.id}/`), say('weaponInfo'))}</p>` : from.length ? '' : `<p>${html(absent)}</p>`}${facts([...(from.length ? [[say('where'), from.join(', ')]] : []), [say('capacity'), html(item.maxAmount.toLocaleString('en-US'))]])}${crafts.length || buildings.length ? `${heading(say('uses'))}<p>${html(say('pending'))}</p>${list([...crafts.map(craft => `${to('crafts', craft.id)} <small>${html(titles.get('crafts'))}</small>`), ...buildings.map(building => `${to('buildings', building.id)} <small>${html(titles.get('buildings'))}</small>`)])}` : ''}`);
   }
-  for (const c of data.crafts)
-    add(
-      `wiki/crafts/${c.id}/`,
-      c.name,
-      label("craftDescription", {
-        amount: c.resultAmount,
-        chance: c.percentage,
-      }),
-      `<p>${esc(label("result"))}: ${itemLink(c.resultItemId)}</p>${table(
-        [label("material"), label("amount")],
-        c.items.map((i) => [itemLink(i.itemId), esc(i.amount)]),
-      )}`,
-      "crafts",
-    );
-  for (const b of data.buildings)
-    add(
-      `wiki/buildings/${b.id}/`,
-      b.name,
-      label("buildingDescription", { width: b.w, length: b.l }),
-      `${definition([[label("size"), `${b.w} × ${b.l}`], ...(b.slots ? [[label("slots"), b.slots]] : [])])}<h2>${esc(label("buildMaterials"))}</h2><p>${itemLink(b.costItemId)} × ${esc(b.costAmount)}</p>`,
-      "buildings",
-    );
-  for (const w of data.weapons)
-    add(
-      `wiki/weapons/${w.id}/`,
-      w.name,
-      w.description ||
-        label("weaponDescription", {
-          purchase: w.purchasePrice,
-          sale: w.salePrice,
-        }),
-      `${definition([
-        [label("capacity"), w.maxAmount],
-        [label("purchase"), w.purchasePrice],
-        [label("sale"), w.salePrice],
-      ])}${itemIds.has(w.id) ? `<p>${link(`wiki/items/${w.id}/`, label("itemInfo"))}</p>` : ""}`,
-      "weapons",
-    );
-  for (const e of data.evolutions)
-    add(
-      `wiki/evolutions/${e.id}/`,
-      e.name,
-      e.description,
-      `${definition([[label("limit"), e.maxStack]])}<h2>${esc(label("requiredCards"))}</h2>${table(
-        [label("card"), label("required")],
-        e.requirements.map((r) => [esc(r.name), esc(r.count)]),
-      )}`,
-      "evolutions",
-    );
-  for (const enemy of data.enemies) {
-    const events = data.events.filter((e) => e.enemyId === enemy.id);
-    add(
-      `wiki/enemies/${enemy.id}/`,
-      enemy.name,
-      enemy.description || label("enemyDescription"),
-      `<h2>${esc(label("appears"))}</h2>${list(data.waves.filter((w) => w.enemyIds.includes(enemy.id)).map((w) => `${time(w.start)} ~ ${time(w.end)}`))}${
-        events.length
-          ? `<h2>${esc(label("extraEvents"))}</h2>${table(
-              [label("time"), label("event"), label("amount")],
-              events.map((e) => [
-                time(e.seconds),
-                esc(label(e.type === 0 ? "elite" : "swarm")),
-                esc(e.count),
-              ]),
-            )}`
-          : ""
-      }`,
-      "enemies",
-    );
+  const amount = (id, count) => `${thing(id)} ${html(say('pieces', { count }))}`;
+  for (const craft of data.crafts) record('crafts', craft, `${say('chance')} ${craft.percentage}%`, facts([[say('result'), amount(craft.resultItemId, craft.resultAmount)], [say('material'), craft.items.map(part => amount(part.itemId, part.amount)).join(', ')], [say('chance'), html(craft.percentage + '%')]]));
+  for (const building of data.buildings) record('buildings', building, `${say('size')} ${building.w} × ${building.l}`, facts([[say('size'), `${html(building.w)} × ${html(building.l)}`], ...(building.slots ? [[say('slots'), html(building.slots)]] : []), [say('material'), amount(building.costItemId, building.costAmount)]]));
+
+  // ---- the first page of a category: its list with one entry picked, or a table to compare them all
+  const compared = {
+    weapons: () => [say('compareWeapons'), table([say('weapon'), say('effect')], armory.map(weapon => [to('weapons', weapon.id), html(weapon.description)]))],
+    enemies: () => [say('compareEnemies'), timeline(false)],
+  };
+  const rowsOf = category => compared[category] ? [{ path: `wiki/${category}/`, at: '#all', title: compared[category]()[0], note: '' }, ...lists[category]] : lists[category];
+  const starts = [['guide', 'wiki/'], ...['weapons', 'evolutions', 'enemies', 'items', 'crafts', 'buildings', 'world'].map(id => [id, `wiki/${id}/`])];
+  for (const [category, path] of starts) {
+    const title = path === 'wiki/' ? say('home') : titles.get(category), description = path === 'wiki/' ? say('indexDescription') : category === 'world' ? say('worldDescription') : say('kinds', { title, count: lists[category].length });
+    if (compared[category]) {
+      const [name, panel] = compared[category]();
+      add(path, category, title, description, `<span id="all"></span><a class="return" href="${route(path)}">${icon('back')}${html(site.labels.list)}</a>${panel}`, { heading: name, index: true });
+    } else {
+      const picked = pages.find(page => page.path === lists[category][0]?.path);
+      pages.push({ ...(picked ?? { panel: `<p>${html(say('nothing'))}</p>`, heading: title, under: '' }), path, category, title: path === 'wiki/' ? title : `${title} | ${say('home')}`, description, index: true, picked: picked?.path, section: 'wiki', head });
+    }
   }
-  const entries = pages
-    .filter((p) => p.path.split("/").length > 3 || p.path === "wiki/guide/")
-    .map(({ path, title, description, category, searchText }) => ({
-      path: route(path),
-      title,
-      description,
-      category,
-      text: searchText,
-    }));
-  add(
-    "wiki/",
-    label("home"),
-    label("indexDescription"),
-    `<form class="wiki-search" method="get" action="/official/wiki/" role="search"><label for="wiki-query">${esc(label("search"))}</label><div><input id="wiki-query" name="q" type="search" placeholder="${esc(label("placeholder"))}" maxlength="160"><button type="submit">${esc(label("submit"))}</button></div><label for="wiki-category">${esc(label("filter"))}</label><select id="wiki-category" name="category"><option value="">${esc(label("allFilter"))}</option>${[...categories, ["guide", label("guide")], ["world", label("world")]].map(([id, title]) => `<option value="${esc(id)}">${esc(title)}</option>`).join("")}</select></form><p id="wiki-search-status" role="status" aria-live="polite"></p><div id="wiki-search-results"></div><div id="wiki-browse"><h2>${esc(label("guide"))}</h2>${directory(editorial.featured.map(lookup))}<h2>${esc(label("home"))}</h2>${directory(categories.map(([id]) => lookup(`wiki/${id}/`)))}<h2>${esc(label("world"))}</h2>${directory([lookup("wiki/world/")])}</div>`,
-    "guide",
-  );
-  const categoryNames = new Map([
-      ...categories,
-      ["guide", label("guide")],
-      ["world", label("world")],
-    ]),
-    paths = new Set(pages.map((p) => route(p.path)));
-  for (const p of pages)
-    for (const match of p.body.matchAll(/href="(\/official\/wiki\/[^"#]*)"/g))
-      if (!paths.has(match[1]))
-        throw new Error(`Broken wiki relation: ${match[1]}`);
+
+  // ---- the window round every page
+  const listOf = new Map(Object.keys(lists).map(category => [category, rowsOf(category)]));
+  const shown = category => pending(category) ? 'items' : category;
+  const columns = { weapons: `${say('doll')}, ${say('where')}`, evolutions: say('weapon'), enemies: say('firstSeen'), items: say('where'), crafts: say('chance'), buildings: say('size') };
+  const finished = pages.map(({ category, name, text, picked, ...page }) => ({ ...page,
+    tabs: editorial.tabs.map(([id, glyph]) => ({ icon: glyph, text: titles.get(id), href: route(id === 'guide' ? 'wiki/' : `wiki/${id}/`), on: id === shown(category) })),
+    count: `<span id="wiki-count">${html(titles.get(category))} <b>${lists[category].length}</b>${columns[category] ? `<small>${html(columns[category])}</small>` : ''}</span><span id="wiki-search-status" role="status"></span>`,
+    tools: tools + (pending(category) && page.index ? `<p class="pending">${html(say('pending'))}</p>` : ''), listName: titles.get(category),
+    rows: listOf.get(category).map(row => ({ href: route(row.path) + (row.at ?? ''), title: row.title, note: row.note ?? '', on: row.path === (picked ?? page.path) })),
+    back: route(category === 'guide' ? 'wiki/' : `wiki/${category}/`) }));
+
+  const paths = new Set(pages.map(page => route(page.path)));
+  for (const page of finished) for (const match of (page.panel + page.rows.map(row => `href="${row.href}"`).join('')).matchAll(/href="(\/official\/wiki\/[^"#]*)/g)) if (!paths.has(match[1])) throw new Error(`Broken wiki relation: ${match[1]}`);
+  const twins = new Set(data.weapons.map(weapon => `wiki/items/${weapon.id}/`)), listed = new Set(Object.values(lists).flat().map(row => row.path));
   return {
-    pages: pages.map(({ category, searchText, ...page }) => ({
-      ...page,
-      title: `${page.title} | ${categoryNames.get(category)}`,
-    })),
+    pages: finished,
     searchIndex: {
-      entries,
-      labels: {
-        count: labels.searchCount,
-        empty: label("empty"),
-        error: labels.searchError,
-      },
+      // what is in the lists comes before what only has an address; a weapon is found once, not again as the item it also is
+      entries: pages.filter(page => !page.index && !twins.has(page.path)).map(({ path, name, description, category, text }) => ({ path: route(path), title: name, description: own(description).trim(), category, text, listed: listed.has(path) })).sort((a, b) => b.listed - a.listed),
+      labels: { count: editorial.labels.searchCount, empty: say('empty'), categories: Object.fromEntries(titles) },
     },
   };
 }
-
-export const buildWiki = (input) => buildWikiData(input).pages;
-const defaultEditorial = validateEditorial(
-  readJson("./data/wiki-editorial.json"),
-);
-export const featuredWiki = defaultEditorial.featured.map((path) => {
-  const article = defaultEditorial.articles.find((a) => a.path === path),
-    category = defaultEditorial.categories.find(
-      ([id]) => path === `wiki/${id}/`,
-    );
-  return {
-    path,
-    title: article?.title ?? category?.[1] ?? path,
-    description: article?.description?.includes("{{")
-      ? ""
-      : (article?.description ?? ""),
-  };
-});

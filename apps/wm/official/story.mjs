@@ -1,38 +1,43 @@
-import { site, labels, people, html, icon, more, scene, figure } from './presentation.mjs';
+import { readFileSync } from 'node:fs';
+import { site, people, html } from './presentation.mjs';
 
-const paragraphs = list => list.map(text => `<p>${html(text)}</p>`).join('');
-const lead = page => `<header class="story-head"><h1>${html(page.title)}</h1><p>${html(page.lead)}</p></header>`;
+const { weapons } = JSON.parse(readFileSync(new URL('./data/gameplay.generated.json', import.meta.url), 'utf8'));
+const art = site.base + 'assets/';
+const head = '<link rel="stylesheet" href="/official/people.css"><script src="/official/js/people.js" type="module"></script>';
+// every row is an address on the same page (#ring): without a script the browser itself shows what was picked
+const lines = list => `<ul class="told">${list.map(text => `<li>${html(text)}</li>`).join('')}</ul>`;
+
+// the models the three are shown with. Whoever left publication leaves the stage as well
+const cast = Object.fromEntries(people.filter(person => person.says).map(person => [person.sees[0], person]));
+const sees = person => person.sees.filter(model => cast[model]);
 
 function characters() {
   const page = site.people;
-  const portrait = person => `<section class="portrait portrait-${person.id}" id="${person.id}" aria-labelledby="${person.id}-name">
-    ${person.scene ? `<div class="portrait-art">${scene(person.scene, person.alt)}</div>` : `<div class="portrait-figure">${figure(person)}</div>`}
-    <div class="portrait-copy"><div><h2 id="${person.id}-name">${html(person.name)}</h2><p class="summary">${html(person.summary)}</p><p class="line${person.record ? '' : ' silent'}">${html(person.line)}</p></div>
-      <div>${paragraphs(person.story)}${person.meet ? `<p class="meet"><span>${html(person.meetTitle)}</span> <q>${html(person.meet)}</q></p>` : ''}${person.record ? more(person.record, page.record) : ''}</div></div>
-  </section>`;
-  return { path: 'characters/', section: 'characters', title: page.title, description: page.description,
-    body: `<div class="story">${lead(page)}${people.map(portrait).join('')}</div>` };
+  const portrait = (person, i) => {
+    const seen = sees(person), wide = seen.length > 1 ? 1.35 : 1, weapon = weapons.find(({ id }) => id === person.weapon), file = size => `${art}people/${person.id}-${size}.webp`;
+    return `<section class="pick person${seen.length > 1 ? ' together' : ''}" id="${person.id}" data-sees="${seen.join(' ')}" aria-labelledby="${person.id}-name">
+    <figure class="doll"><img src="${file(640)}" srcset="${file(640)} ${640 * wide}w, ${file(1280)} ${1280 * wide}w" sizes="${seen.length > 1 ? '(min-width: 900px) 62vw, 100vw' : '(min-width: 900px) 79vh, 47vh'}" width="${640 * wide}" height="640" alt="${html(seen.map(model => cast[model].name).join(', '))}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></figure>
+    <div class="about"><h2 id="${person.id}-name">${html(person.name)}</h2>${person.record ? `<p class="line">${html(person.line)}</p>` : ''}${lines(person.facts)}
+      ${weapon ? `<h3>${html(page.weapon)}</h3><a class="plate" href="${site.base}wiki/weapons/${weapon.id}/">${html(weapon.name)}</a>` : ''}
+      ${person.record ? `<a class="plate more" href="${person.record}">${html(page.record)}</a>` : ''}</div></section>`;
+  };
+  // what each of them says when pressed, her own public line last
+  const voices = Object.fromEntries(Object.entries(cast).map(([model, { name, line, says, own, back }]) => [model, { name, says: [...says, { ...own, text: line }], back }]));
+  return { path: 'characters/', section: 'characters', look: 'people', index: true, title: page.title, description: page.description, head,
+    listName: page.title, rows: people.map(person => ({ href: '#' + person.id, title: person.name, art: `people/${person.id}-face.webp` })),
+    panel: `${people.map(portrait).join('')}<button class="stage" type="button" data-models="${art}people/" hidden></button>
+    <p class="talk" aria-live="polite"><b></b> <span></span></p><p class="note">${html(page.stage)}</p>
+    <script type="application/json" id="cast">${JSON.stringify(voices).replaceAll('<', '\\u003c')}</script>` };
 }
 
 function world() {
   const page = site.world;
-  const place = entry => `<section class="place" id="${html(entry.id)}" aria-labelledby="${html(entry.id)}-name">${scene(entry.art, entry.alt)}<div><h2 id="${html(entry.id)}-name">${html(entry.title)}</h2>${paragraphs(entry.text)}${entry.quote ? `<p class="line">${html(entry.quote)}</p>` : ''}</div></section>`;
-  const [star, planet, moon] = page.sky.labels.map(html);
-  const sky = `<svg class="orbit" viewBox="0 0 600 252" role="img" aria-label="${star}, ${planet}, ${moon}">
-    <defs><linearGradient id="day" x1="0" x2="1"><stop offset=".3" stop-color="#f6dc9a"/><stop offset=".62" stop-color="#5d6f8d"/></linearGradient></defs>
-    <circle cx="98" cy="118" r="92" fill="#ffd88a"/><path d="M204 118H286" stroke="#ffd88a" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/>
-    <circle cx="410" cy="118" r="62" fill="url(#day)"/><circle cx="410" cy="118" r="112" fill="none" stroke="#fff4dc" stroke-opacity=".35"/><circle cx="489" cy="39" r="13" fill="#efe6d6"/>
-    <g fill="#fff4dc" font-size="19"><text x="98" y="242" text-anchor="middle">${star}</text><text x="410" y="210" text-anchor="middle">${planet}</text><text x="514" y="44">${moon}</text></g></svg>`;
-  return { path: 'world/', section: 'world', title: page.title, description: page.description,
-    body: `<div class="story">${lead(page)}${page.places.map(place).join('')}
-      <section class="book"><h2>${html(page.book.title)}</h2><p>${html(page.book.text)}</p></section>
-      <section class="sky">${sky}<div><h2>${html(page.sky.title)}</h2><p>${html(page.sky.text)}</p>${more(site.links.atlas, page.sky.link)}${more(site.base + 'wiki/world/', page.record)}</div></section></div>` };
+  const place = ({ id, title, art: name, facts, wiki }, i) => { const file = size => `${art}world/${name}-${size}.webp`; return `<section class="pick place" id="${html(id)}" aria-labelledby="${html(id)}-name">
+    <picture class="scene"><source media="(max-aspect-ratio: 9/10)" srcset="${file('tall')}"><img src="${file(1280)}" srcset="${file(1280)} 1280w, ${file(2560)} 2560w" sizes="100vw" width="2560" height="1440" alt="${html(title)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></picture>
+    <div class="about plate"><h2 id="${html(id)}-name">${html(title)}</h2>${lines(facts)}<p class="record">${html(page.stage)}</p>${wiki ? `<p class="record"><a href="${site.base}${wiki}">${html(page.record)}</a></p>` : ''}</div></section>`; };
+  return { path: 'world/', section: 'world', look: 'places', index: true, title: page.title, description: page.description, head,
+    listName: page.title, rows: page.places.map(({ id, title }) => ({ href: '#' + id, title })),
+    panel: page.places.map(place).join('') };
 }
-
-// Served by the router in place of a gateway error while the game server is off.
-export const closed = { path: 'play-closed', section: '', title: site.closed.title, description: site.closed.description,
-  body: `<section class="closed">${scene('yawn-night', site.home.hero.alt, { eager: true })}<div><h1>${html(site.closed.title)}</h1>
-    <p data-play-status="${html(site.links.status)}" data-open="${html(site.closed.open)}"><span>${html(site.closed.text)}</span> <a class="primary" hidden href="${html(site.links.game)}">${html(site.closed.enter)}</a></p>
-    <p>${html(site.closed.meanwhile)}</p><div class="actions"><a class="secondary" href="${site.base}characters/">${html(site.closed.people)}</a><a class="secondary" href="${site.base}download/">${icon('download')}${html(labels.devDownload)}</a></div></div></section>` };
 
 export const story = () => [characters(), world()];

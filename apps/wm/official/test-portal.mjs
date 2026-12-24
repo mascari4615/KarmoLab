@@ -92,7 +92,7 @@ test('each page has its own real canonical URL, title, H1 and main landmark', ()
   const titles = new Set();
   for (const page of pages) {
     const canonicals = tags(page.html, 'link').filter(t => t.rel?.split(/\s+/).includes('canonical'));
-    if (['404.html', 'play-closed.html'].includes(page.relative)) {
+    if (page.relative === '404.html') {
       assert.ok(tags(page.html, 'meta').some(t => t.name === 'robots' && /\bnoindex\b/.test(t.content)), '404 must not be indexed');
     } else {
       assert.equal(canonicals.length, 1, `${page.relative}: canonical count`);
@@ -133,10 +133,9 @@ test('key destinations are discoverable and download points to an actual release
   const { pages } = inventory();
   const byPath = new Map(pages.map(p => [p.relative, p]));
   const homeLinks = tags(byPath.get('index.html').html, 'a').map(a => a.href);
-  for (const destination of ['/', '/play/', '/atlas/']) {
-    assert.ok(homeLinks.some(href => new URL(href, origin).href === new URL(destination, origin).href), `Home does not expose ${destination}`);
-  }
-  for (const route of ['news/', 'updates/', 'download/', 'wiki/']) {
+  // The web game is offered only while it is open (stage/page.js reads play-status.json), never as a fixed link.
+  for (const page of pages) assert.ok(!tags(page.html, 'a').some(a => /^\/play\//.test(a.href || '')), `${page.relative}: fixed link to the web game`);
+  for (const route of ['news/', 'updates/', 'download/', 'wiki/', 'characters/']) {
     assert.ok(homeLinks.includes('/official/' + route), `Home does not expose ${route}`);
   }
   const download = byPath.get('download/index.html').html;
@@ -197,16 +196,15 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
       for (const route of routes.slice(0, 7)) {
         const response = await page.goto(new URL(routePath(route), base).href);
         assert.equal(response?.status(), 200, `Browser route ${route}`);
-        await page.locator('main h1').waitFor();
+        await page.locator('h1').waitFor();
         assert.ok(await page.locator('main').isVisible(), `${route}: hidden main`);
         if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)) {
           layoutFailures.push(`${route || 'home'}: horizontal viewport overflow at ${viewport.width}`);
         }
       }
-      await page.goto(new URL('/', base).href);
-      assert.equal(new URL(page.url()).pathname, '/', 'Home navigation must use canonical root');
-      await page.locator('header a[href="/"]').first().click();
-      assert.equal(new URL(page.url()).pathname, '/', 'Brand navigates away from canonical home');
+      await page.goto(new URL('/official/news/', base).href);
+      await page.locator('a[href="/"]').first().click();
+      assert.equal(new URL(page.url()).pathname, '/', 'A window must close to the canonical home');
       for (const [open, visible] of [[true, true], [false, false]]) {
         await page.route('**/official/play-status.json', route => route.fulfill({ json: { open } }));
         const checked = page.waitForResponse('**/official/play-status.json');
@@ -217,8 +215,9 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
       }
       await page.locator('main a[href="/official/characters/"]').first().click();
       for (const image of await page.locator('main img').all()) {
-        await image.scrollIntoViewIfNeeded();
-        assert.ok(await image.evaluate(node => node.decode().then(() => node.naturalWidth > 0)), 'Character art does not load');
+        // only the picked doll is shown; the others wait for their row
+        if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
+        assert.ok(await image.evaluate(node => { node.loading = 'eager'; return node.decode().then(() => node.naturalWidth > 0); }), 'Character art does not load');
       }
       await page.goBack();
       await page.locator('main a[href="/official/wiki/"]').first().click();
@@ -255,7 +254,7 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
     await page.goto(new URL('/', base).href);
     assert.ok(await page.locator('main img').first().isVisible(), 'No-JS home loses primary artwork');
     await page.locator('main a[href="/official/wiki/"]').first().click();
-    await page.locator('main a[href="/official/wiki/items/"]').first().click();
+    await page.locator('.tabs a[href="/official/wiki/items/"]').click();
     const detail = page.locator('main a[href^="/official/wiki/items/"]').filter({ hasText: /.+/ }).first();
     await detail.click();
     assert.ok(await page.locator('main h1').isVisible(), 'No-JS wiki cannot reach a real entry');
@@ -276,13 +275,19 @@ test('optional live routing: root, compatibility redirect, game, atlas and WebSo
   const compatibility = await fetch(new URL('/official/', base), { redirect: 'manual' });
   assert.ok([301, 302, 307, 308].includes(compatibility.status), 'Compatibility home must redirect');
   assert.equal(new URL(compatibility.headers.get('location'), base).pathname, '/', 'Compatibility redirect destination');
-  for (const route of ['/play/', '/atlas/']) {
+  const { open } = await (await fetch(new URL('/official/play-status.json', base))).json();
+  if (!open) {
+    const closed = await fetch(new URL('/play/', base), { redirect: 'manual' });
+    assert.deepEqual([closed.status, new URL(closed.headers.get('location'), base).pathname], [307, '/'], 'A closed web game returns to the home');
+  }
+  for (const route of open ? ['/play/', '/atlas/'] : ['/atlas/']) {
     const response = await fetch(new URL(route, base));
     assert.equal(response.status, 200, `Live application ${route}`);
     const body = await response.text();
     assert.ok(body.length >= 100, `Empty application ${route}`);
     assert.ok(!tags(body, 'link').some(tag => tag.rel === 'canonical' && tag.href === new URL('/', origin).href), `${route} fell back to homepage`);
   }
+  if (!open) return;
   const endpoint = process.env.PORTAL_PLAY_WEBSOCKET_URL;
   if (!endpoint) {
     assert.fail('Live routing mode requires PORTAL_PLAY_WEBSOCKET_URL; handshake is not silently skipped');

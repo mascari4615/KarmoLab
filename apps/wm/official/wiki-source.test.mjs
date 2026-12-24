@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { windowOf } from "./presentation.mjs";
 import { buildWikiData } from "./wiki.mjs";
 
 const read = (path) =>
@@ -32,21 +33,21 @@ test("authored and source mutations propagate without template changes", () => {
   input.worldbook.docs.find((doc) => doc.id === titleSource).title =
     "WORLD_TITLE_MUTATION";
   const { pages, searchIndex } = buildWikiData(input);
-  const page = (path) => pages.find((p) => p.path === path);
+  const page = (path) => windowOf(pages.find((p) => p.path === path));
   assert.match(
-    page(`wiki/items/${input.gameplay.items[0].id}/`).body,
+    page(`wiki/items/${input.gameplay.items[0].id}/`),
     /<h1>SOURCE_ITEM_MUTATION<\/h1>/,
   );
   assert.match(
-    page(`wiki/world/${input.characters[0].id}/`).body,
+    page(`wiki/world/${input.characters[0].id}/`),
     /SOURCE_CHARACTER_MUTATION/,
   );
-  assert.match(page("wiki/guide/survival/").body, /SOURCE_MOVE/);
-  assert.match(page("wiki/guide/survival/").body, /927/);
-  assert.match(page("wiki/guide/progression/").body, /936/);
-  assert.match(page("wiki/guide/timeline/").body, /8:07/);
-  assert.match(page("wiki/guide/").body, /<h1>EDITORIAL_TITLE_MUTATION<\/h1>/);
-  assert.match(page("wiki/world/undo/").body, /<h1>WORLD_TITLE_MUTATION<\/h1>/);
+  assert.match(page("wiki/guide/survival/"), /SOURCE_MOVE/);
+  assert.match(page("wiki/guide/survival/"), /927/);
+  assert.match(page("wiki/guide/progression/"), /936/);
+  assert.match(page("wiki/guide/timeline/"), /8:07/);
+  assert.match(page("wiki/guide/"), /<h1>EDITORIAL_TITLE_MUTATION<\/h1>/);
+  assert.match(page("wiki/world/undo/"), /<h1>WORLD_TITLE_MUTATION<\/h1>/);
   assert.ok(
     searchIndex.entries.some((e) => e.title === "SOURCE_ITEM_MUTATION"),
   );
@@ -98,13 +99,15 @@ test("same-category duplicate names retain canon while titles, headings and rela
       .map((record) =>
         result.pages.find((p) => p.path === `wiki/${category}/${record.id}/`),
       );
-    const headings = details.map((p) => p.body.match(/<h1>(.*?)<\/h1>/s)[1]);
+    const headings = details.map((p) => windowOf(p).match(/<h1>(.*?)<\/h1>/s)[1]);
     assert.notEqual(headings[0], headings[1]);
     const categoryPage = result.pages.find(
       (p) => p.path === `wiki/${category}/`,
     );
+    // the list leaves out what the released game does not give; such a record keeps its address and stays in the search
+    const listed = categoryPage.rows.map((row) => row.title);
+    assert.equal(new Set(listed).size, listed.length);
     for (let i = 0; i < 2; i++) {
-      assert.ok(categoryPage.body.includes(`>${headings[i]}</a>`));
       assert.equal(
         result.searchIndex.entries.find(
           (e) => e.path === `/official/${details[i].path}`,
@@ -131,11 +134,11 @@ test("untrusted data stays text and no search corpus is serialized in HTML", () 
   input.characters[0].paragraphs = [attack];
   input.editorial.labels.placeholder = '" autofocus onfocus="alert(1)';
   const { pages, searchIndex } = buildWikiData(input);
-  assert.ok(pages.every((p) => !p.body.includes(attack)));
-  assert.ok(pages.some((p) => p.body.includes("&lt;/script&gt;")));
+  assert.ok(pages.every((p) => !windowOf(p).includes(attack)));
+  assert.ok(pages.some((p) => windowOf(p).includes("&lt;/script&gt;")));
   const home = pages.find((p) => p.path === "wiki/");
-  assert.doesNotMatch(home.body, /<script\b/);
-  assert.ok(home.body.includes("&quot; autofocus onfocus=&quot;"));
+  assert.doesNotMatch(home.panel + home.tools, /<script\b/);
+  assert.ok(home.tools.includes("&quot; autofocus onfocus=&quot;"));
   assert.ok(
     JSON.parse(JSON.stringify(searchIndex)).entries.some(
       (e) => e.title === attack,
@@ -145,12 +148,13 @@ test("untrusted data stays text and no search corpus is serialized in HTML", () 
   assert.throws(() => buildWikiData(input), /Invalid gameplay source/);
 });
 
-test("external search supports initial URL, history, no results and failed-index browsing", async () => {
+test("the search takes the place of the list, follows the address and gives the list back", async () => {
   const result = buildWikiData(fixture()),
     home = result.pages.find((p) => p.path === "wiki/");
   const script = readFileSync(new URL("./wiki.js", import.meta.url), "utf8");
   const first = result.searchIndex.entries[0];
-  assert.match(home.body, /id="wiki-browse"/);
+  const attribute = (name) =>
+    home.tools.match(new RegExp(` ${name}="([^"]*)"`))[1];
   class Node {
     constructor() {
       this.children = [];
@@ -172,59 +176,83 @@ test("external search supports initial URL, history, no results and failed-index
   function execute(offline = false) {
     const nodes = Object.fromEntries(
       [
-        "form",
         "wiki-query",
-        "wiki-category",
         "wiki-search-results",
         "wiki-search-status",
-        "wiki-browse",
+        "wiki-count",
       ].map((id) => [id, new Node()]),
     );
-    nodes.form.dataset.searchError = fixture().editorial.labels.searchError;
+    for (const id of ["wiki-query", "wiki-search-results"])
+      assert.ok(home.tools.includes(`id="${id}"`));
+    for (const id of ["wiki-search-status", "wiki-count"])
+      assert.ok(home.count.includes(`id="${id}"`));
+    const form = new Node(),
+      side = new Node(),
+      rows = new Node(),
+      page = new Node();
+    form.dataset = {
+      index: attribute("data-index"),
+      error: attribute("data-error"),
+    };
+    form.parentElement = side;
+    side.querySelector = () => rows;
     const location = {
       href: `https://example.test/official/wiki/?q=${encodeURIComponent(first.title)}`,
     };
-    const window = new Node();
-    const requests = [];
-    const context = {
+    const requests = [],
+      steps = [];
+    const go = (kind) => (_, __, url) => {
+      steps.push(kind);
+      location.href = String(url);
+    };
+    runInNewContext(script, {
       URL,
       location,
-      window,
+      addEventListener: (name, fn) => page.addEventListener(name, fn),
       document: {
         querySelector: (selector) =>
-          selector === ".wiki-search" ? nodes.form : null,
+          selector === ".wiki-search" ? form : null,
         getElementById: (id) => nodes[id],
         createElement: () => new Node(),
       },
-      history: {
-        pushState: (_, __, url) => {
-          location.href = String(url);
-        },
-      },
+      history: { pushState: go("push"), replaceState: go("replace") },
       fetch: async (url) => {
         requests.push(url);
         if (offline) throw new Error("offline");
         return { ok: true, json: async () => result.searchIndex };
       },
+    });
+    const type = (value) => {
+      nodes["wiki-query"].value = value;
+      nodes["wiki-query"].events.get("input")();
     };
-    runInNewContext(script, context);
-    return { nodes, location, window, requests };
+    return { nodes, form, rows, page, location, requests, steps, type };
   }
-  const dom = execute();
-  await new Promise((resolve) => setImmediate(resolve));
-  const results = dom.nodes["wiki-search-results"];
-  assert.deepEqual(dom.requests, ["/official/wiki-search.json"]);
-  assert.ok(results.children[0]?.children.length);
-  dom.nodes["wiki-query"].value = "no-match-48297";
-  dom.nodes.form.events.get("submit")({ preventDefault() {} });
-  assert.equal(results.children[0].children.length, 0);
-  assert.ok(dom.location.href.includes("no-match-48297"));
-  dom.location.href = `https://example.test/official/wiki/?q=${encodeURIComponent(first.title)}`;
-  dom.window.events.get("popstate")();
-  assert.ok(results.children[0]?.children.length);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const { nodes, form, rows, page, location, requests, steps, type } =
+    execute();
+  await settle();
+  const results = nodes["wiki-search-results"];
+  assert.deepEqual(requests, ["/official/wiki-search.json"]);
+  assert.equal(results.children[0].href, first.path);
+  assert.deepEqual([rows.hidden, results.hidden], [true, false]);
+  // one search is one step back, however many letters it took
+  type("no-match-4");
+  type("no-match-48297");
+  assert.deepEqual(steps, ["push", "replace"]);
+  form.events.get("submit")({ preventDefault() {} });
+  assert.equal(results.children[0].href, undefined);
+  assert.match(nodes["wiki-search-status"].textContent, /0/);
+  assert.ok(location.href.includes("no-match-48297"));
+  location.href = `https://example.test/official/wiki/?q=${encodeURIComponent(first.title)}`;
+  page.events.get("popstate")();
+  assert.equal(results.children[0].href, first.path);
+  type("");
+  assert.deepEqual([rows.hidden, results.hidden], [false, true]);
+  assert.ok(!location.href.includes("?q="));
   const failed = execute(true);
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(failed.nodes["wiki-browse"].hidden, false);
+  await settle();
+  assert.equal(failed.rows.hidden, false);
   assert.equal(
     failed.nodes["wiki-search-status"].textContent,
     fixture().editorial.labels.searchError,
@@ -258,15 +286,13 @@ test(
       assert.ok(
         pages
           .find((p) => p.path === "wiki/guide/progression/")
-          .body.includes(String(gameplay.progression.base)),
+          .panel.includes(String(gameplay.progression.base)),
       );
       assert.ok(
         pages
-          .find((p) => p.path === "wiki/weapons/")
-          .body.includes(
-            gameplay.weapons[0].name
-              .replace(/&/g, "&amp;")
-              .replace(/</g, "&lt;"),
+          .find((p) => p.path === `wiki/weapons/${gameplay.weapons[0].id}/`)
+          .heading.includes(
+            gameplay.weapons[0].name,
           ),
       );
       const hidden = input.editorial.policy.hiddenNamePatterns.map(
