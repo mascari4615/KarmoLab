@@ -48,7 +48,7 @@
   "my-ai.err.no_snapshot": "最近の使用記録がなく、残量が分からない。",
   "my-ai.err.no_signal": "ログに使用量の手がかりがない。",
   "my-ai.err.http": "取得に失敗 ({code})",
-  "my-ai.note.no_percent_api": "x.ai に残量取得 API がないためパーセントは出せない. 以下はログに残っていた事実。",
+  "my-ai.note.no_percent_api": "x.ai に残量取得 API がないためパーセントは出せない。以下はログに残っていた事実。",
   "my-ai.time.just_now": "たった今",
   "my-ai.time.min_ago": "{n}分前",
   "my-ai.time.hour_ago": "{n}時間前",

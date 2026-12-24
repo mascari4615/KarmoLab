@@ -14,7 +14,7 @@
   "claude-env.t13": "Notification hook (権限の要求 / idle)",
   "claude-env.t14": "保存 + sync 実行",
   "claude-env.t15": "Web ブラウザでは使えません。KarmoLab Tauri アプリで開いてください。",
-  "claude-env.t16": "AI エージェント環境. .wav/.mp3 ファイルのみ",
+  "claude-env.t16": "AI エージェント環境。.wav/.mp3 ファイルのみ",
   "claude-env.t17": "読み込み中...",
   "claude-env.t18": "正本の場所: ",
   "claude-env.t19": "read OK. 編集して [保存 + sync 実行] で正本に反映。試聴は ▶。",
@@ -27,8 +27,8 @@
   "claude-env.t26": "write/sync 失敗: ",
   "claude-env.t27": "AI エージェント環境の保存に失敗",
   "claude-env.previewFailed": "{name} {mode} の試聴に失敗: {why}",
-  "claude-env.noDialog": "{name} はファイルを選べません. Tauri dialog なし (デスクトップアプリ専用)。",
+  "claude-env.noDialog": "{name} はファイルを選べません。Tauri dialog なし (デスクトップアプリ専用)。",
   "claude-env.pickFailed": "{name} のファイル選択に失敗: {why}",
-  "claude-env.dropIgnored": "{name} のドロップを無視. .wav/.mp3 のみ: {path}",
+  "claude-env.dropIgnored": "{name} のドロップを無視。.wav/.mp3 のみ: {path}",
   "claude-env.tab.panel": "パネル5"
 }

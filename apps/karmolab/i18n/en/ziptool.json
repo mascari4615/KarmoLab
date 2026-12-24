@@ -23,7 +23,7 @@
   "ziptool.say.openHint": "It shows you what is inside before you extract anything.",
   "ziptool.say.opened": "{n} files inside. Click a row to download just that file.",
   "ziptool.verdict.smaller": "{pct}% smaller",
-  "ziptool.verdict.bigger": "{pct}% bigger. these files were already compressed",
+  "ziptool.verdict.bigger": "{pct}% bigger. These files were already compressed",
   "ziptool.say.made": "{n} files, {before} → {after} ({verdict})",
   "ziptool.say.picked": "{n} files, {total} in total"
 }

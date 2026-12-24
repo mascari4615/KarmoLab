@@ -5,7 +5,7 @@
   "pdfcompress.btn.preview": "1ページ目で試す",
   "pdfcompress.btn.run": "容量を減らす",
   "pdfcompress.btn.save": "ダウンロード",
-  "pdfcompress.shot.caption": "1ページ目のプレビュー. この画質で全体を作ります",
+  "pdfcompress.shot.caption": "1ページ目のプレビュー。この画質で全体を作ります",
   "pdfcompress.shot.alt": "1ページ目のプレビュー",
   "pdfcompress.status.idle": "ファイルはブラウザの中だけで扱い、文書はアップロードしません。",
   "pdfcompress.scale.low": "低い(画面用)",

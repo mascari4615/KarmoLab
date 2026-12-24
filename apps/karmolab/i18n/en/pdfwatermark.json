@@ -12,7 +12,7 @@
   "pdfwatermark.angle.flat": "Horizontal",
   "pdfwatermark.angle.upright": "Vertical",
   "pdfwatermark.btn.run": "Stamp it and download",
-  "pdfwatermark.status.idle": "The file stays in your browser. the document is never uploaded.",
+  "pdfwatermark.status.idle": "The file stays in your browser. The document is never uploaded.",
   "pdfwatermark.err.canvas": "no canvas",
   "pdfwatermark.err.draw": "drawing failed",
   "pdfwatermark.say.loadingLib": "Loading the PDF engine...",
@@ -22,5 +22,5 @@
   "pdfwatermark.file.suffix": "-watermarked.pdf",
   "pdfwatermark.say.done": "Stamped every page and downloaded it.",
   "pdfwatermark.err.run": "Something went wrong: ",
-  "pdfwatermark.say.loaded": "{name}. type the text, then hit stamp."
+  "pdfwatermark.say.loaded": "{name}. Type the text, then hit stamp."
 }

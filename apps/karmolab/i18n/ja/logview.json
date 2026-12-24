@@ -16,5 +16,5 @@
   "logview.status.idle": "ログファイルを選ぶか貼ってください",
   "logview.status.reading": "読み込み中...",
   "logview.status.ok": "{shown} 行表示 (全 {total} 行)",
-  "logview.status.capped": "{shown} 行だけ描きました (該当 {all} 行・全 {total} 行). もう少し絞ってください"
+  "logview.status.capped": "{shown} 行だけ描きました (該当 {all} 行・全 {total} 行)。もう少し絞ってください"
 }

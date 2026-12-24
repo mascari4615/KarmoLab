@@ -1,7 +1,7 @@
 {
   "ladder.mdd": "Ask the ladder, not me.",
-  "ladder.label.names": "Players. one per line",
-  "ladder.label.prizes": "Outcomes. one per line (empty means win/lose)",
+  "ladder.label.names": "Players. One per line",
+  "ladder.label.prizes": "Outcomes. One per line (empty means win/lose)",
   "ladder.ph.names": "Ann\nBen\nCara\nDan",
   "ladder.ph.prizes": "Coffee\nnope\nnope\nnope",
   "ladder.sample.names": "Ann\nBen\nCara\nDan",

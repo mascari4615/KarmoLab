@@ -180,5 +180,5 @@
   "text.op.lorem.status.word": "{n}語つくりました。",
   "text.op.lorem.status.sentence": "{n}文つくりました。",
   "text.op.lorem.status.para": "{n}段落つくりました。",
-  "text.op.encdetective.status.clean": "直すものがありません. 文字化けしていないようです。"
+  "text.op.encdetective.status.clean": "直すものがありません。文字化けしていないようです。"
 }

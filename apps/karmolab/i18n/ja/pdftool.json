@@ -5,7 +5,7 @@
   "pdftool.mode.extract": "ページを抜き出す",
   "pdftool.mode.remove": "ページを消す",
   "pdftool.mode.rotate": "回す",
-  "pdftool.label.range": "ページ. 1-3,5,8- のように書きます（空なら全部）",
+  "pdftool.label.range": "ページ。1-3,5,8- のように書きます（空なら全部）",
   "pdftool.ph.range": "1-3,5",
   "pdftool.label.angle": "回す角度",
   "pdftool.angle.90": "右に 90°",

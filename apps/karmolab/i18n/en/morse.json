@@ -1,10 +1,10 @@
 {
   "morse.tab": "Morse code",
-  "morse.mdd": "Beep. beep. beep . ",
+  "morse.mdd": "Beep. Beep. beep . ",
   "morse.lang.en": "Latin, digits",
   "morse.lang.ko": "Hangul",
   "morse.label.text": "Text",
-  "morse.label.code": "Morse code. space between letters, / between words",
+  "morse.label.code": "Morse code. Space between letters, / between words",
   "morse.btn.play": "Play it",
   "morse.btn.playing": "Playing...",
   "morse.btn.copy": "Copy the code",

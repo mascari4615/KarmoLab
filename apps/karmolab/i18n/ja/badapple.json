@@ -5,7 +5,7 @@
   "badapple.t04": ", ホームに渡すには大きすぎるので、この画面だけに出ます",
   "badapple.t05": "焼くのに失敗しました",
   "badapple.t06": "止めました。",
-  "badapple.playing": "再生中. {w}×{h}, {frames}コマ, 毎秒 {fps}コマ",
+  "badapple.playing": "再生中。{w}×{h}, {frames}コマ, 毎秒 {fps}コマ",
   "badapple.baking": "焼いています... {pct}%",
-  "badapple.baked": "焼き上がり. {size}KB (縮めなければ {raw}KB)"
+  "badapple.baked": "焼き上がり。{size}KB (縮めなければ {raw}KB)"
 }

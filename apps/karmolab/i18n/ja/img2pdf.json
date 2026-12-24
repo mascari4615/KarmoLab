@@ -11,7 +11,7 @@
   "img2pdf.orient.landscape": "横",
   "img2pdf.btn.run": "PDF にまとめる",
   "img2pdf.btn.clear": "空にする",
-  "img2pdf.status.idle": "比率を保ったまま中央に入れます. つぶれません。",
+  "img2pdf.status.idle": "比率を保ったまま中央に入れます。つぶれません。",
   "img2pdf.say.loadingLib": "PDF の処理系を読み込んでいます...",
   "img2pdf.err.lib": "PDF の処理系を読み込めませんでした",
   "img2pdf.err.noFile": "先に写真を入れてください。",

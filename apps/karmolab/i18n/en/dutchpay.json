@@ -8,7 +8,7 @@
   "dutchpay.hint.format": "How to write it: name:amount, name:amount:who shares it, name:amount:who:what. Commas and currency words are fine.",
   "dutchpay.btn.share": "Share as a link",
   "dutchpay.btn.copy": "Copy the transfers",
-  "dutchpay.shared": "Link copied. the data lives in the link itself (nothing is stored on a server)",
+  "dutchpay.shared": "Link copied. The data lives in the link itself (nothing is stored on a server)",
   "dutchpay.copied": "Copied",
   "dutchpay.paidOwed": "paid {paid}, share {owed}",
   "dutchpay.getBack": "gets {n} back",

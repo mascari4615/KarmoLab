@@ -12,6 +12,6 @@
   "codegraph.status.reading": "Reading...",
   "codegraph.status.noCode": "No code files found inside the zip",
   "codegraph.status.ok": "{files} files, {edges} imports, {cycles} cycles, {orphans} unreferenced",
-  "codegraph.status.capped": "Read {shown} of {all} files. split the folder if it is bigger",
+  "codegraph.status.capped": "Read {shown} of {all} files. Split the folder if it is bigger",
   "codegraph.status.bad": "Could not read it. {msg}"
 }

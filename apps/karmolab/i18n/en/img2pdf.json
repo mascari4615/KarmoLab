@@ -11,7 +11,7 @@
   "img2pdf.orient.landscape": "Landscape",
   "img2pdf.btn.run": "Bundle into a PDF",
   "img2pdf.btn.clear": "Clear",
-  "img2pdf.status.idle": "Each photo keeps its ratio and sits centred. nothing gets squashed.",
+  "img2pdf.status.idle": "Each photo keeps its ratio and sits centred. Nothing gets squashed.",
   "img2pdf.say.loadingLib": "Loading the PDF engine...",
   "img2pdf.err.lib": "Could not load the PDF engine",
   "img2pdf.err.noFile": "Add the photos first.",

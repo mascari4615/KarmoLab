@@ -10,7 +10,7 @@
   "territory.msg.source": "Source",
   "territory.msg.stores": " stores",
   "territory.msg.sample": "Sample only. OSM lists roughly a third of the real stores, so your block may be missing one.",
-  "territory.msg.districtHint": "Hovering one district. these numbers are precomputed. Leave the map to go back to the on-screen view.",
+  "territory.msg.districtHint": "Hovering one district. These numbers are precomputed. Leave the map to go back to the on-screen view.",
   "territory.msg.boundary": "Boundaries: KOSTAT districts (2018)",
   "territory.mode.store": "Speckled",
   "territory.mode.district": "By district",
