@@ -102,12 +102,14 @@ const often = (list: string[]): [string, number] | undefined => { const n = new 
 const star = (g?: RecentGame): string | undefined => [...(g?.u ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0];
 const median = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] ?? 0;
 
+/** 한 게임에 계정이 둘 이상이고 일부만 구경만이면, 그 게임은 겨루는 계정으로만 셈 (부계정의 기록이 메달을 따지 않게) */
+export const countedIn = (mine: CrewMember[]): CrewMember[] => mine.filter((m) => !m.watch || !mine.some((x) => x.game === m.game && !x.watch));
 export const racingIn = (mine: CrewMember[]) => { const on = new Set(mine.filter((m) => !m.watch).map((m) => m.game)); return (game?: GameId): boolean => (game ? on.has(game) : on.size > 0); };
 
 export function pastOf(unit: { id: string; mine: CrewMember[] }, rows: Map<string, HistoryRows>): Past {
   const lol = new Map<string, LolGame>(), tft = new Map<string, RecentGame>(), steam: Past['steam'] = new Map(), gains = new Map<string, number>(), by = new Map<string, string>();
   const level = { maple: new Map<string, number>(), loa: new Map<string, number>() };
-  for (const m of unit.mine) {
+  for (const m of countedIn(unit.mine)) {
     const r = rows.get(m.id);
     for (const g of r?.lol ?? []) if (!lol.has(g.id)) { lol.set(g.id, g); by.set(g.id, m.id); }
     for (const g of r?.tft ?? []) { const had = tft.get(g.id); if (!had || g.p < had.p) { tft.set(g.id, g); by.set(g.id, m.id); } }

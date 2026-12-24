@@ -78,6 +78,9 @@ describe('롤토체스', () => {
     assert.ok(html.indexOf('가람') < html.indexOf('나무'));
     assert.match(html, /class="on out">/);
     assert.equal(html.match(/h-stale/g)?.length, 1);
+    // 판이 넉넉한 사람이 구경만뿐이면, 남은 친구끼리는 적은 판으로도 줄 세움
+    const lots = { ...c, watch: true, recent: Array.from({ length: 15 }, (_, i) => ({ at: at(i + 1), p: 1 })) };
+    assert.deepEqual([...page('board', [a, b, lots], { sort: 'avg' }).matchAll(/class="r">([^<]*)<\/td>/g)].map((m) => m[1]), ['1', '2', '-']);
   });
   it('같은 값은 같은 등수', () => {
     const cols = [{ k: 'x', name: '값', val: (m: any) => m.x, txt: (m: any) => String(m.x) }];

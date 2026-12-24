@@ -117,6 +117,12 @@ describe('롤토체스 첫 화면', () => {
     const html = v.tftHome(tftRoom([{ ...a, series: [{ d: '2026-12-20', lv: 9999, tierLabel: 'Gold II' }], watch: true }, b]), ui(), NOW);
     assert.deepEqual([...html.matchAll(/data-key="me:(\w+)"[^>]*><i>([^<]*)</g)].map((m: any) => [m[1], m[2]]), [['b', '1'], ['a', '-']]);
     assert.equal(html.match(/구경 중/g)?.length, 1);
+    const wins = (n: number) => Array.from({ length: 12 }, (_, i) => ({ at: NOW - (i + 1) * 3600e3, p: i < n ? 1 : 5 })), see = (...list: any[]) => v.tftHome(tftRoom(list), ui(), NOW) as string;
+    const top = { ...a, recent: wins(9), watch: true }, two = { ...b, recent: wins(3) }, three = { ...b, id: 'c', name: '다온', recent: wins(1) };
+    const row = (h: string, id: string) => h.split(`data-key="me:${id}"`)[1]!.split('</button>')[0]!;
+    assert.match(row(see(top, two, three), 'b'), /1등 사냥꾼/);
+    assert.doesNotMatch(row(see(top, two, three), 'a'), /<em title/);
+    assert.doesNotMatch(see(top, two), /1등 사냥꾼/, '겨루는 친구가 혼자면 칭호 없음');
   });
   it('친구가 없으면 안내', () => {
     assert.match(seen(v.tftHome(tftRoom([]), ui(), NOW)), /아직 친구 없음/);

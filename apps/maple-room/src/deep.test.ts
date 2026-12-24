@@ -43,7 +43,7 @@ describe('판이 있는 게임', () => {
   it('견줄 것: 친구 평균은 다섯 판부터, 친구를 고르면 그 친구가 없던 판', () => {
     assert.equal(see().vs, undefined);
     const many = (id: string, w: 0 | 1, n: number) => past(id, { lol: Array.from({ length: n }, (_, i) => lol(`${id}${i}`, '2026-12-17', { w }, i)) });
-    const ps = [a, many('c', 1, 5), many('d', 0, 10), many('e', 0, 4), { ...many('w', 0, 9), racing: () => false }];
+    const ps = [a, many('c', 1, 5), many('d', 0, 10), many('e', 0, 4), { ...many('w', 0, 9), racing: (g?: string) => g !== 'lol' }];
     assert.deepEqual([deepPlays(ps, 'a', 'lol', ask(), T)!.vs!.n, deepPlays(ps, 'a', 'lol', ask(), T)!.vs!.stat.v], [2, 0.5]);
     const c = many('c', 1, 8), half = past('h', { lol: c.lol.slice(0, 3) });
     assert.deepEqual([deepPlays([c, half], 'c', 'lol', ask({ f: 'h' }), T)!.vs].map((x) => [x!.k, x!.n]), [['without', 5]]);

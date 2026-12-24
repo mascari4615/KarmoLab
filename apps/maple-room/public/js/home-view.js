@@ -195,7 +195,7 @@ export function tftHome(full, ui, now = Date.now()) {
   const by = new Map(list.map((m) => [m.id, m])), raw = new Map(visible().map((m) => [m.id, m]));
   const today = kstToday(now);
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
-  const alone = list.length === 1, given = alone ? new Map() : titles(list.filter((m) => !m.watch), sum, x.people);
+  const alone = list.length === 1, racers = list.filter((m) => !m.watch), given = racers.length < 2 ? new Map() : titles(racers, sum, x.people);
 
   const me = by.get(ui.me) ?? list[0];
   const art = x.people[me.id]?.art;

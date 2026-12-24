@@ -195,7 +195,7 @@ function tftBoard(room, list, ui, now) {
   const x = room.tft, today = kstToday(now), sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
   const s = (f) => (m) => (sum.get(m) ? f(sum.get(m), m) : null);
   // 몇 판 안 한 친구가 평균 1위가 되지 않게. 모두 적으면 (시즌 초) 그대로 줄 세움
-  const few = (m) => (sum.get(m)?.list.length ?? 0) < ENOUGH, some10 = list.some((m) => !few(m)), out = some10 ? few : undefined;
+  const few = (m) => (sum.get(m)?.list.length ?? 0) < ENOUGH, some10 = list.some((m) => !m.watch && !few(m)), out = some10 ? few : undefined;
   const cols = [
     { k: 'tier', name: '티어', val: (m) => (tierOf(m).unranked ? null : lastPoint(m).lv), txt: (m) => { const t = tierOf(m); return `${esc(tierName(t))}${t.lp != null ? `<small>${t.lp}LP</small>` : ''}`; } },
     { k: 'avg', name: '평균', low: true, out, val: s((r) => r.avg), txt: s((r) => r.avg.toFixed(1)) },
