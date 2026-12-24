@@ -40,7 +40,7 @@ export function crew() {
   return same;
 }
 
-const shownWhen = (w) => w?.month ?? (w?.week ? 'week' : w?.season ? 's' : '');
+const shownWhen = (w) => w?.month ?? (w?.week ? 'week' : w?.season ? `s${w.no ?? ''}` : '');
 const query = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
 /** 한 사람의 명장면. 기간을 옮기면 새 것이 올 때까지 앞 것 */
 export function who() {

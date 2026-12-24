@@ -3,9 +3,10 @@ import { $, API, api, code, editKey, esc, ERR, load, roomHash, state } from './c
 import { errorsOf, initialLetter, tIn } from './games.js';
 import { accountName, canLogin, loginButton } from './session.js';
 import { openPeople } from './people.js';
+import { md } from './format.js';
 import { openClaim } from './claim.js';
 
-let box = null, note = '', good = false, busy = false;
+let box = null, note = '', good = false, busy = false, set = null, sure = false, dirty = false, typed = {};
 const GAMES = ['maple', 'tft', 'lol', 'steam', 'loa'];
 
 /** 지금 권한 한 줄. login = 로그인 단추를 같이. linked 는 서버가 로그인 상태일 때만 보냄 (켜 둔 사이 풀린 로그인도 알아봄) */
@@ -28,16 +29,59 @@ export function listHtml(room) {
     + (gone.length ? `<h3>뺀 친구</h3><ul>${gone.map((m) => row(m, true, room)).join('')}</ul>` : '');
 }
 
+/** 메이플만의 설정: 시즌 날짜, 시즌 끝내기, 서 있는 모습과 구경만. s = 서버 /settings, /seasons, /prefs 묶음 */
+export function mapleHtml({ settings, seasons, prefs }, ask, maple = new Set(prefs.members.map((m) => m.id))) {
+  const cast = prefs.members.filter((m) => maple.has(m.id));
+  const opt = (k, on) => `<option value="${esc(k)}"${k === on ? ' selected' : ''}>${esc(prefs.poses.labels[k])}</option>`;
+  const end = !seasons.endLimit ? '' : ask ? `<p>${esc(md(ask))}까지의 순위를 지난 시즌으로 남기고, 다음 날부터 새 시즌. 되돌릴 수 없음</p><div><button type="button" class="p-put" data-do="end">시즌 끝내기</button><button type="button" data-do="keep">그만두기</button></div>`
+    : `<div><label>이번 시즌을 끝낼 날<input type="date" name="last" value="${esc(seasons.defaultEnd ?? '')}" max="${esc(seasons.endLimit)}"></label><button type="button" data-do="ask">시즌 끝내기</button></div>`;
+  return `<h3>메이플 시즌</h3><div class="e-set"><div><label>시작일<input type="date" name="start" value="${esc(settings.seasonStart)}" max="${esc(settings.today)}"></label><label>끝날 (비우면 계속)<input type="date" name="end" value="${esc(settings.seasonEnd ?? '')}"></label><button type="button" data-do="season">날짜 저장</button></div>${end}</div>`
+    + (!cast.length ? '' : `<h3>메이플 캐릭터 모습</h3><ul>${cast.map((m) => `<li class="e-pose"><span class="e-who">${esc(m.name)}</span><span class="e-do"><select data-a="${esc(m.id)}" aria-label="${esc(m.name)} 동작"><option value="">자동</option>${prefs.poses.actions.map((k) => opt(k, m.pose?.a)).join('')}</select>${m.pose ? `<select data-e="${esc(m.id)}" aria-label="${esc(m.name)} 표정">${prefs.poses.emotions.map((k) => opt(k, m.pose.e)).join('')}</select>` : ''}<button type="button" class="e-watch" data-watch="${esc(m.id)}" aria-pressed="${Boolean(m.spectator)}" title="순위와 메달에서 뺌">구경만</button></span></li>`).join('')}</ul>`);
+}
+const BAD = {
+  bad_date: '날짜 형식 오류', start_future: '시작일은 오늘까지', start_too_old: '시작일은 2년 안', end_not_after_start: '끝날은 시작일 다음 날부터', end_too_far: '시즌은 400일까지', before_archived: '시작일은 지난 시즌이 끝난 다음 날부터',
+  too_short: '시즌은 7일이 지나야 끝낼 수 있음', end_future: '끝낼 날은 마지막 기록일까지', after_season_end: '끝낼 날은 정해 둔 끝날까지', empty: '남길 기록 없음', overlaps_archive: '지난 시즌과 날짜가 겹침', too_large: '기록이 너무 커서 못 남김', busy: '기록을 받는 중. 잠시 뒤 다시', store_full: '저장 공간 부족', bad_pose: '고를 수 없는 모습',
+};
+async function readSet() {
+  const room = code();
+  if (!state.room.canEdit || !state.room.roster?.some((m) => m.game === 'maple')) { set = null; return; }
+  try {
+    const [settings, seasons, prefs] = await Promise.all(['settings', 'seasons', 'prefs'].map((k) => api(`${API}/${room}/${k}`)));
+    if (room === code()) set = { room, settings, seasons, prefs };
+  } catch { set = null; }
+}
+/** 저장한 것이 있으면 순위와 지난 시즌까지 모두 다시 받음 (core.js dataKey) */
+function refresh() {
+  if (!dirty) return;
+  dirty = false; state.edits = (state.edits ?? 0) + 1;
+  load(true);
+}
+/** 메이플 설정 저장. 화면은 창을 닫을 때 바뀜 */
+async function put(path, body) {
+  if (busy) return;
+  busy = true; sure = false; note = ''; good = false; paint();
+  try {
+    const d = await api(`${API}/${code()}/${path}`, 'POST', body);
+    dirty ||= Boolean(d.changed); note = d.changed ? '저장됨' : '바뀐 것 없음'; good = true;
+    if (path !== 'prefs/member') typed = {};
+    await readSet();
+  } catch (e) { note = BAD[e.message] || ERR[e.message] || '저장 실패'; }
+  finally { busy = false; if (box.open) paint(); else refresh(); }
+}
+
 function paint() {
   const r = state.room, at = box.querySelector('.e-list')?.scrollTop ?? 0, s = standing(r, accountName, Boolean(editKey()));
-  const was = document.activeElement?.dataset?.mine, key = was && box.contains(document.activeElement) ? `[data-mine="${CSS.escape(was)}"]` : '';
+  const at1 = document.activeElement, shut = box.contains(at1) && at1.dataset?.close !== undefined, was = box.contains(at1) ? ['mine', 'watch', 'a', 'e'].find((k) => at1.dataset?.[k]) : '', key = was ? `[data-${was}="${CSS.escape(at1.dataset[was])}"]` : '';
   const riot = r.members.some((m) => m.riotId && !m.hidden);
   box.innerHTML = `<header><h2>방 편집</h2><button type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header>`
     + `<p class="e-me${s.ok ? ' ok' : ''}">${esc(s.text)}</p><div class="p-bar e-act">${r.canEdit ? `<button type="button" data-do="add">친구 추가</button>${(r.roster?.length ?? 0) > 1 ? '<button type="button" data-do="people">같은 사람 묶기</button>' : ''}` : ''}${riot && r.linked !== undefined ? '<button type="button" data-do="claim">내 라이엇 계정 확인</button>' : ''}${r.canEdit && editKey() ? '<button type="button" data-do="copy">편집 링크 복사</button>' : ''}</div>`
-    + `<p class="p-note${good ? ' ok' : ''}" role="status">${esc(note)}</p>${r.roster ? `<div class="e-list" aria-busy="${busy}">${listHtml(r)}</div>` : ''}`;
+    + `<p class="p-note${good ? ' ok' : ''}" role="status">${esc(note)}</p>${r.roster ? `<div class="e-list" aria-busy="${busy}">${listHtml(r)}${r.canEdit && set?.room === code() ? mapleHtml(set, sure, new Set(r.roster.filter((m) => m.game === 'maple').map((m) => m.id))) : ''}</div>` : ''}`;
   if (s.login && canLogin) { const b = loginButton(); b.className = 'e-login'; box.querySelector('.e-me').after(b); }
   if (r.roster) box.querySelector('.e-list').scrollTop = at;
-  if (key) box.querySelector(key)?.focus({ preventScroll: true });
+  // 아직 저장 안 한 날짜는 그대로 둠
+  for (const [k, v] of Object.entries(typed)) { const el = box.querySelector(`[name=${k}]`); if (el) el.value = v; }
+  const to = key ? box.querySelector(key) : shut ? box.querySelector('[data-close]') : null;
+  to?.focus({ preventScroll: true });
 }
 
 async function write(id, what, body) {
@@ -58,6 +102,8 @@ async function copyKey() {
   paint();
 }
 
+const date = (name) => box.querySelector(`[name=${name}]`)?.value ?? '';
+
 function mount() {
   box = document.createElement('dialog');
   box.id = 'editBox';
@@ -72,8 +118,21 @@ function mount() {
     else if (on('back')) write(on('back'), 'hidden', { hidden: false });
     else if (on('mine')) write(on('mine'), 'me', { on: e.target.closest('[data-mine]').getAttribute('aria-pressed') !== 'true' });
     else if (act === 'copy') copyKey();
+    else if (on('watch')) put('prefs/member', { member: on('watch'), spectator: e.target.closest('[data-watch]').getAttribute('aria-pressed') !== 'true' });
+    else if (act === 'season') put('settings/season', { start: date('start'), end: date('end') || null });
+    else if (act === 'ask') { sure = date('last'); note = sure ? '' : '끝낼 날을 고르기'; good = false; paint(); box.querySelector(sure ? '[data-do=end]' : '[name=last]')?.focus(); }
+    else if (act === 'keep') { sure = false; paint(); }
+    else if (act === 'end') put('seasons/end', { end: sure });
     else if (act) { box.close(); if (act === 'add') $('addFriends').click(); else if (act === 'people') openPeople(); else openClaim(); }
   });
+  box.addEventListener('change', (e) => {
+    const { a, e: face } = e.target.dataset, id = a ?? face;
+    if (id === undefined) return;
+    const pick = (k) => box.querySelector(`[data-${k}="${CSS.escape(id)}"]`)?.value ?? '';
+    put('prefs/member', { member: id, pose: pick('a') ? { a: pick('a'), e: pick('e') } : null });
+  });
+  box.addEventListener('close', () => { if (!busy) refresh(); });
+  box.addEventListener('input', (e) => { if (e.target.name) typed[e.target.name] = e.target.value; });
   addEventListener('hashchange', () => { if (box.open) box.close(); });
   addEventListener('kgg-account', () => { if (box.open) paint(); });
 }
@@ -81,7 +140,8 @@ function mount() {
 export function openEdit() {
   if (!state.room || state.room.demo || !roomHash()) return;
   if (!box) mount();
-  note = ''; good = false;
+  note = ''; good = false; sure = false; typed = {};
   paint();
   box.showModal();
+  readSet().then(() => { if (box.open) paint(); });
 }

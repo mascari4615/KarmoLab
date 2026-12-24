@@ -98,7 +98,13 @@ describe('옛 구역은 들어갈 때만', () => {
     const before = homes;
     await tick();
     assert.equal(homes, before);
+    // 캐릭터 상세는 첫 화면을 그린 채 그 위에 띄움. 옛 구역은 안 받음
+    let details = 0;
+    c.detailScreen.render = () => { details += 1; };
     g.location.hash = `#${CODE}/g/maple/m/abc/summary`;
+    c.render();
+    assert.deepEqual([homes, details], [before + 1, 1]);
+    g.location.hash = `#${CODE}/g/maple/all/more`;
     c.render();
     assert.equal(calls, 1);
     assert.equal(el('oldBox').classList.contains('hide'), true);

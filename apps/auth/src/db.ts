@@ -156,10 +156,16 @@ export class AuthDb {
     return (this.sql.prepare("SELECT value FROM meta WHERE key = 'epoch'").get() as { value: string }).value;
   }
 
-  /** 백업에서 되살린 뒤 한 번. 읽는 쪽이 모두 `reset_required` 를 받고 snapshot 부터 다시 읽음 */
+  /**
+   * 백업에서 되살린 뒤 한 번. 읽는 쪽이 모두 `reset_required` 를 받고 snapshot 부터 다시 읽음.
+   * 백업 뒤에 로그아웃하거나 끊은 로그인이 되살아나므로 로그인도 전부 끊음
+   */
   rotateEpoch(): string {
     const epoch = crypto.randomUUID();
-    this.sql.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").run(epoch);
+    this.tx(() => {
+      this.sql.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").run(epoch);
+      this.sql.exec('DELETE FROM sessions');
+    });
     return epoch;
   }
 

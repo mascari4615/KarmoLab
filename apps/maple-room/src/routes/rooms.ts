@@ -202,7 +202,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     ...(home ? { tft: tftView(home, shown, store) } : {}),
     ...(game === 'lol' ? { lol: lolView(shown, store) } : steam ? { steam } : game === 'loa' ? { loa: loaView(shown) } : {}),
     ...peopleView(full, store, canEdit, mine),
-    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
+    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(room.settings?.prefs?.[publicId(m)]?.pose ? { pose: room.settings.prefs[publicId(m)]!.pose } : {}), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 

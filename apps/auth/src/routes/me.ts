@@ -75,9 +75,13 @@ export function meRoutes(deps: Deps, limits: Limits): Route[] {
     {
       method: 'POST',
       path: '/me/recovery-codes',
-      handle: mine((ctx, account) =>
-        sendJson(ctx.res, 200, { codes: store.codes.issueRecovery(account.id), note: '지금 한 번만 보입니다. 안전한 곳에 옮겨 적어 두세요.' }),
-      ),
+      handle: mine((ctx, account) => {
+        const codes = store.db.tx(() => {
+          store.events.note(account.id, 'recovery-issued', { device: device(ctx) });
+          return store.codes.issueRecovery(account.id);
+        });
+        sendJson(ctx.res, 200, { codes, note: '지금 한 번만 보입니다. 안전한 곳에 옮겨 적어 두세요.' });
+      }),
     },
     {
       method: 'POST',
@@ -92,7 +96,14 @@ export function meRoutes(deps: Deps, limits: Limits): Route[] {
     {
       method: 'POST',
       path: '/me/sessions/revoke-others',
-      handle: mine((ctx, account, session) => sendJson(ctx.res, 200, { revoked: store.sessions.revokeOthers(account.id, session.id) })),
+      handle: mine((ctx, account, session) => {
+        const revoked = store.db.tx(() => {
+          const count = store.sessions.revokeOthers(account.id, session.id);
+          if (count) store.events.note(account.id, 'sessions-revoked', { device: device(ctx), detail: `다른 곳 ${count}` });
+          return count;
+        });
+        sendJson(ctx.res, 200, { revoked });
+      }),
     },
     {
       method: 'POST',
@@ -154,7 +165,12 @@ export function meRoutes(deps: Deps, limits: Limits): Route[] {
       method: 'DELETE',
       path: '/me/passkeys/:id',
       handle: mine((ctx, account) => {
-        const removed = store.passkeys.remove(account.id, ctx.param);
+        const removed = store.db.tx(() => {
+          const label = store.passkeys.of(account.id).find((key) => key.id === ctx.param)?.label;
+          const done = store.passkeys.remove(account.id, ctx.param);
+          if (done) store.events.note(account.id, 'passkey-removed', { device: device(ctx), detail: label });
+          return done;
+        });
         sendJson(ctx.res, 200, { removed, passkeys: store.passkeys.list(account.id) });
       }),
     },

@@ -102,7 +102,7 @@ test('/me: 로그인 없음, 이름 바꾸기, 복구 코드, 로그인 목록, 
   assert.deepEqual(await json(await call(`/me/sessions/${other.id}/revoke`, { method: 'POST', cookie })), { revoked: true });
   assert.deepEqual(await json(await call('/me/sessions/revoke-others', { method: 'POST', cookie })), { revoked: 0 });
   const { events } = await json(await call('/me/security', { cookie }));
-  assert.deepEqual(events.map((e: any) => e.kind), ['sessions-revoked', 'recovery-used', 'name-changed']);
+  assert.deepEqual(events.map((e: any) => e.kind), ['sessions-revoked', 'recovery-used', 'recovery-issued', 'name-changed']);
 
   assert.equal((await call('/auth/logout', { method: 'POST', cookie })).status, 200);
   assert.equal((await call('/me/security', { cookie })).status, 401);
