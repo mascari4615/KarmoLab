@@ -25,6 +25,8 @@ const RETRY_GAP_MS = 1500;
 const SEEK_AHEAD = 0.1; // 건너뛴 뒤 다시 돌기까지 걸리는 시간만큼 앞을 겨눔. 모자랐으면 그만큼 늘림
 const SEEK_AHEAD_MAX = 4;
 const READY_TIMEOUT_MS = 20000; // 영상 틀이 이 안에 안 서면 막힌 것으로 봄
+const END_SEC = 0.6;
+const HUSH_AGAIN_MS = 1000;
 const BLOCK_WAIT_MS = 3000; // 소리 있는 재생이 이만큼 안 걸리면 소리를 끄고 재생부터 함
 const RELEASE_SEC = 120; // 출발이 이보다 멀어지면 (자정 1시간 뒤 다음 해로 넘어갈 때) 플레이어를 놓음
 export const YT_DOWN = '유튜브를 불러오지 못했습니다. 광고 차단기나 회사 네트워크가 막았을 수 있습니다. 풀리면 저절로 이어집니다';
@@ -80,6 +82,7 @@ export class ScenePlayer {
     this.ahead = SEEK_AHEAD;
     this.rate = 1;
     this.blockedSince = 0;
+    this.hushedAt = 0;
     this.forcedMute = false;
     this.error = null;
     /** 다른 장면을 골라도 같은 오류 (유튜브 자체가 막힘) */
@@ -129,6 +132,7 @@ export class ScenePlayer {
           onReady: () => {
             this.ready = true;
             this.fatal = false;
+            this.player.mute();
             // 조작을 끈 플레이어라 Tab 이 틀 안에서 헤매지 않게 함
             try {
               this.player.getIframe().tabIndex = -1;
@@ -303,13 +307,18 @@ export class ScenePlayer {
 
   applyVolume() {
     const want = this.env.audible() && !this.forcedMute;
-    const muted = this.player.isMuted();
-    if (want && muted) {
-      this.player.unMute();
-      this.player.setVolume(100);
-    } else if (!want && !muted) {
-      this.player.mute();
+    if (want) {
+      if (this.player.isMuted()) {
+        this.player.unMute();
+        this.player.setVolume(100);
+      }
+      return;
     }
+    // isMuted 는 틀에서 늦게 오는 값이라 믿지 않고, 들리면 안 되는 화면에는 이따금 다시 못 박음
+    const t = performance.now();
+    if (this.player.isMuted() && t - this.hushedAt < HUSH_AGAIN_MS) return;
+    this.hushedAt = t;
+    this.player.mute();
   }
 
   /** 사용자가 소리 버튼을 눌렀을 때. 막혔던 소리를 다시 시도하고, 출발 뒤라면 바로 반영한다 */
@@ -317,6 +326,17 @@ export class ScenePlayer {
     this.forcedMute = false;
     this.blockedSince = 0;
     if (this.player && this.ready && this.pos() >= this.from()) this.applyVolume();
+  }
+
+  nearEnd() {
+    if (!this.player || !this.ready) return false;
+    const duration = this.player.getDuration() || 0;
+    return duration > 0 && this.player.getCurrentTime() > duration - END_SEC;
+  }
+
+  /** 소리를 끄는 즉시. 다음 박자를 기다리지 않음 */
+  hush() {
+    if (this.player && this.ready) this.player.mute();
   }
 
   /** 플레이어를 놓고 처음 상태로. 출발이 다시 가까워지면 새로 만든다 */

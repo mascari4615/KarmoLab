@@ -7,28 +7,48 @@
 export const TILE_W = 960;
 export const TILE_H = 540;
 export const GAP = 64;
-/** 줄마다 놓는 수. 어긋난 벽돌 쌓기로 육각형 한 덩이 (합 30) */
-const ROWS = [3, 4, 5, 6, 5, 4, 3];
-
 function rowOf(count, y) {
   const width = count * TILE_W + (count - 1) * GAP;
   return Array.from({ length: count }, (_, i) => ({ x: -width / 2 + i * (TILE_W + GAP), y, w: TILE_W, h: TILE_H }));
 }
 
-/** 자리 n 개. 가운데서 가까운 순서. 육각형이 차면 바깥 아래로 한 줄씩 */
+/** 덩이의 가로세로 비율. 전체 보기에서 가로 창에 잘 차는 범위 */
+const SHAPE_MIN = 1.35;
+const SHAPE_MAX = 1.95;
+
+/** n 개가 들어가는 가장 작은 육각형 (어긋난 벽돌 쌓기). 줄마다 놓는 수로 답함 */
+function hexagon(n) {
+  let best = null;
+  for (let half = 0; half * half <= n; half += 1) {
+    for (let mid = half + 1; mid <= n; mid += 1) {
+      const rows = Array.from({ length: half * 2 + 1 }, (_, r) => mid - Math.abs(r - half));
+      const count = rows.reduce((a, c) => a + c, 0);
+      const shape = (mid * (TILE_W + GAP)) / (rows.length * (TILE_H + GAP));
+      if (count >= n && shape >= SHAPE_MIN && shape <= SHAPE_MAX && (!best || count < best.count)) best = { rows, count };
+    }
+  }
+  return best?.rows ?? [n];
+}
+
+/** 자리 n 개. 가운데서 가까운 순서. 육각형이 덜 차면 가장 먼 모서리부터 비움 */
 export function slots(n) {
   const step = TILE_H + GAP;
-  const top = -(ROWS.length * step - GAP) / 2;
-  const inside = ROWS.flatMap((count, r) => rowOf(count, top + r * step));
-  const far = (s) => Math.hypot(s.x + s.w / 2, s.y + s.h / 2);
-  inside.sort((a, b) => far(a) - far(b) || a.y - b.y || a.x - b.x);
-  return inside.slice(0, n);
+  const rows = hexagon(n);
+  const top = -(rows.length * step - GAP) / 2;
+  const inside = rows.flatMap((count, r) => rowOf(count, top + r * step));
+  const by = (far) => (a, b) => far(a) - far(b) || a.y - b.y || a.x - b.x;
+  // 비율을 지키며 덜어 내려고 세로를 덩이의 가로세로 비만큼 늘려 잼
+  const tall = Math.max(...rows) / rows.length * (TILE_W + GAP) / step;
+  return inside
+    .sort(by((s) => Math.hypot(s.x + s.w / 2, (s.y + s.h / 2) * tall)))
+    .slice(0, n)
+    .sort(by((s) => Math.hypot(s.x + s.w / 2, s.y + s.h / 2)));
 }
 
 /** 내 영상 자리. 나한테만 보이므로 모두의 자리를 밀지 않게 덩이 아래에 따로 */
-export function mineSlots(n) {
+export function mineSlots(n, scenes) {
   const step = TILE_H + GAP;
-  const top = (ROWS.length * step - GAP) / 2 + GAP * 3;
+  const top = (hexagon(scenes).length * step - GAP) / 2 + GAP * 3;
   const perRow = 4;
   return Array.from({ length: Math.ceil(n / perRow) }, (_, r) => rowOf(Math.min(perRow, n - r * perRow), top + r * step)).flat();
 }

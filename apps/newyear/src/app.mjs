@@ -36,24 +36,19 @@ const REHEARSAL_AFTER_MS = 25000; // 미리 보기의 자정 뒤 이만큼 보�
 const REHEARSAL_GUARD_MS = 3 * 60 * 1000; // 진짜 자정이 이 안이면 미리 보기 안 함
 const NARROW_PX = 700;
 const IDLE_MS = 2500;
-const STALL_MS = 1200;
+const STALL_MS = 250;
+const STALL_NEAR_MS = 1200; // 그 순간 앞뒤로는 잠깐 끊겨도 그림으로 덮지 않음
+const NEAR_SEC = 3;
 const TITLE_SEC = 3; // 재생을 시작하면 유튜브가 제목을 띄우는 시간. 그동안 그림으로 덮음
-// 동시에 재생하는 화면 수. 24코어 데스크톱 실측은 4개든 30개든 22~31fps 라 제한 없음. 중간과 약한 기기의 수는 재지 않은 어림값
-const LIVE_STRONG = Infinity;
-const LIVE_MID = 12;
-const LIVE_WEAK = 6;
-const LIVE_NARROW = 3;
-const LIVE_MIN = 3;
+const LIVE = 4; // 동시에 재생하는 화면 수
+const LIVE_NARROW = 2;
 const OPEN_FILL = 0.46; // 처음 볼 때 첫 화면이 창에서 차지하는 몫. 이웃이 걸쳐 보여 끌 수 있음이 드러나게
 const NEAR_FILL = 0.94;
 const CHAT_ROOM = 84; // 전체 보기에서 채팅 칸이 아랫줄을 가리지 않게 비우는 높이
-const SLOW_FPS = 15;
-const THROTTLED_FPS = 5; // 이보다 낮으면 부하가 아니라 가려진 창을 브라우저가 늦춘 것
+const SHARP_PX = 700; // 화면 하나가 이보다 크게 보일 때만 큰 정지 그림을 받음
 
 const asList = (v) => (Array.isArray(v) ? v : []);
 const asMap = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-const cores = navigator.hardwareConcurrency || 8;
-const weak = cores <= 4 || (navigator.deviceMemory || 8) <= 4;
 
 const state = {
   offset: 0,
@@ -64,7 +59,6 @@ const state = {
   /** 다가가 있는 화면. 손으로 움직이면 풀림 */
   at: null,
   others: store.read('newyear.others', true) !== false,
-  liveMax: weak ? LIVE_WEAK : cores < 12 ? LIVE_MID : LIVE_STRONG,
   nudges: asMap(store.read('newyear.nudge', {})),
   custom: asList(store.read('newyear.custom', [])).filter((s) => s && s.id && s.videoId),
   arrived: null,
@@ -118,46 +112,44 @@ function renderCount() {
   $('count').textContent = text;
 }
 
-/** 화면이 버벅이면 재생하는 화면 수를 스스로 줄임. 잠깐 튄 것은 넘기고 두 번 이어지면 */
-const pace = { frames: 0, since: performance.now(), slow: 0 };
-function watchPace() {
-  pace.frames += 1;
-  const t = performance.now();
-  if (t - pace.since < 2000) return;
-  const fps = (pace.frames * 1000) / (t - pace.since);
-  pace.frames = 0;
-  pace.since = t;
-  const playing = tiles.filter((x) => x.playingSince).length;
-  pace.slow = document.visibilityState === 'visible' && fps < SLOW_FPS && fps > THROTTLED_FPS && playing > LIVE_MIN ? pace.slow + 1 : 0;
-  if (pace.slow < 2) return;
-  pace.slow = 0;
-  state.liveMax = Math.max(LIVE_MIN, Math.min(state.liveMax, playing) - 3);
-  syncPlayers();
-}
-
 function frame() {
   // 다음 화면을 먼저 예약. 아래에서 오류가 한 번 나도 숫자가 멈추지 않게
   requestAnimationFrame(frame);
   renderCount();
-  watchPace();
   if (state.others) cursors.draw(camera.get(), camera.view());
 }
 
 /* ---------- 화면들 ---------- */
 
 /** 유튜브가 뽑아 둔 정지 그림. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임 */
+const stillUrl = (scene, size) => `https://i.ytimg.com/vi/${scene.videoId}/${size}${scene.still || 'default'}.jpg`;
+
+/** 처음에는 640px, 없으면 320px. 화면이 많아 창에 들어올 때 받음 */
 function setStill(img, scene) {
-  const n = scene.still || '';
-  const small = `https://i.ytimg.com/vi/${scene.videoId}/mq${n || 'default'}.jpg`;
-  img.src = narrow() ? `https://i.ytimg.com/vi/${scene.videoId}/sd${n || 'default'}.jpg` : `https://i.ytimg.com/vi/${scene.videoId}/maxres${n || 'default'}.jpg`;
-  // 큰 그림이 없으면 유튜브는 120px 짜리 빈 그림이나 404 를 줌. 640px, 320px 순서로 내려감
-  const smaller = narrow() ? [small] : [`https://i.ytimg.com/vi/${scene.videoId}/sd${n || 'default'}.jpg`, small];
-  const next = () => {
-    const src = smaller.shift();
-    if (src && img.src !== src) img.src = src;
+  img.loading = 'lazy';
+  // 큰 그림이 없으면 유튜브는 120px 짜리 빈 그림이나 404 를 줌
+  const smaller = () => {
+    const src = stillUrl(scene, 'mq');
+    if (img.src !== src) img.src = src;
   };
-  img.addEventListener('load', () => img.naturalWidth <= 120 && next());
-  img.addEventListener('error', next);
+  img.addEventListener('load', () => img.naturalWidth <= 120 && smaller());
+  img.addEventListener('error', smaller);
+  img.src = stillUrl(scene, 'sd');
+}
+
+/** 다가가 크게 보이면 1280px 그림으로. 다 받은 뒤에 바꿔 깜빡이지 않음 */
+function sharpen(t) {
+  if (t.sharp) return;
+  t.sharp = true;
+  const big = new Image();
+  big.onload = () => {
+    if (big.naturalWidth <= 120) return;
+    t.el.querySelector('.tile-still').src = big.src;
+    t.el.classList.remove('small-still');
+  };
+  // 잠깐 끊긴 것이면 다음에 멈출 때 다시 받음
+  big.onerror = () => (t.sharp = navigator.onLine);
+  big.src = stillUrl(t.scene, 'maxres');
 }
 
 function makeTile(scene) {
@@ -179,6 +171,8 @@ function makeTile(scene) {
   still.alt = '';
   still.draggable = false;
   setStill(still, scene);
+  // 4:3 영상의 작은 그림에는 옆 검은 띠가 없어 잘라 내지 않음
+  if (scene.narrow) el.classList.add('small-still');
   el.append(player, still);
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -200,7 +194,7 @@ const mapBounds = () => boundsOf(tiles.map((t) => t.rect));
 /** 장면 목록대로 맵을 채움. 앞에 적힌 장면일수록 가운데. 내 영상은 덩이 아래 따로 */
 function buildMap() {
   const scenes = [...SCENES, ...state.custom];
-  const rects = [...slots(SCENES.length), ...mineSlots(state.custom.length)];
+  const rects = [...slots(SCENES.length), ...mineSlots(state.custom.length, SCENES.length)];
   for (const t of tiles) {
     if (scenes.some((s) => s.id === t.scene.id)) continue;
     if (t.player) t.player.destroy();
@@ -220,28 +214,29 @@ function buildMap() {
   });
 }
 
-const liveLimit = () => (narrow() ? Math.min(LIVE_NARROW, state.liveMax) : state.liveMax);
-
-/** 창에 보이는 화면만, 한가운데서 가까운 것부터 재생. 안 보이는 것까지 틀면 보이는 것이 밀림 */
+/**
+ * 한가운데서 가까운 몇 개만 재생. 다가간 화면이 있으면 그 하나만. 나머지는 정지 그림
+ * 유튜브 틀 하나가 웹 페이지 하나만큼 무거움
+ */
 function syncPlayers({ force = false } = {}) {
   const cam = camera.get();
-  const view = camera.view();
-  const seen = tiles.filter((t) => inView(cam, view, t.rect));
-  const want = new Set(seen.sort((a, b) => distanceTo(cam, a.rect) - distanceTo(cam, b.rect)).slice(0, liveLimit()));
+  const near = state.at && tiles.find((t) => t.scene.id === state.at);
+  const seen = near ? [near] : tiles.filter((t) => inView(cam, camera.view(), t.rect));
+  const live = new Set(seen.sort((a, b) => distanceTo(cam, a.rect) - distanceTo(cam, b.rect)).slice(0, narrow() ? LIVE_NARROW : LIVE));
   for (const t of tiles) {
-    if (t.player && (force || !want.has(t))) {
+    if (t.player && (force || !live.has(t))) {
       t.player.destroy();
       t.player = null;
       t.playingSince = 0;
       t.el.classList.remove('live');
     }
-    if (want.has(t) && !t.player) {
+    if (live.has(t) && !t.player) {
       const { scene } = t;
       t.player = new ScenePlayer(t.el.querySelector('.tile-player'), scene, {
         now,
         target,
         nudge: () => nudgeOf(scene.id),
-        audible: () => state.soundOn && state.focusId === scene.id,
+        audible: () => state.soundOn,
       });
     }
   }
@@ -261,13 +256,13 @@ function settle(cam) {
   world.style.setProperty('--frame', cam.z < 0.35 ? 0.4 : cam.z < 0.8 ? 0.7 : 1);
   const near = tiles.reduce((a, b) => (distanceTo(cam, b.rect) < distanceTo(cam, a.rect) ? b : a));
   state.focusId = near.scene.id;
+  if (cam.z * near.rect.w * (window.devicePixelRatio || 1) > SHARP_PX) for (const t of tiles) if (inView(cam, camera.view(), t.rect)) sharpen(t);
   syncPlayers();
   markAudible();
-  if (state.soundOn) near.player?.retrySound();
 }
 
 function markAudible() {
-  for (const t of tiles) t.el.classList.toggle('audible', state.soundOn && t.scene.id === state.focusId);
+  for (const t of tiles) t.el.classList.toggle('audible', state.soundOn && Boolean(t.player));
 }
 
 function shareCursor() {
@@ -286,14 +281,15 @@ function tick() {
   for (const t of tiles) {
     if (!t.player) continue;
     t.player.tick();
-    const playing = t.player.phase === 'playing';
+    // 끝나면 유튜브가 다시 보기 단추를 띄우므로 그 전에 그림으로 덮음
+    const playing = t.player.phase === 'playing' && !t.player.nearEnd();
     if (playing) {
       t.playingSince ||= t0;
       t.stalledSince = 0;
     } else {
       // 잠깐 끊긴 것은 두고, 오래 막히면 검은 칸 대신 그림으로 복귀
       t.stalledSince ||= t0;
-      if (t.player.phase !== 'buffering' || t0 - t.stalledSince > STALL_MS) t.playingSince = 0;
+      if (t.player.phase !== 'buffering' || t.player.nearEnd() || t0 - t.stalledSince > (Math.abs(t.player.pos() - t.scene.hit) < NEAR_SEC ? STALL_NEAR_MS : STALL_MS)) t.playingSince = 0;
     }
     // 유튜브의 제목이 사라진 뒤에 드러냄. 그 순간이 코앞이면 기다리지 않음
     const settled = t.playingSince && (t0 - t.playingSince > TITLE_SEC * 1000 || t.player.pos() > t.scene.hit - 0.5);
@@ -319,6 +315,7 @@ function approach(id, { keepHash = false } = {}) {
   state.at = id;
   if (!keepHash) history.replaceState(null, '', hashForScene(t.scene));
   syncPlayers();
+  markAudible();
   renderTools();
   camera.flyTo(t.rect, NEAR_FILL);
 }
@@ -327,6 +324,7 @@ function approach(id, { keepHash = false } = {}) {
 function letGo() {
   if (!state.at) return;
   state.at = null;
+  syncPlayers();
   history.replaceState(null, '', location.pathname);
   renderTools();
 }
@@ -391,7 +389,8 @@ function setSound(on) {
   state.soundOn = on;
   $('sound').setAttribute('aria-pressed', String(on));
   label($('sound'), on ? '소리 끄기' : '소리 켜기');
-  if (on) focusTile()?.player?.retrySound();
+  // 소리는 재생 중인 화면 전부에 똑같이
+  for (const t of tiles) on ? t.player?.retrySound() : t.player?.hush();
   markAudible();
 }
 

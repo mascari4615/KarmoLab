@@ -117,7 +117,7 @@ test('장면 목록의 모양', () => {
     assert.ok(s.title && s.moment, `${s.id} 글`);
     assert.ok(Number.isFinite(s.hit) && s.hit > 0, `${s.id} hit`);
     assert.ok((s.from || 0) < s.hit, `${s.id} from 은 hit 보다 앞`);
-    assert.ok(['frame', 'audio', 'caption'].includes(s.measured), `${s.id} 잰 방법`);
+    assert.ok(['frame', 'audio', 'caption', 'lyric'].includes(s.measured), `${s.id} 잰 방법`);
     for (const text of [s.title, s.moment, s.work || '']) assert.doesNotMatch(text, /[\u2014\u00b7\u201c\u201d\u300e\u300f]/, `${s.id} 문장부호`);
   }
 });

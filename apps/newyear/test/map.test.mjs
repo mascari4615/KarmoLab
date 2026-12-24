@@ -7,14 +7,14 @@ const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
 
 test('장면마다 자리가 있고 겹치지 않는다', () => {
-  const all = [...slots(SCENES.length), ...mineSlots(6)];
-  assert.equal(all.length, SCENES.length + 6, '장면이 자리보다 많으면 map.mjs 의 ROWS 를 늘릴 것');
+  const all = [...slots(SCENES.length), ...mineSlots(6, SCENES.length)];
+  assert.equal(all.length, SCENES.length + 6);
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(apart(a, b))));
 });
 
 test('내 영상을 넣어도 모두의 자리는 그대로', () => {
   const b = boundsOf(slots(SCENES.length));
-  for (const m of mineSlots(5)) assert.ok(m.y > b.y + b.h);
+  for (const m of mineSlots(5, SCENES.length)) assert.ok(m.y > b.y + b.h);
 });
 
 test('창 크기와 배율이 달라도 같은 맵 자리를 가리킨다', () => {
@@ -58,5 +58,14 @@ test('한 화면에 다가가면 그 화면이 가장 가깝다', () => {
   for (const s of all) {
     const cam = fit(s, { w: 800, h: 600 });
     assert.equal(all.reduce((a, c) => (distanceTo(cam, c) < distanceTo(cam, a) ? c : a)), s);
+  }
+});
+
+test('몇 개든 자리가 나오고 가로로 넓은 한 덩이가 된다', () => {
+  for (let n = 20; n <= 160; n += 1) {
+    const all = slots(n);
+    assert.equal(all.length, n);
+    const b = boundsOf(all);
+    assert.ok(b.w / b.h > 1.2 && b.w / b.h < 2.1, `${n}: ${b.w / b.h}`);
   }
 });
