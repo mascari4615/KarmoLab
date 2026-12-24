@@ -12,7 +12,9 @@
 
 .people .row { justify-content: flex-start; }
 .people .row img { display: block; }
-.row img[src*="fourth"] { image-rendering: pixelated; }
+:is(.row, h2) img[src*="fourth"] { image-rendering: pixelated; }
+/* she is not in the picture, she is the one who looks: her own face stands with her name */
+.person h2 img { display: inline-block; vertical-align: middle; width: 1.7em; height: 1.7em; margin: -.35em .1em -.2em -.2em; }
 .doll, .stage { position: absolute; height: var(--h); margin: 0; }
 .doll { pointer-events: none; }
 .doll img { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; translate: -50% 0; }
@@ -88,7 +90,7 @@
 
 @media (min-width: 560px) and (max-width: 899.98px) { .person .about { max-width: 460px; margin: 0 auto; } .places .about { max-width: 400px; } .note { text-align: center; } }
 /* a phone on its side */
-@media (max-width: 899.98px) and (max-height: 480px) { .people .row { flex-direction: row; gap: 8px; padding: 4px 8px; } .people .row img { width: 40px; height: 40px; } .window .panel { --h: 62svh; } }
+@media (min-width: 480px) and (max-width: 899.98px) and (max-height: 480px) { .people .row { flex-direction: row; gap: 8px; padding: 4px 8px; } .people .row img { width: 40px; height: 40px; } .window .panel { --h: 62svh; } }
 
 /* ---- the world: the picked place fills the window behind the interface */
 .scene { position: fixed; inset: 0; z-index: -1; }
@@ -106,6 +108,7 @@
   .places .row { min-height: calc(58 * var(--u)); font-size: calc(17 * var(--u)); }
   .places main { flex-direction: column; justify-content: space-between; align-items: flex-start; }
   .places .side { flex: none; }
+  #slime .scene img { object-position: 0 50%; }
   .places .about { padding: calc(20 * var(--u)) calc(26 * var(--u)) calc(22 * var(--u)); width: calc(372 * var(--u)); }
   .places .panel h2 { font-size: calc(26 * var(--u)); } .places .told { margin-top: calc(8 * var(--u)); } .places .record { margin-top: calc(10 * var(--u)); font-size: calc(14 * var(--u)); }
 }

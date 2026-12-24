@@ -27,10 +27,10 @@ export class Dolls {
   async show(names) {
     this.wanted = names; const cast = await Promise.all(names.map(name => this.load(name))); if (this.wanted !== names) return false;
     for (const { avatar } of this.cast) avatar.group.removeFromParent();
-    this.cast = cast; this.view = names.length > 1 ? TOGETHER : ALONE; this.yaw = this.goal = this.rest = 0;
+    this.cast = cast; this.view = names.length > 1 ? TOGETHER : ALONE; this.yaw = this.goal = this.rest = this.lids = 0; this.dozing = false;
     cast.forEach(({ name, avatar, pose }, i) => {
       const [x, z, turn] = this.view.spots[i]; avatar.group.position.set(x, 0, z); avatar.group.rotation.y = turn * Math.PI / 180; this.scene.add(avatar.group);
-      avatar.express('neutral').lookAt(0, 0); pose.set(STANDS[name] || null, 0); avatar.pose('Idle', 0); avatar.setStill(false);
+      avatar.blink(null).express('neutral').lookAt(0, 0); pose.set(STANDS[name] || null, 0); avatar.pose('Idle', 0); avatar.setStill(false);
     });
     this.resize(); return true;
   }
@@ -46,7 +46,7 @@ export class Dolls {
   who(x, y) { this.ray.setFromCamera(new THREE.Vector2(...this.place(x, y)), this.camera); return this.cast.find(({ avatar }) => avatar.hit(this.ray))?.name; }
   turn(by) { if (this.cast.length === 1) { this.goal += by; this.stir(); } }
   // any sign of the visitor wakes a doll who nodded off
-  stir() { if (this.dozing) this.cast[0].avatar.express('surprised', { hold: .5 }).restExpression = 'neutral'; this.dozing = false; this.rest = 0; }
+  stir() { if (this.dozing) this.cast[0].avatar.express('surprised', { hold: .5 }); this.dozing = false; this.rest = 0; }
   // she faces the visitor again, her face changes, and she moves if she has a move for it
   react(name, { face = 'neutral', clip, lean } = {}, seconds = 3) {
     const doll = this.cast.find(d => d.name === name); if (!doll) return; this.stir(); this.goal = Math.round(this.goal / (2 * Math.PI)) * 2 * Math.PI; doll.avatar.express(face, { hold: seconds });
@@ -56,7 +56,7 @@ export class Dolls {
 
   update(dt) {
     const alone = this.cast.length === 1, sleeper = alone && DOZES[this.cast[0].name]; this.rest += dt;
-    if (sleeper && !this.dozing && this.rest > sleeper) { this.dozing = true; const { avatar } = this.cast[0]; avatar.restExpression = 'sleepy'; avatar.express('sleepy'); }
+    if (sleeper) { if (this.rest > sleeper && !this.dozing) { this.dozing = true; this.cast[0].avatar.express('neutral'); } this.lids = softly(this.lids, this.dozing ? 1 : 0, this.dozing ? 2.2 : 12, dt); this.cast[0].avatar.blink(this.lids < .1 ? null : this.lids); }
     if (alone) { this.yaw = softly(this.yaw, this.goal, 10, dt); this.cast[0].avatar.group.rotation.y = this.yaw; }
     for (const { avatar, pose } of this.cast) {
       if (this.dozing) avatar.lookAt(0, -.7); else if (!alone) avatar.lookAtPoint(this.camera.position); else if (this.pointer) avatar.lookAtPointer(clamp(this.pointer[0], -3, 3), clamp(this.pointer[1], -.35, 2), this.camera); else avatar.lookAt(null);

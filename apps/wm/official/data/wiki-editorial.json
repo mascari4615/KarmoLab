@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "worldOmitPatterns": ["memo/", "narrative/", "정본", "사용자", "에이전트", "미정", "설정 후보", "시작 시점", "공격적이지 않", "위험한 곳이 아니"],
-  "characterOmitPatterns": ["저택", "양갈래"],
+  "characterOmitPatterns": ["저택", "양갈래", "나선 무늬", "뿔테"],
   "tabs": [
     ["guide", "guide"],
     ["weapons", "weapon"],
@@ -130,7 +130,7 @@
         { "type": "controls" },
         { "type": "paragraph", "text": "처음에는 알리사로 시작합니다. K를 누르면 다른 인형으로 바꿀 수 있습니다." },
         { "type": "heading", "text": "강화" },
-        { "type": "paragraph", "text": "레벨이 오르면 카드를 골라 무기를 강화합니다." },
+        { "type": "paragraph", "text": "무기는 자동으로 공격합니다. 레벨이 오르면 카드를 골라 강화합니다." },
         { "type": "charges" },
         { "type": "heading", "text": "진행 방식" },
         { "type": "paragraph", "text": "장착 모드에서는 인형이 가진 장비로 싸웁니다." },

@@ -99,7 +99,7 @@ export function buildWikiData(input = {}) {
     const text = unmark(own([extra.under, panel].filter(Boolean).join(' ')).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ');
     pages.push({ path, category, name: title, description, text, title: path === 'wiki/' ? title : `${title} | ${extra.index ? say('home') : titles.get(category)}`, section: 'wiki', head,
       heading: extra.heading ?? title, under: extra.under ?? '', index: extra.index,
-      panel: `${pending(category) ? `<p>${html(say('pending'))}</p>` : ''}${panel}${category === 'world' ? '' : `<p class="fine">${html(say('source'))} ${link(`${data.provenance.repository}/tree/${data.provenance.commit}`, data.provenance.ref)}</p>`}` });
+      panel: `${pending(category) ? `<p>${html(say('pending'))}</p>` : ''}${panel}` });
   }
   const record = (category, entity, description, panel, under) => add(`wiki/${category}/${entity.id}/`, category, names[category].get(entity.id), description, panel, { under });
 
@@ -215,7 +215,7 @@ export function buildWikiData(input = {}) {
 
   // ---- the first page of a category: its list with one entry picked, or a table to compare them all
   const compared = {
-    weapons: () => [say('compareWeapons'), table([say('weapon'), say('effect')], armory.map(weapon => [to('weapons', weapon.id), html(weapon.description)]))],
+    weapons: () => [say('compareWeapons'), table([say('weapon'), say('effect')], armory.filter(weapon => weapon.description).map(weapon => [to('weapons', weapon.id), html(weapon.description)]))],
     enemies: () => [say('compareEnemies'), timeline(false)],
   };
   const rowsOf = category => compared[category] ? [{ path: `wiki/${category}/`, at: '#all', title: compared[category]()[0], note: '' }, ...lists[category]] : lists[category];
@@ -227,7 +227,8 @@ export function buildWikiData(input = {}) {
       add(path, category, title, description, `<span id="all"></span><a class="return" href="${route(path)}">${icon('back')}${html(site.labels.list)}</a>${panel}`, { heading: name, index: true });
     } else {
       const picked = pages.find(page => page.path === lists[category][0]?.path);
-      pages.push({ ...(picked ?? { panel: `<p>${html(say('nothing'))}</p>`, heading: title, under: '' }), path, category, title: path === 'wiki/' ? title : `${title} | ${say('home')}`, description, index: true, picked: picked?.path, section: 'wiki', head });
+      const start = picked ?? { panel: `<p>${html(say('nothing'))}</p>`, heading: title, under: '' }, version = path === 'wiki/' ? `<p class="fine">${html(say('source'))} ${link(site.base + 'updates/' + data.provenance.ref + '/', data.provenance.ref)}</p>` : '';
+      pages.push({ ...start, panel: start.panel + version, path, category, title: path === 'wiki/' ? title : `${title} | ${say('home')}`, description, index: true, picked: picked?.path, section: 'wiki', head });
     }
   }
 
@@ -248,8 +249,8 @@ export function buildWikiData(input = {}) {
   return {
     pages: finished,
     searchIndex: {
-      // what is in the lists comes before what only has an address; a weapon is found once, not again as the item it also is
-      entries: pages.filter(page => !page.index && !twins.has(page.path)).map(({ path, name, description, category, text }) => ({ path: route(path), title: name, description: own(description).trim(), category, text, listed: listed.has(path) })).sort((a, b) => b.listed - a.listed),
+      // only what the lists show, which is what a player can meet. The rest keeps its address; a weapon is found once, not again as the item it also is
+      entries: pages.filter(page => !page.index && !twins.has(page.path) && !pending(page.category) && listed.has(page.path)).map(({ path, name, description, category, text }) => ({ path: route(path), title: name, description: own(description).trim(), category, text })),
       labels: { count: editorial.labels.searchCount, empty: say('empty'), categories: Object.fromEntries(titles) },
     },
   };

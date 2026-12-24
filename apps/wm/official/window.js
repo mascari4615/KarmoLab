@@ -1,10 +1,10 @@
 // Windows answer to the same keys as in the game: Escape closes, the arrows walk the list, the page keys read on.
 const close = document.querySelector('.close'), rows = [...document.querySelectorAll('.rows a')], panel = document.querySelector('.panel');
-// back to the title exactly as it was left, when the step before this one is the title
+// back to the screen of the home the visitor came from, however many windows ago that was
 close.addEventListener('click', event => {
-  const before = window.navigation?.currentEntry && navigation.entries()[navigation.currentEntry.index - 1];
-  if (event.metaKey || event.ctrlKey || event.shiftKey || !before?.url || new URL(before.url).pathname !== '/') return;
-  event.preventDefault(); history.back();
+  const home = window.navigation?.currentEntry && navigation.entries().slice(0, navigation.currentEntry.index).findLast(entry => entry.url && new URL(entry.url).pathname === '/');
+  if (event.metaKey || event.ctrlKey || event.shiftKey || !home) return;
+  event.preventDefault(); navigation.traverseTo(home.key);
 });
 // a panel longer than the window says so at its foot, and can be reached and read without a mouse
 const long = () => panel.scrollHeight > panel.clientHeight + 1 && getComputedStyle(panel).overflowY === 'auto';

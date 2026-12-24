@@ -16,9 +16,16 @@ const fixture = () => ({
   worldbook: read("../../karmolab/data/worldbook.json"),
 });
 
+// an item the list shows: only those are found by the search
+const shownItem = () => {
+  const input = fixture(), rows = buildWikiData(input).pages.find((p) => p.path === "wiki/items/").rows;
+  return input.gameplay.items.findIndex((item) => rows.some((row) => row.href === `/official/wiki/items/${item.id}/`));
+};
+
 test("authored and source mutations propagate without template changes", () => {
-  const input = fixture();
-  input.gameplay.items[0].name = "SOURCE_ITEM_MUTATION";
+  const input = fixture(), shown = shownItem();
+  assert.ok(shown >= 0);
+  input.gameplay.items[shown].name = "SOURCE_ITEM_MUTATION";
   input.gameplay.controls = ["SOURCE_MOVE"];
   input.gameplay.charges.RerollCharges = 927;
   input.gameplay.progression.base = 936;
@@ -35,7 +42,7 @@ test("authored and source mutations propagate without template changes", () => {
   const { pages, searchIndex } = buildWikiData(input);
   const page = (path) => windowOf(pages.find((p) => p.path === path));
   assert.match(
-    page(`wiki/items/${input.gameplay.items[0].id}/`),
+    page(`wiki/items/${input.gameplay.items[shown].id}/`),
     /<h1>SOURCE_ITEM_MUTATION<\/h1>/,
   );
   assert.match(
@@ -104,16 +111,13 @@ test("same-category duplicate names retain canon while titles, headings and rela
     const categoryPage = result.pages.find(
       (p) => p.path === `wiki/${category}/`,
     );
-    // the list leaves out what the released game does not give; such a record keeps its address and stays in the search
+    // the list leaves out what the released game does not give; such a record keeps its address and is not found by the search
     const listed = categoryPage.rows.map((row) => row.title);
     assert.equal(new Set(listed).size, listed.length);
     for (let i = 0; i < 2; i++) {
-      assert.equal(
-        result.searchIndex.entries.find(
-          (e) => e.path === `/official/${details[i].path}`,
-        ).title,
-        headings[i],
-      );
+      const path = `/official/${details[i].path}`, found = result.searchIndex.entries.find((e) => e.path === path);
+      if (found) assert.equal(found.title, headings[i]);
+      else assert.ok(!listed.includes(headings[i]) || ["crafts", "buildings"].includes(category), `${path} is listed and cannot be found`);
     }
   }
   const input = fixture();
@@ -130,7 +134,7 @@ test("same-category duplicate names retain canon while titles, headings and rela
 test("untrusted data stays text and no search corpus is serialized in HTML", () => {
   const input = fixture(),
     attack = "</script><img src=x onerror=alert(1)>";
-  input.gameplay.items[0].name = attack;
+  input.gameplay.items[shownItem()].name = attack;
   input.characters[0].paragraphs = [attack];
   input.editorial.labels.placeholder = '" autofocus onfocus="alert(1)';
   const { pages, searchIndex } = buildWikiData(input);

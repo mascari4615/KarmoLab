@@ -26,13 +26,12 @@ const titled = release => written(release) ? release.tag + ' ' + written(release
 export const changes = release => written(release)?.lines || noteLines(release).slice(0, 3);
 
 export const homeNews = [
-  ...releases.map(release => ({ kind: 'update', release, id: release.id, href: releaseHref(release), title: written(release)?.title || release.tag, note: written(release) ? release.tag : day(release.date), date: release.date, summary: changes(release)[0] || '' })),
+  ...releases.map(release => ({ kind: 'update', release, id: release.id, href: releaseHref(release), title: written(release)?.title || release.tag, note: day(release.date), date: release.date, summary: changes(release)[0] || '' })),
   ...content.notices.map(notice => ({ kind: 'help', notice, id: notice.id, href: root + 'news/' + notice.id + '/', title: notice.title, note: '', date: notice.updatedAt, summary: notice.summary })),
 ];
 
-function digest(asset) {
-  return `<details><summary>${html(L.fileInfo)}</summary>${facts([[L.fileName, html(asset.name)], [L.size, html(asset.bytes.toLocaleString('en-US')) + ' bytes'], [L.digest, `<code>${html(asset.sha256 || L.digestUnknown)}</code>`]])}
-    ${asset.sha256 ? `<p>${html(L.check)}</p><pre>${html('Get-FileHash -LiteralPath "' + asset.name.replaceAll('"', '""') + '" -Algorithm SHA256')}</pre>` : ''}</details>`;
+function digest(asset, version) {
+  return `<details><summary>${html(L.fileInfo)}</summary>${facts([...(version ? [[L.version, html(version)]] : []), [L.fileName, html(asset.name)], [L.size, html(asset.bytes.toLocaleString('en-US')) + ' bytes'], [L.digest, `<code>${html(asset.sha256 || L.digestUnknown)}</code>`]])}</details>`;
 }
 const steps = () => `<ol>${content.installation.map(step => `<li>${html(step)}</li>`).join('')}</ol>`;
 const current = () => currentDownload ? facts([[L.version, html(currentDownload.release.tag)], [L.published, time(currentDownload.release.date)], [L.size, html(megabytes(currentDownload.asset))]]) : `<p>${html(L.noDownload)}</p>`;
@@ -51,7 +50,7 @@ function helpPanel(notice) {
 function releasePanel(release) {
   const lines = noteLines(release), own = written(release);
   return `${own ? plain(own.lines) : lines.length ? paragraphs(lines) : `<p>${html(L.noNotes)}</p>`}
-    <p>${link(release.url, L.source)}</p>${release.assets.filter(asset => /\.zip$/i.test(asset.name)).map(digest).join('')}`;
+    <p>${link(release.url, L.source)}</p>${release.assets.filter(asset => /\.zip$/i.test(asset.name)).map(asset => digest(asset)).join('')}`;
 }
 const tabs = on => [['all', L.all, 'news/'], ['update', L.updates, 'updates/'], ['help', L.help, 'news/' + content.notices[0].id + '/']].map(([id, text, path]) => ({ icon: id, text, href: root + path, on: id === on }));
 const row = picked => entry => ({ href: entry.href, title: entry.title, note: entry.note, on: entry === picked });
@@ -67,12 +66,12 @@ function newsWindow(path, tab, title, description, picked, extra = {}) {
 function downloadPage() {
   const page = { path: 'download/', section: 'download', window: true, title: site.sections.find(([id]) => id === 'download')[2], description: L.downloadDescription };
   if (!currentDownload) return { ...page, heading: site.name, panel: `<p>${html(L.noDownload)}</p><p>${link(repositoryUrl + '/releases', L.allReleases)}</p>` };
-  const { release, asset, isDevelopment, commit } = currentDownload;
+  const { release, asset, isDevelopment } = currentDownload;
   return { ...page, heading: site.name, under: html([megabytes(asset), L.language, isDevelopment && L.development].filter(Boolean).join(', ')), aside: { art: site.art.game, alt: L.gameArt },
     panel: `<div class="get"><p class="only">${html(L.windowsOnly)}</p>${go(asset.url, L.get, 'download')}</div>
-      ${facts([[L.version, html(release.tag)], [L.published, time(release.date)]])}
+      ${facts([[L.published, time(release.date)]])}
       <h2>${html(L.install)}</h2>${steps()}<p>${html(L.start)}</p><p>${link(root + 'news/' + content.notices[0].id + '/', content.notices[0].title)}</p>
-      ${digest(asset)}<p class="fine">${commit ? link(repositoryUrl + '/tree/' + commit, L.commit) + ' ' : ''}${link(repositoryUrl + '/releases', L.allReleases)}</p>` };
+      ${digest(asset, release.tag)}<p class="fine">${link(repositoryUrl + '/releases', L.allReleases)}</p>` };
 }
 
 export function buildNews() {

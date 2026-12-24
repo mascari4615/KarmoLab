@@ -71,7 +71,8 @@ if (stage) {
   const giveUp = () => { panel.classList.remove('live'); dolls = null; };
   addEventListener('hashchange', () => arrive().catch(giveUp)); stage.hidden = false; label();
   // three.js comes after the page is readable, and only where it can run
-  if (!still && !thrifty && window.WebGL2RenderingContext) loaded.then(() => new Promise(idle)).then(() => import('./doll.js')).then(({ Dolls }) => {
+  const able = () => { const gl = window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; };
+  if (!still && !thrifty && able()) loaded.then(() => new Promise(idle)).then(() => import('./doll.js')).then(({ Dolls }) => {
     const canvas = stage.appendChild(document.createElement('canvas')); dolls = new Dolls(canvas, name => stage.dataset.models + name + '.glb.gz', { failed: giveUp });
     new ResizeObserver(() => dolls?.resize()).observe(canvas); new IntersectionObserver(([{ isIntersecting }]) => { if (live()) isIntersecting ? dolls.start() : dolls.stop(); }).observe(canvas); return arrive();
   }).catch(giveUp);

@@ -17,7 +17,7 @@ function characters() {
     const seen = sees(person), wide = seen.length > 1 ? 1.35 : 1, weapon = weapons.find(({ id }) => id === person.weapon), file = size => `${art}people/${person.id}-${size}.webp`;
     return `<section class="pick person${seen.length > 1 ? ' together' : ''}" id="${person.id}" data-sees="${seen.join(' ')}" aria-labelledby="${person.id}-name">
     <figure class="doll"><img src="${file(640)}" srcset="${file(640)} ${640 * wide}w, ${file(1280)} ${1280 * wide}w" sizes="${seen.length > 1 ? '(min-width: 900px) 62vw, 100vw' : '(min-width: 900px) 79vh, 47vh'}" width="${640 * wide}" height="640" alt="${html(seen.map(model => cast[model].name).join(', '))}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}></figure>
-    <div class="about"><h2 id="${person.id}-name">${html(person.name)}</h2>${person.record ? `<p class="line">${html(person.line)}</p>` : ''}${lines(person.facts)}
+    <div class="about"><h2 id="${person.id}-name">${seen.length > 1 ? `<img src="${art}people/${person.id}-face.webp" width="56" height="56" alt=""> ` : ''}${html(person.name)}</h2>${person.record ? `<p class="line">${html(person.line)}</p>` : ''}${lines(person.facts)}
       ${weapon ? `<h3>${html(page.weapon)}</h3><a class="plate" href="${site.base}wiki/weapons/${weapon.id}/">${html(weapon.name)}</a>` : ''}
       ${person.record ? `<a class="plate more" href="${person.record}">${html(page.record)}</a>` : ''}</div></section>`;
   };
