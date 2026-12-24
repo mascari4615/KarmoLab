@@ -8,7 +8,7 @@ import { NexonMapleClient } from '../collect/nexon.ts';
 import { crewOf } from '../crew.ts';
 import { MapleRoomStore, isValidMemberInput } from '../store.ts';
 import { createLolAdapter } from './lol.ts';
-import { lolGameOf, lolHome, emptyLol, queueLol } from './lol/log.ts';
+import { lolGameOf, lolHome, emptyLol, queueLol, type LolGame } from './lol/log.ts';
 import { RiotMeter } from './riot-meter.ts';
 import { createSteamAdapter, keepFeats, parseSteam } from './steam.ts';
 import { steamHome } from './steam-home.ts';
@@ -23,7 +23,7 @@ const dirOf = () => fs.mkdtempSync(path.join(os.tmpdir(), 'plays-'));
 
 /** 두 사람이 같이 한 판 다섯. 3번은 비공개 (403), 4번은 다시하기 */
 function lolWorld() {
-  const w = { now: T0, keyOk: true, pings: true, calls: 0, details: [] as string[], ids: ['KR_5', 'KR_4', 'KR_3', 'KR_2', 'KR_1'] };
+  const w = { now: T0, keyOk: true, pings: true, calls: 0, details: [] as string[], onMatch: (): unknown => undefined, ids: ['KR_5', 'KR_4', 'KR_3', 'KR_2', 'KR_1'] };
   const guard = () => { w.calls += 1; if (!w.keyOk) throw new TftError('bad_key', '', 403); };
   const who = (name: string) => `${name.toLowerCase().padEnd(12, '0')}puuid`;
   const client = {
@@ -35,6 +35,7 @@ function lolWorld() {
     match: async (id: string) => {
       guard();
       w.details.push(id);
+      w.onMatch();
       const n = Number(id.slice(3));
       if (n === 3) throw new TftError('bad_key', '', 403);
       const p = (name: string, k: number, dm: number) => ({ puuid: who(name), championId: 103, teamId: 100, win: n % 2 === 0, kills: k, deaths: 2, assists: 4, totalDamageDealtToChampions: dm, gameEndedInEarlySurrender: n === 4, challenges: { big: 1.23456, list: [1] }, perks: { a: 1 }, ...(w.pings ? { enemyMissingPings: k, onMyWayPings: 1 } : {}) });
@@ -453,6 +454,22 @@ describe('롤 판에 남기는 값', () => {
     const adapter = createLolAdapter({ client: { match: async () => { asked += 1; throw new Error('안 불러야 함'); } } as never, meter: new RiotMeter(4000) });
     const m = { id: 'a', puuid: 'a', lol: { games: [{ id: 'KR_1', at: 1, q: 'aram', w: 1, y: 0 }], todo: [], skip: [] } } as never;
     assert.deepEqual([adapter.behind!(m), await adapter.fillOne!(m), asked], [true, false, 0]);
+  });
+
+  it('핑을 다시 받는 동안 다른 친구의 버릇이 늦어지지 않음', async () => {
+    const { w, store, code } = lolWorld();
+    w.pings = false;
+    for (const id of ['Alpha#KR1', 'Beta#KR1']) await store.addMember(code, id, 'lol');
+    await store.idle(code);
+    // 서버를 다시 켜서 옛 저장본을 읽은 것처럼 새 객체로
+    const games = store.getRoom(code)!.members.map((m) => (m.lol!.games = m.lol!.games.map(({ pg: _pg, y: _y, ...g }): LolGame => g)));
+    const waiting: number[] = [];
+    w.onMatch = () => waiting.push(games[1]!.filter((g) => g.y === undefined).length);
+    w.pings = true;
+    store.resumeRecent();
+    await store.idle(code);
+    // 첫 호출은 첫 사람의 핑 하나. 그다음은 둘째 사람을 다 잰 뒤
+    assert.deepEqual([waiting.length, waiting.slice(1).every((n) => n === 0), games.flat().every((g) => g.pg)], [3, true, true]);
   });
 
   it('핑과 도전 과제 숫자를 남기고, 핑 없이 받은 옛 판은 한 번만 다시 받음', async () => {

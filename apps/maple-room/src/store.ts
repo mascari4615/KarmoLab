@@ -1345,14 +1345,14 @@ export class MapleRoomStore {
     }
   }
 
-  /** 롤은 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지, 이미 받은 판의 빠진 값 (핑) 은 맨 뒤 */
+  /** 롤은 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지, 이미 받은 판의 빠진 값 (핑) 은 맨 뒤. 버릇은 호출 없이 디스크에서 재므로 핑보다 먼저 */
   private fillGame(room: Room, game: PlayGame): Promise<void> | null {
     if (!this.hasKeyFor(game)) return null;
     const adapter = this.adapter(game) as PlayAdapter;
     const next = () => {
       const left = this.visibleOf(room, game).filter((m) => adapter.behind?.(m));
       const fresh = game === 'lol' ? left.filter((m) => m.lol!.todo.length) : left;
-      return (game === 'lol' ? fresh.find((m) => m.lol!.games.length < LOL_FIRST) : undefined) ?? fresh[0] ?? left[0];
+      return (game === 'lol' ? fresh.find((m) => m.lol!.games.length < LOL_FIRST) : undefined) ?? fresh[0] ?? left.find((m) => m.lol?.games.some((g) => g.y === undefined)) ?? left[0];
     };
     if (!adapter.fillOne || !next()) return null;
     const run = async (): Promise<void> => {
