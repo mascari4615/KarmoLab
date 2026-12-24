@@ -46,8 +46,8 @@ span{position:relative;font-size:max(12px,calc(21*var(--u)));line-height:1.4;fon
 :root{--u:calc(100vw/900)}
 html{overflow:hidden auto}
 body{overflow:clip;min-height:100%;height:auto;padding:min(80vw,50vh) 14px 14px}
-.sky{position:fixed}
-.yawn{position:absolute;left:50%;top:14px;height:min(165vw,1300px);transform:translateX(-52%)}
+.sky{position:fixed;inset:0}
+.yawn{position:absolute;left:50%;top:14px;width:110vw;height:calc(min(80vw,50vh) + 10vw);object-fit:cover;object-position:top;transform:translateX(-52%)}
 main{position:relative;left:auto;top:auto;width:auto;margin:0;gap:8px;grid-template-rows:40vw 25vw 25vw 50px;transform:none}
 main a{padding:14px 16px;box-shadow:none}
 .wm img{width:54vw;right:14px;top:44%}.wm span{margin:0}
