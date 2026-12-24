@@ -15,6 +15,7 @@
  */
 import { chromium } from 'playwright';
 import { smokeBase } from './lib/smoke-base.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 /* ★ **dev 서버가 없으면 스스로 띄운다** (2026-08-14). 사람이 켜는 `npm run dev`(8813)만 보다가
    CI 에서는 늘 못 돌림이었다. 그 서버를 CI 는 한 번도 안 켠다. 못 도는 검사는 없는 검사다. */
@@ -80,13 +81,13 @@ if (!cantRun) {
 
   /* 판이 끝날 때까지 아무도 안 눌러도 된다. 반응 측정은 제한시간으로 넘어간다. */
   await host.waitForFunction(() => window.__arcade?.finished, null, { timeout: 120000 });
-  await host.waitForTimeout(500);
-  check('주인에게 다른 게임이 뜬다', (await host.locator('#acSwap').isVisible()), '');
+  /* 안 뜨는지는 손님 화면도 끝난 판을 그린 뒤에 봐야 뜻이 있음 */
+  await untilTrue(guest, () => window.__arcade?.finished);
+  check('주인에게 다른 게임이 뜬다', await untilRead(host, () => host.locator('#acSwap').isVisible(), Boolean), '');
   check('손님에게는 안 뜬다', !(await guest.locator('#acSwap').isVisible()), '');
 
   await host.click('#acSwap');
-  await host.waitForTimeout(800);
-  check('방 유지 띠가 로비에 선다', (await host.locator('#acRoom').isVisible()));
+  check('방 유지 띠가 로비에 선다', await untilRead(host, () => host.locator('#acRoom').isVisible(), Boolean));
   /* 소식은 그물망을 타고 온다. 한 번 읽고 판단하면 아직 안 왔다를 안 온다로 적는다. */
   const told = await guest
     .waitForFunction(() => (document.querySelector('#acOverHead')?.textContent || '').includes('⏳'), null, { timeout: 20000 })
@@ -116,7 +117,7 @@ if (!cantRun) {
   await watcher.route('**/__dev', (r) => r.abort());
   await watcher.goto(link, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await watcher.waitForFunction(() => typeof Toolbox !== 'undefined' && !!Toolbox.switchPage, null, { timeout: 30000 });
-  await host.waitForTimeout(5000);
+  await untilTrue(host, () => /3/.test(document.querySelector('#acRoom b')?.textContent || ''));   // 주인이 셋째를 볼 때까지
   await host.click('[data-obj="gomoku"]');
   await host.click('[data-host="gomoku"]');
   const saw = await watcher

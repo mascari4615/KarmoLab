@@ -90,13 +90,17 @@ for (const d of starts) {
     /* 글 고르기 = 낭독기 표의 단추가 아니라 **실제 고름**이 필요하다. 창구로 고른다. */
     window.__atlasPick?.(id);
     const out = [];
+    /* 지도는 다음 프레임에 그려짐. 둘레 값이 누른 깊이가 될 때까지 */
+    const drawnAt = async (depth) => {
+      for (let i = 0; i < 100 && (window.__atlasEgo?.depth ?? 0) !== depth; i += 1) await new Promise((r) => setTimeout(r, 60));
+    };
     for (let k = 1; k <= 3; k += 1) {
       box.click();
-      await new Promise((r) => setTimeout(r, 120));
+      await drawnAt(k);
       out.push({ ...window.__atlasEgo, say: document.querySelector('#host .atlas-count')?.textContent || '' });
     }
     box.click();                        // 한 바퀴 돌려 끈다
-    await new Promise((r) => setTimeout(r, 60));
+    await drawnAt(0);
     return out;
   }, { id: d.id });
   if (!rows[0] || rows.some((r) => !r || r.kept == null)) {

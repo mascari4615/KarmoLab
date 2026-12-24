@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { launchOrSkip } from './lib/browser.mjs';
 import { stripJekyll } from './lib/serve-static.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -109,11 +110,10 @@ try {
    * 배포 쪽이 실제로 쓰는 길을 그대로 흉내 내는 것이 맞다. */
   await page.addInitScript(() => { window.KARMOLAB_ENTRY_TOOL = 'wm'; });
   await page.goto(`${BASE}/apps/karmolab/index.html`, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForTimeout(2500);
   const text = () => page.evaluate(() => document.body.innerText);
   // 도감은 이 화면의 갈래 하나다. 눌러야 뜬다. 세계 도감 열기 단추 쪽이 확실하다.
   const open = page.getByText('세계 도감 열기').first();
-  if (await open.count()) await open.click().catch(() => {});
+  if (await untilRead(page, () => open.count(), (n) => n > 0)) await open.click().catch(() => {});
   else {
     const tab = page.locator('button, a').filter({ hasText: /세계 도감/ }).first();
     if (await tab.count()) await tab.click().catch(() => {});

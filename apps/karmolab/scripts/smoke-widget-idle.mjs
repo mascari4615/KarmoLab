@@ -15,6 +15,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilTrue } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 import { fileURLToPath } from 'node:url';
@@ -27,23 +28,32 @@ const browser = await chromium.launch();
 const context = await browser.newContext();
 await context.route('https://bot.mascari4615.com/**', (route) => route.abort());
 await context.addInitScript(() => {
-  window.__tick = { interval: 0, raf: 0, timeout: 0 };
+  window.__tick = { interval: 0, raf: 0, timeout: 0, frames: 0 };
   const si = window.setInterval.bind(window);
   window.setInterval = (fn, ms, ...rest) => si(() => { window.__tick.interval += 1; fn(); }, ms, ...rest);
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (fn) => raf((t) => { window.__tick.raf += 1; fn(t); });
+  /* 느린 기계는 장수가 줄어 도는 고리도 덜 불림. 그린 장수를 같이 세어 둠 */
+  const beat = () => { window.__tick.frames += 1; raf(beat); };
+  beat();
   const st = window.setTimeout.bind(window);
   window.setTimeout = (fn, ms, ...rest) => st(() => { window.__tick.timeout += 1; typeof fn === 'function' && fn(); }, ms, ...rest);
 });
 const page = await context.newPage();
 await page.goto(PAGE, { waitUntil: 'domcontentloaded' });
-await page.waitForTimeout(6000);
+// 첫 화면 배경이 4초 뒤 스르르 다 설 때까지. 서는 동안의 프레임이 기준에 섞이면 새는 것이 가려짐
+await untilTrue(page, () => {
+  const moves = [...document.querySelectorAll('.home-decor-float')].flatMap((el) => el.getAnimations());
+  return moves.length > 0 && moves.every((a) => a.playState === 'paused');
+});
 
 async function sample(label) {
   const before = await page.evaluate(() => ({ ...window.__tick }));
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(2000);   // 재움-의도: 이 2초 동안 콜백이 몇 번 불리나가 잰 값
   const after = await page.evaluate(() => ({ ...window.__tick }));
-  const delta = { interval: after.interval - before.interval, raf: after.raf - before.raf, timeout: after.timeout - before.timeout };
+  // rAF 는 120장 (60fps × 2초) 기준으로 환산. 문턱과 같은 잣대
+  const raf = Math.round(((after.raf - before.raf) * 120) / Math.max(1, after.frames - before.frames));
+  const delta = { interval: after.interval - before.interval, raf, timeout: after.timeout - before.timeout };
   console.log(`${label.padEnd(28)} interval ${String(delta.interval).padStart(5)}, rAF ${String(delta.raf).padStart(5)}, timeout ${String(delta.timeout).padStart(5)}  (2초 동안)`);
   return delta;
 }
@@ -61,14 +71,27 @@ async function assertSamePage(where) {
   }
 }
 
-const base = await sample('첫 화면 (아무것도 안 열고)');
+// 느린 기계는 첫 화면의 타이머가 덜 걸린 채로 재서, 늦게 걸린 것이 위젯이 남긴 것으로 보임. 두 번 재서 같을 때까지
+let base = await sample('첫 화면 (아무것도 안 열고)');
+for (let i = 0; i < 6; i += 1) {
+  const before = base;
+  base = await sample('첫 화면 다시');
+  if (Math.abs(base.interval - before.interval) <= 4) break;
+}
 
 const failures = [];
 
 const WIDGETS = process.argv.slice(2).length ? process.argv.slice(2) : ['hourglass', 'moon', 'particle', 'news'];
 for (const id of WIDGETS) {
   await open(id);
-  await page.waitForTimeout(2500);
+  // 위젯이 그려질 때까지. 늦게 받는 기계는 그리기도 전에 떠나 새는 위젯을 놓침
+  const drawn = await untilTrue(page, (widget) => {
+    const owner = window.KARMOLAB_LAZY_META_BY_ID?.[widget]?.bundle || widget;
+    const panel = document.querySelector(`#page-${owner}.active .tab-panel.active:not([id$="-__lazy"])`);
+    return !!panel?.childElementCount;
+  }, { args: id });
+  if (!drawn) failures.push(`${id} 가 안 열려 못 쟀다. 없어진 위젯이면 목록에서 뺀다`);
+  await page.waitForTimeout(2500);   // 재움-의도: 열어 둔 동안. 그려진 위젯이 제 타이머와 그리기 고리를 다 거는 시간
   await assertSamePage(id);
 }
 
@@ -77,12 +100,14 @@ for (const id of WIDGETS) {
 const LIVE = WIDGETS.filter((id) => ['meong', 'particle', 'bluemarble'].includes(id));
 if (LIVE.length) {
   await open(LIVE[LIVE.length - 1]);
-  await page.waitForTimeout(1200);
+  await untilTrue(page, (id) => !!document.querySelector(`#page-${id}.active canvas`), { args: LIVE[LIVE.length - 1] });
+  await page.waitForTimeout(1200);   // 재움-의도: 처음 잠깐만 그리고 서는 것은 도는 것이 아님. 그려지고 한참 뒤에 셈
   const live = await sample(`${LIVE[LIVE.length - 1]} 를 보고 있는 동안`);
+  // 그린 장수로 환산한 값이라 느린 기계에서도 같은 문턱
   if (live.raf < 60) failures.push(`보고 있는데 안 돈다. ${LIVE[LIVE.length - 1]} 의 rAF ${live.raf}/2초 (멈춰 놓고 초록을 받는 것을 막는다)`);
 }
 await open('home');
-await page.waitForTimeout(2500);
+await page.waitForTimeout(2500);   // 재움-의도: 닫은 위젯의 마지막 프레임이 흘러나갈 시간. 다 흘렀다는 신호가 없음
 await assertSamePage('첫 화면으로 돌아오기');
 
 const after = await sample(`${WIDGETS.length}개 열었다 나온 뒤`);

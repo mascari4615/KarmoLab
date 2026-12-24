@@ -16,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { serveRepo } from './lib/serve-static.mjs';
 import { launchOrSkip } from './lib/browser.mjs';
+import { untilTrue } from './lib/settle.mjs';
 
 const TAG = 'smoke-tool-page-nav';
 const server = await serveRepo();
@@ -70,6 +71,10 @@ try {
   assert.ok(noPage, '제 주소 없는 도구를 하나도 못 찾았다. 목록 모양이 바뀌었나');
   await plant(page);
   await page.evaluate((id) => Toolbox.switchPage(id), noPage);
+  /* 제자리에 열렸거나 새 문서로 갈아탔거나. 이동이 늦는 기계에서 떠나기 전 문서를 보고 통과하지 않게 */
+  await untilTrue(page, (id) => window.__navMarker !== 'same-document'
+    || !!document.getElementById('page-' + id)?.classList.contains('active'), { args: noPage });
+  /* 재움-의도: 제자리에 연 뒤 늦게라도 문서를 갈아타나 지켜보는 시간. 안 바뀌는 것이 판정 */
   await page.waitForTimeout(400);
   assert.equal(await marker(page), 'same-document', `제 주소 없는 ${noPage} 인데 문서가 바뀌었다`);
   findings.push(`뿌리 → ${noPage} (제 주소 없음): 제자리`);

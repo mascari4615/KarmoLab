@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { RETIRED_OPERATION_IDS } from './lib/retired-operations.mjs';
+import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BASE = process.env.BASE || 'https://blog.mascari4615.com';
@@ -244,14 +245,25 @@ async function runCase([id, input, press, expect]) {
     } else {
       await page.goto(`${BASE}/t/${id}/`, { waitUntil: 'networkidle', timeout: 25000 });
     }
-    await page.waitForTimeout(800);
+    /* `불러오는 중` 판과 빌드 때 떠 둔 그림은 손이 안 붙은 화면. 위젯이 올라와 제 칸을 그린 뒤부터 */
+    await untilTrue(page, ({ s, toolId }) => {
+      const tool = typeof Toolbox !== 'undefined' && Toolbox.getTools().find((t) => t.id === toolId);
+      return !!tool && !tool._deferred
+        && [...document.querySelectorAll(`${s} input, ${s} textarea`)].some((e) => e.getBoundingClientRect().height > 0);
+    }, { args: { s: scope, toolId: id } });
 
     /* 칸이 여러 개인 도구 (TASK-KL-089).
      * 계산기는 대개 값을 둘 이상 받는다(키, 몸무게처럼). 첫 칸 하나만 채우던 때는 그런 도구의
      * **답이 맞는지**를 볼 수가 없어서, 화면이 바뀌는지만 보고 넘어갔다. 틀린 답을 내도 통과한다.
      * 칸을 옆에 적힌 이름으로 찾아 채운다. 이름은 label, aria-label, placeholder 중 아무거나. */
-    // 달라지는가로 보는 도구는 넣기 전 화면을 먼저 담아 둔다.
-    const before = expect === CHANGES ? await page.$eval(scope, (e) => e.innerText || '') : null;
+    /* 넣기 전 화면을 먼저 담아 둔다. 넣은 칸 자신, 뒤늦게 붙는 열린 횟수와 결과 카드는 넣은 값의 반응이 아니라 뺌 */
+    const screen = () => page.$eval(scope, (e) => ({
+      text: [...e.querySelectorAll('[data-count-for],.tool-card-btn')].reduce((all, late) => all.replace(late.innerText, ''), e.innerText || ''),
+      values: [...e.querySelectorAll('input, textarea')].map((x) => (x.hasAttribute('data-typed') ? null : x.value))
+    }));
+    const before = await untilSettled(page, screen);
+    const isChanged = (now) => now.text !== before.text || now.values.some((value, i) => value !== null && value !== before.values[i]);
+    let isNewValue = false;
 
     if (Array.isArray(input)) {
       for (const [label, value] of input) {
@@ -266,25 +278,30 @@ async function runCase([id, input, press, expect]) {
               return (own + ' ' + (lab ? lab.textContent : '') + ' ' + near).replace(/\s+/g, ' ');
             };
             const hit = fields.find((e) => nameOf(e).includes(label));
-            if (!hit) return false;
+            if (!hit) return null;
+            const old = hit.value;
+            hit.setAttribute('data-typed', '');
             hit.focus();
             hit.value = value;
             hit.dispatchEvent(new Event('input', { bubbles: true }));
             hit.dispatchEvent(new Event('change', { bubbles: true }));
-            return true;
+            return { old };
           },
           { s: scope, label, value }
         );
         if (!done) throw new Error(`${label} 칸을 못 찾았다`);
+        if (done.old !== value) isNewValue = true;
       }
     } else {
       const field = await page.$(
         `${scope} textarea, ${scope} input[type="text"], ${scope} input[type="number"], ${scope} input:not([type]), ${scope} input[type="date"]`
       );
       if (!field) throw new Error('값을 넣을 곳이 없다');
-      if (expect === CHANGES && (await field.inputValue()) === input) {
+      isNewValue = (await field.inputValue()) !== input;
+      if (expect === CHANGES && !isNewValue) {
         throw new Error('넣으려는 값이 기본값과 같다. 다른 값으로 바꿔야 뜻이 있다');
       }
+      await field.evaluate((e) => e.setAttribute('data-typed', ''));
       await field.fill(input);
     }
 
@@ -302,19 +319,23 @@ async function runCase([id, input, press, expect]) {
       );
       if (!hit) throw new Error(`${press} 를 못 찾았다`);
     }
-    await page.waitForTimeout(1000);
+    /* 넣기 전 화면에 이미 맞는 글이 있는 도구가 있음 (numword, csvjson). 화면이 갈리고 멎은 뒤부터 답 찾기.
+       넣은 값이 처음 값과 같으면 화면이 안 갈리므로 원래 재우던 1초까지만 */
+    await untilRead(page, screen, isChanged, isNewValue ? {} : { max: 1000 });
+    const now = await untilSettled(page, screen);
 
     if (expect === CHANGES) {
-      const now = await page.$eval(scope, (e) => e.innerText || '');
-      if (now === before) throw new Error('값을 바꿔도 화면이 그대로다');
+      if (now.text === before.text) throw new Error('값을 바꿔도 화면이 그대로다');
     } else {
+      if (isNewValue && !isChanged(now)) throw new Error('값을 바꿔도 화면이 그대로다');
       // 결과가 화면 글자로 나오는 도구도, 결과칸 안에 담기는 도구도 있다. 둘 다 본다.
-      const blob = await page.$eval(scope, (e) => `${e.innerText || ''}\n${[...e.querySelectorAll('input, textarea')].map((x) => x.value || '').join('\n')}`);
+      const readBlob = () => page.$eval(scope, (e) => `${e.innerText || ''}\n${[...e.querySelectorAll('input, textarea')].map((x) => x.value || '').join('\n')}`);
       /* 넣은 값이 그대로 비친 것을 답으로 착각하지 않으려고 지운다. 다만 **짧은 값은 지우면
        * 안 된다**. 1을 지우면 답 1,000,000,000 도 함께 뭉개져 답이 없다가 된다
        * (실제로 용량 도구에서 그랬다). 세 글자 이상일 때만 지운다. */
       const typed = Array.isArray(input) ? '' : input;
-      const after = typed.length >= 3 ? blob.split(typed).join('') : blob;
+      const withoutTyped = (blob) => (typed.length >= 3 ? blob.split(typed).join('') : blob);
+      const after = await untilRead(page, async () => withoutTyped(await readBlob()), (text) => expect.test(text));
       if (!expect.test(after)) throw new Error(`넣어도 답이 안 나온다. ${after.replace(/\s+/g, ' ').trim().slice(0, 70)}`);
     }
     process.stdout.write('.');

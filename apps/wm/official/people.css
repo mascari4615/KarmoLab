@@ -1,0 +1,136 @@
+/* The two windows whose rows pick on the same page: the people (as the game's doll window) and the world.
+   A row is an address (#ring), so :target decides what is shown and which row is amber, with or without a script. */
+.pick { display: none; }
+.pick:target, .window:not(:has(.pick:target)) .pick:first-of-type { display: block; }
+.window:not(:has(.pick:target)) .row:nth-child(1), .window:has(.pick:nth-of-type(1):target) .row:nth-child(1), .window:has(.pick:nth-of-type(2):target) .row:nth-child(2), .window:has(.pick:nth-of-type(3):target) .row:nth-child(3), .window:has(.pick:nth-of-type(4):target) .row:nth-child(4) { --bg: var(--amber); color: var(--on-amber); }
+.pick { scroll-margin-top: 100vh; }
+:is(.people, .places) .panel { padding: 0; background: none; clip-path: none; overflow: visible; }
+.people .panel { position: relative; }
+.people .panel h2, .places .panel h2 { margin: 0; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; }
+
+/* ---- people. --h is the height of the picture, --wide the width between the list and the words */
+
+.people .row { justify-content: flex-start; }
+.people .row img { display: block; }
+:is(.row, h2) img[src*="fourth"] { image-rendering: pixelated; }
+/* she is not in the picture, she is the one who looks: her own face stands with her name */
+.person h2 img { display: inline-block; vertical-align: middle; width: 1.7em; height: 1.7em; margin: -.35em .1em -.2em -.2em; }
+.doll, .stage { position: absolute; height: var(--h); margin: 0; }
+.doll { pointer-events: none; }
+.doll img { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; translate: -50% 0; }
+/* she stands on something */
+.person:not(.together) .doll::before { content: ""; position: absolute; left: 50%; bottom: 5.6%; width: calc(.4 * var(--h)); height: calc(.055 * var(--h)); translate: -50% 0; background: radial-gradient(closest-side, rgb(0 0 0 / .5), rgb(0 0 0 / .28) 55%, transparent); }
+.stage { padding: 0; border: 0; background: none; color: inherit; touch-action: pan-y; -webkit-user-select: none; user-select: none; z-index: 1; }
+.stage[hidden] { display: none; }
+.stage.over { cursor: pointer; }
+.stage:focus-visible { outline: none; }
+.stage:focus-visible::after { content: ""; position: absolute; inset: 7% calc(50% - .27 * var(--h)) 5%; outline: 3px solid #fff; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.live .stage canvas { visibility: visible; }
+.live .doll img { visibility: hidden; }
+/* the three stand where doll.js puts them */
+.together .doll::before { content: ""; position: absolute; left: 50%; bottom: 0; width: calc(1.35 * var(--h)); height: 100%; translate: -50% 0; background: radial-gradient(14% 3% at 19.6% 92.6%, rgb(0 0 0 / .5), rgb(0 0 0 / .28) 55%, transparent), radial-gradient(14% 3% at 81.8% 92.6%, rgb(0 0 0 / .5), rgb(0 0 0 / .28) 55%, transparent), radial-gradient(15% 3.2% at 50.9% 97%, rgb(0 0 0 / .5), rgb(0 0 0 / .28) 55%, transparent); }
+.panel .told { max-width: none; }
+.line { font-weight: 700; }
+.told li { border-bottom: 1px solid rgb(255 255 255 / .16); text-wrap: balance; }
+.person h3 { font-weight: 500; color: var(--soft); }
+.person .plate { justify-content: center; }
+.panel .note { max-width: none; color: var(--soft); }
+/* a spoken line has no box: name and words at the foot of the picture, and the picture darkens below them */
+.people .talk { position: absolute; z-index: 3; margin: 0; text-align: center; opacity: 0; transition: opacity .16s; pointer-events: none; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 14px rgb(0 0 0 / .5); }
+.talk b, .talk span { display: block; } .talk span { font-weight: 600; text-wrap: balance; }
+.speaking .talk { opacity: 1; }
+
+@media (min-width: 900px) {
+  .people .side, .places .side { width: calc(240 * var(--u)); z-index: 3; }
+  .people main { position: relative; }
+  /* her head may reach up beside the menu, as in the game; the menu stays on top */
+  .people .bar { position: relative; z-index: 4; pointer-events: none; } .people .bar :is(a, nav) { pointer-events: auto; }
+  .people .row { min-height: calc(82 * var(--u)); gap: calc(13 * var(--u)); padding: 0 calc(16 * var(--u)); font-size: calc(17 * var(--u)); }
+  .people .row img { width: calc(56 * var(--u)); height: calc(56 * var(--u)); }
+  .people .panel { --wide: calc(100vw - 2 * var(--edge) - 612 * var(--u)); --h: min(89svh, 1.5 * var(--wide)); font-size: calc(16 * var(--u)); }
+  .people .panel:has(.together:target) { --h: min(76svh, .74 * var(--wide)); --foot: max(74 * var(--u), (100svh - 188 * var(--u) - var(--h)) / 2); }
+  .person:target, .window:not(:has(.pick:target)) .person:first-of-type { display: block; height: 100%; }
+  .doll, .stage { left: calc(-24 * var(--u)); right: calc(322 * var(--u)); bottom: var(--foot, calc(38 * var(--u))); }
+  .person .about { position: absolute; z-index: 2; top: 0; right: 0; bottom: 0; width: calc(320 * var(--u)); display: flex; flex-direction: column; align-items: stretch; }
+  .people .person h2 { font-size: calc(36 * var(--u)); }
+  .line { margin-top: calc(14 * var(--u)); font-size: calc(19 * var(--u)); line-height: 1.45; transition: opacity .16s; }
+  .echo .line { opacity: 0; }
+  .told { margin-top: calc(20 * var(--u)); } .told li { padding: calc(9 * var(--u)) 0; }
+  .person h3 { margin: calc(24 * var(--u)) 0 calc(8 * var(--u)); font-size: max(12px, 13 * var(--u)); }
+  .person .plate { --cut: calc(14 * var(--u)); min-height: calc(58 * var(--u)); font-size: calc(17 * var(--u)); }
+  .person .more { margin-top: auto; }
+  .note { position: absolute; z-index: 2; left: calc(-266 * var(--u)); bottom: 0; width: calc(240 * var(--u)); font-size: max(12px, 13 * var(--u)); line-height: 1.6; }
+  .talk { left: 0; right: calc(346 * var(--u)); bottom: calc(-6 * var(--u)); font-size: calc(24 * var(--u)); line-height: 1.45; }
+  .talk b { font-size: calc(21 * var(--u)); font-weight: 800; }
+  .people .panel::after { content: ""; position: fixed; z-index: -1; inset: auto 0 0; height: 34svh; background: linear-gradient(transparent, rgb(12 13 18 / .62) 55%, rgb(12 13 18 / .86)); opacity: 0; transition: opacity .16s; pointer-events: none; }
+  .people .panel.speaking::after { opacity: 1; }
+}
+@media (max-width: 899.98px) {
+  .window:is(.people, .places) .side ~ .panel { display: block; }
+  .window:is(.people, .places) .count { display: none; }
+  .people .rows { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .people .row { --cut: 12px; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 2px 9px; min-height: 0; font-size: 15px; }
+  .people .row img { width: 58px; height: 58px; }
+  .people .panel { --h: min(47svh, 440px); font-size: 16.5px; }
+  .people .panel:has(.together:target) { --h: min(47svh, 71vw); }
+  .doll, .stage { top: 0; left: -20px; right: -20px; }
+  .doll { overflow: hidden; }
+  .person { padding-top: calc(var(--h) - 6px); } .together { padding-top: calc(var(--h) + 12px); }
+  .people .person h2 { font-size: 24px; text-align: center; }
+  .line { font-size: 18px; text-align: center; margin-top: 4px; }
+  .speaking :is(.person h2, .line) { visibility: hidden; }
+  .told { margin-top: 18px; } .together .told { margin-top: 42px; } .told li { padding: 9px 0; }
+  .person h3 { margin: 20px 0 8px; font-size: 14px; }
+  .person .plate { --cut: 13px; min-height: 52px; } .person .more { margin-top: 10px; }
+  .note { margin-top: 20px; font-size: 14px; }
+  .panel:has(.together:target) .talk { top: calc(var(--h) + 12px); }
+  .talk { top: calc(var(--h) - 6px); left: 0; right: 0; font-size: 18px; line-height: 1.6; } .talk b { font-size: 24px; font-weight: 800; line-height: 1.2; } .talk span { margin-top: 4px; }
+}
+
+@media (min-width: 560px) and (max-width: 899.98px) { .person .about { max-width: 460px; margin: 0 auto; } .places .about { max-width: 400px; } .note { text-align: center; } }
+/* a phone on its side */
+@media (min-width: 480px) and (max-width: 899.98px) and (max-height: 480px) { .people .row { flex-direction: row; gap: 8px; padding: 4px 8px; } .people .row img { width: 40px; height: 40px; } .window .panel { --h: 62svh; } }
+
+/* ---- the world: the picked place fills the window behind the interface */
+.scene { position: fixed; inset: 0; z-index: -1; }
+.scene img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.places .bar .name { text-shadow: 0 0 2px rgb(8 20 34 / .95), 0 1px 6px rgb(8 20 34 / .7), 0 0 20px rgb(8 20 34 / .6); }
+
+.places .panel { flex: none; }
+.places .about { display: block; }
+.places .told li { border: 0; }
+@media (min-width: 900px) {
+  /* a bright sky holds no white letters: the menu gets the cell the list has, with the close mark in the same strip */
+  .places .bar { gap: 0; }
+  .places .others { --cut: calc(14 * var(--u)); height: calc(44 * var(--u)); align-items: center; padding: 0 calc(142 * var(--u)) 0 calc(22 * var(--u)); margin-right: calc(-142 * var(--u)); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, var(--plate); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
+  .places .close { position: relative; width: calc(142 * var(--u)); justify-content: flex-end; padding: 0 calc(17 * var(--u)) 0 0; }
+  .places .row { min-height: calc(58 * var(--u)); font-size: calc(17 * var(--u)); }
+  .places main { flex-direction: column; justify-content: space-between; align-items: flex-start; }
+  .places .side { flex: none; }
+  #slime .scene img { object-position: 0 50%; }
+  .places .about { padding: calc(20 * var(--u)) calc(26 * var(--u)) calc(22 * var(--u)); width: calc(372 * var(--u)); }
+  .places .panel h2 { font-size: calc(26 * var(--u)); } .places .told { margin-top: calc(8 * var(--u)); } .places .record { margin-top: calc(10 * var(--u)); font-size: calc(14 * var(--u)); }
+}
+@media (max-width: 899.98px) {
+  .window.places { display: flex; flex-direction: column; }
+  .places main { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding-bottom: 20px; }
+  .places .foot-nav { background: var(--plate); }
+  /* clouds hold no white letters here either */
+  .places .bar { padding-top: 12px; }
+  .places :is(.name, .close) { height: 48px; background: var(--plate); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%); }
+  .places .bar .name { padding: 0 20px 0 16px; font-size: 23px; line-height: 47px; text-shadow: none; }
+  .places .close { margin-right: 10px; }
+  .places .rows { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .places .row { --cut: 11px; justify-content: center; min-height: 48px; padding: 4px; font-size: 15.5px; }
+  .places .about { padding: 16px 18px 18px; }
+  .places .panel h2 { font-size: 23px; } .places .told { margin-top: 4px; } .places .record { margin-top: 8px; font-size: 14.5px; }
+}
+/* a phone on its side holds the place, its card and the menu without scrolling */
+@media (max-width: 899.98px) and (max-height: 400px) {
+  .places .bar { padding-top: 8px; }
+  .places :is(.name, .close, .row) { min-height: 0; height: 42px; line-height: 41px; }
+  .places main { padding-bottom: 10px; gap: 10px; }
+  .places .about { padding-block: 10px 12px; }
+  .places .told { margin-top: 2px; }
+}

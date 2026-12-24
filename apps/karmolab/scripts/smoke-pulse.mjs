@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchOrSkip } from './lib/browser.mjs';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -153,15 +154,13 @@ if (shotIdx > 0 && process.argv[shotIdx + 1]) await page.screenshot({ path: proc
 
 /* ③ 공유. 무대에 보이는 것이 그대로 그림이 되어 나가는가. */
 await page.click('#plShare');
-await page.waitForTimeout(1200);
-const shared = await page.evaluate(() => window.__shared);
+const shared = await untilRead(page, () => page.evaluate(() => window.__shared), (size) => size >= 2000);
 if (!shared) problems.push('공유를 눌렀는데 그림이 안 만들어졌다');
 else if (shared < 2000) problems.push(`공유 그림이 ${shared}바이트뿐이다 (빈 판일 가능성)`);
 
 /* 소리. 켜면 그 자리에서 한 번 울려야 한다. */
 await page.click('#plSound');
-await page.waitForTimeout(400);
-const osc = await page.evaluate(() => window.__osc);
+const osc = await untilRead(page, () => page.evaluate(() => window.__osc), (n) => n > before.osc);
 if (osc <= before.osc) problems.push(`소리를 켰는데 음이 하나도 안 예약됐다 (${before.osc} → ${osc})`);
 
 /* ① 시계를 10분 앞으로. 세 글자는 10분마다다.
@@ -185,8 +184,8 @@ if (after.thumbs[0] && after.thumbs[0].sig === after.stage.sig) {
 }
 const firstThumbTick = after.thumbTicks[0];
 await page.click('.pl-thumb');
-await page.waitForTimeout(400);
-const rewound = await READ();
+const rewound = await untilRead(page, READ, (seen) =>
+  seen.stageTick === firstThumbTick && seen.stage.sig !== after.stage.sig && /지나간 판을 보고 있어요/.test(seen.left));
 if (rewound.stageTick !== firstThumbTick) {
   problems.push(`지나간 판을 눌렀는데 무대가 그 판이 아니다 (눌림 ${firstThumbTick}, 무대 ${rewound.stageTick})`);
 }
@@ -195,8 +194,8 @@ if (!/지나간 판을 보고 있어요/.test(rewound.left)) problems.push('되�
 
 /* 방송을 바꾸면 무대도 바뀐다. */
 await page.click('.pl-chip[data-id="hangul3"]');
-await page.waitForTimeout(500);
-const switched = await READ();
+const switched = await untilRead(page, READ, (seen) =>
+  seen.stage.sig !== rewound.stage.sig && seen.chips.find((c) => c.id === 'hangul3')?.on);
 if (switched.stage.sig === rewound.stage.sig) problems.push('방송을 바꿨는데 무대가 그대로다');
 if (!switched.chips.find((c) => c.id === 'hangul3')?.on) problems.push('바꾼 방송에 표시가 안 됐다');
 
