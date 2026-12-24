@@ -6,7 +6,7 @@ import { SIZES, cell, hop, land } from '../src/lib/lap.mjs'
 import { SPOTS, movable, move, road, spot, toss, walk } from '../src/lib/yut.mjs'
 import { ask, right } from '../src/tools/twenty.mjs'
 import { turnOf } from '../src/tools/draft.mjs'
-import { hour, when, words } from '../src/tools/post.mjs'
+import { hour, head, when, words } from '../src/tools/post.mjs'
 
 const go = (at, n) => { let m = { at: null, was: [] }; for (const k of at) m = walk(m, k); return walk(m, n) }
 
@@ -183,9 +183,12 @@ test('공지 글', () => {
   assert.equal(hour('20시'), '오후 8시')
   assert.equal(hour('저녁 8시 반'), '오후 8시 30분')
   assert.equal(hour('8:05'), '오전 8시 5분')
-  assert.equal(hour('밤 12시'), '오전 12시')
+  assert.deepEqual(['밤 12시', '24시', '12시 30분', '낮 12시'].map(hour), ['밤 12시', '밤 12시', '낮 12시 30분', '낮 12시'])
+  // 다시 읽어도 그대로
+  for (const t of ['0시', '7:05', '12:30', '23시']) assert.equal(hour(hour(t)), hour(t))
   assert.equal(hour('방송 켜면'), '방송 켜면')
   assert.equal(when('', now).t, '12월 25일 (금)')
+  assert.deepEqual([['on', ''], ['off', '12/26'], ['on', '내일'], ['late', '12/26'], ['end', '']].map(([kind, day]) => head({ kind }, when(day, now))), ['오늘 방송', '12월 26일 (토) 휴방', '내일 방송', '조금 늦어요', '방송 끝'])
   assert.equal(words({ kind: 'on', day: '', time: '20시', what: '내전', note: '!시참' }, now), '12월 25일 (금) 방송\n오후 8시 내전\n!시참')
   assert.equal(words({ kind: 'off', day: '12/26', time: '20시', what: '', note: '' }, now), '12월 26일 (토) 휴방')
 })
@@ -223,4 +226,17 @@ test('벌칙 말판: 비운 칸은 시작할 때 안 쓴 예시로', async () =>
   assert.equal(t[1], '우리 방 벌칙')
   assert.ok(t.every(x => x.trim()))
   assert.equal(new Set(t).size, 22)
+})
+test('벌칙 말판: 한 번 더 칸이면 다음 말이 아니라 같은 말이 다시 굴림', async () => {
+  const r = await open('board')
+  r.act.crew(2)
+  assert.equal(r.s.men.length, 2)
+  const at = i => r.room.setTool('board', s => ({ ...s, phase: 'done', turn: 0, men: s.men.map((m, j) => (j ? m : { ...m, at: i })) }))
+  at(14)
+  assert.equal(r.s.list[14].t, '한 번 더')
+  r.press()
+  assert.equal(r.s.turn, 0)
+  at(2)
+  r.press()
+  assert.equal(r.s.turn, 1)
 })

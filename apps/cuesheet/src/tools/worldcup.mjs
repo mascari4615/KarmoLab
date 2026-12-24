@@ -6,7 +6,7 @@ import { plain } from '../lib/words.mjs'
 import { putPic, picFiles, choosePics } from '../lib/pics.mjs'
 import { cup, ranks, roundName, sizeOf, nameOf, tiles } from '../lib/worldcup.mjs'
 import PACKS from '../data/worldcup.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const MAX = 64
 /** 화면 가득 키워도 뭉개지지 않을 만큼 */
@@ -130,7 +130,7 @@ export default {
     const cuts = [32, 16, 8].filter(k => k < n)
     const opts = [
       { label: '고르기', v: s.by, seg: [['me', '스트리머'], ['chat', '채팅']], on: a.by },
-      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초']], on: secs => a.set(retime(s.endsAt > 0, secs)) },
       ...(s.phase === 'edit' && cuts.length ? [{ label: '몇 강', v: cuts.includes(s.cut) ? s.cut : 0, seg: [[0, String(sizeOf(n))], ...cuts.filter(k => k < sizeOf(n)).map(k => [k, String(k)])], on: cut => a.set({ cut }) }] : []),
     ]
     if (s.phase === 'edit') return { main: { label: '시작', on: a.start }, left: s.pack != null ? [{ icon: 'shuffle', tip: '다른 주제', on: a.other }] : [], opts }
@@ -241,7 +241,7 @@ export default {
 
 /** 이미지가 시작하는 높이 (u). 제목 줄 바로 아래. 폰은 제목 줄이 두 줄 */
 const topOf = S => (S.mini ? 106 : S.tall ? 264 : 184)
-const round = v => (v.size === 2 ? '결승' : `${roundName(v.size)} ${v.no}/${v.of}`)
+const round = v => (v.size === 2 ? '결승' : `${roundName(v.size)} ${v.no} / ${v.of}`)
 
 const SAY = '채팅에 1이나 2'
 function Title({ v, act, side = '' }) {
@@ -299,7 +299,7 @@ function Ready({ v, act, over }) {
   let at = 0
   // 그림을 끌고 들어오면 판이 뒤집힘
   return html`<${Frame} cls=${'t-worldcup' + (v.ghost ? ' ghost' : '') + (over ? ' inv' : '')} title=${html`<${Title} v=${v} act=${act} side=${roundName(v.size)} />`} side=${html`<span class="rd">${roundName(v.size)}</span>`}>
-    ${!pics && html`<${Wall} names=${v.list.map(x => x.t)} w=${S.bw} h=${S.bh - 60} max=${S.h * (v.list.length > 6 ? .15 : .3)} />`}<//>
+    ${!pics && html`<${Wall} names=${v.list.map(x => x.t)} unit="개" w=${S.bw} h=${S.bh - 60} max=${S.h * (v.list.length > 6 ? .15 : .3)} />`}<//>
     ${pics && html`<div class="wc all" style=${`--top:${u(topOf(S))}`}>${rows.map((n, r) => html`<div key=${r}>${v.list.slice(at, at += n).map(x => html`<${Tile} key=${x.id} x=${x} w=${W / n} h=${h} fs=${fs} bare=${w < lo * 5.6 || h < lo * 3.6} />`)}</div>`)}</div>`}`
 }
 

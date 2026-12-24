@@ -2,7 +2,7 @@
 import { html, Edit, useStage, fit, u, px } from '../kit/ui.mjs'
 
 const RATIO = { wide: 16 / 9, four: 4 / 3, one: 1, tall: 3 / 4 }
-const PLACE = [['bl', '왼쪽 아래'], ['b', '아래 전체'], ['tl', '왼쪽 위'], ['', '없음']]
+const PLACE = [['bl', '아래'], ['b', '아래 전체'], ['tl', '위'], ['', '없음']]
 
 export default {
   id: 'frame',

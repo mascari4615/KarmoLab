@@ -5,7 +5,7 @@ import { addScore, ranking } from '../lib/score.mjs'
 import { choseong } from '../lib/words.mjs'
 import { randInt, shuffle } from '../lib/rand.mjs'
 import DATA from '../data/chosung.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const HOLD = 4000   // 자동으로 다음 단어로 넘어가기까지
 const SETS = [...Object.entries(DATA).map(([k, [t]]) => [k, t]), ['own', '내 단어']]
@@ -90,7 +90,7 @@ export default {
   },
   bar(s, a) {
     const opts = [
-      { label: '제한 시간', v: s.secs, seg: [[15, '15초'], [30, '30초'], [60, '60초'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[15, '15초'], [30, '30초'], [60, '60초'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) },
       { label: '자동으로 넘기기', v: s.auto, on: auto => a.set({ auto }) },
     ]
     const back = { icon: 'reset', tip: '처음으로', on: a.again }
@@ -114,7 +114,7 @@ export default {
     const max = Math.min(S.h * (S.tall ? .3 : .52), ...all.split(/\s+/).map(w => fit(w, S.bw, 2000)))
     const fs = fitPara(all, all.includes(' ') ? S.bw * .93 : S.bw + 4, S.ah, { max, tight: -.045, lh: 1.12 })
     return html`<${Frame} area cls="t-chosung" title=${nameOf(v.set)} say="채팅에 정답" side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`}>
-      <div class="mid pin" key=${v.all}><p class="txt cho" style=${`font-size:${u(fs)}`}>${v.cho.split(/\s+/).map((w, i) => html`${i ? ' ' : ''}<span key=${i} class=${/^[ㄱ-ㅎ]/.test(w) ? 'j' : ''}>${w}</span>`)}</p></div>
+      <div class="mid pin" key=${v.all}><p class="txt cho" style=${`font-size:${u(fs)}`}>${v.cho.split(/\s+/).map((w, i) => html`${i ? ' ' : ''}<span key=${i} class=${/^[ㅆㅉ]/.test(w) ? 'jj' : /^[ㄱ-ㅎ]/.test(w) ? 'j' : ''}>${w}</span>`)}</p></div>
     <//>`
   },
   css: px(`
@@ -122,7 +122,9 @@ export default {
 .t-chosung .rws .cut { letter-spacing: -.03em; }
 .t-chosung .cho { letter-spacing: -.045em; word-spacing: .26em; line-height: 1.12; }
 .t-chosung .cho span { display: inline-block; }
+/* 글자 왼쪽에 빈 만큼 당겨 제목과 줄을 맞춤. ㅆ 과 ㅉ 은 거의 꽉 참 */
 .t-chosung .cho .j { margin-left: -.12em; }
+.t-chosung .cho .jj { margin-left: -.05em; }
 .t-chosung .who { font-size: 104u; letter-spacing: -.04em; margin-top: 44u; }
 .mini .t-chosung .who { font-size: 60u; margin-top: 24u; }
 .t-chosung-s li { justify-content: space-between; padding: 9px 0; }

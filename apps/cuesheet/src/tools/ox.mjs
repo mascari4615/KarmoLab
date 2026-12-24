@@ -4,7 +4,7 @@ import { readOX, look, put, sift, flat } from '../lib/ox.mjs'
 import { fakeName } from '../lib/chat.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import DATA from '../data/ox.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { toDraw } from '../lib/hand.mjs'
 
 const HOLD = 2600   // 한 사람만 남으면 정답을 이만큼 보이고 이름으로
@@ -43,7 +43,7 @@ export default {
     return { qs: [q, ...base()], used: { [q.id]: 1 }, q, no: 4, phase: 'open', secs: 10, endsAt: Date.now() + 7e3, now, n, ans: -1, doneAt: 0, alive, wasFew: false, left, all: 312 }
   },
   // 정답은 연 뒤에만, 이름은 열 명 아래로 남았을 때만
-  view: s => ({ t: s.q?.t ?? '', no: s.no, phase: s.phase, secs: s.secs, endsAt: s.endsAt, n: s.n, left: s.alive ? s.left : null, all: s.all, ans: s.phase === 'done' ? s.ans : -1, names: s.q && names(s), who: s.phase === 'win' ? flat(s.alive)[0]?.[1] : '' }),
+  view: s => ({ t: s.q?.t ?? '', no: s.no, phase: s.phase, secs: s.secs, endsAt: s.endsAt, n: s.n, left: s.alive && s.all ? s.left : null, all: s.all, ans: s.phase === 'done' ? s.ans : -1, names: s.q && names(s), who: s.phase === 'win' ? flat(s.alive)[0]?.[1] : '' }),
   demoPress: [5200],
   demoMs: 9000,
 
@@ -109,7 +109,7 @@ export default {
     { icon: 'trash', tip: '모두 지우기', on: () => act.list([]), off: !s.qs.length },
   ]}><${Listing} list=${s.qs} on=${act.list} hint="문제 | 답" sub=${{ k: 'a', hint: 'O X', secret: true }} cur=${s.q?.id} done=${x => !!s.used[x.id]} pick=${act.pick} tip="이 문제 내기" /><//>`,
   bar(s, a) {
-    const opts = [{ label: '제한 시간', v: s.secs, seg: [[5, '5초'], [10, '10초'], [20, '20초'], [0, '없음']], on: secs => a.set({ secs }) }]
+    const opts = [{ label: '제한 시간', v: s.secs, seg: [[5, '5초'], [10, '10초'], [20, '20초'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) }]
     const back = { icon: 'reset', tip: '처음으로', on: a.again }
     if (s.phase === 'ready') return { main: { label: '시작', on: a.next }, opts }
     if (s.phase === 'open') return { left: [back], main: { label: '마감', on: a.close }, opts }
@@ -117,7 +117,8 @@ export default {
     if (s.phase === 'win') return { main: { label: '새 게임', on: a.again }, opts }
     return {
       left: [back, s.left > 0 && { icon: 'heart', tip: '모두 부활', on: a.revive }],
-      main: s.left ? { label: nextOf(s) || !s.qs.some(x => x.t.trim()) ? '다음 문제' : '처음 문제부터', on: a.next } : { label: '모두 부활', on: a.revive },
+      // 아무도 답하지 않은 문제 뒤에는 부활할 사람도 없음
+      main: s.left || !s.all ? { label: nextOf(s) || !s.qs.some(x => x.t.trim()) ? '다음 문제' : '처음 문제부터', on: a.next } : { label: '모두 부활', on: a.revive },
       right: s.left > 1 ? [{ word: '추첨', tip: '남은 사람 중에서', on: a.toDraw }] : [],
       opts,
     }

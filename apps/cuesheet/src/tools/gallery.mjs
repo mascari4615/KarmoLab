@@ -25,7 +25,8 @@ export default {
     to(at) { const s = get(); if (s.list.length) set({ at: (at + s.list.length) % s.list.length, next: s.next ? Date.now() + s.secs * 1000 : 0 }) },
     step(d) { this.to(get().at + d) },
     name: (id, t) => set(s => ({ ...s, list: s.list.map(x => (x.id === id ? { ...x, t } : x)) })),
-    drop(id) { const s = get(); const list = s.list.filter(x => x.id !== id); set({ list, at: Math.min(s.at, Math.max(0, list.length - 1)) }) },
+    // 앞 장을 빼도 지금 장은 그대로
+    drop(id) { const s = get(); const list = s.list.filter(x => x.id !== id); const at = list.findIndex(x => x.id === s.list[s.at]?.id); set({ list, at: at < 0 ? Math.min(s.at, Math.max(0, list.length - 1)) : at }) },
     /** 옷장 룰렛처럼 아무 장이나. 지금 장은 빼고 */
     any() { const s = get(); const n = s.list.length; if (n > 1) this.to((s.at + 1 + randInt(n - 1)) % n) },
     mix: () => set(s => ({ ...s, list: shuffle(s.list), at: 0 })),

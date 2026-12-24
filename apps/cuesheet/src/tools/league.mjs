@@ -16,6 +16,8 @@ function sides(s) {
   const free = HINT.filter(t => !used.has(t))
   return all.map((x, i) => (x.t.trim() ? x : { ...x, t: free.includes(HINT[i]) ? free.splice(free.indexOf(HINT[i]), 1)[0] : free.pop() }))
 }
+/** 경기 중에는 이름을 비운 팀도 그대로 있음 */
+const playing = s => (s.phase === 'edit' ? sides(s) : s.teams.map((x, i) => (x.t.trim() ? x : { ...x, t: HINT[i] })))
 const make = s => fixtures(sides(s).map(t => t.id), s.twice).map((g, i) => ({ id: 'g' + i, ...g, x: 0, y: 0, over: false }))
 const num = t => Math.min(999, +String(t).replace(/\D/g, '') || 0)
 /** 지금 경기가 끝나면 다음에 할 경기. 뒤에 없으면 앞에 남겨 둔 것 */
@@ -37,20 +39,20 @@ export default {
   demoMs: 7500,
 
   view(s) {
-    const teams = s.phase === 'edit' ? s.teams : sides(s)
-    const by = Object.fromEntries(sides(s).map(t => [t.id, t.t]))
+    const teams = s.teams
+    const by = Object.fromEntries(playing(s).map(t => [t.id, t.t]))
     const games = s.phase === 'edit' ? make(s) : s.games
     const now = games.find(g => g.id === s.at)
     const k = games.indexOf(now)
     // 다음 경기들은 지금 것 뒤부터, 건너뛴 앞의 경기는 맨 끝에
     const next = [...games.slice(k + 1), ...games.slice(0, Math.max(0, k))].filter(g => !g.over && g !== now)
-    const rows = standings(teams.map(t => t.id), s.phase === 'edit' ? [] : games).map(t => ({ ...t, t: by[t.id] }))
+    const rows = standings(teams.map(t => t.id), s.phase === 'edit' ? [] : games).map(t => ({ ...t, t: by[t.id], own: teams.find(x => x.id === t.id).t }))
     return {
       title: s.title, phase: s.phase, table: s.table, draw: s.draw, teams: s.phase === 'edit' ? s.teams : [], rows, rest: next.length,
       now: now && { a: by[now.a], b: by[now.b], x: now.x, y: now.y },
       next: next.slice(0, 12).map(g => ({ id: g.id, a: by[g.a], b: by[g.b] })),
       // 홀수면 이번 라운드에 쉬는 팀
-      off: now && teams.length % 2 ? teams.find(t => !games.some(g => g.r === now.r && (g.a === t.id || g.b === t.id)))?.t : null,
+      off: now && teams.length % 2 ? teams.find(t => !games.some(g => g.r === now.r && (g.a === t.id || g.b === t.id)))?.t.trim() || null : null,
       win: s.phase === 'end' ? rows.filter(t => t.at === 1).map(t => t.t) : [],
     }
   },
@@ -99,14 +101,14 @@ export default {
         { btn: '명단으로 채우기', icon: 'people', off: named(room.people).length < 3 || named(room.people).length > 10, on: a.fill },
       ],
     }
-    const zero = { btn: '처음으로', icon: 'reset', on: a.again }
-    if (s.phase === 'end') return s.table ? { main: { label: '새 리그', on: a.again }, left: [{ icon: 'trophy', tip: '우승', on: () => a.set({ table: false }) }] } : { main: { label: '순위 보기', on: () => a.set({ table: true }) }, opts: [zero] }
+    const left = [{ icon: 'reset', tip: '처음으로', on: a.again }]
+    if (s.phase === 'end') return s.table ? { main: { label: '새 리그', on: a.again }, left: [{ icon: 'trophy', tip: '우승', on: () => a.set({ table: false }) }] } : { main: { label: '순위 보기', on: () => a.set({ table: true }) }, left }
     const g = s.games.find(x => x.id === s.at)
     const even = !s.draw && g.x === g.y
-    return { main: { label: even ? '동점' : '경기 끝', on: a.done, off: even }, opts: [{ label: '무승부', v: s.draw, on: draw => a.set({ draw }) }, zero] }
+    return { left, main: { label: even ? '동점' : '경기 끝', on: a.done, off: even }, opts: [{ label: '무승부', v: s.draw, on: draw => a.set({ draw }) }] }
   },
   line(v) {
-    if (v.win.length) return v.win.map(t => ({ t, v: '우승', on: v.win.length === 1 }))
+    if (v.win.length) return v.win.map(t => ({ t, v: v.win.length > 1 ? '공동 우승' : '우승', on: v.win.length === 1 }))
     if (!v.now) return [{ t: v.title.trim() || '리그전' }]
     return [['a', 'x', 'y'], ['b', 'y', 'x']].map(([t, k, o]) => ({ t: v.now[t], v: v.now[k], on: v.now[k] > v.now[o] }))
   },
@@ -115,7 +117,7 @@ export default {
     const S = useStage()
     const title = html`<${Field} v=${v} act=${act} k=title def="리그전" max=${30} cls="cut" />`
     if (v.phase === 'edit') return html`<${Ready} v=${v} act=${act} title=${title} />`
-    if (v.phase === 'end' && !v.table) return html`<${Win} title=${title} t=${v.win.join(', ')} sub="우승" />`
+    if (v.phase === 'end' && !v.table) return html`<${Win} title=${title} t=${v.win.join(', ').length > 26 ? `${v.win[0]} 외 ${v.win.length - 1}팀` : v.win.join(', ')} sub=${v.win.length > 1 ? '공동 우승' : '우승'} />`
     if (v.phase === 'end') return html`<${Frame} area cls="t-league" title=${title}><${Table} v=${v} act=${act} w=${S.bw} h=${S.ah} /><//>`
     const now = (w, h) => html`<${Now} v=${v} act=${act} w=${w} h=${h} />`
     return html`<${Frame} area cls="t-league" title=${title} side=${v.rest > 0 && `남은 경기 ${v.rest}`} right=${v.off && `쉬는 팀 ${v.off}`}>
@@ -125,7 +127,7 @@ export default {
 
   side: { icon: 'list', tip: '모든 경기' },
   Side({ s, act, close }) {
-    const by = Object.fromEntries(sides(s).map(t => [t.id, t.t]))
+    const by = Object.fromEntries(playing(s).map(t => [t.id, t.t]))
     const games = s.phase === 'edit' ? make(s) : s.games
     const cell = (g, k) => (s.phase === 'edit' ? null : html`<input class="sc" inputmode="numeric" value=${g.over || g.id === s.at ? g[k] : ''} disabled=${!g.over && g.id !== s.at} aria-label=${`${by[g[k === 'x' ? 'a' : 'b']]} 점수`} ...${whole} onInput=${e => act.score(g.id, k, e.target.value)} />`)
     return html`<${Panel} title="경기" n=${games.length} close=${close}><ul class=${'lg-all' + (s.phase === 'edit' ? ' two' : '')}>${games.map((g, i) => html`<li key=${g.id} class=${(g.id === s.at ? 'cur' : g.over ? 'over' : '') + (i && games[i - 1].r !== g.r ? ' new' : '')}>
@@ -197,7 +199,7 @@ function Table({ v, act, w, h }) {
   return html`<ul ref=${ref} class="tb" style=${style}>
     <li class="hd" style=${`height:${u(top)}`}><i /><i />${col.map(x => html`<i key=${x[1]}>${x[0]}</i>`)}</li>
     ${v.rows.map(t => html`<li key=${t.id} data-k=${t.id} class=${v.phase === 'end' && t.at === 1 ? 'inv' : ''} style=${`height:${u(rowH)}`}><i>${t.at}</i>
-      <${Edit} value=${t.t} on=${act && (x => act.name(t.id, x))} label="팀 이름" max=${12} cls="cut nm" style=${`font-size:${u(fit(t.t, w - (need(col) - no) * k * fs - no * fs - 10, fs, 48, 600, -.03))}`} />
+      <${Edit} value=${t.own} def=${t.t} on=${act && (x => act.name(t.id, x))} label="팀 이름" max=${12} cls="cut nm" style=${`font-size:${u(fit(t.t, w - (need(col) - no) * k * fs - no * fs - 10, fs, 48, 600, -.03))}`} />
       ${col.map(([, x]) => html`<i key=${x}>${x === 'diff' && t.diff > 0 ? '+' : ''}${t[x]}</i>`)}</li>`)}</ul>`
 }
 const em = t => width100(t, 600, -.03) / 100

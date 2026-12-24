@@ -2,7 +2,7 @@
 import { html, Frame, Field, Huge, Call, Win, Num, Remain, useStage, u, px } from '../kit/ui.mjs'
 import { randInt } from '../lib/rand.mjs'
 import { norm } from '../lib/tally.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const GATHER = 5e3
 /** 한 사람이 이만큼에 한 번만 때림 */
@@ -58,7 +58,7 @@ export default {
   bar(s, a) {
     const opts = [
       { label: '체력', v: s.size, seg: [[5, '짧게'], [10, '보통'], [25, '길게']], on: size => a.set({ size }) },
-      { label: '제한 시간', v: s.secs, seg: [[0, '없음'], [60, '1분'], [180, '3분']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[0, '없음'], [60, '1분'], [180, '3분']], on: secs => a.set(retime(s.phase === 'fight', secs)) },
       { label: '아무 채팅이나', v: s.any, on: any => a.set({ any }) },
     ]
     if (s.phase === 'ready') return { main: { label: '시작', on: a.start }, opts }

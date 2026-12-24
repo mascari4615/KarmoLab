@@ -2,7 +2,8 @@
 import { html, Frame, Field, Call, useStage, u, fit, px } from '../kit/ui.mjs'
 import { norm } from '../lib/tally.mjs'
 
-const name = v => (v.goal ? `${v.goal}까지 이어 세기` : '숫자 이어 세기')
+const comma = n => n.toLocaleString('ko-KR')
+const name = v => (v.goal ? `${comma(v.goal)}까지 이어 세기` : '숫자 이어 세기')
 
 export default {
   id: 'countup',
@@ -14,8 +15,9 @@ export default {
   view: ({ uid, ...v }) => v,
   open: s => s.phase === 'run',
   chat(s, m, room, r) {
-    if (s.phase !== 'run' || !/^\d{1,6}$/.test(norm(m.text))) return s
-    const k = +norm(m.text)
+    const t = norm(m.text).replace(/,/g, '')
+    if (s.phase !== 'run' || !/^\d{1,6}$/.test(t)) return s
+    const k = +t
     // 같은 숫자를 늦게 친 것은 봐줌
     if (k <= s.n || (m.id === s.uid && k === s.n + 1)) return s
     if (k > s.n + 1) return s.n ? { ...s, n: 0, uid: '', who: '', broke: { who: m.name, at: s.n } } : s
@@ -30,23 +32,24 @@ export default {
   }),
   bar: (s, a) => ({
     main: s.phase === 'run' ? { label: '그만', on: a.stop } : { label: s.phase === 'done' ? '다시' : '시작', on: a.start },
-    opts: [{ label: '어디까지 (0은 끝없이)', v: s.goal, step: { min: 0, max: 100000, by: s.goal >= 100 ? 50 : 10 }, on: goal => a.set({ goal }) }, { btn: '최고 기록 지우기', icon: 'trash', on: a.clear, off: !s.best }],
+    opts: [{ label: '어디까지', v: s.goal, step: { min: 0, max: 100000, by: s.goal >= 100 ? 50 : 10, none: '끝없이' }, on: goal => a.set({ goal }) }, { btn: '최고 기록 지우기', icon: 'trash', on: a.clear, off: !s.best }],
   }),
-  line: v => [{ t: v.phase === 'run' ? `채팅에 ${v.n + 1}` : v.title.trim() || name(v), v: v.n || '1부터', p: v.goal ? v.n / v.goal : 0, on: v.phase === 'done' }, v.best > 0 && { t: '최고', v: v.best }],
+  line: v => [{ t: v.phase === 'run' ? `채팅에 ${comma(v.n + 1)}` : v.title.trim() || name(v), v: v.phase === 'idle' ? '1부터' : comma(v.n), p: v.goal ? v.n / v.goal : 0, on: v.phase === 'done' }, v.best > 0 && { t: '최고', v: comma(v.best) }],
   Stage({ v, act }) {
     const S = useStage()
     const title = html`<${Field} v=${v} act=${act} k=title def=${name(v)} max=${30} cls="cut" />`
-    const best = v.best > 0 && !(S.mini && v.phase === 'run') && `최고 ${v.best}`
+    const best = v.best > 0 && !(S.mini && v.phase === 'run') && `최고 ${comma(v.best)}`
     if (v.phase === 'idle' || (!v.n && !v.broke)) return html`<${Frame} cls="t-countup" title=${title} side=${best}><${Call} v=${{ word: '1' }} pre=${v.phase === 'run' ? '채팅에' : '시작하면 채팅에'} /><//>`
-    const t = String(v.n)
-    const size = fit(t.replace(/\d/g, '0'), S.bw, (S.ah - (S.mini ? 60 : 110)) / .84)
-    const low = v.phase === 'done' ? `마지막 ${v.who}` : v.n ? v.who : `${v.broke.at}에서 끊은 ${v.broke.who}`
-    return html`<${Frame} area flip=${v.phase === 'done'} cls="t-countup" title=${title} say=${`채팅에 ${v.n + 1}`} side=${best}>
-      <div class="n"><p class="v pin" key=${t} style=${`font-size:${u(size)}`}>${t}</p><p class="w cut">${low}</p></div><//>`
+    const t = comma(v.n)
+    // 쉼표 꼬리가 이름에 닿지 않게
+    const tail = v.n > 999 ? .15 : 0
+    const size = fit(t.replace(/\d/g, '0'), S.bw, (S.ah - (S.mini ? 60 : 110)) / (.84 + tail))
+    const low = v.phase === 'done' ? `마지막 ${v.who}` : v.n ? v.who : `${comma(v.broke.at)}에서 끊은 ${v.broke.who}`
+    return html`<${Frame} area flip=${v.phase === 'done'} cls="t-countup" title=${title} say=${`채팅에 ${comma(v.n + 1)}`} side=${best}>
+      <div class="n"><p class="v pin" key=${t} style=${`font-size:${u(size)};margin-bottom:${tail}em`}>${t}</p><p class="w cut">${low}</p></div><//>`
   },
   css: px(`
 .t-countup .n { position: absolute; left: 0; right: 0; bottom: 0; }
-.t-countup .n p { margin: 0; }
 .t-countup .call > :last-child { font-variant-numeric: proportional-nums; }
 .t-countup .v { line-height: .84; letter-spacing: -.045em; margin-left: -.03em; font-variant-numeric: proportional-nums; }
 .t-countup .w { font-size: 72u; line-height: 1.2; margin-top: 24u; color: var(--fg2); letter-spacing: -.03em; }

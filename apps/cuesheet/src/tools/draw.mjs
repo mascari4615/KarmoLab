@@ -3,7 +3,7 @@ import { html, Frame, Field, Num, Remain, Call, Win, Wall, Rows, u, fit, useStag
 import { sample, seeded, newSeed } from '../lib/rand.mjs'
 import { cmd } from '../lib/words.mjs'
 import { sheet } from '../lib/crop.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { toTeam } from '../lib/hand.mjs'
 
 const WORD = '!참가'
@@ -59,14 +59,14 @@ export default {
     const opts = [
       { label: '뽑을 인원', v: s.n, step: { min: 1, max: 50 }, on: n => a.set({ n }) },
       { label: '뽑힌 사람 빼기', v: s.once, on: once => a.set({ once }) },
-      { label: '제한 시간', v: s.secs, seg: [[0, '없음'], [60, '1분'], [180, '3분']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[0, '없음'], [60, '1분'], [180, '3분']], on: secs => a.set(retime(s.phase === 'join', secs)) },
       { btn: '명단 모두 지우기', icon: 'trash', off: !room.people.length, on: a.clear },
     ]
     if (s.phase === 'join') return { main: { label: '마감', on: a.stop }, opts }
     if (s.phase === 'roll') return { main: { label: '뽑기', off: true, on() {} } }
     // 명단을 다 뽑았으면 처음부터
     const all = { label: '다시 뽑기', on: () => a.pick(false, true) }
-    if (s.phase === 'done') return { main: left ? { label: '한 명 더', on: () => a.pick(true) } : all, left: [{ icon: 'people', tip: '다시 모으기', on: a.join }], right: s.picks.length > 1 ? [{ word: '팀 나누기', tip: '뽑힌 사람으로', on: a.keep }] : [], opts }
+    if (s.phase === 'done') return { main: left ? { label: '한 명 더', on: () => a.pick(true) } : all, left: [{ icon: 'people', tip: '모집 열기', on: a.join }], right: s.picks.length > 1 ? [{ word: '팀 나누기', tip: '뽑힌 사람으로', on: a.keep }] : [], opts }
     return room.people.some(p => p.t.trim()) ? { main: left ? { label: '뽑기', on: () => a.pick() } : all, left: [{ icon: 'people', tip: '모집 열기', on: a.join }], opts } : { main: { label: '모집 시작', on: a.join }, opts }
   },
   line: v => (v.phase === 'done' ? [...v.picks.slice(0, v.picks.length > 4 ? 3 : 4).map(p => ({ v: p.t, on: true })), v.picks.length > 4 && { v: `외 ${v.picks.length - 3}명` }] : v.phase === 'roll' ? [{ v: '뽑는 중' }] : [v.phase === 'join' ? { t: `채팅에 ${v.word}`, on: true } : { t: v.note.trim() || TITLE }, v.count > 0 && { t: '참가', v: v.count + '명' }]),
@@ -125,6 +125,6 @@ function Picks({ v, title }) {
   const now = useNow(g.pages > 1, 250)
   if (n === 1) return html`<${Win} t=${v.picks[0].t} title=${title} band />`
   const page = Math.floor(Math.max(0, now - v.roll.at - ROLL) / PAGE) % g.pages
-  return html`<${Frame} flip area title=${title} side=${html`${g.pages > 1 && html`<span class="d2">${page + 1}/${g.pages}</span> `}${n}명`}>
+  return html`<${Frame} flip area title=${title} side=${html`${g.pages > 1 && html`<span class="d2">${page + 1} / ${g.pages}</span> `}${n}명`}>
     <${Rows} key=${page} rows=${v.picks.slice(page * g.per, (page + 1) * g.per).map(p => ({ id: p.id, t: p.t }))} w=${S.bw} h=${S.ah} cols=${g.cols} gap=${gap} max=${S.h * .15} /><//>`
 }

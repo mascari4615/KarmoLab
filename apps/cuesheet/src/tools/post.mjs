@@ -23,8 +23,11 @@ export function hour(t) {
   const w = m[1] ?? ''
   if (/밤|새벽|오전/.test(w) && h === 12) h = 0
   else if ((/오후|저녁/.test(w) || (w === '낮' && h < 6) || (w === '밤' && h > 5)) && h < 12) h += 12
-  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${min ? ` ${min}분` : ''}`
+  // 열두 시는 오전, 오후로 적으면 낮인지 밤인지 헷갈림
+  return `${h ? (h === 12 ? '낮' : h < 12 ? '오전' : '오후') : '밤'} ${h % 12 || 12}시${min ? ` ${min}분` : ''}`
 }
+/** 한마디로. 다른 날 것이면 오늘이라고 적지 않음 */
+export const head = (v, day) => (day.n === 0 || !/on|off/.test(v.kind) ? KIND[v.kind] : `${day.t} ${KIND[v.kind].slice(3)}`)
 /** 공지에 붙일 글 */
 export function words(s, now) {
   const d = when(s.day, now).t
@@ -49,10 +52,10 @@ export default {
   }),
   bar: (s, a) => ({
     main: saveBtn(s, () => a.out(false)),
-    right: [copyBtn(s, () => a.out(true)), textBtn(s, a.copy), ...ratios(s, ratio => a.set({ ratio }))],
+    right: [copyBtn(s, () => a.out(true)), textBtn(s, a.copy), ratios(s, ratio => a.set({ ratio }))],
     opts: [{ label: '종류', v: s.kind, seg: [['on', '방송'], ['off', '휴방'], ['late', '지각'], ['end', '끝']], on: kind => a.set({ kind }) }],
   }),
-  line: v => [{ t: KIND[v.kind], v: v.kind === 'on' || v.kind === 'late' ? hour(v.time) : v.what, on: true }],
+  line: v => [{ t: head(v, when(v.day, Date.now())), v: v.kind === 'on' || v.kind === 'late' ? hour(v.time) : v.what, on: true }],
   Stage({ v, act }) { return useStage().edit ? html`<${Desk} ratio=${v.ratio}><${Pic1} v=${v} act=${act} /><//>` : html`<${Pic1} v=${v} />` },
   css: CSS + px(`
 /* 판은 화면 끝에서 끝까지라 제목 줄 아래 칸이 아니라 화면에 맞춤 */
@@ -71,7 +74,7 @@ function Pic1({ v, act }) {
   const now = Date.now()
   const time = v.kind === 'on' || v.kind === 'late'
   const day = when(v.day, now)
-  const big = time ? hour(v.time) || KIND[v.kind] : { off: '휴방', end: '방송 끝' }[v.kind]
+  const big = time ? hour(v.time) || (v.kind === 'on' && day.n !== 0 ? '방송' : KIND[v.kind]) : { off: '휴방', end: '방송 끝' }[v.kind]
   const H = S.h * (S.tall ? .4 : .46)
   // 정사각은 폭이 좁아 가로와 같은 크기면 글자가 작음
   const m = !S.tall && S.h > S.w * .8 ? 1.5 : 1
@@ -79,11 +82,12 @@ function Pic1({ v, act }) {
   const [ds, ns, gap] = S.mini ? [52, 40, 10] : [80 * m, 64 * m, 24 * m]
   const low = S.h - H - pad * 2 - ds * 1.3 - (v.note || act ? ns * 1.2 + gap : 0) - gap
   const set = k => act && (t => act.set({ [k]: t }))
-  const fs = fit(big, S.bw * .92, H * .72)
+  /** 다 쓰면 나갈 모습 그대로 */
+  const tidy = (k, t) => act && (() => v[k].trim() && v[k] !== t && act.set({ [k]: t }))
   return html`<${Frame} cls="t-post">
-    <div class="top inv" style=${`height:${u(H)}`}><${Edit} value=${time ? (act ? v.time : big) : big} on=${time && set('time')} hint="오후 8시" max=${16} label="시각" style=${`font-size:${u(time && act ? fit(v.time || '오후 8시', S.bw * .92, H * .72) : fs)}`} /></div>
+    <div class="top inv" style=${`height:${u(H)}`}><${Edit} value=${time ? (act ? v.time : big) : big} on=${time && set('time')} onBlur=${time && tidy('time', hour(v.time))} def=${time ? big : ''} max=${16} label="시각" style=${`font-size:${u(fit((time && act && v.time) || big, S.bw * .92, H * .72))}`} /></div>
     <div class="low" style=${`bottom:${u(pad)};row-gap:${u(gap)};font-size:${u(ds)}`}>
-      <span class="d2"><${Edit} value=${act ? v.day || '' : day.t} on=${set('day')} onBlur=${act && (() => v.day.trim() && act.set({ day: day.t }))} def=${day.t} max=${16} label="날짜" cls="cut" />${v.kind === 'late' && ' 늦게 켜요'}</span>
+      <span class="d2"><${Edit} value=${act ? v.day || '' : day.t} on=${set('day')} onBlur=${tidy('day', day.t)} def=${day.t} max=${16} label="날짜" cls="cut" />${v.kind === 'late' && ' 늦게 켜요'}</span>
       <${Text} value=${v.what} on=${set('what')} hint=${HINT[v.kind]} w=${S.bw} h=${low} max=${Math.min(S.h * .16, S.w * .14)} len=${60} />
       ${(v.note || act) && html`<${Edit} value=${v.note} on=${set('note')} hint="덧붙일 말" max=${50} cls="note cut" style=${`font-size:${u(ns)}`} />`}
     </div><//>`

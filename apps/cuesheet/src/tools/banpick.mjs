@@ -123,8 +123,8 @@ export default {
     const zero = { icon: 'reset', tip: '처음으로', on: a.zero }
     if (s.phase === 'draft') return {
       main: { label: ban(c) ? '밴' : '픽', on: a.enter, off: !aim(s) },
-      left: [(s.endsAt > 0 || s.left != null) && { icon: s.left == null ? 'pause' : 'play', tip: s.left == null ? '시간 멈춤' : '이어서', on: a.pause }, { icon: 'skip', tip: '건너뛰기', on: a.skip }],
-      opts: [time, less, { btn: '처음으로', icon: 'reset', on: a.zero }].filter(Boolean),
+      left: [zero, (s.endsAt > 0 || s.left != null) && { icon: s.left == null ? 'pause' : 'play', tip: s.left == null ? '시간 멈춤' : '이어서', on: a.pause }, { icon: 'skip', tip: '건너뛰기', on: a.skip }],
+      opts: [time, less].filter(Boolean),
     }
     if (s.phase === 'done') return { main: s.mode === 'map' ? { label: '새 밴픽', on: a.zero } : { label: '다음 세트', on: a.next }, left: s.mode === 'map' ? [] : [zero], opts: [time, less].filter(Boolean) }
     return {
@@ -152,7 +152,7 @@ export default {
     const live = v.phase === 'draft'
     const names = [[v.a, 'a', v.ha], [v.b, 'b', v.hb]].map(([t, k, hint]) => html`<${Field} v=${v} act=${act} k=${k} def=${hint} max=${16} cls="cut" style=${`font-size:${u(fit(t || hint, cw, S.mini ? 52 : 72, S.mini ? 34 : 48, 600, -.03))}`} />`)
     const time = v.phase === 'ready' ? html`<${TimeEdit} secs=${v.secs} on=${act?.time} />` : !live ? null : v.endsAt > 0 ? html`<${Remain} at=${v.endsAt} />` : v.left != null && html`<span class="d3">${clock(v.left)}</span>`
-    const title = html`<div class="two" style=${`grid-template-columns:${u(cw)} ${u(mid)} ${u(cw)}`}>${names[0]}<p>${time}</p>${names[1]}</div>`
+    const title = html`<div class="two" style=${`grid-template-columns:minmax(0,1fr) ${u(mid)} minmax(0,1fr)`}>${names[0]}<p>${time}</p>${names[1]}</div>`
     const no = v.no > 1 && v.no + '세트'
     if (v.sets.length === 1) return html`<${Win} cls="t-banpick" title=${title} t=${v.sets[0].t} />`
     if (v.sets.length) return html`<${Frame} flip area cls="t-banpick" title=${title}><${Rows} w=${S.bw} h=${S.ah} max=${200} rows=${v.sets.map((x, i) => ({ id: i, n: i + 1, t: x.t, r: x.by == null ? '' : [v.a, v.b][x.by] }))} /><//>`

@@ -73,6 +73,6 @@ function One({ v, x }) {
     if (fs > lo) break
   }
   const text = `font-size:${u(fs)};line-height:1.25;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${Math.max(1, Math.floor(h / fs / 1.25))};overflow:hidden`
-  return html`<${Frame} flip title=${x.sub ? '구독 고마워요' : '후원 고마워요'} side=${(v.sum || x.sub > 0) && what(x)} right=${v.left > 0 && `${v.left}명 남음`}>
+  return html`<${Frame} flip title=${x.sub ? '구독 고마워요' : '후원 고마워요'} side=${(v.sum || x.sub > 0) && what(x)} right=${v.left > 0 && `${v.left}건 남음`}>
     <div class="winr"><${Big} max=${name}>${x.who}<//>${x.t && html`<p key=${x.id} style=${text}>${x.t}</p>`}</div><//>`
 }

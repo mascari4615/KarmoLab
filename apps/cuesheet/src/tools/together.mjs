@@ -26,7 +26,7 @@ export default {
   key(e, a) { if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); a.move((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 1)) } },
   bar: (s, a) => ({
     main: s.phase === 'run' ? { label: '멈춤', on: a.pause } : s.phase === 'count' ? { label: '취소', on: a.stop } : { label: s.phase === 'pause' ? '이어서' : '시작', on: a.start },
-    left: [{ icon: 'reset', tip: '처음으로', on: a.reset, off: s.phase === 'idle' }, { word: '-5초', tip: '5초 뒤로', on: () => a.move(-5) }, { word: '-1초', tip: '1초 뒤로 (왼쪽 화살표)', on: () => a.move(-1) }],
+    left: [{ icon: 'reset', tip: '처음으로', on: a.reset, off: s.phase === 'idle' && !s.at }, { word: '-5초', tip: '5초 뒤로', on: () => a.move(-5) }, { word: '-1초', tip: '1초 뒤로 (왼쪽 화살표)', on: () => a.move(-1) }],
     right: [{ word: '+1초', tip: '1초 앞으로 (오른쪽 화살표)', on: () => a.move(1) }, { word: '+5초', tip: '5초 앞으로', on: () => a.move(5) }],
     opts: [{ label: '셋 세고 시작', v: s.count, on: count => a.set({ count }) }],
   }),

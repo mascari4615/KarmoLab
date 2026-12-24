@@ -29,7 +29,8 @@ test('빈 칸으로 시작해서 새 문제까지', async () => {
   t.say('가', '12킬'); t.say('나', '몰라'); t.say('나', '20')
   assert.equal(t.press(), '마감')
   t.say('다', '17')
-  assert.equal(t.press(), null)
+  // 정답을 안 썼으면 버튼이 할 일을 말함
+  assert.deepEqual([t.press(), t.bar().main.label], [null, '정답 쓰기'])
   t.act.set({ ans: '17킬' })
   assert.equal(t.press(), '정답 공개'); assert.equal(t.view.ans, 17)
   assert.equal(t.press(), '순위')

@@ -3,7 +3,7 @@ import { html, px, Frame, Versus, Num, Remain, Field, Panel, Listing, item, useS
 import { castVote, countVotes, percents, readChoice, norm } from '../lib/tally.mjs'
 import { randInt } from '../lib/rand.mjs'
 import DATA from '../data/which.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const DECK = {
   year: { q: '더 오래된 것', low: true, f: n => n + '년', ok: (a, b) => Math.abs(a - b) >= 3 },
@@ -68,18 +68,18 @@ export default {
     close() { set(shut(get())); sfx.hit() },
     next: () => set(s => { const t = deal(stock(s)); return { ...t, ...fresh, phase: 'open', endsAt: t.secs ? Date.now() + t.secs * 1000 : 0 } }),
     other: () => set(s => ({ ...deal(stock(s)), ...fresh, phase: 'ask' })),
-    deck: deck => set(s => ({ ...deal(stock({ ...s, deck, seen: [] })), ...fresh, no: 0, me: 0, us: 0, phase: 'ask' })),
+    deck: deck => set(s => ({ ...deal(stock({ ...s, deck, q: '', seen: [] })), ...fresh, no: 0, me: 0, us: 0, phase: 'ask' })),
     // 한 줄만 적은 동안은 앞 짝을 그대로 둠
     own: own => set(s => { const t = deal({ ...s, own, deck: 'own', seen: [] }); return { ...t, two: t.two ?? s.two, ...fresh, phase: 'ask' } }),
     mine: i => { if (get().phase === 'open') { set({ mine: i }); sfx.pop() } },
     zero: () => set(s => ({ ...deal(stock(s)), ...fresh, no: 0, me: 0, us: 0, phase: 'ask' })),
   }),
   bar: (s, a) => ({
-    left: [{ icon: 'reset', tip: '처음으로', on: a.zero, off: !s.no }, s.phase === 'ask' && { icon: 'shuffle', tip: '다른 문제', on: a.other }],
+    left: [{ icon: 'reset', tip: '처음으로', on: a.zero, off: !s.no && s.phase === 'ask' }, s.phase === 'ask' && { icon: 'shuffle', tip: '다른 문제', on: a.other }],
     main: s.phase === 'open' ? { label: '마감', on: a.close } : s.phase === 'done' ? { label: '다음 문제', on: a.next } : { label: '시작', on: a.start },
     opts: [
       { label: '문제', v: s.deck, seg: [['year', '연도'], ['high', '높이'], ['wide', '넓이'], ['own', '내 문제']], on: a.deck },
-      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) },
     ],
   }),
   key(e, a) { if (e.code === 'ArrowLeft') a.mine(0); if (e.code === 'ArrowRight') a.mine(1) },

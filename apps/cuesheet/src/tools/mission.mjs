@@ -1,5 +1,5 @@
 // 미션. 지금 하는 것이 화면 가득, 끝나면 성공과 실패
-import { html, Frame, Field, Text, Rows, Win, Remain, TimeEdit, Panel, Listing, IcBtn, useStage, item, clock, px } from '../kit/ui.mjs'
+import { html, Only, Frame, Field, Text, Rows, Win, Remain, TimeEdit, Panel, Listing, IcBtn, useStage, item, clock, px } from '../kit/ui.mjs'
 import { cmd } from '../lib/words.mjs'
 import { fits } from '../lib/crop.mjs'
 
@@ -66,7 +66,7 @@ export default {
     const x = v.list.find(y => y.id === v.cur)
     if (v.phase === 'run' && x) return [{ t: x.t, v: v.endsAt ? clock(Math.max(0, v.endsAt - Date.now())) : x.bet }]
     if (v.phase === 'end' && x) return [{ t: x.t, v: x.st === 'ok' ? '성공' : '실패', on: x.st === 'ok' }]
-    return [{ t: '미션', v: v.list.filter(y => !y.st).length + '개' }, v.take && { t: `채팅에 ${wordOf(v)}` }]
+    return [v.list.length ? { t: '미션', v: v.list.filter(y => !y.st).length + '개' } : { v: '미션' }, v.take && { t: `채팅에 ${wordOf(v)}` }]
   },
   Stage({ v, act }) {
     const S = useStage()
@@ -79,6 +79,7 @@ export default {
       return html`<${Frame} area cls="t-mission" title="미션" say=${say} side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`}>
         <div class="now"><${Text} value=${x.t} w=${S.bw} h=${S.ah - foot} max=${S.mini ? 150 : 300} lh=${1.12} />${meta}</div><//>`
     }
+    if (!act && !v.list.length) return html`<${Only} t=${v.take ? wordOf(v) : '미션'} pre=${v.take && '채팅에'} />`
     const time = html`<span class="d2"><${TimeEdit} secs=${v.secs} on=${act && (secs => act.set({ secs }))} none="제한 없음" /></span>`
     // 넘치면 아직 안 한 것부터
     const all = v.list.length || !act ? v.list : HINT.map((t, i) => ({ id: 'h' + i, t, dim: true }))
@@ -88,10 +89,14 @@ export default {
   },
   css: px(`
 .t-mission .now { position: absolute; inset: 0; display: grid; align-content: end; }
+.t-mission .now { grid-template-columns: minmax(0, 1fr); }
 .t-mission .meta { display: flex; gap: .9em; font-size: 72u; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; margin-top: 44u; }
 .mini .t-mission .meta { font-size: 46u; margin-top: 28u; }
 .tall .t-mission .meta { display: grid; gap: .06em; }
 .t-mission .meta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 좁으면 신청한 이름을 줄이고, 걸린 것은 아주 길 때만 */
+.t-mission .meta > span:not(:last-child) { flex: none; max-width: 62%; }
+.tall .t-mission .meta > span:not(:last-child) { max-width: none; }
 .t-mission .meta i { font-style: normal; color: var(--fg2); margin-right: .4em; }
 /* 신청이 몇이든 미션 목록은 바로 아래에 붙음 */
 .side:has(> .lst.box) { grid-template-rows: auto auto minmax(0, 1fr); }

@@ -3,7 +3,7 @@ import { html, Frame, Field, Text, TimeEdit, Remain, Rows, Num, Panel, Listing, 
 import { castVote, countVotes, percents, readChoice } from '../lib/tally.mjs'
 import { fakeName } from '../lib/chat.mjs'
 import { shuffle } from '../lib/rand.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { toDraw } from '../lib/hand.mjs'
 
 // OX 서바이벌과 퀴즈쇼에 없는 문제로. 한 방송에서 이어 써도 답이 겹치지 않게
@@ -17,21 +17,25 @@ export function read(c) {
 /** 기본 문제는 시작할 때 보기를 섞음. 답이 늘 같은 번호가 되지 않게 */
 const mixed = x => { if (!x.mix) return x; const { opts, hit } = read(x.c); return { ...x, c: shuffle(opts.map((o, i) => (i === hit ? '*' : '') + o)).join(' / ') } }
 const real = s => s.list.filter(x => x.t.trim() && read(x.c).opts.length > 1)
+/** 지금 푸는 문제. 그새 고치면 고친 대로, 지웠으면 내던 그대로 */
+const cur = s => s.list.find(x => x.id === s.q?.id) ?? s.q ?? real(s)[s.i]
+/** 다음에 낼 문제의 차례. 지금 것을 지웠으면 그 자리로 당겨진 것 */
+const after = s => { const k = real(s).findIndex(x => x.id === cur(s).id); return k < 0 ? s.i : k + 1 }
 export const ranks = sc => { let at = 0; const l = Object.entries(sc).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.n - a.n); return l.map((x, i) => { if (!i || l[i - 1].n !== x.n) at = i + 1; return { ...x, at } }) }
 const grade = s => {
-  const { hit, opts } = read(real(s)[s.i].c)
+  const { hit, opts } = read(cur(s).c)
   const sc = { ...s.sc }
   for (const id in s.votes) { const old = sc[id] ?? { t: s.names[id], n: 0 }; sc[id] = { ...old, n: old.n + (s.votes[id] === hit) } }
   return { ...s, phase: 'show', sc, endsAt: 0, counts: countVotes(s.votes, opts.length) }
 }
-const ask = (s, i) => ({ ...s, phase: 'ask', i, votes: {}, names: {}, counts: [], endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 })
+const ask = (s, i) => ({ ...s, phase: 'ask', i, q: real(s)[i], votes: {}, names: {}, counts: [], endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 })
 
 export default {
   id: 'exam',
   digits: true,
   save: ['title', 'list', 'secs'],
-  // list { id, t 문제, c 보기 }, sc 점수 { 사람: { t, n } }
-  init: () => ({ title: '', list: base(), secs: 20, phase: 'idle', i: 0, endsAt: 0, votes: {}, names: {}, counts: [], sc: {} }),
+  // list { id, t 문제, c 보기 }, q 지금 문제, sc 점수 { 사람: { t, n } }
+  init: () => ({ title: '', list: base(), secs: 20, phase: 'idle', i: 0, q: null, endsAt: 0, votes: {}, names: {}, counts: [], sc: {} }),
   demo() {
     const names = {}; const votes = {}; const sc = {}
     for (let k = 0; k < 46; k++) { const id = 'demo:demo' + k * 7; names[id] = fakeName((k * 7 * 37) % 400); votes[id] = [1, 1, 2, 1, 3, 0][k % 6]; sc[id] = { t: names[id], n: k % 3 } }
@@ -40,38 +44,38 @@ export default {
   demoPress: [3200, 6200],
   view(s) {
     const l = real(s)
-    const v = { title: s.title, phase: s.phase, secs: s.secs, endsAt: s.endsAt, i: s.i, all: l.length, n: Object.keys(s.votes).length }
-    if (s.phase === 'ask' || s.phase === 'show') { const { opts, hit } = read(l[s.i]?.c); v.q = l[s.i]?.t ?? ''; v.opts = opts; if (s.phase === 'show') { v.hit = hit; v.counts = s.counts } }
-    if (s.phase === 'end') { const r = ranks(s.sc); v.n = r.length; v.top = r.slice(0, 10); v.full = r.filter(x => x.n === l.length).length; v.avg = r.length ? Math.round((r.reduce((a, x) => a + x.n, 0) / r.length) * 10) / 10 : 0 }
+    const v = { title: s.title, phase: s.phase, secs: s.secs, endsAt: s.endsAt, i: s.i, all: s.phase === 'idle' ? l.length : Math.max(l.length, s.i + 1), n: Object.keys(s.votes).length }
+    if (s.phase === 'ask' || s.phase === 'show') { const { opts, hit } = read(cur(s).c); v.q = cur(s).t; v.opts = opts; if (s.phase === 'show') { v.hit = hit; v.counts = s.counts } }
+    if (s.phase === 'end') { const r = ranks(s.sc); v.n = r.length; v.top = r.slice(0, 10); v.full = r.filter(x => x.n === v.all).length; v.best = r.filter(x => x.at === 1).length; v.avg = r.length ? Math.round((r.reduce((a, x) => a + x.n, 0) / r.length) * 10) / 10 : 0 }
     return v
   },
   open: s => s.phase === 'ask',
   chat(s, m) {
     if (s.phase !== 'ask') return s
-    const votes = castVote(s.votes, m.id, readChoice(m.text, read(real(s)[s.i]?.c).opts))
+    const votes = castVote(s.votes, m.id, readChoice(m.text, read(cur(s).c).opts))
     return votes === s.votes ? s : { ...s, votes, names: { ...s.names, [m.id]: m.name?.trim() || '익명' } }
   },
-  say(s, rnd) { if (rnd() > .75) return null; const { opts, hit } = read(real(s)[s.i]?.c); return String(1 + (rnd() < .5 ? hit : Math.floor(rnd() * opts.length))) },
+  say(s, rnd) { if (rnd() > .75) return null; const { opts, hit } = read(cur(s).c); return String(1 + (rnd() < .5 ? hit : Math.floor(rnd() * opts.length))) },
   rate: 12,
   tick(s, now, room, act) { if (s.phase !== 'ask' || !s.endsAt || now < s.endsAt + LATE) return s; act.sfx.hit(); return grade(s) },
   acts: ({ get, set, room, go, sfx }) => ({
     // 낼 문제가 하나도 없으면 기본 문제를 뒤에 붙임
     start: () => set(s => ask({ ...s, list: (real(s).length ? s.list : [...s.list, ...base()]).map(mixed), sc: {} }, 0)),
     close() { set(grade(get())); sfx.hit() },
-    next: () => set(s => (s.i + 1 < real(s).length ? ask(s, s.i + 1) : { ...s, phase: 'end' })),
-    reset: () => set({ phase: 'idle', i: 0, votes: {}, names: {}, sc: {}, counts: [] }),
+    next: () => set(s => (after(s) < real(s).length ? ask(s, after(s)) : { ...s, phase: 'end' })),
+    reset: () => set({ phase: 'idle', i: 0, q: null, votes: {}, names: {}, sc: {}, counts: [] }),
     draw() { const s = get(); const r = ranks(s.sc); toDraw({ room, go }, r.filter(x => x.n === r[0].n).map(({ id, t }) => ({ id, t }))) },
   }),
   bar(s, a) {
-    const opts = [{ label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [40, '40초'], [0, '없음']], on: secs => a.set({ secs }) }]
+    const opts = [{ label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [40, '40초'], [0, '없음']], on: secs => a.set(retime(s.phase === 'ask', secs)) }]
     const left = s.phase === 'idle' ? [] : [{ icon: 'reset', tip: '처음으로', on: a.reset }]
     if (s.phase === 'ask') return { left, main: { label: '마감', on: a.close }, opts }
-    if (s.phase === 'show') return { left, main: { label: s.i + 1 < real(s).length ? '다음 문제' : '성적 보기', on: a.next }, opts }
+    if (s.phase === 'show') return { left, main: { label: after(s) < real(s).length ? '다음 문제' : '성적 보기', on: a.next }, opts }
     if (s.phase === 'end') return { left, main: { label: '새 모의고사', on: a.reset }, right: Object.keys(s.sc).length > 1 ? [{ word: '추첨', tip: '1등 중에서', on: a.draw }] : [], opts }
     return { main: { label: '시작', on: a.start }, opts }
   },
   line(v) {
-    if (v.phase === 'end') return [{ t: '1등', v: v.top[0]?.t ?? '', on: true }, { t: '평균', v: `${v.avg} / ${v.all}` }]
+    if (v.phase === 'end') return [v.top[0] && { t: '1등', v: v.top[0].t + (v.best > 1 ? ` 외 ${v.best - 1}명` : ''), on: true }, { t: '평균', v: `${v.avg} / ${v.all}` }]
     if (v.phase === 'idle') return [{ t: v.title.trim() || '모의고사', v: v.all + '문제' }]
     return [{ t: `${v.i + 1}번`, v: v.q }, v.phase === 'show' ? { v: v.opts[v.hit], on: true } : { t: '답안', v: v.n + '명' }]
   },

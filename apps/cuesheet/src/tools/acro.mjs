@@ -17,9 +17,10 @@ const letters = s => [...(s.word.trim() || HINT).replace(/\s/g, '')].slice(0, 8)
 const NUM = [...'일이삼사오육칠팔']
 const title = l => `${l.join('')} ${NUM[l.length - 1]}행시`
 const to = c => `'${c}'${josa(c, '으로/로')} 시작`
-/** 지금 글자로 시작하는 한 줄. "스) 스물네 시간" 처럼 앞에 글자를 한 번 더 붙인 것도 받음 */
+/** 지금 글자로 시작하는 한 줄. "스) 스물네 시간" 이나 "스 스물네 시간" 처럼 앞에 글자를 한 번 더 붙인 것도 받음 */
 export function fits(text, c) {
-  const t = norm(text).replace(/\s+/g, ' ').replace(new RegExp(`^${/[a-z0-9가-힣]/i.test(c) ? c : '\\' + c}\\s*[):.\\-]\\s*`), '')
+  const x = /[a-z0-9가-힣]/i.test(c) ? c : '\\' + c
+  const t = norm(text).replace(/\s+/g, ' ').replace(new RegExp(`^${x}(\\s*[):.\\-]\\s*|\\s(?=${x}))`), '')
   return t[0]?.toLowerCase() === c.toLowerCase() && [...t].length > 1 ? t.slice(0, 40) : null
 }
 

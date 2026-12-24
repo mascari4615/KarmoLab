@@ -34,7 +34,7 @@ export const stageCss = px(`
 .tall .fr-h > * { flex: none !important; }
 .fr-f { font-size: 52u; color: var(--fg2); letter-spacing: -.02em; min-height: 52u; white-space: nowrap; }
 .fr-f > .r { margin-left: auto; }
-.fr-f > .l { min-width: 0; }
+.fr-f > .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-block: .1em; margin-block: -.1em; }
 .fr-b { min-height: 0; min-width: 0; position: relative; }
 .ar { position: absolute; inset: 56u 0 28u; }
 .trial { position: absolute; z-index: 5; left: 50%; top: 0; transform: translateX(-50%); font-style: normal; font-size: 44u; line-height: 1; padding: 10u 24u; background: var(--bg); color: var(--fg2); text-shadow: none; }
@@ -98,13 +98,17 @@ export const stageCss = px(`
 .bnd > .sig { position: absolute; left: 0; top: 0; width: 14u; height: 100%; margin: 0; z-index: 3; }
 
 /* 판 없이 게임 위에 바로. 글자 뒤에만 그늘. 뒤집힌 띠는 그대로 불투명 */
-.stage[data-plate=clear] { --ink: #ebebed; --ink-on: #131416; --fg: #fff; --fg2: rgb(255 255 255 / .84); --fg3: rgb(255 255 255 / .74); --line: rgb(255 255 255 / .3); --fill: rgb(19 20 22 / .55); --w1: rgb(24 25 29 / .84); --w2: rgb(38 40 45 / .84); --w3: rgb(31 33 37 / .84); text-shadow: 0 2u 10u rgb(0 0 0 / .55), 0 0 3u rgb(0 0 0 / .5); }
+.stage[data-plate=clear] { --ink: var(--pick, #ebebed); --ink-on: var(--pick-on, #131416); --fg: #fff; --fg2: rgb(255 255 255 / .84); --fg3: rgb(255 255 255 / .74); --line: rgb(255 255 255 / .3); --fill: rgb(19 20 22 / .55); --w1: rgb(24 25 29 / .84); --w2: rgb(38 40 45 / .84); --w3: rgb(31 33 37 / .84); text-shadow: 0 2u 10u rgb(0 0 0 / .55), 0 0 3u rgb(0 0 0 / .5); }
 .stage[data-plate=clear] svg { filter: drop-shadow(0 2u 6u rgb(0 0 0 / .5)); }
 .stage[data-plate=clear] .inv { text-shadow: none; }
 .stage[data-plate=clear] .inv svg { filter: none; }
 
+/* 초록 배경은 방송 프로그램이 지우므로 고른 색이 함께 지워지지 않게 */
+.green .stage[data-plate=clear] { --ink: #ebebed; --ink-on: #131416; }
+
 /* 무대 위 글자를 그 자리에서 고침 */
-.ed { display: inline-block; max-width: 100%; field-sizing: content; min-width: .6em; font: inherit; letter-spacing: inherit; line-height: inherit; padding: .1em .06em .1em 0; margin: -.1em 0; text-overflow: ellipsis; caret-color: var(--key); cursor: text; }
+/* 오른쪽 .06em 은 자간에 끝 글자가 잘리지 않을 자리. 방송 화면의 글과 자리가 같게 도로 뺌 */
+.ed { display: inline-block; max-width: calc(100% + .06em); field-sizing: content; min-width: .6em; font: inherit; letter-spacing: inherit; line-height: inherit; padding: .1em .06em .1em 0; margin: -.1em -.06em -.1em 0; text-overflow: ellipsis; caret-color: var(--key); cursor: text; }
 .ed::placeholder { color: var(--fg3); opacity: 1; }
 .ed.def::placeholder { color: inherit; }
 .ed:hover:not(:focus) { background: linear-gradient(var(--fg3), var(--fg3)) 0 100% / 100% max(1px, 3u) no-repeat; }
@@ -121,7 +125,8 @@ export const stageCss = px(`
 .call { position: absolute; inset: auto 0 -10u; }
 .call p { font-size: 84u; color: var(--fg2); margin-bottom: 20u; }
 .mini .call p { font-size: 52u; }
-.winr { position: absolute; inset: 0; display: grid; align-content: center; }
+.winr { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
+.winr .big { font-variant-numeric: proportional-nums; }
 .winr p { margin-top: 48u; font-size: 104u; letter-spacing: -.04em; }
 .mini .winr p { font-size: 60u; margin-top: 28u; }
 .spl { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
@@ -158,12 +163,15 @@ export const stageCss = px(`
 .rws em { font-variant-numeric: proportional-nums; font-style: normal; color: var(--fg2); flex: none; }
 .rws .t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: .4em; }
 .rws .t > .cut { flex: 0 1 auto; }
-.rws small { color: var(--fg2); letter-spacing: -.02em; white-space: nowrap; }
+.rws small { color: var(--fg2); letter-spacing: -.02em; white-space: nowrap; min-width: 0; flex-shrink: 9; overflow: hidden; text-overflow: ellipsis; }
 .rws .d3 small { color: inherit; }
 .rws b { font-weight: 600; padding-left: .4em; white-space: nowrap; }
 .rws .tap { cursor: pointer; }
 .rws .tap:hover:not(.k) { background: var(--w1); }
 .rws .end { position: absolute; right: var(--bl); top: 0; bottom: 0; display: flex; align-items: center; gap: .2em; font-size: .62em; color: var(--fg2); padding-left: .5em; background: var(--bg); opacity: 0; pointer-events: none; }
+/* 단추가 나오면 오른쪽 값이 비켜섬 */
+.rws li:hover:has(.end):has(b) :is(.f0, .f1) { padding-right: calc(var(--bl) + 1.5em); }
+.rws li:hover:has(.end button:nth-child(2)):has(b) :is(.f0, .f1) { padding-right: calc(var(--bl) + 2.7em); }
 .rws li:hover .end, .rws .end:focus-within { opacity: 1; pointer-events: auto; }
 .rws .end button { min-width: 1.7em; height: 1.7em; display: grid; place-items: center; }
 .rws .end button:hover { color: var(--fg); }
@@ -197,7 +205,8 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 
 /* 이름 벽 */
 /* 바깥 여백 .14em 은 뒤집힌 이름의 띠가 잘리지 않을 자리 */
-.wall { position: absolute; inset: 56u 0 auto; overflow: hidden; margin: -.14em; padding: .14em; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .42em .85em; line-height: 1.12; color: var(--fg2); }
+.wall { position: absolute; inset: 56u 0 auto; overflow: hidden; margin: -.14em; padding: .14em; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .42em .85em; line-height: 1.12; }
+.wall:has(.k) { color: var(--fg2); }
 .wall .k { background: var(--key); color: var(--on); box-shadow: 0 0 0 .14em var(--key); text-shadow: none; }
 .wall span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wall .k { overflow: visible; }
@@ -213,6 +222,8 @@ textarea.txt { resize: none; display: block; overflow: hidden; padding: 0; margi
 .huge > div:first-child { letter-spacing: -.045em; line-height: .84; white-space: nowrap; margin-left: -.03em; }
 .huge > .own:first-child { font-variant-numeric: proportional-nums; }
 .huge > .one:first-child { margin-left: -.13em; }
+.huge > .one:has(> .ed) { margin-left: -.03em; }
+.huge > .one > .ed { text-indent: -.1em; text-overflow: clip; }
 .huge .ed { padding: 0; margin: 0; height: .84em; }
 .huge > .ln, .huge > .segs { position: absolute; left: -96u; right: -96u; bottom: -112u; height: 44u; }
 .huge > .segs .ln { height: 100%; }

@@ -78,6 +78,16 @@ test('하나를 하는 동안에는 채팅에 답하지 않음', async () => {
   t.say('나', '!장부')
   assert.equal(t.view.look, null)
 })
+test('기한을 줄여 사라진 것은 되돌리면 돌아옴, 하는 중인 것은 안 사라짐', async () => {
+  const day = 86400e3
+  const t = await open('owe', { state: { list: [{ id: 1, who: '가', t: '노래', n: 1, at: Date.now() - 9 * day }, { id: 2, who: '나', t: '방셀', n: 1, at: Date.now() - day }] } })
+  const left = () => t.s.list.map(x => x.who).join('')
+  const limit = d => { t.bar().opts.find(x => x.label === '기한').on(d); t.tick() }
+  limit(7); assert.equal(left(), '나')
+  t.undo(); t.tick(); assert.deepEqual([left(), t.s.days], ['가나', 0])
+  t.press(); limit(7); assert.deepEqual([left(), t.view.cur.who], ['가나', '가'])
+  t.press(); assert.equal(left(), '나')
+})
 test('뽑힌 글이 시키는 일 읽기', () => {
   assert.deepEqual(effect('+10분'), { sec: 600 })
   assert.deepEqual(effect('노방종 -1시간 30분'), { sec: -5400 })
@@ -86,7 +96,9 @@ test('뽑힌 글이 시키는 일 읽기', () => {
   assert.deepEqual(effect('+3킬'), { n: 3, t: '킬' })
   assert.deepEqual(effect('먹어 +1'), { n: 1, t: '먹어' })
   assert.deepEqual(effect('냥체 5분'), { hold: '냥체', sec: 300 })
-  for (const t of ['치킨', '노래 한 곡', '꽝', '1004', '3번']) assert.equal(effect(t), null, t)
+  assert.deepEqual(effect('3번 춤추기 10분'), { hold: '3번 춤추기', sec: 600 })
+  assert.deepEqual(effect('10분 동안 존댓말'), { hold: '존댓말', sec: 600 })
+  for (const t of ['치킨', '노래 한 곡', '꽝', '1004', '3번', '10분', '1시간 30분']) assert.equal(effect(t), null, t)
 })
 test('시킨 일은 켜 둔 타이머와 이름이 맞는 카운터로', () => {
   const got = []

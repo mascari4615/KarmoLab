@@ -60,7 +60,7 @@ export default {
   },
   bar: (s, a) => ({
     main: {
-      edit: { label: '시작', on: a.start }, open: { label: '마감', on: a.close }, wait: { label: '정답 공개', on: a.show, off: answer(s) == null },
+      edit: { label: '시작', on: a.start }, open: { label: '마감', on: a.close }, wait: answer(s) == null ? { label: '정답 쓰기', off: true } : { label: '정답 공개', on: a.show },
       show: { label: '순위', on: a.rank }, rank: { label: '새 문제', on: a.again },
     }[s.phase],
     opts: [{ label: '넘으면 탈락', v: s.over, on: over => a.set({ over }) }],

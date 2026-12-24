@@ -1,16 +1,15 @@
 // 목표. 지금 수가 화면 가득, 화면이 왼쪽부터 차오름
-import { html, Frame, Edit, Rows, Split, Num, Icon, Panel, Listing, u, fit, useStage, useList, item, px } from '../kit/ui.mjs'
+import { html, Frame, Edit, Rows, Split, Num, Icon, Panel, Listing, u, fit, useStage, useList, item, px, NumEdit, readCount } from '../kit/ui.mjs'
 import { fits, short } from '../lib/crop.mjs'
 
 const NAME = '목표'
 const make = (t = '', m) => item(t, { n: 0, goal: 100, unit: '', ...m })
-const num = t => { const n = Number(String(t).replace(/[^\d.-]/g, '')); return Number.isFinite(n) ? Math.max(0, Math.min(1e12, n)) : 0 }
 const comma = n => n.toLocaleString('ko-KR')
 const nameOf = (x, i, n) => x.t.trim() || (n > 1 ? `${NAME} ${i + 1}` : NAME)
 /** 단위를 비워 두면 사람 수. 후원을 더하는 목표는 금액 */
 const unitOf = (v, i) => (v.pay && !i ? '원' : '명')
-/** 중간 목표를 수 순서로. 글 앞의 숫자가 자리: "50 치킨 먹방" */
-export const steps = marks => marks.map(x => { const m = /^\s*([\d,.]+)\s*(만)?\s*(.*)$/.exec(x.t); return m && { id: x.id, at: num(m[1]) * (m[2] ? 1e4 : 1), t: m[3].trim() } }).filter(x => x?.at > 0).sort((a, b) => a.at - b.at)
+/** 중간 목표를 수 순서로. 글 앞의 숫자가 자리: "50 치킨 먹방", "5만원 여행". 띄어 쓴 "5 만두" 의 만은 글 */
+export const steps = marks => marks.map(x => { const m = /^\s*((?:\d[\d,.]*[천만억]?)+)(?:(?:명|원|개|점|%)(?=\s|$))?\s*(.*)$/.exec(x.t); return m && { id: x.id, at: readCount(m[1]), t: m[2].trim() } }).filter(x => x?.at > 0).sort((a, b) => a.at - b.at)
 
 export default {
   id: 'goal',
@@ -41,7 +40,8 @@ export default {
       right: [{ icon: 'plus', tip: '목표 더하기', on: () => a.list([...s.list, make()]), off: s.list.length >= 5 }],
       opts: [
         { label: '한 번에 더할 수', v: s.by, step: { min: 1, max: 1e6, by }, on: x => a.set({ by: x }) },
-        { label: '후원 금액 더하기', v: s.pay, on: pay => a.set({ pay }) },
+        // 100원짜리 목표는 없으므로 처음 값 그대로면 첫 후원에 다 차지 않게 10만원으로
+        { label: '후원 금액 더하기', v: s.pay, on: pay => a.set({ pay, ...(pay && s.list[0].goal === 100 && { by: 1000, list: s.list.map((x, i) => (i ? x : { ...x, goal: 1e5 })) }) }) },
         ...s.list.flatMap((x, i) => {
           const pre = many ? short(nameOf(x, i, s.list.length), 6) + ' ' : ''
           return [{ label: pre + '지금 수', v: x.n, step: { min: 0, max: 1e9, by }, on: n => a.put(i, { n }) }, many && { label: pre + '목표', v: x.goal, step: { min: 0, max: 1e9, by }, on: goal => a.put(i, { goal }) }]
@@ -69,8 +69,8 @@ export default {
       const list = v.marks.length > fits(H, lo) && left.length ? left : v.marks
       return html`<div class="low"><${Rows} w=${w} h=${H} max=${max} rows=${list.map(m => ({ id: m.id, t: m.t || comma(m.at), r: m.t ? comma(m.at) : null, dim: m.at <= x.n }))} /></div>`
     }
-    return html`<${Frame} area flip=${x.goal > 0 && x.n >= x.goal} cls="t-goal" title=${html`<${Edit} value=${x.t} on=${act && (t => act.put(0, { t }))} def=${NAME} max=${30} cls="cut" />`} say="후원 금액만큼" side=${html`<span class="d2">/ <${Edit} value=${comma(x.goal)} on=${act && (t => act.put(0, { goal: num(t) }))} max=${12} label="목표" /><${Edit} value=${x.unit} on=${act && (unit => act.put(0, { unit }))} def=${unitOf(v, 0)} max=${4} label="단위" /></span>`}>
-      <div class="up"><${Split} h=${S.ah - 20} at=${.6} a=${(w, h) => { const t = comma(x.n); return html`<div class="n" style=${`font-size:${u(fit(t, w, h / .84))}`}><${Num} v=${x.n} /></div>` }}
+    return html`<${Frame} area flip=${x.goal > 0 && x.n >= x.goal} cls="t-goal" title=${html`<${Edit} value=${x.t} on=${act && (t => act.put(0, { t }))} def=${NAME} max=${30} cls="cut" />`} say="후원 금액만큼" side=${html`<span class="d2">/ <${NumEdit} n=${x.goal} on=${act && (goal => act.put(0, { goal }))} max=${12} label="목표" /><${Edit} value=${x.unit} on=${act && (unit => act.put(0, { unit }))} def=${unitOf(v, 0)} max=${4} label="단위" /></span>`}>
+      <div class="up"><${Split} h=${S.ah - 20} at=${.6} a=${(w, h) => { const t = comma(x.n); const fs = fit(t, w, h / .84); return html`<div class="n" style=${`font-size:${u(fs)};bottom:${u(t.length > 3 ? Math.max(0, .174 * fs - (S.mini ? 14 : 68)) : 0)}`}><${Num} v=${x.n} /></div>` }}
         b=${v.marks.length > 0 && marks} /></div>
       <div class="line"><i class="ln on" style=${`--p:${p}`} />${v.marks.filter(m => m.at < x.goal).map(m => html`<u key=${m.id} style=${`left:${(m.at / x.goal) * 100}%`} />`)}</div><//>`
   },

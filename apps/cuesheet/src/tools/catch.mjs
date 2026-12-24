@@ -5,7 +5,7 @@ import { WORDS, TALK, GUESS, CAT } from '../data/catch.mjs'
 import { plain, choseong } from '../lib/words.mjs'
 import { addScore, ranking } from '../lib/score.mjs'
 import { randInt } from '../lib/rand.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const deck = () => WORDS.map((t, i) => ({ id: 'w' + i, t }))
 /** "포클레인, 굴착기" 는 둘 다 맞는 말. 화면에는 앞의 것 */
@@ -115,7 +115,7 @@ export default {
   },
   bar(s, a, room) {
     const opts = [
-      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [180, '3분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [180, '3분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'draw', secs)) },
       { label: '글자 수 보이기', v: s.count, on: count => a.set({ count }) },
     ]
     if (s.phase === 'draw') {
@@ -151,12 +151,12 @@ export default {
   Stage({ v, act, s }) {
     const S = useStage()
     if (v.board) return html`<${Frame} area title="순위"><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 120} rows=${v.ranks.slice(0, S.mini ? 5 : 10).map(r => ({ id: r.id, n: r.at, t: r.t, r: r.n + '점', on: r.at === 1 }))} /><//>`
-    if (v.phase === 'idle') return html`<${Frame} title="그림 맞히기"><${Call} v=${{ word: '정답' }} /><//>`
+    if (v.phase === 'idle') return html`<${Frame} title="그림 맞히기"><${Call} v=${{ word: '정답' }} pre="시작하면 채팅에" /><//>`
     return html`<${Board} v=${v} act=${act} pen=${s?.pen} />${v.phase === 'done'
       ? v.ink.length ? html`<${Strap} t=${v.word} by=${v.win?.t} h=${strapH(S)} top=${0} />` : html`<${Win} title="그림 맞히기" t=${v.word} sub=${v.win?.t} />`
       : html`<${Frame} cls="t-catch" title=${html`<${Clue} t=${v.mask} word=${s && names(s.cur.t)[0]} name="그림 맞히기" room=${S.tall ? 0 : v.endsAt ? 560 : 360} />`} say="채팅에 정답" side=${v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} />`}`
   },
-  line: v => (v.phase === 'draw' ? [{ t: '채팅에', v: v.mask.replace(/\*/g, '●') || '정답', on: true }, v.endsAt > 0 && { v: clock(Math.max(0, v.endsAt - Date.now())) }] : v.phase === 'done' ? [{ t: v.word, v: v.win?.t, on: !!v.win }] : [{ t: '채팅에', v: '정답', on: true }]),
+  line: v => (v.phase === 'draw' ? [{ t: '채팅에', v: v.mask.replace(/\*/g, '●') || '정답', on: true }, v.endsAt > 0 && { v: clock(Math.max(0, v.endsAt - Date.now())) }] : v.phase === 'done' ? [{ t: v.word, v: v.win?.t, on: !!v.win }] : [{ t: '그림 맞히기' }]),
   css: px(`
 .stage, :root { --pen0: var(--fg); }
 :root, .stage[data-plate=clear] { --pen1: #ff5a4f; --pen2: #ffcc1f; --pen3: #3ecf7a; --pen4: #4a93ff; --pen5: #b9794d; }

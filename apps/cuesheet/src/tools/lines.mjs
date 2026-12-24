@@ -2,6 +2,8 @@
 import { html, Frame, Field, Text, Panel, Listing, fitPara, u, useStage, item, px } from '../kit/ui.mjs'
 
 const at = s => Math.min(s.at, Math.max(0, s.list.length - 1))
+/** 글을 고칠 때. 앞줄을 빼도 지금 줄은 그대로 */
+export const keep = (s, list) => { const i = list.findIndex(x => x.id === s.list[at(s)]?.id); return { list, at: i < 0 ? at(s) : i } }
 
 export default {
   id: 'lines',
@@ -49,7 +51,7 @@ export default {
   },
   side: { icon: 'list', tip: '글' },
   Side: ({ s, act, close }) => html`<${Panel} title="글" n=${s.list.length} close=${close} acts=${[{ icon: 'trash', tip: '모두 지우기', on: () => act.set({ list: [], at: 0, turn: 0 }), off: !s.list.length }]}>
-    <${Listing} list=${s.list} on=${list => act.set({ list })} hint="쓰거나 여러 줄 붙여넣기" pick=${x => act.to(x.id)} cur=${s.list[at(s)]?.id} tip="여기로" /><//>`,
+    <${Listing} list=${s.list} on=${list => act.set(keep(s, list))} hint="쓰거나 여러 줄 붙여넣기" pick=${x => act.to(x.id)} cur=${s.list[at(s)]?.id} tip="여기로" /><//>`,
   css: px(`
 .t-lines .now { display: grid; align-items: center; }
 .t-lines .then { position: absolute; left: 0; right: 0; bottom: 0; color: var(--fg2); display: flex; gap: .4em; line-height: 1.2; letter-spacing: -.04em; word-break: keep-all; }

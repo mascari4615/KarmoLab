@@ -204,4 +204,7 @@ test('지운 뒤에도 남은 것을 띄우고, 다 지우면 새로 하나', as
   assert.equal(r.view.now, null)
   assert.equal(r.press(), '주소 붙여넣기')
   assert.ok(r.view.now)
+  // 버튼 대신 무대에 바로 써도 들어감
+  r.act.set({ list: [] }); r.act.put({ t: '채' }); r.act.put({ t: '채팅방' })
+  assert.deepEqual([r.view.now.t, r.s.list.length], ['채팅방', 1])
 })

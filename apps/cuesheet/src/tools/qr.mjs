@@ -28,7 +28,8 @@ export default {
       const x = l[(l.indexOf(now(s)) + d + l.length) % l.length]
       if (x && has(x)) set({ cur: x.id })
     },
-    put: p => { const s = get(); const x = now(s); if (x) set({ list: s.list.map(y => (y.id === x.id ? { ...y, ...p } : y)) }) },
+    // 옆 판에서 링크를 다 뺀 뒤에도 무대에 쓰면 새 링크가 됨
+    put: p => { const s = get(); const x = now(s) ?? item('', { u: '' }); set({ list: (s.list.length ? s.list : [x]).map(y => (y.id === x.id ? { ...y, ...p } : y)), cur: x.id }) },
     // 아직 빈 링크가 있으면 그것부터
     add: () => set(s => { const old = s.list.find(y => !has(y) && !y.t.trim()); const x = old ?? item('', { u: '' }); return { ...s, list: old ? s.list : [...s.list, x], cur: x.id, was: has(now(s)) ? now(s).id : s.was } }),
     /** 복사해 둔 주소가 있으면 바로 넣고, 못 읽으면 주소 칸에 커서 */

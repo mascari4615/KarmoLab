@@ -2,7 +2,7 @@
 import { html, Frame, Field, Text, TimeEdit, Remain, Win, Num, u, fitPara, useStage, useNow, px } from '../kit/ui.mjs'
 import { percents, readChoice } from '../lib/tally.mjs'
 import { toDraw } from '../lib/hand.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { blanks } from '../lib/eg.mjs'
 
 const HINT = ['찬성', '반대']
@@ -82,7 +82,7 @@ export default {
     right: s.phase === 'open' && s.endsAt ? [{ word: '+30초', tip: '시간 더 주기', on: a.more }] : s.phase === 'done' && s.side >= 0 ? [{ word: '추첨', tip: '이긴 쪽에서', on: a.draw }] : [],
     opts: [
       { label: '당기기', v: s.each, seg: [[false, '한 사람 한 표'], [true, '칠 때마다 한 칸']], on: each => a.set({ each }) },
-      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '1분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '1분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open' && !s.last, secs)) },
     ],
   }),
 

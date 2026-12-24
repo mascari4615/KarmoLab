@@ -18,6 +18,15 @@ test('아무것도 안 쓰거나 하나만 써도 예시로 채워 돌아감', a
   o.press()
   assert.deepEqual(o.s.items.map(x => x.t), ['춤', '치킨'])
 })
+test('첫 판은 첫 칸 한가운데에서, 다음 판은 멈춘 자리에서 돌기 시작', async () => {
+  const r = await open('wheel', { state: { items: it('가', '나', '다', '라') } })
+  r.press()
+  assert.equal(r.s.spin.from, -45)
+  await run(r)
+  const { to } = r.s.spin
+  r.press()
+  assert.equal(r.s.spin.from, to % 360)
+})
 test('걸린 칸은 멈춘 뒤에만 방송 화면에 감', async () => {
   const r = await open('wheel', { state: { items: it('가', '나') } })
   r.press()

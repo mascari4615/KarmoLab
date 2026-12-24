@@ -29,6 +29,12 @@ test('제목학원: 연 자리에서 한 번 눌러 받고, 끝난 자리에서 
   assert.equal(t.s.phase, 'ask')
   assert.equal(t.s.caps.length, 0)
 })
+test('제목학원: 아무도 안 웃었으면 우승이 없음', async () => {
+  const t = await open('caption')
+  t.press(); t.say('가', '월요일 아침 나'); t.press(); t.press()
+  assert.equal(t.s.phase, 'done')
+  assert.equal(t.view.cur.win, false)
+})
 test('제목학원: 막 바뀐 뒤의 웃음은 앞 제목의 것', async () => {
   const t = await open('caption')
   t.press()

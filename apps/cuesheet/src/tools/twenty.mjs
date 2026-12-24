@@ -88,7 +88,7 @@ export default {
       : left ? html`<div class="t-twenty idle"><b style=${`font-size:${u(fit(String(Math.max(10, v.n)), w, h * .7))}`}><${Num} v=${v.n} /></b><p>기다리는 질문</p></div>`
       : html`<div class="t-twenty idle"><b style=${`font-size:${u(fit('정답은?', w, h * .7))}`}>정답은?</b></div>`)
     return html`<${Frame} area cls="t-tw" title=${title} say=${left ? '채팅에 질문' : '채팅에 정답'} side=${left > 0 && left + '개 남음'} left=${act && html`<${Secret} value=${s.ans} />`} right=${v.cur && v.n > 0 && `기다리는 질문 ${v.n}개`}>
-      <${Split} flip=${!!v.cur} at=${.52} a=${now} b=${list.length > 0 && ((w, h) => html`<${Rows} rows=${list.map(x => ({ id: x.id, t: x.q, r: SAY[x.a], dim: x.a !== 'y' }))} w=${w} h=${h} max=${S.mini ? 46 : 72} />`)} /><//>`
+      <${Split} flip=${!!v.cur} at=${.52} a=${now} b=${list.length > 0 && ((w, h) => html`<${Rows} rows=${list.map(x => ({ id: x.id, t: x.q, r: SAY[x.a], dim: x.a !== 'y' }))} w=${w} h=${h} max=${S.mini ? 46 : 72} most=${S.mini ? 5 : undefined} />`)} /><//>`
   },
   css: px(`
 .t-tw { grid-template-columns: minmax(0, 1fr); }

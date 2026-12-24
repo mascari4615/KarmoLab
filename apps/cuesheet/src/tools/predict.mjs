@@ -2,9 +2,10 @@
 import { html, Frame, Field, TimeEdit, Remain, Rows, Wall, Win, Num, u, fit, fitWall, item, useStage, useList, px } from '../kit/ui.mjs'
 import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
 import { fakeName } from '../lib/chat.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { toDraw } from '../lib/hand.mjs'
 import { blanks } from '../lib/eg.mjs'
+import { short } from '../lib/crop.mjs'
 
 const HINT = ['이긴다', '진다']
 const MAX = 8
@@ -93,13 +94,13 @@ export default {
   key(e, a, s) { const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code); if (m && s.phase === 'wait') a.pick(m[1] - 1) },
   bar(s, a) {
     const opts = [
-      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [300, '5분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [300, '5분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) },
       { btn: '순위 지우기', icon: 'trash', off: !s.games, on: a.clear },
     ]
     const table = s.games > 0 && { word: '순위', tip: '적중 순위', hot: s.table, on: a.table }
     if (s.phase === 'open') return { main: { label: '마감', on: a.close }, right: [s.endsAt > 0 && { word: '+30초', tip: '시간 더 주기', on: a.more }], opts }
     if (s.phase === 'wait') return {
-      main: s.opts.length > 4 ? { label: '맞은 것 누르기', off: true } : s.opts.map((o, i) => ({ label: [...o.t].length > 9 ? [...o.t].slice(0, 8).join('') + '..' : o.t, on: () => a.pick(i) })),
+      main: s.opts.length > 4 ? { label: '맞은 것 누르기', off: true } : s.opts.map((o, i) => ({ label: short(o.t, 9), on: () => a.pick(i) })),
       left: [{ icon: 'reset', tip: '처음으로', on: a.again }], opts,
     }
     if (s.phase === 'done') return { main: { label: '새 예측', on: a.again }, right: [table, hitters(s).length > 1 && { word: '추첨', tip: '맞힌 사람 중에서', on: a.draw }], opts }
@@ -112,7 +113,7 @@ export default {
     const top = leaders(v.counts)
     const keep = v.opts.length > 5 && pct.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1])
     const eg = blanks(v.opts.map(o => o.t), HINT)
-    return v.opts.map((o, i) => (keep && !keep.includes(i) ? null : { t: `${i + 1} ${o.t || eg[i] || '항목'}`, v: v.phase === 'edit' ? null : pct[i] + '%', p: v.phase === 'edit' ? null : pct[i] / 100, on: top.includes(i) }))
+    return v.opts.map((o, i) => (keep && !keep.includes(i) ? null : { t: `${i + 1} ${o.t || eg[i] || '선택지'}`, v: v.phase === 'edit' ? null : pct[i] + '%', p: v.phase === 'edit' ? null : pct[i] / 100, on: top.includes(i) }))
   },
 
   Stage({ v, act }) {
@@ -129,7 +130,7 @@ export default {
     const cols = v.opts.length > (S.mini ? 4 : 5) && !S.tall ? 2 : 1
     const eg = blanks(v.opts.map(o => o.t), HINT)
     const rows = v.opts.map((o, i) => ({
-      id: o.id, n: i + 1, t: o.t || (v.phase === 'edit' && !act ? eg[i] : ''), hint: eg[i] || '항목', bind: act && v.phase !== 'wait' && L.bind(o, i),
+      id: o.id, n: i + 1, t: o.t || (v.phase === 'edit' && !act ? eg[i] : ''), hint: eg[i] || '선택지', bind: act && v.phase !== 'wait' && L.bind(o, i),
       ...(v.phase !== 'edit' && { r: pct[i] === 100 ? '100%' : html`<${Num} v=${pct[i]} />%`, p: max ? (pct[i] / max) * (.55 + max * .0045) : 0, on: lead.includes(i), click: act && v.phase === 'wait' ? () => act.pick(i) : null }),
     }))
     const H = S.ah - (S.mini ? 0 : 24)
@@ -167,7 +168,7 @@ function Done({ v, title }) {
   fs = Math.max(small, fit(t, box, fs))
   return html`<${Frame} area flip cls="t-predict" title=${title}>
     <div class="got pin"><span class="big" style=${`font-size:${u(fs)}`}>${t}</span><b>${label}</b></div>
-    <${Wall} names=${v.who} w=${S.bw} h=${rest(fs)} max=${want} />
+    <${Wall} names=${v.who} total=${n} w=${S.bw} h=${rest(fs)} max=${want} />
   <//>`
 }
 

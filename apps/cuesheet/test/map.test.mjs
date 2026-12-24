@@ -60,7 +60,7 @@ test('한 사람은 마지막에 친 곳 하나. 마감 뒤는 안 세고, 이�
   assert.equal(t.press(), '마감')
   t.say('라', '서울')
   assert.equal(t.view.size, 2)
-  t.bar().right[0].on(); t.say('라', '서울')
+  t.bar().left[0].on(); t.say('라', '서울')
   assert.equal(t.view.size, 3)
   t.press(); t.press()
   assert.deepEqual([t.s.phase, t.s.at], ['edit', {}])

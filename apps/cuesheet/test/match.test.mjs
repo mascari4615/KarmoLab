@@ -60,3 +60,9 @@ test('마지막에 나눈 팀. 지난 방송 것은 안 가져옴', () => {
   assert.equal(lastTeams({ tools: { team: { ...t, phase: 'idle' } } }), null)
   assert.equal(lastTeams({}), null)
 })
+test('이름을 안 쓴 채 자리를 바꾸면 이름도 점수를 따라감', () => {
+  const r = setup()
+  const a = actsFor('score', score, r.room, { go() {}, sfx: quiet })
+  a.add(0, 1); a.swap()
+  assert.deepEqual(pts(r), ['2팀0', '1팀1'])
+})

@@ -4,6 +4,8 @@ import { norm } from './tally.mjs'
 const UNIT = { 시간: 3600, 분: 60, 초: 1 }
 const seconds = t => [...t.matchAll(/(\d+(?:\.\d+)?)\s*(시간|분|초)/g)].reduce((a, x) => a + x[1] * UNIT[x[2]], 0)
 const TIME = '((?:\\d+(?:\\.\\d+)?\\s*(?:시간|분|초)\\s*)+)'
+// 시간만, "3번 춤추기 10분", "10분 동안 존댓말"
+const [ONLY, LAST, FIRST] = [`^${TIME}$`, `^(.+?)\\s*${TIME}$`, `^${TIME}(?:간|동안)?\\s+(.+)$`].map(x => new RegExp(x))
 
 /** { sec } 시간 더하기 빼기 / { mul } 곱하기 / { n, t } 이름 붙은 수 더하기 빼기 / { hold, sec } 그동안 할 벌칙. 시킬 일이 없으면 null */
 export function effect(text) {
@@ -13,7 +15,9 @@ export function effect(text) {
   if ((m = /^(?:곱하기|[x×*])\s*(\d+)$/i.exec(t))) return { mul: +m[1] }
   if ((m = /^(?:나누기|÷|\/)\s*(\d+)$/.exec(t)) && +m[1]) return { mul: 1 / m[1] }
   if ((m = /^(?:(.*?)\s)?\s*([+-])\s*(\d+)\s*(\D*)$/.exec(t))) return { n: +m[3] * (m[2] === '-' ? -1 : 1), t: (m[1]?.trim() || m[4].trim()) }
-  if ((m = new RegExp(`^(\\D+?)\\s*${TIME}$`).exec(t))) return { hold: m[1].trim(), sec: seconds(m[2]) }
+  if (ONLY.test(t)) return null
+  if ((m = LAST.exec(t))) return { hold: m[1].trim(), sec: seconds(m[2]) }
+  if ((m = FIRST.exec(t))) return { hold: m[2].trim(), sec: seconds(m[1]) }
   return null
 }
 

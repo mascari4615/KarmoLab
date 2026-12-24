@@ -145,14 +145,15 @@ export default {
 /** 지금까지 평가한 것. 막 평가한 것이 몇 등인지 강조 */
 function Table({ v, act }) {
   const S = useStage()
-  const rows = v.list.map((x, i) => ({ ...x, n: i + 1 }))
+  // 보이는 점수가 같으면 같은 등수
+  const rows = v.list.map(x => ({ ...x, n: v.list.findIndex(y => one(y.avg) === one(x.avg)) + 1 }))
   const now = rows.find(x => x.id === 'now')
   const cur = now ?? rows[0]
   const cols = S.tall || S.mini || rows.length < 7 ? 1 : 2
   // 방송 화면은 굴릴 수 없으니 들어가는 만큼만. 막 평가한 것은 늘 보이고 나머지는 몇 개인지만
   const most = S.mini ? 5 : act ? rows.length : Math.floor(S.ah / 65) * cols
   let list = rows
-  if (rows.length > most) { list = rows.slice(0, most - 1); if (now && now.n >= most) list[most - 2] = now }
+  if (rows.length > most) { list = rows.slice(0, most - 1); if (now && !list.includes(now)) list[most - 2] = now }
   return html`<${Frame} area cls="t-rate" title="별점 순위" side=${v.max + '점 만점'}>
     <${Rows} w=${S.bw} h=${S.ah} cols=${cols} max=${Math.min(S.h * .11, S.bw * .09)} rows=${[...list.map(x => ({
       id: x.id, n: x.n, t: x.t, sub: x.mine && !S.mini && list.length < 14 ? '스트리머 ' + x.mine : null, r: one(x.avg), on: x === cur,

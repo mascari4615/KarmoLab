@@ -8,7 +8,7 @@ import { NAMES, layout, landing, poolOf, put, readRow, resize, rowKey, rowOf, sp
 import { nameOf } from '../lib/worldcup.mjs'
 import { usePics, PicList, PicFoot, picCss } from './worldcup.mjs'
 import PACKS from '../data/tier.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const MAX = 50
 const WIDE = 1280
@@ -172,7 +172,7 @@ const tool = {
   bar(s, a) {
     const opts = [
       { label: '줄 수', v: s.rows.length, seg: [3, 4, 5, 6, 7, 8].map(n => [n, String(n)]), on: a.size },
-      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [15, '15초'], [30, '30초']], on: secs => a.set(retime(s.phase === 'ask', secs)) },
     ]
     if (s.phase !== 'table') return { main: { label: '마감', on: a.close, off: s.phase === 'land' }, right: [{ icon: 'stop', tip: '그만', on: a.stop }], opts }
     const some = s.rows.some(r => r.ids.length)

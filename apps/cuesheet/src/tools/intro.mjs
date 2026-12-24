@@ -33,7 +33,7 @@ export default {
     const at = down(s.kind) && atText(s.at, Date.now())
     return {
       left: KINDS.map(([k, word]) => ({ word, tip: word, hot: s.kind === k, on: () => a.kind(k) })),
-      main: s.kind === 'end' ? undefined : { label: run ? '멈춤' : at ? `${at}까지 카운트다운` : down(s.kind) ? `${s.mins}분 카운트다운` : '시간 표시', on: run ? a.stop : a.start },
+      main: s.kind === 'end' ? undefined : { label: s.phase === 'done' ? '처음으로' : run ? '멈춤' : at ? `${at}까지 카운트다운` : down(s.kind) ? `${s.mins}분 카운트다운` : '시간 표시', on: run ? a.stop : a.start },
       right: down(s.kind) && run ? [{ word: '+1분', tip: '1분 더하기', on: () => a.add(1) }, { word: '+5분', tip: '5분 더하기', on: () => a.add(5) }] : [],
       opts: [
         down(s.kind) && { label: '시작 시각', el: html`<input class="itat" value=${s.at} placeholder="20:00" maxlength="10" aria-label="시작 시각" onInput=${e => a.set({ at: e.target.value })} />` },

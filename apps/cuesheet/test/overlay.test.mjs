@@ -131,6 +131,14 @@ test('순서표: 비어 있어도 예시로 시작하고, 진행 화면과 방�
   n.press()
   assert.deepEqual(n.view.list.map(x => x.id), [1, 3], '빈 줄은 방송에 없음')
 })
+test('순서표: 지금 순서를 빼면 그 자리에 온 순서로, 마지막이면 끝', async () => {
+  const r = await open('sheet', { state: { list: ['하나', '둘', '셋'].map((t, id) => ({ id, t, m: 10 })) } })
+  r.press(); r.press(); assert.equal(r.s.cur, 1)
+  r.act.drop(0); assert.equal(r.s.cur, 1)
+  r.act.drop(1); assert.deepEqual([r.s.cur, r.s.phase], [2, 'run'])
+  r.act.drop(2); assert.deepEqual([r.s.cur, r.s.phase], [null, 'done'])
+  r.undo(); assert.deepEqual([r.s.cur, r.s.phase], [2, 'run'])
+})
 test('긴 목록: 지금 줄이 늘 보이고 남은 수를 적음', async () => {
   const { crop } = await import('../src/lib/crop.mjs')
   const rows = Array.from({ length: 20 }, (_, i) => ({ id: i, t: '' + i }))

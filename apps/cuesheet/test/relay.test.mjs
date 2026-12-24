@@ -87,7 +87,7 @@ test('시간 없음이면 안 끝남', async () => {
 test('없는 말을 빼면 그 앞으로 돌아가고, 뺀 말은 다시 안 받음', async () => {
   const t = await start()
   t.say('가', '차표'); t.say('나', '표표표'); t.say('가', '표범')
-  t.bar().left[0].on()
+  t.bar().left[1].on()
   assert.equal(said(t), '기차 차표 표표표')
   t.act.drop(2)
   assert.equal(said(t), '기차 차표')
@@ -145,4 +145,12 @@ test('방송 화면에는 최근 단어만, 사용자 번호는 안 감', async 
   assert.equal(t.view.words.length, 24)
   assert.equal(t.view.n, 901)
   assert.ok(!JSON.stringify(t.view).includes('uid99'))
+})
+test('시간 없이 스트리머 차례여도 처음으로 돌아갈 수 있음', async () => {
+  const t = await open('relay', { state: { secs: 0 } })
+  t.press()
+  const back = t.bar().left[0]
+  assert.equal(back.tip, '처음으로')
+  back.on()
+  assert.equal(t.s.phase, 'idle')
 })

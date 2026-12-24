@@ -69,6 +69,14 @@ test('더하기: 다 지난 뒤에 눌러도 지금부터 이어짐', async () =
   assert.ok(r.s.to > Date.now())
   r.undo(); assert.equal(r.s.phase, 'done')
 })
+test('카운트다운이 끝난 뒤의 큰 버튼은 처음으로', async () => {
+  const t = await open('intro')
+  t.press()
+  assert.equal(t.bar().main.label, '멈춤')
+  t.tick(Date.now() + 36e5)
+  assert.equal(t.press(), '처음으로')
+  assert.equal(t.s.phase, 'idle')
+})
 test('방송 화면에는 다른 종류의 글과 시작 시각이 안 나감', async () => {
   const r = await open('intro')
   r.act.kind('own'); r.act.set({ t: '비밀 준비 중' }); r.act.kind('start')

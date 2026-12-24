@@ -30,7 +30,7 @@ export default {
   bar: (s, a) => ({
     left: s.phase === 'done' ? [{ icon: 'reset', tip: '처음으로', on: a.reset }] : [],
     main: s.phase === 'run' ? { label: '그만', on: a.reset } : { label: s.phase === 'done' ? '다시' : '시작', on: a.start },
-    opts: [{ label: '제한 시간', v: s.secs, step: { min: 3, max: 120, unit: '초' }, on: secs => a.set({ secs }) }],
+    opts: [{ label: '제한 시간', v: s.secs, step: { min: 3, max: 120, unit: '초' }, on: secs => a.set(s.phase === 'run' && s.endsAt ? { secs, endsAt: Date.now() + span(secs, s.n) } : { secs }) }],
   }),
   line: v => [{ t: v.phase === 'done' ? '마지막' : v.phase === 'run' ? '채팅에 ' + (v.word.trim() || ANY) : v.title.trim() || NAME, v: v.who || v.secs + '초', p: v.phase === 'run' && v.endsAt ? Math.max(0, (v.endsAt - Date.now()) / span(v.secs, v.n)) : v.phase === 'done' ? 1 : 0, on: !!v.who }],
   Stage({ v, act }) {

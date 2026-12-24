@@ -1,5 +1,5 @@
 // 업보 장부. 룰렛에서 나온 벌칙과 약속을 사람별로 적어 두고, 할 때마다 하나씩 지움
-import { html, Only, Frame, Field, Rows, Split, Big, Win, Panel, IcBtn, Icon, u, useStage, useState, newId, px } from '../kit/ui.mjs'
+import { html, Only, Frame, Field, Rows, Split, Text, Win, Panel, IcBtn, Icon, u, fit, useStage, useState, newId, px } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
 import { cmd } from '../lib/words.mjs'
 import { width100 } from '../lib/fit.mjs'
@@ -21,6 +21,9 @@ export function few(parts, w, fs, unit = '개') {
   return ''
 }
 const row = (who, t, n = 1, at = Date.now()) => ({ id: newId(), who, t, n, at })
+
+/** 기한이 안 지난 것. 지금 하는 것은 끝낼 때까지 남김 */
+const fresh = (s, days, now) => (days ? s.list.filter(x => x.id === s.cur || now - x.at < days * DAY) : s.list)
 
 export default {
   id: 'owe',
@@ -48,7 +51,7 @@ export default {
   chat(s, m) { return !s.cur && cmd(m.text, s.word.trim() || WORD) === '' && s.list.some(x => x.who === m.name) ? { ...s, look: { who: m.name, until: m.at + 6000 } } : s },
   say: (s, rnd) => (rnd() < .02 ? s.word.trim() || WORD : null),
   tick(s, now) {
-    const old = s.days ? s.list.filter(x => now - x.at < s.days * DAY) : s.list
+    const old = fresh(s, s.days, now)
     const look = s.look && now > s.look.until ? null : s.look
     return old.length === s.list.length && look === s.look ? s : { ...s, list: old, look }
   },
@@ -77,7 +80,7 @@ export default {
       right: cur && s.list.length > 1 ? [{ word: '다음 것', tip: '이건 나중에', on: a.later }] : [],
       opts: [
         { label: '묶기', v: s.by, seg: [['who', '사람'], ['t', '종류']], on: by => a.set({ by }) },
-        { label: '기한', v: s.days, seg: [[0, '없음'], [7, '7일'], [30, '30일'], [100, '100일']], on: days => a.set({ days }) },
+        { label: '기한', v: s.days, seg: [[0, '없음'], [7, '7일'], [30, '30일'], [100, '100일']], on: days => a.set({ days, list: fresh(s, days, Date.now()) }) },
         { btn: '모두 지우기', icon: 'trash', off: !s.list.length, on: () => a.set({ list: [], cur: null, off: 0 }) },
       ],
     }
@@ -112,7 +115,7 @@ export default {
     if (v.look && !v.cur) return html`<${Frame} area cls="t-owe" title=${html`<span class="cut">${look}</span>`} say=${say} side=${v.look.in.reduce((n, x) => n + x[1], 0) + '개'}>
       <${Rows} rows=${v.look.in.map(([t, n], i) => ({ id: t + i, t, r: n + '개' }))} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 120} /><//>`
     return html`<${Frame} area cls="t-owe" title=${title} say=${say} side=${v.all > 0 && html`<span class=${v.cur ? 'd2' : ''}>${v.all}개</span>`} right=${v.off > 0 && `끝낸 것 ${v.off}개`}>
-      ${v.cur ? html`<${Split} flip at=${.6} a=${(w, h) => html`<div class="now" style=${`height:${u(h)}`}><p class="cut">${v.cur.who}</p><${Big} key=${v.cur.who + v.cur.t} box=${w} max=${h * (S.mini ? .4 : .44)}>${v.cur.t}<//>${v.cur.n > 1 && html`<p class="d2">${v.cur.n}개 남음</p>`}</div>`}
+      ${v.cur ? html`<${Split} flip at=${.6} a=${(w, h) => html`<div class="now" style=${`height:${u(h)}`}><p style=${`font-size:${u(fit(v.cur.who, w, S.mini ? 48 : 84))}`}>${v.cur.who}</p><${Text} key=${v.cur.who + v.cur.t} value=${v.cur.t} w=${w} h=${h * .5} max=${h * (S.mini ? .4 : .44)} tight=${-.045} lh=${1.12} cls="pin" />${v.cur.n > 1 && html`<p class="d2">${v.cur.n}개 남음</p>`}</div>`}
         b=${v.rows.length > 0 && ((w, h) => list(w, h, true))} />` : list(S.bw, S.ah)}
     <//>`
   },
@@ -139,10 +142,8 @@ export default {
 /* 뒤집힌 판은 칸보다 아래로 112u 더 내려가므로 그 가운데에 */
 .t-owe .now { display: grid; align-content: center; gap: 28u; padding-top: 112u; box-sizing: border-box; }
 .tall .t-owe .now { padding-top: 0; }
-.t-owe .now p { font-size: 84u; }
 .t-owe .now p + p, .t-owe .now .d2 { font-size: 60u; }
 .mini .t-owe .now { gap: 14u; padding-top: 20u; }
-.mini .t-owe .now p { font-size: 48u; }
 .mini .t-owe .now .d2 { font-size: 36u; }
 .side .t-owe-side .who { border-top: 0; margin-top: 14px; min-height: 34px; font-size: 15px; color: var(--fg2); justify-content: space-between; }
 .side .t-owe-side i { font-style: normal; min-width: 1.4em; text-align: right; font-weight: 600; }

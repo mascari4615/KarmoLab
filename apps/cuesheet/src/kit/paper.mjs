@@ -17,7 +17,7 @@ const ok = (s, k) => s.said?.k === k
 export const saveBtn = (s, on) => ({ label: ok(s, 'save') ? '저장됨' : '이미지 저장', on })
 export const copyBtn = (s, on) => ({ icon: ok(s, 'copy') ? 'check' : 'copy', tip: '이미지로 복사', on, hot: ok(s, 'copy') })
 export const textBtn = (s, on) => ({ word: ok(s, 'text') ? '복사됨' : '글 복사', tip: '붙여넣을 글', on, hot: ok(s, 'text') })
-export const ratios = (s, on) => Object.keys(SIZE).map(k => ({ word: NAME[k], tip: SIZE[k].join(' x '), on: () => on(k), hot: s.ratio === k }))
+export const ratios = (s, on) => ({ set: Object.keys(SIZE).map(k => ({ word: NAME[k], tip: SIZE[k].join(' x '), on: () => on(k), hot: s.ratio === k })) })
 
 /** 진행 화면에 놓이는 저장될 비율 그대로의 종이 한 장 */
 export function Desk({ ratio, children }) {

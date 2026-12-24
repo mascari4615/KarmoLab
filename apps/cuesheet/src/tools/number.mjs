@@ -1,5 +1,5 @@
 // 숫자 뽑기. 왼쪽부터 하나씩 멈춤
-import { html, Frame, Win, Edit, u, fit, useStage, useNow, px } from '../kit/ui.mjs'
+import { html, Frame, Win, Edit, u, fit, useStage, useNow, useState, px } from '../kit/ui.mjs'
 import { randInt, shuffle, seeded, newSeed } from '../lib/rand.mjs'
 
 const FIRST = 900
@@ -45,7 +45,8 @@ export default {
   },
   acts: ({ get, set }) => ({
     go() { const s = get(); const out = draw(s); if (!out.length) return; set({ out: s.sort ? out.toSorted((a, b) => a - b) : out, used: s.skip ? [...s.used, ...out] : [], stop: 0, at: Date.now(), seed: newSeed(), phase: 'run' }) },
-    end: (k, t) => { const n = parseInt(t.replace(/[^\d-]/g, ''), 10); set({ [k]: Number.isFinite(n) ? Math.max(-999999, Math.min(999999, n)) : 0, phase: 'idle', out: [], used: [] }) },
+    /** 수가 아니면 그대로. 같은 수면 나온 결과도 그대로 */
+    end(k, t) { const n = Math.max(-999999, Math.min(999999, parseInt(t.replace(/[^\d-]/g, ''), 10))); if (Number.isFinite(n) && n !== get()[k]) set({ [k]: n, phase: 'idle', out: [], used: [] }) },
     reset: () => set({ phase: 'idle', out: [], used: [] }),
   }),
   bar(s, a) {
@@ -53,7 +54,7 @@ export default {
     const left = s.dup ? Infinity : hi - lo + 1 - (s.skip ? s.used.length : 0)
     return {
       left: [{ icon: 'reset', tip: '처음으로', on: a.reset, off: s.phase === 'idle' && !s.used.length }],
-      main: left < 1 ? { label: '처음부터', on: a.reset, off: s.phase === 'run' } : { label: s.phase === 'idle' ? '뽑기' : '한 번 더', on: a.go, off: s.phase === 'run' },
+      main: left < 1 ? { label: '처음으로', on: a.reset, off: s.phase === 'run' } : { label: s.phase === 'idle' ? '뽑기' : '한 번 더', on: a.go, off: s.phase === 'run' },
       opts: [
         { label: '뽑을 개수', v: s.n, step: { min: 1, max: 30 }, on: n => a.set({ n, ...(s.phase === 'done' ? { phase: 'idle', out: [] } : {}) }) },
         { label: '나온 수 빼기', v: s.skip, on: skip => a.set({ skip, used: skip ? s.out : [], ...(skip ? { dup: false } : {}) }) },
@@ -67,7 +68,7 @@ export default {
     const S = useStage()
     const now = useNow(v.phase === 'run', 60)
     const [lo, hi] = span(v)
-    const range = html`<${Edit} value=${String(v.lo)} on=${act && (t => act.end('lo', t))} max=${7} label="부터" /><span class="d3"> ~ </span><${Edit} value=${String(v.hi)} on=${act && (t => act.end('hi', t))} max=${7} label="까지" />`
+    const range = html`<${End} v=${v} act=${act} k="lo" label="부터" /><span class="d3"> ~ </span><${End} v=${v} act=${act} k="hi" label="까지" />`
     const left = v.skip && html`남은 수 ${(hi - lo + 1 - v.used).toLocaleString('ko-KR')}`
     if (v.phase === 'idle') return html`<${Frame} cls="t-num" title="숫자 뽑기" side=${v.n > 1 && `${v.n}개`} right=${left}><div class="huge"><div style=${`font-size:${u(fit(`${v.lo} ~ ${v.hi}`, S.bw * .97, S.bh * .9, 0, 600, -.045))}`}>${range}</div></div><//>`
     if (v.phase === 'done' && v.out.length === 1) return html`<${Win} cls="t-num" t=${String(v.out[0])} title="숫자 뽑기" side=${range} right=${left} />`
@@ -92,4 +93,10 @@ export default {
 .t-num .ed { min-width: .3em; }
 .t-num .cells .hit { display: inline-block; margin: 0; box-shadow: 0 0 0 .06em var(--key); }
 `),
+}
+
+/** 범위의 한쪽 끝. "-" 만 치거나 다 지운 사이에 0 으로 바뀌지 않게 치던 글을 들고 있음. 결과가 떠 있을 때는 다 친 뒤에 한 번에 바꿈 (바로 바꾸면 화면이 넘어가 칸이 사라짐) */
+function End({ v, act, k, label }) {
+  const [t, set] = useState(null)
+  return html`<${Edit} value=${t ?? String(v[k])} on=${act && (x => { set(x); if (v.phase === 'idle') act.end(k, x) })} onBlur=${() => { if (t != null) act.end(k, t); set(null) }} max=${7} label=${label} />`
 }

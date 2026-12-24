@@ -4,7 +4,7 @@ import { width100 } from '../lib/fit.mjs'
 import { heads, begin, wordOf, why } from '../lib/relay.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import { START, BANK } from '../data/relay.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const last = s => s.words.at(-1)
 /** 스트리머 대 채팅에서 스트리머 차례. 첫 단어는 스트리머가 낸 것 */
@@ -72,10 +72,10 @@ export default {
     const drop = s.words.length > 1 && { icon: 'ban', tip: `없는 말, "${last(s).t}" 빼기`, on: () => a.drop(s.words.length - 1) }
     const opts = [
       { label: '누가', v: s.vs, seg: [[false, '채팅끼리'], [true, '스트리머 대 채팅']], on: vs => a.set({ vs }) },
-      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초'], [0, '없음']], on: secs => a.set({ secs, endsAt: s.phase === 'play' && secs ? Date.now() + secs * 1000 : 0 }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초'], [0, '없음']], on: secs => a.set(retime(s.phase === 'play', secs)) },
     ]
     if (s.phase === 'idle') return { left: [{ icon: 'shuffle', tip: '다른 단어', on: a.other }], main: { label: '시작', on: a.start, off: !!s.words[0].t && (wordOf(s.words[0].t) ?? '').length < 2 }, opts }
-    if (s.phase === 'play') return { left: [drop], main: mine(s) ? { label: '넣기', on: a.put, off: !s.draft.trim() } : { label: '그만', on: a.stop }, opts }
+    if (s.phase === 'play') return { left: [{ icon: 'reset', tip: '처음으로', on: a.again }, drop], main: mine(s) ? { label: '넣기', on: a.put, off: !s.draft.trim() } : { label: '그만', on: a.stop }, opts }
     return { left: [drop, { icon: 'back', tip: '이어서', on: a.more }], main: { label: '새 판', on: a.again }, opts }
   },
   line(v) { const w = v.words.at(-1); return v.phase === 'done' ? [{ t: v.won ? v.won + ' 승리' : '끝말잇기', v: v.n + '개', on: true }] : [{ t: w.by || '끝말잇기', v: w.t, on: v.phase === 'play' && v.secs > 0, p: v.phase === 'play' && v.secs ? Math.max(0, v.endsAt - Date.now()) / (v.secs * 1000) : 0 }] },

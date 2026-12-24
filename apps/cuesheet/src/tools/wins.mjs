@@ -4,6 +4,8 @@ import { html, Frame, Field, Segs, u, fit, useStage, px } from '../kit/ui.mjs'
 const KIND = { w: '승', l: '패', d: '무' }
 const NAME = '전적'
 const kindsOf = s => (s.tie ? ['w', 'd', 'l'] : ['w', 'l'])
+/** 목표 승수를 채웠는지 */
+const met = s => s.goal > 0 && s.w >= s.goal
 /** 마지막부터 이어진 같은 결과. 무승부는 끊지 않음 */
 export function streak(log) {
   const l = log.filter(x => x !== 'd')
@@ -23,17 +25,17 @@ export default {
     sub(k) { const s = get(); if (!s[k]) return; const i = s.log.lastIndexOf(k); set({ [k]: s[k] - 1, log: i < 0 ? s.log : s.log.toSpliced(i, 1) }) },
     zero: () => set({ w: 0, l: 0, d: 0, log: [] }),
   }),
-  key(e, a, s) { const m = /^(?:Digit|Numpad)([123])$/.exec(e.code); const k = m && ['w', 'l', 'd'][m[1] - 1]; if (k && (k !== 'd' || s.tie)) (e.shiftKey ? a.sub : a.add)(k) },
+  key(e, a, s) { const m = /^(?:Digit|Numpad)([123])$/.exec(e.code); const k = m && kindsOf(s)[m[1] - 1]; if (k) (e.shiftKey ? a.sub : a.add)(k) },
   bar: (s, a) => ({
     left: [{ icon: 'reset', tip: '처음으로', on: a.zero, off: !s.w && !s.l && !s.d }],
     main: kindsOf(s).map(k => ({ label: KIND[k], on: () => a.add(k) })),
     opts: [
-      { label: '목표 승수', v: s.goal, step: { min: 0, max: 100, unit: '승' }, on: goal => a.set({ goal }) },
+      { label: '목표 승수', v: s.goal, step: { min: 0, max: 100, unit: '승', none: '없음' }, on: goal => a.set({ goal }) },
       { label: '무승부', v: s.tie, on: tie => a.set({ tie }) },
       ...kindsOf(s).map(k => ({ label: KIND[k], v: s[k], step: { min: 0, max: 999 }, on: n => a.set({ [k]: n }) })),
     ],
   }),
-  line(v) { const run = streak(v.log); return [{ t: v.title.trim() || NAME, v: kindsOf(v).map(k => v[k] + KIND[k]).join(' '), p: v.goal ? Math.min(1, v.w / v.goal) : null }, run.n >= 3 && { v: `${run.n}연${KIND[run.k]}`, on: true }] },
+  line(v) { const run = streak(v.log); return [{ t: v.title.trim() || NAME, v: kindsOf(v).map(k => v[k] + KIND[k]).join(' '), p: v.goal ? Math.min(1, v.w / v.goal) : null, on: met(v) || undefined }, run.n >= 3 && { v: `${run.n}연${KIND[run.k]}`, on: true }] },
   Stage({ v, act }) {
     const S = useStage()
     const kinds = kindsOf(v)
@@ -41,16 +43,16 @@ export default {
     const run = streak(v.log)
     const hot = run.n >= 3
     const rate = all > 0 ? Math.round((v.w / all) * 100) + '%' : ''
-    // 숫자와 승패 글자의 폭을 합쳐서 한 줄에 꽉 차게. 세로 화면은 한 줄에 하나씩
+    // 숫자, 승패 글자, 승률 자리의 폭을 합쳐서 한 줄에 꽉 차게. 세로 화면은 한 줄에 하나씩
     const num = k => String(v[k]).replace(/\d/g, '0')
     const fs = S.tall
       ? Math.min(...kinds.map(k => fit(num(k) + '승'.repeat(v[k] > 9 ? 1 : 0), S.bw * (v[k] > 9 ? 1 : .8), (S.bh - 330) / kinds.length / .94, 0, 600, -.045)))
-      : fit(kinds.map(num).join('') + '승'.repeat(Math.ceil(kinds.length * .66)) + (rate ? '00' : ''), S.bw, S.bh * (S.mini ? .8 : .84), 0, 600, -.045)
+      : fit(kinds.map(num).join('') + '승'.repeat(Math.ceil(kinds.length * .66)) + '00', S.bw, S.bh * (S.mini ? .8 : .84), 0, 600, -.045)
     const last = v.log.slice(S.mini ? -14 : -20)
-    return html`<${Frame} cls="f-wins" title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`} side=${hot && html`<span class="hit">${run.n}연${KIND[run.k]}</span>`}>
+    return html`<${Frame} cls="f-wins" flip=${met(v)} title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`} side=${hot && html`<span class="hit">${run.n}연${KIND[run.k]}</span>`}>
       <div class="huge t-wins"><div style=${`font-size:${u(fs)}`}>${kinds.map(k => html`<button type="button" key=${k} disabled=${!act} aria-label=${KIND[k] + ' 더하기'} onClick=${() => act?.add(k)} onContextMenu=${e => { e.preventDefault(); act?.sub(k) }}><b key=${v[k]} class="pin">${v[k]}</b><i>${KIND[k]}</i></button>`)}${rate && html`<em>${rate}</em>`}</div>
         ${v.goal > 0 ? html`<${Segs} n=${Math.min(40, v.goal)} at=${Math.round((Math.min(v.w, v.goal) / v.goal) * Math.min(40, v.goal))} />`
-        : last.length > 0 && html`<div class="segs recent" style=${`--n:${S.mini ? 14 : 20}`}>${last.map((k, i) => html`<i key=${i} class=${k + (hot && i >= last.length - run.n ? ' hot' : '')} />`)}</div>`}</div>
+        : last.length > 0 && html`<div class="segs recent" style=${`--n:${S.mini ? 14 : 20}`}>${last.map((k, i) => html`<i key=${i} class=${k} />`)}</div>`}</div>
     <//>`
   },
   css: px(`

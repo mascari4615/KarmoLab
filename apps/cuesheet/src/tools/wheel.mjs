@@ -19,8 +19,10 @@ export function slices(list) {
   let a = 0
   return list.map(x => { const s = { x, a0: a, a1: (a += ((x.w || 1) / total) * TAU) }; return s })
 }
+/** 돌리기 전 각도. 첫 칸 한가운데가 바늘 앞. 경계에서 시작하면 칸이 서넛일 때 보이는 자리에 이름이 하나도 없음 */
+const face = sl => -(sl[0]?.a1 ?? 0) / 2
 const at = (sl, rot) => { const a = (((-rot) % TAU) + TAU) % TAU; return sl.findIndex(s => a >= s.a0 && a < s.a1) }
-const angle = (spin, now) => (spin ? spin.from + (spin.to - spin.from) * ease.out4(Math.min(1, Math.max(0, (now - spin.at) / spin.ms))) : 0)
+const angle = (spin, now) => spin.from + (spin.to - spin.from) * ease.out4(Math.min(1, Math.max(0, (now - spin.at) / spin.ms)))
 /** 남은 후원 횟수. 지금 도는 것은 뺌 */
 const left = s => waiting(s) - (s.phase === 'spin' && s.spin.paid ? 1 : 0)
 
@@ -81,8 +83,9 @@ export default {
         set({ by: who, items: all, wait: takePaid(s).wait, spin: { ...one, from: 0, to: 0, at: at - HOLD, ms: 0 }, phase: 'done', log: [...s.log, { id: at, who, t: one.t }].slice(-500) }, keep)
         return sfx.hit()
       }
-      const { a0, a1 } = slices(list)[i]
-      const from = angle(s.spin, Infinity) % TAU
+      const sl = slices(list)
+      const { a0, a1 } = sl[i]
+      const from = s.spin ? angle(s.spin, Infinity) % TAU : face(sl)
       // 칸 안 어디에 멈출지도 무작위. 가장자리 4% 는 애매해 보여 뺌
       const stop = -(a0 + (a1 - a0) * (.04 + .92 * rand01()))
       const to = stop + TAU * Math.ceil((from - stop) / TAU + s.secs * .9)
@@ -136,7 +139,7 @@ export default {
     const turn = S.tall ? 90 : 0
     useFrame(v.phase !== 'done', () => {
       const t = Date.now()
-      const rot = angle(v.spin, t)
+      const rot = v.spin ? angle(v.spin, t) : face(sl)
       if (disc.current) disc.current.style.transform = `rotate(${rot + turn}deg)`
       if (!run) return false
       const i = at(sl, rot)
@@ -159,7 +162,7 @@ export default {
     // 제목은 그 높이에서 바퀴가 시작하는 데까지
     const head = S.tall ? S.bw : x0 + R - Math.sqrt(Math.max(0, R * R - y0 ** 2)) - gap / 2
     const name = S.tall ? Math.min(S.w * .3, high * .6) : S.h * .3
-    return html`<${Frame} cls=${'t-wheel ' + v.phase} title=${title(`max-width:${u(head)};font-size:${u(fit(v.title || '룰렛', head, S.mini ? 52 : 72, S.mini ? 34 : 48, 600, -.03))}`)}>
+    return html`<${Frame} cls=${'t-wheel ' + v.phase} title=${title(`max-width:${u(head)}`)}>
       ${run ? html`<div class="pick" style=${`top:${u(S.tall ? high * (v.by ? .44 : .54) : y0)}`}><${Name} t=${sl[now]?.x.t ?? ''} box=${box} max=${name} />${v.by && html`<p class="cut" style=${`max-width:${u(box)}`}>${v.by}</p>`}</div>`
         : !S.mini && html`<${Items} v=${v} act=${act} w=${box} h=${high - 40} />`}
       <div class="disc" data-over style=${`left:${u(S.tall ? x0 - R : x0)};top:${u(S.tall ? y0 : y0 - R)};width:${u(R * 2)};height:${u(R * 2)}`}>

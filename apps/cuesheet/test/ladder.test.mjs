@@ -17,6 +17,12 @@ test('가로줄: 도착 자리가 하나씩이고 어느 자리든 고르게', (
     assert.ok(hit.flat().every(h => Math.abs(h - want) < want * .35 + 25), JSON.stringify(hit))
   }
 })
+test('가로줄: 이웃한 세로줄은 모두 이어짐', () => {
+  for (const n of [2, 4, 6, 12]) for (let k = 0; k < 500; k++) {
+    const rows = build(n).flat()
+    for (let c = 0; c < n - 1; c++) assert.ok(rows.includes(c), `${n}줄에서 ${c} 자리가 빔`)
+  }
+})
 test('비워 두고 눌러도 당첨 하나에 나머지는 꽝, 모두 내려가면 끝', async () => {
   const t = await open('ladder')
   assert.equal(t.press(), '사다리 만들기')

@@ -71,7 +71,7 @@ export default {
         { icon: 'repeat', tip: '지난주 불러오기', on: a.last, off: !before(s) },
         ...(s.pic ? [{ icon: 'swap', tip: '이미지를 반대쪽으로', on: () => a.side(s.side === 'left' ? 'right' : 'left') }, { icon: 'trash', tip: '이미지 빼기', on: a.drop }] : [{ icon: 'image', tip: '이미지 넣기', on: async () => a.pics(await choosePics(false)) }]),
       ],
-      right: [copyBtn(s, () => a.out(true)), ...ratios(s, a.ratio)],
+      right: [copyBtn(s, () => a.out(true)), ratios(s, a.ratio)],
       opts: [
         { label: '날짜 보이기', v: s.dates, on: dates => a.set({ dates }) },
         { label: '오늘 표시', v: s.mark, on: mark => a.set({ mark }) },

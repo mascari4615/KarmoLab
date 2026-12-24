@@ -1,11 +1,10 @@
 // 후원 계단. 바로 앞보다 한 칸 많게 후원하면 오름
-import { html, Frame, Field, Edit, Tall, useStage, px } from '../kit/ui.mjs'
+import { html, Frame, Field, Tall, useStage, px, NumEdit } from '../kit/ui.mjs'
 
 const NAME = '후원 계단'
 const comma = n => n.toLocaleString('ko-KR')
 /** 다음에 내야 하는 금액. 칸 수만 보이면 얼마인지 모름 */
 const next = v => comma((v.n + 1) * v.unit) + '원'
-const digits = t => Math.max(1, Math.min(1e6, Number(String(t).replace(/\D/g, '')) || 1))
 /** 목표에 닿으면 받기를 멈춰, 한 칸 적은 후원이 다 오른 것을 도로 내리지 않게 */
 const step = (s, n, who) => ({ ...s, n, who, best: Math.max(s.best, n), log: [...s.log, n].slice(-300), phase: s.goal && s.n < s.goal && n >= s.goal ? 'done' : s.phase === 'done' ? 'idle' : s.phase })
 
@@ -32,7 +31,7 @@ export default {
   }),
   bar: (s, a) => ({
     main: s.phase === 'open' ? { label: '마감', on: a.stop } : { label: s.n ? '이어서' : '시작', on: a.start },
-    left: [{ icon: 'reset', tip: '처음으로', on: a.reset, off: !s.n }],
+    left: [{ icon: 'reset', tip: '처음으로', on: a.reset, off: !s.log.length }],
     right: [{ word: '-1', tip: '한 칸 내리기', on: () => a.step(-1), off: !s.n }, { word: '+1', tip: '한 칸 올리기', on: () => a.step(1) }],
     opts: [
       { label: '한 칸 금액', v: s.unit, step: { min: 1, max: 1e5, by: 100, unit: '원' }, on: unit => a.set({ unit }) },
@@ -47,7 +46,7 @@ export default {
     const top = Math.max(1, ...v.log)
     const low = Math.max(0, Math.min(...(v.log.length ? v.log : [0])) - 2)
     const list = v.log.map((n, i) => ({ id: i, p: (n - low) / (top - low || 1), on: i === v.log.length - 1 }))
-    const unit = v.phase === 'idle' && html`<span class="d2">한 칸 <${Edit} value=${comma(v.unit)} on=${act && (t => act.set({ unit: digits(t) }))} max=${9} label="한 칸 금액" />원</span>`
+    const unit = v.phase === 'idle' && html`<span class="d2">한 칸 <${NumEdit} n=${v.unit} on=${act && (n => act.set({ unit: Math.max(1, n) }))} top=${1e6} max=${9} label="한 칸 금액" />원</span>`
     return html`<${Frame} cls="t-climb" flip=${v.phase === 'done'} title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${24} cls="cut" />`} say=${`다음 ${next(v)}`} side=${unit}>
       <${Tall} t=${comma(v.n)} unit="칸" list=${list} most=${S.mini ? 24 : 40} room=${v.n < 1000 ? 1 : S.mini ? .56 : .75} side=${[v.who && [v.who, S.mini ? '' : '방금'], v.best > v.n && [comma(v.best), '최고', true]]} />
     <//>`

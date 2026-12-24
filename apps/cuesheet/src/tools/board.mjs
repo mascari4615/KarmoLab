@@ -45,7 +45,7 @@ export default {
   acts: ({ get, set, sfx, owe }) => ({
     next() { const s = get(); if (s.phase === 'go') return; sfx.tick(); set(go(s.phase === 'ready' ? { ...s, list: full(s.list, s.n) } : s, Date.now())) },
     size: n => set(s => ({ ...s, n, list: s.list.length >= n ? s.list : [...s.list, ...pack(n).slice(s.list.length)], ...zero(s.men) })),
-    crew: k => set(s => ({ ...s, men: Array.from({ length: k }, (_, i) => s.men[i] ?? man('')), ...zero([]), turn: 0 })),
+    crew: k => set(s => ({ ...s, ...zero(Array.from({ length: k }, (_, i) => s.men[i] ?? man(''))) })),
     name: (i, t) => set(s => ({ ...s, men: s.men.map((x, j) => (j === i ? { ...x, t } : x)) })),
     again: () => set(s => ({ ...s, ...zero(s.men) })),
     bill: x => owe([x]),
@@ -92,10 +92,15 @@ export default {
     const title = fs => html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${20} cls="cut" style=${fs && `font-size:${u(fs)}`} />`
     // 칸 글. 말이 선 칸은 이름표 자리를 빼고 맞춤. "한 번 더" 처럼 짧은 말은 한 글자만 떨어지지 않게 한 줄로
     const tag = S.mini ? 46 : 64
+    // 칸이 낮아 이름표와 글이 함께 못 서면 이름표만. 그 칸 글은 가운데에 큼
+    const low = h - tag < (S.mini ? 60 : 96)
     const side = S.mini ? 8 : w < 200 ? w * .13 : 50
     const write = (t, H) => (/\s/.test(t.trim()) && t.replace(/\s/g, '').length < 4
       ? html`<span style=${`font-size:${u(fit(t, w - side, S.mini ? 36 : 60))};white-space:nowrap`}>${t}</span>`
       : html`<span style=${`font-size:${u(fitPara(t, w - side, H - (S.mini ? 8 : 24), { max: Math.min(S.mini ? 36 : 60, ...t.split(/\s+/).map(x => fit(x, w - side, 60)).filter(k => k >= (S.mini ? 22 : 40))), min: S.mini ? 22 : 40, lh: 1.16 }))};max-width:${u(w - side * .6)}`}>${t}</span>`)
+    // 말이 셋부터는 두 줄로. 한 줄이면 이름이 옆 칸 밑으로 들어감
+    const two = v.men.length > 2 && !S.tall
+    const dice = v.val > 0 && !ready && !rolling && html`<span class="d2">주사위 ${v.val}</span>`
     const foot = (v.men.length > 1 ? v.men.map((x, i) => [x.t || `${i + 1}번`, x.laps, i]) : [[null, m.laps, 0]])
     return html`<div class="t-board" style=${`gap:${u(gap)};grid-template:repeat(${rows},minmax(0,1fr)) / repeat(${cols},minmax(0,1fr))`}>
       ${Array.from({ length: v.n }, (_, i) => {
@@ -104,15 +109,15 @@ export default {
         const on = i === at && !ready && !rolling
         const others = v.men.flatMap((q, j) => (v.men.length > 1 && q.at === i && !(j === v.turn && v.phase === 'go') ? [j] : []))
         return html`<div key=${i} class=${'c' + (on ? ' inv' : '')} style=${`grid-area:${y + 1} / ${x + 1}${others.length ? `;padding-bottom:${u(tag)}` : ''}`} data-bleed>
-          ${write(label, h - (others.length ? tag : 0))}
+          ${!(low && others.length) && write(label, h - (others.length ? tag : 0))}
           ${others.length > 0 && html`<em>${others.map(j => html`<i key=${j}>${[...(v.men[j].t || String(j + 1))][0]}</i>`)}</em>`}</div>`
       })}
       <div class="mid" style=${`grid-area:2 / 2 / ${rows} / ${cols}`}>
-        <div class="hd">${ready ? html`<span />` : title()}<span class="d2">${v.left > 0 ? `${v.left}번 남음` : v.who}</span></div>
+        <div class="hd">${ready ? html`<span />` : title()}${v.left > 0 || v.who || !two ? html`<span class="d2">${v.left > 0 ? `${v.left}번 남음` : v.who}</span>` : dice}</div>
         <div class="now">${ready ? html`<p>${title(fit(v.title || NAME, iw, S.mini ? 110 : 230))}</p>`
           : rolling ? html`<b style=${`font-size:${u(ih * .7)}`}>${face}</b>`
-          : html`<${Text} value=${text} w=${iw} h=${ih * .58} max=${S.mini ? 120 : 230} />`}</div>
-        <div class="ft">${foot.map(([t0, laps, i]) => html`<span key=${i} class=${v.men.length > 1 && i === v.turn ? 'hit' : ''}>${v.men.length > 1 && html`<${Edit} value=${act ? v.men[i].t : t0} on=${act && (x => act.name(i, x))} def=${`${i + 1}번`} max=${8} /> `}${laps > 0 && laps + '바퀴'}</span>`)}${v.val > 0 && !ready && !rolling && html`<span class="d2">주사위 ${v.val}</span>`}</div>
+          : html`<${Text} value=${text} w=${iw} h=${ih * (two ? .38 : .58)} max=${S.mini ? 120 : 230} />`}</div>
+        <div class=${'ft' + (two ? ' two' : '')}>${foot.map(([t0, laps, i]) => html`<span key=${i} class=${v.men.length > 1 && i === v.turn ? 'hit' : ''}>${v.men.length > 1 && html`<${Edit} value=${act ? v.men[i].t : t0} on=${act && (x => act.name(i, x))} def=${`${i + 1}번`} max=${8} cls="cut" />`}${laps > 0 && laps + '바퀴'}</span>`)}${!two && dice}</div>
       </div></div>`
   },
   side: { icon: 'list', tip: '칸', auto: false },
@@ -125,12 +130,16 @@ export default {
 .t-board .c.inv { background: var(--bg); }
 .t-board em { position: absolute; left: 0; bottom: 0; display: flex; font-style: normal; font-size: 48u; }
 .t-board em i { font-style: normal; width: 1.34em; line-height: 1.34; background: var(--fg3); color: var(--bg); }
+.t-board .inv em i { background: var(--fg); }
 .mini .t-board em { font-size: 34u; }
 .t-board .mid { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 36u 50u; min-width: 0; min-height: 0; }
 .mini .t-board .mid { padding: 14u 20u; }
 .t-board .hd, .t-board .ft { display: flex; justify-content: space-between; gap: 40u; font-size: 60u; line-height: 1.2; white-space: nowrap; min-width: 0; }
+.t-board .ft > span { display: flex; gap: .25em; min-width: 0; max-width: 100%; }
+.t-board .ft .d2 { flex: none; }
 .tall .t-board .ft { flex-wrap: wrap; gap: 12u 60u; justify-content: flex-start; }
 .mini .t-board .hd, .mini .t-board .ft { font-size: 38u; gap: 20u; }
+.t-board .ft.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: start; gap: .3em .7em; }
 .t-board .now { display: grid; align-content: center; }
 .t-board .now b, .t-board .now p { font-weight: 600; letter-spacing: -.045em; line-height: 1.1; }
 .t-board .now b { line-height: .9; }
@@ -142,7 +151,8 @@ function go(s, now) {
   const m = s.men[s.turn]
   const more = s.phase === 'done' && m.at ? hop(s.list[m.at]?.t) : 0
   if (more) return { ...s, phase: 'go', at: now, val: 0, from: m.at, step: more === 'home' ? -m.at : more }
-  const turn = s.phase === 'done' ? (s.turn + 1) % s.men.length : s.turn
+  // "한 번 더" 칸이면 같은 말이 다시 굴림
+  const turn = s.phase === 'done' && !/^한\s*번\s*더/.test(s.list[m.at]?.t.trim()) ? (s.turn + 1) % s.men.length : s.turn
   const val = 1 + randInt(6)
   return { ...s, phase: 'go', at: now, val, step: val, turn, from: s.men[turn].at, ...takePaid(s) }
 }

@@ -33,3 +33,21 @@ for (const { id } of TOOLS) test(id + ': 처음 상태, 연습 채팅, 버튼을
     for (const k of t.d.save ?? []) assert.ok(k in t.d.init(t.room.get()), `${id} save ${k}`)
   }
 })
+
+test('받는 중에 제한 시간을 고치면 그 자리에서 다시 재고, 안 받을 때는 시계가 안 생김', async () => {
+  for (const { id } of TOOLS) {
+    const t = await open(id, { people: NAMES })
+    const pick = () => t.d.bar?.(t.s, t.act, t.room.get())?.opts?.find(o => o && o.label === '제한 시간' && o.seg)
+    if (!pick()) continue
+    const secs = () => pick().seg.map(x => x[0]).filter(Boolean)
+    pick().on(secs()[0])
+    assert.ok(!t.s.endsAt, id + ' 시작 전')
+    t.press(0)
+    // 레이드는 사람을 모으는 몇 초가 먼저. 그동안은 그 시계를 건드리지 않음
+    if (t.s.phase === 'gather') { const { endsAt } = t.s; pick().on(secs().at(-1)); assert.equal(t.s.endsAt, endsAt); t.tick(endsAt + 9e3) }
+    if (!t.s.endsAt || !pick()) continue
+    const now = Date.now()
+    pick().on(secs().at(-1))
+    assert.ok(Math.abs(t.s.endsAt - now - t.s.secs * 1000) < 500, `${id} ${t.s.endsAt - now}`)
+  }
+})

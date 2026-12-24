@@ -129,7 +129,7 @@ function Letter({ v, title, say }) {
   const o = { min: S.mini ? 34 : 48, lh: 1.3 }
   // 쪽마다 글자 크기가 달라지지 않게 제일 빽빽한 쪽에 맞춤
   const max = Math.min(...pages.map(t => fitPara(t, S.bw, h, { ...o, max: S.mini ? 84 : 150 })))
-  const at = pages.length > 1 && html`<span>${page + 1}/${pages.length}</span>`
+  const at = pages.length > 1 && html`<span>${page + 1} / ${pages.length}</span>`
   return html`<${Frame} area cls="t-letters" title=${S.mini ? html`<div class="cut">${name}</div>` : title} say=${say} side=${S.mini && at} left=${name} right=${at}>
     <div key=${id + '.' + page} class=${'bd pin' + (pages.length > 1 ? ' from' : '')}><${Text} value=${pages[page]} w=${S.bw} h=${h} ...${o} max=${max} /></div><//>`
 }

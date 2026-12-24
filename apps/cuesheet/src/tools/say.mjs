@@ -105,7 +105,7 @@ export default {
 .l-say .cur { background: var(--key); color: var(--on); margin: 0 -24px; padding: 0 24px; }
 .l-say li:not(.cur):hover { background: var(--fill); box-shadow: -24px 0 var(--fill), 24px 0 var(--fill); }
 .l-say .flow { grid-row: -2; display: flex; flex-direction: column-reverse; overflow-y: auto; scrollbar-width: none; padding: 40px 12px 14px; mask: linear-gradient(transparent, #000 60px); }
-.l-say .flow button { flex: none; text-align: left; padding: 6px 12px; border-radius: 8px; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.l-say .flow button { flex: none; text-align: left; padding: 6px 12px; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .l-say .flow button:hover { background: var(--fill); }
 .l-say .flow b { font-weight: 600; color: var(--fg2); margin-right: 8px; }
 `),

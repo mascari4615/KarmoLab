@@ -1,8 +1,9 @@
 // 킬내기. 점수 규칙을 단추로 만들어 두고 누르기만. 먼저 목표에 닿거나 시간이 끝날 때 앞선 쪽이 이김
-import { html, Frame, Field, Edit, Blocks, Win, Remain, Panel, IcBtn, useState, useStage, u, fit, item, px } from '../kit/ui.mjs'
+import { html, Frame, Field, Edit, Blocks, Win, Remain, Panel, IcBtn, useState, useStage, u, fit, clock, item, px } from '../kit/ui.mjs'
 import { copyText } from '../lib/clip.mjs'
 import { randInt } from '../lib/rand.mjs'
 import { norm } from '../lib/tally.mjs'
+import { short } from '../lib/crop.mjs'
 
 const HINT = i => `${i + 1}팀`
 const name = (s, i) => s.sides[i].t.trim() || HINT(i)
@@ -30,7 +31,7 @@ export default {
   demo: () => ({ title: '킬내기, 지는 쪽이 저녁', sides: [{ id: 'a', t: '새벽고래', n: 31 }, { id: 'b', t: '구름감자', n: 27 }], rules: [item('킬', { p: '1' }), item('사망', { p: '-1' }), item('치킨', { p: '5' })], goal: 40, mul: 1, secs: 0, endsAt: 0, log: [{ id: 2, side: 0, t: '킬', n: 1 }, { id: 1, side: 1, t: '치킨', n: 5 }], over: false, go: false }),
   demoPress: [900, 1900, 2700, 3700, 4500],
   demoMs: 6500,
-  view: s => ({ title: s.title, sides: s.sides, goal: s.goal, mul: s.mul, endsAt: s.endsAt, last: s.sides.map((_, i) => s.log.find(x => x.side === i) ?? null), win: s.go ? -1 : winner(s) }),
+  view: s => ({ title: s.title, sides: s.sides, goal: s.goal, mul: s.mul, secs: s.go ? 0 : s.secs, endsAt: s.endsAt, last: s.sides.map((_, i) => s.log.find(x => x.side === i) ?? null), win: s.go ? -1 : winner(s) }),
   tick: (s, now, room, act) => (s.endsAt && now >= s.endsAt ? (act.sfx.end(), { ...s, endsAt: 0, over: true }) : s),
 
   acts: ({ get, set, sfx }) => ({
@@ -67,7 +68,7 @@ export default {
     if (w !== -1) return { left, main: { label: '이어서 하기', on: () => a.set({ go: true }) }, right, opts }
     return {
       left: [...left, s.secs > 0 && !s.endsAt && !s.go && { icon: 'timer', tip: '카운트다운 시작', on: a.start }, { icon: 'flag', tip: '그만', on: a.stop, off: !s.log.length && !s.endsAt }],
-      main: s.sides.map((_, i) => ({ label: `${[...name(s, i)].slice(0, 6).join('')} ${first?.t ?? ''}`, on: () => a.hit(i, first), off: !first })),
+      main: s.sides.map((_, i) => ({ label: `${short(name(s, i), s.sides.length > 3 ? 6 : 12)} ${first?.t ?? ''}`, on: () => a.hit(i, first), off: !first })),
       right,
       opts,
     }
@@ -88,19 +89,21 @@ export default {
     const cw = S.w / (S.tall ? 1 : n) - S.pad * 2 - 8
     // 셋이 넘으면 칸이 좁아 방금 얻은 점수를 뺌. 누른 차례는 옆 판에 있음
     const last = S.tall || n < 3
-    const side = v.endsAt ? html`<${Remain} at=${v.endsAt} />` : [v.goal > 0 && `목표 ${v.goal}`, v.mul > 1 && `${v.mul}배`].filter(Boolean).join(', ')
+    // 이름은 모두 같은 크기라 그 아래 수도 한 줄에 섬
+    const name = Math.min(...v.sides.map((x, i) => fit(x.t || HINT(i), cw * (last ? .62 : 1), S.mini ? 52 : 84, S.mini ? 34 : 48)))
+    const side = v.endsAt ? html`<${Remain} at=${v.endsAt} />` : [v.goal > 0 && `목표 ${v.goal}`, v.mul > 1 && `${v.mul}배`, v.secs > 0 && clock(v.secs * 1000)].filter(Boolean).join(', ')
     return html`<${Frame} title=${title} side=${side || null}>
       <${Blocks} cols=${S.tall ? 1 : n} list=${v.sides.map((x, i) => ({
         id: x.id, v: x.n, p: v.goal ? Math.max(0, x.n) / v.goal : 0, on: lead && x.n === top,
-        t: html`<${Edit} value=${x.t} on=${act && (t => act.name(i, t))} def=${HINT(i)} max=${12} cls="cut" style=${`font-size:${u(fit(x.t || HINT(i), cw * (last ? .62 : 1), S.mini ? 52 : 84, S.mini ? 34 : 48))}`} />`,
-        note: last && v.last[i] && `${v.last[i].t} ${signed(v.last[i].n)}`,
+        t: html`<${Edit} value=${x.t} on=${act && (t => act.name(i, t))} def=${HINT(i)} max=${12} cls="cut" style=${`font-size:${u(name)}`} />`,
+        note: last && v.last[i] && html`<span style=${`font-size:min(1em,${u(Math.max(S.mini ? 34 : 48, name * .8))})`}>${v.last[i].t} ${signed(v.last[i].n)}</span>`,
         label: `${x.t || HINT(i)} 점수`,
       }))} /><//>`
   },
   css: px(`
 .kl { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .kl .g { padding: 0 12px 20px 24px; font-size: 17px; font-weight: 600; }
-.kl .g > div { display: grid; grid-template-columns: minmax(0, 1fr) 46px repeat(var(--n), minmax(38px, 64px)) 32px; align-items: center; gap: 4px; min-height: 56px; }
+.kl .g > div { display: grid; grid-template-columns: minmax(60px, 1fr) 46px repeat(var(--n), minmax(38px, 64px)) 32px; align-items: center; gap: 4px; min-height: 56px; }
 .kl .g > .hd { min-height: 32px; color: var(--fg2); font-size: 14px; text-align: center; }
 .kl .g input { min-width: 0; width: 100%; height: 44px; }
 .kl .g input + input { color: var(--fg2); }

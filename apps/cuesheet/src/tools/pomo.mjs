@@ -37,7 +37,7 @@ export default {
       { label: '자동으로 넘기기', v: s.auto, on: auto => a.set({ auto }) },
     ],
   }),
-  line(v) { const all = secs(v) * 1000; const left = v.phase === 'run' ? Math.max(0, v.endsAt - Date.now()) : v.left ?? all; return [{ t: v.mode === 'work' ? v.title.trim() || NAME.work : NAME[v.mode], v: clock(left), p: v.mode === 'work' ? 1 - left / all : null }] },
+  line(v) { const all = secs(v) * 1000; const left = v.phase === 'run' ? Math.max(0, v.endsAt - Date.now()) : v.left ?? all; return [{ t: v.mode === 'work' ? v.title.trim() || NAME.work : NAME[v.mode], v: clock(left), p: v.mode === 'work' ? Math.max(0, 1 - left / all) : null }] },
   Stage({ v, act }) {
     const now = useNow(v.phase === 'run', 100)
     const all = secs(v) * 1000
@@ -47,7 +47,7 @@ export default {
     const still = v.phase === 'pause'
     return html`<${Frame} title=${html`<${Field} v=${v} act=${act} k=title def=${TITLE} max=${40} cls="cut" />`} side=${html`<span class=${still ? 'd2' : ''}>${still ? '멈춤' : NAME[v.mode]}</span>`}>
       <${BigTime} t=${clock(left)} min cls=${still ? 'd2' : ''} secs=${secs(v)} on=${v.phase === 'idle' && act && (n => act.set({ [v.mode]: Math.max(1, Math.min(MOST[v.mode], Math.round(n / 60))) }))}
-        foot=${html`<${Segs} n=${v.every} at=${Math.min(v.done, v.every)} p=${work ? 1 - left / all : 0} />`} />
+        foot=${html`<${Segs} n=${v.every} at=${Math.min(v.done, v.every)} p=${work ? Math.max(0, 1 - left / all) : 0} />`} />
     <//>`
   },
   css: bigCss,

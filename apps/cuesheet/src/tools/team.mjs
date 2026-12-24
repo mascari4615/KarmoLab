@@ -61,7 +61,7 @@ export default {
     useFlip(root, v.teams)
     const title = html`<${Field} v=${v} act=${act} k=title def="팀 나누기" max=${30} cls="cut" />`
     if (v.phase === 'idle') return html`<${Frame} cls="t-team" title=${title} side=${v.all ? v.all + '명' : ''}>
-      <${Wall} names=${v.bench.map(p => p.t)} w=${S.bw} h=${S.bh - (S.mini ? 40 : 100)} />
+      <${Wall} names=${v.bench.map(p => p.t)} total=${v.all} w=${S.bw} h=${S.bh - (S.mini ? 40 : 100)} />
       ${!v.bench.length && act && html`<p class="d3" style=${`font-size:${u(S.mini ? 40 : 68)};margin-top:${u(60)}`}>명단이 비어 있음</p>`}
     <//>`
     const n = v.teams.length

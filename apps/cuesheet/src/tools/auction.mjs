@@ -1,5 +1,5 @@
 // 팀장 경매. 선수를 한 명씩 올리고, 팀장이 부른 값을 스트리머가 누름
-import { html, Frame, Fill, Field, Edit, TimeEdit, Rows, Split, Big, Num, Remain, Wall, fitWall, Panel, Listing, Opt, Seg, Icon, u, fit, clock, useStage, useState, useRef, useFrame, useList, item, px } from '../kit/ui.mjs'
+import { html, Frame, Fill, Field, Edit, TimeEdit, Rows, Split, Big, Num, Remain, Wall, fitWall, Panel, Listing, Opt, Seg, Icon, u, fit, clock, useStage, useState, useRef, useFrame, useList, item, px, readCount } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import { plain } from '../lib/words.mjs'
@@ -10,7 +10,7 @@ const SAMPLE = ['겨울딸기 탑 라이너', '라면참새 정글', '노을젤�
   .map((x, i) => ({ id: 'x' + i, t: x.split(' ')[0], pos: x.slice(x.indexOf(' ') + 1) }))
 const won = n => Number(n).toLocaleString('ko-KR')
 const wide = (t, tight = -.045) => width100(String(t), 600, tight) / 100
-const digits = t => Math.min(9999999, +String(t ?? '').replace(/\D/g, '') || 0)
+const digits = t => readCount(t ?? '', 9999999)
 const named = a => a.filter(x => x.t.trim())
 const uniq = a => { const seen = new Set(); return a.filter(x => { const k = plain(x.t) || x.t; return !seen.has(k) && seen.add(k) }) }
 
@@ -267,10 +267,10 @@ export default {
 .t-auction .pool.d3 .wall { color: inherit; }
 .t-auction .winr .to { display: flex; justify-content: space-between; align-items: baseline; gap: 48u; letter-spacing: -.045em; line-height: 1.1; }
 .t-auction .to b { font-weight: 600; }
-.t-auction .cols { position: absolute; inset: 56u 0 0; display: grid; align-content: start; row-gap: 40u; }
+.t-auction .cols { position: absolute; inset: 56u 0 -60u; display: grid; align-content: start; row-gap: 40u; }
 .t-auction .cols.long { overflow-y: auto; scrollbar-width: none; mask: linear-gradient(#000 calc(100% - 70u), transparent); }
 .t-auction .cols > div { min-width: 0; }
-.t-auction h2 { font-weight: 600; padding-bottom: .24em; border-bottom: max(2px, 4u) solid var(--fg); line-height: 1.2; }
+.t-auction h2 { font-weight: 600; letter-spacing: -.03em; padding-bottom: .24em; border-bottom: max(2px, 4u) solid var(--fg); line-height: 1.2; }
 .t-auction .cols p { display: flex; justify-content: space-between; align-items: center; gap: 16u; letter-spacing: -.03em; }
 .t-auction .cols p + p { border-top: var(--hair) solid var(--line); }
 .t-auction .cols p b { font-weight: 600; color: var(--fg2); }
@@ -308,7 +308,7 @@ function Ready({ v, act, title }) {
   const wall = (w, h) => {
     const rowH = S.tall ? 0 : Math.min(big / .58, h / Math.max(1, n / cols))
     const top = Math.max(0, (rowH - fitWall(v.names, w, h - rowH * .2, most) * 1.12) / 2)
-    return html`<div class=${'pool' + (v.count ? '' : ' d3')} style=${`top:${u(top)}`}><${Wall} names=${v.names} w=${w} h=${h - top} max=${most} /></div>`
+    return html`<div class=${'pool' + (v.count ? '' : ' d3')} style=${`top:${u(top)}`}><${Wall} names=${v.names} total=${v.count || v.names.length} w=${w} h=${h - top} max=${most} /></div>`
   }
   return html`<${Frame} area cls="t-auction" title=${title} side=${html`<${TimeEdit} secs=${v.secs} on=${act?.time} />`} right=${v.count > 0 && `선수 ${v.count}명`}>
     <${Split} at=${S.tall ? Math.min(.72, n * .11) : .5} a=${(w, h) => html`<${Rows} rows=${rows} w=${w} h=${h} cols=${cols} gap=${64} max=${big} edit=${{ max: 14 }} add=${add && L.add} />`} b=${cols < 2 && (act || v.count > 0) && wall} />
@@ -378,14 +378,20 @@ function Teams({ v, title }) {
   const box = (S.bw - (cols - 1) * gap) / cols
   const most = Math.max(1, ...v.teams.map(t => t.got.length))
   const lo = S.mini ? 34 : 48
-  const room = (S.bh - 56 - (lines - 1) * 40) / lines
+  const top = S.mini ? 24 : 56
+  const room = (S.bh - top + (S.mini ? 0 : 60) - (lines - 1) * 40) / lines
   const head = Math.max(lo, Math.min(84, box * .24, room * .18))
-  const rowH = Math.max(lo * 1.3, Math.min(S.mini ? 72 : 128, (room - head * 1.5) / most))
+  const rowH = Math.max(lo * 1.15, Math.min(S.mini ? 72 : 128, (room - head * 1.5) / most))
+  const show = Math.max(1, Math.floor((room - head * 1.5) / rowH + .01))
   const fs = Math.max(lo, Math.min(rowH * .58, S.mini ? 46 : 72, box / 7.2))
   const cost = box > lo * 7.2
-  const top = Math.max(...v.teams.flatMap(t => t.got.map(x => x.n)))
-  return html`<${Frame} cls="t-auction" title=${title}><div class=${'cols' + ((rowH * most + head * 1.5 + 40) * lines - 40 > S.bh - 50 ? ' long' : '')} style=${`grid-template-columns:repeat(${cols},minmax(0,1fr));column-gap:${u(gap)}`}>${v.teams.map(t => html`<div key=${t.id}>
+  const best = Math.max(...v.teams.flatMap(t => t.got.map(x => x.n)))
+  return html`<${Frame} cls="t-auction" title=${title}><div class=${'cols' + (S.edit && most > show ? ' long' : '')} style=${`top:${u(top)};grid-template-columns:repeat(${cols},minmax(0,1fr));column-gap:${u(gap)}`}>${v.teams.map(t => {
+    // 방송 화면은 굴릴 수 없으니 다 못 놓으면 마지막 자리는 남은 수
+    const some = S.edit || t.got.length <= show ? t.got : t.got.slice(0, show - 1)
+    return html`<div key=${t.id}>
     <h2 style=${`font-size:${u(head)}`}><div class="cut" style=${`font-size:${u(fit(t.t, box, head, lo, 600, -.03))}`}>${t.t}</div></h2>
-    ${t.got.map(x => html`<p key=${x.id} style=${`height:${u(rowH)};font-size:${u(fs)}`}><span class="cut" style=${`font-size:${u(fit(x.t, box - (cost ? wide(won(x.n), -.03) * fs + 28 : 0), fs, lo, 600, -.03))}`}>${x.t}</span>${cost && html`<b class=${x.n === top ? 'top' : ''}>${won(x.n)}</b>`}</p>`)}
-  </div>`)}</div><//>`
+    ${some.map(x => html`<p key=${x.id} style=${`height:${u(rowH)};font-size:${u(fs)}`}><span class="cut" style=${`font-size:${u(fit(x.t, box - (cost ? wide(won(x.n), -.03) * fs + 28 : 0), fs, lo, 600, -.03))}`}>${x.t}</span>${cost && html`<b class=${x.n === best ? 'top' : ''}>${won(x.n)}</b>`}</p>`)}
+    ${some !== t.got && html`<p key="more" class="d2" style=${`height:${u(rowH)};font-size:${u(fs)}`}>외 ${t.got.length - some.length}명</p>`}
+  </div>` })}</div><//>`
 }

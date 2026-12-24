@@ -132,7 +132,7 @@ test('공지 이미지: 비율과 표시는 일정표와 같고, 방송에는 �
   assert.equal(when('12/27', now).t, '12월 27일 (일)')
   assert.equal(when(when('12/27', now).t, now).t, '12월 27일 (일)', '다듬은 글을 다시 읽어도 같음')
   const t = await open('post')
-  assert.deepEqual(t.bar().right.map(x => x.word).filter(Boolean), ['글 복사', '가로', '세로', '정사각'])
+  assert.deepEqual(t.bar().right.flatMap(x => x.set ?? x).map(x => x.word).filter(Boolean), ['글 복사', '가로', '세로', '정사각'])
   t.act.set({ said: { k: 'save', at: Date.now() } })
   assert.equal(t.bar().main.label, '저장됨')
   assert.ok(!('said' in t.view))

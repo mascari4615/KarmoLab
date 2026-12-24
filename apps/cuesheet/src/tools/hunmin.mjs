@@ -1,11 +1,12 @@
 // 훈민정음. 초성에 맞는 단어를 채팅이 겹치지 않게 쌓음
 import { html, Frame, Edit, Num, Rows, Split, Remain, Panel, IcBtn, clock, u, fit, fitWall, useState, useStage, px } from '../kit/ui.mjs'
 import { width100 } from '../lib/fit.mjs'
+import { fitCount } from '../lib/crop.mjs'
 import { readCho, wordsIn } from '../lib/hunmin.mjs'
 import { ranking } from '../lib/score.mjs'
 import { randInt } from '../lib/rand.mjs'
 import DATA from '../data/hunmin.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const TOP = 2000
 const SHOW = 160    // 단어 벽에 보낼 수. 가장 작은 글자로도 이만큼은 못 보임
@@ -67,7 +68,7 @@ export default {
   bar(s, a) {
     const opts = [
       { label: '무작위 초성', v: s.len, seg: [[2, '둘'], [3, '셋']], on: a.len },
-      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '60초'], [120, '2분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '60초'], [120, '2분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) },
     ]
     if (s.phase === 'ask') return { left: [{ icon: 'shuffle', tip: '다른 초성', on: a.mix }], main: { label: '시작', on: a.start }, opts }
     if (s.phase === 'open') return { left: [{ icon: 'reset', tip: '처음으로', on: a.back }], main: { label: '마감', on: a.close }, opts }
@@ -86,9 +87,11 @@ export default {
     const h = S.ah - head - (S.mini ? 26 : 56)
     const lo = S.mini ? 34 : 48
     const fs = full ? 0 : fitWall(v.words, S.bw * .98, h - (S.mini ? 6 : 14), S.mini ? 64 : 116, lo)
+    // 넘치면 온 줄까지만
+    const k = fs > lo ? v.n : fitCount(v.words.map(t => width100(t, 600, -.03) / 100), S.bw, h, fs, v.n)
     return html`<${Frame} area cls="t-hunmin" title="훈민정음" say="채팅에 단어" side=${!ask && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`} right=${v.n > 0 && html`<${Num} v=${v.n} />개`}>
       <div class="cho" onfocusin=${e => e.target.select?.()} onClick=${e => e.target.select?.()} style=${`height:${u(head)};font-size:${u(full ? big : head / .8)}`}>${ask && act ? html`<${Cho} v=${v} act=${act} />` : html`<span>${v.cho}</span>`}</div>
-      ${!full && html`<div class=${'wall' + (fs <= lo ? ' long' : '')} style=${`height:${u(h)};font-size:${u(fs)}`}>${v.words.map((w, i) => (act ? html`<button type="button" key=${w} class=${i ? '' : 'k'} aria-label=${w + ' 빼기'} onClick=${() => act.drop(w)}>${w}</button>` : html`<span key=${w} class=${i ? '' : 'k'}>${w}</span>`))}</div>`}
+      ${!full && html`<div class="wall" style=${`height:${u(h)};font-size:${u(fs)}`}>${v.words.slice(0, k).map((w, i) => (act ? html`<button type="button" key=${w} class=${i ? '' : 'k'} aria-label=${w + ' 빼기'} onClick=${() => act.drop(w)}>${w}</button>` : html`<span key=${w} class=${i ? '' : 'k'}>${w}</span>`))}${k < v.n && html`<span key="more">외 ${(v.n - k).toLocaleString('ko-KR')}개</span>`}</div>`}
     <//>`
   },
   css: px(`

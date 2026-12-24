@@ -68,7 +68,7 @@ export default {
     left: s.phase === 'open' ? [{ icon: 'reset', tip: '처음으로', on: a.again }] : [],
     opts: [{ label: '한 사람', v: s.rule, seg: [['once', '한 번'], ['wait', '3초마다'], ['free', '계속']], on: rule => a.set({ rule }) }],
   }),
-  line: v => (v.phase === 'done' ? [{ t: v.who || '정답', v: v.ans, on: true }] : [v.phase === 'open' && v.last && { t: v.last.t, v: ko(v.last.n) + (v.last.up ? ' 업' : ' 다운') }, { v: v.phase !== 'open' ? `${ko(v.lo)} ~ ${ko(v.hi)}` : v.a === v.b ? ko(v.a) : `${ko(v.a)} ~ ${ko(v.b)}`, on: true }]),
+  line: v => (v.phase === 'done' ? [{ t: v.who || '정답', v: ko(v.ans), on: true }] : [v.phase === 'open' && v.last && { t: v.last.t, v: ko(v.last.n) + (v.last.up ? ' 업' : ' 다운') }, { v: v.phase !== 'open' ? `${ko(v.lo)} ~ ${ko(v.hi)}` : v.a === v.b ? ko(v.a) : `${ko(v.a)} ~ ${ko(v.b)}`, on: true }]),
 
   Stage({ v, act, s }) {
     const S = useStage()
@@ -99,7 +99,7 @@ export default {
         ${row1(html`${cell(a, 'lo', '가장 작은 수')}${!one && !two && html`<i>~</i>${cell(b, 'hi', '가장 큰 수')}`}`)}
         <i class="rng" style=${`height:${u(band)};margin-block:${u(gap + dip)} ${u(gap)}`}><s style=${`left:${Math.max(0, Math.min(1 - wide, (a - v.lo) / span)) * 100}%;width:${wide * 100}%`} /></i>
         ${two && row1(cell(b, 'hi', '가장 큰 수'))}
-        <p style=${`font-size:${u(row * .9)};height:${u(row)};${two ? `margin-top:${u(gap + dip)}` : ''}`}>${ready ? '채팅에 숫자' : v.last && html`<span class="cut" style=${`font-size:${u(name)}`}>${v.last.t}</span><b>${ko(v.last.n)}</b><b class="w">${v.last.up ? '업' : '다운'}</b>`}</p>
+        <p style=${`font-size:${u(row * .9)};height:${u(row)};${two ? `margin-top:${u(gap + dip)}` : ''}`}>${ready ? '시작하면 채팅에 숫자' : v.last && html`<span class="cut" style=${`font-size:${u(name)}`}>${v.last.t}</span><b>${ko(v.last.n)}</b><b class="w">${v.last.up ? '업' : '다운'}</b>`}</p>
       </div>
     <//>`
   },

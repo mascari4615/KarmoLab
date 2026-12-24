@@ -3,6 +3,7 @@ import { html, Frame, Edit, Field, Win, u, fit, useStage, item, px } from '../ki
 import { shuffle } from '../lib/rand.mjs'
 import { SIZES, place, rounds, current } from '../lib/bracket.mjs'
 import { lastTeams, filled, toScore } from '../lib/match.mjs'
+import { short } from '../lib/crop.mjs'
 
 const HINT = ['새벽고래', '구름감자', '겨울딸기', '라면참새', '노을젤리', '고요한펭귄', '졸린너구리', '민트수달']
 const MOST = SIZES.at(-1)
@@ -30,11 +31,13 @@ export default {
       fill: () => set(s => ({ ...s, ...filled(shuffle(room.get().people.filter(x => x.t.trim())).slice(0, MOST).map(x => x.t)) })),
       teams() { const r = lastTeams(room.get()); if (r) set(s => ({ ...s, ...filled(r.names) })) },
       mix: () => set(s => ({ ...s, ...filled(shuffle(named(s.slots).map(x => x.t)), s.slots.length) })),
-      /** 둘도 안 쓰고 시작하면 예시 이름이 들어감 */
+      /** 둘도 안 쓰고 시작하면 예시 이름이 들어감. 아래 절반이 비었으면 그만큼 줄여 네 명이 8강을 하지 않게 */
       start() {
         set(s => {
           const own = named(s.slots).map(x => x.t)
-          return { ...s, ...(own.length > 1 ? {} : filled([...own, ...HINT.filter(t => !own.includes(t))].slice(0, Math.min(GROUP, s.slots.length)), s.slots.length)), wins: [], on: true, end: false, page: null }
+          let { slots } = own.length > 1 ? s : filled([...own, ...HINT.filter(t => !own.includes(t))].slice(0, Math.min(GROUP, s.slots.length)), s.slots.length)
+          while (slots.length > SIZES[0] && !named(slots.slice(slots.length / 2)).length) slots = slots.slice(0, slots.length / 2)
+          return { ...s, slots, wins: [], on: true, end: false, page: null }
         })
         sfx.pop()
       },
@@ -77,7 +80,7 @@ export default {
     const turn = last > 0 && !s.end ? [{ icon: 'left', tip: '앞 묶음', on: () => a.page(at - 1), off: at < 1 }, { icon: 'right', tip: '다음 묶음', on: () => a.page(at + 1), off: at >= last }] : []
     const opts = [{ label: '크기', v: s.slots.length, seg: SIZES.map(n => [n, n + '강']), on: a.size }, ...fills]
     if (s.end) return { main: { label: '대진표 보기', on: () => a.set({ end: false }) }, left: [back], opts }
-    if (c) return { main: [0, 1].map(k => ({ label: R[c.r][c.m * 2 + k].t + ' 승', on: () => a.win(c.r, c.m, k) })), left: [back], right: [...turn, { word: '점수판', tip: '이 경기로', on: a.score }], opts }
+    if (c) return { main: [0, 1].map(k => ({ label: short(R[c.r][c.m * 2 + k].t, 12) + ' 승', on: () => a.win(c.r, c.m, k) })), left: [back], right: [...turn, { word: '점수판', tip: '이 경기로', on: a.score }], opts }
     if (on) return { main: { label: '새 대진표', on: a.clear }, left: [{ icon: 'trophy', tip: '우승', on: () => a.set({ end: true }), off: !R.at(-1)[0] }], right: turn, opts }
     const main = names ? null : teams ? { label: '팀으로 채우기', on: a.teams } : people > 1 ? { label: people > MOST ? `명단에서 ${MOST}명 뽑기` : '명단으로 채우기', on: a.fill } : null
     return { main: main ?? { label: '시작', on: a.start }, left: [{ icon: 'shuffle', tip: '섞기', on: a.mix, off: names < 2 }], right: turn, opts }

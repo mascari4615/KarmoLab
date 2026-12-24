@@ -1,7 +1,7 @@
 // 투표. 채팅에 번호나 이름을 치면 한 표
 import { html, Frame, Field, TimeEdit, Num, Remain, Rows, u, fit, useStage, useList, item, items, px } from '../kit/ui.mjs'
 import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { toDraw } from '../lib/hand.mjs'
 import { blanks } from '../lib/eg.mjs'
 
@@ -43,7 +43,7 @@ export default {
 
   acts: ({ get, set, room, go, sfx }) => ({
     opts: opts => set({ opts }),
-    secs: secs => set({ secs }),
+    secs: secs => set(retime(get().phase === 'open', secs)),
     start() { const s = get(); const opts = filled(s); if (opts.length > 1) set({ opts, votes: {}, names: {}, phase: 'open', hide: false, endsAt: s.secs ? Date.now() + s.secs * 1000 : 0 }) },
     close() { set({ phase: 'done', hide: false }); sfx.hit() },
     more() { const s = get(); set({ endsAt: Math.max(Date.now(), s.endsAt) + 30e3 }) },

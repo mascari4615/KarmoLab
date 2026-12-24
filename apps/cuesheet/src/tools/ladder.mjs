@@ -11,8 +11,11 @@ export function build(n) {
   const lines = []
   // 이웃 바꾸기로 정렬. 바꾼 자리가 가로줄 하나
   for (let round = 0; round < n; round++) for (let i = (round + 1) % 2; i + 1 < n; i += 2) if (cur[i] > cur[i + 1]) { [cur[i], cur[i + 1]] = [cur[i + 1], cur[i]]; lines.push(i) }
-  // 같은 자리에 두 줄을 더하면 도착은 그대로고 모양만 복잡해짐
-  for (let k = 0; k < Math.max(2, n - 2); k++) { const at = randInt(lines.length + 1); const c = randInt(n - 1); lines.splice(at, 0, c, c) }
+  // 같은 자리에 두 줄을 더하면 도착은 그대로고 모양만 복잡해짐. 이웃과 안 이어진 세로줄은 누르기 전에 답이 보이므로 빈 칸부터
+  const pair = c => lines.splice(randInt(lines.length + 1), 0, c, c)
+  const empty = [...Array(n - 1).keys()].filter(c => !lines.includes(c))
+  empty.forEach(pair)
+  for (let k = empty.length; k < Math.max(2, n - 2); k++) pair(randInt(n - 1))
   // 겹치지 않는 줄은 같은 높이에
   const rows = []
   for (const c of lines) {

@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { open } from './room.mjs'
-import { ASK } from '../src/tools/lines.mjs'
+import { ASK, keep } from '../src/tools/lines.mjs'
 
 const list = ts => ts.map((t, i) => ({ id: 'l' + i, t }))
 
@@ -37,4 +37,13 @@ test('100문 100답: 백 줄, 겹치지 않음', () => {
   assert.equal(ASK.length, 100)
   assert.equal(new Set(ASK).size, 100)
   assert.ok(!/사고 |까닭|가운데|컨텐츠|엠비티아이/.test(ASK.join('\n')))
+})
+test('앞줄을 빼거나 더해도 지금 줄은 그대로', async () => {
+  const l = list(['하나', '둘', '셋', '넷'])
+  const r = await open('lines', { state: { list: l, at: 2 } })
+  const now = to => { r.act.set(keep(r.s, to)); return r.view.now }
+  assert.equal(now(l.slice(1)), '셋')
+  assert.equal(now(l), '셋')
+  assert.equal(now(l.filter(x => x.t !== '셋')), '넷')
+  assert.equal(now([]), '')
 })

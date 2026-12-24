@@ -4,7 +4,7 @@ import { word } from '../lib/cloud.mjs'
 import { plain } from '../lib/words.mjs'
 import { randInt } from '../lib/rand.mjs'
 import ASK from '../data/feud.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 import { width100 } from '../lib/fit.mjs'
 
 const pick = old => { const l = ASK.map(x => x[0]).filter(q => q !== old); return l[randInt(l.length)] }
@@ -24,7 +24,7 @@ export function find(board, guess) {
 
 export default {
   id: 'feud',
-  // board [{ k, t, n, open }], miss 틀린 수, life 틀려도 되는 수
+  // board [{ k, t, n, open }], miss 틀린 수, life 기회. 다 틀리면 끝
   init: () => ({ title: ASK[0][0], phase: 'idle', secs: 60, endsAt: 0, said: {}, board: [], size: 6, life: 3, miss: 0, last: '' }),
   demo: () => ({ title: ASK[0][0], phase: 'play', secs: 60, endsAt: 0, said: {}, size: 6, life: 3, miss: 1, last: '', board: ASK[0][1].split(' / ').slice(0, 6).map((t, i) => ({ k: plain(t), t, n: [41, 27, 15, 9, 6, 3][i], open: i === 1 || i === 3 })) }),
   demoPress: [4200],
@@ -63,9 +63,9 @@ export default {
   key(e, a, s) { const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code); if (m && s.phase !== 'ask') a.open(m[1] - 1) },
   bar(s, a) {
     const opts = [
-      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '1분'], [120, '2분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[30, '30초'], [60, '1분'], [120, '2분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'ask', secs)) },
       { label: '답 몇 개', v: s.size, step: { min: 3, max: 8 }, on: size => a.set({ size }) },
-      { label: '틀려도 되는 수', v: s.life, step: { min: 1, max: 9 }, on: life => a.set({ life }) },
+      { label: '기회', v: s.life, step: { min: 1, max: 9 }, on: life => a.set({ life }) },
     ]
     if (s.phase === 'ask') return { main: { label: '마감', on: a.close }, opts }
     if (s.phase === 'play') return { main: { label: '모두 열기', on: a.all }, opts }
@@ -113,14 +113,14 @@ function head(v, S) {
     side: play && html`<span class="lf" aria-label="남은 기회">${show && html`<s>${v.last}</s>`}${Array.from({ length: v.life }, (_, i) => html`<i class=${i < v.life - v.miss ? '' : 'x'} />`)}</span>`,
   }
 }
-/** 연 답의 띠 길이. 짧아도 이름은 다 덮고, 길어도 오른쪽 수 앞에서 멈춤 */
+/** 연 답의 띠 길이. 연 이름을 모두 덮는 데서 시작해 1등과 견준 만큼 길어짐. 길어도 오른쪽 수 앞에서 멈춤 */
 function span(x, S, two, h, list) {
   const row = h / Math.ceil(list.length / (two ? 2 : 1))
   const fs = Math.min(row * .56, S.mini ? 72 : S.tall ? 190 : 150)
   const [w, side] = two ? [(S.bw - (S.mini ? 56 : 72)) / 2 + (S.mini ? 39 : 50), S.mini ? 20 : 25] : [S.w, S.pad]
-  const em = t => (width100(String(t), 600, -.03) * fs) / 100
-  const hi = 1 - (side + Math.max(...list.map(y => em(y.n ?? ''))) + fs * .4) / w
-  const lo = Math.min(hi, (side + fs * 1.5 + em(x.t)) / w)
+  const most = k => Math.max(...list.map((y, i) => (i ? (width100(String(y[k] ?? ''), 600, -.03) * fs) / 100 : 0)))
+  const hi = 1 - (side + most('n') + fs * .4) / w
+  const lo = Math.min(hi * .92, (side + fs * 1.5 + most('t')) / w)
   return lo + (hi - lo) * x.p
 }
 function close(s) { const board = top(s.said, s.size).map(x => ({ ...x, open: false })); return { ...s, phase: board.length ? 'play' : 'idle', endsAt: 0, board } }

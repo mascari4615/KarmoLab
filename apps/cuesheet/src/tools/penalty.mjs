@@ -5,12 +5,13 @@ import { effect } from '../lib/effect.mjs'
 const NAME = '벌칙'
 const HINT = '냥체 5분'
 const LINGER = 5000   // 끝난 것이 화면에 남는 시간
-/** "냥체 5분" 을 { t, sec } 로. 시간이 없으면 5분, 이름이 없으면 벌칙 */
+/** "냥체 5분", "10분 동안 존댓말" 을 { t, sec } 로. 시간이 없으면 5분, 이름이 없으면 벌칙 */
 export function read(text) {
-  const t = text.trim()
+  // 룰렛에서 온 "+5분" 은 더하기가 아니라 그만큼 하기
+  const t = text.trim().replace(/^\+\s*(?=\d)/, '')
   if (!t) return null
   const e = effect(t)
-  if (e?.hold) return { t: e.hold, sec: e.sec }
+  if (e?.hold) return { t: e.hold, sec: e.sec || 300 }
   const sec = readTime(t)
   return sec ? { t: NAME, sec } : { t, sec: 300 }
 }
@@ -42,6 +43,8 @@ export default {
     const next = end || list.length !== s.list.length ? { ...s, list: list.map(x => (x.endsAt && now >= x.endsAt ? { ...x, left: 0, endsAt: 0, over: now } : x)) } : s
     return settle(next, now)
   },
+  // 멈춤을 되돌리면 멈췄던 데서부터 이어서. 그새 지난 시간은 안 셈
+  undo: (back, cur) => (back.run && !cur.run ? settle({ ...cur, run: true }, Date.now()) : back),
   acts: ({ get, set }) => {
     const put = f => set(s => settle(f(s), Date.now()))
     return {

@@ -6,7 +6,7 @@ import { randInt, shuffle } from '../lib/rand.mjs'
 import { cmd, plain } from '../lib/words.mjs'
 import { ART } from '../data/art.mjs'
 import LINES from '../data/caption.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const MAX = 300
 /** 웃음. ㅋ 두 번, ㅎ 세 번부터 */
@@ -38,7 +38,7 @@ export default {
     const n = count(c)
     const best = Math.max(...s.run.map(id => count(s.caps.find(x => x.id === id) ?? {})))
     // 띠는 제목을 쓴 사람 수에 견줌. 첫 제목이 한 명만 웃어도 가득 차지 않게
-    v.cur = { id: c.id, t: c.t, n, ...(phase === 'done' ? { who: c.who, win: n === best } : { p: n / Math.max(5, best, s.caps.length) }) }
+    v.cur = { id: c.id, t: c.t, n, ...(phase === 'done' ? { who: c.who, win: n > 0 && n === best } : { p: n / Math.max(5, best, s.caps.length) }) }
     return v
   },
   open: s => s.phase === 'ask' || s.phase === 'judge',
@@ -80,9 +80,9 @@ export default {
     const pic = { word: '이미지 바꾸기', tip: '끌어 놓거나 붙여넣어도 됨', on: () => choose(a) }
     const back = { icon: 'reset', tip: '처음으로', on: a.back }
     const opts = [
-      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [180, '3분'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[60, '1분'], [180, '3분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'ask', secs)) },
       { label: '심사할 제목', v: s.pickN, step: { min: 2, max: 20 }, on: pickN => a.set({ pickN }) },
-      { label: '제목마다 (초)', v: s.each, step: { min: 5, max: 30 }, on: each => a.set({ each }) },
+      { label: '제목마다', v: s.each, step: { min: 5, max: 30, unit: '초' }, on: each => a.set({ each }) },
     ]
     if (s.phase === 'ask') return { left: [back], main: { label: '심사 시작', on: a.judge, off: !s.caps.length }, opts }
     if (s.phase === 'judge') return { left: [back], main: { label: s.k + 1 < s.run.length ? '다음 제목' : '우승 보기', on: a.step }, opts }
@@ -93,7 +93,7 @@ export default {
   Side: ({ s, act, close }) => (s.phase === 'ready' ? html`<${Panel} title="이미지" close=${close}>
     <ul class="lst t-caps">${!ART.some(([, pic]) => pic === s.pic) && s.pic && html`<li class="cur"><i><${Pic} id=${s.pic} /></i>내 이미지</li>`}${ART.map(([t, pic]) => html`<li key=${t} class=${s.pic === pic ? 'cur' : ''}><i><img src=${pic} alt="" /></i><button type="button" class="txtb" onClick=${() => act.pic(pic)}>${t}</button></li>`)}</ul><//>`
     : html`<${Panel} title="제목" n=${s.caps.length} close=${close}><ul class="lst">
-    ${(s.phase === 'done' ? s.run.map(id => s.caps.find(c => c.id === id)).filter(Boolean).sort((a, b) => count(b) - count(a)) : s.caps).slice(0, 120).map(c => html`<li key=${c.id} class=${s.run[s.k] === c.id ? 'cur' : ''}><button type="button" class="txtb" onClick=${() => (s.phase === 'done' ? act.see(c.id) : act.star(c.id))}>${c.t}${s.phase === 'done' ? html`<small>${c.who}, ${count(c)}명</small>` : c.star && html`<small>심사에 넣음</small>`}</button>${s.phase === 'ask' && html`<${IcBtn} n="close" aria-label="빼기" on=${() => act.drop(c.id)} />`}</li>`)}</ul><//>`),
+    ${(s.phase === 'done' ? s.run.map(id => s.caps.find(c => c.id === id)).filter(Boolean).sort((a, b) => count(b) - count(a)) : s.caps).slice(0, 120).map(c => html`<li key=${c.id} class=${s.run[s.k] === c.id ? 'cur' : ''}><button type="button" class="txtb" disabled=${s.phase === 'judge'} style="opacity:1" onClick=${() => (s.phase === 'done' ? act.see(c.id) : act.star(c.id))}>${c.t}${s.phase === 'done' ? html`<small>${c.who}, ${count(c)}명</small>` : c.star && html`<small>심사에 넣음</small>`}</button>${s.phase === 'ask' && html`<${IcBtn} n="close" aria-label="빼기" on=${() => act.drop(c.id)} />`}</li>`)}</ul><//>`),
 
   Stage({ v, act }) {
     const S = useStage()

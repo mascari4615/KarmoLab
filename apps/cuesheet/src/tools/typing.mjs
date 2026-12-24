@@ -66,7 +66,7 @@ export default {
     const opts = [
       { label: '몇 명까지', v: s.size, seg: [[3, '3'], [5, '5'], [10, '10']], on: a.size },
       { label: '띄어쓰기와 부호 무시', v: s.loose, on: loose => a.set({ loose }) },
-      { label: '방송 지연 (초)', v: s.lag, step: { min: 0, max: 20 }, on: lag => a.set({ lag }) },
+      { label: '방송 지연', v: s.lag, step: { min: 0, max: 20, unit: '초' }, on: lag => a.set({ lag }) },
     ]
     if (s.phase === 'idle') return { main: { label: '시작', on: () => a.start() }, opts }
     if (s.phase === 'done') return { left: [{ icon: 'reset', tip: '처음으로', on: a.back }], main: { label: '다음 문장', on: () => a.start() }, opts }

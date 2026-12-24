@@ -40,7 +40,7 @@ export default {
   say: (s, rnd, uid) => 글 | null, rate, // 연습 채팅이 칠 말, 초당 몇 줄
   tick: (s, now, room, act) => 상태,     // 0.1초마다. 시각은 늘 절대값으로 저장해 두고 비교
   acts: ({ get, set, room, go, sfx }) => ({ start() {} }),   // set 은 되돌리기에 남음, set(p, false) 는 안 남음. 화면에는 act.set, act.go, act.sfx 도 붙음
-  bar: (s, act, room) => ({ main, left, right, opts }),      // main { label, on, off } 하나 (둘 이상이면 배열), left/right [{ icon, tip, on, word, hot, off }], opts 설정 줄
+  bar: (s, act, room) => ({ main, left, right, opts }),      // main { label, on, off } 하나 (둘 이상이면 배열), left/right [{ icon, tip, on, word, hot, off }] (하나만 고르는 단추들은 { set: [...] } 로 묶어 좁은 화면에서 안 갈라지게), opts 설정 줄
   key: (e, act, s) => bool,              // true 를 돌려주면 Space 주 버튼, F 화면만, B 가리기, PageUp/Down 이 그 글쇠에서 쉼. Ctrl+Z 는 늘 틀이 씀
   Stage: ({ v, act, s, room }) => html,  // 방송 화면에서는 v 만 옴. act 가 있으면 고칠 수 있는 진행 화면
   side: { icon, tip }, Side: ({ v, s, act, room, close }) => html,   // 방송에 안 나가는 준비물 옆 판. 처음부터 펼쳐짐. 가끔 보는 것이면 side 에 auto: false, 적을 것이 없는 때가 있으면 off: s => bool
@@ -57,7 +57,7 @@ export default {
 - 백분율은 `percents` (`lib/tally.mjs`). 표가 같으면 수도 같게 보임
 - 비워 둔 칸의 예시는 `blanks`, `fill` (`lib/eg.mjs`), 넘치는 목록 자르기는 `crop` (`lib/crop.mjs`). `Rows` 와 `Wall` 은 이미 스스로 자름
 - 채팅 명령은 `cmd(text, '!신청')`, 같은 말 비교는 `plain()`, 번호 고르기는 `readChoice()`, 초성은 `choseong()`, 조사는 `josa()`
-- 채팅이 답하는 시간 제한은 `endsAt + LATE` (`lib/late.mjs`) 까지 받음. 시청자는 방송을 몇 초 늦게 봄
+- 채팅이 답하는 시간 제한은 `endsAt + LATE` (`lib/late.mjs`) 까지 받음. 시청자는 방송을 몇 초 늦게 봄. 받는 중에 시간을 고치면 그 자리에서 다시 재게 `retime(받는 중인지, 초)` 로 넣음
 - 사람별 점수는 `addScore`, `ranking` (`lib/score.mjs`)
 - 그림은 `choosePics`, `picFiles`, `putPic` 으로 번호를 받아 상태에 넣고 `<Pic id>` 로 그림
 
@@ -78,7 +78,7 @@ export default {
 | `Text value on w h` | 여러 줄 글을 칸에 꽉 차게 |
 | `Big`, `fit()`, `fitPara()` | 한 줄, 여러 줄 글자 크기 계산 |
 | `Wall names total` | 이름 벽. 넘치면 온 줄까지만 보이고 끝에 "외 12명" |
-| `Field v act k`, `Edit`, `TimeEdit` | 무대 위에서 바로 고치는 글자. 치는 중인 글자는 부품이 들고 있어 (`useOwn`) 화면이 다시 그려져도 사라지지 않음. `def` 는 비워 두면 방송에도 나가는 기본 글, `hint` 는 진행 화면에만 흐리게 보이는 예시 |
+| `Field v act k`, `Edit`, `TimeEdit`, `NumEdit` | 무대 위에서 바로 고치는 글자. 치는 중인 글자는 부품이 들고 있어 (`useOwn`) 화면이 다시 그려져도 사라지지 않음. `def` 는 비워 두면 방송에도 나가는 기본 글, `hint` 는 진행 화면에만 흐리게 보이는 예시 |
 | `Huge t foot secs on` | 화면을 채우는 시각이나 수. 화면 바닥을 따라 띠 |
 | `BigTime` (`kit/big-time.mjs`) | `Huge` 의 시각판. 폰 세로에서는 시, 분, 초를 줄로 쌓음 |
 | `Tall t unit list side`, `Bars` | 큰 수와 지나온 막대 |

@@ -26,3 +26,9 @@ test('자동으로 넘기기: 정한 만큼, 손으로 넘기면 다시 처음�
   r.act.drop('g0'); r.act.drop('g1')
   assert.equal(r.view.now, null)
 })
+test('앞 장을 빼도 지금 장은 그대로', async () => {
+  const r = await open('gallery', { state: { list: list(4), at: 2 } })
+  r.act.drop('g0'); assert.deepEqual([r.view.now.id, r.view.at, r.view.n], ['g2', 1, 3])
+  r.act.drop('g3'); assert.equal(r.view.now.id, 'g2')
+  r.act.drop('g2'); assert.equal(r.view.now.id, 'g1')
+})

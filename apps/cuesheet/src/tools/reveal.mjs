@@ -156,7 +156,7 @@ export default {
     if (v.board) return html`<${Frame} area title="순위"><${Rows} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 120} rows=${v.ranks.slice(0, S.mini ? 5 : 10).map(r => ({ id: r.id, n: r.at, t: r.t, r: r.n + '점', on: r.at === 1 }))} /><//>`
     return html`<${Show} v=${v} word=${s?.cur?.t} />${over && html`<div class="rv-drop inv">여기에 놓기</div>`}`
   },
-  line: v => (v.phase === 'run' ? [{ t: '채팅에', v: v.mask.replace(/\*/g, '●') || '정답', on: true }, { v: worth(v.step) + '점', p: v.held == null ? passed(v, Date.now()) / STEPS : v.held / v.secs / 1000 }] : v.phase === 'done' ? [{ t: v.word || '정답', v: v.win?.t, on: true }] : [{ t: '채팅에', v: '정답', on: true }]),
+  line: v => (v.phase === 'run' ? [{ t: '채팅에', v: v.mask.replace(/\*/g, '●') || '정답', on: true }, { v: worth(v.step) + '점', p: v.held == null ? passed(v, Date.now()) / STEPS : v.held / v.secs / 1000 }] : v.phase === 'done' ? [{ t: v.word || '정답', v: v.win?.t, on: true }] : [{ t: '가려진 그림' }]),
   css: strap + px(`
 .rv { position: absolute; inset: 0; width: 100%; height: 100%; --lid: var(--w2); }
 .stage[data-plate=clear] .rv { --lid: #282a2f; }

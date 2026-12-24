@@ -2,11 +2,12 @@
 import { html, Frame, Field, Rows, Split, Big, useStage, useList, useNow, items, item, u, px } from '../kit/ui.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import { fits } from '../lib/crop.mjs'
+import { blanks, fill } from '../lib/eg.mjs'
 
 const HINT = ['새벽고래', '구름감자', '겨울딸기', '라면참새']
 const real = list => list.filter(x => x.t.trim())
 /** 섞을 이름. 둘이 안 되면 빈 줄은 흐리게 보이던 예시로 */
-const filled = list => { const l = real(list); return l.length > 1 ? l : Array.from({ length: Math.max(4, list.length) }, (_, i) => list[i] ?? item()).map((x, i) => ({ ...x, t: x.t.trim() || HINT[i] || '' })).filter(x => x.t) }
+const filled = list => real(fill(Array.from({ length: Math.max(4, list.length) }, (_, i) => list[i] ?? item()), HINT))
 const GAP = 130   // 한 줄씩 나오는 간격 (ms)
 
 export default {
@@ -43,7 +44,8 @@ export default {
     const cols = S.tall ? (n > 14 ? 2 : 1) : n > 16 ? 3 : n > 5 ? 2 : 1
     const list = { w: S.bw, h: S.ah, cols, max, unit: '명', gap: S.mini ? 40 : 96 }
     if (!v.out) {
-      const rows = v.list.map((x, i) => ({ id: x.id, t: x.t, hint: HINT[i] ?? '이름', bind: act && bind(x, i) }))
+      const eg = blanks(v.list.map(x => x.t), HINT)
+      const rows = v.list.map((x, i) => ({ id: x.id, t: x.t, hint: eg[i] || '이름', bind: act && bind(x, i) }))
       return html`<${Frame} area title=${title} side=${real(v.list).length > 0 && `${real(v.list).length}명`}><${Rows} ...${list} edit=${{ max: 24 }} add=${act && add} rows=${rows} /><//>`
     }
     // 차례가 시작되면 지금 사람을 크게, 다음 사람들은 옆에
@@ -51,8 +53,8 @@ export default {
       const [fs, top] = S.mini ? [38, 58] : [56, 92]
       const hd = t => html`<div class="hd" style=${`font-size:${u(fs)};height:${u(top)}`}>${t}</div>`
       const rest = v.out.slice(v.cur + 1).map((x, i) => ({ id: x.id, n: v.cur + i + 2, t: x.t, click: act && (() => act.to(v.cur + i + 1)) }))
-      return html`<${Frame} area cls="t-order" title=${title} side=${`${v.cur + 1}/${n}`}>
-        <${Split} flip at=${.62} a=${(w, h) => html`${hd('지금')}<div class="me" style=${`height:${u(h - top)}`}><${Big} box=${w} max=${S.h * .3}>${v.out[v.cur].t}<//></div>`}
+      return html`<${Frame} area cls="t-order" title=${title} side=${`${v.cur + 1} / ${n}`}>
+        <${Split} flip at=${.62} a=${(w, h) => html`${hd('지금')}<div class="me" style=${`height:${u(h - top)}`}><${Big} box=${w} max=${S.h * .3} cls="cut">${v.out[v.cur].t}<//></div>`}
         b=${rest.length > 0 && ((w, h) => html`${hd('다음')}<${Rows} w=${w} h=${h - top} max=${S.mini ? 46 : 84} unit="명" rows=${rest} />`)} /><//>`
     }
     const shown = v.step ? v.open : Math.floor((now - v.at) / GAP)

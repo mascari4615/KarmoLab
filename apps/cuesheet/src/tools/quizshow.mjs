@@ -6,7 +6,7 @@ import { readChoice } from '../lib/tally.mjs'
 import { addScore, ranking } from '../lib/score.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import DATA from '../data/quizshow.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const base = () => shuffle(DATA).map(l => { const { t, a } = readLine(l); return item(t, { a, mix: true }) })
 const good = q => !!q.t.trim() && answers(q)[0].length > 0
@@ -88,7 +88,7 @@ export default {
   bar(s, a) {
     const opts = [
       { label: '점수', v: s.mode, seg: [['first', '첫 정답만'], ['all', '맞힌 사람 모두']], on: mode => a.set({ mode }) },
-      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초'], [0, '없음']], on: secs => a.set({ secs }) },
+      { label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [30, '30초'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) },
     ]
     const back = { icon: 'reset', tip: '처음으로', on: a.again }
     if (s.phase === 'ready') return { main: { label: '시작', on: a.next }, opts }

@@ -37,6 +37,8 @@ test('마감하면 항목마다 버튼 하나. 넷이 넘으면 무대나 숫자
   const t = await open('predict')
   t.press(); t.press()
   assert.deepEqual(t.bar().main.map(b => b.label), ['이긴다', '진다'])
+  t.act.again(); t.act.opts(['우리 팀이 역전해서 이긴다', '진다'].map(x => ({ id: x, t: x }))); t.press(); t.press()
+  assert.deepEqual(t.bar().main.map(b => b.label), ['우리 팀이 역전…', '진다'])
   t.act.again()
   t.act.opts(['가', '나', '다', '라', '마'].map(x => ({ id: x, t: x })))
   t.press(); t.press()

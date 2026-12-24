@@ -4,6 +4,7 @@ import { spell } from '../lib/time.mjs'
 
 const cur = (v, now) => v.cur + (v.phase === 'run' ? now - v.at : 0)
 const total = (v, now) => v.ran + (v.phase === 'run' ? now - v.from : 0)
+const comma = n => n.toLocaleString('ko-KR')
 const NAME = '도전'
 
 export default {
@@ -37,19 +38,19 @@ export default {
       opts: [{ label: '몇 번째', v: s.n, step: { min: 1, max: 9999 }, on: n => a.set({ n }) }],
     }
   },
-  line(v) { const now = Date.now(); return [{ t: v.title.trim() || NAME, v: v.phase === 'done' ? `${v.n}번 만에` : v.n + '번째', on: v.phase === 'done' }, v.phase !== 'idle' && { t: '총', v: clock(total(v, now), { up: true }) }] },
+  line(v) { const now = Date.now(); return [{ t: v.title.trim() || NAME, v: v.phase === 'done' ? `${comma(v.n)}번 만에` : comma(v.n) + '번째', on: v.phase === 'done' }, v.phase !== 'idle' && { t: '총', v: clock(total(v, now), { up: true }) }] },
 
   Stage({ v, act }) {
     const S = useStage()
     const now = useNow(v.phase === 'run', 200)
     const title = html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`
-    if (v.phase === 'done') return html`<${Win} title=${title} t=${`${v.n}번 만에`} sub=${spell(v.ran)} />`
+    if (v.phase === 'done') return html`<${Win} title=${title} t=${`${comma(v.n)}번 만에`} sub=${spell(v.ran)} />`
     const live = cur(v, now)
     const on = v.phase !== 'idle'
     const log = on ? [...v.log.map((ms, i) => ({ id: v.n - v.log.length + i, ms })), { id: v.n, ms: live, on: true }] : []
     const top = Math.max(30e3, ...log.slice(-50).map(x => x.ms))
     return html`<${Frame} title=${title} side=${(v.best || act) && html`<span class="d2">${v.best && '최고 '}<${Field} v=${v} act=${act} k=best hint=${on ? '기록' : '최고 기록'} max=${12} /></span>`}>
-      <${Tall} t=${v.n} unit="번째" list=${log.map(x => ({ id: x.id, on: x.on, p: x.ms / top }))} side=${[on && !S.mini && [clock(live, { up: true }), '지금'], on && [clock(total(v, now), { up: true }), '총', true]]} />
+      <${Tall} t=${comma(v.n)} unit="번째" room=${v.n < 1000 ? 1 : S.mini ? .56 : .75} list=${log.map(x => ({ id: x.id, on: x.on, p: x.ms / top }))} side=${[on && !S.mini && [clock(live, { up: true }), '지금'], on && [clock(total(v, now), { up: true }), '총', true]]} />
     <//>`
   },
 }

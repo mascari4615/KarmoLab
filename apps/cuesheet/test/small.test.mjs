@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { open } from './room.mjs'
 import { streak } from '../src/tools/wins.mjs'
 import { steps } from '../src/tools/goal.mjs'
+import { read } from '../src/tools/penalty.mjs'
 import { crop, short } from '../src/lib/crop.mjs'
 import { draw, grid } from '../src/tools/number.mjs'
 import { cardsOf } from '../src/tools/card.mjs'
@@ -24,6 +25,15 @@ test('전적: 숫자 키로 더하고 Shift 로 빼기. 0 아래로 안 감', as
   t.undo()
   assert.equal(t.s.l, 1)
 })
+test('전적: 무승부를 쓰면 숫자 키도 버튼 차례대로. 목표 승수를 채우면 알림', async () => {
+  const t = await open('wins')
+  t.act.set({ tie: true, goal: 2 })
+  for (const k of ['Digit1', 'Digit2', 'Digit3']) t.d.key(key(k), t.act, t.s)
+  assert.deepEqual([t.s.w, t.s.d, t.s.l], [1, 1, 1])
+  assert.ok(!t.d.line(t.view)[0].on)
+  t.press(0)
+  assert.ok(t.d.line(t.view)[0].on)
+})
 test('카운터: 여러 개, 키로 더하기, 수를 줄여도 앞의 것은 그대로', async () => {
   const t = await open('count')
   t.act.many(3); t.d.key(key('Digit2'), t.act); t.d.key(key('Digit2'), t.act); t.d.key(key('Digit9'), t.act)
@@ -35,6 +45,20 @@ test('카운터: 여러 개, 키로 더하기, 수를 줄여도 앞의 것은 �
 })
 test('목표: 중간 목표는 글 앞의 숫자 차례로', () => {
   assert.deepEqual(steps([{ id: 1, t: '3만 여행' }, { id: 2, t: '5,000 치킨' }, { id: 3, t: '그냥 글' }, { id: 4, t: '100' }]).map(x => [x.at, x.t]), [[100, ''], [5000, '치킨'], [30000, '여행']])
+})
+test('목표: 중간 목표에 단위를 붙이거나 만과 천을 섞어 써도 그 수', () => {
+  const at = t => steps([{ id: 1, t }]).map(x => [x.at, x.t])[0]
+  assert.deepEqual([at('50명 치킨 먹방'), at('5만원 치킨'), at('1만5천 춤'), at('50 만두 먹기')], [[50, '치킨 먹방'], [50000, '치킨'], [15000, '춤'], [50, '만두 먹기']])
+})
+test('목표: 후원 금액 더하기를 켜면 100명이던 목표도 금액에 맞게, 고친 목표는 그대로', async () => {
+  const flip = t => t.bar().opts.find(x => x.label === '후원 금액 더하기').on(true)
+  const t = await open('goal')
+  flip(t)
+  assert.deepEqual([t.s.pay, t.s.list[0].goal, t.s.by], [true, 100000, 1000])
+  t.undo()
+  assert.deepEqual([t.s.pay, t.s.list[0].goal], [false, 100])
+  t.act.set({ list: [{ ...t.s.list[0], goal: 30000 }] }); flip(t)
+  assert.equal(t.s.list[0].goal, 30000)
 })
 test('목표: 후원 금액 더하기를 켰을 때만 첫 목표에 더해짐', async () => {
   const t = await open('goal')
@@ -81,6 +105,26 @@ test('후원 계단: 다음 금액은 원으로, 딱 그 금액만 오르고, �
   assert.deepEqual([t.s.phase, t.s.n], ['done', 3])
   assert.equal(t.press(), '이어서')
   assert.equal(next(), '2,000원')
+})
+test('후원 계단: 0칸으로 내려와도 기록이 있으면 처음으로를 누를 수 있음', async () => {
+  const t = await open('climb')
+  const back = () => t.bar().left.find(x => x.tip === '처음으로')
+  assert.ok(back().off)
+  t.press(); t.act.step(1); t.act.step(-1)
+  assert.deepEqual([t.s.n, back().off], [0, false])
+  back().on()
+  assert.deepEqual([t.s.best, t.s.log.length], [0, 0])
+})
+test('벌칙: 이름에 숫자가 있어도, 시간을 먼저 써도 적은 시간', () => {
+  for (const [t, name, sec] of [['냥체 5분', '냥체', 300], ['3번 춤추기 10분', '3번 춤추기', 600], ['10분 동안 존댓말', '존댓말', 600], ['왼손 1.5시간', '왼손', 5400], ['노래 2곡', '노래 2곡', 300], ['90초', '벌칙', 90], ['1:30', '벌칙', 90]]) assert.deepEqual(read(t), { t: name, sec }, t)
+})
+test('벌칙: 멈춤을 한참 뒤에 되돌려도 멈췄던 데서부터', async () => {
+  const t = await open('penalty')
+  t.press()
+  assert.equal(t.press(), '멈춤')
+  t.room.setTool('penalty', s => ({ ...s, list: s.list.map(x => ({ ...x, left: 200e3 })) }))
+  t.undo()
+  assert.ok(t.s.run && Math.abs(t.s.list[0].endsAt - later(200e3)) < 100)
 })
 test('벌칙: 끝난 것에 1분을 더하면 다시 돌고, 같은 이름은 시간만 더함', async () => {
   const t = await open('penalty')
@@ -167,6 +211,9 @@ test('순서: 이름을 안 쓰거나 하나만 써도 예시로 채워 섞음',
   t.act.edit(); t.act.list(t.s.list.map((x, i) => ({ ...x, t: i ? '' : '나혼자' }))); t.press()
   assert.equal(t.s.out.length, 4)
   assert.ok(t.s.out.some(x => x.t === '나혼자') && t.s.out.every(x => x.t))
+  // 쓴 이름이 뒤 칸의 예시와 같아도 두 번 나오지 않음
+  t.act.edit(); t.act.list(t.s.list.map((x, i) => ({ ...x, t: i ? '' : '구름감자' }))); t.press()
+  assert.deepEqual(t.s.out.map(x => x.t).sort(), ['겨울딸기', '구름감자', '라면참새', '새벽고래'])
 })
 test('숫자: 안 겹치고 범위 안. 모자라면 남은 만큼', () => {
   const s = { lo: 1, hi: 45, n: 6, used: [], skip: false, dup: false }
@@ -183,8 +230,18 @@ test('숫자: 나온 수 빼기는 다 나올 때까지 안 겹침', async () =>
   t.press(); t.tick(later(5e3)); const one = t.s.out
   t.press(); t.tick(later(5e3))
   assert.deepEqual([...one, ...t.s.out].sort(), [1, 2, 3, 4])
-  assert.equal(t.press(), '처음부터')
+  assert.equal(t.press(), '처음으로')
   assert.deepEqual(t.s.used, [])
+})
+test('숫자: 범위를 치다 만 글은 안 받고, 같은 수면 나온 결과가 그대로', async () => {
+  const t = await open('number')
+  t.press(); t.tick(later(9e3)); const { out } = t.s
+  for (const x of ['', '-', '45', '45 ']) t.act.end('hi', x)
+  assert.deepEqual([t.s.hi, t.s.phase, t.s.out], [45, 'done', out])
+  t.act.end('hi', '-3')
+  assert.deepEqual([t.s.hi, t.s.phase, t.s.out], [-3, 'idle', []])
+  t.press()
+  assert.equal(t.s.out.length, 5)
 })
 test('숫자: 도는 칸의 수는 방송 화면에 안 가고, 하나씩 멈춤', async () => {
   const t = await open('number')
@@ -253,4 +310,10 @@ test('카드: 안 뒤집은 칸은 방송 화면에 안 가고, 채팅이 고른
   assert.equal(t.s.open.length, 2)
   t.act.all()
   assert.equal(new Set(t.s.open).size, 4)
+})
+test('미션: 하나도 없으면 띠에 0개 대신 이름만', async () => {
+  const t = await open('mission')
+  assert.deepEqual(t.d.line(t.view)[0], { v: '미션' })
+  t.press()
+  assert.equal(t.d.line(t.view)[0].t, '맨손으로 보스 잡기')
 })

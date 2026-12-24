@@ -7,6 +7,7 @@ import { width100, clearFit, FONT } from '../lib/fit.mjs'
 import { clock } from '../lib/time.mjs'
 import { picUrl, picNow } from '../lib/pics.mjs'
 import { crop, fitCount } from '../lib/crop.mjs'
+import { readNumber } from '../lib/closest.mjs'
 import { shot, download } from '../lib/shot.mjs'
 
 export { clock, html, render, h, Component, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useCallback, px }
@@ -78,11 +79,11 @@ function useTitle() {
   useLayoutEffect(() => {
     const el = ref.current
     const all = [el, ...el.querySelectorAll('.cut, .ed')]
-    const k = [el.clientWidth, S.fonts, ...all.map(x => (x.value ?? x.textContent) + x.style.maxWidth)].join('|')
+    const k = [S.bw, el.clientWidth, S.fonts, ...all.map(x => (x.value ?? x.textContent) + x.style.maxWidth)].join('|')
     if (k === was.current) return
     was.current = k
     el.style.fontSize = ''
-    const part = Math.min(...all.map(x => (x.clientWidth && x.scrollWidth > x.clientWidth + 1 ? x.clientWidth / x.scrollWidth : 1)))
+    const part = Math.min(...all.map(x => (x.clientWidth && x.scrollWidth > x.clientWidth + (x.value == null ? 0 : 1) ? x.clientWidth / x.scrollWidth : 1)))
     // 반올림으로 1px 모자라 말줄임이 되지 않게 조금 남김
     if (part < 1) el.style.fontSize = Math.max(S.mini ? 34 / 52 : 48 / 72, part * .98) + 'em'
   })
@@ -107,7 +108,8 @@ export function Band({ line, v, room }) {
   const all = sum(cells)
   const k = Math.min(1, Math.max(least, room0 / all))
   const more = Math.max(0, room0 - all * k) / (cells.length || 1)
-  return html`<div class="bnd" style=${`--k:${k};grid-template-columns:${cells.map(c => `minmax(0,${Math.round(need(c) * k + more + 64)}fr)`).join(' ')}`}>${cells.map((c, i) => html`<${Fill} key=${i} p=${c.p ?? (c.on ? 1 : 0)} on=${!!c.on} cls=${c.a && c.b ? '' : 'one'}>
+  // 찬 만큼의 띠는 오른쪽 값 앞에서 멈춤. 띠 끝이 숫자를 가르지 않게
+  return html`<div class="bnd" style=${`--k:${k};grid-template-columns:${cells.map(c => `minmax(0,${Math.round(need(c) * k + more + 64)}fr)`).join(' ')}`}>${cells.map((c, i) => html`<${Fill} key=${i} p=${c.p == null ? +!!c.on : c.p * (c.a && c.b ? 1 - (c.b * k + 48) / (need(c) * k + more + 64) : 1)} on=${!!c.on} cls=${c.a && c.b ? '' : 'one'}>
     ${c.a > 0 && html`<span class="cut" style=${`font-size:${u(44 * k)};min-width:${u(Math.min(c.a, 110) * k)}`}>${c.t}</span>`}${c.b > 0 && html`<b style=${`font-size:${u(58 * k)}`}>${c.v}</b>`}<//>`)}
     ${S.open && html`<i class="sig" />`}</div>`
 }
@@ -393,6 +395,14 @@ export function Edit({ value, on, def, hint = def ?? '', max = 60, onKey, onPast
 
 /** 상태의 칸 하나를 그대로 고치는 글자. <Field v act k="title" /> */
 export const Field = ({ v, act, k, ...p }) => html`<${Edit} value=${v[k]} on=${act && (x => act.set({ [k]: x }))} ...${p} />`
+
+/** 수 고치기. 1,234 나 3만 5천 을 모두 받고, 치는 동안은 그대로 둠 */
+export function NumEdit({ n, on, top = 1e12, ...p }) {
+  const [t, set] = useState(null)
+  return html`<${Edit} value=${t ?? n.toLocaleString('ko-KR')} on=${on && set} onBlur=${() => { if (t?.trim()) on(readCount(t, top)); set(null) }} ...${p} />`
+}
+/** 사람이 친 수. 못 읽으면 숫자만 모음 */
+export const readCount = (t, top = 1e12) => Math.max(0, Math.min(top, readNumber(String(t)) ?? (parseInt(String(t).replace(/\D/g, ''), 10) || 0)))
 
 /** 시간 고치기. 1:30, 90, 3분 을 모두 받음. 0 이면 시간 없음 */
 export function TimeEdit({ secs, on, none = '', cls, style, lock }) {

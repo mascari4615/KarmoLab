@@ -178,3 +178,13 @@ test('연습 상태는 바로 이어서 할 수 있음', async () => {
   assert.equal(t.press(), '마감')
   assert.ok(t.view.left > 0 && t.view.left < 152)
 })
+test('아무도 답하지 않은 문제 뒤에는 부활이 아니라 다음 문제', async () => {
+  const t = await ready()
+  t.press(); t.press()
+  assert.equal(t.view.left, null)
+  assert.equal(t.press(), '다음 문제')
+  assert.equal(t.view.t, '둘')
+  t.say('가', 'O'); t.press()
+  assert.equal(t.view.left, 0)
+  assert.equal(t.press(), '모두 부활')
+})

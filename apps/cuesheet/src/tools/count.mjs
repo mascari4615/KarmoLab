@@ -26,7 +26,7 @@ export default {
   bar: (s, a) => ({
     left: [{ icon: 'reset', tip: '처음으로', on: a.zero, off: s.list.every(x => !x.n) }, s.list.length === 1 && { icon: 'minus', tip: '하나 빼기', on: () => a.add(0, -1), off: !s.list[0].n }],
     main: s.list.length === 1 ? { label: '+1', on: () => a.add(0, 1) } : s.list.map((_, i) => ({ label: short(nameOf(s, i), s.list.length > 3 ? 6 : 12) + ' +1', on: () => a.add(i, 1) })),
-    opts: [{ label: '몇 개', v: s.list.length, step: { min: 1, max: 6 }, on: a.many }, ...s.list.map((x, i) => ({ label: s.list.length > 1 ? short(nameOf(s, i), 7) + ' 목표' : '목표', v: x.goal, step: { min: 0, max: 99999 }, on: goal => a.put(i, { goal }) }))],
+    opts: [{ label: '몇 개', v: s.list.length, step: { min: 1, max: 6 }, on: a.many }, ...s.list.map((x, i) => ({ label: s.list.length > 1 ? short(nameOf(s, i), 7) + ' 목표' : '목표', v: x.goal, step: { min: 0, max: 99999, none: '없음' }, on: goal => a.put(i, { goal }) }))],
   }),
   line: v => v.list.map((x, i) => ({ t: nameOf(v, i), v: x.n.toLocaleString('ko-KR'), p: x.goal ? Math.min(1, x.n / x.goal) : null, on: (x.goal > 0 && x.n >= x.goal) || undefined })),
   Stage({ v, act }) {

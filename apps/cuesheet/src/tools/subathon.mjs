@@ -71,7 +71,7 @@ export default {
   bar: (s, a) => ({
     main: s.phase === 'run' ? { label: '멈춤', on: a.pause } : { label: s.phase === 'pause' ? '이어서' : s.phase === 'done' ? '새로 시작' : '시작', on: a.start, off: !s.secs },
     left: s.phase === 'idle' ? [] : [{ icon: 'reset', tip: '처음으로', on: a.reset }],
-    right: s.phase === 'idle' ? [] : [s.phase !== 'done' && { word: '-1분', tip: '빼기', on: () => a.add(-1) }, { word: '+1분', tip: '더하기', on: () => a.add(1) }, { word: '+10분', tip: '더하기', on: () => a.add(10) }],
+    right: s.phase === 'idle' ? [] : [{ word: '-1분', tip: '빼기', on: () => a.add(-1), off: s.phase === 'done' }, { word: '+1분', tip: '더하기', on: () => a.add(1) }, { word: '+10분', tip: '더하기', on: () => a.add(10) }],
     opts: [
       { label: '늘어나는 후원 금액', v: s.won, step: { min: 100, max: 1e6, by: 1000, unit: '원' }, on: n => a.set({ won: n }) },
       { label: '그 금액마다', v: s.per, step: { min: 0, max: 36000, by: 10, unit: '초' }, on: per => a.set({ per }) },
@@ -88,9 +88,11 @@ export default {
     const last = v.log[0]
     // 방금 늘어난 시간은 6초 동안 크게, 그 뒤로는 바닥 줄에
     const fresh = last && /^(run|pause)$/.test(v.phase) && now - last.at < FRESH
+    // 세로 화면은 바닥 줄이 좁아 그동안 지금까지를 비켜 둠
+    const room = !(S.tall && fresh)
     return html`<${Frame} cls="t-sub" flip=${v.phase === 'done'} title=${html`<${Field} v=${v} act=${act} k=title def=${NAME} max=${30} cls="cut" />`}
       say=${rule(v)} side=${v.phase === 'pause' ? html`<span class="d2">멈춤</span>` : v.phase === 'idle' && html`<span class="d2">${rule(v)}</span>`}
-      left=${!fresh && last && plus(last)} right=${v.phase !== 'idle' && html`지금까지 ${clock(ran, { up: true })}`}>
+      left=${!fresh && last && html`<div class="cut">${plus(last)}</div>`} right=${v.phase !== 'idle' && room && html`지금까지 ${clock(ran, { up: true })}`}>
       <${BigTime} t=${clock(leftOf(v, now))} cls=${v.phase === 'done' ? 'pin' : v.phase === 'pause' ? 'd2' : ''} secs=${v.secs} on=${v.phase === 'idle' && act && (secs => act.set({ secs: Math.min(secs, 359999) }))} tall=${S.mini ? .8 : 1} />
       ${fresh && html`<div key=${last.id} class="got"><span class="hit pin cut">${plus(last)}</span></div>`}
     <//>`
@@ -98,6 +100,7 @@ export default {
   css: bigCss + px(`
 .t-sub .got { position: absolute; left: 0; bottom: -64u; max-width: 66%; display: flex; font-size: 64u; line-height: 1.2; }
 .t-sub .got .hit { padding-block: 0; margin-block: 0; margin-left: .16em; }
+.tall .t-sub .got { max-width: 100%; }
 .mini .t-sub .got { bottom: -14u; font-size: 48u; max-width: 100%; }
 `),
 }

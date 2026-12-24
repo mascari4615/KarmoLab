@@ -130,6 +130,15 @@ test('노방종: 시작을 되돌려도 그새 온 후원은 남고, 두 번 되
   t.undo()
   assert.deepEqual([t.s.phase, t.s.left, t.s.more], ['pause', 3720e3, 120e3])
 })
+test('노방종: 끝나도 빼기 자리에 더하기가 오지 않음', async () => {
+  const t = await open('subathon')
+  t.press()
+  const words = () => t.bar().right.map(x => x.word)
+  const was = words()
+  t.tick(later(2e7))
+  assert.equal(t.s.phase, 'done')
+  assert.deepEqual([words(), t.bar().right[0].off], [was, true])
+})
 test('노방종: 화면에 보일 규칙', () => {
   assert.equal(rule({ won: 1000, per: 60, sub: 300 }), '1,000원 1분, 구독 5분')
   assert.equal(rule({ won: 5000, per: 90, sub: 0 }), '5,000원 1분 30초')
@@ -195,6 +204,15 @@ test('같이보기: 셋을 세고 시작, 앞뒤로 옮기고, 멈추면 그 자
   t.act.reset(); t.act.set({ count: true }); t.press()
   assert.equal(t.press(), '취소')
   assert.equal(t.press(), '시작')
+})
+test('같이보기: 시작 전에 시간을 옮겨 놓았으면 처음으로를 누를 수 있음', async () => {
+  const t = await open('together')
+  const back = () => t.bar().left.find(x => x.tip === '처음으로')
+  assert.ok(back().off)
+  t.act.set({ at: 5000 })
+  assert.ok(!back().off)
+  back().on()
+  assert.equal(t.s.at, 0)
 })
 test('날짜 읽기: 적는 법이 달라도 같은 날', () => {
   for (const s of ['2027-01-03', '2027.1.3', '27/1/3', '2027년 1월 3일', '20270103']) assert.deepEqual(readDate(s), { y: 2027, m: 1, d: 3 }, s)

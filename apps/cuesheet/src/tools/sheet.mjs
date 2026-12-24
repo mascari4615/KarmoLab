@@ -14,6 +14,12 @@ const real = s => s.list.filter(x => x.t.trim())
 const own = s => { const l = real(s); return l.length ? l : HINT.map((t, i) => ({ ...(s.list[i] ?? item('', { m: 20 })), t })) }
 /** 순서 하나를 시작한 상태. 예시로 시작했으면 예시가 목록에 들어감 */
 const run = (s, id) => ({ ...s, list: real(s).length ? s.list : own(s), phase: 'run', cur: id, from: Date.now() })
+/** 목록을 고칠 때. 지금 순서를 빼면 그 자리에 온 순서로 */
+function keep(s, list) {
+  if (s.phase !== 'run' || list.some(x => x.id === s.cur)) return { list }
+  const next = real({ list })[real({ list: s.list.slice(0, s.list.findIndex(x => x.id === s.cur)) }).length]
+  return next ? { list, cur: next.id, from: Date.now() } : { list, phase: 'done', cur: null }
+}
 const hm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }
 /** 순서마다 시작할 시각. 지금 순서가 정한 시간을 넘기면 넘긴 만큼 뒤로 */
 export function plan(list, cur, from, now) {
@@ -43,7 +49,7 @@ export default {
     more: (id, d) => set(s => ({ ...s, list: s.list.map(x => (x.id === id ? { ...x, m: Math.max(0, mins(x) + d) } : x)) })),
     put: (id, t) => set({ list: get().list.map(x => (x.id === id ? { ...x, t } : x)) }),
     add: () => set(s => ({ ...s, list: [...s.list, item('', { m: 20 })] })),
-    drop: id => set(s => ({ ...s, list: s.list.filter(x => x.id !== id), ...(s.cur === id && { cur: null, phase: 'idle' }) })),
+    drop: id => set(s => ({ ...s, ...keep(s, s.list.filter(x => x.id !== id)) })),
     lift: id => set(s => { const i = s.list.findIndex(x => x.id === id); if (i < 1) return s; const list = [...s.list]; [list[i - 1], list[i]] = [list[i], list[i - 1]]; return { ...s, list } }),
     open: () => set(s => ({ ...s, list: [...s.list.filter(x => x.t.trim()), ...room.get().cues.filter(id => id !== 'sheet' && byId[id]).map(id => item(byId[id].name, { m: 20 }))] })),
     reset: () => set({ phase: 'idle', cur: null }),
@@ -103,5 +109,5 @@ export default {
       <${Rows} w=${S.bw} h=${S.ah} max=${max} hint="순서" add=${add} rows=${rows} at=${cur} short /><//>`
   },
   side: { icon: 'list', tip: '순서', auto: false },
-  Side: ({ s, act, close }) => html`<${Panel} title="순서" n=${s.list.length} close=${close}><${Listing} list=${s.list} on=${list => act.set({ list })} hint="순서 | 분" sub=${{ k: 'm', hint: '분' }} make=${(t, more) => item(t, { m: 20, ...more })} pick=${x => act.to(x.id)} cur=${s.cur} tip="지금 이것" /><//>`,
+  Side: ({ s, act, close }) => html`<${Panel} title="순서" n=${s.list.length} close=${close}><${Listing} list=${s.list} on=${list => act.set(keep(s, list))} hint="순서 | 분" sub=${{ k: 'm', hint: '분' }} make=${(t, more) => item(t, { m: 20, ...more })} pick=${x => act.to(x.id)} cur=${s.cur} tip="지금 이것" /><//>`,
 }

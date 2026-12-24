@@ -205,3 +205,19 @@ test('보기 상태', async () => {
   assert.ok(t.view.off)
   assert.equal(t.d.line(t.view).length, 2)
 })
+test('경기 중에 이름을 비워도 팀은 그대로', async () => {
+  const t = await open('league')
+  t.press()
+  const { id } = t.view.rows[0]
+  t.act.name(id, '')
+  assert.equal(t.view.rows.length, 4)
+  assert.deepEqual([t.view.rows[0].t, t.view.rows[0].own, t.view.now.a], ['새벽팀', '', '새벽팀'])
+  t.act.name(id, '하늘팀')
+  assert.equal(t.view.now.a, '하늘팀')
+})
+test('모두 비기면 공동 우승', async () => {
+  const t = await open('league')
+  t.press(); play(t, () => [0, 0])
+  assert.equal(t.view.win.length, 4)
+  assert.deepEqual(t.d.line(t.view)[0], { t: '새벽팀', v: '공동 우승', on: false })
+})

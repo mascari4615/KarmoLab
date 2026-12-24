@@ -1,6 +1,6 @@
 // 후원 룰렛. 금액마다 다른 표를 두고, 그 금액이 들어오면 자동으로 돌아 결과를 장부나 타이머로 보냄
 // 칸이 서른 개를 넘기도 해서 원판 대신 이름 줄이 가운데 띠를 지나감. 여러 번이면 한 번만 돌고 모아 보임
-import { html, Frame, Field, Win, Rows, Panel, goodsNote, IcBtn, useStage, useFrame, useRef, useState, u, fit, item, newId, ease, px } from '../kit/ui.mjs'
+import { html, Frame, Field, Win, Rows, Panel, goodsNote, IcBtn, useStage, useFrame, useRef, useState, u, fit, item, newId, ease, px, readCount } from '../kit/ui.mjs'
 import { pickWeighted, seeded, newSeed } from '../lib/rand.mjs'
 import { effect, sink } from '../lib/effect.mjs'
 
@@ -41,13 +41,11 @@ export const again = t => { const m = /^(한|두|세|\d+)\s*번\s*더/.exec(t.tr
 
 const strip = (p, last, seed) => {
   const [r, list, out] = [seeded(seed), live(p).map(x => x.t.trim()), []]
-  // 이웃한 이름은 서로 다르게. 멈출 자리의 양옆도
-  const one = new Set(list).size < 2
-  while (out.length < LEN + 2) {
-    const i = out.length
-    const t = i === LEN - 1 ? last : list[Math.floor(r() * list.length)]
-    if (one || (t !== out.at(-1) && !(i === LEN - 2 && t === last)) || i === LEN - 1) out.push(t)
-  }
+  // 멈출 자리에서 양쪽으로 채움. 이웃한 이름은 서로 다르게. 이름이 둘뿐이어도 막히지 않음
+  const other = t => { const l = list.filter(x => x !== t); return l.length ? l[Math.floor(r() * l.length)] : t }
+  out[LEN - 1] = last
+  for (let i = LEN - 2; i >= 0; i--) out[i] = other(out[i + 1])
+  for (let i = LEN; i < LEN + 2; i++) out[i] = other(out[i - 1])
   return out
 }
 
@@ -208,7 +206,7 @@ function Packs({ s, act, close }) {
   return html`<${Panel} title="금액과 칸" close=${close} foot=${goodsNote(p?.rows.map(x => x.t) ?? [])} acts=${[{ icon: 'plus', tip: '새 표', on: () => act.set({ packs: [...s.packs, pack('', 1000, 1, [])], cur: s.packs.length }) }]}>
     ${p && html`<div class="pk">
       <div class="tabs">${s.packs.map((x, k) => html`<button type="button" key=${x.id} aria-pressed=${k === i} onClick=${() => act.set({ cur: k })}>${x.price.toLocaleString('ko-KR')}</button>`)}</div>
-      <div class="hd"><label>이름<input value=${p.t} maxlength="12" placeholder="룰렛" onInput=${e => act.put(i, { t: e.target.value })} /></label><label>금액<input inputmode="numeric" value=${p.price} onInput=${num('price', 1e8)} /></label><label>횟수<input inputmode="numeric" value=${p.times} onInput=${num('times', 1000)} onBlur=${() => p.times || act.put(i, { times: 1 })} /></label><${IcBtn} n="copy" tip="이 표 복사" on=${() => act.copy(i)} /><${IcBtn} n="trash" tip="이 표 지우기" off=${s.packs.length < 2} on=${() => act.cut(i)} /></div>
+      <div class="hd"><label>이름<input value=${p.t} maxlength="12" placeholder="룰렛" onInput=${e => act.put(i, { t: e.target.value })} /></label><label>금액<input inputmode="numeric" value=${p.price} onChange=${e => act.put(i, { price: readCount(e.target.value, 1e8) })} /></label><label>횟수<input inputmode="numeric" value=${p.times} onInput=${num('times', 1000)} onBlur=${() => p.times || act.put(i, { times: 1 })} /></label><${IcBtn} n="copy" tip="이 표 복사" on=${() => act.copy(i)} /><${IcBtn} n="trash" tip="이 표 지우기" off=${s.packs.length < 2} on=${() => act.cut(i)} /></div>
       <ul class="lst"><li><input value=${t} placeholder="노래 한 곡 20" aria-label="칸 더하기" onInput=${e => set(e.target.value)} onKeyDown=${e => e.key === 'Enter' && !e.isComposing && t.trim() && push([t])} onPaste=${e => { const ts = e.clipboardData.getData('text').split(/\r?\n/).filter(x => x.trim()); if (ts.length > 1) { e.preventDefault(); push(ts) } }} /></li>
         ${p.rows.map(x => { const put = q => rows(p.rows.map(y => (y.id === x.id ? { ...y, ...q } : y))); return html`<li key=${x.id} class=${x.w > 0 ? '' : 'zero'}><div><input value=${x.t} aria-label="칸" onInput=${e => put({ t: e.target.value })} /><input class="w" inputmode="decimal" value=${x.w} aria-label=${x.t + ' 비율'} onChange=${e => put({ w: Math.max(0, Math.min(1e6, parseFloat(e.target.value) || 0)) })} /></div><small>${x.w > 0 && x.t.trim() ? pct(x.w / sum(p)) : '끔'}</small><${IcBtn} n="close" aria-label="빼기" on=${() => rows(p.rows.filter(y => y.id !== x.id))} /></li>` })}</ul></div>`}<//>`
 }

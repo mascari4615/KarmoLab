@@ -51,7 +51,7 @@ export default {
   }),
   bar: (s, a) => ({
     main: s.phase === 'edit' ? { label: '시작', on: a.start } : s.phase === 'open' ? { label: '마감', on: a.close } : { label: '새 지도', on: a.again },
-    right: [s.phase === 'done' && { word: '이어 받기', tip: '지금 지도에 더하기', on: a.more }],
+    left: [s.phase === 'done' && { icon: 'inbox', tip: '이어 받기', on: a.more }],
   }),
 
   Stage({ v }) {

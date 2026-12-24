@@ -48,6 +48,14 @@ test('숫자 이어 세기: 띠에 다음에 칠 숫자', async () => {
   r.act.set({ goal: 0 }); r.press()
   assert.equal(r.d.line(r.view)[0].t, '숫자 이어 세기')
 })
+test('숫자 이어 세기: 천이 넘으면 쉼표를 붙이고, 쉼표를 붙여 쳐도 받음', async () => {
+  const r = await open('countup', { state: { goal: 0 } })
+  r.press()
+  r.act.set({ n: 1233 })
+  assert.equal(r.d.line(r.view)[0].t, '채팅에 1,234')
+  r.say('가', '1,234')
+  assert.deepEqual([r.s.n, r.d.line(r.view)[0].t], [1234, '채팅에 1,235'])
+})
 test('응원 게이지: 비운 말은 아무 말, 처음으로 누르면 횟수도 0', async () => {
   const r = await open('cheer', { state: { need: 5 } })
   assert.equal(r.d.line(r.view)[0].t, '응원 게이지')

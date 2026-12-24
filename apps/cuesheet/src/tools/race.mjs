@@ -115,7 +115,7 @@ export default {
     if (v.phase === 'done' && !v.all) return html`<${Win} t=${v.runs[0].t} title=${note} />`
     if (v.phase === 'done') return html`<${Frame} area title=${note}><${Rows} rows=${v.runs.map((r, i) => ({ id: r.id, n: i + 1, t: r.t, p: two ? null : Math.max(.002, r.p), on: i === 0 }))} w=${S.bw} h=${S.ah} cols=${two ? 2 : 1} /><//>`
     if (v.phase === 'idle' && v.mode === 'cheer') return html`<${Frame} area title=${note}><${Rows} rows=${(act ? v.horses : horses(v.horses)).map((x, i) => ({ id: x.id, t: x.t, bind: act && L.bind(x, i), hint: HINT[i] ?? '이름' }))} w=${S.bw} h=${S.ah} max=${S.mini ? 60 : 104} add=${act && L.add} edit=${{ max: 12 }} /><//>`
-    if (!v.runs.length) return html`<${Frame} title=${note}><${Call} v=${v} act=${act} hint=${WORD} /><//>`
+    if (!v.runs.length) return html`<${Frame} title=${note}><${Call} v=${v} act=${act} pre=${v.phase === 'join' ? '채팅에' : '시작하면 채팅에'} hint=${WORD} /><//>`
     const join = v.phase === 'join'
     return html`<${Frame} cls="t-race" title=${note} say=${join ? '채팅에 ' + v.word : v.mode === 'join' ? '채팅 칠 때마다 앞으로' : '채팅에 이름'} side=${join && `${v.runs.length} / ${MAX}`}><${Lanes} v=${v} /><//>`
   },

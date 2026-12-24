@@ -3,7 +3,7 @@ import { html, Frame, Versus, Num, Remain, useStage } from '../kit/ui.mjs'
 import { castVote, countVotes, leaders, percents, readChoice } from '../lib/tally.mjs'
 import { shuffle } from '../lib/rand.mjs'
 import PAIRS from '../data/balance.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const deck = () => shuffle(PAIRS.map((_, i) => i))
 /** 다음 문제. k 는 준비된 문제의 번호. 한쪽을 지우면 그 자리에 원래 글이 흐리게 남고, 그대로 시작하면 다시 들어감 */
@@ -37,7 +37,7 @@ export default {
   bar: (s, a) => ({
     main: s.phase === 'ask' ? { label: '시작', on: a.start } : s.phase === 'open' ? { label: '마감', on: a.close } : { label: '다음 문제', on: a.next },
     left: s.phase === 'ask' ? [{ icon: 'shuffle', tip: '다른 문제', on: a.next }] : [],
-    opts: [{ label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [60, '1분'], [0, '없음']], on: secs => a.set({ secs }) }],
+    opts: [{ label: '제한 시간', v: s.secs, seg: [[10, '10초'], [20, '20초'], [60, '1분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'open', secs)) }],
   }),
   line(v) { const pct = percents(v.counts); const top = v.phase === 'done' ? leaders(v.counts) : []; return [v.a, v.b].map((t, i) => ({ t: v.phase === 'done' ? t : `${i + 1} ${t}`, v: v.phase === 'done' ? pct[i] + '%' : null, p: v.phase === 'done' ? pct[i] / 100 : null, on: top.includes(i) })) },
 
@@ -47,7 +47,7 @@ export default {
     const top = v.phase === 'done' ? leaders(v.counts) : []
     const edit = act && v.phase === 'ask'
     return html`<${Frame} area title="밸런스 게임" say="채팅에 1이나 2" side=${top.length > 1 ? '동점' : v.phase === 'open' && v.endsAt > 0 && html`<${Remain} at=${v.endsAt} />`}
-      right=${v.n > 0 && html`<${Num} v=${v.n} />명`}>
+      right=${v.n > 0 ? html`<${Num} v=${v.n} />명` : ''}>
       <${Versus} h=${S.ah * .93} sides=${[v.a, v.b].map((t, i) => ({
         t, on: top.includes(i), hint: v.eg[i],
         r: v.phase === 'done' ? html`<${Num} v=${pct[i]} ms=${700} />%` : html`<span class="d2" style="font-variant-numeric:proportional-nums">${i + 1}</span>`,

@@ -108,3 +108,15 @@ test('방송 화면: 도는 동안에는 결과를 안 보내고, 멈추면 보�
     assert.equal(r.view.go.res.length > 0, true)
   }
 })
+test('칸이 둘이거나 하나뿐이어도 멈추지 않고 돎', async () => {
+  for (const rows of [['당첨', '꽝'], ['당첨']]) {
+    const r = await open('spins', { state: { packs: [P('가', 1000, 1, ...rows)] } })
+    for (let i = 0; i < 20; i++) {
+      r.act.hand()
+      const { names, res } = r.s.go
+      assert.equal(names[33], res[0][0])
+      if (rows.length > 1) assert.ok(names.every((t, k, a) => t !== a[k + 1]))
+      r.act.settle()
+    }
+  }
+})

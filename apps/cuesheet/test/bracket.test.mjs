@@ -86,3 +86,7 @@ test('묶음 넘기기. 이기면 다시 지금 경기로', async () => {
   assert.equal(turn('다음 묶음').off, true)
   r.press(0); assert.equal(r.s.page, null)
 })
+test('아래 절반이 비었으면 줄여서 시작. 네 명이면 4강부터', async () => {
+  const at = async (size, n) => { const r = await open('bracket', { state: { slots: T(...Array.from({ length: size }, (_, i) => (i < n ? '선수' + (i + 1) : ''))) } }); r.press(); return r.s.slots.length }
+  assert.deepEqual([await at(8, 4), await at(8, 5), await at(32, 3), await at(4, 2), await at(16, 8)], [4, 8, 4, 4, 8])
+})

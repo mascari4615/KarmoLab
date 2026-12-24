@@ -2,7 +2,7 @@
 import { html, Frame, Edit, TimeEdit, Remain, Win, Num, item, useStage, useList, u, fit, px } from '../kit/ui.mjs'
 import { readChoice } from '../lib/tally.mjs'
 import { fresh, take, count, W, H } from '../lib/land.mjs'
-import { LATE } from '../lib/late.mjs'
+import { LATE, retime } from '../lib/late.mjs'
 
 const HINT = ['민초파', '반민초파']
 const WAIT = 1000
@@ -47,7 +47,7 @@ export default {
   bar: (s, a) => ({
     main: s.phase === 'run' ? { label: '그만', on: a.end } : { label: s.phase === 'done' ? '한 판 더' : '시작', on: a.start },
     left: s.phase === 'idle' ? [] : [{ icon: 'reset', tip: '처음으로', on: a.reset }],
-    opts: [{ label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [300, '5분'], [0, '없음']], on: secs => a.set({ secs }) }],
+    opts: [{ label: '제한 시간', v: s.secs, seg: [[60, '1분'], [120, '2분'], [300, '5분'], [0, '없음']], on: secs => a.set(retime(s.phase === 'run', secs)) }],
   }),
   // 승부는 칸 수로. 백분율로 하면 한 칸 앞서도 50 대 50 이 됨
   line(v) { const n = count(v.land); return v.sides.map((x, i) => ({ t: `${i + 1} ${x.t || HINT[i]}`, v: v.phase === 'idle' ? '' : n[i] + '칸', p: v.phase === 'idle' ? 0 : n[i] / (n[0] + n[1] || 1), on: v.phase !== 'idle' && n[i] > n[1 - i] })) },
