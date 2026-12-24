@@ -51,6 +51,53 @@ body[data-game=steam]{--acc:#66c0f4}
 .s-game>div{padding:10px 12px 12px}
 .s-game b{display:block;font-size:15px;overflow-wrap:anywhere}
 .s-game .l-who{margin-top:8px}
+.s-game em{font-style:normal;color:var(--acc);font-weight:650}
+.l-side .s-games{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* 순위 아래 쉬는 친구 */
+.s-rest{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+#home .s-rest>small{flex-basis:100%;color:var(--fg-2);font-size:13px}
+#home .s-rest button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 12px 4px 7px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 62%,transparent);color:var(--fg);font-size:14px;font-weight:600}
+#home .s-rest .av{width:28px;height:28px;font-size:12px;margin:0}
+@media (pointer:coarse){#home :is(.s-hero,.t-card:has(.s-feats)) .h-mode button{min-height:44px}}
+/* 게임마다 순위 */
+.s-picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#home .s-picks button{position:relative;display:block;width:100%;height:44px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--bg);opacity:.62}
+#home .s-picks button:is(:hover,:focus-visible){opacity:1}
+#home .s-picks button[aria-pressed=true]{opacity:1;border-color:var(--acc)}
+.s-picks img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.s-picks span{display:block;padding:4px;font-size:11px;color:var(--fg);overflow:hidden}
+#home .s-title{margin:16px 0 4px;font-size:18px;overflow-wrap:anywhere}
+.s-board,.s-feats,.s-life{list-style:none;margin:0;padding:0}
+.s-board li{display:grid;grid-template-columns:18px auto minmax(0,1fr) 84px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.s-board li:first-child,.s-life li:first-child,.s-feats li:first-child{border-top:0}
+.s-board i{font-style:normal;font-weight:750;color:var(--fg-3);text-align:center}
+.s-board li:first-child i{color:var(--gold)}
+.s-board b,.s-life b,.s-feats b{font-size:14px;overflow-wrap:anywhere}
+.s-bar{display:block;height:6px;margin-top:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.s-bar u{display:block;height:100%;border-radius:3px;background:var(--c)}
+#home :is(.s-board,.s-feats) p{margin:0;text-align:right;white-space:nowrap}
+#home :is(.s-board,.s-feats) p :is(b,small){display:block;font-variant-numeric:tabular-nums}
+#home :is(.s-board,.s-feats,.s-life) small{color:var(--fg-2);font-size:12px}
+/* 업적 */
+.s-feats li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px 0;border-top:1px solid var(--line)}
+.s-icon{width:44px;height:44px;border-radius:7px;overflow:hidden;background:var(--bg)}
+.s-icon img{display:block;width:100%;height:100%}
+.s-feats div>small{display:block;margin-top:2px;overflow-wrap:anywhere}
+.s-feats em{font-style:normal;color:var(--fg-3)}
+.s-feats .rare{color:var(--acc)}
+.s-by{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--fg-2)}
+#home .s-by .av{width:20px;height:20px;font-size:10px}
+.s-by>span:last-child{min-width:0;overflow-wrap:anywhere}
+/* 고른 친구 */
+.s-facts,.s-tags{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:14px;color:var(--fg-2)}
+:is(.s-facts,.s-shelf) b{color:var(--fg)}
+.s-life li{display:grid;grid-template-columns:84px minmax(0,1fr) 58px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.s-cover{width:84px;height:39px;border-radius:5px;overflow:hidden;background:var(--bg)}
+.s-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.s-life small{text-align:right}
+.s-tags{gap:6px;margin:10px 0 0}
+.s-tags span{padding:3px 10px;border-radius:999px;background:var(--bg);font-size:13px}
+.s-shelf{margin:12px 0 0;font-size:14px;color:var(--fg-2)}
 .s-day{display:grid;grid-template-columns:auto minmax(0,1fr) 126px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .s-day b{font-size:14px;overflow-wrap:anywhere}
 .s-bars{display:flex;align-items:flex-end;gap:4px;height:44px}
@@ -58,6 +105,7 @@ body[data-game=steam]{--acc:#66c0f4}
 .s-bars u{display:block;width:100%;border-radius:3px;background:var(--c)}
 @media (max-width:640px){
   .s-games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .s-picks{grid-template-columns:repeat(4,minmax(0,1fr))}
   .s-game b{font-size:14px}
   .l-champs{gap:6px}
 }

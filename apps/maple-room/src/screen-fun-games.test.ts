@@ -146,4 +146,7 @@ it('스팀: 비공개 친구는 빼고, 합친 나머지 줄은 게임으로 안
   assert.match(shut, /둘 다 25시간 넘게/);
   assert.doesNotMatch(all((t) => f.steamFun([m('a'), m('b')], x, [{ id: 'p', members: ['a', 'b'] }], t, NOW)), /둘 다/);
   assert.equal(f.steamFun([m('c')], x, [], {}, NOW), '');
+  const more = { ...x, people: { a: { ...x.people.a, made: '2013-05-01', feats: 900, shelf: { n: 61, won: 842_000 } }, b: { ...x.people.b, made: '2016-05-01', feats: 10 } }, feats: { rare: [{ id: 'b', a: '1', n: '<b>전설', p: 0.5 }] } };
+  const extra = all((t) => f.steamFun([m('a'), m('b')], more, [], t, NOW));
+  for (const say of ['온 세상에서 0.5%만', '딴 업적 900개', '안 켠 게임 61개, 지금 정가로 84만원', '시작한 해 2013년']) assert.ok(extra.includes(say), `${say}: ${extra}`);
 });

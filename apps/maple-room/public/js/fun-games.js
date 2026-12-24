@@ -4,7 +4,7 @@
 import { duels } from './home-view.js';
 import { allies } from './lol-view.js';
 import { cardRow } from './fun-cards.js';
-import { hours } from './steam-view.js';
+import { hours, rate, won } from './steam-view.js';
 import { clock } from './format.js';
 import { kstToday } from './tftrecent.js';
 
@@ -137,6 +137,12 @@ export function steamFun(people, x, groups, turn = {}, now = Date.now()) {
   solo.add('deep', '한 우물', best(rows, share, 0.4), (r) => [r.m], (r) => [`모든 시간의 ${Math.round(share(r) * 100)}%가`, name(r.p.top[0][0]), '']);
   solo.add('hooked', '요즘 푹 빠짐', best(rows, now2, 300), (r) => [r.m], (r) => [`${name(r.p.two[0][0])}, 2주 동안`, hours(now2(r)), '']);
   solo.add('keeper', '수집가', best(rows, (r) => r.p.owned, 50), (r) => [r.m], (r) => ['가진 게임', `${r.p.owned.toLocaleString('ko-KR')}개`, '']);
+  // 업적, 안 켠 게임, 가입한 해 (src/games/steam-home.ts)
+  const rare = (x.feats?.rare ?? []).filter((f) => by.has(f.id)), kept = rows.filter((r) => r.p.feats), dated = rows.filter((r) => r.p.made);
+  solo.add('rare', '아무나 못 따는 업적', best(rare, (f) => 5 - f.p, 0), (f) => [by.get(f.id)], (f) => [`${name(f.a)}, 온 세상에서 ${rate(f.p)}만`, f.n, '']);
+  solo.add('hunter', '업적 사냥꾼', kept.length > 1 ? best(kept, (r) => r.p.feats, 100) : null, (r) => [r.m], (r) => ['지금까지 딴 업적', `${r.p.feats.toLocaleString('ko-KR')}개`, '']);
+  solo.add('shelf', '사 놓고 안 켬', best(rows, (r) => r.p.shelf?.won ?? 0, 100_000), (r) => [r.m], (r) => [`안 켠 게임 ${r.p.shelf.n}개, 지금 정가로`, won(r.p.shelf.won), '']);
+  solo.add('elder', '스팀 고참', dated.length > 1 ? best(dated, (r) => -Date.parse(r.p.made), -Infinity) : null, (r) => [r.m], (r) => ['스팀을 시작한 해', `${r.p.made.slice(0, 4)}년`, '']);
   // 둘 다 한 게임마다 적게 한 쪽의 시간
   const both = [], today = [], same = sameOwner(groups);
   for (const c of x.common) {

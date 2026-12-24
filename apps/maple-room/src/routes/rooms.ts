@@ -36,7 +36,8 @@ import { tftHome, type TftHome } from '../games/tft/together.ts';
 import { memberGame, pickGame, roomGames, roomView } from '../room-view.ts';
 import { lolHome } from '../games/lol/log.ts';
 import { isRiotGame } from '../games/play.ts';
-import { steamHeader, steamHero, steamHome } from '../games/steam.ts';
+import { featIcon, steamHeader, steamHero, type SteamFeat } from '../games/steam.ts';
+import { steamHome } from '../games/steam-home.ts';
 
 export interface RoomsOptions {
   /** 설정돼 있으면 롤토체스 방 생성과 라이엇 ID 추가에 X-Owner-Secret 머리글 필요 (owner-secret.ts). 메이플 방은 누구나, 대신 소유자 몫을 남김 */
@@ -133,14 +134,17 @@ function lolView(members: Member[], store: MapleRoomStore) {
 }
 
 /** 스팀 화면 재료. 이름과 그림은 화면에 나오는 게임만 */
-function steamView(members: Member[]) {
-  const { names, ...home } = steamHome(members.map((m) => ({ id: publicId(m), log: m.steam })));
-  const games = Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { name, image: registerImage(steamHeader(id), 'art') }]));
+function steamView(members: Member[], store: MapleRoomStore) {
+  const shop = store.steamShop;
+  shop?.want(new Set(members.flatMap((m) => Object.keys(m.steam?.games ?? {}))));
+  const { names, feats, ...home } = steamHome(members.map((m) => ({ id: publicId(m), log: m.steam })), (app) => shop?.get(app));
+  const games = Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { name, image: registerImage(steamHeader(id, shop?.get(id)?.header), 'art') }]));
+  const withIcon = <T extends SteamFeat>({ i: _, ...f }: T, icon: string | null) => ({ ...f, icon: registerImage(icon, 'icon') });
   const art = Object.fromEntries(Object.entries(home.people).map(([id, p]) => {
     const app = p.two[0]?.[0] || p.top[0]?.[0];
-    return [id, app ? registerImage(steamHero(app), 'art') : null];
+    return [id, app ? registerImage(steamHero(app, shop?.get(app)?.hero), 'art') : null];
   }));
-  return { ...home, games, art };
+  return { ...home, feats: { recent: feats.recent.map((f) => withIcon(f, featIcon(f))), rare: feats.rare.map((f) => withIcon(f, featIcon(f))) }, games, art };
 }
 
 /** 사람 묶음 (보이는 멤버 둘 이상만). 편집하거나 로그인했으면 모든 게임의 멤버도 (묶기, 빼기, 나 고르기) */
@@ -160,6 +164,8 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
   const room = roomView(full, game);
   const shown = room.members.filter((m) => !m.hidden);
   const mine = me ? mineOf(full, me) : null;
+  // 상점 정보를 찾기 시작하므로 filling 을 보기 전에 만듦
+  const steam = game === 'steam' ? steamView(shown, store) : null;
   const home = game === 'tft' ? tftHome(shown.map((m) => ({ id: publicId(m), log: m.recent })), room.members.map((m) => m.recent)) : null;
   return {
     code: room.code,
@@ -170,7 +176,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     refreshedAt: room.refreshedAt,
     busy: store.isBusy(room.code),
     /** 최근 판을 뒤에서 채우는 중 (방은 안 잠김). 화면이 다시 읽을 신호 */
-    filling: isRiotGame(game) && store.isFilling(room.code),
+    filling: game === 'steam' ? store.isFilling(room.code, game) || !!store.steamShop?.busy : isRiotGame(game) && store.isFilling(room.code, game),
     canEdit,
     /** 로그인한 계정에 연결된 방인가. 로그아웃이면 없음 */
     ...(me ? { linked: store.isEditor(room.code, me) } : {}),
@@ -186,7 +192,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
     ...(home ? { tft: tftView(home, shown, store) } : {}),
-    ...(game === 'lol' ? { lol: lolView(shown, store) } : game === 'steam' ? { steam: steamView(shown) } : {}),
+    ...(game === 'lol' ? { lol: lolView(shown, store) } : steam ? { steam } : {}),
     ...peopleView(full, store, canEdit, mine),
     members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };

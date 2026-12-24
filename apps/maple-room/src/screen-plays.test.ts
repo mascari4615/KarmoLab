@@ -12,7 +12,7 @@ const load = async (file: string) => (await import(pathToFileURL(path.join(pub, 
 const core = await load('core.js');
 const games = await load('games.js');
 const { lolHome } = await load('lol-view.js');
-const { steamHome, hours } = await load('steam-view.js');
+const { steamHome, hours, won } = await load('steam-view.js');
 const NOW = Date.parse('2026-12-20T12:00:00+09:00');
 const seen = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 afterEach(() => games.setGame('maple'));
@@ -58,8 +58,44 @@ it('스팀: 최근 2주 순, 같이 가진 게임과 안 한 게임, 비공개 �
   };
   const html = steamHome(core.state.room, {}, NOW), text = seen(html);
   assert.doesNotMatch(html, /<i>하나|NaN|undefined/);
-  assert.ok(text.indexOf('5.8시간') < text.indexOf('최근 2주 1시간'), '많이 한 사람이 위');
+  assert.ok(text.indexOf('5.8시간') < text.indexOf('나 5.8시간') + 3 && text.indexOf('나 5.8시간') < text.indexOf('가 1시간'), '많이 한 사람이 위');
   assert.match(text, /같이 사 놓고 안 한 게임/);
   assert.match(text, /다: 게임 목록 비공개/);
+  assert.doesNotMatch(text, /날마다 한 시간 최근 7일.*다 쉼/);
   assert.deepEqual([hours(59), hours(60), hours(90), hours(6000)], ['59분', '1시간', '1.5시간', '100시간']);
+});
+
+it('스팀: 게임마다 순위, 업적, 인생 게임, 누구만 없는 게임과 할인, 쉬는 친구', () => {
+  games.setGame('steam');
+  const person = (total: number, two: any[], more = {}) => ({ owned: 9, total, two, top: total ? [['1', total]] : [], days: [], ...more });
+  const feat = (id: string, n: string, p: number, more = {}) => ({ id, a: '1', n, p, t: NOW - 3600e3, icon: null, ...more });
+  core.state.room = {
+    members: [member('a', '가'), member('b', '나'), member('c', '다')], games: [{ id: 'steam', count: 3 }],
+    steam: {
+      people: { a: person(6000, [['1', 60]], { level: 25, made: '2013-05-01', feats: 1200, tags: ['협동'], shelf: { n: 61, won: 842_000 } }), b: person(9000, []), c: person(0, [], { quiet: true }) },
+      common: [{ id: '1', of: [['a', 6000], ['b', 9000]], two: 60, won: 8580, full: 26000 }],
+      board: [{ id: '1', of: [['b', 9000, 3, 37], ['a', 6000]] }, { id: '2', of: [['a', 300], ['b', 60]] }],
+      feats: { recent: [feat('a', '<b>첫 승', 12.5, { s: '<i>이김', more: 4 })], rare: [feat('b', '전설', 0.5, { t: 0 })] },
+      games: { 1: { name: '하나', image: null }, 2: { name: '둘', image: null } }, art: {},
+    },
+  };
+  const see = (ui: object) => steamHome(core.state.room, ui, NOW), text = seen(see({ me: 'a' }));
+  assert.doesNotMatch(see({ me: 'a' }), /<b>첫 승|<i>이김|NaN|undefined/);
+  assert.match(text, /2주 동안 쉼 \S* ?나/);
+  assert.match(text, /다: 시간 비공개/);
+  assert.match(text, /하나 1 \S* ?나 150시간 업적 3\/37 2 \S* ?가 100시간/);
+  assert.match(text, /가, 하나 외 4개 12.5% 1시간 전/);
+  assert.match(text, /레벨 25 2013년 부터 업적 1,200개/);
+  assert.match(text, /한 번도 안 켠 게임 61개 , 지금 정가로 84만원/);
+  assert.match(text, /다만 없음, 8,580원 67% 할인/);
+  core.state.room.steam.people.c.hidden = true;
+  const shut = seen(see({ me: 'a' }));
+  assert.doesNotMatch(shut, /모두 가짐|다만 없음/, '비공개인 친구는 가졌는지 모름');
+  assert.match(shut, /2명 가짐/);
+  assert.match(seen(see({ me: 'a', kind: 'rare' })), /전설 .*0.5%/);
+  assert.match(seen(see({ me: 'a', pick: '2' })), /둘 1 \S* ?가 5시간/);
+  const all = seen(see({ by: 'all' }));
+  assert.ok(all.indexOf('나 150시간') < all.indexOf('가 100시간'), '전체는 모든 시간 순');
+  assert.match(all, /시간이 안 보임/);
+  assert.deepEqual([won(9900), won(842_000)], ['9,900원', '84만원']);
 });

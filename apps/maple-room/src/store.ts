@@ -16,6 +16,7 @@ import type { LolLog } from './games/lol/log.ts';
 import { isPlayGame, isRiotGame, type PlayAdapter, type SteamFriend, type PlayGame } from './games/play.ts';
 import { RiotMeter } from './games/riot-meter.ts';
 import { createSteamAdapter, parseSteam, STEAM_KEY, type SteamLog } from './games/steam.ts';
+import { SteamShop } from './games/steam-shop.ts';
 import { createMatchStore } from './games/tft-match-store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -110,6 +111,8 @@ export const TFT_KEEP_PER_MEMBER = 4;
 export const TFT_KEEP_GLOBAL = 200;
 /** 롤과 스팀 각각의 하루 호출 상한 (서비스 전체) */
 export const PLAY_DAILY_CALLS = 10_000;
+/** 뒤에서 채우는 일의 열쇠. 한 게임이 오래 걸려도 다른 게임을 안 막음 */
+const fillKey = (code: string, game: PlayGame): string => `${code}|${game}`;
 /** 롤과 스팀: 방을 열 때 이만큼 지났으면 다시 받음 (한 사람에 2회 안팎) */
 export const PLAY_REFRESH_MS = 30 * 60_000;
 /** 같이 한 사람 찾기는 방 몫이 이만큼 넘게 남아 있을 때만 (한 번에 20번 남짓 씀, 갱신 몫을 먹지 않게) */
@@ -283,6 +286,8 @@ export interface StoreOptions {
   tft?: TftDeps | null;
   /** 롤과 스팀 어댑터 (시험이 주입). 생략하면 환경의 키로 */
   plays?: Partial<Record<PlayGame, PlayAdapter>>;
+  /** 스팀 상점 정보. 생략하면 plays 를 준 시험은 없음, 운영은 처음 볼 때 만듦 */
+  steamShop?: SteamShop | null;
 }
 
 /** 마지막 갱신 결과. stop = 한도로 멈춘 회차 (일시 오류와 구분해 화면이 이유를 말함) */
@@ -437,6 +442,7 @@ export class MapleRoomStore {
   private readonly filler = new TftRecentFiller();
   /** 롤 판 상세를 뒤에서 받는 방 */
   private readonly playFills = new Map<string, Promise<void>>();
+  private shop: SteamShop | null | undefined;
   /** 스팀 친구 추천. 방 -> 잠깐 기억한 목록 */
   private readonly steamCircles = new Map<string, { key: string; at: number; list: SteamFriend[] | null }>();
   /** 라이엇 계정의 다른 게임을 뒤에서 찾는 중인 방 */
@@ -461,6 +467,7 @@ export class MapleRoomStore {
     this.createsPerDay = options.createsPerDay ?? ROOM_CREATES_PER_DAY;
     this.detailDailyCalls = options.detailDailyCalls ?? detailDailyCallsFor(DEFAULT_DAILY_CALLS);
     this.tft = options.tft ?? undefined;
+    this.shop = options.steamShop ?? (options.plays ? null : undefined);
     for (const [game, adapter] of Object.entries(options.plays ?? {})) this.adapters.set(game as PlayGame, adapter);
     this.ipTags = new DailyHmac(now, kstDate, { secret: statePath ? ipSecret() : null, purpose: 'store' });
     this.state = this.load();
@@ -485,6 +492,14 @@ export class MapleRoomStore {
       this.adapters.set(game, found);
     }
     return found;
+  }
+
+  /** 스팀 상점 정보. 스팀 키가 없는 서버와 시험에서는 null */
+  get steamShop(): SteamShop | null {
+    if (this.shop === undefined && this.hasKeyFor('steam')) {
+      this.shop = new SteamShop({ now: this.now, fetch: (url) => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) }), filePath: this.statePath ? path.join(path.dirname(this.statePath), 'steam-shop.json') : '' });
+    }
+    return this.shop ?? null;
   }
 
   /** 롤과 스팀 어댑터. 키가 없으면 game_unavailable (다음에 다시 봄) */
@@ -597,8 +612,9 @@ export class MapleRoomStore {
   }
 
   /** 최근 판을 뒤에서 채우는 중인가 (방은 안 잠김) */
-  isFilling(code: string): boolean {
-    return this.filler.isFilling(code) || this.playFills.has(code) || this.riotLinks.has(code);
+  isFilling(code: string, game?: GameId): boolean {
+    if (game === 'steam') return this.playFills.has(fillKey(code, 'steam'));
+    return this.filler.isFilling(code) || this.playFills.has(fillKey(code, 'lol')) || this.riotLinks.has(code) || (!game && this.isFilling(code, 'steam'));
   }
 
   /** 시험과 종료 때 진행 중 작업 대기 (뒤에서 도는 최근 판 채우기까지) */
@@ -606,7 +622,7 @@ export class MapleRoomStore {
     while (this.busy.has(code) || this.isFilling(code)) {
       await this.busy.get(code);
       await this.riotLinks.get(code);
-      await this.playFills.get(code);
+      await Promise.all([this.playFills.get(fillKey(code, 'lol')), this.playFills.get(fillKey(code, 'steam'))]);
       await this.filler.idle(code);
     }
   }
@@ -615,7 +631,7 @@ export class MapleRoomStore {
   async shutdown(timeoutMs = 10_000): Promise<void> {
     this.closing = true;
     let timer: NodeJS.Timeout | undefined;
-    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes(), ...this.playFills.keys(), ...this.riotLinks.keys()])].map((code) => this.idle(code)));
+    const waitAll = Promise.all([...new Set([...this.busy.keys(), ...this.filler.codes(), ...[...this.playFills.keys()].map((key) => key.split('|')[0]!), ...this.riotLinks.keys()])].map((code) => this.idle(code)));
     await Promise.race([waitAll, new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
     clearTimeout(timer);
     this.save();
@@ -1320,30 +1336,38 @@ export class MapleRoomStore {
     return member;
   }
 
-  /** 롤 판 상세를 뒤에서. 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지. 일시 오류나 남길 몫만 남으면 멈추고 다음 갱신이 이어 받음 */
+  /** 롤 판 상세와 스팀 업적을 뒤에서, 두 게임을 나란히. 일시 오류나 남길 몫만 남으면 멈추고 다음 갱신이 이어 받음 */
   private fillPlay(room: Room): void {
-    if (this.playFills.has(room.code) || !this.hasKeyFor('lol')) return;
-    const adapter = this.adapter('lol') as PlayAdapter;
+    for (const game of ['lol', 'steam'] as const) {
+      const key = fillKey(room.code, game), run = this.playFills.has(key) ? null : this.fillGame(room, game);
+      if (run) this.playFills.set(key, run.finally(() => this.playFills.delete(key)));
+    }
+  }
+
+  /** 롤은 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지 */
+  private fillGame(room: Room, game: PlayGame): Promise<void> | null {
+    if (!this.hasKeyFor(game)) return null;
+    const adapter = this.adapter(game) as PlayAdapter;
     const next = () => {
-      const left = this.visibleOf(room, 'lol').filter((m) => adapter.behind?.(m));
-      return left.find((m) => m.lol!.games.length < LOL_FIRST) ?? left[0];
+      const left = this.visibleOf(room, game).filter((m) => adapter.behind?.(m));
+      return (game === 'lol' ? left.find((m) => m.lol!.games.length < LOL_FIRST) : undefined) ?? left[0];
     };
-    if (!adapter.fillOne || !next()) return;
+    if (!adapter.fillOne || !next()) return null;
     const run = async (): Promise<void> => {
       let got = 0;
       try {
         for (let m = next(); m && !this.closing && this.getRoom(room.code) === room; m = next()) {
           if (!(await adapter.fillOne!(m))) break;
           // 새 판도 기록 변화 (배치 전이라 점수가 늘 0 인 방이 정리되지 않게)
-          room.lastChangedAt = this.now();
+          if (game === 'lol') room.lastChangedAt = this.now();
           if (++got % 10 === 0) this.save();
         }
       } catch (error) {
-        console.warn('[maple-room] 롤 판 채우기 멈춤:', error instanceof Error ? error.message : '');
+        console.warn(`[maple-room] ${game} 채우기 멈춤:`, error instanceof Error ? error.message : '');
       }
       if (got) this.save();
     };
-    this.playFills.set(room.code, run().finally(() => this.playFills.delete(room.code)));
+    return run();
   }
 
   /** 롤 챔피언 이름과 그림 주소 */

@@ -10,7 +10,9 @@ import { MapleRoomStore, isValidMemberInput } from '../store.ts';
 import { createLolAdapter } from './lol.ts';
 import { lolGameOf, lolHome, emptyLol, queueLol } from './lol/log.ts';
 import { RiotMeter } from './riot-meter.ts';
-import { createSteamAdapter, parseSteam, steamHome } from './steam.ts';
+import { createSteamAdapter, keepFeats, parseSteam } from './steam.ts';
+import { steamHome } from './steam-home.ts';
+import { SteamShop } from './steam-shop.ts';
 import { createFakeTftSource } from './tft-fake-source.ts';
 import { createMatchStore } from './tft-match-store.ts';
 import { TftError } from './tft/client.ts';
@@ -125,16 +127,21 @@ describe('롤', () => {
 });
 
 function steamWorld() {
-  const w = { now: T0, open: true, friends: true, status: 200, urls: [] as string[], games: [{ appid: 570, name: 'Dota 2', playtime_forever: 600, playtime_2weeks: 120 }, { appid: 730, name: 'CS2', playtime_forever: 30 }] };
+  const w = { now: T0, open: true, friends: true, shut: false, broken: '', twins: false, status: 200, urls: [] as string[], games: [{ appid: 570, name: 'Dota 2', playtime_forever: 600, playtime_2weeks: 120 }, { appid: 730, name: 'CS2', playtime_forever: 30 }] };
   const steam = createSteamAdapter({
-    meter: new RiotMeter(1000, () => w.now), now: () => w.now, apiKey: () => 'secret',
+    meter: new RiotMeter(5000, () => w.now), now: () => w.now, apiKey: () => 'secret',
     fetch: async (url) => {
       w.urls.push(url);
       const id = (n: number) => `7656119800000000${n}`;
       if (url.includes('FriendList')) return { status: w.friends ? 200 : 401, json: async () => ({ friendslist: { friends: [1, 3, 2].map((n) => ({ steamid: id(n) })) } }) };
       if (url.includes('0003')) return { status: 200, json: async () => ({ response: { players: [1, 3, 2].map((n) => ({ steamid: id(n), personaname: n === 2 ? '다라' : '', communityvisibilitystate: n === 3 ? 1 : 3 })) } }) };
+      if (w.broken && url.includes(`appid=${w.broken}`)) return { status: 500, json: async () => ({}) };
+      if (url.includes('GetPlayerAchievements')) return w.shut ? { status: 403, json: async () => ({ playerstats: { error: 'Profile is not public', success: false } }) }
+        : { status: 200, json: async () => ({ playerstats: { achievements: [{ achieved: 1, unlocktime: 1_700_000_000, name: '첫 승', description: '이기십시오' }, { achieved: 0, unlocktime: 0, name: '둘' }] } }) };
+      if (url.includes('GetTopAchievements')) return { status: 200, json: async () => ({ response: { games: [{ achievements: Array(w.twins ? 2 : 1).fill({ name: '첫 승', player_percent_unlocked: '0.5', icon: `${'b'.repeat(40)}.jpg` }) }] } }) };
+      if (url.includes('GetSteamLevel') && w.status === 200) return { status: 200, json: async () => ({ response: { player_level: 25 } }) };
       const body = url.includes('Vanity') ? (url.includes('vanityurl=none') ? { success: 42 } : { success: 1, steamid: '76561198000000001' })
-        : url.includes('Summaries') ? { players: [{ personaname: ' 가나\u202e ', avatarfull: `https://avatars.steamstatic.com/${'a'.repeat(40)}_full.jpg` }] } : w.open ? { games: w.games } : {};
+        : url.includes('Summaries') ? { players: [{ personaname: ' 가나\u202e ', timecreated: 1367370000, avatarfull: `https://avatars.steamstatic.com/${'a'.repeat(40)}_full.jpg` }] } : w.open ? { games: w.games } : {};
       return { status: w.status, json: async () => ({ response: body }) };
     },
   });
@@ -224,6 +231,111 @@ describe('스팀', () => {
     const home = steamHome([{ id: 'a', log: log({ 1: ['하나', 300], 2: ['둘', 0], 3: ['셋', 500] }) }, { id: 'b', log: log({ 1: ['하나', 10], 2: ['둘', 5] }) }]);
     assert.deepEqual(home.common.map((c) => [c.id, c.two, c.idle ?? false]), [['1', 60, false], ['2', 0, true]]);
     assert.equal(home.names[2], '둘');
+  });
+});
+
+describe('스팀 업적과 상점', () => {
+  it('업적은 뒤에서 게임마다, 시간이 그대로면 다시 안 물음. 비공개라고 답하면 지움', async () => {
+    const { w, store, code } = steamWorld();
+    Object.assign(w.games[0]!, { has_community_visible_stats: true });
+    await store.addMember(code, 'gaben', 'steam');
+    await store.idle(code);
+    const m = store.getRoom(code)!.members[0]!, asked = () => w.urls.filter((u) => u.includes('GetPlayerAchievements')).length;
+    assert.deepEqual([m.steam!.level, m.steam!.made, m.steam!.ach!.got], [25, '2013-05-01', { 570: [1, 2, 600] }]);
+    assert.deepEqual(m.steam!.ach!.feats, [{ a: '570', n: '첫 승', s: '이기십시오', p: 0.5, i: `${'b'.repeat(40)}.jpg`, t: 1_700_000_000_000 }]);
+    const again = async () => { w.now += HOUR; store.refresh(code, 'steam'); await store.idle(code); };
+    await again();
+    assert.equal(asked(), 1);
+    w.games[0]!.playtime_forever = 640;
+    w.shut = true;
+    await again();
+    assert.equal(asked(), 2);
+    assert.deepEqual([m.steam!.ach!.got, m.steam!.ach!.feats, m.steam!.ach!.todo], [{}, [], []]);
+  });
+
+  it('한 게임만 실패하면 다음 게임으로, 이름이 같은 업적은 비율을 안 지어냄, 목록이 비공개가 되면 업적도 지움', async () => {
+    const { w, store, code } = steamWorld();
+    for (const g of w.games) Object.assign(g, { has_community_visible_stats: true });
+    w.broken = '570';
+    w.twins = true;
+    await store.addMember(code, 'gaben', 'steam');
+    await store.idle(code);
+    const m = store.getRoom(code)!.members[0]!;
+    assert.deepEqual(m.steam!.ach!.got, { 730: [1, 2, 30] });
+    assert.deepEqual(m.steam!.ach!.feats.map((f) => [f.p, f.i]), [[null, undefined]]);
+    const again = async () => { w.now += HOUR; store.refresh(code, 'steam'); await store.idle(code); };
+    w.broken = '';
+    await again();
+    assert.deepEqual(Object.keys(m.steam!.ach!.got), ['570', '730'], '다음 갱신이 이어 받음');
+    w.open = false;
+    await again();
+    assert.equal(m.steam!.ach, undefined);
+  });
+
+  it('스팀을 채우는 동안에도 롤은 따로 채움', async () => {
+    const { w } = steamWorld(), fills: string[] = [];
+    let open = () => {};
+    const gate = new Promise<void>((r) => { open = r; });
+    const play = (game: 'lol' | 'steam') => {
+      let left = 1;
+      return { id: game, displayName: game, hasKey: true, supportsBackfill: false, callsLeft: 9, resolveId: async (raw: string) => ({ id: raw, display: `${game}${raw}` }), snapshot: async () => null,
+        pull: async (m: any) => { if (game === 'lol') m.lol = { games: [], todo: [], skip: [] }; return { d: '2026-12-20', lv: 1, rate: null, power: null, union: null }; },
+        behind: () => left > 0, fillOne: async () => { if (game === 'steam') await gate; left -= 1; fills.push(game); return true; }, progress: () => 0, formatProgress: () => '', levelLabel: () => '' } as never;
+    };
+    const store = new MapleRoomStore(nexon(), path.join(dirOf(), 's.json'), () => w.now, { plays: { lol: play('lol'), steam: play('steam') } });
+    const { code } = (store.createRoom('방') as { room: { code: string } }).room;
+    await store.addMember(code, 'gaben', 'steam');
+    await store.addMember(code, '가나#KR1', 'lol');
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual([fills, store.isFilling(code, 'lol'), store.isFilling(code, 'steam')], [['lol'], false, true]);
+    open();
+    await store.idle(code);
+    assert.deepEqual(fills, ['lol', 'steam']);
+  });
+
+  it('업적은 최근 것과 드문 것만 남고, 드문 것은 한 게임에서 네 개까지', () => {
+    const old = [...Array(100)].map((_, i) => ({ a: '1', n: `${i}`, p: i < 10 ? 0.1 : 50, t: i }));
+    const kept = keepFeats(old, '2', [{ a: '2', n: '새', p: 1, t: 0 }]);
+    assert.equal(kept.filter((f) => f.p === 0.1).length, 4);
+    assert.ok(kept.some((f) => f.n === '새') && kept.some((f) => f.n === '99') && !kept.some((f) => f.n === '20'));
+  });
+
+  it('화면 재료: 혼자 하는 게임은 같이 할 게임에서 빠지고, 같은 날 업적은 한 줄, 시간 비공개는 안 켰다고 안 함', () => {
+    const log = (games: Record<string, [string, number]>, more = {}) => ({ games, owned: 3, two: [], days: [], at: 0, ...more });
+    const shop: Record<string, object> = { 1: { at: 1, co: true, won: 5000, full: 10000, tags: ['협동'] }, 2: { at: 1 }, 3: { at: 1, won: 7000, full: 7000 } };
+    const ach = { got: { 1: [2, 9, 300] as [number, number, number] }, todo: [], feats: [{ a: '1', n: '가', p: 5, t: T0 }, { a: '1', n: '나', p: 1, t: T0 - 1000 }] };
+    const home = steamHome([{ id: 'a', log: log({ 1: ['하나', 300], 2: ['둘', 90], 3: ['셋', 0] }, { ach }) }, { id: 'b', log: log({ 1: ['하나', 100], 2: ['둘', 80], 3: ['셋', 0] }) }, { id: 'c', log: log({ 1: ['하나', 0], 3: ['셋', 0] }) }], (app) => shop[app] as never);
+    assert.deepEqual(home.common.map((c) => [c.id, c.won, c.idle ?? false]), [['1', 5000, false], ['3', undefined, true]]);
+    assert.deepEqual(home.board.map((c) => [c.id, c.of]), [['1', [['a', 300, 2, 9], ['b', 100]]], ['2', [['a', 90], ['b', 80]]]]);
+    assert.deepEqual(home.feats.recent.map((f) => [f.n, f.more]), [['나', 1]]);
+    assert.deepEqual([home.people.a!.shelf, home.people.a!.tags, home.people.c!.shelf, home.people.c!.quiet], [{ n: 1, won: 7000 }, ['협동'], undefined, true]);
+  });
+
+  it('상점: 원으로 바꾸고, 하루 안에는 다시 안 묻고, 못 받으면 옛 값', async () => {
+    const w = { now: T0, status: 200, asked: 0, other: false };
+    const shop = new SteamShop({ now: () => w.now, fetch: async (url) => {
+      if (url.includes('GetItems')) w.asked += 1;
+      return { status: w.status, json: async () => ({ response: url.includes('TagList') ? { tags: [{ tagid: 7, name: '협동' }] } : { store_items: [{ appid: w.other ? 9 : 1, success: 1, tagids: [7, 8], categories: { supported_player_categoryids: [2, 9] }, assets: { header: `${'a'.repeat(40)}/header.jpg`, library_hero: '../x.jpg' }, best_purchase_option: { final_price_in_cents: '858000', original_price_in_cents: '2600000' } }] } }) };
+    } });
+    shop.want(['1', '2', 'x']);
+    assert.equal(shop.busy, true);
+    await shop.idle();
+    assert.deepEqual(shop.get('1'), { at: T0, co: true, won: 8580, full: 26000, tags: ['협동'], header: `${'a'.repeat(40)}/header.jpg` });
+    assert.deepEqual([shop.get('2'), shop.get('x'), w.asked], [{ at: T0, gone: true }, undefined, 1]);
+    shop.want(['1']);
+    assert.equal(shop.busy, false);
+    w.now += 25 * HOUR;
+    w.other = true;
+    shop.want(['1']);
+    await shop.idle();
+    assert.deepEqual([shop.get('1')!.won, shop.get('1')!.at], [8580, w.now], '답에서 빠지면 옛 값');
+    w.now += 25 * HOUR;
+    w.status = 500;
+    shop.want(['1']);
+    await shop.idle();
+    assert.equal(shop.get('1')!.won, 8580);
+    shop.want(['1']);
+    assert.equal(shop.busy, false, '실패 뒤 잠깐 쉼');
   });
 });
 

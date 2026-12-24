@@ -26,7 +26,8 @@ const ICON_PATH = /^\/cdn\/(?:\d{1,3}\.\d{1,3}\.\d{1,3}\/img\/(?:profileicon\/\d
 /** 스팀 프로필 사진과 게임 그림. 호스트마다 그 경로 모양만 */
 const STEAM_PATHS: Record<string, RegExp> = {
   'avatars.steamstatic.com': /^\/[a-f0-9]{40}(?:_medium|_full)?\.jpg$/,
-  'cdn.cloudflare.steamstatic.com': /^\/steam\/apps\/\d{1,8}\/(?:header|library_hero)\.jpg$/,
+  'cdn.cloudflare.steamstatic.com': /^\/(?:steam\/apps\/\d{1,8}\/(?:header|library_hero)|steamcommunity\/public\/images\/apps\/\d{1,8}\/[a-f0-9]{40})\.jpg$/,
+  'shared.steamstatic.com': /^\/store_item_assets\/steam\/apps\/\d{1,8}\/(?:[a-f0-9]{40}\/)?(?:header|library_hero)\w{0,40}\.jpg$/,
 };
 /** 방 배경 (남의 게임 그림이라 저장소에 없음). 운영자가 <데이터 폴더>/scene/<이름>.webp 로 두면 /img/scene/<이름> 으로 서빙, 없으면 404 */
 export const IMG_SCENES = ['maple', 'icon-maple', 'icon-tft'];
