@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { serve } from './e2e-mount.mjs';
+import { lookAt, openTool, serve, untilDrawn } from './e2e-mount.mjs';
+import { untilRead } from '../../karmolab/scripts/lib/settle.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2];
@@ -50,18 +51,23 @@ await page.waitForFunction(() => window.__karmoEditOpen);
 const rows = [];
 for (const id of ids) {
   errors = [];
-  await page.evaluate((x) => window.__karmoEditOpen(x), id);
-  await page.waitForTimeout(900);
+  await openTool(page, id);
+  await untilDrawn(page);
   const input = page.locator('#ktMain input[type=file]').first();
   let used = '';
   if (await input.count()) {
     const f = fileFor(await input.getAttribute('accept'));
     if (f) {
+      const before = await lookAt(page);
       await input.setInputFiles(f);
       used = f.split(/[\\/]/).pop();
-      await page.waitForTimeout(/video/.test(await input.getAttribute('accept') || '') ? 2600 : 1400);
+      // 아직 반응이 없는 화면도 멎은 화면. 받은 표시가 먼저
+      await untilRead(page, () => lookAt(page), (now) => now.shape !== before.shape);
+      await untilDrawn(page);
     }
   }
+  // 재움-의도: 다 그려진 뒤에 늦게 터지는 오류를 모으는 시간
+  await page.waitForTimeout(700);
   await page.screenshot({ path: join(out, id + '.png') });
   const m = await page.evaluate(() => {
     const main = document.getElementById('ktMain');

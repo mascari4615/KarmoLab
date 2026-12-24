@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -61,6 +62,13 @@ const SPY = () => {
   window.setInterval = function (f, d) { if (d < 200) bump(window.__idle.timer, (new Error()).stack); return I.apply(window, arguments); };
 };
 
+/** 배경 장식이 다 섰나. 도구 장 (`/t/`) 에는 배경이 없음 */
+const DECOR_PARKED = () => {
+  if (window.KARMOLAB_ENTRY_TOOL || window.KARMOLAB_ENTRY_STATIC || document.documentElement.dataset.view === 'tool') return true;
+  const moves = [...document.querySelectorAll('.home-decor-float')].flatMap((el) => el.getAnimations());
+  return moves.length > 0 && moves.every((a) => a.playState === 'paused');
+};
+
 const problems = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
@@ -71,9 +79,10 @@ for (const [label, url] of TARGETS) {
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });
   /* 넉넉히 기다린다. **정착하는 동안의 움직임까지 세면 억울한 빨간불**이 난다.
      배경 장식은 손을 떼고 4초 뒤 스르르 서는데, 그 서는 과정도 프레임을 쓴다(정상). */
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(8000);                 // 재움-의도: 배경 말고는 다 가라앉았다는 신호가 없어 시간으로 둠
+  await untilTrue(page, DECOR_PARKED);             // 배경은 신호가 있음. 바쁜 기계는 8초보다 늦게 섬
   await page.evaluate(() => { window.__idle.on = true; });
-  await page.waitForTimeout(WATCH_MS);             // 여기서부터 **손을 안 댄다**
+  await page.waitForTimeout(WATCH_MS);             // 재움-의도: 여기서부터 **손을 안 댄다**. 이 동안 도는 횟수가 잰 값
   const seen = await page.evaluate(() => { window.__idle.on = false; return window.__idle; });
   await page.close();
 

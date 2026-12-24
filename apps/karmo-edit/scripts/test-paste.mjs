@@ -53,14 +53,14 @@ const result = await page.evaluate(async () => {
   const listCount = () => host.querySelector('#imList').children.length;
 
   paste(new File([await solid('#ff0000')], 'a.png', { type: 'image/png' }));
-  await new Promise((r) => setTimeout(r, 500));
+  for (let i = 0; i < 100 && listCount() === 0; i += 1) await new Promise((r) => setTimeout(r, 100));
   const afterPaste = listCount();
 
   // 글자를 적는 중에는 가로채면 안 된다
   const input = await window.__karmoWaitIn(host, '#imBg');
   input.focus();
   paste(new File([await solid('#00ff00')], 'b.png', { type: 'image/png' }));
-  await new Promise((r) => setTimeout(r, 400));
+  await new Promise((r) => setTimeout(r, 400));   // 재움-의도: 가로챈 그림이 뒤늦게 늘어나는지 지켜봄
   const afterTyping = listCount();
   input.blur();
 

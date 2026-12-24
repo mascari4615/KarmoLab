@@ -1,0 +1,28 @@
+// Pillar of light. Line for line port of Domain/World/Object/Portal/PortalLight.shader (values from PortalLight.mat)
+import * as THREE from 'three';
+import { shader } from './lib.js';
+export function portal({ height = 3.4, intensity = 1, width = 3.2 } = {}) {
+  const m = shader({ transparent: true, depthWrite: true, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
+    uniforms: { cCore: { value: new THREE.Vector3(.97, .98, 1) }, cEdge: { value: new THREE.Vector3(.28, .48, 1) }, cTop: { value: new THREE.Vector3(.89, .54, 1) }, cSplash: { value: new THREE.Vector3(.45, .79, 1) }, uIntensity: { value: intensity }, uRadius: { value: .194 }, uSpeed: { value: 1 }, uRay: { value: 22 }, uHazeD: { value: 2.6 }, uNeedle: { value: 24 }, uNeedleL: { value: 1 }, uNeedleW: { value: 1 }, uPool: { value: 16 }, uGlow: { value: 3 }, uMote: { value: .018 }, uBase: { value: new THREE.Vector3() }, uH: { value: height } },
+    vertexShader: `out vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform float uTime, uIntensity, uRadius, uSpeed, uRay, uHazeD, uNeedle, uNeedleL, uNeedleW, uPool, uGlow, uMote, uH; uniform vec3 cCore, cEdge, cTop, cSplash, uBase; uniform mat4 projectionMatrix; in vec3 vW;
+#define DH 3.4
+#define TP 6.2831853
+float H(float n){ return fract(sin(n*127.1)*43758.5453); }
+vec3 gC=vec3(0.); float gD=0., gT=0.;
+void add(vec3 c,float a,float d){ gC+=c*a; gD+=a; gT+=d*a; }
+vec4 near(vec3 o,vec3 d,float e,vec3 a,vec3 b){ vec3 x=b-a, f=o-a; float L=dot(x,x), al=dot(d,x), r=dot(d,f), s2=dot(x,f), den=max(L-al*al,1e-4); float s=clamp((s2-al*r)/den,0.,1.), t=clamp(al*s-r,0.,e); return vec4(length(o+d*t-(a+x*s)),s,t,1./max(sqrt(clamp(den/max(L,1e-4),0.,1.)),.35)); }
+void rays(vec3 o,vec3 d,float e,int n,float R,float sb,float thin,float thick,float tm,float oR){ for(int i=0;i<n;i++){ float s=float(i)+sb, an=(float(i)+.5+(H(s)-.5)*.6)/float(n)*TP; vec2 u=vec2(cos(an),sin(an)); float br=R*mix(.88,1.06,H(s+2.)), w=mix(thin,thick,H(s+4.)), pu=sin((tm*mix(.35,.7,H(s+6.))+H(s+8.))*TP), top=mix(.62,1.,H(s+10.))*(.86+.14*sin(tm*mix(.9,1.7,H(s+12.))+s*2.4)), gr=.5+.5*pu;
+  vec4 q=near(o,d,e,vec3(u.x*br,0.,u.y*br),vec3(u.x*br*1.07,DH,u.y*br*1.07)); float h=q.y, fa=(1.-smoothstep(top*.15,top,h))*mix(.35,1.,gr), fl=.75+.25*sin((h*2.4-tm*1.3+H(s))*TP), am=exp(-q.x*q.x/(w*w))*fa*fl*uRay*w*1.7724539*q.w; vec3 ti=mix(cEdge,cTop,smoothstep(.2,.7,h)); float ed=smoothstep(oR*.45,oR*.95,br); add(mix(cCore,ti,clamp(ed*.55+h*.25,0.,1.)),am,q.z); } }
+void needles(vec3 o,vec3 d,float e,int n,float sb,float reach,float rise,float w,float tm,float oR){ for(int i=0;i<n;i++){ float s=float(i)+sb, an=(float(i)+.5+(H(s)-.5)*.5)/float(n)*TP; vec2 u=vec2(cos(an),sin(an)); float ph=fract(tm*(.9+H(s+3.)*.5)+H(s+5.)), sz=mix(.6,1.,H(s+7.))*mix(.6,1.,sin(ph*3.14159265)), st=oR*.8; vec3 a=vec3(u.x*st,.02,u.y*st), b=a+vec3(u.x*reach,rise,u.y*reach)*sz*uNeedleL; vec4 q=near(o,d,e,a,b); float ta=w*uNeedleW*pow(clamp(1.-q.y,0.,1.),.8)+.004, am=(1.-smoothstep(ta*.2,ta,q.x))*(1.-q.y*.35)*uNeedle*ta*1.2*min(q.w,1.6), R=length((a+(b-a)*q.y).xz); add(mix(cCore,cSplash,clamp((R-oR*.95)/.6,0.,1.)),am,q.z); } }
+void main(){ float unit=uH/DH; vec3 d=normalize(vW-cameraPosition); float back=min(length(vW-cameraPosition),uH*8.); vec3 sW=vW-d*back, o=(sW-uBase)/unit; float e=back/unit, oR=uRadius*DH, tm=uTime*uSpeed+fract(dot(uBase.xz,vec2(.37,.71)))*17.;
+  bool hit=d.y<-1e-3; float gd=hit?-o.y/d.y:e; e=min(e,max(gd,0.)); vec2 f=d.xz; float f2=max(dot(f,f),1e-3), na=clamp(-dot(o.xz,f)/f2,0.,e); bool col=length(o.xz+f*na)<oR*1.2+.16;
+  float sl=abs(d.y)<1e-3?1e-3:d.y, lA=-o.y/sl, lB=(.95-o.y)/sl, lF=max(min(lA,lB),0.), lT=min(max(lA,lB),e+.1), nl=clamp(na,lF,max(lT,lF)); bool nee=lT>=lF&&length(o.xz+f*nl)<oR*.8+.72;
+  if(col){ rays(o,d,e,15,oR*.9,3.,.035,.085,tm,oR); rays(o,d,e,9,oR*.52,33.,.03,.07,tm,oR); }
+  if(nee){ needles(o,d,e,17,1.3,.62,.34,.06,tm,oR); needles(o,d,e,15,41.7,.46,.62,.06,tm,oR); needles(o,d,e,12,81.1,.22,.86,.055,tm,oR); }
+  if(col){ float hs=min(oR*1.1/sqrt(f2),DH), fr=max(na-hs,0.), to=min(na+hs,e), st=max(to-fr,0.)/8.; for(int i=0;i<8;i++){ float t=fr+(float(i)+.5)*st; vec3 p=o+d*t; float h=clamp(p.y/DH,0.,1.), R=length(p.xz), fa=1.-smoothstep(.08,.95,h), ra=R/(oR*.86), am=exp(-ra*ra*ra*ra)*fa*fa*uHazeD*st, ed=smoothstep(oR*.45,oR*.95,R); vec3 ti=mix(cEdge,cTop,smoothstep(.2,.7,h)); add(mix(cCore,ti,clamp(ed*.9+h*.4,0.,1.)),am,t); } }
+  if(hit&&gd>0.){ vec3 p=o+d*gd; float R=length(p.xz), sn=max(-d.y,.2), ra=R/(oR*1.08), po=exp(-pow(ra,6.))*uPool/13./sn, gl=exp(-pow(R/.7,2.5))*uGlow/9./sn, li=max(gd-.08/sn,.02); add(mix(cCore,cSplash,smoothstep(oR*.9,oR*1.5,R)),po,li); add(cSplash,gl,li); }
+  if(col) for(int m=0;m<10;m++){ float k=float(m), li=fract(tm*.22*(.7+H(k+2.)*.6)+H(k)), an=H(k+8.)*TP, R=oR*mix(.55,1.35,H(k+4.)); vec3 mo=vec3(cos(an)*R,li*2.1+.15,sin(an)*R)-o; float t=dot(mo,d); if(t<0.||t>e) continue; float g=length(mo-d*t)/max(uMote*mix(.6,1.2,H(k+11.)),1e-4); add(cCore,(.4+.6*H(k+15.))*exp(-g*g)*sin(li*3.14159265)*2.,t); }
+  float al=1.-exp(-gD); if(al<.004) discard; vec3 c=gC/max(gD,1e-4)*uIntensity; float md=max(min(gT/max(gD,1e-4),e),.05); vec4 cs=projectionMatrix*viewMatrix*vec4(sW+d*md*unit,1.); gl_FragDepth=clamp(cs.z/cs.w*.5+.5,0.,1.); outColor=vec4(c*al,al); }` });
+  const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); o.scale.set(width * height / 3.4, height * 2, width * height / 3.4); o.renderOrder = 60; o.frustumCulled = false; o.place = (x, y, z) => { o.position.set(x, y, z); m.uniforms.uBase.value.set(x, y, z); return o; }; return o;
+}

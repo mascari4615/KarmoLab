@@ -221,6 +221,46 @@ export function nextPose(app, shown = 'idle') {
   return order[(at + 1) % order.length];
 }
 
+/** 그림 주소의 움직임 자료. 공개는 `ui/rig/`, 비공개는 그림 옆 `.rig.png` (만드는 법 scripts/rig/README.md) */
+export function rigSource(src) {
+  if (!src) return null;
+  if (src.private) return { private: src.private.replace(/\.webp$/, '.rig.png') };
+  return { url: src.url.replace(/^img\//, 'rig/').replace(/\.webp$/, '.png') };
+}
+
+const NOTE_KIND = { feat: '새 기능', fix: '고침', perf: '빨라짐' };
+/**
+ * 릴리스 글을 [{ kind, text }] 로. 커밋 제목의 `feat(범위):`, 목록 표시, 굵은 글씨를 떼고
+ * 앱 이름과 판 번호만 있는 줄, 전체 변경 링크 줄은 뺌. 새 기능, 고침, 나머지 차례.
+ * 백엔드가 1500자에서 자른 글 (`...` 로 끝남) 은 잘린 마지막 줄도 뺌
+ */
+export function notesOf(text, version = '') {
+  const rows = [];
+  const lines = String(text || '').split('\n');
+  if (lines.length > 1 && text.length >= 1500 && text.endsWith('...')) lines.pop();
+  for (const raw of lines) {
+    const line = raw
+      .replace(/^\s*(?:#+|[-*+]|\d+\.)\s+/, '')
+      .replace(/\*\*|`/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\s+by @\S+ in \S+$/, '')
+      .trim();
+    if (!line || /^full changelog/i.test(line) || /^https?:\S+$/.test(line) || (version && line.length < 60 && line.endsWith(version))) continue;
+    const m = /^([a-z]+)(?:\([^)]*\))?!?:\s*(.+)$/.exec(line);
+    const known = m && /^(feat|fix|perf|refactor|docs|chore|style|test|build|ci|revert)$/.test(m[1]);
+    rows.push(known ? { kind: NOTE_KIND[m[1]] || '그 밖', text: m[2] } : { kind: '', text: line });
+  }
+  const order = ['', '새 기능', '빨라짐', '고침', '그 밖'];
+  return rows.map((r, i) => [r, i]).sort((a, b) => order.indexOf(a[0].kind) - order.indexOf(b[0].kind) || a[1] - b[1]).map(([r]) => r);
+}
+
+/** 설정의 하늘. 옛 `prefs.theme` (light, dark, system) 를 이어받음. 삭제 시점: 설치된 런처가 모두 0.1.37 이상이 되면 `theme` 갈래 */
+export function skyMode(prefs) {
+  const p = prefs || {};
+  if (p.sky) return p.sky;
+  return p.theme === 'light' ? 'day' : p.theme === 'dark' ? 'night' : 'now';
+}
+
 /** 지난 확인 뒤 지난 초. 첫 확인은 0 (켜자마자 시간이 더해지지 않게), 오래 멈췄으면 상한까지만 */
 export function tickSeconds(now, last, max = 120) {
   return last ? Math.min((now - last) / 1000, max) : 0;

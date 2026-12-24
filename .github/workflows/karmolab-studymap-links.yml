@@ -8,7 +8,7 @@ name: "KarmoLab 스터디 맵 바깥 링크"
 
 on:
   schedule:
-    # 매주 월 18:40 UTC (한국 화요일 새벽 3시 40분). 접근성 전수(18:10)와 안 겹치게
+    # 매주 한 번. 한국 화요일 새벽 3시 40분으로 적었지만 그날 오전에서 밤 사이에 돈다 (GitHub 예약 지연, yawnbot-health.yml 머리말)
     - cron: '40 18 * * 1'
   workflow_dispatch:
 

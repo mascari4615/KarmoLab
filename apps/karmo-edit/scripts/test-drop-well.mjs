@@ -87,7 +87,7 @@ const out = await page.evaluate(async () => {
   const bad = new DataTransfer();
   bad.items.add(new File(['hello'], 'a.txt', { type: 'text/plain' }));
   host.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData: bad }));
-  await new Promise((r) => setTimeout(r, 400));
+  await new Promise((r) => setTimeout(r, 400));   // 재움-의도: 안 받는 파일이 뒤늦게 들어가는지 지켜봄
   const ignored = !ready();
 
   return { litUp, dropped, pasted, ignored, accept: input.accept };

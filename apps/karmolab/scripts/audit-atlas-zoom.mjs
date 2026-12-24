@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atlasPath, isFake } from './lib/atlas-file.mjs';
 
-import { untilSettled } from './lib/settle.mjs';
+import { untilSettled, untilTrue } from './lib/settle.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KARMOLAB = path.resolve(HERE, '..');
 const ATLAS = atlasPath(HERE);
@@ -99,7 +99,7 @@ if (!chromium || !fs.existsSync(BUNDLE)) {
     window.__reg['memo-atlas'].tabs[0].build(h);
   });
   await page.waitForFunction(() => Array.isArray(window.__atlasLabelBoxes), undefined, { timeout: 30000 });
-  await page.waitForTimeout(300);
+  await untilTrue(page, () => Array.isArray(window.__atlasSwitchAt) && window.__atlasNameBudget !== undefined);
 
   const at = async (scale) => {
     await page.evaluate((s) => { const c = window.__atlasControl; c.reset(); c.zoom(s, 600, 380); c.draw(); }, scale);
