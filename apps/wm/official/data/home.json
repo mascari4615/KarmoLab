@@ -1,7 +1,7 @@
 {
   "title": "마녀: 귀찮아! | 생존 액션 게임",
   "description": "마녀 욘과 인형들의 생존 액션 게임. 지금 받을 수 있는 Windows용 개발 버전은 도트 그래픽입니다.",
-  "kind": "생존 액션 게임",
+  "kind": "마녀 욘과 인형들의 생존 액션 게임",
   "words": { "menu": "메뉴", "back": "돌아가기", "close": "닫기", "key": "ESC", "changes": "최근 바뀐 것", "play": "웹에서 하기" },
   "dolls": { "yawn": "yon", "ring": "ring", "alisa": "alisa" },
   "cells": {

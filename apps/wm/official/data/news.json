@@ -24,7 +24,7 @@
     "fileName": "파일 이름",
     "digest": "SHA-256",
     "digestUnknown": "없음",
-    "source": "GitHub 원문",
+    "source": "GitHub에서 이 버전 보기",
     "noNotes": "정리된 변경 내용이 없습니다.",
     "allReleases": "GitHub에서 모든 버전 보기",
     "issues": "GitHub 문의 게시판"

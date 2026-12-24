@@ -101,3 +101,7 @@ html.js { scroll-snap-type: y mandatory; } .js main > section:not(#menu) { scrol
 @media (forced-colors: active) { .plate { border: 1px solid; } .plate.on, html:not(.js) .plate.first { border: 4px solid Highlight; } }
 @media (pointer: coarse) { .js main { --step: 42svh; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+/* a finger: nothing about keys, and enough to press */
+@media (pointer: coarse) { .esc kbd { display: none; } .flag .plate { min-height: 40px; } }
+@media (pointer: coarse) and (min-aspect-ratio: 900/1000) and (max-height: 500px) { .tiles .low, .cells.start .plate:not(.first) { min-height: 40px; } }
+@media (min-aspect-ratio: 900/1000) and (max-height: 400px) { #outside .info p { display: none; } }

@@ -46,11 +46,11 @@ export function enter(s) {
   if (s === on) return; const from = on === menu ? below : on, fresh = !from || sceneOf(from) !== sceneOf(s) && s !== menu && on !== menu, travels = from && s !== menu && !picture.same(STEPS[from.dataset.step], STEPS[s.dataset.step]); on = s; hush();
   for (const x of screens) { x.classList.toggle('is', x === s); } html.classList.toggle('menu', s === menu); html.classList.remove('drowsy', 'nods');
   html.classList.toggle('comes', !!from && fresh); html.style.setProperty('--late', from && s !== menu && !travels ? '620ms' : '0ms'); html.style.setProperty('--wait', !travels || quiet ? '0ms' : STEPS[s.dataset.step].by === 'door' && picture.opens(picture.shown) ? '2500ms' : !woke && $('.pin > .dark', s) ? '3000ms' : STEPS[s.dataset.step].first && picture.isLive(s.dataset.step) ? '1900ms' : '420ms'); cells().forEach((c, i) => (c.closest('.flag') || c).style.setProperty('--i', i));
-  if (s === menu) { picture.pause(true); history.replaceState({ below: below.id }, ''); $('.esc', menu).href = $('.here', menu).href = '#' + below.id; portrait(); } else {
+  if (s === menu) { picture.pause(true); history.replaceState({ ...history.state, below: below.id }, ''); $('.esc', menu).href = $('.here', menu).href = '#' + below.id; portrait(); } else {
     below = s; if (STEPS[s.dataset.step].place === 'film') poster(); picture.pause(false); picture.go(s.dataset.step).then(() => { if (on === s) { plant(); if (!queue.length && !talk.classList.contains('on')) speak($$('.line', $('.pin', s)).map(l => ({ who: l.dataset.who, words: $('span', l).textContent, act: l.dataset.act && JSON.parse(l.dataset.act) }))); } });
     ahead(s); }
-  // the cursor starts on the first thing to do, or on the cell that led away from here
-  const list = cells(); name(); cursor(list.find(c => from && from !== s && s !== menu && sceneOf(from) === s && c.hash === '#' + from.id) || (picture.tall && list.find(c => 'tall' in c.dataset)) || list.find(c => c.classList.contains('first')) || list[0], byKey); if (!byKey) document.activeElement?.blur?.(); measure(); drowse();
+  // the cursor starts on the first thing to do, or on the cell that led away from here, to another screen or to a window
+  const list = cells(); name(); cursor(list.find(c => from && from !== s && s !== menu && sceneOf(from) === s && c.hash === '#' + from.id) || list.find(c => c.getAttribute('href') === history.state?.left) || (picture.tall && list.find(c => 'tall' in c.dataset)) || list.find(c => c.classList.contains('first')) || list[0], byKey); if (!byKey) document.activeElement?.blur?.(); measure(); drowse();
   // the browser drops the focus after it went to an address: put it back on the cursor for the keyboard
   if (byKey) requestAnimationFrame(() => requestAnimationFrame(() => { if (byKey && on === s && !on.contains(document.activeElement)) cell()?.focus({ preventScroll: true }); }));
 }
@@ -78,7 +78,7 @@ function follow() {
   if ((s !== menu || under) && Math.abs(scrollY - to.offsetTop) > 1) scrollTo(0, to.offsetTop); if (under) enter(under); enter(s);
 }
 // a new scroll position decides when it left the scene of the address. One go at the wheel or one flick is one scene, however far it went: the picture rests when the scrolling does
-let from = null, still = 0, finger = false; for (const kind of ['touchstart', 'touchend', 'touchcancel']) addEventListener(kind, (e) => { finger = e.touches.length > 0; }, { passive: true });
+let from = null, still = 0, finger = false; for (const kind of ['touchstart', 'touchend', 'touchcancel']) addEventListener(kind, (e) => { if (kind === 'touchstart') from = null; /* a new swipe counts from the scene now on */ finger = e.touches.length > 0; }, { passive: true });
 const settle = () => { if (finger) { still = setTimeout(settle, 160); return; } from = null; const top = sceneOf(below).offsetTop; if (on !== menu && Math.abs(scrollY - top) > 1) scrollTo(0, top); };
 function sync() {
   from ??= scenes.indexOf(sceneOf(below)); clearTimeout(still); still = setTimeout(settle, 160);
@@ -130,7 +130,7 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerdown', (e) => { at = e.clientX + ',' + e.clientY; picture.stage?.point(e.clientX, e.clientY); held = hurry(); stir(); }, { passive: true }); document.addEventListener('pointerleave', () => picture.stage?.point(null));
 addEventListener('click', (e) => {
   if (held && e.detail) { held = false; e.preventDefault(); return; }
-  const a = e.target.closest('a'); if (a) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; if (a.matches(CELLS)) cursor(a); if (a.dataset.do) gesture(a.dataset.do); if (dive(a)) { e.preventDefault(); return; } if (a.matches('#menu .esc, #menu .here') && opened) { e.preventDefault(); history.back(); } return; }
+  const a = e.target.closest('a'); if (a) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; if (a.matches(CELLS)) cursor(a); if (a.dataset.do) gesture(a.dataset.do); if (a.matches(CELLS) && a.pathname !== location.pathname) history.replaceState({ ...history.state, left: a.getAttribute('href') }, ''); if (dive(a)) { e.preventDefault(); return; } if (a.matches('#menu .esc, #menu .here') && opened) { e.preventDefault(); history.back(); } return; }
   const u = under(e.clientX, e.clientY); if (u?.mob >= 0) { picture.stage.place.poke(u.mob); return; } if (u?.go) { location.hash = u.go; return; } if (u?.cell) { u.cell.click(); return; } if (!u) { next(); return; }
   const c = cells().find(c => c.dataset.mark === u.who) || (u.who === 'yon' && cells().find(c => c.dataset.do === 'poke')); if (c) c.click(); else poke(u.who);
 });

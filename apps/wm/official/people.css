@@ -114,7 +114,7 @@
 }
 @media (max-width: 899.98px) {
   .window.places { display: flex; flex-direction: column; }
-  .places main { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 20px; }
+  .places main { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding-bottom: 20px; }
   .places .foot-nav { background: var(--plate); }
   /* clouds hold no white letters here either */
   .places .bar { padding-top: 12px; }
@@ -125,4 +125,12 @@
   .places .row { --cut: 11px; justify-content: center; min-height: 48px; padding: 4px; font-size: 15.5px; }
   .places .about { padding: 16px 18px 18px; }
   .places .panel h2 { font-size: 23px; } .places .told { margin-top: 4px; } .places .record { margin-top: 8px; font-size: 14.5px; }
+}
+/* a phone on its side holds the place, its card and the menu without scrolling */
+@media (max-width: 899.98px) and (max-height: 400px) {
+  .places .bar { padding-top: 8px; }
+  .places :is(.name, .close, .row) { min-height: 0; height: 42px; line-height: 41px; }
+  .places main { padding-bottom: 10px; gap: 10px; }
+  .places .about { padding-block: 10px 12px; }
+  .places .told { margin-top: 2px; }
 }
