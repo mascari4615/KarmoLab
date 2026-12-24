@@ -1052,7 +1052,9 @@ export class MapleRoomStore {
     const room = this.getRoom(code);
     if (!room) return { ok: false, error: 'no_room' };
     // 상한은 게임마다 따로 (한 게임이 차도 다른 게임은 넣을 수 있음)
-    if (this.visibleOf(room, game).length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
+    // 닉네임이 바뀌어 멈춘 친구가 있으면 그 사람일 수 있어, 누구인지 확인한 뒤에 자리를 봄 (롤과 스팀, 로아는 잇는 경고가 없음)
+    const crowded = this.visibleOf(room, game).length >= MAX_MEMBERS_PER_ROOM;
+    if (crowded && !this.visibleOf(room, game).some((m) => m.warning && !isPlayGame(game))) return { ok: false, error: 'full' };
     if (this.busy.has(code) || this.closing) return { ok: false, error: 'busy' };
     if (game === 'tft') return this.addTftMember(room, nickname);
     if (isPlayGame(game)) return this.addPlayMember(room, game, nickname);
@@ -1077,6 +1079,7 @@ export class MapleRoomStore {
       if (room.settings?.pacer?.ocid === ocid) return { ok: false, error: 'pacer' };
       const existing = room.members.find((m) => m.id === id && memberGame(m) === 'maple');
       if (existing && !existing.hidden && !existing.warning) return { ok: false, error: 'duplicate', member: existing };
+      if (crowded && existing?.hidden) return { ok: false, error: 'full' };
       if (existing) {
         // 숨긴 멤버 복귀, 이름이 바뀌어 멈춘 멤버 잇기. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
         existing.ocid = ocid;
@@ -1086,7 +1089,7 @@ export class MapleRoomStore {
         this.save();
         return { ok: true, member: existing };
       }
-      if (room.members.filter((m) => memberGame(m) === 'maple').length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
+      if (this.noSeat(room, 'maple')) return { ok: false, error: 'full' };
       const live = await adapter.snapshot(ocid, undefined, meter, true);
       if (!live) return { ok: false, error: 'not_found' };
       live.point.d = kstDate(this.now());
@@ -1152,6 +1155,7 @@ export class MapleRoomStore {
         }
       }
       if (existing && !existing.hidden && !existing.warning) return { ok: false, error: 'duplicate' };
+      if (existing ? existing.hidden && this.visibleOf(room, 'tft').length >= MAX_MEMBERS_PER_ROOM : this.noSeat(room, 'tft')) return { ok: false, error: 'full' };
       if (existing) {
         // 숨긴 멤버 복귀, 또는 못 이은 멤버 잇기. 이름이 바뀌었을 수 있어 새 Riot ID 로 갱신
         existing.puuid = puuid;
@@ -1165,7 +1169,6 @@ export class MapleRoomStore {
         this.linkRiot(room);
         return { ok: true, member: existing };
       }
-      if (tftMembers.length >= MAX_STORED_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       const live = await adapter.snapshot(puuid, undefined, roomMeter);
       if (!live) return { ok: false, error: 'not_found' };
       const member: Member = { id, pid: newPid(), game: 'tft', puuid, riotId: full, liveAt: this.now(), ...live.meta, name: gameName, series: [live.point] };
