@@ -31,9 +31,11 @@ export class Stage {
   resize(w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight) { this.size = [w, h]; this.renderer.setPixelRatio(this.density); this.renderer.setSize(w, h, false); this.rig.resize(w, h); for (const p of Object.values(this.places)) this.fit(p); }
   // pointer in window pixels, null when it left
   point(x, y) { this.pointer = x === null ? null : [x / this.size[0], y / this.size[1]]; const p = this.pointer; this.rig.aim.set(p ? (p[0] - .5) * 2 : 0, p ? (.5 - p[1]) * 2 : 0); }
-  who(x, y) { const m = new THREE.Vector2(x / this.size[0] * 2 - 1, 1 - y / this.size[1] * 2); this.ray.setFromCamera(m, this.rig.camera); this.ray.ray.origin.copy(this.rig.camera.position); let best = null, near = 1e9; for (const d of Object.values(this.dolls)) { if (!d.spot || this.places[d.spot.place] !== this.place) continue; const part = d.avatar.hit(this.ray); if (!part) continue; const z = d.avatar.group.position.distanceTo(this.rig.camera.position); if (z < near) { near = z; best = { name: d.name, part }; } } return best; }
+  aim(x, y) { this.ray.setFromCamera(new THREE.Vector2(x / this.size[0] * 2 - 1, 1 - y / this.size[1] * 2), this.rig.camera); this.ray.ray.origin.copy(this.rig.camera.position); return this.ray; }
+  mob(x, y) { return this.place?.hit?.(this.aim(x, y)) ?? -1; }
+  who(x, y) { this.aim(x, y); let best = null, near = 1e9; for (const d of Object.values(this.dolls)) { if (!d.spot || this.places[d.spot.place] !== this.place) continue; const part = d.avatar.hit(this.ray); if (!part) continue; const z = d.avatar.group.position.distanceTo(this.rig.camera.position); if (z < near) { near = z; best = { name: d.name, part }; } } return best; }
   here(name) { const s = this.dolls[name]?.spot; return !!s && this.places[s.place] === this.place; }
-  act(name, { express, hold, clip } = {}) { const d = this.dolls[name]; if (!d) return; const a = d.avatar; if (d.spot?.dozes) d.awake = d.spot.dozes; if (express) a.express(express, { hold }); if (clip && !this.still) a.play(clip, { once: true }); }
+  act(name, { express, hold, clip, lids = .12 } = {}) { const d = this.dolls[name]; if (!d) return; const a = d.avatar; if (d.spot?.dozes) { d.awake = d.spot.dozes; d.wakes = lids; } if (express) a.express(express, { hold }); if (clip && !this.still) a.play(clip, { once: true }); }
   // what a touch does to each doll: faces and clips in turn
   react(name, n) { const r = REACT[name]; if (r) this.act(name, r[n % r.length]); }
   head(name, lift = .32) { const d = this.dolls[name]; d.avatar.headCenter(v); v.y += lift; return this.rig.project(v); }
@@ -44,8 +46,8 @@ export class Stage {
   }
   // asleep on her feet: she opens her eyes for a pointer that comes close or for a touch, and nods off again after a while
   doze(d, dt) {
-    const a = d.avatar, p = this.pointer; if (p) { a.headCenter(v); const h = this.rig.project(v), k = this.size[0] / this.size[1]; if (Math.hypot((p[0] - h.x) * k, p[1] - h.y - .06) < .24) d.awake = d.spot.dozes; }
-    d.awake = Math.max(0, (d.awake || 0) - dt); d.nod = (d.nod || 0) + dt; const up = d.awake > 0; d.lids = softly(d.lids ?? 1, up ? .12 : 1, up ? 9 : 2.2, dt); a.blink(d.lids < .16 ? null : d.lids); if (!up) a.lookAt(.12 * Math.sin(d.nod * .5), -(d.spot.droop ?? .55) - .3 * Math.max(0, Math.sin(d.nod * .9)) ** 3);
+    const a = d.avatar, p = this.pointer; if (p) { a.headCenter(v); const h = this.rig.project(v), k = this.size[0] / this.size[1]; if (Math.hypot((p[0] - h.x) * k, p[1] - h.y - .06) < .24) { if (!d.awake) d.wakes = .12; d.awake = d.spot.dozes; } }
+    d.awake = Math.max(0, (d.awake || 0) - dt); d.nod = (d.nod || 0) + dt; const up = d.awake > 0; d.lids = softly(d.lids ?? 1, up ? d.wakes ?? .12 : 1, up ? 9 : 2.2, dt); a.blink(d.lids < .16 ? null : d.lids); if (!up) a.lookAt(.12 * Math.sin(d.nod * .5), -(d.spot.droop ?? .55) - .3 * Math.max(0, Math.sin(d.nod * .9)) ** 3);
   }
   draw() { const p = this.place; if (!p) return; if (p.render) p.render(this.rig.camera); else this.renderer.render(p.scene, this.rig.camera); }
   start() { let last = 0; this.spent = this.frames = 0; const loop = (t) => { this.raf = requestAnimationFrame(loop); const real = last ? (t - last) / 1000 : 0, dt = last ? Math.min(.1, real) : .016; last = t; this.update(dt); this.draw(); if (real) this.adapt(real); }; if (!this.raf) this.raf = requestAnimationFrame(loop); }

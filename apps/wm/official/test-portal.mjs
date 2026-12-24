@@ -203,6 +203,13 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
           layoutFailures.push(`${route || 'home'}: horizontal viewport overflow at ${viewport.width}`);
         }
       }
+      // Back walks the scenes it came through and then leaves the home
+      await page.goto(new URL('/official/news/', base).href);
+      await page.goto(new URL('/', base).href);
+      for (const scene of ['wake', 'house']) { await page.keyboard.press('PageDown'); await page.locator(`#${scene}.is`).waitFor(); await page.waitForTimeout(900); }
+      for (const scene of ['wake', 'title']) { await page.evaluate(() => history.back()); await page.locator(`#${scene}.is`).waitFor(); await page.waitForTimeout(900); }
+      await page.evaluate(() => history.back());
+      await page.waitForURL('**/official/news/');
       await page.goto(new URL('/official/news/', base).href);
       await page.locator('a[href="/"]').first().click();
       assert.equal(new URL(page.url()).pathname, '/', 'A window must close to the canonical home');

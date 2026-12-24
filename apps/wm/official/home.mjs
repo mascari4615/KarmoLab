@@ -37,7 +37,7 @@ const section = id => site.sections.find(([key]) => key === id);
 function pin(screen) {
   const title = screen.id === 'title', links = (screen.sections || []).map(id => `<a class="plate" href="${site.base}${section(id)[1]}">${html(section(id)[2])}</a>`).join('');
   return `<div class="pin">${title ? `<h1><img src="${site.base}assets/${html(site.art.logo)}" alt="" width="760" height="306"><span class="sr">${html(site.name)}</span></h1><p class="kind">${html(data.kind)}</p>` : ''}
-${screen.say ? `<div class="where"><h2>${html(screen.say.title)}</h2><p>${html(screen.say.text)}</p></div>` : ''}${screen.note ? `<p class="note">${html(fill(screen.note))}</p>` : ''}${screen.dark ? `<p class="dark"><b>${html(cast.get(screen.dark).name)}</b> ${pieces(cast.get(screen.dark).facts)}</p>` : ''}${(screen.lines || []).filter(line => here(line.who)).map(spoken).join('')}
+${screen.say ? `<div class="where"><h2>${html(screen.say.title)}</h2><p>${pieces(screen.say.text)}</p></div>` : ''}${screen.note ? `<p class="note">${html(fill(screen.note))}</p>` : ''}${screen.dark ? `<p class="dark"><b>${html(cast.get(screen.dark).name)}</b> ${pieces(cast.get(screen.dark).facts)}</p>` : ''}${(screen.lines || []).filter(line => here(line.who)).map(spoken).join('')}
 ${screen.flags ? `<nav class="flags">${screen.flags.map(cell).filter(Boolean).map(link => `<span class="flag">${link}</span>`).join('')}</nav>` : ''}<nav class="cells${title ? ' start' : ''}"${title ? ` data-play="${html(W.play)}" data-status="${html(site.links.status)}" data-game="${html(site.links.game)}"` : ''}>${about(screen.about)}${screen.cells.map(cell).join('')}${links}</nav>${title ? '' : screen.in ? escape('#' + screen.in, W.back, 'back') : escape('#menu', W.menu, 'list')}</div>`;
 }
 // a screen is called what the cell that leads there is called
@@ -64,12 +64,12 @@ const plain = () => `<noscript><style>main{position:relative}main section>sectio
 export function home() {
   const head = `<script>document.documentElement.classList.add('js')</script>${plain()}`;
   const sources = SHAPES.filter(([, media]) => media).map(([shape, media]) => `<source media="${media}" srcset="${still('title', shape)}">`).join('');
-  return { path: '', section: 'home', title: data.title, description: data.description, head, body: `<body class="home"><a class="skip" href="#main">${html(site.labels.skip)}</a>
+  return { path: '', section: 'home', title: data.title, description: data.description, head, body: `<body class="home">
 <div class="view" aria-hidden="true"><picture>${sources}<img class="still on" alt="" fetchpriority="high" src="${still('title', 'wide')}"></picture><img class="still" alt=""><canvas></canvas><video muted playsinline preload="none">${film('-tall', TALL)}${film('')}</video><div class="heavy"><i></i><i></i></div><div class="glow"></div><div class="lids"><i></i><i></i></div></div><div class="fade" aria-hidden="true"></div>
 <p class="talk" aria-live="polite"><b></b><span></span></p>
 <main id="main">
 ${screens.filter(screen => !screen.in).map(scene).join('\n\n')}
 
 ${menu()}</main>
-<script>{const s=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(s&&s.matches('main section')){document.getElementById('title').classList.remove('is');s.classList.add('is')}}</script><script type="application/json" id="pokes">${JSON.stringify(pokes()).replaceAll('<', '\\u003c')}</script><script type="module" src="${site.base}js/page.js" onerror="document.documentElement.classList.remove('js')"></script></body>` };
+<script>{const s=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(s&&s.matches('main section')){document.getElementById('title').classList.remove('is');s.classList.add('is')}}</script><script type="application/json" id="pokes">${JSON.stringify(pokes()).replaceAll('<', '\\u003c')}</script><script type="module" src="${site.base}js/page.js" onerror="document.documentElement.classList.remove('js');document.head.insertAdjacentHTML('beforeend',document.querySelector('noscript').textContent)"></script></body>` };
 }

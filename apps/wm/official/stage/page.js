@@ -46,7 +46,7 @@ export function enter(s) {
   if (s === on) return; const from = on === menu ? below : on, fresh = !from || sceneOf(from) !== sceneOf(s) && s !== menu && on !== menu, travels = from && s !== menu && !picture.same(STEPS[from.dataset.step], STEPS[s.dataset.step]); on = s; hush();
   for (const x of screens) { x.classList.toggle('is', x === s); } html.classList.toggle('menu', s === menu); html.classList.remove('drowsy', 'nods');
   html.classList.toggle('comes', !!from && fresh); html.style.setProperty('--late', from && s !== menu && !travels ? '620ms' : '0ms'); html.style.setProperty('--wait', !travels || quiet ? '0ms' : STEPS[s.dataset.step].by === 'door' && picture.opens(picture.shown) ? '2500ms' : !woke && $('.pin > .dark', s) ? '3000ms' : STEPS[s.dataset.step].first && picture.isLive(s.dataset.step) ? '1900ms' : '420ms'); cells().forEach((c, i) => (c.closest('.flag') || c).style.setProperty('--i', i));
-  if (s === menu) { picture.pause(true); $('.esc', menu).href = $('.here', menu).href = '#' + below.id; portrait(); } else {
+  if (s === menu) { picture.pause(true); history.replaceState({ below: below.id }, ''); $('.esc', menu).href = $('.here', menu).href = '#' + below.id; portrait(); } else {
     below = s; if (STEPS[s.dataset.step].place === 'film') poster(); picture.pause(false); picture.go(s.dataset.step).then(() => { if (on === s) { plant(); if (!queue.length && !talk.classList.contains('on')) speak($$('.line', $('.pin', s)).map(l => ({ who: l.dataset.who, words: $('span', l).textContent, act: l.dataset.act && JSON.parse(l.dataset.act) }))); } });
     ahead(s); }
   // the cursor starts on the first thing to do, or on the cell that led away from here
@@ -54,7 +54,7 @@ export function enter(s) {
   // the browser drops the focus after it went to an address: put it back on the cursor for the keyboard
   if (byKey) requestAnimationFrame(() => requestAnimationFrame(() => { if (byKey && on === s && !on.contains(document.activeElement)) cell()?.focus({ preventScroll: true }); }));
 }
-const measure = () => { const pin = $('.pin', on), top = (el) => innerHeight - el.getBoundingClientRect().top, nav = $('.cells, .tiles', pin), note = $('.note', pin); html.style.setProperty('--nav', top(nav) + 'px'); /* the note stands on the cells, so it is measured after them */ html.style.setProperty('--up', Math.max(top(nav), note && picture.tall ? top(note) : 0) + 'px'); };
+const measure = () => { const pin = $('.pin', on), top = (el) => innerHeight - el.getBoundingClientRect().top, nav = $('.cells, .tiles', pin), note = $('.note', pin); html.style.setProperty('--nav', top(nav) + 'px'); /* the note stands on the cells, so it is measured after them. On the title of a phone it is up in the sky */ const over = note && picture.tall ? top(note) : 0; html.style.setProperty('--up', Math.max(top(nav), over < innerHeight * .7 ? over : 0) + 'px'); };
 // the menu shows where you are: the face or the place of this screen, cut out of its still picture
 function portrait() {
   const el = $('.here i', menu), step = below.dataset.step, film = STEPS[step].place === 'film', m = known(step), [x, y, r] = film ? [.62, .52, .3] : m[$('.line', $('.pin', below))?.dataset.who] || m.ring || m.yon || [.4, .55, .3], A = film ? 16 / 9 : picture.shot(STEPS[step]).aspect;
@@ -71,17 +71,24 @@ function ahead(s) {
 // ---- where we are = the address and the scroll position. Links, the back button and the wheel all end up here
 let moved = -1e4; const stretch = () => scenes[1].offsetTop - scenes[0].offsetTop;
 function asks() { const s = document.getElementById(decodeURIComponent(location.hash.slice(1))); return screens.includes(s) ? s : scenes[0]; }
-// a new address decides, and the scroll position follows it (the browser puts that back only afterwards)
-function follow() { const s = asks(); if (s !== menu && Math.abs(scrollY - sceneOf(s).offsetTop) > 1) scrollTo(0, sceneOf(s).offsetTop); enter(s); }
-// a new scroll position decides when it left the scene of the address
+// a new address decides, and the scroll position follows it. The browser must not put an old position back by itself: that looks like a new scroll and traps the back button
+history.scrollRestoration = 'manual';
+function follow() {
+  const s = asks(), under = s === menu && !on && screens.find(x => x !== menu && x.id === history.state?.below), to = sceneOf(under || s); from = null; // the menu opens again over the screen it was opened on
+  if ((s !== menu || under) && Math.abs(scrollY - to.offsetTop) > 1) scrollTo(0, to.offsetTop); if (under) enter(under); enter(s);
+}
+// a new scroll position decides when it left the scene of the address. One go at the wheel or one flick is one scene, however far it went: the picture rests when the scrolling does
+let from = null, still = 0, finger = false; for (const kind of ['touchstart', 'touchend', 'touchcancel']) addEventListener(kind, (e) => { finger = e.touches.length > 0; }, { passive: true });
+const settle = () => { if (finger) { still = setTimeout(settle, 160); return; } from = null; const top = sceneOf(below).offsetTop; if (on !== menu && Math.abs(scrollY - top) > 1) scrollTo(0, top); };
 function sync() {
-  const asked = asks(), here = scenes[Math.max(0, Math.min(scenes.length - 1, Math.round(scrollY / stretch())))];
+  from ??= scenes.indexOf(sceneOf(below)); clearTimeout(still); still = setTimeout(settle, 160);
+  const asked = asks(), here = scenes[Math.max(0, from - 1, Math.min(scenes.length - 1, from + 1, Math.round(scrollY / stretch())))];
   if (asked === menu && (on !== menu || here === sceneOf(below))) { enter(menu); return; }
   const s = asked !== menu && sceneOf(asked) === here ? asked : here;
   if (s !== asked) { const now = performance.now(); history[now - moved < 900 ? 'replaceState' : 'pushState'](null, '', s === scenes[0] ? location.pathname + location.search : '#' + s.id); moved = now; } enter(s); // one entry for one go at the wheel
 }
 addEventListener('scroll', sync, { passive: true }); addEventListener('hashchange', follow); addEventListener('popstate', follow);
-const goTo = (i) => { const s = scenes[Math.max(0, Math.min(scenes.length - 1, i))]; scrollTo(0, s.offsetTop); };
+const goTo = (i) => { from = Math.max(0, Math.min(scenes.length - 1, i)); scrollTo(0, scenes[from].offsetTop); };
 
 // ---- keys, as in the game: arrows move the cursor, Enter and Space press it, Escape goes back or opens the menu
 addEventListener('keydown', (e) => {
@@ -89,7 +96,7 @@ addEventListener('keydown', (e) => {
   if (turn) { if (on === menu) cursor(beside(list, list[now], turn), true); else if (flags.length) cursor(beside(list, list[now], turn), true); else if (turn[1]) cursor(list[(now + turn[1] + list.length) % list.length], true); }
   else if (e.key === 'Enter' || e.key === ' ') { const a = document.activeElement; if (e.repeat) { e.preventDefault(); return; } if (e.key === 'Enter' && a?.matches?.('a') && on.contains(a)) return; (a?.matches?.('a') && on.contains(a) ? a : cell())?.click(); }
   else if (e.key === 'Escape') ($('.esc', $('.pin', on)) || $('.esc[href="#menu"]')).click();
-  else if (e.key === 'PageDown') goTo(scenes.indexOf(sceneOf(below)) + 1); else if (e.key === 'PageUp') goTo(scenes.indexOf(sceneOf(below)) - 1); else return;
+  else if (e.key === 'PageDown') goTo(scenes.indexOf(sceneOf(below)) + 1); else if (e.key === 'PageUp') goTo(scenes.indexOf(sceneOf(below)) - 1); else if (e.key === 'Home') goTo(0); else if (e.key === 'End') goTo(scenes.length - 1); else return;
   e.preventDefault();
 });
 const middle = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
@@ -109,7 +116,7 @@ export function poke(who) {
 }
 function under(x, y) { // what is there: { who }, { cell } or { go }
   if (on === menu || picture.shown !== picture.step) return null; const all = where();
-  if (seen()) { const w = picture.stage.who(x, y); if (w) return { who: w.name }; } else for (const [who, p] of Object.entries(all)) if (!THINGS[who].c && Math.abs(x - p.x) < p.r * 1.25 && y > p.y - p.r * 1.35 && y < p.y + p.r * 2.6) return { who };
+  if (seen()) { const w = picture.stage.who(x, y); if (w) return { who: w.name }; const mob = picture.stage.mob(x, y); if (mob >= 0) return { mob }; } else for (const [who, p] of Object.entries(all)) if (!THINGS[who].c && Math.abs(x - p.x) < p.r * 1.25 && y > p.y - p.r * 1.35 && y < p.y + p.r * 2.6) return { who };
   for (const n of STEPS[picture.step].things || []) { const p = all[n]; if (!p || Math.hypot(x - p.x, y - p.y) > Math.max(26, p.r * 1.1)) continue; const c = cells().find(c => c.dataset.mark === n); return c ? { cell: c } : LEADS[n] ? { go: LEADS[n] } : null; } return null;
 }
 // a press ends what is still running. While the words on the dark or the way through the door are on, that is all it does
@@ -124,10 +131,11 @@ addEventListener('pointerdown', (e) => { at = e.clientX + ',' + e.clientY; pictu
 addEventListener('click', (e) => {
   if (held && e.detail) { held = false; e.preventDefault(); return; }
   const a = e.target.closest('a'); if (a) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; if (a.matches(CELLS)) cursor(a); if (a.dataset.do) gesture(a.dataset.do); if (dive(a)) { e.preventDefault(); return; } if (a.matches('#menu .esc, #menu .here') && opened) { e.preventDefault(); history.back(); } return; }
-  const u = under(e.clientX, e.clientY); if (u?.go) { location.hash = u.go; return; } if (u?.cell) { u.cell.click(); return; } if (!u) { next(); return; }
+  const u = under(e.clientX, e.clientY); if (u?.mob >= 0) { picture.stage.place.poke(u.mob); return; } if (u?.go) { location.hash = u.go; return; } if (u?.cell) { u.cell.click(); return; } if (!u) { next(); return; }
   const c = cells().find(c => c.dataset.mark === u.who) || (u.who === 'yon' && cells().find(c => c.dataset.do === 'poke')); if (c) c.click(); else poke(u.who);
 });
-let opened = false; addEventListener('click', (e) => { if (e.target.closest('a')?.hash === '#menu') opened = true; }, true);
+// a press without a pointer or a key comes from a screen reader or a switch: the focus has to follow there as well
+let opened = false; addEventListener('click', (e) => { if (e.isTrusted && !e.detail) byKey = true; if (e.target.closest('a')?.hash === '#menu') opened = true; }, true);
 
 // ---- nothing happens for a while on the title: Yon says it by herself, then your own eyelids grow heavy, and Ring sees it. The first cell is what to do about it
 let idle = 0, times = 0, said = false; const stir = () => { if (on === scenes[0]) drowse(); };
@@ -148,7 +156,7 @@ addEventListener('pageshow', (e) => { if (e.persisted) { view.getAnimations().fo
 
 // ---- before the eyes open: who it is that wakes. Words on the dark, once
 picture.on.shut = (step) => {
-  const el = $('.dark', document.getElementById(step) || menu); if (!el || woke) return; woke = true; el.style.opacity = 1; const done = () => { el.style.opacity = ''; }; if (quiet) return new Promise(r => setTimeout(r, 1800)).then(done);
+  const el = $('.dark', document.getElementById(step) || menu); if (!el || woke) return; woke = true; el.style.opacity = 1; const done = () => { el.style.opacity = ''; }; if (quiet) return new Promise(r => { picture.running.push({ finish: r }); setTimeout(r, 1800); }).then(done);
   return picture.play(el, [{ opacity: 0 }, { opacity: 1, offset: .16 }, { opacity: 1, offset: .86 }, { opacity: 0 }], 2300).then(done);
 };
 
@@ -162,12 +170,12 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => 
 // ---- the web game has a cell only while it is open
 { const nav = $('#title nav'), { play, status, game } = nav.dataset; fetch(status, { cache: 'no-store' }).then(r => r.json()).then(({ open }) => { if (!open) return; $('.first', nav).after(Object.assign(document.createElement('a'), { className: 'plate wide', href: game, textContent: play })); measure(); }).catch(() => {}); }
 
-// ---- the 3D comes after the page is readable. ?still keeps the pictures
+// ---- the 3D comes after the page is readable and after the next two pictures, which it would hold up on a slow line. ?still keeps the pictures
 const beyond = { ...DOOR, picture: (shape) => `${BASE}door-${shape}.webp` };
 const news = { logo: $('h1 img').src, picture: BASE + 'fight-m.webp', title: $('#fight h2').textContent, lines: $$('#back .info p').map(p => p.textContent) };
 if (SHOOT) import('./shoot.js').then(m => m.shooter(picture, ASSETS, beyond, news));
 const able = () => { const gl = window.WebGL2RenderingContext && document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl && !/2g|3g/.test(navigator.connection?.effectiveType || ''); };
-export const live = SHOOT || quiet || params.has('still') || !able() ? Promise.resolve() : new Promise(r => (document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }))).then(() => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 600 }))).then(() => import('./live.js')).then(m => picture.start((p) => m.make(p, { base: ASSETS, door: beyond, news }))).then(() => plant());
+export const live = SHOOT || quiet || params.has('still') || !able() ? Promise.resolve() : new Promise(r => (document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true }))).then(() => Promise.all(['wake', 'house'].map(n => Object.assign(new Image(), { src: picture.url_(n) }).decode().catch(() => {})))).then(() => new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 600 }))).then(() => import('./live.js')).then(m => picture.start((p) => m.make(p, { base: ASSETS, door: beyond, news }))).then(() => plant());
 // the room is fetched when somebody is about to wake there, or has looked at the title for a while
 const room = () => picture.load('house'); live.then(() => { setTimeout(room, 9000); if (woken) room(); }); let woken = false; for (const kind of ['pointerover', 'focusin']) $('[data-wake]').addEventListener(kind, () => { woken = true; if (picture.stage) room(); }, { once: true });
 picture.on.live = () => plant();

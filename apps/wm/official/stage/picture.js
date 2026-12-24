@@ -7,7 +7,7 @@ export class Picture {
   constructor(o) {
     Object.assign(this, o); const $ = (q) => this.view.querySelector(q);
     this.html = document.documentElement; this.canvas = $('canvas'); this.film = $('video'); this.glow = $('.glow'); this.lids = [...this.view.querySelectorAll('.lids i')]; this.stills = [...this.view.querySelectorAll('.still')];
-    this.step = null; this.shown = null; this.stage = null; this.loading = {}; this.ready = new Set(); this.flat = new Set(); this.running = []; this.turn = null; this.on = {};
+    this.wasTall = this.tall; this.step = null; this.shown = null; this.stage = null; this.loading = {}; this.ready = new Set(); this.flat = new Set(); this.running = []; this.turn = null; this.on = {};
   }
   get tall() { return innerWidth / innerHeight < .9; }
   shot(s) { return this.tall ? s.shot.tall || s.shot.wide : s.shot.wide; }
@@ -59,27 +59,30 @@ export class Picture {
   }
   pick(shot) { return this.tall ? shot.tall || shot.wide : shot.wide; }
   // a place that is not built yet starts late, not while the eyes open: building stops everything for a moment
-  async arrive(name, cut) {
+  // behind a cover it changes at once: nobody should see the old place dissolve when the eyes open
+  async arrive(name, cut) { this.view.classList.toggle('cut', !!cut); await this.change(name, cut); requestAnimationFrame(() => requestAnimationFrame(() => this.view.classList.remove('cut'))); }
+  async change(name, cut) {
     const s = this.steps[name], film = s.place === 'film'; this.view.classList.toggle('film', film);
     if (film) { this.stage?.stop(); this.html.classList.remove('live'); if (this.film) { this.film.currentTime = 0; if (!this.quiet) this.film.play().catch(() => {}); } this.on.arrive?.(name, false); return; }
     if (this.film && !this.film.paused) this.film.pause();
     if (this.isLive(name)) { this.wake(name, cut); this.on.arrive?.(name, true, cut); return; }
     this.html.classList.remove('live'); this.stage?.stop(); this.on.arrive?.(name, false); await this.still(name); setTimeout(() => this.load(s.place), 1200);
   }
-  // the stage shows this step. The camera travels only inside a place it already stands in
-  wake(name, cut) {
+  // the stage shows this step. The camera travels only inside a place it already stands in. late: it takes over from the still picture, so it starts at that framing
+  wake(name, cut, late) {
     const s = this.steps[name], st = this.stage; cut ||= st.place !== st.places[s.place]; if (cut) st.show(s.place); const cast = this.cast[s.live || s.cast || s.place] || {}; // `live`: a step that only changes a face keeps the cast that is standing there
     if (cut || this.set !== cast) { this.set = cast; for (const who of Object.keys(st.dolls)) st.put(who, cast[who] || null); }
-    if (cut && s.first && !this.quiet) { st.cut(this.pick(s.first)); st.move(this.shot(s), s.first.seconds); } else if (cut || this.quiet) st.cut(this.shot(s)); else st.move(this.shot(s), s.seconds || .95);
+    if (cut && s.first && !late && !this.quiet) { st.cut(this.pick(s.first)); st.move(this.shot(s), s.first.seconds); } else if (cut || this.quiet) st.cut(this.shot(s)); else st.move(this.shot(s), s.seconds || .95);
     for (const [who, act] of Object.entries(s.act || {})) st.act(who, act); st.start(); this.html.classList.add('live');
   }
 
   // ---- the living stage arrives later, at the framing that is on screen now
   async start(make) { if (this.quiet || !make) return; try { this.stage = await make(this); } catch (e) { console.warn('live picture unavailable', e); this.stage = null; return; } this.stage.on.slow = () => this.tooSlow(); this.canvas.addEventListener('webglcontextlost', () => { for (const p in this.places) this.flat.add(p); this.tooSlow(); }); const p = this.steps[this.shown]?.place; if (p && p !== 'film') await this.load(p); this.on.live?.(); }
   load(place) {
-    if (!this.stage || place === 'film' || this.flat.has(place)) return Promise.resolve(); return this.loading[place] ||= this.places[place].load(this.stage).then(() => { this.ready.add(place); const now = this.shown; if (this.steps[now]?.place === place && this.step === now) { this.wake(now, true); this.on.live?.(now); } }).catch(e => { console.warn('place unavailable', place, e); this.flat.add(place); });
+    if (!this.stage || place === 'film' || this.flat.has(place)) return Promise.resolve(); return this.loading[place] ||= this.places[place].load(this.stage).then(() => { this.ready.add(place); const now = this.shown; if (this.steps[now]?.place === place && this.step === now) { this.wake(now, true, true); this.on.live?.(now); } }).catch(e => { console.warn('place unavailable', place, e); this.flat.add(place); });
   }
   tooSlow() { const p = this.steps[this.shown]?.place; if (!p) return; this.flat.add(p); this.html.classList.remove('live'); this.stage.stop(); this.still(this.shown); }
-  resize() { const s = this.steps[this.shown]; if (this.stage) { this.stage.resize(innerWidth, this.view.clientHeight || innerHeight); if (s?.shot && this.isLive(this.shown)) this.stage.cut(this.shot(s)); } if (s && !this.isLive(this.shown)) this.still(this.shown); }
-  pause(on) { if (!this.stage) return; if (on) this.stage.stop(); else if (this.isLive(this.shown)) this.stage.start(); }
+  // a phone that is turned has other places for the dolls
+  resize() { const s = this.steps[this.shown], turned = this.wasTall !== this.tall; this.wasTall = this.tall; if (this.stage) { this.stage.resize(innerWidth, this.view.clientHeight || innerHeight); if (s?.shot && this.isLive(this.shown)) { if (turned) for (const who of Object.keys(this.stage.dolls)) this.stage.put(who, this.set?.[who] || null); this.stage.cut(this.shot(s)); } } if (s && !this.isLive(this.shown)) this.still(this.shown); }
+  pause(on) { if (this.steps[this.shown]?.place === 'film') { if (on) this.film.pause(); else if (!this.quiet && !this.film.ended) this.film.play().catch(() => {}); return; } if (!this.stage) return; if (on) this.stage.stop(); else if (this.isLive(this.shown)) this.stage.start(); }
 }

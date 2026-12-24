@@ -10,9 +10,9 @@ const TIER = {
   high: { shadow: 4096, taps: 8, msaa: 4, dpr: 1.5, cells: 150, density: [1, .72, .72], flower: 1, mid: 46, far: .62, dots: 100, rows: 7, ferns: 4, octaves: 7 },
   low: { shadow: 2048, taps: 5, msaa: 2, dpr: 1.25, cells: 104, density: [1, .5, .34], flower: .6, mid: 26, far: .36, dots: 84, rows: 5, ferns: 2, octaves: 5 },
 };
-// what differs between a wide and a narrow window: where the clouds stand, a tree left out because it would hide the forest, the place of the giant tree, spots kept free of flowers and beds of them [x, z, radius, kind, number]
+// what differs between a wide and a narrow window: where the clouds stand, trees left out because they would hide the forest or the village, the place of the giant tree, spots kept free of flowers and beds of them [x, z, radius, kind, number]
 const SCENE = {
-  wide: { clouds: [13.3, 7, .64, .95], bank: [-.80, .11, 1.68, .35], gap: [[-13.9, -.8, .5]], bare: [], beds: [] },
+  wide: { clouds: [13.3, 7, .64, .95], bank: [-.80, .11, 1.68, .35], gap: [[-13.9, -.8, .5], [15.6, -33, .5]], bare: [], beds: [] },
   tall: { clouds: [25.2, 5.5, .66, .95], bank: [-.30, .012, 2.3, .48], giant: { x: -6, z: -158, s: 1 }, bare: [[.8, 8.4, 1.15], [1, .6, .9], [1, 9.8, .7]], beds: [[.45, 8.22, .2, 9, 6], [.4, 8.02, .2, 11, 3], [3.25, 3.5, .75, 10, 16], [-1.3, 1.9, .8, 11, 18], [3, 4.9, .4, 9, 5]] },
 };
 const depth = () => shader({ colorWrite: false, side: THREE.DoubleSide, vertexShader: `#include <common>\n#include <skinning_pars_vertex>\nvoid main(){\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(transformed,1.); }`, fragmentShader: `void main(){ outColor=vec4(1.); }` });
@@ -58,10 +58,13 @@ export class Field {
   enter() { this.dirty = true; }
   get target() { return this.picture.hdr; }
   resize(w, h) { const k = Math.min(1, this.T.dpr / (this.ratio || 1)); this.picture.resize(Math.round(w * k), Math.round(h * k)); }
-  update(dt) { this.time += dt; U.uTime.value = this.time; this.mobs.forEach((m, i) => { const s = Math.sin(this.time * 2.4 + i * 2) * .05; for (const u of m.material) u.uniforms.uSq.value.set(1 + s - (i ? .06 : 0), 1 - s * .5); }); }
+  // a touched slime is pressed flat and springs back
+  hit(ray) { let best = -1, near = 1e9; this.mobs.forEach((m, i) => { const r = m.scale.x * .72, at = ray.ray.intersectSphere(ball.set(q.copy(m.position).setY(m.position.y + r * .55), r), v); if (at && at.distanceTo(ray.ray.origin) < near) { near = at.distanceTo(ray.ray.origin); best = i; } }); return best; }
+  poke(i) { this.mobs[i].userData.poked = 0; }
+  update(dt) { this.time += dt; U.uTime.value = this.time; this.mobs.forEach((m, i) => { const t = m.userData.poked, s = Math.sin(this.time * 2.4 + i * 2) * .05 - (t === undefined ? 0 : .42 * Math.exp(-t * 3.4) * Math.cos(t * 15)); if (t !== undefined) m.userData.poked = t > 2 ? undefined : t + dt; for (const u of m.material) u.uniforms.uSq.value.set(1 + s - (i ? .06 : 0), 1 - s * .5); }); }
   render(camera) {
     const d = v.set(0, 0, -1).applyQuaternion(camera.quaternion); d.y = 0; d.normalize(); if (this.dirty || !this.focus || this.focus.distanceTo(q.copy(camera.position).addScaledVector(d, 33)) > 6) { this.focus = new THREE.Vector3().copy(camera.position).addScaledVector(d, 33); this.focus.y = height(this.focus.x, this.focus.z); this.dirty = true; }
     this.picture.render(camera, { center: this.focus, radius: 46, shadow: this.dirty }); this.dirty = false;
   }
 }
-const v = new THREE.Vector3(), q = new THREE.Vector3();
+const v = new THREE.Vector3(), q = new THREE.Vector3(), ball = new THREE.Sphere();
