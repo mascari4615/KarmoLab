@@ -1,11 +1,12 @@
 {
   "name": "karmo-launcher",
   "private": true,
-  "version": "0.1.36",
+  "version": "0.1.37",
   "scripts": {
     "dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "build": "tauri build",
-    "test": "node --test scripts/updates.test.mjs && cd src-tauri && cargo test"
+    "test": "node --test scripts/*.test.mjs && cd src-tauri && cargo test",
+    "test:ui": "node scripts/ui/test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
