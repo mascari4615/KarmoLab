@@ -38,6 +38,37 @@ function chromium2() {
 const require = createRequire(import.meta.url);
 const chromium = chromium2();
 
+/** 기다림 상한. 재는 것은 되나이지 몇 초 안에 되나가 아님 */
+const WAIT = Number(process.env.KL_WAIT || (process.env.CI ? 30_000 : 10_000));
+
+/**
+ * 읽은 값이 조건에 맞을 때까지 다시 읽기. 끝내 안 맞으면 마지막 값. 판정과 메시지는 뒤의 단언 몫
+ * KarmoLab 화면 검사의 settle.mjs 와 같은 뜻. 이 꾸러미는 설치와 CI 가 따로라 여기 따로 둠
+ */
+async function untilRead(read, accept) {
+  const done = Date.now() + WAIT;
+  let value = await read();
+  while (!accept(value) && Date.now() < done) {
+    await new Promise((r) => setTimeout(r, 60));
+    value = await read();
+  }
+  return value;
+}
+
+/** 창이 다 뜰 때까지. 설정 적용, 오늘 목록 그리기, 아이콘 모드 복원은 모두 문서가 읽힌 뒤에 따로 끝남 */
+const started = (page) => untilRead(() => page.evaluate(() => document.getElementById('optScreen').checked
+  && document.getElementById('ntDock').childElementCount > 0
+  && (localStorage.getItem('karmo-maid.iconMode') !== '1' || !document.getElementById('ntIcon').hidden)), (up) => up);
+
+/** 창 열기. 이벤트 줄이 이어진 뒤라야 서버가 민 알림이 이 창에 닿음 */
+async function visit(page, path) {
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/events'), { timeout: WAIT }).catch(() => null),
+    page.goto(url2 + path, { waitUntil: 'domcontentloaded' }),
+  ]);
+  await started(page);
+}
+
 test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 닫힌다', { concurrency: false }, async (t) => {
   assert.notEqual(chromium, null, '크로뮴이 없다. `npx playwright install chromium`. 검사를 건너뛰지 않는다');
 
@@ -49,8 +80,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
   const openWindow = async (after = '') => {
     const page = await browser.newPage({ viewport: { width: 520, height: 900 } });
     page.on('pageerror', (e) => consoleMask.push(`${after || '/'} pageerror: ${e.message}`));
-    await page.goto(url2 + '/' + after, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1200);
+    await visit(page, '/' + after);
     return page;
   };
 
@@ -61,11 +91,10 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       // 서버가 400 + 안받은이유 로 돌려보내는 글(깨진 글)을 일부러 보낸다.
       await page.fill('#text', '�����');
       await page.press('#text', 'Enter');
-      await page.waitForSelector('.line.fail', { timeout: 5000 });
 
       /* **거절 때문에** 뜬 줄인지 본다. 아무 빨간 줄이나 세면 안 된다. 이 검사 자리에는
          모델 파일이 없어서 3D 몸을 못 세웠다도 같이 빨갛게 뜬다(그건 그것대로 맞다). */
-      const all = await page.locator('.line.fail .what').allInnerTexts();
+      const all = await untilRead(() => page.locator('.line.fail .what').filter({ visible: true }).allInnerTexts(), (lines) => lines.some((t) => t.includes('보낸 말이')));
       const reject = all.find((t) => t.includes('보낸 말이'));
       assert.ok(reject !== undefined, `보낸 말이 거절된 것을 화면이 안 알렸다: ${JSON.stringify(all)}`);
       assert.match(reject, /깨져/, `왜 안 됐는지가 그 줄에 있어야 한다: ${reject}`);
@@ -81,8 +110,9 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
     await t.test('알아챈 것이 말 방(page)에도 뜬다. 여기서 통째로 빠져 있었다', async () => {
       const page = await openWindow('?surface=page');
       body.noticed('기억에 담았다. 검사');
-      await page.waitForSelector('.line.notice', { timeout: 5000 });
-      const content = await page.locator('.line.notice .what').last().innerText();
+      // 창이 스스로 알리는 줄도 같은 모양. 아무 줄이나 뜬 것으로는 모름
+      const lines = await untilRead(() => page.locator('.line.notice .what').filter({ visible: true }).allInnerTexts(), (all) => all.some((t) => t.includes('기억에 담았다')));
+      const content = lines.find((t) => t.includes('기억에 담았다')) ?? lines.at(-1);
       assert.match(content, /기억에 담았다/, `알아챈 것이 말 방 대화창에 안 뜬다: ${content}`);
       await page.close();
     });
@@ -139,7 +169,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       for (const roomX of ['40', '480']) {
         await page.evaluate((x) => { localStorage.setItem('karmo-maid.roomX', x); localStorage.setItem('karmo-maid.roomY', '40'); }, roomX);
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(1200);
+        await started(page);
         await page.locator('.stage').click({ button: 'right', force: true });
         const pts = await page.evaluate(() => [...document.querySelectorAll('#ring .ring-btn')].map((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
         assert.equal(pts.length, 8, `원형 버튼이 8개가 아니다 (roomX ${roomX})`);
@@ -161,7 +191,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       const page = await openWindow('?full=1&roam=0&gravity=0');
       await page.evaluate(() => { localStorage.setItem('karmo-maid.roomX', '260'); localStorage.setItem('karmo-maid.roomY', '200'); });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1200);
+      await started(page);
       await page.locator('.stage').click({ button: 'right', force: true });
       assert.equal(!(await page.evaluate(() => document.getElementById('ring').hidden)), true, '원형이 안 열렸다');
       const box = await page.locator('.stage').boundingBox();
@@ -179,9 +209,12 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       const page = await openWindow();
       await page.locator('.stage').click({ button: 'right' });
       const before = await page.evaluate(() => document.getElementById('optScreen').checked);
-      await page.locator('#ring .ring-btn').nth(1).click();
-      await page.waitForTimeout(600);
-      const state = await page.evaluate(() => ({ box: document.getElementById('optScreen').checked, on: document.querySelectorAll('#ring .ring-btn')[1].classList.contains('on') }));
+      // 돌아온 값은 누르기 전 값과 같음. 저장이 나갔다 온 뒤부터 봐야 누른 적 없는 값을 안 읽음
+      await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith('/settings') && r.request().method() === 'POST', { timeout: WAIT }).catch(() => null),
+        page.locator('#ring .ring-btn').nth(1).click(),
+      ]);
+      const state = await untilRead(() => page.evaluate(() => ({ box: document.getElementById('optScreen').checked, on: document.querySelectorAll('#ring .ring-btn')[1].classList.contains('on') })), (s) => s.box === before && s.on === before);
       assert.equal(state.box, before, '저장이 실패했는데 값 칸이 안 돌아왔다');
       assert.equal(state.on, before, '값 칸은 돌아왔는데 원형 버튼은 바뀐 채로 남았다');
       await page.close();
@@ -209,7 +242,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.setViewportSize({ width: 1600, height: 900 });
       await page.evaluate(() => { localStorage.setItem('karmo-maid.roomX', '1300'); localStorage.setItem('karmo-maid.roomY', '300'); });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1200);
+      await started(page);
       await page.locator('.stage').click({ button: 'right', force: true });
       await page.locator('#ring .ring-btn.more').click();
       await page.click('.menu-rail button[data-page=more]');
@@ -225,7 +258,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.click('#knownBtn');
       // 누르지 않고 판이 닫히는 경로 (창 크기 변경, 모니터 옮김, 끌기). 바깥 누르기 처리가 못 닫음
       await page.setViewportSize({ width: 1500, height: 900 });
-      await page.waitForTimeout(200);
+      await untilRead(() => page.evaluate(() => document.getElementById('menu').hidden), (closed) => closed);
       assert.equal(await page.evaluate(() => document.getElementById('menu').hidden), true, '창 크기가 바뀌었는데 판이 안 닫혔다');
       assert.equal(await page.evaluate(() => document.getElementById('sheet').hidden), true, '판은 닫혔는데 아는 것 판이 혼자 남았다');
       await page.evaluate(() => { localStorage.removeItem('karmo-maid.roomX'); localStorage.removeItem('karmo-maid.roomY'); });
@@ -242,8 +275,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
         sent.push(JSON.parse(route.request().postData()));
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ failed: refuse ? ['eveningBriefHour'] : [] }) });
       });
-      await page.goto(url2 + '/?full=1&roam=0&gravity=0', { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1200);
+      await visit(page, '/?full=1&roam=0&gravity=0');
       await page.locator('.stage').click({ button: 'right', force: true });
       await page.locator('#ring .ring-btn.more').click();
       await page.click('.menu-rail button[data-page=more]');
@@ -258,12 +290,13 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       for (const f of fit) assert.deepEqual(f, { wraps: false, inside: true }, `새 칸이 판에서 넘치거나 이름이 줄바꿈됨: ${JSON.stringify(fit)}`);
       await page.selectOption('#optDiary', '23');
       await page.selectOption('#optEvening', 'off');
-      await page.waitForTimeout(200);
+      await untilRead(() => sent, (s) => s.length >= 2);
       assert.deepEqual(sent, [{ diaryAsk: true, diaryAskHour: 23 }, { eveningBrief: false }]);
       refuse = true;
       await page.selectOption('#optEvening', '19');
-      await page.waitForTimeout(300);
-      assert.equal(await page.inputValue('#optEvening'), '17', '서버가 거절했는데 칸이 서버에 저장된 값 (17시) 으로 안 돌아왔다');
+      const evening = await untilRead(() => page.inputValue('#optEvening'), (v) => v === '17');
+      assert.equal(evening, '17', '서버가 거절했는데 칸이 서버에 저장된 값 (17시) 으로 안 돌아왔다');
+      assert.equal(sent.length, 3, `세 번 바꿨는데 저장 요청 수가 다르다: ${JSON.stringify(sent)}`);
       await page.close();
     });
 
@@ -284,7 +317,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       for (const at of [{ x: 230, y: 420 }, { x: 10, y: 10 }]) {
         await page.evaluate((p) => { localStorage.setItem('karmo-maid.iconMode', '1'); localStorage.setItem('karmo-maid.iconAt', JSON.stringify(p)); }, at);
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(1200);
+        await started(page);
         await page.locator('#ntIcon').click({ button: 'right', force: true });
         const pts = await page.evaluate(() => [...document.querySelectorAll('#ring .ring-btn')].map((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
         assert.equal(pts.length, 8, `원형 버튼이 8개가 아니다 (${JSON.stringify(at)})`);
@@ -337,7 +370,8 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.locator('#ring .ring-btn.more').click();
       await page.click('#gripClose');
       assert.equal(await page.evaluate(() => document.getElementById('gripClose').classList.contains('armed')), true, '처음 눌렀는데 확인 상태가 아니다');
-      await page.waitForTimeout(3200);
+      // 재움-의도: 3초 뒤 풀리는지 보는 자리. 창 안 시계로 재야 바쁜 기계에서도 제품 타이머보다 늘 뒤
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 3200)));
       assert.equal(await page.evaluate(() => document.getElementById('gripClose').classList.contains('armed')), false, '3초가 지났는데 확인 상태가 안 풀렸다');
       await page.close();
     });
@@ -347,7 +381,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       for (const at of [{ x: 480, y: 830 }, { x: 10, y: 830 }]) {
         await page.evaluate((p) => { localStorage.setItem('karmo-maid.iconMode', '1'); localStorage.setItem('karmo-maid.iconAt', JSON.stringify(p)); }, at);
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(1200);
+        await started(page);
         await page.locator('#ntIcon').click({ button: 'right', force: true });
         const out = await page.evaluate(() => {
           const res = [];
@@ -374,7 +408,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.locator('#ring .ring-btn').nth(0).click();
       assert.equal(await page.evaluate(() => document.getElementById('earMode').value), 'off', '듣기가 안 꺼졌다');
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1200);
+      await started(page);
       await page.locator('.stage').click({ button: 'right' });
       await page.locator('#ring .ring-btn').nth(0).click();
       assert.equal(await page.evaluate(() => document.getElementById('earMode').value), 'push', '다시 켰는데 끄기 전 방식 (push) 이 아니다');
@@ -399,8 +433,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       const today = { items: [{ id: 'a1', kind: '할 일', title: '우유 사기', sub: '', label: '오늘', tone: '' },
         { id: 'a2', kind: '일정', title: '저녁 약속', sub: '', label: '저녁', tone: '', startAt: later, endAt: later }], warnings: [], read: [], fetchedAt: new Date().toISOString() };
       await page.route('**/today', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(today) }));
-      await page.goto(url2 + '/', { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1500);
+      await visit(page, '/');
       const dockHidden = () => page.evaluate(() => document.getElementById('ntDock').hidden);
       assert.equal(await dockHidden(), true, '새 소식도 곧 시작할 일정도 없는데 알림 칸이 떠 있다');
       await page.locator('.stage').click({ button: 'right' });
@@ -417,7 +450,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       today.items[1].startAt = new Date(Date.now() + 5 * 60_000).toISOString();
       today.items[1].endAt = new Date(Date.now() + 65 * 60_000).toISOString();
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1500);
+      await started(page);
       assert.equal(await dockHidden(), false, '5분 뒤 시작하는 일정이 있는데 칸이 숨었다');
       await page.unroute('**/today');
       await page.close();
@@ -426,13 +459,13 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
     await t.test('하루 두 번 카드. 저녁 브리핑은 버튼으로 닫고, 한 줄은 실패하면 글을 남기고 성공하면 닫힘', async () => {
       const page = await browser.newPage({ viewport: { width: 520, height: 900 } });
       await page.route('**/today', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [], warnings: [], read: [], fetchedAt: new Date().toISOString() }) }));
-      await page.goto(url2 + '/', { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1500);
+      await visit(page, '/');
       const hidden = () => page.evaluate(() => document.getElementById('ntToast').hidden);
       body.emit({ type: 'rhythm', kind: 'evening', text: '남은 일정 1개. 19:30 약속\n할 일 없음' });
       await page.waitForFunction(() => document.getElementById('ntToast').hidden === false);
       assert.match(await page.locator('#ntToast').innerText(), /저녁 브리핑[\s\S]*19:30 약속[\s\S]*할 일 없음/);
-      await page.waitForTimeout(6600);
+      // 재움-의도: 알림 카드가 사라지는 6초를 넘겨도 남는지 보는 자리. 창 안 시계
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 6600)));
       assert.equal(await hidden(), false, '저녁 브리핑이 알림 카드처럼 6초 뒤 사라졌다');
       await page.locator('#ntToast .nt-rhythm-text').click();
       assert.equal(await hidden(), false, '본문을 눌렀는데 카드가 닫혔다');
@@ -468,28 +501,29 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.waitForFunction(() => document.querySelector('#ntToast .nt-rhythm-input') !== null && document.getElementById('ntToast').hidden === false);
       await page.locator('#ntToast .nt-rhythm-input').fill('적던 글');
       body.emit({ type: 'rhythm', kind: 'evening', text: '덮으면 안 됨' });
-      await page.waitForTimeout(400);
+      // 같은 줄로 뒤따라 보낸 알림이 떴으면 앞 카드도 이미 처리된 뒤
+      body.noticed('카드 뒤에 보낸 표시');
+      const notices = await untilRead(() => page.locator('.line.notice .what').allTextContents(), (all) => all.some((t) => t.includes('카드 뒤에 보낸 표시')));
+      assert.ok(notices.some((t) => t.includes('카드 뒤에 보낸 표시')), `뒤따라 보낸 알림이 안 떠서 카드가 처리됐는지 모른다: ${JSON.stringify(notices)}`);
       assert.equal(await page.locator('#ntToast .nt-rhythm-input').inputValue(), '적던 글', '적던 한 줄을 다른 카드가 덮었다');
       // 판과 카드 겹침 금지 (사용자 2026-11-21)
       await page.evaluate(() => { document.getElementById('ntBoard').hidden = false; window.dispatchEvent(new Event('resize')); });
-      await page.waitForTimeout(700);
-      const overlap = await page.evaluate(() => {
+      const overlap = await untilRead(() => page.evaluate(() => {
         const a = document.getElementById('ntBoard').getBoundingClientRect();
         const b = document.getElementById('ntToast').getBoundingClientRect();
         return { x: Math.min(a.right, b.right) - Math.max(a.left, b.left), y: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), a: [a.left, a.top, a.right, a.bottom], b: [b.left, b.top, b.right, b.bottom] };
-      });
+      }), (o) => o.x <= 0 || o.y <= 0);
       assert.ok(overlap.x <= 0 || overlap.y <= 0, `한 줄 카드가 오늘 판과 겹친다: ${JSON.stringify(overlap)}`);
       // 위로 쌓을 자리가 없는 낮은 창에서는 판을 접어서라도 겹치지 않음
       await page.setViewportSize({ width: 520, height: 300 });
       await page.evaluate(() => { document.getElementById('ntBoard').hidden = false; window.dispatchEvent(new Event('resize')); });
-      await page.waitForTimeout(700);
-      const low = await page.evaluate(() => {
+      const low = await untilRead(() => page.evaluate(() => {
         const board = document.getElementById('ntBoard');
         if (board.hidden) return { folded: true };
         const a = board.getBoundingClientRect();
         const b = document.getElementById('ntToast').getBoundingClientRect();
         return { folded: false, x: Math.min(a.right, b.right) - Math.max(a.left, b.left), y: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) };
-      });
+      }), (l) => l.folded || l.x <= 0 || l.y <= 0);
       assert.ok(low.folded || low.x <= 0 || low.y <= 0, `낮은 창에서 카드와 판이 겹친다: ${JSON.stringify(low)}`);
       await page.setViewportSize({ width: 520, height: 900 });
       await page.evaluate(() => { document.getElementById('ntBoard').hidden = true; });
@@ -502,7 +536,13 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.close();
     });
 
-    await t.test('창을 여는 것만으로 터지는 자리가 없다. body3d 가 TDZ 로 터지던 자리', () => {
+    await t.test('창을 여는 것만으로 터지는 자리가 없다. body3d 가 TDZ 로 터지던 자리', async () => {
+      for (const after of ['', '?surface=page', '?full=1&roam=0&gravity=0']) {
+        const page = await openWindow(after);
+        // 재움-의도: 늦게 도는 자리 (0.8초 타이머, 몸 불러오기) 까지 안 터지는지 보는 자리. 창 모양마다 한 번, 창 안 시계
+        await page.evaluate(() => new Promise((r) => setTimeout(r, 1200)));
+        await page.close();
+      }
       assert.deepEqual(consoleMask, [], `창이 열리다 터졌다: ${consoleMask.join(', ')}`);
     });
   } finally {

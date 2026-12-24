@@ -14,6 +14,7 @@
  *
  * 단추가 아예 없는 도구도 있다. 그런 화면은 기다릴 신호가 없으므로 잠깐 가라앉기만 기다린다.
  */
+import { untilTrue } from './settle.mjs';
 
 /**
  * @param {import('playwright').Page} page
@@ -65,3 +66,7 @@ export async function waitHydrated(page, selector, opts = {}) {
   }
   return handWritten === true;
 }
+
+/** 앱이 다 켜졌나. 단축키 손잡이는 켜기의 맨 끝에 붙어, 그 전에 누른 키는 버려짐 */
+export const untilBooted = (target) => untilTrue(target, () => !!window.__klMarks?.some(([name]) => name === 'shell:ready')
+  || !!window.KLPerf?.snapshot().marks.some((mark) => mark.name === 'shell:ready'));

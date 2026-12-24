@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atlasPath } from './lib/atlas-file.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KARMOLAB = path.resolve(HERE, '..');
@@ -82,12 +83,11 @@ async function swipe(dx, dy) {
     cv.dispatchEvent(mk('pointermove', ex, ey));
     cv.dispatchEvent(mk('pointerup', ex, ey));
   }, [cx, cy, cx + dx, cy + dy]);
-  await page.waitForTimeout(120);
 }
 
 const before = await state();
 await swipe(-120, -60);
-const after = await state();
+const after = await untilRead(page, state, (now) => Math.abs(now.x - before.x) >= 20 && Math.abs(now.y - before.y) >= 10);
 console.log(`[touch] 한 손가락으로 밀기 → x ${before.x.toFixed(0)}→${after.x.toFixed(0)}, y ${before.y.toFixed(0)}→${after.y.toFixed(0)}`);
 if (Math.abs(after.x - before.x) < 20 || Math.abs(after.y - before.y) < 10) bad.push('손가락으로 밀어도 지도가 안 움직인다');
 
@@ -107,8 +107,7 @@ await page.evaluate(([x, y]) => {
   cv.dispatchEvent(mk('pointerup', 1, x - 140, y));
   cv.dispatchEvent(mk('pointerup', 2, x + 140, y));
 }, [box.x + box.width / 2, box.y + box.height / 2]);
-await page.waitForTimeout(150);
-const zoomAfter = (await state()).scale;
+const zoomAfter = (await untilRead(page, state, (now) => now.scale > zoomBefore * 1.2)).scale;
 console.log(`[touch] 두 손가락으로 벌리기 → 배율 ${zoomBefore.toFixed(2)} → ${zoomAfter.toFixed(2)}`);
 if (zoomAfter <= zoomBefore * 1.2) bad.push('두 손가락으로 벌려도 안 당겨진다');
 

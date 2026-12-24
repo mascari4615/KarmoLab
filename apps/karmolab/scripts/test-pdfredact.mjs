@@ -106,10 +106,12 @@ const out = await page.evaluate(async () => {
     return { clientX: r.left + rx * r.width, clientY: r.top + ry * r.height };
   };
   const send = (t, pt) => canvas.dispatchEvent(new PointerEvent(t, { ...pt, pointerId: 1, bubbles: true }));
+  const spotsBefore = host.querySelector('#prStats').textContent;
   send('pointerdown', at(0.05, 0.25));
   send('pointermove', at(0.95, 0.45));
   send('pointerup', at(0.95, 0.45));
-  await new Promise((r) => setTimeout(r, 300));
+  // 가린 자리 수가 오르면 화면까지 다시 그린 뒤
+  for (let i = 0; i < 100 && host.querySelector('#prStats').textContent === spotsBefore; i++) await new Promise((r) => setTimeout(r, 100));
 
   // 내려받기를 가로채 결과 바이트를 잡는다
   let captured = null;

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { untilSettled, untilTrue } from './lib/settle.mjs';
 
 /* 북마크 방 실제 화면 시험, 브라우저 (Edge)
    저장소는 가짜 객체: 실제 summary.json 형식의 항목 (X 대기, 카톡 단체방 사람과 봇, 유튜브, 브라우저, 내 채팅, 메모) 과
@@ -333,16 +334,22 @@ test('캡처 (BM_SHOTS 폴더가 있을 때만)', async (t) => {
   const dir = process.env.BM_SHOTS;
   if (!dir) return t.skip('BM_SHOTS 없음');
   await fs.mkdir(dir, { recursive: true });
+  /* 보이는 그림이 다 실리고 화면이 멎은 모습을 저장 */
+  const shoot = async (page, name) => {
+    await untilTrue(page, () => [...document.querySelectorAll('.bm img')].every((img) => {
+      const box = img.getBoundingClientRect();
+      return img.complete || !box.width || box.bottom < 0 || box.top > innerHeight;
+    }));
+    await fs.writeFile(path.join(dir, name), await untilSettled(page, async () => (await page.screenshot()).toString('base64')), 'base64');
+  };
   const sizes = [['pc', 1440, 900], ['fhd', 1920, 1080], ['hd', 1280, 720], ['phone', 390, 844]];
   for (const theme of ['light', 'dark']) {
     for (const [name, w, h] of sizes) {
       const { page } = await open(t, { width: w, height: h, theme });
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: path.join(dir, `${name}-${theme}.png`) });
+      await shoot(page, `${name}-${theme}.png`);
       await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
       await page.waitForSelector('.bm-detail .bm-topic');
-      await page.waitForTimeout(200);
-      await page.screenshot({ path: path.join(dir, `${name}-${theme}-detail.png`) });
+      await shoot(page, `${name}-${theme}-detail.png`);
     }
   }
 });
@@ -727,7 +734,7 @@ test('상세를 연 채 끈 날짜는 닫아도 안 돌아오고, 뒤로 앞으�
   const n = (await ids(page)).length;
   await page.locator('.bm-detail [data-act="close"]').click();
   await page.waitForFunction(() => !document.querySelector('.has-detail'));
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100);   // 재움-의도: 늦게 온 뒤로 가기가 끈 날짜를 되살리나 지켜보는 시간. 안 와야 통과라 기다릴 신호 없음
   assert.equal((await ids(page)).length, n);
   assert.equal(await page.locator('.bm-on').count(), 0);
   await tap(page, 't:topic:dev');

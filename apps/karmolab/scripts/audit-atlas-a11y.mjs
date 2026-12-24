@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atlasPath } from './lib/atlas-file.mjs';
 
-import { untilSettled } from './lib/settle.mjs';
+import { untilRead, untilSettled } from './lib/settle.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KARMOLAB = path.resolve(HERE, '..');
 const ATLAS = atlasPath(HERE);
@@ -76,17 +76,19 @@ else if (Math.min(...fonts) < MIN_PX) bad.push(`가장 작은 글자가 ${Math.m
 // ── ② 자판으로 글에서 글로 ───────────────────────────────────────────
 await page.focus('#host .atlas-canvas');
 await page.keyboard.press('Enter');
-await page.waitForTimeout(120);
+/* ★ **제목이 아니라 id 로 센다**. 이 지도엔 제목까지 같은 글이 넷 있어서, 제목으로
+   세면 서로 다른 글이 같은 글로 보인다(그것 때문에 이 자가 한 번 헛빨개졌다). */
+const cardId = () => page.evaluate(() => {
+  const el = document.querySelector('#host .atlas-card-title');
+  return el ? (el.getAttribute('data-doc-id') || el.textContent || '') : '';
+});
+let shown = await untilRead(page, cardId, (id) => id !== '');
 const seen = [];
 for (let i = 0; i < 3; i += 1) {
+  const previous = shown;
   await page.keyboard.press(']');
-  await page.waitForTimeout(140);
-  /* ★ **제목이 아니라 id 로 센다**. 이 지도엔 제목까지 같은 글이 넷 있어서, 제목으로
-     세면 서로 다른 글이 같은 글로 보인다(그것 때문에 이 자가 한 번 헛빨개졌다). */
-  seen.push(await page.evaluate(() => {
-    const el = document.querySelector('#host .atlas-card-title');
-    return el ? (el.getAttribute('data-doc-id') || el.textContent || '') : '';
-  }));
+  shown = await untilRead(page, cardId, (id) => id !== previous);
+  seen.push(shown);
 }
 const uniq = [...new Set(seen.filter(Boolean))];
 console.log('  ② 세 번의 결과: ' + JSON.stringify(seen.map((t) => t.slice(-28))));
@@ -94,11 +96,7 @@ console.log(`  ② 대괄호 세 번 → 고른 글 ${uniq.length}가지: ${uniq
 if (uniq.length < 3) bad.push(`자판으로 글에서 글로 못 옮겨 다닌다 (세 번 눌러 ${uniq.length}가지). 마우스 없이는 옆 글로 갈 길이 없다`);
 /* 되돌아가기도 되는지. 한 방향만 되면 반쪽이다. */
 await page.keyboard.press('[');
-await untilSettled(page, () => page.evaluate(() => document.querySelector('#host .atlas-card-title')?.getAttribute('data-doc-id') || ''));
-const back = await page.evaluate(() => {
-  const el = document.querySelector('#host .atlas-card-title');
-  return el ? (el.getAttribute('data-doc-id') || el.textContent || '') : '';
-});
+const back = await untilRead(page, cardId, (id) => id !== seen[seen.length - 1]);
 console.log(`  ② 되돌아가기 → ${back.slice(-24)}`);
 if (!back || back === seen[seen.length - 1]) bad.push('앞으로만 가고 되돌아오지 못한다');
 await page.close();
