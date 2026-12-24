@@ -15,6 +15,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilTrue } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 import { fileURLToPath } from 'node:url';
@@ -37,11 +38,15 @@ await context.addInitScript(() => {
 });
 const page = await context.newPage();
 await page.goto(PAGE, { waitUntil: 'domcontentloaded' });
-await page.waitForTimeout(6000);
+// 첫 화면 배경이 4초 뒤 스르르 다 설 때까지. 서는 동안의 프레임이 기준에 섞이면 새는 것이 가려짐
+await untilTrue(page, () => {
+  const moves = [...document.querySelectorAll('.home-decor-float')].flatMap((el) => el.getAnimations());
+  return moves.length > 0 && moves.every((a) => a.playState === 'paused');
+});
 
 async function sample(label) {
   const before = await page.evaluate(() => ({ ...window.__tick }));
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(2000);   // 재움-의도: 이 2초 동안 콜백이 몇 번 불리나가 잰 값
   const after = await page.evaluate(() => ({ ...window.__tick }));
   const delta = { interval: after.interval - before.interval, raf: after.raf - before.raf, timeout: after.timeout - before.timeout };
   console.log(`${label.padEnd(28)} interval ${String(delta.interval).padStart(5)}, rAF ${String(delta.raf).padStart(5)}, timeout ${String(delta.timeout).padStart(5)}  (2초 동안)`);
@@ -68,7 +73,13 @@ const failures = [];
 const WIDGETS = process.argv.slice(2).length ? process.argv.slice(2) : ['hourglass', 'moon', 'particle', 'news'];
 for (const id of WIDGETS) {
   await open(id);
-  await page.waitForTimeout(2500);
+  // 위젯이 그려질 때까지. 늦게 받는 기계는 그리기도 전에 떠나 새는 위젯을 놓침
+  await untilTrue(page, (widget) => {
+    const owner = window.KARMOLAB_LAZY_META_BY_ID?.[widget]?.bundle || widget;
+    const panel = document.querySelector(`#page-${owner}.active .tab-panel.active:not([id$="-__lazy"])`);
+    return !!panel?.childElementCount;
+  }, { args: id });
+  await page.waitForTimeout(2500);   // 재움-의도: 열어 둔 동안. 그려진 위젯이 제 타이머와 그리기 고리를 다 거는 시간
   await assertSamePage(id);
 }
 
@@ -77,12 +88,12 @@ for (const id of WIDGETS) {
 const LIVE = WIDGETS.filter((id) => ['meong', 'particle', 'bluemarble'].includes(id));
 if (LIVE.length) {
   await open(LIVE[LIVE.length - 1]);
-  await page.waitForTimeout(1200);
+  await untilTrue(page, (id) => !!document.querySelector(`#page-${id}.active canvas`), { args: LIVE[LIVE.length - 1] });
   const live = await sample(`${LIVE[LIVE.length - 1]} 를 보고 있는 동안`);
   if (live.raf < 60) failures.push(`보고 있는데 안 돈다. ${LIVE[LIVE.length - 1]} 의 rAF ${live.raf}/2초 (멈춰 놓고 초록을 받는 것을 막는다)`);
 }
 await open('home');
-await page.waitForTimeout(2500);
+await page.waitForTimeout(2500);   // 재움-의도: 닫은 위젯의 마지막 프레임이 흘러나갈 시간. 다 흘렀다는 신호가 없음
 await assertSamePage('첫 화면으로 돌아오기');
 
 const after = await sample(`${WIDGETS.length}개 열었다 나온 뒤`);

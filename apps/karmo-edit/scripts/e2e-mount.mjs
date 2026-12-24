@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { untilRead, untilTrue } from '../../karmolab/scripts/lib/settle.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(app, '../karmolab/package.json'));
@@ -21,6 +22,32 @@ export function serve(dir) {
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
   });
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ server, url: `http://127.0.0.1:${server.address().port}/` })));
+}
+
+/** 지금 화면. busy = 글꼴, 그림, 재료를 아직 읽는 중이거나 떠오르는 효과가 도는 중 */
+export const lookAt = (page) => page.evaluate(() => {
+  const main = document.getElementById('ktMain');
+  const busy = document.fonts.status !== 'loaded'
+    || [...main.querySelectorAll('img')].some((el) => !el.complete)
+    || [...main.querySelectorAll('video,audio')].some((el) => el.currentSrc && !el.error && el.readyState < 1)
+    || document.getAnimations().some((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)
+    || /(읽는|여는|불러오는|준비) 중/.test(main.innerText);
+  return { busy, shape: `${main.innerHTML.length}:${main.scrollHeight}:${main.innerText}` };
+});
+/** 다 읽었고 두 번 이어 같은 화면일 때까지 */
+export async function untilDrawn(page) {
+  let last = '';
+  return untilRead(page, () => lookAt(page), (now) => {
+    const still = !now.busy && now.shape === last;
+    last = now.shape;
+    return still;
+  }, { interval: 120 });
+}
+/** 도구를 열고 다 그려질 때까지. 조각과 글 묶음을 받아 온 뒤에야 조작 칸이 섬 */
+export async function openTool(page, id) {
+  await page.evaluate((x) => window.__karmoEditOpen(x), id);
+  await untilTrue(page, () => !!document.querySelector('#ktMain :is(input,button,select,textarea,.tool-status.error)'));
+  return untilDrawn(page);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -42,7 +69,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
   for (const id of ids) {
     errors = [];
-    await page.evaluate((x) => window.__karmoEditOpen(x), id);
+    await openTool(page, id);
+    // 재움-의도: 다 그려진 뒤에 늦게 터지는 오류를 모으는 시간
     await page.waitForTimeout(700);
     const r = await page.evaluate(() => {
       const m = document.getElementById('ktMain');

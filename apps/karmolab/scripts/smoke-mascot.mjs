@@ -81,7 +81,7 @@ const shown = () => page.evaluate(() => {
 // 화면의 다른 위젯이 제 사정으로 기분을 바꾼다(성공 알림 등). 검사가 그것 때문에
 // 빨개지면 제품 고장과 검사 고장을 못 가른다. 촬영 동안 그 경로를 막는다.
 await page.evaluate('Mdd.linePreset = () => false');
-/** 기분을 걸고 그 모습이 화면에 나올 때까지 읽는다. 기분이 덮였을 수 있어 읽을 때마다 다시 건다 */
+/** 기분을 걸고 그 모습이 화면에 나올 때까지 읽기. 기분이 덮였을 수 있어 읽을 때마다 다시 걺 */
 const wear = (m, accept) => untilRead(page, async () => {
   await page.evaluate(`Mdd.setMood('${m}')`);
   return shown();

@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { withoutRetired } from './lib/retired-operations.mjs';
+import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BASE = process.env.BASE || 'https://blog.mascari4615.com';
@@ -86,36 +87,39 @@ function snapshot(toolId) {
     .join(',');
   return `${el.innerText.replace(/\s+/g, ' ').trim()}|${others}|${canvases}|${imgs}`;
 }
+/** 넣기 전 모습. 아직 그리는 중에 재면 그 뒤의 그리기를 넣은 값의 반응으로 읽음 */
+const still = (page, id) => untilSettled(page, () => page.evaluate(snapshot, id));
+/** 전과 달라진 모습. 끝내 그대로면 그대로인 값이 와서 단언에 걸림 */
+const changed = (page, id, was) => untilRead(page, () => page.evaluate(snapshot, id), (now) => now !== was);
 
 async function checkOne(page, id) {
   await page.goto(`${BASE}/t/${id}/`, { waitUntil: 'networkidle', timeout: 40000 });
   /* ★ 고정 700ms 로는 부족하다 (2026-08-12). 위젯은 말 묶음(i18n)을 받아 온 **뒤에** 그린다 . 
    *   느린 판에서는 그 사이에 재게 되고, 그러면 글자를 넣을 칸이 없다로 제품을 탓하게 된다.
    *   그려질 때까지 기다린다(그래도 안 그려지면 그건 진짜 고장이라 아래 검사가 잡는다). */
-  await page
-    .waitForFunction((toolId) => {
-      const el = document.getElementById('page-' + toolId);
-      return !!el && el.children.length > 0;
-    }, id, { timeout: 8000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  /* 자식이 있나만 보면 `불러오는 중` 판과 빌드 때 떠 둔 그림도 통과. 둘 다 손이 안 붙은 화면.
+   *   위젯이 올라와 제 화면으로 갈아 끼운 뒤부터 재기 */
+  await untilTrue(page, (toolId) => {
+    const el = document.getElementById('page-' + toolId);
+    const tool = typeof Toolbox !== 'undefined' && Toolbox.getTools().find((t) => t.id === toolId);
+    return !!el && el.children.length > 0 && !!tool && !tool._deferred;
+  }, { args: id });
   if (needsFile.has(id) || needsPdf.has(id) || needsAudio.has(id) || needsVideo.has(id)) {
-    const hasFileInput = await page.evaluate((toolId) => {
+    const hasFileInput = await untilTrue(page, (toolId) => {
       const el = document.getElementById('page-' + toolId);
       const f = el && el.querySelector('input[type=file]');
       if (!f) return false;
       f.setAttribute('data-probe-file', '1');
       return true;
-    }, id);
+    }, { args: id });
     if (!hasFileInput) {
       failures.push(`${id}: 파일을 넣을 자리가 없다. 화면이 안 그려졌을 수 있다`);
       process.stdout.write('x');
       return;
     }
-    const beforeFile = await page.evaluate(snapshot, id);
+    const beforeFile = await still(page, id);
     await page.setInputFiles('[data-probe-file]', needsVideo.has(id) ? SAMPLE_WEBM : needsAudio.has(id) ? SAMPLE_WAV : needsPdf.has(id) ? SAMPLE_PDF : SAMPLE);
-    await page.waitForTimeout(needsVideo.has(id) ? 3000 : needsAudio.has(id) ? 2500 : 1800);
-    const afterFile = await page.evaluate(snapshot, id);
+    const afterFile = await changed(page, id, beforeFile);
     if (beforeFile === afterFile) {
       failures.push(`${id}: 파일을 넣어도 화면이 그대로다`);
       process.stdout.write('x');
@@ -130,10 +134,9 @@ async function checkOne(page, id) {
    * 넣으려 해서 그런 도구를 볼 수가 없었고, 그래서 넷이 통째로 아무 검사도 안 받고 있었다.
    * 넣을 것 없이 그냥 눌러 보고, 화면이 바뀌는지만 본다. */
   if (keyOnly.has(id)) {
-    const was = await page.evaluate(snapshot, id);
+    const was = await still(page, id);
     await page.keyboard.press('KeyA');
-    await page.waitForTimeout(900);
-    if (was === (await page.evaluate(snapshot, id))) {
+    if (was === (await changed(page, id, was))) {
       failures.push(`${id}: 키를 눌러도 화면이 그대로다`);
       process.stdout.write('x');
     } else {
@@ -145,7 +148,8 @@ async function checkOne(page, id) {
   if (clickOnly.has(id)) {
     /* 누를 버튼을 이름으로 짚을 수 있게 한다. 첫 버튼이 늘 그 도구의 버튼은 아니다.
      * 실제로 비밀번호 도구는 앞의 둘이 **탭**이라, 첫 버튼을 누르면 아무 일도 안 일어났다. */
-    const has = await page.evaluate(
+    const has = await untilTrue(
+      page,
       ([toolId, label]) => {
         const el = document.getElementById('page-' + toolId);
         if (!el) return false;
@@ -155,17 +159,16 @@ async function checkOne(page, id) {
         btn.setAttribute('data-probe-btn', '1');
         return true;
       },
-      [id, clickOnly.get(id)]
+      { args: [id, clickOnly.get(id)] }
     );
     if (!has) {
       failures.push(`${id}: 누를 버튼이 없다. 화면이 안 그려졌을 수 있다`);
       process.stdout.write('x');
       return;
     }
-    const was = await page.evaluate(snapshot, id);
+    const was = await still(page, id);
     await page.click('[data-probe-btn]');
-    await page.waitForTimeout(1200);
-    if (was === (await page.evaluate(snapshot, id))) {
+    if (was === (await changed(page, id, was))) {
       failures.push(`${id}: 버튼을 눌러도 화면이 그대로다`);
       process.stdout.write('x');
     } else {
@@ -174,7 +177,7 @@ async function checkOne(page, id) {
     return;
   }
 
-  const target = await page.evaluate((toolId) => {
+  const target = await untilRead(page, () => page.evaluate((toolId) => {
     const el = document.getElementById('page-' + toolId);
     if (!el) return null;
     const vis = (e) => e.getBoundingClientRect().height > 0;
@@ -187,7 +190,7 @@ async function checkOne(page, id) {
     const btn = [...el.querySelectorAll('button')].filter(vis)[0];
     if (btn) btn.setAttribute('data-probe-btn', '1');
     return { type: inp.type || 'text', hasButton: !!btn };
-  }, id);
+  }, id), Boolean);
   if (!target) {
     /* 안 그려졌을 수 있다로만 적으면 제품 고장인지 이 판이 막힌 것인지 못 가른다 . 
        CI 에서만 나는 빨강을 몇 번이나 그렇게 쫓았다. 무엇이 보였는지 함께 적는다. */
@@ -206,7 +209,7 @@ async function checkOne(page, id) {
     process.stdout.write('x');
     return;
   }
-  const before = await page.evaluate(snapshot, id);
+  const before = await still(page, id);
   /* ★ 아무 글자나 넣으면 안 되는 도구가 있다 (2026-08-12). 색 변환기는 테스트 abc 123을
    *   받아도 바꿀 색이 없어 화면이 그대로다. 그건 고장이 아니라 **넣은 값이 틀린 것**이다.
    *   그 도구가 알아들을 수 있는 값을 여기 적어 둔다(도구가 늘면 한 줄씩). */
@@ -225,8 +228,8 @@ async function checkOne(page, id) {
       pw.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }, id);
-  await page.waitForTimeout(needsButton.has(id) ? 300 : 900);
   if (needsButton.has(id)) {
+    await page.waitForTimeout(300);
     if (!target.hasButton) {
       failures.push(`${id}: 눌러야 할 버튼이 없다. 화면이 바뀌었을 수 있다`);
       process.stdout.write('x');
@@ -250,9 +253,8 @@ async function checkOne(page, id) {
       }
     }
     await page.click('[data-probe-btn]');
-    await page.waitForTimeout(1000);
   }
-  const after = await page.evaluate(snapshot, id);
+  const after = await changed(page, id, before);
   if (before === after) {
     failures.push(`${id}: ${needsButton.has(id) ? '글자를 넣고 버튼을 눌러도' : '글자를 넣어도'} 화면이 그대로다`);
     process.stdout.write('x');

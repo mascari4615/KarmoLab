@@ -2647,10 +2647,10 @@ await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 �
   await m.waitForSelector('.ck-node', { timeout: ms(8000) });
 
   for (const label of ['오른쪽끝', '맨위']) {
-    const card = await untilRested(m, () => m.locator('.ck-node', { hasText: label }).first().boundingBox());
-    if (!card) throw new Error(`${label} 카드가 화면에 없다. 맞춤이 안 됐다`);
     // 고르면 시트가 올라오며 카드가 안 가리게 판을 밀고, 다 밀면 위젯이 여기에 적음. 앞 카드 것을 지워야 이번 것이 갈림
     await m.evaluate(() => { delete document.querySelector('.km-root').dataset.kmPan; });
+    const card = await untilRested(m, () => m.locator('.ck-node', { hasText: label }).first().boundingBox());
+    if (!card) throw new Error(`${label} 카드가 화면에 없다. 맞춤이 안 됐다`);
     await m.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
     await untilTrue(m, (want) => (document.querySelector('.ck-node.is-selected')?.textContent || '').includes(want)
       && Boolean(document.querySelector('.km-root').dataset.kmPan), { args: label });
@@ -2666,6 +2666,36 @@ await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 �
   }
   await ph.close();
 });
+
+/**
+ * 폰 판이 제자리에 앉고 시트가 멈춤
+ * - 브라우저 말이 한국어가 아니면 언어 안내 띠가 첫 그림 뒤에 끼어들어 판 전체를 아래로 밂
+ * - 시트는 미끄러져 움직이므로 올라옴 표시만 보면 아직 지나가는 자리
+ */
+const phoneAtRest = (m, up) => untilTrue(m, (want) => {
+  const root = document.querySelector('.km-root');
+  const strip = navigator.language.startsWith('ko') || document.querySelector('.lang-hint');
+  return strip && root?.getBoundingClientRect().bottom <= innerHeight
+    && root.classList.contains('is-sheet-up') === want
+    && document.querySelector('.km-side')?.getAnimations().length === 0;
+}, { args: up });
+
+/** 손잡이 자리가 다 멎음. 카드 위 도구 줄은 프레임마다 카드를 따라다님 */
+const handlesAtRest = (m) => untilSettled(m, () => m.evaluate(() =>
+  [...document.querySelectorAll('.km-root button, .km-root select')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height].map(Math.round).join();
+  })));
+
+/** 시점 둘이 저장본까지 내려감. 그 전에 저장본을 손으로 고치면 뒤이은 저장이 덮음 */
+const twoTimesSaved = (m) => untilTrue(m, () => JSON.parse(localStorage.getItem(
+  'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId)).times?.length === 2);
+
+/** 시점 둘짜리 판이 다시 그려짐 */
+const twoTimesShown = (m) => untilTrue(m, () => document.querySelectorAll('[data-km="time-go"]').length === 2);
+
+/** 앞 시점으로 옮겨 앉음 */
+const firstTimeOn = (m) => untilTrue(m, () => document.querySelector('[data-km="time-go"]')?.classList.contains('is-on'));
 
 await step('폰의 손잡이가 모두 손가락 규격이다 (44px, KL-271)', async () => {
   /* 실측 2026-08-14: 시점 줄 단추 다섯과 다른 목록이 24~38px 이었다. 좁으면 옆 것이 눌려
@@ -2705,7 +2735,9 @@ await step('폰의 손잡이가 모두 손가락 규격이다 (44px, KL-271)', a
   /* 크기만으로는 모자란다. **사이도** 봐야 한다. 실측 2026-08-14: 작은 도구 줄 세 단추가
      2px 간격이었고 그 줄의 끝은 🗑 다(복제하려다 지운다). 손가락 권고는 8px 이상. */
   await m.locator('.ck-node').first().click();
-  await m.waitForTimeout(ms(600));
+  await untilTrue(m, () => document.querySelector('.km-mini:not(.hidden)'));
+  await phoneAtRest(m, true);
+  await handlesAtRest(m);
   const tight = await m.evaluate(() => {
     const spots = [...document.querySelectorAll('.km-root button, .km-root select')].filter((el) => {
       const r = el.getBoundingClientRect();
@@ -2795,9 +2827,8 @@ await step('고른 선도 자판으로 지운다 (KL-271)', async () => {
   });
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.ck-node', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(800));
 
-  const lab = await m.locator('.ck-edge-label').first().boundingBox();
+  const lab = await untilSettled(m, () => m.locator('.ck-edge-label').first().boundingBox());
   await m.mouse.click(lab.x + lab.width / 2, lab.y + lab.height / 2);
   await m.waitForSelector('[data-km="ed-del"]', { timeout: ms(4000) });
   await m.keyboard.press('Delete');
@@ -2849,7 +2880,7 @@ await step('큰 판에서도 시점을 옮기는 값이 싸다 (800장, KL-271 X
   if (firstPaint > ms(9000)) throw new Error(`800장 첫 그림이 너무 느리다: ${firstPaint}ms`);
 
   await m.waitForSelector('[data-km="time-go"]', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(600));
+  await twoTimesShown(m);
   /* ★ **페이지 안에서** 잰다. 밖에서 재면 브라우저 왕복이 값의 대부분을 차지한다(KL-271에서 한 번 속았다). */
   const swap = await m.evaluate(() => {
     const at = performance.now();
@@ -2859,7 +2890,7 @@ await step('큰 판에서도 시점을 옮기는 값이 싸다 (800장, KL-271 X
   if (swap > ms(1500)) throw new Error(`800장에서 시점 전환이 너무 비싸다: ${Math.round(swap)}ms`);
   /* 무엇을 기다리는지 아는 자리다. **그 말이 나올 때까지** 기다린다(재우기보다 정확하다). */
   const said = await untilTrue(m, () => [...document.querySelectorAll('.ck-edge-label text')]
-    .some((x) => (x.textContent || '').includes('2부선')), { max: 4000 });
+    .some((x) => (x.textContent || '').includes('2부선')));
   if (!said) throw new Error('시점을 옮겼는데 선의 얼굴이 안 바뀐다(큰 판)');
   await ctx.close();
 });
@@ -2944,14 +2975,13 @@ await step('모자란 자료로도 판은 열린다 (KL-271)', async () => {
   });
   await m2.reload({ waitUntil: 'domcontentloaded' });
   await m2.waitForSelector('.ck-node', { timeout: ms(8000) });
-  await m2.waitForTimeout(ms(700));
   for (const key of ['filter', 'sna', 'table', 'groups', 'terms', 'notes', 'stamps', 'storage', 'help']) {
     await m2.evaluate((k) => document.querySelector(`[data-km="tab"][data-key="${k}"], [data-km="${k}"]`)?.click(), key);
-    await m2.waitForTimeout(ms(350));
+    await m2.waitForTimeout(ms(350));   // 재움-의도: 칸을 연 뒤 늦게 터지는 오류 확인
     if (bad2.length > 0) throw new Error(`거친 판에서 ${key} 칸이 터진다: ${bad2[0]}`);
   }
   await m2.locator('.ck-node').first().click();
-  await m2.waitForTimeout(ms(500));
+  await m2.waitForTimeout(ms(500));   // 재움-의도: 카드를 고른 뒤 늦게 터지는 오류 확인
   if (bad2.length > 0) throw new Error('거친 판에서 카드를 고르면 터진다: ' + bad2[0]);
 
   /* 뽑는 문들도 거친 판에서 열어 본다. 읽는 쪽은 늘 있겠지로 자료를 짚는다
@@ -2959,7 +2989,7 @@ await step('모자란 자료로도 판은 열린다 (KL-271)', async () => {
   m2.on('dialog', (d) => d.accept().catch(() => {}));
   for (const key of ['png', 'svg', 'svg-story', 'export', 'mermaid', 'canvas-out', 'print', 'film', 'share']) {
     await m2.evaluate((k) => document.querySelector(`[data-km="${k}"]`)?.click(), key);
-    await m2.waitForTimeout(ms(900));
+    await m2.waitForTimeout(ms(900));   // 재움-의도: 뽑는 동안 늦게 터지는 오류 확인
     if (bad2.length > 0) throw new Error(`거친 판에서 ${key} 가 터진다: ${bad2[0]}`);
   }
 
@@ -2970,16 +3000,16 @@ await step('모자란 자료로도 판은 열린다 (KL-271)', async () => {
     n?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     n?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
-  await m2.waitForTimeout(ms(500));
   await m2.fill('[data-km="edit-label"]', '고친 이름').catch(() => {});
-  await m2.waitForTimeout(ms(500));
+  await untilTrue(m2, () => [...document.querySelectorAll('.ck-node text')]
+    .some((t) => (t.textContent || '').includes('고친 이름')));
   for (const key of ['tidy', 'lay-circle', 'lay-tree', 'lay-time', 'fit']) {
     await m2.evaluate((k) => document.querySelector(`[data-km="${k}"]`)?.click(), key);
-    await m2.waitForTimeout(ms(800));
+    await m2.waitForTimeout(ms(800));   // 재움-의도: 자리를 잡은 뒤 늦게 터지는 오류 확인
     if (bad2.length > 0) throw new Error(`거친 판에서 ${key} 로 자리를 잡다 터진다: ${bad2[0]}`);
   }
   await m2.keyboard.press('Control+z');
-  await m2.waitForTimeout(ms(600));
+  await m2.waitForTimeout(ms(600));   // 재움-의도: 되돌린 뒤 늦게 터지는 오류 확인
   if (bad2.length > 0) throw new Error('거친 판에서 되돌리다 터진다: ' + bad2[0]);
   await ctx2.close();
 });
@@ -3013,8 +3043,7 @@ await step('파일로 뽑고 다시 불러도 **아무것도 안 빠진다** (KL
   await q.setInputFiles('[data-km="file"]', {
     name: 'karmograph.json', mimeType: 'application/json', buffer: Buffer.from(text),
   });
-  await q.waitForTimeout(ms(1500));
-  const got = await openedSpec(q);
+  const got = await untilRead(q, () => openedSpec(q), (sp) => sp && whatIsMissing(RICH_SPEC, sp).length === 0);
   if (!got) throw new Error('불러왔는데 판이 없다');
   const gone = whatIsMissing(RICH_SPEC, got);
   if (gone.length > 0) throw new Error('파일에서 빠진 것: ' + gone.slice(0, 5).join(', '));
@@ -3041,8 +3070,7 @@ await step('공유 링크로 보내도 **아무것도 안 빠진다** (KL-271)',
   const q = await ctx2.newPage();
   await q.goto(link.replace(/#.*$/, '') + '#karmograph', { waitUntil: 'domcontentloaded' });
   await q.waitForSelector('.km-canvas', { timeout: ms(12000) });
-  await q.waitForTimeout(ms(1800));
-  const got = await openedSpec(q);
+  const got = await untilRead(q, () => openedSpec(q), (sp) => sp && whatIsMissing(RICH_SPEC, sp).length === 0);
   if (!got) throw new Error('링크로 열었는데 판이 없다');
   const gone = whatIsMissing(RICH_SPEC, got);
   if (gone.length > 0) throw new Error('링크에서 빠진 것: ' + gone.slice(0, 5).join(', '));
@@ -3090,7 +3118,7 @@ await step('백업 → 복원에서 **아무것도 안 빠진다** (KL-271)', as
   }, rich);
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await untilTrue(m, () => document.querySelectorAll('.ck-node').length === 2);
 
   const [dl] = await Promise.all([
     m.waitForEvent('download', { timeout: ms(15000) }),
@@ -3113,14 +3141,13 @@ await step('백업 → 복원에서 **아무것도 안 빠진다** (KL-271)', as
   await q.setInputFiles('[data-km="restore-file"]', {
     name: 'karmograph-backup.json', mimeType: 'application/json', buffer: Buffer.from(text),
   });
-  await q.waitForTimeout(ms(1500));
-  const back = await q.evaluate(() => {
+  const back = await untilRead(q, () => q.evaluate(() => {
     const idx = JSON.parse(localStorage.getItem('karmograph.index'));
     const withNodes = idx.maps
       .map((mm) => JSON.parse(localStorage.getItem('karmograph.map.' + mm.id) || 'null'))
       .filter((sp) => sp && (sp.nodes || []).length > 0);
     return withNodes[0];
-  });
+  }), (sp) => sp && whatIsMissing(rich, sp).length === 0);
   if (!back) throw new Error('복원된 판이 없다');
 
   /** 원본의 값이 **하나도 안 빠졌나**. 되살린 쪽에 더 붙은 것은 봐준다(기본값). */
@@ -3159,10 +3186,9 @@ await step('영어, 일본어 화면에 한국어가 안 남는다 (KL-271)', as
     }, lang);
     await m.goto(URL, { waitUntil: 'domcontentloaded' });
     await m.waitForSelector('.km-canvas', { timeout: ms(10000) });
-    await m.waitForTimeout(ms(1200));
 
     // 카드 하나 + 칸 하나 + 서랍까지. 글이 가장 많이 나오는 자리들을 편다.
-    const cbox = await m.locator('.km-canvas').boundingBox();
+    const cbox = await untilSettled(m, () => m.locator('.km-canvas').boundingBox());
     await m.mouse.dblclick(cbox.x + cbox.width * 0.35, cbox.y + cbox.height * 0.3);
     await m.waitForSelector('.km-inline', { timeout: ms(5000) });
     await m.keyboard.type('A');
@@ -3200,7 +3226,7 @@ await step('덮개를 닫으면 초점이 제자리로 돌아온다. 자리를 �
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(700));
+  await m.waitForSelector('[data-km="more"]', { timeout: ms(8000) });
 
   await m.evaluate(() => document.querySelector('[data-km="more"]').focus());
   await m.keyboard.press('Enter');
@@ -3297,7 +3323,7 @@ await step('이름 없는 손잡이가 없다. 눈으로 안 보는 사람에게
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await untilSettled(m, () => m.locator('.km-root button, .km-root select, .km-root input, .km-root textarea').count());
   await allNamed(m, '첫 화면');
 
   const cbox = await m.locator('.km-canvas').boundingBox();
@@ -3329,7 +3355,7 @@ await step('폰: 보이는데 못 누르는 손잡이가 하나도 없다 (덮�
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await phoneAtRest(m, true);
   await noCovered(m, '첫 화면');
 
   const cbox = await m.locator('.km-canvas').boundingBox();
@@ -3341,7 +3367,7 @@ await step('폰: 보이는데 못 누르는 손잡이가 하나도 없다 (덮�
   await noCovered(m, '카드 하나');
 
   await m.evaluate(() => document.querySelector('.km-root')?.classList.remove('is-sheet-up'));
-  await m.waitForTimeout(ms(400));
+  await phoneAtRest(m, false);
   await noCovered(m, '시트 접음');
 
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
@@ -3376,7 +3402,7 @@ await step('폰: 보이는데 못 누르는 손잡이가 하나도 없다 (덮�
   await m.waitForSelector('[data-km="pal-find"]', { timeout: ms(4000) });
   await noCovered(m, '팔레트');
   await m.keyboard.press('Escape');
-  await m.waitForTimeout(ms(300));
+  await untilTrue(m, () => document.querySelector('[data-km="pal"].hidden'));
 
   await clickIt(m, '.ck-node', '카드');
   await m.waitForSelector('[data-km="node-del"]', { timeout: ms(4000) });
@@ -3465,7 +3491,10 @@ await step('폰에서 서랍이 시트 밑에 깔리지 않는다. 접은 명령
   // 굴러서 끝까지 갈 수 있어야 한다. 못 구르면 아래쪽 명령은 영영 못 쓴다.
   if (report.scrolls) {
     await m.evaluate(() => { const d = document.querySelector('.km-drawer'); d.scrollTop = d.scrollHeight; });
-    await m.waitForTimeout(ms(300));
+    await untilTrue(m, () => {
+      const d = document.querySelector('.km-drawer');
+      return d.scrollTop + d.clientHeight >= d.scrollHeight - 2;
+    });
     const lastOk = await m.evaluate(() => {
       const d = document.querySelector('.km-drawer');
       const r = d.getBoundingClientRect();
@@ -3493,7 +3522,7 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await phoneAtRest(m, true);
   // 빈 판에서는 시트가 올라와 있다(갈래 고르기). 카드를 하나 놓고 시트를 접은 자리에서 잰다.
   const cbox = await m.locator('.km-canvas').boundingBox();
   await m.mouse.dblclick(cbox.x + cbox.width * 0.4, cbox.y + cbox.height * 0.25);
@@ -3502,8 +3531,7 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
   await m.keyboard.press('Enter');
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length === 1, null, { timeout: ms(4000) });
   await m.evaluate(() => document.querySelector('.km-root')?.classList.remove('is-sheet-up'));
-  await m.waitForTimeout(ms(400));
-  const stuck = await m.evaluate(() => {
+  const stuck = await untilRead(m, () => m.evaluate(() => {
     const bad = [];
     for (const key of ['zoom-out', 'zoom-val', 'zoom-in']) {
       const el = document.querySelector(`[data-km="${key}"]`);
@@ -3518,7 +3546,7 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
       if (el !== hit && !el.contains(hit)) bad.push(key + ' ← ' + (hit?.dataset?.km || hit?.className || hit?.tagName));
     }
     return bad;
-  });
+  }), (bad) => bad.length === 0);
   if (stuck.length > 0) throw new Error('폰에서 줌 단추가 안 잡힌다: ' + stuck.join(', '));
 
   // 실제로 먹는지까지. 눌러서 배율이 바뀐다.
@@ -3530,11 +3558,10 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
 
   // 시트를 올리면 화면의 주인은 시트다. 그때는 가려진 채 살아 있는 척하지 않고 아예 없다.
   await m.evaluate(() => document.querySelector('.km-root')?.classList.add('is-sheet-up'));
-  await m.waitForTimeout(ms(400));
-  const shown = await m.evaluate(() => {
+  const shown = await untilRead(m, () => m.evaluate(() => {
     const el = document.querySelector('[data-km="zoom"]');
     return el ? getComputedStyle(el).display !== 'none' : false;
-  });
+  }), (v) => !v);
   if (shown) throw new Error('시트가 올라왔는데 줌 줄이 그 밑에 남아 있다');
   await ph.close();
 });
@@ -3772,9 +3799,8 @@ await step('보기 전용. 시점은 오갈 수 있고, 시점을 고치는 단�
 
   // 오가기는 살아 있어야 한다. 2부를 누르면 선의 얼굴이 바뀐다.
   await m.locator('[data-km="time-go"]').nth(1).click();
-  await m.waitForTimeout(ms(500));
-  const said = await m.evaluate(() => [...document.querySelectorAll('.ck-edge-label text')]
-    .map((x) => x.textContent || '').join(' '));
+  const said = await untilRead(m, () => m.evaluate(() => [...document.querySelectorAll('.ck-edge-label text')]
+    .map((x) => x.textContent || '').join(' ')), (s) => s.includes('라이벌'));
   if (!said.includes('라이벌')) throw new Error('보기 전용에서 시점을 옮겼는데 선이 안 바뀐다: ' + said);
 
   // 내 것으로 복제하면 고치는 단추가 돌아온다. 잠금이 한쪽으로만 걸리면 그건 막다른 길이다.
@@ -4023,9 +4049,8 @@ await step('전체 보기를 누르면 카드가 한 장도 화면 밖에 안 �
   //    재다가 엉뚱한 수치가 나온다(실측: 배율이 최저치로 눌려 위 38, 아래 744 로 읽혔다).
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length === 12, null, { timeout: ms(8000) });
   await m.click('[data-km="fit"]');
-  await m.waitForTimeout(ms(500));
 
-  const gap = await m.evaluate(() => {
+  const gap = await untilSettled(m, () => m.evaluate(() => {
     const c = document.querySelector('.km-canvas').getBoundingClientRect();
     const boxes = [...document.querySelectorAll('.ck-node')].map((n) => n.getBoundingClientRect());
     const top = Math.min(...boxes.map((b) => b.top)) - c.top;
@@ -4034,7 +4059,7 @@ await step('전체 보기를 누르면 카드가 한 장도 화면 밖에 안 �
       .find((el) => (el.getAttribute('transform') || '').startsWith('matrix('));
     return { top: Math.round(top), bottom: Math.round(bottom), h: Math.round(c.height),
       n: boxes.length, m: g?.getAttribute('transform') };
-  });
+  }));
   /* ★ 여기서는 **다 보이는가**만 본다. 가운데인가는 셈(`cameraForRect`)의 몫이라
      `test-karmograph-core.mjs` 에서 못 박았다. 화면 쪽에서 가운데를 재려 했더니 다른 검사들이
      남긴 상태에 따라 판 전체 범위가 달라져(배율이 최저치로 눌렸다) 재는 것이 흔들렸다.
@@ -4074,8 +4099,8 @@ await step('여럿 골라 나란히 놓기. 왼쪽 맞춤이 실제로 한 줄�
   /* Ctrl+A 로도 전부 골라져야 한다. 넓은 판에서 Shift+드래그 하나뿐이면 고르는 것부터 일이다. */
   await m.locator('.km-canvas').click({ position: { x: 24, y: 24 } });
   await m.keyboard.press('Control+a');
-  await m.waitForTimeout(ms(400));
-  if (await m.locator('.ck-node.is-selected').count() !== 3) throw new Error('Ctrl+A 로 전부 안 골라진다');
+  const all = await untilRead(m, () => m.locator('.ck-node.is-selected').count(), (n) => n === 3);
+  if (all !== 3) throw new Error('Ctrl+A 로 전부 안 골라진다');
 
   const cv = await m.locator('.km-canvas').boundingBox();
   await m.keyboard.down('Shift');
@@ -4087,10 +4112,9 @@ await step('여럿 골라 나란히 놓기. 왼쪽 맞춤이 실제로 한 줄�
   await m.waitForSelector('[data-km="al"][data-how="left"]', { timeout: ms(4000) });
 
   await m.locator('[data-km="al"][data-how="left"]').click();
-  await m.waitForTimeout(ms(600));
-  const xs = await m.evaluate(() => JSON.parse(localStorage.getItem(
+  const xs = await untilRead(m, () => m.evaluate(() => JSON.parse(localStorage.getItem(
     'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId
-  )).nodes.map((n) => n.x));
+  )).nodes.map((n) => n.x)), (all2) => all2.every((x) => x === 120));
   if (new Set(xs).size !== 1) throw new Error('왼쪽 맞춤을 눌렀는데 x 가 안 맞는다: ' + xs.join(','));
   if (xs[0] !== 120) throw new Error('가장 왼쪽(120)이 기준이어야 한다: ' + xs[0]);
   await ctx.close();
@@ -4159,7 +4183,7 @@ await step('보이는 단추는 전부 **실제로 눌리는 자리**에 있다'
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
 
-  const covered = async (label) => m.evaluate((where) => {
+  const covered = async (label) => handlesAtRest(m).then(() => untilRead(m, () => m.evaluate((where) => {
     const bad = [];
     for (const el of document.querySelectorAll('.km-root button, .km-root [data-km="tab"]')) {
       const r = el.getBoundingClientRect();
@@ -4187,24 +4211,24 @@ await step('보이는 단추는 전부 **실제로 눌리는 자리**에 있다'
         + `←${top ? (top.tagName + '.' + String(top.getAttribute('class') || '').slice(0, 14)) : '없음'}`);
     }
     return bad;
-  }, label);
+  }, label), (bad) => bad.length === 0));
 
   // 첫 그림이 자리를 잡기 전에 재면 아직 안 놓인 것들이 덮였다로 나온다.
-  await m.waitForTimeout(ms(900));
+  await untilTrue(m, () => document.querySelector('.km-intent button'));
   const found = [];
   found.push(...await covered('첫화면'));
   const intent = await m.$('.km-intent button');
-  if (intent) { await intent.click(); await m.waitForTimeout(ms(900)); }
+  if (intent) { await intent.click(); await untilTrue(m, () => document.querySelector('.ck-node')); }
   found.push(...await covered('견본'));
   await m.locator('.ck-node').first().click();
-  await m.waitForTimeout(ms(400));
+  await untilTrue(m, () => document.querySelector('.km-mini:not(.hidden)'));
   found.push(...await covered('고른뒤'));
   await m.locator('[data-km="more"]').click();
-  await m.waitForTimeout(ms(300));
+  await untilTrue(m, () => document.querySelector('[data-km="drawer"]:not(.hidden)'));
   found.push(...await covered('서랍'));
   await m.keyboard.press('Escape');
   await m.locator('[data-km="story"]').click();
-  await m.waitForTimeout(ms(600));
+  await untilTrue(m, () => document.querySelector('.km-root.is-presenting'));
   found.push(...await covered('발표'));
 
   if (found.length > 0) throw new Error('덮여서 못 누르는 단추: ' + found.slice(0, 6).join(', '));
@@ -4235,8 +4259,8 @@ await step('카드를 두 번 누르면 이름을 그 자리에서 고친다 (En
   await m.keyboard.press('Control+a');
   await m.keyboard.type('그자리이름');
   await m.keyboard.press('Enter');
-  await m.waitForTimeout(ms(500));
-  if (!(await labels()).includes('그자리이름')) throw new Error('그 자리에서 고친 이름이 저장본에 없다');
+  const kept = await untilRead(m, labels, (all) => all.includes('그자리이름'));
+  if (!kept.includes('그자리이름')) throw new Error('그 자리에서 고친 이름이 저장본에 없다');
   if (await m.locator('.km-inline').count() !== 0) throw new Error('Enter 를 눌렀는데 편집칸이 안 닫힌다');
 
   await m.locator('.ck-node').first().dblclick();
@@ -4244,7 +4268,8 @@ await step('카드를 두 번 누르면 이름을 그 자리에서 고친다 (En
   await m.keyboard.press('Control+a');
   await m.keyboard.type('버릴이름');
   await m.keyboard.press('Escape');
-  await m.waitForTimeout(ms(400));
+  await untilTrue(m, () => !document.querySelector('.km-inline'));
+  await m.waitForTimeout(ms(400));   // 재움-의도: 칸이 닫힌 뒤 늦게 내려앉는 저장이 없는지 확인
   const after = await labels();
   if (after.includes('버릴이름')) throw new Error('Esc 로 되돌렸는데 저장됐다: ' + after.join(','));
   if (!after.includes('그자리이름')) throw new Error('Esc 가 원래 이름까지 지웠다: ' + after.join(','));
@@ -4276,7 +4301,6 @@ await step('카드를 끌면 이웃 카드의 줄에 붙고, 맞춘 줄이 뜬�
   // 판 아래쪽에 만들면 카드가 화면 맨 밑(떠 있는 것들 아래)으로 가 안 잡힌다. 위쪽에 만든다.
   await m.mouse.dblclick(box.x + box.width * 0.55, box.y + box.height * 0.45);
   await shutInline();
-  await m.waitForTimeout(ms(400));
   // 두 번 누르기의 첫 눌림이 고른 것 풀기로 먹히는 판이 있다. 다시 누르면 **이름칸도 다시 뜬다**.
   if (!(await two())) { await m.mouse.dblclick(box.x + box.width * 0.55, box.y + box.height * 0.45); await shutInline(); }
   try {
@@ -4297,9 +4321,8 @@ await step('카드를 끌면 이웃 카드의 줄에 붙고, 맞춘 줄이 뜬�
 
   const [x0, x1] = await coords();
   // 카드를 만들면 옆 패널이 열리며 **판이 좁아진다**. 자리를 재고 바로 안 누르면 그 사이에 어긋난다.
-  await m.waitForTimeout(ms(700));
-  const second = (await m.locator('.ck-node').nth(1).boundingBox());
-  const first = (await m.locator('.ck-node').first().boundingBox());
+  const [second, first] = await untilSettled(m, async () => [
+    await m.locator('.ck-node').nth(1).boundingBox(), await m.locator('.ck-node').first().boundingBox()]);
   // 누르는 자리는 **카드 한가운데**. 모서리 근처는 판이 조금만 움직여도 빗나간다.
   // 옆 패널이 열리고 닫히는 동안 판 너비가 바뀌므로, **잡기 직전에 다시 재고** 확인한다.
   let second2 = second;
@@ -4345,7 +4368,6 @@ await step('카드를 끌면 이웃 카드의 줄에 붙고, 맞춘 줄이 뜬�
   const guides = await m.waitForFunction(() => document.querySelectorAll('.ck-guide').length,
     null, { timeout: ms(2000) }).then(() => 1).catch(() => 0);
   await m.mouse.up();
-  await m.waitForTimeout(ms(500));
 
   if (guides < 1) {
     const st = await m.evaluate(() => ({
@@ -4355,9 +4377,10 @@ await step('카드를 끌면 이웃 카드의 줄에 붙고, 맞춘 줄이 뜬�
     throw new Error('끄는 동안 맞춤 줄이 안 뜬다: ' + JSON.stringify({ ...st, dragGeometry,
       grab, target: { x: grab.x + (first.x - second2.x) + offBy, y: grab.y } }));
   }
-  const after = await coords();
+  const after = await untilRead(m, coords, (xs) => xs[1] === xs[0]);   // 끈 자리는 손을 멈춘 뒤 늦게 저장됨
   if (after[1] !== after[0]) throw new Error(`줄에 안 붙었다: ${after[0]} vs ${after[1]} (끌기 전 ${x0}/${x1})`);
-  if (await m.locator('.ck-guide').count() !== 0) throw new Error('손을 뗐는데 맞춤 줄이 남아 있다');
+  const left = await untilRead(m, () => m.locator('.ck-guide').count(), (n) => n === 0);
+  if (left !== 0) throw new Error('손을 뗐는데 맞춤 줄이 남아 있다');
   await ctx.close();
 });
 
@@ -4387,15 +4410,13 @@ await step('카드 크기가 자리와 같은 격자에 붙는다 (Alt = 자유)
     .nodes.map((n) => [n.w, n.h]));
 
   const drag = async (dx, dy, alt) => {
-    await m.waitForTimeout(ms(250));   // 갓 그려진 손잡이는 자리를 한 번 더 잡는다
-    const grip = await m.locator('.ck-size-handle').first().boundingBox();
+    const grip = await untilSettled(m, () => m.locator('.ck-size-handle').first().boundingBox());   // 갓 그려진 손잡이는 자리를 한 번 더 잡는다
     await m.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await m.mouse.down();
     if (alt) await m.keyboard.down('Alt');
     await m.mouse.move(grip.x + grip.width / 2 + dx, grip.y + grip.height / 2 + dy, { steps: 8 });
     await m.mouse.up();
     if (alt) await m.keyboard.up('Alt');
-    await m.waitForTimeout(ms(400));
   };
 
   /** 저장은 조금 늦게 떨어진다. 바뀔 때까지 본다(고정 대기는 판마다 다른 답을 낸다). */
@@ -4441,7 +4462,7 @@ await step('되돌리기 구멍 감사. 고친 것마다 Ctrl+Z 로 원래대로
   const box = await m.locator('.km-canvas').boundingBox();
   for (const [fx, fy] of [[0.3, 0.3], [0.6, 0.65]]) {
     await m.mouse.dblclick(box.x + box.width * fx, box.y + box.height * fy);
-    await m.waitForTimeout(ms(500));
+    await untilTrue(m, () => document.querySelector('.km-inline'));
     await m.keyboard.press('Escape');
     await m.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.15);
   }
@@ -4467,15 +4488,21 @@ await step('되돌리기 구멍 감사. 고친 것마다 Ctrl+Z 로 원래대로
     'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId))
     .nodes.map((n) => [n.id, n.x, n.y, n.w, n.h, n.label])));
 
+  /** 화면의 자리가 저장본까지 내려감. 끈 자리는 손을 멈춘 뒤 늦게 저장됨 */
+  const landed = () => untilTrue(m, () => JSON.parse(localStorage.getItem(
+    'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId))
+    .nodes.every((n) => document.querySelector(`.ck-node[data-id="${n.id}"]`)?.getAttribute('transform') === `translate(${n.x},${n.y})`));
+
   const holes = [];
   const round = async (name, act) => {
     const before = await shot();
     await act();
-    await m.waitForTimeout(ms(700));
-    if (await shot() === before) { holes.push(name + ': 고쳐지지도 않았다'); return; }
+    await landed();
+    const now = await untilRead(m, shot, (s) => s !== before);
+    if (now === before) { holes.push(name + ': 고쳐지지도 않았다'); return; }
     await m.keyboard.press('Control+z');
-    await m.waitForTimeout(ms(700));
-    if (await shot() !== before) holes.push(name + ': Ctrl+Z 로 안 돌아온다');
+    const undone = await untilRead(m, shot, (s) => s === before);
+    if (undone !== before) holes.push(name + ': Ctrl+Z 로 안 돌아온다');
   };
 
   await round('크기', async () => {
@@ -4561,7 +4588,8 @@ await step('옆 패널이 첫 카드부터 다 펼쳐지지 않는다 (꾸미는
   await m.waitForSelector('.km-inline', { timeout: ms(4000) });
   await m.keyboard.type('첫카드');
   await m.keyboard.press('Enter');
-  await m.waitForTimeout(ms(400));
+  await untilTrue(m, () => !document.querySelector('.km-inline')
+    && document.querySelector('[data-km="edit-label"]')?.value === '첫카드');
 
   // 접혀 있을 때: 꾸미는 칸은 **아예 없다**(감춘 것이 아니라 안 그린다. 덮인 단추를 안 만든다).
   if (await m.locator('[data-km="edit-shape"]').count() !== 0) throw new Error('모양 칸이 처음부터 펼쳐져 있다');
@@ -4659,7 +4687,8 @@ await step('첫 카드를 만든 뒤에도 **다음 걸음**이 한 줄 남는�
   });
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  // 안내는 선과 한 번에 그려짐. 선이 보이면 안내도 이미 제 모습
+  await untilTrue(m, () => document.querySelector('.ck-edge:not(.ck-link-temp)'));
   if (await m.locator('.km-next').count() !== 0) throw new Error('선을 이었는데도 다음 걸음 안내가 남아 있다');
   await ctx.close();
 });
@@ -4722,7 +4751,7 @@ await step('폰 첫 화면. 안내가 시트에 안 잘리고, 툴바에 더 있
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(1200));
+  await phoneAtRest(m, true);
 
   const gap = await m.evaluate(() => {
     const hint = document.querySelector('.km-empty-in');
@@ -4733,10 +4762,10 @@ await step('폰 첫 화면. 안내가 시트에 안 잘리고, 툴바에 더 있
   if (gap === null) throw new Error('첫 화면 안내나 시트를 못 찾았다');
   if (gap < 0) throw new Error(`첫 화면 안내가 시트에 ${-gap}px 잘린다`);
 
-  const bar = await m.evaluate(() => {
+  const bar = await untilRead(m, () => m.evaluate(() => {
     const el = document.querySelector('.km-toolbar');
     return { over: el.scrollWidth - el.clientWidth, fade: el.classList.contains('km-more-right') };
-  });
+  }), (b) => b.over <= 4 || b.fade);
   if (bar.over > 4 && !bar.fade) throw new Error(`툴바가 ${bar.over}px 더 있는데 표시가 없다`);
 
   /* ★ **판을 깔고 나서도 툴바가 화면 안에 들어와야 한다** (TASK-KL-271 M2).
@@ -4744,11 +4773,10 @@ await step('폰 첫 화면. 안내가 시트에 안 잘리고, 툴바에 더 있
      밖**이었다. 가로로 밀어야 닿는 손잡이는 없는 것과 같다. */
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length > 0, null, { timeout: ms(6000) });
-  await m.waitForTimeout(ms(500));
-  const after = await m.evaluate(() => {
+  const after = await untilSettled(m, () => m.evaluate(() => {
     const el = document.querySelector('.km-toolbar');
     return { over: el.scrollWidth - el.clientWidth, need: el.scrollWidth, have: el.clientWidth };
-  });
+  }));
   if (after.over > 8) {
     throw new Error(`판을 깔았더니 폰 툴바가 ${after.over}px 넘친다 (${after.need}px 필요 / ${after.have}px 보임)`);
   }
@@ -4801,7 +4829,7 @@ await step('그림을 붙여넣으면 고른 카드의 얼굴이 된다', async 
     document.querySelector('[data-km="edit-label"]').dispatchEvent(
       new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
   });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(ms(600));   // 재움-의도: 글 칸에 붙인 그림이 늦게라도 얼굴이 되지 않는지 확인
   const after = await page.evaluate(() => document.querySelectorAll('image').length);
   if (after !== now) throw new Error('글 칸에 붙였는데 얼굴이 바뀌었다');
 });
@@ -4821,11 +4849,13 @@ await step('손 안 댄 견본은 한 단추로 지우고 내 것으로 시작�
   await page.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: 5000 });
   const box = await page.locator('.km-canvas').boundingBox();
   await page.mouse.dblclick(box.x + 160, box.y + box.height - 90);
+  await page.waitForSelector('.km-inline', { timeout: ms(4000) });
   await page.keyboard.type('내카드');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 5, null, { timeout: 4000 });
   await page.evaluate(() => document.querySelector('.km-canvas').click());
-  await page.waitForTimeout(400);
+  await untilTrue(page, () => !document.querySelector('.km-inline')
+    && [...document.querySelectorAll('.ck-node text')].some((t) => (t.textContent || '').includes('내카드')));
   if (await page.locator('[data-km="sample-wipe"]').count() !== 0) throw new Error('손댄 뒤에도 견본 지우기가 남아 있다');
 });
 
@@ -4854,10 +4884,9 @@ await step('고른 카드에 남은 칸 수를 말해 준다 (다 적으면 조�
   const boxes = page.locator('[data-km="fld-value"]');
   const n = await boxes.count();
   for (let i = 0; i < n; i += 1) await boxes.nth(i).fill('채움');
-  await page.waitForTimeout(ms(500));
   await page.locator('.ck-node').first().click({ force: true });
-  await page.waitForTimeout(ms(500));
-  if (await page.locator('.km-ripe').count() !== 0) throw new Error('다 적었는데도 남은 칸을 말한다');
+  const still = await untilRead(page, () => page.locator('.km-ripe').count(), (k) => k === 0);
+  if (still !== 0) throw new Error('다 적었는데도 남은 칸을 말한다');
 });
 
 await step('종이 한 장으로 뽑는다. A4 에 맞춘 새 창', async () => {
@@ -4949,8 +4978,7 @@ await step('시점을 만들면 판 아래에서 오간다 (안 쓰는 판에는
   });
   if (covered) throw new Error('시점 줄이 다른 것에 덮여 안 눌린다');
   await page.locator('[data-km="time-prev"]').click();
-  await page.waitForTimeout(ms(400));
-  if (await on() === second) throw new Error('앞 시점으로 안 간다');
+  if (await untilRead(page, on, (name) => name !== second) === second) throw new Error('앞 시점으로 안 간다');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem(
     'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId)).times.length);
   if (saved !== 2) throw new Error(`시점이 저장본에 안 남았다 (${saved})`);
@@ -4967,12 +4995,11 @@ await step('폰에서도 시점 줄이 가려지지 않는다', async () => {
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(1200));
+  await phoneAtRest(m, true);
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
-  await m.waitForTimeout(ms(600));
-  const hit = await m.evaluate(() => {
+  const hit = await untilRead(m, () => m.evaluate(() => {
     const box = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
     const t = box('.km-times');
     const z = box('.km-zoom');
@@ -4982,7 +5009,7 @@ await step('폰에서도 시점 줄이 가려지지 않는다', async () => {
     // 시점 줄 한가운데를 눌렀을 때 그 줄이 잡히나. 시트에 덮이면 다른 것이 잡힌다.
     const top = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
     return { overlap, outside, covered: !(top && top.closest('.km-times')) };
-  });
+  }), (h) => !h.missing && !h.overlap && !h.outside && !h.covered);
   if (hit.missing) throw new Error('폰에서 시점 줄이 없다');
   if (hit.overlap) throw new Error('시점 줄이 배율과 겹친다');
   if (hit.outside) throw new Error('시점 줄이 화면 밖으로 나갔다');
@@ -4999,7 +5026,7 @@ await step('시점을 옮기면 선의 얼굴이 바뀐다 (자료는 그대로)
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await m.waitForSelector('[data-km="intent"]', { timeout: ms(8000) });
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
@@ -5016,12 +5043,11 @@ await step('시점을 옮기면 선의 얼굴이 바뀐다 (자료는 그대로)
   });
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(1200));
   const read = () => m.evaluate(() => ({
     labels: [...document.querySelectorAll('.ck-edge-label text')].map((t) => t.textContent),
     edges: document.querySelectorAll('.ck-edge:not(.ck-link-temp)').length,
   }));
-  const later = await read();
+  const later = await untilRead(m, read, (r) => r.labels.includes('라이벌'));
   if (!later.labels.includes('라이벌')) throw new Error(`2부인데 얼굴이 안 바뀌었다: ${later.labels.join(',')}`);
   if (await m.locator('[data-km="time-go"]').count() !== 2) throw new Error('시점이 다시 여니 사라졌다');
   await m.evaluate(() => document.querySelector('[data-km="time-prev"]').click());
@@ -5044,7 +5070,7 @@ await step('선 패널에서 이 시점에서를 고친다 (비우면 원래대�
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await m.waitForSelector('[data-km="intent"]', { timeout: ms(8000) });
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   await m.locator('.ck-edge-hit').first().click({ force: true });
@@ -5055,7 +5081,7 @@ await step('선 패널에서 이 시점에서를 고친다 (비우면 원래대�
   }
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
-  await m.waitForTimeout(ms(500));
+  await twoTimesShown(m);
   await m.locator('.ck-edge-hit').first().click({ force: true });
   await m.waitForSelector('[data-km="ed-face-label"]', { timeout: ms(4000) });
   const labels = () => m.evaluate(() => [...document.querySelectorAll('.ck-edge-label text')].map((t) => t.textContent));
@@ -5074,13 +5100,12 @@ await step('선 패널에서 이 시점에서를 고친다 (비우면 원래대�
   if (first.includes('라이벌') && !before.includes('라이벌')) throw new Error('1부인데 2부 이름이 보인다');
   // 비우면 자리째 지운다. 빈 껍데기가 쌓이면 이 선은 시점 이야기를 한다가 거짓이 된다.
   await m.evaluate(() => document.querySelector('[data-km="time-next"]').click());
-  await m.waitForTimeout(ms(400));
+  await untilTrue(m, () => [...document.querySelectorAll('.ck-edge-label text')].some((t) => t.textContent === '라이벌'));
   await m.fill('[data-km="ed-face-label"]', '');
-  await m.waitForTimeout(ms(600));
-  const at = await m.evaluate(() => {
+  const at = await untilRead(m, () => m.evaluate(() => {
     const key = 'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId;
     return JSON.parse(localStorage.getItem(key)).edges[0].at ?? null;
-  });
+  }), (v) => v === null);
   if (at !== null) throw new Error(`비웠는데 빈 껍데기가 남았다: ${JSON.stringify(at)}`);
   await ctx.close();
 });
@@ -5096,12 +5121,12 @@ await step('판을 읽어 세는 곳도 시점을 따른다 (관계망)', async 
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await m.waitForSelector('[data-km="intent"]', { timeout: ms(8000) });
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
-  await m.waitForTimeout(ms(500));
+  await twoTimesSaved(m);
   // 2부에서만 선 둘을 없앤다 → 판이 끊긴다.
   await m.evaluate(() => {
     const key = 'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId;
@@ -5113,17 +5138,16 @@ await step('판을 읽어 세는 곳도 시점을 따른다 (관계망)', async 
   });
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(1200));
-  const said = async () => {
+  await twoTimesShown(m);
+  const said = async (accept) => {
     await m.evaluate(() => document.querySelector('[data-km="tab"][data-key="sna"]').click());
-    await m.waitForTimeout(ms(700));
-    return m.evaluate(() => document.querySelector('.km-side')?.textContent ?? '');
+    return untilRead(m, () => m.evaluate(() => document.querySelector('.km-side')?.textContent ?? ''), accept);
   };
-  const now = await said();
+  const now = await said((s) => /끊겨/.test(s));
   if (!/끊겨/.test(now)) throw new Error('2부에서 선을 없앴는데 관계망이 옛 시점을 말한다');
   await m.evaluate(() => document.querySelector('[data-km="time-prev"]').click());
-  await m.waitForTimeout(ms(700));
-  const first = await said();
+  await firstTimeOn(m);
+  const first = await said((s) => !/끊겨/.test(s));
   if (/끊겨/.test(first)) throw new Error('1부인데 2부 이야기를 한다');
   await ctx.close();
 });
@@ -5138,12 +5162,12 @@ await step('내보내기와 저장한 보기도 시점을 따른다', async () =
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await m.waitForSelector('[data-km="intent"]', { timeout: ms(8000) });
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
-  await m.waitForTimeout(ms(500));
+  await twoTimesSaved(m);
   await m.evaluate(() => {
     const key = 'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId;
     const s = JSON.parse(localStorage.getItem(key));
@@ -5152,7 +5176,7 @@ await step('내보내기와 저장한 보기도 시점을 따른다', async () =
   });
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(1200));
+  await twoTimesShown(m);
   await m.evaluate(() => { window.__km_copy = ''; navigator.clipboard.writeText = async (s) => { window.__km_copy = s; }; });
   await m.evaluate(() => document.querySelector('[data-km="mermaid"]').click());
   await m.waitForFunction(() => (window.__km_copy || '').length > 0, null, { timeout: ms(6000) });
@@ -5167,7 +5191,7 @@ await step('내보내기와 저장한 보기도 시점을 따른다', async () =
     null, { timeout: ms(4000) });
   const second = await m.evaluate(() => document.querySelector('[data-km="time-go"].is-on').textContent.trim());
   await m.evaluate(() => document.querySelector('[data-km="time-prev"]').click());
-  await m.waitForTimeout(ms(500));
+  await firstTimeOn(m);
   await m.evaluate(() => document.querySelector('[data-km="view-go"]').click());
   /* 되살린 보기의 시점 이름이 **멎을 때까지**. 재우고 읽으면 되살리는 중의 옛 이름을 읽는다. */
   const back = await untilSettled(m, () => m.evaluate(() => document.querySelector('[data-km="time-go"].is-on').textContent.trim()));
@@ -5185,7 +5209,7 @@ await step('이 둘 사이와 둘레 보기도 시점을 따른다', async () =>
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await m.waitForSelector('[data-km="more"]', { timeout: ms(8000) });
   // 카드 둘 + 선 하나짜리 작은 판을 글로 만든다.
   await m.click('[data-km="more"]');
   await m.locator('[data-km="from-text"]').click();
@@ -5194,7 +5218,7 @@ await step('이 둘 사이와 둘레 보기도 시점을 따른다', async () =>
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length === 2, null, { timeout: ms(5000) });
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
-  await m.waitForTimeout(ms(500));
+  await twoTimesSaved(m);
   await m.evaluate(() => {
     const key = 'karmograph.map.' + JSON.parse(localStorage.getItem('karmograph.index')).activeId;
     const s = JSON.parse(localStorage.getItem(key));
@@ -5204,7 +5228,7 @@ await step('이 둘 사이와 둘레 보기도 시점을 따른다', async () =>
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
   await m.waitForSelector('[data-km="time-go"].is-on', { timeout: ms(8000) });
-  const bothAndRead = async () => {
+  const bothAndRead = async (accept) => {
     const box = await m.locator('.km-canvas').boundingBox();
     await m.keyboard.down('Shift');
     await m.mouse.move(box.x + 8, box.y + 8);
@@ -5212,10 +5236,9 @@ await step('이 둘 사이와 둘레 보기도 시점을 따른다', async () =>
     await m.mouse.move(box.x + box.width * 0.95, box.y + box.height * 0.95, { steps: 12 });
     await m.mouse.up();
     await m.keyboard.up('Shift');
-    await m.waitForTimeout(ms(700));
-    return m.evaluate(() => document.querySelector('.km-side')?.textContent ?? '');
+    return untilRead(m, () => m.evaluate(() => document.querySelector('.km-side')?.textContent ?? ''), accept);
   };
-  const later = await bothAndRead();
+  const later = await bothAndRead((s) => /이 둘 사이/.test(s) && /없|안 이어/.test(s));
   if (!/이 둘 사이/.test(later)) throw new Error('두 장을 골랐는데 이 둘 사이가 없다');
   if (!/없|안 이어/.test(later)) throw new Error('2부에는 없는 선인데 길이 있다고 한다');
   /* ★ 눌렀으니 됐겠지로 시간만 세면 부하가 걸린 판에서 **아직 2부인 화면**을 읽는다
@@ -5228,7 +5251,7 @@ await step('이 둘 사이와 둘레 보기도 시점을 따른다', async () =>
     (was) => (document.querySelector('[data-km="time-go"].is-on')?.textContent?.trim() ?? '') !== was,
     wasTime, { timeout: ms(4000) },
   );
-  const first = await bothAndRead();
+  const first = await bothAndRead((s) => /이 둘 사이/.test(s) && !/없|안 이어/.test(s));
   if (/없|안 이어/.test(first)) throw new Error('1부에는 이어져 있는데 길이 없다고 한다: ' + first.slice(0, 160));
   await ctx.close();
 });
@@ -5293,7 +5316,7 @@ await step('마우스 없이도 선을 잇는다 (자판, 화면낭독기 길)',
     await m.waitForSelector('.km-inline', { timeout: ms(4000) });
     await m.keyboard.type(name);
     await m.keyboard.press('Enter');
-    await m.waitForTimeout(ms(300));
+    await untilTrue(m, () => !document.querySelector('.km-inline'));
   };
   await make(0.25, 0.3, '가');
   await make(0.62, 0.6, '나');
@@ -5318,8 +5341,8 @@ await step('같은 자료를 표로도 본다. 줄을 누르면 판에서 골라
   const firstOf = async () => (await page.locator('[data-km="tbl-row"] td').first().textContent()).trim();
   const before = await firstOf();
   await page.locator('[data-km="tbl-sort"]').first().click();
-  await page.waitForTimeout(ms(400));
-  if (await firstOf() === before && rows > 1) throw new Error('머리를 눌러도 줄이 안 섰다');
+  const top = await untilRead(page, firstOf, (v) => rows === 1 || v !== before);
+  if (top === before && rows > 1) throw new Error('머리를 눌러도 줄이 안 섰다');
   await page.locator('[data-km="tbl-row"]').first().click();
   await page.waitForFunction(() => document.querySelectorAll('.ck-node.is-selected').length === 1,
     null, { timeout: ms(4000) });
@@ -5337,7 +5360,7 @@ await step('보기를 이름 붙여 재우고 한 번에 되살린다 (다시 �
   await m.evaluate(() => localStorage.clear());
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(900));
+  await m.waitForSelector('[data-km="intent"]', { timeout: ms(8000) });
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   const panel = (k) => m.evaluate((x) => document.querySelector(`[data-km="tab"][data-key="${x}"]`).click(), k);
@@ -5357,7 +5380,7 @@ await step('보기를 이름 붙여 재우고 한 번에 되살린다 (다시 �
     null, { timeout: ms(4000) });
   await m.fill('[data-km="view-name"]', '1부 시점');
   await m.locator('[data-km="view-save"]').click();
-  await m.waitForTimeout(ms(400));
+  await untilTrue(m, () => document.querySelector('[data-km="view-name"]')?.value === '');   // 저장 뒤 새로 그린 빈 칸
   if (await m.locator('[data-km="view-go"]').count() !== 1) throw new Error('같은 이름이 둘이 됐다');
   await m.locator('[data-km="view-go"]').first().click();
   await m.waitForTimeout(ms(400));
@@ -5365,7 +5388,7 @@ await step('보기를 이름 붙여 재우고 한 번에 되살린다 (다시 �
      (저장을 되읽을 때 아는 칸만 골라 담아, 나중에 생긴 칸이 조용히 증발했다). 한 판 안에서만 보면 못 잡는다. */
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(1000));
+  await untilTrue(m, () => document.querySelectorAll('.ck-node').length >= 4);
   await panel('filter');
   await m.waitForFunction(() => document.querySelectorAll('[data-km="view-go"]').length === 1,
     null, { timeout: ms(6000) })
@@ -5388,7 +5411,7 @@ await step('폰에서도 할 수 있는 일이 다 닿는다. 등록부 ⟷ 팔�
   const s = await small.newPage();
   await s.goto(URL, { waitUntil: 'domcontentloaded' });
   await s.waitForSelector('.km-root', { timeout: ms(8000) });
-  await s.waitForTimeout(ms(600));
+  await s.waitForSelector('[data-km="palette-open"]', { state: 'attached', timeout: ms(8000) });
   await s.evaluate(() => document.querySelector('[data-km="more"]').click());
   await s.evaluate(() => document.querySelector('[data-km="palette-open"]').click());
   await s.waitForSelector('.km-pal:not(.hidden)', { timeout: ms(4000) });
@@ -5409,7 +5432,7 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   const m = await phone.newPage();
   await m.goto(URL, { waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-  await m.waitForTimeout(ms(700));
+  await phoneAtRest(m, true);
 
   const canvas = await m.locator('.km-canvas').boundingBox();
   if (!canvas || canvas.height < 300) throw new Error(`폰에서 캔버스가 ${Math.round(canvas?.height ?? 0)}px. 그림이 손바닥만 하다`);
@@ -5431,7 +5454,7 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
     if (covered) throw new Error('갈래 고르기 단추가 다른 것에 가려 안 눌린다');
     // 재 보고 나서 원래대로 접어 둔다. 아래 검사들은 접힌 상태를 전제로 한다.
     await m.locator('[data-km="sheet-grip"]').click();
-    await m.waitForTimeout(ms(320));
+    await phoneAtRest(m, false);
   } else if (!down) {
     throw new Error('옆 패널이 폰에서 접혀 있지 않다');
   }
@@ -5458,8 +5481,7 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(d) });
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await m.waitForTimeout(ms(400));
-  const zoom1 = await scaleOf();
+  const zoom1 = await untilRead(m, scaleOf, (z) => z > zoom0 * 1.15);
   if (!(zoom1 > zoom0 * 1.15)) throw new Error(`두 손가락으로 벌려도 안 커진다: ${zoom0} → ${zoom1}`);
 
   // 손잡이로 올라온다. 폰에서 시트를 여는 유일한 자리.
@@ -5488,26 +5510,28 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   const cy = canvas.y + canvas.height * 0.45;
   await m.touchscreen.tap(cx, cy);
   await m.touchscreen.tap(cx, cy);
-  await m.waitForTimeout(ms(500));
-  if (await m.locator('.ck-node').count() === 0) {
+  if (await untilRead(m, () => m.locator('.ck-node').count(), (n) => n > 0) === 0) {
     // 두드리기로 안 생기면 손가락만 쓰는 사람은 **노드를 못 만든다**. 그 자체가 결함이다.
     throw new Error('폰에서 빈 곳을 두 번 두드려도 노드가 안 생긴다');
   }
-  const first = await m.locator('.ck-node').first().boundingBox();
+  // 만든 카드는 골라진 채라 시트가 올라오고, 가려진 만큼 판이 위로 밀림
+  await phoneAtRest(m, true);
+  const first = await untilSettled(m, () => m.locator('.ck-node').first().boundingBox());
   if (first) {
     await m.touchscreen.tap(first.x + first.width / 2, first.y + first.height / 2);
-    await m.waitForTimeout(ms(400));
-    if (await m.locator('.ck-node.is-selected').count() === 0) throw new Error('손가락으로 눌렀는데 안 골라진다');
+    const picked = await untilSettled(m, () => m.locator('.ck-node.is-selected').count());
+    if (picked === 0) throw new Error('손가락으로 눌렀는데 안 골라진다');
   }
 
   // 노드를 고르면 시트가 **저절로** 올라온다(그게 설계다). 그러니 먼저 내려놓고 손잡이를 잰다.
   if (await m.evaluate(() => document.querySelector('.km-root')?.classList.contains('is-sheet-up') === true)) {
     await m.locator('[data-km="sheet-grip"]').click();
-    await m.waitForTimeout(ms(300));
+    await phoneAtRest(m, false);
   }
   const down2 = await m.locator('.km-side').boundingBox();
 
   await m.locator('[data-km="sheet-grip"]').click();
+  await phoneAtRest(m, true);
   /* 재우지 말고 **자리가 멎을 때까지** 기다린다. 바쁜 기계에서는 그 사이 배치가 안 끝나
      옛 자리를 재고, 그 좌표로 누르면 엉뚱한 데를 누른다(2026-08-17). */
   const up = await untilSettled(m, () => m.locator('.km-side').boundingBox());
@@ -5528,13 +5552,15 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   //    고친 결과도 안 보인다. 가려진 만큼 판이 위로 밀려야 한다.
   if (await m.evaluate(() => document.querySelector('.km-root')?.classList.contains('is-sheet-up') === true)) {
     await m.locator('[data-km="sheet-grip"]').click();   // 일단 내려놓고
-    await m.waitForTimeout(ms(300));
+    await phoneAtRest(m, false);
   }
   const low = await m.locator('.km-canvas').boundingBox();
+  const cards = await m.locator('.ck-node').count();
   await m.touchscreen.tap(low.x + low.width * 0.5, low.y + low.height * 0.78);
   await m.touchscreen.tap(low.x + low.width * 0.5, low.y + low.height * 0.78);
-  await m.waitForTimeout(ms(900));
-  const cover = await m.evaluate(() => {
+  await untilRead(m, () => m.locator('.ck-node').count(), (n) => n > cards);
+  await phoneAtRest(m, true);
+  const cover = await untilRead(m, () => m.evaluate(() => {
     const n = document.querySelector('.ck-node.is-selected') || document.querySelector('.ck-node');
     const s = document.querySelector('.km-side');
     if (!n) return null;
@@ -5544,12 +5570,12 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
     const why = document.querySelector('[data-km-pan]')?.getAttribute('data-km-pan')
       || document.querySelector('.km-root')?.dataset?.kmPan || '(표시 없음)';
     return { bottom: Math.round(nr.bottom), sheetTop: Math.round(sr.top), sheetH: Math.round(sr.height), why };
-  });
+  }), (c) => c && c.bottom <= c.sheetTop + 4);
   if (cover && cover.bottom > cover.sheetTop + 4) {
     throw new Error(`고른 카드가 시트에 가려졌다. 카드 아래끝 ${cover.bottom}, 시트 위끝 ${cover.sheetTop}, 시트높이 ${cover.sheetH}, 안 민 까닭 ${cover.why}`);
   }
   await m.locator('[data-km="sheet-grip"]').click();
-  await m.waitForTimeout(ms(300));
+  await phoneAtRest(m, false);
 
   // 빈 곳을 누르면 다시 내려간다. 손잡이를 찾아 누르게 하면 한 동작이 두 동작이 된다.
   const nowBox = await m.locator('.km-canvas').boundingBox();

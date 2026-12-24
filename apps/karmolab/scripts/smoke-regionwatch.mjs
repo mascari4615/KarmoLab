@@ -14,7 +14,7 @@
  * 사용: node scripts/smoke-regionwatch.mjs
  */
 import { chromium } from 'playwright';
-import { untilTrue } from './lib/settle.mjs';
+import { untilTrue, untilRead } from './lib/settle.mjs';
 import { serveRepo } from './lib/serve-static.mjs';
 import { WAIT } from './lib/waits.mjs';
 
@@ -91,7 +91,7 @@ await page.addInitScript(
     const trends = [];
     window.__rw = { fires, reads, trends };
     window.addEventListener('regionwatch:fire', (e) => fires.push({ ...e.detail, at: performance.now() }));
-    window.addEventListener('regionwatch:read', (e) => reads.push(e.detail));
+    window.addEventListener('regionwatch:read', (e) => reads.push({ ...e.detail, at: performance.now() }));
     window.addEventListener('regionwatch:trend', (e) => trends.push(e.detail));
     const md = navigator.mediaDevices;
     md.getDisplayMedia = async () => stage.captureStream(10);
@@ -152,7 +152,7 @@ const fires0 = await page.evaluate(() => window.__rw.fires.length);
 check(fires0 === 0, `기준만 찍었을 때는 조용해야 한다 (울림 ${fires0})`);
 
 /* 달라지면 울리고, 같아지면 모드는 조용 */
-await page.evaluate(() => window.__stage.set('box', '#c02020'));
+const firstRedAt = await page.evaluate(() => { window.__stage.set('box', '#c02020'); return performance.now(); });
 await page.waitForFunction(() => window.__rw.fires.length >= 1, null, { timeout: 5000 }).catch(() => undefined);
 let fires = await page.evaluate(() => window.__rw.fires.map((f) => f.name));
 check(fires.join(',') === 'chg', `빨강으로 바뀌면 달라지면 슬롯만 울린다 (지금 ${fires.join(',') || '없음'})`);
@@ -165,24 +165,27 @@ check(fires.join(',') === 'chg,mat', `초록으로 돌아오면 같아지면 슬
 
 /* ② rearm 3초 (chg 슬롯): 첫 울림 뒤 3초 안의 빨강은 침묵, 3초가 지난 빨강은 울림.
    벽시계가 아니라 페이지 안의 시각으로 잰다. 병렬 게이트에서 느려져도 판정이 안 흔들리게 */
-const gapBefore = await page.evaluate(() => performance.now() - window.__rw.fires.find((f) => f.name === 'chg').at);
+/* 울림은 조건에 들어간 그 판정에서만 갈림. 그래서 재우지 않고 판정을 기다림. 재우면 바쁜 판에서 빨강을 못 본 채 조용하다고 읽음 */
+const isHit = (want) => untilTrue(page, (on) => document.querySelector('.rw-slot[data-i="0"] .rw-sim').classList.contains('is-hit') === on, { args: want });
 await page.evaluate(() => window.__stage.set('box', '#c02020'));
-await page.waitForTimeout(700); // 재움-의도: 재무장 창 (1초) 안에서 다시 빨강이 되어도 침묵하는지가 판정 대상이라 시간이 지나야 한다
+check(await isHit(true), '다시 빨강도 판정한다');
+/* 첫 빨강을 건 때부터 재므로 첫 울림부터 잰 것보다 김. 이게 3초 안이면 판정은 틀림없이 rearm 안 */
+const gapJudged = await page.evaluate((from) => performance.now() - from, firstRedAt);
 await page.evaluate(() => window.__stage.set('box', '#20c040'));
-await page.waitForTimeout(400); // 재움-의도: 위와 같은 창. 초록 복귀 뒤 창이 닫히기 전까지 울림이 없어야 한다
+await isHit(false);
 fires = await page.evaluate(() => window.__rw.fires.map((f) => f.name));
 /* chg 만 셈. mat 슬롯은 rearm 1초라, 판이 느려 초록 복귀가 1초 넘게 늦으면 정당한 재울림
    (2026-09-25 브라우저 4자리 판에서 전체 울림 3번으로 빨강) */
 const chgInCool = fires.filter((n) => n === 'chg').length;
-if (gapBefore < 2500) check(chgInCool === 1, `rearm 안에서는 침묵 (첫 울림 뒤 ${Math.round(gapBefore)}ms 에 다시 빨강, chg ${chgInCool}번, 전체 ${fires.join(',')})`);
-else check(true, `rearm 침묵은 못 쟀다. 첫 울림 뒤 이미 ${Math.round(gapBefore)}ms 지남`);
+if (gapJudged < 3000) check(chgInCool === 1, `rearm 안에서는 침묵 (첫 빨강 뒤 ${Math.round(gapJudged)}ms 에 다시 빨강 판정, chg ${chgInCool}번, 전체 ${fires.join(',')})`);
+else check(true, `rearm 침묵은 못 쟀다. 첫 빨강 뒤 이미 ${Math.round(gapJudged)}ms 지남`);
 await page.waitForFunction(() => performance.now() - window.__rw.fires.find((f) => f.name === 'chg').at > 3200, null, { timeout: WAIT });
 await page.evaluate(() => window.__stage.set('box', '#c02020'));
-await page.waitForFunction((n) => window.__rw.fires.filter((f) => f.name === 'chg').length >= n, 2, { timeout: 5000 }).catch(() => undefined);
+await page.waitForFunction((n) => window.__rw.fires.filter((f) => f.name === 'chg').length >= n, 2, { timeout: WAIT }).catch(() => undefined);
 const chgFires = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'chg').length);
 check(chgFires === 2, `rearm 이 지나면 다시 울린다 (chg ${chgFires}번)`);
 
-/* ③ 숫자 읽기. 10 부터 0 까지 0.7초마다 (읽기는 1초마다라 문턱 아래 읽기가 2번 이상 나온다) */
+/* ③ 숫자 읽기. 10 부터 0 까지 한 번씩 읽히기 (문턱 아래 읽기가 2번 이상 나옴) */
 /* 준비 신호는 숫자 칸 (슬롯 2) 을 한 번이라도 읽었나. 상태 글 "준비됨" 은 잠깐 떴다가 앞 알림에 덮여
    매번 90초 상한을 꽉 채웠다 (2026-09-25 실측 90017ms, 이 검사 144초 중 90초) */
 await page.waitForFunction(() => window.__rw.reads.some((r) => r.slot === 2) || /실패|fail|failed/i.test(document.querySelector('#rwStatus')?.textContent || ''), null, { timeout: 90000 }).catch(() => undefined);
@@ -192,13 +195,18 @@ const before = await page.evaluate(() => window.__rw.fires.length);
 const readsBefore = await page.evaluate(() => window.__rw.reads.length);
 const idleReads = await page.evaluate(() => window.__rw.reads.filter((r) => r.slot === 2 && r.secs !== null).length);
 check(idleReads === 0, `숫자가 없을 때는 숫자 없음으로 읽는다 (숫자로 읽은 것 ${idleReads})`);
-for (let n = 10; n >= 0; n--) {
-  await page.evaluate((d) => window.__stage.set('digits', d), String(n));
-  await page.waitForTimeout(700);
-}
+/* 숫자를 걸고 도구가 그 숫자를 읽을 때까지. 시계로 넘기면 읽기가 느린 판에서 5 아래를 한 번도 못 읽고 0 이 됨.
+   오독이 섞여도 서지 않게, 건 뒤로 두 번 읽었으면 넘어감 (첫 번은 걸기 전 그림일 수 있음) */
+const showDigits = async (text) => {
+  const from = await page.evaluate((d) => { window.__stage.set('digits', d); return window.__rw.reads.length; }, text);
+  return untilTrue(page, ([n, d]) => {
+    const seen = window.__rw.reads.slice(n).filter((r) => r.slot === 2);
+    return seen.length >= 2 || seen.some((r) => String(r.secs ?? '') === d);
+  }, { args: [from, text] });
+};
+for (let n = 10; n >= 0; n--) if (!(await showDigits(String(n)))) break; // 읽기가 멎은 판. 판정은 아래 단언
 /* 고정 1.2초 대신 울림 대기. 읽기는 1초마다라 바쁜 판에서 늦음 (2026-09-25 게이트 6/4 판) */
 await page.waitForFunction(() => window.__rw.fires.some((f) => f.name === 'cnt'), null, { timeout: WAIT }).catch(() => undefined);
-await page.waitForTimeout(1200);
 /* 카운트다운 동안의 읽기만 본다. 그 전후는 숫자 없음이 정상 */
 const reads = await page.evaluate((from) => window.__rw.reads.slice(from).filter((r) => r.slot === 2), readsBefore);
 const numeric = reads.filter((r) => r.secs !== null).length;
@@ -212,35 +220,43 @@ const others = (await page.evaluate(() => window.__rw.fires.length)) - before - 
 check(others === 0, `숫자가 바뀌는 동안 다른 슬롯은 조용 (다른 울림 ${others})`);
 
 /* 숫자가 사라졌다 다시 카운트다운: 또 한 번 */
-await page.evaluate(() => window.__stage.set('digits', ''));
-await page.waitForTimeout(2200);
-for (const n of [8, 5, 4, 3]) {
-  await page.evaluate((d) => window.__stage.set('digits', d), String(n));
-  await page.waitForTimeout(800);
-}
+for (const text of ['', '8', '5', '4', '3']) if (!(await showDigits(text))) break;
 await page.waitForFunction(() => window.__rw.fires.filter((f) => f.name === 'cnt').length >= 2, null, { timeout: WAIT }).catch(() => undefined);
 const cntFires2 = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'cnt').length);
 check(cntFires2 === 2, `숫자가 사라졌다 다시 내려오면 또 울린다 (지금 ${cntFires2}번)`);
 
-/* ④ 추세 기록. 100,000 부터 0.5초마다 1,000 씩. 목표 112,000 */
+/* ④ 추세 기록. 100,000 부터 0.5초마다 1,000 씩. 목표 112,000.
+   걸음은 페이지 시계로. 노드에서 세면 바쁜 판에서 걸음이 늦은 만큼 실제 기울기가 누움 */
 check(await page.locator('.rw-slot[data-i="3"].is-trend').count() === 1, '추세 모드 슬롯은 목표와 멈춤 칸을 보여 준다');
 const trendFiresBefore = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'trd').length);
-let num = 100000;
-for (let k = 0; k < 16; k++) {
-  await page.evaluate((v) => window.__stage.set('number', v), num.toLocaleString('en-US'));
-  await page.waitForTimeout(500);
-  num += 1000;
-}
-await page.waitForTimeout(1500);
-const trendLast = await page.evaluate(() => window.__rw.trends.length ? window.__rw.trends[window.__rw.trends.length - 1].find((x) => x.slot === 3) : null);
+await page.evaluate(() => new Promise((done) => {
+  const from = performance.now();
+  const timer = setInterval(() => {
+    const k = Math.min(15, Math.floor((performance.now() - from) / 500));
+    window.__stage.set('number', (100000 + k * 1000).toLocaleString('en-US'));
+    if (k === 15) { clearInterval(timer); done(); }
+  }, 50);
+}));
+/* 110,000 을 처음 넘긴 기록을 봄. 다 오른 뒤의 기록은 늦게 볼수록 멈춘 값이 섞여 분당 변화가 줄어듦 */
+const trendLast = await untilRead(page, () => page.evaluate(() => {
+  const own = window.__rw.trends.map((list) => list.find((x) => x.slot === 3)).filter(Boolean);
+  return own.find((x) => x.now >= 110000 && x.perMin !== null) ?? own.at(-1) ?? null;
+}), (x) => !!x && x.now >= 110000 && x.perMin !== null);
 check(!!trendLast && trendLast.now !== null && trendLast.now >= 110000, `지금 값이 읽힌다 (지금 ${trendLast && trendLast.now})`);
 check(!!trendLast && trendLast.perMin !== null && trendLast.perMin > 60000 && trendLast.perMin < 180000, `분당 변화가 실제(120,000/분)에 가깝다 (지금 ${trendLast && Math.round(trendLast.perMin)})`);
 check(!(await page.isHidden('#rwTrend')) && /trd/.test((await page.textContent('#rwTrendRows')) || ''), '추세 판에 슬롯 줄이 있다');
+/* 그 까닭으로 울리고, 그 뒤 읽기가 두 번 더 돌 때까지. 또 울리는 고장은 그 두 번에서 드러남 */
+const firedThenRead = async (reason) => (await untilTrue(page, (why) => window.__rw.fires.some((f) => f.reason === why), { args: reason }))
+  && untilTrue(page, (why) => {
+    const { at } = window.__rw.fires.find((f) => f.reason === why);
+    return window.__rw.reads.filter((r) => r.slot === 3 && r.at > at).length >= 2;
+  }, { args: reason });
+await firedThenRead('target');
 const targetFires = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'trd' && f.reason === 'target').length);
 check(targetFires === 1, `목표 112,000 에 닿을 때 한 번 (지금 ${targetFires})`);
 
 /* 값이 멈추면 6초 뒤 멈춤 알림. 한 번만 */
-await page.waitForTimeout(7200); // 재움-의도: 값이 멈춘 뒤 6초가 지나야 멈춤 알림이 나온다. 시간이 곧 조건이다
+await firedThenRead('idle');
 const idleFires = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'trd' && f.reason === 'idle').length);
 check(idleFires === 1, `값이 멈추면 멈춤 알림 한 번 (지금 ${idleFires})`);
 check(await page.locator('.rw-trend-row.is-idle').count() === 1, '멈춤 줄이 표시된다');
@@ -251,15 +267,15 @@ await untilTrue(page, () => /구간|segment|区間/i.test(document.querySelector
 check(/구간|segment|区間/i.test((await page.textContent('#rwStatus')) || ''), `구간을 새로 시작한다 (${await page.textContent('#rwStatus')})`);
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('.rw-trend-row[data-i="3"] [data-tact="csv"]')]);
 check(!!dl && /\.csv$/.test(dl.suggestedFilename()), `CSV 를 내려받는다 (${dl && dl.suggestedFilename()})`);
-const trendReadsNumeric = await page.evaluate(() => window.__rw.reads.filter((r) => r.slot === 3 && r.value !== null && r.value !== undefined).length);
+const trendReadsNumeric = await untilRead(page, () => page.evaluate(() => window.__rw.reads.filter((r) => r.slot === 3 && r.value !== null && r.value !== undefined).length), (n) => n >= 6);
 check(trendReadsNumeric >= 6, `쉼표 있는 숫자를 읽는다 (숫자 읽기 ${trendReadsNumeric}회)`);
 void trendFiresBefore;
 
 /* ⑤ 슬롯 추가, 내 알림음, 단축키 */
 await page.click('#rwAddSlot');
-await page.waitForTimeout(300);
 /* 저장에 여섯 있었지만 영역 없는 뒤 둘은 떼어 내 넷. 추가하면 다섯 */
-check((await page.locator('.rw-slot').count()) === 5, `빈 알림은 떼어 내고 추가하면 다섯 (지금 ${await page.locator('.rw-slot').count()})`);
+const slotCount = await untilRead(page, () => page.locator('.rw-slot').count(), (n) => n === 5);
+check(slotCount === 5, `빈 알림은 떼어 내고 추가하면 다섯 (지금 ${slotCount})`);
 const savedSlots = await page.evaluate(() => JSON.parse(localStorage.getItem('regionwatch.v1')).profiles['640x360'].length);
 check(savedSlots === 5, `추가한 알림이 프로필에 저장된다 (지금 ${savedSlots})`);
 
@@ -279,9 +295,11 @@ await page.waitForFunction(() => /beep\.wav/.test(document.querySelector('#rwSou
 check(/beep\.wav/.test((await page.textContent('#rwSounds')) || ''), `내 알림음이 저장되고 이름이 보인다 (${await page.textContent('#rwSounds')})`);
 check((await page.locator('.rw-slot[data-i="0"] [data-k="sound"] option[value="custom1"]').count()) === 1, '소리 고르기에 내 소리 1 이 있다');
 await page.selectOption('.rw-slot[data-i="0"] [data-k="sound"]', 'custom1');
-await page.waitForTimeout(3300);
+/* chg 의 rearm 3초가 마지막 울림에서 지날 때까지 (페이지 시계) */
+const rearmed = () => untilTrue(page, () => performance.now() - window.__rw.fires.filter((f) => f.name === 'chg').at(-1).at > 3200);
+await rearmed();
 await page.evaluate(() => window.__stage.set('box', '#20c040'));
-await page.waitForTimeout(600);
+await isHit(false);
 const beforeCustom = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'chg').length);
 await page.evaluate(() => window.__stage.set('box', '#c02020'));
 await page.waitForFunction((n) => window.__rw.fires.filter((f) => f.name === 'chg').length > n, beforeCustom, { timeout: 5000 }).catch(() => undefined);
@@ -290,7 +308,7 @@ check(afterCustom === beforeCustom + 1, `내 소리를 고른 슬롯도 울린�
 
 /* 단축키: Alt+Shift+S 로 멈추고 다시 시작 */
 await page.keyboard.press('Alt+Shift+KeyS');
-await page.waitForTimeout(400);
+await untilTrue(page, () => !document.querySelector('#rwStart').disabled);
 check(!(await page.isDisabled('#rwStart')), '단축키로 멈춘다');
 await page.keyboard.press('Alt+Shift+KeyS');
 await page.waitForFunction(() => document.querySelector('#rwStart')?.disabled === true, null, { timeout: 5000 }).catch(() => undefined);
@@ -304,21 +322,32 @@ check((await page.inputValue('#rwStable')) === '0', '저장된 안정화 단계�
 await page.selectOption('#rwStable', '2');
 check((await page.evaluate(() => JSON.parse(localStorage.getItem('regionwatch.v1')).stability)) === 2, '안정화 단계가 저장된다');
 await page.evaluate(() => window.__stage.set('box', '#20c040'));
-await page.waitForTimeout(3300);
+await rearmed();
+/* 판정 창 (강함은 20프레임) 이 초록으로 다 차기. 덜 찬 창에서는 튄 것 몇 개가 중앙값을 뒤집어 울림.
+   화면의 판정 수는 1초마다 갱신이라 그 사이의 11개를 더 얹음 */
+const judged = () => page.evaluate(() => Number((document.querySelector('#rwRate').textContent.match(/\d+/) || [0])[0]));
+const judgedFrom = await judged();
+await untilRead(page, judged, (n) => n >= judgedFrom + 31);
 const beforeJitter = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'chg').length);
-await page.evaluate(() => window.__stage.set('box', '#c02020'));
-await page.waitForTimeout(260);
-await page.evaluate(() => window.__stage.set('box', '#20c040'));
-/* 재움-의도: 튄 프레임(판정 1~2개)이 최근 8개 안에 남아 있는 2초 창 안에서 찍어 본다. 굳는 값이 아니라 지나가는 값 */
-await page.waitForTimeout(400);
-/* 캔버스 스트림은 노이즈가 0 이라 이때만 폭이 보인다 */
-check(/±\d+/.test((await page.textContent('.rw-slot[data-i="0"] .rw-sim b')) || ''), `흔들림 폭이 보인다 (${await page.textContent('.rw-slot[data-i="0"] .rw-sim b')})`);
-/* 재움-의도: 안 울렸음을 재는 자리. 기다릴 조건이 없고 튄 프레임이 창에서 빠질 때까지 흘려보낸다 */
-await page.waitForTimeout(1200);
+/* 빨강 260ms. 적어도 한 번은 판정돼 폭이 뜬 뒤에 초록으로. 캔버스 스트림은 노이즈가 0 이라 이때만 폭이 보임.
+   페이지 안에서 되돌림. 노드를 거치면 바쁜 판에서 빨강이 길어져 더는 튄 것이 아님 */
+const jitterText = await page.evaluate(async (max) => {
+  const label = () => document.querySelector('.rw-slot[data-i="0"] .rw-sim b').textContent || '';
+  const from = performance.now();
+  const past = () => performance.now() - from;
+  window.__stage.set('box', '#c02020');
+  while (past() < 260 || (!/±\d+/.test(label()) && past() < max)) await new Promise((next) => setTimeout(next, 20));
+  const text = label();
+  window.__stage.set('box', '#20c040');
+  return text;
+}, WAIT);
+check(/±\d+/.test(jitterText), `흔들림 폭이 보인다 (${jitterText})`);
+/* 튄 프레임이 창에서 다 빠질 때까지 (폭이 사라짐). 그동안 한 번도 안 울려야 함 */
+await untilTrue(page, () => !/±/.test(document.querySelector('.rw-slot[data-i="0"] .rw-sim b').textContent || ''));
 const afterJitter = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'chg').length);
 check(afterJitter === beforeJitter, `한 프레임 튄 것은 안 울린다 (${beforeJitter} -> ${afterJitter})`);
 await page.evaluate(() => window.__stage.set('box', '#c02020'));
-await page.waitForFunction((n) => window.__rw.fires.filter((f) => f.name === 'chg').length > n, beforeJitter, { timeout: 5000 }).catch(() => undefined);
+await page.waitForFunction((n) => window.__rw.fires.filter((f) => f.name === 'chg').length > n, beforeJitter, { timeout: WAIT }).catch(() => undefined);
 const afterHold = await page.evaluate(() => window.__rw.fires.filter((f) => f.name === 'chg').length);
 check(afterHold === beforeJitter + 1, `유지된 변화는 울린다 (${beforeJitter} -> ${afterHold})`);
 await page.selectOption('#rwHeight', '720');

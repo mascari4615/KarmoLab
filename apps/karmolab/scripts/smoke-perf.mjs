@@ -28,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -97,7 +98,13 @@ async function measurePage(url) {
 
   await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   /* 배경 도형은 손을 안 대면 4초 뒤부터 잦아든다. 그 뒤에 재야 가만히 있을 때가 된다. */
-  await page.waitForTimeout(11000);
+  await page.waitForTimeout(11000);   // 재움-의도: 배경 말고는 다 가라앉았다는 신호가 없어 시간으로 둠
+  // 배경은 신호가 있음. 바쁜 기계는 11초보다 늦게 섬. 도구 장 (`/t/`) 에는 배경이 없음
+  await untilTrue(page, () => {
+    if (window.KARMOLAB_ENTRY_TOOL || window.KARMOLAB_ENTRY_STATIC) return true;
+    const moves = [...document.querySelectorAll('.home-decor-float')].flatMap((el) => el.getAnimations());
+    return moves.length > 0 && moves.every((a) => a.playState === 'paused');
+  });
 
   /* 옛 코드를 흉내 낸다. 이 게이트가 **진짜 잡는지** 확인하는 자리.
      고친 것을 되돌리지 않고, 같은 모양의 비용만 얹는다. */
@@ -155,7 +162,7 @@ async function measurePage(url) {
     const a = await metrics();
     if (wantFrames) await page.evaluate(() => window.__startFrames());
     await action();
-    await page.waitForTimeout(settleMs);
+    await page.waitForTimeout(settleMs);   // 재움-의도: 이 동안 쓴 CPU 와 프레임이 잰 값
     const frames = await page.evaluate(() => { window.__stopFrames(); return window.__f; });
     const z = await metrics();
     const sorted = [...frames].sort((x, y) => x - y);

@@ -16,6 +16,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const args = process.argv.slice(2);
 const mi = args.indexOf('--minutes');
@@ -94,10 +95,10 @@ const cdp = await toolCtx.newCDPSession(tool);
 const { windowId } = await cdp.send('Browser.getWindowForTarget');
 await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
 await stage.bringToFront();
+/* 재움-의도: 도구 창이 다 내려가 무대만 찍힌 프레임이 들어오기까지. 창 관리자의 일이라 페이지에 신호 없음 */
 await stage.waitForTimeout(1500);
 await tool.evaluate(() => document.querySelector('.rw-slot[data-i="0"] [data-act="ref"]').click());
-await stage.waitForTimeout(1500);
-const sim0 = await tool.textContent('.rw-slot[data-i="0"] .rw-sim b');
+const sim0 = await untilRead(stage, () => tool.textContent('.rw-slot[data-i="0"] .rw-sim b'), (text) => /9\d%|100%/.test(text || ''));
 check(/9\d%|100%/.test(sim0 || ''), `무대 좌표 보정: 기준 직후 닮음 90% 이상 (지금 ${sim0}). 창 테두리 계산이 틀렸으면 여기서 난다`);
 const hidden = await tool.evaluate(() => document.hidden);
 check(hidden === true, `도구 탭이 숨어 있어야 한다 (document.hidden ${hidden})`);
