@@ -5,7 +5,7 @@
 import { esc, prog, visible, lastPoint, isStale, state, allHash, colorOf, deepHash } from './core.js';
 import { tftTier, tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
-import { faceAvatar } from './face.js';
+import { faceAvatar, poseOf } from './face.js';
 import { shiftDate } from './dates.js';
 import { ago, big, eok, md, tidy } from './format.js';
 import { addBlocked, ownerAdds } from './games.js';
@@ -243,7 +243,7 @@ export const gamesNote = (room, m, s) => (m.together ? (!s ? (m.doubles ? `더�
 
 /** 받침에 따라 조사. 한글이 아닌 이름은 받침 없음으로 */
 export const josa = (name, withFinal, without) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c < 11172 && c % 28 ? withFinal : without); };
-export const body = (m, cls = '', q = '') => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image + q)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m, null)}</span>`);
+export const body = (m, cls = '', q = poseOf(m)) => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image + q)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m, null)}</span>`);
 
 /** 소식 글 다듬기: 칭호 머리, 덧붙은 괄호를 뺌 */
 export const newsText = (s) => tidy(s.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\(하루[^)]*\)/, '').replace(/도착 \(방 \d+착\)/, '달성'));
@@ -398,7 +398,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
       + `<span class="m-lv"><b><em>Lv.</em>${e?.lv ?? p?.lv ?? '-'}${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</b><small>${gap}</small></span></button>`;
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
-    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
+    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
     + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${day === end ? '최신' : '어제'}</p>` : ''}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div></div>`;
   if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', ...(alone ? [] : ['바로 위와의 격차'])].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);

@@ -20,7 +20,7 @@ const MEDAL = ['gold', 'silver', 'bronze'];
 let cur = { room: '', data: null, loading: false, open: 0 };
 
 function load() {
-  const room = isDemo() ? 'demo' + demoQuery() : code();
+  const room = (isDemo() ? 'demo' + demoQuery() : code()) + (state.edits ?? 0);
   if (cur.room === room && (cur.data || cur.loading)) return cur.data;
   cur = { room, data: null, loading: true, open: 0 };
   api(isDemo() ? 'api/demo/seasons' + demoQuery() : `api/rooms/${code()}/seasons`)

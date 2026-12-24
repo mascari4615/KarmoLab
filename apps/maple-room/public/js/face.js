@@ -50,6 +50,8 @@ export function roomFaces(members, topId) {
   return out;
 }
 
+/** 방 편집에서 고른 대표 포즈로 선 캐릭터 그림. 안 골랐으면 그대로 */
+export const poseOf = (m) => (m.pose && (m.image || '').startsWith('/img/char/') ? `?a=${m.pose.a}${m.pose.e ? `&e=${m.pose.e}` : ''}` : '');
 // 그림은 서버 대리 경로만 (CSP img-src 'self')
 // char = 메이플 캐릭터 그림 (동작과 표정 변형), icon = 롤체 프로필 아이콘 (정사각형 그림 하나), pose = 로스트아크 전신 그림 (app.css 가 얼굴만 자름)
 const imgOf = (m) => { const u = m.image || ''; return /^\/img\/(char|icon|posek?)\/[a-f0-9]{32}$/.test(u) ? u : ''; };
@@ -67,7 +69,7 @@ export function faceAvatar(m, face, cls = '') {
   const img = imgOf(m);
   const icon = img.startsWith('/img/icon/');
   if (icon) cls = cls ? cls + ' ic' : 'ic';
-  const q = face && img.startsWith('/img/char/') ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : '';
+  const q = face && img.startsWith('/img/char/') ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : poseOf(m);
   const tip = face?.label || (face ? ACTION_LABEL[face.act] : '');
   // 롤체 아이콘은 티어 색 링, 점수를 모르면 멤버 순서 색
   const ring = (icon && tftTierColor(m.series?.[m.series.length - 1]?.lv)) || colorOf(m);

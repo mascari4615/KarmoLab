@@ -5,47 +5,70 @@ import { isDesktopReturn, safeReturnUrl, withQuery } from '../http/origins.ts';
 import { readCookie, setCookie } from '../http/request.ts';
 import { redirect, sendJson } from '../http/respond.ts';
 import { bufToB64url, CHALLENGE_TTL_MS, verifyAssertion } from '../passkey.ts';
+import { Sealed } from '../sealed.ts';
 import { TtlMap } from '../ttl-map.ts';
 import { clientKey } from '../attempt-limit.ts';
 import { isShortCode } from '../store/codes.ts';
 import { clearSession, currentSession, device, publicAccount, startSession, throttled, type Ctx, type Deps, type Limits, type Route } from './context.ts';
 
 const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
-/** 로그인을 시작한 브라우저인지 확인하는 쿠키. 남이 만든 callback 링크로 남의 계정에 들여보내지 못하게 함 */
+/** 로그인을 시작한 브라우저인지 확인하는 쿠키. 값은 서명한 (짧은) 돌아갈 주소. 남이 만든 callback 링크로 남의 계정에 들여보내지 못하게 함 */
 const stateCookie = (state: string) => `__Host-karmo_oauth_${state}`;
+/**
+ * 쿠키에 담는 돌아갈 주소 길이. 끝내지 않은 로그인마다 쿠키가 한 장씩 남으므로 짧게.
+ * 브라우저의 도메인당 쿠키 수 (약 180) 를 다 채워도 HEADER_MAX 안
+ */
+const RETURN_INLINE_MAX = 128;
+/** 긴 주소 (공유 링크) 를 맡아 두는 수. 밀려나면 로그인은 되고 짧은 주소로 돌아감 */
+const LONG_RETURNS_MAX = 1000;
+function shortReturn(url: string): string {
+  if (url.length <= RETURN_INLINE_MAX) return url;
+  const { origin, pathname } = new URL(url);
+  return origin.length + pathname.length <= RETURN_INLINE_MAX ? origin + pathname : `${origin}/`;
+}
 const EXPIRED_PAGE = '<!doctype html><meta charset="utf-8"><h1>로그인 요청이 만료됐어요</h1><p>처음부터 다시 눌러 주세요.</p>';
 
 export function loginRoutes(deps: Deps, limits: Limits): Route[] {
   const { store, oauth, rp } = deps;
-  const states = new TtlMap<string>(LOGIN_STATE_TTL_MS, store.now);
-  const challenges = new TtlMap<string>(CHALLENGE_TTL_MS, store.now);
+  const states = new Sealed(LOGIN_STATE_TTL_MS, store.now);
+  const longReturns = new TtlMap<string>(LOGIN_STATE_TTL_MS, store.now, undefined, LONG_RETURNS_MAX);
+  const challenges = new Sealed(CHALLENGE_TTL_MS, store.now);
 
   function start(ctx: Ctx): void {
     const returnUrl = safeReturnUrl(ctx.url.searchParams.get('return'));
     // 눌렀는데 아무 일도 안 남을 피함
     if (!oauth.ready) return redirect(ctx.res, withQuery(returnUrl, { kl_login: 'unconfigured' }));
     const state = crypto.randomBytes(16).toString('base64url');
-    states.set(state, returnUrl);
-    setCookie(ctx.res, stateCookie(state), '1', LOGIN_STATE_TTL_MS / 1000, 'Lax');
+    const inline = shortReturn(returnUrl);
+    if (inline !== returnUrl) longReturns.set(state, returnUrl);
+    setCookie(ctx.res, stateCookie(state), states.seal(state, inline), LOGIN_STATE_TTL_MS / 1000, 'Lax');
     redirect(ctx.res, authorizeUrl(oauth, state));
   }
 
   async function callback(ctx: Ctx): Promise<void> {
     const state = ctx.url.searchParams.get('state') ?? '';
-    const mine = /^[A-Za-z0-9_-]+$/.test(state) && readCookie(ctx.req, stateCookie(state)) === '1';
-    const returnUrl = mine ? states.take(state) : null;
-    if (!returnUrl) {
+    const sealed = /^[A-Za-z0-9_-]+$/.test(state) ? readCookie(ctx.req, stateCookie(state)) : null;
+    const inline = sealed && states.open(state, sealed);
+    if (!inline) {
       ctx.res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       ctx.res.end(EXPIRED_PAGE);
       return;
     }
+    const returnUrl = longReturns.take(state) ?? inline;
     setCookie(ctx.res, stateCookie(state), '', 0, 'Lax');
     const fail = () => redirect(ctx.res, withQuery(returnUrl, { kl_login: 'failed' }));
     const code = ctx.url.searchParams.get('code');
     if (!code || !oauth.ready) return fail();
+    // 가짜 코드를 계속 넘기면 디스코드가 이 기계의 주소를 막을 수 있음 (봇도 같은 기계).
+    // 주소 하나의 반복만 막음. 주소를 많이 가진 상대까지 막는 전체 상한은 모두의 로그인을 막는 길이 되어 안 둠
+    const client = clientKey(ctx.req);
+    if (limits.discord.blocked(client)) return fail();
+    limits.discord.fail(client);
+    states.spend(state);
     try {
       const user = await fetchDiscordUser(oauth, code, deps.fetcher);
       if (!user) return fail();
+      limits.discord.forgive(client);
       const account = store.accounts.upsertFromDiscord(user);
       startSession(deps, ctx, account.id, 'login', '디스코드');
       // 데스크톱 앱은 브라우저의 쿠키를 못 받음. 연결 코드를 실어 보내면 앱이 /auth/link 로 세션을 받음
@@ -97,10 +120,8 @@ export function loginRoutes(deps: Deps, limits: Limits): Route[] {
   }
 
   function passkeyChallenge(ctx: Ctx): void {
-    const key = crypto.randomUUID();
     const challenge = bufToB64url(crypto.randomBytes(32));
-    challenges.set(key, challenge);
-    sendJson(ctx.res, 200, { key, challenge, rpId: rp.id });
+    sendJson(ctx.res, 200, { key: `${challenge}.${challenges.seal(challenge, '')}`, challenge, rpId: rp.id });
   }
 
   function passkeyLogin(ctx: Ctx): void {
@@ -110,8 +131,9 @@ export function loginRoutes(deps: Deps, limits: Limits): Route[] {
       limits.passkey.fail(clientKey(ctx.req));
       sendJson(ctx.res, 401, { error: 'bad_passkey' });
     };
-    const challenge = challenges.take(String(body.key ?? ''));
-    if (!challenge) return sendJson(ctx.res, 400, { error: 'challenge_expired' });
+    const key = String(body.key ?? '');
+    const challenge = key.slice(0, Math.max(0, key.indexOf('.')));
+    if (challenges.open(challenge, key.slice(challenge.length + 1)) === null) return sendJson(ctx.res, 400, { error: 'challenge_expired' });
     const found = store.passkeys.find(String(body.id ?? ''));
     const account = found ? store.accounts.byId(found.accountId) : null;
     if (!found || !account) return reject();
@@ -128,6 +150,7 @@ export function loginRoutes(deps: Deps, limits: Limits): Route[] {
       console.warn('[auth] 패스키 로그인 실패:', error instanceof Error ? error.message : error);
       return reject();
     }
+    challenges.spend(challenge);
     store.passkeys.noteUse(found.passkey.id, signCount);
     startSession(deps, ctx, account.id, 'login', '패스키');
     sendJson(ctx.res, 200, { account: publicAccount(account) });

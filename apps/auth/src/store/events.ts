@@ -3,7 +3,7 @@ import type { AuthDb } from '../db.ts';
 
 export const EVENT_KEEP = 50;
 
-export type EventKind = 'login' | 'logout' | 'recovery-used' | 'link-used' | 'name-changed' | 'visibility-changed' | 'sessions-revoked';
+export type EventKind = 'login' | 'logout' | 'recovery-used' | 'link-used' | 'name-changed' | 'visibility-changed' | 'sessions-revoked' | 'recovery-issued' | 'passkey-removed';
 
 export interface AccountEvent {
   at: string;
