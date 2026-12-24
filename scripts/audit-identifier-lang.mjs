@@ -31,22 +31,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { countsNames, hangulIdentifiers } from './lib/hangul-identifiers.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const baselineFile = path.join(root, 'data', 'identifier-lang-baseline.json');
-const HANGUL = /[가-힣]/;
-const EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx']);
-
-/* 생성물, 외부 코드는 세지 않는다. 사람이 이름을 짓는 자리가 아니다. */
-const SKIP = [
-  /(^|\/)node_modules\//,
-  /(^|\/)dist\//,
-  /(^|\/)_site\//,
-  /(^|\/)target\//,
-  /(^|\/)assets\/js\/dist\//,
-  /\.min\.(js|mjs)$/,
-  /(^|\/)apps\/karmolab\/js\//, /* 빌드 산출물 */
-];
 
 /* 파서는 karmolab 이 이미 쓰는 것을 빌려 쓴다. 이 검사 하나 때문에 의존성을 늘리지 않는다. */
 const require_ = createRequire(import.meta.url);
@@ -64,8 +52,7 @@ try {
   files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\n')
     .filter((f) => f !== '')
-    .filter((f) => EXTS.has(path.extname(f)))
-    .filter((f) => !SKIP.some((re) => re.test(f)));
+    .filter(countsNames);
 } catch (e) {
   console.error(`[identifier-lang] CANNOT-RUN: git ls-files 실패. ${e.message}`);
   process.exit(2);
@@ -85,22 +72,7 @@ for (const rel of files) {
   } catch {
     continue;
   }
-  if (!HANGUL.test(src)) continue; /* 대부분 여기서 끝난다. 파싱은 필요한 파일에만 */
-
-  const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, /* setParentNodes */ false, ts.ScriptKind.TSX);
-  const visit = (node) => {
-    /* 이름을 담는 노드만 본다. 문자열 리터럴로 쓴 속성 이름(`{'가': 1}`)은 자료로 보고 넘긴다 . 
-       그건 이름을 지은 것이 아니라 값을 적은 것이다. */
-    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) {
-      const text = node.escapedText?.toString() ?? node.text ?? '';
-      if (HANGUL.test(text)) {
-        const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-        hits.push({ file: rel, line: line + 1, name: text });
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(sf, visit);
+  for (const hit of hangulIdentifiers(ts, rel, src)) hits.push({ file: rel, ...hit });
 }
 
 const count = hits.length;

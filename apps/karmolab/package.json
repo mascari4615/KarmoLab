@@ -469,7 +469,7 @@
     "test:material-preview": "node --test scripts/material-preview.test.mjs",
     "test:esc-menu-keyboard": "node --test scripts/esc-menu-keyboard.test.mjs",
     "test:tool-search": "node scripts/test-tool-search.mjs",
-    "test:prepush-build": "node --test scripts/test-prepush-build.mjs",
+    "test:prepush-build": "node --test scripts/test-prepush-build.mjs ../../scripts/audit-pushed-text.test.mjs",
     "test:tool-url": "node scripts/smoke-tool-url.mjs",
     "test:tools": "node scripts/smoke-tools.mjs",
     "test:typing": "node scripts/smoke-typing.mjs",
