@@ -13,10 +13,12 @@
 
 ## 실제로 멈춰 보기
 
-규칙이나 알림 주소를 바꾼 뒤, 노트북 MOIS2 의 관리자 창에서
+규칙이나 알림 주소를 바꾼 뒤 확인할 때
 
-1. `nssm stop karmolab-bot-prod`. 10분 안에 `벼루 응답 없음` 이 와야 함
-2. `nssm start karmolab-bot-prod`. 5분쯤 뒤 `벼루 다시 정상` 이 와야 함
+1. Dash 자동화 방에서 `karmolab-bot-prod` 의 중지. 10분 안에 `벼루 응답 없음` 이 와야 함
+2. 같은 줄의 실행. 5분쯤 뒤 `벼루 다시 정상` 이 와야 함
+
+Dash 는 봇을 거치지 않아 봇이 멎어 있어도 실행을 누를 수 있음. 안 열리면 노트북 MOIS2 의 관리자 창에서 `nssm stop karmolab-bot-prod`, `nssm start karmolab-bot-prod`
 
 점검하느라 봇을 오래 멈출 때도 같은 알림이 옴
 
