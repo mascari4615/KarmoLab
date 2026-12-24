@@ -161,8 +161,8 @@ function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean, mine: R
   const ids = new Set(shown.map(publicId));
   const people = (room.people ?? []).map((p) => ({ ...p, members: p.members.filter((id) => ids.has(id)) })).filter((p) => p.members.length > 1);
   const roster = shown.map((m) => {
-    const { id, name, cls, world, image, riotId } = publicMember(m, store, null);
-    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
+    const { id, name, cls, world, image, riotId, warning } = publicMember(m, store, null);
+    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(warning ? { warning } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
   });
   return { ...(people.length ? { people } : {}), ...(canEdit || mine ? { roster } : {}), ...(canEdit ? { removed: room.members.filter((m) => m.hidden).map((m) => ({ id: publicId(m), name: m.name, game: memberGame(m) })) } : {}) };
 }

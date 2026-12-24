@@ -440,6 +440,7 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .m-row:first-child>i{color:var(--pl1)}
 #home .m-row>.av{width:44px;height:44px}
 .m-nm{min-width:0}
+.m-nm>.h-stale{display:block;margin-left:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-nm>b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-nm.mine>b{display:inline-block;max-width:calc(100% - 38px);vertical-align:bottom}
 .m-nm.mine>.me-tag{vertical-align:bottom;margin-bottom:2px}
@@ -587,6 +588,7 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .e-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
 .e-who{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
 .e-do{display:flex;gap:6px;flex:none}
+.e-warn{display:block;font-size:14px;line-height:1.4;color:var(--warn)}
 .p-box .e-mine[aria-pressed=true]{background:var(--acc);color:#221a0a;opacity:1}
 .me-tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:var(--acc);color:#221a0a;font-size:12px;line-height:18px;font-weight:800;font-style:normal;vertical-align:3px;letter-spacing:0;width:auto}
 .p-box .e-who .av{width:34px;height:34px;font-size:14px;flex:none}

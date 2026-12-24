@@ -8,7 +8,7 @@ import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { faceAvatar, poseOf } from './face.js';
 import { shiftDate } from './dates.js';
 import { ago, big, eok, md, tidy } from './format.js';
-import { addBlocked, ownerAdds } from './games.js';
+import { addBlocked, ownerAdds, t } from './games.js';
 import { deepButton, deepLink } from './deep-view.js';
 import { funCards } from './fun-cards.js';
 import { tftFun } from './fun-games.js';
@@ -36,7 +36,8 @@ export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 /** 접었을 때 보일 줄 수. 한 줄만 남으면 단추 대신 그 줄을 보임 */
 export const folded = (list, n) => (list.length === n + 1 ? n + 1 : n);
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
-export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
+/** 갱신을 못 받는 친구. 이름이 다른 사람 것이 되어 멈췄으면 그 까닭 (할 일은 방 편집 창에) */
+export const fails = (m) => (m.warning ? `<em class="h-stale" title="${esc(t('warnIdentity'))}">${esc(t('warnIdentity').split(' (')[0])}</em>` : isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
 
 /** 혼자인 방은 겨룰 것이 없음: 편집하는 사람에게 친구 추가 단추 */
 export const addAlone = (room, game) => (visible().length === 1 && room.canEdit && !ownerAdds(room, game) ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '');
