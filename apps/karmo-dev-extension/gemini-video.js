@@ -2,7 +2,7 @@
 async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', onConversation = () => {}, image = null } = {}) {
   if (!resume && (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4000)) throw new Error('영상 설명을 확인하세요');
   const run = async (action, value) => {
-    const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
+    const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' || action === 'attach' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
       if (location.hostname !== 'gemini.google.com') return { error: 'Gemini 로그인이나 페이지 확인 필요' };
       if (isResume && location.href !== expected) return { error: 'Gemini 작업 대화가 바뀜' };
       const button = (label) => [...document.querySelectorAll('button,[role="menuitemcheckbox"]')].find((e) =>
@@ -25,16 +25,25 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
           fileInput.files = dt.files;
           fileInput.dispatchEvent(new Event('input', { bubbles: true }));
           fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-        } else {
-          editor.focus();
-          const paste = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
-          editor.dispatchEvent(paste);
+          return { ok: true, method: 'file-input' };
         }
-        return { ok: true };
+        editor.focus();
+        const dropTarget = editor.closest('input-area-v2, .input-area, rich-textarea, form') || editor;
+        editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        for (const ev of ['dragenter', 'dragover', 'drop']) {
+          dropTarget.dispatchEvent(new DragEvent(ev, { dataTransfer: dt, bubbles: true, cancelable: true }));
+        }
+        return { ok: true, method: 'main-paste-drop' };
       }
       if (op === 'attachReady') {
-        const hasPreview = document.querySelector('img[src^="blob:"], img[src^="data:image/"], button[aria-label*="제거"], button[aria-label*="Remove file"], button[aria-label*="Remove image"]');
+        const hasPreview = document.querySelector('uploader-file-preview, [data-test-id*="file-preview"], [data-test-id*="image-preview"], img[src^="blob:"], img[src^="data:image/"], button[aria-label*="제거"], button[aria-label*="삭제"], button[aria-label*="Remove file"], button[aria-label*="Remove image"], button[aria-label*="Cancel upload"]');
         return hasPreview ? { ok: true } : { pending: true };
+      }
+      if (op === 'attachDiag') {
+        const inputs = [...document.querySelectorAll('input[type="file"]')].map(e => e.accept || '*');
+        const imgs = [...document.querySelectorAll('img')].map(e => (e.src || '').slice(0, 48)).slice(0, 8);
+        const btns = [...document.querySelectorAll('button')].map(e => (e.getAttribute('aria-label') || e.innerText || '').trim()).filter(s => /파일|사진|이미지|제거|삭제|업로드|frame|image|photo|upload|remove/i.test(s)).slice(0, 10);
+        return { ok: true, info: JSON.stringify({ inputs, imgs, btns }) };
       }
       if (op === 'submit') {
         const videoOption = button('동영상 만들기') || button('Create video');
@@ -104,7 +113,12 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
     await wait('mode', '', 10000);
     if (image) {
       await wait('attach', image, 15000);
-      await wait('attachReady', '', 12000);
+      try {
+        await wait('attachReady', '', 12000);
+      } catch (err) {
+        const diag = await run('attachDiag', '').catch(() => ({}));
+        throw new Error(err.message + (diag.info ? ' diag=' + diag.info : ''));
+      }
     }
     await wait('submit', prompt, 45000);
     await wait('send', '', 10000);
