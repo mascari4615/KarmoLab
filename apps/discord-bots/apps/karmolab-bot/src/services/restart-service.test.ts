@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, realpathSync, existsSync } from 'node:fs';
@@ -137,6 +137,16 @@ exit $LASTEXITCODE
     if (!closureUnconfirmed) rmSync(folder, { recursive: true });
   }
 }
+
+// CI 러너의 첫 pwsh 기동만 10초를 넘김 (2026-10-26, 2026-12-24, 둘 다 pwsh_started 이전). 기동 비용을 시험 밖에서 치름
+// 시험마다의 10초 제한과 판정은 그대로. 예열이 실패해도 여기서 안 막고 첫 시험이 진단과 함께 실패
+beforeAll(async () => {
+  await new Promise<void>(done => {
+    const child = spawn(powershell, ['-NoProfile', '-Command', 'exit 0'], { windowsHide: true, stdio: 'ignore', timeout: 60000, killSignal: 'SIGKILL' });
+    child.once('error', () => done());
+    child.once('close', () => done());
+  });
+}, 65000);
 
 describe('service restart waits for the observed state', () => {
   it('accepts START_PENDING after a nonzero restart without issuing start twice', async () => {
