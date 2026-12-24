@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'apps/wm/official/**'
-      - 'apps/wm/public/fonts/**'
+      - 'apps/wm/package-lock.json'
+      - 'apps/karmolab/fonts/pretendard/**'
+      - 'apps/karmolab/css/pretendard.css'
       - 'apps/karmolab/scripts/build-worldbook.mjs'
       - 'apps/karmolab/scripts/lib/worldbook-compat.mjs'
       - '.github/workflows/deploy-wm-official.yml'
@@ -44,6 +46,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: apps/wm/package-lock.json
       - name: Read editorial sources
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -83,6 +87,9 @@ jobs:
             /Assets/_WitchMendokusai/Resources/*.json
             /Assets/_WitchMendokusai/Core/Input/*.inputactions
             /Assets/_WitchMendokusai/Domain/**/*.asset
+      - name: Install three.js and the bundler
+        if: steps.state.outputs.changed == 'true'
+        run: npm ci --ignore-scripts
       - name: Compile site from the selected build
         if: steps.state.outputs.changed == 'true'
         env:
