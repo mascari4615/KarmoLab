@@ -1,0 +1,116 @@
+/* 메이플 「챌섭」 쪽 (js/challengers-view.js 짝, 접두 c-). 다음 시즌에도 모양은 그대로 */
+.c-page{padding-bottom:40px}
+.c-page :is(ol,ul){list-style:none;margin:0;padding:0}
+.c-page :is(p,h3){margin:0}
+.c-page small{color:var(--fg-3);font-size:var(--fs-sm)}
+.c-sec{padding-top:56px}
+.c-g0{--gc:var(--p2)}.c-g1{--gc:var(--p4)}.c-g2{--gc:var(--acc)}
+
+/* 시즌 줄 */
+.c-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding-top:28px}
+.c-top h1{font-size:34px;font-weight:850;letter-spacing:-.03em}
+.c-top strong{font-size:var(--fs-xl);color:var(--acc)}
+.c-time{position:relative;flex:1 0 100%;height:10px;margin:18px 0 40px;border-radius:var(--pill);background:var(--surface-3)}
+.c-time>i{position:absolute;inset:0 auto 0 0;min-width:10px;border-radius:inherit;background:var(--acc)}
+.c-time span{position:absolute;top:-3px;padding-top:24px;transform:translateX(-50%);color:var(--fg-3);font-size:var(--fs-sm);text-align:center;white-space:nowrap}
+.c-time span::before{content:"";position:absolute;top:0;left:50%;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--fg)}
+.c-time span b{margin-right:5px;color:var(--fg-2)}
+.c-time span:last-child{transform:translateX(-100%)}
+.c-time span:last-child::before{left:auto;right:0}
+
+/* 티어 계단: 뒤로 갈수록 높게 */
+.c-stairs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.c-stairs>li{display:flex;flex-direction:column;padding:20px;border-radius:var(--radius);border-top:4px solid var(--gc);background:linear-gradient(color-mix(in srgb,var(--gc) 20%,var(--surface)),var(--surface) 60%)}
+.c-stairs .c-g1{padding-top:44px}
+.c-stairs .c-g2{padding-top:128px}
+.c-stairs h3{font-size:var(--fs-lg);color:var(--gc)}
+.c-need{font-size:44px;line-height:1.1;font-weight:850;letter-spacing:-.03em}
+.c-need small{margin-left:3px;font-size:var(--fs-lg)}
+.c-spec{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--fg-2);font-size:var(--fs-md)}
+.c-spec b{color:var(--fg);font-size:var(--fs-lg)}
+.c-stairs ul{margin:16px 0 12px}
+.c-stairs ul li{display:flex;align-items:baseline;gap:7px;min-height:34px;line-height:34px;border-top:1px solid var(--line)}
+.c-stairs em{margin-left:auto;font-style:normal;color:var(--fg-2)}
+.c-stairs .must{margin-top:4px;padding:0 10px;border:0;border-radius:var(--radius-sm);background:var(--gc);color:#17140d}
+.c-stairs .must :is(small,em){color:inherit}
+.c-sum{color:var(--fg-3);font-size:var(--fs-sm)}
+.c-sum b{color:var(--fg)}
+.c-gift{align-self:flex-start;margin-top:10px!important;padding:3px 10px;border-radius:var(--pill);background:var(--surface-3);font-size:var(--fs-sm);font-weight:650}
+
+/* 주차 막대 */
+.c-plan{position:relative;--h:220px}
+.c-plan ol{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.c-plan li{text-align:center;min-width:0}
+.c-plan li>div{display:flex;align-items:flex-end;height:var(--h);margin-bottom:8px}
+.c-plan u{position:relative;width:100%;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--acc) 45%,var(--surface-3));text-decoration:none}
+.c-plan u b{position:absolute;inset:-22px -8px auto;font-size:var(--fs-md)}
+.c-plan u.none{height:4px;border-radius:2px;background:var(--surface-3)}
+.c-plan li>span{display:block;color:var(--fg-2);font-size:var(--fs-sm);font-weight:650}
+.c-plan li>small{display:block;min-height:18px;font-size:var(--fs-xs);white-space:nowrap}
+.c-plan em{font-style:normal}
+.c-plan .now u{background:var(--acc)}
+.c-plan .now>span{color:var(--acc)}
+.c-lines{position:absolute;inset:0 0 auto;height:var(--h)}
+.c-lines i{position:absolute;inset:auto 0 calc(var(--y)*100%);border-top:1px dashed var(--line-strong);font-style:normal}
+.c-lines span{position:absolute;left:0;bottom:3px;color:var(--fg-3);font-size:var(--fs-sm)}
+
+/* 레벨 길 */
+.c-road{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.c-road li{position:relative;display:flex;flex-direction:column;gap:3px;padding:30px 12px 0 0}
+.c-road li::before{content:"";position:absolute;top:8px;left:0;right:0;height:4px;background:var(--acc)}
+.c-road li::after{content:"";position:absolute;top:1px;left:0;width:18px;height:18px;border-radius:50%;border:4px solid var(--acc);background:var(--bg)}
+.c-road strong{font-size:30px;line-height:1.1;font-weight:850}
+.c-road strong small{margin-right:2px}
+.c-who{display:flex;align-items:center;margin-top:8px}
+.c-who>span+span{margin-left:-8px}
+#home .c-who .av{width:34px;height:34px;font-size:14px;outline:2px solid var(--bg)}
+.c-who i{margin-left:6px;color:var(--fg-3);font-style:normal;font-size:var(--fs-sm)}
+
+/* 장비 계단 */
+.c-gear{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;align-items:end}
+.c-gear li{text-align:center;min-width:0}
+.c-gear u{display:block;height:calc(var(--s)*28px + 16px);margin-bottom:8px;padding-top:9px;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--sky) calc(var(--s)*13%),var(--surface-3));text-decoration:none}
+.c-gear span,.c-gear small{display:block;word-break:keep-all}
+.c-gear span{min-height:40px;font-size:var(--fs-sm);line-height:20px;font-weight:650}
+
+/* 순서, 매주, 조심, 출처 */
+.c-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.c-flow li{position:relative;padding:14px 16px;border-radius:var(--radius);background:var(--surface-2)}
+.c-flow li+li::before{content:"";position:absolute;left:-16px;top:50%;width:8px;height:8px;margin-top:-5px;border:solid var(--fg-3);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.c-flow :is(b,small){display:block}
+.c-week,.c-care{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 24px}
+.c-page :is(.c-week,.c-care) li{display:flex;align-items:center;gap:14px}
+#home :is(.c-week,.c-care) svg{width:48px;height:48px;padding:12px;border-radius:var(--radius);background:var(--acc-soft);color:var(--acc)}
+#home .c-care svg{background:var(--warn-soft);color:var(--warn)}
+.c-week :is(span,b,small),.c-care :is(b,small){display:block}
+.c-week span{color:var(--fg-2);font-size:var(--fs-sm)}
+.c-week b{font-size:var(--fs-lg)}
+.c-src{display:flex;flex-wrap:wrap;gap:0 20px}
+.c-src a{display:flex;align-items:center;min-height:var(--touch);color:var(--fg-2);font-size:var(--fs-md);text-underline-offset:4px}
+
+@media (max-width:700px){
+  .c-sec{padding-top:44px}
+  .c-stairs{grid-template-columns:minmax(0,1fr)}
+  .c-stairs :is(.c-g1,.c-g2),.c-stairs>li{padding:16px}
+  .c-plan{--h:170px}
+  .c-plan ol{gap:3px}
+  .c-plan u b{inset:-18px -10px auto;font-size:var(--fs-xs)}
+  .c-plan :is(li>small,em,li:nth-child(11) u b){display:none}
+  .c-time{margin-bottom:56px}
+  .c-time span b{display:block;margin:0}
+  .c-road{grid-template-columns:minmax(0,1fr)}
+  .c-road li{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:0 10px;padding:0 0 22px 32px;align-items:center}
+  .c-road li::before{top:8px;bottom:-8px;left:7px;right:auto;width:4px;height:auto}
+  .c-road li:last-child::before{display:none}
+  .c-road li::after{top:8px}
+  .c-road strong{grid-row:1/3}
+  .c-road li>small{grid-column:2}
+  .c-who{grid-area:1/3/3/4;margin:0}
+  .c-gear{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 5px}
+  .c-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-flow li:nth-child(3)::before{display:none}
+  .c-week{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+  .c-page .c-week li{align-items:flex-start;gap:10px}
+  #home .c-week svg{width:38px;height:38px;padding:9px}
+  .c-care{grid-template-columns:minmax(0,1fr)}
+}

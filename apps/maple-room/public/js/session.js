@@ -2,8 +2,9 @@
 // - 로그인 왕복 주소에는 # 뒤 (방 코드, 편집 키) 를 싣지 않고 이 탭의 sessionStorage 에 두었다가 되돌림
 // - 계정 서버가 안 되면 로그인만 실패하고 나머지 화면은 그대로
 import { currentGame } from './games.js';
-import { esc, state } from './core.js';
+import { code, esc, state } from './core.js';
 import { faceAvatar } from './face.js';
+import { meKey, readMap, safeStore } from './remember.js';
 import { openSettings } from './settings.js';
 
 const AUTH = 'https://auth.mascari4615.com';
@@ -65,9 +66,11 @@ const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const GEAR = icon('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>');
 const LEAVE = icon('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>');
 
-/** 내 얼굴: 이 방에서 「이게 나」 로 고른 캐릭터나 계정의 그림. 지금 보는 게임 먼저, 없으면 이름 첫 글자 */
+/** 내 얼굴: 이 방의 나 (로그인으로 정한 나 먼저, 없으면 이 기기에서 고른 나) 의 그림. 지금 보는 게임 먼저, 없으면 이름 첫 글자 */
 function faceHtml() {
-  const mine = (state.room?.members ?? []).filter((m) => m.mine && m.image);
+  const members = (state.room?.members ?? []).filter((m) => m.image);
+  const here = new Set(code() ? Object.values(readMap(safeStore(() => localStorage), meKey(code()))) : []);
+  const mine = [...members.filter((m) => m.mine), ...members.filter((m) => here.has(m.id))];
   const m = mine.find((x) => (x.game ?? 'maple') === currentGame()) ?? mine[0];
   const first = esc([...accountName][0] ?? '');
   // 그림을 못 받을 때의 글자도 계정 이름 첫 글자

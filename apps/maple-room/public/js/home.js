@@ -138,7 +138,7 @@ box.addEventListener('click', (e) => {
   if (k === 'add') { $('addFriends').click(); return; }
   if (k === 'claim') { openClaim(); return; }
   if (k === 'me') { ui.me = v; ui.tap = true; ui.ch = ''; ui.log = false; writeMap(tab, PICKED, { ...readMap(tab, PICKED), [where]: v }); }
-  else if (k === 'mine') writeMap(device, meKey(code()), { ...myIds(), [currentGame()]: v });
+  else if (k === 'mine') { writeMap(device, meKey(code()), { ...myIds(), [currentGame()]: v }); dispatchEvent(new Event('kgg-room')); }
   // 닫기 단추도 같은 열쇠라 닫으면 초점이 챔피언 그림으로 돌아감
   else if (k === 'ch') { const to = key.slice(3); ui.ch = ui.ch === to ? '' : to; }
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
