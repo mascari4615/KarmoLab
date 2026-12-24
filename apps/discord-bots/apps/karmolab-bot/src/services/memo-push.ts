@@ -21,6 +21,7 @@
  */
 
 import { execFile } from 'child_process';
+import { describeGitFailure, TRANSFER_TIMEOUT_MS } from './memo-sync';
 
 // canonical owner = lowercase 'mascari4615' (사용자명 케이스 변경됨, 2026-05).
 // REST API 는 케이스 일치 필요 → 'Mascari4615/memo' = HTTP 404.
@@ -138,10 +139,9 @@ export function createMemoPushGitRunner(): MemoPushGitRunner {
           windowsHide: true,
           env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
         },
-        (err, stdout, stderr) => {
+        (err, stdout) => {
           if (err) {
-            const raw = `${err.message}${stderr ? ` :: ${stderr}` : ''}`;
-            reject(new Error(maskToken(raw, cfg.token)));
+            reject(new Error(describeGitFailure(err, args, timeoutMs, cfg.token)));
             return;
           }
           resolve(String(stdout).trim());
@@ -171,7 +171,7 @@ export function createMemoPushGitRunner(): MemoPushGitRunner {
       return out;
     },
     async fetch(cfg) {
-      await run(cfg, ['fetch', authUrl(cfg), cfg.branch], DEFAULT_TIMEOUT_MS);
+      await run(cfg, ['fetch', authUrl(cfg), cfg.branch], TRANSFER_TIMEOUT_MS);
     },
     headSha(cfg) {
       return run(cfg, ['rev-parse', 'HEAD'], SHORT_TIMEOUT_MS);
@@ -180,13 +180,13 @@ export function createMemoPushGitRunner(): MemoPushGitRunner {
       return run(cfg, ['rev-parse', 'FETCH_HEAD'], SHORT_TIMEOUT_MS);
     },
     async rebase(cfg) {
-      await run(cfg, ['rebase', 'FETCH_HEAD'], DEFAULT_TIMEOUT_MS);
+      await run(cfg, ['rebase', 'FETCH_HEAD'], TRANSFER_TIMEOUT_MS);
     },
     async rebaseAbort(cfg) {
       await run(cfg, ['rebase', '--abort'], SHORT_TIMEOUT_MS);
     },
     async push(cfg) {
-      await run(cfg, ['push', authUrl(cfg), `HEAD:${cfg.branch}`], DEFAULT_TIMEOUT_MS);
+      await run(cfg, ['push', authUrl(cfg), `HEAD:${cfg.branch}`], TRANSFER_TIMEOUT_MS);
     },
   };
 }

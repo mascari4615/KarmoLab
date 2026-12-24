@@ -50,11 +50,11 @@ const DEFAULT_INTERVAL_MIN = 10;
 const MIN_INTERVAL_MIN = 1;
 const DEFAULT_TIMEOUT_MS = 30_000;
 /**
- * fetch 와 reset 전용 제한. memo 는 수 GB 저장소라 노트북이 바쁘거나 밀린 커밋이 많으면 30초를 넘긴다.
+ * fetch, reset, push, rebase 전용 제한 (memo-push 도 쓴다). memo 는 수 GB 저장소라 노트북이 바쁘거나 밀린 커밋이 많으면 30초를 넘긴다.
  * 중간에 죽은 fetch 는 받은 것을 버리고 다음 tick 에 처음부터 다시 받고, 중간에 죽은 reset 은
  * index.lock 을 남길 수 있다. 기본 간격(10분) 안에 둘 다 끝나는 값.
  */
-const TRANSFER_TIMEOUT_MS = 180_000;
+export const TRANSFER_TIMEOUT_MS = 180_000;
 
 export interface MemoSyncConfig {
   token: string;
@@ -282,7 +282,10 @@ export function describeGitFailure(
 ): string {
   // maxBuffer 초과도 자식을 죽이지만 문자열 code 가 붙는다. 시간 초과는 code 가 숫자나 null.
   if (err.killed && typeof err.code !== 'string') {
-    return `git ${args[0]} 시간 초과 (${Math.round(timeoutMs / 1000)}초)`;
+    // 앞에 붙는 `-c key=value` 짝은 건너뛰고 실제 서브커맨드 이름을 쓴다.
+    let i = 0;
+    while (args[i] === '-c') i += 2;
+    return `git ${args[i]} 시간 초과 (${Math.round(timeoutMs / 1000)}초)`;
   }
   return maskToken(err.message, token);
 }
