@@ -1,6 +1,6 @@
 // 캐릭터 상세 첫 탭 「요약」 의 모양 (자료는 서버 summary 탭, derive/member-summary.ts. 넥슨 호출 0, 상세 몫 안 씀)
 // - 요약 지표 8칸, 공식 랭킹 4종, 이력 (길드, 월드, 유니온), 요일 패턴, 유사 레벨 레이더
-// - 모양은 css/sections/detail-summary.css (ds- 접두). 숫자와 날짜는 format.js 만
+// - 모양은 css/detail-summary.css (ds- 접두). 숫자와 날짜는 format.js 만
 import { esc, state, COLORS } from './core.js';
 import { md, num, signed, tidy } from './format.js';
 
@@ -65,7 +65,7 @@ function radarHtml(r) {
 /** 요약 탭 본문 */
 export const summaryHtml = (d) => (year = d.today ? +d.today.slice(0, 4) : null, `${statsHtml(d)}${ranksHtml(d.ranks)}${radarHtml(d.radar)}${weekdayHtml(d.weekday)}${changesHtml(d.changes)}<p class="sec-note ds-quota">요약과 히스토리: 방 기록 (넥슨 조회 0회). 다른 탭: 열 때 조회</p>`);
 
-/** 레이더 그리기 (그린 뒤 부름). 값이 아무에게도 없는 축은 빼고 (능력 비교 구역과 같은 규칙) */
+/** 레이더 그리기 (그린 뒤 부름). 값이 아무에게도 없는 축은 빼고 */
 export function drawRadar(d) {
   const svg = document.getElementById('dsRadar');
   const r = d.radar;

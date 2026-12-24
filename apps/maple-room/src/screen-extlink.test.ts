@@ -101,9 +101,7 @@ describe('외부 링크 화면 조각', () => {
     const html = x.extLinkHtml('tft', { name: '"><b>', riotId: 'abc#KR1' });
     assert.doesNotMatch(html, /<b>/);
   });
-  it('rank.js 와 detail.js 가 같은 조각을 씀', () => {
-    for (const f of ['sections/rank.js', 'sections/detail.js']) {
-      assert.match(fs.readFileSync(path.join(pub, 'js', f), 'utf8'), /extLinkHtml/, f);
-    }
+  it('캐릭터 상세 머리가 이 조각을 씀', () => {
+    assert.match(fs.readFileSync(path.join(pub, 'js', 'detail-sheet.js'), 'utf8'), /extLinkHtml/);
   });
 });

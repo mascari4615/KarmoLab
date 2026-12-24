@@ -1,6 +1,6 @@
 /**
  * 전체 기록 네 쪽 (public/js/all-view.js) 시험. 실제 응답 모양의 작은 자료로 글만 만들어 봄.
- * - 주소: /all/<쪽>, 모르는 쪽은 첫 쪽, /all/more 는 옛 구역 화면
+ * - 주소: /all/<쪽>, 모르는 쪽은 첫 쪽, 없어진 옛 화면 (/all/more) 도
  * - 롤토체스: 최근 판과 같이한 친구, 순위표 정렬, 같이한 판 거르기, 맞대결
  * - 메이플: 하루 몫 셈 (빈 날), 계산 중, 실패, 소식, 맞대결
  * - 빈 방, 친구 하나, 기록 없음에도 글이 깨지지 않음. 이름은 늘 글자로
@@ -29,19 +29,16 @@ const VIEWS = ['recent', 'board', 'games', 'versus'];
 afterEach(() => { g.setGame('maple'); location.hash = '#abcdefghij'; });
 
 describe('주소', () => {
-  it('쪽, 옛 구역 화면, 상세', () => {
-    const at = (h: string) => { location.hash = h; return [core.isAll(), core.allView(), core.isPlain(), core.viewHash(), core.detailTarget().member]; };
-    assert.deepEqual(at('#abcdefghij/g/tft/all'), [true, '', true, '#abcdefghij/g/tft/all', '']);
-    assert.deepEqual(at('#abcdefghij/g/tft/all/versus'), [true, 'versus', true, '#abcdefghij/g/tft/all/versus', '']);
-    assert.deepEqual(at('#abcdefghij/all/more'), [true, 'more', false, '#abcdefghij/all/more', '']);
-    assert.deepEqual(at('#abcdefghij/all/board/m/aa/history'), [true, 'board', true, '#abcdefghij/all/board', 'aa']);
-    assert.deepEqual(at('#abcdefghij/all/m/aa/history'), [true, '', true, '#abcdefghij/all', 'aa']);
-    // 옛 화면에서 연 상세는 옛 화면 위에 그대로
-    assert.deepEqual(at('#abcdefghij/all/more/m/aa/history'), [true, 'more', false, '#abcdefghij/all/more', 'aa']);
+  it('쪽, 상세', () => {
+    const at = (h: string) => { location.hash = h; return [core.isAll(), core.allView(), core.viewHash(), core.detailTarget().member]; };
+    assert.deepEqual(at('#abcdefghij/g/tft/all'), [true, '', '#abcdefghij/g/tft/all', '']);
+    assert.deepEqual(at('#abcdefghij/g/tft/all/versus'), [true, 'versus', '#abcdefghij/g/tft/all/versus', '']);
+    assert.deepEqual(at('#abcdefghij/all/board/m/aa/history'), [true, 'board', '#abcdefghij/all/board', 'aa']);
+    assert.deepEqual(at('#abcdefghij/all/m/aa/history'), [true, '', '#abcdefghij/all', 'aa']);
     assert.equal(core.detailTarget().tab, 'history');
     at('#abcdefghij');
     assert.equal(core.allHash('games'), '#abcdefghij/all/games');
-    assert.equal(v.pageOf('tft', 'nothing'), 'recent');
+    for (const x of ['nothing', 'more']) assert.equal(v.pageOf('tft', x), 'recent');
   });
 });
 
@@ -123,7 +120,7 @@ describe('롤토체스', () => {
       const html = page(view, members, {}, tft);
       assert.doesNotMatch(html, BROKEN, `${view} ${members.length}`);
       assert.match(html, /aria-current="page"/);
-      assert.doesNotMatch(html, /all\/more/, '옛 화면은 방 아래 링크로만');
+      assert.doesNotMatch(html, /all\/more/, '없어진 옛 화면으로 가는 링크 없음');
     }
     g.setGame('tft');
     core.state.room = { code: 'abcdefghij', members: [a, b] };

@@ -4,15 +4,15 @@
 // - 첫 탭은 요약 (넥슨 호출 0, 상세 몫 안 씀. 모양은 js/detail.js). 넥슨 탭은 누를 때만 받음. 탭이 많아 탭 줄은 가로 스크롤 (.seg), 고른 탭이 보이게 굴림
 // - 아이콘은 서버가 바꿔 준 같은 출처 경로 /img/item/<해시> 만 (CSP img-src 'self')
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
-import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, viewHash, detailTarget, visible, colorOf, ERR, api } from '../core.js';
-import { drawLines } from '../chart.js';
-import { md, lv as lvText, num, clock } from '../format.js';
-import { summaryHtml, drawRadar } from '../detail.js';
-import { showcaseChips } from '../prefs.js';
-import { faceAvatar } from '../face.js';
-import { extLinkHtml } from '../extlink.js';
-import { currentGame } from '../games.js';
-import { tftTier, tierBadge } from '../tier.js';
+import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, viewHash, detailTarget, visible, colorOf, ERR, api } from './core.js';
+import { drawLines } from './chart.js';
+import { md, lv as lvText, num, clock } from './format.js';
+import { summaryHtml, drawRadar } from './detail.js';
+import { showcaseChips } from './prefs.js';
+import { faceAvatar } from './face.js';
+import { extLinkHtml } from './extlink.js';
+import { currentGame } from './games.js';
+import { tftTier, tierBadge } from './tier.js';
 
 const TABS = [['summary', '요약'], ['history', '히스토리'], ['equip', '장비'], ['stat', '스탯'], ['skill', '스킬'], ['hexa', '헥사'], ['vmatrix', 'V 매트릭스'], ['symbol', '심볼'], ['union', '유니온'], ['pet', '펫'], ['cash', '치장'], ['pop', '인기도']];
 const DEFAULT_TAB = 'summary';
@@ -186,7 +186,7 @@ function sheet(m, tab) {
   $('dtFoot').textContent = state.room.demo ? '모의 데이터' : LOCAL_TABS.has(tab) ? '방 기록 (넥슨 조회 없음)' : `넥슨에서 받은 시각 ${clock(entry.ok.fetchedAt)} (1시간마다 새로)`;
 }
 
-/** 상세 창. 어느 화면 위에나 뜨게 구역 밖에 하나만 둠 */
+/** 상세 창. 어느 화면 위에나 뜨게 #home 밖에 하나만 둠 */
 const SHEET = `<div id="detail" class="dt-sheet hide"><div class="dt-panel" id="dtPanel" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="dt-top"><div id="dtHead" class="dt-head"></div><div class="dt-act"><button id="dtCopy" class="icon" aria-label="이 탭 링크 복사" title="이 탭 링크 복사 (보기 링크)">${LINK_ICON}</button><button id="dtClose" class="icon" aria-label="닫기" title="닫기 (Esc)">${CLOSE_ICON}</button></div></div>
     <div class="dt-tabs" id="dtTabs" role="tablist"></div>
@@ -225,22 +225,5 @@ export function renderDetail() {
   $('dtCopy').onclick = async () => { const link = shareLink(m.id, tab); try { await navigator.clipboard.writeText(link); $('dtMsg').textContent = '보기 링크 복사됨'; } catch { $('dtMsg').textContent = link; } };
   sheet(m, tab);
 }
-
-export default {
-  html: `<section id="detailBox" data-group="성장" data-tab="상세"><div class="sec-head"><h2>캐릭터 상세</h2></div><div class="chips" id="detailPick"></div></section>`,
-  render() {
-    const pick = $('detailPick'); pick.innerHTML = '';
-    const list = visible();
-    // 상세는 순위 줄과 머리 카드를 눌러 엶. 같은 일을 하는 칩 줄은 두지 않음 (구역은 창을 싣는 자리로만)
-    $('detailBox').classList.add('hide');
-    for (const m of list) {
-      const b = document.createElement('button'); b.className = 'chip';
-      b.innerHTML = `<i style="background:${colorOf(m)}"></i>${esc(m.name)}`;
-      b.onclick = () => open(m.id);
-      pick.appendChild(b);
-    }
-    renderDetail();
-  },
-};
 
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && detailTarget().member) close(); });

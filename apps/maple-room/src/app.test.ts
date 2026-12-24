@@ -256,7 +256,7 @@ describe('maple room', () => {
   });
 
   it('화면 모듈은 public/js, css 아래 파일만', async () => {
-    const js = await fetch(`${baseUrl}/js/sections/index.js`);
+    const js = await fetch(`${baseUrl}/js/core.js`);
     assert.equal(js.status, 200);
     assert.match(js.headers.get('content-type') ?? '', /text\/javascript/);
     assert.match(js.headers.get('x-robots-tag') ?? '', /noindex/);

@@ -56,17 +56,6 @@ export function tftTier(label, score) {
 
 /** 한국어 이름과 단계: 「골드 2」, 「마스터」, 「미배치」 */
 export const tierName = (t) => (t.div != null ? `${t.ko} ${4 - t.div}` : t.ko);
-/** 글자만 필요한 자리 (굵은 수 등): 「골드 2 12LP」 */
-export const tierText = (t) => (t.lp != null ? `${tierName(t)} ${t.lp}LP` : tierName(t));
-
-/** 그래프 세로축 눈금: 단계 경계는 「골드 2」, 사이 값은 「골드 2 50LP」, 점수 범위 밖 (음수) 은 빈 글자. 0 은 미배치가 아니라 눈금 바닥 */
-export function tierTick(v) {
-  const s = Math.round(v);
-  if (!Number.isFinite(s) || s < 0) return '';
-  if (s === 0) return `${LOW[0][1]} 4`;
-  const x = tftTier('', s);
-  return x.lp ? tierText(x) : tierName(x);
-}
 
 // 보석: 위 면이 밝은 마름모. 색은 부모 --tc (표시 전용, 의미는 이름이 말함)
 const GEM = '<svg class="tier-gem" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 14.6 6 8 14.8 1.4 6z" fill="currentColor"/><path d="M1.4 6h13.2L8 1.2z" fill="#fff" fill-opacity=".38"/></svg>';

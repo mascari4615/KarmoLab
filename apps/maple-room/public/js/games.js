@@ -1,5 +1,5 @@
 // 게임별 글자 표와 도움 함수 (DOM 없음, import 없음. src/screen-games.test.ts 가 그대로 불러 시험)
-// - 방 JSON 의 game ('maple' 기본, 'tft') 이 화면 글자, 숫자 단위, 닉네임 규칙, 보일 구역을 정함
+// - 방 JSON 의 game ('maple' 기본, 'tft') 이 화면 글자, 숫자 단위, 닉네임 규칙을 정함
 // - 메이플 항목 = 기존 화면 글자 그대로 (값을 바꾸면 메이플 방 화면이 달라짐). 빠진 키는 메이플 값으로 대체
 // - 쓰는 법: setGame(gameOf(room)) 를 방 받을 때 한 번, 그다음 t('키') 또는 t('키', 인자...)
 // - 정적 글자 (index.html) 는 data-t, data-t-html, data-t-ph, data-t-aria, data-t-title 속성 = 키. applyStatic 이 채움
@@ -38,26 +38,12 @@ const MAPLE = {
   previewLv: (p) => `Lv.${p.lv}`,
   shareTitle: 'KarmoGG',
   shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 메이플 성장 순위`,
-  // 순위 (rank.js, face.js)
+  // 순위
   rest: '쉼',
-  grow: '성장',
-  rankCap: ['누적 순위', '오늘 오른 양 / 누적'],
-  rankBadgeWait: '레벨 순 (계산 중)',
-  rankBadge: (up, rest, moved) => `${up}명 오름${rest ? `, ${rest}명 쉼` : ''}${moved ? `, ${moved}명 자리 바뀜` : ''}`,
-  rankEmpty: '닉네임 추가',
-  noAddDemo: '모의 방',
-  noAddView: '보기 전용',
-  manageEmpty: '멤버 없음',
-  podiumRested: (d) => `${d} 모두 쉼`,
   // 외부 전적 링크 (extlink.js)
   extTitle: '메이플 스카우터에서 열기 (새 탭)',
   // 그래프 (charts.js)
-  chartMetrics: [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']],
-  chartUnit: { prog: 'Lv', daily: 'Lv/일', power: '전투력', union: '유니온' },
-  chartBase: { daily: '전날 대비 레벨 증가 (1 = 한 레벨, 빈 날이 있으면 그 사이 하루 평균).', prog: '레벨 + 경험치%/100.' },
-  chartAria: '멤버별 성장 꺾은선 그래프',
   // 주간 점 이름 (weekrace.js, perfect.js, stripes.js)
-  dotLabels: { up: '오름', rest: '쉼', none: '기록 없음', future: '아직' },
 };
 
 const TFT = {
@@ -90,22 +76,8 @@ const TFT = {
   shareTitle: 'KarmoGG',
   shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 롤토체스 랭크 순위`,
   rest: '그대로',
-  grow: '오름',
-  rankCap: ['누적 순위', '오늘 순위 점수'],
-  rankBadgeWait: '순위 점수 순 (계산 중)',
-  rankBadge: (up, rest, moved, down) => `${up}명 오름${down ? `, ${down}명 내림` : ''}${rest ? `, ${rest}명 그대로` : ''}${moved ? `, ${moved}명 자리 바뀜` : ''}`,
-  rankEmpty: 'Riot ID 추가',
-  noAddDemo: '모의 방',
-  noAddView: '보기 전용',
-  manageEmpty: '멤버 없음',
-  podiumRested: (d) => `${d} 모두 그대로`,
   extTitle: '롤체지지에서 열기 (새 탭)',
   // 점수 그래프 하나 (전투력과 유니온은 메이플 전용)
-  chartMetrics: [['prog', '순위 점수'], ['daily', '일일 변화']],
-  chartUnit: { prog: 'LP', daily: 'LP/일', power: '', union: '' },
-  chartBase: { daily: '전날 대비 순위 점수 변화 (빈 날이 있으면 그 사이 하루 평균).' },
-  chartAria: '멤버별 순위 점수 꺾은선 그래프',
-  dotLabels: { up: '오름', rest: '그대로', none: '기록 없음', future: '아직' },
 };
 
 const LOL = {
@@ -218,14 +190,6 @@ export function addBlocked(room, game) {
   return g.needsLogin ? 'Riot ID 추가는 디스코드 로그인 필요' : errorsOf(game).owner_only;
 }
 
-// TFT 방에 보일 구역 (id 나 data-tab). 목록이 없는 게임은 모두 보임
-const ALLOWED = {
-  tft: new Set(['rankBox', 'headlineBox', '변동', '폼 카드', '주 마감', '지난 주 이맘때', '성장 줄무늬', '완벽한 주', 'feedBox', '어제 시상식', 'chartBox', 'manageBox']),
-  lol: new Set(['manageBox']),
-  steam: new Set(['manageBox']),
-  loa: new Set(['manageBox']),
-};
-
 /** 방 JSON -> 게임 id. 모르는 값, 없는 값은 메이플 */
 export const gameOf = (room) => (room && typeof room.game === 'string' && Object.hasOwn(TABLE, room.game) ? room.game : DEFAULT_GAME);
 
@@ -246,23 +210,6 @@ export const t = (key, ...args) => tIn(current, key, ...args);
 
 /** 오류 문구 표. 메이플 값 위에 게임 값을 덮음 */
 export const errorsOf = (game) => ({ ...MAPLE.errors, ...(TABLE[game] ?? MAPLE).errors });
-
-// ---- 구역 거르기 ----
-
-/** 구역 html 의 첫 태그에서 id 와 data-tab. <section> 이 아니면 null (기간 줄 같은 셸 조각) */
-export function sectionKeys(html) {
-  const m = /^\s*<section\b([^>]*)>/.exec(String(html ?? ''));
-  if (!m) return null;
-  return { id: /\bid="([^"]*)"/.exec(m[1])?.[1] ?? '', tab: /\bdata-tab="([^"]*)"/.exec(m[1])?.[1] ?? '' };
-}
-
-/** 이 게임 방에서 구역을 보이고 그릴까 */
-export function sectionAllowed(game, html) {
-  const allow = ALLOWED[game];
-  if (!allow) return true;
-  const k = sectionKeys(html);
-  return !k || allow.has(k.id) || allow.has(k.tab);
-}
 
 // ---- Riot ID (롤토체스) ----
 
@@ -404,12 +351,6 @@ export function shortenText(text) {
 }
 
 // ---- 오늘 증가 (부호 있는 글자) ----
-
-/** 서버 오늘 증가 글자 (+12LP, -8LP, 0) -> 'up' | 'down' | 'zero' */
-export function gainKind(label) {
-  const s = String(label ?? '').trim();
-  return s.startsWith('+') ? 'up' : s.startsWith('-') || s.startsWith('−') ? 'down' : 'zero';
-}
 
 // ---- 정적 글자 채우기 (브라우저만) ----
 
