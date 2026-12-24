@@ -1,7 +1,7 @@
 /**
  * 지금 보는 하루나 기간을 그림 한 장으로 내려받기
  */
-import { arrange, coverFor, placeName, rangeOf, specOf } from './journal-data';
+import { arrange, bySpace, coverFor, placeName, rangeOf, specOf } from './journal-data';
 import type { Place } from './journal-data';
 import { drawThumb } from './journal-thumb';
 import type { ThumbSpec } from './journal-thumb';
@@ -12,7 +12,7 @@ type Range = Extract<Place, { view: 'day' | 'year' | 'month' | 'span' }>;
 /** 글을 폭에 맞춰 나눔. 낱말 사이에서 끊음 */
 export function wrap(measure: (s: string) => number, text: string, width: number): string[] {
   const out: string[] = []; let line = '';
-  for (const word of text.split(/\s+/)) { const next = line ? line + ' ' + word : word; if (line && measure(next) > width) { out.push(line); line = word; } else line = next; }
+  for (const word of bySpace(text)) { const next = line ? line + ' ' + word : word; if (line && measure(next) > width) { out.push(line); line = word; } else line = next; }
   if (line) out.push(line);
   return out;
 }

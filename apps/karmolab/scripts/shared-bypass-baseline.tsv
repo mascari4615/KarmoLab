@@ -1,7 +1,10 @@
 # shared-bypass 기준선. 이미 진 빚. 여기 없는 새 우회만 막는다.
 # 갚으면 그 줄을 지운다. 지운 줄이 다시 나타나면 그때부터 빨강이다.
 # 갱신: node scripts/audit-shared-bypass.mjs --write-baseline
+IMG-ENCODE	src/widgets/mydash/journal-save.ts	예외: 직접 바탕까지 칠한 캔버스를 PNG 로만 낸다. JPG 흰 바탕 규칙이 안 걸린다. dash 는 tools/shared 를 못 부른다 (사이트 경계) - 2026-12-25 확인
 IMG-LOAD	src/widgets/bluemarble/textures.ts	예외: 밖에서 받는 지도 그림이라 `crossOrigin="anonymous"` 가 있어야 픽셀을 읽는다. 거둘 objectURL 도 없다 - 2026-12-24 확인
 IMG-LOAD	src/widgets/bluemarble/tiles.ts	예외: 밖에서 받는 지도 그림이라 `crossOrigin="anonymous"` 가 있어야 픽셀을 읽는다. 거둘 objectURL 도 없다 - 2026-12-24 확인
 IMG-LOAD	src/widgets/territory/geomap.ts	예외: 지도 타일은 **문자열 주소**라 거둘 objectURL 이 없다(공용의 값어치가 여기엔 안 걸린다). 게다가 타일을 캔버스에 구우므로 crossOrigin="anonymous" 가 필수인데 공용은 그 손잡이가 없다 — 그냥 옮기면 캔버스가 오염돼 굽기가 죽는다 (2026-08-21)
+OBJECT-URL	src/widgets/mydash/journal-art.ts	예외: 화면이 계속 쥐는 그림 주소. 모아 두었다가 방을 닫을 때 한꺼번에 거둔다. dash 는 tools/shared 를 못 부른다 (사이트 경계) - 2026-12-25 확인
+OBJECT-URL	src/widgets/mydash/journal-save.ts	예외: 그림 저장 한 번. 받은 뒤 거둔다. dash 는 tools/shared 를 못 부른다 (사이트 경계) - 2026-12-25 확인
 OBJECT-URL	src/widgets/tools/img2pdf.ts	예외: 썸네일 목록 주소는 화면이 계속 쥐고 있어야 해서 공용 download 로는 못 덮는다. 다시 그릴 때 앞 판을 거두는 방식으로 누수만 고쳤다 — 2026-08-14 확인

@@ -4,7 +4,7 @@
  * 저장은 이벤트 브랜치에 새 파일 하나. memo 의 처음 글은 그대로라 언제든 처음 것으로 되돌림
  */
 import type { DashPanelCtx, DashRepoWrite } from './kit';
-import { EVENTS, lineOf, specOf } from './journal-data';
+import { bySpace, EVENTS, lineOf, specOf } from './journal-data';
 import type { DayRec, JournalEvent } from './journal-data';
 import { icon } from './journal-icons';
 import type { IconName } from './journal-icons';
@@ -21,7 +21,7 @@ const FORMS: Array<[ThumbKind, string, number[]]> = [
 
 /** 낱말 사이에서 끊어 칸 수에 맞춤. 넘치면 줄 길이를 늘림 */
 export function split(text: string, room: number[]): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean); if (!words.length) return [''];
+  const words = bySpace(text); if (!words.length) return [''];
   for (let more = 0; more < 80; more++) {
     const out: string[] = []; let line = '';
     for (const w of words) { const next = line ? line + ' ' + w : w; if (line && next.length > (room[out.length] ?? 0) + more) { out.push(line); line = w; } else line = next; }
@@ -40,7 +40,7 @@ export function fit(text: string, room: number[]): string {
 
 /** 색을 바꿀 말. 고르기 전에는 가장 긴 낱말, 같으면 뒤의 것 */
 export const longest = (lines: string[]): string | undefined => {
-  const words = lines.join(' ').split(/\s+/).filter((w) => w.length > 1);
+  const words = bySpace(lines.join(' ')).filter((w) => w.length > 1);
   return words.length > 1 ? words.reduce((a, b) => (b.length >= a.length ? b : a)) : undefined;
 };
 
@@ -185,7 +185,7 @@ export class Edit {
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => b.setAttribute('aria-pressed', String((rec.c || '') === b.dataset.c)));
     el.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(rec.p === b.dataset.p)));
     el.querySelector<HTMLElement>('[data-f="g"]')!.hidden = rec.k !== 'cap' && rec.k !== 'news'; el.querySelector<HTMLElement>('[data-f="n"]')!.hidden = rec.k !== 'num';
-    el.querySelector('.jr-hl')!.replaceChildren(...[...new Set(rec.t.join(' ').split(/\s+/).filter(Boolean))].map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w; b.textContent = w; b.setAttribute('aria-pressed', String(rec.hl === w)); return b; }));
+    el.querySelector('.jr-hl')!.replaceChildren(...[...new Set(bySpace(rec.t.join(' ')))].map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w; b.textContent = w; b.setAttribute('aria-pressed', String(rec.hl === w)); return b; }));
   }
 
   /* ── 저장 ── */

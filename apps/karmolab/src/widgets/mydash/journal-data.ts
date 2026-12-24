@@ -350,7 +350,9 @@ export function nearest(at: number[], x: number): number {
 const plain = (s: string): string => s.normalize('NFC').toLowerCase();
 /** 낱말이 모두 있는 첫 줄. 없으면 null */
 export function hitLine(lines: string[], words: string[]): string | null { return lines.find((l) => { const p = plain(l); return words.every((w) => p.includes(w)); }) ?? null; }
-export const wordsOf = (q: string): string[] => plain(q).split(/\s+/).filter(Boolean);
+/** 띄어쓰기로 가름. 줄바꿈과 낱말 고르기용. 낱말 수를 세는 데는 안 씀 */
+export const bySpace = (s: string): string[] => s.split(/\s+/).filter(Boolean);
+export const wordsOf = (q: string): string[] => bySpace(plain(q));
 export const linesOf = (r: DayRec): string[] => [lineOf(r), r.x, ...(r.q || [])];
 /** 원문에서 본인이 쓴 줄만 */
 export const ownLines = (raw: RawDay): string[] => [...(raw.titles || []), ...(raw.diary || []), ...(raw.chat || []).filter((c) => !c[2]).map((c) => c[1]), ...(raw.said || []), ...(raw.posts || []).map((p) => p[0])];

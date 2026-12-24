@@ -4,6 +4,7 @@
 # 갱신: node scripts/audit-text-count.mjs --write-baseline
 GRAPHEME-HAND	src/widgets/tools/shared/sniff.ts	예외: 위와 같은 자리(파일 앞머리 살피기) - 2026-08-14 확인
 WORDS-HAND	src/widgets/karmograph/json-canvas.ts	예외: 그래프 이름표를 줄바꿈하려 가른다 - 사람에게 보이는 「낱말 수」가 아니다 - 2026-08-14 확인
+WORDS-HAND	src/widgets/mydash/journal-data.ts	예외: 썸네일 줄바꿈과 찾기 말을 띄어쓰기로 가른다. 세는 일이 아니다. dash 는 tools/shared 를 못 부른다 (사이트 경계) - 2026-12-25 확인
 WORDS-HAND	src/widgets/tools/cron.ts	예외: 사람 글이 아니라 **cron 식**을 칸으로 가른다(다섯 칸). 세는 일이 아니다 - 2026-08-14 확인
 WORDS-HAND	src/widgets/tools/morse.ts	예외: 모스 부호를 낱자로 가른다 - 세는 일이 아니다 - 2026-08-14 확인
 WORDS-HAND	src/widgets/tools/shared/code-shot.ts	예외: 코드 줄을 토큰으로 가른다(색칠용) - 세는 일이 아니다 - 2026-08-14 확인
