@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { accentOf, castLine, castState, logoSource, mascotSource, mergeSync, nextPose, autoPlan, fmtAgo, fmtDuration, hasUpdate, inWindow, newer, parseArgs, remoteOf, retryAt, tickSeconds, trayApps, visibleApps } from '../ui/updates.js';
+import { accentOf, castLine, castState, logoSource, mascotSource, mergeSync, nextPose, notesOf, autoPlan, fmtAgo, fmtDuration, hasUpdate, inWindow, newer, parseArgs, remoteOf, retryAt, rigSource, skyMode, tickSeconds, trayApps, visibleApps } from '../ui/updates.js';
 
 const NOON = new Date(2026, 10, 5, 12, 0);
 const app = (id, extra = {}) => ({ id, name: id, kind: 'tauri', install: { format: 'nsis' }, ...extra });
@@ -234,4 +234,41 @@ test('누를 때 표정은 있는 그림만 차례로 돎', () => {
   assert.equal(nextPose({ art: { mascot: 'x', poses: ['busy'] } }, 'idle'), 'busy');
   assert.equal(nextPose({ art: { mascot: 'x' } }, 'idle'), 'idle');
   assert.equal(nextPose(null), 'idle');
+});
+
+test('움직임 자료 주소는 그림에서 나옴', () => {
+  const pub = { art: { mascot: 'dash', poses: ['busy'] } };
+  assert.deepEqual(rigSource(mascotSource(pub, 'busy')), { url: 'rig/mascot-dash-busy.png' });
+  assert.deepEqual(rigSource(mascotSource({ art: { mascot_private: 'data/launcher/mascots/a.webp' } })), { private: 'data/launcher/mascots/a.rig.png' });
+  assert.equal(rigSource(null), null);
+});
+
+test('공개 그림마다 움직임 자료가 있음', () => {
+  const names = fs.readdirSync(new URL('../ui/img/', import.meta.url)).filter((n) => n.startsWith('mascot-'));
+  assert.ok(names.length >= 17);
+  for (const n of names) assert.ok(fs.existsSync(new URL('../ui/rig/' + n.replace('.webp', '.png'), import.meta.url)), n);
+});
+
+test('릴리스 글은 새 기능, 고침 차례로 읽을 말만', () => {
+  const text = `## Karmo Launcher 0.1.142
+- fix(launcher): 끄기 버튼이 바로 반응
+- **feat**(list)!: 목록 접기 by @someone in https://github.com/a/b/pull/1
+* chore: 의존성 정리
+1. 손으로 쓴 줄, [링크](https://example.com) 포함
+**Full Changelog**: https://github.com/a/b/compare/x...y`;
+  assert.deepEqual(notesOf(text, '0.1.142'), [
+    { kind: '', text: '손으로 쓴 줄, 링크 포함' },
+    { kind: '새 기능', text: '목록 접기' },
+    { kind: '고침', text: '끄기 버튼이 바로 반응' },
+    { kind: '그 밖', text: '의존성 정리' },
+  ]);
+  assert.deepEqual(notesOf(null), []);
+  assert.deepEqual(notesOf('비고: 콜론이 있는 문장'), [{ kind: '', text: '비고: 콜론이 있는 문장' }]);
+});
+
+test('하늘 설정은 옛 테마를 이어받음', () => {
+  assert.equal(skyMode(null), 'now');
+  assert.equal(skyMode({ theme: 'light' }), 'day');
+  assert.equal(skyMode({ theme: 'dark' }), 'night');
+  assert.equal(skyMode({ theme: 'dark', sky: 'now' }), 'now');
 });

@@ -1,345 +1,342 @@
-/* 런처 화면. 시안 L3 (memo notes/launcher/mock/build.mjs l3, 사용자 판정 2026-09-25 OK).
-   창 자체가 투명 (tauri.conf transparent). 판 네 변은 mask 로 흐려져 바탕화면이 비침, 욘은 판 오른쪽.
-   어두운 판 기본, 밝은 판은 시스템 설정 */
-/* hidden 속성이 display 를 준 규칙 (.dialog .krow, .dialog section) 에 져서 저장 후에도 비밀번호 칸이 보였음 (2026-11-16) */
+/* 런처 화면. 투명 창 안에 판 하나가 있고 그 판이 창밖 하늘. 글자색과 유리색은 하늘을 따라 바뀜 (data-ink, stage.js sky).
+   길이는 1292x772 판 기준. 창 크기에 맞춘 배율은 --z (stage.js fit) */
+@font-face { font-family: Pretendard; src: url("font/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; font-display: block; }
+/* hidden 속성이 display 를 준 규칙에 져서 저장 후에도 비밀번호 칸이 보였음 (2026-11-16) */
 [hidden] { display: none !important; }
+
 :root {
-  --bg: #0d1118;
-  --ink: #f2f4f7;
-  --ink2: #c3cad6;
-  --ink3: #8993a6;
-  --line: rgba(255, 255, 255, 0.16);
-  --panel: rgba(13, 17, 24, 0.62);
-  --panel2: rgba(13, 17, 24, 0.82);
-  --acc: #f0a04b;
-  --acc-ink: #101418;
-  --logo-mix: 55%;
-  --acc-fg: color-mix(in srgb, var(--acc) 55%, #fff);
-  --err: #f07a66;
-  --veil: linear-gradient(90deg, rgba(13, 17, 24, 0.86) 0%, rgba(13, 17, 24, 0.55) 45%, rgba(13, 17, 24, 0) 68%);
-  --ko: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  --en: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
-  --rim: rgba(255, 255, 255, 0.42);
-  /* 유리 판 (Steam 결, 사용자 2026-11-16 "단색 말고 글라스, 블러"). 뒤 그림을 흐리게 비춤 */
-  --glass: linear-gradient(180deg, rgba(46, 52, 68, 0.52), rgba(18, 22, 30, 0.64));
-  --glass2: linear-gradient(180deg, rgba(40, 46, 60, 0.82), rgba(16, 20, 28, 0.9));
-  --gline: rgba(255, 255, 255, 0.14);
-  --ghi: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  --blur: blur(18px) saturate(1.25);
-  --tint: rgba(255, 255, 255, 0.05);
-  --tint2: rgba(255, 255, 255, 0.1);
-  --tshadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  /* 고른 앱의 대표색 (app.js applyAccent). 큰 단추, 고른 줄, 작은 표시에만 */
+  --acc: #b85c12;
+  --acc-ink: #fff;
+  --font: Pretendard, "Malgun Gothic", system-ui, sans-serif;
+  --fast: 120ms;
+  --mid: 220ms;
+  --slow: 380ms;
+  --out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --blur: blur(18px) saturate(1.2);
+  --band: 56px;
 }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #eef2f7;
-    --ink: #172033;
-    --ink2: #3d4760;
-    --ink3: #6f7890;
-    --line: rgba(23, 32, 51, 0.16);
-    --panel: rgba(255, 255, 255, 0.72);
-    --panel2: rgba(255, 255, 255, 0.9);
-    --acc: #e8862e;
-    --acc-ink: #ffffff;
-    --logo-mix: 100%;
-    --acc-fg: var(--acc);
-    --err: #d9553f;
-    --veil: linear-gradient(90deg, rgba(238, 242, 247, 0.92) 0%, rgba(238, 242, 247, 0.45) 45%, rgba(238, 242, 247, 0) 70%);
-    --rim: rgba(23, 32, 51, 0.38);
-    --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(240, 244, 250, 0.72));
-    --glass2: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(244, 247, 251, 0.94));
-    --gline: rgba(23, 32, 51, 0.14);
-    --ghi: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-    --tint: rgba(23, 32, 51, 0.05);
-    --tint2: rgba(23, 32, 51, 0.1);
-    --tshadow: 0 1px 10px rgba(255, 255, 255, 0.6);
-  }
+:root[data-motion="off"] { --fast: 0ms; --mid: 0ms; --slow: 0ms; }
+/* 밤하늘. 밝은 글자, 남색 유리 */
+:root[data-ink="light"] {
+  color-scheme: dark;
+  --ink: #f2f5fb;
+  --ink2: #c6cfdf;
+  --ink3: #9daac2;
+  --line: rgba(214, 226, 255, 0.16);
+  --rim: rgba(214, 226, 255, 0.36);
+  --glass: linear-gradient(180deg, rgba(27, 36, 58, 0.5), rgba(13, 18, 32, 0.66));
+  --solid: rgba(19, 26, 43, 0.96);
+  --lift: rgba(214, 226, 255, 0.08);
+  --lift2: rgba(214, 226, 255, 0.15);
+  --ok: #5ad1a0;
+  --err: #ff9584;
+  --logo: color-mix(in srgb, var(--c, var(--acc)) 46%, #fff);
+  --acc-fg: color-mix(in srgb, var(--acc) 46%, #fff);
+  --shade: rgba(8, 12, 24, 0.86);
+  --cast: rgba(0, 0, 0, 0.42);
 }
-:root[data-theme="light"] {
-    --bg: #eef2f7;
-    --ink: #172033;
-    --ink2: #3d4760;
-    --ink3: #6f7890;
-    --line: rgba(23, 32, 51, 0.16);
-    --panel: rgba(255, 255, 255, 0.72);
-    --panel2: rgba(255, 255, 255, 0.9);
-    --acc: #e8862e;
-    --acc-ink: #ffffff;
-    --logo-mix: 100%;
-    --acc-fg: var(--acc);
-    --err: #d9553f;
-    --veil: linear-gradient(90deg, rgba(238, 242, 247, 0.92) 0%, rgba(238, 242, 247, 0.45) 45%, rgba(238, 242, 247, 0) 70%);
-    --rim: rgba(23, 32, 51, 0.38);
-    --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(240, 244, 250, 0.72));
-    --glass2: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(244, 247, 251, 0.94));
-    --gline: rgba(23, 32, 51, 0.14);
-    --ghi: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-    --tint: rgba(23, 32, 51, 0.05);
-    --tint2: rgba(23, 32, 51, 0.1);
-    --tshadow: 0 1px 10px rgba(255, 255, 255, 0.6);
+/* 낮과 노을. 어두운 글자, 흰 유리 */
+:root[data-ink="dark"] {
+  color-scheme: light;
+  --ink: #131c2e;
+  --ink2: #35415a;
+  --ink3: #51607c;
+  --line: rgba(19, 28, 46, 0.16);
+  --rim: rgba(19, 28, 46, 0.34);
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.56), rgba(247, 250, 255, 0.76));
+  --solid: rgba(246, 249, 254, 0.97);
+  --lift: rgba(19, 28, 46, 0.06);
+  --lift2: rgba(19, 28, 46, 0.12);
+  --ok: #0c7a50;
+  --err: #b32c18;
+  --logo: color-mix(in srgb, var(--c, var(--acc)) 92%, #000);
+  --acc-fg: color-mix(in srgb, var(--acc) 88%, #000);
+  --shade: rgba(246, 249, 255, 0.9);
+  --cast: rgba(40, 60, 100, 0.2);
 }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 /* 창 바탕은 투명. 판 밖은 바탕화면 */
-body { background: transparent; color: var(--ink); font: 14px/1.5 var(--ko); -webkit-font-smoothing: antialiased; user-select: none; }
-.en { font-family: var(--en); letter-spacing: 0.2em; text-transform: uppercase; font-size: 11px; color: var(--ink3); }
+body { background: transparent; color: var(--ink); font: 15px/1.5 var(--font); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; user-select: none; word-break: keep-all; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.i { flex: none; display: block; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
-.win { position: absolute; inset: 24px 24px 24px 24px; }
-/* 크기 조절 손잡이. 판 가장자리가 흐려지는 띠 전체 (--band 는 app.js applyEdge 가 마스크와 같은 값으로 씀).
-   표시 없이 커서만 바뀜 (사용자 2026-11-03 "정말 흐리멍텅해지는 곳에서 조절").
-   판 내용 (.stage) 보다 아래라 띠 안에 걸친 목록과 제목 줄은 그대로 눌림 */
-:root { --band: 56px; --rx: var(--band); --ry: var(--band); }
-.rz i { position: fixed; z-index: 1; }
-.rz [data-rz="North"] { top: 0; left: var(--rx); right: var(--rx); height: var(--ry); cursor: ns-resize; }
-.rz [data-rz="South"] { bottom: 0; left: var(--rx); right: var(--rx); height: var(--ry); cursor: ns-resize; }
-.rz [data-rz="West"] { left: 0; top: var(--ry); bottom: var(--ry); width: var(--rx); cursor: ew-resize; }
-.rz [data-rz="East"] { right: 0; top: var(--ry); bottom: var(--ry); width: var(--rx); cursor: ew-resize; }
-.rz [data-rz="NorthWest"] { top: 0; left: 0; width: var(--rx); height: var(--ry); cursor: nwse-resize; }
-.rz [data-rz="SouthEast"] { bottom: 0; right: 0; width: var(--rx); height: var(--ry); cursor: nwse-resize; }
-.rz [data-rz="NorthEast"] { top: 0; right: 0; width: var(--rx); height: var(--ry); cursor: nesw-resize; }
-.rz [data-rz="SouthWest"] { bottom: 0; left: 0; width: var(--rx); height: var(--ry); cursor: nesw-resize; }
-/* 판 안 내용. 1292x772 기준 좌표를 --z 배로 (app.js fitStage). 빈 곳은 눌림을 아래 손잡이로 흘림 */
-.stage { position: absolute; left: 0; top: 0; width: calc(100% / var(--z, 1)); height: calc(100% / var(--z, 1)); transform: scale(var(--z, 1)); transform-origin: 0 0; z-index: 2; pointer-events: none; }
-.stage > * { pointer-events: auto; }
-/* 판 네 변을 흐리게. 마스크는 app.js applyEdge (가우시안 SVG) */
-.panel { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
-/* 판의 끝을 알리는 얇은 선. 모서리는 주황 괄호 */
+/* ---------- 창과 판 ---------- */
+
+.win { position: absolute; inset: 24px; }
+.panel { position: absolute; inset: 0; overflow: hidden; }
+.hero, #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero { background: center / cover; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+#scene { opacity: 0; }
+:root[data-scene="on"] #scene { opacity: 1; transition: opacity var(--slow); }
+:root[data-scene="on"] :is(.hero, .mascot) { visibility: hidden; transition: visibility 0s var(--slow); }
+/* 판의 끝을 알리는 얇은 선. 모서리는 앱 색 괄호 */
 .rim { position: absolute; inset: 16px; border: 1px solid var(--rim); pointer-events: none; z-index: 1; }
-.rim i { position: absolute; width: 18px; height: 18px; border: 0 solid var(--acc); }
+.rim i { position: absolute; width: 18px; height: 18px; border: 0 solid var(--acc-fg); }
 .rim i:nth-child(1) { left: -1px; top: -1px; border-width: 2px 0 0 2px; }
 .rim i:nth-child(2) { right: -1px; top: -1px; border-width: 2px 2px 0 0; }
 .rim i:nth-child(3) { left: -1px; bottom: -1px; border-width: 0 0 2px 2px; }
 .rim i:nth-child(4) { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
-.hero { position: absolute; inset: 0; background: var(--bg) center / cover; transition: background-image 0.3s; }
-.veil { position: absolute; inset: 0; background: var(--veil); }
+/* 판 안 내용. 빈 곳은 눌림을 아래 하늘 (끌어서 창 옮기기) 과 손잡이로 흘림 */
+.stage { position: absolute; left: 0; top: 0; width: calc(100% / var(--z, 1)); height: calc(100% / var(--z, 1)); transform: scale(var(--z, 1)); transform-origin: 0 0; z-index: 2; pointer-events: none; }
+.stage > * { pointer-events: auto; }
+/* 배율이 정해지기 전에는 안 보임. 켤 때 크기가 튀지 않게 */
+:root:not([data-size]) :is(.stage, .rim) { visibility: hidden; }
 
-/* 판 위쪽 흐림 (높이의 8%) 아래에 두어야 글자가 읽힘 */
-.titlebar { position: absolute; left: 40px; right: 40px; top: 30px; height: 40px; display: flex; align-items: center; gap: 6px; z-index: 6; }
-.titlebar .en { color: var(--ink2); }
-.titlebar .ver { margin-left: 4px; font: 600 12px var(--en); letter-spacing: 0.06em; color: var(--ink); }
-.titlebar .msg { flex: 1; text-align: right; padding-right: 10px; font-size: 11px; color: var(--ink3); }
-/* 밝은 하늘 위에서도 보이게 바탕을 깖 */
-.wb { width: 34px; height: 28px; display: grid; place-items: center; border: 1px solid var(--gline); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); background: var(--panel); color: var(--ink); font: 400 15px var(--en); cursor: pointer; }
-.wb:hover { background: var(--panel2); }
-.dialog .wb { background: transparent; }
-/* 설정 모달. 판 전체를 어둡게 덮고 가운데 불투명 상자 */
-.modal { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; }
-/* 어두운 막은 판 안에 둠. 판의 흐린 마스크를 같이 받아 바탕화면 쪽으로 네모가 튀어나오지 않음. 내용은 z-index 로 덮을 수 없어 판 위 내용만 흐리게 */
-.dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); }
-.dim[hidden] { display: none; }
-.stage.dimmed > :not(.modal, .toasts) { filter: brightness(0.45); }
-.modal[hidden] { display: none; }
-.dialog { width: min(460px, calc(100% - 80px)); max-height: calc(100% - 80px); overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45); padding: 18px 22px 22px; display: grid; gap: 18px; }
-.dialog header { display: flex; align-items: center; justify-content: space-between; }
-.dialog h2 { margin: 0; font-size: 18px; font-weight: 800; }
-.dialog h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; }
-.dialog section { display: grid; gap: 8px; }
-.dialog .note { margin: 0; color: var(--ink3); font-size: 12px; }
-.dialog .state { margin: 0; font-size: 13px; color: var(--ink2); }
-.dialog .krow { display: flex; gap: 6px; }
-.dialog input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 12px var(--ko); }
-.dialog .krow button { padding: 7px 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 12px var(--ko); cursor: pointer; white-space: nowrap; }
-.dialog .krow button:hover { background: var(--panel2); }
-.dialog .krow select { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 12px var(--ko); }
-.dialog .krow.between { justify-content: space-between; align-items: center; }
-.dialog .ck { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); flex-wrap: wrap; }
-.dialog .ck input[type="checkbox"] { flex: none; accent-color: var(--acc); }
-.dialog .ck input[type="time"], .dialog .ck select { flex: none; padding: 3px 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 12px var(--en); color-scheme: dark light; }
-.dialog .path { word-break: break-all; user-select: text; }
-/* 설정은 팝업이 아니라 판 전체 화면 (사용자 2026-11-05). 바탕은 판 안의 막이라 흐린 가장자리를 같이 받음 */
-.dim.solid { background: var(--bg); }
-.stage.settings > :not(#keys, .toasts) { visibility: hidden; }
-/* 끝선 (.rim) 은 배율을 안 받아서 안쪽 16px 을 배율로 되돌림 */
-#keys { inset: calc(16px / var(--z, 1)); display: block; }
-#keys[hidden] { display: none; }
-#keys .dialog { position: absolute; inset: 0; width: auto; max-height: none; overflow: hidden; background: transparent; border: 0; box-shadow: none; padding: 26px 30px 0; grid-template-rows: auto minmax(0, 1fr); gap: 20px; }
-#keys .dialog header { justify-content: flex-start; gap: 18px; position: relative; z-index: 2; }
-#keys .dialog header .wb { margin-left: auto; }
-#keys .dialog h2 { font-size: 26px; font-weight: 900; }
-#keys .dialog section { align-content: start; }
-.setsay { margin: 0; color: var(--ink2); font-size: 15px; font-weight: 700; }
-.setsay[hidden] { display: none; }
-/* 그림 아래 잘린 면을 판 끝선에 붙임 */
-.setart { position: absolute; right: -14px; bottom: 0; width: 500px; pointer-events: none; z-index: 0; }
-:root[data-mdd="off"] .setart { display: none; }
-.setbody { position: relative; z-index: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 40px; align-content: start; padding: 0 440px 30px 0; }
-:root[data-mdd="off"] .setbody { padding-right: 0; }
-#keys .dialog h3 { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
-#keys .dialog .ck, #keys .dialog .state { font-size: 14px; }
-#keys .dialog .note { font-size: 13px; }
-#keys .dialog input, #keys .dialog .krow button { font-size: 13px; }
-.dlbody { display: grid; gap: 16px; }
-.blist { display: grid; max-height: 240px; overflow: auto; border: 1px solid var(--line); }
-.blist label { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--ink); }
-.blist label:last-child { border-bottom: 0; }
-.blist label:hover { background: var(--panel2); }
-.blist label.on { background: var(--panel2); box-shadow: inset 3px 0 0 var(--acc); }
-.blist label.off { cursor: default; color: var(--ink3); }
-.blist input { grid-row: span 2; accent-color: var(--acc); margin: 0; }
-.blist .bn { font-weight: 700; }
-.blist .bt { font-size: 11px; padding: 0 6px; border: 1px solid var(--line); margin-left: 6px; font-weight: 400; }
-.blist .bt.dev { border-color: var(--acc); color: var(--acc); }
-.blist .bm { grid-column: 2 / 4; color: var(--ink3); font-size: 12px; font-family: var(--en); }
-.blist .bs { color: var(--ink3); font-size: 12px; text-align: right; }
-.dlbody section { display: grid; gap: 6px; }
-.drow { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.drow .dn { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drow .dx { flex: 1; min-width: 0; color: var(--ink3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drow button { padding: 3px 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 12px var(--ko); cursor: pointer; white-space: nowrap; }
-.drow button:hover { background: var(--panel2); }
-.bar.wide { width: 100%; }
-.dialog .krow button.primary { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); font-weight: 700; }
+/* 크기 조절 손잡이. 판 가장자리가 흐려지는 띠 전체 (--band 는 stage.js fit). 표시 없이 커서만 바뀜
+   (사용자 2026-11-03 "정말 흐리멍텅해지는 곳에서 조절"). 판 내용보다 아래라 띠에 걸친 단추는 그대로 눌림 */
+.rz i { position: fixed; z-index: 1; }
+.rz [data-rz="North"] { top: 0; left: var(--band); right: var(--band); height: var(--band); cursor: ns-resize; }
+.rz [data-rz="South"] { bottom: 0; left: var(--band); right: var(--band); height: var(--band); cursor: ns-resize; }
+.rz [data-rz="West"] { left: 0; top: var(--band); bottom: var(--band); width: var(--band); cursor: ew-resize; }
+.rz [data-rz="East"] { right: 0; top: var(--band); bottom: var(--band); width: var(--band); cursor: ew-resize; }
+.rz [data-rz="NorthWest"] { top: 0; left: 0; width: var(--band); height: var(--band); cursor: nwse-resize; }
+.rz [data-rz="SouthEast"] { bottom: 0; right: 0; width: var(--band); height: var(--band); cursor: nwse-resize; }
+.rz [data-rz="NorthEast"] { top: 0; right: 0; width: var(--band); height: var(--band); cursor: nesw-resize; }
+.rz [data-rz="SouthWest"] { bottom: 0; left: 0; width: var(--band); height: var(--band); cursor: nesw-resize; }
 
-.side { position: absolute; left: 40px; top: 84px; bottom: 56px; width: 260px; background: var(--glass); border: 1px solid var(--gline); box-shadow: var(--ghi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); padding: 12px 0 0; z-index: 2; display: flex; flex-direction: column; }
-.side .srow { display: flex; gap: 6px; margin: 0 12px 8px; }
-.sidetg { flex: none; width: 32px; height: 32px; border: 1px solid var(--gline); background: var(--tint); color: var(--ink); font: 400 15px var(--en); cursor: pointer; }
-.sidetg:hover { background: var(--panel2); }
-/* 아이콘만 (접힘). 이름은 마우스를 올리면 (title). 실행 중은 초록 점, 받는 중은 앱 색 점 */
-:root[data-side="slim"] .side { width: 72px; }
-:root[data-side="slim"] .side .srow { margin: 0 0 8px; justify-content: center; }
-:root[data-side="slim"] .side input[type="search"], :root[data-side="slim"] .filters { display: none; }
-:root[data-side="slim"] .li { justify-content: center; padding: 12px 0; position: relative; }
-:root[data-side="slim"] .li span, :root[data-side="slim"] .li .star { display: none; }
-:root[data-side="slim"] .li em { position: absolute; right: 8px; top: 6px; width: 12px; height: 12px; padding: 0; font-size: 0; border: 2px solid var(--bg); background: var(--acc-fg); }
-:root[data-side="slim"] .li em.run { background: #4cc794; }
-:root[data-side="slim"] .li em.soon { display: none; }
-:root[data-side="slim"] .dlbtn { padding: 0 4px; text-align: center; font-size: 0; }
-:root[data-side="slim"] .dlbtn::after { content: attr(data-short); font: 700 13px var(--en); }
-.side .scroll { flex: 1; min-height: 0; overflow: auto; }
-.side input[type="search"] { flex: 1; min-width: 0; margin: 0; padding: 6px 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 13px var(--ko); user-select: text; }
-.side input[type="search"]::placeholder { color: var(--ink3); }
-.filters { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 12px 8px; }
-.filters button { padding: 2px 6px; border: 0; background: transparent; color: var(--ink3); font: 700 12px var(--ko); cursor: pointer; }
-.filters button:hover { color: var(--ink); }
-.filters button.on { color: var(--acc-fg); }
-.filters select { width: 74px; padding: 2px 4px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink2); font: 12px var(--ko); }
-.empty { margin: 12px 18px; color: var(--ink3); font-size: 13px; }
-.star { color: var(--acc-fg); font-size: 12px; font-weight: 400; flex: none; }
-.li.on .star { color: var(--acc-ink); }
-.dlbtn { flex: none; height: 38px; padding: 0 18px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink2); font: 700 13px var(--ko); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dlbtn:hover { color: var(--ink); }
-.dlbtn.on { color: var(--acc-fg); }
-.li { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 18px; border: 0; background: transparent; color: var(--ink2); font: 700 14px var(--ko); cursor: pointer; text-align: left; }
-.li:hover { color: var(--ink); }
-.li .ic { width: 20px; height: 20px; flex: none; }
-.li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.li.on { background: var(--acc); color: var(--acc-ink); }
-.li em { margin-left: auto; font-style: normal; font-size: 11px; padding: 1px 7px; border: 1px solid currentColor; white-space: nowrap; }
-.li em.soon { opacity: 0.6; }
-.li em.run { color: #4cc794; border-color: #4cc794; }
-.li.on em.run { color: var(--acc-ink); border-color: var(--acc-ink); }
-/* 아이콘은 ESC 메뉴 세트 (어두운 두 톤). 어두운 판에서 반전, 켜진 줄은 판에 맞춰 */
-.ic { display: block; object-fit: contain; filter: invert(1); }
-.li.on .ic { filter: none; }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .ic { filter: none; }
-  :root:not([data-theme="dark"]) .li.on .ic { filter: invert(1); }
-}
-:root[data-theme="light"] .ic { filter: none; }
-:root[data-theme="light"] .li.on .ic { filter: invert(1); }
+/* ---------- 공통 조각 ---------- */
 
-/* 본문 단: 목록 오른쪽 (펼침 320, 접힘 132) 부터 캐릭터 앞 (오른쪽 492, 캐릭터 없으면 56) 까지 */
-.main { position: absolute; left: 320px; right: 492px; top: 90px; bottom: 56px; z-index: 3; display: flex; flex-direction: column; gap: 14px; }
+/* 아이콘만 있는 단추 */
+.ib { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--ink2); font-size: 15px; transition: background var(--fast), color var(--fast); }
+.ib:hover, .ib[aria-expanded="true"] { background: var(--lift2); color: var(--ink); }
+.ib.on { color: var(--acc-fg); }
+.menu { position: absolute; z-index: 12; min-width: 210px; padding: 6px; display: flex; flex-direction: column; background: var(--solid); border: 1px solid var(--line); box-shadow: 0 14px 40px var(--cast); animation: rise var(--fast) var(--out); }
+.menu button { min-height: 38px; padding: 0 12px; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--ink); font-weight: 600; font-size: 14px; text-align: left; white-space: nowrap; }
+.menu button:hover, .menu label:hover { background: var(--lift2); }
+.menu .i { color: var(--ink3); }
+.menu fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.menu fieldset + fieldset { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.menu legend { float: left; width: 100%; padding: 4px 12px; color: var(--ink3); font-size: 13px; }
+.menu label { clear: both; min-height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.menu input { margin: 0; accent-color: var(--acc); }
+.note { margin: 0; color: var(--ink2); font-size: 14px; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- 제목 줄 ---------- */
+
+.bar { position: absolute; left: 40px; right: 40px; top: 30px; height: 40px; display: flex; align-items: center; gap: 2px; z-index: 6; font-size: 14px; }
+.bar b { flex: none; font-weight: 700; }
+.bar #ver { margin-left: 8px; color: var(--ink2); }
+.bar .msg { flex: 1; min-width: 0; padding: 0 14px; text-align: right; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 런처 로고. --acc 는 고른 앱 색으로 바뀌므로 고정색 */
+.brand { flex: none; width: 22px; height: 22px; margin: 0 9px 0 2px; background: #d9701a; -webkit-mask: url("img/logo-launcher.webp") center / contain no-repeat; mask: url("img/logo-launcher.webp") center / contain no-repeat; }
+#close:hover { background: #c42b1c; color: #fff; }
+#reload[data-busy] .i { animation: spin 1s linear infinite; }
+:root[data-motion="off"] #reload[data-busy] .i { animation: none; opacity: 0.45; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.selfup { flex: 0 1 auto; min-width: 0; height: 32px; margin-right: 6px; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; border: 0; border-bottom: 2px solid var(--acc-fg); background: var(--solid); color: var(--ink); font-weight: 600; white-space: nowrap; }
+
+/* ---------- 라이브러리 ---------- */
+
+/* 상자 없이 하늘 위에 바로. 하늘 쪽이 목록 뒤를 가라앉혀 둠 (scene/sky.js) */
+.side { position: absolute; left: 40px; top: 84px; bottom: 50px; width: 250px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+/* 빈 곳은 하늘이라 끌면 창이 움직임 */
+.stage > :is(.side, .main) { pointer-events: none; }
+:is(.find, .list, .dlbtn, .slab, .head .err, .head button) { pointer-events: auto; }
+.find { position: relative; flex: none; display: flex; align-items: center; gap: 2px; }
+.find .q { flex: 1; min-width: 0; height: 36px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); color: var(--ink3); transition: border-color var(--fast); }
+.find .q:focus-within { border-color: var(--ink); color: var(--ink); }
+.find input[type="search"] { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); user-select: text; }
+.find input::placeholder { color: var(--ink3); }
+.find .menu { right: 0; top: calc(100% + 6px); }
+.list { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.li { position: relative; width: 100%; height: 50px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 13px; border: 0; background: none; color: var(--ink2); font-weight: 600; text-align: left; transition: background var(--fast), color var(--fast); }
+.li:hover { background: var(--lift); color: var(--ink); }
+.li:focus-visible { outline-offset: -2px; }
+.li .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li .logo { flex: none; width: 27px; height: 27px; background: var(--logo); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+/* 로고가 없는 앱은 ESC 메뉴 세트의 아이콘 (어두운 두 톤). 밝은 글자일 때 반전 */
+.li .ic { flex: none; width: 27px; height: 27px; padding: 2px; object-fit: contain; }
+:root[data-ink="light"] .li .ic { filter: invert(1); }
+.li.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--acc)) 40%, transparent), transparent); color: var(--ink); font-weight: 700; }
+.li.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--logo); }
+/* 오른쪽 끝의 상태. 글 대신 표시 하나, 이름은 title 과 aria-label */
+.li .mk { flex: none; margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--ink3); font-size: 13px; font-weight: 600; }
+.li .mk .new { color: var(--logo); }
+.li .mk .run { width: 8px; height: 8px; margin: 0 4px; background: var(--ok); }
+.empty { margin: 12px 16px; color: var(--ink2); font-size: 14px; }
+.dlbtn { flex: none; position: relative; height: 40px; margin-top: auto; padding: 0 12px 0 19px; display: flex; align-items: center; gap: 15px; border: 0; background: none; color: var(--ink2); font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap; transition: background var(--fast), color var(--fast); }
+.dlbtn:hover { background: var(--lift); color: var(--ink); }
+.dlbtn span { overflow: hidden; text-overflow: ellipsis; }
+.dlbtn.on { color: var(--ink); }
+.dlbtn i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--acc-fg); transition: width var(--mid) linear; }
+/* 접으면 아이콘만 (사용자 2026-11-16 "아이콘만 보이는 모드"). 좁은 창에서는 늘 접힘 */
+:root[data-side="slim"] .side { width: 60px; }
+:root[data-side="slim"] :is(.find > :not(#sideTg), .li .nm, .li .mk svg:not(.new)) { display: none; }
+:root[data-side="slim"] .find { justify-content: center; }
+:root[data-side="slim"] .li { padding: 0; justify-content: center; }
+:root[data-side="slim"] .li .mk { position: absolute; right: 5px; top: 6px; font-size: 11px; }
+:root[data-side="slim"] .li .mk .run { margin: 0; }
+:root[data-side="slim"] .dlbtn { padding: 0; justify-content: center; }
+:root[data-side="slim"] .dlbtn span { display: none; }
+/* 늘 접힌 크기에서는 펼치기 단추도 없음 */
+:root:not([data-size="wide"]) .find { display: none; }
+
+/* ---------- 본문 ---------- */
+
+/* 왼쪽은 목록 옆, 오른쪽은 캐릭터 앞에서 멈춤 (사용자 2026-11-16 V1). 위쪽 절반은 별자리가 뜨는 빈 하늘 */
+.main { position: absolute; left: 330px; right: calc(52px + var(--figw)); top: max(88px, calc(50% - 40px)); bottom: 56px; max-width: 900px; z-index: 3; display: flex; flex-direction: column; gap: 18px; container-type: size; }
 :root[data-side="slim"] .main { left: 132px; }
-:root[data-mdd="off"] .main, :root[data-figure="none"] .main { right: 56px; }
-.head { flex: none; }
-.head h1 { margin: 4px 0 10px; font-size: 56px; font-weight: 900; line-height: 1.05; text-shadow: var(--tshadow); }
-.head p { margin: 0; color: var(--ink2); font-size: 16px; max-width: 520px; text-shadow: var(--tshadow); }
+:root[data-figure="none"] .main { right: 56px; max-width: 760px; }
+.head { flex: none; display: grid; gap: 6px; }
+.head h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; font-size: clamp(34px, 10cqw, 62px); font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; }
+.vers { display: inline-flex; align-items: center; gap: 7px; color: var(--ink2); font-size: 16px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+.vers .i { font-size: 12px; color: var(--ink3); }
+.vers b { font-weight: 700; color: var(--acc-fg); }
+.head p { margin: 0; max-width: 36em; color: var(--ink2); font-size: 16px; }
+.head .err { display: flex; align-items: center; gap: 8px; color: var(--err); font-size: 14px; }
+.head .err span { user-select: text; cursor: text; word-break: break-word; }
+.head .ib { width: 30px; height: 30px; }
+.head .retry { justify-self: start; height: 40px; margin-top: 8px; padding: 0 20px; border: 0; background: var(--acc); color: var(--acc-ink); font-weight: 700; }
 
-.head .ver { margin-top: 14px; font-size: 13px; color: var(--ink); display: flex; flex-wrap: wrap; gap: 4px 22px; }
-.head .ver b { font: 400 18px var(--en); letter-spacing: 0.04em; margin-left: 6px; }
-.err { margin-top: 10px; color: var(--err); font-size: 13px; }
-.err-text { user-select: text; cursor: text; }
-.err-copy { margin-left: 6px; padding: 1px 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 12px var(--ko); cursor: pointer; }
-.err-copy:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* 유리 판 하나 (사용자 2026-11-16 "단색 말고 글라스, 블러"). 위가 플레이 바, 가는 선 아래가 릴리스 */
+.slab { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--glass); box-shadow: 0 16px 44px var(--cast); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.slab.bare { align-self: flex-start; }
+.acts { flex: none; position: relative; z-index: 1; min-height: 86px; display: flex; align-items: stretch; }
+.acts .top { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--line); z-index: 1; }
+.acts .top i { display: block; height: 100%; background: var(--acc-fg); transition: width var(--mid) linear; }
+.start { flex: none; min-width: 196px; padding: 0 30px 0 26px; display: flex; align-items: center; gap: 16px; border: 0; background: var(--acc); color: var(--acc-ink); font-size: 21px; font-weight: 800; line-height: 1.25; text-align: left; white-space: nowrap; transition: filter var(--fast), background var(--mid); }
+.start small { display: block; font-size: 13px; font-weight: 500; }
+.start:hover:not(:disabled) { filter: brightness(1.1); }
+.start:active:not(:disabled) { filter: brightness(0.94); }
+.start:focus-visible { outline-offset: -5px; outline-color: var(--acc-ink); }
+/* 실행 중. 주 단추가 끄기로 바뀌며 색을 뺌 */
+.start.running { background: var(--lift2); color: var(--ink); box-shadow: inset 3px 0 0 var(--ok); }
+.start:disabled { background: var(--lift2); color: var(--ink2); }
+.stats { flex: 1; min-width: 0; padding: 10px 22px; display: flex; align-items: center; gap: 8px 28px; flex-wrap: wrap; align-content: center; }
+.kv { flex: none; color: var(--ink3); font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.kv b { display: block; color: var(--ink); font-size: 17px; font-weight: 600; }
+.tools { flex: none; padding-right: 12px; display: flex; align-items: center; gap: 4px; }
+:is(.stats, .tools):empty { display: none; }
+.more { position: relative; }
+.more .menu { right: 0; top: calc(100% + 8px); }
+.more .menu.up { top: auto; bottom: calc(100% + 8px); }
+/* 설치판과 개발판. 작업 폴더에 소스가 있을 때만 */
+.chan { display: flex; margin-right: 6px; }
+.chan button { height: 36px; padding: 0 11px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink3); font-size: 14px; font-weight: 600; }
+.chan button:hover { color: var(--ink); }
+.chan button[aria-pressed="true"] { border-color: var(--acc-fg); color: var(--ink); }
 
-.rel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--glass); border: 1px solid var(--gline); box-shadow: var(--ghi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-.rel .tabs { flex: none; display: flex; gap: 20px; padding: 10px 14px 0; border-bottom: 1px solid var(--gline); }
-.rel .tabs button { padding: 0 0 9px; border: 0; background: transparent; color: var(--ink3); font: 700 14px var(--ko); cursor: pointer; }
-.rel .tabs button:hover { color: var(--ink); }
-.rel .tabs button.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--acc-fg); }
-.rel .tabs .tablink { margin-left: auto; color: var(--acc-fg); font-size: 13px; }
-.rel .body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
-.rel dl { margin: 0; padding: 12px 14px; display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; font-size: 13px; }
-.rel dt { color: var(--ink3); } .rel dd { margin: 0; color: var(--ink); word-break: break-all; }
-.rel[hidden] { display: none; }
-.rel .notes { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 0 14px 10px; font-size: 12px; line-height: 1.55; color: var(--ink3); white-space: pre-wrap; word-break: break-word; }
-.rel .more { flex: none; align-self: flex-start; margin: 0 14px 10px; padding: 0; border: 0; background: transparent; color: var(--acc-fg); font: 700 12px var(--ko); cursor: pointer; }
-.rel .row { padding: 9px 14px; display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); }
-.rel .row span:last-child { font-family: var(--en); color: var(--ink3); }
+.rel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.rel header { flex: none; min-height: 48px; padding: 6px 12px 6px 26px; display: flex; align-items: center; gap: 12px; color: var(--ink3); font-size: 14px; }
+.rel header b { color: var(--ink); font-size: 15px; font-weight: 700; }
+.rel header button { height: 34px; padding: 0 10px; display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--ink2); font-weight: 600; transition: background var(--fast), color var(--fast); }
+.rel header button:hover { background: var(--lift2); color: var(--ink); }
+.rel header button .i { font-size: 12px; }
+.rel header .gap { flex: 1; }
+.rel ul { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0 26px 16px; overflow: hidden auto; list-style: none; color: var(--ink2); font-size: 14px; line-height: 1.55; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.rel li { padding: 3px 0; display: flex; gap: 14px; }
+.rel li em { flex: none; width: 48px; color: var(--ink3); font-style: normal; }
+.rel li span { min-width: 0; word-break: break-word; }
 
-/* 플레이 바 (Steam 라이브러리 결, 사용자 2026-11-16 C). 큰 버튼, 기록이나 진행, 오른쪽 작은 단추. 받는 중엔 윗변이 진행 바 */
-.acts { flex: none; position: relative; z-index: 6; min-height: 96px; display: flex; align-items: center; gap: 22px; padding: 14px 16px; background: var(--glass2); border: 1px solid var(--gline); box-shadow: var(--ghi), 0 10px 30px rgba(0, 0, 0, 0.2); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-.acts .top { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--tint2); }
-.acts .top i { display: block; height: 100%; background: var(--acc); transition: width 0.3s linear; }
-.start { flex: none; min-width: 170px; height: 62px; padding: 0 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; background: var(--acc); color: var(--acc-ink); font: 900 19px var(--ko); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); white-space: nowrap; }
-.start small { font: 400 12px var(--en); letter-spacing: 0.04em; opacity: 0.85; }
-.start:hover { filter: brightness(1.08); }
-/* 실행 중. 주 버튼이 끄기로 바뀌며 색도 바꿈 (Steam 의 파란 중지 자리) */
-.start.running { background: #3d8fd6; color: #fff; }
-.start:disabled { opacity: 0.55; cursor: default; filter: none; }
-.stats { flex: 1; min-width: 0; display: flex; align-items: center; gap: 24px; overflow: hidden; }
-.kv { flex: none; font-size: 12px; color: var(--ink2); white-space: nowrap; }
-.kv b { display: block; margin-top: 3px; font: 400 18px var(--en); letter-spacing: 0.03em; color: var(--ink); }
-.stats .note { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--ink2); white-space: normal; }
-.tool { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--gline); background: var(--tint); color: var(--ink); font: 400 17px var(--en); cursor: pointer; }
-.tool:hover { background: var(--panel2); }
-/* 더 보기 메뉴. 보조 동작 (업데이트 없이 실행, 속성, 받은 것 버리기 등) */
-.morewrap { position: relative; flex: none; }
-.menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 12; min-width: 200px; display: flex; flex-direction: column; padding: 6px; background: var(--glass2); border: 1px solid var(--gline); box-shadow: var(--ghi), 0 14px 40px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-.menu button { padding: 9px 12px; border: 0; background: transparent; color: var(--ink); font: 700 13px var(--ko); text-align: left; cursor: pointer; white-space: nowrap; }
-.menu button:hover { background: var(--tint2); }
-.bar { width: 300px; height: 6px; background: var(--line); }
-.bar i { display: block; height: 100%; background: var(--acc); width: 0; }
-.note { color: var(--ink2); font-size: 12px; margin: 0; }
+/* 좁거나 낮은 창. 기록이 먼저고 안내와 릴리스 글은 자리가 있을 때만 */
+@container (max-width: 600px) { .kv ~ .note { display: none; } }
+@container (max-height: 300px) { .rel { display: none; } }
 
-/* 욘은 판 오른쪽 안에 거의 들고, 그림 끝 (허벅지) 은 판 아래 흐림과 같이 흐림 (사용자 "창에서 너무 튀어 나갔잖아") */
-.yawn { position: absolute; right: 40px; bottom: 16px; height: min(660px, 92%); z-index: 4; pointer-events: none; transition: opacity 0.12s;
-  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%); mask-image: linear-gradient(180deg, #000 82%, transparent 100%); }
+/* 별자리 위에 마우스를 올렸을 때 */
+.star { position: absolute; margin: 0; z-index: 2; display: grid; place-items: end center; transform: translate(-50%, -50%); }
+.star span { position: relative; top: 26px; padding: 2px 10px; color: var(--ink); font-size: 14px; white-space: nowrap; text-shadow: 0 0 10px var(--shade), 0 0 4px var(--shade); opacity: 0; transition: opacity var(--mid); }
+.star:hover span { opacity: 1; }
 
-/* 런처 자신의 새 판 버튼. 제목 줄 바로 아래 오른쪽 */
-.selfup { position: absolute; right: 40px; top: 76px; z-index: 6; height: 30px; padding: 0 14px; border: 1px solid var(--acc); background: var(--panel2); color: var(--ink); font: 700 12px var(--ko); cursor: pointer; }
-.selfup:disabled { opacity: 0.7; cursor: default; }
+/* ---------- 캐릭터 ---------- */
 
-/* 앱 로고와 대표색. 시안 notes/launcher/logos 표시 방식 C (사용자 판정 2026-11-05). 왼쪽 색 띠와 단색 문양 */
-.li.brand { position: relative; }
-.li.brand:not(.on)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
-.li .logo { width: 30px; height: 30px; flex: none; display: block; margin: -4px 0; background: color-mix(in srgb, var(--c) var(--logo-mix), #fff); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
-.li.on .logo { background: var(--acc-ink); }
+/* 무대가 그림을 직접 그림. 이 그림은 WebGL 을 못 쓸 때, 자리와 크기는 stage.js fit */
+.mascot { position: absolute; right: 40px; bottom: 16px; width: var(--figw); height: var(--figh); z-index: 1; pointer-events: none !important; -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%); mask-image: linear-gradient(180deg, #000 82%, transparent 100%); }
+.mascot-hit { position: absolute; right: calc(40px + var(--figw) * 0.14); bottom: 130px; width: calc(var(--figw) * 0.72); height: calc(var(--figh) - 150px); z-index: 1; padding: 0; border: 0; background: none; }
+/* 말풍선 없이 한 줄 (사용자 판정 "캐릭터 대사 말풍선, 꾸밈 어색"). 캐릭터 발치에 자막처럼 */
+.say { position: absolute; right: 40px; bottom: 42px; width: var(--figw); margin: 0; z-index: 4; color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.45; text-align: center; text-wrap: balance; text-shadow: 0 0 3px var(--shade), 0 0 8px var(--shade), 0 0 16px var(--shade); pointer-events: none !important; }
+.say::before { content: ""; position: absolute; inset: -34px -8px -22px; z-index: -1; background: radial-gradient(closest-side, var(--shade), transparent); }
+.say b { display: block; color: var(--acc-fg); font-size: 14px; font-weight: 700; }
+.say .yet { opacity: 0; }
+/* 말하는 사람이 없으면 대사도 없음 (좁은 창) */
+:root[data-figure="none"] .say { display: none; }
 
-/* MDD. 앱마다 캐릭터, 대사, 표정. 끄면 전부 사라지고 일반 런처 (rules/mdd.md) */
-.mascot-hit { position: absolute; right: 140px; bottom: 170px; width: 300px; height: 470px; z-index: 4; border: 0; padding: 0; background: transparent; cursor: pointer; }
-/* 말풍선 없이 한 줄 (사용자 판정 "캐릭터 대사 말풍선, 꾸밈 어색"). 캐릭터 발치 */
-.say { position: absolute; right: 56px; bottom: 60px; width: 420px; margin: 0; padding: 9px 14px; display: flex; gap: 12px; align-items: baseline; z-index: 5; background: var(--glass2); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-left: 3px solid var(--acc); color: var(--ink); font-size: 14px; line-height: 1.4; }
-.say[hidden] { display: none; }
-.say b { flex: none; color: var(--acc-fg); font-weight: 900; }
-.yawn.enter { animation: mascot-enter 0.28s ease-out; }
-.yawn.hop { animation: mascot-hop 0.3s ease-out; }
-@keyframes mascot-enter { from { transform: translateX(26px); } to { transform: none; } }
-@keyframes mascot-hop { 40% { transform: translateY(-12px); } }
-@media (prefers-reduced-motion: reduce) { .yawn.enter, .yawn.hop { animation: none; } }
-:root[data-mdd="off"] .yawn, :root[data-mdd="off"] .mascot-hit, :root[data-mdd="off"] .say { display: none; }
-/* 런처 자체 로고. --acc 는 고른 앱 색으로 바뀌므로 고정색 */
-.brand-logo { flex: none; width: 22px; height: 22px; margin-right: 4px; background: #d9701a; -webkit-mask: url("img/logo-launcher.webp") center / contain no-repeat; mask: url("img/logo-launcher.webp") center / contain no-repeat; }
+/* ---------- 알림 ---------- */
 
-/* 화면 안 알림. 플레이 바 바로 위에 같은 폭으로 (위치는 app.js placeToasts). 제목 16, 본문 14 (사용자 2026-11-16 "토스트 너무 작고 위치 애매") */
-/* 제목 아래부터 플레이 바 위까지. 마지막 토스트가 그 칸을 채워 설명 글을 반만 가리지 않음 */
-.toasts { position: absolute; left: 320px; width: 480px; bottom: 420px; z-index: 30; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; pointer-events: none; }
-.toasts .toast:last-child { flex: 1 0 auto; }
-.toast { display: flex; gap: 14px; align-items: center; padding: 13px 16px; background: var(--glass2); border: 1px solid var(--gline); border-left: 4px solid var(--ink3); box-shadow: var(--ghi), 0 14px 40px rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: var(--ink); pointer-events: auto; cursor: pointer; animation: toast-in 0.18s ease-out; }
-.toast .tt { font: 800 16px var(--ko); line-height: 1.35; word-break: break-word; }
-.toast .tx { margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--ink2); word-break: break-word; }
-.toast .x { margin-left: auto; flex: none; color: var(--ink2); font-size: 16px; }
-.toast.ok { border-left-color: #5fbf7a; }
+/* 플레이 바 바로 위, 같은 폭 (사용자 2026-11-16 "토스트 너무 작고 위치 애매"). 자리는 app.js placeToasts */
+.toasts { position: absolute; z-index: 30; pointer-events: none !important; }
+.toast { min-height: 62px; padding: 11px 16px 11px 18px; display: flex; align-items: center; gap: 14px; background: var(--solid); border: 1px solid var(--line); border-left: 3px solid var(--ink3); box-shadow: 0 14px 40px var(--cast); pointer-events: auto; cursor: pointer; animation: rise var(--mid) var(--out); }
+.toast > .i { font-size: 17px; color: var(--ink3); }
+.toast div { flex: 1; min-width: 0; word-break: break-word; }
+.toast b { display: block; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.toast p { margin: 0; color: var(--ink2); font-size: 14px; }
+.toast.ok { border-left-color: var(--ok); }
+.toast.ok > .i:first-child { color: var(--ok); }
 .toast.err { border-left-color: var(--err); }
-.toast.err .tt { color: color-mix(in srgb, var(--err) 55%, var(--ink)); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
-.state.bad { color: var(--err); }
+.toast.err > .i:first-child { color: var(--err); }
 
-/* 설치판과 개발판 고르기 (2026-12-20). 플레이 바 오른쪽, 누른 쪽만 앱 색 */
-.chan { flex: none; display: flex; border: 1px solid var(--gline); }
-.chan button { height: 34px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: 700 13px var(--ko); cursor: pointer; opacity: 0.7; }
-.chan button + button { border-left: 1px solid var(--gline); }
-.chan button.on { background: var(--acc); color: var(--acc-ink); opacity: 1; }
-.chan button:hover { opacity: 1; }
-.chan button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+/* ---------- 창 셋 ---------- */
+
+.modal { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; }
+/* 창을 띄우면 하늘과 캐릭터는 무대가 가라앉히고 (scene.js SHADE), 판 위 내용은 여기서 */
+.stage > :is(.side, .main, .say) { transition: opacity var(--mid); }
+:root[data-shade="dim"] .stage > :is(.side, .main, .say) { opacity: 0.32; }
+:root[data-shade="dim"] :is(.hero, .mascot) { filter: brightness(0.55); }
+:root[data-shade="calm"] .stage > :is(.side, .main, .star) { visibility: hidden; }
+:root[data-shade="calm"] .hero { opacity: 0.4; }
+.box { width: min(500px, calc(100% - 80px)); max-height: calc(100% - 110px); overflow: hidden auto; padding: 18px 26px 24px; display: grid; gap: 20px; background: var(--solid); border: 1px solid var(--line); box-shadow: 0 24px 70px var(--cast); animation: rise var(--mid) var(--out); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.modal header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
+.modal h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.modal section { display: grid; gap: 10px; }
+.modal footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal .box header .ib { margin-right: -10px; }
+.state { margin: 0; font-size: 14px; }
+.state.bad { color: var(--err); }
+.path { word-break: break-all; user-select: text; }
+.ck { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+.ck input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--acc); }
+.ck > span > .note { font-size: 13px; }
+.row { display: flex; align-items: center; gap: 14px; font-size: 14.5px; }
+.modal :is(input:not([type="checkbox"], [type="radio"]), select) { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: var(--lift); color: var(--ink); font-size: 14px; }
+.modal option { background: Canvas; color: CanvasText; }
+.modal ::placeholder { color: var(--ink3); }
+.modal .ck input[type="time"] { height: 30px; padding: 0 6px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btns input { flex: 1; }
+:is(.btns, .rows, .modal footer) button { min-height: 36px; padding: 0 15px; border: 1px solid var(--line); background: none; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background var(--fast); }
+:is(.btns, .rows, .modal footer) button:hover:not(:disabled) { background: var(--lift2); }
+.btns button:disabled { color: var(--ink3); }
+.btns button.primary { border-color: transparent; background: var(--acc); color: var(--acc-ink); }
+.btns button.primary:hover:not(:disabled) { background: var(--acc); filter: brightness(1.1); }
+.btns button.primary:disabled { background: var(--lift2); color: var(--ink3); }
+
+/* 다운로드 목록 */
+.rows { display: grid; gap: 20px; }
+.rows section { gap: 4px; }
+.drow { position: relative; min-height: 44px; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.drow b { flex: none; font-weight: 600; }
+.drow span { flex: 1; min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drow button { min-height: 32px; padding: 0 12px; }
+.drow > i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--acc-fg); transition: width var(--mid) linear; }
+.drow.job { box-shadow: inset 0 -2px 0 var(--line); }
+
+/* 노트북 빌드 고르기 */
+.blist { max-height: 240px; overflow: hidden auto; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.blist label { padding: 9px 10px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 11px; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+.blist label:hover { background: var(--lift); }
+.blist label.on { background: var(--lift2); box-shadow: inset 3px 0 0 var(--acc-fg); }
+.blist label.off { color: var(--ink3); cursor: default; }
+.blist input { grid-row: span 2; margin: 0; accent-color: var(--acc); }
+.blist b { font-weight: 700; }
+.blist b em { margin-left: 8px; color: var(--ink2); font-style: normal; font-weight: 500; font-size: 13px; }
+.blist b em.dev { color: var(--acc-fg); }
+.blist .bm { grid-column: 2 / 4; color: var(--ink3); font-size: 13px; }
+.blist .bs { color: var(--ink3); font-size: 13px; }
+
+/* 설정은 팝업이 아니라 판 전체 화면 (사용자 2026-11-05). 오른쪽에 관리인이 서 있음 */
+.full { inset: 84px calc(40px + var(--figw)) 40px 56px; display: flex; flex-direction: column; align-items: stretch; gap: 22px; animation: rise var(--mid) var(--out); }
+:root[data-figure="none"] .full { right: 56px; max-width: 980px; }
+.full header { flex: none; justify-content: flex-start; margin-left: -9px; }
+.full h2 { font-size: 34px; letter-spacing: -0.025em; }
+.sets { flex: 1; min-height: 0; padding-right: 26px; overflow: hidden auto; columns: 2; column-gap: 48px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.sets section { break-inside: avoid; margin-bottom: 26px; padding-top: 14px; border-top: 1px solid var(--line); }
+:root[data-size="small"] .sets { columns: 1; }
+.sets .row select { flex: 0 1 200px; }
