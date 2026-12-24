@@ -72,7 +72,7 @@ function snapshot(toolId) {
   const el = document.getElementById('page-' + toolId);
   if (!el) return '';
   const others = [...el.querySelectorAll('input,textarea')]
-    .filter((i) => !i.hasAttribute('data-probe'))
+    .filter((i) => !i.hasAttribute('data-probe') && !i.hasAttribute('data-probe-file'))
     .map((i) => i.value)
     .join('§');
   const imgs = el.querySelectorAll('img').length;
@@ -87,10 +87,13 @@ function snapshot(toolId) {
     .join(',');
   return `${el.innerText.replace(/\s+/g, ' ').trim()}|${others}|${canvases}|${imgs}`;
 }
-/** 넣기 전 모습. 아직 그리는 중에 재면 그 뒤의 그리기를 넣은 값의 반응으로 읽음 */
+/** 멎은 모습. 아직 그리는 중에 재면 그 뒤의 그리기를 넣은 값의 반응으로 읽음 */
 const still = (page, id) => untilSettled(page, () => page.evaluate(snapshot, id));
-/** 전과 달라진 모습. 끝내 그대로면 그대로인 값이 와서 단언에 걸림 */
-const changed = (page, id, was) => untilRead(page, () => page.evaluate(snapshot, id), (now) => now !== was);
+/** 전과 달라진 다음 멎은 모습. 끝내 그대로거나 잠깐 바뀌었다 돌아오면 전과 같은 값이 와서 단언에 걸림 */
+const changed = async (page, id, was) => {
+  await untilRead(page, () => page.evaluate(snapshot, id), (now) => now !== was);
+  return still(page, id);
+};
 
 async function checkOne(page, id) {
   await page.goto(`${BASE}/t/${id}/`, { waitUntil: 'networkidle', timeout: 40000 });

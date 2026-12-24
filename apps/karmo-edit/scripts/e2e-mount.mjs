@@ -34,14 +34,15 @@ export const lookAt = (page) => page.evaluate(() => {
     || /(읽는|여는|불러오는|준비) 중/.test(main.innerText);
   return { busy, shape: `${main.innerHTML.length}:${main.scrollHeight}:${main.innerText}` };
 });
-/** 다 읽었고 두 번 이어 같은 화면일 때까지 */
+/** 다 읽었고 네 번 이어 같은 화면일 때까지. 고른 뒤 0.35초 쉬었다가 미리보기를 그리는 도구가 있음 */
 export async function untilDrawn(page) {
   let last = '';
+  let same = 0;
   return untilRead(page, () => lookAt(page), (now) => {
-    const still = !now.busy && now.shape === last;
+    same = !now.busy && now.shape === last ? same + 1 : 0;
     last = now.shape;
-    return still;
-  }, { interval: 120 });
+    return same >= 3;
+  }, { interval: 150 });
 }
 /** 도구를 열고 다 그려질 때까지. 조각과 글 묶음을 받아 온 뒤에야 조작 칸이 섬 */
 export async function openTool(page, id) {

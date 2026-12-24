@@ -396,7 +396,7 @@ await page.click('.meok:visible [data-tool="brush"]');
 await page.mouse.move(saveArt.x + saveArt.w * 0.3, saveArt.y + saveArt.h * 0.3);
 await page.mouse.down();
 await page.mouse.move(saveArt.x + saveArt.w * 0.7, saveArt.y + saveArt.h * 0.7, { steps: 10 });
-/* **손을 뗀 뒤에 시작한** 저장의 표시를 기다린다. 표시만 보면, 그리는 도중에 밀려 있던
+/* **손을 뗀 뒤에 시작한** 저장의 표시를 기다림. 표시만 보면, 그리는 도중에 밀려 있던
    저장이 끝나며 뜬 표시를 보고 곧장 새로고침해 획이 반만 남았다는 거짓 빨강이 난다
    (실제로 그랬다. 화면을 보고서야 알았다). */
 await page.evaluate(() => window.addEventListener('pointerup', () => { window.__savesAtUp = window.__saves; }, { once: true, capture: true }));
@@ -519,13 +519,14 @@ if (overflow > 2) problems.push('가로로 ' + overflow + 'px 넘친다');
    배율 무시 시 캔버스가 칸보다 커져 아래가 시간줄 밑, 붓은 커서에서 어긋남
    (2026-09-25 실측 배율 0.8: 칸 735 캔버스 588, 커서 아래 픽셀 그대로) */
 await page.evaluate(() => { document.documentElement.style.zoom = '0.8'; });
-/* 배율 바꾼 뒤 ResizeObserver 가 캔버스를 다시 맞출 때까지. 멎기만 보면 맞추기 전 값으로도 멎어 보임 */
+/* 배율 바꾼 뒤 ResizeObserver 가 캔버스를 다시 맞출 때까지. 높이는 다시 맞추기 전에도 같을 수 있어 폭까지 봄 */
+const fits = (z) => Math.abs(z.wrapW - z.canvasW) <= 2 && Math.abs(z.wrapH - z.canvasH) <= 2;
 const zoomed = await untilRead(page, () => page.evaluate(() => {
   const wrap = window.__meokQ('[data-canvas]').parentElement.getBoundingClientRect();
   const c = window.__meokQ('[data-canvas]').getBoundingClientRect();
-  return { wrapH: wrap.height, canvasH: c.height, x: c.left + c.width * 0.5, y: c.top + c.height * 0.5 };
-}), (z) => Math.abs(z.wrapH - z.canvasH) <= 2);
-if (Math.abs(zoomed.wrapH - zoomed.canvasH) > 2) problems.push(`배율 0.8 에서 캔버스(${Math.round(zoomed.canvasH)})가 칸(${Math.round(zoomed.wrapH)})에 안 맞는다`);
+  return { wrapW: wrap.width, canvasW: c.width, wrapH: wrap.height, canvasH: c.height, x: c.left + c.width * 0.5, y: c.top + c.height * 0.5 };
+}), fits);
+if (!fits(zoomed)) problems.push(`배율 0.8 에서 캔버스(${Math.round(zoomed.canvasW)}x${Math.round(zoomed.canvasH)})가 칸(${Math.round(zoomed.wrapW)}x${Math.round(zoomed.wrapH)})에 안 맞는다`);
 const pixelAt = ([x, y]) => {
   const c = window.__meokQ('[data-canvas]'); const r = c.getBoundingClientRect();
   return [...c.getContext('2d').getImageData(Math.floor((x - r.left) * c.width / r.width), Math.floor((y - r.top) * c.height / r.height), 1, 1).data].join(',');

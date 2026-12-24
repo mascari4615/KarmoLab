@@ -179,7 +179,8 @@ for (const theme of THEMES) {
       const owner = window.KARMOLAB_LAZY_META_BY_ID?.[target]?.bundle || target;
       await Toolbox.kickLazyLoad(owner);
     }, id);
-    /* 빈 판은 글자가 없어 늘 0건. 알맹이가 선 뒤, 늦게 붙는 줄과 들어오는 애니메이션까지 멎고 나서 잼 */
+    /* 빈 판은 글자가 없어 늘 0건. 알맹이가 선 뒤, 늦게 붙는 줄과 들어오는 애니메이션까지 멎고 나서 잼
+       줄이 띄엄띄엄 붙어 견주는 간격은 기본보다 넓게 */
     const drawn = await untilTrue(page, (target) => {
       const owner = window.KARMOLAB_LAZY_META_BY_ID?.[target]?.bundle || target;
       return !!document.querySelector(`#page-${owner} .tab-panel.active:not([id$="-__lazy"])`)?.childElementCount;
@@ -189,7 +190,7 @@ for (const theme of THEMES) {
       break;
     }
     await untilSettled(page, () => page.evaluate(() => [document.querySelectorAll('*').length,
-      document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.playState !== 'finished').length]), { interval: 400 });
+      document.getAnimations().filter((a) => a.playState !== 'finished').length]), { interval: 240 });
     const bad = await page.evaluate(CHECK, MIN_RATIO);
     for (const b of bad) failures.push({ theme, id, ...b });
     measured += 1;

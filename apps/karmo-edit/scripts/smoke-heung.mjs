@@ -111,8 +111,9 @@ await page.locator('.hu-clip.is-selected').dispatchEvent('dblclick',{button:0});
 const editorShotIndex=process.argv.indexOf('--editor-shot');if(editorShotIndex>0&&process.argv[editorShotIndex+1])await page.screenshot({path:process.argv[editorShotIndex+1],fullPage:true});
 await page.click('[data-act=toggle-editor]');
 await page.locator('.hu-piano').evaluate((element)=>{element.scrollTop=260;element.dataset.beforeEdit='1';});
-/* 이 높이에서 보이는 음은 마지막 하나. 나머지는 피아노롤 칸 아래로 잘려 끌어도 안 잡힘 */
-const existingNoteBox=await page.locator('.hu-note').last().boundingBox();
+/* 260 에서는 첫 음이 칸 아래로 잘려 끌어도 안 잡힘. 보일 때까지 더 내린 다음 자리를 잼 */
+await page.locator('.hu-note').first().scrollIntoViewIfNeeded();
+const existingNoteBox=await page.locator('.hu-note').first().boundingBox();
 await page.mouse.move(existingNoteBox.x+4,existingNoteBox.y+5);await page.mouse.down();await page.mouse.move(existingNoteBox.x+14,existingNoteBox.y-16,{steps:2});await page.mouse.up();
 /* 스크롤은 안 바뀌어야 하는 값. 다시 그린 것부터 확인하고 읽음 (표시는 옛 요소에만 남음) */
 await untilTrue(page,()=>document.querySelector('.hu-piano:not([data-before-edit])')!==null);

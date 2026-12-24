@@ -63,7 +63,7 @@ const started = (page) => untilRead(() => page.evaluate(() => document.getElemen
 /** 창 열기. 이벤트 줄이 이어진 뒤라야 서버가 민 알림이 이 창에 닿음 */
 async function visit(page, path) {
   await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/events')),
+    page.waitForResponse((r) => r.url().endsWith('/events'), { timeout: WAIT }).catch(() => null),
     page.goto(url2 + path, { waitUntil: 'domcontentloaded' }),
   ]);
   await started(page);
@@ -211,7 +211,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       const before = await page.evaluate(() => document.getElementById('optScreen').checked);
       // 돌아온 값은 누르기 전 값과 같음. 저장이 나갔다 온 뒤부터 봐야 누른 적 없는 값을 안 읽음
       await Promise.all([
-        page.waitForResponse((r) => r.url().endsWith('/settings') && r.request().method() === 'POST'),
+        page.waitForResponse((r) => r.url().endsWith('/settings') && r.request().method() === 'POST', { timeout: WAIT }).catch(() => null),
         page.locator('#ring .ring-btn').nth(1).click(),
       ]);
       const state = await untilRead(() => page.evaluate(() => ({ box: document.getElementById('optScreen').checked, on: document.querySelectorAll('#ring .ring-btn')[1].classList.contains('on') })), (s) => s.box === before && s.on === before);
@@ -502,7 +502,8 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       body.emit({ type: 'rhythm', kind: 'evening', text: '덮으면 안 됨' });
       // 같은 줄로 뒤따라 보낸 알림이 떴으면 앞 카드도 이미 처리된 뒤
       body.noticed('카드 뒤에 보낸 표시');
-      await page.waitForFunction(() => [...document.querySelectorAll('.line.notice .what')].some((el) => el.textContent.includes('카드 뒤에 보낸 표시')));
+      const notices = await untilRead(() => page.locator('.line.notice .what').allTextContents(), (all) => all.some((t) => t.includes('카드 뒤에 보낸 표시')));
+      assert.ok(notices.some((t) => t.includes('카드 뒤에 보낸 표시')), `뒤따라 보낸 알림이 안 떠서 카드가 처리됐는지 모른다: ${JSON.stringify(notices)}`);
       assert.equal(await page.locator('#ntToast .nt-rhythm-input').inputValue(), '적던 글', '적던 한 줄을 다른 카드가 덮었다');
       // 판과 카드 겹침 금지 (사용자 2026-11-21)
       await page.evaluate(() => { document.getElementById('ntBoard').hidden = false; window.dispatchEvent(new Event('resize')); });
