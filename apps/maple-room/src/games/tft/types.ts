@@ -31,6 +31,9 @@ export interface TftParticipantDto {
   placement: number;
   level: number;
   win?: boolean;
+  gold_left?: number;
+  players_eliminated?: number;
+  total_damage_to_players?: number;
   traits?: unknown[];
   /** 끝났을 때의 챔피언. tier = 별 수 */
   units?: Array<{ character_id: string; tier: number }>;

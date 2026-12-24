@@ -4,8 +4,9 @@
  * - 상세는 디스크에 남겨 (tft-match-store.ts) 같이 한 친구가 다시 받지 않음
  */
 import { TransientError, type Point } from '../collect/nexon.ts';
-import { addLol, emptyLol, LOL_KEEP, lolGameOf, queueLol } from './lol/log.ts';
+import { addLol, emptyLol, LOL_KEEP, lolGameOf, queueLol, type LolGame, type LolLog } from './lol/log.ts';
 import type { LolClient, LolMatch } from './lol/client.ts';
+import { hasPings, lolPingsOf, lolStyleOf } from './lol/style.ts';
 import type { PlayAdapter } from './play.ts';
 import type { RiotMeter } from './riot-meter.ts';
 import type { MatchStore } from './tft-match-store.ts';
@@ -17,6 +18,8 @@ export const LOL_KEY = 'RIOT_LOL_API_KEY';
 const PAGE = 100;
 /** 뒤에서 채울 때 남기는 몫 (추가와 갱신) */
 const KEEP_CALLS = 300;
+/** 이미 받은 판의 핑을 다시 받을 때는 그날 올라올 새 판 몫까지 넉넉히 */
+const KEEP_FOR_NEW = 4000;
 /** 이름과 사진 확인 간격 */
 const NAME_CHECK_MS = 20 * 3_600_000;
 
@@ -28,13 +31,28 @@ export interface LolOptions {
   matches?: MatchStore;
 }
 
-/** 디스크에 남길 만큼만: 안 쓰는 큰 칸 (룬, 도전 과제 같은 묶음과 핑) 을 뺌 */
+/** 도전 과제 묶음에서 숫자만. 소수는 셋째 자리까지 */
+const numbers = (box: unknown): Record<string, number> => Object.fromEntries(Object.entries(box ?? {}).flatMap(([k, v]) => (typeof v === 'number' && Number.isFinite(v) ? [[k, Math.round(v * 1000) / 1000]] : [])));
+
+/** 디스크에 남기는 모양. 뺀 값은 나중에 못 되찾으므로 숫자는 핑과 도전 과제까지 다 남기고, 룬 같은 묶음만 뺌 */
 const slim = ({ info }: LolMatch): LolMatch => ({
   info: {
     gameCreation: info.gameCreation, gameDuration: info.gameDuration, gameEndTimestamp: info.gameEndTimestamp, queueId: info.queueId,
-    participants: info.participants.map((p) => Object.fromEntries(Object.entries(p).filter(([k, v]) => typeof v !== 'object' && !/Pings$/.test(k))) as unknown as LolMatch['info']['participants'][number]),
+    participants: info.participants.map((p) => ({
+      ...Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v !== 'object')), challenges: numbers((p as unknown as { challenges?: unknown }).challenges),
+    }) as unknown as LolMatch['info']['participants'][number]),
   },
 });
+
+/** 판에 버릇과 핑을 적음 */
+function measure(game: LolGame, match: LolMatch, puuid: string): LolGame {
+  const pings = lolPingsOf(match, puuid);
+  game.y = lolStyleOf(match, puuid) ?? 0;
+  if (pings) game.pg = pings;
+  return game;
+}
+/** 다시 볼 판: 버릇을 안 쟀거나 (디스크에 있으면 호출 없음) 핑이 없는 것 */
+const unmeasured = (log: LolLog): LolGame[] => log.games.filter((g) => g.y === undefined || g.pg === undefined);
 
 export function createLolAdapter(o: LolOptions): PlayAdapter {
   const now = o.now ?? Date.now;
@@ -63,6 +81,9 @@ export function createLolAdapter(o: LolOptions): PlayAdapter {
       throw error;
     }
   }
+
+  /** 디스크에서 한 번 읽어 본 판. 핑을 한 판씩 받는 동안 남은 판을 되풀이해 읽지 않게 */
+  const looked = new WeakSet<LolGame>();
 
   return {
     id: 'lol',
@@ -118,14 +139,28 @@ export function createLolAdapter(o: LolOptions): PlayAdapter {
       }
     },
 
-    behind: (member) => Boolean(member.lol?.todo.length),
+    behind: (member) => Boolean(member.lol && (member.lol.todo.length || unmeasured(member.lol).length)),
 
     async fillOne(member) {
-      const log = member.lol, id = log?.todo[0], puuid = member.puuid;
-      if (!log || !id || !puuid || o.meter.left <= KEEP_CALLS) return false;
+      const log = member.lol, puuid = member.puuid;
+      if (!log || !puuid) return false;
+      if (!log.todo.length) {
+        // 이미 남긴 판은 호출 없이 먼저 모두 잼. 몇 판마다 쉬어 다른 요청을 막지 않음
+        let read = 0;
+        for (const g of unmeasured(log)) {
+          if (looked.has(g)) continue;
+          looked.add(g);
+          const kept = o.matches?.read(g.id) as unknown as LolMatch | undefined;
+          if (kept?.info.participants.some((p) => p.puuid === puuid)) measure(g, kept, puuid);
+          if (++read % 10 === 0) await new Promise((done) => setImmediate(done));
+        }
+      }
+      const again = log.todo.length ? undefined : unmeasured(log)[0], id = log.todo[0] ?? again?.id;
+      if (!id) return true;
+      if (o.meter.left <= (again ? KEEP_FOR_NEW : KEEP_CALLS)) return false;
       const saved = o.matches?.read(id) as unknown as LolMatch | undefined;
-      // 디스크의 판은 옛 키의 식별값일 수 있어, 이 사람이 없으면 새로 받음
-      let match = saved?.info.participants.some((p) => p.puuid === puuid) ? saved : null;
+      // 디스크의 판은 옛 키의 식별값일 수 있어, 이 사람이 없으면 새로 받음. 다시 보는 판은 그사이 친구가 핑까지 받아 둔 것만
+      let match = saved?.info.participants.some((p) => p.puuid === puuid) && (!again || hasPings(saved)) ? saved : null;
       if (!match) {
         try {
           match = slim(await call(() => o.client.match(id)));
@@ -137,6 +172,7 @@ export function createLolAdapter(o: LolOptions): PlayAdapter {
           } else if (!missing(error)) throw error;
         }
       }
+      const fresh = match !== saved;
       let mine = puuid;
       if (match && !match.info.participants.some((p) => p.puuid === mine) && member.riotId) {
         // 새 응답에도 없으면 키가 바뀌어 식별값이 달라진 것. 판을 버리지 않고 다시 찾음
@@ -146,7 +182,20 @@ export function createLolAdapter(o: LolOptions): PlayAdapter {
           Object.assign(member, { puuid: found.id, id: found.display });
         }
       }
-      addLol(log, id, match && lolGameOf(id, match, mine));
+      if (again) {
+        if (match?.info.participants.some((p) => p.puuid === mine)) measure(again, match, mine);
+        // 없어진 판이거나 핑이 없는 응답: 다시 묻지 않음
+        again.y ??= 0;
+        again.pg ??= 0;
+        return true;
+      }
+      const game = match && lolGameOf(id, match, mine);
+      if (game) {
+        measure(game, match!, mine);
+        // 방금 받은 응답에 핑이 없으면 다시 물어도 없음
+        if (fresh) game.pg ??= 0;
+      }
+      addLol(log, id, game);
       return true;
     },
 

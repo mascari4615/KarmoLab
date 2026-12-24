@@ -16,6 +16,8 @@ export interface SteamPerson {
   hidden?: true;
   /** 게임은 보이는데 시간이 비공개 */
   quiet?: true;
+  /** 업적이 비공개 */
+  shut?: true;
   owned: number;
   total: number;
   two: Array<[string, number]>;
@@ -85,7 +87,7 @@ export function steamHome(members: Array<{ id: string; log?: SteamLog }>, shop: 
     for (const [app] of [...top, ...two]) need.add(app);
     const shelf = log.hidden || quiet ? undefined : shelfOf(log, shop), tags = tagsOf(log, shop), got = log.ach?.todo.length ? 0 : Object.values(log.ach?.got ?? {}).reduce((n, [done]) => n + done, 0);
     out.people[id] = {
-      ...(log.hidden ? { hidden: true as const } : {}), ...(quiet ? { quiet: true as const } : {}), owned: log.owned, total, top,
+      ...(log.hidden ? { hidden: true as const } : {}), ...(quiet ? { quiet: true as const } : {}), ...(log.shut ? { shut: true as const } : {}), owned: log.owned, total, top,
       two: log.two.length > TOP ? [...two, ['', log.two.slice(TOP).reduce((n, [, m]) => n + m, 0)]] : two,
       days: log.days.slice(-14).map(({ d, g }) => ({ d, m: Object.values(g).reduce((a, b) => a + b, 0) })),
       ...(log.level ? { level: log.level } : {}), ...(log.made ? { made: log.made } : {}), ...(got ? { feats: got } : {}), ...(shelf ? { shelf } : {}), ...(tags.length ? { tags } : {}),

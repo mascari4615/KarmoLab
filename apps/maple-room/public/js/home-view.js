@@ -11,6 +11,7 @@ import { ago, big, eok, md, tidy } from './format.js';
 import { addBlocked } from './games.js';
 import { funCards } from './fun-cards.js';
 import { tftFun } from './fun-games.js';
+import { styleCards } from './style-view.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -222,7 +223,7 @@ export function tftHome(full, ui, now = Date.now()) {
       + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
   } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
 
-  return hero + round('h-in', tftFun(list, games, room.people, ui.fun, now, x.recent) + (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
+  return hero + round('h-in', (ui.mode === 'duo' ? '' : styleCards('tft', x, list, me, kind)) + tftFun(list, games, room.people, ui.fun, now, x.recent) + (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
 }
 
 /** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */
@@ -328,7 +329,10 @@ export function byPerson(room, order, ui) {
   const recent = Object.fromEntries([...reps.values()].map(({ m, all }) => [m.id, merged(all.flatMap((q) => x.recent?.[q.id] ?? []))]));
   const crew = { ...x.people };
   for (const { m, all } of reps.values()) if (crew[m.id] && all.length > 1) crew[m.id] = { ...crew[m.id], stars: tripled(recent[m.id].filter((g) => !g.k)) };
-  return { room: { ...room, tft: { ...x, together, recent, people: crew } }, list };
+  // 계정마다 잰 버릇은 합칠 수 없어, 여러 계정을 묶은 사람은 뺌
+  const single = new Set([...reps.values()].filter((r) => r.all.length === 1).map((r) => r.m.id));
+  const only = (box) => Object.fromEntries(Object.entries(box ?? {}).filter(([id]) => single.has(id)));
+  return { room: { ...room, tft: { ...x, together, recent, people: crew, style: only(x.style), quits: only(x.quits) } }, list };
 }
 const VERIFIED = '<svg class="c-ok" viewBox="0 0 24 24" role="img" aria-label="본인 확인됨"><title>본인 확인됨</title><path d="M20 6 9 17l-5-5"/></svg>';
 /** 캐릭터별과 사람별 전환. 묶음이 없으면 편집하는 사람에게 묶기 단추만 */

@@ -1,4 +1,5 @@
 /** 롤 판 기록: 멤버에 남기는 작은 모양과 화면 재료. 순수 함수 */
+import { quitsOf, styleOf, type Quits, type Style } from '../../derive/style.ts';
 import type { LolMatch } from './client.ts';
 
 export type LolKind = 'aram' | 'solo' | 'flex' | 'normal' | 'etc';
@@ -24,6 +25,10 @@ export interface LolGame {
   /** 챔피언에게 준 피해와 그 팀 안 등수 */
   dm: number;
   dr: number;
+  /** 버릇을 잰 값 (style.ts). 0 = 잴 수 없는 판. 없음 = 아직 안 잼 */
+  y?: Array<number | null> | 0;
+  /** [모든 핑, 물음표 핑]. 0 = 이제 못 받는 판. 없음 = 핑을 버리던 때의 판이라 다시 받을 것 */
+  pg?: [number, number] | 0;
 }
 
 export interface LolLog {
@@ -78,21 +83,33 @@ export function kda(list: Array<Pick<LolGame, 'k' | 'd' | 'a'>>): number {
 const RECENT = 60, TOGETHER = 150, FAVORITES = 3;
 
 export interface LolHome {
-  recent: Record<string, Array<Omit<LolGame, 'id'>>>;
+  recent: Record<string, Array<Omit<LolGame, 'id' | 'y' | 'pg'>>>;
   /** 둘 이상이 있던 판, 최신순 */
   together: Array<{ at: number; q: LolKind; s: number; r: Array<{ id: string } & Pick<LolGame, 'w' | 'k' | 'd' | 'a' | 'c' | 't' | 'dm' | 'dr'>> }>;
   /** 많이 한 챔피언, 많은 순 */
   favorites: Record<string, Array<{ c: number; n: number; w: number }>>;
   /** 아직 안 받은 판 수 */
   todo: Record<string, number>;
+  /** 칼바람과 협곡마다 버릇. 칸 순서 = style.ts, 그 뒤에 핑 둘 */
+  style: { aram: Record<string, Style>; rift: Record<string, Style> };
+  quits: Record<string, Quits>;
 }
 
-export function lolHome(members: Array<{ id: string; log?: LolLog }>): LolHome {
-  const out: LolHome = { recent: {}, together: [], favorites: {}, todo: {} };
+/** 소환사의 협곡 판 */
+const isRift = (q: LolKind): boolean => q === 'solo' || q === 'flex' || q === 'normal';
+
+export function lolHome(members: Array<{ id: string; log?: LolLog }>, now = Date.now()): LolHome {
+  const out: LolHome = { recent: {}, together: [], favorites: {}, todo: {}, style: { aram: {}, rift: {} }, quits: {} };
   const shared = new Map<string, LolHome['together'][number]>();
   for (const { id, log = emptyLol() } of members) {
-    out.recent[id] = log.games.slice(0, RECENT).map(({ id: _, ...g }) => g);
+    out.recent[id] = log.games.slice(0, RECENT).map(({ id: _, y: _y, pg: _p, ...g }) => g);
     out.todo[id] = log.todo.length;
+    for (const [key, ok] of [['aram', (q: LolKind) => q === 'aram'], ['rift', isRift]] as const) {
+      out.style[key][id] = styleOf(log.games.filter((g) => g.y && ok(g.q)).map((g) => [...(g.y as Array<number | null>), ...(g.pg || [null, null])]));
+    }
+    // 중간이 빈 기록으로는 언제 끊었는지 모름
+    const quits = log.todo.length ? null : quitsOf(log.games.map((g) => ({ at: g.at, ms: g.s * 1000, w: g.w === 1 })), now);
+    if (quits) out.quits[id] = quits;
     const champs = new Map<number, { c: number; n: number; w: number }>();
     for (const g of log.games) {
       const c = champs.get(g.c) ?? { c: g.c, n: 0, w: 0 };

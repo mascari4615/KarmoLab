@@ -114,7 +114,7 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
       return [id, { emblem: registerImage(store.emblemUrlOf(m), 'icon'), art: registerImage(art?.art, 'art'), artName: art?.name ?? null, stars: home.stars[id] ?? 0 }];
     }),
   );
-  return { season: home.season, together: home.together, recent: home.recent, champs, people };
+  return { season: home.season, together: home.together, recent: home.recent, style: home.style, quits: home.quits, champs, people };
 }
 
 /** 롤 화면 재료. 챔피언 번호를 이름과 그림으로 */

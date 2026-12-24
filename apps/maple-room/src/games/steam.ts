@@ -53,6 +53,8 @@ export interface SteamLog {
   moved?: number;
   /** 게임 목록이 비공개 */
   hidden?: boolean;
+  /** 게임은 보이는데 업적은 비공개라고 스팀이 답함 */
+  shut?: true;
   level?: number;
   /** 계정을 만든 날 */
   made?: string;
@@ -176,6 +178,7 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
         // 비공개: 앞에 받은 기록은 그대로 둠
         member.steam = { games: {}, owned: 0, two: [], days: [], at: now(), ...old, ...profile, hidden: true };
         delete member.steam.ach;
+        delete member.steam.shut;
       } else {
         const list = (games as OwnedGame[]).filter((g) => Number.isInteger(g.appid)).sort((a, b) => (b.playtime_forever ?? 0) - (a.playtime_forever ?? 0));
         const days = old?.days ?? [];
@@ -196,6 +199,8 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
         member.steam = {
           games: Object.fromEntries(list.slice(0, KEEP_GAMES).map((g) => [g.appid, [String(g.name ?? g.appid).slice(0, 80), g.playtime_forever ?? 0]])),
           owned: list.length,
+          // 다시 물어 답이 올 때까지
+          ...(old?.shut ? { shut: true as const } : {}),
           two: list.flatMap((g): Array<[string, number]> => (g.playtime_2weeks ? [[String(g.appid), g.playtime_2weeks]] : [])).sort((a, b) => b[1] - a[1]),
           days: days.sort((a, b) => a.d.localeCompare(b.d)).slice(-KEEP_DAYS),
           at: now(),
@@ -207,6 +212,8 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
         const got = old?.ach?.got ?? {}, shown = list.filter((g) => g.has_community_visible_stats && g.playtime_forever);
         const todo = shown.slice(0, FEAT_GAMES).concat(shown.slice(FEAT_GAMES).filter((g) => g.playtime_2weeks))
           .sort((a, b) => (b.playtime_2weeks ?? 0) - (a.playtime_2weeks ?? 0)).map((g) => String(g.appid)).filter((app) => got[app]?.[2] !== member.steam!.games[app]?.[1]);
+        // 물어볼 게임이 없으면 (시간을 숨김 등) 지금도 비공개인지 모름
+        if (!todo.length) delete member.steam.shut;
         if (todo.length || old?.ach) member.steam.ach = Object.assign(old?.ach ?? { got: {}, feats: [], todo }, { todo });
       }
       return { d: day, lv: minutesOf(member.steam), rate: null, power: null, union: null };
@@ -232,8 +239,10 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       }
       if (found === 'shut') {
         Object.assign(ach, { got: {}, feats: [], todo: [] });
+        member.steam!.shut = true;
         return true;
       }
+      delete member.steam!.shut;
       let feats: SteamFeat[] = [];
       if (found?.done.length) {
         // 비율과 그림은 다른 답에 있고 둘을 잇는 번호가 없음. 이름과 설명이 같은 하나가 있을 때만 이음

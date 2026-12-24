@@ -28,6 +28,8 @@ export interface RecentGame {
   s?: number;
   /** 끝났을 때 본인 챔피언 [id, 별]. 옛 저장본에는 없음 */
   u?: Array<[string, number]>;
+  /** 버릇을 잰 값 [남긴 골드, 레벨, 직접 탈락시킨 사람, 준 피해, 3성 수]. 옛 저장본에는 없음 = 판 저장에서 다시 읽음 */
+  y?: number[];
 }
 
 /** 받아 본 판 하나. p 없음 (null) = 안 세는 판 */
@@ -65,13 +67,13 @@ export function addRecent(log: RecentLog, game: CheckedGame): void {
     log.seen = [...log.seen, game.id].slice(-SEEN_KEEP);
     return;
   }
-  const { id, at, p, s, u, k, q } = game;
+  const { id, at, p, s, u, k, q, y } = game;
   if (k) {
-    log.casual = trim([...(log.casual ?? []), { id, at, p, k, ...(q !== undefined ? { q } : {}), ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at));
+    log.casual = trim([...(log.casual ?? []), { id, at, p, k, ...(q !== undefined ? { q } : {}), ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}), ...(y ? { y } : {}) }].sort((a, b) => b.at - a.at));
     return;
   }
   // 시즌 없이 저장된 옛 판이면 새 값으로 바꿈
-  log.games = trim([...log.games.filter((g) => g.id !== id), { id, at, p, ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}) }].sort((a, b) => b.at - a.at));
+  log.games = trim([...log.games.filter((g) => g.id !== id), { id, at, p, ...(s !== undefined ? { s } : {}), ...(u ? { u } : {}), ...(y ? { y } : {}) }].sort((a, b) => b.at - a.at));
 }
 
 /** 오래된 판의 챔피언은 뺌 */

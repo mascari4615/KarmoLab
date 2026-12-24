@@ -6,7 +6,7 @@ import { kstToday } from './tftrecent.js';
 import { steamFun } from './fun-games.js';
 import { ownerAdds } from './games.js';
 import { ago, md } from './format.js';
-import { emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
+import { DOWN, emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
 
 const COMMON_SHOWN = 6, FEATS_SHOWN = 6, DAYS = 7, MONTH_MS = 30 * 86400e3;
 /** 분 -> 글. 한 시간 미만은 분으로 */
@@ -45,7 +45,7 @@ function life(x, me) {
   const p = x.people[me.id];
   if (!p?.top?.length) return '';
   const most = p.top[0][1];
-  const facts = [p.level ? `레벨 <b>${p.level}</b>` : '', p.made ? `<b>${p.made.slice(0, 4)}년</b>부터` : '', p.feats ? `업적 <b>${p.feats.toLocaleString('ko-KR')}개</b>` : ''].filter(Boolean);
+  const facts = [p.shut ? '업적 비공개' : '', p.level ? `레벨 <b>${p.level}</b>` : '', p.made ? `<b>${p.made.slice(0, 4)}년</b>부터` : '', p.feats ? `업적 <b>${p.feats.toLocaleString('ko-KR')}개</b>` : ''].filter(Boolean);
   const shelf = p.shelf ? `<p class="s-shelf">한 번도 안 켠 게임 <b>${p.shelf.n.toLocaleString('ko-KR')}개</b>${p.shelf.won ? `, 지금 정가로 <b>${won(p.shelf.won)}</b>` : ''}</p>` : '';
   return `<section class="t-card">${head(`${esc(me.name)}의 인생 게임`)}${facts.length ? `<p class="s-facts">${facts.map((f) => `<span>${f}</span>`).join('')}</p>` : ''}`
     + `<ol class="s-life">${p.top.map(([id, min]) => `<li><span class="s-cover">${cover(x.games[id])}</span><div><b>${nameOf(x, id)}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(me)}"></u></span></div><small>${hours(min)}</small></li>`).join('')}</ol>`
@@ -80,6 +80,25 @@ function daily(x, people, now) {
   return `<section class="t-card">${head('날마다 한 시간', '최근 7일, 오른쪽이 오늘')}${rows.map(({ m, days }) => { const total = days.reduce((a, b) => a + b, 0); return `<div class="s-day">${face(m)}<div><b>${esc(m.name)}</b><small>${hours(total)}</small></div><span class="s-bars" role="img" aria-label="7일 동안 ${hours(total)}">${days.map((v, i) => `<i title="${dates[i].slice(5).replace('-', '/')} ${v ? hours(v) : '안 함'}"><u style="height:${v ? Math.max(8, (v / max) * 100).toFixed(0) : 0}%;--c:${colorOf(m)}"></u></i>`).join('')}</span></div>`; }).join('')}</section>`;
 }
 
+// Lucide external-link, eye-off (ISC)
+const OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+const HIDDEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+/** 스팀이 로그인한 사람의 설정 화면으로 보내는 주소 */
+const SETTINGS = 'https://steamcommunity.com/my/edit/settings';
+
+/** 스팀 설정 때문에 안 보이는 것과 여는 법. 내 것이 막혔으면 펼친 채로 시작 */
+function openHelp(people, closed, quiet, x, ui) {
+  const shut = people.filter((m) => x.people[m.id]?.shut && !closed.includes(m)), all = people.filter((m) => [closed, quiet, shut].some((l) => l.includes(m)));
+  if (!all.length) return '';
+  const mine = all.find((m) => m.mine), open = Boolean(ui.help) !== Boolean(mine);
+  const line = (what, list) => (list.length ? `<li><b>${what}</b><span>${list.map((m) => `<span>${face(m)}${esc(m.name)}</span>`).join('')}</span></li>` : '');
+  const lost = mine && [closed.includes(mine) ? '게임 목록' : '', quiet.includes(mine) ? '시간' : '', shut.includes(mine) ? '업적' : ''].filter(Boolean).join(', ');
+  const body = `<ul class="s-lost">${line(PRIVATE, closed)}${line(QUIET, quiet)}${line('업적 비공개', shut)}</ul><ol class="s-steps">`
+    + `<li><a class="h-btn" href="${SETTINGS}" target="_blank" rel="noopener noreferrer">내 스팀 개인정보 설정${OUT}</a></li>`
+    + `<li>"내 프로필"과 "게임 세부 정보"를 <b>공개</b>로</li>${quiet.length ? '<li>"총 플레이 시간을 항상 비공개로 유지" 끄기</li>' : ''}<li>여기로 돌아와 새로고침</li></ol><p>본인만 바꿀 수 있음. "친구만"이면 업적이 안 나옴</p>`;
+  return `<section class="t-card s-help"><button type="button" data-key="help" aria-expanded="${open}">${HIDDEN}<span>${mine ? `내 ${lost}이 안 보임` : `스팀 설정 때문에 안 보이는 친구 ${all.length}명`}</span><b>여는 법</b>${DOWN}</button>${open ? `<div>${body}</div>` : ''}</section>`;
+}
+
 export function steamHome(room, ui, now = Date.now()) {
   const people = visible(), x = room.steam;
   if (!people.length || !x) return emptyHome('steam');
@@ -102,13 +121,11 @@ export function steamHome(room, ui, now = Date.now()) {
   const group = (say, list) => (list.length ? `<div class="s-rest"><small>${say}</small>${list.map((m) => `<button type="button" data-key="me:${esc(m.id)}" data-art="${esc(x.art[m.id] ?? '')}" title="${esc(sayOf(m))}">${face(m)}<span>${esc(m.name)}</span>${m.mine ? ME : ''}${fails(m)}</button>`).join('')}</div>` : '');
   const dark = (m) => !x.people[m.id] || x.people[m.id].hidden || x.people[m.id].quiet;
   const chips = group('2주 동안 쉼', rest.filter((m) => !all && !dark(m))) + group('시간이 안 보임', rest.filter((m) => all || dark(m)));
-  const shut = people.filter((m) => x.people[m.id]?.hidden), quiet = people.filter((m) => x.people[m.id]?.quiet && !x.people[m.id].hidden), names = (list) => list.map((m) => esc(m.name)).join(', ');
-  const help = (shut.length ? `<p class="s-shut">${names(shut)}: ${PRIVATE}. 스팀의 프로필 편집, 개인정보 설정에서 "내 프로필"과 "게임 세부 정보"를 공개로 바꾸면 나옴</p>` : '')
-    + (quiet.length ? `<p class="s-shut">${names(quiet)}: ${QUIET}. 스팀의 프로필 편집, 개인정보 설정에서 "총 플레이 시간을 항상 비공개로 유지"를 끄면 나옴</p>` : '');
+  const closed = people.filter((m) => x.people[m.id]?.hidden), quiet = people.filter((m) => x.people[m.id]?.quiet && !x.people[m.id].hidden);
   const add = room.canEdit && !ownerAdds(room, 'steam') ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '';
   const span = alone ? '' : modes('by', all ? 'all' : 'two', '한 시간', [['two', '최근 2주'], ['all', '전체']]);
-  const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${alone ? add : ''}${help}</div></div></div>`;
+  const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${alone ? add : ''}</div></div></div>`;
   const by = new Map(people.map((m) => [m.id, m])), [play, idle] = common(x, by, ui);
   const left = board(x, by, ui) + feats(x, by, ui, now) + idle, right = life(x, me) + daily(x, people, now) + play;
-  return hero + `<div class="h-in">${alone ? '' : steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
+  return hero + `<div class="h-in">${openHelp(people, closed, quiet, x, ui)}${alone ? '' : steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
 }

@@ -507,9 +507,11 @@ npm run typecheck
 
 - 롤과 스팀 (`src/games/lol.ts`, `src/games/steam.ts`, 공통 면 `src/games/play.ts`, 화면 `js/lol-view.js`, `js/steam-view.js`, `css/plays.css`). 키가 없으면 탭과 고르기에서 안 보임
   - 롤: 추가와 갱신은 티어와 판 목록만, 판 상세는 뒤에서 한 사람씩 끝까지 (`store.ts fillPlay`, 한 사람 300판). 상세는 `lol-matches` 에 남겨 같이 한 친구가 다시 안 받음. 추가 권한은 롤토체스와 같음 (개인 키). 증바람 (큐 2400) 은 라이엇이 비공개
+    - 남기는 값: 참가자의 숫자 전부와 도전 과제 숫자. 핑은 2026-12-24 부터이고, 그 전 판은 새 판을 다 받은 뒤 한 번만 다시 받음 (`LolGame.pg`)
+  - 나다운 숫자와 언제 끊나 (롤, 롤토체스): 판마다 잰 값 (`LolGame.y` 는 `src/games/lol/style.ts`, 롤토체스 `y` 는 `tft.ts checkGame`) 을 `src/derive/style.ts` 가 사람마다 평균과 흩어진 정도로, 화면 `public/js/style-view.js` 가 보이는 친구끼리 견줌. 20판부터, 우연이 아닐 만큼 다른 것만 최대 셋. 승률은 사람의 특징이 아니라 안 씀 (memo `projects/maple-room/mirror-research-20261224.md`)
   - 스팀: 언제 했는지를 안 주므로 받을 때마다 총합의 차이를 그날에 적음. 처음과 비공개였던 동안은 기준만 잡음. 새벽 수집분은 어제 몫. 편집 링크면 누구나 추가
     - 화면 재료는 `src/games/steam-home.ts`: 게임마다 순위 (둘 이상이 한 시간 넘게 한 게임), 업적 (최근, 드문 것), 인생 게임, 여럿이 하는 게임, 안 켠 게임
-    - 업적: 갱신 뒤 `fillPlay` 가 게임 하나씩 (시간이 바뀐 게임만 다시. 실패한 게임은 다음 갱신에). 딴 날은 GetPlayerAchievements, 비율과 그림은 GetTopAchievementsForGames. 뒤의 것은 비공개인 사람 것도 오므로, 앞의 것이 비공개라고 답하면 그 사람 업적은 안 받고 지움
+    - 업적: 갱신 뒤 `fillPlay` 가 게임 하나씩 (시간이 바뀐 게임만 다시. 실패한 게임은 다음 갱신에). 딴 날은 GetPlayerAchievements, 비율과 그림은 GetTopAchievementsForGames. 뒤의 것은 비공개인 사람 것도 오므로, 앞의 것이 비공개라고 답하면 그 사람 업적은 안 받고 지움 (`SteamLog.shut`. 화면이 공개로 바꾸는 법을 안내, `steam-view.js openHelp`)
     - 상점 (`src/games/steam-shop.ts`, 키 없음, `steam-shop.json`): 여럿이 하는 게임인가, 정가와 할인가, 분류, 그림 주소. 하루마다 다시. 새 게임의 그림은 해시 폴더에 있어 상점이 알려 준 주소라야 나옴
     - 총 플레이 시간만 비공개인 사람 (게임은 있는데 시간이 모두 0) 은 안 켠 게임을 안 셈
   - 두 게임은 첫 화면 한 쪽 (`games.js isOnePage`). 방을 열 때 30분이 지났으면 다시 받음 (`PLAY_REFRESH_MS`), 게임마다 하루 `PLAY_DAILY_CALLS`

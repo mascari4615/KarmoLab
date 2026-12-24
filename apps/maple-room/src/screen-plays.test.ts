@@ -60,7 +60,7 @@ it('스팀: 최근 2주 순, 같이 가진 게임과 안 한 게임, 비공개 �
   assert.doesNotMatch(html, /<i>하나|NaN|undefined/);
   assert.ok(text.indexOf('5.8시간') < text.indexOf('나 5.8시간') + 3 && text.indexOf('나 5.8시간') < text.indexOf('가 1시간'), '많이 한 사람이 위');
   assert.match(text, /같이 사 놓고 안 한 게임/);
-  assert.match(text, /다: 게임 목록 비공개/);
+  assert.match(seen(steamHome(core.state.room, { help: true }, NOW)), /게임 목록 비공개 다 다/);
   assert.doesNotMatch(text, /날마다 한 시간 최근 7일.*다 쉼/);
   assert.deepEqual([hours(59), hours(60), hours(90), hours(6000)], ['59분', '1시간', '1.5시간', '100시간']);
 });
@@ -82,7 +82,7 @@ it('스팀: 게임마다 순위, 업적, 인생 게임, 누구만 없는 게임�
   const see = (ui: object) => steamHome(core.state.room, ui, NOW), text = seen(see({ me: 'a' }));
   assert.doesNotMatch(see({ me: 'a' }), /<b>첫 승|<i>이김|NaN|undefined/);
   assert.match(text, /2주 동안 쉼 \S* ?나/);
-  assert.match(text, /다: 시간 비공개/);
+  assert.match(seen(steamHome(core.state.room, { help: true }, NOW)), /시간 비공개 다 다/);
   assert.match(text, /하나 1 \S* ?나 150시간 업적 3\/37 2 \S* ?가 100시간/);
   assert.match(text, /가, 하나 외 4개 12.5% 1시간 전/);
   assert.match(text, /레벨 25 2013년 부터 업적 1,200개/);

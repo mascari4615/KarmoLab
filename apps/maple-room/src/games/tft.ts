@@ -45,8 +45,8 @@ export function checkGame(gameId: string, match: TftMatchDto, puuid: string): Ch
   const place = mine && k === 'double' ? Math.ceil(mine.placement / 2) : mine?.placement;
   const base = { id: gameId, at: match.info.game_datetime, p: place ?? null, ...(mine && k ? { k, q: queue } : {}) };
   if (!mine) return base;
-  const units = match.info.participants.find((p) => p.puuid === puuid)?.units;
-  return { ...base, s: match.info.tft_set_number, ...(units?.length ? { u: units.map((u): [string, number] => [u.character_id, u.tier]) } : {}) };
+  const me = match.info.participants.find((p) => p.puuid === puuid)!, units = me.units;
+  return { ...base, s: match.info.tft_set_number, ...(units?.length ? { u: units.map((u): [string, number] => [u.character_id, u.tier]) } : {}), ...(me.gold_left === undefined ? {} : { y: [me.gold_left, me.level, me.players_eliminated ?? 0, me.total_damage_to_players ?? 0, (units ?? []).filter((u) => u.tier >= 3).length] }) };
 }
 
 /** Point 에 얹는 TFT 칸. 없는 값 = null */
@@ -161,11 +161,12 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         game_datetime: info.game_datetime,
         queue_id: info.queue_id,
         tft_set_number: info.tft_set_number,
-        participants: info.participants.map(({ puuid, placement, level, units, riotIdGameName, riotIdTagline }) => ({
+        participants: info.participants.map(({ puuid, placement, level, units, riotIdGameName, riotIdTagline, gold_left, players_eliminated, total_damage_to_players }) => ({
           puuid,
           ...(riotIdGameName ? { riotIdGameName, riotIdTagline } : {}),
           placement,
           level,
+          ...(gold_left === undefined ? {} : { gold_left, players_eliminated, total_damage_to_players }),
           ...(units ? { units: units.map(({ character_id, tier }) => ({ character_id, tier })) } : {}),
         })),
       },
@@ -298,6 +299,11 @@ export function createTftAdapter(options: TftAdapterOptions): GameAdapter {
         if (error instanceof TftError && error.kind === 'not_found') return { id: gameId, at: 0, p: null };
         return translateKey(error);
       }
+    },
+
+    keptGame(puuid, gameId) {
+      const kept = options.matches?.read(gameId);
+      return kept?.info.participants.some((p) => p.puuid === puuid) ? checkGame(gameId, kept, puuid) : null;
     },
 
     async playedIn(puuid, gameId, roomMeter) {

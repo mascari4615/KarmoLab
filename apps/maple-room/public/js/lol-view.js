@@ -5,6 +5,7 @@ import { esc, visible } from './core.js';
 import { tierName } from './tier.js';
 import { ago, md } from './format.js';
 import { lolFun } from './fun-games.js';
+import { styleCards } from './style-view.js';
 import { DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
 
 const COUNTED = 20, LEAST = 5, STRIP = 10, GAMES_SHOWN = 3, PAIRS_SHOWN = 4, PAIR_LEAST = 2, LOG_SHOWN = 6;
@@ -154,7 +155,8 @@ export function lolHome(room, ui, now = Date.now()) {
 
   const by = new Map(people.map((m) => [m.id, m]));
   const games = x.together.filter(fits);
-  const wait = room.filling ? ', 판 받는 중' : '';
+  // 이미 받은 판의 빠진 값만 다시 받는 동안은 말하지 않음
+  const wait = room.filling && Object.values(x.todo).some(Boolean) ? ', 판 받는 중' : '';
   let last = '', pairs = '';
   if (games.length) {
     const g = games[0], rest = games.slice(1, ui.all ? undefined : 1 + GAMES_SHOWN);
@@ -166,5 +168,5 @@ export function lolHome(room, ui, now = Date.now()) {
   const loved = people.filter((m) => x.favorites[m.id]?.length).map((m) => `<li>${face(m)}<b>${esc(m.name)}</b><span class="l-champs">${x.favorites[m.id].map((c) => `<span>${champ(x, c.c)}<small>${c.n}판<br>${c.w}승</small></span>`).join('')}</span></li>`).join('');
   const since = Math.min(...all.map((g) => g.at));
   const fav = loved ? `<section class="t-card l-fav">${head('많이 한 챔피언', all.length ? `${md(new Date(since + 9 * 3600e3).toISOString().slice(0, 10))}부터 받은 판` : '')}<ul>${loved}</ul></section>` : '';
-  return hero + `<div class="h-in">${logCard(rows.find((r) => r.m === me), x, ui, now)}${lolFun(people, x, fits, room.people, ui.fun, now)}<div class="t-grid${pairs || fav ? '' : ' solo'}">${last}<div class="l-side">${pairs}${fav}</div></div><p class="u-how">증바람 (증강 칼바람) 은 라이엇이 기록을 공개하지 않아 안 나옴</p></div>`;
+  return hero + `<div class="h-in">${logCard(rows.find((r) => r.m === me), x, ui, now)}${styleCards('lol', x, people, me, kind)}${lolFun(people, x, fits, room.people, ui.fun, now)}<div class="t-grid${pairs || fav ? '' : ' solo'}">${last}<div class="l-side">${pairs}${fav}</div></div><p class="u-how">증바람 (증강 칼바람) 은 라이엇이 기록을 공개하지 않아 안 나옴</p></div>`;
 }

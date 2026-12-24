@@ -44,7 +44,6 @@ body[data-game=steam]{--acc:#66c0f4}
 .s-now>span{display:flex;align-items:center;gap:8px}
 .s-now img{width:66px;height:31px;object-fit:cover;border-radius:4px;flex:none}
 #home .h-fr .s-now small{font-size:13px;color:var(--fg-2);white-space:normal}
-.s-shut{margin:12px 0 0;font-size:13px;color:var(--fg-2)}
 .s-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .s-game{min-width:0;border-radius:10px;overflow:hidden;background:var(--bg)}
 .s-game>img{display:block;width:100%;aspect-ratio:460/215;object-fit:cover}
@@ -109,6 +108,45 @@ body[data-game=steam]{--acc:#66c0f4}
   .s-game b{font-size:14px}
   .l-champs{gap:6px}
 }
+/* 스팀 설정 때문에 안 보이는 것과 여는 법 */
+#home .s-help{margin:4px 0 16px;padding:4px 16px}
+#home .s-help>button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0;border:0;background:none;color:var(--fg);font-size:14px;text-align:left}
+.s-help>button>span{flex:1;min-width:0}
+.s-help>button b{color:var(--acc)}
+.s-help svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.s-help>button[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+.s-help>div{padding:4px 0 14px;font-size:14px}
+.s-lost{list-style:none;margin:0 0 14px;padding:0}
+.s-lost li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.s-lost li>b{min-width:112px}
+.s-lost li>span{display:flex;flex-wrap:wrap;gap:6px 14px}
+.s-lost li>span>span{display:inline-flex;align-items:center;gap:6px;color:var(--fg-2)}
+#home .s-help .av{width:24px;height:24px;font-size:11px}
+.s-steps{margin:0;padding-left:22px}
+.s-steps li{padding:5px 0}
+.s-steps li::marker{color:var(--fg-3);font-weight:700}
+#home .s-steps .h-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:0;text-decoration:none}
+#home .s-help p{margin:8px 0 0;color:var(--fg-2);font-size:13px}
+/* 나다운 숫자, 언제 끊나 */
+#home .y-grid{margin-bottom:16px;padding-top:0;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#home .y-grid.solo{grid-template-columns:minmax(0,1fr)}
+.y-card ul{list-style:none;margin:0;padding:0}
+.y-card li{padding:12px 0;border-top:1px solid var(--line)}
+.y-card li>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.y-card li b{font-size:14px}
+.y-card strong{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+#home .y-card small{color:var(--fg-2);font-size:13px}
+#home .y-lead{margin:0 0 8px;font-size:18px;font-weight:700}
+#home .y-most{margin:10px 0 0;font-size:14px;color:var(--fg-2)}
+.y-most b{color:var(--fg)}
+.y-card .h-hd h2{overflow-wrap:anywhere}
+.y-line{display:block;height:28px;padding:0 13px;margin:4px 0}
+.y-line>span{position:relative;display:block;height:100%}
+.y-line>span::before{content:"";position:absolute;left:-13px;right:-13px;top:13px;height:2px;border-radius:2px;background:var(--line)}
+.y-line i{position:absolute;top:9px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--c)}
+.y-line u{position:absolute;top:1px;margin-left:-13px;text-decoration:none}
+#home .y-line .av{width:26px;height:26px;font-size:11px;margin:0;box-shadow:0 0 0 2px var(--surface-2)}
+@media (max-width:760px){#home .y-grid{grid-template-columns:minmax(0,1fr)}}
 /* 롤토체스 순위 줄: 판이 없다는 말은 티어와 다른 줄 */
 .h-rank .h-fr:is(.on,:not(.on)) small.gm{display:block}
 /* 스팀 순위 줄: 시간과 가진 게임 수는 줄마다 */

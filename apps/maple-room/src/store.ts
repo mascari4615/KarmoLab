@@ -611,10 +611,11 @@ export class MapleRoomStore {
     return this.busy.has(code);
   }
 
-  /** 최근 판을 뒤에서 채우는 중인가 (방은 안 잠김) */
+  /** 최근 판을 뒤에서 채우는 중인가 (방은 안 잠김). 게임을 대면 화면이 기다릴 것만: 이미 받은 롤 판의 핑을 다시 받는 것은 안 셈 */
   isFilling(code: string, game?: GameId): boolean {
     if (game === 'steam') return this.playFills.has(fillKey(code, 'steam'));
-    return this.filler.isFilling(code) || this.playFills.has(fillKey(code, 'lol')) || this.riotLinks.has(code) || (!game && this.isFilling(code, 'steam'));
+    const room = this.getRoom(code), lol = this.playFills.has(fillKey(code, 'lol')) && (!game || !!room && this.visibleOf(room, 'lol').some((m) => m.lol?.todo.length));
+    return this.filler.isFilling(code) || lol || this.riotLinks.has(code) || (!game && this.isFilling(code, 'steam'));
   }
 
   /** 시험과 종료 때 진행 중 작업 대기 (뒤에서 도는 최근 판 채우기까지) */
@@ -1344,13 +1345,14 @@ export class MapleRoomStore {
     }
   }
 
-  /** 롤은 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지 */
+  /** 롤은 모두의 최근 판 (순위에 쓰는 만큼) 먼저, 그다음 한 사람씩 끝까지, 이미 받은 판의 빠진 값 (핑) 은 맨 뒤 */
   private fillGame(room: Room, game: PlayGame): Promise<void> | null {
     if (!this.hasKeyFor(game)) return null;
     const adapter = this.adapter(game) as PlayAdapter;
     const next = () => {
       const left = this.visibleOf(room, game).filter((m) => adapter.behind?.(m));
-      return (game === 'lol' ? left.find((m) => m.lol!.games.length < LOL_FIRST) : undefined) ?? left[0];
+      const fresh = game === 'lol' ? left.filter((m) => m.lol!.todo.length) : left;
+      return (game === 'lol' ? fresh.find((m) => m.lol!.games.length < LOL_FIRST) : undefined) ?? fresh[0] ?? left[0];
     };
     if (!adapter.fillOne || !next()) return null;
     const run = async (): Promise<void> => {
@@ -1392,11 +1394,32 @@ export class MapleRoomStore {
       this.linkRiot(room);
     }
     if (!this.hasKeyFor('tft')) return;
+    void this.measureTft().catch((error) => console.error('[maple-room] 롤토체스 판 다시 읽기 실패:', error));
     for (const room of Object.values(this.state.rooms)) {
       const linked = this.visibleOf(room, 'tft').filter((m) => m.puuid && !m.warning);
       const members = linked.filter((m) => !m.recent?.kinds || m.recent.todo > 0 || !m.recent.ids || m.recent.ids.some((id) => !knowsGame(m.recent!, id)));
       if (members.length) this.fillRecent(room, members);
     }
+  }
+
+  /** 버릇을 안 잰 옛 판을 디스크의 상세에서 채움 (호출 없음). 몇 판마다 쉬어 요청을 막지 않음 */
+  private async measureTft(): Promise<void> {
+    const adapter = this.adapter('tft');
+    if (!adapter.keptGame) return;
+    let read = 0, got = 0;
+    for (const room of Object.values(this.state.rooms)) for (const m of room.members) {
+      if (memberGame(m) !== 'tft' || !m.puuid || !m.recent) continue;
+      const all = () => [...m.recent!.games, ...(m.recent!.casual ?? [])];
+      for (const { id } of all().filter((x) => !x.y)) {
+        if (this.closing) return;
+        const y = m.puuid && adapter.keptGame(m.puuid, id)?.y;
+        // 쉬는 사이 새 판이 들어오면 목록의 판이 새 객체로 바뀌므로 지금 것을 다시 찾음
+        const g = y && all().find((x) => x.id === id);
+        if (g) { g.y = y; got += 1; }
+        if (++read % 10 === 0) await new Promise((done) => setImmediate(done));
+      }
+    }
+    if (got) this.save();
   }
 
   private fillRecent(room: Room, members: Member[]): void {

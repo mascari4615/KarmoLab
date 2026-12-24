@@ -23,7 +23,7 @@ const dirOf = () => fs.mkdtempSync(path.join(os.tmpdir(), 'plays-'));
 
 /** 두 사람이 같이 한 판 다섯. 3번은 비공개 (403), 4번은 다시하기 */
 function lolWorld() {
-  const w = { now: T0, keyOk: true, calls: 0, details: [] as string[], ids: ['KR_5', 'KR_4', 'KR_3', 'KR_2', 'KR_1'] };
+  const w = { now: T0, keyOk: true, pings: true, calls: 0, details: [] as string[], ids: ['KR_5', 'KR_4', 'KR_3', 'KR_2', 'KR_1'] };
   const guard = () => { w.calls += 1; if (!w.keyOk) throw new TftError('bad_key', '', 403); };
   const who = (name: string) => `${name.toLowerCase().padEnd(12, '0')}puuid`;
   const client = {
@@ -37,15 +37,15 @@ function lolWorld() {
       w.details.push(id);
       const n = Number(id.slice(3));
       if (n === 3) throw new TftError('bad_key', '', 403);
-      const p = (name: string, k: number, dm: number) => ({ puuid: who(name), championId: 103, teamId: 100, win: n % 2 === 0, kills: k, deaths: 2, assists: 4, totalDamageDealtToChampions: dm, gameEndedInEarlySurrender: n === 4, challenges: { big: 1 } });
+      const p = (name: string, k: number, dm: number) => ({ puuid: who(name), championId: 103, teamId: 100, win: n % 2 === 0, kills: k, deaths: 2, assists: 4, totalDamageDealtToChampions: dm, gameEndedInEarlySurrender: n === 4, challenges: { big: 1.23456, list: [1] }, perks: { a: 1 }, ...(w.pings ? { enemyMissingPings: k, onMyWayPings: 1 } : {}) });
       return { info: { gameCreation: 0, gameDuration: n === 4 ? 100 : 1200, gameEndTimestamp: T0 - (10 - n) * HOUR, queueId: n === 5 ? 420 : 450, participants: [p('Alpha', 8, 9000), p('Beta', 2, 20000)] } };
     },
   };
   const dir = dirOf();
-  const lol = createLolAdapter({ client: client as never, meter: new RiotMeter(1000, () => w.now), now: () => w.now, matches: createMatchStore(path.join(dir, 'lol')) });
+  const lol = createLolAdapter({ client: client as never, meter: new RiotMeter(10_000, () => w.now), now: () => w.now, matches: createMatchStore(path.join(dir, 'lol')) });
   const store = new MapleRoomStore(nexon(), path.join(dir, 's.json'), () => w.now, { plays: { lol } });
   const { code } = (store.createRoom('방') as { room: { code: string } }).room;
-  return { w, store, code, lol };
+  return { w, store, code, lol, dir };
 }
 
 describe('롤', () => {
@@ -250,7 +250,10 @@ describe('스팀 업적과 상점', () => {
     w.shut = true;
     await again();
     assert.equal(asked(), 2);
-    assert.deepEqual([m.steam!.ach!.got, m.steam!.ach!.feats, m.steam!.ach!.todo], [{}, [], []]);
+    assert.deepEqual([m.steam!.ach!.got, m.steam!.ach!.feats, m.steam!.ach!.todo, m.steam!.shut], [{}, [], [], true]);
+    w.shut = false;
+    await again();
+    assert.deepEqual([m.steam!.ach!.got, m.steam!.shut], [{ 570: [1, 2, 640] }, undefined], '공개로 바꾸면 다음 갱신에 돌아옴');
   });
 
   it('한 게임만 실패하면 다음 게임으로, 이름이 같은 업적은 비율을 안 지어냄, 목록이 비공개가 되면 업적도 지움', async () => {
@@ -441,5 +444,47 @@ describe('우리 합산', () => {
     const c = crewOf([steam('a', 90, [{ d: '2026-12-18', g: { 570: 90 } }]), steam('b', 900, [{ d: '2026-12-18', g: { 570: 40 } }])], [], T0);
     assert.deepEqual(c.people.map((p) => [p.id, p.medals.steam, p.steam]), [['a', 1, 90], ['b', 0, 40]]);
     assert.deepEqual(c.news.map((n) => [n.k, n.ids, n.who]), [['medal', ['a'], undefined], ['play', ['a', 'b'], '도타'], ['start', ['a'], '도타']]);
+  });
+});
+
+describe('롤 판에 남기는 값', () => {
+  it('핑 다시 받기는 그날 올라올 새 판 몫을 남기고 멈춤', async () => {
+    let asked = 0;
+    const adapter = createLolAdapter({ client: { match: async () => { asked += 1; throw new Error('안 불러야 함'); } } as never, meter: new RiotMeter(4000) });
+    const m = { id: 'a', puuid: 'a', lol: { games: [{ id: 'KR_1', at: 1, q: 'aram', w: 1, y: 0 }], todo: [], skip: [] } } as never;
+    assert.deepEqual([adapter.behind!(m), await adapter.fillOne!(m), asked], [true, false, 0]);
+  });
+
+  it('핑과 도전 과제 숫자를 남기고, 핑 없이 받은 옛 판은 한 번만 다시 받음', async () => {
+    const { w, store, code, dir } = lolWorld();
+    w.pings = false;
+    await store.addMember(code, 'Alpha#KR1', 'lol');
+    await store.idle(code);
+    const m = store.getRoom(code)!.members[0]!, details = () => w.details.length;
+    assert.deepEqual(m.lol!.games.map((g) => g.pg), [0, 0, 0], '핑이 없는 응답은 다시 안 물음');
+    // 핑을 버리던 때의 저장본
+    for (const g of m.lol!.games) { delete g.pg; delete g.y; }
+    w.pings = true;
+    const before = details();
+    store.resumeRecent();
+    await store.idle(code);
+    assert.deepEqual(m.lol!.games.map((g) => g.pg), [[9, 8], [9, 8], [9, 8]]);
+    assert.ok(m.lol!.games.every((g) => Array.isArray(g.y)));
+    assert.equal(details() - before, 3);
+    // 다시 받는 동안 화면은 판을 기다리지 않음
+    delete m.lol!.games[0]!.pg;
+    w.pings = true;
+    fs.rmSync(path.join(dir, 'lol'), { recursive: true });
+    store.resumeRecent();
+    assert.deepEqual([store.isFilling(code), store.isFilling(code, 'lol'), store.isFilling(code, 'tft')], [true, false, false]);
+    await store.idle(code);
+    assert.deepEqual(m.lol!.games[0]!.pg, [9, 8]);
+    // 같은 판을 한 친구는 디스크에서
+    await store.addMember(code, 'Beta#KR1', 'lol');
+    await store.idle(code);
+    const beta = store.getRoom(code)!.members[1]!;
+    assert.deepEqual(beta.lol!.games.map((g) => g.pg), [[3, 2], [3, 2], [3, 2]]);
+    assert.deepEqual(w.details.slice(before + 4).filter((id) => id === 'KR_5'), []);
+    assert.equal(JSON.stringify(lolHome([{ id: 'a', log: m.lol }]).recent).includes('"pg"'), false);
   });
 });

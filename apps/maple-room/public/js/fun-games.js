@@ -4,6 +4,7 @@
 import { duels } from './home-view.js';
 import { allies } from './lol-view.js';
 import { cardRow } from './fun-cards.js';
+import { quitSide } from './style-view.js';
 import { hours, rate, won } from './steam-view.js';
 import { clock } from './format.js';
 import { kstToday } from './tftrecent.js';
@@ -110,7 +111,8 @@ export function lolFun(people, x, fits, groups, turn = {}, now = Date.now()) {
   const quits = full.filter((r) => r.g.length === x.recent[r.m.id].length).map((r) => {
     const s = sittings(r.g).filter((s) => s.length >= 2 && now - s.at(-1).at > SIT_GAP);
     return { m: r.m, n: s.length, won: count(s, (s) => s.at(-1).w), of: r.g.length, rate: count(r.g, (g) => g.w) / r.g.length };
-  }).filter((r) => r.n >= LEAST.quits);
+    // 「언제 끊나」 칸과 다른 말을 하지 않게
+  }).filter((r) => r.n >= LEAST.quits && (!x.quits?.[r.m.id] || quitSide(x.quits[r.m.id]) === 'won'));
   solo.add('quits', '이기고 끄는 사람', best(quits, (r) => r.won / r.n - r.rate, 0.15), (r) => [r.m], (r) => [`승률 ${pct(r.rate)} (${r.of}판), 마지막 판은`, `${r.n}번 중 ${r.won}번`, '승리']);
   const lengths = full.map((r) => {
     const g = r.g.filter((g) => g.q !== 'aram' && g.q !== 'etc'), short = g.filter((g) => g.s <= 25 * 60), late = g.filter((g) => g.s > 30 * 60);

@@ -15,7 +15,7 @@ import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', party: '', ch: '', log: false, tap: false, filt: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', pick: '', gm: null, pair: '', party: '', ch: '', log: false, tap: false, filt: false, help: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
 let ui = fresh(), where = '', last = '', page = '';
 const device = safeStore(() => localStorage), tab = safeStore(() => sessionStorage);
 const PICKED = 'maple-room-picked', SCROLLS = 'maple-room-scroll';

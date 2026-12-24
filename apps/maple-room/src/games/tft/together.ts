@@ -4,6 +4,7 @@
  * - 시즌은 everyone (숨긴 멤버 포함) 으로 정함: 새 시즌을 한 사람을 숨겨도 방이 지난 시즌으로 안 돌아감
  * - 같이한 판 = 같은 판 id 를 가진 멤버가 둘 이상. 판 id 는 밖으로 안 나감
  */
+import { quitsOf, styleOf, type Quits, type Style } from '../../derive/style.ts';
 import { currentSeason, inSeason, RECENT_PAGE, seasonSince, type CasualKind, type RecentGame, type RecentLog } from './recent.ts';
 
 export interface HomeMember {
@@ -29,8 +30,13 @@ export interface TftHome {
   favorites: Record<string, string[]>;
   /** 멤버 id -> 최근 20판에서 3성 이상 만든 수 */
   stars: Record<string, number>;
+  /** 멤버 id -> 랭크와 일반 판의 버릇 (칸 순서 = recent.ts 의 y), 언제 끊나. 이긴 판 = 4등 안 */
+  style: Record<string, Style>;
+  quits: Record<string, Quits>;
 }
 
+/** 판 길이를 안 남겨 어림하는 길이 */
+const USUAL_MS = 35 * 60_000;
 /** 화면에 내보내는 같이한 판 상한 */
 export const TOGETHER_MAX = 300;
 /** 쓴 챔피언까지 싣는 최신 판 수 (나머지는 등수만, 맞대결 셈에 씀) */
@@ -42,13 +48,15 @@ export const RECENT_SENT = 200;
 
 const byStars = (g: RecentGame): Array<[string, number]> => [...(g.u ?? [])].sort((a, b) => b[1] - a[1]);
 
-export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undefined> = members.map((m) => m.log)): TftHome {
+export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undefined> = members.map((m) => m.log), now = Date.now()): TftHome {
   const season = currentSeason(everyone);
   const since = seasonSince(everyone, season);
   const byGame = new Map<string, TogetherGame>();
   const favorites: TftHome['favorites'] = {};
   const stars: TftHome['stars'] = {};
   const recent: TftHome['recent'] = {};
+  const style: TftHome['style'] = {};
+  const quits: TftHome['quits'] = {};
   for (const { id, log } of members) {
     const used = new Map<string, number[]>();
     stars[id] = 0;
@@ -56,6 +64,12 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
     // 랭크와 비랭크를 함께 (화면이 종류로 거르고 최근 20판을 셈). 챔피언은 앞의 판만
     const casual = (log?.casual ?? []).filter((g) => season === null || g.s === season);
     recent[id] = [...games, ...casual].sort((a, b) => b.at - a.at).slice(0, RECENT_SENT).map((g, i) => ({ at: g.at, p: g.p, ...(g.k ? { k: g.k } : {}), u: i < RECENT_SHOWN ? byStars(g) : [] }));
+    // 더블업과 기타는 등수와 피해의 뜻이 다름: 앉은 자리에만 셈
+    const plain = (g: RecentGame) => g.k !== 'double' && g.k !== 'other' && g.k !== 'hyper';
+    style[id] = styleOf([...games, ...casual].flatMap((g) => (g.y && plain(g) ? [g.y] : [])));
+    const known = new Set([...(log?.games ?? []), ...(log?.casual ?? [])].map((g) => g.id).concat(log?.seen ?? []));
+    const quit = !log || log.todo || log.ids?.some((x) => !known.has(x)) ? null : quitsOf([...games, ...casual].map((g) => ({ at: g.at, ms: USUAL_MS, w: plain(g) ? g.p <= 4 : null })), now);
+    if (quit) quits[id] = quit;
     const share = (g: RecentGame, u = byStars(g)) => {
       const game = byGame.get(g.id) ?? { at: g.at, ...(g.k ? { k: g.k } : {}), r: [] };
       if (!game.r.some((x) => x.id === id)) game.r.push({ id, p: g.p, u });
@@ -77,5 +91,5 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
     g.r.sort((a, b) => a.p - b.p);
     if (i >= TOGETHER_UNITS) { g.cut = true; for (const r of g.r) r.u = []; }
   });
-  return { season, since, together, recent, favorites, stars };
+  return { season, since, together, recent, favorites, stars, style, quits };
 }
