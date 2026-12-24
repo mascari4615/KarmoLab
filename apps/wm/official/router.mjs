@@ -104,6 +104,11 @@ export async function routeRequest(request, env, originFetch = fetch) {
   const url = new URL(request.url);
   if (request.headers.get('Upgrade') || !isPageMethod(request)) return originFetch(request);
 
+  // the pages themselves are only given out over a safe connection. The game keeps whatever its clients use
+  if (url.protocol === 'http:' && url.hostname === 'wm.mascari4615.com' && (ownFiles.has(url.pathname) || url.pathname.startsWith('/official'))) {
+    url.protocol = 'https:';
+    return new Response(null, { status: 301, headers: { Location: url.href } });
+  }
   if (ownFiles.has(url.pathname)) {
     const asset = new URL(url);
     asset.pathname = ownFiles.get(url.pathname);

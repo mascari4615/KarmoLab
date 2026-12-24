@@ -234,3 +234,13 @@ test('a film is handed out in parts, as Safari asks for it', async () => {
   assert.deepEqual([whole.status, whole.headers.get('Accept-Ranges'), (await whole.arrayBuffer()).byteLength], [200, 'bytes', 1000]);
   assert.equal((await ask('bytes=0-1', 'ui.css')).status, 200);
 });
+
+test('the pages move to a safe connection and the game keeps its own', async () => {
+  const plain = host.replace('https:', 'http:'), env = { ASSETS: { fetch: async () => new Response('page') } }, origin = async () => new Response('game');
+  for (const path of ['/', '/official/download/?a=1', '/sitemap.xml']) {
+    const response = await routeRequest(new Request(plain + path), env, origin);
+    assert.deepEqual([response.status, response.headers.get('Location')], [301, host + path]);
+  }
+  for (const request of [new Request(plain + '/api/state'), new Request(plain + '/ws', { headers: { Upgrade: 'websocket' } }), new Request(plain + '/', { method: 'POST', body: 'x' })]) assert.equal(await (await routeRequest(request, env, origin)).text(), 'game');
+  assert.equal((await routeRequest(new Request('http://127.0.0.1:4850/'), env, origin)).status, 200);
+});
