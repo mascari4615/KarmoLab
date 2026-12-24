@@ -389,6 +389,7 @@ if (!fs.existsSync(path.join(blogRoot, 'apps/blog/t/loan/index.html'))) {
   const asked = [];
   tp.on('request', (r) => asked.push(r.url()));
   await tp.goto(`${BASE}/t/loan/`, { waitUntil: 'load', timeout: 30000 });
+  await untilBooted(tp);
   await tp.waitForTimeout(1200);   // 재움-의도: 부팅 뒤 늦게라도 아래 셋을 부르나. 안 부르는 것이 정상이라 기다릴 신호가 없음
   const bootHas = (n) => asked.some((u) => u.includes(n));
   if (bootHas('palette.js')) problems.push('도구 화면이 부팅 때 팔레트를 받는다. 미룬 것이 되돌아왔다');
@@ -397,7 +398,6 @@ if (!fs.existsSync(path.join(blogRoot, 'apps/blog/t/loan/index.html'))) {
      받아 놓고 안 그리면 아무도 못 알아챈다. 안 받는 것까지 잠근다. */
   if (bootHas('home-scene.js')) problems.push('도구 화면이 첫 화면 배경 장식을 받는다. 거기엔 붙을 자리가 없다');
 
-  await untilBooted(tp);
   await tp.keyboard.press('Control+k');
   await tp.waitForSelector('.kp-overlay .kp-input', { timeout: WAIT })
     .catch(() => problems.push('도구 화면에서 ⌘K 를 눌러도 팔레트가 안 열린다 (미룬 뒤 조용히 죽음)'));

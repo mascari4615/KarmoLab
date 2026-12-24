@@ -174,6 +174,8 @@ async function openWindow(userAgent, url = PAGE) {
           this.addEventListener('hello', event => {
             window.__chatTestMe = JSON.parse(event.data).me;
           });
+          window.__chatTestHeard = [];
+          this.addEventListener('msg', event => window.__chatTestHeard.push(event.data));
         }
       }
     };
@@ -283,13 +285,21 @@ try {
   check('사람 수', true, '');
 
   // ④ 한쪽이 친 말이 다른 쪽 화면에 뜬다. 이 검사의 핵심.
-  const word = `안녕 ${Date.now().toString(36)}`;
-  await a.page.fill('#klChatInput', word);
-  const started = Date.now();
-  await a.page.press('#klChatInput', 'Enter');
-  await b.page.waitForSelector(`#klChatLog .klchat-line:has-text("${word}")`, { timeout: WAIT });
-  const took = Date.now() - started;
-  check('실시간', took < 2000, `건너가는 데 ${took}ms 걸렸다`);
+  /* 실시간인가. 흐르는 연결이 끊기면 5초마다 되묻기로도 뜨므로 어느 길로 왔는지를 봄.
+     걸린 시간은 바쁜 기계에서 한 번쯤 튀므로 세 번까지 보내 가장 빠른 것으로 판정 */
+  let took = Infinity;
+  for (let i = 0; i < 3 && took >= 2000; i += 1) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1500));   // 재움-의도: 서버의 최소 간격(1.2초)이 지나야 또 보낼 수 있음
+    const word = `안녕 ${Date.now().toString(36)}`;
+    await a.page.fill('#klChatInput', word);
+    const started = Date.now();
+    await a.page.press('#klChatInput', 'Enter');
+    await b.page.waitForSelector(`#klChatLog .klchat-line:has-text("${word}")`, { timeout: WAIT });
+    took = Math.min(took, Date.now() - started);
+    check('실시간', await b.page.evaluate((sent) => window.__chatTestHeard.some((data) => data.includes(sent)), word),
+      '상대가 친 말이 흐르는 연결로 안 왔다. 되묻기로 늦게 뜬 것');
+  }
+  check('실시간', took < 2000, `세 번 보냈는데 가장 빠른 것도 건너가는 데 ${took}ms 걸렸다`);
 
   // 남의 줄에는 **그 사람 이름이 그 사람 색으로** 붙는다.
   const line = b.page.locator('#klChatLog .klchat-line').last();

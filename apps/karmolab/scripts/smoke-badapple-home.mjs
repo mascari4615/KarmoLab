@@ -58,6 +58,9 @@ const report = await page.evaluate(async () => {
   // 끄고 나면 흔적이 남으면 안 된다.
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   for (let i = 0; i < 100 && (canvas() || document.documentElement.hasAttribute('data-badapple')); i++) await sleep(100);
+  // 끈 뒤 몇 장 더. 남은 그리기 고리가 터지거나 층을 되살리는지
+  for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame);
+  await sleep(200);   // 재움-의도: 늦게 되살아나는지 지켜봄. 아무 일도 없어야 해서 기다릴 값이 없음
 
   return {
     paintedMax: Math.max(...seenPainted),

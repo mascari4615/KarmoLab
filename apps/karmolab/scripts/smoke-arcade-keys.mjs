@@ -31,6 +31,7 @@ const check = (name, cond, detail = '') => {
 };
 
 let cantRun = '';
+const unmeasured = [];
 const br = await chromium.launch();
 const p = await (await br.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 try {
@@ -100,7 +101,7 @@ const openGame = async (id) => {
   await p.click(`[data-solo="${id}"]`);
   await p.waitForFunction(() => document.querySelector('#acIntro')?.style.display === 'none', null, { timeout: 20000 });
   /* 놀이 조각을 받는 동안은 앞 놀이의 판이 그대로 서 있음. 아래 두 기다림이 그 판을 보고 지나가지 않게 */
-  await untilTrue(p, (gameId) => window.__arcade?.game === gameId, { args: id });
+  await p.waitForFunction((gameId) => window.__arcade?.game === gameId, id, { timeout: 20000 });
   /* ★ **150ms 재우고 키를 누르면 판마다 다른 놀이가 빨개진다** (2026-08-16, 실측).
      소개가 사라진 뒤에도 판은 아직 그려지는 중이다. 그때 화살표를 누르면 아무 데도 안 간다.
      같은 날 CI 는 `president` 가, 내 자리는 `한붓그리기` 가 빨갰다(둘 다 제품은 멀쩡).
@@ -221,7 +222,8 @@ if (!cantRun) {
   await quit();
 
   await openGame('bowling');
-  await p.waitForSelector('#acBwHintF', { timeout: WAIT });
+  /* 상대가 먼저면 한 번 굴릴 동안 기다림. 느린 기계에서는 그 한 번이 10초를 넘김 */
+  await p.waitForSelector('#acBwHintF', { timeout: Math.max(WAIT, 30000) });
   await p.focus('#acBwHintF');
   await p.keyboard.press('Enter');
   await p.waitForSelector('#acBwAim', { timeout: WAIT });
@@ -343,29 +345,25 @@ if (!cantRun) {
     }
     return last;
   };
-  /** 시간 비(比) 판정은 **여러 판 재고 가장 좋은 판**을 쓴다.
-   *  시간 잡음은 늘 한쪽(느린 쪽)으로만 튄다. 한 판만 재면 그 튐이 곧 빨강이 된다
-   *  (`rules/domain-wm.md § 관문 ④-3`). 세 판 안에 한 번이라도 맞으면 제품은 맞는 것이다. */
-  const bestOf = async (measure, ok, tries = 3) => {
-    let last = null;
-    for (let i = 0; i < tries; i += 1) {
-      last = await measure();
-      if (ok(last)) return { hit: true, last, tries: i + 1 };
-    }
-    return { hit: false, last, tries };
-  };
+  /** 놀이가 시간을 통째로 버리는 프레임 간격 (`key-drive.ts`). 이보다 벌어진 판은 라켓이 안 움직이는 게 맞아 못 잰 판 */
+  const DROPPED_GAP_MS = 250;
 
   for (const [id, read] of [
     ['pong', () => window.__arcade?.state?.pad?.[0]],
     ['airhockey', () => window.__arcade?.state?.paddles?.[0]?.x]
   ]) {
-    await openGame(id);
     /* 라켓 자리가 숫자로 선 뒤부터 잼 */
-    await untilRead(p, () => p.evaluate(read), (at) => typeof at === 'number');
+    const open = async () => { await openGame(id); await untilRead(p, () => p.evaluate(read), (at) => typeof at === 'number'); };
+    const isOver = () => p.evaluate(() => window.__arcade?.state?.over === true);
+    /* 재는 사이 상대가 다섯 점을 내거나 시간이 다 되면 판이 끝나 라켓이 굳음. 그건 키나 마우스 탓이 아니므로 새 판에서 */
+    const reopenIfOver = async () => { if (await isOver()) { await quit(); await open(); } };
+    await open();
     /* **벽 안쪽에서 재야 한다.** 한 방향으로 계속 밀면 라켓이 벽에 붙어 시간에 비례가
        깨진 것처럼 보인다(실측: 22.4 → 10.6 은 라켓이 아니라 벽이 낸 수다).
        그래서 오른쪽으로 잠깐, 왼쪽으로 그 두 배. 가운데를 오가며 잰다. */
     const oneRun = async () => {
+      await reopenIfOver();
+      await p.evaluate(() => { window.__frameGaps = []; });
       const a0 = await p.evaluate(read);
       await p.keyboard.down('ArrowRight');
       await p.waitForTimeout(150);
@@ -375,14 +373,24 @@ if (!cantRun) {
       await p.waitForTimeout(300);
       await p.keyboard.up('ArrowLeft');
       const a2 = await untilChanged(read, a1);
-      return { at0: a0, at1: a1, short: a1 - a0, long: a1 - a2 };
+      const widest = await p.evaluate(() => Math.max(0, ...window.__frameGaps));
+      return { at0: a0, at1: a1, short: a1 - a0, long: a1 - a2, isClean: widest <= DROPPED_GAP_MS && !(await isOver()) };
     };
-    const ratio = await bestOf(oneRun, (m) => m.short > 1 && m.long > m.short * 1.5 && m.long < m.short * 2.8);
-    const m = ratio.last;
-    check(`${id}: 화살표를 누르면 라켓이 옮겨진다`, m.short > 1, `${m.at0?.toFixed?.(1)} → ${m.at1?.toFixed?.(1)}`);
-    /* 0.15초 → 0.3초면 옮긴 거리도 두 배. 시간이 아니라 프레임 수로 움직이면 이 비가 깨진다. */
-    check(`${id}: 누른 시간에 비례해 옮겨진다`, ratio.hit,
-      `${m.short.toFixed(1)} → ${m.long.toFixed(1)} (${ratio.tries}판째)`);
+    /* 느린 기계는 0.15초에 그림이 한두 장뿐이라 짧은 쪽이 크게 튐. 맞는 판이 나올 때까지 여덟 판.
+       틀린 제품 (한 번 누르면 한 칸) 은 몇 판을 재도 안 맞음 */
+    const isProportional = (m) => m.short > 1 && m.long > m.short * 1.5 && m.long < m.short * 2.8;
+    const runs = [];
+    while (runs.length < 8 && !runs.some(isProportional)) runs.push(await oneRun());
+    const clean = runs.filter((m) => m.isClean);
+    const m = runs.find(isProportional) ?? clean.at(-1) ?? runs.at(-1);
+    const moved = `${m.at0?.toFixed?.(1)} → ${m.at1?.toFixed?.(1)}`;
+    if (!isProportional(m) && clean.length < 3) {
+      unmeasured.push(`${id}: 여덟 판 가운데 제대로 그려진 판이 ${clean.length}판뿐이라 키로 옮겨지는지 못 쟀음. ${moved}`);
+    } else {
+      check(`${id}: 화살표를 누르면 라켓이 옮겨진다`, m.short > 1, moved);
+      /* 0.15초 → 0.3초면 옮긴 거리도 두 배. 시간이 아니라 프레임 수로 움직이면 이 비가 깨진다. */
+      check(`${id}: 누른 시간에 비례해 옮겨진다`, isProportional(m), `${m.short.toFixed(1)} → ${m.long.toFixed(1)} (${runs.length}판째)`);
+    }
 
     /* **프레임 수로 움직이는지**는 위로 못 잰다. 60Hz 로 고정된 화면에서는 프레임 수가
        곧 시간이라 둘이 똑같아 보인다(되돌려 봤더니 안 빨개졌다). 그래서 **프레임률을 실제로
@@ -404,12 +412,12 @@ if (!cantRun) {
       await p.waitForTimeout(150);
       return { moved: Math.abs(b - a), frames: gaps.length, widest: Math.max(0, ...gaps) };
     };
-    /* 놀이는 0.25초 넘게 벌어진 프레임의 시간을 버리므로(`key-drive.ts`) 그 판은 못 잰 판.
-       프레임 수가 반으로 안 줄어든 판도 둘을 못 가름. CPU 를 8배 늦추던 방식은 바쁜 기계에서 그 0.25초를 넘겼음 */
-    const isMeasured = ({ fast, slow }) => slow.widest <= 250 && slow.frames <= fast.frames / 2;
+    /* 프레임 수가 반으로 안 줄어든 판도 둘을 못 가름. CPU 를 8배 늦추던 방식은 바쁜 기계에서 시간을 버리는 간격까지 벌어졌음 */
+    const isMeasured = ({ fast, slow, over }) => !over && Math.max(fast.widest, slow.widest) <= DROPPED_GAP_MS && slow.frames <= fast.frames / 2;
     const pairs = [];
     for (let i = 0; i < 6 && pairs.filter(isMeasured).length < 3; i += 1) {
-      pairs.push({ fast: await run(0), slow: await run(120) });
+      await reopenIfOver();
+      pairs.push({ fast: await run(0), slow: await run(120), over: await isOver() });
       const now = pairs.at(-1);
       if (isMeasured(now) && now.slow.moved > now.fast.moved * 0.6) break;
     }
@@ -417,17 +425,19 @@ if (!cantRun) {
     const measured = pairs.filter(isMeasured);
     const shown = measured.at(-1) ?? pairs.at(-1);
     const detail = `보통 ${shown.fast.moved.toFixed(1)} (${shown.fast.frames}장), 뜸한 화면 ${shown.slow.moved.toFixed(1)} (${shown.slow.frames}장, 가장 벌어진 틈 ${shown.slow.widest.toFixed(0)}ms) (${pairs.length}판째)`;
-    if (measured.length === 0) console.log(`  [-] ${id}: 이 기계의 화면이 너무 느려 프레임 종속 여부는 못 쟀음. ${detail}`);
+    if (measured.length === 0) unmeasured.push(`${id}: 화면이 너무 느려 프레임 종속 여부를 못 쟀음. ${detail}`);
     else check(`${id}: 화면이 느려져도 같은 속도다 (프레임 수 X)`, shown.slow.moved > shown.fast.moved * 0.6, detail);
     /* **마우스가 밀려나지 않았나** (TASK-KL-317). 키를 넣으면서 마우스 길을 끊으면
        고친 게 아니라 바꾼 것이다. 둘 다 살아야 한다. 판 위를 한 번 지나가 본다. */
-    /* 판을 화면 안으로 끌어온 **뒤** 자리를 잰다. 안 그러면 화면 밖 좌표에 마우스를 두고
-       마우스가 안 먹는다로 읽는다(실측: elementFromPoint 가 none 이었다). */
-    await p.locator('canvas').first().scrollIntoViewIfNeeded();
-    /* 재움-의도: 스크롤 직후 포인터 좌표를 읽기 전에 canvas 배치가 0.12초 동안 안정적인지 확보한다. */
-    await p.waitForTimeout(120);
-    const box = await p.locator('canvas').first().boundingBox();
-    if (box) {
+    const byMouse = async () => {
+      await reopenIfOver();
+      /* 판을 화면 안으로 끌어온 **뒤** 자리를 잰다. 안 그러면 화면 밖 좌표에 마우스를 두고
+         마우스가 안 먹는다로 읽는다(실측: elementFromPoint 가 none 이었다). */
+      await p.locator('canvas').first().scrollIntoViewIfNeeded();
+      /* 재움-의도: 스크롤 직후 포인터 좌표를 읽기 전에 canvas 배치가 0.12초 동안 안정적인지 확보한다. */
+      await p.waitForTimeout(120);
+      const box = await p.locator('canvas').first().boundingBox();
+      if (!box) return null;
       const before = await p.evaluate(read);
       await p.locator('canvas').first().dispatchEvent('pointermove', {
         clientX: box.x + box.width * 0.2,
@@ -439,9 +449,13 @@ if (!cantRun) {
         clientY: box.y + box.height * 0.8,
       });
       /* 재우고 읽지 않는다. 채가 옮겨질 때까지 **기다린다**(느린 기계에서 250ms 는 모자란다). */
-      const after = await untilChanged(read, before);
-      check(`${id}: 키를 넣어도 마우스는 그대로 먹는다`, Math.abs(after - before) > 1,
-        `${before?.toFixed?.(1)} → ${after?.toFixed?.(1)}`);
+      return { before, after: await untilChanged(read, before), over: await isOver() };
+    };
+    let mouse = await byMouse();
+    for (let i = 0; i < 3 && mouse?.over; i += 1) mouse = await byMouse();
+    if (mouse) {
+      check(`${id}: 키를 넣어도 마우스는 그대로 먹는다`, Math.abs(mouse.after - mouse.before) > 1,
+        `${mouse.before?.toFixed?.(1)} → ${mouse.after?.toFixed?.(1)}`);
     }
     await quit();
   }
@@ -508,4 +522,5 @@ await br.close();
 if (server) await server.close();
 if (cantRun) { console.log(`[arcade-keys] 못 돌았다. ${cantRun} (통과 아님)`); process.exit(2); }
 if (fails.length) { console.log(`[arcade-keys] 실패 ${fails.length}건`); process.exit(1); }
+if (unmeasured.length) { console.log(`[arcade-keys] 못 잰 것이 있다 (통과 아님)\n  ${unmeasured.join('\n  ')}`); process.exit(2); }
 console.log('[arcade-keys] 통과. 마우스 없이 둔다');

@@ -147,7 +147,12 @@ const count = await page.evaluate(async () => {
 
   const read = () => host.querySelector('#lcBig')?.textContent ?? '';
   const first = read();
-  for (let i = 0; i < 100 && read() === first; i++) await new Promise((r) => setTimeout(r, 100));
+  /* 1초마다 오르나. 몇 초 만에 바뀌었나는 바쁜 기계에서 늘어나므로, 같은 화면에서 도는 1초 시계의 박자로 셈 */
+  let beats = 0;
+  const metronome = setInterval(() => { beats += 1; }, 1000);
+  for (let i = 0; i < 400 && beats < 10 && read() === first; i++) await new Promise((r) => setTimeout(r, 25));
+  const beatsToTick = beats;
+  clearInterval(metronome);
   const ticked = read();
 
   /* 화면을 떠난다. 도구를 갈아 끼울 때 셸이 하는 일 그대로. */
@@ -157,7 +162,7 @@ const count = await page.evaluate(async () => {
   await new Promise((r) => setTimeout(r, 1300));   // 재움-의도: 떠난 뒤에도 1초마다 바뀌는지 지켜봄
   const afterLeave = read();
 
-  return { first, ticked, atLeave, afterLeave, disposers: mine.length };
+  return { first, ticked, beatsToTick, atLeave, afterLeave, disposers: mine.length };
 });
 
 if (count.notDrawn === true) fails.push('카운터가 8초 안에 안 그려졌다');
@@ -165,6 +170,7 @@ else if (count.missing === true) {
   fails.push('번들을 실어도 livecount 가 등록되지 않는다');
 } else {
   if (count.first === count.ticked) fails.push(`10초를 기다려도 숫자가 안 올라간다: ${count.first}`);
+  else if (count.beatsToTick > 2) fails.push(`숫자가 1초마다 안 오른다. 1초 시계가 ${count.beatsToTick}번 칠 동안 그대로였다`);
   if (count.disposers === 0) fails.push('뒷정리를 안 맡긴다. 도구를 닫아도 계속 돈다');
   if (count.atLeave !== count.afterLeave) {
     fails.push(`떠난 뒤에도 계속 돈다: ${count.atLeave} → ${count.afterLeave}`);

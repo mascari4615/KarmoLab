@@ -164,9 +164,18 @@ const stillAt = async (page) => {
 
   /* ⑤ 한동안 안 쓰면 저절로 꺼진다.
      시간은 여기서만 줄임. 처음부터 400ms 면 느린 기계에서 앞 단계 도중에 꺼질 수 있음.
-     줄인 값은 기울기가 올 때 읽히므로 한 번 더 기울임 */
-  await page.evaluate(() => { window.__atlasPhoneIdleMs = 400; });
-  await tilt(page, -30, -30);
+     줄인 값은 기울기가 올 때 읽히므로 한 번 더 기울임. 느린 기계에서는 몇 초 만에 꺼졌나로 못 가르므로
+     기울인 그 순간 400ms 짜리 시계를 새로 맞췄나를 봄 */
+  const armed = await page.evaluate(() => {
+    window.__atlasPhoneIdleMs = 400;
+    const realSetTimeout = window.setTimeout;
+    const delays = [];
+    window.setTimeout = (fn, ms, ...rest) => { delays.push(ms); return realSetTimeout(fn, ms, ...rest); };
+    window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: -30, gamma: -30, alpha: 0 }));
+    window.setTimeout = realSetTimeout;
+    return delays;
+  });
+  if (!armed.includes(400)) bad.push(`기울여도 꺼질 시계를 새로 안 맞춘다 (400ms 여야 하는데 ${JSON.stringify(armed)}). 쓰는 중에 꺼지거나 너무 늦게 꺼진다`);
   st = await untilRead(page, () => phoneState(page), (now) => !now.on);
   const text = await page.evaluate(() => document.querySelector('#host')?.textContent || '');
   console.log(`  ⑤ 400ms 넘게 안 쓰면. 켜짐 ${st.on}, 까닭 ${st.reason}`);

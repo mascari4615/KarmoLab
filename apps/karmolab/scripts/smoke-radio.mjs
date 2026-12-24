@@ -204,8 +204,9 @@ if (played) check(!/죽은 방송국/.test(played), `죽은 국은 건너뛰어�
 /* ⑤ 겹을 끄면 소리가 멈춘다 */
 if (played) {
   await radioChip.click({ force: true });
+  // 40초짜리 소리가 저 혼자 끝나도 paused 가 됨. 끝난 것은 끈 것이 아니므로 아직 울리는 것으로 셈
   const stillPlaying = await untilRead(page, () => page.evaluate(() =>
-    [...document.querySelectorAll('audio')].some((a) => !a.paused)
+    [...document.querySelectorAll('audio')].some((a) => !a.paused || a.ended)
   ), (playing) => !playing);
   check(!stillPlaying, '겹을 끄면 소리가 멈춰야 한다');
 }

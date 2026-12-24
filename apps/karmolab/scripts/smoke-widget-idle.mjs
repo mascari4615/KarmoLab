@@ -15,7 +15,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
-import { untilRead, untilTrue } from './lib/settle.mjs';
+import { untilTrue } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 import { fileURLToPath } from 'node:url';
@@ -101,12 +101,10 @@ const LIVE = WIDGETS.filter((id) => ['meong', 'particle', 'bluemarble'].includes
 if (LIVE.length) {
   await open(LIVE[LIVE.length - 1]);
   await untilTrue(page, (id) => !!document.querySelector(`#page-${id}.active canvas`), { args: LIVE[LIVE.length - 1] });
-  const rafSoFar = () => page.evaluate(() => window.__tick.raf);
-  const rafBefore = await rafSoFar();
-  await sample(`${LIVE[LIVE.length - 1]} 를 보고 있는 동안`);
-  // 느린 기계는 2초에 60번을 못 채움. 빠르기가 아니라 계속 도는지를 보므로 60번을 채울 때까지 셈
-  const frames = await untilRead(page, rafSoFar, (n) => n - rafBefore >= 60) - rafBefore;
-  if (frames < 60) failures.push(`보고 있는데 안 돈다. ${LIVE[LIVE.length - 1]} 의 rAF ${frames}회 (멈춰 놓고 초록을 받는 것을 막는다)`);
+  await page.waitForTimeout(1200);   // 재움-의도: 처음 잠깐만 그리고 서는 것은 도는 것이 아님. 그려지고 한참 뒤에 셈
+  const live = await sample(`${LIVE[LIVE.length - 1]} 를 보고 있는 동안`);
+  // 그린 장수로 환산한 값이라 느린 기계에서도 같은 문턱
+  if (live.raf < 60) failures.push(`보고 있는데 안 돈다. ${LIVE[LIVE.length - 1]} 의 rAF ${live.raf}/2초 (멈춰 놓고 초록을 받는 것을 막는다)`);
 }
 await open('home');
 await page.waitForTimeout(2500);   // 재움-의도: 닫은 위젯의 마지막 프레임이 흘러나갈 시간. 다 흘렀다는 신호가 없음

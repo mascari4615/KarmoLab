@@ -36,10 +36,10 @@ const check = (name, condition, detail) => {
    시간 상한 (12분) 을 넘겨 빨강이 아니라 못 돌림이 됨 */
 const untilRead = (page, read, accept, options) =>
   readUntil(page, read, accept, failures.length ? { ...options, max: WAIT / 4 } : options);
-/** 1초 내리 그 수인가 (250ms 마다 읽을 때). 창이 다시 붙는 순간 커서를 다 지웠다 새로 그리는 깜빡임을 답으로 안 읽음 */
-const steady = (want) => {
+/** 내리 그 수인가 (250ms 마다 읽을 때 4번이 1초). 창이 다시 붙는 순간 커서를 다 지웠다 새로 그리는 깜빡임을 답으로 안 읽음 */
+const steady = (want, times = 4) => {
   let calm = 0;
-  return (n) => { calm = n === want ? calm + 1 : 0; return calm >= 4; };
+  return (n) => { calm = n === want ? calm + 1 : 0; return calm >= times; };
 };
 
 function cantRun(why) {
@@ -222,9 +222,10 @@ try {
   };
   const t2 = await openTab();
   const t3 = await openTab();
-  /* 1초 내리 한 명이어야 뽑기가 끝난 것. 기다리기는 서버의 침묵 시한 절반까지만.
+  /* 4초 내리 한 명이어야 뽑기가 끝난 것. 탭끼리 살아 있다는 말이 끊기면 3초 뒤 (`room-channel.ts`) 저마다 대표가 되므로 그보다 길게.
+     기다리기는 서버의 침묵 시한 절반까지만.
      더 기다리면 뽑기가 안 서도 조용한 뒤 탭들이 방에서 빠져 한 명으로 읽힘 (CI 상한 30초에서 확인) */
-  const asOne = await untilRead(t3, mine, steady(1), { interval: 250, max: Math.min(WAIT, IDLE_MS / 2) });
+  const asOne = await untilRead(t3, mine, steady(1, 16), { interval: 250, max: IDLE_MS / 2 });
   /* 사람 수는 커서만의 이야기가 아니다. 접속자 수와 채팅 지금 여기도 같은 사람으로
      묶여야 한다 (change.identity-one). 탭 셋이 열려 있는 지금 재는 것이 가장 정직하다. */
   const onlineOf = (page) =>

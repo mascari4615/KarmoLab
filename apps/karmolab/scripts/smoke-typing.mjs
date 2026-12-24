@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { withoutRetired } from './lib/retired-operations.mjs';
 import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
+import { WAIT } from './lib/waits.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BASE = process.env.BASE || 'https://blog.mascari4615.com';
@@ -99,7 +100,9 @@ const changed = async (page, id, was) => {
 };
 
 async function checkOne(page, id) {
-  await page.goto(`${BASE}/t/${id}/`, { waitUntil: 'networkidle', timeout: 40000 });
+  // 꼭 기다리는 것은 load 까지. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
+  await page.goto(`${BASE}/t/${id}/`, { waitUntil: 'load', timeout: 40000 });
+  await page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
   /* ★ 고정 700ms 로는 부족하다 (2026-08-12). 위젯은 말 묶음(i18n)을 받아 온 **뒤에** 그린다 . 
    *   느린 판에서는 그 사이에 재게 되고, 그러면 글자를 넣을 칸이 없다로 제품을 탓하게 된다.
    *   그려질 때까지 기다린다(그래도 안 그려지면 그건 진짜 고장이라 아래 검사가 잡는다). */

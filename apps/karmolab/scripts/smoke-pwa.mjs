@@ -19,6 +19,7 @@
  */
 import { liveBase } from './lib/live-url.mjs';
 import { untilRead, untilTrue } from './lib/settle.mjs';
+import { WAIT } from './lib/waits.mjs';
 
 const BASE = liveBase();
 const APP = '/';
@@ -90,12 +91,16 @@ if (isLive) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
+  // 꼭 기다리는 것은 load 까지. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
+  const calm = () => page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
   try {
     // 워커가 제어를 잡으려면 한 번 방문한 뒤 다시 들어가야 한다.
-    await page.goto(`${ORIGIN}${APP}t/loan/`, { waitUntil: 'networkidle', timeout: 45000 });
+    await page.goto(`${ORIGIN}${APP}t/loan/`, { waitUntil: 'load', timeout: 45000 });
+    await calm();
     // 등록하는 조각은 첫 그림 뒤에 늦게 실림. 워커가 켜진 뒤에 다시 들어가야 제어가 잡힘
     await untilRead(page, () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active), Boolean);
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'load' });
+    await calm();
     const controlled = await untilTrue(page, () => !!navigator.serviceWorker.controller);
     if (!controlled) problems.push('서비스 워커가 페이지를 제어하지 않는다 (설치해도 끊기면 빈 화면)');
     // 워커는 장을 내준 다음 따로 담음. 다 담기 전에 끊으면 이 장이 아니라 첫 화면 껍데기가 나옴

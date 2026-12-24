@@ -63,7 +63,11 @@ const measureTitle = (untilShown) => {
     }
   }
   const measured = { span: max > min ? (max - min) / w : 0, lit, w };
-  return !untilShown || (measured.span > 0.6 && measured.lit > 60) ? measured : null;
+  if (!untilShown) return measured;
+  /* 스쳐 간 제목은 사람이 못 읽음. 화면 시계로 1초 내리 떠 있어야 뜬 것 (제품은 3.2초 머묾) */
+  if (!(measured.span > 0.6 && measured.lit > 60)) { window.__titleSince = undefined; return null; }
+  window.__titleSince ??= performance.now();
+  return performance.now() - window.__titleSince >= 1000 ? measured : null;
 };
 /* 제목은 처음 몇 초만 떠 있다 진다 (1.4초에 걸쳐 나타나 4.6초부터 잦아듦). 바쁜 기계는 캔버스를 보고 나서 재면
    이미 진 뒤라, 캔버스가 서기 전부터 그림마다 재다가 다 떠오른 그림을 잡음. 끝내 안 뜨면 마지막 그림으로 판정 */

@@ -1476,32 +1476,45 @@ await step('장을 넘기면 화면이 끊기지 않고 미끄러진다', async 
   await addScene(page, '미끄럼 2');
   await page.waitForFunction(() => document.querySelectorAll('[data-km="stage-go"]').length >= 2, null, { timeout: ms(5000) });
 
-  await page.locator('[data-km="stage-go"]').first().click();
-  const settled0 = await untilRested(page, viewOf);
-  // 넘긴 뒤 처음 바뀐 화면. 밖에서 재우고 재면 바쁜 기계에서는 이미 다 간 뒤라, 움직일 때마다 화면 안에서 시각과 함께 적어 둠
-  await page.evaluate(() => {
-    const g = [...document.querySelectorAll('.km-canvas svg g')]
-      .find((el) => (el.getAttribute('transform') || '').startsWith('matrix('));
-    const slide = { views: [{ at: 0, v: g.getAttribute('transform') }], from: Infinity };
-    slide.watch = new MutationObserver(() => slide.views.push({ at: performance.now(), v: g.getAttribute('transform') }));
-    slide.watch.observe(g, { attributes: true, attributeFilter: ['transform'] });
-    window.addEventListener('click', () => { slide.from = performance.now(); }, { once: true });
-    window.__slide = slide;
-  });
-  await page.locator('[data-km="stage-go"]').last().click();
-  const settled1 = await untilRested(page, viewOf);
-  const moved = await page.evaluate(() => {
-    const { views, from, watch } = window.__slide;
-    watch.disconnect();
-    const first = views.find((x) => x.v !== views[0].v);
-    return first && { v: first.v, after: Math.round(first.at - from) };
-  });
+  /* 한 장에서 다른 장으로 넘기며, 화면이 바뀔 때마다 넘긴 뒤 몇 ms 인지를 화면 안에서 적음.
+     밖에서 재우고 재면 바쁜 기계에서는 이미 다 간 뒤라 멀쩡한 미끄러짐이 점프로 보임 */
+  const slideTo = async (scene) => {
+    const from = await untilRested(page, viewOf);
+    await page.evaluate(() => {
+      const g = [...document.querySelectorAll('.km-canvas svg g')]
+        .find((el) => (el.getAttribute('transform') || '').startsWith('matrix('));
+      const slide = { views: [], clickedAt: Infinity };
+      slide.watch = new MutationObserver(() => slide.views.push({ at: performance.now(), v: g.getAttribute('transform') }));
+      slide.watch.observe(g, { attributes: true, attributeFilter: ['transform'] });
+      window.addEventListener('click', () => { slide.clickedAt = performance.now(); }, { once: true, capture: true });
+      window.__slide = slide;
+    });
+    await scene.click();
+    const to = await untilRested(page, viewOf);
+    const { views, clickedAt } = await page.evaluate(() => {
+      window.__slide.watch.disconnect();
+      return { views: window.__slide.views, clickedAt: window.__slide.clickedAt };
+    });
+    const first = views.find((x) => x.v !== from);
+    const arrived = views.find((x) => x.v === to);
+    return { from, to, first: first && { v: first.v, after: first.at - clickedAt }, tookMs: arrived ? arrived.at - clickedAt : NaN };
+  };
+  const scenes = page.locator('[data-km="stage-go"]');
+  await scenes.first().click();
+  let slid = null;
+  // 미끄러짐은 420ms. 첫 프레임이 그보다 늦은 판은 멀쩡해도 한 번에 닿아 못 가름. 오가며 다시
+  for (let i = 0; i < 6 && !slid; i += 1) {
+    const now = await slideTo(i % 2 ? scenes.first() : scenes.last());
+    if (now.from === now.to) throw new Error('장이 바뀌었는데 화면이 그대로다');
+    if (!now.first) throw new Error('장이 바뀌었는데 화면이 움직인 자국이 없다');
+    if (now.first.after <= 400) slid = now;
+  }
   await page.locator('[data-km="stage-exit"]').click();
   await page.waitForSelector('.km-root:not(.is-presenting)', { timeout: ms(4000) });
-  if (settled0 === settled1) throw new Error('장이 바뀌었는데 화면이 그대로다');
-  // 미끄러짐은 420ms. 첫 프레임이 그보다 늦은 기계에서는 멀쩡해도 한 번에 닿아 판정 불가
-  if (moved?.after > 400) console.log(`  첫 프레임이 ${moved.after}ms 뒤라 미끄러짐은 못 쟀음`);
-  else if (moved?.v === settled1) throw new Error('처음 바뀐 화면이 벌써 목적지다. 미끄러진 게 아니라 점프');
+  if (!slid) throw new Error('첫 프레임이 여섯 번 다 400ms 넘게 늦어 미끄러짐 재기가 안 끝났다');
+  if (slid.first.v === slid.to) throw new Error('처음 바뀐 화면이 벌써 목적지다. 미끄러진 게 아니라 점프');
+  // 느린 기계는 더 늦게 닿을 뿐 더 빨리 닿지는 않음
+  if (!(slid.tookMs >= 200)) throw new Error(`${Math.round(slid.tookMs)}ms 만에 닿았다. 눈에는 점프`);
 });
 await step('SVG 로 저장하면 글자가 글자로 남는다', async () => {
   // PNG 는 확대하면 뭉갠다. SVG 의 값은 **글자가 <text> 로 살아 있는 것**. 파일 속을 열어 본다.
@@ -2893,11 +2906,13 @@ await step('큰 판에서도 시점을 옮기는 값이 싸다 (800장, KL-271 X
   await m.waitForSelector('[data-km="time-go"]', { timeout: ms(8000) });
   await twoTimesShown(m);
   /* ★ **페이지 안에서** 잰다. 밖에서 재면 브라우저 왕복이 값의 대부분을 차지한다(KL-271에서 한 번 속았다). */
-  const swap = await m.evaluate(() => {
+  const swap = await untilRead(m, () => m.evaluate(() => {
+    const go = (nth) => document.querySelectorAll('[data-km="time-go"]')[nth];
+    if (go(1).classList.contains('is-on')) go(0).click();   // 다시 잴 때만 앞 시점에서 새로 출발
     const at = performance.now();
-    document.querySelectorAll('[data-km="time-go"]')[1].click();
+    go(1).click();
     return performance.now() - at;
-  });
+  }), (cost) => cost <= ms(1500));   // 재는 동안 남의 일이 끼면 값이 튐. 정말 비싸면 몇 번을 재도 넘음
   if (swap > ms(1500)) throw new Error(`800장에서 시점 전환이 너무 비싸다: ${Math.round(swap)}ms`);
   /* 무엇을 기다리는지 아는 자리다. **그 말이 나올 때까지** 기다린다(재우기보다 정확하다). */
   const said = await untilTrue(m, () => [...document.querySelectorAll('.ck-edge-label text')]
@@ -2940,16 +2955,14 @@ await step('모자란 자료로도 판은 열린다 (KL-271)', async () => {
     const m = await ctx.newPage();
     const bad = [];
     m.on('pageerror', (e) => bad.push(String(e).slice(0, 80)));
-    await m.goto(URL, { waitUntil: 'domcontentloaded' });
-    await m.waitForSelector('.km-canvas', { timeout: ms(8000) });
-    await m.evaluate(() => localStorage.clear());
-    await m.evaluate((sp) => {
+    // 새 창이라 비울 것이 없으므로 자료를 심은 채로 한 번만 엶. 열 판을 두 번씩 열면 바쁜 기계에서 걸음 상한을 넘음
+    await m.addInitScript((sp) => {
       localStorage.setItem('karmograph.map.rough', JSON.stringify(sp));
       localStorage.setItem('karmograph.index', JSON.stringify({ activeId: 'rough', maps: [{ id: 'rough', name: '거친 판' }] }));
     }, spec);
-    await m.reload({ waitUntil: 'domcontentloaded' });
+    await m.goto(URL, { waitUntil: 'domcontentloaded' });
     try {
-      await m.waitForSelector('.ck-node', { timeout: ms(6000) });
+      await m.waitForSelector('.ck-node', { timeout: ms(8000) });
     } catch {
       broke.push(`${name}${bad.length > 0 ? ` (${bad[0]})` : ''}`);
     }

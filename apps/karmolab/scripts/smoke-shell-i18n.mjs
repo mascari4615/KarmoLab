@@ -19,7 +19,7 @@
  * 사용: node scripts/smoke-shell-i18n.mjs [--bless]
  */
 import { launchOrSkip } from './lib/browser.mjs';
-import { untilTrue } from './lib/settle.mjs';
+import { untilBooted } from './lib/hydrated.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,8 +108,8 @@ for (const [code, page] of PAGES) {
   const tab = await ctx.newPage();
   const res = await tab.goto(`http://127.0.0.1:${PORT_IN_USE}/${page}`, { waitUntil: 'domcontentloaded' });
   /* 이름은 말 묶음이 온 뒤에 정해진다. 받아오기가 끝날 시간을 준다. */
-  /* 바쁜 기계는 스크립트가 다 오기도 전에 아래 시간이 지나 안 보고 통과. 다 온 뒤부터 지켜보기 */
-  await untilTrue(tab, () => document.readyState === 'complete');
+  /* 바쁜 기계는 셸이 제 글을 그리기도 전에 아래 시간이 지나 안 보고 통과. 셸이 다 켜진 뒤부터 지켜보기 */
+  const booted = await untilBooted(tab);
   /* 재움-의도: 늦게 새는 한국어를 지켜보는 시간. 0개가 합격이라 사라지기를 기다리면 잠깐 뜬 한국어를 놓침 */
   await tab.waitForTimeout(3500);
   /* ★ **여기서 0 은 없다가 아니라 안 봤다일 수 있다** (2026-08-21).
@@ -119,8 +119,8 @@ for (const [code, page] of PAGES) {
    * 같은 단이 있어 빨개졌지만, 여기는 <b>0이 곧 합격</b>이라 영영 안 들킨다.
    * 그래서 잰 것이 있는지부터 본다. 없으면 초록, 빨강 어느 쪽으로도 적지 않는다. */
   const bodyLen = await tab.evaluate(() => (document.body?.innerText || '').trim().length);
-  if (!res || res.status() !== 200 || bodyLen < 200) {
-    console.error(`[shell-i18n] CANNOT-RUN: ${page} 를 못 열었다 (http ${res && res.status()}, 글 ${bodyLen}자).`);
+  if (!res || res.status() !== 200 || bodyLen < 200 || !booted) {
+    console.error(`[shell-i18n] CANNOT-RUN: ${page} 를 못 열었다 (http ${res && res.status()}, 글 ${bodyLen}자, 셸 ${booted ? '켜짐' : '안 켜짐'}).`);
     console.error('  이건 한글이 안 샌다가 아니라 **아무것도 안 봤다**는 뜻이다. 통과로 안 센다.');
     process.exit(2);
   }
