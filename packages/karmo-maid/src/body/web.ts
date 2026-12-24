@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
 
 import { touchKindFromWire, touchSensation } from '../touch';
 import { isBroken, brokenLines } from '../garbled';
 import { Backchannel } from '../backchannel';
-import { Face, expressionFrom, stripExpression } from '../expression';
+import { Face, expressionFrom, stripExpression, stripStreaming } from '../expression';
 import { usual } from '../feeling';
 import { allWarm } from '../filler';
 import { withTone, type Tone } from '../voice/feeling-tone';
@@ -72,6 +72,8 @@ export interface WebBodyOptions {
    * 몸이 마음을 들고 있지 않는 게 중요하다. 물어보기만 한다. 안 주면 늘 하던 목소리다.
    */
   tone?: () => Tone | null;
+  /** 켜질 때 뜸을 미리 만들어도 되나. 소리를 껐거나 무거운 목소리가 아직 안 떴으면 안 됨. 만들려다 그것을 띄움 */
+  mayPrewarm?: () => boolean | Promise<boolean>;
   /** 지금 마음. 얼굴을 유도하는 데 쓴다. 안 주면 늘 평온이다. */
   feeling?: () => import('../feeling').Feeling;
   /** 맞장구 설정. 안 주면 기본값으로 친다. */
@@ -138,6 +140,12 @@ export interface WebBodyOptions {
   todayUrl?: (id: string) => Promise<string | null>;
   /** 오늘 한 줄을 Dash 일기에 덧붙임. 자기 전 카드가 부름 */
   diarySave?: (text: string, given?: { requestId?: string; date?: string }) => Promise<{ ok: boolean; why?: string; date?: string }>;
+  /** 마법 자리 (`/magic/...`). 처리했으면 true */
+  magic?: (req: IncomingMessage, res: ServerResponse, url: string) => boolean;
+  /** 마법을 걸 수 있는 화면 (`/events?stage=1`) 이 붙거나 떨어짐. 지금 몇 개인지 */
+  onStages?: (count: number) => void;
+  /** 곧 말을 건다는 귀띔 (글칸에 손이 감, 말소리가 시작됨). what 은 'talk' 나 'magic' */
+  onReady?: (what: string) => void;
 }
 
 /**
@@ -185,6 +193,7 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
   const log = options.log ?? (() => {});
 
   const clients = new Set<ServerResponse>();
+  const stages = new Set<ServerResponse>();
   let voiceRoutes: KarmoVoiceRoutes | null = null;
   let server: Server | null = null;
   let windowWatcher: WindowWatcher | null = null;
@@ -313,6 +322,13 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
           if (voiceRoutes.handle(req, res, url)) return;
         }
 
+        if (url.startsWith('/magic/') && options.magic?.(req, res, url) === true) return;
+        if (url.split('?')[0] === '/ready' && req.method === 'POST') {
+          res.writeHead(204).end();
+          ready(new URL(url, 'http://x').searchParams.get('for') ?? 'talk');
+          return;
+        }
+
         if (url === '/' || url.startsWith('/?')) {
           res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
           res.end(loadPage());
@@ -391,7 +407,7 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
           res.end(JSON.stringify({ ok, current: want }));
           return;
         }
-        if (url === '/model.js' || url === '/toon.js' || url === '/face-paint.js' || url === '/say-chunks.js' || url === '/listen-gate.js' || url === '/chat-markup.js' || url === '/desk.js' || url === '/surfaces.js' || url === '/pet.js' || url === '/icons.js' || url === '/mesh-groups.js') {
+        if (url === '/model.js' || url === '/toon.js' || url === '/face-paint.js' || url === '/say-chunks.js' || url === '/listen-gate.js' || url === '/chat-markup.js' || url === '/desk.js' || url === '/surfaces.js' || url === '/pet.js' || url === '/icons.js' || url === '/mesh-groups.js' || url === '/magic.js' || url === '/magic-circle.js' || url === '/magic-page.js' || url === '/magic-panel.js' || url === '/spell-runtime.js') {
           serveFile(res, join(packageRoot, 'assets', url.slice(1)), 'text/javascript; charset=utf-8', log);
           return;
         }
@@ -667,6 +683,7 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
             return;
           }
           const listening = url.split('?')[0].endsWith('/start');
+          if (listening) ready('talk');
           const work = listening
             ? ears.startRecording().then(() => null)
             : ears.stopRecording();
@@ -814,7 +831,9 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
           return;
         }
 
-        if (url === '/events') {
+        if (url.split('?')[0] === '/events') {
+          // 마법을 걸 수 있는 화면은 stage=1 로 붙음. 채팅만 여는 창과 곁눈질하는 화면은 아님
+          const stage = new URL(url, 'http://x').searchParams.get('stage') === '1';
           res.writeHead(200, {
             'content-type': 'text/event-stream; charset=utf-8',
             'cache-control': 'no-cache',
@@ -822,7 +841,14 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
           });
           res.write(': 연결됨\n\n');
           clients.add(res);
-          req.on('close', () => clients.delete(res));
+          if (stage) {
+            stages.add(res);
+            options.onStages?.(stages.size);
+          }
+          req.on('close', () => {
+            clients.delete(res);
+            if (stages.delete(res)) options.onStages?.(stages.size);
+          });
           return;
         }
 
@@ -963,12 +989,14 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
          **창이 고를 목소리로** 만든다. 목소리 없음으로 만들면 창이 보내는 이름과
          열쇠가 안 맞아 한 번도 안 맞는다(65회차에 그렇게 무용지물이었다). 목록 첫
          번째가 곧 기본이므로 그걸 물어본다. */
-      void Promise.resolve(options.speech?.voices?.())
+      void (async () => {
+        if (await options.mayPrewarm?.() === false) return;
+        const list2 = await Promise.resolve(options.speech?.voices?.()).catch(() => undefined);
         // **결까지 붙여서 만들어야 한다.** 요청 쪽은 지금 마음의 결을 붙여 보내므로,
         // 결 없이 만들어 두면 또 열쇠가 어긋난다. 같은 함정을 두 번 밟았다.
         // 결은 때에 따라 바뀌므로 못 맞힌 것은 첫 요청 때 뒤에서 만들어 둔다.
-        .then((list2) => prewarmVoice(withTone(list2?.[0]?.id, options.tone?.() ?? null)))
-        .catch(() => prewarmVoice());
+        await prewarmVoice(withTone(list2?.[0]?.id, options.tone?.() ?? null));
+      })().catch((e) => log(`뜸을 미리 못 만들었다: ${e instanceof Error ? e.message : String(e)}`));
         if (options.open) openBrowser(url);
       });
     },
@@ -986,10 +1014,20 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
   const face = new Face();
   const backchannel = new Backchannel(options.backchannel);
 
+  /** 귀띔을 듣다 난 사고로 프로그램이 죽지 않게. 준비가 안 될 뿐임 */
+  function ready(what: string): void {
+    try {
+      options.onReady?.(what);
+    } catch (e) {
+      console.error(`[에러] 미리 깨우다 멈췄다. ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
   const voice: Voice = {
     name: `${channel}:voice`,
     partial(chunk: string, soFar: string, from: string) {
-      broadcast({ type: 'partial', chunk, soFar, channel: from });
+      const shown = stripStreaming(soFar);
+      if (shown !== '') broadcast({ type: 'partial', chunk, soFar: shown, channel: from });
     },
     filler(text: string, from: string) {
       // 한 뭉치에 소리는 하나다. 맞장구가 이미 나갔으면 뜸은 삼킨다 . 
@@ -1182,7 +1220,7 @@ function openOwnWindow(
       child.unref();
       return screen === null
         ? '제 창으로 떴다 (창틀 없음, 배경 뚫림, 화면 크기를 못 재서 작은 창)'
-        : `제 창으로 떴다 (화면 all ${screen.width}×${screen.height}, 창틀 없음, 배경 뚫림)`;
+        : `제 창으로 떴다 (화면 전체 ${screen.width}×${screen.height}, 창틀 없음, 배경 뚫림)`;
     } catch (e) {
       openBrowser(url);
       return `제 창을 못 띄워서 평범한 브라우저로 열었다: ${e instanceof Error ? e.message : String(e)}`;

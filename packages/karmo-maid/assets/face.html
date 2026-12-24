@@ -43,6 +43,7 @@
   <div class="menu" id="menu" hidden>
     <div class="menu-rail">
       <button type="button" class="cur" data-page="quick" title="빠른 설정" data-icon="sliders-horizontal"></button>
+      <button type="button" data-page="magic" title="마법" data-icon="wand-sparkles" hidden></button>
       <button type="button" data-page="voice" title="목소리와 듣기" data-icon="mic-vocal"></button>
       <button type="button" data-page="more" title="기억과 도구" data-icon="book-heart"></button>
       <button type="button" data-page="log" title="기록" data-icon="scroll-text"></button>
@@ -60,6 +61,28 @@
         <label class="menu-bar" title="소리 크기"><i data-icon="volume-1"></i><input id="volPick" type="range" min="0" max="100" step="5" /><output id="volNum"></output></label>
         <label class="menu-bar" title="말 빠르기"><i data-icon="gauge"></i><input id="ratePick" type="range" min="60" max="160" step="5" /><output id="rateNum"></output></label>
         <label class="menu-bar" title="몸 크기"><i data-icon="scaling"></i><input id="sizePick" type="range" min="60" max="200" step="5" /><output id="sizeNum"></output></label>
+      </div>
+      <!-- 마법. 소원 한 줄, 걸려 있는 것, 지은 것들. 채우고 움직이는 것은 magic-panel.js -->
+      <div class="menu-page" data-page="magic" hidden>
+        <form class="mg-wish" id="mgWish" autocomplete="off">
+          <button type="button" class="mg-target" id="mgTarget" title="고치기 그만두기" data-icon="pencil" hidden><span></span></button>
+          <input id="mgText" maxlength="200" placeholder="어떤 마법? 비우면 아무거나" aria-label="어떤 마법을 걸지" />
+          <button type="submit" class="mg-cast" title="걸기" aria-label="걸기" data-icon="wand-sparkles"></button>
+        </form>
+        <div class="mg-line"><div class="mg-note" id="mgNote" role="status"></div><button type="button" class="menu-log-btn" id="mgStop" hidden>다 거두기</button></div>
+        <div class="mg-count" id="mgCount"></div>
+        <div class="mg-book" id="mgBook"></div>
+        <div class="mg-foot">
+          <label class="menu-field"><i data-icon="wand-sparkles"></i><span>하루 하나 혼자 짓기</span><select id="optMagic" title="고른 시각부터 자정 사이에 하나 지어서 카드로 건넴. 걸지는 않음"></select></label>
+          <button type="button" class="menu-log-btn" id="mgFolder" title="지은 마법이 든 폴더"><i data-icon="folder-open"></i>폴더</button>
+        </div>
+        <template id="mgCard">
+          <div class="mg-card">
+            <button type="button" class="mg-go"><img alt="" /><span><b></b></span></button>
+            <button type="button" class="mg-fix" title="바꿔 달라고 하기" aria-label="바꿔 달라고 하기" data-icon="pencil"></button>
+            <button type="button" class="mg-drop" title="지우기" aria-label="지우기" data-icon="trash-2"></button>
+          </div>
+        </template>
       </div>
       <div class="menu-page" data-page="voice" hidden>
         <div class="menu-sub">인격</div>
@@ -127,6 +150,12 @@
   <div class="nt-toast" id="ntToast" hidden></div>
   <!-- 아이콘 모드의 몸. 끌어 옮김, 누르면 판, 두 번 누르면 몸으로 -->
   <div class="nt-icon" id="ntIcon" hidden title="누르면 알림 판, 끌어서 옮김"></div>
+  <!-- 아이콘에 커서를 올린 동안만. 원형, 더보기를 안 거치고 바로 마법 탭 -->
+  <div class="nt-say" id="ntSay" aria-live="polite" hidden></div>
+  <button type="button" class="nt-wand" id="ntWand" title="마법" aria-label="마법" data-icon="wand-sparkles" hidden></button>
+
+  <!-- 걸린 마법들. 몸보다 뒤, 바탕화면보다 앞 -->
+  <div class="spells" id="spells" aria-hidden="true"></div>
 
   <div class="room">
     <!-- 얘가 하는 말 -->
@@ -149,6 +178,7 @@
       <div class="log" id="log"><div class="empty">말해 봐. 코드면 그대로.</div></div>
       <form id="form" autocomplete="off">
         <input id="text" placeholder="말해 봐..." autofocus />
+        <button id="wand" type="button" title="마법" aria-label="마법" data-icon="wand-sparkles" hidden></button>
         <button id="mic" type="button" title="눌러서 말하기">🎤</button>
         <button id="send" type="submit">↵</button>
       </form>
@@ -182,6 +212,10 @@
    * 알아챈 것은 말이 아니므로 소리는 안 낸다. 흐리게, 대화 사이에 끼워 둔다. */
   function tell(message) {
     try { window.알아챈것?.(String(message)); } catch { /* 화면에 못 띄워도 기록은 남긴다 */ }
+    note(message);
+  }
+  /** 서버 기록에만. 창 크기, 몸이 섰다 같은 켜질 때의 기술 줄은 대화창에 쌓일 까닭이 없음 */
+  function note(message) {
     try {
       fetch('/log', {
         method: 'POST',
@@ -196,7 +230,7 @@
       fetch('/window-state', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ 몸: 무엇 }),
+        body: JSON.stringify({ body: 무엇 }),
       }).catch(() => {});
     } catch { /* 알림 하나 못 보낸다고 얘가 멈추면 안 된다 */ }
   }
@@ -263,6 +297,11 @@
   // 한가할 때 하는 일(앉아 졸기, 춤). null 이면 안 하는 중
   const act = { kind: null, until: 0 };
   const pets = []; // 분신들(pet.js)
+  // 마법 (magic-page.js). 전체 화면에서만 섬. null 이면 아직이거나 못 불렀음
+  let magic = null;
+  let 마법판 = null;
+  let 시전중 = ''; // 마법을 짓는 동안 발밑에 띄울 글. 비면 안 짓는 중
+  let 창들 = []; // 마지막으로 받은 창 목록 (페이지 좌표, 앞에 있는 것부터)
   // 아이콘 모드와 아이콘 자리. 누를 자리 보고가 시작부터 읽으므로 여기서 미리 잡음
   let 아이콘모드 = false;
   let ntIconAt = null;
@@ -280,6 +319,7 @@
   function 끌기끝() {
     if (!끄는중) return;
     끄는중 = false;
+    magic?.letGo();
     reportHitAreas();
     알리기끄는중(false);
   }
@@ -348,12 +388,21 @@
       if (b.y - (toast.offsetHeight || 200) - 8 < 4) board.hidden = true;
     }
     let boardTop = null;
+    let toastTop = null;
     for (const el of [board, toast]) {
       if (!el || el.hidden) continue;
       const at = fits(el);
       if (el === board) boardTop = at.y;
       else if (boardTop !== null) at.y = boardTop - at.h - 8;
       ntMove(el, at.x, at.y);
+      if (el === toast) toastTop = at.y;
+    }
+    // 아이콘 옆 말풍선. 알림 칸 위, 아이콘 쪽 끝을 맞춤
+    const say = document.getElementById('ntSay');
+    if (say && !say.hidden) {
+      const x = left ? anchor.x + anchor.width - say.offsetWidth : anchor.x;
+      const above = Math.min(anchor.y - 24, toastTop === null ? Infinity : toastTop - 8);
+      ntMove(say, Math.max(4, Math.min(innerWidth - say.offsetWidth - 4, x)), clampY(above - say.offsetHeight, say.offsetHeight));
     }
   }
 
@@ -392,13 +441,13 @@
   // **실제로 어떻게 떴는지 창이 직접 말한다.** 띄우는 쪽이 이렇게 해 달라고 한 값은
   // 됐다는 증거가 아니다. 요청과 결과를 같은 것으로 셌다가 된 것 같은데?를 들었다.
   if (pageSurface === false) {
-    tell(`창 ${innerWidth}×${innerHeight}, 전체화면 ${전체화면 ? 'O' : 'X'}, 화면 ${screen.width}×${screen.height}`);
+    note(`창 ${innerWidth}×${innerHeight}, 전체화면 ${전체화면 ? 'O' : 'X'}, 화면 ${screen.width}×${screen.height}`);
   }
   // 얘가 사는 자리가 실제로 어디에 얼마만 하게 놓였는지도 같이 말한다. 창만 커지고
   // 안쪽 배치가 그대로면 보이는 건 하나도 안 달라진다.
   setTimeout(() => {
     const r = document.querySelector('.room')?.getBoundingClientRect();
-    if (r) tell(`얘 자리 ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    if (r) note(`얘 자리 ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}×${Math.round(r.height)}`);
   }, 800);
 
   /* 어디까지 왔을 때 소리를 낼지 정하는 규칙. 화면 안에 박아 두면 시험을 못 해서
@@ -410,7 +459,7 @@
     .then((m) => { window.chatSegments = m.chatSegments; })
     .catch((e) => tell(`그림 가르기를 못 불렀다: ${e}`));
   import('/say-chunks.js')
-    .then((m) => { chunkToRead = m.chunkToRead; stripEmoji = m.stripEmoji; tell('말 끊는 규칙을 불렀다'); })
+    .then((m) => { chunkToRead = m.chunkToRead; stripEmoji = m.stripEmoji; note('말 끊는 규칙을 불렀다'); })
     .catch((e) => tell(`말 끊는 규칙을 못 불렀다. 문장 끝까지 기다리게 된다: ${e}`));
 
   /** 긴 말을 읽기 좋은 토막들로. 규칙이 없으면 통째로 하나. */
@@ -443,6 +492,7 @@
   const text = document.getElementById('text');
   const send = document.getElementById('send');
   const log = document.getElementById('log');
+  new MutationObserver(() => log.classList.toggle('more', log.scrollHeight > log.clientHeight + 1)).observe(log, { childList: true, characterData: true, subtree: true });
 
   let idleTimer = null;
 
@@ -523,7 +573,7 @@
   function 몸크기적용() {
     sizePick.value = String(몸크기);
     상자크기();
-    tell(`몸 크기 ${몸크기}%`);
+    note(`몸 크기 ${몸크기}%`);
   }
   sizePick.addEventListener('input', () => {
     몸크기 = Number(sizePick.value);
@@ -698,6 +748,14 @@
   }
   window.알아챈것 = 알아챈것;
 
+  /** 바깥 주소의 그림은 안 엶. 주소에 글을 실으면 여는 것만으로 화면이나 말이 바깥으로 나감 */
+  function 안의그림(src) {
+    try {
+      const at = new URL(src, location.href);
+      return at.protocol === 'data:' || at.protocol === 'blob:' || at.origin === location.origin;
+    } catch { return false; }
+  }
+
   function fillWhat(el, message) {
     el.replaceChildren();
     const segs = typeof window.chatSegments === 'function'
@@ -708,7 +766,9 @@
       return;
     }
     for (const seg of segs) {
-      if (seg.kind === 'image' && seg.src) {
+      if (seg.kind === 'image' && seg.src && !안의그림(seg.src)) {
+        el.append(Object.assign(document.createElement('span'), { textContent: `![${seg.alt}](${seg.src})` }));
+      } else if (seg.kind === 'image' && seg.src) {
         const img = document.createElement('img');
         img.className = 'inlay';
         img.alt = seg.alt || '';
@@ -722,7 +782,8 @@
     }
   }
 
-  function append(who, message, kind) {
+  /** plain 이면 그림 표기를 안 풂. 마법이 한 말의 그림 주소를 열면 그 주소에 실어 바깥으로 말을 내보낼 수 있음 */
+  function append(who, message, kind, plain = kind === 'notice' || kind === 'fail') {
     log.querySelector('.empty')?.remove();
     const line = document.createElement('div');
     line.className = 'line ' + kind;
@@ -731,7 +792,8 @@
     label.textContent = who;
     const body = document.createElement('div');
     body.className = 'what';
-    fillWhat(body, message);
+    if (plain) body.textContent = String(message ?? '');
+    else fillWhat(body, message);
     line.append(label, body);
     log.append(line);
     // 이미 위로 올려 읽는 중이면 방해하지 않는다.
@@ -739,10 +801,12 @@
     if (nearBottom) log.scrollTop = log.scrollHeight;
   }
 
-  async function loadHistory() {
+  /** 지난 대화를 채움. since 를 주면 그 뒤의 것만 */
+  async function loadHistory(since = 0) {
     try {
       const entries = await (await fetch('/history')).json();
       for (const entry of entries) {
+        if (since > 0 && !(entry.at > since)) continue;
         if (entry.role === 'sensed' && entry.channel === 'web') append('나', entry.text, 'me');
         else if (entry.role === 'said') append(entry.channel === 'web' ? '동반자' : '동반자 (혼잣말)', entry.text, entry.channel === 'web' ? 'them' : 'them alone');
         // 시계 tick 자체(느낀 것)는 대화가 아니라 배경이므로 안 그린다.
@@ -771,13 +835,21 @@
      아이콘 하나로 얘 발밑에 늘 띄운다. 글자는 작게 곁들인다. 아이콘만으로는
      👀 가 화면 보는 건가 나를 보는 건가가 안 갈린다. */
   const 하는일아이콘 = {
-    listening: '🎧', thinking: '💭', speaking: '💬', looking: '👀', '': ', ',
+    listening: '🎧', thinking: '💭', speaking: '💬', looking: '👀', '': '',
   };
   let 되돌릴때 = null;
   /** 3D 몸. 뜨기 전에도 setState 가 돌기 때문에 여기서 미리 잡아 둔다. */
   let body3d = null;
 
   function setState(state, 말) {
+    // 마법을 짓는 동안은 든 손을 안 내림. 말할 때는 입만
+    if (시전중 !== '') {
+      currentMood = state;
+      if (state === 'speaking') body3d?.speakFor(1600);
+      if (탈났나(말)) 그리기('', 말);
+      else 그리기('✨', 시전중);
+      return;
+    }
     // 걷는 중 상태 표시(빈 상태)는 걸음을 안 끊는다. 말하기, 듣기 같은 일이면 멈춘다
     const busy = roam.active || act.kind !== null;
     if (busy && state !== '') {
@@ -786,7 +858,7 @@
     }
     currentMood = state;
     if (!(busy && state === '')) body3d?.setMood(state);
-    그리기(하는일아이콘[state] ?? ', ', 말 ?? '');
+    그리기(하는일아이콘[state] ?? '', 말 ?? '');
   }
 
 
@@ -805,14 +877,15 @@
     ico.textContent = 탈 ? '⚠' : 아이콘;
     lab.textContent = 글;
     // 정말 아무 일도 없을 때만 옅게. 그래야 멈춘 건가와 가만히 있는 중이 갈린다.
-    document.getElementById('doing')?.classList.toggle('idle', 탈 === false && 아이콘 === ', ' && (글 === '' || 글 === '가만히 있다'));
+    document.getElementById('doing')?.classList.toggle('idle', 탈 === false && 아이콘 === '' && (글 === '' || 글 === '가만히 있다'));
   }
 
   /** 잠깐 하고 지나가는 일. 몇 초 띄웠다가 하던 표시로 돌아간다. */
   function 잠깐(아이콘, 말, ms = 3500) {
+    if (시전중 !== '') return; // 짓는 중이라는 표시가 먼저. 스친 일은 대화 기록에 남음
     그리기(아이콘, 말);
     clearTimeout(되돌릴때);
-    되돌릴때 = setTimeout(() => 그리기(', ', ''), ms);
+    되돌릴때 = setTimeout(() => (시전중 === '' ? 그리기('', '') : 그리기('✨', 시전중)), ms);
   }
 
   /* ── 말이 만들어지는 대로 ─────────────────────────────────
@@ -820,6 +893,7 @@
      조각이 오는 대로 말풍선과 대화 내역에 채우고, 문장이 끝나면 그 문장부터 소리낸다. */
   let streamLine = null;
   let spokenUpTo = 0;
+  let streamed = ''; // 여기까지 흘러나온 글. 다 온 말이 이것과 이어지는지 봄
 
   function streamInto(soFar, channel) {
     // 진짜 말이 시작되면 뜸 표시는 걷는다.
@@ -838,13 +912,16 @@
       spokenUpTo = 0;
       새말(); // 새 대답이 흘러나오기 시작했다. 앞 대답의 남은 문장은 버린다
     }
+    streamed = soFar;
     fillWhat(streamLine.querySelector('.what'), soFar);
     bubbleText.textContent = soFar;
     bubble.classList.add('on');
+    아이콘말(soFar);
     // **새로 나온 글자를 따라간다.** 안 그러면 말풍선이 첫 줄에 멈춰 있고 뒷말은
     // 잘린 채로 안 보인다. 막대를 숨겨 놔서 잘린 줄도 몰랐다.
     bubbleText.scrollTop = bubbleText.scrollHeight;
     setState('speaking', '말하는 중');
+    말걷기(20000); // 끝맺는 신호가 안 와도 굳지 않게. 오면 say 가 다시 맞춤
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
     if (nearBottom) log.scrollTop = log.scrollHeight;
 
@@ -864,18 +941,28 @@
   function say(message, aside) {
     bubble.classList.toggle('aside', aside === true);
     // 무슨 말을 했는지는 남아야 하므로, 말할 때 대화가 저절로 열렸다가 조용히 접힌다.
-    openChatFor(16);
+    // 마법이 떠 있는 동안은 저절로 안 엶. 마법진과 걸린 것을 가림. 줄은 그대로 남음
+    // 아이콘에서 마법 때문에 잠깐 나온 동안도 마찬가지. 못 지었을 때만 엶. 까닭이 대화창에 적힘
+    if (chatOpen || (magic?.busy !== true && (magic?.isOut !== true || magic.failure !== ''))) openChatFor(16);
     bubbleText.textContent = message;
     bubble.classList.add('on');
     bubbleText.scrollTop = bubbleText.scrollHeight;
+    아이콘말(message);
     setState('speaking', '말하는 중');
+    // 말이 길수록 오래 떠 있는다. 읽을 시간을 준다. 흘러온 말도 똑같이 걷어야 함 (안 걷으면 말하는 채로 굳음)
+    말걷기(Math.min(20000, 2500 + message.length * 90));
     // 흘러나오는 동안 이미 읽은 부분은 다시 읽지 않는다.
-    const rest = message.slice(spokenUpTo).trim();
     if (streamLine !== null) {
       streamLine = null;
-      if (rest !== '') speakAloud(rest, true);
-      spokenUpTo = 0;
-      return;
+      // 말하기 전에 걸러서 딴말로 바뀌었을 수 있다. 그러면 읽던 것을 버리고 처음부터 읽는다.
+      // 자리만 세어 이어 읽었더니 "아니, 아직 안" 이 잘리고 "적었어" 만 들렸다.
+      if (message.startsWith(streamed.slice(0, spokenUpTo))) {
+        const rest = message.slice(spokenUpTo).trim();
+        if (rest !== '') speakAloud(rest, true);
+        spokenUpTo = 0;
+        return;
+      }
+      새말();
     }
     // **여기서 소리를 안 내고 있었다.**
     //
@@ -888,13 +975,26 @@
        규칙을 못 불러왔으면 예전처럼 통째로 (늦을 뿐 안 깨진다). */
     for (const 조각 of 토막내기(message)) speakAloud(조각, true);
     spokenUpTo = 0;
+  }
+
+  /** 이만큼 뒤에 말풍선을 걷음. 소리가 아직 나가는 중이면 끝날 때까지 기다림 */
+  function 말걷기(ms) {
     clearTimeout(idleTimer);
-    // 말이 길수록 오래 떠 있는다. 읽을 시간을 준다.
-    const holdMs = Math.min(20000, 2500 + message.length * 90);
     idleTimer = setTimeout(() => {
+      if (!player.paused) { 말걷기(700); return; }
       bubble.classList.remove('on');
+      아이콘말('');
       setState('', '가만히 있다');
-    }, holdMs);
+    }, ms);
+  }
+
+  /** 아이콘 모드의 말풍선. 몸이 숨어 있어 보통 말풍선은 안 보임. 빈 글이면 걷음 */
+  function 아이콘말(글) {
+    const el = document.getElementById('ntSay');
+    if (글 === '' || !아이콘모드) { el.hidden = true; return; }
+    el.textContent = 글;
+    el.hidden = false;
+    placeNotify();
   }
 
   /* **서버가 죽어도 창은 살아 있다**. 그러면 창은 고아가 된다.
@@ -910,7 +1010,8 @@
 
   function 신호받기() {
     if (events !== null) { try { events.close(); } catch { /* 이미 닫혔으면 그만 */ } }
-    events = new EventSource('/events');
+    // 마법을 걸 수 있는 화면은 무대라고 알림. 서버는 무대가 없으면 짓지 않음
+    events = new EventSource(magic === null ? '/events' : '/events?stage=1');
     붙이기(events);
   }
 
@@ -920,9 +1021,12 @@
       const 몇초 = Math.round((Date.now() - 끊긴때) / 1000);
       tell(`서버에 다시 붙었다 (${몇초}초 만에)`);
       setState('', '');
-      // 끊긴 동안 오간 말을 놓쳤다. 화면을 기억에게 다시 물어 맞춘다.
-      // 끊긴 동안 오간 말을 놓쳤다. 화면을 기억에게 다시 물어 맞춘다.
-      void loadHistory();
+      // 끊긴 동안 오간 말만 기억에게 물어 채운다. 통째로 다시 부르면 이미 보이는 말이 한 번 더 붙는다.
+      // 말하던 중에 끊겼으면 그 줄은 거기까지. 안 놓으면 다음 대답이 옛 줄로 들어간다.
+      streamLine = null;
+      spokenUpTo = 0;
+      void loadHistory(끊긴때);
+      void magic?.back();
       끊긴때 = 0;
     }
     다시붙기ms = 1000;
@@ -931,6 +1035,16 @@
     const data = JSON.parse(e.data);
     if (data.type === 'notice') {
       알아챈것(data.text);
+    } else if (data.type === 'magic') {
+      if (data.at === 'begin') 알아챈것(`소원으로 알아들었다: ${data.wish}`);
+      magic?.signal(data);
+    } else if (data.type === 'gift') {
+      마법카드('혼자 지은 마법', data.page, esc(data.page.name));
+    } else if (data.type === 'magic-hello') {
+      마법카드('마법', data.page, `"${esc(data.page.name)} 걸어줘"처럼 말하면<br>그 자리에서 지어서 걸어 준다`);
+    } else if (data.type === 'crossed') {
+      if (magic === null) return;
+      ntShowMagic(`<b>특이점</b><div class="nt-gift">스스로 지은 마법이 ${Number(data.made)}개.<br>사람이 넣어 준 재주 ${Number(data.hands)}개보다 많아졌다</div>`, '마법 보기', () => 몸옆판('magic'));
     } else if (data.type === 'today') {
       window.알림갱신?.(Array.isArray(data.fresh) ? data.fresh : []);
     } else if (data.type === 'rhythm') {
@@ -946,6 +1060,7 @@
       spokenUpTo = 0;
       streamLine = null;
       bubble.classList.remove('on');
+      아이콘말('');
     } else if (data.type === 'filler') {
       // **이미 소리가 나가는 중이면 뜸은 삼킨다.** 뜸은 비어 있는 시간을 메우는 것이라,
       // 소리가 나는 중에 끼어들면 말을 자르는 꼴이다. 서버는 소리가 나는지 모르므로
@@ -995,6 +1110,15 @@
       setState('listening', '듣는 중');
     }
   });
+
+  /* 곧 말을 건다고 서버에 귀띔함. 그사이 두뇌가 깨어 있어서 첫마디가 빨라짐. 1분에 한 번이면 충분함 */
+  const 귀띔한때 = { talk: 0, magic: 0 };
+  function 귀띔(무엇) {
+    if (Date.now() - 귀띔한때[무엇] < 60_000) return;
+    귀띔한때[무엇] = Date.now();
+    fetch(`/ready?for=${무엇}`, { method: 'POST' }).catch(() => {});
+  }
+  text.addEventListener('input', () => 귀띔('talk'));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1209,7 +1333,7 @@
      한다. 여기는 **소리를 재서 그 규칙에 먹이는 일**만 한다. */
   let 듣는문만들기 = null;
   import('/listen-gate.js')
-    .then((m) => { 듣는문만들기 = () => new m.listenGate(); tell('늘 듣기 규칙을 불렀다'); })
+    .then((m) => { 듣는문만들기 = () => new m.listenGate(); note('늘 듣기 규칙을 불렀다'); })
     .catch((e) => tell(`늘 듣기 규칙을 못 불렀다. 버튼으로만 말할 수 있다: ${e}`));
 
   /* 듣는 방식은 셋이다 (사용자 요청 2026-08-08):
@@ -1311,17 +1435,18 @@
            평소 규칙대로 문이 열려 사람 말을 받는다. */
         새말();
         입알림(false);
-        tell(`말 도중에 끊고 들어왔다. 메아리 바닥 ${문.echoFloor.toFixed(3)}, 문턱 ${문.bargeThreshold.toFixed(3)}`);
+        note(`말 도중에 끊고 들어왔다. 메아리 바닥 ${문.echoFloor.toFixed(3)}, 문턱 ${문.bargeThreshold.toFixed(3)}`);
         setState('listening', '듣는 중');
       }
     }, 50);
-    tell('늘 듣기를 켰다. 부르면 돌아본다');
+    note('늘 듣기를 켰다. 부르면 돌아본다');
     /* 얘가 몇 번 말하고 나면 메아리 바닥이 잡힌다. 그때 끼어들기가 되는지 안 되는지를
        **한 번 알린다**. 안 되는데 조용히 안 되면 끊어도 안 멈춘다로만 보인다. */
     setTimeout(() => {
       if (문 === null) return;
-      if (문.echoSamples === 0) { tell('아직 얘가 말한 적이 없어 메아리를 못 쟀다. 끼어들기는 그 뒤에 정해진다'); return; }
-      tell(문.bargeGiveUpMs
+      if (문.echoSamples === 0) { note('아직 얘가 말한 적이 없어 메아리를 못 쟀다. 끼어들기는 그 뒤에 정해진다'); return; }
+      // 안 되는 것은 대화창에. 되는 것은 서버 기록에만
+      (문.bargeGiveUpMs ? tell : note)(문.bargeGiveUpMs
         ? `끼어들기를 못 켠다. 메아리 바닥이 ${문.echoFloor.toFixed(3)} 이라 켜면 제 소리에 제가 끊긴다`
         : `끼어들기 준비됐다. 메아리 바닥 ${문.echoFloor.toFixed(3)}, 이보다 큰 소리가 ${문.options.toBarge}ms 이어지면 멈춘다`);
     }, 120000);
@@ -1457,7 +1582,8 @@
         tell(`3D 몸을 못 세웠다: ${e && e.message ? e.message : String(e)}`);
         canvas.hidden = true;
       });
-      tell(body3d === null ? '3D 몸이 안 섰다. 큐브로 지낸다' : '3D 몸이 섰다');
+      if (body3d === null) tell('3D 몸이 안 섰다. 큐브로 지낸다');
+      else note('3D 몸이 섰다');
       /* **밖에서도 보이게 알린다.** 여태 이건 기록(로그)에만 남아서, 큐브로 물러선 걸
          사람이 화면을 들여다보기 전에는 몰랐다. 곁눈질하는 자리(KarmoLab 위젯)가
          읽어 간다. */
@@ -1637,8 +1763,8 @@
 
   /* 기능별 켜고 끄기. 값은 서버 설정 파일이 정본 (껐다 켜도 유지) */
   const 기능칸 = { optScreen: 'screenLook', optVoice: 'voiceOut', optFirst: 'speakFirst' };
-  // 먼저 건네는 카드 둘. 칸 하나가 켜고 끄기와 시작 시각을 같이 가짐 (끔, 0시부터 23시)
-  const 리듬칸 = { optEvening: ['eveningBrief', 'eveningBriefHour'], optDiary: ['diaryAsk', 'diaryAskHour'] };
+  // 먼저 건네는 카드 셋. 칸 하나가 켜고 끄기와 시작 시각을 같이 가짐 (끔, 0시부터 23시)
+  const 리듬칸 = { optEvening: ['eveningBrief', 'eveningBriefHour'], optDiary: ['diaryAsk', 'diaryAskHour'], optMagic: ['magicGift', 'magicGiftHour'] };
   for (const [id, [onKey, hourKey]] of Object.entries(리듬칸)) {
     const box = document.getElementById(id);
     if (!box) continue;
@@ -1928,14 +2054,29 @@
     const at = buttons.indexOf(document.activeElement);
     buttons[(at + step + buttons.length) % buttons.length]?.focus({ preventScroll: true });
   });
-  function 판열기() {
+  /** 판의 탭을 바꿈 */
+  function 탭바꾸기(이름) {
+    for (const x of menu.querySelectorAll('.menu-rail button[data-page]')) x.classList.toggle('cur', x.dataset.page === 이름);
+    for (const page of menu.querySelectorAll('.menu-page')) page.hidden = page.dataset.page !== 이름;
+    기록따라가기();
+    if (이름 === 'magic') void 마법판?.open();
+    판안으로();
+  }
+  /** 탭을 바꾸거나 내용이 늘어 판이 길어져도 화면 아래로 안 넘치게 */
+  function 판안으로() {
+    if (!menu.hidden) {
+      const box = menu.getBoundingClientRect();
+      if (box.bottom > innerHeight - 6) menu.style.top = `${Math.max(6, innerHeight - box.height - 6)}px`;
+    }
+    reportHitAreas();
+  }
+  function 판열기(탭 = 'quick') {
     ring.hidden = true;
-    // 늘 빠른 설정 탭으로. 지난번 탭이 남으면 첫 칸 포커스가 숨은 칸으로 가서 키보드가 막혔음
-    for (const x of menu.querySelectorAll('.menu-rail button[data-page]')) x.classList.toggle('cur', x.dataset.page === 'quick');
-    for (const page of menu.querySelectorAll('.menu-page')) page.hidden = page.dataset.page !== 'quick';
     document.body.classList.remove('ring-open');
     판그리기();
     menu.hidden = false;
+    // 말하지 않으면 늘 빠른 설정 탭으로. 지난번 탭이 남으면 첫 칸 포커스가 숨은 칸으로 가서 키보드가 막혔음
+    탭바꾸기(탭);
     // 원형 중심의 왼쪽, 자리가 없으면 오른쪽. 위아래는 화면 안
     const box = menu.getBoundingClientRect();
     const leftSide = 원형자리.x - 원형자리.r - box.width - 12;
@@ -1944,11 +2085,11 @@
     menu.style.top = `${Math.max(6, Math.min(원형자리.y - box.height / 2, innerHeight - box.height - 6))}px`;
     reportHitAreas();
     // 원형에서 키보드로 더보기를 눌렀으면 포커스가 사라진 원형에 남음. 판의 첫 칸으로
-    menuTiles.children[0]?.focus({ preventScroll: true });
+    (탭 === 'magic' ? document.getElementById('mgText') : menuTiles.children[0])?.focus({ preventScroll: true });
   }
   // 탭줄은 위아래 화살표로 탭 사이 (끄기 포함), 오른쪽 화살표로 지금 탭의 첫 조작으로
   menu.querySelector('.menu-rail').addEventListener('keydown', (e) => {
-    const rail = [...menu.querySelectorAll('.menu-rail button')];
+    const rail = [...menu.querySelectorAll('.menu-rail button:not([hidden])')];
     const at = rail.indexOf(document.activeElement);
     if (at < 0) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1970,12 +2111,7 @@
     tiles[(at + step + tiles.length) % tiles.length]?.focus({ preventScroll: true });
   });
   for (const b of menu.querySelectorAll('.menu-rail button[data-page]')) {
-    b.addEventListener('click', () => {
-      for (const x of menu.querySelectorAll('.menu-rail button[data-page]')) x.classList.toggle('cur', x === b);
-      for (const page of menu.querySelectorAll('.menu-page')) page.hidden = page.dataset.page !== b.dataset.page;
-      기록따라가기();
-      reportHitAreas();
-    });
+    b.addEventListener('click', () => 탭바꾸기(b.dataset.page));
   }
 
   /* ── 기록 탭 ─────────────────────────────────────────────
@@ -2061,7 +2197,8 @@
       if (box) areas.push(box);
     }
     if (chatOpen) add(talk);
-    for (const id of ['ntDock', 'ntBoard', 'ntToast', 'ntIcon']) add(document.getElementById(id));
+    for (const id of ['ntDock', 'ntBoard', 'ntToast', 'ntIcon', 'ntWand']) add(document.getElementById(id));
+    if (magic !== null) areas.push(...magic.areas());
     add(menu);
     if (ring.hidden === false) for (const b of ring.children) add(b);
     add(sheet);
@@ -2289,6 +2426,31 @@
   }
   window.리듬카드 = ntShowRhythm;
 
+  /* 마법 카드. 처음 한 번 소개, 하루 하나 혼자 지어 둔 것, 스스로 지은 것이 넣어 준 재주보다 많아진 날.
+     적던 글이 있는 카드는 안 덮고, 일정 알림이 오면 비켜 줌. 마법 탭에 남으므로 45초 뒤 접음 */
+  function ntShowMagic(html, 이름, act) {
+    if (ntToast.dataset.kind === 'rhythm') { setTimeout(() => ntShowMagic(html, 이름, act), 30_000); return; }
+    clearTimeout(ntToastTimer);
+    ntToast.dataset.kind = 'magic';
+    ntToast.innerHTML = `${html}<div class="nt-rhythm-row"><button type="button" class="nt-snooze" data-act="go">${이름}</button><button type="button" class="nt-snooze" data-act="close">닫기</button></div>`;
+    ntToast.querySelector('[data-act="go"]').onclick = (e) => { e.stopPropagation(); ntCloseRhythm(); act(); };
+    ntToast.querySelector('[data-act="close"]').onclick = (e) => { e.stopPropagation(); ntCloseRhythm(); };
+    ntToast.hidden = false;
+    requestAnimationFrame(() => ntToast.classList.add('on'));
+    placeNotify();
+    reportHitAreas();
+    const fold = () => { if (ntToast.matches(':hover')) ntToastTimer = setTimeout(fold, 5000); else ntCloseRhythm(); };
+    ntToastTimer = setTimeout(fold, 45_000);
+  }
+
+  /** 그림이 있는 마법 카드. 걸기를 누르면 그 장이 바로 걸림 */
+  function 마법카드(제목, { id, at, picture }, 글) {
+    if (magic === null) return;
+    ntShowMagic(`<b>${제목}</b><div class="nt-gift">${picture ? `<img alt="" src="/magic/picture?id=${encodeURIComponent(id)}&at=${at}">` : ''}${글}</div>`, '걸기', () => {
+      fetch('/magic/cast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch((e) => 안됐다(`마법을 못 걸었다: ${e}`));
+    });
+  }
+
   /** 일정 시작 N분 전 (설정 미리 알림) 과 시작 시각에 카드. 받은 목록이 바뀔 때마다 다시 맞춤 */
   function ntSchedule() {
     ntTimers.forEach(clearTimeout);
@@ -2338,7 +2500,7 @@
     ntOpenBoard(chip.dataset.kind);
   });
   ntToast.addEventListener('click', () => {
-    if (ntToast.dataset.kind === 'rhythm') return; // 하루 두 번 카드는 제 버튼으로만 닫음
+    if (ntToast.dataset.kind === 'rhythm' || ntToast.dataset.kind === 'magic') return; // 버튼이 있는 카드는 제 버튼으로만 닫음
     ntToast.classList.remove('on');
     ntToast.hidden = true;
     ntOpenBoard(ntToast.dataset.kind);
@@ -2394,12 +2556,14 @@
     ntIcon.textContent = face === null ? who.slice(0, 1) : '';
     ntIcon.setAttribute('aria-label', `${who}. 누르면 알림 판, 끌어서 옮김`);
   }
-  function 아이콘모드켜기(on) {
+  /** 잠깐: 마법을 짓느라 나왔다 들어가는 것. 고른 모드로 저장하지 않음 */
+  function 아이콘모드켜기(on, 잠깐 = false) {
     // 몸이 아직 보일 때 찍어야 함 (iconmode 가 붙으면 방이 숨어 그림판 크기가 0)
-    if (on) 아이콘얼굴(아이콘모드 === false);
+    if (on) 아이콘얼굴(아이콘모드 === false && (!잠깐 || !ntIcon.classList.contains('has-face')));
     아이콘모드 = on;
     document.body.classList.toggle('iconmode', on);
     ntIcon.hidden = !on;
+    아이콘말(on && bubble.classList.contains('on') ? bubbleText.textContent : '');
     if (on) { stopRoam(); fall.active = false; }
     // 아이콘 동안 창 목록을 안 받았으니 몸으로 돌아오면 바로 한 번 (낡은 윗면에 서지 않게)
     else if (gravityEnabled) setTimeout(() => refreshSurfaces(), 0);
@@ -2407,7 +2571,10 @@
     for (const pet of pets) pet.body?.pause?.(on);
     const box = document.getElementById('optIcon');
     if (box) box.checked = on;
-    try { localStorage.setItem('karmo-maid.iconMode', on ? '1' : '0'); } catch { /* 이번만 적용 */ }
+    if (!잠깐) {
+      magic?.modeChosen();
+      try { localStorage.setItem('karmo-maid.iconMode', on ? '1' : '0'); } catch { /* 이번만 적용 */ }
+    }
     placeNotify();
     reportHitAreas();
   }
@@ -2516,7 +2683,8 @@
     // 창 위에서는 가끔 가장자리를 넘어 걸어 내려간다
     if (on !== undefined && Math.random() < 0.15) target = target > x ? on.r + 90 : on.l - 90;
     // 바닥에서는 가끔 화면 끝까지 걸어가 옆 모니터로 넘어감. 옆 모니터가 없으면 끝에서 멈춤
-    roam.crossing = on === undefined && inDesktopWindow && Math.random() < 0.2;
+    // 마법이 걸려 있으면 안 넘어감. 걸린 것들은 이 모니터의 창 위에 있음
+    roam.crossing = on === undefined && inDesktopWindow && !(magic?.busy ?? false) && Math.random() < 0.2;
     if (roam.crossing) target = target > x ? innerWidth + 100 : -100;
     roam.dir = Math.sign(target - x) || 1;
     roam.target = target;
@@ -2535,7 +2703,7 @@
     const dt = Math.min(0.05, (now - roam.last) / 1000);
     roam.last = now;
     if (roam.hopping) { requestAnimationFrame(roamStep); return; }
-    방자리.x += roam.dir * roam.speed * dt;
+    방자리.x += roam.dir * roam.speed * 몸빠르기 * dt;
     const arrived = roam.dir > 0 ? 방자리.x >= roam.target : 방자리.x <= roam.target;
     if (arrived) 방자리.x = roam.target;
     방자리적용();
@@ -2606,9 +2774,15 @@
   }
 
   /** 서버가 알려 주는 창 목록을 윗면 토막으로 바꾼다. 좌표는 화면 물리 픽셀에서 이 창 안 CSS 픽셀로 */
-  async function refreshSurfaces() {
-    // 아이콘 모드는 중력 정지. 창 목록 요청 (분당 200회) 도 쉼
-    if (surfaceMod === null || 아이콘모드) return;
+  let 창받는중 = null;
+  /** 꼭 = 아이콘 모드라도 지금 것을 받아 옴. 받는 중이면 그것이 끝날 때까지 */
+  function refreshSurfaces(꼭 = false) {
+    // 아이콘 모드는 중력 정지. 창 목록 요청 (분당 200회) 도 쉼. 마법은 아이콘 모드에서도 창 위에서 삶
+    if (surfaceMod === null || (아이콘모드 && !꼭 && !(magic?.busy ?? false))) return Promise.resolve();
+    창받는중 ??= 창목록읽기().finally(() => { 창받는중 = null; });
+    return 창받는중;
+  }
+  async function 창목록읽기() {
     try {
       const data = await (await fetch('/windows', { cache: 'no-store' })).json();
       const dpr = window.devicePixelRatio || 1;
@@ -2621,11 +2795,13 @@
         right: w.right / dpr - originX,
         bottom: w.bottom / dpr - originY,
       }));
+      창들 = windows;
       const box = body3d?.screenBox?.();
       const bodyHeight = box ? box.height : 300;
       // 몸 키만큼 위가 남아야 서도 머리가 안 잘린다. 바닥 근처 윗면은 바닥과 구분이 안 돼 뺀다
       surfaces = surfaceMod.standableSurfaces(windows, { minTop: bodyHeight + 16, maxBottom: floorY() - 60, minWidth: 160 });
     } catch {
+      창들 = [];
       surfaces = [];
     }
   }
@@ -2709,7 +2885,7 @@
       return;
     }
     body3d?.setFacing(0);
-    body3d?.setMood('landing');
+    body3d?.setMood(시전중 === '' ? 'landing' : 'castEnter');
     reportHitAreas();
   }
 
@@ -2719,6 +2895,7 @@
     window.__TAURI__.core.invoke('hop_monitor', { dir }).then((moved) => {
       fall.hopping = false;
       if (moved === null) { fall.vx *= -0.5; return; }
+      magic?.stage.stop(); // 앞 모니터의 창에 붙어 있던 것들
       방자리.x += moved[0];
       방자리.y += moved[1];
       fall.feet += moved[1];
@@ -2822,7 +2999,7 @@
         rows.push(`${index === 0 ? '본체' : `분신${index}`} ${(frames / seconds).toFixed(1)}fps 한 번 ${(cost / Math.max(1, frames)).toFixed(2)}ms`);
         index += 1;
       }
-      tell(`[perf] ${rows.join(' / ')}`);
+      note(`[perf] ${rows.join(' / ')}`);
     }, 10000);
   }
 
@@ -2867,7 +3044,7 @@
           원형열기(box ? { x: box[0], y: box[1], width: box[2], height: box[3] } : el.getBoundingClientRect(), false);
         });
       }
-      tell(`분신 ${pets.length}마리`);
+      note(`분신 ${pets.length}마리`);
     } catch (e) {
       tell(`분신을 못 띄웠다: ${e && e.message ? e.message : String(e)}`);
     }
@@ -2897,7 +3074,7 @@
     act.kind = null;
     body3d?.setMood(wasSit ? 'sitExit' : 'idle');
     if (wasSit) {
-      그리기(', ', '');
+      그리기('', '');
       // 일어나는 동작 동안 경계 상자가 아직 낮다
       fall.blockedUntil = Date.now() + 1500;
     }
@@ -2930,7 +3107,7 @@
       if (act.kind !== null && Date.now() >= act.until) endActivity();
     }, 500);
     setInterval(() => {
-      if (아이콘모드 || roam.active || act.kind !== null || Date.now() < roam.nextAt) return;
+      if (body3d === null || 아이콘모드 || 시전중 !== '' || roam.active || act.kind !== null || Date.now() < roam.nextAt) return;
       // 한가할 때만. 말하고 생각하고 화면 보는 중, 마이크가 켜졌거나 대화창이 열렸거나 잡혀 있을 때는 안 걷는다.
       // 글 입력칸에 초점만 있는 'listening' 은 막지 않는다 (시작하자마자 그 상태로 남아 영영 안 걸었다)
       if (['speaking', 'thinking', 'looking'].includes(currentMood) || listening || chatOpen || grabbed !== null || fall.active || document.hidden) return;
@@ -3021,12 +3198,13 @@
       return;
     }
     // 눌렀을 때 움찔. 한가할 때만 (말하는 중이면 그 동작을 끊지 않는다)
-    if (wasClick && body3d !== null && ['', 'listening'].includes(currentMood) && !fall.active && !roam.active && act.kind === null) {
+    if (wasClick && body3d !== null && 시전중 === '' && ['', 'listening'].includes(currentMood) && !fall.active && !roam.active && act.kind === null) {
       body3d.setMood('poked');
     }
     if (wasClick === false) return;
     openChatFor(60);
     text.focus();
+    귀띔('talk');
   };
   stage?.addEventListener('pointerup', release);
   stage?.addEventListener('pointercancel', release);
@@ -3035,6 +3213,8 @@
   window.__TAURI__?.event.listen('karmo-maid://moved', ({ payload }) => {
     const { dx, dy } = payload;
     closeMenu();
+    // 걸린 것들은 옛 모니터의 창 위에 있었음
+    magic?.stage.stop();
     if (방자리.x !== null) { 방자리.x += dx; 방자리.y += dy; }
     if (grabbed?.from !== undefined) {
       grabbed.from.x += dx; grabbed.from.y += dy;
@@ -3047,19 +3227,21 @@
   stage?.addEventListener('lostpointercapture', release);
 
   // 트레이 아이콘 왼클릭과 트레이 메뉴의 KarmoMaid 메뉴. 몸 (아이콘 모드면 아이콘) 옆에 판
-  window.__TAURI__?.event.listen('karmo-maid://open-menu', () => {
-    if (아이콘모드) 원형열기(ntIcon.getBoundingClientRect(), true);
-    else {
-      const box = body3d?.screenBox?.();
-      원형열기(box ? { x: box.x, y: box.y, width: box.width, height: box.height } : stage.getBoundingClientRect(), false);
-    }
-    판열기();
-  });
+  window.__TAURI__?.event.listen('karmo-maid://open-menu', () => 몸옆판());
+  function 몸옆원형() {
+    if (아이콘모드) { 원형열기(ntIcon.getBoundingClientRect(), true); return; }
+    const box = body3d?.screenBox?.();
+    원형열기(box ? { x: box.x, y: box.y, width: box.width, height: box.height } : stage.getBoundingClientRect(), false);
+  }
+  /** 몸 (아이콘 모드면 아이콘) 옆에 판을 바로 엶 */
+  function 몸옆판(탭) {
+    몸옆원형();
+    판열기(탭);
+  }
   // 우클릭하면 몸 둘레 원형. 원형의 더보기가 판
   stage?.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    const box = body3d?.screenBox?.();
-    원형열기(box ? { x: box.x, y: box.y, width: box.width, height: box.height } : stage.getBoundingClientRect(), false);
+    몸옆원형();
   });
 
   document.addEventListener('pointerdown', (e) => {
@@ -3074,6 +3256,228 @@
     if (pageSurface === false) chatOpen = false;
     render();
   });
+
+  /* ── 마법 ───────────────────────────────────────────────────
+     소원을 말하면 서버가 코드를 짓고, 이 화면이 안 보이는 데서 연습해 본 뒤 건다.
+     순서는 magic-page.js, 탭은 magic-panel.js. 여기는 몸, 창 목록, 말풍선, 아이콘을 건네는 자리 */
+  const 방 = document.querySelector('.room:not(.pet)');
+  const 커서 = { x: innerWidth / 2, y: innerHeight / 2 };
+  let 몸빠르기 = 1;
+  addEventListener('pointermove', (e) => { 커서.x = e.clientX; 커서.y = e.clientY; }, true);
+  // 창은 누를 자리 밖의 마우스를 못 받음. 커서를 따라가는 마법이 걸린 동안만 창 프로그램이 알려 줌
+  window.__TAURI__?.event.listen('karmo-maid://cursor', ({ payload }) => { [커서.x, 커서.y] = payload; });
+
+  /** 마법이 보는 세상. 모양은 spell-guide.md 의 W */
+  function 마법세상() {
+    const now = new Date();
+    const floor = floorY();
+    const tops = surfaceMod?.standableSurfaces(창들, { minTop: 40, maxBottom: floor - 40, minWidth: 80 }) ?? [];
+    const base = new Map(창들.map((w) => [w.id, w.left]));
+    // 창 목록에는 다른 모니터의 창도 있음. 거기 앉은 것은 안 보임
+    const onScreen = tops.map((s) => ({ ...s, l: Math.max(0, s.l), r: Math.min(innerWidth, s.r) })).filter((s) => s.r - s.l >= 80 && s.y < innerHeight);
+    const room = 방.getBoundingClientRect();
+    const box = 아이콘모드 ? ntIcon.getBoundingClientRect() : body3d?.screenBox?.() ?? room;
+    return {
+      w: innerWidth, h: innerHeight, floor,
+      windows: 창들.filter((w) => w.right > 0 && w.left < innerWidth && w.bottom > 0 && w.top < innerHeight).map((w) => ({ id: w.id, l: w.left, r: w.right, t: w.top, b: w.bottom })),
+      ledges: [
+        ...onScreen.map((s) => ({ id: s.id, l: s.l, r: s.r, y: s.y, base: base.get(s.id), window: true })),
+        { id: 'floor', l: 0, r: innerWidth, y: floor, base: 0, window: false },
+      ],
+      yon: {
+        x: box.x, y: box.y, w: box.width, h: box.height,
+        handX: 아이콘모드 ? box.x + box.width / 2 : room.x + room.width * 0.6,
+        handY: 아이콘모드 ? box.y : room.y + room.height * 0.66,
+      },
+      mouse: 커서,
+      hour: now.getHours(), minute: now.getMinutes(), second: now.getSeconds(), month: now.getMonth() + 1, day: now.getDate(), weekday: now.getDay(),
+    };
+  }
+
+  /** 마법진을 펼 자리. 몸 가운데, 아이콘 모드면 아이콘 둘레 */
+  function 마법진자리() {
+    if (아이콘모드) {
+      const r = ntIcon.getBoundingClientRect();
+      return { host: document.body, x: r.x + r.width / 2, y: r.y + r.height / 2, r: 62, hand: { x: 0, y: 0 } };
+    }
+    const w = 방.offsetWidth;
+    const h = 방.offsetHeight;
+    if (h === 0) return null;
+    const r = Math.min(h, w) * 0.47;
+    // 위쪽에 새긴 이름이 모자에 안 가리는 높이. 바닥에 서 있으면 원 아래가 화면 밖으로 안 나갈 만큼
+    const y = Math.min(h * 0.43, innerHeight - 4 - 방.getBoundingClientRect().top - r);
+    return { host: 방, x: w / 2, y, r, hand: { x: w * 0.1, y: h * 0.66 - y } };
+  }
+
+  /** 짓는 동안 (casting), 삐끗 (slip), 걸기 (cast), 그만 (null) */
+  function 시전자세(무엇) {
+    if (무엇 === 'slip') { if (!fall.active) body3d?.setMood('castSlip'); return; }
+    if (무엇 === 'casting') {
+      stopRoam();
+      endActivity();
+      // 치고 있는 글이 없으면 대화창을 접음. 마법진을 가림
+      if (text.value === '') { chatOpen = false; render(); }
+      if (!fall.active) body3d?.setMood('castEnter');
+      return;
+    }
+    if (fall.active) return;
+    if (무엇 === 'cast') { stopRoam(); endActivity(); }
+    body3d?.setMood(무엇 === 'cast' ? 'castShoot' : 'castExit');
+    roam.nextAt = Date.now() + 8000;
+  }
+
+  /* 아이콘에서 잠깐 나와 마법을 짓고 도로 들어감. 고른 모드는 그대로. 아이콘 옆에 서고 들어갈 때 원래 자리로 되돌림 */
+  let 나오기전 = null;
+  function 잠깐나오기(나옴) {
+    if (나옴) {
+      const icon = ntIcon.getBoundingClientRect();
+      나오기전 = { x: 방자리.x, y: 방자리.y };
+      아이콘모드켜기(false, true);
+      const w = 방.offsetWidth;
+      const h = 방.offsetHeight;
+      방자리.x = Math.min(innerWidth - w * 0.45, Math.max(w * 0.45, icon.x + icon.width / 2));
+      방자리.y = Math.min(innerHeight - h, icon.y + icon.height / 2 - h * 0.6);
+      방자리적용();
+      // 튀어나오는 동안은 몸을 재면 작게 나옴. 다 커진 뒤에 발을 바닥에 맞추고 중력을 켬
+      fall.blockedUntil = Date.now() + 500;
+      방.classList.add('hop-out');
+      setTimeout(() => {
+        방.classList.remove('hop-out');
+        const feet = feetBottom();
+        if (feet === null || feet < floorY() - 16) return;
+        방자리.y += floorY() - feet;
+        방자리적용();
+      }, 420);
+      return true;
+    }
+    if (아이콘모드) return true;
+    // 말하는 중, 대화 중, 잡혀 있거나 떨어지는 중, 메뉴를 연 중에는 안 들어감
+    if (chatOpen || grabbed !== null || fall.active || !player.paused || !ring.hidden || !menu.hidden) return false;
+    아이콘모드켜기(true, true);
+    if (나오기전 !== null) [방자리.x, 방자리.y] = [나오기전.x, 나오기전.y];
+    방자리적용();
+    return true;
+  }
+
+  /** 마법이 만질 수 있는 자리인가. 메뉴, 카드, 몸이 먼저 */
+  function 빈자리(x, y, target) {
+    if (target instanceof Element && target.closest('.menu, .ring, .talk, .sheet, .ask, .nt-dock, .nt-board, .nt-toast, .nt-icon, .nt-wand') !== null) return false;
+    const inside = (b) => x >= b[0] && y >= b[1] && x <= b[0] + b[2] && y <= b[1] + b[3];
+    const body = 아이콘모드 ? null : body3d?.screenBox?.() ?? null;
+    if (body !== null && inside([body.x, body.y, body.width, body.height])) return false;
+    return !pets.some((p) => { const b = p.hitBox(); return b ? inside(b) : false; });
+  }
+
+  async function 마법준비() {
+    const [{ Magic }, { MagicPanel }] = await Promise.all([import('/magic-page.js'), import('/magic-panel.js')]);
+    const post = async (path, body) => {
+      try {
+        return await (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+      } catch (e) {
+        return { ok: false, why: `서버가 답이 없다: ${e?.message ?? e}` };
+      }
+    };
+    // 액자 안에서 도는 엔진. 한 번 받아 두고, 못 받았으면 다음에 다시
+    let runtime = null;
+    const upkeep = { timer: null };
+    magic = new Magic({
+      layer: document.getElementById('spells'),
+      newFrame: () => {
+        const el = document.createElement('iframe');
+        el.sandbox = 'allow-scripts';
+        el.src = '/magic/frame';
+        return el;
+      },
+      runtime: () => {
+        runtime ??= fetch('/spell-runtime.js').then((r) => { if (!r.ok) throw new Error(`엔진을 못 받았다 (${r.status})`); return r.text(); }).catch((e) => { runtime = null; throw e; });
+        return runtime;
+      },
+      world: 마법세상,
+      look: () => refreshSurfaces(true),
+      circleAt: 마법진자리,
+      pose: 시전자세,
+      doing: (글) => { 시전중 = 글; 그리기(글 === '' ? '' : '✨', 글); },
+      isIcon: () => 아이콘모드,
+      step: 잠깐나오기,
+      free: 빈자리,
+      hold: (잡음) => { 끄는중 = 잡음; 끌기마지막 = Date.now(); document.documentElement.classList.toggle('holding-spell', 잡음); reportHitAreas(); },
+      cursor: (on) => { window.__TAURI__?.core.invoke('watch_cursor', { on }).catch(() => { /* 옛 창 프로그램. 누를 자리 위의 커서만 앎 */ }); },
+      post,
+      on: {
+        say: (line) => { append('동반자 (혼잣말)', line, 'them alone', true); 새말(); say(line); },
+        act: (이름) => {
+          if (아이콘모드 || 시전중 !== '' || fall.active || grabbed !== null || body3d === null) return;
+          stopRoam();
+          endActivity();
+          if (이름 === 'dance') startDance();
+          else if (이름 === 'sit') startSit();
+          else if (이름 === 'startle') body3d.setMood('poked');
+        },
+        tempo: (k) => { 몸빠르기 = k; body3d?.setTempo(k); },
+        failed: (까닭) => 안됐다(`마법이 안 됐다. ${까닭}`),
+        book: () => 마법판.touch(),
+        live: () => {
+          마법판.touch();
+          // 걸려 있거나 짓는 동안은 창과 누를 자리를 자주 봄. 끝나면 도로 느리게
+          if (magic.busy && upkeep.timer === null) {
+            void refreshSurfaces();
+            upkeep.timer = setInterval(() => { void refreshSurfaces(); if (magic.live.length > 0) reportHitAreas(); }, 100);
+          } else if (!magic.busy && upkeep.timer !== null) {
+            clearInterval(upkeep.timer);
+            upkeep.timer = null;
+            reportHitAreas();
+          }
+        },
+      },
+    });
+    마법판 = new MagicPanel({
+      root: menu.querySelector('.menu-page[data-page="magic"]'),
+      magic, post, icons: 아이콘채우기,
+      changed: 판안으로,
+      wished: closeMenu,
+      ready: () => 귀띔('magic'),
+    });
+    menu.querySelector('.menu-rail button[data-page="magic"]').hidden = false;
+    신호받기(); // 이제 무대라고 알림
+
+    /* 대화창의 지팡이. 적은 글이 있으면 그대로 소원, 없으면 마법 탭 */
+    const wand = document.getElementById('wand');
+    wand.hidden = false;
+    wand.addEventListener('click', async () => {
+      const wish = text.value.trim();
+      if (wish === '') { 몸옆판('magic'); return; }
+      text.value = '';
+      append('나', wish, 'me');
+      const got = await post('/magic/wish', { text: wish });
+      if (got.ok !== true) 안됐다(`마법이 안 됐다. ${got.why}`);
+    });
+
+    /* 아이콘에 커서를 올리면 옆에 지팡이. 떠나고 잠깐 뒤에 숨음 */
+    const ntWand = document.getElementById('ntWand');
+    let 숨길때 = null;
+    const 보이기 = () => {
+      clearTimeout(숨길때);
+      if (!아이콘모드 || !ring.hidden || !menu.hidden || ntDrag !== null) return;
+      const r = ntIcon.getBoundingClientRect();
+      ntWand.style.left = `${r.x + r.width / 2 > 60 ? r.x - 24 : r.right - 10}px`;
+      ntWand.style.top = `${r.y > 40 ? r.y - 14 : r.bottom - 18}px`;
+      if (!ntWand.hidden) return;
+      ntWand.hidden = false;
+      reportHitAreas();
+    };
+    const 숨기기 = (ms) => {
+      clearTimeout(숨길때);
+      숨길때 = setTimeout(() => { ntWand.hidden = true; reportHitAreas(); }, ms);
+    };
+    for (const el of [ntIcon, ntWand]) {
+      el.addEventListener('pointerenter', 보이기);
+      el.addEventListener('pointerleave', () => 숨기기(500));
+    }
+    ntIcon.addEventListener('pointerdown', () => 숨기기(0));
+    ntWand.addEventListener('click', () => { 숨기기(0); 몸옆판('magic'); });
+    귀띔한때.magic = 0;
+  }
+  if (전체화면 && !pageSurface) 마법준비().catch((e) => tell(`마법을 못 불렀다: ${e && e.message ? e.message : e}`));
 
   loadHistory();
   render();

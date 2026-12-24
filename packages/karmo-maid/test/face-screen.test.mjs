@@ -502,6 +502,57 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.close();
     });
 
+    await t.test('흘러나오던 말이 딴말로 바뀌면 처음부터 다시 읽는다. "아직 안" 이 잘리고 "적었어" 만 들렸다', async () => {
+      const page = await openWindow();
+      const read = [];
+      await page.route('**/voice?**', (route) => {
+        read.push(new URL(route.request().url()).searchParams.get('text'));
+        return route.fulfill({ status: 404, body: '' });
+      });
+      // 시험 서버에는 목소리가 없어 창이 서버에 소리를 안 청함. 하나 있는 것으로
+      await page.evaluate(() => { serverVoices = [{ id: 'x', name: 'x' }]; });
+      const answer = async (streamed, final) => {
+        read.length = 0;
+        for (let n = 4; n < streamed.length + 4; n += 4) body.voice.partial('', streamed.slice(0, n), 'web');
+        await page.waitForTimeout(200);
+        const shown = await page.locator('.line.them .what').last().innerText();
+        body.voice.speak({ text: final, channel: 'web', at: Date.now() });
+        await page.waitForTimeout(600);
+        return { shown, read: read.join(' ') };
+      };
+      const changed = await answer('응, 적어 뒀어. 걱정 마.', '아니, 아직 안 적었어. 뭐라고 적을까?');
+      assert.ok(changed.read.endsWith('아니, 아직 안 적었어. 뭐라고 적을까?'), changed.read);
+      // 말 앞의 얼굴 표는 안 보이고, 그 길이만큼 뒷말이 잘리지도 않는다
+      const marked = await answer('[졸림] 어제는 좀 늦게 잤어. 그래서 지금 졸려 죽겠는데', '[졸림] 어제는 좀 늦게 잤어. 그래서 지금 졸려 죽겠는데');
+      assert.equal(marked.shown.includes('['), false, marked.shown);
+      assert.equal(marked.read, '어제는 좀 늦게 잤어. 그래서 지금 졸려 죽겠는데');
+      await page.close();
+    });
+
+    await t.test('바깥 주소의 그림은 열지 않고 글자로 둔다. 여는 것만으로 주소에 실린 말이 바깥으로 나갔다', async () => {
+      const page = await openWindow();
+      const asked = [];
+      page.on('request', (r) => { if (!r.url().startsWith(url2) && !/^(data|blob):/.test(r.url())) asked.push(r.url()); });
+      const seen = await page.evaluate(() => {
+        const line = (text) => { append('동반자', text, 'them'); const el = [...document.querySelectorAll('.line .what')].at(-1); return [el.querySelectorAll('img').length, el.textContent]; };
+        return [
+          line('이거 봐 ![한 장](http://127.0.0.1:9/a.png?q=secret) 어때'),
+          line('![한 장](//127.0.0.1:9/b.png)'),
+          line('여기 ![미리보기](data:image/gif;base64,R0lGODlhAQABAAAAACw=)'),
+          line('![얼굴](/icon.png)'),
+        ];
+      });
+      await page.waitForTimeout(300);
+      assert.deepEqual(seen, [
+        [0, '이거 봐 ![한 장](http://127.0.0.1:9/a.png?q=secret) 어때'],
+        [0, '![한 장](//127.0.0.1:9/b.png)'],
+        [1, '여기 '],
+        [1, ''],
+      ]);
+      assert.deepEqual(asked, []);
+      await page.close();
+    });
+
     await t.test('창을 여는 것만으로 터지는 자리가 없다. body3d 가 TDZ 로 터지던 자리', () => {
       assert.deepEqual(consoleMask, [], `창이 열리다 터졌다: ${consoleMask.join(', ')}`);
     });

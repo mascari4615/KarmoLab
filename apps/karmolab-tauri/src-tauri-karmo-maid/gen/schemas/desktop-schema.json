@@ -249,6 +249,12 @@
           "markdownDescription": "Enables the voice_stop_all command without any pre-configured scope."
         },
         {
+          "description": "Enables the watch_cursor command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-watch-cursor",
+          "markdownDescription": "Enables the watch_cursor command without any pre-configured scope."
+        },
+        {
           "description": "Denies the hop_monitor command without any pre-configured scope.",
           "type": "string",
           "const": "deny-hop-monitor",
@@ -319,6 +325,12 @@
           "type": "string",
           "const": "deny-voice-stop-all",
           "markdownDescription": "Denies the voice_stop_all command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the watch_cursor command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-watch-cursor",
+          "markdownDescription": "Denies the watch_cursor command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

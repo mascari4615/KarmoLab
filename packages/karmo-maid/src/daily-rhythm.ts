@@ -18,7 +18,7 @@ export interface RhythmOptions { eveningOn: boolean; diaryOn: boolean; eveningHo
 
 const KST = 'Asia/Seoul';
 export const kstDay = (at: Date): string => at.toLocaleDateString('en-CA', { timeZone: KST });
-const kstHour = (at: Date): number => Number(at.toLocaleTimeString('en-GB', { timeZone: KST, hour: '2-digit', hour12: false }).slice(0, 2)) % 24;
+export const kstHour = (at: Date): number => Number(at.toLocaleTimeString('en-GB', { timeZone: KST, hour: '2-digit', hour12: false }).slice(0, 2)) % 24;
 
 /**
  * 지금 건넬 카드. 자기 전 시각부터 자정까지는 한 줄 질문, 그 앞 저녁 시간은 브리핑
