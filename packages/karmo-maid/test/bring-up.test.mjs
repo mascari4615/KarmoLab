@@ -23,9 +23,9 @@ test('한창일 때는 안 꺼낸다. 끼어드는 건 방해다', () => {
   assert.match(topicSkipReason({ ...base, cooling: false }), /안 식었다/);
 });
 
-test('물어본 turn 에는 안 꺼낸다. 물음을 두고 딴 얘기는 회피다', () => {
+test('물어본 차례에는 안 꺼낸다. 물음을 두고 딴 얘기는 회피다', () => {
   assert.equal(topicFirst({ ...base, askedTurn: true }), null);
-  assert.match(topicSkipReason({ ...base, askedTurn: true }), /물어본 turn/);
+  assert.match(topicSkipReason({ ...base, askedTurn: true }), /물어본 차례/);
 });
 
 test('한두 번 밀린 건 안 꺼낸다. 그냥 아무 말이나 하는 게 된다', () => {
