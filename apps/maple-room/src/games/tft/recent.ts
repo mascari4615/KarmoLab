@@ -61,6 +61,9 @@ export const emptyRecent = (todo = 0): RecentLog => ({ games: [], seen: [], casu
 
 export const knowsGame = (log: RecentLog, id: string): boolean => log.games.some((g) => g.id === id && g.s !== undefined) || log.seen.includes(id) || !!log.casual?.some((g) => g.id === id);
 
+/** 저장한 판 중 가장 새 판의 시각. 없으면 0 */
+export const newestAt = (log?: RecentLog): number => Math.max(log?.games[0]?.at ?? 0, log?.casual?.[0]?.at ?? 0);
+
 export function addRecent(log: RecentLog, game: CheckedGame): void {
   if (knowsGame(log, game.id)) return;
   if (game.p === null) {

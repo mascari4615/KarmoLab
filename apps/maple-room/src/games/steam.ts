@@ -186,7 +186,9 @@ export function createSteamAdapter(o: SteamOptions): PlayAdapter {
       } else {
         const list = (games as OwnedGame[]).filter((g) => Number.isInteger(g.appid)).sort((a, b) => (b.playtime_forever ?? 0) - (a.playtime_forever ?? 0));
         const days = old?.days ?? [];
-        const grew = list.map((g): [string, number] => [String(g.appid), (g.playtime_forever ?? 0) - (old?.games[g.appid]?.[1] ?? 0)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]);
+        // 많이 가진 사람은 위쪽 KEEP_GAMES 개만 남김. 그 밖의 게임은 앞 시간을 모르므로 는 것으로 안 침
+        const known = (app: number) => !old || old.owned <= KEEP_GAMES || old.games[app] !== undefined;
+        const grew = list.filter((g) => known(g.appid)).map((g): [string, number] => [String(g.appid), (g.playtime_forever ?? 0) - (old?.games[g.appid]?.[1] ?? 0)]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]);
         const sum = grew.reduce((n, [, m]) => n + m, 0), since = old?.moved ?? old?.at ?? 0;
         let left = Math.ceil((now() - since) / 60_000);
         // 처음, 비공개였던 동안, 오래 못 받은 동안, 지난 시간의 두 배가 넘게 는 것 (시간을 막 공개함) 은 그날 한 것으로 안 침
