@@ -175,6 +175,8 @@
   "user.t169": "いままで積んだもの、お見せしますね〜",
   "user.t170": "まだ誰も",
   "user.t171": "<p style=\"font-size:var(--font-size-sm);color:var(--text-secondary);margin:0;\">まだ記録がありません。プランナーで今日の完了を押してみてください。</p>",
+  "user.t172": "復旧コードを新規発行",
+  "user.t173": "パスキーを削除",
   "user.revoked": "{n}か所を切りました",
   "user.codesLeft": "残り{n}枚",
   "user.codeValid": "{code} (5分)",

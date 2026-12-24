@@ -18,6 +18,8 @@ export interface Limits {
   recovery: FailureLimit;
   link: FailureLimit;
   passkey: FailureLimit;
+  /** 디스코드가 거절한 횟수. 답을 기다리는 것도 셈 (한꺼번에 보내는 것까지 막음) */
+  discord: FailureLimit;
 }
 
 const MINUTE = 60 * 1000;
@@ -25,6 +27,7 @@ export const createLimits = (now: () => number): Limits => ({
   recovery: new FailureLimit({ windowMs: 60 * MINUTE, perClient: 10, shortGlobal: 100 }, now),
   link: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 10, shortGlobal: 50 }, now),
   passkey: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 20 }, now),
+  discord: new FailureLimit({ windowMs: 15 * MINUTE, perClient: 30 }, now),
 });
 
 /** 상한에 걸린 상대면 429 로 답하고 true */

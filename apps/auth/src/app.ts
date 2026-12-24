@@ -9,6 +9,9 @@ import { loginRoutes } from './routes/login.ts';
 import { meRoutes } from './routes/me.ts';
 import { ticketRoutes } from './routes/ticket.ts';
 
+/** 끝내지 않은 로그인의 쿠키가 쌓여도 431 로 막히지 않게. Node 기본은 16KB */
+const HEADER_MAX = 64 * 1024;
+
 function match(routes: Route[], method: string, pathname: string): { route: Route; param: string } | null {
   for (const route of routes) {
     if (route.method !== method) continue;
@@ -29,13 +32,14 @@ export function createPublicServer(deps: Deps): http.Server {
   const limits = createLimits(deps.store.now);
   const routes = [...loginRoutes(deps, limits), ...meRoutes(deps, limits), ...ticketRoutes(deps)];
 
-  return http.createServer(async (req, res) => {
+  return http.createServer({ maxHeaderSize: HEADER_MAX }, async (req, res) => {
     try {
-      const url = new URL(req.url ?? '/', 'http://auth.local');
+      const url = URL.parse(req.url ?? '/', 'http://auth.local');
       const method = req.method ?? 'GET';
-      if (method === 'GET' && url.pathname === '/healthz') return health(deps, res);
+      if (method === 'GET' && url?.pathname === '/healthz') return health(deps, res);
 
       res.setHeader(REQUEST_ID_HEADER, crypto.randomBytes(4).toString('hex'));
+      if (!url) return sendJson(res, 400, { error: 'bad_request' });
       res.setHeader('Vary', 'Origin');
       const origin = req.headers.origin ?? '';
       const originOk = allowed(origin, url.pathname);
