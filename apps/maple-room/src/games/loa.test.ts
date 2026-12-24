@@ -16,7 +16,7 @@ const T0 = Date.parse('2026-12-20T12:00:00+09:00'), HOUR = 3600e3;
 const IMAGE = `https://cdn-lostark.game.onstove.com/armory/7/${'A'.repeat(64)}.jpg?v=20261220040628`;
 
 function world() {
-  const w = { now: T0, status: 200, siblings: 200, mate: '부캐', urls: [] as string[], auth: '', waited: 0, chars: { 가나: ['1,700.00', 200], 다라: ['1,680.83', 150] } as Record<string, [string, number]> };
+  const w = { now: T0, status: 200, siblings: 200, mate: '부캐', urls: [] as string[], auth: '', waited: 0, chars: { '가나': ['1,700.00', 200], '다라': ['1,680.83', 150] } as Record<string, [string, number]> };
   const loa = createLoaAdapter({
     meter: new RiotMeter(10_000, () => w.now), now: () => w.now, apiKey: () => 'jwt',
     wait: async (ms) => { w.waited += 1; w.now += ms; },
@@ -62,7 +62,7 @@ it('갱신: 새벽 6시까지는 어제, 원정대를 못 받으면 다음에 �
   const { w, store, code, refresh, members } = world();
   await store.addMember(code, '가나', 'loa');
   w.now = Date.parse('2026-12-21T05:30:00+09:00');
-  w.chars.가나 = ['1,705.00', 200];
+  w.chars['가나'] = ['1,705.00', 200];
   w.siblings = 500;
   await refresh();
   assert.deepEqual(members()[0]!.series.map((p) => p.lv), [1700]);
@@ -72,7 +72,7 @@ it('갱신: 새벽 6시까지는 어제, 원정대를 못 받으면 다음에 �
   assert.deepEqual(members()[0]!.series.map((p) => [p.d, p.lv]), [['2026-12-20', 1705]]);
   assert.equal(members()[0]!.loa!.roster.length, 2);
   w.now += HOUR;
-  w.chars.가나 = ['1,710.00', 201];
+  w.chars['가나'] = ['1,710.00', 201];
   await refresh();
   assert.deepEqual(members()[0]!.series.map((p) => [p.d, p.lv]), [['2026-12-20', 1705], ['2026-12-21', 1710]]);
 });
@@ -81,7 +81,7 @@ it('원정대 레벨이 줄면 다른 사람: 기록을 안 섞고, 뺐다 다�
   const { w, store, code, refresh, members } = world();
   await store.addMember(code, '가나', 'loa');
   w.now += 24 * HOUR;
-  w.chars.가나 = ['1,500.00', 40];
+  w.chars['가나'] = ['1,500.00', 40];
   await refresh();
   assert.deepEqual([members()[0]!.series.length, members()[0]!.series[0]!.lv, store.getRoom(code)!.runs!.loa!.lastRun!.failed], [1, 1700, 1]);
   members()[0]!.hidden = true;
@@ -93,7 +93,7 @@ it('원정대 레벨이 더 높아도 다른 캐릭터가 하나도 안 겹치�
   const { w, store, code, refresh, members } = world();
   await store.addMember(code, '가나', 'loa');
   w.now += 24 * HOUR;
-  w.chars.가나 = ['1,500.00', 300];
+  w.chars['가나'] = ['1,500.00', 300];
   w.mate = '남의부캐';
   await refresh();
   assert.deepEqual([members()[0]!.series.map((p) => p.lv), store.getRoom(code)!.runs!.loa!.lastRun!.failed], [[1700], 1]);
@@ -102,7 +102,7 @@ it('원정대 레벨이 더 높아도 다른 캐릭터가 하나도 안 겹치�
 it('갱신을 기다리는 사이 빼도 옛 기록을 안 지움', async () => {
   const { w, store, code, loa, members } = world();
   await store.addMember(code, '가나', 'loa');
-  w.chars.가나 = ['1,500.00', 40];
+  w.chars['가나'] = ['1,500.00', 40];
   const m = members()[0]!, pulling = loa.pull(m, '2026-12-21');
   m.hidden = true;
   assert.equal(await pulling, null);
