@@ -76,7 +76,7 @@ export async function usClick([what, id, e], ui) {
   // 사람을 여닫을 때는 맨 위부터
   if (what === 'who') { ui.scene = ''; addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (what === 'retry') { cur = { key: '', room: '', month: '', data: null }; one = { key: '', of: '', data: null }; }
-  else if (what === 'scene') { ui.scene = id; document.querySelector('.s-hero')?.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+  else if (what === 'scene') { ui.scene = id; document.querySelector('.s-best')?.scrollIntoView({ block: 'center', behavior: 'instant' }); }
   else if (what === 'send') await copy(id, ui);
   else if (what === 'quiet') {
     const x = one.data?.shames.find((y) => y.s === id);
@@ -95,7 +95,7 @@ export async function usClick([what, id, e], ui) {
   ui.force = true;
   render();
   // 누른 단추는 위의 큰 칸이 되어 사라짐
-  if (what === 'scene') document.querySelector('.s-hero')?.focus({ preventScroll: true });
+  if (what === 'scene') document.querySelector('.s-best')?.focus({ preventScroll: true });
 }
 export async function usSubmit(id, ui) {
   const text = (ui.draft?.[id] ?? '').trim(), line = lineOf(id);

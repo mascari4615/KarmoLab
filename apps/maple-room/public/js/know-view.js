@@ -1,6 +1,6 @@
 // 숫자 맞히기, 판에 남기는 한 줄, 「몇 달 전 오늘」 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-know.test.ts). 받기와 보내기는 know.js, 모양은 css/plays.css 의 k-
 // - 재료 = GET /api/rooms/:code/know (src/routes/know.ts). 정답은 화면의 숫자로 가림 (style-view.js sideOf)
-import { esc } from './core.js';
+import { deepHash, esc } from './core.js';
 
 
 /** 답: 낮음, 비슷, 높음 */
@@ -22,7 +22,7 @@ export function guessCard({ game, side, me, ask, know, err }) {
   }).join('');
   const id = next ? `${game}:${side}:${me.id}:${next.i}` : '';
   const quiz = next ? `<div class="k-ask"><p><b>${next.name}</b>, 친구 평균과 견주면?</p><div role="group" aria-label="${next.name}">${SIDES.map((s, p) => `<button type="button" data-key="kn:guess:${esc(id)}:${next.real}:${p}">${s}</button>`).join('')}</div>${alertOf(err, id)}</div>` : '';
-  return `<section class="t-card y-card k-card">${head(know.self === me.id ? '내가 아는 나' : `${esc(me.name)}, 얼마나 아나`, next ? `${done.length + 1}/${list.length}` : `${done.length}개 중 ${done.filter((a) => of(a).mine === of(a).was).length}개 맞힘`)}${quiz}${rows ? `<ul>${rows}</ul>` : ''}</section>`;
+  return `<section class="t-card y-card k-card">${head(know.self === me.id ? '내가 아는 나' : `${esc(me.name)}, 얼마나 아나`, next ? `${done.length + 1}/${list.length}` : `${done.length}개 중 ${done.filter((a) => of(a).mine === of(a).was).length}개 맞힘`, next ? '' : deepHash(game, me.id, { q: side }))}${quiz}${rows ? `<ul>${rows}</ul>` : ''}</section>`;
 }
 
 const TALK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>';

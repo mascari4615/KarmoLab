@@ -1,7 +1,7 @@
 // 고른 친구를 숫자로: 「나다운 숫자」 (네 게임), 「언제 끊나」, 「누구와 있을 때」, 맞히기 (순수 함수, DOM 없음. 시험 src/screen-style.test.ts). 모양은 css/plays.css 의 y-
 // - 재료 = 방 응답의 style, quits (src/derive/style.ts). 칸 순서는 src/games/lol/style.ts 와 src/games/tft/recent.ts 의 y
 // - 숫자는 보이는 친구들과 가장 다른 것 셋만. 판마다 들쭉날쭉한 것보다 뚜렷하게 다를 때만 말함
-import { colorOf, esc } from './core.js';
+import { colorOf, deepHash, esc } from './core.js';
 import { dailyGains, face, head } from './home-view.js';
 import { md } from './format.js';
 import { kstToday } from './tftrecent.js';
@@ -82,14 +82,14 @@ export function quitSide({ won: [w, a], lost: [l, b] }) {
   return z >= 2 ? 'won' : z <= -2 ? 'lost' : Math.abs(a / w - b / l) <= ALIKE ? 'even' : '';
 }
 
-function quitCard(quits, people, me, words) {
+function quitCard(game, quits, people, me, words) {
   const mine = quits[me.id];
   if (!mine) return '';
   const rate = ([n, k]) => (n >= EACH ? (k / n) * 100 : null), of = (get) => people.flatMap((m) => { const v = quits[m.id] && get(quits[m.id]); return v == null || Number.isNaN(v) ? [] : [{ m, v }]; });
   const rows = [['한 번 앉으면', (v) => `${one(v)}판`, (q) => q.games / q.sits], [words.rows[0], pct, (q) => rate(q.won)], [words.rows[1], pct, (q) => rate(q.lost)]]
     .flatMap(([name, say, get]) => { const v = get(mine); return v == null ? [] : [row({ name, say, of: of(get), v }, me)]; }).join('');
   const lead = words[quitSide(mine)] ?? '';
-  return `<section class="t-card y-card">${head('언제 끊나', `모든 판, ${words.gap} 쉬면 끊은 것`)}${lead ? `<p class="y-lead">${lead}</p>` : ''}<ul>${rows}</ul><p class="y-most">가장 길게 앉은 때는 <b>${mine.most}판</b></p></section>`;
+  return `<section class="t-card y-card">${head('언제 끊나', `모든 판, ${words.gap} 쉬면 끊은 것`, deepHash(game, me.id))}${lead ? `<p class="y-lead">${lead}</p>` : ''}<ul>${rows}</ul><p class="y-most">가장 길게 앉은 때는 <b>${mine.most}판</b></p></section>`;
 }
 
 /** 이긴 뒤, 진 뒤 줄의 이름과 어느 쪽인지 말하는 글 */
@@ -120,7 +120,7 @@ function whoCard(game, side, style, people, me, o) {
   const enough = mine.n >= o.least, list = enough ? traits(metrics, style, people, me) : [], moved = shifted(metrics, o.shift);
   const body = !enough ? `<p class="y-most">${o.name}${o.least}${o.unit}부터 나옴, 지금 ${mine.n}${o.unit}</p>` : list.length ? `<ul>${list.map((t) => row(t, me)).join('')}</ul>` : '<p class="y-most">친구들과 뚜렷하게 다른 숫자 없음</p>';
   const change = moved ? `<div class="y-shift"><h3>예전과 달라진 것</h3><p><b>${moved.name}</b><span>${moved.say(moved.a)}${TO}<strong>${moved.say(moved.b)}</strong></span></p><small>${kday(o.shift.at)} 전과 그 뒤의 평균</small></div>` : '';
-  const card = `<section class="t-card y-card">${head(`${esc(me.name)}다운 숫자`, `${o.name}${mine.n}${o.unit}, 친구들과 가장 다른 것`)}${body}${change}</section>`;
+  const card = `<section class="t-card y-card">${head(`${esc(me.name)}다운 숫자`, `${o.name}${mine.n}${o.unit}, 친구들과 가장 다른 것`, deepHash(game, me.id, { q: side }))}${body}${change}</section>`;
   // 위에서 이미 보인 칸은 묻지 않음
   const ask = metrics.flatMap((m, i) => { const real = list.some((t) => t.i === i || t.group === (m[3] ?? m[0])) ? null : sideOf(m, i, style, people, me); return real === null ? [] : [{ i, name: m[0], say: m[1], real, v: mine.v[i][0], avg: mean(people.flatMap((p) => (p !== me && style[p.id]?.v[i] ? [style[p.id].v[i][0]] : []))) }]; });
   return { card, guess: enough && o.know ? guessCard({ game, side, me, ask, know: o.know, err: o.err }) : '' };
@@ -133,7 +133,7 @@ export function companyCard(game, rows, people, me, name) {
   const list = (rows ?? []).filter(([id, i, a, , b]) => { const ok = by.has(id) && id !== me.id && !used.has(id) && Math.abs(a - b) >= metrics[i][2]; if (ok) used.add(id); return ok; }).slice(0, COMPANY_SHOWN);
   if (!list.length) return '';
   const how = game === 'tft' ? '같은 판에 있으면' : '같은 편이면';
-  return `<section class="t-card y-card">${head('누구와 있을 때 달라지나', `${name}${how}`)}<ul class="y-with">${list.map(([id, i, a, n, b]) => { const [what, say] = metrics[i], m = by.get(id); return `<li>${face(m)}<div><b>${esc(m.name)}</b><small>${what}, 같이 한 ${n}판</small></div><p><strong>${say(a)}</strong><small>없으면 ${say(b)}</small></p></li>`; }).join('')}</ul></section>`;
+  return `<section class="t-card y-card">${head('누구와 있을 때 달라지나', `${name}${how}`, deepHash(game, me.id))}<ul class="y-with">${list.map(([id, i, a, n, b]) => { const [what, say] = metrics[i], m = by.get(id); return `<li>${face(m)}<div><b>${esc(m.name)}</b><small>${what}, 같이 한 ${n}판</small></div><p><strong>${say(a)}</strong><small>없으면 ${say(b)}</small></p></li>`; }).join('')}</ul></section>`;
 }
 
 /** 왼쪽과 오른쪽 두 줄로 따로 쌓음. 한쪽 카드가 짧아도 빈 상자가 안 늘어나게 */
@@ -148,7 +148,7 @@ export function styleCards(game, x, people, me, kind = '', know = null, wrong = 
   const pick = (box) => (side === null ? {} : side ? box?.[side] ?? {} : box ?? {});
   const name = side === 'aram' ? '칼바람 ' : side === 'rift' ? '협곡 ' : '랭크와 일반 ';
   const { card, guess } = whoCard(game, side ?? '', pick(x.style), people, me, { name, unit: '판', least: LEAST, shift: pick(x.shift)[me.id], know, err: wrong });
-  const more = [quitCard(x.quits ?? {}, people, me, WORDS[game]), companyCard(game, pick(x.company)[me.id], people, me, name)].filter(Boolean);
+  const more = [quitCard(game, x.quits ?? {}, people, me, WORDS[game]), companyCard(game, pick(x.company)[me.id], people, me, name)].filter(Boolean);
   return more.length ? grid([card, guess], more) : grid([card], [guess]);
 }
 

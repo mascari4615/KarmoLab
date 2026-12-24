@@ -2,7 +2,7 @@
 // - 재료 = GET /api/rooms/:code/crew 의 stories, GET /api/rooms/:code/crew/who (src/crew-stories.ts)
 // - 이야깃거리 = 맨 앞 하나는 크게, 댓글을 펼친 채로. 나머지는 세 칸씩. 조용하면 있는 만큼만
 // - 명장면 = 고른 것 하나가 큰 그림, 나머지는 아래 줄. 흑역사 끄기는 본인 확인한 사람에게만
-import { code, esc, roomHash, usAsk } from './core.js';
+import { code, deepHash, esc, roomHash, usAsk } from './core.js';
 import { ago, eok, num } from './format.js';
 import { TABLE } from './games.js';
 import { josa, ME } from './home-view.js';
@@ -40,7 +40,7 @@ export const storyLink = (id, d, x) => `${location.origin}${location.pathname}#$
 export const whoLink = (d) => `${location.origin}${location.pathname}#${code()}?who=${d.people.find((p) => p.id === d.id).members[0]}${d.when.month ? `&p=${d.when.month}` : d.when.week ? '&p=week' : ''}`;
 export const whoHash = (member, p) => `${roomHash()}?who=${member}${p ? `&p=${p}` : ''}`;
 
-const sendButton = (key, on) => `<button type="button" class="s-send" data-key="${key}">${SEND}${on ? '복사됨' : '보내기'}</button>`;
+export const sendButton = (key, on) => `<button type="button" class="s-send" data-key="${key}">${SEND}${on ? '복사됨' : '보내기'}</button>`;
 /** 그림: 챔피언이나 게임, 메이플은 그 캐릭터, 없으면 얼굴 */
 function art(x, ids, kit) {
   if (x.vsArt && x.art) return `<img src="${esc(x.art)}" alt=""><img class="vs" src="${esc(x.vsArt)}" alt="">`;
@@ -83,7 +83,7 @@ function board(x, d, kit) {
   const g = x.game;
   if (!g || g.list.length < 2) return '';
   const side = g.list[0].t;
-  return `<ul class="s-game" aria-label="같이 있던 친구">${g.list.map((p) => `<li${p.id === d.id ? ' class="me"' : ''}>${p.art ? `<img src="${esc(p.art)}" alt="${esc(p.of ?? '')}">` : kit.face(p.id)}<div><b>${esc(kit.name(p.id))}</b><span>${p.k} / ${p.d} / ${p.a}</span><small>${p.t === side ? `피해 ${p.dr}등` : '상대 편'}</small></div></li>`).join('')}</ul>`;
+  return `<ul class="s-seats" aria-label="같이 있던 친구">${g.list.map((p) => `<li${p.id === d.id ? ' class="me"' : ''}>${p.art ? `<img src="${esc(p.art)}" alt="${esc(p.of ?? '')}">` : kit.face(p.id)}<div><b>${esc(kit.name(p.id))}</b><span>${p.k} / ${p.d} / ${p.a}</span><small>${p.t === side ? `피해 ${p.dr}등` : '상대 편'}</small></div></li>`).join('')}</ul>`;
 }
 
 /** 한 사람. mine = 내가 고른 나의 멤버 id */
@@ -96,8 +96,9 @@ export function whoPage(d, ui, mine, kit) {
   const say = (x) => SCENE[x.k](x, kit.name).map(esc), top = '<i class="s-top">방 최고</i>';
   const hero = !pick ? '<p class="h-in u-none">이 기간 기록 없음</p>' : (() => {
     const [big, title, sub] = say(pick), g = pick.game, own1 = g?.list.find((p) => p.id === d.id);
-    return `<div class="s-hero" tabindex="-1">${art(pick, [d.id], kit)}<div class="h-in"><strong>${big}</strong><b>${title}${pick.top ? top : ''}</b><p>${g ? esc(says(`${day(pick.d)} ${clock(g.at)}`, QUEUE[g.q], pick.of, `${own1.k}킬 ${own1.d}데스 ${own1.a}어시`, `${Math.round(g.s / 60)}분`, g.won ? '이김' : '짐')) : sub}</p></div></div>`;
+    return `<div class="s-best" tabindex="-1">${art(pick, [d.id], kit)}<div class="h-in"><strong>${big}</strong><b>${title}${pick.top ? top : ''}</b><p>${g ? esc(says(`${day(pick.d)} ${clock(g.at)}`, QUEUE[g.q], pick.of, `${own1.k}킬 ${own1.d}데스 ${own1.a}어시`, `${Math.round(g.s / 60)}분`, g.won ? '이김' : '짐')) : sub}</p></div></div>`;
   })();
+  const games = Object.keys(TABLE).flatMap((g) => { const m = me.members.find((id) => d.members[id]?.game === g), to = m && deepHash(g, m, { t: month ?? (week ? 'w' : '') }); return to ? [`<a class="h-btn" href="${esc(to)}" data-key="deep:open"><img src="img/scene/icon-${g}" alt="">${TABLE[g].short} 통계</a>`] : []; });
   const film = rest.length ? `<div class="s-hd"><h2>명장면</h2><small>누르면 위에 크게</small></div><ul class="s-film" style="--n:${Math.max(4, rest.length > 6 ? Math.ceil(rest.length / 2) : rest.length)}">${rest.map((x) => { const [big, title, sub] = say(x); return `<li><button type="button" data-key="us:scene:${x.k}">${art(x.tall ? { ...x, art: x.tall } : x, [d.id], kit)}<span><strong>${big}</strong><b>${title}${x.top ? top : ''}</b><small>${sub}</small></span></button></li>`; }).join('')}</ul>` : '';
   const score = (a, b) => (a === b ? '' : a > b ? '앞섬' : '밀림');
   const friends = d.friends.length ? `<section><div class="s-hd"><h2>친구와 ${own ? '나' : '사이'}</h2></div><table class="s-pals"><thead><tr><th scope="col"><span class="a-sr">친구</span></th><th scope="col">롤, 같은 편일 때 승률</th><th scope="col">롤토체스 맞대결</th></tr></thead><tbody>${d.friends.map((f) => {
@@ -109,5 +110,5 @@ export function whoPage(d, ui, mine, kit) {
     const [big, sub] = SHAME[x.s](x).map(esc);
     return `<li><b>${big}</b><small>${sub}</small>${d.sure ? `<button type="button" role="switch" aria-checked="${!x.quiet}" aria-label="${big} 보이기" data-key="us:quiet:${x.s}"></button>` : ''}</li>`;
   }).join('')}</ul>${ui.err?.id === 'quiet' ? `<p class="u-err" role="alert">${esc(ui.err.text)}</p>` : ''}</section>` : '';
-  return `${titled}${hero}<div class="h-in">${pick ? board(pick, d, kit) : ''}${film}${friends || shames ? `<div class="s-two">${friends}${shames}</div>` : ''}</div>`;
+  return `${titled}${hero}<div class="h-in">${pick ? board(pick, d, kit) : ''}${games.length ? `<div class="s-stat">${games.join('')}</div>` : ''}${film}${friends || shames ? `<div class="s-two">${friends}${shames}</div>` : ''}</div>`;
 }
