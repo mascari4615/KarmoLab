@@ -7,7 +7,7 @@ import { tftTier, tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { faceAvatar, poseOf } from './face.js';
 import { shiftDate } from './dates.js';
-import { ago, big, eok, md, tidy } from './format.js';
+import { ago, eok, md, tidy } from './format.js';
 import { addBlocked, ownerAdds, t } from './games.js';
 import { deepButton, deepLink } from './deep-view.js';
 import { funCards } from './fun-cards.js';
@@ -117,8 +117,6 @@ export function unit([id, star], champs) {
   const up = star > 2 && c?.cost > 3 ? ` up${Math.min(c.cost, 5)}` : '';
   return `<span class="h-un${star > 2 ? ' s3' : ''}${up}" title="${esc(`${name} ${up ? `${c.cost}코스트 ` : ''}${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
 }
-export const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
-  + `${r.u.length ? `<div class="h-us">${r.u.map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
 
 /** 등수 칸 색은 셋: 1등, 4등 안, 그 밖 */
 const place = (p) => `<i class="t-p ${p === 1 ? 'first' : p <= 4 ? 'top' : 'low'}">${p}</i>`;

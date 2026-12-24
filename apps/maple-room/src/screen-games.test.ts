@@ -112,37 +112,25 @@ describe('보이는 이름', () => {
   it('메이플은 그대로', () => {
     assert.equal(g.displayNames('maple', ['a#b']).get('a#b'), 'a#b');
   });
-  it('shortName, shortenText: 롤토체스 방에서만', () => {
+  it('shortenText: 롤토체스 방에서만', () => {
     g.setGame('tft');
     g.setRoomNames('tft', [{ name: '가나다#KR1' }, { name: 'Same#KR1' }, { name: 'same#KR2' }]);
-    assert.equal(g.shortName('가나다#KR1'), '가나다');
-    assert.equal(g.shortName('가나다'), '가나다');
-    assert.equal(g.shortName('모르는#TAG'), '모르는');
     assert.equal(g.shortenText('가나다#KR1 님이 1등'), '가나다 님이 1등');
     g.setGame('maple');
-    assert.equal(g.shortName('가나다#KR1'), '가나다#KR1');
     assert.equal(g.shortenText('가나다#KR1 님이 1등'), '가나다#KR1 님이 1등');
   });
 });
 
 describe('숫자 단위 전환 (format.js)', () => {
   it('메이플: 조, 억 단위와 Lv. 모양 그대로', () => {
-    assert.equal(f.exp('309800000000'), '3,098억');
+    assert.equal(f.eok(3098), '3,098억');
     assert.equal(f.lv(266, 79.234), 'Lv.266 79.23%');
     assert.equal(f.lv(266), 'Lv.266');
   });
-  it('롤토체스: 점수는 LP 한 단위, 음수도 같은 단위, 레벨 글자 없음', () => {
+  it('롤토체스를 보는 중에도 경험치는 억 (「우리」 는 게임을 섞어 보임), 레벨 글자만 없음', () => {
     g.setGame('tft');
-    assert.equal(f.exp('1200'), '1,200LP');
-    assert.equal(f.exp('-8'), '-8LP');
-    assert.equal(f.inUnit('12', ['LP', 1]), '12LP');
-    assert.equal(f.inUnit('0', ['LP', 1]), '0LP');
+    assert.equal(f.eok(3098), '3,098억');
     assert.equal(f.lv(2347), '2347');
-  });
-  it('게임을 되돌리면 메이플 단위', () => {
-    g.setGame('tft');
-    g.setGame('maple');
-    assert.equal(f.exp('309800000000'), '3,098억');
   });
 });
 

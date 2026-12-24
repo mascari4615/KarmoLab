@@ -28,8 +28,6 @@ const MAPLE = {
   refreshFailed: (n) => `넥슨 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '넥슨 기록 받는 중',
   // 숫자 (format.js). 단위 표는 [이름, 크기] 큰 것부터, lv = 레벨 한 모양
-  units: [['조', 1e12], ['억', 1e8], ['만', 1e4], ['', 1]],
-  eokUnits: true,
   lv: (level, pct) => `Lv.${level}${pct == null ? '' : ' ' + pct}`,
   rowMissing: '넥슨에 없는 닉네임',
   rowFail: '넥슨 응답 없음',
@@ -65,8 +63,6 @@ const TFT = {
   refreshFailed: (n) => `Riot 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: 'Riot 기록 받는 중',
   // 순위 점수 = 티어, 단계, LP 를 한 숫자로 (1점 = 1LP). 큰 단위 없음
-  units: [['LP', 1]],
-  eokUnits: false,
   lv: (level) => `${level}`,
   rowMissing: 'Riot 에 없는 Riot ID',
   rowFail: 'Riot 응답 없음',
@@ -106,8 +102,6 @@ const STEAM = {
   warnIdentity: '스팀 계정 확인 필요',
   refreshFailed: (n) => `스팀 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '스팀 기록 받는 중',
-  units: [['분', 1]],
-  eokUnits: false,
   lv: (min) => `${Math.round(min / 60)}시간`,
   rowMissing: '스팀에 없는 계정',
   rowFail: '스팀 응답 없음',
@@ -135,8 +129,6 @@ const LOA = {
   warnIdentity: '캐릭터 확인 필요',
   refreshFailed: (n) => `못 받은 로스트아크 기록 ${n}건 (점검 중이거나 이름이 바뀐 캐릭터)`,
   fetching: '로스트아크 기록 받는 중',
-  units: [['', 1]],
-  eokUnits: false,
   lv: (level) => level.toFixed(2),
   rowMissing: '없거나 전투정보실에 기록이 없음',
   rowFail: '로스트아크 응답 없음',
@@ -335,13 +327,6 @@ export function applyRoomNames(game, members) {
   for (const m of members ?? []) { m.fullName = fullIdOf(m); m.name = roomNames.get(m.fullName) ?? m.name; }
 }
 
-/** 화면에 적을 이름. 메이플은 그대로, 롤토체스는 이름#태그 에서 이름 (표에 없어도 태그를 뗌) */
-export function shortName(name) {
-  if (!isRiot(current)) return name;
-  const s = String(name ?? '');
-  return roomNames.get(s) ?? (s.lastIndexOf('#') > 0 ? s.slice(0, s.lastIndexOf('#')).trim() : s);
-}
-
 /** 서버 문장 안의 전체 id 를 보이는 이름으로 (롤토체스만) */
 export function shortenText(text) {
   if (!isRiot(current) || !roomNames.size) return text;
@@ -349,8 +334,6 @@ export function shortenText(text) {
   for (const [full, shown] of roomNames) if (full !== shown && s.includes(full)) s = s.split(full).join(shown);
   return s;
 }
-
-// ---- 오늘 증가 (부호 있는 글자) ----
 
 // ---- 정적 글자 채우기 (브라우저만) ----
 
