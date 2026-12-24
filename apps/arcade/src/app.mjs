@@ -45,9 +45,15 @@ const now = () => (local ? local.clock - local.from + Math.min(0.1, Math.max(0, 
 const LETTERS = '!(),./0123456789:?m가각간갈감갑값갔강같개거걸게결겹겼경고곧골곱교구귤그근금급기긴김까깍깔깨깼껏꼴꽉꾼꿀끄끊나날내냉넘넣녀년노놔누눌는늘늦니님다달담닷대더던데도된두둘둬뒤뒷드들등딱딸때떡또똑똥라락랑래랭러럭렀려렸례로록료룰르른를름릇리린림링마막만말맞매맨머먹멈메면명모목몰무묵문물밑바박반받발밥방배백버번벙베벽병보복볶볼봇봉봐부분불붓비빈빙빛빠빨빵뻥쁘사살삼상새색생서선셋소속손수순술숨숯스슬시식신실싹싼쏜씀아안앉았앞애액야얀양어억엄없에여연였영오옳와완왔외왼요욕우운원웠위유육으은음의이익인일임있자작잘장재적전점접젓정제져졌조졸주준줍중증지직진집짝쨍쪽찌차찰찼창처천첨쳤초총추춘춰취치친칠침컵켜켠쿵크큼킴탔탕택터톡투튀트튼틀파판팔페편품피하한할해했홍활휴흐흰히힌힘';
 const font = (s) => { for (const w of [700, 900]) document.fonts?.load(`${w} 40px 'Gothic A1'`, s).catch(() => {}); };
 font(LETTERS);
-window.arcadeFont = () => { font(LETTERS); document.fonts?.load("900 40px 'Gothic A1'", LETTERS).then(forget, () => {}); }; // 글꼴이 늦게 오면 그때 한 번 더
-// 동네 간판에 글자가 있어서 글꼴을 기다렸다 만듦. 안 오면 있는 글꼴로
-Promise.race([document.fonts?.load("900 23px 'Gothic A1'", LETTERS), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}).then(boot);
+let cssIn;
+const css = new Promise((ok) => { cssIn = ok; }); // 글꼴 표가 와야 글꼴을 부를 수 있음
+window.arcadeFont = () => { cssIn(); font(LETTERS); document.fonts?.load("900 40px 'Gothic A1'", LETTERS).then(forget, () => {}); }; // 글꼴이 늦게 오면 그때 한 번 더
+if (document.querySelector('link[href*="Gothic"]')?.media !== 'print') cssIn();
+const inked = (s, ms) => Promise.race([css.then(() => document.fonts?.load("900 23px 'Gothic A1'", s)), new Promise((ok) => setTimeout(ok, ms))]).catch(() => {});
+// 간판과 물건에 쓴 글자는 그림으로 굳음. 글꼴을 기다렸다 만듦. 안 오면 있는 글꼴로
+let lettersIn = false;
+inked('달빛편의점라면시원빙수어묵고양이집1234567890+', 2500).then(boot);
+inked(LETTERS, 7000).then(() => { lettersIn = true; });
 
 /* ---------- 받는 말 ---------- */
 function hear(m) {
@@ -757,6 +763,7 @@ function prepare(ms) {
     scene(spare, v.game, fresh(GAMES[v.game], data), 0, data, q.food);
     use(c);
   } else if (mode === 'home' || v.phase === 'lobby') {
+    if (!lettersIn) return;
     if (!warm(Object.keys(WORKS).filter((g) => WORKS[g].d3).sort((a, b) => (b === first) - (a === first)).map((g) => [g, WORKS[g].d3]))) nextPrep = ms + 2000;
     else nextPrep = ms + 350;
   }

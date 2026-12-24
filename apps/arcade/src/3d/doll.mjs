@@ -12,8 +12,15 @@ const INK = '#2f2126';
 const ROSE = '#a87468'; // 살의 그늘
 const WHITE = '#efe9e0';
 
+/** 같은 아이를 장면마다 다시 그리지 않음. 처음 만들 때 그림과 모양을 차례대로 적어 두고 다음부터는 그 차례로 꺼냄 (폰 메모리) */
+const kept = new Map(); // 아이마다 { tape, faces, glass }
+let tape = null;
+let at = 0;
+const once = (fn) => { if (!tape) return fn(); if (at === tape.length) tape.push(fn()); at += 1; return tape[at - 1]; };
+
 // ------------------------------------------------------------ 그림
-const paint = (w, h, fn, alpha = false) => {
+const paint = (w, h, fn, alpha) => once(() => draw(w, h, fn, alpha));
+const draw = (w, h, fn, alpha = false) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round'; fn(g, w, h);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.userData = { alpha };
@@ -42,7 +49,8 @@ const lockArt = (o, k = 1) => paint(64, 128, (g, w, h) => {
 
 // ------------------------------------------------------------ 모양
 /** 색에 그늘을 구움. 위와 앞이 밝음 */
-const geo = (A, U, I, k = 0.5) => {
+const geo = (A, U, I, k) => once(() => bake(A, U, I, k));
+const bake = (A, U, I, k = 0.5) => {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(A, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
   const N = g.attributes.normal, V = [];
   for (let i = 0; i < N.count; i += 1) { const v = cl(0.66 + N.getY(i) * 0.34 + N.getZ(i) * 0.2 - N.getX(i) * 0.1), d = (a) => 1 - (1 - a) * (1 - v) * k * 1.6; V.push(d(0.62), d(0.56), d(0.66)); }
@@ -113,7 +121,7 @@ const MOUTHS = {
   line: (g) => line(g, INK, 3.4, [[-8, 1], [8, 1]]),
 };
 const SAY = { flat: 'line', cat: 'w' };
-const faceArt = (o, eye, mouth, extra) => paint(FW, FH, (g) => {
+const faceArt = (o, eye, mouth, extra) => draw(FW, FH, (g) => {
   const k = o.skin; g.fillStyle = lin(g, 0, Y(0.3), 0, FH, [[0, mix(k, ROSE, 0.42)], [0.26, mix(k, ROSE, 0.1)], [0.5, k], [0.82, k], [1, mix(k, ROSE, 0.36)]]); g.fillRect(0, 0, FW, FH);
   const hot = eye === 'glad' || eye === 'ouch', ex = o.ex || 62;
   for (const s of [-1, 1]) {
@@ -163,6 +171,12 @@ const hairAt = (deg, y, o = 0) => { let i = 0; while (i < HP.length - 2 && y < H
 const BASE = 0.36;
 const COAT = [[0.5, 0.07, 0.07], [0.475, 0.135, 0.11], [0.4, 0.165, 0.135], [0.24, 0.185, 0.15], [0.08, 0.235, 0.19], [-0.05, 0.285, 0.23], [-0.065, 0.25, 0.2], [-0.04, 0.1, 0.1]];
 export const doll = (o) => {
+  if (!kept.has(o)) kept.set(o, { tape: [], faces: new Map(), glass: new Map() });
+  const mine = kept.get(o);
+  [tape, at] = [mine.tape, 0];
+  try { return build(o, mine); } finally { tape = null; }
+};
+const build = (o, { faces, glass }) => {
   const g = new T.Group(), all = new T.Group(); all.scale.setScalar(0.86); g.add(all);
   const mat = (map) => new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide, ...(map.userData.alpha ? { transparent: true } : {}) });
   const put = (to, ge, m, p, r) => { const x = new T.Mesh(ge, m); x.castShadow = !m.transparent; if (p) x.position.set(...p); if (r) x.rotation.set(...r); to.add(x); return x; };
@@ -181,9 +195,9 @@ export const doll = (o) => {
   });
   // 머리. 목에서 돌고, 머리통 가운데는 그 위
   const neck = knot(hips, [0, 0.47, 0]), head = knot(neck, [0, 0.55, 0.01]);
-  const skull = put(head, sheet(28, HEAD.length - 1, (u, v, i, j) => { const [y, rx, rz] = HEAD[j], [s, c] = round(u * 360 - 180, 2.9), x = s * rx, z = c * rz; return [x, y, z, x / 1.16 + 0.5, z < -0.02 ? 0.93 : y / 1.04 + 0.5]; }, 0.18), mat(faceArt(o, 'open', 'smile', '')));
-  const faces = new Map();
-  const face = (e = 'open', m = 'smile', x = '') => { const id = `${e},${m},${x}`; if (!faces.has(id)) faces.set(id, faceArt(o, e, m, x)); skull.material.map = faces.get(id); seen.forEach((f) => f(x.includes('sweat') ? 'sweat' : e)); };
+  const faceOf = (e, m, x) => { const id = `${e},${m},${x}`; if (!faces.has(id)) faces.set(id, faceArt(o, e, m, x)); return faces.get(id); };
+  const skull = put(head, sheet(28, HEAD.length - 1, (u, v, i, j) => { const [y, rx, rz] = HEAD[j], [s, c] = round(u * 360 - 180, 2.9), x = s * rx, z = c * rz; return [x, y, z, x / 1.16 + 0.5, z < -0.02 ? 0.93 : y / 1.04 + 0.5]; }, 0.18), mat(faceOf('open', 'smile', '')));
+  const face = (e = 'open', m = 'smile', x = '') => { skull.material.map = faceOf(e, m, x); seen.forEach((f) => f(x.includes('sweat') ? 'sweat' : e)); };
   const seen = []; // 표정이 바뀔 때 같이 바뀌는 것 (안경)
   const cap = mat(paint(256, 128, (q, w, h) => {
     q.fillStyle = lin(q, 0, 0, 0, h, [[0, mix(o.hair, o.hairD, 0.1)], [0.3, o.hair], [0.5, mix(o.hair, '#fff0e6', 0.08)], [1, mix(o.hair, o.tip || o.hairD, 0.75)]]); q.fillRect(0, 0, w, h);
@@ -197,7 +211,7 @@ export const doll = (o) => {
   put(head, front(-0.03), mat(shadeArt(o))).renderOrder = 1; put(head, front(0.012), mat(fringeArt(o))).renderOrder = 2;
   // 얼굴 옆으로 내려오는 가닥 [옆, 길이, 너비, 벌어짐]
   for (const [s, L, w = 0.085, out = 0] of o.side || []) { const j = knot(head, [s * (0.55 + out), 0.2, 0.27], [0.03, s * 0.55, s * (0.05 + out)]); put(j, slab(strand(L, w, 0.02 * s), 0.05, 0.03), lock); sway(j, 0.018); }
-  o.build?.({ put, knot, mat, sway, onFace: (f) => seen.push(f), lock, lock2, hips, head, arms, o });
+  o.build?.({ glass, put, knot, mat, sway, onFace: (f) => seen.push(f), lock, lock2, hips, head, arms, o });
   let top = 0;
   g.updateMatrixWorld(true);
   g.traverse((x) => { const a = x.geometry?.attributes.position; if (a) for (let i = 0; i < a.count; i += 1) top = Math.max(top, new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(x.matrixWorld).y); });
@@ -318,7 +332,7 @@ const KIDS = [
         open: (g) => { g.beginPath(); for (let a = 0; a < 17; a += 0.2) g.lineTo(48 + Math.cos(a) * a * 2.15, 48 + Math.sin(a) * a * 2.15); g.stroke(); }, wide: (g) => { for (const r of [5, 17, 30]) { g.beginPath(); g.arc(48, 48, r, 0, TAU); g.stroke(); } },
         glad: (g) => line(g, ink, 8, [[24, 58], [48, 18, 72, 58]]), shut: (g) => line(g, ink, 7, [[24, 46], [48, 62, 72, 46]]), flat: (g) => { line(g, ink, 7, [[20, 42], [76, 42]]); fill(g, ink, [[34, 42], [62, 42], [62, 60, 48, 62], [34, 60, 34, 42]]); }, ouch: (g, s) => line(g, ink, 8, [[48 + s * 22, 28], [48 - s * 18, 48], [48 + s * 22, 68]]), sweat: (g) => oval(g, ink, 48, 50, 7, 9),
       };
-      const glass = new Map(), glassOf = (e, s) => { const id = e + (e === 'ouch' ? s : ''); if (!glass.has(id)) glass.set(id, paint(96, 96, (g) => { g.fillStyle = '#f3ede2'; g.fillRect(0, 0, 96, 96); g.strokeStyle = ink; g.lineWidth = 5.4; (DRAW[e] || DRAW.open)(g, s); })); return glass.get(id); };
+      const glass = q.glass, glassOf = (e, s) => { const id = e + (e === 'ouch' ? s : ''); if (!glass.has(id)) glass.set(id, draw(96, 96, (g) => { g.fillStyle = '#f3ede2'; g.fillRect(0, 0, 96, 96); g.strokeStyle = ink; g.lineWidth = 5.4; (DRAW[e] || DRAW.open)(g, s); })); return glass.get(id); };
       for (const s of [-1, 1]) { const j = q.knot(q.head, [s * 0.235, -0.1, 0.5], [0, s * 0.16, 0]), gl = q.mat(glassOf('open', s)); q.put(j, sheet(24, 1, (u, v) => { const a = u * TAU, r = v * 0.175; return [Math.cos(a) * r, Math.sin(a) * r, 0.012, 0.5 + Math.cos(a) * v * 0.48, 0.5 + Math.sin(a) * v * 0.48]; }, 0.1), gl); q.onFace((e) => { gl.map = glassOf(e, s); }); q.put(j, new T.TorusGeometry(0.185, 0.021, 6, 22), rimOf(rim)); q.put(q.head, slab([[0, 0.012], [0.12, 0.012], [0.12, -0.012], [0, -0.012]], 0.02, 0.004), rim, [s < 0 ? -0.53 : 0.41, -0.07, 0.47], [0, s * 0.5, 0]); }
       q.put(q.head, slab([[-0.06, 0.012], [0.06, 0.012], [0.06, -0.012], [-0.06, -0.012]], 0.02, 0.006), rim, [0, -0.085, 0.53]);
     },
