@@ -11,7 +11,7 @@
  * 미들웨어가 거기서 달리고 Express 는 먼저 달린 것부터 태운다.
  */
 import express from 'express';
-import type { Application, Request, Response } from 'express';
+import type { Application, NextFunction, Request, Response } from 'express';
 import {
   DEFAULT_TTL_MS,
   MAX_TTL_MS,
@@ -76,11 +76,11 @@ export function registerMailRoutes(app: Application, store: TempMailStore = getT
    * 오류로 보면 Cloudflare 가 되돌려 보내기를 시도하고, 그건 이미 사라진 함에 대고
    * 몇 번씩 반복된다. 우리 쪽에서 받았고, 넣을 데가 없었다로 끝내는 편이 맞다.
    */
-  app.post('/kl/mail/in', express.json({ limit: '1mb' }), (req: Request, res: Response) => {
-    if (HOOK_TOKEN === '' || req.header('X-KL-Mail-Hook') !== HOOK_TOKEN) {
-      res.status(403).json({ error: 'forbidden' });
-      return;
-    }
+  const fromWorker = (req: Request, res: Response, next: NextFunction): void => {
+    if (HOOK_TOKEN !== '' && req.header('X-KL-Mail-Hook') === HOOK_TOKEN) return next();
+    res.status(403).json({ error: 'forbidden' });
+  };
+  app.post('/kl/mail/in', fromWorker, express.json({ limit: '1mb' }), (req: Request, res: Response) => {
     const body = (req.body ?? {}) as { to?: unknown; from?: unknown; subject?: unknown; text?: unknown; html?: unknown };
     const to = String(body.to ?? '');
     const name = to.split('@')[0]?.trim().toLowerCase() ?? '';

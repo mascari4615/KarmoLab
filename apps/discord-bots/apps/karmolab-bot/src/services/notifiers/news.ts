@@ -86,6 +86,14 @@ export async function sendNewsArticleToChannel(channel: SendableChannels, a: New
   await notificationServices.deliver('news', () => channel.send({ embeds: [buildNewsEmbed(a)] }));
 }
 
+let last: Promise<unknown> = Promise.resolve();
+/** 소스 셋이 상태 파일 하나를 읽고 쓴다. 겹치면 늦게 적은 쪽이 남의 보냄 기록을 지워 같은 글이 또 나간다 */
+function inOrder<T>(job: () => Promise<T>): Promise<T> {
+  const run = last.then(job);
+  last = run.catch(() => {});
+  return run;
+}
+
 async function pollOnce(
   client: Client,
   channelId: string,
@@ -294,7 +302,7 @@ export function startNewsNotifier(client: Client, getNews: (slug: string) => New
         return;
       }
       // No-news is bad-news (process.md § healthy log 전제): 0건이어도 매 poll 1줄.
-      void pollOnce(client, channelId, news, maxAgeHours, maxPerPoll).then((r) => {
+      void inOrder(() => pollOnce(client, channelId, news, maxAgeHours, maxPerPoll)).then((r) => {
         if (r.status === 'sent') console.log(`[News/google] ${r.sent}건 게시 (채널: ${channelId})`);
         else if (r.status === 'no_article') console.log('[News/google] 0건 fresh (전부 dedup 또는 신선기사 0)');
         else if (r.status === 'no_keywords') console.log('[News/google] 키워드 0개. 게시 건너뜀 (/일정 키워드 추가)');
@@ -302,14 +310,14 @@ export function startNewsNotifier(client: Client, getNews: (slug: string) => New
       });
     }
     if (sources.has('hn')) {
-      void pollHnOnce(client, channelId, maxPerPoll).then((r) => {
+      void inOrder(() => pollHnOnce(client, channelId, maxPerPoll)).then((r) => {
         if (r.status === 'sent') console.log(`[News/hn] ${r.sent}건 게시 (채널: ${channelId})`);
         else if (r.status === 'no_story') console.log('[News/hn] 0건 fresh (전부 dedup)');
         else console.log(`[News/hn] skip. status=${r.status}`);
       });
     }
     if (sources.has('gn')) {
-      void pollGnOnce(client, channelId, maxPerPoll).then((r) => {
+      void inOrder(() => pollGnOnce(client, channelId, maxPerPoll)).then((r) => {
         if (r.status === 'sent') console.log(`[News/gn] ${r.sent}건 게시 (채널: ${channelId})`);
         else if (r.status === 'no_story') console.log('[News/gn] 0건 fresh (전부 dedup 또는 RSS 0건. stderr [News/GN] 확인)');
         else console.log(`[News/gn] skip. status=${r.status}`);
@@ -343,7 +351,7 @@ export async function triggerNewsOnce(
   if (!channelId) {
     return { status: 'no_channel', sent: 0 };
   }
-  return pollOnce(client, channelId, news, maxAgeHours, maxPerPoll);
+  return inOrder(() => pollOnce(client, channelId, news, maxAgeHours, maxPerPoll));
 }
 
 /**
@@ -371,11 +379,11 @@ export async function triggerAllNewsOnce(
     } catch { /* ignore */ }
   }
   if (sources.has('gn')) {
-    const r = await pollGnOnce(client, channelId, maxPerPoll);
+    const r = await inOrder(() => pollGnOnce(client, channelId, maxPerPoll));
     if (r.status === 'sent') gn = r.sent;
   }
   if (sources.has('hn')) {
-    const r = await pollHnOnce(client, channelId, maxPerPoll);
+    const r = await inOrder(() => pollHnOnce(client, channelId, maxPerPoll));
     if (r.status === 'sent') hn = r.sent;
   }
 

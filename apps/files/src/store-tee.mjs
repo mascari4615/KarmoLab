@@ -15,11 +15,30 @@ export function teeStore(primary, extra, opts = {}) {
       try {
         await extra.put(key, bytes);
       } catch {
-        /* 열람 저장 실패는 다음 청크에서 다시 */
+        /* 정본은 이미 들어갔다. 색인은 끝에서 `syncIndex` 가 맞춘다 */
       }
     },
     async get(key) {
       return primary.get(key);
     },
   };
+}
+
+/**
+ * 열람 저장의 색인을 정본과 맞춘다. 이미 같으면 안 쓰고 `false`.
+ *
+ * 색인 쓰기가 여분에서만 한 번 실패하면, 바뀐 것이 없는 다음 전송은 색인을 안 써서
+ * 새 파일이 화면에 계속 안 보인다. 그래서 전송 끝마다 견준다.
+ * 잠금 안에서 부른다. 아니면 다른 전송기가 막 쓴 새 색인을 옛것으로 덮을 수 있다.
+ */
+export async function syncIndex(primary, extra, lock = (fn) => fn()) {
+  return lock(async (stillHeld) => {
+    const want = await primary.get('idx');
+    if (!want) return false;
+    const got = await extra.get('idx');
+    if (got && got.length === want.length && got.every((b, i) => b === want[i])) return false;
+    await stillHeld?.();
+    await extra.put('idx', want);
+    return true;
+  });
 }

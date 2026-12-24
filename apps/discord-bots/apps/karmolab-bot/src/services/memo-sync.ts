@@ -43,6 +43,7 @@
  */
 
 import { execFile } from 'child_process';
+import { DEFAULT_AUTHOR_EMAIL, rebaseOntoFetched, unpushedCommits, withMemoRepo } from './memo-repo';
 
 const DEFAULT_REPO_SLUG = 'Mascari4615/memo';
 const DEFAULT_BRANCH = 'main';
@@ -85,20 +86,30 @@ export interface GitRunner {
    * untracked 는 안 센다 (봇 런타임 산출물, reset 이 안 건드리는 것).
    */
   trackedDirty(cfg: MemoSyncConfig): Promise<string[]>;
+  /** 원격에 아직 없는 로컬 커밋. `bot` = 봇이 만든 것 */
+  unpushed(cfg: MemoSyncConfig): Promise<{ sha: string; bot: boolean }[]>;
+  /** 로컬 커밋을 FETCH_HEAD 위로 옮겨 push. 실패 throw. */
+  pushLocal(cfg: MemoSyncConfig): Promise<void>;
 }
 
-/** `git status --porcelain` 한 줄. XY 두 글자 + 공백 + 경로. */
+/** `git status --porcelain -z` 한 칸. XY 두 글자 + 공백 + 경로. */
 export interface StatusEntry {
   xy: string;
   path: string;
 }
 
+/** `-z` 여야 한다. 없으면 git 이 한글 경로를 `"\\352..."` 로 적어 이력도 blob 도 못 찾는다 (2026-12-24 재현) */
 export function parsePorcelain(out: string): StatusEntry[] {
-  return out
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .filter((line) => line.length > 3)
-    .map((line) => ({ xy: line.slice(0, 2), path: line.slice(3) }));
+  const cells = out.split('\0');
+  const entries: StatusEntry[] = [];
+  for (let i = 0; i < cells.length; i++) {
+    if (cells[i].length <= 3) continue;
+    const xy = cells[i].slice(0, 2);
+    entries.push({ xy, path: cells[i].slice(3) });
+    // 이름 바꿈과 복사는 옛 이름이 다음 칸에 따로 온다
+    if (/[RC]/.test(xy)) i += 1;
+  }
+  return entries;
 }
 
 /**
@@ -143,6 +154,14 @@ export class MemoSyncDirtyError extends Error {
     const more = files.length > 5 ? ` 외 ${files.length - 5}` : '';
     super(`미커밋 편집 ${files.length}개 있어 reset 보류 (${head}${more}). 커밋하거나 되돌려야 동기 재개`);
     this.name = 'MemoSyncDirtyError';
+  }
+}
+
+/** 사람이 만든 커밋이 원격에 없어 reset 을 보류한 실패 */
+export class MemoSyncUnpushedError extends Error {
+  constructor(shas: string[]) {
+    super(`안 올라간 커밋 ${shas.length}개 있어 reset 보류 (${shas.slice(0, 5).map((s) => s.slice(0, 7)).join(', ')}). push 해야 동기 재개`);
+    this.name = 'MemoSyncUnpushedError';
   }
 }
 
@@ -197,6 +216,15 @@ export async function syncMemoOnce(
   //   untracked 는 안 본다. 봇 런타임 산출물이고 reset 도 안 건드리는 것들이다.
   const dirty = await git.trackedDirty(cfg);
   if (dirty.length > 0) throw new MemoSyncDirtyError(dirty);
+  // ★ 안 올라간 커밋도 같다. reset 하면 파일째 사라진다 (봇이 저장됨 이라고 답한 메모가 지워지는 것을 재현, 2026-12-24).
+  //   봇 커밋이면 마저 올리고, 사람 것이면 대신 올리지 않고 멈춘다.
+  const unpushed = await git.unpushed(cfg);
+  if (unpushed.some((c) => !c.bot)) throw new MemoSyncUnpushedError(unpushed.map((c) => c.sha));
+  if (unpushed.length > 0) {
+    await git.pushLocal(cfg);
+    logger.log(`[MemoSync] 못 올린 봇 커밋 ${unpushed.length}개를 마저 올림`);
+    return `못 올린 커밋 ${unpushed.length}개 push`;
+  }
   await git.resetHard(cfg);
   logger.log(
     `[MemoSync] reset --hard ${plan.localSha} -> ${plan.remoteSha} (prod==origin, 런타임 untracked 보존)`,
@@ -232,7 +260,7 @@ export async function runMemoSyncTick(
   let healthy: boolean;
   let reason: string;
   try {
-    reason = await syncMemoOnce(cfg, git, logger);
+    reason = await withMemoRepo(cfg.memoRepoPath, () => syncMemoOnce(cfg, git, logger));
     healthy = true;
   } catch (e: unknown) {
     healthy = false;
@@ -345,7 +373,7 @@ export function createGitRunner(): GitRunner {
     },
     async trackedDirty(cfg) {
       const entries = parsePorcelain(
-        await runWithInput(cfg, ['status', '--porcelain', '--untracked-files=no'], undefined, 15_000, true),
+        await runWithInput(cfg, ['status', '--porcelain', '-z', '--untracked-files=no'], undefined, 15_000, true),
       );
       if (entries.length === 0) return [];
       // 디스크 blob 은 한 번에 (경로마다 git 을 띄우면 수천 개에서 몇십 분).
@@ -369,6 +397,18 @@ export function createGitRunner(): GitRunner {
         history.set(p, blobs);
       }
       return realEdits(entries, (p) => disk.get(p), (p) => history.get(p) ?? new Set());
+    },
+    async unpushed(cfg) {
+      const bot = process.env.KARMOLAB_BOT_PUSH_AUTHOR_EMAIL?.trim() || DEFAULT_AUTHOR_EMAIL;
+      const out: { sha: string; bot: boolean }[] = [];
+      for (const sha of await unpushedCommits((args) => run(cfg, args, DEFAULT_TIMEOUT_MS))) {
+        out.push({ sha, bot: (await run(cfg, ['show', '-s', '--format=%ae', sha], 15_000)) === bot });
+      }
+      return out;
+    },
+    async pushLocal(cfg) {
+      await rebaseOntoFetched((args) => run(cfg, args, TRANSFER_TIMEOUT_MS));
+      await run(cfg, ['push', authUrl(cfg), `HEAD:${cfg.branch}`], TRANSFER_TIMEOUT_MS);
     },
   };
 }

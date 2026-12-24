@@ -8,6 +8,7 @@
  *   ② 모형은 **켠 사람만** 받는다(`lib/ai-engine` 규약). 크기를 먼저 말해 준다.
  *   ③ 한국어, 일본어는 **아직 못 읽는다고 말한다**. 되는 척하면 사람이 자기 사진을 의심한다.
  */
+import { loadImage } from './shared/image';
 import { looksEmpty, modelFor, route, tidy } from '../../core/ocr';
 import { escapeHtml as esc } from './shared/text';
 import { enhance } from '../../core/docscan';
@@ -113,7 +114,7 @@ import { toolPage } from '../../lib/site-base';
       box.style.display = 'none';
     }
 
-    $<HTMLInputElement>('#ocFile').addEventListener('change', (): void => {
+    $<HTMLInputElement>('#ocFile').addEventListener('change', async (): Promise<void> => {
       const file = $<HTMLInputElement>('#ocFile').files?.[0];
       if (file === undefined) return;
       showRoute(file.type === '' ? file.name : file.type);
@@ -121,32 +122,28 @@ import { toolPage } from '../../lib/site-base';
         status.textContent = t('ocr.status.pdf');
         return;
       }
-      const url = URL.createObjectURL(file);
-      const image = new Image();
-      image.onload = (): void => {
-        URL.revokeObjectURL(url);
-        /* 읽기 전에 다듬는다. 회색, 지역 이진화가 인식률을 크게 바꾼다(28번의 셈을 그대로 쓴다). */
-        const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-        canvas.style.width = Math.min(360, canvas.width) + 'px';
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx === null) return;
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const cleaned = $<HTMLInputElement>('#ocClean').checked
-          ? enhance(data.data, canvas.width, canvas.height, 'scan')
-          : data.data;
-        const shown = ctx.createImageData(canvas.width, canvas.height);
-        shown.data.set(cleaned);
-        ctx.putImageData(shown, 0, 0);
-        prepared = canvas;
-        status.textContent = t('ocr.status.ready');
-      };
-      image.onerror = (): void => {
+      const image = await loadImage(file).catch(() => null);
+      if (image === null) {
         status.textContent = t('ocr.status.badImage');
-      };
-      image.src = url;
+        return;
+      }
+      /* 읽기 전에 다듬는다. 회색, 지역 이진화가 인식률을 크게 바꾼다(28번의 셈을 그대로 쓴다). */
+      const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.style.width = Math.min(360, canvas.width) + 'px';
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (ctx === null) return;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const cleaned = $<HTMLInputElement>('#ocClean').checked
+        ? enhance(data.data, canvas.width, canvas.height, 'scan')
+        : data.data;
+      const shown = ctx.createImageData(canvas.width, canvas.height);
+      shown.data.set(cleaned);
+      ctx.putImageData(shown, 0, 0);
+      prepared = canvas;
+      status.textContent = t('ocr.status.ready');
     });
 
     $<HTMLButtonElement>('#ocRead').onclick = async (): Promise<void> => {

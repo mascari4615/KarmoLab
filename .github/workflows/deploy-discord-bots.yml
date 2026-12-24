@@ -145,6 +145,11 @@ jobs:
           # git pull --ff-only 는 working tree dirty 면 fail (karmolab-bot-defaults.txt CRLF 변환 사고 2026-05-09).
           & git fetch origin main 2>&1
           if ($LASTEXITCODE -ne 0) { throw "git fetch failed (exit $LASTEXITCODE)" }
+          # 게임 재화의 옛 자리는 추적 파일이라 아래 reset 이 되돌린다. 새 자리(무시됨)로 한 번만 옮긴다
+          $data = 'apps\discord-bots\apps\karmolab-bot\data'
+          if ((Test-Path "$data\gamedata.json") -and -not (Test-Path "$data\gamedata-state.json")) {
+            Copy-Item "$data\gamedata.json" "$data\gamedata-state.json" -ErrorAction Stop
+          }
           & git reset --hard origin/main 2>&1
           if ($LASTEXITCODE -ne 0) { throw "git reset --hard failed (exit $LASTEXITCODE)" }
           & git clean -fd 2>&1 | Out-Null
@@ -237,6 +242,9 @@ jobs:
           if ($dirty.Count -gt 0) {
             Skip-Loud "tracked 미커밋 편집 $($dirty.Count)개 있어 reset 보류: $(($dirty | Select-Object -First 5) -join ', ')"
           }
+          # 안 올라간 커밋도 reset 이 지운다. 봇의 memo-sync 가 마저 올리거나 알린다 (memo-sync.ts 와 같은 규칙)
+          $ahead = @(& git cherry FETCH_HEAD HEAD 2>$null | Where-Object { $_ -match '^\+' })
+          if ($ahead.Count -gt 0) { Skip-Loud "안 올라간 로컬 커밋 $($ahead.Count)개 있어 reset 보류" }
           # 결정화: tracked 는 origin 과 항상 일치, untracked 런타임은 생존.
           # 봇이 tracked 정본을 mutate 안 하므로(part2) 영영 안전, 결정적.
           & git reset --hard FETCH_HEAD 2>&1

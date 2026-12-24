@@ -51,7 +51,7 @@ import { backupInfo, triggerBackupNow } from '../services/karmolab-backup';
 import { saveImage, readImage, UPLOAD_MAX_BYTES } from '../services/karmolab-uploads';
 import { classifyVisitor } from '../services/karmolab-visitor-kind';
 import { getKarmolabRoomStore, colorFor, type RoomEvent } from '../services/karmolab-rooms';
-import { MOVE_IP_LIMIT, MOVE_LIMIT, OP_IP_LIMIT, OP_LIMIT, RoomLimiter, opTooBig } from '../services/room-limits';
+import { MOVE_IP_LIMIT, MOVE_LIMIT, OP_IP_LIMIT, OP_LIMIT, DailyCap, RoomLimiter, opTooBig } from '../services/room-limits';
 import { identityOf } from '../services/karmolab-identity';
 import { getKarmolabCoDocStore, KarmolabCoDocStore } from '../services/karmolab-codocs';
 import { notifyIfWanted as sharedNotifyGate } from '../services/karmolab-notify-gate';
@@ -296,6 +296,8 @@ export function registerKarmolabApi(
     return { name: identity.name, color: identity.color };
   }
 
+  const anonWrites = new DailyCap(40);
+
   function writerFor(req: Request, account: Account | null, wantsAnon: boolean): Writer {
     const blocked = (status: number, error: string): Writer => ({ error, status, accountId: '', handle: '', anon: null });
     if (!wantsAnon) {
@@ -306,7 +308,9 @@ export function registerKarmolabApi(
     if (classifyVisitor(req.headers['user-agent']) !== 'human') return blocked(403, 'not_human');
     const identity = chat.identityFor(visitorKeyFor(req));
     // 채팅에서 재갈이 물린 사람은 글로도 못 돈다. 안 그러면 재갈이 우회로를 갖는다.
-    if (chat.isMuted(identity.who)) return blocked(403, 'muted');
+    if (chat.isMuted(identity.who, new Date(), abuseKeyFor(req))) return blocked(403, 'muted');
+    /* 하루 몇 개는 오늘 이름표로 센다. 기기 id 를 갈면 새 이름표라, 온 자리로도 한 번 더 센다 */
+    if (!account && !anonWrites.take(abuseKeyFor(req))) return blocked(429, 'daily_limit');
     return {
       error: null,
       status: 200,
@@ -358,6 +362,12 @@ export function registerKarmolabApi(
     };
     if (req.method === 'OPTIONS') {
       res.status(204).end();
+      return;
+    }
+    /* 모르는 출처의 쓰기는 막는다. 답을 못 읽게 하는 것(CORS)만으로는 쿠키가 실린 단순 요청이 그대로 실행된다 */
+    const ours = typeof origin !== 'string' || isAllowedOrigin(origin) || origin.endsWith(`://${req.headers.host}`);
+    if (!ours && !['GET', 'HEAD'].includes(req.method)) {
+      res.status(403).json({ error: 'bad_origin' });
       return;
     }
     next();
@@ -1627,7 +1637,7 @@ export function registerKarmolabApi(
       pack.id,
       Array.isArray(body.matches) ? body.matches : [],
       body.champion,
-      visitorKeyFor(req),
+      abuseKeyFor(req),
     );
     res.json({ counted, tally: packs.tally(pack.id, 20) });
   });
@@ -2765,6 +2775,7 @@ export function registerKarmolabApi(
       accountId: account?.id ?? null,
       // 어느 줄에 답하는가 (TASK-KL-159). 없는 줄을 가리키면 그냥 최상위 말이 된다.
       replyTo: typeof req.body?.replyTo === 'string' ? req.body.replyTo : null,
+      abuseKey: abuseKeyFor(req),
     });
     if (!result.ok) {
       const status = result.error === 'muted' ? 403 : result.error === 'too_long' ? 400 : 429;
@@ -2812,7 +2823,7 @@ export function registerKarmolabApi(
       });
     }
     notes.flush();
-    res.json({ ok: true, message: result.message });
+    res.json({ ok: true, message: chat.publicOf(result.message!, '') });
   });
 
   /**

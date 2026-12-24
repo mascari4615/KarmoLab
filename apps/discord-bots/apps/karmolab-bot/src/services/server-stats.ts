@@ -14,6 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { randomBytes } from 'crypto';
 import { PKG_ROOT } from '../paths';
+import { readStateFile, writeStateFile } from './karmolab-state-file';
 
 /** 하루치 유저 1명 기록. 내용은 없고 세는 값만. */
 export interface UserDayStat {
@@ -758,13 +759,16 @@ export class ServerStatsRecorder {
   load(): ServerStatsState {
     if (this.state) return this.state;
     try {
-      if (fs.existsSync(this.statePath)) {
-        const parsed = JSON.parse(fs.readFileSync(this.statePath, 'utf-8')) as Partial<ServerStatsState>;
+      const parsed = readStateFile<Partial<ServerStatsState>>(this.statePath);
+      if (parsed) {
         this.state = normalizeState(parsed);
         return this.state;
       }
     } catch (err) {
-      console.warn('[ServerStats] state 읽기 실패. 새 state 로 시작:', err);
+      /* 공유 열쇠와 설정도 들어 있다. 빈 것으로 덮기 전에 못 읽은 원본을 옆에 남긴다 */
+      const aside = `${this.statePath}.broken-${Date.now()}`;
+      fs.copyFileSync(this.statePath, aside);
+      console.error(`[ServerStats] state 를 못 읽음. 원본은 ${path.basename(aside)} 에 두고 새로 시작:`, err);
     }
     this.state = emptyState();
     return this.state;
@@ -885,9 +889,8 @@ export class ServerStatsRecorder {
   flush(now = new Date()): void {
     if (!this.dirty || !this.state) return;
     try {
-      fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
       trimState(this.state, now);
-      fs.writeFileSync(this.statePath, JSON.stringify(this.state, null, 2) + '\n', 'utf-8');
+      writeStateFile(this.statePath, this.state);
       this.dirty = false;
     } catch (err) {
       // 통계 저장 실패가 봇을 막지 않는다.

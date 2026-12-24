@@ -44,6 +44,28 @@ export const fishingView: GameView<FishState, FishAction> = {
     go.addEventListener('pointerup', up);
     go.addEventListener('pointercancel', up);
     go.addEventListener('pointerleave', up);
+    /* 자판. 당기는 동안은 Enter 나 Space 를 누르고 있기. 던지기와 채기는 껍데기가 버튼을 눌러 줌.
+       초점은 무대(el 의 바깥)에 있어 창에서 먼저 받음 */
+    const holdKey = (ev: KeyboardEvent): boolean =>
+      (ev.key === 'Enter' || ev.key === ' ') && !!(el.closest('#acStage') ?? el).contains(ev.target as Node);
+    const keyDown = (ev: KeyboardEvent): void => {
+      /* onDispose 는 오락실을 떠날 때만. 판만 갈면 여기서 스스로 떼야 다음 놀이의 Enter 를 안 먹음 */
+      if (!cv.isConnected) { offKeys(); return; }
+      if (!fightNow || !holdKey(ev)) return;
+      setHold(true);
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    const keyUp = (ev: KeyboardEvent): void => { if (ev.key === 'Enter' || ev.key === ' ') up(); };
+    const offKeys = (): void => {
+      window.removeEventListener('keydown', keyDown, true);
+      window.removeEventListener('keyup', keyUp, true);
+      window.removeEventListener('blur', up);
+    };
+    window.addEventListener('keydown', keyDown, true);
+    window.addEventListener('keyup', keyUp, true);
+    window.addEventListener('blur', up);
+    Toolbox.onDispose?.(offKeys);
     let sawLast = 0;
 
     const names = (() => {

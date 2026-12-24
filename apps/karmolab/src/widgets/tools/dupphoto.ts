@@ -7,6 +7,7 @@
  * 지우지 않는다. 브라우저는 남의 폴더를 못 지우고, 지우는 건 되돌릴 수 없다.
  * 어느 것을 남기면 되는지와 지우면 얼마나 줄어드는지만 말하고, 목록을 복사해 준다.
  */
+import { loadImage, toCanvas } from './shared/image';
 import { dHash, group, toGray, totalSaved, type Photo } from '../../core/dupphoto';
 import { escapeHtml as esc } from './shared/text';
 import { markLive } from './shared/say';
@@ -70,35 +71,21 @@ import { t, loadNamespace } from '../../lib/i18n';
 
     /** 한 장을 9×8 로 줄여 지문을 낸다. 미리보기용 작은 그림도 같이 만든다. */
     async function readOne(file: File): Promise<Photo | undefined> {
-      const url = URL.createObjectURL(file);
-      try {
-        const image = await new Promise<HTMLImageElement | undefined>((resolve) => {
-          const el = new Image();
-          el.onload = (): void => resolve(el);
-          el.onerror = (): void => resolve(undefined);
-          el.src = url;
-        });
-        if (image === undefined) return undefined;
+      const image = await loadImage(file).catch(() => undefined);
+      if (image === undefined) return undefined;
 
-        const tiny = document.createElement('canvas');
-        tiny.width = 9;
-        tiny.height = 8;
-        const tctx = tiny.getContext('2d', { willReadFrequently: true });
-        if (tctx === null) return undefined;
-        tctx.drawImage(image, 0, 0, 9, 8);
-        const gray = toGray(tctx.getImageData(0, 0, 9, 8).data, 72);
+      const tiny = document.createElement('canvas');
+      tiny.width = 9;
+      tiny.height = 8;
+      const tctx = tiny.getContext('2d', { willReadFrequently: true });
+      if (tctx === null) return undefined;
+      tctx.drawImage(image, 0, 0, 9, 8);
+      const gray = toGray(tctx.getImageData(0, 0, 9, 8).data, 72);
 
-        const thumb = document.createElement('canvas');
-        const scale = Math.min(1, 120 / Math.max(image.width, image.height));
-        thumb.width = Math.max(1, Math.round(image.width * scale));
-        thumb.height = Math.max(1, Math.round(image.height * scale));
-        thumb.getContext('2d')?.drawImage(image, 0, 0, thumb.width, thumb.height);
-        thumbs.set(file.name, thumb.toDataURL('image/jpeg', 0.7));
+      /* webp 는 투명을 담는다. jpeg 로 두면 투명 PNG 의 미리보기가 검게 나온다 */
+      thumbs.set(file.name, toCanvas(image, { w: 120, h: 120 }).toDataURL('image/webp', 0.7));
 
-        return { name: file.name, size: file.size, pixels: image.width * image.height, hash: dHash(gray) };
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      return { name: file.name, size: file.size, pixels: image.width * image.height, hash: dHash(gray) };
     }
 
     function render(): void {

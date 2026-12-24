@@ -1,3 +1,4 @@
+import { loadImage, toCanvas } from '../tools/shared/image';
 import { t } from '../../lib/i18n';
 
 (function () {
@@ -942,25 +943,10 @@ import { t } from '../../lib/i18n';
         });
     }
 
-    function createThumbnail(dataUrl: string, maxSize: number): Promise<string> {
-        return new Promise<string>((resolve) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                let w = img.width, h = img.height;
-                if (w > maxSize || h > maxSize) {
-                    const ratio = Math.min(maxSize / w, maxSize / h);
-                    w = Math.round(w * ratio);
-                    h = Math.round(h * ratio);
-                }
-                canvas.width = w;
-                canvas.height = h;
-                canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
-                resolve(canvas.toDataURL('image/webp', 0.85));
-            };
-            img.onerror = () => resolve(dataUrl);
-            img.src = dataUrl;
-        });
+    async function createThumbnail(dataUrl: string, maxSize: number): Promise<string> {
+        const img = await loadImage(dataUrl).catch(() => null);
+        if (!img) return dataUrl;
+        return toCanvas(img, { w: maxSize, h: maxSize }).toDataURL('image/webp', 0.85);
     }
 
     async function processImageFile(file: File): Promise<string> {

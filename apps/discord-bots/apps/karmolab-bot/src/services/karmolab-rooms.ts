@@ -16,9 +16,10 @@
 /** 이만큼 조용하면 나간 것으로 본다. 커서는 1초에 여러 번 오므로 넉넉해도 유령이 오래 안 남는다. */
 export const IDLE_MS = 30 * 1000;
 
-/** 방 하나에 담을 수 있는 사람 수. 상한을 두지 않는다(사용자 요구). 다만 한 사람이 창을 수십 개
- *  열어 두는 사고를 막으려고 **같은 방문자 열쇠**당 창 수만 제한한다. */
-export const MAX_TABS_PER_VISITOR = 8;
+/** 방 하나에 담을 수 있는 사람 수. 상한을 두지 않는다(사용자 요구). 다만 한 자리에서 창을 끝없이
+ *  열어 두는 사고를 막으려고 **같은 방문자 열쇠**(IP)당 창 수만 제한한다. 한 교실이 주소 하나를
+ *  나눠 쓰므로 사람 하나의 창 수보다 넉넉해야 한다. */
+export const MAX_TABS_PER_VISITOR = 32;
 
 export interface RoomMember {
   /** 이 창 하나를 가리키는 id. 같은 사람이 창을 둘 열면 둘이다(둘 다 보이는 게 맞다). */
@@ -41,6 +42,8 @@ export interface RoomMember {
   /** 화면에 커서를 그릴까. 창 밖으로 나가면 false 로 온다. */
   active: boolean;
   lastSeen: number;
+  /** 창 수 상한을 세는 열쇠(IP). 서버만 안다. 밖으로 나가는 모양에서는 뺀다 */
+  visitorKey: string | null;
 }
 
 export type RoomEvent =
@@ -56,7 +59,11 @@ export type RoomEvent =
    */
   | { type: 'op'; id: string; op: unknown };
 
-export type PublicMember = Omit<RoomMember, 'lastSeen'>;
+export type PublicMember = Omit<RoomMember, 'lastSeen' | 'visitorKey'>;
+
+function publicOf({ lastSeen: _lastSeen, visitorKey: _visitorKey, ...rest }: RoomMember): PublicMember {
+  return rest;
+}
 
 type Listener = (event: RoomEvent) => void;
 
@@ -120,7 +127,7 @@ export class KarmolabRoomStore {
     this.sweep(roomId, now);
     const room = this.rooms.get(roomId);
     if (!room) return [];
-    return [...room.members.values()].map(({ lastSeen: _lastSeen, ...rest }) => rest);
+    return [...room.members.values()].map(publicOf);
   }
 
   /** 들어온다. 이미 있으면 이름, 색만 새로 맞춘다(새로고침해도 커서가 두 개가 되지 않게). */
@@ -130,7 +137,7 @@ export class KarmolabRoomStore {
 
     // 한 사람이 창을 수십 개 열어 두는 사고만 막는다. 방 인원 자체엔 상한이 없다.
     if (input.visitorKey) {
-      const tabs = [...room.members.values()].filter((m) => m.id.startsWith(`${input.visitorKey}:`)).length;
+      const tabs = [...room.members.values()].filter((m) => m.visitorKey === input.visitorKey).length;
       if (tabs >= MAX_TABS_PER_VISITOR && !room.members.has(input.id)) return null;
     }
 
@@ -148,13 +155,14 @@ export class KarmolabRoomStore {
       dy: null,
       active: false,
       lastSeen: now,
+      visitorKey: input.visitorKey ?? null,
     };
     member.name = input.name;
     member.handle = input.handle;
     member.lastSeen = now;
     room.members.set(member.id, member);
 
-    const { lastSeen: _lastSeen, ...pub } = member;
+    const pub = publicOf(member);
     if (!existing) this.emit(roomId, { type: 'join', member: pub });
     return pub;
   }

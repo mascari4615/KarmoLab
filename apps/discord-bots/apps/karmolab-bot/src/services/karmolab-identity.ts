@@ -33,11 +33,14 @@ export interface KarmolabIdentity {
   ip: string;
 }
 
-/** 우리 앞에 터널이 하나 있다. 맨 앞 값만 쓴다. 뒤쪽은 아무나 적을 수 있다. */
+/**
+ * 우리 앞에 터널이 하나 있고, 진짜 주소는 그 터널이 적는 `cf-connecting-ip` 에 있다.
+ * `x-forwarded-for` 는 온 사람이 적어 보낸 값 **뒤에** 진짜 주소가 붙는다. 앞의 값을 믿으면 상한이 상한이 아니다.
+ */
 export function ipOf(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = Array.isArray(forwarded) ? forwarded[0] : String(forwarded ?? '').split(',')[0];
-  return (first || req.socket.remoteAddress || 'unknown').trim();
+  const real = req.headers['cf-connecting-ip'];
+  const last = String(req.headers['x-forwarded-for'] ?? '').split(',').pop();
+  return ((typeof real === 'string' && real) || last || req.socket.remoteAddress || 'unknown').trim();
 }
 
 /** 기기 id 는 우리가 만든 모양만 받는다. 남이 적어 보낸 아무 글자나 사람이 되면 안 된다. */

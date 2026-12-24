@@ -778,7 +778,7 @@ function viewMode() {
 
 /** 휴지통에 몇 개 들었나 */
 function trashCount() {
-  return Object.keys(vaultTrash.items).length;
+  return applyTrash(vaultListing ?? [], vaultTrash, { showTrash: true }).length;
 }
 
 /**
@@ -795,7 +795,13 @@ async function moveTrash(paths, toTrash, button) {
   button.disabled = true;
   button.textContent = '적는 중';
   try {
-    const next = toTrash ? putTrash(vaultTrash, paths) : takeTrash(vaultTrash, paths);
+    /* 쓰기 직전에 다시 읽고 이번에 고른 것만 얹는다. 열 때 읽은 목록을 그대로 쓰면
+       다른 탭이나 기기가 그 사이 버리고 되살린 것이 되돌아간다 */
+    const latest = await readTrash(session, { strict: true });
+    const picked = new Set(paths);
+    const next = toTrash
+      ? putTrash(latest, (vaultListing ?? []).filter((f) => picked.has(f.path)))
+      : takeTrash(latest, paths);
     await writeTrash(session, next);
     if (vaultSession !== session) return;
     vaultTrash = next;

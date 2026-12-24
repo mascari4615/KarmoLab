@@ -138,6 +138,8 @@ export class KarmolabChatStore {
     private readonly listeners = new Set<(event: ChatEvent) => void>();
     /** 도배 판정용. 메모리에만 둔다. 재시작하면 한 번 봐주는 셈이고, 그게 맞다. */
     private readonly recentPosts = new Map<string, number[]>();
+    /** 오늘 이름표가 온 자리(그것도 오늘 이름표로 섞은 값). 재갈을 물릴 때만 쓰고 파일에는 안 적는다 */
+    private addressOf = new Map<string, string>();
     /**
      * 지금 여기를 **사람 단위**로 센다 (사용자 신고 2026-08-08. 숫자가 계속 왔다갔다).
      *
@@ -257,7 +259,13 @@ export class KarmolabChatStore {
     post(
         visitorKey: string,
         rawText: string,
-        options: { byOwner?: boolean; accountId?: string | null; replyTo?: string | null } = {},
+        options: {
+            byOwner?: boolean;
+            accountId?: string | null;
+            replyTo?: string | null;
+            /** 막는 열쇠(IP). 기기 id 를 갈아 끼우면 새 사람이 되므로 상한과 재갈은 여기에도 건다 */
+            abuseKey?: string;
+        } = {},
         now: Date = new Date(),
     ): PostResult {
         this.prune(now);
@@ -271,8 +279,9 @@ export class KarmolabChatStore {
         if (text.length > TEXT_MAX) return { ok: false, error: 'too_long' };
 
         const identity = this.identityFor(visitorKey, now);
-        const mutedUntil = this.state.mutes[identity.who];
-        if (mutedUntil && mutedUntil > now.getTime()) {
+        const address = options.abuseKey ? this.identityFor(options.abuseKey, now).who : null;
+        const mutedUntil = Math.max(this.state.mutes[identity.who] ?? 0, address ? this.state.mutes[address] ?? 0 : 0);
+        if (mutedUntil > now.getTime()) {
             return { ok: false, error: 'muted', retryAfterMs: mutedUntil - now.getTime() };
         }
 
@@ -289,6 +298,23 @@ export class KarmolabChatStore {
                 error: 'too_many',
                 retryAfterMs: stamps[0] + BURST_WINDOW_MS - now.getTime(),
             };
+        }
+        if (address) {
+            /* 한 집, 한 교실은 주소가 하나다. 한 사람 몫의 세 배까지 연다 */
+            const shared = (this.recentPosts.get(address) ?? []).filter((t) => t > now.getTime() - BURST_WINDOW_MS);
+            if (shared.length >= BURST_LIMIT * 3) {
+                return { ok: false, error: 'too_many', retryAfterMs: shared[0] + BURST_WINDOW_MS - now.getTime() };
+            }
+            shared.push(now.getTime());
+            this.recentPosts.set(address, shared);
+            this.addressOf.set(identity.who, address);
+            /* 기기 id 를 갈아 끼우며 오면 열쇠가 끝없이 는다. 식은 것부터 버린다 */
+            if (this.addressOf.size > 2000) this.addressOf.delete(this.addressOf.keys().next().value!);
+            if (this.recentPosts.size > 2000) {
+                for (const [key, times] of this.recentPosts) {
+                    if ((times[times.length - 1] ?? 0) < now.getTime() - BURST_WINDOW_MS) this.recentPosts.delete(key);
+                }
+            }
         }
         stamps.push(now.getTime());
         this.recentPosts.set(identity.key, stamps);
@@ -315,7 +341,7 @@ export class KarmolabChatStore {
             this.state.speakers = { ...(this.state.speakers ?? {}), [options.accountId]: now.getTime() };
         }
         this.markDirty();
-        this.broadcast({ type: 'msg', message });
+        this.broadcast({ type: 'msg', message: this.publicOf(message, '') });
         return { ok: true, message };
     }
 
@@ -358,7 +384,12 @@ export class KarmolabChatStore {
      * 저장하는 모양과 보여 주는 모양을 가르지 않으면, 익명은 언젠가 목록째 샌다.
      */
     publicMessages(viewerWho: string, now: Date = new Date()): PublicChatMessage[] {
-        return this.recent(MAX_MESSAGES, now).map((m) => ({
+        return this.recent(MAX_MESSAGES, now).map((m) => this.publicOf(m, viewerWho));
+    }
+
+    /** 한 줄을 밖으로 내보낼 모양. 흘려보내기도 답도 전부 여기를 지난다. 통째로 보내면 `accountId` 가 샌다 */
+    publicOf(m: ChatMessage, viewerWho: string): PublicChatMessage {
+        return {
             id: m.id,
             text: m.text,
             name: m.name,
@@ -370,7 +401,7 @@ export class KarmolabChatStore {
             kept: m.keptBy?.length ?? 0,
             keptByMe: (m.keptBy ?? []).includes(viewerWho),
             reportedByMe: (m.reportedBy ?? []).includes(viewerWho),
-        }));
+        };
     }
 
     /**
@@ -400,14 +431,20 @@ export class KarmolabChatStore {
     /** 주인이 재갈을 물린다. 오늘 이름표 기준이므로 **자정이면 어차피 풀린다**. */
     mute(who: string, minutes: number, now: Date = new Date()): boolean {
         if (!who) return false;
-        this.state.mutes[who] = now.getTime() + Math.max(1, minutes) * 60 * 1000;
+        const until = now.getTime() + Math.max(1, minutes) * 60 * 1000;
+        this.state.mutes[who] = until;
+        const address = this.addressOf.get(who);
+        if (address) this.state.mutes[address] = until;
         this.markDirty();
         return true;
     }
 
-    isMuted(who: string, now: Date = new Date()): boolean {
-        const until = this.state.mutes[who];
-        return Boolean(until && until > now.getTime());
+    isMuted(who: string, now: Date = new Date(), abuseKey?: string): boolean {
+        const until = Math.max(
+            this.state.mutes[who] ?? 0,
+            abuseKey ? this.state.mutes[this.identityFor(abuseKey, now).who] ?? 0 : 0,
+        );
+        return until > now.getTime();
     }
 
     // ── 흐르는 쪽 (SSE) ────────────────────────────────────────────────────────
@@ -528,7 +565,7 @@ export interface PublicChatMessage {
 }
 
 export type ChatEvent =
-    | { type: 'msg'; message: ChatMessage }
+    | { type: 'msg'; message: PublicChatMessage }
     | { type: 'del'; id: string }
     | { type: 'keep'; id: string; kept: number }
     | { type: 'here'; here: number };

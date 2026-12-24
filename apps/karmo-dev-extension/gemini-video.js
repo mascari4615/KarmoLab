@@ -2,7 +2,7 @@
 async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', onConversation = () => {}, image = null } = {}) {
   if (!resume && (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4000)) throw new Error('영상 설명을 확인하세요');
   const run = async (action, value) => {
-    const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' || action === 'attach' || action === 'submit' || action === 'send' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
+    const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' || action === 'attach' || action === 'submit' || action === 'send' || action === 'resend' || action === 'navDiag' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
       if (location.hostname !== 'gemini.google.com') return { error: 'Gemini 로그인이나 페이지 확인 필요' };
       if (isResume && location.href !== expected) return { error: 'Gemini 작업 대화가 바뀜' };
       const button = (label) => [...document.querySelectorAll('button,[role="menuitemcheckbox"]')].find((e) =>
@@ -57,17 +57,24 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
         editor.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         editor.dispatchEvent(new FocusEvent('focus', { bubbles: false }));
         editor.focus();
-        const p = editor.querySelector('p') || document.createElement('p');
-        p.textContent = text;
-        if (!p.parentNode) {
-          editor.innerHTML = '';
-          editor.appendChild(p);
+        try {
+          const dt = new DataTransfer();
+          dt.setData('text/plain', text);
+          editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        } catch {}
+        if ((editor.innerText || '').trim().length < 5) {
+          const p = editor.querySelector('p') || document.createElement('p');
+          p.textContent = text;
+          if (!p.parentNode) {
+            editor.innerHTML = '';
+            editor.appendChild(p);
+          }
+          editor.classList.remove('ql-blank');
+          editor.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
+          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+          editor.dispatchEvent(new Event('change', { bubbles: true }));
+          editor.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: ' ' }));
         }
-        editor.classList.remove('ql-blank');
-        editor.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
-        editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-        editor.dispatchEvent(new Event('change', { bubbles: true }));
-        editor.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: ' ' }));
         return (editor.innerText || '').trim().length >= 5 ? { ok: true } : { pending: true };
       }
       if (op === 'send') {
@@ -81,9 +88,21 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
       }
       if (op === 'resend') {
         const editor = document.querySelector('[contenteditable="true"][role="textbox"]');
-        const el = button('메시지 보내기') || button('Send message');
-        if (location.pathname !== '/app' || !editor || (editor.innerText || '').trim() !== text.trim() || !el || el.disabled) return { ok: true };
-        el.click(); return { ok: true };
+        const el = button('메시지 보내기') || button('Send message') || button('보내기') || document.querySelector('button.send-button, button[aria-label*="보내기"], button[aria-label*="Send"]');
+        if (location.pathname !== '/app') return { ok: true };
+        if (editor) {
+          editor.focus();
+          editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+        }
+        if (el && !el.disabled && el.getAttribute('aria-disabled') !== 'true') el.click();
+        return { ok: true };
+      }
+      if (op === 'navDiag') {
+        const editor = document.querySelector('[contenteditable="true"][role="textbox"]');
+        const el = button('메시지 보내기') || button('Send message') || button('보내기') || document.querySelector('button.send-button, button[aria-label*="보내기"], button[aria-label*="Send"]');
+        const alerts = [...document.querySelectorAll('[role="alert"], .mat-mdc-snack-bar-label, snack-bar-container, .error-message')].map(e => (e.innerText || '').trim()).filter(Boolean).slice(0, 3);
+        const editorText = (editor?.innerText || '').trim();
+        return { ok: true, info: JSON.stringify({ url: location.pathname, editorLen: editorText.length, editorHead: editorText.slice(0, 40), sendAria: el?.getAttribute('aria-label') || '', sendDisabled: !!el?.disabled || el?.getAttribute('aria-disabled') === 'true', alerts }) };
       }
       if (op === 'ready' || op === 'download') {
         const matches = [...document.querySelectorAll('button')].filter(e => /동영상 다운로드|Download video/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.innerText || '')));
@@ -159,7 +178,10 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
     if (!resume && !retriedSend && Date.now() - navigationStart >= 15000) { retriedSend = true; await run('resend', prompt); }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  if (conversation.origin !== 'https://gemini.google.com' || !/^\/app\/[^/]+$/.test(conversation.pathname)) throw new Error('Gemini 영상 대화를 식별하지 못함');
+  if (conversation.origin !== 'https://gemini.google.com' || !/^\/app\/[^/]+$/.test(conversation.pathname)) {
+    const diag = await run('navDiag', '').catch(() => null);
+    throw new Error('Gemini 영상 대화를 식별하지 못함' + (diag?.info ? ' diag=' + diag.info : ''));
+  }
   if (resume && conversation.href !== expectedUrl) throw new Error('Gemini 작업 대화가 바뀜');
   await onConversation(conversation.href);
   const ready = await wait('ready', '', 240000);

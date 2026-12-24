@@ -1,13 +1,21 @@
 name: KarmoLabBot Health Watcher
 
-# TASK-YB-020 사후 인프라. karmolab-bot prod health endpoint 외부 감시.
-# monitoring 주체 ≠ monitoring 대상 원칙: github-hosted ubuntu runner 사용
-# (self-hosted runner = prod 노트북 = 감시 대상이라 같이 죽음).
-# alert 채널 = 봇 의존 X Discord Incoming Webhook URL (secret).
+# 디스코드 봇 보조 감시. 봇이 멎으면 10분 안에 알리는 본 감시는 Cloudflare Worker (apps/bot-watch, 1분마다)
+# 여기서 알리는 것은 셋: 그 Worker 가 멎었을 때, 밖에서 본 봇이 Worker 판정과 다를 때, 봇의 heartbeat 가 끊겼을 때
+#
+# GitHub 예약은 급한 감시에 못 씀. 보통 6~7시간, 길면 21시간 늦게 시작함 (2026-12 실측)
+# 예약 줄마다 대기가 하나뿐이라 기다리는 동안 온 회차는 빠짐. 여기를 5분마다로 적었을 때 하루 2.8번, 간격은 최대 25.3시간이었음
+# 하루 한 번짜리 줄은 늦어도 하루 한 번을 지킴. 그래서 이 저장소에서 하루 세 번 도는 예약은 하루 한 번짜리 세 줄로 적음
+# 잰 값과 방법은 memo projects/karmolab/reference/github-schedule-delay-20261224.md
+#
+# 감시하는 쪽과 감시받는 쪽은 다른 기계에 둠. self-hosted runner 는 봇이 도는 노트북이라 같이 죽음
+# 알림은 봇을 거치지 않는 Discord 웹훅 (secret)
 
 on:
   schedule:
-    - cron: '*/5 * * * *'   # GH Actions schedule 실 발동 5~15분 지연. karmolab-bot 분단위 SLA 아님, 충분.
+    - cron: '7 1 * * *'
+    - cron: '7 9 * * *'
+    - cron: '7 17 * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -20,97 +28,72 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
+    outputs:
+      told: ${{ steps.look.outputs.told }}
     env:
+      WATCH_URL: 'https://bot-watch.mascari4615.com/'
       HEALTH_URL: 'https://bot.mascari4615.com/health'
       ALERT_WEBHOOK: ${{ secrets.YAWNBOT_HEALTH_ALERT_WEBHOOK_URL }}
 
     steps:
-      - name: HTTP probe
-        id: probe
+      - name: Look at the Worker and the bot
+        id: look
         run: |
-          set +e
-          # -m 10 = 10초 타임아웃 (네트워크 일시 지연 흡수)
-          BODY=$(curl -sS -m 10 -w "\nHTTP_CODE:%{http_code}\n" "$HEALTH_URL" 2>&1)
-          CURL_EXIT=$?
-          HTTP_CODE=$(echo "$BODY" | grep -oP 'HTTP_CODE:\K[0-9]+' | tail -1)
-          if [ -z "$HTTP_CODE" ]; then HTTP_CODE="000"; fi
-
-          echo "::group::Response"
-          echo "$BODY"
-          echo "::endgroup::"
-
-          # YB-020 Step 2. status code 뿐 아니라 body 의 ok:true 도 검증.
-          # gateway disconnected = HTTP 503 (code 로 잡힘) + body ok:false (이중 방어).
-          BODY_OK=$(echo "$BODY" | grep -oE '"ok"[[:space:]]*:[[:space:]]*(true|false)' | grep -oE '(true|false)' | tail -1)
-
-          echo "curl_exit=$CURL_EXIT" >> "$GITHUB_OUTPUT"
-          echo "http_code=$HTTP_CODE" >> "$GITHUB_OUTPUT"
-          echo "body_ok=$BODY_OK" >> "$GITHUB_OUTPUT"
-
-          if [ "$CURL_EXIT" -ne 0 ] || [ "$HTTP_CODE" != "200" ] || [ "$BODY_OK" != "true" ]; then
-            # 한 번 못 받았다고 바로 부르지 않는다. 재시작, 배포, 터널 재연결은 1분이면 지나가는데,
-            # 그때마다 알리면 알림이 배경 소음이 되고 진짜 사고 때 아무도 안 본다.
-            # 45초 뒤 한 번 더 묻고, 두 번 다 안 되면 그때 부른다.
-            echo "::notice::한 번 실패. 45초 뒤 다시 묻는다 (curl_exit=$CURL_EXIT http_code=$HTTP_CODE body_ok=$BODY_OK)"
-            sleep 45
-            BODY=$(curl -sS -m 10 -w "\nHTTP_CODE:%{http_code}\n" "$HEALTH_URL" 2>&1)
-            CURL_EXIT=$?
-            HTTP_CODE=$(echo "$BODY" | grep -oP 'HTTP_CODE:\K[0-9]+' | tail -1)
-            if [ -z "$HTTP_CODE" ]; then HTTP_CODE="000"; fi
-            BODY_OK=$(echo "$BODY" | grep -oE '"ok"[[:space:]]*:[[:space:]]*(true|false)' | grep -oE '(true|false)' | tail -1)
-            echo "curl_exit=$CURL_EXIT" >> "$GITHUB_OUTPUT"
-            echo "http_code=$HTTP_CODE" >> "$GITHUB_OUTPUT"
-            echo "body_ok=$BODY_OK" >> "$GITHUB_OUTPUT"
+          look() {
+            rm -f watch.json bot.json
+            watch=$(curl -s -m 10 -o watch.json -w '%{http_code}' "$WATCH_URL" || true)
+            bot=$(curl -s -m 10 -o bot.json -w '%{http_code}' "$HEALTH_URL" || true)
+            if [ "$bot" = "200" ] && ! jq -e '.ok == true' bot.json >/dev/null 2>&1; then bot='200, ok 아님'; fi
+            problem=''
+            if [ "$watch" != "200" ]; then
+              why=$(jq -r '.problem // empty' watch.json 2>/dev/null || true)
+              problem="감시 Worker 고장: ${why:-응답 없음 (HTTP $watch)}"
+            elif [ "$bot" != "200" ] && [ "$(jq -r '.bot' watch.json)" = "ok" ]; then
+              problem='봇이 응답하지 않는데 감시 Worker 는 정상으로 봄'
+            fi
+            echo "Worker HTTP $watch, 봇 HTTP $bot, 판정: ${problem:-이상 없음}"
+            cat watch.json 2>/dev/null || true
+          }
+          look
+          if [ -n "$problem" ]; then
+            # 잠깐 끊긴 것일 수 있음. Worker 가 한 번 더 확인할 시간을 두고 다시 봄
+            sleep 75
+            look
+          fi
+          [ -z "$problem" ] || echo "problem=$problem, 봇 HTTP $bot" >> "$GITHUB_OUTPUT"
+          # Worker 가 이미 알린 장애면 heartbeat 로 겹쳐 알리지 않음
+          if [ "$watch" = "200" ] && [ "$(jq -r '.toldAt' watch.json)" != "null" ]; then
+            echo "told=true" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$CURL_EXIT" -ne 0 ] || [ "$HTTP_CODE" != "200" ] || [ "$BODY_OK" != "true" ]; then
-            echo "status=fail" >> "$GITHUB_OUTPUT"
-            echo "::warning::karmolab-bot health probe FAIL 2회 (curl_exit=$CURL_EXIT http_code=$HTTP_CODE body_ok=$BODY_OK)"
-          else
-            echo "status=ok" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Alert on failure
-        if: steps.probe.outputs.status == 'fail'
+      - name: Alert
+        if: steps.look.outputs.problem != ''
+        env:
+          PROBLEM: ${{ steps.look.outputs.problem }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ -z "$ALERT_WEBHOOK" ]; then
-            echo "::warning::KARMOLAB_BOT_HEALTH_ALERT_WEBHOOK_URL secret 미설정. alert skip (probe 는 fail 검출)"
-            exit 0
-          fi
-          TS=$(date -Iseconds)
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          PAYLOAD=$(jq -nc \
-            --arg url "$HEALTH_URL" \
-            --arg ts "$TS" \
-            --arg http "${{ steps.probe.outputs.http_code }}" \
-            --arg curl "${{ steps.probe.outputs.curl_exit }}" \
-            --arg body_ok "${{ steps.probe.outputs.body_ok }}" \
-            --arg run_url "$RUN_URL" \
-            '{
-              username: "KarmoLabBot Health Watcher",
-              embeds: [{
-                title: "karmolab-bot health check FAIL",
-                description: ("URL: " + $url + "\nHTTP code: " + $http + "\ncurl exit: " + $curl + "\nbody ok: " + $body_ok + "\ntime: " + $ts),
-                color: 15158332,
-                fields: [{ name: "Workflow run", value: $run_url, inline: false }]
-              }]
-            }')
-          curl -fsS -m 10 -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$ALERT_WEBHOOK"
+          jq -nc --arg problem "$PROBLEM" --arg run "$RUN_URL" '{
+            username: "벼루 감시",
+            embeds: [{ color: 15105570, description: ("**벼루 보조 감시** (prod/Mois2)\n" + $problem + "\n[실행 기록](" + $run + ")") }],
+            allowed_mentions: { parse: [] }
+          }' | curl -fsS -m 10 -X POST -H 'Content-Type: application/json' -d @- "$ALERT_WEBHOOK"
 
   # TASK-YB-021. push 모델 heartbeat 신선도 감시 (inbound check job 과 공존).
   # 봇이 memo orphan 브랜치 .heartbeat/yawnbot.json 의 ts 를 N분마다 갱신.
   # 터널이 죽어도 봇이 살아 egress 가능하면 ts 가 신선 → inbound false
-  # negative 보완. 둘 중 하나만 fail 해도 alert. 인증, alert = 기존 재사용
+  # negative 보완. 인증, alert = 기존 재사용
   # (새 secret 0): MEMO_GITHUB_PAT(deploy 가 쓰는 그 secret) + 같은 webhook.
   heartbeat-freshness:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.told != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
       HB_REPO: 'mascari4615/memo'
       HB_PATH: '.heartbeat/yawnbot.json'
       HB_BRANCH: 'yawnbot-heartbeat'
-      # 봇 5분 주기 + GH schedule 5~15분 지연 흡수. 초과 시 stale 판정.
+      # 봇은 5분마다 씀. 다섯 번 넘게 빠지면 끊긴 것으로 봄
       HB_STALE_SECONDS: '1500'
       MEMO_PAT: ${{ secrets.MEMO_GITHUB_PAT }}
       ALERT_WEBHOOK: ${{ secrets.YAWNBOT_HEALTH_ALERT_WEBHOOK_URL }}

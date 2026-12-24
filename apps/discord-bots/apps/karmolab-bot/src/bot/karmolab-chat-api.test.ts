@@ -411,3 +411,35 @@ describe('신고 처리와 지키기 (KL-158)', () => {
     expect(found.posts.some((p: { title: string }) => p.title === '찾아질 글')).toBe(true);
   });
 });
+
+describe('막는 자리', () => {
+  const as = (device: string, ip: string, extra: Record<string, string> = {}): Promise<Response> =>
+    fetch(`${baseUrl}/kl/chat`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'user-agent': HUMAN_UA, 'cf-connecting-ip': ip, 'x-kl-device': device, ...extra },
+      body: JSON.stringify({ text: '안녕' }),
+    });
+  const device = (i: number): string => `device${String(i).padStart(14, '0')}`;
+
+  it('기기 id 와 x-forwarded-for 를 갈아 끼워도 한 자리의 상한에 걸린다', async () => {
+    const got: number[] = [];
+    for (let i = 0; i < 61; i += 1) got.push((await as(device(i), '9.9.9.9', { 'x-forwarded-for': `10.9.0.${i}` })).status);
+    expect(got.slice(0, 60).every((s) => s === 200)).toBe(true);
+    expect(got[60]).toBe(429);
+    expect((await as(device(99), '9.9.9.8')).status).toBe(200);
+  });
+
+  it('흘려보내는 줄에도 답에도 계정 id 칸이 없다', async () => {
+    const stream = await openStream('10.7.0.1');
+    await stream.next('hello');
+    const answer = await (await as(device(1), '10.7.0.2')).text();
+    expect(answer).not.toContain('accountId');
+    expect(JSON.stringify((await stream.next('msg')).data)).not.toContain('accountId');
+    stream.close();
+  });
+
+  it('모르는 출처의 쓰기는 막고 아는 출처는 받는다', async () => {
+    expect((await as(device(1), '10.8.0.1', { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await as(device(1), '10.8.0.1', { origin: 'https://blog.mascari4615.com' })).status).toBe(200);
+  });
+});

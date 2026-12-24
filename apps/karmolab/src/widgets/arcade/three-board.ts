@@ -53,6 +53,7 @@ import { cloudTexture, clothTexture, contactTexture, coordTexture, leatherTextur
 import type { SceneId } from './scenes';
 import { buildRoom, type Room } from './rooms';
 import { mountStageCore } from './stage-core';
+import { mountStageKeys } from './stage-keys';
 
 /** 판 위 한 알. 색은 자리 번호(1, 2...)가 정한다. */
 export interface Stone {
@@ -705,11 +706,25 @@ export function mountThreeBoard(host: HTMLElement, opts: Board3dOpts): Board3d {
   /* 렌더 횟수와 시간. HUD 가 읽는다 */
   let renders = 0;
   let renderMs = 0;
+  const keys = mountStageKeys(host, camera, { w: CELL * 0.9, d: CELL * 0.9, y: boardTop }, (id) => opts.onCell(Number(id)));
+  /* 이름은 좌표 (A1) 와 놓인 알. 알은 자리 번호로 */
+  const nameKeys = (stones: Stone[]): void => {
+    const who = new Map(stones.map((st) => [st.cell, st.who]));
+    keys.set(Array.from({ length: n * n }, (_, i) => {
+      const at = String.fromCharCode(65 + (i % n)) + (Math.floor(i / n) + 1);
+      const on = who.get(i);
+      return { id: String(i), name: on ? at + ' ' + (['●', '○'][on - 1] ?? on) : at, x: cx(i), z: cz(i) };
+    }));
+  };
+  nameKeys([]);
+
   const render = (): void => {
     if (!need || !compiled) return;
     need = false;
     const s0 = performance.now();
     renderer.render(scene, camera);
+    /* 들어오는 카메라가 멎은 뒤에 한 번 */
+    if (!camFrom) keys.place();
     renderMs += performance.now() - s0;
     renders += 1;
   };
@@ -999,6 +1014,7 @@ ${jit}  screen ${screen.width}x${screen.height}  move ${moves * 4}/s  hidden ${d
       const key = stones.map((st) => `${st.cell}:${st.who}${st.last ? 'L' : ''}${st.king ? 'K' : ''}${st.pick ? 'P' : ''}${st.n !== undefined ? 'n' + st.n : ''}`).join(',') + '|' + (hint?.can ?? []).join(',');
       if (key === lastKey) return;
       lastKey = key;
+      nameKeys(stones);
       const t = performance.now();
       if (room) {
         const before = new Set(shown.map((st) => st.cell));
@@ -1058,6 +1074,7 @@ ${jit}  screen ${screen.width}x${screen.height}  move ${moves * 4}/s  hidden ${d
       canvas.removeEventListener('pointermove', onHoverMove);
       canvas.removeEventListener('pointerleave', onHoverLeave);
       ghostMats.forEach((m) => m.dispose());
+      keys.dispose();
       canvas.removeEventListener('keydown', onKey);
       canvas.removeEventListener('pointermove', onMove);
       hudStop();

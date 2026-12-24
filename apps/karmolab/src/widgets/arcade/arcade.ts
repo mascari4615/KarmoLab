@@ -1022,9 +1022,32 @@ interface Session {
       return t && t !== 'none' ? t.split(' ').filter(Boolean).length : 0;
     };
 
+    /** 상 위 카드처럼 자리로 놓인 단추. 그 방향에서 가장 가까운 것, 없으면 제자리 */
+    const nearest = (list: HTMLElement[], from: number, down: boolean): number => {
+      /* 화면 자리가 아니라 상 위 자리. 화면은 원근 때문에 먼 줄이 가운데로 모여 옆 열로 샘 */
+      const c = (e: HTMLElement): { x: number; y: number } =>
+        e.dataset.z === undefined ? { x: Infinity, y: Infinity } : { x: Number(e.dataset.x), y: Number(e.dataset.z) };
+      const at = c(list[from]);
+      let best = from;
+      let far = Infinity;
+      list.forEach((e, i) => {
+        const p = c(e);
+        const dy = down ? p.y - at.y : at.y - p.y;
+        if (!(dy > 0.01) || !Number.isFinite(dy)) return;
+        const d = dy + Math.abs(p.x - at.x) * 3;
+        if (d < far) { far = d; best = i; }
+      });
+      return best;
+    };
+
     $<HTMLElement>('#acStage').addEventListener('keydown', (ev: KeyboardEvent) => {
+      /* 막대, 글칸, 펼침 줄은 자판을 스스로 씀. 가로채면 조준 막대가 안 움직이고, 세밀 조정을 펼치려던 Enter 가 발사가 됨 */
+      if ((ev.target as HTMLElement).closest('input,select,textarea,summary')) return;
       const list = keyable();
       if (!list.length) return;
+      /* Tab 으로 온 단추면 거기서부터. 안 그러면 Enter 가 딴 단추를 누름 */
+      const own = list.indexOf(ev.target as HTMLElement);
+      if (own >= 0 && (ev.target as HTMLElement).matches(':focus-visible')) keyAt = own;
       const key = ev.key;
       if (key === 'Enter' || key === ' ') {
         if (keyAt < 0) keyAt = 0;
@@ -1035,13 +1058,19 @@ interface Session {
       const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
       let move = step[key];
       if (move === undefined && (key === 'ArrowDown' || key === 'ArrowUp')) {
-        const n = cols(list[Math.max(0, keyAt)] ?? list[0]);
-        move = (key === 'ArrowDown' ? 1 : -1) * (n || 1);
+        const here = list[Math.max(0, keyAt)] ?? list[0];
+        if (keyAt >= 0 && here.parentElement?.classList.contains('ac-stagekeys')) {
+          const i = list.indexOf(here);
+          move = nearest(list, i, key === 'ArrowDown') - i;
+        }
+        const n = cols(here);
+        move ??= (key === 'ArrowDown' ? 1 : -1) * (n || 1);
       }
       if (move === undefined) return;
       /* 처음 누르는 화살표는 고르기 시작이다. 그때 0번으로 들어간다. */
       keyAt = keyAt < 0 ? 0 : Math.min(list.length - 1, Math.max(0, keyAt + move));
       paintKey(list);
+      if (own >= 0) list[keyAt]?.focus();
       list[keyAt]?.scrollIntoView({ block: 'nearest' });
       ev.preventDefault();
     });

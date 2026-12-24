@@ -1,0 +1,26 @@
+name = "karmolab-bot-watch"
+main = "worker.mjs"
+compatibility_date = "2026-09-22"
+# 봇 주소가 같은 도메인이라, 이게 없으면 Cloudflare 앞문을 건너뛰고 노트북으로 바로 감. 밖에서 보는 그대로 확인
+compatibility_flags = ["global_fetch_strictly_public"]
+
+# custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 main 반영 때 자동 (.github/workflows/deploy-bot-watch.yml)
+routes = [
+  { pattern = "bot-watch.mascari4615.com", custom_domain = true },
+]
+
+# 무료 요금제는 계정 전체에서 예약 5개까지
+[triggers]
+crons = ["* * * * *"]
+
+# 알림 주소 ALERT_WEBHOOK_URL 은 비밀값이라 배포 워크플로가 따로 넣음
+[vars]
+HEALTH_URL = "https://bot.mascari4615.com/health"
+
+[[durable_objects.bindings]]
+name = "MEMORY"
+class_name = "Memory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Memory"]

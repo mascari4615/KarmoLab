@@ -12,8 +12,13 @@ on:
       - 'apps/karmolab/scripts/lib/worldbook-compat.mjs'
       - '.github/workflows/deploy-wm-official.yml'
   workflow_dispatch: {}
+  # 보충용. memo 의 글과 게임 빌드가 바뀌면 봇이 바로 이 워크플로를 부름 (karmolab-bot wm-portal-refresh.ts). 예약은 봇이 꺼져 있어 놓친 것만 챙김
+  # 2026-12 의 예약 실행 65번 중 사이트를 새로 낸 것은 0번이라 15분마다에서 하루 세 번으로 줄임
+  # 예약은 몇 시간씩 늦게 시작함. 세 줄로 적는 까닭도 yawnbot-health.yml 머리말에
   schedule:
-    - cron: '8,23,38,53 * * * *'
+    - cron: '38 1 * * *'
+    - cron: '38 9 * * *'
+    - cron: '38 17 * * *'
 
 permissions:
   contents: read

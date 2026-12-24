@@ -37,7 +37,7 @@ import { ClaimDesk, type Claim } from './claims.ts';
 import type { Shame } from './crew-stories.ts';
 import { ME_CHANGES_PER_DAY, moveMe, pickMe, type PickResult } from './me.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
-import { RECENT_PAGE, addRecent, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
+import { RECENT_PAGE, addRecent, newestAt, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
 import { shiftDay } from './games/tft/stats.ts';
 import { lastAddedOf, defaultGameOf, memberGame, pickGame, roomGames, roomView } from './room-view.ts';
 import { autoRefreshInterval, CONFIRM_CALLS_PER_MEMBER as CONFIRM_CALLS } from './derive/refresh-plan.ts';
@@ -187,6 +187,8 @@ export interface Member extends CharacterMeta {
   hidden?: boolean;
   /** 아직 못 받은 날짜 (몫 초과로 미룸). 다음 갱신이 이어서 받음 */
   pending?: string[];
+  /** 오늘 물어봤는데 넥슨에 기록이 없던 날짜. 갱신마다 또 묻지 않게. 뒤늦게 나올 수 있어 다음 날 다시 물음 */
+  blank?: { day: string; dates: string[] };
   /** 날짜별 일시 오류 횟수. DATE_RETRY_LIMIT 에 닿으면 그 날은 포기 (영구 장애로 몫을 계속 태우지 않게) */
   retries?: Record<string, number>;
   /** identity = 옛 저장본의 닉네임이 다른 캐릭터를 가리킴. 갱신 건너뜀 */
@@ -1429,9 +1431,11 @@ export class MapleRoomStore {
   }
 
   /** 하루 점을 만들며 받은 판을 최근 판 목록에도 (새 호출 없음) */
-  private static noteGames(member: Member, games: CheckedGame[] = []): void {
-    const log = (member.recent ??= emptyRecent(RECENT_PAGE));
+  private static noteGames(member: Member, games: CheckedGame[] = [], room?: Room, now = 0): void {
+    const log = (member.recent ??= emptyRecent(RECENT_PAGE)), before = newestAt(log);
     for (const game of games) addRecent(log, game);
+    // 배치가 없는 사람은 하루 점이 늘 0 이라, 새 판이 곧 기록 변화
+    if (room && before && newestAt(log) > before) room.lastChangedAt = now;
   }
 
   /**
@@ -1491,6 +1495,9 @@ export class MapleRoomStore {
       members: () => this.visibleOf(room, 'tft').filter((m) => !m.warning),
       alive: () => !this.closing && this.getRoom(room.code) === room,
       save: () => this.save(),
+      played: () => {
+        room.lastChangedAt = this.now();
+      },
     });
   }
 
@@ -1518,7 +1525,7 @@ export class MapleRoomStore {
         }
         delete member.warning;
         MapleRoomStore.upsert(member, live.point, room, this.now());
-        MapleRoomStore.noteGames(member, live.games);
+        MapleRoomStore.noteGames(member, live.games, room, this.now());
         if (closePrevious) this.closePreviousTft(member, live.point as TftPoint, room);
         member.series.sort((a, b) => a.d.localeCompare(b.d));
         member.liveAt = this.now();
@@ -1809,7 +1816,7 @@ export class MapleRoomStore {
   }
 
   /**
-   * 점 하나 넣기. 맨 앞 (가장 최근 날 이후) 에 붙은 점의 레벨이나 경험치가 바로 앞 점과 다르면 방 기록 변화 시각 (lastChangedAt) 을 지금으로.
+   * 점 하나 넣기. 맨 앞 (가장 최근 날 이후) 에 붙은 점의 레벨이나 경험치 (로스트아크는 전투력도) 가 바로 앞 점과 다르면 방 기록 변화 시각 (lastChangedAt) 을 지금으로.
    * 지난 날 채우기로 들어온 과거 점은 변화로 치지 않음 (방 회수 판정이 과거 날짜에 끌려가지 않게)
    */
   private static upsert(member: Member, point: Point, room?: Room, now = 0): void {
@@ -1818,7 +1825,7 @@ export class MapleRoomStore {
     const at = member.series.findIndex((p) => p.d === point.d);
     if (at >= 0) member.series[at] = point;
     else member.series.push(point);
-    if (room && point.d >= latest && prev && (prev.lv !== point.lv || prev.rate !== point.rate)) room.lastChangedAt = now;
+    if (room && point.d >= latest && prev && (prev.lv !== point.lv || prev.rate !== point.rate || (member.game === 'loa' && prev.power !== point.power))) room.lastChangedAt = now;
   }
 
   /** 과거 채우기 차례대로 줄 세움. 커서 (지난번 마지막 멤버) 다음부터 한 바퀴 */
@@ -1860,6 +1867,11 @@ export class MapleRoomStore {
         try {
           const got = await this.adapter('maple').snapshot(member.ocid!, date, meter);
           if (got) MapleRoomStore.upsert(member, got.point, room, this.now());
+          else {
+            const today = kstDate(this.now());
+            if (member.blank?.day !== today) member.blank = { day: today, dates: [] };
+            member.blank.dates.push(date);
+          }
           pending.splice(pending.indexOf(date), 1);
           if (member.retries) delete member.retries[date];
           streak = 0;
@@ -1997,7 +2009,7 @@ export class MapleRoomStore {
         const until = confirmedUntil(this.now());
         for (let ms = Math.max(start, floor); kstDate(ms) <= until; ms += DAY_MS) {
           const date = kstDate(ms);
-          if (date >= member.created) fresh.push(date);
+          if (date >= member.created && !(member.blank?.day === today && member.blank.dates.includes(date))) fresh.push(date);
         }
         // 최근 날짜 먼저, 이전에 못 받은 날은 뒤에
         const pending = [...new Set([...fresh.reverse(), ...(member.pending ?? [])])];
@@ -2217,7 +2229,7 @@ export class MapleRoomStore {
     const asked = nickname.trim().normalize('NFC');
     const current = room.settings?.pacer;
     if (current && current.name.toLowerCase() === asked.toLowerCase()) return 'same';
-    if (room.members.some((m) => !m.hidden && m.name.toLowerCase() === asked.toLowerCase())) return 'member';
+    if (room.members.some((m) => !m.hidden && memberGame(m) === 'maple' && m.name.toLowerCase() === asked.toLowerCase())) return 'member';
     const missKey = `${code}|${asked}`;
     if (this.now() - (this.missing.get(missKey) ?? -Infinity) < MISSING_NICKNAME_TTL_MS) return 'not_found';
     const guard = this.lock(code);

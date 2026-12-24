@@ -1,140 +1,190 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-ink="light" data-sky="night" data-figure="none" data-side="wide">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Karmo Launcher</title>
+<link rel="preload" href="font/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- 시안 L3 (memo notes/launcher/mock). 투명 창 안에 가장자리가 흐린 판 하나, 욘은 판 오른쪽 -->
+<!-- 아이콘. Lucide 1.96.0 (ISC, icon/LICENSE.txt). 더할 때는 lucide-static 의 svg 안쪽을 그대로 옮김 -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+  <symbol id="i-panel-left-close" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></symbol>
+  <symbol id="i-panel-left-open" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+  <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></symbol>
+</svg>
+<!-- 투명 창 안에 가장자리가 흐린 판 하나. 판은 창밖 하늘이고 그 위에 글자, 오른쪽에 캐릭터 -->
 <div class="win">
-  <div class="panel" id="panel"><div class="hero" id="hero"></div><div class="veil"></div><div class="dim" id="dim" hidden></div></div>
-  <div class="rim" id="rim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <!-- 판 안 내용. 1292x772 기준으로 그린 것을 창 크기에 맞춰 통째로 줄이고 키움 (app.js fitStage) -->
-  <div class="stage" id="stage">
-  <header class="titlebar" data-tauri-drag-region>
-    <i class="brand-logo" aria-hidden="true" data-tauri-drag-region></i>
-    <span class="en" data-tauri-drag-region>Karmo Launcher</span>
-    <span class="ver" id="ver" data-tauri-drag-region></span>
-    <span class="msg" id="msg" data-tauri-drag-region></span>
-    <button type="button" class="wb" id="keyBtn" title="설정" aria-label="설정">&#9881;</button>
-    <button type="button" class="wb" id="reload" title="새로고침" aria-label="새로고침">&#8635;</button>
-    <button type="button" class="wb" id="min" title="최소화" aria-label="최소화">_</button>
-    <button type="button" class="wb" id="close" title="닫기" aria-label="닫기">&#10005;</button>
-  </header>
-  <nav class="side" aria-label="라이브러리">
-    <div class="srow"><button type="button" class="sidetg" id="sideTg" title="목록 접기" aria-label="목록 접기">&#171;</button><input type="search" id="q" placeholder="검색" spellcheck="false" aria-label="검색"></div>
-    <div class="filters">
-      <div id="filters"><button type="button" class="on" data-filter="all">전체</button><button type="button" data-filter="installed">설치됨</button><button type="button" data-filter="updates">업데이트</button></div>
-      <select id="sort" aria-label="정렬"><option value="list">기본</option><option value="name">이름</option><option value="recent">최근 실행</option></select>
-    </div>
-    <div class="scroll" id="list"></div>
-    <button type="button" class="dlbtn" id="dlBtn">다운로드</button>
-  </nav>
-  <!-- 본문 단. 목록 오른쪽부터 캐릭터 앞 (x 800) 까지. 제목, 플레이 바, 탭 칸 (사용자 2026-11-16 V1 "판이 캐릭터 앞에서 멈춤") -->
-  <div class="main" id="main">
-    <section class="head" id="head"></section>
-    <div class="acts" id="acts"></div>
-    <section class="rel" id="rel" hidden></section>
+  <div class="panel" id="panel">
+    <!-- 하늘과 캐릭터 (scene/). WebGL 을 못 쓰면 아래 두 그림 (hero, mascot) 이 그대로 보임 -->
+    <div class="hero" id="hero"></div>
+    <canvas id="scene"></canvas>
   </div>
-  <!-- 런처 자신의 새 판. 켜질 때 한 번 물어봄 -->
-  <button type="button" class="selfup" id="selfup" hidden></button>
-  <img class="yawn" id="mascot" alt="" hidden>
-  <button type="button" class="mascot-hit" id="mascotHit" title="말 걸기" aria-label="말 걸기" hidden></button>
-  <p class="say" id="say" hidden></p>
-  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="rim" id="rim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <!-- 판 안 내용. 1292x772 기준으로 그린 것을 창 크기에 맞춰 통째로 줄이고 키움 (stage.js fit) -->
+  <div class="stage" id="stage">
+    <header class="bar" id="bar" data-tauri-drag-region>
+      <i class="brand" aria-hidden="true" data-tauri-drag-region></i>
+      <b data-tauri-drag-region>Karmo Launcher</b>
+      <span id="ver" data-tauri-drag-region></span>
+      <span class="msg" id="msg" role="status" data-tauri-drag-region></span>
+      <!-- 런처 자신의 새 판. 받는 동안과 실패했을 때만 -->
+      <button type="button" class="selfup" id="selfup" hidden></button>
+      <button type="button" class="ib" id="keyBtn" title="설정" aria-label="설정"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <button type="button" class="ib" id="reload" title="새로고침" aria-label="새로고침"><svg class="i" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
+      <button type="button" class="ib" id="min" title="최소화" aria-label="최소화"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+      <button type="button" class="ib" id="close" title="닫기" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <nav class="side" id="side" aria-label="라이브러리">
+      <div class="find">
+        <button type="button" class="ib" id="sideTg" title="목록 접기" aria-label="목록 접기"><svg class="i" aria-hidden="true"><use href="#i-panel-left-close"/></svg></button>
+        <label class="q"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="q" placeholder="검색" spellcheck="false" aria-label="검색"></label>
+        <button type="button" class="ib" id="viewBtn" title="보기와 정렬" aria-label="보기와 정렬" aria-expanded="false" aria-controls="viewMenu"><svg class="i" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
+        <div class="menu" id="viewMenu" hidden>
+          <fieldset><legend>보기</legend>
+            <label><input type="radio" name="filter" value="all" checked> 전체</label>
+            <label><input type="radio" name="filter" value="installed"> 설치됨</label>
+            <label><input type="radio" name="filter" value="updates"> 업데이트</label>
+          </fieldset>
+          <fieldset><legend>정렬</legend>
+            <label><input type="radio" name="sort" value="list" checked> 기본</label>
+            <label><input type="radio" name="sort" value="name"> 이름</label>
+            <label><input type="radio" name="sort" value="recent"> 최근 실행</label>
+          </fieldset>
+        </div>
+      </div>
+      <div class="list" id="list"></div>
+      <button type="button" class="dlbtn" id="dlBtn">다운로드</button>
+    </nav>
+    <!-- 본문. 목록 오른쪽부터 캐릭터 앞까지. 위는 별자리가 뜨는 빈 하늘, 아래에 이름과 판 하나 -->
+    <main class="main" id="main">
+      <section class="head" id="head"></section>
+      <section class="slab" id="slab" aria-label="실행과 릴리스">
+        <div class="acts" id="acts"></div>
+        <div class="rel" id="rel" hidden></div>
+      </section>
+    </main>
+    <!-- 별자리에 마우스를 올리면 나오는 글. 같은 내용이 실행 시간 칸에도 있음 -->
+    <p class="star" id="star" aria-hidden="true" hidden></p>
+    <img class="mascot" id="mascot" alt="" hidden>
+    <button type="button" class="mascot-hit" id="mascotHit" aria-label="말 걸기" hidden></button>
+    <p class="say" id="say" hidden></p>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <!-- 설정. 비공개 항목 (memo, WM) 은 GitHub 로그인이 있어야 목록에 나옴. 로컬 항목은 작업 폴더 아래에서 찾음 -->
-  <div class="modal" id="keys" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="keysTitle">
-      <header data-tauri-drag-region><h2 id="keysTitle" data-tauri-drag-region>설정</h2><p class="setsay" id="setSay" data-tauri-drag-region hidden></p><button type="button" class="wb" data-close title="닫기" aria-label="닫기">&#10005;</button></header>
-      <img class="setart" id="setArt" src="img/mascot-launcher.webp" alt="">
-      <div class="setbody">
-      <section>
-        <h3>자동 업데이트</h3>
-        <label class="ck"><input type="checkbox" id="sAuto"> 설치한 앱을 자동으로 최신으로 유지</label>
-        <label class="ck"><input type="checkbox" id="sWinOn"> 이 시간에만 받기 <input type="time" id="sWinA"> ~ <input type="time" id="sWinB"></label>
-        <label class="ck"><input type="checkbox" id="sGame"> 게임을 하는 중에도 받기</label>
-      </section>
-      <section>
-        <h3>런처 업데이트</h3>
-        <div class="krow between"><span class="note" id="selfState"></span><button type="button" id="selfCheck">업데이트 확인</button></div>
-        <label class="ck"><input type="checkbox" id="sNotify"> 앱 업데이트가 끝나거나 실패하면 알림</label>
-        <div class="krow"><button type="button" id="openLogs">로그 폴더 열기</button></div>
-      </section>
-      <section>
-        <h3>시작과 닫기</h3>
-        <label class="ck"><input type="checkbox" id="sBoot"> Windows 시작할 때 트레이로 켜기</label>
-        <label class="ck"><input type="checkbox" id="sTray"> 닫기 버튼은 트레이로 (끄면 런처를 끝냄)</label>
-      </section>
-      <section>
-        <h3>화면</h3>
-        <label class="ck">테마 <select id="sTheme"><option value="system">시스템</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label>
-        <label class="ck"><input type="checkbox" id="sMdd"> 캐릭터 표시 (끄면 그림과 대사 없는 일반 화면)</label>
-      </section>
-      <section>
-        <h3>GitHub 로그인</h3>
-        <p class="note">비공개 항목은 로그인해야 목록에 나옵니다.</p>
-        <label class="ck"><input type="checkbox" id="sSync"> 즐겨찾기와 앱별 업데이트 방식을 다른 PC 와 맞추기 <span class="note" id="syncState"></span></label>
-        <p class="state" id="ghState">확인 중</p>
-        <div class="krow"><button type="button" class="primary" id="ghGit">이 PC 의 git 로그인 쓰기</button><button type="button" id="ghClear">로그아웃</button></div>
-        <div class="krow"><input type="password" id="ghToken" placeholder="또는 토큰 붙여 넣기 (읽기 권한)" autocomplete="off"><button type="button" id="ghSave">저장</button></div>
-      </section>
-      <section>
-        <h3>노트북 빌드 받기</h3>
-        <p class="note">속성의 빌드 목록에서 노트북 빌드를 받을 때 쓰는 다운로드 비밀번호. 저장하면 노트북에 바로 확인합니다.</p>
-        <p class="state" id="dlPwState">확인 중</p>
-        <div class="krow"><button type="button" id="dlPwEdit" hidden>바꾸기</button><button type="button" id="dlPwCheck" hidden>다시 확인</button><button type="button" id="dlPwClear" hidden>지우기</button></div>
-        <div class="krow" id="dlPwForm" hidden><input type="password" id="dlPw" placeholder="다운로드 비밀번호" autocomplete="off"><button type="button" class="primary" id="dlPwSave">저장</button></div>
-      </section>
-      <section>
-        <h3>작업 폴더</h3>
-        <p class="note">로컬 항목을 이 폴더 아래에서 찾습니다.</p>
-        <div class="krow"><input type="text" id="ws" spellcheck="false"><button type="button" id="wsSave">저장</button></div>
-      </section>
+    <!-- 설정. 판 전체 화면. 비공개 항목은 GitHub 로그인이 있어야 목록에 나옴. 로컬 항목은 작업 폴더 아래에서 찾음 -->
+    <div class="modal full" id="keys" role="dialog" aria-modal="true" aria-labelledby="keysTitle" hidden>
+      <header><button type="button" class="ib" data-close title="돌아가기" aria-label="돌아가기"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg></button><h2 id="keysTitle">설정</h2></header>
+      <div class="sets">
+      <div class="cols">
+        <section>
+          <h3>화면</h3>
+          <label class="row"><span>하늘</span><select id="sSky"></select></label>
+          <label class="ck"><input type="checkbox" id="sMotion"> <span>화면 움직임</span></label>
+          <label class="ck"><input type="checkbox" id="sMdd"> <span>캐릭터 표시 (끄면 그림과 대사 없는 일반 화면)</span></label>
+        </section>
+        <section>
+          <h3>자동 업데이트</h3>
+          <label class="ck"><input type="checkbox" id="sAuto"> <span>설치한 앱을 자동으로 최신으로 유지</span></label>
+          <div class="ck"><input type="checkbox" id="sWinOn"> <div class="when"><label for="sWinOn">이 시간에만 받기</label> <span><input type="time" id="sWinA" aria-label="시작 시각"> ~ <input type="time" id="sWinB" aria-label="끝 시각"></span></div></div>
+          <label class="ck"><input type="checkbox" id="sGame"> <span>게임을 하는 중에도 받기</span></label>
+          <label class="ck"><input type="checkbox" id="sNotify"> <span>끝나거나 실패하면 알림</span></label>
+        </section>
+        <section>
+          <h3>시작과 닫기</h3>
+          <label class="ck"><input type="checkbox" id="sBoot"> <span>Windows 시작할 때 트레이로 켜기</span></label>
+          <label class="ck"><input type="checkbox" id="sTray"> <span>닫기 버튼은 트레이로 (끄면 런처를 끝냄)</span></label>
+        </section>
+        <section>
+          <h3>런처 업데이트</h3>
+          <div class="btns"><button type="button" id="selfCheck">업데이트 확인</button><button type="button" id="openLogs">로그 폴더 열기</button></div>
+          <p class="note" id="selfState" role="status"></p>
+        </section>
+        <section>
+          <h3>GitHub 로그인</h3>
+          <p class="state" id="ghState" role="status">확인 중</p>
+          <div class="btns"><button type="button" class="primary" id="ghGit" hidden>이 PC 의 git 로그인 쓰기</button><button type="button" id="ghClear" hidden>로그아웃</button></div>
+          <div class="btns" id="ghForm" hidden><input type="password" id="ghToken" placeholder="또는 토큰 붙여 넣기 (읽기 권한)" aria-label="GitHub 토큰" autocomplete="off"><button type="button" id="ghSave">저장</button></div>
+          <label class="ck"><input type="checkbox" id="sSync"> <span>즐겨찾기와 앱별 업데이트 방식을 다른 PC 와 맞추기 <span class="note" id="syncState"></span></span></label>
+        </section>
+        <section>
+          <h3>노트북 빌드 받기</h3>
+          <p class="note">속성의 빌드 목록에서 빌드를 받을 때 쓰는 다운로드 비밀번호.</p>
+          <p class="state" id="dlPwState" role="status">확인 중</p>
+          <div class="btns"><button type="button" id="dlPwEdit" hidden>바꾸기</button><button type="button" id="dlPwCheck" hidden>다시 확인</button><button type="button" id="dlPwClear" hidden>지우기</button></div>
+          <div class="btns" id="dlPwForm" hidden><input type="password" id="dlPw" placeholder="다운로드 비밀번호" aria-label="다운로드 비밀번호" autocomplete="off"><button type="button" class="primary" id="dlPwSave">저장</button></div>
+        </section>
+        <section>
+          <h3>작업 폴더</h3>
+          <p class="note">로컬 항목을 이 폴더 아래에서 찾습니다.</p>
+          <div class="btns"><input type="text" id="ws" spellcheck="false" aria-label="작업 폴더"><button type="button" id="wsSave">저장</button></div>
+        </section>
+      </div>
       </div>
     </div>
-  </div>
 
-  <!-- 다운로드 (Steam 다운로드 화면). 받는 중, 대기, 미룬 것, 최근 -->
-  <div class="modal" id="dl" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlTitle">
-      <header><h2 id="dlTitle">다운로드</h2><button type="button" class="wb" data-close title="닫기" aria-label="닫기">&#10005;</button></header>
-      <div class="krow between"><span class="note" id="dlChecked"></span><button type="button" id="dlCheck">지금 확인</button></div>
-      <div id="dlBody" class="dlbody"></div>
+    <!-- 다운로드 (Steam 다운로드 화면). 받는 중, 대기, 미룬 것, 최근 -->
+    <div class="modal" id="dl" role="dialog" aria-modal="true" aria-labelledby="dlTitle" hidden>
+      <div class="box">
+        <header><h2 id="dlTitle">다운로드</h2><button type="button" class="ib" data-close title="닫기" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+        <div id="dlBody" class="rows"></div>
+        <footer><span class="note" id="dlChecked"></span><button type="button" id="dlCheck">지금 확인</button></footer>
+      </div>
     </div>
-  </div>
 
-  <!-- 앱 속성 (Steam 속성, Hub 줄 메뉴). 오른쪽 클릭 또는 속성 버튼 -->
-  <div class="modal" id="props" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="propsTitle">
-      <header><h2 id="propsTitle"></h2><button type="button" class="wb" data-close title="닫기" aria-label="닫기">&#10005;</button></header>
-      <label class="ck"><input type="checkbox" id="pFav"> 즐겨찾기 (목록 맨 위)</label>
-      <section id="pUpdateRow">
-        <h3>자동 업데이트</h3>
-        <div class="krow"><select id="pMode" aria-label="자동 업데이트"></select></div>
-      </section>
-      <!-- Steam 속성의 베타 탭 자리. 비공개 목록에서 builds: "laptop" 인 항목만 (노트북에 남은 빌드) -->
-      <section id="pBuildRow" hidden>
-        <h3>빌드</h3>
-        <p class="note" id="pBuildNote"></p>
-        <div class="blist" id="pBuilds" role="radiogroup" aria-label="빌드"></div>
-        <p class="note" id="pDlSaved" hidden>다운로드 비밀번호 저장됨. 바꾸기는 설정에서</p>
-        <div class="krow" id="pDlRow" hidden><input type="password" id="pDlPw" placeholder="다운로드 비밀번호" autocomplete="off"></div>
-        <div class="krow"><button type="button" class="primary" id="pBuildGet" disabled>이 빌드 받기</button></div>
-      </section>
-      <section id="pArgsRow">
-        <h3>실행 옵션</h3>
-        <div class="krow"><input type="text" id="pArgs" spellcheck="false" placeholder="실행할 때 넘길 인자"></div>
-      </section>
-      <section>
-        <h3>설치 위치</h3>
-        <p class="note path" id="pWhere"></p>
-        <div class="krow"><button type="button" id="pOpen">폴더 열기</button><button type="button" id="pReinstall">다시 설치</button><button type="button" id="pRollback"></button><button type="button" id="pRemove">제거</button></div>
-      </section>
+    <!-- 앱 속성 (Steam 속성, Hub 줄 메뉴). 오른쪽 클릭 또는 속성 버튼 -->
+    <div class="modal" id="props" role="dialog" aria-modal="true" aria-labelledby="propsTitle" hidden>
+      <div class="box">
+        <header><h2 id="propsTitle"></h2><button type="button" class="ib" data-close title="닫기" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+        <label class="ck"><input type="checkbox" id="pFav"> <span>즐겨찾기 (목록 맨 위)</span></label>
+        <section id="pUpdateRow">
+          <h3>자동 업데이트</h3>
+          <select id="pMode" aria-label="자동 업데이트"></select>
+        </section>
+        <!-- Steam 속성의 베타 탭 자리. 비공개 목록에서 builds: "laptop" 인 항목만 (노트북에 남은 빌드) -->
+        <section id="pBuildRow" hidden>
+          <h3>빌드</h3>
+          <p class="note" id="pBuildNote"></p>
+          <div class="blist" id="pBuilds" role="radiogroup" aria-label="빌드"></div>
+          <p class="note" id="pDlSaved" hidden>다운로드 비밀번호 저장됨. 바꾸기는 설정에서</p>
+          <div class="btns" id="pDlRow" hidden><input type="password" id="pDlPw" placeholder="다운로드 비밀번호" aria-label="다운로드 비밀번호" autocomplete="off"></div>
+          <div class="btns"><button type="button" class="primary" id="pBuildGet" disabled>이 빌드 받기</button></div>
+        </section>
+        <section id="pArgsRow">
+          <h3>실행 옵션</h3>
+          <input type="text" id="pArgs" spellcheck="false" placeholder="실행할 때 넘길 인자" aria-label="실행 옵션">
+        </section>
+        <section id="pWhereRow">
+          <h3>설치 위치</h3>
+          <p class="note path" id="pWhere"></p>
+          <div class="btns"><button type="button" id="pOpen">폴더 열기</button><button type="button" id="pReinstall">다시 설치</button><button type="button" id="pRollback"></button><button type="button" id="pRemove">제거</button></div>
+        </section>
+      </div>
     </div>
-  </div>
   </div>
 </div>
 <!-- 크기 조절 손잡이. 투명하고 틀과 그림자 없는 창이라 OS 가 주는 테두리가 없음. 판 가장자리 흐린 띠 전체가 손잡이 -->

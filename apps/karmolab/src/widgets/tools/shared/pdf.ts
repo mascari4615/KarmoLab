@@ -14,6 +14,7 @@
  *   - **pdf-lib** = 고치기(쪽 옮기기, 자르기, 그려 넣기, 저장). 그릴 수는 없다.
  * 그래서 보고 → 고치는 도구(자르기 같은)는 **둘 다** 쓴다.
  */
+import { download as save } from './image';
 
 /* ── 타입 (전에는 11개 파일에 흩어져 있던 것들의 합집합) ────────────── */
 
@@ -196,14 +197,10 @@ export function pdfBlob(bytes: Uint8Array): Blob {
   return new Blob([copy], { type: 'application/pdf' });
 }
 
-/** 이름을 다듬어 내려준다. 확장자가 없으면 붙인다. */
+/** 이름을 다듬어 내려준다. 확장자가 없으면 붙인다. 데스크톱 앱 저장까지 `shared/image` 한 길 */
 export function download(blob: Blob, filename: string): void {
   const name = /\.\w{2,4}$/.test(filename) ? filename : filename + '.pdf';
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  save(blob, name);
 }
 
 /** 고친 문서를 바로 내려주기까지. 열셋이 각자 적던 마지막 세 줄. */

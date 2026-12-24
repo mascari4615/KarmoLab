@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { createVault, flushIndex, listFiles, putThumb, unlockVault } from './vault.mjs';
 import { putFileFromPath, sha256File, takenAtOf } from './vault-node.mjs';
 import { rcloneStore, startRcloneDaemon } from './store-rclone.mjs';
-import { teeStore } from './store-tee.mjs';
+import { syncIndex, teeStore } from './store-tee.mjs';
 import { indexLock } from './index-lock.mjs';
 import { attachSums } from './sums.mjs';
 import { walkFiles } from './walk.mjs';
@@ -227,6 +227,11 @@ try {
   if (failure) throw failure;
   await flushing;
   await flushIndex(session);
+  if (extra && !dry) {
+    await syncIndex(primary, extra, indexLock()).catch((e) => {
+      console.error('열람 저장의 색인을 못 맞췄다. 새 파일이 화면에 안 보일 수 있다:', e?.message ?? e);
+    });
+  }
   await writeProgress('done', files.length, n + skipped, n, skipped);
 } finally {
   await flushing?.catch(() => {});

@@ -37,6 +37,8 @@ import {
 /* 무늬 글자와 값 이름은 `deck.ts` 한 곳. 스킨을 갈면 여기도 따라감 */
 const mark = (suit: number): string => suitMark(suit);
 const label = (rank0: number): string => rankLabel(rank0 + 1);
+/** 읽어 줄 카드 이름 (A♠). 입체 화면의 자판 단추도 씀 */
+export const cardName = (n: number): string => label(rankOf(n)) + mark(suitOf(n));
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**

@@ -34,7 +34,7 @@ export function resetResults(): void {
   told.clear();
 }
 
-export function registerArcadeResult(app: Application, client: Client, isOpenRoom: (code: string) => boolean): void {
+export function registerArcadeResult(app: Application, client: Client, openedBy: (code: string, req: Request) => boolean): void {
   app.post('/kl/arcade/result', express.json({ limit: '4kb' }), (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const code = clean(body.code, /^[A-Z0-9]{4,12}$/, 12);
@@ -43,8 +43,9 @@ export function registerArcadeResult(app: Application, client: Client, isOpenRoo
       res.status(400).json({ error: 'code, game 모양이 아니다' });
       return;
     }
-    /* ① 공개로 연 방만. 비공개 판을 채널에 옮기면 중계가 아니라 감시다. */
-    if (!isOpenRoom(code)) {
+    /* ① 공개로 연 방의 주인만. 비공개 판을 채널에 옮기면 중계가 아니라 감시고,
+       코드는 목록에 다 보이므로 아무나 받으면 남의 판 결과를 지어낼 수 있다 */
+    if (!openedBy(code, req)) {
       res.status(403).json({ error: '공개로 연 방이 아니다' });
       return;
     }

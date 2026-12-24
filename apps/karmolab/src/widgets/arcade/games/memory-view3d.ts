@@ -36,6 +36,12 @@ export const view3d: GameView<MemoryState, MemoryAction> = {
     const stage: CardStage = mountCardStage(host, {
       scene: sceneOf('memory'),
       board: { w: BOARD_W, d: BOARD_D, focus: { halfW: (COLS / 2) * COL_X + 0.2, halfD: 2 * ROW_Z + 0.6, z: 0, pitch: 62 }, },
+      /* 엎어진 카드는 몇째 줄 몇째 칸인지만. 값을 말하면 답을 알려 주는 셈 */
+      keyName: (id) => {
+        const cell = Number(id.slice(2));
+        const at = Math.floor(cell / COLS) + 1 + '-' + ((cell % COLS) + 1);
+        return latest?.up.includes(cell) ? at + ' ' + ((latest.cards[cell] % 13) + 1) : at;
+      },
       onPick: (id) => {
         if (!latest) return;
         const cell = Number(id.slice(2));

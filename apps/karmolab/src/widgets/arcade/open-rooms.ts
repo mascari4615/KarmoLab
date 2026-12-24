@@ -13,6 +13,10 @@ const HOST = 'https://bot.mascari4615.com';
 /** 살아 있다고 알리는 주기. 서버가 10분에 지우므로 그보다 넉넉히 자주. */
 const BEAT_MS = 60 * 1000;
 
+/** 방을 연 사람이라는 열쇠. 서버가 처음 올릴 때 준다. 코드는 남에게도 보여서 증거가 못 된다 */
+const keys = new Map<string, string>();
+const keyOf = (code: string): string => keys.get(code) ?? '';
+
 export interface OpenRoom {
   code: string;
   game: string;
@@ -58,10 +62,14 @@ export function holdRoom(now: () => OpenRoom): Held {
   const room = (): OpenRoom => now();
   const beat = (): void => {
     if (!alive) return;
+    const mine = room();
     void fetch(`${HOST}/kl/arcade/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(room())
+      body: JSON.stringify({ ...mine, key: keyOf(mine.code) })
+    }).then(async (res) => {
+      const got = res.ok ? ((await res.json()) as { key?: string }) : {};
+      if (got.key) keys.set(mine.code, got.key);
     }).catch(() => {
       /* 못 올려도 방은 돈다. 목록에 안 뜰 뿐이다 */
     });
@@ -74,7 +82,7 @@ export function holdRoom(now: () => OpenRoom): Held {
       alive = false;
       window.clearInterval(timer);
       /* 창을 닫는 길에도 가야 하므로 `keepalive`. 안 붙이면 브라우저가 중간에 끊는다. */
-      void fetch(`${HOST}/kl/arcade/rooms/${encodeURIComponent(room().code)}`, {
+      void fetch(`${HOST}/kl/arcade/rooms/${encodeURIComponent(room().code)}?key=${keyOf(room().code)}`, {
         method: 'DELETE',
         keepalive: true
       }).catch(() => {});
@@ -97,7 +105,7 @@ export function tellResult(code: string, game: string, seats: Array<{ name: stri
   void fetch(`${HOST}/kl/arcade/result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, game, seats }),
+    body: JSON.stringify({ code, game, seats, key: keyOf(code) }),
     keepalive: true
   }).catch(() => {});
 }
