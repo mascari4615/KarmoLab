@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
+import { targetFor, leadSeconds, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
 import { SCENES, KIND_LABEL } from '../src/scenes.mjs';
 
 const at = (...args) => new Date(...args).getTime();
@@ -107,7 +107,21 @@ test('못 트는 장면은 다른 장면이 대신한다', () => {
 });
 
 test('차례가 오면 모든 장면이 기다림 없이 돈다', () => {
-  for (const s of SCENES) assert.ok(s.hit - (s.from || 0) >= (BEAT_MS - BEAT_AFTER_MS) / 1000, s.id);
+  const last = slotAt(NEW_YEAR);
+  const leadOf = (slot) => leadSeconds(SCENES[sceneIndex(slot, SCENES.length)]);
+  let shown = null;
+  for (let t = NEW_YEAR - SHOW_MS; t < NEW_YEAR; t += 100) {
+    const slot = showSlot(t, leadSeconds(SCENES[0]), leadOf);
+    assert.ok(shown === null || slot === shown || slot === shown + 1);
+    shown = slot;
+    // 보이는 장면은 이미 시작한 것
+    assert.ok(t >= slotMoment(slot) - leadOf(slot) * 1000 - 1e-6, String(slot));
+  }
+  assert.equal(shown, last);
+  // 앞이 5초뿐인 장면은 5초 전에 들어옴
+  const short = (slot) => (slot === last - 3 ? 5 : 40);
+  assert.equal(showSlot(slotMoment(last - 3) - 5001, 20, short), last - 4);
+  assert.equal(showSlot(slotMoment(last - 3) - 5000, 20, short), last - 3);
 });
 
 test('평소에는 멈춰 있고 자정 30분 전부터 이어지다 자정 장면에서 멈춘다', () => {

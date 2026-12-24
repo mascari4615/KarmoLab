@@ -57,6 +57,17 @@ export const SCENES = [
     still: 2,
   },
   {
+    id: 'dark-hour',
+    kind: 'game',
+    work: '페르소나 3 리로드',
+    title: '섀도 타임',
+    moment: '11시 59분이 0시로 넘어가며 시계가 초록으로 바뀌는 순간',
+    videoId: '1CVyrAaZNEo',
+    hit: 4.83,
+    measured: 'frame',
+    still: 2,
+  },
+  {
     id: 'unravel',
     kind: 'anime',
     work: '도쿄 구울 오프닝, TK from 린토시테시구레',
