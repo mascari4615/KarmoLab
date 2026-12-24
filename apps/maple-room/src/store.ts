@@ -1398,12 +1398,12 @@ export class MapleRoomStore {
     }, this.playRetryMs).unref();
   }
 
-  /** 롤 챔피언 이름과 그림 주소 */
   /** 모든 방의 코드 (지난 기록 남기기, history.ts) */
   roomCodes(): string[] {
     return Object.keys(this.state.rooms);
   }
 
+  /** 롤 챔피언 이름과 그림 주소 */
   lolChampionOf(no: number): TftChampion | undefined {
     return this.lolArt.lolChampion(no);
   }
