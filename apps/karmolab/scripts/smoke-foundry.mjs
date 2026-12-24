@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(here));
@@ -85,7 +86,7 @@ async function stubShelf(items) {
 await context.route(SHELF_ANY, (route) => route.abort('connectionrefused'));
 await page.goto(base + '/apps/karmolab/index.html#foundry', { waitUntil: 'load', timeout: 30000 });
 await page.waitForSelector('.fd-wrap', { timeout: 20000 });
-await page.waitForTimeout(900);
+await untilTrue(page, () => !!document.querySelector('.fd-error'));
 
 check('서버가 없어도 화면은 뜬다', await page.evaluate(() => !!document.querySelector('.fd-wrap')));
 check('못 읽었다고 적어 준다', await page.evaluate(() => !!document.querySelector('.fd-error')));
@@ -101,21 +102,18 @@ await stubShelf([
   { id: 'ccc333', tool: 'meok', title: '점 그림', mime: 'image/png', bytes: 4096, license: 'CC0-1.0', createdAt: Date.now(), url: '/foundry/ccc333' }
 ]);
 await page.locator('[data-act="reload"]').first().click();
-await page.waitForTimeout(700);
 
 const cards = () => page.evaluate(() => document.querySelectorAll('.fd-card').length);
-check('올라온 것이 카드로 보인다', (await cards()) === 3, String(await cards()));
+check('올라온 것이 카드로 보인다', (await untilRead(page, cards, (n) => n === 3)) === 3, String(await cards()));
 check('종류 칸이 생긴다(전부 + 도구 둘)', await page.evaluate(() => document.querySelectorAll('.fd-tabs button').length) === 3);
 check('어느 도구로 만들었는지 보인다', await page.evaluate(() => !!document.querySelector('.fd-tool')));
 check('내려받는 자리가 있다', await page.evaluate(() => !!document.querySelector('.fd-acts a[download]')));
 
 // 종류로 나누기. 잡동사니 한 칸이 되지 않게
 await page.locator('.fd-tabs button[data-tool="meok"]').click();
-await page.waitForTimeout(250);
-check('종류를 고르면 그것만 남는다', (await cards()) === 1, String(await cards()));
+check('종류를 고르면 그것만 남는다', (await untilRead(page, cards, (n) => n === 1)) === 1, String(await cards()));
 await page.locator('.fd-tabs button[data-tool=""]').click();
-await page.waitForTimeout(250);
-check('전부로 돌아온다', (await cards()) === 3, String(await cards()));
+check('전부로 돌아온다', (await untilRead(page, cards, (n) => n === 3)) === 3, String(await cards()));
 
 // 만든 도구로 되돌아가는 고리
 check('다시 열 설정이 있으면 그 도구로 가는 길이 보인다',
@@ -127,8 +125,8 @@ await context.unroute(SHELF_LIST).catch(() => {});
 await context.unroute(SHELF_ITEM).catch(() => {});
 await stubShelf([]);
 await page.locator('[data-act="reload"]').first().click();
-await page.waitForTimeout(600);
-check('비었으면 비었다고 말한다', await page.evaluate(() => !!document.querySelector('.fd-empty')));
+// '읽는 중' 글도 같은 `.fd-empty`. 읽고 난 뒤의 글까지 봐야 뜻이 있음
+check('비었으면 비었다고 말한다', await untilTrue(page, () => /아무것도 없다/.test(document.querySelector('.fd-empty')?.textContent || '')));
 
 check('콘솔 오류 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
 

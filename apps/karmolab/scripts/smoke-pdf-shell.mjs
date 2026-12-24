@@ -10,6 +10,7 @@
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -94,8 +95,7 @@ await page.waitForSelector('#pfZoom canvas', { timeout: 15000 }).catch(() => {})
 check((await page.locator('#pfZoom canvas').count()) === 1, '누르면 크게 뜬다');
 check(/2 \/ 2/.test(await page.locator('.pf-zoom-tag').innerText()), '크게 본 것이 누른 그 쪽이다');
 await page.click('#pfZoom');
-await page.waitForTimeout(200);
-check((await page.locator('#pfZoom').count()) === 0, '다시 누르면 닫힌다');
+check((await untilRead(page, () => page.locator('#pfZoom').count(), (n) => n === 0)) === 0, '다시 누르면 닫힌다');
 
 /* ④ 할 일을 고르면 그 자리에서 열린다. 파일은 안 사라진다 */
 await page.locator('.pf-job[data-job="pdfcrop"]').click();
@@ -104,11 +104,12 @@ check(!(await page.locator('#pfJobs').isVisible()), '고르면 격자는 접힌�
 check(await page.locator('#pfFileBar').isVisible(), '**파일 줄은 그대로 남는다**');
 
 /* ⑤ 그리고 그 도구가 파일을 이미 받았다. 다시 올릴 일이 없다 */
-await page.waitForTimeout(900);
-const got = await page.evaluate(() => {
+/* 할 일을 열 때마다 `#pfHost` 를 비움. 앞 할 일의 파일 칸이 이 조건을 먼저 채울 일 없음 */
+const handedFile = () => page.evaluate(() => {
   const input = document.querySelector('#pfHost input[type=file]');
   return input && input.files && input.files.length ? input.files[0].name : '';
 });
+const got = await untilRead(page, handedFile, (name) => name === '보고서.pdf');
 check(got === '보고서.pdf', `할 일 쪽에도 파일이 들어가 있어야 한다 (지금 ${got})`);
 
 /* ⑥ 돌아가서 다른 할 일을 골라도 같다 */
@@ -116,11 +117,7 @@ await page.click('#pfBack');
 await page.waitForSelector('#pfJobs:visible', { timeout: WAIT });
 await page.locator('.pf-job[data-job="pdfpagenum"]').click();
 await page.waitForSelector('#pfMount:visible', { timeout: 15000 });
-await page.waitForTimeout(900);
-const got2 = await page.evaluate(() => {
-  const input = document.querySelector('#pfHost input[type=file]');
-  return input && input.files && input.files.length ? input.files[0].name : '';
-});
+const got2 = await untilRead(page, handedFile, (name) => name === '보고서.pdf');
 check(got2 === '보고서.pdf', `다른 할 일로 옮겨도 파일이 따라간다 (지금 ${got2}). 이게 앞 판의 요점`);
 
 /* ⑦ **쪽 위에서 바로 돌리고 빼기** (TASK-KL-282. Sejda Organize) */
@@ -129,27 +126,28 @@ check(!(await page.locator('#pfEditBar').isVisible()), '아무것도 안 고쳤�
 
 /* 첫 쪽을 돌리면 그 자리에서 돌아 보인다 */
 await page.locator('.pf-thumb[data-page="1"] .pf-act[data-act="rotate"]').click();
-await page.waitForTimeout(200);
-const spun = await page.locator('.pf-thumb[data-page="1"] canvas').evaluate((c) => c.style.transform);
+const spun = await untilRead(
+  page,
+  () => page.locator('.pf-thumb[data-page="1"] canvas').evaluate((c) => c.style.transform),
+  (transform) => /rotate\(90deg\)/.test(transform)
+);
 check(/rotate\(90deg\)/.test(spun), `돌리면 화면에서 곧바로 돈다 (지금 ${spun})`);
 check(await page.locator('#pfEditBar').isVisible(), '고친 게 생기면 저장 줄이 뜬다');
 
 /* 둘째 쪽을 빼면 표시만 되고, 한 번 더 누르면 되살아난다 */
+const tossedCount = () => page.locator('.pf-thumb[data-page="2"].pf-tossed').count();
 await page.locator('.pf-thumb[data-page="2"] .pf-act[data-act="drop"]').click();
-await page.waitForTimeout(150);
-check(await page.locator('.pf-thumb[data-page="2"].pf-tossed').count() === 1, '뺄 쪽은 표시만 된다(안 사라진다)');
+check(await untilRead(page, tossedCount, (n) => n === 1) === 1, '뺄 쪽은 표시만 된다(안 사라진다)');
 await page.locator('.pf-thumb[data-page="2"] .pf-act[data-act="drop"]').click();
-await page.waitForTimeout(150);
-check(await page.locator('.pf-thumb[data-page="2"].pf-tossed').count() === 0, '한 번 더 누르면 되살아난다');
+check(await untilRead(page, tossedCount, (n) => n === 0) === 0, '한 번 더 누르면 되살아난다');
 
 /* 되돌리기 */
 await page.click('#pfUndo');
-await page.waitForTimeout(200);
-check(!(await page.locator('#pfEditBar').isVisible()), '되돌리면 저장 줄도 걷힌다');
+check(!(await untilRead(page, () => page.locator('#pfEditBar').isVisible(), (shown) => !shown)), '되돌리면 저장 줄도 걷힌다');
 
 /* 다시 둘째 쪽을 빼고 만들면. **한 쪽짜리 문서가 손에 들린다** */
 await page.locator('.pf-thumb[data-page="2"] .pf-act[data-act="drop"]').click();
-await page.waitForTimeout(150);
+await untilRead(page, tossedCount, (n) => n === 1);
 await page.click('#pfApply');
 await page.waitForFunction(
   () => /1/.test(document.querySelector('#pfMeta')?.textContent || '') && document.querySelectorAll('#pfPages .pf-thumb').length === 1, undefined,
@@ -181,8 +179,8 @@ await page.evaluate(() => {
   to.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt }));
   from.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
 });
-await page.waitForTimeout(250);
-const nowOrder = await page.locator('#pfPages .pf-thumb').evaluateAll((els) => els.map((e) => e.dataset.page));
+const pageOrder = () => page.locator('#pfPages .pf-thumb').evaluateAll((els) => els.map((e) => e.dataset.page));
+const nowOrder = await untilRead(page, pageOrder, (list) => list.join(',') === '2,1');
 check(nowOrder.join(',') === '2,1', `끌어 놓으면 자리가 바뀐다 (지금 ${nowOrder.join(',')})`);
 const nums = await page.locator('#pfPages .pf-no').allInnerTexts();
 check(nums.join(',') === '1,2', `번호는 늘어놓은 자리대로 다시 붙는다 (지금 ${nums.join(',')})`);
@@ -215,12 +213,11 @@ await page.evaluate(() => {
 await page.waitForSelector('#pfChain:visible', { timeout: WAIT }).catch(() => {});
 check(await page.locator('#pfChain').isVisible(), '결과가 나오면 이어서 줄이 뜬다');
 await page.click('#pfChainUse');
-await page.waitForTimeout(500);
 check(
-  (await page.locator('#pfName').innerText()) === '보고서-쪽번호.pdf',
+  (await untilRead(page, () => page.locator('#pfName').innerText(), (name) => name === '보고서-쪽번호.pdf')) === '보고서-쪽번호.pdf',
   '누르면 **그 결과가 손에 든 파일이 된다**. 다시 안 올린다 (이 판의 요점)'
 );
-check(await page.locator('#pfJobs').isVisible(), '이어서 다음 할 일을 고르는 자리로 돌아온다');
+check(await untilRead(page, () => page.locator('#pfJobs').isVisible(), Boolean), '이어서 다음 할 일을 고르는 자리로 돌아온다');
 
 /* ⑨ **여러 개 한 번에** (TASK-KL-289. Stirling 의 파일 관리자를 우리 크기로)
  * 합치기, 잇기는 원래 여러 개가 필요하다. 하나만 들 수 있으면 그 도구들은 재료 화면을 지나쳐
@@ -280,8 +277,7 @@ check(
   '쪽에 초점을 줄 수 있다(자판으로 닿는다)'
 );
 await page.keyboard.press('Control+ArrowRight');
-await page.waitForTimeout(250);
-const kbOrder = await page.locator('#pfPages .pf-thumb').evaluateAll((els) => els.map((e) => e.dataset.page));
+const kbOrder = await untilRead(page, pageOrder, (list) => list.join(',') === '2,1');
 check(kbOrder.join(',') === '2,1', `Ctrl+화살표로 순서가 바뀐다 (지금 ${kbOrder.join(',')})`);
 check(
   await page.evaluate(() => document.activeElement?.dataset?.page === '1'),

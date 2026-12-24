@@ -9,6 +9,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
@@ -64,8 +65,7 @@ check(/깊|deep|層/.test(await page.locator('#dvSum').innerText()), '얼마나 
 /* 가지를 누르면 접힌다 */
 const before = await page.locator('#dvTree .dv-row').count();
 await page.locator('#dvTree .dv-row').first().click();
-await page.waitForTimeout(200);
-const after = await page.locator('#dvTree .dv-row').count();
+const after = await untilRead(page, () => page.locator('#dvTree .dv-row').count(), (count) => count < before);
 check(after < before, `가지를 누르면 접힌다 (${before} → ${after}줄)`);
 
 /* 깨진 JSON 은 나무 대신 글자로. 그때가 보기 좋게가 가장 필요한 순간이다 */

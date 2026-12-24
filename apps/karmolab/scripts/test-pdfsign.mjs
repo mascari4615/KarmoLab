@@ -114,7 +114,6 @@ const result = await page.evaluate(async () => {
   // 2쪽의 **위쪽 1/4** 지점을 누른다. 뒤집히면 아래에 찍힌다
   host.querySelector('#psPage').value = '2';
   host.querySelector('#psPage').dispatchEvent(new Event('input'));
-  await new Promise((r) => setTimeout(r, 600));
   const view = host.querySelector('#psView');
   const r = view.getBoundingClientRect();
   view.dispatchEvent(new MouseEvent('click', { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.25, bubbles: true }));

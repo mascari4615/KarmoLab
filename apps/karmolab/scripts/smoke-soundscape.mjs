@@ -9,6 +9,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -26,7 +27,8 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 await page.goto(`${BASE}#soundscape`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('#ssLayers', { timeout: 20000 });
-await page.waitForTimeout(600);
+await untilTrue(page, () => document.querySelectorAll('#ssLayers input[type=range]').length === 9
+  && document.querySelectorAll('[data-preset]').length >= 5);
 
 /* ① 겹 슬라이더가 다 붙었나 */
 const sliders = await page.locator('#ssLayers input[type=range]').count();
@@ -46,6 +48,7 @@ await page.addInitScript(() => {
   window.__peak = 0;
   window.AudioContext = function () {
     const ctx = new Real();
+    window.__sound = ctx;
     const an = ctx.createAnalyser();
     an.fftSize = 2048;
     an.connect(ctx.destination);
@@ -68,37 +71,40 @@ const peak = async () => page.evaluate(() => window.__peak || 0);
 const resetPeak = async () => page.evaluate(() => {
   window.__peak = 0;
 });
+/* 벽시계 말고 소리 시계로 기다림. 바쁜 기계는 소리가 벽시계보다 늦게 흐름 */
+const listen = async (seconds) => {
+  const until = seconds + await page.evaluate(() => window.__sound?.currentTime || 0);
+  await untilTrue(page, (at) => window.__sound?.currentTime >= at, { args: until });
+};
 
 /* ② 프리셋을 누르면 소리가 난다 */
 await page.locator('[data-preset="rainynight"]').click();
-await page.waitForTimeout(2600);
-const p1 = await peak();
+await listen(2.6);   // 3초에 걸쳐 커지는 소리. 다 커진 마루라야 ④ 와 견줄 수 있음
+const p1 = await untilRead(page, peak, (value) => value > 0.0005);
 check(p1 > 0.0005, `프리셋을 누르면 실제로 소리가 나야 한다 (마루 ${p1.toFixed(5)})`);
 
 /* ③ 슬라이더를 올리면 그 겹이 더해진다 */
 await resetPeak();
 await page.locator('#ss-fire').fill('90');
 await page.locator('#ss-fire').dispatchEvent('input');
-await page.waitForTimeout(2600);
-const p2 = await peak();
+await listen(2.6);
+const p2 = await untilRead(page, peak, (value) => value > 0.0005);
 check(p2 > 0.0005, `겹을 올리면 소리가 더해져야 한다 (마루 ${p2.toFixed(5)})`);
 
 /* ④ 전부 0으로 하면 잦아든다 */
 await page.locator('#ssSilence').click();
-await page.waitForTimeout(3200);
+await listen(3.2);
 await resetPeak();
-await page.waitForTimeout(1400);
+await listen(1.4);
 const p3 = await peak();
 check(p3 < p1, `전부 0으로 하면 잦아들어야 한다 (지금 ${p3.toFixed(5)} vs 아까 ${p1.toFixed(5)})`);
 
 /* ⑤ 섞어 둔 것을 기억한다 */
 await page.locator('[data-preset="cafe"]').click();
-await page.waitForTimeout(500);
-const before = await page.locator('#ss-murmur').inputValue();
+const before = await untilRead(page, () => page.locator('#ss-murmur').inputValue(), (value) => Number(value) > 0);
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForSelector('#ssLayers', { timeout: 20000 });
-await page.waitForTimeout(600);
-const after = await page.locator('#ss-murmur').inputValue();
+const after = await untilRead(page, () => page.locator('#ss-murmur').inputValue(), (value) => value === before);
 check(before === after && Number(after) > 0, `다시 열어도 섞어 둔 것이 남아야 한다 (${before} → ${after})`);
 
 process.stdout.write('\n');

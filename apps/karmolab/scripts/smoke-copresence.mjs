@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WAIT } from './lib/waits.mjs';
+import { untilRead as readUntil } from './lib/settle.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '..');
@@ -30,6 +31,15 @@ const PROD_ORIGIN = 'https://bot.mascari4615.com';
 const failures = [];
 const check = (name, condition, detail) => {
   if (!condition) failures.push(`${name}. ${detail}`);
+};
+/* 이미 빨강인 판은 짧게 기다리기. 연결이 통째로 끊긴 제품에서 자리마다 상한까지 가면 CI 에서 게이트 하나의
+   시간 상한 (12분) 을 넘겨 빨강이 아니라 못 돌림이 됨 */
+const untilRead = (page, read, accept, options) =>
+  readUntil(page, read, accept, failures.length ? { ...options, max: WAIT / 4 } : options);
+/** 내리 그 수인가 (250ms 마다 읽을 때 4번이 1초). 창이 다시 붙는 순간 커서를 다 지웠다 새로 그리는 깜빡임을 답으로 안 읽음 */
+const steady = (want, times = 4) => {
+  let calm = 0;
+  return (n) => { calm = n === want ? calm + 1 : 0; return calm >= times; };
 };
 
 function cantRun(why) {
@@ -46,6 +56,7 @@ let registerKarmolabApi;
 let express;
 let stores;
 let rooms;
+let IDLE_MS;
 try {
   express = require_('express');
   ({ registerKarmolabApi } = require_(dist));
@@ -57,6 +68,7 @@ try {
   };
   // 라우트가 쓰는 것과 **같은 하나**를 든다. 다른 것을 들면 여기서 뺀 사람이 저기 남는다.
   rooms = require_(path.join(KARMOLAB_BOT, 'dist/src/services/karmolab-rooms.js')).getKarmolabRoomStore();
+  ({ IDLE_MS } = require_(path.join(KARMOLAB_BOT, 'dist/src/services/karmolab-rooms.js')));
 } catch (error) {
   cantRun(`karmolab-bot 빌드 산출물을 못 불렀다: ${error.message}`);
 }
@@ -140,6 +152,9 @@ async function openWindow(userAgent) {
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0';
 const cursors = () => document.querySelectorAll('.kl-cursor').length;
+/** 창이 보낸 자리가 **서버 방까지 가기**를 기다림. 그 자리(화면 x)에 선 사람 반환, 끝내 없으면 undefined */
+const standing = (page, room, px) => untilRead(page,
+  () => rooms.members(room).find((m) => m.active && Math.abs(m.x - px / page.viewportSize().width) < 0.002), Boolean);
 
 try {
   const a = await openWindow(CHROME);
@@ -160,8 +175,9 @@ try {
 
   /* 여기서부터가 이 검사의 이유다. **마우스를 안 움직인다**. 잘린 창은 가만히 있어도
      스스로 돌아와야 한다(살아 있다고 말하는 주기 신호 + 없다는 답에 대한 재입장). */
-  await b.page.waitForFunction(cursors, null, { timeout: 20000 }).catch(() => {});
-  check('스스로 재입장', (await b.page.evaluate(cursors)) === 1, '잘린 뒤 20초가 지나도 A 커서가 안 돌아왔다 (재입장 없음)');
+  /* A 가 돌아온 0.3초쯤 뒤 B 도 돌아오며 제 화면을 비웠다 다시 그림. 본 직후 한 번 더 재면 그 틈의 0 을 읽음 */
+  const returned = await untilRead(b.page, () => b.page.evaluate(cursors), steady(1), { interval: 250, max: Math.max(WAIT, 20000) });
+  check('스스로 재입장', returned === 1, '잘린 뒤 20초가 지나도 A 커서가 안 돌아왔다 (재입장 없음)');
   /* 둘 다 돌아온다. 다만 주기 신호가 창마다 다른 순간에 울린다. A 가 보인다와
      둘 다 방에 있다를 같은 시각으로 묶으면 검사가 순서를 가정하는 것이 된다. */
   const deadline = Date.now() + 15000;
@@ -173,7 +189,7 @@ try {
   await a.page.mouse.move(400, 400);
   await b.page.waitForFunction(() => document.querySelector('.kl-cursor')?.dataset.active === '1', null, { timeout: 5000 }).catch(() => {});
   // 보낸 직후를 노린다: 보낼 것이 비어 있을 때 떠나도 신호가 나가야 한다(옛 코드는 안 나갔다).
-  await a.page.waitForTimeout(400);
+  const atServer = await standing(a.page, 'home', 400);
   await a.page.evaluate(() => window.dispatchEvent(new Event('pointerleave')));
   await b.page.waitForFunction(() => document.querySelector('.kl-cursor')?.dataset.active === '0', null, { timeout: 5000 }).catch(() => {});
   check('떠남 신호', await b.page.evaluate(() => document.querySelector('.kl-cursor')?.dataset.active === '0'), '창을 떠났는데 남의 화면에서 커서가 계속 활성이다');
@@ -183,7 +199,8 @@ try {
      인원 전체가 아니라 **A 쪽 사람 수**를 센다. 뒤에 있는 창은 안 보는 창이라
      스스로 조용해지고(설계), 그것까지 세면 검사가 남의 사정에 흔들린다. */
   const keyOf = (id) => id.split(':')[0];
-  const keyA = keyOf(rooms.members('home')[0]?.id ?? '');
+  /* 방의 첫 사람으로 고르면 안 됨. ② 뒤 먼저 돌아온 쪽이 첫 사람이라 B 를 세는 판이 있음 */
+  const keyA = keyOf(atServer?.id ?? '');
   const mine = () => rooms.members('home').filter((m) => keyOf(m.id) === keyA).length;
   check('기준', keyA !== '', 'A 의 이름표를 못 읽었다. 앞 단계가 이미 깨졌다');
 
@@ -192,33 +209,44 @@ try {
      대표 뽑기가 됐다가 아니라 아무 일도 안 일어났다를 초록으로 읽는다. */
   const openTab = async () => {
     const page = await a.context.newPage();
+    let joined = false;
+    page.on('response', (res) => { if (res.url().includes('/stream?')) joined = true; });
     await page.goto(PAGE, { waitUntil: 'domcontentloaded' });
     await page.bringToFront();
     await page.mouse.move(500, 500);
     await page.waitForFunction(() => !!window.KarmoCopresence, null, { timeout: 15000 });
+    /* 새 탭은 저마다 한 번 방에 붙고, 그 뒤에 대표만 남음. 붙은 것을 안 보고 세면
+       뽑기 전의 한 명을 뽑은 결과로 읽음 */
+    await untilRead(page, () => joined, Boolean);
     return page;
   };
   const t2 = await openTab();
   const t3 = await openTab();
-  await t3.waitForTimeout(4000); // 대표 뽑기 한 바퀴(1초) + 여유
+  /* 4초 내리 한 명이어야 뽑기가 끝난 것. 탭끼리 살아 있다는 말이 끊기면 3초 뒤 (`room-channel.ts`) 저마다 대표가 되므로 그보다 길게.
+     기다리기는 서버의 침묵 시한 절반까지만.
+     더 기다리면 뽑기가 안 서도 조용한 뒤 탭들이 방에서 빠져 한 명으로 읽힘 (CI 상한 30초에서 확인) */
+  const asOne = await untilRead(t3, mine, steady(1, 16), { interval: 250, max: IDLE_MS / 2 });
   /* 사람 수는 커서만의 이야기가 아니다. 접속자 수와 채팅 지금 여기도 같은 사람으로
      묶여야 한다 (change.identity-one). 탭 셋이 열려 있는 지금 재는 것이 가장 정직하다. */
   const onlineOf = (page) =>
-    page.evaluate(async (origin) => {
+    page.evaluate(async ([origin, max]) => {
+      /* 대표 뽑기가 깨지면 탭마다 연 연결이 한 서버 몫 (여섯) 을 다 써 이 요청이 영영 안 나감. 서지 않고 -1 */
       const res = await fetch(`${origin}/kl/presence`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'human' }),
-      });
-      return res.ok ? (await res.json()).online : -1;
-    }, apiOrigin);
-  const onlineFromTabs = [await onlineOf(a.page), await onlineOf(t2), await onlineOf(t3)];
+        signal: AbortSignal.timeout(max),
+      }).catch(() => null);
+      return res?.ok ? (await res.json()).online : -1;
+    }, [apiOrigin, WAIT]);
+  const onlineFromTabs = await untilRead(t3, async () => [await onlineOf(a.page), await onlineOf(t2), await onlineOf(t3)],
+    (list) => list.every((n) => n === 2));
   /* 지금 창은 둘(A 브라우저, B 브라우저)이고 A 는 탭이 셋이다. 탭마다 세던 시절이면 4 가 된다. */
   check('접속자는 사람 수', onlineFromTabs.every((n) => n === 2),
     `탭 셋에서 잰 접속자 수가 ${onlineFromTabs.join(', ')}. 브라우저 둘이니 전부 2 여야 한다 (탭을 세면 4 가 된다)`);
 
-  check('탭 셋 = 한 사람', mine() === 1, `탭을 셋 열었더니 A 가 ${mine()}명이 됐다 (대표 뽑기가 안 섰다)`);
+  check('탭 셋 = 한 사람', asOne === 1, `탭을 셋 열었더니 A 가 ${asOne}명이 됐다 (대표 뽑기가 안 섰다)`);
   await t2.close();
   await t3.close();
 
@@ -259,8 +287,9 @@ try {
   /* ⑥ 커서를 꺼도 **관은 산다**. 지구본 동시관람, 함께 편집이 이 관을 같이 쓴다
      (1단계 계약 변경). 끈 뒤에도 방에 남아야 하고, 남의 커서만 안 그려야 한다. */
   await a.page.bringToFront();
+  await untilRead(a.page, mine, (n) => n === 1);   // 닫은 탭이 대표였으면 A 가 다시 붙기까지 틈이 있음
   await a.page.mouse.move(360, 360);
-  await a.page.waitForTimeout(500);
+  await standing(a.page, 'home', 360);
   await a.page.evaluate(() => window.KarmoCopresence.set(false));
   /* 끈 뒤에 방을 **한 번만 보면 안 된다**. 방 명부는 서버가 들고 있고, 끄는 순간과
      명부가 잠잠해지는 순간 사이에 틈이 있다. 고정 1.5초로 재던 2026-09-01 에 같은 판이
@@ -282,6 +311,8 @@ try {
   check('꺼도 방에 남는다', stayed, '커서를 껐더니 방에서 나가 버렸다 (관까지 끈 것이다)');
   await b.page.bringToFront();
   await b.page.mouse.move(250, 250);
+  await standing(b.page, 'home', 250);
+  // 재움-의도: 안 그려야 통과라 기다릴 신호 없음. 서버를 떠난 B 의 움직임이 A 화면에 닿고도 남는 틈
   await b.page.waitForTimeout(800);
   check('꺼면 안 그린다', (await a.page.evaluate(cursors)) === 0, '껐는데도 남의 커서가 그려진다');
   // 다시 켜 놓는다. 아래 검사들은 커서가 보이는 상태를 잰다.
@@ -291,26 +322,32 @@ try {
   /* ⑦ 화면을 옮기면 방도 옮긴다. 셸은 주소를 `pushState` 로 바꾼다(해시가 아니다).
      예전엔 그 신호를 안 들어서 다른 도구를 보면서 옛 방 커서를 봤다. */
   await a.page.evaluate(() => history.pushState({}, '', '/t/qr/'));
-  await a.page.waitForTimeout(1500);
+  const inQr = await untilRead(a.page, () => rooms.members('qr').length, (n) => n >= 1);
   await a.page.mouse.move(210, 210);
-  await a.page.waitForTimeout(600);
-  check('주소가 바뀌면 방도', rooms.members('qr').length >= 1, 'pushState 로 도구를 열었는데 그 방에 아무도 없다 (옛 방에 남았다)');
+  await standing(a.page, 'qr', 210);   // 보낼 것이 남은 채 방을 옮기면 그 자리가 새 방으로 감
+  check('주소가 바뀌면 방도', inQr >= 1, 'pushState 로 도구를 열었는데 그 방에 아무도 없다 (옛 방에 남았다)');
   await a.page.evaluate(() => history.pushState({}, '', '/'));
-  await a.page.waitForTimeout(1200);
+  await untilRead(a.page, mine, (n) => n === 1);
   await a.page.mouse.move(230, 230);
-  await a.page.waitForTimeout(600);
+  await standing(a.page, 'home', 230);
 
   /* ⑧ 내가 스크롤하면 남의 커서도 따라 앉는다. 글 기준 자리를 같이 보내기 때문이다.
      화면 기준 비율만 보내던 시절엔 내가 굴려도 남의 커서는 화면 같은 자리에 붙어 있었고,
      그건 서로 다른 문단을 가리키는 것이었다. */
+  const readSpot = () => a.page.evaluate(() => document.querySelector('.kl-cursor')?.style.transform ?? '');
+  const spotIdle = await untilRead(a.page, readSpot, (spot) => spot !== '');
   await b.page.bringToFront();
   await b.page.mouse.move(300, 420);
-  await b.page.waitForTimeout(700);
   await a.page.bringToFront();
-  const spotBefore = await a.page.evaluate(() => document.querySelector('.kl-cursor')?.style.transform ?? '');
-  await a.page.evaluate(() => { document.documentElement.style.minHeight = '3000px'; window.scrollTo(0, 400); });
-  await a.page.waitForTimeout(400);
-  const spotAfter = await a.page.evaluate(() => document.querySelector('.kl-cursor')?.style.transform ?? '');
+  const spotBefore = await untilRead(a.page, readSpot, (spot) => spot !== '' && spot !== spotIdle);
+  /* 스크롤 신호는 다음 그림 직전에 오므로 그 그림까지만 보고 재기. 더 오래 기다리면 B 의 주기 신호(10초)가
+     커서를 대신 앉혀, 스크롤을 안 듣는 고장이 가려짐 */
+  const spotAfter = await a.page.evaluate(async () => {
+    document.documentElement.style.minHeight = '3000px';
+    window.scrollTo(0, 400);
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return document.querySelector('.kl-cursor')?.style.transform ?? '';
+  });
   check('스크롤하면 다시 앉힌다', spotBefore !== '' && spotBefore !== spotAfter, `내가 굴려도 남의 커서가 그 자리다 (${spotBefore} → ${spotAfter})`);
   check('글 기준 자리를 싣는다', wire.doc, '/move 에 dx 가 없다. 스크롤이 다르면 서로 다른 문단을 가리킨다');
 
@@ -323,7 +360,8 @@ try {
   check('나를 안다', !!whoAmI && typeof whoAmI.name === 'string' && whoAmI.name.includes(' '), `내 이름표를 못 받았다: ${JSON.stringify(whoAmI)}`);
   check('내 색도 온다', !!whoAmI && /^#[0-9a-f]{6}$/i.test(String(whoAmI.color)), `색이 서버가 정한 모양이 아니다: ${whoAmI?.color}`);
   /* 색은 한 벌이다. 채팅에서 보이는 색과 커서 색이 다르면 같은 사람으로 안 읽힌다. */
-  const cursorColor = await b.page.evaluate(() => document.querySelector('.kl-cursor-name')?.getAttribute('style') ?? '');
+  const cursorColor = await untilRead(b.page, () => b.page.evaluate(() => document.querySelector('.kl-cursor-name')?.getAttribute('style') ?? ''),
+    (style) => style.includes(String(whoAmI?.color)));
   check('색이 한 벌', cursorColor.includes(String(whoAmI?.color)), `커서 색과 이름표 색이 다르다 (${cursorColor} vs ${whoAmI?.color})`);
 
   check('로그인 상태도 안다', !!whoAmI && whoAmI.signedIn === false, '로그인 안 했는데 로그인으로 보인다');

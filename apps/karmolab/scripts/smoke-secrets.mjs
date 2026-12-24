@@ -12,6 +12,7 @@
  */
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const URL_TARGET = livePage('/');
 const problems = [];
@@ -23,7 +24,9 @@ const page = await context.newPage();
 page.on('pageerror', (e) => problems.push(`페이지 스크립트가 죽었다: ${e.message}`));
 
 await page.goto(URL_TARGET, { waitUntil: 'networkidle', timeout: 30000 });
-await page.waitForFunction(() => !!window.KarmoSecrets, null, { timeout: 15000 });
+/* `KarmoSecrets` 는 파일이 오면 바로 서고 키 듣기는 말 묶음을 받은 뒤. 맨 끝에 서는 `karmo` 까지 봐야 손짓이 걸림 */
+const listening = () => page.waitForFunction(() => !!window.KarmoSecrets && typeof window.karmo === 'function', null, { timeout: 15000 });
+await listening();
 
 const found = () => page.evaluate(() => window.KarmoSecrets.found());
 const total = await page.evaluate(() => window.KarmoSecrets.all.length);
@@ -32,8 +35,7 @@ if (total < 3) problems.push(`숨긴 것이 ${total}개다 (셋은 넘어야 찾
 // ① 코나미 코드. 진짜 키를 누른다.
 const KEYS = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 for (const key of KEYS) await page.keyboard.press(key);
-await page.waitForTimeout(300);
-if (!(await found()).includes('konami')) problems.push('코나미 코드를 눌렀는데 안 걸린다');
+if (!(await untilRead(page, found, (ids) => ids.includes('konami'))).includes('konami')) problems.push('코나미 코드를 눌렀는데 안 걸린다');
 
 // ② 찾으면 그 자리에서 말해 준다. 조용히 켜 두면 찾은 줄도 모른다.
 const toast = await page.locator('.toast, #toast, [class*="toast"]').count();
@@ -42,13 +44,14 @@ if (!toast) problems.push('숨긴 것을 찾았는데 아무 말도 없다');
 // ③ 같은 것을 또 해도 두 번 축하하지 않는다.
 const before = (await found()).length;
 for (const key of KEYS) await page.keyboard.press(key);
+/* 재움-의도: 늦게라도 한 번 더 세어지나 지켜보는 시간. 안 바뀌는 것이 판정이라 기다릴 상태 없음 */
 await page.waitForTimeout(300);
 if ((await found()).length !== before) problems.push('같은 비밀이 두 번 세어졌다');
 
 // ④ **평소 쓰는 길을 안 막는다**. 입력칸에 치는 중이면 안 걸려야 한다.
 await page.evaluate(() => localStorage.removeItem('karmolab_secrets'));
 await page.reload({ waitUntil: 'networkidle' });
-await page.waitForFunction(() => !!window.KarmoSecrets, null, { timeout: 15000 });
+await listening();
 await page.evaluate(() => {
   const input = document.createElement('input');
   input.id = 'smokeInput';
@@ -56,6 +59,7 @@ await page.evaluate(() => {
   input.focus();
 });
 for (const key of KEYS) await page.keyboard.press(key);
+/* 재움-의도: 늦게라도 걸리나 지켜보는 시간. 안 걸리는 것이 판정이라 기다릴 상태 없음 */
 await page.waitForTimeout(300);
 if ((await found()).includes('konami')) problems.push('입력칸에 치는 중인데 코나미가 걸렸다 (도구 쓰는 손을 막는다)');
 

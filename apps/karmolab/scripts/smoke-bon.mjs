@@ -6,7 +6,7 @@
  *
  * 사용: node scripts/smoke-bon.mjs [--shot]
  */
-import { untilSettled, untilTrue } from './lib/settle.mjs';
+import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,7 +72,8 @@ try {
   console.error('[smoke-bon] 화면이 안 떴다', errors);
   throw error;
 }
-await page.waitForTimeout(500);
+// 판이 그려질 때까지. 그 전에는 도형이 늘 0 이라 '빈 판' 이 뜻이 없음
+await untilTrue(page, () => !!document.querySelector('.bon-art svg'));
 
 /** 그림 안에 도형이 몇 개나 그려졌나. 안내선(덧그림)은 따로 있으니 안 섞인다. */
 const shapes = () => page.evaluate(() => document.querySelectorAll('.bon-art svg rect, .bon-art svg ellipse').length);
@@ -81,7 +82,7 @@ const handles = () => page.evaluate(() => document.querySelectorAll('.bon-guides
 check('빈 판에서 시작한다', (await shapes()) === 0, String(await shapes()));
 
 /** 판 위 상대 위치를 화면 좌표로. 판 밖을 누르면 아무 일도 안 일어남이 고장으로 잘못 읽힌다. */
-const stage = await page.locator('.bon-stage').boundingBox();
+const stage = await untilSettled(page, () => page.locator('.bon-stage').boundingBox());
 const at = (fx, fy) => ({ x: stage.x + stage.width * fx, y: stage.y + stage.height * fy });
 
 // ── 그리기 ────────────────────────────────
@@ -91,8 +92,7 @@ await page.mouse.move(p.x, p.y);
 await page.mouse.down();
 await page.mouse.move(q.x, q.y, { steps: 8 });
 await page.mouse.up();
-await page.waitForTimeout(200);
-check('끌면 도형이 생긴다', (await shapes()) === 1, String(await shapes()));
+check('끌면 도형이 생긴다', (await untilRead(page, shapes, (n) => n === 1)) === 1, String(await shapes()));
 check('생긴 도형은 골라져 있다(손잡이 8개)', (await handles()) === 8, String(await handles()));
 
 // ── 오른쪽 숫자가 실제 값을 비춘다 ─────────────
@@ -114,31 +114,28 @@ const tap = at(0.9, 0.1);
 await page.mouse.move(tap.x, tap.y);
 await page.mouse.down();
 await page.mouse.up();
-await page.waitForTimeout(150);
+await untilRead(page, handles, (n) => n === 0);   // 앞 도형의 손잡이가 걷히면 누르고 뗀 것까지 처리된 것
 check('살짝 눌렀다 떼면 빈 도형이 안 생긴다', (await shapes()) === 1, String(await shapes()));
 
 // ── 고르기로 바꿔서 옮기기 ────────────────────
 await page.keyboard.press('v');
-await page.waitForTimeout(100);
+await untilTrue(page, () => document.querySelector('[data-tool="select"]')?.classList.contains('active'));   // 고르기로 바뀔 때까지
 const mid = at(0.4, 0.5);
 const moved = at(0.5, 0.55);
 await page.mouse.move(mid.x, mid.y);
 await page.mouse.down();
 await page.mouse.move(moved.x, moved.y, { steps: 6 });
 await page.mouse.up();
-await page.waitForTimeout(200);
-const xAfterMove = Number(await page.locator('.bon-side input[data-box="x"]').inputValue());
+const xAfterMove = await untilSettled(page, async () => Number(await page.locator('.bon-side input[data-box="x"]').inputValue()));
 check('고른 도형을 끌면 자리가 옮겨진다', xAfterMove > 0, String(xAfterMove));
 
 // ── 되돌리기 ─────────────────────────────
 await page.locator('.bon-bar [data-act="undo"]').click();
 await page.waitForTimeout(150);
 await page.locator('.bon-bar [data-act="undo"]').click();
-await page.waitForTimeout(200);
-check('두 번 되돌리면 도형이 사라진다', (await shapes()) === 0, String(await shapes()));
+check('두 번 되돌리면 도형이 사라진다', (await untilRead(page, shapes, (n) => n === 0)) === 0, String(await shapes()));
 await page.locator('.bon-bar [data-act="redo"]').click();
-await page.waitForTimeout(200);
-check('다시 하면 되살아난다', (await shapes()) === 1, String(await shapes()));
+check('다시 하면 되살아난다', (await untilRead(page, shapes, (n) => n === 1)) === 1, String(await shapes()));
 
 // ── 안내선이 저장물에 안 섞인다 ──────────────────
 const artHasGuides = await page.evaluate(() => !!document.querySelector('.bon-art .bon-handle, .bon-art .bon-grid'));
@@ -150,8 +147,7 @@ const layerRows = () => page.evaluate(() => document.querySelectorAll('.bon-laye
 check('레이어가 둘 보인다', (await layerRows()) === 2, String(await layerRows()));
 
 await page.locator('.bon-layers [data-lact="add"]').click();
-await page.waitForTimeout(150);
-check('레이어를 더 만든다', (await layerRows()) === 3, String(await layerRows()));
+check('레이어를 더 만든다', (await untilRead(page, layerRows, (n) => n === 3)) === 3, String(await layerRows()));
 
 // 새 겹에 그리면 그 겹에 들어간다
 await page.keyboard.press('r');
@@ -168,16 +164,13 @@ check('새 도형은 고른 겹에 들어간다', counts[0] === 1, JSON.stringif
 // 숨기면 화면에서 사라진다
 const shapesBefore = await shapes();
 await page.locator('.bon-layers .bon-eye').first().click();
-await page.waitForTimeout(200);
-check('겹을 숨기면 그림에서 빠진다', (await shapes()) === shapesBefore - 1, String(await shapes()));
+check('겹을 숨기면 그림에서 빠진다', (await untilRead(page, shapes, (n) => n === shapesBefore - 1)) === shapesBefore - 1, String(await shapes()));
 await page.locator('.bon-layers .bon-eye').first().click();
-await page.waitForTimeout(150);
-check('다시 보이면 돌아온다', (await shapes()) === shapesBefore, String(await shapes()));
+check('다시 보이면 돌아온다', (await untilRead(page, shapes, (n) => n === shapesBefore)) === shapesBefore, String(await shapes()));
 
 // 합치기
 await page.locator('.bon-layers [data-lact="merge"]').click();
-await page.waitForTimeout(200);
-check('아래에 합치면 겹이 줄고 그림은 그대로', (await layerRows()) === 2 && (await shapes()) === shapesBefore,
+check('아래에 합치면 겹이 줄고 그림은 그대로', (await untilRead(page, layerRows, (n) => n === 2)) === 2 && (await shapes()) === shapesBefore,
   (await layerRows()) + ' / ' + (await shapes()));
 
 
@@ -200,8 +193,7 @@ await page.mouse.move(from.x, from.y);
 await page.mouse.down();
 await page.mouse.move(to.x, to.y, { steps: 6 });
 await page.mouse.up();
-await page.waitForTimeout(200);
-const x1 = await lineX();
+const x1 = await untilRead(page, lineX, (x) => x > x0);
 check('경계선을 끌면 움직인다', x1 > x0, x0 + ' → ' + x1);
 
 const guidesInArt = await page.evaluate(() => !!document.querySelector('.bon-art .bon-slice'));
@@ -218,46 +210,40 @@ await page.mouse.move(p0.x, p0.y);
 await page.mouse.down();
 await page.mouse.move(p1.x, p1.y, { steps: 6 });
 await page.mouse.up();
-await page.waitForTimeout(200);
-check('곧은 가로선이 살아남는다', (await paths()) === 1, String(await paths()));
+check('곧은 가로선이 살아남는다', (await untilSettled(page, paths)) === 1, String(await paths()));
 
 // 그 선을 끌어서 옮긴다. 경로는 네모로 못 옮기므로 따로 민다
 await page.keyboard.press('v');
-await page.waitForTimeout(100);
+await untilTrue(page, () => document.querySelector('[data-tool="select"]')?.classList.contains('active'));   // 고르기로 바뀔 때까지
 const lineMid = at(0.375, 0.15);
 await page.mouse.move(lineMid.x, lineMid.y);
 await page.mouse.down();
 await page.mouse.move(lineMid.x, lineMid.y + 30, { steps: 6 });
 await page.mouse.up();
-await page.waitForTimeout(200);
-const yAfter = Number(await page.locator('.bon-side input[data-box="y"]').inputValue());
+const yAfter = await untilSettled(page, async () => Number(await page.locator('.bon-side input[data-box="y"]').inputValue()));
 check('선을 끌면 따라 움직인다', yAfter > 0, String(yAfter));
 
 // ── 시작점 ────────────────────────────────
 const shapesBeforeSeed = await shapes();
 await page.locator('.bon-foot [data-seed="button"]').click();
-await page.waitForTimeout(250);
-check('시작점을 얹으면 도형이 늘어난다', (await shapes()) > shapesBeforeSeed, (await shapes()) + ' vs ' + shapesBeforeSeed);
+check('시작점을 얹으면 도형이 늘어난다', (await untilRead(page, shapes, (n) => n > shapesBeforeSeed)) > shapesBeforeSeed, (await shapes()) + ' vs ' + shapesBeforeSeed);
 await page.locator('.bon-bar [data-act="undo"]').click();
-await page.waitForTimeout(200);
-check('시작점도 되돌려진다', (await shapes()) === shapesBeforeSeed, String(await shapes()));
+check('시작점도 되돌려진다', (await untilRead(page, shapes, (n) => n === shapesBeforeSeed)) === shapesBeforeSeed, String(await shapes()));
 
 
 // ── 선반 ──────────────────────────────────
 // 서버 없이도 화면 쪽 규칙은 지켜져야 한다: 열쇠가 없으면 넣는 자리를 먼저 보여 준다.
 await page.evaluate(() => localStorage.removeItem('karmolab_foundry_token'));
 await page.locator('.bon-bar [data-act="shelf"]').click();
-await page.waitForTimeout(200);
-const askedToken = await page.evaluate(() => !!document.querySelector('.bon-shelf [data-shelf-token]'));
+const askedToken = await untilTrue(page, () => !!document.querySelector('.bon-shelf [data-shelf-token]'));
 check('열쇠가 없으면 넣는 자리를 먼저 보여 준다', askedToken);
 await page.locator('.bon-shelf [data-shelf="close"]').click();
-await page.waitForTimeout(150);
-check('닫으면 선반이 사라진다', await page.evaluate(() => document.querySelector('.bon-shelf').hidden));
+check('닫으면 선반이 사라진다', await untilTrue(page, () => document.querySelector('.bon-shelf').hidden));
 
 // 선반이 안 열려도 도구는 계속 돈다 (서버가 죽어 있어도 그림은 그려져야 한다)
 await page.locator('.bon-bar [data-act="shelf-open"]').click();
-// 재움-의도: 선반 서버가 실패로 돌아올 시간을 일부러 흘린다. 그 뒤에도 판이 남아 있나가 잰 값
-await page.waitForTimeout(1200);
+// 선반이 답을 낼 때까지 (실패, 목록, 빈 선반 중 하나). 그 뒤에도 판이 남아 있나가 잰 값
+await untilTrue(page, () => !!document.querySelector('.bon-shelf-msg.bad, .bon-shelf-grid') || /비었다/.test(document.querySelector('.bon-shelf').textContent));
 const stillWorks = await page.evaluate(() => !!document.querySelector('.bon-art svg'));
 check('선반이 안 열려도 판은 살아 있다', stillWorks);
 await page.evaluate(() => { const s = document.querySelector('.bon-shelf'); if (s) s.hidden = true; });
@@ -284,20 +270,17 @@ const readBox = async () => ({
 const docW = Number(await page.locator('.bon-bar input[data-doc-w]').inputValue());
 
 await page.locator('.bon-side [data-align="right"]').click();
-await page.waitForTimeout(200);
-let box = await readBox();
+let box = await untilRead(page, readBox, (b) => Math.abs(b.x + b.w - docW) <= 1);
 check('오른쪽에 붙인다', Math.abs(box.x + box.w - docW) <= 1, JSON.stringify(box) + ' 판 ' + docW);
 
 const wBefore = box.w;
 await page.locator('.bon-side [data-align="hcenter"]').click();
-await page.waitForTimeout(200);
-box = await readBox();
+box = await untilRead(page, readBox, (b) => Math.abs(b.x - (docW - b.w) / 2) <= 1);
 check('가운데로 옮겨도 크기는 그대로', box.w === wBefore, box.w + ' vs ' + wBefore);
 check('가운데면 좌우가 같다', Math.abs(box.x - (docW - box.w) / 2) <= 1, JSON.stringify(box));
 
 await page.locator('.bon-side [data-fit="8"]').click();
-await page.waitForTimeout(200);
-box = await readBox();
+box = await untilRead(page, readBox, (b) => b.x === 8 && b.w === docW - 16);
 check('여백 8 로 꽉 채운다', box.x === 8 && box.w === docW - 16, JSON.stringify(box));
 
 // 되돌리면 고른 것이 풀려 오른쪽 패널이 빈다. 그림 쪽에서 확인한다.
@@ -307,8 +290,7 @@ const lastRectWidth = () => page.evaluate(() => {
 });
 const fitted = await lastRectWidth();
 await page.locator('.bon-bar [data-act="undo"]').click();
-await page.waitForTimeout(250);
-check('맞추기도 되돌려진다', (await lastRectWidth()) !== fitted, fitted + ' → ' + (await lastRectWidth()));
+check('맞추기도 되돌려진다', (await untilRead(page, lastRectWidth, (w) => w !== fitted)) !== fitted, fitted + ' → ' + (await lastRectWidth()));
 
 // ── 펜 ────────────────────────────────────
 await page.keyboard.press('p');
@@ -322,15 +304,16 @@ for (const [fx, fy] of [[0.2, 0.25], [0.5, 0.2], [0.55, 0.5]]) {
   await page.mouse.up();
   await page.waitForTimeout(120);
 }
-check('누를 때마다 점이 붙는다(도형 하나로)', (await pathCount()) === beforePen + 1, String(await pathCount()));
-const dLen = await page.evaluate(() => {
+check('누를 때마다 점이 붙는다(도형 하나로)', (await untilRead(page, pathCount, (n) => n === beforePen + 1)) === beforePen + 1, String(await pathCount()));
+const dLen = await untilRead(page, () => page.evaluate(() => {
   const paths = [...document.querySelectorAll('.bon-art svg path')];
   return (paths[paths.length - 1].getAttribute('d').match(/L/g) || []).length;
-});
+}), (n) => n === 2);
 check('점 셋이면 이음선이 둘', dLen === 2, String(dLen));
 
 // Enter 로 마치기. 열린 채로
 await page.keyboard.press('Enter');
+// 재움-의도: Enter 뒤에 도형이 사라지거나 닫히지 않는지. 안 일어남을 보는 자리라 기다릴 신호가 없음
 await page.waitForTimeout(200);
 check('Enter 로 마치면 도형이 남는다', (await pathCount()) === beforePen + 1, String(await pathCount()));
 const closedAfterEnter = await page.evaluate(() => {
@@ -341,8 +324,7 @@ check('Enter 는 안 닫는다', !closedAfterEnter);
 
 // 되돌리기 한 번으로 통째로 사라진다(점마다 쌓이지 않는다)
 await page.locator('.bon-bar [data-act="undo"]').click();
-await page.waitForTimeout(200);
-check('되돌리기 한 번에 통째로 사라진다', (await pathCount()) === beforePen, String(await pathCount()));
+check('되돌리기 한 번에 통째로 사라진다', (await untilRead(page, pathCount, (n) => n === beforePen)) === beforePen, String(await pathCount()));
 
 // Esc 취소. 짓던 것이 남지 않는다
 await page.keyboard.press('p');
@@ -354,8 +336,7 @@ for (const [fx, fy] of [[0.7, 0.3], [0.8, 0.4]]) {
   await page.waitForTimeout(100);
 }
 await page.keyboard.press('Escape');
-await page.waitForTimeout(200);
-check('Esc 로 취소하면 짓던 것이 안 남는다', (await pathCount()) === beforePen, String(await pathCount()));
+check('Esc 로 취소하면 짓던 것이 안 남는다', (await untilRead(page, pathCount, (n) => n === beforePen)) === beforePen, String(await pathCount()));
 
 
 // ── 점 고치기 ──────────────────────────────
@@ -372,12 +353,10 @@ for (const [fx, fy] of nodePts) {
   await page.waitForTimeout(110);
 }
 await page.keyboard.press('Enter');
-await page.waitForTimeout(200);
 
 await page.keyboard.press('n');
-await page.waitForTimeout(250);
 const dots = () => page.evaluate(() => document.querySelectorAll('.bon-guides .bon-node').length);
-check('점 고치기로 바꾸면 점이 보인다', (await dots()) === 3, String(await dots()));
+check('점 고치기로 바꾸면 점이 보인다', (await untilRead(page, dots, (n) => n === 3)) === 3, String(await dots()));
 check('점 편집 중엔 크기 손잡이가 안 뜬다', (await handles()) === 0, String(await handles()));
 
 const dOf = () => page.evaluate(() => {
@@ -390,14 +369,12 @@ await page.mouse.move(grab.x, grab.y);
 await page.mouse.down();
 await page.mouse.move(grab.x, grab.y - 40, { steps: 6 });
 await page.mouse.up();
-await page.waitForTimeout(250);
-const dAfter = await dOf();
+const dAfter = await untilRead(page, dOf, (d) => d !== dBefore);
 check('점을 끌면 모양이 바뀐다', dAfter !== dBefore, dBefore + ' → ' + dAfter);
 check('점 개수는 그대로', (await dots()) === 3, String(await dots()));
 
 await page.locator('.bon-bar [data-act="undo"]').click();
-await page.waitForTimeout(250);
-check('점 옮기기도 되돌려진다', (await dOf()) === dBefore, (await dOf()) + ' vs ' + dBefore);
+check('점 옮기기도 되돌려진다', (await untilRead(page, dOf, (d) => d === dBefore)) === dBefore, (await dOf()) + ' vs ' + dBefore);
 
 if (SHOT) {
   fs.mkdirSync(path.join(here, 'tmp'), { recursive: true });

@@ -12,6 +12,7 @@
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
 import { WAIT } from './lib/waits.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
 const BASE = process.env.URL || `${frozen.base}/apps/karmolab/index.html`;
@@ -111,8 +112,8 @@ check(served === 1, '서버에서 딱 한 번 꺼냈다');
 await freshOpen(openUrl);
 await page.waitForSelector('#bnOpen', { timeout: 15000 });
 await page.click('#bnOpen');
-await page.waitForTimeout(900);
-const status = await page.locator('#bnStatus').innerText();
+const readStatus = () => page.locator('#bnStatus').innerText();
+const status = await untilRead(page, readStatus, (text) => /이미 열렸거나|사라진|gone/i.test(text));
 check(/이미 열렸거나|사라진|gone/i.test(status), `두 번째는 없어야 한다 (지금 ${status})`);
 check((await page.locator('#bnGot').isVisible()) === false, '두 번째에는 내용이 안 보인다');
 
@@ -122,8 +123,7 @@ const badUrl = `${BASE}#n=test-9.` + link.split('.').pop().slice(0, -3) + 'AAA';
 await freshOpen(badUrl);
 await page.waitForSelector('#bnOpen', { timeout: 15000 });
 await page.click('#bnOpen');
-await page.waitForTimeout(900);
-const bad = await page.locator('#bnStatus').innerText();
+const bad = await untilRead(page, readStatus, (text) => /열쇠|맞지|key/i.test(text));
 check(/열쇠|맞지|key/i.test(bad), `틀린 열쇠는 그렇다고 말해야 한다 (지금 ${bad})`);
 
 

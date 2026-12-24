@@ -207,7 +207,7 @@ async function measure(url, scenario, interaction) {
   }
   /* 첫 그림, 큰 그림이 정해질 틈. 너무 일찍 재면 아직 안 나온 것을 없다로 적는다.
      느린 판은 더 기다린다. 같은 시간을 주면 느린 쪽만 못 잼이 되어 비교가 안 된다. */
-  await page.waitForTimeout(scenario.slowNet ? 5000 : 2500);
+  await page.waitForTimeout(scenario.slowNet ? 5000 : 2500);   // 재움-의도: 큰 그림은 더 큰 것이 안 나올 때 정해져 다 됐다는 신호가 없음
   // 홈 검색과 대출 입력만 조작. 이동용 컨테이너 클릭으로 인한 문서 교체 방지
   const measuredUrl = page.url();
   await page.evaluate(() => { window.__budgetDocument = true; });
