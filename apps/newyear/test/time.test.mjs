@@ -133,13 +133,11 @@ test('자정 장면은 처음부터 나오고, 앞 장면의 순간을 자르지
 });
 
 test('숫자는 고른 대로, 마지막 1분은 초를 센다', () => {
-  const target = { year: 2027, at: at(2027, 0, 1) };
+  const target = { done: '2027', at: at(2027, 0, 1) };
   const noon = at(2026, 11, 24, 12, 5, 9);
-  assert.equal(faceText('dday', noon, target), 'D-8');
-  assert.equal(faceText('dday', at(2026, 11, 31, 23, 50), target), 'D-1');
   assert.equal(faceText('clock', noon, target), '12:05:09');
   assert.equal(faceText('left', noon, target), '179:54:51');
-  for (const mode of ['left', 'dday', 'clock']) {
+  for (const mode of ['left', 'clock']) {
     assert.equal(faceText(mode, target.at - 10000, target), '10');
     assert.equal(faceText(mode, target.at, target), '2027');
   }

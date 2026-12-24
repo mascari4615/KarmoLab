@@ -28,7 +28,8 @@
   <div class="count" id="count" role="timer" aria-labelledby="headline"></div>
 
   <div class="tools" id="tools">
-    <button type="button" id="test" aria-label="테스트. 자정을 미리 보기" title="테스트. 자정을 미리 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l7 5.5-7 5.5zM12.5 6.5l7 5.5-7 5.5z"/></svg></button>
+    <button type="button" id="test" aria-label="테스트. 자정을 미리 보기" title="테스트. 자정을 미리 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M4 6.5l7 5.5-7 5.5zM12.5 6.5l7 5.5-7 5.5z"/><path class="end" d="M7 7h10v10H7z"/></svg></button>
+    <button type="button" id="open-rooms" aria-label="방" title="방"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg></button>
     <button type="button" id="open-settings" aria-label="설정" title="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
     <button type="button" id="fullscreen" aria-label="전체 화면" title="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/></svg></button>
     <button type="button" id="sound" aria-pressed="false" aria-label="소리 켜기" title="소리 켜기">
@@ -59,12 +60,43 @@
     <h2>숫자</h2>
     <div class="faces">
       <label><input type="radio" name="face" value="left"><span>남은 시간</span></label>
-      <label><input type="radio" name="face" value="dday"><span>D-DAY</span></label>
       <label><input type="radio" name="face" value="clock"><span>현재 시간</span></label>
     </div>
-    <h2>자정에 볼 장면</h2>
-    <div id="scenes"></div>
+    <h2>테스트 시작</h2>
+    <div class="faces">
+      <label><input type="radio" name="test" value="30"><span>30초 전</span></label>
+      <label><input type="radio" name="test" value="10"><span>10초 전</span></label>
+      <label><input type="radio" name="test" value="5"><span>5초 전</span></label>
+      <label><input type="radio" name="test" value="3"><span>3초 전</span></label>
+    </div>
   </form>
+</dialog>
+
+<dialog id="rooms" aria-label="방">
+  <div class="body">
+    <form method="dialog"><button type="submit" class="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2>지금 열린 방</h2>
+    <div id="room-list"></div>
+    <button type="button" class="pill" id="copy">이 방 주소 복사</button>
+    <form id="make">
+      <h2>시간</h2>
+      <div class="faces">
+        <label><input type="radio" name="when" value="ny"><span>새해</span></label>
+        <label><input type="radio" name="when" value="own"><span>직접 정하기</span></label>
+        <input type="datetime-local" id="make-at" aria-label="그 순간이 올 시간">
+      </div>
+      <h2>영상</h2>
+      <div class="faces">
+        <label><input type="radio" name="scene" value="own"><span>유튜브 영상 넣기</span></label>
+        <div class="own">
+          <input type="text" id="make-url" inputmode="url" placeholder="유튜브 주소" aria-label="유튜브 주소" autocomplete="off">
+          <input type="text" id="make-hit" placeholder="터지는 순간 1:23.4" aria-label="영상에서 터지는 순간" autocomplete="off">
+        </div>
+      </div>
+      <div id="scenes"></div>
+      <button type="submit" class="pill go">이 방으로 가기</button>
+    </form>
+  </div>
 </dialog>
 
 <p class="sr" id="status" role="status"></p>

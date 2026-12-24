@@ -53,14 +53,13 @@ export function showSlot(nowMs, lead = 0) {
   return Math.min(slot, last - 1, Math.floor((finale - BREATH_MS) / BEAT_MS));
 }
 
-/** 숫자 자리에 보일 글. left 남은 시간, dday 남은 날, clock 지금 시각. 마지막 1분은 무엇을 골랐든 초를 셈 */
-export function faceText(mode, nowMs, { year, at }) {
+/** 숫자 자리에 보일 글. left 남은 시간, clock 지금 시각. 마지막 1분은 무엇을 골랐든 초를 셈. done 은 그 순간부터 보일 글 */
+export function faceText(mode, nowMs, { done, at }) {
   const left = at - nowMs;
-  if (left <= 0 && (mode !== 'clock' || left > -60000)) return String(year);
+  if (left <= 0 && (mode !== 'clock' || left > -60000)) return done;
   if (left > 60000 || left <= 0) {
     const d = new Date(nowMs);
     if (mode === 'clock') return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-    if (mode === 'dday') return `D-${Math.round((at - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000)}`;
   }
   return countText(left);
 }
