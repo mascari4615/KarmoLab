@@ -11,7 +11,8 @@ const TYPE = { html: 'text/html', mjs: 'text/javascript', webp: 'image/webp' };
 const server = createServer(async (q, a) => {
   try {
     const name = q.url === '/' ? 'index.html' : q.url.slice(1);
-    a.writeHead(200, { 'content-type': TYPE[name.split('.').pop()] }).end(await readFile(new URL(name, src)));
+    const body = await readFile(new URL(name.split('?')[0], src));
+    a.writeHead(200, { 'content-type': TYPE[name.split('.').pop()] || 'text/plain' }).end(body);
   } catch {
     a.writeHead(404).end();
   }
@@ -19,10 +20,11 @@ const server = createServer(async (q, a) => {
 await new Promise((go) => { server.listen(0, go); });
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
-await p.goto(`http://localhost:${server.address().port}/`, { waitUntil: 'networkidle' });
-await p.addStyleTag({ content: '#home button,#home input,#top,#note{display:none!important}#home{width:560px!important}#home h1{font-size:190px!important}#home p{font-size:38px!important;white-space:pre-line}' });
-await p.evaluate(() => { document.getElementById('lead').textContent = '버튼 셋으로 하는 파티게임\n최대 여덟 명, 설치 없음'; return document.fonts.ready; });
-await p.waitForTimeout(1200);
+await p.addInitScript(() => { Math.random = () => 0; }); // 첫 화면 스킨을 아이들로
+await p.goto(`http://localhost:${server.address().port}/`);
+await p.addStyleTag({ content: '#home,#top,#note{visibility:hidden!important}' });
+await p.waitForFunction(() => document.fonts.check("900 40px 'Gothic A1'", '오락실'), null, { timeout: 15000 });
+await p.waitForTimeout(3500);
 await p.screenshot({ path: new URL('../src/card.jpg', import.meta.url).pathname, type: 'jpeg', quality: 88 });
 await b.close();
 server.close();
