@@ -655,7 +655,7 @@ await step('카드를 고르면 판이 안 튄다. 누르려던 손잡이가 도
      재고 나서 누르면 빗나가지 않는다이고, 그건 손잡이 제 크기로 재면 된다. */
   const box0 = await m.locator('.ck-link-handle').first().boundingBox();
   const aim = { x: box0.x + box0.width / 2, y: box0.y + box0.height / 2 };
-  // 재움-의도: 판이 좁아지고 120ms 뒤에 오는 다시 맞추기가 손잡이를 옮기나. 안 옮기는 것이 정답이라 기다릴 상태가 없음
+  // 재움-의도: 판 크기가 바뀌고 120ms 뒤에 오는 다시 맞추기가 손잡이를 옮기나. 안 옮기는 것이 정답이라 기다릴 상태가 없음
   await m.waitForTimeout(ms(500));
   const stillMine = await m.evaluate((at) => {
     const el = document.elementFromPoint(at.x, at.y);

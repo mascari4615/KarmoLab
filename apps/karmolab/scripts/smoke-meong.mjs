@@ -72,6 +72,8 @@ const problems = [];
 await page.goto(BASE + '/apps/karmolab/index.html#meong', { waitUntil: 'load', timeout: 30000 });
 await page.waitForSelector('.meong-canvas', { timeout: 20000 });
 
+/* 안내 글은 9초 뒤 스스로 지워짐. 그림을 기다리다 지워진 뒤를 읽지 않게 먼저 읽기 */
+const hint = await untilRead(page, () => page.evaluate(() => (document.querySelector('.meong-hint') || {}).textContent || ''), (text) => text.trim());
 const seen = await untilRead(page, () => page.evaluate(() => {
   const c = document.querySelector('.meong-canvas');
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -83,17 +85,16 @@ const seen = await untilRead(page, () => page.evaluate(() => {
   return {
     lit,
     buttons: document.querySelectorAll('.meong-dock .meong-btn').length,
-    hint: (document.querySelector('.meong-hint') || {}).textContent || '',
     rows: document.querySelectorAll('.meong-panel .meong-row').length
   };
-}), (now) => now.lit >= 40 && now.buttons >= 5 && now.rows >= 5 && now.hint.trim() && !/^meong\./.test(now.hint.trim()));
+}), (now) => now.lit >= 40 && now.buttons >= 5 && now.rows >= 5);
 
 if (seen.lit < 40) problems.push(`캔버스가 거의 비어 있다. 밝은 픽셀 ${seen.lit}개`);
 if (seen.buttons < 5) problems.push(`손잡이 단추가 모자라다. ${seen.buttons}개`);
-if (!seen.hint.trim()) problems.push('안내 글이 비어 있다 (말 묶음이 안 붙었다)');
+if (!hint.trim()) problems.push('안내 글이 비어 있다 (말 묶음이 안 붙었다)');
 if (seen.rows < 5) problems.push(`손잡이 줄이 모자라다. ${seen.rows}개`);
 // 열쇠 이름이 그대로 뜨면 말 묶음을 못 받은 것이다
-if (/^meong\./.test(seen.hint.trim())) problems.push('안내 글에 열쇠 이름이 그대로 떴다: ' + seen.hint);
+if (/^meong\./.test(hint.trim())) problems.push('안내 글에 열쇠 이름이 그대로 떴다: ' + hint);
 
 /* 멈춤 단추가 진짜 멈추는가.
    화면을 찍어 비교하면 안 된다. 캔버스 자리를 찍으면 그 위에 뜬 손잡이까지 함께 찍히고,

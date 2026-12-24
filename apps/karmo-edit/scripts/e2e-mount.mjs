@@ -44,11 +44,10 @@ export async function untilDrawn(page) {
     return same >= 3;
   }, { interval: 150 });
 }
-/** 도구를 열고 다 그려질 때까지. 조각과 글 묶음을 받아 온 뒤에야 조작 칸이 섬 */
+/** 도구를 열고 조작 칸이 설 때까지. 조각과 글 묶음을 받아 온 뒤에야 섬 */
 export async function openTool(page, id) {
   await page.evaluate((x) => window.__karmoEditOpen(x), id);
   await untilTrue(page, () => !!document.querySelector('#ktMain :is(input,button,select,textarea,.tool-status.error)'));
-  return untilDrawn(page);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -71,7 +70,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const id of ids) {
     errors = [];
     await openTool(page, id);
-    // 재움-의도: 다 그려진 뒤에 늦게 터지는 오류를 모으는 시간
+    // 재움-의도: 조작 칸이 선 뒤에 늦게 터지는 오류를 모으는 시간
     await page.waitForTimeout(700);
     const r = await page.evaluate(() => {
       const m = document.getElementById('ktMain');

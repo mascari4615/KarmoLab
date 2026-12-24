@@ -201,7 +201,11 @@ async function checkOne(page, id) {
    * (참고표 여섯 장이 실제로 그랬다). 옆으로 굴릴 수 있는 영역은 괜찮으니 뺀다. */
   const wide = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 720 }); // 흔한 폰 폭
-  await untilTrue(page, () => innerWidth === 375);
+  /* 폭을 줄이면 옆줄 자리가 전환(transition)으로 비켜나고, 글꼴은 load 뒤 한가할 때 옴. 하나라도 덜 끝나면
+   * 없는 잘림이 찍힘 (옆줄만큼 밀린 본문, 컴퓨터 글꼴이라 19px 넓은 파일 칸) */
+  await untilTrue(page, () => innerWidth === 375 && document.fonts.status === 'loaded' &&
+    [...document.fonts].some((f) => f.family === 'KarmoSans' && f.status === 'loaded') &&
+    !document.getAnimations().some((a) => a instanceof CSSTransition && a.effect.target.closest('.app-layout')));
   state.clipped = await untilSettled(page, () => page.evaluate(() => {
     const hits = [];
     for (const e of document.querySelectorAll('body *')) {

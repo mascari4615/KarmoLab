@@ -20,7 +20,7 @@
  *       BASE=http://127.0.0.1:8813/apps/karmolab/index.html node scripts/smoke-platform-pages.mjs
  */
 import { chromium } from 'playwright';
-import { untilRead, untilSettled } from './lib/settle.mjs';
+import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
 
 /* ★ **여기서 여는 것은 앱 화면이지 블로그 첫 화면이 아니다** (2026-08-13).
  *
@@ -83,6 +83,8 @@ async function checkCommunityStartup() {
       });
       await page.goto(`${BASE}#community`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForSelector('#page-community.active', { timeout: 10000 });
+      // 커뮤니티가 제 `불러오는 중` 을 띄우고 계정을 기다리기 시작해야 늦은 시작. 조각을 받기도 전에 떠나면 깨울 것이 없음
+      await untilTrue(page, () => !!document.querySelector('#page-community .c-empty-row'));
       if (mode === 'leave') {
         await page.evaluate(() => Toolbox.switchPage('home'));
         release();

@@ -540,14 +540,17 @@ let renderDrift=null, unityHint=0;
 
 /* 창이 열려 있으면 툴바를 못 누른다. 덮개가 사라질 때까지 물러난다 */
 const closeOverlays=async()=>{
+  /* 한 번에 한 겹만 걷힘. 내보내기 판 밑에 펼친 편집기가 있으면 덮개는 남으므로 열린 수로 판정 */
+  const openLayers=()=>page.locator('.hu-modal-backdrop.is-open,.hu-export,.hu-editor.is-expanded').count();
   for(let attempt=0;attempt<4;attempt++){
     const open=await page.locator('.hu-modal-backdrop.is-open').count();
     if(!open)return true;
+    const layers=await openLayers();
     await page.keyboard.press('Escape');
-    if(!await untilTrue(page,()=>!document.querySelector('.hu-modal-backdrop.is-open'))){
+    if(await settle.untilRead(page,openLayers,(count)=>count<layers)>=layers){
       /* 키로 안 걷히면 덮개를 직접 누른다. 사람이 하는 것과 같은 길 */
       await page.locator('.hu-modal-backdrop').click({force:true});
-      await untilTrue(page,()=>!document.querySelector('.hu-modal-backdrop.is-open'));
+      await settle.untilRead(page,openLayers,(count)=>count<layers);
     }
   }
   return (await page.locator('.hu-modal-backdrop.is-open').count())===0;

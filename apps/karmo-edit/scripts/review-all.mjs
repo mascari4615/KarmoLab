@@ -52,6 +52,7 @@ const rows = [];
 for (const id of ids) {
   errors = [];
   await openTool(page, id);
+  await untilDrawn(page);
   const input = page.locator('#ktMain input[type=file]').first();
   let used = '';
   if (await input.count()) {

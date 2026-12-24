@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { openTool, serve } from './e2e-mount.mjs';
+import { openTool, serve, untilDrawn } from './e2e-mount.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2];
@@ -18,6 +18,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await page.goto(url);
 for (const id of [...new Set(ids)]) {
   await openTool(page, id);
+  await untilDrawn(page);
   await page.screenshot({ path: join(out, id + '.png') });
 }
 await browser.close();
