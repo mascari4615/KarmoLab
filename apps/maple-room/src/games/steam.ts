@@ -289,4 +289,4 @@ const minutesOf = (log: SteamLog): number => Object.values(log.games).reduce((n,
 const artOf = (id: string, file: string | undefined, name: string): string => (file ? `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/${file}` : `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/${name}.jpg`);
 export const steamHeader = (id: string, file?: string): string => artOf(id, file, 'header');
 export const steamHero = (id: string, file?: string): string => artOf(id, file, 'library_hero');
-export const featIcon = (f: SteamFeat): string | null => (f.i ? `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${f.a}/${f.i}` : null);
+export const featIcon = (f: SteamFeat): string | null => (f.i ? `https://shared.steamstatic.com/community_assets/images/apps/${f.a}/${f.i}` : null);
