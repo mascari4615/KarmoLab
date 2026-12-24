@@ -11,7 +11,7 @@ export const word = (g, s, x, y, px, col, align = 'center') => {
   const d = q.getImageData(0, 0, c2.width, c2.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0; q.putImageData(d, 0, 0); g.drawImage(c2, 0, 0);
 };
 /** 하늘: 위로 갈수록 짙은 파랑, 아래에 뭉게구름 */
-export const sky = () => pix(512, 256, (g, dot) => {
+const paintSky = () => pix(512, 256, (g, dot) => {
   const C = ['#2f8fe6', '#419ceb', '#55aaf0', '#6cb9f4', '#86c8f7', '#a3d7fa', '#c0e5fc'];
   for (let y = 0; y < 256; y += 1) for (let x = 0; x < 512; x += 1) { const k = Math.min(5.99, (y / 190) * 6), i = Math.floor(k); dot(x, y, k - i > [0.2, 0.7, 0.45, 0.95][(x % 2) + (y % 2) * 2] ? C[i + 1] : C[i]); }
   const puff = (cx, cy, w, n) => {
@@ -24,6 +24,9 @@ export const sky = () => pix(512, 256, (g, dot) => {
   };
   puff(70, 176, 58, 7); puff(190, 186, 74, 8); puff(330, 178, 66, 8); puff(455, 188, 60, 7); puff(262, 190, 40, 5); puff(130, 92, 26, 5); puff(395, 74, 34, 6);
 });
+let skyArt;
+/** 하늘은 그리는 데 오래 걸려서 한 번만 그리고 나눠 씀. 자리와 되풀이는 장면마다 따로 */
+export const sky = () => { skyArt ??= paintSky(); const t = skyArt.clone(); t.needsUpdate = true; return t; };
 const shop = () => pix(256, 128, (g, dot) => { // 유리창 안의 편의점
   dot(0, 0, '#e8f2f4', 256, 128); dot(0, 0, '#fdfefb', 256, 12); for (let x = 6; x < 256; x += 42) dot(x, 3, '#fffbe0', 30, 4);
   const P = ['#e2474f', '#f4a63d', '#f7df58', '#6cc070', '#4aa6dd', '#8a6fd0', '#f08fb0', '#ffffff', '#c9834f'];
