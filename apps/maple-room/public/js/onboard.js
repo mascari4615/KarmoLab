@@ -77,6 +77,14 @@ async function addOne(name, game) {
   return { error: 'busy' };
 }
 
+/** 게임마다 남은 자리 (보는 게임은 화면 멤버, 나머지는 방의 게임별 수). 닉네임이 바뀌어 멈춘 친구를 다시 잇는 것은 자리를 안 써, 그런 친구가 있는 게임은 서버가 정함 (Infinity) */
+export function freeSeats(room, here, shown) {
+  const free = Object.fromEntries((room.games ?? []).map((g) => [g.id, MAX_MEMBERS - g.count]));
+  free[here] = MAX_MEMBERS - shown.length;
+  for (const m of [...(room.roster ?? []), ...shown.map((x) => ({ ...x, game: here }))]) if (m.warning) free[m.game] = Infinity;
+  return free;
+}
+
 async function addAll() {
   if (adding) return;
   const entries = parseEntries($('obNicks').value, pickedGame());
@@ -85,12 +93,7 @@ async function addAll() {
   say($('obAddMsg'), '');
   const here = currentGame();
   const have = new Set(visible().map((m) => fullIdOf(m).toLowerCase()));
-  // 게임마다 남은 자리 (보는 게임은 화면 멤버, 나머지는 방의 게임별 수)
-  const free = {};
-  for (const g of state.room.games ?? []) free[g.id] = MAX_MEMBERS - g.count;
-  free[here] = MAX_MEMBERS - visible().length;
-  // 닉네임이 바뀐 친구를 다시 잇는 것은 자리를 안 씀. 그런 친구가 있으면 서버가 정함
-  if (visible().some((m) => m.warning)) free[here] = Infinity;
+  const free = freeSeats(state.room, here, visible());
   rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : ownerAdds(state.room, e.game) ? 'owner' : 'wait', info: '' }));
   const blocked = rows.find((r) => r.st === 'owner');
   if (blocked) stopNote = addBlocked(state.room, blocked.game);
@@ -118,7 +121,7 @@ async function addAll() {
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
     else if (res.error === 'bad_request') r.st = 'bad';
-    else if (res.error === 'full') { r.st = 'nospace'; stop[r.game] = 'nospace'; }
+    else if (res.error === 'full') { r.st = 'nospace'; if (free[r.game] !== Infinity) stop[r.game] = 'nospace'; }
     else if (res.error === 'owner_only') { r.st = 'owner'; stop[r.game] = 'owner'; stopNote = addBlocked(state.room, r.game) || errs.owner_only; }
     else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop[r.game] = 'held'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     else { r.st = 'fail'; stopNote = errs[res.error] || ERR[res.error] || ''; }
