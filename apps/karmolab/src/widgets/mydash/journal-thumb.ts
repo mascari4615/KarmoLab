@@ -27,6 +27,8 @@ export interface ThumbSpec {
   g?: string;
   /** 난수 더하기. 다시 그리기 */
   s?: number;
+  /** 기간 표지를 조용한 모양으로 (vol) */
+  q?: boolean;
 }
 
 export interface ThumbCast {
@@ -50,6 +52,14 @@ export const THUMB_H = 360;
 export const THUMB_FONT = 'Galmuri11';
 const SANS = 'Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const PIXEL = `${THUMB_FONT}, ${SANS}`;
+/** 픽셀 글꼴에서 다른 글자로 읽히는 ㄹ 받침. 길이 긴, 혈이 현, 롤이 몰로 보임 (2026-12-25 글자 126개를 그려서 봄) */
+const blurred = (text: string): boolean => [...text].some((ch) => {
+  const n = ch.charCodeAt(0) - 0xac00; if (n < 0 || n > 11171 || n % 28 !== 8) return false;
+  const first = Math.floor(n / 588); const vowel = Math.floor((n % 588) / 28);
+  return vowel === 8 || vowel === 13 || (vowel !== 18 && [0, 1, 15, 18].includes(first));
+});
+/** 큰 글씨의 글꼴. 한 줄이라도 잘못 읽히면 그 묶음을 두꺼운 고딕으로 */
+const loud = (lines: string[]): { font: string; weight: number } => (lines.some(blurred) ? { font: SANS, weight: 900 } : { font: PIXEL, weight: 700 });
 
 type Ctx = CanvasRenderingContext2D;
 type Rng = () => number;
@@ -156,6 +166,14 @@ function castAt(ctx: Ctx, m: ThumbCast, o: CastOpts): void {
   if (o.filter) ctx.filter = o.filter;
   put();
   ctx.restore();
+  // 띠 아래처럼 밀어 놓고 그린 것은 민 만큼 더해서
+  const at = ctx.getTransform();
+  marks.push({ x: o.fx - o.faceW / 2 + at.e / at.a, y: o.fy - o.faceW * 0.6 + at.f / at.d, w: o.faceW, h: o.faceW * 1.15, k: 0.4 });
+}
+/** 글 위로 턱까지 보이게 얼굴을 올리고, 그래도 모자라면 줄임. top 은 글 윗선 */
+function above(o: CastOpts, top: number): CastOpts {
+  const chin = top - 6; const faceW = Math.min(o.faceW, chin / 1.1);
+  return { ...o, faceW, fy: Math.min(o.fy, chin - faceW * 0.56) };
 }
 
 // ---------------------------------------------------------------- 글
@@ -188,26 +206,28 @@ function lineOf(ctx: Ctx, text: string, x: number, y: number, size: number, o: T
   for (const [part, ink] of parts) { if (!part) continue; ctx.fillStyle = ink; ctx.fillText(part, cx, y); cx += ctx.measureText(part).width; }
 }
 
-export interface Box { x: number; y: number; w: number; h: number }
-/** 이번 그림에서 글이 차지한 자리. 날짜 딱지가 글을 피하는 데 씀 */
-let texts: Box[] = [];
+/** k 는 가리면 아까운 정도. 글과 얼굴이 1 */
+export interface Box { x: number; y: number; w: number; h: number; k?: number }
+/** 이번 그림에서 글, 얼굴, 사진이 차지한 자리. 날짜 딱지가 피하는 데 씀 */
+let marks: Box[] = [];
 /** 기운 글의 바깥 네모. (x, y) 를 축으로 돌림 */
 function turned(b: Box, x: number, y: number, a: number): Box {
   const pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(([px, py]) => { const dx = px! - x; const dy = py! - y; return [x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a)] as const; });
   const left = Math.min(...pts.map((v) => v[0])); const top = Math.min(...pts.map((v) => v[1]));
   return { x: left, y: top, w: Math.max(...pts.map((v) => v[0])) - left, h: Math.max(...pts.map((v) => v[1])) - top };
 }
-/** 딱지를 놓을 구석. 0 오른쪽 아래, 1 오른쪽 위, 2 왼쪽 아래, 3 왼쪽 위, 4 오른쪽 가운데. 글을 가장 덜 가리는 쪽, 같으면 앞 번호. w 와 h 는 640x360 기준 */
+/** 딱지를 놓을 구석. 0 오른쪽 아래, 1 오른쪽 위, 2 왼쪽 아래, 3 왼쪽 위, 4 오른쪽 가운데, 5 왼쪽 가운데. 글과 얼굴을 가장 덜 가리는 쪽, 같으면 앞 번호. w 와 h 는 640x360 기준 */
 export function freeCorner(list: Box[], width: number, height: number): number {
   // 글 끝에 바로 붙지 않게 조금 크게 잼
   const w = width + 26; const h = height + 10;
-  const spots: Array<[number, number]> = [[THUMB_W - w, THUMB_H - h], [THUMB_W - w, 0], [0, THUMB_H - h], [0, 0], [THUMB_W - w, (THUMB_H - h) / 2]];
-  const cost = spots.map(([x, y]) => list.reduce((sum, b) => sum + Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x)) * Math.max(0, Math.min(y + h, b.y + b.h) - Math.max(y, b.y)), 0));
+  const spots: Array<[number, number]> = [[THUMB_W - w, THUMB_H - h], [THUMB_W - w, 0], [0, THUMB_H - h], [0, 0], [THUMB_W - w, (THUMB_H - h) / 2], [0, (THUMB_H - h) / 2]];
+  const cost = spots.map(([x, y]) => list.reduce((sum, b) => sum + (b.k ?? 1) * Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x)) * Math.max(0, Math.min(y + h, b.y + b.h) - Math.max(y, b.y)), 0));
   return cost.findIndex((c) => c <= Math.min(...cost) + 40);
 }
 
-/** 여러 줄. (x, y) 는 묶음의 세로 가운데. 돌려주는 값은 묶음이 차지한 자리 */
-function block(ctx: Ctx, lines: string[], x: number, y: number, o: TextOpts & { turn?: number; each?: boolean }): Box {
+type BlockOpts = TextOpts & { turn?: number; each?: boolean };
+/** 여러 줄. (x, y) 는 묶음의 세로 가운데. 돌려주는 값은 묶음이 차지한 자리. dry 면 재기만 */
+function block(ctx: Ctx, lines: string[], x: number, y: number, o: BlockOpts, dry = false): Box {
   const sizes = o.each ? lines.map((l) => fit(ctx, [l], o)) : lines.map(() => fit(ctx, lines, o));
   const gap = o.gap ?? 0.16;
   const heights = sizes.map((s) => s * (1 + gap));
@@ -216,6 +236,7 @@ function block(ctx: Ctx, lines: string[], x: number, y: number, o: TextOpts & { 
   // 기울어도 화면 밖으로 안 나가게
   const lean = Math.abs(o.turn || 0) * wide * 0.5 + (o.edgeW ?? 0) * 0.3;
   y = Math.max(total / 2 + lean, Math.min(THUMB_H - 4 - total / 2 - lean, y));
+  if (dry) return { x, y: y - total / 2 - lean - (o.edgeW ?? 0) / 2, w: wide, h: total };
   ctx.save();
   ctx.translate(x, y);
   if (o.turn) ctx.rotate(o.turn);
@@ -229,7 +250,7 @@ function block(ctx: Ctx, lines: string[], x: number, y: number, o: TextOpts & { 
   const left = o.align === 'center' ? x - wide / 2 : o.align === 'right' ? x - wide : x;
   const box = { x: left, y: y - total / 2, w: wide, h: total };
   // 줄마다 폭이 다르면 (each) 줄마다 따로
-  lines.forEach((l, i) => { ctx.font = fontOf(o, sizes[i]!); const w = ctx.measureText(l).width; const lx = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x; texts.push(turned({ x: lx, y: y + at[i]! - sizes[i]! * 0.92, w, h: heights[i]! }, x, y, o.turn || 0)); });
+  lines.forEach((l, i) => { ctx.font = fontOf(o, sizes[i]!); const w = ctx.measureText(l).width; const lx = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x; marks.push(turned({ x: lx, y: y + at[i]! - sizes[i]! * 0.92, w, h: heights[i]! }, x, y, o.turn || 0)); });
   return box;
 }
 
@@ -284,6 +305,7 @@ function sticker(ctx: Ctx, img: ThumbImage, x: number, y: number, w: number, h: 
   ctx.shadowColor = 'transparent';
   cover(ctx, img, -w / 2, -h / 2, w, h);
   ctx.restore();
+  marks.push({ x: x - w / 2, y: y - h / 2, w, h, k: 0.4 });
 }
 
 const vignette = (ctx: Ctx, strength: number): void => {
@@ -316,7 +338,7 @@ const big: Draw = (ctx, s, a, r) => {
   const ink = pick(r, INKS);
   const n = s.t.length;
   const box = block(ctx, s.t, left ? 628 : 12, pic ? 272 : n > 2 ? 180 : 215, {
-    font: PIXEL, size: pic ? 74 : n > 2 ? 90 : 96, max: m ? 408 : 600, ink: s.hl ? '#fff' : ink, hl: s.hl, hlInk: ink, align: left ? 'right' : 'left', turn: between(r, -0.075, 0.045), edgeW: 22, each: !!pic,
+    size: pic ? 74 : n > 2 ? 90 : 96, max: m ? 408 : 600, ink: s.hl ? '#fff' : ink, hl: s.hl, hlInk: ink, align: left ? 'right' : 'left', turn: between(r, -0.075, 0.045), edgeW: 22, each: !!pic, ...loud(s.t),
   });
   if (s.e) { const [ex, ey] = corner(r, 80, box, m ? { x: fx, y: fy, w: faceW } : undefined); emoji(ctx, s.e, ex, ey, 78, between(r, -0.35, 0.35)); }
 };
@@ -327,12 +349,13 @@ const low: Draw = (ctx, s, a, r) => {
   backdrop(ctx, s, a, r, 320, 130);
   const m = s.c ? a.cast(s.c) : null;
   if (r() < 0.6) focusLines(ctx, r, 320, 130, 'rgba(0,0,0,.7)', 165);
-  // 두 줄이면 얼굴을 위로. 입까지 보이게
   const faceW = n > 1 ? between(r, 142, 160) : between(r, 180, 210);
   const fx = between(r, 290, 350); const fy = n > 1 ? between(r, 96, 106) : between(r, 126, 142);
-  if (m) castAt(ctx, m, { faceW, fx, fy, flip: r() < 0.5, turn: between(r, -0.1, 0.1), glow: pick(r, ['#ff3b3b', '#fff', '#ffe14d']) });
-  const ink = pick(r, INKS);
-  block(ctx, s.t, 320, n > 1 ? 272 : 294, { font: PIXEL, size: n > 1 ? 74 : 112, max: 606, ink: n > 1 ? '#fff' : ink, hl: s.hl ?? (n > 1 ? s.t[n - 1] : undefined), hlInk: ink, align: 'center', turn: between(r, -0.035, 0.035), edgeW: 22, each: n > 1 });
+  const face: CastOpts | null = m && { faceW, fx, fy, flip: r() < 0.5, turn: between(r, -0.1, 0.1), glow: pick(r, ['#ff3b3b', '#fff', '#ffe14d']) };
+  const ink = pick(r, INKS); const y = n > 1 ? 280 : 298;
+  const say: BlockOpts = { ...loud(s.t), size: n > 1 ? 74 : 112, max: 606, ink: n > 1 ? '#fff' : ink, hl: s.hl ?? (n > 1 ? s.t[n - 1] : undefined), hlInk: ink, align: 'center', turn: between(r, -0.035, 0.035), edgeW: 22, each: n > 1 };
+  if (m && face) castAt(ctx, m, above(face, block(ctx, s.t, 320, y, say, true).y));
+  block(ctx, s.t, 320, y, say);
   if (s.e) { emoji(ctx, s.e, between(r, 62, 104), between(r, 70, 120), 82, -0.25); emoji(ctx, s.e, between(r, 536, 578), between(r, 70, 120), 82, 0.25); }
 };
 
@@ -341,12 +364,13 @@ const cap: Draw = (ctx, s, a, r) => {
   backdrop(ctx, s, a, r, 320, 150);
   const pic = s.p ? a.picture(s.p) : null;
   const m = s.c ? a.cast(s.c) : null;
+  const n = s.t.length; const y = n > 1 ? 286 : 312;
+  const say: BlockOpts = { font: SANS, weight: 900, size: n > 1 ? 52 : 62, max: 600, ink: '#fff', hl: s.hl, hlInk: '#ffe14d', align: 'center', edgeW: 14, gap: 0.1 };
   if (m) castAt(ctx, m, pic
     ? { faceW: 105, fx: r() < 0.5 ? 92 : 548, fy: 150, flip: r() < 0.5, outline: '#fff', outlineW: 4 }
-    : { faceW: between(r, 190, 230), fx: between(r, 280, 360), fy: 150, flip: r() < 0.5, turn: between(r, -0.05, 0.05) });
+    : above({ faceW: between(r, 190, 230), fx: between(r, 280, 360), fy: 150, flip: r() < 0.5, turn: between(r, -0.05, 0.05) }, block(ctx, s.t, 320, y, say, true).y));
   if (s.g) block(ctx, [s.g], 320, 36, { font: SANS, weight: 800, size: 38, max: 606, ink: '#ffe14d', align: 'center', edgeW: 11 });
-  const n = s.t.length;
-  block(ctx, s.t, 320, n > 1 ? 286 : 312, { font: SANS, weight: 900, size: n > 1 ? 52 : 62, max: 600, ink: '#fff', hl: s.hl, hlInk: '#ffe14d', align: 'center', edgeW: 14, gap: 0.1 });
+  block(ctx, s.t, 320, y, say);
 };
 
 /** 위 검은 띠에 두 줄, 아래 그림. 짧은 영상 화면 꼴 */
@@ -379,8 +403,8 @@ const cute: Draw = (ctx, s, a, r) => {
   if (pic) sticker(ctx, pic, 480, 180, 290, 200, 0.07);
   const m = s.c ? a.cast(s.c) : null;
   if (m) castAt(ctx, m, { faceW: pic ? 110 : 165, fx: pic ? 575 : 480, fy: pic ? 230 : 160, flip: true, outline: '#fff', outlineW: 6 });
-  const marks = [s.e || '💖', '✨', '🎀', '⭐', '💕'];
-  for (let i = 0; i < 7; i++) emoji(ctx, marks[i % marks.length]!, between(r, 20, 620), i % 2 ? between(r, 14, 60) : between(r, 300, 346), between(r, 26, 54), between(r, -0.5, 0.5));
+  const bits = [s.e || '💖', '✨', '🎀', '⭐', '💕'];
+  for (let i = 0; i < 7; i++) emoji(ctx, bits[i % bits.length]!, between(r, 20, 620), i % 2 ? between(r, 14, 60) : between(r, 300, 346), between(r, 26, 54), between(r, -0.5, 0.5));
   block(ctx, s.t, 24, 184, { font: SANS, weight: 900, size: 74, max: pic ? 330 : 350, ink: '#fff', hl: s.hl, hlInk: '#fff06b', align: 'left', edge: '#ff5fb7', edgeW: 16, rim: '#fff', rimW: 9, gap: 0.24, each: true });
 };
 
@@ -389,16 +413,18 @@ const many: Draw = (ctx, s, a, r) => {
   backdrop(ctx, s, a, r, 320, 120);
   const m = s.c ? a.cast(s.c) : null;
   const n = 5;
-  if (m) for (let i = 0; i < n; i++) {
-    castAt(ctx, m, { faceW: 104, fx: 70 + i * 125, fy: 150 + (i % 2 ? 26 : 0) + between(r, -6, 6), flip: i % 2 === 1, turn: (i % 2 ? 1 : -1) * 0.13, outline: '#fff', outlineW: 3, filter: `hue-rotate(${Math.round(i * 72)}deg) saturate(1.9)` });
-  }
-  const ink = pick(r, INKS);
-  block(ctx, s.t, 320, s.t.length > 1 ? 272 : 298, { font: PIXEL, size: s.t.length > 1 ? 74 : 104, max: 608, ink: '#fff', hl: s.hl ?? s.t[s.t.length - 1], hlInk: ink, align: 'center', turn: between(r, -0.04, 0.04), edgeW: 22, each: true });
+  const lift = Array.from({ length: n }, () => between(r, -6, 6));
+  const ink = pick(r, INKS); const y = s.t.length > 1 ? 280 : 300;
+  const say: BlockOpts = { ...loud(s.t), size: s.t.length > 1 ? 74 : 104, max: 608, ink: '#fff', hl: s.hl ?? s.t[s.t.length - 1], hlInk: ink, align: 'center', turn: between(r, -0.04, 0.04), edgeW: 22, each: true };
+  const top = block(ctx, s.t, 320, y, say, true).y;
+  if (m) lift.forEach((up, i) => castAt(ctx, m, above({ faceW: 104, fx: 70 + i * 125, fy: 150 + (i % 2 ? 26 : 0) + up, flip: i % 2 === 1, turn: (i % 2 ? 1 : -1) * 0.13, outline: '#fff', outlineW: 3, filter: `hue-rotate(${Math.round(i * 72)}deg) saturate(1.9)` }, top - (i % 2 ? 0 : 22))));
+  block(ctx, s.t, 320, y, say);
 };
 
 /** 속보 띠 */
 const news: Draw = (ctx, s, a, r) => {
-  backdrop(ctx, s, a, r, 420, 150, { dim: 0.15 });
+  // 같은 사진을 앞에 한 번 더 붙이므로 뒤는 흐리게
+  backdrop(ctx, s, a, r, 420, 150, s.p ? { blur: 8, dim: 0.2 } : { dim: 0.15 });
   const m = s.c ? a.cast(s.c) : null;
   if (m) castAt(ctx, m, { faceW: 150, fx: between(r, 430, 500), fy: 135, flip: r() < 0.5 });
   const pic = s.p ? a.picture(s.p) : null;
@@ -407,7 +433,7 @@ const news: Draw = (ctx, s, a, r) => {
   const under = rest.length ? 44 : 14; const y = THUMB_H - under - 88;
   ctx.fillStyle = '#d3101c'; ctx.fillRect(0, y - 42, 122, 44);
   block(ctx, [s.g || '속보'], 61, y - 20, { font: SANS, weight: 900, size: 32, max: 104, ink: '#fff', align: 'center', edgeW: 0.01 });
-  ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fillRect(0, y, THUMB_W, 88);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, y, THUMB_W, 88);
   ctx.fillStyle = '#10357f'; ctx.fillRect(0, y + 88, THUMB_W, under);
   block(ctx, [head], 20, y + 45, { font: SANS, weight: 900, size: 58, max: 600, ink: '#0b0f1e', hl: s.hl, hlInk: '#d3101c', align: 'left', edgeW: 0.01 });
   if (rest.length) block(ctx, [rest.join(' ')], 20, y + 110, { font: SANS, weight: 700, size: 30, max: 600, ink: '#fff', align: 'left', edgeW: 0.01 });
@@ -423,7 +449,7 @@ const num: Draw = (ctx, s, a, r) => {
   const x = right ? 624 : 16; const align = right ? 'right' : 'left';
   const two = s.t.length > 1;
   block(ctx, [s.n || ''], x, two ? 128 : 150, { font: PIXEL, size: two ? 186 : 210, max: 400, ink, align, turn: -0.05, edgeW: 34 });
-  block(ctx, s.t, x, two ? 282 : 300, { font: PIXEL, size: two ? 58 : 66, max: 540, ink: two ? '#fff' : ink, align, turn: -0.02, edgeW: 20, each: true });
+  block(ctx, s.t, x, two ? 282 : 300, { ...loud(s.t), size: two ? 58 : 66, max: 540, ink: two ? '#fff' : ink, align, turn: -0.02, edgeW: 20, each: true });
 };
 
 /** 가라앉은 날. 영화 자막처럼 */
@@ -438,42 +464,56 @@ const still: Draw = (ctx, s, a, r) => {
   block(ctx, s.t, 320, s.t.length > 1 ? 256 : 286, { font: SANS, weight: 700, size: 46, max: 600, ink: '#fff', align: 'center', edge: 'rgba(0,0,0,.85)', edgeW: 8, gap: 0.2 });
 };
 
+/** 조용한 기간 표지. 떠나보낸 날이 있는 달. 바래고 어두운 사진에 흰 숫자 */
+function hush(ctx: Ctx, s: ThumbSpec, a: ThumbAssets, r: Rng, pic: ThumbImage | null, m: ThumbCast | null): void {
+  const img = pic || a.sky(Math.floor(r() * 97));
+  if (img) { ctx.save(); ctx.filter = `saturate(.7) brightness(.72)${pic ? ' blur(5px)' : ''}`; cover(ctx, img, -8, -8, THUMB_W + 16, THUMB_H + 16, 1.02, between(r, 0.2, 0.6)); ctx.restore(); }
+  else { ctx.fillStyle = '#2a3346'; ctx.fillRect(0, 0, THUMB_W, THUMB_H); }
+  if (m) castAt(ctx, m, { faceW: 104, fx: 150, fy: 150, filter: 'brightness(.85) saturate(.8)' });
+  vignette(ctx, 0.45);
+  block(ctx, [s.n || ''], 616, s.g ? 158 : 146, { font: SANS, weight: 900, size: 170, max: 340, ink: '#fff', align: 'right', edgeW: 0.01 });
+  if (s.g) block(ctx, [s.g], 612, 44, { font: SANS, weight: 800, size: 32, max: 300, ink: '#fff', align: 'right', edgeW: 0.01 });
+  if (s.t.length) block(ctx, s.t, 320, 306, { font: SANS, weight: 700, size: 46, max: 600, ink: '#fff', align: 'center', edge: 'rgba(0,0,0,.85)', edgeW: 8 });
+}
+
 /** 기간 표지. 큰 숫자, 그 기간의 한마디, 뒤에 사진과 캐릭터. p 와 c 는 | 로 여럿 */
 const vol: Draw = (ctx, s, a, r) => {
   const pics = (s.p || '').split('|').map((p) => (p ? a.picture(p) : null)).filter((p): p is ThumbImage => !!p);
   const cast = (s.c || '').split('|').map((c) => a.cast(c)).filter((c): c is ThumbCast => !!c);
+  if (s.q) { hush(ctx, s, a, r, pics[0] || null, cast[0] || null); return; }
   const [x, y] = pick(r, RAYS);
   rays(ctx, 250, 140, x, y, 16, r());
   if (pics.length < 3) halftone(ctx, 'rgba(255,255,255,.25)', 'bottom');
   // 뒤에 사진을 이리저리
   const at: [number, number][] = [[104, 72], [328, 66], [548, 82], [92, 214], [540, 226], [322, 216]];
   pics.slice(0, 6).forEach((p, i) => sticker(ctx, p, at[i]![0] + between(r, -10, 10), at[i]![1], 228, 142, between(r, -0.13, 0.13)));
-  const spots: [number, number, number][] = [[176, 138, 158], [348, 92, 82], [58, 250, 76]];
+  // 네 자리 해는 얼굴 오른쪽에 들어오게 줄이고, 뒤의 둘은 숫자 위로
+  const n = s.n || ''; const wide = n.length > 3;
+  const spots: [number, number, number][] = wide ? [[148, 140, 158], [372, 56, 78], [540, 62, 78]] : [[176, 138, 158], [348, 92, 82], [58, 250, 76]];
   cast.slice(0, 3).map((c, i) => ({ c, i })).reverse().forEach(({ c, i }) => {
     const [fx, fy, w] = spots[i]!;
     castAt(ctx, c, { faceW: w, fx: fx + between(r, -8, 8), fy, flip: r() < 0.5, turn: between(r, -0.1, 0.1), outline: '#fff', outlineW: i ? 3 : 5 });
   });
   const ink = pick(r, INKS.slice(0, 3));
-  const n = s.n || '';
-  block(ctx, [n], 628, s.g ? 172 : 146, { font: PIXEL, size: s.g ? 184 : 262, max: n.length > 3 ? 470 : n.length > 2 ? 420 : 330, ink, align: 'right', turn: -0.05, edgeW: 34 });
+  block(ctx, [n], 628, wide ? 182 : s.g ? 172 : 146, { font: PIXEL, size: s.g ? 184 : 262, max: wide ? 366 : n.length > 2 ? 420 : 330, ink, align: 'right', turn: -0.05, edgeW: 34 });
   if (s.g) block(ctx, [s.g], 626, 25, { font: SANS, weight: 900, size: 38, max: 300, ink: '#fff', align: 'right', edgeW: 12 });
-  if (s.t.length) block(ctx, s.t, 320, 308, { font: PIXEL, size: 78, max: 612, ink: '#fff', hl: s.hl, hlInk: ink, align: 'center', turn: -0.015, edgeW: 22, each: true });
+  if (s.t.length) block(ctx, s.t, 320, 308, { ...loud(s.t), size: 78, max: 612, ink: '#fff', hl: s.hl, hlInk: ink, align: 'center', turn: -0.015, edgeW: 22, each: true });
 };
 
 const LAYOUTS: Record<ThumbKind, Draw> = { big, low, cap, bar, cute, many, news, num, still, vol };
 
-/** 재료가 아직 안 온 것은 비우고 그림. 오면 다시 부름. 돌려주는 값은 글이 놓인 자리 (640x360 기준) */
+/** 재료가 아직 안 온 것은 비우고 그림. 오면 다시 부름. 돌려주는 값은 글, 얼굴, 사진이 놓인 자리 (640x360 기준) */
 export function drawThumb(canvas: HTMLCanvasElement, spec: ThumbSpec, assets: ThumbAssets, cssWidth: number, ratio = 1): Box[] {
   const w = Math.max(1, Math.round(cssWidth * ratio)); const h = Math.round((w * THUMB_H) / THUMB_W);
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d');
-  texts = [];
-  if (!ctx) return texts;
+  marks = [];
+  if (!ctx) return marks;
   const k = w / THUMB_W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, THUMB_W, THUMB_H);
   (LAYOUTS[spec.k] || big)(ctx, spec, assets, rng(`${spec.id}#${spec.s ?? 0}`));
-  return texts;
+  return marks;
 }

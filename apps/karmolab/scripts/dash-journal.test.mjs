@@ -64,6 +64,8 @@ test('배치는 겹침도 넘침도 없고, 글 자리도 안 겹침', () => {
     assert.equal(p.spots[0].size, 2, at + ' 표지는 큰 칸');
     p.spots.forEach((s) => { for (let x = 0; x < s.size; x++) for (let y = 0; y < s.size; y++) put(s.col + x, s.row + y); });
     if (text) for (let x = 0; x < p.rest.cols; x++) for (let y = 0; y < 2; y++) put(p.rest.col + x, p.rest.row + y);
+    // 날짜 차례. 뒤의 날이 위 띠로 가지 않고, 띠 안에서는 앞의 날이 오른쪽에 있지 않음 (이어진 작은 칸의 윗줄과 아랫줄만 예외)
+    p.spots.forEach((s, i) => { const b = p.spots[i - 1]; if (!b) return; const [r, q] = [Math.floor(s.row / 2), Math.floor(b.row / 2)]; assert.ok(r > q || (r === q && (s.col > b.col || (s.size === 1 && b.size === 1 && s.row > b.row))), at + ' 차례 ' + i); });
   }
 });
 
@@ -115,6 +117,13 @@ test('기간 표지는 큰 숫자와 그 기간의 한마디', () => {
   assert.equal(J.coverFor({ view: 'month', m: '2030-01' }, recs, 'x', [], true).g, undefined);
   assert.deepEqual(J.coverFor({ view: 'span', from: '2030-01-01', to: '2030-01-07' }, recs).n, '1~7');
   assert.equal(J.coverFor({ view: 'year', y: 2030 }, []), null);
+});
+
+test('떠나보낸 날이 있는 기간은 조용한 표지. 글과 사진은 그날 것만', () => {
+  const recs = [rec('2030-02-01', { p: 'img:sea', w: 4 }), rec('2030-02-02', { k: 'still', t: ['나는 옆에 앉아', '머리를 쓰다듬었다'], w: 5, c: undefined, p: undefined })];
+  const s = J.coverFor({ view: 'span', from: '2030-02-01', to: '2030-02-07' }, recs);
+  assert.deepEqual([s.q, s.t, s.p], [true, ['머리를 쓰다듬었다'], undefined]);
+  assert.equal(J.coverFor({ view: 'span', from: '2030-02-01', to: '2030-02-07' }, recs.slice(0, 1)).q, undefined);
 });
 
 test('자 위의 자리. 날은 차례대로, 가장 가까운 칸을 고름', () => {

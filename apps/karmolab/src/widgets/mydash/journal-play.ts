@@ -1,7 +1,7 @@
 /**
  * 차례로 보기. 한 장씩 크게, 그날 이야기는 자막으로
  *
- * 주소는 그대로. 스페이스로 멈췄다 잇고, 좌우 키로 앞뒤 장, 그림을 누르면 그날로
+ * 주소는 그대로. 스페이스나 검은 자리를 눌러 멈췄다 잇고, 좌우 키나 옆으로 밀어 앞뒤 장, 그림이나 글을 누르면 그날로
  */
 import { playlist, specOf } from './journal-data';
 import { icon } from './journal-icons';
@@ -30,7 +30,7 @@ export class Player {
   constructor(private s: Stage, private days: string[], private hands: PlayHands) {
     const cap = box('jr-cap'); cap.append(this.date, this.text); this.el.append(this.pic, cap);
     const x = document.createElement('button'); x.type = 'button'; x.className = 'jr-x'; x.title = '닫기'; x.setAttribute('aria-label', '닫기'); x.innerHTML = icon('x'); this.el.appendChild(x);
-    this.el.addEventListener('click', (e) => { if (x.contains(e.target as Node)) { hands.end(); return; } const d = this.days[this.i]; if (d) hands.open(d); });
+    this.el.addEventListener('click', (e) => { if (x.contains(e.target as Node)) { hands.end(); return; } const d = this.days[this.i]; if (d && (this.pic.contains(e.target as Node) || cap.contains(e.target as Node))) hands.open(d); else this.toggle(); });
   }
   async start(): Promise<void> {
     const { j } = this.s; const { days } = this;

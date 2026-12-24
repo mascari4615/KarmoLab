@@ -77,9 +77,9 @@ export class Edit {
     this.hero.querySelector('img')?.remove();
     const tool = (a: string, i: IconName, label: string): string => '<button type="button" data-e="' + a + '" aria-label="' + label + '" title="' + label + '">' + icon(i) + '</button>';
     this.el.innerHTML = '<div class="jr-forms" role="group" aria-label="모양">' + FORMS.map(([k, n]) => '<button type="button" data-k="' + k + '" aria-label="' + n + '" title="' + n + '"><canvas></canvas></button>').join('') + '</div>' +
-      '<div class="jr-words"><textarea rows="3" aria-label="썸네일 글" spellcheck="false"></textarea><div class="jr-side"><input data-f="g" aria-label="작은 글" placeholder="작은 글" autocomplete="off"><input data-f="n" aria-label="큰 숫자" placeholder="숫자" autocomplete="off"><input data-f="e" aria-label="이모지" placeholder="이모지" autocomplete="off"><div class="jr-hl" role="group" aria-label="색 바꿀 말"></div></div>' +
-      '<div class="jr-tools">' + tool('seed', 'dices', '다시 그리기') + tool('undo', 'undo-2', '처음 것으로') + tool('hide', 'eye-off', '이 날 숨기기') + tool('close', 'x', '닫기') + tool('save', 'check', '저장') + '</div></div>' +
-      '<div class="jr-faces" role="group" aria-label="캐릭터"></div><div class="jr-shots" role="group" aria-label="사진"></div>';
+      '<div class="jr-words"><textarea rows="3" aria-label="썸네일 글" spellcheck="false"></textarea><div class="jr-side"><input data-f="g" aria-label="작은 글" placeholder="작은 글" autocomplete="off"><input data-f="n" aria-label="큰 숫자" placeholder="숫자" autocomplete="off"><input data-f="e" aria-label="이모지" placeholder="이모지" autocomplete="off"><div class="jr-hl" role="group" aria-label="색 바꿀 말"></div></div></div>' +
+      '<div class="jr-tools">' + tool('seed', 'dices', '다시 그리기') + tool('undo', 'undo-2', '처음 것으로') + tool('hide', 'eye-off', '이 날 숨기기') + tool('close', 'x', '닫기') + tool('save', 'check', '저장') + '</div>' +
+      '<div class="jr-shots" role="group" aria-label="사진"></div><div class="jr-faces" role="group" aria-label="캐릭터"></div>';
     this.el.addEventListener('click', this.click); this.el.addEventListener('input', this.input);
     this.raw.addEventListener('click', this.line);
     void this.fill();
@@ -185,7 +185,7 @@ export class Edit {
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => b.setAttribute('aria-pressed', String((rec.c || '') === b.dataset.c)));
     el.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(rec.p === b.dataset.p)));
     el.querySelector<HTMLElement>('[data-f="g"]')!.hidden = rec.k !== 'cap' && rec.k !== 'news'; el.querySelector<HTMLElement>('[data-f="n"]')!.hidden = rec.k !== 'num';
-    el.querySelector('.jr-hl')!.replaceChildren(...[...new Set(rec.t.join(' ').split(/\s+/).filter(Boolean))].slice(0, 10).map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w; b.textContent = w; b.setAttribute('aria-pressed', String(rec.hl === w)); return b; }));
+    el.querySelector('.jr-hl')!.replaceChildren(...[...new Set(rec.t.join(' ').split(/\s+/).filter(Boolean))].map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w; b.textContent = w; b.setAttribute('aria-pressed', String(rec.hl === w)); return b; }));
   }
 
   /* ── 저장 ── */

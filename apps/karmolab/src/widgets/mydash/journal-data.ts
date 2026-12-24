@@ -26,8 +26,9 @@ export interface DayRec {
   /** 이어지는 날과 까닭 */
   to?: Array<[string, string]>;
 }
-export interface MonthRec { m: string; s?: string; x: string; best: string[] }
-export interface YearDoc { year: number; s?: string; x?: string; best?: string[]; months: MonthRec[]; days: DayRec[] }
+/** c 는 표지 캐릭터. 그 달의 큰 날과 이웃 달에 안 겹치게 만드는 쪽이 고름 */
+export interface MonthRec { m: string; s?: string; x: string; best: string[]; c?: string }
+export interface YearDoc { year: number; s?: string; x?: string; best?: string[]; c?: string; months: MonthRec[]; days: DayRec[] }
 
 /** 미리 구운 작은 그림 한 장. cells 는 날마다 칸 번호, -1 은 구운 뒤에 바뀐 날. 없으면 날 순서 그대로. free 는 칸마다 글이 없는 구석 (Free 의 자리 번호) */
 export interface SheetArt { file: string; w: number; h: number; cols: number; rows: number; gap: number; cells?: number[]; free?: string }
@@ -39,7 +40,7 @@ export interface SetRec {
   count?: number;
   items: Array<[string, string]>;
 }
-export interface YearIndex { y: number; s?: string; x?: string; best?: string[]; days: string; w: string; wall?: SheetArt; months: MonthRec[] }
+export interface YearIndex { y: number; s?: string; x?: string; best?: string[]; c?: string; days: string; w: string; wall?: SheetArt; months: MonthRec[] }
 export interface JournalIndex {
   v: number;
   years: YearIndex[];
@@ -235,22 +236,26 @@ export function bestOf(recs: DayRec[], want: number, given: string[] = []): DayR
   return out.slice(0, want);
 }
 
+/** 이보다 긴 기간의 표지는 조용한 날이 있어도 평소 모양 */
+const QUIET = 40;
+/** 떠나보낸 날처럼 조용하면서 가장 큰 날. 있으면 표지와 그 밑의 글이 그날 것만 씀 */
+export const quietIn = (recs: DayRec[]): DayRec[] => (recs.length <= QUIET ? recs.filter((r) => r.k === 'still' && r.w === 5) : []);
 /** 기간 표지 한 장. 큰 숫자, 그 기간의 한마디, 대표 날의 사진과 캐릭터 */
-export function coverOf(id: string, big: string, small: string, recs: DayRec[], phrase?: string, best: string[] = []): ThumbSpec {
-  const top = bestOf(recs, 12, best);
-  const cast: string[] = [];
-  for (const r of top) if (r.c && !cast.includes(r.c)) cast.push(r.c);
+export function coverOf(id: string, big: string, small: string, recs: DayRec[], phrase?: string, best: string[] = [], who?: string): ThumbSpec {
+  const quiet = quietIn(recs); const top = quiet.length ? quiet : bestOf(recs, 12, best);
+  const cast: string[] = who ? who.split('|') : [];
+  if (!who) for (const r of top) if (r.c && !cast.includes(r.c)) cast.push(r.c);
   const pics: string[] = [];
-  for (const r of [...top, ...recs]) if (r.p && !pics.includes(r.p)) pics.push(r.p);
+  for (const r of quiet.length ? quiet : [...top, ...recs]) if (r.p && !pics.includes(r.p)) pics.push(r.p);
   const own = top.find((r) => !r.a && r.k !== 'num' && lineOf(r).length <= 16);
-  const t = phrase || (own ? lineOf(own) : top[0] ? lineOf(top[0]) : '');
-  return { id, k: 'vol', n: big, g: small || undefined, t: t ? [t] : [], c: cast.slice(0, 3).join('|') || undefined, p: pics.slice(0, 6).join('|') || undefined };
+  const t = phrase || (quiet.length ? quiet[0]!.t[quiet[0]!.t.length - 1]! : own ? lineOf(own) : top[0] ? lineOf(top[0]) : '');
+  return { id, k: 'vol', n: big, g: small || undefined, t: t ? [t] : [], c: cast.slice(0, 3).join('|') || undefined, p: pics.slice(0, 6).join('|') || undefined, ...(quiet.length ? { q: true } : {}) };
 }
 /** bare 는 해 이름을 뺀 달 표지. 한 해를 펼친 화면에서 같은 해가 열두 번 나오지 않게 */
-export function coverFor(p: Place, recs: DayRec[], phrase?: string, best?: string[], bare = false): ThumbSpec | null {
+export function coverFor(p: Place, recs: DayRec[], phrase?: string, best?: string[], bare = false, who?: string): ThumbSpec | null {
   if (!recs.length) return null;
-  if (p.view === 'month') return coverOf(p.m, String(Number(p.m.slice(5))), bare ? '' : p.m.slice(0, 4) + '년', recs, phrase, best);
-  if (p.view === 'year') return coverOf(String(p.y), String(p.y), '', recs, phrase, best);
+  if (p.view === 'month') return coverOf(p.m, String(Number(p.m.slice(5))), bare ? '' : p.m.slice(0, 4) + '년', recs, phrase, best, who);
+  if (p.view === 'year') return coverOf(String(p.y), String(p.y), '', recs, phrase, best, who);
   if (p.view === 'span') {
     const same = p.from.slice(0, 7) === p.to.slice(0, 7);
     const long = between(p.from, p.to) > 366;
@@ -264,67 +269,59 @@ export function coverFor(p: Place, recs: DayRec[], phrase?: string, best?: strin
 /* ── 배치 ── */
 
 export interface Spot { col: number; row: number; size: 1 | 2 }
-export interface Pack { spots: Spot[]; rows: number; rest: { col: number; row: number; cols: number }; holes: number }
-
+/** rest 는 마지막 띠에 남은 자리 */
+export interface Plan { spots: Spot[]; rows: number; rest: { col: number; row: number; cols: number }; cols: number; cell: [number, number] }
+/** 큰 칸으로 놓을 때의 값. 기억할 만한 날은 크게, 아닌 날을 크게 하는 것은 손해 */
+const BIG = [0, -0.2, -0.1, -0.05, 0.06, 0.12];
+type Token = 'big' | 'pair' | 'one' | 'hole';
 /**
- * 두 줄짜리 띠를 왼쪽부터 채움. 큰 칸은 2x2, 작은 칸은 큰 칸 사이마다 윗줄 먼저, 그다음 아랫줄.
- * 띠 끝에 한 칸만 남으면 뒤의 작은 것 둘을 당겨 옴. rest 는 마지막 띠에 남은 자리
- */
-export function pack(sizes: Array<1 | 2>, cols: number): Pack {
-  const queue = sizes.map((_, i) => i);
-  const spots: Spot[] = [];
-  let band = 0; let c = 0; let holes = 0;
-  let run: number[] = []; let from = 0;
-  const small = (): number => { const k = queue.findIndex((i) => sizes[i] === 1); return k < 0 ? -1 : queue.splice(k, 1)[0]!; };
-  const flush = (): void => {
-    const k = Math.ceil(run.length / 2);
-    run.forEach((v, i) => { spots[v] = { col: from + (i < k ? i : i - k), row: band + (i < k ? 0 : 1), size: 1 }; });
-    run = [];
-  };
-  while (queue.length) {
-    if (c >= cols) { flush(); band += 2; c = 0; }
-    const i = queue[0]!;
-    if (sizes[i] === 2 && (c + 2 <= cols || cols < 2)) { flush(); queue.shift(); spots[i] = { col: c, row: band, size: 2 }; c += 2; continue; }
-    const a = small();
-    if (a < 0) { holes += cols - c; c = cols; continue; }
-    if (!run.length) from = c;
-    run.push(a);
-    const b = small();
-    if (b >= 0) run.push(b); else holes += 0.5;
-    c += 1;
-  }
-  flush();
-  return { spots, rows: band + 2, rest: { col: c, row: band, cols: cols - c }, holes };
-}
-
-export interface Plan extends Pack { cols: number; cell: [number, number]; big: number[] }
-/**
- * 한 화면에 꽉 차는 칸 수와 큰 칸을 고름. weights 가 큰 것부터 크게, fixed 는 늘 큰 것 (표지)
- * text 면 마지막 띠에 글 자리 (2칸 이상) 를 남기고, 아니면 빈칸이 없는 쪽
+ * 두 줄짜리 띠에 날짜 차례대로 놓음. 큰 날은 2x2, 작은 날은 이어진 것끼리 윗줄 먼저, 그다음 아랫줄.
+ * 뒤의 날을 앞으로 당겨 빈칸을 메우지 않음. 대신 어느 날을 크게 할지를 바꿔 띠를 채움
+ * 한 화면에 꽉 차는 칸 수를 고르고, text 면 마지막 띠에 글 자리를 남김. fixed 는 늘 큰 것 (표지)
  */
 export function arrange(weights: number[], box: { w: number; h: number }, o: { gap: number; text: boolean; fixed: number[] }): Plan {
-  const n = weights.length;
-  const free = weights.map((w, i) => ({ w, i })).filter((v) => !o.fixed.includes(v.i)).sort((a, b) => b.w - a.w || a.i - b.i).map((v) => v.i);
-  const ideal = Math.max(1, Math.min(6, weights.filter((w) => w >= 4).length, Math.ceil(n / 5)));
-  let best: Plan | null = null; let top = -Infinity;
+  const n = weights.length; let best: { cols: number; used: number; path: Token[] } | null = null; let top = -Infinity;
   for (let cols = 2; cols <= 14; cols++) {
-    const cw = (box.w - o.gap * (cols - 1)) / cols;
+    const cw = (box.w - o.gap * (cols - 1)) / cols; const ch = (cw * 9) / 16;
     if (cw < 116 && cols > 2) break;
-    for (let b = 0; b <= Math.min(free.length, ideal + 5); b++) {
-      const big = [...o.fixed, ...free.slice(0, b)];
-      const p = pack(weights.map((_, i) => (big.includes(i) ? 2 : 1)), cols);
-      const ch = (cw * 9) / 16;
-      const high = p.rows * ch + o.gap * (p.rows - 1);
-      const fill = high / box.h;
-      const textW = p.rest.cols * cw;
-      const score = -(fill > 1.005 ? 3 + (fill - 1) * 4 : (1 - fill) * 3)
-        - Math.abs(b - ideal) * 0.09
-        - p.holes * 0.9
-        - (o.text ? (p.rest.cols < 1 || textW < 300 ? 3 : textW > 1000 ? 0.9 : Math.abs(textW - 620) / 1500) : p.rest.cols * 0.9);
-      if (score > top) { top = score; best = { ...p, cols, cell: [cw, ch], big }; }
+    // at[i][u] = 앞의 i 칸을 u 열에 놓은 가장 좋은 값과 그때 마지막으로 놓은 것
+    const wide = 2 * n + cols;
+    const at = Array.from({ length: n + 1 }, () => new Float64Array(wide + 3).fill(-Infinity)); const last = Array.from({ length: n + 1 }, () => new Array<Token | undefined>(wide + 3));
+    const put = (i: number, u: number, v: number, t: Token): void => { if (u <= wide && v > at[i]![u]!) { at[i]![u] = v; last[i]![u] = t; } };
+    at[0]![0] = 0;
+    for (let i = 0; i < n; i++) for (let u = 0; u < wide; u++) {
+      const v = at[i]![u]!; if (v === -Infinity) continue;
+      const w = Math.max(1, Math.min(5, weights[i]!)); const held = o.fixed.includes(i);
+      if ((u % cols) + 2 <= cols) put(i + 1, u + 2, v + (held ? 0 : BIG[w]!), 'big'); else put(i, u + 1, v - 0.9, 'hole');
+      if (held) continue;
+      put(i + 1, u + 1, v - 0.7, 'one');
+      if (i + 1 < n && !o.fixed.includes(i + 1)) put(i + 2, u + 1, v, 'pair');
+    }
+    for (let u = 1; u <= wide; u++) {
+      const v = at[n]![u]!; if (v === -Infinity) continue;
+      const bands = Math.ceil(u / cols); const rest = bands * cols - u; const fill = (bands * 2 * ch + o.gap * (bands * 2 - 1)) / box.h; const textW = rest * cw;
+      const score = v - (fill > 1.005 ? 3 + (fill - 1) * 4 : (1 - fill) * 3)
+        - (o.text ? (rest < 1 || textW < 300 ? 3 : textW > 1000 ? 0.9 : Math.abs(textW - 620) / 1500) : rest * 0.9);
+      if (score <= top) continue;
+      const path: Token[] = [];
+      for (let i = n, k = u; i || k;) { const t = last[i]![k]!; path.unshift(t); k -= t === 'big' ? 2 : 1; i -= t === 'pair' ? 2 : t === 'hole' ? 0 : 1; }
+      top = score; best = { cols, used: u, path };
     }
   }
-  return best!;
+  const { cols, used, path } = best!; const spots: Spot[] = []; let i = 0; let u = 0; let run: number[] = [];
+  const flush = (): void => {
+    const k = Math.ceil(run.length / 2); const col = ((u - 1) % cols) - k + 1; const row = 2 * Math.floor((u - 1) / cols);
+    run.forEach((v, j) => { spots[v] = { col: col + (j < k ? j : j - k), row: row + (j < k ? 0 : 1), size: 1 }; }); run = [];
+  };
+  for (const t of path) {
+    if (run.length && (t === 'big' || t === 'hole' || u % cols === 0)) flush();
+    if (t === 'big') { spots[i++] = { col: u % cols, row: 2 * Math.floor(u / cols), size: 2 }; u += 2; continue; }
+    if (t !== 'hole') { run.push(i++); if (t === 'pair') run.push(i++); }
+    u += 1;
+  }
+  if (run.length) flush();
+  const cw = (box.w - o.gap * (cols - 1)) / cols; const bands = Math.ceil(used / cols); const rest = bands * cols - used;
+  return { spots, rows: bands * 2, rest: { col: cols - rest, row: bands * 2 - 2, cols: rest }, cols, cell: [cw, (cw * 9) / 16] };
 }
 
 /* ── 아래 줄의 자 ── */

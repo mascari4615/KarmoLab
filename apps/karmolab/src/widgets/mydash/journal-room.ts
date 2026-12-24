@@ -18,6 +18,8 @@ import { drawThumb, freeCorner, THUMB_W } from './journal-thumb';
 import type { ThumbSpec } from './journal-thumb';
 import { box, dayView, findView, nameTile, setView, setsView, spanView, wallView } from './journal-view';
 import type { Stage, View } from './journal-view';
+import { pushLayer } from '../../lib/back-layer';
+import type { BackLayer } from '../../lib/back-layer';
 import { hashParts, writeHashParts } from './nav-url';
 import type { UrlWrite } from './nav-url';
 
@@ -88,9 +90,20 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
     j, art, get today() { return kstToday(); },
     // 만든 뒤에 붙이는 칸이 많아 한 번 모았다가 봄
     watch(el, make) { if (make) makes.set(el, make); waiting.push(el); if (io && !moving && !queued) { queued = true; queueMicrotask(begin); } },
-    play: (days) => { play(days); }, say: (text) => bar.say(text),
+    play: (days) => { play(days); }, over, under, say: (text) => bar.say(text),
     unhide: (day) => { const ev = { type: 'journal-edit' as const, d: day, at: Date.now(), set: j.events.get(day)?.set ?? null }; void send(ctx.repo, ev, '다시 보임').then((note) => { bar.say(note); fresh(j.put([ev])); }); },
   };
+
+  /* ── 화면 위에 뜬 것 (재생, 크게 본 사진) 은 뒤로 가기로 닫힘 ── */
+  let layer: BackLayer | null = null;
+  /** 닫는 중이면 그 뒤에 할 일들 */
+  let after: Array<() => void> | null = null;
+  function over(close: () => void): void { layer?.drop(); layer = pushLayer(() => { layer = null; close(); }); }
+  /** 단추로 닫을 때. 주소를 쓰는 일은 then 에서 */
+  function under(then?: () => void): void {
+    const l = layer; layer = null;
+    if (l) { after = then ? [then] : []; l.done(() => { const list = after || []; after = null; for (const f of list) f(); }); } else if (after) { if (then) after.push(then); } else then?.();
+  }
 
   /* ── 자리 ── */
   let place: Place = { view: 'all' }; let view: View | null = null; let focus = j.days[j.days.length - 1] || s.today; let edit: Edit | null = null;
@@ -116,7 +129,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
   let turns = 0;
   /** 화면 갈아 끼우기. 누른 칸이 큰 그림으로 이어지고, 돌아갈 때는 그 칸으로 */
   function show(p: Place, from: HTMLElement | null = null): void {
-    stop();
+    shut();
     if (edit && place.view === 'day') { const d = edit.draft; if (d) drafts.set(place.d, d); else drafts.delete(place.d); }
     edit?.close(); edit = null; bar.press('edit', false); view?.close?.(); stage.querySelector('.jr-fail')?.remove();
     const was = place; const old = view;
@@ -151,6 +164,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
       void done.finished.catch(() => undefined).then(() => { target?.style.removeProperty('view-transition-name'); if (turn !== turns) return; delete html.dataset.jr; moving = false; begin(); });
     } else put();
     bar.set(p, next.days);
+    if (p.view === 'day' && drafts.has(p.d)) bar.say('고치던 것이 남아 있음. 연필을 누르면 이어짐');
   }
   /** 고친 것이 생기거나 늦게 왔을 때. 지금 화면에 그날이 있을 때만 다시 그림 */
   function fresh(days: string[]): void {
@@ -164,7 +178,8 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
   // 원문 칸처럼 화면 안의 칸을 굴린 것도. scroll 은 안 올라와 내려가는 길에서
   stage.addEventListener('scroll', (e) => { if ((e.target as Element).scrollTop > 0) touched(); }, { passive: true, capture: true });
   function go(p: Place, from: HTMLElement | null = null, how: UrlWrite = 'push'): void {
-    if (hrefOf(p) === hrefOf(place) && view) { stop(); return; }
+    if (layer || after) { shut(); under(() => go(p, from?.isConnected ? from : null, how)); return; }
+    if (hrefOf(p) === hrefOf(place) && view) return;
     touched();
     writeHashParts([ROOM, ...partsOf(p)], how);
     show(p, from);
@@ -173,7 +188,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
     const parts = hashParts();
     if (!ctx.isCurrent() || parts[0] !== ROOM) return;
     const p = placeOf(parts.slice(1));
-    if (hrefOf(p) !== hrefOf(place)) show(p);
+    if (hrefOf(p) !== hrefOf(place)) { layer?.drop(); layer = null; show(p); }
   };
 
   /** 벽에서 지금 보이는 날들을 자에 */
@@ -195,15 +210,17 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
 
   /* ── 재생 ── */
   let player: Player | null = null;
-  function stop(): void { if (!player) return; player.close(); player = null; bar.playing(null, false); }
+  /** 재생만 거둠. 뒤로 가기 항목은 부른 쪽이 */
+  function shut(): void { if (!player) return; player.close(); player = null; bar.playing(null, false); }
+  function stop(): void { if (!player) return; shut(); under(); }
   function play(days: string[]): void {
-    stop();
     if (!days.length) return;
-    touched();
+    if (layer || after) { view?.back?.(); shut(); under(() => play(days)); return; }
+    shut(); touched();
     player = new Player(s, days, {
-      open: (d) => { stop(); if (place.view === 'day' && place.d === d) return; go({ view: 'day', d }); }, at: (d, on) => bar.playing(d, on), end: stop, fade: () => motion.effectOn('journal-play'),
+      open: (d) => { if (place.view === 'day' && place.d === d) stop(); else go({ view: 'day', d }); }, at: (d, on) => bar.playing(d, on), end: stop, fade: () => motion.effectOn('journal-play'),
     });
-    stage.appendChild(player.el); void player.start();
+    stage.appendChild(player.el); over(shut); void player.start();
   }
 
   /* ── 단추와 키 ── */
@@ -211,6 +228,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
     if (a === 'menu') { ctx.openMenu?.(); return; }
     if (a === 'play') { if (player) player.toggle(); else play(place.view === 'day' ? j.days.slice(j.days.indexOf(place.d), j.days.indexOf(place.d) + 60) : view?.days || []); return; }
     if (player && (a === 'prev' || a === 'next')) { player.step(a === 'next' ? 1 : -1); return; }
+    if ((a === 'prev' || a === 'next') && view?.turn?.(a === 'next' ? 1 : -1)) return;
     if (a === 'prev' || a === 'next') { const p = step(place, a === 'next' ? 1 : -1, j.days); if (p) go(p); return; }
     if (a === 'sets') { go({ view: 'sets' }); return; }
     if (a === 'find') { if (place.view === 'find') stage.querySelector<HTMLInputElement>('.jr-q input')?.focus(); else go({ view: 'find', q: '' }); return; }
@@ -254,7 +272,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
   stage.addEventListener('pointerleave', () => { if (!player) bar.hover(null); });
   // 폰은 하루 화면을 옆으로 밀어 앞뒤 날
   let touch: [number, number] | null = null;
-  stage.addEventListener('touchstart', (e) => { const t = e.touches[0]; touch = place.view === 'day' && !edit && t && e.touches.length === 1 && !(e.target as Element).closest('.jr-pics') ? [t.clientX, t.clientY] : null; }, { passive: true });
+  stage.addEventListener('touchstart', (e) => { const t = e.touches[0]; touch = (player || (place.view === 'day' && !edit)) && t && e.touches.length === 1 && !(e.target as Element).closest('.jr-pics') ? [t.clientX, t.clientY] : null; }, { passive: true });
   stage.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0]; if (!touch || !t) return;
     const dx = t.clientX - touch[0]; const dy = t.clientY - touch[1]; touch = null;
@@ -271,7 +289,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
   document.addEventListener('keydown', key);
   window.addEventListener('hashchange', follow); window.addEventListener('popstate', follow);
   ctx.onDispose(() => {
-    stop(); edit?.close(); view?.close?.(); io?.disconnect(); ro.disconnect(); bar.dispose(); art.dispose(); clearTimeout(sizing); cancelAnimationFrame(look);
+    layer?.drop(); layer = null; shut(); edit?.close(); view?.close?.(); io?.disconnect(); ro.disconnect(); bar.dispose(); art.dispose(); clearTimeout(sizing); cancelAnimationFrame(look);
     document.removeEventListener('keydown', key); window.removeEventListener('hashchange', follow); window.removeEventListener('popstate', follow);
   });
 

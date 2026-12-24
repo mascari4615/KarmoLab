@@ -97,7 +97,7 @@ export class Bar {
   mark(days: string[]): void { this.on = this.base = new Set(days); this.draw(); }
   owns(el: Element): boolean { return el === this.canvas; }
   /** 벽에서 지금 보이는 만큼 */
-  see(from: string, to: string): void { if (this.window?.[0] === from && this.window[1] === to) return; this.window = [from, to]; this.draw(); }
+  see(from: string, to: string): void { if (this.window?.[0] === from && this.window[1] === to) return; this.window = [from, to]; this.label(); this.draw(); }
 
   hover(day: string | null): void {
     // 보고 있는 그날이면 같은 말을 또 안 적음
@@ -115,6 +115,8 @@ export class Bar {
   private label(): void {
     if (this.saying) return;
     const day = this.at; const p = this.place;
+    // 벽을 굴리는 동안에는 지금 보이는 데가 언제인지
+    if (!day && !this.head && p.view === 'all' && this.window && this.window[1] !== this.s.j.days[this.s.j.days.length - 1]) { this.now.textContent = placeName({ view: 'month', m: this.window[1].slice(0, 7) }); return; }
     if (!day) { this.now.textContent = this.head || p.view === 'all' || p.view === 'day' || p.view === 'find' ? '' : placeName(p, this.s.j.index.sets); return; }
     const r = this.s.j.rec(day); const b = document.createElement('b'); b.textContent = dayName(day);
     this.now.replaceChildren(b, r ? ' ' + lineOf(r) : '');
@@ -187,12 +189,17 @@ export class Bar {
     }
     ahead.forEach((v) => { g.strokeStyle = hot; g.lineWidth = 1; g.strokeRect(Math.round(x(v)) - 1.5, top + 4.5, 3, H - top - 5); });
     g.font = '600 14px ' + css.fontFamily; g.textBaseline = 'top';
-    let free = -99;
-    for (const y of this.s.j.index.years) {
-      const i = seek(days, y.y + '-01-01'); if (i >= days.length) continue;
-      const left = i ? x(this.rail.at[i]! - 0.5) : 0;
-      if (left < free) continue;
-      g.fillStyle = this.place.view === 'year' && this.place.y === y.y ? hot : dim; g.fillText(String(y.y), left + 2, 2); free = left + 42;
+    // 해 이름이 부딪히면 자에서 더 좁은 해를 뺌
+    const names: Array<{ y: { y: number }; left: number; wide: number }> = [];
+    this.s.j.index.years.forEach((y, n, all) => {
+      const i = seek(days, y.y + '-01-01'); if (i >= days.length) return;
+      const left = i ? x(this.rail.at[i]! - 0.5) : 0; const j = all[n + 1] ? seek(days, all[n + 1]!.y + '-01-01') : days.length;
+      const wide = (j < days.length ? x(this.rail.at[j]! - 0.5) : x(this.rail.at[days.length - 1]! + 1)) - left;
+      while (names.length && left < names[names.length - 1]!.left + 42) { if (names[names.length - 1]!.wide >= wide) return; names.pop(); }
+      names.push({ y, left, wide });
+    });
+    for (const { y, left } of names) {
+      g.fillStyle = this.place.view === 'year' && this.place.y === y.y ? hot : dim; g.fillText(String(y.y), left + 2, 2);
     }
     const mark = at >= 0 && at < days.length ? at : days.indexOf(this.at || this.head);
     if (mark >= 0) { g.fillStyle = text; g.fillRect(x(this.rail.at[mark]!) - 1, 0, 2, H); }

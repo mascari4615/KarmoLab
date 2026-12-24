@@ -319,3 +319,50 @@ test('벽을 내린 뒤 해 단추는 지금 보이는 해로', async (t) => {
   await page.evaluate(() => { const e = document.querySelector('.jr-scroll'); e.scrollTop = e.scrollHeight; }); await page.waitForTimeout(300);
   await page.click('[data-z="year"]'); await page.waitForFunction(() => /^#journal\/20(28|29)$/.test(location.hash)); assert.deepEqual(errors, []);
 });
+
+test('위에 뜬 것은 뒤로 가기로 하나만 닫힘. 글은 그림 밑에, 그림을 누르면 그날로', async (t) => {
+  const { page, errors } = await open(t, { hash: '#journal' }); await page.waitForSelector('.jr-t1');
+  await page.evaluate(() => { location.hash = '#journal/2030-04'; }); await page.waitForSelector('.jr-cover');
+  const play = async () => { await page.click('[data-a="play"]'); await page.waitForSelector('.jr-cap time:not(:empty)'); };
+  await play(); assert.ok(await page.evaluate(() => document.querySelector('.jr-cap').getBoundingClientRect().top >= document.querySelector('.jr-frame').getBoundingClientRect().bottom - 1));
+  await page.goBack(); await page.waitForSelector('.jr-play', { state: 'detached' }); assert.equal(await at(page), '#journal/2030-04');
+  // 단추로 닫아도 쌓은 항목이 안 남음
+  await play(); await page.click('.jr-x'); await page.waitForSelector('.jr-play', { state: 'detached' });
+  await play(); await page.click('.jr-frame'); await page.waitForFunction(() => /^#journal\/2030-04-\d\d$/.test(location.hash)); await page.waitForSelector('.jr-hero');
+  await page.goBack(); await at2(page, '#journal/2030-04'); await page.click('[data-a="menu"]'); await page.waitForSelector('.esc-menu:not([hidden])');
+  await page.goBack(); await page.waitForSelector('.esc-menu:not([hidden])', { state: 'detached' }); assert.equal(await at(page), '#journal/2030-04');
+  await page.goBack(); await at2(page, '#journal'); await page.waitForSelector('.jr-wall');
+  // 메뉴에서 방을 고르면 그 방으로. 뒤로 가면 메뉴가 아니라 그림일지
+  await page.click('[data-a="menu"]'); await page.click('[data-esc-pick="planner"]'); await at2(page, '#planner'); await page.goBack(); await at2(page, '#journal'); await page.waitForSelector('.jr-wall');
+  assert.equal(await page.locator('.esc-menu:not([hidden])').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('누인 폰에서 고치는 칸과 원문이 안 겹치고, 폰 홈은 끝까지 굴러감', async (t) => {
+  const { page, errors } = await open(t, { hash: '#journal/2029-05-10', width: 844, height: 390, touch: true });
+  await edit(page);
+  const r = await page.evaluate(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const [h, e, w] = ['.jr-hero', '.jr-ed', '.jr-raw'].map(box); return { side: e.left >= h.right - 1, below: w.top >= e.bottom - 1, tall: e.height, wide: document.documentElement.scrollWidth <= innerWidth }; });
+  assert.ok(r.side && r.below && r.wide && r.tall > 200, JSON.stringify(r));
+  const home = await open(t, { width: 390, height: 640, touch: true }); await home.page.waitForSelector('.mydh-pic canvas');
+  const last = await home.page.evaluate(() => { const m = document.querySelector('.myd-main'); m.scrollTop = m.scrollHeight; const c = [...document.querySelectorAll('.mydh-cell')].pop().getBoundingClientRect(); return c.bottom <= innerHeight + 1; });
+  assert.ok(last, '마지막 칸이 화면 안');
+  assert.deepEqual([...errors, ...home.errors], []);
+});
+
+test('크게 연 사진은 좌우 키로 넘기고, 뒤로 가기나 Esc 로 사진만 닫힘', async (t) => {
+  const raw = structuredClone(FILES['raw/2029.json']); raw['2029-05-10'].pics = [['a', '하나'], ['b', '둘'], ['c', '셋']];
+  const files = { ...FILES, 'raw/2029.json': raw, 'pic/a.webp': {}, 'pic/b.webp': {}, 'pic/c.webp': {} };
+  const ready = (page) => page.waitForFunction(() => [...document.querySelectorAll('[data-pic] img')].filter((v) => v.src).length === 3);
+  const { page, errors } = await open(t, { hash: '#journal/2029-05-10', files }); await ready(page);
+  await page.click('[data-pic="a"]'); await page.waitForSelector('.jr-hero img');
+  await page.keyboard.press('ArrowLeft'); assert.equal(await page.locator('.jr-strip .is-on').getAttribute('data-pic'), 'c');
+  await page.keyboard.press('ArrowRight'); assert.equal(await page.locator('.jr-strip .is-on').getAttribute('data-pic'), 'a'); assert.equal(await at(page), '#journal/2029-05-10');
+  await page.keyboard.press('Escape'); assert.equal(await page.locator('.jr-hero img, .jr-strip .is-on').count(), 0);
+  await page.keyboard.press('ArrowRight'); await at2(page, '#journal/2029-05-11');
+  const phone = await open(t, { hash: '#journal/2029-05-10', files, width: 390, height: 844, touch: true }); await ready(phone.page);
+  await phone.page.locator('[data-pic="b"]').scrollIntoViewIfNeeded(); const was = await phone.page.evaluate(() => document.querySelector('.jr-day').scrollTop);
+  await phone.page.tap('[data-pic="b"]'); const box = await phone.page.locator('.jr-full').boundingBox(); assert.deepEqual([box.width, box.height], [390, 844]);
+  await phone.page.goBack(); await phone.page.waitForSelector('.jr-full', { state: 'detached' });
+  assert.equal(await at(phone.page), '#journal/2029-05-10'); assert.equal(await phone.page.evaluate(() => document.querySelector('.jr-day').scrollTop), was);
+  assert.deepEqual([...errors, ...phone.errors], []);
+});

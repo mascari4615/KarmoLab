@@ -1534,7 +1534,8 @@ import { startPlannerSync } from '../planner/sync-store';
       outBtn.onclick = (): void => logout(cfg);
       stripOut.hidden = false;
       stripOut.title = cfg.owner + '/' + cfg.repo;
-      stripOut.onclick = (): void => logout(cfg);
+      // 가로 줄 끝에 늘 떠 있어 탭을 넘기다 눌림. 한 번 물음
+      stripOut.onclick = (): void => { if (window.confirm(t('mydash.shell.logoutAsk', undefined, '이 기기에서 나갈까요?'))) logout(cfg); };
       {
         setMenuCells({
           title: t('shell.menu.dashboard', undefined, '대시보드'),

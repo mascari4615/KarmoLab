@@ -39,9 +39,11 @@ html[data-theme="dark"] .jr { --jr-paper: #121823; }
 /* 글이 없는 구석. 0 오른쪽 아래가 기본 */
 .jr-t > b[data-at="0"], .jr-t > b[data-at="2"] { bottom: 6px; }
 .jr-t > b[data-at="1"], .jr-t > b[data-at="3"] { top: 6px; }
-.jr-t > b[data-at="4"] { top: calc(50% - 12px); }
+.jr-t > b[data-at="4"], .jr-t > b[data-at="5"] { top: calc(50% - 12px); }
+.jr-t > b s { text-decoration: none; }
+.is-tight .jr-t > b s { display: none; }
 .jr-t > b[data-at="0"], .jr-t > b[data-at="1"], .jr-t > b[data-at="4"] { right: 6px; }
-.jr-t > b[data-at="2"], .jr-t > b[data-at="3"] { left: 6px; }
+.jr-t > b[data-at="2"], .jr-t > b[data-at="3"], .jr-t > b[data-at="5"] { left: 6px; }
 a.jr-t::after, button.jr-t::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
 @media (hover: hover) { a.jr-t:not(.jr-hero):hover::after, button.jr-t:hover::after, .jr-row:hover .jr-t::after, .jr-set:hover .jr-t::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); } }
 a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
@@ -57,6 +59,8 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 .jr-tb { grid-area: span var(--sb) / span var(--sb); }
 .jr-wall[data-cols="8"] { --sq: 2; --sb: 4; }
 .jr-wall[data-cols="phone"] { --s1: 3; --s2: 6; }
+.jr-wall[data-cols="low"] { --s1: 2; --s2: 4; --sq: 2; --sb: 4; }
+:is(.jr-wall[data-cols="phone"], .jr-wall[data-cols="low"]) .jr-tq > b s { display: none; }
 
 /* 한 기간. 칸 자리는 코드가 정함 */
 .jr-mosaic { position: relative; min-height: 100%; }
@@ -68,11 +72,10 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 .jr-mosaic.is-list > .jr-say { aspect-ratio: auto; padding: 16px; font-size: 16px; }
 
 /* 며칠짜리 기간. 그림 아래 그날 이야기 */
-.jr-story { display: grid; justify-content: center; align-content: center; gap: 4px; min-height: 100%; }
+.jr-story { display: grid; justify-content: center; grid-auto-rows: 1fr; gap: 4px; min-height: 100%; }
 .jr-w { display: flex; flex-direction: column; background: var(--jr-paper); }
 .jr-w .jr-t { flex: none; width: 100%; aspect-ratio: 16 / 9; }
-.jr-w p { padding: 12px 16px; font-size: 18px; line-height: 27px; }
-.jr-w p:empty { display: none; }
+.jr-w p { padding: 12px 16px; font-size: var(--say, 18px); line-height: 1.5; white-space: pre-line; }
 .jr-note { justify-content: center; }
 .jr-note p { padding: 16px 32px; font-size: 20px; line-height: 1.65; }
 
@@ -105,8 +108,15 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 .jr-g .by.is-open { display: block; }
 .jr mark { padding: 1px 3px; margin: 0 -3px; background: color-mix(in srgb, var(--accent) 34%, transparent); color: inherit; font-weight: 700; }
 .jr-g a.jr-out { float: right; display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px 0 8px; color: var(--text-secondary); }
-.jr-pics { display: flex; gap: 4px; margin: -20px -24px 14px; overflow-x: auto; scrollbar-width: thin; }
-.jr-pics button { flex: none; height: 168px; }
+.jr-pics { position: relative; margin: -20px -24px 14px; }
+.jr-strip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.jr-strip button { flex: none; height: 168px; }
+.jr-strip .is-on { outline: 3px solid var(--accent); outline-offset: -3px; }
+.jr-far { position: absolute; top: 60px; display: grid; place-items: center; width: 44px; height: 48px; background: var(--jr-plate); color: #fff; }
+.jr-far[data-far="-1"] { left: 0; }
+.jr-far[data-far="1"] { right: 0; }
+.jr-far:hover { background: var(--accent); color: var(--accent-fg); }
+.jr-full { position: fixed; inset: 0; z-index: 6; width: 100%; height: 100%; object-fit: contain; background: #000; }
 .jr-pics img { display: block; height: 100%; min-width: 60px; }
 
 /* 모음집과 찾기 */
@@ -133,10 +143,12 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 .jr-q b { font-size: 16px; }
 
 /* 재생 */
-.jr-play { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: #000; cursor: pointer; }
-.jr-frame { position: relative; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+/* 글은 그림 밑에. 그림 안의 글을 안 가리게 */
+.jr-play { --cap: 72px; position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; cursor: pointer; }
+.jr-frame { position: relative; flex: none; width: min(100cqw, calc((100cqh - var(--cap)) * 16 / 9)); aspect-ratio: 16 / 9; }
 .jr-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.jr-cap { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 12px; width: max-content; max-width: min(94%, 1000px); padding: 8px 16px; background: rgba(0, 0, 0, 0.84); color: #fff; font-size: 20px; line-height: 1.5; }
+.jr-cap { flex: none; display: flex; align-items: center; gap: 16px; height: var(--cap); max-width: 1500px; padding: 0 20px; color: #fff; font-size: 20px; line-height: 30px; }
+.jr-cap p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .jr-x { position: absolute; top: 12px; right: 12px; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; background: var(--jr-plate); color: #fff; }
 .jr-x:hover { background: var(--accent); color: var(--accent-fg); }
 .jr-cap time { flex: none; color: #ffd900; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -161,7 +173,8 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 .jr-day.is-edit :is(.jr-text, .jr-near) { display: none; }
 .jr-day.is-edit .jr-hero { width: min(100%, calc((100cqh - 444px) * 16 / 9)); margin: 0 auto; }
 .jr-day.is-edit .jr-main { width: 62cqw; }
-.jr-ed { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.jr-ed { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 10px 12px; }
+.jr-ed > :is(.jr-forms, .jr-shots, .jr-faces) { grid-column: 1 / -1; min-width: 0; }
 .jr-ed button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -3px; }
 .jr-forms { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
 .jr-forms canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
@@ -182,7 +195,8 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 .jr-faces button { position: relative; aspect-ratio: 1; display: grid; place-items: center; background: var(--bg-tertiary); overflow: hidden; }
 .jr-faces canvas { width: 100%; height: 100%; }
 .jr-faces button[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); }
-.jr-shots { display: flex; gap: 4px; }
+.jr-shots { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.jr-shots button { flex: none; }
 .jr-shots:empty { display: none; }
 .jr-shots img { display: block; height: 72px; }
 .is-edit .jr-g p:hover, .is-edit .jr-g h3:hover { background: var(--accent-subtle); cursor: pointer; }
@@ -193,6 +207,19 @@ a.jr-t:focus-visible::after { box-shadow: inset 0 0 0 4px var(--accent); }
 /* 줄어들 때는 큰 그림을 끝까지 보임. 작은 칸을 늘린 그림은 흐림 */
 html[data-jr="close"]::view-transition-old(jr-pic), html[data-jr="close"]::view-transition-new(jr-pic) { animation-duration: 100ms; animation-delay: 160ms; }
 html:has(.jr)::view-transition-old(root), html:has(.jr)::view-transition-new(root) { animation-duration: 160ms; }
+
+/* 큰 화면은 글도 크게 */
+@container (min-width: 2200px) {
+  .jr-raw { font-size: 18px; }
+  .jr-raw[data-size="m"] { font-size: 21px; }
+  .jr-raw[data-size="l"], .jr-text p { font-size: 24px; }
+  .jr-text time { font-size: 20px; }
+  .jr-t > b { font-size: 17px; line-height: 24px; }
+  .jr-n span { font-size: 16px; line-height: 24px; height: 48px; }
+  .jr-main { width: min(66cqw, calc((100cqh - 360px) * 16 / 9)); }
+  .jr-cap { font-size: 24px; line-height: 34px; }
+  .jr-play { --cap: 84px; }
+}
 
 /* 고치는 칸이 좁으면 글과 도구를 두 줄로 */
 @container (max-width: 1240px) {
@@ -209,16 +236,25 @@ html:has(.jr)::view-transition-old(root), html:has(.jr)::view-transition-new(roo
   .jr-day.is-edit .jr-main { width: 62cqw; }
   .jr-day.is-edit .jr-hero { width: min(60%, calc((100cqh - 40px) * 16 / 9)); }
   .jr-ed { flex: none; overflow: visible; }
+  .jr-play { --cap: 36px; }
+  .jr-cap { font-size: 16px; line-height: 24px; }
+  .jr-cap p { -webkit-line-clamp: 1; }
 }
 
 /* 폰 */
 @media (max-width: 899px) {
+  /* 나가기는 아래 줄의 메뉴 안에도 있음 */
+  .myd:has(.jr) .myd-strip-out { display: none; }
   .jr-day { display: block; overflow-y: auto; }
   .jr-main, .jr-day.is-edit .jr-main { width: 100%; }
   /* 고치는 동안 그림이 원문까지 따라 내려오게 그림을 .jr-day 의 바로 아래 칸으로 */
   .jr-day.is-edit .jr-main { display: contents; }
   .jr-day.is-edit .jr-hero { width: min(100%, calc(46cqh * 16 / 9)); position: sticky; top: 0; z-index: 3; }
-  .jr-ed { background: var(--jr-paper); }
+  /* 사진 줄이 넓어도 판은 폰 폭 그대로. clip 은 굴리는 칸을 안 만들어 도구가 그림 밑에 붙음 */
+  .jr-ed { display: flex; flex-direction: column; overflow: clip visible; background: var(--jr-paper); }
+  .jr-ed > * { min-width: 0; flex: none; }
+  .jr-tools { order: -1; justify-content: space-between; position: sticky; top: min(56.25cqw, 46cqh); z-index: 3; margin: -12px -16px 0; padding: 4px 16px; background: var(--jr-paper); border-bottom: 1px solid var(--border); }
+  .is-edit .jr-pics { display: none; }
   .jr-text { padding: 14px 16px; overflow: visible; }
   .jr-text p { font-size: 18px; }
   .jr-near { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 16px 16px; }
@@ -242,12 +278,36 @@ html:has(.jr)::view-transition-old(root), html:has(.jr)::view-transition-new(roo
   .jr-row p { font-size: 16px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   .jr-sets { grid-template-columns: 1fr 1fr; gap: 12px 8px; padding: 8px; }
   .jr-q { height: 56px; padding: 0 16px; }
-  .jr-cap { display: block; font-size: 16px; bottom: 8px; }
+  .jr-play { --cap: 132px; }
+  .jr-cap { display: block; padding: 10px 16px; font-size: 18px; line-height: 26px; }
+  .jr-cap p { -webkit-line-clamp: 3; }
   .jr-forms { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .jr-words { flex-wrap: wrap; gap: 8px; }
   .jr-words textarea { flex: 1 0 100%; }
-  .jr-tools { flex: 1 0 100%; justify-content: flex-end; }
   .jr-side { order: 2; flex: 1 0 100%; }
   .jr-hl { flex: 1 1 200px; }
   .jr-hl button { height: 40px; }
+}
+
+/* 옆으로 누인 폰. 단추를 한 줄로, 그림은 보이는 높이 안에 */
+@media (max-width: 959px) and (max-height: 480px) {
+  .jr-rail { height: 34px; }
+  .jr-ctl { flex-wrap: nowrap; padding: 0 4px; }
+  .jr-ctl > button { flex: 0 1 44px; }
+  .jr-now { order: 0; flex: 1 1 0; height: auto; }
+  .jr-now:empty { display: block; }
+  .jr-seg { order: 0; flex: none; }
+  .jr-seg button { min-width: 40px; padding: 0 6px; }
+  .jr-day { display: grid; grid-template-columns: min(48cqw, calc(100cqh * 16 / 9)) minmax(0, 1fr); overflow: hidden; }
+  .jr-main { width: 100%; overflow-y: auto; }
+  .jr-raw { overflow-y: auto; border-top: 0; border-left: 1px solid var(--border); }
+  .jr-day.is-edit { overflow-y: auto; align-items: start; grid-auto-rows: max-content; }
+  .jr-day.is-edit .jr-hero { grid-column: 1; grid-row: 1 / 3; width: 100%; }
+  .jr-day.is-edit .jr-ed { grid-column: 2; grid-row: 1; }
+  .jr-day.is-edit .jr-raw { grid-column: 2; grid-row: 2; overflow: visible; }
+  .jr-tools { top: 0; }
+  .jr-play { --cap: 34px; }
+  .jr-cap { display: flex; padding: 0 16px; font-size: 16px; line-height: 24px; }
+  .jr-cap p { -webkit-line-clamp: 1; }
+  .jr-x { width: 44px; height: 44px; }
 }

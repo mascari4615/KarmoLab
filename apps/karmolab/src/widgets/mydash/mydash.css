@@ -659,6 +659,9 @@ html[data-home-bg="dusk"] .mydh { --mydh-photo: url('/apps/karmolab/img/home/sky
 }
 /* 좁은 화면은 기울기 없이 세로로 쌓는다. 단위는 고정 (폭 비례면 글자가 너무 작아짐) */
 @media (max-width: 1099px) {
+  /* 세로로 쌓으면 화면보다 길어 굴려야 아래 칸까지 닿음 */
+  .myd-main:has(.mydh) { overflow-y: auto; }
+  .myd-main:has(.mydh) .myd-body { flex: none; }
   .mydh { --u: 0.8px; height: auto; overflow: visible; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   .mydh-yawn { left: auto; right: -120px; top: 40px; height: 820px; transform: none; }
   .mydh-yawn--half { top: 80px; bottom: auto; height: 640px; transform: none; }
