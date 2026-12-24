@@ -561,6 +561,17 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     assert.equal((await post(`/api/rooms/${room.code}/members`, { nickname: '새이름' })).status, 200);
     await store.idle(room.code);
     assert.deepEqual([store.getRoom(room.code)!.members.length, member.name, member.warning], [1, '새이름', undefined]);
+    // 자리가 다 찬 방에서도 이을 수 있고, 다른 사람은 여전히 못 넣음
+    const full = store.getRoom(room.code)!, seats = full.members;
+    full.members = [member, ...Array.from({ length: 11 }, (_, i) => ({ ...member, id: `자리${i}`, pid: `seat${i}`, name: `자리${i}`, ocid: `ocid-자리${i}` }))];
+    assert.deepEqual(await store.addMember(room.code, '티메토'), { ok: false, error: 'full' });
+    member.warning = 'identity';
+    member.name = '티메토';
+    assert.equal((await store.addMember(room.code, '모르는사람')).ok, false);
+    assert.equal(full.members.length, 12, '다른 사람은 안 들어옴');
+    assert.equal((await store.addMember(room.code, '새이름')).ok, true);
+    assert.deepEqual([full.members.length, member.name, member.warning], [12, '새이름', undefined]);
+    full.members = seats;
     member.name = '티메토';
     delete member.ocid;
     delete idOverride['새이름'];

@@ -89,6 +89,8 @@ async function addAll() {
   const free = {};
   for (const g of state.room.games ?? []) free[g.id] = MAX_MEMBERS - g.count;
   free[here] = MAX_MEMBERS - visible().length;
+  // 닉네임이 바뀐 친구를 다시 잇는 것은 자리를 안 씀. 그런 친구가 있으면 서버가 정함
+  if (visible().some((m) => m.warning)) free[here] = Infinity;
   rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : ownerAdds(state.room, e.game) ? 'owner' : 'wait', info: '' }));
   const blocked = rows.find((r) => r.st === 'owner');
   if (blocked) stopNote = addBlocked(state.room, blocked.game);
