@@ -1,12 +1,13 @@
 /**
  * 올해의 막차. 화면 조립과 상태.
  * 넓은 맵에 화면들이 놓여 있고 끌고 확대하며 돌아다님. 화면마다 제 출발 시각에 재생하고, 소리를 켜면 도는 화면이 전부 들림
+ * 보이는 화면은 모두 돌고 30초마다 다 같이 그 순간을 맞음. 자정이 그 마지막 한 번
  * 시각 계산 lib/time.mjs, 맵 자리 lib/map.mjs, 끌기와 확대 lib/camera.mjs, 재생 맞추기 lib/player.mjs,
  * 커서와 채팅 lib/together.mjs (방은 worker/), 시계 보정 lib/clock.mjs
  */
 import { SCENES } from './scenes.mjs';
-import { targetFor, countText } from './lib/time.mjs';
-import { slots, mineSlots, boundsOf, distanceTo, inView, toMap, fit } from './lib/map.mjs';
+import { targetFor, beatFor, countText } from './lib/time.mjs';
+import { slots, mineSlots, boundsOf, distanceTo, inView, toMap, fit, wallZoom } from './lib/map.mjs';
 import { createCamera } from './lib/camera.mjs';
 import { joinRoom, createCursors, createFlow } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi, YT_DOWN } from './lib/player.mjs';
@@ -32,9 +33,6 @@ const store = {
 };
 
 const REHEARSAL_MS = 30000;
-const PEEK_MS = 10000; // 장면을 누르면 이만큼 뒤를 자정으로 삼아 그 순간을 바로 보여 줌
-const PEEK_WAIT_MS = 20000; // 영상이 이 안에 안 돌면 그만둠
-const DOUBLE_MS = 450;
 const REHEARSAL_AFTER_MS = 25000; // 미리 보기의 자정 뒤 이만큼 보여 주고 진짜 카운트다운으로 복귀
 const REHEARSAL_GUARD_MS = 3 * 60 * 1000; // 진짜 자정이 이 안이면 미리 보기 안 함
 const NARROW_PX = 700;
@@ -45,9 +43,9 @@ const STALL_MS = 250;
 const STALL_NEAR_MS = 1200; // 그 순간 앞뒤로는 잠깐 끊겨도 그림으로 덮지 않음
 const NEAR_SEC = 3;
 const TITLE_SEC = 3; // 재생을 시작하면 유튜브가 제목을 띄우는 시간. 그동안 그림으로 덮음
-const LIVE = 4; // 동시에 재생하는 화면 수
-const LIVE_NARROW = 2;
-const OPEN_FILL = 0.46; // 처음 볼 때 첫 화면이 창에서 차지하는 몫. 이웃이 걸쳐 보여 끌 수 있음이 드러나게
+const LIVE = 16; // 동시에 재생하는 화면 수. 벽 배율 (wallZoom) 에서 보이는 화면이 다 들어감
+const LIVE_NARROW = 7;
+const DOUBLE_MS = 450;
 const NEAR_FILL = 0.94;
 const CHAT_ROOM = 84; // 전체 보기에서 채팅 칸이 아랫줄을 가리지 않게 비우는 높이
 const SHARP_PX = 700; // 화면 하나가 이보다 크게 보일 때만 큰 정지 그림을 받음
@@ -60,14 +58,9 @@ const state = {
   clockFine: false,
   clockAt: 0,
   rehearsalAt: null,
-  /** 장면을 눌러 시작한 미리 보기. 그 장면을 떠나면 같이 끝남 */
-  peek: false,
-  /** 누른 장면의 영상이 돌기를 기다리기 시작한 때. 돌기 시작하면 0 이 되고 그때부터 숫자를 셈 */
-  peekWait: 0,
+  soundOn: false,
   /** 손으로 소리를 끈 사람에게는 장면을 눌러도 켜지 않음 */
   mutedByHand: false,
-  dawn: false,
-  soundOn: false,
   focusId: SCENES[0].id,
   /** 다가가 있는 화면. 손으로 움직이면 풀림 */
   at: null,
@@ -92,6 +85,8 @@ const flow = createFlow($('flow'));
 const now = () => Date.now() + state.offset;
 const realTarget = () => targetFor(now());
 const target = () => state.rehearsalAt ?? realTarget().at;
+/** 화면들이 맞출 순간. 숫자 (target) 와 달리 30초마다 옴 */
+const beat = () => state.rehearsalAt ?? beatFor(now());
 const nudgeOf = (id) => state.nudges[id] || 0;
 const narrow = () => window.innerWidth < NARROW_PX;
 const focusTile = () => tiles.find((t) => t.scene.id === state.focusId);
@@ -116,13 +111,8 @@ function renderCount() {
   const arrived = left <= 0;
   if (arrived !== state.arrived) {
     state.arrived = arrived;
+    document.body.classList.toggle('dawn', arrived);
     $('headline').textContent = arrived ? `${year}년입니다. 새해 복 많이 받으세요` : `${year}년까지 남은 시간`;
-  }
-  // 불이 켜지는 것은 진짜 자정과 30초 미리 보기에만. 장면을 누를 때마다 번쩍이지 않게
-  const dawn = arrived && !state.peek;
-  if (dawn !== state.dawn) {
-    state.dawn = dawn;
-    document.body.classList.toggle('dawn', dawn);
   }
   const text = arrived ? String(year) : countText(left);
   if (text === shownCount) return;
@@ -205,7 +195,7 @@ function makeTile(scene) {
   el.addEventListener('focus', () => {
     if (!el.matches(':focus-visible') || state.at === scene.id) return;
     letGo();
-    camera.flyTo(rectOf(scene.id), OPEN_FILL);
+    camera.fly(wallAt(rectOf(scene.id)));
   });
   return el;
 }
@@ -237,14 +227,17 @@ function buildMap() {
 }
 
 /**
- * 한가운데서 가까운 몇 개만 재생. 다가간 화면이 있으면 그 하나만. 나머지는 정지 그림
+ * 창에 보이는 화면을 가운데부터 재생. 다가가도 보던 화면들은 놓지 않음 (다시 부르면 몇 초가 비므로)
  * 유튜브 틀 하나가 웹 페이지 하나만큼 무거움. 재생이 안 되는 것으로 드러난 화면은 자리를 다음 화면에 넘김
  */
 function syncPlayers({ force = false } = {}) {
   const cam = camera.get();
+  const max = narrow() ? LIVE_NARROW : LIVE;
   const near = state.at && tiles.find((t) => t.scene.id === state.at);
-  const seen = near ? [near] : tiles.filter((t) => !t.dead && inView(cam, camera.view(), t.rect));
-  const live = new Set(seen.sort((a, b) => distanceTo(cam, a.rect) - distanceTo(cam, b.rect)).slice(0, narrow() ? LIVE_NARROW : LIVE));
+  const seen = tiles.filter((t) => !t.dead && inView(cam, camera.view(), t.rect, 0)).sort((a, b) => distanceTo(cam, a.rect) - distanceTo(cam, b.rect));
+  const live = new Set([...(near ? [near] : []), ...seen].slice(0, max));
+  // 남는 자리는 이미 돌던 화면이 지킴
+  for (const t of tiles) if (t.player && !t.dead && live.size < max) live.add(t);
   for (const t of tiles) {
     if (t.player && (force || !live.has(t))) {
       t.player.destroy();
@@ -256,9 +249,10 @@ function syncPlayers({ force = false } = {}) {
       const { scene } = t;
       t.player = new ScenePlayer(t.el.querySelector('.tile-player'), scene, {
         now,
-        target,
+        target: beat,
         nudge: () => nudgeOf(scene.id),
-        audible: () => state.soundOn,
+        // 다가가 있으면 그 화면만 들림. 나머지는 돌아갔을 때 바로 보이도록 소리 없이 계속 돔
+        audible: () => state.soundOn && (!state.at || state.at === scene.id),
       });
     }
   }
@@ -284,7 +278,7 @@ function settle(cam) {
 }
 
 function markAudible() {
-  for (const t of tiles) t.el.classList.toggle('audible', state.soundOn && Boolean(t.player));
+  for (const t of tiles) t.el.classList.toggle('audible', state.soundOn && Boolean(t.player) && (!state.at || state.at === t.scene.id));
 }
 
 function shareCursor() {
@@ -320,7 +314,6 @@ function tick() {
     t.el.classList.toggle('live', Boolean(settled));
   }
   if (lost) syncPlayers();
-  if (state.peekWait) holdPeek();
   const focus = focusTile()?.player;
   const down = state.ytDown || Boolean(focus?.fatal);
   if (!down && document.body.classList.contains('yt-down')) say('');
@@ -350,14 +343,16 @@ function approach(id, { keepHash = false } = {}) {
 function letGo() {
   if (!state.at) return;
   state.at = null;
-  if (state.peek) setRehearsal(false);
-  else syncPlayers();
+  syncPlayers();
   history.replaceState(null, '', location.pathname);
   renderTools();
 }
 
+/** 그 화면을 가운데 두고 보이는 화면이 모두 도는 배율 */
+const wallAt = (rect) => ({ ...fit(rect, camera.view()), z: wallZoom(camera.view()) });
+
 function goBack() {
-  const to = before || fit(rectOf(state.focusId), camera.view(), OPEN_FILL);
+  const to = before || wallAt(rectOf(state.focusId));
   letGo();
   camera.fly(to);
 }
@@ -366,50 +361,14 @@ function tap(target) {
   const id = target.closest?.('.tile')?.dataset.id;
   if (!id) return;
   const t = performance.now();
-  if (state.at !== id) {
-    approach(id);
-    tappedAt = t;
-    peek();
-    return;
-  }
   // 두 번 빠르게 누른 것은 한 번으로
   if (t - tappedAt < DOUBLE_MS) return;
-  // 돌고 있으면 물러나고, 끝났거나 주소로 열어 멈춰 있으면 재생
-  const running = state.rehearsalAt || focusTile()?.player?.phase === 'playing';
-  if (running || !canRehearse(PEEK_MS)) return goBack();
   tappedAt = t;
-  peek();
-}
-
-let tappedAt = 0;
-/** 다가간 장면의 그 순간을 지금 보여 줌. 이미 세고 있는 미리 보기나 진짜 자정이 가까우면 그쪽을 따름 */
-function peek() {
+  if (state.at === id) return goBack();
+  approach(id);
   if (!state.soundOn && !state.mutedByHand) setSound(true);
-  if (state.rehearsalAt && !state.peek && state.rehearsalAt > now()) return;
-  if (!canRehearse(PEEK_MS)) {
-    if (state.peek) setRehearsal(false);
-    return;
-  }
-  setRehearsal(true, peekLead());
-  state.peek = true;
-  state.peekWait = performance.now();
 }
-
-/** 앞이 짧은 장면은 그만큼만 셈 */
-function peekLead() {
-  const { scene } = focusTile();
-  return Math.min(PEEK_MS, Math.max(0, scene.hit + nudgeOf(scene.id) - (scene.from || 0)) * 1000);
-}
-
-/** 영상이 돌기 전에는 숫자를 붙들어 둠. 불러오는 시간만큼 그 순간이 0 에서 밀리지 않게 */
-function holdPeek() {
-  const player = focusTile()?.player;
-  if (player?.phase === 'playing' && player.drift != null) {
-    state.peekWait = 0;
-    state.rehearsalAt -= player.drift * 1000;
-  } else if (player?.error || performance.now() - state.peekWait > PEEK_WAIT_MS) setRehearsal(false);
-  else state.rehearsalAt = now() + peekLead();
-}
+let tappedAt = 0;
 
 /** 마우스나 손가락으로 누름. 초점이 남으면 다음 Enter 가 채팅이 아니라 그 화면을 다시 누름 */
 function tapped(el) {
@@ -464,18 +423,11 @@ function setSound(on) {
   markAudible();
 }
 
-/** 진짜 자정이 가깝거나 방금 지났으면 미리 보기를 하지 않음 */
-function canRehearse(ms) {
+function setRehearsal(on) {
   const real = realTarget().at - now();
-  return real > REHEARSAL_GUARD_MS + ms + REHEARSAL_AFTER_MS || real < -REHEARSAL_GUARD_MS;
-}
-
-function setRehearsal(on, ms = REHEARSAL_MS) {
   const b = $('rehearse');
-  if (on && !canRehearse(ms)) return shake(b);
-  state.peek = false;
-  state.peekWait = 0;
-  state.rehearsalAt = on ? now() + ms : null;
+  if (on && real > 0 && real < REHEARSAL_GUARD_MS + REHEARSAL_MS + REHEARSAL_AFTER_MS) return shake(b);
+  state.rehearsalAt = on ? now() + REHEARSAL_MS : null;
   b.setAttribute('aria-pressed', String(on));
   label(b, on ? '미리 보기 끝내기' : '30초 뒤를 자정으로 미리 보기');
   syncPlayers({ force: true });
@@ -502,7 +454,6 @@ function submitCustom(e) {
   e.target.reset();
   addCustom(scene);
   approach(scene.id);
-  peek();
 }
 
 function dropCustom() {
@@ -510,7 +461,7 @@ function dropCustom() {
   store.write('newyear.custom', state.custom);
   letGo();
   buildMap();
-  camera.flyTo(rectOf(SCENES[0].id), OPEN_FILL);
+  camera.fly(wallAt(rectOf(SCENES[0].id)));
 }
 
 async function syncClock() {
@@ -648,7 +599,7 @@ function openFromHash() {
 function start() {
   camera = createCamera($('wall'), { bounds: mapBounds, onMove: moveCamera, onSettle: settle, onTap: tapped, onHand: letGo });
   buildMap();
-  camera.set(fit(rectOf(SCENES[0].id), camera.view(), OPEN_FILL));
+  camera.set(wallAt(rectOf(SCENES[0].id)));
   before = camera.get();
   openFromHash();
   setOthers(state.others);

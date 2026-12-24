@@ -121,3 +121,15 @@ test('장면 목록의 모양', () => {
     for (const text of [s.title, s.moment, s.work || '']) assert.doesNotMatch(text, /[\u2014\u00b7\u201c\u201d\u300e\u300f]/, `${s.id} 문장부호`);
   }
 });
+
+test('화면들은 30초마다 다 같이 순간을 맞고 자정이 그 박자 위에 있다', async () => {
+  const { beatFor, BEAT_MS, BEAT_AFTER_MS, AFTERGLOW_MS } = await import('../src/lib/time.mjs');
+  const { SCENES } = await import('../src/scenes.mjs');
+  const eve = new Date(2027, 0, 1).getTime();
+  assert.equal(eve % BEAT_MS, 0);
+  assert.equal(beatFor(eve - 10000), eve);
+  assert.equal(beatFor(eve + AFTERGLOW_MS - 1), eve);
+  assert.equal(beatFor(eve - BEAT_MS + 1000), eve - BEAT_MS);
+  // 가장 앞이 짧은 장면도 쉬지 않고 돈다
+  for (const s of SCENES) assert.ok(s.hit - (s.from || 0) >= (BEAT_MS - BEAT_AFTER_MS) / 1000, s.id);
+});

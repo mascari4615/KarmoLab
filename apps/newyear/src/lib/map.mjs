@@ -84,6 +84,13 @@ export function clamp(cam, view, bounds) {
   };
 }
 
+/** 손으로 물러날 수 있는 가장 먼 배율. 이보다 멀면 보이는 화면이 다 돌 수 없음 */
+export function wallZoom(view) {
+  // 세로로 긴 폰은 가운데 하나가 폭을 채우고 위아래 이웃이 걸침
+  if (view.w < view.h) return Math.max(view.w / (TILE_W + GAP * 2), view.h / (3 * (TILE_H + GAP)));
+  return Math.max(view.w / (3 * (TILE_W + GAP)), view.h / (3 * (TILE_H + GAP)));
+}
+
 /** 창에 걸치는 화면인가. 살짝 바깥까지 쳐서 끌어올 때 미리 준비됨 */
 export function inView(cam, view, r, margin = 0.15) {
   const w = (view.w / cam.z / 2) * (1 + margin);

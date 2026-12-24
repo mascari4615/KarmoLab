@@ -2,7 +2,7 @@
  * 맵을 끌고 확대하는 손. 마우스 끌기와 휠, 두 손가락, 키보드를 카메라로 바꿈
  * 자리 계산은 map.mjs. 여기는 입력과 움직임만
  */
-import { clamp, fit, zoomAt } from './map.mjs';
+import { clamp, fit, wallZoom, zoomAt } from './map.mjs';
 
 const CLICK_SLOP = 6; // 이만큼 안 움직였으면 끌기가 아니라 누르기
 const FLY_MS = 650;
@@ -29,6 +29,8 @@ export function createCamera(el, { bounds, onMove, onSettle, onTap, onHand }) {
     settleTimer = setTimeout(() => onSettle(cam), SETTLE_MS);
   }
   const stop = () => cancelAnimationFrame(raf);
+  /** 손으로는 벽보다 멀리 못 감. 이미 더 멀리 (전체 보기) 있으면 다가오는 것만 */
+  const held = (z) => Math.max(z, Math.min(cam.z, wallZoom(view())));
 
   function fly(to) {
     stop();
@@ -86,7 +88,7 @@ export function createCamera(el, { bounds, onMove, onSettle, onTap, onHand }) {
       fingers.set(e.pointerId, p);
       const b = middle();
       onHand();
-      const zoomed = zoomAt(cam, view(), a, cam.z * (b.d / a.d));
+      const zoomed = zoomAt(cam, view(), a, held(cam.z * (b.d / a.d)));
       set({ ...zoomed, x: zoomed.x - (b.x - a.x) / zoomed.z, y: zoomed.y - (b.y - a.y) / zoomed.z });
       return;
     }
@@ -124,7 +126,7 @@ export function createCamera(el, { bounds, onMove, onSettle, onTap, onHand }) {
       // 트랙패드 두 손가락 벌리기는 ctrlKey 가 붙은 작은 값으로 옴
       const power = e.ctrlKey ? 0.01 : 0.0016;
       const delta = Math.max(-300, Math.min(300, e.deltaY * unit));
-      set(zoomAt(cam, view(), local(e), cam.z * Math.exp(-delta * power)));
+      set(zoomAt(cam, view(), local(e), held(cam.z * Math.exp(-delta * power))));
     },
     { passive: false },
   );
@@ -141,7 +143,7 @@ export function createCamera(el, { bounds, onMove, onSettle, onTap, onHand }) {
       fly({ ...cam, x: cam.x + (dx * view().w) / cam.z, y: cam.y + (dy * view().h) / cam.z });
     },
     zoom(times) {
-      fly({ ...cam, z: cam.z * times });
+      fly({ ...cam, z: held(cam.z * times) });
     },
     flyTo: (rect, fill) => fly(fit(rect, view(), fill)),
   };

@@ -215,7 +215,7 @@ export class ScenePlayer {
     const BUFFERING = 3;
 
     // 실제로 끝났을 때만 끝으로 본다. 계산한 자리만 보면 조금 늦게 도는 영상을 덮음
-    if (pos >= from && (state === ENDED || (duration && pos >= duration + 1))) {
+    if (pos >= from && ((state === ENDED && pos > duration - 3) || (duration && pos >= duration + 1))) {
       this.phase = 'ended';
       this.drift = null;
       return;
@@ -287,7 +287,8 @@ export class ScenePlayer {
     }
     this.setRate(1);
     if (off > limit && now - this.lastSeek > SEEK_GAP_MS) {
-      if (this.lastSeek) this.ahead = Math.max(SEEK_AHEAD, Math.min(SEEK_AHEAD_MAX, this.ahead - drift));
+      // 박자가 넘어가 되감는 것은 늦은 것이 아니므로 배우지 않음
+      if (this.lastSeek && off < SEEK_AHEAD_MAX) this.ahead = Math.max(SEEK_AHEAD, Math.min(SEEK_AHEAD_MAX, this.ahead - drift));
       this.lastSeek = now;
       p.seekTo(pos + this.ahead, true);
     }
