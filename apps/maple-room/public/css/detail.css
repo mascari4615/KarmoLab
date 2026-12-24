@@ -1,4 +1,4 @@
-/* 캐릭터 상세 (sections/detail.js). 접두사 dt-. 값은 tokens.css 변수만 */
+/* 캐릭터 상세 (js/detail-sheet.js, detail.js). 접두사 dt-. 값은 tokens.css 변수만 */
 body.dt-open{overflow:hidden}
 .dt-sheet{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 75%,transparent);backdrop-filter:blur(2px);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:var(--sp-6) var(--sp-3);overflow-y:auto}
 .dt-panel{--hc:var(--acc);background:radial-gradient(110% 180px at 0 0,color-mix(in srgb,var(--hc) 20%,var(--surface)),var(--surface) 75%) var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-lg);width:100%;max-width:760px;padding:var(--sp-4);box-shadow:var(--shadow)}

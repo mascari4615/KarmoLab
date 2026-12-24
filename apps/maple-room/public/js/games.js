@@ -36,12 +36,8 @@ const MAPLE = {
   previewLv: (p) => `Lv.${p.lv}`,
   shareTitle: 'KarmoGG',
   shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 메이플 성장 순위`,
-  // 순위
-  rest: '쉼',
   // 외부 전적 링크 (extlink.js)
   extTitle: '메이플 스카우터에서 열기 (새 탭)',
-  // 그래프 (charts.js)
-  // 주간 점 이름 (weekrace.js, perfect.js, stripes.js)
 };
 
 const TFT = {
@@ -71,9 +67,7 @@ const TFT = {
   previewLv: () => '',
   shareTitle: 'KarmoGG',
   shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 롤토체스 랭크 순위`,
-  rest: '그대로',
   extTitle: '롤체지지에서 열기 (새 탭)',
-  // 점수 그래프 하나 (전투력과 유니온은 메이플 전용)
 };
 
 const LOL = {

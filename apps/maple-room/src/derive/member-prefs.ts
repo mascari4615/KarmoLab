@@ -14,7 +14,7 @@ export const SHOWCASE_MAX = 3;
 /** 그림 대리 허용 목록과 같은 값 (routes/img.ts ACTIONS, EMOTIONS). 표정 '' = 기본 얼굴 */
 export const POSE_ACTIONS = ['A02', 'A04', 'A05', 'A07'] as const;
 export const POSE_EMOTIONS = ['', 'E03', 'E09', 'E12', 'E13', 'E20'] as const;
-/** 이름은 자동 표정 (public/js/face.js MOODS, ACTION_LABEL) 이 그 코드를 쓰는 상황 */
+/** 이름은 방 편집의 고르기에 보이는 글자 */
 export const POSE_LABEL: Record<string, string> = { A02: '성장 동작', A04: '잠수 동작', A05: '1등 동작', A07: '쉼 동작', '': '기본 얼굴', E03: '역주행 얼굴', E09: '레벨업 얼굴', E12: '파괴 얼굴', E13: '1등 얼굴', E20: '99% 얼굴' };
 
 export interface Pose {

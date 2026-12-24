@@ -88,9 +88,9 @@ describe('티어가 나오는 자리', () => {
   it('얼굴 글자: 롤토체스는 이름 첫 글자 (티어 영어 첫 글자 아님), 메이플은 직업 첫 글자', () => {
     core.state.room = { members: [m] };
     g.setGame('tft');
-    assert.match(faceAvatar(m, null), /data-fb="가"/);
+    assert.match(faceAvatar(m), /data-fb="가"/);
     g.setGame('maple');
-    assert.match(faceAvatar({ ...m, cls: '비숍' }, null), /data-fb="비"/);
+    assert.match(faceAvatar({ ...m, cls: '비숍' }), /data-fb="비"/);
   });
 });
 

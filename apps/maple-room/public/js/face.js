@@ -1,9 +1,7 @@
-// 상태 표정과 트랙 동작 (아이디어 22, 21). 넥슨 캐릭터 그림 주소의 emotion, action 코드를 고름
-// 그림은 같은 출처 대리 /img/char/<해시>?a=<동작>&e=<표정> (src/routes/img.ts). 그림 없는 멤버는 직업 첫 글자 원 + 상태 글자
+// 얼굴 원과 캐릭터 그림 주소. 방 편집에서 고른 모습이면 그 동작과 표정으로
+// 그림은 같은 출처 대리 /img/char/<해시>?a=<동작>&e=<표정> (src/routes/img.ts). 그림 없는 멤버는 직업 첫 글자 원
 import { esc, colorOf } from './core.js';
 import { tftTierColor, initialLetter } from './games.js';
-
-export const ACTION_LABEL = { top: '1등', away: '잠수', grow: '성장', idle: '쉼' };
 
 /** 방 편집에서 고른 대표 포즈로 선 캐릭터 그림. 안 골랐으면 그대로 */
 export const poseOf = (m) => (m.pose && (m.image || '').startsWith('/img/char/') ? `?a=${m.pose.a}${m.pose.e ? `&e=${m.pose.e}` : ''}` : '');
@@ -19,14 +17,12 @@ globalThis.addEventListener?.('error', (e) => {
   if (av?.classList.contains('av') && av.dataset.fb) av.textContent = av.dataset.fb;
 }, true);
 
-/** 얼굴 원. face 가 있으면 그 동작과 표정 그림, 그림이 없으면 첫 글자 (games.js initialLetter). title = 상태 글자 */
-export function faceAvatar(m, face, cls = '') {
+/** 얼굴 원. 그림이 없으면 첫 글자 (games.js initialLetter) */
+export function faceAvatar(m, cls = '') {
   const img = imgOf(m);
   const icon = img.startsWith('/img/icon/');
   if (icon) cls = cls ? cls + ' ic' : 'ic';
-  const q = face && img.startsWith('/img/char/') ? `?a=${face.action}${face.emotion ? `&e=${face.emotion}` : ''}` : poseOf(m);
-  const tip = face?.label || (face ? ACTION_LABEL[face.act] : '');
   // 롤체 아이콘은 티어 색 링, 점수를 모르면 멤버 순서 색
   const ring = (icon && tftTierColor(m.series?.[m.series.length - 1]?.lv)) || colorOf(m);
-  return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${ring}" data-fb="${esc(initialLetter(m))}"${tip ? ` title="${esc(m.name + ' ' + tip)}"` : ''} aria-hidden="true">${img ? `<img src="${esc(img + q)}" alt="" loading="lazy">` : esc(initialLetter(m))}</span>`;
+  return `<span class="av${cls ? ' ' + cls : ''}" style="--c:${ring}" data-fb="${esc(initialLetter(m))}" aria-hidden="true">${img ? `<img src="${esc(img + poseOf(m))}" alt="" loading="lazy">` : esc(initialLetter(m))}</span>`;
 }

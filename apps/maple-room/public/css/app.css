@@ -9,13 +9,12 @@ a{color:var(--sky)}
 .hide{display:none!important}
 ::selection{background:var(--acc-soft);color:var(--fg)}
 .num{font-variant-numeric:tabular-nums}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* 새 방 만들기 화면 맨 위 이름 (.logo, home.css). 방 화면은 머리에 따로 있음 */
 main:has(#room:not(.hide)) > .logo{display:none}
 
 /* 카드 = 기본 section */
-section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--card-pad);margin-bottom:var(--card-gap);scroll-margin-top:calc(var(--tabbar-h) + var(--sp-3))}
+section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--card-pad);margin-bottom:var(--card-gap)}
 h2{font-size:var(--fs-lg);font-weight:900;margin:0 0 var(--sp-3);letter-spacing:-.03em;line-height:1.25}
 .sec-note{font-size:var(--fs-xs);color:var(--fg-3);margin:var(--sp-3) 0 0;line-height:1.45}
 .sub{color:var(--fg-3);font-size:var(--fs-sm)}
@@ -28,7 +27,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visibl
 button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 button.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 button:disabled{opacity:.4;cursor:default}
-button.small{min-height:var(--touch);padding:0 var(--sp-3);font-size:var(--fs-sm)}
 /* 아이콘 버튼 (링크 복사, 공유). 이름은 aria-label 과 title */
 button.icon{width:var(--touch);height:var(--touch);padding:0;display:inline-grid;place-items:center;border-radius:var(--radius)}
 button.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -43,9 +41,7 @@ input::placeholder{color:var(--fg-3)}
 .chip.static{cursor:default;min-height:32px}
 /* 작은 표지 (모의 데이터, 첫날 등) */
 .badge{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:var(--surface-3);color:var(--fg-2);white-space:nowrap}
-.badge:empty{display:none}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
-.badge.acc{background:var(--acc-soft);color:var(--acc)}
 
 /* 묶음 버튼 (기간, 지표). 가로로 넘치면 옆으로 밂 */
 .seg{display:inline-flex;gap:2px;padding:2px;border-radius:calc(var(--radius-sm) + 2px);background:var(--surface-2);border:1px solid var(--line);overflow-x:auto;scrollbar-width:none;max-width:100%}
@@ -75,7 +71,6 @@ input::placeholder{color:var(--fg-3)}
 .chips::-webkit-scrollbar{display:none}
 
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:var(--fs-lg);color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--surface));box-shadow:inset 0 0 0 2px var(--c);overflow:hidden;flex:none}
-.av.sm{width:36px;height:36px;font-size:var(--fs-md)}
 /* 캐릭터 그림 (넥슨 300x300, 캐릭터가 가운데에 작게) 은 4배로 키워 얼굴 쪽만 보이게 */
 .av:has(img),.av.ic{position:relative} /* .ic 는 그림이 실패해 글자로 바뀌어도 ::after 링의 기준 */
 .av.ic img{width:100%;height:100%;top:0;left:0;transform:none;object-fit:cover}
@@ -128,15 +123,6 @@ tr:last-child td{border-bottom:0}
 .data-age:empty{display:none}
 .data-age.warn{color:var(--warn)}
 
-/* 기준 시각은 새 기록이 오면 한 번 깜빡이고, 받는 중에는 앞에 점이 숨 쉼. 움직임 줄이기 설정이면 모두 없음 */
-@media (prefers-reduced-motion:no-preference){
-  #dataAge.fresh{animation:age-fresh 1.6s ease-out}
-  #dataAge.busy::before{animation:age-busy 1.2s ease-in-out infinite}
-}
-#dataAge.busy::before{content:"";display:inline-block;width:6px;height:6px;margin-right:var(--sp-1);border-radius:50%;background:var(--sky);vertical-align:middle}
-@keyframes age-fresh{0%,30%{color:var(--sky)}}
-@keyframes age-busy{50%{opacity:.25}}
-
 /* 게임 표지 (방 머리, 메이플 아닌 방만)와 정보 아이콘 */
 .game-switch{flex:none}
 .game-switch button{min-height:32px;min-width:32px;padding:0 var(--sp-2);font-size:var(--fs-sm);font-weight:700}
@@ -152,7 +138,3 @@ a.icon:hover{background:var(--surface-2)}
 a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ob-games{align-self:flex-start;margin-bottom:var(--sp-2)}
 }
-
-/* 계정 설정 창의 고르기 (js/settings.js) */
-#settings select{font:inherit;color:var(--fg);min-height:var(--touch);min-width:0;max-width:100%;padding:0 var(--sp-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg)}
-#settings select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
