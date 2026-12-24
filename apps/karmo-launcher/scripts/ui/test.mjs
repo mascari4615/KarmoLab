@@ -122,6 +122,85 @@ test('자동 업데이트. 켜져 있는 앱은 끈 뒤에', 'nogl=1&s=auto&tick
   await t.toast('KarmoLab 0.1.142 자동 업데이트 끝');
 });
 
+/** 새로고침이 끝날 때까지. 새 상태로 자동 계획까지 돎 */
+async function reload(t) {
+  await t.click('#reload');
+  await t.until(() => !document.getElementById('reload').hasAttribute('data-busy'), null, '새로고침 끝');
+}
+/** 앱마다 install_app 을 부른 판 */
+async function installs(t) {
+  const out = {};
+  for (const c of await t.calls('install_app')) (out[c.app.id] ||= []).push(c.version);
+  return out;
+}
+const fake = (t, more) => t.js((m) => void Object.assign(window.__fake, m), more);
+const setStatus = (t, id, more) => t.js(([id, m]) => void Object.assign(window.__fake.status[id], m), [id, more]);
+/** 답을 붙잡아 둠. slow 를 0 으로 바꾸면 풀림 */
+const HOLD = 1e9;
+
+test('둘을 같이 자동 업데이트해도 끝난 앱을 또 받지 않음', 'nogl=1&private=1&s=auto&tick=10&slow=500', async (t) => {
+  await t.until(() => window.__fake.status['karmo-maid'].version === '0.1.142' && window.__fake.status['sample-game'].version === '0.3.1');
+  await reload(t);
+  assert.deepEqual(await installs(t), { 'karmo-maid': ['0.1.142'], 'sample-game': ['0.3.1'] });
+  /* 런처 밖에서 옛 판으로 바꾸면 다시 받음 */
+  await setStatus(t, 'karmo-maid', { version: '0.1.100' });
+  await reload(t);
+  assert.deepEqual((await installs(t))['karmo-maid'], ['0.1.142', '0.1.142']);
+});
+
+test('설치 직후 상태 답이 늦어도 새 판으로 보임', 'nogl=1&s=fresh&tick=10', async (t) => {
+  await t.start('설치');
+  await fake(t, { slow: HOLD });
+  await t.click('.start');
+  await t.toast('KarmoLab 0.1.142 설치 끝');
+  await t.pick('dash');
+  await t.pick('karmolab');
+  assert.match(await t.text('.start'), /^실행/);
+});
+
+test('받는 중에 새로고침한 옛 답이 늦게 와도 또 받지 않음', 'nogl=1&s=auto&tick=20', async (t) => {
+  await t.pick('karmo-maid');
+  await t.until(() => parseFloat(document.querySelector('[data-id="karmo-maid"] [data-job]')?.style.getPropertyValue('--got')) >= 50);
+  await fake(t, { slow: 2500 });
+  const asked = (await t.calls('app_status')).length;
+  await t.click('#reload');
+  await t.until((n) => window.__fake.calls.filter((c) => c[0] === 'app_status').length >= n + 3, asked, '세 앱에 물음');
+  await fake(t, { slow: HOLD });
+  await t.until(() => !document.getElementById('reload').hasAttribute('data-busy'));
+  assert.equal(await t.js(() => window.__fake.status['karmo-maid'].version), '0.1.142');
+  assert.match(await t.text('.start'), /^실행/);
+  await fake(t, { slow: 0 });
+  await reload(t);
+  assert.deepEqual(await installs(t), { 'karmo-maid': ['0.1.142'] });
+});
+
+test('설치가 끝나도 PC 를 다시 켜야 바뀌는 앱을 또 받지 않음', 'nogl=1&s=auto&tick=5&reboot=1', async (t) => {
+  await t.pick('karmo-maid');
+  await t.toast('KarmoMaid 0.1.142 자동 업데이트 끝');
+  await reload(t);
+  assert.deepEqual(await installs(t), { 'karmo-maid': ['0.1.142'] });
+  assert.match(await t.text('#acts'), /PC 를 다시 켠 뒤 확인/);
+  /* 손으로 누르면 다시 받고, 더 새 판은 자동으로 받음 */
+  await t.click('.start');
+  await t.toast('KarmoMaid 0.1.142 설치 끝');
+  await setStatus(t, 'karmo-maid', { latest: '0.1.143' });
+  await reload(t);
+  assert.deepEqual(await installs(t), { 'karmo-maid': ['0.1.142', '0.1.142', '0.1.143'] });
+});
+
+test('자동으로 깐 판을 되돌리면 또 받지 않음', 'nogl=1&s=auto&tick=5&slow=400', async (t) => {
+  await t.pick('karmo-maid');
+  await t.toast('KarmoMaid 0.1.142 자동 업데이트 끝');
+  await t.start('실행');
+  await t.click('[data-act="props"]');
+  await t.click('#pRollback');
+  await t.click('#pRollback');
+  await t.toast('KarmoMaid 0.1.140 로 되돌림');
+  await reload(t);
+  assert.deepEqual(await installs(t), { 'karmo-maid': ['0.1.142'] });
+  assert.match(await t.text('#acts'), /되돌린 판/);
+});
+
 test('끄는 동안 단추가 되돌아오지 않음', 'nogl=1&s=quiet&wait=1500', async (t) => {
   await t.start('실행');
   await t.click('.start');
@@ -384,6 +463,48 @@ test('노트북 빌드. 비밀번호가 맞아야 받고 그 빌드에 머묾', 
   await t.toast('노트북에서 확인됨');
   await t.until(() => /0\.3\.2\+41 노트북 빌드/.test(document.getElementById('head').innerText));
   await t.start('실행');
+});
+
+/** 노트북 빌드 0.3.2+41 을 골라 받기 */
+async function pickBuild(t) {
+  await t.pick('sample-game');
+  await t.click('[data-act="props"]');
+  await t.until(() => document.querySelectorAll('#pBuilds label').length === 3);
+  await t.click('#pBuilds label:nth-child(2)');
+  await t.p.fill('#pDlPw', 'right');
+  await t.click('#pBuildGet');
+  await t.until(() => window.__fake.status['sample-game'].version === '0.3.2+41', null, '고른 빌드가 깔림');
+}
+async function autoOn(t) {
+  await t.click('#keyBtn');
+  await t.p.check('#sAuto');
+  await t.key('Escape');
+}
+
+test('고른 노트북 빌드를 끝나자마자 릴리스로 덮지 않음', 'nogl=1&private=1&tick=10', async (t) => {
+  await t.start('끄기');
+  await fake(t, { slow: HOLD });
+  await pickBuild(t);
+  /* 상태 답이 오기 전에 자동 업데이트 계획이 돎 */
+  await autoOn(t);
+  await t.until(() => window.__fake.status['karmo-maid'].version === '0.1.142');
+  await fake(t, { slow: 0 });
+  await reload(t);
+  assert.deepEqual(await installs(t), { 'sample-game': ['0.3.2+41'], 'karmo-maid': ['0.1.142'] });
+});
+
+test('대기 중이던 앱에 고른 노트북 빌드를 나중에 릴리스로 덮지 않음', 'nogl=1&private=1&tick=5', async (t) => {
+  await t.start('끄기');
+  await setStatus(t, 'karmolab', { running: false });
+  await setStatus(t, 'dash', { latest: '0.1.7' });
+  await fake(t, { ticks: { karmolab: 80, dash: 80 } });
+  await reload(t);
+  await autoOn(t);
+  await t.until(() => /대기/.test(document.querySelector('#list [data-id="sample-game"]').title + document.querySelector('#list [data-id="sample-game"]').innerHTML));
+  await pickBuild(t);
+  await t.until(() => ['karmolab', 'dash', 'karmo-maid'].every((id) => window.__fake.status[id].version === window.__fake.status[id].latest));
+  await reload(t);
+  assert.deepEqual((await installs(t))['sample-game'], ['0.3.2+41']);
 });
 
 /* ---------- 런처와 창 ---------- */
