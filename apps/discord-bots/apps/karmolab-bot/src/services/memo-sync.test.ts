@@ -43,7 +43,9 @@ function fakeGit(opts: {
   resetErr?: Error;
   /** tracked 미커밋 편집 경로. 기본 [] (깨끗). */
   dirty?: string[];
-  spy?: { fetch?: () => void; reset?: () => void };
+  /** 원격에 없는 로컬 커밋. 기본 [] */
+  unpushed?: { sha: string; bot: boolean }[];
+  spy?: { fetch?: () => void; reset?: () => void; push?: () => void };
 }): GitRunner {
   return {
     async fetch() {
@@ -62,6 +64,12 @@ function fakeGit(opts: {
     },
     async trackedDirty() {
       return opts.dirty ?? [];
+    },
+    async unpushed() {
+      return opts.unpushed ?? [];
+    },
+    async pushLocal() {
+      opts.spy?.push?.();
     },
   };
 }
@@ -212,7 +220,7 @@ describe('realEdits. 잃을 내용이 있는 편집만 센다 (2026-09-21 오탐
       ' D notes/mydash/design/skill-bench/shots/X456.png',
       ' M notes/mydash/design/skill-bench/index.html',
       ' M notes/mydash/design/tools-2026-09-20.md',
-    ].join('\n');
+    ].join('\0');
     const entries = parsePorcelain(out);
     const disk = (p: string) => (p.endsWith('index.html') ? 'old111' : 'old222');
     const history = (p: string) => (p.endsWith('index.html') ? new Set(['new111', 'old111']) : new Set(['new222', 'old222']));
@@ -220,14 +228,14 @@ describe('realEdits. 잃을 내용이 있는 편집만 센다 (2026-09-21 오탐
   });
 
   it('디스크 내용이 어느 이력과도 다르면 진짜 편집', () => {
-    const entries = parsePorcelain(' M rules/git.md\n M README.md');
+    const entries = parsePorcelain(' M rules/git.md\0 M README.md\0');
     const disk = (p: string) => (p === 'rules/git.md' ? 'mine999' : 'old222');
     const history = (p: string) => (p === 'rules/git.md' ? new Set(['a', 'b']) : new Set(['old222']));
     expect(realEdits(entries, disk, history)).toEqual(['rules/git.md']);
   });
 
   it('스테이지된 변경(인덱스 M/A)은 이력 대조 없이 편집으로 센다', () => {
-    const entries = parsePorcelain('M  a.md\nA  b.md\nMM c.md\n D d.md');
+    const entries = parsePorcelain('M  a.md\0A  b.md\0MM c.md\0 D d.md\0');
     expect(realEdits(entries, () => 'x', H('x'))).toEqual(['a.md', 'b.md', 'c.md']);
   });
 
@@ -236,9 +244,13 @@ describe('realEdits. 잃을 내용이 있는 편집만 센다 (2026-09-21 오탐
     expect(realEdits(entries, () => undefined, none)).toEqual([]);
   });
 
-  it('parsePorcelain. 빈 출력과 꼬리 공백', () => {
+  it('parsePorcelain. 빈 출력, 공백과 한글 경로, 이름 바꿈의 옛 이름은 건너뜀', () => {
     expect(parsePorcelain('')).toEqual([]);
-    expect(parsePorcelain(' M a b.md \n')).toEqual([{ xy: ' M', path: 'a b.md' }]);
+    expect(parsePorcelain(' M a b.md\0R  새.md\0옛.md\0 M 그라비티.md\0')).toEqual([
+      { xy: ' M', path: 'a b.md' },
+      { xy: 'R ', path: '새.md' },
+      { xy: ' M', path: '그라비티.md' },
+    ]);
   });
 });
 
@@ -463,6 +475,8 @@ describe('startMemoSync. 스케줄링 + ensureFresh', () => {
         resetCalls++;
       },
       trackedDirty: async () => [],
+      unpushed: async () => [],
+      pushLocal: async () => {},
     };
     const handle = startMemoSync({
       token: 'tok',
@@ -474,6 +488,7 @@ describe('startMemoSync. 스케줄링 + ensureFresh', () => {
     // 즉시 tick 이 fetch 에서 블록 중. 그 사이 ensureFresh 동시 호출.
     const p1 = handle.ensureFresh(0); // maxAge 0 = 무조건 sync 시도
     const p2 = handle.tickNow();
+    await vi.advanceTimersByTimeAsync(0); // 저장소 줄을 지나 fetch 까지 간다
     releaseFetch(); // fetch 해제 → 진행
     await Promise.all([p1, p2]);
     // 셋(즉시 tick + ensureFresh + tickNow) 이 같은 in-flight 공유 → reset 1회

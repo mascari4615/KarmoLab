@@ -52,9 +52,7 @@ function makeGit(overrides: Partial<MemoPushGitRunner> = {}): {
     rebase: overrides.rebase ?? (async (cfg) => {
       calls.push({ step: 'rebase', cfg });
     }),
-    rebaseAbort: overrides.rebaseAbort ?? (async (cfg) => {
-      calls.push({ step: 'rebaseAbort', cfg });
-    }),
+    hasUnpushed: overrides.hasUnpushed ?? (async () => false),
     push: overrides.push ?? (async (cfg) => {
       calls.push({ step: 'push', cfg });
     }),
@@ -91,7 +89,7 @@ describe('commitAndPushMemoFile', () => {
     expect(result.outcome).toBe('skipped:no-change');
   });
 
-  it('happy path. local==remote → fetch → add → commit → push (no rebase)', async () => {
+  it('happy path. local==remote → add → commit → fetch → push (no rebase)', async () => {
     const env = makeEnv();
     const { git, calls } = makeGit();
     const result = await commitAndPushMemoFile(
@@ -114,7 +112,7 @@ describe('commitAndPushMemoFile', () => {
     expect(commitCall?.arg).toContain('chore(surgery): seed worker-failed');
   });
 
-  it('rebase path. local behind remote → rebase → add → commit → push', async () => {
+  it('rebase path. local behind remote → add → commit → rebase → push', async () => {
     const env = makeEnv();
     const { git, calls } = makeGit({
       headSha: async () => 'localBEHIND',
@@ -130,11 +128,11 @@ describe('commitAndPushMemoFile', () => {
     const steps = calls.map((c) => c.step);
     expect(steps).toContain('rebase');
     const rebaseIdx = steps.indexOf('rebase');
-    const addIdx = steps.indexOf('add');
-    expect(rebaseIdx).toBeLessThan(addIdx);
+    expect(steps.indexOf('commit')).toBeLessThan(rebaseIdx);
+    expect(rebaseIdx).toBeLessThan(steps.indexOf('push'));
   });
 
-  it('skipped:race. rebase conflict → abort → return', async () => {
+  it('skipped:race. rebase conflict → push 안 함', async () => {
     const env = makeEnv();
     const { git, calls } = makeGit({
       headSha: async () => 'localBEHIND',
@@ -152,7 +150,6 @@ describe('commitAndPushMemoFile', () => {
     expect(result.outcome).toBe('skipped:race');
     expect(result.detail).toContain('CONFLICT');
     const steps = calls.map((c) => c.step);
-    expect(steps).toContain('rebaseAbort');
     expect(steps).not.toContain('push');
   });
 
