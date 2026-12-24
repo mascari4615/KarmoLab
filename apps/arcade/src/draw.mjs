@@ -146,7 +146,7 @@ const S = {
   ramen(s, t, d, who) {
     if (!ready3()) return;
     drawRamen(c, t, [0, 1, 2].map((i) => ({ on: s.on[i] >= 0, end: s.end[i], lv: GAMES.ramen.level(s, i, t, d), line: d.line[i], pts: s.pts[i], since: s.end[i] ? t - s.stop[i] : 9, ago: s.on[i] >= 0 ? t - s.on[i] : 9 })), who, (s.mem ??= {}));
-    for (let i = 0; i < 3; i += 1) if (s.end[i]) card(s.end[i] === 2 ? '넘쳤다' : `${s.pts[i]}`, 82 + i * 118, 268, s.end[i] === 2 ? 27 : 34, { z: pop(t - s.stop[i]), col: s.end[i] === 2 || s.pts[i] < 30 ? RED : s.pts[i] >= 90 ? '#ffd84a' : '#fff' });
+    for (let i = 0; i < 3; i += 1) if (s.end[i]) card(s.end[i] === 2 ? '넘쳤다' : `${s.pts[i]}`, 82 + i * 118, 279, s.end[i] === 2 ? 27 : 33, { z: pop(t - s.stop[i]), col: s.end[i] === 2 || s.pts[i] < 30 ? RED : s.pts[i] >= 90 ? '#ffd84a' : '#fff' });
   },
 
   /** 고흐가 침대에서 몰래 게임하다가 룰랭 부인에게 걸림 */

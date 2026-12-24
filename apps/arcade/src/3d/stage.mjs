@@ -27,7 +27,8 @@ export function boot() {
       s.add(b);
       return b;
     });
-    town = { s, steps, cast: [], cam: new T.PerspectiveCamera(32, 1, 0.1, 80) };
+    const riser = mesh(new T.BoxGeometry(1, 1, 1), mat(pix(96, 64, (g, d) => { for (let y = 0; y < 2; y += 1) for (let x = 0; x < 4; x += 1) { const [a, b] = [x * 24, y * 32]; d(a, b, '#4f86bd', 24, 32); d(a, b, '#7fb0dc', 24, 3); d(a, b + 29, '#35648f', 24, 3); d(a, b, '#35648f', 1, 32); d(a + 5, b + 8, '#35648f', 14, 5); d(a + 4, b + 17, '#6a9ccb', 16, 9); } }))); riser.visible = false; s.add(riser); // 뒤에 선 사람들의 음료 상자
+    town = { s, steps, riser, cast: [], cam: new T.PerspectiveCamera(32, 1, 0.1, 80) };
     ramen = new Ramen();
     state = 'ok';
   } catch (e) {
@@ -37,16 +38,18 @@ export function boot() {
 }
 const swing = (t, k = 1) => Math.sin(t * k);
 const arm = (p, a, b = a) => { p.arms[0].a.rotation.z = -a; p.arms[1].a.rotation.z = b; };
+/** 가만히 있을 때의 자세. 사람마다 다름 */
+export const rest = (p, k = 0) => { const [l, r, a, b] = p.rest; p.arms[0].a.rotation.set(a, 0, -l - k); p.arms[1].a.rotation.set(b, 0, r + k); };
 const POSE = {
-  idle: (p, t) => { arm(p, 0.55 + swing(t, 2) * 0.05); p.head.rotation.z = swing(t, 0.9) * 0.05; p.hips.position.y = p.base + swing(t, 2) * 0.008; p.face(t % 3.4 < 0.12 ? 'shut' : 'open', 'smile'); },
-  wave: (p, t) => { POSE.idle(p, t); arm(p, 0.55, 2.05 + swing(t, 9) * 0.3); p.head.rotation.z = -0.07 + swing(t, 2) * 0.03; },
+  idle: (p, t) => { rest(p, swing(t, 2) * 0.04); p.head.rotation.z = p.rest[4] + swing(t, 0.9) * 0.04; p.hips.position.y = p.base + swing(t, 2) * 0.008; p.face(t % 3.4 < 0.12 ? 'shut' : 'open', 'smile'); },
+  wave: (p, t) => { POSE.idle(p, t); p.arms[1].a.rotation.set(0, 0, 2.05 + swing(t, 9) * 0.3); p.head.rotation.z = -0.07 + swing(t, 2) * 0.03; },
   glad: (p, t) => { POSE.idle(p, t); p.head.rotation.z = swing(t, 4) * 0.09; p.face('glad', 'grin'); },
   dull: (p, t) => { POSE.idle(p, t); p.head.rotation.x = 0.05; p.face(t % 4 < 0.15 ? 'shut' : 'flat', 'flat'); },
   cheer: (p, t) => { const j = Math.abs(swing(t, 7)); p.g.position.y += j * 0.24; arm(p, 2.1 - j * 0.35); p.legs.forEach((l, i) => { l.a.rotation.x = j * (i ? 0.5 : -0.5); }); p.face('glad', 'grin'); },
   cry: (p, t) => { arm(p, 1.0 + swing(t, 13) * 0.3); p.head.rotation.set(0.08, 0, swing(t, 11) * 0.06); p.face('ouch', 'wail', 'tear'); },
 };
 /** 동네를 그림. who: [{ i, x, y, z, r, pose }], s 는 크기. cam: [눈 x y z, 보는 곳 x y z, 화각]. 머리 위 자리를 돌려줌 */
-export function drawTown(ctx, W, H, D, who, cam, t, { steps = false } = {}) {
+export function drawTown(ctx, W, H, D, who, cam, t, { steps = false, riser } = {}) {
   const w = W * D;
   const h = H * D;
   const [rw, rh] = [Math.ceil(w), Math.ceil(h)];
@@ -62,6 +65,8 @@ export function drawTown(ctx, W, H, D, who, cam, t, { steps = false } = {}) {
   bg.repeat.set(rw / 512 / z, Math.min(1, rh / 256 / z));
   bg.offset.set((t * 0.003) % 1, 1 - bg.repeat.y);
   town.steps.forEach((b) => { b.visible = steps; });
+  town.riser.visible = Boolean(riser);
+  if (riser) { const [wide, y, z] = riser; town.riser.scale.set(wide, y, 1.1); town.riser.position.set(0, y / 2, z); }
   town.cast.forEach((p) => { if (p) p.g.visible = false; });
   const tt = t;
   for (const q of who) {
@@ -106,7 +111,7 @@ export function drawShot(ctx, box, D, beat, who, t, j) {
   ramen.set(t, [cup(0), cup(1), cup(2)], who, {});
   c.fov = s[6] * (rw < rh * 1.2 ? 1.18 : 1.3);
   c.position.set(s[0] + j, s[1] + j * 0.6, s[2]);
-  c.lookAt(s[3] + j, s[4] - (rw > rh * 1.2 ? [0.45, 0.2, 0.62][beat] : 0), s[5]); // 넓은 화면은 아래 글자를 피해 얼굴을 위로
+  c.lookAt(s[3] + j, s[4] - (rw > rh * 1.2 ? [0.45, 0.2, 0.4][beat] : 0), s[5]); // 넓은 화면은 아래 글자를 피해 얼굴을 위로
   c.aspect = rw / rh;
   c.updateProjectionMatrix();
   const [img, sx, sy] = scr.draw(ramen.s, c, rw, rh);

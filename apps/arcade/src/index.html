@@ -50,9 +50,10 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #pads{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(880px,calc(100vw - 20px))}
 .pad{height:var(--h);padding:0 0 5px;touch-action:none;display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px}
 .pad.on,.pad.demo{filter:brightness(.86)}
+.done .pad{opacity:.38}
 .off .pad{filter:saturate(.25) brightness(.7)}.pad svg{height:28px;fill:#fff;stroke:var(--ink);stroke-width:2.6;paint-order:stroke;overflow:visible}.keys .pad::after{content:attr(data-key);font:900 17px/1 system-ui,sans-serif}.pad span{white-space:nowrap}
 #top{position:fixed;right:max(8px,env(safe-area-inset-right));top:7px;display:flex;gap:2px}
-#top button{background:none;padding:0 10px;font-size:15px;font-weight:900;min-height:42px;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
+#top button{background:none;padding:0 10px;font-size:17px;font-weight:900;min-height:42px;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
 #note{position:fixed;left:0;right:0;top:44%;text-align:center;pointer-events:none}#note span{background:#fff;color:var(--ink);border:3px solid var(--ink);font-weight:900;padding:11px 20px}
 @media (max-height:479px){#home p{display:none}.b{min-height:50px;padding:6px 14px 10px}}
 @media (max-aspect-ratio:1/1){#home{bottom:max(22px,env(safe-area-inset-bottom))}.pad{flex-direction:column;gap:8px;font-size:16px}.pad svg{height:34px}}

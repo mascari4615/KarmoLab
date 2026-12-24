@@ -1,11 +1,13 @@
 /** 컵라면 물 맞추기. 편의점 앞 탁자에 컵 셋, 그 뒤에 물 붓는 사람 */
 import { T, pix, mat, mesh, loft, mix } from './kit.mjs';
 import { CAST, person } from './cast.mjs';
+import { ball } from './who.mjs';
 import { street, sky, lights, word } from './town.mjs';
+const KY = 2.32; // 주전자 높이
 const LV = (l) => 0.16 + l * 0.72; // 컵 안 물 높이 (컵 높이 1)
 const noodle = (dot, y0) => { for (let y = y0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) { const k = (x + Math.round(Math.sin(y * 0.9 + (x >> 3)) * 2) + (y >> 1)) % 6; dot(x, y, k < 1 ? '#c98f3a' : k < 3 ? '#f3cf70' : '#ffe59a'); } };
 const cupTex = (i) => pix(128, 64, (g, dot) => { // 겉면. 앞이 가운데
-  const c = ['#e2474f', '#3f86d8', '#35a06a'][i]; dot(0, 0, '#ffffff', 128, 64); dot(0, 0, c, 128, 9); dot(0, 9, '#f7cf4a', 128, 2); dot(0, 54, c, 128, 10); dot(0, 52, '#f7cf4a', 128, 2);
+  const c = ['#e2474f', '#3f86d8', '#35a06a'][i]; dot(0, 0, '#ffffff', 128, 64); dot(0, 0, c, 128, 9); dot(0, 54, c, 128, 10);
   for (const x of [10, 118]) { word(g, '라', x, 23, 17, c); word(g, '면', x, 41, 17, c); }
 });
 export class Ramen {
@@ -23,12 +25,15 @@ export class Ramen {
       o.cv = document.createElement('canvas'); o.cv.width = 40; o.cv.height = 56; o.tx = new T.CanvasTexture(o.cv); o.tx.magFilter = o.tx.minFilter = T.NearestFilter; o.tx.generateMipmaps = false; o.tx.colorSpace = T.SRGBColorSpace;
       const P = [], U = [], I = []; for (let j = 0; j < 2; j += 1) for (let k = 0; k <= 6; k += 1) { const a = (k / 6 - 0.5) * 1.35, y = j ? 0.07 : 0.93, r = 0.325 + 0.137 * y; P.push(Math.sin(a) * r, y, Math.cos(a) * r); U.push(k / 6, 1 - j); } for (let k = 0; k < 6; k += 1) I.push(k, k + 7, k + 1, k + 7, k + 8, k + 1);
       const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(P, 3)); w.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); w.setIndex(I); w.computeVertexNormals(); g.add(new T.Mesh(w, new T.MeshBasicMaterial({ map: o.tx, side: T.DoubleSide })));
+      const tri = (k, col, z) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute([-0.13 * k, 0.1 * k, z, -0.13 * k, -0.1 * k, z, 0.09 * k, 0, z], 3)); q.setIndex([0, 1, 2]); return new T.Mesh(q, new T.MeshBasicMaterial({ color: col, side: T.DoubleSide })); };
+      o.ar = new T.Group(); o.ar.add(tri(1.42, '#fffaf0', 0), tri(1, '#d81f30', 0.01)); g.add(o.ar); // 선을 가리키는 화살
       // 양은 주전자
       const k = o.k = new T.Group(); const al = mat(pix(32, 32, (q, d) => { d(0, 0, '#f0c24a', 32, 32); d(0, 5, '#ffe58c', 32, 4); d(0, 22, '#c98f2c', 32, 10); for (let x = 0; x < 32; x += 5) d(x, 12 + (x % 3) * 3, '#dba93a', 3, 2); }));
       const body = new T.Group(); k.add(body); const bp = [[0.5, 0.02, 0.02], [0.47, 0.06, 0.06], [0.42, 0.06, 0.06], [0.4, 0.2, 0.2], [0.34, 0.3, 0.3], [0.18, 0.37, 0.37], [0.04, 0.34, 0.34], [0, 0.27, 0.27], [0, 0, 0]]; body.add(mesh(loft(bp, 14), al));
       const sp = mesh(loft([[0.42, 0.05, 0.05, 0.2], [0.22, 0.07, 0.07, 0.08], [0, 0.11, 0.11, 0]], 8), al, [0.32, 0.06, 0]); sp.rotation.z = -0.25; body.add(sp);
       const h = mesh(new T.TorusGeometry(0.28, 0.03, 5, 12, Math.PI), mat(pix(2, 2, (q, d) => d(0, 0, '#5a4660', 2, 2))), [0, 0.36, 0]); body.add(h); k.scale.setScalar(0.56); s.add(k);
       o.st = new T.Mesh(new T.PlaneGeometry(0.11, 1), new T.MeshBasicMaterial({ map: pix(8, 32, (q, d) => { d(0, 0, '#bfeaff', 8, 32); d(0, 0, '#7cc6f0', 1, 32); d(7, 0, '#7cc6f0', 1, 32); for (let y = 0; y < 32; y += 8) { d(2, y, '#ffffff', 2, 5); d(5, y + 4, '#ffffff', 1, 4); } }), side: T.DoubleSide })); s.add(o.st);
+      const wet = new T.MeshBasicMaterial({ color: '#d6f1ff' }); o.tip = new T.Mesh(ball(0.062), wet); s.add(o.tip); o.drops = [0, 1, 2, 3, 4].map(() => { const d = new T.Mesh(ball(0.026), wet); s.add(d); return d; }); // 주둥이 끝과 튀는 물
       o.puffs = [0, 1, 2, 3].map(() => { const p = new T.Sprite(new T.SpriteMaterial({ map: pix(16, 16, (q, d) => { for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) { const r = (x - 7.5) ** 2 + (y - 7.5) ** 2; if (r < 46) d(x, y, r < 26 ? '#ffffff' : 'rgba(255,255,255,.5)'); } }), transparent: true, depthWrite: false })); s.add(p); return p; });
       return o;
     });
@@ -42,15 +47,15 @@ export class Ramen {
       const o = this.cups[i], L = Math.min(1, c.lv), pour = c.on && !c.end, g = o.cv.getContext('2d'), dot = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
       if (pour) busy = i; if (c.end && c.since < lt) { lt = c.since; last = i; }
       const H = 56, Y = (l) => Math.round(H - (LV(l) - 0.07) / 0.86 * H);
-      dot(0, 0, '#3a2540', 40, 56); dot(1, 1, '#54365a', 38, 54); g.save(); g.beginPath(); g.rect(1, Y(0.36), 38, 60); g.clip();
+      dot(0, 0, '#3a2540', 40, 56); dot(1, 1, '#fff3dc', 38, 54); dot(1, 1, '#ead9c4', 38, 3); g.save(); g.beginPath(); g.rect(1, Y(0.36), 38, 60); g.clip();
       for (let y = Y(0.36); y < 55; y += 1) for (let x = 1; x < 39; x += 1) { const k = (x + Math.round(Math.sin(y * 0.8 + (x >> 3) * 2) * 2) + 60) % 6; dot(x, y, k < 1 ? '#b87f33' : k < 3 ? '#e8bf62' : '#fbdc8c'); } g.restore();
-      if (L > 0) { const y = Y(L); g.globalAlpha = 0.62; dot(1, y, '#f0692a', 38, 55 - y); g.globalAlpha = 1; for (let x = 1; x < 39; x += 1) { const w = pour ? Math.round(Math.sin(x * 0.7 + f * 22) * 1.2) : 0; dot(x, y + w, '#ffd9a0', 1, 2); } for (let k = 0; k < 6; k += 1) { const yy = 54 - ((k * 13 + f * (pour ? 60 : 8)) % 54); if (yy > y + 3) dot(4 + ((k * 7) % 32), yy, '#ffc27a', 2, 2); } }
-      const y = Y(c.line); dot(1, y - 1, '#ffffff', 38, 4); dot(1, y, '#e8202c', 38, 2); for (let k = 0; k < 6; k += 1) { dot(1, y - 5 + k, '#ffffff', 6 - Math.abs(k - 0) + 1, 1); } for (let k = -4; k <= 5; k += 1) { const w = 6 - Math.abs(k - 0.5) * 1.2; if (w > 0) { dot(0, y + k, '#e8202c', Math.round(w), 1); dot(40 - Math.round(w), y + k, '#e8202c', Math.round(w), 1); } }
+      if (L > 0) { const y = Y(L); const n = Math.max(y, Y(0.36)); dot(1, y, '#ee6f2c', 38, n - y); g.globalAlpha = 0.34; dot(1, n, '#ee6f2c', 38, 55 - n); g.globalAlpha = 1; for (let x = 1; x < 39; x += 1) { const w = pour ? Math.round(Math.sin(x * 0.7 + f * 22) * 1.2) : 0; dot(x, y + w, '#fff0c8', 1, 2); dot(x, y + w + 2, '#c9501c', 1, 1); } for (let k = 0; k < 6; k += 1) { const yy = 54 - ((k * 13 + f * (pour ? 60 : 8)) % 54); if (yy > y + 3) dot(4 + ((k * 7) % 32), yy, '#ffc27a', 2, 2); } }
+      const y = Y(c.line); dot(1, y - 1, '#d81f30', 38, 3); dot(1, y + 2, '#5a1026', 38, 1); { const q = 0.07 + ((56 - y - 0.5) / 56) * 0.86, rr = 0.325 + 0.137 * q; o.ar.position.set(-Math.sin(0.72) * rr - 0.07, q, Math.cos(0.72) * rr + 0.03); }
       if (c.end === 2) for (const [x, w, k] of [[4, 5, 1], [15, 4, 0.7], [27, 6, 0.9]]) { const l = Math.round(Math.min(1, c.since * 3) * 56 * k); dot(x, 0, '#f0793a', w, l); dot(x + 1, 0, '#ffc27a', 1, l - 2); } dot(35, 3, 'rgba(255,255,255,.55)', 2, 40); o.tx.needsUpdate = true;
       const yy = LV(L), r = 0.302 + 0.137 * yy - 0.02; o.top.position.y = Math.max(LV(0.36), yy) ; o.top.scale.setScalar(r);
       const down = c.on && (!c.end || c.since < 0.12) ? Math.min(1, (c.ago ?? 1) / 0.09) : 0; const kx = o.g.position.x - 0.34;
-      o.k.position.set(kx, 2.62 + (1 - down) * 1.2, 0.62); o.k.rotation.z = -0.75 * down + (pour ? Math.sin(f * 40) * 0.02 : 0); 
-      const yb = 0.85 + yy * 0.92, yt = 2.64; o.st.visible = pour; o.st.position.set(o.g.position.x + 0.02, (yb + yt) / 2, 0.62); o.st.scale.set(1 + Math.sin(f * 60) * 0.12, yt - yb, 1); o.st.material.map.offset.y = f * 4;
+      o.k.position.set(kx, KY + (1 - down) * 1.5, 0.62); o.k.rotation.z = -0.75 * down + (pour ? Math.sin(f * 40) * 0.02 : 0); 
+      const yb = 0.85 + yy * 0.92, yt = KY - 0.07; o.st.visible = o.tip.visible = pour; o.tip.position.set(o.g.position.x + 0.07, yt, 0.62); o.drops.forEach((d, k) => { const a = (f * 3.4 + k / 5) % 1, s = (k % 2 ? 1 : -1) * (0.5 + ((k * 3) % 4) * 0.2); d.visible = pour; d.position.set(o.g.position.x + 0.07 + s * a * 0.2, yb + 0.02 + Math.sin(a * Math.PI) * 0.17, 0.66); }); o.st.position.set(o.g.position.x + 0.07, (yb + yt) / 2, 0.62); o.st.scale.set(1 + Math.sin(f * 60) * 0.12, yt - yb, 1); o.st.material.map.offset.y = f * 4;
       o.puffs.forEach((p, k) => { const a = (f * 0.8 + k / 4) % 1; p.visible = L > 0.3; p.position.set(o.g.position.x + Math.sin(k * 2 + a * 5) * 0.16, 1.72 + a * 0.6, 0.62); p.scale.setScalar(0.08 + a * 0.13); p.material.opacity = 0.5 * (1 - a); });
       const over = c.end === 2; this.spill[i].visible = over; if (over) this.spill[i].scale.setScalar(Math.min(1, 0.4 + c.since * 2)); o.g.rotation.z = over && c.since < 0.5 ? Math.sin(f * 50) * 0.05 : 0; o.g.position.y = 0.85;
     });
@@ -61,7 +66,7 @@ export class Ramen {
     const look = busy >= 0 ? busy : last >= 0 && lt < 1.2 ? last : 1;
     const ease = (n, to, k) => (mem[n] = mem[n] === undefined || mem.t > t || t - mem.t > 0.3 ? to : to + (mem[n] - to) * Math.exp(-(t - mem.t) * k));
     const gaze = ease('gaze', look - 1, 14);
-    const to = busy < 0 ? (look - 1) * 0.3 : [0.34, 0.5, -0.42][busy];
+    const to = busy < 0 ? (look - 1) * 0.3 : [0.42, 0.98, -0.5][busy];
     const px = ease('x', to, 11), run = Math.min(1, Math.abs(to - px) * 4);
     mem.t = t;
     const both = (a) => { p.arms[0].a.rotation.set(0, 0, -a); p.arms[1].a.rotation.set(0, 0, a); };
