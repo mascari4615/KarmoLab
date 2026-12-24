@@ -27,9 +27,11 @@ export interface ShopItem {
   /** 그림 파일 (해시 폴더 포함) */
   header?: string;
   hero?: string;
+  /** 세로 그림 */
+  cover?: string;
 }
 
-const FILE = /^(?:[a-f0-9]{40}\/)?(?:header|library_hero)\w*\.jpg$/;
+const FILE = /^(?:[a-f0-9]{40}\/)?(?:header|library_hero|library_600x900|library_capsule)\w*\.jpg$/;
 const imageOf = (raw: unknown): string | undefined => (typeof raw === 'string' && FILE.test(raw) ? raw : undefined);
 const wonOf = (cents: unknown): number | undefined => (Number(cents) > 0 ? Math.round(Number(cents) / 100) : undefined);
 
@@ -39,10 +41,10 @@ export function shopItem(raw: any, tagNames: Map<number, string>, at: number): S
   const kinds: number[] = raw.categories?.supported_player_categoryids ?? [], buy = raw.best_purchase_option;
   const won = wonOf(buy?.final_price_in_cents), full = wonOf(buy?.original_price_in_cents) ?? won;
   const tags = ((raw.tagids ?? []) as number[]).flatMap((t) => tagNames.get(t) ?? []);
-  const header = imageOf(raw.assets?.header), hero = imageOf(raw.assets?.library_hero);
+  const header = imageOf(raw.assets?.header), hero = imageOf(raw.assets?.library_hero), cover = imageOf(raw.assets?.library_capsule);
   return {
     at, ...(kinds.some((k) => k !== ALONE) ? { co: true as const } : {}), ...(raw.is_free ? { free: true as const } : won ? { won, full } : {}),
-    ...(tags.length ? { tags } : {}), ...(header ? { header } : {}), ...(hero ? { hero } : {}),
+    ...(tags.length ? { tags } : {}), ...(header ? { header } : {}), ...(hero ? { hero } : {}), ...(cover ? { cover } : {}),
   };
 }
 

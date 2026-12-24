@@ -34,6 +34,7 @@ import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
 import { DailyCollector } from './collect/daily-run.ts';
+import { History } from './history.ts';
 import { accessLogTo, pruneOldFiles } from './retention.ts';
 import { IP_SECRET_ENV, IP_SECRET_MIN_LENGTH, ipSecret, removeLegacyKeyFile } from './daily-hmac.ts';
 
@@ -71,6 +72,8 @@ const store = new MapleRoomStore(client, path.join(dataDir, 'maple-room-state.js
 const votes = new VoteStore(path.join(dataDir, 'maple-room-votes.json'), undefined, 2000);
 // 놀이 저장은 2초 디바운스 (쓰기가 몰려도 파일 전체 저장은 2초에 한 번). 종료 때 flush
 const social = new SocialStore(path.join(dataDir, 'maple-room-social.json'), undefined, 2000);
+// 멤버에서 밀려나는 판과 날을 달마다 남김 (「우리」 의 달 보기)
+const history = new History(path.join(dataDir, 'history'));
 const production = process.env.NODE_ENV === 'production';
 const ownerSecret = loadOwnerSecret(dataDir, production);
 // 롤토체스를 모두에게 여는 스위치. 저장소 변수 MAPLE_ROOM_TFT_OPEN -> 배포가 넣음. 정확히 'true' 만 켬
@@ -96,6 +99,7 @@ const server = http.createServer(
     imageCacheDir: path.join(dataDir, 'img-cache'),
     social,
     discord: new DiscordPlays(path.join(dataDir, DISCORD_DIR)),
+    history,
   }),
 );
 
@@ -108,7 +112,10 @@ server.headersTimeout = 10_000;
 const sweep = () => {
   // 서비스 출력 폴더 = 데이터 폴더 옆 logs (deploy/install-mois2.ps1)
   pruneOldFiles({ dataDir, accessDir, serviceLogDir: production ? path.join(dataDir, '..', 'logs') : null });
+  // 정리보다 먼저: 정리되는 방의 마지막 기록까지
+  for (const code of store.roomCodes()) history.record(code, store.getRoom(code)!.members);
   store.sweep();
+  history.forget((code) => !!store.getRoom(code), (code) => store.retiredAt(code));
   votes.forget((key) => !!store.getRoom(codeOfKey(key)));
   social.forget((key) => !!store.getRoom(codeOfKey(key)));
   social.pruneAll(kstDate(Date.now()));

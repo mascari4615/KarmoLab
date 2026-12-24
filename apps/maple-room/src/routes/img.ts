@@ -22,12 +22,12 @@ export type ImgKind = (typeof IMG_KINDS)[number];
 export const IMG_ALLOWED_HOST = 'open.api.nexon.com';
 /** 롤체 프로필 아이콘 (Data Dragon). 호스트를 통째로 풀지 않고 (호스트 + 경로 패턴) 쌍으로만 */
 export const IMG_ICON_HOST = 'ddragon.leagueoflegends.com';
-const ICON_PATH = /^\/cdn\/(?:\d{1,3}\.\d{1,3}\.\d{1,3}\/img\/(?:profileicon\/\d{1,7}|tft-champion\/\w{1,60}|champion\/[A-Za-z]{2,20}|tft-regalia\/[A-Z][a-z]{2,12})\.png|img\/champion\/splash\/[A-Za-z]{2,20}_\d{1,3}\.jpg)$/;
+const ICON_PATH = /^\/cdn\/(?:\d{1,3}\.\d{1,3}\.\d{1,3}\/img\/(?:profileicon\/\d{1,7}|tft-champion\/\w{1,60}|champion\/[A-Za-z]{2,20}|tft-regalia\/[A-Z][a-z]{2,12})\.png|img\/champion\/(?:splash|loading)\/[A-Za-z]{2,20}_\d{1,3}\.jpg)$/;
 /** 스팀 프로필 사진과 게임 그림. 호스트마다 그 경로 모양만 */
 const STEAM_PATHS: Record<string, RegExp> = {
   'avatars.steamstatic.com': /^\/[a-f0-9]{40}(?:_medium|_full)?\.jpg$/,
-  'cdn.cloudflare.steamstatic.com': /^\/steam\/apps\/\d{1,8}\/(?:header|library_hero)\.jpg$/,
-  'shared.steamstatic.com': /^\/(?:store_item_assets\/steam\/apps\/\d{1,8}\/(?:[a-f0-9]{40}\/)?(?:header|library_hero)\w{0,40}|community_assets\/images\/apps\/\d{1,8}\/[a-f0-9]{40})\.jpg$/,
+  'cdn.cloudflare.steamstatic.com': /^\/steam\/apps\/\d{1,8}\/(?:header|library_hero|library_600x900)\.jpg$/,
+  'shared.steamstatic.com': /^\/(?:store_item_assets\/steam\/apps\/\d{1,8}\/(?:[a-f0-9]{40}\/)?(?:header|library_hero|library_600x900|library_capsule)\w{0,40}|community_assets\/images\/apps\/\d{1,8}\/[a-f0-9]{40})\.jpg$/,
 };
 /** 로스트아크 캐릭터 전신 그림. v = 그림이 바뀐 때 */
 const LOA_HOSTS = new Set(['cdn-lostark.game.onstove.com', 'img.lostark.co.kr']);

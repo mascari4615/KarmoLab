@@ -2,26 +2,75 @@
 body[data-game=us]{--acc:#f0b13c}
 body.at-home[data-game=us] #refresh{display:none}
 .u-wait{padding:80px 0;color:var(--fg-3)}
-.u-top{background:radial-gradient(640px 300px at 50% 100%,color-mix(in srgb,var(--acc) 20%,transparent),transparent);margin-bottom:16px}
-.u-pod{width:min(760px,100% - 40px);margin-inline:auto;padding-top:20px}
-.u-steps{display:flex;align-items:flex-end;justify-content:center;gap:10px}
-.u-step{flex:1 1 0;min-width:0;max-width:220px;text-align:center}
-.u-step>b{display:block;font-size:17px;font-weight:750;overflow-wrap:anywhere;line-height:1.25}
-.u-step>small{display:block;color:var(--fg-2);font-size:13px;margin:2px 0 8px}
-.u-step.p1>b{font-size:22px}
-/* 캐릭터 그림은 300x300, 발은 위에서 201 자리 */
-.u-fig{height:110px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding-bottom:6px}
-.u-fig.char{position:relative;padding:0}
-#home .u-fig.char img{position:absolute;left:50%;top:-93px;width:300px;height:300px;max-width:none;transform:translateX(-50%)}
-#home .u-fig .av{width:76px;height:76px;font-size:28px}
-#home .u-step.p1 .u-fig .av{width:92px;height:92px}
-.u-block{border-radius:10px 10px 0 0;background:color-mix(in srgb,var(--mc) 26%,var(--surface-2));border-top:3px solid var(--mc);padding:8px 6px;min-height:58px}
-.u-step.p1{--mc:var(--pl1)}.u-step.p2{--mc:var(--pl2)}.u-step.p3{--mc:var(--pl3)}
-.u-step.p1 .u-block{min-height:104px}.u-step.p2 .u-block{min-height:78px}
-.u-block i{display:block;font-style:normal;font-weight:850;font-size:24px;line-height:1.1;color:var(--mc)}
-.u-block span{font-size:13px;color:var(--fg-2)}
+/* 제목 줄 */
+.u-hd{display:flex;align-items:center;gap:16px;padding:28px 0 24px}
+#home .u-hd h1{margin:0;font-size:64px;font-weight:850;line-height:1;letter-spacing:-.05em;white-space:nowrap}
+.u-hd h1 small{font-size:24px;font-weight:650;letter-spacing:-.02em;color:var(--fg-2)}
+.u-ar{flex:none;width:44px;height:44px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;color:var(--fg);font-size:24px;line-height:1;padding-bottom:4px;text-decoration:none}
+.u-ar[href]:hover{background:var(--surface-3)}
+.u-ar:not([href]){opacity:.35}
+.u-hd p{margin:0 0 0 auto;text-align:right}
+.u-hd p b{display:block;font-size:18px;font-weight:650}
+.u-hd p small{font-size:14px;color:var(--fg-2)}
+.u-hd nav{display:flex;margin-left:12px}
+.u-hd nav a{min-width:44px;height:44px;display:grid;place-items:center;font-size:17px;font-weight:600;color:var(--fg-3);text-decoration:none}
+.u-hd nav a[aria-current]{color:var(--fg);box-shadow:inset 0 -3px var(--acc)}
+.u-hd nav a:hover{color:var(--fg)}
+#home .u-group{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--fg-2)}
+#home .u-group:hover{color:var(--fg);background:var(--surface-2)}
+#home .u-group svg{width:20px;height:20px}
+/* 친구마다 가장 많이 한 것. 칸 하나 = 세로 그림, 아래 글 */
+.u-line{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:3px}
+.u-line li{position:relative;overflow:hidden;flex:1 1 calc(100%/var(--n) - 3px);min-width:0;height:470px;background:linear-gradient(#2a2f3c,#171a21)}
+.u-line:not(.two){flex-wrap:nowrap}
+.u-line.lead:not(.two) li:first-child{flex-grow:1.5;flex-basis:calc(150%/var(--n) - 3px)}
+.u-line.two li{height:320px}
+.u-line li::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(0deg,#0b0d12f2 0,#0b0d12a8 38%,#0b0d1200)}
+#home .u-line .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+/* 스팀 세로 그림은 제목이 안 잘리게 폭에 맞춤 */
+#home .u-line .bg.tall{height:auto;aspect-ratio:2/3;-webkit-mask-image:linear-gradient(#000 70%,#0000);mask-image:linear-gradient(#000 70%,#0000)}
+.u-line .fc{position:absolute;inset:0 0 34%;display:grid;place-items:center}
+#home .u-line .fc .av{width:96px;height:96px;font-size:36px}
+#home .u-line .g-maple .bg{object-position:63% 100%}
+/* 넥슨 그림 300x300 의 발은 위에서 201 자리 */
+#home .u-line .ch{position:absolute;left:50%;bottom:-14px;width:480px;height:480px;max-width:none;transform:translateX(-50%);image-rendering:pixelated}
+#home .u-line.two .ch{width:300px;height:300px;bottom:22px}
+.u-line li>div{position:absolute;z-index:1;left:22px;right:14px;bottom:20px;color:#fff}
+.u-line b{display:block;font-size:20px;font-weight:750;letter-spacing:-.02em;overflow-wrap:anywhere;line-height:1.25}
+.u-line strong{display:block;font-size:34px;font-weight:800;letter-spacing:-.045em;line-height:1.2}
+.u-line small{display:block;font-size:14px;color:#ffffffd9;overflow-wrap:anywhere}
+.u-line.lead li:first-child b{font-size:28px}
+.u-line.lead li:first-child strong{font-size:48px;color:var(--acc)}
+.u-idle,.u-none{color:var(--fg-3);font-size:14px;padding-top:10px}
+.u-none{padding:60px 0;font-size:17px}
+/* 큰 숫자 */
+.u-best{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:0;border-bottom:1px solid var(--line)}
+.u-best>div{padding:24px 24px 26px;border-left:1px solid var(--line);min-width:0}
+.u-best>div:first-child{padding-left:0;border-left:0}
+.u-best dt{color:var(--fg-2);font-size:15px}
+.u-best dd{margin:0}
+.u-best strong{display:block;font-size:50px;font-weight:780;letter-spacing:-.05em;line-height:1.15;margin:3px 0;white-space:nowrap}
+.u-best>div:first-child strong{color:var(--acc)}
+.u-best b{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+/* 게임별 순위 */
+.u-ranks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:32px 32px;margin:36px 0 44px;align-items:start}
+#home .u-ranks section{background:none;border:0;padding:0;margin:0;box-shadow:none}
+#home .u-ranks h2{display:flex;align-items:center;gap:9px;margin:0;font-size:19px;font-weight:800;padding-bottom:12px;border-bottom:2px solid var(--line-strong)}
+.u-ranks h2 img{width:24px;height:24px;border-radius:5px}
+.u-ranks h2 small{margin-left:auto;font-size:13px;font-weight:500;color:var(--fg-2)}
+.u-ranks ol{list-style:none;margin:0;padding:0}
+.u-ranks li{display:flex;align-items:baseline;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
+.u-ranks i{flex:none;min-width:16px;font-style:normal;color:var(--fg-3)}
+.u-ranks li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.u-ranks li small{flex:none;font-size:13px;color:var(--fg-3);font-weight:500}
+.u-ranks li b{flex:none;font-size:19px;font-weight:750}
+.u-ranks .top i,.u-ranks .top b{color:var(--acc)}
+.u-ranks .few{color:var(--fg-3)}
+.u-ranks .few b{font-weight:600}
+.u-wide{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.u-wide .u-aw ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px 24px}
+#home .u-wide .u-aw li{border:0;padding:0}
 .u-how{margin:10px 0 0;color:var(--fg-3);font-size:13px}
-.u-pod .u-how{text-align:center}
 
 .u-news ol,.u-aw ul{list-style:none;margin:0;padding:0}
 .u-n{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
@@ -60,60 +109,42 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-aw b{display:block;font-size:16px;overflow-wrap:anywhere}
 .u-aw small{color:var(--fg-2);font-size:13px}
 
-.u-board{margin-top:36px}
-.u-board .h-hd{margin-bottom:10px}
-.u-days{display:flex;gap:3px;margin-top:4px}
-.u-days i{display:grid;gap:2px;width:12px}
-.u-days u{display:block;height:6px;border-radius:2px;background:var(--line);text-decoration:none}
-.u-days .m,.u-dot.m{--k:#ff9d4d}.u-days .t,.u-dot.t{--k:#6aa8ff}.u-days .l,.u-dot.l{--k:#d8b765}.u-days .s,.u-dot.s{--k:#4fd1a5}.u-days .o,.u-dot.o{--k:#e07a8b}
-.u-days u:not([style$=":0"]){background:color-mix(in srgb,var(--k) calc(var(--v)*100%),var(--bg))}
-.t-key .u-dot{width:11px;height:11px;border-radius:3px;background:var(--k)}
-.u-clock{max-width:480px;margin-bottom:16px;font-size:12px;color:var(--fg-3)}
-.u-clock div{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px}
+.u-clock{font-size:12px;color:var(--fg-3)}
+.u-clock [role=img]{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px}
 .u-clock i{height:16px;border-radius:2px;background:color-mix(in srgb,var(--acc) calc(var(--v)*80%),var(--line))}
 .u-clock i.top{outline:2px solid var(--fg-2)}
 .u-clock p{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 2px}
 .u-clock small{font-size:13px;color:var(--fg-2)}
-.u-board .h-hd{align-items:center}
-#home .u-group{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--fg-2)}
-#home .u-group:hover{color:var(--fg);background:var(--surface-2)}
-#home .u-group svg{width:20px;height:20px}
-#home .u-more{display:none}
 .old-link{color:inherit;font-size:inherit}
 .h-filts{flex:1 0 100%}
 .h-filts[hidden]{display:none}
-/* 좁은 PC 와 태블릿: 열이 많아도 옆으로 안 밀리게 */
-@media (min-width:641px) and (max-width:1000px){
-  .u-board .a-tb{font-size:14px}
-  .u-board .a-tb th button{font-size:12px;padding-left:5px}
-  .u-board .a-tb td{padding-left:5px}
-  .u-board .a-tb td.on{font-size:16px}
-  .u-board .a-tb .r{width:26px;padding:0;font-size:17px}
-  .u-board .a-tb .w{padding:0}
-  .u-board .a-tb .w div{gap:10px}
-  .u-board .u-days{gap:2px}
-  .u-board .u-days i{width:9px}
-}
-@media (min-width:641px) and (max-width:720px){
-  .u-board{padding-inline:10px}
-  .u-board .a-tb th button,.u-board .a-tb td{padding-left:3px}
-  .u-board .a-tb .r{width:20px}
-  .u-board .a-tb .w div{gap:6px}
-  #home .u-board .a-tb .av{width:28px;height:28px}
-}
 .u-alone{margin-top:16px;text-align:center;color:var(--fg-2)}
+@media (max-width:1000px){
+  /* 다섯부터 두세 줄. 줄이 남으면 칸이 늘어남 */
+  .u-line li:nth-last-child(n+5),.u-line li:nth-last-child(n+5)~li{flex-basis:30%;height:340px}
+  .u-line:not(.two):has(li:nth-child(5)){flex-wrap:wrap}
+  .u-line.lead:not(.two):has(li:nth-child(5)) li:first-child{flex-basis:45%}
+  .u-best{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .u-best>div:nth-child(odd){padding-left:0;border-left:0}
+  .u-best>div:nth-child(n+3){border-top:1px solid var(--line)}
+}
 @media (max-width:640px){
-  .u-steps{gap:6px}
-  .u-step>b{font-size:14px}.u-step.p1>b{font-size:17px}
-  .u-step>small{font-size:12px}
+  .u-hd{flex-wrap:wrap;gap:12px;padding:16px 0}
+  #home .u-hd h1{font-size:44px}
+  .u-hd nav{order:1;margin-left:auto}
+  .u-hd .u-group{order:1}
+  .u-hd p{order:2;flex:1 0 100%;margin:0;text-align:left}
+  .u-hd p b{font-size:16px}
+  #home .u-line:not(.two),#home .u-line.two{flex-wrap:wrap}
+  #home .u-line li:nth-child(n){flex:1 1 calc(50% - 3px);height:250px}
+  #home .u-line li:first-child{flex-basis:100%;height:300px}
+  .u-line li>div{left:14px;right:8px;bottom:12px}
+  .u-line b{font-size:16px}.u-line strong{font-size:26px}.u-line small{font-size:13px}
+  #home .u-line .ch,#home .u-line.two .ch{width:300px;height:300px;bottom:-4px}
+  .u-best>div{padding:16px 12px 18px}
+  .u-best dt{font-size:14px}.u-best strong{font-size:34px}.u-best b{font-size:14px}
+  .u-ranks{grid-template-columns:minmax(0,1fr);margin:28px 0 32px}
   .u-n{gap:10px}
-  /* 지표는 다섯 명부터. 나는 맨 위, 다섯 밖이면 다섯째 자리를 대신함 */
-  .u-board tbody{display:flex;flex-direction:column}
-  .u-board tbody tr{min-height:64px}
-  .u-board tbody tr:has(.me-tag){order:-1}
-  .u-board:not(.open) tbody tr:nth-child(n+6):not(:has(.me-tag)),
-  .u-board:not(.open) tbody:has(tr:nth-child(n+6) .me-tag) tr:nth-child(5):not(:has(.me-tag)){display:none}
-  #home .u-more{display:block}
 }
 .u-ac ul{list-style:none;margin:0;padding:0}
 .u-ac li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}

@@ -42,6 +42,8 @@ export const allView = () => hashParts().view || '';
 export const allHash = (view = '') => roomHash() + '/all' + (view ? '/' + view : '');
 /** 지금 보는 쪽 (첫 화면이나 전체 기록) 주소. 상세를 여닫을 때 */
 export const viewHash = () => roomHash() + (isAll() ? '/all' + (allView() ? '/' + allView() : '') : '');
+/** 「우리」 에서 보는 달 (주소 ?p=YYYY-MM). 없으면 최근 7일 */
+export const usMonth = () => /^\d{4}-(0[1-9]|1[0-2])$/.exec(new URLSearchParams(hashParts().query).get('p') ?? '')?.[0] ?? '';
 /** 방 첫 화면인가 */
 export const isHome = () => !isAll() && !hashParts().member;
 /** 「우리」 화면인가: 게임을 안 고른 방 주소 (#코드). 친구가 없는 방과 모의 방은 게임 첫 화면 */

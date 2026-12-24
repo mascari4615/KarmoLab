@@ -311,4 +311,6 @@ const minutesOf = (log: SteamLog): number => Object.values(log.games).reduce((n,
 const artOf = (id: string, file: string | undefined, name: string): string => (file ? `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/${file}` : `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/${name}.jpg`);
 export const steamHeader = (id: string, file?: string): string => artOf(id, file, 'header');
 export const steamHero = (id: string, file?: string): string => artOf(id, file, 'library_hero');
+/** 세로 그림. 상점이 새 자리만 알려 주고 세로 그림은 모르면 가로 그림 */
+export const steamCover = (id: string, file?: string, hero?: string): string => (!file && hero?.includes('/') ? steamHero(id, hero) : artOf(id, file ?? 'library_600x900.jpg', ''));
 export const featIcon = (f: SteamFeat): string | null => (f.i ? `https://shared.steamstatic.com/community_assets/images/apps/${f.a}/${f.i}` : null);

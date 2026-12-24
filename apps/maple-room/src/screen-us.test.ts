@@ -15,7 +15,8 @@ const NOW = Date.parse('2026-12-20T12:00:00+09:00');
 const key = '2026-12-19|crew:meet_0123456789ab||0';
 const person = (id: string, name: string, n: number) => ({ id, name, members: [id], medals: { maple: n, tft: 0, lol: 0, steam: 0 }, active: 1, days: [{ d: '2026-12-20', maple: 1, tft: 0, lol: 2, steam: 90 }], tft: null, lol: { games: 2, wins: 1, kda: 3 }, steam: 90, exp: 5 });
 const data = (more: object = {}) => ({
-  from: '2026-12-14', to: '2026-12-20', people: [person('a', '<b>가', 2), person('b', '나', 0)], members: { a: { name: '<b>가', game: 'maple' }, b: { name: '나', game: 'tft' } },
+  from: '2026-12-14', to: '2026-12-20', when: { first: '2026-11', last: '2026-12' },
+  period: { met: ['2026-12-19'], best: [], ranks: [], lineup: [{ id: 'a', g: 'maple', v: 5 }, { id: 'b', g: 'lol', v: 2, of: '럭스', ofN: 1 }] }, people: [person('a', '<b>가', 2), person('b', '나', 0)], members: { a: { name: '<b>가', game: 'maple' }, b: { name: '나', game: 'tft' } },
   awards: [{ k: 'duo', ids: ['a', 'b'], v: 5 }], news: [{ key, at: NOW - 3600e3, d: '2026-12-19', k: 'meet', n: 3, ids: ['a', 'b'], best: { ids: ['a'], n: 2 } }],
   talk: { [key]: { reacts: [0, 2, 0, 0, 0, 0], mine: [1], comments: [{ id: 'c'.repeat(12), text: '<i>ㅋㅋ', at: NOW, mine: false }] } }, emojis: ['A', 'B', 'C', 'D', 'E', 'F'], commentMax: 60, canEdit: false, ...more,
 });
@@ -24,15 +25,16 @@ it('시상대, 상, 소식, 표. 이름과 댓글은 글자로만', () => {
   core.state.room = { members: [], games: [{ id: 'maple', count: 2 }] };
   const html = usHome(data(), { talk: 'meet_0123456789ab', draft: {} }, NOW);
   assert.doesNotMatch(html, /<b>가<|<i>ㅋㅋ/);
-  assert.match(html, /u-step p1/);
+  assert.match(html, /<ul class="u-line lead"/);
+  assert.match(html, /메달 2개로 1등/);
+  assert.match(html, /<strong>2판<\/strong><small>롤, 럭스 1판/);
   assert.match(html, /단짝/);
   assert.match(html, /us:rx:meet_0123456789ab:1" aria-pressed="true"/);
   assert.doesNotMatch(html, /지우기/, '남의 댓글은 편집 링크만');
   assert.match(usHome(data({ canEdit: true }), { talk: newsId({ key }) }, NOW), /지우기/);
-  assert.doesNotMatch(usHome(data({ people: [person('a', '가', 0), person('b', '나', 0)], awards: [] }), {}, NOW), /u-step|u-aw/);
+  assert.doesNotMatch(usHome(data({ people: [person('a', '가', 0), person('b', '나', 0)], awards: [] }), {}, NOW), /u-line lead|u-aw/);
   const more = usHome(data({ members: { a: { name: '가', game: 'lol' }, b: { name: '나', game: 'steam' } }, awards: [{ k: 'steam', ids: ['a'], v: 90 }], news: [{ key, at: NOW, d: '2026-12-19', k: 'meet', g: 'lol', n: 3, won: 2, ids: ['a', 'b'] }, { key: key.replace('meet', 'start'), at: NOW, d: '2026-12-19', k: 'start', n: 90, ids: ['a'], who: '<i>게임' }], talk: { [key]: { reacts: [0, 0, 0, 0, 0, 0], mine: [], comments: [] }, [key.replace('meet', 'start')]: { reacts: [0, 0, 0, 0, 0, 0], mine: [], comments: [] } } }), {}, NOW);
-  for (const say of [/같은 편으로 2승 1패/, /&lt;i&gt;게임<\/b> 시작/, /스팀 붙박이/, /u-dot l/, /1\.5시간/]) assert.match(more, say);
-  assert.doesNotMatch(more, /u-dot m"/, '방이 안 하는 게임은 줄이 없음');
+  for (const say of [/같은 편으로 2승 1패/, /&lt;i&gt;게임<\/b> 시작/, /스팀 붙박이/, /1\.5시간/]) assert.match(more, say);
   assert.match(usHome(null, {}), /불러오는 중/);
   assert.match(usHome({ error: true }, {}), /us:retry/);
 });
@@ -72,11 +74,11 @@ it('승급, 상위권 점령, 판 시각', () => {
   const strip = show([meet], { hours });
   assert.equal(strip.match(/<i title="\d+시 \d+판"/g)!.length, 24);
   assert.match(strip, /<i title="22시 40판" class="top" style="--v:1.0">/);
-  assert.match(strip, /<small>지난 7일 롤토체스와 롤, 22시에 40판으로 최다<\/small>/);
+  assert.match(strip, /<small>롤토체스와 롤, 22시에 40판으로 최다<\/small>/);
   assert.doesNotMatch(show([meet]), /u-clock/);
 });
 
-it('지난 메달은 다 보기에, 장비 소식, 묶기 단추, 다섯 명 먼저', () => {
+it('지난 메달은 다 보기에, 장비 소식, 묶기 단추', () => {
   const quiet = { reacts: [0, 0, 0, 0, 0, 0], mine: [], comments: [] };
   const list = [0, 1, 2].map((i) => ({ key: `2026-12-1${9 - i}|crew:medal_${String(i).padStart(12, '0')}||0`, at: NOW - i, d: `2026-12-1${9 - i}`, k: 'medal', ids: ['a'], tft: { ids: ['a'], v: 2 } }));
   const gear = { key: '2026-12-18|crew:gear_0123456789ab||0', at: NOW - 9, d: '2026-12-18', k: 'gear', ids: ['a'], n: 5, lines: ['심장 달성', '<i>띠', '신발 20성'] };
@@ -90,26 +92,8 @@ it('지난 메달은 다 보기에, 장비 소식, 묶기 단추, 다섯 명 먼
   const two = { ...gear, who: '<i>둘째' };
   assert.match(usHome(data({ news: [two], talk: { [gear.key]: quiet } }), {}, NOW), /<p><b>&lt;i&gt;둘째<.b> 심장 달성</, '캐릭터가 둘이면 캐릭터 이름');
 
-  assert.doesNotMatch(shut, /data-key="people"|data-key="board"/);
-  assert.match(usHome(data({ canGroup: true }), {}, NOW), /<h2>지표<\/h2>.*data-key="people" aria-label="같은 사람 묶기"/);
-  const many = data({ people: Array.from({ length: 8 }, (_, i) => person(`p${i}`, `p${i}`, 0)), members: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`p${i}`, { name: `p${i}`, game: 'lol' }])), awards: [], news: [], talk: {} });
-  assert.match(usHome(many, {}, NOW), /class="u-board".*data-key="board" aria-expanded="false">3명 더 보기/s);
-  const six = usHome({ ...many, people: many.people.slice(0, 6) }, {}, NOW);
-  assert.match(six, /class="u-board open"/, '한 명만 남으면 접지 않음');
-  assert.doesNotMatch(six, /data-key="board"/);
-  // 새로 읽은 화면 (빈 ui) 에서도 펼친 그대로
-  const kept = new Map<string, string>(), before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) } });
-  usHome(many, { board: true }, NOW);
-  assert.match(usHome(many, {}, NOW), /class="u-board open".*aria-expanded="true">접기/s);
-  if (before) Object.defineProperty(globalThis, 'sessionStorage', before); else delete (globalThis as any).sessionStorage;
-});
-
-it('안 한 게임은 그 사람 줄에 없음', () => {
-  const html = usHome(data(), {}, NOW), lanes = html.match(/<span class="u-days".*?<\/span>/gs)!;
-  assert.equal(lanes.length, 2);
-  assert.doesNotMatch(lanes[0]!, /class="t"/);
-  assert.match(lanes[0]!, /class="m"/);
+  assert.doesNotMatch(shut, /data-key="people"/);
+  assert.match(usHome(data({ canGroup: true }), {}, NOW), /data-key="people" aria-label="같은 사람 묶기"/);
 });
 
 it('공동 상은 판 수가 저마다라 말하지 않음', () => {
@@ -120,15 +104,41 @@ it('공동 상은 판 수가 저마다라 말하지 않음', () => {
   assert.match(html, /롤 62% 승리/);
 });
 
-it('혼자거나 기록이 없는 방: 0뿐인 열, 쓸 데 없는 범례, 순위 숫자 없음', () => {
+it('혼자거나 기록이 없는 방: 등수도 강조도 없음', () => {
   core.state.room = { members: [], games: [], canEdit: true };
-  const one = usHome(data({ people: [person('a', '가', 0)], awards: [], news: [] }), {}, NOW);
-  assert.doesNotMatch(one, /sort:medal|class="(on )?top"|class="r">1</);
+  const period = { met: [], best: [], ranks: [{ g: 'lol', list: [{ id: 'a', v: 0.5, n: 4, at: null }] }], lineup: [{ id: 'a', g: 'lol', v: 4 }] };
+  const one = usHome(data({ people: [person('a', '가', 3)], awards: [], news: [], period }), {}, NOW);
+  assert.doesNotMatch(one, /class="(top|few)"|u-line lead|1등|같이 놀았음/);
   assert.match(one, /data-key="add"/);
-  const lost = { ...person('a', '가', 0), lol: { games: 2, wins: 0, kda: 3 } };
-  assert.match(usHome(data({ people: [lost], awards: [], news: [] }), {}, NOW), /sort:win/, '두 판 하고 0승은 기록');
-  const idle = { ...person('a', '가', 0), active: 0, days: [{ d: '2026-12-20' }], lol: null, steam: null, exp: null };
-  const none = usHome(data({ people: [idle, { ...idle, id: 'b', members: ['b'] }], awards: [], news: [] }), {}, NOW);
-  assert.match(none, /게임을 하면 여기에 쌓임/);
-  assert.doesNotMatch(none, /<table|u-dot|data-key="add"/);
+  const none = usHome(data({ awards: [], news: [], period: { met: [], best: [], ranks: [], lineup: [] } }), {}, NOW);
+  assert.match(none, /최근 7일 기록 없음/);
+  assert.doesNotMatch(none, /<ul class="u-line|u-best|u-ranks|기록 없음: /);
+});
+
+it('기간: 앞뒤 달, 지난달과 견주기, 달에는 소식 없음', () => {
+  core.state.room = { members: [], games: [] };
+  const show = (when: object, more: object = {}) => usHome(data({ when: { first: '2026-10', last: '2026-12', ...when }, ...more }), {}, NOW);
+  const dec = show({ month: '2026-12', was: 3 });
+  assert.match(dec, /<h1>12월<\/h1>/);
+  assert.match(dec, /11월은 같은 날까지 3일/);
+  assert.match(dec, /p=2026-11" data-key="us:go:앞 달"/);
+  assert.match(dec, /aria-disabled="true" tabindex="-1" data-key="us:go:다음 달"/);
+  assert.doesNotMatch(dec, /<h2>소식|p=2027/);
+  const nov = show({ month: '2026-11', was: 0, partial: true });
+  assert.match(nov, /10월보다 1일 많음<br>달 초 기록이 없는 친구가 있음/);
+  assert.match(nov, /p=2026-12" data-key="us:go:다음 달"/);
+  assert.doesNotMatch(show({ month: '2026-10' }), /p=2026-09|보다/);
+  assert.match(show({ first: '2025-12', month: '2025-12' }), /<small>2025년<\/small> 12월/);
+});
+
+it('큰 숫자와 게임별 순위: 그 게임을 한 사람만, 판이 적으면 등수 없음', () => {
+  core.state.room = { members: [], games: [] };
+  const period = {
+    met: [], lineup: [{ id: 'a', g: 'steam', v: 120, of: '<i>게임', ofN: 90, art: '/img/art/x' }],
+    best: [{ k: 'duo', ids: ['a', 'b'], w: 5, n: 7 }, { k: 'rival', ids: ['b', 'a'], a: 4, b: 1 }, { k: 'long', ids: ['a', 'b'], ms: 6 * 3600e3, d: '2026-12-19', of: ['lol'] }, { k: 'kills', ids: ['b'], v: 31, q: 'aram' }],
+    ranks: [{ g: 'lol', list: [{ id: 'b', v: 0.6, n: 5, at: 1 }, { id: 'a', v: 1, n: 1, at: null }] }, { g: 'steam', list: [{ id: 'a', v: 120, at: null }] }],
+  };
+  const html = usHome(data({ period }), {}, NOW);
+  for (const say of [/71%/, /4 : 1<\/strong><b>나 : &lt;b&gt;가/, /6시간<\/strong><b>19일 토요일/, /31킬<\/strong><b>나, 칼바람/, /class="top"><i>1<\/i><span>나/, /class="few"><i><\/i>/, /기록 없음: 나/, /&lt;i&gt;게임 1\.5시간/]) assert.match(html, say);
+  assert.equal(html.match(/<ol>.*?<\/ol>/gs)!.at(1)!.match(/<li/g)!.length, 1, '스팀을 안 한 사람은 줄이 없음');
 });

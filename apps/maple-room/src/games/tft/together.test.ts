@@ -90,6 +90,6 @@ describe('챔피언 표와 그림 주소', () => {
   });
   it('허용 경로 밖의 Data Dragon 주소는 거절', () => {
     const B = 'https://ddragon.leagueoflegends.com/cdn/';
-    for (const p of ['img/champion/splash/Leona_53.png', 'img/champion/splash/../x_1.jpg', 'img/champion/loading/Leona_0.jpg', '16.24.1/img/tft-champion/a/b.png', '16.24.1/img/tft-regalia/gold.png', 'img/champion/splash/Leona_53.jpg?x=1']) assert.equal(allowedImageUrl(B + p), null, p);
+    for (const p of ['img/champion/splash/Leona_53.png', 'img/champion/splash/../x_1.jpg', 'img/champion/tiles/Leona_0.jpg', '16.24.1/img/tft-champion/a/b.png', '16.24.1/img/tft-regalia/gold.png', 'img/champion/splash/Leona_53.jpg?x=1']) assert.equal(allowedImageUrl(B + p), null, p);
   });
 });
