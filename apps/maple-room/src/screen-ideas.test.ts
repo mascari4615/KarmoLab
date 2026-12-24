@@ -131,8 +131,8 @@ describe('롤', () => {
   });
   it('셋: 열 판부터 많이 한 순. 모인 수: 열다섯 판부터', () => {
     const list = [...many(10, 6, ['a', 'b', 'c']), ...many(15, 9, ['a', 'b', 'c', 'd']), ...many(14, 14, ['a', 'b'])];
-    const all = l.trios(list, people).map((t: any) => [t.all.map((m: any) => m.id).join(''), t.n, t.w]);
-    assert.deepEqual(all, [['abc', 25, 15], ['abd', 15, 9], ['acd', 15, 9], ['bcd', 15, 9]]);
+    const all = l.trios(list, people).map((t: any) => [t.all.map((m: any) => m.id).join('-'), t.n, t.w]);
+    assert.deepEqual(all, [['a-b-c', 25, 15], ['a-b-d', 15, 9], ['a-c-d', 15, 9], ['b-c-d', 15, 9]]);
     assert.deepEqual(l.trios(many(9, 9, ['a', 'b', 'c']), people), []);
     assert.deepEqual(l.partySizes(list), [{ size: 4, n: 15, w: 9 }]);
     const two = home({ together: list }), three = home({ together: list }, { party: '3' });
