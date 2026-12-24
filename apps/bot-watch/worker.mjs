@@ -45,7 +45,8 @@ async function tell(webhook, notice) {
     url.searchParams.set('wait', 'true');
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      // 디스코드는 이 모양의 User-Agent 가 없는 요청을 막을 수 있음 (개발자 문서 Reference)
+      headers: { 'content-type': 'application/json', 'user-agent': 'DiscordBot (bot-watch, 1)' },
       body: JSON.stringify({ username: '벼루 감시', embeds: [embed(notice)], allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(WAIT_MS),
     });
