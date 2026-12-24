@@ -20,7 +20,7 @@
   "workdays.error.endBeforeStart": "The end date comes before the start date.",
   "workdays.out.business": "{n} business days",
   "workdays.list.none": "No days were removed.",
-  "workdays.status.listed": "Every day off is listed below. check it yourself.",
+  "workdays.status.listed": "Every day off is listed below. Check it yourself.",
   "workdays.week.0": "Sun",
   "workdays.week.1": "Mon",
   "workdays.week.2": "Tue",
@@ -72,5 +72,5 @@
   "workdays.holiday.usVeterans": "Veterans Day",
   "workdays.holiday.usThanksgiving": "Thanksgiving",
   "workdays.holiday.usObserved": "Observed holiday",
-  "workdays.warn.noCalendar": "We do not have a holiday calendar for this country yet. only weekends are excluded. You can change the region from the header button."
+  "workdays.warn.noCalendar": "We do not have a holiday calendar for this country yet. Only weekends are excluded. You can change the region from the header button."
 }

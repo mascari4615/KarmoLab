@@ -79,7 +79,7 @@
   "regionwatch.stability.strong": "強 (2秒の中央値、余裕 4%)",
   "regionwatch.hint.capture": "画質とフレームは次の画面共有から。類似度の横の ±N は最近のぶれ幅。",
   "regionwatch.hint.captureRestart": "変更した画質とフレームは共有を止めて再開すると反映されます。",
-  "regionwatch.hint.captureGot": "共有中: {got}. 画質やフレームを変えたら共有を再開してください。",
+  "regionwatch.hint.captureGot": "共有中: {got}。画質やフレームを変えたら共有を再開してください。",
   "regionwatch.label.enabled": "オン",
   "regionwatch.btn.delete": "削除",
   "regionwatch.btn.settings": "設定",

@@ -12,6 +12,6 @@
   "erd.status.ok": "{tables} tables, {links} links",
   "erd.status.drawing": "Drawing...",
   "erd.status.drawn": "Drawn",
-  "erd.status.noPic": "Could not load the drawing library. the mermaid source below still works",
+  "erd.status.noPic": "Could not load the drawing library. The mermaid source below still works",
   "erd.copy.done": "Copied"
 }

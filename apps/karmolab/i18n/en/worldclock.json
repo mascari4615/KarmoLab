@@ -60,5 +60,5 @@
   "worldclock.region.au-west": "Australia (West)",
   "worldclock.region.utc": "Coordinated Universal Time",
   "worldclock.status": "Relative to {city}, {when}, daylight saving is applied automatically.",
-  "worldclock.baseTimeHint": "Reference time. leave empty for now"
+  "worldclock.baseTimeHint": "Reference time. Leave empty for now"
 }

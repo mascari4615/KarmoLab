@@ -17,7 +17,7 @@
   "pdfpagenum.size.large": "Large",
   "pdfpagenum.opt.restart": "Do not count the skipped pages (the body starts at 1)",
   "pdfpagenum.btn.run": "Add the numbers",
-  "pdfpagenum.status.idle": "The file stays in your browser. nothing is uploaded anywhere.",
+  "pdfpagenum.status.idle": "The file stays in your browser. Nothing is uploaded anywhere.",
   "pdfpagenum.stat.numbered": "Pages numbered",
   "pdfpagenum.stat.total": "Total pages",
   "pdfpagenum.stat.first": "First number",

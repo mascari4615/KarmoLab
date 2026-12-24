@@ -40,9 +40,9 @@
   "qrgen.status.made": "{n}文字, {size}×{size} モジュール, 誤り訂正 {level}",
   "qrgen.status.tooLong": "内容が長すぎます。誤り訂正レベルを下げるか、内容を短くしてください。",
   "qrgen.scan.unsupported": "このブラウザでは確認できませんでした（QR 自体はできています）。",
-  "qrgen.scan.ok": "読み取ってみました. きちんと読めます。",
+  "qrgen.scan.ok": "読み取ってみました。きちんと読めます。",
   "qrgen.scan.mismatch": "読めますが内容が違います。ロゴを小さくするか、誤り訂正を H に上げてください。",
-  "qrgen.scan.fail": "作った QR が読めません. ロゴを小さくするか、誤り訂正を H に、色の差を大きくしてください。",
+  "qrgen.scan.fail": "作った QR が読めません。ロゴを小さくするか、誤り訂正を H に、色の差を大きくしてください。",
   "qrgen.copy.done": "QR 画像をコピーしました",
   "qrgen.copy.unsupported": "このブラウザは画像コピーに対応していません。PNG で保存してください。"
 }

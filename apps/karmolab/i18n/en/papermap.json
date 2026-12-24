@@ -8,10 +8,10 @@
   "papermap.map.title": "Standing on {n} papers",
   "papermap.status.idle": "Search for a paper",
   "papermap.status.searching": "Searching...",
-  "papermap.status.hits": "Found {n}. pick one",
+  "papermap.status.hits": "Found {n}. Pick one",
   "papermap.status.none": "Nothing found",
   "papermap.status.loading": "Fetching what it stands on...",
   "papermap.status.norefs": "This paper has no public reference list",
   "papermap.status.done": "Map drawn",
-  "papermap.status.exported": "Exported as a canvas file. open it in KarmoGraph"
+  "papermap.status.exported": "Exported as a canvas file. Open it in KarmoGraph"
 }

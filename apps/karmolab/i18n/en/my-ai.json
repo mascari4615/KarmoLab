@@ -48,7 +48,7 @@
   "my-ai.err.no_snapshot": "No recent usage on record, so the remaining amount is unknown.",
   "my-ai.err.no_signal": "No quota signal in the log.",
   "my-ai.err.http": "Lookup failed ({code})",
-  "my-ai.note.no_percent_api": "x.ai exposes no quota API, so no percentage can be shown. below is what the log recorded.",
+  "my-ai.note.no_percent_api": "x.ai exposes no quota API, so no percentage can be shown. Below is what the log recorded.",
   "my-ai.time.just_now": "just now",
   "my-ai.time.min_ago": "{n} min ago",
   "my-ai.time.hour_ago": "{n} h ago",

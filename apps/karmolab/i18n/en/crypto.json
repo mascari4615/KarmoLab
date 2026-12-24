@@ -48,7 +48,7 @@
   "crypto.keys.label.kind": "Key type",
   "crypto.keys.btn.make": "Generate key pair",
   "crypto.keys.btn.copyPub": "Copy public key",
-  "crypto.keys.label.private": "Private key (PKCS#8 PEM). never share this",
+  "crypto.keys.label.private": "Private key (PKCS#8 PEM). Never share this",
   "crypto.keys.label.public": "Public key (SPKI PEM)",
   "crypto.keys.label.look": "Inspect a PEM (key, certificate or CSR)",
   "crypto.keys.status.idle": "Generate a key or paste a PEM",
@@ -76,5 +76,5 @@
   "crypto.cert.status.chain": "{n} certificates, chained",
   "crypto.cert.status.broken": "⚠ {n} certificates but the chain does not link up (check the order or a missing intermediate)",
   "crypto.cert.status.failed": "Could not read it. {msg}",
-  "crypto.cert.note.local": "Certificates are read inside your browser only. nothing is uploaded."
+  "crypto.cert.note.local": "Certificates are read inside your browser only. Nothing is uploaded."
 }

@@ -4,7 +4,7 @@
   "morse.lang.en": "英数字",
   "morse.lang.ko": "ハングル",
   "morse.label.text": "文字",
-  "morse.label.code": "モールス符号. 文字の間は空白、語の間は /",
+  "morse.label.code": "モールス符号。文字の間は空白、語の間は /",
   "morse.btn.play": "音で聞く",
   "morse.btn.playing": "再生中...",
   "morse.btn.copy": "符号をコピー",

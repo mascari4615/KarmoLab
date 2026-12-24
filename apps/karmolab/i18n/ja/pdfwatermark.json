@@ -12,7 +12,7 @@
   "pdfwatermark.angle.flat": "横",
   "pdfwatermark.angle.upright": "縦",
   "pdfwatermark.btn.run": "透かしを入れてダウンロード",
-  "pdfwatermark.status.idle": "ファイルはブラウザの中だけで扱われます. 文書は送りません。",
+  "pdfwatermark.status.idle": "ファイルはブラウザの中だけで扱われます。文書は送りません。",
   "pdfwatermark.err.canvas": "canvas がありません",
   "pdfwatermark.err.draw": "描画に失敗しました",
   "pdfwatermark.say.loadingLib": "PDF の処理系を読み込んでいます...",
@@ -22,5 +22,5 @@
   "pdfwatermark.file.suffix": "-透かし.pdf",
   "pdfwatermark.say.done": "全ページに文言を重ねてダウンロードしました。",
   "pdfwatermark.err.run": "処理中に問題が起きました: ",
-  "pdfwatermark.say.loaded": "{name}. 文言を書いて入れるを押してください。"
+  "pdfwatermark.say.loaded": "{name}。文言を書いて入れるを押してください。"
 }

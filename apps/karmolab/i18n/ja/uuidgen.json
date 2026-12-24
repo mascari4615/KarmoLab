@@ -8,7 +8,7 @@
   "uuidgen.opt.v7": "UUID v7. 時刻順に並べられる（DB の主キーにおすすめ）",
   "uuidgen.opt.ulid": "ULID. 26文字、時刻順・紛らわしい文字なし",
   "uuidgen.opt.nano": "NanoID. 短い URL 安全な ID",
-  "uuidgen.opt.pw": "パスワード. 紛らわしい文字（0/O、l/1）を除く",
+  "uuidgen.opt.pw": "パスワード。紛らわしい文字（0/O、l/1）を除く",
   "uuidgen.value.count": "10個",
   "uuidgen.value.len": "21文字",
   "uuidgen.unit.count": "個",

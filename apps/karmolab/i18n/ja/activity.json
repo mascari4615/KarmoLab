@@ -45,6 +45,6 @@
   "activity.dur.s": "{s}秒",
   "activity.range.week": "{from} 〜 {to} (週)",
   "activity.range.month": "{ym} (月)",
-  "activity.heat.tip": "{dow} {h}時. {mins}分",
+  "activity.heat.tip": "{dow} {h}時。{mins}分",
   "activity.tab.today": "今日"
 }

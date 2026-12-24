@@ -17,7 +17,7 @@
   "devtool.btn.chain": "この結果で続ける",
   "devtool.preview.fail": "これはプレビューできません",
   "devtool.pasted": "貼り付けたもの",
-  "devtool.tip": "{what} のようです. 緑で示したものが合うはずです",
+  "devtool.tip": "{what} のようです。緑で示したものが合うはずです",
   "devtool.what.plain": "ただの文字",
   "devtool.meta": "{what}, {chars}文字",
   "devtool.part.radix": "進法",

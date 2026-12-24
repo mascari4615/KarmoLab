@@ -16,6 +16,6 @@
   "apitest.status.bad": "Could not read it. {msg}",
   "apitest.status.sending": "Sending...",
   "apitest.status.answered": "{code}, answered in {ms}ms",
-  "apitest.status.blocked": "The other side refuses browser requests (CORS). copy it as curl and run it in a terminal",
-  "apitest.status.mock": "Built mock responses for {n} operations. paste them into your own mock server"
+  "apitest.status.blocked": "The other side refuses browser requests (CORS). Copy it as curl and run it in a terminal",
+  "apitest.status.mock": "Built mock responses for {n} operations. Paste them into your own mock server"
 }

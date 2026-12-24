@@ -16,7 +16,7 @@
   "settings.label.setCopresence": "ほかの人のカーソルを見る",
   "settings.opt.on": "オン",
   "settings.opt.off": "オフ",
-  "settings.t03": "同じ画面を開いている人どうしでカーソルが見えます。切ると自分のも送らず、相手のも描きません。\n                        座標は保存しません. 通り過ぎたカーソルはどこにも残りません。",
+  "settings.t03": "同じ画面を開いている人どうしでカーソルが見えます。切ると自分のも送らず、相手のも描きません。\n                        座標は保存しません。通り過ぎたカーソルはどこにも残りません。",
   "settings.t04": "保存容量の合計",
   "settings.t05": "localStorage (永続)",
   "settings.t06": "sessionStorage (タブを閉じると削除)",
@@ -114,10 +114,10 @@
   "settings.machine.desc": "ソースを置いた場所。部品のビルドや開発サーバーの起動に使います。",
   "settings.machine.pick": "参照",
   "settings.machine.save": "保存",
-  "settings.machine.ok": "確認できました. ビルドと開発サーバーがこのフォルダを使います。",
+  "settings.machine.ok": "確認できました。ビルドと開発サーバーがこのフォルダを使います。",
   "settings.machine.bad": "このフォルダではありません",
   "settings.machine.saving": "確認中...",
-  "settings.machine.nopick": "フォルダ選択を開けませんでした. パスを直接入力してください。",
-  "settings.machine.webonly": "これはデスクトップアプリ専用です. ブラウザにはこのPCのフォルダがありません。",
-  "settings.machine.guessed": "この場所と推測しました. 合っていれば保存を押してください。"
+  "settings.machine.nopick": "フォルダ選択を開けませんでした。パスを直接入力してください。",
+  "settings.machine.webonly": "これはデスクトップアプリ専用です。ブラウザにはこのPCのフォルダがありません。",
+  "settings.machine.guessed": "この場所と推測しました。合っていれば保存を押してください。"
 }

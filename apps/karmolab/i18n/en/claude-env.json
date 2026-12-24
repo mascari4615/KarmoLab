@@ -14,10 +14,10 @@
   "claude-env.t13": "Notification hook (permission request / idle)",
   "claude-env.t14": "Save + run sync",
   "claude-env.t15": "Not available in a web browser. Please open it in the KarmoLab Tauri app.",
-  "claude-env.t16": "AI agent environment. only .wav/.mp3 files",
+  "claude-env.t16": "AI agent environment. Only .wav/.mp3 files",
   "claude-env.t17": "Reading...",
   "claude-env.t18": "Canonical location: ",
-  "claude-env.t19": "read OK. edit, then use [Save + run sync] to write it back. ▶ previews.",
+  "claude-env.t19": "read OK. Edit, then use [Save + run sync] to write it back. ▶ previews.",
   "claude-env.t20": "read failed: ",
   "claude-env.t21": "AI agent environment read failed",
   "claude-env.t22": "Saving + running sync...",
@@ -27,8 +27,8 @@
   "claude-env.t26": "write/sync failed: ",
   "claude-env.t27": "AI agent environment save failed",
   "claude-env.previewFailed": "{name} {mode} preview failed: {why}",
-  "claude-env.noDialog": "{name} cannot pick a file. no Tauri dialog (desktop app only).",
+  "claude-env.noDialog": "{name} cannot pick a file. No Tauri dialog (desktop app only).",
   "claude-env.pickFailed": "{name} file selection failed: {why}",
-  "claude-env.dropIgnored": "{name} drop ignored. only .wav/.mp3: {path}",
+  "claude-env.dropIgnored": "{name} drop ignored. Only .wav/.mp3: {path}",
   "claude-env.tab.panel": "Panel 5"
 }

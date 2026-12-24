@@ -17,5 +17,5 @@
   "sshkey.status.ok": "{n} lines, fingerprints included",
   "sshkey.status.some": "{bad} of {n} lines look wrong",
   "sshkey.status.converted": "Converted to an OpenSSH line",
-  "sshkey.note.local": "Keys are read inside your browser only. nothing is uploaded. The fingerprint is the SHA256:... value you use to pick a line on the server."
+  "sshkey.note.local": "Keys are read inside your browser only. Nothing is uploaded. The fingerprint is the SHA256:... value you use to pick a line on the server."
 }

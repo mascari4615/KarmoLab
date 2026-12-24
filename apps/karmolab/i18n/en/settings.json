@@ -16,7 +16,7 @@
   "settings.label.setCopresence": "Show other cursors",
   "settings.opt.on": "On",
   "settings.opt.off": "Off",
-  "settings.t03": "People looking at the same screen can see each other's cursors. Turn it off and yours is not sent and theirs is not drawn.\n                        Coordinates are never stored. a cursor that has passed leaves nothing anywhere.",
+  "settings.t03": "People looking at the same screen can see each other's cursors. Turn it off and yours is not sent and theirs is not drawn.\n                        Coordinates are never stored. A cursor that has passed leaves nothing anywhere.",
   "settings.t04": "Total storage used",
   "settings.t05": "localStorage (permanent)",
   "settings.t06": "sessionStorage (cleared when the tab closes)",
@@ -114,10 +114,10 @@
   "settings.machine.desc": "Where the source lives. Used to build parts and start dev servers.",
   "settings.machine.pick": "Browse",
   "settings.machine.save": "Save",
-  "settings.machine.ok": "Verified. builds and dev servers use this folder.",
+  "settings.machine.ok": "Verified. Builds and dev servers use this folder.",
   "settings.machine.bad": "Not this folder",
   "settings.machine.saving": "Checking...",
-  "settings.machine.nopick": "Could not open the folder picker. type the path instead.",
-  "settings.machine.webonly": "This is desktop-app only. a browser has no folder on this machine.",
-  "settings.machine.guessed": "Guessed this path. press Save if it is right."
+  "settings.machine.nopick": "Could not open the folder picker. Type the path instead.",
+  "settings.machine.webonly": "This is desktop-app only. A browser has no folder on this machine.",
+  "settings.machine.guessed": "Guessed this path. Press Save if it is right."
 }

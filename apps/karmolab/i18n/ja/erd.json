@@ -12,6 +12,6 @@
   "erd.status.ok": "表 {tables} 個, つながり {links} 個",
   "erd.status.drawing": "描いています...",
   "erd.status.drawn": "描きました",
-  "erd.status.noPic": "描画ライブラリを読み込めませんでした. 下の mermaid はそのまま使えます",
+  "erd.status.noPic": "描画ライブラリを読み込めませんでした。下の mermaid はそのまま使えます",
   "erd.copy.done": "コピーしました"
 }

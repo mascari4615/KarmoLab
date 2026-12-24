@@ -9,5 +9,5 @@
   "livecount.line": "{y}y {mo}mo {d}d {tail}, {days} days, {y}y {mo}mo {d}d {clock}",
   "livecount.left": "left",
   "livecount.past": "gone",
-  "livecount.projected": "about {n}{unit}. a rough guess (days you skipped were multiplied all the same)"
+  "livecount.projected": "about {n}{unit}. A rough guess (days you skipped were multiplied all the same)"
 }

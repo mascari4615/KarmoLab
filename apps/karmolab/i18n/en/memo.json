@@ -6,7 +6,7 @@
   "memo.title.addBtn": "New memo",
   "memo.btn.deleteBtn": "Delete",
   "memo.label.status": "Autosave on",
-  "memo.t01": "Notes on this machine stay on this machine. nothing flows out to the internet, so a closed window is a lost note (export it if it matters)",
+  "memo.t01": "Notes on this machine stay on this machine. Nothing flows out to the internet, so a closed window is a lost note (export it if it matters)",
   "memo.t02": "All memos",
   "memo.t03": "A new memo!",
   "memo.t04": "Delete this memo?",

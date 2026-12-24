@@ -8,7 +8,7 @@
   "dutchpay.hint.format": "書き方: 名前:金額, 名前:金額:分担する人, 名前:金額:人:内容。カンマや円はそのままで大丈夫です。",
   "dutchpay.btn.share": "リンクで共有",
   "dutchpay.btn.copy": "送金リストをコピー",
-  "dutchpay.shared": "リンクをコピーしました. 中身はリンク自体に入っています (サーバーには残りません)",
+  "dutchpay.shared": "リンクをコピーしました。中身はリンク自体に入っています (サーバーには残りません)",
   "dutchpay.copied": "コピーしました",
   "dutchpay.paidOwed": "支払い {paid}, 負担 {owed}",
   "dutchpay.getBack": "{n} 受け取り",

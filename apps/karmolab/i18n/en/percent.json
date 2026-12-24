@@ -16,8 +16,8 @@
   "percent.word.thenExtra": "% off, then another ",
   "percent.word.discount": "% off is?",
   "percent.word.isPctOfOriginal": " is ",
-  "percent.word.thenOriginal": "% of the original. so the original is?",
+  "percent.word.thenOriginal": "% of the original. So the original is?",
   "percent.value.combined": "{price} ({pct}% off in total)",
-  "percent.label.nth": "{sentence}. value {n}",
+  "percent.label.nth": "{sentence}. Value {n}",
   "percent.copy.one": "Copied: {v}"
 }

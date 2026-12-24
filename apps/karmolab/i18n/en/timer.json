@@ -25,7 +25,7 @@
   "timer.status.running": "Running...",
   "timer.status.done": "Time is up!",
   "timer.status.needTime": "Enter a time first.",
-  "timer.status.paused": "Paused. hit Start to carry on.",
+  "timer.status.paused": "Paused. Hit Start to carry on.",
   "timer.status.reset": "Reset.",
   "timer.toast.done": "Timer finished!",
   "timer.notify.title": "KarmoLab timer",

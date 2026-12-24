@@ -1,6 +1,6 @@
 {
   "caseconv.tab": "Convert",
-  "caseconv.label.in": "Names. one conversion per line",
+  "caseconv.label.in": "Names. One conversion per line",
   "caseconv.status.idle": "Whatever style you write in, it splits into words by itself.",
   "caseconv.copy.done": "Copied",
   "caseconv.note.camel": "JavaScript variables and functions",

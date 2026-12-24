@@ -1,6 +1,6 @@
 {
   "caseconv.tab": "変換",
-  "caseconv.label.in": "名前. 複数行なら行ごとに変換します",
+  "caseconv.label.in": "名前。複数行なら行ごとに変換します",
   "caseconv.status.idle": "どの表記法で書いても、自動で単語に分けます。",
   "caseconv.copy.done": "コピーしました",
   "caseconv.note.camel": "JavaScript の変数・関数",
