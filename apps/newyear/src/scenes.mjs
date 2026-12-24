@@ -5,6 +5,8 @@
  *   hit      그 영상에서 자정에 와야 할 순간 (초). 영상마다 직접 잰 값이고, 같은 곡이라도 영상이 바뀌면 다시 재야 함
  *   from     어디서부터 틀지 (초, 기본 0)
  *   measured 잰 방법: frame (화면을 눈으로), audio (소리 크기 변화와 스펙트로그램), caption (공식 자막 시각을 소리로 대조)
+ *   still    기다리는 동안 보일 그림. 없으면 올린 사람의 표지, 1~3 은 유튜브가 뽑은 프레임 (로고와 글씨가 없는 것으로 고름)
+ *   crop, at 영상의 검은 띠를 잘라 낼 배율과 기준점. stillCrop, stillAt 은 그림만 다를 때
  *
  * 공식 자막의 줄 시각은 실제 노래보다 1초까지 이르다. 자막만 보고 hit 을 적지 않음
  * 영상이 지워지거나 다른 사이트 재생이 막히면 `npm run check:live` 가 알려 줌
@@ -28,6 +30,7 @@ export const SCENES = [
     videoId: 'WKGs20VchQs',
     hit: 20.55,
     measured: 'audio',
+    still: 3, stillCrop: 1.36, stillAt: '40% 0',
   },
 
   {
@@ -39,6 +42,7 @@ export const SCENES = [
     videoId: 'I2zBeVtDCPU',
     hit: 44.95,
     measured: 'frame',
+    still: 2,
   },
   {
     id: 'balse',
@@ -49,6 +53,7 @@ export const SCENES = [
     videoId: 'myuPtf2aSDk',
     hit: 17.65,
     measured: 'audio',
+    still: 1, crop: 1.25, at: '0 0',
   },
   {
     id: 'guren-no-yumiya',
@@ -59,6 +64,7 @@ export const SCENES = [
     videoId: '2B6nj38AdD0',
     hit: 77.4,
     measured: 'audio',
+    still: 1, crop: 1.78,
   },
   {
     id: 'kick-back',
@@ -69,6 +75,7 @@ export const SCENES = [
     videoId: 'M2cckDmNLMI',
     hit: 129.65,
     measured: 'frame',
+    still: 2,
   },
   {
     id: 'unravel',
@@ -79,6 +86,7 @@ export const SCENES = [
     videoId: 'Fve_lHIPa-I',
     hit: 64.8,
     measured: 'audio',
+    still: 2, crop: 1.43,
   },
   {
     id: 'cruel-angel',
@@ -89,6 +97,7 @@ export const SCENES = [
     videoId: 'o6wtDPVkKqI',
     hit: 15.95,
     measured: 'audio',
+    still: 1,
   },
   {
     id: 'one-winged-angel',
@@ -99,6 +108,7 @@ export const SCENES = [
     videoId: 'nNms5rOaGlk',
     hit: 81.5,
     measured: 'audio',
+    still: 1, crop: 1.78,
   },
 
   // 영화
@@ -111,6 +121,7 @@ export const SCENES = [
     videoId: 'zWhEgdh0X9c',
     hit: 70.0,
     measured: 'frame',
+    crop: 1.35,
   },
   {
     id: 'i-am-iron-man',
@@ -121,6 +132,7 @@ export const SCENES = [
     videoId: 'TWB31WFomz4',
     hit: 71.55,
     measured: 'frame',
+    crop: 1.35,
   },
   {
     id: 'avengers-assemble',
@@ -131,6 +143,7 @@ export const SCENES = [
     videoId: '4WGMhicoCa8',
     hit: 148.25,
     measured: 'audio',
+    crop: 1.35,
   },
   {
     id: 'death-star',
@@ -141,6 +154,7 @@ export const SCENES = [
     videoId: '_J3EIFYsRVs',
     hit: 118.9,
     measured: 'frame',
+    still: 1,
   },
   {
     id: 'you-shall-not-pass',
@@ -151,6 +165,7 @@ export const SCENES = [
     videoId: 'mJZZNHekEQw',
     hit: 90.45,
     measured: 'frame',
+    crop: 1.35, stillCrop: 1.35,
   },
   {
     id: 'delorean',
@@ -161,6 +176,7 @@ export const SCENES = [
     videoId: 'FWG3Dfss3Jc',
     hit: 52.65,
     measured: 'frame',
+    still: 3, crop: 1.04,
   },
   {
     id: 'happy-trails',
@@ -171,6 +187,7 @@ export const SCENES = [
     videoId: 'cnQEo4bazIo',
     hit: 69.5,
     measured: 'frame',
+    still: 2, crop: 1.35,
   },
 
   // 노래
@@ -183,6 +200,7 @@ export const SCENES = [
     videoId: 'YkADj0TPrJA',
     hit: 196.6,
     measured: 'audio',
+    still: 1, crop: 1.34,
   },
   {
     id: 'final-countdown',
@@ -193,6 +211,7 @@ export const SCENES = [
     videoId: '9jK-NcRmVcw',
     hit: 117.95,
     measured: 'audio',
+    still: 2, crop: 1.35,
   },
   {
     id: 'africa',
@@ -203,6 +222,7 @@ export const SCENES = [
     videoId: 'FTQbiNvZqaY',
     hit: 70.0,
     measured: 'audio',
+    still: 1, crop: 1.39,
   },
   {
     id: 'all-star',
@@ -213,6 +233,7 @@ export const SCENES = [
     videoId: 'L_jWHffIx5E',
     hit: 37.5,
     measured: 'audio',
+    still: 2, crop: 1.15,
   },
   {
     id: 'happy-new-year',
@@ -223,6 +244,7 @@ export const SCENES = [
     videoId: '3Uo0JAUWijM',
     hit: 47.55,
     measured: 'audio',
+    still: 1, crop: 1.24,
   },
   {
     id: 'bring-me-to-life',
@@ -233,6 +255,7 @@ export const SCENES = [
     videoId: '3YxaaGgTQYM',
     hit: 63.8,
     measured: 'audio',
+    still: 1,
   },
   {
     id: 'country-roads',
@@ -243,6 +266,7 @@ export const SCENES = [
     videoId: '1vrEljMfXYo',
     hit: 30.8,
     measured: 'audio',
+    still: 1, crop: 1.78,
   },
   {
     id: 'mr-brightside',
@@ -253,6 +277,7 @@ export const SCENES = [
     videoId: 'gGdGFtwCNBE',
     hit: 20.4,
     measured: 'caption',
+    still: 1, crop: 1.09,
   },
   {
     id: 'dont-stop-me-now',
@@ -263,6 +288,7 @@ export const SCENES = [
     videoId: 'HgzGwKwLmgM',
     hit: 28.05,
     measured: 'audio',
+    still: 2, crop: 1.34,
   },
   {
     id: 'sandstorm',
@@ -273,6 +299,7 @@ export const SCENES = [
     videoId: 'y6120QOlsfU',
     hit: 30.9,
     measured: 'audio',
+    still: 1,
   },
   {
     id: 'ultra-soul',
@@ -283,6 +310,7 @@ export const SCENES = [
     videoId: 'Ujb-ZeX7Mo8',
     hit: 67.05,
     measured: 'audio',
+    still: 2, crop: 1.34,
   },
   {
     id: 'shin-takarajima',
@@ -293,6 +321,7 @@ export const SCENES = [
     videoId: 'LIlZCmETvsY',
     hit: 64.65,
     measured: 'audio',
+    still: 2,
   },
 
   // 새해 첫 곡
@@ -305,6 +334,7 @@ export const SCENES = [
     videoId: '2Q9G6R2hKIQ',
     hit: 71.6,
     measured: 'audio',
+    still: 2,
   },
   {
     id: 'rebel-heart',
@@ -315,6 +345,7 @@ export const SCENES = [
     videoId: 'g36q0ZLvygQ',
     hit: 50.7,
     measured: 'caption',
+    still: 2, crop: 1.22,
   },
   {
     id: 'lucky-girl-syndrome',
@@ -325,5 +356,6 @@ export const SCENES = [
     videoId: 'UCmgGZbfjmk',
     hit: 21.5,
     measured: 'audio',
+    still: 3,
   },
 ];

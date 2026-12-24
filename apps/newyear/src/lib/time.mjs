@@ -80,3 +80,13 @@ export function bestOffset(samples) {
 export function byDeparture(scenes) {
   return [...scenes].sort((a, b) => leadSeconds(b) - leadSeconds(a));
 }
+
+/** 남은 시간. 시:분:초 한 가지 꼴이고 (하루가 넘어도 시간으로) 앞자리가 비면 짧아짐. 0 은 자정에만 오도록 올림 */
+export function countText(ms) {
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h) return `${h}:${pad2(m)}:${pad2(s)}`;
+  return m ? `${m}:${pad2(s)}` : String(s);
+}

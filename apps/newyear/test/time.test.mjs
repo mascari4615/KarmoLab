@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, CELEBRATE_MS } from '../src/lib/time.mjs';
+import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS } from '../src/lib/time.mjs';
 import { parseVideoId, parseMoment, sceneFromHash, hashForScene } from '../src/lib/custom.mjs';
 import { SCENES, KIND_LABEL } from '../src/scenes.mjs';
 
@@ -96,6 +96,14 @@ test('내 영상은 주소 조각으로 오가도 같은 장면', () => {
   assert.equal(hashForScene(scene), '#v=WKGs20VchQs@77.5');
   assert.equal(sceneFromHash('#arrivederci'), null);
   assert.equal(hashForScene({ id: 'arrivederci', kind: 'anime' }), '#arrivederci');
+});
+
+test('남은 시간은 짧아지다가 자정 직전 1 로 끝난다', () => {
+  assert.equal(countText(181 * 3600e3 + 14 * 60e3 + 40e3), '181:14:40');
+  assert.equal(countText(5 * 60e3 + 7e3), '5:07');
+  assert.equal(countText(59.2e3), '1:00');
+  assert.equal(countText(10e3), '10');
+  assert.equal(countText(1), '1');
 });
 
 test('장면 목록의 모양', () => {

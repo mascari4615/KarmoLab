@@ -2,7 +2,8 @@
  * 장면 하나의 유튜브 플레이어. 자정에 scene.hit 이 오도록 재생 자리를 계속 맞춤
  *
  * 맞추는 법: 주기마다 "지금 있어야 할 자리" (expectedPos) 와 실제 자리를 비교해
- * 0.3초 넘게 어긋나면 그 자리로 건너뛴다. 늦게 들어와도, 광고나 버퍼링이 끼어도 같은 식으로 따라잡음
+ * 조금 어긋나면 재생 속도로 따라잡고, 많이 어긋나면 그 자리로 건너뜀. 늦게 들어와도, 광고나 버퍼링이 끼어도 같은 식
+ * 건너뛰기는 되도록 피함: 다시 불러오느라 더 밀리고 유튜브가 제목과 단추를 다시 띄움
  * 실측 (2026-12-24, 데스크톱 Edge): 자정 직전까지 오차 0.08초 유지
  */
 import { expectedPos } from './time.mjs';
@@ -11,14 +12,22 @@ const PRELOAD_SEC = 90; // 출발 이만큼 전에 플레이어를 만듦
 const WARMUP_FROM = 60; // 출발 60~15초 전에 소리 없이 잠깐 틀어 광고와 첫 버퍼링을 미리 치름
 const WARMUP_UNTIL = 15;
 const DRIFT_LIMIT = 0.3;
-const SEEK_GAP_MS = 1500;
+const SEEK_GAP_MS = 2500;
+const GLIDE_LIMIT = 1.5; // 이 안이면 속도로 따라잡음
+const GLIDE_START = 0.12;
+const GLIDE_STOP = 0.04;
+const GLIDE_RATE = 0.25;
+const HUSH_SEC = 6; // 그 순간 앞 이만큼은 크게 어긋났을 때만 건너뜀. 다시 불러오다 순간을 놓치지 않게
+const HUSH_LIMIT = 3;
+const REOPEN_MS = 5000;
 const MAX_RETRIES = 3;
 const RETRY_GAP_MS = 1500;
-const SEEK_AHEAD = 0.1; // 건너뛴 뒤 다시 돌기까지 걸리는 시간만큼 앞을 겨눔
+const SEEK_AHEAD = 0.1; // 건너뛴 뒤 다시 돌기까지 걸리는 시간만큼 앞을 겨눔. 모자랐으면 그만큼 늘림
+const SEEK_AHEAD_MAX = 4;
 const READY_TIMEOUT_MS = 20000; // 영상 틀이 이 안에 안 서면 막힌 것으로 봄
 const BLOCK_WAIT_MS = 3000; // 소리 있는 재생이 이만큼 안 걸리면 소리를 끄고 재생부터 함
 const RELEASE_SEC = 120; // 출발이 이보다 멀어지면 (자정 1시간 뒤 다음 해로 넘어갈 때) 플레이어를 놓음
-export const YT_DOWN = '유튜브를 불러오지 못했습니다. 광고 차단기나 회사 네트워크가 막았을 수 있습니다. 풀고 새로고침해 주세요';
+export const YT_DOWN = '유튜브를 불러오지 못했습니다. 광고 차단기나 회사 네트워크가 막았을 수 있습니다. 풀리면 저절로 이어집니다';
 
 let apiPromise = null;
 /** 유튜브 IFrame API 를 한 번만 싣는다 */
@@ -68,6 +77,8 @@ export class ScenePlayer {
     this.warmed = false;
     this.warming = false;
     this.lastSeek = 0;
+    this.ahead = SEEK_AHEAD;
+    this.rate = 1;
     this.blockedSince = 0;
     this.forcedMute = false;
     this.error = null;
@@ -117,6 +128,7 @@ export class ScenePlayer {
         events: {
           onReady: () => {
             this.ready = true;
+            this.fatal = false;
             // 조작을 끈 플레이어라 Tab 이 틀 안에서 헤매지 않게 함
             try {
               this.player.getIframe().tabIndex = -1;
@@ -128,9 +140,7 @@ export class ScenePlayer {
         },
       });
     } catch (err) {
-      this.error = err.message;
-      this.fatal = true;
-      this.phase = 'error';
+      this.reopenLater();
     } finally {
       this.creating = false;
     }
@@ -151,6 +161,7 @@ export class ScenePlayer {
       }
       this.player = null;
       this.ready = false;
+      this.rate = 1;
       this.warming = false;
       this.warmed = true;
       this.phase = 'buffering';
@@ -158,6 +169,14 @@ export class ScenePlayer {
     }
     this.error = ERROR_TEXT[code] || `재생 오류 (${code})`;
     this.phase = 'error';
+  }
+
+  /** 유튜브가 답이 없음. 알리되 (fatal) 포기하지 않고 간격을 두고 다시 엶 */
+  reopenLater() {
+    this.release();
+    this.fatal = true;
+    this.phase = 'error';
+    this.retryAt = performance.now() + REOPEN_MS;
   }
 
   /** 주기마다 부른다 (200ms 안팎) */
@@ -179,9 +198,7 @@ export class ScenePlayer {
     }
     if (!this.ready) {
       if (performance.now() - this.createdAt > READY_TIMEOUT_MS) {
-        this.error = YT_DOWN;
-        this.fatal = true;
-        this.phase = 'error';
+        this.reopenLater();
       }
       return;
     }
@@ -244,15 +261,37 @@ export class ScenePlayer {
       return;
     }
     this.blockedSince = 0;
+    if (state === PLAYING && !this.captionsOff) {
+      // 유튜브 자막이 화면을 덮지 않게. 계정 설정에 따라 저절로 켜지기도 함
+      this.captionsOff = true;
+      p.unloadModule?.('captions');
+    }
     this.phase = state === BUFFERING ? 'buffering' : 'playing';
     const drift = p.getCurrentTime() - pos;
     this.drift = drift;
     // 그 순간이 지난 뒤에는 크게 어긋났을 때만 손댄다 (여운을 끊지 않게)
     const limit = pos > this.scene.hit + 2 ? 3 : DRIFT_LIMIT;
-    if (state === PLAYING && Math.abs(drift) > limit && now - this.lastSeek > SEEK_GAP_MS) {
-      this.lastSeek = now;
-      p.seekTo(pos + SEEK_AHEAD, true);
+    if (state !== PLAYING) return;
+    const off = Math.abs(drift);
+    const left = this.scene.hit - pos;
+    const hush = left > -2 && left < HUSH_SEC;
+    if (off <= (hush ? HUSH_LIMIT : GLIDE_LIMIT)) {
+      if (off < GLIDE_STOP || (this.rate === 1 && off < GLIDE_START)) this.setRate(1);
+      else this.setRate(drift < 0 ? 1 + GLIDE_RATE : 1 - GLIDE_RATE);
+      return;
     }
+    this.setRate(1);
+    if (off > limit && now - this.lastSeek > SEEK_GAP_MS) {
+      if (this.lastSeek) this.ahead = Math.max(SEEK_AHEAD, Math.min(SEEK_AHEAD_MAX, this.ahead - drift));
+      this.lastSeek = now;
+      p.seekTo(pos + this.ahead, true);
+    }
+  }
+
+  setRate(rate) {
+    if (this.rate === rate) return;
+    this.rate = rate;
+    this.player.setPlaybackRate(rate);
   }
 
   finishWarmup() {
@@ -283,7 +322,7 @@ export class ScenePlayer {
   /** 플레이어를 놓고 처음 상태로. 출발이 다시 가까워지면 새로 만든다 */
   release() {
     try {
-      this.player.destroy();
+      this.player?.destroy();
     } catch {
       /* 이미 떼어진 플레이어 */
     }
@@ -291,6 +330,7 @@ export class ScenePlayer {
     this.ready = false;
     this.warmed = false;
     this.warming = false;
+    this.rate = 1;
     this.drift = null;
     this.phase = 'far';
     this.host.replaceChildren();

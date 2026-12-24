@@ -1,20 +1,23 @@
 /**
  * 올해의 막차. 화면 조립과 상태.
- * 시각 계산은 lib/time.mjs, 재생 맞추기는 lib/player.mjs, 시계 보정은 lib/clock.mjs, 장면 목록은 scenes.mjs.
+ * 넓은 맵에 화면들이 놓여 있고 끌고 확대하며 돌아다님. 화면마다 제 출발 시각에 재생하고, 소리는 창 한가운데 있는 화면에서
+ * 시각 계산 lib/time.mjs, 맵 자리 lib/map.mjs, 끌기와 확대 lib/camera.mjs, 재생 맞추기 lib/player.mjs,
+ * 커서와 채팅 lib/together.mjs (방은 worker/), 시계 보정 lib/clock.mjs
  */
-import { SCENES, KIND_LABEL } from './scenes.mjs';
-import { targetFor, departAt, expectedPos, leadSeconds, parts, pad2, clockText, spanText, byDeparture } from './lib/time.mjs';
+import { SCENES } from './scenes.mjs';
+import { targetFor, countText } from './lib/time.mjs';
+import { slots, mineSlots, boundsOf, distanceTo, inView, toMap, fit } from './lib/map.mjs';
+import { createCamera } from './lib/camera.mjs';
+import { joinRoom, createCursors, createFlow } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi, YT_DOWN } from './lib/player.mjs';
 import { measureClock } from './lib/clock.mjs';
-import { createFireworks } from './lib/fx.mjs';
 import { parseVideoId, parseMoment, sceneFromHash, hashForScene } from './lib/custom.mjs';
 
 const $ = (id) => document.getElementById(id);
 const store = {
   read(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
+      return JSON.parse(localStorage.getItem(key)) ?? fallback;
     } catch {
       return fallback;
     }
@@ -23,498 +26,607 @@ const store = {
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch {
-      /* 저장 못 해도 이번 방문은 그대로 돈다 */
+      /* 저장 못 해도 이번 방문은 그대로 진행 */
     }
   },
 };
 
 const REHEARSAL_MS = 30000;
-const REHEARSAL_AFTER_MS = 25000; // 리허설의 자정 뒤 이만큼 보여 주고 진짜 카운트다운으로 복귀
-const REHEARSAL_GUARD_MS = 3 * 60 * 1000; // 진짜 자정이 이 안이면 리허설을 하지 않음
-const MAX_WALL = 3;
+const REHEARSAL_AFTER_MS = 25000; // 미리 보기의 자정 뒤 이만큼 보여 주고 진짜 카운트다운으로 복귀
+const REHEARSAL_GUARD_MS = 3 * 60 * 1000; // 진짜 자정이 이 안이면 미리 보기 안 함
+const NARROW_PX = 700;
+const IDLE_MS = 2500;
+const STALL_MS = 1200;
+const TITLE_SEC = 3; // 재생을 시작하면 유튜브가 제목을 띄우는 시간. 그동안 그림으로 덮음
+// 동시에 재생하는 화면 수. 24코어 데스크톱 실측은 4개든 30개든 22~31fps 라 제한 없음. 중간과 약한 기기의 수는 재지 않은 어림값
+const LIVE_STRONG = Infinity;
+const LIVE_MID = 12;
+const LIVE_WEAK = 6;
+const LIVE_NARROW = 3;
+const LIVE_MIN = 3;
+const OPEN_FILL = 0.46; // 처음 볼 때 첫 화면이 창에서 차지하는 몫. 이웃이 걸쳐 보여 끌 수 있음이 드러나게
+const NEAR_FILL = 0.94;
+const CHAT_ROOM = 84; // 전체 보기에서 채팅 칸이 아랫줄을 가리지 않게 비우는 높이
+const SLOW_FPS = 15;
+const THROTTLED_FPS = 5; // 이보다 낮으면 부하가 아니라 가려진 창을 브라우저가 늦춘 것
+
 const asList = (v) => (Array.isArray(v) ? v : []);
 const asMap = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const cores = navigator.hardwareConcurrency || 8;
+const weak = cores <= 4 || (navigator.deviceMemory || 8) <= 4;
 
 const state = {
   offset: 0,
+  clockFine: false,
   rehearsalAt: null,
   soundOn: false,
-  selectedId: null,
-  pinned: asList(store.read('newyear.pinned', [])),
+  focusId: SCENES[0].id,
+  /** 다가가 있는 화면. 손으로 움직이면 풀림 */
+  at: null,
+  others: store.read('newyear.others', true) !== false,
+  liveMax: weak ? LIVE_WEAK : cores < 12 ? LIVE_MID : LIVE_STRONG,
   nudges: asMap(store.read('newyear.nudge', {})),
   custom: asList(store.read('newyear.custom', [])).filter((s) => s && s.id && s.videoId),
+  arrived: null,
   ytDown: false,
-  clockFine: false,
-  filter: 'all',
-  arrived: false,
 };
 
-let mainPlayer = null;
-let wallPlayers = [];
+/** @type {{ scene: object, el: HTMLElement, rect: object, player: ScenePlayer | null, playingSince: number, stalledSince: number }[]} */
+let tiles = [];
 let wakeLock = null;
-let wantAwake = false;
-const fireworks = createFireworks($('fireworks'));
+let idleTimer = 0;
+let camera = null;
+let room = null;
+let pointer = null; // 맵 위 내 커서의 창 좌표
+let before = null; // 다가가기 전에 보던 곳
+const cursors = createCursors($('cursors'));
+const flow = createFlow($('flow'));
 
 const now = () => Date.now() + state.offset;
 const realTarget = () => targetFor(now());
 const target = () => state.rehearsalAt ?? realTarget().at;
-const allScenes = () => [...SCENES, ...state.custom];
-const sceneById = (id) => allScenes().find((s) => s.id === id);
 const nudgeOf = (id) => state.nudges[id] || 0;
-const kindLabel = (kind) => KIND_LABEL[kind] || '내 영상';
+const narrow = () => window.innerWidth < NARROW_PX;
+const focusTile = () => tiles.find((t) => t.scene.id === state.focusId);
+const say = (text) => {
+  if ($('status').textContent !== text) $('status').textContent = text;
+};
+const label = (el, text) => {
+  el.setAttribute('aria-label', text);
+  el.title = text;
+};
+const shake = (el) => {
+  el.classList.add('nope');
+  setTimeout(() => el.classList.remove('nope'), 700);
+};
 
-function envFor(scene, audible) {
-  return { now, target, nudge: () => nudgeOf(scene.id), audible };
-}
+/* ---------- 숫자 ---------- */
 
-/* ---------- 카운트다운 ---------- */
-
-const shown = {};
-function setText(id, value) {
-  if (shown[id] === value) return;
-  shown[id] = value;
-  $(id).textContent = value;
-}
-
+let shownCount = '';
 function renderCount() {
   const left = target() - now();
-  const year = realTarget().year;
+  const { year } = realTarget();
   const arrived = left <= 0;
   if (arrived !== state.arrived) {
     state.arrived = arrived;
     document.body.classList.toggle('dawn', arrived);
-    if (arrived) fireworks.fire(state.rehearsalAt ? 12 : 45);
-    else fireworks.stop();
+    $('headline').textContent = arrived ? `${year}년입니다. 새해 복 많이 받으세요` : `${year}년까지 남은 시간`;
   }
-  if (arrived) {
-    setText('headline', state.rehearsalAt ? '리허설의 자정입니다. 곧 진짜 카운트다운으로 돌아갑니다' : `${year}년입니다. 새해 복 많이 받으세요`);
-    document.body.classList.remove('last-minute', 'last-ten');
-    return;
-  }
-  setText('headline', state.rehearsalAt ? '리허설: 자정까지' : `${year}년까지`);
-  const p = parts(left);
-  document.body.classList.toggle('last-minute', p.totalSeconds < 60);
-  document.body.classList.toggle('last-ten', p.totalSeconds < 10);
-  $('u-days').hidden = p.days === 0;
-  setText('d-days', String(p.days));
-  setText('d-hours', pad2(p.hours));
-  setText('d-minutes', pad2(p.minutes));
-  setText('d-seconds', pad2(p.seconds));
-  setText('d-tenths', p.totalSeconds < 60 ? `.${p.tenths}` : '');
+  const text = arrived ? String(year) : countText(left);
+  if (text === shownCount) return;
+  shownCount = text;
+  $('count').textContent = text;
+}
+
+/** 화면이 버벅이면 재생하는 화면 수를 스스로 줄임. 잠깐 튄 것은 넘기고 두 번 이어지면 */
+const pace = { frames: 0, since: performance.now(), slow: 0 };
+function watchPace() {
+  pace.frames += 1;
+  const t = performance.now();
+  if (t - pace.since < 2000) return;
+  const fps = (pace.frames * 1000) / (t - pace.since);
+  pace.frames = 0;
+  pace.since = t;
+  const playing = tiles.filter((x) => x.playingSince).length;
+  pace.slow = document.visibilityState === 'visible' && fps < SLOW_FPS && fps > THROTTLED_FPS && playing > LIVE_MIN ? pace.slow + 1 : 0;
+  if (pace.slow < 2) return;
+  pace.slow = 0;
+  state.liveMax = Math.max(LIVE_MIN, Math.min(state.liveMax, playing) - 3);
+  syncPlayers();
 }
 
 function frame() {
-  renderCount();
+  // 다음 화면을 먼저 예약. 아래에서 오류가 한 번 나도 숫자가 멈추지 않게
   requestAnimationFrame(frame);
+  renderCount();
+  watchPace();
+  if (state.others) cursors.draw(camera.get(), camera.view());
 }
 
-/* ---------- 시각표 ---------- */
+/* ---------- 화면들 ---------- */
 
-function rowState(scene) {
-  const pos = expectedPos(target(), now(), scene, nudgeOf(scene.id));
-  const from = scene.from || 0;
-  if (pos < from) {
-    const wait = from - pos;
-    if (wait < 3600) return { key: 'soon', text: `출발까지 ${spanText(wait)}` };
-    return { key: 'far', text: `자정 ${spanText(leadSeconds(scene))} 전 출발` };
+/** 유튜브가 뽑아 둔 정지 그림. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임 */
+function setStill(img, scene) {
+  const n = scene.still || '';
+  const small = `https://i.ytimg.com/vi/${scene.videoId}/mq${n || 'default'}.jpg`;
+  img.src = narrow() ? `https://i.ytimg.com/vi/${scene.videoId}/sd${n || 'default'}.jpg` : `https://i.ytimg.com/vi/${scene.videoId}/maxres${n || 'default'}.jpg`;
+  // 큰 그림이 없으면 유튜브는 120px 짜리 빈 그림이나 404 를 줌. 640px, 320px 순서로 내려감
+  const smaller = narrow() ? [small] : [`https://i.ytimg.com/vi/${scene.videoId}/sd${n || 'default'}.jpg`, small];
+  const next = () => {
+    const src = smaller.shift();
+    if (src && img.src !== src) img.src = src;
+  };
+  img.addEventListener('load', () => img.naturalWidth <= 120 && next());
+  img.addEventListener('error', next);
+}
+
+function makeTile(scene) {
+  const el = document.createElement('div');
+  el.className = 'tile';
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  el.dataset.id = scene.id;
+  el.setAttribute('aria-label', scene.work ? `${scene.title}, ${scene.work}` : scene.title);
+  if (scene.crop) el.style.setProperty('--crop', scene.crop);
+  if (scene.at) el.style.setProperty('--at', scene.at);
+  const stillCrop = scene.stillCrop ?? (scene.still ? scene.crop : 1);
+  if (stillCrop) el.style.setProperty('--still-crop', stillCrop);
+  if (scene.stillAt || scene.at) el.style.setProperty('--still-at', scene.stillAt || scene.at);
+  const player = document.createElement('span');
+  player.className = 'tile-player';
+  const still = document.createElement('img');
+  still.className = 'tile-still';
+  still.alt = '';
+  still.draggable = false;
+  setStill(still, scene);
+  el.append(player, still);
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    tap(el);
+  });
+  // 키보드로 옮겨 다니면 맵도 따라감
+  el.addEventListener('focus', () => {
+    if (!el.matches(':focus-visible') || state.at === scene.id) return;
+    letGo();
+    camera.flyTo(rectOf(scene.id), OPEN_FILL);
+  });
+  return el;
+}
+
+const rectOf = (id) => tiles.find((t) => t.scene.id === id).rect;
+const mapBounds = () => boundsOf(tiles.map((t) => t.rect));
+
+/** 장면 목록대로 맵을 채움. 앞에 적힌 장면일수록 가운데. 내 영상은 덩이 아래 따로 */
+function buildMap() {
+  const scenes = [...SCENES, ...state.custom];
+  const rects = [...slots(SCENES.length), ...mineSlots(state.custom.length)];
+  for (const t of tiles) {
+    if (scenes.some((s) => s.id === t.scene.id)) continue;
+    if (t.player) t.player.destroy();
+    t.el.remove();
   }
-  if (pos < scene.hit) return { key: 'going', text: '가는 중' };
-  return { key: 'arrived', text: '도착' };
+  tiles = scenes.map((scene, i) => {
+    const rect = rects[i];
+    let t = tiles.find((x) => x.scene.id === scene.id);
+    if (!t) {
+      t = { scene, el: makeTile(scene), rect, player: null, playingSince: 0, stalledSince: 0 };
+      $('world').append(t.el);
+    }
+    t.rect = rect;
+    t.el.style.left = `${rect.x}px`;
+    t.el.style.top = `${rect.y}px`;
+    return t;
+  });
 }
 
-function buildFilters() {
-  const kinds = ['all', ...new Set(allScenes().map((s) => s.kind))];
-  $('filters').replaceChildren(
-    ...kinds.map((kind) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip';
-      b.textContent = kind === 'all' ? '전체' : kindLabel(kind);
-      b.setAttribute('aria-pressed', String(state.filter === kind));
-      b.dataset.kind = kind;
-      b.addEventListener('click', () => {
-        state.filter = kind;
-        for (const chip of $('filters').children) chip.setAttribute('aria-pressed', String(chip.dataset.kind === kind));
-        buildRows();
+const liveLimit = () => (narrow() ? Math.min(LIVE_NARROW, state.liveMax) : state.liveMax);
+
+/** 창에 보이는 화면만, 한가운데서 가까운 것부터 재생. 안 보이는 것까지 틀면 보이는 것이 밀림 */
+function syncPlayers({ force = false } = {}) {
+  const cam = camera.get();
+  const view = camera.view();
+  const seen = tiles.filter((t) => inView(cam, view, t.rect));
+  const want = new Set(seen.sort((a, b) => distanceTo(cam, a.rect) - distanceTo(cam, b.rect)).slice(0, liveLimit()));
+  for (const t of tiles) {
+    if (t.player && (force || !want.has(t))) {
+      t.player.destroy();
+      t.player = null;
+      t.playingSince = 0;
+      t.el.classList.remove('live');
+    }
+    if (want.has(t) && !t.player) {
+      const { scene } = t;
+      t.player = new ScenePlayer(t.el.querySelector('.tile-player'), scene, {
+        now,
+        target,
+        nudge: () => nudgeOf(scene.id),
+        audible: () => state.soundOn && state.focusId === scene.id,
       });
-      return b;
-    }),
-  );
-}
-
-function buildRows() {
-  const list = byDeparture(allScenes().filter((s) => state.filter === 'all' || s.kind === state.filter));
-  $('rows').replaceChildren(
-    ...list.map((scene) => {
-      const li = document.createElement('li');
-      li.className = 'row';
-      li.dataset.id = scene.id;
-
-      const pick = document.createElement('button');
-      pick.type = 'button';
-      pick.className = 'row-pick';
-      pick.setAttribute('aria-current', String(scene.id === state.selectedId));
-      pick.innerHTML = `
-        <span class="row-time"></span>
-        <img class="row-thumb" alt="" loading="lazy" width="96" height="54">
-        <span class="row-text"><span class="row-title"></span><span class="row-moment"></span></span>
-        <span class="row-state"></span>`;
-      pick.querySelector('.row-thumb').src = `https://i.ytimg.com/vi/${scene.videoId}/mqdefault.jpg`;
-      pick.querySelector('.row-title').textContent = scene.title;
-      pick.querySelector('.row-moment').textContent = `${kindLabel(scene.kind)}, ${scene.moment}`;
-      pick.addEventListener('click', () => select(scene.id));
-
-      const pin = document.createElement('button');
-      pin.type = 'button';
-      pin.className = 'row-pin';
-      const pinned = state.pinned.includes(scene.id);
-      pin.textContent = pinned ? '같이 트는 중' : '같이 틀기';
-      pin.setAttribute('aria-pressed', String(pinned));
-      pin.addEventListener('click', () => togglePin(scene.id));
-
-      li.append(pick, pin);
-      if (scene.kind === 'mine') {
-        const drop = document.createElement('button');
-        drop.type = 'button';
-        drop.className = 'row-pin row-drop';
-        drop.textContent = '빼기';
-        drop.addEventListener('click', () => removeCustom(scene.id));
-        li.append(drop);
-      }
-      return li;
-    }),
-  );
-  refreshRows();
-}
-
-function refreshRows() {
-  for (const li of $('rows').children) {
-    const scene = sceneById(li.dataset.id);
-    if (!scene) continue;
-    const st = rowState(scene);
-    li.dataset.state = st.key;
-    li.querySelector('.row-time').textContent = clockText(departAt(realTarget().at, scene, nudgeOf(scene.id)));
-    li.querySelector('.row-state').textContent = st.text;
-  }
-}
-
-/* ---------- 무대 ---------- */
-
-/**
- * 큰 화면과 같이 트는 타일을 지금 상태에 맞춘다. 이미 돌고 있는 것은 건드리지 않음
- * (같이 틀기 하나를 눌렀다고 재생 중인 화면까지 다시 불러오지 않게). force 는 자정 기준이 바뀌었을 때
- */
-function resetPlayers({ force = false } = {}) {
-  const scene = sceneById(state.selectedId);
-  if (force || !mainPlayer || mainPlayer.scene.id !== scene.id) {
-    if (mainPlayer) mainPlayer.destroy();
-    mainPlayer = new ScenePlayer($('player'), scene, envFor(scene, () => state.soundOn));
-  }
-
-  const others = state.pinned.map(sceneById).filter((s) => s && s.id !== scene.id).slice(0, MAX_WALL);
-  const keep = [];
-  for (const w of wallPlayers) {
-    if (!force && others.some((s) => s.id === w.scene.id)) keep.push(w);
-    else {
-      w.player.destroy();
-      w.tile.remove();
     }
   }
-  wallPlayers = keep;
-  for (const s of others) {
-    if (wallPlayers.some((w) => w.scene.id === s.id)) continue;
-    const tile = document.createElement('button');
-    tile.type = 'button';
-    tile.className = 'tile';
-    tile.title = `${s.title} 을 큰 화면으로`;
-    tile.innerHTML = '<span class="tile-screen"><span class="tile-player"></span></span><span class="tile-name"></span>';
-    tile.querySelector('.tile-name').textContent = s.title;
-    tile.addEventListener('click', () => swapIn(s.id));
-    $('wall-grid').append(tile);
-    wallPlayers.push({ scene: s, tile, player: new ScenePlayer(tile.querySelector('.tile-player'), s, envFor(s, () => false)) });
-  }
-  $('wall').hidden = wallPlayers.length === 0;
 }
 
-/** 타일을 큰 화면으로 올리고, 큰 화면에 있던 장면은 그 자리 타일로 내린다 */
-function swapIn(id) {
-  const prev = state.selectedId;
-  const i = state.pinned.indexOf(id);
-  if (i >= 0 && !state.pinned.includes(prev)) state.pinned[i] = prev;
-  store.write('newyear.pinned', state.pinned);
-  buildRows();
-  select(id);
+function moveCamera(cam) {
+  const v = camera.view();
+  $('world').style.transform = `translate(${v.w / 2}px, ${v.h / 2}px) scale(${cam.z}) translate(${-cam.x}px, ${-cam.y}px)`;
+  shareCursor();
 }
 
-function renderStageInfo() {
-  const scene = sceneById(state.selectedId);
-  $('stage-kind').textContent = scene.work ? `${kindLabel(scene.kind)}, ${scene.work}` : kindLabel(scene.kind);
-  $('stage-title').textContent = scene.title;
-  $('stage-moment').textContent = `자정에 오는 순간: ${scene.moment}`;
-  $('cover-img').src = `https://i.ytimg.com/vi/${scene.videoId}/hqdefault.jpg`;
-  const n = nudgeOf(scene.id);
-  $('nudge-value').textContent = n === 0 ? '조정 없음' : `${Math.abs(n).toFixed(1)}초 ${n > 0 ? '일찍' : '늦게'}`;
-  const depart = departAt(realTarget().at, scene, n);
-  const fromText = scene.from ? `${spanText(scene.from)} 지점부터` : '처음부터';
-  $('manual-text').textContent = state.rehearsalAt
-    ? `지금은 리허설입니다. 진짜 출발 시각은 ${clockText(depart)} 입니다.`
-    : `직접 틀려면 ${clockText(depart)} 에 ${fromText} 재생하세요.`;
+/** 맵이 멈추면 가운데 화면으로 소리를 옮기고 재생 자리를 다시 나눔 */
+function settle(cam) {
+  const world = $('world');
+  world.style.setProperty('--px', 1 / cam.z);
+  // 작게 보이면 영상 틀도 작게. 유튜브가 틀 크기를 보고 화질을 고르므로 여럿을 틀 때 가벼워짐
+  world.style.setProperty('--frame', cam.z < 0.35 ? 0.4 : cam.z < 0.8 ? 0.7 : 1);
+  const near = tiles.reduce((a, b) => (distanceTo(cam, b.rect) < distanceTo(cam, a.rect) ? b : a));
+  state.focusId = near.scene.id;
+  syncPlayers();
+  markAudible();
+  if (state.soundOn) near.player?.retrySound();
 }
 
-function renderStageStatus() {
-  const scene = sceneById(state.selectedId);
-  const p = mainPlayer;
-  const depart = departAt(target(), scene, nudgeOf(scene.id));
-  const wait = (depart - now()) / 1000;
-  const cover = $('cover');
-  const showCover = p.phase === 'far' || p.phase === 'waiting' || p.phase === 'error' || p.phase === 'ended';
-  cover.hidden = !showCover;
-  let status = '';
-  if (p.phase === 'error' || (state.ytDown && p.phase === 'far')) {
-    const fatal = p.fatal || state.ytDown;
-    const reason = p.error || YT_DOWN;
-    $('cover-when').textContent = fatal ? '유튜브가 막혀 있습니다' : '이 영상은 지금 틀 수 없습니다';
-    $('cover-left').textContent = fatal ? '' : reason;
-    status = fatal ? `${reason}.` : `${reason}. 시각표에서 다른 장면을 고르세요.`;
-  } else if (p.phase === 'ended') {
-    // 짧은 장면은 그 순간 몇 초 뒤에 끝난다. 실패처럼 읽히지 않게 적음
-    $('cover-when').textContent = state.arrived ? '무사히 도착했습니다' : '영상이 끝났습니다';
-    $('cover-left').textContent = '';
-    status = '이 장면은 끝까지 갔습니다. 시각표에서 아직 가는 중인 장면을 고르면 이어서 나옵니다.';
-  } else if (showCover) {
-    $('cover-when').textContent = `${clockText(depart)} 출발`;
-    $('cover-left').textContent = wait > 86400 ? `${Math.floor(wait / 86400)}일 뒤` : `출발까지 ${wait >= 3600 ? `${Math.floor(wait / 3600)}시간 ${Math.floor((wait % 3600) / 60)}분` : spanText(wait)}`;
-    status = p.phase === 'waiting' ? '영상을 미리 불러왔습니다. 출발 시각에 알아서 재생합니다.' : '출발 시각에 알아서 재생합니다. 이 창을 열어 두세요.';
-  } else if (p.phase === 'buffering') {
-    status = '영상을 불러오는 중입니다.';
-  } else {
-    // 숫자가 눈에 거슬리게 흔들리지 않도록 0.1초 단위로만 적음
-    const off = p.drift == null ? null : Math.abs(p.drift);
-    const sync = off == null ? '' : off < 0.15 ? ' 자정에 맞춰 가고 있습니다.' : ` 자정 기준에서 ${off.toFixed(1)}초 어긋나 맞추는 중입니다.`;
-    status = `재생 중.${sync}`;
-  }
-  if (!state.ytDown && (!showCover || p.phase === 'far' || p.phase === 'waiting')) {
-    if (p.forcedMute) status += ' 브라우저가 소리를 막았습니다. 소리 켜기를 한 번 눌러 주세요.';
-    else if (!state.soundOn) status += ' 지금은 소리가 꺼져 있습니다.';
-  }
-  setText('stage-status', status);
+function markAudible() {
+  for (const t of tiles) t.el.classList.toggle('audible', state.soundOn && t.scene.id === state.focusId);
+}
+
+function shareCursor() {
+  if (room && pointer && state.others) room.move(toMap(camera.get(), camera.view(), pointer));
 }
 
 function tick() {
+  // 화면 갱신이 멈춘 브라우저에서도 숫자와 자정 전환은 이 박자로 넘어감
+  renderCount();
   if (state.rehearsalAt) {
     const real = realTarget().at - now();
-    // 리허설을 켜 둔 채 잊어도 진짜 자정을 놓치지 않게 스스로 종료
+    // 미리 보기를 켜 둔 채 잊어도 진짜 자정을 놓치지 않게 스스로 종료
     if (now() > state.rehearsalAt + REHEARSAL_AFTER_MS || (real > 0 && real < REHEARSAL_GUARD_MS)) setRehearsal(false);
   }
-  mainPlayer.tick();
-  for (const w of wallPlayers) {
-    w.player.tick();
-    w.tile.dataset.phase = w.player.phase;
+  const t0 = performance.now();
+  for (const t of tiles) {
+    if (!t.player) continue;
+    t.player.tick();
+    const playing = t.player.phase === 'playing';
+    if (playing) {
+      t.playingSince ||= t0;
+      t.stalledSince = 0;
+    } else {
+      // 잠깐 끊긴 것은 두고, 오래 막히면 검은 칸 대신 그림으로 복귀
+      t.stalledSince ||= t0;
+      if (t.player.phase !== 'buffering' || t0 - t.stalledSince > STALL_MS) t.playingSince = 0;
+    }
+    // 유튜브의 제목이 사라진 뒤에 드러냄. 그 순간이 코앞이면 기다리지 않음
+    const settled = t.playingSince && (t0 - t.playingSince > TITLE_SEC * 1000 || t.player.pos() > t.scene.hit - 0.5);
+    t.el.classList.toggle('live', Boolean(settled));
   }
-  renderStageStatus();
+  const focus = focusTile()?.player;
+  const down = state.ytDown || Boolean(focus?.fatal);
+  if (!down && document.body.classList.contains('yt-down')) say('');
+  document.body.classList.toggle('yt-down', down);
+  $('sound').classList.toggle('blocked', Boolean(focus?.forcedMute));
+  if (down) say(`${YT_DOWN}.`);
+  else if (focus?.error) say(`${focus.error}.`);
+  else if (focus?.forcedMute) say('브라우저가 소리를 막았습니다. 소리 단추를 한 번 눌러 주세요.');
 }
 
 /* ---------- 동작 ---------- */
 
-function select(id, { keepHash = false } = {}) {
-  if (!sceneById(id)) return;
-  state.selectedId = id;
-  if (!keepHash) history.replaceState(null, '', hashForScene(sceneById(id)));
-  renderStageInfo();
-  resetPlayers();
-  for (const li of $('rows').children) {
-    li.querySelector('.row-pick').setAttribute('aria-current', String(li.dataset.id === id));
-  }
+function approach(id, { keepHash = false } = {}) {
+  const t = tiles.find((x) => x.scene.id === id);
+  if (!t) return;
+  if (!state.at) before = camera.get();
+  state.focusId = id;
+  state.at = id;
+  if (!keepHash) history.replaceState(null, '', hashForScene(t.scene));
+  syncPlayers();
+  renderTools();
+  camera.flyTo(t.rect, NEAR_FILL);
 }
 
-function togglePin(id) {
-  const i = state.pinned.indexOf(id);
-  if (i >= 0) state.pinned.splice(i, 1);
-  else {
-    state.pinned.push(id);
-    // 타일은 MAX_WALL 개까지. 넘치면 가장 먼저 고른 것을 뺀다 (큰 화면의 장면은 세지 않음)
-    while (state.pinned.filter((p) => p !== state.selectedId).length > MAX_WALL) {
-      state.pinned.splice(state.pinned.findIndex((p) => p !== state.selectedId), 1);
-    }
-  }
-  store.write('newyear.pinned', state.pinned);
-  buildRows();
-  resetPlayers();
-  // 줄을 다시 그렸으니 키보드 초점을 누른 버튼으로 돌려놓음
-  for (const li of $('rows').children) {
-    if (li.dataset.id === id) li.querySelector('.row-pin')?.focus();
-  }
+/** 다가간 화면에서 풀림. 카메라는 그대로 */
+function letGo() {
+  if (!state.at) return;
+  state.at = null;
+  history.replaceState(null, '', location.pathname);
+  renderTools();
 }
 
-/** 화면 켜 두기. 폰이 화면을 끄면 탭이 멈춰 자정을 놓친다. 소리를 켜지 않은 사람도 받는다 */
+function goBack() {
+  const to = before || fit(rectOf(state.focusId), camera.view(), OPEN_FILL);
+  letGo();
+  camera.fly(to);
+}
+
+function tap(target) {
+  const id = target.closest?.('.tile')?.dataset.id;
+  if (!id) return;
+  if (state.at === id) goBack();
+  else approach(id);
+}
+
+/** 마우스나 손가락으로 누름. 초점이 남으면 다음 Enter 가 채팅이 아니라 그 화면을 다시 누름 */
+function tapped(el) {
+  document.activeElement?.blur();
+  tap(el);
+}
+
+function overview() {
+  letGo();
+  const v = camera.view();
+  const cam = fit(mapBounds(), { w: v.w, h: v.h - CHAT_ROOM }, 0.95);
+  camera.fly({ ...cam, y: cam.y + CHAT_ROOM / 2 / cam.z });
+}
+
+function renderTools() {
+  $('nudge').hidden = !state.at;
+  $('drop').hidden = !(state.at && tiles.find((t) => t.scene.id === state.at)?.scene.kind === 'mine');
+  // 일찍으로 옮기면 그 순간이 당겨지므로 음수로 적음
+  const n = -nudgeOf(state.at);
+  $('nudge-value').textContent = `${n > 0 ? '+' : ''}${n === 0 ? '0.0' : n.toFixed(1)}`;
+}
+
+function nudge(delta) {
+  const id = state.at;
+  if (!id) return;
+  const next = Math.round((nudgeOf(id) + delta) * 10) / 10;
+  if (Math.abs(next) > 5) return;
+  if (next === 0) delete state.nudges[id];
+  else state.nudges[id] = next;
+  store.write('newyear.nudge', state.nudges);
+  renderTools();
+}
+
+/** 화면 켜 두기. 폰이 화면을 끄면 탭이 멈춰 자정을 놓침 */
 async function keepAwake() {
   if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
   try {
     wakeLock = await navigator.wakeLock.request('screen');
     wakeLock.addEventListener('release', () => (wakeLock = null));
   } catch {
-    /* 화면 켜 두기를 못 얻어도 재생에는 지장 없다 */
+    /* 못 얻어도 재생에는 지장 없음 */
   }
 }
 
-function nudge(delta) {
-  const id = state.selectedId;
-  const next = Math.round(((state.nudges[id] || 0) + delta) * 10) / 10;
-  if (Math.abs(next) > 5) return;
-  if (next === 0) delete state.nudges[id];
-  else state.nudges[id] = next;
-  store.write('newyear.nudge', state.nudges);
-  renderStageInfo();
-  refreshRows();
-}
-
-async function setSound(on) {
+function setSound(on) {
   state.soundOn = on;
-  const b = $('sound');
-  b.textContent = on ? '소리 끄기' : '소리 켜기';
-  b.setAttribute('aria-pressed', String(on));
-  if (on) mainPlayer.retrySound();
+  $('sound').setAttribute('aria-pressed', String(on));
+  label($('sound'), on ? '소리 끄기' : '소리 켜기');
+  if (on) focusTile()?.player?.retrySound();
+  markAudible();
 }
 
 function setRehearsal(on) {
   const real = realTarget().at - now();
-  if (on && real > 0 && real < REHEARSAL_GUARD_MS + REHEARSAL_MS + REHEARSAL_AFTER_MS) {
-    $('rehearse').textContent = '진짜 자정이 코앞이라 리허설은 쉽니다';
-    setTimeout(() => ($('rehearse').textContent = '30초 뒤를 자정으로 리허설'), 3000);
-    return;
-  }
+  const b = $('rehearse');
+  if (on && real > 0 && real < REHEARSAL_GUARD_MS + REHEARSAL_MS + REHEARSAL_AFTER_MS) return shake(b);
   state.rehearsalAt = on ? now() + REHEARSAL_MS : null;
-  $('rehearse').textContent = on ? '리허설 끝내기' : '30초 뒤를 자정으로 리허설';
-  document.body.classList.toggle('rehearsing', on);
-  state.arrived = false;
-  document.body.classList.remove('dawn');
-  fireworks.stop();
-  renderStageInfo();
-  resetPlayers({ force: true });
-  refreshRows();
+  b.setAttribute('aria-pressed', String(on));
+  label(b, on ? '미리 보기 끝내기' : '30초 뒤를 자정으로 미리 보기');
+  syncPlayers({ force: true });
 }
 
 function addCustom(scene, { save = true } = {}) {
-  if (!sceneById(scene.id)) {
-    state.custom.push(scene);
-    if (save) store.write('newyear.custom', state.custom);
-  }
-  buildFilters();
-  buildRows();
+  if (!state.custom.some((s) => s.id === scene.id)) state.custom.push(scene);
+  if (save) store.write('newyear.custom', state.custom);
+  buildMap();
 }
 
-function removeCustom(id) {
-  state.custom = state.custom.filter((s) => s.id !== id);
+function submitCustom(e) {
+  e.preventDefault();
+  const videoId = parseVideoId($('custom-url').value);
+  const hit = parseMoment($('custom-hit').value);
+  if (!videoId || hit == null) {
+    const bad = $(videoId ? 'custom-hit' : 'custom-url');
+    bad.setCustomValidity(!videoId ? '유튜브 주소에서 영상을 찾지 못했습니다' : '1:17 이나 77.5 처럼 적어 주세요');
+    bad.reportValidity();
+    return;
+  }
+  const scene = sceneFromHash(hashForScene({ kind: 'mine', videoId, hit }));
+  $('add-box').close();
+  e.target.reset();
+  addCustom(scene);
+  approach(scene.id);
+}
+
+function dropCustom() {
+  state.custom = state.custom.filter((s) => s.id !== state.at);
   store.write('newyear.custom', state.custom);
-  state.pinned = state.pinned.filter((p) => p !== id);
-  store.write('newyear.pinned', state.pinned);
-  if (state.selectedId === id) select(SCENES[0].id);
-  else resetPlayers();
-  buildFilters();
-  buildRows();
+  letGo();
+  buildMap();
+  camera.flyTo(rectOf(SCENES[0].id), OPEN_FILL);
 }
 
 async function syncClock() {
+  // 자정 앞뒤에는 시계를 흔들지 않음. 영상이 그 값을 따라 다시 맞추느라 끊김
+  if (state.clockFine && Math.abs(realTarget().at - now()) < 60000) return;
   const result = await measureClock();
   // 정밀하게 맞춘 뒤에는 실패하거나 거친 회차가 그 값을 덮지 않음
   if (state.clockFine && result.kind !== 'fine') return;
-  if (result.kind === 'fine') state.clockFine = true;
+  state.clockFine = result.kind === 'fine';
   state.offset = result.offset;
-  const sec = Math.abs(result.offset) / 1000;
-  let text;
-  if (result.kind === 'none') text = '시계를 맞추지 못했습니다. 이 기기의 시계로 갑니다.';
-  else if (result.kind === 'coarse' && result.offset === 0) text = '이 기기의 시계는 서버와 2초 안으로 같습니다.';
-  else if (sec < 0.05) text = '이 기기의 시계는 서버와 0.05초 안으로 같습니다.';
-  else text = `이 기기의 시계가 ${sec.toFixed(2)}초 ${result.offset < 0 ? '빨라서' : '느려서'} 그만큼 맞췄습니다.`;
-  $('clock-note').textContent = text;
 }
 
-function wire() {
-  $('sound').addEventListener('click', () => setSound(!state.soundOn));
-  $('rehearse').addEventListener('click', () => setRehearsal(!state.rehearsalAt));
-  $('nudge-early').addEventListener('click', () => nudge(0.1));
-  $('nudge-late').addEventListener('click', () => nudge(-0.1));
-  $('manual-copy').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText($('manual-text').textContent);
-      $('manual-copy').textContent = '복사함';
-    } catch {
-      $('manual-copy').textContent = '복사 못 함';
-    }
-    setTimeout(() => ($('manual-copy').textContent = '시각 복사'), 1500);
+/** 유튜브 도구를 받음. 막혔으면 알리고 풀릴 때까지 다시 */
+function openYouTube() {
+  loadYouTubeApi().then(
+    () => (state.ytDown = false),
+    () => {
+      state.ytDown = true;
+      setTimeout(openYouTube, 10000);
+    },
+  );
+}
+
+/** 뒤에 숨은 탭에서도 제때 뛰는 박자. 브라우저는 오래 숨은 탭의 setInterval 을 1분에 한 번으로 늦추지만 Worker 안은 늦추지 않음 */
+function steady(fn, ms) {
+  try {
+    const src = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }));
+    new Worker(src).onmessage = fn;
+  } catch {
+    setInterval(fn, ms);
+  }
+}
+
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add('idle'), IDLE_MS);
+}
+
+function setOthers(on) {
+  state.others = on;
+  store.write('newyear.others', on);
+  document.body.classList.toggle('alone', !on);
+  $('others').setAttribute('aria-pressed', String(on));
+  label($('others'), on ? '다른 사람의 커서와 채팅 숨기기' : '다른 사람의 커서와 채팅 보기');
+}
+
+function showPeople(n) {
+  $('people').textContent = String(n);
+  $('others').setAttribute('aria-description', `지금 ${n}명`);
+}
+
+function startRoom() {
+  room = joinRoom({
+    onHello(d) {
+      cursors.hello(d);
+      showPeople(d.n);
+      state.myId = d.id;
+      shareCursor();
+    },
+    onMoves(d) {
+      cursors.moves(d);
+      showPeople(d.n);
+    },
+    onChat(d) {
+      const mine = d.id === state.myId;
+      if (state.others) flow(d.text, mine);
+      if (mine) chatDone(true);
+    },
+    onRefuse: () => chatDone(false),
+    onState(on) {
+      document.body.classList.toggle('offline', !on);
+      if (!on) cursors.hello({ id: 0, p: [] });
+    },
   });
-  $('fullscreen').addEventListener('click', () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  });
-  document.addEventListener('fullscreenchange', () => {
-    const on = Boolean(document.fullscreenElement);
-    document.body.classList.toggle('party', on);
-    $('fullscreen').textContent = on ? '전체 화면 나가기' : '전체 화면';
-  });
-  if (!document.documentElement.requestFullscreen) $('fullscreen').hidden = true;
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    syncClock();
-    if (wantAwake) keepAwake();
-  });
-  // 화면 켜 두기는 사용자가 한 번이라도 누른 뒤에만 얻을 수 있음
-  document.addEventListener('pointerdown', () => {
-    wantAwake = true;
-    keepAwake();
-  });
-  document.addEventListener('keydown', () => {
-    wantAwake = true;
-    keepAwake();
-  });
-  $('custom').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const videoId = parseVideoId($('custom-url').value);
-    const hit = parseMoment($('custom-hit').value);
-    if (!videoId) return ($('custom-note').textContent = '유튜브 주소에서 영상을 찾지 못했습니다. 주소 창의 주소를 그대로 붙여 넣으세요.');
-    if (hit == null) return ($('custom-note').textContent = '순간은 1:17 (1분 17초) 이나 77.5 (초) 처럼 적어 주세요.');
-    const scene = sceneFromHash(hashForScene({ kind: 'mine', videoId, hit }));
-    addCustom(scene);
-    select(scene.id);
-    $('custom-note').textContent = '추가했습니다. 지금 주소를 보내면 받은 사람도 같은 장면으로 열립니다.';
-    e.target.reset();
-  });
-  window.addEventListener('hashchange', () => openFromHash());
+}
+
+/** 보낸 글의 결과. 방이 받아 준 뒤에야 칸을 비움. 거절되면 글을 남겨 고쳐 보낼 수 있게 */
+let sending = null;
+function chatDone(ok) {
+  const input = $('chat-text');
+  if (ok && sending && input.value === sending.text) input.value = '';
+  if (!ok) {
+    shake($('chat'));
+    say('보내지 못했습니다. 너무 빠르거나 주소가 든 글은 보낼 수 없습니다.');
+  }
+  sending = null;
+}
+
+function sendChat(e) {
+  e.preventDefault();
+  const input = $('chat-text');
+  input.focus();
+  if (!input.value.trim() || (sending && performance.now() - sending.at < 2000)) return;
+  if (!state.others) setOthers(true);
+  if (!room.chat(input.value)) return shake($('chat'));
+  sending = { text: input.value, at: performance.now() };
+}
+
+/** 맵을 키보드로. 글을 쓰는 중에는 건드리지 않음 */
+function onKey(e) {
+  if (e.isComposing || $('add-box').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLInputElement) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  const pan = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, -0.25], ArrowDown: [0, 0.25] }[e.key];
+  if (pan) {
+    letGo();
+    camera.pan(...pan);
+  } else if (e.key === '+' || e.key === '=') camera.zoom(1.4);
+  else if (e.key === '-') camera.zoom(1 / 1.4);
+  else if (e.key === '0') overview();
+  else if (e.key === 'Escape' && state.at) goBack();
+  else if (e.key === 'Enter' && e.target === document.body) $('chat-text').focus();
+  else return;
+  e.preventDefault();
 }
 
 function openFromHash() {
   const custom = sceneFromHash(location.hash);
   if (custom) {
     addCustom(custom, { save: false });
-    select(custom.id, { keepHash: true });
-    return true;
+    approach(custom.id, { keepHash: true });
+    return;
   }
-  let id = '';
   try {
-    id = decodeURIComponent(location.hash.slice(1));
+    approach(decodeURIComponent(location.hash.slice(1)), { keepHash: true });
   } catch {
-    /* 잘린 주소. 기본 장면으로 간다 */
+    /* 잘린 주소. 판 전체로 */
   }
-  if (sceneById(id)) {
-    select(id, { keepHash: true });
-    return true;
-  }
-  return false;
 }
 
 function start() {
-  state.pinned = state.pinned.filter(sceneById);
-  buildFilters();
-  buildRows();
-  wire();
-  if (!openFromHash()) select(SCENES[0].id, { keepHash: true });
+  camera = createCamera($('wall'), { bounds: mapBounds, onMove: moveCamera, onSettle: settle, onTap: tapped, onHand: letGo });
+  buildMap();
+  camera.set(fit(rectOf(SCENES[0].id), camera.view(), OPEN_FILL));
+  before = camera.get();
+  openFromHash();
+  setOthers(state.others);
+  startRoom();
+  const wall = $('wall');
+  for (const type of ['pointermove', 'pointerdown']) {
+    wall.addEventListener(type, (e) => {
+      const box = wall.getBoundingClientRect();
+      pointer = { x: e.clientX - box.left, y: e.clientY - box.top };
+      shareCursor();
+    });
+  }
+  $('chat').addEventListener('submit', sendChat);
+  // 마우스로 누른 단추에 초점이 남으면 다음 Enter 가 채팅이 아니라 그 단추를 다시 누름
+  for (const box of [$('tools'), $('others')]) {
+    box.addEventListener('click', (e) => e.detail > 0 && box.contains(document.activeElement) && document.activeElement.blur());
+  }
+  $('others').addEventListener('click', () => setOthers(!state.others));
+  $('overview').addEventListener('click', overview);
+  $('sound').addEventListener('click', () => setSound(!state.soundOn));
+  $('rehearse').addEventListener('click', () => setRehearsal(!state.rehearsalAt));
+  $('nudge-early').addEventListener('click', () => nudge(0.1));
+  $('nudge-late').addEventListener('click', () => nudge(-0.1));
+  $('drop').addEventListener('click', dropCustom);
+  $('add').addEventListener('click', () => $('add-box').showModal());
+  $('add-box').addEventListener('click', (e) => e.target === $('add-box') && $('add-box').close());
+  $('custom').addEventListener('submit', submitCustom);
+  $('custom').addEventListener('input', (e) => e.target.setCustomValidity(''));
+  $('fullscreen').hidden = !document.documentElement.requestFullscreen;
+  $('fullscreen').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  });
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    pace.frames = 0;
+    pace.since = performance.now();
+    syncClock();
+    keepAwake();
+  });
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, keepAwake);
+  for (const type of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(type, wake);
+  window.addEventListener('hashchange', openFromHash);
+  new ResizeObserver(() => {
+    if (state.at) camera.set(fit(rectOf(state.at), camera.view(), NEAR_FILL));
+    else camera.set(camera.get());
+  }).observe($('wall'));
+
+  wake();
   requestAnimationFrame(frame);
-  setInterval(tick, 200);
-  setInterval(refreshRows, 1000);
+  steady(tick, 200);
   syncClock();
   setInterval(syncClock, 10 * 60 * 1000);
   // 유튜브가 막힌 환경 (광고 차단기, 회사망) 은 자정 직전이 아니라 들어오자마자 알림
-  loadYouTubeApi().catch(() => (state.ytDown = true));
+  openYouTube();
 }
 
 start();
