@@ -4,6 +4,8 @@ compatibility_date = "2026-09-22"
 
 # custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 main 반영 때 자동 (.github/workflows/deploy-newyear.yml)
 routes = [
+  { pattern = "arrivederci.mascari4615.com", custom_domain = true },
+  # 처음 주소. 이미 나눈 링크가 있어 그대로 열어 둠. 방은 두 주소가 같이 씀
   { pattern = "newyear.mascari4615.com", custom_domain = true },
 ]
 

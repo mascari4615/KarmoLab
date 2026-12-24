@@ -150,6 +150,9 @@ const skip = (i) => dead.has(SCENES[i].id);
 /** 고른 장면. 못 트는 것이면 다른 것 */
 const pickScene = () => (dead.has(state.room.scene.id) ? SCENES[standIn(Math.max(0, SCENES.indexOf(state.room.scene)), SCENES.length, skip)] : state.room.scene);
 const pickLead = () => leadSeconds(pickScene());
+const slotScene = (slot) => SCENES[sceneIndex(slot, SCENES.length, skip)];
+/** 이어 트는 시간에 t 에 나올 차례 */
+const showAt = (t) => showSlot(t, pickLead(), (slot) => leadSeconds(slotScene(slot)));
 
 /** target 은 그 순간이 올 시각을 주는 함수 */
 function makeTile(key, scene, target) {
@@ -179,18 +182,20 @@ function wanted() {
   const { at } = state.room;
   // 시간을 정한 방은 그 영상 하나. 시작하기 전에 미리 준비
   if (at !== null) return onAir(t) || onAir(t + BEAT_MS) ? [['room', pickScene(), () => at]] : [];
-  const slot = showSlot(t, pickLead());
-  const next = showSlot(t + BEAT_MS, pickLead());
+  const slot = showAt(t);
+  // 바로 다음에 나올 차례. 한 박자 뒤만 보면 늦게 들어오는 짧은 장면을 건너뛰고 그다음 것을 준비함
+  let next = slot;
+  for (let ahead = 1000; next === slot && ahead <= BEAT_MS; ahead += 1000) next = showAt(t + ahead);
   return [...new Set([slot, next])].filter((x) => x !== null).map((x) => {
     const midnight = slotMoment(x) === seoulNewYear(t);
-    return [`s${x}`, midnight ? pickScene() : SCENES[sceneIndex(x, SCENES.length, skip)], () => slotMoment(x)];
+    return [`s${x}`, midnight ? pickScene() : slotScene(x), () => slotMoment(x)];
   });
 }
 
 /** t 에 영상이 보일 때인가 */
 function onAir(t) {
   const { at } = state.room;
-  if (at === null) return showSlot(t, pickLead()) !== null;
+  if (at === null) return showAt(t) !== null;
   return t >= at - pickLead() * 1000 && t < at + ROOM_KEEP_MS;
 }
 

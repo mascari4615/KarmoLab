@@ -1,5 +1,5 @@
 /**
- * newyear.mascari4615.com Worker. 정적 파일은 src/ 가 그대로 나가고 여기는 /api/ 만 받음
+ * arrivederci.mascari4615.com Worker. 정적 파일은 src/ 가 그대로 나가고 여기는 /api/ 만 받음
  *   /api/time  기기 시계 보정 (src/lib/clock.mjs)
  *   /api/room?r=방  같이 보는 방 (WebSocket). 방 하나가 Durable Object 하나, 규칙은 hall.mjs, 방 이름은 src/lib/room.mjs
  *   /api/rooms  지금 사람이 있는 방 목록. 규칙은 lobby.mjs
