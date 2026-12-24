@@ -94,7 +94,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
 
       /* **거절 때문에** 뜬 줄인지 본다. 아무 빨간 줄이나 세면 안 된다. 이 검사 자리에는
          모델 파일이 없어서 3D 몸을 못 세웠다도 같이 빨갛게 뜬다(그건 그것대로 맞다). */
-      const all = await untilRead(() => page.locator('.line.fail .what').allInnerTexts(), (lines) => lines.some((t) => t.includes('보낸 말이')));
+      const all = await untilRead(() => page.locator('.line.fail .what').filter({ visible: true }).allInnerTexts(), (lines) => lines.some((t) => t.includes('보낸 말이')));
       const reject = all.find((t) => t.includes('보낸 말이'));
       assert.ok(reject !== undefined, `보낸 말이 거절된 것을 화면이 안 알렸다: ${JSON.stringify(all)}`);
       assert.match(reject, /깨져/, `왜 안 됐는지가 그 줄에 있어야 한다: ${reject}`);
@@ -111,7 +111,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       const page = await openWindow('?surface=page');
       body.noticed('기억에 담았다. 검사');
       // 창이 스스로 알리는 줄도 같은 모양. 아무 줄이나 뜬 것으로는 모름
-      const lines = await untilRead(() => page.locator('.line.notice .what').allInnerTexts(), (all) => all.some((t) => t.includes('기억에 담았다')));
+      const lines = await untilRead(() => page.locator('.line.notice .what').filter({ visible: true }).allInnerTexts(), (all) => all.some((t) => t.includes('기억에 담았다')));
       const content = lines.find((t) => t.includes('기억에 담았다')) ?? lines.at(-1);
       assert.match(content, /기억에 담았다/, `알아챈 것이 말 방 대화창에 안 뜬다: ${content}`);
       await page.close();
@@ -296,6 +296,7 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.selectOption('#optEvening', '19');
       const evening = await untilRead(() => page.inputValue('#optEvening'), (v) => v === '17');
       assert.equal(evening, '17', '서버가 거절했는데 칸이 서버에 저장된 값 (17시) 으로 안 돌아왔다');
+      assert.equal(sent.length, 3, `세 번 바꿨는데 저장 요청 수가 다르다: ${JSON.stringify(sent)}`);
       await page.close();
     });
 
@@ -463,8 +464,8 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       body.emit({ type: 'rhythm', kind: 'evening', text: '남은 일정 1개. 19:30 약속\n할 일 없음' });
       await page.waitForFunction(() => document.getElementById('ntToast').hidden === false);
       assert.match(await page.locator('#ntToast').innerText(), /저녁 브리핑[\s\S]*19:30 약속[\s\S]*할 일 없음/);
-      // 재움-의도: 알림 카드가 사라지는 6초를 넘겨도 남는지 보는 자리
-      await page.waitForTimeout(6600);
+      // 재움-의도: 알림 카드가 사라지는 6초를 넘겨도 남는지 보는 자리. 창 안 시계
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 6600)));
       assert.equal(await hidden(), false, '저녁 브리핑이 알림 카드처럼 6초 뒤 사라졌다');
       await page.locator('#ntToast .nt-rhythm-text').click();
       assert.equal(await hidden(), false, '본문을 눌렀는데 카드가 닫혔다');
@@ -538,8 +539,8 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
     await t.test('창을 여는 것만으로 터지는 자리가 없다. body3d 가 TDZ 로 터지던 자리', async () => {
       for (const after of ['', '?surface=page', '?full=1&roam=0&gravity=0']) {
         const page = await openWindow(after);
-        // 재움-의도: 늦게 도는 자리 (0.8초 타이머, 몸 불러오기) 까지 안 터지는지 보는 자리. 창 모양마다 한 번
-        await page.waitForTimeout(1200);
+        // 재움-의도: 늦게 도는 자리 (0.8초 타이머, 몸 불러오기) 까지 안 터지는지 보는 자리. 창 모양마다 한 번, 창 안 시계
+        await page.evaluate(() => new Promise((r) => setTimeout(r, 1200)));
         await page.close();
       }
       assert.deepEqual(consoleMask, [], `창이 열리다 터졌다: ${consoleMask.join(', ')}`);

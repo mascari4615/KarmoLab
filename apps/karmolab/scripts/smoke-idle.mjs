@@ -64,7 +64,7 @@ const SPY = () => {
 
 /** 배경 장식이 다 섰나. 도구 장 (`/t/`) 에는 배경이 없음 */
 const DECOR_PARKED = () => {
-  if (window.KARMOLAB_ENTRY_TOOL || window.KARMOLAB_ENTRY_STATIC) return true;
+  if (window.KARMOLAB_ENTRY_TOOL || window.KARMOLAB_ENTRY_STATIC || document.documentElement.dataset.view === 'tool') return true;
   const moves = [...document.querySelectorAll('.home-decor-float')].flatMap((el) => el.getAnimations());
   return moves.length > 0 && moves.every((a) => a.playState === 'paused');
 };

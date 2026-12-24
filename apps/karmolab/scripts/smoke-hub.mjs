@@ -245,7 +245,7 @@ if (state.firstHref) {
   // 앞 단계에서 걸러 놓은 상태로 오면 첫 카드가 숨어 있어 눌리지 않는다.
   // 거르지 않은 목록으로 돌아와서 누른다. 카드 차례가 바뀌어도 흔들리지 않는다.
   await page.goto(`${BASE}/t/`, { waitUntil: 'networkidle', timeout: 25000 });
-  await page.waitForTimeout(400);
+  await untilStyled(page);   // 스타일이 늦게 켜지면 누르는 사이 카드 자리가 바뀜
   await openToolList();
   await page.locator('.tool-hub-grid:not(.tool-hub-mine-grid) .tool-hub-card:visible').first().click();
   await page.waitForLoadState('networkidle');

@@ -1478,7 +1478,7 @@ await step('장을 넘기면 화면이 끊기지 않고 미끄러진다', async 
 
   await page.locator('[data-km="stage-go"]').first().click();
   const settled0 = await untilRested(page, viewOf);
-  // 넘기고 80ms 째 화면. 밖에서 재우고 재면 바쁜 기계에서는 이미 다 간 뒤라, 움직일 때마다 화면 안에서 시각과 함께 적어 둠
+  // 넘긴 뒤 처음 바뀐 화면. 밖에서 재우고 재면 바쁜 기계에서는 이미 다 간 뒤라, 움직일 때마다 화면 안에서 시각과 함께 적어 둠
   await page.evaluate(() => {
     const g = [...document.querySelectorAll('.km-canvas svg g')]
       .find((el) => (el.getAttribute('transform') || '').startsWith('matrix('));
@@ -1490,15 +1490,18 @@ await step('장을 넘기면 화면이 끊기지 않고 미끄러진다', async 
   });
   await page.locator('[data-km="stage-go"]').last().click();
   const settled1 = await untilRested(page, viewOf);
-  const mid = await page.evaluate(() => {
+  const moved = await page.evaluate(() => {
     const { views, from, watch } = window.__slide;
     watch.disconnect();
-    return views.filter((x) => x.at <= from + 80).at(-1).v;
+    const first = views.find((x) => x.v !== views[0].v);
+    return first && { v: first.v, after: Math.round(first.at - from) };
   });
   await page.locator('[data-km="stage-exit"]').click();
   await page.waitForSelector('.km-root:not(.is-presenting)', { timeout: ms(4000) });
   if (settled0 === settled1) throw new Error('장이 바뀌었는데 화면이 그대로다');
-  if (mid === settled1) throw new Error('중간 프레임이 벌써 목적지다. 미끄러진 게 아니라 점프');
+  // 미끄러짐은 420ms. 첫 프레임이 그보다 늦은 기계에서는 멀쩡해도 한 번에 닿아 판정 불가
+  if (moved?.after > 400) console.log(`  첫 프레임이 ${moved.after}ms 뒤라 미끄러짐은 못 쟀음`);
+  else if (moved?.v === settled1) throw new Error('처음 바뀐 화면이 벌써 목적지다. 미끄러진 게 아니라 점프');
 });
 await step('SVG 로 저장하면 글자가 글자로 남는다', async () => {
   // PNG 는 확대하면 뭉갠다. SVG 의 값은 **글자가 <text> 로 살아 있는 것**. 파일 속을 열어 본다.
@@ -2406,7 +2409,6 @@ await step('다른 탭이 고친 공용 글이 이쪽 카드에도 닿는다 (KL
   });
   await a.reload({ waitUntil: 'domcontentloaded' });
   await a.waitForSelector('.ck-node', { timeout: ms(8000) });
-  await a.waitForTimeout(ms(900));
 
   // 다른 탭이 그 글을 고친 것과 같은 자리. 창고(공용 글)가 정본이다.
   await a.evaluate(() => {
@@ -2623,6 +2625,22 @@ await step('판 끝에서 이름을 고쳐도 칸이 화면 안에 있다 (KL-27
   await ctx.close();
 });
 
+/**
+ * 폰 판이 제자리에 앉고 시트가 멈춤
+ * - 브라우저 말이 한국어가 아니면 언어 안내 띠가 첫 그림 뒤에 끼어들어 판 전체를 아래로 밂
+ * - 시트는 미끄러져 움직이므로 올라옴 표시만 보면 아직 지나가는 자리
+ */
+const phoneAtRest = async (m, up) => {
+  const rested = await untilTrue(m, (want) => {
+    const root = document.querySelector('.km-root');
+    const strip = navigator.language.startsWith('ko') || document.querySelector('.lang-hint');
+    return strip && root?.getBoundingClientRect().bottom <= innerHeight
+      && root.classList.contains('is-sheet-up') === want
+      && document.querySelector('.km-side')?.getAnimations().length === 0;
+  }, { args: up });
+  if (!rested) console.log('  폰 판이 제자리에 안 앉음. 언어 안내 띠가 사라졌으면 phoneAtRest 도 고칠 것');
+};
+
 await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 있다 (KL-271)', async () => {
   /* 실측 2026-08-14(폰): 오른쪽 끝 카드를 고르면 도구 줄이 화면 밖으로 나갔다(오른쪽 472 > 390) . 
      복제, 지우기가 통째로 사라진다. 위쪽 끝에서는 이미 아래로 뒤집게 돼 있었다. */
@@ -2645,6 +2663,8 @@ await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 �
   });
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.ck-node', { timeout: ms(8000) });
+  // 카드 높이가 몇 px 뿐. 띠가 끼어들어 판이 밀리기 전 자리를 재면 빗나감
+  await phoneAtRest(m, false);
 
   for (const label of ['오른쪽끝', '맨위']) {
     // 고르면 시트가 올라오며 카드가 안 가리게 판을 밀고, 다 밀면 위젯이 여기에 적음. 앞 카드 것을 지워야 이번 것이 갈림
@@ -2666,19 +2686,6 @@ await step('판 끝의 카드를 골라도 작은 도구 줄이 화면 안에 �
   }
   await ph.close();
 });
-
-/**
- * 폰 판이 제자리에 앉고 시트가 멈춤
- * - 브라우저 말이 한국어가 아니면 언어 안내 띠가 첫 그림 뒤에 끼어들어 판 전체를 아래로 밂
- * - 시트는 미끄러져 움직이므로 올라옴 표시만 보면 아직 지나가는 자리
- */
-const phoneAtRest = (m, up) => untilTrue(m, (want) => {
-  const root = document.querySelector('.km-root');
-  const strip = navigator.language.startsWith('ko') || document.querySelector('.lang-hint');
-  return strip && root?.getBoundingClientRect().bottom <= innerHeight
-    && root.classList.contains('is-sheet-up') === want
-    && document.querySelector('.km-side')?.getAnimations().length === 0;
-}, { args: up });
 
 /** 손잡이 자리가 다 멎음. 카드 위 도구 줄은 프레임마다 카드를 따라다님 */
 const handlesAtRest = (m) => untilSettled(m, () => m.evaluate(() =>
@@ -3856,7 +3863,8 @@ await step('꾸미기 규칙. 이 칸이 이 값이면 이 색이 실제로 먹�
   }, before, { timeout: ms(4000) });
   // 규칙을 지우면 원래대로. 못 지우는 규칙은 사람이 안 만든다.
   await page.locator('[data-km="rule-del"]').first().click();
-  await page.waitForTimeout(ms(400));
+  const after = await untilRead(page, strokeOf, (s) => s === before);
+  if (after !== before) throw new Error(`규칙을 지웠는데 카드 색이 안 돌아온다 (${before} → ${after})`);
   await openPanel(page, 'node');
 });
 await step('카드를 다른 카드 위에 떨어뜨리면 이어진다', async () => {
@@ -4151,23 +4159,30 @@ await step('큰 판에서도 끄는 손이 무겁지 않다 (300장)', async () 
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length === 300, null, { timeout: ms(20000) });
 
-  const per = await untilRead(m, () => m.evaluate(() => {
+  const drag = () => m.evaluate(() => {
     const node = document.querySelector('.ck-node');
     const r = node.getBoundingClientRect();
     const cx = r.x + r.width / 2;
     const cy = r.y + r.height / 2;
     node.dispatchEvent(new PointerEvent('pointerdown', {
       bubbles: true, clientX: cx, clientY: cy, pointerId: 1, button: 0, buttons: 1, isPrimary: true }));
+    const out = (i) => (i <= 15 ? i : 30 - i);   // 갔다가 제자리로. 되풀이해도 판이 안 달라짐
     const t0 = performance.now();
     for (let i = 1; i <= 30; i += 1) {
       window.dispatchEvent(new PointerEvent('pointermove', {
-        bubbles: true, clientX: cx + i * 4, clientY: cy + i * 2, pointerId: 1, buttons: 1, isPrimary: true }));
+        bubbles: true, clientX: cx + out(i) * 4, clientY: cy + out(i) * 2, pointerId: 1, buttons: 1, isPrimary: true }));
     }
     const took = performance.now() - t0;
     window.dispatchEvent(new PointerEvent('pointerup', {
-      bubbles: true, clientX: cx + 120, clientY: cy + 60, pointerId: 1, isPrimary: true }));
+      bubbles: true, clientX: cx, clientY: cy, pointerId: 1, isPrimary: true }));
     return took / 30;
-  }), (cost) => cost <= 5);   // 재는 동안 남의 일이 끼면 값이 튐. 정말 무거우면 몇 번을 재도 넘음
+  });
+  // 첫 끌기는 데우기로 버리고 다섯 번의 가운데 값. 남의 일이 한 번 끼어도 안 튀고, 무거우면 그대로 무거움
+  await m.evaluate(() => new Promise((r) => requestIdleCallback(r, { timeout: 2000 })));
+  await drag();
+  const costs = [];
+  for (let i = 0; i < 5; i += 1) costs.push(await drag());
+  const per = costs.sort((a, b) => a - b)[2];
   // 로컬 실측 0.3~0.9ms. CI 기계는 느리므로 넉넉히. 잡으려는 것은 몇 배로 터졌나다.
   if (per > 5) throw new Error(`300장에서 끌기 한 번에 ${per.toFixed(2)}ms. 너무 무겁다(상한 5ms)`);
   await ctx.close();
@@ -4504,7 +4519,9 @@ await step('되돌리기 구멍 감사. 고친 것마다 Ctrl+Z 로 원래대로
     if (now === before) { holes.push(name + ': 고쳐지지도 않았다'); return; }
     await m.keyboard.press('Control+z');
     const undone = await untilRead(m, shot, (s) => s === before);
-    if (undone !== before) holes.push(name + ': Ctrl+Z 로 안 돌아온다');
+    if (undone !== before) { holes.push(name + ': Ctrl+Z 로 안 돌아온다'); return; }
+    await m.waitForTimeout(600);   // 재움-의도: 되돌린 뒤 늦은 저장 (400ms) 이 옛것을 다시 덮는지 보는 틈
+    if (await shot() !== before) holes.push(name + ': 되돌린 것을 늦은 저장이 덮었다');
   };
 
   await round('크기', async () => {

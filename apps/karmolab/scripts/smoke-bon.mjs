@@ -353,7 +353,6 @@ for (const [fx, fy] of nodePts) {
   await page.waitForTimeout(110);
 }
 await page.keyboard.press('Enter');
-await page.waitForTimeout(200);
 
 await page.keyboard.press('n');
 const dots = () => page.evaluate(() => document.querySelectorAll('.bon-guides .bon-node').length);

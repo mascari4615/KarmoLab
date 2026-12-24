@@ -176,10 +176,10 @@ async function measurePage(url) {
 
   const idle = await during(async () => {}, 5000, { frames: false });
   const scroll = await during(async () => {
-    for (let i = 0; i < 12; i += 1) { await page.mouse.wheel(0, 300); await page.waitForTimeout(110); }
+    for (let i = 0; i < 12; i += 1) { await page.mouse.wheel(0, 300); await page.waitForTimeout(110); }   // 재움-의도: 사람 손의 박자
   }, 700);
   const move = await during(async () => {
-    for (let i = 0; i < 24; i += 1) { await page.mouse.move(200 + i * 35, 300 + ((i * 53) % 320)); await page.waitForTimeout(40); }
+    for (let i = 0; i < 24; i += 1) { await page.mouse.move(200 + i * 35, 300 + ((i * 53) % 320)); await page.waitForTimeout(40); }   // 재움-의도: 사람 손의 박자
   }, 300);
   await ctx.close();
   return { idle, scroll, move };

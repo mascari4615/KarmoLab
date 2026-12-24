@@ -75,6 +75,9 @@ function snapshot(toolId) {
     .filter((i) => !i.hasAttribute('data-probe') && !i.hasAttribute('data-probe-file'))
     .map((i) => i.value)
     .join('§');
+  /* 열린 횟수와 결과 카드는 서버나 조각이 늦게 오면 뒤에 붙음. 넣은 값의 반응이 아님 */
+  const text = [...el.querySelectorAll('[data-count-for],.tool-card-btn')]
+    .reduce((all, e) => all.replace(e.innerText, ''), el.innerText);
   const imgs = el.querySelectorAll('img').length;
   const canvases = [...el.querySelectorAll('canvas')]
     .map((c) => {
@@ -85,7 +88,7 @@ function snapshot(toolId) {
       }
     })
     .join(',');
-  return `${el.innerText.replace(/\s+/g, ' ').trim()}|${others}|${canvases}|${imgs}`;
+  return `${text.replace(/\s+/g, ' ').trim()}|${others}|${canvases}|${imgs}`;
 }
 /** 멎은 모습. 아직 그리는 중에 재면 그 뒤의 그리기를 넣은 값의 반응으로 읽음 */
 const still = (page, id) => untilSettled(page, () => page.evaluate(snapshot, id));
@@ -270,6 +273,11 @@ const queue = [...ids];
 await Promise.all(
   Array.from({ length: Math.min(LANES, queue.length) }, async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    /* 스스로 다시 그리는 긴 시계는 끔. worldclock 은 30초마다 칸을 다시 읽어 그려서, 손이 끊겨도 CI 의 긴 상한 안에 반응한 것으로 보임 */
+    await page.addInitScript(() => {
+      const repeat = window.setInterval;
+      window.setInterval = (fn, wait, ...rest) => (wait >= 10000 ? 0 : repeat(fn, wait, ...rest));
+    });
     while (queue.length) {
       const id = queue.shift();
       if (id === undefined) break;

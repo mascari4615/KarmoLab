@@ -15,7 +15,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from './lib/serve-static.mjs';
-import { untilTrue } from './lib/settle.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 import { fileURLToPath } from 'node:url';
@@ -74,11 +74,12 @@ const WIDGETS = process.argv.slice(2).length ? process.argv.slice(2) : ['hourgla
 for (const id of WIDGETS) {
   await open(id);
   // 위젯이 그려질 때까지. 늦게 받는 기계는 그리기도 전에 떠나 새는 위젯을 놓침
-  await untilTrue(page, (widget) => {
+  const drawn = await untilTrue(page, (widget) => {
     const owner = window.KARMOLAB_LAZY_META_BY_ID?.[widget]?.bundle || widget;
     const panel = document.querySelector(`#page-${owner}.active .tab-panel.active:not([id$="-__lazy"])`);
     return !!panel?.childElementCount;
   }, { args: id });
+  if (!drawn) failures.push(`${id} 가 안 열려 못 쟀다. 없어진 위젯이면 목록에서 뺀다`);
   await page.waitForTimeout(2500);   // 재움-의도: 열어 둔 동안. 그려진 위젯이 제 타이머와 그리기 고리를 다 거는 시간
   await assertSamePage(id);
 }
@@ -89,8 +90,12 @@ const LIVE = WIDGETS.filter((id) => ['meong', 'particle', 'bluemarble'].includes
 if (LIVE.length) {
   await open(LIVE[LIVE.length - 1]);
   await untilTrue(page, (id) => !!document.querySelector(`#page-${id}.active canvas`), { args: LIVE[LIVE.length - 1] });
-  const live = await sample(`${LIVE[LIVE.length - 1]} 를 보고 있는 동안`);
-  if (live.raf < 60) failures.push(`보고 있는데 안 돈다. ${LIVE[LIVE.length - 1]} 의 rAF ${live.raf}/2초 (멈춰 놓고 초록을 받는 것을 막는다)`);
+  const rafSoFar = () => page.evaluate(() => window.__tick.raf);
+  const rafBefore = await rafSoFar();
+  await sample(`${LIVE[LIVE.length - 1]} 를 보고 있는 동안`);
+  // 느린 기계는 2초에 60번을 못 채움. 빠르기가 아니라 계속 도는지를 보므로 60번을 채울 때까지 셈
+  const frames = await untilRead(page, rafSoFar, (n) => n - rafBefore >= 60) - rafBefore;
+  if (frames < 60) failures.push(`보고 있는데 안 돈다. ${LIVE[LIVE.length - 1]} 의 rAF ${frames}회 (멈춰 놓고 초록을 받는 것을 막는다)`);
 }
 await open('home');
 await page.waitForTimeout(2500);   // 재움-의도: 닫은 위젯의 마지막 프레임이 흘러나갈 시간. 다 흘렀다는 신호가 없음

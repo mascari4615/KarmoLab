@@ -143,7 +143,7 @@ while (Date.now() - t0 < MINUTES * 60000) {
     perMinute.push(s);
     console.log(`${minute}분: 읽기 ${s.reads}회, 색 울림 ${s.chg}, 카운트다운 울림 ${s.cnt}, 숨김 ${s.hidden}, 힙 ${s.heapMB}MB`);
   }
-  await stage.waitForTimeout(200);
+  await stage.waitForTimeout(200);   // 재움-의도: 무대를 움직이는 박자
 }
 
 /* ── 판정 ── */

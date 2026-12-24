@@ -11,7 +11,7 @@
  * 규칙 정본 = `memo/rules/quality.md § 순간을 나중에 보지 마라`.
  * 그 글에 세는 자를 붙여 래칫으로 조이는 것이 다음 판의 일이다라고 적었다. 이것이 그 자다.
  *
- * 무엇을 세나: `waitForTimeout(...)` **바로 뒤 두 줄 안**에서 값을 읽는 자리
+ * 무엇을 세나: `waitForTimeout(...)` **바로 뒤 코드 두 줄 안**에서 값을 읽는 자리 (빈 줄, 주석 줄은 건너뜀)
  * (`evaluate`, `$$eval`, `textContent`, `screenshot`, `boundingBox` 등).
  * 사이에 다른 `waitFor...`(조건 기다리기)가 있으면 세지 않는다. 그건 제대로 기다린 것이다.
  *
@@ -48,12 +48,42 @@ function listFiles(dir) {
   return out;
 }
 
+/**
+ * 주석을 뗀 글 (줄 수는 그대로)
+ * - 주석 속 `waitForFunction` 이 조건 기다리기로, 주석 속 재움이 재움으로 읽히던 것 방지
+ * - 앞 글자를 보는 까닭: 주소 꼴 `**` + `/` + `*.js` 와 `https://` 는 주석이 아님
+ */
+const withoutComments = (text) => text
+  .replace(/(^|[\s;{}(),])[/][*][\s\S]*?[*][/]/g, (all) => all.replace(/[^\n]/g, ' '))
+  .replace(/(^|[\s;{}(),])[/][/][^\n]*/g, '$1');
+const HELPER_START = /(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:[(][^)]*[)]|\w+)\s*=>|(?:async\s+)?function\s+(\w+)\s*[(]/;
+/** 파일 안에서 값을 읽어 주는 도우미의 이름. `const found = () => page.evaluate(...)` 꼴. 스스로 기다리는 도우미는 제외 */
+function readingHelpers(code) {
+  const names = [];
+  code.forEach((line, i) => {
+    const start = line.match(HELPER_START);
+    if (!start) return;
+    const body = [line.slice(start.index), ...code.slice(i + 1, i + 4)];
+    if (READ_CALL.test(body.slice(0, 3).join(' ')) && !PROPER_WAIT.test(body.join(' '))) names.push(start[1] || start[2]);
+  });
+  return names;
+}
+/** 조건 기다리기보다 먼저 값을 읽나. 도우미를 만들기만 하는 줄은 읽은 것이 아님 */
+function readsBeforeWaiting(code, helperCall) {
+  const early = code.split(PROPER_WAIT)[0].split(SLEEP_CALL)[0];
+  return READ_CALL.test(early) || (helperCall !== null && helperCall.test(early.replace(HELPER_START, ' ')));
+}
+
 /** 파일 하나에서 재우고 바로 읽는 줄 번호 (1부터) */
 function sleepThenReadLines(file) {
   const found = [];
-  const lines = fs.readFileSync(file, 'utf8').split(String.fromCharCode(10));
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!lines[i].includes(SLEEP_CALL)) continue;
+  const text = fs.readFileSync(file, 'utf8');
+  const lines = text.split(String.fromCharCode(10));
+  const code = withoutComments(text).split(String.fromCharCode(10));
+  const helpers = readingHelpers(code);
+  const helperCall = helpers.length ? new RegExp(`(^|[^.\\w])(${helpers.join('|')})[(]`) : null;
+  for (let i = 0; i < code.length; i += 1) {
+    if (!code[i].includes(SLEEP_CALL)) continue;
     /* ★ **재우는 것이 곧 재려는 것일 때가 있다** (2026-08-16). 눌러 놓고 0.5초 뒤에도 표시가
        남아 있나처럼 **시간이 지난 뒤의 상태**가 판정 대상이면 재우는 게 맞다. 그건 빚이 아니다.
        그 자리에는 재우는 줄(또는 바로 윗줄)에 `재움-의도` 를 적어 둔다. 표시가 없는 것만 센다.
@@ -61,19 +91,19 @@ function sleepThenReadLines(file) {
     const precedingLines = lines.slice(Math.max(0, i - 3), i + 1).join(String.fromCharCode(10));
     if (precedingLines.includes('재움-의도')) continue;
     /* 같은 줄에서 재우고 읽기. 한 줄에 여러 동작을 적은 검사에 숨어 있던 꼴. 재움마다 따로 봄 */
-    const afterSleeps = lines[i].split(SLEEP_CALL).slice(1);
-    if (afterSleeps.some((rest) => READ_CALL.test(rest.split(PROPER_WAIT)[0]))) {
+    const afterSleeps = code[i].split(SLEEP_CALL).slice(1);
+    if (afterSleeps.some((rest) => readsBeforeWaiting(rest, helperCall))) {
       found.push(i + 1);
       continue;
     }
     if (PROPER_WAIT.test(afterSleeps.at(-1))) continue;
-    for (let j = i + 1; j < Math.min(i + 3, lines.length); j += 1) {
-      /* 사이에 조건 기다리기가 있으면 제대로 기다린 것이다. 세지 않는다. */
-      if (PROPER_WAIT.test(lines[j])) break;
-      if (READ_CALL.test(lines[j])) {
+    for (const line of code.slice(i + 1).filter((one) => one.trim()).slice(0, 2)) {
+      if (readsBeforeWaiting(line, helperCall)) {
         found.push(i + 1);
         break;
       }
+      /* 사이에 조건 기다리기가 있으면 제대로 기다린 것이다. 세지 않는다. 또 재우면 그 재움이 따로 판정됨 */
+      if (PROPER_WAIT.test(line) || line.includes(SLEEP_CALL)) break;
     }
   }
   return found;
@@ -153,8 +183,8 @@ if (currentCount > baselineCount) {
   console.error('  시간을 재우지 말고 **된 상태를 기다려라**. `waitForFunction` / `waitForSelector`.');
   console.error('  까닭: 바쁜 판에서는 다시 그리기가 안 끝나 옛 값이 읽힌다. 오늘 하루에만 아홉 번 그랬다.');
   console.error('  손쉬운 두 가지 (scripts/lib/settle.mjs):');
-  console.error("   , 값이 어떤 값으로 굳는 자리 → 멎을때까지(page, () => 읽기())");
-  console.error("   , 되기를 아는 자리       → 될때까지(page, () => 조건)  ← 이쪽이 더 정확하다");
+  console.error("   , 값이 어떤 값으로 굳는 자리 → untilSettled(page, () => 읽기())");
+  console.error("   , 되기를 아는 자리       → untilTrue(page, () => 조건)  ← 이쪽이 더 정확하다");
   console.error('  일부러 흘려보내는 자리라면(쌓이라고 재우는 것) 그 위에 `재움-의도` 와 까닭을 한 줄 적어라. 그러면 안 센다.');
   console.error('  정본: memo/rules/quality.md § 순간을 나중에 보지 마라');
   for (const one of hits.slice(0, 10)) console.error(`    ${one}`);

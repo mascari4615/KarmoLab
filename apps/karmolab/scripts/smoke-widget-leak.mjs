@@ -131,7 +131,7 @@ await page.addInitScript(() => {
 await page.goto(BASE + '/apps/karmolab/index.html', { waitUntil: 'load' });
 await page.waitForFunction(() => typeof Toolbox !== 'undefined', null, { timeout: 30000 });
 await page.evaluate(() => { window.__leakDocument = true; });
-await page.waitForTimeout(3000);
+await page.waitForTimeout(3000);   // 재움-의도: 부팅이 거는 타이머가 다 걸릴 시간. 늦게 걸리면 위젯 탓으로 셈
 
 // 새 문서는 카운터까지 초기화하므로 같은 문서의 정리 경로만 검사
 async function switchWidget(widget) {

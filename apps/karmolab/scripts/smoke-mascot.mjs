@@ -136,7 +136,8 @@ await page.evaluate("Mdd.setPrefs({ framing: 'bust', enabled: false })");
 box = await untilRead(page, charBox, (b) => b.display === 'none');
 note(box.display === 'none', '껐는데 마스코트가 그대로 보인다');
 await page.evaluate('Mdd.setPrefs({ enabled: true, width: 120 })');
-await page.waitForTimeout(300);
+box = await untilRead(page, charBox, (b) => b.display !== 'none');
+note(box.display !== 'none', '다시 켰는데 마스코트가 안 보인다');
 
 /* ⑥ 움직임을 끄면 눈이 멈춘다 */
 await page.evaluate('Mdd.setPrefs({ motion: false })');
