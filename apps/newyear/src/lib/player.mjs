@@ -130,6 +130,7 @@ export class ScenePlayer {
         },
         events: {
           onReady: () => {
+            if (!this.player || this.destroyed) return; // 이미 놓은 플레이어의 늦은 답
             this.ready = true;
             this.fatal = false;
             this.player.mute();

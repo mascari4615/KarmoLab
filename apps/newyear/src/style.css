@@ -28,7 +28,7 @@ body.dawn { --room: #fff; --ink: #000; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 아이콘. 마우스를 멈추면 물러남 ---------- */
+/* ---------- 아이콘. 장면에 다가가 마우스를 멈추면 물러남. 맵에서는 늘 보임 ---------- */
 .tools {
   position: absolute;
   right: calc(var(--pad) - 10px);
@@ -47,7 +47,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .nudge output { min-width: 2.6em; text-align: center; font-variant-numeric: tabular-nums; }
 /* 손가락 기기에서는 숨기지 않음. 안 보이는 단추를 누르게 됨 */
 @media (hover: hover) {
-  body.idle .tools:not(:focus-within) button:not(#sound[aria-pressed='false']), body.idle .tools:not(:focus-within) output { opacity: 0; }
+  body.idle.near .tools:not(:focus-within) button:not(#sound[aria-pressed='false']), body.idle.near .tools:not(:focus-within) output { opacity: 0; }
 }
 /* 소리가 꺼져 있거나 막혔으면 소리 단추만은 남음 */
 #sound[aria-pressed='false'], #sound.blocked { opacity: 1; }
