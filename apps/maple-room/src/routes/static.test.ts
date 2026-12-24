@@ -2,6 +2,7 @@
  * 화면 파일 캐시 깨기 시험.
  * - 셸 (index.html) 은 no-store 이고 js, css 참조가 /v/<빌드 id>/ 경로
  * - 지금 빌드 id 경로는 1년 immutable, 옛 id 는 no-cache, 접두 없는 옛 경로도 열림
+ * - 배포로 없어진 모듈을 옛 id 로 찾으면 (열어 둔 탭) 새 화면으로 다시 여는 모듈. 지금 id 나 접두 없는 경로는 404
  * - 모듈의 상대 import 가 같은 접두로 열림, /healthz 의 build 와 셸의 id 가 같음
  * - 파일이 바뀌면 빌드 id 가 바뀜
  */
@@ -76,11 +77,26 @@ describe('화면 파일 캐시 깨기', () => {
     const old = await fetch(`${base}/v/000000000000/js/main.js`);
     assert.equal(old.status, 200);
     assert.equal(old.headers.get('cache-control'), 'no-cache');
+    const { build: id } = (await (await fetch(`${base}/healthz`)).json()) as { build: string };
     const plain = await fetch(`${base}/js/main.js`);
     assert.equal(plain.status, 200);
     assert.equal(plain.headers.get('cache-control'), 'no-cache');
-    for (const p of ['/v/xyz/js/main.js', '/v/000000000000/', '/v/000000000000/js/nope.js', '/v/000000000000/js/%2e%2e%2f..%2fsrc%2fapp.ts', '/v/000000000000/index.html', '/v/000000000000/v/000000000000/js/main.js'])
+    for (const p of ['/v/xyz/js/main.js', '/v/000000000000/', '/js/nope.js', `/v/${id}/js/nope.js`, '/v/000000000000/css/nope.css', '/v/000000000000/js/%2e%2e%2f..%2fsrc%2fapp.ts', '/v/000000000000/index.html', '/v/000000000000/v/000000000000/js/main.js'])
       assert.equal((await fetch(base + p)).status, 404, p);
+  });
+
+  it('배포로 없어진 모듈을 찾는 옛 탭은 새 화면으로 한 번 다시 열림', async () => {
+    const url = `${base}/v/000000000000/js/sections/gone.js`, res = await fetch(url);
+    assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [200, 'text/javascript; charset=utf-8', 'no-store']);
+    assert.equal((await fetch(url, { method: 'POST' })).status, 405);
+    const run = new Function('sessionStorage', 'location', `return (async () => { ${(await res.text()).replaceAll('import.meta.url', JSON.stringify(url))} })()`);
+    const kept = new Map<string, string>();
+    let reloads = 0;
+    const tab = [{ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) }, { reload: () => reloads++ }];
+    // 다시 여는 동안은 끝나지 않아 옛 화면이 실패를 알리지 않음
+    assert.equal(await Promise.race([run(...tab).then(() => 'done'), new Promise((r) => setTimeout(r, 20, 'waiting'))]), 'waiting');
+    await assert.rejects(run(...tab), /old build/);
+    assert.equal(reloads, 1);
   });
 
   it('파일이 바뀌면 빌드 id 가 바뀌고, 셸 참조 바꾸기는 상대 경로만', () => {

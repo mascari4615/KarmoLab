@@ -12,7 +12,7 @@ import { openEdit } from './editroom.js';
 let detail = null;
 detailScreen.render = () => {
   if (detail) detail.renderDetail();
-  else if (detailTarget().member) import('./detail-sheet.js').then((m) => { detail = m; m.renderDetail(); }, () => say($('msg'), '상세를 불러오지 못함', true));
+  else if (detailTarget().member) import('./detail-sheet.js').then((m) => { detail = m; m.renderDetail(); }, () => say($('msg'), '상세를 불러오지 못함, 새로고침 필요', true));
 };
 
 async function copy(text, label) {
