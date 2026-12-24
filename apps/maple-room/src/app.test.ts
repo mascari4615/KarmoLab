@@ -556,6 +556,14 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     assert.equal(member.series.length, before);
     const view = (await (await fetch(`${baseUrl}/api/rooms/${room.code}`, { headers: { 'X-Edit-Key': lastKey } })).json()) as { members: Array<{ warning?: string }>; roster: Array<{ warning?: string }> };
     assert.deepEqual([view.members[0].warning, view.roster[0].warning], ['identity', 'identity'], '순위 줄과 방 편집 창 둘 다');
+    // 바뀐 닉네임으로 다시 넣으면 같은 사람으로 이어짐 (경고 글이 시키는 대로)
+    idOverride['새이름'] = 'ocid-티메토-0000000000';
+    assert.equal((await post(`/api/rooms/${room.code}/members`, { nickname: '새이름' })).status, 200);
+    await store.idle(room.code);
+    assert.deepEqual([store.getRoom(room.code)!.members.length, member.name, member.warning], [1, '새이름', undefined]);
+    member.name = '티메토';
+    delete member.ocid;
+    delete idOverride['새이름'];
     delete idOverride['티메토'];
     await refreshNextDay(room.code, 2);
     assert.equal(member.warning, undefined);

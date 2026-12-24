@@ -24,7 +24,7 @@ const MAPLE = {
     duplicate: '이미 있는 캐릭터',
     game_unavailable: '준비 중인 게임',
   },
-  warnIdentity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀)',
+  warnIdentity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀, 지금 닉네임으로 다시 넣으면 이어짐)',
   refreshFailed: (n) => `넥슨 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '넥슨 기록 받는 중',
   // 숫자 (format.js). 단위 표는 [이름, 크기] 큰 것부터, lv = 레벨 한 모양
