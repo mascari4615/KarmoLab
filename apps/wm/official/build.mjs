@@ -24,14 +24,14 @@ const letters = ['91', '90', '88'].map(piece => `<link rel="preload" as="font" t
 
 function document(page, errorPage = false) {
   const front = page.section === 'home', href = canonical(page.path);
-  const title = front ? site.name + ' | ' + labels.official : page.title + ' | ' + site.name;
+  const title = page.title + (front ? '' : ' | ' + site.name);
   return `<!doctype html>
 <html lang="${escape(site.language)}"><head><meta charset="utf-8">${fade}<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${escape(title)}</title><meta name="description" content="${escape(page.description)}">
 ${errorPage ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${href}"><meta property="og:url" content="${href}">`}
 <meta property="og:type" content="${page.path.split('/').filter(Boolean).length > 1 ? 'article' : 'website'}"><meta property="og:locale" content="${escape(site.locale)}"><meta property="og:site_name" content="${escape(site.name)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(page.description)}"><meta property="og:image" content="${base}assets/${escape(site.art.share)}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/official/assets/favicon.png"><link rel="alternate" type="application/atom+xml" title="${escape(site.name)}" href="/feed.xml"><meta name="theme-color" content="${front ? '#63b4f6' : '#15181c'}">
-${letters}<link rel="stylesheet" href="/official/fonts/pretendard.css"><link rel="stylesheet" href="/official/ui.css">${page.head || ''}${front ? '' : '<script src="/official/window.js" type="module"></script>'}
+${letters}<link rel="stylesheet" href="/official/fonts/pretendard.css"><link rel="stylesheet" href="/official/${front ? 'home' : 'ui'}.css">${page.head || ''}${front ? '' : '<script src="/official/window.js" type="module"></script>'}
 <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/official/*"},"eagerness":"moderate"}]}</script>
 </head>${front ? page.body : windowOf(page)}</html>\n`;
 }
@@ -57,9 +57,9 @@ try {
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, 'index.html'), document(page));
   }
-  for (const filename of ['ui.css', 'people.css', 'window.js', 'wiki.css', 'wiki.js', 'assets']) await cp(path.join(source, filename), path.join(root, filename), { recursive: true });
+  for (const filename of ['home.css', 'ui.css', 'people.css', 'window.js', 'wiki.css', 'wiki.js', 'assets']) await cp(path.join(source, filename), path.join(root, filename), { recursive: true });
   // the living pictures: small entries first, three.js and the scenes in parts that load later
-  await build({ entryPoints: scripts.map(name => path.join(source, 'stage', name + '.js')), outdir: path.join(root, 'js'), bundle: true, format: 'esm', splitting: true, minify: true, target: 'es2022', chunkNames: '[name]-[hash]', legalComments: 'none', logLevel: 'warning' });
+  await build({ entryPoints: scripts.map(name => path.join(source, 'stage', name + '.js')), outdir: path.join(root, 'js'), bundle: true, format: 'esm', splitting: true, minify: true, target: 'es2022', chunkNames: '[name]-[hash]', legalComments: 'none', logLevel: 'warning', define: { SHOOT: 'false' } });
   await cp(typeface.files, path.join(root, 'fonts'), { recursive: true });
   await cp(typeface.licence, path.join(root, 'fonts/pretendard-OFL.txt'));
   await writeFile(path.join(root, 'fonts/pretendard.css'), (await readFile(typeface.sheet, 'utf8')).replace(/url\((['"]?)[^'")]*\//g, 'url($1/official/fonts/').replaceAll('/apps/karmolab/fonts/pretendard-OFL.txt', '/official/fonts/pretendard-OFL.txt'));

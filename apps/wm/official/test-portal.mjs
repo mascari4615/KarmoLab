@@ -135,9 +135,10 @@ test('key destinations are discoverable and download points to an actual release
   const homeLinks = tags(byPath.get('index.html').html, 'a').map(a => a.href);
   // The web game is offered only while it is open (stage/page.js reads play-status.json), never as a fixed link.
   for (const page of pages) assert.ok(!tags(page.html, 'a').some(a => /^\/play\//.test(a.href || '')), `${page.relative}: fixed link to the web game`);
-  for (const route of ['news/', 'updates/', 'download/', 'wiki/', 'characters/']) {
+  for (const route of ['news/', 'download/', 'wiki/', 'characters/', 'world/']) {
     assert.ok(homeLinks.includes('/official/' + route), `Home does not expose ${route}`);
   }
+  assert.ok(tags(byPath.get('news/index.html').html, 'a').some(a => a.href === '/official/updates/'), 'News does not expose updates/');
   const download = byPath.get('download/index.html').html;
   const zipLinks = tags(download, 'a').filter(a => /^https:\/\/github\.com\/Mascari4615\/Witch-Mendokusai\/releases\/download\/[^/]+\/[^/?#]+\.zip(?:[?#].*)?$/i.test(a.href || ''));
   assert.ok(zipLinks.length > 0, 'No release asset ZIP download; a release landing URL is insufficient');
@@ -220,7 +221,9 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
         assert.ok(await image.evaluate(node => { node.loading = 'eager'; return node.decode().then(() => node.naturalWidth > 0); }), 'Character art does not load');
       }
       await page.goBack();
-      await page.locator('main a[href="/official/wiki/"]').first().click();
+      await page.locator('#title.is').waitFor();
+      await page.keyboard.press('Escape'); // on the title itself Escape opens the menu
+      await page.locator('#menu a[href="/official/wiki/"]').click();
       await page.locator('#wiki-query').waitFor();
       const index = await page.request.get(new URL('/official/wiki-search.json', base).href);
       assert.equal(index.status(), 200);

@@ -34,139 +34,32 @@
   ],
   "links": {
     "game": "/play/",
-    "atlas": "/atlas/",
     "releases": "https://github.com/mascari4615/Witch-Mendokusai/releases",
-    "status": "/official/play-status.json",
-    "youtube": "https://www.youtube.com/@Mascari4615",
-    "devlog": "https://blog.mascari4615.com/posts/wm-devlog-07/",
-    "feed": "https://blog.mascari4615.com/feed.xml"
+    "status": "/official/play-status.json"
   },
   "art": {
     "logo": "title-ko.webp",
     "icon": "tree-icon.webp",
-    "news": "game-boss.webp",
-    "share": "world/home-1280.webp",
+    "share": "share.jpg",
     "game": "game-fight.webp"
   },
   "labels": {
-    "official": "공식 사이트",
     "menu": "주 메뉴",
-    "related": "관련 사이트",
     "skip": "본문으로",
-    "game": "웹 세계 입장",
-    "atlas": "세계 지도",
-    "releases": "빌드 기록",
     "notFound": "페이지를 찾을 수 없습니다",
     "missingHelp": "주소를 확인하거나 게임 위키에서 문서를 찾아보세요.",
     "toHome": "홈으로",
     "toWiki": "위키 열기",
-    "updates": "업데이트 기록",
-    "development": "개발 중인 게임",
-    "devDownload": "Windows 개발 빌드",
-    "legacyDownload": "Windows 다운로드",
     "close": "닫기 ESC",
     "toTitle": "처음 화면으로",
     "list": "목록"
-  },
-  "home": {
-    "description": "귀찮다는 마녀 욘이 깨운 네 번째 인형이 되어 슬라임 숲에서 버티는 3D 생존 액션 게임.",
-    "hero": {
-      "art": "yawn-night",
-      "alt": "등불을 켠 숲속 집에서 담요를 덮고 책을 읽는 욘",
-      "premise": "귀찮다는 마녀 욘이 깨운 네 번째 인형, 그게 당신입니다.",
-      "genre": "몰려오는 적 사이에서 버티며 매 판 다른 무기를 키우는 3D 생존 액션.",
-      "more": "어떤 게임인지 보기"
-    },
-    "game": {
-      "art": "forest-sky",
-      "alt": "꽃이 핀 숲길과 커다란 나무, 맑은 하늘",
-      "title": "문을 열면 슬라임 숲",
-      "lead": "움직이면 무기가 알아서 싸웁니다. 어디로 피하고 무엇을 키울지는 당신이 고릅니다.",
-      "moments": [
-        {
-          "art": "survive",
-          "alt": "마법진 위에 선 알리사에게 슬라임과 몬스터가 사방에서 몰려드는 전투 화면",
-          "title": "청소 도구가 무기",
-          "text": "되돌아오는 빗자루, 먼지떨이, 집안일 수첩. 알리사는 메이드답게 싸웁니다. 몰려드는 적을 쓸어 내고, 떨어진 경험치를 주우러 다시 뛰어드세요."
-        },
-        {
-          "art": "reward",
-          "alt": "상자에서 나온 강화 카드 세 장",
-          "title": "매 판 다르게 키우기",
-          "text": "레벨이 오르거나 상자를 열면 무기가 강해집니다. 강화 조건을 채운 장비는 진화합니다."
-        },
-        {
-          "art": "boss",
-          "alt": "붉은 돌진 예고선 위에서 커다란 슬라임과 맞서는 알리사",
-          "title": "{{minutes}}분을 버티면 보스",
-          "text": "바닥에 붉은 길이 보이면 거기로 달려온다는 뜻입니다. 미리 비켜 두세요."
-        }
-      ],
-      "status": "지금 받을 수 있는 개발판은 이 던전 전투가 중심입니다. 욘과 인형들의 이야기는 만드는 중입니다.",
-      "captures": "2026년 11월에 촬영한 개발 중 화면",
-      "guide": "첫 판 공략",
-      "wiki": "무기와 적 도감",
-      "guidePath": "wiki/guide/survival/"
-    },
-    "people": {
-      "title": "욘, 그리고 욘이 만든 인형들",
-      "lead": "주인과 하인보다는 한집에 사는 사이에 가깝습니다.",
-      "more": "인물 더 보기",
-      "order": [
-        "yawn",
-        "ring",
-        "alisa",
-        "fourth"
-      ]
-    },
-    "places": {
-      "art": "forest-path",
-      "alt": "바위와 꽃 사이로 이어지는 숲길",
-      "title": "욘의 집에서 걸어서",
-      "lead": "이야기는 이 동네에서 시작합니다.",
-      "more": "세계 더 보기",
-      "stops": [
-        [
-          "욘의 집",
-          "깊은 숲 속, 거대한 나무 아래 반지하. 욘은 나가기보다 창가에서 내다보는 쪽입니다."
-        ],
-        [
-          "흰색 마을",
-          "걸어서 가는 시골 마을. 주민들이 살고 작은 작업장이 모여 있습니다."
-        ],
-        [
-          "슬라임 숲",
-          "남쪽의 흔한 숲. 슬라임이 많이 살아서 그렇게 부릅니다."
-        ]
-      ]
-    },
-    "news": {
-      "title": "요즘 달라진 것",
-      "all": "소식 전체",
-      "updates": "업데이트 기록"
-    },
-    "join": {
-      "art": "ring-return",
-      "alt": "지도와 돌을 양손에 들고 현관으로 뛰어드는 링",
-      "quote": "오 새 인형이다!",
-      "title": "지금 해 보기",
-      "download": "압축을 풀면 바로 실행됩니다.",
-      "size": "Windows, {{mb}} MB",
-      "world": "브라우저에서 바로 들어가는 웹 세계도 있습니다.",
-      "worldClosed": "웹 세계는 지금 쉬는 중입니다. 서버가 켜지면 다시 열립니다.",
-      "followTitle": "다음 소식 받기",
-      "follow": "PC 앞이 아니라면 소식부터 받아 두세요.",
-      "youtube": "YouTube 채널",
-      "devlog": "최근 개발 일지",
-      "feed": "블로그 RSS"
-    }
   },
   "people": {
     "title": "욘과 인형들",
     "description": "숲속 마녀 욘, 링과 알리사, 그리고 막 깨어난 네 번째 인형을 소개합니다.",
     "record": "위키에서 보기",
     "weapon": "고유 장비",
-    "stage": "개발 중인 3D 모습입니다. 지금 받는 버전에서는 도트로 나옵니다.",
+    "stage": "개발 중인 3D 모습입니다. 지금 받는 버전과 다릅니다.",
     "order": [
       "yawn",
       "ring",
@@ -255,10 +148,6 @@
           {
             "text": "잘 부탁드립니다.",
             "face": "happy"
-          },
-          {
-            "text": "오늘 할 일이 있습니다.",
-            "face": "determined"
           }
         ],
         "own": {
