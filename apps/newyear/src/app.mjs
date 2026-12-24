@@ -40,6 +40,8 @@ const state = {
   clockFine: false,
   clockAt: 0,
   soundOn: false,
+  /** 1~100. 소리를 꺼도 남아 다시 켜면 이 크기로 */
+  volume: Math.min(100, Math.max(1, Number(store.read('newyear.volume', 100)) || 100)),
   /** 손으로 소리를 끈 사람에게는 테스트 때 켜지 않음 */
   mutedByHand: false,
   others: store.read('newyear.others', true) !== false,
@@ -112,35 +114,8 @@ function frame() {
 
 /* ---------- 화면 ---------- */
 
-/** 유튜브가 뽑아 둔 정지 그림. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임 */
-const stillUrl = (scene, size) => `https://i.ytimg.com/vi/${scene.videoId}/${size}${scene.still || 'default'}.jpg`;
-
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-
-/** 처음에는 640px, 없으면 320px */
-function setStill(img, scene) {
-  // 큰 그림이 없으면 유튜브는 120px 짜리 빈 그림이나 404 를 줌
-  const smaller = () => {
-    const src = stillUrl(scene, 'mq');
-    if (img.src !== src) img.src = src;
-    // 작은 것도 없으면 빈 그림으로. 바탕색은 남아 뒤의 유튜브 화면을 계속 덮음
-    else img.src = BLANK;
-  };
-  img.addEventListener('load', () => img.src !== BLANK && img.naturalWidth <= 120 && smaller());
-  img.addEventListener('error', smaller);
-  img.src = stillUrl(scene, 'sd');
-}
-
-/** 1280px 그림으로. 다 받은 뒤에 바꿔 깜빡이지 않음 */
-function sharpen(el, scene) {
-  const big = new Image();
-  big.onload = () => {
-    if (big.naturalWidth <= 120) return;
-    el.querySelector('.tile-still').src = big.src;
-    el.classList.remove('small-still');
-  };
-  big.src = stillUrl(scene, 'maxres');
-}
+/** 설정 창의 작은 그림. 유튜브가 뽑아 둔 것. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임 */
+const stillUrl = (scene) => `https://i.ytimg.com/vi/${scene.videoId}/mq${scene.still || 'default'}.jpg`;
 
 const skip = (i) => dead.has(SCENES[i].id);
 /** 고른 장면. 못 트는 것이면 다른 것 */
@@ -154,22 +129,11 @@ function makeTile(key, scene, target) {
   el.dataset.id = scene.id;
   if (scene.crop) el.style.setProperty('--crop', scene.crop);
   if (scene.at) el.style.setProperty('--at', scene.at);
-  const stillCrop = scene.stillCrop ?? (scene.still ? scene.crop : 1);
-  if (stillCrop) el.style.setProperty('--still-crop', stillCrop);
-  if (scene.stillAt || scene.at) el.style.setProperty('--still-at', scene.stillAt || scene.at);
   const host = document.createElement('span');
   host.className = 'tile-player';
-  const still = document.createElement('img');
-  still.className = 'tile-still';
-  still.alt = '';
-  still.draggable = false;
-  setStill(still, scene);
-  // 4:3 영상의 작은 그림에는 옆 검은 띠가 없어 잘라 내지 않음
-  if (scene.narrow) el.classList.add('small-still');
-  el.append(host, still);
-  sharpen(el, scene);
+  el.append(host);
   $('screen').append(el);
-  const player = new ScenePlayer(host, scene, { now, target, audible: () => state.soundOn && key === current });
+  const player = new ScenePlayer(host, scene, { now, target, audible: () => state.soundOn && key === current, volume: () => state.volume });
   return { key, scene, el, player };
 }
 
@@ -239,7 +203,7 @@ function tick() {
   for (const t of tiles.values()) {
     fixTest(t);
     t.player.tick();
-    // 그림은 틀기 전과 끝난 뒤에만. 재생을 시킨 뒤에는 덮지 않음 (광고나 첫 소리가 그림 뒤에서 나지 않게)
+    // 틀기 전과 끝난 뒤에는 검은 화면. 재생을 시킨 뒤에는 늘 보임 (소리만 나는 일이 없게)
     t.el.classList.toggle('live', t.player.phase === 'playing' || t.player.phase === 'buffering');
   }
   const player = currentTile()?.player;
@@ -265,10 +229,36 @@ async function keepAwake() {
   }
 }
 
+/** 꺼져 있으면 막대는 0. 채운 만큼은 CSS 가 그림 */
+function showVolume() {
+  const value = state.soundOn ? state.volume : 0;
+  $('volume').value = String(value);
+  $('volume').style.setProperty('--fill', `${value}%`);
+}
+
+/** 막대를 0 으로 내리면 소리 끄기, 올리면 켜기 */
+function onVolume() {
+  const value = Number($('volume').value);
+  if (value > 0) {
+    state.volume = value;
+    store.write('newyear.volume', value);
+  }
+  state.mutedByHand = value === 0;
+  setSound(value > 0);
+}
+
+/** 아이폰은 웹에서 음량을 못 바꿈. 움직여도 그대로인 막대는 두지 않음 */
+function canSetVolume() {
+  const probe = document.createElement('audio');
+  probe.volume = 0.5;
+  return probe.volume === 0.5;
+}
+
 function setSound(on) {
   state.soundOn = on;
   $('sound').setAttribute('aria-pressed', String(on));
   label($('sound'), on ? '소리 끄기' : '소리 켜기');
+  showVolume();
   for (const t of tiles.values()) on && t.key === current ? t.player.retrySound() : t.player.hush();
 }
 
@@ -332,7 +322,7 @@ function buildSettings() {
       const img = document.createElement('img');
       img.loading = 'lazy';
       img.alt = '';
-      img.src = stillUrl(scene, 'mq');
+      img.src = stillUrl(scene);
       const title = document.createElement('span');
       title.textContent = scene.title;
       card.title = scene.work ? `${scene.title}, ${scene.work}` : scene.title;
@@ -471,6 +461,9 @@ function start() {
     state.mutedByHand = !on;
     setSound(on);
   });
+  $('volume').hidden = !canSetVolume();
+  $('volume').addEventListener('input', onVolume);
+  showVolume();
   $('fullscreen').hidden = !document.documentElement.requestFullscreen;
   $('fullscreen').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
