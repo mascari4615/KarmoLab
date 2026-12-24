@@ -78,6 +78,10 @@ const out = await page.evaluate(async () => {
       await new Promise((r) => setTimeout(r, 25));
     }
   };
+  const until = async (done, ms = 5000) => {
+    const end = Date.now() + ms;
+    while (!done() && Date.now() < end) await new Promise((r) => setTimeout(r, 25));
+  };
   const ta = await wait('#chSteps');
   if (!ta) return { timedOut: true };
   ta.value = JSON.stringify([
@@ -85,12 +89,13 @@ const out = await page.evaluate(async () => {
     { tool: 'hashgen', op: 'text', args: { text: '$1', algo: 'SHA256' } }
   ]);
   host.querySelector('#chRun').click();
-  await new Promise((r) => setTimeout(r, 200));
+  /* 고정 200ms 대기 금지. 알맹이를 그때 받아 오므로 느린 러너에서 결과보다 먼저 읽음 (2026-12-24 CI 빨강) */
+  await until(() => host.querySelectorAll('.tool-list-row').length >= 2);
   const rows = [...host.querySelectorAll('.tool-list-row')].map((r) => r.textContent);
   // 나쁜 단계도 눌러 본다. 오류가 화면에 뜨는지
   ta.value = '[{"tool":"nope","op":"go","args":{}}]';
   host.querySelector('#chRun').click();
-  await new Promise((r) => setTimeout(r, 200));
+  await until(() => /모르는 도구/.test(host.querySelector('#chSay').textContent));
   return { rows, err: host.querySelector('#chSay').textContent };
 });
 await browser.close();
