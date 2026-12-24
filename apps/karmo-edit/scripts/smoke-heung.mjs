@@ -301,14 +301,9 @@ await page.click('[data-act=play-selection]');await untilTrue(page,(before)=>{co
 const loopOnDuringSelection=await page.locator('[data-act=loop]').evaluate((element)=>element.classList.contains('is-on'));
 const loopDuringSelection=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
 await page.waitForTimeout(180);
-<<<<<<< /tmp/claude-0/s/133283772339/scratchpad/flaky/collect/apps/karmo-edit/scripts/smoke-heung.mjs
 await page.click('[data-act=stop]');await untilTrue(page,(before)=>{const loop=document.querySelector('.hu-loop').style;return Math.abs(parseFloat(loop.left)-before.left)<=1&&Math.abs(parseFloat(loop.width)-before.width)<=1;},{args:loopBeforeSelection});
-const loopAfterSelection=await page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)}));
-=======
-await page.click('[data-act=stop]');await page.waitForTimeout(150);
 import * as settle from '../../karmolab/scripts/lib/settle.mjs';
 const loopAfterSelection=await settle.untilRead(page,()=>page.locator('.hu-loop').evaluate((element)=>({left:parseFloat(element.style.left),width:parseFloat(element.style.width)})),(loop)=>Math.abs(loop.left-loopBeforeSelection.left)<=1&&Math.abs(loop.width-loopBeforeSelection.width)<=1);
->>>>>>> /tmp/claude-0/s/133283772339/scratchpad/lanes/L2/apps/karmo-edit/scripts/smoke-heung.mjs
 /* 클립 잠금. 다 짠 부분을 실수로 못 건드리게. */
 await page.locator('.hu-clip.is-selected').first().click({button:'right'});await page.waitForSelector('.hu-context:not([hidden])');
 await page.locator('.hu-context [role=menuitem]').filter({hasText:'잠금'}).first().click();await untilTrue(page,()=>document.querySelector('.hu-clip.is-locked'));
