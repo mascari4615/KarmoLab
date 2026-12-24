@@ -20,7 +20,8 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
         const file = new File([bytes], img.name || 'source.png', { type: img.mime });
         const dt = new DataTransfer();
         dt.items.add(file);
-        const fileInput = [...document.querySelectorAll('input[type="file"]')].find(e => !e.disabled && (!e.accept || /image|\*/i.test(e.accept)));
+        const inputs = [...document.querySelectorAll('input[type="file"]')].filter(e => !e.disabled);
+        const fileInput = inputs.find(e => /image/i.test(e.accept || '')) || inputs.find(e => !e.accept || /\*/.test(e.accept));
         if (fileInput) {
           fileInput.files = dt.files;
           fileInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -132,12 +133,8 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
     await wait('mode', '', 10000);
     if (image) {
       await wait('attach', image, 15000);
-      try {
-        await wait('attachReady', '', 12000);
-      } catch (err) {
-        const diag = await run('attachDiag', '').catch(() => ({}));
-        throw new Error(err.message + (diag.info ? ' diag=' + diag.info : ''));
-      }
+      await wait('attachReady', '', 4000).catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     await wait('submit', prompt, 45000);
     await wait('send', '', 10000);
