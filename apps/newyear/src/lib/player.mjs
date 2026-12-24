@@ -111,7 +111,7 @@ export class ScenePlayer {
       if (this.destroyed) return;
       const slot = document.createElement('div');
       this.host.replaceChildren(slot);
-      const start = Math.max(this.from(), Math.floor(this.pos()));
+      const start = Math.floor(Math.max(this.from(), this.pos()));
       this.createdAt = performance.now();
       this.player = new YT.Player(slot, {
         videoId: this.scene.videoId,

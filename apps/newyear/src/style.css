@@ -60,6 +60,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 /* 다음 장면은 지금 장면 뒤에서 미리 돎 */
 .tile { position: absolute; inset: 0; overflow: hidden; background: #111; isolation: isolate; z-index: 0; }
 .tile.on { z-index: 1; }
+/* 멈춰 있을 때만. 누를 수 있음을 알림 */
+.play { position: absolute; inset: 0; margin: auto; z-index: 2; width: clamp(64px, 9cqw, 112px); height: clamp(64px, 9cqw, 112px); display: none; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 0.6); color: #fff; }
+.play svg { width: 44%; height: 44%; fill: currentColor; }
+body.resting .stage { cursor: pointer; }
+body.resting .play { display: grid; }
+@media (hover: hover) { body.resting .stage:hover .play { background: #fff; color: #000; } }
 
 /* ---------- 같이 보는 사람들 ---------- */
 .cursors, .flow { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }

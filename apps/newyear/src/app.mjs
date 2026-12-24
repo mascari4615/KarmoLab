@@ -1,11 +1,11 @@
 /**
  * 올해의 막차. 화면 조립과 상태.
- * 큰 화면 하나에 장면이 하나씩 나오고, 같은 때에는 모두가 같은 장면을 봄. 30초마다 다음 장면의 그 순간이 오고 자정이 그중 한 번
- * 다음 장면은 뒤에서 소리 없이 미리 돌아 바로 이어짐
+ * 큰 화면 하나. 같은 때에는 모두가 같은 장면을 봄. 평소에는 멈춰 있고 누르면 그 사람에게만 한 번 재생
+ * 자정 30분 전부터는 30초마다 다음 장면의 그 순간이 이어지고 자정 장면에서 끝남. 다음 장면은 뒤에서 소리 없이 미리 돎
  * 시각 계산과 차례 lib/time.mjs, 재생 맞추기 lib/player.mjs, 커서와 채팅 lib/together.mjs (방은 worker/), 시계 보정 lib/clock.mjs
  */
 import { SCENES } from './scenes.mjs';
-import { targetFor, countText, slotAt, slotMoment, sceneIndex } from './lib/time.mjs';
+import { targetFor, countText, showSlot, slotMoment, sceneIndex, restIndex, standIn, BEAT_MS, BEAT_AFTER_MS } from './lib/time.mjs';
 import { joinRoom, createCursors, createFlow, STAGE_W, STAGE_H } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi, YT_DOWN } from './lib/player.mjs';
 import { measureClock } from './lib/clock.mjs';
@@ -31,6 +31,8 @@ const store = {
 const IDLE_MS = 2500;
 const CLOCK_GAP_MS = 60 * 60 * 1000; // 시계를 다시 재는 간격. 잴 때마다 요청 5번이고 하루 무료 요청은 계정 전체가 10만 번
 const CLOCK_BACK_MS = 10 * 60 * 1000; // 탭으로 돌아왔을 때는 이만큼 지났을 때만
+const PEEK_SEC = 14; // 눌러서 볼 때 그 순간 이만큼 앞부터
+const READY_SEC = 30; // 누르기 전에는 출발 이만큼 앞에 세워 둠. 플레이어가 이때 첫머리를 미리 받아 둠
 const STALL_MS = 250;
 const STALL_NEAR_MS = 1200; // 그 순간 앞뒤로는 잠깐 끊겨도 그림으로 덮지 않음
 const NEAR_SEC = 3;
@@ -41,12 +43,14 @@ const state = {
   clockFine: false,
   clockAt: 0,
   soundOn: false,
+  /** 손으로 소리를 끈 사람에게는 장면을 틀어도 켜지 않음 */
+  mutedByHand: false,
   others: store.read('newyear.others', true) !== false,
   arrived: null,
   ytDown: false,
 };
 
-/** 지금 장면과 다음 장면. 차례 번호로 찾음 @type {Map<number, { slot: number, scene: object, el: HTMLElement, player: ScenePlayer, playingSince: number, stalledSince: number }>} */
+/** 지금 장면과 다음 장면. 이어 틀 때는 차례 (s번호), 멈춰 있을 때는 장면 (r번호) 으로 찾음. playAt 은 누른 사람에게 그 순간이 올 때 @type {Map<string, { key: string, slot: number | null, playAt: number, scene: object, el: HTMLElement, player: ScenePlayer, playingSince: number, stalledSince: number }>} */
 const tiles = new Map();
 /** 재생이 안 되는 것으로 드러난 장면 */
 const dead = new Set();
@@ -129,8 +133,12 @@ function sharpen(el, scene) {
   big.src = stillUrl(scene, 'maxres');
 }
 
-function makeTile(slot) {
-  const scene = SCENES[sceneIndex(slot, SCENES.length, (i) => dead.has(SCENES[i].id))];
+const skip = (i) => dead.has(SCENES[i].id);
+
+/** slot 이 null 이면 눌러야 도는 멈춘 장면 */
+function makeTile(key, slot) {
+  const found = SCENES[slot === null ? standIn(Number(key.slice(1)), SCENES.length, skip) : sceneIndex(slot, SCENES.length, skip)];
+  const scene = slot === null ? { ...found, from: Math.max(found.from || 0, found.hit - PEEK_SEC) } : found;
   const el = document.createElement('div');
   el.className = 'tile';
   el.dataset.id = scene.id;
@@ -151,29 +159,47 @@ function makeTile(slot) {
   el.append(host, still);
   sharpen(el, scene);
   $('screen').append(el);
-  const player = new ScenePlayer(host, scene, { now, target: () => slotMoment(slot), audible: () => state.soundOn && slot === current });
-  return { slot, scene, el, player, playingSince: 0, stalledSince: 0 };
+  const t = { key, slot, scene, el, player: null, playAt: 0, playingSince: 0, stalledSince: 0 };
+  const target = () => (slot === null ? t.playAt || now() + (scene.hit - scene.from + READY_SEC) * 1000 : slotMoment(slot));
+  t.player = new ScenePlayer(host, scene, { now, target, audible: () => state.soundOn && key === current });
+  return t;
 }
 
 function dropTile(t) {
   t.player.destroy();
   t.el.remove();
-  tiles.delete(t.slot);
+  tiles.delete(t.key);
 }
 
-/** 지금 장면을 보이고 다음 장면을 뒤에 준비 */
+/** 지금 보일 것과 뒤에 준비할 것 */
+function wanted() {
+  const t = now();
+  const slot = showSlot(t);
+  const playing = currentTile()?.playAt && currentTile().key;
+  const list = slot === null ? [[playing || `r${restIndex(t, SCENES.length)}`, null]] : [[`s${slot}`, slot]];
+  const next = showSlot(t + BEAT_MS);
+  if (next !== null && next !== slot) list.push([`s${next}`, next]);
+  return list;
+}
+
 function syncTiles() {
-  const slot = slotAt(now());
+  // 눌러서 본 장면은 여운까지 보이고 처음으로
+  const seen = currentTile();
+  if (seen?.playAt && now() > seen.playAt + BEAT_AFTER_MS) dropTile(seen);
   for (const t of [...tiles.values()]) {
-    if (t.player.error) dead.add(t.scene.id);
-    if (t.player.error || t.slot < slot || t.slot > slot + 1) dropTile(t);
+    if (!t.player.error) continue;
+    dead.add(t.scene.id);
+    dropTile(t);
   }
-  for (const s of [slot, slot + 1]) if (!tiles.has(s)) tiles.set(s, makeTile(s));
-  if (slot === current && currentTile().el.classList.contains('on')) return;
-  current = slot;
-  for (const t of tiles.values()) t.el.classList.toggle('on', t.slot === slot);
-  const { scene } = currentTile();
-  $('stage').setAttribute('aria-label', scene.work ? `${scene.title}, ${scene.work}` : scene.title);
+  const list = wanted();
+  for (const t of [...tiles.values()]) if (!list.some(([key]) => key === t.key)) dropTile(t);
+  for (const [key, slot] of list) if (!tiles.has(key)) tiles.set(key, makeTile(key, slot));
+  [[current]] = list;
+  const t = currentTile();
+  document.body.classList.toggle('resting', t.slot === null && !t.playAt);
+  if (t.el.classList.contains('on')) return;
+  for (const x of tiles.values()) x.el.classList.toggle('on', x === t);
+  $('stage').setAttribute('aria-label', t.scene.work ? `${t.scene.title}, ${t.scene.work}` : t.scene.title);
 }
 
 function tick() {
@@ -223,7 +249,7 @@ function setSound(on) {
   state.soundOn = on;
   $('sound').setAttribute('aria-pressed', String(on));
   label($('sound'), on ? '소리 끄기' : '소리 켜기');
-  for (const t of tiles.values()) on && t.slot === current ? t.player.retrySound() : t.player.hush();
+  for (const t of tiles.values()) on && t.key === current ? t.player.retrySound() : t.player.hush();
 }
 
 async function syncClock() {
@@ -256,6 +282,20 @@ function steady(fn, ms) {
   } catch {
     setInterval(fn, ms);
   }
+}
+
+/** 화면을 누름. 멈춘 장면은 틀고, 튼 장면은 멈춤. 이어 트는 동안에는 소리만 켬 (실수로 자정에 끄지 않게) */
+function press() {
+  const t = currentTile();
+  if (t.slot === null && t.playAt) {
+    dropTile(t);
+    return syncTiles();
+  }
+  if (t.slot === null) t.playAt = now() + (t.scene.hit - t.scene.from) * 1000;
+  const blocked = t.player.forcedMute;
+  if (blocked || (!state.soundOn && (t.slot !== null || !state.mutedByHand))) setSound(true);
+  syncTiles();
+  t.player.tick();
 }
 
 function wake() {
@@ -345,8 +385,7 @@ function start() {
       room.move({ x: ((e.clientX - box.left) / box.width) * STAGE_W, y: ((e.clientY - box.top) / box.height) * STAGE_H });
     });
   }
-  // 화면을 누르면 소리가 켜짐. 끄는 것은 단추로만 (실수로 자정에 끄지 않게)
-  stage.addEventListener('click', () => (!state.soundOn || currentTile().player.forcedMute) && setSound(true));
+  stage.addEventListener('click', press);
   $('chat').addEventListener('submit', sendChat);
   // 마우스로 누른 단추에 초점이 남으면 다음 Enter 가 채팅이 아니라 그 단추를 다시 누름
   for (const box of [$('tools'), $('others')]) {
@@ -354,7 +393,11 @@ function start() {
   }
   $('others').addEventListener('click', () => setOthers(!state.others));
   // 브라우저가 막아 둔 소리면 끄지 않고 다시 켬
-  $('sound').addEventListener('click', () => setSound(currentTile().player.forcedMute || !state.soundOn));
+  $('sound').addEventListener('click', () => {
+    const on = currentTile().player.forcedMute || !state.soundOn;
+    state.mutedByHand = !on;
+    setSound(on);
+  });
   $('fullscreen').hidden = !document.documentElement.requestFullscreen;
   $('fullscreen').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();

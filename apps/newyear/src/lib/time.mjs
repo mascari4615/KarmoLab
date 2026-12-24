@@ -24,6 +24,34 @@ export const BEAT_MS = 30000;
 export const BEAT_AFTER_MS = 15400;
 const SEOUL_MS = 9 * 3600 * 1000;
 
+/** 자정 이만큼 전부터 장면이 쉬지 않고 이어짐. 그 전에는 멈춰 있고 누른 사람에게만 한 번 */
+export const SHOW_MS = 30 * 60 * 1000;
+/** 자정 장면을 끝까지 두는 시간 */
+export const FINALE_MS = 10 * 60 * 1000;
+const HOUR_MS = 3600 * 1000;
+
+/** 가장 가까운 한국의 새해 자정 (ms) */
+export function seoulNewYear(nowMs) {
+  const year = new Date(nowMs + SEOUL_MS).getUTCFullYear();
+  const [a, b] = [year, year + 1].map((y) => Date.UTC(y, 0, 1) - SEOUL_MS);
+  return nowMs - a < b - nowMs ? a : b;
+}
+
+/** 이어서 트는 시간이면 그 차례의 번호, 아니면 null. 자정 장면에서 멈춤 */
+export function showSlot(nowMs) {
+  const last = seoulNewYear(nowMs) / BEAT_MS;
+  const slot = slotAt(nowMs);
+  if (slot < last - SHOW_MS / BEAT_MS || nowMs >= slotMoment(last) + FINALE_MS) return null;
+  return Math.min(slot, last);
+}
+
+/** 멈춰 있을 때 보일 장면의 자리. 한 시간마다 바뀌고 모두에게 같음. 자정 장면 (0) 은 새해 첫 한 시간에만 */
+export function restIndex(nowMs, count) {
+  const since = nowMs - seoulNewYear(nowMs);
+  if (since >= 0 && since < HOUR_MS) return 0;
+  return 1 + (Math.floor(nowMs / HOUR_MS) % (count - 1));
+}
+
 /** 지금 보일 차례의 번호. 1970년부터 센 30초 박자라 모두에게 같음 */
 export const slotAt = (nowMs) => Math.ceil((nowMs - BEAT_AFTER_MS) / BEAT_MS);
 /** 그 차례의 순간이 오는 시각 (ms) */
@@ -34,9 +62,11 @@ export const slotMoment = (slot) => slot * BEAT_MS;
  * 자정이 목록 첫 장면이고, 가까워질수록 목록 앞쪽이 나옴. 못 트는 장면 (skip) 은 목록 반대편에서 대신
  */
 export function sceneIndex(slot, count, skip = () => false) {
-  const year = new Date(slotMoment(slot) + SEOUL_MS).getUTCFullYear();
-  const far = Math.min(...[year, year + 1].map((y) => Math.abs(slot - (Date.UTC(y, 0, 1) - SEOUL_MS) / BEAT_MS)));
-  const first = far % count;
+  return standIn(Math.abs(slot - seoulNewYear(slotMoment(slot)) / BEAT_MS) % count, count, skip);
+}
+
+/** 못 트는 장면이면 목록 반대편에서 대신할 것 */
+export function standIn(first, count, skip) {
   if (!skip(first)) return first;
   for (let i = 0; i < count; i += 1) {
     const other = (first + Math.floor(count / 2) + i) % count;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS } from '../src/lib/time.mjs';
+import { targetFor, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, restIndex, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
 import { SCENES, KIND_LABEL } from '../src/scenes.mjs';
 
 const at = (...args) => new Date(...args).getTime();
@@ -108,4 +108,22 @@ test('못 트는 장면은 다른 장면이 대신한다', () => {
 
 test('차례가 오면 모든 장면이 기다림 없이 돈다', () => {
   for (const s of SCENES) assert.ok(s.hit - (s.from || 0) >= (BEAT_MS - BEAT_AFTER_MS) / 1000, s.id);
+});
+
+test('평소에는 멈춰 있고 자정 30분 전부터 이어지다 자정 장면에서 멈춘다', () => {
+  const last = slotAt(NEW_YEAR);
+  assert.equal(showSlot(NEW_YEAR - 7 * 86400e3), null);
+  assert.equal(showSlot(NEW_YEAR - SHOW_MS - 20000), null);
+  assert.equal(showSlot(NEW_YEAR - SHOW_MS), last - 60);
+  assert.equal(showSlot(NEW_YEAR), last);
+  assert.equal(showSlot(NEW_YEAR + FINALE_MS - 1), last);
+  assert.equal(showSlot(NEW_YEAR + FINALE_MS), null);
+});
+
+test('멈춘 장면은 한 시간마다 바뀌고 자정 장면은 새해에만', () => {
+  assert.equal(restIndex(NEW_YEAR + FINALE_MS, SCENES.length), 0);
+  const seen = new Set();
+  for (let h = 1; h < SCENES.length; h += 1) seen.add(restIndex(NEW_YEAR - h * 3600e3, SCENES.length));
+  assert.equal(seen.size, SCENES.length - 1);
+  assert.ok(!seen.has(0));
 });
