@@ -1,6 +1,6 @@
 /**
  * 올해의 막차. 화면 조립과 상태.
- * 넓은 맵에 화면들이 놓여 있고 끌고 확대하며 돌아다님. 화면마다 제 출발 시각에 재생하고, 소리는 창 한가운데 있는 화면에서
+ * 넓은 맵에 화면들이 놓여 있고 끌고 확대하며 돌아다님. 화면마다 제 출발 시각에 재생하고, 소리를 켜면 도는 화면이 전부 들림
  * 시각 계산 lib/time.mjs, 맵 자리 lib/map.mjs, 끌기와 확대 lib/camera.mjs, 재생 맞추기 lib/player.mjs,
  * 커서와 채팅 lib/together.mjs (방은 worker/), 시계 보정 lib/clock.mjs
  */
@@ -65,7 +65,7 @@ const state = {
   ytDown: false,
 };
 
-/** @type {{ scene: object, el: HTMLElement, rect: object, player: ScenePlayer | null, playingSince: number, stalledSince: number }[]} */
+/** @type {{ scene: object, el: HTMLElement, rect: object, player: ScenePlayer | null, playingSince: number, stalledSince: number, dead: boolean }[]} */
 let tiles = [];
 let wakeLock = null;
 let idleTimer = 0;
@@ -124,6 +124,8 @@ function frame() {
 /** 유튜브가 뽑아 둔 정지 그림. still 0 은 올린 사람이 만든 표지, 1~3 은 영상 속 프레임 */
 const stillUrl = (scene, size) => `https://i.ytimg.com/vi/${scene.videoId}/${size}${scene.still || 'default'}.jpg`;
 
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
 /** 처음에는 640px, 없으면 320px. 화면이 많아 창에 들어올 때 받음 */
 function setStill(img, scene) {
   img.loading = 'lazy';
@@ -131,8 +133,10 @@ function setStill(img, scene) {
   const smaller = () => {
     const src = stillUrl(scene, 'mq');
     if (img.src !== src) img.src = src;
+    // 작은 것도 없으면 빈 그림으로. 바탕색은 남아 뒤의 유튜브 화면을 계속 덮음
+    else img.src = BLANK;
   };
-  img.addEventListener('load', () => img.naturalWidth <= 120 && smaller());
+  img.addEventListener('load', () => img.src !== BLANK && img.naturalWidth <= 120 && smaller());
   img.addEventListener('error', smaller);
   img.src = stillUrl(scene, 'sd');
 }
@@ -204,7 +208,7 @@ function buildMap() {
     const rect = rects[i];
     let t = tiles.find((x) => x.scene.id === scene.id);
     if (!t) {
-      t = { scene, el: makeTile(scene), rect, player: null, playingSince: 0, stalledSince: 0 };
+      t = { scene, el: makeTile(scene), rect, player: null, playingSince: 0, stalledSince: 0, dead: false };
       $('world').append(t.el);
     }
     t.rect = rect;
@@ -216,12 +220,12 @@ function buildMap() {
 
 /**
  * 한가운데서 가까운 몇 개만 재생. 다가간 화면이 있으면 그 하나만. 나머지는 정지 그림
- * 유튜브 틀 하나가 웹 페이지 하나만큼 무거움
+ * 유튜브 틀 하나가 웹 페이지 하나만큼 무거움. 재생이 안 되는 것으로 드러난 화면은 자리를 다음 화면에 넘김
  */
 function syncPlayers({ force = false } = {}) {
   const cam = camera.get();
   const near = state.at && tiles.find((t) => t.scene.id === state.at);
-  const seen = near ? [near] : tiles.filter((t) => inView(cam, camera.view(), t.rect));
+  const seen = near ? [near] : tiles.filter((t) => !t.dead && inView(cam, camera.view(), t.rect));
   const live = new Set(seen.sort((a, b) => distanceTo(cam, a.rect) - distanceTo(cam, b.rect)).slice(0, narrow() ? LIVE_NARROW : LIVE));
   for (const t of tiles) {
     if (t.player && (force || !live.has(t))) {
@@ -248,7 +252,7 @@ function moveCamera(cam) {
   shareCursor();
 }
 
-/** 맵이 멈추면 가운데 화면으로 소리를 옮기고 재생 자리를 다시 나눔 */
+/** 맵이 멈추면 재생 자리를 다시 나눔 */
 function settle(cam) {
   const world = $('world');
   world.style.setProperty('--px', 1 / cam.z);
@@ -278,9 +282,11 @@ function tick() {
     if (now() > state.rehearsalAt + REHEARSAL_AFTER_MS || (real > 0 && real < REHEARSAL_GUARD_MS)) setRehearsal(false);
   }
   const t0 = performance.now();
+  let lost = false;
   for (const t of tiles) {
     if (!t.player) continue;
     t.player.tick();
+    if (t.player.error && !t.dead) lost = t.dead = true;
     // 끝나면 유튜브가 다시 보기 단추를 띄우므로 그 전에 그림으로 덮음
     const playing = t.player.phase === 'playing' && !t.player.nearEnd();
     if (playing) {
@@ -295,6 +301,7 @@ function tick() {
     const settled = t.playingSince && (t0 - t.playingSince > TITLE_SEC * 1000 || t.player.pos() > t.scene.hit - 0.5);
     t.el.classList.toggle('live', Boolean(settled));
   }
+  if (lost) syncPlayers();
   const focus = focusTile()?.player;
   const down = state.ytDown || Boolean(focus?.fatal);
   if (!down && document.body.classList.contains('yt-down')) say('');
@@ -606,8 +613,6 @@ function start() {
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    pace.frames = 0;
-    pace.since = performance.now();
     syncClock();
     keepAwake();
   });
