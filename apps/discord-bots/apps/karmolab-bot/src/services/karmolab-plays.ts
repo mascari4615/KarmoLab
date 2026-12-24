@@ -350,8 +350,9 @@ export class KarmolabPlayStore {
   }> {
     const tally = new Map<string, { gold: number; silver: number; bronze: number; boards: number }>();
     for (const key of Object.keys(this.state.games)) {
-      const gameId = key.split(':')[0];
-      const top = this.board(gameId, 'all', 3, now, key.includes(':') ? key.slice(gameId.length + 1) : null);
+      /* 칸 이름은 `놀이::표`. 표가 없는 놀이는 놀이 이름뿐 */
+      const [gameId, variant = null] = key.split('::');
+      const top = this.board(gameId, 'all', 3, now, variant);
       top.forEach((row, index) => {
         const cur = tally.get(row.handle) ?? { gold: 0, silver: 0, bronze: 0, boards: 0 };
         if (index === 0) cur.gold += 1;

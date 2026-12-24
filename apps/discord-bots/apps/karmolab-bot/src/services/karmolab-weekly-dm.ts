@@ -112,6 +112,7 @@ export async function runKarmolabWeeklyDmTick(
         url: '/#user',
         groupKey: `weekly:${week}`,
       });
+      notes.flush();
     }
     try {
       const user = await client.users.fetch(target.discordId);
