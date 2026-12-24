@@ -13,44 +13,48 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#17110d">
+<meta name="theme-color" content="#3f9aea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23e0291f'/></svg>">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;900&display=swap" media="print" onload="this.media='all';window.arcadeFont?.()">
-<link rel="preload" as="image" href="art/s/front.webp" media="(max-width: 450px), (max-height: 450px)">
-<link rel="preload" as="image" href="art/front.webp" media="(min-width: 450.1px) and (min-height: 450.1px)">
 <link rel="modulepreload" href="app.mjs">
 <link rel="modulepreload" href="games.mjs">
 <link rel="modulepreload" href="party.mjs">
 <link rel="modulepreload" href="draw.mjs">
 <link rel="modulepreload" href="art.mjs">
 <link rel="modulepreload" href="sound.mjs">
+<link rel="modulepreload" href="3d/stage.mjs">
+<link rel="modulepreload" href="3d/kit.mjs">
+<link rel="modulepreload" href="3d/three.mjs">
+<link rel="modulepreload" href="3d/cast.mjs">
+<link rel="modulepreload" href="3d/who.mjs">
+<link rel="modulepreload" href="3d/town.mjs">
+<link rel="modulepreload" href="3d/ramen.mjs">
 <style>
-:root{color-scheme:dark;--ink:#111;--paper:#f6f4ee}
+:root{color-scheme:light;--ink:#2b2036}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden}
-body{background:#17110d;color:#fff;font:700 17px/1.4 'Gothic A1',sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;word-break:keep-all}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+body{background:#7cc8f6;color:#fff;font:700 17px/1.4 'Gothic A1',sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;word-break:keep-all}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
 [hidden]{display:none!important}
 button,input{font:inherit;color:inherit;border:0;border-radius:0;min-height:46px}button{cursor:pointer;touch-action:manipulation}
-button:focus-visible,input:focus-visible{outline:3px solid #ffd76a;outline-offset:3px}
-#home{position:fixed;left:6vw;top:50%;transform:translateY(-50%);width:min(400px,max(36vw,250px));display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#home h1{grid-column:1/-1;margin:0;font-weight:900;font-size:clamp(72px,11.5vw,178px);line-height:1;letter-spacing:-.05em;margin-left:-.05em;white-space:nowrap}
-#home p{grid-column:1/-1;margin:14px 0 22px;font-size:clamp(17px,1.5vw,22px)}
-#name{grid-column:1/-1;background:none;border-bottom:2px solid rgba(255,255,255,.55);padding:0 2px;font-size:19px}#name::placeholder{color:rgba(255,255,255,.6)}
-.b{background:var(--paper);color:var(--ink);padding:12px 16px;font-size:18px;font-weight:900;white-space:nowrap}
-.b:hover{background:#fff}.b.hot{background:#c0271f url(art/b0.webp) center/cover;color:#fff}.b.hot:hover{filter:brightness(1.12)}.b:active{transform:translateY(2px)}
-#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--pad) + 18px);display:flex;gap:10px;width:min(440px,calc(100vw - 32px))}#bar .b{flex:1 0 auto;padding:12px 8px}
-#pads{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(880px,calc(100vw - 20px))}
-.pad{height:var(--h);padding:0;touch-action:none;display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px;font-weight:900;background:var(--c) center/cover;box-shadow:0 5px 0 rgba(0,0,0,.45);text-shadow:0 1px 3px rgba(0,0,0,.45)}
-.pad.on,.pad.demo{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.45);filter:brightness(.8)}
-.off .pad{filter:brightness(.38)}.pad svg{height:26px;fill:#fff}.keys .pad::after{content:attr(data-key);font:900 17px/1 system-ui,sans-serif;opacity:.7}.pad span{white-space:nowrap}
-#top{position:fixed;right:max(12px,env(safe-area-inset-right));top:7px;display:flex;gap:4px}
-#top button{background:none;padding:0 10px;font-size:14px;min-height:42px;opacity:.8}#top button:hover{opacity:1}
-#note{position:fixed;left:0;right:0;top:44%;text-align:center;pointer-events:none}#note span{background:var(--paper);color:var(--ink);font-weight:900;padding:11px 20px}
-@media (max-aspect-ratio:1/1){
-#home{left:22px;right:22px;top:auto;bottom:max(24px,env(safe-area-inset-bottom));transform:none;width:auto}
-#home h1{font-size:min(27vw,17vh)}#home p{margin:8px 0 12px}
-.pad{flex-direction:column;gap:9px;font-size:16px}.pad svg{height:34px}}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd84a;outline-offset:4px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#home{position:fixed;left:50%;bottom:max(3.2vh,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,calc(100vw - 36px));display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home p{grid-column:1/-1;margin:0;text-align:center;font-weight:900;font-size:18px;line-height:1.2;paint-order:stroke;-webkit-text-stroke:5px var(--ink)}
+/* 옛 게임기 버튼. 어두운 선 안에 밝은 윗변과 어두운 아랫변 */
+.b,.pad{border:3px solid var(--ink);background:var(--c);color:#fff;font-weight:900;box-shadow:inset 0 4px 0 rgba(255,255,255,.42),inset 0 -7px 0 rgba(43,32,54,.26),0 4px 0 var(--ink);paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
+.b{--c:#4aa0e0;padding:10px 14px 13px;font-size:19px;white-space:nowrap;min-height:58px}.b.hot{--c:#ff5a5f}
+.b:hover{filter:brightness(1.07)}.b:active,.pad.on,.pad.demo{transform:translateY(4px);box-shadow:inset 0 5px 0 rgba(43,32,54,.3),0 0 0 var(--ink)}
+#name{grid-column:1/-1;background:#fff;color:var(--ink);border:3px solid var(--ink);padding:0 12px;font-size:18px;font-weight:900;text-align:center;min-height:50px}#name::placeholder{color:#8b86a3}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--pad) + 20px);display:flex;gap:12px;width:min(480px,calc(100vw - 32px))}#bar .b{flex:1 0 auto;padding:10px 8px 13px}
+#pads{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(880px,calc(100vw - 20px))}
+.pad{height:var(--h);padding:0 0 5px;touch-action:none;display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px}
+.pad.on,.pad.demo{filter:brightness(.86)}
+.off .pad{filter:saturate(.25) brightness(.7)}.pad svg{height:28px;fill:#fff;stroke:var(--ink);stroke-width:2.6;paint-order:stroke;overflow:visible}.keys .pad::after{content:attr(data-key);font:900 17px/1 system-ui,sans-serif}.pad span{white-space:nowrap}
+#top{position:fixed;right:max(8px,env(safe-area-inset-right));top:7px;display:flex;gap:2px}
+#top button{background:none;padding:0 10px;font-size:15px;font-weight:900;min-height:42px;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
+#note{position:fixed;left:0;right:0;top:44%;text-align:center;pointer-events:none}#note span{background:#fff;color:var(--ink);border:3px solid var(--ink);font-weight:900;padding:11px 20px}
+@media (max-aspect-ratio:1/1){#home{bottom:max(22px,env(safe-area-inset-bottom))}.pad{flex-direction:column;gap:8px;font-size:16px}.pad svg{height:34px}}
 </style>
 </head>
 <body>
@@ -60,9 +64,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffd76a;outline-offse
 <button class="b hot" id="make">방 만들기</button><button class="b" id="solo">봇이랑 하기</button></main>
 <div id="bar" hidden><button class="b hot" id="start">시작</button><button class="b" id="copy">링크 복사</button></div>
 <div id="pads" hidden>
-<button class="pad" data-key="←" style="--c:#c0271f url(art/b0.webp)" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/></svg><span>빨강</span></button>
-<button class="pad" data-key="↓" style="--c:#224f9f url(art/b1.webp)" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h14v14H3z"/></svg><span>파랑</span></button>
-<button class="pad" data-key="→" style="--c:#187c55 url(art/b2.webp)" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 17H1z"/></svg><span>초록</span></button></div>
+<button class="pad" data-key="←" style="--c:#f0525a" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/></svg><span>빨강</span></button>
+<button class="pad" data-key="↓" style="--c:#3f8fe0" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h14v14H3z"/></svg><span>파랑</span></button>
+<button class="pad" data-key="→" style="--c:#35ac70" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 17H1z"/></svg><span>초록</span></button></div>
 <div id="top"><button id="leave" hidden>나가기</button><button id="mute">소리 끄기</button></div>
 <div id="note" hidden role="status"><span></span></div>
 <script type="module" src="app.mjs"></script>

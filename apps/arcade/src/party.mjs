@@ -7,7 +7,8 @@ import { GAMES, rng, fresh, flow, push } from './games.mjs';
 export const MAX = 8;
 export const ROUNDS = 10;
 export const HEARTS = 3;
-export const FOODS = ['고흐', '하녀', '술꾼', '룰랭 부인', '바베 할매', '오니지', '백조', '하품 아재'];
+/** 캐릭터 이름. 순서는 3d/cast.mjs 와 같음 */
+export const FOODS = ['양갈래', '노랑이', '분홍이', '졸린애', '말총이', '모자', '곱슬이', '긴머리'];
 const LATE = 1.2; // 인터넷이 느린 사람의 누름을 이만큼까지 기다려 줌
 const GRACE = 0.7;
 const TIME = { title: 2.7, known: 1.6, result: 3.8, podium: 9 };

@@ -1,0 +1,67 @@
+/** 컵라면 물 맞추기. 편의점 앞 탁자에 컵 셋, 그 뒤에 물 붓는 사람 */
+import { T, pix, mat, mesh, loft, mix } from './kit.mjs';
+import { CAST, person } from './cast.mjs';
+import { street, sky, lights, word } from './town.mjs';
+const LV = (l) => 0.16 + l * 0.72; // 컵 안 물 높이 (컵 높이 1)
+const noodle = (dot, y0) => { for (let y = y0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) { const k = (x + Math.round(Math.sin(y * 0.9 + (x >> 3)) * 2) + (y >> 1)) % 6; dot(x, y, k < 1 ? '#c98f3a' : k < 3 ? '#f3cf70' : '#ffe59a'); } };
+const cupTex = (i) => pix(128, 64, (g, dot) => { // 겉면. 앞이 가운데
+  const c = ['#e2474f', '#3f86d8', '#35a06a'][i]; dot(0, 0, '#ffffff', 128, 64); dot(0, 0, c, 128, 9); dot(0, 9, '#f7cf4a', 128, 2); dot(0, 54, c, 128, 10); dot(0, 52, '#f7cf4a', 128, 2);
+  for (const x of [10, 118]) { word(g, '라', x, 23, 17, c); word(g, '면', x, 41, 17, c); }
+});
+export class Ramen {
+  constructor() {
+    const s = this.s = new T.Scene(); s.background = sky(); s.background.repeat.set(0.62, 0.86); s.background.offset.set(0.02, 0.3); const town = street(); town.position.set(-2.5, -0.35, -7.2); s.add(town); lights(s, 9);
+    this.cast = [];
+    const wood = mat(pix(64, 64, (g, d) => { d(0, 0, '#fbfbfd', 64, 64); for (let x = 0; x < 64; x += 8) d(x, 0, '#dfe2ec', 1, 64); d(0, 62, '#c8cddd', 64, 2); })); // 편의점 앞 하얀 탁자
+    const tb = mesh(new T.BoxGeometry(5.2, 0.1, 1.7), wood, [0, 0.8, 0.55]); s.add(tb);
+    this.cups = [0, 1, 2].map((i) => {
+      const g = new T.Group(); g.position.set((i - 1) * 1.08, 0.85, 0.62); s.add(g);
+      const o = { g }; g.scale.set(1.04, 0.92, 1.04); const m = mat(cupTex(i));
+      g.add(mesh(loft([[1.0, 0.42, 0.42], [0.96, 0.445, 0.445], [0.9, 0.425, 0.425], [0, 0.3, 0.3]], 20), m));
+      const inn = mesh(loft([[0.99, 0.41, 0.41], [0.1, 0.3, 0.3]], 16), mat(pix(4, 4, (q, d) => d(0, 0, '#f1ece2', 4, 4)))); g.add(inn);
+      o.top = mesh(new T.CircleGeometry(1, 20), mat(pix(64, 64, (q, d) => { noodle(d, 0); for (const [x, y, c] of [[20, 24, '#4f9f4a'], [38, 20, '#4f9f4a'], [30, 40, '#e2574f'], [44, 38, '#4f9f4a'], [16, 40, '#e2574f'], [34, 30, '#ffffff']]) { d(x, y, c, 5, 4); d(x + 1, y + 1, mix(c, '#ffffff', 0.4), 2, 1); } }))); o.top.rotation.x = -Math.PI / 2; g.add(o.top);
+      o.cv = document.createElement('canvas'); o.cv.width = 40; o.cv.height = 56; o.tx = new T.CanvasTexture(o.cv); o.tx.magFilter = o.tx.minFilter = T.NearestFilter; o.tx.generateMipmaps = false; o.tx.colorSpace = T.SRGBColorSpace;
+      const P = [], U = [], I = []; for (let j = 0; j < 2; j += 1) for (let k = 0; k <= 6; k += 1) { const a = (k / 6 - 0.5) * 1.35, y = j ? 0.07 : 0.93, r = 0.325 + 0.137 * y; P.push(Math.sin(a) * r, y, Math.cos(a) * r); U.push(k / 6, 1 - j); } for (let k = 0; k < 6; k += 1) I.push(k, k + 7, k + 1, k + 7, k + 8, k + 1);
+      const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(P, 3)); w.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); w.setIndex(I); w.computeVertexNormals(); g.add(new T.Mesh(w, new T.MeshBasicMaterial({ map: o.tx, side: T.DoubleSide })));
+      // 양은 주전자
+      const k = o.k = new T.Group(); const al = mat(pix(32, 32, (q, d) => { d(0, 0, '#f0c24a', 32, 32); d(0, 5, '#ffe58c', 32, 4); d(0, 22, '#c98f2c', 32, 10); for (let x = 0; x < 32; x += 5) d(x, 12 + (x % 3) * 3, '#dba93a', 3, 2); }));
+      const body = new T.Group(); k.add(body); const bp = [[0.5, 0.02, 0.02], [0.47, 0.06, 0.06], [0.42, 0.06, 0.06], [0.4, 0.2, 0.2], [0.34, 0.3, 0.3], [0.18, 0.37, 0.37], [0.04, 0.34, 0.34], [0, 0.27, 0.27], [0, 0, 0]]; body.add(mesh(loft(bp, 14), al));
+      const sp = mesh(loft([[0.42, 0.05, 0.05, 0.2], [0.22, 0.07, 0.07, 0.08], [0, 0.11, 0.11, 0]], 8), al, [0.32, 0.06, 0]); sp.rotation.z = -0.25; body.add(sp);
+      const h = mesh(new T.TorusGeometry(0.28, 0.03, 5, 12, Math.PI), mat(pix(2, 2, (q, d) => d(0, 0, '#5a4660', 2, 2))), [0, 0.36, 0]); body.add(h); k.scale.setScalar(0.56); s.add(k);
+      o.st = new T.Mesh(new T.PlaneGeometry(0.11, 1), new T.MeshBasicMaterial({ map: pix(8, 32, (q, d) => { d(0, 0, '#bfeaff', 8, 32); d(0, 0, '#7cc6f0', 1, 32); d(7, 0, '#7cc6f0', 1, 32); for (let y = 0; y < 32; y += 8) { d(2, y, '#ffffff', 2, 5); d(5, y + 4, '#ffffff', 1, 4); } }), side: T.DoubleSide })); s.add(o.st);
+      o.puffs = [0, 1, 2, 3].map(() => { const p = new T.Sprite(new T.SpriteMaterial({ map: pix(16, 16, (q, d) => { for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) { const r = (x - 7.5) ** 2 + (y - 7.5) ** 2; if (r < 46) d(x, y, r < 26 ? '#ffffff' : 'rgba(255,255,255,.5)'); } }), transparent: true, depthWrite: false })); s.add(p); return p; });
+      return o;
+    });
+    this.spill = [0, 1, 2].map((i) => { const m = mesh(new T.PlaneGeometry(1.5, 1.1), mat(pix(64, 48, (q, d) => { for (let y = 0; y < 48; y += 1) for (let x = 0; x < 64; x += 1) { const a = Math.atan2(y - 24, x - 32), e = Math.hypot((x - 32) / 32, (y - 24) / 24) - (0.72 + Math.sin(a * 5 + i) * 0.13 + Math.sin(a * 9 + i * 2) * 0.08); if (e < 0) d(x, y, e > -0.09 ? '#c9551f' : (x * 3 + y * 5) % 31 < 2 ? '#ffd9a0' : '#f0793a'); } for (const [x, y] of [[20, 14], [40, 34], [46, 18], [14, 30]]) { d(x, y, '#4f9f4a', 3, 3); d(x + 5, y + 2, '#fbdc8c', 6, 1); } }), { alphaTest: 0.5 }), [(i - 1) * 1.08, 0.858, 0.78]); m.rotation.x = -Math.PI / 2; s.add(m); return m; });
+    this.cam = new T.PerspectiveCamera(31, 4 / 3, 0.1, 80); this.cam.position.set(0, 2.45, 5.6); this.cam.lookAt(0, 1.72, 0);
+  }
+  /** lv 0~1.06, line, on/end/pts/since */
+  set(t, cups, who = 0, mem = {}) {
+    const f = Math.floor(t * 15) / 15; let busy = -1, last = -1, lt = 9;
+    cups.forEach((c, i) => {
+      const o = this.cups[i], L = Math.min(1, c.lv), pour = c.on && !c.end, g = o.cv.getContext('2d'), dot = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+      if (pour) busy = i; if (c.end && c.since < lt) { lt = c.since; last = i; }
+      const H = 56, Y = (l) => Math.round(H - (LV(l) - 0.07) / 0.86 * H);
+      dot(0, 0, '#3a2540', 40, 56); dot(1, 1, '#54365a', 38, 54); g.save(); g.beginPath(); g.rect(1, Y(0.36), 38, 60); g.clip();
+      for (let y = Y(0.36); y < 55; y += 1) for (let x = 1; x < 39; x += 1) { const k = (x + Math.round(Math.sin(y * 0.8 + (x >> 3) * 2) * 2) + 60) % 6; dot(x, y, k < 1 ? '#b87f33' : k < 3 ? '#e8bf62' : '#fbdc8c'); } g.restore();
+      if (L > 0) { const y = Y(L); g.globalAlpha = 0.62; dot(1, y, '#f0692a', 38, 55 - y); g.globalAlpha = 1; for (let x = 1; x < 39; x += 1) { const w = pour ? Math.round(Math.sin(x * 0.7 + f * 22) * 1.2) : 0; dot(x, y + w, '#ffd9a0', 1, 2); } for (let k = 0; k < 6; k += 1) { const yy = 54 - ((k * 13 + f * (pour ? 60 : 8)) % 54); if (yy > y + 3) dot(4 + ((k * 7) % 32), yy, '#ffc27a', 2, 2); } }
+      const y = Y(c.line); dot(1, y - 1, '#ffffff', 38, 4); dot(1, y, '#e8202c', 38, 2); for (let k = 0; k < 6; k += 1) { dot(1, y - 5 + k, '#ffffff', 6 - Math.abs(k - 0) + 1, 1); } for (let k = -4; k <= 5; k += 1) { const w = 6 - Math.abs(k - 0.5) * 1.2; if (w > 0) { dot(0, y + k, '#e8202c', Math.round(w), 1); dot(40 - Math.round(w), y + k, '#e8202c', Math.round(w), 1); } }
+      if (c.end === 2) for (const [x, w, k] of [[4, 5, 1], [15, 4, 0.7], [27, 6, 0.9]]) { const l = Math.round(Math.min(1, c.since * 3) * 56 * k); dot(x, 0, '#f0793a', w, l); dot(x + 1, 0, '#ffc27a', 1, l - 2); } dot(35, 3, 'rgba(255,255,255,.55)', 2, 40); o.tx.needsUpdate = true;
+      const yy = LV(L), r = 0.302 + 0.137 * yy - 0.02; o.top.position.y = Math.max(LV(0.36), yy) ; o.top.scale.setScalar(r);
+      const down = c.on && (!c.end || c.since < 0.12) ? Math.min(1, (c.ago ?? 1) / 0.09) : 0; const kx = o.g.position.x - 0.34;
+      o.k.position.set(kx, 1.98 + (1 - down) * 1.6, 0.62); o.k.rotation.z = -0.75 * down + (pour ? Math.sin(f * 40) * 0.02 : 0); 
+      const yb = 0.85 + yy * 0.92, yt = 2.0; o.st.visible = pour; o.st.position.set(o.g.position.x + 0.02, (yb + yt) / 2, 0.62); o.st.scale.set(1 + Math.sin(f * 60) * 0.12, yt - yb, 1); o.st.material.map.offset.y = f * 4;
+      o.puffs.forEach((p, k) => { const a = (f * 0.8 + k / 4) % 1; p.visible = L > 0.3; p.position.set(o.g.position.x + Math.sin(k * 2 + a * 5) * 0.16, 1.72 + a * 0.6, 0.62); p.scale.setScalar(0.08 + a * 0.13); p.material.opacity = 0.5 * (1 - a); });
+      const over = c.end === 2; this.spill[i].visible = over; if (over) this.spill[i].scale.setScalar(Math.min(1, 0.4 + c.since * 2)); o.g.rotation.z = over && c.since < 0.5 ? Math.sin(f * 50) * 0.05 : 0; o.g.position.y = 0.85;
+    });
+    this.cast.forEach((q) => { if (q) q.g.visible = false; }); const p = this.cast[who] ||= (() => { const q = person(CAST[who]); q.g.position.z = -0.75; this.s.add(q.g); return q; })(); p.g.visible = true; const look = busy >= 0 ? busy : last >= 0 && lt < 1.2 ? last : 1; const ease = (n, to, k) => (mem[n] = mem[n] === undefined || mem.t > t || t - mem.t > 0.3 ? to : to + (mem[n] - to) * Math.exp(-(t - mem.t) * k)); const gaze = ease('gaze', look - 1, 14);
+    const to = busy < 0 ? (look - 1) * 0.3 : [0.24, 0.44, -0.24][busy]; const px = ease('x', to, 12); mem.t = t; p.g.position.x = px; p.head.rotation.set(0.16, (gaze * 1.08 - px) * 0.45, -gaze * 0.06); p.g.position.y = 0.92 + (busy >= 0 ? Math.abs(Math.sin(f * 9)) * 0.03 : 0); p.g.rotation.set(0, 0, 0); p.arms[0].a.rotation.set(-0.7, 0, -0.35); p.arms[1].a.rotation.set(-0.7, 0, 0.35);
+    const c = last >= 0 ? cups[last] : null;
+    if (busy >= 0) p.face(cups[busy].lv > cups[busy].line - 0.16 ? 'wide' : 'open', cups[busy].lv > cups[busy].line - 0.16 ? 'o' : 'cat');
+    else if (!c || lt > 1.2) p.face('open', 'cat');
+    else if (c.end === 2) { p.face('ouch', 'wail', 'tear'); p.head.rotation.z = Math.sin(f * 30) * 0.08; p.arms[0].a.rotation.set(0, 0, -2.5); p.arms[1].a.rotation.set(0, 0, 2.5); }
+    else if (c.pts >= 90) { p.face('glad', 'grin'); p.g.position.y = 0.92 + Math.abs(Math.sin(lt * 11)) * 0.14; p.arms[0].a.rotation.set(0, 0, -2.6); p.arms[1].a.rotation.set(0, 0, 2.6); }
+    else if (c.pts >= 50) p.face('open', 'smile'); else p.face('flat', 'wavy', 'sweat');
+    this.cam.position.x = c?.end === 2 && lt < 0.35 ? Math.sin(f * 90) * 0.06 : 0;
+  }
+}

@@ -1,30 +1,30 @@
 /**
- * 게임 그림. 인물과 배경은 전부 실제 명화에서 오려 낸 것 (src/art, 출처는 README)
- * 한 사람 화면은 400 x 300, 남의 작은 화면도 같은 그림을 줄여서 씀
+ * 게임 그림. 한 사람 화면은 400 x 300, 남의 작은 화면도 같은 그림을 줄여서 씀
  *
- * 모든 게임이 지키는 것
- *   새로 그린 인물은 없음. 명화에 없는 물건만 그 그림의 결로 만들어 끼움
- *   움직임은 오려 붙인 종이 인형처럼 1초에 열두 번만 바뀜
- *   잘하면 성화에서 떼 온 금박 후광, 망하면 머리가 통째로 하품하는 뒤크뢰로
+ * 전체 결은 점이 보이는 옛 게임기의 3D (3d/ 폴더). 점으로 찍은 그림을 입힌 작은 애니 캐릭터와 밝은 동네
+ * 몇몇 게임은 일부러 딴판. 엄마 몰래와 모기는 실제 명화를 오려 붙임 (src/art, 출처는 README)
+ * 글자는 어디서나 굵고 어두운 테두리. 큰 글자는 3D 와 같은 점으로 찍음
  */
 import { GAMES } from './games.mjs';
 import { art, ready } from './art.mjs';
+import { ready3, drawRamen } from './3d/stage.mjs';
 
 let c;
 export const use = (ctx) => { c = ctx; };
 export const FONT = "'Gothic A1', sans-serif";
-export const BTN = ['#c0271f', '#224f9f', '#187c55'];
+export const BTN = ['#e2474f', '#3f86d8', '#35a06a'];
+export const INK = '#2b2036';
 
 /** 벽에 붙는 작품 이름, 제목 화면의 색과 세 번 당겨 보는 자리 [그림, 가운데 x, y (0~1), 배율] */
 export const WORKS = {
-  ramen: { name: '라면 물 붓는 하녀', by: '페르메이르, 1660년경', color: '#14356d', shots: [['t_ramen1', 0.6, 0.4, 1], ['t_ramen2', 0.5, 0.62, 1.06], ['t_ramen3', 0.42, 0.55, 1.08]], art: ['kitchen', 'table', 'maid', 'c0', 'c0f', 'c1', 'c1f', 'c2', 'c2f', 'stream', 'spill'],
+  ramen: { d3: true, shots: [], art: [],
     demo: { loop: 2.5, hits: [[0, 0.35], [0, 1.25]], d: { line: [0.72, 0.6, 0.8], rate: [0.8, 0.4, 0.4] } } },
   mom: { name: '게임하는 고흐의 방', by: '반 고흐, 1889년', color: '#23462b', shots: [['room', 0.6, 0.45, 1], ['t_mom2', 0.5, 0.42, 1.1], ['t_mom3', 0.5, 0.45, 1.25]], art: ['room', 'board', 'board_d', 'gogh', 'gogh_sleep', 'roulin', 'console', 'fist1', 'fist2'],
     demo: { loop: 2.9, hits: [[0, 0.2], [2, 0.36], [0, 0.52], [1, 0.68], [2, 0.84], [0, 1]], d: { list: [{ warn: 1.15, open: 1.75, close: 9, real: true }] } } },
   mosquito: { name: '모기 앉은 삼손', by: '얀 리번스, 1627년경', color: '#4a2413', shots: [['t_mos1', 0.52, 0.5, 1], ['t_mos2', 0.52, 0.42, 1.1], ['t_mos3', 0.6, 0.5, 1]], art: ['sleep', 'armL', 'armR', 'g1', 'moth', 'mark'],
     demo: { loop: 1.9, hits: [[2, 0.95]], d: { list: [{ x: 2, t: 0.2, end: 9, bug: true }, { x: 1, t: 0.2, end: 9, bug: false }] } } },
 };
-export const COMMON = ['yell', 'halo', 'f0', 'f1', 'f2', 'f3', 'f4'];
+export const COMMON = ['yell', 'halo'];
 
 const hold = (t) => Math.floor(t * 12) / 12;
 /** 조각을 놓음. 조각 안의 점 (ax, ay) 이 화면의 (x, y) 에 오고 거기를 축으로 돎. 크기는 가로 w */
@@ -40,6 +40,48 @@ function put(n, x, y, w, { ax = 0, ay = 0, rot = 0, sx = 1, sy = 1, a = 1 } = {}
   c.drawImage(i, -ax, -ay, w, i.naturalHeight * k);
   c.restore();
 }
+/** 점으로 찍은 글자. 작게 그린 뒤 흐린 가장자리를 버리고 u 배로 키움 */
+const words = new Map();
+export const forget = () => words.clear(); // 글꼴이 늦게 왔을 때
+function dotted(s, px, u, col, weight, rimCol) {
+  const key = `${s}|${px}|${u}|${col}|${weight}|${rimCol}`;
+  let w = words.get(key);
+  if (w) return w;
+  if (words.size > 500) words.clear();
+  const f = Math.round(px / u);
+  const o = Math.max(1, Math.round(f * (rimCol ? 0.07 : 0.085))); // 테두리 두께
+  const layer = (paint) => {
+    const cv = document.createElement('canvas');
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.font = `${weight} ${f}px ${FONT}`;
+    cv.width = Math.ceil(g.measureText(s).width) + o * 4 + 2;
+    cv.height = Math.ceil(f * 1.3) + o * 4;
+    g.font = `${weight} ${f}px ${FONT}`;
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    paint(g, o * 2 + 1, cv.height / 2);
+    const d = g.getImageData(0, 0, cv.width, cv.height);
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 105 ? 255 : 0;
+    g.putImageData(d, 0, 0);
+    return cv;
+  };
+  const line = (g, x, y, c0, lw) => { g.lineWidth = lw; g.strokeStyle = c0; g.strokeText(s, x, y); };
+  const back = layer((g, x, y) => { line(g, x, y + o * 0.7, INK, o * (rimCol ? 4.4 : 2.2)); line(g, x, y, INK, o * (rimCol ? 4.4 : 2.2)); });
+  const g = back.getContext('2d');
+  if (rimCol) g.drawImage(layer((q, x, y) => line(q, x, y, rimCol, o * 2.4)), 0, 0);
+  g.drawImage(layer((q, x, y) => {
+    q.fillStyle = col;
+    q.fillText(s, x, y);
+    // 아래쪽 반은 한 톤 어둡게. 옛 오락기 글자
+    q.globalCompositeOperation = 'source-atop';
+    q.fillStyle = 'rgba(70,60,190,.16)';
+    q.fillRect(0, Math.round(y + f * 0.06), 999, f);
+  }), 0, 0);
+  w = { cv: back, w: back.width * u, h: back.height * u, pad: (o * 2 + 1) * u };
+  words.set(key, w);
+  return w;
+}
+const big = (px) => (px < 24 ? 1 : px < 44 ? 2 : 3);
 /** max 를 주면 그 폭 안에. 조금 줄여 보고 그래도 길면 끝을 자름. 긴 이름이 점수를 덮지 않게 */
 export function text(s, x, y, px, col = '#fff', align = 'center', weight = 900, max = 0) {
   c.font = `${weight} ${px}px ${FONT}`;
@@ -50,29 +92,40 @@ export function text(s, x, y, px, col = '#fff', align = 'center', weight = 900, 
     const cut = [...s];
     while (cut.length > 1 && c.measureText(s).width > max) s = `${(cut.pop(), cut.join('').trim())}..`;
   }
+  const u = big(px);
+  if (u > 1) {
+    const d = dotted(s, Math.round(px), u, col, weight);
+    const left = align === 'left' ? x - d.pad : align === 'right' ? x - d.w + d.pad : x - d.w / 2;
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(d.cv, Math.round(left), Math.round(y - d.h / 2 + px * 0.05), d.w, d.h);
+    c.restore();
+    return;
+  }
   c.textAlign = align;
   c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  c.lineWidth = Math.max(2.6, px * 0.21);
+  c.strokeStyle = INK;
+  c.strokeText(s, x, y + px * 0.05);
   c.fillStyle = col;
   c.fillText(s, x, y + px * 0.05);
 }
-/** 그림 위의 글자는 전부 미술관 이름표처럼 네모 종이에 */
-export function card(s, x, y, px, { bg = '#f6f4ee', col = '#111', z = 1, rot = 0 } = {}) {
+/** 튀어나오는 큰 글자. 흰 테두리에 어두운 테두리를 한 번 더 */
+export function card(s, x, y, px, { col = '#ffd84a', z = 1, rot = 0 } = {}) {
+  const d = dotted(s, Math.round(px), Math.max(1, big(px) - (px < 34 ? 1 : 0)), col, 900, /^#f/.test(col) && col.length === 4 ? '#3f8fe0' : '#fff');
   c.save();
   c.translate(x, y);
   c.rotate(rot);
   c.scale(z, z);
-  c.font = `900 ${px}px ${FONT}`;
-  const w = c.measureText(s).width + px * 0.7;
-  c.fillStyle = 'rgba(0,0,0,.35)';
-  c.fillRect(-w / 2 + px * 0.05, -px * 0.66 + px * 0.09, w, px * 1.32);
-  c.fillStyle = bg;
-  c.fillRect(-w / 2, -px * 0.66, w, px * 1.32);
-  text(s, 0, 0, px, col);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(d.cv, -d.w / 2, -d.h / 2, d.w, d.h);
   c.restore();
 }
+export const RED = '#ff5a5f';
 const pop = (x) => 1 + Math.max(0, 0.12 - x) * 5;
-/** 망한 것과 깎인 점수. 어느 게임이든 그림 아래 가운데에 빨간 이름표로 */
-const oops = (s, lost, x) => card(lost > 0 ? `${s} -${lost}` : s, 200, 262, 34, { bg: '#d40f1c', col: '#fff', z: pop(x), rot: -0.04 });
+/** 망한 것과 깎인 점수. 어느 게임이든 그림 아래 가운데에 빨간 글자로 */
+const oops = (s, lost, x) => card(lost > 0 ? `${s} -${lost}` : s, 200, 262, 34, { col: RED, z: pop(x), rot: -0.04 });
 function shade(x, y, rx, ry, a, rgb = '0,0,0') {
   c.save();
   c.translate(x, y);
@@ -89,94 +142,11 @@ const halo = (x, y, d, t) => put('halo', x, y, d, { ax: d / 2, ay: d / 2, rot: h
 const yell = (x, y, w, t, lean = 0.08) => put('yell', x, y, w, { ax: w * 0.52, ay: w * 0.62, rot: lean + (Math.floor(t * 12) % 2 ? 0.07 : -0.05), sx: 1, sy: 1 });
 
 const S = {
-  /** 하녀 셋이 컵라면 셋에 물을 부음. 부을 때의 몸짓이 원래 그림 그대로 */
-  ramen(s, t, d) {
-    put('kitchen', 0, 0, 400);
-    const at = [21, 138, 255];
-    const lv = [0, 1, 2].map((i) => GAMES.ramen.level(s, i, t, d));
-    const pour = [0, 1, 2].map((i) => s.on[i] >= 0 && !s.end[i]);
-    const since = (i) => t - (s.stop[i] ?? t);
-    at.forEach((x, i) => {
-      const lean = pour[i] ? (Math.floor(t * 12) % 4 === 0 ? 0.012 : 0) + (t - s.on[i] < 0.09 ? 0.06 : 0) : 0.13;
-      const bad = s.end[i] === 2 || (s.end[i] === 1 && s.pts[i] < 30);
-      c.save();
-      c.translate(x + 93, 167);
-      c.rotate(lean);
-      c.translate(-93, -173);
-      if (s.end[i] === 1 && s.pts[i] >= 90) halo(100, 44, 112, t);
-      put('maid', 0, 0, 168);
-      if (bad) yell(86, 50, 86, t);
-      c.restore();
-    });
-    put('table', 0, 230, 400);
-    at.forEach((x, i) => {
-      const k = 1.12;
-      const cx = x + 26;
-      const X = cx - 34 * k;
-      const Y = 172;
-      const my = Y + 11 * k;
-      shade(cx + 6, Y + 90 * k, 46, 10, 0.75);
-      put(`c${i}`, X, Y, 68 * k);
-      const L = Math.min(1, lv[i]);
-      const rim = (l) => { const T = 1 - l; return [Y + (11 + 74 * T) * k, (30 - 7.5 * T) * k]; };
-      if (L > 0) {
-        const [y, r] = rim(L);
-        c.save();
-        c.beginPath();
-        c.ellipse(cx, y, r, r * 0.27, 0, 0, Math.PI);
-        c.lineTo(X, Y + 98 * k);
-        c.lineTo(X + 68 * k, Y + 98 * k);
-        c.closePath();
-        c.clip();
-        put(`c${i}f`, X, Y, 68 * k);
-        c.restore();
-        c.beginPath();
-        c.ellipse(cx, y, r * 0.99, r * 0.27, 0, 0.05, Math.PI - 0.05);
-        c.lineWidth = 1.4;
-        c.strokeStyle = 'rgba(255,214,160,.95)';
-        c.stroke();
-      }
-      // 덜 찼으면 컵 속이 어두움
-      c.beginPath();
-      c.ellipse(cx, my, 29 * k, 7.6 * k, 0, 0, 7);
-      c.fillStyle = `rgba(20,8,2,${0.72 * (1 - L)})`;
-      c.fill();
-      // 맞춰야 하는 선
-      const [y, r] = rim(d.line[i]);
-      c.beginPath();
-      c.ellipse(cx, y, r * 1.005, r * 0.27, 0, 0, Math.PI);
-      c.lineWidth = 3.4;
-      c.strokeStyle = '#d40f1c';
-      c.stroke();
-      c.fillStyle = '#d40f1c';
-      for (const e of [-1, 1]) {
-        c.beginPath();
-        c.moveTo(cx + e * (r + 1), y);
-        c.lineTo(cx + e * (r + 11), y - 5.5);
-        c.lineTo(cx + e * (r + 11), y + 5.5);
-        c.fill();
-      }
-      if (pour[i]) {
-        const top = 158;
-        c.save();
-        c.beginPath();
-        c.rect(cx - 6, top, 12, my + 3 - top);
-        c.clip();
-        put('stream', cx - 4.6, top - 60 + ((hold(t) * 60) % 34), 9);
-        c.restore();
-        // 물이 닿는 자리에 번지는 고리
-        for (const o of [0, 0.5]) {
-          const w = (hold(t) * 2.4 + o) % 1;
-          c.beginPath();
-          c.ellipse(cx, my + 2, 3 + w * 13, 1 + w * 4, 0, 0, 7);
-          c.lineWidth = 1.1;
-          c.strokeStyle = `rgba(255,250,235,${0.75 * (1 - w)})`;
-          c.stroke();
-        }
-      }
-      if (s.end[i] === 2) put('spill', X - 16 * k, Y, 100 * k);
-      if (s.end[i]) card(s.end[i] === 2 ? '넘침' : `${s.pts[i]}`, x + 92, 120, s.end[i] === 2 ? 21 : 27, { z: pop(since(i)), ...(s.end[i] === 2 ? { bg: '#d40f1c', col: '#fff' } : {}) });
-    });
+  /** 편의점 앞 탁자. 물을 부으면 뒤에서 구경하고, 넘치면 움 */
+  ramen(s, t, d, who) {
+    if (!ready3()) return;
+    drawRamen(c, t, [0, 1, 2].map((i) => ({ on: s.on[i] >= 0, end: s.end[i], lv: GAMES.ramen.level(s, i, t, d), line: d.line[i], pts: s.pts[i], since: s.end[i] ? t - s.stop[i] : 9, ago: s.on[i] >= 0 ? t - s.on[i] : 9 })), who, (s.mem ??= {}));
+    for (let i = 0; i < 3; i += 1) if (s.end[i]) card(s.end[i] === 2 ? '넘쳤다' : `${s.pts[i]}`, 82 + i * 118, 268, s.end[i] === 2 ? 27 : 34, { z: pop(t - s.stop[i]), col: s.end[i] === 2 || s.pts[i] < 30 ? RED : s.pts[i] >= 90 ? '#ffd84a' : '#fff' });
   },
 
   /** 고흐가 침대에서 몰래 게임하다가 룰랭 부인에게 걸림 */
@@ -284,7 +254,7 @@ const S = {
   },
 };
 
-export function scene(ctx, game, s, t, d) {
+export function scene(ctx, game, s, t, d, who = 0) {
   c = ctx;
   c.save();
   c.beginPath();
@@ -292,6 +262,6 @@ export function scene(ctx, game, s, t, d) {
   c.clip();
   c.fillStyle = '#1c1712';
   c.fillRect(0, 0, 400, 300);
-  S[game](s, t, d);
+  S[game](s, t, d, who);
   c.restore();
 }

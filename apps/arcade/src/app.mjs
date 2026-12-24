@@ -1,7 +1,8 @@
 /** 오락실 화면, 입력, 연결. 방에 있으면 서버가, 혼자면 이 창이 진행을 맡고 받는 말은 똑같음 */
 import { GAMES, fresh, flow, push } from './games.mjs';
 import { Party, HEARTS, ROUNDS, problem, ranking } from './party.mjs';
-import { scene, use, text, card, FONT, WORKS, COMMON } from './draw.mjs';
+import { scene, use, text, card, forget, FONT, INK, RED, WORKS, COMMON } from './draw.mjs';
+import { boot, ready3, failed3, drawTown, drawShot, dotOf } from './3d/stage.mjs';
 import { art, ready, load } from './art.mjs';
 import { wake, doze, mute, fx, shout, music } from './sound.mjs';
 
@@ -42,7 +43,9 @@ const now = () => (local ? local.clock - local.from + Math.min(0.1, Math.max(0, 
 const LETTERS = '가간갈값갔강같개거걸게결겹겼경고곧골구그근기김까깍깔깨깼껏꽉꾼끄끊나날내넘넣녀년노놔누눌는늘늦니님다달담닷대더던데된둘둬뒤들등딱딸때떡또똑똥라랑래랭러럭렀려렸로록룰르른를릇리림링마막만말맞매맨머멈메면명모목몰무묵문물밑바반받발방배백버번베벽보복볶볼봇부분불붓비빈빠빨빵뻥쁘사살삼상새색생서선셋소속손수순술숨숯스시식신싹싼쏜씀아앉았앞애액얀어억엄없에연였오와완왔외왼운원웠위육으은음의이인일임있자작재적점접제져조주줍중지진집짝쪽찰찼창처천초추춘춰치친칠침컵켜켠쿵크큼택터튀트튼틀파판팔페품피하한할해했활흐흰히힌힘0123456789.,!?:/()m';
 const font = (s) => { for (const w of [700, 900]) document.fonts?.load(`${w} 40px 'Gothic A1'`, s).catch(() => {}); };
 font(LETTERS);
-window.arcadeFont = () => font(LETTERS); // 글꼴이 늦게 오면 그때 한 번 더
+window.arcadeFont = () => { font(LETTERS); document.fonts?.load("900 40px 'Gothic A1'", LETTERS).then(forget, () => {}); }; // 글꼴이 늦게 오면 그때 한 번 더
+// 동네 간판에 글자가 있어서 글꼴을 기다렸다 만듦. 안 오면 있는 글꼴로
+Promise.race([document.fonts?.load("900 23px 'Gothic A1'", '달빛편의점라면시원빙수어묵고양이집1234567890+'), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}).then(boot);
 
 /* ---------- 받는 말 ---------- */
 function hear(m) {
@@ -101,7 +104,6 @@ function changed() {
   const g = GAMES[v.game];
   if (g) document.querySelectorAll('.pad span').forEach((e, i) => { e.textContent = g.keys[i]; });
   if (WORKS[v.game]) load(WORKS[v.game].art);
-  if (v.phase === 'result') load(v.p.map((q) => `h${q.food}`));
   if (mode === 'home') return;
   music(v.phase === 'play', 1 + v.round * 0.035);
   if (v.phase === 'play') fx.go();
@@ -301,68 +303,49 @@ function size() {
   document.documentElement.style.setProperty('--h', `${h}px`);
   PAD = padded() ? h + 24 : 0;
   document.documentElement.style.setProperty('--pad', `${PAD}px`);
-  wall = null;
 }
 addEventListener('resize', size);
 
-/** 액자 두께. 그림 폭과 높이에 견준 왼쪽, 위, 오른쪽, 아래 */
-const RIM = { f0: [0.0933, 0.1244, 0.0933, 0.1244], f1: [0.1125, 0.1714, 0.1161, 0.1738], f2: [0.125, 0.1643, 0.1196, 0.1738], f3: [0.1214, 0.1548, 0.1196, 0.1548], f4: [0.125, 0.15, 0.125, 0.1429] };
-const mine4 = (i) => `f${1 + (i % 4)}`;
-/** 바깥 폭이 w 인 액자를 (x, y) 에 걸었을 때 그림이 들어갈 자리 */
+/** 그림 테두리. 흰 띠에 어두운 선. 남의 것은 얇게 */
+const mine4 = () => 'thin';
+const EDGE = { f0: 7, thin: 4 };
+/** 바깥 폭이 w 인 틀을 (x, y) 에 놓았을 때 그림이 들어갈 자리 */
 function hang(f, x, y, w) {
-  const [l, t, r, b] = RIM[f];
-  const iw = w / (1 + l + r);
-  return { f, x: x + iw * l, y: y + iw * 0.75 * t, w: iw, ox: x, oy: y, ow: w, oh: iw * 0.75 * (1 + t + b) };
+  const e = EDGE[f];
+  const iw = w - e * 2;
+  return { f, x: x + e, y: y + e, w: iw, ox: x, oy: y, ow: w, oh: iw * 0.75 + e * 2 };
 }
-/** 벽은 자리가 바뀔 때만 다시 그림 */
-let wall = null;
-let wallKey = '';
-function hall(spots, bare) {
-  const key = `${bare}.${W}.${H}.${spots.map((r) => [r.f, r.ox | 0, r.oy | 0, r.ow | 0]).join()}`;
-  if (!wall || key !== wallKey) {
-    wallKey = key;
-    wall = document.createElement('canvas');
-    wall.width = cv.width;
-    wall.height = cv.height;
-    const x = wall.getContext('2d');
-    x.scale(D, D);
-    x.fillStyle = WALL;
-    x.fillRect(0, 0, W, H);
-    // 천장 조명
-    for (const r of spots) {
-      const cx = r.ox + r.ow / 2;
-      const g = x.createRadialGradient(cx, r.oy + r.oh * 0.35, 0, cx, r.oy + r.oh * 0.35, r.ow * 0.95);
-      g.addColorStop(0, 'rgba(255,248,230,.17)');
-      g.addColorStop(1, 'rgba(255,248,230,0)');
-      x.fillStyle = g;
-      x.fillRect(0, 0, W, H);
-    }
-    for (const r of bare ? [] : spots) {
-      x.shadowColor = 'rgba(0,0,0,.6)';
-      x.shadowBlur = r.ow * 0.05 * D;
-      x.shadowOffsetY = r.ow * 0.03 * D;
-      x.shadowOffsetX = r.ow * 0.008 * D;
-      x.fillStyle = '#000';
-      x.fillRect(r.ox + 2, r.oy + 2, r.ow - 4, r.oh - 4);
-    }
-  }
-  c.drawImage(wall, 0, 0, W, H);
+/** 바탕. 하늘색 바둑판이 천천히 흐름 */
+function hall() {
+  const u = Math.max(28, Math.round(Math.min(W, H) / 14));
+  const o = calm ? 0 : (last / 1000 * 14) % (u * 2);
+  c.fillStyle = '#7cc8f6';
+  c.fillRect(0, 0, W, H);
+  c.fillStyle = '#8fd2f9';
+  for (let y = -2; y * u < H; y += 1) for (let x = -2; x * u < W; x += 1) if ((x + y) % 2 === 0) c.fillRect(Math.round(x * u + o), Math.round(y * u + o), u, u);
 }
-const WALL = '#3f4a49';
-const rim = (r) => ready(r.f) && c.drawImage(art(r.f), r.ox, r.oy, r.ow, r.oh);
+function rim(r) {
+  const e = EDGE[r.f];
+  c.fillStyle = INK;
+  c.fillRect(r.ox - 2, r.oy - 2, r.ow + 4, r.oh + 7);
+  c.fillStyle = '#fff';
+  c.fillRect(r.ox, r.oy, r.ow, r.oh);
+  c.fillStyle = INK;
+  c.fillRect(r.ox + e - 2, r.oy + e - 2, r.ow - e * 2 + 4, r.oh - e * 2 + 4);
+}
 
 /** 액자 n 개를 가장 크게 걸 수 있는 칸 수. foot 은 액자 밑 글자 자리, slack 은 떨어진 액자가 내려올 자리 (폭에 견줌) */
 function grid(n, w, h, gap, foot, cap, slack = 0) {
   let best = { cw: 0 };
   for (let cols = 1; cols <= n; cols += 1) {
     const rows = Math.ceil(n / cols);
-    const cw = Math.min((w - (cols - 1) * gap) / cols, (h / rows - foot) / (1 / 1.21 + slack), cap);
+    const cw = Math.min((w - (cols - 1) * gap) / cols, (h / rows - foot) / (0.76 + slack), cap);
     const empty = cols * rows - n;
     // 크기가 비슷하면 빈칸이 적은 쪽
     if (cw * (1 - empty * 0.03) > best.cw * (1 - best.empty * 0.03) + 1 || !best.cw) best = { cols, rows, cw, empty };
   }
   const { cols, rows, cw } = best;
-  const rh = cw * (1 / 1.21 + slack) + foot;
+  const rh = cw * (0.76 + slack) + foot;
   return {
     ...best,
     at: (i, x, y) => {
@@ -379,15 +362,14 @@ function seats(n) {
   const top = 54;
   const foot = 50; // 이름표와 점수
   const h = H - top - PAD - foot;
-  const f = RIM.f0;
-  const ratio = (0.75 * (1 + f[1] + f[3])) / (1 + f[0] + f[2]);
+  const ratio = 0.752;
   if (tall()) {
     // 내 그림이 화면 폭을 채우는 것 중 친구들 그림이 가장 큰 줄 수
     let fit;
     for (let cols = 3; cols <= Math.max(3, n); cols += 1) {
       const cw = Math.min((W - 16 - (cols - 1) * 8) / cols, 130);
       const rows = Math.ceil(n / cols);
-      const rh = cw / 1.21 + 24;
+      const rh = cw * 0.76 + 24;
       const w = Math.min(W * 1.06, (h - rows * rh - 6) / ratio);
       if (!fit || w > fit.w + 1) fit = { cols, cw, rows, rh, w };
       if (w > W * 0.94) break;
@@ -402,7 +384,7 @@ function seats(n) {
   let cols = 1;
   let cw = 0;
   for (let k = 1; k <= Math.min(4, n); k += 1) {
-    const one = Math.min((full / Math.ceil(n / k) - 30) * 1.21, W * 0.23, Math.max(W - h / ratio - 62, W * 0.36) / k - 22);
+    const one = Math.min((full / Math.ceil(n / k) - 30) / 0.76, W * 0.23, Math.max(W - h / ratio - 62, W * 0.36) / k - 22);
     if (one > cw + 1) { cols = k; cw = one; }
   }
   const rows = Math.max(1, Math.ceil(n / cols));
@@ -410,7 +392,7 @@ function seats(n) {
   const w = Math.min(h / ratio, W - side - 48);
   const x = (W - w - side) / 2;
   const y = top + (h - w * ratio) / 2;
-  const rh = cw / 1.21 + 30;
+  const rh = cw * 0.76 + 30;
   return { main: hang('f0', x, y, w), rest: Array.from({ length: n }, (_, i) => hang(mine4(i), x + w + 36 + (i % cols) * (cw + 22), top + (full - rows * rh) / 2 + Math.floor(i / cols) * rh, cw)) };
 }
 /** 액자 하나와 그 안의 장면 */
@@ -419,46 +401,48 @@ function picture(q, r, t, jolt = 0) {
   if (!s) return;
   c.save();
   if (jolt) c.translate((Math.random() - 0.5) * jolt, (Math.random() - 0.5) * jolt);
+  rim(r);
   c.save();
   c.translate(r.x, r.y);
   c.scale(r.w / 400, r.w / 400);
-  scene(c, v.game, s, t, data);
+  scene(c, v.game, s, t, data, q.food);
   c.restore();
   use(c);
-  rim(r);
   c.restore();
 }
-/** 친구 그림. 어차피 1초에 열두 번만 바뀌니 작은 캔버스에 그만큼만 다시 그림 */
+/** 친구 그림. 작은 캔버스에 1초에 열두 번만 다시 그림 */
 const small = new Map();
 function thumb(q, r, t) {
-  const w = Math.ceil(r.ow * D);
+  const w = Math.ceil(r.w * D);
   let m = small.get(q.id);
   if (!m) small.set(q.id, m = document.createElement('canvas'));
-  if (m.width !== w) Object.assign(m, { width: w, height: Math.ceil(r.oh * D) });
-  const key = `${v.seed}.${Math.floor(t * 12 + q.id * 0.37)}.${w}.${ready(r.f)}`;
+  if (m.width !== w) Object.assign(m, { width: w, height: Math.ceil(r.w * 0.75 * D) });
+  const key = `${v.seed}.${Math.floor(t * 12 + q.id * 0.37)}.${w}.${ready3()}`;
   if (m.key !== key) {
     m.key = key;
     const x = m.getContext('2d');
     x.imageSmoothingQuality = 'high';
-    x.setTransform(D, 0, 0, D, 0, 0);
-    x.translate(r.x - r.ox, r.y - r.oy);
-    x.scale(r.w / 400, r.w / 400);
-    scene(x, v.game, st.get(q.id), t, data);
+    x.setTransform(w / 400, 0, 0, w / 400, 0, 0);
+    scene(x, v.game, st.get(q.id), t, data, q.food);
     use(c);
-    x.setTransform(D, 0, 0, D, 0, 0);
-    if (ready(r.f)) x.drawImage(art(r.f), 0, 0, r.ow, r.oh);
   }
-  c.drawImage(m, r.ox, r.oy, r.ow, r.oh);
+  rim(r);
+  c.drawImage(m, r.x, r.y, r.w, r.w * 0.75);
 }
 const turnName = () => { const n = local?.rounds || ROUNDS; return v.round === n ? '마지막 판' : `${v.round} / ${n}`; };
 const score = (s, g, unit) => `${Math.round(s.score * 10) / 10}${unit ? g.unit : ''}`;
-/** 목숨. 화랑에서 붙이는 빨간 점 */
-function dots(n, x, y, r, gap = 2.9) {
-  for (let i = 0; i < HEARTS; i += 1) {
-    c.beginPath();
-    c.arc(x + i * r * gap, y, r, 0, 7);
-    if (i < n) { c.fillStyle = '#e0291f'; c.fill(); } else { c.lineWidth = Math.max(1, r * 0.28); c.strokeStyle = 'rgba(255,255,255,.4)'; c.stroke(); }
-  }
+/** 목숨. 점으로 찍은 하트 */
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function heart(x, y, r, on) {
+  const u = Math.max(1, Math.round((r * 2.1) / 7));
+  const [x0, y0] = [Math.round(x - u * 3.5), Math.round(y - u * 3)];
+  const put = (dx, dy, col) => { c.fillStyle = col; HEART.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') c.fillRect(x0 + (i + dx) * u, y0 + (j + dy) * u, u, u); })); };
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(dx, dy, INK);
+  put(0, 0, on ? '#ff5a6e' : '#6f7f9c');
+  if (on) { c.fillStyle = '#ffd3da'; c.fillRect(x0 + u, y0 + u, u, u); }
+}
+function dots(n, x, y, r, gap = 3.1) {
+  for (let i = 0; i < HEARTS; i += 1) heart(x + i * r * gap, y, r, i < n);
 }
 /** 그림을 상자에 꽉 채움. (cx, cy) 를 가운데로 z 배 당김 */
 function cover(n, cx, cy, z, x, y, w, h) {
@@ -484,7 +468,8 @@ function wrap(s, px, w, weight = 900) {
   return lines;
 }
 const wide = (s, px) => { c.font = `900 ${px}px ${FONT}`; return c.measureText(s).width; };
-/** 전시 포스터. 세 박자에 맞춰 그림이 쿵, 쿵, 쿵 당겨짐 */
+/** 제목. 세 박자에 맞춰 장면이 쿵, 쿵, 쿵 바뀜 */
+const meNow = () => v.p.find((q) => q.id === me) || v.p[0];
 function title(t) {
   const g = GAMES[v.game];
   const o = WORKS[v.game];
@@ -495,45 +480,38 @@ function title(t) {
     if (mode !== 'home') { fx.slam(beat); shout(g.title[beat], beat); }
     shake = 14;
   }
-  const box = tall() ? [0, 0, W, area * 0.56] : [W * 0.44, 0, W * 0.56, area];
-  const [n, cx, cy, z] = o.shots[Math.max(0, beat)];
   const j = calm ? 0 : shake;
-  c.fillStyle = o.color;
-  c.fillRect(0, 0, W, H);
-  c.save();
-  c.beginPath();
-  c.rect(...box);
-  c.clip();
-  cover(n, cx, cy, z * 1.04, box[0] + (Math.random() - 0.5) * j - 8, box[1] + (Math.random() - 0.5) * j - 8, box[2] + 16, box[3] + 16);
-  const dim = c.createLinearGradient(0, 0, 0, 84);
-  dim.addColorStop(0, 'rgba(0,0,0,.6)');
-  dim.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = dim;
-  c.fillRect(box[0], 0, box[2], 84);
-  c.restore();
-  const left = tall() ? 22 : W * 0.045;
-  const wide = tall() ? W - 44 : W * 0.37;
-  const longest = Math.max(...g.title.map((s) => { c.font = `900 100px ${FONT}`; return c.measureText(s).width; }));
-  const px = Math.min((wide / longest) * 100, (tall() ? area * 0.4 : area * 0.62) / 3.9, 120);
-  const y0 = tall() ? box[3] + px * 0.95 : area * 0.5 - px * 1.2;
-  g.title.forEach((s, i) => { if (i <= beat) text(s, left, y0 + i * px * 1.2, px, '#fff', 'left'); });
-  const small = tall() ? 14 : 16;
-  text(turnName(), tall() ? 16 : left, 28, small + 1, '#fff', 'left', 700);
-  if (!tall()) {
-    text(o.name, left, area - 44, small, '#fff', 'left', 700);
-    text(o.by, left, area - 22, small, 'rgba(255,255,255,.7)', 'left', 700);
+  hall();
+  const box = [0, 0, W, area];
+  if (o.d3) { if (ready3()) drawShot(c, box, D, Math.max(0, beat), meNow()?.food || 0, t, (Math.random() - 0.5) * j * 0.012); } else {
+    const [n, cx, cy, z] = o.shots[Math.max(0, beat)];
+    c.save();
+    c.beginPath();
+    c.rect(...box);
+    c.clip();
+    cover(n, cx, cy, z * 1.04, box[0] + (Math.random() - 0.5) * j - 8, box[1] + (Math.random() - 0.5) * j - 8, box[2] + 16, box[3] + 16);
+    c.restore();
   }
+  const wide = W * (tall() ? 0.9 : 0.86);
+  const longest = Math.max(...g.title.map((s) => { c.font = `900 100px ${FONT}`; return c.measureText(s).width; }));
+  const px = Math.min((wide / longest) * 100, (area * (tall() ? 0.3 : 0.62)) / 3.6, 132);
+  // 세 줄이 아래에서 위로 쌓임. 얼굴은 위쪽에 보이게
+  g.title.forEach((s, i) => {
+    if (i > beat) return;
+    const since = t - 0.12 - i * 0.72;
+    card(s, W / 2, area - px * (3.05 - i * 1.16), px, { col: ['#fff', '#fff', '#ffd84a'][i], z: 1 + Math.max(0, 0.12 - since) * 4 });
+  });
+  text(turnName(), tall() ? 16 : 24, 28, 17, '#fff', 'left', 900);
 }
 function label(r, g, s) {
   const x = Math.max(16, r.ox + 4);
   const right = Math.min(W - 16, r.ox + r.ow - 4);
-  const y = r.oy + r.oh + 25;
-  if (r.ow >= 250) text(WORKS[v.game].name, x, y - 8, 14, '#fff', 'left', 700);
-  if (r.ow >= 250) text(WORKS[v.game].by, x, y + 10, 12.5, 'rgba(255,255,255,.62)', 'left', 700);
+  const y = r.oy + r.oh + 28;
+  if (r.ow >= 250 && WORKS[v.game].by) text(`${WORKS[v.game].name}, ${WORKS[v.game].by}`, x, y, 13, '#fff', 'left', 700);
   if (!s) return;
   const pts = score(s, g, true);
   text(pts, right, y, 31, '#fff', 'right');
-  text('나', right - wide(pts, 31) - 10, y, 31, '#ffd76a', 'right');
+  text('나', right - wide(pts, 31) - 10, y, 31, '#ffd84a', 'right');
 }
 /** 요령. 전시장 벽글처럼, 친구들 그림이 걸릴 자리에 크게 */
 function wallText(s, main, seat) {
@@ -584,7 +562,7 @@ function play(t, waiting) {
   const rest = v.p.filter((q) => q !== mine);
   const { main, rest: seat } = seats(rest.length);
   const tt = Math.min(t, g.dur);
-  hall(waiting ? [main] : [main, ...seat]);
+  hall();
   const my = st.get(mine.id);
   if (waiting) demo(mine, main, t);
   else {
@@ -603,7 +581,7 @@ function play(t, waiting) {
     const y = under(seat, r) + 13;
     const pts = score(s, g);
     text(pts, r.ow < 62 ? r.ox + r.ow / 2 : r.ox + r.ow - 2, y, px + 1, '#fff', r.ow < 62 ? 'center' : 'right');
-    if (r.ow >= 62) text(q.name, r.ox + 2, y, px, q.hearts > 0 ? '#fff' : 'rgba(255,255,255,.5)', 'left', 700, r.ow - 12 - wide(pts, px + 1));
+    if (r.ow >= 62) text(q.name, r.ox + 2, y, px, q.hearts > 0 ? '#fff' : '#b9c6de', 'left', 900, r.ow - 12 - wide(pts, px + 1));
   });
   text(turnName(), 16, 28, 15, '#fff', 'left', 700);
   const hx = 28 + wide(turnName(), 15);
@@ -615,10 +593,10 @@ function play(t, waiting) {
   const k = Math.max(0, 1 - t / g.dur);
   const bx = Math.max(0, main.ox);
   const bw = Math.min(W, main.ow);
-  c.fillStyle = 'rgba(0,0,0,.35)';
-  c.fillRect(bx, main.oy + main.oh + 1, bw, 5);
-  c.fillStyle = g.dur - t < 3 ? '#e0291f' : '#fff';
-  c.fillRect(bx, main.oy + main.oh + 1, bw * k, 5);
+  c.fillStyle = INK;
+  c.fillRect(bx, main.oy + main.oh + 1, bw, 10);
+  c.fillStyle = g.dur - t < 3 ? RED : '#ffd84a';
+  c.fillRect(bx + 2, main.oy + main.oh + 3, (bw - 4) * k, 6);
   const left = Math.ceil(g.dur - t);
   if (left <= 3 && left >= 1 && counted !== left) { counted = left; fx.tick(); }
   if (t < 0.6) card('시작', mid, main.y + main.w * 0.36, main.w * 0.13, { z: 1 + Math.max(0, 0.1 - t) * 5 });
@@ -637,7 +615,7 @@ function result(t) {
   const { cw, at } = grid(n, W - edge * 2, area, 24, 62, 340, 0.1);
   const rank = v.res.row.map(([, pts]) => v.res.row.findIndex((o) => o[1] === pts));
   const spots = v.res.row.map((_, i) => hang(rank[i] ? mine4(i) : 'f0', ...at(i, edge, 54), cw));
-  hall(spots, true);
+  hall();
   v.res.row.forEach(([id, pts], i) => {
     const q = v.p.find((o) => o.id === id);
     const a = t - 0.1 - i * 0.07;
@@ -652,20 +630,13 @@ function result(t) {
     c.translate(r.ox + r.ow * 0.12, r.oy);
     c.rotate(swing);
     c.translate(-r.ox - r.ow * 0.12, -r.oy + (out && late1 ? 6 : 0));
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,.55)';
-    c.shadowBlur = 14 * D;
-    c.shadowOffsetY = 8 * D;
-    c.fillStyle = '#000';
-    c.fillRect(r.ox + 2, r.oy + 2, r.ow - 4, r.oh - 4);
-    c.restore();
     picture(q, r, g.dur);
-    if (out && late1) card('위작', r.x + r.w / 2, r.y + r.w * 0.36, r.w * 0.2, { bg: '#d40f1c', col: '#fff', rot: -0.12, z: 1 + Math.max(0, 0.1 - late1) * 8 });
+    if (out && late1) card('꼴찌', r.x + r.w / 2, r.y + r.w * 0.36, r.w * 0.2, { col: RED, rot: -0.12, z: 1 + Math.max(0, 0.1 - late1) * 8 });
     c.restore();
-    if (!rank[i] && pts > 0) card('진품', r.x + r.w / 2, r.y + r.w * 0.75, Math.max(12, r.w * 0.12), { z: 1 + Math.max(0, 0.1 - a) * 5 });
+    if (!rank[i] && pts > 0) card('1등', r.x + r.w / 2, r.y + r.w * 0.36, Math.max(14, r.w * 0.2), { z: 1 + Math.max(0, 0.1 - a) * 5 });
     const y = under(spots, r) + 17 + (out && late1 ? r.ow * 0.12 : 0);
     const px = Math.max(13, Math.min(19, cw * 0.085));
-    text(`${rank[i] + 1}  ${q.name}`, r.ox + 2, y, px, q.id === me ? '#ffd76a' : '#fff', 'left', 900, r.ow - 4);
+    text(`${rank[i] + 1}  ${q.name}`, r.ox + 2, y, px, q.id === me ? '#ffd84a' : '#fff', 'left', 900, r.ow - 4);
     const dot = Math.min(5.5, cw * 0.05);
     const full = `${pts}${g.unit}`;
     text(wide(full, px) > r.ow - dot * 12 ? pts : full, r.ox + r.ow - 2, y + px * 1.3, px, '#fff', 'right');
@@ -674,111 +645,72 @@ function result(t) {
     // 잃은 목숨은 벽에서 떨어짐
     if (out && late1 > 0.25 && late1 < 1.4) {
       const f = late1 - 0.25;
-      c.beginPath();
-      c.arc(r.ox + 8 + q.hearts * dot * 2.9 + f * 26, y + px * 1.3 - f * 90 + f * f * 520, dot, 0, 7);
-      c.fillStyle = '#e0291f';
-      c.fill();
+      heart(r.ox + 8 + q.hearts * dot * 3.1 + f * 26, y + px * 1.3 - f * 90 + f * f * 520, dot, true);
     }
-    if (back && late1) text('부활', r.ox + 50, y + px * 1.3, 13, '#fff', 'left');
+    if (back && late1) text('부활', r.ox + 58, y + px * 1.3, 14, '#ffd84a', 'left');
   });
 }
-/** 초상화마다 후광이 걸릴 머리 자리 [x, y, 지름]. 그림 폭과 높이에 견줌 */
-const HEAD = [[0.54, 0.43, 0.86], [0.5, 0.42, 0.62], [0.49, 0.43, 0.95], [0.6, 0.42, 0.7], [0.5, 0.36, 0.74], [0.6, 0.43, 0.86], [0.54, 0.38, 0.52], [0.5, 0.5, 0.68]];
-/** 감정가. 꼴찌는 액자값만 */
-const PRICE = ['1,240억 원', '38억 원', '2억 원', '740만 원', '85만 원', '9만 원', '1만 2천 원'];
+/** 상품. 꼴찌는 뒷정리 */
+const PRICE = ['컵라면 한 박스', '삼각김밥 두 개', '바나나우유', '막대사탕', '나무젓가락', '빈 봉투', '영수증'];
 function podium(t) {
   const rank = ranking(v.p);
-  const [first] = rank;
-  if (!first) return;
-  const area = H - 84; // 아래는 '한 판 더' 자리
+  if (!rank.length) return;
+  hall();
   const n = rank.length;
-  const big = tall() ? Math.min(W * 0.82, area * 0.5) : Math.min(area * 0.88, W * 0.42);
-  const r = tall() ? hang('f0', (W - big) / 2, 56, big) : hang('f0', W * 0.07, (H - big / 1.21) / 2, big);
-  const lineH = Math.min(58, (tall() ? area - r.oy - r.oh - 16 : area - 58) / (n + 0.4));
+  const at = [[0, 0.8, 1.2], [-1.3, 0.5, 1.2], [1.3, 0.3, 1.2], [2.55, 0, 1.3], [-2.6, 0, 1.1], [-3.4, 0, 0.1], [3.4, 0, 0.1], [2.2, 0, -0.3]];
+  const who = rank.map((q, i) => ({ i: q.food, x: at[i][0], y: at[i][1], z: at[i][2], r: -at[i][0] * 0.1, pose: i === 0 ? 'cheer' : i === n - 1 ? 'cry' : i < 3 ? 'glad' : 'dull' }));
+  if (ready3()) drawTown(c, W, H, D, who, tall() ? [0, 2, 12.5, 0, -0.2, 0, 42] : [1.75, 1.9, 11, 1.75, 1.72, 0, 33], t, { steps: true });
+  const area = H - 84; // 아래는 '한 판 더' 자리
+  const lineH = Math.min(58, (tall() ? area * 0.44 : area - 90) / (n + 0.4));
   const two = lineH > 33; // 이름 밑에 왜 그 등수인지
-  hall([r]);
-  c.save();
-  c.beginPath();
-  c.rect(r.x, r.y, r.w, r.w * 0.75);
-  c.clip();
-  const f = first.food;
-  const [hx, hy, hd] = HEAD[f];
-  const ih = r.w * 0.75;
-  if (ready(`p${f}`)) c.drawImage(art(`p${f}`), r.x, r.y, r.w, ih);
-  c.save();
-  c.translate(r.x + r.w * hx, r.y + ih * hy);
-  c.rotate(Math.floor(t * 12) / 40);
-  const d = r.w * hd * (1 + Math.max(0, 0.16 - t) * 4);
-  if (ready('halo')) c.drawImage(art('halo'), -d / 2, -d / 2, d, d);
-  c.restore();
-  if (ready(`h${f}`)) c.drawImage(art(`h${f}`), r.x, r.y, r.w, ih);
-  c.restore();
-  rim(r);
-  const x = tall() ? 22 : r.ox + r.ow + W * 0.05;
-  const right = W - (tall() ? 22 : W * 0.07);
-  let y = tall() ? r.oy + r.oh + 16 + lineH * 0.6 : 54 + (area - 54 - (n + 0.4) * lineH) / 2 + lineH * 0.6;
+  const x = tall() ? 22 : W * 0.62;
+  const right = W - (tall() ? 22 : W * 0.035);
+  let y = tall() ? area - (n + 0.3) * lineH + lineH * 0.4 : 60 + lineH * 0.6;
+  c.fillStyle = 'rgba(43,32,54,.62)';
+  c.fillRect(x - 14, y - lineH * 0.75, right - x + 28, (n + 0.45) * lineH);
   rank.forEach((q, i) => {
     const px = Math.min(i ? 20 : 27, lineH * (two ? 0.46 : 0.62));
     const shown = t > 0.4 + (n - 1 - i) * 0.16;
-    const won = i === n - 1 && n > 1 ? '3천 원 (액자값)' : PRICE[i];
+    const won = i === n - 1 && n > 1 ? '뒷정리' : PRICE[i];
     const inline = two ? 0 : 58;
     const y1 = two ? y - lineH * 0.18 : y;
-    text(`${i + 1}  ${q.name}`, x, y1, px, q.id === me ? '#ffd76a' : '#fff', 'left', 900, right - x - 16 - inline - wide(won, px));
+    text(`${i + 1}  ${q.name}`, x, y1, px, q.id === me ? '#ffd84a' : '#fff', 'left', 900, right - x - 16 - inline - wide(won, px));
     if (shown) text(won, right, y1, px, '#fff', 'right');
     const dx = two ? x + wide('1  ', px) + 6 : right - wide(won, px) - 48;
     const dy = two ? y1 + px * 0.62 + 11 : y;
     dots(q.hearts, dx, dy, 5);
-    if (two && q.wins) text(`1등 ${q.wins}번`, dx + 42, dy + 1, 13, 'rgba(255,255,255,.72)', 'left', 700);
+    if (two && q.wins) text(`1등 ${q.wins}번`, dx + 46, dy + 1, 13, '#fff', 'left', 700);
     y += i ? lineH : lineH * 1.2;
   });
 }
-/** 친구가 들어올 때마다 초상화가 한 점씩 걸림 */
+/** 편의점 앞에서 기다림. 친구가 올 때마다 한 명씩 늘어남 */
 function lobby() {
-  const area = H - 164;
-  const n = Math.max(4, v.p.length);
-  const { cw, at } = grid(n, W - 40, area - 100, 22, 42, 320);
-  const spots = Array.from({ length: n }, (_, i) => hang(mine4(i), ...at(i, 20, 104), cw));
-  hall(spots);
-  text(v.p.length < 2 ? '친구를 불러라' : `${v.p.length}명 모였다`, W / 2, 78, Math.min(38, W / 11), '#fff');
-  spots.forEach((r, i) => {
-    const q = v.p[i];
-    c.fillStyle = '#4d5a58';
-    c.fillRect(r.x, r.y, r.w, r.w * 0.75);
-    if (q) cover(`p${q.food}`, 0.5, 0.5, 1, r.x, r.y, r.w, r.w * 0.75);
-    rim(r);
-    text(q ? q.name : '빈자리', r.ox + r.ow / 2, under(spots, r) + 18, 17, !q ? 'rgba(255,255,255,.45)' : q.id === me ? '#ffd76a' : '#fff', 'center', 900, cw + 12);
+  hall();
+  const n = v.p.length;
+  const cols = tall() ? 3 : n > 5 ? 4 : Math.max(1, n);
+  const rows = Math.ceil(n / cols);
+  const who = v.p.map((q, i) => {
+    const row = Math.floor(i / cols);
+    const k = row === rows - 1 ? n - row * cols : cols;
+    return { i: q.food, x: ((i % cols) - (k - 1) / 2) * 1.5 + (tall() ? 0 : 0.2), z: 2.2 - row * 1.9, y: 0, r: 0, pose: q.id === me ? 'wave' : i % 3 === 1 ? 'glad' : i % 3 === 2 ? 'dull' : 'idle' };
   });
+  const cam = tall() ? [0, 3.1, 12.5, 0, 2.1, 0, 38] : [0.2, 2.9, 10.4, 0.2, 2.0, 0, 33];
+  const tag = ready3() ? drawTown(c, W, H, D, who, cam, last / 1000) : [];
+  text(n < 2 ? '친구를 불러라' : `${n}명 모였다`, W / 2, tall() ? 96 : 66, Math.min(52, W / 9), '#fff');
+  v.p.forEach((q, i) => { if (tag[i]) text(q.name, tag[i][0], tag[i][1] - 6, 16, q.id === me ? '#ffd84a' : '#fff', 'center', 900, W / cols - 6); });
 }
-/** 첫 화면. 심심해서 하품하는 아저씨 */
+/** 첫 화면. 편의점 앞에 모인 넷 */
+const FRONT = [{ i: 3, x: -1.95, z: 0.9, r: 0.3, pose: 'dull' }, { i: 1, x: -0.62, z: 0.55, r: 0.14, pose: 'glad' }, { i: 0, x: 0.78, z: 1.1, r: -0.1, pose: 'wave' }, { i: 2, x: 2.2, z: 0.6, r: -0.3, pose: 'idle' }];
+const FRONT2 = [{ i: 3, x: -1.35, z: -0.35, r: 0.3, pose: 'dull' }, { i: 1, x: 0.15, z: -0.5, r: 0.05, pose: 'glad' }, { i: 2, x: 1.5, z: -0.2, r: -0.3, pose: 'idle' }, { i: 0, x: -0.55, z: 1.5, r: 0.12, pose: 'wave' }, { i: 5, x: 0.85, z: 1.45, r: -0.15, pose: 'idle' }];
 function front(t) {
-  c.fillStyle = '#17110d';
-  c.fillRect(0, 0, W, H);
-  if (!ready('front')) return;
-  const i = art('front');
-  const yawn = calm ? 0 : Math.floor((Math.sin(t * 0.9) * 0.5 + 0.5) * 6) / 6;
-  if (tall()) {
-    const h = H * 0.62;
-    cover('front', 0.44, 0.4, 1.06 + yawn * 0.03, 0, 0, W, h);
-    const g = c.createLinearGradient(0, h * 0.72, 0, h);
-    g.addColorStop(0, 'rgba(23,17,13,0)');
-    g.addColorStop(1, '#17110d');
-    c.fillStyle = g;
-    c.fillRect(0, h * 0.72, W, h * 0.28 + 1);
-  } else {
-    const h = H * (1.04 + yawn * 0.03);
-    const w = (h * i.naturalWidth) / i.naturalHeight;
-    const x = W - w * 0.97;
-    c.drawImage(i, x, (H - h) * 0.4, w, h);
-    const g = c.createLinearGradient(x, 0, x + w * 0.16, 0);
-    g.addColorStop(0, '#17110d');
-    g.addColorStop(1, 'rgba(23,17,13,0)');
-    c.fillStyle = g;
-    c.fillRect(x - 1, 0, w * 0.16 + 1, H);
-  }
+  hall();
+  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 1.7, 12.6, 0, 2.15, 0, 37] : [0.25, 1.7, 11.2, 0.25, 2.3, 0, 34], calm ? 0 : t);
+  const px = tall() ? Math.min(W * 0.27, H * 0.16) : Math.min(W * 0.115, H * 0.2);
+  card('오락실', W / 2, tall() ? H * 0.16 : H * 0.145, px, { col: '#ffd84a' });
 }
 function catchUp() {
-  if (!late.length || v.phase !== 'play') return;
-  const t = now() - (mode === 'room' ? DELAY : 0);
+  if (!late.length || (v.phase !== 'play' && v.phase !== 'result')) return;
+  const t = v.phase === 'result' ? 99 : now() - (mode === 'room' ? DELAY : 0); // 끝나기 직전에 누른 것도 결과 그림에
   const g = GAMES[v.game];
   late = late.filter((m) => {
     if (m.at > t) return true;
@@ -804,8 +736,8 @@ function frame(ms) {
   slow = dt > 0.04 ? slow + dt : Math.max(0, slow - dt);
   if (slow > 1.5 && cap > 1) { cap -= 0.5; slow = 0; size(); }
   // 혼자 하기는 이번 게임 그림이 다 걸린 뒤에 시작. 끝내 안 오면 그냥 시작
-  const hold = local && v.phase === 'title' && held < 12 && !['f0', ...pack(v.game)].every((n) => art(n).complete);
-  if (hold !== held > 0 && (hold || held)) note(hold ? '그림 거는 중' : '');
+  const hold = local && v.phase === 'title' && held < 12 && !(pack(v.game).every((n) => art(n).complete) && (ready3() || failed3()));
+  if (hold !== held > 0 && (hold || held)) note(hold ? '준비하는 중' : '');
   held = hold ? held + dt : 0;
   if (local && !hold) local.step(dt);
   catchUp();
@@ -832,10 +764,8 @@ try {
   sessionStorage.removeItem('arcade.back');
   if (back) room(back);
 } catch { /* 저장 못 하는 창 */ }
-load(['front', 'f0']).then(async () => {
-  await load(pack(first));
+load(pack(first)).then(async () => {
   await load(COMMON);
   for (const g of Object.keys(WORKS)) await load(pack(g));
-  load(Array.from({ length: 8 }, (_, i) => `p${i}`));
 });
 requestAnimationFrame(frame);
