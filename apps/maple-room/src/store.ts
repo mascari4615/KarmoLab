@@ -34,6 +34,7 @@ import { DDRAGON_FALLBACK_VERSION, DdragonVersions, emblemUrl, profileIconUrl, t
 import { TFT_CLOSE_WINDOW_MIN, tftClosingPoint, tftTierLabel, type TftPoint } from './games/tft.ts';
 import { championsOf, joinPerson, leavePerson, renamePerson, unitePeople, type Person } from './people.ts';
 import { ClaimDesk, type Claim } from './claims.ts';
+import type { Shame } from './crew-stories.ts';
 import { ME_CHANGES_PER_DAY, moveMe, pickMe, type PickResult } from './me.ts';
 import { TftRecentFiller } from './games/tft-recent-fill.ts';
 import { RECENT_PAGE, addRecent, emptyRecent, knowsGame, type CheckedGame, type RecentLog } from './games/tft/recent.ts';
@@ -240,6 +241,8 @@ export interface Room {
   people?: Person[];
   /** 계정마다 고른 「이게 나」 (me.ts). 고른 본인에게만 보임 */
   me?: Record<string, string[]>;
+  /** 본인이 끈 흑역사 (멤버 공개 id 마다. routes/crew.ts). 확인한 본인에게만 보임 */
+  quiet?: Record<string, Shame[]>;
   /** 방 설정 (시즌, 페이서, 배경, 결투 짝). room-settings.ts. 옛 저장본에는 없음 = 기본값 */
   settings?: RoomSettings;
   /** 지난 시즌 보관함 (2차 B28, derive/season-archive.ts). 얼린 글자와 수만. 옛 저장본에는 없음 */
@@ -837,6 +840,23 @@ export class MapleRoomStore {
     const result = pickMe(room, accountId, pid, on);
     if (result === 'ok') this.save();
     return result;
+  }
+
+  /** 흑역사 끄기와 켜기. ids = 확인한 본인의 멤버 */
+  setQuiet(code: string, ids: string[], shame: Shame, on: boolean): boolean {
+    const room = this.getRoom(code), known = new Set(room?.members.map((m) => m.pid));
+    if (!room) return false;
+    const quiet = Object.fromEntries(Object.entries(room.quiet ?? {}).filter(([id]) => known.has(id)));
+    for (const id of ids) {
+      const next = (quiet[id] ?? []).filter((s) => s !== shame);
+      if (on) next.push(shame);
+      if (next.length) quiet[id] = next;
+      else delete quiet[id];
+    }
+    if (Object.keys(quiet).length) room.quiet = quiet;
+    else delete room.quiet;
+    this.save();
+    return true;
   }
 
   /** 계정에 연결된 방. 최근에 연 순 */

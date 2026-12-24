@@ -1,6 +1,6 @@
 // 「우리」 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-us.test.ts). 받기와 누르기는 us.js, 모양은 css/us.css
 // - 재료 = GET /api/rooms/:code/crew (src/crew.ts). 게임 점수는 섞지 않고 메달, 상, 소식으로만 게임을 가로지름
-// - 기간 = 최근 7일이나 한 달 (주소 ?p=YYYY-MM). 순서: 친구마다 가장 많이 한 것, 큰 숫자 넷, 게임별 순위, 소식 (최근 7일만, 반응과 익명 댓글), 상
+// - 기간 = 최근 7일이나 한 달 (주소 ?p=YYYY-MM). 순서: 친구마다 가장 많이 한 것 (누르면 그 사람의 명장면), 이야깃거리, 큰 숫자 넷, 게임별 순위, 소식 (최근 7일만, 반응과 익명 댓글), 상
 // - 게임별 순위에는 그 게임을 한 친구만. 다섯 게임을 열로 둔 친구 표는 안 함 (모두가 다섯 게임을 하지 않음)
 import { esc, roomHash, state } from './core.js';
 import { faceAvatar } from './face.js';
@@ -10,6 +10,7 @@ import { dayCard } from './know-view.js';
 import { TABLE } from './games.js';
 import { hours } from './steam-view.js';
 import { discordCard } from './discord-view.js';
+import { QUEUE, stories, whoHash, whoPage } from './story-view.js';
 import { tftTier, tierName } from './tier.js';
 
 const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3 4M17 6h3v1a4 4 0 0 1-3 4"/></svg>';
@@ -66,12 +67,11 @@ function lineup(d, by, mine) {
   const rows = list.length > 7 ? 2 : 1;
   return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}" style="--n:${Math.ceil(list.length / rows)}" aria-label="친구마다 가장 많이 한 게임">${list.map((x, i) => {
     const p = by.get(x.id), m = figure(p, d), [v, say] = PANEL[x.g](x), char = x.g === 'maple' && m.game === 'maple' && m.image;
-    return `<li class="g-${x.g}">${x.g === 'maple' ? '<img class="bg" src="img/scene/maple" alt="">' : x.art ? `<img class="bg${x.g === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : `<span class="fc">${face(p, d)}</span>`}${char ? `<img class="ch" src="${esc(m.image)}" alt="">` : ''}`
+    return `<li class="g-${x.g}"><a href="${whoHash(p.members[0], d.when.month)}" data-key="us:who:${p.members[0]}" aria-label="${esc(p.name)} 명장면 보기"></a>${x.g === 'maple' ? '<img class="bg" src="img/scene/maple" alt="">' : x.art ? `<img class="bg${x.g === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : `<span class="fc">${face(p, d)}</span>`}${char ? `<img class="ch" src="${esc(m.image)}" alt="">` : ''}`
       + `<div><b>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}</b><strong>${v}</strong><small>${say}</small>${lead && !i ? `<small>메달 ${one}개로 1등</small>` : ''}</div></li>`;
   }).join('')}</ul>${idle.length ? `<p class="h-in u-idle">기록 없음: ${idle.map((p) => esc(p.name)).join(', ')}</p>` : ''}`;
 }
 
-const QUEUE = { aram: '칼바람', solo: '솔로 랭크', flex: '자유 랭크', normal: '일반' };
 /** 큰 숫자: [이름, 값, 설명] */
 const BEST = {
   duo: (x, n) => ['같은 편일 때 롤 승률', `${Math.round(x.w / x.n * 100)}%`, `${n(x.ids)}, ${x.n}판`],
@@ -140,19 +140,25 @@ function newsText(n, by) {
   return [`${md(n.d)} 메달`, [n.maple ? `메이플 ${names(n.maple.ids)} 경험치 ${eok(n.maple.v)}` : '', n.tft ? `롤토체스 ${names(n.tft.ids)} 평균 ${round1(n.tft.v)}등` : '', n.lol ? `롤 ${names(n.lol.ids)} KDA ${round1(n.lol.v)}` : '', n.steam ? `스팀 ${names(n.steam.ids)} ${hours(n.steam.v)}` : ''].filter(Boolean).join('<br>')];
 }
 
+const reactChip = (id, t, d, e) => `<button type="button" class="u-rx" data-key="us:rx:${id}:${e}" aria-pressed="${t.mine.includes(e)}" aria-label="${REACT_NAMES[e]}${t.reacts[e] ? ` ${t.reacts[e]}` : ''}">${d.emojis[e]}${t.reacts[e] ? `<span>${t.reacts[e]}</span>` : ''}</button>`;
+/** 반응과 댓글 단추. always = 댓글이 늘 펼쳐져 있음 */
+function talkBar(id, t, d, ui, always) {
+  const open = ui.talk === id, pick = ui.react === id;
+  const chip = (e) => reactChip(id, t, d, e);
+  const used = d.emojis.map((_, e) => e).filter((e) => t.reacts[e]);
+  return `${used.map(chip).join('')}<button type="button" class="u-rx add" data-key="us:pick:${id}" aria-expanded="${pick}" aria-label="반응 달기" title="반응 달기">${SMILE}</button>`
+    + (always ? '' : `<button type="button" class="u-rx add" data-key="us:talk:${id}" aria-expanded="${open}" aria-label="댓글 ${t.comments.length}개" title="댓글">${TALK}${t.comments.length ? `<span>${t.comments.length}</span>` : ''}</button>`);
+}
+/** 반응 고르기와 실패한 까닭 */
+const talkTail = (id, t, d, ui) => `${ui.react === id ? `<div class="u-pick" role="group" aria-label="반응 고르기">${d.emojis.map((_, e) => reactChip(id, t, d, e)).join('')}</div>` : ''}${ui.err?.id === id ? `<p class="u-err" role="alert">${esc(ui.err.text)}</p>` : ''}`;
+const talkBox = (id, t, d, ui, now) => `<div class="u-talk">${t.comments.map((c) => `<p><span>${esc(c.text)}</span><time>${ago(c.at, now)}</time>${c.mine || d.canEdit ? `<button type="button" data-key="us:del:${c.id}">지우기</button>` : ''}</p>`).join('')}`
+  + `<form data-us="${id}"><input data-key="us:text:${id}" maxlength="${d.commentMax}" placeholder="익명으로 한마디" aria-label="익명 댓글" autocomplete="off" value="${esc(ui.draft?.[id] ?? '')}"><button type="submit">달기</button></form></div>`;
+
 function newsItem(n, d, by, ui, now) {
   const id = newsId(n), t = d.talk[n.key], [title, sub] = newsText(n, by);
-  const open = ui.talk === id, pick = ui.react === id;
-  const chip = (e) => `<button type="button" class="u-rx" data-key="us:rx:${id}:${e}" aria-pressed="${t.mine.includes(e)}" aria-label="${REACT_NAMES[e]}${t.reacts[e] ? ` ${t.reacts[e]}` : ''}">${d.emojis[e]}${t.reacts[e] ? `<span>${t.reacts[e]}</span>` : ''}</button>`;
-  const used = d.emojis.map((_, e) => e).filter((e) => t.reacts[e]);
   const icon = n.k === 'medal' ? `<span class="u-ic">${TROPHY}</span>` : `<span class="u-faces">${n.ids.slice(0, 3).map((x) => face(by.get(x), d)).join('')}</span>`;
   return `<li class="u-n">${icon}<div class="u-tx"><p>${title}</p>${sub ? `<small>${sub}</small>` : ''}`
-    + `<div class="u-act">${used.map(chip).join('')}<button type="button" class="u-rx add" data-key="us:pick:${id}" aria-expanded="${pick}" aria-label="반응 달기" title="반응 달기">${SMILE}</button>`
-    + `<button type="button" class="u-rx add" data-key="us:talk:${id}" aria-expanded="${open}" aria-label="댓글 ${t.comments.length}개" title="댓글">${TALK}${t.comments.length ? `<span>${t.comments.length}</span>` : ''}</button></div>`
-    + `${pick ? `<div class="u-pick" role="group" aria-label="반응 고르기">${d.emojis.map((_, e) => chip(e)).join('')}</div>` : ''}`
-    + `${open ? `<div class="u-talk">${t.comments.map((c) => `<p><span>${esc(c.text)}</span><time>${ago(c.at, now)}</time>${c.mine || d.canEdit ? `<button type="button" data-key="us:del:${c.id}">지우기</button>` : ''}</p>`).join('')}`
-      + `<form data-us="${id}"><input data-key="us:text:${id}" maxlength="${d.commentMax}" placeholder="익명으로 한마디" aria-label="익명 댓글" autocomplete="off" value="${esc(ui.draft?.[id] ?? '')}"><button type="submit">달기</button></form></div>` : ''}`
-    + `${ui.err?.id === id ? `<p class="u-err" role="alert">${esc(ui.err.text)}</p>` : ''}</div><time>${ago(Math.min(n.at, now), now)}</time></li>`;
+    + `<div class="u-act">${talkBar(id, t, d, ui, false)}</div>${talkTail(id, t, d, ui)}${ui.talk === id ? talkBox(id, t, d, ui, now) : ''}</div><time>${ago(Math.min(n.at, now), now)}</time></li>`;
 }
 
 /** 접었을 때의 줄: 메달은 가장 새 날만 (지난 메달은 다 보기에). 밀려난 승급은 메달 자리로 (서버 crew.ts fitNews 와 같은 규칙) */
@@ -200,6 +206,17 @@ function across(d, by) {
   }).join('')}</ul></section>`;
 }
 
+/** 이야깃거리와 명장면에 주는 이름, 얼굴, 캐릭터 */
+function kitOf(d, by) {
+  return { name: (id) => by.get(id)?.name ?? '', face: (id) => (by.has(id) ? face(by.get(id), d) : ''), char: (id) => { const m = by.has(id) ? figure(by.get(id), d) : null; return m?.game === 'maple' && m.image ? m.image : ''; } };
+}
+/** 한 사람의 명장면 (?who=) */
+export function usWho(d, ui, mine = new Set()) {
+  if (!d) return '<div class="h-in u-wait" role="status">불러오는 중</div>';
+  if (d.error) return `<div class="h-in u-wait"><p>${d.gone ? '이 방에 없는 친구' : '불러오지 못함'}</p>${d.gone ? `<a class="h-less" href="${roomHash()}">우리로 돌아가기</a>` : '<button type="button" class="h-less" data-key="us:retry">다시 받기</button>'}</div>`;
+  return whoPage(d, ui, mine, kitOf(d, new Map(d.people.map((p) => [p.id, p]))));
+}
+
 /** mine = 내가 고른 나의 멤버 id */
 export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   if (!d) return '<div class="h-in u-wait" role="status">불러오는 중</div>';
@@ -210,5 +227,5 @@ export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   // 혼자면 메달과 상이 없음
   const add = d.people.length === 1 && state.room?.canEdit ? '<div class="u-alone"><p>둘부터 메달과 상이 나옴</p><button type="button" class="h-btn" data-key="add">친구 추가</button></div>' : '';
   const below = month ? (right ? `<div class="u-wide">${right}</div>` : '') : `${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>`;
-  return `${title(d, now)}${lineup(d, by, mine)}<div class="h-in">${best(d, by)}${ranks(d, by, mine)}${below}${add}</div>`;
+  return `${title(d, now)}${lineup(d, by, mine)}<div class="h-in">${stories(d, ui, now, { ...kitOf(d, by), id: newsId, bar: (id, t, always) => talkBar(id, t, d, ui, always), tail: (id, t) => talkTail(id, t, d, ui), box: (id, t) => talkBox(id, t, d, ui, now) })}${best(d, by)}${ranks(d, by, mine)}${below}${add}</div>`;
 }

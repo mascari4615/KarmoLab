@@ -1,7 +1,7 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash } from './core.js';
+import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash, usAsk } from './core.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
 import { TABLE, currentGame, isOnePage } from './games.js';
 import { derived, retryDerived } from './derived.js';
@@ -10,8 +10,8 @@ import { lolHome } from './lol-view.js';
 import { steamHome } from './steam-view.js';
 import { loaHome } from './loa-view.js';
 import { allPage, nav } from './all-view.js';
-import { usHome } from './us-view.js';
-import { crew, usClick, usSubmit } from './us.js';
+import { usHome, usWho } from './us-view.js';
+import { crew, who, usClick, usSubmit } from './us.js';
 import { knowClick, knowOf, knowSubmit } from './know.js';
 import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
@@ -55,19 +55,20 @@ function measure(img) {
 }
 
 /** 지금 그려져 있는 화면 (방, 게임, 쪽) */
-let drawn = '';
+let drawn = '', told = '';
 function paint() {
   const us = isUs(), game = us ? 'us' : currentGame();
   const key = `${code()}|${game}`;
   if (key !== where) { where = key; ui = fresh(); last = ''; if (!us) ui.me = startRow(state.room.members, readMap(tab, PICKED)[key], myIds()[game]); }
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
-  const view = isAll() ? `all/${allView()}` : '';
+  const view = isAll() ? `all/${allView()}` : us ? usAsk().who : '';
   if (view !== page) { page = view; ui.n = {}; ui.ch = ''; }
-  const d = us ? crew() : game === 'maple' ? derived() : null;
+  const asked = us ? usAsk() : null, d = us ? (asked.who ? who() : crew()) : game === 'maple' ? derived() : null;
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
+  const mineSet = new Set(marked.length ? marked : Object.values(myIds()));
   const known = code() ? knowOf(us ? '' : game) : null;
   ui.know = known && { ...known, self: selfOf() };
-  const drawBody = () => (us ? usHome(d, ui, undefined, new Set(marked.length ? marked : Object.values(myIds()))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
+  const drawBody = () => (us ? (asked.who ? usWho(d, ui, mineSet) : usHome(d, ui, undefined, mineSet)) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
   const mine = us ? '' : myIds()[game] ?? '', drawnBody = drawAs(mine, drawBody);
   // 제목이 없는 화면에는 화면 읽기용 제목 (방 이름과 게임)
   const body = /<h1/.test(drawnBody) ? drawnBody : `<h1 class="a-sr">${esc(state.room.name)}, ${us ? '우리' : TABLE[game].short}</h1>${drawnBody}`;
@@ -87,6 +88,8 @@ function paint() {
   last = html;
   const now = box.querySelector('.h-art');
   if (now && now.getAttribute('src') !== art) now.classList.add('in');
+  // 링크로 받은 이야깃거리는 그 자리로 한 번
+  if (us && asked.s && asked.s !== told && d?.stories) { told = asked.s; box.querySelector('.s-all')?.scrollIntoView({ block: 'start', behavior: 'instant' }); }
   for (const img of box.querySelectorAll('.h-spr img')) img.complete ? measure(img) : img.addEventListener('load', () => measure(img), { once: true });
   // 나로 두기는 누르면 열쇠가 바뀌므로 같은 자리의 단추로
   if (focus) (box.querySelector(`[data-key="${CSS.escape(focus)}"]`) ?? (focus.startsWith('mine:') ? box.querySelector('[data-key^="mine:"]') : null))?.focus({ preventScroll: true });
@@ -134,7 +137,7 @@ box.addEventListener('click', (e) => {
   if (!key) return;
   const [k, v] = key.split(':');
   if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
-  if (k === 'us') { usClick(key.split(':').slice(1), ui); return; }
+  if (k === 'us') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; usClick(key.split(':').slice(1), ui); return; }
   if (k === 'kn') { knowClick(key.split(':').slice(1), ui); return; }
   if (k === 'people') { openPeople(); return; }
   if (k === 'add') { $('addFriends').click(); return; }
