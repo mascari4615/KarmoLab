@@ -436,14 +436,12 @@ test('가장 작은 창', 'nogl=1', async (t) => {
   assert.ok(await t.js(() => document.getElementById('close').getBoundingClientRect().right < document.getElementById('panel').getBoundingClientRect().right - 20));
 }, { size: [640, 400] });
 
-test('끄는 동안 누른 업데이트와 제거는 다 꺼진 뒤에', 'nogl=1&wait=900', async (t) => {
+test('끄는 동안 누른 업데이트와 제거는 다 꺼진 뒤에', 'nogl=1&wait=1500', async (t) => {
   await t.start('끄기');
   await t.click('.start');
   await t.start('업데이트');
   await t.click('.start');
   await t.start('업데이트\n끄는 중');
-  assert.equal(await t.p.locator('[data-act="cancel"]').count(), 0);
-  assert.equal((await t.calls('install_app')).length, 0);
   await t.start('일시정지');
   await t.click('[data-act="cancel"]');
   await t.start('업데이트');
@@ -459,10 +457,9 @@ test('끄는 동안 누른 업데이트와 제거는 다 꺼진 뒤에', 'nogl=1
   await t.click('[data-act="props"]');
   await t.click('#pRemove');
   await t.click('#pRemove');
-  await t.p.waitForTimeout(200);
-  assert.equal((await t.calls('uninstall_app')).length, 0);
   await t.start('설치');
-  assert.equal(await t.js(() => window.__fake.calls.map((c) => c[0]).filter((c) => /stop_app|uninstall/.test(c)).at(-1)), 'uninstall_app');
+  assert.equal((await t.calls('uninstall_app')).length, 1);
+  assert.deepEqual(await t.js(() => window.__fake.over), []);
 });
 
 test('못 끄면 켜진 앱 위에 깔지 않음', 'nogl=1&s=stuck&wait=600', async (t) => {

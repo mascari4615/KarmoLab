@@ -134,11 +134,12 @@
       });
     },
   };
-  window.__fake = { status: STATUS, calls, emit, saved: null, drags: 0, hidden: 0, online: (on) => (online = on) };
+  window.__fake = { status: STATUS, calls, emit, /* 켜져 있는 앱에 깔거나 지운 일 */ over: [], saved: null, drags: 0, hidden: 0, online: (on) => (online = on) };
   window.__TAURI__ = {
     core: {
       invoke: async (name, args) => {
         calls.push([name, args]);
+        if (/^(un)?install_app$/.test(name) && STATUS[args.app.id]?.running) window.__fake.over.push(name);
         return FAKE[name] ? FAKE[name](args || {}) : null;
       },
     },
