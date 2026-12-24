@@ -143,6 +143,19 @@ it('API: 링크로 받은 이야깃거리, 오래 남는 댓글, 본인만 끄�
     assert.equal((await get('')).d.stories.some((x: any) => x.s === 'deaths'), false);
     await post('quiet', { ...quiet, on: false }, 'me');
 
+    // 게임 하나의 기간: 기간과 기록 밖의 달, 모르는 게임, 숨긴 사람, 거기서 단 댓글
+    const span = async (p: string) => { const { d } = await get(p); return [d.game, d.from, d.to]; };
+    assert.deepEqual(await span('?g=lol&p=2026-12'), ['lol', '2026-12-01', T]);
+    assert.deepEqual(await span('?g=lol&p=2026-10'), ['lol', '2026-12-14', T], '기록 앞의 달은 최근 7일');
+    assert.deepEqual(await span('?g=lol&p=s'), ['lol', '2026-12-14', T], '롤은 시즌이 없음');
+    assert.deepEqual((await get('?g=steam')).d.list, [], '그 게임의 멤버가 없음');
+    for (const bad of ['?g=__proto__', '?g=x']) assert.equal((await get(bad)).d.game, undefined, bad);
+    const mine = (await get('?g=lol&p=2026-12')).d;
+    assert.deepEqual([mine.list.map((x: any) => [x.id, x.n]), mine.stories.some((x: any) => x.key === older.key)], [[['p1', 2]], true]);
+    const more = await post('comment', { line: older.key, text: '롤에서', g: 'lol', p: '2026-12' });
+    assert.deepEqual([more.status, more.d.game, more.d.talk[older.key].comments.length], [200, 'lol', 2]);
+    assert.equal((await get('?p=2026-12')).d.talk[older.key].comments.length, 2, '「우리」 와 같은 댓글');
+
     // 카드 상세: 조건이 이상하면 없는 것으로, 물음표 핑을 끈 사람의 핑은 평균에서도 안 보임, 숨긴 사람은 안 나옴
     const deep = async (more: string) => await get(`/deep?g=lol&${more}`);
     const all = (await deep('id=p1')).d;

@@ -1,7 +1,7 @@
 // 카드 상세 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-deep.test.ts). 셈은 서버 src/deep.ts, 받기와 누르기는 deep.js, 모양은 css/deep.css
 // - 모든 게임이 같은 틀: 조건, 큰 숫자, 막대, 나눠 본 표, 원래 기록. 카드마다 처음 걸린 조건만 다름
 // - 표의 줄을 누르면 그것도 조건으로 더해짐 (한 번 더 누르면 빠짐)
-import { deepHash, esc, gameHash } from './core.js';
+import { deepHash, deepWhen, esc, gameHash } from './core.js';
 import { TABLE } from './games.js';
 import { faceAvatar } from './face.js';
 import { shiftDate } from './dates.js';
@@ -182,7 +182,7 @@ function daily(d, ask, ui, name, kit) {
 export function deepPage(game, d, ask, ui) {
   // 서버가 뺀 조건은 화면에서도 뺌. 받는 중에는 누른 것이 바로 보이게 주소의 것
   if (d?.ask && !d.wait) ask = { ...ask, q: d.ask.q, f: d.ask.f };
-  const back = `<a class="u-ar" href="${gameHash(game)}" data-key="deep:back" aria-label="${TABLE[game].short} 화면으로 돌아가기" title="돌아가기">‹</a>`;
+  const back = `<a class="u-ar" href="${gameHash(game)}${deepWhen(d?.ask?.t) ? `?p=${deepWhen(d.ask.t)}` : ''}" data-key="deep:back" aria-label="${TABLE[game].short} 화면으로 돌아가기" title="돌아가기">‹</a>`;
   if (!d || d.error) return `<div class="h-in dp-in"><div class="dp-bare">${back}<h1>${d ? (d.gone ? '이 방에서 볼 수 없는 기록' : '기록 받기 실패') : '받는 중'}</h1></div>${d && !d.gone ? '<button type="button" class="h-btn" data-key="deep:retry">다시 받기</button>' : d ? '' : '<div class="h-sk"></div><div class="h-sk"></div><div class="h-sk"></div>'}</div>`;
   const name = (id) => d.members[id]?.name ?? '', kit = { face: (id) => faceAvatar({ ...d.members[id], id }, null) }, me = d.members[d.id];
   const art = game === 'maple' ? `<img class="bg field" src="img/scene/maple" alt="">${me.image ? `<img class="ch" src="${esc(me.image)}" alt="">` : ''}` : d.art ? `<img class="bg${game === 'loa' ? ' body' : ''}" src="${esc(d.art)}" alt="">` : '';

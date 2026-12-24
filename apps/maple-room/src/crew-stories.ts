@@ -159,7 +159,7 @@ const allies = (a: Past, b: Past): LolGame[] => { const on = new Map(b.lol.map((
 const pairsOf = (ps: Past[]): Array<[Past, Past]> => ps.flatMap((a, i) => ps.slice(i + 1).map((b): [Past, Past] => [a, b]));
 
 /** weight 가 큰 것이 맨 앞 큰 칸. 흑역사는 큰 칸에 안 넣음 */
-export function storiesOf(all: Past[], span: Span, today: string, options: { quiet?: (id: string, s: Shame) => boolean; keep?: (key: string) => boolean; max?: number } = {}): Story[] {
+export function storiesOf(all: Past[], span: Span, today: string, options: { quiet?: (id: string, s: Shame) => boolean; keep?: (key: string) => boolean; max?: number; game?: GameId } = {}): Story[] {
   // 기간 뒤의 판은 없던 것으로: 이어진 연승도 그날 보던 그대로
   const end = Date.parse(`${addDays(span.to, 1)}T00:00:00+09:00`), upTo = <T extends { at: number }>(list: T[]): T[] => ((list.at(-1)?.at ?? 0) < end ? list : list.filter((g) => g.at < end));
   const ps = all.filter((p) => p.racing).map((p) => ({ ...p, lol: upTo(p.lol), tft: upTo(p.tft) })), pairs = pairsOf(ps), out: Array<{ w: number; x: Story }> = [], kept = options.keep ?? (() => false), every = options.max === Infinity;
@@ -241,7 +241,7 @@ export function storiesOf(all: Past[], span: Span, today: string, options: { qui
   }
 
   const shame = (x: Story) => (SHAMES as readonly string[]).includes(x.s), held = new Set<string>();
-  const list = out.filter(({ x }) => !shame(x) || !options.quiet?.(x.ids[0]!, x.s as Shame)).sort((a, b) => b.w - a.w || b.x.at - a.x.at);
+  const list = out.filter(({ x }) => !options.game || x.g === options.game).filter(({ x }) => !shame(x) || !options.quiet?.(x.ids[0]!, x.s as Shame)).sort((a, b) => b.w - a.w || b.x.at - a.x.at);
   // 흑역사는 사람마다 하나. 댓글이 달린 것은 남김
   const fair = list.filter(({ x }) => { if (!shame(x) || every || kept(x.key)) return true; const id = x.ids[0]!; if (held.has(id)) return false; held.add(id); return true; });
   // 같은 종류는 둘까지 (열두 명 방이 뒤집힘으로만 차지 않게)
