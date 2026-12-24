@@ -442,6 +442,10 @@ export class MapleRoomStore {
   private readonly filler = new TftRecentFiller();
   /** 롤 판 상세를 뒤에서 받는 방 */
   private readonly playFills = new Map<string, Promise<void>>();
+  /** 일시 오류로 멈춘 채우기를 다시 시작할 때까지. 라이엇의 2분 한도가 지나는 만큼 */
+  playRetryMs = 130_000;
+  /** 하나도 못 받고 이어서 멈춘 횟수 */
+  private readonly playStalls = new Map<string, number>();
   private shop: SteamShop | null | undefined;
   /** 스팀 친구 추천. 방 -> 잠깐 기억한 목록 */
   private readonly steamCircles = new Map<string, { key: string; at: number; list: SteamFriend[] | null }>();
@@ -1366,10 +1370,21 @@ export class MapleRoomStore {
         }
       } catch (error) {
         console.warn(`[maple-room] ${game} 채우기 멈춤:`, error instanceof Error ? error.message : '');
+        if (error instanceof TransientError) this.retryFill(room, game, got > 0);
       }
       if (got) this.save();
     };
     return run();
+  }
+
+  /** 서버를 다시 켜면 호출 간격을 잊어 라이엇이 잠깐 막음. 쉬었다 이어 받고, 하나도 못 받은 채 세 번이면 다음 갱신에 맡김 */
+  private retryFill(room: Room, game: PlayGame, moved: boolean): void {
+    const key = fillKey(room.code, game), stalls = moved ? 0 : (this.playStalls.get(key) ?? 0) + 1;
+    this.playStalls.set(key, stalls);
+    if (stalls >= 3) return void this.playStalls.delete(key);
+    setTimeout(() => {
+      if (!this.closing && this.getRoom(room.code) === room) this.fillPlay(room);
+    }, this.playRetryMs).unref();
   }
 
   /** 롤 챔피언 이름과 그림 주소 */

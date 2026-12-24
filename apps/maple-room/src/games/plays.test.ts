@@ -456,6 +456,23 @@ describe('롤 판에 남기는 값', () => {
     assert.deepEqual([adapter.behind!(m), await adapter.fillOne!(m), asked], [true, false, 0]);
   });
 
+  it('라이엇이 잠깐 막으면 쉬었다 이어 받고, 계속 막으면 그만둠', async () => {
+    const { w, store, code } = lolWorld();
+    store.playRetryMs = 5;
+    let blocked = 2;
+    w.onMatch = () => { if (blocked-- > 0) throw new TftError('rate_limited', '', 429); };
+    const settle = async () => { for (let i = 0; i < 12; i += 1) { await store.idle(code); await new Promise((r) => setTimeout(r, 10)); } };
+    await store.addMember(code, 'Alpha#KR1', 'lol');
+    await settle();
+    assert.equal(store.getRoom(code)!.members[0]!.lol!.games.length, 3);
+    const other = lolWorld();
+    other.store.playRetryMs = 5;
+    other.w.onMatch = () => { throw new TftError('rate_limited', '', 429); };
+    await other.store.addMember(other.code, 'Alpha#KR1', 'lol');
+    for (let i = 0; i < 12; i += 1) { await other.store.idle(other.code); await new Promise((r) => setTimeout(r, 10)); }
+    assert.equal(other.w.details.length, 3);
+  });
+
   it('핑을 다시 받는 동안 다른 친구의 버릇이 늦어지지 않음', async () => {
     const { w, store, code } = lolWorld();
     w.pings = false;
