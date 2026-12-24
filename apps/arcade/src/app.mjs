@@ -1,8 +1,9 @@
 /** 오락실 화면, 입력, 연결. 방에 있으면 서버가, 혼자면 이 창이 진행을 맡고 받는 말은 똑같음 */
 import { GAMES, fresh, flow, push } from './games.mjs';
 import { Party, HEARTS, ROUNDS, problem, ranking } from './party.mjs';
-import { scene, use, text, card, forget, FONT, INK, RED, WORKS, COMMON } from './draw.mjs';
-import { boot, ready3, failed3, drawTown, drawShot } from './3d/stage.mjs';
+import { scene, WORKS, COMMON } from './draw.mjs';
+import { use, text, card, forget, FONT, INK, RED } from './ui.mjs';
+import { boot, ready3, failed3, drawTown, drawShot, warm } from './3d/stage.mjs';
 import { art, ready, load } from './art.mjs';
 import { wake, doze, mute, fx, shout, music } from './sound.mjs';
 
@@ -483,7 +484,7 @@ function title(t) {
   const j = calm ? 0 : shake;
   hall();
   const box = [0, 0, W, area];
-  if (o.d3) { if (ready3()) drawShot(c, box, D, Math.max(0, beat), meNow()?.food || 0, t, (Math.random() - 0.5) * j * 0.012); } else {
+  if (o.d3) { if (ready3()) drawShot(c, box, D, v.game, o.d3, Math.max(0, beat), meNow()?.food || 0, t, (Math.random() - 0.5) * j * 0.012); } else {
     const [n, cx, cy, z] = o.shots[Math.max(0, beat)];
     c.save();
     c.beginPath();

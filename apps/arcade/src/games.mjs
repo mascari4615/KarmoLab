@@ -425,7 +425,7 @@ const mosquito = {
 export const GAMES = { mom, parcel, ramen, snack, price, meat, granny, pigeon, shoe, mosquito };
 
 /** 한 사람의 판 */
-export const fresh = (g, d) => ({ score: 0, at: 0, stun: 0, t: 0, ...g.init(d) });
+export const fresh = (g, d) => ({ score: 0, at: 0, stun: 0, t: 0, key: -1, keyAt: -9, keys: 0, ...g.init(d) });
 export function flow(g, s, t, d) {
   if (t <= s.t) return;
   s.t = Math.min(t, g.dur);
@@ -435,6 +435,7 @@ export function flow(g, s, t, d) {
 export function push(g, s, b, t, d) {
   flow(g, s, t, d);
   if (t >= g.dur || s.t < s.stun) return false;
+  Object.assign(s, { key: b, keyAt: s.t, keys: s.keys + 1 }); // 마지막 누름. 그림이 씀
   g.press(s, b, s.t, d);
   return true;
 }

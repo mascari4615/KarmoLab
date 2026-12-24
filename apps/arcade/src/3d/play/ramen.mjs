@@ -1,8 +1,9 @@
 /** 컵라면 물 맞추기. 편의점 앞 탁자에 컵 셋, 그 뒤에 물 붓는 사람 */
-import { T, pix, mat, mesh, loft, mix } from './kit.mjs';
-import { CAST, person } from './cast.mjs';
-import { ball } from './who.mjs';
-import { street, sky, lights, word } from './town.mjs';
+import { T, pix, mat, mesh, loft, mix } from '../kit.mjs';
+import { ball } from '../who.mjs';
+import { street, sky, lights, word } from '../town.mjs';
+import { Folk } from '../skin.mjs';
+import { GAMES } from '../../games.mjs';
 const KY = 2.32; // 주전자 높이
 const LV = (l) => 0.16 + l * 0.72; // 컵 안 물 높이 (컵 높이 1)
 const noodle = (dot, y0) => { for (let y = y0; y < 64; y += 1) for (let x = 0; x < 64; x += 1) { const k = (x + Math.round(Math.sin(y * 0.9 + (x >> 3)) * 2) + (y >> 1)) % 6; dot(x, y, k < 1 ? '#c98f3a' : k < 3 ? '#f3cf70' : '#ffe59a'); } };
@@ -10,10 +11,10 @@ const cupTex = (i) => pix(128, 64, (g, dot) => { // 겉면. 앞이 가운데
   const c = ['#e2474f', '#3f86d8', '#35a06a'][i]; dot(0, 0, '#ffffff', 128, 64); dot(0, 0, c, 128, 9); dot(0, 54, c, 128, 10);
   for (const x of [10, 118]) { word(g, '라', x, 23, 17, c); word(g, '면', x, 41, 17, c); }
 });
-export class Ramen {
+class Ramen {
   constructor() {
     const s = this.s = new T.Scene(); s.background = sky(); s.background.repeat.set(0.62, 0.86); s.background.offset.set(0.02, 0.3); const town = street(); town.position.set(-2.5, -0.35, -7.2); s.add(town); lights(s, 9);
-    this.cast = [];
+    this.folk = new Folk(s, { scale: 1.25 });
     const wood = mat(pix(64, 64, (g, d) => { d(0, 0, '#fbfbfd', 64, 64); for (let x = 0; x < 64; x += 8) d(x, 0, '#dfe2ec', 1, 64); d(0, 62, '#c8cddd', 64, 2); })); // 편의점 앞 하얀 탁자
     const tb = mesh(new T.BoxGeometry(5.6, 0.1, 2.9), wood, [0, 0.8, -0.05]); s.add(tb);
     this.cups = [0, 1, 2].map((i) => {
@@ -41,7 +42,7 @@ export class Ramen {
     this.cam = new T.PerspectiveCamera(31, 4 / 3, 0.1, 80); this.cam.position.set(0, 2.45, 5.6); this.cam.lookAt(0, 1.72, 0);
   }
   /** lv 0~1.06, line, on/end/pts/since */
-  set(t, cups, who = 0, mem = {}) {
+  pour(t, cups, who = 0, mem = {}) {
     const f = t; let busy = -1, last = -1, lt = 9;
     cups.forEach((c, i) => {
       const o = this.cups[i], L = Math.min(1, c.lv), pour = c.on && !c.end, g = o.cv.getContext('2d'), dot = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -60,9 +61,8 @@ export class Ramen {
       const over = c.end === 2; this.spill[i].visible = over; if (over) this.spill[i].scale.setScalar(Math.min(1, 0.4 + c.since * 2)); o.g.rotation.z = over && c.since < 0.5 ? Math.sin(f * 50) * 0.05 : 0; o.g.position.y = 0.85;
     });
     // 붓는 사람. 탁자 위에 선 작은 사람이 주전자를 피해 뛰어다님
-    this.cast.forEach((q) => { if (q) q.g.visible = false; });
-    const p = this.cast[who] ||= (() => { const q = person(CAST[who]); q.g.position.z = -0.72; q.g.scale.setScalar(1.25); this.s.add(q.g); return q; })();
-    p.g.visible = true;
+    this.folk.hide();
+    const p = this.folk.get(who);
     const look = busy >= 0 ? busy : last >= 0 && lt < 1.2 ? last : 1;
     const ease = (n, to, k) => (mem[n] = mem[n] === undefined || mem.t > t || t - mem.t > 0.3 ? to : to + (mem[n] - to) * Math.exp(-(t - mem.t) * k));
     const gaze = ease('gaze', look - 1, 14);
@@ -85,3 +85,20 @@ export class Ramen {
     this.cam.position.x = c?.end === 2 && lt < 0.35 ? Math.sin(f * 90) * 0.06 : 0;
   }
 }
+export const demo = { loop: 2.5, hits: [[0, 0.35], [0, 1.25]], d: { line: [0.72, 0.6, 0.8], rate: [0.8, 0.4, 0.4] } };
+const SHOT = [[0.6, 2.6, 2.9, 0.02, 2.3, -0.75, 38, 0.45], [-1.15, 2.05, 3.3, 0.15, 1.2, 0.6, 36, 0.2], [0, 2.5, 5.2, 0, 1.55, 0, 36, 0.4]]; // 얼굴, 컵, 붓기 직전
+export const make = () => {
+  const r = new Ramen();
+  return {
+    s: r.s,
+    cam: r.cam,
+    set(t, s, d, who, mem) { r.pour(t, [0, 1, 2].map((i) => ({ on: s.on[i] >= 0, end: s.end[i], lv: GAMES.ramen.level(s, i, t, d), line: d.line[i], pts: s.pts[i], since: s.end[i] ? t - s.stop[i] : 9, ago: s.on[i] >= 0 ? t - s.on[i] : 9 })), who, mem); },
+    shot(beat, t, who) {
+      r.pour(t, [0, 1, 2].map((i) => ({ on: beat === 2 && i === 1, end: 0, lv: beat === 2 && i === 1 ? 0.3 + (t % 1) * 0.1 : 0, line: [0.72, 0.6, 0.8][i], pts: 0, since: 9, ago: 1 })), who);
+      return SHOT[beat];
+    },
+    over(t, s, d, { card, pop, RED, GOLD }) {
+      for (let i = 0; i < 3; i += 1) if (s.end[i]) card(s.end[i] === 2 ? '넘쳤다' : `${s.pts[i]}`, 82 + i * 118, 279, s.end[i] === 2 ? 27 : 33, { z: pop(t - s.stop[i]), col: s.end[i] === 2 || s.pts[i] < 30 ? RED : s.pts[i] >= 90 ? GOLD : '#fff' });
+    },
+  };
+};
