@@ -9,7 +9,6 @@
 .a-sec{padding-top:48px}
 .a-none{padding:72px 0 120px}
 .a-none h2{margin-bottom:16px}
-#home .h-more.h-in{margin-top:88px}
 
 /* ---- 친구 고르기 ---- */
 .a-pks{display:flex;gap:6px;margin:0 0 32px -10px;overflow-x:auto;scrollbar-width:none;padding:3px 0}
@@ -185,7 +184,6 @@
   .a-sec{padding-top:28px}
   .a-nd{grid-template-columns:50px minmax(0,1fr)}
   .a-nd>div{grid-template-columns:minmax(0,1fr)}
-  #home .h-more.h-in{margin-top:64px}
   .a-pks{margin:0 -20px 24px;padding-inline:14px}
   #home .a-pk{width:76px;font-size:13px}
   #home .a-pk.all{width:64px}
@@ -267,10 +265,6 @@
 .room-head:has(.ob-card:not(.hide):not(.pop))~#home>.a-nav+:is(.h-hero,.h-stage){margin-top:24px}
 #home>.a-nav:has(+.h-stage) a{color:#fff;text-shadow:0 1px 3px #123a}
 #home>.a-nav:has(+.h-stage) a:not([aria-current]){opacity:.85}
-/* 더보기 화면: 뒤로 화살표와 방 이름 대신 탭 */
-#room .all-bar #backHome,#room .all-bar #roomTitle{display:none}
-#moreNav{flex:1;min-width:0}
-#moreNav .a-nav{width:100%}
 /* 전체 전적 / 같이 한 판 */
 .h-mode{display:flex;gap:4px;margin:0 0 12px}
 .h-mode button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--fg-2);font-size:14px;font-weight:650}

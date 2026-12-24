@@ -24,7 +24,7 @@ const pub = path.join(appRoot, 'public');
 const imp = (rel: string) => import(pathToFileURL(path.join(pub, rel)).href) as Promise<any>;
 const core = await imp('js/core.js');
 const games = await imp('js/games.js');
-const { emptyRows } = await imp('js/sections/rank.js');
+const { emptyHome } = await imp('js/home-view.js');
 
 // 존중어 문장 끝. 필요, 중요, 주요, 수요 같은 낱말 끝 「요」 는 제외
 const POLITE = /(?<![필중주수긴])요(?![가-힣])|니다(?![가-힣])/u;
@@ -55,7 +55,7 @@ describe('화면 글에 존중어 문장 없음', () => {
       const bad: string[] = [];
       for (const [label, room] of rooms) {
         core.state.room = room;
-        for (const s of politeIn(emptyRows())) bad.push(`${label}: ${s}`);
+        for (const s of politeIn(emptyHome(game))) bad.push(`${label}: ${s}`);
       }
       const table = games.TABLE[game];
       for (const [k, v] of Object.entries<any>(table)) {

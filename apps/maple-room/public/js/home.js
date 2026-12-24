@@ -1,9 +1,9 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, esc, say, state, homeScreen, code, render, isAll, allView, isPlain, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usMonth } from './core.js';
+import { $, esc, say, state, homeScreen, code, render, isAll, allView, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usMonth } from './core.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
-import { TABLE, currentGame, isOnePage } from './games.js';
+import { TABLE, currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { account, retryAccount } from './account.js';
 import { spotlight, retrySpotlight } from './spotlight.js';
@@ -132,16 +132,9 @@ addEventListener('pagehide', () => writeMap(tab, SCROLLS, scrolls));
 // 다른 페이지에서 뒤로 왔거나 새로고침
 if (history.state?.seen && performance.getEntriesByType?.('navigation')[0]?.type !== 'navigate') goBack();
 seen();
-// 옛 구역 화면 (더보기) 에도 같은 탭 줄
-homeScreen.bar = () => {
-  const el = $('moreNav');
-  document.body.dataset.game = currentGame();
-  const html = isOnePage(currentGame()) ? '' : nav(currentGame(), 'more');
-  if (el && el.innerHTML !== html) el.innerHTML = html;
-};
 // 같은 방 안에서 쪽만 바뀌면 방을 다시 받기 전에 바로 그림 (받은 뒤 값이 같으면 그대로)
 let at = roomHash();
-addEventListener('hashchange', () => { const same = at === roomHash(); at = roomHash(); if (same && state.room && isPlain()) render(); });
+addEventListener('hashchange', () => { const same = at === roomHash(); at = roomHash(); if (same && state.room) render(); });
 
 box.addEventListener('click', (e) => {
   const key = e.target.closest('[data-key]')?.dataset.key;
@@ -204,7 +197,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.ch && !documen
 box.addEventListener('input', (e) => { const at = e.target.closest('form[data-us],form[data-line]')?.dataset, id = at?.us ?? at?.line; if (id) ui.draft = { ...ui.draft, [id]: e.target.value }; });
 box.addEventListener('submit', (e) => { const id = e.target.dataset.us; if (id) { e.preventDefault(); usSubmit(id, ui); } if (e.target.dataset.line) { e.preventDefault(); knowSubmit(e.target.dataset.line, ui); } });
 // 쓰는 동안 미룬 그리기. 화면 안의 단추를 누른 것이면 그 단추가 그림
-box.addEventListener('focusout', (e) => { if (e.target.matches('input') && !box.contains(e.relatedTarget)) setTimeout(() => state.room && isPlain() && paint(), 400); });
+box.addEventListener('focusout', (e) => { if (e.target.matches('input') && !box.contains(e.relatedTarget)) setTimeout(() => state.room && paint(), 400); });
 // 고르기 전에 큰 그림을 미리 받음
 const preload = (e) => { const src = e.target.closest?.('[data-art]')?.dataset.art; if (src) new Image().src = src; };
 box.addEventListener('pointerover', preload);

@@ -131,6 +131,13 @@ test('실패하면 물러나고, 판이 바뀌면 바로 다시', () => {
   assert.deepEqual(plan([app('a')], [['a', old({ latest: '1.0.2' })]], {}, NOON, failures).ready, ['a']);
 });
 
+test('설치가 끝난 판은 옛 판으로 보여도 또 안 받고, 새 판은 바로', () => {
+  const failures = { a: { at: 0, count: 0, version: '1.0.1', done: true } };
+  assert.deepEqual(plan([app('a')], [['a', old()]], {}, NOON, failures).blocked, { a: 'done' });
+  assert.deepEqual(plan([app('a')], [['a', old({ running: true })]], {}, NOON, failures).blocked, { a: 'done' });
+  assert.deepEqual(plan([app('a')], [['a', old({ latest: '1.0.2' })]], {}, NOON, failures).ready, ['a']);
+});
+
 test('목록 검색, 거르기, 정렬, 즐겨찾기', () => {
   const apps = [app('b', { name: '나무', summary: '게임' }), app('a', { name: '가지' }), app('c', { name: '다리' })];
   const st = new Map([['a', old()], ['b', { installed: true, version: '1', latest: '1' }]]);

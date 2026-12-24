@@ -1,4 +1,4 @@
-// 롤토체스 티어 표시 한 곳 (순위 줄, 머리 카드, 상세 머리, 점수 그래프가 같이 씀)
+// 롤토체스 티어 표시 한 곳 (순위 줄, 상세 머리)
 // - 입력: 서버가 만든 영어 글자 (「Gold II 12LP」, 「Gold II」, 「Master 120LP」, 「배치 전」) 와 점수 (lv = rankScore, 400 단위 티어, 100 단위 단계)
 // - 이름과 단계는 글자에서 읽음 (점수만으로는 미배치와 Iron IV 0LP 가 같은 0, 마스터 이상은 이름이 점수에 없음). 글자가 없거나 못 읽으면 점수로 계산
 // - 글자에 LP 가 없는데 점수가 글자와 다른 티어나 단계를 가리키면 LP 는 비움: 틀린 LP 를 보이느니 안 보임
@@ -56,17 +56,6 @@ export function tftTier(label, score) {
 
 /** 한국어 이름과 단계: 「골드 2」, 「마스터」, 「미배치」 */
 export const tierName = (t) => (t.div != null ? `${t.ko} ${4 - t.div}` : t.ko);
-/** 글자만 필요한 자리 (굵은 수 등): 「골드 2 12LP」 */
-export const tierText = (t) => (t.lp != null ? `${tierName(t)} ${t.lp}LP` : tierName(t));
-
-/** 그래프 세로축 눈금: 단계 경계는 「골드 2」, 사이 값은 「골드 2 50LP」, 점수 범위 밖 (음수) 은 빈 글자. 0 은 미배치가 아니라 눈금 바닥 */
-export function tierTick(v) {
-  const s = Math.round(v);
-  if (!Number.isFinite(s) || s < 0) return '';
-  if (s === 0) return `${LOW[0][1]} 4`;
-  const x = tftTier('', s);
-  return x.lp ? tierText(x) : tierName(x);
-}
 
 // 보석: 위 면이 밝은 마름모. 색은 부모 --tc (표시 전용, 의미는 이름이 말함)
 const GEM = '<svg class="tier-gem" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 14.6 6 8 14.8 1.4 6z" fill="currentColor"/><path d="M1.4 6h13.2L8 1.2z" fill="#fff" fill-opacity=".38"/></svg>';

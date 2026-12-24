@@ -97,7 +97,8 @@ export function retryAt(failure, latest) {
 /**
  * 지금 자동으로 받을 앱과, 받을 판이 있는데 못 받는 이유.
  * 받기 형식 (nsis, zip) 이고 설치돼 있는 앱만. 앱이 떠 있으면 파일을 못 바꾸니 끌 때까지 미룸.
- * 게임 (kind unity) 이 떠 있으면 Steam 의 기본처럼 전부 미룸. 설정으로 허용 가능
+ * 게임 (kind unity) 이 떠 있으면 Steam 의 기본처럼 전부 미룸. 설정으로 허용 가능.
+ * 설치가 끝났는데도 옛 판으로 보이는 앱은 같은 판을 또 받지 않음 (failures 의 done)
  */
 export function autoPlan(apps, status, prefs, date, failures = {}) {
   const ready = [];
@@ -109,15 +110,17 @@ export function autoPlan(apps, status, prefs, date, failures = {}) {
     if (app.soon || app.kind === 'web' || format === 'local') continue;
     if (!hasUpdate(st) || !st.download) continue;
     const mode = modeOf(prefs, app.id);
+    const last = failures[app.id];
     if (isPaused(prefs, app.id, st.latest)) blocked[app.id] = 'paused';
     else if (appPref(prefs, app.id).skip === st.latest) blocked[app.id] = 'skipped';
     else if (mode === 'off') blocked[app.id] = 'off';
     else if (mode === 'launch') blocked[app.id] = 'launch';
     else if (prefs.autoUpdate === false) blocked[app.id] = 'global-off';
+    else if (last && last.done && last.version === st.latest) blocked[app.id] = 'done';
     else if (st.running) blocked[app.id] = 'running';
     else if (gaming && !prefs.duringGame) blocked[app.id] = 'game';
     else if (!inWindow(prefs.window, date)) blocked[app.id] = 'window';
-    else if (date.getTime() < retryAt(failures[app.id], st.latest)) blocked[app.id] = 'retry';
+    else if (date.getTime() < retryAt(last, st.latest)) blocked[app.id] = 'retry';
     else ready.push({ id: app.id, priority: mode === 'priority' });
   }
   ready.sort((a, b) => Number(b.priority) - Number(a.priority));
@@ -133,6 +136,7 @@ export const BLOCK_TEXT = {
   game: '게임을 끈 뒤에 받음',
   window: '허용 시간대에 받음',
   retry: '실패, 잠시 뒤 다시',
+  done: '설치는 끝남, PC 를 다시 켠 뒤 확인',
   paused: '일시정지',
   skipped: '되돌린 판, 다음 새 판까지 안 받음',
 };
