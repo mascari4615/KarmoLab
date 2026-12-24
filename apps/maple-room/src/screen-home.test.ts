@@ -271,6 +271,9 @@ describe('메이플 첫 화면', () => {
     const three = [['x', 3]];
     const both = v.byPerson({ people: [{ id: 'p', name: '철수', members: ['a', 'b'] }], tft: { ...tft, recent: { a: [{ at: 9, p: 1, u: three }], b: [{ at: 9, p: 8, u: three }] } } }, [{ id: 'a', name: '가', recent: [{ at: 9, p: 1 }] }, { id: 'b', name: '나', recent: [{ at: 9, p: 8 }] }], { by: 'person' });
     assert.deepEqual([both.list[0].recent, both.room.tft.people.a.stars], [[{ at: 9, p: 1 }], 1], '둘이 같은 판이면 높은 등수 하나');
+    // 구경만인 계정의 판은 안 섞임. 모두 구경만이면 합침
+    const see = (...watch: string[]) => { const x = v.byPerson({ people: [{ id: 'p', name: '철수', members: ['a', 'b'] }], tft: { ...tft, style: { a: 1, b: 2 } } }, order.map((m) => ({ ...m, ...(watch.includes(m.id) ? { watch: true } : {}) })), { by: 'person' }); return [x.list[0].recent.map((g: any) => g.p), x.room.tft.recent.a.map((g: any) => g.p), x.room.tft.together.length, Object.keys(x.room.tft.style)]; };
+    assert.deepEqual([see('b'), see('a', 'b')], [[[1], [1], 1, ['a']], [[5, 1], [5, 1], 2, []]]);
   });
   it('첫날과 혼자인 방', () => {
     const first = { ...result(2), firstDay: true, race: { dates: ['2026-12-20'], lines: [{ memberId: 'm0', values: [0] }, { memberId: 'm1', values: [0] }] }, rivals: {} };

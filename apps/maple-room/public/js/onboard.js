@@ -116,6 +116,8 @@ async function addAll() {
     const errs = errorsOf(r.game);
     if (res.room) {
       const m = res.room.members.find((x) => fullIdOf(x).toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
+      // 못 이은 친구를 다 이었으면 다시 남은 자리로
+      if (free[r.game] === Infinity) free[r.game] = freeSeats(res.room, r.game, res.room.members.filter((x) => !x.hidden))[r.game];
       r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m, res.room) : '';
       if (m && r.game === 'tft') lastTft = { id: m.id, name: m.name };
     } else if (res.error === 'not_found') r.st = 'missing';

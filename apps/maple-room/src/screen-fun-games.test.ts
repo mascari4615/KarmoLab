@@ -120,6 +120,9 @@ it('롤: 방 기네스는 스무 판부터, 같이 한 판은 하나로, 기타�
   none(lol({ a, b: [play(0), ...rest.slice(1)] }), '방 기네스');
   // 구경만 하는 친구는 방 기록에 이름이 안 남음
   none(cards((t) => f.lolFun([m('a', { watch: true }), m('b')], { recent: { a, b: [play(0), ...rest] }, todo: {}, champs: {}, together: [] }, () => true, [], t, NOW)), '방 기네스');
+  // 겨루는 친구의 판만 세서 스무 판
+  const more = [...Array(20)].map((_, i) => play(i + 40, { k: 11 }));
+  has(cards((t) => f.lolFun([m('a', { watch: true }), m('b')], { recent: { a, b: more }, todo: {}, champs: {}, together: [] }, () => true, [], t, NOW)), '방 기네스 &lt;i&gt;b 20판 중 최다 킬 11킬');
 });
 
 it('롤: 이기고 끄는 사람은 두 판 이상 앉은 자리 여덟 번부터, 종류를 고르면 없음', () => {

@@ -271,7 +271,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     }
     const minutes = (d: string) => [...(steam.get(d)?.values() ?? [])].reduce((a, b) => a + b, 0);
     const tfts = [...games.values()].sort((a, b) => a.at - b.at), lols = [...lol.values()].sort((a, b) => a.at - b.at);
-    return { id, name, mine, maples, racing, gains, games: tfts, lol: lols, tftOn: byDay(tfts, (g) => g.at), lolOn: byDay(lols, (g) => g.at), near: { id, games: [...nearGames.values()], lol: [...nearLol.values()] }, open, steam, minutes, honed, medals: { maple: 0, tft: 0, lol: 0, steam: 0, loa: 0 } };
+    return { id, name, mine, counted, maples, racing, gains, games: tfts, lol: lols, tftOn: byDay(tfts, (g) => g.at), lolOn: byDay(lols, (g) => g.at), near: { id, games: [...nearGames.values()], lol: [...nearLol.values()] }, open, steam, minutes, honed, medals: { maple: 0, tft: 0, lol: 0, steam: 0, loa: 0 } };
   });
   type Row = (typeof rows)[number];
   const news: CrewNews[] = [];
@@ -299,7 +299,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
       tft = { list: most.list.map((x) => x.r), v: -best.v };
     }
     // 롤과 스팀도 어제 것은 자정 뒤에 다 받고 나서. 스팀은 새벽 6시까지 받은 몫이 어제로 들어감
-    const late = (game: GameId) => d === addDays(today, -1) && racers(game).some((r) => r.mine.some((m) => m.game === game && !m.steam?.hidden && ((m.fetchedAt ?? Infinity) <= dayEnd(d) || m.pending)));
+    const late = (game: GameId) => d === addDays(today, -1) && racers(game).some((r) => r.counted.some((m) => m.game === game && !m.steam?.hidden && ((m.fetchedAt ?? Infinity) <= dayEnd(d) || m.pending)));
     const fought = late('lol') ? [] : racers('lol').flatMap((r) => { const l = r.lolOn.get(d) ?? []; return l.length > 1 ? [{ r, v: kda(l) }] : []; });
     const lolBest = fought.length > 1 ? top(fought, (x) => x.v) : null;
     const sat = late('steam') || now < dayEnd(addDays(today, -1)) + 6 * 3600e3 && d === addDays(today, -1) ? [] : racers('steam').filter((r) => r.minutes(d) >= STEAM_LEAST);
@@ -430,7 +430,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
       active: days.filter((x) => did(x)).length,
       tft: r.games.length ? { games: r.games.length, avg: p.length ? avg(p) : null, top4: p.filter((x) => x <= 4).length, firsts: p.filter((x) => x === 1).length } : null,
       lol: r.lol.length ? { games: r.lol.length, wins: r.lol.filter((g) => g.w).length, kda: kda(r.lol) } : null,
-      steam: r.mine.some((m) => m.steam && !m.steam.hidden) ? days.reduce((n, x) => n + x.steam, 0) : null,
+      steam: r.counted.some((m) => m.steam && !m.steam.hidden) ? days.reduce((n, x) => n + x.steam, 0) : null,
       loa: r.mine.some((m) => m.game === 'loa') ? Math.round(days.reduce((n, x) => n + x.loa, 0) * 100) / 100 : null,
       exp: r.gains.size ? [...r.gains.values()].reduce((a, b) => a + b, 0) : null,
     };
