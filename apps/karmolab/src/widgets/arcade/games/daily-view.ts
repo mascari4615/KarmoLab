@@ -10,7 +10,7 @@
 import { t } from '../../../lib/i18n';
 import type { GameView } from '../views';
 import {
-  answerOf, describeRow, gridPuzzleOf, hasGridMode, hasListMode, hasSilhouetteMode, listQuestionOf, puzzleNumber, suggest, findItem,
+  answerOf, describeRow, gridPuzzleOf, hasGridMode, hasListMode, hasSilhouetteMode, kstDayKey, listQuestionOf, puzzleNumber, suggest, findItem, topicOn,
   type DailyItem, type DailyTopic
 } from './daily-engine';
 import { MODE_ATTR, MODE_SILHOUETTE, MODE_LIST, MODE_GRID, TRIES_ATTR, TRIES_SILHOUETTE, GRID_TRIES, type DailyMode, type DailyState, type DailyAction } from './daily';
@@ -58,6 +58,8 @@ export const dailyView: GameView<DailyState, DailyAction> = {
     let picked: TopicRow | null = null;
     let mode: DailyMode = MODE_ATTR;
     let topic: DailyTopic | null = null;
+    /** `topic` 이 어느 날 (KST) 표인가 */
+    let topicDay = '';
     let loading = false;
     /** 격자판에서 지금 채우려는 칸 */
     let cellAt: [number, number] | null = null;
@@ -103,17 +105,21 @@ export const dailyView: GameView<DailyState, DailyAction> = {
       }
     }
     async function loadTopic(): Promise<void> {
-      if (!picked) return;
+      const want = picked;
+      if (!want) return;
       loading = true;
       $('acDyMsg').textContent = t('arcade.daily.loading');
-      const got = await fetch('/apps/karmolab/data/daily/' + picked.id + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const got = await fetch('/apps/karmolab/data/daily/' + want.id + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      /* 받는 동안 다른 주제를 골랐으면 버림. 고른 쪽이 따로 받는 중 */
+      if (!el.isConnected || picked !== want) return;
       loading = false;
-      if (!el.isConnected) return;
       if (!got || !Array.isArray(got.items)) {
         $('acDyMsg').textContent = t('arcade.daily.loadFail');
         return;
       }
-      topic = got as DailyTopic;
+      const now = new Date();
+      topic = topicOn(got as DailyTopic, now);
+      topicDay = kstDayKey(now);
       $('acDyMsg').textContent = '';
       paintModes();
     }
@@ -136,12 +142,12 @@ export const dailyView: GameView<DailyState, DailyAction> = {
       });
     paintModes();
 
-    $('acDyStart').onclick = () => {
+    $('acDyStart').onclick = async () => {
       if (!picked || loading) return;
-      if (!topic) {
-        void loadTopic();
-        return;
-      }
+      /* 켜 둔 채 날이 바뀌면 표도 다시. 어제 받은 표에는 오늘부터 쓸 표가 없을 수 있음 */
+      if (topicDay !== kstDayKey()) topic = null;
+      if (!topic) await loadTopic();
+      if (!topic) return;
       const now = new Date();
       if (mode === MODE_LIST) {
         const q = listQuestionOf(topic, now);
