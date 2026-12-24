@@ -1077,7 +1077,7 @@ export class MapleRoomStore {
       if (room.settings?.pacer?.ocid === ocid) return { ok: false, error: 'pacer' };
       const existing = room.members.find((m) => m.id === id && memberGame(m) === 'maple');
       if (existing && !existing.hidden && !existing.warning) return { ok: false, error: 'duplicate', member: existing };
-      if (crowded && existing?.hidden) return { ok: false, error: 'full' };
+      if (existing?.hidden && this.visibleOf(room, 'maple').length >= MAX_MEMBERS_PER_ROOM) return { ok: false, error: 'full' };
       if (existing) {
         // 숨긴 멤버 복귀, 이름이 바뀌어 멈춘 멤버 잇기. 같은 ocid 로 확인됐으니 신원 경고도 풂. 빈 기간은 다음 갱신이 채움
         existing.ocid = ocid;
@@ -1153,7 +1153,11 @@ export class MapleRoomStore {
         }
       }
       if (existing && !existing.hidden && !existing.warning) return { ok: false, error: 'duplicate' };
-      if (existing ? existing.hidden && this.visibleOf(room, 'tft').length >= MAX_MEMBERS_PER_ROOM : this.noSeat(room, 'tft')) return { ok: false, error: 'full' };
+      if (existing ? existing.hidden && this.visibleOf(room, 'tft').length >= MAX_MEMBERS_PER_ROOM : this.noSeat(room, 'tft')) {
+        // 쓴 시도와 호출 몫을 남김
+        this.save();
+        return { ok: false, error: 'full' };
+      }
       if (existing) {
         // 숨긴 멤버 복귀, 또는 못 이은 멤버 잇기. 이름이 바뀌었을 수 있어 새 Riot ID 로 갱신
         existing.puuid = puuid;

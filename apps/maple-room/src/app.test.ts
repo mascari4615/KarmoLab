@@ -569,6 +569,13 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     member.name = '티메토';
     assert.equal((await store.addMember(room.code, '모르는사람')).ok, false);
     assert.equal(full.members.length, 12, '다른 사람은 안 들어옴');
+    // 뺀 친구도 자리가 없으면 못 돌아옴
+    const [away] = full.members.splice(1, 1, { ...member, id: '자리x', pid: 'seatx', name: '자리x', ocid: 'ocid-자리x', warning: undefined });
+    idOverride['뺀사람'] = 'ocid-뺀사람-00000000000';
+    full.members.push({ ...away!, id: 'ocid-뺀사람-000', name: '뺀사람', hidden: true });
+    assert.deepEqual(await store.addMember(room.code, '뺀사람'), { ok: false, error: 'full' });
+    full.members.pop();
+    delete idOverride['뺀사람'];
     assert.equal((await store.addMember(room.code, '새이름')).ok, true);
     assert.deepEqual([full.members.length, member.name, member.warning], [12, '새이름', undefined]);
     full.members = seats;
