@@ -43,15 +43,29 @@ function kstTimeStr(date: Date = new Date()): string {
   return `${pad(k.getHours())}:${pad(k.getMinutes())}`;
 }
 
-function isoWeekKey(date: Date = new Date()): string {
-  const k = toKST(date);
-  const jan4 = new Date(k.getFullYear(), 0, 4);
-  const startOfWeek1 = new Date(jan4);
-  startOfWeek1.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7));
-  const diff = k.getTime() - startOfWeek1.getTime();
-  const week = Math.floor(diff / (7 * 24 * 60 * 60 * 1000)) + 1;
-  return `${k.getFullYear()}-W${pad(week)}`;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function isoWeekKey(date: Date = new Date()): string {
+  const thu = thursdayOf(date);
+  const week = Math.floor((thu.getTime() - Date.UTC(thu.getUTCFullYear(), 0, 1)) / (7 * DAY_MS)) + 1;
+  return `${thu.getUTCFullYear()}-W${pad(week)}`;
 }
+
+/** 그 주(월~일)의 목요일, UTC 자정. ISO 는 목요일이 든 해와 달에 그 주를 준다. 연말연시에 해가 갈리는 자리다 */
+function thursdayOf(date: Date): Date {
+  const k = toKST(date);
+  return new Date(Date.UTC(k.getFullYear(), k.getMonth(), k.getDate() - ((k.getDay() + 6) % 7) + 3));
+}
+
+/** `2026-W53` 의 목요일. 모양이 다르면 null */
+function thursdayOfKey(key: string): Date | null {
+  const m = /^(\d{4})-W(\d{2})$/.exec(key);
+  if (!m) return null;
+  const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4));
+  return new Date(jan4.getTime() + (3 - ((jan4.getUTCDay() + 6) % 7) + (Number(m[2]) - 1) * 7) * DAY_MS);
+}
+
+const monthOf = (d: Date): string => d.toISOString().slice(0, 7);
 
 function daysAgo(n: number): Date {
   const d = new Date();
@@ -72,6 +86,7 @@ export class MemoryService {
   private memoryDir: string;
   private logsDir: string;
   private dirty = false;
+  private summarizing: Promise<void> | null = null;
 
   constructor(memoRepoPath: string, slug: string) {
     if (!slug) throw new Error('MemoryService: slug 필수');
@@ -225,7 +240,24 @@ export class MemoryService {
 
   // ── 요약 생성 (필요할 때만) ───────────────────────────────────────────────
 
-  async checkAndGenerateSummaries(): Promise<void> {
+  /** 말이 올 때마다 불린다. 도는 중이면 거기에 합류한다. 겹쳐 돌면 요약과 성장 일지가 두 번 적힌다 */
+  checkAndGenerateSummaries(): Promise<void> {
+    this.summarizing ??= this._generateSummaries().finally(() => {
+      this.summarizing = null;
+    });
+    return this.summarizing;
+  }
+
+  /** AI 가 다시 쓴 글로 바꾸되, 기다리는 동안 덧붙은 기억은 뒤에 남긴다 */
+  private _rewrite(filePath: string, before: string, next: string): void {
+    const now = this._read(filePath);
+    /* 덧붙은 게 아니라 통째로 바뀌었으면 그쪽이 새것이다. 덮지 않는다 */
+    if (!now.startsWith(before)) return;
+    fs.writeFileSync(filePath, next + now.slice(before.length), 'utf-8');
+    this.dirty = true;
+  }
+
+  private async _generateSummaries(): Promise<void> {
     await this._generateDailySummaryIfNeeded();
     await this._generateWeeklySummaryIfNeeded();
     await this._generateMonthlySummaryIfNeeded();
@@ -273,7 +305,9 @@ export class MemoryService {
     if (fs.existsSync(summaryPath)) return;
 
     const dailies: string[] = [];
-    for (let i = 7; i <= 13; i++) {
+    // 지난주 월요일부터 일요일까지. 파일 이름이 가리키는 바로 그 주다
+    const sinceMonday = (toKST().getDay() + 6) % 7;
+    for (let i = sinceMonday + 7; i > sinceMonday; i--) {
       const d = kstDateStr(daysAgo(i));
       const p = path.join(this.memoryDir, 'daily', `${d}.md`);
       if (fs.existsSync(p)) {
@@ -318,9 +352,15 @@ export class MemoryService {
       const monthKey = `${target.getFullYear()}-${pad(target.getMonth() + 1)}`;
       const summaryPath = path.join(this.memoryDir, 'monthly', `${monthKey}.md`);
       if (fs.existsSync(summaryPath)) continue;
+      // 그 달의 마지막 주가 아직 안 끝났다. 지금 쓰면 그 주가 영영 빠진다
+      if (monthOf(thursdayOf(new Date())) === monthKey) continue;
 
       const weeklies = fs.readdirSync(weeklyDir)
-        .filter((f) => f.startsWith(String(target.getFullYear())) && f.endsWith('.md'))
+        .filter((f) => {
+          const thu = thursdayOfKey(f.replace(/\.md$/, ''));
+          return thu !== null && monthOf(thu) === monthKey;
+        })
+        .sort()
         .map((f) => fs.readFileSync(path.join(weeklyDir, f), 'utf-8').trim())
         .filter(Boolean);
       if (!weeklies.length) continue;
@@ -418,21 +458,11 @@ export class MemoryService {
       const selfMatch = updatedMemory.match(/##\s*\[봇\s*자신에\s*대한\s*정보\]([\s\S]*?)$/);
 
       if (userMatch) {
-        fs.writeFileSync(
-          path.join(this.memoryDir, 'user.md'),
-          `# 나에 대한 정보\n\n${userMatch[1].trim()}\n`,
-          'utf-8',
-        );
-        this.dirty = true;
+        this._rewrite(path.join(this.memoryDir, 'user.md'), currentUserMd, `# 나에 대한 정보\n\n${userMatch[1].trim()}\n`);
       }
 
       if (selfMatch) {
-        fs.writeFileSync(
-          path.join(this.memoryDir, 'self.md'),
-          `# 봇 자신에 대한 정보\n\n${selfMatch[1].trim()}\n`,
-          'utf-8',
-        );
-        this.dirty = true;
+        this._rewrite(path.join(this.memoryDir, 'self.md'), currentSelfMd, `# 봇 자신에 대한 정보\n\n${selfMatch[1].trim()}\n`);
       }
 
       fs.writeFileSync(markerPath, today, 'utf-8');
@@ -464,12 +494,7 @@ export class MemoryService {
           `핵심 정보(성격, 현재 관심사, 최근 상태, 주요 사실)를 유지하면서 절반 이하 분량으로 압축해줘.\n` +
           `마크다운 형식 유지. 날짜 태그(예: [2026-04-22])는 최근 것만 남겨:\n\n${content}`,
       );
-      fs.writeFileSync(
-        userMdPath,
-        `# 나에 대한 정보\n\n${text.trim()}\n`,
-        'utf-8',
-      );
-      this.dirty = true;
+      this._rewrite(userMdPath, content, `# 나에 대한 정보\n\n${text.trim()}\n`);
       console.log(`[Memory:${this.slug}] user.md 압축 완료 (${content.length}자 → ${text.length}자)`);
     } catch (e: unknown) {
       console.error(
@@ -499,12 +524,7 @@ export class MemoryService {
           `핵심(자기 인식, 역할, 사용자와의 관계, 최근 깨달음)을 유지하면서 절반 이하 분량으로 압축해줘.\n` +
           `마크다운 형식 유지. "## 성장 일지" 섹션은 최근 항목 위주로 남기고 오래된 건 통합 요약으로 대체:\n\n${content}`,
       );
-      fs.writeFileSync(
-        selfMdPath,
-        `# 봇 자신에 대한 정보\n\n${text.trim()}\n`,
-        'utf-8',
-      );
-      this.dirty = true;
+      this._rewrite(selfMdPath, content, `# 봇 자신에 대한 정보\n\n${text.trim()}\n`);
       console.log(`[Memory:${this.slug}] self.md 압축 완료 (${content.length}자 → ${text.length}자)`);
     } catch (e: unknown) {
       console.error(
