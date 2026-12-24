@@ -430,7 +430,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
 
   const goal = d.reachForecast, goalRows = (goal?.rows ?? []).filter((r) => by.has(r.memberId));
   const wait = (r) => (r.reached ? -1 : r.days ?? Infinity);
-  const goalCard = goalRows.some((r) => !r.reached) ? card(order.length > 1 ? `${goal.target} 먼저 찍기` : `${goal.target}까지`, goalRows.some((r) => !r.reached && r.days != null) ? '최근 속도로 예상' : '', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? order.indexOf(by.get(a.memberId)) - order.indexOf(by.get(b.memberId)) : wait(a) - wait(b))).map((r) => {
+  const goalCard = !over && goalRows.some((r) => !r.reached) ? card(order.length > 1 ? `${goal.target} 먼저 찍기` : `${goal.target}까지`, goalRows.some((r) => !r.reached && r.days != null) ? '최근 속도로 예상' : '', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? order.indexOf(by.get(a.memberId)) - order.indexOf(by.get(b.memberId)) : wait(a) - wait(b))).map((r) => {
     const m = by.get(r.memberId), e = d.exp[m.id], lv = e?.lv ?? lastPoint(m).lv;
     return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? `${goal.target - lv}레벨 남음` : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date, end.slice(0, 4))}</small>` : ''}</strong></div>`;
   }).join('')) : '';
