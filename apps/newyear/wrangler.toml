@@ -2,7 +2,7 @@ name = "karmo-newyear"
 main = "worker/index.mjs"
 compatibility_date = "2026-09-22"
 
-# custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 손 실행 전용 (.github/workflows/deploy-newyear.yml)
+# custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 main 반영 때 자동 (.github/workflows/deploy-newyear.yml)
 routes = [
   { pattern = "newyear.mascari4615.com", custom_domain = true },
 ]
