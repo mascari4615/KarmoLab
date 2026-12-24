@@ -25,13 +25,19 @@ const ASSET_TYPES: Record<string, { dir: string; ext: string; type: string; cach
 
 /**
  * 배포 전에 열어 둔 탭이 나중에 받는 모듈 (캐릭터 상세 등) 을 찾는데 그 파일이 없어졌을 때. 주소 (#) 는 그대로라 보던 곳이 새 화면으로 열림.
- * 옛 id 하나에 한 번만: 다시 열어도 옛 셸이 오면 끝없이 돌지 않고 실패로 두어 화면이 알림을 띄움
+ * - 한 번에 여러 모듈이 와도 다시 열기는 하나, 나머지는 기다림
+ * - 다시 열어도 옛 셸이 오면 끝없이 돌지 않게 30초 안에는 또 안 열고 실패로 둠 (화면이 알림을 띄움)
+ * - 다시 열기가 멈추면 (뒤로 가기, 정지) 8초 뒤 실패로 끝내 누른 것이 말없이 묻히지 않음
  */
-const RELOAD = `const id = import.meta.url.split('/v/')[1].slice(0, 12), key = 'maple-room-old-build';
-if (sessionStorage.getItem(key) === id) throw new Error('old build');
-sessionStorage.setItem(key, id);
-location.reload();
-await new Promise(() => {});
+const RELOAD = `const key = 'maple-room-reloaded', now = Date.now();
+if (!globalThis.kggReload) {
+  if (now - Number(sessionStorage.getItem(key)) < 30000) throw new Error('old build');
+  sessionStorage.setItem(key, String(now));
+  globalThis.kggReload = true;
+  location.reload();
+}
+await new Promise((done) => setTimeout(done, 8000));
+throw new Error('old build');
 `;
 
 const SAFE_PART = /^[a-z0-9][a-z0-9._-]*$/i;
