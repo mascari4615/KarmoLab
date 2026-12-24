@@ -1,6 +1,8 @@
 // 디스코드 로그인. 계정 서버 (auth.mascari4615.com) 에서 일회용 표를 받아 우리 서버에 건넴 (src/routes/session.ts)
 // - 로그인 왕복 주소에는 # 뒤 (방 코드, 편집 키) 를 싣지 않고 이 탭의 sessionStorage 에 두었다가 되돌림
 // - 계정 서버가 안 되면 로그인만 실패하고 나머지 화면은 그대로
+import { openSettings } from './settings.js';
+
 const AUTH = 'https://auth.mascari4615.com';
 const SAVED_HASH = 'karmogg-login-hash';
 const JSON_POST = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
@@ -55,6 +57,17 @@ export function loginButton() {
   return b;
 }
 
+/** 내 설정 (settings.js). 아이콘만 */
+function settingsButton(name) {
+  const b = button('', () => openSettings(name));
+  b.className = 'kl-set';
+  b.title = '내 설정';
+  b.setAttribute('aria-label', '내 설정');
+  // Lucide settings (ISC)
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+  return b;
+}
+
 function note(text) {
   const s = document.createElement('span');
   s.textContent = text;
@@ -76,7 +89,7 @@ async function paint(box, failed) {
     });
     const who = note(account.displayName);
     who.className = 'kl-who';
-    box.replaceChildren(who, out);
+    box.replaceChildren(who, settingsButton(account.displayName), out);
   } else if (!available) box.replaceChildren(note('로그인 일시 불가'));
   else box.replaceChildren(...(failed ? [note('로그인 실패, 다시 시도 필요')] : []), loginButton());
 }

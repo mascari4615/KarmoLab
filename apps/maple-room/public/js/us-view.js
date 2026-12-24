@@ -9,6 +9,7 @@ import { ago, eok, md, tidy } from './format.js';
 import { dayCard } from './know-view.js';
 import { TABLE } from './games.js';
 import { hours } from './steam-view.js';
+import { discordCard } from './discord-view.js';
 import { tftTier, tierName } from './tier.js';
 
 const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3 4M17 6h3v1a4 4 0 0 1-3 4"/></svg>';
@@ -196,6 +197,6 @@ export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   if (!d) return '<div class="h-in u-wait" role="status">불러오는 중</div>';
   if (d.error) return '<div class="h-in u-wait"><p>불러오지 못함</p><button type="button" class="h-less" data-key="us:retry">다시 받기</button></div>';
   const by = new Map(d.people.map((p) => [p.id, p]));
-  const right = awards(d, by) + across(d, by);
+  const right = awards(d, by) + discordCard(d.discord, (id) => (by.has(id) ? { name: by.get(id).name, face: face(by.get(id), d) } : null)) + across(d, by);
   return `<div class="u-top">${podium(d)}</div><div class="h-in">${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>${board(d, ui, mine)}</div>`;
 }

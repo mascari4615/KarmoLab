@@ -13,6 +13,7 @@ import { createHandler } from '../app.ts';
 import { MapleRoomStore } from '../store.ts';
 import { NexonMapleClient, type Fetcher } from '../collect/nexon.ts';
 import { listen } from '../test-listen.ts';
+import { DiscordPlays } from '../discord-plays.ts';
 import { Sessions, SESSION_COOKIE, SESSIONS_FILE, SESSION_TTL_MS, STALE_AFTER_MS } from '../session.ts';
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -83,6 +84,7 @@ async function app(): Promise<string> {
     createHandler(store, path.join(appRoot, 'public'), path.join(appRoot, 'fixtures', 'demo-room.json'), {
       ownerSecret: OWNER,
       sessions,
+      discord: new DiscordPlays(path.join(dir, 'discord'), () => clock),
       trustProxy: true,
       accessLog: null,
       now: () => clock,
@@ -398,5 +400,48 @@ describe('롤토체스 권한', () => {
     assert.equal(await add(room.code, { 'X-Owner-Secret': 'wrong' }), 403);
     assert.equal(await add(room.code, { 'X-Owner-Secret': OWNER }), 200);
     assert.equal(await add(room.code, { ...friend, 'X-Edit-Key': room.editKey }), 200);
+  });
+});
+
+describe('디스코드 게임 기록 설정', () => {
+  const HOUR = 3600e3;
+  const file = (name: string) => path.join(dir, 'discord', name);
+  const bot = (done: unknown[]) => {
+    const { accounts } = JSON.parse(fs.readFileSync(file('settings.json'), 'utf8')) as { accounts: Record<string, { at: number }> };
+    fs.writeFileSync(file('plays.json'), JSON.stringify({ version: 1, at: clock, on: true, accounts: Object.fromEntries(Object.entries(accounts).map(([id, { at }]) => [id, { since: at, member: true, done }])) }));
+  };
+  const body = async (res: Response) => (await res.json()) as Record<string, any>;
+
+  it('로그인한 본인만, 같은 출처에서만, 정해진 값만', async () => {
+    assert.equal((await call('/api/discord')).status, 401);
+    const me = await login('friend-ticket');
+    assert.deepEqual(await body(await call('/api/discord', { headers: me })), { mode: 'off' });
+    assert.equal((await call('/api/discord', { headers: { ...me, 'Sec-Fetch-Site': 'same-site' }, body: { mode: 'friends' } })).status, 401);
+    assert.equal((await call('/api/discord', { headers: me, body: { mode: 'all' } })).status, 400);
+    assert.deepEqual(await body(await call('/api/discord', { headers: me })), { mode: 'off' });
+  });
+
+  it('친구에게 공개하고 「이게 나」 를 고른 방의 우리 화면에만 나오고, 나만 보기나 끔이면 사라짐', async () => {
+    const owner = await login('admin-ticket'), me = await login('friend-ticket');
+    const { room } = await make('tft', owner);
+    assert.equal(await add(room.code, owner), 200);
+    const crewOf = async () => body(await call(`/api/rooms/${room.code}/crew`));
+    await call('/api/discord', { headers: me, body: { mode: 'friends' } });
+    bot([{ g: 'Celeste', from: clock - 2 * HOUR, to: clock - HOUR }]);
+    assert.equal((await crewOf()).discord, undefined, '나를 안 고른 방');
+    const pid = Object.keys((await crewOf()).members)[0]!;
+    assert.equal((await call(`/api/rooms/${room.code}/members/${pid}/me`, { headers: me, body: { on: true } })).status, 200);
+    const seen = (await crewOf()).discord;
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0].top, [{ g: 'Celeste', min: 60 }]);
+    await call(`/api/rooms/${room.code}/members/${pid}/me`, { headers: owner, body: { on: true } });
+    assert.equal((await crewOf()).discord, undefined, '확인 없이 둘이 고른 사람');
+    await call(`/api/rooms/${room.code}/members/${pid}/me`, { headers: owner, body: { on: false } });
+    assert.equal((await crewOf()).discord.length, 1);
+    assert.ok(!JSON.stringify(await crewOf()).includes('a2'), '계정 구별 값은 안 나감');
+    assert.equal((await body(await call('/api/discord', { headers: me, body: { mode: 'me' } }))).week.min, 60);
+    assert.equal((await crewOf()).discord, undefined);
+    assert.deepEqual(await body(await call('/api/discord', { headers: me, body: { mode: 'off' } })), { mode: 'off' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file('settings.json'), 'utf8')).accounts, {});
   });
 });

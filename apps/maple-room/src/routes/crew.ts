@@ -4,6 +4,7 @@
  * - POST /api/rooms/:code/crew/react   { line, e, on }      반응 켜고 끄기 (보기 링크, 토큰). e = REACTIONS 순번
  * - POST /api/rooms/:code/crew/comment { line, text }       익명 댓글 (보기 링크, 토큰). 이름은 받지도 저장하지도 않음
  * - POST /api/rooms/:code/crew/comment { remove }           지우기: 단 기기 또는 편집 키
+ * - discord = 디스코드 게임 기록을 친구에게 공개한 사람의 최근 7일 (discord-plays.ts)
  * - 지금 보이는 소식 줄에만 달림. 저장은 social.ts (키 = 코드~crew), 7일 뒤 삭제
  * - app.ts 목록에서 roomsRoute 보다 앞
  */
@@ -16,6 +17,8 @@ import { kstDate } from '../derive/common.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
 import { inSeason } from '../games/tft/recent.ts';
 import { tftHome } from '../games/tft/together.ts';
+import type { DiscordPlays, PlaySum } from '../discord-plays.ts';
+import { mineOf } from '../me.ts';
 import { memberGame } from '../room-view.ts';
 import { cleanShortText, REACTIONS, type SocialError, type SocialStore } from '../social.ts';
 import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
@@ -25,7 +28,7 @@ import { registerImage } from './img.ts';
 const COMMENT_MAX = 60;
 const FULL: SocialError[] = ['full', 'line_full', 'line_mine'];
 
-export function crewRoute(store: MapleRoomStore, social: SocialStore, options: { trustProxy?: boolean; now?: () => number } = {}): Route {
+export function crewRoute(store: MapleRoomStore, social: SocialStore, options: { trustProxy?: boolean; now?: () => number; discord?: DiscordPlays } = {}): Route {
   const now = options.now ?? Date.now;
 
   function crew(code: string, room: Room) {
@@ -53,6 +56,25 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     return crewOf(members, room.people ?? [], now(), new Set([...reacts, ...comments].map((x) => x.k)));
   }
 
+  /**
+   * 디스코드 기록을 공개한 사람. 이 방에서 「나」 를 고르거나 본인 확인한 계정만
+   * - 「나」 는 확인 없이 고를 수 있어 남의 얼굴로 나올 수 있음: 본인 확인이 먼저, 확인 없이 둘 이상이 고른 사람은 안 보임
+   */
+  function shared(room: Room, people: Array<{ id: string; members: string[] }>) {
+    const weeks = new Map((options.discord?.shared() ?? []).map((x) => [x.accountId, x.week]));
+    if (!weeks.size) return [];
+    const accounts = new Set([...Object.keys(room.me ?? {}), ...room.members.flatMap((m) => (m.claim ? [m.claim.accountId] : []))]);
+    const mine = [...accounts].map((accountId) => ({ accountId, ...mineOf(room, accountId) }));
+    const out = new Map<string, { id: string } & PlaySum>();
+    for (const p of people) {
+      const sure = mine.filter((a) => p.members.some((id) => a.sure.has(id)));
+      const who = sure.length ? sure : mine.filter((a) => p.members.some((id) => a.ids.has(id)));
+      const week = who.length === 1 ? weeks.get(who[0]!.accountId) : undefined;
+      if (week && !out.has(who[0]!.accountId)) out.set(who[0]!.accountId, { id: p.id, ...week });
+    }
+    return [...out.values()].sort((a, b) => b.min - a.min);
+  }
+
   /** 안 묶인 멤버가 두 게임 이상에 있나 (묶기 단추를 보일 때) */
   function ungrouped(room: Room): boolean {
     const held = new Set(room.people?.flatMap((p) => p.members));
@@ -75,8 +97,8 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       const image = registerImage(m.image, m.steamId ? 'icon' : 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
       return [publicId(m), { name: m.name, game: memberGame(m), ...(image ? { image } : {}) }];
     }));
-    const canEdit = mayEdit(store, code, req);
-    return { ...made, members, talk, emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit, ...(canEdit && ungrouped(room) ? { canGroup: true } : {}) };
+    const canEdit = mayEdit(store, code, req), discord = shared(room, made.people);
+    return { ...made, members, talk, ...(discord.length ? { discord } : {}), emojis: REACTIONS, commentMax: COMMENT_MAX, canEdit, ...(canEdit && ungrouped(room) ? { canGroup: true } : {}) };
   }
 
   async function write(req: IncomingMessage, res: ServerResponse, code: string, room: Room, what: string): Promise<void> {

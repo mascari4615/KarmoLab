@@ -21,7 +21,9 @@ const isSlow = (p) => p.endsWith('.slow.test.ts');
 const files = mode === 'slow' ? all.filter(isSlow) : mode === 'all' ? all : all.filter((p) => !isSlow(p));
 
 const started = Date.now();
-const run = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
+// 개발 PC 의 실제 키를 물려받으면 가짜 저장소가 진짜 게임사 서버에 묻고 시험 결과도 달라짐
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RIOT|NEXON|STEAM)_/i.test(k)));
+const run = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit', env });
 const elapsed = Date.now() - started;
 console.log(`[tests] mode=${mode} files=${files.length} elapsed=${(elapsed / 1000).toFixed(1)}s`);
 

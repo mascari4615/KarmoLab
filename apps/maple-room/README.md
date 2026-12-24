@@ -510,6 +510,7 @@ npm run typecheck
     - 남기는 값: 참가자의 숫자 전부와 도전 과제 숫자. 핑은 2026-12-24 부터이고, 그 전 판은 새 판을 다 받은 뒤 한 번만 다시 받음 (`LolGame.pg`)
   - 나다운 숫자와 언제 끊나 (롤, 롤토체스): 판마다 잰 값 (`LolGame.y` 는 `src/games/lol/style.ts`, 롤토체스 `y` 는 `tft.ts checkGame`) 을 `src/derive/style.ts` 가 사람마다 평균과 흩어진 정도로, 화면 `public/js/style-view.js` 가 보이는 친구끼리 견줌. 20판부터, 우연이 아닐 만큼 다른 것만 최대 셋. 승률은 사람의 특징이 아니라 안 씀 (memo `projects/maple-room/mirror-research-20261224.md`)
   - 스팀 (`steam-home.ts steamStyleOf`, 10시간부터) 과 메이플 (`style-view.js mapleStyles`, 최근 28일 중 14일부터, 오늘은 뺌) 도 같은 칸. 롤과 롤토체스는 40판부터 「예전과 달라진 것」 (`style.ts shiftOf`) 과 「누구와 있을 때」 (`companyOf`) 가 붙음
+  - 디스코드 게임 기록: 내 설정 (머리의 톱니바퀴, `js/settings.js`) 에서 계정마다 끔 (기본), 나만 보기, 친구에게 공개. `src/discord-plays.ts`, `src/routes/discord.ts` (GET, POST `/api/discord`). 기록은 벼루 봇 (`apps/discord-bots/apps/karmolab-bot/src/services/karmogg-plays.ts`, `karmogg-plays-link.ts`) 이 적고 데이터 폴더의 `discord/` 로 주고받음: `settings.json` 은 여기만, `plays.json` 은 봇만 씀. 끄면 봇이 1분 안에 지우고, 백업하지 않음. 디스코드 개발자 포털의 Presence Intent 가 켜져 있어야 받음 (꺼져 있으면 봇은 5분마다 확인만)
   - 얼마나 아나와 판에 남기는 한 줄: `src/routes/know.ts` (GET `/api/rooms/:code/know?game=`, POST `/know/guess`, `/know/line`), 저장 `social.ts` 키 `코드~know` (안 지워짐), 화면 `js/know-view.js` (글), `js/know.js` (받기와 쓰기). 한 줄은 이름을 받지 않고, 다음 달부터 같은 날에 「그날의 한 줄」 로 다시 보임 (`derive/that-month.ts`). 맞았나는 저장하지 않고 지금 숫자로 가림
   - 게임이 바뀌어도 그대로 (우리 화면): `src/derive/across.ts`. 두 게임에서 같은 쪽으로 뚜렷할 때만, 롤토체스는 이번 시즌 판만
   - 스팀 업적 비공개 판정: 공개 계정에서도 스팀이 몇몇 게임만 비공개라고 답함. 여러 게임이 모두 그럴 때만 비공개 (`steam.ts`)

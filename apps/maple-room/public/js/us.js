@@ -12,6 +12,9 @@ let queue = Promise.resolve();
 const headers = () => ({ 'X-Voter-Token': voterToken() });
 const typing = () => Boolean(document.activeElement?.matches?.('#home input'));
 
+// 내 설정에서 공개를 바꾸면 바로 다시 받음
+if (typeof addEventListener === 'function') addEventListener('kgg-discord', () => { cur = { ...cur, key: '' }; if (state.room) render(); });
+
 /** 묶음. 처음이면 null, 실패면 { error }. 1분이 지나면 다시 받고 그동안 앞 것을 보임 */
 export function crew() {
   const key = [code(), dataKey(), state.room.members.length, Math.floor(Date.now() / 60e3)].join('|');

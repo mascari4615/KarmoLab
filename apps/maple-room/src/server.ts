@@ -29,6 +29,7 @@ import { NexonMapleClient, DEFAULT_DAILY_CALLS, detailDailyCallsFor, kstDate } f
 import { MAX_ROOMS, MapleRoomStore, addDailyCallsFor, roomDailyCallsFor } from './store.ts';
 import { VoteStore } from './votes.ts';
 import { SocialStore } from './social.ts';
+import { DISCORD_DIR, DiscordPlays } from './discord-plays.ts';
 import { createHandler, DEFAULT_PORT } from './app.ts';
 import { isLoopbackHost } from './http.ts';
 import { DetailCollector } from './collect/detail.ts';
@@ -94,6 +95,7 @@ const server = http.createServer(
     votes,
     imageCacheDir: path.join(dataDir, 'img-cache'),
     social,
+    discord: new DiscordPlays(path.join(dataDir, DISCORD_DIR)),
   }),
 );
 

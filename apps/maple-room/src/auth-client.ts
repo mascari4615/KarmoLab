@@ -76,12 +76,12 @@ export class AuthClient {
     return { accountId, sessionId, handle, displayName, admin: admin === true };
   }
 
-  /** 변경 목록을 이어 읽을 자리. 계정 사본은 안 두므로 번호만 */
-  async snapshot(): Promise<Position> {
+  /** 변경 목록을 이어 읽을 자리와 지금 있는 계정들 */
+  async snapshot(): Promise<{ position: Position; accountIds: string[] }> {
     const path = '/internal/snapshot';
     const { status, data } = await this.call(path);
-    if (status !== 200 || typeof data.epoch !== 'string' || !data.epoch || !Number.isInteger(data.cursor)) this.fail(path, status);
-    return { epoch: data.epoch, cursor: data.cursor as number };
+    if (status !== 200 || typeof data.epoch !== 'string' || !data.epoch || !Number.isInteger(data.cursor) || !Array.isArray(data.accounts)) this.fail(path, status);
+    return { position: { epoch: data.epoch, cursor: data.cursor as number }, accountIds: (data.accounts as Array<{ id: string }>).map((a) => a.id) };
   }
 
   async changes({ epoch, cursor }: Position): Promise<ChangePage> {

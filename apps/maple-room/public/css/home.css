@@ -299,6 +299,8 @@ main:has(#boot:not(.hide))>.logo{display:none}
   .room-head .head-act .kl-account button{min-height:44px;padding:0 12px;border-color:transparent;font-size:14px}
   .room-head .head-act .kl-account button:has(svg){width:100%;justify-content:flex-start;gap:12px;font-size:15px}
   .room-head .head-act .kl-account button svg{width:20px;height:20px}
+  .room-head .head-act .kl-account .kl-set{width:44px;flex:none;margin-left:auto;padding:0;justify-content:center}
+  .room-head .head-act .kl-account>.kl-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .h-sec{padding-top:60px}
   .h-hero{min-height:0}
   .h-art{width:100%;top:52px;height:350px;-webkit-mask:linear-gradient(transparent,#000 14%,#000 62%,transparent);mask:linear-gradient(transparent,#000 14%,#000 62%,transparent)}
@@ -359,6 +361,8 @@ main:has(#boot:not(.hide))>.logo{display:none}
 .kl-account button{min-height:32px;padding:0 var(--sp-3);font-size:var(--fs-sm);background:transparent}
 .kl-account button:has(svg){display:inline-flex;align-items:center;gap:6px}
 .kl-account button svg{width:16px;height:16px;flex:none;fill:currentColor}
+.kl-account .kl-set{padding:0 8px}
+.kl-account .kl-set svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 main:has(#boot:not(.hide)) > .kl-account{display:none}
 
 /* ---- 순위 줄의 프로필 사진 ---- */

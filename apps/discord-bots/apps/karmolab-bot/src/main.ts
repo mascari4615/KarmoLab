@@ -83,6 +83,7 @@ import { startKarmolabWeeklyDm } from './services/karmolab-weekly-dm';
 import { startFlowReminder } from './services/karmolab-flow-reminder';
 import { getKarmolabAccountStore } from './services/karmolab-accounts';
 import { startKarmolabAccountSync } from './services/karmolab-account-sync';
+import { startKarmoggPlays, stopKarmoggPlays } from './services/karmogg-plays-link';
 import { getKarmolabNotificationStore } from './services/karmolab-notifications';
 import { handleReaction } from './bot/reactions';
 import { loadOpsReportContext, reportStartup, reportShutdown, reportError, reportHeartbeat, reportDeployFreshness, reportCharStateSnapshot, reportMemoSync } from './services/ops-self-report';
@@ -587,6 +588,7 @@ client.once('clientReady', async () => {
 
   startPresenceRotation(client);
   await notificationServices.bind('unity-free', { start: () => startUnityFreeNotifier(client), stop: stopUnityFreeNotifier, isRunning: unityFreeNotifierRunning });
+  startKarmoggPlays(client);
   await notificationServices.bind('key-expiry', { start: () => startKeyExpiryNotifier(client, memoRepoPath, OWNER_ID), stop: stopKeyExpiryNotifier, isRunning: keyExpiryNotifierRunning, detail: keyExpiryNotifierDetail });
   await notificationServices.bind('personal', { start: () => personalNotifications.start(), stop: () => personalNotifications.stop(), isRunning: () => personalNotifications.isRunning(), detail: () => personalNotifications.settings().enabled ? '플래너의 일정 설정 사용' : '플래너의 오늘 안내 설정 꺼짐' });
   await notificationServices.bind('codex-reset', { start: explicit => startCodexResetNotifier(client, explicit), stop: stopCodexResetNotifier, isRunning: codexResetNotifierRunning, detail: codexResetNotifierDetail });
@@ -834,6 +836,7 @@ async function gracefulShutdown(reason: string): Promise<void> {
   characterService?.commitIfDirty();
   getServerStatsRecorder().flush();
   shutdownMemory();
+  await stopKarmoggPlays();
   destroyAllMusicPlayers();
   destroyAllVoiceConnections();
   client.destroy();

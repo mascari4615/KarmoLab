@@ -131,7 +131,11 @@ export class Sessions {
     try {
       let reset = false;
       for (;;) {
-        this.position ??= await client.snapshot();
+        if (!this.position) {
+          const { position, accountIds } = await client.snapshot();
+          this.onSnapshot?.(accountIds);
+          this.position = position;
+        }
         const page = await client.changes(this.position);
         if (page === 'reset_required') {
           // 먼저 버리고 저장: snapshot 이 실패해도 옛 세션은 안 남음
@@ -159,6 +163,9 @@ export class Sessions {
 
   /** 계정이 지워지거나 합쳐짐. 방에 연결된 계정도 따라 바꿈 (app.ts). 같은 칸이 다시 와도 같은 결과 */
   onAccount: ((from: string, to: string | null) => void) | null = null;
+
+  /** 사본부터 다시 읽음. 그사이 지워진 계정은 변경 목록에 안 나오므로 여기서 맞춤 */
+  onSnapshot: ((accountIds: string[]) => void) | null = null;
 
   private apply(change: Change): void {
     if (change.type === 'account.deleted') this.onAccount?.(change.accountId, null);
