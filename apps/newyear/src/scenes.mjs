@@ -28,10 +28,10 @@ export const SCENES = [
     work: '죠죠의 기묘한 모험 황금의 바람',
     title: '아리베데르치',
     moment: '부차라티가 "아리베데르치" 라고 말하는 순간',
-    videoId: 'WKGs20VchQs',
-    hit: 20.55,
+    videoId: 'fkDD7zcFJYk',
+    hit: 25.41,
     measured: 'audio',
-    still: 3,
+    still: 2,
   },
 
   {

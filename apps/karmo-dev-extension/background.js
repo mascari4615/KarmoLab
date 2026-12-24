@@ -632,7 +632,7 @@ async function runQueueJob(job) {
       const tab = workWindow.tabs?.[0];
       if (!tab?.id) throw new Error('Gemini 작업 창을 열지 못함');
       await waitLoaded(tab.id);
-      const options = { onConversation: value => onConversation(tab.id, value) };
+      const options = { onConversation: value => onConversation(tab.id, value), ...(msg.image ? { image: msg.image } : {}) };
       result = await (msg.type === 'gemini.music' ? geminiMusic(tab.id, msg.prompt, options) : geminiVideo(tab.id, msg.prompt, options));
       // 서버 저장 확인 전까지 결과 탭 보존
     } else if (job.open) {

@@ -1,5 +1,5 @@
 /* 로그인된 Gemini의 영상 도구만 사용. 생성 결과와 작업 창은 보존. */
-async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', onConversation = () => {} } = {}) {
+async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', onConversation = () => {}, image = null } = {}) {
   if (!resume && (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4000)) throw new Error('영상 설명을 확인하세요');
   const run = async (action, value) => {
     const [reply] = await chrome.scripting.executeScript({ target: { tabId }, ...(action === 'download' ? { world: 'MAIN' } : {}), func: (op, text, isResume, expected) => {
@@ -9,6 +9,33 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
         (e.getAttribute('aria-label') || '').includes(label) || (e.innerText || '').trim().startsWith(label));
       if (op === 'menu') { const el = button('업로드 및 도구') || button('Upload files and more'); if (!el) return { pending: true }; el.click(); return { ok: true }; }
       if (op === 'mode') { const el = button('동영상 만들기') || button('Create video'); if (!el) return { pending: true }; if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest?.('[aria-disabled="true"],[disabled]') || el.querySelector?.('[aria-disabled="true"],[disabled]')) return { error: 'Gemini에서 현재 동영상 만들기를 사용할 수 없음' }; el.click(); return { ok: true }; }
+      if (op === 'attach') {
+        const editor = document.querySelector('[contenteditable="true"][role="textbox"]');
+        if (!editor) return { pending: true };
+        const img = typeof text === 'object' && text ? text : null;
+        if (!img?.data || !img?.mime) return { error: '첨부할 원본 그림 데이터가 없음' };
+        const bin = atob(img.data);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const file = new File([bytes], img.name || 'source.png', { type: img.mime });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        const fileInput = [...document.querySelectorAll('input[type="file"]')].find(e => !e.disabled && (!e.accept || /image|\*/i.test(e.accept)));
+        if (fileInput) {
+          fileInput.files = dt.files;
+          fileInput.dispatchEvent(new Event('input', { bubbles: true }));
+          fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+          editor.focus();
+          const paste = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+          editor.dispatchEvent(paste);
+        }
+        return { ok: true };
+      }
+      if (op === 'attachReady') {
+        const hasPreview = document.querySelector('img[src^="blob:"], img[src^="data:image/"], button[aria-label*="제거"], button[aria-label*="Remove file"], button[aria-label*="Remove image"]');
+        return hasPreview ? { ok: true } : { pending: true };
+      }
       if (op === 'submit') {
         const videoOption = button('동영상 만들기') || button('Create video');
         if (videoOption && (videoOption.disabled || videoOption.getAttribute('aria-disabled') === 'true')) return { error: 'Gemini에서 현재 동영상 만들기를 사용할 수 없음' };
@@ -75,6 +102,10 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
   if (!resume) {
     await wait('menu', '', 30000);
     await wait('mode', '', 10000);
+    if (image) {
+      await wait('attach', image, 15000);
+      await wait('attachReady', '', 12000);
+    }
     await wait('submit', prompt, 45000);
     await wait('send', '', 10000);
   }

@@ -24,7 +24,7 @@ function flowDownloadMatches(item, assetUrl, page, allowWorkerBlob, music = fals
     /^blob:https:\/\/flow\.google\.com\//.test(item.url || '');
 }
 
-function flowMediaPage(action, kind, prompt, previous = []) {
+function flowMediaPage(action, kind, prompt, previous = [], image = null) {
   const flow = kind === 'video';
   if (flow ? location.origin !== 'https://flow.google.com' : !['https://www.flowmusic.app','https://flowmusic.app'].includes(location.origin)) {
     return {error:'Flow 계정 로그인 확인 필요'};
@@ -84,6 +84,29 @@ function flowMediaPage(action, kind, prompt, previous = []) {
         element, href: element.querySelector('img')?.src || '',
       })).filter(row=>row.href)
     : trackCards().map(element => ({ element, href:cardTitle(element) })).filter(row=>row.href);
+  if (action === 'attach' && flow) {
+    if (!image?.data || !image?.mime) return { error: '첨부할 원본 그림 데이터가 없음' };
+    const bin = atob(image.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const file = new File([bytes], image.name || 'source.png', { type: image.mime });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const fileInput = [...document.querySelectorAll('input[type="file"]')].find(e => !e.disabled && (!e.accept || /image|\*/i.test(e.accept)));
+    if (fileInput) {
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event('input', { bubbles: true }));
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      return { ok: true, method: 'file-input' };
+    }
+    const selectors = '[contenteditable=true][role=textbox], [contenteditable=true][data-slate-editor], [contenteditable=true][aria-label="무엇을 만들고 싶으신가요?"], textarea[placeholder]';
+    const target = [...new Set(document.querySelectorAll(selectors))].filter(visible)[0];
+    if (!target) return {};
+    target.focus();
+    target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    target.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    return { ok: true, method: 'paste-drop' };
+  }
   if (action === 'snapshot') return {ok:true,existing:[...new Set(media().map(r=>r.href))]};
   if (action === 'fill') {
     const selectors = flow
@@ -241,7 +264,7 @@ async function runFlowMedia(msg) {
       timer = setTimeout(() => reject(new Error('Flow 화면이 응답하지 않음 (' + action + ')')), 12000);
     });
     const [reply] = await Promise.race([
-      chrome.scripting.executeScript({target:{tabId:tab.id},func:flowMediaPage,args:[action,kind,prompt,previous||[]]}),
+      chrome.scripting.executeScript({target:{tabId:tab.id},func:flowMediaPage,args:[action,kind,prompt,previous||[],msg.image||null]}),
       timeout,
     ]).finally(() => clearTimeout(timer));
     const value = reply?.result || {};
@@ -277,6 +300,10 @@ async function runFlowMedia(msg) {
       await wait('verifiedComposer',4000);
     }
     const {existing} = await wait('snapshot',5000);
+    if (flow && msg.image) {
+      await wait('attach',12000);
+      await sleep(2500);
+    }
     await wait('fill',18000);
     submitted=true;
     await wait('send',9000);

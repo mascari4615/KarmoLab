@@ -10,6 +10,7 @@
  *  ⑦ in-flight 직렬화: 동시 tickNow/ensureFresh = reset 중복 호출 0
  *  ⑧ getActiveMemoSyncHandle: 활성 핸들 노출 / stop 후 null
  */
+import { execFile } from 'node:child_process';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   planMemoSync,
@@ -23,6 +24,7 @@ import {
   type MemoSyncAlert,
   parsePorcelain,
   realEdits,
+  describeGitFailure,
 } from './memo-sync';
 
 const CFG: MemoSyncConfig = {
@@ -63,6 +65,28 @@ function fakeGit(opts: {
     },
   };
 }
+
+describe('describeGitFailure. 실패 원인이 알림에 드러난다', () => {
+  const run = (code: string, timeout: number) =>
+    new Promise<Error>((resolve, reject) => {
+      execFile(process.execPath, ['-e', code], { timeout }, (err) =>
+        err ? resolve(err) : reject(new Error('실패해야 한다')));
+    });
+
+  it('제한 시간에 죽은 프로세스 → 시간 초과와 제한 값', async () => {
+    const err = await run('setTimeout(() => {}, 60000)', 200);
+    expect(describeGitFailure(err, ['fetch', 'https://x:tok_x@h', 'main'], 180_000, 'tok_x'))
+      .toBe('git fetch 시간 초과 (180초)');
+  });
+
+  it('스스로 실패 → stderr 유지, 토큰은 가림', async () => {
+    const err = await run("console.error('fatal: Authentication failed tok_x'); process.exit(128)", 10_000);
+    const msg = describeGitFailure(err, ['fetch'], 180_000, 'tok_x');
+    expect(msg).toContain('fatal: Authentication failed ***');
+    expect(msg).not.toContain('tok_x');
+    expect(msg).not.toContain('시간 초과');
+  });
+});
 
 describe('planMemoSync. fetch → skip 판정', () => {
   it('local == FETCH_HEAD → skip true (이미 최신)', async () => {
