@@ -2,7 +2,7 @@
 const read = t => t.trim().split('\n').map(x => { const [name, more = ''] = x.split('|'); return { t: name.trim(), also: more.trim().split(/\s+/).filter(Boolean) } }).sort((a, b) => a.t.localeCompare(b.t, 'ko'))
 
 export const CHAMPS = read(`
-가렌 | garen
+가렌 | Garen
 갈리오 | galio
 갱플랭크 | 갱플 갱 gangplank gp
 그라가스 | 그라 gragas
