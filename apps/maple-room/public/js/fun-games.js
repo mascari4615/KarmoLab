@@ -86,7 +86,7 @@ export function tftFun(list, games, people, turn = {}, now = Date.now(), logs = 
   const crossed = sat.flatMap((a, i) => sat.slice(i + 1).filter((b) => !same(a.m, b.m)).map((b) => { const x = lone(a, b), y = lone(b, a); return { a: a.m, b: b.m, n: Math.min(near(x, y), near(y, x)) }; }));
   duo.add('crossed', '엇갈린 판', best(crossed, (d) => d.n, LEAST.crossed), two, (d) => ['10분 사이로 따로 끝난 판', `${d.n}번`, '']);
   duo.add('pal', '단짝', best(mates, (d) => d.n, 3), two, (d) => ['같이 한 판', `${d.n}판`, '']);
-  return cardRow(solo.out, duo.out, dayOf(now), turn);
+  return cardRow(solo.out, duo.out, dayOf(now), turn, 'tft');
 }
 
 /** people = 멤버, x = 방 응답의 lol, fits = 화면에서 고른 판 종류, groups = 사람 묶음 */
@@ -127,7 +127,7 @@ export function lolFun(people, x, fits, groups, turn = {}, now = Date.now()) {
   duo.add('combo', '승리 콤비', best(pairs.filter((d) => d.n >= 5), (d) => d.w / d.n, 0.55), two, (d) => [`같은 편 ${d.n}판에서`, `${d.w}승`, '']);
   duo.add('foes', '적으로 만난 사이', best(foes, (d) => d.n, 1), two, (d) => ['서로 다른 편으로', `${d.n}판`, '']);
   duo.add('pal', '단짝', best(pairs, (d) => d.n, 3), two, (d) => ['같은 편으로', `${d.n}판`, '']);
-  return cardRow(solo.out, duo.out, dayOf(now), turn);
+  return cardRow(solo.out, duo.out, dayOf(now), turn, 'lol');
 }
 
 /** people = 멤버, x = 방 응답의 steam, groups = 사람 묶음 */
@@ -156,5 +156,5 @@ export function steamFun(people, x, groups, turn = {}, now = Date.now()) {
   const two = (d) => [d.a, d.b];
   duo.add('same', '요즘 같은 게임', best(today, (d) => d.m, 30), two, (d) => ['둘 다 2주 안에', name(d.id), '']);
   duo.add('vets', '같은 게임 고인물', best(both, (d) => d.m, 1200), two, (d) => [`둘 다 ${Math.floor(d.m / 60).toLocaleString('ko-KR')}시간 넘게`, name(d.id), '']);
-  return cardRow(solo.out, duo.out, dayOf(now), turn);
+  return cardRow(solo.out, duo.out, dayOf(now), turn, 'steam');
 }

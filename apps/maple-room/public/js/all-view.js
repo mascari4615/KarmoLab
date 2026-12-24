@@ -2,7 +2,7 @@
 // - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 비교 (승패 없이 경험치 차이), 챌섭 (시즌 공략, challengers-view.js)
 // - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
-import { esc, visible, lastPoint, state, allHash, gameHash, viewHash } from './core.js';
+import { esc, visible, lastPoint, state, allHash, gameHash, viewHash, deepHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
@@ -174,7 +174,7 @@ function tftRecent(room, list, ui, now) {
   const wait = s && me.recentTodo && s.list.length < RECENT_GAMES ? (room.filling ? ', 판 받는 중' : ', 아직 못 받은 판 있음') : '';
   // 받은 순서는 최신부터. 홈의 띠와 같은 방향으로 뒤집음
   const flow = s ? [...s.list].reverse() : [];
-  const strip = !s ? '' : `<div class="h-sec">${head('등수 흐름', `${s.list.length}판, 오른쪽이 최신${wait}`)}<p class="a-sr">${flow.map((n) => `${n}등`).join(', ')}</p><div class="a-strip" aria-hidden="true">${flow.map((n, i) => `<i style="${placeColor(n)};--p:${n}${i ? '' : `;grid-column-start:${RECENT_GAMES + 1 - flow.length}`}"><b>${n}</b></i>`).join('')}</div></div>`;
+  const strip = !s ? '' : `<div class="h-sec">${head('등수 흐름', `${s.list.length}판, 오른쪽이 최신${wait}`, deepHash('tft', me.id))}<p class="a-sr">${flow.map((n) => `${n}등`).join(', ')}</p><div class="a-strip" aria-hidden="true">${flow.map((n, i) => `<i style="${placeColor(n)};--p:${n}${i ? '' : `;grid-column-start:${RECENT_GAMES + 1 - flow.length}`}"><b>${n}</b></i>`).join('')}</div></div>`;
   const met = new Map(x.together.map((g) => [`${g.at}`, g]));
   const rows = games.map((g) => {
     const others = (met.get(`${g.at}`)?.r ?? []).filter((r) => r.id !== me.id && by.has(r.id));
@@ -188,7 +188,7 @@ function tftRecent(room, list, ui, now) {
       + usedUnits(g.u, x.champs, false, tap)
       + `<div class="a-with">${mate.map((r) => `<span title="${esc(by.get(r.id).name)} ${r.p}등">${face(by.get(r.id))}<b style="${placeColor(r.p)}">${r.p}등</b><em class="a-sr">${esc(by.get(r.id).name)}</em></span>`).join('')}</div>${panel}</div>`;
   });
-  return hero + inside(`${strip}<div class="h-sec">${head('판마다 쓴 챔피언', rows.length && x.together.length ? '오른쪽은 같이한 친구' : '')}${some(rows, FIRST.recent, ui, 'recent')}</div>`);
+  return hero + inside(`${strip}<div class="h-sec">${head('판마다 쓴 챔피언', rows.length && x.together.length ? '오른쪽은 같이한 친구' : '', deepHash('tft', me.id))}${some(rows, FIRST.recent, ui, 'recent')}</div>`);
 }
 
 function tftBoard(room, list, ui, now) {
@@ -206,7 +206,7 @@ function tftBoard(room, list, ui, now) {
     { k: 'week', name: `${WEEK_DAYS}일 판`, val: s((r) => r.week), txt: s((r) => `${r.week}${r.weekMore ? '+' : ''}판`) },
   ];
   const who = (m) => { const r = sum.get(m); return `${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${m.note ? `${esc(m.note)}, ` : ''}${gamesNote(room, m, r)}${fails(m)}</small></span>`; };
-  return inside(`<div class="a-sec">${head('순위표', `최근 ${RECENT_GAMES}판 기준${some10 && list.some((m) => sum.get(m) && few(m)) ? `, 평균 순위는 ${ENOUGH}판부터` : ''}`)}${table(cols, list, ui.sort, who)}</div>`);
+  return inside(`<div class="a-sec">${head('순위표', `최근 ${RECENT_GAMES}판 기준${some10 && list.some((m) => sum.get(m) && few(m)) ? `, 평균 순위는 ${ENOUGH}판부터` : ''}`, deepHash('tft', list[0].id))}${table(cols, list, ui.sort, who)}</div>`);
 }
 
 /** whole = 판 종류로 거르기 전의 tft (같이와 혼자는 늘 랭크로 견줌) */
@@ -230,8 +230,8 @@ function tftGames(room, list, ui, now, whole, known) {
   const met = new Set(seen.flatMap((g) => g.r.map((r) => r.id)));
   const cell = (icon, say, v, n, cls = '') => `<span class="a-wa${cls}">${icon}<b>${v.toFixed(1)}</b><small>${say} ${n}판</small></span>`;
   const side = withAlone(list, whole, known).map((w) => { const d = w.avg.toFixed(1) - w.alone.toFixed(1); return `<div class="h-vs">${face(w.m)}<span>${esc(w.m.name)}</span>${cell(USERS, '같이', w.avg, w.n, d > 0 ? ' bad' : d < 0 ? ' good' : '')}${cell(USER, '혼자', w.alone, w.aloneN)}</div>`; }).join('');
-  return inside(`<div class="a-sec${side ? ' h-duo' : ''}"><div>${head('같이한 판', `최근 ${seen.length}판`)}${picks(list.filter((m) => met.has(m.id)), on, 'pick', '모두')}${rows.length ? some(rows, FIRST.games, ui, 'games') : '<p class="h-say">아직 없음</p>'}</div>`
-    + `${side ? `<div class="h-st">${head('같이 하면 누가 손해', '랭크 평균 등수')}${side}</div>` : ''}</div>`);
+  return inside(`<div class="a-sec${side ? ' h-duo' : ''}"><div>${head('같이한 판', `최근 ${seen.length}판`, deepHash('tft', on || list[0].id))}${picks(list.filter((m) => met.has(m.id)), on, 'pick', '모두')}${rows.length ? some(rows, FIRST.games, ui, 'games') : '<p class="h-say">아직 없음</p>'}</div>`
+    + `${side ? `<div class="h-st">${head('같이 하면 누가 손해', '랭크 평균 등수', deepHash('tft', list[0].id, { q: 'rank' }))}${side}</div>` : ''}</div>`);
 }
 
 function tftVersus(room, list, ui, now) {
@@ -248,7 +248,7 @@ function tftVersus(room, list, ui, now) {
   const hero = `<div class="a-duel">${art(a, 'l')}${art(b, 'r')}${inside(`${name(a, 'a')}<strong>${games.length ? `${w}<u>:</u>${l}` : '<small>아직 없음</small>'}</strong>${name(b, 'b')}`)}</div>`;
   const rows = games.map((g) => `<div class="a-vs"><div class="l">${usedUnits(g.a.u, x.champs, g.cut)}<strong class="${g.a.p < g.b.p ? 'win' : ''}" style="${placeColor(g.a.p)}">${g.a.p}<small>등</small></strong></div><time>${ago(g.at, now)}${kindTag(g)}</time>`
     + `<div class="r"><strong class="${g.b.p < g.a.p ? 'win' : ''}" style="${placeColor(g.b.p)}">${g.b.p}<small>등</small></strong>${usedUnits(g.b.u, x.champs, g.cut)}</div></div>`);
-  return hero + inside(`<div class="h-sec">${head('만난 판', games.length ? `최근 ${games.length}판, 등수가 높으면 승` : '이번 시즌에는 아직 없음')}${some(rows, FIRST.duel, ui, 'duel')}</div>${all.length > 1 ? `<div class="h-sec">${pairList(all, cur, ui)}</div>` : ''}`);
+  return hero + inside(`<div class="h-sec">${head('만난 판', games.length ? `최근 ${games.length}판, 등수가 높으면 승` : '이번 시즌에는 아직 없음', deepHash('tft', a.id, { f: b.id }))}${some(rows, FIRST.duel, ui, 'duel')}</div>${all.length > 1 ? `<div class="h-sec">${pairList(all, cur, ui)}</div>` : ''}`);
 }
 
 // ---- 메이플 ----
@@ -274,7 +274,7 @@ function mapleRecent(list, d, ui) {
     const lv = me.series.find((s) => s.d === g.d)?.lv;
     return `<div class="a-dy"><time>${md(g.d)}</time><div class="bar"><i style="width:${(max > 0 && g.gain > 0 ? (g.gain / max) * 100 : 0).toFixed(1)}%"></i></div><b>${gainText(g.gain)}</b><span style="${placeColor(place || 8)}">${place && same.length > 1 ? `${place}등` : ''}</span><small>${lv ? `Lv.${lv}` : ''}</small></div>`;
   });
-  return stage + inside(`<div class="a-top">${top}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? `등수는 그날 친구들 가운데${line?.filled ? ', 기록이 빠진 날은 뺌' : ''}` : '')}${rows.length ? some(rows, FIRST.days, ui, 'days') : `<p class="h-say">${d.firstDay || lastPoint(me) ? '기록 이틀째부터 나옴' : '이번 시즌 기록 없음'}</p>`}</div>${mapleNews(list, d, ui)}`);
+  return stage + inside(`<div class="a-top">${top}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? `등수는 그날 친구들 가운데${line?.filled ? ', 기록이 빠진 날은 뺌' : ''}` : '', deepHash('maple', me.id))}${rows.length ? some(rows, FIRST.days, ui, 'days') : `<p class="h-say">${d.firstDay || lastPoint(me) ? '기록 이틀째부터 나옴' : '이번 시즌 기록 없음'}</p>`}</div>${mapleNews(list, d, ui)}`);
 }
 
 function mapleBoard(list, d, ui) {
@@ -290,7 +290,7 @@ function mapleBoard(list, d, ui) {
     ...(ui.realm || ui.by ? [] : [{ k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` }]),
   ];
   const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}${m.mine ? ME : ''}</a><small>${m.note ? esc(m.note) : jobOf(m)}${fails(m)}</small></span>`;
-  return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세')}${table(cols, list, ui.sort, who)}</div>`);
+  return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세', deepHash('maple', list[0].id))}${table(cols, list, ui.sort, who)}</div>`);
 }
 
 /** 날마다 쪽 아래의 소식 (날짜로 묶음). 꾸준왕은 날마다 같은 줄이 되풀이돼 뺌 */
@@ -317,7 +317,7 @@ function mapleVersus(list, d, ui) {
   const max = Math.max(1, ...games.flatMap((g) => [g.a, g.b]));
   const pct = (v) => Math.max(0, (v / max) * 100).toFixed(1);
   const rows = games.map((g) => `<div class="a-bt"><b class="${g.a > g.b ? 'win' : ''}">${gainText(g.a)}</b><div class="bar l"><i class="${g.a > g.b ? 'win' : ''}" style="width:${pct(g.a)}%"></i></div><time>${md(g.d)}</time><div class="bar"><i class="${g.b > g.a ? 'win' : ''}" style="width:${pct(g.b)}%"></i></div><b class="${g.b > g.a ? 'win' : ''}">${gainText(g.b)}</b></div>`);
-  return stage + inside(`<div class="a-top">${lead}${chase}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? '' : '기록 이틀째부터 나옴')}${some(rows, FIRST.duel, ui, 'duel')}</div>${duos.length > 1 ? `<div class="h-sec">${pairList(duos, cur, ui, '다른 둘', (v) => (v == null ? '-' : eok(Math.abs(v))))}</div>` : ''}`);
+  return stage + inside(`<div class="a-top">${lead}${chase}</div><div class="h-sec">${head('하루에 얻은 경험치', rows.length ? '' : '기록 이틀째부터 나옴', deepHash('maple', a.id, { f: b.id }))}${some(rows, FIRST.duel, ui, 'duel')}</div>${duos.length > 1 ? `<div class="h-sec">${pairList(duos, cur, ui, '다른 둘', (v) => (v == null ? '-' : eok(Math.abs(v))))}</div>` : ''}`);
 }
 
 /** 전체 기록 한 쪽. d = 메이플 파생 묶음 (null = 계산 중, { error } = 실패) */

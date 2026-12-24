@@ -142,6 +142,23 @@ it('API: 링크로 받은 이야깃거리, 오래 남는 댓글, 본인만 끄�
     assert.deepEqual([await shames(), await shames('you'), await shames('me')], [[], [], [['deaths', true]]]);
     assert.equal((await get('')).d.stories.some((x: any) => x.s === 'deaths'), false);
     await post('quiet', { ...quiet, on: false }, 'me');
+
+    // 카드 상세: 조건이 이상하면 없는 것으로, 물음표 핑을 끈 사람의 핑은 평균에서도 안 보임, 숨긴 사람은 안 나옴
+    const deep = async (more: string) => await get(`/deep?g=lol&${more}`);
+    const all = (await deep('id=p1')).d;
+    assert.deepEqual([all.stat.n, all.plays.length, Object.keys(all.members), all.ask.t], [2, 2, ['p1', 'p2'], 'all']);
+    assert.deepEqual((await deep('id=p1&t=2026-99&q=%3Cb%3E&f=p1&c=__proto__&h=9&y=-1')).d.ask, all.ask);
+    for (const bad of ['id=nobody', 'id=__proto__', '']) assert.equal((await deep(bad)).status, 404, bad);
+    assert.equal((await get('/deep?g=tft&id=p1')).status, 404);
+    room.quiet = { p1: ['ping'] };
+    const hushed = (await deep('id=p2&t=all')).d, own = (await deep('id=p1')).d;
+    assert.equal(JSON.stringify([hushed.vs ?? 0, own.stat, own.plays]).includes('"ping"'), false);
+    room.quiet = { p1: ['lose'] };
+    assert.equal('down' in (await deep('id=p1')).d.stat, false);
+    delete room.quiet;
+    room.members[1]!.hidden = true;
+    assert.deepEqual([(await deep('id=p2')).status, Object.keys((await deep('id=p1')).d.members)], [404, ['p1']]);
+    delete room.members[1]!.hidden;
     assert.deepEqual([await shames(), room.quiet], [[['deaths', undefined]], undefined]);
   } finally { server.close(); }
 });

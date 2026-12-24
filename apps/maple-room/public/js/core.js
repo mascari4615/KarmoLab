@@ -49,6 +49,15 @@ export const usAsk = () => {
   const q = new URLSearchParams(hashParts().query), who = q.get('who') ?? '', s = q.get('s') ?? '', t = q.get('t') ?? '';
   return { who: /^[A-Za-z0-9_-]{1,32}$/.test(who) ? who : '', s: /^say_[a-z]+_[a-f0-9]{12}$/.test(s) ? s : '', t: /^\d{4}-\d\d-\d\d$/.test(t) ? t : '', week: q.get('p') === 'week' };
 };
+/** 카드 상세 (?deep=멤버 와 조건, js/deep-view.js). 안 보는 중이면 null. 모의 방에는 없음 */
+export const deepAsk = () => {
+  const h = hashParts(), q = new URLSearchParams(h.query), id = q.get('deep') ?? '';
+  // 모르는 값은 없는 것으로 (서버 routes/crew.ts deep 과 같은 규칙)
+  const ok = { t: /^(?:[wms]|\d{4}-(?:0[1-9]|1[0-2]))$/, q: /^[a-z]{1,8}$/, f: /^[A-Za-z0-9_-]{1,32}$/, c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/, h: /^[0-3]$/, y: /^[0-6]$/ };
+  return !code() || !h.game || h.all || !/^[A-Za-z0-9_-]{1,32}$/.test(id) ? null : { id, ...Object.fromEntries(Object.entries(ok).map(([k, re]) => [k, re.test(q.get(k) ?? '') ? q.get(k) : ''])) };
+};
+/** 카드 상세 주소. more = 처음 걸린 조건. 모의 방이면 빈 글 */
+export const deepHash = (game, id, more = {}) => (code() && id ? `${gameHash(game)}?${new URLSearchParams([['deep', id], ...Object.entries(more).filter(([, v]) => v !== '' && v != null)])}` : '');
 /** 방 첫 화면인가 */
 export const isHome = () => !isAll() && !hashParts().member;
 /** 「우리」 화면인가: 게임을 안 고른 방 주소 (#코드). 친구가 없는 방과 모의 방은 게임 첫 화면 */
