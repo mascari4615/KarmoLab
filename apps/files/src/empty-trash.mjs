@@ -9,13 +9,19 @@
  * Drive 와 R2 양쪽에서 지운다.
  *
  * 쓰기: node src/empty-trash.mjs --yes [--older-days N] [--dry-run]
- *   `--yes` 없이는 무엇을 지울지 보여 주기만 한다.
+ *   `--yes` 없이, 또는 `--dry-run` 이 있으면 무엇을 지울지 보여 주기만 한다.
  */
 import { loadFilesEnv } from './env-file.mjs';
 import { indexLock } from './index-lock.mjs';
 import { rcloneStore, startRcloneDaemon } from './store-rclone.mjs';
-import { chunkKey, dropFiles, flushIndex, listFiles, readTrash, unlockVault, writeTrash } from './vault.mjs';
-import { inTrash, takeTrash } from './trash.mjs';
+import { unlockVault } from './vault.mjs';
+import { emptyVaultTrash, parseEmptyArgs } from './empty-run.mjs';
+
+const args = parseEmptyArgs(process.argv.slice(2));
+if (args.error) {
+    console.error(args.error);
+    process.exit(2);
+}
 
 await loadFilesEnv();
 
@@ -31,11 +37,6 @@ function need(name) {
 const pass = need('FILES_VAULT_PASS');
 const remote = process.env.FILES_VAULT_REMOTE || 'gdrive:karm-files-vault';
 const extraRemote = process.env.FILES_VAULT_R2 || '';
-const go = process.argv.includes('--yes');
-const dry = process.argv.includes('--dry-run') || !go;
-const olderAt = process.argv.indexOf('--older-days');
-const olderDays = olderAt === -1 ? 0 : Number(process.argv[olderAt + 1]) || 0;
-const cutoff = olderDays > 0 ? Date.now() - olderDays * 86400000 : Infinity;
 
 const daemon = await startRcloneDaemon();
 const rcUrl = daemon?.url;
@@ -45,50 +46,6 @@ const extra = extraRemote ? rcloneStore(extraRemote, { rcUrl, delayMs: rcUrl ? 0
 const session = await unlockVault(primary, pass);
 session.deferIndex = true;
 session.indexLock = indexLock();
-const trash = await readTrash(session);
-const files = await listFiles(session);
-
-/* 색인의 id 가 있어야 청크 자리를 안다. listFiles 는 id 를 안 주므로 색인을 직접 본다 */
-const index = session.index;
-const targets = index.files.filter((f) => inTrash(trash, f.path) && trash.items[f.path] <= cutoff);
-const bytes = targets.reduce((n, f) => n + (f.size || 0), 0);
-console.log(
-    `휴지통 ${Object.keys(trash.items).length}개 중 지울 것 ${targets.length}개 ` +
-    `(${(bytes / 1024 / 1024).toFixed(1)} MB) / 전체 ${files.length}개`,
-);
-if (olderDays > 0) console.log(`${olderDays}일 넘게 둔 것만`);
-if (!go) {
-    console.log('연습입니다. 정말 지우려면 --yes');
-    for (const f of targets.slice(0, 20)) console.log('  ' + f.path);
-    if (targets.length > 20) console.log(`  ... 그리고 ${targets.length - 20}개`);
-    await daemon?.stop?.();
-    process.exit(0);
-}
-
-async function drop(key) {
-    for (const store of [primary, extra]) {
-        if (!store?.del) continue;
-        try {
-            await store.del(key);
-        } catch {
-            /* 이미 없으면 그만이다 */
-        }
-    }
-}
-
-let gone = 0;
-for (const f of targets) {
-    for (let i = 0; i < f.chunks; i++) await drop(chunkKey(f, i));
-    if (f.thumb) await drop(`t/${f.id}`);
-    gone += 1;
-    if (gone % 20 === 0) console.log(`지움 ${gone} / ${targets.length}`);
-}
-
-/* 청크를 지운 뒤에 색인에서 뺀다. 순서가 반대면 지울 자리를 잃는다 */
-const drops = new Set(targets.map((f) => f.path));
-await dropFiles(session, targets);
-await flushIndex(session);
-await writeTrash(session, takeTrash(trash, [...drops]));
-
-console.log(`끝. 지움 ${gone}개${dry ? ' (연습)' : ''}`);
+const result = await emptyVaultTrash({ session, primary, extra, go: args.go, olderDays: args.olderDays });
 await daemon?.stop?.();
+if (!result.ok) process.exit(1);

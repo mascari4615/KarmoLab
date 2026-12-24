@@ -34,7 +34,11 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/pc-api' || url.pathname.startsWith('/pc-api/')) {
       const path = url.pathname.replace(/^\/pc-api/, '') || '/';
-      const upstream = new URL(path + url.search, LAPTOP);
+      /* 주소를 이어 붙이지 않고 칸에 넣는다. `//딴곳/` 을 넘기면 `new URL(path, LAPTOP)` 은
+         호스트까지 바뀌어 딴 사이트로 중계한다 */
+      const upstream = new URL(LAPTOP);
+      upstream.pathname = path;
+      upstream.search = url.search;
       return fetch(upstream, {
         method: request.method,
         headers: request.headers,
