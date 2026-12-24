@@ -8,7 +8,7 @@ export const MAX = 8;
 export const ROUNDS = 10;
 export const HEARTS = 3;
 /** 캐릭터 이름. 순서는 3d/cast.mjs 와 같음 */
-export const FOODS = ['양갈래', '노랑이', '분홍이', '졸린애', '말총이', '모자', '곱슬이', '긴머리'];
+export const FOODS = ['딸기', '병아리', '개구리', '주먹밥', '여우', '상어', '문어빵', '고양이'];
 const LATE = 1.2; // 인터넷이 느린 사람의 누름을 이만큼까지 기다려 줌
 const GRACE = 0.7;
 const TIME = { title: 2.7, known: 1.6, result: 3.8, podium: 9 };

@@ -1,98 +1,209 @@
-import { T, pix, stamp, mix, mat, mesh, loft, lock } from './kit.mjs';
-const INK = '#2b2036';
-const EYES = {
-  open: ['...KKKKKKK..', '.KKKKKKKKKK.', 'KKKhhhhhhhKK', 'KKhhhhhhhhKK', 'K.hWWWhhhh.K', '..hWWWhhhh..', '..hWWWhhhh..', '..hhhhhhhh..', '..hhiiiihh..', '..hiiiiiih..', '..hiiiwwih..', '..hiiwwwwh..', '...iiiwwi...', '....KKKK....'],
-  wide: ['..KKKKKKKK..', '.KK......KK.', 'KKssssssssKK', 'K.ssssssss.K', '..ssshhsss..', '..sshhhhss..', '..shhWhhhs..', '..shhhhhhs..', '..sshiihss..', '..ssshhsss..', '..ssssssss..', '...ssssss...', '....KKKK....', '............'],
-  shut: ['............', '............', '............', '............', '............', '............', 'K..........K', 'KK........KK', '.KKKKKKKKKK.', '...KKKKKK...', '..K..K..K...', '............', '............', '............'],
-  glad: ['............', '............', '............', '....KKKK....', '..KKKKKKKK..', '.KKK....KKK.', 'KKK......KKK', 'KK........KK', 'K..........K', '............', '............', '............', '............', '............'],
-  ouch: ['............', '............', 'KKK.........', '.KKKKK......', '...KKKKKK...', '......KKKKK.', '........KKKK', '......KKKKK.', '...KKKKKK...', '.KKKKK......', 'KKK.........', '............', '............', '............'],
-  flat: ['............', '............', '............', '............', 'KKKKKKKKKKKK', 'KKKKKKKKKKKK', '..hhhhhhhh..', '..hWWhhhhh..', '..hhhhhhhh..', '..hiiiiiih..', '..hiiwwwih..', '...iiwwi....', '....KKKK....', '............'],
+/** 사람 만들기. 머리는 넓적한 둥근 상자, 눈은 얼굴 아래쪽에 크게, 입은 작게, 몸은 작은 종.
+ *  그림은 네 배로 그려 줄이고 점으로 보임. 빛은 받지 않고 그늘을 꼭짓점 색으로 구움 */
+import { T, mix, MIP } from './kit.mjs';
+
+export const HEAD = [0.66, 0.52, 0.56]; // 머리통 반지름 (가로, 세로, 앞뒤)
+const P = 2.9; // 2 면 공, 클수록 상자
+const [FW, FH] = [88, 70]; // 얼굴 그림. 머리통 정면을 그대로 덮음
+const INK = '#2c2233';
+const rad = (d) => (d * Math.PI) / 180;
+
+// ------------------------------------------------------------ 그림
+/** 네 배로 그려 줄인 그림. 경계가 부드럽게 섞인 낮은 해상도가 됨 */
+export const paint = (w, h, fn, K = 4) => {
+  const big = document.createElement('canvas');
+  big.width = w * K; big.height = h * K;
+  const g = big.getContext('2d');
+  g.scale(K, K); g.lineCap = g.lineJoin = 'round';
+  fn(g, w, h);
+  let cv = big;
+  for (let k = K; k > 1; k /= 2) {
+    const n = document.createElement('canvas');
+    n.width = cv.width / 2; n.height = cv.height / 2;
+    n.getContext('2d').drawImage(cv, 0, 0, n.width, n.height);
+    cv = n;
+  }
+  const t = new T.CanvasTexture(cv);
+  t.magFilter = T.NearestFilter; t.minFilter = MIP; t.colorSpace = T.SRGBColorSpace;
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  return t;
 };
+export const fade = (g, h, stops) => { const q = g.createLinearGradient(0, 0, 0, h); stops.forEach(([k, c]) => q.addColorStop(k, c)); return q; };
+export const plain = (col, low = 0.16) => paint(8, 32, (g, w, h) => { g.fillStyle = fade(g, h, [[0, mix(col, '#ffffff', 0.1)], [0.45, col], [1, mix(col, '#5a3f78', low)]]); g.fillRect(0, 0, w, h); });
+/** 머리카락. 위는 밝고 끝은 어둡게, 큰 덩어리 결 몇 개와 손으로 그은 윤기 */
+export const hairArt = (col, dark = mix(col, '#4a2f66', 0.42)) => paint(96, 48, (g, w, h) => {
+  g.fillStyle = fade(g, h, [[0, mix(col, '#ffffff', 0.16)], [0.38, col], [0.72, mix(col, dark, 0.45)], [1, mix(col, dark, 0.95)]]); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 12; i += 1) { const x = i * 8 + (i % 3) * 1.6, y = 20 + ((i * 7) % 5) * 2.4; g.fillStyle = mix(col, dark, 0.6); g.globalAlpha = 0.34; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2.6, h); g.lineTo(x - 1.4, h); g.fill(); }
+  g.globalAlpha = 0.75; g.strokeStyle = mix(col, '#ffffff', 0.62); g.lineWidth = 1.9;
+  for (let i = 0; i < 6; i += 1) { const x = i * 16 + 3; g.beginPath(); g.moveTo(x, 12.5); g.quadraticCurveTo(x + 2.5, 10.4, x + 5, 12); g.quadraticCurveTo(x + 7.5, 13.6, x + 10, 11.8); g.stroke(); }
+  g.globalAlpha = 1;
+});
+
+// ------------------------------------------------------------ 얼굴
+const oval = (g, x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+const line = (g, w, pts, col = INK) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(pts[0], pts[1]); if (pts.length === 6) g.quadraticCurveTo(...pts.slice(2)); else for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); };
+const iris = (g, y0, y1, c) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, mix(c, INK, 0.88)); q.addColorStop(0.45, mix(c, INK, 0.62)); q.addColorStop(1, mix(c, '#ffffff', 0.12)); return q; };
+/** 뜬 눈. 사람마다 모양이 다름. s 는 -1 왼쪽, 1 오른쪽 (보는 쪽에서), 0,0 이 눈 가운데 */
+const OPEN = {
+  whirl(g) { g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); for (let a = 0; a < 15; a += 0.3) g.lineTo(Math.cos(a) * a * 0.62, Math.sin(a) * a * 0.62); g.stroke(); },
+  // 세로로 크고 둥근 눈에 평평한 눈꺼풀
+  big(g, s, c) { g.fillStyle = iris(g, -11, 12, c); g.beginPath(); g.roundRect(-9.2, -11, 18.4, 23.6, 8.4); g.fill(); g.fillStyle = INK; oval(g, 0, 1, 3.7, 5); g.fillStyle = mix(c, '#ffffff', 0.55); oval(g, s * 2.6, 7.6, 2.4, 1.8); g.fillStyle = '#fff'; oval(g, -2.9, -4.6, 2.7, 3.2); line(g, 3.4, [-s * 7.6, -11, s * 2.4, -13, s * 10.4, -7.4]); line(g, 2.4, [s * 10.2, -7.6, s * 12.6, -4]); },
+  // 넓은 눈 위로 눈꺼풀이 반쯤 내려온 눈
+  lazy(g, s, c) { g.save(); g.beginPath(); g.rect(-20, -3.4, 40, 30); g.clip(); g.fillStyle = iris(g, -4, 11, c); oval(g, 0, 0.6, 10.6, 10.6); g.fillStyle = INK; g.globalAlpha = 0.55; oval(g, 0, 0.5, 4.6, 5.4); g.restore(); line(g, 3.6, [-s * 10.6, -4.2, s * 12.6, -3.4]); line(g, 2, [s * 12.4, -3.6, s * 14.4, -1.6]); },
+  // 까만 콩
+  bean(g, s, c) { g.fillStyle = iris(g, -13, 24, c); oval(g, 0, 1, 7.4, 9.4); g.fillStyle = '#fff'; oval(g, -2.2, -3.4, 2.3, 2.7); g.fillStyle = mix(c, '#ffffff', 0.4); oval(g, 1.8, 6, 2.6, 1.6); },
+  // 세로 막대
+  bar(g, s, c) { g.fillStyle = iris(g, -13, 13, c); g.beginPath(); g.roundRect(-3.7, -11, 7.4, 23, 2.6); g.fill(); g.fillStyle = mix(c, '#ffffff', 0.35); g.fillRect(-2.2, 7.6, 4.4, 2.2); },
+  // 아래로 좁아지는 까만 눈에 두꺼운 눈꺼풀
+  block(g, s, c) { g.fillStyle = iris(g, -14, 22, c); g.beginPath(); g.moveTo(-8.4, -8); g.lineTo(8.4, -8); g.lineTo(6.6, 10); g.quadraticCurveTo(0, 13.4, -6.6, 10); g.fill(); line(g, 3.8, [-s * 9, -8.2, s * 2, -9.4, s * 11.4, -6.6]); g.fillStyle = mix(c, '#ffffff', 0.5); oval(g, -3, 6.4, 2.3, 1.8); },
+  // 졸린 줄
+  nap(g, s) { line(g, 3.4, [-9.4, 2, 0, 3.4, 9.4, 2]); line(g, 2, [s * 6.4, 4, s * 7.6, 7]); line(g, 2, [s * 1.6, 4.6, s * 2, 7.8]); },
+  // 웃는 줄
+  sly(g, s) { line(g, 3.6, [-s * 9.4, 3.4, s * 0.5, -5.6, s * 10, 4.6]); line(g, 2.2, [s * 9.6, 4.4, s * 12.6, 3.2]); },
+};
+const EYE = {
+  wide(g, s, c) { g.fillStyle = iris(g, -13, 13, c); oval(g, 0, 0, 9.6, 12); g.fillStyle = '#fff'; oval(g, -2.8, -4.4, 3.7, 4.3); oval(g, 3.2, 5, 1.8, 2); },
+  shut(g, s) { line(g, 3.2, [-8.6, 1.6, 0, 6.4, 8.6, 1.6]); },
+  glad(g, s) { line(g, 3.8, [-9, 4.6, 0, -8.6, 9, 4.6]); },
+  ouch(g, s) { line(g, 3.8, [s * 8.4, -7, -s * 7, 0.4, s * 8.4, 7.4]); line(g, 3.8, [s * 8.4, -7, -s * 7, 0.4]); line(g, 3.8, [-s * 7, 0.4, s * 8.4, 7.4]); },
+  flat(g, s, c) { g.fillStyle = iris(g, -6, 10, c); g.beginPath(); g.moveTo(-7.4, 0); g.lineTo(7.4, 0); g.quadraticCurveTo(6.6, 9, 0, 9); g.quadraticCurveTo(-6.6, 9, -7.4, 0); g.fill(); line(g, 3.8, [-10, -0.6, 10, -0.6]); },
+};
+const RED = '#96364a';
 const MOUTH = {
-  smile: ['K......K', '.KKKKKK.'], o: ['.KKKK.', 'KrrrrK', 'KrrrrK', 'KrRRrK', '.KKKK.'], grin: ['KKKKKKKKKK', 'KwwwwwwwwK', '.KrrrrrrK.', '..KRRRRK..', '...KKKK...'],
-  flat: ['KKKKKK'], cat: ['K...K...K', 'K..K.K..K', '.KK...KK.'], wail: ['..KKKKKK..', '.KrrrrrrK.', 'KrrrrrrrrK', 'KrRRRRRRrK', 'KRRRRRRRRK', '.KKKKKKKK.'], wavy: ['.KK...KK..', 'K..K.K..K.', '....K....K'],
+  w(g) { g.strokeStyle = RED; g.lineWidth = 2; g.beginPath(); g.arc(-3, 0, 3, 0.1, Math.PI - 0.2); g.stroke(); g.beginPath(); g.arc(3, 0, 3, 0.2, Math.PI - 0.1); g.stroke(); },
+  v(g) { line(g, 2.1, [-4.4, -0.6, 0.6, 3, 5, -1.4], RED); },
+  nya(g) { g.fillStyle = RED; g.beginPath(); g.moveTo(-4, 1); g.lineTo(4, 1); g.quadraticCurveTo(3, 7.4, 0, 7.4); g.quadraticCurveTo(-3, 7.4, -4, 1); g.fill(); g.fillStyle = '#ee8a90'; oval(g, 0, 5.6, 1.8, 1.2); MOUTH.w(g); },
+  dot(g) { g.fillStyle = RED; oval(g, 0, 1.2, 1.9, 1.5); },
+  line(g) { line(g, 2, [-3, 1.2, 3, 1.2], RED); },
+  o(g) { g.fillStyle = RED; oval(g, 0, 2.2, 3.1, 3.7); g.fillStyle = '#e57a84'; oval(g, 0, 3.6, 1.9, 1.7); },
+  grin(g) { g.fillStyle = RED; g.beginPath(); g.moveTo(-7, -1.6); g.quadraticCurveTo(0, 0.4, 7, -1.6); g.quadraticCurveTo(6, 8.2, 0, 8.2); g.quadraticCurveTo(-6, 8.2, -7, -1.6); g.fill(); g.fillStyle = '#ee8a90'; oval(g, 0, 6, 3.4, 1.9); },
+  wail(g) { g.fillStyle = RED; g.beginPath(); g.moveTo(-8, 7.4); g.quadraticCurveTo(-7.4, -4, 0, -4); g.quadraticCurveTo(7.4, -4, 8, 7.4); g.quadraticCurveTo(0, 4.6, -8, 7.4); g.fill(); g.fillStyle = '#ee8a90'; oval(g, 0, 4, 4, 1.6); },
+  wavy(g) { g.strokeStyle = RED; g.lineWidth = 2; g.beginPath(); g.moveTo(-6, 2.4); g.quadraticCurveTo(-4, -1, -2, 1.6); g.quadraticCurveTo(0, 4, 2, 1.6); g.quadraticCurveTo(4, -1, 6, 2.4); g.stroke(); },
 };
+/** 예전 이름과 이어 줌. smile 은 그 사람의 평소 입 */
+const SAY = { cat: 'w', flat: 'line' };
 const faces = new Map();
-export const face = (skin, iris, eye, mouth, extra = '') => {
-  const id = [skin, iris, eye, mouth, extra].join();
-  if (!faces.has(id)) faces.set(id, pix(64, 64, (g, dot) => {
-    g.fillStyle = skin; g.fillRect(0, 0, 64, 64);
-    const sh = mix(skin, '#d8707a', 0.28);
-    dot(0, 0, sh, 64, 20); dot(0, 58, mix(skin, '#d8707a', 0.18), 64, 6); // 앞머리 그늘과 턱 밑
-    for (let x = 0; x < 64; x += 2) dot(x, 20, sh);
-    const e = EYES[eye], pal = { K: INK, h: mix(iris, INK, 0.45), i: iris, w: mix(iris, '#ffffff', 0.55), W: '#ffffff', s: '#ffffff' };
-    stamp(dot, 12, 27, e, pal, false); stamp(dot, 40, 27, e, pal, true);
-    if (eye !== 'glad' && eye !== 'shut' && eye !== 'ouch') { dot(14, 24, mix(skin, '#5a3040', 0.55), 8, 1); dot(42, 24, mix(skin, '#5a3040', 0.55), 8, 1); }
-    const bl = mix(skin, '#ff6f7d', 0.5);
-    for (let i = 0; i < 7; i += 1) for (let j = 0; j < 3; j += 1) if ((i + j) % 2 || j === 1) { dot(8 + i, 43 + j, bl); dot(49 + i, 43 + j, bl); }
-    dot(31, 42, sh, 2, 1);
-    const m = MOUTH[mouth], w = m[0].length; stamp(dot, Math.round(32 - w / 2), 47, m, { K: '#7a2c3a', r: '#c2434f', R: '#f08a8a', w: '#ffffff' });
-    if (extra.includes('sweat')) stamp(dot, 52, 18, ['..b..', '.bbb.', 'bbwbb', 'bwbbb', '.bbb.'], { b: '#7fd0f2', w: '#ffffff' });
-    if (extra.includes('tear')) for (const x of [16, 45]) for (let j = 0; j < 20; j += 1) dot(x + (j >> 3) % 2, 38 + j, j % 5 ? '#8fdcff' : '#ffffff', 3, 1);
+export const face = (o, eye = 'open', mouth = 'smile', extra = '') => {
+  const id = [o.id, eye, mouth, extra].join();
+  if (!faces.has(id)) faces.set(id, paint(FW, FH, (g) => {
+    const sh = mix(o.skin, '#c9657f', 0.3);
+    g.fillStyle = o.skin; g.fillRect(0, 0, FW, FH);
+    g.fillStyle = fade(g, FH, [[0, sh], [0.36, sh], [0.5, o.skin], [0.86, o.skin], [1, mix(o.skin, '#c9657f', 0.22)]]); g.fillRect(0, 0, FW, FH);
+    const [ex, ey] = o.at || [19.5, 42];
+    for (const s of [-1, 1]) {
+      const x = 44 + s * (ex + 8.5), y = ey + 12.5; // 볼
+      const q = g.createRadialGradient(x, y * 1.0, 1, x, y, 9.5); q.addColorStop(0, 'rgba(250,120,140,.62)'); q.addColorStop(1, 'rgba(250,120,140,0)');
+      g.save(); g.translate(0, y); g.scale(1, 0.62); g.translate(0, -y); g.fillStyle = q; g.fillRect(x - 12, y - 12, 24, 24); g.restore();
+      for (let i = -1; i < 2; i += 1) line(g, 1.2, [x + i * 3.4 + 0.9, y - 2, x + i * 3.4 - 0.9, y + 2], 'rgba(226,84,112,.8)');
+      g.save(); g.translate(44 + s * ex, ey);
+      (eye === 'open' ? OPEN[o.eye] : EYE[eye] || OPEN[eye])(g, s, o.iris);
+      if (o.brow && (eye === 'open' || eye === 'wide')) line(g, 1.7, [-3.6, -15.6 - (eye === 'wide' ? 1 : 0), 3.6, -15.6 + s * (o.brow - 1) * 1.4], mix(o.skin, INK, 0.72));
+      g.restore();
+    }
+    g.save(); g.translate(44, o.lip || 56); MOUTH[mouth === 'smile' ? o.mouth : SAY[mouth] || mouth](g); g.restore();
+    if (extra.includes('sweat')) { g.fillStyle = '#8fd3f0'; g.beginPath(); g.moveTo(73, 25); g.quadraticCurveTo(79, 34, 73, 36); g.quadraticCurveTo(67, 34, 73, 25); g.fill(); }
+    if (extra.includes('tear')) for (const s of [-1, 1]) { const x = 44 + s * ex; g.fillStyle = '#a9e2fb'; g.beginPath(); g.moveTo(x - 4, ey + 8); g.lineTo(x + 4, ey + 8); g.lineTo(x + 5.4, FH); g.lineTo(x - 5.4, FH); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(x - 1.6, ey + 9, 1.6, 20); }
   }));
   return faces.get(id);
 };
-const hairTex = (col) => pix(32, 32, (g, dot) => {
-  const d = mix(col, '#4a2260', 0.24), l = mix(col, '#ffffff', 0.42), dd = mix(col, '#3a1a50', 0.42);
-  dot(0, 0, col, 32, 32);
-  for (const [x, y, h] of [[2, 12, 20], [7, 17, 15], [13, 11, 21], [18, 19, 13], [24, 13, 19], [29, 18, 14]]) { dot(x, y, d, 1, h); dot(x + 1, y + 6, d, 1, h - 6); }
-  for (const [x, y, h] of [[2, 20, 12], [13, 19, 13], [24, 21, 11]]) dot(x, y, dd, 1, h);
-  for (const [x, y, w, h] of [[0, 8, 4, 2], [5, 7, 6, 3], [6, 10, 1, 2], [9, 10, 1, 2], [12, 8, 4, 2], [17, 7, 6, 3], [19, 10, 1, 3], [25, 8, 5, 2], [27, 10, 1, 2]]) dot(x, y, l, w, h);
-  dot(0, 29, d, 32, 3);
+
+// ------------------------------------------------------------ 형태
+/** 구운 그늘. 위와 앞은 밝고 아래는 보랏빛 */
+const bake = (g, k = 1) => {
+  const N = g.attributes.normal, C = [];
+  for (let i = 0; i < N.count; i += 1) {
+    const v = Math.max(0, Math.min(1, 0.62 + N.getY(i) * 0.42 + N.getZ(i) * 0.16 - N.getX(i) * 0.14));
+    const s = v * v * (3 - 2 * v), d = (a) => 1 - (1 - a) * (1 - s) * k;
+    C.push(d(0.6), d(0.52), d(0.72));
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+  return g;
+};
+export const skinOf = (map) => new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide });
+/** 격자를 면으로. at(i, j) 는 [x, y, z, u, v] */
+export const grid = (n, m, at, k) => {
+  const A = [], U = [], I = [];
+  for (let j = 0; j <= m; j += 1) for (let i = 0; i <= n; i += 1) { const [x, y, z, u, v] = at(i, j); A.push(x, y, z); U.push(u, Math.min(0.985, Math.max(0.015, v))); }
+  for (let j = 0; j < m; j += 1) for (let i = 0; i < n; i += 1) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(A, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  const N = g.attributes.normal;
+  for (let j = 0; j <= m; j += 1) { // 한 바퀴 돈 자리의 이음매
+    const a = j * (n + 1), b = a + n;
+    if (Math.hypot(A[a * 3] - A[b * 3], A[a * 3 + 1] - A[b * 3 + 1], A[a * 3 + 2] - A[b * 3 + 2]) > 1e-4) continue;
+    const v = new T.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+    N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z);
+  }
+  return bake(g, k);
+};
+/** 고리 쌓기. rings: [높이, 가로, 앞뒤, 옆으로, 앞으로] 위에서 아래로. 앞이 u 0.5 */
+export const stack = (rings, n = 12, p = 2, k) => grid(n, rings.length - 1, (i, j) => {
+  const [y, rx, rz, cx = 0, cz = 0] = rings[j], a = rad((i / n) * 360 - 180), s = Math.sin(a), c = Math.cos(a), q = (Math.abs(s) ** p + Math.abs(c) ** p) ** (-1 / p);
+  return [cx + s * q * rx, y, cz + c * q * rz, i / n, 1 - j / (rings.length - 1)];
+}, k);
+/** 넓적한 둥근 상자 위의 한 점. 방향 deg 와 높이 y 로 */
+export const around = (deg, y, size, p = P) => {
+  const a = rad(deg), s = Math.sin(a), c = Math.cos(a), q = (Math.abs(s) ** p + Math.abs(c) ** p) ** (-1 / p), r = Math.max(0, 1 - Math.min(1, Math.abs(y / size[1])) ** p) ** (1 / p);
+  return [s * q * r * size[0], y, c * q * r * size[2]];
+};
+export const ball = (r, tex, n = 12) => stack(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [Math.cos(a) * r, Math.sin(a) * r + 1e-4, Math.sin(a) * r + 1e-4]; }), n);
+/** 머리카락 덮개. hem(각도) 까지 내려오고, 옆 아래는 그대로 늘어짐 */
+export const shell = (size, hem, { n = 28, m = 7, flare = 0, dz = -0.03 } = {}) => grid(n, m + 1, (i, j) => {
+  const deg = (i / n) * 360 - 180, top = size[1] * 0.9995, low = hem(deg), y = j > m ? low : top - (top - low) * (1 - Math.cos(((j / m) * Math.PI) / 2)) ** 0.9;
+  const [x, , z] = around(deg, Math.max(0, y), size), f = 1 + (y < 0 ? -y * flare : 0), t = j > m ? 0.84 : 1;
+  return [x * f * t, y, z * f * t + dz, (i / n) * 2, 1 - Math.min(1, j / m)];
 });
-const cloth = (col, fn) => pix(32, 32, (g, dot) => {
-  dot(0, 0, col, 32, 32); const d = mix(col, '#2c2450', 0.22);
-  for (const [x, y, h] of [[3, 16, 12], [9, 22, 8], [23, 18, 10], [28, 24, 7], [15, 26, 6]]) { dot(x, y, d, 1, h); dot(x + 1, y + 3, d, 1, h - 5); }
-  dot(0, 30, d, 32, 2); fn?.(dot, d);
+/** 앞머리 한 덩어리. 넓은 뿌리에서 끝으로 모임 */
+export const bang = (size, d0, d1, tip, y1, { y0 = 0.5, out = 1.05, fat = 0.05 } = {}) => grid(4, 7, (i, j) => {
+  const k = j / 7, e = k ** 2.2, deg = (d0 + (d1 - d0) * (i / 4)) * (1 - e) + tip * e, y = y0 + (y1 - y0) * k;
+  const o = 0.985 + (out - 0.985 + Math.sin((i / 4) * Math.PI) * fat) * Math.min(1, k * 1.7), [x, , z] = around(deg, Math.max(0, Math.min(y, size[1] * 0.98)), size);
+  return [x * o, y, z * o - 0.03, 0.1 + (i / 4) * 0.12, 0.86 - k * 0.76];
 });
-/** 이등신 한 명. o: hair, style, iris, skin, top, bottom, ... */
+/** 얼굴 구멍이 난 모자. 구멍 둘레에서 뒤통수로 감쌈 */
+export const hood = (size, hole, { n = 32, m = 9, p = P, shape } = {}) => grid(n, m + 1, (i, j) => {
+  const a = (i / n) * Math.PI * 2, e = 2.6, q = (Math.abs(Math.cos(a)) ** e + Math.abs(Math.sin(a)) ** e) ** (-1 / e);
+  const d = new T.Vector3((Math.cos(a) * q * hole[0]) / size[0], (Math.sin(a) * q * hole[1] + hole[2]) / size[1], 0);
+  d.z = Math.sqrt(Math.max(0.04, 1 - d.x * d.x - d.y * d.y));
+  const k = Math.max(0, j - 1) / m, w = Math.acos(Math.max(-1, Math.min(1, -d.z))), back = new T.Vector3(0, 0, -1), sn = Math.sin(w) || 1;
+  const v = d.multiplyScalar(Math.sin((1 - k) * w) / sn).add(back.multiplyScalar(Math.sin(k * w) / sn));
+  const r = (Math.abs(v.x) ** p + Math.abs(v.y) ** p + Math.abs(v.z) ** p) ** (-1 / p), t = j ? 1 : 0.88;
+  let xyz = [v.x * r * size[0] * t, v.y * r * size[1] * (j ? 1 : 0.92), v.z * r * size[2] * (j ? 1 : 0.94)];
+  if (shape) xyz = shape(...xyz);
+  return [...xyz, i / n, 1 - k];
+});
+
+/** 한 명. o: skin, eye, iris, mouth, hair, coat, build(k) */
 export const person = (o) => {
-  const g = new T.Group(), skin = o.skin || '#ffe0cc';
-  const hm = mat(hairTex(o.hair)), sk = mat(pix(8, 8, (c, d) => { d(0, 0, skin, 8, 8); d(0, 6, mix(skin, '#d8707a', 0.25), 8, 2); }));
-  const top = mat(cloth(o.top, o.topArt)), slv = mat(cloth(o.sleeve || o.top)), bot = mat(cloth(o.bottom, o.botArt)), shoe = mat(cloth(o.shoe || '#ffffff'));
-  const part = (p, geo, m, pos, rot) => { const x = mesh(geo, m, pos); if (rot) x.rotation.set(...rot); p.add(x); return x; };
-  const hips = new T.Group(); hips.position.y = 0.62; g.add(hips);
-  // 몸통
-  part(hips, loft([[0, 0.25, 0.19], [0.12, 0.24, 0.18], [0.3, 0.23, 0.17], [0.44, 0.24, 0.16], [0.52, 0.15, 0.12], [0.56, 0.08, 0.08]].reverse(), 10), top);
-  if (o.skirt) part(hips, loft([[0.14, 0.24, 0.19], [0.04, 0.31, 0.26], [-0.14, 0.42, 0.36]], 12, (x, y, z, u, v) => [u * 3, 1 - v]), bot);
-  else part(hips, loft([[0.1, 0.25, 0.2], [0, 0.27, 0.21], [-0.1, 0.25, 0.2]], 10), bot);
-  const limb = (parent, pos, r0, r1, len, m, seg = 7) => { const j = new T.Group(); j.position.set(...pos); parent.add(j); part(j, loft([[0.04, r0 * 0.7, r0 * 0.7], [0, r0, r0], [-len, r1, r1], [-len - 0.02, r1 * 0.6, r1 * 0.6]], seg), m); return j; };
+  const g = new T.Group(), all = new T.Group(); g.add(all);
+  const part = (to, geo, m, pos, rot) => { const x = new T.Mesh(geo, m); x.castShadow = true; if (pos) x.position.set(...pos); if (rot) x.rotation.set(...rot); to.add(x); return x; };
+  const knot = (to, pos) => { const j = new T.Group(); j.position.set(...pos); to.add(j); return j; };
+  const BASE = 0.24, hips = knot(all, [0, BASE, 0]);
+  const sk = skinOf(plain(o.skin, 0.1)), coat = skinOf(o.coat), slv = skinOf(o.sleeve || plain(o.arm)), shoe = skinOf(plain(o.shoe)), leg = skinOf(plain(o.leg || o.skin, 0.12));
+  part(hips, stack(o.body || [[0.47, 0.1, 0.1], [0.43, 0.2, 0.17], [0.3, 0.26, 0.22], [0.12, 0.33, 0.28], [-0.01, 0.37, 0.31], [-0.03, 0.3, 0.25]], 14, 2.3), coat);
   const legs = [-1, 1].map((s) => {
-    const a = limb(hips, [s * 0.125, -0.04, 0], 0.115, 0.095, 0.26, o.skirt || o.shorts ? sk : bot);
-    const b = limb(a, [0, -0.26, 0], 0.095, 0.08, 0.2, o.sock ? mat(cloth(o.sock)) : sk);
-    part(b, loft([[0.05, 0.09, 0.1, 0, 0.01], [0, 0.11, 0.17, 0, 0.05], [-0.08, 0.115, 0.18, 0, 0.055], [-0.09, 0.08, 0.13, 0, 0.05]], 8), shoe, [0, -0.2, 0]);
-    return { a, b };
+    const a = knot(hips, [s * 0.135, 0.02, 0]);
+    part(a, stack([[0.02, 0.09, 0.09], [-0.18, 0.085, 0.085]], 8), leg);
+    part(a, stack([[-0.11, 0.09, 0.09], [-0.14, 0.115, 0.13, 0, 0.02], [-0.22, 0.125, 0.165, 0, 0.045], [-0.245, 0.11, 0.15, 0, 0.045]], 10, 2.4), shoe);
+    return { a };
   });
   const arms = [-1, 1].map((s) => {
-    const a = limb(hips, [s * 0.225, 0.43, 0], 0.09, 0.08, 0.2, slv);
-    const b = limb(a, [0, -0.2, 0], 0.075, 0.065, 0.16, o.long ? slv : sk);
-    part(b, loft([[0.05, 0.05, 0.05], [0, 0.075, 0.07], [-0.07, 0.07, 0.065], [-0.11, 0.03, 0.03]], 7), sk, [0, -0.17, 0]);
+    const a = knot(hips, [s * 0.235, 0.36, 0.03]);
+    part(a, stack([[0.05, 0.05, 0.05], [0.01, 0.085, 0.085], [-0.16, o.cuff || 0.1, o.cuff || 0.1], [-0.235, o.cuff || 0.1, o.cuff || 0.1], [-0.24, 0.06, 0.06]], 9), slv);
+    const b = knot(a, [0, -0.22, 0]);
+    part(b, stack([[0.03, 0.05, 0.05], [-0.02, 0.078, 0.078], [-0.08, 0.074, 0.074], [-0.125, 0.03, 0.03]], 9), o.paw ? skinOf(plain(o.paw)) : sk);
     return { a, b };
   });
-  // 머리
-  const head = new T.Group(); head.position.y = 0.52; hips.add(head);
-  const R = [[0, 0.07, 0.07, 0, 0.2], [0.04, 0.2, 0.2, 0, 0.16], [0.14, 0.38, 0.38, 0, 0.07], [0.28, 0.485, 0.48, 0, 0.01], [0.5, 0.52, 0.52], [0.72, 0.5, 0.51], [0.88, 0.38, 0.4], [0.98, 0.2, 0.22], [1.0, 0, 0]];
-  const skull = part(head, loft([...R].reverse(), 16, (x, y) => [x / 1.12 + 0.5, y / 1.02]), mat(face(skin, o.iris, 'open', 'smile')));
-  skull.receiveShadow = false; // 앞머리 그림자가 얼굴에 얼룩으로 지지 않게
-  const at = (y) => { for (let i = 0; i < R.length - 1; i += 1) if (y >= R[i][0] && y <= R[i + 1][0]) { const k = (y - R[i][0]) / (R[i + 1][0] - R[i][0]); return [1, 2, 4].map((q) => (R[i][q] || 0) + ((R[i + 1][q] || 0) - (R[i][q] || 0)) * k); } return [0.1, 0.1, 0.1]; };
-  const on = (deg, y, out = 1.1) => { const a = (deg * Math.PI) / 180, [rx, rz, cz] = at(Math.max(0, Math.min(1, y))); return [Math.sin(a) * (rx * out + 0.01), y, Math.cos(a) * (rz * out + 0.01) + cz * (y < 0.2 ? 0.4 : 1)]; };
-  // 머리통을 덮는 머리카락. 얼굴 쪽만 비움
-  const n = 20, rows = 6, P = [], U = [], I = [];
-  for (let j = 0; j <= rows; j += 1) for (let i = 0; i <= n; i += 1) {
-    const deg = (i / n) * 360 - 180, f = Math.abs(deg);
-    const low = f < 48 ? 0.74 : f < 70 ? 0.74 - ((f - 48) / 22) * 0.5 : 0.24 - ((f - 70) / 110) * (o.nape ?? 0.16);
-    const y = 1.07 - (1.07 - low) * Math.pow(j / rows, 0.8);
-    const a = (deg * Math.PI) / 180, [rx, rz, cz] = at(Math.max(0, Math.min(0.995, y / 1.07)));
-    const k = 1.1 + (j / rows) * (o.puff ?? 0.05);
-    P.push(Math.sin(a) * rx * k, y, Math.cos(a) * rz * k + cz * 0.5 - 0.01); U.push((i / n) * 3, 1 - j / rows);
-  }
-  for (let j = 0; j < rows; j += 1) for (let i = 0; i < n; i += 1) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
-  const cap = new T.BufferGeometry(); cap.setAttribute('position', new T.Float32BufferAttribute(P, 3)); cap.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); cap.setIndex(I); cap.computeVertexNormals();
-  part(head, cap, hm);
-  for (const [deg, len, w, sway = 0] of o.bangs) part(head, lock([[...on(deg * 0.55, 0.97, 1.09), w * 0.7], [...on(deg * 0.9, 0.86, 1.15), w], [...on(deg, 0.86 - len * 0.55, 1.17), w * 0.85], [...on(deg + sway, 0.86 - len, 1.12), 0.012]], 0.06), hm);
-  for (const [deg, y0, y1, w, out = 1.2] of o.sides || []) part(head, lock([[...on(deg, y0, 1.12), w * 0.8], [...on(deg, y0 + (y1 - y0) * 0.35, out), w], [...on(deg * 0.96, y0 + (y1 - y0) * 0.7, out * 1.02), w * 0.8], [...on(deg * 0.9, y1, out * 0.95), 0.015]], 0.08), hm);
-  const tails = [];
-  for (const t of o.tails || []) { const j = new T.Group(); j.position.set(...t.at); j.rotation.set(...(t.rot || [0, 0, 0])); head.add(j); part(j, loft(t.rings, 8, (x, y, z, u, v) => [u * 2, 1 - v]), hm); if (t.tie) part(j, loft([[0.05, 0.05, 0.05], [0.02, 0.1, 0.1], [-0.03, 0.1, 0.1], [-0.06, 0.05, 0.05]], 7), mat(cloth(t.tie))); tails.push(j); }
-  o.add?.({ head, hips, part, on, hm, cloth, arms });
-  return { g, hips, head, legs, arms, tails, skull, face: (e, m, x) => { skull.material.map = face(skin, o.iris, e, m, x); } };
+  const neck = knot(hips, [0, 0.42, 0]), head = knot(neck, [0, 0.47, 0]);
+  const skull = part(head, stack(Array.from({ length: 13 }, (_, i) => { const y = Math.cos((i / 12) * Math.PI) * HEAD[1], r = Math.max(0.001, (1 - (Math.abs(y) / HEAD[1]) ** P) ** (1 / P)), c = y < 0 ? 1 + y * 0.16 : 1; return [y, HEAD[0] * r * c, HEAD[2] * r * c]; }), 24, P, 0.35), skinOf(face(o)));
+  { const A = skull.geometry.attributes; for (let i = 0; i < A.uv.count; i += 1) A.uv.setXY(i, A.position.getX(i) / HEAD[0] / 2 + 0.5, A.position.getY(i) / HEAD[1] / 2 + 0.5); }
+  const sways = [];
+  let top = 0;
+  o.build({ head, hips, part, knot, arms, sway: (j, k = 0.1, w = 2.2, ax = 'z') => sways.push([j, j.rotation[ax], k, w, ax]) });
+  g.updateMatrixWorld(true);
+  g.traverse((x) => { const a = x.geometry?.attributes.position; if (a) for (let i = 0; i < a.count; i += 1) top = Math.max(top, new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(x.matrixWorld).y); });
+  return {
+    g, top, hips, head: neck, legs, arms, skull, base: BASE,
+    face: (e, m, x) => { skull.material.map = face(o, e, m, x); },
+    sway: (t) => sways.forEach(([j, r, k, w, ax], i) => { j.rotation[ax] = r + Math.sin(t * w + i * 0.9) * k; }),
+  };
 };

@@ -1,6 +1,7 @@
-/** 저해상도 3D 의 연장. 그림은 전부 점으로 찍고, 덩어리는 고리를 쌓아 만듦 */
+/** 3D 의 연장. 동네 그림은 점으로 찍고, 덩어리는 고리를 쌓아 만듦 */
 import * as T from './three.mjs';
 export { T };
+export const MIP = 1008; // 멀리서는 매끈하게 (LinearMipmapLinear)
 /** 점으로 찍는 그림. 크게 늘려도 뭉개지지 않음 */
 export const pix = (w, h, fn) => {
   const cv = document.createElement('canvas');
@@ -8,7 +9,7 @@ export const pix = (w, h, fn) => {
   const g = cv.getContext('2d');
   fn(g, (x, y, col, ww = 1, hh = 1) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); });
   const t = new T.CanvasTexture(cv);
-  t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false;
+  t.magFilter = T.NearestFilter; t.minFilter = MIP;
   t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
   return t;
 };
@@ -51,13 +52,13 @@ export const lock = (pts, bulge = 0.05) => {
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
   return g;
 };
-/** 작은 화면으로 그린 뒤 색 수를 줄이고 점을 섞음. 크기가 다른 화면 여럿을 한 장치로 */
+/** 크기가 다른 화면 여럿을 한 장치로. 화면은 원래 해상도 그대로, 낮은 해상도는 그림에만 */
 export class Screen {
   constructor() {
     this.r = new T.WebGLRenderer({ antialias: false });
     this.r.setPixelRatio(1);
     this.r.shadowMap.enabled = true;
-    this.r.shadowMap.type = T.BasicShadowMap;
+    this.r.shadowMap.type = 2; // 가장자리가 부드러운 그림자
     this.r.autoClear = true;
     this.t = null;
     this.q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
@@ -80,7 +81,7 @@ export class Screen {
       this.H = Math.max(h, this.H);
       this.r.setSize(this.W, this.H, false);
       this.t?.dispose();
-      this.t = new T.WebGLRenderTarget(this.W, this.H, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, type: T.HalfFloatType });
+      this.t = new T.WebGLRenderTarget(this.W, this.H, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, type: T.HalfFloatType, samples: 4 });
       this.q.material.uniforms.m.value = this.t.texture;
     }
     if (cam.aspect !== w / h) { cam.aspect = w / h; cam.updateProjectionMatrix(); }

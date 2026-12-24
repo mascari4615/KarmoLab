@@ -13,7 +13,7 @@ export class Ramen {
     const s = this.s = new T.Scene(); s.background = sky(); s.background.repeat.set(0.62, 0.86); s.background.offset.set(0.02, 0.3); const town = street(); town.position.set(-2.5, -0.35, -7.2); s.add(town); lights(s, 9);
     this.cast = [];
     const wood = mat(pix(64, 64, (g, d) => { d(0, 0, '#fbfbfd', 64, 64); for (let x = 0; x < 64; x += 8) d(x, 0, '#dfe2ec', 1, 64); d(0, 62, '#c8cddd', 64, 2); })); // 편의점 앞 하얀 탁자
-    const tb = mesh(new T.BoxGeometry(5.2, 0.1, 1.7), wood, [0, 0.8, 0.55]); s.add(tb);
+    const tb = mesh(new T.BoxGeometry(5.6, 0.1, 2.9), wood, [0, 0.8, -0.05]); s.add(tb);
     this.cups = [0, 1, 2].map((i) => {
       const g = new T.Group(); g.position.set((i - 1) * 1.08, 0.85, 0.62); s.add(g);
       const o = { g }; g.scale.set(1.04, 0.92, 1.04); const m = mat(cupTex(i));
@@ -37,7 +37,7 @@ export class Ramen {
   }
   /** lv 0~1.06, line, on/end/pts/since */
   set(t, cups, who = 0, mem = {}) {
-    const f = Math.floor(t * 15) / 15; let busy = -1, last = -1, lt = 9;
+    const f = t; let busy = -1, last = -1, lt = 9;
     cups.forEach((c, i) => {
       const o = this.cups[i], L = Math.min(1, c.lv), pour = c.on && !c.end, g = o.cv.getContext('2d'), dot = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
       if (pour) busy = i; if (c.end && c.since < lt) { lt = c.since; last = i; }
@@ -49,19 +49,34 @@ export class Ramen {
       if (c.end === 2) for (const [x, w, k] of [[4, 5, 1], [15, 4, 0.7], [27, 6, 0.9]]) { const l = Math.round(Math.min(1, c.since * 3) * 56 * k); dot(x, 0, '#f0793a', w, l); dot(x + 1, 0, '#ffc27a', 1, l - 2); } dot(35, 3, 'rgba(255,255,255,.55)', 2, 40); o.tx.needsUpdate = true;
       const yy = LV(L), r = 0.302 + 0.137 * yy - 0.02; o.top.position.y = Math.max(LV(0.36), yy) ; o.top.scale.setScalar(r);
       const down = c.on && (!c.end || c.since < 0.12) ? Math.min(1, (c.ago ?? 1) / 0.09) : 0; const kx = o.g.position.x - 0.34;
-      o.k.position.set(kx, 1.98 + (1 - down) * 1.6, 0.62); o.k.rotation.z = -0.75 * down + (pour ? Math.sin(f * 40) * 0.02 : 0); 
-      const yb = 0.85 + yy * 0.92, yt = 2.0; o.st.visible = pour; o.st.position.set(o.g.position.x + 0.02, (yb + yt) / 2, 0.62); o.st.scale.set(1 + Math.sin(f * 60) * 0.12, yt - yb, 1); o.st.material.map.offset.y = f * 4;
+      o.k.position.set(kx, 2.62 + (1 - down) * 1.2, 0.62); o.k.rotation.z = -0.75 * down + (pour ? Math.sin(f * 40) * 0.02 : 0); 
+      const yb = 0.85 + yy * 0.92, yt = 2.64; o.st.visible = pour; o.st.position.set(o.g.position.x + 0.02, (yb + yt) / 2, 0.62); o.st.scale.set(1 + Math.sin(f * 60) * 0.12, yt - yb, 1); o.st.material.map.offset.y = f * 4;
       o.puffs.forEach((p, k) => { const a = (f * 0.8 + k / 4) % 1; p.visible = L > 0.3; p.position.set(o.g.position.x + Math.sin(k * 2 + a * 5) * 0.16, 1.72 + a * 0.6, 0.62); p.scale.setScalar(0.08 + a * 0.13); p.material.opacity = 0.5 * (1 - a); });
       const over = c.end === 2; this.spill[i].visible = over; if (over) this.spill[i].scale.setScalar(Math.min(1, 0.4 + c.since * 2)); o.g.rotation.z = over && c.since < 0.5 ? Math.sin(f * 50) * 0.05 : 0; o.g.position.y = 0.85;
     });
-    this.cast.forEach((q) => { if (q) q.g.visible = false; }); const p = this.cast[who] ||= (() => { const q = person(CAST[who]); q.g.position.z = -0.75; this.s.add(q.g); return q; })(); p.g.visible = true; const look = busy >= 0 ? busy : last >= 0 && lt < 1.2 ? last : 1; const ease = (n, to, k) => (mem[n] = mem[n] === undefined || mem.t > t || t - mem.t > 0.3 ? to : to + (mem[n] - to) * Math.exp(-(t - mem.t) * k)); const gaze = ease('gaze', look - 1, 14);
-    const to = busy < 0 ? (look - 1) * 0.3 : [0.24, 0.44, -0.24][busy]; const px = ease('x', to, 12); mem.t = t; p.g.position.x = px; p.head.rotation.set(0.16, (gaze * 1.08 - px) * 0.45, -gaze * 0.06); p.g.position.y = 0.92 + (busy >= 0 ? Math.abs(Math.sin(f * 9)) * 0.03 : 0); p.g.rotation.set(0, 0, 0); p.arms[0].a.rotation.set(-0.7, 0, -0.35); p.arms[1].a.rotation.set(-0.7, 0, 0.35);
-    const c = last >= 0 ? cups[last] : null;
-    if (busy >= 0) p.face(cups[busy].lv > cups[busy].line - 0.16 ? 'wide' : 'open', cups[busy].lv > cups[busy].line - 0.16 ? 'o' : 'cat');
-    else if (!c || lt > 1.2) p.face('open', 'cat');
-    else if (c.end === 2) { p.face('ouch', 'wail', 'tear'); p.head.rotation.z = Math.sin(f * 30) * 0.08; p.arms[0].a.rotation.set(0, 0, -2.5); p.arms[1].a.rotation.set(0, 0, 2.5); }
-    else if (c.pts >= 90) { p.face('glad', 'grin'); p.g.position.y = 0.92 + Math.abs(Math.sin(lt * 11)) * 0.14; p.arms[0].a.rotation.set(0, 0, -2.6); p.arms[1].a.rotation.set(0, 0, 2.6); }
-    else if (c.pts >= 50) p.face('open', 'smile'); else p.face('flat', 'wavy', 'sweat');
+    // 붓는 사람. 탁자 위에 선 작은 사람이 주전자를 피해 뛰어다님
+    this.cast.forEach((q) => { if (q) q.g.visible = false; });
+    const p = this.cast[who] ||= (() => { const q = person(CAST[who]); q.g.position.z = -0.72; q.g.scale.setScalar(1.25); this.s.add(q.g); return q; })();
+    p.g.visible = true;
+    const look = busy >= 0 ? busy : last >= 0 && lt < 1.2 ? last : 1;
+    const ease = (n, to, k) => (mem[n] = mem[n] === undefined || mem.t > t || t - mem.t > 0.3 ? to : to + (mem[n] - to) * Math.exp(-(t - mem.t) * k));
+    const gaze = ease('gaze', look - 1, 14);
+    const to = busy < 0 ? (look - 1) * 0.3 : [0.34, 0.5, -0.42][busy];
+    const px = ease('x', to, 11), run = Math.min(1, Math.abs(to - px) * 4);
+    mem.t = t;
+    const both = (a) => { p.arms[0].a.rotation.set(0, 0, -a); p.arms[1].a.rotation.set(0, 0, a); };
+    p.g.position.set(px, 0.86 + Math.abs(Math.sin(t * 16)) * 0.07 * run + (busy >= 0 ? Math.abs(Math.sin(t * 9)) * 0.03 : 0), -0.72);
+    p.g.rotation.y = (to - px) * 0.5;
+    p.legs.forEach((l, k) => { l.a.rotation.x = Math.sin(t * 22 + k * Math.PI) * 0.7 * run; });
+    p.head.rotation.set(0.1, (gaze * 1.08 - px) * 0.32, -gaze * 0.05);
+    both(0.6); p.sway(t);
+    const c = last >= 0 ? cups[last] : null, near = busy >= 0 && cups[busy].lv > cups[busy].line - 0.16;
+    if (busy >= 0) { p.face(near ? 'wide' : 'open', near ? 'o' : 'smile'); if (near) both(1.5 + Math.sin(t * 30) * 0.12); }
+    else if (!c || lt > 1.2) p.face('open', 'smile');
+    else if (c.end === 2) { p.face('ouch', 'wail', 'tear'); p.head.rotation.z = Math.sin(t * 30) * 0.08; both(1.9 + Math.sin(t * 26) * 0.3); }
+    else if (c.pts >= 90) { p.face('glad', 'grin'); p.g.position.y = 0.86 + Math.abs(Math.sin(lt * 11)) * 0.2; both(2.1); }
+    else if (c.pts >= 50) p.face('open', 'smile');
+    else p.face('flat', 'wavy', 'sweat');
     this.cam.position.x = c?.end === 2 && lt < 0.35 ? Math.sin(f * 90) * 0.06 : 0;
   }
 }

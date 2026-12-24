@@ -2,7 +2,7 @@
 import { GAMES, fresh, flow, push } from './games.mjs';
 import { Party, HEARTS, ROUNDS, problem, ranking } from './party.mjs';
 import { scene, use, text, card, forget, FONT, INK, RED, WORKS, COMMON } from './draw.mjs';
-import { boot, ready3, failed3, drawTown, drawShot, dotOf } from './3d/stage.mjs';
+import { boot, ready3, failed3, drawTown, drawShot } from './3d/stage.mjs';
 import { art, ready, load } from './art.mjs';
 import { wake, doze, mute, fx, shout, music } from './sound.mjs';
 
@@ -40,7 +40,7 @@ let last = 0;
 const now = () => (local ? local.clock - local.from + Math.min(0.1, Math.max(0, clock() - last / 1000)) : clock() - began);
 
 // 글꼴은 글자 묶음마다 따로 내려받음. 캔버스가 처음 쓰는 글자가 다른 글꼴로 보이지 않게 쓸 글자를 전부 먼저 부름
-const LETTERS = '가각간갈값갔강같개거걸게결겹겼경고곧골곱구그근기긴김까깍깔깨깼껏꼴꽉꾼끄끊나날내넘넣녀년노놔누눌는늘늦니님다달담닷대더던데된두둘둬뒤뒷들등딱딸때떡또똑똥라락랑래랭러럭렀려렸로록룰르른를릇리린림링마막만말맞매맨머멈메면명모목몰무묵문물밑바박반받발밥방배백버번베벽보복볶볼봇봉부분불붓비빈빙빛빠빨빵뻥쁘사살삼상새색생서선셋소속손수순술숨숯스슬시식신실싹싼쏜씀아앉았앞애액얀양어억엄없에연였영오와완왔외왼우운원웠위유육으은음의이인일임있자작재적점접젓정제져조졸주준줍중증지진집짝쪽찌찰찼창처천쳤초총추춘춰치친칠침컵켜켠쿵크큼탕택터투튀트튼틀파판팔페편품피하한할해했홍활흐흰히힌힘0123456789.,!?:/()m';
+const LETTERS = '!(),./0123456789:?m가각간갈값갔강같개거걸게결겹겼경고곧골곱구그근기긴김까깍깔깨깼껏꼴꽉꾼끄끊나날내넘넣녀년노놔누눌는늘늦니님다달담닷대더던데된두둘둬뒤뒷들등딱딸때떡또똑똥라락랑래랭러럭렀려렸로록룰르른를릇리린림링마막만말맞매맨머먹멈메면명모목몰무묵문물밑바박반받발밥방배백버번베벽병보복볶볼봇봉부분불붓비빈빙빛빠빨빵뻥쁘사살삼상새색생서선셋소속손수순술숨숯스슬시식신실싹싼쏜씀아앉았앞애액얀양어억엄없에여연였영오와완왔외왼우운원웠위유육으은음의이인일임있자작재적점접젓정제져조졸주준줍중증지진집짝쪽찌찰찼창처천쳤초총추춘춰치친칠침컵켜켠쿵크큼탕택터투튀트튼틀파판팔페편품피하한할해했홍활흐흰히힌힘';
 const font = (s) => { for (const w of [700, 900]) document.fonts?.load(`${w} 40px 'Gothic A1'`, s).catch(() => {}); };
 font(LETTERS);
 window.arcadeFont = () => { font(LETTERS); document.fonts?.load("900 40px 'Gothic A1'", LETTERS).then(forget, () => {}); }; // 글꼴이 늦게 오면 그때 한 번 더
@@ -631,9 +631,9 @@ function result(t) {
     c.rotate(swing);
     c.translate(-r.ox - r.ow * 0.12, -r.oy + (out && late1 ? 6 : 0));
     picture(q, r, g.dur);
-    if (out && late1) card('꼴찌', r.x + r.w / 2, r.y + r.w * 0.36, r.w * 0.2, { col: RED, rot: -0.12, z: 1 + Math.max(0, 0.1 - late1) * 8 });
+    if (out && late1) card('꼴찌', r.x + r.w * 0.22, r.y + r.w * 0.1, r.w * 0.17, { col: RED, rot: -0.12, z: 1 + Math.max(0, 0.1 - late1) * 8 });
     c.restore();
-    if (!rank[i] && pts > 0) card('1등', r.x + r.w / 2, r.y + r.w * 0.36, Math.max(14, r.w * 0.2), { z: 1 + Math.max(0, 0.1 - a) * 5 });
+    if (!rank[i] && pts > 0) card('1등', r.x + r.w * 0.2, r.y + r.w * 0.1, Math.max(14, r.w * 0.18), { z: 1 + Math.max(0, 0.1 - a) * 5 });
     const y = under(spots, r) + 17 + (out && late1 ? r.ow * 0.12 : 0);
     const px = Math.max(13, Math.min(19, cw * 0.085));
     text(`${rank[i] + 1}  ${q.name}`, r.ox + 2, y, px, q.id === me ? '#ffd84a' : '#fff', 'left', 900, r.ow - 4);
@@ -657,9 +657,10 @@ function podium(t) {
   if (!rank.length) return;
   hall();
   const n = rank.length;
-  const at = [[0, 0.8, 1.2], [-1.3, 0.5, 1.2], [1.3, 0.3, 1.2], [2.55, 0, 1.3], [-2.6, 0, 1.1], [-3.4, 0, 0.1], [3.4, 0, 0.1], [2.2, 0, -0.3]];
-  const who = rank.map((q, i) => ({ i: q.food, x: at[i][0], y: at[i][1], z: at[i][2], r: -at[i][0] * 0.1, pose: i === 0 ? 'cheer' : i === n - 1 ? 'cry' : i < 3 ? 'glad' : 'dull' }));
-  if (ready3()) drawTown(c, W, H, D, who, tall() ? [0, 2, 12.5, 0, -0.2, 0, 42] : [1.75, 1.9, 11, 1.75, 1.72, 0, 33], t, { steps: true });
+  const at = [[0, 0.8, 1.2], [-1.62, 0.5, 1.2], [1.62, 0.3, 1.2], [-3.1, 0, 1.9], [-2.6, 0, -0.7], [2.5, 0, -0.7], [-0.85, 0, -0.9], [0.85, 0, -0.9]];
+  const cry = [2.95, 0, 2.3]; // 꼴찌는 앞에서 욺
+  const who = rank.map((q, i) => [q, i, !tall() && i > 2 && i === n - 1 ? cry : at[i]]).map(([q, i, p]) => ({ i: q.food, x: p[0], y: p[1], z: p[2], r: -p[0] * 0.1, pose: i === 0 ? 'cheer' : i === n - 1 ? 'cry' : i < 3 ? 'glad' : 'dull' }));
+  if (ready3()) drawTown(c, W, H, D, who, tall() ? [0, 2.6, 15.4, 0, -0.5, 0, 42] : [2.2, 2.3, 12, 2.2, 1.75, 0, 33], t, { steps: true });
   const area = H - 84; // 아래는 '한 판 더' 자리
   const lineH = Math.min(58, (tall() ? area * 0.44 : area - 90) / (n + 0.4));
   const two = lineH > 33; // 이름 밑에 왜 그 등수인지
@@ -692,7 +693,7 @@ function lobby() {
   const who = v.p.map((q, i) => {
     const row = Math.floor(i / cols);
     const k = row === rows - 1 ? n - row * cols : cols;
-    return { i: q.food, x: ((i % cols) - (k - 1) / 2) * 1.5 + (tall() ? 0 : 0.2), z: 2.2 - row * 1.9, y: 0, r: 0, pose: q.id === me ? 'wave' : i % 3 === 1 ? 'glad' : i % 3 === 2 ? 'dull' : 'idle' };
+    return { i: q.food, x: ((i % cols) - (k - 1) / 2) * 1.85 + (tall() ? 0 : 0.2), z: 2.2 - row * 1.9, y: 0, r: 0, pose: q.id === me ? 'wave' : i % 3 === 1 ? 'glad' : i % 3 === 2 ? 'dull' : 'idle' };
   });
   const cam = tall() ? [0, 3.1, 12.5, 0, 2.1, 0, 38] : [0.2, 2.9, 10.4, 0.2, 2.0, 0, 33];
   const tag = ready3() ? drawTown(c, W, H, D, who, cam, last / 1000) : [];
@@ -700,12 +701,12 @@ function lobby() {
   v.p.forEach((q, i) => { if (tag[i]) text(q.name, tag[i][0], tag[i][1] - 6, 16, q.id === me ? '#ffd84a' : '#fff', 'center', 900, W / cols - 6); });
 }
 /** 첫 화면. 편의점 앞에 모인 넷 */
-const FRONT = [{ i: 3, x: -1.95, z: 0.9, r: 0.3, pose: 'dull' }, { i: 1, x: -0.62, z: 0.55, r: 0.14, pose: 'glad' }, { i: 0, x: 0.78, z: 1.1, r: -0.1, pose: 'wave' }, { i: 2, x: 2.2, z: 0.6, r: -0.3, pose: 'idle' }];
-const FRONT2 = [{ i: 3, x: -1.35, z: -0.35, r: 0.3, pose: 'dull' }, { i: 1, x: 0.15, z: -0.5, r: 0.05, pose: 'glad' }, { i: 2, x: 1.5, z: -0.2, r: -0.3, pose: 'idle' }, { i: 0, x: -0.55, z: 1.5, r: 0.12, pose: 'wave' }, { i: 5, x: 0.85, z: 1.45, r: -0.15, pose: 'idle' }];
+const FRONT = [{ i: 5, x: -2.95, z: 0.1, r: 0.3, pose: 'idle' }, { i: 1, x: -1.4, z: 0.75, r: 0.18, pose: 'glad' }, { i: 7, x: 0.25, z: 1.35, r: 0, pose: 'wave' }, { i: 2, x: 1.9, z: 0.75, r: -0.18, pose: 'idle' }, { i: 0, x: 3.65, z: 0.1, r: -0.3, pose: 'idle' }];
+const FRONT2 = [{ i: 5, x: -1.58, z: -0.6, r: 0.2, pose: 'idle' }, { i: 0, x: 0, z: -0.9, r: 0, pose: 'idle', s: 0.96 }, { i: 2, x: 1.58, z: -0.6, r: -0.2, pose: 'idle' }, { i: 1, x: -0.86, z: 2.5, r: 0.1, pose: 'glad' }, { i: 7, x: 0.86, z: 2.6, r: -0.1, pose: 'wave' }];
 function front(t) {
   hall();
   const low = H < 480; // 눕힌 폰. 버튼이 높이를 많이 먹어서 사람을 위로
-  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 1.7, 12.6, 0, 2.15, 0, 37] : low ? [0.25, 1.9, 11.6, 0.25, 1.35, 0, 37] : [0.25, 1.7, 11.2, 0.25, 2.3, 0, 34], calm ? 0 : t);
+  if (ready3()) drawTown(c, W, H, D, tall() ? FRONT2 : FRONT, tall() ? [0, 4.3, 14, 0, 1.95, 0, 37] : low ? [0.35, 1.9, 11.2, 0.35, 1.2, 0, 37] : [0.35, 1.9, 9.9, 0.35, 2.0, 0, 35], calm ? 0 : t);
   const px = tall() ? Math.min(W * 0.27, H * 0.16) : Math.min(W * 0.115, H * 0.2);
   card('오락실', W / 2, tall() ? H * 0.16 : low ? px * 0.72 : H * 0.145, px, { col: '#ffd84a' });
 }
