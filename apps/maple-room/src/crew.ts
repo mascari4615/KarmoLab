@@ -65,12 +65,14 @@ export interface CrewPerson {
   medals: Record<GameId, number>;
   /** 뭐라도 한 날 수 */
   active: number;
-  /** 오래된 날부터. maple = 그날 방 최고 대비 0~1 (안 오름 0, 모름 null), tft, lol = 판 수, steam = 분 */
-  days: Array<{ d: string; maple: number | null; tft: number; lol: number; steam: number }>;
+  /** 오래된 날부터. maple = 그날 방 최고 대비 0~1 (안 오름 0, 모름 null), tft, lol = 판 수, steam = 분, loa = 오른 아이템 레벨 */
+  days: Array<{ d: string; maple: number | null; tft: number; lol: number; steam: number; loa: number }>;
   tft: { games: number; avg: number | null; top4: number; firsts: number } | null;
   lol: { games: number; wins: number; kda: number } | null;
   /** 7일 동안 한 스팀 (분). 스팀 계정이 없으면 null */
   steam: number | null;
+  /** 7일 동안 오른 로스트아크 아이템 레벨 (캐릭터마다 더함). 캐릭터가 없으면 null */
+  loa: number | null;
   /** 7일 동안 번 경험치 (억) */
   exp: number | null;
 }
@@ -239,8 +241,18 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
       for (const [app, min] of Object.entries(g)) day.set(app, (day.get(app) ?? 0) + min);
       steam.set(d, day);
     }
+    // 날짜 -> 오른 아이템 레벨. 앞선 최고를 넘은 만큼, 바로 앞 기록이 7일 안일 때만 (public/js/loa-view.js loaWeek 와 같음)
+    const honed = new Map<string, number>();
+    for (const m of mine) if (m.game === 'loa') {
+      let best = Infinity, last = '';
+      for (const p of [...m.series].sort((a, b) => a.d.localeCompare(b.d))) {
+        if (p.d >= from && p.d <= to && last >= addDays(from, -1) && p.lv > best) honed.set(p.d, Math.round(((honed.get(p.d) ?? 0) + p.lv - best) * 100) / 100);
+        best = last ? Math.max(best, p.lv) : p.lv;
+        last = p.d;
+      }
+    }
     const minutes = (d: string) => [...(steam.get(d)?.values() ?? [])].reduce((a, b) => a + b, 0);
-    return { id, name, mine, maples, racing, gains, games: [...games.values()].sort((a, b) => a.at - b.at), lol: [...lol.values()].sort((a, b) => a.at - b.at), steam, minutes, medals: { maple: 0, tft: 0, lol: 0, steam: 0 } };
+    return { id, name, mine, maples, racing, gains, games: [...games.values()].sort((a, b) => a.at - b.at), lol: [...lol.values()].sort((a, b) => a.at - b.at), steam, minutes, honed, medals: { maple: 0, tft: 0, lol: 0, steam: 0, loa: 0 } };
   });
   type Row = (typeof rows)[number];
   const news: CrewNews[] = [];
@@ -391,15 +403,16 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
   const people: CrewPerson[] = rows.map((r) => {
     const days = dates.map((d) => {
       const g = r.gains.get(d), most = best.get(d)!;
-      return { d, maple: g === undefined ? null : most > 0 ? g / most : 0, tft: r.games.filter((x) => kstDate(x.at) === d).length, lol: r.lol.filter((x) => kstDate(x.at) === d).length, steam: r.minutes(d) };
+      return { d, maple: g === undefined ? null : most > 0 ? g / most : 0, tft: r.games.filter((x) => kstDate(x.at) === d).length, lol: r.lol.filter((x) => kstDate(x.at) === d).length, steam: r.minutes(d), loa: r.honed.get(d) ?? 0 };
     });
     const p = r.games.filter(eight).map((g) => g.p);
     return {
       id: r.id, name: r.name, members: r.mine.map((m) => m.id), medals: r.medals, days,
-      active: days.filter((x) => x.tft > 0 || x.lol > 0 || x.steam >= STEAM_LEAST || (x.maple ?? 0) > 0).length,
+      active: days.filter((x) => x.tft > 0 || x.lol > 0 || x.steam >= STEAM_LEAST || x.loa > 0 || (x.maple ?? 0) > 0).length,
       tft: r.games.length ? { games: r.games.length, avg: p.length ? avg(p) : null, top4: p.filter((x) => x <= 4).length, firsts: p.filter((x) => x === 1).length } : null,
       lol: r.lol.length ? { games: r.lol.length, wins: r.lol.filter((g) => g.w).length, kda: kda(r.lol) } : null,
       steam: r.mine.some((m) => m.steam && !m.steam.hidden) ? days.reduce((n, x) => n + x.steam, 0) : null,
+      loa: r.mine.some((m) => m.game === 'loa') ? Math.round(days.reduce((n, x) => n + x.loa, 0) * 100) / 100 : null,
       exp: r.gains.size ? [...r.gains.values()].reduce((a, b) => a + b, 0) : null,
     };
   });

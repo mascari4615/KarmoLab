@@ -1,5 +1,5 @@
 /**
- * 게임 API 키 (NEXON_API_KEY, RIOT_API_KEY = 롤토체스, RIOT_LOL_API_KEY = 롤, STEAM_API_KEY) 를 읽는 한 자리
+ * 게임 API 키 (NEXON_API_KEY, RIOT_API_KEY = 롤토체스, RIOT_LOL_API_KEY = 롤, STEAM_API_KEY, LOSTARK_API_KEY) 를 읽는 한 자리
  * - 운영 (Windows, NODE_ENV=production): Dash 머신 방, Mois2, 환경 변수 칸이 쓰는 기계 범위 환경 변수를 직접 읽음.
  *   서비스의 process.env 는 켤 때 환경 그대로라 새 값을 못 봄. 그래서 레지스트리를 주기로 다시 읽어 재시작 없이 바꿈
  * - 그 밖 (개발, 시험): process.env 그대로
@@ -10,7 +10,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 
-export const KEY_NAMES = ['NEXON_API_KEY', 'RIOT_API_KEY', 'RIOT_LOL_API_KEY', 'STEAM_API_KEY'] as const;
+export const KEY_NAMES = ['NEXON_API_KEY', 'RIOT_API_KEY', 'RIOT_LOL_API_KEY', 'STEAM_API_KEY', 'LOSTARK_API_KEY'] as const;
 export type KeyName = (typeof KEY_NAMES)[number];
 export type KeyEnv = Record<string, string | undefined>;
 
@@ -120,8 +120,8 @@ export class MachineKeys {
       if (got === 'failed') {
         note = '기계 환경 변수를 못 읽음';
       } else {
-        // 머리글에 그대로 들어가는 값이라 공백 없는 ASCII 만
-        const ok = got.value !== null && /^[\x21-\x7e]{1,300}$/.test(got.value);
+        // 머리글에 그대로 들어가는 값이라 공백 없는 ASCII 만. 로스트아크 키는 긴 JWT
+        const ok = got.value !== null && /^[\x21-\x7e]{1,2000}$/.test(got.value);
         machine!.set(name, ok ? got.value : null);
         const using = dashKey(name) ? 'Dash 값' : apiKey(name) ? '배포 값' : '키 없음';
         note = got.value !== null && !ok ? `Dash 값의 모양이 이상해 안 씀, ${using}` : ok && !dashKey(name) ? `Dash 값을 원본이 거절함, ${using}` : using;

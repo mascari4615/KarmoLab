@@ -79,7 +79,7 @@ describe('maple adapter', () => {
 
 describe('game registry', () => {
   it('메이플은 늘 열림, TFT 는 환경에 따라 (키 없으면 닫힘)', () => {
-    assert.deepEqual(gameIds(), ['maple', 'tft', 'lol', 'steam']);
+    assert.deepEqual(gameIds(), ['maple', 'tft', 'lol', 'steam', 'loa']);
     assert.equal(DEFAULT_GAME, 'maple');
     assert.equal(isAvailableGame('maple'), true);
     assert.equal(isAvailableGame('tft'), false);
@@ -91,7 +91,7 @@ describe('game registry', () => {
     assert.equal(isAvailableGame('tft', { RIOT_API_KEY: '  ' }), false);
     assert.equal(isAvailableGame('tft', { TFT_FIXTURES: '0' }), false);
     // 롤은 롤토체스 키로 열리지 않음 (라이엇은 앱마다 키가 다름)
-    assert.deepEqual([isAvailableGame('lol', { RIOT_API_KEY: 'x' }), isAvailableGame('lol', { RIOT_LOL_API_KEY: 'x' }), isAvailableGame('steam', { STEAM_API_KEY: 'x' })], [false, true, true]);
+    assert.deepEqual([isAvailableGame('lol', { RIOT_API_KEY: 'x' }), isAvailableGame('lol', { RIOT_LOL_API_KEY: 'x' }), isAvailableGame('steam', { STEAM_API_KEY: 'x' }), isAvailableGame('loa', { STEAM_API_KEY: 'x' }), isAvailableGame('loa', { LOSTARK_API_KEY: 'x' })], [false, true, true, false, true]);
   });
 
   it('getAdapter: 열린 게임은 어댑터, 아니면 game_unavailable', () => {
@@ -107,6 +107,7 @@ describe('game registry', () => {
       { id: 'tft', name: '전략적 팀 전투', available: false, reason: 'no_key' },
       { id: 'lol', name: '롤', available: false, reason: 'no_key' },
       { id: 'steam', name: '스팀', available: false, reason: 'no_key' },
+      { id: 'loa', name: '로스트아크', available: false, reason: 'no_key' },
     ]);
     assert.equal(gameList({ TFT_FIXTURES: '1' })[1].available, true);
     assert.equal('reason' in gameList({ RIOT_API_KEY: 'k' })[1], false);
@@ -168,6 +169,7 @@ describe('POST /api/rooms game, GET /api/games', () => {
         { id: 'tft', name: '전략적 팀 전투', available: false, reason: 'no_key' },
         { id: 'lol', name: '롤', available: false, reason: 'no_key' },
         { id: 'steam', name: '스팀', available: false, reason: 'no_key' },
+        { id: 'loa', name: '로스트아크', available: false, reason: 'no_key' },
       ]);
       assert.equal((await fetch(`${base}/api/games`, { method: 'POST' })).status, 405);
     });

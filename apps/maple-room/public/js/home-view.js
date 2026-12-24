@@ -38,7 +38,7 @@ export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em
 export function emptyHome(game) {
   const rows = [1, 2, 3].map((i) => `<div class="h-fr ghost"><i>${i}</i><span class="h-ph"></span><span class="h-bars"><u></u><u></u></span></div>`).join('');
   return `<div class="h-hero none"><div class="h-in"><div class="h-rank" aria-hidden="true">${rows}</div>`
-    + `<p class="h-say">${state.room.canEdit ? addBlocked(state.room, game) || `${game === 'steam' ? '스팀 프로필 주소를' : game === 'maple' ? '닉네임을' : 'Riot ID를'} 넣으면 순위 시작` : '아직 친구 없음'}</p></div></div>`;
+    + `<p class="h-say">${state.room.canEdit ? addBlocked(state.room, game) || `${game === 'steam' ? '스팀 프로필 주소를' : game === 'maple' ? '닉네임을' : game === 'loa' ? '캐릭터 이름을' : 'Riot ID를'} 넣으면 순위 시작` : '아직 친구 없음'}</p></div></div>`;
 }
 
 // ---- 롤토체스 ----

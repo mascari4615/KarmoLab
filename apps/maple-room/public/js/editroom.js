@@ -6,7 +6,7 @@ import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
 let box = null, note = '', good = false, busy = false;
-const GAMES = ['maple', 'tft', 'lol', 'steam'];
+const GAMES = ['maple', 'tft', 'lol', 'steam', 'loa'];
 
 /** 지금 권한 한 줄. login = 로그인 단추를 같이. linked 는 서버가 로그인 상태일 때만 보냄 (켜 둔 사이 풀린 로그인도 알아봄) */
 export function standing(room, name, hasKey) {

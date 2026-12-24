@@ -11,6 +11,7 @@ import { createTftAdapter } from './tft.ts';
 import { tftMode, type TftDeps, type TftEnv } from './tft-runtime.ts';
 import { apiKey } from '../api-keys.ts';
 import { LOL_KEY } from './lol.ts';
+import { LOA_KEY } from './loa.ts';
 import { STEAM_KEY } from './steam.ts';
 
 /** 어댑터를 만들 재료. 게임이 늘면 여기에 클라이언트가 늘어남 */
@@ -36,10 +37,14 @@ export const GAMES: Record<GameId, GameEntry> = {
       return createTftAdapter(deps.tft);
     },
   },
-  // 롤과 스팀의 어댑터는 저장소가 만듦 (store.ts playAdapter)
+  // 롤, 스팀, 로스트아크의 어댑터는 저장소가 만듦 (store.ts playAdapter)
   lol: { name: '롤', status: 'env' },
   steam: { name: '스팀', status: 'env' },
+  loa: { name: '로스트아크', status: 'env' },
 };
+
+/** 키 하나로 열리는 게임 */
+const KEY_OF = { lol: LOL_KEY, steam: STEAM_KEY, loa: LOA_KEY } as const;
 
 export const DEFAULT_GAME: GameId = 'maple';
 
@@ -52,7 +57,7 @@ export function isAvailableGame(id: unknown, env: TftEnv = process.env): id is G
   const status = GAMES[id as GameId].status;
   if (status === 'available') return true;
   if (status !== 'env') return false;
-  return id === 'tft' ? tftMode(env) !== null : apiKey(id === 'lol' ? LOL_KEY : STEAM_KEY, env) !== null;
+  return id === 'tft' ? tftMode(env) !== null : apiKey(KEY_OF[id as keyof typeof KEY_OF], env) !== null;
 }
 
 /** 닫힌 이유. 열려 있으면 null */

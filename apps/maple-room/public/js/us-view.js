@@ -133,6 +133,7 @@ const COLS = [
   { k: 'win', name: '롤 승', val: (p) => p.lol?.wins ?? null, txt: (p) => `${p.lol.wins}승` },
   { k: 'kda', name: 'KDA', val: (p) => p.lol?.kda ?? null, txt: (p) => round1(p.lol.kda) },
   { k: 'steam', name: '스팀', val: (p) => p.steam ?? null, txt: (p) => hours(p.steam) },
+  { k: 'loa', name: '로아 레벨', val: (p) => p.loa ?? null, txt: (p) => (p.loa ? `+${p.loa}` : '0') },
 ];
 const fill = (n, full) => (n ? round1(Math.min(1, 0.35 + n / full)) : 0);
 /** 줄마다 [칸 모양, 이름, 0~1 값, 말] */
@@ -141,6 +142,7 @@ const LANES = {
   tft: ['t', (x) => fill(x.tft, 10), (x) => `롤토체스 ${x.tft}판`],
   lol: ['l', (x) => fill(x.lol, 10), (x) => `롤 ${x.lol}판`],
   steam: ['s', (x) => fill(x.steam, 240), (x) => `스팀 ${hours(x.steam)}`],
+  loa: ['o', (x) => fill(x.loa, 20), (x) => `로아 +${x.loa}`],
 };
 /** 방이 하는 게임만 줄로 */
 const lanesOf = (d) => Object.keys(LANES).filter((g) => Object.values(d.members).some((m) => m.game === g));

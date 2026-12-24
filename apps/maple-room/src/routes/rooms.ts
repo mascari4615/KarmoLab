@@ -56,10 +56,15 @@ interface TftGate {
   needsLogin?: true;
 }
 
+/** 체형이 작아 머리가 낮은 로스트아크 직업 */
+const LOA_SMALL = new Set(['도화가', '기상술사', '환수사']);
+/** 그림 종류 = 화면이 자르는 법. 스팀은 사진, 로스트아크는 전신 그림 (posek = 작은 체형) */
+export const imageKind = (m: Member) => (m.steamId ? 'icon' : memberGame(m) === 'loa' ? (LOA_SMALL.has(m.cls) ? 'posek' : 'pose') : 'char');
+
 /** 화면에 내보내는 멤버 필드만. ocid 와 그 앞 12자, 못 받은 날짜 목록은 서버 전용. id 는 무작위 공개 id */
 function publicMember(m: Member, store: MapleRoomStore, home: TftHome | null) {
   // 메이플 = 넥슨 캐릭터 그림, TFT = Data Dragon 프로필 아이콘. 둘 다 같은 출처 대리 경로로만
-  const image = registerImage(m.image, m.steamId ? 'icon' : 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
+  const image = registerImage(m.image, imageKind(m)) ?? registerImage(store.profileIconUrlOf(m), 'icon');
   return {
     id: publicId(m),
     name: m.name,
@@ -147,6 +152,9 @@ function steamView(members: Member[], store: MapleRoomStore) {
   return { ...home, feats: { recent: feats.recent.map((f) => withIcon(f, featIcon(f))), rare: feats.rare.map((f) => withIcon(f, featIcon(f))) }, games, art };
 }
 
+/** 로스트아크 화면 재료. 아이템 레벨과 전투력은 멤버의 하루 점에 있음 */
+const loaView = (members: Member[]) => ({ people: Object.fromEntries(members.map((m) => [publicId(m), m.loa ?? { exp: 0, roster: [] }])) });
+
 /** 사람 묶음 (보이는 멤버 둘 이상만). 편집하거나 로그인했으면 모든 게임의 멤버도 (묶기, 빼기, 나 고르기) */
 function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean, mine: ReturnType<typeof mineOf> | null) {
   const shown = room.members.filter((m) => !m.hidden);
@@ -192,7 +200,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
     ...(home ? { tft: tftView(home, shown, store) } : {}),
-    ...(game === 'lol' ? { lol: lolView(shown, store) } : steam ? { steam } : {}),
+    ...(game === 'lol' ? { lol: lolView(shown, store) } : steam ? { steam } : game === 'loa' ? { loa: loaView(shown) } : {}),
     ...peopleView(full, store, canEdit, mine),
     members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };

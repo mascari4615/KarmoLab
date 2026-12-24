@@ -15,7 +15,7 @@ const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const g = (await import(pathToFileURL(path.join(pub, 'js', 'games.js')).href)) as any;
 const x = (await import(pathToFileURL(path.join(pub, 'js', 'extlink.js')).href)) as any;
 
-const HOSTS: Record<string, string> = { maple: 'maplescouter.com', tft: 'lolchess.gg', lol: 'www.op.gg', steam: 'steamcommunity.com' };
+const HOSTS: Record<string, string> = { maple: 'maplescouter.com', tft: 'lolchess.gg', lol: 'www.op.gg', steam: 'steamcommunity.com', loa: 'lostark.game.onstove.com' };
 
 describe('externalProfile 주소', () => {
   it('메이플: 스카우터 닉네임 주소, 한글은 퍼센트 인코딩', () => {

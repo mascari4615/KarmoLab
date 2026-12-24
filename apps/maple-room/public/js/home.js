@@ -8,6 +8,7 @@ import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
 import { lolHome } from './lol-view.js';
 import { steamHome } from './steam-view.js';
+import { loaHome } from './loa-view.js';
 import { allPage, nav } from './all-view.js';
 import { usHome } from './us-view.js';
 import { crew, usClick, usSubmit } from './us.js';
@@ -66,7 +67,7 @@ function paint() {
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
   const known = code() ? knowOf(us ? '' : game) : null;
   ui.know = known && { ...known, self: selfOf() };
-  const drawBody = () => (us ? usHome(d, ui, undefined, new Set(marked.length ? marked : Object.values(myIds()))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
+  const drawBody = () => (us ? usHome(d, ui, undefined, new Set(marked.length ? marked : Object.values(myIds()))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
   const mine = us ? '' : myIds()[game] ?? '', body = drawAs(mine, drawBody);
   const control = us || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
   document.body.dataset.game = game;

@@ -31,6 +31,7 @@ npm run typecheck
 | `RIOT_API_KEY`, `RIOT_DAILY_CAP`, `TFT_FIXTURES` | 없음, `10000`, 없음 | TFT 방. 자세히는 아래 게임 이음새 절의 TFT |
 | `RIOT_LOL_API_KEY` | 없음 | 롤. 롤 앱의 키 (롤토체스 키와 다름, 식별값도 앱마다 다름) |
 | `STEAM_API_KEY` | 없음 | 스팀 Web API 키 |
+| `LOSTARK_API_KEY` | 없음 | 로스트아크 Open API 키 (JWT 한 줄, `bearer` 없이) |
 | `PORT` | `4630` | 4620 은 런처 컴패니언 서버 몫 |
 | `HOST` | `127.0.0.1` | 외부 공개는 터널이나 리버스 프록시 뒤에서. 루프백일 때만 `CF-Connecting-IP` 를 믿음 |
 
@@ -51,7 +52,7 @@ npm run typecheck
 - 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
 - 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`, `MAPLE_ROOM_MAX_ROOMS`
 - 비밀: 저장소 secret `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고). `NEXON_API_KEY` 는 Dash 로 옮기는 동안만 남은 예비. 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
-- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY`, `RIOT_LOL_API_KEY`, `STEAM_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
+- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY`, `RIOT_LOL_API_KEY`, `STEAM_API_KEY`, `LOSTARK_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
   - 서비스 로그에 `NEXON_API_KEY: Dash 값`, `배포 값`, `키 없음` 중 하나만 남음 (값은 안 남김). 못 읽은 때는 쓰던 키를 유지
   - Riot 은 Dash 값만 씀. 넥슨만 Dash 값이 없거나 넥슨이 그 값을 거절하면 (`OPENAPI00005`) 배포 값으로 돌아감. 옮기기가 끝나면 `DEPLOY_FALLBACK`, 워크플로의 `NEXON_API_KEY`, `src/api-keys.test.ts` 의 넥슨 배포 값 시험 둘을 같이 지움
   - 기계 범위 환경 변수라 그 PC 의 다른 프로그램도 평문으로 읽을 수 있음
@@ -519,8 +520,15 @@ npm run typecheck
     - 업적: 갱신 뒤 `fillPlay` 가 게임 하나씩 (시간이 바뀐 게임만 다시. 실패한 게임은 다음 갱신에). 딴 날은 GetPlayerAchievements, 비율과 그림은 GetTopAchievementsForGames. 뒤의 것은 비공개인 사람 것도 오므로, 앞의 것이 비공개라고 답하면 그 사람 업적은 안 받고 지움 (`SteamLog.shut`. 화면이 공개로 바꾸는 법을 안내, `steam-view.js openHelp`)
     - 상점 (`src/games/steam-shop.ts`, 키 없음, `steam-shop.json`): 여럿이 하는 게임인가, 정가와 할인가, 분류, 그림 주소. 하루마다 다시. 새 게임의 그림은 해시 폴더에 있어 상점이 알려 준 주소라야 나옴
     - 총 플레이 시간만 비공개인 사람 (게임은 있는데 시간이 모두 0) 은 안 켠 게임을 안 셈
-  - 두 게임은 첫 화면 한 쪽 (`games.js isOnePage`). 방을 열 때 30분이 지났으면 다시 받음 (`PLAY_REFRESH_MS`), 게임마다 하루 `PLAY_DAILY_CALLS`
-  - 「우리」: 롤 메달 = 그날 KDA (2판부터), 스팀 메달 = 그날 한 시간 (30분부터)
+  - 롤, 스팀, 로스트아크는 첫 화면 한 쪽 (`games.js isOnePage`). 방을 열 때 30분이 지났으면 다시 받음 (`PLAY_REFRESH_MS`), 게임마다 하루 `PLAY_DAILY_CALLS`
+  - 「우리」: 롤 메달 = 그날 KDA (2판부터), 스팀 메달 = 그날 한 시간 (30분부터). 로스트아크는 메달과 소식 없이 오른 레벨 칸만
+- 로스트아크 (`src/games/loa.ts`, 화면 `js/loa-view.js`, 길은 롤과 스팀과 같은 `play.ts`). 공식 API 의 profiles 와 siblings, 추가 3번, 갱신 2번 호출. 편집 링크면 누구나 추가
+  - 하루 점: `lv` = 아이템 레벨 (소수 둘째 자리), `power` = 전투력. 하루는 새벽 6시에 바뀜 (`store.ts loaDay`). 지난 날은 못 받아 추가한 날부터 쌓임
+  - 신원은 캐릭터 이름 (바뀌지 않는 식별값을 안 줌). 이름을 바꾸면 갱신 실패로 보이고 새 이름으로 다시 넣어야 함 (기록은 새로 시작). 원정대 레벨이 줄었거나 다른 캐릭터가 하나도 안 겹치면 남이 그 이름을 가져간 것으로 보고 안 섞음
+  - 오른 레벨은 앞선 최고를 넘은 만큼 (장비를 바꿔 낮아졌다 돌아온 것은 안 셈). 첫 화면과 「우리」가 같은 규칙
+  - 키 하나에 1분 100번이라 몰아서 30번, 그 뒤는 1초에 하나. 점검 중 (503) 과 한도 (429) 는 잠깐 실패
+  - 그림은 `cdn-lostark.game.onstove.com` 의 전신 그림 한 장 (612x708, 대리 종류 `pose`, 작은 체형 직업은 `posek`). 얼굴 원은 `css/app.css` 가 머리 자리만 자름. 오래 안 쓴 캐릭터는 그림이 없어 첫 글자
+  - 실제 응답 (2026-12-24, V11): 없는 이름은 profiles 200 `null`, siblings 200 `[]`. 있는 캐릭터도 기록이 없으면 profiles 가 `null` 이라 못 넣음. 원정대 레벨은 400 이 끝
 - 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 게임마다 하나 `--acc` (메이플 주황, 롤토체스 금색, `home.css`), 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-2xs` (11, 멤버 칸 띠의 숫자만) `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
 - 카드: 구역은 `<section>` 하나. 클래스 없이도 카드 모양이고 탭 바 아래로 스크롤 여백이 잡힌다
 - 섹션 머리: `<div class="sec-head"><h2>이름</h2><span class="badge">덧붙임</span></div>`. 덧붙임이 없으면 `<h2>` 만. 설명은 한 줄 `<p class="sec-note">`

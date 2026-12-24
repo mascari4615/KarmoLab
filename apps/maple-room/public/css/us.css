@@ -65,7 +65,7 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-days{display:flex;gap:3px;margin-top:4px}
 .u-days i{display:grid;gap:2px;width:12px}
 .u-days u{display:block;height:6px;border-radius:2px;background:var(--line);text-decoration:none}
-.u-days .m,.u-dot.m{--k:#ff9d4d}.u-days .t,.u-dot.t{--k:#6aa8ff}.u-days .l,.u-dot.l{--k:#d8b765}.u-days .s,.u-dot.s{--k:#4fd1a5}
+.u-days .m,.u-dot.m{--k:#ff9d4d}.u-days .t,.u-dot.t{--k:#6aa8ff}.u-days .l,.u-dot.l{--k:#d8b765}.u-days .s,.u-dot.s{--k:#4fd1a5}.u-days .o,.u-dot.o{--k:#e07a8b}
 .u-days u:not([style$=":0"]){background:color-mix(in srgb,var(--k) calc(var(--v)*100%),var(--bg))}
 .t-key .u-dot{width:11px;height:11px;border-radius:3px;background:var(--k)}
 .u-clock{max-width:480px;margin-bottom:16px;font-size:12px;color:var(--fg-3)}

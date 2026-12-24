@@ -188,6 +188,10 @@ section.ctl{background:none;border:0;padding:0;margin-bottom:var(--sp-3)}
 .who{min-width:0}
 .who .nm{display:flex;align-items:center;gap:var(--sp-2);min-width:0;font-weight:800;font-size:var(--fs-md);white-space:nowrap;overflow:hidden;line-height:1.3}
 .who .nm-t{overflow:hidden;text-overflow:ellipsis;min-width:3.2em;flex:0 1 auto}
+/* 로스트아크 전신 그림 (612x708): 머리가 원 가운데 오게 */
+:is(.av,.ob-av) img[src^="/img/pose"]{position:absolute;left:50%;top:50%;width:460%;height:auto;aspect-ratio:auto;max-width:none;transform:translate(-49.5%,-21.5%)}
+:is(.av,.ob-av) img[src^="/img/posek/"]{transform:translate(-50%,-35.5%)}
+.ob-av:has(img){position:relative;overflow:hidden}
 /* 외부 전적 링크 (extlink.js): 이름 옆 작은 아이콘. 눈에 보이는 크기는 16px, 누를 자리는 ::after 로 넓힘 */
 a.ext{position:relative;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-left:var(--sp-1);color:var(--fg-3);vertical-align:middle;border-radius:4px}
 a.ext svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

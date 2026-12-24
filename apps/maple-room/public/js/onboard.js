@@ -137,7 +137,7 @@ async function addAll() {
 }
 
 /** 사진 원. 사진이 없으면 첫 글자 */
-const avatar = (name, image, color) => `<span class="ob-av" style="--c:${color}">${/^\/img\/(char|icon)\/[a-f0-9]{32}$/.test(image || '') ? `<img src="${esc(image)}" alt="">` : esc((name || '?').slice(0, 1))}</span>`;
+const avatar = (name, image, color) => `<span class="ob-av" style="--c:${color}">${/^\/img\/(char|icon|posek?)\/[a-f0-9]{32}$/.test(image || '') ? `<img src="${esc(image)}" alt="">` : esc((name || '?').slice(0, 1))}</span>`;
 /** 같이 한 사람을 찾는 동안의 자리표시 줄 */
 const WAIT_ROWS = `<ul class="ob-mates ob-wait" aria-hidden="true">${'<li><span class="ob-av"></span><span class="ob-bar"></span></li>'.repeat(4)}</ul>`;
 
@@ -308,7 +308,7 @@ function paintGames() {
   box.innerHTML = games.map((g) => `<button type="button" data-game="${esc(g.id)}" class="${g.id === now ? 'on' : ''}" aria-pressed="${g.id === now}">${esc(tIn(g.id, 'short'))}</button>`).join('');
   $('obNicks').placeholder = now === 'maple' || ownerAdds(r, now) ? PANEL.nickOnly : PANEL[now];
   // 고른 게임에 못 넣는 이유는 넣어 보기 전에
-  if (!rows.length) $('obHints').innerHTML = now !== 'maple' || ownerAdds(r, now) ? `<p class="ob-hint">${esc((ownerAdds(r, now) && addBlocked(r, now)) || (now === 'steam' ? PANEL.steamHint : PANEL.riotHint))}</p>` : '';
+  if (!rows.length) $('obHints').innerHTML = now !== 'maple' || ownerAdds(r, now) ? `<p class="ob-hint">${esc((ownerAdds(r, now) && addBlocked(r, now)) || (now === 'steam' ? PANEL.steamHint : now === 'loa' ? PANEL.loaHint : PANEL.riotHint))}</p>` : '';
 }
 
 /** 방이 그려질 때마다 (core.js afterRender). 편집 줄과 안내 칸 보이기를 여기서 정함 */

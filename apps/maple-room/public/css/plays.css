@@ -1,6 +1,7 @@
-/* 롤과 스팀 첫 화면. js/lol-view.js, js/steam-view.js 짝, 접두 l- 와 s-. 나머지 틀은 css/home.css */
+/* 롤, 스팀, 로스트아크 첫 화면. js/lol-view.js, js/steam-view.js, js/loa-view.js 짝, 접두 l-, s-, o-. 나머지 틀은 css/home.css */
 body[data-game=lol]{--acc:#c8aa6e}
 body[data-game=steam]{--acc:#66c0f4}
+body[data-game=loa]{--acc:#d9b26a}
 .t-p.lose{background:#8a3f4a;color:#ffe9ec}
 #home .t-strip .t-p{width:20px}
 .h-fr .l-tier{display:block;flex-basis:100%}
@@ -183,3 +184,15 @@ body[data-game=steam]{--acc:#66c0f4}
 #home .k-day small{color:var(--fg-2);font-size:13px}
 #home .k-line>small{display:block;margin-top:6px;font-size:12px;color:var(--fg-3)}
 #home .k-day li button{margin-left:10px;min-height:28px;font-size:12px;color:var(--fg-3);text-decoration:underline}
+
+/* 로스트아크: 전신 그림은 바탕이 검은 네모라 네 가장자리를 지움 */
+.o-hero .h-art{right:max(0px,calc(50% - 640px));width:auto;aspect-ratio:612/708;object-fit:contain;--fx:linear-gradient(90deg,transparent,#000 26%,#000 74%,transparent);--fy:linear-gradient(transparent,#000 14%,#000 80%,transparent);-webkit-mask:var(--fx),var(--fy);-webkit-mask-composite:source-in;mask:var(--fx) intersect,var(--fy)}
+.o-hero .h-fr small{display:block}
+.o-hero .h-fr span>em{margin:3px 0 0}
+#home .o-team{grid-template-columns:auto minmax(0,1fr) auto}
+.o-roster{list-style:none;margin:0;padding:0}
+.o-roster li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.o-roster b{display:block;font-size:15px;overflow-wrap:anywhere}
+.o-roster small{color:var(--fg-2);font-size:13px}
+.o-roster li.on b{color:var(--acc)}
+#home :is(.o-roster,.o-team) strong{margin-left:auto;font-size:16px;font-variant-numeric:tabular-nums}

@@ -22,7 +22,7 @@ export const DAILY_CHECK_MS = 5 * 60e3;
 export const DAILY_RETRY_MS = 30 * 60e3;
 export const DAILY_MAX_ATTEMPTS = 3;
 /** 게임별 멈춤 판정에 쓰는 게임 목록 (둘 다 멈추면 남은 방을 돌 필요 없음) */
-const ALL_GAMES: readonly GameId[] = ['maple', 'tft', 'lol', 'steam'];
+const ALL_GAMES: readonly GameId[] = ['maple', 'tft', 'lol', 'steam', 'loa'];
 
 interface RunFile {
   /** 마지막으로 시작한 KST 날짜 */

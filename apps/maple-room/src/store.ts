@@ -15,6 +15,7 @@ import { LolClient } from './games/lol/client.ts';
 import type { LolLog } from './games/lol/log.ts';
 import { isPlayGame, isRiotGame, type PlayAdapter, type SteamFriend, type PlayGame } from './games/play.ts';
 import { RiotMeter } from './games/riot-meter.ts';
+import { createLoaAdapter, LOA_KEY, type LoaLog } from './games/loa.ts';
 import { createSteamAdapter, parseSteam, STEAM_KEY, type SteamLog } from './games/steam.ts';
 import { SteamShop } from './games/steam-shop.ts';
 import { createMatchStore } from './games/tft-match-store.ts';
@@ -176,6 +177,8 @@ export interface Member extends CharacterMeta {
   /** 스팀 계정 번호와 게임별 시간 (games/steam.ts) */
   steamId?: string;
   steam?: SteamLog;
+  /** 로스트아크 원정대 (games/loa.ts). 신원은 캐릭터 이름 */
+  loa?: LoaLog;
   series: Point[];
   /** 멤버가 속한 게임. 옛 저장본에는 없음 = 읽을 때 방 게임 (없으면 메이플) 으로 채움 */
   game?: GameId;
@@ -511,6 +514,9 @@ export class MapleRoomStore {
     if (!isAvailableGame(game)) throw new Error('game_unavailable');
     const dir = this.statePath ? path.dirname(this.statePath) : '';
     const meter = new RiotMeter(PLAY_DAILY_CALLS, this.now, dir ? path.join(dir, `${game}-budget.json`) : '');
+    if (game === 'loa') {
+      return createLoaAdapter({ meter, now: this.now, apiKey: () => apiKey(LOA_KEY), fetch: (url, init) => fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15_000) }) });
+    }
     if (game === 'steam') {
       return createSteamAdapter({ meter, now: this.now, apiKey: () => apiKey(STEAM_KEY), fetch: (url) => fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) }) });
     }
@@ -1157,7 +1163,12 @@ export class MapleRoomStore {
     }
   }
 
-  /** 롤, 스팀 멤버 추가. 신원 = 게임사 식별값. 시도 몫은 롤토체스 추가와 같이 셈 */
+  /** 로스트아크의 하루는 새벽 6시에 바뀜 */
+  private loaDay(): string {
+    return kstDate(this.now() - 6 * 3600e3);
+  }
+
+  /** 롤, 스팀, 로스트아크 멤버 추가. 신원 = 게임사 식별값. 시도 몫은 롤토체스 추가와 같이 셈 */
   private async addPlayMember(room: Room, game: PlayGame, raw: string): Promise<AddMemberResult> {
     const input = game === 'lol' ? splitRiotId(raw).join('#') : raw.trim();
     const mine = room.members.filter((m) => memberGame(m) === game);
@@ -1183,9 +1194,9 @@ export class MapleRoomStore {
       const today = kstDate(this.now());
       const member: Member = old ?? {
         id: found.display, pid: newPid(), game, name: game === 'lol' ? splitRiotId(input)[0] : input, cls: '', world: '', guild: '', created: today, series: [],
-        ...(game === 'lol' ? { puuid: found.id, riotId: input } : { steamId: found.id }),
+        ...(game === 'lol' ? { puuid: found.id, riotId: input } : game === 'steam' ? { steamId: found.id } : {}),
       };
-      const point = await adapter.pull(member, today);
+      const point = await adapter.pull(member, game === 'loa' ? this.loaDay() : today);
       if (!point) return { ok: false, error: 'not_found' };
       const late = old ? null : this.cameMeanwhile(room, game, member.id);
       if (late) return late;
@@ -1209,7 +1220,7 @@ export class MapleRoomStore {
     const adapter = this.adapter(game) as PlayAdapter;
     const today = kstDate(this.now());
     // 스팀은 새벽 6시 전에 받은 몫을 늘 어제 것으로 (자정 직후 방을 열어도 어젯밤이 오늘로 안 넘어감)
-    const day = (closing || game === 'steam') && new Date(this.now() + 9 * 3600e3).getUTCHours() < 6 ? shiftDay(today, -1) : today;
+    const day = game === 'loa' ? this.loaDay() : (closing || game === 'steam') && new Date(this.now() + 9 * 3600e3).getUTCHours() < 6 ? shiftDay(today, -1) : today;
     const order = this.visibleOf(room, game).sort((a, b) => (a.liveAt ?? 0) - (b.liveAt ?? 0));
     let failed = 0;
     let retryable = false;
@@ -1890,7 +1901,7 @@ export class MapleRoomStore {
     return { ok: true };
   }
 
-  /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간. 롤과 스팀은 30분 */
+  /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간. 롤, 스팀, 로스트아크는 30분 */
   autoRefreshAfter(code: string, game?: GameId): number {
     const room = this.getRoom(code);
     if (isPlayGame(game ?? (room && defaultGameOf(room)))) return PLAY_REFRESH_MS;

@@ -146,6 +146,34 @@ const STEAM = {
   extTitle: '스팀 프로필 열기 (새 탭)',
 };
 
+const LOA = {
+  ...MAPLE,
+  name: '로스트아크',
+  short: '로아',
+  errors: {
+    no_key: '로스트아크 키 없음 (아직 준비 중)',
+    not_found: '없는 캐릭터거나 전투정보실에 기록이 없음 (철자 확인)',
+    bad_request: '캐릭터 이름 형식 오류 (공백 없이 12자 이내)',
+    upstream: '로스트아크 응답 없음 (점검 중일 수 있음)',
+    budget: '오늘 로스트아크 조회 한도 (서비스 전체, 자정 초기화)',
+    quota: '오늘 로스트아크 조회 한도 (자정 초기화)',
+    add_quota: '오늘 추가 한도 (자정 초기화)',
+    duplicate: '이미 있는 캐릭터',
+  },
+  warnIdentity: '캐릭터 확인 필요',
+  refreshFailed: (n) => `못 받은 로스트아크 기록 ${n}건 (점검 중이거나 이름이 바뀐 캐릭터)`,
+  fetching: '로스트아크 기록 받는 중',
+  units: [['', 1]],
+  eokUnits: false,
+  lv: (level) => level.toFixed(2),
+  rowMissing: '없거나 전투정보실에 기록이 없음',
+  rowFail: '로스트아크 응답 없음',
+  addedInfo: (m) => { const p = m.series?.[m.series.length - 1]; return `${p ? p.lv.toFixed(2) : ''} ${m.cls || ''}`.trim(); },
+  previewLv: (p) => p.lv.toFixed(2),
+  shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 로스트아크 아이템 레벨 순위`,
+  extTitle: '전투정보실에서 열기 (새 탭)',
+};
+
 // 롤체 티어 색 (아바타 링). 점수 = 티어 400 단위 (src/games/tft/rank-score.ts), 마스터 이상은 2800 부터 한 색
 // - 순서 Iron, Bronze, Silver, Gold, Platinum, Emerald, Diamond
 export const TFT_TIER_COLORS = ['#8a8f98', '#b9763f', '#aeb9c7', '#e8b843', '#3fc5b7', '#3fbf6f', '#6f8bff'];
@@ -158,11 +186,11 @@ export function tftTierColor(score) {
   return TFT_TIER_COLORS[Math.floor(score / 400)];
 }
 
-export const TABLE = { maple: MAPLE, tft: TFT, lol: LOL, steam: STEAM };
+export const TABLE = { maple: MAPLE, tft: TFT, lol: LOL, steam: STEAM, loa: LOA };
 /** 이름#태그 로 부르는 게임 */
 const isRiot = (game) => game === 'tft' || game === 'lol';
 /** 첫 화면 한 쪽뿐인 게임 (전체 기록 쪽이 없음) */
-export const isOnePage = (game) => game === 'lol' || game === 'steam';
+export const isOnePage = (game) => game === 'lol' || game === 'steam' || game === 'loa';
 
 // 친구 넣기 칸 글자 (게임 공통: 한 칸에 닉네임과 Riot ID 를 섞어 넣음)
 export const PANEL = {
@@ -171,6 +199,8 @@ export const PANEL = {
   tft: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
   lol: '예: 이름#태그, 이름 (쉼표로 나눔, 태그 없으면 KR1)',
   steam: '예: steamcommunity.com/id/이름, 친구 코드 (쉼표로 나눔)',
+  loa: '예: 캐릭터 이름 (쉼표로 나눔)',
+  loaHint: '게임에서 이름을 바꾸면 새 이름으로 다시 추가 필요',
   riotHint: '한 번만 넣으면 롤토체스와 롤에 같이 나옴 (해 본 게임만)',
   steamHint: '스팀 개인정보 설정에서 게임 세부 정보가 공개여야 시간이 보임',
   aria: '친구 닉네임, Riot ID, 스팀 주소 여러 개',
@@ -193,6 +223,7 @@ const ALLOWED = {
   tft: new Set(['rankBox', 'headlineBox', '변동', '폼 카드', '주 마감', '지난 주 이맘때', '성장 줄무늬', '완벽한 주', 'feedBox', '어제 시상식', 'chartBox', 'manageBox']),
   lol: new Set(['manageBox']),
   steam: new Set(['manageBox']),
+  loa: new Set(['manageBox']),
 };
 
 /** 방 JSON -> 게임 id. 모르는 값, 없는 값은 메이플 */
@@ -292,7 +323,7 @@ export function parseEntries(text, game = DEFAULT_GAME) {
       const full = s.includes('#') ? s : `${s}#KR1`;
       const p = splitRiotId(full);
       push(p ? `${p.name}#${p.tag}` : full, game === 'lol' ? 'lol' : 'tft');
-    } else for (const raw of s.split(/[\s、/|]+/u)) push(raw.trim().replace(/^@/, ''), 'maple');
+    } else for (const raw of s.split(/[\s、/|]+/u)) push(raw.trim().replace(/^@/, ''), game === 'loa' ? 'loa' : 'maple');
   }
   return out;
 }
@@ -330,7 +361,7 @@ export const fullIdOf = (m) => m.fullName || m.riotId || m.name;
 // 게임별 허용 호스트 (고정). 주소는 이 호스트의 https 만 만들고, 닉네임은 항상 encodeURIComponent
 // - 메이플 = 메이플 스카우터 (환산 주스탯). 주소 형식은 제3자 글 기준이고 사이트가 자동 접근을 막아 (403) 직접 확인은 못 함
 // - 롤토체스 = 롤체지지 KR 프로필 /profile/kr/<이름>-<태그> (이름#태그 를 하이픈으로 이음, 열림 확인)
-export const EXTERNAL_HOSTS = { maple: 'maplescouter.com', tft: 'lolchess.gg', lol: 'www.op.gg', steam: 'steamcommunity.com' };
+export const EXTERNAL_HOSTS = { maple: 'maplescouter.com', tft: 'lolchess.gg', lol: 'www.op.gg', steam: 'steamcommunity.com', loa: 'lostark.game.onstove.com' };
 
 /** 멤버 -> 외부 전적 주소 또는 null (닉네임이나 태그를 모르면 null). DOM 없음 */
 export function externalProfile(game, m) {
@@ -343,6 +374,7 @@ export function externalProfile(game, m) {
     return p ? `https://${host}/profile/kr/${encodeURIComponent(p.name)}-${encodeURIComponent(p.tag)}` : null;
   }
   const name = String(m.name ?? '');
+  if (game === 'loa') return NICK.test(name) ? `https://${host}/Profile/Character/${encodeURIComponent(name)}` : null;
   return NICK.test(name) ? `https://${host}/info?name=${encodeURIComponent(name)}` : null;
 }
 

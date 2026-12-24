@@ -20,6 +20,7 @@ import { tftHome } from '../games/tft/together.ts';
 import type { DiscordPlays, PlaySum } from '../discord-plays.ts';
 import { mineOf } from '../me.ts';
 import { memberGame } from '../room-view.ts';
+import { imageKind } from './rooms.ts';
 import { cleanShortText, REACTIONS, type SocialError, type SocialStore } from '../social.ts';
 import { isValidRoomCode, publicId, type MapleRoomStore, type Room } from '../store.ts';
 import { isValidVoterToken, VoteStore } from '../votes.ts';
@@ -94,7 +95,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       }];
     }));
     const members = Object.fromEntries(room.members.filter((m) => !m.hidden).map((m) => {
-      const image = registerImage(m.image, m.steamId ? 'icon' : 'char') ?? registerImage(store.profileIconUrlOf(m), 'icon');
+      const image = registerImage(m.image, imageKind(m)) ?? registerImage(store.profileIconUrlOf(m), 'icon');
       return [publicId(m), { name: m.name, game: memberGame(m), ...(image ? { image } : {}) }];
     }));
     const canEdit = mayEdit(store, code, req), discord = shared(room, made.people);
