@@ -1,7 +1,7 @@
 /**
  * 같이 보는 방. 커서와 채팅을 나눠 주는 규칙만 담음 (Cloudflare 를 모름. 시험은 test/hall.test.mjs)
  *
- * 받는 것   {t:'m', x, y} 커서 (맵 좌표)   {t:'c', text} 채팅
+ * 받는 것   {t:'m', x, y} 커서 (화면 좌표)   {t:'c', text} 채팅
  * 보내는 것 {t:'hi', id, n, p} 들어온 사람에게   {t:'m', p, out, n} 모아서 한 번에
  *           {t:'c', id, text} 채팅   {t:'no'} 채팅을 받지 않음 (너무 잦음, 링크, 빈 글)
  * 이름, 주소, 지난 채팅은 어디에도 저장하지 않음
@@ -10,7 +10,7 @@ export const MAX_MEMBERS = 300;
 export const MAX_PER_IP = 40; // 회사, 학교, 통신사는 여럿이 주소 하나를 나눠 씀
 export const MAX_TEXT = 60;
 const MAX_RAW = 1000;
-const LIMIT = 50000; // 맵 좌표 한계
+const LIMIT = 50000; // 좌표 한계
 const CHAT_BURST = 4;
 const CHAT_PER_SEC = 0.7;
 const MOVE_BURST = 20;

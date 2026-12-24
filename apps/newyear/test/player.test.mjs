@@ -5,7 +5,7 @@ import { ScenePlayer } from '../src/lib/player.mjs';
 /** 자정까지 left 초 남았고 영상이 drift 초 어긋난 플레이어를 한 번 돌림 */
 function tickAt(left, drift) {
   const calls = [];
-  const p = new ScenePlayer({ replaceChildren() {} }, { hit: 60, videoId: 'x' }, { now: () => 1e6 - left * 1000, target: () => 1e6, nudge: () => 0, audible: () => false });
+  const p = new ScenePlayer({ replaceChildren() {} }, { hit: 60, videoId: 'x' }, { now: () => 1e6 - left * 1000, target: () => 1e6, audible: () => false });
   p.ready = true;
   p.lastSeek = -1e6;
   p.player = {

@@ -20,7 +20,6 @@ export const KIND_LABEL = {
   kpop: '새해 첫 곡',
   game: '게임',
   meme: '밈',
-  mine: '내 영상',
 };
 
 export const SCENES = [
@@ -366,7 +365,7 @@ export const SCENES = [
     still: 3,
   },
 
-  // 2026-12-24 에 늘린 장면. 앞에 둘수록 맵 한가운데
+  // 2026-12-24 에 늘린 장면. 앞에 둘수록 자정 가까이 나옴
   {
     id: 'super-saiyan',
     kind: 'anime',

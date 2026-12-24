@@ -18,19 +18,31 @@ export function targetFor(nowMs, celebrateMs = CELEBRATE_MS) {
   return { year: y + 1, at: new Date(y + 1, 0, 1).getTime() };
 }
 
-/** 모든 화면의 그 순간이 다 같이 오는 간격. 자정이 이 박자 위에 있어 마지막 한 번이 곧 새해 */
+/** 장면 하나의 그 순간에서 다음 장면의 그 순간까지. 자정이 이 박자 위에 있음 */
 export const BEAT_MS = 30000;
-/** 순간이 지난 뒤 이만큼 여운을 보이고 다음 박자로. 가장 앞이 짧은 장면 (14.65초) 도 쉬지 않는 길이 */
+/** 순간이 지난 뒤 이만큼 여운을 보이고 다음 장면으로. 가장 앞이 짧은 장면 (14.65초) 도 기다림 없이 이어지는 길이 */
 export const BEAT_AFTER_MS = 15400;
-/** 진짜 자정 뒤 이만큼은 되감지 않음 */
-export const AFTERGLOW_MS = 3 * 60 * 1000;
+const SEOUL_MS = 9 * 3600 * 1000;
 
-/** 지금 화면들이 맞출 순간. 평소에는 30초 박자, 새해가 막 되었으면 그 자정 */
-export function beatFor(nowMs) {
-  const { at } = targetFor(nowMs);
-  if (nowMs >= at && nowMs - at < AFTERGLOW_MS) return at;
-  const last = Math.floor(nowMs / BEAT_MS) * BEAT_MS;
-  return nowMs - last < BEAT_AFTER_MS ? last : last + BEAT_MS;
+/** 지금 보일 차례의 번호. 1970년부터 센 30초 박자라 모두에게 같음 */
+export const slotAt = (nowMs) => Math.ceil((nowMs - BEAT_AFTER_MS) / BEAT_MS);
+/** 그 차례의 순간이 오는 시각 (ms) */
+export const slotMoment = (slot) => slot * BEAT_MS;
+
+/**
+ * 그 차례에 나올 장면의 자리. 어디서 보든 같은 장면이도록 한국의 새해 자정을 기준으로 셈
+ * 자정이 목록 첫 장면이고, 가까워질수록 목록 앞쪽이 나옴. 못 트는 장면 (skip) 은 목록 반대편에서 대신
+ */
+export function sceneIndex(slot, count, skip = () => false) {
+  const year = new Date(slotMoment(slot) + SEOUL_MS).getUTCFullYear();
+  const far = Math.min(...[year, year + 1].map((y) => Math.abs(slot - (Date.UTC(y, 0, 1) - SEOUL_MS) / BEAT_MS)));
+  const first = far % count;
+  if (!skip(first)) return first;
+  for (let i = 0; i < count; i += 1) {
+    const other = (first + Math.floor(count / 2) + i) % count;
+    if (!skip(other)) return other;
+  }
+  return first;
 }
 
 export function leadSeconds(scene) {

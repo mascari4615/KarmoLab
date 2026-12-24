@@ -28,18 +28,6 @@
   <div class="count" id="count" role="timer" aria-labelledby="headline"></div>
 
   <div class="tools" id="tools">
-    <div class="nudge" id="nudge" role="group" aria-label="이 장면의 순간 미세 조정" hidden>
-      <button type="button" id="nudge-early" aria-label="0.1초 일찍" title="0.1초 일찍"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
-      <output id="nudge-value">0.0</output>
-      <button type="button" id="nudge-late" aria-label="0.1초 늦게" title="0.1초 늦게"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
-    </div>
-    <button type="button" id="drop" aria-label="이 영상 빼기" title="이 영상 빼기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
-    <button type="button" id="overview" aria-label="맵 전체 보기" title="맵 전체 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v4H5zM14 5h5v4h-5zM5 15h5v4H5zM14 15h5v4h-5z"/></svg></button>
-    <button type="button" id="add" aria-label="내 영상 넣기" title="내 영상 넣기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
-    <button type="button" id="rehearse" aria-pressed="false" aria-label="30초 뒤를 자정으로 미리 보기" title="30초 뒤를 자정으로 미리 보기">
-      <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l7 5.5-7 5.5zM12.5 6.5l7 5.5-7 5.5z"/></svg>
-      <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>
-    </button>
     <button type="button" id="fullscreen" aria-label="전체 화면" title="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/></svg></button>
     <button type="button" id="sound" aria-pressed="false" aria-label="소리 켜기" title="소리 켜기">
       <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>
@@ -48,10 +36,12 @@
   </div>
 </header>
 
-<main class="wall" id="wall">
-  <div class="world" id="world"></div>
-  <div class="cursors" id="cursors" aria-hidden="true"></div>
-  <div class="flow" id="flow" role="log" aria-label="채팅"></div>
+<main class="wall">
+  <div class="stage" id="stage" role="img">
+    <div class="screen" id="screen"></div>
+    <div class="cursors" id="cursors" aria-hidden="true"></div>
+    <div class="flow" id="flow" role="log" aria-label="채팅"></div>
+  </div>
 </main>
 
 <form class="chat" id="chat">
@@ -59,14 +49,6 @@
   <input type="text" id="chat-text" maxlength="60" aria-label="채팅" autocomplete="off" enterkeyhint="send">
   <button type="submit" aria-label="보내기" title="보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </form>
-
-<dialog id="add-box" aria-label="내 영상 넣기">
-  <form id="custom" method="dialog" novalidate>
-    <input type="text" id="custom-url" placeholder="youtube.com/watch?v=" aria-label="유튜브 주소" autocomplete="off" spellcheck="false">
-    <input type="text" id="custom-hit" placeholder="1:17" aria-label="자정에 올 순간 (분:초, 또는 초)" autocomplete="off">
-    <button type="submit" aria-label="추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-  </form>
-</dialog>
 
 <p class="sr" id="status" role="status"></p>
 <script type="module" src="./app.mjs"></script>

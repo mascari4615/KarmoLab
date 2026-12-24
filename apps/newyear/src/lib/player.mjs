@@ -67,7 +67,7 @@ export class ScenePlayer {
   /**
    * @param host 플레이어가 들어갈 빈 요소
    * @param scene 장면 데이터
-   * @param env { now(): ms, target(): ms, nudge(): 초, audible(): boolean }
+   * @param env { now(): ms, target(): ms, audible(): boolean }
    */
   constructor(host, scene, env) {
     this.host = host;
@@ -100,7 +100,7 @@ export class ScenePlayer {
   }
 
   pos() {
-    return expectedPos(this.env.target(), this.env.now(), this.scene, this.env.nudge());
+    return expectedPos(this.env.target(), this.env.now(), this.scene);
   }
 
   async create() {

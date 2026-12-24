@@ -2,8 +2,9 @@
  * 같이 보는 사람들. 방 연결, 남의 커서, 화면 위로 흐르는 채팅
  * 방이 없거나 끊겨도 사이트의 나머지는 그대로 동작
  */
-import { toScreen } from './map.mjs';
-
+/** 커서를 주고받는 좌표. 창 크기가 달라도 화면의 같은 곳을 가리킴 */
+export const STAGE_W = 1600;
+export const STAGE_H = 900;
 const MOVE_GAP_MS = 80;
 const MOVE_GAP_EACH_MS = 4; // 방은 커서를 초당 240개까지만 나눠 줌 (hall.mjs CROWD). 그보다 자주 보내도 안 보이고 방만 밀림
 const PING_MS = 25000;
@@ -83,7 +84,7 @@ export function joinRoom({ onHello, onMoves, onChat, onRefuse, onState }) {
 
 const hueOf = (id) => (id * 137.508) % 360;
 
-/** 남의 커서. 맵 좌표로 받아 지금 카메라로 그림 */
+/** 남의 커서. 화면 좌표로 받아 지금 크기로 그림 */
 export function createCursors(layer) {
   /** @type {Map<number, { el: HTMLElement, x: number, y: number, tx: number, ty: number, at: number }>} */
   const people = new Map();
@@ -119,13 +120,12 @@ export function createCursors(layer) {
       d.p.forEach(put);
       d.out.forEach(drop);
     },
-    draw(cam, view) {
+    draw(w, h) {
       const t = performance.now();
       for (const c of people.values()) {
         c.x += (c.tx - c.x) * 0.25;
         c.y += (c.ty - c.y) * 0.25;
-        const p = toScreen(cam, view, c);
-        c.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+        c.el.style.transform = `translate(${((c.x / STAGE_W) * w).toFixed(1)}px, ${((c.y / STAGE_H) * h).toFixed(1)}px)`;
         c.el.classList.toggle('still', t - c.at > 10000);
       }
     },
