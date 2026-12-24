@@ -93,11 +93,10 @@ a.ext:hover,a.ext:focus-visible{color:var(--acc)}
 
 /* 그래프 */
 svg{width:100%;height:300px;display:block;color:var(--fg-2);overflow:visible}
-/* 그래프 한 말씨 (개편 8, js/chart.js): 이름표를 탭하면 모든 그래프에서 그 사람. 값이 바뀐 그리기만 선이 왼쪽에서 그려지고 끝 점과 이름표가 뒤따름 */
-.ch-end{cursor:pointer}
+/* js/chart.js: 값이 바뀐 그리기만 선이 왼쪽에서 그려지고 끝 점과 이름표가 뒤따름 */
 @media (prefers-reduced-motion:no-preference){
   svg.ch-anim .ch-line{stroke-dasharray:1;stroke-dashoffset:1;animation:ch-draw .9s cubic-bezier(.3,.7,.2,1) forwards}
-  svg.ch-anim :is(.ch-ref,.ch-dot,.ch-end){animation:ch-fade .35s .55s ease-out backwards}
+  svg.ch-anim :is(.ch-dot,.ch-end){animation:ch-fade .35s .55s ease-out backwards}
 }
 @keyframes ch-draw{to{stroke-dashoffset:0}}
 @keyframes ch-fade{from{opacity:0}}
@@ -154,22 +153,6 @@ a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;s
 .ob-games{align-self:flex-start;margin-bottom:var(--sp-2)}
 }
 
-/* 사람 표시 (색 점 + 이름). dv- 는 js/derived.js, sp- 는 js/spotlight.js */
-.dv-who{display:inline-flex;align-items:center;gap:var(--sp-1);min-width:0;white-space:nowrap;font-weight:700}
-.dv-who i{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
-.sp-who{display:inline-flex;align-items:center;gap:6px;font-weight:700;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sp-who i{width:8px;height:8px;border-radius:50%;flex:none}
-
 /* 계정 설정 창의 고르기 (js/settings.js) */
 #settings select{font:inherit;color:var(--fg);min-height:var(--touch);min-width:0;max-width:100%;padding:0 var(--sp-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg)}
 #settings select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-
-/* 전시대 배지: 캐릭터 상세 머리에 이름까지 */
-.pf-show{display:inline-flex;gap:2px;flex:none;min-width:0}
-.pf-b{--tc:var(--fg-3);display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:var(--pill);border:1.5px solid var(--tc);color:var(--tc);font-size:var(--fs-xs);font-weight:800;line-height:1;background:transparent}
-.pf-show.wide{flex-wrap:wrap;align-self:flex-start;gap:var(--sp-1);margin:var(--sp-1) 0}
-.pf-show.wide .pf-b{padding:0 var(--sp-2)}
-/* 허세 칩 (두 배 도전 실패 다음 날 하루). 전시 배지와 달리 채운 회색 */
-.pf-bluff{display:inline-grid;place-items:center;height:20px;padding:0 6px;border-radius:var(--pill);font-size:var(--fs-xs);font-weight:800;line-height:1;color:var(--fg-2);background:var(--surface-3);white-space:nowrap}
-.t-bronze{--tc:var(--bronze)}.t-silver{--tc:var(--silver)}.t-gold{--tc:var(--gold)}
-.pf-b.t-rainbow{--tc:var(--acc);border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(90deg,var(--down),var(--gold),var(--up),var(--sky)) border-box}

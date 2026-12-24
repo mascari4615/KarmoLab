@@ -5,7 +5,7 @@
 import { accountName } from './session.js';
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
 import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds, addBlocked } from './games.js';
-import { shortDate } from './derived.js';
+import { md } from './format.js';
 import { importMoved } from './moved.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState, roomPath } from './myrooms.js';
 
@@ -427,7 +427,7 @@ async function landingPreview() {
 async function seasonDefault() {
   try {
     const s = await fetch('api/demo/settings').then((r) => r.json());
-    if (s.defaultSeasonStart) $('obSeason').textContent = `시즌 시작 ${shortDate(s.defaultSeasonStart)}`;
+    if (s.defaultSeasonStart) $('obSeason').textContent = `시즌 시작 ${md(s.defaultSeasonStart)}`;
   } catch { /* 문구 기본값 그대로 */ }
 }
 

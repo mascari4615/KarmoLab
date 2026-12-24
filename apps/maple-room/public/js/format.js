@@ -23,7 +23,6 @@ const sig3 = (x) => (x >= 100 ? Math.round(x).toLocaleString(KO) : x.toFixed(x >
  */
 export function eok(v) {
   if (v == null || !Number.isFinite(+v)) return '-';
-  if (!t('eokUnits')) return inUnit(+v, t('units')[0]);
   const a = Math.abs(+v), s = +v < 0 ? '-' : '';
   if (a === 0) return '0';
   if (a >= 10000 || Math.round(a) >= 10000) return s + sig3(a / 10000) + '조';
@@ -76,23 +75,3 @@ export const tidy = (s) => shortenText(String(s ?? ''))
   .replace(/[「」『』]/g, '')
   .replace(/\s*[·—–]\s*/g, ', ')
   .replace(/(^|[^\d.,\-/:])(\d{4,})(?![\d.,\-/:])/g, (_, p, n) => p + Number(n).toLocaleString(KO));
-
-// 한 목록 한 단위 (개편 6): 순위처럼 위아래로 견주는 숫자는 「17.7조, 6,635억, 3,843」 처럼 단위가 섞이면 크기가 안 읽힘.
-// 목록에서 가장 큰 값의 단위 하나로 모두 적음 (17.7조, 0.66조, <0.01조)
-const UNITS = () => t('units');
-
-/** 경험치 원값을 정한 단위로: 조는 유효 숫자 셋 (17.7조, 4.75조, 0.66조), 억과 만은 정수 쉼표 (3,098억, 0.5억). 아주 작으면 「<0.01조」 */
-export function inUnit(raw, unit) {
-  const v = +raw;
-  if (raw == null || raw === '' || !Number.isFinite(v)) return '-';
-  const [name, k] = unit;
-  if (v === 0) return '0' + name;
-  const x = Math.abs(v) / k, s = v < 0 ? '-' : '';
-  const floor = name === '조' ? 0.01 : name ? 0.1 : 1;
-  if (x < floor) return `<${floor}${name}`;
-  const t = !name || x >= 100 || (name !== '조' && x >= 1) ? Math.round(x).toLocaleString(KO) : x.toFixed(x >= 10 ? 1 : name === '조' ? 2 : 1);
-  return s + t + name;
-}
-
-/** 경험치 원값 (10진 문자열이나 수, 단위 1) -> 「3,098억」, 「1.23조」. 서버 formatExp 와 같은 단위 */
-export const exp = (raw) => (raw == null || raw === '' || !Number.isFinite(+raw) ? '-' : t('eokUnits') ? eok(+raw / 1e8) : inUnit(raw, UNITS()[0]));

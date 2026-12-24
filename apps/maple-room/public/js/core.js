@@ -1,7 +1,6 @@
 // 화면 공용. 상태, API 호출, 라우팅 (주소 # 뒤), 이스케이프
 
 import { kstToday } from './tftrecent.js';
-import { lastDays } from './dates.js';
 import { big, clock, asOf } from './format.js';
 import { ROOM_HASH, readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
 import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, applyStatic, DEFAULT_GAME, TABLE, isOnePage } from './games.js';
@@ -16,7 +15,7 @@ export const COLORS = (() => {
   const cs = getComputedStyle(document.documentElement);
   return COLOR_FALLBACK.map((c, i) => cs.getPropertyValue('--p' + (i + 1)).trim() || c);
 })();
-export const state = { room: null, metric: 'prog', mode: 'abs', days: 30, off: new Set() };
+export const state = { room: null };
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 서버 src/derive/progress.ts progress 와 같은 식
@@ -82,9 +81,6 @@ export const visible = () => state.room.members.filter((m) => !m.hidden);
 // 색은 저장 순서 기준. 숨김과 끄기에도 같은 사람은 같은 색
 export const colorOf = (m) => COLORS[Math.max(0, state.room.members.findIndex((x) => x.id === m.id)) % COLORS.length];
 export const lastPoint = (m) => m.series[m.series.length - 1];
-// 기간의 끝 = 방 전체에서 가장 늦은 기록 날짜. 기간은 점 개수가 아니라 날짜로 자름
-const endDate = () => state.room.members.reduce((end, m) => { const d = m.series.length ? lastPoint(m).d : ''; return d > end ? d : end; }, '');
-export const series = (m) => lastDays(m.series, endDate(), state.days);
 
 // 게임 보기를 따르는 방 API (방 자체와 게임별 읽기, 쓰기). 보는 게임이 정해져 있으면 ?game= 을 붙임. 멤버 추가는 본문에 game 을 실음
 const GAME_PATH = /^api\/rooms\/[a-z0-9]+(?:\/(?:derived|records|contests|account|clubs|insights|spotlight|votes|dresser|refresh|social(?:\/[a-z]+)?))?(?:\?|$)/;
@@ -139,16 +135,13 @@ function leaveEmpty() {
 export function render() {
   const r = state.room;
   leaveEmpty();
-  const vis = visible();
-  const empty = !vis.length || vis.every((m) => state.off.has(m.id));
-  const ctx = { empty, emptyText: vis.length ? '선택한 멤버 없음' : '멤버 없음' };
   // 같은 방 안에서 주소만 바뀐 때도 켜진 탭이 맞게
   paintSwitch(r, currentGame());
   $('room').classList.add('at-home');
   document.body?.classList?.add('at-home');
-  homeScreen.render?.(ctx);
+  homeScreen.render?.();
   detailScreen.render?.();
-  for (const f of afterRender) f(ctx);
+  for (const f of afterRender) f();
   paintDataAge();
 }
 
@@ -317,7 +310,7 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패', true); }
 }
 
-export function showStart(text) { dropDetail(); clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME);state.off.clear(); dispatchEvent(new Event('kgg-room')); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+export function showStart(text) { dropDetail(); clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME); dispatchEvent(new Event('kgg-room')); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
 // 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
 export function showMissing(body) {
   showStart('');
@@ -340,5 +333,5 @@ export const route = () => {
   const room = roomHash();
   if (room && state.room && room === routedRoom) { render(); return; }
   routedRoom = room;
-  if (code() || isDemo()) { state.off.clear(); if (!state.room) boot('wait'); load(); } else showStart(location.hash.length > 1 ? ERR.no_room : '');
+  if (code() || isDemo()) { if (!state.room) boot('wait'); load(); } else showStart(location.hash.length > 1 ? ERR.no_room : '');
 };

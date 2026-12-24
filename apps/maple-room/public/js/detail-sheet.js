@@ -5,10 +5,9 @@
 // - 아이콘은 서버가 바꿔 준 같은 출처 경로 /img/item/<해시> 만 (CSP img-src 'self')
 // - 자리만 둔 곳: 우리만의 점수 (WP4, data-slot="our-score"), 장비 판정 (WP6, data-slot="equip-verdict")
 import { $, esc, fmt, fix, API, state, code, isDemo, demoUrl, demoRoomId, roomHash, viewHash, detailTarget, visible, colorOf, ERR, api } from './core.js';
-import { drawLines } from './chart.js';
+import { drawLine } from './chart.js';
 import { md, lv as lvText, num, clock } from './format.js';
 import { summaryHtml, drawRadar } from './detail.js';
-import { showcaseChips } from './prefs.js';
 import { faceAvatar } from './face.js';
 import { extLinkHtml } from './extlink.js';
 import { currentGame } from './games.js';
@@ -148,7 +147,7 @@ function drawHistory(d, m) {
     box.appendChild(b);
   }
   const points = d.rows.map((r) => ({ d: r.d, v: graph === 'prog' ? r.lv + (r.rate || 0) / 100 : r.power }));
-  drawLines($('dtChart'), { lines: [{ name: m.name, color: colorOf(m), points }], tick: graph === 'prog' ? (v) => String(Math.round(v * 10) / 10) : fmt });
+  drawLine($('dtChart'), { name: m.name, color: colorOf(m), points, tick: graph === 'prog' ? (v) => String(Math.round(v * 10) / 10) : fmt });
 }
 
 const BODY = { equip: equipHtml, stat: statHtml, skill: skillHtml, hexa: hexaHtml, vmatrix: vmatrixHtml, symbol: symbolHtml, union: unionHtml, pet: petHtml, cash: cashHtml, pop: popHtml, summary: summaryHtml, history: historyHtml };
@@ -159,7 +158,7 @@ function sheet(m, tab) {
   const entry = got.get(k);
   // 머리 (개편 5): 얼굴 + 그 사람 색 빛 (첫 화면 머리 카드와 같은 말투). 색 막대 대신
   $('dtPanel').style.setProperty('--hc', colorOf(m));
-  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}${extLinkHtml(currentGame(), m)}</b>${showcaseChips(m.id, true)}<small>${esc([currentGame() === 'tft' ? '' : m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? (currentGame() === 'tft' ? tierBadge(tftTier(p.tierLabel, p.lv)) : esc(lvText(p.lv, p.rate))) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
+  $('dtHead').innerHTML = `${faceAvatar(m, null, 'dt-av')}<div class="dt-who"><b>${esc(m.name)}${extLinkHtml(currentGame(), m)}</b><small>${esc([currentGame() === 'tft' ? '' : m.cls, m.world, m.guild].filter(Boolean).join(', '))}</small><small class="dt-lv num">${p ? (currentGame() === 'tft' ? tierBadge(tftTier(p.tierLabel, p.lv)) : esc(lvText(p.lv, p.rate))) : ''}</small></div><div data-slot="our-score" class="dt-score"></div>`;
   const tabs = $('dtTabs'); tabs.innerHTML = '';
   for (const [t, l] of TABS) {
     const b = document.createElement('button'); b.textContent = l; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === tab));
