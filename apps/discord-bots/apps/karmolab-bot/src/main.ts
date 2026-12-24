@@ -38,7 +38,7 @@ import { mountDeviceLog } from './bot/device-log';
 import { mountWrappedWeb } from './bot/wrapped-web';
 import { registerKarmolabApi } from './bot/karmolab-api';
 import { registerArcadeRoomCard } from './bot/arcade-room-card';
-import { registerArcadeRooms, wasOpen } from './bot/arcade-rooms';
+import { registerArcadeRooms, openedBy } from './bot/arcade-rooms';
 import { registerArcadeResult } from './bot/arcade-result';
 import { registerArcadeQueue } from './bot/arcade-queue';
 import { makeLfgCaller } from './bot/arcade-lfg';
@@ -440,7 +440,7 @@ registerArcadeReport(app);
 /* change.arcade-online 3번. 패보. 끝난 판을 들고 링크로 다시 편다 */
 registerArcadeTape(app);
 /* 판이 끝나면 채널에 한 줄. 공개로 연 방만. 송신은 sendLocalEvent 한 길을 그대로 쓴다. */
-registerArcadeResult(app, client, wasOpen);
+registerArcadeResult(app, client, openedBy);
 registerWellRoutes(app);
 /* TASK-KL-194. 오늘의 판. 오늘의 코스 연속일이 브라우저 안에만 있어서 기록을 지우면
  * 0일이 됐다. 그 셈을 계정에 옮긴다(판정은 그대로 브라우저). 같은 이유로 자기 파일. */

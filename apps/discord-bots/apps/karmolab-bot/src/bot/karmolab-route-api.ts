@@ -20,6 +20,7 @@ import {
   parsePick,
 } from '../services/karmolab-route';
 import { classifyVisitor } from '../services/karmolab-visitor-kind';
+import { ipOf } from '../services/karmolab-identity';
 
 export function registerRouteRoutes(
   app: Application,
@@ -34,8 +35,7 @@ export function registerRouteRoutes(
   };
 
   /** 누구인지 모르게 세는 열쇠. 주소는 저장하지 않는다(상한을 세는 동안만 메모리에 있다). */
-  const whoOf = (req: Request): string =>
-    String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const whoOf = ipOf;
 
   app.post('/kl/route', async (req: Request, res: Response) => {
     const question = typeof req.body?.q === 'string' ? req.body.q.trim() : '';

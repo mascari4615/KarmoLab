@@ -9,9 +9,12 @@
  */
 import express from 'express';
 import type { Application, Request, Response } from 'express';
+import { ipOf } from '../services/karmolab-identity';
+import { DailyCap } from '../services/room-limits';
 import { BurnNoteStore, MAX_BODY, getBurnNoteStore } from '../services/burn-note-store';
 
 export function registerNoteRoutes(app: Application, store: BurnNoteStore = getBurnNoteStore()): void {
+  const perAddress = new DailyCap(100);
   /** 맡기기. 몸통은 잠긴 덩어리 하나. */
   /* 앞단의 몸통 파서는 100KB 에서 끊는다. 파일도 같은 문으로 들어오므로(TASK-KL-252)
      이 라우트만 크게 연다. 그래도 곳간이 다시 한 번 상한을 본다. */
@@ -21,9 +24,13 @@ export function registerNoteRoutes(app: Application, store: BurnNoteStore = getB
       res.status(400).json({ error: 'body must be a string' });
       return;
     }
+    if (!perAddress.take(ipOf(req))) {
+      res.status(429).json({ error: 'daily_limit' });
+      return;
+    }
     const got = store.put(body);
     if ('error' in got) {
-      res.status(got.error === 'too-large' ? 413 : 400).json({ error: got.error, max: MAX_BODY });
+      res.status(got.error === 'too-large' ? 413 : got.error === 'full' ? 507 : 400).json({ error: got.error, max: MAX_BODY });
       return;
     }
     res.json({ id: got.id });

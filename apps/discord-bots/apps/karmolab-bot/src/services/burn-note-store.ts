@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { PKG_ROOT } from '../paths';
+import { writeStateFile } from './karmolab-state-file';
 
 const STATE_FILE = 'karmolab-burn-notes.json';
 
@@ -28,6 +29,9 @@ export const TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * 곳간이 둘, 규칙이 둘, 설명이 둘이 된다.
  */
 export const MAX_BODY = 7 * 1024 * 1024;
+
+/** 곳간 전체. 넘으면 새로 안 받는다. 남의 쪽지를 밀어내면 아직 안 읽은 비밀이 사라진다 */
+export const MAX_TOTAL = 100 * 1024 * 1024;
 
 export interface StoredNote {
   /** 브라우저가 잠근 덩어리 (base64). 서버는 이걸 못 읽는다. */
@@ -64,8 +68,7 @@ export class BurnNoteStore {
 
   private save(): void {
     try {
-      fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
-      fs.writeFileSync(this.statePath, JSON.stringify(this.state), 'utf-8');
+      writeStateFile(this.statePath, this.state);
     } catch {
       /* 못 적으면 이번 판은 기억에만. 다음 재시작 때 사라진다(그게 이 도구의 기본값이다) */
     }
@@ -99,6 +102,8 @@ export class BurnNoteStore {
     if (typeof body !== 'string' || !body) return { error: 'empty' };
     if (body.length > MAX_BODY) return { error: 'too-large' };
     this.sweep();
+    const held = Object.values(this.state.notes).reduce((sum, n) => sum + n.body.length, 0);
+    if (held + body.length > MAX_TOTAL) return { error: 'full' };
     const id = crypto.randomBytes(16).toString('base64url');
     this.state.notes[id] = { body, at: this.now() };
     this.save();

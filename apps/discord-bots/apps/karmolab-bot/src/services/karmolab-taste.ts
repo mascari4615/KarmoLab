@@ -107,8 +107,13 @@ export class TasteStore {
     }
   }
 
+  /** `__proto__` 같은 이름은 칸이 아니라 모든 객체의 원형을 가리킨다. 남이 보낸 말이라 여기서 거른다 */
+  private static bad(name: string): boolean {
+    return name in {};
+  }
+
   fingerprint(who: string, variant: string): TasteRow {
-    return this.state.people[who]?.[variant] ?? {};
+    return TasteStore.bad(variant) ? {} : this.state.people[who]?.[variant] ?? {};
   }
 
   variants(who: string): string[] {
@@ -123,12 +128,13 @@ export class TasteStore {
    * 말이 안 되는 줄은 버린다.
    */
   record(who: string, variant: string, matches: Match[]): TasteRow {
+    if (TasteStore.bad(who) || TasteStore.bad(variant)) return {};
     const rows = (this.state.people[who] ??= {});
     const row = (rows[variant] ??= {});
     for (const match of matches) {
       const win = String(match?.win ?? '').trim();
       const lose = String(match?.lose ?? '').trim();
-      if (!win || !lose || win === lose) continue;
+      if (!win || !lose || win === lose || TasteStore.bad(win) || TasteStore.bad(lose)) continue;
       if (!row[win] && Object.keys(row).length >= MAX_ITEMS_PER_VARIANT) continue;
       if (!row[lose] && Object.keys(row).length >= MAX_ITEMS_PER_VARIANT) continue;
       row[win] = [(row[win]?.[0] ?? 0) + 1, (row[win]?.[1] ?? 0) + 1];

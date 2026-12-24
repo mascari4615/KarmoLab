@@ -45,6 +45,8 @@ const ANSWER_CACHE_MAX = 500;
 /** 한 사람이 이만큼 자주는 못 묻는다. */
 export const MIN_GAP_MS = 3000;
 export const DAILY_LIMIT = 60;
+/** 온 세상 합쳐 하루에. 주소를 바꿔 가며 물어도 값이 여기서 멈춘다 */
+export const TOTAL_DAILY_LIMIT = 1000;
 
 let catalog: { at: number; items: RouteCatalogEntry[] } | null = null;
 
@@ -130,7 +132,9 @@ export function parsePick(raw: string, items: RouteCatalogEntry[]): RoutePick | 
 /** 답 캐시 + 사람별 상한. 서버가 살아 있는 동안만 산다(껐다 켜면 처음부터. 그래도 된다). */
 export class RouteMemory {
   private answers = new Map<string, RoutePick | null>();
-  private seen = new Map<string, { last: number; day: string; count: number }>();
+  private seen = new Map<string, { last: number; count: number }>();
+  private day = '';
+  private total = 0;
 
   get(query: string): { hit: boolean; pick: RoutePick | null } {
     const key = normalizeQuery(query);
@@ -151,13 +155,21 @@ export class RouteMemory {
   /** 물어도 되나. 상한은 **캐시에 없을 때만** 센다. 아낀 물음까지 세면 아낀 보람이 없다. */
   allow(who: string, now = Date.now()): boolean {
     const day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+    if (day !== this.day) {
+      this.day = day;
+      this.total = 0;
+      this.seen.clear();
+    }
+    if (this.total >= TOTAL_DAILY_LIMIT) return false;
     const row = this.seen.get(who);
-    if (!row || row.day !== day) {
-      this.seen.set(who, { last: now, day, count: 1 });
+    if (!row) {
+      this.seen.set(who, { last: now, count: 1 });
+      this.total += 1;
       return true;
     }
     if (now - row.last < MIN_GAP_MS) return false;
     if (row.count >= DAILY_LIMIT) return false;
+    this.total += 1;
     row.last = now;
     row.count += 1;
     return true;

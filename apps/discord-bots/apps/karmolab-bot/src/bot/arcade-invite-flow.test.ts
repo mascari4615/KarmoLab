@@ -17,7 +17,7 @@ import { handleArcade, loadGames } from './slash/arcade';
 import { registerArcadeRooms, resetRooms } from './arcade-rooms';
 import { registerArcadeResult, resetResults } from './arcade-result';
 import { moveCard, cardOf, resetInvites } from './arcade-invite';
-import { wasOpen } from './arcade-rooms';
+import { openedBy } from './arcade-rooms';
 
 interface Payload {
   content?: string;
@@ -80,7 +80,7 @@ beforeAll(async () => {
       if (room.playing) void moveCard(client, room.code, 'playing', `${room.seats}명`);
     }
   );
-  registerArcadeResult(app, client, wasOpen);
+  registerArcadeResult(app, client, openedBy);
   await new Promise<void>((resolve) => {
     server = app.listen(0, '127.0.0.1', () => resolve());
   });

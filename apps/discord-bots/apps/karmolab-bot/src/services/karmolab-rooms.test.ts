@@ -69,6 +69,13 @@ describe('방 (KL-180)', () => {
     expect(rooms.join('pet', { id: 'spam:over', name: 's', handle: null, visitorKey: 'spam' })).toBeNull();
   });
 
+  it('창 이름표가 IP 열쇠와 달라도 상한이 걸리고, 그 열쇠는 밖으로 안 나간다', () => {
+    const rooms = new KarmolabRoomStore();
+    for (let i = 0; i < MAX_TABS_PER_VISITOR; i += 1) rooms.join('pet', { id: `dev${i}:t`, name: 's', handle: null, visitorKey: 'ip' });
+    expect(rooms.join('pet', { id: 'devX:t', name: 's', handle: null, visitorKey: 'ip' })).toBeNull();
+    expect(JSON.stringify(rooms.members('pet'))).not.toContain('visitorKey');
+  });
+
   it('색은 이름에서 나온다. 같은 사람은 어느 방에서든 같은 색', () => {
     expect(colorFor('karmo')).toBe(colorFor('karmo'));
     expect(colorFor('karmo')).not.toBe(colorFor('ring'));

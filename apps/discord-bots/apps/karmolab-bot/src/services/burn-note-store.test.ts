@@ -8,7 +8,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { BurnNoteStore, MAX_BODY, TTL_MS } from './burn-note-store';
+import { BurnNoteStore, MAX_BODY, MAX_TOTAL, TTL_MS } from './burn-note-store';
 
 const tmp = () => path.join(os.tmpdir(), `burn-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
 
@@ -134,3 +134,14 @@ describe('다시 켜도 남는다', () => {
     fs.rmSync(p, { force: true });
   });
 });
+
+it('곳간이 차면 새로 안 받고, 있던 쪽지는 그대로다', () => {
+  const { s, clean } = store();
+  const big = 'x'.repeat(MAX_BODY);
+  const first = s.put(big) as { id: string };
+  let last: ReturnType<typeof s.put> = first;
+  for (let i = 0; i < Math.ceil(MAX_TOTAL / MAX_BODY) && !('error' in last); i += 1) last = s.put(big);
+  expect(last).toEqual({ error: 'full' });
+  expect(s.peek(first.id)).toBe(true);
+  clean();
+}, 30_000);
