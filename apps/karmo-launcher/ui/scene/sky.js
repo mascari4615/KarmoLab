@@ -15,7 +15,7 @@ in vec2 v; out vec4 o;
 uniform sampler2D s0, s1, s2, flow;
 uniform vec3 part, veil, room, moon;
 uniform vec2 size, focus, lean;
-uniform float span, time, dim, cover, calm;
+uniform float span, time, dim, cover, calm, turn;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 /* 그림에 그려진 초승달을 둘레의 하늘로 메움. c 가운데, r 반 폭 */
 vec3 clear(sampler2D s, vec2 q, vec2 c, vec2 r) {
@@ -63,7 +63,9 @@ void main() {
   /* 글자가 앉는 곳 (왼쪽 목록, 왼쪽 아래 본문) 만 가라앉힘. calm 이면 전체 (설정) */
   float list = smoothstep(room.x * .3, room.x * 1.6, v.x);
   float body = 1. - smoothstep(room.z - .3, room.z + .2, v.y) * (1. - smoothstep(room.y * .6, room.y * 1.15, v.x));
-  c = mix(c, veil, max(cover * (1. - list * body), calm));
+  /* 낮과 밤이 바뀌는 몇 분은 창 단추 뒤도. 그 밖에는 빈 하늘 그대로 */
+  float bar = 1. - turn * smoothstep(.55, .8, v.x) * (1. - smoothstep(.06, .24, v.y));
+  c = mix(c, veil, max(cover * (1. - list * body * bar), calm));
   o = vec4(c * (1. - dim), 1.);
 }`;
 
@@ -198,6 +200,7 @@ export class Sky {
       gl.uniform3fv(u.veil, view.veil);
       gl.uniform1f(u.cover, view.cover);
       gl.uniform1f(u.calm, view.calm);
+      gl.uniform1f(u.turn, view.turn);
       gl.uniform3fv(u.room, view.room);
       gl.uniform3fv(u.moon, view.moon);
     });
@@ -249,7 +252,7 @@ export class Sky {
     for (const [u, v, a, b] of this.open) {
       const [x, y] = this.spot(view, u, v);
       const tw = 0.62 + 0.38 * Math.sin(t * (0.5 + b * 1.6) + a * 40);
-      list.push(x, y, (1.6 + a * a * 2.6) * dpr, power * (0.16 + 0.6 * a * a) * tw * (1 - view.dim) * clear(view, x, y));
+      list.push(x, y, (1.6 + a * a * 2.6) * dpr, power * (0.16 + 0.6 * a * a) * tw * (1 - view.dim) * (1 - view.calm * 1.15) * clear(view, x, y));
     }
     this.points(list, [0.86, 0.91, 1], 0, view.size);
     /* 별똥별. 가끔, 왼쪽 위 빈 하늘에서 */
@@ -258,7 +261,8 @@ export class Sky {
       f.next -= dt;
       if (f.next <= 0 && view.part.night > 0.6 && dt > 0) this.shoot(view, [0.3 + Math.random() * 0.35, 0.12 + Math.random() * 0.12], null);
     } else {
-      f.at += dt / 0.75;
+      /* 멈춘 그림에는 떨어지다 만 별이 안 남게 */
+      f.at += dt ? dt / 0.75 : 1;
       const e = Math.min(1, f.at);
       const s = 1 - (1 - e) * (1 - e);
       const p = [0, 1].map((k) => f.from[k] + (f.to[k] - f.from[k]) * s);

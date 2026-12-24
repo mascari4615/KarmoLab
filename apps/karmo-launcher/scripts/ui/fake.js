@@ -1,6 +1,6 @@
 // 브라우저에서 런처 화면을 돌리는 가짜 백엔드. src-tauri/src/lib.rs 의 명령 이름과 돌려주는 모양만 흉내 냄 (serve.mjs 가 앱보다 먼저 끼움).
 // 주소 뒤에 붙이는 것
-//   s=      normal 보통 / quiet 새 판 없음 / fresh 아무것도 안 깔림 / auto 자동 업데이트 켬 / offline 인터넷 없음 / blind 목록은 받고 최신 판은 못 읽음 / fail 받다가 실패 / self 런처 새 판
+//   s=      normal 보통 / quiet 새 판 없음 / fresh 아무것도 안 깔림 / auto 자동 업데이트 켬 / offline 인터넷 없음 / blind 목록은 받고 최신 판은 못 읽음 / fail 받다가 실패 / stuck 앱이 안 꺼짐 / self 런처 새 판
 //   private=1 비공개 항목 둘, login=1 로그인됨, nogl=1 WebGL 없음, tick=<밀리초> 받는 속도, wait=<밀리초> 로그인 확인과 끄기에 걸리는 시간, prefs=<json> 저장된 설정 위에 덮을 값
 (() => {
   const q = new URLSearchParams(location.search);
@@ -77,7 +77,10 @@
       if (scenario === 'fail' && !window.__fake.found) throw '실행 파일을 못 찾음';
       setTimeout(() => (STATUS[a.id][channel === 'dev' ? 'dev_running' : 'running'] = true), 700);
     },
-    stop_app: ({ app: a, channel }) => later().then(() => void (STATUS[a.id][channel === 'dev' ? 'dev_running' : 'running'] = false)),
+    stop_app: ({ app: a, channel }) => later().then(() => {
+      if (scenario === 'stuck') throw '남은 실행 프로세스를 못 끔';
+      STATUS[a.id][channel === 'dev' ? 'dev_running' : 'running'] = false;
+    }),
     install_app: ({ app: a, version }) =>
       new Promise((done, fail) => {
         const job = (jobs[a.id] = { got: kept[a.id] || 0 });

@@ -31,7 +31,7 @@
   --lift2: rgba(214, 226, 255, 0.15);
   --ok: #5ad1a0;
   --err: #ff9584;
-  --logo: color-mix(in srgb, var(--c, var(--acc)) 46%, #fff);
+  --mix: 46%, #fff;
   --acc-fg: color-mix(in srgb, var(--acc) 46%, #fff);
   --shade: rgba(8, 12, 24, 0.86);
   --cast: rgba(0, 0, 0, 0.42);
@@ -50,8 +50,8 @@
   --lift2: rgba(19, 28, 46, 0.12);
   --ok: #0c7a50;
   --err: #b32c18;
-  --logo: color-mix(in srgb, var(--c, var(--acc)) 92%, #000);
-  --acc-fg: color-mix(in srgb, var(--acc) 88%, #000);
+  --mix: 84%, #000;
+  --acc-fg: color-mix(in srgb, var(--acc) 72%, #000);
   --shade: rgba(246, 249, 255, 0.9);
   --cast: rgba(40, 60, 100, 0.2);
 }
@@ -73,6 +73,7 @@ button:disabled { cursor: default; }
 .panel { position: absolute; inset: 0; overflow: hidden; }
 .hero, #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero { background: center / cover; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: var(--shade); opacity: 0; transition: opacity var(--mid); }
 #scene { opacity: 0; }
 :root[data-scene="on"] #scene { opacity: 1; transition: opacity var(--slow); }
 :root[data-scene="on"] :is(.hero, .mascot) { visibility: hidden; transition: visibility 0s var(--slow); }
@@ -147,7 +148,7 @@ button:disabled { cursor: default; }
 .find input::placeholder { color: var(--ink3); }
 .find .menu { right: 0; top: calc(100% + 6px); }
 .list { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.li { position: relative; width: 100%; height: 50px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 13px; border: 0; background: none; color: var(--ink2); font-weight: 600; text-align: left; transition: background var(--fast), color var(--fast); }
+.li { --logo: color-mix(in srgb, var(--c, var(--acc)) var(--mix)); position: relative; width: 100%; height: 50px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 13px; border: 0; background: none; color: var(--ink2); font-weight: 600; text-align: left; transition: background var(--fast), color var(--fast); }
 .li:hover { background: var(--lift); color: var(--ink); }
 .li:focus-visible { outline-offset: -2px; }
 .li .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -155,7 +156,7 @@ button:disabled { cursor: default; }
 /* 로고가 없는 앱은 ESC 메뉴 세트의 아이콘 (어두운 두 톤). 밝은 글자일 때 반전 */
 .li .ic { flex: none; width: 27px; height: 27px; padding: 2px; object-fit: contain; }
 :root[data-ink="light"] .li .ic { filter: invert(1); }
-.li.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--acc)) 40%, transparent), transparent); color: var(--ink); font-weight: 700; }
+.li.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c, var(--acc)) 22%, transparent), transparent); color: var(--ink); font-weight: 700; }
 .li.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--logo); }
 /* 오른쪽 끝의 상태. 글 대신 표시 하나, 이름은 title 과 aria-label */
 .li .mk { flex: none; margin-left: auto; display: flex; align-items: center; gap: 7px; color: var(--ink3); font-size: 13px; font-weight: 600; }
@@ -174,6 +175,8 @@ button:disabled { cursor: default; }
 :root[data-side="slim"] .li { padding: 0; justify-content: center; }
 :root[data-side="slim"] .li .mk { position: absolute; right: 5px; top: 6px; font-size: 11px; }
 :root[data-side="slim"] .li .mk .run { margin: 0; }
+/* 좁은 칸에서는 숫자가 로고와 겹쳐서 아래 막대로. 숫자는 title 과 다운로드 단추에 */
+:root[data-side="slim"] .li .mk [data-job] { position: absolute; right: 8px; top: 36px; width: 34px; height: 3px; overflow: hidden; background: linear-gradient(90deg, var(--logo) var(--got), var(--line) var(--got)); color: transparent; }
 :root[data-side="slim"] .dlbtn { padding: 0; justify-content: center; }
 :root[data-side="slim"] .dlbtn span { display: none; }
 /* 늘 접힌 크기에서는 펼치기 단추도 없음 */
@@ -182,7 +185,9 @@ button:disabled { cursor: default; }
 /* ---------- 본문 ---------- */
 
 /* 왼쪽은 목록 옆, 오른쪽은 캐릭터 앞에서 멈춤 (사용자 2026-11-16 V1). 위쪽 절반은 별자리가 뜨는 빈 하늘 */
-.main { position: absolute; left: 330px; right: calc(52px + var(--figw)); top: max(88px, calc(50% - 40px)); bottom: 56px; max-width: 900px; z-index: 3; display: flex; flex-direction: column; gap: 18px; container-type: size; }
+.main { position: absolute; left: 330px; right: calc(52px + var(--figw)); top: max(88px, calc(50% - 40px)); bottom: 56px; max-width: 900px; z-index: 3; display: flex; flex-direction: column; gap: 18px; container-type: size; justify-content: flex-end; }
+/* 자리가 남으면 위에 붙고, 머리글이 길어 모자라면 하늘 쪽으로 자람. 플레이 바는 늘 판 안 */
+.main::after { content: ""; flex: 1 1 0; margin-top: -18px; }
 :root[data-side="slim"] .main { left: 132px; }
 :root[data-figure="none"] .main { right: 56px; max-width: 760px; }
 .head { flex: none; display: grid; gap: 6px; }
@@ -191,13 +196,14 @@ button:disabled { cursor: default; }
 .vers .i { font-size: 12px; color: var(--ink3); }
 .vers b { font-weight: 700; color: var(--acc-fg); }
 .head p { margin: 0; max-width: 36em; color: var(--ink2); font-size: 16px; }
-.head .err { display: flex; align-items: center; gap: 8px; color: var(--err); font-size: 14px; }
+:is(.head > p:not(.err), .head .err span) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.head > .err { display: flex; align-items: center; gap: 8px; color: var(--err); font-size: 14px; }
 .head .err span { user-select: text; cursor: text; word-break: break-word; }
 .head .ib { width: 30px; height: 30px; }
 .head .retry { justify-self: start; height: 40px; margin-top: 8px; padding: 0 20px; border: 0; background: var(--acc); color: var(--acc-ink); font-weight: 700; }
 
 /* 유리 판 하나 (사용자 2026-11-16 "단색 말고 글라스, 블러"). 위가 플레이 바, 가는 선 아래가 릴리스 */
-.slab { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--glass); box-shadow: 0 16px 44px var(--cast); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.slab { flex: 0 1 auto; min-height: 88px; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--glass); box-shadow: 0 16px 44px var(--cast); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .slab.bare { align-self: flex-start; }
 .acts { flex: none; position: relative; z-index: 1; min-height: 86px; display: flex; align-items: stretch; }
 .acts .top { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--line); z-index: 1; }
@@ -236,9 +242,11 @@ button:disabled { cursor: default; }
 .rel li em { flex: none; width: 48px; color: var(--ink3); font-style: normal; }
 .rel li span { min-width: 0; word-break: break-word; }
 
-/* 좁거나 낮은 창. 기록이 먼저고 안내와 릴리스 글은 자리가 있을 때만 */
+/* 좁은 창. 기록이 먼저고 안내는 자리가 있을 때만 */
 @container (max-width: 600px) { .kv ~ .note { display: none; } }
-@container (max-height: 300px) { .rel { display: none; } }
+/* 새 소식은 두 줄이 들어갈 때만 (stage.js seat) */
+.main[data-low] .rel { display: none; }
+.main[data-low] .slab { flex: none; }
 
 /* 별자리 위에 마우스를 올렸을 때 */
 .star { position: absolute; margin: 0; z-index: 2; display: grid; place-items: end center; transform: translate(-50%, -50%); }
@@ -265,6 +273,7 @@ button:disabled { cursor: default; }
 .toast { min-height: 62px; padding: 11px 16px 11px 18px; display: flex; align-items: center; gap: 14px; background: var(--solid); border: 1px solid var(--line); border-left: 3px solid var(--ink3); box-shadow: 0 14px 40px var(--cast); pointer-events: auto; cursor: pointer; animation: rise var(--mid) var(--out); }
 .toast > .i { font-size: 17px; color: var(--ink3); }
 .toast div { flex: 1; min-width: 0; word-break: break-word; }
+.toast .ib { width: 34px; height: 34px; margin-right: -6px; }
 .toast b { display: block; font-size: 16px; font-weight: 700; line-height: 1.4; }
 .toast p { margin: 0; color: var(--ink2); font-size: 14px; }
 .toast.ok { border-left-color: var(--ok); }
@@ -280,7 +289,7 @@ button:disabled { cursor: default; }
 :root[data-shade="dim"] .stage > :is(.side, .main, .say) { opacity: 0.32; }
 :root[data-shade="dim"] :is(.hero, .mascot) { filter: brightness(0.55); }
 :root[data-shade="calm"] .stage > :is(.side, .main, .star) { visibility: hidden; }
-:root[data-shade="calm"] .hero { opacity: 0.4; }
+:root[data-shade="calm"] .hero::after { opacity: 0.86; }
 .box { width: min(500px, calc(100% - 80px)); max-height: calc(100% - 110px); overflow: hidden auto; padding: 18px 26px 24px; display: grid; gap: 20px; background: var(--solid); border: 1px solid var(--line); box-shadow: 0 24px 70px var(--cast); animation: rise var(--mid) var(--out); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .modal header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
@@ -298,7 +307,9 @@ button:disabled { cursor: default; }
 .modal :is(input:not([type="checkbox"], [type="radio"]), select) { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: var(--lift); color: var(--ink); font-size: 14px; }
 .modal option { background: Canvas; color: CanvasText; }
 .modal ::placeholder { color: var(--ink3); }
-.modal .ck input[type="time"] { height: 30px; padding: 0 6px; }
+.modal .ck input[type="time"] { flex: none; width: 126px; height: 30px; padding: 0 6px; }
+.ck .when { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ck .when > span { white-space: nowrap; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btns input { flex: 1; }
 :is(.btns, .rows, .modal footer) button { min-height: 36px; padding: 0 15px; border: 1px solid var(--line); background: none; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background var(--fast); }
@@ -336,7 +347,8 @@ button:disabled { cursor: default; }
 :root[data-figure="none"] .full { right: 56px; max-width: 980px; }
 .full header { flex: none; justify-content: flex-start; margin-left: -9px; }
 .full h2 { font-size: 34px; letter-spacing: -0.025em; }
-.sets { flex: 1; min-height: 0; padding-right: 26px; overflow: hidden auto; columns: 2; column-gap: 48px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+/* 단을 나누는 상자에 높이를 주면 넘친 칸이 오른쪽 밖으로 나가 안 보임. 스크롤은 바깥, 단은 안 */
+.sets { flex: 1; min-height: 0; padding-right: 26px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.cols { columns: 2 330px; column-gap: 48px; }
 .sets section { break-inside: avoid; margin-bottom: 26px; padding-top: 14px; border-top: 1px solid var(--line); }
-:root[data-size="small"] .sets { columns: 1; }
 .sets .row select { flex: 0 1 200px; }

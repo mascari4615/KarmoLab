@@ -88,7 +88,7 @@ class Scene {
     this.rope = new Rope();
     this.view = {
       size: [1, 1], dpr: 1, edge: [0, 1], room: [0.2, 0.6, 0.5], part: { day: 0, dusk: 0, night: 1 }, focus: [0.5, 0.5], lean: [0, 0], span: 0.86,
-      texts: [], dim: 0, calm: 0, veil: LIGHT.night.veil, cover: 0, starInk: [1, 1, 1], moon: [1, 1, 0],
+      texts: [], dim: 0, calm: 0, veil: LIGHT.night.veil, cover: 0, turn: 0, starInk: [1, 1, 1], moon: [1, 1, 0],
     };
     this.want = { part: null, ink: 'light', focus: [0.5, 0.5], shade: SHADE[''], moon: 0 };
     this.pan = [{ x: 0.5, v: 0 }, { x: 0.5, v: 0 }];
@@ -352,16 +352,15 @@ class Scene {
   run(state, quiet = false) {
     this.quiet = quiet;
     if (state === this.state) return;
-    const was = this.state;
     this.state = state;
     this.last = 0;
     if (state !== 'on') {
-      /* 마지막 장 그대로 둠 */
+      /* 멈춘 그림은 다 가라앉은 한 장. 반쯤 바뀐 채 남거나 나중에 다시 그릴 때 튀지 않게 */
       window.clearTimeout(this.timer);
       window.cancelAnimationFrame(this.queued);
       this.timer = this.queued = 0;
     }
-    if (state === 'on' || (state === 'hold' && was === 'off')) this.kick(true);
+    if (state !== 'off') this.kick(true);
   }
 
   /* ---------- 그리기 ---------- */
@@ -421,7 +420,8 @@ class Scene {
     const bright = { day: day / (day + dusk || 1), dusk: day + dusk ? dusk / (day + dusk) : 1, night: 0 };
     const veil = want.ink === 'light' ? LIGHT.night.veil : mixed(bright, 'veil');
     view.veil = view.veil.map((v, i) => v + (veil[i] - v) * glide(0.25));
-    view.cover = mixed(view.part, 'cover') + 0.3 * (1 - Math.abs(2 * night - 1));
+    view.turn = 1 - Math.abs(2 * night - 1);
+    view.cover = mixed(view.part, 'cover') + 0.3 * view.turn;
     view.starInk = mixed(view.part, 'star');
     const [w, h] = view.size;
     const { dpr } = view;
@@ -493,7 +493,7 @@ class Scene {
       const { c } = fig.rig.head;
       const look = t < eye.until ? eye : mouse.inside ? mouse : null;
       const see = look ? { x: (look.x * dpr - at.x - c[0] * at.scale) / tall, y: (look.y * dpr - at.y - c[1] * at.scale) / tall } : null;
-      pose = life.step(dt, { see, moved: look === eye ? 0 : t - mouse.at, idle: t - this.input, late: this.late });
+      pose = life.step(dt, { see, moved: look === eye ? 0 : t - mouse.at, idle: t - this.input, late: this.late, drowse: fig.rig.drowse });
     }
     const look = {
       tint: mixed(part, 'tint').map((v) => v * (1 - view.dim)),

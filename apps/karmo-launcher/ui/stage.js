@@ -30,7 +30,8 @@ const dark = window.matchMedia('(prefers-color-scheme: dark)');
 let zoom = 1;
 let slim = false;
 let narrow = false;
-let mode = 'now';
+/** 저장된 설정을 받기 전에는 빈 값 */
+let mode = '';
 let moving = true;
 export const moves = () => moving && !still.matches;
 
@@ -95,10 +96,14 @@ function wordsIn(el) {
 }
 /** 본문 자리를 하늘에 알림. 글자 뒤를 가라앉힐 곳, 그리고 제목 줄과 앱 이름 사이 빈 하늘에 별자리 자리 */
 export function seat() {
+  /* 새 소식은 플레이 바 아래에 머리글과 두 줄 (120) 이 들어갈 때만 */
+  mainEl.toggleAttribute('data-low', mainEl.offsetHeight - headEl.offsetHeight - 18 - $('acts').offsetHeight < 120);
   if (!scene) return;
   const [W, H] = [stageEl.offsetWidth || 1, stageEl.offsetHeight || 1];
-  scene.room((sideEl.offsetLeft + sideEl.offsetWidth) / W, (mainEl.offsetLeft + mainEl.offsetWidth) / W, mainEl.offsetTop / H, [headEl, $('list'), $('bar'), sayEl].map(wordsIn).filter(Boolean));
-  const room = mainEl.offsetTop - TOP;
+  /* 머리글이 길면 칸 위로 자람 */
+  const top = mainEl.offsetTop + Math.min(0, headEl.offsetTop);
+  scene.room((sideEl.offsetLeft + sideEl.offsetWidth) / W, (mainEl.offsetLeft + mainEl.offsetWidth) / W, top / H, [headEl, $('list'), $('bar'), $('dlBtn'), sayEl].map(wordsIn).filter(Boolean));
+  const room = top - TOP;
   const size = Math.min(264, room * 0.8, mainEl.offsetWidth * 0.8);
   const x = mainEl.offsetLeft + Math.min(mainEl.offsetWidth, 660) / 2;
   const y = TOP + room * 0.48;
@@ -118,6 +123,7 @@ export function rail(on) {
 
 /** 하늘과 글자색을 지금 시각에 맞춤. next 는 hours.js SKIES */
 export function sky(next = mode, first = false) {
+  if (!next) return;
   mode = next;
   const now = new Date();
   const s = skyAt(mode, now, dark.matches);

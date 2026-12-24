@@ -66,9 +66,14 @@ export class Life {
     return this.shut > 0.9;
   }
   /**
-   * 한 프레임. see 는 얼굴에서 본 눈길 자리 (그림 키를 1 로), moved 는 마우스가 멎은 지 몇 초, idle 은 아무 입력이 없은 지 몇 초, late 는 밤 깊은 정도 0~1
+   * 한 프레임. 값은 모두 선택
+   * - see: 얼굴에서 본 눈길 자리 (그림 키를 1 로)
+   * - moved: 마우스가 멎은 뒤 지난 초
+   * - idle: 마지막 입력 뒤 지난 초
+   * - late: 밤 깊은 정도 0~1
+   * - drowse: 졸 때 눈 감김 정도. 그림별 값
    */
-  step(dt, { see = null, moved = 99, idle = 0, late = 0 } = {}) {
+  step(dt, { see = null, moved = 99, idle = 0, late = 0, drowse = 1 } = {}) {
     const { rand } = this;
     this.t += dt;
     const { t } = this;
@@ -133,7 +138,7 @@ export class Life {
     this.smiles -= dt;
     this.smileX += ((this.smiles > 0 ? 1 : 0) - this.smileX) * ease(dt, this.smiles > 0 ? 0.045 : 0.08);
     /* 아래를 보면 눈꺼풀도 내려오고, 졸면 거의 감김 */
-    const rest = clamp(Math.max(0, this.eye.y) * 0.16 + late * 0.05 + this.doze * (0.72 + 0.2 * Math.sin(t * 0.7)), 0, 0.95);
+    const rest = clamp(Math.max(0, this.eye.y) * 0.16 + late * 0.05 + this.doze * drowse * (0.72 + 0.2 * Math.sin(t * 0.7)), 0, 0.95);
     const shut = (this.shut = Math.max(lid, rest, this.smileX));
 
     /* 숨. 들이쉬는 쪽이 조금 빠름 */

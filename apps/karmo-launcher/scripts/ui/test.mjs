@@ -436,6 +436,137 @@ test('가장 작은 창', 'nogl=1', async (t) => {
   assert.ok(await t.js(() => document.getElementById('close').getBoundingClientRect().right < document.getElementById('panel').getBoundingClientRect().right - 20));
 }, { size: [640, 400] });
 
+test('끄는 동안 누른 업데이트와 제거는 다 꺼진 뒤에', 'nogl=1&wait=900', async (t) => {
+  await t.start('끄기');
+  await t.click('.start');
+  await t.start('업데이트');
+  await t.click('.start');
+  await t.start('업데이트\n끄는 중');
+  assert.equal(await t.p.locator('[data-act="cancel"]').count(), 0);
+  assert.equal((await t.calls('install_app')).length, 0);
+  await t.start('일시정지');
+  await t.click('[data-act="cancel"]');
+  await t.start('업데이트');
+  await t.click('.start');
+  await t.toast('KarmoLab 0.1.142 설치 끝');
+  await t.click('.start');
+  await t.start('끄기');
+  await t.click('.start');
+  await t.start('실행');
+  await t.click('#reload');
+  await t.p.waitForTimeout(200);
+  await t.start('실행');
+  await t.click('[data-act="props"]');
+  await t.click('#pRemove');
+  await t.click('#pRemove');
+  await t.p.waitForTimeout(200);
+  assert.equal((await t.calls('uninstall_app')).length, 0);
+  await t.start('설치');
+  assert.equal(await t.js(() => window.__fake.calls.map((c) => c[0]).filter((c) => /stop_app|uninstall/.test(c)).at(-1)), 'uninstall_app');
+});
+
+test('못 끄면 켜진 앱 위에 깔지 않음', 'nogl=1&s=stuck&wait=600', async (t) => {
+  await t.start('끄기');
+  await t.click('.start');
+  await t.start('업데이트');
+  await t.click('.start');
+  await t.toast('못 끔');
+  await t.start('끄기');
+  assert.equal((await t.calls('install_app')).length, 0);
+  assert.match(await t.text('#head'), /못 끔/);
+});
+
+test('자동 업데이트를 취소하면 실패라고 안 함', 'nogl=1&s=auto&tick=60', async (t) => {
+  await t.pick('karmo-maid');
+  await t.start('일시정지');
+  await t.click('[data-act="cancel"]');
+  await t.until(() => /취소함, 나중에 다시/.test(document.getElementById('acts').innerText));
+});
+
+for (const size of [[640, 400], [960, 600]]) {
+  test('설정의 모든 칸이 ' + size.join('x') + ' 에서도 보임', 's=quiet', async (t) => {
+    await t.until(() => document.documentElement.dataset.scene === 'on');
+    await t.click('#keyBtn');
+    await t.p.mouse.move(300, size[1] / 2);
+    const seen = new Set();
+    for (let i = 0; i < 30; i++) {
+      for (const n of await t.js(() => {
+        const b = document.querySelector('.sets').getBoundingClientRect();
+        return [...document.querySelectorAll('.sets h3')].filter((h) => { const r = h.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= b.left && r.right <= b.right; }).map((h) => h.textContent);
+      })) seen.add(n);
+      await t.p.mouse.wheel(0, 60);
+      await t.p.waitForTimeout(40);
+    }
+    assert.equal(seen.size, 7, [...seen].join(', '));
+    const time = await t.js(() => [...document.querySelectorAll('.when input')].map((e) => [e.scrollWidth <= e.clientWidth, e.getBoundingClientRect().right <= document.querySelector('.sets').getBoundingClientRect().right]).flat());
+    assert.ok(time.every(Boolean), '시각 칸');
+  }, { size });
+}
+
+test('오류 글이 길어도 플레이 바는 판 안', 'nogl=1&s=quiet', async (t) => {
+  const why = '설치 프로그램이 끝났지만 새 판이 확인되지 않음. '.repeat(12);
+  await t.js((w) => (window.__fake.status['karmo-maid'].error = w), why);
+  await t.pick('karmo-maid');
+  await t.click('#reload');
+  await t.until(() => document.querySelector('#head .err'));
+  for (const [width, height] of [[1200, 740], [960, 600], [800, 500], [640, 400]]) {
+    await t.p.setViewportSize({ width, height });
+    await t.p.waitForTimeout(200);
+    const at = await t.js(() => {
+      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
+      return { start: box('.start'), slab: box('#slab'), head: box('#head'), bar: box('#bar'), rim: box('#rim'), rel: document.querySelector('#rel').offsetHeight };
+    });
+    const why = width + 'x' + height + ' ' + JSON.stringify(at);
+    assert.ok(at.start[1] <= at.slab[1] && at.slab[1] <= at.rim[1], '아래로 넘침 ' + why);
+    assert.ok(at.head[0] >= at.bar[1] - 1, '위로 넘침 ' + why);
+    assert.ok(at.head[1] <= at.slab[0], '겹침 ' + why);
+    assert.ok(!at.rel || at.rel >= 119, '잘린 새 소식 ' + why);
+  }
+});
+
+test('앱마다 제 색, 접힌 목록은 숫자 대신 막대', 'nogl=1', async (t) => {
+  const colors = () => t.js(() => [...document.querySelectorAll('#list .logo')].map((e) => getComputedStyle(e).backgroundColor));
+  await t.start('끄기');
+  const first = await colors();
+  assert.equal(new Set(first).size, first.length, first.join(' / '));
+  await t.pick('karmo-maid');
+  assert.deepEqual(await colors(), first);
+  await t.click('#sideTg');
+  await t.start('업데이트');
+  await t.click('.start');
+  await t.until(() => { const e = document.querySelector('#list [data-job]'); return e && parseFloat(e.style.getPropertyValue('--got')) > 5; });
+  const [bar, logo] = await t.js(() => ['[data-job]', '.logo'].map((s) => { const r = document.querySelector('#list .on ' + s).getBoundingClientRect(); return [r.top, r.bottom]; }));
+  assert.ok(bar[0] >= logo[1] - 1 && bar[1] - bar[0] < 6, bar + ' / ' + logo);
+});
+
+test('알림은 읽는 동안 안 사라지고 키보드로 닫음', 'nogl=1&s=quiet', async (t) => {
+  await t.click('#reload');
+  await t.until(() => document.querySelector('.toast'));
+  await t.p.locator('.toast').hover();
+  await t.p.waitForTimeout(4600);
+  assert.equal(await t.p.locator('.toast').count(), 1);
+  await t.p.locator('.toast button').focus();
+  await t.p.mouse.move(600, 200);
+  await t.p.waitForTimeout(4600);
+  assert.equal(await t.p.locator('.toast').count(), 1);
+  await t.key('Enter');
+  assert.equal(await t.p.locator('.toast').count(), 0);
+});
+
+test('서버 끄기를 키보드로', 'nogl=1&private=1&s=quiet', async (t) => {
+  await t.js(() => Object.assign(window.__fake.status['sample-local'], { installed: true, running: true }));
+  await t.pick('sample-local');
+  await t.click('#reload');
+  await t.start('브라우저로 열기');
+  await t.p.locator('[data-menu]').focus();
+  await t.key('Enter');
+  await t.p.locator('[data-act="stop-arm"]').focus();
+  await t.key('Enter');
+  await t.until(() => document.activeElement?.dataset.act === 'stop');
+  await t.key('Enter');
+  await t.until(() => window.__fake.calls.some((c) => c[0] === 'stop_app'));
+});
+
 test('서버는 한 번 더 눌러 끔', 'nogl=1&private=1&s=quiet', async (t) => {
   await t.js(() => Object.assign(window.__fake.status['sample-local'], { installed: true, running: true }));
   await t.pick('sample-local');
@@ -479,12 +610,11 @@ test('별자리는 늘 고른 앱의 것. 로고를 못 읽으면 없음', 's=qu
   await t.until(() => /별 \d+ \/ \d+/.test(document.getElementById('star').textContent));
   const lab = await star();
   await t.pick('files');
-  await t.p.waitForTimeout(500);
-  assert.equal(await star(), '');
+  await t.until(() => !document.getElementById('star').textContent, null, '로고를 못 읽은 앱은 별자리 없음');
   await t.pick('karmo-maid');
   await t.pick('karmolab');
   await t.p.waitForTimeout(1300);
-  assert.equal(await star(), lab);
+  await t.until((w) => document.getElementById('star').textContent === w, lab, '마지막에 고른 앱의 별자리');
   assert.equal(await t.js(() => document.querySelector('[data-total]').title), lab);
 });
 

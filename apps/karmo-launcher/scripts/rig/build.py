@@ -14,7 +14,7 @@ import numpy as np
 
 COLS, ROWS = 80, 120
 CACHE = os.path.join(tempfile.gettempdir(), 'karmo-rig')
-KEEP = ['size', 'head', 'body', 'gaze', 'smile', 'eyes', 'mouth', 'locks', 'float', 'glow', 'thread', 'glitch']
+KEEP = ['size', 'head', 'body', 'gaze', 'smile', 'drowse', 'eyes', 'mouth', 'locks', 'float', 'glow', 'thread', 'glitch']
 
 
 def smooth(a, b, v):

@@ -27,6 +27,8 @@ const icon = (name, cls = '') => '<svg class="i' + (cls && ' ' + cls) + '" aria-
 /** 다시 그린 뒤에도 같은 단추를 찾을 이름 */
 function handleOf(el) {
   if (el.classList.contains('start')) return '.start';
+  /* 서버 끄기는 한 번 더 누르는 줄로 바뀜 */
+  if (/^stop/.test(el.dataset.act)) return '.menu [data-act^="stop"]';
   const [name, value] = Object.entries(el.dataset)[0] || [];
   return name ? '[data-' + name + '="' + CSS.escape(value) + '"]' : '';
 }
@@ -58,12 +60,19 @@ function toast(text, kind = 'info') {
   const cut = text.indexOf(': ');
   el.innerHTML =
     (kind === 'ok' ? icon('check') : kind === 'err' ? icon('circle-alert') : '') +
-    '<div><b>' + esc(cut > 0 ? text.slice(0, cut) : text) + '</b>' + (cut > 0 ? '<p>' + esc(text.slice(cut + 2)) + '</p>' : '') + '</div>' + icon('x');
+    '<div><b>' + esc(cut > 0 ? text.slice(0, cut) : text) + '</b>' + (cut > 0 ? '<p>' + esc(text.slice(cut + 2)) + '</p>' : '') + '</div><button type="button" class="ib" title="닫기" aria-label="닫기">' + icon('x') + '</button>';
   el.addEventListener('click', () => el.remove());
   /* 자리가 플레이 바 위 한 칸이라 하나만. 새 알림이 옛 알림을 바꿈 */
   toastsEl.replaceChildren(el);
   stage.glance(el, 1.6);
-  window.setTimeout(() => el.remove(), kind === 'err' ? 9000 : 4000);
+  /* 마우스나 초점이 올라와 있는 동안은 안 사라짐 */
+  let timer = 0;
+  const count = () => {
+    clearTimeout(timer);
+    if (!el.matches(':hover, :focus-within')) timer = window.setTimeout(() => el.remove(), kind === 'err' ? 9000 : 4000);
+  };
+  for (const on of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) el.addEventListener(on, () => window.setTimeout(count));
+  count();
 }
 
 /** 업데이터 플러그인이 주는 영어 오류를 읽히게. 백엔드 받기 오류는 이미 한국어 */
@@ -100,7 +109,7 @@ let lastCheck = 0;
 /** 방금 켠 앱. 창이 뜰 때까지 단추가 켜는 중으로 남음. id -> 그만 기다릴 시각 */
 const starting = new Map();
 const START_WAIT_MS = 10 * 1000;
-/** 끄는 중인 앱. id -> 다 꺼지면 끝나는 약속. 그동안 실행 여부를 안 재고, 다시 켜거나 받는 일은 기다림 */
+/** 끄는 중인 앱. id -> 다 꺼지면 끝나는 약속 (못 껐으면 그 까닭, 껐으면 빈 글). 그동안 실행 여부를 안 재고, 켜기, 받기, 되돌리기, 제거는 기다림 */
 const stopping = new Map();
 
 /* 설정. 저장은 settings.json 의 prefs 한 칸 */
@@ -118,8 +127,10 @@ function setAppPref(id, patch) {
 }
 
 const pctOf = (job) => (job && job.total ? Math.round((job.got / job.total) * 100) : 0);
-const PHASES = { verify: '파일 확인 중', wait: '설치 차례 기다리는 중', install: '설치 중', done: '마무리 중', uninstall: '제거 중' };
+const PHASES = { stop: '끄는 중', verify: '파일 확인 중', wait: '설치 차례 기다리는 중', install: '설치 중', done: '마무리 중', uninstall: '제거 중' };
 const phaseText = (job) => PHASES[job.phase] || '받는 중 ' + pctOf(job) + '%';
+/** 자동 업데이트를 미룬 까닭. 스스로 멈춘 것은 실패라고 안 함 */
+const whyText = (id) => (blocked[id] === 'retry' && failures[id]?.canceled ? '취소함, 나중에 다시' : BLOCK_TEXT[blocked[id]]);
 const isQueued = (id) => queue.some((j) => j.id === id);
 
 /* ---------- 왼쪽 목록 ---------- */
@@ -128,7 +139,7 @@ const isQueued = (id) => queue.some((j) => j.id === id);
 function markOf(app) {
   const st = status.get(app.id);
   const job = busy.get(app.id);
-  if (job) return [PHASES[job.phase] || '받는 중', PHASES[job.phase] ? icon('hourglass', 'new') : '<span data-job>' + pctOf(job) + '%</span>'];
+  if (job) return [PHASES[job.phase] || '받는 중', PHASES[job.phase] ? icon('hourglass', 'new') : '<span data-job style="--got:' + pctOf(job) + '%">' + pctOf(job) + '%</span>'];
   if (app.soon) return ['준비 중', icon('clock')];
   if (isQueued(app.id)) return ['대기', icon('hourglass')];
   if (st && (st.running || st.dev_running)) return [st.running ? '실행 중' : '개발판 실행 중', '<i class="run"></i>'];
@@ -158,6 +169,7 @@ function paintList() {
       .join('') || (apps.length ? '<p class="empty">맞는 앱 없음</p>' : ''),
   );
   paintDlBtn();
+  stage.seat();
 }
 
 function paintDlBtn() {
@@ -196,8 +208,15 @@ function privateImage(path) {
   }
   return images.get(path);
 }
-/** 움직임 자료는 없어도 됨. 없으면 숨만 쉬고, 다음에 세울 때 다시 물음 */
-const privateRig = (path) => privateImage(path).catch(() => null);
+/** 움직임 자료는 없어도 됨. 없으면 숨만 쉬고, 10분 뒤에 다시 물음 (물을 때마다 그림이 늦게 나옴) */
+const noRig = new Map();
+const privateRig = (path) =>
+  Date.now() - (noRig.get(path) || 0) < 10 * 60 * 1000
+    ? null
+    : privateImage(path).catch(() => {
+        noRig.set(path, Date.now());
+        return null;
+      });
 
 let figureKey = '';
 let figureWho = '';
@@ -343,14 +362,15 @@ function paintRel(app, st) {
   );
 }
 
-/** 토스트는 플레이 바 바로 위, 같은 폭. 설정 화면이 덮였으면 왼쪽 아래 */
+/** 토스트는 플레이 바 바로 위, 같은 폭. 머리글에 오류 글이 있으면 복사 단추를 안 가리게 그 위. 설정 화면이 덮였으면 왼쪽 아래 */
 function placeToasts() {
   const main = $('main');
   const full = settingsOpen();
+  const all = $('stage').offsetHeight;
   Object.assign(toastsEl.style, {
     left: (full ? 56 : main.offsetLeft) + 'px',
     width: (full ? 460 : main.offsetWidth) + 'px',
-    bottom: (full ? 48 : $('stage').offsetHeight - main.offsetTop - slabEl.offsetTop + 8) + 'px',
+    bottom: (full ? 48 : Math.min(all - main.offsetTop - (headEl.querySelector('.err') ? headEl.offsetTop - 6 : slabEl.offsetTop - 8), all - 150)) + 'px',
   });
 }
 new ResizeObserver(placeToasts).observe($('main'));
@@ -391,7 +411,7 @@ function paintMain() {
     '<h1>' + esc(app.name) + versionOf(app, st, channel) + '</h1><p>' + esc(app.summary) + '</p>' +
       /* 오류 글은 긁을 수 있고 버튼으로 복사. 전에는 화면 캡처로만 전달 가능 (사용자 2026-11-21) */
       (st.error
-        ? '<p class="err"><span>' + esc(st.error) + '</span><button type="button" class="ib" title="오류 글 복사" aria-label="오류 글 복사" data-copy="' +
+        ? '<p class="err"><span title="' + esc(st.error) + '">' + esc(st.error) + '</span><button type="button" class="ib" title="오류 글 복사" aria-label="오류 글 복사" data-copy="' +
           esc(app.name + ' ' + (st.version || '-') + ' -> ' + (st.latest || '-') + ' | ' + st.error) + '">' + icon('copy') + '</button></p>'
         : ''),
   );
@@ -474,7 +494,7 @@ function paintMain() {
     );
   }
   if (st.installed && !job) tools.push(toolButton('props', 'settings', '속성'));
-  const why = blocked[app.id] && blocked[app.id] !== 'paused' && !job && !waiting ? BLOCK_TEXT[blocked[app.id]] : '';
+  const why = blocked[app.id] && blocked[app.id] !== 'paused' && !job && !waiting ? whyText(app.id) : '';
   if (why && !st.running) notes.push(why);
   /* 가운데: 받는 중이면 진행, 아니면 기록 */
   const kv = [];
@@ -546,6 +566,9 @@ async function refreshStatus(app) {
       st.pinned = pin;
       st.latest = st.version;
     }
+    /* 끄는 동안에는 단추가 되돌아오지 않게 */
+    const was = stopping.has(app.id) && status.get(app.id);
+    if (was) Object.assign(st, { running: was.running, dev_running: was.dev_running });
     status.set(app.id, st);
   } catch (e) {
     status.set(app.id, { error: String(e) });
@@ -723,7 +746,7 @@ async function discardPaused(id) {
   if (app) await invoke('discard_partial', { app }).catch((e) => (msgEl.textContent = String(e)));
   /* 버린 판을 바로 다시 받지 않게 실패와 같은 대기를 줌 */
   const st = status.get(id) || {};
-  failures[id] = { at: Date.now(), count: 1, version: st.latest };
+  failures[id] = { at: Date.now(), count: 1, version: st.latest, canceled: true };
   planAuto();
   paint();
 }
@@ -741,7 +764,8 @@ function pump() {
 
 async function runInstall(app, opts = {}) {
   const st = status.get(app.id) || {};
-  busy.set(app.id, { got: 0, total: 0, phase: 'download', ...opts });
+  const off = stopping.get(app.id);
+  busy.set(app.id, { got: 0, total: 0, phase: off ? 'stop' : 'download', ...opts });
   paint();
   if (app.id === current && !opts.auto) {
     stage.react('nod');
@@ -752,7 +776,12 @@ async function runInstall(app, opts = {}) {
   const pick = opts.pick;
   const version = pick ? pick.version : st.latest;
   try {
-    await stopping.get(app.id);
+    if (off) {
+      const stuck = await off;
+      if (stuck) throw stuck;
+      busy.set(app.id, { ...busy.get(app.id), phase: 'download' });
+      paint();
+    }
     await invoke('install_app', pick
       ? { app, url: pick.url, version: pick.version, signature: '', sha256: pick.sha256 }
       : { app, url: st.download, version: st.latest || '', signature: st.signature || '', sha256: st.sha256 || '' });
@@ -775,7 +804,7 @@ async function runInstall(app, opts = {}) {
   if (error) {
     const old = failures[app.id];
     const count = old && old.version === version ? old.count + 1 : 1;
-    failures[app.id] = { at: Date.now(), count, version };
+    failures[app.id] = { at: Date.now(), count, version, canceled };
     /* 재시도마다 울리지 않게 판마다 첫 실패만 */
     if (count === 1 && !canceled) notifyUser(app.name + ' 업데이트 실패', error);
     if (!canceled && (!opts.auto || count === 1)) {
@@ -888,7 +917,7 @@ async function act(kind) {
   if (kind === 'dequeue') {
     queue.splice(queue.findIndex((j) => j.id === app.id), 1);
     /* 빼 둔 판을 바로 다시 넣지 않게 실패와 같은 대기를 줌 */
-    failures[app.id] = { at: Date.now(), count: 1, version: st.latest };
+    failures[app.id] = { at: Date.now(), count: 1, version: st.latest, canceled: true };
     planAuto();
     return paint();
   }
@@ -897,7 +926,13 @@ async function act(kind) {
     const dev = kind === 'stop-dev';
     /* 누르는 즉시 꺼진 것으로 그림. stop_app 은 꺼진 뒤에 돌아오고, 그때 실제 상태로 다시 잼 (사용자 "끄기가 바로바로") */
     status.set(app.id, dev ? { ...st, dev_running: false } : { ...st, running: false });
-    const wait = invoke('stop_app', { app, channel: dev ? 'dev' : 'release' }).catch((e) => void status.set(app.id, { ...st, error: String(e) }));
+    const wait = invoke('stop_app', { app, channel: dev ? 'dev' : 'release' }).then(
+      () => '',
+      (e) => {
+        status.set(app.id, { ...st, error: String(e) });
+        return String(e);
+      },
+    );
     stopping.set(app.id, wait);
     paint();
     await wait;
@@ -1280,7 +1315,7 @@ function paintDownloads() {
       '<section><h3>새 판 있음</h3>' +
         later.map((id) => {
           const st = status.get(id) || {};
-          return row(name(id) + ' ' + (st.latest || ''), st.running ? '' : button('now', id, '지금 받기'), esc(BLOCK_TEXT[blocked[id]]));
+          return row(name(id) + ' ' + (st.latest || ''), st.running ? '' : button('now', id, '지금 받기'), esc(whyText(id)));
         }).join('') +
         '</section>',
     );
@@ -1316,7 +1351,7 @@ $('dlBody').addEventListener('click', (e) => {
   if (kind === 'now') installNow(id);
   if (kind === 'remove') {
     queue.splice(queue.findIndex((j) => j.id === id), 1);
-    failures[id] = { at: Date.now(), count: 1, version: (status.get(id) || {}).latest };
+    failures[id] = { at: Date.now(), count: 1, version: (status.get(id) || {}).latest, canceled: true };
     planAuto();
     paint();
   }
@@ -1594,6 +1629,8 @@ $('pRollback').addEventListener('click', async (e) => {
   const app = propsApp;
   const st = status.get(app.id) || {};
   try {
+    const stuck = await stopping.get(app.id);
+    if (stuck) throw stuck;
     await invoke('rollback_app', { app });
     /* 되돌린 판을 자동 업데이트가 바로 덮지 않게 */
     if (st.latest) setAppPref(app.id, { skip: st.latest });
@@ -1624,6 +1661,8 @@ $('pRemove').addEventListener('click', async (e) => {
   busy.set(app.id, { got: 0, total: 0, phase: 'uninstall' });
   paint();
   try {
+    const stuck = await stopping.get(app.id);
+    if (stuck) throw stuck;
     await invoke('uninstall_app', { app });
   } catch (err) {
     status.set(app.id, { ...status.get(app.id), error: String(err) });
@@ -1769,7 +1808,7 @@ async function installSelf() {
   selfBusy = true;
   selfEl.hidden = false;
   selfEl.disabled = true;
-  selfEl.textContent = '런처 받는 중';
+  selfEl.textContent = selfEl.title = '런처 받는 중';
   try {
     await invoke('self_update_install');
   } catch (e) {
@@ -1882,8 +1921,10 @@ void listen('install-progress', (ev) => {
   busy.set(job.id, job);
   /* 목록은 글자만 바꿈. 통째로 다시 그리면 누르는 사이 단추가 바뀌어 클릭이 사라짐 */
   const tag = listEl.querySelector('[data-id="' + CSS.escape(job.id) + '"] [data-job]');
-  if (tag && job.phase === 'download') tag.textContent = pctOf(job) + '%';
-  else paintList();
+  if (tag && job.phase === 'download') {
+    tag.textContent = pctOf(job) + '%';
+    tag.style.setProperty('--got', pctOf(job) + '%');
+  } else paintList();
   paintDlBtn();
   if (job.id === current) {
     if (old.phase === job.phase && job.phase === 'download' && actsEl.querySelector('.top')) paintProgress(job);
