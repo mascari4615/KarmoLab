@@ -266,6 +266,19 @@ test('릴리스 글은 새 기능, 고침 차례로 읽을 말만', () => {
   assert.deepEqual(notesOf('비고: 콜론이 있는 문장'), [{ kind: '', text: '비고: 콜론이 있는 문장' }]);
 });
 
+test('1500자에서 잘린 릴리스 글은 잘린 줄을 안 보임', () => {
+  /* lib.rs 의 short_notes 와 같은 방식. 자르는 자리를 옮겨 가며 줄 가운데, 줄 끝, 앞머리 가운데를 모두 지남 */
+  const long = Array.from({ length: 80 }, (_, i) => '- feat(sites): 줄 ' + String(i).padStart(2, '0') + ' 의 설명').join('\n');
+  for (let shift = 0; shift < 40; shift++) {
+    const rows = notesOf(('x'.repeat(shift) + '\n' + long).slice(0, 1500) + '...');
+    assert.ok(rows.length > 10);
+    assert.ok(rows.every((r) => !r.text.endsWith('...')), JSON.stringify(rows.at(-1)));
+    assert.ok(rows.filter((r) => r.text !== 'x'.repeat(shift)).every((r) => /^줄 \d\d 의 설명$/.test(r.text)), JSON.stringify(rows[0]));
+  }
+  assert.deepEqual(notesOf('짧은 줄\n이어서...').map((r) => r.text), ['짧은 줄', '이어서...']);
+  assert.equal(notesOf('가'.repeat(1500) + '...').length, 1);
+});
+
 test('하늘 설정은 옛 테마를 이어받음', () => {
   assert.equal(skyMode(null), 'now');
   assert.equal(skyMode({ theme: 'light' }), 'day');

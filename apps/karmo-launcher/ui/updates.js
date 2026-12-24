@@ -231,11 +231,14 @@ export function rigSource(src) {
 const NOTE_KIND = { feat: '새 기능', fix: '고침', perf: '빨라짐' };
 /**
  * 릴리스 글을 [{ kind, text }] 로. 커밋 제목의 `feat(범위):`, 목록 표시, 굵은 글씨를 떼고
- * 앱 이름과 판 번호만 있는 줄, 전체 변경 링크 줄은 뺌. 새 기능, 고침, 나머지 차례
+ * 앱 이름과 판 번호만 있는 줄, 전체 변경 링크 줄은 뺌. 새 기능, 고침, 나머지 차례.
+ * 백엔드가 1500자에서 자른 글 (`...` 로 끝남) 은 잘린 마지막 줄도 뺌
  */
 export function notesOf(text, version = '') {
   const rows = [];
-  for (const raw of String(text || '').split('\n')) {
+  const lines = String(text || '').split('\n');
+  if (lines.length > 1 && text.length >= 1500 && text.endsWith('...')) lines.pop();
+  for (const raw of lines) {
     const line = raw
       .replace(/^\s*(?:#+|[-*+]|\d+\.)\s+/, '')
       .replace(/\*\*|`/g, '')
