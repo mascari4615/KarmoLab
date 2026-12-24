@@ -101,6 +101,7 @@ body.at-home main{max-width:none;padding:0}
 .t-side>div>span{display:block;font-weight:700;overflow-wrap:anywhere}
 .t-side b{font-size:17px}
 .t-side.r{flex-direction:row-reverse;text-align:right}
+@media (max-width:480px){.t-duel{grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:4px}.t-duel .t-side>div>span{font-size:14px}}
 .t-alone{margin:8px 0 0;font-size:13px;color:var(--fg-3)}
 .t-grid+.h-more{margin-top:24px}
 

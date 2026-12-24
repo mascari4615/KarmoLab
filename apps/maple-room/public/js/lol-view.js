@@ -7,7 +7,7 @@ import { ago, md } from './format.js';
 import { lolFun } from './fun-games.js';
 import { styleCards } from './style-view.js';
 import { dayCard, gameLines, lineCount } from './know-view.js';
-import { DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
+import { folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
 
 const COUNTED = 20, LEAST = 5, STRIP = 10, GAMES_SHOWN = 3, PAIRS_SHOWN = 4, PAIR_LEAST = 2, LOG_SHOWN = 6;
 /** 셋이 같이한 판, 피해량을 견준 판, 모인 수마다 최소 판 수. 「잘 안 죽음」 은 죽음 사이가 이만큼 (분) 은 돼야 */
@@ -112,10 +112,10 @@ function alliesCard(games, people, ui) {
   const pick = three.length ? `<div class="h-mode l-party" role="group" aria-label="같은 편 수">${[['', '둘'], ['3', '셋']].map(([k, name]) => `<button type="button" data-key="party:${k}" aria-pressed="${trio === (k === '3')}">${name}</button>`).join('')}</div>` : '';
   const damage = (d) => {
     const hit = trio ? null : damageDuel(games, d.a, d.b);
-    return hit ? `<small class="l-dmg" title="피해량이 더 많았던 판, 서포터는 불리">${SWORDS}<span class="f-sr">피해량이 더 많았던 판</span>${hit.map((n, i) => (n > hit[1 - i] ? `<b>${n}</b>` : n)).join(' : ')}</small>` : '';
+    return hit ? `<small class="l-dmg" title="피해량이 더 많았던 판, 서포터는 불리">${SWORDS}<span>피해량 앞선 판</span>${hit.map((n, i) => (n > hit[1 - i] ? `<b>${n}</b>` : n)).join(' : ')}</small>` : '';
   };
-  return `<section class="t-card">${head('같은 편일 때', `${trio ? '셋이' : '둘이'} 같이 이긴 비율`)}${line}${pick}${list.slice(0, ui.duos ? undefined : PAIRS_SHOWN).map((d) => `<div class="l-pair"><span class="l-who">${d.all.map(face).join('')}</span><div><b>${d.all.map((m) => esc(m.name)).join(', ')}</b><span class="m-bar"><u style="width:${pct(d.w, d.n)};--c:var(--acc)"></u></span>${damage(d)}</div><p><b>${pct(d.w, d.n)}</b><small>${d.n}판 ${d.w}승</small></p></div>`).join('')}`
-    + `${list.length > PAIRS_SHOWN ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${list.length}${trio ? '조합' : '쌍'} 다 보기`}</button>` : ''}</section>`;
+  return `<section class="t-card">${head('같은 편일 때', `${trio ? '셋이' : '둘이'} 같이 이긴 비율`)}${line}${pick}${list.slice(0, ui.duos ? undefined : folded(list, PAIRS_SHOWN)).map((d) => `<div class="l-pair"><span class="l-who">${d.all.map(face).join('')}</span><div><b>${d.all.map((m) => esc(m.name)).join(', ')}</b><span class="m-bar"><u style="width:${pct(d.w, d.n)};--c:var(--acc)"></u></span>${damage(d)}</div><p><b>${pct(d.w, d.n)}</b><small>${d.n}판 ${d.w}승</small></p></div>`).join('')}`
+    + `${list.length > folded(list, PAIRS_SHOWN) ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${list.length}${trio ? '조합' : '쌍'} 다 보기`}</button>` : ''}</section>`;
 }
 
 /** 순위에서 고른 친구의 최근 판 (고른 판 종류만) */

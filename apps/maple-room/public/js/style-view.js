@@ -72,11 +72,14 @@ function row(t, me) {
 
 /** 이긴 판과 진 판이 저마다 이만큼은 있어야 비율을 말함 */
 const EACH = 10;
+/** 두 비율이 이만큼 안이면 비슷하다고 말함 */
+const ALIKE = 0.15;
 /** 이긴 뒤와 진 뒤에 끊는 비율의 차이가 우연이 아닐 때만 한쪽이라고 말함 */
 export function quitSide({ won: [w, a], lost: [l, b] }) {
   if (w < EACH || l < EACH) return '';
   const p = (a + b) / (w + l), z = (a / w - b / l) / Math.sqrt(p * (1 - p) * (1 / w + 1 / l) || 1);
-  return z >= 2 ? 'won' : z <= -2 ? 'lost' : 'even';
+  // 차이가 커 보이는데 판이 모자라 확신할 수 없으면 말하지 않음
+  return z >= 2 ? 'won' : z <= -2 ? 'lost' : Math.abs(a / w - b / l) <= ALIKE ? 'even' : '';
 }
 
 function quitCard(quits, people, me, words) {
@@ -91,8 +94,8 @@ function quitCard(quits, people, me, words) {
 
 /** 이긴 뒤, 진 뒤 줄의 이름과 어느 쪽인지 말하는 글 */
 const WORDS = {
-  lol: { gap: '90분 넘게', rows: ['이긴 뒤 끊음', '진 뒤 끊음'], won: '이기고 끊는 편', lost: '지고 끊는 편', even: '이기든 지든 비슷하게 끊음' },
-  tft: { gap: '90분쯤', rows: ['4등 안이면 끊음', '5등부터면 끊음'], won: '잘되면 끊는 편', lost: '안되면 끊는 편', even: '등수와 상관없이 끊음' },
+  lol: { gap: '90분 넘게', rows: ['이긴 뒤 끊음', '진 뒤 끊음'], won: '이기고 끊는 편', lost: '지고 끊는 편', even: '이기든 지든 차이는 안 보임' },
+  tft: { gap: '90분쯤', rows: ['4등 안이면 끊음', '5등부터면 끊음'], won: '잘되면 끊는 편', lost: '안되면 끊는 편', even: '등수에 따른 차이는 안 보임' },
 };
 
 /** 옛 절반에서 새 절반으로 가장 뚜렷하게 바뀐 칸 하나 */
@@ -133,7 +136,8 @@ export function companyCard(game, rows, people, me, name) {
   return `<section class="t-card y-card">${head('누구와 있을 때 달라지나', `${name}${how}`)}<ul class="y-with">${list.map(([id, i, a, n, b]) => { const [what, say] = metrics[i], m = by.get(id); return `<li>${face(m)}<div><b>${esc(m.name)}</b><small>${what}, 같이 한 ${n}판</small></div><p><strong>${say(a)}</strong><small>없으면 ${say(b)}</small></p></li>`; }).join('')}</ul></section>`;
 }
 
-const grid = (cards) => { const on = cards.filter(Boolean); return on.length ? `<div class="t-grid y-grid${on.length > 1 ? '' : ' solo'}">${on.join('')}</div>` : ''; };
+/** 왼쪽과 오른쪽 두 줄로 따로 쌓음. 한쪽 카드가 짧아도 빈 상자가 안 늘어나게 */
+const grid = (...sides) => { const on = sides.map((s) => s.filter(Boolean)).filter((s) => s.length); return on.length ? `<div class="t-grid y-grid${on.length > 1 ? '' : ' solo'}">${on.map((s) => `<div class="y-col">${s.join('')}</div>`).join('')}</div>` : ''; };
 
 /** 롤토체스와 롤의 칸들. kind = 화면에서 고른 롤 판 종류. 잴 것이 없으면 빈 글자. know = 맞히기 자료 (know.js), 없으면 맞히기가 안 나옴 */
 export function styleCards(game, x, people, me, kind = '', know = null, wrong = null) {
@@ -144,12 +148,13 @@ export function styleCards(game, x, people, me, kind = '', know = null, wrong = 
   const pick = (box) => (side === null ? {} : side ? box?.[side] ?? {} : box ?? {});
   const name = side === 'aram' ? '칼바람 ' : side === 'rift' ? '협곡 ' : '랭크와 일반 ';
   const { card, guess } = whoCard(game, side ?? '', pick(x.style), people, me, { name, unit: '판', least: LEAST, shift: pick(x.shift)[me.id], know, err: wrong });
-  return grid([card, quitCard(x.quits ?? {}, people, me, WORDS[game]), companyCard(game, pick(x.company)[me.id], people, me, name), guess]);
+  const more = [quitCard(x.quits ?? {}, people, me, WORDS[game]), companyCard(game, pick(x.company)[me.id], people, me, name)].filter(Boolean);
+  return more.length ? grid([card, guess], more) : grid([card], [guess]);
 }
 
 /** 스팀: 받은 시간 전체에서 */
 export const STEAM_TRIED = 5;
-export const steamStyle = (x, people, me, know, wrong) => { const { card, guess } = whoCard('steam', '', x.style ?? {}, people, me, { name: '해 본 게임 ', unit: '개', least: STEAM_TRIED, know, err: wrong }); return grid([card, guess]); };
+export const steamStyle = (x, people, me, know, wrong) => { const { card, guess } = whoCard('steam', '', x.style ?? {}, people, me, { name: '해 본 게임 ', unit: '개', least: STEAM_TRIED, know, err: wrong }); return grid([card], [guess]); };
 
 /** 메이플은 하루 한 점: 모두가 같은 날들에서 견줌. 오늘은 안 끝나서 뺌 */
 const MAPLE_DAYS = 28, MAPLE_LEAST = 14;
@@ -175,4 +180,4 @@ export function mapleStyles(race) {
   }
   return out;
 }
-export const mapleStyle = (d, people, me, know, wrong) => { const { card, guess } = whoCard('maple', '', mapleStyles(d.race), people, me, { name: '최근 ', unit: '일', least: MAPLE_LEAST, know, err: wrong }); return grid([card, guess]); };
+export const mapleStyle = (d, people, me, know, wrong) => { const { card, guess } = whoCard('maple', '', mapleStyles(d.race), people, me, { name: '최근 ', unit: '일', least: MAPLE_LEAST, know, err: wrong }); return grid([card], [guess]); };

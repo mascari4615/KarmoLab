@@ -171,9 +171,10 @@ function openBoard(ui) {
 function board(d, ui, mine) {
   // 아무도 값이 없는 열은 뺌
   const cols = COLS.filter((c) => d.people.some((p) => c.val(p) != null));
-  const lanes = lanesOf(d), open = openBoard(ui), rest = d.people.length - PEOPLE_SHOWN;
+  // 한 명만 남으면 접지 않음
+  const lanes = lanesOf(d), rest = d.people.length - PEOPLE_SHOWN, open = openBoard(ui) || rest === 1;
   return `<section class="u-board${open ? ' open' : ''}"><div class="h-hd"><h2>지표</h2><span>최근 7일, 머리를 누르면 그 순서</span>${d.canGroup ? `<button type="button" class="u-group" data-key="people" aria-label="같은 사람 묶기" title="같은 사람 묶기">${GROUP}</button>` : ''}</div>${clock(d)}${table(cols, d.people, ui.sort, (p) => `${face(p, d)}<span>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}${strip(p, lanes)}</span>`)}`
-    + `${rest > 0 ? `<button type="button" class="h-less u-more" data-key="board" aria-expanded="${open}">${open ? '접기' : `${rest}명 더 보기`}</button>` : ''}`
+    + `${rest > 1 ? `<button type="button" class="h-less u-more" data-key="board" aria-expanded="${open}">${open ? '접기' : `${rest}명 더 보기`}</button>` : ''}`
     + `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p></section>`;
 }
 

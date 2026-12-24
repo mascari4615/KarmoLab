@@ -43,6 +43,7 @@ it('언제 끊나: 차이가 우연이 아닐 때만 한쪽. 혼자여도 나옴
   assert.equal(quitSide(quits([60, 24], [60, 6])), 'won');
   assert.equal(quitSide(quits([60, 6], [60, 24])), 'lost');
   assert.equal(quitSide(quits([20, 6], [20, 5])), 'even');
+  assert.equal(quitSide(quits([14, 7], [14, 11])), '', '50%와 79%는 비슷하다고도 말하지 않음');
   assert.equal(quitSide(quits([20, 6], [0, 0])), '');
   assert.equal(quitSide(quits([19, 2], [1, 1])), '', '진 판 하나로는 말하지 않음');
   const text = seen(styleCards('tft', { style: {}, quits: { a: quits([30, 12], [30, 3]) } }, people.slice(0, 1), people[0]));

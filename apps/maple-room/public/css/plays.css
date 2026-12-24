@@ -130,6 +130,8 @@ body[data-game=loa]{--acc:#d9b26a}
 #home .s-help p{margin:8px 0 0;color:var(--fg-2);font-size:13px}
 /* 나다운 숫자, 언제 끊나 */
 #home .y-grid{margin-bottom:16px;padding-top:0;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#home .y-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.y-col .y-card{margin-bottom:0}
 #home .y-grid.solo{grid-template-columns:minmax(0,1fr)}
 .y-card ul{list-style:none;margin:0;padding:0}
 .y-card li{padding:12px 0;border-top:1px solid var(--line)}
@@ -147,7 +149,8 @@ body[data-game=loa]{--acc:#d9b26a}
 .y-line i{position:absolute;top:9px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--c)}
 .y-line u{position:absolute;top:1px;margin-left:-13px;text-decoration:none}
 #home .y-line .av{width:26px;height:26px;font-size:11px;margin:0;box-shadow:0 0 0 2px var(--surface-2)}
-@media (max-width:760px){#home .y-grid{grid-template-columns:minmax(0,1fr)}}
+/* 폰은 한 줄. 맞히기는 맨 뒤 */
+@media (max-width:760px){#home .y-grid{grid-template-columns:minmax(0,1fr)}#home .y-col{display:contents}.y-col .k-card{order:1}}
 /* 롤토체스 순위 줄: 판이 없다는 말은 티어와 다른 줄 */
 .h-rank .h-fr:is(.on,:not(.on)) small.gm{display:block}
 /* 스팀 순위 줄: 시간과 가진 게임 수는 줄마다 */

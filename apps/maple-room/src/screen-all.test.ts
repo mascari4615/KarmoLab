@@ -100,6 +100,9 @@ describe('롤토체스', () => {
     const html = page('recent', [a], { n: { recent: 1 } }, { together: [], recent: recent20 });
     assert.equal((html.split('data-from="recent"')[0].match(/class="a-gm"/g) ?? []).length, 5);
     assert.equal((html.match(/class="a-gm"/g) ?? []).length, 20);
+    const six = page('recent', [a], {}, { together: [], recent: { a: recent20.a.slice(0, 6) } });
+    assert.equal((six.match(/class="a-gm"/g) ?? []).length, 6, '한 줄만 남으면 단추 없이 다 보임');
+    assert.doesNotMatch(six, /더 보기/);
   });
   it('같이한 판: 친구로 거르기, 첫 판은 펼침, 챔피언이 없는 판은 안 펼쳐짐', () => {
     const html = page('games', [a, b, c]);
@@ -188,4 +191,13 @@ describe('메이플', () => {
       for (const html of [page(view, 2, first), page(view, 1, result(1, [[0, 1, 2, 3]])), page(view, 11, result(11, Array.from({ length: 11 }, (_, i) => [0, i, i * 2, i * 3])))]) assert.doesNotMatch(html, BROKEN, view);
     }
   });
+});
+
+it('순위표 강조: 절반 넘게 똑같이 1등이면 아무도 강조 안 함', async () => {
+  const { table } = await import(new URL('../public/js/all-view.js', import.meta.url).href);
+  const tops = (vals: Array<number | null>) => (table([{ k: 'v', name: '값', val: (m: { v: number }) => m.v, txt: (m: { v: number }) => `${m.v}` }], vals.map((v) => ({ v })), 'v', () => '').match(/ top"/g) ?? []).length;
+  assert.equal(tops([7, 7, 7, 4]), 0);
+  assert.equal(tops([7, 7, 4, 3]), 2);
+  assert.equal(tops([7, 4, null]), 1);
+  assert.equal(tops([7]), 1);
 });

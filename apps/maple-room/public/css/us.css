@@ -33,7 +33,7 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-tx>small b{font-weight:650;color:var(--fg)}
 .u-ic{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--pl1) 18%,transparent);color:var(--pl1)}
 #home .u-ic svg{width:18px;height:18px}
-.u-faces{flex:none;display:flex;align-items:flex-start;width:34px;flex-wrap:wrap;gap:2px}
+.u-faces{flex:none;display:flex;align-items:flex-start;align-content:flex-start;width:34px;flex-wrap:wrap;gap:2px}
 #home .u-faces .av{width:34px;height:34px;font-size:14px}
 #home .u-faces .av:not(:only-child){width:16px;height:16px;font-size:9px}
 .u-act,.u-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
