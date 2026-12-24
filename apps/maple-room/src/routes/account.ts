@@ -24,10 +24,13 @@ const withRankDate = <M extends Pick<Room['members'][number], 'weekly'>>(m: M): 
 const withoutReplayIds = <M extends Pick<Room['members'][number], 'weekly'>>(m: M): M =>
   m.weekly ? { ...m, weekly: { ...m.weekly, list: m.weekly.list.map(({ outfit: _o, ...e }) => (e.practice ? { ...e, practice: { ...e.practice, id: '' } } : e)) } } : m;
 
-export function accountBody(room: Pick<Room, 'members'>): unknown {
-  const members = room.members.filter((m) => !m.hidden).map(withRankDate).map(withoutReplayIds);
-  // 방 기준 오늘 = 기록의 가장 늦은 날 (derived 와 같음)
-  const today = members.flatMap((m) => m.series.map((p) => p.d)).filter(isDate).sort().at(-1) ?? '';
+const ready = (room: Pick<Room, 'members'>) => room.members.filter((m) => !m.hidden).map(withRankDate).map(withoutReplayIds);
+/** 방 기준 오늘 = 기록의 가장 늦은 날 (derived 와 같음) */
+const lastDay = (members: Array<Pick<Room['members'][number], 'series'>>) => members.flatMap((m) => m.series.map((p) => p.d)).filter(isDate).sort().at(-1) ?? '';
+
+/** now = 시즌 끝날로 자르지 않은 방. 본캐와 부캐, 직업 1위까지는 지금 이야기라 주 1회 받은 값과 같은 날까지의 레벨로 셈 */
+export function accountBody(room: Pick<Room, 'members'>, now: Pick<Room, 'members'> = room): unknown {
+  const members = ready(room), today = lastDay(members), current = ready(now);
   return {
     today,
     members: members.map((m) => ({ id: m.id, name: m.name, cls: m.cls })),
@@ -35,7 +38,7 @@ export function accountBody(room: Pick<Room, 'members'>): unknown {
     weekly: weeklyView(members, today),
     hall: equipmentHall(members, today),
     // 8c 나머지: 직업 순위, 본캐 부캐, 패션왕, 연무장 (derive/weekly-extra.ts, 리플레이 id 는 안 나감)
-    extra: weeklyExtra(members, today),
+    extra: weeklyExtra(current, lastDay(current)),
   };
 }
 
@@ -51,7 +54,7 @@ export function accountRoute(store: MapleRoomStore, demoPath: string): Route {
     if (demo) {
       // 모의 원본 한 벌 (routes/demo.ts demoSource): 장비, 심볼과 헥사 스냅샷, 계정 필드가 같은 날짜 창으로 붙음
       const src = demoSource(demoPath, url.searchParams.get('v'));
-      send(res, 200, accountBody(clipRoom(src.room, periodOf(src.room, null, { start: src.seasonStart, end: null }))));
+      send(res, 200, accountBody(clipRoom(src.room, periodOf(src.room, null, { start: src.seasonStart, end: null })), src.room));
       return true;
     }
     const code = parts[2];
@@ -61,7 +64,8 @@ export function accountRoute(store: MapleRoomStore, demoPath: string): Route {
       return true;
     }
     // 방 기본 기간 안에서 (시즌 끝날 뒤 기록은 잘라 냄, 점검 7차 하8). 보는 사람 기간은 안 받음 (주간 순위는 주 단위)
-    send(res, 200, accountBody(clipRoom(withPublicIds(room), periodOf(room, null))));
+    const now = withPublicIds(room);
+    send(res, 200, accountBody(clipRoom(now, periodOf(room, null)), now));
     return true;
   };
 }
