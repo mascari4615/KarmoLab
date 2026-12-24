@@ -1,0 +1,83 @@
+name: Deploy bot-watch Worker
+
+# 디스코드 봇 감시 Worker (apps/bot-watch) 배포. main 에서 바뀌면 자동, 손 실행은 `gh workflow run deploy-bot-watch.yml --ref main`
+# Secret `CLOUDFLARE_API_TOKEN` 은 다른 Worker 와 같은 것, `YAWNBOT_HEALTH_ALERT_WEBHOOK_URL` 은 보조 감시 yawnbot-health.yml 과 같은 것
+# 알림 주소 Secret 을 바꾸면 이 워크플로를 손으로 한 번 돌려야 Worker 에도 들어감
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/bot-watch/worker.mjs'
+      - 'apps/bot-watch/wrangler.toml'
+      - 'apps/bot-watch/src/**'
+      - '.github/workflows/deploy-bot-watch.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-bot-watch
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Test
+        working-directory: apps/bot-watch
+        run: npm test
+
+      # 알릴 수 없는 감시는 내보내지 않음. GET 은 웹훅이 살아 있는지만 보고 글은 안 남김
+      - name: Check alert webhook
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.YAWNBOT_HEALTH_ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$ALERT_WEBHOOK_URL" ]; then
+            echo "::error::YAWNBOT_HEALTH_ALERT_WEBHOOK_URL 없음. 저장소 Secret 에 넣어야 함"
+            exit 1
+          fi
+          code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$ALERT_WEBHOOK_URL" || true)
+          [ "$code" = "200" ] || { echo "::error::알림 웹훅이 응답하지 않음 (HTTP $code). 디스코드에서 지워졌는지 확인"; exit 1; }
+
+      - name: Deploy worker
+        working-directory: apps/bot-watch
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Put alert webhook
+        working-directory: apps/bot-watch
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ALERT_WEBHOOK_URL: ${{ secrets.YAWNBOT_HEALTH_ALERT_WEBHOOK_URL }}
+        run: printf '%s' "$ALERT_WEBHOOK_URL" | npx --yes wrangler@4 secret put ALERT_WEBHOOK_URL
+
+      # 올라간 것과 도는 것은 다름. 새 예약은 퍼지는 데 15분까지 걸리므로 배포 1분 뒤의 확인 기록이 생길 때까지 20분 기다림
+      - name: Wait for the first check
+        run: |
+          after=$(($(date +%s) + 60))
+          for i in $(seq 1 80); do
+            sleep 15
+            code=$(curl -s -m 10 -o status.json -w '%{http_code}' https://bot-watch.mascari4615.com/ || true)
+            at=$(jq -r '.checkedAt // empty' status.json 2>/dev/null || true)
+            if [ "$code" = "200" ] && [ -n "$at" ] && [ "$(date -d "$at" +%s)" -ge "$after" ]; then
+              cat status.json
+              exit 0
+            fi
+            echo "$((i * 15))초: HTTP $code, 마지막 확인 ${at:-없음}"
+          done
+          echo "::error::배포 뒤 20분 동안 확인 기록이 없음. Cloudflare 대시보드에서 karmolab-bot-watch 의 예약 실행 기록 확인"
+          exit 1
