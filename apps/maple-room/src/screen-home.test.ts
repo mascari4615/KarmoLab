@@ -155,7 +155,10 @@ describe('메이플 첫 화면', () => {
     assert.match(live, /시즌 9일 남음/);
     assert.match(live, /3일 뒤 역전/);
     r.members[1] = { ...r.members[1], warning: 'identity' };
-    const html = v.mapleHome(r, { ...result(3), seasonEnd: '2026-12-20', season: { left: null, over: true } }, ui());
+    const goal = { reachForecast: { target: 280, rows: [{ memberId: 'm0', reached: false, days: 9, date: '2026-12-29', lv: 270 }] } };
+    assert.match(v.mapleHome(r, { ...result(3), ...goal, season: { left: 9, over: false } }, ui()), /먼저 찍기/);
+    const html = v.mapleHome(r, { ...result(3), ...goal, seasonEnd: '2026-12-20', season: { left: null, over: true } }, ui());
+    assert.doesNotMatch(html, /먼저 찍기/);
     assert.match(seen(html), /시즌 끝, 12\/20까지의 순위/);
     assert.match(html, /12\/20 얻은 경험치/);
     assert.doesNotMatch(html, /오늘 얻은|일 뒤 역전/);
