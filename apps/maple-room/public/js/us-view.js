@@ -6,6 +6,7 @@ import { faceAvatar } from './face.js';
 import { head, ME } from './home-view.js';
 import { table } from './all-view.js';
 import { ago, eok, md, tidy } from './format.js';
+import { dayCard } from './know-view.js';
 import { TABLE } from './games.js';
 import { hours } from './steam-view.js';
 import { tftTier, tierName } from './tier.js';
@@ -173,11 +174,28 @@ function board(d, ui, mine) {
     + `<p class="t-key">${lanes.map((g) => `<span><i class="u-dot ${LANES[g][0]}"></i>${TABLE[g].short}</span>`).join('')}<span>한 칸이 하루, 오른쪽이 오늘</span></p></section>`;
 }
 
+/** 게임이 바뀌어도 그대로인 버릇 (src/derive/across.ts). [높은 쪽, 낮은 쪽, 재는 것, 글] */
+const part = (v) => `${Math.round(v * 100)}%`;
+const ACROSS = {
+  night: ['새벽까지 하는 사람', '새벽에는 안 하는 사람', '한 번 앉아 새벽 2시를 넘긴 비율', part],
+  weekend: ['주말에 몰아 하는 사람', '평일에 더 하는 사람', '주말에 앉은 비율', part],
+  long: ['오래 앉는 사람', '짧게 끊는 사람', '한 번 앉으면', (v) => `${round1(v)}판`],
+  well: ['한 우물 파는 사람', '이것저것 하는 사람', '가장 많이 한 챔피언이나 게임의 몫', part],
+};
+function across(d, by) {
+  const list = (d.across ?? []).filter((a) => by.has(a.id));
+  if (!list.length) return '';
+  return `<section class="t-card u-ac">${head('게임이 바뀌어도 그대로', '받은 기록 전체')}<ul>${list.map((a) => {
+    const [up, down, what, say] = ACROSS[a.k], p = by.get(a.id);
+    return `<li>${face(p, d)}<div><b>${esc(p.name)}</b><em>${a.up ? up : down}</em><small>${what}</small><p>${a.of.map((x) => `<span>${TABLE[x.g].short} <b>${say(x.v)}</b><small>친구 평균 ${say(x.avg)}</small></span>`).join('')}</p></div></li>`;
+  }).join('')}</ul></section>`;
+}
+
 /** mine = 내가 고른 나의 멤버 id */
 export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   if (!d) return '<div class="h-in u-wait" role="status">불러오는 중</div>';
   if (d.error) return '<div class="h-in u-wait"><p>불러오지 못함</p><button type="button" class="h-less" data-key="us:retry">다시 받기</button></div>';
   const by = new Map(d.people.map((p) => [p.id, p]));
-  const right = awards(d, by);
-  return `<div class="u-top">${podium(d)}</div><div class="h-in"><div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right}</div>${board(d, ui, mine)}</div>`;
+  const right = awards(d, by) + across(d, by);
+  return `<div class="u-top">${podium(d)}</div><div class="h-in">${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>${board(d, ui, mine)}</div>`;
 }

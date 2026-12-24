@@ -4,6 +4,7 @@
 import { colorOf, esc, visible } from './core.js';
 import { kstToday } from './tftrecent.js';
 import { steamFun } from './fun-games.js';
+import { steamStyle } from './style-view.js';
 import { ownerAdds } from './games.js';
 import { ago, md } from './format.js';
 import { DOWN, emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
@@ -127,5 +128,5 @@ export function steamHome(room, ui, now = Date.now()) {
   const hero = `<div class="h-hero s-hero${art ? '' : ' noart'}" style="--tc:#66c0f4">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${order.length > ROOMY ? ' many' : ''}">${span}${line}${chips}${alone ? add : ''}</div></div></div>`;
   const by = new Map(people.map((m) => [m.id, m])), [play, idle] = common(x, by, ui);
   const left = board(x, by, ui) + feats(x, by, ui, now) + idle, right = life(x, me) + daily(x, people, now) + play;
-  return hero + `<div class="h-in">${openHelp(people, closed, quiet, x, ui)}${alone ? '' : steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
+  return hero + `<div class="h-in">${openHelp(people, closed, quiet, x, ui)}${alone ? '' : steamStyle(x, people, me, ui.know, ui.err)}${alone ? '' : steamFun(people, x, room.people, ui.fun, now)}<div class="t-grid${left && right ? '' : ' solo'}">${left ? `<div class="l-side">${left}</div>` : ''}${right ? `<div class="l-side">${right}</div>` : ''}</div></div>`;
 }

@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import type { Person } from './people.ts';
 import { addDays, kstDate } from './derive/common.ts';
+import { acrossOf, type Across } from './derive/across.ts';
 import { dailyGain } from './derive/exp.ts';
 import type { GameId } from './games/adapter.ts';
 import { kda, type LolGame } from './games/lol/log.ts';
@@ -119,6 +120,8 @@ export interface Crew {
   news: CrewNews[];
   /** KST 0시부터 23시까지 판 수. 판이 적으면 없음 */
   hours?: number[];
+  /** 게임이 바뀌어도 그대로인 버릇 (derive/across.ts). 받은 기록 전체에서 */
+  across: Across[];
   total: { games: number; lol: number; steam: number; exp: number; meets: number };
 }
 
@@ -436,8 +439,16 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
   const played = [...new Map(rows.flatMap((r) => [...r.games, ...r.lol]).map((g) => [g.id, g.at])).values()];
   const hours = Array.from({ length: 24 }, () => 0);
   for (const at of played) hours[new Date(at + 9 * 3600e3).getUTCHours()]! += 1;
+  // 아직 받는 중인 기록은 중간이 비어 앉은 자리를 모름
+  const once = <T extends { id: string }>(list: T[]): T[] => [...new Map(list.map((g) => [g.id, g])).values()];
+  const across = acrossOf(units.map(({ id, mine }) => ({
+    id,
+    lol: mine.some((m) => m.pending) ? [] : once(mine.flatMap((m) => m.lol ?? [])),
+    tft: mine.some((m) => m.log?.todo) ? [] : once(mine.flatMap((m) => [...(m.log?.games ?? []), ...(m.log?.casual ?? [])])),
+    steam: mine.flatMap((m) => m.steam ?? []),
+  })), now);
   return {
-    from, to, people, awards, news: pickNews(news, keep), ...(played.length >= HOURS_LEAST ? { hours } : {}),
+    from, to, people, awards, across, news: pickNews(news, keep), ...(played.length >= HOURS_LEAST ? { hours } : {}),
     total: { games: new Set(rows.flatMap((r) => r.games.map((g) => g.id))).size, lol: fights.size, steam: people.reduce((n, p) => n + (p.steam ?? 0), 0), exp: people.reduce((n, p) => n + (p.exp ?? 0), 0), meets: meets.length + lolMeets.length },
   };
 }

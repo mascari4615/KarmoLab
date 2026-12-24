@@ -4,7 +4,7 @@
  * - 시즌은 everyone (숨긴 멤버 포함) 으로 정함: 새 시즌을 한 사람을 숨겨도 방이 지난 시즌으로 안 돌아감
  * - 같이한 판 = 같은 판 id 를 가진 멤버가 둘 이상. 판 id 는 밖으로 안 나감
  */
-import { quitsOf, styleOf, type Quits, type Style } from '../../derive/style.ts';
+import { companyOf, quitsOf, shiftOf, styleOf, type Company, type Quits, type Shift, type Style } from '../../derive/style.ts';
 import { currentSeason, inSeason, RECENT_PAGE, seasonSince, type CasualKind, type RecentGame, type RecentLog } from './recent.ts';
 
 export interface HomeMember {
@@ -33,6 +33,9 @@ export interface TftHome {
   /** 멤버 id -> 랭크와 일반 판의 버릇 (칸 순서 = recent.ts 의 y), 언제 끊나. 이긴 판 = 4등 안 */
   style: Record<string, Style>;
   quits: Record<string, Quits>;
+  /** 옛 절반과 새 절반, 같은 판에 있던 친구에 따라 다른 칸 */
+  shift: Record<string, Shift>;
+  company: Record<string, Company[]>;
 }
 
 /** 판 길이를 안 남겨 어림하는 길이 */
@@ -57,6 +60,12 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
   const recent: TftHome['recent'] = {};
   const style: TftHome['style'] = {};
   const quits: TftHome['quits'] = {};
+  const shift: TftHome['shift'] = {}, company: TftHome['company'] = {};
+  const seats = new Map<string, string[]>();
+  // 랭크와 일반을 따로 남기므로 둘 다 있는 때부터
+  const oldest = (list: Array<{ at: number }> = []) => (list.length ? Math.min(...list.map((g) => g.at)) : -Infinity);
+  const from = new Map(members.flatMap(({ id, log }) => (log?.games.length && !log.todo ? [[id, Math.max(oldest(log.games), oldest(log.casual))] as const] : [])));
+  for (const { id, log } of members) for (const g of [...(log?.games ?? []), ...(log?.casual ?? [])]) seats.set(g.id, [...(seats.get(g.id) ?? []), id]);
   for (const { id, log } of members) {
     const used = new Map<string, number[]>();
     stars[id] = 0;
@@ -66,7 +75,11 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
     recent[id] = [...games, ...casual].sort((a, b) => b.at - a.at).slice(0, RECENT_SENT).map((g, i) => ({ at: g.at, p: g.p, ...(g.k ? { k: g.k } : {}), u: i < RECENT_SHOWN ? byStars(g) : [] }));
     // 더블업과 기타는 등수와 피해의 뜻이 다름: 앉은 자리에만 셈
     const plain = (g: RecentGame) => g.k !== 'double' && g.k !== 'other' && g.k !== 'hyper';
-    style[id] = styleOf([...games, ...casual].flatMap((g) => (g.y && plain(g) ? [g.y] : [])));
+    const measured = [...games, ...casual].flatMap((g) => (g.y && plain(g) ? [{ at: g.at, y: g.y, with: seats.get(g.id)!.filter((x) => x !== id) }] : []));
+    style[id] = styleOf(measured.map((g) => g.y));
+    const moved = shiftOf(measured), near = companyOf(measured, from);
+    if (moved) shift[id] = moved;
+    if (near.length) company[id] = near;
     const known = new Set([...(log?.games ?? []), ...(log?.casual ?? [])].map((g) => g.id).concat(log?.seen ?? []));
     const quit = !log || log.todo || log.ids?.some((x) => !known.has(x)) ? null : quitsOf([...games, ...casual].map((g) => ({ at: g.at, ms: USUAL_MS, w: plain(g) ? g.p <= 4 : null })), now);
     if (quit) quits[id] = quit;
@@ -91,5 +104,5 @@ export function tftHome(members: HomeMember[], everyone: Array<RecentLog | undef
     g.r.sort((a, b) => a.p - b.p);
     if (i >= TOGETHER_UNITS) { g.cut = true; for (const r of g.r) r.u = []; }
   });
-  return { season, since, together, recent, favorites, stars, style, quits };
+  return { season, since, together, recent, favorites, stars, style, quits, shift, company };
 }

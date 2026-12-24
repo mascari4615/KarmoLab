@@ -11,6 +11,7 @@ import { steamHome } from './steam-view.js';
 import { allPage, nav } from './all-view.js';
 import { usHome } from './us-view.js';
 import { crew, usClick, usSubmit } from './us.js';
+import { knowClick, knowOf, knowSubmit } from './know.js';
 import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
@@ -21,6 +22,8 @@ const device = safeStore(() => localStorage), tab = safeStore(() => sessionStora
 const PICKED = 'maple-room-picked', SCROLLS = 'maple-room-scroll';
 /** 이 기기에서 「나」 로 둔 친구 (게임 -> 멤버 id). 로그인으로 정한 나가 있으면 그쪽 */
 const myIds = () => (code() ? readMap(device, meKey(code())) : {});
+/** 이 화면에서 「나」 로 둔 친구. 본인 확인이 기기에서 고른 것보다 먼저 */
+const selfOf = () => serverMe(state.room.members) || myIds()[currentGame()];
 /** 그리는 동안만 그 친구를 나로 (방 자료를 그대로 둬 방 편집과 계정 확인이 섞이지 않게) */
 function drawAs(id, draw) {
   const m = serverMe(state.room.members) ? null : state.room.members.find((x) => x.id === id);
@@ -50,6 +53,8 @@ function measure(img) {
   set(h);
 }
 
+/** 지금 그려져 있는 화면 (방, 게임, 쪽) */
+let drawn = '';
 function paint() {
   const us = isUs(), game = us ? 'us' : currentGame();
   const key = `${code()}|${game}`;
@@ -59,14 +64,18 @@ function paint() {
   if (view !== page) { page = view; ui.n = {}; ui.ch = ''; }
   const d = us ? crew() : game === 'maple' ? derived() : null;
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
+  const known = code() ? knowOf(us ? '' : game) : null;
+  ui.know = known && { ...known, self: selfOf() };
   const drawBody = () => (us ? usHome(d, ui, undefined, new Set(marked.length ? marked : Object.values(myIds()))) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
   const mine = us ? '' : myIds()[game] ?? '', body = drawAs(mine, drawBody);
   const control = us || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
   document.body.dataset.game = game;
-  if (html === last) return;
+  if (html === last) { ui.force = false; return; }
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
-  if (us && !ui.force && document.activeElement?.matches?.('#home input')) return;
+  const spot = `${key}|${view}`;
+  if (!ui.force && spot === drawn && document.activeElement?.matches?.('#home input')) return;
   ui.force = false;
+  drawn = spot;
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
   const art = box.querySelector('.h-art')?.getAttribute('src');
   box.innerHTML = body;
@@ -123,6 +132,7 @@ box.addEventListener('click', (e) => {
   const [k, v] = key.split(':');
   if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (k === 'us') { usClick(key.split(':').slice(1), ui); return; }
+  if (k === 'kn') { knowClick(key.split(':').slice(1), ui); return; }
   if (k === 'people') { openPeople(); return; }
   if (k === 'add') { $('addFriends').click(); return; }
   if (k === 'claim') { openClaim(); return; }
@@ -138,6 +148,8 @@ box.addEventListener('click', (e) => {
   else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'retry') { retryDerived(); render(); return; }
   else ui[k] = !ui[k];
+  // 누른 것은 글 칸에 초점이 남아 있어도 그림
+  ui.force = true;
   paint();
   if (k === 'fun') box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.classList.add('in');
   // 마지막 「더 보기」 는 사라지니 새로 보인 줄 앞으로
@@ -146,8 +158,10 @@ box.addEventListener('click', (e) => {
 // 펼친 챔피언은 Esc 로도 닫힘 (팝업이 떠 있으면 팝업 먼저)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.ch && !document.querySelector('dialog[open]')) { ui.ch = ''; paint(); } });
 // 우리 화면의 익명 댓글. 쓰던 글은 다시 그려도 남음
-box.addEventListener('input', (e) => { const id = e.target.closest('form[data-us]')?.dataset.us; if (id) ui.draft = { ...ui.draft, [id]: e.target.value }; });
-box.addEventListener('submit', (e) => { const id = e.target.dataset.us; if (id) { e.preventDefault(); usSubmit(id, ui); } });
+box.addEventListener('input', (e) => { const at = e.target.closest('form[data-us],form[data-line]')?.dataset, id = at?.us ?? at?.line; if (id) ui.draft = { ...ui.draft, [id]: e.target.value }; });
+box.addEventListener('submit', (e) => { const id = e.target.dataset.us; if (id) { e.preventDefault(); usSubmit(id, ui); } if (e.target.dataset.line) { e.preventDefault(); knowSubmit(e.target.dataset.line, ui); } });
+// 쓰는 동안 미룬 그리기. 화면 안의 단추를 누른 것이면 그 단추가 그림
+box.addEventListener('focusout', (e) => { if (e.target.matches('input') && !box.contains(e.relatedTarget)) setTimeout(() => state.room && isPlain() && paint(), 400); });
 // 고르기 전에 큰 그림을 미리 받음
 const preload = (e) => { const src = e.target.closest?.('[data-art]')?.dataset.art; if (src) new Image().src = src; };
 box.addEventListener('pointerover', preload);

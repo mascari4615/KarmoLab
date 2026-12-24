@@ -3,6 +3,7 @@
  * - 시간을 비공개로 둔 사람은 게임 목록만 오고 시간이 모두 0: 안 켰다고 말하지 않음 (quiet)
  */
 import { kstDate } from '../collect/nexon.ts';
+import type { Stat, Style } from '../derive/style.ts';
 import type { SteamFeat, SteamLog } from './steam.ts';
 import type { ShopItem } from './steam-shop.ts';
 
@@ -42,6 +43,8 @@ export interface SteamHome {
   /** 게임마다 겨루기: 둘 이상이 한 시간 넘게 한 게임. of = [사람, 총 분, 딴 업적, 모든 업적], 많이 한 순 */
   board: Array<{ id: string; of: Array<[string, number, number?, number?]> }>;
   /** more = 같은 날 같은 게임에서 더 딴 수 */
+  /** 멤버 id -> 버릇. n = 해 본 게임 수. 칸 순서는 화면 (public/js/style-view.js) 과 같음 */
+  style: Record<string, Style>;
   feats: { recent: Array<SteamFeat & { id: string; more: number }>; rare: Array<SteamFeat & { id: string }> };
 }
 
@@ -76,14 +79,36 @@ function featsOf(members: Array<{ id: string; log?: SteamLog }>): SteamHome['fea
   return { recent, rare };
 }
 
+/** 이만큼 (분) 은 해야 버릇을 말함 */
+const STYLED = 600;
+/** [가장 많이 한 게임의 몫, 안 켠 게임의 몫, 여럿이 하는 게임의 몫, 해 본 게임 수, 해 본 게임에서 딴 업적의 몫]. 표본이 아니라 전체라 흔들리는 폭은 0 */
+export function steamStyleOf(log: SteamLog, shop: (app: string) => ShopItem | undefined): Style | null {
+  const games = Object.entries(log.games).map(([app, [, m]]) => ({ app, m })), total = minutesOf(log), tried = games.filter((g) => g.m >= TRIED);
+  if (log.hidden || total < STYLED) return null;
+  const sum = (list: typeof games) => list.reduce((n, g) => n + g.m, 0), known = games.filter((g) => shop(g.app));
+  const stat = (v: number | null): Stat => (v === null ? null : [Math.round(v * 10) / 10, 0, games.length]);
+  // 업적이 없는 게임은 셈에 안 들어감
+  const got = log.shut || !log.ach || log.ach.todo.length ? [] : tried.flatMap((g) => (log.ach!.got[g.app]?.[1] ? [log.ach!.got[g.app]!] : []));
+  const all = got.reduce((n, [, of]) => n + of, 0);
+  return { n: tried.length, v: [
+    stat((Math.max(...games.map((g) => g.m)) / total) * 100),
+    stat((games.filter((g) => !g.m).length / games.length) * 100),
+    stat(sum(known) >= total * PRICED ? (sum(known.filter((g) => shop(g.app)!.co)) / sum(known)) * 100 : null),
+    stat(tried.length),
+    stat(all ? (got.reduce((n, [done]) => n + done, 0) / all) * 100 : null),
+  ] };
+}
+
 export function steamHome(members: Array<{ id: string; log?: SteamLog }>, shop: (app: string) => ShopItem | undefined = () => undefined): SteamHome {
-  const out: SteamHome = { names: {}, people: {}, common: [], board: [], feats: featsOf(members) };
+  const out: SteamHome = { names: {}, people: {}, common: [], board: [], style: {}, feats: featsOf(members) };
   const own = new Map<string, SteamHome['common'][number]>();
   const need = new Set<string>([...out.feats.recent, ...out.feats.rare].map((f) => f.a));
   for (const { id, log } of members) {
     if (!log) continue;
     const top = Object.entries(log.games).map(([app, [, m]]): [string, number] => [app, m]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).slice(0, TOP);
     const two = log.two.slice(0, TOP), recent = new Map(log.two), total = minutesOf(log), quiet = log.owned > 0 && total === 0;
+    const style = steamStyleOf(log, shop);
+    if (style) out.style[id] = style;
     for (const [app] of [...top, ...two]) need.add(app);
     const shelf = log.hidden || quiet ? undefined : shelfOf(log, shop), tags = tagsOf(log, shop), got = log.ach?.todo.length ? 0 : Object.values(log.ach?.got ?? {}).reduce((n, [done]) => n + done, 0);
     out.people[id] = {

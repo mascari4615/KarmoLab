@@ -63,6 +63,10 @@ export const SOCIAL_LIMITS = {
   reactsPerRoom: 2000,
   reactsPerIpPerMinute: 30,
   reactsPerTokenPerHour: 120,
+  /** 숫자 맞히기와 판에 남기는 한 줄 (둘 다 안 지워짐): 방이 들고 있는 수, 한 판의 줄 수 */
+  guessesPerRoom: 5000,
+  linesPerRoom: 1000,
+  linesPerGame: 10,
   /** 찌르기를 남겨 두는 일수 (화면은 7일만 씀) */
   keepPokeDays: 7,
 } as const;
@@ -93,6 +97,34 @@ interface React {
   v: string;
   e: number;
   at: number;
+}
+
+/** 숫자 맞히기 하나. k = 게임|쪽|멤버 공개 id|칸 순번, p = 고른 답 (0 낮음, 1 비슷, 2 높음), a = 그때의 정답 (숫자는 판이 늘면 바뀜), self = 본인이 고름 */
+export interface Guess {
+  k: string;
+  v: string;
+  p: number;
+  a: number;
+  self?: true;
+  at: number;
+}
+/** 같이 한 판의 자리: 롤은 이김과 편, 롤토체스는 등수 */
+export interface GameSeat {
+  id: string;
+  w?: 0 | 1;
+  t?: number;
+  p?: number;
+}
+/** 판에 남긴 한 줄. at = 판이 끝난 시각. 판 기록이 밀려나도 보이게 자리를 같이 남김 */
+export interface GameLine {
+  id: string;
+  v: string;
+  game: string;
+  at: number;
+  r: GameSeat[];
+  text: string;
+  /** 쓴 시각 */
+  made: number;
 }
 
 /** 소식 댓글 20자 */
@@ -126,6 +158,9 @@ interface RoomSocial {
   comments?: CommentIn[];
   /** 소식 반응 (옛 저장본에는 없음) */
   reacts?: React[];
+  /** 숫자 맞히기와 판에 남긴 한 줄 (routes/know.ts). 시간이 지나도 안 지움 */
+  guesses?: Guess[];
+  lines?: GameLine[];
 }
 
 interface State {
@@ -362,6 +397,63 @@ export class SocialStore {
     return { ok: true };
   }
 
+  /** 숫자 맞히기. 같은 기기는 칸마다 한 번 */
+  guess(code: string, day: string, token: string, k: string, p: number, a: number, self: boolean, ipKey: string): Result {
+    const v = VoteStore.voterKey(code, token), r = this.room(code), list = (r.guesses ??= []);
+    if (list.some((g) => g.k === k && g.v === v)) return { ok: false, error: 'already' };
+    if (list.length >= SOCIAL_LIMITS.guessesPerRoom) return { ok: false, error: 'full' };
+    this.pruneMemory();
+    const gate = this.admit(
+      [
+        [`rx|${code}|${this.ipTags.tag(ipKey)}`, SOCIAL_LIMITS.reactsPerIpPerMinute, 60e3],
+        [`rxh|${code}|${v}`, SOCIAL_LIMITS.reactsPerTokenPerHour, 3600e3],
+      ],
+      { code, day, voter: v, ipKey, seen: this.known(r, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
+    list.push({ k, v, p, a, ...(self ? { self: true as const } : {}), at: this.now() });
+    this.save();
+    return { ok: true };
+  }
+
+  /** 맞히기나 한 줄을 남긴 적이 있는 기기인가 */
+  private known(r: RoomSocial, v: string): boolean {
+    return Boolean(r.guesses?.some((g) => g.v === v) || r.lines?.some((l) => l.v === v));
+  }
+
+  /** 판에 한 줄. 판과 글 확인은 부르는 쪽 */
+  addLine(code: string, day: string, token: string, line: Pick<GameLine, 'game' | 'at' | 'r' | 'text'>, ipKey: string): Result {
+    const v = VoteStore.voterKey(code, token), r = this.room(code), list = (r.lines ??= []);
+    if (list.length >= SOCIAL_LIMITS.linesPerRoom) return { ok: false, error: 'full' };
+    const same = list.filter((l) => l.game === line.game && l.at === line.at);
+    if (same.length >= SOCIAL_LIMITS.linesPerGame) return { ok: false, error: 'line_full' };
+    if (same.filter((l) => l.v === v).length >= SOCIAL_LIMITS.commentsPerTokenPerLine) return { ok: false, error: 'line_mine' };
+    this.pruneMemory();
+    const ipHash = this.ipTags.tag(ipKey);
+    const gate = this.admit(
+      [
+        [`ip|${ipHash}`, SOCIAL_LIMITS.writesPerIpPerMinute, 60e3],
+        [`cmt|${code}|${v}`, SOCIAL_LIMITS.commentsPerTokenPerHour, 3600e3],
+        [`cmtip|${code}|${ipHash}`, SOCIAL_LIMITS.commentsPerIpPerRoomPerHour, 3600e3],
+        [`cmtroom|${code}`, SOCIAL_LIMITS.commentsPerRoomPerHour, 3600e3],
+      ],
+      { code, day, voter: v, ipKey, seen: this.known(r, v) },
+    );
+    if (gate !== 'ok') return { ok: false, error: gate };
+    list.push({ id: crypto.randomBytes(6).toString('hex'), v, ...line, made: this.now() });
+    this.save();
+    return { ok: true };
+  }
+
+  /** 한 줄 지우기 (권한 확인은 부르는 쪽) */
+  removeLine(code: string, id: string): boolean {
+    const r = this.room(code), i = r.lines?.findIndex((l) => l.id === id) ?? -1;
+    if (i < 0) return false;
+    r.lines!.splice(i, 1);
+    this.save();
+    return true;
+  }
+
   /** 댓글 지우기 속도 (편집 키). 새 쓰기 상한과 따로 */
   guardRemove(code: string): boolean {
     return this.allow(`cmtdel|${code}`, SOCIAL_LIMITS.commentRemovesPerRoomPerHour, 3600e3);
@@ -467,9 +559,9 @@ export class SocialStore {
       .filter((x): x is RarityEntry => !!x);
   }
 
-  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[]; pokes: PokeIn[]; comments: CommentIn[]; reacts: React[] } {
+  data(code: string): { cheers: Cheer[]; preds: Pred[]; goals: Record<string, GoalIn>; bets: BetIn[]; pokes: PokeIn[]; comments: CommentIn[]; reacts: React[]; guesses: Guess[]; lines: GameLine[] } {
     const r = this.state.rooms[code];
-    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [], pokes: r?.pokes ?? [], comments: r?.comments ?? [], reacts: r?.reacts ?? [] };
+    return { cheers: r?.cheers ?? [], preds: r?.preds ?? [], goals: r?.goals ?? {}, bets: r?.bets ?? [], pokes: r?.pokes ?? [], comments: r?.comments ?? [], reacts: r?.reacts ?? [], guesses: r?.guesses ?? [], lines: r?.lines ?? [] };
   }
 
   /** 오래된 응원, 예측, 끝난 지 오래된 내기 정리 */

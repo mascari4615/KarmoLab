@@ -11,7 +11,8 @@ import { ago, big, eok, md, tidy } from './format.js';
 import { addBlocked } from './games.js';
 import { funCards } from './fun-cards.js';
 import { tftFun } from './fun-games.js';
-import { styleCards } from './style-view.js';
+import { mapleStyle, styleCards } from './style-view.js';
+import { dayCard, gameLines, lineCount } from './know-view.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -206,11 +207,11 @@ export function tftHome(full, ui, now = Date.now()) {
     const rest = games.slice(1, ui.all ? undefined : 1 + GAMES_SHOWN);
     const rows = rest.map((g) => {
       const open = ui.op === g.at;
-      return `<button type="button" class="h-ln" data-key="op:${g.at}" aria-expanded="${open}"><time>${ago(g.at, now)}${kindTag(g)}</time>${g.r.filter((r) => by.has(r.id)).map((r) => `<span style="${placeColor(r.p)}"><b>${r.p}등</b>${face(by.get(r.id))}<em>${esc(by.get(r.id).name)}</em></span>`).join('')}${DOWN}</button>`
-        + (open ? round('h-op', seats(g, by, x.champs)) : '');
+      return `<button type="button" class="h-ln" data-key="op:${g.at}" aria-expanded="${open}"><time>${ago(g.at, now)}${kindTag(g)}</time>${g.r.filter((r) => by.has(r.id)).map((r) => `<span style="${placeColor(r.p)}"><b>${r.p}등</b>${face(by.get(r.id))}<em>${esc(by.get(r.id).name)}</em></span>`).join('')}${lineCount('tft', g.at, ui)}${DOWN}</button>`
+        + (open ? round('h-op', seats(g, by, x.champs) + gameLines('tft', g.at, ui)) : '');
     }).join('');
     last = `<section class="t-card t-last">${head('마지막으로 같이한 판', ago(games[0].at, now) + (games[0].k ? `, ${KIND[games[0].k]}` : '') + (wait ? `, ${wait}` : ''))}`
-      + `${best ? `<p class="t-lead">${esc(by.get(best.id).name)} ${best.p}등</p>` : ''}${seats(games[0], by, x.champs)}${rows}`
+      + `${best ? `<p class="t-lead">${esc(by.get(best.id).name)} ${best.p}등</p>` : ''}${seats(games[0], by, x.champs)}${gameLines('tft', games[0].at, ui)}${rows}`
       + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</section>`;
 
     const all = duels(games, list);
@@ -223,7 +224,7 @@ export function tftHome(full, ui, now = Date.now()) {
       + `${alone.length ? `<p class="t-alone">${alone.map((m) => esc(m.name)).join(', ')}: 같이한 판 없음</p>` : ''}</section>`;
   } else if (list.length > 1) last = `<section class="t-card t-last">${head('같이한 판', wait || '이번 시즌에는 아직 없음')}</section>`;
 
-  return hero + round('h-in', (ui.mode === 'duo' ? '' : styleCards('tft', x, list, me, kind)) + tftFun(list, games, room.people, ui.fun, now, x.recent) + (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
+  return hero + round('h-in', dayCard(ui.know, ui.err) + (ui.mode === 'duo' ? '' : styleCards('tft', x, list, me, kind, ui.know, ui.err)) + tftFun(list, games, room.people, ui.fun, now, x.recent) + (last ? `<div class="t-grid${versus ? '' : ' solo'}">${last}${versus}</div>` : ''));
 }
 
 /** 20판이 안 될 때 이름 아래 글. 아직 못 받은 판이 있으면 시즌 판 수로 단정하지 않음 */
@@ -332,7 +333,7 @@ export function byPerson(room, order, ui) {
   // 계정마다 잰 버릇은 합칠 수 없어, 여러 계정을 묶은 사람은 뺌
   const single = new Set([...reps.values()].filter((r) => r.all.length === 1).map((r) => r.m.id));
   const only = (box) => Object.fromEntries(Object.entries(box ?? {}).filter(([id]) => single.has(id)));
-  return { room: { ...room, tft: { ...x, together, recent, people: crew, style: only(x.style), quits: only(x.quits) } }, list };
+  return { room: { ...room, tft: { ...x, together, recent, people: crew, style: only(x.style), quits: only(x.quits), shift: only(x.shift), company: only(x.company) } }, list };
 }
 const VERIFIED = '<svg class="c-ok" viewBox="0 0 24 24" role="img" aria-label="본인 확인됨"><title>본인 확인됨</title><path d="M20 6 9 17l-5-5"/></svg>';
 /** 캐릭터별과 사람별 전환. 묶음이 없으면 편집하는 사람에게 묶기 단추만 */
@@ -413,5 +414,5 @@ export function mapleHome(room, d, ui, now = Date.now()) {
     return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? '-' : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date)}</small>` : ''}</strong></div>`;
   }).join('')) : '';
   const runCard = card('시즌 달리기', `${md(d.seasonStart ?? dates[0])}부터 얻은 경험치`, runChart(order, d));
-  return hero + round('h-in', `${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);
+  return hero + round('h-in', `${d.race && !watch.has(me.id) ? mapleStyle(d, racers, me, ui.know, ui.err) : ''}${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);
 }

@@ -1,5 +1,5 @@
 /** 롤 판 기록: 멤버에 남기는 작은 모양과 화면 재료. 순수 함수 */
-import { quitsOf, styleOf, type Quits, type Style } from '../../derive/style.ts';
+import { companyOf, quitsOf, shiftOf, styleOf, type Company, type Quits, type Shift, type Style } from '../../derive/style.ts';
 import type { LolMatch } from './client.ts';
 
 export type LolKind = 'aram' | 'solo' | 'flex' | 'normal' | 'etc';
@@ -93,19 +93,32 @@ export interface LolHome {
   /** 칼바람과 협곡마다 버릇. 칸 순서 = style.ts, 그 뒤에 핑 둘 */
   style: { aram: Record<string, Style>; rift: Record<string, Style> };
   quits: Record<string, Quits>;
+  /** 옛 절반과 새 절반, 같은 편인 친구에 따라 다른 칸. 칸 순서는 style 과 같음 */
+  shift: { aram: Record<string, Shift>; rift: Record<string, Shift> };
+  company: { aram: Record<string, Company[]>; rift: Record<string, Company[]> };
 }
 
 /** 소환사의 협곡 판 */
 const isRift = (q: LolKind): boolean => q === 'solo' || q === 'flex' || q === 'normal';
 
 export function lolHome(members: Array<{ id: string; log?: LolLog }>, now = Date.now()): LolHome {
-  const out: LolHome = { recent: {}, together: [], favorites: {}, todo: {}, style: { aram: {}, rift: {} }, quits: {} };
+  const out: LolHome = { recent: {}, together: [], favorites: {}, todo: {}, style: { aram: {}, rift: {} }, quits: {}, shift: { aram: {}, rift: {} }, company: { aram: {}, rift: {} } };
+  // 판 -> 그 판에 있던 친구와 편
+  const seats = new Map<string, Array<{ id: string; t: number }>>();
+  for (const { id, log } of members) for (const g of log?.games ?? []) seats.set(g.id, [...(seats.get(g.id) ?? []), { id, t: g.t }]);
+  const since = new Map(members.flatMap(({ id, log }) => (log?.games.length && !log.todo.length ? [[id, Math.min(...log.games.map((g) => g.at))] as const] : [])));
   const shared = new Map<string, LolHome['together'][number]>();
   for (const { id, log = emptyLol() } of members) {
     out.recent[id] = log.games.slice(0, RECENT).map(({ id: _, y: _y, pg: _p, ...g }) => g);
     out.todo[id] = log.todo.length;
     for (const [key, ok] of [['aram', (q: LolKind) => q === 'aram'], ['rift', isRift]] as const) {
-      out.style[key][id] = styleOf(log.games.filter((g) => g.y && ok(g.q)).map((g) => [...(g.y as Array<number | null>), ...(g.pg || [null, null])]));
+      const rows = log.games.filter((g) => g.y && ok(g.q)).map((g) => ({
+        at: g.at, y: [...(g.y as Array<number | null>), ...(g.pg || [null, null])], with: seats.get(g.id)!.filter((s) => s.id !== id && s.t === g.t).map((s) => s.id),
+      }));
+      out.style[key][id] = styleOf(rows.map((r) => r.y));
+      const shift = shiftOf(rows), company = companyOf(rows, since);
+      if (shift) out.shift[key][id] = shift;
+      if (company.length) out.company[key][id] = company;
     }
     // 중간이 빈 기록으로는 언제 끊었는지 모름
     const quits = log.todo.length ? null : quitsOf(log.games.map((g) => ({ at: g.at, ms: g.s * 1000, w: g.w === 1 })), now);
