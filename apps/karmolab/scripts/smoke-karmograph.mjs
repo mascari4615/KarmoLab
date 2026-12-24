@@ -3531,7 +3531,8 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
   await m.keyboard.press('Enter');
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length === 1, null, { timeout: ms(4000) });
   await m.evaluate(() => document.querySelector('.km-root')?.classList.remove('is-sheet-up'));
-  const stuck = await untilRead(m, () => m.evaluate(() => {
+  await phoneAtRest(m, false);
+  const stuck = await m.evaluate(() => {
     const bad = [];
     for (const key of ['zoom-out', 'zoom-val', 'zoom-in']) {
       const el = document.querySelector(`[data-km="${key}"]`);
@@ -3546,7 +3547,7 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
       if (el !== hit && !el.contains(hit)) bad.push(key + ' ← ' + (hit?.dataset?.km || hit?.className || hit?.tagName));
     }
     return bad;
-  }), (bad) => bad.length === 0);
+  });
   if (stuck.length > 0) throw new Error('폰에서 줌 단추가 안 잡힌다: ' + stuck.join(', '));
 
   // 실제로 먹는지까지. 눌러서 배율이 바뀐다.
@@ -3558,10 +3559,11 @@ await step('폰에서 확대, 축소 단추가 죽어 있지 않다 (아래 시�
 
   // 시트를 올리면 화면의 주인은 시트다. 그때는 가려진 채 살아 있는 척하지 않고 아예 없다.
   await m.evaluate(() => document.querySelector('.km-root')?.classList.add('is-sheet-up'));
-  const shown = await untilRead(m, () => m.evaluate(() => {
+  await phoneAtRest(m, true);
+  const shown = await m.evaluate(() => {
     const el = document.querySelector('[data-km="zoom"]');
     return el ? getComputedStyle(el).display !== 'none' : false;
-  }), (v) => !v);
+  });
   if (shown) throw new Error('시트가 올라왔는데 줌 줄이 그 밑에 남아 있다');
   await ph.close();
 });
@@ -4183,7 +4185,7 @@ await step('보이는 단추는 전부 **실제로 눌리는 자리**에 있다'
   await m.reload({ waitUntil: 'domcontentloaded' });
   await m.waitForSelector('.km-root', { timeout: ms(8000) });
 
-  const covered = async (label) => handlesAtRest(m).then(() => untilRead(m, () => m.evaluate((where) => {
+  const covered = async (label) => handlesAtRest(m).then(() => m.evaluate((where) => {
     const bad = [];
     for (const el of document.querySelectorAll('.km-root button, .km-root [data-km="tab"]')) {
       const r = el.getBoundingClientRect();
@@ -4211,7 +4213,7 @@ await step('보이는 단추는 전부 **실제로 눌리는 자리**에 있다'
         + `←${top ? (top.tagName + '.' + String(top.getAttribute('class') || '').slice(0, 14)) : '없음'}`);
     }
     return bad;
-  }, label), (bad) => bad.length === 0));
+  }, label));
 
   // 첫 그림이 자리를 잡기 전에 재면 아직 안 놓인 것들이 덮였다로 나온다.
   await untilTrue(m, () => document.querySelector('.km-intent button'));
@@ -4999,7 +5001,9 @@ await step('폰에서도 시점 줄이 가려지지 않는다', async () => {
   await m.locator('[data-km="intent"]').first().click();
   await m.waitForFunction(() => document.querySelectorAll('.ck-node').length >= 4, null, { timeout: ms(5000) });
   await m.evaluate(() => document.querySelector('[data-km="time-add"]').click());
-  const hit = await untilRead(m, () => m.evaluate(() => {
+  await untilTrue(m, () => document.querySelector('.km-times:not(.hidden)'));
+  await phoneAtRest(m, true);
+  const hit = await m.evaluate(() => {
     const box = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
     const t = box('.km-times');
     const z = box('.km-zoom');
@@ -5009,7 +5013,7 @@ await step('폰에서도 시점 줄이 가려지지 않는다', async () => {
     // 시점 줄 한가운데를 눌렀을 때 그 줄이 잡히나. 시트에 덮이면 다른 것이 잡힌다.
     const top = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
     return { overlap, outside, covered: !(top && top.closest('.km-times')) };
-  }), (h) => !h.missing && !h.overlap && !h.outside && !h.covered);
+  });
   if (hit.missing) throw new Error('폰에서 시점 줄이 없다');
   if (hit.overlap) throw new Error('시점 줄이 배율과 겹친다');
   if (hit.outside) throw new Error('시점 줄이 화면 밖으로 나갔다');
@@ -5560,7 +5564,7 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   await m.touchscreen.tap(low.x + low.width * 0.5, low.y + low.height * 0.78);
   await untilRead(m, () => m.locator('.ck-node').count(), (n) => n > cards);
   await phoneAtRest(m, true);
-  const cover = await untilRead(m, () => m.evaluate(() => {
+  const cover = await untilSettled(m, () => m.evaluate(() => {
     const n = document.querySelector('.ck-node.is-selected') || document.querySelector('.ck-node');
     const s = document.querySelector('.km-side');
     if (!n) return null;
@@ -5570,7 +5574,7 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
     const why = document.querySelector('[data-km-pan]')?.getAttribute('data-km-pan')
       || document.querySelector('.km-root')?.dataset?.kmPan || '(표시 없음)';
     return { bottom: Math.round(nr.bottom), sheetTop: Math.round(sr.top), sheetH: Math.round(sr.height), why };
-  }), (c) => c && c.bottom <= c.sheetTop + 4);
+  }));
   if (cover && cover.bottom > cover.sheetTop + 4) {
     throw new Error(`고른 카드가 시트에 가려졌다. 카드 아래끝 ${cover.bottom}, 시트 위끝 ${cover.sheetTop}, 시트높이 ${cover.sheetH}, 안 민 까닭 ${cover.why}`);
   }

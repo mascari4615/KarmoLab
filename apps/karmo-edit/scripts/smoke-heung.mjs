@@ -224,9 +224,10 @@ await untilTrue(page,()=>{const left=parseFloat(document.querySelector('[data-ro
 const armButtons=page.locator('[data-track-act=arm]');
 const armDisabledOnMidi=await armButtons.first().isDisabled();
 const audioArm=page.locator('.hu-track-row').filter({has:page.locator('.hu-lane[data-kind=audio]')}).locator('[data-track-act=arm]').first();
-await audioArm.click();
+/* 앞에서 바꾼 볼륨의 자동 저장이 늦으면 이 문구도 덮임. 위처럼 지나간 문구에서 찾음 */
+await page.evaluate(()=>{window.__ksStatusSeen=[];});await audioArm.click();
 const armedOn=await untilRead(page,()=>audioArm.evaluate((element)=>element.classList.contains('is-on')),(on)=>on);
-const armStatus=await page.locator('[data-role=status]').textContent();
+const armStatus=await untilRead(page,()=>page.evaluate(()=>window.__ksStatusSeen.join(', ')),(seen)=>/Armed/.test(seen));
 /* 무장한 오디오 트랙에 음원을 넣으면 그 트랙으로 들어간다. */
 const armedLaneClipsBefore=await page.locator('.hu-lane[data-kind=audio]').last().locator('.hu-clip').count();
 await audioArm.click();
