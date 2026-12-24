@@ -66,7 +66,7 @@ describe('글자 표', () => {
     g.setGame('nope');
     assert.equal(g.currentGame(), 'maple');
     assert.equal(g.t('rest'), '쉼');
-    assert.equal(g.t('rankBadge', 2, 1, 0, 0), '2명 오름, 1명 쉼');
+    assert.equal(g.t('lv', 266, '79.23%'), 'Lv.266 79.23%');
   });
 });
 
@@ -125,36 +125,6 @@ describe('보이는 이름', () => {
   });
 });
 
-describe('구역 거르기', () => {
-  const dir = path.join(pub, 'js', 'sections');
-  const firstTag = (file: string) => /html:\s*[`']\s*(<section[^>]*>)/.exec(fs.readFileSync(path.join(dir, file), 'utf8'))?.[1];
-  const files = fs.readdirSync(dir).filter((x) => x.endsWith('.js'));
-  it('롤토체스에 보이는 구역은 정해 둔 열둘 (순위 머리 추월 변동 폼 주마감 이맘때 줄무늬 완벽 소식 시상식 그래프 관리)', () => {
-    const shown = files.filter((x) => { const tag = firstTag(x); return tag && g.sectionAllowed('tft', tag); }).map((x) => x.replace('.js', '')).sort();
-    assert.deepEqual(shown, ['charts', 'feed', 'formcard', 'headline', 'manage', 'perfect', 'podium', 'rank', 'rankmove', 'stripes', 'weekrace', 'weekvs']);
-  });
-  it('메이플은 모두 보임', () => {
-    for (const x of files) { const tag = firstTag(x); if (tag) assert.equal(g.sectionAllowed('maple', tag), true, x); }
-  });
-  it('기간 줄 같은 <section> 아닌 조각은 늘 보임', () => {
-    assert.equal(g.sectionAllowed('tft', '<div id="periodBar" class="period hide"></div>'), true);
-  });
-  it('sectionKeys: id 와 data-tab', () => {
-    assert.deepEqual(g.sectionKeys('<section id="rankBox" data-group="home" data-tab="순위">'), { id: 'rankBox', tab: '순위' });
-    assert.equal(g.sectionKeys('<div>'), null);
-  });
-});
-
-describe('오늘 증가 부호', () => {
-  it('+ 오름, - 내림, 그 밖 (0) 쉼', () => {
-    assert.equal(g.gainKind('+12LP'), 'up');
-    assert.equal(g.gainKind('-8LP'), 'down');
-    assert.equal(g.gainKind('−8LP'), 'down');
-    assert.equal(g.gainKind('0'), 'zero');
-    assert.equal(g.gainKind(''), 'zero');
-  });
-});
-
 describe('숫자 단위 전환 (format.js)', () => {
   it('메이플: 조, 억 단위와 Lv. 모양 그대로', () => {
     assert.equal(f.exp('309800000000'), '3,098억');
@@ -165,9 +135,8 @@ describe('숫자 단위 전환 (format.js)', () => {
     g.setGame('tft');
     assert.equal(f.exp('1200'), '1,200LP');
     assert.equal(f.exp('-8'), '-8LP');
-    assert.deepEqual(f.expUnit(['12', '-30']), ['LP', 1]);
-    assert.equal(f.inUnit('12', f.expUnit(['12'])), '12LP');
-    assert.equal(f.inUnit('0', f.expUnit(['0'])), '0LP');
+    assert.equal(f.inUnit('12', ['LP', 1]), '12LP');
+    assert.equal(f.inUnit('0', ['LP', 1]), '0LP');
     assert.equal(f.lv(2347), '2347');
   });
   it('게임을 되돌리면 메이플 단위', () => {

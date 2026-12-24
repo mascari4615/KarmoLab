@@ -1,11 +1,10 @@
-// 화면 공용. 상태, API 호출, 라우팅 (주소 # 뒤), 이스케이프, 구역 등록과 그리기 순서
-// 구역 (sections/*.js) 은 여기 것만 가져다 쓰고 서로 직접 부르지 않음
+// 화면 공용. 상태, API 호출, 라우팅 (주소 # 뒤), 이스케이프
 
 import { kstToday } from './tftrecent.js';
-import { lastDays, dailyRates } from './dates.js';
+import { lastDays } from './dates.js';
 import { big, clock, asOf } from './format.js';
 import { ROOM_HASH, readMine, forgetRoom, missingText, localMineStore } from './myrooms.js';
-import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, sectionAllowed, applyStatic, DEFAULT_GAME, TABLE, isOnePage } from './games.js';
+import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, applyStatic, DEFAULT_GAME, TABLE, isOnePage } from './games.js';
 
 // 화면과 API 가 같은 서버. 상대 경로라 하위 경로에 얹어도 동작
 export const API = 'api/rooms';
@@ -35,8 +34,7 @@ export const detailTarget = () => { const h = hashParts(); return { member: h.me
 export const selectedGame = () => hashParts().game;
 // 상세 조각을 뺀 방 주소 (#코드, #코드/키, #코드/키/g/게임, #demo)
 export const roomHash = () => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + (h.game ? '/g/' + h.game : '') : ''; };
-// 전체 기록 (주소 /all/<쪽>, 쪽 = js/all-view.js PAGES). 없으면 방 첫 화면. 옛 구역 화면은 /all/more, 캐릭터 상세는 그 위에 뜸
-const OLD = 'more';
+// 전체 기록 (주소 /all/<쪽>, 쪽 = js/all-view.js PAGES). 없으면 방 첫 화면. 캐릭터 상세는 그 위에 뜸
 export const isAll = () => hashParts().all;
 export const allView = () => hashParts().view || '';
 export const allHash = (view = '') => roomHash() + '/all' + (view ? '/' + view : '');
@@ -66,32 +64,10 @@ export const deepHash = (game, id, more = {}) => (code() && id ? `${gameHash(gam
 export const isHome = () => !isAll() && !hashParts().member;
 /** 「우리」 화면인가: 게임을 안 고른 방 주소 (#코드). 친구가 없는 방과 모의 방은 게임 첫 화면 */
 export const isUs = () => isHome() && !selectedGame() && !isDemo() && Boolean(state.room?.games?.some((g) => g.count > 0));
-/** 새 모습 화면인가 (첫 화면과 전체 기록, 그 위에 뜬 캐릭터 상세). 아니면 옛 구역 화면 */
-export const isPlain = () => !(isAll() && allView() === OLD);
-/** 첫 화면과 전체 기록 네 쪽 그리기 (js/home.js 가 채움). 비어 있으면 늘 옛 구역 */
+/** 방 화면 그리기 (js/home.js 가 채움) */
 export const homeScreen = { render: null };
-/** 새 화면 위에 캐릭터 상세 띄우기 (js/main.js 가 채움, 처음 열 때 받음) */
+/** 캐릭터 상세 띄우기 (js/main.js 가 채움, 처음 열 때 받음) */
 export const detailScreen = { render: null };
-/** 옛 구역 화면 받기 (js/main.js 가 채움, 구역 파일이 100개가 넘어 들어갈 때만). 비어 있으면 이미 붙은 것으로 봄 (Node 시험) */
-export const oldScreen = { load: null };
-let oldState = '';
-function startOld() {
-  if (!oldScreen.load || oldState === 'wait' || oldState === 'ready') return;
-  oldState = 'wait';
-  // 받는 사이 다른 화면으로 갔거나 새 방이 아직 안 왔으면 그리지 않음 (방이 오면 load 가 그림)
-  oldScreen.load().then(() => 'ready', (e) => { console.error(e); return 'fail'; }).then((s) => { oldState = s; if (state.room && !stale() && !isPlain()) render(); });
-}
-/** 옛 구역을 그려도 되나. 아니면 기다림이나 오류를 보임. 실패 뒤 단추는 새로고침: 사파리와 파이어폭스는 한 번 실패한 모듈을 다시 안 받음 */
-function oldReady() {
-  if (!oldScreen.load) return true;
-  if (!oldState) startOld();
-  const ready = oldState === 'ready', fail = oldState === 'fail';
-  $('room').classList.toggle('old-wait', !ready);
-  $('oldBox').classList.toggle('hide', ready);
-  $('oldText').textContent = fail ? '화면을 불러오지 못함' : '불러오는 중';
-  $('oldRetry').classList.toggle('hide', !fail);
-  return ready;
-}
 // 같은 방의 다른 게임 보기 주소
 export const gameHash = (game) => { const h = hashParts(); return h.code ? '#' + h.code + (h.key ? '/' + h.key : '') + (game ? '/g/' + game : '') : ''; };
 // 모의 방 = 고정 파일, 서버 저장소와 분리. 읽기 전용
@@ -109,71 +85,6 @@ export const lastPoint = (m) => m.series[m.series.length - 1];
 // 기간의 끝 = 방 전체에서 가장 늦은 기록 날짜. 기간은 점 개수가 아니라 날짜로 자름
 const endDate = () => state.room.members.reduce((end, m) => { const d = m.series.length ? lastPoint(m).d : ''; return d > end ? d : end; }, '');
 export const series = (m) => lastDays(m.series, endDate(), state.days);
-// 일일 성장 = 전날 대비 증가분. 구멍이 있으면 그 사이 일수로 나눈 평균
-export const dailyOf = (s) => dailyRates(s, prog).map((r) => (r ? r.v : null));
-// 최고 하루와 요일 막대용. 구멍 뒤 점 (gap > 1) 은 여러 날 몰림이라 뺌
-export const dailyExact = (s) => dailyRates(s, prog).map((r) => (r && r.gap === 1 ? r.v : null));
-export const shownMembers = () => visible().filter((m) => !state.off.has(m.id));
-
-// 보는 사람 기간 (2026-12-18 사용자 결정: 방장 시즌이 기본, 보는 사람은 자기 화면에서만 다른 기간).
-// 정본 = 주소 # 뒤 질의, 없으면 이 기기 localStorage (방마다). 고르는 화면은 sections/period.js
-// - 7일, 30일 = 종류만 저장 (?k=7). 끝날은 읽을 때마다 지금 방의 마지막 기록 (점검 7차 중3: 누른 날 끝날로 굳어 다음 날 하루 늦은 창)
-// - 직접 고른 기간 = 날짜 그대로 (?from=YYYY-MM-DD&to=YYYY-MM-DD&k=custom)
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const RELATIVE = new Set(['7', '30']);
-const periodStoreKey = () => 'maple-room-period:' + (isDemo() ? demoRoomId() : code());
-const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-/** 보이는 멤버 기록의 첫 날과 끝 날 (서버 src/period.ts recordSpan 과 같음). 방이나 기록이 없으면 빈 글자 */
-export function recordBounds(room = state.room) {
-  let first = '', last = '';
-  for (const m of room?.members ?? []) {
-    if (m.hidden) continue;
-    for (const p of m.series ?? []) { if (!first || p.d < first) first = p.d; if (!last || p.d > last) last = p.d; }
-  }
-  return { first, last };
-}
-/**
- * 저장값 -> 실제 기간 { from, to, kind }. 7일, 30일은 bounds.last 에서 다시 셈 (방을 아직 못 받았으면 null).
- * 기록 밖은 기록 안으로 당김 (점검 7차 하3: 기록이 칩보다 짧은 방에서 서버가 조용히 방 기본으로 되돌려 칩과 화면이 어긋났음)
- */
-export function resolvePeriod(p, bounds) {
-  if (!p) return null;
-  const kind = p.kind || '';
-  let from, to;
-  if (RELATIVE.has(kind)) {
-    if (!bounds.last) return null;
-    from = shiftDay(bounds.last, 1 - Number(kind)); to = bounds.last;
-  } else {
-    if (!DAY.test(p.from) || !DAY.test(p.to)) return null;
-    from = p.from; to = p.to;
-  }
-  if (bounds.first && from < bounds.first) from = bounds.first;
-  if (bounds.last && to > bounds.last) to = bounds.last;
-  return from <= to ? { from, to, kind } : null;
-}
-export function viewerPeriod() {
-  // 새 모습 화면은 늘 방 기본 기간 (기간 칩이 옛 구역 화면에만 있음)
-  if (homeScreen.render && isPlain()) return null;
-  const q = new URLSearchParams(hashParts().query);
-  let p = RELATIVE.has(q.get('k')) ? { kind: q.get('k') } : q.get('from') && q.get('to') ? { from: q.get('from'), to: q.get('to'), kind: q.get('k') || '' } : null;
-  if (!p) { try { p = JSON.parse(localStorage.getItem(periodStoreKey()) || 'null'); } catch { p = null; } }
-  return resolvePeriod(p, recordBounds());
-}
-/** 보는 사람 기간 바꾸기. null = 방 기본, { kind: '7' | '30' } = 최근 N일, { from, to, kind: 'custom' } = 직접. 주소 질의와 localStorage 를 같이 고치고 방을 다시 받음 */
-export function setViewerPeriod(p) {
-  const saved = p && RELATIVE.has(p.kind) ? { kind: p.kind } : p;
-  if (saved) localStorage.setItem(periodStoreKey(), JSON.stringify(saved)); else localStorage.removeItem(periodStoreKey());
-  const base = location.hash.split('?')[0];
-  history.replaceState(history.state, '', base + (!saved ? '' : saved.from ? `?from=${saved.from}&to=${saved.to}&k=${encodeURIComponent(saved.kind || '')}` : `?k=${saved.kind}`));
-  load(true);
-}
-// 캐시 열쇠에 붙이는 기간 표지 (dataKey 를 쓰는 묶음이 기간이 바뀌면 다시 받게)
-export const periodKey = () => { const p = viewerPeriod(); return p ? p.from + '~' + p.to : ''; };
-// 기간을 따르는 읽기 API (경로 끝 이름, 없으면 방 자체). 여기 한 곳에서만 붙임 (점검 7차 중1: insights 가 빠져 해설 10구역이 시즌에 머묾).
-// 결산, 투표, 꾸미기, 시즌 보관함, 드레서, 공유, 쓰기 놀이, 설정, 상세는 늘 방 기본이라 안 붙임 (src/screen-period.test.ts)
-export const PERIOD_ENDPOINTS = ['derived', 'records', 'contests', 'account', 'clubs', 'insights', 'spotlight'];
-const PERIOD_PATH = new RegExp(`^api/(?:demo|rooms/[a-z0-9]+)(?:/(?:${PERIOD_ENDPOINTS.join('|')}))?(?:\\?|$)`);
-export const withPeriod = (path, p = viewerPeriod()) => (p && PERIOD_PATH.test(path) ? path + (path.includes('?') ? '&' : '?') + `from=${p.from}&to=${p.to}` : path);
 
 // 게임 보기를 따르는 방 API (방 자체와 게임별 읽기, 쓰기). 보는 게임이 정해져 있으면 ?game= 을 붙임. 멤버 추가는 본문에 game 을 실음
 const GAME_PATH = /^api\/rooms\/[a-z0-9]+(?:\/(?:derived|records|contests|account|clubs|insights|spotlight|votes|dresser|refresh|social(?:\/[a-z]+)?))?(?:\?|$)/;
@@ -181,7 +92,6 @@ export const withGame = (path, g = selectedGame()) => (g && GAME_PATH.test(path)
 
 export async function api(path, method = 'GET', body, extraHeaders = {}) {
   path = withGame(path);
-  if (method === 'GET') path = withPeriod(path);
   const headers = { ...extraHeaders };
   if (body) headers['Content-Type'] = 'application/json';
   if (editKey()) headers['X-Edit-Key'] = editKey();
@@ -213,64 +123,34 @@ export function useGame(id) {
   return g;
 }
 
-// 버튼 줄 (조회 기간, 지표, 보기 방식). 누르면 상태 바꾸고 다시 그림
-export function buttonRow(id, items, cur, fn) {
-  const e = $(id); e.innerHTML = '';
-  items.forEach(([k, l]) => { const b = document.createElement('button'); b.textContent = l; if (String(k) === String(cur)) b.className = 'on'; b.onclick = () => { fn(k); render(); }; e.appendChild(b); });
-}
-
-/**
- * 구역 = { html, render(ctx) }. html 은 #room 끝에 등록 순서대로 붙음
- * ctx.empty = 그릴 멤버 없음 (전원 끔 포함), ctx.emptyText = 그때 안내 문구
- */
-const sections = [];
-// 구역을 다 그린 뒤 부르는 함수 (구역이 아닌 머리 쪽 안내, js/onboard.js)
+// 화면을 다 그린 뒤 부르는 함수 (머리 쪽 안내, js/onboard.js)
 export const afterRender = [];
-export function mountSections(list) {
-  for (const s of list) { const n = $('room').children.length; $('room').insertAdjacentHTML('beforeend', s.html); s.el = $('room').children[n] ?? null; sections.push(s); }
-}
-
 /** 주소는 바뀌었는데 그 방이 아직 안 옴 (state 는 앞 게임) */
 const stale = () => state.room === loadedRoom && loadedFor !== roomHash();
-/** 롤과 스팀은 옛 구역 화면과 멤버 상세가 비어 있어 그 주소를 게임 첫 화면으로 (뒤로 가기에 빈 화면이 안 남게 바꿔치기) */
+/** 없어진 옛 화면 (/all/more) 과, 멤버 상세나 쪽이 없는 게임의 그 주소는 게임 첫 화면으로 (뒤로 가기에 빈 화면이 안 남게 바꿔치기) */
 function leaveEmpty() {
   // 앞 게임으로 새 주소를 바꾸면 안 됨
   if (stale()) return;
-  if (!isOnePage(currentGame()) || (isPlain() && !hashParts().member)) return;
-  history.replaceState(history.state, '', gameHash(currentGame()));
+  const gone = isAll() && allView() === 'more';
+  const { member, tab } = hashParts(), one = isOnePage(currentGame());
+  if (!gone && !(one && member)) return;
+  // 옛 화면에서 연 상세 링크는 첫 화면 위에 그 상세를 그대로 띄움
+  history.replaceState(history.state, '', gameHash(currentGame()) + (member && !one ? `/m/${member}${tab ? '/' + tab : ''}` : ''));
   loadedFor = routedRoom = roomHash(); loadedRoom = state.room;
 }
 
 export function render() {
   const r = state.room;
   leaveEmpty();
-  $('roomTitle').textContent = r.name + (r.busy ? ' (기록 받는 중)' : '');
   const vis = visible();
   const empty = !vis.length || vis.every((m) => state.off.has(m.id));
   const ctx = { empty, emptyText: vis.length ? '선택한 멤버 없음' : '멤버 없음' };
-  const home = isPlain() && Boolean(homeScreen.render);
   // 같은 방 안에서 주소만 바뀐 때도 켜진 탭이 맞게
   paintSwitch(r, currentGame());
-  if (!home) homeScreen.bar?.();
-  $('room').classList.toggle('at-home', home);
-  document.body?.classList?.toggle('at-home', home);
-  // 새 모습 화면에서는 옛 구역을 안 그림 (구역마다 따로 받는 묶음도 안 부름)
-  if (home) {
-    homeScreen.render(ctx);
-    detailScreen.render?.();
-    for (const f of afterRender) f(ctx);
-    paintDataAge();
-    return;
-  }
-  if (!oldReady()) { for (const f of afterRender) f(ctx); paintDataAge(); return; }
-  // 이 게임에 없는 구역은 그리지 않고 숨김 (메이플은 모두 그림). 숨긴 표시는 이 모듈이 단 것만 되돌림
-  const game = currentGame();
-  for (const s of sections) {
-    const ok = sectionAllowed(game, s.html);
-    if (s.el && !ok && !s.gameOff) { s.el.classList.add('hide'); s.gameOff = true; }
-    else if (s.el && ok && s.gameOff) { s.el.classList.remove('hide'); s.gameOff = false; }
-    if (ok) s.render(ctx);
-  }
+  $('room').classList.add('at-home');
+  document.body?.classList?.add('at-home');
+  homeScreen.render?.(ctx);
+  detailScreen.render?.();
   for (const f of afterRender) f(ctx);
   paintDataAge();
 }
@@ -282,8 +162,8 @@ export const dataAt = (r = state.room) => {
 };
 // 멤버 기록이 낡았나 (서버 stale). 갱신 실패는 「쉼」 과 다르게 보임
 export const isStale = (m) => Boolean(m?.stale);
-// 파생 캐시 열쇠의 공통 앞부분: 기간, 서버 rev, 기록 기준 시각, 매일 수집 시각 (점검 5차 중7: 길이가 같은 채 값만 바뀐 날을 놓쳤음)
-export const dataKey = () => [periodKey(), state.room.rev ?? '', dataAt(), state.room.lastRun?.at ?? 0, state.edits ?? 0].join('|');
+// 파생 캐시 열쇠의 공통 앞부분: 서버 rev, 기록 기준 시각, 매일 수집 시각 (점검 5차 중7: 길이가 같은 채 값만 바뀐 날을 놓쳤음)
+export const dataKey = () => [state.room.rev ?? '', dataAt(), state.room.lastRun?.at ?? 0, state.edits ?? 0].join('|');
 // 방 머리 「n분 전 기준」. 1분마다 다시 씀 (title 에 KST 시각)
 function paintDataAge() {
   const el = $('dataAge');
@@ -307,9 +187,9 @@ function refreshSummary(r) {
   return parts.join('. ');
 }
 
-/** 방을 받기 전 화면: 'wait' 기다림, 'fail' 이유와 다시 받기, '' 치움 */
-/** 상세 창은 방 구역 밖에 있어, 방을 떠날 때 따로 닫음 */
+/** 상세 창은 #home 밖에 있어, 방을 떠날 때 따로 닫음 */
 const dropDetail = () => { if (document.body.classList.contains('dt-open')) dispatchEvent(new Event('kgg-leave')); };
+/** 방을 받기 전 화면: 'wait' 기다림, 'fail' 이유와 다시 받기, '' 치움 */
 function boot(kind, text = '') {
   if (kind) dropDetail();
   const el = $('boot');
@@ -323,7 +203,6 @@ function boot(kind, text = '') {
 }
 if (typeof document !== 'undefined') {
   $('bootRetry')?.addEventListener('click', () => { boot('wait'); load(); });
-  $('oldRetry')?.addEventListener('click', () => { location.reload(); });
 }
 
 /** 방을 못 받은 이유. 방 읽기는 우리 서버 일이라, 서버가 어느 쪽 한도나 키인지 말했고 게임도 알 때만 그 이름을 씀 */
@@ -353,17 +232,12 @@ export async function load(quiet) {
     return;
   }
   boot('');
-  // 게임 (방 JSON game, 없으면 메이플): 글자 표, 보이는 이름, 구역 거르기가 이 값을 따름
+  // 게임 (방 JSON game, 없으면 메이플): 글자 표와 보이는 이름이 이 값을 따름
   const game = useGame(gameOf(state.room));
   applyRoomNames(game, state.room.members);
   $('start').classList.add('hide'); $('room').classList.remove('hide');
   paintSwitch(state.room, game);
   document.title = `${state.room.name} - ${t('brand')}`;
-  $('backHome').href = isOnePage(game) ? gameHash(game) : allHash();
-  if ($('oldLink')) {
-    $('oldLink').href = gameHash(game) + '/all/' + OLD;
-    $('oldLink').classList.toggle('hide', isOnePage(game));
-  }
   const demo = Boolean(state.room.demo), canEdit = Boolean(state.room.canEdit);
   $('demoBanner').classList.toggle('hide', !demo);
   // 친구 추가와 갱신 아이콘은 편집 링크에서만. 보기 링크는 조회만
@@ -467,9 +341,6 @@ if (typeof document !== 'undefined') $('nfBox')?.addEventListener('click', (e) =
 let routedRoom = '';
 export const route = () => {
   const room = roomHash();
-  if (oldState === 'fail') oldState = '';
-  // 옛 화면 주소로 바로 왔으면 방과 같이 받기 시작
-  if (room && !isPlain() && !isOnePage(selectedGame())) startOld();
   if (room && state.room && room === routedRoom) { render(); return; }
   routedRoom = room;
   if (code() || isDemo()) { state.off.clear(); if (!state.room) boot('wait'); load(); } else showStart(location.hash.length > 1 ? ERR.no_room : '');

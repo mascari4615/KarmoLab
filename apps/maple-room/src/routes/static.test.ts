@@ -65,8 +65,8 @@ describe('화면 파일 캐시 깨기', () => {
       assert.equal(res.status, 200, r);
       assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable', r);
     }
-    // 모듈 안의 상대 import (./sections/index.js) 와 css 의 ../fonts/ 도 같은 접두로
-    assert.equal((await fetch(`${base}/v/${id}/js/sections/index.js`)).status, 200);
+    // 모듈 안의 상대 import (./core.js) 와 css 의 ../fonts/ 도 같은 접두로
+    assert.equal((await fetch(`${base}/v/${id}/js/core.js`)).status, 200);
     const font = await fetch(`${base}/v/${id}/fonts/PretendardVariable.woff2`, { method: 'HEAD' });
     assert.equal(font.status, 200);
     assert.equal(font.headers.get('content-type'), 'font/woff2');

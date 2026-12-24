@@ -1,6 +1,5 @@
 // 계정 묶음 (서버 /account: 심볼 숙제, 주간 서버 순위와 업적, 장비 전당) 받기와 보관
-// 구역 homework, server, trophy, hall 이 account() 로 읽음. records.js 와 같은 방식 (방이나 기록이 바뀌면 다시, 받은 뒤 render 한 번)
-// 모양은 css/sections/account.css (ac- 접두) + app.css 공용 클래스
+// 순위표와 장비 쪽이 account() 로 읽음 (방이나 기록이 바뀌면 다시, 받은 뒤 render 한 번)
 import { state, api, isDemo, code, demoQuery, render, colorOf, esc, dataKey } from './core.js';
 
 let cur = { key: '', room: '', data: null };

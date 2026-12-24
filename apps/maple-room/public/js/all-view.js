@@ -1,12 +1,11 @@
 // 전체 기록 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-all.test.ts). 붙이기와 누르기는 home.js, 모양은 css/all.css
 // - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표 (아래에 서버 순위), 비교 (승패 없이 경험치 차이), 장비 (gear-view.js), 챌섭 (시즌 공략, challengers-view.js)
-// - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
-import { esc, visible, lastPoint, state, allHash, gameHash, viewHash, deepHash } from './core.js';
+import { esc, visible, lastPoint, allHash, gameHash, viewHash, deepHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { folded, filters, DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { folded, filters, DOWN, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
 import { gearPage, serverBoard, watchers } from './gear-view.js';
 import { challengersPage } from './challengers-view.js';
 export { dailyGains };
@@ -22,7 +21,7 @@ export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? v
 const ENOUGH = 10;
 const FIRST = { recent: 5, days: 7, games: 8, news: 12, pairs: 6, duel: 6 }, STEP = 20;
 
-/** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. 옛 구역 화면 ('more') 은 방 아래 「방 설정과 옛 기록」 으로만 감 */
+/** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. */
 export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', gameHash(game)], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)])]
   .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 const inside = (html) => `<div class="h-in">${html}</div>`;

@@ -337,11 +337,6 @@ function paint() {
   // 친구가 있는 방은 팝업, 빈 방은 화면 안에 (닫으면 할 일이 없는 화면이 되므로)
   el.querySelector('.ob-card').classList.toggle('pop', r.members.length > 0);
   if (open) {
-    // 빈 방 순위 카드의 「닉네임 추가」 (rank.js) 는 숨은 한 명 칸 대신 여기 붙여 넣기 칸으로
-    const rankAdd = $('rankAdd');
-    if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
-  }
-  if (open) {
     if (drawn && (drawn.pick !== pickedGame() || drawn.room !== code())) { drawn = null; $('obMates').innerHTML = ''; }
     // 이미 넣은 사람 기준으로도 볼 수 있게: 마지막 롤토체스 멤버 기준 단추 하나 (눌러야 부름)
     const last = pickedGame() === 'tft' && currentGame() === 'tft' && !ownerAdds(r, 'tft') ? members[members.length - 1] : null;
