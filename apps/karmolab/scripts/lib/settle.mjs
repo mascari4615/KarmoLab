@@ -7,13 +7,13 @@
  *
  * 갚기가 더딘 이유는 자리마다 무엇을 기다려야 하나를 새로 생각해야 해서다.
  * 그래서 **두 가지 흔한 꼴**을 한 줄로 만든다:
- *   ① `멎을때까지(page, 읽기)`. 값이 두 번 연속 같으면 멎은 것으로 본다(무엇이 될지 모를 때)
- *   ② `될때까지(page, 조건)`. 원하는 상태를 알 때(그쪽이 더 정확하니 가능하면 이걸 써라)
+ *   ① `untilSettled(page, read)`. 값이 두 번 연속 같으면 멎은 것으로 본다(무엇이 될지 모를 때)
+ *   ② `untilTrue(page, predicate)`. 원하는 상태를 알 때(그쪽이 더 정확하니 가능하면 이걸 써라)
  *
  * 둘 다 **페이지를 안 건드린다**. 재는 자가 재려는 것을 바꾸면 안 된다(같은 날 실측).
  *
  * ★ **아무 데나 갈아 끼우면 안 된다** (2026-08-16, 실제로 깨뜨려 보고 되돌렸다).
- *   `멎을때까지` 는 값이 **어떤 값으로 수렴**할 때만 맞다(거른 결과, 그려진 칸 수...).
+ *   `untilSettled` 는 값이 **어떤 값으로 수렴**할 때만 맞다(거른 결과, 그려진 칸 수...).
  *   재우는 까닭이 그동안 **쌓이라고**인 자리. 박자 소리를 몇 번 냈나, 자동 저장이 돌았나 . 
  *   에 끼우면 **쌓이기 전에 멎었다고 판단**해 버린다(흥 화면에서 세 검사가 그렇게 깨졌다:
  *   `oscillator 42→42`). 그런 자리는 그냥 재우는 게 맞고, `재움-의도` 를 적어 세지 않게 한다.
@@ -63,4 +63,19 @@ export async function untilRead(page, read, accept, { interval = 60, max = WAIT 
     value = await read();
   }
   return value;
+}
+
+/**
+ * 회선이 조용해질 때까지, 되는 만큼만. 끝내 안 조용해져도 던지지 않음
+ * - `networkidle` 은 봇, 통계의 답까지 세어, 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
+ */
+export async function untilQuiet(page) {
+  await page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
+}
+
+/** 장 열기. 꼭 기다리는 것은 load 까지 (안 열리면 던짐), 조용해지는 것은 `untilQuiet` */
+export async function openPage(page, url, { timeout = 30000 } = {}) {
+  const res = await page.goto(url, { waitUntil: 'load', timeout });
+  await untilQuiet(page);
+  return res;
 }

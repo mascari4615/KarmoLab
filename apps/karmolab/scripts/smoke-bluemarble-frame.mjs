@@ -62,8 +62,11 @@ const measureTitle = (untilShown) => {
       lit += 1;
     }
   }
-  const measured = { span: max > min ? (max - min) / w : 0, lit, w };
+  const measured = { span: max > min ? (max - min) / w : 0, lit, w, ourFonts: document.fonts.check('900 100px KarmoSans', '지구촌') };
   if (!untilShown) return measured;
+  /* 글꼴이 안 온 판은 아래에서 폭을 안 봄. 끝까지 기다리지 않고 원래 재우던 2.4초까지만 */
+  window.__titleCanvasAt ??= performance.now();
+  if (!measured.ourFonts && performance.now() - window.__titleCanvasAt > 2400) return measured;
   /* 스쳐 간 제목은 사람이 못 읽음. 화면 시계로 1초 내리 떠 있어야 뜬 것 (제품은 3.2초 머묾) */
   if (!(measured.span > 0.6 && measured.lit > 60)) { window.__titleSince = undefined; return null; }
   window.__titleSince ??= performance.now();
@@ -80,7 +83,7 @@ if (process.env.DEBUG) console.log('[dbg] 제목:', title);
    빨리 못 오면 그냥 안 쓴다로 둔 것이다. 그러면 제목은 **대체 글꼴**로 그려지고 폭이 준다 . 
    CI 에서 이 줄이 44% 로 빨갰던 이유다(내 자리는 글꼴이 캐시에 있어 늘 초록이었다).
    화면이 고장 난 게 아니므로, 우리 글꼴이 실제로 쓰였을 때만 폭을 잰다. */
-const ourFonts = await page.evaluate(() => document.fonts.check('900 100px KarmoSans', '지구촌'));
+const { ourFonts } = title;
 if (!ourFonts) {
   console.log(`  [~] 제목이 화면 폭의 60% 이상에 걸쳐야 한다. 못 쟀다(한글 글꼴이 이 판에 안 왔다: 지금 ${(title.span * 100).toFixed(0)}%)`);
 } else {

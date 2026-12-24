@@ -14,7 +14,7 @@
  */
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
-import { untilRead } from './lib/settle.mjs';
+import { openPage, untilRead } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 const BASE = livePage('/');
@@ -67,9 +67,7 @@ await context.route('**/run', (route) => route.fulfill({ status: 200, contentTyp
 
 page.on('dialog', (d) => d.accept()); // 신고 확인창
 
-// 꼭 기다리는 것은 load 까지. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
-await page.goto(`${BASE}#usertool`, { waitUntil: 'load', timeout: 30000 });
-await page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
+await openPage(page, `${BASE}#usertool`);
 await page.waitForSelector('.ut-wrap', { timeout: 20000 });
 
 // ① 요약. 열기 전에는 없고, 열면 상자 위에 뜬다

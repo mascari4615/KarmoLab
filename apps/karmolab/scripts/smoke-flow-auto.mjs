@@ -12,6 +12,7 @@
  */
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
+import { openPage } from './lib/settle.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 const BASE = livePage('/');
@@ -21,9 +22,7 @@ const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 page.on('pageerror', (e) => problems.push(`페이지 스크립트가 죽었다: ${e.message}`));
 
-// 꼭 기다리는 것은 load 까지. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
-await page.goto(`${BASE}#flow`, { waitUntil: 'load', timeout: 30000 });
-await page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
+await openPage(page, `${BASE}#flow`);
 await page.waitForFunction(() => typeof Toolbox !== 'undefined' && typeof Toolbox.switchPage === 'function', undefined, {
   timeout: 20000,
 });

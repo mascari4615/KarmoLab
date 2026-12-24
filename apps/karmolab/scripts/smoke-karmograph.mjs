@@ -2969,7 +2969,9 @@ await step('모자란 자료로도 판은 열린다 (KL-271)', async () => {
     await ctx.close();
   }
   if (broke.length > 0) throw new Error('모자란 자료에 판이 안 열린다: ' + broke.join(', '));
+});
 
+await step('모자란 자료로 연 판에서 열고 뽑고 고쳐도 안 터진다 (KL-271)', async () => {
   /* 열리는 것만으로는 모자란다. **그 판에서 칸들을 열어 봐야** 안다. 실측 2026-08-14:
      종류가 안 적힌 카드가 있으면 거르기 칸만 터졌다(다른 아홉은 멀쩡). */
   const ctx2 = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 } });

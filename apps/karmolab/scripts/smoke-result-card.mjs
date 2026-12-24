@@ -10,8 +10,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
-import { untilRead } from './lib/settle.mjs';
-import { WAIT } from './lib/waits.mjs';
+import { openPage, untilRead } from './lib/settle.mjs';
 
 const URL_TARGET = livePage('/');
 const problems = [];
@@ -27,9 +26,7 @@ page.on('response', (r) => {
 });
 
 // 체질량지수. 값 두 개면 답이 나오는, 가장 단순한 계산기.
-// 꼭 기다리는 것은 load 까지. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
-await page.goto(`${URL_TARGET}#bmi`, { waitUntil: 'load', timeout: 30000 });
-await page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
+await openPage(page, `${URL_TARGET}#bmi`);
 /* 도구는 **묶음 화면**으로 열린다(`#bmi` → 건강 묶음). 활성 화면의 첫 입력칸으로
    집으면 같은 묶음의 다른 도구(퍼센트) 칸을 잡는다. 여기서 한 번 헛짚었다.
    이 도구의 제 id 로 집는다. */

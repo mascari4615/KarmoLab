@@ -16,8 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { stripJekyll } from './lib/serve-static.mjs';
-import { untilRead, untilTrue } from './lib/settle.mjs';
-import { WAIT } from './lib/waits.mjs';
+import { openPage, untilRead, untilTrue } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const blogRoot = path.dirname(path.dirname(root));
@@ -69,9 +68,7 @@ async function askPalette(q) {
 
 /** 그 도구를 열어 값을 넣고 화면에 나온 글을 통째로 읽는다. `has` 는 부르는 쪽 단언과 같은 조건 */
 async function askTool(toolId, fills, has) {
-  // 꼭 기다리는 것은 load 까지. networkidle 은 봇, 통계의 답까지 세서 그쪽이 늦으면 멀쩡한 화면이 시간 초과로 죽음
-  await page.goto(`${BASE}/t/${toolId}/`, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForLoadState('networkidle', { timeout: WAIT }).catch(() => {});
+  await openPage(page, `${BASE}/t/${toolId}/`);
   /* ★ 고정 900ms 로는 부족하다 (2026-08-12). 위젯은 말 묶음(i18n)을 받아 온 **뒤에** 그린다 . 
    *   느린 판에서는 그 사이에 값을 넣게 되고, `.catch(() => {})` 가 그 실패를 삼켜
    *   도구 화면에 그 값이 없다로 팔레트를 탓했다(실주소 CI 에서만 빨갰다).

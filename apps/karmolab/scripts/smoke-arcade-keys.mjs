@@ -367,7 +367,7 @@ if (!cantRun) {
       await p.evaluate(() => { window.__frameGaps = []; });
       const a0 = await p.evaluate(read);
       await p.keyboard.down('ArrowRight');
-      await p.waitForTimeout(150);
+      await p.waitForTimeout(150);   // 재움-의도: 누르고 있는 시간이 재는 값
       await p.keyboard.up('ArrowRight');
       const shortFrames = await p.evaluate(() => window.__frameGaps.length);
       const a1 = await untilChanged(read, a0);
