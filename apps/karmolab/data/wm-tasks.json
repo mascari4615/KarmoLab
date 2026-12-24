@@ -1,20 +1,28 @@
 {
   "source": "memo/wm/apps, memo/wm/features",
   "counts": {
-    "docs": 14,
+    "docs": 18,
     "groups": 4,
-    "shown": 14,
+    "shown": 18,
     "hidden": 0
   },
   "groups": [
     {
       "status": "building",
       "label": "만드는 중",
-      "count": 11,
+      "count": 14,
       "items": [
         {
           "id": "wm.app.witch-mendokusai",
           "title": "Witch Mendokusai",
+          "status": "building",
+          "statusLabel": "만드는 중",
+          "priority": "",
+          "updated": ""
+        },
+        {
+          "id": "wm.feature.achievement",
+          "title": "업적",
           "status": "building",
           "statusLabel": "만드는 중",
           "priority": "",
@@ -45,8 +53,8 @@
           "updated": ""
         },
         {
-          "id": "wm.feature.idle",
-          "title": "방치형 출시 실험",
+          "id": "wm.feature.homestead",
+          "title": "집과 마을, 생활",
           "status": "building",
           "statusLabel": "만드는 중",
           "priority": "",
@@ -55,6 +63,14 @@
         {
           "id": "wm.feature.living-world",
           "title": "살아가는 세계",
+          "status": "building",
+          "statusLabel": "만드는 중",
+          "priority": "",
+          "updated": ""
+        },
+        {
+          "id": "wm.feature.magic-book",
+          "title": "마도서",
           "status": "building",
           "statusLabel": "만드는 중",
           "priority": "",
@@ -79,6 +95,14 @@
         {
           "id": "wm.feature.one-world",
           "title": "하나의 세계",
+          "status": "building",
+          "statusLabel": "만드는 중",
+          "priority": "",
+          "updated": ""
+        },
+        {
+          "id": "wm.feature.room-games",
+          "title": "방 놀이. 월세 내는 날, 오늘도 출근 안 함",
           "status": "building",
           "statusLabel": "만드는 중",
           "priority": "",
@@ -120,11 +144,19 @@
     {
       "status": "paused",
       "label": "멈춤",
-      "count": 1,
+      "count": 2,
       "items": [
         {
           "id": "wm.feature.dispatch",
           "title": "파견",
+          "status": "paused",
+          "statusLabel": "멈춤",
+          "priority": "",
+          "updated": ""
+        },
+        {
+          "id": "wm.feature.idle",
+          "title": "방치형 출시 실험",
           "status": "paused",
           "statusLabel": "멈춤",
           "priority": "",
