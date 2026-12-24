@@ -44,6 +44,11 @@ export const allHash = (view = '') => roomHash() + '/all' + (view ? '/' + view :
 export const viewHash = () => roomHash() + (isAll() ? '/all' + (allView() ? '/' + allView() : '') : '');
 /** 「우리」 에서 보는 달 (주소 ?p=YYYY-MM). 없으면 최근 7일 */
 export const usMonth = () => /^\d{4}-(0[1-9]|1[0-2])$/.exec(new URLSearchParams(hashParts().query).get('p') ?? '')?.[0] ?? '';
+/** 「우리」 에서 보는 사람 (?who=멤버) 과 링크로 받은 이야깃거리 (?s=이름&t=날짜) */
+export const usAsk = () => {
+  const q = new URLSearchParams(hashParts().query), who = q.get('who') ?? '', s = q.get('s') ?? '', t = q.get('t') ?? '';
+  return { who: /^[A-Za-z0-9_-]{1,32}$/.test(who) ? who : '', s: /^say_[a-z]+_[a-f0-9]{12}$/.test(s) ? s : '', t: /^\d{4}-\d\d-\d\d$/.test(t) ? t : '', week: q.get('p') === 'week' };
+};
 /** 방 첫 화면인가 */
 export const isHome = () => !isAll() && !hashParts().member;
 /** 「우리」 화면인가: 게임을 안 고른 방 주소 (#코드). 친구가 없는 방과 모의 방은 게임 첫 화면 */

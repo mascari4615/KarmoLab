@@ -9,8 +9,8 @@
  * - 시각 = 롤토체스와 롤 판이 몇 시에 있었나 (지난 기록, 50판부터)
  * - 사람 = Room.people 묶음, 안 묶인 멤버는 혼자. 메이플 하루는 캐릭터 중 가장 많이 번 것, 롤토체스는 계정들의 판을 합침
  */
-import crypto from 'node:crypto';
 import type { Person } from './people.ts';
+import { byDay, lineKey } from './crew-stories.ts';
 import { periodOf, type Period, type Span } from './crew-period.ts';
 import { addDays, kstDate } from './derive/common.ts';
 import { acrossOf, type Across } from './derive/across.ts';
@@ -131,15 +131,7 @@ export interface Crew {
 }
 
 const eight = (g: RecentGame) => g.k !== 'double' && g.k !== 'other';
-/** KST 날짜마다 나눔 */
-function byDay<T extends { at: number }>(list: T[]): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const g of list) { const d = kstDate(g.at), day = out.get(d); if (day) day.push(g); else out.set(d, [g]); }
-  return out;
-}
 const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
-/** 날짜까지 해시: 화면은 열쇠의 종류_해시만으로 소식을 부름 (us-view.js newsId) */
-const lineKey = (d: string, kind: string, what: string) => `${d}|crew:${kind}_${crypto.createHash('sha256').update(`${d}|${what}`).digest('hex').slice(0, 12)}||0`;
 
 /** 값이 가장 큰 사람들 (같으면 여럿) */
 function top<T>(list: T[], val: (x: T) => number): { list: T[]; v: number } {
@@ -205,10 +197,8 @@ function gearOf(m: CrewMember, dates: string[]): Array<{ d: string; text: string
   return out.map((x) => ({ ...x, text: x.text.startsWith(`${m.name} `) ? x.text.slice(m.name.length + 1) : x.text }));
 }
 
-export function crewOf(members: CrewMember[], groups: Person[], now: number, keep: ReadonlySet<string> = new Set(), span?: Span): Crew {
-  const today = kstDate(now), to = span?.to ?? today, from = span?.from ?? addDays(to, -(CREW_DAYS - 1));
-  const dates: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+/** 한 사람의 멤버들: 손으로 묶은 것과 같은 라이엇 계정 */
+export function unitsOf(members: CrewMember[], groups: Person[]): Array<{ id: string; name: string; mine: CrewMember[] }> {
   const byId = new Map(members.map((m) => [m.id, m])), grouped = new Set<string>();
   const units = groups.flatMap((g) => {
     const mine = g.members.flatMap((id) => byId.get(id) ?? []);
@@ -223,6 +213,14 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     if (same) same.mine.push(m);
     else units.push({ id: m.id, name: m.name, mine: [m] });
   }
+  return units;
+}
+
+export function crewOf(members: CrewMember[], groups: Person[], now: number, keep: ReadonlySet<string> = new Set(), span?: Span): Crew {
+  const today = kstDate(now), to = span?.to ?? today, from = span?.from ?? addDays(to, -(CREW_DAYS - 1));
+  const dates: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+  const units = unitsOf(members, groups);
 
   const wideFrom = addDays(from, -1), wideTo = addDays(to, 1);
   const rows = units.map(({ id, name, mine }) => {
@@ -268,7 +266,7 @@ export function crewOf(members: CrewMember[], groups: Person[], now: number, kee
     }
     const minutes = (d: string) => [...(steam.get(d)?.values() ?? [])].reduce((a, b) => a + b, 0);
     const tfts = [...games.values()].sort((a, b) => a.at - b.at), lols = [...lol.values()].sort((a, b) => a.at - b.at);
-    return { id, name, mine, maples, racing, gains, games: tfts, lol: lols, tftOn: byDay(tfts), lolOn: byDay(lols), near: { id, games: [...nearGames.values()], lol: [...nearLol.values()] }, open, steam, minutes, honed, medals: { maple: 0, tft: 0, lol: 0, steam: 0, loa: 0 } };
+    return { id, name, mine, maples, racing, gains, games: tfts, lol: lols, tftOn: byDay(tfts, (g) => g.at), lolOn: byDay(lols, (g) => g.at), near: { id, games: [...nearGames.values()], lol: [...nearLol.values()] }, open, steam, minutes, honed, medals: { maple: 0, tft: 0, lol: 0, steam: 0, loa: 0 } };
   });
   type Row = (typeof rows)[number];
   const news: CrewNews[] = [];

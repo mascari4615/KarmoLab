@@ -470,10 +470,14 @@ npm run typecheck
 - `js/home.js` (붙이기, 누르기), `js/home-view.js` (글 만들기, DOM 없음), `css/home.css` (`h-` 접두, 방 머리 포함) 방 첫 화면. 방 주소를 열면 이 화면. 캐릭터 상세 `/m/` 은 옛 구역 화면 위에 뜨고, 닫으면 열었던 쪽으로 돌아감. 첫 화면에서는 구역을 안 그려 구역용 묶음도 안 부름
 - 「우리」 화면 = 게임을 안 고른 방 주소 (`#코드`, `core.isUs`). 친구가 없는 방과 모의 방은 전처럼 게임 첫 화면. 게임 화면은 `#코드/g/<게임>`
   - `js/us-view.js` (글, 시험 `src/screen-us.test.ts`), `js/us.js` (받기와 쓰기), `css/us.css` (`u-` 접두). 재료 `GET /api/rooms/:code/crew` = `src/crew.ts` (순수, 시험 `src/crew.test.ts`)
-  - 기간은 최근 7일이나 달 (`#코드?p=YYYY-MM`, API `?p=`). 위부터 친구마다 가장 오래 한 게임의 그림 칸, 큰 숫자 넷, 게임마다 한 사람끼리의 순위 (`src/crew-period.ts`), 그 아래 상, 소식 (주만), 판 시각. 게임 점수를 하나로 환산하지 않음
+  - 기간은 최근 7일이나 달 (`#코드?p=YYYY-MM`, API `?p=`). 위부터 친구마다 가장 오래 한 게임의 그림 칸, 이야깃거리, 큰 숫자 넷, 게임마다 한 사람끼리의 순위 (`src/crew-period.ts`), 그 아래 상, 소식 (주만), 판 시각. 게임 점수를 하나로 환산하지 않음
   - 가장 오래 한 게임은 시간으로 고름. 메이플, 롤토체스, 로아는 시간 기록이 없어 어림 (`crew-period.ts`). 메달은 게임마다 그날 가장 잘한 한 명, 오늘은 뺌
   - 지난 기록 (`src/history.ts`): 방 상태에서 밀려나는 롤, 롤토체스 판과 스팀 날짜를 한 시간마다 달 파일에 합침. 깨진 파일은 덮어쓰지 않음. 진행 중인 달은 7일째부터 지난달 같은 날까지와 견줌. 시험 `src/crew-period.test.ts`
-  - 소식 반응 (`POST /crew/react`, `social.ts REACTIONS` 순번) 과 익명 댓글 (`POST /crew/comment`, 60자, 이름을 받지 않음). 저장 키 `코드~crew`, 7일. 지우기는 단 기기 또는 편집 링크
+  - 소식 반응 (`POST /crew/react`, `social.ts REACTIONS` 순번) 과 익명 댓글 (`POST /crew/comment`, 60자, 이름을 받지 않음). 저장 키 `코드~crew`. 소식의 것은 7일, 이야깃거리의 것은 방이 있는 동안 (방마다 오래된 것 1000개까지). 지우기는 단 기기 또는 편집 링크
+  - 이야깃거리와 명장면: `src/crew-stories.ts` (순수, 시험 `src/crew-stories.test.ts`), `js/story-view.js` (글, 시험 `src/screen-story.test.ts`), `css/story.css` (`s-` 접두). 남긴 기록 전체에서 셈
+    - 이야깃거리: 방 기록을 깬 판, 맞대결 뒤집힘, 연승, 추월, 오랜만에 켠 스팀 게임, 흑역사. 기준을 못 넘으면 있는 만큼만 보임. 「보내기」 는 편집 키 없는 주소를 복사 (`?s=<이야깃거리>&t=<보던 날>`, 새 기록에 밀려나도 열림)
+    - 명장면: 친구 칸을 누르면 `#코드?who=<멤버>` (`&p=week` 나 달, 없으면 전체). `GET /crew/who?id=`
+    - 흑역사 끄기 (`POST /crew/quiet`, `Room.quiet`) 는 본인 확인한 계정만. 끄면 본인에게만 보이고 이야깃거리에서도 빠짐
   - 덜 쓰는 고르기 (판 종류, 사람별, 서버, 내 계정 확인) 는 단추 하나 뒤 (`home-view.js filters`)
 - `js/all-view.js` (글 만들기, DOM 없음, 시험 `src/screen-all.test.ts`), `css/all.css` (`a-` 접두) 기록 네 쪽과 방 화면 탭 줄 (`nav`: 홈, 네 쪽. 옛 화면은 방 아래 「방 설정과 옛 기록」 링크 = 옛 구역 화면 `/all/more`). 주소 `/all/<쪽>`: `recent` (롤토체스 최근 20판, 메이플 날마다), `board` 순위표, `games` (롤토체스 같이한 판. 메이플 소식은 날마다 쪽 아래), `versus` 맞대결 (메이플은 비교: 승패 없이 총 경험치 차이). 쪽이 없으면 `recent`. 그리기와 누르기는 `home.js`. 아래 구역과 탭은 전부 「그 밖의 기록」 (`/all/more`)
 - `js/challengers.js` (값과 출처), `js/challengers-view.js` (글 만들기, 시험 `src/screen-challengers.test.ts`), `css/challengers.css` (`c-` 접두) 메이플 「챌섭」 쪽, 주소 `/all/guide`. 친구가 없는 방에도 보임. 다음 시즌에는 `challengers.js` 만 바꿈. 조사 원본은 memo `projects/maple-room/challengers-guide-20261224.md`

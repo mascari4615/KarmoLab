@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import { addDays } from './derive/common.ts';
 import { SOCIAL_RULES, type BetIn, type GoalIn, type RarityEntry } from './derive/social.ts';
 import type { PokeIn } from './derive/poke.ts';
+import { STORY } from './crew-stories.ts';
 import { COMMENT_RULES, type CommentIn } from './derive/comments.ts';
 import { VoteStore } from './votes.ts';
 import { JsonFile } from './json-file.ts';
@@ -67,6 +68,8 @@ export const SOCIAL_LIMITS = {
   guessesPerRoom: 5000,
   linesPerRoom: 1000,
   linesPerGame: 10,
+  /** 7일이 지난 이야깃거리 댓글과 반응: 저마다 남기는 수 (reactsPerRoom 보다 작아야 새 반응이 막히지 않음) */
+  storyKeeps: 1000,
   /** 찌르기를 남겨 두는 일수 (화면은 7일만 씀) */
   keepPokeDays: 7,
 } as const;
@@ -575,8 +578,13 @@ export class SocialStore {
     r.pokes = r.pokes!.filter((p) => p.d > addDays(day, -SOCIAL_LIMITS.keepPokeDays));
     // 댓글은 단 시각에서 7일
     const cut = this.now() - COMMENT_RULES.keepDays * 86400e3;
-    r.comments = r.comments!.filter((c) => c.at > cut);
-    r.reacts = r.reacts!.filter((c) => c.at > cut);
+    // 이야깃거리에 달린 것은 방이 있는 동안. 상한을 넘으면 오래된 것부터 지움
+    const fresh = <T extends { k: string; at: number }>(list: T[], max: number): T[] => {
+      const story = list.filter((c) => c.at <= cut && c.k.includes(`|crew:${STORY}`)), kept = new Set(story.slice(-max));
+      return list.filter((c) => c.at > cut || kept.has(c));
+    };
+    r.comments = fresh(r.comments!, SOCIAL_LIMITS.storyKeeps);
+    r.reacts = fresh(r.reacts!, SOCIAL_LIMITS.storyKeeps);
   }
 
   /** 하루 정리 주기 (server.ts 한 시간마다). 모든 방의 오래된 응원, 예측, 내기 */
