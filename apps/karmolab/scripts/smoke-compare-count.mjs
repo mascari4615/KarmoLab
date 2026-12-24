@@ -109,14 +109,14 @@ const cmp = await page.evaluate(async () => {
 
   await put('#cpA', await makeFile('a.png', '#ff0000')); // 왼쪽 = 빨강
   await put('#cpB', await makeFile('b.png', '#0000ff')); // 오른쪽 = 파랑
-  await new Promise((r) => setTimeout(r, 400));
-
   const canvas = host.querySelector('#cpCanvas');
   const ctx = canvas.getContext('2d');
   const at = (x) => {
     const d = ctx.getImageData(Math.round(canvas.width * x), Math.round(canvas.height / 2), 1, 1).data;
     return [d[0], d[1], d[2]];
   };
+  const bothDrawn = () => canvas.width > 0 && at(0.15)[0] >= 200 && at(0.85)[2] >= 200;
+  for (let i = 0; i < 100 && !bothDrawn(); i++) await new Promise((r) => setTimeout(r, 100));
   return { left: at(0.15), right: at(0.85), w: canvas.width, h: canvas.height };
 });
 
@@ -147,14 +147,14 @@ const count = await page.evaluate(async () => {
 
   const read = () => host.querySelector('#lcBig')?.textContent ?? '';
   const first = read();
-  await new Promise((r) => setTimeout(r, 1300));
+  for (let i = 0; i < 100 && read() === first; i++) await new Promise((r) => setTimeout(r, 100));
   const ticked = read();
 
   /* 화면을 떠난다. 도구를 갈아 끼울 때 셸이 하는 일 그대로. */
   const mine = window.__dispose.slice(before);
   for (const fn of mine) fn();
   const atLeave = read();
-  await new Promise((r) => setTimeout(r, 1300));
+  await new Promise((r) => setTimeout(r, 1300));   // 재움-의도: 떠난 뒤에도 1초마다 바뀌는지 지켜봄
   const afterLeave = read();
 
   return { first, ticked, atLeave, afterLeave, disposers: mine.length };
@@ -164,7 +164,7 @@ if (count.notDrawn === true) fails.push('카운터가 8초 안에 안 그려졌�
 else if (count.missing === true) {
   fails.push('번들을 실어도 livecount 가 등록되지 않는다');
 } else {
-  if (count.first === count.ticked) fails.push(`1.3초를 기다려도 숫자가 안 올라간다: ${count.first}`);
+  if (count.first === count.ticked) fails.push(`10초를 기다려도 숫자가 안 올라간다: ${count.first}`);
   if (count.disposers === 0) fails.push('뒷정리를 안 맡긴다. 도구를 닫아도 계속 돈다');
   if (count.atLeave !== count.afterLeave) {
     fails.push(`떠난 뒤에도 계속 돈다: ${count.atLeave} → ${count.afterLeave}`);

@@ -131,7 +131,7 @@ async function measure(ctx, id, key, attempt = 1) {
     await page.close();
     if (attempt < TRIES) {
       // 조금 쉬었다 다시. 서버가 다른 작업에 밀린 순간이면 그 사이 풀린다.
-      await new Promise((r) => setTimeout(r, 800 * attempt));
+      await new Promise((r) => setTimeout(r, 800 * attempt));   // 재움-의도: 다시 재기 전 쉬는 시간
       return measure(ctx, id, key, attempt + 1);
     }
     failed.push(`${id}(${key}): ${String(e.message).slice(0, 50)} (${TRIES}번 다시 해도 같음)`);

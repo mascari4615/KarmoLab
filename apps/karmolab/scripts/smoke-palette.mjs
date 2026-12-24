@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { stripJekyll } from './lib/serve-static.mjs';
 import { untilRead, untilTrue } from './lib/settle.mjs';
+import { untilBooted } from './lib/hydrated.mjs';
 import { WAIT } from './lib/waits.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -91,10 +92,6 @@ async function gotoHome() {
   await page.evaluate(() => Toolbox.switchPage('home'));
   await page.waitForSelector('.kp-inline .kp-input', { timeout: 15000 });
 }
-
-/** 앱이 다 켜졌나. 단축키 손잡이는 켜기의 맨 끝에 붙어, 그 전에 누른 키는 버려짐 */
-const untilBooted = (target) => untilTrue(target, () => !!window.__klMarks?.some(([name]) => name === 'shell:ready')
-  || !!window.KLPerf?.snapshot().marks.some((mark) => mark.name === 'shell:ready'));
 
 async function type(q) {
   const input = page.locator('.kp-inline .kp-input');

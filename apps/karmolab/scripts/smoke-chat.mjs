@@ -287,7 +287,7 @@ try {
   await a.page.fill('#klChatInput', word);
   const started = Date.now();
   await a.page.press('#klChatInput', 'Enter');
-  await b.page.waitForSelector(`#klChatLog .klchat-line:has-text("${word}")`, { timeout: 5000 });
+  await b.page.waitForSelector(`#klChatLog .klchat-line:has-text("${word}")`, { timeout: WAIT });
   const took = Date.now() - started;
   check('실시간', took < 2000, `건너가는 데 ${took}ms 걸렸다`);
 
@@ -305,20 +305,20 @@ try {
   await a.page.waitForFunction(
     () => document.querySelector('#klChatInput')?.value === '',
     null,
-    { timeout: 5000 },
+    { timeout: WAIT },
   ).catch(() => { /* 아래 check 가 실패로 말한다 */ });
   check('입력칸', (await a.page.inputValue('#klChatInput')) === '', '보낸 뒤에도 입력칸에 글자가 남아 있다');
 
   // ⑥ 연달아 치면 막고, **왜 막혔는지가 화면에 뜬다**. 조용히 안 보내지는 게 제일 나쁘다.
   await a.page.fill('#klChatInput', '연달아');
   await a.page.press('#klChatInput', 'Enter');
-  await a.page.waitForFunction(() => (document.querySelector('#klChatStatus')?.textContent || '').length > 0, null, { timeout: 5000 });
+  await a.page.waitForFunction(() => (document.querySelector('#klChatStatus')?.textContent || '').length > 0, null, { timeout: WAIT });
   const status = (await a.page.locator('#klChatStatus').textContent()) ?? '';
   check('막힌 이유', /천천히|기다|쉬/.test(status), `막혔는데 이유가 안 보인다: ${JSON.stringify(status)}`);
 
   // ⑦ 닫아 두면 새 줄이 안 읽음으로 쌓인다. 켜 두고 딴짓하는 자리라 이게 없으면 아무도 안 본다.
   await b.page.click('#klChatClose');
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  await new Promise((resolve) => setTimeout(resolve, 1500));   // 재움-의도: 서버의 최소 간격(1.2초)이 지나야 또 보낼 수 있음
   await a.page.fill('#klChatInput', '닫은 사이에 온 말');
   await a.page.press('#klChatInput', 'Enter');
   await b.page.waitForFunction(
@@ -327,7 +327,7 @@ try {
       return badge && badge.style.display !== 'none' && Number(badge.textContent) > 0;
     },
     null,
-    { timeout: 5000 },
+    { timeout: WAIT },
   );
   check('안 읽음', true, '');
 
@@ -340,7 +340,7 @@ try {
   await b.page.waitForFunction(
     () => new URLSearchParams(location.search).get('board') === 'free',
     null,
-    { timeout: 5000 },
+    { timeout: WAIT },
   );
   const draft = await b.page.evaluate(() => localStorage.getItem('karmolab_community_draft_free'));
   check('옮기기', typeof draft === 'string' && draft.includes('>'), `초안이 안 놓였다: ${draft}`);

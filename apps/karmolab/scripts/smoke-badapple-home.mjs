@@ -57,7 +57,7 @@ const report = await page.evaluate(async () => {
 
   // 끄고 나면 흔적이 남으면 안 된다.
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  await sleep(200);
+  for (let i = 0; i < 100 && (canvas() || document.documentElement.hasAttribute('data-badapple')); i++) await sleep(100);
 
   return {
     paintedMax: Math.max(...seenPainted),

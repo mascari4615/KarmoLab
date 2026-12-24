@@ -14,6 +14,7 @@
  * 무엇을 세나: `waitForTimeout(...)` **바로 뒤 코드 두 줄 안**에서 값을 읽는 자리 (빈 줄, 주석 줄은 건너뜀)
  * (`evaluate`, `$$eval`, `textContent`, `screenshot`, `boundingBox` 등).
  * 사이에 다른 `waitFor...`(조건 기다리기)가 있으면 세지 않는다. 그건 제대로 기다린 것이다.
+ * 브라우저를 띄우는 검사의 `new Promise((r) => setTimeout(r, N))` 도 센다. 조건을 되묻는 되풀이의 숨 고르기는 제외
  *
  * 왜 전부를 빨강으로 안 하나: 250자리가 이미 있다. 늘 빨간 검사는 곧 꺼진다.
  * **톱니**로 둔다. 지금 수를 기준선으로 박고 **늘면 빨강**, 갚으면 기준선이 저절로 조여진다.
@@ -26,7 +27,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const gateDir = path.join(root, 'scripts');
+const repo = path.dirname(path.dirname(root));
+/** 화면을 띄워 보는 검사가 사는 곳 */
+const gateDirs = ['apps/karmolab/scripts', 'apps/karmo-edit/scripts', 'packages/karmo-maid/test', 'tools'].map((dir) => path.join(repo, dir));
 const baselineFile = path.join(root, 'data/sleep-then-read-baseline.json');
 
 /**
@@ -40,9 +43,10 @@ const PROPER_WAIT = /waitFor(?!Timeout)|until(True|Settled|Read)[(]/;
 
 function listFiles(dir) {
   const out = [];
+  if (!fs.existsSync(dir)) return out;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...listFiles(full));
+    if (e.isDirectory()) { if (e.name !== 'node_modules') out.push(...listFiles(full)); }
     else if (e.name.endsWith('.mjs')) out.push(full);
   }
   return out;
@@ -74,6 +78,28 @@ function readsBeforeWaiting(code, helperCall) {
   return READ_CALL.test(early) || (helperCall !== null && helperCall.test(early.replace(HELPER_START, ' ')));
 }
 
+const PROMISE_SLEEP = /new Promise[(]\s*[(]?\w*[)]?\s*=>\s*setTimeout[(]\s*\w+\s*,/;
+const SLEEP_HELPER = /(?:const|let)\s+(\w+)\s*=\s*[(]?\w+[)]?\s*=>\s*new Promise[(]/;
+const LOOP_HEAD = /\b(for|while)\s*[(]|\bdo\s*[{]/;
+const indentOf = (line) => line.length - line.trimStart().length;
+/** 조건을 되묻는 되풀이의 숨 고르기인가. 한 줄 되풀이, 머리에 조건이 있는 되풀이, 몸통 맨 끝에서 쉬는 되풀이 */
+function isPollingPause(code, at) {
+  if (LOOP_HEAD.test(code[at])) return true;
+  const head = code.slice(0, at).findLast((line) => line.trim() && indentOf(line) < indentOf(code[at]));
+  if (head === undefined || !LOOP_HEAD.test(head)) return false;
+  const next = code.slice(at + 1).find((line) => line.trim());
+  return /\bwhile\b|&&/.test(head) || Boolean(next?.trim().startsWith('}'));
+}
+/** 약속 꼴로 그냥 재우는 줄. `Promise.race` 의 시간 제한은 재움이 아님 */
+function plainSleepLines(code) {
+  const helpers = code.filter((line) => PROMISE_SLEEP.test(line)).map((line) => line.match(SLEEP_HELPER)?.[1]).filter(Boolean);
+  const helperCall = helpers.length ? new RegExp(`await\\s+(${helpers.join('|')})[(]`) : null;
+  return code.flatMap((line, i) => {
+    const sleeps = (PROMISE_SLEEP.test(line) && !SLEEP_HELPER.test(line)) || (helperCall !== null && helperCall.test(line));
+    return sleeps && !line.includes('Promise.race') && !isPollingPause(code, i) ? [i] : [];
+  });
+}
+
 /** 파일 하나에서 재우고 바로 읽는 줄 번호 (1부터) */
 function sleepThenReadLines(file) {
   const found = [];
@@ -82,14 +108,19 @@ function sleepThenReadLines(file) {
   const code = withoutComments(text).split(String.fromCharCode(10));
   const helpers = readingHelpers(code);
   const helperCall = helpers.length ? new RegExp(`(^|[^.\\w])(${helpers.join('|')})[(]`) : null;
+  const plainSleeps = new Set(/from 'playwright|require[(]'playwright/.test(text) ? plainSleepLines(code) : []);
   for (let i = 0; i < code.length; i += 1) {
-    if (!code[i].includes(SLEEP_CALL)) continue;
+    if (!code[i].includes(SLEEP_CALL) && !plainSleeps.has(i)) continue;
     /* ★ **재우는 것이 곧 재려는 것일 때가 있다** (2026-08-16). 눌러 놓고 0.5초 뒤에도 표시가
        남아 있나처럼 **시간이 지난 뒤의 상태**가 판정 대상이면 재우는 게 맞다. 그건 빚이 아니다.
        그 자리에는 재우는 줄(또는 바로 윗줄)에 `재움-의도` 를 적어 둔다. 표시가 없는 것만 센다.
        (표시를 남발하면 이 자가 죽는다. 무엇을 재려고 재우는지 한 줄로 같이 적을 것.) */
     const precedingLines = lines.slice(Math.max(0, i - 3), i + 1).join(String.fromCharCode(10));
     if (precedingLines.includes('재움-의도')) continue;
+    if (plainSleeps.has(i)) {
+      found.push(i + 1);
+      continue;
+    }
     /* 같은 줄에서 재우고 읽기. 한 줄에 여러 동작을 적은 검사에 숨어 있던 꼴. 재움마다 따로 봄 */
     const afterSleeps = code[i].split(SLEEP_CALL).slice(1);
     if (afterSleeps.some((rest) => readsBeforeWaiting(rest, helperCall))) {
@@ -109,9 +140,9 @@ function sleepThenReadLines(file) {
   return found;
 }
 
-const files = listFiles(gateDir);
+const files = gateDirs.flatMap(listFiles);
 const hits = files.flatMap((file) =>
-  sleepThenReadLines(file).map((line) => `${path.relative(root, file).split(path.sep).join('/')}:${line}`)
+  sleepThenReadLines(file).map((line) => `${path.relative(repo, file).split(path.sep).join('/')}:${line}`)
 );
 
 /* 파일을 콕 집어 자리를 모두 보기: `--where <파일>...`. 기준선 판정 없음 */

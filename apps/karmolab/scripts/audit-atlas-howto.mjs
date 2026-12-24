@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atlasPath } from './lib/atlas-file.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KARMOLAB = path.resolve(HERE, '..');
@@ -87,8 +88,7 @@ for (const k of first.keys) if (!first.text.includes(k)) bad.push(`${k} 가 목�
 await page.click('#host [data-more]');
 await page.waitForTimeout(120);
 await page.click('#host [data-buried]');
-await page.waitForTimeout(200);
-const withLens = await read(page);
+const withLens = await untilRead(page, () => read(page), (now) => now.keys.includes('노란 테두리'));
 console.log(`[howto] 묻힌 것을 켜면 → ${withLens.keys.join(', ')}`);
 if (!withLens.keys.includes('노란 테두리')) bad.push('렌즈를 켜도 그 테두리 설명이 안 붙는다');
 await page.click('#host [data-buried]');
@@ -96,10 +96,11 @@ await page.waitForTimeout(150);
 
 /* 뼈대에선 크기, 모양이 없다. 안 적어야 한다. */
 await page.click('#host [data-layout="skeleton"]');
-await page.waitForTimeout(250);
-const sk = await read(page);
+const absentInSkeleton = ['크기', '모양', '색'];
+const sk = await untilRead(page, () => read(page), (now) => now.keys.includes('마디') && now.keys.includes('이음')
+  && !absentInSkeleton.some((key) => now.keys.includes(key)));
 console.log(`[howto] 뼈대에서 → ${sk.keys.join(', ')}`);
-for (const never of ['크기', '모양', '색']) {
+for (const never of absentInSkeleton) {
   if (sk.keys.includes(never)) bad.push(`뼈대엔 없는 ${never} 를 설명한다. 거짓말이다`);
 }
 if (!sk.keys.includes('마디') || !sk.keys.includes('이음')) bad.push('뼈대인데 마디, 이음 설명이 없다');
@@ -108,8 +109,7 @@ await page.waitForTimeout(200);
 
 /* 접으면 사라지고, 새로 열어도 접힌 채여야 한다. */
 await page.click('#host .atlas-howto [data-howto-off]');
-await page.waitForTimeout(150);
-const folded = await read(page);
+const folded = await untilRead(page, () => read(page), (now) => !now.text.includes('자리 ='));
 console.log(`[howto] 접으면 → ${folded.text.trim() || '(빈칸)'}`);
 if (folded.text.includes('자리 =')) bad.push('접었는데 그대로 있다');
 await page.close();

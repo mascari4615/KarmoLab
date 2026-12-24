@@ -203,7 +203,8 @@ if (!(await link.count())) {
   });
   await bfCdp.send('Page.enable');
   await bf.goto(`${BASE}/t/`, { waitUntil: 'load', timeout: 30000 });
-  await bf.waitForTimeout(1200);
+  await waitForA11yScreen(bf).catch(() => {});
+  await bf.waitForTimeout(1200);   // 재움-의도: 늦게 받는 조각이 되살림을 막는 감시를 다는지까지. 다 받았다는 신호가 없음
   await bf.goto(`${BASE}/t/loan/`, { waitUntil: 'load', timeout: 30000 });
   await bf.waitForTimeout(1000);
   await bf.goBack({ waitUntil: 'commit' });

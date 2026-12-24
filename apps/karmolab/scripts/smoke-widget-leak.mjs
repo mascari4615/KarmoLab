@@ -128,6 +128,8 @@ await page.addInitScript(() => {
   }, 1000);
 });
 
+/* 채팅은 바깥 서버가 거절해야 되묻는 타이머를 하나 검. 답이 늦은 날은 셋째 바퀴에 걸려 새는 것으로 읽힘. 처음부터 거절해 둠 */
+await page.route('**/kl/chat/stream*', (route) => route.fulfill({ status: 503 }));
 await page.goto(BASE + '/apps/karmolab/index.html', { waitUntil: 'load' });
 await page.waitForFunction(() => typeof Toolbox !== 'undefined', null, { timeout: 30000 });
 await page.evaluate(() => { window.__leakDocument = true; });

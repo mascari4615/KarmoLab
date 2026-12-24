@@ -15,6 +15,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { livePage } from './lib/live-url.mjs';
 import { untilTrue } from './lib/settle.mjs';
+import { untilBooted } from './lib/hydrated.mjs';
 import { retiredTarget } from './lib/retired-operations.mjs';
 
 const URL_TARGET = livePage('/');
@@ -52,6 +53,8 @@ await context.route('**/kl/route', async (route) => {
 });
 // 나머지 서버 호출은 끊는다. 이 검사는 노트북이 살아 있든 말든 같아야 한다.
 await context.route('**/kl/**', (route) => (route.request().url().includes('/kl/route') ? route.fallback() : route.abort()));
+/* 서버 주소는 화면이 한가해진 뒤 받는 `account.js` 가 앎. 그 전에 치면 단추가 지워지고 다시 칠 때까지 안 돌아옴 */
+const knowsServer = (at) => untilTrue(at, () => !!window.KarmoAccount?.apiBase);
 
 const page = await context.newPage();
 const routeErrors = [];
@@ -68,6 +71,7 @@ await page.goto(URL_TARGET, { waitUntil: 'networkidle', timeout: 30000 });
 await page.waitForSelector('.landing-palette input', { timeout: 15000 });
 
 // ① 이름으로 안 찾아지는 말을 친다 → 하려는 일로 찾기가 떠야 한다.
+await knowsServer(page);
 await page.fill('.landing-palette input', '사진에서 글자만 빼줘');
 await page.waitForSelector('.kp-empty', { timeout: 8000 });
 if (!(await page.locator('.kp-ask').count())) {
@@ -115,6 +119,7 @@ if (stillMissing.length) problems.push(`받아야 할 조각이 없다(404): ${s
    첫 화면의 찾는 칸이 안 보인다(여기서 한 번 헛짚었다). 대놓고 첫 화면을 부른다. */
 await page.goto(`${URL_TARGET}#home`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.landing-palette input', { state: 'visible', timeout: 15000 });
+await knowsServer(page);
 await page.fill('.landing-palette input', 'json');
 // 이름으로 찾은 줄이 설 때까지. 안 떠야 하는 단추는 그 뒤에 봐야 뜻이 있음
 await untilTrue(page, () => /json/i.test(document.querySelector('.landing-palette .kp-mark')?.textContent || ''));
@@ -134,9 +139,11 @@ try {
     await check.goto(`${URL_TARGET.replace(/#.*$/, '')}#home`, { waitUntil: 'networkidle', timeout: 30000 });
     await check.locator('.landing-palette input').waitFor();
     const overlay = scenario === 'close-reopen';
+    await untilBooted(check);
     if (overlay) await check.keyboard.press('Control+k');
     const scope = overlay ? '.kp-overlay' : '.kp-inline';
     const input = check.locator(scope + ' input.kp-input');
+    await knowsServer(check);
     await input.fill('사진에서 글자만 빼줘');
     await check.locator(scope + ' .kp-ask').click();
     await request(1);
@@ -172,7 +179,9 @@ try {
   for (const focus of ['.kp-input', '.kp-ask', '.kp-close']) {
     const check = await context.newPage();
     await check.goto(URL_TARGET, { waitUntil: 'networkidle' });
+    await untilBooted(check);
     await check.keyboard.press('Control+k');
+    await knowsServer(check);
     await check.locator('.kp-overlay .kp-input').fill('사진에서 글자만 빼줘');
     const target = check.locator('.kp-overlay ' + focus);
     await target.waitFor();

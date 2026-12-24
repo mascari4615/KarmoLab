@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WAIT } from './lib/waits.mjs';
-import { untilRead } from './lib/settle.mjs';
+import { untilRead as readUntil, untilTrue } from './lib/settle.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, '..');
@@ -31,6 +31,15 @@ const PROD_ORIGIN = 'https://bot.mascari4615.com';
 const failures = [];
 const check = (name, condition, detail) => {
   if (!condition) failures.push(`${name}. ${detail}`);
+};
+/* 이미 빨강인 판은 짧게 기다리기. 연결이 통째로 끊긴 제품에서 자리마다 상한까지 가면 CI 에서 게이트 하나의
+   시간 상한 (12분) 을 넘겨 빨강이 아니라 못 돌림이 됨 */
+const untilRead = (page, read, accept, options) =>
+  readUntil(page, read, accept, failures.length ? { ...options, max: WAIT / 4 } : options);
+/** 1초 내리 그 수인가 (250ms 마다 읽을 때). 다시 붙은 직후 서버가 옛 연결의 닫힘을 뒤늦게 처리하면 한 번 더 빠졌다 돌아옴 */
+const steady = (want) => {
+  let calm = 0;
+  return (n) => { calm = n === want ? calm + 1 : 0; return calm >= 4; };
 };
 
 function cantRun(why) {
@@ -159,18 +168,17 @@ try {
   const before = rooms.members('home').map((m) => m.id);
   check('방 인원', before.length === 2, `방에 둘이 있어야 하는데 ${before.length}명 (${before.join(', ')})`);
   for (const id of before) rooms.leave('home', id);
-  await b.page.waitForFunction(() => document.querySelectorAll('.kl-cursor').length === 0, null, { timeout: 5000 }).catch(() => {});
-  check('잘림 반영', (await b.page.evaluate(cursors)) === 0, '서버에서 뺐는데 B 화면에 커서가 남아 있다');
+  /* 본 그 순간의 답을 단언에 넘김. 다시 재면 그새 스스로 돌아온 커서를 남은 커서로 읽음 */
+  const gone = await untilTrue(b.page, () => document.querySelectorAll('.kl-cursor').length === 0);
+  check('잘림 반영', gone, '서버에서 뺐는데 B 화면에 커서가 남아 있다');
 
   /* 여기서부터가 이 검사의 이유다. **마우스를 안 움직인다**. 잘린 창은 가만히 있어도
      스스로 돌아와야 한다(살아 있다고 말하는 주기 신호 + 없다는 답에 대한 재입장). */
-  await b.page.waitForFunction(cursors, null, { timeout: 20000 }).catch(() => {});
-  check('스스로 재입장', (await b.page.evaluate(cursors)) === 1, '잘린 뒤 20초가 지나도 A 커서가 안 돌아왔다 (재입장 없음)');
+  const returned = await untilRead(b.page, () => b.page.evaluate(cursors), steady(1), { interval: 250, max: Math.max(WAIT, 20000) });
+  check('스스로 재입장', returned === 1, '잘린 뒤 20초가 지나도 A 커서가 안 돌아왔다 (재입장 없음)');
   /* 둘 다 돌아온다. 다만 주기 신호가 창마다 다른 순간에 울린다. A 가 보인다와
      둘 다 방에 있다를 같은 시각으로 묶으면 검사가 순서를 가정하는 것이 된다. */
-  const deadline = Date.now() + 15000;
-  while (rooms.members('home').length < 2 && Date.now() < deadline) await b.page.waitForTimeout(250);
-  const after = rooms.members('home').length;
+  const after = await untilRead(b.page, () => rooms.members('home').length, steady(2), { interval: 250, max: Math.max(WAIT, 15000) });
   check('서버 인원', after === 2, `재입장 뒤에도 방 인원이 ${after}명 (둘 다 스스로 안 돌아왔다)`);
 
   // ③ 창을 떠나면 이제 안 보인다가 반드시 나간다. 안 나가면 남의 화면에 멈춘 커서가 남는다.
@@ -210,20 +218,21 @@ try {
   };
   const t2 = await openTab();
   const t3 = await openTab();
-  let calm = 0;   // 1초 내리 한 명이어야 뽑기가 끝난 것 (아래 ⑥ 과 같은 자)
-  const asOne = await untilRead(t3, mine, (n) => { calm = n === 1 ? calm + 1 : 0; return calm >= 4; }, { interval: 250 });
+  const asOne = await untilRead(t3, mine, steady(1), { interval: 250 });   // 1초 내리 한 명이어야 뽑기가 끝난 것
   /* 사람 수는 커서만의 이야기가 아니다. 접속자 수와 채팅 지금 여기도 같은 사람으로
      묶여야 한다 (change.identity-one). 탭 셋이 열려 있는 지금 재는 것이 가장 정직하다. */
   const onlineOf = (page) =>
-    page.evaluate(async (origin) => {
+    page.evaluate(async ([origin, max]) => {
+      /* 대표 뽑기가 깨지면 탭마다 연 연결이 한 서버 몫 (여섯) 을 다 써 이 요청이 영영 안 나감. 서지 않고 -1 */
       const res = await fetch(`${origin}/kl/presence`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'human' }),
-      });
-      return res.ok ? (await res.json()).online : -1;
-    }, apiOrigin);
+        signal: AbortSignal.timeout(max),
+      }).catch(() => null);
+      return res?.ok ? (await res.json()).online : -1;
+    }, [apiOrigin, WAIT]);
   const onlineFromTabs = await untilRead(t3, async () => [await onlineOf(a.page), await onlineOf(t2), await onlineOf(t3)],
     (list) => list.every((n) => n === 2));
   /* 지금 창은 둘(A 브라우저, B 브라우저)이고 A 는 탭이 셋이다. 탭마다 세던 시절이면 4 가 된다. */
