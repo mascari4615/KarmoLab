@@ -1,5 +1,6 @@
 // 「우리」 화면 자료 받기와 반응, 익명 댓글 쓰기. 글은 us-view.js, 붙이기는 home.js
-import { api, code, dataKey, render, state, usAsk, usMonth } from './core.js';
+import { api, code, dataKey, gameWhen, isUs, render, state, usAsk, usMonth } from './core.js';
+import { currentGame } from './games.js';
 import { storyLink, storyText, whoLink } from './story-view.js';
 import { newsId } from './us-view.js';
 import { voterToken } from './play.js';
@@ -18,23 +19,28 @@ const typing = () => Boolean(document.activeElement?.matches?.('#home input'));
 // 내 설정에서 공개를 바꾸면 바로 다시 받음
 if (typeof addEventListener === 'function') addEventListener('kgg-discord', () => { cur = { ...cur, key: '' }; one = { ...one, key: '' }; if (state.room) render(); });
 
-/** 보는 달. 기록 밖의 달이면 서버처럼 최근 7일 */
+/** 받는 것의 자리: 「우리」 나 게임 하나의 기간 (when-view.js) */
+const gameNow = () => (isUs() ? '' : currentGame()), place = () => `${code()}|${gameNow()}`;
+/** 보는 기간. 기록 밖의 달이면 서버처럼 최근 7일 */
 function monthNow() {
-  const month = usMonth(), when = cur.room === code() ? cur.data?.when : null;
-  return when && (month < when.first || month > when.last) ? '' : month;
+  const month = gameNow() ? gameWhen() : usMonth(), when = cur.room === place() ? cur.data?.when : null;
+  if (month && !/^\d/.test(month)) return month;
+  return when && (month < when.first || month > when.last) ? (gameNow() ? 'week' : '') : month;
 }
 
 /** 묶음. 처음이면 null, 실패면 { error }. 1분이 지나면 다시 받고 그동안 앞 것을 보임. 달을 옮길 때도 새 것이 올 때까지 앞 것 (제목은 받은 자료의 것) */
 export function crew() {
-  const month = monthNow(), { s, t } = usAsk(), key = [code(), month, s, t, dataKey(), state.room.members.length, Math.floor(Date.now() / 60e3)].join('|');
+  const month = monthNow(), { s, t } = usAsk(), key = [place(), month, s, t, dataKey(), state.room.members.length, Math.floor(Date.now() / 60e3)].join('|');
   if (cur.key === key) return cur.data;
-  const same = cur.room === code() ? cur.data : null;
-  const mine = (cur = { key, room: code(), month, data: same }), shown = same && !same.error && (same.when?.month ?? '') === month;
-  const done = (data) => { if (cur !== mine) return; mine.data = data; if (!typing()) render(); };
-  api(`api/rooms/${code()}/crew?${query({ p: month, s, t })}`, 'GET', undefined, headers()).then(done, () => done(shown ? same : { error: true }));
+  const same = cur.room === place() ? cur.data : null;
+  const mine = (cur = { key, room: place(), month, data: same }), shown = same && !same.error && shownWhen(same.when) === month;
+  // 쓰는 중에는 안 그리지만, 기간을 옮겼으면 그림
+  const done = (data) => { if (cur !== mine) return; mine.data = data; if (!shown || !typing()) render(); };
+  api(`api/rooms/${code()}/crew?${query({ g: gameNow(), p: month, s, t })}`, 'GET', undefined, headers()).then(done, () => done(shown ? same : { error: true }));
   return same;
 }
 
+const shownWhen = (w) => w?.month ?? (w?.week ? 'week' : w?.season ? 's' : '');
 const query = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
 /** 한 사람의 명장면. 기간을 옮기면 새 것이 올 때까지 앞 것 */
 export function who() {
@@ -49,10 +55,10 @@ export function who() {
 /** body = 앞 차례가 끝난 뒤의 값으로 만드는 함수 */
 const send = (...a) => (queue = queue.then(() => post(...a)));
 async function post(what, body, ui, id) {
-  const room = code(), month = monthNow(), { s, t } = usAsk(), of = one;
+  const room = code(), at = place(), month = monthNow(), { s, t } = usAsk(), of = one;
   try {
-    const data = await api(`api/rooms/${room}/crew/${what}`, 'POST', { ...body(), ...Object.fromEntries(Object.entries(what === 'quiet' ? { p: of.p } : { p: month, s, t }).filter(([, v]) => v)) }, headers());
-    if (what === 'quiet') { if (one === of) one.data = data; } else if (room === code() && month === monthNow() && s === usAsk().s) cur = { ...cur, data };
+    const data = await api(`api/rooms/${room}/crew/${what}`, 'POST', { ...body(), ...Object.fromEntries(Object.entries(what === 'quiet' ? { p: of.p } : { g: gameNow(), p: month, s, t }).filter(([, v]) => v)) }, headers());
+    if (what === 'quiet') { if (one === of) one.data = data; } else if (at === place() && month === monthNow() && s === usAsk().s) cur = { ...cur, data };
     ui.err = null;
     return true;
   } catch (e) {

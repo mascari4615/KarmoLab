@@ -1,16 +1,18 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, roomHash, usAsk, deepAsk } from './core.js';
+import { $, esc, state, homeScreen, code, render, isAll, allView, isPlain, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usMonth } from './core.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
 import { TABLE, currentGame, isOnePage } from './games.js';
 import { derived, retryDerived } from './derived.js';
 import { tftHome, mapleHome } from './home-view.js';
+import { kstToday } from './tftrecent.js';
 import { lolHome } from './lol-view.js';
 import { steamHome } from './steam-view.js';
 import { loaHome } from './loa-view.js';
 import { allPage, nav } from './all-view.js';
 import { usHome, usWho } from './us-view.js';
+import { whenNav, whenPage } from './when-view.js';
 import { crew, who, usClick, usSubmit } from './us.js';
 import { deep, copyDeep, goBack as leaveDeep, opened, retryDeep, setAsk } from './deep.js';
 import { deepPage } from './deep-view.js';
@@ -59,26 +61,27 @@ function measure(img) {
 /** 지금 그려져 있는 화면 (방, 게임, 쪽) */
 let drawn = '', told = '';
 function paint() {
-  const us = isUs(), game = us ? 'us' : currentGame(), ask = us ? null : deepAsk();
+  const us = isUs(), game = us ? 'us' : currentGame(), ask = us ? null : deepAsk(), when = us || ask ? '' : gameWhen();
   const key = `${code()}|${game}`;
   if (key !== where) { where = key; ui = fresh(); last = ''; if (!us) ui.me = startRow(state.room.members, readMap(tab, PICKED)[key], myIds()[game]); }
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
-  const view = ask ? 'deep' : isAll() ? `all/${allView()}` : us ? usAsk().who : '';
+  const view = ask ? 'deep' : when ? 'when' : isAll() ? `all/${allView()}` : us ? usAsk().who : '';
   if (view !== page) { entered = view === 'deep'; page = view; ui.n = {}; ui.deep = {}; ui.ch = ''; }
-  const asked = us ? usAsk() : null, d = ask ? deep() : us ? (asked.who ? who() : crew()) : game === 'maple' ? derived() : null;
+  const asked = us ? usAsk() : null, d = ask ? deep() : us ? (asked.who ? who() : crew()) : when ? crew() : game === 'maple' ? derived() : null;
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
   const mineSet = new Set(marked.length ? marked : Object.values(myIds()));
   const known = code() ? knowOf(us ? '' : game) : null;
   ui.know = known && { ...known, self: selfOf() };
-  const drawBody = () => (ask ? deepPage(game, d, ask, ui) : us ? (asked.who ? usWho(d, ui, mineSet) : usHome(d, ui, undefined, mineSet)) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
+  const drawBody = () => (ask ? deepPage(game, d, ask, ui) : when ? whenPage(game, d, when, ui) : us ? (asked.who ? usWho(d, ui, mineSet) : usHome(d, ui, undefined, mineSet)) : game === 'lol' ? lolHome(state.room, ui) : game === 'steam' ? steamHome(state.room, ui) : game === 'loa' ? loaHome(state.room, ui) : isAll() ? allPage(game, allView(), state.room, d, ui) : nav(game, 'home') + (game === 'tft' ? tftHome(state.room, ui) : mapleHome(state.room, d, ui)));
   const mine = us ? '' : myIds()[game] ?? '', drawnBody = drawAs(mine, drawBody);
   // 제목이 없는 화면에는 화면 읽기용 제목 (방 이름과 게임)
-  const body = /<h1/.test(drawnBody) ? drawnBody : `<h1 class="a-sr">${esc(state.room.name)}, ${us ? '우리' : TABLE[game].short}</h1>${drawnBody}`;
-  const control = us || ask || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
+  const plain = code() && !us && !ask && !when && !isAll() && visible().length ? whenNav(game, '', { last: kstToday(Date.now()).slice(0, 7), seasons: game === 'maple' || game === 'tft' }, 'h-in w-now') : '';
+  const body = /<h1/.test(drawnBody) ? drawnBody : `<h1 class="a-sr">${esc(state.room.name)}, ${us ? '우리' : TABLE[game].short}</h1>${plain}${drawnBody}`;
+  const control = us || ask || when || isAll() || !code() ? '' : meControl(state.room.members, ui, mine), html = body + control;
   document.body.dataset.game = game;
   if (html === last) { ui.force = false; return; }
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
-  const spot = `${key}|${view}`;
+  const spot = `${key}|${view}|${when || (us ? usMonth() : '')}`;
   if (!ui.force && spot === drawn && document.activeElement?.matches?.('#home input')) return;
   ui.force = false;
   drawn = spot;
@@ -140,7 +143,7 @@ box.addEventListener('click', (e) => {
   const key = e.target.closest('[data-key]')?.dataset.key;
   if (!key) return;
   const [k, v] = key.split(':');
-  if (k === 'nav') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  if (k === 'nav' || k === 'when') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (k === 'deep') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; deepClick(key.split(':').slice(1), e); return; }
   if (k === 'us') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; usClick(key.split(':').slice(1), ui); return; }
   if (k === 'kn') { knowClick(key.split(':').slice(1), ui); return; }
