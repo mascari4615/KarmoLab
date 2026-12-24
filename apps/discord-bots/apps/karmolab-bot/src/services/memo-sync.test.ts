@@ -77,6 +77,8 @@ describe('describeGitFailure. 실패 원인이 알림에 드러난다', () => {
     const err = await run('setTimeout(() => {}, 60000)', 200);
     expect(describeGitFailure(err, ['fetch', 'https://x:tok_x@h', 'main'], 180_000, 'tok_x'))
       .toBe('git fetch 시간 초과 (180초)');
+    expect(describeGitFailure(err, ['-c', 'user.name=a', '-c', 'user.email=b', 'commit'], 30_000, 'tok_x'))
+      .toBe('git commit 시간 초과 (30초)');
   });
 
   it('스스로 실패 → stderr 유지, 토큰은 가림', async () => {
