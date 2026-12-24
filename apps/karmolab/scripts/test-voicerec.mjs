@@ -54,7 +54,7 @@ const result = await page.evaluate(async () => {
 
   const stopBtn = await window.__karmoWaitIn(host, '#vrStop');
   await wait(() => !stopBtn.disabled, 8000, '녹음이 시작되지 않았다');
-  await new Promise((r) => setTimeout(r, 1500)); // 1.5초 담는다
+  await new Promise((r) => setTimeout(r, 1500));   // 재움-의도: 녹음할 1.5초
   stopBtn.click();
 
   const preview = host.querySelector('#vrPreview');

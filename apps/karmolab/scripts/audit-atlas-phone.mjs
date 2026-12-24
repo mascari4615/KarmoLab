@@ -23,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atlasPath } from './lib/atlas-file.mjs';
 
-import { untilSettled } from './lib/settle.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KARMOLAB = path.resolve(HERE, '..');
 const ATLAS = atlasPath(HERE);
@@ -43,6 +43,8 @@ const bundle = fs.readFileSync(BUNDLE, 'utf8');
 const bad = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+// 새 크로뮴은 센서 권한을 묻고 답을 기다림. 허락된 폰을 흉내
+await ctx.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
 
 /** 아무 출신으로나 연다. `http://` 로 열면 보안 컨텍스트가 아니다(localhost 는 예외라 안 쓴다). */
 async function open(origin) {
@@ -58,7 +60,8 @@ async function open(origin) {
   await page.evaluate(() => {
     window.__reg = {};
     window.Toolbox = { register: (t) => { window.__reg[t.id] = t; }, trackUse() {}, copyText() {}, onDispose() {} };
-    window.__atlasPhoneIdleMs = 400;   // 자가 오래 안 기다리게. 기능이 읽는 값이다
+    /* 센서 없는 기계에서 브라우저가 스스로 보내는 빈 기울기 막기. 아무 때나 와서 시험 기울기를 0으로 덮음 */
+    window.addEventListener('deviceorientation', (e) => { if (e.isTrusted) e.stopImmediatePropagation(); });
   });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => {
@@ -79,14 +82,28 @@ const tilt = (page, beta, gamma) => page.evaluate(([b, g]) => {
 }, [beta, gamma]);
 const at = (page) => page.evaluate(() => window.__atlasControl.state());
 const phoneState = (page) => page.evaluate(() => window.__atlasPhone);
+/** 켜기를 누른 답이 왔나. 켜졌거나 못 켠 까닭이 적힘 */
+const pressAnswered = (page) => untilRead(page, () => phoneState(page), (now) => now.on || now.reason !== '');
+/** 보낸 기울기를 제품이 받았나. 꺼져 있으면 받을 일이 없어 안 기다림 */
+const tiltArrived = (page, beta, gamma) => untilTrue(page, ([b, g]) => {
+  const { on, last } = window.__atlasPhone;
+  return !on || (!!last && last[0] === g && last[1] === b);
+}, { args: [beta, gamma] });
+/** 잡은 뒤 첫 기울기를 0점으로 삼았나. 잡는 순간 비워지므로 앞 판의 0점과 안 섞임 */
+const zeroTaken = (page) => untilTrue(page, () => !window.__atlasPhone.on || !!window.__atlasPhone.zero);
+/** 안 움직여야 하는 자리의 읽기 */
+const stillAt = async (page) => {
+  /* 재움-의도: 기울기를 받은 뒤 늦게라도 따라 움직이는지 볼 틈. 아무 일도 없어야 해서 기다릴 값이 없음 */
+  await page.waitForTimeout(60);
+  return at(page);
+};
 
 // ── ① HTTPS 가 아니면 켜지지 않고 화면이 말하나 ───────────────────────
 {
   const page = await open('http://atlas.test/');
   const secure = await page.evaluate(() => window.isSecureContext);
   await page.click('#host [data-phone]');
-  await untilSettled(page, () => page.evaluate(() => JSON.stringify([window.__atlasScale, window.__atlasVisible, window.__atlasPlaced?.length, window.__atlasLabelBoxes?.length, document.querySelector('#host')?.textContent?.length])));
-  const st = await phoneState(page);
+  const st = await pressAnswered(page);
   const text = await page.evaluate(() => document.querySelector('#host')?.textContent || '');
   const saysHttps = /HTTPS/.test(text);
   console.log(`  ① http 로 열면. 보안 컨텍스트 ${secure}, 켜짐 ${st.on}, 까닭 ${st.reason}, 화면이 HTTPS 를 말하나 ${saysHttps ? '○' : '✗'}`);
@@ -100,8 +117,7 @@ const phoneState = (page) => page.evaluate(() => window.__atlasPhone);
 {
   const page = await open('https://atlas.test/');
   await page.click('#host [data-phone]');
-  await page.waitForTimeout(120);
-  let st = await phoneState(page);
+  let st = await pressAnswered(page);
   console.log(`  ② https 로 열면. 켜짐 ${st.on}, 권한 ${st.permission}`);
   if (!st.on) bad.push(`HTTPS 인데도 안 켜진다 (까닭 ${st.reason})`);
   const hidden = await page.evaluate(() => document.querySelector('#host [data-grab]')?.hidden);
@@ -110,20 +126,19 @@ const phoneState = (page) => page.evaluate(() => window.__atlasPhone);
   /* ③ 잡고 기울이면 움직이고, 놓으면 멈춘다. */
   const before = await at(page);
   await tilt(page, 0, 0);                       // 안 잡은 채. 움직이면 안 된다
-  await page.waitForTimeout(60);
+  await tiltArrived(page, 0, 0);
   await tilt(page, 20, 20);
-  await page.waitForTimeout(60);
-  const idle = await at(page);
+  await tiltArrived(page, 20, 20);
+  const idle = await stillAt(page);
   if (Math.abs(idle.x - before.x) > 0.5 || Math.abs(idle.y - before.y) > 0.5) {
     bad.push('안 잡았는데도 지도가 움직인다. 클러치가 없다');
   }
   await page.dispatchEvent('#host [data-grab]', 'pointerdown');
   await tilt(page, 0, 0);                       // 잡은 첫 판 = 0점
-  await page.waitForTimeout(60);
+  await zeroTaken(page);
   const zeroed = await at(page);
   await tilt(page, 12, 15);
-  await page.waitForTimeout(60);
-  const moved = await at(page);
+  const moved = await untilRead(page, () => at(page), (now) => Math.hypot(now.x - zeroed.x, now.y - zeroed.y) > 20);
   const dist = Math.hypot(moved.x - zeroed.x, moved.y - zeroed.y);
   console.log(`  ③ 잡고 기울이면. ${dist.toFixed(0)}px 움직인다`);
   if (!(dist > 20)) bad.push(`잡고 기울여도 ${dist.toFixed(0)}px 밖에 안 움직인다. 조종이 안 된다`);
@@ -131,8 +146,8 @@ const phoneState = (page) => page.evaluate(() => window.__atlasPhone);
   await page.dispatchEvent('#host [data-grab]', 'pointerup');
   const held = await at(page);
   await tilt(page, -30, -30);
-  await page.waitForTimeout(60);
-  const after = await at(page);
+  await tiltArrived(page, -30, -30);
+  const after = await stillAt(page);
   const drift = Math.hypot(after.x - held.x, after.y - held.y);
   console.log(`  ③ 놓고 더 기울이면. ${drift.toFixed(0)}px (0 이어야 한다)`);
   if (drift > 0.5) bad.push(`놓았는데도 ${drift.toFixed(0)}px 움직인다. 손을 떼도 지도가 혼자 간다`);
@@ -140,17 +155,28 @@ const phoneState = (page) => page.evaluate(() => window.__atlasPhone);
   /* ④ 기운 채로 다시 잡아도 안 튄다. 그 자세가 새 0점. */
   await page.dispatchEvent('#host [data-grab]', 'pointerdown');
   await tilt(page, -30, -30);
-  await page.waitForTimeout(60);
-  const regrab = await at(page);
+  await zeroTaken(page);
+  const regrab = await stillAt(page);
   const jump = Math.hypot(regrab.x - after.x, regrab.y - after.y);
   console.log(`  ④ 기운 채로 다시 잡으면. ${jump.toFixed(0)}px 튄다 (0 이어야 한다)`);
   if (jump > 0.5) bad.push(`다시 잡을 때 ${jump.toFixed(0)}px 튄다. 편한 자세에서 못 잡는다`);
   await page.dispatchEvent('#host [data-grab]', 'pointerup');
 
   /* ⑤ 한동안 안 쓰면 저절로 꺼진다.
-     재움-의도: **아무것도 안 하는 시간 자체가 조건**이다. 기다릴 값이 없다. */
-  await page.waitForTimeout(700);
-  st = await phoneState(page);
+     시간은 여기서만 줄임. 처음부터 400ms 면 느린 기계에서 앞 단계 도중에 꺼질 수 있음.
+     줄인 값은 기울기가 올 때 읽히므로 한 번 더 기울임. 느린 기계에서는 몇 초 만에 꺼졌나로 못 가르므로
+     기울인 그 순간 400ms 짜리 시계를 새로 맞췄나를 봄 */
+  const armed = await page.evaluate(() => {
+    window.__atlasPhoneIdleMs = 400;
+    const realSetTimeout = window.setTimeout;
+    const delays = [];
+    window.setTimeout = (fn, ms, ...rest) => { delays.push(ms); return realSetTimeout(fn, ms, ...rest); };
+    window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: -30, gamma: -30, alpha: 0 }));
+    window.setTimeout = realSetTimeout;
+    return delays;
+  });
+  if (!armed.includes(400)) bad.push(`기울여도 꺼질 시계를 새로 안 맞춘다 (400ms 여야 하는데 ${JSON.stringify(armed)}). 쓰는 중에 꺼지거나 너무 늦게 꺼진다`);
+  st = await untilRead(page, () => phoneState(page), (now) => !now.on);
   const text = await page.evaluate(() => document.querySelector('#host')?.textContent || '');
   console.log(`  ⑤ 400ms 넘게 안 쓰면. 켜짐 ${st.on}, 까닭 ${st.reason}`);
   if (st.on) bad.push('한동안 안 써도 안 꺼진다. 켜 둔 걸 잊으면 배터리와 손이 상한다');

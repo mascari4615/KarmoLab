@@ -16,6 +16,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from '../../karmolab/scripts/lib/serve-static.mjs';
+import { untilRead } from '../../karmolab/scripts/lib/settle.mjs';
 import { WAIT } from '../../karmolab/scripts/lib/waits.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
@@ -93,9 +94,8 @@ check(/비상업|non-?commercial/i.test(license), '★ 비상업 라이선스라
 /* 여백까지 자르기. 켜면 캔버스가 남은 것에 맞춰 줄어야 한다(trimBox 배선). */
 const beforeTrim = await page.evaluate(() => document.querySelector('#brCanvas').width);
 await page.locator('#brTrim').check();
-await page.waitForTimeout(200);
-const afterTrim = await page.evaluate(() => document.querySelector('#brCanvas').width);
-check(afterTrim <= beforeTrim, `여백 자르기가 캔버스를 안 키운다 (${beforeTrim} → ${afterTrim})`);
+const afterTrim = await untilRead(page, () => page.evaluate(() => document.querySelector('#brCanvas').width), (width) => width < beforeTrim);
+check(afterTrim < beforeTrim, `여백을 자르면 캔버스가 줄어야 한다 (${beforeTrim} → ${afterTrim})`);
 
 /* ★ 모델이 없어도 도구는 그대로 열려 있어야 한다. 로컬 AI 는 추가지 전제가 아니다. */
 check(await page.locator('#brSave').isEnabled(), '모델을 안 받아도 저장 단추는 살아 있다');

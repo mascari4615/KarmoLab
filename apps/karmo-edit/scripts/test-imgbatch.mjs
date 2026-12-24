@@ -64,7 +64,8 @@ const out = await page.evaluate(async () => {
     dt.items.add(madeFile);
     input.files = dt.files;
     input.dispatchEvent(new Event('change'));
-    await new Promise((r) => setTimeout(r, 200));
+    // 파일을 다 받으면 바꾸기 단추가 켜짐
+    for (let i = 0; i < 100 && host.querySelector('#ibRun').disabled; i += 1) await new Promise((r) => setTimeout(r, 100));
     host.querySelector('#ibFormat').value = format;
     const maxEl = host.querySelector('#ibMax');
     maxEl.value = String(max);

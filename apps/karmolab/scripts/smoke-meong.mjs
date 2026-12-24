@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import * as esbuild from 'esbuild';
 import { stripJekyll } from './lib/serve-static.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(root));
@@ -70,9 +71,10 @@ const problems = [];
 
 await page.goto(BASE + '/apps/karmolab/index.html#meong', { waitUntil: 'load', timeout: 30000 });
 await page.waitForSelector('.meong-canvas', { timeout: 20000 });
-await page.waitForTimeout(1200);
 
-const seen = await page.evaluate(() => {
+/* 안내 글은 9초 뒤 스스로 지워짐. 그림을 기다리다 지워진 뒤를 읽지 않게 먼저 읽기 */
+const hint = await untilRead(page, () => page.evaluate(() => (document.querySelector('.meong-hint') || {}).textContent || ''), (text) => text.trim());
+const seen = await untilRead(page, () => page.evaluate(() => {
   const c = document.querySelector('.meong-canvas');
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let lit = 0;
@@ -83,17 +85,16 @@ const seen = await page.evaluate(() => {
   return {
     lit,
     buttons: document.querySelectorAll('.meong-dock .meong-btn').length,
-    hint: (document.querySelector('.meong-hint') || {}).textContent || '',
     rows: document.querySelectorAll('.meong-panel .meong-row').length
   };
-});
+}), (now) => now.lit >= 40 && now.buttons >= 5 && now.rows >= 5);
 
 if (seen.lit < 40) problems.push(`캔버스가 거의 비어 있다. 밝은 픽셀 ${seen.lit}개`);
 if (seen.buttons < 5) problems.push(`손잡이 단추가 모자라다. ${seen.buttons}개`);
-if (!seen.hint.trim()) problems.push('안내 글이 비어 있다 (말 묶음이 안 붙었다)');
+if (!hint.trim()) problems.push('안내 글이 비어 있다 (말 묶음이 안 붙었다)');
 if (seen.rows < 5) problems.push(`손잡이 줄이 모자라다. ${seen.rows}개`);
 // 열쇠 이름이 그대로 뜨면 말 묶음을 못 받은 것이다
-if (/^meong\./.test(seen.hint.trim())) problems.push('안내 글에 열쇠 이름이 그대로 떴다: ' + seen.hint);
+if (/^meong\./.test(hint.trim())) problems.push('안내 글에 열쇠 이름이 그대로 떴다: ' + hint);
 
 /* 멈춤 단추가 진짜 멈추는가.
    화면을 찍어 비교하면 안 된다. 캔버스 자리를 찍으면 그 위에 뜬 손잡이까지 함께 찍히고,
@@ -110,9 +111,12 @@ const canvasSig = () => page.evaluate(() => {
   }
   return a + ':' + b;
 });
-await page.click('.meong-dock .meong-btn:nth-child(1)');
-await page.waitForTimeout(150);
+const pauseButton = page.locator('.meong-dock .meong-btn:nth-child(1)');
+const runningGlyph = await pauseButton.textContent();
+await pauseButton.click();
+await untilRead(page, () => pauseButton.textContent(), (glyph) => glyph !== runningGlyph);
 const a1 = await canvasSig();
+/* 재움-의도: 멈춘 뒤에도 그림이 그대로인지 지켜보는 시간 */
 await page.waitForTimeout(800);
 const a2 = await canvasSig();
 if (a1 !== a2) problems.push('멈춤을 눌렀는데 그림이 계속 움직인다');
