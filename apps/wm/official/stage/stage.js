@@ -55,6 +55,8 @@ export class Stage {
   // a device that cannot keep up gets fewer pixels first, then the still picture. One that is held at 30 frames a second
   // (a phone saving power) gains nothing from fewer pixels, so it gets them back and is left alone
   adapt(real) {
+    // pictures that take half a second each, one after the other: no use trying with fewer pixels
+    this.stuck = real > .4 ? (this.stuck || 0) + (real > 1 ? 2 : 1) : 0; if (this.stuck > 3) { this.stuck = 0; this.on.slow?.(); return; }
     this.spent += real; if (++this.frames < 6 || this.spent < 1.6) return; const mean = this.spent / this.frames; this.spent = this.frames = 0; const { tried } = this; this.tried = null;
     if (tried && mean > tried.mean * .88 && mean < .045) { this.density = tried.density; this.resize(); this.settled = true; } if (this.settled || mean < .022) return;
     if (this.density > 1) { this.tried = { mean, density: this.density }; this.density = mean > .06 ? 1 : Math.max(1, this.density - .4); this.resize(); } else if (mean > .045) this.on.slow?.();

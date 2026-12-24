@@ -63,10 +63,11 @@ export class Dolls {
       pose.step(dt); avatar.update(dt);
     }
   }
-  start() { let last = 0; const loop = now => { this.raf = requestAnimationFrame(loop); const dt = last ? Math.min(.1, (now - last) / 1000) : .016; last = now; this.update(dt); this.draw(); this.adapt(dt); }; this.raf ||= requestAnimationFrame(loop); }
+  start() { let last = 0; const loop = now => { this.raf = requestAnimationFrame(loop); const real = last ? (now - last) / 1000 : .016, dt = Math.min(.1, real); last = now; this.update(dt); this.draw(); this.adapt(dt, real); }; this.raf ||= requestAnimationFrame(loop); }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   // a machine that cannot keep up gets fewer pixels first, then the still picture again
-  adapt(dt) {
+  adapt(dt, real) {
+    this.stuck = real > .4 ? (this.stuck || 0) + (real > 1 ? 2 : 1) : 0; if (this.stuck > 3) { this.fail(); return; }
     this.pace = softly(this.pace, dt, 1.2, dt); if (++this.frames < 45 || this.pace < .042) return; this.frames = 0; this.pace = 0;
     if (this.density > 1) { this.density = Math.max(1, this.density * .7); this.resize(); } else this.fail();
   }
