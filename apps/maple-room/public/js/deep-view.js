@@ -1,9 +1,10 @@
 // 카드 상세 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-deep.test.ts). 셈은 서버 src/deep.ts, 받기와 누르기는 deep.js, 모양은 css/deep.css
 // - 모든 게임이 같은 틀: 조건, 큰 숫자, 막대, 나눠 본 표, 원래 기록. 카드마다 처음 걸린 조건만 다름
 // - 표의 줄을 누르면 그것도 조건으로 더해짐 (한 번 더 누르면 빠짐)
-import { deepHash, deepWhen, esc, gameHash } from './core.js';
+import { deepHash, deepWhen, esc, gameHash, visible } from './core.js';
+import { growth } from './gear-view.js';
 import { TABLE } from './games.js';
-import { faceAvatar } from './face.js';
+import { faceAvatar, poseOf } from './face.js';
 import { shiftDate } from './dates.js';
 import { eok } from './format.js';
 import { sendButton } from './story-view.js';
@@ -72,8 +73,8 @@ function filters(d, ask, name) {
   const people = Object.keys(d.members).filter(has), others = people.filter((id) => id !== ask.id);
   const months = [];
   if (d.from) for (let m = d.today.slice(0, 7); m >= d.from.slice(0, 7); m = shiftDate(`${m}-01`, -1).slice(0, 7)) months.push([m, month(m, d.today)]);
-  const whole = !['w', 'm', 's'].includes(ask.t) && !/^\d{4}-/.test(ask.t);
-  const span = [['w', '7일'], ['m', '30일'], ...(d.season ? [['s', '시즌']] : [])].map(([v, say]) => chip('t', v, say)).join('') + `<button type="button" data-key="deep:set:t:" aria-pressed="${whole}">전체</button>`
+  const whole = !/^(?:[wm]|s\d*)$/.test(ask.t) && !/^\d{4}-/.test(ask.t);
+  const span = [['w', '7일'], ['m', '30일'], ...(d.season ? [['s', '시즌']] : []), ...(/^s\d/.test(ask.t) ? [[ask.t, `시즌 ${ask.t.slice(1)}`]] : [])].map(([v, say]) => chip('t', v, say)).join('') + `<button type="button" data-key="deep:set:t:" aria-pressed="${whole}">전체</button>`
     + (months.length > 1 ? pick('t', '달', [['', '달 고르기'], ...months]).replace('<select', `<select${/^\d{4}-/.test(ask.t) ? ' class="on"' : ''}`) : '');
   const kinds = !days && d.kinds.length > 1 ? group('종류', chip('q', '', d.out ? '섞어서' : '모두') + (ask.q === 'rift' ? chip('q', 'rift', '랭크와 일반') : '') + Object.entries(KIND[d.game]).filter(([k]) => d.kinds.includes(k)).map(([k, say]) => chip('q', k, say)).join('')) : '';
   const off = (k, say) => `<button type="button" class="x" data-key="deep:set:${k}:" aria-label="${say} 조건 빼기">${say}<span aria-hidden="true">×</span></button>`;
@@ -175,17 +176,18 @@ function daily(d, ask, ui, name, kit) {
   const apps = d.apps.length ? section('게임', '누르면 그 게임만', table('c', ['게임', '이 기간', '한 날', ...(past ? ['산 뒤로 모두', '업적'] : [])], d.apps.slice(0, shown).map((x) => `<tr class="go${ask.c === x.c ? ' on' : ''}"><th scope="row"><button type="button" data-key="${flip('c', x.c)}" aria-pressed="${ask.c === x.c}">${d.of[x.c]?.icon ? `<img class="wide" src="${esc(d.of[x.c].icon)}" alt="" loading="lazy">` : ''}<span>${esc(d.of[x.c]?.name ?? '이름 모르는 게임')}</span></button></th><td>${x.v ? hours(x.v) : '-'}</td><td>${x.n ? days(x.n) : '-'}</td>${past ? `<td>${x.all === undefined ? '' : hours(x.all)}</td><td>${got(x)}</td>` : ''}</tr>`)) + more('c', shown, d.apps.length)) : '';
   const best = d.days.filter((x) => x.v > 0).sort((a, b) => b.v - a.v || b.d.localeCompare(a.d)), row = LOG_SHOWN + LOG_SHOWN * (n.g ?? 0), placed = best.some((x) => x.at), lvs = best.some((x) => x.lv !== undefined);
   const days5 = best.length ? section(spec.most, `${best.length}일`, table('g', ['날', spec.what, ...(lvs ? ['그날 레벨'] : []), ...(placed ? ['그날 등수'] : [])], best.slice(0, row).map((x) => `<tr><th scope="row">${day(x.d, d.today)} ${WEEK[wday(x.d)]}요일</th><td>${say(x.v)}</td>${lvs ? `<td>${lvl(x.lv)}</td>` : ''}${placed ? `<td${x.at === 1 ? ' class="up"' : ''}>${x.at ? `${x.at}등` : ''}</td>` : ''}</tr>`)) + more('g', row, best.length)) : '';
-  return `${top}${bars}<div class="dp-two">${d.game === 'steam' ? `${apps}${palTable}` : `${palTable}${week}`}</div>${d.game === 'steam' ? `<div class="dp-two">${days5}${week}</div>` : days5}`;
+  const path = d.game === 'maple' && s ? growth(visible().filter((m) => d.people.includes(m.id)), d.id, d.ask.f, d.days[0].d, d.days.at(-1).d, my.m) : '';
+  return `${top}${bars}${path}<div class="dp-two">${d.game === 'steam' ? `${apps}${palTable}` : `${palTable}${week}`}</div>${d.game === 'steam' ? `<div class="dp-two">${days5}${week}</div>` : days5}`;
 }
 
 /** 상세 한 장. d = 받은 묶음 (null 받는 중, { error }), ask = 주소의 조건 */
 export function deepPage(game, d, ask, ui) {
   // 서버가 뺀 조건은 화면에서도 뺌. 받는 중에는 누른 것이 바로 보이게 주소의 것
-  if (d?.ask && !d.wait) ask = { ...ask, q: d.ask.q, f: d.ask.f };
+  if (d?.ask && !d.wait) ask = { ...ask, q: d.ask.q, f: d.ask.f, ...(/^s/.test(ask.t) ? { t: d.ask.t } : {}) };
   const back = `<a class="u-ar" href="${gameHash(game)}${deepWhen(d?.ask?.t) ? `?p=${deepWhen(d.ask.t)}` : ''}" data-key="deep:back" aria-label="${TABLE[game].short} 화면으로 돌아가기" title="돌아가기">‹</a>`;
   if (!d || d.error) return `<div class="h-in dp-in"><div class="dp-bare">${back}<h1>${d ? (d.gone ? '이 방에서 볼 수 없는 기록' : '기록 받기 실패') : '받는 중'}</h1></div>${d && !d.gone ? '<button type="button" class="h-btn" data-key="deep:retry">다시 받기</button>' : d ? '' : '<div class="h-sk"></div><div class="h-sk"></div><div class="h-sk"></div>'}</div>`;
   const name = (id) => d.members[id]?.name ?? '', kit = { face: (id) => faceAvatar({ ...d.members[id], id }, null) }, me = d.members[d.id];
-  const art = game === 'maple' ? `<img class="bg field" src="img/scene/maple" alt="">${me.image ? `<img class="ch" src="${esc(me.image)}" alt="">` : ''}` : d.art ? `<img class="bg${game === 'loa' ? ' body' : ''}" src="${esc(d.art)}" alt="">` : '';
+  const art = game === 'maple' ? `<img class="bg field" src="img/scene/maple" alt="">${me.image ? `<img class="ch" src="${esc(me.image + poseOf(me))}" alt="">` : ''}` : d.art ? `<img class="bg${game === 'loa' ? ' body' : ''}" src="${esc(d.art)}" alt="">` : '';
   const title = `<div class="dp-art${art ? '' : ' none'}">${art}<div class="h-in">${back}<h1 tabindex="-1" data-key="deep:title"><small>${TABLE[game].short} 상세${ask.c && d.of[ask.c] ? `, ${esc(d.of[ask.c].name)}` : ''}</small>${esc(me.name)}</h1>${sendButton('deep:send', ui.sent === 'deep')}</div></div>`;
   const body = game === 'lol' || game === 'tft' ? (d.stat ? plays(d, ask, ui, name, kit) : `<p class="dp-none">${d.from ? '이 조건에 맞는 판 없음' : '아직 받은 판 없음'}</p>`) : d.from || d.pals.length || d.apps.length ? daily(d, ask, ui, name, kit) : '<p class="dp-none">기록 이틀째부터 나옴</p>';
   const note = [d.from ? `${day(d.from, d.today)}부터 남은 기록` : '', d.out && !ask.q ? `섞어서 볼 때는 등수 체계가 다른 더블업과 기타 ${d.out}판을 뺌` : '', d.vs?.k === 'friends' && (game === 'lol' || game === 'tft') ? '친구 평균은 같은 조건으로 5판 이상 한 친구끼리' : ''].filter(Boolean).join('. ');

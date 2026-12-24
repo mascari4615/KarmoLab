@@ -60,8 +60,8 @@ test('play fetches exact origin index and rewrites relative module base without 
   }
 });
 
-test('origin errors and redirects are returned without fetching recursively or masking failure', async () => {
-  for (const status of [302, 404, 502]) {
+test('origin redirects and missing pages are returned without fetching recursively', async () => {
+  for (const status of [302, 404]) {
     const { env } = setup();
     let count = 0;
     const response = await routeRequest(new Request(host + '/play/'), env, async () => { count++; return new Response('origin', { status, headers: { Location: '/' } }); });
@@ -146,4 +146,32 @@ test('unexpected partial origin game HTML fails closed rather than serving broke
   const response = await routeRequest(new Request(host + '/play/'), env, async () => new Response('<html><he', { status: 206, headers: { 'Content-Type': 'text/html', 'Content-Range': 'bytes 0-8/100' } }));
   assert.equal(response.status, 502);
   assert.equal(response.headers.get('Content-Range'), null);
+});
+
+test('a stopped game server shows the closed page as an uncached 503, for gateway errors and failed connections', async () => {
+  for (const origin of [async () => new Response('gateway', { status: 502 }), async () => { throw new TypeError('unreachable'); }]) {
+    for (const method of ['GET', 'HEAD']) {
+      const { calls, env } = setup();
+      const response = await routeRequest(new Request(host + '/play/?token=x', { method }), env, origin);
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.ok(response.headers.get('Retry-After'));
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0][1].url, host + '/official/play-closed');
+    }
+  }
+});
+
+test('play status reports the game server without exposing its response', async () => {
+  for (const [origin, open] of [[async () => new Response(null, { status: 200 }), true], [async () => new Response('gateway', { status: 502 }), false], [async () => { throw new TypeError('unreachable'); }, false]]) {
+    const { calls, env } = setup();
+    let requested;
+    const response = await routeRequest(new Request(host + '/official/play-status.json?x=1'), env, async request => { requested = request; return origin(); });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await response.json(), { open });
+    assert.equal(requested.method, 'HEAD');
+    assert.equal(requested.url, host + '/index.html');
+    assert.equal(calls.length, 0);
+  }
 });

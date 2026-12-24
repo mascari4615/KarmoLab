@@ -49,15 +49,15 @@ export const usAsk = () => {
   const q = new URLSearchParams(hashParts().query), who = q.get('who') ?? '', s = q.get('s') ?? '', t = q.get('t') ?? '';
   return { who: /^[A-Za-z0-9_-]{1,32}$/.test(who) ? who : '', s: /^say_[a-z]+_[a-f0-9]{12}$/.test(s) ? s : '', t: /^\d{4}-\d\d-\d\d$/.test(t) ? t : '', week: q.get('p') === 'week' };
 };
-/** 게임 홈에서 보는 기간 (?p=week, YYYY-MM, s 이번 시즌, js/when-view.js). 없으면 지금 화면. 모의 방에는 없음 */
-export const gameWhen = () => { const h = hashParts(), p = new URLSearchParams(h.query).get('p') ?? ''; return code() && h.game && !h.all && !new URLSearchParams(h.query).has('deep') && /^(?:week|s|\d{4}-(?:0[1-9]|1[0-2]))$/.test(p) ? p : ''; };
+/** 게임 홈에서 보는 기간 (?p=week, YYYY-MM, s 이번 시즌, s1 지난 시즌, js/when-view.js). 없으면 지금 화면. 모의 방에는 없음 */
+export const gameWhen = () => { const h = hashParts(), p = new URLSearchParams(h.query).get('p') ?? ''; return code() && h.game && !h.all && !new URLSearchParams(h.query).has('deep') && /^(?:week|s\d{0,4}|\d{4}-(?:0[1-9]|1[0-2]))$/.test(p) ? p : ''; };
 /** 상세의 기간 조건에 맞는 기간 화면 */
-export const deepWhen = (t) => (t === 'w' ? 'week' : t === 's' || /^\d{4}-/.test(t ?? '') ? t : '');
+export const deepWhen = (t) => (t === 'w' ? 'week' : /^(?:s\d*$|\d{4}-)/.test(t ?? '') ? t : '');
 /** 카드 상세 (?deep=멤버 와 조건, js/deep-view.js). 안 보는 중이면 null. 모의 방에는 없음 */
 export const deepAsk = () => {
   const h = hashParts(), q = new URLSearchParams(h.query), id = q.get('deep') ?? '';
   // 모르는 값은 없는 것으로 (서버 routes/crew.ts deep 과 같은 규칙)
-  const ok = { t: /^(?:[wms]|\d{4}-(?:0[1-9]|1[0-2]))$/, q: /^[a-z]{1,8}$/, f: /^[A-Za-z0-9_-]{1,32}$/, c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/, h: /^[0-3]$/, y: /^[0-6]$/ };
+  const ok = { t: /^(?:[wm]|s\d{0,4}|\d{4}-(?:0[1-9]|1[0-2]))$/, q: /^[a-z]{1,8}$/, f: /^[A-Za-z0-9_-]{1,32}$/, c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/, h: /^[0-3]$/, y: /^[0-6]$/ };
   return !code() || !h.game || h.all || !/^[A-Za-z0-9_-]{1,32}$/.test(id) ? null : { id, ...Object.fromEntries(Object.entries(ok).map(([k, re]) => [k, re.test(q.get(k) ?? '') ? q.get(k) : ''])) };
 };
 /** 카드 상세 주소. more = 처음 걸린 조건. 모의 방이면 빈 글 */
@@ -66,10 +66,12 @@ export const deepHash = (game, id, more = {}) => (code() && id ? `${gameHash(gam
 export const isHome = () => !isAll() && !hashParts().member;
 /** 「우리」 화면인가: 게임을 안 고른 방 주소 (#코드). 친구가 없는 방과 모의 방은 게임 첫 화면 */
 export const isUs = () => isHome() && !selectedGame() && !isDemo() && Boolean(state.room?.games?.some((g) => g.count > 0));
-/** 새 모습 화면인가 (첫 화면과 전체 기록 네 쪽). 아니면 옛 구역 화면 */
-export const isPlain = () => !hashParts().member && !(isAll() && allView() === OLD);
+/** 새 모습 화면인가 (첫 화면과 전체 기록, 그 위에 뜬 캐릭터 상세). 아니면 옛 구역 화면 */
+export const isPlain = () => !(isAll() && allView() === OLD);
 /** 첫 화면과 전체 기록 네 쪽 그리기 (js/home.js 가 채움). 비어 있으면 늘 옛 구역 */
 export const homeScreen = { render: null };
+/** 새 화면 위에 캐릭터 상세 띄우기 (js/main.js 가 채움, 처음 열 때 받음) */
+export const detailScreen = { render: null };
 /** 옛 구역 화면 받기 (js/main.js 가 채움, 구역 파일이 100개가 넘어 들어갈 때만). 비어 있으면 이미 붙은 것으로 봄 (Node 시험) */
 export const oldScreen = { load: null };
 let oldState = '';
@@ -234,7 +236,7 @@ const stale = () => state.room === loadedRoom && loadedFor !== roomHash();
 function leaveEmpty() {
   // 앞 게임으로 새 주소를 바꾸면 안 됨
   if (stale()) return;
-  if (!isOnePage(currentGame()) || isPlain()) return;
+  if (!isOnePage(currentGame()) || (isPlain() && !hashParts().member)) return;
   history.replaceState(history.state, '', gameHash(currentGame()));
   loadedFor = routedRoom = roomHash(); loadedRoom = state.room;
 }
@@ -254,9 +256,8 @@ export function render() {
   document.body?.classList?.toggle('at-home', home);
   // 새 모습 화면에서는 옛 구역을 안 그림 (구역마다 따로 받는 묶음도 안 부름)
   if (home) {
-    // 상세를 연 채 첫 화면으로 오면 스크롤 잠금이 남지 않게
-    document.body?.classList?.remove('dt-open');
     homeScreen.render(ctx);
+    detailScreen.render?.();
     for (const f of afterRender) f(ctx);
     paintDataAge();
     return;
@@ -282,7 +283,7 @@ export const dataAt = (r = state.room) => {
 // 멤버 기록이 낡았나 (서버 stale). 갱신 실패는 「쉼」 과 다르게 보임
 export const isStale = (m) => Boolean(m?.stale);
 // 파생 캐시 열쇠의 공통 앞부분: 기간, 서버 rev, 기록 기준 시각, 매일 수집 시각 (점검 5차 중7: 길이가 같은 채 값만 바뀐 날을 놓쳤음)
-export const dataKey = () => [periodKey(), state.room.rev ?? '', dataAt(), state.room.lastRun?.at ?? 0].join('|');
+export const dataKey = () => [periodKey(), state.room.rev ?? '', dataAt(), state.room.lastRun?.at ?? 0, state.edits ?? 0].join('|');
 // 방 머리 「n분 전 기준」. 1분마다 다시 씀 (title 에 KST 시각)
 function paintDataAge() {
   const el = $('dataAge');
@@ -307,7 +308,10 @@ function refreshSummary(r) {
 }
 
 /** 방을 받기 전 화면: 'wait' 기다림, 'fail' 이유와 다시 받기, '' 치움 */
+/** 상세 창은 방 구역 밖에 있어, 방을 떠날 때 따로 닫음 */
+const dropDetail = () => { if (document.body.classList.contains('dt-open')) dispatchEvent(new Event('kgg-leave')); };
 function boot(kind, text = '') {
+  if (kind) dropDetail();
   const el = $('boot');
   if (!el) return;
   el.classList.toggle('hide', !kind);
@@ -442,7 +446,7 @@ export async function act(fn) {
   catch (e) { say($('msg'), ERR[e.message] || '실패', true); }
 }
 
-export function showStart(text) { clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME);state.off.clear(); dispatchEvent(new Event('kgg-room')); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
+export function showStart(text) { dropDetail(); clearTimeout(poll); boot(''); document.body.classList.remove('at-home'); state.room = null; useGame(DEFAULT_GAME);state.off.clear(); dispatchEvent(new Event('kgg-room')); $('room').classList.add('hide'); $('start').classList.remove('hide'); say($('startMsg'), text || '', Boolean(text)); $('nfBox')?.classList.add('hide'); }
 // 방을 서버가 모를 때: 진짜 이유 (정리됐나, 모르는 방인가) 와 지우기 / 새 방 만들기. 첫 화면 위에 얹음
 export function showMissing(body) {
   showStart('');

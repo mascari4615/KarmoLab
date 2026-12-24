@@ -6,6 +6,8 @@ import type { Audience } from './http/origins.ts';
 import { TtlMap } from './ttl-map.ts';
 
 export const TICKET_TTL_MS = 60 * 1000;
+/** 한 계정이 동시에 들고 있는 표. 탭 여럿이 한꺼번에 받아도 남는 수 */
+const PER_ACCOUNT = 20;
 
 export interface Ticket {
   accountId: string;
@@ -17,7 +19,7 @@ export class Tickets {
   private readonly entries: TtlMap<Ticket>;
 
   constructor(now: () => number) {
-    this.entries = new TtlMap(TICKET_TTL_MS, now, 1000);
+    this.entries = new TtlMap(TICKET_TTL_MS, now, { of: (ticket) => ticket.accountId, max: PER_ACCOUNT });
   }
 
   issue(ticket: Ticket): string {

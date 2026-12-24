@@ -10,7 +10,7 @@ import { syncCharacters } from './sync-characters.mjs';
 const official = fileURLToPath(new URL('.', import.meta.url));
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 
-test('one public character source edit reaches the homepage, interactive scene and wiki in the normal build', () => {
+test('one public character source edit reaches the homepage, character page and wiki in the normal build', () => {
   const folder = mkdtempSync(join(tmpdir(), 'wm-source-build-'));
   try {
     const app = join(folder, 'apps/wm');
@@ -20,7 +20,7 @@ test('one public character source edit reaches the homepage, interactive scene a
     const book = join(folder,'apps/karmolab/data/worldbook.json');
     mkdirSync(join(folder, 'apps/karmolab/data'), {recursive:true});
     const source = read(new URL('../../karmolab/data/worldbook.json', import.meta.url));
-    const id = read(join(dest, 'data/site.json')).home.scenes[0].id;
+    const id = read(join(dest, 'data/site.json')).home.people.order[0];
     source.docs = source.docs.filter(doc => !doc.id.startsWith('characters/'));
     const record = { id: 'characters/' + id };
     source.docs.push(record);
@@ -42,12 +42,13 @@ test('one public character source edit reaches the homepage, interactive scene a
     assert.ok(home.includes(name) && home.includes('Only one source &amp; one line.'));
     assert.ok(article.includes(name) && article.includes('Collects pressed leaves.'));
     assert.ok(read(join(output,'wiki-search.json')).entries.some(entry => entry.title.includes(name)));
-    assert.equal(read(join(output,'scenes.json')).find(scene => scene.id === id).line,line);
-    assert.ok(![home,article,readFileSync(profiles,'utf8')].some(text => text.includes(secretDraft)));
+    const characters = readFileSync(join(output,'characters/index.html'),'utf8');
+    assert.ok(characters.includes(name) && characters.includes('Only one source &amp; one line.'));
+    assert.ok(![home,characters,article,readFileSync(profiles,'utf8')].some(text => text.includes(secretDraft)));
     const newcomerPage = readFileSync(join(output, 'wiki/world', newcomer, 'index.html'), 'utf8');
     assert.ok(newcomerPage.includes('New Archivist') && !newcomerPage.includes(newcomer + '.webp'));
     assert.ok(read(join(output,'wiki-search.json')).entries.some(entry => entry.title.includes('New Archivist')));
-    assert.ok(!read(join(output,'scenes.json')).some(scene => scene.id === newcomer));
+    assert.ok(!home.includes('New Archivist') && !characters.includes('New Archivist'));
     assert.ok(!read(profiles).some(character => character.id === 'draft-only'));
     record.visibility = 'private';
     writeFileSync(book, JSON.stringify(source));
@@ -57,7 +58,7 @@ test('one public character source edit reaches the homepage, interactive scene a
 });
 
 test('presentation modules do not contain authored Korean content or embedded release facts', () => {
-  for (const file of ['build.mjs','home.mjs','site.js','news.mjs','wiki.mjs','wiki.js']) {
+  for (const file of ['build.mjs','home.mjs','story.mjs','presentation.mjs','router.mjs','site.js','news.mjs','wiki.mjs','wiki.js']) {
     const source = readFileSync(join(official,file),'utf8');
     assert.doesNotMatch(source, /[가-힣]|\bv\d+\.\d+\.\d+\b/i, file);
   }

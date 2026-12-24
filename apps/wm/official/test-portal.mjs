@@ -11,7 +11,7 @@ const app = fileURLToPath(new URL('../', import.meta.url));
 const root = path.join(app, 'dist-official', 'official');
 const origin = process.env.PORTAL_CANONICAL_ORIGIN || 'https://wm.mascari4615.com';
 const base = process.env.PORTAL_BASE_URL;
-const routes = ['', 'news/', 'updates/', 'download/', 'wiki/', 'wiki/guide/',
+const routes = ['', 'characters/', 'world/', 'news/', 'updates/', 'download/', 'wiki/', 'wiki/guide/',
   'wiki/items/', 'wiki/crafts/', 'wiki/buildings/', 'wiki/weapons/', 'wiki/world/'];
 const decode = value => value.replace(/&amp;/g, '&').replace(/&quot;/g, '"')
   .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -92,7 +92,7 @@ test('each page has its own real canonical URL, title, H1 and main landmark', ()
   const titles = new Set();
   for (const page of pages) {
     const canonicals = tags(page.html, 'link').filter(t => t.rel?.split(/\s+/).includes('canonical'));
-    if (page.relative === '404.html') {
+    if (['404.html', 'play-closed.html'].includes(page.relative)) {
       assert.ok(tags(page.html, 'meta').some(t => t.name === 'robots' && /\bnoindex\b/.test(t.content)), '404 must not be indexed');
     } else {
       assert.equal(canonicals.length, 1, `${page.relative}: canonical count`);
@@ -194,7 +194,7 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
       page.on('response', response => {
         if (response.status() >= 400 && new URL(response.url()).origin === new URL(base).origin) errors.push(`${response.status()} ${response.url()}`);
       });
-      for (const route of routes.slice(0, 5)) {
+      for (const route of routes.slice(0, 7)) {
         const response = await page.goto(new URL(routePath(route), base).href);
         assert.equal(response?.status(), 200, `Browser route ${route}`);
         await page.locator('main h1').waitFor();
@@ -207,14 +207,20 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
       assert.equal(new URL(page.url()).pathname, '/', 'Home navigation must use canonical root');
       await page.locator('header a[href="/"]').first().click();
       assert.equal(new URL(page.url()).pathname, '/', 'Brand navigates away from canonical home');
-      const art = page.locator('#scene-art');
-      const initialArt = await art.getAttribute('src');
-      const sceneButton = page.locator('.scene-controls button').nth(1);
-      await sceneButton.click();
-      await page.waitForFunction(() => document.querySelector('[data-scene="1"]')?.getAttribute('aria-pressed') === 'true');
-      assert.equal(await sceneButton.getAttribute('aria-pressed'), 'true');
-      assert.notEqual(await art.getAttribute('src'), initialArt);
-      await art.evaluate(image => image.decode());
+      for (const [open, visible] of [[true, true], [false, false]]) {
+        await page.route('**/official/play-status.json', route => route.fulfill({ json: { open } }));
+        const checked = page.waitForResponse('**/official/play-status.json');
+        await page.goto(new URL('/', base).href);
+        await checked;
+        await page.waitForFunction(expected => !!document.querySelector('main a[href="/play/"]') === expected, visible);
+        await page.unroute('**/official/play-status.json');
+      }
+      await page.locator('main a[href="/official/characters/"]').first().click();
+      for (const image of await page.locator('main img').all()) {
+        await image.scrollIntoViewIfNeeded();
+        assert.ok(await image.evaluate(node => node.decode().then(() => node.naturalWidth > 0)), 'Character art does not load');
+      }
+      await page.goBack();
       await page.locator('main a[href="/official/wiki/"]').first().click();
       await page.locator('#wiki-query').waitFor();
       const index = await page.request.get(new URL('/official/wiki-search.json', base).href);
@@ -247,7 +253,7 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
     const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
     const page = await noJs.newPage();
     await page.goto(new URL('/', base).href);
-    assert.ok(await page.locator('#scene-art').isVisible(), 'No-JS home loses primary artwork');
+    assert.ok(await page.locator('main img').first().isVisible(), 'No-JS home loses primary artwork');
     await page.locator('main a[href="/official/wiki/"]').first().click();
     await page.locator('main a[href="/official/wiki/items/"]').first().click();
     const detail = page.locator('main a[href^="/official/wiki/items/"]').filter({ hasText: /.+/ }).first();

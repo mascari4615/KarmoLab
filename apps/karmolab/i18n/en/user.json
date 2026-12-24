@@ -175,6 +175,8 @@
   "user.t169": "Let me show you what has piled up~",
   "user.t170": "Nobody yet",
   "user.t171": "<p style=\"font-size:var(--font-size-sm);color:var(--text-secondary);margin:0;\">No record yet. Try pressing done for today in the planner.</p>",
+  "user.t172": "New recovery codes made",
+  "user.t173": "Passkey removed",
   "user.revoked": "Cut {n} of them",
   "user.codesLeft": "{n} left",
   "user.codeValid": "{code} (5 min)",
