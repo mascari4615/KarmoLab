@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname } from 'node:path';
 
 import type { Hand } from './hands';
+import { matches } from './memory/matches';
 
 /**
  * 궁금한 것. 얘가 아직 못 물어본 것들.
@@ -19,6 +20,8 @@ export interface Curiosity {
   next(): string | null;
   /** 물어봤다고 표시한다. 같은 걸 두 번 묻지 않게. */
   asked(about: string): void;
+  /** 그 낱말이 든 것을 지움. 물어본 것도 같이. 하나라도 지웠으면 true */
+  forget(keyword: string): boolean;
   /** 남은 개수 (진단용). */
   size(): number;
 }
@@ -78,6 +81,31 @@ export function fileCuriosity(path: string, cap = 40): Curiosity {
       state.open.splice(at, 1);
       state.done.add(text);
       save(state);
+    },
+
+    forget(keyword: string): boolean {
+      const word = keyword.trim();
+      const hit = matches(word);
+      // 담을 때 조사를 떼므로 (떡볶이 -> 떡볶) 뗀 꼴과 똑같은 것도 봄
+      const stripped = stripParticle(word).toLowerCase();
+      const isGone = (line: string): boolean => {
+        const about = line.trim().replace(/^-\s*/, '');
+        // 우리가 붙인 꼬리말은 빼고 견줌. 안 그러면 '얘기' 로 지울 때 다 걸림
+        const core = about.split(PICKED_MARK)[0].trim();
+        return hit(core) || (stripped !== '' && core.toLowerCase() === stripped);
+      };
+      try {
+        if (existsSync(path) === false) return false;
+        const lines = readFileSync(path, 'utf8').split('\n');
+        const kept = lines.filter((line) => isGone(line) === false);
+        if (kept.length === lines.length) return false;
+        // 사람이 손으로 적은 줄도 있어 남는 줄은 그대로 둠
+        writeFileSync(path, kept.join('\n'), 'utf8');
+        return true;
+      } catch {
+        console.error('[궁금] 파일에서 못 지웠다. 지운 얘기를 다시 물어볼 수 있다');
+        return false;
+      }
     },
 
     size(): number {

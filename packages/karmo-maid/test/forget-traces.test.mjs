@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { EpisodeStore, JsonlFileMemory, People, SelfImage, StatedStore, reflection } from '../dist/index.js';
+import { EpisodeStore, JsonlFileMemory, KnownStamps, People, SelfImage, StatedStore, fileCuriosity, noticeCuriosity, reflection } from '../dist/index.js';
 
 const said = (text, at = 1) => ({ role: 'sensed', channel: 'web', text, at });
 const answered = (text, at = 1) => ({ role: 'said', channel: 'web', text, at });
@@ -97,6 +97,41 @@ test('곁의 사람은 이름에 그 낱말이 들면 지운다. 띄어 불러�
   }
 });
 
+test('궁금한 것도 지운다. 이미 물어본 것도. 나머지 줄은 적힌 그대로 둔다', () => {
+  const path = newFile('궁금한-것.md');
+  const written = 'Ramen. 조수님이 꺼낸 얘기\n\n이사 간 집은 어떤지\n- ramen 가게 이름\n- 고양이 이름\n';
+  writeFileSync(path, written);
+  const curiosity = fileCuriosity(path);
+  for (const keyword of ['없는 낱말', '', '   ', '얘기', '조수님']) {
+    assert.equal(curiosity.forget(keyword), false, `지울 말: "${keyword}". 우리가 붙인 꼬리말에 걸리면 다 지워진다`);
+    assert.equal(readFileSync(path, 'utf8'), written);
+  }
+  assert.equal(curiosity.forget(' ramen '), true);
+  assert.equal(readFileSync(path, 'utf8'), '\n이사 간 집은 어떤지\n- 고양이 이름\n');
+  assert.equal(fileCuriosity(newFile('없는-파일.md')).forget('ramen'), false);
+});
+
+test('담을 때 조사로 보고 뗀 글자가 있어도 지운다. 떡볶이는 떡볶으로 담긴다', () => {
+  const curiosity = fileCuriosity(newFile('궁금한-것.md'));
+  assert.equal(noticeCuriosity('떡볶이 먹으러 갔었어', null, curiosity), '떡볶. 조수님이 꺼낸 얘기');
+  assert.equal(curiosity.forget('떡볶이'), true);
+  assert.equal(curiosity.size(), 0);
+});
+
+test('언제 알았는지도 지운다. 아직 아는 줄의 날짜는 남긴다', () => {
+  const path = newFile('아는-것-언제.json');
+  let now = 1;
+  const stamps = new KnownStamps({ path, now: () => now });
+  stamps.sync('- 조수님은 Ramen 을 좋아한다.\n- 조수님은 ramen 가게 옆에 산다.\n- 조수님은 밤에 일한다.');
+  now = 2;
+  const known = '- 조수님은 ramen 가게 옆에 산다.\n- 조수님은 밤에 일한다.';
+  for (const keyword of ['없는 낱말', '', '   ']) assert.equal(stamps.forget(keyword, known), false, `지울 말: "${keyword}"`);
+  assert.equal(stamps.forget('ramen', known), true);
+  assert.deepEqual(Object.keys(saved(path)), ['조수님은 ramen 가게 옆에 산다.', '조수님은 밤에 일한다.']);
+  stamps.sync(known);
+  assert.equal(stamps.stampOf('조수님은 ramen 가게 옆에 산다.').first, 1, '오래 알던 것이 방금 안 것이 되면 안 된다');
+});
+
 test('두뇌에게 물어보려고 쌓아 둔 말도 지운다', async () => {
   const { calls, ask } = slowBrain();
   const episodes = new EpisodeStore({ ask });
@@ -167,11 +202,18 @@ test('지운 것을 파일에 못 적으면 알린다', (t) => {
   selfImage.learn([said('너 발표 좋아해?', 1), answered('아니 떨리던데', 2)]);
   const people = new People({ path: path5 });
   people.learn([said('발표 선배랑 얘기했어')]);
+  const path6 = newFile('아는-것-언제.json');
+  const stamps = new KnownStamps({ path: path6 });
+  stamps.sync('- 발표를 무서워함');
   // 읽고 난 뒤 그 자리가 폴더가 되면 못 적음
-  for (const p of [path, path2, path3, path4, path5]) { rmSync(p); mkdirSync(p); }
-  for (const copy of [episodes, reflected, stated, selfImage, people]) assert.equal(copy.forget('발표'), true);
-  assert.equal(complained.mock.callCount(), 5);
-  for (const call of complained.mock.calls) assert.match(call.arguments[0], /파일에는 못 적었다/);
+  for (const p of [path, path2, path3, path4, path5, path6]) { rmSync(p); mkdirSync(p); }
+  for (const copy of [episodes, reflected, stated, selfImage, people, stamps]) assert.equal(copy.forget('발표'), true);
+  // 궁금한 것은 그때그때 파일에서 읽으므로 읽기부터 실패함
+  const path7 = newFile('궁금한-것.md');
+  mkdirSync(path7);
+  assert.equal(fileCuriosity(path7).forget('발표'), false);
+  assert.equal(complained.mock.callCount(), 7);
+  for (const call of complained.mock.calls) assert.match(call.arguments[0], /파일에는 못 적었다|파일에서 못 지웠다/);
 });
 
 const files = {
@@ -222,6 +264,7 @@ async function serverWithTraces(t, port, surface, more = {}) {
   assert.ok(isAlive, `서버가 안 떴다. 뱉은 것:\n${emitted.slice(-1500)}`);
   return {
     ask: async (path, options) => (await fetch(`http://127.0.0.1:${port}${path}`, options)).json(),
+    at: (name) => join(folder, name),
     read: (name) => readFileSync(join(folder, name), 'utf8'),
     copies: () => Object.fromEntries(Object.entries(files).map(([key, [name, , texts]]) => [key, texts(saved(join(folder, name)))])),
   };
@@ -235,8 +278,10 @@ async function forgetThroughServer(t, port, surface, deep) {
 
 test('아는 것은 고른 줄로, 대화와 사본은 따로 적은 낱말로 지운다. 줄 통째로는 대화에 걸리는 말이 없다', async (t) => {
   const line = '- 조수님은 마라탕을 좋아한다.';
-  const { ask, read, copies } = await serverWithTraces(t, 4694, '', {
-    '아는-것.md': `${line}\n- 조수님은 밤에 일한다.\n`,
+  const { ask, at, read, copies } = await serverWithTraces(t, 4694, '', {
+    '아는-것.md': `${line}\n- 조수님은 밤에 일한다.\n- 조수님은 마라탕집 옆에 산다.\n`,
+    '아는-것-언제.json': JSON.stringify(Object.fromEntries(['조수님은 마라탕을 좋아한다.', '조수님은 밤에 일한다.', '조수님은 마라탕집 옆에 산다.', '조수님은 마라탕을 못 먹는다.'].map((l) => [l, { first: 1, last: 1 }]))),
+    '궁금한-것.md': '마라탕. 조수님이 꺼낸 얘기\n고양이. 조수님이 꺼낸 얘기\n',
     'conversation.jsonl': ['나는 마라탕 진짜 좋아해', '오늘 날씨 좋다', '저녁은 마라탕이다'].map((text, i) => `${JSON.stringify(said(text, i + 1))}\n`).join(''),
   });
   assert.deepEqual(await ask(`/known/traces?word=${encodeURIComponent(' 마라탕 ')}`), { conversation: 2, sample: ['저녁은 마라탕이다', '나는 마라탕 진짜 좋아해'] });
@@ -244,9 +289,16 @@ test('아는 것은 고른 줄로, 대화와 사본은 따로 적은 낱말로 �
   assert.equal(read('conversation.jsonl').trim().split('\n').length, 3, '세어 보기만으로는 안 지운다');
 
   assert.deepEqual(await ask(`/known/forget?what=${encodeURIComponent(line)}&deep=1&word=${encodeURIComponent('마라탕')}`, { method: 'POST' }), { known: true, conversation: 2 });
-  assert.equal(read('아는-것.md').trim(), '- 조수님은 밤에 일한다.');
+  assert.equal(read('아는-것.md').trim(), '- 조수님은 밤에 일한다.\n- 조수님은 마라탕집 옆에 산다.');
+  assert.deepEqual(Object.keys(saved(at('아는-것-언제.json'))), ['조수님은 밤에 일한다.', '조수님은 마라탕집 옆에 산다.']);
+  assert.equal(read('궁금한-것.md'), '고양이. 조수님이 꺼낸 얘기\n');
   assert.equal(read('conversation.jsonl').includes('마라탕'), false);
   for (const [key, texts] of Object.entries(copies())) assert.equal(texts.length, 1, key);
+
+  // 아는 것만 지워도 그 줄의 날짜는 같이. 대화의 사본은 그대로
+  assert.deepEqual(await ask(`/known/forget?what=${encodeURIComponent('- 조수님은 밤에 일한다.')}&deep=0`, { method: 'POST' }), { known: true, conversation: 0 });
+  assert.deepEqual(Object.keys(saved(at('아는-것-언제.json'))), ['조수님은 마라탕집 옆에 산다.']);
+  assert.equal(read('궁금한-것.md'), '고양이. 조수님이 꺼낸 얘기\n');
 });
 
 test('대화 흔적까지 지우면 사본에서도 다 빠진다', async (t) => {

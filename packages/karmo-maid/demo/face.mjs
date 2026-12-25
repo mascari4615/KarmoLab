@@ -390,6 +390,12 @@ const episode = new EpisodeStore({
 
 const learnedAt = new KnownStamps({ path: join(home, '아는-것-언제.json') });
 learnedAt.sync(memory.longTerm?.() ?? null);
+/** 아는 것에서 지움. 언제 알았는지 적어 둔 것도 같이. 안 그러면 지운 줄이 거기 글자 그대로 남음 */
+function forgetKnownLine(line) {
+  const gone = memory.forgetKnown?.(line) === true;
+  if (gone) learnedAt.forget(line, memory.longTerm());
+  return gone;
+}
 // 옛 대화를 뒤지는 손은 기억이 선 뒤에야 붙일 수 있다. 뒤질 대상이 기억이기 때문이다.
 // 두뇌에 넘어가는 건 최근 몇 마디뿐이라, 이게 없으면 저번에 그거를 영영 모른다.
 const conversationMemory = memory instanceof DistillingMemory ? memory.inner : memory;
@@ -839,14 +845,16 @@ ${tallyReport(tally)}`;
   longTerm: () => memory.longTerm?.() ?? null,
   // 잘못 알았거나 남기고 싶지 않은 것을 지운다. 깊게 지우면 대화 흔적까지 없앤다.
   forget: (what, alsoConversation, word = what) => {
-    const known = memory.forgetKnown?.(what) === true;
+    const known = forgetKnownLine(what);
     const conversation = alsoConversation && typeof conversationMemory?.forget === 'function'
       ? conversationMemory.forget(word)
       : 0;
     // 대화의 사본들도 같이 지움. 안 그러면 지운 말이 다시 떠오름
     if (alsoConversation) {
       meaning.forget?.(word); // page 화면의 가짜에는 이 메서드가 없음
-      for (const copy of [episode, reflected, stated, selfImage, people]) copy.forget(word);
+      for (const copy of [episode, reflected, stated, selfImage, people, curiosity]) copy.forget(word);
+      // page 화면은 아는 것을 안 들고 있어 어느 줄이 아직 남았는지 모름
+      if (memory.longTerm !== undefined) learnedAt.forget(word, memory.longTerm());
     }
     return { known, conversation };
   },
@@ -1485,7 +1493,7 @@ const karmoMaid = new KarmoMaid({
         const lastText = previousUtterance ?? [...recent].reverse().find((e) => e.role === 'said');
         const toFix = findCorrection(justSaid, lastText);
         if (toFix === null) return '';
-        const removed = applyCorrection(toFix, (key) => memory.forgetKnown?.(key) === true);
+        const removed = applyCorrection(toFix, forgetKnownLine);
         if (removed.length > 0) console.log(`[고침] 아는 것에서 지웠다: ${removed.join(', ')}`);
         return correctionNote(toFix, removed);
       })() },

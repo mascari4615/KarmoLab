@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { matches } from './matches';
+
 /**
  * 언제부터 알던 것인가.
  *
@@ -87,20 +89,30 @@ export class KnownStamps {
     return this.table.size;
   }
 
-  /** 잘못 쌓인 줄을 지운다. 아는 것에서 지울 때 같이 부른다. */
-  forget(line: string): boolean {
-    const wasErased = this.table.delete(trim2(line));
-    if (wasErased) this.save();
-    return wasErased;
+  /**
+   * 그 글이 든 줄의 날짜를 지움. 아는 것에서 지울 때 같이 부름
+   *
+   * `known` 은 지운 뒤에 남은 아는 것. 거기 있는 줄은 그대로 둠. 날짜를 잃으면 오래 알던 것이 방금 안 것이 됨
+   */
+  forget(keyword: string, known: string | null = null): boolean {
+    const hit = matches(trim2(keyword));
+    const still = new Set((known ?? '').split('\n').map(trim2));
+    const gone = [...this.table.keys()].filter((line) => hit(line) && still.has(line) === false);
+    if (gone.length === 0) return false;
+    for (const line of gone) this.table.delete(line);
+    if (this.save() === false) console.error('[언제] 지웠지만 파일에는 못 적었다. 껐다 켜면 되살아난다');
+    return true;
   }
 
-  private save(): void {
-    if (this.options.path === undefined) return;
+  private save(): boolean {
+    if (this.options.path === undefined) return true;
     try {
       mkdirSync(dirname(this.options.path), { recursive: true });
       writeFileSync(this.options.path, JSON.stringify(Object.fromEntries(this.table), null, 1), 'utf8');
+      return true;
     } catch {
       // 못 남겨도 이번 판에서는 안다. 다음에 다시 쌓인다.
+      return false;
     }
   }
 }
