@@ -171,3 +171,9 @@ test('못 찾았어류. 정직한 부정을 거짓말로 잡지 않는다 (101�
     assert.equal(unbackedClaim(t, []), null, `${t} 가 입 앞에서 걸리면 안 된다`);
   }
 });
+
+test('마법은 지금 여기에 걸었다고 할 때만 주장이다. 마녀의 옛날얘기는 거짓말이 아니다', () => {
+  for (const text of ['마법 걸었어.', '…마법 하나 걸어 뒀어.', '창에 마법을 걸어 놨어']) assert.match(unbackedClaim(text, []) ?? '', /마법/, text);
+  assert.equal(unbackedClaim('마법 걸어 뒀어', ['마법']), null);
+  for (const text of ['옛날엔 마법 썼어… 지금은 귀찮아.', '프리렌이 거기서 꽃밭 마법 썼어…', '조수님이 만든 마법 코드 썼어?', '예전에 그런 마법 걸었어', '마법 걸었어?']) assert.equal(unbackedClaim(text, []), null, text);
+});

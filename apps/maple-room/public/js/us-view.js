@@ -29,7 +29,7 @@ function figure(p, d) {
   const mine = p.members.map((id) => ({ id, series: [], ...d.members[id] }));
   return mine.find((m) => m.game === 'maple' && m.image) ?? mine.find((m) => m.image) ?? { ...mine[0], name: p.name };
 }
-const face = (p, d) => faceAvatar(figure(p, d), null);
+const face = (p, d) => faceAvatar(figure(p, d));
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토'];
 export const monthName = (m, now) => `${m.slice(0, 4) === new Date(now + 9 * 3600e3).toISOString().slice(0, 4) ? '' : `<small>${m.slice(0, 4)}년</small> `}${Number(m.slice(5))}월`;

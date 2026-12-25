@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { Face, expressionFrom, expressionNote, isExpression, stripExpression, usual } from '../dist/index.js';
+import { Face, expressionFrom, expressionNote, isExpression, stripExpression, stripStreaming, usual } from '../dist/index.js';
 
 const mood = (valence, arousal) => ({ valence, arousal });
 
@@ -119,4 +119,17 @@ test('안내에 적힌 표는 실제로 뽑히는 표와 같다. 어긋나면 �
   for (const m of notice.matchAll(/\[([^\]]+)\]/g)) {
     assert.equal(stripExpression(`[${m[1]}] 말`).tagged, m[1], `안내의 [${m[1]}] 이 안 뽑힌다`);
   }
+});
+
+test('흘러나오는 중에는 덜 온 표도 안 보인다. 다 온 말과 글자 자리가 같아야 한다', () => {
+  const said = '[졸림] 어제는 좀 늦게 잤어. [[적어두기: 병원]] 그래서 지금 졸려';
+  let before = '';
+  for (let n = 1; n <= said.length; n += 1) {
+    const now = stripStreaming(said.slice(0, n));
+    assert.equal(/[[\]]/.test(now), false, now);
+    assert.ok(now.startsWith(before), `${before} → ${now}`);
+    before = now;
+  }
+  assert.equal(before, '어제는 좀 늦게 잤어. 그래서 지금 졸려');
+  assert.equal(stripStreaming('목록은 [a, b, c, d, e] 야'), '목록은 [a, b, c, d, e] 야');
 });

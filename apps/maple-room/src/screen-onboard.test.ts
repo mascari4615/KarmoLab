@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const { parseNicknames, nextUserOpen } = (await import(pathToFileURL(path.join(pub, 'js', 'onboard.js')).href)) as { parseNicknames: (t: string) => string[]; nextUserOpen: (r: { st: string }[]) => boolean };
+const { parseNicknames, nextUserOpen, freeSeats } = (await import(pathToFileURL(path.join(pub, 'js', 'onboard.js')).href)) as { parseNicknames: (t: string) => string[]; nextUserOpen: (r: { st: string }[]) => boolean; freeSeats: (room: object, here: string, shown: object[]) => Record<string, number> };
 const { ERR } = (await import(pathToFileURL(path.join(pub, 'js', 'core.js')).href)) as { ERR: Record<string, string> };
 const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
 
@@ -23,6 +23,13 @@ describe('닉네임 붙여 넣기', () => {
   it('형식 밖 이름도 목록에 남김 (화면이 「형식 확인」 으로 보임, 서버에 안 보냄)', () => {
     assert.deepEqual(parseNicknames('이상한-닉'), ['이상한-닉']);
   });
+});
+
+it('남은 자리: 닉네임이 바뀌어 멈춘 친구가 있는 게임은 다른 게임을 보고 있어도 서버에 물음', () => {
+  const room = (warning?: string) => ({ games: [{ id: 'maple', count: 12 }, { id: 'lol', count: 3 }], roster: [{ game: 'maple', ...(warning ? { warning } : {}) }, { game: 'lol' }] });
+  assert.deepEqual(freeSeats(room(), 'lol', [{}, {}, {}]), { maple: 0, lol: 9 });
+  assert.deepEqual(freeSeats(room('identity'), 'lol', [{}, {}, {}]), { maple: Infinity, lol: 9 });
+  assert.deepEqual(freeSeats({ games: [{ id: 'maple', count: 2 }] }, 'maple', [{ warning: 'identity' }, {}]), { maple: Infinity });
 });
 
 describe('첫 화면과 안내 칸 자리', () => {

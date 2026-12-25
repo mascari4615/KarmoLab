@@ -5,7 +5,7 @@
 import { accountName } from './session.js';
 import { $, API, esc, state, code, editKey, isDemo, api, say, ERR, load, visible, COLORS, afterRender } from './core.js';
 import { t, tIn, errorsOf, currentGame, parseEntries, validName, fullIdOf, initialLetter, PANEL, ownerAdds, addBlocked } from './games.js';
-import { shortDate } from './derived.js';
+import { md } from './format.js';
 import { importMoved } from './moved.js';
 import { readMine, rememberRoom, forgetRoom, agoLabel, checkRooms, rowState, roomPath } from './myrooms.js';
 
@@ -77,6 +77,14 @@ async function addOne(name, game) {
   return { error: 'busy' };
 }
 
+/** 게임마다 남은 자리 (보는 게임은 화면 멤버, 나머지는 방의 게임별 수). 닉네임이 바뀌어 멈춘 친구를 다시 잇는 것은 자리를 안 써, 그런 친구가 있는 게임은 서버가 정함 (Infinity) */
+export function freeSeats(room, here, shown) {
+  const free = Object.fromEntries((room.games ?? []).map((g) => [g.id, MAX_MEMBERS - g.count]));
+  free[here] = MAX_MEMBERS - shown.length;
+  for (const m of [...(room.roster ?? []), ...shown.map((x) => ({ ...x, game: here }))]) if (m.warning) free[m.game] = Infinity;
+  return free;
+}
+
 async function addAll() {
   if (adding) return;
   const entries = parseEntries($('obNicks').value, pickedGame());
@@ -85,10 +93,7 @@ async function addAll() {
   say($('obAddMsg'), '');
   const here = currentGame();
   const have = new Set(visible().map((m) => fullIdOf(m).toLowerCase()));
-  // 게임마다 남은 자리 (보는 게임은 화면 멤버, 나머지는 방의 게임별 수)
-  const free = {};
-  for (const g of state.room.games ?? []) free[g.id] = MAX_MEMBERS - g.count;
-  free[here] = MAX_MEMBERS - visible().length;
+  const free = freeSeats(state.room, here, visible());
   rows = entries.map((e) => ({ name: e.name, game: e.game, st: !validName(e.game, e.name) ? 'bad' : e.game === here && have.has(e.name.toLowerCase()) ? 'dup' : ownerAdds(state.room, e.game) ? 'owner' : 'wait', info: '' }));
   const blocked = rows.find((r) => r.st === 'owner');
   if (blocked) stopNote = addBlocked(state.room, blocked.game);
@@ -111,12 +116,14 @@ async function addAll() {
     const errs = errorsOf(r.game);
     if (res.room) {
       const m = res.room.members.find((x) => fullIdOf(x).toLowerCase() === r.name.toLowerCase()) || res.room.members[res.room.members.length - 1];
+      // 못 이은 친구를 다 이었으면 다시 남은 자리로
+      if (free[r.game] === Infinity) free[r.game] = freeSeats(res.room, r.game, res.room.members.filter((x) => !x.hidden))[r.game];
       r.st = 'ok'; r.info = m ? tIn(r.game, 'addedInfo', m, res.room) : '';
       if (m && r.game === 'tft') lastTft = { id: m.id, name: m.name };
     } else if (res.error === 'not_found') r.st = 'missing';
     else if (res.error === 'duplicate') { r.st = 'dup'; const now = res.member?.riotId || res.member?.name; r.info = now && now.toLowerCase() !== r.name.toLowerCase() ? now : ''; }
     else if (res.error === 'bad_request') r.st = 'bad';
-    else if (res.error === 'full') { r.st = 'nospace'; stop[r.game] = 'nospace'; }
+    else if (res.error === 'full') { r.st = 'nospace'; if (free[r.game] !== Infinity) stop[r.game] = 'nospace'; }
     else if (res.error === 'owner_only') { r.st = 'owner'; stop[r.game] = 'owner'; stopNote = addBlocked(state.room, r.game) || errs.owner_only; }
     else if (['budget', 'add_quota', 'quota', 'no_key'].includes(res.error)) { r.st = 'held'; stop[r.game] = 'held'; stopNote = errs[res.error] || ERR[res.error] || ''; }
     else { r.st = 'fail'; stopNote = errs[res.error] || ERR[res.error] || ''; }
@@ -337,11 +344,6 @@ function paint() {
   // 친구가 있는 방은 팝업, 빈 방은 화면 안에 (닫으면 할 일이 없는 화면이 되므로)
   el.querySelector('.ob-card').classList.toggle('pop', r.members.length > 0);
   if (open) {
-    // 빈 방 순위 카드의 「닉네임 추가」 (rank.js) 는 숨은 한 명 칸 대신 여기 붙여 넣기 칸으로
-    const rankAdd = $('rankAdd');
-    if (rankAdd) rankAdd.onclick = () => { $('obNicks').scrollIntoView({ block: 'center' }); $('obNicks').focus(); };
-  }
-  if (open) {
     if (drawn && (drawn.pick !== pickedGame() || drawn.room !== code())) { drawn = null; $('obMates').innerHTML = ''; }
     // 이미 넣은 사람 기준으로도 볼 수 있게: 마지막 롤토체스 멤버 기준 단추 하나 (눌러야 부름)
     const last = pickedGame() === 'tft' && currentGame() === 'tft' && !ownerAdds(r, 'tft') ? members[members.length - 1] : null;
@@ -432,7 +434,7 @@ async function landingPreview() {
 async function seasonDefault() {
   try {
     const s = await fetch('api/demo/settings').then((r) => r.json());
-    if (s.defaultSeasonStart) $('obSeason').textContent = `시즌 시작 ${shortDate(s.defaultSeasonStart)}`;
+    if (s.defaultSeasonStart) $('obSeason').textContent = `시즌 시작 ${md(s.defaultSeasonStart)}`;
   } catch { /* 문구 기본값 그대로 */ }
 }
 

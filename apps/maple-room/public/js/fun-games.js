@@ -39,6 +39,7 @@ function sameOwner(people = []) {
   const of = new Map(people.flatMap((p) => p.members.map((id) => [id, p.id])));
   return (a, b) => a.id === b.id || (of.has(a.id) && of.get(a.id) === of.get(b.id));
 }
+/** 방 기록과 놀리는 카드에서는 구경만 하는 친구 (m.watch) 를 뺌. 혼자 이야기인 카드는 그대로 (메이플 재미 카드와 같음) */
 function maker() {
   const out = [];
   return { out, add: (key, label, hit, who, line) => { if (hit) out.push({ key, label, who: who(hit), line: line(hit), pose: '' }); } };
@@ -58,7 +59,7 @@ export function tftFun(list, games, people, turn = {}, now = Date.now(), logs = 
   solo.add('second', '한 끗 차이', best(rows, seconds, 3), (r) => [r.m], (r) => [`최근 ${r.p.length}판에서 2등`, `${seconds(r)}번`, '']);
   const sat = solos.map((m) => { const log = logs[m.id] ?? m.recent ?? []; return { m, log, p: log.filter(plain).map((g) => g.p), sits: sittings(log) }; });
   const eighths = (r) => (r.p.length >= LEAST.records ? longest(r.p, (p) => p === 8) : 0);
-  solo.add('eighths', '방 기네스', best(sat, eighths, 3), (r) => [r.m], (r) => [`${r.p.length}판 중`, `${eighths(r)}판 연속`, '8등']);
+  solo.add('eighths', '방 기네스', best(sat.filter((r) => !r.m.watch), eighths, 3), (r) => [r.m], (r) => [`${r.p.length}판 중`, `${eighths(r)}판 연속`, '8등']);
   const long = (r) => r.sits.reduce((top, s) => (s.length > top.length ? s : top), []);
   solo.add('sitting', '한자리에서 몇 판', best(sat, (r) => long(r).length, LEAST.sitting), (r) => [r.m], (r) => {
     const s = long(r), p = s.filter(plain).map((g) => g.p), from = clock(s[0].at), to = clock(s.at(-1).at), [day, time] = to.split(' ');
@@ -72,7 +73,7 @@ export function tftFun(list, games, people, turn = {}, now = Date.now(), logs = 
   const gathered = games.filter(plain).map((g) => list.flatMap((m) => { const r = g.r.find((x) => x.id === m.id); return r ? [{ m, p: r.p }] : []; }))
     .filter((r) => r.filter((x, i) => !r.slice(0, i).some((y) => same(x.m, y.m))).length >= 3);
   const lows = list.map((m) => { const mine = gathered.filter((r) => r.some((x) => x.m === m)); return { m, n: mine.length, low: count(mine, (r) => r.every((x) => x.m === m || x.p < r.find((y) => y.m === m).p)) }; });
-  solo.add('gathered', '모였다 하면 꼴찌', best(lows.filter((d) => d.n >= LEAST.gathered), (d) => d.low / d.n, 0.4), (d) => [d.m], (d) => [`친구 셋 이상 모인 ${d.n}판에서`, `${d.low}번`, '꼴찌']);
+  solo.add('gathered', '모였다 하면 꼴찌', best(lows.filter((d) => !d.m.watch && d.n >= LEAST.gathered), (d) => d.low / d.n, 0.4), (d) => [d.m], (d) => [`친구 셋 이상 모인 ${d.n}판에서`, `${d.low}번`, '꼴찌']);
   const pairs = duels(games, list).filter((d) => !same(d.a, d.b)), met = pairs.filter((d) => d.n >= 5);
   const top2 = (d) => count(games, (g) => { const a = g.r.find((r) => r.id === d.a.id)?.p, b = g.r.find((r) => r.id === d.b.id)?.p; return a + b === 3; });
   // 더블업 짝은 등수가 같아 duels 에 안 들어감. 단짝은 같이 있던 판을 그대로 셈
@@ -97,7 +98,7 @@ export function lolFun(people, x, fits, groups, turn = {}, now = Date.now()) {
   const solo = maker(), duo = maker();
   const wins = (r) => run(r.g, (g) => g.w), clean = (r) => count(r.g, (g) => g.d === 0);
   // 방 기네스: 사람마다 가장 센 판. 기타 (아레나 등) 는 수가 달라 뺌. 같이 한 판은 한 판으로 셈
-  const feats = rows.flatMap((r) => r.g.filter((g) => g.q !== 'etc').map((g) => ({ m: r.m, g }))), total = new Set(feats.map((f) => f.g.at)).size;
+  const feats = rows.filter((r) => !r.m.watch).flatMap((r) => r.g.filter((g) => g.q !== 'etc').map((g) => ({ m: r.m, g }))), total = new Set(feats.map((f) => f.g.at)).size;
   const feat = (key, ok, val, least, line) => solo.add(key, '방 기네스', total >= LEAST.records ? best(feats.filter((f) => ok(f.g)), (f) => val(f.g), least) : null, (f) => [f.m], (f) => line(f.g));
   const fav = (r) => { const n = new Map(); for (const g of r.g) n.set(g.c, (n.get(g.c) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]; };
   const love = (r) => { const [c, n] = fav(r); return n >= 5 && x.champs[c] ? n / r.g.length : 0; };

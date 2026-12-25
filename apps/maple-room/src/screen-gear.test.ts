@@ -65,6 +65,27 @@ it('서버 순위: 받은 것이 하나도 없으면 비움, 없는 칸은 줄�
   assert.doesNotMatch(html, BROKEN);
 });
 
+it('서버 순위의 날짜: 지난 기록은 날짜로, 화살표는 이번 것만. 본캐와 부캐, 패션왕', () => {
+  const list = [man('a', '<i>가'), man('b', '나')];
+  const acc = { weekly: { cards: [{ memberId: 'a', thisWeek: false, entry: { d: '2026-12-12', rd: '2026-12-11', world: '루나', worldRank: 12 }, delta: {} }, { memberId: 'b', thisWeek: true, entry: { d: '2026-12-19', world: '루나', worldRank: 20 }, delta: {} }] },
+    extra: { jobRank: { rows: [{ memberId: 'a', rank: 4, delta: 2, job: '비숍', stale: true, d: '2026-12-05' }] }, jobLead: { rows: [{ memberId: 'a', world: '루나', job: '비숍', top: { lv: 290 }, d: '2026-12-18' }] },
+      alts: { rows: [{ memberId: 'a', role: 'alt', main: { cls: '아크', lv: 278 }, growing: false, detail: '' }, { memberId: 'b', role: 'main', main: null, growing: false, detail: '' }] },
+      fashion: { kings: ['b'], rows: [{ memberId: 'b', weeks: 3, changes: 2, added: ['<u>원피스'], newThisWeek: true }, { memberId: 'a', weeks: 1, changes: 0, added: [] }] } } };
+  const html = serverBoard(list, acc, ui());
+  assert.match(html, /루나, 비숍, 12\/11 기록/);
+  assert.match(html, /<small>12\/5 기록<\/small> 4위/);
+  assert.doesNotMatch(html, /▲|12\/19 기록|<i>가|<u>원/);
+  assert.match(html, /1위는 290레벨 \(12\/18\)/);
+  assert.match(html, /부캐, 본캐는 아크 Lv\.278/);
+  assert.match(html, /<b>2번<\/b><small>패션왕, 이번 주에 바꿈/);
+  // 공격대를 못 받아 본캐인지 모르면 아무 말도 안 함
+  const unknown = serverBoard(list, { ...acc, extra: { ...acc.extra, alts: { rows: [{ memberId: 'b', role: null, main: null, growing: true, detail: '유니온 +47 (7일)' }] } } }, ui());
+  assert.match(unknown, /부캐 키우는 중/);
+  assert.doesNotMatch(unknown.split('부캐 키우는 중')[0]!.split('<li>').at(-1)!, /본캐/);
+  assert.equal(html.split('본캐와 부캐')[1]!.match(/<li>/g)?.length, 2, '부캐 한 명, 옷 갈아입은 한 명만');
+  assert.doesNotMatch(html, BROKEN);
+});
+
 it('성장 선: 이틀은 있어야 그림, 값이 같아도 깨지지 않음', () => {
   const s = (lv: number[]) => lv.map((v, i) => ({ d: `2026-12-1${i}`, lv: v, rate: 0, power: null }));
   const at = (a: number[], b: number[], on = '') => growth([man('a', '<i>가', [], { series: s(a) }), man('b', '나', [], { series: s(b) })], 'a', 'b', '2026-12-10', '2026-12-19', on);
@@ -81,7 +102,13 @@ it('방 편집의 메이플 설정: 다른 게임 계정은 빼고, 끝내기는
   const set = { settings: { seasonStart: '2026-12-01', seasonEnd: null, today: '2026-12-20' }, seasons: { endLimit: '2026-12-19', defaultEnd: '2026-12-19' }, prefs: { members: [{ id: 'a', name: '<u>가', spectator: true, pose: { a: 'A05', e: '' } }, { id: 't', name: '롤체계정', spectator: false, pose: null }], poses: { actions: ['A05'], emotions: ['', 'E09'], labels: { A05: '1등 동작', E09: '레벨업 얼굴', '': '기본 얼굴' } } } };
   const html = mapleHtml(set, false, new Set(['a']));
   assert.doesNotMatch(html, /<u>가|롤체계정|data-do="end"/);
-  assert.match(html, /data-watch="a" aria-pressed="true"/);
+  // 보관이 가득이면 지워질 시즌을 먼저 알림
+  const kept = Array.from({ length: 8 }, (_, i) => ({ no: 8 - i })), full = (n: number) => mapleHtml({ ...set, seasons: { ...set.seasons, seasons: kept.slice(0, n), rules: { maxSeasons: 8 } } }, '2026-12-19', new Set(['a']));
+  assert.match(full(8), /가장 오래된 시즌 1 은 지워짐/);
+  assert.doesNotMatch(full(7), /지워짐/);
   assert.match(html, /data-do="ask"/);
   assert.match(mapleHtml(set, '2026-12-19', new Set(['a'])), /12\/19까지의 순위를[\s\S]*data-do="end"/);
+  // 페이서는 걸어 둔 방에서만 풀 수 있게 나옴
+  assert.doesNotMatch(html, /페이서/);
+  assert.match(mapleHtml({ ...set, settings: { ...set.settings, pacer: { name: '<u>빠름' } } }, false, new Set(['a'])), /<h3>페이서<\/h3>[\s\S]*&lt;u&gt;빠름[\s\S]*data-do="pacer"/);
 });
