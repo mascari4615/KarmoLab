@@ -241,20 +241,22 @@ export class meaningMemory {
 /**
  * 옆에 깔린 작은 모델로 뜻을 재는 자리.
  *
- * **처음 한 번은 모델을 받아 오느라 오래 걸린다**(219MB). 그래서 부르는 쪽을
+ * **처음 한 번은 라이브러리와 모델을 받아 오느라 오래 걸린다**. 받은 것은 `folder` 에 남음. 그래서 부르는 쪽을
  * 기다리게 하지 않는다. 준비될 때까지는 `null` 을 돌려주고, 준비되면 그때부터 잰다.
  * 91회차에서 목소리에 쓴 규율과 같다: 무거운 건 뒤에서 켜고, 그 사이엔 하던 대로 한다.
  *
  * 모델은 따로 띄운 프로세스에 삶. 서버 안에 두면 한 번 쓴 뒤로 855MB 를 계속 쥐고 있고, 치워도 430MB 가 남음
  * (실측 2026-12-24, 옛 모델). 안 쓰면 프로세스째 끝내서 다 돌려줌. 늘 떠 있는 프로그램이라 무게가 곧 거슬림
  */
-export function measureWithSmallModel(options: { model?: MeaningModel; idleMs?: number; child?: string; log?: (m: string) => void } = {}): MeaningMeasure {
+export function measureWithSmallModel(options: { model?: MeaningModel; folder?: string; retryMs?: number; idleMs?: number; child?: string; log?: (m: string) => void } = {}): MeaningMeasure {
   const model = options.model ?? meaningModel;
   const idleMs = options.idleMs ?? 3 * 60_000;
+  // 켤 때 인터넷이 없었을 뿐일 수 있음. 부를 때마다 다시 띄우면 시끄러우므로 한참 뒤에
+  const retryMs = options.retryMs ?? 30 * 60_000;
   const log = options.log ?? (() => {});
   let child: ChildProcess | null = null;
   let ready = false;
-  let unavailable = false;
+  let unavailableUntil = 0;
   let rest: NodeJS.Timeout | undefined;
   let asked = 0;
   const waiting = new Map<number, (v: readonly number[] | null) => void>();
@@ -272,18 +274,20 @@ export function measureWithSmallModel(options: { model?: MeaningModel; idleMs?: 
     rest.unref();
   };
   const prepare = (): void => {
-    if (child !== null || unavailable) return;
+    if (child !== null || Date.now() < unavailableUntil) return;
     const start = Date.now();
-    const made = fork(options.child ?? join(__dirname, 'meaning-child.js'), [model.name, model.dtype], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] } as Parameters<typeof fork>[2]);
+    const made = fork(options.child ?? join(__dirname, 'meaning-child.js'), [model.name, model.dtype, options.folder ?? ''], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] } as Parameters<typeof fork>[2]);
     child = made;
     made.on('message', (raw) => {
-      const said = raw as { ready?: boolean; failed?: string; id?: number; v?: number[] | null };
+      const said = raw as { ready?: boolean; failed?: string; note?: string; id?: number; v?: number[] | null };
       if (said.ready === true) {
         ready = true;
         log(`뜻 재는 자리가 준비됐다 (${Math.round((Date.now() - start) / 1000)}초)`);
         restLater();
+      } else if (said.note !== undefined) {
+        log(said.note);
       } else if (said.failed !== undefined) {
-        unavailable = true;
+        unavailableUntil = Date.now() + retryMs;
         log(`뜻을 못 재게 됐다. 낱말로만 찾는다: ${said.failed}`);
       } else if (said.id !== undefined) {
         waiting.get(said.id)?.(said.v ?? null);
@@ -291,7 +295,7 @@ export function measureWithSmallModel(options: { model?: MeaningModel; idleMs?: 
       }
     });
     made.on('error', (e) => {
-      unavailable = true;
+      unavailableUntil = Date.now() + retryMs;
       log(`뜻을 못 재게 됐다. 낱말로만 찾는다: ${e.message}`);
       gone();
     });

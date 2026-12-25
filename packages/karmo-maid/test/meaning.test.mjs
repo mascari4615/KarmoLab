@@ -225,12 +225,16 @@ test('모델을 못 부르면 조용히 낱말로만 찾는다', async (t) => {
   const child = join(dir, 'child.cjs');
   writeFileSync(child, "process.send({ failed: '받지 못했다' }, () => process.exit(1));");
   const said = [];
-  const small = measureWithSmallModel({ child, log: (m) => said.push(m) });
+  const small = measureWithSmallModel({ child, retryMs: 400, log: (m) => said.push(m) });
   assert.equal(await small.measure('가나다', 'asked'), null);
   for (let i = 0; i < 300 && said.length === 0; i += 1) await new Promise((r) => setTimeout(r, 10));
   assert.match(said[0], /받지 못했다/);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(await small.measure('가나다', 'asked'), null);
   assert.equal(said.length, 1, '안 되는 것을 말할 때마다 다시 띄우지 않는다');
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await small.measure('가나다', 'asked'), null);
+  for (let i = 0; i < 300 && said.length === 1; i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(said.length, 2, '켤 때 인터넷이 없었을 수 있으니 한참 뒤엔 다시 해 본다');
   rmSync(dir, { recursive: true, force: true });
 });
