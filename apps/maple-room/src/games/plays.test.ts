@@ -6,7 +6,8 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { NexonMapleClient } from '../collect/nexon.ts';
 import { crewOf } from '../crew.ts';
-import { MapleRoomStore, isValidMemberInput } from '../store.ts';
+import { History } from '../history.ts';
+import { MapleRoomStore, isValidMemberInput, type Member } from '../store.ts';
 import { createLolAdapter } from './lol.ts';
 import { lolGameOf, lolHome, emptyLol, queueLol, type LolGame } from './lol/log.ts';
 import { RiotMeter } from './riot-meter.ts';
@@ -65,6 +66,32 @@ describe('롤', () => {
     const home = lolHome([a!, b!].map((m) => ({ id: m.name, log: m.lol })));
     assert.equal(home.together.length, 3);
     assert.deepEqual(home.favorites.Alpha, [{ c: 103, n: 3, w: 1 }]);
+  });
+
+  it('300판에 걸린 사람은 지난해 첫날까지 한 번 거슬러 받고, 지난 기록 파일에 옮긴 뒤 비움', async () => {
+    const DAY = 24 * HOUR, asked: Array<{ start: number; from: number; to: number }> = [], told: string[] = [];
+    // 상한 안의 판은 12월 19일부터 하루 한 판, 그 앞의 120판도 하루 한 판
+    const at = (n: number) => T0 - (n + 1) * DAY, old = Array.from({ length: 120 }, (_, i) => `KR_${9000 - i}`);
+    const client = {
+      matchIds: async (_p: string, start: number, count: number, span: { from: number; to: number }) => { asked.push({ start, ...span }); return ['KR_9999', ...old].slice(start, start + count); },
+      match: async (id: string) => { told.push(id); return { info: { gameCreation: 0, gameDuration: 1200, gameEndTimestamp: at(300 + 9000 - Number(id.slice(3))), queueId: 450, participants: [{ puuid: 'a', championId: 1, teamId: 100, win: true, kills: 1, deaths: 1, assists: 1 }] } }; },
+    };
+    const meter = new RiotMeter(10_000, () => T0), lol = createLolAdapter({ client: client as never, meter, now: () => T0 });
+    const games = Array.from({ length: 299 }, (_, i) => ({ id: `KR_${9999 + 298 - i}`, at: at(i), y: 0, pg: 0 })) as unknown as LolGame[];
+    const member = { id: 'a', pid: 'a', puuid: 'a', game: 'lol', series: [], lol: { games, todo: [], skip: ['KR_1'] } } as unknown as Member, log = member.lol!;
+    assert.equal(lol.behind!(member), true, '안 세는 판도 상한에 듦');
+    const spent = new RiotMeter(4000, () => T0), poor = createLolAdapter({ client: client as never, meter: spent, now: () => T0 });
+    assert.equal(await poor.fillOne!(member), false, '몫이 모자라면 멈춤');
+    for (let i = 0; lol.behind!(member); i++) { assert.ok(i < 200); assert.equal(await lol.fillOne!(member), true); }
+    assert.deepEqual(asked.map((x) => x.start), [0, 100]);
+    assert.deepEqual([asked[0]!.from, asked[0]!.to], [Date.parse('2025-01-01T00:00:00+09:00') / 1000, at(298) / 1000]);
+    assert.deepEqual([told.length, log.old!.games.length, log.games.length], [120, 120, 299], '이미 아는 판은 안 받음');
+    const history = new History(dirOf());
+    history.record('abcdefghij', [member], T0);
+    assert.deepEqual([log.old, log.from, lol.behind!(member)], [undefined, '2025-01-01', false]);
+    assert.equal(history.rows('abcdefghij', history.months('abcdefghij')).get('a')!.lol.length, 419);
+    // 상한을 안 채웠으면 거슬러 받지 않음
+    assert.equal(lol.behind!({ ...member, lol: { games: games.slice(1), todo: [], skip: [] } } as never), false);
   });
 
   it('모두의 최근 20판을 먼저 받고 나서 한 사람씩 끝까지', async () => {
