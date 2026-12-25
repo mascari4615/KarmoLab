@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chzzk, lock, unlock } from '../worker/chzzk.mjs'
 import { chzzkLink, toChat, socketUrl } from '../src/lib/chzzk.mjs'
 
-const env = { CHZZK_CLIENT_ID: 'cid', CHZZK_CLIENT_SECRET: 'sec' }
+const env = { id: 'cid', secret: 'sec' }
 const U = 'https://cue.test/api/chzzk/'
 const jar = r => Object.fromEntries(r.headers.getSetCookie().map(c => c.split(';')[0].split(/=(.*)/s).slice(0, 2)))
 const post = (what, cookie, body, origin = 'https://cue.test') => new Request(U + what, { method: 'POST', headers: { origin, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body ?? {}) })
