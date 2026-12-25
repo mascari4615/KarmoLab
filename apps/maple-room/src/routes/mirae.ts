@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PAGE_CSP, SECURITY_HEADERS, send, type Route } from '../http.ts';
-import { registerImage } from './img.ts';
+import { allowMiraeFolders, registerImage } from './img.ts';
 import { versionShell } from './static.ts';
 
 export const MIRAE_DATA_URL = 'https://mirae.mascari4615.com/data.json';
@@ -20,20 +20,25 @@ const MAX_BYTES = 2_000_000;
 
 export type MiraeOptions = { fetch?: typeof fetch; now?: () => number };
 
-type Pics = { art?: unknown; logo?: unknown; img?: unknown };
+type Pics = { art?: unknown; logo?: unknown; img?: unknown; icon?: unknown };
 /** 그림 주소를 같은 출처의 것으로 (img.ts). 허용한 곳의 것이 아니면 뺌 */
 function own<T extends Pics>(x: T): T {
   const out = { ...x };
-  for (const k of ['art', 'logo', 'img'] as const) if (k in out) out[k] = registerImage(out[k], 'mirae') ?? undefined;
+  for (const k of ['art', 'logo', 'img', 'icon'] as const) if (k in out) out[k] = registerImage(out[k], 'mirae') ?? undefined;
   return out;
 }
 
 /** 화면이 읽는 뼈대만 확인. 한 건마다의 규칙은 만드는 쪽 (apps/mirae/core/contract.mjs) 이 지킴 */
 export function readData(text: string): string {
-  const data = JSON.parse(text) as { at?: unknown; games?: Record<string, { items?: unknown }> } | null;
+  const data = JSON.parse(text) as { at?: unknown; games?: Record<string, Pics & { items?: unknown; pics?: unknown }> } | null;
   const games = data && typeof data.games === 'object' && data.games ? Object.values(data.games) : [];
   if (typeof data?.at !== 'string' || !games.length || !games.every((g) => Array.isArray(g?.items))) throw new Error('shape');
-  for (const g of games) g.items = (g.items as (Pics & { names?: Pics[] })[]).filter((x) => Array.isArray(x?.names)).map((x) => own({ ...x, names: x.names!.map(own) }));
+  allowMiraeFolders(games.flatMap((g) => (Array.isArray(g.pics) ? g.pics : [])));
+  for (const g of games) {
+    Object.assign(g, own({ icon: g.icon }));
+    delete g.pics;
+    g.items = (g.items as (Pics & { names?: Pics[] })[]).filter((x) => Array.isArray(x?.names)).map((x) => own({ ...x, names: x.names!.map(own) }));
+  }
   return JSON.stringify(data);
 }
 

@@ -13,7 +13,10 @@ import { refuse, quiet } from '../core/guard.mjs';
 import { keep, text } from '../core/records.mjs';
 import { byHand, receive, show } from '../core/build.mjs';
 import { due, letter } from '../core/alert.mjs';
-import { pics } from '../core/pics.mjs';
+import { hand, parse } from '../core/hand.mjs';
+import { icons, pics } from '../core/pics.mjs';
+import { plainGame } from '../check.mjs';
+import { todo } from '../todo.mjs';
 import { tell } from '../tell.mjs';
 import { games, holidays } from '../run.mjs';
 const TOKENS = new URL('../../maple-room/public/css/tokens.css', import.meta.url);
@@ -498,13 +501,15 @@ test('옛 주소의 첫 장은 KarmoGG 로 넘기고 자료는 그대로 둔다'
 test('그림: 있는 후보를 앞에서부터 고르고, 못 받아도 일정은 그대로, 답이 없으면 있는 것으로', async () => {
   const u = (n) => `https://x/${n}.png`,
     names = [{ text: '가', img: [u('no'), u('face')] }, { text: '나', img: u('down') }, { text: '다' }],
-    games = { g: { items: [{ ...x('a', '2027-01-20'), names, art: u('live'), logo: [u('no')] }] } },
+    data = { at: '2027-01-10T09:00+09:00', todo: [], games: { g: { pics: ['https://x/'], items: [{ ...x('a', '2027-01-20'), names, art: u('live'), logo: [u('no')] }] } } },
     asked = [];
-  await pics(games, async (v) => {
+  data.games.g.items.push({ ...x('b', '2027-01-21'), art: 'https://other/dir/a.png' });
+  await pics(data, async (v) => {
     asked.push(v);
     return v === u('down') ? null : v === u('face') || v === u('live');
   });
-  const [got] = games.g.items;
+  const [got, away] = data.games.g.items;
+  assert.ok(!('art' in away) && /https:\/\/other\/dir\//.test(data.todo[0].text), 'pics 에 없는 곳의 그림은 빼고 알림');
   assert.deepEqual(got.names, [{ text: '가', img: u('face') }, { text: '나', img: u('down') }, { text: '다' }]);
   assert.deepEqual([got.art, 'logo' in got, got.start], [u('live'), false, '2027-01-20']);
   assert.deepEqual(asked.sort(), [u('no'), u('face'), u('down'), u('live')].sort());
@@ -533,10 +538,48 @@ test('게임 머리: 빠뜨리면 화면이 깨지거나 예측이 말없이 사
 });
 // 자동 실행에서는 건너뜀. 거기서 걸리면 오타 한 줄에 모든 게임이 멈춤. run.mjs 가 그 게임의 손 입력만 빼고 그린 뒤 알림
 test('게임마다 손으로 적은 줄의 모양이 맞다', { skip: !!process.env.CI }, async () => {
-  for (const [id, g] of await games()) {
-    const f = new URL(`../games/${id}/hand.mjs`, import.meta.url);
-    if (fs.existsSync(f)) show(g, { items: [], ahead: [] }, await import(f), Date.now());
-  }
+  for (const [id, g] of await games()) show(g, { items: [], ahead: [] }, hand(new URL(`../games/${id}/hand.json`, import.meta.url)), Date.now());
+});
+test('손 입력은 자료: 모르는 칸, 틀린 날짜, 겹친 번호를 까닭과 함께 막는다', () => {
+  const one = (...items) => () => parse(JSON.stringify({ items }));
+  one({ id: 'a', start: '2027-01-05', by: 'ai', quote: '1월 5일' })();
+  for (const [f, re] of [
+    [one({ id: 'a', begin: '2027-01-05' }), /모르는 칸 begin/],
+    [one({ id: 'a', start: '2027-02-30' }), /start 2027-02-30/],
+    [one({ id: 'a', start: '2027-01-05', end: '2027-01-01' }), /끝이 시작보다/],
+    [one({ id: 'a' }, { id: 'a' }), /두 번/],
+    [one({ id: 'a', kind: 'x' }), /kind 는/],
+    [one({ id: 'a', src: 'javascript:1' }), /https/],
+    [one({ id: 'a', names: [{ text: '가', link: 1 }] }), /모르는 칸 link/],
+    [() => parse('[]'), /모양/],
+  ])
+    assert.throws(f, re);
+});
+test('AI 가 채울 것: 급한 차례로, 공식 글을 못 읽는 게임에는 확정을 안 시킴', () => {
+  const at = Date.parse('2027-01-10T20:00+09:00'),
+    far = { ...x('f', '2027-06-01'), sure: false, art: 'https://p/1' },
+    soon = { ...x('s', '2027-01-20'), sure: false, art: 'https://p/1' },
+    live = { todo: [{ game: 'a', id: 'net', text: '접속 실패' }], games: { a: { items: [soon, far] }, b: { items: [soon] } } },
+    L = todo(live, [['a', { official: { article: '^https://a$' } }], ['b', {}]], at);
+  assert.deepEqual(
+    L.map((t) => `${t.what} ${t.game} ${t.id ?? ''}`.trim()),
+    ['alarm a net', 'confirm a s', 'thin b'],
+  );
+});
+test('코드 없는 게임: game.json 의 빠진 칸과 겹친 색을 막는다', () => {
+  const g = { name: '가', short: '가', tone: 'pink', home: 'https://a.example', basis: '공지' };
+  assert.deepEqual(plainGame('new', JSON.stringify(g), [{ tone: 'blue' }]), []);
+  assert.equal(plainGame('New!', JSON.stringify({ ...g, tone: 'blue', short: '다섯글자다', pics: ['http://x'], x: 1 }), [{ tone: 'blue' }]).length, 5);
+});
+test('게임 아이콘: 장터에서, 못 물으면 떠 있던 것', async () => {
+  const url = 'https://is1-ssl.mzstatic.com/image/thumb/a/b.png/',
+    go = async (json) => {
+      const g = { a: { app: 7 } };
+      await icons(g, { games: { a: { icon: 'old' } } }, { json });
+      return g.a;
+    };
+  assert.deepEqual(await go(async () => ({ results: [{ trackId: 7, artworkUrl512: url + '512x512bb.jpg' }] })), { icon: url + '128x128bb.webp' });
+  assert.deepEqual(await go(() => Promise.reject(new Error())), { icon: 'old' });
 });
 test('공휴일: 올해와 다음 해, 두 자리로. 앱의 표가 없으면 비운다', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirae-')),
@@ -554,7 +597,7 @@ test('공통 코드에는 게임 이름이 없다', async () => {
     ...['core', 'measure']
       .flatMap((d) => fs.readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))
       .filter((f) => f.endsWith('.mjs')),
-    ...['run.mjs', 'try.mjs', 'tell.mjs'],
+    ...['run.mjs', 'try.mjs', 'tell.mjs', 'check.mjs', 'todo.mjs', 'gather.mjs'],
     ...['src/routes/mirae.ts', 'public/mirae.html', 'public/js/mirae.js', 'public/css/mirae.css', 'test/mirae-page.cjs']
       .map((f) => `../maple-room/${f}`)
       .filter((f) => fs.existsSync(new URL(f, root))),

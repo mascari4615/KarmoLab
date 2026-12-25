@@ -2,6 +2,8 @@
 // 읽는 법을 고치며 여러 번 돌릴 때는 CACHE=/tmp/mirae node try.mjs <게임>. 받은 것을 그 폴더에 두고 다시 씀
 import fs from 'node:fs';
 import { getter } from './core/get.mjs';
+import { hand as handOf } from './core/hand.mjs';
+import { game as gameOf } from './run.mjs';
 import { receive, show } from './core/build.mjs';
 import { RULES } from './core/forecast.mjs';
 import { day, lastDay, diff } from './core/time.mjs';
@@ -9,10 +11,10 @@ const [id, date] = process.argv.slice(2),
   at = (f) => new URL(`./games/${id}/${f}`, import.meta.url),
   has = (f) => fs.existsSync(at(f)),
   now = date ? Date.parse(date + 'T20:00+09:00') : Date.now();
-if (!id || !has('game.mjs'))
+if (!id || !(has('game.mjs') || has('game.json')))
   throw new Error(`게임 폴더 이름을 적을 것: ${fs.readdirSync(new URL('./games/', import.meta.url)).join(' ')}`);
-const game = (await import(at('game.mjs'))).default,
-  hand = has('hand.mjs') ? await import(at('hand.mjs')) : {},
+const game = await gameOf(id),
+  hand = handOf(at('hand.json')),
   old = has('records.json') ? JSON.parse(fs.readFileSync(at('records.json'))) : null;
 const rec = game.read ? receive(game, await game.read(getter(process.env.CACHE), now), old, now) : { items: [], ahead: [] },
   { items, todo, idle, beyond } = show(game, rec, hand, now),

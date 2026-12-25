@@ -1,6 +1,7 @@
 /**
  * 같은 출처 그림 대리. 넥슨 그림 (캐릭터 그림, 장비와 심볼 아이콘) 을 /img/<종류>/<해시> 로 서빙해 CSP img-src 'self' 를 유지.
  * - SSRF 방지: 클라이언트는 URL 을 주지 않는다. 서버가 넥슨 응답에서 본 URL 만 registerImage 로 등록하고 해시로 가리킴
+ * - 미래시의 그림은 자료에서 온 주소. 자료가 적은 폴더 안의 것과 앱 장터의 아이콘만 (allowMiraeFolders), 종류 mirae 로만
  * - 등록 조건: https, 호스트 open.api.nexon.com 정확 일치 (또는 ddragon.leagueoflegends.com 의 프로필 아이콘, 롤체 챔피언 얼굴, 티어 문장, 챔피언 큰 그림, 롤 챔피언 얼굴 경로만, 또는 스팀 호스트들과 로스트아크 그림 호스트의 정해진 경로만), 포트와 계정 정보 없음, 길이 2KB 이하
  * - 받기 조건: 리다이렉트 따라가지 않음 (3xx 는 실패), 200 만, content-type 은 png, gif, jpeg, webp 만 (svg 거절), 512KB 상한, 5초 시간 제한
  * - 디스크 캐시: MAPLE_ROOM_DATA/img-cache/<해시>.<확장자>. 7일 지나면 다시 받음. 합계 64MB, 2000개를 넘으면 오래된 것부터 지움
@@ -32,13 +33,21 @@ const STEAM_PATHS: Record<string, RegExp> = {
 /** 로스트아크 캐릭터 전신 그림. v = 그림이 바뀐 때 */
 const LOA_HOSTS = new Set(['cdn-lostark.game.onstove.com', 'img.lostark.co.kr']);
 const LOA_PATH = /^\/armory\/\d{1,2}\/[A-F0-9]{64}\.(?:jpg|png)$/i, LOA_QUERY = /^(?:\?v=\d{1,20})?$/;
-/** 미래시 달력의 얼굴, 배너, 로고, 보스. 주소는 apps/mirae/games 가 만들고, 배너는 폭 640 으로 줄인 것만 */
-const MIRAE_PATHS: Record<string, RegExp> = {
-  'schaledb.com': /^\/images\/(?:student\/collection\/\d{1,6}\.webp|stage\/event_\d{1,6}\.webp|eventlogo\/\d{1,6}_(?:Kr|Jp)\.webp|raid\/icon\/Icon_\w{1,40}\.png)$/,
-  'raw.githubusercontent.com': /^\/ArknightsAssets\/ArknightsAssets2\/cn\/assets\/dyn\/arts\/charportraits\/char_\w{1,60}\.png$/,
-};
-const MIRAE_BANNER_HOSTS = new Set(['web.hycdn.cn', 'web-static.hg-cdn.com']);
-const MIRAE_BANNER = /^\/upload\/image\/\d{8}\/[a-f0-9]{32}\.(?:jpg|png)\?x-oss-process=image\/resize,w_640\/format,webp$/i;
+/**
+ * 미래시의 그림. 오는 곳은 게임마다 자료가 적어 옴 (apps/mirae/games 의 pics). 새 게임에 이 파일을 안 고치게
+ * - 자료는 우리 저장소가 만들고, 그 안의 일정 하나하나는 남의 표에서 옴. 그래서 폴더는 믿고 그림 주소는 그 폴더 안인지 봄
+ * - 안쪽 이름 (한 마디, .local, .internal, 숫자 주소) 은 폴더로 안 받음
+ */
+const miraeFolders = new Set<string>();
+/** 앱 장터의 게임 아이콘 */
+const APP_ICON = /^https:\/\/is\d-ssl\.mzstatic\.com\/image\/thumb\/[\w./%-]{1,400}\/128x128bb\.webp$/;
+export function allowMiraeFolders(folders: unknown[]): void {
+  miraeFolders.clear();
+  for (const f of folders.slice(0, 100)) {
+    if (typeof f !== 'string' || !/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,24}\/(?:[\w.~-]+\/)+$/.test(f) || /^https:\/\/[^/]*\.(?:local|internal|localhost|home|lan|arpa)\//.test(f)) continue;
+    if (new URL(f).toString() === f) miraeFolders.add(f);
+  }
+}
 /** 방 배경 (남의 게임 그림이라 저장소에 없음). 운영자가 <데이터 폴더>/scene/<이름>.webp 로 두면 /img/scene/<이름> 으로 서빙, 없으면 404 */
 export const IMG_SCENES = ['maple', 'icon-maple', 'icon-tft', 'icon-lol', 'icon-steam', 'icon-loa'];
 export const IMG_MAX_BYTES = 512 * 1024;
@@ -72,7 +81,7 @@ export function lookVariant(base: string, action: string | null, emotion: string
 const registry = new Map<string, string>();
 
 /** 넥슨 그림 URL 이 등록 조건에 맞으면 정규화한 문자열, 아니면 null */
-export function allowedImageUrl(raw: unknown): string | null {
+export function allowedImageUrl(raw: unknown, mirae = false): string | null {
   if (typeof raw !== 'string' || !raw || raw.length > URL_MAX) return null;
   let u: URL;
   try {
@@ -84,8 +93,7 @@ export function allowedImageUrl(raw: unknown): string | null {
   // 호스트마다 규칙이 따로: 넥슨은 호스트 일치, Data Dragon 은 ICON_PATH 네 경로 (쿼리 없음, 정규화된 경로로 판정)
   const okHost = u.hostname === IMG_ALLOWED_HOST || (u.hostname === IMG_ICON_HOST && !u.search && ICON_PATH.test(u.pathname))
     || (!u.search && Object.hasOwn(STEAM_PATHS, u.hostname) && STEAM_PATHS[u.hostname]!.test(u.pathname))
-    || (!u.search && Object.hasOwn(MIRAE_PATHS, u.hostname) && MIRAE_PATHS[u.hostname]!.test(u.pathname))
-    || (MIRAE_BANNER_HOSTS.has(u.hostname) && MIRAE_BANNER.test(u.pathname + u.search))
+    || (mirae && (APP_ICON.test(u.toString()) || [...miraeFolders].some((f) => u.toString().startsWith(f))))
     || (LOA_HOSTS.has(u.hostname) && LOA_PATH.test(u.pathname) && LOA_QUERY.test(u.search));
   if (!okHost) return null;
   u.hash = '';
@@ -99,7 +107,7 @@ const hashOf = (url: string) => crypto.createHash('sha256').update(url).digest('
  * 화면으로 나가는 값은 이 경로뿐 (넥슨 URL 은 안 나감)
  */
 export function registerImage(raw: unknown, kind: ImgKind): string | null {
-  const url = allowedImageUrl(raw);
+  const url = allowedImageUrl(raw, kind === 'mirae');
   if (!url) return null;
   const hash = hashOf(url);
   registry.delete(hash);
@@ -150,7 +158,7 @@ class ImgError extends Error {}
 /** 넥슨에서 그림 하나. 조건 위반은 ImgError */
 async function download(fetcher: ImgFetcher, url: string): Promise<{ bytes: Buffer; ext: string }> {
   // 등록부에 있는 URL 이라도 받기 직전에 다시 확인
-  if (allowedImageUrl(url) !== url) throw new ImgError('host');
+  if (allowedImageUrl(url, true) !== url) throw new ImgError('host');
   const res = await fetcher(url);
   try {
     if (res.status !== 200) throw new ImgError(`status ${res.status}`);

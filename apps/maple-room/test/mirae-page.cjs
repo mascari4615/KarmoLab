@@ -96,26 +96,27 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
       console.log('안 됨', t);
     }
   };
-  const open = async (d, w, today) => {
+  const open = async (d, w, today, hash = '') => {
     const c = await b.newContext({ viewport: { width: w, height: 844 } }),
       p = await c.newPage(),
       err = [];
     p.on('pageerror', (e) => err.push(e.message));
     p.on('console', (m) => m.type() === 'error' && !/502/.test(m.text()) && err.push(m.text()));
     await p.route('**/*', serve(d));
-    await p.goto(`http://x/mirae?today=${today}`);
+    await p.goto(`http://x/mirae?today=${today}${hash}`);
     return { p, c, err };
   };
   for (const [name, d] of [['게임 3', data(3)], ['게임 8', data(8)], ...(real ? [['진짜 자료', real]] : [])])
     for (const w of [320, 390, 820, 1080, 1440])
       for (const n of [0, 11, 60, 400])
+        for (const view of n > 60 ? ['list'] : ['list', 'cal'])
         jobs.push(async () => {
-          const { p, c, err } = await open(d, w, later(d, n)),
-            at = `${name} ${w}px ${n}일 뒤`;
+          const { p, c, err } = await open(d, w, later(d, n), '#' + view),
+            at = `${name} ${w}px ${n}일 뒤 ${view}`;
           // 못 받은 그림은 치워짐. 남아 있으면 아래 '깨진 그림' 에 걸림
           const clean = await p.waitForFunction(() => ![...document.images].some((i) => i.complete && !i.naturalWidth), null, { timeout: 5000 }).catch(() => null);
           const r = await p.evaluate((phone) => {
-            const cut = [...document.querySelectorAll('.card *, .bd *, .bar *, .mini *, #pane *')]
+            const cut = [...document.querySelectorAll('.card *, .bd *, .bar *, .mini *, .cg *, #pane *')]
               .filter(
                 (e) =>
                   e.offsetWidth &&
@@ -126,7 +127,7 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
               .map((e) => e.className + ':' + e.textContent.slice(0, 20));
             const box = (e) => e.getBoundingClientRect(),
               small = [...document.querySelectorAll('button, a')]
-                .filter((e) => phone && e.offsetWidth && !e.closest('.foot, .mg') && Math.min(box(e).height, box(e).width) < 44)
+                .filter((e) => phone && e.offsetWidth && !e.closest('.foot, .mg') && !(innerWidth < 360 && e.closest('.cg')) && Math.min(box(e).height, box(e).width) < 44)
                 .map((e) => e.textContent.slice(0, 12));
             const root = document.documentElement;
             const blank = [...document.querySelectorAll('.ti, .fn, .lt b, .nx b')].filter((e) => !e.textContent.trim()).length;
@@ -232,7 +233,7 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
           }
         };
         // 그림 위의 글자는 뺌 (밑을 어둡게 깔아 둠)
-        for (const e of document.querySelectorAll('.bb *, .low *, .cb *, .bar *, .mini *, h3 *')) {
+        for (const e of document.querySelectorAll('.bb *, .low *, .cb *, .bar *, .mini *, h3 *, .tb *, .fin *')) {
           if (e.closest('.art, .fi, .on, .past, :disabled') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
           const t = lum(getComputedStyle(e).color),
             b = back(e),
@@ -327,18 +328,48 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
     say(!/먼 이벤트/.test(await p.innerText('.days')), '픽업만 기억');
     await c.close();
   });
-  // 폰: 달력은 단추로 열고 날을 누르면 닫힘
+  // 큰 달력: 칸마다 그날의 것, 끝나는 날, 달 넘기기, 뒤로 가기, 기억
   jobs.push(async () => {
-    const { p, c } = await open(data(3), 390, D0),
-      seen = () => p.locator('#mini').isVisible();
-    say(!(await seen()), '폰은 달력이 접혀 있음');
-    await p.click('#calBtn');
-    say(await seen(), '단추로 달력이 열림');
-    await p.locator('.mg a').last().click();
-    say(!(await seen()), '날을 누르면 닫힘');
-    await p.click('#calBtn');
-    await p.keyboard.press('Escape');
-    say(!(await seen()), 'Esc 로 닫힘');
+    const { p, c } = await open(data(3), 1440, D0),
+      cell = (n) => p.locator(`.cd:not(.out):has(.cn:text-is("${n}"))`),
+      view = () => p.evaluate(() => document.body.dataset.view);
+    await p.click('[data-view="cal"]');
+    say((await view()) === 'cal' && /오늘 여는 이름/.test(await cell(5).innerText()), '오늘 칸에 오늘 여는 것');
+    say(/하는 중[\s\S]*홍길동/.test(await p.innerText('.month')), '앞 달에 시작해 아직 하는 것은 위에');
+    say(/홍길동[^끝]*끝/.test((await p.innerText('.cg')).replace(/\n/g, ' ')), '끝나는 날에 무엇이 끝나는지');
+    await cell(5).locator('.tl').first().click();
+    say(await p.locator('#pane.on').count(), '달력에서 상세');
+    await p.goBack();
+    await p.waitForFunction(() => !document.querySelector('#pane.on'), null, { timeout: 3000 }).catch(() => say(false, '달력 상세가 뒤로 가기로 닫힘'));
+    say((await view()) === 'cal', '상세를 닫아도 달력');
+    await p.click('[aria-label="다음 달"]');
+    say((await p.innerText('.month h2')) === '2월' && (await p.locator('.tl').count()), '다음 달');
+    await p.goBack();
+    await p.waitForFunction(() => document.body.dataset.view === 'list', null, { timeout: 3000 }).catch(() => say(false, '뒤로 가기로 목록'));
+    await p.goForward();
+    await p.goto(`http://x/mirae?today=${D0}`);
+    say((await view()) === 'cal', '고른 보기 기억');
+    await c.close();
+  });
+  // 폰의 큰 달력: 얼굴 하나, 누른 날은 아래에
+  jobs.push(async () => {
+    const { p, c } = await open(data(3), 390, D0);
+    await p.click('[data-view="cal"]');
+    say(!(await p.locator('.cd .tl').first().isVisible()) && /오늘 여는 이름/.test(await p.innerText('#picked')), '처음에는 오늘 것이 아래에');
+    await p.locator('.fd').first().click();
+    say(/끝/.test(await p.innerText('#picked')), '끝나는 날을 누르면 무엇이 끝나는지');
+    await p.locator('.th').last().click();
+    say(!/오늘 여는 이름/.test(await p.innerText('#picked')) && (await p.locator('#picked .bd').count()), '누른 날이 아래에');
+    await c.close();
+  });
+  jobs.push(async () => {
+    const d = data(3);
+    Object.values(d.games)[0].icon = '/img/face';
+    Object.values(d.games)[0].items[4].by = 'ai';
+    const { p, c } = await open(d, 1440, D0);
+    say((await p.locator('.gb img.gi').count()) === 1 && (await p.locator('.gb i.gi').count()) === 2, '게임 아이콘, 없으면 색 점');
+    await p.locator('.bd:has-text("커다란 상대")').first().click();
+    say(/AI 가 원문에서 옮겨 적음/.test(await p.innerText('#pane')), 'AI 가 적은 것은 그렇게 적음');
     await c.close();
   });
   // 오늘 연 것도 지금 하는 것. 끝이 서로 다르면 배너 위에 하나로 적지 않고 저마다

@@ -77,16 +77,13 @@ function start() {
     noon = (s) => (hour(s) >= 5 && hour(s) < 22 ? ' ' + clock(s) : ''),
     left = (x) => (x.end ? diff(lastDay(x.end), TODAY) : 99);
 
-  // Lucide swords, sparkles, radio, flag, sword (ISC). 그림이 없는 일정의 자리
-  const ICON = {
-    battle: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>',
-    version: '<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',
-    etc: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9c3.9 3.9 3.9 10.3 0 14.2"/><circle cx="12" cy="12" r="2"/>',
-    event: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>',
-    pickup: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  };
-  const icon = (k) => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] ?? ICON.event}</svg></span>`,
-    img = (src, cls = '') => `<img${cls && ` class="${cls}"`} src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
+  // Lucide calendar (ISC). 게임 아이콘도 없을 때만
+  const BLANK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg>';
+  const img = (src, cls = '') => `<img${cls && ` class="${cls}"`} src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
+  /** 게임 표시: 앱 아이콘, 못 받았으면 색 점 */
+  const mark = (g) => (GAMES[g].icon ? img(GAMES[g].icon, 'gi') : '<i class="gi"></i>'),
+    /** 일정의 작은 그림: 얼굴이나 보스, 배너, 없으면 그 게임의 아이콘 */
+    pic = (x) => `<span class="ic">${x.names[0]?.img || x.art || GAMES[x.g].icon ? img(x.names[0]?.img ?? x.art ?? GAMES[x.g].icon) : BLANK}</span>`;
   const nameless = (x) => x.note ?? '이름 확인 안 됨',
     said = (x) => x.names.map((n) => n.short ?? n.text).join(', ') || nameless(x),
     /** 버전과 함께 끝나는 것은 다음 버전 날로 셈 */
@@ -124,7 +121,7 @@ function start() {
   };
   /** 전투, 버전처럼 한 줄이면 되는 것 */
   const line = (x, when) =>
-    `<span class="ln">${(x.names[0]?.img ?? x.art) ? `<span class="ic">${img(x.names[0]?.img ?? x.art)}</span>` : icon(x.kind)}<span class="lt">${x.label ? `<small>${esc(x.label)}</small>` : ''}<b>${esc(said(x))}</b></span>${when ? `<span class="wh">${esc(when)}</span>` : ''}</span>`;
+    `<span class="ln">${pic(x)}<span class="lt">${x.label ? `<small>${esc(x.label)}</small>` : ''}<b>${esc(said(x))}</b></span>${when ? `<span class="wh">${esc(when)}</span>` : ''}</span>`;
   const heading = (L, when = () => '') =>
     L.map((x) => `<b class="ti">${esc(said(x))}${x.names.some((n) => n.again) ? '<i>복각</i>' : ''}${when(x) ? `<i class="wh">${esc(when(x))}</i>` : ''}</b>`).join('');
 
@@ -157,7 +154,7 @@ function start() {
     const soon = [...CELLS].flatMap(([d, m]) => [...m].filter(([q]) => q.replace('?', '') === g).map(([q, K]) => ({ d, K, f: q.endsWith('?') }))),
       next = soon.sort((a, b) => (a.d < b.d ? -1 : 1)).find((n) => people(n.K).length) ?? soon[0],
       then = next && people(next.K);
-    return `<button class="card" data-tone="${esc(v.tone)}" data-open="now/${esc(g)}">${poster(top ? [top] : [], who, solo) || '<span class="art bare"></span>'}<span class="gm">${esc(v.name)}</span>${same ? `<span class="dd${shut ? ' soon' : ''}">${esc(same)}</span>` : ''}<span class="cb">${lead ? heading([lead], each) : ''}${who.length && (!solo || !same) ? `<span class="fs">${who.map((n) => face(n, each(n.x))).join('')}</span>` : ''}${rest
+    return `<button class="card" data-tone="${esc(v.tone)}" data-open="now/${esc(g)}">${poster(top ? [top] : [], who, solo) || '<span class="art bare"></span>'}<span class="gm">${mark(g)}${esc(v.name)}</span>${same ? `<span class="dd${shut ? ' soon' : ''}">${esc(same)}</span>` : ''}<span class="cb">${lead ? heading([lead], each) : ''}${who.length && (!solo || !same) ? `<span class="fs">${who.map((n) => face(n, each(n.x))).join('')}</span>` : ''}${rest
       .slice(0, 3)
       .map((x) => line(x, dday(x) === same ? '' : dday(x)))
       .join('')}${rest.length > 3 ? `<span class="more">${rest.slice(3).map((x) => esc(said(x))).join(', ')}</span>` : ''}${
@@ -179,12 +176,12 @@ function start() {
       events = main.filter((x) => x.kind !== 'pickup'),
       small = L.filter(minor),
       art = poster([...events, ...main], who),
-      tag = `<span class="gm">${esc(v.short)}</span><span class="sr"> ${kd(d)} </span>`,
+      tag = `<span class="gm">${mark(g)}${esc(v.short)}</span><span class="sr"> ${kd(d)} </span>`,
       ends = new Set(main.map(until)),
       end = ends.size === 1 ? [...ends][0] : '',
       open = clock(L[0].start),
       cls = `bd${f ? ' f' : ''}${art ? ' has' : ''}`,
-      at = `data-tone="${esc(v.tone)}" data-open="${d}/${esc(g)}${f ? '?' : ''}"`,
+      at = `data-tone="${esc(v.tone)}" data-open="${d < TODAY ? 'now' : d}/${esc(g)}${f ? '?' : ''}"`,
       right = `${f ? `<span class="gu">${guess(L)}</span>` : ''}${open ? `<span class="wh">${open}</span>` : ''}`;
     // 그림 없는 것뿐이면 낮은 줄로
     if (!main.length)
@@ -201,7 +198,7 @@ function start() {
     const top = MONTH === monthOf(TODAY) ? TODAY : MONTH + '-01',
       from = add(top, -wday(top)),
       lastMonth = monthOf(DAYS.at(-1) ?? TODAY);
-    let h = `<div class="mh"><button data-m="${shift(MONTH, -1)}" aria-label="앞 달"${MONTH <= monthOf(TODAY) ? ' disabled' : ''}><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><b>${+MONTH.slice(5)}월</b><button data-m="${shift(MONTH, 1)}" aria-label="다음 달"${MONTH >= lastMonth ? ' disabled' : ''}><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="mg">`;
+    let h = `<div class="mh">${step(-1, MONTH <= monthOf(TODAY))}<b>${title(MONTH)}</b>${step(1, MONTH >= lastMonth)}</div><div class="mg">`;
     h += [...WD].map((w, i) => `<span class="mw ${['sun', '', '', '', '', '', 'sat'][i]}">${w}</span>`).join('');
     for (let d = from; monthOf(d) <= MONTH; d = add(d, 1)) {
       const c = CELLS.get(d),
@@ -210,13 +207,112 @@ function start() {
       else if (!c) h += `<span class="md ${hue(d)}${d === TODAY ? ' td' : ''}${d < TODAY ? ' past' : ''}">${n}</span>`;
       else {
         const L = [...c.values()].flat(),
-          src = people(L).find((n) => n.img)?.img ?? L.find((x) => x.art)?.art ?? L.find((x) => x.names[0]?.img)?.names[0].img;
+          src = people(L).find((n) => n.img)?.img ?? L.find((x) => x.art)?.art ?? L.find((x) => x.names[0]?.img)?.names[0].img ?? GAMES[L[0].g].icon;
         h += `<a class="md on ${hue(d)}${d === TODAY ? ' td' : ''}${L.every((x) => !x.sure) ? ' f' : ''}" href="#d${d}" data-tone="${esc(GAMES[L[0].g].tone)}" aria-label="${kd(d)}">${src ? img(src) : ''}<b>${n}</b><span class="dots">${[...new Set([...c.keys()].map((q) => q.replace('?', '')))].map((g) => `<i data-tone="${esc(GAMES[g].tone)}"></i>`).join('')}</span></a>`;
       }
     }
     box.innerHTML = h + '</div>';
   }
+  /** 달 이름. 올해가 아니면 해도 */
+  const title = (m) => `${m.slice(0, 4) === TODAY.slice(0, 4) ? '' : `${m.slice(0, 4)}년 `}${+m.slice(5)}월`;
+  /** 달력의 한 묶음: 배너나 얼굴, 이름, 끝나는 날 */
+  function tile(g, d, L) {
+    const f = !L[0].sure,
+      who = people(L),
+      events = L.filter((x) => x.kind === 'event' && x.art),
+      small = L.filter((x) => x.kind !== 'pickup' && !events.includes(x)),
+      art = events[0] ?? L.find((x) => x.art),
+      ends = new Set(L.map(until));
+    return `<button class="tl${f ? ' f' : ''}" data-tone="${esc(GAMES[g].tone)}" data-open="${d < TODAY ? 'now' : d}/${esc(g)}${f ? '?' : ''}"><span class="sr">${esc(GAMES[g].name)} ${kd(d)} </span>${art ? poster([art], []) : ''}<span class="tb">${who.some((n) => n.img) ? `<span class="tf">${who.filter((n) => n.img).map((n) => img(n.img)).join('')}</span>` : ''}${events.length || who.length ? `<b>${art ? '' : mark(g)}${esc(events.length ? events.map(said).join(', ') : who.map((n) => n.text).join(', '))}</b>` : ''}${small.map((x) => `<span class="ts">${pic(x)}<b>${esc(said(x))}</b></span>`).join('')}${f ? `<small>${guess(L)}</small>` : [...ends].some(Boolean) ? `<small>${esc([...ends].filter(Boolean).join(', '))}</small>` : ''}</span></button>`;
+  }
+  /** 큰 달력. PC 는 칸 안에 배너와 얼굴, 폰은 얼굴 하나만 두고 누른 날을 아래에 폄 */
+  function month() {
+    const all = [...RUN.values()].flat().concat([...CELLS.values()].flatMap((m) => [...m.values()].flat()));
+    const by = (BY = new Map(CELLS)); // 이미 시작해 아직 하는 것도 시작한 날에
+    for (const [g, L] of RUN)
+      for (const x of L)
+        if (x.d < TODAY) {
+          const m = by.get(x.d) ?? by.set(x.d, new Map()).get(x.d);
+          m.set(g, [...(m.get(g) ?? []), x]);
+        }
+    const ends = (ENDS = new Map());
+    for (const x of all)
+      if (x.sure && x.end) {
+        const m = ends.get(lastDay(x.end)) ?? ends.set(lastDay(x.end), new Map()).get(lastDay(x.end));
+        m.set(x.g, new Set([...(m.get(x.g) ?? []), x]));
+      }
+    const start = MONTH + '-01',
+      lastMonth = monthOf(DAYS.at(-1) ?? TODAY);
+    // 이 달 전에 시작해 이 달에도 하는 것은 칸이 없어 위에
+    const from = MONTH === monthOf(TODAY) ? TODAY : start,
+      going = [...by]
+        .filter(([d]) => monthOf(d) < MONTH)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .flatMap(([d, m]) => [...m].map(([q, L]) => [q, d, L.filter((x) => x.sure && (x.end ? lastDay(x.end) >= from : x.endText && MONTH === monthOf(TODAY)))]))
+        .filter(([, , L]) => L.length);
+    let h = `<div class="mh">${step(-1, MONTH <= monthOf(TODAY))}<h2>${title(MONTH)}</h2>${step(1, MONTH >= lastMonth)}</div>${going.length ? `<h3 class="gt">하는 중</h3><div class="go">${going.map(([q, d, L]) => tile(q, d, L)).join('')}</div>` : ''}<div class="cg"><div class="cw" aria-hidden="true">${[...WD].map((w, i) => `<span class="${['sun', '', '', '', '', '', 'sat'][i]}">${w}</span>`).join('')}</div>`;
+    const seen = [...by.keys()].filter((d) => monthOf(d) === MONTH).sort();
+    if (monthOf(PICKED) !== MONTH || !(by.has(PICKED) || ends.has(PICKED))) PICKED = seen.find((d) => d >= TODAY) ?? seen.at(-1) ?? '';
+    // 다 지난 주는 뺌. 아직 하는 것이 시작한 주는 둠
+    const since = seen[0] && seen[0] < TODAY ? seen[0] : MONTH === monthOf(TODAY) ? TODAY : start;
+    for (let w = add(since, -wday(since)); monthOf(w) <= MONTH; w = add(w, 7)) {
+      h += '<div class="cr">';
+      for (let i = 0; i < 7; i++) {
+        const d = add(w, i),
+          c = by.get(d),
+          out = monthOf(d) !== MONTH,
+          fin = !out && ends.get(d);
+        h += `<div class="cd ${hue(d)}${out ? ' out' : ''}${d === TODAY ? ' td' : ''}${d < TODAY ? ' past' : ''}${c && !out ? ' on' : ''}"><span class="cn">${+d.slice(8)}</span>${
+          c && !out
+            ? `${thumb(d, c)}${[...c].map(([q, L]) => tile(q.replace('?', ''), d, L)).join('')}`
+            : ''
+        }${fin ? `<span class="fin">${ending_(fin)}</span>` : ''}${fin && !c ? `<button class="fd" data-day="${d}" aria-label="${kd(d)} 끝나는 것">끝</button>` : ''}</div>`;
+      }
+      h += '</div>';
+    }
+    return h + '</div><div id="picked" class="days"></div>';
+  }
+  /** 그날 끝나는 것: 픽업은 얼굴로 묶고 나머지는 이름 */
+  const ending_ = (m) =>
+    [...m]
+      .map(([, S]) => {
+        const who = [...S].filter((x) => x.kind === 'pickup'),
+          rest = [...S].filter((x) => x.kind !== 'pickup');
+        return `${rest.map((x) => `<span>${pic(x)}<b>${esc(said(x))}</b> 끝</span>`).join('')}${who.length ? `<span>${who.map(pic).join('')}<b>${who.length > 1 ? '' : esc(said(who[0]))}</b> 끝</span>` : ''}`;
+      })
+      .join('');
+  const step = (n, end) =>
+    `<button data-m="${shift(MONTH, n)}" aria-label="${n < 0 ? '앞' : '다음'} 달"${end ? ' disabled' : ''}><svg viewBox="0 0 24 24"><path d="${n < 0 ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}"/></svg></button>`;
+  /** 폰 달력의 칸: 얼굴 하나와 게임 아이콘 */
+  const thumb = (d, c) => {
+    const L = [...c.values()].flat(),
+      src = people(L).find((n) => n.img)?.img ?? L.find((x) => x.art)?.art ?? L.find((x) => x.names[0]?.img)?.names[0].img ?? GAMES[L[0].g].icon;
+    return `<button class="th${L.every((x) => !x.sure) ? ' f' : ''}" data-day="${d}" data-tone="${esc(GAMES[L[0].g].tone)}" aria-label="${kd(d)}" aria-pressed="${d === PICKED}">${src ? img(src) : ''}<span class="dots">${[...new Set([...c.keys()].map((q) => q.replace('?', '')))].map(mark).join('')}</span></button>`;
+  };
+  /** 폰 달력에서 누른 날 */
+  function picked() {
+    const box = $('#picked');
+    if (!box) return;
+    for (const b of document.querySelectorAll('.th, .fd')) b.setAttribute('aria-pressed', b.dataset.day === PICKED);
+    const fin = ENDS.get(PICKED);
+    box.innerHTML = `${BY.has(PICKED) ? section(PICKED, BY) : ''}${fin ? `<div class="fin">${BY.has(PICKED) ? '' : `<b class="fh">${kd(PICKED)}</b>`}${ending_(fin)}</div>` : ''}`;
+  }
+  const section = (d, from = CELLS) => {
+    const n = diff(d, TODAY),
+      maybe = [...from.get(d).keys()].every((q) => q.endsWith('?')); // 이날의 것이 모두 예측
+    return `<section class="day${n ? '' : ' today'}${maybe ? ' maybe' : ''}" id="d${d}"><h3 class="${hue(d)}"><b>${+d.slice(8)}</b><span>${WD[wday(d)]}</span><small>${n > 0 ? `D-${n}${maybe ? '쯤' : ''}` : n ? '하는 중' : '오늘'}</small></h3><div class="in">${[...from.get(d)].map(([q, L]) => bundle(q.replace('?', ''), d, L)).join('')}</div></section>`;
+  };
+  /** 보는 법은 주소 끝에. 뒤로 가기로 앞에 보던 것으로 */
+  const FIRST = store.get('view') === 'cal' ? 'cal' : 'list', // 주소에 없을 때. 열 때 한 번만 읽어야 뒤로 가기로 처음 보던 것이 나옴
+    wanted = () => ({ '#cal': 'cal', '#list': 'list' })[location.hash] ?? FIRST;
+  let VIEW,
+    BY,
+    ENDS,
+    PICKED = '';
   function draw() {
+    VIEW = wanted();
+    document.body.dataset.view = VIEW;
+    for (const b of document.querySelectorAll('[data-view]:not(body)')) b.setAttribute('aria-pressed', b.dataset.view === VIEW);
     const live = ITEMS.filter((x) => !off.has(x.g) && (!only || x.kind === 'pickup'));
     CELLS = new Map();
     RUN = new Map();
@@ -230,31 +326,35 @@ function start() {
       if (x.sure && x.kind !== 'version' && (x.d < TODAY || (x.d === TODAY && ms(x.start) <= T)) && !over(x)) (RUN.get(x.g) ?? RUN.set(x.g, []).get(x.g)).push(x);
     }
     DAYS = [...CELLS.keys()].sort();
-    MONTH = monthOf(TODAY);
+    if (VIEW === 'list' || !MONTH || MONTH > monthOf(DAYS.at(-1) ?? TODAY)) MONTH = monthOf(TODAY);
     const all = Object.keys(GAMES),
       late = Object.groupBy(
         all.filter((g) => !off.has(g) && age(g) > 3),
         (g) => (GAMES[g].ok ? `${kd(day(GAMES[g].ok))} 뒤로 새 일정 확인 못 함` : '아직 일정을 못 받음'),
       );
     $('#games').innerHTML = all
-      .map((g) => `<button type="button" class="chip gb" data-tone="${esc(GAMES[g].tone)}" data-g="${esc(g)}" aria-pressed="${!off.has(g)}" aria-label="${esc(GAMES[g].name)} 보이기" title="${esc(GAMES[g].name)}"><i></i>${esc(GAMES[g].short)}</button>`)
+      .map((g) => `<button type="button" class="chip gb" data-tone="${esc(GAMES[g].tone)}" data-g="${esc(g)}" aria-pressed="${!off.has(g)}" aria-label="${esc(GAMES[g].name)} 보이기" title="${esc(GAMES[g].name)}">${mark(g)}<span>${esc(GAMES[g].short)}</span></button>`)
       .join('');
     $('#only').setAttribute('aria-pressed', only);
     let h = all.every((g) => off.has(g)) ? '<p class="old">켜진 게임 없음</p>' : '';
     for (const [t, L] of Object.entries(late))
       h += `<p class="old">${L.length === all.length ? '' : L.map((g) => esc(GAMES[g].short)).join(', ') + ': '}${t}</p>`;
+    const foot = `<p class="foot">비공식 팬 정리. 게임 이름, 캐릭터 이름, 그림의 권리는 각 회사에 있음. ${kd(day(DATA.at))} ${clock(DATA.at)}에 받음</p>`;
+    if (VIEW === 'cal') {
+      $('#cal').innerHTML = `${h}<section class="month" id="month">${month()}</section>${foot}`;
+      picked();
+      return;
+    }
     const cards = all.map(nowCard).join('');
     if (cards) h += `<section class="now" aria-label="지금 하는 것">${cards}</section>`;
     h += '<div class="body"><nav id="mini" class="mini" aria-label="달력"></nav><div class="days">';
     let m = '';
     for (const d of DAYS) {
       if (monthOf(d) !== m) h += `<h2 class="mo" id="m${(m = monthOf(d))}">${+m.slice(5)}월</h2>`;
-      const n = diff(d, TODAY),
-        maybe = [...CELLS.get(d).keys()].every((q) => q.endsWith('?')); // 이날의 것이 모두 예측
-      h += `<section class="day${n ? '' : ' today'}${maybe ? ' maybe' : ''}" id="d${d}"><h3 class="${hue(d)}"><b>${+d.slice(8)}</b><span>${WD[wday(d)]}</span><small>${n ? `D-${n}${maybe ? '쯤' : ''}` : '오늘'}</small></h3><div class="in">${[...CELLS.get(d)].map(([q, L]) => bundle(q.replace('?', ''), d, L)).join('')}</div></section>`;
+      h += section(d);
     }
     if (!DAYS.length) h += '<p class="old">앞으로 알려진 일정 없음</p>';
-    h += `<p class="foot">비공식 팬 정리. 게임 이름, 캐릭터 이름, 그림의 권리는 각 회사에 있음. ${kd(day(DATA.at))} ${clock(DATA.at)}에 받음</p></div></div>`;
+    h += `${foot}</div></div>`;
     $('#cal').innerHTML = h;
     mini();
     spy();
@@ -350,6 +450,7 @@ function start() {
     const src = L.find((x) => x.src)?.src,
       note = (f.length ? f : L).find((x) => x.names.length && x.note)?.note;
     if (!why.length) why.push(note ?? (src ? '공식 공지' : G.basis));
+    if (L.some((x) => x.by === 'ai')) why.push('AI 가 원문에서 옮겨 적음');
     h += `<section><h3>${f.length ? '예측 근거' : '확정'}</h3>${why.map((t) => `<p>${esc(t)}</p>`).join('')}${src ? `<a class="src" href="${link(src)}" target="_blank" rel="noopener">${leads.length ? `${esc(G.leadName)} 공지 보기` : '원문 보기'}</a>` : ''}</section><section><a class="src" href="${link(G.home)}" target="_blank" rel="noopener">한국 공지 목록</a></section>`;
     PANE.innerHTML = h;
     PANE.classList.add('on');
@@ -365,6 +466,7 @@ function start() {
   }
   addEventListener('popstate', (e) => {
     closing = false;
+    if (wanted() !== VIEW) draw();
     pane(e.state?.k);
   });
   document.addEventListener('click', (e) => {
@@ -379,22 +481,34 @@ function start() {
     const a = e.target.closest('a[href^="#d"]');
     if (a) {
       e.preventDefault();
-      $('#calBtn').setAttribute('aria-expanded', 'false');
       document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ block: 'start' });
       return;
     }
     const m = e.target.closest('.mh [data-m]');
     if (m) {
       MONTH = m.dataset.m;
-      mini();
+      if (VIEW === 'cal') {
+        $('#month').innerHTML = month();
+        picked();
+        $(`.mh [data-m]:not(:disabled)[aria-label="${m.getAttribute('aria-label')}"]`)?.focus({ preventScroll: true });
+      } else mini();
       return;
     }
-    if (e.target.closest('#calBtn')) {
-      const b = $('#calBtn');
-      b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+    const view = e.target.closest('button[data-view]');
+    if (view) {
+      if (view.dataset.view === VIEW) return;
+      store.set('view', view.dataset.view);
+      history.pushState(null, '', '#' + view.dataset.view);
+      draw();
+      scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
-    if (!e.target.closest('#mini')) $('#calBtn').setAttribute('aria-expanded', 'false');
+    const cell = e.target.closest('[data-day]');
+    if (cell) {
+      PICKED = cell.dataset.day;
+      picked();
+      return;
+    }
     if (e.target.closest('#only')) {
       only = !only;
       store.set('only', only ? '1' : '');
@@ -412,12 +526,11 @@ function start() {
     if (shown() && !e.target.closest('#pane')) shut();
   });
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    $('#calBtn').setAttribute('aria-expanded', 'false');
-    if (shown()) shut();
+    if (e.key === 'Escape' && shown()) shut();
   });
   /** 읽고 있는 날의 달을 옆 달력에 */
   function spy() {
+    if (VIEW !== 'list') return;
     let m = monthOf(TODAY);
     for (const e of document.querySelectorAll('.day')) {
       if (e.getBoundingClientRect().top > innerHeight * 0.4) break;

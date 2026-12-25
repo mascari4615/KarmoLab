@@ -19,6 +19,8 @@ export default {
   basis: '한국 게임 데이터에 등록된 날짜',
   rule: 'recent',
   leadName: '중국',
+  app: 1473903308,
+  pics: [`${PIC}/`, 'https://web.hycdn.cn/upload/image/'],
   async read(get, now) {
     const table = async (s, n) => {
         const t = await get.json(`${TABLE}/${s}/gamedata/excel/${n}_table.json`);

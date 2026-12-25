@@ -25,7 +25,7 @@ test('한 게임이 못 받거나 손 입력이 틀려도 나머지는 나가고
     'b/game.mjs': `export default { ${base}, read: async () => { throw Object.assign(new Error('접속 실패'), { net: true }); } };`,
     'b/records.json': `{"items":[${item.replaceAll("'", '"').replace(/(\w+):/g, '"$1":')}],"ahead":[]}`,
     'c/game.mjs': reads,
-    'c/hand.mjs': `export const items = [{ id: 'a', start: '2027-1-13' }];`,
+    'c/hand.json': `{ "items": [{ "id": "a", "start": "2027-1-13" }] }`,
   });
   const { data, changed } = await run({ live: null, now: NOW, dir });
   assert.deepEqual(changed, ['a', 'c']);
@@ -45,13 +45,17 @@ test('한 게임이 못 받거나 손 입력이 틀려도 나머지는 나가고
 
 test('원본을 읽을 수 없는 게임은 손으로 적은 것만으로 나온다', async () => {
   const dir = world({
-    'a/game.mjs': `export default { ${base} };`,
-    'a/hand.mjs': `export const items = [{ id: 'x', kind: 'pickup', names: ['가나다'], start: '2027-01-14', end: '2027-01-28', src: 'https://a.example/1' }];`,
+    'a/game.json': JSON.stringify({ name: '가', short: '가', tone: 'blue', home: 'https://a.example', basis: '표' }),
+    'a/hand.json': JSON.stringify({
+      items: [{ id: 'x', kind: 'pickup', names: ['가나다'], start: '2027-01-14', end: '2027-01-28', src: 'https://a.example/1', quote: '1월 14일', why: '까닭', by: 'ai' }],
+    }),
   });
   const { data, changed } = await run({ live: null, now: NOW, dir });
   assert.deepEqual(changed, []);
   assert.deepEqual([data.games.a.items[0].names, data.games.a.items[0].sure, data.todo], [[{ text: '가나다' }], true, []]);
   assert.equal(data.games.a.ok, data.at);
+  const [x] = data.games.a.items;
+  assert.deepEqual([x.by, x.quote, x.why], ['ai', undefined, undefined], '근거 문장과 까닭은 화면으로 안 나감');
 });
 
 test('못 받은 실행은 원본을 읽을 때만 나오는 손볼 것만 이어받는다. 고친 손 입력이나 멈춰 둔 게임을 또 알리지 않는다', async () => {
