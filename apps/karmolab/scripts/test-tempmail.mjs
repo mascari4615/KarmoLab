@@ -49,6 +49,20 @@ await esbuild.build({
 });
 const M = await import(pathToFileURL(outfile).href);
 
+// ── 못 물은 것과 사라진 것 ────────────────────────────────────────────────────
+{
+  const realFetch = globalThis.fetch;
+  const box = { address: 'a@example.com', name: 'a', token: 't', expiresAt: Date.now() + 60000 };
+  const answers = async (fake) => {
+    globalThis.fetch = fake;
+    return M.readBox(box);
+  };
+  eq(await answers(async () => { throw new TypeError('끊김'); }), 'unreachable', '회선이 끊긴 것은 사라진 것이 아니다');
+  eq(await answers(async () => new Response('', { status: 502 })), 'unreachable', '서버 오류도 사라진 것이 아니다');
+  eq(await answers(async () => new Response('{}', { status: 404 })), null, '404 는 사라진 것');
+  globalThis.fetch = realFetch;
+}
+
 // ── ① 확인 코드 ──────────────────────────────────────────────────────────────
 
 eq(M.codeIn('인증번호는 123456 입니다'), '123456', '여섯 자리 숫자를 집는다');

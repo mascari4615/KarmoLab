@@ -96,6 +96,12 @@ else {
   if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, Buffer.from(card.dataUrl.split(',')[1], 'base64'));
 }
 
+// ④ 단추를 실제로 누름 → 어떻게 됐는지 알림으로 말함
+await page.click('.tool-card-btn');
+const readToast = () => page.evaluate(() => document.querySelector('#statusToast.visible')?.textContent || '');
+const said = await untilRead(page, readToast, (text) => /내려받았습니다|공유했습니다/.test(text));
+if (!/내려받았습니다|공유했습니다/.test(said)) problems.push(`그림으로 저장을 눌렀는데 알림이 없다: "${said}"`);
+
 /* ★ 한 번 더 확인하고 말한다 (2026-08-12). 이 검사는 배포 직후에 도는데, 그 사이 **다음
  *   배포가 자산을 갈아 끼우면** 이름에 해시가 붙은 조각이 잠깐 404 가 된다. 제품이 깨진 게
  *   아니라 사이트가 교체 중인 순간을 잰 것이다(실측: perf.<해시>.js 가 그렇게 빨갰고,
@@ -113,4 +119,4 @@ if (problems.length) {
   console.error('❌ 결과 카드\n  - ' + problems.join('\n  - '));
   process.exit(1);
 }
-console.log(`✅ 결과 카드. 값 넣기 전엔 단추 없음, 답 나오면 붙음, 카드에 ${card.headline} + ${card.rows}줄`);
+console.log(`✅ 결과 카드. 값 넣기 전엔 단추 없음, 답 나오면 붙음, 카드에 ${card.headline} + ${card.rows}줄, 저장하면 "${said}"`);

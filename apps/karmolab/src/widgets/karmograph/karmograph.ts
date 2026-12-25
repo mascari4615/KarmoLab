@@ -881,13 +881,37 @@ import {
       grip.className = 'km-sheet-grip';
       grip.dataset.km = 'sheet-grip';
       grip.title = t('karmograph.sheetGrip.label');
-      grip.onclick = () => root.classList.toggle('is-sheet-up');
+      grip.onclick = () => {
+        if (root.classList.contains('is-sheet-up')) root.classList.remove('is-sheet-up');
+        else raiseSheet();
+      };
       sideEl.appendChild(grip);
     }
+    const onPhone = (): boolean => window.matchMedia('(max-width: 720px)').matches;
     function raiseSheet(): void {
-      if (!window.matchMedia('(max-width: 720px)').matches) return;
+      if (!onPhone()) return;
       root.classList.add('is-sheet-up');
       keepPickedCardVisible();
+    }
+
+    /** 고른 것이 판 안에서 차지한 자리. 카드, 여러 장, 선 (이름표가 있으면 이름표) */
+    function pickedRect(): { x: number; y: number; w: number; h: number } | null {
+      if (!canvas) return null;
+      if (selectedId) return canvas.nodeScreenRect(selectedId);
+      if (selectedMany.length > 1) {
+        const boxes = selectedMany.map((id) => canvas?.nodeScreenRect(id)).filter((b) => !!b);
+        if (boxes.length === 0) return null;
+        const x = Math.min(...boxes.map((b) => b.x));
+        const y = Math.min(...boxes.map((b) => b.y));
+        return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+      }
+      if (!selectedEdgeId) return null;
+      const of = `[data-edge-id="${CSS.escape(selectedEdgeId)}"]`;
+      const el = canvasEl.querySelector(`.ck-edge-label${of}`) ?? canvasEl.querySelector(`.ck-edge${of}`);
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      const at = canvasEl.getBoundingClientRect();
+      return { x: box.left - at.left, y: box.top - at.top, w: box.width, h: box.height };
     }
 
     /**
@@ -909,13 +933,13 @@ import {
        그래서 잠깐 동안(≈0.6초) 되풀이해 재고, 가림이 사라지면 스스로 멈춘다.
        자리가 언제 잡히든 결과가 같아진다. 내 기계와 CI 가 갈리던 이유가 이것이었다. */
     function keepPickedCardVisible(): void {
-      if (!canvas || !selectedId) { root.dataset.kmPan = 'no-selection'; return; }
+      if (!canvas || !(selectedId || selectedEdgeId || selectedMany.length > 1)) { root.dataset.kmPan = 'no-selection'; return; }
       const margin = 12;
       const deadline = performance.now() + 600;
       let moved = 0;
       const step = (): void => {
-        if (!canvas || !selectedId) return;
-        const rect = canvas.nodeScreenRect(selectedId);
+        if (!canvas) return;
+        const rect = pickedRect();
         const sheet = sideEl.getBoundingClientRect();
         if (!rect || sheet.height <= 0) {
           if (performance.now() < deadline) { requestAnimationFrame(step); return; }
@@ -931,7 +955,8 @@ import {
            사람 눈에는 173px 이 그대로 가려져 있었다. 판 위끝을 더해 창 기준으로 맞춘다. */
         const canvasRect = canvasEl.getBoundingClientRect();
         const sheetTop = canvasRect.bottom - sheet.height;
-        const over = canvasRect.top + rect.y + rect.h + margin - sheetTop;
+        // 시트 위 빈자리보다 큰 것은 윗머리까지만. 다 밀면 이름 쪽이 판 위로 나감
+        const over = Math.min(canvasRect.top + rect.y + rect.h + margin - sheetTop, rect.y - margin);
         if (over <= 1) {
           /* 검사가 재는 값과 여기서 재는 값이 갈리면 원인을 못 찾는다. **내가 무엇을 보고
              그만뒀는지** 그대로 남긴다 (카드 아래끝, 내가 셈한 시트 위끝). */
@@ -946,7 +971,8 @@ import {
            `animate=true` 는 그 자리로 미끄러져 가라는 예약이다. 이 되풀이는 프레임마다
            다시 부르므로, 매번 예약이 새로 걸려 **한 발짝도 못 가고 제자리**였다
            (실측: 밀었다고 적힌 합계 709px, 실제 이동 0). 되풀이가 곧 부드러움을 맡는다. */
-        canvas.fitToWorldRect({ x: view.x, y: view.y + over / scale, w: view.w, h: view.h }, 0, false);
+        canvas.fitToWorldRect({ x: view.x, y: view.y + over / scale, w: view.w, h: view.h }, 0, false, Math.max(2, scale));
+        placeInline();
         moved += over;
         if (performance.now() < deadline) requestAnimationFrame(step);
         else root.dataset.kmPan = `panned(${Math.round(moved)}), 시간초과`;
@@ -1576,7 +1602,8 @@ import {
         selectedId = nodeId;
         sideMode = 'node';
         renderSide();
-        canvas?.fitToNodes([nodeId], 220);
+        // 폰은 판 폭이 양옆 여백 440 보다 좁음. 그대로 주면 배율이 바닥 (10%) 으로 떨어져 카드가 점이 됨
+        canvas?.fitToNodes([nodeId], Math.min(220, canvasEl.clientWidth / 4, canvasEl.clientHeight / 4));
       },
       persist: () => persistStructure(),
       refresh: () => renderSide(),
@@ -2083,7 +2110,7 @@ import {
     }
 
     function renderSideBody(): void {
-      if (selectedId || selectedEdgeId) raiseSheet();
+      if (selectedId || selectedEdgeId || selectedMany.length > 1) raiseSheet();
       if (sideMode === 'groups') {
         renderGroupsPanel(panelCtx);
         return;
@@ -2651,6 +2678,7 @@ import {
         canvasEl.classList.remove('km-linking');
       }
       selectedId = nodeId;
+      selectedEdgeId = null;
       // 판 전체를 보는 칸(거르기, 관계망, 표...)은 안 뺏는다. 규칙은 `ui-state.ts` 한 곳에 (KL-271 R6).
       const sel1 = { nodes: 1, edge: false };
       if (shouldSwitch(sideMode, sel1)) sideMode = panelFor(sel1);
@@ -2676,16 +2704,18 @@ import {
       edgeKinds: edgeDefsNow(),
       // 판 색은 앱 테마에서 읽어 온다. 안 그러면 밝은 테마에서 판만 까만 채로 남는다.
       theme: themeFromCss(canvasEl),
-      onNodeClick: (id) => handleNodeClick(id),
+      onNodeClick: (id, ev) => { handleNodeClick(id); armSecondTap(ev, id, null); },
       onBackgroundClick: () => {
         // 폰: 빈 곳을 누르면 시트가 내려간다. 고를 것을 놓았으니 그림을 다시 크게 보고 싶은 것이다
         // (손잡이를 다시 찾아 누르게 하면 한 동작이 두 동작이 된다).
-        root.classList.remove('is-sheet-up');
         selectedMany = [];
         selectedId = null;
+        selectedEdgeId = null;
         linkingFrom = null;
         canvasEl.classList.remove('km-linking');
         renderSide();
+        // 다 그린 뒤에 내림. 빈 판이면 renderSide 가 시트를 도로 올려, 두 번 두드림의 둘째를 시트가 가로챔
+        root.classList.remove('is-sheet-up');
         syncFocus();
       },
       onBackgroundDoubleClick: (world) => spawnNodeAt(world.x, world.y, ''),
@@ -2706,13 +2736,14 @@ import {
       },
       // 선을 휘거나 이름표를 옮긴 뒤. 캔버스가 spec 을 고쳤으니 저장만 하면 된다.
       onEdgeChanged: () => persistStructure(),
-      onEdgeClick: (edgeId) => {
+      onEdgeClick: (edgeId, ev) => {
         selectedEdgeId = edgeId;
         selectedId = null;
         selectedMany = [];
         canvas?.setSelectedNodes([]);
         sideMode = 'edge';
         renderSide();
+        armSecondTap(ev, null, edgeId);
       },
       onGroupChanged: () => persistStructure(),
       onSelectMany: (ids) => {
@@ -3141,6 +3172,7 @@ import {
     q<HTMLButtonElement>('storage').onclick = () => {
       sideMode = 'storage';
       renderSide();
+      raiseSheet();
     };
 
     /**
@@ -3292,6 +3324,7 @@ import {
     q<HTMLButtonElement>('from-text').onclick = () => {
       sideMode = 'text';
       renderSide();
+      raiseSheet();   // 폰: 접힌 시트 안에 열리면 눌러도 아무 일 없어 보임
     };
 
     // ⋯ 더 보기 서랍. 자주 안 쓰는 것은 여기로 넣어 툴바가 캔버스를 잡아먹지 않게 한다.
@@ -3567,6 +3600,25 @@ import {
        카드 두 번 누르기는 여태 **아무 일도 안 하던 자리**라 관례대로 이름 고치기에 준다
        (파고들기는 예전부터 패널의 제 단추가 맡고 있어 뺏을 것이 없다). */
     let inlineEl: HTMLInputElement | null = null;
+    /** 이름칸을 카드 자리에 맞춤. 열 때, 그리고 시트를 피해 판을 민 뒤 */
+    function placeInline(): void {
+      const el = inlineEl;
+      const box = el && canvas?.nodeScreenRect(el.dataset.nodeId ?? '');
+      if (!el || !box) return;
+      // ★ `nodeScreenRect` 는 **캔버스 안쪽 좌표** (화면 좌표 아님). 화면 좌표로 알고 빼면
+      //   편집칸이 카드 위쪽 엉뚱한 자리에 뜸 (실측 2026-08-12: 130px 어긋남)
+      /* ★ 칸은 **판 안**에. 카드가 화면 가장자리에 걸칠 때 그 자리 그대로 두면
+         칸의 시작이 화면 밖으로 나감 (실측 2026-08-14: 왼쪽 -40px. 글자를 치는데 앞이 안 보임) */
+      const w = Math.min(Math.round(box.w), Math.max(80, canvasEl.clientWidth - 8));
+      const h = Math.round(box.h);
+      const left = Math.min(Math.max(4, Math.round(box.x)), Math.max(4, canvasEl.clientWidth - w - 4));
+      const top = Math.min(Math.max(4, Math.round(box.y)), Math.max(4, canvasEl.clientHeight - h - 4));
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+      el.style.fontSize = `${Math.max(11, Math.round(13 * (canvas?.getScale() || 1)))}px`;
+    }
     function closeInline(save: boolean): void {
       const el = inlineEl;
       if (!el) return;
@@ -3589,29 +3641,16 @@ import {
     function openInline(nodeId: string): void {
       if (!canvas || readOnly) return;
       const node = spec.nodes.find((n) => n.id === nodeId);
-      const box = canvas.nodeScreenRect(nodeId);
-      if (!node || !box) return;
+      if (!node || !canvas.nodeScreenRect(nodeId)) return;
       closeInline(false);
-      // ★ `nodeScreenRect` 는 **캔버스 안쪽 좌표**다(화면 좌표 아님). 화면 좌표로 알고 빼면
-      //   편집칸이 카드 위쪽 엉뚱한 자리에 뜬다(실측 2026-08-12: 130px 어긋났다).
       const el = document.createElement('input');
       el.type = 'text';
       el.className = 'km-inline';
       el.dataset.nodeId = nodeId;
       el.value = node.label;
-      /* ★ 칸은 **판 안**에 있어야 한다. 카드가 화면 가장자리에 걸치면 그 자리 그대로 두었을 때
-         칸의 시작이 화면 밖으로 나갔다(실측 2026-08-14: 왼쪽 -40px. 글자를 치는데 앞이 안 보인다). */
-      const w = Math.min(Math.round(box.w), Math.max(80, canvasEl.clientWidth - 8));
-      const h = Math.round(box.h);
-      const left = Math.min(Math.max(4, Math.round(box.x)), Math.max(4, canvasEl.clientWidth - w - 4));
-      const top = Math.min(Math.max(4, Math.round(box.y)), Math.max(4, canvasEl.clientHeight - h - 4));
-      el.style.left = `${left}px`;
-      el.style.top = `${top}px`;
-      el.style.width = `${w}px`;
-      el.style.height = `${h}px`;
-      el.style.fontSize = `${Math.max(11, Math.round(13 * (canvas.getScale() || 1)))}px`;
       canvasEl.appendChild(el);
       inlineEl = el;
+      placeInline();
       el.focus();
       el.select();
       el.onkeydown = (ev) => {
@@ -3636,6 +3675,37 @@ import {
       }, true);
     }
     Toolbox.onDispose?.(() => closeInline(false));
+
+    /**
+     * 폰: 카드나 선을 두드리면 시트가 그 자리로 올라오거나 판이 밀려, 둘째 두드림 밑에 다른 것이 와 있음
+     * - 실측: 아래쪽 카드를 두 번 두드리면 시트 안 칸이 눌리거나, 밀려난 빈 자리에 새 카드가 생김
+     * - 같은 자리에 곧바로 온 둘째 두드림은 첫째가 고른 것의 몫. 카드면 이름 고치기
+     * - 500ms 는 브라우저가 두 번 두드림 (dblclick) 으로 쳐 주는 끝. 더 짧으면 그 틈에 새 카드가 생김
+     */
+    interface Tap { nodeId: string | null; edgeId: string | null; x: number; y: number; at: number }
+    let firstTap: Tap | null = null;
+    let strayTap: Tap | null = null;
+    function armSecondTap(ev: MouseEvent, nodeId: string | null, edgeId: string | null): void {
+      firstTap = onPhone() ? { nodeId, edgeId, x: ev.clientX, y: ev.clientY, at: ev.timeStamp } : null;
+    }
+    root.addEventListener('pointerdown', (ev) => {
+      const tap = firstTap;
+      firstTap = null;
+      strayTap = null;
+      if (!tap || ev.timeStamp - tap.at > 500 || Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) > 24) return;
+      const own = tap.nodeId ? `.ck-node[data-id="${CSS.escape(tap.nodeId)}"]` : `svg [data-edge-id="${CSS.escape(tap.edgeId ?? '')}"]`;
+      if ((ev.target as Element).closest(own)) return;
+      strayTap = tap;
+      ev.stopPropagation();
+    }, true);
+    for (const evName of ['mousedown', 'click', 'dblclick'] as const) {
+      root.addEventListener(evName, (ev) => {
+        if (!strayTap || ev.detail === 0) return;   // 0 = 자판이나 코드가 누른 것
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (evName === 'click' && strayTap.nodeId) openInline(strayTap.nodeId);
+      }, true);
+    }
 
     /* 배율 줄. 휠, 핀치를 모르는 사람에게도 확대, 축소가 **보이는 자리**에 있어야 한다
        (레퍼런스 캔버스 도구들이 하나같이 구석에 이 줄을 두는 이유다). 숫자를 누르면 100% 로. */
@@ -3685,17 +3755,52 @@ import {
       canvas.fitView();
       showZoom();
     };
+    /**
+     * 폰: 판이 낮아지거나 (주소창, 글자판, 뒤늦게 낀 안내 띠) 시트가 자라 **새로 덮인 만큼만** 밀기
+     * - 전에 재던 시트 윗선에 이미 걸쳐 있었으면 사람이 그리 옮겨 둔 것. 안 건드림
+     * - 판을 쥐고 있는 동안에는 손을 뗄 때까지 미룸
+     */
+    let boardHeld = false;
+    let lastSheetLine = 0;
+    const holdBoard = (): void => { boardHeld = true; };
+    let lineHeldAt: { x: number; y: number } | null = null;
+    const releaseBoard = (): void => { boardHeld = false; lineHeldAt = null; };
+    canvasEl.addEventListener('pointerdown', holdBoard, true);
+    /* 선을 끌어 가면 시트를 내림. 상대 카드가 시트 밑이면 그 자리에 놓아도 시트에 놓은 것이라,
+       잇는 대신 그 카드 위에 새 카드가 생김 */
+    canvasEl.addEventListener('pointerdown', (ev) => {
+      const onLine = (ev.target as Element).closest('.ck-link-handle, .ck-edge-end');
+      lineHeldAt = onLine ? { x: ev.clientX, y: ev.clientY } : null;
+    }, true);
+    canvasEl.addEventListener('pointermove', (ev) => {
+      if (!lineHeldAt || Math.hypot(ev.clientX - lineHeldAt.x, ev.clientY - lineHeldAt.y) < 12) return;
+      lineHeldAt = null;
+      root.classList.remove('is-sheet-up');
+    });
+    window.addEventListener('pointerup', releaseBoard);
+    window.addEventListener('pointercancel', releaseBoard);
+    const keepAfterResize = (): void => {
+      if (boardHeld) { queueRefit(); return; }
+      const before = lastSheetLine;
+      lastSheetLine = canvasEl.clientHeight - sideEl.offsetHeight;
+      if (lastSheetLine >= before || !onPhone() || !root.classList.contains('is-sheet-up')) return;
+      const rect = pickedRect();
+      if (rect && rect.y + rect.h <= before + 1) keepPickedCardVisible();
+    };
     const queueRefit = (): void => {
       if (refitTimer) clearTimeout(refitTimer);
-      refitTimer = setTimeout(refitIfNeeded, 120);
+      refitTimer = setTimeout(() => { keepAfterResize(); refitIfNeeded(); }, 120);
     };
     const refitObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(queueRefit) : null;
     refitObserver?.observe(canvasEl);
+    refitObserver?.observe(sideEl);
     window.addEventListener('orientationchange', queueRefit);
     Toolbox.onDispose?.(() => {
       if (refitTimer) clearTimeout(refitTimer);
       refitObserver?.disconnect();
       window.removeEventListener('orientationchange', queueRefit);
+      window.removeEventListener('pointerup', releaseBoard);
+      window.removeEventListener('pointercancel', releaseBoard);
     });
     /* 휠, 핀치, 전체 보기로 바뀐 배율도 따라 적어야 한다. 숫자가 거짓이면 없느니만 못하다.
        시계로 계속 물어보는 대신 **배율이 바뀔 만한 동작 뒤에** 한 번씩 읽는다. */
@@ -4125,6 +4230,7 @@ import {
       }
       sideMode = 'stamps';
       renderSide();
+      raiseSheet();
     };
 
     q<HTMLButtonElement>('canvas-out').onclick = () => {
