@@ -19,6 +19,14 @@ run_worker_first = ["/api/*"]
 name = "AIR"
 class_name = "AirRoom"
 
+[[durable_objects.bindings]]
+name = "KEYS"
+class_name = "KeyBox"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AirRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["KeyBox"]
