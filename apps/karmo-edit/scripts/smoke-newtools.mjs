@@ -16,7 +16,7 @@
  */
 import { chromium } from 'playwright';
 import { serveRepo } from '../../karmolab/scripts/lib/serve-static.mjs';
-import { untilRead } from '../../karmolab/scripts/lib/settle.mjs';
+import { untilRead, untilSettled } from '../../karmolab/scripts/lib/settle.mjs';
 import { WAIT } from '../../karmolab/scripts/lib/waits.mjs';
 
 const frozen = process.env.URL ? null : await serveRepo();
@@ -115,7 +115,8 @@ await page.waitForFunction(() => document.querySelector('#cuCanvas')?.width > 0)
  * 늘 실패하는, 뜻이 없는 자리였다(실측으로 걸렸다).
  */
 const PROBE = { fx: 0.15, fy: 0.5 }; // 왼쪽 = 파란 바탕
-const box = await page.locator('#cuCanvas').boundingBox();
+/* 사진이 들어온 직후에는 판이 밀림. 옛 좌표를 누르면 다른 자리가 칠해짐 */
+const box = await untilSettled(page, () => page.locator('#cuCanvas').boundingBox());
 const px = box.x + box.width * PROBE.fx;
 const py = box.y + box.height * PROBE.fy;
 await page.mouse.move(px, py);
