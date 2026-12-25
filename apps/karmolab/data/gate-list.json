@@ -172,6 +172,8 @@
         "src/widgets/arcade/loader.ts",
         "scripts/daily/hold-today.mjs",
         "scripts/daily/hold-today.test.mjs",
+        "scripts/daily/lib-table.mjs",
+        "scripts/daily/order.test.mjs",
         "data/daily/**",
         "../../.github/workflows/pages-deploy.yml"
       ]
