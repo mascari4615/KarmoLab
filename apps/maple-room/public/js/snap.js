@@ -1,5 +1,5 @@
 // 기간 화면을 그림 한 장으로 저장 (디스코드에 붙이기 좋은 가로 PNG). 화면에 이미 그린 글과 그림을 그대로 읽어 canvas 에 옮김 (서버 0)
-// - 친구 칸 (.u-line) 과 큰 숫자 넷 (.u-best 또는 .w-tops) 만. 「나」 표시는 빼고 저장
+// - 친구 칸 (.u-line, 해는 .yr-fr) 과 큰 숫자 넷 (.u-best 또는 .w-tops) 만. 「나」 표시는 빼고 저장
 import { $, state } from './core.js';
 
 const W = 1600, PAD = 48, TOP = 150, PANEL = 560, FOOT = 190, GAP = 4;
@@ -56,7 +56,7 @@ function person(c, li, x, y, w, h, first, field) {
 
 /** 그림을 그려 canvas 로. 친구 칸이 없으면 null */
 export async function snapshot(root) {
-  const line = root.querySelector('.u-line'), list = [...(line?.children ?? [])];
+  const line = root.querySelector('.u-line,.yr-fr'), list = [...(line?.children ?? [])];
   if (!list.length) return null;
   await document.fonts?.ready;
   const stats = [...root.querySelectorAll('.u-best>div,.w-tops>li')].slice(0, 4), rows = list.length > 7 ? 2 : 1, cols = Math.ceil(list.length / rows), lead = line.classList.contains('lead');

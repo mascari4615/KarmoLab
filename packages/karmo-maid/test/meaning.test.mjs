@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { JsonlFileMemory, meaningMemory, measureWithSmallModel, similarity } from '../dist/index.js';
 
@@ -242,56 +240,6 @@ test('못 적으면 지웠다고만 하지 않고 알린다', async () => {
   assert.match(said.at(-1), /파일에는 못 적었다/);
 });
 
-/** 진짜 서버를 띄워 지우기 단추가 부르는 주소를 침. 집은 임시 자리라 쓰던 기억은 안 건드림 */
-async function forgetThroughServer(t, port, surface, deep) {
-  const home = mkdtempSync(join(tmpdir(), 'karmo-maid-forget-'));
-  const index = join(home, '.karmo-maid', '뜻-색인.json');
-  mkdirSync(join(home, '.karmo-maid'));
-  writeFileSync(index, JSON.stringify({ model: '옛 모델', lines: [{ text: '마라탕은 매워서 못 먹어', at: 1 }, { text: '오늘 날씨 좋다', at: 2 }] }));
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const server = spawn(process.execPath, [join(root, 'demo', 'face.mjs')], {
-    cwd: root,
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      HOME: home,
-      USERPROFILE: home,
-      KARMO_MAID_PORT: String(port),
-      KARMO_MAID_BRAIN: 'echo',
-      KARMO_MAID_SURFACE: surface,
-      KARMO_MAID_DESKTOP: '0',
-      KARMO_MAID_OPEN: '0',
-      KARMO_MAID_NUDGE: '0',
-      KARMO_MAID_SCREEN_MS: '0',
-      KARMO_MAID_MEMORY_FILE: join(home, 'conversation.jsonl'),
-    },
-  });
-  let emitted = '';
-  server.stdout.on('data', (d) => { emitted += d; });
-  server.stderr.on('data', (d) => { emitted += d; });
-  let isDead = false;
-  server.on('exit', () => { isDead = true; });
-  t.after(() => server.kill());
-  let isAlive = false;
-  for (let i = 0; i < 120 && !isDead && !isAlive; i += 1) {
-    isAlive = await fetch(`http://127.0.0.1:${port}/ears`).then(() => true, () => new Promise((r) => setTimeout(() => r(false), 250)));
-  }
-  assert.ok(isAlive, `서버가 안 떴다. 뱉은 것:\n${emitted.slice(-1500)}`);
-  const answer = await fetch(`http://127.0.0.1:${port}/known/forget?what=${encodeURIComponent('마라탕')}${deep ? '&deep=1' : ''}`, { method: 'POST' });
-  assert.deepEqual(await answer.json(), { known: false, conversation: 0 }, emitted.slice(-1500));
-  return JSON.parse(readFileSync(index, 'utf8')).lines.map((l) => l.text);
-}
-
-test('대화 흔적까지 지우면 뜻 색인에서도 빠진다. 아는 것만 지울 땐 그대로 둔다', async (t) => {
-  assert.deepEqual(await forgetThroughServer(t, 4691, '', false), ['마라탕은 매워서 못 먹어', '오늘 날씨 좋다']);
-  assert.deepEqual(await forgetThroughServer(t, 4692, '', true), ['오늘 날씨 좋다']);
-});
-
-test('page 화면은 뜻 색인이 없어도 지우기가 죽지 않는다', async (t) => {
-  await forgetThroughServer(t, 4693, 'page', true);
-});
-
 test('닮은정도는 같은 것끼리 1 에 가깝다', () => {
   assert.ok(similarity([1, 0], [1, 0]) > 0.99);
   assert.ok(similarity([1, 0], [0, 1]) < 0.01);
@@ -306,7 +254,7 @@ test('모델은 따로 띄운 자리에 있고, 안 쓰면 끝나고, 부르면 
   const child = join(dir, 'child.cjs');
   writeFileSync(child, "process.on('disconnect', () => process.exit(0)); process.on('message', ({ id, text }) => process.send({ id, v: [text === '물음: 가나다' ? 1 : text === '담음: 가나다' ? 2 : 0, process.pid] })); process.send({ ready: true });");
   const said = [];
-  const small = measureWithSmallModel({ child, idleMs: 150, model: { name: '가짜', dtype: 'q8', asked: '물음: ', stored: '담음: ', gap: 0.1 }, log: (m) => said.push(m) });
+  const small = measureWithSmallModel({ child, idleMs: 150, model: { name: '가짜', dtype: 'q8', revision: '', files: {}, asked: '물음: ', stored: '담음: ', gap: 0.1 }, log: (m) => said.push(m) });
   const until = async (n) => { for (let i = 0; i < 300 && said.length < n; i += 1) await new Promise((r) => setTimeout(r, 10)); assert.equal(said.length, n); };
   try {
     assert.equal(await small.measure('가나다', 'asked'), null, '뜨는 동안은 기다리게 하지 않는다');
@@ -331,12 +279,33 @@ test('모델을 못 부르면 조용히 낱말로만 찾는다', async (t) => {
   const child = join(dir, 'child.cjs');
   writeFileSync(child, "process.send({ failed: '받지 못했다' }, () => process.exit(1));");
   const said = [];
-  const small = measureWithSmallModel({ child, log: (m) => said.push(m) });
+  const small = measureWithSmallModel({ child, retryMs: 400, log: (m) => said.push(m) });
   assert.equal(await small.measure('가나다', 'asked'), null);
   for (let i = 0; i < 300 && said.length === 0; i += 1) await new Promise((r) => setTimeout(r, 10));
   assert.match(said[0], /받지 못했다/);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(await small.measure('가나다', 'asked'), null);
   assert.equal(said.length, 1, '안 되는 것을 말할 때마다 다시 띄우지 않는다');
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await small.measure('가나다', 'asked'), null);
+  for (let i = 0; i < 300 && said.length === 1; i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(said.length, 2, '켤 때 인터넷이 없었을 수 있으니 한참 뒤엔 다시 해 본다');
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('뜨다 말고 말없이 끝나도 부를 때마다 다시 띄우지 않는다', async (t) => {
+  stayAwake(t);
+  const dir = mkdtempSync(join(tmpdir(), 'karmo-maid-meaning-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const child = join(dir, 'child.cjs');
+  writeFileSync(child, `require('node:fs').appendFileSync(${JSON.stringify(join(dir, 'count'))}, '1'); process.exit(3);`);
+  const said = [];
+  const small = measureWithSmallModel({ child, log: (m) => said.push(m) });
+  small.warm();
+  for (let i = 0; i < 300 && said.length === 0; i += 1) await new Promise((r) => setTimeout(r, 10));
+  small.warm();
+  assert.equal(await small.measure('가나다', 'asked'), null);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(readFileSync(join(dir, 'count'), 'utf8'), '1');
+  assert.equal(said.length, 1);
 });

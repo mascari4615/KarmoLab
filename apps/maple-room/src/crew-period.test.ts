@@ -123,7 +123,11 @@ describe('지난 기록', () => {
     fs.writeFileSync(file, '{깨짐');
     const error = console.error;
     console.error = () => {};
-    try { assert.equal(h.record(CODE, [lolMember([game('2', at('2026-11-05'))])]), 0); } finally { console.error = error; }
+    // 옮기지 못한 달이 있으면 거슬러 받은 판을 멤버에 그대로 둠
+    const held = lolMember([game('2', at('2026-11-05'))]);
+    held.lol!.old = { since: '2025-01-01', to: 0, start: 0, more: false, todo: [], games: [game('1', at('2026-11-01'))] };
+    try { assert.equal(h.record(CODE, [held]), 0); } finally { console.error = error; }
+    assert.deepEqual([held.lol!.old?.games.length, held.lol!.from], [1, undefined]);
     assert.equal(fs.readFileSync(file, 'utf8'), '{깨짐');
   });
 

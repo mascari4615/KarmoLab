@@ -1,5 +1,5 @@
 /**
- * Dash 환경 변수 칸의 키를 재시작 없이 읽기, 방 만들기 잠금 값. 키는 전부 시험용 가짜
+ * Dash 키 방의 키를 재시작 없이 읽기, 방 만들기 잠금 값. 키는 전부 시험용 가짜
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -36,7 +36,7 @@ afterEach(() => {
   forgetMachineKeys();
 });
 
-describe('Dash 환경 변수 칸의 키', () => {
+describe('Dash 키 방의 키', () => {
   it('Riot: 넣고, 바꾸고, 지우면 재시작 없이 따라가고 로그에 값이 없다', async () => {
     const store = new MapleRoomStore(new NexonMapleClient(undefined), path.join(tmp(), 's.json'));
     const keys = keeper();
