@@ -68,6 +68,11 @@ export function kstDayNumber(at: Date = new Date()): number {
 export function kstDayKey(at: Date = new Date()): string {
   return new Date(at.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
+/** `kstDayKey` 가 적은 날의 정오. 날짜가 없거나 틀리면 지금 */
+export function kstNoon(day: string | undefined): Date {
+  const at = new Date(`${day}T12:00:00+09:00`);
+  return Number.isNaN(at.getTime()) ? new Date() : at;
+}
 /** 오늘 문제 번호 (1부터). 사람에게 보이는 번호이자 공유 글에 박히는 값 */
 export function puzzleNumber(at: Date = new Date()): number {
   return kstDayNumber(at) - EPOCH_DAY_NUMBER + 1;

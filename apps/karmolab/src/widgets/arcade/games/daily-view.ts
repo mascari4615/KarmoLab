@@ -10,7 +10,7 @@
 import { t } from '../../../lib/i18n';
 import type { GameView } from '../views';
 import {
-  answerOf, describeRow, gridPuzzleOf, hasGridMode, hasListMode, hasSilhouetteMode, kstDayKey, listQuestionOf, puzzleNumber, suggest, findItem, topicOn,
+  answerOf, describeRow, gridPuzzleOf, hasGridMode, hasListMode, hasSilhouetteMode, kstDayKey, kstNoon, listQuestionOf, puzzleNumber, suggest, findItem, topicOn,
   type DailyItem, type DailyTopic
 } from './daily-engine';
 import { MODE_ATTR, MODE_SILHOUETTE, MODE_LIST, MODE_GRID, TRIES_ATTR, TRIES_SILHOUETTE, GRID_TRIES, type DailyMode, type DailyState, type DailyAction } from './daily';
@@ -57,9 +57,14 @@ export const dailyView: GameView<DailyState, DailyAction> = {
     let topics: TopicRow[] = [];
     let picked: TopicRow | null = null;
     let mode: DailyMode = MODE_ATTR;
+    /** 첫 화면에서 고른 주제의 표. 손님 창에서는 방장이 고른 것과 무관 */
     let topic: DailyTopic | null = null;
     /** `topic` 이 어느 날 (KST) 표인가 */
     let topicDay = '';
+    /** 이름을 찾는 표. 판에 실린 주제의, 판이 시작된 날 것 */
+    let table: DailyTopic | null = null;
+    let tableFor = { topicId: '', day: '' };
+    let tableComing = false;
     let loading = false;
     /** 격자판에서 지금 채우려는 칸 */
     let cellAt: [number, number] | null = null;
@@ -104,21 +109,52 @@ export const dailyView: GameView<DailyState, DailyAction> = {
         box.appendChild(b);
       }
     }
+    /** 표 파일. 못 받으면 null */
+    async function fetchTopic(id: string): Promise<DailyTopic | null> {
+      const got = await fetch('/apps/karmolab/data/daily/' + encodeURIComponent(id) + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      return got && Array.isArray(got.items) ? got : null;
+    }
+    /** `tableFor` 의 표를 받음. 받는 중이면 그대로 두고, 실패했으면 부를 때 다시 */
+    async function loadTable(): Promise<void> {
+      if (tableComing) return;
+      tableComing = true;
+      const want = tableFor;
+      const got = await fetchTopic(want.topicId);
+      /* 받는 동안 새 판이 다른 표를 부르거나, 방장이 다른 게임으로 갈아 화면이 없어짐 */
+      if (tableFor !== want || !input.isConnected) return;
+      tableComing = false;
+      if (!got) {
+        $('acDyLine').textContent = t('arcade.daily.loadFail');
+        return;
+      }
+      table = topicOn(got, kstNoon(want.day));
+      if ($('acDyLine').textContent === t('arcade.daily.loading')) $('acDyLine').textContent = '';
+      /* 표가 오기 전에 친 글자의 자동완성 */
+      input.dispatchEvent(new Event('input'));
+    }
+    /** 방장은 방금 고른 표를 그대로, 손님은 여기서 받음 */
+    function useTableOf(s: DailyState): void {
+      if (tableFor.topicId === s.topicId && tableFor.day === s.day) return;
+      tableFor = { topicId: s.topicId, day: s.day };
+      tableComing = false;
+      table = topic?.id === s.topicId && topicDay === kstDayKey(kstNoon(s.day)) ? topic : null;
+      if (!table) void loadTable();
+    }
     async function loadTopic(): Promise<void> {
       const want = picked;
       if (!want) return;
       loading = true;
       $('acDyMsg').textContent = t('arcade.daily.loading');
-      const got = await fetch('/apps/karmolab/data/daily/' + want.id + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const got = await fetchTopic(want.id);
       /* 받는 동안 다른 주제를 골랐으면 버림. 고른 쪽이 따로 받는 중 */
       if (!el.isConnected || picked !== want) return;
       loading = false;
-      if (!got || !Array.isArray(got.items)) {
+      if (!got) {
         $('acDyMsg').textContent = t('arcade.daily.loadFail');
         return;
       }
       const now = new Date();
-      topic = topicOn(got as DailyTopic, now);
+      topic = topicOn(got, now);
       topicDay = kstDayKey(now);
       $('acDyMsg').textContent = '';
       paintModes();
@@ -155,7 +191,7 @@ export const dailyView: GameView<DailyState, DailyAction> = {
           $('acDyMsg').textContent = t('arcade.daily.noMode');
           return;
         }
-        act({ kind: 'load', mode, topicId: topic.id, title: topic.title, fields: topic.fields, question: q });
+        act({ kind: 'load', mode, topicId: topic.id, day: kstDayKey(now), title: topic.title, fields: topic.fields, question: q });
         return;
       }
       if (mode === MODE_GRID) {
@@ -164,21 +200,21 @@ export const dailyView: GameView<DailyState, DailyAction> = {
           $('acDyMsg').textContent = t('arcade.daily.noMode');
           return;
         }
-        act({ kind: 'load', mode, topicId: topic.id, title: topic.title, fields: topic.fields, grid: g });
+        act({ kind: 'load', mode, topicId: topic.id, day: kstDayKey(now), title: topic.title, fields: topic.fields, grid: g });
         return;
       }
-      act({ kind: 'load', mode, topicId: topic.id, title: topic.title, fields: topic.fields, answer: answerOf(topic, now, mode === MODE_SILHOUETTE ? 'silhouette' : '') });
+      act({ kind: 'load', mode, topicId: topic.id, day: kstDayKey(now), title: topic.title, fields: topic.fields, answer: answerOf(topic, now, mode === MODE_SILHOUETTE ? 'silhouette' : '') });
     };
 
     /* 자동완성. 첫 자음만 쳐도 찾아짐 */
     const input = $<HTMLInputElement>('acDyIn');
     input.addEventListener('input', () => {
       const box = $('acDySug');
-      if (!topic || !input.value.trim()) {
+      if (!table || !input.value.trim()) {
         box.innerHTML = '';
         return;
       }
-      const rows = suggest(topic.items, input.value, { limit: 6 });
+      const rows = suggest(table.items, input.value, { limit: 6 });
       box.innerHTML = rows.map((r) => '<button type="button" class="ac-dysugb">' + esc(r.name) + '</button>').join('');
       box.querySelectorAll<HTMLButtonElement>('.ac-dysugb').forEach((b) => {
         b.onclick = () => {
@@ -191,9 +227,15 @@ export const dailyView: GameView<DailyState, DailyAction> = {
     $('acDyForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const raw = input.value.trim();
-      if (!raw || !topic) return;
+      if (!raw) return;
+      if (!table) {
+        /* 답을 쥐고 있다 나중에 보내지 않음. 그사이 고른 칸이나 판이 바뀔 수 있음 */
+        $('acDyLine').textContent = t('arcade.daily.loading');
+        void loadTable();
+        return;
+      }
       $('acDySug').innerHTML = '';
-      const item = findItem(topic.items, raw);
+      const item = findItem(table.items, raw);
       if (!item) {
         $('acDyLine').textContent = t('arcade.daily.unknown', { name: raw });
         return;
@@ -279,6 +321,7 @@ export const dailyView: GameView<DailyState, DailyAction> = {
       }
       $('acDyPick').hidden = true;
       $('acDyPlay').hidden = false;
+      useTableOf(s);
       if (!started) {
         started = true;
         currentMode = s.mode;
@@ -298,7 +341,7 @@ export const dailyView: GameView<DailyState, DailyAction> = {
         drawnRows = stamp;
         const max = s.mode === MODE_SILHOUETTE ? TRIES_SILHOUETTE : s.mode === MODE_GRID ? GRID_TRIES : TRIES_ATTR;
         if (s.mode !== MODE_LIST) {
-          $('acDyHead').textContent = t('arcade.daily.head', { title: s.title, n: String(puzzleNumber()), used: String(lane.tries), max: String(max) });
+          $('acDyHead').textContent = t('arcade.daily.head', { title: s.title, n: String(puzzleNumber(kstNoon(s.day))), used: String(lane.tries), max: String(max) });
         }
         $('acDyLine').textContent = lane.won
           ? t('arcade.daily.won', { n: String(lane.tries) })

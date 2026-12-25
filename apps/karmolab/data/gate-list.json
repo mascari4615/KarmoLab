@@ -167,6 +167,7 @@
     {
       "name": "test:daily-table",
       "watch": [
+        "src/widgets/arcade/games/daily.ts",
         "src/widgets/arcade/games/daily-engine.ts",
         "src/widgets/arcade/games/daily-view.ts",
         "src/widgets/arcade/loader.ts",

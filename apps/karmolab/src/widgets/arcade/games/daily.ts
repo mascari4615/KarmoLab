@@ -42,6 +42,8 @@ export interface DailyLane {
 export interface DailyState {
   mode: DailyMode;
   topicId: string;
+  /** 문제의 날짜 (KST, `kstDayKey`). 자정 무렵 손님의 오늘은 다를 수 있음. 옛 판의 방장이 보낸 상태에는 없음 */
+  day: string;
   title: string;
   fields: DailyField[];
   /** 속성, 실루엣의 정답. **답 쥔 자리 없이 모두에게 감춘다** (`redact`) */
@@ -53,7 +55,7 @@ export interface DailyState {
   lanes: DailyLane[];
 }
 export type DailyAction =
-  | { kind: 'load'; mode: DailyMode; topicId: string; title: string; fields: DailyField[]; answer?: DailyItem; question?: ListQuestion; grid?: GridPuzzle }
+  | { kind: 'load'; mode: DailyMode; topicId: string; day?: string; title: string; fields: DailyField[]; answer?: DailyItem; question?: ListQuestion; grid?: GridPuzzle }
   | { kind: 'guess'; item: DailyItem }
   | { kind: 'name'; name: string }
   | { kind: 'place'; row: number; col: number; name: string };
@@ -80,7 +82,7 @@ export const daily: GameDef<DailyState, DailyAction> = {
   realtime: true,
 
   init(ctx: GameCtx): DailyState {
-    return { mode: MODE_ATTR, topicId: '', title: '', fields: [], answer: null, question: null, grid: null, endsAt: 0, lanes: ctx.seats.map(() => emptyLane()) };
+    return { mode: MODE_ATTR, topicId: '', day: '', title: '', fields: [], answer: null, question: null, grid: null, endsAt: 0, lanes: ctx.seats.map(() => emptyLane()) };
   },
 
   /** 정답은 아무에게도 안 보낸다. 전부대기와 격자판의 답 목록도 */
@@ -113,6 +115,7 @@ export const daily: GameDef<DailyState, DailyAction> = {
       return {
         mode,
         topicId: a.topicId,
+        day: typeof a.day === 'string' ? a.day : '',
         title: String(a.title ?? ''),
         fields,
         answer: mode === MODE_ATTR || mode === MODE_SILHOUETTE ? (a.answer as DailyItem) : null,
