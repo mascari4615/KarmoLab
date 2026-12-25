@@ -18,7 +18,7 @@ npm run typecheck
 
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
-| `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503. 운영은 Dash 환경 변수 칸의 값이 먼저, 없으면 배포가 넣은 값 (아래 배포 절의 키) |
+| `NEXON_API_KEY` | 없음 | 넥슨 오픈 API 키. 없으면 조회만, 추가와 갱신은 503. 운영은 Dash 키 방, Mois2 칸의 값이 먼저, 없으면 배포가 넣은 값 (아래 배포 절의 키) |
 | `MAPLE_ROOM_DATA` | `./data` | 저장 폴더 (git 제외). `maple-room-state.json` 방, `nexon-budget.json` 그날 넥슨 호출 수, `maple-room-votes.json` 친구 투표, `maple-room-social.json` 응원, 예측, 개인 목표, 내기, 희귀도 표본, `archive/` 정리된 방 보관 (30일 뒤 완전 삭제), `history/<방>/<달>.json` 지난 판과 스팀 날짜 기록 (줄이지 않음, 정리된 방과 방에서 뺀 친구의 것은 30일 뒤 삭제), `access/` 접근 로그 (30일), `img-cache/` 넥슨 그림 대리 캐시 (7일, 64MB) |
 | `MAPLE_ROOM_IP_SECRET` | 없음 | IP 가명 열쇠의 비밀 (32자 이상, 배포 값은 64자 16진). 없거나 짧으면 프로세스 메모리 무작위 값과 경고 한 줄 (멈추지 않음, 재시작하면 IP 별 상한이 비워짐) |
 | `NODE_ENV` | 없음 | `production` 이면 라이엇 ID 추가와 롤토체스 방 만들기를 소유자만으로 잠금 (`src/owner-secret.ts`). 소유자 값은 서버가 첫 실행 때 만들어 저장 폴더 `owner-secret.txt` 에 둠. 사람이 정하는 값이 아님 |
@@ -52,7 +52,7 @@ npm run typecheck
 - 배포: `apps/maple-room/**` 이 main 에 오르면 `.github/workflows/deploy-maple-room.yml` 이 시험 (ubuntu) 뒤 MOIS2 러너에서 checkout, `npm ci --omit=dev`, 환경변수 다시 쓰기, 재시작, `/healthz` 확인. 손으로는 `gh workflow run deploy-maple-room.yml -R Mascari4615/KarmoLab`
 - 스위치: 저장소 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 가 `true` 일 때만 MOIS2 에 올림. 선택 변수 `MAPLE_ROOM_CREATES_PER_DAY`, `MAPLE_ROOM_DAILY_BUDGET`, `MAPLE_ROOM_MAX_ROOMS`
 - 비밀: 저장소 secret `MAPLE_ROOM_IP_SECRET` (IP 가명, 비면 배포 경고). `NEXON_API_KEY` 는 Dash 로 옮기는 동안만 남은 예비. 배포가 서비스 레지스트리 `AppEnvironmentExtra` 에 쓰고 값은 출력하지 않음
-- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY`, `RIOT_LOL_API_KEY`, `STEAM_API_KEY`, `LOSTARK_API_KEY` 는 Dash 머신 방, Mois2, 환경 변수 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
+- 키 (`src/api-keys.ts`): `NEXON_API_KEY`, `RIOT_API_KEY`, `RIOT_LOL_API_KEY`, `STEAM_API_KEY`, `LOSTARK_API_KEY` 는 Dash 키 방, Mois2 칸에서 넣고 바꾸고 지움. 서버가 기계 범위 환경 변수를 15초마다 다시 읽어 재시작 없이 바꿈
   - 서비스 로그에 `NEXON_API_KEY: Dash 값`, `배포 값`, `키 없음` 중 하나만 남음 (값은 안 남김). 못 읽은 때는 쓰던 키를 유지
   - Riot 은 Dash 값만 씀. 넥슨만 Dash 값이 없거나 넥슨이 그 값을 거절하면 (`OPENAPI00005`) 배포 값으로 돌아감. 옮기기가 끝나면 `DEPLOY_FALLBACK`, 워크플로의 `NEXON_API_KEY`, `src/api-keys.test.ts` 의 넥슨 배포 값 시험 둘을 같이 지움
   - 기계 범위 환경 변수라 그 PC 의 다른 프로그램도 평문으로 읽을 수 있음
@@ -629,7 +629,7 @@ LP 방식 게임 (TFT 등) 은 점수가 오르내림 (비단조). 연속 성장
 
 | 이름 | 기본 | 뜻 |
 | --- | --- | --- |
-| `RIOT_API_KEY` | 없음 | Riot 키. 있으면 TFT 가 열림. 운영은 Dash 환경 변수 칸의 값만 (위 배포 절의 키). 값은 로그와 응답 어디에도 안 나감. 키가 만료되면 (401, 403) 사용자에게는 `no_key` (503) |
+| `RIOT_API_KEY` | 없음 | Riot 키. 있으면 TFT 가 열림. 운영은 Dash 키 방, Mois2 칸의 값만 (위 배포 절의 키). 값은 로그와 응답 어디에도 안 나감. 키가 만료되면 (401, 403) 사용자에게는 `no_key` (503) |
 | `RIOT_DAILY_CAP` | `10000` | 하루 Riot 호출 상한. 넥슨 예산 (900) 과 완전히 따로. 파일 `riot-budget.json` (저장 폴더) 에 그날 쓴 수 |
 | `TFT_FIXTURES` | 없음 | `1` 이면 가짜 원본 (`games/tft-fake-source.ts`). 시험 서버 전용, 운영에서 켜지 말 것. 이 값이 있으면 `RIOT_API_KEY` 보다 우선 |
 

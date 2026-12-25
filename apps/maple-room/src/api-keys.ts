@@ -1,6 +1,6 @@
 /**
  * 게임 API 키 (NEXON_API_KEY, RIOT_API_KEY = 롤토체스, RIOT_LOL_API_KEY = 롤, STEAM_API_KEY, LOSTARK_API_KEY) 를 읽는 한 자리
- * - 운영 (Windows, NODE_ENV=production): Dash 머신 방, Mois2, 환경 변수 칸이 쓰는 기계 범위 환경 변수를 직접 읽음.
+ * - 운영 (Windows, NODE_ENV=production): Dash 키 방, Mois2 칸이 쓰는 기계 범위 환경 변수를 직접 읽음.
  *   서비스의 process.env 는 켤 때 환경 그대로라 새 값을 못 봄. 그래서 레지스트리를 주기로 다시 읽어 재시작 없이 바꿈
  * - 그 밖 (개발, 시험): process.env 그대로
  * - 넥슨만 옮기는 동안 배포가 넣은 값 (process.env) 으로 돌아감. 옮기기가 끝나면 DEPLOY_FALLBACK 을 비움
