@@ -1,4 +1,19 @@
-const SERVICE_KEYS = 'https://mois1.mascari4615.com/dash/service-keys';
+type KeySource = { url: string; title: string; intro: string };
+
+/** 키를 받는 앱마다 하나. 응답 모양은 같음 (`items`). 값은 넣기만 하고 다시 읽지 않음 */
+export const KEY_SOURCES: KeySource[] = [
+  {
+    url: 'https://mois1.mascari4615.com/dash/service-keys',
+    title: '서비스 키',
+    intro: 'KarmoAI가 실행 중에 읽는 MOIS의 키를 등록하거나 교체합니다.',
+  },
+  {
+    // 서버는 apps/cuesheet/worker/keys.mjs
+    url: 'https://cuesheet.mascari4615.com/api/keys',
+    title: '큐시트 치지직 키',
+    intro: '치지직 개발자 센터에서 받은 값 두 개를 넣으면 큐시트의 치지직 연결이 바로 켜집니다.',
+  },
+];
 
 type ServiceKey = {
   name: string;
@@ -55,15 +70,16 @@ export function googleCreditsPanel(): HTMLElement {
 export function serviceKeysPanel(
   token: () => Promise<string | null>,
   onDispose: (fn: () => void) => void,
+  source: KeySource,
 ): HTMLElement {
   const section = document.createElement('section');
   section.className = 'myai-card';
   const title = document.createElement('h3');
   title.className = 'myai-vendor';
-  title.textContent = '서비스 키';
+  title.textContent = source.title;
   const intro = document.createElement('p');
   intro.className = 'myai-lede';
-  intro.textContent = 'KarmoAI가 실행 중에 읽는 MOIS의 키를 등록하거나 교체합니다.';
+  intro.textContent = source.intro;
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
   const rows = document.createElement('div');
@@ -129,7 +145,7 @@ export function serviceKeysPanel(
     try {
       const bearer = await token();
       if (!bearer) throw new Error('Dash에 다시 로그인해 주세요.');
-      const response = await fetch(SERVICE_KEYS, {
+      const response = await fetch(source.url, {
         method: update ? 'POST' : 'GET',
         headers: {Authorization: 'Bearer ' + bearer, ...(update && {'Content-Type': 'application/json'})},
         body: update ? JSON.stringify(update) : undefined,

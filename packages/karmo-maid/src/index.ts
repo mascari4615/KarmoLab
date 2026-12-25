@@ -156,7 +156,7 @@ export * from './pressure';
 export * from './heard';
 export * from './room-learn';
 export * from './memory/reflect';
-export { meaningMemory, measureWithSmallModel, similarity, type MeaningMeasure, type MeaningMemoryOptions } from './memory/meaning';
+export { meaningMemory, meaningModel, measureWithSmallModel, similarity, type MeaningMeasure, type MeaningMemoryOptions, type MeaningModel } from './memory/meaning';
 export * from './rarity';
 export * from './length';
 export * from './head-size';

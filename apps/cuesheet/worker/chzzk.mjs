@@ -37,13 +37,15 @@ const page = (text, here) => `<!doctype html><html lang="ko"><meta charset="utf-
 <style>body{margin:0;height:100vh;display:grid;place-content:center;background:#131416;color:#ebebed;font:600 32px sans-serif;text-align:center}p{font-size:16px;font-weight:400}</style>
 <div>${text}<p>이 창은 닫아도 됨</p></div><script>try{new BroadcastChannel('cue.chzzk').postMessage(1)}catch{};${here ? "location.replace('/')" : 'setTimeout(()=>close(),600)'}</script></html>`
 
-export async function chzzk(request, env, { fetch: get = fetch, now = Date.now } = {}) {
+/** app: { id, secret } 치지직 앱 키. Dash 에서 넣음 (keys.mjs) */
+export async function chzzk(request, app, { fetch: get = fetch, now = Date.now } = {}) {
   const url = new URL(request.url)
   const what = url.pathname.slice('/api/chzzk/'.length)
-  const [id, secret] = [env.CHZZK_CLIENT_ID, env.CHZZK_CLIENT_SECRET]
+  const { id, secret } = app
   // 앱 등록 전. 화면은 준비 중으로 보임
   if (!id || !secret) return json({ off: true })
-  const back = url.origin + '/api/chzzk/back'
+  // 등록한 주소와 한 글자도 다르면 안 됨
+  const back = 'https://' + url.host + '/api/chzzk/back'
 
   const call = async (path, { token, body, query } = {}) => {
     const r = await get(API + path + (query ? '?' + new URLSearchParams(query) : ''), { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body && JSON.stringify(body) })

@@ -2,10 +2,12 @@
  * cuesheet.mascari4615.com Worker. 정적 파일은 src/ 가 그대로 나가고 여기는 /api/ 만 받음
  *   /api/air?r=방 번호&as=host|view  방송 화면 중계 (WebSocket). 방 하나가 Durable Object 하나, 규칙은 air.mjs
  *   /api/chzzk/*  치지직 로그인 (chzzk.mjs)
+ *   /api/keys     치지직 앱 키를 Dash 에서 넣는 문 (keys.mjs)
  */
 import { DurableObject } from 'cloudflare:workers'
 import { Air } from './air.mjs'
 import { chzzk } from './chzzk.mjs'
+import { keys } from './keys.mjs'
 import { ID, idOf } from '../src/lib/room-id.mjs'
 
 export class AirRoom extends DurableObject {
@@ -43,6 +45,12 @@ export class AirRoom extends DurableObject {
   gone(ws) { const at = ws.deserializeAttachment(); ws.serializeAttachment(null); if (at) this.air(at.id).leave(ws, at.role) }
 }
 
+/** 앱 키 보관. 하나뿐이고 밖에서는 안 열림 */
+export class KeyBox extends DurableObject {
+  async read() { return Object.fromEntries(await this.ctx.storage.list()) }
+  async write(name, value) { await (value === null ? this.ctx.storage.delete(name) : this.ctx.storage.put(name, { value, at: Date.now() })) }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -56,7 +64,12 @@ export default {
       if (!ID.test(id)) return new Response('no such room', { status: 404 })
       return env.AIR.get(env.AIR.idFromName(id), { locationHint: 'apac' }).fetch(request)
     }
-    if (url.pathname.startsWith('/api/chzzk/')) return chzzk(request, env).catch(() => Response.json({ error: 'chzzk' }, { status: 502 }))
+    const box = env.KEYS.get(env.KEYS.idFromName('keys'))
+    if (url.pathname === '/api/keys') return keys(request, box)
+    if (url.pathname.startsWith('/api/chzzk/')) {
+      const all = await box.read()
+      return chzzk(request, { id: all['chzzk-id']?.value, secret: all['chzzk-secret']?.value }).catch(() => Response.json({ error: 'chzzk' }, { status: 502 }))
+    }
     return new Response('not found', { status: 404 })
   },
 }
