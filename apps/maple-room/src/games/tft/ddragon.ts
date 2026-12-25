@@ -38,7 +38,7 @@ const ART_ALIAS: Record<string, string> = { Wukong: 'MonkeyKing' };
 
 /** 롤토체스 챔피언 id (예: TFT19_Leona, DA_Akali_TrueDamage19) 에서 롤 본편 챔피언 열쇠. 본편에 없는 유닛이면 null */
 export function championKey(unitId: string, keys: readonly string[]): string | null {
-  const name = unitId.replace(/^[A-Za-z]{2,4}\d*_(?:\d+_)?/, '');
+  const name = unitId.replace(/^[A-Za-z]{2,4}\d*[a-z]?_(?:\d+_)?/, '');
   const alias = Object.keys(ART_ALIAS).find((a) => name.startsWith(a));
   if (alias) return ART_ALIAS[alias];
   const low = name.toLowerCase();
@@ -83,6 +83,12 @@ export function lolTable(lol: unknown, version: string): Map<number, TftChampion
       : []));
 }
 
+/** 지난 시즌 유닛의 이름과 그림: 목록에는 지금 시즌만 있어, 이름이 같은 롤 챔피언의 것. 본편에 없으면 undefined */
+export function pastUnit(unitId: string, lol: ReadonlyMap<string, TftChampion>): TftChampion | undefined {
+  const key = championKey(unitId, [...lol.keys()]);
+  return key ? lol.get(key) : undefined;
+}
+
 export interface DdragonFetchResponse {
   ok: boolean;
   json(): Promise<unknown>;
@@ -102,6 +108,10 @@ export class DdragonVersions {
   private inflight: Promise<void> | null = null;
   private table = new Map<string, TftChampion>();
   private lol = new Map<number, TftChampion>();
+  /** 롤 본편 열쇠 (Ahri) 로 */
+  private byKey = new Map<string, TftChampion>();
+  /** 지난 시즌 유닛을 찾아 둔 것. 표를 새로 받으면 비움 */
+  private past = new Map<string, TftChampion | undefined>();
   /** 표를 만든 버전. 버전이 바뀌면 다시 받음 */
   private tableVersion = '';
 
@@ -115,9 +125,10 @@ export class DdragonVersions {
     return this.version;
   }
 
-  /** 챔피언 이름과 그림. 아직 못 받았으면 undefined */
+  /** 챔피언 이름과 그림. 지난 시즌 유닛은 롤 챔피언의 것. 아직 못 받았으면 undefined */
   champion(id: string): TftChampion | undefined {
-    return this.table.get(id);
+    if (!this.table.has(id) && !this.past.has(id)) this.past.set(id, pastUnit(id, this.byKey));
+    return this.table.get(id) ?? this.past.get(id);
   }
 
   /** 롤 챔피언 (번호로). 아직 못 받았으면 undefined */
@@ -165,6 +176,8 @@ export class DdragonVersions {
       if (!table.size) return false;
       this.table = table;
       this.lol = lolTable(lol, version);
+      this.byKey = new Map(Object.entries((lol as { data?: Record<string, { key?: string }> } | null)?.data ?? {}).flatMap(([key, c]) => { const hit = this.lol.get(Number(c?.key)); return hit ? [[key, hit] as const] : []; }));
+      this.past.clear();
       this.tableVersion = version;
       return true;
     } catch {
