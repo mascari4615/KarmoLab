@@ -1,7 +1,7 @@
 /** 흥 화면 규칙. 위젯 본체에서 떼어 낸 문자열 하나 (TASK-KL-220). 동작은 없다. */
 export const HEUNG_CSS = `
     .hu-root { --hu-head:172px; --hu-beat:72px; display:flex; flex-direction:column; width:100%; user-select:none;
-      height:calc(100dvh - 150px); min-height:620px; overflow:hidden; background:var(--bg-primary); color:var(--text-primary); }
+      height:calc(100dvh - 150px); min-height:620px; overflow:hidden auto; background:var(--bg-primary); color:var(--text-primary); }
     .hu-root input,.hu-root textarea { user-select:text; }
     .hu-toolbar { display:flex; align-items:center; gap:6px; padding:7px 9px; flex-wrap:wrap; flex:none;
       border-bottom:1px solid var(--border); background:var(--bg-secondary); position:relative; z-index:8; }
@@ -11,7 +11,8 @@ export const HEUNG_CSS = `
     .hu-number { width:74px !important; min-width:74px; flex:none; padding:5px; background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--radius-sm); }
     .hu-time { min-width:82px; font:12px var(--font-mono); text-align:center; color:var(--text-secondary); }
     .hu-spacer { flex:1 1 20px !important; }
-    .hu-work { display:grid; grid-template-columns:minmax(0, 1fr) 260px; min-height:0; flex:1; }
+    /* 창이 낮으면 편집기가 자리를 다 차지해 트랙 칸 높이가 0 이 됨. 최소 높이를 지키고 넘치면 판이 구름 */
+    .hu-work { display:grid; grid-template-columns:minmax(0, 1fr) 260px; min-height:470px; flex:1 0 0; }
     .hu-arranger { min-width:0; min-height:0; display:flex; flex-direction:column; }
     .hu-scroll { position:relative; overflow:auto; min-height:0; flex:1; background:var(--bg-tertiary); }
     .hu-scroll { touch-action:pan-x pan-y; }
@@ -196,5 +197,7 @@ export const HEUNG_CSS = `
     .hu-drag-feedback { position:fixed; z-index:1300; pointer-events:none; padding:4px 7px; border:1px solid var(--accent); border-radius:var(--radius-sm); background:var(--bg-primary); color:var(--text-primary); font:10px var(--font-mono); }
     .hu-empty { padding:18px 8px; text-align:center; color:var(--text-tertiary); font-size:var(--font-size-3xs); line-height:1.6; }
     .hu-status { margin-left:auto; width:260px; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-tertiary); font:10px var(--font-mono); }
-    @media(max-width:850px) { .hu-root{height:auto;min-height:720px;--hu-head:132px}.hu-toolbar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.hu-toolbar .hu-spacer{display:none}.hu-track-head{padding:5px 4px}.hu-track-head input[type=range]{height:18px}.hu-track-title input{font-size:var(--font-size-3xs)}.hu-track-actions .hu-mini{width:32px;height:32px}.hu-editor.is-empty{height:96px}.hu-work{grid-template-columns:1fr}.hu-side{border-left:0;border-top:1px solid var(--border);max-height:250px}.hu-scroll{height:420px}.hu-editor{height:340px}.hu-editor.is-expanded{inset:2dvh 2vw;height:auto}.hu-audio-controls{grid-template-columns:1fr 1fr}.hu-toolbar .hu-status{display:none}.hu-guide{align-items:flex-start;gap:7px}.hu-guide span,.hu-guide small{flex:1 0 100%}.hu-note-handle,.hu-handle{width:16px} }
+    /* 저장 실패는 잘리지 않고 좁은 창에서도 보임 */
+    .hu-status.is-alert { width:auto; max-width:none; }
+    @media(max-width:850px) { .hu-root{height:auto;min-height:720px;--hu-head:132px}.hu-toolbar{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.hu-toolbar .hu-spacer{display:none}.hu-track-head{padding:5px 4px}.hu-track-head input[type=range]{height:18px}.hu-track-title input{font-size:var(--font-size-3xs)}.hu-track-actions .hu-mini{width:32px;height:32px}.hu-editor.is-empty{height:96px}.hu-work{grid-template-columns:1fr;min-height:760px}.hu-side{border-left:0;border-top:1px solid var(--border);max-height:250px}.hu-scroll{height:420px}.hu-editor{height:340px}.hu-editor.is-expanded{inset:2dvh 2vw;height:auto}.hu-audio-controls{grid-template-columns:1fr 1fr}.hu-toolbar .hu-status:not(.is-alert){display:none}.hu-toolbar .hu-status.is-alert{order:-1;display:flex;align-items:center;align-self:stretch;position:sticky;left:0;z-index:1;padding:0 6px;background:var(--bg-secondary)}.hu-guide{align-items:flex-start;gap:7px}.hu-guide span,.hu-guide small{flex:1 0 100%}.hu-note-handle,.hu-handle{width:16px} }
 `;

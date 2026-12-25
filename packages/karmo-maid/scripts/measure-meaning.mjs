@@ -34,7 +34,7 @@ async function embedAll(model) {
   const cache = join(dirname(createRequire(import.meta.url).resolve('@huggingface/transformers')), '..', '.cache', model.name);
   const had = size(cache) > 0;
   const start = Date.now();
-  const child = fork(join(root, 'dist', 'memory', 'meaning-child.js'), [model.name, model.dtype], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  const child = fork(join(root, 'dist', 'memory', 'meaning-child.js'), [JSON.stringify(model)], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
   let lost = () => {};
   child.once('exit', () => lost(new Error(`${model.name} 프로세스가 끝남`)));
   const answer = () => new Promise((done, fail) => { lost = fail; child.once('message', done); });

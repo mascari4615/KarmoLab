@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { addRecent, currentSeason, emptyRecent, knowsGame, publicRecent, seasonSince, type RecentGame, type RecentLog } from './recent.ts';
 import { tftHome } from './together.ts';
-import { championKey, championTable, emblemUrl } from './ddragon.ts';
+import { championKey, championTable, emblemUrl, DdragonVersions } from './ddragon.ts';
 import { allowedImageUrl } from '../../routes/img.ts';
 
 const log = (...games: RecentGame[]): RecentLog => ({ games: [...games].sort((a, b) => b.at - a.at), seen: [], todo: 0 });
@@ -87,6 +87,15 @@ describe('챔피언 표와 그림 주소', () => {
     assert.equal(t.get('DA_BaronNashor19')!.art, null);
     assert.equal(championTable('x', null, '16.24.1').size, 0);
     assert.equal(emblemUrl('../x', '16.24.1'), null);
+  });
+  it('지난 시즌 유닛은 이름이 같은 롤 챔피언의 이름과 그림으로', async () => {
+    const body = (url: string) => (url.endsWith('versions.json') ? ['16.24.1'] : url.includes('tft-champion') ? { data: { a: { id: 'DA_19_Ahri', name: '아리', image: { icon: 'DA_19_Ahri.png' } } } } : { data: { Ahri: { key: '103', name: '아리' }, LeeSin: { key: '64', name: '리 신' } } });
+    const d = new DdragonVersions({ fetch: async (url) => ({ ok: true, json: async () => body(url) }) });
+    assert.equal(d.champion('tft15_leesin'), undefined, '받기 전');
+    await d.refresh();
+    assert.deepEqual([d.champion('tft15_leesin')?.name, d.champion('TFT4b_Ahri')?.name, d.champion('TFT13_Beardy')], ['리 신', '아리', undefined]);
+    assert.equal(allowedImageUrl(d.champion('tft15_leesin')!.icon), d.champion('tft15_leesin')!.icon);
+    assert.match(d.champion('DA_19_Ahri')!.icon, /tft-champion/, '지금 시즌은 롤토체스 그림');
   });
   it('허용 경로 밖의 Data Dragon 주소는 거절', () => {
     const B = 'https://ddragon.leagueoflegends.com/cdn/';

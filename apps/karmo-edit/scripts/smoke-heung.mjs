@@ -36,6 +36,19 @@ catch (error) {
 await untilTrue(page, () => getComputedStyle(document.querySelector('.hu-work')).display === 'grid');
 const problems=[];
 const initial=await page.evaluate(()=>({tracks:document.querySelectorAll('.hu-track-row').length,clips:document.querySelectorAll('.hu-clip').length,notes:document.querySelectorAll('.hu-note').length,layout:getComputedStyle(document.querySelector('.hu-work')).display}));
+const statusText=()=>page.locator('[data-role=status]').textContent();
+const savedStamp=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.updatedAt||'');
+/* 창이 좁거나 낮아도 첫 클립이 눌림. 앱 창 최소 720x480, 처음 여는 사람의 안내가 떠 있는 때가 가장 좁음 */
+const smallWindowClips=[];
+if(!mobile){
+  const roomy=page.viewportSize();
+  for(const size of [{width:720,height:480},{width:850,height:600},{width:1280,height:480}]){
+    await page.setViewportSize(size);
+    const reach=await untilSettled(page,()=>page.evaluate(()=>{const clip=document.querySelector('.hu-clip'),box=clip.getBoundingClientRect();let hit=false;for(let x=box.left+4;x<Math.min(innerWidth,box.right);x+=20)if(document.elementFromPoint(x,box.top+box.height/2)?.closest('.hu-clip')===clip)hit=true;return {width:innerWidth,height:innerHeight,lanes:Math.round(document.querySelector('.hu-scroll').getBoundingClientRect().height),hit};}));
+    smallWindowClips.push(reach);
+  }
+  await page.setViewportSize(roomy);await untilTrue(page,(width)=>innerWidth===width,{args:roomy.width});
+}
 /* 우클릭은 드래그/브라우저 메뉴로 새지 않고 위젯 메뉴만 열어야 한다. */
 const clipStartBeforeContext=await page.locator('.hu-clip').first().evaluate((element)=>element.style.left);
 await page.locator('.hu-clip').first().click({button:'right'});await page.waitForSelector('.hu-context:not([hidden])');
@@ -195,9 +208,13 @@ const velocityBars=await page.locator('.hu-vel').count();
 const velocityHeightsBefore=await page.locator('.hu-vel').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.height)));
 await page.locator('[data-note-velocity]').evaluate((element)=>{element.value='1';element.dispatchEvent(new Event('input',{bubbles:true}));});
 const velocityHeightsAfter=await untilRead(page,()=>page.locator('.hu-vel').evaluateAll((elements)=>elements.map((element)=>parseFloat(element.style.height))),(heights)=>heights.filter((value,index)=>value>velocityHeightsBefore[index]).length===1);
-/* 보고 문구는 자동 저장이 곧 '저장됨' 으로 덮음. 누르기 전부터 지나간 문구를 모아 그 안에서 찾음 */
-await page.locator('[data-role=status]').evaluate((element)=>{window.__ksStatusSeen=[];new MutationObserver(()=>window.__ksStatusSeen.push(element.textContent)).observe(element,{childList:true});});
-const quantizeStatus=await (async()=>{await page.click('[data-note-act=quantize]');return untilRead(page,()=>page.evaluate(()=>window.__ksStatusSeen.join(', ')),(seen)=>/Quantized|grid/.test(seen));})();
+/* 보고 문구는 자동 저장이 끝난 뒤에도 남고, 읽을 시간이 지나면 저장됨. 앞 저장이 다 끝난 다음 누름 (저장 지연 250ms 보다 긴 틈) */
+const stampBeforeQuantize=await untilSettled(page,savedStamp,{interval:400});
+await page.click('[data-note-act=quantize]');
+const quantizeStatus=await untilRead(page,statusText,(text)=>/Quantized|grid/.test(text));
+const stampAfterQuantize=await untilRead(page,savedStamp,(stamp)=>stamp!==stampBeforeQuantize);
+const quantizeStatusAfterSave=await statusText();
+const savedNotice=await untilRead(page,statusText,(text)=>text==='저장됨');
 const noteCountBeforePaste=await page.locator('.hu-note').count();await page.keyboard.press('Control+c');await page.keyboard.press('Control+v');const noteCountAfterPaste=await untilRead(page,()=>page.locator('.hu-note').count(),(count)=>count===noteCountBeforePaste+1);
 /* 확장 편집기가 열려 있을 때만 접는다. 무조건 toggle 하면 오히려 열려서 툴바를 덮는다. */
 if(await page.locator('.hu-editor.is-expanded').count())await page.click('[data-act=toggle-editor]');
@@ -224,10 +241,9 @@ await untilTrue(page,()=>{const left=parseFloat(document.querySelector('[data-ro
 const armButtons=page.locator('[data-track-act=arm]');
 const armDisabledOnMidi=await armButtons.first().isDisabled();
 const audioArm=page.locator('.hu-track-row').filter({has:page.locator('.hu-lane[data-kind=audio]')}).locator('[data-track-act=arm]').first();
-/* 앞에서 바꾼 볼륨의 자동 저장이 늦으면 이 문구도 덮임. 위처럼 지나간 문구에서 찾음 */
-await page.evaluate(()=>{window.__ksStatusSeen=[];});await audioArm.click();
+await audioArm.click();
 const armedOn=await untilRead(page,()=>audioArm.evaluate((element)=>element.classList.contains('is-on')),(on)=>on);
-const armStatus=await untilRead(page,()=>page.evaluate(()=>window.__ksStatusSeen.join(', ')),(seen)=>/Armed/.test(seen));
+const armStatus=await untilRead(page,statusText,(text)=>/Armed/.test(text));
 /* 무장한 오디오 트랙에 음원을 넣으면 그 트랙으로 들어간다. */
 const armedLaneClipsBefore=await page.locator('.hu-lane[data-kind=audio]').last().locator('.hu-clip').count();
 await audioArm.click();
@@ -363,6 +379,8 @@ const panSpot=await page.evaluate(([left,right,top,bottom])=>{const l=Math.max(4
 if(!panSpot)problems.push('자동화 줄에서 누를 자리를 못 찾았다');
 if(panSpot)await page.mouse.click(panSpot.x,panSpot.y);
 const panPointsAfter=await untilRead(page,()=>page.locator('[data-auto] [data-auto-point]').count(),(count)=>count===panPointsBefore+1);
+const panStatus=await untilRead(page,statusText,(text)=>/ @ /.test(text));
+const panPointTitle=await page.locator('[data-auto] [data-auto-point]').last().getAttribute('title');
 /* 지운 볼륨 점과 찍은 팬 점이 함께 적힌 저장까지 */
 await untilTrue(page,([volume,pan])=>{const tracks=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.tracks||[];const count=(kind)=>tracks.reduce((sum,track)=>sum+(track.automation?.[kind]||[]).length,0);return count('volume')===volume&&count('pan')===pan;},{args:[autoPointAfterDelete,panPointsAfter]});
 const autoSaved=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');return raw?raw.tracks.reduce((sum,track)=>sum+((track.automation?.volume||[]).length)+((track.automation?.pan||[]).length),0):-1;});
@@ -470,19 +488,22 @@ await page.fill('[data-bind=project-name]','Smoke Song');await page.locator('[da
 const saved=await untilRead(page,()=>page.evaluate(()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')),(project)=>project?.name==='Smoke Song');
 const projectDownload=page.waitForEvent('download',{timeout:10000});await page.click('[data-act=save]');let projectDownloadEvent;try{projectDownloadEvent=await projectDownload;}catch(error){const state=await page.evaluate(()=>({expanded:document.querySelector('.hu-editor')?.className,status:document.querySelector('[data-role=status]')?.textContent,tool:document.querySelector('.hu-root')?.getAttribute('data-tool')}));throw new Error(`project download missing: ${JSON.stringify(state)}, ${errors.join(' | ')}`,{cause:error});}const portable=JSON.parse(fs.readFileSync(await projectDownloadEvent.path(),'utf8'));
 const portableNoteCount=portable.tracks.flatMap((track)=>track.clips).flatMap((clip)=>clip.notes||[]).length;
-/* 입력마다 자동 저장이 걸리고, 250ms 뒤 저장 알림이 상태줄의 결과 글을 덮음. 결과를 읽을 단계는 마지막 입력의 저장이 끝난 뒤 시작 */
+/* 곡을 고친 입력은 250ms 뒤 저장. 저장된 값을 읽을 단계는 마지막 입력의 저장이 끝난 뒤 시작 */
 await page.evaluate(()=>document.addEventListener('input',()=>{window.__ksInput=new Date().toISOString();},true));
 const inputSaved=()=>untilTrue(page,()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.updatedAt>window.__ksInput);
 /* 열기 전에 확인을 물음. 받아 주지 않으면 자동으로 취소되어 지금 곡을 읽고 통과 */
-page.once('dialog',(dialog)=>dialog.accept());await page.evaluate(()=>{window.__ksStatusSeen=[];});
+page.once('dialog',(dialog)=>dialog.accept());
 await page.locator('[data-file=project]').setInputFiles({name:'roundtrip.karmo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(portable))});
-if(!await untilTrue(page,()=>window.__ksStatusSeen.some((text)=>text.includes('roundtrip.karmo.json 열었다'))))problems.push(`휴대용 프로젝트를 못 열었다 (${await page.evaluate(()=>window.__ksStatusSeen.join(', '))})`);
+const openStatus=await untilRead(page,statusText,(text)=>text.includes('roundtrip.karmo.json 열었다'));
+if(!openStatus.includes('roundtrip.karmo.json 열었다'))problems.push(`휴대용 프로젝트를 못 열었다 (${openStatus})`);
 await inputSaved();
 const reopened=await page.evaluate(()=>({name:document.querySelector('[data-bind=project-name]').value,tracks:document.querySelectorAll('.hu-track-row').length,assets:JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.assets?.length}));
 /* 내보내기 판. 범위, 표본율, 채널, 정규화를 정하고 나간다. */
 /* 트랙별 내보내기. ZIP 하나로 묶여 나온다. */
+/* 판의 칸은 곡이 아니라서 저장을 안 부름. 저장이 멎은 때부터 내보내기 끝까지 같은 저장 시각 */
+const stampBeforeExport=await untilSettled(page,savedStamp,{interval:400});
 await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export');
-await page.locator('[data-export=stems]').check();await inputSaved();
+await page.locator('[data-export=stems]').check();
 const stemsDownload=page.waitForEvent('download',{timeout:60000});
 await page.click('[data-export-act=go]');
 let stemsFile=null;
@@ -494,11 +515,14 @@ await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export
 await page.locator('[data-export=stems]').uncheck();
 const exportRangeOptions=await page.locator('[data-export=range] option').allTextContents();
 await page.selectOption('[data-export=sampleRate]','22050');
-await page.selectOption('[data-export=mono]','1');await inputSaved();
+await page.selectOption('[data-export=mono]','1');
 const wavDownload=page.waitForEvent('download');await page.click('[data-export-act=go]');let download;try{download=await wavDownload;}catch(e){throw new Error('export 실패: '+await page.locator('[data-role=status]').textContent()+' | note='+(await page.locator('[data-role=export-note]').textContent().catch(()=>'-'))+' | errors='+errors.slice(0,2).join(' ~ '));}
-const exportStatus=await page.locator('[data-role=status]').textContent();
+const exportStatus=await untilRead(page,statusText,(text)=>/peak .* dBFS/.test(text));
 await untilTrue(page,()=>!document.querySelector('.hu-export'));
-const exportClosed=await page.locator('.hu-export').count()===0;const wavPath=await download.path();const wav=fs.readFileSync(wavPath);await page.waitForTimeout(200);
+const exportClosed=await page.locator('.hu-export').count()===0;const wavPath=await download.path();const wav=fs.readFileSync(wavPath);
+/* 재움-의도: 칸이 저장을 불렀다면 그 저장 (250ms) 까지 끝나야 드러남 */
+await page.waitForTimeout(600);
+const stampAfterExport=await savedStamp();const exportStatusLater=await statusText();
 /* 이음매 듣기. 재고 나서 그 자리부터 반복 재생이 시작돼야 한다 */
 await page.click('[data-act=export-wav]');await page.waitForSelector('.hu-export');
 await page.click('[data-export-act=seam]');
@@ -621,6 +645,8 @@ if(!mobile){
 
 /* 글자 칸 안 되돌리기는 글자만. 예전엔 BPM 고치다 누른 Ctrl+Z 로 곡 전체가 되감김.
    재는 대상은 값이 아니라 곡의 모양 */
+const nameBeforeFieldUndo=await page.locator('[data-bind=project-name]').inputValue();
+const bpmBeforeFieldUndo=await page.locator('[data-bind=bpm]').inputValue();
 await page.locator('[data-bind=bpm]').click();
 await page.locator('[data-bind=bpm]').fill('128');
 await page.locator('[data-bind=bpm]').press('Enter');
@@ -634,6 +660,27 @@ for(let step=0;step<3;step++){await page.keyboard.press('Control+z');await page.
 /* 재움-의도: 곡이 되감겼다면 그 자동 저장 (250ms) 까지 끝나야 모양에 드러남 */
 await page.waitForTimeout(600);
 const shapeAfterFieldUndo=await shapeOf();
+/* 곡 이름은 그대로, BPM 은 고치기 전 값. 화면과 저장 둘 다. 이름도 고친 적이 있고 곡을 다시 연 뒤라 브라우저 목록에 옛 이름이 남은 상태 */
+const fieldState=()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null');const value=(bind)=>document.querySelector(`[data-bind=${bind}]`).value;return {name:value('project-name'),bpm:value('bpm'),savedName:raw?.name,savedBpm:String(raw?.bpm)};});
+const fieldsAfterBpmUndo=await fieldState();
+await page.keyboard.press('Control+y');
+const bpmAfterFieldRedo=await page.locator('[data-bind=bpm]').inputValue();
+/* 초점이 흥 밖의 칸이어도 흥의 칸이 안 바뀜 */
+await page.evaluate(()=>{const outside=document.createElement('input');outside.id='ks-outside';document.body.append(outside);outside.focus();});
+for(let step=0;step<3;step++)await page.keyboard.press('Control+z');
+/* 재움-의도: 바뀌었다면 그 자동 저장 (250ms) 까지 */
+await page.waitForTimeout(600);
+const fieldsAfterOutsideUndo=await fieldState();
+await page.evaluate(()=>document.querySelector('#ks-outside').remove());
+/* 칸을 고치고 바로 누른 트랙 단추가 눌림. 칸을 떠나며 줄을 다시 그리느라 삼키던 자리.
+   악기 줄로 봄. 음원 줄은 파형이 BPM 을 따라 바뀌어 실제로 다시 그려야 함 */
+const muteButton=page.locator('.hu-track-row').filter({has:page.locator('.hu-lane[data-kind=midi]')}).first().locator('[data-track-act=mute]');const muteOn=()=>muteButton.evaluate((element)=>element.classList.contains('is-on'));
+const muteBefore=await muteOn();
+await page.locator('[data-bind=bpm]').fill('131');await muteButton.click();
+const muteAfterEdit=await untilRead(page,muteOn,(on)=>on!==muteBefore);
+if(muteAfterEdit!==muteBefore)await muteButton.click();
+await untilRead(page,muteOn,(on)=>on===muteBefore);
+await page.locator('[data-bind=bpm]').fill(bpmBeforeFieldUndo);await page.locator('[data-bind=bpm]').press('Enter');
 
 /* 되돌린 뒤에도 고른 것 유지. 첫 트랙으로 튀면 편집기 닫힘 */
 await page.locator('.hu-clip').first().click();
@@ -656,6 +703,10 @@ if(guideVisible!==1)problems.push(`처음 안내가 안 뜬다 (${guideVisible})
 if(guideAfterClose!==0)problems.push('처음 안내가 안 닫힌다');
 if(guideRemembered!=='1')problems.push('처음 안내를 닫은 걸 기억 안 한다');
 if(shapeAfterFieldUndo!==shapeBeforeFieldUndo)problems.push(`글자 칸 안 되돌리기가 곡을 되감았다 (${shapeBeforeFieldUndo}→${shapeAfterFieldUndo})`);
+if(fieldsAfterBpmUndo.name!==nameBeforeFieldUndo||fieldsAfterBpmUndo.savedName!==nameBeforeFieldUndo)problems.push(`BPM 칸 되돌리기가 곡 이름을 바꿨다 (${nameBeforeFieldUndo}→${JSON.stringify(fieldsAfterBpmUndo)})`);
+if(fieldsAfterBpmUndo.bpm!==bpmBeforeFieldUndo||fieldsAfterBpmUndo.savedBpm!==bpmBeforeFieldUndo||bpmAfterFieldRedo!=='128')problems.push(`BPM 칸 되돌리기와 다시 하기가 안 된다 (${bpmBeforeFieldUndo}→128→${JSON.stringify(fieldsAfterBpmUndo)}→${bpmAfterFieldRedo})`);
+if(fieldsAfterOutsideUndo.name!==nameBeforeFieldUndo||fieldsAfterOutsideUndo.savedName!==nameBeforeFieldUndo||fieldsAfterOutsideUndo.bpm!=='128')problems.push(`흥 밖 칸의 되돌리기가 흥의 칸을 바꿨다 (${JSON.stringify(fieldsAfterOutsideUndo)})`);
+if(muteAfterEdit===muteBefore)problems.push('BPM 을 고치고 바로 누른 M 단추가 안 눌린다');
 if(pickedBeforeUndo>0&&pickedAfterUndo===0)problems.push('되돌린 뒤 고른 클립을 잃었다');
 if(offScaleRows<10)problems.push(`음계 밖 줄이 안 깔린다 (${offScaleRows})`);
 if(gridCells<8*4)problems.push(`드럼 클립에 격자가 안 뜬다 (${gridCells}칸)`);
@@ -719,6 +770,7 @@ if(Math.abs((notePitchesAfterTranspose.find((value,index)=>Math.abs(value-notePi
 if(notePitchesAfterUndoTranspose.some((value,index)=>Math.abs(value-notePitchesBeforeTranspose[index])>0.6))problems.push(`반음 내림이 원래 자리로 안 돌아왔다 (${JSON.stringify(notePitchesAfterUndoTranspose)})`);
 if(velocityBars<1)problems.push('velocity lane 막대가 없다');
 if(velocityHeightsAfter.filter((value,index)=>value>velocityHeightsBefore[index]).length!==1)problems.push(`velocity 슬라이더가 고른 음 하나에만 닿지 않았다 (${JSON.stringify(velocityHeightsBefore)}→${JSON.stringify(velocityHeightsAfter)})`);
+for(const size of smallWindowClips)if(!size.hit)problems.push(`작은 창에서 첫 클립을 못 누른다 (${JSON.stringify(size)})`);
 if(!/Quantized|grid/.test(quantizeStatus||''))problems.push(`quantize 결과 보고가 없다 (${quantizeStatus})`);
 if(noteCountAfterPaste!==noteCountBeforePaste+1)problems.push(`MIDI note copy/paste 실패 (${noteCountBeforePaste}→${noteCountAfterPaste})`);
 if(arrangerScrollBefore>5&&arrangerScrollAfter<arrangerScrollBefore-5)problems.push(`타임라인 재렌더 뒤 스크롤 초기화 (${arrangerScrollBefore}→${arrangerScrollAfter})`);
@@ -734,6 +786,8 @@ if(after.osc<(mobile?2:4))problems.push(`신스 재생 실패 (oscillator ${afte
 if(engineDuring.close!==engineBefore.close)problems.push(`loop에서 AudioContext를 재생성했다 (close ${engineBefore.close}→${engineDuring.close})`);
 if(engineDuring.param<=engineBefore.param)problems.push(`재생 중 mixer parameter가 graph에 반영되지 않았다 (${engineBefore.param}→${engineDuring.param})`);
 if(!armDisabledOnMidi)problems.push('MIDI 트랙의 녹음 대상 단추가 잠겨 있지 않다');
+if(stampAfterQuantize===stampBeforeQuantize||quantizeStatusAfterSave!==quantizeStatus)problems.push(`quantize 결과 글이 저장에 덮인다 (${quantizeStatus}→${quantizeStatusAfterSave})`);
+if(savedNotice!=='저장됨')problems.push(`저장됐다는 글이 안 뜬다 (${savedNotice})`);
 if(!armedOn||!/Armed/.test(armStatus||''))problems.push(`녹음 대상 지정이 안 된다 (${armedOn}, ${armStatus})`);
 if(armedOff)problems.push('녹음 대상 해제가 안 된다');
 if(armedLaneClipsBefore<1)problems.push('오디오 트랙에 클립이 없다. 무장 대상 검사가 무의미');
@@ -756,6 +810,7 @@ if(!autoPathBefore||autoPathBefore.split('L').length<3)problems.push(`자동화 
 if(autoPointAfterDelete!==autoPointCount-1)problems.push(`우클릭 삭제 실패 (${autoPointCount}→${autoPointAfterDelete})`);
 if(panLaneKind!=='pan')problems.push(`자동화 항목 전환 실패 (${panLaneKind})`);
 if(panPointsAfter!==panPointsBefore+1)problems.push(`팬 자동화 점이 안 찍힌다 (${panPointsBefore}→${panPointsAfter})`);
+if(!/^팬 (가운데|[LR]\d+) @ /.test(panStatus)||panPointTitle!==panStatus.replace(/^팬 (.+) @ (.+)$/,'$2, $1'))problems.push(`팬 점 알림이 팬이 아니다 (${panStatus}, 점 설명 ${panPointTitle})`);
 if(autoSaved<1)problems.push(`자동화가 저장에 안 남았다 (${autoSaved})`);
 if(meterCount<2)problems.push(`믹서 미터가 트랙 수만큼 없다 (${meterCount})`);
 if(meterBeforePlay!=='−∞')problems.push(`재생 전 미터가 0 이 아니다 (${meterBeforePlay})`);
@@ -771,6 +826,8 @@ if(!/트랙 \d+개/.test(stemsStatus||''))problems.push(`트랙별 내보내기 
 if(!exportRangeOptions.some((text)=>/LOOP/.test(text))||!exportRangeOptions.some((text)=>/고른 클립/.test(text)))problems.push(`내보내기 범위 선택지가 없다 (${exportRangeOptions.join(' / ')})`);
 if(!exportClosed)problems.push('내보낸 뒤 판이 안 닫힌다');
 if(!/peak .* dBFS/.test(exportStatus||''))problems.push(`내보내기 결과에 피크 보고가 없다 (${exportStatus})`);
+if(stampAfterExport!==stampBeforeExport)problems.push(`내보내기 칸이 곡 저장을 불렀다 (${stampBeforeExport}→${stampAfterExport})`);
+if(exportStatusLater!==exportStatus)problems.push(`내보내기 결과 글이 덮인다 (${exportStatus}→${exportStatusLater})`);
 if(wav.readUInt16LE(22)!==1)problems.push(`모노로 골랐는데 채널이 ${wav.readUInt16LE(22)}개다`);
 if(wav.readUInt32LE(24)!==22050)problems.push(`표본율 선택이 안 먹었다 (${wav.readUInt32LE(24)})`);
 if(wav.subarray(0,4).toString()!=='RIFF'||wav.subarray(8,12).toString()!=='WAVE'||wav.length<10000)problems.push(`WAV 출력 실패 (${wav.length} bytes)`);
@@ -811,6 +868,26 @@ if(!layout.ok)problems.push('눈 게이트를 못 돌렸다. .hu-root 를 못 �
 else for(const line of describeLayout(layout))problems.push(`화면 ${mobile?'(모바일)':'(데스크톱)'}, ${line}`);
 
 const shotIndex=process.argv.indexOf('--shot');if(shotIndex>0&&process.argv[shotIndex+1])await page.screenshot({path:process.argv[shotIndex+1],fullPage:true});
+/* 저장 실패는 바로, 좁은 창에서도, 되돌리기 뒤에도 보임. 마지막에 둠 (저장소를 막음) */
+await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='karmolab_heung_project_v1')throw new DOMException('full','QuotaExceededError');return original.call(this,key,value);};});
+await page.click('[data-act=loop]');
+const failStatus=await untilRead(page,statusText,(text)=>/저장이 꽉 찼다/.test(text));
+if(!/저장이 꽉 찼다/.test(failStatus))problems.push(`저장 실패가 안 보인다 (${failStatus})`);
+if(!mobile)await page.setViewportSize({width:720,height:800});
+const failShown=await untilRead(page,()=>page.locator('[data-role=status]').evaluate((element)=>{const box=element.getBoundingClientRect();return box.width>0&&element.scrollWidth<=element.clientWidth&&document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===element;}),(shown)=>shown);
+if(!failShown)problems.push('좁은 창에서 저장 실패가 안 보이거나 잘린다');
+await page.locator('.hu-root').click({position:{x:5,y:5}});await page.keyboard.press('Control+z');
+const undoStatus=await untilRead(page,statusText,(text)=>text==='되돌림');
+const failAfterUndo=await untilRead(page,statusText,(text)=>/저장이 꽉 찼다/.test(text));
+if(undoStatus!=='되돌림'||!/저장이 꽉 찼다/.test(failAfterUndo))problems.push(`되돌린 뒤 저장 실패가 안 보인다 (${undoStatus}, ${failAfterUndo})`);
+/* 고치고 0.25초 안에 다른 도구로 가도 남음. 저장소가 따로인 새 창에서 */
+const leaver=await (await browser.newContext({serviceWorkers:'block'})).newPage();
+await leaver.goto(base+'/apps/karmo-edit/dist/index.html#heung',{waitUntil:'load',timeout:30000});await leaver.waitForSelector('.hu-root');
+await leaver.fill('[data-bind=project-name]','Left Song');
+/* 같은 박자에 옮김. 기계가 느려도 저장 시계보다 먼저 */
+await leaver.evaluate(()=>{const name=document.querySelector('[data-bind=project-name]');name.value='Left at once';name.dispatchEvent(new Event('input',{bubbles:true}));location.hash='#meok';});
+const leftName=await untilRead(leaver,()=>leaver.evaluate(()=>JSON.parse(localStorage.getItem('karmolab_heung_project_v1')||'null')?.name||''),(name)=>name==='Left at once');
+if(leftName!=='Left at once')problems.push(`고치고 바로 다른 도구로 가면 저장이 안 된다 (${leftName||'없음'})`);
 await browser.close();server.close();
 console.log('[smoke-heung] OGG',JSON.stringify(oggInfo));
 console.log(`[smoke-heung] tracks ${initial.tracks}→${after.tracks}, clips ${initial.clips}→${after.clips}, notes ${initial.notes}→${after.notes}, synth ${after.osc}, WAV ${wav.length}B`);

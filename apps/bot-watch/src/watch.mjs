@@ -19,7 +19,8 @@ export function judge(status, text) {
     // 봇 대신 Cloudflare 오류 화면이 온 것. 아래에서 상태 코드로 판정
   }
   if (status === 200 && body?.ok === true) return { ok: true, why: null };
-  const what = body?.ok === false ? '디스코드 연결 끊김' : status === 502 ? '봇 프로그램 꺼짐' : status === 530 ? '노트북 또는 터널 꺼짐' : '예상 밖 응답';
+  // 502 는 노트북까지는 닿은 것. 봇이 켜진 채로도 나옴 (2026-12-25)
+  const what = body?.ok === false ? '디스코드 연결 끊김' : status === 502 ? '봇이 답하지 않음' : status === 530 ? '노트북 또는 터널 꺼짐' : '예상 밖 응답';
   return { ok: false, why: `${what} (HTTP ${status})` };
 }
 

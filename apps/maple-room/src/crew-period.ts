@@ -184,6 +184,14 @@ export function monthSpan(month: string, today: string): Span {
   const last = addDays(`${nextMonth(month)}-01`, -1);
   return { from: `${month}-01`, to: last < today ? last : today };
 }
+/** 'YYYY' 의 첫날과 마지막 날. 올해면 오늘까지 */
+export const yearSpan = (year: string, today: string): Span => ({ from: `${year}-01-01`, to: `${year}-12-31` < today ? `${year}-12-31` : today });
+/** 주소의 기간 (YYYY-MM 이나 YYYY). 기록이 있는 첫 달부터 이번 달까지가 아니면 null */
+export function periodAsked(raw: string | null | undefined, first: string, today: string): { month: string; year?: undefined; span: Span } | { year: string; month?: undefined; span: Span } | null {
+  const last = today.slice(0, 7);
+  if (raw && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(raw)) return raw >= first && raw <= last ? { month: raw, span: monthSpan(raw, today) } : null;
+  return raw && /^\d{4}$/.test(raw) && raw >= first.slice(0, 4) && raw <= last.slice(0, 4) ? { year: raw, span: yearSpan(raw, today) } : null;
+}
 const shift = (month: string, n: number): string => { const [y, m] = month.split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
 export const nextMonth = (month: string): string => shift(month, 1);
 export const prevMonth = (month: string): string => shift(month, -1);

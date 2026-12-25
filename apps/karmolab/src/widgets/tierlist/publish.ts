@@ -338,12 +338,15 @@ import { isAppPath } from '../../lib/site-base';
         };
     }
 
-    async function openPublishedDirect(relUrl: string, meta: TlPublishedMeta | null | undefined): Promise<void> {
+    /** @param stillWanted 받는 사이 필요 없어졌는지. 거짓이면 받아만 두고 열지 않음 */
+    async function openPublishedDirect(relUrl: string, meta: TlPublishedMeta | null | undefined, stillWanted: () => boolean = () => true): Promise<void> {
         const data = await getPublishedJsonByUrl(relUrl);
+        if (!stillWanted()) return;
         if (T.state.isCatalogPayload(data)) {
             T.state.openPublished({ ...(meta || {}), url: relUrl }, data);
         } else if (isSlimInstancePayload(data)) {
             const h = await hydrateSlimInstance(data);
+            if (!stillWanted()) return;
             T.state.openPublished({ ...(meta || {}), url: relUrl }, {
                 version: 2,
                 kind: 'instance',

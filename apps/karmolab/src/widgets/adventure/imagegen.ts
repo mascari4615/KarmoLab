@@ -9,13 +9,8 @@
 import { buildVertexPublisherModelUrl, DEFAULT_VERTEX_LOCATION } from '@karmo/ai';
 import { t, loadNamespace } from '../../lib/i18n';
 
-interface ToolboxLike {
-  getPref?: (key: string) => unknown;
-}
-
 function readPref(key: string): string {
-  const T = (globalThis as unknown as { Toolbox?: ToolboxLike }).Toolbox;
-  const v = T?.getPref?.(key);
+  const v = Toolbox.getPref?.(key, '');
   if (typeof v === 'string') return v.trim();
   if (v == null) return '';
   return String(v).trim();

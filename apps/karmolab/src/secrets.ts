@@ -86,7 +86,7 @@ export function findSecret(id: string): boolean {
     saveLocal(found);
     push(id);
     const left = SECRETS.length - found.length;
-    (window as any).Toolbox?.showToast?.(
+    Toolbox.showToast?.(
         `숨긴 것을 찾았다. ${def.title}` + (left > 0 ? ` (${left}개 남음)` : t('secrets.t10'))
     );
     return true;

@@ -84,14 +84,14 @@ interface SseEvent {
  * **덩어리가 언제 도착하는지**를 직접 보게 되므로, 중간에서 모아 뒀다 한꺼번에 주는 함정
  * (프록시 버퍼링과 같은 증상)이 여기서 드러난다.
  */
-async function openStream(ip: string): Promise<{
+async function openStream(ip: string, where = '/kl/chat/stream'): Promise<{
   next: (event: string, timeoutMs?: number) => Promise<SseEvent>;
   headers: Headers;
   close: () => void;
 }> {
   const controller = new AbortController();
   openStreams.push(() => controller.abort());
-  const response = await fetch(`${baseUrl}/kl/chat/stream`, {
+  const response = await fetch(`${baseUrl}${where}`, {
     headers: { 'user-agent': HUMAN_UA, 'x-forwarded-for': ip },
     signal: controller.signal,
   });
@@ -137,7 +137,12 @@ async function openStream(ip: string): Promise<{
           resolve(queue.splice(found, 1)[0]);
           return;
         }
-        const timer = setTimeout(() => reject(new Error(`${event} 가 ${timeoutMs}ms 안에 안 왔다`)), timeoutMs);
+        const timer = setTimeout(() => {
+          // 그만 기다리는 자리. 남겨 두면 다음에 온 것을 대신 먹음
+          const at = waiters.indexOf(push);
+          if (at >= 0) waiters.splice(at, 1);
+          reject(new Error(`${event} 가 ${timeoutMs}ms 안에 안 왔다`));
+        }, timeoutMs);
         const push = (e: SseEvent): void => {
           if (e.event !== event) {
             queue.push(e);
@@ -222,6 +227,30 @@ describe('흐르는 연결', () => {
     const denied = await fetch(`${baseUrl}/kl/chat/${id}`, { method: 'DELETE', headers: { 'user-agent': HUMAN_UA } });
     expect(denied.status).toBe(403);
     listener.close();
+  }, 10000);
+});
+
+describe('방에 다시 붙기', () => {
+  it('같은 창의 옛 연결이 늦게 닫혀도 방에 남고, 마지막 연결이 닫히면 바로 나간다', async () => {
+    const watcher = await openStream('10.2.0.1', '/kl/room/rejoin/stream?tab=w');
+    await watcher.next('hello');
+    const older = await openStream('10.2.0.2', '/kl/room/rejoin/stream?tab=a');
+    const id = ((await older.next('hello')).data.me as { id: string }).id;
+    const newer = await openStream('10.2.0.2', '/kl/room/rejoin/stream?tab=a');
+    await newer.next('hello');
+
+    older.close();
+    await expect(watcher.next('leave', 500)).rejects.toThrow();
+    const moved = await fetch(`${baseUrl}/kl/room/rejoin/move`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'user-agent': HUMAN_UA, 'x-forwarded-for': '10.2.0.2' },
+      body: JSON.stringify({ tab: 'a', x: 0.1, y: 0.1 }),
+    });
+    expect(await moved.json()).toEqual({ moved: true });
+
+    newer.close();
+    expect((await watcher.next('leave', 3000)).data.id).toBe(id);
+    watcher.close();
   }, 10000);
 });
 

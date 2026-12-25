@@ -3576,9 +3576,19 @@ declare const Toolbox: { register: (m: unknown) => void } | undefined;
       }, ms);
     }
 
+    function noSensor(): void {
+      phoneOff('unsupported');
+      phoneSay('이 기기, 브라우저에는 기울기 센서가 없어요');
+    }
+
     /** 기울인 만큼 지도를 민다. **잡고 있는 동안만.** */
     let grabView = { x: 0, y: 0 };
     function onTilt(e: DeviceOrientationEvent): void {
+      /* 센서 없는 기계에서 브라우저가 한 번 보내는 빈 기울기. 0 으로 읽으면 켜진 채 아무 일도 안 남 */
+      if (e.beta === null && e.gamma === null) {
+        if (!phone.last) noSensor();
+        return;
+      }
       const beta = e.beta ?? 0; const gamma = e.gamma ?? 0;
       phone.last = tiltOf(beta, gamma);
       touchIdle();
@@ -3605,12 +3615,7 @@ declare const Toolbox: { register: (m: unknown) => void } | undefined;
         refreshHowto();
         return;
       }
-      if (!phone.supported) {
-        phone.reason = 'unsupported'; publishPhone();
-        phoneSay('이 기기, 브라우저에는 기울기 센서가 없어요');
-        refreshHowto();
-        return;
-      }
+      if (!phone.supported) { noSensor(); return; }
       const ask = (window as unknown as { DeviceOrientationEvent: { requestPermission?: () => Promise<string> } })
         .DeviceOrientationEvent.requestPermission;
       if (typeof ask === 'function') {
@@ -3627,11 +3632,13 @@ declare const Toolbox: { register: (m: unknown) => void } | undefined;
       } else {
         phone.permission = 'notneeded';
       }
-      phone.on = true; phone.reason = ''; phone.moves = 0;
+      phone.on = true; phone.reason = ''; phone.moves = 0; phone.last = null;
       phoneBtn.classList.add('on');
       if (grabBtn) grabBtn.hidden = false;
       window.addEventListener('deviceorientation', onTilt);
-      touchIdle();
+      /* 빈 기울기조차 안 보내는 브라우저도 있음. 첫 값이 이만큼 안 오면 센서가 없는 것. 첫 값부터는 `touchIdle` 이 이 시계를 갈아 끼움 */
+      if (phoneIdle) clearTimeout(phoneIdle);
+      phoneIdle = setTimeout(noSensor, 5000);
       publishPhone();
       phoneSay('잡기를 누르고 있는 동안만 움직여요. 누른 그 자세가 가운데입니다');
       refreshHowto();
@@ -3736,7 +3743,7 @@ declare const Toolbox: { register: (m: unknown) => void } | undefined;
             }, HOP_MS);
           };
           document.addEventListener('visibilitychange', spin);
-          (window as unknown as { Toolbox?: { onDispose?: (fn: () => void) => void } }).Toolbox?.onDispose?.(() => {
+          (box as { onDispose?: (fn: () => void) => void } | undefined)?.onDispose?.(() => {
             document.removeEventListener('visibilitychange', spin);
             if (hopTimer) { clearInterval(hopTimer); hopTimer = null; }
           });

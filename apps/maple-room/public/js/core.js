@@ -39,22 +39,22 @@ export const allView = () => hashParts().view || '';
 export const allHash = (view = '') => roomHash() + '/all' + (view ? '/' + view : '');
 /** 지금 보는 쪽 (첫 화면이나 전체 기록) 주소. 상세를 여닫을 때 */
 export const viewHash = () => roomHash() + (isAll() ? '/all' + (allView() ? '/' + allView() : '') : '');
-/** 「우리」 에서 보는 달 (주소 ?p=YYYY-MM). 없으면 최근 7일 */
-export const usMonth = () => /^\d{4}-(0[1-9]|1[0-2])$/.exec(new URLSearchParams(hashParts().query).get('p') ?? '')?.[0] ?? '';
+/** 「우리」 에서 보는 달이나 해 (주소 ?p=YYYY-MM, YYYY). 없으면 최근 7일 */
+export const usWhen = () => /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.exec(new URLSearchParams(hashParts().query).get('p') ?? '')?.[0] ?? '';
 /** 「우리」 에서 보는 사람 (?who=멤버) 과 링크로 받은 이야깃거리 (?s=이름&t=날짜) */
 export const usAsk = () => {
   const q = new URLSearchParams(hashParts().query), who = q.get('who') ?? '', s = q.get('s') ?? '', t = q.get('t') ?? '';
   return { who: /^[A-Za-z0-9_-]{1,32}$/.test(who) ? who : '', s: /^say_[a-z]+_[a-f0-9]{12}$/.test(s) ? s : '', t: /^\d{4}-\d\d-\d\d$/.test(t) ? t : '', week: q.get('p') === 'week' };
 };
-/** 게임 홈에서 보는 기간 (?p=week, YYYY-MM, s 이번 시즌, s1 지난 시즌, js/when-view.js). 없으면 지금 화면. 모의 방에는 없음 */
-export const gameWhen = () => { const h = hashParts(), p = new URLSearchParams(h.query).get('p') ?? ''; return code() && h.game && !h.all && !new URLSearchParams(h.query).has('deep') && /^(?:week|s\d{0,4}|\d{4}-(?:0[1-9]|1[0-2]))$/.test(p) ? p : ''; };
+/** 게임 홈에서 보는 기간 (?p=week, YYYY-MM, YYYY, s 이번 시즌, s1 지난 시즌, js/when-view.js). 없으면 지금 화면. 모의 방에는 없음 */
+export const gameWhen = () => { const h = hashParts(), p = new URLSearchParams(h.query).get('p') ?? ''; return code() && h.game && !h.all && !new URLSearchParams(h.query).has('deep') && /^(?:week|s\d{0,4}|\d{4}(?:-(?:0[1-9]|1[0-2]))?)$/.test(p) ? p : ''; };
 /** 상세의 기간 조건에 맞는 기간 화면 */
-export const deepWhen = (t) => (t === 'w' ? 'week' : /^(?:s\d*$|\d{4}-)/.test(t ?? '') ? t : '');
+export const deepWhen = (t) => (t === 'w' ? 'week' : /^(?:s\d*$|\d{4}(?:-|$))/.test(t ?? '') ? t : '');
 /** 카드 상세 (?deep=멤버 와 조건, js/deep-view.js). 안 보는 중이면 null. 모의 방에는 없음 */
 export const deepAsk = () => {
   const h = hashParts(), q = new URLSearchParams(h.query), id = q.get('deep') ?? '';
   // 모르는 값은 없는 것으로 (서버 routes/crew.ts deep 과 같은 규칙)
-  const ok = { t: /^(?:[wm]|s\d{0,4}|\d{4}-(?:0[1-9]|1[0-2]))$/, q: /^[a-z]{1,8}$/, f: /^[A-Za-z0-9_-]{1,32}$/, c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/, h: /^[0-3]$/, y: /^[0-6]$/ };
+  const ok = { t: /^(?:[wm]|s\d{0,4}|\d{4}(?:-(?:0[1-9]|1[0-2]))?)$/, q: /^[a-z]{1,8}$/, f: /^[A-Za-z0-9_-]{1,32}$/, c: /^(?=.*\d)[A-Za-z0-9_]{1,40}$/, h: /^[0-3]$/, y: /^[0-6]$/ };
   return !code() || !h.game || h.all || !/^[A-Za-z0-9_-]{1,32}$/.test(id) ? null : { id, ...Object.fromEntries(Object.entries(ok).map(([k, re]) => [k, re.test(q.get(k) ?? '') ? q.get(k) : ''])) };
 };
 /** 카드 상세 주소. more = 처음 걸린 조건. 모의 방이면 빈 글 */
@@ -296,8 +296,8 @@ if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
 if (typeof document !== 'undefined' && $('gameSwitch')) {
   $('gameSwitch').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-game]');
-    // 고른 달은 게임을 옮겨도 그대로. 주는 「우리」 의 기본이라 게임 사이에서만
-    const now = isUs() ? usMonth() : gameWhen() || deepWhen(deepAsk()?.t), keep = /^\d/.test(now) || (now === 'week' && b?.dataset.game) || (now === 's' && ['tft', 'maple'].includes(b?.dataset.game)) ? `?p=${now}` : '';
+    // 고른 달과 해는 게임을 옮겨도 그대로. 주는 「우리」 의 기본이라 게임 사이에서만
+    const now = isUs() ? usWhen() : gameWhen() || deepWhen(deepAsk()?.t), keep = /^\d/.test(now) || (now === 'week' && b?.dataset.game) || (now === 's' && ['tft', 'maple'].includes(b?.dataset.game)) ? `?p=${now}` : '';
     const to = b ? gameHash(b.dataset.game) + keep : '';
     if (!to || to === location.hash) return;
     addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true });

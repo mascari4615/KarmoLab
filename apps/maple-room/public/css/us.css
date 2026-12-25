@@ -62,6 +62,7 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-ranks li{display:flex;align-items:baseline;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
 .u-ranks i{flex:none;min-width:16px;font-style:normal;color:var(--fg-3)}
 .u-ranks li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.u-ranks em{display:block;font-style:normal;font-size:13px;font-weight:500;color:var(--fg-2)}
 .u-ranks li small{flex:none;font-size:13px;color:var(--fg-3);font-weight:500}
 .u-ranks li b{flex:none;font-size:19px;font-weight:750}
 .u-ranks .top i,.u-ranks .top b{color:var(--acc)}

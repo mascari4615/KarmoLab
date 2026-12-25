@@ -142,45 +142,87 @@ import { t, loadNamespace } from '../../lib/i18n';
      * 화면낭독기가 다 됐습니다, 못 엽니다를 실제로 읽어 준다. */
     const say = statusLine(status);
 
-    /**
-     * 색칠. Prism 이 없거나 그 언어를 모르면 **색 없이** 그린다. 그림이 안 나오는 것보다
-     * 검은 글씨로라도 나오는 편이 낫다.
-     */
-    async function segsOf(code: string, lang: string): Promise<Seg[][]> {
+    interface PrismApi {
+      languages: Record<string, unknown>;
+      highlightElement: (el: Element) => void;
+      plugins?: {
+        autoloader?: {
+          languages_path: string;
+          loadLanguages: (lang: string, done: () => void, failed: () => void) => void;
+        };
+      };
+    }
+    const prismNow = (): PrismApi | undefined => (window as unknown as { Prism?: PrismApi }).Prism;
+
+    /** 언어 파일 받기. 답은 이제 그 언어를 칠할 수 있나. 안 던짐 */
+    async function fetchLang(lang: string): Promise<boolean> {
       try {
         await Toolbox.ensureScript?.('vendor/prism.min');
         await Toolbox.ensureScript?.('vendor/prism-autoloader.min');
       } catch {
         /* 아래에서 색 없이 간다 */
       }
+      const P = prismNow();
+      if (!P) return false;
       /* 자동 불러오기에 제 자리를 알려 준다. 안 하면 `components/` 를 이 장 옆에서 찾아 404 가 나고
          그 언어만 색이 빠진다 (2026-08-31 실측: 타입스크립트). 칠하기 직전에 넣는다. 판이 다 선 뒤라야 값이 남는다 */
-      const auto = (window as unknown as { Prism?: { plugins?: { autoloader?: { languages_path: string } } } }).Prism;
-      if (auto?.plugins?.autoloader) auto.plugins.autoloader.languages_path = '/apps/karmolab/js/vendor/prism/components/';
-      const P = (window as unknown as { Prism?: { highlightElement: (el: Element) => void } }).Prism;
-      if (!P) return toLines([{ text: code, kind: '' }]);
+      const auto = P.plugins?.autoloader;
+      if (auto) auto.languages_path = '/apps/karmolab/js/vendor/prism/components/';
+      if (auto && !(lang in P.languages)) await new Promise<void>((done) => auto.loadLanguages(lang, done, done));
+      return lang in P.languages;
+    }
 
-      const pre = document.createElement('pre');
+    /**
+     * 색칠. Prism 이 없거나 그 언어를 모르면 **색 없이** 그림. 안 나오는 것보다 검은 글씨로라도
+     * 나오는 편이 나음. `missing` 은 없어서 못 칠한 언어 (마크다운 안의 코드 언어 포함)
+     */
+    function segsOf(code: string, lang: string): { lines: Seg[][]; missing: string[] } {
+      const P = prismNow();
+      if (!P || !(lang in P.languages)) return { lines: toLines([{ text: code, kind: '' }]), missing: [lang] };
       const el = document.createElement('code');
       el.className = 'language-' + lang;
       el.textContent = code;
-      pre.appendChild(el);
-      /* 화면 밖에 두고 색칠만 시킨다. 보이지 않지만 `display:none` 은 아니어야 한다
-         (autoloader 가 뒤늦게 언어를 받아 와 다시 칠하는 경우가 있다). */
-      pre.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:pre;';
-      document.body.appendChild(pre);
-      try {
-        P.highlightElement(el);
-        /* autoloader 는 언어 파일을 받아 온 **뒤에** 다시 칠한다. 한 박자 기다렸다가 읽는다 . 
-           안 기다리면 처음 고른 언어만 색이 없다(그게 더 헷갈린다). */
-        if (!el.querySelector('.token')) {
-          await new Promise((r) => setTimeout(r, 260));
-          if (!el.querySelector('.token')) P.highlightElement(el);
-        }
-        return toLines(flatten(el));
-      } finally {
-        pre.remove();
+      P.highlightElement(el);
+      const inner = Array.from(el.querySelectorAll('.code-block'), (block) => /language-(\S+)/.exec(block.className)?.[1] ?? '');
+      return { lines: toLines(flatten(el)), missing: inner.filter((name) => name && !(name in P.languages)) };
+    }
+
+    /** 받는 중인 언어 */
+    const late = new Set<string>();
+    /** 지금 그림에 색이 빠진 언어 */
+    let lacking: string[] = [];
+
+    /* 언어 파일이 금방 오면 처음부터 색 있는 그림. 늦으면 색 없이 먼저 그리고, 온 뒤에 다시 그림 */
+    const QUICK_MS = 260;
+    async function colorSoon(code: string, lang: string): Promise<Seg[][]> {
+      const until = Date.now() + QUICK_MS;
+      const asked = new Set<string>();
+      let waiting = true;
+      let shot = segsOf(code, lang);
+      for (;;) {
+        const fresh = shot.missing.filter((name) => !late.has(name) && !asked.has(name));
+        if (!fresh.length) break;
+        const arrivals = fresh.map((name) => {
+          asked.add(name);
+          late.add(name);
+          return fetchLang(name).then((ok) => {
+            late.delete(name);
+            if (ok && !waiting && lacking.includes(name)) bump();
+          });
+        });
+        await Promise.race([Promise.all(arrivals), new Promise((r) => setTimeout(r, until - Date.now()))]);
+        shot = segsOf(code, lang);
       }
+      lacking = shot.missing;
+      waiting = false;
+      return shot.lines;
+    }
+
+    /** 내보내기 앞. 그리는 중이거나 색이 오는 중이면 그 그림까지. 끝내 안 오면 지금 그림 */
+    const EXPORT_WAIT_MS = 3000;
+    async function settled(): Promise<void> {
+      const until = Date.now() + EXPORT_WAIT_MS;
+      while ((busy || lacking.some((name) => late.has(name))) && Date.now() < until) await new Promise((r) => setTimeout(r, 30));
     }
 
     let busy = false;
@@ -193,7 +235,8 @@ import { t, loadNamespace } from '../../lib/i18n';
       busy = true;
       try {
         const code = codeEl.value.replace(/\r\n/g, '\n').replace(/\s+$/, '');
-        const lines = await segsOf(code, langEl.value);
+        const lang = langEl.value;
+        const lines = await colorSoon(code, lang);
         const size = Number(sizeEl.value);
         $('#csSizeVal').textContent = String(size);
         const L = paint(canvas, lines, {
@@ -203,7 +246,7 @@ import { t, loadNamespace } from '../../lib/i18n';
           tab: 4,
           scale: 2,
           meta: {
-            lang: LANGS.find(([id]) => id === langEl.value)?.[1] || langEl.value,
+            lang: LANGS.find(([id]) => id === lang)?.[1] || lang,
             lines: lines.length,
             file: fileEl.value.trim().slice(0, 40),
             today: new Date().toISOString().slice(0, 10)
@@ -233,7 +276,7 @@ import { t, loadNamespace } from '../../lib/i18n';
 
     $('#csSave').onclick = (): void => {
       // 공용 한 자리(`shared/image.encode`). JPG 흰 바탕 규칙이 거기 있다.
-      encode(canvas, 'png').then((blob) => {
+      void settled().then(() => encode(canvas, 'png')).then((blob) => {
         const name = (fileEl.value.trim().replace(/\W+/g, '-') || 'code') + '.png';
         download(blob, name);
         say(t('codeshot.status.saved', undefined, '저장했습니다') + ` (${fileSize(blob.size)})`, 'ok');
@@ -244,7 +287,7 @@ import { t, loadNamespace } from '../../lib/i18n';
 
     $('#csCopy').onclick = (): void => {
       // 공용 한 자리(`shared/image.encode`). JPG 흰 바탕 규칙이 거기 있다.
-      encode(canvas, 'png').then((blob) => {
+      void settled().then(() => encode(canvas, 'png')).then((blob) => {
         const anyNav = navigator as unknown as { clipboard?: { write?: (d: unknown[]) => Promise<void> } };
         const CI = (window as unknown as { ClipboardItem?: new (d: Record<string, Blob>) => unknown }).ClipboardItem;
         if (!anyNav.clipboard?.write || !CI) {

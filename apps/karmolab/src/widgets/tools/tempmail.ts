@@ -136,7 +136,12 @@ import {
       $<HTMLElement>('#tmLeft').textContent = leftSay(box.expiresAt);
     }
 
+    /* 5초마다 다시 물음. 같은 편지를 또 그리면 누르고 떼는 사이에 줄이 바뀌어 클릭이 사라지고, 펼친 편지에서 끌어 고른 글도 풀림 */
+    let drawnLetters = '';
     function renderLetters(): void {
+      const signature = JSON.stringify([box !== null, opened, letters]);
+      if (signature === drawnLetters) return;
+      drawnLetters = signature;
       const list = $<HTMLElement>('#tmList');
       if (box === null) {
         list.innerHTML = '';
@@ -183,8 +188,12 @@ import {
 
     async function refresh(): Promise<void> {
       if (box === null) return;
-      const got = await readBox(box);
-      if (got === null) {
+      const asked = box;
+      const got = await readBox(asked);
+      if (box !== asked) return;   // 묻는 사이 버리거나 새로 만든 주소
+      /* 이번에 못 물은 것뿐이면 다음 물음까지 그대로. 수명이 지났으면 더 물을 것도 없음 */
+      if (got === 'unreachable' && Date.now() < asked.expiresAt) return;
+      if (got === null || got === 'unreachable') {
         /* 사라졌거나 열쇠가 안 맞는다. 뒷단은 둘을 구별해 주지 않는다(그게 맞다). */
         box = null;
         forget();

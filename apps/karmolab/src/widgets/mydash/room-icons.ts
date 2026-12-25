@@ -17,6 +17,7 @@ export const ROOM_ICONS: Record<string, string> = {
   machines: 'dash',
   ai: 'stat',
   automations: 'tool',
+  keys: 'key',
   byeoru: 'judge',
   'user-presence': 'me',
   appearance: 'set',

@@ -22,7 +22,8 @@ interface TlIndexNamespace {
         getPublishedIndex?: () => Promise<TlIndexPublishedItem[]>;
         openPublishedDirect?: (
             url: string,
-            meta: { id?: string; title?: string; url: string; tierlistGroup?: string }
+            meta: { id?: string; title?: string; url: string; tierlistGroup?: string },
+            stillWanted?: () => boolean
         ) => Promise<void>;
     };
     render: {
@@ -48,9 +49,12 @@ interface TlIndexNamespace {
     (async function bootstrapDefaultEmbedded() {
         const pub = T.publish;
         if (!pub || typeof pub.getPublishedIndex !== 'function' || typeof pub.openPublishedDirect !== 'function') return;
-        const st = T.state.getState();
-        if (T.state.isPublishedMode()) return;
-        if (st.currentInstanceId && st.instances?.[st.currentInstanceId]) return;
+        /* 받는 사이 표가 생기거나 (표 우물에서 건넨 것, 직접 만든 것) 다른 표를 열었으면 기본 표가 덮으면 안 됨 */
+        const nothingOpen = (): boolean => {
+            const st = T.state.getState();
+            return !T.state.isPublishedMode() && !(st.currentInstanceId && st.instances?.[st.currentInstanceId]);
+        };
+        if (!nothingOpen()) return;
         let items: TlIndexPublishedItem[];
         try { items = await pub.getPublishedIndex(); } catch { return; }
         if (!items.length) return;
@@ -63,7 +67,7 @@ interface TlIndexNamespace {
                 title: first.title,
                 url: first.url,
                 tierlistGroup: grp,
-            });
+            }, nothingOpen);
         } catch { /* 네트워크/JSON 오류 시 무시 */ }
     })();
 
