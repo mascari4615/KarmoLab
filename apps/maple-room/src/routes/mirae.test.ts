@@ -55,6 +55,16 @@ describe('화면', () => {
       assert.equal((await fetch(`${base}/mirae`, { method: 'POST' })).status, 405);
     });
   });
+  it('그림은 우리 주소로, 허용한 곳의 것이 아니면 뺌', async () => {
+    const face = 'https://schaledb.com/images/student/collection/10097.webp', banner = `https://web.hycdn.cn/upload/image/20261124/${'a'.repeat(32)}.JPG?x-oss-process=image/resize,w_640/format,webp`;
+    const item = { art: banner, logo: 'https://evil.example/a.png', names: [{ text: '가', img: face }, { text: '나', img: `${face}?x=1` }, { text: '다', img: 'javascript:alert(1)' }] };
+    await withServer({ fetch: async () => new Response(JSON.stringify({ at: '2027-01-05T09:00+09:00', games: { g: { items: [item] } } })) }, async (base) => {
+      const [got] = dataOf(await (await fetch(`${base}/mirae`)).text()).games.g.items;
+      assert.match(got.art, /^\/img\/mirae\/[a-f0-9]{32}$/);
+      assert.match(got.names[0].img, /^\/img\/mirae\/[a-f0-9]{32}$/);
+      assert.deepEqual(['logo' in got, 'img' in got.names[1], 'img' in got.names[2], got.names[2].text], [false, false, false, '다']);
+    });
+  });
   it('한 번도 못 받았으면 200 과 안내 (자료 null)', async () => {
     await withServer({ fetch: async () => new Response('', { status: 503 }) }, async (base) => {
       const res = await fetch(`${base}/mirae`);

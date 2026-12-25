@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import { SECURITY_HEADERS, clientIp, normalizeIp, send, type Route } from '../http.ts';
 import { DailyHmac } from '../daily-hmac.ts';
 
-export const IMG_KINDS = ['char', 'item', 'icon', 'art', 'pose', 'posek'] as const;
+export const IMG_KINDS = ['char', 'item', 'icon', 'art', 'pose', 'posek', 'mirae'] as const;
 export type ImgKind = (typeof IMG_KINDS)[number];
 export const IMG_ALLOWED_HOST = 'open.api.nexon.com';
 /** 롤체 프로필 아이콘 (Data Dragon). 호스트를 통째로 풀지 않고 (호스트 + 경로 패턴) 쌍으로만 */
@@ -32,6 +32,13 @@ const STEAM_PATHS: Record<string, RegExp> = {
 /** 로스트아크 캐릭터 전신 그림. v = 그림이 바뀐 때 */
 const LOA_HOSTS = new Set(['cdn-lostark.game.onstove.com', 'img.lostark.co.kr']);
 const LOA_PATH = /^\/armory\/\d{1,2}\/[A-F0-9]{64}\.(?:jpg|png)$/i, LOA_QUERY = /^(?:\?v=\d{1,20})?$/;
+/** 미래시 달력의 얼굴, 배너, 로고, 보스. 주소는 apps/mirae/games 가 만들고, 배너는 폭 640 으로 줄인 것만 */
+const MIRAE_PATHS: Record<string, RegExp> = {
+  'schaledb.com': /^\/images\/(?:student\/collection\/\d{1,6}\.webp|stage\/event_\d{1,6}\.webp|eventlogo\/\d{1,6}_(?:Kr|Jp)\.webp|raid\/icon\/Icon_\w{1,40}\.png)$/,
+  'raw.githubusercontent.com': /^\/ArknightsAssets\/ArknightsAssets2\/cn\/assets\/dyn\/arts\/charportraits\/char_\w{1,60}\.png$/,
+};
+const MIRAE_BANNER_HOSTS = new Set(['web.hycdn.cn', 'web-static.hg-cdn.com']);
+const MIRAE_BANNER = /^\/upload\/image\/\d{8}\/[a-f0-9]{32}\.(?:jpg|png)\?x-oss-process=image\/resize,w_640\/format,webp$/i;
 /** 방 배경 (남의 게임 그림이라 저장소에 없음). 운영자가 <데이터 폴더>/scene/<이름>.webp 로 두면 /img/scene/<이름> 으로 서빙, 없으면 404 */
 export const IMG_SCENES = ['maple', 'icon-maple', 'icon-tft', 'icon-lol', 'icon-steam', 'icon-loa'];
 export const IMG_MAX_BYTES = 512 * 1024;
@@ -77,6 +84,8 @@ export function allowedImageUrl(raw: unknown): string | null {
   // 호스트마다 규칙이 따로: 넥슨은 호스트 일치, Data Dragon 은 ICON_PATH 네 경로 (쿼리 없음, 정규화된 경로로 판정)
   const okHost = u.hostname === IMG_ALLOWED_HOST || (u.hostname === IMG_ICON_HOST && !u.search && ICON_PATH.test(u.pathname))
     || (!u.search && Object.hasOwn(STEAM_PATHS, u.hostname) && STEAM_PATHS[u.hostname]!.test(u.pathname))
+    || (!u.search && Object.hasOwn(MIRAE_PATHS, u.hostname) && MIRAE_PATHS[u.hostname]!.test(u.pathname))
+    || (MIRAE_BANNER_HOSTS.has(u.hostname) && MIRAE_BANNER.test(u.pathname + u.search))
     || (LOA_HOSTS.has(u.hostname) && LOA_PATH.test(u.pathname) && LOA_QUERY.test(u.search));
   if (!okHost) return null;
   u.hash = '';

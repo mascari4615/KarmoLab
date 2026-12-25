@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
-<!-- 미래시 달력. 서버가 #data 의 null 자리에 일정을 넣어 보냄 (src/routes/mirae.ts) -->
+<!-- 미래시. 서버가 #data 의 null 자리에 일정을 넣어 보냄 (src/routes/mirae.ts) -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#14151a">
 <meta name="robots" content="noindex,nofollow">
@@ -11,11 +11,14 @@
 <link rel="stylesheet" href="css/mirae.css">
 </head>
 <body>
-<div class="top"><div class="bar">
-  <a class="logo" href="/" aria-label="KarmoGG, 메인 화면"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M5 12h3.5v7H5zM10.25 5h3.5v14h-3.5zM15.5 9H19v10h-3.5z"/></svg>Karmo<i>GG</i></a>
+<header class="top"><div class="bar">
+  <a class="logo" href="/" aria-label="KarmoGG, 메인 화면"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6"/><path d="M5 12h3.5v7H5zM10.25 5h3.5v14h-3.5zM15.5 9H19v10h-3.5z"/></svg><span>Karmo<i>GG</i></span></a>
   <h1>미래시</h1>
-  <nav class="months" aria-label="달로 이동"></nav>
-</div></div>
+  <div id="games" class="games" role="group" aria-label="보이는 게임"></div>
+  <!-- Lucide user, calendar (ISC) -->
+  <button id="only" class="chip" type="button" aria-pressed="false" title="픽업만 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>픽업만</span></button>
+  <button id="calBtn" class="chip" type="button" aria-expanded="false" aria-controls="mini" aria-label="달력" title="달력"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg></button>
+</div></header>
 <main id="cal"><div class="none"><p>일정을 받지 못함</p><a href="/mirae">다시 받기</a></div></main>
 <aside id="pane" role="dialog" aria-label="상세"></aside>
 <script type="application/json" id="data">null</script>
