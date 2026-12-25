@@ -54,8 +54,12 @@ export interface WebBodyOptions {
    *
    * 사람이 지울 수 없는 기억은 기억이 아니라 기록이다. 보여주기만 하고 못 고치면
    * 굳은 것을 평생 안고 간다.
+   *
+   * `what` 은 아는 것의 줄, `word` 는 대화에서 지울 낱말. 졸여 만든 줄은 대화에 그대로 없어 따로 받음. 없으면 `what`
    */
-  forget?: (what: string, alsoConversation: boolean) => { known: boolean; conversation: number };
+  forget?: (what: string, alsoConversation: boolean, word?: string) => { known: boolean; conversation: number };
+  /** 그 낱말로 지우면 대화 몇 줄이 걸리나. 되돌릴 수 없어서 지우기 전에 보여 줌 */
+  traces?: (word: string) => { conversation: number; sample: readonly string[] };
   /**
    * 무슨 일이 얼마나 일어났는지 세는 자리.
    *
@@ -363,12 +367,19 @@ export function webBody(options: WebBodyOptions = {}): WebBody {
           return;
         }
 
+        if (url.startsWith('/known/traces?')) {
+          const word = new URLSearchParams(url.slice(url.indexOf('?') + 1)).get('word') ?? '';
+          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify(options.traces?.(word) ?? { conversation: 0, sample: [] }));
+          return;
+        }
+
         // 잘못 알게 된 것을 지운다.
         if (url.startsWith('/known/forget?') && req.method === 'POST') {
           const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
           const what = q.get('what') ?? '';
           const deep = q.get('deep') === '1';
-          const result = options.forget?.(what, deep) ?? { known: false, conversation: 0 };
+          const result = options.forget?.(what, deep, q.get('word') ?? what) ?? { known: false, conversation: 0 };
           log(`잊었다: ${what.slice(0, 40)} (아는 것 ${result.known ? 'O' : 'X'}, 대화 ${result.conversation}줄)`);
           res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify(result));

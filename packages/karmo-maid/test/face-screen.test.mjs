@@ -72,7 +72,20 @@ async function visit(page, path) {
 test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 닫힌다', { concurrency: false }, async (t) => {
   assert.notEqual(chromium, null, '크로뮴이 없다. `npx playwright install chromium`. 검사를 건너뛰지 않는다');
 
-  const body = webBody({ port: port2, open: false });
+  /** 아는 것 판이 읽고 지우는 자리. 지우기 검사만 채움 */
+  const mind = { known: null, talk: [], forgot: [] };
+  const withWord = (word) => mind.talk.filter((t2) => word !== '' && t2.includes(word));
+  const body = webBody({
+    port: port2,
+    open: false,
+    longTerm: () => mind.known,
+    traces: (word) => ({ conversation: withWord(word).length, sample: withWord(word).slice(0, 3) }),
+    forget: (...asked) => {
+      mind.forgot.push(asked);
+      mind.known = mind.known.split('\n').filter((l) => l !== asked[0]).join('\n');
+      return { known: true, conversation: asked[1] ? withWord(asked[2]).length : 0 };
+    },
+  });
   body.sense.start(() => {});
   const browser = await chromium.launch();
   const consoleMask = [];
@@ -278,6 +291,65 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       assert.equal(await page.evaluate(() => document.getElementById('menu').hidden), true, '창 크기가 바뀌었는데 판이 안 닫혔다');
       assert.equal(await page.evaluate(() => document.getElementById('sheet').hidden), true, '판은 닫혔는데 아는 것 판이 혼자 남았다');
       await page.evaluate(() => { localStorage.removeItem('karmo-maid.roomX'); localStorage.removeItem('karmo-maid.roomY'); });
+      await page.close();
+    });
+
+    await t.test('Shift 로 지우면 대화에서 지울 낱말을 보여 주고 고쳐 적게 한다. 누르기 전에는 아무것도 안 지운다', async () => {
+      const lines = ['- 조수님은 마라탕을 좋아한다.', '- 조수님은 밤에 일한다.'];
+      Object.assign(mind, { known: lines.join('\n'), talk: ['나는 마라탕 좋아', '마라탕 또 먹자', '밤에 일했어', '밤샘했어'], forgot: [] });
+      const page = await openWindow();
+      const openSheet = () => page.evaluate(() => { document.getElementById('sheet').hidden = true; document.getElementById('knownBtn').click(); });
+      const word = page.locator('.known-ask input');
+      const go = page.locator('.known-ask [data-act="go"]');
+      const goes = (text) => untilRead(() => go.innerText().catch(() => ''), (t2) => t2.includes(text));
+      await openSheet();
+      await page.locator('.known-drop').first().click({ modifiers: ['Shift'] });
+      assert.equal(await word.inputValue(), '마라탕', '줄에서 뽑은 낱말이 미리 적혀 있어야 한다');
+      assert.match(await goes('2줄'), /2줄/, '몇 줄이 지워질지 먼저 보여야 한다');
+      assert.match(await page.locator('.known-ask .known-sample').innerText(), /마라탕 또 먹자/);
+      assert.deepEqual(mind.forgot, [], '확인하기 전에 지웠다');
+      if (process.env.KARMO_MAID_SHOT_DIR) await page.screenshot({ path: `${process.env.KARMO_MAID_SHOT_DIR}/known-forget.png` });
+
+      // 빈 낱말로는 못 지우고, 고치면 다시 셈
+      await word.fill('  ');
+      assert.equal(await go.isDisabled(), true, '빈 낱말인데 지울 수 있다');
+      await word.fill('밤');
+      assert.match(await goes('2줄'), /2줄/);
+      await word.fill('밤에');
+      assert.match(await goes('1줄'), /1줄/);
+      await page.locator('.known-ask [data-act="cancel"]').click();
+      assert.equal(await page.locator('.known-ask').count(), 0);
+      assert.equal(await page.locator('#sheet').isVisible(), true, '그만두기를 눌렀는데 판까지 닫혔다');
+      assert.deepEqual(mind.forgot, []);
+
+      await page.locator('.known-drop').first().click({ modifiers: ['Shift'] });
+      await goes('2줄');
+      await go.click();
+      await untilRead(() => page.locator('.known-line').count(), (n) => n === 1);
+      assert.deepEqual(mind.forgot, [[lines[0], true, '마라탕']], '줄과 낱말을 따로 보내야 한다');
+      assert.match(await page.locator('.known-done').innerText(), /대화 2줄/);
+
+      // 그냥 누르면 묻지 않고 그 줄만
+      await page.locator('.known-drop').first().click();
+      await untilRead(() => page.locator('.known-line').count(), (n) => n === 0);
+      assert.deepEqual(mind.forgot[1].slice(0, 2), [lines[1], false]);
+      await page.close();
+    });
+
+    await t.test('지우기가 실패하면 지운 척하지 않는다. 적은 낱말도 그대로', async () => {
+      Object.assign(mind, { known: '- 조수님은 마라탕을 좋아한다.', talk: ['나는 마라탕 좋아'], forgot: [] });
+      const page = await openWindow();
+      await page.route('**/known/forget?**', (route) => route.fulfill({ status: 500, body: '' }));
+      await page.evaluate(() => document.getElementById('knownBtn').click());
+      await page.locator('.known-drop').first().click({ modifiers: ['Shift'] });
+      const go = page.locator('.known-ask [data-act="go"]');
+      await untilRead(() => go.isEnabled(), (on) => on);
+      await go.click();
+      const note = await untilRead(() => page.locator('.known-ask .known-sample').innerText(), (t2) => t2.includes('못 지웠다'));
+      assert.match(note, /못 지웠다/);
+      assert.equal(await page.locator('.known-ask input').inputValue(), '마라탕');
+      assert.equal(await page.locator('.known-line').count(), 1);
+      await page.unroute('**/known/forget?**');
       await page.close();
     });
 
