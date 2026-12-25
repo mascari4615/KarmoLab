@@ -54,9 +54,10 @@ const alone = async () => {
   await phase(p, 'play');
   await p.waitForTimeout(4000);
   await shot(p, 'play');
+  await phase(p, 'result');
+  // 하는 동안은 판정이 누를 때만 따라와서 다를 수 있음. 끝 점수로 견줌
   const mine = await p.evaluate(() => [arcade.st.get(arcade.me).score, arcade.local.st.get(arcade.me).score]);
   assert.equal(mine[0], mine[1], '내 화면과 진행이 같은 점수');
-  await phase(p, 'result');
   await p.waitForTimeout(1900);
   await shot(p, 'result');
   await p.evaluate(() => { arcade.local.round = 9; });
