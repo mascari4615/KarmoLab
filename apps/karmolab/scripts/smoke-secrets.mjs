@@ -12,7 +12,7 @@
  */
 import { chromium } from 'playwright';
 import { livePage } from './lib/live-url.mjs';
-import { untilRead } from './lib/settle.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 
 const URL_TARGET = livePage('/');
 const problems = [];
@@ -38,8 +38,13 @@ for (const key of KEYS) await page.keyboard.press(key);
 if (!(await untilRead(page, found, (ids) => ids.includes('konami'))).includes('konami')) problems.push('코나미 코드를 눌렀는데 안 걸린다');
 
 // ② 찾으면 그 자리에서 말해 준다. 조용히 켜 두면 찾은 줄도 모른다.
-const toast = await page.locator('.toast, #toast, [class*="toast"]').count();
-if (!toast) problems.push('숨긴 것을 찾았는데 아무 말도 없다');
+/* 알림 칸은 늘 서 있음. 있나가 아니라 켜져서 찾은 것의 이름을 말하나를 봄 */
+const konamiTitle = await page.evaluate(() => window.KarmoSecrets.all.find((secret) => secret.id === 'konami').title);
+const told = await untilTrue(page, (title) => {
+  const toast = document.querySelector('#statusToast.visible');
+  return !!toast && toast.textContent.includes(title) && /남음/.test(toast.textContent);
+}, { args: konamiTitle });
+if (!told) problems.push(`숨긴 것을 찾았는데 아무 말도 없다. 알림 칸: "${await page.locator('#statusToast').textContent()}"`);
 
 // ③ 같은 것을 또 해도 두 번 축하하지 않는다.
 const before = (await found()).length;

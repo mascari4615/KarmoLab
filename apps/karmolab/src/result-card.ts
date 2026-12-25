@@ -197,9 +197,9 @@ export function attach(page: HTMLElement, toolTitle: string, toolId: string): vo
             button.disabled = true;
             try {
                 const said = await save(now, toolTitle, toolId);
-                (window as any).Toolbox?.showToast?.(said);
+                Toolbox.showToast?.(said);
             } catch {
-                (window as any).Toolbox?.showToast?.('그림을 못 만들었어요');
+                Toolbox.showToast?.('그림을 못 만들었어요');
             } finally {
                 button.disabled = false;
             }
