@@ -21,6 +21,7 @@ import { kstDayKey } from './lib-table.mjs';
 
 /**
  * 이 단계부터 사이트에 나갈 때까지 날이 바뀔 수 있음. 실측 최대 53초 (2026-12-24, 배포 60번)
+ * 초성 낱말 (`gen-word-pool.mjs`) 은 짓기 시작할 때 붙여서 최대 198초 (2026-12-25, 배포 200번)
  * 자정 전 이 시간 안에 나가는 새 표는 하루 더 뒤 문제부터
  */
 const DEPLOY_MARGIN_MS = 10 * 60 * 1000;
@@ -38,16 +39,20 @@ export function holdTable(next, live, now) {
   return held.length ? { ...next, held } : next;
 }
 
+const parseTable = (text) => {
+  const live = JSON.parse(text);
+  if (!live.fields?.length || !live.items?.length) throw new Error('표 모양이 아님');
+  return live;
+};
+
 /** 지금 나가 있는 표. 없으면 (새 주제) null, 끝내 못 읽으면 던짐 */
-async function readLive(url) {
+export async function readLive(url, parse = parseTable) {
   for (let left = 3; ; left -= 1) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const live = await res.json();
-      if (!live.fields?.length || !live.items?.length) throw new Error('표 모양이 아님');
-      return live;
+      return parse(await res.text());
     } catch (err) {
       if (left <= 1) throw err;
       await sleep(3000);
