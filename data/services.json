@@ -1,5 +1,5 @@
 {
-  "note": "서비스 이름, 한 줄, 주소의 정본. 소개 페이지 (apps/sites) 가 읽고, 런처와 mascari4615.com 은 시험이 맞춰 봄. mine: 본인만 쓰는 것, 평소에 숨김. unlisted: 검색에 안 올린 것. 비공개 앱과 심사 중인 KarmoGG 는 넣지 않음. 규칙은 memo changes/service-structure.md",
+  "note": "서비스 이름, 한 줄, 주소의 정본. mascari4615.com 첫 화면 (apps/site-router) 이 읽고, 런처와 같은지는 시험이 봄. mine: 본인만 쓰는 것, 평소에 숨김. unlisted: 검색에 안 올린 것. 비공개 앱과 심사 중인 KarmoGG 는 넣지 않음. 규칙은 memo changes/service-structure.md",
   "services": [
     {"id": "wm", "name": "마녀: 귀찮아!", "line": "마녀 욘과 인형들의 생존 액션 게임", "url": "https://wm.mascari4615.com/", "folder": "apps/wm"},
     {"id": "karmolab", "name": "KarmoLab", "line": "손에 잡히는 도구들이 있는 작업실", "url": "https://lab.mascari4615.com/", "folder": "apps/karmolab"},
