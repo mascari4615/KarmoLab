@@ -78,6 +78,8 @@ if (withMeaning) {
      준비 전에는 조용히 아무것도 안 담는다. 대화에서는 그게 맞지만 재는 자리에서는
      안 기다리면 **0점이 나오고 그걸 실력으로 착각한다** (116회차에 실제로 그랬다). */
   const until = Date.now() + 180_000;
+  // 모델 프로세스는 부른 쪽을 안 붙잡아 둠. 여기서는 끝까지 버텨야 함
+  const stay = setInterval(() => {}, 1000);
   let stored = 0;
   while (stored === 0 && Date.now() < until) {
     stored = await meaning.store(rows);
@@ -90,6 +92,7 @@ if (withMeaning) {
     const ok2 = found2.some((row) => row.text.includes(old));
     if (ok2) { meaningHit += 1; meaningFound.push(question); }
   }
+  clearInterval(stay);
 }
 
 const pct = (n, d) => (d === 0 ? '. ' : `${Math.round((n / d) * 100)}%`);
