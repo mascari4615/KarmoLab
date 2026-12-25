@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { matches } from './memory/matches';
 import type { MemoryEntry } from './types';
 
 /**
@@ -87,6 +88,11 @@ export interface SelfImageOptions {
  */
 export class SelfImage {
   private facts: SelfFact[] = [];
+  /**
+   * 지운 물음과 지운 때. 대화에서 답만 빠지면 물음 뒤에 딴 답이 붙어 보이므로, 그 전의 대화로는 다시 안 배움.
+   * 껐다 켜면 잊음. 그때까지 그 물음이 최근 대화에 남아 있을 때만 틀릴 수 있음
+   */
+  private readonly erased = new Map<string, number>();
 
   constructor(private readonly options: SelfImageOptions = {}) {
     const path = options.path;
@@ -115,7 +121,7 @@ export class SelfImage {
     let fresh = 0;
     for (const fact of selfMoments(entries)) {
       const key = trim2(fact.asked);
-      if (already.has(key)) continue;
+      if (already.has(key) || fact.at <= (this.erased.get(key) ?? -Infinity)) continue;
       already.add(key);
       this.facts.push(fact);
       fresh += 1;
@@ -129,12 +135,18 @@ export class SelfImage {
     return fresh;
   }
 
-  /** 잘못 쌓인 것을 지운다. */
+  /** 잘못 쌓인 것을 지운다. 물은 말과 답 가운데 하나라도 걸리면 지움. 기준은 대화 기억과 같음 */
   forget(keyword: string): boolean {
-    const before = this.facts.length;
-    this.facts = this.facts.filter((f) => f.answered.includes(keyword) === false && f.asked.includes(keyword) === false);
-    if (this.facts.length === before) return false;
-    this.save();
+    const hit = matches(keyword);
+    const gone = this.facts.filter((f) => hit(f.answered) || hit(f.asked));
+    if (gone.length === 0) return false;
+    for (const f of gone) this.erased.set(trim2(f.asked), Date.now());
+    this.facts = this.facts.filter((f) => gone.includes(f) === false);
+    try {
+      this.save();
+    } catch {
+      console.error('[자기상] 지웠지만 파일에는 못 적었다. 껐다 켜면 되살아난다');
+    }
     return true;
   }
 
