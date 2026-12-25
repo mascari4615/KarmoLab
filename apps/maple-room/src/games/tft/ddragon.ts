@@ -12,6 +12,8 @@ export const DDRAGON_FALLBACK_VERSION = '16.24.1';
 export const DDRAGON_VERSION_TTL_MS = 24 * 3_600_000;
 /** 받기 실패 뒤 다시 두들기기까지 쉬는 시간 */
 export const DDRAGON_RETRY_MS = 3_600_000;
+/** 지난 시즌 유닛을 기억하는 수 (주소로 아무 글자나 물을 수 있음) */
+const PAST_MAX = 1000;
 
 const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 const ICON_ID_MAX = 9_999_999;
@@ -127,6 +129,7 @@ export class DdragonVersions {
 
   /** 챔피언 이름과 그림. 지난 시즌 유닛은 롤 챔피언의 것. 아직 못 받았으면 undefined */
   champion(id: string): TftChampion | undefined {
+    if (this.past.size > PAST_MAX) this.past.clear();
     if (!this.table.has(id) && !this.past.has(id)) this.past.set(id, pastUnit(id, this.byKey));
     return this.table.get(id) ?? this.past.get(id);
   }

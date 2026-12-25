@@ -49,6 +49,13 @@ it('달을 고르면 그달의 장면, 앞에 있던 일은 이야깃거리로',
   assert.match(hero(show({}, { ym: '2026-01' })), /<strong>4판<\/strong><b>&lt;b&gt;가 혼자 롤/);
   assert.match(hero(show({}, { ym: '2020-01' })), /15연승/, '다른 해에서 고른 달은 무시');
 });
+it('댓글이 달려 남은 이야깃거리는 여덟 장을 넘어도 모두, 줄은 꽉 차게', () => {
+  for (const n of [1, 2, 3, 5, 7, 9, 10, 14]) {
+    const list = Array.from({ length: n }, (_, i) => story('win', '2026-06-01', 6 + i, 100 + i)), html = cards(show({ stories: [win, ...list], talk: Object.fromEntries([win, ...list].map((x) => [x.key, quiet])) }));
+    const spans = [...html.matchAll(/class="s-card yr-(\d)"/g)].map((x) => Number(x[1]));
+    assert.deepEqual([spans.length, spans.reduce((a, b) => a + b, 0) % 4], [n, 0], String(n));
+  }
+});
 it('빈 달은 못 누르고, 앞으로 올 달은 말을 안 붙임', () => {
   const html = show();
   assert.equal(html.match(/data-key="us:ym:/g)!.length, 4);

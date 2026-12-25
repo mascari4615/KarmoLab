@@ -49,6 +49,10 @@ const COMMENT_MAX = 60;
 const WIDE_MAX = 3;
 /** 진행 중인 달을 지난달과 견주기 시작하는 날 */
 const COMPARE_FROM = 7;
+/** 거슬러 받는 동안에는 이만큼 늘 때마다만 다시 셈 (한 해는 무거움) */
+const OLD_STEP = 100;
+/** 판이 하나라도 들고 나면 바뀌는 수. 상한이 차면 판 수는 그대로라 */
+const added = (list?: Array<{ at: number }>): number => list?.reduce((n, g) => n + g.at, 0) ?? 0;
 /** 한 해에 싣는 이야깃거리 수 */
 const YEAR_STORIES = 8;
 /** 훑은 기록을 들고 있는 방 수 */
@@ -91,7 +95,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
   const pastsOf = (code: string, room: Room): Past[] => kept(code, room).list;
   function kept(code: string, room: Room): Kept {
     const shown = room.members.filter((m) => !m.hidden), watch = spectatorIds(room.settings?.prefs), today = kstDate(now());
-    const stamp = JSON.stringify([today, room.people ?? [], [...watch], options.history?.months(code).length ?? 0, shown.map((m) => { const p = m.series.at(-1); return [publicId(m), m.riotId, m.series.length, p?.d, p?.lv, p?.rate, m.lol?.games.length, m.lol?.old?.games.length, m.lol?.from, m.lol?.games[0]?.id, m.lol?.games.filter((g) => g.pg !== undefined).length, m.recent?.games.length, m.recent?.games[0]?.id, m.recent?.casual?.length, m.recent?.casual?.[0]?.id, m.steam?.hidden, m.steam?.days.at(-1)]; })]);
+    const stamp = JSON.stringify([today, room.people ?? [], [...watch], options.history?.months(code).length ?? 0, shown.map((m) => { const p = m.series.at(-1); return [publicId(m), m.name, m.riotId, m.lol?.todo.length, m.recent?.todo, added(m.lol?.games), added(m.recent?.games), added(m.recent?.casual), m.series.length, p?.d, p?.lv, p?.rate, m.lol?.games.length, Math.floor((m.lol?.old?.games.length ?? 0) / OLD_STEP), m.lol?.old?.todo.length === 0, m.lol?.from, m.lol?.games[0]?.id, m.lol?.games.filter((g) => g.pg !== undefined).length, m.recent?.games.length, m.recent?.games[0]?.id, m.recent?.casual?.length, m.recent?.casual?.[0]?.id, m.steam?.hidden, m.steam?.days.at(-1)]; })]);
     const had = pasts.get(code);
     pasts.delete(code);
     if (had?.stamp === stamp) { pasts.set(code, had); return had; }
@@ -256,6 +260,11 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
       ? crew(code, room, { span: going && cut < full.to ? { from: full.from, to: cut } : full, rows }).period.met.length : undefined;
   }
 
+  /** 그 기간과 앞뒤 이틀의 기록만 (자정을 넘긴 자리까지). 열두 달이 저마다 한 해를 훑지 않게 */
+  function near(rows: Map<string, HistoryRows>, span: Span): Map<string, HistoryRows> {
+    const from = addDays(span.from, -2), to = addDays(span.to, 2), a = Date.parse(`${from}T00:00:00+09:00`), b = Date.parse(`${addDays(to, 1)}T00:00:00+09:00`), on = (g: { at: number }) => g.at >= a && g.at < b;
+    return new Map([...rows].map(([id, r]) => [id, { lol: r.lol.filter(on), tft: r.tft.filter(on), steam: r.steam.filter((x) => x.d >= from && x.d <= to) }]));
+  }
   /** 한 해. 열두 달을 달 화면과 같은 셈으로 돌리므로, 기록이 그대로면 셈한 것을 다시 씀 */
   type Year = { stamp: string; made: Crew; when: When; months: YearMonth[]; lines: Record<string, ReturnType<typeof yearLine>>; since: ReturnType<typeof yearSince> };
   const years = new Map<string, Year>();
@@ -265,7 +274,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     if (had?.stamp === stamp) { years.set(key, had); return had; }
     const today = kstDate(now()), last = today.slice(0, 7), span = yearSpan(year, today), made = crew(code, room, { span, rows });
     const all = yearMonths(year).filter((m) => m >= first && m <= last).map((m) => ({ m, span: monthSpan(m, today), period: null as unknown as Period }));
-    for (const x of all) x.period = crew(code, room, { span: x.span, rows }).period;
+    for (const x of all) x.period = crew(code, room, { span: x.span, rows: near(rows, x.span) }).period;
     const prev = String(Number(year) - 1), was = prev < first.slice(0, 4) ? undefined : metBefore(code, room, rows, span, yearSpan(prev, today), `${prev}-01` > first);
     const quiet = quietBy(room, list), months = monthScenes(all.map((x) => ({ ...x, stories: storiesOf(list, x.span, today, { quiet }) })));
     const out: Year = {

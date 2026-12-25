@@ -108,6 +108,8 @@ export async function usClick([what, id, e], ui) {
   render();
   // 누른 단추는 위의 큰 칸이 되어 사라짐
   if (what === 'scene') document.querySelector('.s-best')?.focus({ preventScroll: true });
+  // 고른 달의 장면이 위로 지나가 안 보이면 그 자리로
+  if (what === 'ym') { const top = document.querySelector('.s-best'); if (top?.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start', behavior: 'instant' }); }
 }
 export async function usSubmit(id, ui) {
   const text = (ui.draft?.[id] ?? '').trim(), line = lineOf(id);

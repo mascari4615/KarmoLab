@@ -34,6 +34,10 @@ describe('열두 달의 장면', () => {
     const got = monthScenes([5, 9, 7, 6, 8].map((v, i) => m(i, [story(i % 2 ? 'win' : 'duo', v)], i === 3 ? {} : { best: [kills] })));
     assert.deepEqual(got.map((x) => x.story?.v ?? x.best!.k), ['kills', 9, 'kills', 6, 8]);
   });
+  it('달을 넘긴 연승은 끝난 달에만', () => {
+    const got = monthScenes([m(9, [{ ...story('duo', 6), key: 'same' }, story('win', 7)]), m(10, [{ ...story('duo', 11), key: 'same' }])]);
+    assert.deepEqual(got.map((x) => x.story!.v), [7, 11]);
+  });
   it('그림은 가장 여럿이 한 게임에서', () => {
     const got = monthScenes([m(0, [], { lineup: [{ id: 'a', g: 'steam', v: 900, picks: [['10', 900]] }, { id: 'b', g: 'lol', v: 2, picks: [['1', 2]] }, { id: 'c', g: 'lol', v: 3, picks: [['2', 1], ['1', 1]] }, { id: 'd', g: 'maple', v: 9, picks: [] }] })]);
     assert.deepEqual(got[0]!.top, { g: 'lol', app: '1' });
@@ -68,7 +72,7 @@ it('API: 한 해는 달 화면과 같은 값이고, 달의 장면에도 댓글�
   assert.ok(typeof made === 'object');
   const { room } = made, member = (id: string, games: LolGame[]) => ({ id, pid: id, name: id, cls: '', world: '', guild: '', created: '', game: 'lol', series: [], lol: { games, todo: [], skip: [] } }) as unknown as Member;
   // 3월에는 같은 편 6연승, 11월과 12월에는 한 판씩, 지난해 10월에 한 판
-  const run = Array.from({ length: 6 }, (_, i) => game(`m${i}`, `2026-03-0${i + 1}`)), rest = [game('n', '2026-11-05'), game('d', '2026-12-19', { w: 0 })], old = [game('o', '2025-10-03', { w: 0 })];
+  const run = Array.from({ length: 6 }, (_, i) => game(`m${i}`, `2026-03-0${i + 1}`)), rest = [game('n', '2026-11-05', { w: 0 }), game('d', '2026-12-19', { w: 0 })], old = [game('o', '2025-10-03', { w: 0 })];
   history.record(room.code, [member('p1', [...old, ...run]), member('p2', [...old, ...run])], NOW);
   room.members = [member('p1', rest), member('p2', rest)];
   const server = http.createServer(createHandler(store, path.resolve('public'), path.resolve('fixtures/demo-room.json'), { now: () => NOW, history, accessLog: () => {} }));
@@ -87,7 +91,14 @@ it('API: 한 해는 달 화면과 같은 값이고, 달의 장면에도 댓글�
     const post = await fetch(`${url}/comment`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Voter-Token': 'a'.repeat(32) }, body: JSON.stringify({ line: march.key, text: '그날 좋았음', p: '2026' }) });
     assert.equal(post.status, 200);
     assert.deepEqual(((await post.json()) as any).talk[march.key].comments.map((c: any) => c.text), ['그날 좋았음']);
-    // 본인이 흑역사를 끄거나 새 판이 오면 다시 셈
+    // 상한이 차서 판 수와 맨 앞 판이 그대로여도, 이름만 바뀌어도 다시 셈
+    const kept = room.members[1]!.lol!.games;
+    room.members[1]!.lol!.games = [kept[0]!, game('late', '2026-12-18', { k: 30 })];
+    room.members[1]!.name = '새 이름';
+    const fresh = await get('?p=2026');
+    assert.deepEqual([fresh.period.best.find((b: any) => b.k === 'kills')?.v, fresh.people.map((p: any) => p.name).sort()], [30, ['p1', '새 이름']]);
+    room.members[1]!.lol!.games = kept;
+    // 새 판이 오면 다시 셈
     room.members[0]!.lol!.games = [game('z', '2026-12-20'), ...rest];
     assert.equal((await get('?p=2026')).lines.p1.peakV, 6);
     assert.equal((await get('?p=2026')).period.lineup.find((x: any) => x.id === 'p1').v, 9);

@@ -135,7 +135,9 @@ export class History {
       }
     }
     for (const { lol } of members) if (lol?.old && !lol.old.more && !lol.old.todo.length && !lol.old.games.some((g) => failed.has(kstDate(g.at).slice(0, 7)))) {
-      lol.from = lol.old.since;
+      // 끝까지 못 갔으면 받은 판의 다음 날부터만 빠짐없음
+      const { since, cut, games } = lol.old;
+      lol.from = cut ? addDays(kstDate(games.reduce((a, g) => Math.min(a, g.at), now)), 1) : since;
       delete lol.old;
     }
     return wrote;

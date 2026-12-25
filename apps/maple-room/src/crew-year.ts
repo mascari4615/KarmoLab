@@ -46,9 +46,11 @@ type Scene = Pick<YearMonth, 'story' | 'best' | 'most'>;
 const kindOf = (x: Scene): string => (x.story ? (x.story.s === 'win' ? 'duo' : x.story.s) : x.best ? `best ${x.best.k}` : '');
 /** 열두 달의 장면. 같은 종류는 세 달까지만: 값이 작은 달부터 그달의 다음 것으로 바꿈 */
 export function monthScenes(list: Array<{ m: string; period: Period; stories: Story[] }>): YearMonth[] {
+  // 달을 넘긴 연승은 끝난 달에만
+  const later = (m: string, key: string) => list.some((x) => x.m > m && x.stories.some((y) => y.key === key));
   const all = list.map(({ m, period, stories }) => {
     const one = period.lineup[0], top = topOf(period.lineup);
-    const can: Scene[] = [...stories.filter((x) => !isShame(x)).map((story) => ({ story })), ...SCENES.flatMap((k) => period.best.filter((x) => x.k === k)).map((best) => ({ best }))];
+    const can: Scene[] = [...stories.filter((x) => !isShame(x) && !later(m, x.key)).map((story) => ({ story })), ...SCENES.flatMap((k) => period.best.filter((x) => x.k === k)).map((best) => ({ best }))];
     return { base: { m, met: period.met.length, ...(top ? { top } : {}) }, can: can.length || !one ? can : [{ most: { id: one.id, g: one.g, v: one.v, alone: period.lineup.length === 1 } }], at: 0 };
   });
   const kind = (x: (typeof all)[number], at = x.at) => (x.can[at] ? kindOf(x.can[at]) : ''), size = (x: (typeof all)[number]) => x.can[x.at]?.story?.v ?? 0;
