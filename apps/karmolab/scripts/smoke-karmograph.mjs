@@ -8,6 +8,7 @@
  * 사용: URL=http://127.0.0.1:8813/apps/karmolab/index.html node scripts/smoke-karmograph.mjs
  */
 import { untilRead, untilSettled, untilTrue } from './lib/settle.mjs';
+import { WAIT } from './lib/waits.mjs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -5469,6 +5470,251 @@ await step('폰에서도 할 수 있는 일이 다 닿는다. 등록부 ⟷ 팔�
   await small.close();
 });
 
+/**
+ * 폰 하나를 열고 판을 깔아 둠. spec 이 없으면 빈 판
+ * - 한국어로 고정하는 까닭은 위 `판 끝의 카드` 항목과 같음 (늦게 끼는 언어 안내 띠)
+ */
+async function phoneWith(spec) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', locale: 'ko-KR', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const m = await ctx.newPage();
+  await m.goto(URL, { waitUntil: 'domcontentloaded' });
+  await m.waitForSelector('.km-canvas', { timeout: WAIT });
+  if (spec) {
+    await m.evaluate((s) => {
+      localStorage.setItem('karmograph.map.ph', JSON.stringify({ version: 1, _meta: {}, groups: [], edges: [], ephemeral_anchors: [], _edge_kinds: {}, ...s }));
+      localStorage.setItem('karmograph.index', JSON.stringify({ activeId: 'ph', maps: [{ id: 'ph', name: '폰 판' }] }));
+    }, spec);
+    await m.reload({ waitUntil: 'domcontentloaded' });
+    await m.waitForSelector('.ck-node', { timeout: WAIT });
+  }
+  await phoneAtRest(m, !spec);
+  const cdp = await ctx.newCDPSession(m);
+  const touch = (type, x, y, timestamp) => cdp.send('Input.dispatchTouchEvent',
+    { type, ...(timestamp ? { timestamp } : {}), touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  /**
+   * 사람처럼 두 번. 첫 두드림에 올라오거나 밀린 것이 **다 멎은 뒤** 둘째를 보냄
+   * 떼고 다시 댄 사이 (gap) 는 시각으로 찍어, 기계가 바빠도 늘 같은 두 번 두드림
+   */
+  const tapTwice = async (x, y, gap) => {
+    const t = Date.now() / 1000;
+    await touch('touchStart', x, y, t);
+    await touch('touchEnd', x, y, t + 0.03);
+    await m.waitForTimeout(60);   // 재움-의도: 첫 두드림이 시트를 움직이기 시작할 틈
+    await untilSettled(m, () => boardState(m));
+    await touch('touchStart', x, y, t + 0.03 + gap / 1000);
+    await touch('touchEnd', x, y, t + 0.06 + gap / 1000);
+  };
+  return { m, touch, tapTwice, done: () => ctx.close() };
+}
+
+/** 고른 것, 시트, 이름칸이 지금 어디 있나. 창 기준 */
+const boardState = (m) => m.evaluate(() => {
+  const at = (sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), width: Math.round(r.width) };
+  };
+  return {
+    cards: document.querySelectorAll('.ck-node').length,
+    edges: document.querySelectorAll('.ck-edge').length,
+    picked: at('.ck-node.is-selected'),
+    sheet: at('.km-side'),
+    inline: at('.km-inline'),
+    up: document.querySelector('.km-root').classList.contains('is-sheet-up'),
+  };
+});
+
+const PHONE_TRIO = {
+  nodes: [['위', 0], ['가운데', 300], ['아래', 560]].map(([label, y]) => ({ id: label, label, kind: 'character', x: 0, y, w: 160, h: 44 })),
+  edges: [{ id: 'e1', from: '위', to: '가운데', kind: 'family', label: '윗선' }, { id: 'e2', from: '가운데', to: '아래', kind: 'family', label: '아랫선' }],
+};
+
+/** 폰 판에서 글자로 찾은 카드나 선 이름표의 가운데 */
+const middleOf = async (m, sel, text) => {
+  const b = await untilRested(m, () => m.locator(sel, { hasText: text }).first().boundingBox());
+  if (!b) throw new Error(`${text} 이 판에 없다`);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
+await step('폰: 빈 곳을 사람 손 빠르기로 두 번 두드려도 카드가 한 장 생긴다', async () => {
+  /* 실측 2026-12-25: 빈 판에서 첫 두드림에 시트가 도로 올라와 그 자리를 덮고 둘째를 가로챘음.
+     60ms 안이면 되고 90ms 부터 하나도 안 됨. 선을 고른 뒤에도 같은 일 */
+  for (const gap of [60, 150, 300]) {
+    const { m, tapTwice, done } = await phoneWith(null);
+    await m.locator('[data-km="sheet-grip"]').click();
+    await phoneAtRest(m, false);
+    const c = await m.locator('.km-canvas').boundingBox();
+    await tapTwice(c.x + c.width * 0.5, c.y + c.height * 0.45, gap);
+    const n = await untilRead(m, () => m.locator('.ck-node').count(), (v) => v > 0);
+    if (n !== 1) throw new Error(`빈 판에서 ${gap}ms 사이로 두 번 두드렸더니 카드가 ${n}장`);
+    await done();
+  }
+  const { m, touch, tapTwice, done } = await phoneWith(PHONE_TRIO);
+  const label = await middleOf(m, '.ck-edge-label', '윗선');
+  await touch('touchStart', label.x, label.y);
+  await touch('touchEnd', label.x, label.y);
+  await phoneAtRest(m, true);
+  const c = await m.locator('.km-canvas').boundingBox();
+  await touch('touchStart', c.x + 40, c.y + 60);
+  await touch('touchEnd', c.x + 40, c.y + 60);
+  if (!await untilTrue(m, () => !document.querySelector('.km-root').classList.contains('is-sheet-up'))) {
+    throw new Error('선을 고른 뒤 빈 곳을 눌러도 시트가 안 내려간다');
+  }
+  await phoneAtRest(m, false);
+  await tapTwice(c.x + 40, c.y + c.height * 0.75, 200);
+  const n = await untilRead(m, () => m.locator('.ck-node').count(), (v) => v > 3);
+  if (n !== 4) throw new Error(`선을 고른 뒤 빈 곳을 두 번 두드렸더니 카드가 ${n}장 (4 여야 함)`);
+  await done();
+});
+
+await step('폰: 아래쪽 카드를 두 번 두드리면 그 카드 이름을 고친다', async () => {
+  /* 실측 2026-12-25: 첫 두드림에 판이 밀리고 시트가 올라와, 둘째가 시트 안 칸을 누르거나
+     밀려난 빈 자리에 새 카드를 만들었음. '가운데' 는 판이 조금 밀리는 자리, '아래' 는 시트에 덮이는 자리 */
+  for (const [label, y] of [['가운데', 205], ['아래', 560]]) {
+    const { m, tapTwice, done } = await phoneWith({
+      nodes: PHONE_TRIO.nodes.map((n) => (n.id === '가운데' ? { ...n, y: 205 } : n)),
+    });
+    const at = await middleOf(m, '.ck-node', label);
+    await tapTwice(at.x, at.y, 150);
+    const s = await untilRead(m, () => boardState(m), (v) => v.inline);
+    if (s.cards !== 3) throw new Error(`${label} (${y}) 을 두 번 두드렸더니 카드가 ${s.cards}장이 됐다`);
+    if (!s.inline) throw new Error(`${label} (${y}) 을 두 번 두드려도 이름칸이 안 열린다`);
+    if (Math.abs(s.inline.top - s.picked.top) > 6) throw new Error(`이름칸이 카드와 어긋났다: ${s.inline.top} / ${s.picked.top}`);
+    await done();
+  }
+});
+
+await step('폰: 판이 낮아져도 고른 카드가 시트에 안 가린다. 손으로 가린 것은 그대로 둔다', async () => {
+  /* 실측 2026-12-25: 고른 카드 아래끝 480, 시트 위끝 492 에서 화면을 60 낮추면 시트만 468 로 올라왔음.
+     주소창, 글자판, 뒤늦게 끼는 언어 안내 띠가 모두 이 모양 */
+  const { m, touch, done } = await phoneWith(PHONE_TRIO);
+  const at = await middleOf(m, '.ck-node', '아래');
+  await touch('touchStart', at.x, at.y);
+  await touch('touchEnd', at.x, at.y);
+  await phoneAtRest(m, true);
+  const clear = (s) => Boolean(s.picked) && s.picked.bottom <= s.sheet.top;
+  const first = await untilSettled(m, () => boardState(m));
+  if (!clear(first)) throw new Error(`고르자마자 가려졌다: 카드 ${first.picked?.bottom} / 시트 ${first.sheet.top}`);
+  for (const height of [784, 600]) {
+    await m.setViewportSize({ width: 390, height });
+    const s = await untilRead(m, () => boardState(m), (v) => v.sheet.top < first.sheet.top && clear(v));
+    if (!clear(s)) throw new Error(`화면을 ${height} 로 낮추니 고른 카드가 가려졌다: 카드 ${s.picked?.bottom} / 시트 ${s.sheet.top}`);
+    if (s.picked.width !== first.picked.width) throw new Error(`밀기만 해야 하는데 배율이 바뀌었다: ${first.picked.width} → ${s.picked.width}`);
+  }
+  // 손으로 판을 내려 카드를 시트 밑에 둠. 그 뒤 화면이 낮아져도 도로 끌어오면 안 됨
+  const c = await m.locator('.km-canvas').boundingBox();
+  await touch('touchStart', c.x + 30, c.y + 30);
+  for (const dy of [30, 60, 90]) await touch('touchMove', c.x + 30, c.y + 30 + dy);
+  await touch('touchEnd');
+  const hidden = await untilSettled(m, () => boardState(m));
+  if (clear(hidden)) throw new Error('판을 끌어 내렸는데 카드가 안 가려졌다. 이 검사가 아무것도 못 잼');
+  await m.setViewportSize({ width: 390, height: 560 });
+  await untilRead(m, () => boardState(m), (v) => v.sheet.top < hidden.sheet.top);
+  await m.waitForTimeout(600);   // 재움-의도: 안 움직이는 것을 재는 자리라, 움직였을 만큼 기다림
+  const after = await boardState(m);
+  if (after.picked.top !== hidden.picked.top) throw new Error(`손으로 가려 둔 카드를 도로 끌어왔다: ${hidden.picked.top} → ${after.picked.top}`);
+  await done();
+
+  // 판을 쥐고 있는 동안에는 안 움직이고, 놓으면 그때 비켜남. 크게 벌려 둔 배율도 그대로
+  const b = await phoneWith(PHONE_TRIO);
+  await b.m.evaluate(() => { for (let i = 0; i < 5; i++) document.querySelector('[data-km="zoom-in"]').click(); });
+  const wide = await b.m.locator('.ck-node').first().boundingBox();
+  const mid = await middleOf(b.m, '.ck-node', '가운데');
+  await b.touch('touchStart', mid.x, mid.y);
+  await b.touch('touchEnd');
+  await phoneAtRest(b.m, true);
+  const big = await untilRead(b.m, () => boardState(b.m), clear);
+  if (!clear(big)) throw new Error(`크게 벌린 판에서 고른 카드가 가렸다: ${big.picked?.bottom} / ${big.sheet.top}`);
+  if (Math.abs(big.picked.width - wide.width) > 4) throw new Error(`카드를 골랐더니 배율이 바뀌었다: 카드 폭 ${Math.round(wide.width)} → ${big.picked.width}`);
+  await b.touch('touchStart', 40, 250);
+  for (const y of [240, 230]) await b.touch('touchMove', 40, y);
+  const held = await untilSettled(b.m, () => boardState(b.m));
+  await b.m.setViewportSize({ width: 390, height: 760 });
+  await untilRead(b.m, () => boardState(b.m), (v) => v.sheet.top < held.sheet.top);
+  await b.m.waitForTimeout(400);   // 재움-의도: 안 움직이는 것을 재는 자리
+  const still = await boardState(b.m);
+  if (still.picked.top !== held.picked.top) throw new Error(`판을 쥐고 있는데 화면이 저절로 밀렸다: ${held.picked.top} → ${still.picked.top}`);
+  await b.touch('touchEnd');
+  const freed = await untilRead(b.m, () => boardState(b.m), clear);
+  if (!clear(freed)) throw new Error(`손을 놓았는데도 카드가 가려진 채: ${freed.picked?.bottom} / ${freed.sheet.top}`);
+  await b.done();
+});
+
+await step('폰: 시트에 덮일 자리의 선을 골라도 이름표가 보인다', async () => {
+  const { m, touch, done } = await phoneWith(PHONE_TRIO);
+  const label = await middleOf(m, '.ck-edge-label', '아랫선');
+  await touch('touchStart', label.x, label.y);
+  await touch('touchEnd', label.x, label.y);
+  await phoneAtRest(m, true);
+  const line = await untilRead(m, () => m.evaluate(() => {
+    const el = [...document.querySelectorAll('.ck-edge-label')].find((g) => g.textContent.includes('아랫선'));
+    return { up: document.querySelector('.km-root').classList.contains('is-sheet-up'),
+      bottom: Math.round(el.getBoundingClientRect().bottom),
+      sheet: Math.round(document.querySelector('.km-side').getBoundingClientRect().top) };
+  }), (v) => v.up && v.bottom <= v.sheet);
+  if (!line.up || line.bottom > line.sheet) throw new Error(`고른 선의 이름표가 시트에 가렸다: ${line.bottom} / ${line.sheet}`);
+  await done();
+});
+
+await step('폰: 시트 밑에 있는 카드에도 선을 끌어 잇는다', async () => {
+  // 시트에 놓은 것으로 치면 잇는 대신 그 카드 위에 새 카드가 생김 (실측 2026-12-25)
+  const b = await phoneWith(PHONE_TRIO);
+  const target = await middleOf(b.m, '.ck-node', '아래');
+  const from = await middleOf(b.m, '.ck-node', '위');
+  await b.touch('touchStart', from.x - 30, from.y);
+  await b.touch('touchEnd');
+  await phoneAtRest(b.m, true);
+  const dot = await b.m.locator('.ck-node.is-selected .ck-link-handle').first().boundingBox();
+  const p = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 };
+  await b.touch('touchStart', p.x, p.y);
+  for (const k of [0.3, 0.6, 1]) await b.touch('touchMove', p.x + (target.x - p.x) * k, p.y + (target.y - p.y) * k);
+  await untilTrue(b.m, ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('.ck-node')), { args: target });
+  await b.touch('touchEnd');
+  const joined = await untilRead(b.m, () => boardState(b.m), (v) => v.edges > 2);
+  if (joined.cards !== 3 || joined.edges !== 3) throw new Error(`시트 밑 카드에 이었더니 카드 ${joined.cards}장, 선 ${joined.edges}개 (3, 3 이어야 함)`);
+  await b.done();
+});
+
+await step('폰: 목록에서 이름을 눌러 간 카드가 읽을 만한 크기다', async () => {
+  // 실측 2026-12-25: 여백을 넓은 화면 치수로 줘서 폰 폭에서는 배율이 10% 로 떨어지고 카드가 18px 점이 됐음
+  const j = await phoneWith(PHONE_TRIO);
+  await j.m.evaluate(() => document.querySelector('.km-side [data-key="sna"]').click());
+  await j.m.waitForSelector('[data-km="go-link"]', { state: 'attached', timeout: WAIT });
+  await j.m.evaluate(() => document.querySelector('[data-km="go-link"]').click());
+  const gone = await untilRead(j.m, () => boardState(j.m), (v) => v.picked && v.picked.width > 100 && v.picked.bottom <= v.sheet.top);
+  if (!(gone.picked?.width > 100)) throw new Error(`이름을 눌러 간 카드가 ${gone.picked?.width}px. 너무 작아 못 읽는다`);
+  await j.done();
+});
+
+await step('폰: 서랍에서 연 칸이 접힌 시트 안에 숨지 않고, 찍은 본도 보인다', async () => {
+  // 실측 2026-12-25: 글로 만들기, 본을 눌러도 접힌 시트 안에서만 열려 아무 일 없어 보였음
+  const st = await phoneWith({ ...PHONE_TRIO, edges: [] });
+  await st.m.evaluate(() => {
+    const card = (label, y) => ({ id: label, label, kind: 'character', x: 0, y, w: 160, h: 44 });
+    localStorage.setItem('karmograph.stamps', JSON.stringify([{ id: 's1', name: '한 벌', at: 1, nodes: [card('본하나', 0), card('본둘', 100)], edges: [] }]));
+  });
+  for (const key of ['from-text', 'stamps']) {
+    await runCmd(st.m, key);
+    if (!await untilTrue(st.m, () => document.querySelector('.km-root').classList.contains('is-sheet-up'))) {
+      throw new Error(`${key} 를 눌렀는데 시트가 접힌 채다`);
+    }
+    await phoneAtRest(st.m, true);
+    if (key === 'from-text') {
+      await st.m.locator('[data-km="sheet-grip"]').click();
+      await phoneAtRest(st.m, false);
+    }
+  }
+  // 본은 판 한가운데, 곧 시트 밑에 놓임. 찍은 것이 보여야 함
+  await st.m.locator('[data-km="stamp-put"]').click();
+  const put = await untilRead(st.m, () => st.m.evaluate(() => ({
+    bottoms: [...document.querySelectorAll('.ck-node.is-selected')].map((el) => Math.round(el.getBoundingClientRect().bottom)),
+    sheet: Math.round(document.querySelector('.km-side').getBoundingClientRect().top),
+  })), (v) => v.bottoms.length === 2 && Math.max(...v.bottoms) <= v.sheet);
+  if (put.bottoms.length !== 2 || Math.max(...put.bottoms) > put.sheet) throw new Error(`찍은 본이 시트에 가렸다: ${put.bottoms} / ${put.sheet}`);
+  await st.done();
+});
+
 await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널은 아래 시트로 뜬다', async () => {
   const phone = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -5552,8 +5798,8 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
   // 폰에서 노드를 만드는 길은 **빈 곳 두 번 두드리기**다(툴바에 만들기 버튼은 없다).
   const cx = canvas.x + canvas.width * 0.5;
   const cy = canvas.y + canvas.height * 0.45;
-  /* 빈 판에서는 첫 두드림에 시트가 올라오며 곧 이 자리를 덮음. 하나씩 보내면 바쁜 기계에서 둘째가
-     시트에 먹히므로 넷을 한꺼번에 보내고, 떼고 다시 댄 사이는 시각으로 찍음 */
+  /* 하나씩 보내면 바쁜 기계에서 둘이 벌어져 두 번 두드림이 아니게 됨. 넷을 한꺼번에 보내고,
+     떼고 다시 댄 사이는 시각으로 찍음 */
   const tapTwice = (x, y) => {
     const t = Date.now() / 1000 - 0.2;
     return Promise.all([['touchStart', 0], ['touchEnd', 0.03], ['touchStart', 0.13], ['touchEnd', 0.16]]
@@ -5629,7 +5875,17 @@ await step('폰 크기에서 캔버스가 화면 절반 이상이고, 옆 패널
 
   // 빈 곳을 누르면 다시 내려간다. 손잡이를 찾아 누르게 하면 한 동작이 두 동작이 된다.
   const nowBox = await m.locator('.km-canvas').boundingBox();
-  await m.touchscreen.tap(nowBox.x + nowBox.width * 0.12, nowBox.y + nowBox.height * 0.12);
+  // 위에서 크게 벌려 둔 배율이라 카드 하나가 판 폭을 넘음. 정말 빈 자리를 찾아서 누름
+  const blank = await m.evaluate(({ x, y, width, height }) => {
+    for (let fy = 0.05; fy < 0.9; fy += 0.05) {
+      const at = { x: x + width * 0.12, y: y + height * fy };
+      const el = document.elementFromPoint(at.x, at.y);
+      if (el?.closest('.km-canvas > svg') && !el.closest('.ck-node, [data-edge-id]')) return at;
+    }
+    return null;
+  }, nowBox);
+  if (!blank) throw new Error('빈 자리를 못 찾았다. 카드가 판을 다 덮었다');
+  await m.touchscreen.tap(blank.x, blank.y);
   /* 재우지 말고 **자리가 멎을 때까지** 기다린다. 바쁜 기계에서는 그 사이 배치가 안 끝나
      옛 자리를 재고, 그 좌표로 누르면 엉뚱한 데를 누른다(2026-08-17). */
   const down3 = await untilSettled(m, () => m.locator('.km-side').boundingBox());

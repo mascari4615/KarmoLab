@@ -89,6 +89,71 @@ describe('방 (KL-180)', () => {
   });
 });
 
+describe('한 창에 연결이 둘 겹칠 때 (다시 붙기)', () => {
+  const watched = () => {
+    const rooms = new KarmolabRoomStore();
+    const seen: string[] = [];
+    rooms.subscribe('pet', (event) => seen.push(event.type));
+    return { rooms, seen };
+  };
+
+  it('새 연결이 붙은 뒤 옛 연결이 늦게 닫혀도 그 사람은 남고, 마지막 연결이 닫히면 바로 나간다', () => {
+    const { rooms, seen } = watched();
+    const older = {};
+    const newer = {};
+    rooms.join('pet', { ...who('a'), conn: older });
+    rooms.join('pet', { ...who('a'), conn: newer });
+
+    rooms.leave('pet', 'a', older);
+    rooms.leave('pet', 'a', older); // close 와 error 로 두 번 불리는 판
+    expect(rooms.members('pet').map((m) => m.id)).toEqual(['a']);
+    expect(rooms.move('pet', 'a', 0.1, 0.1, true)).toBe(true);
+    expect(seen).toEqual(['join', 'move']);
+
+    rooms.leave('pet', 'a', newer);
+    expect(rooms.members('pet')).toEqual([]);
+    expect(seen).toEqual(['join', 'move', 'leave']);
+  });
+
+  it('조용해서 지워졌다 다시 들어온 사람을, 지워지기 전 연결이 닫히며 또 내보내지 않는다', () => {
+    const { rooms, seen } = watched();
+    const older = {};
+    const newer = {};
+    const t0 = Date.now();
+    rooms.join('pet', { ...who('a'), conn: older }, t0);
+    rooms.members('pet', t0 + IDLE_MS + 1);
+    rooms.join('pet', { ...who('a'), conn: newer }, t0 + IDLE_MS + 2);
+    rooms.leave('pet', 'a', older);
+    expect(rooms.members('pet', t0 + IDLE_MS + 3).map((m) => m.id)).toEqual(['a']);
+    expect(seen).toEqual(['join', 'leave', 'join']);
+  });
+
+  it('겹친 연결은 창 하나로 센다. 상한도 이름표 모양도 그대로', () => {
+    const rooms = new KarmolabRoomStore();
+    const conns = Array.from({ length: MAX_TABS_PER_VISITOR }, () => ({}));
+    conns.forEach((conn, i) => rooms.join('pet', { ...who(`t${i}`), visitorKey: 'ip', conn }));
+    const again = {};
+    const me = rooms.join('pet', { ...who('t0'), visitorKey: 'ip', conn: again });
+    expect(me).not.toBeNull();
+    expect(Object.keys(me!)).not.toContain('conns');
+    expect(rooms.join('pet', { ...who('over'), visitorKey: 'ip', conn: {} })).toBeNull();
+
+    rooms.leave('pet', 't0', conns[0]);
+    expect(rooms.join('pet', { ...who('over'), visitorKey: 'ip', conn: {} })).toBeNull();
+    rooms.leave('pet', 't0', again);
+    expect(rooms.join('pet', { ...who('over'), visitorKey: 'ip', conn: {} })).not.toBeNull();
+  });
+
+  it('듣기 끊기가 두 번 불려도 그 사이 새로 선 방을 안 지운다', () => {
+    const rooms = new KarmolabRoomStore();
+    const off = rooms.subscribe('pet', () => {});
+    off();
+    rooms.join('pet', who('b'));
+    off();
+    expect(rooms.members('pet').map((m) => m.id)).toEqual(['b']);
+  });
+});
+
 describe('글 기준 자리 (change.copresence-hardening 4단계)', () => {
   it('실어 보내면 그대로 흐르고, 안 보내면 없는 것으로 남는다', () => {
     const rooms = new KarmolabRoomStore();

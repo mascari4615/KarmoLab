@@ -25,6 +25,14 @@ export function automationValue(ratioFromTop: number, param: AutomationParam = '
   return min + (1 - Math.max(0, Math.min(1, ratioFromTop))) * (max - min);
 }
 
+/** 자동화 항목의 이름과 값 글. 줄의 이름표와 점을 찍은 뒤의 알림이 같이 씀. */
+export const AUTOMATION_NAMES: Record<AutomationParam, string> = { volume: '볼륨', pan: '팬', reverb: '리버브' };
+export function automationText(value: number, param: AutomationParam): string {
+  return param === 'pan'
+    ? (Math.abs(value) < 0.02 ? '가운데' : `${value < 0 ? 'L' : 'R'}${Math.round(Math.abs(value) * 100)}`)
+    : `${Math.round(value * 100)}%`;
+}
+
 /** 표본 한 줄에서 96칸의 최소/최대를 뽑아 SVG path 로. 소리 자료가 없으면 빈 문자열. */
 export interface WaveSamples {
   data: Float32Array | number[];
@@ -125,14 +133,10 @@ export function automationHtml(input: AutomationViewInput): string {
   const line = points.length
     ? `M0,${y(points[0].value)} ` + points.map((point) => `L${point.beat * pxPerBeat},${y(point.value)}`).join(' ') + ` L${width},${y(points[points.length - 1].value)}`
     : `M0,${y(fallback)} L${width},${y(fallback)}`;
-  const label = (value: number): string => param === 'pan'
-    ? (Math.abs(value) < 0.02 ? '가운데' : `${value < 0 ? 'L' : 'R'}${Math.round(Math.abs(value) * 100)}`)
-    : `${Math.round(value * 100)}%`;
   const NAMES: Record<AutomationParam, string> = { volume: 'VOLUME', pan: 'PAN', reverb: 'REVERB' };
-  const KOREAN: Record<AutomationParam, string> = { volume: '볼륨', pan: '팬', reverb: '리버브' };
-  const dots = points.map((point) => `<i data-auto-point="${point.id}" data-track="${trackId}" style="left:${point.beat * pxPerBeat}px;top:${y(point.value)}px" title="${beatLabel(point.beat)}, ${label(point.value)}"></i>`).join('');
+  const dots = points.map((point) => `<i data-auto-point="${point.id}" data-track="${trackId}" style="left:${point.beat * pxPerBeat}px;top:${y(point.value)}px" title="${beatLabel(point.beat)}, ${automationText(point.value, param)}"></i>`).join('');
   const name = NAMES[param];
-  const tag = points.length ? `, ${points.length}점` : `, 점 없음(트랙 ${KOREAN[param]} 그대로)`;
+  const tag = points.length ? `, ${points.length}점` : `, 점 없음(트랙 ${AUTOMATION_NAMES[param]} 그대로)`;
 
   return `<div class="hu-auto" data-auto="${trackId}" data-auto-kind="${param}" style="width:${width}px" title="빈 곳 클릭 = 점 추가, 점 드래그 = 이동, 우클릭 = 삭제"><svg viewBox="0 0 ${Math.max(1, projectBeats * pxPerBeat)} ${AUTOMATION_GEOMETRY.height}" preserveAspectRatio="none"><path d="${line}"></path></svg><span class="hu-auto-tag">${name}${tag}</span>${dots}</div>`;
 }

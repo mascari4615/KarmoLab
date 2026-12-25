@@ -5,7 +5,7 @@
  * `dnd.ts` 를 이름으로 짚은 자리). 화살표로 옮기게 만들었는데, 그게 **정말로 옮겨지는지**를
  * 보는 눈이 없으면 표시만 달고 죽은 상태를 아무도 모른다.
  *
- * 재는 것 ① 카드가 초점을 받나 ② → 로 같은 줄에서 자리가 바뀌나 ③ ↓ 로 아래 줄로 가나.
+ * 재는 것 ① 카드가 초점을 받나 ② → 로 같은 줄에서 자리가 바뀌나 ③ ↓ 로 아래 줄로 가나 ④ 다른 도구가 건넨 표를 받아 세우나.
  * 나가는 값: 0 = 통과 / 1 = 빨강 / 2 = 못 돌림(안 구웠거나 브라우저 없음).
  */
 import http from 'node:http';
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripFrontMatter } from './lib/serve-html.mjs';
+import { WAIT } from './lib/waits.mjs';
 
 const appRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.dirname(path.dirname(appRoot));
@@ -107,6 +108,17 @@ try {
 
   console.log(`[tierlist-keys] 줄 ${first.length}개, 옮긴 카드 ${toMove}, 문제 ${problems.length}건`);
   void horizontal;
+
+  /* 쪽지를 두고 열면 표가 서고 카드가 보여야 함 (`from-pack.ts`) */
+  const given = await browser.newPage();
+  await given.addInitScript(() => {
+    const img = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+    localStorage.setItem('karmolab_tierlist_pack', JSON.stringify({ title: '받은 표 시험', items: [{ name: '하나', img }, { name: '둘', img }] }));
+  });
+  await given.goto(`${BASE}/apps/karmolab/#tierlist`, { waitUntil: 'load', timeout: 60000 });
+  await given.waitForFunction(() => window.Tierlist?.state?.currentList?.()?.title === '받은 표 시험'
+    && document.querySelectorAll('#page-tierlist .tl-item').length === 2, undefined, { timeout: WAIT })
+    .catch(() => problems.push('다른 도구가 건넨 표가 티어표로 안 온다'));
 } finally {
   await browser.close();
   server.close();

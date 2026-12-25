@@ -14,7 +14,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { livePage } from './lib/live-url.mjs';
-import { untilTrue } from './lib/settle.mjs';
+import { untilRead, untilTrue } from './lib/settle.mjs';
 import { untilBooted } from './lib/hydrated.mjs';
 import { retiredTarget } from './lib/retired-operations.mjs';
 
@@ -53,7 +53,7 @@ await context.route('**/kl/route', async (route) => {
 });
 // 나머지 서버 호출은 끊는다. 이 검사는 노트북이 살아 있든 말든 같아야 한다.
 await context.route('**/kl/**', (route) => (route.request().url().includes('/kl/route') ? route.fallback() : route.abort()));
-/* 서버 주소는 화면이 한가해진 뒤 받는 `account.js` 가 앎. 그 전에 치면 단추가 지워지고 다시 칠 때까지 안 돌아옴 */
+/* 서버 주소는 화면이 한가해진 뒤 받는 `account.js` 가 앎. 그 전에는 단추가 없는 것이 맞음 (늦게 오는 판은 ⑥) */
 const knowsServer = (at) => untilTrue(at, () => !!window.KarmoAccount?.apiBase);
 
 const page = await context.newPage();
@@ -124,6 +124,40 @@ await page.fill('.landing-palette input', 'json');
 // 이름으로 찾은 줄이 설 때까지. 안 떠야 하는 단추는 그 뒤에 봐야 뜻이 있음
 await untilTrue(page, () => /json/i.test(document.querySelector('.landing-palette .kp-mark')?.textContent || ''));
 if (await page.locator('.kp-ask').count()) problems.push('이름으로 찾아지는데도 하려는 일로 찾기가 떠 있다');
+
+// ⑥ 서버 주소를 늦게 알면 이미 친 말에도 단추가 섬. 끝내 모르면 단추도 없음
+const ACCOUNT = /\/js\/account(\.[\w-]+)?\.js/;
+for (const known of [true, false]) {
+  const late = await context.newPage();
+  late.on('pageerror', (e) => problems.push(`늦은 서버: ${e.message}`));
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await late.route(ACCOUNT, async (route) => {
+    await gate;
+    return known ? route.fallback() : route.abort();
+  });
+  await late.goto(`${URL_TARGET.replace(/#.*$/, '')}#home`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await untilBooted(late);
+  const asks = () => late.locator('.kp-ask').count();
+  await late.fill('.landing-palette input', '사진에서 글자만 빼줘');
+  await late.waitForSelector('.kp-inline .kp-empty', { timeout: 8000 });
+  await late.keyboard.press('Control+k');
+  await late.fill('.kp-overlay input.kp-input', '사진에서 글자만 빼줘');
+  await late.waitForSelector('.kp-overlay .kp-empty', { timeout: 8000 });
+  if (await asks()) problems.push('서버를 아직 모르는데 하려는 일로 찾기가 떠 있다');
+  const settled = known ? null : late.waitForEvent('requestfailed', { predicate: (r) => ACCOUNT.test(r.url()), timeout: 15000 });
+  release();
+  if (known) {
+    const shown = await untilRead(late, asks, (n) => n === 2);
+    if (shown !== 2) problems.push(`서버를 늦게 알았는데 하려는 일로 찾기가 ${shown}개다 (첫 화면 칸과 창에 하나씩)`);
+  } else {
+    await settled;
+    // 다른 조각이 온 뒤에도 그대로여야 함
+    await late.addScriptTag({ url: 'data:text/javascript,' });
+    if (await asks()) problems.push('서버가 없는데 하려는 일로 찾기가 떠 있다');
+  }
+  await late.close();
+}
 
 // Same question survives an index refresh; newer input and view instances own later replies.
 try {
@@ -201,4 +235,4 @@ if (problems.length) {
   console.error('❌ 말로 부리기\n  - ' + problems.join('\n  - '));
   process.exit(1);
 }
-console.log('✅ 말로 부리기. 0건에서만 뜸, 누르면 조각 받아 서버 1회, 고른 도구로 이동, 404 없음, 요청 수명 4경계와 Escape focus 3종');
+console.log('✅ 말로 부리기. 0건에서만 뜸, 누르면 조각 받아 서버 1회, 고른 도구로 이동, 404 없음, 늦은 서버에도 뜸, 요청 수명 4경계와 Escape focus 3종');

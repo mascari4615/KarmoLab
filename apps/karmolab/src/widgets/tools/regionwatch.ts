@@ -624,6 +624,8 @@ const STABILITY: Array<{ windowMs: number; margin: number }> = [
       else if (k === 'randomDelay') s.randomDelay = (target as HTMLInputElement).checked;
       resetState(i);
       el.classList.toggle('is-off', !s.enabled);
+      /* 켜고 끄기와 이름은 추세 줄에도 바로. 다 끄면 읽기가 멎어 옛 줄이 남던 자리 */
+      if ((k === 'enabled' || k === 'name') && !trendBox.hidden) paintTrend(performance.now() / 1000);
       if (k !== 'name') (el.querySelector('[data-o="cond"]') as HTMLElement).textContent = s.rect ? condText(s) : t('regionwatch.cond.noRect');
       save();
     });
@@ -951,31 +953,68 @@ const STABILITY: Array<{ windowMs: number; margin: number }> = [
       return { now: st.lastV, perMin, eta, idle: s.idleSec > 0 && isIdle(st.samples, sec, s.idleSec) };
     }
 
+    /* 추세 줄. 읽을 때마다 (약 1초) 글자만 바꿈. 줄을 새로 만들면 누르고 떼는 사이에 단추가 사라져 클릭과 초점을 잃음 */
+    const rowOf = new Map<Slot, HTMLElement>();
+    function trendRow(s: Slot, at: number): HTMLElement {
+      let row = rowOf.get(s);
+      if (!row) {
+        row = document.createElement('div');
+        row.className = 'rw-trend-row';
+        row.innerHTML = `
+          <b data-o="name"></b>
+          <span><i data-o="l-now"></i> <span data-o="now"></span></span>
+          <span><i data-o="l-perMin"></i> <span data-o="perMin"></span></span>
+          <span><i data-o="l-perHour"></i> <span data-o="perHour"></span></span>
+          <span><i data-o="l-eta"></i> <span data-o="eta"></span></span>
+          <span class="rw-idle" data-o="idle"></span>
+          <span class="rw-since" data-o="since"></span>
+          <button class="btn btn-sm btn-ghost" data-tact="segment" data-o="segment"></button>
+          <button class="btn btn-sm btn-ghost" data-tact="csv" data-o="csv"></button>`;
+        rowOf.set(s, row);
+      }
+      if (trendRows.children[at] !== row) trendRows.insertBefore(row, trendRows.children[at] ?? null);
+      return row;
+    }
+    function put(row: HTMLElement, key: string, text: string): void {
+      const el = row.querySelector(`[data-o="${key}"]`) as HTMLElement;
+      if (el.textContent !== text) el.textContent = text;
+    }
+
     function paintTrend(sec: number): void {
       const ids = trendSlots();
+      const live = new Set(ids.map((i) => slots[i]));
+      rowOf.forEach((row, s) => {
+        if (live.has(s)) return;
+        row.remove();
+        rowOf.delete(s);
+      });
       trendBox.hidden = ids.length === 0;
       if (!ids.length) return;
-      const rows = ids.map((i) => {
+      ids.forEach((i, n) => {
         const s = slots[i];
         const m = metricsOf(i, sec);
         const st = trend[i];
-        const since = st.startV === null || st.lastV === null ? '' : `${esc(t('regionwatch.trend.since'))} ${formatDuration(sec - st.startT)}, ${st.lastV - st.startV >= 0 ? '+' : ''}${fmtNum(st.lastV - st.startV)}`;
+        const since = st.startV === null || st.lastV === null ? '' : `${t('regionwatch.trend.since')} ${formatDuration(sec - st.startT)}, ${st.lastV - st.startV >= 0 ? '+' : ''}${fmtNum(st.lastV - st.startV)}`;
         const etaText = m.eta === null ? '-' : m.eta === 0 ? '0' : formatDuration(m.eta);
         const label = m.now === null ? t('regionwatch.trend.none') : `${fmtNum(m.now)} (${m.perMin === null ? '-' : (m.perMin >= 0 ? '+' : '') + fmtNum(m.perMin)}/${t('regionwatch.trend.perMin')})`;
         paintSim(i, m.now === null ? -1 : 0.5, m.idle, label);
-        return `<div class="rw-trend-row${m.idle ? ' is-idle' : ''}" data-i="${i}">
-          <b>${esc(s.name)}</b>
-          <span><i>${esc(t('regionwatch.trend.now'))}</i> ${m.now === null ? '-' : fmtNum(m.now)}</span>
-          <span><i>${esc(t('regionwatch.trend.perMin'))}</i> ${m.perMin === null ? '-' : (m.perMin >= 0 ? '+' : '') + fmtNum(m.perMin)}</span>
-          <span><i>${esc(t('regionwatch.trend.perHour'))}</i> ${m.perMin === null ? '-' : (m.perMin >= 0 ? '+' : '') + fmtNum(m.perMin * 60)}</span>
-          <span><i>${esc(t('regionwatch.trend.eta'))}</i> ${etaText}</span>
-          ${m.idle ? `<span class="rw-idle">${esc(t('regionwatch.trend.idle'))}</span>` : ''}
-          <span class="rw-since">${since}</span>
-          <button class="btn btn-sm btn-ghost" data-tact="segment">${esc(t('regionwatch.btn.segment'))}</button>
-          <button class="btn btn-sm btn-ghost" data-tact="csv">${esc(t('regionwatch.btn.csv'))}</button>
-        </div>`;
+        const row = trendRow(s, n);
+        row.dataset.i = String(i);
+        row.classList.toggle('is-idle', m.idle);
+        put(row, 'name', s.name);
+        put(row, 'l-now', t('regionwatch.trend.now'));
+        put(row, 'now', m.now === null ? '-' : fmtNum(m.now));
+        put(row, 'l-perMin', t('regionwatch.trend.perMin'));
+        put(row, 'perMin', m.perMin === null ? '-' : (m.perMin >= 0 ? '+' : '') + fmtNum(m.perMin));
+        put(row, 'l-perHour', t('regionwatch.trend.perHour'));
+        put(row, 'perHour', m.perMin === null ? '-' : (m.perMin >= 0 ? '+' : '') + fmtNum(m.perMin * 60));
+        put(row, 'l-eta', t('regionwatch.trend.eta'));
+        put(row, 'eta', etaText);
+        put(row, 'idle', m.idle ? t('regionwatch.trend.idle') : '');
+        put(row, 'since', since);
+        put(row, 'segment', t('regionwatch.btn.segment'));
+        put(row, 'csv', t('regionwatch.btn.csv'));
       });
-      trendRows.innerHTML = rows.join('');
       if (!document.hidden) paintChart(ids, sec);
       window.dispatchEvent(new CustomEvent('regionwatch:trend', { detail: ids.map((i) => ({ slot: i, ...metricsOf(i, sec) })) }));
     }
@@ -1400,6 +1439,7 @@ const STABILITY: Array<{ windowMs: number; margin: number }> = [
       .rw-trend-row i{font-style:normal;color:var(--text-tertiary);margin-right:4px}
       .rw-trend-row.is-idle{border-color:var(--accent)}
       .rw-trend-row .rw-idle{color:var(--accent-ink,var(--accent))}
+      .rw-trend-row .rw-idle:empty{display:none}
       .rw-trend-row .rw-since{color:var(--text-tertiary);flex:1 1 auto}
       .rw-chart{width:100%;height:auto;display:block;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius-md)}
       .rw-vol input[type=range]{width:100%;vertical-align:middle}

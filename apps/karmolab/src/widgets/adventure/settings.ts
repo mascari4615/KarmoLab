@@ -12,25 +12,15 @@ import { ALL_ADVENTURE_PROVIDERS, ADV_PROVIDER_PREF_KEY } from './provider';
 import type { AdventureProvider, AdventureProviderId } from './provider';
 import { t, loadNamespace } from '../../lib/i18n';
 
-interface ToolboxPrefAPI {
-  getPref?: (key: string) => unknown;
-  setPref?: (key: string, value: unknown) => void;
-}
-
-function pref(): ToolboxPrefAPI {
-  const T = (globalThis as unknown as { Toolbox?: ToolboxPrefAPI }).Toolbox;
-  return T ?? {};
-}
-
 function readStringPref(key: string, fallback = ''): string {
-  const v = pref().getPref?.(key);
+  const v = Toolbox.getPref?.(key, fallback);
   if (typeof v === 'string') return v;
   if (v == null) return fallback;
   return String(v);
 }
 
 function writeStringPref(key: string, value: string): void {
-  pref().setPref?.(key, value);
+  Toolbox.setPref?.(key, value);
 }
 
 const STYLE_TOKENS = {

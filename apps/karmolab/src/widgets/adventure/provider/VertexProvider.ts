@@ -14,13 +14,8 @@ const VERTEX_MODELS_AVAILABLE: AdventureProviderModel[] = [
   { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash Lite' },
 ];
 
-interface ToolboxLike {
-  getPref?: (key: string) => unknown;
-}
-
 function readPref(key: string): string {
-  const T = (globalThis as unknown as { Toolbox?: ToolboxLike }).Toolbox;
-  const v = T?.getPref?.(key);
+  const v = Toolbox.getPref?.(key, '');
   if (typeof v === 'string') return v.trim();
   if (v == null) return '';
   return String(v).trim();
