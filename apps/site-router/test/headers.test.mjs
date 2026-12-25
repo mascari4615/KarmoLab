@@ -43,6 +43,6 @@ test('Worker 가 원본 응답에 헤더를 얹고 http 는 돌려보낸다', as
   const plain = await worker.fetch(new Request('http://lab.mascari4615.com/t/x/?q=1'), {});
   assert.equal(plain.status, 301);
   assert.equal(plain.headers.get('location'), 'https://lab.mascari4615.com/t/x/?q=1');
-  const home = await worker.fetch(new Request('https://mascari4615.com/'), {});
+  const home = await worker.fetch(new Request('https://mascari4615.com/'), { ASSETS: { fetch: async () => new Response('') } });
   assert.match(home.headers.get('strict-transport-security'), /max-age/);
 });
