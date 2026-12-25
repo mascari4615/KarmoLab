@@ -247,6 +247,22 @@ try {
     `탭 셋에서 잰 접속자 수가 ${onlineFromTabs.join(', ')}. 브라우저 둘이니 전부 2 여야 한다 (탭을 세면 4 가 된다)`);
 
   check('탭 셋 = 한 사람', asOne === 1, `탭을 셋 열었더니 A 가 ${asOne}명이 됐다 (대표 뽑기가 안 섰다)`);
+
+  /* 편집 연산은 **누가 보냈나**와 같이 온다. 대표 탭은 서버에서, 나머지 탭은 대표에게서 받음.
+     비어 오면 받는 쪽이 여러 사람을 하나로 합침 */
+  const listeners = [a.page, t2, t3];
+  for (const page of listeners) {
+    await page.evaluate(() => {
+      window.__opFrom = [];
+      window.KarmoCopresence.onOp((op, from) => { if (op?.k === 'probe') window.__opFrom.push(from); });
+    });
+  }
+  const idOfB = (await untilRead(t3, () => rooms.members('home').find((m) => keyOf(m.id) !== keyA), Boolean))?.id;
+  await b.page.evaluate(() => window.KarmoCopresence.sendOp({ k: 'probe' }));
+  const froms = await untilRead(t3, () => Promise.all(listeners.map((page) => page.evaluate(() => window.__opFrom.join('|')))),
+    (list) => list.every((from) => from === idOfB));
+  check('연산을 보낸 사람', !!idOfB && froms.every((from) => from === idOfB),
+    `B (${idOfB}) 가 보낸 연산을 탭 셋이 ${JSON.stringify(froms)} 에게서 온 것으로 받았다`);
   await t2.close();
   await t3.close();
 
@@ -369,6 +385,47 @@ try {
   check('머리에 기기 id', wire.header, '우리 서버로 가는 요청에 X-KL-Device 가 안 실린다 (쿠키를 막은 브라우저에서 사람 수가 다시 창 수가 된다)');
   check('흐르는 연결에 기기 id', wire.stream, '방 연결 주소에 dev= 가 없다 (EventSource 는 머리를 못 단다)');
 
+  /* ⑩ 지구본은 같이 보는 사람마다 고리 하나. 보낸 사람이 안 오면 여럿이 한 고리로 합쳐지고,
+     창 이름표째로 가르면 탭을 바꾼 한 사람이 둘로 보임. 두 사람은 서버 방에 직접 세움 */
+  await b.page.evaluate(() => {
+    const seen = window.__bmRings = { last: 0, now: 0 };
+    const proto = CanvasRenderingContext2D.prototype;
+    const { stroke, clearRect, drawImage, fillRect } = proto;
+    const whole = (ctx, x, y, w) => ctx.canvas.matches('.bm-canvas') && x === 0 && y === 0 && w >= ctx.canvas.width;
+    const next = () => { seen.last = seen.now; seen.now = 0; };
+    proto.clearRect = function (...args) { if (whole(this, ...args)) next(); return clearRect.apply(this, args); };
+    proto.fillRect = function (...args) { if (whole(this, ...args)) next(); return fillRect.apply(this, args); };
+    proto.drawImage = function (...args) { if (args.length === 5 && whole(this, args[1], args[2], args[3])) next(); return drawImage.apply(this, args); };
+    proto.stroke = function (...args) {
+      if (this.canvas.matches('.bm-canvas') && /^rgba\(190, 255, 220/.test(this.strokeStyle)) seen.now += 1;
+      return stroke.apply(this, args);
+    };
+  });
+  let look = null;
+  const offLook = rooms.subscribe('bluemarble', (event) => { if (event.type === 'op' && event.op?.k === 'bm') look = event.op; });
+  await b.page.bringToFront();
+  await b.page.evaluate(() => { location.hash = 'bluemarble'; });
+  await untilRead(b.page, () => look, Boolean, { max: Math.max(WAIT, 20000) });
+  offLook();
+  check('지구본이 보는 자리를 보낸다', look !== null, '지구본을 열었는데 보고 있는 자리가 방으로 안 갔다');
+  /** 보고 있는 자리 바로 옆을 보는 사람. 카메라가 늘 도는 지구라 매번 지금 자리에서 */
+  const watching = (id, off) => {
+    rooms.join('bluemarble', { id, name: id, handle: null });
+    rooms.relayOp('bluemarble', id, { k: 'bm', lat: look.lat + off, lon: look.lon + off, z: 1 });
+  };
+  const rings = () => b.page.evaluate(() => window.__bmRings.last);
+  if (look) {
+    watching('one:t1', 4);
+    watching('two:t1', -4);
+    const two = await untilRead(b.page, rings, (n) => n === 2);
+    check('사람마다 고리 하나', two === 2, `둘이 같이 보는데 고리가 ${two}개`);
+    watching('one:t2', 8);
+    // 재움-의도: 고리가 안 늘어야 통과라 기다릴 신호 없음. 연산이 닿고 몇 번 다시 그리고도 남는 틈
+    await b.page.waitForTimeout(800);
+    const same = await rings();
+    check('탭을 바꿔도 같은 사람', same === 2, `한 사람이 탭을 바꿨더니 고리가 ${same}개`);
+  }
+
   await a.context.close();
   await b.context.close();
 } catch (error) {
@@ -385,4 +442,4 @@ if (failures.length) {
   for (const line of failures) console.error(`  - ${line}`);
   process.exit(1);
 }
-console.log('[smoke-copresence] OK. 커서 그리기, 재입장, 떠남 신호, 탭 셋 = 한 사람, 꺼도 관은 산다, 주소↔방, 스크롤 따라감, 기기 id, 이름표 한 벌');
+console.log('[smoke-copresence] OK. 커서 그리기, 재입장, 떠남 신호, 탭 셋 = 한 사람, 꺼도 관은 산다, 주소↔방, 스크롤 따라감, 기기 id, 이름표 한 벌, 연산을 보낸 사람, 지구본 고리');

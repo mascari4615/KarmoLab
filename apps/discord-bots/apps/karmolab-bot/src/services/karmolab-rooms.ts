@@ -44,6 +44,8 @@ export interface RoomMember {
   lastSeen: number;
   /** 창 수 상한을 세는 열쇠(IP). 서버만 안다. 밖으로 나가는 모양에서는 뺀다 */
   visitorKey: string | null;
+  /** 이 창이 지금 붙들고 있는 연결들. 다시 붙는 순간에는 옛 것과 새 것이 겹침. 밖으로 안 나감 */
+  conns: Set<object>;
 }
 
 export type RoomEvent =
@@ -59,9 +61,9 @@ export type RoomEvent =
    */
   | { type: 'op'; id: string; op: unknown };
 
-export type PublicMember = Omit<RoomMember, 'lastSeen' | 'visitorKey'>;
+export type PublicMember = Omit<RoomMember, 'lastSeen' | 'visitorKey' | 'conns'>;
 
-function publicOf({ lastSeen: _lastSeen, visitorKey: _visitorKey, ...rest }: RoomMember): PublicMember {
+function publicOf({ lastSeen: _lastSeen, visitorKey: _visitorKey, conns: _conns, ...rest }: RoomMember): PublicMember {
   return rest;
 }
 
@@ -130,8 +132,9 @@ export class KarmolabRoomStore {
     return [...room.members.values()].map(publicOf);
   }
 
-  /** 들어온다. 이미 있으면 이름, 색만 새로 맞춘다(새로고침해도 커서가 두 개가 되지 않게). */
-  join(roomId: string, input: { id: string; name: string; handle: string | null; color?: string; visitorKey?: string }, now = Date.now()): PublicMember | null {
+  /** 들어온다. 이미 있으면 이름, 색만 새로 맞춘다(새로고침해도 커서가 두 개가 되지 않게).
+   *  `conn` = 이 연결 하나를 가리키는 것. 나갈 때 같은 것을 `leave` 에 넘김 */
+  join(roomId: string, input: { id: string; name: string; handle: string | null; color?: string; visitorKey?: string; conn?: object }, now = Date.now()): PublicMember | null {
     this.sweep(roomId, now);
     const room = this.room(roomId);
 
@@ -156,10 +159,12 @@ export class KarmolabRoomStore {
       active: false,
       lastSeen: now,
       visitorKey: input.visitorKey ?? null,
+      conns: new Set(),
     };
     member.name = input.name;
     member.handle = input.handle;
     member.lastSeen = now;
+    if (input.conn) member.conns.add(input.conn);
     room.members.set(member.id, member);
 
     const pub = publicOf(member);
@@ -201,9 +206,18 @@ export class KarmolabRoomStore {
     return true;
   }
 
-  leave(roomId: string, id: string): void {
+  /**
+   * 나간다. `conn` 을 주면 **그 연결만** 빼고, 마지막 연결일 때만 사람이 나간다.
+   *
+   * 다시 붙을 때는 새 연결이 먼저 서고 옛 연결이 늦게 닫히기도 함. 연결을 안 가리면 방금 돌아온 사람을
+   * 옛 연결이 내보냄. 이미 뺀 연결, 조용해서 지워지기 전의 연결은 아무 일도 안 함.
+   */
+  leave(roomId: string, id: string, conn?: object): void {
     const room = this.rooms.get(roomId);
-    if (!room || !room.members.delete(id)) return;
+    const member = room?.members.get(id);
+    if (!room || !member) return;
+    if (conn && (!member.conns.delete(conn) || member.conns.size > 0)) return;
+    room.members.delete(id);
     this.emit(roomId, { type: 'leave', id });
     if (room.members.size === 0 && room.listeners.size === 0) this.rooms.delete(roomId);
   }
@@ -212,7 +226,7 @@ export class KarmolabRoomStore {
     const room = this.room(roomId);
     room.listeners.add(listener);
     return () => {
-      room.listeners.delete(listener);
+      if (!room.listeners.delete(listener)) return; // 두 번째 끊기 (close 와 error). 그 사이 새로 선 같은 이름의 방을 지우지 않게
       if (room.members.size === 0 && room.listeners.size === 0) this.rooms.delete(roomId);
     };
   }

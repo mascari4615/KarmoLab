@@ -2444,7 +2444,8 @@ import { LOOK_NM, REFRESH_MS, loadSky, nearestPlane, planeSay, sameSky, type Pla
           offRoomOp = onRoomOp((op, from) => {
             const o = op as { k?: string; lat?: number; lon?: number; z?: number } | null;
             if (!o || o.k !== 'bm' || typeof o.lat !== 'number' || typeof o.lon !== 'number') return;
-            others.set(from || 'anon', { lat: o.lat, lon: o.lon, zoom: o.z ?? 1, at: performance.now() });
+            // 이름표는 사람:창 (서버 `memberIdOf`). 새로고침하거나 탭을 바꾼 한 사람이 고리 둘로 남지 않게 사람까지만
+            others.set(from.split(':')[0] || 'anon', { lat: o.lat, lon: o.lon, zoom: o.z ?? 1, at: performance.now() });
           });
 
           const ro = new ResizeObserver(() => resize());

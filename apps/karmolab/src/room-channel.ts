@@ -211,8 +211,8 @@ function connect(): void {
     source.addEventListener('move', relay('move'));
     source.addEventListener('leave', relay('leave'));
     source.addEventListener('op', (event) => {
-        const data = JSON.parse((event as MessageEvent).data) as { op?: unknown; member?: { id?: string } };
-        const from = data.member?.id ?? '';
+        const data = JSON.parse((event as MessageEvent).data) as { op?: unknown; id?: string };
+        const from = data.id ?? '';
         for (const fn of opListeners) fn(data.op, from);
         post({ kind: 'op-in', tab: TAB_ID, room: room, op: data.op, from });
     });
