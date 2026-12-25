@@ -34,7 +34,7 @@ export function dueKeyNotice(setAt: number, now: number, beforeMs: number, state
 
 export function keyNoticeEmbed(notice: KeyNotice, setAt: number) {
   const at = Math.floor((setAt + KEY_LIFE_MS) / 1000);
-  const how = '[라이엇에서 재발급](https://developer.riotgames.com/) 뒤 [Dash 머신 방](https://dash.mascari4615.com/#machines/Mois2) 환경 변수 RIOT_API_KEY 에 등록';
+  const how = '[라이엇에서 재발급](https://developer.riotgames.com/) 뒤 [Dash 키 방](https://dash.mascari4615.com/#keys) Mois2 의 RIOT_API_KEY 에 등록';
   return notice === 'soon'
     ? compactEmbed('롤토체스 개발 키 만료 예고', `<t:${at}:t> 쯤 만료 (<t:${at}:R>). ${how}`, notificationColors.attention)
     : compactEmbed('롤토체스 개발 키 만료', `KarmoGG 롤토체스 갱신 멈춤. ${how}`, notificationColors.error);

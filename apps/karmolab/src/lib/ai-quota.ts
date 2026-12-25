@@ -1,4 +1,4 @@
-import { googleCreditsPanel, KEY_SOURCES, serviceKeysPanel } from './dash-service-keys';
+import { googleCreditsPanel } from './google-credits';
 /**
  * AI 구독 할당량 카드 (내 AI 의 현황). lab 도구 `my-ai` 와 dash AI 사용 방의 구독 탭이 같이 씀.
  *
@@ -674,7 +674,7 @@ export function buildQuota(
     wrap.append(top, cards, updated);
   }
 
-  if (dashToken) wrap.append(googleCreditsPanel(), ...KEY_SOURCES.map((s) => serviceKeysPanel(dashToken, onDispose, s)));
+  if (dashToken) wrap.append(googleCreditsPanel());
   container.appendChild(wrap);
 
   let cards_data: VendorCard[] = [];

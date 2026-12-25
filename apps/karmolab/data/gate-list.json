@@ -57,6 +57,14 @@
       ]
     },
     {
+      "name": "test:dash-keys",
+      "watch": [
+        "src/widgets/mydash/keys.ts",
+        "src/widgets/mydash/keys.css",
+        "scripts/dash-keys.test.mjs"
+      ]
+    },
+    {
       "name": "test:dash-journal",
       "watch": [
         "src/dash-journal.ts",
