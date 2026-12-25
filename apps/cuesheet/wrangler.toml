@@ -1,0 +1,24 @@
+name = "karmo-cuesheet"
+main = "worker/index.mjs"
+compatibility_date = "2026-09-22"
+workers_dev = false
+preview_urls = false
+
+# custom_domain 이면 wrangler 가 DNS 레코드까지 만듦. 배포는 main 반영 때 자동 (.github/workflows/deploy-cuesheet.yml)
+routes = [
+  { pattern = "cuesheet.mascari4615.com", custom_domain = true },
+]
+
+# /vote, /live 같은 주소는 모두 index.html 이 받아 화면에서 가름 (src/lib/route.mjs)
+[assets]
+directory = "./src"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "AIR"
+class_name = "AirRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AirRoom"]
