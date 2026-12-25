@@ -132,6 +132,21 @@ try {
   /* 답을 읽고 여는 데 걸리는 틈. 안 바뀌는 것이 판정이라 기다릴 상태가 없음 */
   await given.waitForTimeout(500); // 재움-의도: 덮이지 않는 것을 봄
   if (await given.evaluate(() => window.Tierlist.state.isPublishedMode()) || !await givenShown()) problems.push('늦게 온 기본 표가 받은 표를 덮는다');
+
+  /* 티어표를 한 번 연 뒤 새로고침 없이 또 건네받기. 파일은 첫 방문에만 실려서, 실릴 때 읽으면 둘째 쪽지가 남음 */
+  await given.evaluate(() => { location.hash = '#packs'; });
+  await given.waitForFunction(() => document.querySelector('#page-packs.active') && !document.getElementById('page-tierlist'), undefined, { timeout: WAIT });
+  await given.evaluate(() => {
+    const { items } = JSON.parse(localStorage.getItem('karmolab_tierlist_pack') || '{"items":[]}');
+    if (items.length) throw new Error('첫 쪽지가 안 지워져 있다');
+    const img = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+    localStorage.setItem('karmolab_tierlist_pack', JSON.stringify({ title: '또 받은 표', items: ['가', '나', '다'].map((name) => ({ name, img })) }));
+    location.hash = '#tierlist';
+  });
+  await given.waitForFunction(() => window.Tierlist.state.currentList()?.title === '또 받은 표'
+    && document.querySelectorAll('#page-tierlist .tl-item').length === 3
+    && !localStorage.getItem('karmolab_tierlist_pack'), undefined, { timeout: WAIT })
+    .catch(() => problems.push('티어표를 이미 연 뒤 건넨 표가 새로고침 전에는 안 온다'));
 } finally {
   await browser.close();
   server.close();

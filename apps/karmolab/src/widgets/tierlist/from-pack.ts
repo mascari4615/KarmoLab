@@ -8,7 +8,8 @@
  * 에 들어가는 글자라서, **바깥 주소를 그대로 넣어도 된다** — 백 장을 파일로 복사하지 않는다.
  *
  * 건네받는 길: 「표 우물」이 이 브라우저에 쪽지를 남기고(`karmolab_tierlist_pack`),
- * 티어표가 열릴 때 한 번만 읽고 지운다. 표 자체를 주소에 실어 보내지 않는 이유 = 백 개짜리
+ * 티어표가 열릴 때마다(편집 탭의 `build`) 읽고 지움. 이 파일이 실릴 때 읽으면 첫 방문만 받음.
+ * 셸은 도구를 떠났다 돌아와도 파일을 다시 안 실음. 표 자체를 주소에 실어 보내지 않는 이유 = 백 개짜리
  * 표는 주소로 못 보낸다(수십 KB).
  *
  * 자기 파일에 사는 이유: 티어표는 여덟 파일 4000줄짜리다. 남이 고치는 자리에 내 줄을 끼우면
@@ -36,19 +37,16 @@
     }
   }
 
-  /** 실패해도 **조용히** 끝낸다 — 티어표 자체는 멀쩡히 열려야 한다. */
-  async function absorb(): Promise<void> {
+  const T = window.Tierlist as unknown as TierlistNamespace
+
+  /**
+   * 실패해도 조용히 끝냄. 티어표 자체는 열려야 함
+   * @returns 화면까지 새로 그렸는지. 거짓이면 부른 쪽이 그림
+   */
+  async function absorbPack(): Promise<boolean> {
     const handoff = takeHandoff()
-    if (!handoff) return
-    const T = window.Tierlist as { state?: unknown; db?: unknown } | undefined
-    const state = T?.state as
-      | {
-          createList?: (title: string, category: string) => string
-          addItem?: (name: string, key: string | null) => string | null
-        }
-      | undefined
-    const db = T?.db as { save?: (id: string, dataUrl: string) => Promise<void> } | undefined
-    if (!state?.createList || !state.addItem || !db?.save) return
+    if (!handoff) return false
+    const { state, db } = T
 
     try {
       state.createList(handoff.title, '')
@@ -61,15 +59,12 @@
       }
       Toolbox.showToast?.(`「${handoff.title}」을(를) 티어표로 가져왔습니다`, 'success', undefined)
       // 화면을 새로 그려 준다 — 안 그리면 「가져왔다」는 말만 뜨고 화면은 그대로다.
-      const render = (window.Tierlist as { render?: { renderAll?: () => void } } | undefined)?.render
-      render?.renderAll?.()
+      await T.render.renderAll()
+      return true
     } catch {
-      /* 못 가져와도 티어표는 열린다 */
+      return false /* 못 가져와도 티어표는 열린다 */
     }
   }
 
-  // 다른 파일들이 다 실린 뒤에 돈다(이 파일이 목록의 마지막이다). 한 박자 늦춰 `Tierlist` 가 다 서게 둔다.
-  setTimeout(() => {
-    void absorb()
-  }, 0)
+  T.absorbPack = absorbPack
 })()

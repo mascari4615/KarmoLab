@@ -37,6 +37,7 @@ interface TlIndexNamespace {
         renderListTab: () => void;
         renderStats: () => void;
     };
+    absorbPack?: () => Promise<boolean>;
 }
 
 (function () {
@@ -79,9 +80,10 @@ interface TlIndexNamespace {
                 label: t('tierlist.tab.edit', undefined, '편집'),
                 /* 그리기 전에 말 묶음을 받는다. 화면 글자가 전부 이 안에서 만들어진다. */
                 build(container: HTMLElement) {
-                    void loadNamespace('tierlist').then(() => {
+                    void loadNamespace('tierlist').then(async () => {
                         T.render.setContainers({ editor: container });
-                        T.render.renderEditor();
+                        /* 건네받은 표부터. 셸은 도구를 다시 열 때마다 여기를 부름. `?.` = from-pack.js 만 캐시 구버전일 때 */
+                        if (!await T.absorbPack?.()) T.render.renderEditor();
                     });
                 }
             },
