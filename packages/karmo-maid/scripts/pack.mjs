@@ -7,7 +7,7 @@
  *
  * 그래서 여기서 하는 일은 빼는 것이다:
  * - Node 런타임은 **안 넣는다.** 게임의 필수 구성 요소처럼 사람이 깐다 (조수님 결정)
- * - 뜻 기억, 3D 몸은 **안 넣는다.** 나중에 설치 화면에서 고르는 선택물이다
+ * - 뜻 기억의 라이브러리와 모델은 **안 넣는다.** 받을 목록만 넣고, 처음 쓸 때 `~/.karmo-maid/meaning` 에 받음
  * - 개발용(typescript, playwright)은 **안 넣는다**
  *
  *   node scripts/pack.mjs [나갈자리]
@@ -15,6 +15,8 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
+
+import { partsFrom } from './meaning-parts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -89,6 +91,11 @@ for (const rel of CODE) {
   if (!existsSync(from)) continue;
   cpSync(from, join(out, rel), { recursive: true });
 }
+
+writeFileSync(
+  join(out, 'dist', 'memory', 'meaning-parts.json'),
+  JSON.stringify(partsFrom(JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')))),
+);
 
 // assets. 선택물 빼고
 mkdirSync(join(out, 'assets'), { recursive: true });
@@ -204,8 +211,11 @@ writeFileSync(
     '   karmo-maid.exe 가 같이 있으면 창틀 없는 창으로 뜬다.',
     '',
     '없어도 도는 것들 (있으면 더 좋다):',
-    ' , 내 컴퓨터 목소리, 흉내 낸 목소리, 받아쓰기, 3D 몸, 뜻 기억',
+    ' , 내 컴퓨터 목소리, 흉내 낸 목소리, 받아쓰기, 3D 몸',
     '  없으면 인터넷 목소리로 말하고, 나머지는 조용히 물러선다.',
+    '',
+    '뜻으로 옛말 찾기에 쓰는 것은 처음 한 번 인터넷에서 받는다 (모델 약 220MB).',
+    '  받는 동안에도 대화는 그대로 된다. 둔 곳: 사용자 폴더의 .karmo-maid\\meaning',
     '',
     '두뇌는 claude CLI 를 쓴다. 없으면 KARMO_MAID_BRAIN=echo 로 움직임만 볼 수 있다.',
   ].join(String.fromCharCode(10)) + String.fromCharCode(10),

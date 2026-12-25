@@ -588,7 +588,7 @@ const meaning = surface === 'page'
   ? { find: async () => [], store: async () => {} }
   : new meaningMemory({
     path: join(home, '뜻-색인.json'),
-    measure: measureWithSmallModel({ log: (m) => console.log(`[뜻] ${m}`) }),
+    measure: measureWithSmallModel({ folder: join(home, 'meaning'), log: (m) => console.log(`[뜻] ${m}`) }),
     log: (m) => console.log(`[뜻] ${m}`),
   });
 

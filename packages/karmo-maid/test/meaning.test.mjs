@@ -254,7 +254,7 @@ test('모델은 따로 띄운 자리에 있고, 안 쓰면 끝나고, 부르면 
   const child = join(dir, 'child.cjs');
   writeFileSync(child, "process.on('disconnect', () => process.exit(0)); process.on('message', ({ id, text }) => process.send({ id, v: [text === '물음: 가나다' ? 1 : text === '담음: 가나다' ? 2 : 0, process.pid] })); process.send({ ready: true });");
   const said = [];
-  const small = measureWithSmallModel({ child, idleMs: 150, model: { name: '가짜', dtype: 'q8', asked: '물음: ', stored: '담음: ', gap: 0.1 }, log: (m) => said.push(m) });
+  const small = measureWithSmallModel({ child, idleMs: 150, model: { name: '가짜', dtype: 'q8', revision: '', files: {}, asked: '물음: ', stored: '담음: ', gap: 0.1 }, log: (m) => said.push(m) });
   const until = async (n) => { for (let i = 0; i < 300 && said.length < n; i += 1) await new Promise((r) => setTimeout(r, 10)); assert.equal(said.length, n); };
   try {
     assert.equal(await small.measure('가나다', 'asked'), null, '뜨는 동안은 기다리게 하지 않는다');
@@ -279,12 +279,33 @@ test('모델을 못 부르면 조용히 낱말로만 찾는다', async (t) => {
   const child = join(dir, 'child.cjs');
   writeFileSync(child, "process.send({ failed: '받지 못했다' }, () => process.exit(1));");
   const said = [];
-  const small = measureWithSmallModel({ child, log: (m) => said.push(m) });
+  const small = measureWithSmallModel({ child, retryMs: 400, log: (m) => said.push(m) });
   assert.equal(await small.measure('가나다', 'asked'), null);
   for (let i = 0; i < 300 && said.length === 0; i += 1) await new Promise((r) => setTimeout(r, 10));
   assert.match(said[0], /받지 못했다/);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(await small.measure('가나다', 'asked'), null);
   assert.equal(said.length, 1, '안 되는 것을 말할 때마다 다시 띄우지 않는다');
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(await small.measure('가나다', 'asked'), null);
+  for (let i = 0; i < 300 && said.length === 1; i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(said.length, 2, '켤 때 인터넷이 없었을 수 있으니 한참 뒤엔 다시 해 본다');
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('뜨다 말고 말없이 끝나도 부를 때마다 다시 띄우지 않는다', async (t) => {
+  stayAwake(t);
+  const dir = mkdtempSync(join(tmpdir(), 'karmo-maid-meaning-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const child = join(dir, 'child.cjs');
+  writeFileSync(child, `require('node:fs').appendFileSync(${JSON.stringify(join(dir, 'count'))}, '1'); process.exit(3);`);
+  const said = [];
+  const small = measureWithSmallModel({ child, log: (m) => said.push(m) });
+  small.warm();
+  for (let i = 0; i < 300 && said.length === 0; i += 1) await new Promise((r) => setTimeout(r, 10));
+  small.warm();
+  assert.equal(await small.measure('가나다', 'asked'), null);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(readFileSync(join(dir, 'count'), 'utf8'), '1');
+  assert.equal(said.length, 1);
 });
