@@ -72,7 +72,7 @@ export function skipReason(input: TossBackInput): string | null {
     return `아직 몇 마디 안 오갔다 (사람 ${userText.length}, 얘 ${karmoMaidText.length})`;
   }
   // 물음에 물음으로 답하는 건 회피다.
-  if (isQuestion(input.justNow)) return '조수님이 물어본 turn 이다';
+  if (isQuestion(input.justNow)) return '조수님이 물어본 차례다';
   // 방금 되물었으면 또 안 한다. 두 번 이어 물으면 취조다.
   const lastKarmoMaidText = karmoMaidText[karmoMaidText.length - 1];
   if (lastKarmoMaidText !== undefined && isQuestion(lastKarmoMaidText.text)) return '방금 되물었다';

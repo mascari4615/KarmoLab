@@ -1,5 +1,6 @@
+import { fork, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { MemoryEntry } from '../types';
 
@@ -22,6 +23,8 @@ import type { MemoryEntry } from '../types';
 export interface MeaningMeasure {
   /** 글 하나를 벡터로. 못 재면 null. */
   measure: (content: string) => Promise<readonly number[] | null>;
+  /** 곧 쓸 것 같으니 미리 깨움 */
+  warm?: () => void;
 }
 
 export interface MeaningMemoryOptions {
@@ -65,6 +68,11 @@ export class meaningMemory {
 
   get storedCount(): number {
     return this.stored.length;
+  }
+
+  /** 말을 걸려는 기척이 보이면 미리 깨움. 담긴 게 없으면 찾을 것도 없어 안 깨움 */
+  warm(): void {
+    if (this.stored.length > 0) this.options.measure.warm?.();
   }
 
   private read(): void {
@@ -158,46 +166,81 @@ export class meaningMemory {
  * **처음 뜰 때 수십 초 걸린다**(실측 54초, 모델을 받아 오는 시간 포함). 그래서 부르는 쪽을
  * 기다리게 하지 않는다. 준비될 때까지는 `null` 을 돌려주고, 준비되면 그때부터 잰다.
  * 91회차에서 목소리에 쓴 규율과 같다: 무거운 건 뒤에서 켜고, 그 사이엔 하던 대로 한다.
+ *
+ * 모델은 따로 띄운 프로세스에 삶. 서버 안에 두면 한 번 쓴 뒤로 855MB 를 계속 쥐고 있고, 치워도 430MB 가 남음
+ * (실측 2026-12-24). 안 쓰면 프로세스째 끝내서 다 돌려줌. 늘 떠 있는 프로그램이라 무게가 곧 거슬림
  */
-export function measureWithSmallModel(options: { model?: string; log?: (m: string) => void } = {}): MeaningMeasure {
+export function measureWithSmallModel(options: { model?: string; idleMs?: number; child?: string; log?: (m: string) => void } = {}): MeaningMeasure {
   const model = options.model ?? 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
+  const idleMs = options.idleMs ?? 3 * 60_000;
   const log = options.log ?? (() => {});
-  let ready: ((content4: string, opts: unknown) => Promise<{ data: Float32Array }>) | null = null;
-  let preparing = false;
+  let child: ChildProcess | null = null;
+  let ready = false;
   let unavailable = false;
+  let rest: NodeJS.Timeout | undefined;
+  let asked = 0;
+  const waiting = new Map<number, (v: readonly number[] | null) => void>();
 
+  const gone = (): void => {
+    clearTimeout(rest);
+    child = null;
+    ready = false;
+    for (const answer of waiting.values()) answer(null);
+    waiting.clear();
+  };
+  const restLater = (): void => {
+    clearTimeout(rest);
+    rest = setTimeout(() => child?.kill(), idleMs);
+    rest.unref();
+  };
   const prepare = (): void => {
-    if (preparing || unavailable || ready !== null) return;
-    preparing = true;
+    if (child !== null || unavailable) return;
     const start = Date.now();
-    void import('@huggingface/transformers')
-      .then(({ pipeline }) => pipeline('feature-extraction', model))
-      .then((p) => {
-        ready = p as unknown as (content5: string, opts: unknown) => Promise<{ data: Float32Array }>;
+    const made = fork(options.child ?? join(__dirname, 'meaning-child.js'), [model], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] } as Parameters<typeof fork>[2]);
+    child = made;
+    made.on('message', (raw) => {
+      const said = raw as { ready?: boolean; failed?: string; id?: number; v?: number[] | null };
+      if (said.ready === true) {
+        ready = true;
         log(`뜻 재는 자리가 준비됐다 (${Math.round((Date.now() - start) / 1000)}초)`);
-      })
-      .catch((e) => {
+        restLater();
+      } else if (said.failed !== undefined) {
         unavailable = true;
-        log(`뜻을 못 재게 됐다. 낱말로만 찾는다: ${e instanceof Error ? e.message : String(e)}`);
-      })
-      .finally(() => {
-        preparing = false;
-      });
+        log(`뜻을 못 재게 됐다. 낱말로만 찾는다: ${said.failed}`);
+      } else if (said.id !== undefined) {
+        waiting.get(said.id)?.(said.v ?? null);
+        waiting.delete(said.id);
+      }
+    });
+    made.on('error', (e) => {
+      unavailable = true;
+      log(`뜻을 못 재게 됐다. 낱말로만 찾는다: ${e.message}`);
+      gone();
+    });
+    made.on('exit', gone);
+    // 이것 때문에 서버가 못 끝나면 안 됨
+    made.unref();
+    made.channel?.unref();
   };
 
   return {
-    async measure(content6: string): Promise<readonly number[] | null> {
-      if (ready === null) {
+    warm: prepare,
+    measure(content6: string): Promise<readonly number[] | null> {
+      if (!ready || child === null) {
         prepare();
-        return null;
+        return Promise.resolve(null);
       }
-      try {
-        const out = await ready(content6, { pooling: 'mean', normalize: true });
-        return Array.from(out.data);
-      } catch (e) {
-        log(`뜻을 재다 실패했다: ${e instanceof Error ? e.message : String(e)}`);
-        return null;
-      }
+      restLater();
+      asked += 1;
+      const id = asked;
+      return new Promise((done) => {
+        waiting.set(id, done);
+        child?.send({ id, text: content6 }, (e) => {
+          if (e === null) return;
+          waiting.delete(id);
+          done(null);
+        });
+      });
     },
   };
 }

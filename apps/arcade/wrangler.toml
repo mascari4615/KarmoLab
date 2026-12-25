@@ -1,0 +1,27 @@
+name = "karmo-arcade"
+main = "worker/index.mjs"
+compatibility_date = "2026-09-22"
+
+# custom_domain 이면 wrangler 가 DNS 레코드까지 만든다. 배포는 main 반영 때 자동 (.github/workflows/deploy-arcade.yml)
+routes = [
+  { pattern = "arcade.mascari4615.com", custom_domain = true },
+]
+
+[assets]
+directory = "./src"
+run_worker_first = ["/api/*"]
+
+[version_metadata]
+binding = "VERSION"
+
+[[durable_objects.bindings]]
+name = "HALL"
+class_name = "Hall"
+
+# 화면과 방이 같은 판이 되게 방도 배포 즉시 새로 뜸. 하던 경기는 끊기니 사람 없을 때 올릴 것
+[durable_objects.code_update_strategy]
+mode = "immediate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hall"]

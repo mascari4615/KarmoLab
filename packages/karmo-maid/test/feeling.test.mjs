@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { Heart, feelingNote, usual } from '../dist/index.js';
+import { Heart, events, feelingNote, usual } from '../dist/index.js';
 
 /** 시계를 손에 쥐고 쓰는 마음. */
 const mood = (options = {}) => {
@@ -154,4 +155,12 @@ test('좋은 쪽과 나쁜 쪽을 다르게 말한다', () => {
 test('들뜬 것과 가라앉은 것을 다르게 말한다', () => {
   assert.match(feelingNote({ valence: 0, arousal: 0.6 }), /들떠 있다/);
   assert.match(feelingNote({ valence: 0, arousal: -0.6 }), /가라앉아 있다/);
+});
+
+test('부르는 쪽이 쓰는 일의 이름이 표에 다 있다. 하나만 어긋나도 그 일이 있는 순간 서버가 죽었다', () => {
+  const caller = readFileSync(new URL('../demo/face.mjs', import.meta.url), 'utf8');
+  const calls = [...caller.matchAll(/heart\.felt\(([\s\S]*?)\);/g)].map((m) => m[1]);
+  const names = calls.flatMap((c) => [...c.matchAll(/(?:^|[?:(])\s*'([^']+)'/g)].map((m) => m[1]));
+  assert.ok(names.length >= 10, names.join(', '));
+  assert.deepEqual(names.filter((n) => !(n in events)), []);
 });

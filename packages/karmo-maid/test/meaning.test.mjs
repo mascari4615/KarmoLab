@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { meaningMemory, similarity } from '../dist/index.js';
+import { meaningMemory, measureWithSmallModel, similarity } from '../dist/index.js';
 
 /* 진짜 모델은 시험에서 안 쓴다. 뜨는 데 수십 초 걸리고, 남의 모델이 바뀌면 우리 시험이
    빨개지는 건 우리 고장이 아니다. 대신 **꺼내는 규칙**과 **준비 안 됐을 때**를 잠근다.
@@ -99,4 +99,47 @@ test('오래되면 앞에서부터 빠진다', async () => {
 test('닮은정도는 같은 것끼리 1 에 가깝다', () => {
   assert.ok(similarity([1, 0], [1, 0]) > 0.99);
   assert.ok(similarity([1, 0], [0, 1]) < 0.01);
+});
+
+/** 모델 자리는 서버를 안 붙잡아 둠. 시험은 서버가 없으니 대신 버텨 줌 */
+const stayAwake = (t) => { const beat = setInterval(() => {}, 50); t.after(() => clearInterval(beat)); };
+
+test('모델은 따로 띄운 자리에 있고, 안 쓰면 끝나고, 부르면 다시 뜬다', async (t) => {
+  stayAwake(t);
+  const dir = mkdtempSync(join(tmpdir(), 'karmo-maid-meaning-'));
+  const child = join(dir, 'child.cjs');
+  writeFileSync(child, "process.on('disconnect', () => process.exit(0)); process.on('message', ({ id, text }) => process.send({ id, v: [text.length, process.pid] })); process.send({ ready: true });");
+  const said = [];
+  const small = measureWithSmallModel({ child, idleMs: 150, log: (m) => said.push(m) });
+  const until = async (n) => { for (let i = 0; i < 300 && said.length < n; i += 1) await new Promise((r) => setTimeout(r, 10)); assert.equal(said.length, n); };
+  try {
+    assert.equal(await small.measure('가나다'), null, '뜨는 동안은 기다리게 하지 않는다');
+    await until(1);
+    const [size, first] = await small.measure('가나다');
+    assert.equal(size, 3);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.throws(() => process.kill(first, 0), '안 쓰면 끝나야 메모리를 돌려준다');
+    small.warm();
+    await until(2);
+    assert.notEqual((await small.measure('라'))[1], first);
+  } finally {
+    await new Promise((r) => setTimeout(r, 300));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('모델을 못 부르면 조용히 낱말로만 찾는다', async (t) => {
+  stayAwake(t);
+  const dir = mkdtempSync(join(tmpdir(), 'karmo-maid-meaning-'));
+  const child = join(dir, 'child.cjs');
+  writeFileSync(child, "process.send({ failed: '받지 못했다' }, () => process.exit(1));");
+  const said = [];
+  const small = measureWithSmallModel({ child, log: (m) => said.push(m) });
+  assert.equal(await small.measure('가나다'), null);
+  for (let i = 0; i < 300 && said.length === 0; i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.match(said[0], /받지 못했다/);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await small.measure('가나다'), null);
+  assert.equal(said.length, 1, '안 되는 것을 말할 때마다 다시 띄우지 않는다');
+  rmSync(dir, { recursive: true, force: true });
 });
