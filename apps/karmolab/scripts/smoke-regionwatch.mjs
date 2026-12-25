@@ -8,6 +8,7 @@
  *  ③ 숫자를 읽어 N초 이하에서 한 번 우는지 (tesseract, 동일 출처 vendor)
  *  ④ 추세 기록: 오르는 숫자의 분당 변화, 목표 도달 한 번, 멈춤 알림, 구간 새로, CSV
  *  ⑤ 슬롯 추가와 저장, 내 알림음 올리기와 고르기, 단축키로 멈춤과 시작
+ *  ⑧ 5초마다 다시 묻는 다른 도구 (잠깐 쓰는 메일, 조종석 제안) 에서도 누른 채 다시 물은 뒤의 클릭이 먹는지
  *  ⑥ 멈춤 뒤 상태가 처음으로 돌아가는지, 콘솔 오류가 없는지
  * 를 확인
  *
@@ -267,6 +268,42 @@ await untilTrue(page, () => /구간|segment|区間/i.test(document.querySelector
 check(/구간|segment|区間/i.test((await page.textContent('#rwStatus')) || ''), `구간을 새로 시작한다 (${await page.textContent('#rwStatus')})`);
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('.rw-trend-row[data-i="3"] [data-tact="csv"]')]);
 check(!!dl && /\.csv$/.test(dl.suggestedFilename()), `CSV 를 내려받는다 (${dl && dl.suggestedFilename()})`);
+
+/* 누른 채 줄이 다시 그려진 뒤에 떼기. 약 1초마다 도는 그리기가 누르고 떼는 사이에 끼는 판을 늘 만들어 봄 */
+const repaints = (n) => untilTrue(page, ([from, want]) => window.__rw.trends.length >= from + want, { args: [trendsNow, n] });
+let trendsNow = 0;
+const markTrends = async () => { trendsNow = await page.evaluate(() => window.__rw.trends.length); };
+const pressAcrossRepaint = async (tact) => {
+  await page.hover(`.rw-trend-row[data-i="3"] [data-tact="${tact}"]`);
+  await page.mouse.down();
+  await markTrends();
+  const repainted = await repaints(2);
+  await page.mouse.up();
+  return repainted;
+};
+await page.evaluate(() => { document.querySelector('#rwStatus').textContent = ''; });
+check(await pressAcrossRepaint('segment'), '누르고 있는 동안에도 추세가 다시 그려진다 (이 시험의 전제)');
+const heldSegment = await untilTrue(page, () => /구간|segment|区間/i.test(document.querySelector('#rwStatus')?.textContent || ''), { max: 3000 });
+check(heldSegment, '누른 사이에 다시 그려져도 구간 새로가 먹는다');
+const heldFile = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+await pressAcrossRepaint('csv');
+check(!!(await heldFile), '누른 사이에 다시 그려져도 CSV 가 내려온다');
+await page.focus('.rw-trend-row[data-i="3"] [data-tact="csv"]');
+await markTrends();
+await repaints(2);
+check((await page.evaluate(() => document.activeElement?.dataset.tact)) === 'csv', '다시 그려져도 추세 단추의 초점이 남는다');
+
+/* 이름은 글자 그대로 (칸이 16자까지), 끄면 줄이 사라지고 켜면 하나만 돌아옴 */
+await page.fill('.rw-slot[data-i="3"] [data-k="name"]', '<i id=rwX>t</i>');
+const rowName = await untilRead(page, () => page.textContent('.rw-trend-row[data-i="3"] b'), (name) => name.includes('<i id='));
+check(rowName === '<i id=rwX>t</i>' && (await page.locator('#rwX').count()) === 0, `추세 줄의 이름은 글자 그대로 (지금 ${rowName})`);
+await page.fill('.rw-slot[data-i="3"] [data-k="name"]', 'trd');
+await page.click('.rw-slot[data-i="3"] .rw-toggle');
+check(await untilTrue(page, () => document.querySelector('#rwTrend').hidden && !document.querySelector('.rw-trend-row')), '추세 알림을 끄면 줄이 사라진다');
+await page.click('.rw-slot[data-i="3"] .rw-toggle');
+await untilTrue(page, () => !document.querySelector('#rwTrend').hidden && !!document.querySelector('.rw-trend-row'));
+check((await page.locator('.rw-trend-row').count()) === 1, `다시 켜면 줄이 하나 (지금 ${await page.locator('.rw-trend-row').count()})`);
+
 const trendReadsNumeric = await untilRead(page, () => page.evaluate(() => window.__rw.reads.filter((r) => r.slot === 3 && r.value !== null && r.value !== undefined).length), (n) => n >= 6);
 check(trendReadsNumeric >= 6, `쉼표 있는 숫자를 읽는다 (숫자 읽기 ${trendReadsNumeric}회)`);
 void trendFiresBefore;
@@ -370,6 +407,61 @@ check((await page.evaluate(() => JSON.parse(localStorage.getItem('regionwatch.v1
 check(await page.isDisabled('.rw-slot[data-i="0"] [data-act="del"]') === false, '둘 이상이면 삭제 가능');
 check((await page.textContent('.rw-slot[data-i="0"] .rw-sim b')) === '-', '멈추면 닮음 표시가 비워진다');
 check(errors.length === 0, `콘솔 오류 없음 (지금 ${errors.length}: ${errors.slice(0, 2).join(' | ')})`);
+
+/* ⑧ 5초마다 다시 묻는 다른 도구. 같은 답이 또 와도 누르던 것이 살아남기 */
+const heldThrough = async (tab, selector, countReads) => {
+  await tab.hover(selector);
+  await tab.mouse.down();
+  const from = await countReads();
+  /* 둘째 물음이 나갔으면 첫 답은 이미 그려진 뒤 */
+  await untilRead(tab, countReads, (n) => n >= from + 2, { max: WAIT + 10000 });
+  await tab.mouse.up();
+};
+const mailPage = await browser.newPage();
+let mailReads = 0;
+let mailCut = false;
+await mailPage.route('https://bot.mascari4615.com/kl/mail/**', (route) => {
+  const url = route.request().url();
+  if (url.includes('/box/')) mailReads++;
+  if (url.includes('/box/') && mailCut) return route.abort();
+  return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: url.endsWith('/ready') ? { ready: true } : { letters: [{ id: 'a', from: 'from@example.com', subject: 'hello', text: 'code 123456', at: 1 }] } });
+});
+await mailPage.addInitScript(() => sessionStorage.setItem('karmolab_tempmail_v1', JSON.stringify({ address: 'a@example.com', name: 'a', token: 't', expiresAt: Date.now() + 900000 })));
+await mailPage.goto(`${BASE}#tempmail`, { waitUntil: 'domcontentloaded' });
+await mailPage.waitForSelector('#tmList .tool-row', { timeout: 20000 });
+
+const cockpit = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+await cockpit.addInitScript(() => {
+  window.__reads = 0;
+  window.__decided = null;
+  const invoke = async (cmd, args) => {
+    if (cmd === 'localdev_get_repo_root') return '/repo';
+    if (cmd === 'agent_team_decide_proposal') { window.__decided = args.decision; return null; }
+    if (cmd === 'agent_team_list_proposals') {
+      window.__reads++;
+      return window.__decided ? [] : [{ id: 'p1', ts: '', title: 'p1', body: 'body', decided: false }];
+    }
+    if (cmd.startsWith('agent_team_list')) return [];
+    throw new Error('mock: ' + cmd);
+  };
+  window.__TAURI__ = { core: { invoke } };
+});
+await cockpit.goto(`${BASE}#cockpit`, { waitUntil: 'domcontentloaded' });
+await cockpit.click('.ck-tab[data-tab="task"]', { timeout: 20000 });
+await cockpit.click('.at-prop summary', { timeout: 20000 });
+await Promise.all([
+  heldThrough(mailPage, '#tmList .tool-row', async () => mailReads),
+  heldThrough(cockpit, '.at-prop [data-decision="approved"]', () => cockpit.evaluate(() => window.__reads))
+]);
+check(await untilTrue(mailPage, () => !!document.querySelector('#tmList pre'), { max: 3000 }), '메일함을 다시 물어도 누르던 편지가 열린다');
+/* 한 번 끊겼다고 주소와 열쇠를 버리면 기다리던 편지를 영영 못 받음 */
+mailCut = true;
+const readsAtCut = mailReads;
+await untilRead(mailPage, async () => mailReads, (n) => n >= readsAtCut + 2, { max: WAIT + 10000 });
+mailCut = false;
+check(mailReads >= readsAtCut + 2 && await mailPage.evaluate(() => !!sessionStorage.getItem('karmolab_tempmail_v1') && document.querySelector('#tmBoxRow').style.display !== 'none'), '메일함을 못 물은 동안에도 주소와 열쇠가 남는다');
+check(await untilTrue(cockpit, () => window.__decided === 'approved', { max: 3000 }), '제안을 다시 읽어도 누르던 승인이 먹는다');
+check(await untilTrue(cockpit, () => !document.querySelector('.at-prop'), { max: 3000 }), '결정한 제안은 목록에서 빠진다');
 
 await browser.close();
 frozen?.close();
