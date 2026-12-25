@@ -1,0 +1,9 @@
+{
+  "name": "cuesheet",
+  "private": true,
+  "type": "module",
+  "description": "cuesheet.mascari4615.com 큐시트: 방송하면서 바로 쓰는 투표, 추첨, 팀 나누기, 대진표, 퀴즈, 타이머",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

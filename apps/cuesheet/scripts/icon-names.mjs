@@ -1,0 +1,9 @@
+// 화면에서 부르는 이름 -> Lucide 파일 이름
+export const ICONS = {
+  // 틀
+  people: 'users', chat: 'message-circle', look: 'swatch-book', live: 'monitor-up', full: 'maximize', opts: 'sliders-horizontal', undo: 'undo-2', close: 'x', plus: 'plus', minus: 'minus',
+  sun: 'sun', moon: 'moon', clear: 'grid-2x2', sound: 'volume-2', mute: 'volume-x', copy: 'copy', check: 'check', trash: 'trash-2', search: 'search', next: 'arrow-right', back: 'arrow-left',
+  paste: 'clipboard-paste', hide: 'eye-off', show: 'eye', reset: 'rotate-ccw', pause: 'pause', play: 'play', stop: 'square', shuffle: 'shuffle', lock: 'lock', image: 'image', link: 'link', edit: 'pencil', list: 'list', skip: 'skip-forward', more: 'ellipsis', up: 'chevron-up', down: 'chevron-down', save: 'download', add15: 'clock-plus', crown: 'crown', heart: 'heart', dice: 'dice-5', flag: 'flag', star: 'star', user: 'user', swap: 'arrow-left-right', phone: 'smartphone', keyboard: 'keyboard',
+  // 도구
+  cal: 'calendar', clock: 'clock', music: 'music', pin: 'map-pin', grid: 'layout-grid', refresh: 'refresh-cw', bell: 'bell', hand: 'hand', gift: 'gift', trophy: 'trophy', target: 'target', mic: 'mic', eraser: 'eraser', palette: 'palette', qr: 'qr-code', camera: 'camera', upload: 'upload', ff: 'fast-forward', rew: 'rewind', out: 'external-link', inbox: 'inbox', swords: 'swords', ban: 'ban', bolt: 'zap', pen: 'pen-line', left: 'chevron-left', right: 'chevron-right', sort: 'arrow-up-down', userx: 'user-x', userplus: 'user-plus', folder: 'folder-open', book: 'book-open', type: 'type', hash: 'hash', quote: 'quote', repeat: 'repeat', layers: 'layers', timer: 'timer', thumb: 'thumbs-up', bulb: 'lightbulb', circle: 'circle', help: 'circle-question-mark', big: 'maximize-2', small: 'minimize-2', bars: 'chart-bar', pop: 'message-square-quote', key: 'key-round', drop: 'droplet', megaphone: 'megaphone', film: 'film', tv: 'tv',
+}
