@@ -8,10 +8,13 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const [base, dir = '.', full] = process.argv.slice(2);
 const b = await chromium.launch();
 const errs = [];
+// load 를 안 기다림. 그래픽카드 없는 곳에서는 3D 를 그리느라 수십 초 밀림
+const on = (p) => p.waitForFunction(() => window.arcade);
 const open = async (url, w, h, hasTouch = false) => {
   const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch, isMobile: hasTouch })).newPage();
-  p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(url);
+  p.on('pageerror', (e) => { errs.push(e.message); console.log('화면 오류', e.stack); });
+  await p.goto(url, { waitUntil: 'commit' });
+  await on(p);
   await p.waitForTimeout(400);
   assert.deepEqual(errs, []);
   return p;
@@ -107,7 +110,8 @@ const friends = async () => {
     if (n === 1) {
       // 한 명이 새로고침하면 같은 자리로
       const id = await r.evaluate(() => arcade.me);
-      await r.reload();
+      await r.reload({ waitUntil: 'commit' });
+      await on(r);
       await r.click('#make');
       await r.waitForFunction(() => arcade.me > 0);
       assert.equal(await r.evaluate(() => arcade.me), id, '앉던 자리');
