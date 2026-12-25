@@ -355,6 +355,18 @@ body:has(.magic-circle) .nt-dock { visibility: hidden; }
 }
 .known-line:hover .known-drop { border-color: var(--edge); }
 .known-drop:hover { color: #ff8098; border-color: rgba(255, 128, 152, 0.5); }
+/* 대화에서 지울 낱말을 묻는 칸 */
+.known-ask { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; padding: 10px; border: 1px solid var(--edge); border-radius: 9px; font-size: 12px; white-space: normal; }
+.known-ask label { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+.known-ask input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: var(--ink); font: inherit; font-size: 13px; }
+.known-sample { color: var(--dim); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.known-sample:empty { display: none; }
+.known-ask-foot { display: flex; gap: 8px; }
+.known-ask-foot button { height: 30px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.known-ask-foot [data-act="go"] { color: #ff8098; border-color: rgba(255, 128, 152, 0.5); }
+.known-ask-foot button:disabled { opacity: 0.45; cursor: default; }
+.known-ask input:focus-visible, .known-ask-foot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.known-done { margin-bottom: 6px; font-size: 12px; color: var(--dim); }
 
 .sheet-foot { padding: 8px 13px 10px; border-top: 1px solid var(--edge); font-size: 11px; color: var(--dim); }
 

@@ -13,7 +13,7 @@
 import { dateKST, dayNumber, type Mark, rngFrom, seedFor, shareText, shuffleWith } from './daily';
 import { initials } from './jamo';
 import type { ToolRunner, ToolSpec } from './types';
-import { WORD_POOL, type PoolWord } from './word-pool.generated';
+import { HELD_POOLS, WORD_POOL, type PoolWord } from './word-pool.generated';
 
 export const spec: ToolSpec = {
   id: 'dailycho',
@@ -52,7 +52,10 @@ export interface ChoPuzzle {
   questions: ChoQuestion[];
 }
 
-export function puzzleFor(date: string, pool: readonly PoolWord[] = WORD_POOL): ChoPuzzle {
+/** 그날 (KST) 쓸 뭉치. 새 뭉치가 낮에 나가도 그날은 앞 뭉치 (`scripts/gen-word-pool.mjs`) */
+export const poolOn = (date: string): readonly PoolWord[] => HELD_POOLS.find((h) => date <= h.until)?.pool ?? WORD_POOL;
+
+export function puzzleFor(date: string, pool: readonly PoolWord[] = poolOn(date)): ChoPuzzle {
   if (pool.length < WORDS_PER_DAY) throw new Error('낱말 뭉치가 너무 작습니다');
   const picked = shuffleWith(rngFrom(seedFor(GAME_ID, date)), pool).slice(0, WORDS_PER_DAY);
   return {

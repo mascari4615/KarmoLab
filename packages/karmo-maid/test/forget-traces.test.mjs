@@ -183,12 +183,13 @@ const files = {
   people: ['곁의-사람들.json', [{ name: '마라탕선배', times: 2, firstAt: 1, lastAt: 2 }, { name: '김대리', times: 2, firstAt: 1, lastAt: 2 }], (raw) => raw.map((p) => p.name)],
 };
 
-/** 진짜 서버를 띄워 지우기 단추가 부르는 주소를 침. 집은 임시 자리라 쓰던 기억은 안 건드림 */
-async function forgetThroughServer(t, port, surface, deep) {
+/** 진짜 서버를 띄움. 집은 임시 자리라 쓰던 기억은 안 건드림 */
+async function serverWithTraces(t, port, surface, more = {}) {
   const home = mkdtempSync(join(tmpdir(), 'karmo-maid-forget-'));
   const folder = join(home, '.karmo-maid');
   mkdirSync(folder);
   for (const [name, content] of Object.values(files)) writeFileSync(join(folder, name), JSON.stringify(content));
+  for (const [name, content] of Object.entries(more)) writeFileSync(join(folder, name), content);
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const server = spawn(process.execPath, [join(root, 'demo', 'face.mjs')], {
     cwd: root,
@@ -205,7 +206,7 @@ async function forgetThroughServer(t, port, surface, deep) {
       KARMO_MAID_OPEN: '0',
       KARMO_MAID_NUDGE: '0',
       KARMO_MAID_SCREEN_MS: '0',
-      KARMO_MAID_MEMORY_FILE: join(home, 'conversation.jsonl'),
+      KARMO_MAID_MEMORY_FILE: join(folder, 'conversation.jsonl'),
     },
   });
   let emitted = '';
@@ -219,10 +220,34 @@ async function forgetThroughServer(t, port, surface, deep) {
     isAlive = await fetch(`http://127.0.0.1:${port}/ears`).then(() => true, () => new Promise((r) => setTimeout(() => r(false), 250)));
   }
   assert.ok(isAlive, `서버가 안 떴다. 뱉은 것:\n${emitted.slice(-1500)}`);
-  const answer = await fetch(`http://127.0.0.1:${port}/known/forget?what=${encodeURIComponent('마라탕')}${deep ? '&deep=1' : ''}`, { method: 'POST' });
-  assert.deepEqual(await answer.json(), { known: false, conversation: 0 }, emitted.slice(-1500));
-  return Object.fromEntries(Object.entries(files).map(([key, [name, , texts]]) => [key, texts(saved(join(folder, name)))]));
+  return {
+    ask: async (path, options) => (await fetch(`http://127.0.0.1:${port}${path}`, options)).json(),
+    read: (name) => readFileSync(join(folder, name), 'utf8'),
+    copies: () => Object.fromEntries(Object.entries(files).map(([key, [name, , texts]]) => [key, texts(saved(join(folder, name)))])),
+  };
 }
+
+async function forgetThroughServer(t, port, surface, deep) {
+  const { ask, copies } = await serverWithTraces(t, port, surface);
+  assert.deepEqual(await ask(`/known/forget?what=${encodeURIComponent('마라탕')}${deep ? '&deep=1' : ''}`, { method: 'POST' }), { known: false, conversation: 0 });
+  return copies();
+}
+
+test('아는 것은 고른 줄로, 대화와 사본은 따로 적은 낱말로 지운다. 줄 통째로는 대화에 걸리는 말이 없다', async (t) => {
+  const line = '- 조수님은 마라탕을 좋아한다.';
+  const { ask, read, copies } = await serverWithTraces(t, 4694, '', {
+    '아는-것.md': `${line}\n- 조수님은 밤에 일한다.\n`,
+    'conversation.jsonl': ['나는 마라탕 진짜 좋아해', '오늘 날씨 좋다', '저녁은 마라탕이다'].map((text, i) => `${JSON.stringify(said(text, i + 1))}\n`).join(''),
+  });
+  assert.deepEqual(await ask(`/known/traces?word=${encodeURIComponent(' 마라탕 ')}`), { conversation: 2, sample: ['저녁은 마라탕이다', '나는 마라탕 진짜 좋아해'] });
+  assert.deepEqual(await ask('/known/traces?word='), { conversation: 0, sample: [] });
+  assert.equal(read('conversation.jsonl').trim().split('\n').length, 3, '세어 보기만으로는 안 지운다');
+
+  assert.deepEqual(await ask(`/known/forget?what=${encodeURIComponent(line)}&deep=1&word=${encodeURIComponent('마라탕')}`, { method: 'POST' }), { known: true, conversation: 2 });
+  assert.equal(read('아는-것.md').trim(), '- 조수님은 밤에 일한다.');
+  assert.equal(read('conversation.jsonl').includes('마라탕'), false);
+  for (const [key, texts] of Object.entries(copies())) assert.equal(texts.length, 1, key);
+});
 
 test('대화 흔적까지 지우면 사본에서도 다 빠진다', async (t) => {
   assert.deepEqual(await forgetThroughServer(t, 4691, '', true), {

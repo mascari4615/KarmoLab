@@ -838,17 +838,21 @@ ${tallyReport(tally)}`;
   history: () => memory.recent(80),
   longTerm: () => memory.longTerm?.() ?? null,
   // 잘못 알았거나 남기고 싶지 않은 것을 지운다. 깊게 지우면 대화 흔적까지 없앤다.
-  forget: (what, alsoConversation) => {
+  forget: (what, alsoConversation, word = what) => {
     const known = memory.forgetKnown?.(what) === true;
     const conversation = alsoConversation && typeof conversationMemory?.forget === 'function'
-      ? conversationMemory.forget(what)
+      ? conversationMemory.forget(word)
       : 0;
     // 대화의 사본들도 같이 지움. 안 그러면 지운 말이 다시 떠오름
     if (alsoConversation) {
-      meaning.forget?.(what); // page 화면의 가짜에는 이 메서드가 없음
-      for (const copy of [episode, reflected, stated, selfImage, people]) copy.forget(what);
+      meaning.forget?.(word); // page 화면의 가짜에는 이 메서드가 없음
+      for (const copy of [episode, reflected, stated, selfImage, people]) copy.forget(word);
     }
     return { known, conversation };
+  },
+  traces: (word) => {
+    const found = conversationMemory?.search?.(word, Infinity) ?? [];
+    return { conversation: found.length, sample: found.slice(0, 3).map((e) => e.text.slice(0, 80)) };
   },
   // 목소리는 서버에서 만든다. 이 컴퓨터에 깔린 한국어 목소리는 옛날 것 하나뿐이다.
   // 목소리. 내 컴퓨터 것과 인터넷 것을 한 목록에 같이 올린다. 어느 쪽이 취향인지는

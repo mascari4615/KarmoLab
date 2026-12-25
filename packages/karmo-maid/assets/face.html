@@ -132,7 +132,7 @@
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-head">이 사람에 대해 아는 것</div>
     <div class="sheet-body" id="knownBody">아직 아는 게 없다.</div>
-    <div class="sheet-foot">틀렸거나 남기기 싫은 줄은 ✕ 로 지운다. 대화 흔적까지 지우려면 Shift 누른 채로.</div>
+    <div class="sheet-foot">틀렸거나 남기기 싫은 줄은 ✕ 로 지운다. 대화 흔적까지 지우려면 Shift 누른 채로. 지울 낱말을 물어본다.</div>
   </div>
 
   <audio id="player" hidden></audio>
@@ -1181,12 +1181,10 @@
       drop.textContent = '✕';
       drop.title = '이건 잊어 (Shift = 대화 흔적까지)';
       drop.addEventListener('click', async (e) => {
-        const deep = e.shiftKey;
+        if (e.shiftKey) { askTraces(row, line); return; }
         row.style.opacity = '0.4';
         try {
-          await fetch(`/known/forget?what=${encodeURIComponent(line)}&deep=${deep ? '1' : '0'}`, { method: 'POST' });
-          const { known: after } = await (await fetch('/known')).json();
-          renderKnown(after);
+          await forgetKnown(line);
         } catch {
           row.style.opacity = '1';
         }
@@ -1194,6 +1192,93 @@
       row.append(text, drop);
       knownBody.append(row);
     }
+  }
+
+  /** 지우고 판을 다시 그림. 낱말이 있으면 대화 흔적까지. 서버가 거절하면 던짐 */
+  async function forgetKnown(line, word = null) {
+    const more = word === null ? '&deep=0' : `&deep=1&word=${encodeURIComponent(word)}`;
+    const res = await fetch(`/known/forget?what=${encodeURIComponent(line)}${more}`, { method: 'POST' });
+    if (res.ok === false) throw new Error(`서버가 안 받았다 (${res.status})`);
+    const { conversation } = await res.json();
+    const { known } = await (await fetch('/known')).json();
+    renderKnown(known);
+    if (word !== null) {
+      const done = document.createElement('div');
+      done.className = 'known-done';
+      done.textContent = `"${word}" 든 대화 ${conversation}줄까지 지웠다.`;
+      knownBody.prepend(done);
+    }
+    reportHitAreas();
+  }
+
+  /** 줄에서 대화에 있을 법한 낱말 하나. 틀려도 고쳐 적으면 되는 첫 제안 */
+  function guessWord(line) {
+    const words = (line.match(/[가-힣a-zA-Z0-9]{2,}/g) ?? [])
+      .map((w) => (w.length > 2 ? w.replace(/(은|는|이|가|을|를|에|의|도|만|로|와|과)$/, '') : w));
+    return words.find((w) => w !== '조수님') ?? '';
+  }
+
+  /* 대화에서 지울 낱말을 묻는 칸. 아는 것은 졸여 만든 문장이라 줄 통째로는 대화에 걸리는 말이 없음.
+     되돌릴 수 없으므로 몇 줄이 걸리는지 센 뒤에만 지울 수 있음 */
+  function askTraces(row, line) {
+    knownBody.querySelector('.known-ask')?.remove();
+    const box = document.createElement('form');
+    box.className = 'known-ask';
+    box.innerHTML = `<label>대화에서 지울 낱말 <input type="text" autocomplete="off" /></label>
+      <div class="known-sample" role="status"></div>
+      <div class="known-ask-foot"><button type="submit" data-act="go" disabled></button><button type="button" data-act="cancel">그만두기</button></div>`;
+    const input = box.querySelector('input');
+    const sample = box.querySelector('.known-sample');
+    const go = box.querySelector('[data-act="go"]');
+    let asked = 0;
+    let wait = 0;
+    const count = async () => {
+      const turn = asked;
+      const word = input.value.trim();
+      try {
+        const res = await fetch(`/known/traces?word=${encodeURIComponent(word)}`);
+        if (res.ok === false) throw new Error(String(res.status));
+        const found = await res.json();
+        if (turn !== asked) return; // 세는 사이에 낱말이 바뀜
+        sample.textContent = found.sample.map((t) => `· ${t}`).join('\n')
+          + (found.conversation > found.sample.length ? `\n그 밖에 ${found.conversation - found.sample.length}줄` : '');
+        go.textContent = `대화 ${found.conversation}줄까지 지우기`;
+        go.disabled = false;
+      } catch {
+        if (turn === asked) sample.textContent = '몇 줄인지 못 셌다. 다시 적어 봐.';
+      }
+      reportHitAreas();
+    };
+    const changed = (delay) => {
+      asked += 1;
+      clearTimeout(wait);
+      go.disabled = true;
+      go.textContent = '지우기';
+      sample.textContent = '';
+      if (input.value.trim() !== '') wait = setTimeout(count, delay);
+    };
+    input.addEventListener('input', () => changed(200));
+    box.querySelector('[data-act="cancel"]').addEventListener('click', () => { asked += 1; clearTimeout(wait); box.remove(); reportHitAreas(); });
+    box.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (go.disabled) return;
+      go.disabled = true;
+      input.readOnly = true;
+      try {
+        await forgetKnown(line, input.value.trim());
+      } catch (err) {
+        sample.textContent = `못 지웠다. ${err.message}`;
+        input.readOnly = false;
+        go.disabled = false;
+      }
+    });
+    row.after(box);
+    input.value = guessWord(line);
+    changed(0);
+    input.focus();
+    input.select();
+    box.scrollIntoView({ block: 'nearest' });
+    reportHitAreas();
   }
 
   knownBtn.addEventListener('click', async () => {

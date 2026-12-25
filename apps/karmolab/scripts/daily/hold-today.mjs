@@ -3,7 +3,7 @@
  *
  *   node scripts/daily/hold-today.mjs <나갈 표 폴더> <지금 나가 있는 표 폴더의 주소>
  *
- * 왜 있나: 정답은 표 전체로 고른다 (`daily-engine.ts`). 항목이 하나만 늘어도 그날 정답이 바뀌는데
+ * 왜 있나: 문제는 표 전체에서 나온다 (`daily-engine.ts`). 오늘 정답이 빠지거나 속성 하나만 고쳐도 그날 문제가 바뀌는데
  * 표를 언제 받을지도, 그 표가 언제 나갈지도 정할 수 없음 (예약은 늦고, 받은 커밋은 배포를 안 부름)
  *
  * 왜 받을 때가 아니라 배포할 때인가: 받은 날에 적용 시작일을 적어 두면 그날을 넘겨 나간 표가 또 낮에
@@ -17,17 +17,17 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { kstDayKey } from './lib-table.mjs';
 
 /**
  * 이 단계부터 사이트에 나갈 때까지 날이 바뀔 수 있음. 실측 최대 53초 (2026-12-24, 배포 60번)
+ * 초성 낱말 (`gen-word-pool.mjs`) 은 짓기 시작할 때 붙여서 최대 198초 (2026-12-25, 배포 200번)
  * 자정 전 이 시간 안에 나가는 새 표는 하루 더 뒤 문제부터
  */
 const DEPLOY_MARGIN_MS = 10 * 60 * 1000;
 
-const kstDayKey = (ms) => new Date(ms + 9 * 3600 * 1000).toISOString().slice(0, 10);
-
 /** 문제를 정하는 것만 견줌. 받은 날짜 (`fetchedAt`) 는 매주 바뀌지만 정답과 무관 */
-const sameTable = (a, b) => JSON.stringify([a.fields, a.items]) === JSON.stringify([b.fields, b.items]);
+const sameTable = (a, b) => JSON.stringify([a.fields, a.items, a.order]) === JSON.stringify([b.fields, b.items, b.order]);
 
 /** 나갈 표 `next` 에, 지금 나가 있는 표 `live` 가 오늘까지 보여 줄 것을 이어 붙임 */
 export function holdTable(next, live, now) {
@@ -39,16 +39,20 @@ export function holdTable(next, live, now) {
   return held.length ? { ...next, held } : next;
 }
 
+const parseTable = (text) => {
+  const live = JSON.parse(text);
+  if (!live.fields?.length || !live.items?.length) throw new Error('표 모양이 아님');
+  return live;
+};
+
 /** 지금 나가 있는 표. 없으면 (새 주제) null, 끝내 못 읽으면 던짐 */
-async function readLive(url) {
+export async function readLive(url, parse = parseTable) {
   for (let left = 3; ; left -= 1) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const live = await res.json();
-      if (!live.fields?.length || !live.items?.length) throw new Error('표 모양이 아님');
-      return live;
+      return parse(await res.text());
     } catch (err) {
       if (left <= 1) throw err;
       await sleep(3000);
