@@ -44,7 +44,8 @@ export async function chzzk(request, app, { fetch: get = fetch, now = Date.now }
   const { id, secret } = app
   // 앱 등록 전. 화면은 준비 중으로 보임
   if (!id || !secret) return json({ off: true })
-  const back = url.origin + '/api/chzzk/back'
+  // 등록한 주소와 한 글자도 다르면 안 됨
+  const back = 'https://' + url.host + '/api/chzzk/back'
 
   const call = async (path, { token, body, query } = {}) => {
     const r = await get(API + path + (query ? '?' + new URLSearchParams(query) : ''), { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body && JSON.stringify(body) })
