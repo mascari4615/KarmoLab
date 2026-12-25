@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 
 import type { Attention, AttentionDecision, ThinkInput } from '../types';
@@ -82,16 +82,25 @@ export function tactfulAttention(options: TactOptions = {}): Attention {
 /** 마지막 키보드, 마우스 입력 이후 흐른 시간. 못 재면 null (그 판단은 건너뛴다). */
 export function windowsIdleMs(): number | null {
   if (process.platform !== 'win32') return null;
-  const script = join(dirname(__filename), '..', '..', 'assets', 'idle-ms.ps1');
   try {
-    const output = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], {
-      timeout: 8000,
-      windowsHide: true,
-      encoding: 'utf8',
-    });
-    const value = Number(output.trim().split('\n').pop()?.trim());
-    return Number.isFinite(value) && value >= 0 ? value : null;
+    return readIdle(execFileSync('powershell', idleArgs(), { ...idleOptions, windowsHide: true }));
   } catch {
     return null;
   }
+}
+
+/** 같은 것을 기다리지 않고. PowerShell 이 뜨는 동안 서버가 통째로 멎지 않게, 때때로 살펴보는 자리는 이것을 씀 */
+export function windowsIdleMsSoon(): Promise<number | null> {
+  if (process.platform !== 'win32') return Promise.resolve(null);
+  return new Promise((done) => {
+    execFile('powershell', idleArgs(), { ...idleOptions, windowsHide: true }, (e, output) => done(e === null ? readIdle(output) : null));
+  });
+}
+
+const idleOptions = { timeout: 8000, encoding: 'utf8' } as const;
+const idleArgs = () => ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dirname(__filename), '..', '..', 'assets', 'idle-ms.ps1')];
+
+function readIdle(output: string): number | null {
+  const value = Number(output.trim().split('\n').pop()?.trim());
+  return Number.isFinite(value) && value >= 0 ? value : null;
 }

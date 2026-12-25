@@ -1,0 +1,10 @@
+{
+  "name": "arcade",
+  "private": true,
+  "type": "module",
+  "description": "오락실: 링크로 들어와 버튼 셋으로 짧은 게임을 이어 하는 8인 파티게임",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "serve": "npx --yes wrangler@4 dev --port 8824"
+  }
+}

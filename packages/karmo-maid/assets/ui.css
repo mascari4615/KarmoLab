@@ -79,6 +79,8 @@ html, body {
   padding: 11px 14px;
   border-radius: 13px;
   white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   scrollbar-width: none;
 }
 .bubble-text::-webkit-scrollbar { display: none; }
@@ -135,6 +137,8 @@ html, body {
   padding-right: 2px;
 }
 .log::-webkit-scrollbar { display: none; }
+/* 넘칠 때 맨 위 줄이 반 토막으로 잘려 보였음 */
+.log.more { -webkit-mask-image: linear-gradient(to bottom, transparent 6px, #000 30px); mask-image: linear-gradient(to bottom, transparent 6px, #000 30px); }
 .line { max-width: 88%; font-size: 13px; line-height: 1.55; }
 .line .who { display: none; } /* 누가 한 말인지는 위치와 색으로 안다 */
 .line .what {
@@ -143,7 +147,8 @@ html, body {
   border: 1px solid var(--edge);
   background: var(--panel);
   white-space: pre-wrap;
-  word-break: break-word;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .line.me { align-self: flex-end; }
 .line.me .what { background: rgba(20, 38, 48, 0.86); border-color: rgba(110, 231, 255, 0.28); }
@@ -247,6 +252,8 @@ button:hover { border-color: rgba(110, 231, 255, 0.5); color: var(--accent); }
 body.ring-open .nt-dock { visibility: hidden; }
 /* 대화창이 열리면 몸 옆 같은 자리라 알림 칸이 대화 줄을 덮었음 (2026-11-03 실측). 대화 중에는 숨김 */
 body:has(.talk.on) .nt-dock { visibility: hidden; }
+/* 마법진 위에 얹혀 글자를 가렸음 */
+body:has(.magic-circle) .nt-dock { visibility: hidden; }
 
 .menu {
   position: fixed; z-index: 9; width: 380px; display: flex;
@@ -410,26 +417,30 @@ body.full .bubble {
   position: absolute;
   grid-row: auto;
   left: 50%;
-  bottom: calc(100% - 36px); /* 머리 위. 숫자는 눈으로 조정 */
+  /* 모자 끝 위. 몸 크기를 바꿔도 모자 끝은 상자 높이의 4.2~6.1% 자리 (2026-12-24 실측, 100%와 160%) */
+  bottom: calc(100% - var(--방높이, 372px) * 0.042 + 8px);
   width: max-content;
   max-width: min(420px, 90vw);
   transform: translate(-50%, 6px);
 }
 body.full .bubble.on { transform: translate(-50%, 0); }
+/* 마법진을 편 동안은 고리 위쪽 이름을 안 가리게 한 칸 올림 */
+body.full:has(.room .magic-circle) .bubble { margin-bottom: 28px; }
 /* 대화창은 몸 옆, 상태 칩은 반대쪽 발 옆. 화면 오른쪽 끝에서는 좌우를 바꾼다 (.talk-left) */
 body.full .talk {
   position: absolute;
   grid-row: auto;
   width: 300px;
   left: calc(50% + var(--방폭, 420px) * 0.3);
-  bottom: 28px; /* 방 아래 끝이 바닥선보다 조금 아래라 올림 */
+  /* 방 아래 끝이 화면 아래 끝보다 키의 8.6% 낮음 (실측 372px 일 때 32px). 고정 28px 이라 입력칸 아래 테두리가 화면 밖에 있었음 */
+  bottom: calc(var(--방높이, 372px) * 0.086 + 10px);
 }
 body.full.talk-left .talk { left: auto; right: calc(50% + var(--방폭, 420px) * 0.3); }
 body.full .doing {
   position: absolute;
   grid-row: auto;
   right: calc(50% + var(--방폭, 420px) * 0.3);
-  bottom: 30px;
+  bottom: calc(var(--방높이, 372px) * 0.086 + 10px);
 }
 body.full.talk-left .doing { right: auto; left: calc(50% + var(--방폭, 420px) * 0.3); }
 body.full .bubble-text { max-height: 40vh; }
@@ -473,6 +484,7 @@ body.showboxes .room::before {
 }
 .doing .ico { font-size: 13px; line-height: 1; }
 .doing .lab:empty { display: none; }
+.doing .ico:empty { width: 5px; height: 5px; margin: 0 2px; border-radius: 50%; background: currentColor; }
 .doing.idle { opacity: .28; }
 
 /* 지금 들어오는 소리. 마이크가 잡혔나를 눈으로 본다.
@@ -851,7 +863,7 @@ body.iconmode .nt-body { display: inline-block; }
 .nt-toast { width: 290px; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--accent); background: var(--panel); font-size: 13px; cursor: pointer; opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s; }
 .nt-toast.on { opacity: 1; transform: none; }
 .nt-toast small { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
-.nt-toast[data-kind="rhythm"] { cursor: default; }
+.nt-toast:is([data-kind="rhythm"], [data-kind="magic"]) { cursor: default; }
 .nt-rhythm-text { margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
 .nt-rhythm-input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--edge); background: rgba(0,0,0,.25); color: var(--ink); font: inherit; resize: none; }
 .nt-rhythm-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -879,3 +891,86 @@ body.iconmode .room { display: none !important; }
   font-size: 13px; font-weight: 600; text-align: center; pointer-events: none;
 }
 
+/* ── 마법 ───────────────────────────────────────────────────
+   걸린 것은 몸 뒤 (.spells), 마법진은 방 안 맨 뒤, 탭은 판 안 */
+.spells { position: fixed; inset: 0; pointer-events: none; }
+.spell-frame.rehearsing { opacity: 0; }
+.spell-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; pointer-events: none; color-scheme: light; }
+.magic-circle { position: absolute; z-index: -1; pointer-events: none; }
+html.on-spell, html.on-spell * { cursor: grab !important; }
+html.holding-spell, html.holding-spell * { cursor: grabbing !important; }
+
+/* 아이콘에서 톡 튀어나옴 */
+@keyframes hop-out {
+  from { transform: scale(0.16); opacity: 0; }
+  55% { transform: scale(1.09, 1.04); opacity: 1; }
+  78% { transform: scale(0.97, 1.01); }
+  to { transform: none; }
+}
+.hop-out .stage { animation: hop-out .38s cubic-bezier(.3, .7, .4, 1); transform-origin: 50% 62%; }
+
+/* 아이콘 옆 지팡이. 커서를 올린 동안만 */
+.nt-wand {
+  position: fixed; z-index: 7; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  border: 1.5px solid #d3bc8e; background: #2b3040; color: #e8c77a; box-shadow: 0 4px 12px rgba(0, 0, 0, .45); cursor: pointer;
+}
+.nt-wand[hidden] { display: none; }
+/* 아이콘으로 있을 때의 말풍선. 몸 위 말풍선과 같은 결 */
+.nt-say { position: fixed; z-index: 7; max-width: 300px; box-sizing: border-box; padding: 9px 13px; border-radius: 14px; border: 1px solid var(--edge); background: var(--panel); color: var(--ink); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; max-height: 40vh; overflow: hidden; }
+.nt-say[hidden] { display: none; }
+.nt-wand svg { width: 17px; height: 17px; }
+.nt-wand:hover { color: #20242f; background: #e8c77a; border-color: #e8c77a; }
+#wand { color: #e8c77a; padding: 0 10px; }
+#wand[hidden] { display: none; }
+#wand svg { width: 16px; height: 16px; display: block; }
+
+.nt-gift { margin-top: 5px; line-height: 1.5; }
+.nt-gift img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 7px; margin-bottom: 6px; background: linear-gradient(180deg, #4a546e, #39425a); }
+
+.mg-wish { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+.mg-wish input { height: 40px; box-sizing: border-box; border-radius: 10px; border-color: rgba(255, 255, 255, .12); background: rgba(0, 0, 0, .22); color: #ece5d8; }
+.mg-wish input:focus { border-color: #d3bc8e; }
+.mg-cast { width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 0; background: #e8c77a; color: #2a2419; display: grid; place-items: center; }
+.mg-cast svg { width: 19px; height: 19px; }
+.mg-cast:hover { background: #f3d68f; color: #2a2419; }
+.mg-target { flex: 0 0 100%; height: 26px; padding: 0 2px; border: 0; border-radius: 6px; background: transparent; color: #d3bc8e; display: flex; align-items: center; gap: 7px; font-size: 12px; text-align: left; }
+.mg-target[hidden] { display: none; }
+.mg-target svg { width: 13px; height: 13px; flex: none; }
+.mg-target span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-target span::after { content: " 고치기"; color: #a59c8c; }
+.mg-target:hover { color: #ece5d8; }
+.mg-line { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 0 7px; }
+.mg-note { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; color: #a59c8c; overflow-wrap: anywhere; }
+.mg-note.bad { color: #ff8d8d; }
+.mg-line .menu-log-btn[hidden] { display: none; }
+/* 스스로 지은 것과 사람이 넣어 준 것의 수. 띠 하나를 나눠 가짐 */
+.mg-count { display: grid; grid-template-columns: auto auto; justify-content: space-between; row-gap: 6px; padding: 9px 0 13px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.mg-count div { font-size: 12px; line-height: 1.4; color: #a59c8c; }
+.mg-count b { margin-left: 6px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ece5d8; }
+.mg-count i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #e8c77a var(--share), rgba(255, 255, 255, .16) var(--share)); }
+.mg-book { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 292px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; margin-right: -8px; padding: 2px 8px 2px 2px; }
+.mg-card { position: relative; }
+.mg-go { display: block; width: 100%; padding: 0; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .05); color: #ece5d8; overflow: hidden; text-align: left; }
+.mg-go img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: linear-gradient(180deg, #4a546e, #39425a); }
+.mg-go img:not([src]) { visibility: hidden; }
+.mg-go span { display: grid; align-items: center; height: 45px; box-sizing: border-box; padding: 5px 8px 6px; font-size: 12px; line-height: 1.35; }
+.mg-go span b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.mg-go:hover { border-color: #d3bc8e; color: #ece5d8; }
+.mg-go:hover img { filter: brightness(1.12); }
+.mg-go:active { transform: scale(.98); }
+.mg-go.live { border-color: #e8c77a; box-shadow: 0 0 0 1px #e8c77a; color: #e8c77a; }
+.mg-go:focus-visible, .mg-cast:focus-visible, .mg-target:focus-visible, .mg-fix:focus-visible, .mg-drop:focus-visible, .nt-wand:focus-visible { outline: 2px solid #e8c77a; outline-offset: 2px; }
+.mg-fix, .mg-drop { position: absolute; top: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: rgba(28, 32, 44, .88); color: #ece5d8; display: grid; place-items: center; opacity: 0; transition: opacity .1s; }
+.mg-fix { right: 38px; }
+.mg-drop { right: 6px; }
+.mg-fix svg, .mg-drop svg { width: 14px; height: 14px; }
+.mg-card:hover .mg-fix, .mg-card:hover .mg-drop, .mg-card:focus-within .mg-fix, .mg-card:focus-within .mg-drop, .mg-drop.armed { opacity: 1; }
+.mg-fix:hover { color: #e8c77a; }
+.mg-drop:hover { color: #ff8098; }
+.mg-drop.armed, .mg-drop.armed:hover { background: #e0566f; color: #fff; }
+.mg-foot { display: flex; align-items: center; gap: 10px; padding-top: 10px; }
+.mg-foot .menu-field { flex: 1; min-width: 0; border-bottom: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .hop-out .stage { animation: none; }
+  .mg-go:active { transform: none; }
+}

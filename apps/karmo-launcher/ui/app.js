@@ -104,6 +104,7 @@ const AUTO_AT_ONCE = 2;
 let selfBusy = false;
 let localStopArmed = null;
 let blocked = {};
+/** 판마다 마지막 시도. id -> { at, count, version, canceled, done }. done 은 설치가 끝난 판 */
 const failures = {};
 let lastCheck = 0;
 /** 방금 켠 앱. 창이 뜰 때까지 단추가 켜는 중으로 남음. id -> 그만 기다릴 시각 */
@@ -556,22 +557,30 @@ function choose(id) {
 
 /* ---------- 목록 받기 ---------- */
 
+/** 노트북 빌드를 고른 동안은 최신 릴리스로 덮지 않음 (Steam 베타 고정). 기본으로 돌리면 풀림 */
+function pinned(app, st) {
+  const pin = appPref(prefs, app.id).build;
+  return pin && st.installed ? { ...st, pinned: pin, latest: st.version } : st;
+}
+
+/** 상태를 물은 차례와, 앱마다 마지막으로 믿은 차례. 새 판이 깔리기 전에 물은 답과 먼저 물었는데 늦게 온 답은 버림 */
+let asks = 0;
+const heard = new Map();
+
 async function refreshStatus(app) {
   if (app.soon || app.kind === 'web') return;
+  const ask = ++asks;
+  const late = () => ask < (heard.get(app.id) || 0);
   try {
-    const st = await invoke('app_status', { app });
-    /* 노트북 빌드를 고른 동안은 최신 릴리스로 덮지 않음 (Steam 베타 고정). 기본으로 돌리면 풀림 */
-    const pin = appPref(prefs, app.id).build;
-    if (pin && st.installed) {
-      st.pinned = pin;
-      st.latest = st.version;
-    }
+    const st = pinned(app, await invoke('app_status', { app }));
+    if (late()) return;
+    heard.set(app.id, ask);
     /* 끄는 동안에는 단추가 되돌아오지 않게 */
     const was = stopping.has(app.id) && status.get(app.id);
     if (was) Object.assign(st, { running: was.running, dev_running: was.dev_running });
     status.set(app.id, st);
   } catch (e) {
-    status.set(app.id, { error: String(e) });
+    if (!late()) status.set(app.id, { error: String(e) });
   }
 }
 
@@ -765,6 +774,9 @@ function pump() {
 async function runInstall(app, opts = {}) {
   const st = status.get(app.id) || {};
   const off = stopping.get(app.id);
+  /* 대기 줄에 남으면 이번 판이 깔린 뒤 한 번 더 받음 */
+  const at = queue.findIndex((j) => j.id === app.id);
+  if (at >= 0) queue.splice(at, 1);
   busy.set(app.id, { got: 0, total: 0, phase: off ? 'stop' : 'download', ...opts });
   paint();
   if (app.id === current && !opts.auto) {
@@ -812,7 +824,11 @@ async function runInstall(app, opts = {}) {
       if (app.id === current) stage.react('shake');
     }
   } else {
-    delete failures[app.id];
+    /* 상태를 다시 재는 데는 네트워크가 걸림. 그동안 옛 판으로 보고 또 받지 않게 먼저 바꿈 */
+    heard.set(app.id, ++asks);
+    status.set(app.id, pinned(app, { ...status.get(app.id), installed: true, version, error: null }));
+    /* 재 보니 그대로여도 (PC 를 다시 켜야 바뀌는 앱) 같은 판을 자동으로 또 받지 않음. 바뀐 것을 확인하면 아래에서 지움 */
+    failures[app.id] = { at: Date.now(), count: 0, version, done: true };
     notifyUser(app.name + ' ' + version, opts.auto ? '자동 업데이트 끝' : '설치 끝');
     msgEl.textContent = app.name + ' ' + version + (opts.auto ? ' 자동 업데이트' : ' 설치') + ' 끝';
     toast(msgEl.textContent, 'ok');
@@ -827,6 +843,7 @@ async function runInstall(app, opts = {}) {
     }, 6000);
   }
   await refreshStatus(app);
+  if (!error && status.get(app.id)?.version === version) delete failures[app.id];
   if (error && !canceled) status.set(app.id, { ...status.get(app.id), error });
   else if (!error && opts.thenLaunch) await launch(app);
   planAuto();
@@ -867,8 +884,6 @@ function installNow(id, opts = {}) {
     msgEl.textContent = '런처 업데이트 중. 다시 켜진 뒤에 해 주세요';
     return;
   }
-  const at = queue.findIndex((j) => j.id === id);
-  if (at >= 0) queue.splice(at, 1);
   delete failures[id];
   if (appPref(prefs, id).skip) setAppPref(id, { skip: null });
   void runInstall(app, opts);

@@ -5,6 +5,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "set_hit_areas",
             "set_dragging",
+            "watch_cursor",
             "hop_monitor",
             "quit",
             "voice_devices",

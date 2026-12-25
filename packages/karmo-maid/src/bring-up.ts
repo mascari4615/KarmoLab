@@ -54,7 +54,7 @@ export function topicFirst(input: TopicInput): TopicPick | null {
  * 처음부터 이유를 말하게 만든다.
  */
 export function topicSkipReason(input: TopicInput): string | null {
-  if (input.askedTurn) return '조수님이 물어본 turn 이다';
+  if (input.askedTurn) return '조수님이 물어본 차례다';
   if (input.cooling === false) return '아직 대화가 안 식었다';
   const picked = choose(input);
   if (picked === null) {

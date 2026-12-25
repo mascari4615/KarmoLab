@@ -78,6 +78,10 @@ function worthAsking(text: string): boolean {
   return (text3.toLowerCase().match(/[가-힣a-z0-9]{2,}/g) ?? []).length >= 3;
 }
 
+/** 2026-08-21 전에 적은 것은 칸 이름이 '기운'. 숫자가 아니면 다시는 안 떠오르고 먼저 지워짐. 옛 파일이 다 바뀌면 지울 것 */
+const withEnergy = (e: Episode & { '기운'?: unknown }): Episode =>
+  Number.isFinite(e.energy) ? e : { said: e.said, at: e.at, energy: Number(e['기운']) || 3 };
+
 export class EpisodeStore {
   private list: Episode[] = [];
   /** 낱말 표가 못 잡아서 두뇌에게 물어볼 말들 (text → 그때 시각). */
@@ -89,7 +93,7 @@ export class EpisodeStore {
     if (options.path !== undefined && existsSync(options.path)) {
       try {
         const raw = JSON.parse(readFileSync(options.path, 'utf8')) as Episode[];
-        if (Array.isArray(raw)) this.list = raw.filter((e) => typeof e?.said === 'string');
+        if (Array.isArray(raw)) this.list = raw.filter((e) => typeof e?.said === 'string').map(withEnergy);
       } catch {
         // 깨진 파일 때문에 대화가 멈추면 안 된다.
       }
@@ -287,7 +291,7 @@ export function askEnergy(ask: (prompt: string) => Promise<string | null>) {
     const list = texts2.map((text5, i) => `${i + 1}. ${text5.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n');
     const answer = await ask(
       '아래는 사람이 한 말들이다. 각각이 **나중에 다시 꺼낼 만한 일**인지 0~9 로 매겨라.\n' +
-        '0 = 그냥 지나가는 text, 3 = 기억해 둘 만함, 7 이상 = 오래 남을 일(크게 기뻤거나 힘들었거나 큰 변화).\n' +
+        '0 = 그냥 지나가는 말, 3 = 기억해 둘 만함, 7 이상 = 오래 남을 일(크게 기뻤거나 힘들었거나 큰 변화).\n' +
         '지시, 부탁, 질문은 사건이 아니다. 0 이다.\n' +
         `숫자만 줄바꿈으로 ${texts2.length}개, 다른 말은 붙이지 마라.\n\n${list}`,
     );

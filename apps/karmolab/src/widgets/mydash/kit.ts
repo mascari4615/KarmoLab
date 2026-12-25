@@ -91,6 +91,8 @@ export interface DashRepoWrite extends DashRepoRead {
   putNewJsonMany(files: Array<{ path: string; value: unknown }>, message: string): Promise<void>;
   /** 실패한 쓰기를 outbox 에 넣고 나중에 다시 보냄. 반환은 즉시 */
   enqueueJson(path: string, value: unknown, message: string): void;
+  /** 아직 못 보내 이 기기에 남은 것 가운데 경로가 그 접두로 시작하는 값. 새로고침 뒤에도 방금 고친 것이 보이게. 시험 저장소에는 없을 수 있음 */
+  queued?(prefix: string): unknown[];
   /** outbox 를 지금 비움. 보낸 수와 남은 수 */
   flushOutbox(): Promise<{ sent: number; left: number }>;
   eventsBranch: string;

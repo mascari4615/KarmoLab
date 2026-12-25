@@ -91,7 +91,7 @@ test('다시 시킬 땐 그 한 가지만 말한다. 재료로는 묻혔다', as
 test('안 하는 이유를 갈래마다 다르게 말한다. 빔만 보이면 못 고친다', async () => {
   const { skipReason } = await import('../dist/index.js');
   assert.match(skipReason({ recent: [person('안녕'), karmoMaid('응')], justNow: '안녕' }), /몇 마디 안 오갔다/);
-  assert.match(skipReason({ recent: coolingTalk, justNow: '너는?' }), /물어본 turn/);
+  assert.match(skipReason({ recent: coolingTalk, justNow: '너는?' }), /물어본 차례/);
   assert.match(skipReason({ recent: [...coolingTalk.slice(0, -1), karmoMaid('어떻게 됐어?')], justNow: '응' }), /방금 되물었다/);
 });
 

@@ -17,6 +17,7 @@ TASK-KAR-201. **여기엔 캐릭터가 없다.** 욘도, 말투도, 이름도 �
 | 말하기 | 흉내 낸 목소리(내 목소리 복제), 내 컴퓨터 목소리, 인터넷 목소리. **고른 목소리로만 말한다** | `voice/*` |
 | 보기 | 화면을 곁눈질하고 한 마디, **창 안을 글자로도 읽는다**(요소 이름, 자리, 할 수 있는 일), **앞창이 있는 모니터를 찍는다**(모니터가 여럿이어도 그림과 글이 같은 화면), 목록이 **전부인 척 안 한다**(못 읽은 것/잘린 것을 다른 말로), 만질 수 있는 것 **먼저** 담고 감싸인 잉여는 뺀다 | `sense/screen` |
 | 만지기 | **화면에서 본 것을 실제로 누른다**. 번호로 고르고, 좌표가 아니라 그 컨트롤한테 말한다 | `hands/press` |
+| 마법 | **말한 소원을 그 자리에서 코드로 지어** 진짜 창들 위에 건다. 집어 던질 수 있고, 지은 것은 파일로 남아 다시 걸린다 | `magic/*`, `assets/magic*`, `assets/spell-*` |
 | 손 | 밖에서 찾아보기, 주소 열어 읽기, 파일/폴더 보기, 파일 하나로 손 늘리기 | `hands/*` |
 | 지킴이(손) | **되돌릴 수 없는 손은 사람에게 묻고 쓴다.** 안 적으면 못 되돌리는 것으로 친다 | `hands`, `askBeforeRisky` |
 | 기억 | 방금 오간 말, 졸인 아는 것, 사건, **뜻으로 찾기**(낱말 안 겹쳐도) | `memory/*` |
@@ -37,6 +38,16 @@ TASK-KAR-201. **여기엔 캐릭터가 없다.** 욘도, 말투도, 이름도 �
 
 **몸(Body): Sense + Voice 한 쌍.** 몸을 늘려도 `src/core.ts` 는 안 바뀐다. 디스코드 몸을 붙일 때 코어 변경 **0줄**로 증명됐다.
 
+## 마법 (말하면 그 자리에서 생긴다)
+
+"창마다 낙엽이 쌓이는 마법 걸어줘" → 알아듣기(`magic/heard`) → 두뇌가 이름, 영창, 코드를 흘려 씀(`magic/pen`) → 안 보이는 데서 끝까지 연습 → 안 되면 까닭을 주고 고쳐 쓰기(두 번까지) → 창 위에 걸기 → 파일로 남기기(`magic/book`). 순서는 `magic/conductor` 가 쥐고 화면과는 신호로만 말한다.
+
+- 코드는 남이 쓴 것으로 친다. 출처가 다른 액자(`assets/magic-frame.html`) 안의 워커에서만 돌고, 인터넷, 서버, 파일로 나가는 길이 없다. 멎으면 액자째 치운다.
+- 마법이 부를 수 있는 것은 `assets/spell-guide.md` 한 장이 전부다. 엔진(`assets/spell-runtime.js`)과 이 글은 같이 고친다.
+- 지은 것은 `~/.karmo-maid/magic/<이름>.js`. 손으로 고쳐 저장하면 그대로 걸린다. 고치기 전 것은 `옛 판`, 지운 것은 `버린 마법` 폴더로 간다.
+- 하루 하나는 혼자 짓는다. 고른 시각부터 자정까지 한 번. 카드 한 장만 내밀고 걸지는 않는다. 자리에 없거나, 몰입 중이거나, 힘들어 보이거나, 조용히 하라고 한 날에는 안 한다.
+- 탭의 두 수는 **스스로 지은 마법**(얘가 짠 것)과 **넣어 준 재주**(사람이 짜 넣은 손)다. 앞의 것이 뒤의 것을 넘는 날 카드 한 장.
+
 ## 두 줄로 돈다 (계통 분리)
 
 - **말 줄**. 사람 말, 반사, 대답. 일 줄이 무엇을 하든 **바로 시작함.**
@@ -53,7 +64,7 @@ TASK-KAR-201. **여기엔 캐릭터가 없다.** 욘도, 말투도, 이름도 �
 ## 굴려보기
 
 ```bash
-npm install && npm test          # 1145개 (창 검사 5개는 진짜 크로뮴)
+npm install && npm test          # 1451개 (창 검사 31개는 진짜 크로뮴)
 
 npm run face                     # 창까지 (기본: 제 창 + 3D 몸 + 흉내 목소리)
 KARMO_MAID_BRAIN=echo KARMO_MAID_DESKTOP=0 npm run face   # 가짜 두뇌, 창 없이 (검사용)
@@ -62,7 +73,7 @@ node demo/run.mjs                # 터미널만
 
 Dash 머신 방 (https://dash.mascari4615.com/#machines/Mois) 의 동반자 카드나 트레이 메뉴로도 켠다.
 
-환경변수: `KARMO_MAID_BRAIN`(claude|grok|echo|assistant|preview), `KARMO_MAID_TOOLS`(talk|work), `KARMO_MAID_WORK_DIR`, `KARMO_MAID_SURFACE`(desk|page), `KARMO_MAID_CHARACTER_DIR`(기본 패키지 `characters/`. 다른 저장소 폴더를 꽂을 수 있다. 본문은 이 레포가 모른다), `KARMO_MAID_CHARACTER`, `KARMO_MAID_PORT`(기본 **4620**. 4615 는 karmolab-bot dev 웹훅이 쓴다), `KARMO_MAID_SCREEN_MS`, `KARMO_MAID_CLOCK_MS`, `KARMO_MAID_MEMORY_FILE`, `KARMO_MAID_DESKTOP`(0 는 창 없이), `KARMO_MAID_DISCORD_TOKEN` + `KARMO_MAID_DISCORD_CHANNELS`, `KARMO_MAID_MODEL_YON`, `KARMO_MAID_PIPER_DIR`, `KARMO_MAID_CLONE_REF`.
+환경변수: `KARMO_MAID_BRAIN`(claude|grok|echo|assistant|preview), `KARMO_MAID_TOOLS`(talk|work), `KARMO_MAID_WORK_DIR`, `KARMO_MAID_SURFACE`(desk|page), `KARMO_MAID_CHARACTER_DIR`(기본 패키지 `characters/`. 다른 저장소 폴더를 꽂을 수 있다. 본문은 이 레포가 모른다), `KARMO_MAID_CHARACTER`, `KARMO_MAID_PORT`(기본 **4620**. 4615 는 karmolab-bot dev 웹훅이 쓴다), `KARMO_MAID_SCREEN_MS`, `KARMO_MAID_CLOCK_MS`, `KARMO_MAID_MEMORY_FILE`, `KARMO_MAID_DESKTOP`(0 는 창 없이), `KARMO_MAID_DISCORD_TOKEN` + `KARMO_MAID_DISCORD_CHANNELS`, `KARMO_MAID_MODEL_YON`, `KARMO_MAID_MAGIC_MODEL`(마법 짓는 모델. 기본 sonnet), `KARMO_MAID_PIPER_DIR`, `KARMO_MAID_CLONE_REF`.
 
 채팅 창: 벤더 세션 목록을 대신하지 않는다. 왼쪽 **일**: 코딩 CLI, **말**: 곁에만. 그 아래 G 는 이미 떠 있는 그록 창 내려다보기.
 
@@ -79,11 +90,11 @@ npm run page:preview   # 가짜 미리보기
 
 기록: 서버 글은 `~/.karmo-maid/서버.log` 와 설정 판 「기록」 탭 (`/logs`). 런처는 터미널 없이 띄우고 (`KARMO_MAID_CONSOLE=hidden`, 창을 닫으면 서버도 꺼짐), 터미널은 기록 탭의 「터미널로 보기」 로 원할 때만.
 
-재시작 없이 바꾸는 것(창 우클릭 또는 `/settings`): 먼저 말 걸기, 화면 보기 간격, 조용한 시간, 놀리기, 애니 목소리 자동/쉬는 시간.
+재시작 없이 바꾸는 것(창 우클릭 또는 `/settings`): 먼저 말 걸기, 화면 보기, 조용한 시간, 놀리기, 애니 목소리 자동/쉬는 시간, 하루 하나 혼자 짓기와 그 시각.
 
 ## 남는 것 (사람이 읽어도 되는 형태)
 
-`~/.karmo-maid/`. `conversation.jsonl`(오간 말), `아는-것.md`, `그때-그-일.json`, `뜻-색인.json`, `궁금한-것.md`, `곁의-사람들.json`, `지어-둔-대꾸.json`, `발동-기록.json`, `잘못된-것.json`, `설정.json`, `hands/*.json`(손 명세).
+`~/.karmo-maid/`. `conversation.jsonl`(오간 말), `아는-것.md`, `그때-그-일.json`, `뜻-색인.json`, `궁금한-것.md`, `곁의-사람들.json`, `지어-둔-대꾸.json`, `발동-기록.json`, `잘못된-것.json`, `설정.json`, `hands/*.json`(손 명세), `magic/*.js`(지은 마법).
 
 ## 저장소 밖에서 오는 것
 
@@ -91,7 +102,7 @@ npm run page:preview   # 가짜 미리보기
 
 ## 검사
 
-- `npm test`. 1274개. 그중 `test/face-screen.test.mjs` 5개는 **진짜 브라우저**로 창을 띄운다(실패가 빨갛게 뜨나, 알아챔이 말 방에도 뜨나, 설정창이 닫히나, 열자마자 터지는 자리 없나). 글자 맞춰보기로는 못 잡는 종류라 여기만 크로뮴을 씀. 없으면 건너뛰지 않고 실패한다(`npx playwright install chromium`).
+- `npm test`. 1451개. 그중 `test/face-screen.test.mjs` 24개와 `test/spell-jail.test.mjs` 7개는 **진짜 브라우저**로 창을 띄운다(실패가 빨갛게 뜨나, 알아챔이 말 방에도 뜨나, 설정창이 닫히나, 열자마자 터지는 자리 없나). 글자 맞춰보기로는 못 잡는 종류라 여기만 크로뮴을 씀. 없으면 건너뛰지 않고 실패한다(`npx playwright install chromium`).
 - `scripts/probe.mjs`. 진짜로 띄우고 말 걸어 대답이 나오는지(단위가 전부 초록인데 얘가 죽어 있던 적이 있다).
 - `scripts/measure-lanes.mjs`. 줄 서기 때문에 생기는 지연.
 - 저장소 게이트(`npm run verify`)가 이 패키지의 `npm test` 를 부름. KarmoLab 쪽에서는 동반자 위젯이 실제로 붙는지도 본다(봇이 안 떠 있으면 건너뜀).
@@ -101,9 +112,7 @@ npm run page:preview   # 가짜 미리보기
 
 - **디스코드 접속**: 토큰 대기. 몸, 코어는 시험 끝. `KARMO_MAID_DISCORD_TOKEN`(+ 들을 방)만 오면 붙음. 봇을 서버에 초대하고 **Message Content Intent** 를 켜야 글 내용이 옴.
 - **노래**: 보류. 흉내 목소리는 말 전용이고, 노래는 별도 모델 + 노래 데이터 학습이 필요함.
-- **지연**: 사용자 결정 대기(**TASK-KAR-237**). 첫낱말이 **19~21초**다(143회차 실측 .
-  화면을 꺼도 안 줄어드니 화면 탓이 아니다). 고를 것 셋: **A** 내 컴퓨터에 작은 모델
-  상주, **B** 열쇠 꽂기(두뇌는 이미 붙어 있다), **C** 그대로 둔다.
+- **지연**: 말마다 CLI 를 새로 띄우던 것이 까닭이었다. 이제 하나를 깨워 두고(`brain/claude-live`) 말이 오면 바로 넘긴다. 리눅스에서 잰 첫낱말 0.5~0.9초(새로 띄우면 0.9~1.2초, 옛 방식 3.4~3.9초). 90초 동안 말이 없으면 재운다. **윈도우 실측은 아직**이다. 거기서도 짧으면 **TASK-KAR-237** 의 셋(작은 모델 상주, 열쇠, 그대로)은 고를 것이 없어진다.
 - **마이크로 실제 말해 본 판**은 아직 못 봤음. 사람 몫. 문 판정 정확도도 **잰 적이
   없다**(**TASK-KAR-249**).
 
