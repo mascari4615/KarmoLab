@@ -12,7 +12,7 @@ const module = { exports: {} };
 const modelStub = { AUTOMATION_RANGE: { volume: { min: 0, max: 1.2 }, pan: { min: -1, max: 1 }, reverb: { min: 0, max: 1 } } };
 vm.runInNewContext(`(function(exports,module,require){${compiled}
 })(module.exports,module,()=>modelStub);`, { module, console, Math, modelStub });
-const { automationY, automationValue, AUTOMATION_GEOMETRY, waveformPath, waveformSvg, waveMissing, clipHtml, automationHtml, automationPickerHtml, visibleClips, previewNotes, laneHint } = module.exports;
+const { AUTOMATION_NAMES, automationText, automationY, automationValue, AUTOMATION_GEOMETRY, waveformPath, waveformSvg, waveMissing, clipHtml, automationHtml, automationPickerHtml, visibleClips, previewNotes, laneHint } = module.exports;
 
 const esc = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const track = { id: 't1', kind: 'midi', name: 'Inst', color: '#8b7cf6', volume: 0.8, pan: 0, mute: false, solo: false, eqLow: 0, eqMid: 0, eqHigh: 0, compressor: 0, reverb: 0, instrument: 'saw', clips: [], automation: { volume: [], pan: [] }, folded: false };
@@ -31,6 +31,14 @@ for (const [param, value] of [['volume', 0.6], ['pan', -0.4]]) {
   const back = automationValue(automationY(value, param) / AUTOMATION_GEOMETRY.height, param);
   assert.ok(Math.abs(back - value) < 1e-9, `${param} 왕복`);
 }
+
+// 항목 이름과 값 글. 점을 찍은 뒤의 알림도 같은 것을 씀
+assert.deepEqual({ ...AUTOMATION_NAMES }, { volume: '볼륨', pan: '팬', reverb: '리버브' });
+assert.equal(automationText(0.83, 'volume'), '83%');
+assert.equal(automationText(0.4, 'reverb'), '40%');
+assert.equal(automationText(-0.3, 'pan'), 'L30');
+assert.equal(automationText(0.48, 'pan'), 'R48');
+assert.equal(automationText(0.01, 'pan'), '가운데');
 
 // 파형. 표본이 없으면 빈 문자열, 있으면 96칸
 assert.equal(waveformPath({ data: [], start: 0, end: 0 }), '', '빈 구간은 빈 path');

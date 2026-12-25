@@ -72,19 +72,21 @@ export async function openBox(minutes: number): Promise<Mailbox | null> {
 
 /**
  * 편지 보기. 열쇠는 **헤더로** 보낸다. 주소줄에 실으면 기록, 로그에 남는다.
- * 못 읽으면 `null`(사라졌거나 열쇠가 틀림. 뒷단이 둘을 구별해 주지 않는다. 그게 맞다).
+ * `null` 은 사라졌거나 열쇠가 틀림. 뒷단이 둘을 구별해 주지 않는다. 그게 맞다.
+ * `'unreachable'` 은 이번에 못 물은 것 (회선 끊김, 서버 오류). 메일함은 살아 있을 수 있어 버리면 안 됨.
  */
-export async function readBox(box: Mailbox): Promise<Letter[] | null> {
+export async function readBox(box: Mailbox): Promise<Letter[] | null | 'unreachable'> {
   try {
     const res = await fetch(`${RELAY}/box/${encodeURIComponent(box.name)}`, {
       headers: { 'X-KL-Mail-Token': box.token },
       cache: 'no-store'
     });
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) return 'unreachable';
     const got = (await res.json()) as { letters?: Letter[] };
     return Array.isArray(got.letters) ? got.letters : [];
   } catch (_) {
-    return null;
+    return 'unreachable';
   }
 }
 

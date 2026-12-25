@@ -127,6 +127,8 @@ export class meaningMemory {
   private readonly least: number;
   private readonly log: (message: string) => void;
   private storing = false;
+  /** store 가 도는 사이에 지운 낱말. 이미 떠 온 줄이 뒤늦게 담기는 것을 막음 */
+  private forgotten: string[] = [];
 
   constructor(private readonly options: MeaningMemoryOptions) {
     this.max = options.max ?? 2000;
@@ -163,18 +165,42 @@ export class meaningMemory {
     }
   }
 
-  private write(): void {
+  private write(): boolean {
     const path = this.options.path;
-    if (path === undefined) return;
+    if (path === undefined) return true;
     try {
       mkdirSync(dirname(path), { recursive: true });
       const lines = this.stored.map(({ text, at, v }) => (v === null ? { text, at } : { text, at, v: pack(v) }));
       // 쓰다 꺼지면 옛말까지 잃으므로 옆에 다 쓴 뒤 바꿔 끼움
       writeFileSync(`${path}.new`, JSON.stringify({ model: this.options.measure.model, lines } satisfies savedIndex), 'utf8');
       renameSync(`${path}.new`, path);
+      return true;
     } catch {
       // 못 남겨도 이번 판은 멀쩡하다.
+      return false;
     }
+  }
+
+  /**
+   * 그 낱말이 든 말을 지우고 몇 줄인지 돌려줌. 기준은 대화 기억의 `forget` 과 같음.
+   * 대화에서만 지우면 여기 남은 사본이 다시 떠오름
+   */
+  forget(keyword: string): number {
+    const needle = keyword.trim().toLowerCase();
+    if (needle === '') return 0;
+    if (this.storing) this.forgotten.push(needle);
+    const kept = this.stored.filter((line) => line.text.toLowerCase().includes(needle) === false);
+    const removed = this.stored.length - kept.length;
+    if (removed === 0) return 0;
+    this.stored.splice(0, this.stored.length, ...kept);
+    const saved = this.write();
+    this.log(`뜻 색인에서 ${removed}줄 지웠다${saved ? '' : '. 파일에는 못 적었다. 껐다 켜면 되살아난다'}`);
+    return removed;
+  }
+
+  private wasForgotten(text: string): boolean {
+    const lower = text.toLowerCase();
+    return this.forgotten.some((needle) => lower.includes(needle));
   }
 
   /** 이미 담긴 말인가. */
@@ -196,9 +222,10 @@ export class meaningMemory {
       for (const e of entries) {
         const content2 = (e.text ?? '').trim();
         // 아주 짧은 말은 뜻이 없다. 응 뭐가 색인을 채우면 아무거나 닮아 보인다.
-        if (content2.length < 6 || this.has(content2)) continue;
+        if (content2.length < 6 || this.has(content2) || this.wasForgotten(content2)) continue;
         const v = await this.options.measure.measure(content2, 'stored');
         if (v === null) break; // 재는 쪽이 아직 준비 안 됐다. 다음에 다시.
+        if (this.wasForgotten(content2)) continue; // 재는 사이에 지워짐
         this.stored.push({ text: content2, at: e.at, v: Float32Array.from(v) });
         storedCount += 1;
       }
@@ -217,6 +244,7 @@ export class meaningMemory {
       }
     } finally {
       this.storing = false;
+      this.forgotten = [];
     }
     return storedCount;
   }

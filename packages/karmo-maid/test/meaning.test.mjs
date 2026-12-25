@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { meaningMemory, measureWithSmallModel, similarity } from '../dist/index.js';
+import { JsonlFileMemory, meaningMemory, measureWithSmallModel, similarity } from '../dist/index.js';
 
 /* 진짜 모델은 시험에서 안 쓴다. 뜨는 데 수십 초 걸리고, 남의 모델이 바뀌면 우리 시험이
    빨개지는 건 우리 고장이 아니다. 대신 **꺼내는 규칙**과 **준비 안 됐을 때**를 잠근다.
@@ -51,7 +53,7 @@ test('안 닮은 건 안 꺼낸다. 맞는 것이 없으면 조용하다', async
 });
 
 test('점수가 다 같이 높으면 안 꺼낸다. 짧은 한국어는 상관없는 말끼리도 점수가 높다', async () => {
-  const near = { 물음이다: [1, 0.3, 0, 0] };
+  const near = { '물음이다': [1, 0.3, 0, 0] };
   const lines = [];
   for (let i = 0; i < 20; i += 1) {
     near[`고만고만하게 닮은 말 ${i}`] = [1, 0.3 + i * 0.01, 0, 0];
@@ -184,6 +186,110 @@ test('오래되면 앞에서부터 빠진다', async () => {
   const meaning7 = new meaningMemory({ measure: fakeMeasure(many), max: 3 });
   await meaning7.store(lines);
   assert.equal(meaning7.storedCount, 3);
+});
+
+test('지우면 다시 안 떠오르고 파일에서도 바로 빠진다', async () => {
+  const path = newFile();
+  const meaning = new meaningMemory({ path, measure: fakeMeasure(table2), ...small });
+  await meaning.store([line('마라탕은 매워서 못 먹어'), ...others]);
+  assert.equal(meaning.forget(' 마라탕 '), 1);
+  assert.equal(readFileSync(path, 'utf8').includes('마라탕'), false);
+  assert.equal(new meaningMemory({ path, measure: fakeMeasure(table2) }).storedCount, 4, '껐다 켜도 지운 채');
+  assert.deepEqual(await meaning.find('저번에 못 먹는다고 한 게 뭐였지'), []);
+});
+
+test('지우는 기준이 대화 기억과 같다', async () => {
+  const texts = ['Ramen 가게 갔었어', '라멘보다 우동이 좋아', '우동 RAMEN 둘 다 먹음', '오늘 날씨 좋다'];
+  for (const keyword of ['ramen', ' 우동 ', '우동이 좋아', '없는 낱말', '', '   ']) {
+    const conversation = new JsonlFileMemory(join(mkdtempSync(join(tmpdir(), 'meaning-')), 'conversation.jsonl'));
+    const meaning = new meaningMemory({ measure: { model: '가짜', measure: async () => [1, 0] } });
+    for (const text of texts) conversation.remember(line(text));
+    await meaning.store(texts.map((text) => line(text)));
+    assert.equal(meaning.forget(keyword), conversation.forget(keyword), `지울 말: "${keyword}"`);
+    assert.equal(meaning.storedCount, conversation.recent(9).length);
+  }
+});
+
+test('담는 중에 지워도 되살아나지 않는다', async () => {
+  const path = newFile();
+  const waiting = [];
+  const slow = { model: '가짜', measure: (text) => new Promise((done) => { waiting.push({ text, done: () => done([1, 0]) }); }) };
+  const next = async () => { waiting.shift().done(); await new Promise((r) => setImmediate(r)); };
+  const meaning = new meaningMemory({ path, measure: slow });
+
+  const running = meaning.store([line('커피를 좋아해요'), line('마라탕은 매워서 못 먹어'), line('어제도 마라탕 먹자더라'), line('오늘 날씨 좋다')]);
+  await next();
+  assert.equal(waiting[0].text, '마라탕은 매워서 못 먹어', '재는 중일 때 지워야 이 검사가 뜻이 있다');
+  assert.equal(meaning.forget('마라탕'), 0, '아직 안 담겨 지울 줄은 없다');
+  await next();
+  assert.equal(waiting[0].text, '오늘 날씨 좋다', '뒤에 남은 줄도 재지 않고 넘긴다');
+  await next();
+  assert.equal(await running, 2);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).lines.map((l) => l.text), ['커피를 좋아해요', '오늘 날씨 좋다']);
+
+  const later = meaning.store([line('마라탕 이제는 잘 먹어')]);
+  await next();
+  assert.equal(await later, 1, '지운 뒤에 새로 한 말까지 막지 않는다');
+});
+
+test('못 적으면 지웠다고만 하지 않고 알린다', async () => {
+  const path = newFile();
+  const said = [];
+  const meaning = new meaningMemory({ path, measure: fakeMeasure(table2), log: (m) => said.push(m) });
+  await meaning.store([line('마라탕은 매워서 못 먹어')]);
+  mkdirSync(`${path}.new`);
+  meaning.forget('마라탕');
+  assert.match(said.at(-1), /파일에는 못 적었다/);
+});
+
+/** 진짜 서버를 띄워 지우기 단추가 부르는 주소를 침. 집은 임시 자리라 쓰던 기억은 안 건드림 */
+async function forgetThroughServer(t, port, surface, deep) {
+  const home = mkdtempSync(join(tmpdir(), 'karmo-maid-forget-'));
+  const index = join(home, '.karmo-maid', '뜻-색인.json');
+  mkdirSync(join(home, '.karmo-maid'));
+  writeFileSync(index, JSON.stringify({ model: '옛 모델', lines: [{ text: '마라탕은 매워서 못 먹어', at: 1 }, { text: '오늘 날씨 좋다', at: 2 }] }));
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const server = spawn(process.execPath, [join(root, 'demo', 'face.mjs')], {
+    cwd: root,
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      KARMO_MAID_PORT: String(port),
+      KARMO_MAID_BRAIN: 'echo',
+      KARMO_MAID_SURFACE: surface,
+      KARMO_MAID_DESKTOP: '0',
+      KARMO_MAID_OPEN: '0',
+      KARMO_MAID_NUDGE: '0',
+      KARMO_MAID_SCREEN_MS: '0',
+      KARMO_MAID_MEMORY_FILE: join(home, 'conversation.jsonl'),
+    },
+  });
+  let emitted = '';
+  server.stdout.on('data', (d) => { emitted += d; });
+  server.stderr.on('data', (d) => { emitted += d; });
+  let isDead = false;
+  server.on('exit', () => { isDead = true; });
+  t.after(() => server.kill());
+  let isAlive = false;
+  for (let i = 0; i < 120 && !isDead && !isAlive; i += 1) {
+    isAlive = await fetch(`http://127.0.0.1:${port}/ears`).then(() => true, () => new Promise((r) => setTimeout(() => r(false), 250)));
+  }
+  assert.ok(isAlive, `서버가 안 떴다. 뱉은 것:\n${emitted.slice(-1500)}`);
+  const answer = await fetch(`http://127.0.0.1:${port}/known/forget?what=${encodeURIComponent('마라탕')}${deep ? '&deep=1' : ''}`, { method: 'POST' });
+  assert.deepEqual(await answer.json(), { known: false, conversation: 0 }, emitted.slice(-1500));
+  return JSON.parse(readFileSync(index, 'utf8')).lines.map((l) => l.text);
+}
+
+test('대화 흔적까지 지우면 뜻 색인에서도 빠진다. 아는 것만 지울 땐 그대로 둔다', async (t) => {
+  assert.deepEqual(await forgetThroughServer(t, 4691, '', false), ['마라탕은 매워서 못 먹어', '오늘 날씨 좋다']);
+  assert.deepEqual(await forgetThroughServer(t, 4692, '', true), ['오늘 날씨 좋다']);
+});
+
+test('page 화면은 뜻 색인이 없어도 지우기가 죽지 않는다', async (t) => {
+  await forgetThroughServer(t, 4693, 'page', true);
 });
 
 test('닮은정도는 같은 것끼리 1 에 가깝다', () => {
