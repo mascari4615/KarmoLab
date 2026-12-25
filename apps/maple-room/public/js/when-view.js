@@ -1,8 +1,8 @@
-// 게임 하나의 기간 화면 글: 최근 7일, 한 달, 이번 시즌 (순수 함수, DOM 없음. 시험 src/screen-when.test.ts). 받기와 누르기는 us.js, 모양은 css/when.css
+// 게임 하나의 기간 화면 글: 최근 7일, 한 달, 한 해, 이번 시즌 (순수 함수, DOM 없음. 시험 src/screen-when.test.ts). 받기와 누르기는 us.js, 모양은 css/when.css
 // - 재료 = GET /api/rooms/:code/crew?g=<게임>&p=<기간> (src/game-period.ts). 주소 #방/g/<게임>?p=, 게임을 옮겨도 고른 달은 그대로
 // - 순서: 그 게임을 한 친구마다 한 칸, 이야깃거리, 부문별 1등, 순위와 날마다, 둘 사이. 이름을 누르면 같은 기간의 상세
 import { deepHash, esc, gameHash } from './core.js';
-import { snapButton } from './story-view.js';
+import { monthIn, snapButton } from './story-view.js';
 import { faceAvatar, poseOf } from './face.js';
 import { eok, md, num } from './format.js';
 import { TABLE } from './games.js';
@@ -25,19 +25,19 @@ const TOP = {
 };
 const topOf = (game, k) => (k === 'first' ? [game === 'lol' ? '같은 편 피해 1등' : '1등 한 비율', pct] : k === 'up' && game === 'tft' ? ['이어서 4등 안', plays] : k === 'on' && game === 'loa' ? ['레벨이 오른 날', days] : k === 'best' ? [TOP.best[0], SPEC[game].say] : TOP[k]);
 
-/** 지금, 주, 달, 시즌. now = 보는 기간 ('' = 지금 화면) */
+/** 지금, 주, 달, 해, 시즌. now = 보는 기간 ('' = 지금 화면) */
 export function whenNav(game, now, when, cls = 'w-nav') {
-  const month = /^\d/.test(now) ? now : when.last, at = (p) => `${gameHash(game)}${p ? `?p=${p}` : ''}`;
+  const month = /^\d{4}-/.test(now) ? now : monthIn(/^\d{4}$/.test(now) ? now : '', when.first ?? '', when.last), at = (p) => `${gameHash(game)}${p ? `?p=${p}` : ''}`;
   const tab = (p, name, on) => `<a href="${at(p)}" data-key="when:${name}"${on ? ' aria-current="page"' : ''}>${name}</a>`;
-  return `<nav class="${cls}" aria-label="기간">${tab('', '지금', !now)}${tab('week', '주', now === 'week')}${tab(month, '달', /^\d/.test(now))}${when.seasons ? tab('s', '시즌', /^s/.test(now)) : ''}</nav>`;
+  return `<nav class="${cls}" aria-label="기간">${tab('', '지금', !now)}${tab('week', '주', now === 'week')}${tab(month, '달', /^\d{4}-/.test(now))}${tab(now.length === 4 && !/^[sw]/.test(now) ? now : month.slice(0, 4), '해', /^\d{4}$/.test(now))}${when.seasons ? tab('s', '시즌', /^s/.test(now)) : ''}</nav>`;
 }
 function title(d, now) {
-  const { month, first, last, season, partial, no, past = [], rest } = d.when, runs = [...past, ...(rest ? [] : [''])], at = runs.indexOf(no ?? ''), total = d.list.reduce((a, x) => a + (x.n ?? 0), 0), spent = d.list.reduce((a, x) => a + (x.n === undefined ? x.v : 0), 0);
+  const { month, year, first, last, season, partial, no, past = [], rest } = d.when, runs = [...past, ...(rest ? [] : [''])], at = runs.indexOf(no ?? ''), total = d.list.reduce((a, x) => a + (x.n ?? 0), 0), spent = d.list.reduce((a, x) => a + (x.n === undefined ? x.v : 0), 0);
   const arrow = (m, name, sign, on) => `<a class="u-ar"${on ? ` href="${gameHash(d.game)}?p=${m}"` : ' role="link" aria-disabled="true" tabindex="-1"'} data-key="when:${name}" aria-label="${name}" title="${name}">${sign}</a>`;
   const ago = (i, name, sign) => (season && past.length ? arrow(`s${runs[i]}`, name, sign, i >= 0 && i < runs.length) : '');
   const sum = !d.list.length ? '' : d.game === 'loa' ? `모두 ${level(spent)}` : total ? '' : `모두 ${SPEC[d.game].say(spent)}`;
-  return `<div class="h-in u-hd">${month ? arrow(step(month, -1), '앞 달', '‹', month > first) : ago(at - 1, '앞 시즌', '‹')}<h1><span class="a-sr">${TABLE[d.game].short} </span>${month ? monthName(month, now) : season ? (no ? `시즌 ${no}` : '이번 시즌') : '최근 7일'}</h1>${month ? arrow(step(month, 1), '다음 달', '›', month < last) : ago(at + 1, '다음 시즌', '›')}`
-    + `<p>${sum ? `<b>${sum}</b>` : ''}<small>${[`${md(d.from)}부터 ${md(d.to)}까지`, partial ? '달 초 기록이 없는 친구가 있음' : ''].filter(Boolean).join('<br>')}</small></p>${whenNav(d.game, month ?? (season ? `s${no ?? ''}` : 'week'), d.when)}${d.list.length ? snapButton : ''}</div>`;
+  return `<div class="h-in u-hd">${month ? arrow(step(month, -1), '앞 달', '‹', month > first) : year ? arrow(year - 1, '앞 해', '‹', year > first.slice(0, 4)) : ago(at - 1, '앞 시즌', '‹')}<h1><span class="a-sr">${TABLE[d.game].short} </span>${month ? monthName(month, now) : year ? `${year}년` : season ? (no ? `시즌 ${no}` : '이번 시즌') : '최근 7일'}</h1>${month ? arrow(step(month, 1), '다음 달', '›', month < last) : year ? arrow(Number(year) + 1, '다음 해', '›', year < last.slice(0, 4)) : ago(at + 1, '다음 시즌', '›')}`
+    + `<p>${sum ? `<b>${sum}</b>` : ''}<small>${[`${md(d.from)}부터 ${md(d.to)}까지`, partial ? `${year ? '앞쪽' : '달 초'} 기록이 없는 친구가 있음` : ''].filter(Boolean).join('<br>')}</small></p>${whenNav(d.game, month ?? year ?? (season ? `s${no ?? ''}` : 'week'), d.when)}${d.list.length ? snapButton : ''}</div>`;
 }
 
 /** 그 게임을 한 친구마다 한 칸, 순위대로. 혼자 1등이면 넓게 */
@@ -62,7 +62,7 @@ function tops(d, deep) {
 
 /** 순위와 날마다의 막대, 앞 기간에서 바뀐 것 */
 function board(d, deep) {
-  const spec = SPEC[d.game], most = Math.max(1e-9, ...d.list.flatMap((x) => x.days.map((v) => v ?? 0))), was = d.when.until ? `${md(d.when.until)}까지` : d.when.month ? `${Number(step(d.when.month, -1).slice(5))}월` : '그 전 7일';
+  const spec = SPEC[d.game], most = Math.max(1e-9, ...d.list.flatMap((x) => x.days.map((v) => v ?? 0))), was = d.when.until ? `${md(d.when.until)}까지` : d.when.month ? `${Number(step(d.when.month, -1).slice(5))}월` : d.when.year ? `${d.when.year - 1}년` : '그 전 7일';
   const some = d.list.some((x) => x.was !== undefined);
   const rows = d.list.map((x) => {
     const top = Math.max(...x.days.map((v) => v ?? 0)), best = x.days.indexOf(top);
@@ -92,9 +92,9 @@ function ended(d, deep) {
 
 export function whenPage(g, d, when, ui, now = Date.now()) {
   // 받는 동안에도 고르기는 그 자리에 (누른 초점이 안 사라지게)
-  const wait = `<div class="h-in u-hd">${whenNav(g, when, { last: /^\d/.test(when) ? when : kstToday(now).slice(0, 7), seasons: g === 'maple' || g === 'tft' })}</div>`;
+  const wait = `<div class="h-in u-hd">${whenNav(g, when, { last: /^\d{4}-/.test(when) ? when : kstToday(now).slice(0, 7), seasons: g === 'maple' || g === 'tft' })}</div>`;
   if (!d || d.error || d.game !== g || !d.list) return `${wait}<div class="h-in u-wait"${d?.error ? '' : ' role="status"'}>${d?.error ? '<p>불러오지 못함</p><button type="button" class="h-less" data-key="us:retry">다시 받기</button>' : '불러오는 중'}</div>`;
-  const deep = (id, f) => deepHash(g, id, { t: d.when.month ?? (d.when.season ? `s${d.when.no ?? ''}` : 'w'), f });
+  const deep = (id, f) => deepHash(g, id, { t: d.when.month ?? d.when.year ?? (d.when.season ? `s${d.when.no ?? ''}` : 'w'), f });
   if (!d.list.length) return `${title(d, now)}<p class="h-in u-none">이 기간 기록 없음</p><div class="h-in">${ended(d, deep)}</div>`;
   return `${title(d, now)}${lineup(d, deep)}<div class="h-in">${storyPart(d, ui, now, new Map(d.people.map((p) => [p.id, p])))}${tops(d, deep)}${board(d, deep)}${ended(d, deep)}${pairs(d, deep)}</div>`;
 }

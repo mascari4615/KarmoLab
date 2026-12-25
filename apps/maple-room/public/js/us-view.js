@@ -1,6 +1,6 @@
 // 「우리」 화면 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-us.test.ts). 받기와 누르기는 us.js, 모양은 css/us.css
 // - 재료 = GET /api/rooms/:code/crew (src/crew.ts). 게임 점수는 섞지 않고 메달, 상, 소식으로만 게임을 가로지름
-// - 기간 = 최근 7일이나 한 달 (주소 ?p=YYYY-MM). 순서: 친구마다 가장 많이 한 것 (누르면 그 사람의 명장면), 이야깃거리, 큰 숫자 넷, 게임별 순위, 소식 (최근 7일만, 반응과 익명 댓글), 상
+// - 기간 = 최근 7일, 한 달 (주소 ?p=YYYY-MM), 한 해 (?p=YYYY, 순서가 달라 year-view.js). 순서: 친구마다 가장 많이 한 것 (누르면 그 사람의 명장면), 이야깃거리, 큰 숫자 넷, 게임별 순위, 소식 (최근 7일만, 반응과 익명 댓글), 상
 // - 게임별 순위에는 그 게임을 한 친구만. 다섯 게임을 열로 둔 친구 표는 안 함 (모두가 다섯 게임을 하지 않음)
 import { deepHash, esc, roomHash, state } from './core.js';
 import { faceAvatar, poseOf } from './face.js';
@@ -10,7 +10,8 @@ import { dayCard } from './know-view.js';
 import { TABLE } from './games.js';
 import { hours } from './steam-view.js';
 import { discordCard } from './discord-view.js';
-import { QUEUE, snapButton, stories, whoHash, whoPage } from './story-view.js';
+import { monthIn, QUEUE, snapButton, stories, whenOf, whoHash, whoPage } from './story-view.js';
+import { yearPage } from './year-view.js';
 import { tftTier, tierName } from './tier.js';
 
 const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a4 4 0 0 0 3 4M17 6h3v1a4 4 0 0 1-3 4"/></svg>';
@@ -40,14 +41,15 @@ const groupButton = (d) => (d.canGroup ? `<button type="button" class="u-group" 
 
 /** 제목 줄: 기간, 앞뒤 달, 같이 논 날 */
 function title(d, now) {
-  const { month, first, last, was, partial } = d.when, met = d.period.met.length;
+  const { month, year, first, last, was, partial } = d.when, met = d.period.met.length, asked = month ?? year;
   // 끝에 닿아도 자리는 그대로: 제목이 안 움직이고 키보드 초점이 남음
   const arrow = (m, name, sign, on) => `<a class="u-ar"${on ? ` href="${at(m)}"` : ' role="link" aria-disabled="true" tabindex="-1"'} data-key="us:go:${name}" aria-label="${name}" title="${name}">${sign}</a>`;
-  const gap = was === undefined ? null : met - was, prev = month ? `${Number(step(month, -1).slice(5))}월` : '';
-  const sub = !month ? `${md(d.from)}부터 ${md(d.to)}까지` : gap === null ? (month === last ? `${md(d.to)}까지` : '') : month === last ? `${prev}은 같은 날까지 ${was}일` : gap ? `${prev}보다 ${Math.abs(gap)}일 ${gap > 0 ? '많음' : '적음'}` : `${prev}와 같음`;
-  return `<div class="h-in u-hd">${month ? arrow(step(month, -1), '앞 달', '‹', month > first) : ''}<h1>${month ? monthName(month, now) : '최근 7일'}</h1>${month ? arrow(step(month, 1), '다음 달', '›', month < last) : ''}`
-    + `<p>${d.people.length > 1 && met ? `<b>${met}일을 같이 놀았음</b>` : ''}<small>${[sub, partial ? '달 초 기록이 없는 친구가 있음' : ''].filter(Boolean).join('<br>')}</small></p>`
-    + `<nav aria-label="기간"><a href="${at('')}" data-key="us:go:week"${month ? '' : ' aria-current="page"'}>주</a><a href="${at(month ?? last)}" data-key="us:go:month"${month ? ' aria-current="page"' : ''}>달</a></nav>${d.period.lineup.length ? snapButton : ''}${groupButton(d)}</div>`;
+  const gap = was === undefined ? null : met - was, prev = month ? `${Number(step(month, -1).slice(5))}월` : year ? `${year - 1}년` : '', going = asked === last.slice(0, asked?.length);
+  const sub = !asked ? `${md(d.from)}부터 ${md(d.to)}까지` : gap === null ? (going ? `${md(d.to)}까지` : '') : going ? `${prev}은 같은 날까지 ${was}일` : gap ? `${prev}보다 ${Math.abs(gap)}일 ${gap > 0 ? '많음' : '적음'}` : `${prev}와 같음`;
+  const move = (n, name, sign) => (month ? arrow(step(month, n), `${name} 달`, sign, n < 0 ? month > first : month < last) : year ? arrow(String(Number(year) + n), `${name} 해`, sign, n < 0 ? year > first.slice(0, 4) : year < last.slice(0, 4)) : '');
+  return `<div class="h-in u-hd">${move(-1, '앞', '‹')}<h1>${month ? monthName(month, now) : year ? `${year}년` : '최근 7일'}</h1>${move(1, '다음', '›')}`
+    + `<p>${d.people.length > 1 && met ? `<b>${met}일을 같이 놀았음</b>` : ''}<small>${[sub, partial ? `${year ? '앞쪽' : '달 초'} 기록이 없는 친구가 있음` : ''].filter(Boolean).join('<br>')}</small></p>`
+    + `<nav aria-label="기간"><a href="${at('')}" data-key="us:go:week"${asked ? '' : ' aria-current="page"'}>주</a><a href="${at(month ?? monthIn(year, first, last))}" data-key="us:go:month"${month ? ' aria-current="page"' : ''}>달</a><a href="${at(year ?? (month ?? last).slice(0, 4))}" data-key="us:go:year"${year ? ' aria-current="page"' : ''}>해</a></nav>${d.period.lineup.length ? snapButton : ''}${groupButton(d)}</div>`;
 }
 
 /** 칸의 큰 수와 설명 */
@@ -76,7 +78,7 @@ function lineup(d, by, mine) {
 const BEST = {
   duo: (x, n) => ['같은 편일 때 롤 승률', `${Math.round(x.w / x.n * 100)}%`, `${n(x.ids)}, ${x.n}판`],
   rival: (x, n) => ['롤토체스 같은 판 맞대결', `${x.a} : ${x.b}`, `${n([x.ids[0]])} : ${n([x.ids[1]])}`],
-  long: (x, n) => ['가장 오래 같이 논 날', hours(x.ms / 60e3), `${Number(x.d.slice(8))}일 ${DAY[new Date(`${x.d}T00:00:00Z`).getUTCDay()]}요일, ${x.ids.length > 2 ? `${COUNT[x.ids.length] ?? `${x.ids.length}명`}이` : n(x.ids)} ${x.of.map((g) => TABLE[g].short).join(', ')}`],
+  long: (x, n, far) => ['가장 오래 같이 논 날', hours(x.ms / 60e3), `${far ? `${Number(x.d.slice(5, 7))}월 ` : ''}${Number(x.d.slice(8))}일 ${DAY[new Date(`${x.d}T00:00:00Z`).getUTCDay()]}요일, ${x.ids.length > 2 ? `${COUNT[x.ids.length] ?? `${x.ids.length}명`}이` : n(x.ids)} ${x.of.map((g) => TABLE[g].short).join(', ')}`],
   kills: (x, n) => ['롤 한 판 최다 처치', `${x.v}킬`, `${n(x.ids)}${QUEUE[x.q] ? `, ${QUEUE[x.q]}` : ''}`],
   exp: (x, n) => ['번 경험치', eok(x.v), `${n(x.ids)}, 메이플`],
   steam: (x, n) => ['스팀 한 시간', hours(x.v), n(x.ids)],
@@ -86,13 +88,14 @@ const BEST = {
 /** 이 사람들의 그 게임 상세로. ids = 사람 id, 둘째는 같이 있던 (견줄) 친구 */
 const deepOf = (d, by, g, ids) => {
   const at = ids.slice(0, 2).map((id) => by.get(id)?.members.find((m) => d.members[m]?.game === g));
-  return at[0] ? deepHash(g, at[0], { t: d.when.month ?? 'w', f: at[1] }) : '';
+  return at[0] ? deepHash(g, at[0], { t: whenOf(d) || 'w', f: at[1] }) : '';
 };
 const goTo = (to, html) => (to ? `<a class="dp-row" href="${esc(to)}" data-key="deep:open">${html}</a>` : html);
 const GAME = { duo: 'lol', rival: 'tft', kills: 'lol', exp: 'maple', steam: 'steam', loa: 'loa' };
+const namesOf = (by) => (ids) => ids.map((id) => esc(by.get(id)?.name ?? '')).join(', ');
 function best(d, by) {
-  const names = (ids) => ids.map((id) => esc(by.get(id)?.name ?? '')).join(', ');
-  return !d.period.best.length ? '' : `<dl class="u-best">${d.period.best.map((x) => { const [what, v, say] = BEST[x.k](x, names); return `<div><dt>${goTo(GAME[x.k] ? deepOf(d, by, GAME[x.k], x.k === 'duo' || x.k === 'rival' ? x.ids : x.ids.slice(0, 1)) : '', what)}</dt><dd><strong>${v}</strong><b>${say}</b></dd></div>`; }).join('')}</dl>`;
+  const names = namesOf(by);
+  return !d.period.best.length ? '' : `<dl class="u-best">${d.period.best.map((x) => { const [what, v, say] = BEST[x.k](x, names, d.when.year); return `<div><dt>${goTo(GAME[x.k] ? deepOf(d, by, GAME[x.k], x.k === 'duo' || x.k === 'rival' ? x.ids : x.ids.slice(0, 1)) : '', what)}</dt><dd><strong>${v}</strong><b>${say}</b></dd></div>`; }).join('')}</dl>`;
 }
 
 /** 게임마다 재는 것과 값 */
@@ -103,9 +106,9 @@ const RANK = {
 function ranks(d, by, mine) {
   return !d.period.ranks.length ? '' : `<div class="u-ranks">${d.period.ranks.map(({ g, list }) => {
     const few = list.some((x) => x.at === null) && list.some((x) => x.at !== null);
-    return `<section><h2><img src="img/scene/icon-${g}" alt="">${TABLE[g].short}<small>${RANK[g][0]}</small></h2><ol>${list.map((x) => {
+    return `<section><h2><img src="img/scene/icon-${g}" alt="">${TABLE[g].short}<small>${RANK[g][0]}${d.since?.[g] ? `, ${md(d.since[g])}부터` : ''}</small></h2><ol>${list.map((x) => {
       const p = by.get(x.id);
-      return `<li${x.at === 1 ? ' class="top"' : x.at === null && few ? ' class="few"' : ''}><i>${x.at ?? ''}</i><span>${goTo(deepOf(d, by, g, [x.id]), esc(p.name))}${p.members.some((id) => mine.has(id)) ? ME : ''}</span>${x.n ? `<small>${x.n}판</small>` : ''}<b>${RANK[g][1](x)}</b></li>`;
+      return `<li${x.at === 1 ? ' class="top"' : x.at === null && few ? ' class="few"' : ''}><i>${x.at ?? ''}</i><span>${goTo(deepOf(d, by, g, [x.id]), esc(p.name))}${p.members.some((id) => mine.has(id)) ? ME : ''}${x.won ? `<em>달 1등 ${x.won}번</em>` : ''}</span>${x.n ? `<small>${x.n}판</small>` : ''}<b>${RANK[g][1](x)}</b></li>`;
     }).join('')}</ol></section>`;
   }).join('')}</div>`;
 }
@@ -126,9 +129,9 @@ const AWARD = {
 };
 function awards(d, by) {
   if (!d.awards.length) return '';
-  return `<section class="t-card u-aw">${head('상', d.when.month ? `${Number(d.when.month.slice(5))}월` : '최근 7일')}<ul>${d.awards.map((a) => {
+  return `<section class="t-card u-aw">${head('상', d.when.month ? `${Number(d.when.month.slice(5))}월` : d.when.year ? `${d.when.year}년` : '최근 7일')}<ul>${d.awards.map((a) => {
     const [name, say] = AWARD[a.k], ps = a.ids.map((id) => by.get(id));
-    return `<li><span class="u-faces">${ps.map((p) => face(p, d)).join('')}</span><div><em>${name}</em><b>${ps.map((p) => esc(p.name)).join(', ')}</b><small>${say(a, d.people[0].days.length)}</small></div></li>`;
+    return `<li><span class="u-faces">${ps.map((p) => face(p, d)).join('')}</span><div><em>${name}</em><b>${ps.map((p) => esc(p.name)).join(', ')}</b><small>${say(a, (Date.parse(d.to) - Date.parse(d.from)) / 86400e3 + 1)}</small></div></li>`;
   }).join('')}</ul></section>`;
 }
 
@@ -214,7 +217,8 @@ function across(d, by) {
 }
 
 /** 이야깃거리 묶음. 게임 하나의 기간 화면 (when-view.js) 도 씀 */
-export const storyPart = (d, ui, now, by) => stories(d, ui, now, { ...kitOf(d, by), id: newsId, bar: (id, t, always) => talkBar(id, t, d, ui, always), tail: (id, t) => talkTail(id, t, d, ui), box: (id, t) => talkBox(id, t, d, ui, now) });
+const storyKit = (d, ui, now, by) => ({ ...kitOf(d, by), id: newsId, bar: (id, t, always) => talkBar(id, t, d, ui, always), tail: (id, t) => talkTail(id, t, d, ui), box: (id, t) => talkBox(id, t, d, ui, now) });
+export const storyPart = (d, ui, now, by) => stories(d, ui, now, storyKit(d, ui, now, by));
 /** 이야깃거리와 명장면에 주는 이름, 얼굴, 캐릭터 */
 export function kitOf(d, by) {
   return { name: (id) => by.get(id)?.name ?? '', face: (id) => (by.has(id) ? face(by.get(id), d) : ''), char: (id) => { const m = by.has(id) ? figure(by.get(id), d) : null; return m?.game === 'maple' && m.image ? m.image + poseOf(m) : ''; } };
@@ -231,10 +235,14 @@ export function usHome(d, ui, now = Date.now(), mine = new Set()) {
   if (!d) return '<div class="h-in u-wait" role="status">불러오는 중</div>';
   if (d.error) return '<div class="h-in u-wait"><p>불러오지 못함</p><button type="button" class="h-less" data-key="us:retry">다시 받기</button></div>';
   const by = new Map(d.people.map((p) => [p.id, p]));
-  const month = Boolean(d.when.month);
+  const month = Boolean(whenOf(d));
   const right = awards(d, by) + clock(d) + discordCard(d.discord, (id) => (by.has(id) ? { name: by.get(id).name, face: face(by.get(id), d) } : null)) + across(d, by);
   // 혼자면 메달과 상이 없음
   const add = d.people.length === 1 && state.room?.canEdit ? '<div class="u-alone"><p>둘부터 메달과 상이 나옴</p><button type="button" class="h-btn" data-key="add">친구 추가</button></div>' : '';
   const below = month ? (right ? `<div class="u-wide">${right}</div>` : '') : `${dayCard(ui.know, ui.err)}<div class="t-grid${right ? '' : ' solo'}">${news(d, by, ui, now)}${right ? `<div class="l-side">${right}</div>` : ''}</div>`;
+  if (d.when.year) {
+    const kit = { ...storyKit(d, ui, now, by), person: (id) => by.get(id), amount: (x) => PANEL[x.g](x), big: (x) => BEST[x.k](x, namesOf(by), true) };
+    return yearPage(d, ui, now, kit, mine, { title: title(d, now), best: best(d, by), ranks: ranks(d, by, mine), below: below + add });
+  }
   return `${title(d, now)}${lineup(d, by, mine)}<div class="h-in">${storyPart(d, ui, now, by)}${best(d, by)}${ranks(d, by, mine)}${below}${add}</div>`;
 }

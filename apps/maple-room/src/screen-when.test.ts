@@ -51,11 +51,21 @@ it('게임마다 깨지지 않고, 기록 없음, 실패, 받는 중, 앞 게임
   assert.match(show({ list: [] }), /이 기간 기록 없음/);
   assert.match(whenPage('lol', { error: true }, 's', {}), /us:retry/);
   for (const d of [null, data({ game: 'tft' })]) assert.match(whenPage('lol', d, 's', {}), /불러오는 중/);
-  assert.match(whenNav('tft', '', { last: '2026-12', seasons: true }), /\?p=2026-12" data-key="when:달">달<\/a><a href="#abcdefghij\/g\/tft\?p=s"/);
+  assert.match(whenNav('tft', '', { last: '2026-12', seasons: true }), /\?p=2026-12" data-key="when:달">달<\/a><a href="#abcdefghij\/g\/tft\?p=2026" data-key="when:해">해<\/a><a href="#abcdefghij\/g\/tft\?p=s"/);
 });
 it('주소: 모르는 기간, 전체 기록, 상세, 모의 방은 기간 화면이 아님', () => {
   const at = (h: string) => { location.hash = h; return core.gameWhen(); };
   assert.deepEqual(['g/lol?p=2026-12', 'g/lol?p=week', 'g/tft?p=s', 'g/lol?p=2026-13', 'g/lol?p=x', 'g/tft/all/recent?p=week', 'g/lol?deep=a&p=week', '?p=2026-12'].map((x) => at(`#abcdefghij/${x}`)), ['2026-12', 'week', 's', '', '', '', '', '']);
   assert.equal(at('#demo?p=week'), '');
   location.hash = '#abcdefghij/g/lol?p=2026-12';
+});
+it('한 해: 제목과 화살표, 지난해와 견줌, 상세도 그 해로', () => {
+  const html = show({ when: { first: '2025-11', last: '2026-12', year: '2026', until: '2025-12-20' }, from: '2026-01-01', step: 7 }, 'lol', '2026');
+  assert.match(html, /<h1><span class="a-sr">롤 <\/span>2026년<\/h1>/);
+  assert.match(html, /\?p=2025" data-key="when:앞 해"/);
+  assert.match(html, /aria-disabled="true"[^>]*data-key="when:다음 해"/);
+  assert.match(html, /\?p=2026" data-key="when:해" aria-current="page"/);
+  assert.match(html, /\?p=2026-12" data-key="when:달">/);
+  assert.match(html, /deep=a&amp;t=2026"/);
+  assert.match(show({ when: { first: '2025-11', last: '2026-12', year: '2025' } }), /2024년 40%/);
 });
