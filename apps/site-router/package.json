@@ -4,6 +4,7 @@
   "type": "module",
   "description": "lab, dash 주소를 GitHub Pages 원본에 붙이는 Worker. 규칙은 src/route.mjs",
   "scripts": {
+    "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs"
   }
 }

@@ -1,8 +1,8 @@
-// mascari4615.com/privacy 는 방침 한 장, 안내 장에는 그 링크 없음
+// mascari4615.com/privacy 는 방침 한 장, 첫 화면에는 그 링크 없음
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker.mjs';
-import { LINKS } from '../src/landing.mjs';
+import fs from 'node:fs';
 
 test('apex /privacy 는 방침 한 장, noindex', async () => {
   const res = await worker.fetch(new Request('https://mascari4615.com/privacy'), {});
@@ -13,8 +13,6 @@ test('apex /privacy 는 방침 한 장, noindex', async () => {
   assert.match(html, /noindex/);
 });
 
-test('안내 장에는 privacy 링크가 없다 (잘 안 보이는 곳)', async () => {
-  assert.ok(!LINKS.some((l) => l.href.includes('privacy')));
-  const res = await worker.fetch(new Request('https://mascari4615.com/'), {});
-  assert.doesNotMatch(await res.text(), /privacy/);
+test('첫 화면에는 privacy 링크가 없다 (잘 안 보이는 곳)', () => {
+  assert.doesNotMatch(fs.readFileSync(new URL('../home/index.html', import.meta.url), 'utf8'), /privacy/);
 });

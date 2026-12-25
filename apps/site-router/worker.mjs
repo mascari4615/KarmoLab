@@ -7,7 +7,6 @@
  * 호스트 헤더: 원본에는 origin 호스트로 간다. 응답의 절대 주소 (og:url, canonical) 는 손대지 않는다 (2단계).
  */
 import { originPath, kindOf, originFor, movedToolUrl } from './src/route.mjs';
-import { landingHtml } from './src/landing.mjs';
 import { privacyHtml } from './src/privacy.mjs';
 import { securityHeaders, httpsRedirect } from './src/headers.mjs';
 
@@ -20,14 +19,22 @@ export default {
     const secure = httpsRedirect(url);
     if (secure) return Response.redirect(secure, 301);
     const sec = securityHeaders(kindOf(url.host));
-    // apex 는 안내 한 장. www 는 apex 로
+    // apex 는 서비스 소개 한 장 (home/). www 는 apex 로
     if (kindOf(url.host) === 'home') {
       if (url.host.startsWith('www.')) return Response.redirect('https://mascari4615.com' + url.pathname + url.search, 301);
       /* Google OAuth 게시용 개인정보처리방침. 링크 없는 경로 */
       if (url.pathname === '/privacy' || url.pathname === '/privacy/') {
         return new Response(privacyHtml(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-site-router': 'privacy', ...sec } });
       }
-      return new Response(landingHtml(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-site-router': 'home', ...sec } });
+      // 없는 경로도 소개 장을 보여 줌
+      let page = await env.ASSETS.fetch(request);
+      const lost = page.status === 404;
+      if (lost) page = await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers }));
+      const own = new Headers(page.headers);
+      if (/\.(webp|jpg|woff2)$/.test(url.pathname) && !lost) own.set('cache-control', 'public, max-age=86400');
+      own.set('x-site-router', 'home');
+      for (const [k, v] of Object.entries(sec)) own.set(k, v);
+      return new Response(page.body, { status: lost ? 404 : page.status, headers: own });
     }
     const moved = movedToolUrl(url.host, url.pathname);
     if (moved) return Response.redirect(moved, 301);

@@ -10,6 +10,10 @@ on:
       - 'apps/site-router/worker.mjs'
       - 'apps/site-router/wrangler.toml'
       - 'apps/site-router/src/**'
+      - 'apps/site-router/home/**'
+      - 'apps/site-router/page/**'
+      - 'apps/site-router/scripts/**'
+      - 'data/services.json'
       - '.github/workflows/deploy-site-router.yml'
   workflow_dispatch: {}
 
