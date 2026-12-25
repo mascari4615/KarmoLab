@@ -377,6 +377,8 @@ function Home({ s, pop, setPop, side, setSide, children }) {
     </main><div class="lay">${children}</div>`
 }
 
+// 나머지 도구도 한가할 때 받아 둠. 방송 중에 인터넷이 끊기거나 새 판이 배포돼도 이미 연 창은 옛 판 한 벌로 끝까지 돎
+setTimeout(async () => { for (let i = 0; i < TOOLS.length; i += 4) await Promise.all(TOOLS.slice(i, i + 4).map(t => t.load().catch(() => {}))) }, 4000)
 if (LIVE) document.getElementById('app').className = 'live'
 else engine()
 // 마우스로 누른 단추에 초점이 남으면 Space 가 주 버튼 대신 그 단추를 다시 누름. 판이 열려 초점을 옮기기 전에 뗌

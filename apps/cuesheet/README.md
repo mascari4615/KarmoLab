@@ -140,6 +140,12 @@ export default {
 글: 짧은 낱말. `시작`, `마감`, `뽑기`, `다음 문제`. 문장, 느낌표, 이모지, 영어 부제, 꾸밈말 금지. 같은 말을 두 번 적지 않음. 채팅 받기를 끝내는 버튼은 `마감`, 놀이를 도중에 끝내는 버튼은 `그만`, 처음 상태로는 `처음으로`, 목록 비우기는 `모두 지우기`, 시간 설정은 `제한 시간` 으로 통일.
 주석: 한국어 개조식, 단어 종결. 이유와 제약만.
 
+## 배포
+
+main 의 `apps/cuesheet` 가 바뀌면 `.github/workflows/deploy-cuesheet.yml` 이 시험 뒤 https://cuesheet.mascari4615.com/ 로 내보냄. Worker `karmo-cuesheet` (`wrangler.toml`). 없는 주소는 모두 `index.html` 이 받음. 방송 중인 창이 새 판과 섞이지 않게 도구는 연 지 4초 뒤부터 모두 미리 받음.
+
+- 로컬에서 같은 모양으로: `npx wrangler@4 dev`
+
 ## 확인
 
 - `npm test`: 규칙 시험
