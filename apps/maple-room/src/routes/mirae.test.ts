@@ -57,9 +57,14 @@ describe('화면', () => {
   });
   it('그림은 우리 주소로, 허용한 곳의 것이 아니면 뺌', async () => {
     const face = 'https://schaledb.com/images/student/collection/10097.webp', banner = `https://web.hycdn.cn/upload/image/20261124/${'a'.repeat(32)}.JPG?x-oss-process=image/resize,w_640/format,webp`;
-    const item = { art: banner, logo: 'https://evil.example/a.png', names: [{ text: '가', img: face }, { text: '나', img: `${face}?x=1` }, { text: '다', img: 'javascript:alert(1)' }] };
-    await withServer({ fetch: async () => new Response(JSON.stringify({ at: '2027-01-05T09:00+09:00', games: { g: { items: [item] } } })) }, async (base) => {
-      const [got] = dataOf(await (await fetch(`${base}/mirae`)).text()).games.g.items;
+    const item = { art: banner, logo: 'https://evil.example/a.png', names: [{ text: '가', img: face }, { text: '나', img: 'https://schaledb.com/images/../secret.webp' }, { text: '다', img: 'javascript:alert(1)' }] };
+    const pics = ['https://schaledb.com/images/', 'https://web.hycdn.cn/upload/', 'http://plain.example/', 'https://localhost/', 'https://nas.local/', 'https://10.0.0.1/', 'https://evil.example/a'];
+    const icon = 'https://is1-ssl.mzstatic.com/image/thumb/Purple/v4/AppIcon.png/128x128bb.webp';
+    await withServer({ fetch: async () => new Response(JSON.stringify({ at: '2027-01-05T09:00+09:00', games: { g: { pics, icon, items: [item, { names: [{ text: '안쪽', img: 'https://nas.local/a.png' }] }] } } })) }, async (base) => {
+      const { g } = dataOf(await (await fetch(`${base}/mirae`)).text()).games;
+      const [got, inside] = g.items;
+      assert.match(g.icon, /^\/img\/mirae\/[a-f0-9]{32}$/);
+      assert.ok(!('pics' in g) && !('img' in inside.names[0]));
       assert.match(got.art, /^\/img\/mirae\/[a-f0-9]{32}$/);
       assert.match(got.names[0].img, /^\/img\/mirae\/[a-f0-9]{32}$/);
       assert.deepEqual(['logo' in got, 'img' in got.names[1], 'img' in got.names[2], got.names[2].text], [false, false, false, '다']);
