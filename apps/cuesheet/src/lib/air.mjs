@@ -1,0 +1,115 @@
+// OBS 처럼 저장소가 갈라진 곳의 방송 화면으로 잇는 길. BroadcastChannel 과 같은 모양 (postMessage, onmessage)
+// 서버는 넘기기만 함 (worker/air.mjs). 보는 화면이 없으면 아무것도 보내지 않음
+const GAP = 250       // 보내는 간격
+const PING = 25000
+const PART = 400000   // 그림을 나누는 크기 (글자 수)
+
+/** 시각으로 읽을 수. 2020년에서 2100년 사이의 밀리초 */
+const isTime = x => typeof x === 'number' && x > 1.57e12 && x < 4.1e12
+/** 두 컴퓨터의 시계가 다르면 받은 시각을 모두 이 컴퓨터의 시계로 옮김 */
+export const shift = (x, by) => (!by ? x : isTime(x) ? x + by : Array.isArray(x) ? x.map(y => shift(y, by)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, shift(v, by)])) : x)
+
+/** 끊기면 다시 잇는 연결 하나 */
+function line(url, { open, message, stop = () => {}, WS = globalThis.WebSocket, later = setTimeout }) {
+  let ws, tries = 0, dead = false, heard = 0, asked = 0, t = 0
+  const go = () => {
+    clearTimeout(t); t = 0
+    if (dead) return
+    ws = new WS(url)
+    const me = ws
+    ws.onopen = () => { heard = Date.now(); asked = 0; open(me) }
+    ws.onmessage = ({ data }) => { heard = Date.now(); tries = 0; if (data !== 'pong') { let m; try { m = JSON.parse(data) } catch { return } message(m) } }
+    ws.onclose = e => { if (me !== ws || dead) return; ws = null; if (e.code === 4001 || e.reason === 'not yours') { dead = true; stop(); return } t = later(go, Math.min(20000, 500 * 2 ** tries++) * (.7 + Math.random() * .6)) }
+  }
+  go()
+  return {
+    get up() { return ws?.readyState === 1 },
+    send(m) { if (ws?.readyState !== 1) return false; ws.send(typeof m === 'string' ? m : JSON.stringify(m)); return true },
+    /** 가끔 불러 줌. 말이 없으면 ping, 답도 없으면 끊고 다시 */
+    beat(now = Date.now()) {
+      if (ws?.readyState !== 1) return
+      if (asked && now - asked > 10000 && heard < asked) { const old = ws; ws = null; old.onclose = null; old.close(); go(); return }
+      if (now - Math.max(heard, asked) > PING) { asked = now; ws.send('ping') }
+    },
+    close() { dead = true; clearTimeout(t); ws?.close() },
+  }
+}
+const at = (base, id, as) => `${base.replace(/^http/, 'ws')}/api/air?r=${id}&as=${as}`
+
+/** 진행 쪽. pic(id) 는 그림의 data 주소 */
+export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
+  let n = 0, next = null, last = 0
+  const c = {
+    onmessage: null,
+    get views() { return n },
+    get up() { return wire.up },
+    /** 늦게 보낸 것과 합침. 같은 도구는 마지막 것만 */
+    postMessage(m) { if (m.kind === 'state') { next = { ...m, views: { ...next?.views, ...m.views } }; c.pump() } },
+    /** 0.1초마다 불러 줌. 숨은 탭에서 느려지는 타이머 대신 */
+    pump(now = Date.now()) {
+      wire.beat(now)
+      if (!n) { next = null; return }
+      if (!next || now - last < GAP) return
+      if (wire.send({ ...next, at: now })) { next = null; last = now }
+    },
+    close() { wire.close(); n = 0; seen(0) },
+  }
+  const wire = line(at(base, id, 'host'), {
+    ...o,
+    open: ws => { n = 0; ws.send(JSON.stringify({ t: 'host', key })) },
+    stop: () => { n = 0; seen(0) },
+    async message(m) {
+      if (m.kind === 'views') { n = m.n; seen(n) }
+      if (m.kind === 'hello') { next = null; last = 0; c.onmessage?.({ data: m }) }
+      if (m.kind === 'pic') {
+        const url = await pic(m.id)
+        if (!url) return
+        const all = Math.ceil(url.length / PART)
+        for (let i = 0; i < all; i++) wire.send({ kind: 'pic', id: m.id, i, all, part: url.slice(i * PART, (i + 1) * PART) })
+      }
+    },
+  })
+  return c
+}
+
+/** 방송 화면 쪽. got(id, data 주소) 는 받은 그림 */
+export function airView({ base, id, got = () => {}, now = Date.now, ...o }) {
+  let off = null, raw = null
+  const parts = new Map()
+  const c = {
+    onmessage: null,
+    // 처음 잇는 순간 서버가 진행 화면에 알려 주므로 hello 를 따로 보내지 않음
+    postMessage() {},
+    ask: pic => wire.send({ kind: 'pic', id: pic }),
+    beat: t => wire.beat(t),
+    close: () => wire.close(),
+  }
+  const wire = line(at(base, id, 'view'), {
+    ...o,
+    open: () => { off = null; for (const x of c.wait ?? []) c.ask(x) },
+    message(m) {
+      if (m.kind === 'pic') {
+        const p = parts.get(m.id) ?? []
+        p[m.i] = m.part
+        parts.set(m.id, p)
+        if (Object.keys(p).length === m.all) { parts.delete(m.id); got(m.id, p.join('')) }
+      }
+      if (m.kind !== 'state') return
+      // 가장 빨리 온 것이 시계 차이에 가까움. 조금 다른 것은 오는 데 걸린 시간이라 그대로 둠
+      const d = now() - m.at
+      const move = off === null || d < off - 200
+      if (move) off = d
+      raw = { ...m, views: { ...raw?.views, ...m.views } }
+      c.onmessage?.({ data: shift({ ...m, views: move ? raw.views : m.views }, off) })
+    },
+  })
+  return c
+}
+
+/** 여러 길을 하나처럼 */
+export function join(...list) {
+  const all = list.filter(Boolean)
+  const c = { onmessage: null, add(x) { all.push(x); x.onmessage = e => c.onmessage?.(e) }, drop(x) { const i = all.indexOf(x); if (i >= 0) all.splice(i, 1) }, postMessage: m => all.forEach(x => x.postMessage(m)) }
+  for (const x of all) x.onmessage = e => c.onmessage?.(e)
+  return c
+}

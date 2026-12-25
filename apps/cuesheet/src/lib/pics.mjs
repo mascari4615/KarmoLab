@@ -29,8 +29,22 @@ export async function picUrl(id) {
   if (!id) return null
   if (picNow(id)) return picNow(id)
   if (!cache.has(id)) { const b = await run('readonly', s => s.get(id)).catch(() => null); if (b) cache.set(id, URL.createObjectURL(b)) }
+  if (!cache.has(id) && far) return new Promise(ok => { const l = waits.get(id); if (l) l.push(ok); else { waits.set(id, [ok]); far(id) } })
   return cache.get(id) ?? null
 }
+// 저장소가 갈라진 방송 화면은 그림을 진행 화면에 달라고 함
+let far = null
+const waits = new Map()
+export function farPics(ask) {
+  far = ask
+  return {
+    async got(id, url) { if (!waits.has(id)) return; await putPics([[id, url]]); for (const ok of waits.get(id) ?? []) ok(picNow(id)); waits.delete(id) },
+    /** 아직 못 받은 것을 다시 달라고 함 */
+    again() { for (const id of waits.keys()) ask(id) },
+  }
+}
+/** 그림 하나의 data 주소. 없으면 null */
+export async function picData(id) { const b = await run('readonly', s => s.get(id)).catch(() => null) ?? (cache.has(id) ? await (await fetch(cache.get(id))).blob() : null); return b ? toUrl(b) : null }
 /** 끌어 놓거나 붙여넣은 것에서 그림 파일만 */
 export const picFiles = dt => [...(dt?.files ?? [])].filter(f => f.type.startsWith('image/'))
 export function choosePics(multiple = true) {

@@ -7,6 +7,10 @@ import { sift, extra } from './lib/sift.mjs'
 import { here, go, watch, link, href, query, byHash } from './lib/route.mjs'
 import { beat } from './lib/beat.mjs'
 import { claim } from './lib/host.mjs'
+import { airHost, airView, join } from './lib/air.mjs'
+import { ID, KEY, newKey, idOf } from './lib/room-id.mjs'
+import { farPics, picData } from './lib/pics.mjs'
+import { copyText } from './lib/clip.mjs'
 import { find } from './lib/find.mjs'
 import { sfx, setVolume } from './lib/sfx.mjs'
 import { pack, restore, pickFile } from './lib/backup.mjs'
@@ -29,9 +33,31 @@ async function load(id) {
 const LIVE = here() === 'live'
 // 저장이나 창끼리 잇기를 막아 둔 브라우저에서도 화면은 열림
 const may = f => { try { return f() } catch { return null } }
-const channel = may(() => new BroadcastChannel('cue'))
+const near = may(() => new BroadcastChannel('cue'))
+// 주소에 방 번호가 있으면 서버를 거쳐 받음. 저장소가 갈라진 OBS 나 다른 컴퓨터
+const ROOM = LIVE && query().get('r')
+const channel = ROOM ? may(() => farView(ROOM)) : join(near)
+function farView(id) {
+  if (!ID.test(id)) return null
+  const c = airView({ base: location.origin, id, got: (k, url) => pics.got(k, url) })
+  const pics = farPics(c.ask)
+  setInterval(() => { c.beat(); pics.again() }, 3000)
+  return c
+}
 const host = LIVE ? null : await claim('cue.host', () => channel?.postMessage({ kind: 'save' }))
 const room = createRoom({ defs, storage: LIVE ? null : may(() => localStorage), channel, role: LIVE ? 'view' : 'host' })
+// OBS 로 보내는 길. 주소를 한 번 복사한 뒤부터 이음. 열쇠는 이 브라우저에만 있고 방송 화면 주소에는 볼 수만 있는 번호가 들어감
+const feed = { key: null, id: null, n: 0, line: null, subs: new Set() }
+async function feedOn(make) {
+  if (feed.line || LIVE || byHash()) return feed.id
+  feed.key ??= may(() => localStorage['cue.air'])
+  if (!KEY.test(feed.key ?? '')) { if (!make) return null; feed.key = newKey(); may(() => { localStorage['cue.air'] = feed.key }) }
+  feed.id = await idOf(feed.key)
+  if (feed.line) return feed.id
+  feed.line = airHost({ base: location.origin, id: feed.id, key: feed.key, pic: picData, seen: n => { feed.n = n; for (const f of feed.subs) f() } })
+  channel.add(feed.line)
+  return feed.id
+}
 let more = [null, []]
 const chat = createChat(t => { const { sift: on, bad } = room.get().look; if (more[0] !== bad) more = [bad, extra(bad)]; return on === false ? t : sift(t, more[1]) })
 
@@ -101,7 +127,8 @@ function engine() {
     each((id, d) => d.chat && !(mine && id !== on && d.digits) && room.feed(id, m))
     tick()
   })
-  beat(tick)
+  beat(() => { tick(); room.pump(); feed.line?.pump() })
+  feedOn()
 }
 /** 지금 채팅을 받는 도구들 */
 const opened = () => { const r = []; each((id, d) => d.open?.(room.tool(id)) && r.push(id)); return r }
@@ -114,7 +141,7 @@ function App() {
   const [side, setSide] = useState(null)
   const [air, setAir] = useState(false)
   const [off, setOff] = useState(false)
-  useEffect(() => { host?.lost.then(() => { rest = true; room.rest(); setVolume(0); setOff(true) }) }, [])
+  useEffect(() => { host?.lost.then(() => { rest = true; room.rest(); feed.line?.close(); setVolume(0); setOff(true) }) }, [])
   const [idle, setIdle] = useState(false)
   paint(s.look)
   const ts = d && room.tool(id)
@@ -268,6 +295,16 @@ function Cast({ s, id, d }) {
   const url = href('live') + '?' + [at !== 'full' && at, bg || (clear && 'clear'), only && 'on=' + id].filter(Boolean).join('&')
   const look = p => room.set({ look: { ...room.get().look, ...p } })
   const cam = s.look.cam
+  const [done, setDone] = useState(false)
+  const [, up] = useState(0)
+  useEffect(() => { const f = () => up(x => x + 1); feed.subs.add(f); return () => feed.subs.delete(f) }, [])
+  useEffect(() => { if (!byHash()) idOf(feed.key ??= may(() => localStorage['cue.air']) ?? newKey()).then(k => { feed.id = k; up(x => x + 1) }) }, [])
+  const box = at === 'full' ? [1920, 1080] : at === 'mini' ? [960, 540] : [1920, 96]
+  const obs = location.origin + url + (url.endsWith('?') ? '' : '&') + 'r=' + feed.id
+  const keep = () => { may(() => { localStorage['cue.air'] = feed.key }); feedOn(true) }
+  const copy = async e => { e.preventDefault(); keep(); setDone(await copyText(obs)); setTimeout(() => setDone(false), 2500) }
+  // OBS 는 끌어다 놓은 주소에서 소스 이름과 크기를 읽음
+  const drag = e => { keep(); const to = `${obs}&layer-name=${encodeURIComponent('큐시트')}&layer-width=${box[0]}&layer-height=${box[1]}`; e.dataTransfer.setData('text/uri-list', to); e.dataTransfer.setData('text/plain', to) }
   return html`<div class="pop cast up">
     <div class=${'game' + (cam < 0 ? ' left' : '') + (bg === 'green' ? ' green' : '')}>
       <div class=${'at ' + at}>${d && !s.look.off && html`<${Show} key=${at} d=${d} v=${room.view(id)} s=${s} size=${at} clear=${clear} />`}</div>
@@ -278,6 +315,7 @@ function Cast({ s, id, d }) {
     ${!d?.clear && html`<${Opt} o=${{ label: '배경', v: bg, seg: [['', '있음'], ['clear', '없음'], ['green', '초록']], on: setBg }} />`}
     <${Opt} o=${{ label: '도구를 바꾸면', v: only, seg: [[false, '따라감'], [true, '그대로']], on: setOnly }} />
     <${Opt} o=${{ label: '잠깐 가리기 (B)', v: s.look.off, on: off => look({ off }) }} />
+    ${!byHash() && feed.id && html`<div class="opt"><span>OBS 소스 ${box.join(' x ')}</span><i class=${feed.n ? 'on' : ''}>${feed.n ? '연결됨' : ''}</i><a class="wide" href=${obs} draggable="true" onDragStart=${drag} onClick=${copy}>${done ? '복사됨' : '주소 복사'}</a></div>`}
     <div class="opt">${!byHash() && html`<button type="button" class="wide" onClick=${() => open(url, 'cue' + url.replace(/\W/g, ''), SIZE[at])}><${Icon} n="live" />창으로 열기</button>`}
       <button type="button" class="wide" onClick=${() => savePic(d.Stage, room.view(id), { name: byId[id].name, plate: clear ? 'clear' : 'solid', cam, ...(at === 'mini' ? { mini: true } : at === 'band' ? { line: d.line, room: s, w: 1920, h: 192 } : {}) })}><${Icon} n="image" />이미지로 저장</button></div>
   </div>`

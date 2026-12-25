@@ -1,0 +1,141 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Air, MAX_VIEWS } from '../worker/air.mjs'
+import { airHost, airView, join, shift } from '../src/lib/air.mjs'
+import { newKey, idOf, ID, KEY } from '../src/lib/room-id.mjs'
+
+const sock = () => ({ got: [], shut: null, send(s) { this.got.push(JSON.parse(s)) }, close(c, r) { this.shut = [c, r] } })
+const key = newKey()
+const id = await idOf(key)
+const room = o => new Air({ id, idOf, ...o })
+const seat = async (a, k = key) => { const h = sock(); a.join(h, 'new'); await a.message(h, JSON.stringify({ t: 'host', key: k })); return h }
+
+test('방 번호는 열쇠에서 나오고 열쇠를 품지 않음', () => { assert.match(key, KEY); assert.match(id, ID); assert.ok(!key.includes(id)) })
+
+test('열쇠가 맞아야 진행, 아니면 끊음', async () => {
+  const a = room()
+  const h = await seat(a)
+  assert.equal(a.host, h)
+  const bad = await seat(a, newKey())
+  assert.deepEqual(bad.shut, [1008, 'not yours'])
+  assert.equal(a.host, h)
+})
+
+test('진행이 보낸 것은 방송 화면 모두에게, 방송 화면이 보낸 것은 퍼지지 않음', async () => {
+  const a = room(); const h = await seat(a); const [v, w] = [sock(), sock()]
+  a.join(v, 'view'); a.join(w, 'view')
+  await a.message(h, '{"kind":"state","n":1}')
+  assert.deepEqual([v.got, w.got], [[{ kind: 'state', n: 1 }], [{ kind: 'state', n: 1 }]])
+  await a.message(v, '{"kind":"state","n":2}')
+  await a.message(v, JSON.stringify({ t: 'host', key }))
+  assert.equal(w.got.length, 1)
+  assert.equal(a.host, h)
+})
+
+test('방송 화면이 오면 진행에게 처음부터 달라고 함. 나가면 수만', async () => {
+  const a = room(); const h = await seat(a); const v = sock()
+  a.join(v, 'view')
+  assert.deepEqual(h.got, [{ kind: 'views', n: 0 }, { kind: 'views', n: 1 }, { kind: 'hello' }])
+  a.leave(v)
+  assert.deepEqual(h.got.at(-1), { kind: 'views', n: 0 })
+})
+
+test('진행은 하나. 늦게 온 쪽이 이어받고 방송 화면은 그대로', async () => {
+  const a = room(); const v = sock(); a.join(v, 'view')
+  const h = await seat(a); const h2 = await seat(a)
+  assert.deepEqual(h.shut, [4001, 'moved'])
+  assert.equal(a.host, h2)
+  assert.deepEqual(h2.got, [{ kind: 'views', n: 1 }, { kind: 'hello' }])
+})
+
+test('자리, 크기, 잦기 한도', async () => {
+  let t = 0
+  const a = room({ now: () => t }); const h = await seat(a)
+  const vs = Array.from({ length: MAX_VIEWS }, sock); vs.forEach(v => a.join(v, 'view'))
+  assert.equal(a.admits('view'), false)
+  await a.message(vs[0], 'x'.repeat(300)); assert.equal(vs[0].shut[0], 1008)
+  assert.equal(a.admits('view'), true)
+  // 1초에 네 번은 끝없이 됨
+  for (let i = 0; i < 400; i++) { t += 250; await a.message(h, '{}') }
+  assert.equal(h.shut, null)
+  for (let i = 0; i < 70; i++) await a.message(h, '{}')
+  assert.equal(h.shut[0], 1008)
+})
+
+test('그림 번호가 아닌 것은 진행에게 가지 않음', async () => {
+  const a = room(); const h = await seat(a); const v = sock(); a.join(v, 'view'); const n = h.got.length
+  await a.message(v, '{"kind":"pic","id":"../x"}'); await a.message(v, '{"kind":"save"}')
+  assert.equal(h.got.length, n)
+  await a.message(v, '{"kind":"pic","id":"p0123456789abcdef","x":1}')
+  assert.deepEqual(h.got.at(-1), { kind: 'pic', id: 'p0123456789abcdef' })
+})
+
+test('시각만 옮김', () => {
+  const now = Date.now()
+  assert.deepEqual(shift({ endsAt: now, n: 57, list: [{ at: now }], t: 'a', z: null, pay: 1000000 }, -5000), { endsAt: now - 5000, n: 57, list: [{ at: now - 5000 }], t: 'a', z: null, pay: 1000000 })
+})
+
+/** 서버 없이 양쪽을 이어 봄 */
+function wired() {
+  const a = room(); const all = []
+  class WS {
+    constructor(url) {
+      this.readyState = 0
+      const role = url.includes('as=host') ? 'new' : 'view'
+      this.srv = { send: s => queueMicrotask(() => this.onmessage?.({ data: s })), close: (code, reason) => { this.readyState = 3; queueMicrotask(() => this.onclose?.({ code, reason })) } }
+      all.push(this)
+      setTimeout(() => { this.readyState = 1; a.join(this.srv, role); this.onopen?.() }, 0)
+    }
+    send(s) { if (s === 'ping') return this.srv.send('pong'); a.message(this.srv, s) }
+    close() { this.readyState = 3; a.leave(this.srv) }
+  }
+  return { a, WS, all }
+}
+const wait = (ms = 15) => new Promise(r => setTimeout(r, ms))
+
+test('보는 화면이 없으면 보내지 않고, 오면 처음부터, 그 뒤로는 바뀐 것만 합쳐서', async () => {
+  const { WS } = wired(); const seen = []; const views = []
+  const h = airHost({ base: 'http://x', id, key, pic: async () => null, WS })
+  h.onmessage = ({ data }) => data.kind === 'hello' && h.postMessage({ kind: 'state', on: 'a', views: { a: 1, b: 1 } })
+  await wait()
+  h.postMessage({ kind: 'state', on: 'a', views: { a: 0 } })
+  const v = airView({ base: 'http://x', id, WS })
+  v.onmessage = ({ data }) => seen.push(data)
+  await wait()
+  assert.deepEqual(seen.map(x => x.views), [{ a: 1, b: 1 }])
+  h.postMessage({ kind: 'state', on: 'a', views: { a: 2 } }); h.postMessage({ kind: 'state', on: 'b', views: { b: 2 } }); h.postMessage({ kind: 'state', on: 'b', views: { a: 3 } })
+  await wait(); assert.equal(seen.length, 1)
+  h.pump(Date.now() + 300); await wait()
+  assert.deepEqual([seen.length, seen[1].on, seen[1].views], [2, 'b', { a: 3, b: 2 }])
+  h.close(); v.close()
+})
+
+test('시계가 한 시간 다른 컴퓨터에서도 남은 시간이 같음', async () => {
+  const { WS } = wired(); const seen = []
+  const h = airHost({ base: 'http://x', id, key, pic: async () => null, WS })
+  const end = Date.now() + 60000
+  h.onmessage = () => h.postMessage({ kind: 'state', on: 'a', views: { a: { endsAt: end } } })
+  await wait()
+  const v = airView({ base: 'http://x', id, WS, now: () => Date.now() + 3600000 })
+  v.onmessage = ({ data }) => seen.push(data)
+  await wait()
+  assert.ok(Math.abs(seen[0].views.a.endsAt - (end + 3600000)) < 100)
+  h.close(); v.close()
+})
+
+test('그림은 나누어 보내고 다시 붙임', async () => {
+  const { WS } = wired(); const url = 'data:image/webp;base64,' + 'A'.repeat(900000)
+  const h = airHost({ base: 'http://x', id, key, pic: async () => url, WS })
+  const got = []
+  const v = airView({ base: 'http://x', id, WS, got: (...a) => got.push(a) })
+  await wait(); v.ask('p0123456789abcdef'); await wait(40)
+  assert.equal(got[0]?.[0], 'p0123456789abcdef'); assert.equal(got[0][1], url)
+  h.close(); v.close()
+})
+
+test('여러 길을 하나처럼', () => {
+  const [a, b] = [{ sent: [], postMessage(m) { this.sent.push(m) } }, { sent: [], postMessage(m) { this.sent.push(m) } }]
+  const c = join(a, null); c.add(b); const got = []; c.onmessage = e => got.push(e)
+  c.postMessage(1); a.onmessage(2); b.onmessage(3)
+  assert.deepEqual([a.sent, b.sent, got], [[1], [1], [2, 3]])
+})

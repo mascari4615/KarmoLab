@@ -67,6 +67,8 @@ export function createRoom({ defs, storage, channel = null, role = 'host' }) {
     get: () => state,
     sub(f) { subs.add(f); return () => subs.delete(f) },
     set(patch) { state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }; changed() },
+    /** 밀린 전달을 바로. 숨은 탭에서는 타이머가 1초에 한 번으로 느려져 0.1초마다 밖에서 불러 줌 */
+    pump() { if (sendT) { clearTimeout(sendT); send() } },
     /** 이 창에서는 더 진행하지 않음. 저장도 전달도 멈춤 */
     rest() { idle = true },
     /** 방송 화면에게 말하듯 다른 진행 창에 한마디 */
