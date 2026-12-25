@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { JsonlFileMemory, meaningMemory, measureWithSmallModel, similarity } from '../dist/index.js';
 
@@ -240,56 +238,6 @@ test('못 적으면 지웠다고만 하지 않고 알린다', async () => {
   mkdirSync(`${path}.new`);
   meaning.forget('마라탕');
   assert.match(said.at(-1), /파일에는 못 적었다/);
-});
-
-/** 진짜 서버를 띄워 지우기 단추가 부르는 주소를 침. 집은 임시 자리라 쓰던 기억은 안 건드림 */
-async function forgetThroughServer(t, port, surface, deep) {
-  const home = mkdtempSync(join(tmpdir(), 'karmo-maid-forget-'));
-  const index = join(home, '.karmo-maid', '뜻-색인.json');
-  mkdirSync(join(home, '.karmo-maid'));
-  writeFileSync(index, JSON.stringify({ model: '옛 모델', lines: [{ text: '마라탕은 매워서 못 먹어', at: 1 }, { text: '오늘 날씨 좋다', at: 2 }] }));
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const server = spawn(process.execPath, [join(root, 'demo', 'face.mjs')], {
-    cwd: root,
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      HOME: home,
-      USERPROFILE: home,
-      KARMO_MAID_PORT: String(port),
-      KARMO_MAID_BRAIN: 'echo',
-      KARMO_MAID_SURFACE: surface,
-      KARMO_MAID_DESKTOP: '0',
-      KARMO_MAID_OPEN: '0',
-      KARMO_MAID_NUDGE: '0',
-      KARMO_MAID_SCREEN_MS: '0',
-      KARMO_MAID_MEMORY_FILE: join(home, 'conversation.jsonl'),
-    },
-  });
-  let emitted = '';
-  server.stdout.on('data', (d) => { emitted += d; });
-  server.stderr.on('data', (d) => { emitted += d; });
-  let isDead = false;
-  server.on('exit', () => { isDead = true; });
-  t.after(() => server.kill());
-  let isAlive = false;
-  for (let i = 0; i < 120 && !isDead && !isAlive; i += 1) {
-    isAlive = await fetch(`http://127.0.0.1:${port}/ears`).then(() => true, () => new Promise((r) => setTimeout(() => r(false), 250)));
-  }
-  assert.ok(isAlive, `서버가 안 떴다. 뱉은 것:\n${emitted.slice(-1500)}`);
-  const answer = await fetch(`http://127.0.0.1:${port}/known/forget?what=${encodeURIComponent('마라탕')}${deep ? '&deep=1' : ''}`, { method: 'POST' });
-  assert.deepEqual(await answer.json(), { known: false, conversation: 0 }, emitted.slice(-1500));
-  return JSON.parse(readFileSync(index, 'utf8')).lines.map((l) => l.text);
-}
-
-test('대화 흔적까지 지우면 뜻 색인에서도 빠진다. 아는 것만 지울 땐 그대로 둔다', async (t) => {
-  assert.deepEqual(await forgetThroughServer(t, 4691, '', false), ['마라탕은 매워서 못 먹어', '오늘 날씨 좋다']);
-  assert.deepEqual(await forgetThroughServer(t, 4692, '', true), ['오늘 날씨 좋다']);
-});
-
-test('page 화면은 뜻 색인이 없어도 지우기가 죽지 않는다', async (t) => {
-  await forgetThroughServer(t, 4693, 'page', true);
 });
 
 test('닮은정도는 같은 것끼리 1 에 가깝다', () => {

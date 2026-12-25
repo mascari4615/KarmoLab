@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 
 import type { MemoryEntry } from '../types';
+import { matches } from './matches';
 
 /**
  * 뜻으로 찾는 기억. **낱말이 안 겹쳐도 찾는다.**
@@ -117,7 +118,7 @@ export class meaningMemory {
   private readonly log: (message: string) => void;
   private storing = false;
   /** store 가 도는 사이에 지운 낱말. 이미 떠 온 줄이 뒤늦게 담기는 것을 막음 */
-  private forgotten: string[] = [];
+  private forgotten: ((text: string) => boolean)[] = [];
 
   constructor(private readonly options: MeaningMemoryOptions) {
     this.max = options.max ?? 2000;
@@ -175,10 +176,9 @@ export class meaningMemory {
    * 대화에서만 지우면 여기 남은 사본이 다시 떠오름
    */
   forget(keyword: string): number {
-    const needle = keyword.trim().toLowerCase();
-    if (needle === '') return 0;
-    if (this.storing) this.forgotten.push(needle);
-    const kept = this.stored.filter((line) => line.text.toLowerCase().includes(needle) === false);
+    const hit = matches(keyword);
+    if (this.storing) this.forgotten.push(hit);
+    const kept = this.stored.filter((line) => hit(line.text) === false);
     const removed = this.stored.length - kept.length;
     if (removed === 0) return 0;
     this.stored.splice(0, this.stored.length, ...kept);
@@ -188,8 +188,7 @@ export class meaningMemory {
   }
 
   private wasForgotten(text: string): boolean {
-    const lower = text.toLowerCase();
-    return this.forgotten.some((needle) => lower.includes(needle));
+    return this.forgotten.some((hit) => hit(text));
   }
 
   /** 이미 담긴 말인가. */

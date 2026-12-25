@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname } from 'node:path';
 
 import type { Memory, MemoryEntry } from '../types';
+import { matches } from './matches';
 
 /**
  * 파일에 한 줄씩 쌓는 기억. 프로세스를 껐다 켜도 이어진다.
@@ -53,10 +54,9 @@ export class JsonlFileMemory implements Memory {
    * 일이 보여주듯, 지우는 길은 나중에 만들면 늦다.
    */
   forget(keyword: string): number {
-    const needle = keyword.trim().toLowerCase();
-    if (needle === '') return 0;
+    const hit = matches(keyword);
     const all = this.load();
-    const kept = all.filter((e) => e.text.toLowerCase().includes(needle) === false);
+    const kept = all.filter((e) => hit(e.text) === false);
     const removed = all.length - kept.length;
     if (removed === 0) return 0;
     mkdirSync(dirname(this.path), { recursive: true });
