@@ -52,14 +52,29 @@ test('자리, 크기, 잦기 한도', async () => {
   let t = 0
   const a = room({ now: () => t }); const h = await seat(a)
   const vs = Array.from({ length: MAX_VIEWS }, sock); vs.forEach(v => a.join(v, 'view'))
-  assert.equal(a.admits('view'), false)
-  await a.message(vs[0], 'x'.repeat(3000)); assert.equal(vs[0].shut[0], 1008)
-  assert.equal(a.admits('view'), true)
+  const more = sock(); a.join(more, 'view'); assert.equal(vs[0].shut[0], 4003); assert.equal(a.views.length, MAX_VIEWS)
+  await a.message(vs[1], 'x'.repeat(3000)); assert.equal(vs[1].shut[0], 1008)
   // 1초에 네 번은 끝없이 됨
   for (let i = 0; i < 400; i++) { t += 250; await a.message(h, '{}') }
   assert.equal(h.shut, null)
   for (let i = 0; i < 70; i++) await a.message(h, '{}')
   assert.equal(h.shut[0], 1008)
+})
+
+test('열쇠를 안 보이는 연결이 쌓여도 진짜 진행은 들어옴', async () => {
+  const a = room(); const idle = Array.from({ length: 9 }, sock); idle.forEach(x => a.join(x, 'new'))
+  assert.equal(a.host, undefined); assert.equal(a.host ?? (await seat(a)), a.host); assert.equal(idle[0].shut[0], 4003)
+})
+
+test('방이 잠든 사이 나간 방송 화면도 셈', () => {
+  const h = sock(); const a = room({ seats: [[h, 'host']] }); a.leave(sock(), 'view')
+  assert.deepEqual(h.got, [{ kind: 'views', n: 0 }])
+})
+
+test('방송 화면이 hello 를 쏟아도 진행에게 안 감', async () => {
+  const a = room(); const h = await seat(a); const v = sock(); a.join(v, 'view'); const n = h.got.length
+  for (let i = 0; i < 50; i++) await a.message(v, '{"kind":"hello"}')
+  assert.equal(h.got.length, n)
 })
 
 test('그림 번호가 아닌 것은 진행에게 가지 않음', async () => {
@@ -132,7 +147,7 @@ test('끊겼다 이어도 시각은 그대로, 진행 쪽 표시는 꺼짐', asy
   let lag = 0
   const v = airView({ base: 'http://x', id, WS, later: f => setTimeout(f, 0), now: () => Date.now() + 500 + lag })
   v.onmessage = ({ data }) => at.push(data.views.a.at)
-  await wait(); lag = 60; all[1].srv.close(1006, ''); await wait(400)
+  await wait(); lag = 60; all[1].srv.close(1006, ''); await wait(560); h.pump(); await wait()
   assert.equal(at.length, 2); assert.equal(at[0], at[1])
   all[0].srv.close(1006, ''); await wait(); assert.equal(seen.at(-1), 0)
   h.close(); v.close()

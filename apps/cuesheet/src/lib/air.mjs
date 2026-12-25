@@ -3,7 +3,7 @@
 const GAP = 250       // 보내는 간격
 const PING = 25000
 const PART = 400000   // 그림을 나누는 크기 (글자 수)
-const PIC_GAP = 125   // 그림 조각 사이. 서버 한도 (1초 15개) 아래로, 방송 송출과 회선을 나눠 쓰게
+const PIC_GAP = 90    // 그림 조각 사이. 서버 한도 (1초 15개) 아래로, 방송 송출과 회선을 나눠 쓰게
 const FULL = 500000   // 아직 못 나간 것이 이만큼이면 쉼
 
 /** 시각으로 읽을 수. 2020년에서 2100년 사이의 밀리초 */
@@ -21,7 +21,7 @@ function line(url, { open, message, stop = () => {}, down = () => {}, WS = globa
     const me = ws
     ws.onopen = () => { heard = Date.now(); asked = 0; open(me) }
     ws.onmessage = ({ data }) => { if (me !== ws) return; heard = Date.now(); tries = 0; if (data !== 'pong') { let m; try { m = JSON.parse(data) } catch { return } message(m) } }
-    ws.onclose = e => { if (me !== ws || dead) return; ws = null; down(); if (e.code === 4001 || e.reason === 'not yours') { dead = true; stop(); return } t = later(go, Math.min(20000, 500 * 2 ** tries++) * (.7 + Math.random() * .6)) }
+    ws.onclose = e => { if (me !== ws || dead) return; ws = null; down(); if (e.code === 4001 || e.reason === 'not yours') { dead = true; stop(); return } t = later(go, (e.code === 4003 ? 20000 : Math.min(20000, 500 * 2 ** tries++)) * (.7 + Math.random() * .6)) }
   }
   go()
   return {
@@ -41,8 +41,7 @@ const at = (base, id, as) => `${base.replace(/^http/, 'ws')}/api/air?r=${id}&as=
 
 /** 진행 쪽. pic(id) 는 그림의 data 주소 */
 export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
-  let n = 0, next = null, last = 0, picAt = 0, parts = [], busy = false
-  const want = new Set()
+  let n = 0, next = null, last = 0, picAt = 0, parts = [], busy = false, hail = false, hailAt = 0, want = new Set()
   const c = {
     onmessage: null,
     get views() { return n },
@@ -53,10 +52,12 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
     pump(now = Date.now()) {
       wire.beat(now)
       if (!n) { next = null; parts = []; want.clear(); return }
+      // 방송 화면이 여럿 드나들어도 통째로 보내는 것은 0.5초에 한 번
+      if (hail && now - hailAt >= 500) { hail = false; hailAt = now; next = null; last = 0; c.onmessage?.({ data: { kind: 'hello' } }) }
       if (wire.full) return
       if (next && now - last >= GAP && wire.send({ ...next, at: now })) { next = null; last = now }
-      if (now - picAt < PIC_GAP) return
-      if (parts.length) { picAt = now; wire.send(parts.shift()) } else if (want.size && !busy) cut()
+      if (parts.length && now - picAt >= PIC_GAP) { picAt = now; wire.send(parts.shift()) }
+      if (!parts.length && want.size && !busy) cut()
     },
     close() { wire.close(); n = 0; seen(0) },
   }
@@ -77,8 +78,9 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
     down: () => { n = 0; seen(0) },
     message(m) {
       if (m.kind === 'views') { n = m.n; seen(n) }
-      if (m.kind === 'hello') { next = null; last = 0; c.onmessage?.({ data: m }) }
-      if (m.kind === 'pics') for (const x of m.ids) if (!parts.some(p => p.id === x)) want.add(x)
+      if (m.kind === 'hello') { hail = true; c.pump() }
+      // 늦게 달라고 한 것이 지금 화면의 그림이라 먼저
+      if (m.kind === 'pics') want = new Set([...m.ids.filter(x => !parts.some(p => p.id === x)), ...want])
     },
   })
   return c

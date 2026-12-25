@@ -4,13 +4,15 @@
  *
  * 진행 -> {t:'host', key}  첫마디. 열쇠를 간 것이 방 번호와 같아야 진행으로 인정
  *      -> 그 밖의 글       방송 화면 모두에게 그대로
- * 방송 -> {kind:'hello'}, {kind:'pics', ids}  진행에게. 처음부터 다시, 그림 주기
+ * 방송 -> {kind:'pics', ids}  진행에게. 그림 주기. 다른 말은 버림
  * 진행 <- {kind:'views', n}  방송 화면 수. 0 이면 진행 화면이 보내기를 멈춤
+ *      <- {kind:'hello'}     방송 화면이 새로 왔으니 처음부터 다시
  */
 export const MAX_VIEWS = 12
 export const MAX_HOST = 600000
 export const MAX_VIEW = 2000
 export const MAX_PICS = 64
+const MAX_NEW = 4
 const RATE = { host: [60, 15], view: [80, 10] } // 한꺼번에, 1초에
 
 export class Air {
@@ -23,16 +25,18 @@ export class Air {
 
   get views() { return [...this.seats].filter(([, r]) => r === 'view').map(([ws]) => ws) }
   get host() { return [...this.seats].find(([, r]) => r === 'host')?.[0] }
-  admits(role) { return role === 'view' ? this.views.length < MAX_VIEWS : [...this.seats.values()].filter(r => r === 'new').length < 4 }
 
   /** 진행은 첫마디로 열쇠를 보일 때까지 new */
   join(ws, role) {
+    // 자리가 차면 가장 오래된 쪽을 내보냄. 새로 온 쪽을 막으면 끊긴 줄 모르는 옛 연결이 자리를 차지함
+    const same = [...this.seats].filter(([, r]) => r === role)
+    if (same.length >= (role === 'view' ? MAX_VIEWS : MAX_NEW)) this.kick(same[0][0], 4003, 'full')
     this.seats.set(ws, role)
     if (role === 'view') this.count(true)
   }
 
-  leave(ws) {
-    const role = this.seats.get(ws)
+  /** role: 방이 잠든 사이 나간 연결은 자리에 없어 밖에서 알려 줌 */
+  leave(ws, role = this.seats.get(ws)) {
     this.seats.delete(ws)
     this.left.delete(ws)
     if (role === 'view') this.count()
@@ -68,7 +72,6 @@ export class Air {
     }
     const h = this.host
     if (!h) return
-    if (m?.kind === 'hello') send(h, '{"kind":"hello"}')
     if (m?.kind === 'pics' && Array.isArray(m.ids)) { const ids = m.ids.slice(0, MAX_PICS).filter(x => /^p[0-9a-f]{16}$/.test(x)); if (ids.length) send(h, JSON.stringify({ kind: 'pics', ids })) }
   }
 

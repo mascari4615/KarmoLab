@@ -59,6 +59,13 @@ async function feedOn(make) {
   channel.add(feed.line)
   return feed.id
 }
+/** 새 주소로. 방송에 비친 옛 주소로는 더 볼 수 없음 */
+function feedNew() {
+  if (feed.line) { channel.drop(feed.line); feed.line.close(); feed.line = null }
+  feed.key = newKey()
+  may(() => { localStorage['cue.air'] = feed.key })
+  return feedOn(true)
+}
 let more = [null, []]
 const chat = createChat(t => { const { sift: on, bad } = room.get().look; if (more[0] !== bad) more = [bad, extra(bad)]; return on === false ? t : sift(t, more[1]) })
 // 진짜 채팅이 이어지면 연습 채팅은 꺼짐. 섞이면 방송 중 결과가 틀림
@@ -305,6 +312,8 @@ function Cast({ s, id, d }) {
   const look = p => room.set({ look: { ...room.get().look, ...p } })
   const cam = s.look.cam
   const [done, setDone] = useState(false)
+  const [renew, setRenew] = useState(false)
+  useEffect(() => { if (!renew) return; const t = setTimeout(() => setRenew(false), 5000); return () => clearTimeout(t) }, [renew])
   const [, up] = useState(0)
   useEffect(() => { const f = () => up(x => x + 1); feed.subs.add(f); return () => feed.subs.delete(f) }, [])
   // 주소가 보이는 순간 이음. 오른쪽 단추로 복사하거나 새 탭으로 열어도 이어져 있게
@@ -324,7 +333,8 @@ function Cast({ s, id, d }) {
     ${!d?.clear && html`<${Opt} o=${{ label: '배경', v: bg, seg: [['', '있음'], ['clear', '없음'], ['green', '초록']], on: setBg }} />`}
     <${Opt} o=${{ label: '도구를 바꾸면', v: only, seg: [[false, '따라감'], [true, '그대로']], on: setOnly }} />
     <${Opt} o=${{ label: '잠깐 가리기 (B)', v: s.look.off, on: off => look({ off }) }} />
-    ${!byHash() && feed.id && html`<div class="opt"><span>OBS 소스 ${box.join(' x ')}</span><i class=${feed.n ? 'on' : ''}>${feed.n ? '연결됨' : ''}</i><a class="wide" href=${obs} draggable="true" onDragStart=${drag} onClick=${copy}>${done ? '복사됨' : '주소 복사'}</a></div>`}
+    ${!byHash() && feed.id && html`<div class="opt obs"><span>OBS ${box.join(' x ')}</span><i class=${feed.n ? 'on' : ''}>${feed.n ? '연결됨' : ''}</i>
+      ${renew ? html`<button type="button" class="wide" onClick=${() => { setRenew(false); feedNew().then(() => up(x => x + 1)) }}>옛 주소 끊기</button>` : html`<${IcBtn} n="refresh" tip="새 주소로 바꾸기" on=${() => setRenew(true)} /><a class="wide" href=${obs} draggable="true" onDragStart=${drag} onClick=${copy}>${done ? '복사됨' : '주소 복사'}</a>`}</div>`}
     <div class="opt">${!byHash() && html`<button type="button" class="wide" onClick=${() => open(url, 'cue' + url.replace(/\W/g, ''), SIZE[at])}><${Icon} n="live" />창으로 열기</button>`}
       <button type="button" class="wide" onClick=${() => savePic(d.Stage, room.view(id), { name: byId[id].name, plate: clear ? 'clear' : 'solid', cam, ...(at === 'mini' ? { mini: true } : at === 'band' ? { line: d.line, room: s, w: 1920, h: 192 } : {}) })}><${Icon} n="image" />이미지로 저장</button></div>
   </div>`

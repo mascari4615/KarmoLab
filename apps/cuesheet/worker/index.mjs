@@ -24,7 +24,6 @@ export class AirRoom extends DurableObject {
     const id = q.get('r')
     const role = q.get('as') === 'host' ? 'new' : 'view'
     const air = this.air(id)
-    if (!air.admits(role)) return new Response('full', { status: 503 })
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment({ id, role })
@@ -41,7 +40,7 @@ export class AirRoom extends DurableObject {
 
   webSocketClose(ws) { this.gone(ws) }
   webSocketError(ws) { this.gone(ws) }
-  gone(ws) { const at = ws.deserializeAttachment(); ws.serializeAttachment(null); if (at) this.air(at.id).leave(ws) }
+  gone(ws) { const at = ws.deserializeAttachment(); ws.serializeAttachment(null); if (at) this.air(at.id).leave(ws, at.role) }
 }
 
 export default {

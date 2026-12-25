@@ -40,7 +40,7 @@ export function farPics(ask) {
   return {
     async got(id, url) { if (!waits.has(id)) return; if (url) await putPics([[id, url]]); for (const ok of waits.get(id) ?? []) ok(picNow(id)); waits.delete(id) },
     /** 아직 못 받은 것을 다시 달라고 함 */
-    again() { for (const id of waits.keys()) ask(id) },
+    again() { for (const id of [...waits.keys()].reverse()) ask(id) },
   }
 }
 /** 그림 하나의 data 주소. 없으면 null */
