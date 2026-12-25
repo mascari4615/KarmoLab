@@ -1,11 +1,10 @@
 {
-  "note": "서비스 이름, 한 줄, 주소의 정본. mascari4615.com 첫 화면 (apps/site-router) 이 읽고, 런처와 같은지는 시험이 봄. mine: 본인만 쓰는 것, 평소에 숨김. unlisted: 검색에 안 올린 것. 비공개 앱과 심사 중인 KarmoGG 는 넣지 않음. 규칙은 memo changes/service-structure.md",
+  "note": "서비스 이름, 한 줄, 주소의 정본. mascari4615.com 첫 화면 (apps/site-router) 이 읽고, 런처와 같은지는 시험이 봄. mine: 본인만 쓰는 것, 평소에 숨김. 비공개 앱과 심사 중인 KarmoGG (그 안의 미래시 달력도) 는 넣지 않음. 규칙은 memo changes/service-structure.md",
   "services": [
     {"id": "wm", "name": "마녀: 귀찮아!", "line": "마녀 욘과 인형들의 생존 액션 게임", "url": "https://wm.mascari4615.com/", "folder": "apps/wm"},
     {"id": "karmolab", "name": "KarmoLab", "line": "손에 잡히는 도구들이 있는 작업실", "url": "https://lab.mascari4615.com/", "folder": "apps/karmolab"},
     {"id": "arcade", "name": "오락실", "line": "버튼 셋으로 하는 짧은 게임 열 가지", "url": "https://arcade.mascari4615.com/", "folder": "apps/arcade"},
     {"id": "cuesheet", "name": "큐시트", "line": "방송하면서 바로 쓰는 투표, 룰렛, 추첨", "url": "https://cuesheet.mascari4615.com/", "folder": "apps/cuesheet"},
-    {"id": "mirae", "name": "미래시 달력", "line": "블아, 엔필, 명방 일정을 한 곳에서", "url": "https://mirae.mascari4615.com/", "folder": "apps/mirae", "unlisted": true},
     {"id": "karmo-edit", "name": "KarmoEdit", "line": "이미지, 영상, 소리 편집 도구", "url": "https://edit.mascari4615.com/", "folder": "apps/karmo-edit"},
     {"id": "karmolab-bot", "name": "욘", "line": "디스코드 봇. 서버 결산, 음악, 미니게임", "url": "https://lab.mascari4615.com/bot/", "folder": "apps/discord-bots/apps/karmolab-bot"},
     {"id": "newyear", "name": "올해의 막차", "line": "새해 자정에 맞춰 트는 카운트다운", "url": "https://arrivederci.mascari4615.com/", "folder": "apps/newyear"},

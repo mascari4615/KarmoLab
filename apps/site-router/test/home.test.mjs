@@ -20,8 +20,8 @@ test('본인만 쓰는 서비스는 링크로 나가지 않는다', () => {
   assert.ok(!html.match(/name="description" content="[^"]*(KarmoDash|KarmoFiles)/));
 });
 
-test('심사 중인 KarmoGG 는 넣지 않는다', () => {
-  assert.doesNotMatch(html, /karmogg|maple\.mascari/i);
+test('심사 중인 KarmoGG 와 그 안의 미래시 달력은 넣지 않는다', () => {
+  assert.doesNotMatch(html, /karmogg|maple\.mascari|mirae|미래시/i);
 });
 
 test('쓰는 그림과 글꼴이 다 있다', () => {
