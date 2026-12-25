@@ -247,4 +247,6 @@ interface TierlistNamespace {
     ui: TlUiAPI;
     dnd: TlDndAPI;
     dialogs: TlDialogsAPI;
+    /** 다른 도구가 건넨 표 들이기 (`from-pack.ts`). 돌려주는 값 = 화면까지 새로 그렸는지 */
+    absorbPack: () => Promise<boolean>;
 }

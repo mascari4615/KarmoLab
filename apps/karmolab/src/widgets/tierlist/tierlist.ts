@@ -49,10 +49,9 @@ import { t } from '../../lib/i18n';
     'publish.js',
     'dialogs.js',
     'render.js',
-    'index.js',
-    // TASK-KL-190 ⑥. 표 우물, 내 표가 놓아 둔 표를 티어표로 들인다. 맨 뒤여야
-    // TL.state, TL.db 가 다 서 있다.
-    'from-pack.js'
+    // TASK-KL-190 ⑥. 표 우물, 내 표가 놓아 둔 표를 티어표로 들임. index.js 의 편집 탭이 부르므로 그 앞
+    'from-pack.js',
+    'index.js'
   ].map((f) => base + f)
 
   const p = loadSeq(files)
