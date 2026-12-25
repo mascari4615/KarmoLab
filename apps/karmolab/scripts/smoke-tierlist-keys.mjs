@@ -115,10 +115,23 @@ try {
     const img = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
     localStorage.setItem('karmolab_tierlist_pack', JSON.stringify({ title: '받은 표 시험', items: [{ name: '하나', img }, { name: '둘', img }] }));
   });
+  /* 기본 표의 답을 붙잡아 둠. 늦게 온 기본 표가 받은 표를 덮던 자리 */
+  let release;
+  const held = new Promise((done) => { release = done; });
+  await given.route('**/data/tierlists/*.json', async (route) => {
+    if (!route.request().url().endsWith('/index.json')) await held; // 목록까지 막으면 화면이 안 그려짐
+    await route.continue();
+  });
+  const givenShown = () => given.waitForFunction(() => window.Tierlist?.state?.currentList?.()?.title === '받은 표 시험'
+    && document.querySelectorAll('#page-tierlist .tl-item').length === 2, undefined, { timeout: WAIT }).then(() => true, () => false);
   await given.goto(`${BASE}/apps/karmolab/#tierlist`, { waitUntil: 'load', timeout: 60000 });
-  await given.waitForFunction(() => window.Tierlist?.state?.currentList?.()?.title === '받은 표 시험'
-    && document.querySelectorAll('#page-tierlist .tl-item').length === 2, undefined, { timeout: WAIT })
-    .catch(() => problems.push('다른 도구가 건넨 표가 티어표로 안 온다'));
+  if (!await givenShown()) problems.push('다른 도구가 건넨 표가 티어표로 안 온다');
+  const defaultList = given.waitForResponse((res) => /\/data\/tierlists\/(?!index\.json)[^/]+\.json$/.test(res.url()), { timeout: WAIT }).then((res) => res.finished()).then(() => true, () => false);
+  release();
+  if (!await defaultList) problems.push('기본 표의 답이 안 와서 덮는지 못 쟀다');
+  /* 답을 읽고 여는 데 걸리는 틈. 안 바뀌는 것이 판정이라 기다릴 상태가 없음 */
+  await given.waitForTimeout(500); // 재움-의도: 덮이지 않는 것을 봄
+  if (await given.evaluate(() => window.Tierlist.state.isPublishedMode()) || !await givenShown()) problems.push('늦게 온 기본 표가 받은 표를 덮는다');
 } finally {
   await browser.close();
   server.close();

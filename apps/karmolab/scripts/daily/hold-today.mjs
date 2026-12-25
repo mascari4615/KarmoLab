@@ -3,7 +3,7 @@
  *
  *   node scripts/daily/hold-today.mjs <나갈 표 폴더> <지금 나가 있는 표 폴더의 주소>
  *
- * 왜 있나: 정답은 표 전체로 고른다 (`daily-engine.ts`). 항목이 하나만 늘어도 그날 정답이 바뀌는데
+ * 왜 있나: 문제는 표 전체에서 나온다 (`daily-engine.ts`). 오늘 정답이 빠지거나 속성 하나만 고쳐도 그날 문제가 바뀌는데
  * 표를 언제 받을지도, 그 표가 언제 나갈지도 정할 수 없음 (예약은 늦고, 받은 커밋은 배포를 안 부름)
  *
  * 왜 받을 때가 아니라 배포할 때인가: 받은 날에 적용 시작일을 적어 두면 그날을 넘겨 나간 표가 또 낮에
@@ -17,6 +17,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { kstDayKey } from './lib-table.mjs';
 
 /**
  * 이 단계부터 사이트에 나갈 때까지 날이 바뀔 수 있음. 실측 최대 53초 (2026-12-24, 배포 60번)
@@ -24,10 +25,8 @@ import { fileURLToPath } from 'node:url';
  */
 const DEPLOY_MARGIN_MS = 10 * 60 * 1000;
 
-const kstDayKey = (ms) => new Date(ms + 9 * 3600 * 1000).toISOString().slice(0, 10);
-
 /** 문제를 정하는 것만 견줌. 받은 날짜 (`fetchedAt`) 는 매주 바뀌지만 정답과 무관 */
-const sameTable = (a, b) => JSON.stringify([a.fields, a.items]) === JSON.stringify([b.fields, b.items]);
+const sameTable = (a, b) => JSON.stringify([a.fields, a.items, a.order]) === JSON.stringify([b.fields, b.items, b.order]);
 
 /** 나갈 표 `next` 에, 지금 나가 있는 표 `live` 가 오늘까지 보여 줄 것을 이어 붙임 */
 export function holdTable(next, live, now) {
