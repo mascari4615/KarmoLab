@@ -3,7 +3,8 @@ import { stamp, ms, DAY } from '../../core/time.mjs';
 import { lines } from '../../core/notice.mjs';
 const API = 'https://web-news.gryphline.com/api/bulletin',
   Q = 'lang=ko-kr&code=arknights_endfield_official',
-  PAGE = 'https://endfield.gryphline.com/ko-kr/news';
+  PAGE = 'https://endfield.gryphline.com/ko-kr/news',
+  SMALLER = '?x-oss-process=image/resize,w_640/format,webp'; // 표지 원본은 장마다 2MB 안팎
 const at = (s) => stamp(s, '+08:00'),
   DATE = String.raw`\d{4}/\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}`;
 const LABEL =
@@ -74,6 +75,10 @@ export default {
       list.push(...L);
       if (L.length < 20) break;
     }
+    // 표지: 버전은 그 공지의 것, 나머지는 제목에 그 이름이 든 가장 새 공지의 것
+    const cover = (x) => (/^https:\/\/web-static\.hg-cdn\.com\/[\w/]+\.(?:jpg|png)$/i.test(x?.cover) ? x.cover + SMALLER : undefined),
+      about = (name) =>
+        cover(list.filter((x) => x.cover && x.title.includes(`「${name}」`)).sort((a, b) => b.displayTime - a.displayTime)[0]);
     const versions = [];
     for (const x of list
       .filter((x) => /버전 업데이트 설명$/.test(x.title))
@@ -90,7 +95,7 @@ export default {
         unread.push({ id: `version:${x.cid}`, text: `점검 시간을 못 찾음: ${x.title}`, src });
         continue;
       }
-      versions.push({ cid: x.cid, L, src, name: /「([^」]+)」/.exec(x.title)?.[1] ?? '새 버전', start });
+      versions.push({ cid: x.cid, art: cover(x), L, src, name: /「([^」]+)」/.exec(x.title)?.[1] ?? '새 버전', start });
     }
     if (!versions.length) throw new Error('버전 공지를 하나도 못 찾음');
     versions.sort((a, b) => (a.start < b.start ? -1 : 1));
@@ -100,6 +105,7 @@ export default {
       names: [v.name],
       start: v.start,
       end: null,
+      art: v.art,
       src: v.src,
     }));
     const seen = new Set();
@@ -161,6 +167,7 @@ export default {
             : [h.name],
           ...(pickup && !who.length && { miss: `${h.name} 의 대상` }),
           ...p,
+          art: about(h.name),
           src: v.src,
         });
       });

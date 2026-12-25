@@ -2,7 +2,9 @@
 import { epoch, day, diff, DAY } from '../../core/time.mjs';
 import { lines } from '../../core/notice.mjs';
 const TABLE = 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/master',
-  NEWS = 'https://ak.hypergryph.com';
+  NEWS = 'https://ak.hypergryph.com',
+  PIC = 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsAssets2/cn/assets/dyn/arts/charportraits',
+  SMALLER = '?x-oss-process=image/resize,w_640/format,webp'; // 배너 원본은 장마다 400KB 안팎
 const STORY = /(side|sre|mini|mainss)$/,
   SMALL = /^(ARCADE|ACT_DP|ARK_HUB|ACT_FOOTBALL)$/,
   POOL = ['SINGLE', 'LIMITED', 'LINKAGE'];
@@ -33,10 +35,12 @@ export default {
       };
     const idOf = {};
     for (const [k, c] of Object.entries(T.cn.chars)) if (k.startsWith('char_')) idOf[c.name] = k;
-    const oper = (id, zh) =>
-      T.kr.chars[id]
+    const oper = (id, zh) => ({
+      ...(T.kr.chars[id]
         ? { text: T.kr.chars[id].name }
-        : { text: T.cn.chars[id]?.appellation || zh || T.cn.chars[id]?.name, orig: zh ?? T.cn.chars[id]?.name, temp: true };
+        : { text: T.cn.chars[id]?.appellation || zh || T.cn.chars[id]?.name, orig: zh ?? T.cn.chars[id]?.name, temp: true }),
+      img: id && `${PIC}/${id}_1.png`,
+    });
     const big = (k, a) => a.hasStage && a.endTime < 4e9 && !SMALL.test(a.type) && !/fun$/.test(k);
     // 이벤트 이름: 한국 표, 재개방이면 처음 열렸을 때의 한국 이름, 그것도 없으면 원문
     const title = (k) => {
@@ -56,6 +60,7 @@ export default {
           names: [title(k)],
           start: date(a.startTime),
           end: epoch(a.endTime),
+          art: art[k],
         }));
 
     const crises = (s) =>
@@ -66,6 +71,7 @@ export default {
         names: [T.kr.crisis[k] ? { text: T.kr.crisis[k].name } : { text: c.name, orig: c.name, temp: true }],
         start: date(c.startTs),
         end: epoch(c.endTs),
+        art: art[k],
       }));
 
     // 중국 픽업의 대상: 풀이 열리기 전 20일 안에 올라온 공지에서 풀 이름 아래 첫 여섯 별 줄
@@ -104,6 +110,29 @@ export default {
       }
     } catch (e) {
       unread.push({ id: 'news', text: `중국 공지를 못 읽음. 새 픽업의 대상이 빔: ${e.message}`, net: e.net });
+    }
+    // 이벤트 배너: 중국 예고 공지의 첫 그림. 못 찾으면 그림 없이 냄
+    const art = {};
+    try {
+      for (const [k, a] of [...Object.entries(T.cn.acts).filter(([k, a]) => big(k, a)), ...Object.entries(T.cn.crisis)]) {
+        const at = a.startTime ?? a.startTs;
+        if (at * 1000 < now - 230 * DAY) continue;
+        // 제목에 이름이 있는 공지, 없으면 (축제 공지에 묶여 나옴) 글 안에 이름이 있는 활동 예고
+        const near = list.filter((x) => at - x.displayTime > 0 && at - x.displayTime < 20 * 86400),
+          name = a.name.replace('·复刻', '').trim(),
+          read = async (x) => (x ? await get.text(`${NEWS}/news/${x.cid}`) : '');
+        let body = await read(near.find((x) => x.title.includes(`「${name.split(' ').at(-1)}」`)));
+        for (const x of body ? [] : near.filter((x) => /^\[活动预告\]/.test(x.title))) {
+          const t = await read(x);
+          if (!t.includes(name)) continue;
+          body = t;
+          break;
+        }
+        const src = /<img[^>]+src=\\?"(https:\/\/web\.hycdn\.cn\/upload\/image\/[\w/]+\.(?:jpg|png))/i.exec(body)?.[1];
+        if (src) art[k] = src + SMALLER;
+      }
+    } catch {
+      // 그림은 없어도 되는 것. 공지가 막힌 일은 위에서 이미 알림
     }
     const names = (p) => {
       const again = T.cn.pools.some((q) => q.gachaPoolName === p.gachaPoolName && q.openTime < p.openTime); // 같은 이름으로 전에 연 적이 있으면 복각

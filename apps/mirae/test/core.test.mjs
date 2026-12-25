@@ -13,6 +13,7 @@ import { refuse, quiet } from '../core/guard.mjs';
 import { keep, text } from '../core/records.mjs';
 import { byHand, receive, show } from '../core/build.mjs';
 import { due, letter } from '../core/alert.mjs';
+import { pics } from '../core/pics.mjs';
 import { tell } from '../tell.mjs';
 import { games, holidays } from '../run.mjs';
 const TOKENS = new URL('../../maple-room/public/css/tokens.css', import.meta.url);
@@ -493,6 +494,28 @@ test('옛 주소의 첫 장은 KarmoGG 로 넘기고 자료는 그대로 둔다'
     rules,
     ['/', '/index.html'].map((p) => `${p} https://karmogg.mascari4615.com/mirae 302`),
   );
+});
+test('그림: 있는 후보를 앞에서부터 고르고, 못 받아도 일정은 그대로, 접속이 안 되면 떠 있던 것을 둠', async () => {
+  const u = (n) => `https://x/${n}.png`,
+    names = [{ text: '가', img: [u('no'), u('face')] }, { text: '나', img: u('down') }, { text: '다' }],
+    games = { g: { items: [{ ...x('a', '2027-01-20'), names, art: u('live'), logo: [u('no')] }] } },
+    asked = [];
+  await pics(games, { games: { g: { items: [{ names: [], art: u('live') }] } } }, async (v) => {
+    asked.push(v);
+    return v === u('down') || v === u('live') ? null : v === u('face');
+  });
+  const [got] = games.g.items;
+  assert.deepEqual(got.names, [{ text: '가', img: u('face') }, { text: '나' }, { text: '다' }]);
+  assert.deepEqual([got.art, 'logo' in got, got.start], [u('live'), false, '2027-01-20']);
+  assert.deepEqual(asked.sort(), [u('no'), u('face'), u('down'), u('live')].sort());
+  assert.ok(Array.isArray(names[0].img), '기록과 같이 쓰는 이름은 안 바꿈');
+});
+test('그림 주소는 https 만, 목록에서 밀려난 공지의 배너는 기록의 것을 씀', () => {
+  const now = Date.parse('2027-01-10T20:00+09:00'),
+    one = (more) => ({ items: [x('a', '2027-01-05', '2027-01-25', more), x('b', '2027-01-20')] });
+  assert.throws(() => check(one({ art: 'http://x/a.png' }), now), /https/);
+  const old = receive({}, one({ art: 'https://x/a.png' }), null, now);
+  assert.equal(receive({}, one(), old, now).items[0].art, 'https://x/a.png');
 });
 test('게임 색은 화면 (KarmoGG) 이 가진 색과 같다', { skip: !fs.existsSync(TOKENS) }, () => {
   const has = [...fs.readFileSync(TOKENS, 'utf8').matchAll(/^\[data-tone=(\w+)\]/gm)].map((m) => m[1]);

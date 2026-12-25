@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { receive, show } from './core/build.mjs';
+import { pics } from './core/pics.mjs';
 import { text } from './core/records.mjs';
 import { letter } from './core/alert.mjs';
 import { day, ms } from './core/time.mjs';
@@ -106,7 +107,9 @@ if (path.basename(process.argv[1] ?? '') === 'run.mjs') {
     dist = new URL('./dist/', import.meta.url),
     accept = (process.env.ACCEPT ?? '').split(/[ ,;]+/).filter(Boolean),
     live = await standing(now),
-    { data, changed, log } = await run({ get: getter(), live, now, accept });
+    get = getter(),
+    { data, changed, log } = await run({ get, live, now, accept });
+  log.push(await pics(data.games, live, get.image));
   data.rest = await holidays(now);
   const said = letter(data, data.told ? ms(data.told) : 0, now, SCREEN);
   if (!said) data.told = data.at; // 보낼 것이 있으면 tell.mjs 가 보낸 뒤에 적음

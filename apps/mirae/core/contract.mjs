@@ -19,6 +19,7 @@
 //   label      종류 안의 갈래. 요일과 등록 차례를 갈래마다 따로 셈
 //   names      이름들. 글자 하나거나 { text, short, limited, again, temp, orig }
 //                short 칸에 쓸 짧은 이름. limited 한정. again 이 true 면 복각, false 면 신규, 없으면 모름
+//                img 얼굴 그림의 주소. 여럿이면 앞에서부터 있는 것
 //                temp 공식 한국 이름이 아직 없음. orig 원래 이름 (hand.mjs 의 names 가 이것으로 찾음)
 //   start, end '2027-01-05' 나 '2027-01-05T11:00+09:00'. 시각을 모르면 날짜만. 끝을 모르면 null
 //   endText    끝이 날짜가 아닐 때의 글
@@ -27,6 +28,7 @@
 //   miss       이름을 못 찾았을 때 무엇의 이름인지. 알림이 감
 //   guess      공식이 아닌 근거. 이것이 있으면 확정이 아니라 예측으로 나감
 //   src        근거가 된 글의 주소
+//   art, logo  배너 그림과 그 위에 얹을 로고의 주소. 여럿이면 앞에서부터 있는 것 (core/pics.mjs)
 //
 // unread: 못 읽은 줄 [{ id, text, src, net }]. 그대로 알림이 됨. net 이면 하루 지나도 그대로일 때만
 import { isTime, ms, DAY } from './time.mjs';
@@ -54,6 +56,8 @@ export function check(got, now) {
         if (seen.has(x.id)) throw new Error(`id 가 겹침: ${at}`);
         seen.add(x.id);
         if (!isTime(x.start) || (x.end && !isTime(x.end))) throw new Error(`시간대 없는 시각: ${at} ${x.start} ${x.end}`);
+        for (const u of [x.art, x.logo, ...x.names.map((n) => n.img)].flat())
+          if (u && !u.startsWith('https://')) throw new Error(`그림 주소가 https 가 아님: ${at} ${u}`);
         if (x.src && !x.src.startsWith('https://')) throw new Error(`주소가 https 가 아님: ${at} ${x.src}`);
         const odd = !x.end
           ? null

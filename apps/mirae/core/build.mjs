@@ -16,6 +16,7 @@ function names(fresh, old, accept) {
       !x.names.length || (!accept && ((x.miss && !w.miss) || x.names.length < w.names.length || temps(x) > temps(w)));
   return fresh.map((x) => {
     const w = had.get(x.id);
+    if (!x.art && w?.art) x = { ...x, art: w.art }; // 오래된 공지가 목록에서 밀려나도 그림은 남음
     return w?.names.length && poorer(x, w) ? { ...x, names: w.names, miss: w.miss, kept: true } : x;
   });
 }

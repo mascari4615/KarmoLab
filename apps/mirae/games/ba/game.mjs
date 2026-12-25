@@ -2,7 +2,8 @@
 // 표의 시작 11:00 은 점검이 시작하는 시각이라 시작은 날짜만 씀
 import { stamp, ms, DAY } from '../../core/time.mjs';
 const TABLE = 'https://raw.githubusercontent.com/electricgoat/ba-data',
-  NAME = 'https://schaledb.com/data/kr';
+  NAME = 'https://schaledb.com/data/kr',
+  PIC = 'https://schaledb.com/images';
 const at = (s) => stamp(s, '+09:00'),
   from = (s) => at(s).slice(0, 10),
   forever = (s) => !s || s.startsWith('2099'),
@@ -60,12 +61,20 @@ export default {
       bare = (c) => c.toLowerCase().replace(/^raid/, '');
     const boss = (group) => {
       const [code, ground] = group.replace(/_(Light|Heavy|Elastic)Armor|_Unarmed/g, '').split('_'),
-        r = raids.Raid.find((x) => bare(x.DevName) === bare(code));
+        r = raids.Raid.find((x) => bare(x.DevName) === bare(code) || x.Name === ALIAS[bare(code)]);
       const name = raids.Raid.length ? (ALIAS[bare(code)] ?? r?.Name) : undefined, // 지형을 모른 채 이름만 바뀌지 않게
         g = GROUND[ground] ?? GROUND[r?.Terrain?.[0]];
       return {
         code: bare(code),
-        names: name ? [g ? { text: `${name} (${g})`, short: name } : name] : [],
+        names: name
+          ? [
+              {
+                text: g ? `${name} (${g})` : name,
+                ...(g && { short: name }),
+                img: [...new Set([r?.DevName ?? code, code])].map((c) => `${PIC}/raid/icon/Icon_${c}.png`),
+              },
+            ]
+          : [],
         ...(!name && { miss: `보스 ${code}` }),
       };
     };
@@ -116,6 +125,7 @@ export default {
                     text,
                     limited: old?.names[0]?.limited || /Limited|Fes/.test(x.CategoryType) || undefined,
                     again: !fresh,
+                    img: `${PIC}/student/collection/${i}.webp`,
                   },
                 ],
             start,
@@ -143,6 +153,9 @@ export default {
           names: text ? [{ text, ...(short && short !== text && { short }), again: n >= 10000 || undefined }] : [],
           start: from(x.EventContentOpenTime),
           end: at(x.EventContentCloseTime),
+          // 새 이벤트의 한국어 로고는 한국에서 열 무렵에 생김. 그 전에는 일본어 로고
+          art: `${PIC}/stage/event_${n % 10000}.webp`,
+          logo: ['Kr', 'Jp'].map((l) => `${PIC}/eventlogo/${n % 10000}_${l}.webp`),
         });
       }
       // 전투: 총력전만 회차가 서로 달라 보스로 이음. 마지막 줄의 보스가 앞줄과 같으면 아직 안 정해진 자리채움

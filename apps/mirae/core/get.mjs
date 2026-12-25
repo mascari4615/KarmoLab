@@ -30,6 +30,16 @@ export function getter(dir) {
   const text = (url) => seen.get(url) ?? seen.set(url, once(url)).get(url);
   return {
     text,
+    /** 그 주소에 그림이 있나. 없는 그림에도 200 과 첫 장을 주는 곳이 있어 종류로 봄. 접속 실패는 null */
+    image: async (url) => {
+      try {
+        const r = await fetch(url, { method: 'HEAD', headers: { 'user-agent': 'mirae-calendar/1.0' }, signal: AbortSignal.timeout(10e3) });
+        // 512KB 넘는 것은 화면 쪽 서버가 안 받음
+        return r.ok && !(+r.headers.get('content-length') > 512 * 1024) && /^image\/(png|jpeg|webp|gif)/.test(r.headers.get('content-type') ?? '');
+      } catch {
+        return null;
+      }
+    },
     json: async (url) => {
       const s = await text(url);
       try {
