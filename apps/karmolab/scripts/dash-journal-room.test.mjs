@@ -7,6 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { APP_BASE } from './lib/site-base.mjs';
+import { untilRead } from './lib/settle.mjs';
 
 /* 그림일지 방과 홈 큰 칸을 진짜 셸 안에서. 로그인은 가짜 토큰, GitHub 은 지어낸 기록만 줌
    셈만 보는 시험은 dash-journal.test.mjs */
@@ -58,8 +59,10 @@ async function open(t, { hash = '', width = 1440, height = 900, touch = false, f
     if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
     if (api.hostname !== 'api.github.com') return route.abort();
+    // 재움-의도: 늦게 답하는 서버 흉내
     const slow = Object.keys(late).find((k) => api.pathname.includes(k)); if (slow) await new Promise((ok) => setTimeout(ok, late[slow]));
     const bad = Object.keys(fail).find((k) => api.pathname.includes(k)); if (bad && q.method() === 'GET') return json(fail[bad], { message: 'no' });
+    // 재움-의도: 저장이 늦게 끝나는 서버 흉내
     if (q.method() === 'PUT') { if (put.wait) await new Promise((ok) => setTimeout(ok, put.wait)); if (put.status !== 201) return json(put.status, { message: 'no' }); const body = q.postDataJSON(); writes.push({ path: decodeURIComponent(api.pathname.split('/contents/')[1]), branch: body.branch, value: JSON.parse(Buffer.from(body.content, 'base64').toString('utf8')) }); return json(201, { content: {} }); }
     if (api.pathname.endsWith('/git/trees/karmolab-dashboard')) return json(200, { tree: events.map((e) => ({ path: e.path, type: 'blob', size: 1 })) });
     const event = events.find((e) => api.pathname.endsWith('/contents/' + e.path)); if (event) return json(200, event.value);
@@ -90,13 +93,13 @@ test('벽에 모든 날이 한 칸씩 있고, 어제와 지난 해들의 오늘�
 test('뒤로 가기는 보던 자리로, 앞으로 가기는 다시 그날로', async (t) => {
   const { page, errors } = await open(t, { hash: '#journal' });
   await page.waitForSelector('.jr-t1');
-  await page.evaluate(() => { document.querySelector('.jr-scroll').scrollTop = 1200; }); await page.waitForTimeout(150);
+  await page.evaluate(() => { document.querySelector('.jr-scroll').scrollTop = 1200; });
   const day = await page.evaluate(() => { const r = document.querySelector('.jr-stage').getBoundingClientRect(); const e = [...document.querySelectorAll('.jr-t1')].find((v) => v.getBoundingClientRect().top > r.top + 60); e.click(); return e.dataset.d; });
   await at2(page, '#journal/' + day);
   await page.keyboard.press('ArrowLeft');
   await at2(page, '#journal/' + days[days.indexOf(day) - 1]);
   await page.click('[data-z="month"]'); await page.waitForFunction(() => /^#journal\/\d{4}-\d{2}$/.test(location.hash));
-  for (let i = 0; i < 3; i++) { await page.goBack(); await page.waitForTimeout(120); }
+  for (let i = 0; i < 3; i++) { const was = await at(page); await page.goBack(); await page.waitForFunction((h) => location.hash !== h, was); }
   assert.equal(await at(page), '#journal');
   await page.waitForFunction(() => document.querySelector('.jr-scroll')?.scrollTop === 1200);
   await page.goForward(); await at2(page, '#journal/' + day);
@@ -173,7 +176,9 @@ test('폰: 자리마다 가로로 안 넘치고, 누르는 것은 40 이상', as
   const { page, errors } = await open(t, { hash: '#journal', width: 390, height: 844, touch: true });
   await page.waitForSelector('.jr-t1');
   for (const hash of ['#journal', '#journal/2030', '#journal/2030-04', '#journal/2030-04-01~2030-04-07', '#journal/2029-05-10', '#journal/s', '#journal/s/umbrella', '#journal/q/%EC%88%98%EB%B0%95']) {
-    await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(350);
+    // 앞 화면에 표를 달고, 표 없는 새 화면만 남을 때까지
+    await page.evaluate((h) => { if (location.hash === h) return; [...document.querySelector('.jr-stage').children].forEach((e) => { e.dataset.old = '1'; }); location.hash = h; }, hash);
+    await page.waitForFunction(() => document.querySelector('.jr-stage').children.length > 0 && !document.querySelector('.jr-stage > [data-old]'));
     const bad = await page.evaluate(() => {
       const out = []; const wide = document.documentElement.scrollWidth; if (wide > innerWidth) out.push('화면 폭 ' + wide);
       document.querySelectorAll('.jr-scroll, .jr-day').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) out.push(e.className + ' ' + e.scrollWidth); });
@@ -242,7 +247,9 @@ test('저장은 두 번 눌러도 하나, 저장하는 사이 옮긴 화면을 �
   const { page, errors, writes } = await open(t, { hash: '#journal/2029-05-10', put: { status: 201, wait: 500 } });
   await edit(page); await page.click('.jr-raw p:has-text("비가 왔다")'); await page.locator('[data-e="save"]').dblclick({ force: true });
   await page.click('[data-a="next"]'); await at2(page, '#journal/2029-05-11'); await edit(page); await page.fill('.jr-ed textarea', '고치는 중');
-  await page.waitForTimeout(700);
+  await untilRead(page, () => writes.length, (n) => n > 0);
+  // 재움-의도: 저장 답이 온 뒤에도 화면이 안 바뀌는지 볼 틈
+  await page.waitForTimeout(300);
   assert.equal(writes.length, 1); assert.equal(await at(page), '#journal/2029-05-11'); assert.equal(await page.locator('.jr-ed textarea').inputValue(), '고치는 중');
   await page.locator('.jr-ed textarea').press('Escape'); assert.equal(await page.locator('.jr-ed').count(), 1);
   await page.keyboard.press('ArrowLeft'); assert.equal(await at(page), '#journal/2029-05-11');
@@ -299,15 +306,20 @@ test('재생은 폰에서도 닫히고, 스페이스는 눌렀던 단추가 아�
   await page.tap('.jr-x'); await page.waitForSelector('.jr-play', { state: 'detached' }); assert.equal(await at(page), '#journal/2030-04');
   await page.tap('[data-a="play"]'); await page.waitForSelector('.jr-play'); await page.tap('[data-z="month"]'); await page.waitForSelector('.jr-play', { state: 'detached' });
   const pc = await open(t, { hash: '#journal/2030-04-10' }); await pc.page.waitForSelector('.jr-hero'); await pc.page.click('[data-z="month"]'); await at2(pc.page, '#journal/2030-04');
-  await pc.page.keyboard.press('Space'); await pc.page.waitForSelector('.jr-play');
+  await pc.page.keyboard.press('Space'); await pc.page.waitForSelector('.jr-play'); await pc.page.keyboard.press('Escape'); await pc.page.waitForSelector('.jr-play', { state: 'detached' });
+  // 화면이 넘어가는 중에 눌러도 새 화면이 재생을 지우지 않음
+  await pc.page.goto(base + '#journal/2030-04-10'); await at2(pc.page, '#journal/2030-04-10'); await pc.page.waitForSelector('.jr-hero');
+  await pc.page.evaluate(() => { document.querySelector('[data-z="month"]').click(); document.activeElement?.blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); });
+  await pc.page.waitForSelector('.jr-stage .jr-cover', { state: 'attached' }); assert.equal(await pc.page.locator('.jr-play').count(), 1);
   assert.deepEqual([...errors, ...pc.errors], []);
 });
 
 test('폰에서 고치는 동안 그림이 위에 붙어 있고, 창 크기를 바꿔도 고치던 그림', async (t) => {
   const { page, errors } = await open(t, { hash: '#journal/2029-05-10', width: 390, height: 844, touch: true });
-  await edit(page); await page.evaluate(() => { const e = document.querySelector('.jr-day'); e.scrollTop = e.scrollHeight; }); await page.waitForTimeout(150);
-  const gap = await page.evaluate(() => document.querySelector('.jr-hero').getBoundingClientRect().top - document.querySelector('.jr-stage').getBoundingClientRect().top); assert.ok(Math.abs(gap) < 2, String(gap));
+  await edit(page); await page.evaluate(() => { const e = document.querySelector('.jr-day'); e.scrollTop = e.scrollHeight; });
+  const gap = await untilRead(page, () => page.evaluate(() => document.querySelector('.jr-hero').getBoundingClientRect().top - document.querySelector('.jr-stage').getBoundingClientRect().top), (v) => Math.abs(v) < 2); assert.ok(Math.abs(gap) < 2, String(gap));
   const pc = await open(t, { hash: '#journal/2029-05-10' }); await edit(pc.page); await pc.page.fill('.jr-ed textarea', '바뀐 글'); await pc.page.waitForTimeout(400);
+  // 재움-의도: 크기가 바뀐 뒤 다시 그려도 고치던 그림인지 볼 틈
   await pc.page.setViewportSize({ width: 1300, height: 860 }); await pc.page.waitForTimeout(500);
   assert.equal(await pc.page.locator('.jr-hero canvas').getAttribute('data-id'), 'edit');
   await pc.page.click('[data-a="next"]'); await at2(pc.page, '#journal/2029-05-11'); assert.equal(await pc.page.locator('[data-a="edit"]').getAttribute('aria-pressed'), 'false');

@@ -142,7 +142,7 @@ export async function openRoom(ctx: DashPanelCtx<DashRepoWrite>, motion: Motion)
     moving = false;
     const put = (): void => {
       if (turn !== turns) return;
-      const fail = stage.querySelector('.jr-fail'); stage.replaceChildren(next.el, ...(fail ? [fail] : []));
+      const fail = stage.querySelector('.jr-fail'); stage.replaceChildren(next.el, ...(fail ? [fail] : []), ...(player ? [player.el] : []));
       next.size?.();
       next.el.scrollTop = tops.get(hrefOf(p)) || 0;
       io = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { io?.unobserve(e.target); wake(e.target as HTMLElement); } }, { root: next.el.classList.contains('jr-scroll') ? next.el : null, rootMargin: '700px 0px' });
