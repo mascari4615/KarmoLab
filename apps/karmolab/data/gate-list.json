@@ -57,6 +57,24 @@
       ]
     },
     {
+      "name": "test:dash-journal",
+      "watch": [
+        "src/dash-journal.ts",
+        "src/widgets/mydash/journal.ts",
+        "src/widgets/mydash/journal-*.ts",
+        "src/widgets/mydash/journal.css",
+        "src/widgets/mydash/home.ts",
+        "src/widgets/mydash/shell.ts",
+        "src/widgets/mydash/kit.ts",
+        "src/widgets/mydash/nav-url.ts",
+        "src/widgets/mydash/dash.css",
+        "src/widgets/mydash/mydash.css",
+        "src/dash-app.ts",
+        "scripts/dash-journal.test.mjs",
+        "scripts/dash-journal-room.test.mjs"
+      ]
+    },
+    {
       "name": "test:bookmark-judge",
       "watch": [
         "src/widgets/mydash/bookmark-judge.ts",

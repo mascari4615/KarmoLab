@@ -184,6 +184,8 @@ if (!entryPoints.includes('src/about-page.ts')) entryPoints.push('src/about-page
 if (!entryPoints.includes('src/dash-calendar.ts')) entryPoints.push('src/dash-calendar.ts');
 /* 카드 본문 편집기도 dash 번들 안 (`mydash/card-body.ts`) 에서만 부름 */
 if (!entryPoints.includes('src/dash-editor.ts')) entryPoints.push('src/dash-editor.ts');
+/* 그림일지 방도 dash 번들 안 (`mydash/journal.ts`) 에서만 부름 */
+if (!entryPoints.includes('src/dash-journal.ts')) entryPoints.push('src/dash-journal.ts');
 console.log(`[build] 자동으로 찾은 묶음 대상 ${entryPoints.length}개`);
 
 for (const rel of entryPoints) {
