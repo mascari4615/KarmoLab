@@ -51,7 +51,7 @@ jobs:
     needs: tip
     if: needs.tip.outputs.current == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: apps/maple-room
@@ -65,6 +65,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run test:all
+      # 미래시 달력 (/mirae) 은 진짜 브라우저로. 칸 넘침, 잘린 글자, 뒤로 가기
+      # 브라우저를 못 받은 것만으로 방 쪽 수정이 막히지 않게, 그때는 건너뜀
+      - name: Get browser
+        id: browser
+        continue-on-error: true
+        run: |
+          timeout 300 npx --yes playwright@1.62.1 install --with-deps chromium
+          npm i --no-save --no-audit --no-fund playwright@1.62.1
+      - name: Calendar screen test
+        if: steps.browser.outcome == 'success'
+        run: timeout 200 npm run test:mirae
 
   # 공개 스위치: 저장소 변수 MAPLE_ROOM_DEPLOY_ENABLED 가 'true' 일 때만 MOIS2 에 올린다.
   # 꺼져 있으면 시험만 돈다. 급히 멈출 때 끄는 스위치로도 쓴다.
@@ -243,6 +254,9 @@ jobs:
           try {
             $r = Invoke-WebRequest -Uri 'https://karmogg.mascari4615.com/healthz' -TimeoutSec 15 -UseBasicParsing
             Write-Host "tunnel healthz $($r.StatusCode)"
+            $m = Invoke-WebRequest -Uri 'https://karmogg.mascari4615.com/mirae' -TimeoutSec 15 -UseBasicParsing
+            if ($m.Content -match 'id="data">null<') { throw 'calendar has no data' }
+            Write-Host "calendar $($m.StatusCode)"
           } catch {
-            Write-Output "::warning title=maple-tunnel::https://karmogg.mascari4615.com/healthz failed: $($_.Exception.Message). Local is healthy; check karmo-maple-tunnel."
+            Write-Output "::warning title=maple-tunnel::public check failed: $($_.Exception.Message). Local is healthy; check karmo-maple-tunnel, or the calendar source mirae.mascari4615.com/data.json."
           }

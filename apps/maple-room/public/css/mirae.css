@@ -1,0 +1,720 @@
+/* 미래시 달력 (/mirae). js/mirae.js 짝. 색은 tokens.css 변수만
+   - 공용 app.css 를 안 받음: section, button, svg 의 공용 모양이 달력 칸과 겹침 */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  scroll-padding-top: 100px;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--fs-md) / 1.45 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sun {
+  --day: var(--down);
+}
+.sat {
+  --day: var(--sky);
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  flex-wrap: wrap;
+}
+.logo {
+  flex: none;
+  margin-right: 8px;
+  font-size: 25px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 44px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.logo i {
+  font-style: normal;
+  color: var(--acc);
+}
+.logo .mark {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.28em;
+  vertical-align: -0.13em;
+}
+.logo .mark rect {
+  fill: var(--acc);
+}
+.logo .mark path {
+  fill: #fff;
+}
+.bar h1 {
+  flex: none;
+  margin-right: 12px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line-strong);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.months {
+  display: flex;
+  gap: 2px;
+  margin-right: auto;
+}
+.months a {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  font-weight: 500;
+  color: var(--fg-3);
+  font-size: 17px;
+}
+.months a[aria-current] {
+  color: var(--fg);
+  font-weight: 800;
+  font-size: 22px;
+}
+.ico {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--fg-3);
+}
+.ico svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+main {
+  padding: 0 24px 64px;
+}
+.old {
+  padding: 12px 2px 0;
+  color: var(--acc);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 게임마다 한 칸: 왼쪽은 켜고 끄는 버튼, 오른쪽은 지금 하는 것을 끝나는 순서로 */
+.now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+.now .g {
+  flex: 1 1 auto;
+  max-width: 100%;
+  display: flex;
+  align-items: baseline;
+  background: var(--c);
+  border-radius: var(--radius-sm);
+}
+.now .g.off {
+  flex: none;
+  background: none;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.game {
+  flex: none;
+  min-width: 44px;
+  padding: 0 4px 0 12px;
+  font-weight: 800;
+  line-height: 44px;
+  white-space: nowrap;
+}
+.game svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  stroke: var(--c-e);
+  fill: none;
+  stroke-width: 3;
+}
+.off .game {
+  padding-right: 12px;
+  font-weight: 500;
+  color: var(--fg-3);
+  text-decoration: line-through;
+}
+.off .game svg,
+.game .s {
+  display: none;
+}
+.now .b {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 12px;
+  line-height: 22px;
+}
+.now .b .p,
+.now .b .o {
+  line-height: inherit;
+}
+.now .b .l,
+.now .b .re {
+  display: inline;
+}
+.now .l + .l {
+  margin-left: 18px;
+}
+.now .re:not(:first-child) {
+  margin-left: 8px;
+}
+.now .l small {
+  margin-right: 6px;
+  font-size: 13px;
+  line-height: inherit;
+}
+.now .l small.soon {
+  color: var(--fg);
+  font-weight: 700;
+}
+.now .few,
+.now .rest {
+  display: none;
+}
+
+.wd {
+  position: sticky;
+  top: 65px;
+  z-index: 4;
+  background: var(--bg);
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 0 -24px;
+  padding: 0 24px;
+  font-size: 13px;
+  color: var(--fg-3);
+  border-block: 1px solid var(--line);
+}
+.wd span {
+  padding: 6px 0 6px 11px;
+  color: var(--day, inherit);
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-left: 1px solid var(--line);
+}
+.day {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 8px 10px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.day.past {
+  background: var(--surface);
+}
+.day .num {
+  font-size: 15px;
+  color: color-mix(in srgb, var(--day, var(--fg-3)) 88%, var(--bg));
+  line-height: 1.2;
+  padding-left: 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.day.has .num {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--day, var(--fg));
+  letter-spacing: -0.02em;
+}
+.day.today .num b {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+  font-size: 20px;
+  padding: 2px 7px;
+  margin: -3px 0 0 -4px;
+  border-radius: var(--radius-sm);
+}
+.day .in {
+  display: contents;
+}
+.day .mon {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--fg);
+  letter-spacing: -0.02em;
+}
+.day.ms {
+  box-shadow: inset 0 2px 0 var(--fg-3);
+}
+.day.ml {
+  border-left: 2px solid var(--fg-3);
+  margin-left: -1px;
+}
+
+/* 묶음: 한 날짜, 한 게임. 확정은 칠함, 예측은 테두리 */
+.b {
+  display: block;
+  width: 100%;
+  padding: 7px 10px 9px;
+  background: var(--c);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+}
+.b.f {
+  background: color-mix(in srgb, var(--c) 36%, var(--bg));
+  border-color: var(--c-e);
+}
+.b:hover {
+  border-color: var(--c-e);
+}
+.b .h {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-3);
+  margin-bottom: 1px;
+  word-break: keep-all;
+}
+.b .l {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.b .l + .l {
+  margin-top: 3px;
+}
+.b .l > span {
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.b .p {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.b .o {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.re {
+  display: block;
+  font-weight: 500;
+}
+.b i {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--fg-3);
+  margin-right: 2px;
+}
+.b small {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  flex: none;
+}
+.b .o + small {
+  line-height: 18px;
+}
+.nb {
+  display: inline-block;
+  max-width: 100%;
+}
+.lim {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--acc);
+  margin-left: 4px;
+}
+.mon.pre,
+.strip {
+  display: none;
+}
+
+aside {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(400px, 100%);
+  background: var(--bg);
+  border-left: 1px solid var(--line-strong);
+  z-index: 9;
+  padding: 0 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  transform: translateX(102%);
+  visibility: hidden;
+  transition:
+    transform 0.16s,
+    visibility 0.16s;
+}
+aside.on {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.16s; /* 열자마자 닫기 버튼이 초점을 받게 */
+}
+aside header {
+  position: sticky;
+  top: 0;
+  padding: 18px 0 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+aside h2 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin-right: 44px;
+}
+aside .when {
+  color: var(--fg-3);
+  margin-top: 4px;
+}
+aside .x {
+  position: absolute;
+  right: -12px;
+  top: 12px;
+}
+aside section {
+  padding: 16px 0 18px;
+}
+aside section + section {
+  border-top: 1px solid var(--line);
+}
+aside h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-3);
+}
+aside li,
+aside p,
+aside h2 {
+  word-break: keep-all;
+}
+aside ul {
+  padding: 0;
+}
+aside li {
+  list-style: none;
+  font-size: 17px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin-top: 6px;
+}
+aside li span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+aside p {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--fg-3);
+}
+aside .src {
+  display: inline-block;
+  padding: 12px 0;
+  font-size: 14px;
+}
+/* 자료를 못 받았을 때 */
+.none {
+  padding: 96px 0;
+  text-align: center;
+  color: var(--fg-2);
+}
+.none a {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 0 20px;
+  line-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-weight: 700;
+  text-decoration: none;
+}
+.foot {
+  word-break: keep-all;
+  padding: 20px 0 0;
+  color: var(--fg-3);
+  font-size: 13px;
+  max-width: 70ch;
+}
+
+@media (max-width: 1079px) {
+  html {
+    scroll-padding-top: 53px;
+  }
+  .bar,
+  main {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  .bar {
+    padding: 4px 12px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .logo {
+    width: 44px;
+    margin: 0;
+    text-align: center;
+    font-size: 0;
+  }
+  .logo .mark {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    vertical-align: middle;
+  }
+  .bar h1 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: var(--fs-md);
+  }
+  .months {
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .months a {
+    padding: 0 7px;
+    white-space: nowrap;
+    flex: none;
+  }
+  .months a[aria-current] {
+    font-size: 19px;
+  }
+  .game .n {
+    display: none;
+  }
+  .game .s {
+    display: inline;
+  }
+  main {
+    padding: 0 0 48px;
+  }
+  .old {
+    padding: 10px 14px 0;
+  }
+  .now {
+    padding: 10px 12px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .now .g {
+    flex: 1 1 100%;
+  }
+  .now .b {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 8px;
+  }
+  .now .b .l {
+    display: contents;
+  }
+  .now .l > span {
+    grid-column: 2;
+  }
+  .now .l + .l,
+  .now .l small {
+    margin: 0;
+  }
+  .now .b .far,
+  .now .all {
+    display: none;
+  }
+  .now .few {
+    display: inline;
+  }
+  .now .rest {
+    display: block;
+    grid-area: 1 / 3;
+    font-size: 13px;
+    color: var(--fg-3);
+  }
+  .wd {
+    display: none;
+  }
+  .week {
+    display: block;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0 12px 12px;
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 44px;
+    align-items: center;
+    margin: 0 -12px;
+    padding: 0 4px;
+  }
+  .strip a,
+  .strip span {
+    height: 44px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    color: color-mix(in srgb, var(--day, var(--fg-3)) 88%, var(--bg));
+    text-decoration: none;
+  }
+  .strip a b {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    background: var(--c);
+    color: var(--day, var(--fg));
+    font-weight: 700;
+    border: 1px solid transparent;
+  }
+  .strip a.f:not(.td) b {
+    background: color-mix(in srgb, var(--c) 36%, var(--bg));
+    border-color: var(--c-e);
+  }
+  .strip .td b {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .strip .mo {
+    color: var(--fg);
+    font-weight: 800;
+    font-size: 17px;
+  }
+  .day {
+    display: none;
+  }
+  .day.has {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    border: 0;
+    padding: 0;
+    min-height: 0;
+    gap: 6px 8px;
+    box-shadow: none;
+    background: none;
+    margin: 8px 0 0;
+  }
+  .day .num {
+    display: block;
+    padding: 6px 0 0 2px;
+  }
+  .day.has .num {
+    font-size: 24px;
+  }
+  .day .num::after {
+    content: attr(data-w);
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--day, var(--fg-3));
+    letter-spacing: 0;
+  }
+  .day .in {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .day .mon {
+    display: block;
+    white-space: nowrap;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .b {
+    min-height: 44px;
+  }
+  aside {
+    top: auto;
+    left: 0;
+    width: 100%;
+    max-height: 82vh;
+    border-left: 0;
+    border-top: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    transform: translateY(102%);
+    padding-bottom: 32px;
+  }
+  aside header {
+    padding-top: 14px;
+  }
+  .foot {
+    padding: 16px 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

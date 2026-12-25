@@ -96,6 +96,8 @@
       <ol class="ob-rows"><li><span class="ob-medal ob-m1">1</span><span class="ob-av" style="--c:#5ea8ff">참</span><span class="ob-who"><b>참치김밥</b><small>바드</small></span><span class="ob-gain num">1,742.50</span></li><li><span class="ob-medal ob-m2">2</span><span class="ob-av" style="--c:#38c9d6">새</span><span class="ob-who"><b>새벽네시</b><small>소서리스</small></span><span class="ob-gain num">1,735.00</span></li><li><span class="ob-medal ob-m3">3</span><span class="ob-av" style="--c:#b892ff">귤</span><span class="ob-who"><b>귤까는중</b><small>브레이커</small></span><span class="ob-gain num">1,720.83</span></li></ol>
     </div>
     <a class="ob-pv-go" id="obDemo" href="#demo">메이플 예시 방 둘러보기</a>
+    <!-- 방 없이 보는 화면 (src/routes/mirae.ts). Lucide calendar (ISC) -->
+    <a class="ob-mirae" href="/mirae"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span><b>미래시 달력</b><small>앞으로 열릴 픽업과 이벤트</small></span></a>
   </div>
   <a class="ob-legal" href="/legal">Data based on NEXON Open API</a>
 </section>
@@ -111,9 +113,10 @@
     <!-- 폰에서만 보임: 아래 할 일을 메뉴로 엶 (js/main.js). Lucide ellipsis-vertical (ISC) -->
     <button id="headMenu" type="button" class="icon" aria-expanded="false" aria-controls="linkRow" aria-label="방 메뉴" title="방 메뉴"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
     <div class="head-act" id="linkRow">
-      <!-- 아이콘: Lucide link, link-2, user-plus, refresh-cw (ISC). 친구 추가와 갱신은 편집 링크에서만 -->
+      <!-- 아이콘: Lucide link, link-2, user-plus, refresh-cw, calendar (ISC). 친구 추가와 갱신은 편집 링크에서만 -->
       <button id="addFriends" class="icon acc hide" aria-expanded="false" aria-controls="onboard" aria-label="친구 추가" title="친구 추가, 보기 링크 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg><span>친구 추가</span></button>
       <button id="refresh" class="icon hide" aria-label="기록 갱신" title="기록 갱신"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span>기록 갱신</span></button>
+      <a class="icon" href="/mirae" aria-label="미래시 달력" title="미래시 달력"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span>미래시 달력</span></a>
       <button id="copyView" class="icon" aria-label="보기 링크 복사" title="보기 링크 복사"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>보기 링크 복사</span></button>
       <button id="editRoom" class="icon acc" aria-label="방 편집" title="방 편집"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84.84-2.87a2 2 0 0 1 .5-.85z"/></svg><span>방 편집</span></button>
     </div>

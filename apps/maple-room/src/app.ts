@@ -37,6 +37,7 @@ import { assetBuild, staticRoute } from './routes/static.ts';
 import { socialRoute } from './routes/social.ts';
 import { SocialStore } from './social.ts';
 import { healthRoute } from './routes/health.ts';
+import { miraeRoute, type MiraeOptions } from './routes/mirae.ts';
 import { detailRoute } from './routes/detail.ts';
 import { discordRoute } from './routes/discord.ts';
 import { DiscordPlays } from './discord-plays.ts';
@@ -69,6 +70,8 @@ export type HandlerOptions = Omit<RoomsOptions, 'viewer'> & {
   imageCacheDir?: string;
   /** 그림 대리 받기 도구와 시계. 시험이 바꿈 */
   img?: ImgRouteOptions;
+  /** 미래시 일정 받기 도구와 시계. 시험이 바꿈 */
+  mirae?: MiraeOptions;
 };
 
 /**
@@ -138,6 +141,7 @@ export function createHandler(store: MapleRoomStore, publicDir: string, demoPath
     discordRoute(discord),
     roomsRoute(store, { ...options, viewer: (req) => sessions.viewer(req) }),
     demoRoute(demoPath),
+    miraeRoute(publicDir, build, options.mirae),
     staticRoute(publicDir, build),
   ];
 

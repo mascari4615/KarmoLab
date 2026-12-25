@@ -82,6 +82,16 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, .28);
 }
 
+/* 미래시 달력의 게임 색 여덟 벌 (js/mirae.js). 이름은 apps/mirae/core/contract.mjs TONES 와 같음. --c 칸, --c-e 테두리 */
+[data-tone=blue] { --c: #1c3557; --c-e: #6aa5f2; }
+[data-tone=gray] { --c: #333a45; --c-e: #98a4b5; }
+[data-tone=yellow] { --c: #45380f; --c-e: #dcab35; }
+[data-tone=pink] { --c: #4c2535; --c-e: #ef8bac; }
+[data-tone=green] { --c: #1e3f28; --c-e: #71c387; }
+[data-tone=purple] { --c: #362b54; --c-e: #b396ee; }
+[data-tone=teal] { --c: #173f41; --c-e: #5fc2c6; }
+[data-tone=brown] { --c: #43321f; --c-e: #d3a26c; }
+
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f4f6fb;
@@ -118,3 +128,11 @@
   --p11: #5f7020;
   --p12: #6a7385;
 }
+:root[data-theme="light"] [data-tone=blue] { --c: #bcd6fb; --c-e: #4d8be0; }
+:root[data-theme="light"] [data-tone=gray] { --c: #cdd4de; --c-e: #5d6878; }
+:root[data-theme="light"] [data-tone=yellow] { --c: #ffde85; --c-e: #b98000; }
+:root[data-theme="light"] [data-tone=pink] { --c: #ffc6d6; --c-e: #cf5a80; }
+:root[data-theme="light"] [data-tone=green] { --c: #bce6c4; --c-e: #3c8f55; }
+:root[data-theme="light"] [data-tone=purple] { --c: #d8cbf9; --c-e: #8261c6; }
+:root[data-theme="light"] [data-tone=teal] { --c: #b1e2e4; --c-e: #2a8c93; }
+:root[data-theme="light"] [data-tone=brown] { --c: #e8d2ba; --c-e: #9b6c3c; }

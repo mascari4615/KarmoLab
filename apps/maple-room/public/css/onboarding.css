@@ -45,6 +45,12 @@
 .ob-pv-head svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ob-pv-go{display:flex;align-items:center;justify-content:center;min-height:var(--touch);border-radius:var(--radius-sm);border:1px solid var(--line-strong);font-weight:700;color:var(--sky);text-decoration:none}
 .ob-pv-go:hover{border-color:var(--sky)}
+.ob-mirae{display:flex;align-items:center;gap:var(--sp-3);min-height:64px;padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-lead);color:var(--fg);text-decoration:none}
+.ob-mirae:hover{border-color:var(--line-strong)}
+.ob-mirae svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ob-mirae span{display:grid}
+.ob-mirae b{font-size:var(--fs-lg);font-weight:900;letter-spacing:-.03em}
+.ob-mirae small{font-size:var(--fs-sm);color:var(--fg-3)}
 .ob-legal{justify-self:start;display:inline-flex;align-items:center;min-height:var(--touch);font-size:var(--fs-sm);color:var(--fg-3)}
 
 /* 순위 줄 (예시 미리보기와 친구 화면 미리보기 공용) */

@@ -23,7 +23,7 @@ body[data-game=maple]{--acc:#ffb05c}
 .room-head #demoBanner{margin-left:auto}
 .room-head .head-act{margin-left:auto}
 /* 방 메뉴 단추와 글자는 폰에서만 */
-.room-head #headMenu,.head-act>button>span{display:none}
+.room-head #headMenu,.head-act>:is(button,a)>span{display:none}
 .room-head #demoBanner:not(.hide)+.head-act{margin-left:0}
 .room-head #notice,.room-head>#onboard{flex:1 0 100%}
 .room-head>#onboard{margin-top:0}
@@ -284,8 +284,9 @@ main:has(#boot:not(.hide))>.logo{display:none}
   .room-head:has(.head-act.open){z-index:30}
   .room-head .head-act{display:none}
   .room-head .head-act.open{position:absolute;right:0;top:calc(var(--head) - 8px);display:grid;gap:0;min-width:200px;padding:6px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);text-shadow:none}
-  .room-head .head-act>button{display:flex;align-items:center;gap:12px;width:100%;height:auto;min-height:44px;padding:0 12px;font-size:15px;color:var(--fg)}
-  .room-head .head-act>button>span{display:inline}
+  .room-head .head-act>:is(button,a.icon){display:flex;align-items:center;gap:12px;width:100%;height:auto;min-height:44px;padding:0 12px;font-size:15px;color:var(--fg);text-decoration:none}
+  .room-head .head-act>a.icon{border:1px solid transparent;font-weight:600}
+  .room-head .head-act>:is(button,a)>span{display:inline}
   .room-head .head-act .kl-account{justify-content:space-between;min-height:44px;margin-top:6px;border-top:1px solid var(--line)}
   .room-head .head-act .kl-account>span{display:block;padding:0 12px;font-size:14px}
   .room-head .head-act .kl-account button{min-height:44px;padding:0 12px;border-color:transparent;font-size:14px}

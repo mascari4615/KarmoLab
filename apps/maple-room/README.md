@@ -507,6 +507,11 @@ npm run typecheck
   - 메이플: 마을에 선 고른 친구 (처음은 1위, 오늘 1등이면 증가량 말풍선) 옆에 순위 (줄마다 최근 5일 하루 등수, 위와의 격차), 아래 카드 넷 = 오늘 얻은 경험치, 바로 위와의 격차 (최근 7일 새 벌어짐, 좁혀짐. RPG 라 승패로 안 셈, 사용자 2026-12-23), 목표 레벨 먼저 찍기, 시즌 달리기. 파생 묶음이 오기 전에는 뼈대, 실패면 다시 받기
   - 첫 로딩과 실패는 `core.js boot`, 친구 없는 방은 `onboard.js` 칸 (보기 링크는 흐린 순위 자리)
 - `index.html` 셸. 방 머리 (이름, 게임 탭, 추가, 갱신, 링크 아이콘), 아래쪽 기준 시각과 남은 조회, 새 방 만들기
+- 미래시 달력 (`/mirae`): 게임마다 앞으로 열릴 픽업과 이벤트를 날짜 칸 하나에. 방과 무관하고 로그인 없이 봄. 첫 화면의 칸과 방 머리의 달력 아이콘에서 감
+  - 일정은 `apps/mirae` 의 예약 실행이 하루 세 번 받아 `https://mirae.mascari4615.com/data.json` 에 올림. 게임을 더하거나 고치는 일은 전부 그쪽. 여기는 게임 이름을 모름
+  - `src/routes/mirae.ts` 가 그 자료를 10분마다 받아 셸 (`public/mirae.html`) 에 넣어 보냄. 못 받으면 가진 것, 가진 것도 없으면 「일정을 받지 못함」
+  - `js/mirae.js`, `css/mirae.css`. 공용 `app.css` 를 안 받음 (칸 모양이 겹침). 게임 색 여덟 벌은 `tokens.css` 의 `[data-tone]`, 이름은 `apps/mirae/core/contract.mjs` 의 `TONES` 와 같아야 함 (그쪽 시험이 확인)
+  - 시험: `src/routes/mirae.test.ts`, 진짜 브라우저로 `npm run test:mirae` (playwright 필요. 배포 작업도 돌림). 진짜 자료로 보려면 `DATA=<data.json>`. 다른 날로 보려면 `/mirae?today=2027-02-01`
 - `css/tokens.css` 디자인 토큰 (색, 글자, 간격, 모서리). `css/app.css` 공용 클래스
 - `js/format.js` 숫자와 날짜 형식 한 곳 (`num` 쉼표 정수, `eok` 억 단위 축, `big` 전투력, `lv` 「Lv.266 79.23%」, `md` 「12/7」, `clock` KST 「12/17 21:00」, `tidy` 서버 문장의 `->` 를 `→` 로, 네 자리 넘는 맨 정수에 쉼표). 화면은 여기서만 가져다 씀. `src/screen-format.test.ts` 가 시험
 - `js/main.js` 진입. 머리 줄 버튼을 잇고 라우팅 시작. 캐릭터 상세 (`js/detail-sheet.js`) 는 열 때만 받음

@@ -39,7 +39,7 @@ describe('주소 넘기기', () => {
 
   it('옛 주소의 화면만 302 로 넘기고, 열려 있던 화면이 쓰는 것은 그대로', async () => {
     const old = new URL(OLD_ORIGIN).host;
-    for (const p of ['/', '/index.html', '/legal', '/s/fakeroom0001', '/s/fakeroom0001/og.png?v=1']) {
+    for (const p of ['/', '/index.html', '/legal', '/mirae', '/mirae/', '/s/fakeroom0001', '/s/fakeroom0001/og.png?v=1']) {
       const r = await ask(p, old);
       assert.deepEqual([r.status, r.headers.location, r.headers['cache-control']], [302, SITE_ORIGIN + p, 'no-store']);
     }

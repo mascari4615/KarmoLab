@@ -14,7 +14,7 @@ export const OLD_ORIGIN = 'https://maple.mascari4615.com';
 
 const OLD_HOST = new URL(OLD_ORIGIN).host;
 const isOldHost = (req: IncomingMessage): boolean => (req.headers.host ?? '').toLowerCase() === OLD_HOST;
-const isPage = (path: string): boolean => path === '/' || path === '/index.html' || path === '/legal' || path.startsWith('/s/');
+const isPage = (path: string): boolean => path === '/' || path === '/index.html' || path === '/legal' || /^\/mirae\/?$/.test(path) || path.startsWith('/s/');
 
 const MOVED_HTML = '<!doctype html><html lang="ko"><meta charset="utf-8"><title>KarmoGG</title><link rel="icon" href="data:,"><script type="module" src="/js/moved-from.js"></script></html>';
 
