@@ -429,11 +429,16 @@ function start() {
     }
   }
   addEventListener('scroll', spy, { passive: true });
-  // 못 받은 그림은 자리를 비움. 이름은 따로 있음 (error 는 위로 안 올라와 잡는 쪽에서)
+  // 못 받은 그림은 한 번 더 받아 보고 (원본이 처음 부를 때만 느린 일이 있음) 그래도 안 되면 자리를 비움. 이름은 따로 있음 (error 는 위로 안 올라와 잡는 쪽에서)
   document.addEventListener(
     'error',
     (e) => {
       if (e.target.tagName !== 'IMG') return;
+      const src = e.target.getAttribute('src');
+      if (!src.endsWith('?again')) {
+        setTimeout(() => (e.target.src = src + '?again'), 1500);
+        return;
+      }
       const box = e.target.parentElement;
       e.target.remove();
       if (box?.querySelector('img')) return;

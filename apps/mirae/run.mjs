@@ -109,7 +109,7 @@ if (path.basename(process.argv[1] ?? '') === 'run.mjs') {
     live = await standing(now),
     get = getter(),
     { data, changed, log } = await run({ get, live, now, accept });
-  log.push(await pics(data.games, live, get.image));
+  log.push(await pics(data.games, get.image));
   data.rest = await holidays(now);
   const said = letter(data, data.told ? ms(data.told) : 0, now, SCREEN);
   if (!said) data.told = data.at; // 보낼 것이 있으면 tell.mjs 가 보낸 뒤에 적음

@@ -82,8 +82,8 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
         headers: { 'content-security-policy': PAGE_CSP },
         body: miraePage(shell, d && JSON.stringify(d)),
       });
-    if (/^\/img\/(face|wide|mirae\/\w+)$/.test(u.pathname)) return r.fulfill({ contentType: 'image/png', body: DOT });
-    if (u.pathname === '/img/none') return r.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+    if (u.pathname === '/img/none' || u.href.endsWith('/img/slow')) return r.fulfill({ status: 502, contentType: 'application/json', body: '{}' });
+    if (/^\/img\/(face|wide|slow|mirae\/\w+)$/.test(u.pathname)) return r.fulfill({ contentType: 'image/png', body: DOT });
     const f = path.join(pub, u.pathname);
     return fs.existsSync(f) ? r.fulfill({ contentType: TYPE[path.extname(f)], path: f }) : r.abort();
   };
@@ -313,9 +313,11 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
     say((await month()) === '2월', '다음 달로');
     const [day] = await p.$$eval('.mg a', (L) => L.map((a) => a.getAttribute('href')));
     await p.click(`.mg a[href="${day}"]`);
-    await p.waitForTimeout(900);
-    const top = await p.$eval(`[id="${day.slice(1)}"]`, (e) => e.getBoundingClientRect().top);
-    say(top >= 60 && top < 400, `누른 날이 보임 ${day} ${top}`);
+    const there = (id) => {
+      const { top } = document.getElementById(id).getBoundingClientRect();
+      return top >= 60 && top < 400;
+    };
+    say(await p.waitForFunction(there, day.slice(1), { timeout: 5000 }).catch(() => null), `누른 날이 보임 ${day}`);
     await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await p.waitForFunction(() => document.querySelector('.mh b').textContent === '1월', null, { timeout: 3000 }).catch(() => say(false, '읽는 날의 달을 따라감'));
     await p.click('#only');
@@ -340,6 +342,14 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
     await c.close();
   });
   // 오늘 연 것도 지금 하는 것. 끝이 서로 다르면 배너 위에 하나로 적지 않고 저마다
+  // 처음에 실패한 그림은 다시 받음
+  jobs.push(async () => {
+    const d = data(3);
+    d.games.g0.items[1].art = '/img/slow';
+    const { p, c } = await open(d, 1440, D0);
+    say(await p.waitForFunction(() => document.querySelector('.card .art img[src="/img/slow?again"]')?.naturalWidth, null, { timeout: 6000 }).catch(() => null), '느린 그림을 다시 받음');
+    await c.close();
+  });
   jobs.push(async () => {
     const { p, c } = await open(data(3), 1440, D0),
       card = await p.innerText('.card >> nth=0');

@@ -30,15 +30,23 @@ export function getter(dir) {
   const text = (url) => seen.get(url) ?? seen.set(url, once(url)).get(url);
   return {
     text,
-    /** 그 주소에 그림이 있나. 없는 그림에도 200 과 첫 장을 주는 곳이 있어 종류로 봄. 접속 실패는 null */
+    /** 그 주소에 그림이 있나. 없는 그림에도 200 과 첫 장을 주는 곳이 있어 종류로 봄. 두 번 물어도 답이 없으면 모름 (null) */
     image: async (url) => {
-      try {
-        const r = await fetch(url, { method: 'HEAD', headers: { 'user-agent': 'mirae-calendar/1.0' }, signal: AbortSignal.timeout(10e3) });
-        // 512KB 넘는 것은 화면 쪽 서버가 안 받음
-        return r.ok && !(+r.headers.get('content-length') > 512 * 1024) && /^image\/(png|jpeg|webp|gif)/.test(r.headers.get('content-type') ?? '');
-      } catch {
-        return null;
-      }
+      for (let i = 0; i < 2; i++)
+        try {
+          const r = await fetch(url, {
+            headers: { 'user-agent': 'mirae-calendar/1.0' },
+            signal: AbortSignal.timeout(15e3),
+          });
+          // 머리글만 봄. HEAD 로 물으면 배너를 줄여 주는 서버가 줄이기 전 크기를 답함
+          r.body?.cancel().catch(() => {});
+          if (r.status >= 500) continue;
+          // 512KB 넘는 것은 화면 쪽 서버가 안 받음
+          return r.ok && !(+r.headers.get('content-length') > 512 * 1024) && /^image\/(png|jpeg|webp|gif)/.test(r.headers.get('content-type') ?? '');
+        } catch {
+          // 접속 실패. 한 번 더
+        }
+      return null;
     },
     json: async (url) => {
       const s = await text(url);

@@ -495,17 +495,17 @@ test('옛 주소의 첫 장은 KarmoGG 로 넘기고 자료는 그대로 둔다'
     ['/', '/index.html'].map((p) => `${p} https://karmogg.mascari4615.com/mirae 302`),
   );
 });
-test('그림: 있는 후보를 앞에서부터 고르고, 못 받아도 일정은 그대로, 접속이 안 되면 떠 있던 것을 둠', async () => {
+test('그림: 있는 후보를 앞에서부터 고르고, 못 받아도 일정은 그대로, 답이 없으면 있는 것으로', async () => {
   const u = (n) => `https://x/${n}.png`,
     names = [{ text: '가', img: [u('no'), u('face')] }, { text: '나', img: u('down') }, { text: '다' }],
     games = { g: { items: [{ ...x('a', '2027-01-20'), names, art: u('live'), logo: [u('no')] }] } },
     asked = [];
-  await pics(games, { games: { g: { items: [{ names: [], art: u('live') }] } } }, async (v) => {
+  await pics(games, async (v) => {
     asked.push(v);
-    return v === u('down') || v === u('live') ? null : v === u('face');
+    return v === u('down') ? null : v === u('face') || v === u('live');
   });
   const [got] = games.g.items;
-  assert.deepEqual(got.names, [{ text: '가', img: u('face') }, { text: '나' }, { text: '다' }]);
+  assert.deepEqual(got.names, [{ text: '가', img: u('face') }, { text: '나', img: u('down') }, { text: '다' }]);
   assert.deepEqual([got.art, 'logo' in got, got.start], [u('live'), false, '2027-01-20']);
   assert.deepEqual(asked.sort(), [u('no'), u('face'), u('down'), u('live')].sort());
   assert.ok(Array.isArray(names[0].img), '기록과 같이 쓰는 이름은 안 바꿈');
