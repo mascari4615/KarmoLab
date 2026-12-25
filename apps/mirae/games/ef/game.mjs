@@ -4,6 +4,7 @@ import { lines } from '../../core/notice.mjs';
 const API = 'https://web-news.gryphline.com/api/bulletin',
   Q = 'lang=ko-kr&code=arknights_endfield_official',
   PAGE = 'https://endfield.gryphline.com/ko-kr/news',
+  FACES = 'https://warfarin.wiki/kr/operators', // 한국 이름과 얼굴 그림이 한 장에
   SMALLER = '?x-oss-process=image/resize,w_640/format,webp'; // 표지 원본은 장마다 2MB 안팎
 const at = (s) => stamp(s, '+08:00'),
   DATE = String.raw`\d{4}/\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}`;
@@ -66,6 +67,10 @@ export default {
   tone: 'yellow',
   home: PAGE,
   basis: '공식 공지',
+  official: { article: '^https://endfield\\.gryphline\\.com/ko-kr/news/\\d+$' },
+  notices: `${API}?${Q}&page=1&pageSize=20`,
+  app: 6752642477,
+  pics: ['https://web-static.hg-cdn.com/upload/image/', 'https://static.warfarin.wiki/v5/charicon/'],
   cycle: true,
   async read(get, now) {
     const list = [],
@@ -108,6 +113,16 @@ export default {
       art: v.art,
       src: v.src,
     }));
+    // 얼굴은 없어도 되는 것. 못 읽으면 이름만
+    const wiki = await (async () => get.text(FACES))().catch(() => ''),
+      faces = Object.fromEntries(
+      (wiki ?? '')
+        .split(/(?=https:\/\/static\.warfarin\.wiki\/v\d+\/charicon\/)/)
+        .flatMap((s) => {
+          const [, url, name] = /^(https:[^"]+\.webp)[\s\S]*?>([^<>]+)<\/span><br\/?><span[^>]*>★/.exec(s) ?? [];
+          return name ? [[name, url]] : [];
+        }),
+    );
     const seen = new Set();
     // 새 공지부터. 지난 버전의 것을 다시 적으면 새 공지의 것을 씀
     for (const v of versions.slice(-2).reverse()) {
@@ -162,9 +177,10 @@ export default {
           names: who.length
             ? [...new Set(who)].map((text) => ({
                 text,
+                ...(faces[text] && { img: faces[text] }),
                 again: /재구축/.test(h.sort) || (/특별 허가/.test(h.sort) ? false : undefined),
               }))
-            : [h.name],
+            : [{ text: h.name, ...(!pickup && !about(h.name) && v.art && { img: v.art }) }],
           ...(pickup && !who.length && { miss: `${h.name} 의 대상` }),
           ...p,
           art: about(h.name),

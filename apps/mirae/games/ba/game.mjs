@@ -35,6 +35,16 @@ export default {
   basis: '한국 게임 데이터에 등록된 날짜',
   rule: 'shrinking',
   leadName: '일본',
+  official: {
+    article: '^https://forum\\.nexon\\.com/bluearchive/board_view\\?board=1018&thread=(\\d+)$',
+    read: 'https://forum.nexon.com/api/v1/thread/$1?alias=bluearchive', // 포럼의 글은 화면을 그리는 스크립트가 따로 받아 옴
+    must: { boardId: '1018' },
+    posted: 'createDate',
+  },
+  notices:
+    'https://forum.nexon.com/api/v1/board/1018/threads?alias=bluearchive&pageNo=1&paginationType=PAGING&pageSize=15&blockSize=5&hideType=WEB',
+  app: 1571873795,
+  pics: ['student/collection', 'stage', 'eventlogo', 'raid/icon', 'enemy'].map((d) => `${PIC}/${d}/`),
   async read(get) {
     // 저장소가 표마다 다른 때에 Excel 에서 DB 로 옮기고 옛 파일은 멈춘 채 남겨 둠 (2025년에 네 번, 2026년에 한 번). 더 뒤 날짜까지 있는 쪽을 읽음
     const table = async (branch, n) => {
@@ -204,7 +214,15 @@ export default {
         'SeasonStartDate',
         'SeasonEndDate',
       );
-      const room = Object.fromEntries((await table(b, 'TimeAttackDungeon')).map((x) => [x.Id, TEST[x.TimeAttackDungeonType]]));
+      const room = Object.fromEntries(
+        (await table(b, 'TimeAttackDungeon')).map((x) => [
+          x.Id,
+          TEST[x.TimeAttackDungeonType] && {
+            text: TEST[x.TimeAttackDungeonType],
+            ...(x.IconPath && { img: `${PIC}/enemy/${x.IconPath.split('/').at(-1).toLowerCase()}.webp` }),
+          },
+        ]),
+      );
       for (const x of await table(b, 'TimeAttackDungeonSeasonManage'))
         out.push({
           id: `test:${x.Id}`,

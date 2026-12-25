@@ -5,6 +5,8 @@
   "scripts": {
     "start": "node run.mjs",
     "try": "node try.mjs",
+    "todo": "node todo.mjs",
+    "check": "node check.mjs",
     "test": "node --test test/*.test.mjs games/*/*.test.mjs"
   }
 }

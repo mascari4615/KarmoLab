@@ -91,7 +91,7 @@ test('버전 공지 두 개에서 버전, 픽업, 이벤트, 다음 버전', asy
     '시즌은 윗줄이 이름, 번호 붙은 제목이 콘텐츠',
   );
   assert.deepEqual(
-    items.filter((x) => x.names[0] === '파하').map((x) => x.end),
+    items.filter((x) => x.names[0].text === '파하').map((x) => x.end),
     ['2026-12-08T04:00+08:00'],
     '두 공지에 다 있으면 새 공지의 것 하나',
   );

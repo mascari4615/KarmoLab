@@ -2,19 +2,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { receive, show } from './core/build.mjs';
-import { pics } from './core/pics.mjs';
+import { icons, pics } from './core/pics.mjs';
 import { text } from './core/records.mjs';
 import { letter } from './core/alert.mjs';
+import { hand } from './core/hand.mjs';
 import { day, ms } from './core/time.mjs';
-const GAMES = new URL('./games/', import.meta.url),
+export const GAMES = new URL('./games/', import.meta.url),
   SITE = 'https://mirae.mascari4615.com',
   SCREEN = 'https://karmogg.mascari4615.com/mirae', // 화면은 KarmoGG 가 냄 (apps/maple-room/src/routes/mirae.ts)
   read = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null);
-/** 폴더마다 하나. [이름, game.mjs 의 default] 를 화면에서의 차례로 */
+const exists = (id, dir) => ['game.mjs', 'game.json'].some((f) => fs.existsSync(new URL(`${id}/${f}`, dir)));
+/** 게임 하나. 원본을 읽으면 game.mjs, 손과 AI 가 적은 것만으로 그리면 game.json */
+export async function game(id, dir = GAMES) {
+  const code = new URL(`${id}/game.mjs`, dir);
+  return fs.existsSync(code) ? (await import(code)).default : JSON.parse(fs.readFileSync(new URL(`${id}/game.json`, dir)));
+}
+/** 폴더마다 하나. [이름, 게임] 을 화면에서의 차례로 */
 export async function games(dir = GAMES) {
   const L = [];
   for (const id of fs.readdirSync(dir).sort())
-    if (fs.existsSync(new URL(`${id}/game.mjs`, dir))) L.push([id, (await import(new URL(`${id}/game.mjs`, dir))).default]);
+    if (exists(id, dir)) L.push([id, await game(id, dir)]);
   return L.sort(([, a], [, b]) => (a.place ?? 99) - (b.place ?? 99));
 }
 /** 올해와 다음 해의 공휴일. 앱이 쓰는 표를 그대로 읽음. 이 폴더만 떼어 돌릴 때는 없음 */
@@ -58,20 +65,19 @@ export async function run({ get, live, now, dir = GAMES, accept = [], store = di
         bad = e.message;
         say({ id: e.net ? 'net' : 'refused', text: bad, net: e.net, odd: e.odd });
       }
-    const { name, short, tone, home, basis, leadName } = game;
-    out.games[id] = { name, short, tone, home, basis, leadName, ok, items: [] };
+    const { name, short, tone, home, basis, leadName, app, pics } = game;
+    out.games[id] = { name, short, tone, home, basis, leadName, app, pics, ok, items: [] };
     if (!rec) {
       log.push(`${short}: 못 받았고 지난 기록도 없음. ${bad}`);
       continue;
     }
     let r;
     try {
-      const mine = new URL(`${id}/hand.mjs`, dir);
-      r = show(game, rec, fs.existsSync(mine) ? await import(mine) : {}, now);
+      r = show(game, rec, hand(new URL(`${id}/hand.json`, dir)), now);
     } catch (e) {
       // 손으로 적은 줄의 오타. 그 줄들 없이 그리고 알림. 다른 게임까지 멈추지 않게
       r = show(game, rec, {}, now);
-      say({ id: 'hand', text: `hand.mjs 가 틀려서 모두 빼고 그림: ${e.message}` });
+      say({ id: 'hand', text: `hand.json 이 틀려서 모두 빼고 그림: ${e.message}` });
     }
     out.games[id].items = r.items;
     r.todo.forEach(say);
@@ -109,7 +115,14 @@ if (path.basename(process.argv[1] ?? '') === 'run.mjs') {
     live = await standing(now),
     get = getter(),
     { data, changed, log } = await run({ get, live, now, accept });
-  log.push(await pics(data.games, get.image));
+  // AI 가 올렸는데 막힌 것 (gather.mjs)
+  for (const b of read(new URL('./gathered.json', import.meta.url))?.blocked ?? []) {
+    const id = `ai:${b.branch}`,
+      game = data.games[b.game] ? b.game : Object.keys(data.games)[0];
+    data.todo.push({ game, id, text: `AI 가 올린 ${b.branch} 를 막음: ${b.text}`, since: live?.todo?.find((t) => t.id === id)?.since ?? data.at });
+  }
+  await icons(data.games, live, get);
+  log.push(await pics(data, get.image, live));
   data.rest = await holidays(now);
   const said = letter(data, data.told ? ms(data.told) : 0, now, SCREEN);
   if (!said) data.told = data.at; // 보낼 것이 있으면 tell.mjs 가 보낸 뒤에 적음

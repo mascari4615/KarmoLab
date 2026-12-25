@@ -1,0 +1,15 @@
+name: mirae-ai
+# AI 가 일정을 올리면 (mirae-ai/* 브랜치) 받기 작업을 바로 부름. 검사와 반영은 전부 main 의 mirae.yml 에서
+# 여기에 판정을 두지 않음: 이 파일은 올린 브랜치의 것이 돌기 때문
+on:
+  push:
+    branches: ['mirae-ai/**']
+permissions: { actions: write }
+jobs:
+  wake:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh workflow run mirae.yml --ref main --repo "$GITHUB_REPOSITORY"

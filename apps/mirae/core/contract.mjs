@@ -4,12 +4,17 @@
 //   name, short, home, basis   이름, 네 글자까지의 짧은 이름, 공지 목록 주소, 확정의 근거 한 줄. 모두 필수
 //   tone       색. TONES 가운데 다른 게임이 안 쓴 것
 //   place      화면에서의 차례. 없으면 맨 뒤에 폴더 이름순
-//   read       async (get, now) => ({ items, ahead, unread }). 없으면 hand.mjs 에 적은 것만 그림
+//   read       async (get, now) => ({ items, ahead, unread }). 없으면 hand.json 에 적은 것만 그림 (그런 게임은 game.mjs 대신 game.json 으로도 됨)
 //   leadName   먼저 여는 서버의 이름. ahead 를 내면 필수
 //   rule       예측 규칙. recent (기본) 간격이 고를 때, shrinking 간격이 해마다 줄 때. try.mjs 가 둘을 나란히 보여 줌
 //   far        며칠 앞의 예측까지 낼지. 기본 180
 //   cycle      true 면 지난 버전 간격으로 다음 버전을 예측
 //   partial    true 면 원본이 글 목록이라 옛 글이 밀려나는 게 정상인 게임
+//   official   손과 AI 가 확정으로 적을 때 근거가 될 공식 글. { article 글 주소의 모양 (정규식), read 기계가 읽는 주소, must 그 답에 있어야 할 값, posted 올린 때의 칸 }
+//              없으면 확정으로 못 적고 예측으로만
+//   notices    공지 목록을 기계가 읽는 주소. AI 가 여기부터 봄
+//   app        앱 장터 번호 (App Store). 게임 아이콘을 거기서 받음
+//   pics       그림이 오는 폴더들. 여기로 시작하는 주소의 그림만 화면에 나감. https:// 로 시작하고 / 로 끝남
 //   hold       '까닭'. 받기를 멈추고 지난 기록으로 그림
 //
 // 일정 한 건 (items 는 한국, ahead 는 먼저 여는 서버)
@@ -20,7 +25,7 @@
 //   names      이름들. 글자 하나거나 { text, short, limited, again, temp, orig }
 //                short 칸에 쓸 짧은 이름. limited 한정. again 이 true 면 복각, false 면 신규, 없으면 모름
 //                img 얼굴 그림의 주소. 여럿이면 앞에서부터 있는 것
-//                temp 공식 한국 이름이 아직 없음. orig 원래 이름 (hand.mjs 의 names 가 이것으로 찾음)
+//                temp 공식 한국 이름이 아직 없음. orig 원래 이름 (hand.json 의 names 가 이것으로 찾음)
 //   start, end '2027-01-05' 나 '2027-01-05T11:00+09:00'. 시각을 모르면 날짜만. 끝을 모르면 null
 //   endText    끝이 날짜가 아닐 때의 글
 //   note       화면에 덧붙일 말. 이름이 비었으면 이름 자리에 ('보스 미정'), 아니면 근거 자리에.

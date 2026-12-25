@@ -1,5 +1,6 @@
 // 받은 자료를 날마다 아무렇게나 바꿔 넣고, 그래도 지켜져야 하는 것 아홉 가지를 확인. 하나라도 어긋나면 실패
 // 쓰는 법: node measure/fuzz.mjs ef [되풀이 60] [씨앗 1]        (줄이 많은 게임은 되풀이 8 에 30초쯤)
+import { hand as handOf } from '../core/hand.mjs';
 import fs from 'node:fs';
 import { getter } from './cache.mjs';
 import { receive, show } from '../core/build.mjs';
@@ -8,9 +9,9 @@ import { day, add, diff, lastDay, ms } from '../core/time.mjs';
 const [id, times = 60, from = 1] = process.argv.slice(2),
   NOW = Date.parse(process.env.NOW ?? new Date().toISOString()),
   folder = new URL(`../games/${id}/`, import.meta.url),
-  mine = new URL('hand.mjs', folder);
+  mine = new URL('hand.json', folder);
 const game = (await import(new URL('game.mjs', folder))).default,
-  hand = fs.existsSync(mine) ? await import(mine) : {},
+  hand = handOf(mine),
   base = await game.read(getter(), NOW);
 let seed = +from;
 const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648,
