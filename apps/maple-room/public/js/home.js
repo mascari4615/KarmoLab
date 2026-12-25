@@ -1,7 +1,7 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, esc, say, state, homeScreen, code, render, isAll, allView, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usMonth } from './core.js';
+import { $, esc, say, state, homeScreen, code, render, isAll, allView, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usWhen } from './core.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
 import { TABLE, currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
@@ -69,7 +69,11 @@ function paint() {
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
   const view = ask ? 'deep' : when ? 'when' : isAll() ? `all/${allView()}` : us ? usAsk().who : '';
   if (view !== page) { entered = view === 'deep'; page = view; ui.n = {}; ui.deep = {}; ui.ch = ''; }
-  const asked = us ? usAsk() : null, d = ask ? deep() : us ? (asked.who ? who() : crew()) : when ? crew() : game === 'maple' ? derived() : null;
+  const asked = us ? usAsk() : null;
+  // 새로 받은 링크의 이야깃거리는 전에 고른 달보다 먼저
+  if (asked?.s && asked.s !== ui.link) ui.ym = '';
+  ui.link = asked?.s ?? '';
+  const d = ask ? deep() : us ? (asked.who ? who() : crew()) : when ? crew() : game === 'maple' ? derived() : null;
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
   const mineSet = new Set(marked.length ? marked : Object.values(myIds()));
   const known = code() ? knowOf(us ? '' : game) : null;
@@ -85,7 +89,7 @@ function paint() {
   document.body.dataset.game = game;
   if (html === last) { ui.force = false; return; }
   // 댓글을 쓰는 중에는 저절로 다시 그리지 않음 (한글 조합이 끊기지 않게). 보내기 같은 직접 동작은 그림
-  const spot = `${key}|${view}|${when || (us ? usMonth() : '')}`;
+  const spot = `${key}|${view}|${when || (us ? usWhen() : '')}`;
   if (!ui.force && spot === drawn && document.activeElement?.matches?.('#home input')) return;
   ui.force = false;
   drawn = spot;
@@ -97,8 +101,8 @@ function paint() {
   last = html;
   const now = box.querySelector('.h-art');
   if (now && now.getAttribute('src') !== art) now.classList.add('in');
-  // 링크로 받은 이야깃거리는 그 자리로 한 번
-  if (us && asked.s && asked.s !== told && d?.stories) { told = asked.s; box.querySelector('.s-all')?.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+  // 링크로 받은 이야깃거리는 그 자리로 한 번. 해 화면에서는 맨 위에 크게
+  if (us && asked.s && asked.s !== told && d?.stories && !d.when.year) { told = asked.s; box.querySelector('.s-all')?.scrollIntoView({ block: 'start', behavior: 'instant' }); }
   for (const img of box.querySelectorAll('.h-spr img')) img.complete ? measure(img) : img.addEventListener('load', () => measure(img), { once: true });
   // 나로 두기는 누르면 열쇠가 바뀌므로 같은 자리의 단추로
   if (focus) (box.querySelector(`[data-key="${CSS.escape(focus)}"]`) ?? (focus.startsWith('mine:') ? box.querySelector('[data-key^="mine:"]') : null))?.focus({ preventScroll: true });

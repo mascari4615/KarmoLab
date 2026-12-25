@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import { conversationOnly } from './conversation';
+import { matches } from './memory/matches';
 import type { MemoryEntry } from './types';
 
 /**
@@ -112,12 +113,17 @@ export class StatedStore {
     return fresh;
   }
 
-  /** 잘못 쌓인 것을 지운다. */
+  /** 잘못 쌓인 것을 지운다. 기준은 대화 기억과 같음 */
   forget(keyword: string): boolean {
-    const before = this.facts.length;
-    this.facts = this.facts.filter((f) => f.said.includes(keyword) === false);
-    if (this.facts.length === before) return false;
-    this.save();
+    const hit = matches(keyword);
+    const kept = this.facts.filter((f) => hit(f.said) === false);
+    if (kept.length === this.facts.length) return false;
+    this.facts = kept;
+    try {
+      this.save();
+    } catch {
+      console.error('[들은것] 지웠지만 파일에는 못 적었다. 껐다 켜면 되살아난다');
+    }
     return true;
   }
 

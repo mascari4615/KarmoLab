@@ -43,6 +43,8 @@ test('구운 묶음에 실행 설정과 릴리스 판 번호가 들어간다', (
     const packed = JSON.parse(readFileSync(join(out, 'karmo-launch.json'), 'utf8'));
     assert.deepEqual(packed, launch);
     assert.ok(existsSync(join(out, packed.entry)), '묶음 안에 시작 파일이 있다');
+    const parts = JSON.parse(readFileSync(join(out, 'dist', 'memory', 'meaning-parts.json'), 'utf8'));
+    assert.ok(parts.some((p) => p.path === 'node_modules/@huggingface/transformers'), '뜻 기억이 처음 쓸 때 받을 목록이 있다');
     assert.equal(JSON.parse(readFileSync(join(out, 'package.json'), 'utf8')).version, '9.8.7');
   } finally {
     rmSync(out, { recursive: true, force: true });

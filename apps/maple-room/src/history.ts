@@ -36,7 +36,7 @@ export const joinRows = (a: HistoryRows, b: HistoryRows): HistoryRows => ({
   steam: join(a.steam, b.steam, (x) => x.d).sort((x, y) => x.d.localeCompare(y.d)),
 });
 /** 멤버가 지금 들고 있는 기록 */
-export const liveRows = (m: Pick<Member, 'lol' | 'recent' | 'steam'>): HistoryRows => ({ lol: m.lol?.games ?? [], tft: [...(m.recent?.games ?? []), ...(m.recent?.casual ?? [])], steam: m.steam?.days ?? [] });
+export const liveRows = (m: Pick<Member, 'lol' | 'recent' | 'steam'>): HistoryRows => ({ lol: [...(m.lol?.games ?? []), ...(m.lol?.old?.games ?? [])], tft: [...(m.recent?.games ?? []), ...(m.recent?.casual ?? [])], steam: m.steam?.days ?? [] });
 
 export class History {
   private readonly dir: string;
@@ -96,7 +96,7 @@ export class History {
     return month;
   }
 
-  /** 지금 멤버의 기록을 달마다 더함. 쓴 파일 수 */
+  /** 지금 멤버의 기록을 달마다 더함. 쓴 파일 수. 거슬러 받은 롤 판 (lol.old) 은 다 옮겼으면 멤버에서 비움 */
   record(code: string, members: Member[], now = Date.now()): number {
     if (!isValidRoomCode(code)) return 0;
     this.leave(code, members, kstDate(now));
@@ -113,12 +113,13 @@ export class History {
       for (const x of rows.steam) add(id, 'steam', x.d, x);
     }
     let wrote = 0;
+    const failed = new Set<string>();
     for (const [name, fresh] of months) {
       const file = path.join(this.dir, code, `${name}.json`);
       const mark = crypto.createHash('sha1').update(JSON.stringify(fresh)).digest('hex');
       if (this.seen.get(file) === mark) continue;
       const old = this.read(file);
-      if (!old) continue;
+      if (!old) { failed.add(name); continue; }
       const next = { ...old };
       for (const [id, rows] of Object.entries(fresh)) next[id] = joinRows({ ...none(), ...old[id] }, rows);
       try {
@@ -129,8 +130,15 @@ export class History {
         }
         this.seen.set(file, mark);
       } catch (error) {
+        failed.add(name);
         console.error('[maple-room] 지난 기록 쓰기 실패:', codeOf(error));
       }
+    }
+    for (const { lol } of members) if (lol?.old && !lol.old.more && !lol.old.todo.length && !lol.old.games.some((g) => failed.has(kstDate(g.at).slice(0, 7)))) {
+      // 끝까지 못 갔으면 받은 판의 다음 날부터만 빠짐없음
+      const { since, cut, games } = lol.old;
+      lol.from = cut ? addDays(kstDate(games.reduce((a, g) => Math.min(a, g.at), now)), 1) : since;
+      delete lol.old;
     }
     return wrote;
   }

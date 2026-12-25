@@ -7,7 +7,7 @@
  */
 import { addDays, kstDate } from './derive/common.ts';
 import type { Past } from './crew-stories.ts';
-import { monthSpan } from './crew-period.ts';
+import { monthSpan, yearSpan } from './crew-period.ts';
 import type { LolGame } from './games/lol/log.ts';
 import type { RecentGame } from './games/tft/recent.ts';
 
@@ -37,7 +37,7 @@ export const bandOf = (at: number): number => { const h = new Date(at + 9 * 3600
 /** 기간의 첫날과 마지막 날. 전체와 시즌은 null */
 export function spanOf(t: string, today: string): { from: string; to: string } | null {
   if (t === 'w' || t === 'm') return { from: addDays(today, t === 'w' ? -6 : -29), to: today };
-  return /^\d{4}-\d\d$/.test(t) ? monthSpan(t, today) : null;
+  return /^\d{4}-\d\d$/.test(t) ? monthSpan(t, today) : /^\d{4}$/.test(t) ? yearSpan(t, today) : null;
 }
 function longest<T>(list: T[], ok: (x: T) => boolean): number {
   let n = 0, top = 0;

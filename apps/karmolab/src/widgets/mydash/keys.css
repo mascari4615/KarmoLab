@@ -1,0 +1,24 @@
+/* 키 방. 앱마다 한 묶음, 키마다 한 줄 */
+.ky { max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
+.ky-src { background: var(--bg-secondary); padding: 16px 20px 8px; }
+.ky-src header { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; }
+.ky-src h3 { margin: 0; font-size: var(--font-size-md); }
+.ky-src header span, .ky-empty { color: var(--text-secondary); font-size: var(--font-size-2xs); }
+.ky-empty { margin: 0; padding: 0 0 12px; }
+.ky-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding-bottom: 8px; color: var(--error); font-size: var(--font-size-xs); }
+.ky-src ul { list-style: none; margin: 0; padding: 0; }
+.ky-row { border-top: 1px solid var(--border); }
+.ky-line { display: grid; grid-template-columns: minmax(0, 1fr) auto 76px; align-items: center; gap: 16px; min-height: 52px; }
+.ky-line b { font-size: var(--font-size-xs); font-weight: 600; overflow-wrap: anywhere; }
+.ky-state { color: var(--text-secondary); font-size: var(--font-size-2xs); }
+.ky-row.is-set .ky-state { color: var(--text-primary); }
+.ky-row .ky-state.err { color: var(--error); }
+.ky-form { display: flex; gap: 8px; padding-bottom: 14px; }
+.ky-form input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--border-hover); background: var(--dash-paper, var(--bg-secondary)); color: var(--text-primary); font: inherit; font-size: var(--font-size-xs); }
+@media (max-width: 600px) {
+  .ky-src { padding-inline: 14px; }
+  .ky-src header { flex-wrap: wrap; gap: 2px 10px; }
+  .ky-line { gap: 10px; }
+  .ky-form { flex-wrap: wrap; }
+  .ky-form input { flex-basis: 100%; }
+}

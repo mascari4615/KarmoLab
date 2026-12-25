@@ -1145,7 +1145,7 @@ export function registerKarmolabApi(
     const name = account?.displayName || anon.name;
     /* 창 수 상한은 **IP** 로 센다. 기기 id 로 세면 지우고 다시 오면 그만이라 상한이 아니다.
        (반대로 사람 수는 기기 id 로 센다. 두 키를 섞으면 한쪽이 반드시 틀린다.) */
-    const me = rooms.join(roomId, { id, name, handle: account?.handle ?? null, color: anon.color, visitorKey: abuseKeyFor(req) });
+    const me = rooms.join(roomId, { id, name, handle: account?.handle ?? null, color: anon.color, visitorKey: abuseKeyFor(req), conn: res });
     if (!me) {
       res.status(429).json({ error: 'too_many_tabs' });
       return;
@@ -1175,7 +1175,7 @@ export function registerKarmolabApi(
     const close = (): void => {
       clearInterval(heartbeat);
       unsubscribe();
-      rooms.leave(roomId, id);
+      rooms.leave(roomId, id, res);
       res.end();
     };
     req.on('close', close);

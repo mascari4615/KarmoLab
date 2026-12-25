@@ -73,9 +73,10 @@ function filters(d, ask, name) {
   const people = Object.keys(d.members).filter(has), others = people.filter((id) => id !== ask.id);
   const months = [];
   if (d.from) for (let m = d.today.slice(0, 7); m >= d.from.slice(0, 7); m = shiftDate(`${m}-01`, -1).slice(0, 7)) months.push([m, month(m, d.today)]);
-  const whole = !/^(?:[wm]|s\d*)$/.test(ask.t) && !/^\d{4}-/.test(ask.t);
+  const years = [...new Set(months.map(([m]) => m.slice(0, 4)))].map((y) => [y, `${y}년`]);
+  const whole = !/^(?:[wm]|s\d*)$/.test(ask.t) && !/^\d{4}/.test(ask.t);
   const span = [['w', '7일'], ['m', '30일'], ...(d.season ? [['s', '시즌']] : []), ...(/^s\d/.test(ask.t) ? [[ask.t, `시즌 ${ask.t.slice(1)}`]] : [])].map(([v, say]) => chip('t', v, say)).join('') + `<button type="button" data-key="deep:set:t:" aria-pressed="${whole}">전체</button>`
-    + (months.length > 1 ? pick('t', '달', [['', '달 고르기'], ...months]).replace('<select', `<select${/^\d{4}-/.test(ask.t) ? ' class="on"' : ''}`) : '');
+    + (months.length > 1 ? pick('t', '달이나 해', [['', '달, 해 고르기'], ...years, ...months]).replace('<select', `<select${/^\d{4}/.test(ask.t) ? ' class="on"' : ''}`) : '');
   const kinds = !days && d.kinds.length > 1 ? group('종류', chip('q', '', d.out ? '섞어서' : '모두') + (ask.q === 'rift' ? chip('q', 'rift', '랭크와 일반') : '') + Object.entries(KIND[d.game]).filter(([k]) => d.kinds.includes(k)).map(([k, say]) => chip('q', k, say)).join('')) : '';
   const off = (k, say) => `<button type="button" class="x" data-key="deep:set:${k}:" aria-label="${say} 조건 빼기">${say}<span aria-hidden="true">×</span></button>`;
   const added = [ask.c ? off('c', esc(d.of[ask.c]?.name ?? '고른 것')) : '', !days && ask.h !== '' ? off('h', BAND[ask.h] ?? '시간대') : '', ask.y !== '' ? off('y', `${WEEK[ask.y] ?? ''}요일`) : ''].join('');

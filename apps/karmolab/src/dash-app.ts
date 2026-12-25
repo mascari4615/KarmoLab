@@ -15,6 +15,7 @@ import './widgets/mydash/discord-channels';
 import './widgets/mydash/discovery';
 import './widgets/mydash/byeoru';
 import './widgets/mydash/automations';
+import './widgets/mydash/keys';
 import './widgets/mydash/machines';
 import './widgets/mydash/goals';
 import './widgets/mydash/career';

@@ -20,6 +20,8 @@ import { t, loadNamespace } from '../lib/i18n';
     v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const BASE = 'http://127.0.0.1:4620';
+  /** 동반자 서버가 부르는 목소리 이름. 몸 이름 (`큐브`) 과 함께 늘 한국어라 번역 글과 안 견줌 */
+  const STUB_VOICE = '흉내';
   // 동반자 서버는 이 기계 출처만 받음 (isThisMachine). 배포 주소와 그 주소를 여는 릴리스 앱에서는 못 붙음, 로컬 dev 만 (2026-11-02)
   const unattachable = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && location.protocol !== 'tauri:';
 
@@ -150,18 +152,18 @@ import { t, loadNamespace } from '../lib/i18n';
             const cell: { name: string; value: string; warn?: boolean }[] = [
               { name: t('karmo-maid.t11'), value: st.windowAttached > 0 ? t('karmo-maid.attached', { n: st.windowAttached }) : t('karmo-maid.t12'), warn: st.windowAttached === 0 },
               // 큐브 = 3D 몸을 못 세운 것. 그냥 두면 원래 저런가 보다가 된다.
-              { name: t('karmo-maid.t13'), value: st.body ?? t('karmo-maid.t14'), warn: st.body === t('karmo-maid.t15') },
+              { name: t('karmo-maid.t13'), value: st.body === '큐브' ? t('karmo-maid.t15') : st.body ?? t('karmo-maid.t14'), warn: st.body === '큐브' },
               { name: t('karmo-maid.t16'), value: st.persona ?? t('karmo-maid.t17') },
               { name: t('karmo-maid.t18'), value: st.head ?? t('karmo-maid.t14') },
             ];
             if (Array.isArray(st.voices)) {
-              const hasStub = st.voices.includes(t('karmo-maid.t19'));
+              const hasStub = st.voices.includes(STUB_VOICE);
               const value2 =
                 hasStub === false
                   ? st.voices.join(' + ') || '없음'
                   : st.stubPrepare === true
-                    ? `${t('karmo-maid.mimicReady')} + ${st.voices.filter((v) => v !== t('karmo-maid.t19')).join(' + ')}`
-                    : `${t('karmo-maid.mimicState', { state: st.stubAuto === false ? t('karmo-maid.t20') : t('karmo-maid.t21') })} + ${st.voices.filter((v) => v !== t('karmo-maid.t19')).join(' + ')}`;
+                    ? `${t('karmo-maid.mimicReady')} + ${st.voices.filter((v) => v !== STUB_VOICE).join(' + ')}`
+                    : `${t('karmo-maid.mimicState', { state: st.stubAuto === false ? t('karmo-maid.t20') : t('karmo-maid.t21') })} + ${st.voices.filter((v) => v !== STUB_VOICE).join(' + ')}`;
               cell.push({ name: t('karmo-maid.t22'), value: value2, warn: hasStub === false });
             }
             bits.innerHTML = cell

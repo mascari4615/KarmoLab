@@ -36,6 +36,7 @@ import { writeHash, type UrlWrite } from './nav-url';
 import dashCss from './dash.css';
 import discordChannelsCss from './discord-channels.css';
 import byeoruCss from './byeoru.css';
+import keysCss from './keys.css';
 import automationsCss from './automations.css';
 import careerCss from './career.css';
 import motionCss from './motion.css';
@@ -935,7 +936,7 @@ import { startPlannerSync } from '../planner/sync-store';
     /* 오락실(`arcade.css`)과 같은 방식. 위젯 옆의 `.css` 를 글자로 묶어 여기서 삽입
        위젯이 지연 로드라 셸의 캐시 목록을 안 건드리고 같이 실려 온다. */
     /* dash 장은 셸 CSS 가 없어 토큰과 공용 부품을 dash.css 가 채운다 */
-    el.textContent = mydashCss + dashCss + discordChannelsCss + byeoruCss + automationsCss + careerCss + motionCss;
+    el.textContent = mydashCss + dashCss + discordChannelsCss + byeoruCss + keysCss + automationsCss + careerCss + motionCss;
     document.head.appendChild(el);
   }
 
@@ -968,6 +969,8 @@ import { startPlannerSync } from '../planner/sync-store';
           { id: 'user-presence', label: '내 상태', panel: 'user-presence' },
           { id: 'byeoru', label: '벼루 관리', panel: 'byeoru' },
           { id: 'automations', label: '자동화', panel: 'automations' },
+          /* 앱 키와 기계 환경 변수를 한곳에. AI 사용 방과 머신 방에 흩어져 있던 것 (사용자 2026-12-25 "그리하자") */
+          { id: 'keys', label: '키', panel: 'keys' },
         ],
       },
       {
