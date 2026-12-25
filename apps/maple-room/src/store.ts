@@ -298,11 +298,11 @@ export interface StoreOptions {
   steamShop?: SteamShop | null;
 }
 
-/** 마지막 갱신 결과. stop = 한도로 멈춘 회차 (일시 오류와 구분해 화면이 이유를 말함) */
+/** 마지막 갱신 결과. stop = 한도나 키 거절 (no_key) 로 멈춘 회차 (일시 오류와 구분해 화면이 이유를 말함) */
 export interface LastRun {
   at: number;
   failed: number;
-  stop?: 'budget' | 'quota';
+  stop?: 'budget' | 'quota' | 'no_key';
 }
 export type AddMemberError = 'no_room' | 'full' | 'not_found' | 'duplicate' | 'busy' | 'pacer';
 /** 추가 결과. duplicate 는 이미 방에 있는 멤버를 같이 돌려줌 (화면이 지금 이름을 말하게). 그 밖의 오류는 오류 이름만 */
@@ -1281,7 +1281,7 @@ export class MapleRoomStore {
         else console.error(`[maple-room] ${game} 갱신 실패:`, message);
       }
     }
-    this.setLastRun(room, game, { at: this.now(), failed, ...(stop === 'budget' ? { stop } : {}) });
+    this.setLastRun(room, game, { at: this.now(), failed, ...(stop ? { stop } : {}) });
     this.save();
     if (!stop) this.fillPlay(room);
     if (!stop && game === 'lol') this.linkRiot(room);
@@ -1468,6 +1468,37 @@ export class MapleRoomStore {
     }
   }
 
+  /**
+   * 키 거절로 멈춘 방을 다시 받음. 서버를 켤 때와 Dash 에서 키를 바꾼 때 (server.ts)
+   * - 새 키도 거절되면 그 게임은 호출 하나로 멈추고 다음 키를 기다림
+   */
+  async resumeStopped(): Promise<void> {
+    const dead = new Set<GameId>();
+    for (const code of this.roomCodes()) for (const game of gameIds()) {
+      if (game === DEFAULT_GAME || dead.has(game) || !this.stoppedByKey(code, game) || !this.hasKeyFor(game)) continue;
+      while (this.busy.has(code)) await this.busy.get(code);
+      if (this.closing) return;
+      // 기다리는 사이 다른 갱신이 이미 받았으면 그만
+      const room = this.stoppedByKey(code, game);
+      if (!room || this.callsLeftFor(game) === 0) continue;
+      this.setRefreshedAt(room, game, this.now());
+      const guard = this.lock(code);
+      try {
+        const run = isPlayGame(game) ? await this.refreshPlay(room, game) : await this.refreshTft(room);
+        if (run.stop === 'no_key') dead.add(game);
+        else console.log(`[maple-room] ${game}: 키가 돌아와 멈춘 방을 다시 받음 (못 받은 멤버 ${run.failed}명)`);
+      } finally {
+        guard.release();
+      }
+    }
+  }
+
+  /** 마지막 갱신이 키 거절로 멈춘 방. 아니면 null */
+  private stoppedByKey(code: string, game: GameId): Room | null {
+    const room = this.getRoom(code);
+    return room && room.runs?.[game]?.lastRun?.stop === 'no_key' && this.visibleOf(room, game).length ? room : null;
+  }
+
   /** 버릇을 안 잰 옛 판을 디스크의 상세에서 채움 (호출 없음). 몇 판마다 쉬어 요청을 막지 않음 */
   private async measureTft(): Promise<void> {
     const adapter = this.adapter('tft');
@@ -1561,7 +1592,7 @@ export class MapleRoomStore {
       failed += left;
       retryable = true;
     }
-    this.setLastRun(room, 'tft', { at: this.now(), failed, ...(stop === 'budget' || stop === 'quota' ? { stop } : {}) });
+    this.setLastRun(room, 'tft', { at: this.now(), failed, ...(stop ? { stop } : {}) });
     this.save();
     // 하루 점을 다 받은 뒤 남은 몫으로. 한도나 키로 멈춘 회차는 다음에
     if (!stop) this.fillRecent(room, order);
@@ -1949,10 +1980,13 @@ export class MapleRoomStore {
     return { ok: true };
   }
 
-  /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간. 롤, 스팀, 로스트아크는 30분 */
+  /** 이 방의 자동 갱신 간격. 보이는 멤버 수와 방 몫으로 6시간 ~ 24시간. 롤, 스팀, 로스트아크는 30분. 롤토체스도 앞 갱신이 일시 오류나 키 거절로 못 받았으면 30분 */
   autoRefreshAfter(code: string, game?: GameId): number {
     const room = this.getRoom(code);
-    if (isPlayGame(game ?? (room && defaultGameOf(room)))) return PLAY_REFRESH_MS;
+    const which = game ?? (room && defaultGameOf(room));
+    if (isPlayGame(which)) return PLAY_REFRESH_MS;
+    const last = which === 'tft' ? room?.runs?.tft?.lastRun : undefined;
+    if (last && (last.stop === 'no_key' || (!last.stop && last.failed > 0))) return PLAY_REFRESH_MS;
     const members = room ? this.visibleOf(room, game ?? defaultGameOf(room)).length : 0;
     return Math.max(AUTO_REFRESH_AFTER_MS, autoRefreshInterval(members, this.roomDailyCalls));
   }

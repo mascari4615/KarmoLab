@@ -221,5 +221,40 @@ describe('TFT 일부만 받음과 키 거절', () => {
     assert.deepEqual(doneOf(dir), [maple]);
     assert.equal(daily.due(), false, '그날은 끝 (재시도 없음)');
     assert.match(logs.at(-1)!, /TFT 멈춤/);
+    assert.equal(store.getRoom(tft)!.runs?.tft?.lastRun?.stop, 'no_key');
+  });
+
+  it('새 키가 들어오면 멈춘 방만 바로 다시 받음. 그 키도 거절되면 호출 하나로 멈춤', async () => {
+    const { store, mode, makeRoom, setNow } = setup();
+    const [one, two] = [await makeRoom(['A#KR1', 'B#KR1']), await makeRoom(['C#KR1'])];
+    const last = (code: string) => store.getRoom(code)!.runs?.tft?.lastRun;
+    const settle = async () => { for (const code of [one, two]) await store.idle(code); };
+    setNow(D17_12);
+    mode.current = { kind: 'bad_key' };
+    for (const code of [one, two]) assert.equal(store.refresh(code, 'tft').ok, true);
+    await settle();
+    assert.deepEqual([last(one)?.stop, last(two)?.stop], ['no_key', 'no_key']);
+    assert.equal(store.autoRefreshAfter(one, 'tft'), 30 * 60e3, '키가 그대로여도 방을 열면 30분마다 다시 봄');
+
+    setNow(D17_12 + 10_000);
+    const before = store.callsLeftFor('tft');
+    await store.resumeStopped();
+    assert.equal(before - store.callsLeftFor('tft'), 1, '다른 방까지 되풀이하지 않음');
+    assert.equal(last(one)?.stop, 'no_key');
+
+    mode.current = { kind: 'ok' };
+    setNow(D17_12 + 20_000);
+    await store.resumeStopped();
+    await settle();
+    for (const code of [one, two]) {
+      assert.deepEqual([last(code)?.stop, last(code)?.failed], [undefined, 0]);
+      assert.ok(store.getRoom(code)!.members.every((m) => m.liveAt === D17_12 + 20_000));
+    }
+    assert.ok(store.autoRefreshAfter(one, 'tft') >= 6 * 3600e3);
+
+    const ranAt = last(one)!.at;
+    setNow(D17_12 + 30_000);
+    await store.resumeStopped();
+    assert.equal(last(one)!.at, ranAt, '안 멈춘 방은 안 건드림');
   });
 });

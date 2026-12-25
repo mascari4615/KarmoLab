@@ -160,8 +160,13 @@ process.once('SIGINT', () => void stop('SIGINT'));
 
 // Dash 환경 변수 칸의 키를 먼저 읽고 들음. 그 뒤로는 바뀔 때마다 (재시작 없이)
 await keys?.check();
-if (!stopping) keys?.start(startDaily);
+const resumeStopped = () => void store.resumeStopped().catch((error) => console.error('[maple-room] 멈춘 방 다시 받기 실패:', error));
+if (!stopping) keys?.start(() => {
+  startDaily();
+  resumeStopped();
+});
 startDaily();
+if (!stopping) resumeStopped();
 const tftStatus = { fixtures: '가짜 데이터 (TFT_FIXTURES)', key: '키 있음', none: '없음' }[tftMode() ?? 'none'];
 if (!stopping) server.listen(port, host, () => {
   console.log(`[maple-room] TFT: ${tftStatus}`);

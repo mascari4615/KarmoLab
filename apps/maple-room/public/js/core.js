@@ -170,8 +170,9 @@ setInterval(paintDataAge, 60000).unref?.();
 // 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체). 기준 시각은 머리 #dataAge
 function refreshSummary(r) {
   const parts = [];
-  // 한도 안내는 그날만 (자정에 풀림)
-  if (r.lastRun?.stop) { if (kstToday(r.lastRun.at) === kstToday()) parts.push(ERR[r.lastRun.stop]); }
+  // 한도 안내는 그날만 (자정에 풀림). 키가 막힌 것은 풀릴 때까지
+  if (r.lastRun?.stop === 'no_key') parts.push(t('keyStopped'));
+  else if (r.lastRun?.stop) { if (kstToday(r.lastRun.at) === kstToday()) parts.push(ERR[r.lastRun.stop]); }
   else if (r.lastRun?.failed) parts.push(t('refreshFailed', r.lastRun.failed));
   if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회: 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');

@@ -56,6 +56,8 @@ npm run typecheck
   - 서비스 로그에 `NEXON_API_KEY: Dash 값`, `배포 값`, `키 없음` 중 하나만 남음 (값은 안 남김). 못 읽은 때는 쓰던 키를 유지
   - Riot 은 Dash 값만 씀. 넥슨만 Dash 값이 없거나 넥슨이 그 값을 거절하면 (`OPENAPI00005`) 배포 값으로 돌아감. 옮기기가 끝나면 `DEPLOY_FALLBACK`, 워크플로의 `NEXON_API_KEY`, `src/api-keys.test.ts` 의 넥슨 배포 값 시험 둘을 같이 지움
   - 기계 범위 환경 변수라 그 PC 의 다른 프로그램도 평문으로 읽을 수 있음
+  - 롤, 롤토체스, 스팀, 로스트아크가 키 거절 (401, 403) 로 멈추면 `lastRun.stop = 'no_key'` 로 남고 화면 아래에 까닭이 나옴. 키가 바뀌면 (15초 안) 와 서버를 켤 때 멈춘 방만 바로 다시 받음 (`store.resumeStopped`). 키가 그대로여도 방을 열면 30분마다 다시 봄. 롤토체스는 일시 오류로 못 받은 때도 6시간이 아니라 30분
+  - 개발 키 재발급은 사람이 라이엇에 로그인해야 해서 자동으로 못 함. 만료 예고는 벼루 (`notifiers/key-expiry.ts`)
 - 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
 - 메이플 첫 화면 배경: 데이터 폴더의 `scene\maple.webp` 를 손으로 한 번 넣음 (남의 게임 그림이라 저장소에 없음). 없으면 하늘과 땅 색으로 그림
 - 게임 아이콘: 같은 폴더의 `icon-maple.webp`, `icon-tft.webp`, `icon-lol.webp`, `icon-steam.webp`, `icon-loa.webp` (각 공식 사이트의 아이콘을 손으로 넣음, 저장소에 없음). 없으면 선 아이콘

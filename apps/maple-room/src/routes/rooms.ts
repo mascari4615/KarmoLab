@@ -209,9 +209,10 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
   };
 }
 
-/** 방 기록을 받은 가장 늦은 시각 (refreshedAt 은 수동, 자동 갱신만 바꿔 매일 수집만 돈 방은 0) */
+/** 방 기록을 받은 가장 늦은 시각 (refreshedAt 은 수동, 자동 갱신만 바꿔 매일 수집만 돈 방은 0). 키 거절로 멈춘 갱신은 받은 것이 없어 안 셈 */
 export function dataAt(room: Room): number | null {
-  const at = Math.max(room.refreshedAt || 0, room.lastRun?.at ?? 0, room.lastAddedAt ?? 0, ...room.members.map((m) => m.liveAt ?? 0));
+  const ran = room.lastRun?.stop === 'no_key' ? 0 : Math.max(room.refreshedAt || 0, room.lastRun?.at ?? 0);
+  const at = Math.max(ran, room.lastAddedAt ?? 0, ...room.members.map((m) => m.liveAt ?? 0));
   return at > 0 ? at : null;
 }
 

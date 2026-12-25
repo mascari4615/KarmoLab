@@ -268,6 +268,8 @@ describe('방 응답의 신선도 (리뷰 5차 상2)', () => {
     const room = { ...base, refreshedAt: 0, lastRun: { at: 500, failed: 0 }, lastAddedAt: 300, members: [{ liveAt: 400 }, { liveAt: 200 }] } as unknown as Room;
     assert.equal(dataAt(room), 500);
     assert.equal(dataAt({ ...base, refreshedAt: 0, members: [] } as unknown as Room), null);
+    // 키 거절로 멈춘 갱신은 받은 것이 없으므로 「방금 기준」 이 아님
+    assert.equal(dataAt({ ...room, refreshedAt: 900, lastRun: { at: 1000, failed: 0, stop: 'no_key' } } as Room), 400);
   });
   it('갱신이 끝났는데 그 멤버 오늘 기록이 그 갱신보다 옛것이면 stale', () => {
     const room = { ...base, refreshedAt: 1000, lastRun: { at: 1100, failed: 1 }, members: [] } as unknown as Room;

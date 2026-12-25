@@ -25,6 +25,7 @@ const MAPLE = {
     game_unavailable: '준비 중인 게임',
   },
   warnIdentity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀, 지금 닉네임으로 다시 넣으면 이어짐)',
+  keyStopped: '넥슨 키가 막혀 갱신 멈춤 (새 키가 들어오면 자동으로 다시 받음)',
   refreshFailed: (n) => `넥슨 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '넥슨 기록 받는 중',
   // 숫자 (format.js). 단위 표는 [이름, 크기] 큰 것부터, lv = 레벨 한 모양
@@ -56,6 +57,7 @@ const TFT = {
     owner_only: 'Riot ID 추가는 준비 중',
   },
   warnIdentity: 'Riot ID 확인 필요 (이름이 바뀌었거나 다른 계정이 씀, 지금 이름으로 다시 넣으면 이어짐)',
+  keyStopped: 'Riot 키가 막혀 갱신 멈춤 (새 키가 들어오면 자동으로 다시 받음)',
   refreshFailed: (n) => `Riot 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: 'Riot 기록 받는 중',
   // 순위 점수 = 티어, 단계, LP 를 한 숫자로 (1점 = 1LP). 큰 단위 없음
@@ -94,6 +96,7 @@ const STEAM = {
     duplicate: '이미 있는 계정',
   },
   warnIdentity: '스팀 계정 확인 필요',
+  keyStopped: '스팀 키가 막혀 갱신 멈춤 (새 키가 들어오면 자동으로 다시 받음)',
   refreshFailed: (n) => `스팀 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '스팀 기록 받는 중',
   lv: (min) => `${Math.round(min / 60)}시간`,
@@ -121,6 +124,7 @@ const LOA = {
     duplicate: '이미 있는 캐릭터',
   },
   warnIdentity: '캐릭터 확인 필요',
+  keyStopped: '로스트아크 키가 막혀 갱신 멈춤 (새 키가 들어오면 자동으로 다시 받음)',
   refreshFailed: (n) => `못 받은 로스트아크 기록 ${n}건 (점검 중이거나 이름이 바뀐 캐릭터)`,
   fetching: '로스트아크 기록 받는 중',
   lv: (level) => level.toFixed(2),
