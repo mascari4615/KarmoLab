@@ -3,6 +3,7 @@ import { html, render, Component, useState, useEffect, useLayoutEffect, useRef, 
 import { stageCss } from './kit/stage-css.mjs'
 import { createRoom, actsFor } from './lib/store.mjs'
 import { createChat, practice } from './lib/chat.mjs'
+import { chzzkLink } from './lib/chzzk.mjs'
 import { sift, extra } from './lib/sift.mjs'
 import { here, go, watch, link, href, query, byHash } from './lib/route.mjs'
 import { beat } from './lib/beat.mjs'
@@ -60,6 +61,13 @@ async function feedOn(make) {
 }
 let more = [null, []]
 const chat = createChat(t => { const { sift: on, bad } = room.get().look; if (more[0] !== bad) more = [bad, extra(bad)]; return on === false ? t : sift(t, more[1]) })
+// 진짜 채팅이 이어지면 연습 채팅은 꺼짐. 섞이면 방송 중 결과가 틀림
+const real = { subs: new Set() }
+const chzzk = LIVE || byHash() ? null : chzzkLink({ got: m => chat.emit(m), seen: () => {
+  if (chzzk.state === 'on' && room.get().look.practice) room.set({ look: { ...room.get().look, practice: false } })
+  for (const f of real.subs) f()
+} })
+if (chzzk) may(() => { new BroadcastChannel('cue.chzzk').onmessage = () => { if (!rest) chzzk.open() } })
 
 const useRoom = () => {
   const [, up] = useState(0)
@@ -127,8 +135,9 @@ function engine() {
     each((id, d) => d.chat && !(mine && id !== on && d.digits) && room.feed(id, m))
     tick()
   })
-  beat(() => { tick(); room.pump(); feed.line?.pump() })
+  beat(() => { tick(); room.pump(); feed.line?.pump(); chzzk?.beat() })
   feedOn()
+  chzzk?.open()
 }
 /** 지금 채팅을 받는 도구들 */
 const opened = () => { const r = []; each((id, d) => d.open?.(room.tool(id)) && r.push(id)); return r }
@@ -141,7 +150,7 @@ function App() {
   const [side, setSide] = useState(null)
   const [air, setAir] = useState(false)
   const [off, setOff] = useState(false)
-  useEffect(() => { host?.lost.then(() => { rest = true; room.rest(); feed.line?.close(); setVolume(0); setOff(true) }) }, [])
+  useEffect(() => { host?.lost.then(() => { rest = true; room.rest(); feed.line?.close(); chzzk?.stop(); setVolume(0); setOff(true) }) }, [])
   const [idle, setIdle] = useState(false)
   paint(s.look)
   const ts = d && room.tool(id)
@@ -325,6 +334,17 @@ const said = []
 const saidSubs = new Set()
 chat.on(m => { said.push(m); if (said.length > 80) said.shift(); for (const f of saidSubs) f() })
 const PLATFORMS = ['치지직', 'SOOP', '유튜브', '씨미']
+/** 치지직 한 줄. 서버에 앱이 없으면 준비 중 목록에 남음 */
+function Chzzk() {
+  const [, up] = useState(0)
+  useEffect(() => { const f = () => up(x => x + 1); real.subs.add(f); return () => real.subs.delete(f) }, [])
+  const { state, name } = chzzk ?? { state: 'off' }
+  const off = state === 'off' || !state
+  // 새 창은 누른 순간에만 열 수 있음. 막혔으면 이 창에서
+  const login = () => { if (!open('/api/chzzk/login', 'chzzk', 'width=520,height=760')) location.href = '/api/chzzk/login?here' }
+  return html`${!off && html`<div class="opt link"><span>치지직</span><i>${{ on: name, wait: '잇는 중', no: '채팅 읽기 권한 없음' }[state]}</i>${state === 'login' ? html`<button type="button" class="wide" onClick=${login}>연결</button>` : html`<button type="button" class="wide" onClick=${() => chzzk.out()}>끊기</button>`}</div>`}
+    <div class="opt"><span>연결 준비 중</span><div class="soon">${PLATFORMS.slice(off ? 0 : 1).map(t => html`<span key=${t}>${t}</span>`)}</div></div>`
+}
 /** 채팅 연결과 지금 들어오는 채팅 */
 function Chat({ s, close }) {
   const look = p => room.set({ look: { ...room.get().look, ...p } })
@@ -333,7 +353,7 @@ function Chat({ s, close }) {
   return html`<aside class="side">
     <header>채팅<b></b><${IcBtn} n="close" tip="닫기" on=${close} /></header>
     <div class="feed"><div>${said.map(m => html`<p key=${m.at + m.id}><b>${m.name}</b>${m.text}</p>`)}</div></div>
-    <footer class="plat"><div class="opt"><span>연결 준비 중</span><div class="soon">${PLATFORMS.map(t => html`<span key=${t}>${t}</span>`)}</div></div>
+    <footer class="plat"><${Chzzk} />
       <${Opt} o=${{ label: '연습 채팅', v: s.look.practice, on: practice => look({ practice }) }} />
       <${Opt} o=${{ label: '욕설, 링크, 번호 가리기', v: s.look.sift !== false, on: sift => look({ sift }) }} />
       ${s.look.sift !== false && html`<input class="bad" value=${s.look.bad ?? ''} placeholder="더 가릴 말, 쉼표로" aria-label="더 가릴 말" onInput=${e => look({ bad: e.target.value })} />`}</footer></aside>`

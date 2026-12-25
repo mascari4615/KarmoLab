@@ -1,9 +1,11 @@
 /**
  * cuesheet.mascari4615.com Worker. 정적 파일은 src/ 가 그대로 나가고 여기는 /api/ 만 받음
  *   /api/air?r=방 번호&as=host|view  방송 화면 중계 (WebSocket). 방 하나가 Durable Object 하나, 규칙은 air.mjs
+ *   /api/chzzk/*  치지직 로그인 (chzzk.mjs)
  */
 import { DurableObject } from 'cloudflare:workers'
 import { Air } from './air.mjs'
+import { chzzk } from './chzzk.mjs'
 import { ID, idOf } from '../src/lib/room-id.mjs'
 
 export class AirRoom extends DurableObject {
@@ -54,6 +56,7 @@ export default {
       if (!ID.test(id)) return new Response('no such room', { status: 404 })
       return env.AIR.get(env.AIR.idFromName(id), { locationHint: 'apac' }).fetch(request)
     }
+    if (url.pathname.startsWith('/api/chzzk/')) return chzzk(request, env).catch(() => Response.json({ error: 'chzzk' }, { status: 502 }))
     return new Response('not found', { status: 404 })
   },
 }
