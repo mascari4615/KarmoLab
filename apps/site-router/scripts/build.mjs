@@ -25,7 +25,7 @@ export function render() {
     'first.art': first.art,
     'first.title': first.title || first.name,
     'first.line': first.line,
-    rows: shown.map((s) => `<li><a href="${s.url}"${s.unlisted ? ' rel="nofollow"' : ''}>${s.mark}<em>${s.name}</em></a></li>`).join('\n'),
+    rows: shown.map((s) => `<li><a href="${s.url}">${s.mark}<em>${s.name}</em></a></li>`).join('\n'),
     icons: json({ open: icons.open, get: icons.get }),
     data: json(all),
     ...Object.fromEntries(Object.entries(icons).map(([k, v]) => [`icon.${k}`, v])),
