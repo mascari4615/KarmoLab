@@ -3,6 +3,8 @@
 const GAP = 250       // 보내는 간격
 const PING = 25000
 const PART = 400000   // 그림을 나누는 크기 (글자 수)
+const PIC_GAP = 125   // 그림 조각 사이. 서버 한도 (1초 15개) 아래로, 방송 송출과 회선을 나눠 쓰게
+const FULL = 500000   // 아직 못 나간 것이 이만큼이면 쉼
 
 /** 시각으로 읽을 수. 2020년에서 2100년 사이의 밀리초 */
 const isTime = x => typeof x === 'number' && x > 1.57e12 && x < 4.1e12
@@ -24,6 +26,7 @@ function line(url, { open, message, stop = () => {}, WS = globalThis.WebSocket, 
   go()
   return {
     get up() { return ws?.readyState === 1 },
+    get full() { return (ws?.bufferedAmount ?? 0) > FULL },
     send(m) { if (ws?.readyState !== 1) return false; ws.send(typeof m === 'string' ? m : JSON.stringify(m)); return true },
     /** 가끔 불러 줌. 말이 없으면 ping, 답도 없으면 끊고 다시 */
     beat(now = Date.now()) {
@@ -38,7 +41,8 @@ const at = (base, id, as) => `${base.replace(/^http/, 'ws')}/api/air?r=${id}&as=
 
 /** 진행 쪽. pic(id) 는 그림의 data 주소 */
 export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
-  let n = 0, next = null, last = 0
+  let n = 0, next = null, last = 0, picAt = 0, parts = [], busy = false
+  const want = new Set()
   const c = {
     onmessage: null,
     get views() { return n },
@@ -48,25 +52,31 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
     /** 0.1초마다 불러 줌. 숨은 탭에서 느려지는 타이머 대신 */
     pump(now = Date.now()) {
       wire.beat(now)
-      if (!n) { next = null; return }
-      if (!next || now - last < GAP) return
-      if (wire.send({ ...next, at: now })) { next = null; last = now }
+      if (!n) { next = null; parts = []; want.clear(); return }
+      if (wire.full) return
+      if (next && now - last >= GAP && wire.send({ ...next, at: now })) { next = null; last = now }
+      if (now - picAt < PIC_GAP) return
+      if (parts.length) { picAt = now; wire.send(parts.shift()) } else if (want.size && !busy) cut()
     },
     close() { wire.close(); n = 0; seen(0) },
+  }
+  /** 달라는 그림 하나를 꺼내 조각으로 */
+  const cut = async () => {
+    const [k] = want
+    busy = true
+    const url = await pic(k).catch(() => null)
+    busy = false
+    want.delete(k)
+    if (url) { const all = Math.ceil(url.length / PART); for (let i = 0; i < all; i++) parts.push({ kind: 'pic', id: k, i, all, part: url.slice(i * PART, (i + 1) * PART) }) }
   }
   const wire = line(at(base, id, 'host'), {
     ...o,
     open: ws => { n = 0; ws.send(JSON.stringify({ t: 'host', key })) },
     stop: () => { n = 0; seen(0) },
-    async message(m) {
+    message(m) {
       if (m.kind === 'views') { n = m.n; seen(n) }
       if (m.kind === 'hello') { next = null; last = 0; c.onmessage?.({ data: m }) }
-      if (m.kind === 'pic') {
-        const url = await pic(m.id)
-        if (!url) return
-        const all = Math.ceil(url.length / PART)
-        for (let i = 0; i < all; i++) wire.send({ kind: 'pic', id: m.id, i, all, part: url.slice(i * PART, (i + 1) * PART) })
-      }
+      if (m.kind === 'pics') for (const x of m.ids) if (!parts.some(p => p.id === x)) want.add(x)
     },
   })
   return c
@@ -74,19 +84,21 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
 
 /** 방송 화면 쪽. got(id, data 주소) 는 받은 그림 */
 export function airView({ base, id, got = () => {}, now = Date.now, ...o }) {
-  let off = null, raw = null
+  let off = null, raw = null, t = 0
+  const want = new Set()
   const parts = new Map()
   const c = {
     onmessage: null,
     // 처음 잇는 순간 서버가 진행 화면에 알려 주므로 hello 를 따로 보내지 않음
     postMessage() {},
-    ask: pic => wire.send({ kind: 'pic', id: pic }),
+    /** 그림 달라고 하기. 한꺼번에 여럿이면 모아서 */
+    ask(pic) { want.add(pic); t ||= setTimeout(() => { t = 0; const ids = [...want]; want.clear(); for (let i = 0; i < ids.length; i += 64) wire.send({ kind: 'pics', ids: ids.slice(i, i + 64) }) }, 30) },
     beat: t => wire.beat(t),
     close: () => wire.close(),
   }
   const wire = line(at(base, id, 'view'), {
     ...o,
-    open: () => { off = null; for (const x of c.wait ?? []) c.ask(x) },
+    open: () => { off = null },
     message(m) {
       if (m.kind === 'pic') {
         const p = parts.get(m.id) ?? []

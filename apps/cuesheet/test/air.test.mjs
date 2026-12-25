@@ -53,7 +53,7 @@ test('자리, 크기, 잦기 한도', async () => {
   const a = room({ now: () => t }); const h = await seat(a)
   const vs = Array.from({ length: MAX_VIEWS }, sock); vs.forEach(v => a.join(v, 'view'))
   assert.equal(a.admits('view'), false)
-  await a.message(vs[0], 'x'.repeat(300)); assert.equal(vs[0].shut[0], 1008)
+  await a.message(vs[0], 'x'.repeat(3000)); assert.equal(vs[0].shut[0], 1008)
   assert.equal(a.admits('view'), true)
   // 1초에 네 번은 끝없이 됨
   for (let i = 0; i < 400; i++) { t += 250; await a.message(h, '{}') }
@@ -64,10 +64,10 @@ test('자리, 크기, 잦기 한도', async () => {
 
 test('그림 번호가 아닌 것은 진행에게 가지 않음', async () => {
   const a = room(); const h = await seat(a); const v = sock(); a.join(v, 'view'); const n = h.got.length
-  await a.message(v, '{"kind":"pic","id":"../x"}'); await a.message(v, '{"kind":"save"}')
+  await a.message(v, '{"kind":"pics","ids":["../x"]}'); await a.message(v, '{"kind":"save"}')
   assert.equal(h.got.length, n)
-  await a.message(v, '{"kind":"pic","id":"p0123456789abcdef","x":1}')
-  assert.deepEqual(h.got.at(-1), { kind: 'pic', id: 'p0123456789abcdef' })
+  await a.message(v, '{"kind":"pics","ids":["p0123456789abcdef","x"],"x":1}')
+  assert.deepEqual(h.got.at(-1), { kind: 'pics', ids: ['p0123456789abcdef'] })
 })
 
 test('시각만 옮김', () => {
@@ -128,9 +128,26 @@ test('그림은 나누어 보내고 다시 붙임', async () => {
   const h = airHost({ base: 'http://x', id, key, pic: async () => url, WS })
   const got = []
   const v = airView({ base: 'http://x', id, WS, got: (...a) => got.push(a) })
-  await wait(); v.ask('p0123456789abcdef'); await wait(40)
+  await wait(); v.ask('p0123456789abcdef'); await wait(60)
+  for (let i = 1; i < 6; i++) { h.pump(Date.now() + i * 200); await wait(5) }
   assert.equal(got[0]?.[0], 'p0123456789abcdef'); assert.equal(got[0][1], url)
   h.close(); v.close()
+})
+
+test('그림 예순네 장을 화면 셋이 한꺼번에 달라고 해도 한도에 안 걸림', async () => {
+  let t = Date.now(); const { WS, a } = wired(); a.now = () => t
+  const asked = []
+  const h = airHost({ base: 'http://x', id, key, pic: async k => { asked.push(k); return 'data:image/webp;base64,AA' }, WS })
+  await wait()
+  const got = [[], [], []]; const vs = got.map(g => airView({ base: 'http://x', id, WS, got: k => g.push(k) }))
+  await wait()
+  const ids = Array.from({ length: 64 }, (_, i) => 'p' + i.toString(16).padStart(16, '0'))
+  for (const v of vs) for (const k of ids) v.ask(k)
+  await wait(50)
+  for (let i = 0; i < 400; i++) { t += 100; h.postMessage({ kind: 'state', views: { a: i } }); h.pump(t); await null; await null; if (i % 20 === 0) await wait(1) }
+  await wait()
+  assert.equal(asked.length, 64); assert.deepEqual(got.map(g => new Set(g).size), [64, 64, 64]); assert.ok(h.up)
+  h.close(); vs.forEach(v => v.close())
 })
 
 test('여러 길을 하나처럼', () => {

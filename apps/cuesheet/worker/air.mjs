@@ -4,12 +4,13 @@
  *
  * 진행 -> {t:'host', key}  첫마디. 열쇠를 간 것이 방 번호와 같아야 진행으로 인정
  *      -> 그 밖의 글       방송 화면 모두에게 그대로
- * 방송 -> {kind:'hello'}, {kind:'pic', id}  진행에게. 처음부터 다시, 그림 주기
+ * 방송 -> {kind:'hello'}, {kind:'pics', ids}  진행에게. 처음부터 다시, 그림 주기
  * 진행 <- {kind:'views', n}  방송 화면 수. 0 이면 진행 화면이 보내기를 멈춤
  */
 export const MAX_VIEWS = 12
 export const MAX_HOST = 600000
-export const MAX_VIEW = 200
+export const MAX_VIEW = 2000
+export const MAX_PICS = 64
 const RATE = { host: [60, 15], view: [80, 10] } // 한꺼번에, 1초에
 
 export class Air {
@@ -65,7 +66,10 @@ export class Air {
       this.count(this.views.length > 0)
       return 'host'
     }
-    if (m?.kind === 'hello' || (m?.kind === 'pic' && /^p[0-9a-f]{16}$/.test(m.id))) { const h = this.host; if (h) send(h, JSON.stringify(m.kind === 'pic' ? { kind: 'pic', id: m.id } : { kind: 'hello' })) }
+    const h = this.host
+    if (!h) return
+    if (m?.kind === 'hello') send(h, '{"kind":"hello"}')
+    if (m?.kind === 'pics' && Array.isArray(m.ids)) { const ids = m.ids.slice(0, MAX_PICS).filter(x => /^p[0-9a-f]{16}$/.test(x)); if (ids.length) send(h, JSON.stringify({ kind: 'pics', ids })) }
   }
 
   take(ws, role) {
