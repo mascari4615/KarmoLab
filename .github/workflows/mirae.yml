@@ -1,0 +1,105 @@
+name: mirae
+on:
+  # 한국 15:17, 23:17, 07:17. GitHub 예약은 보통 예닐곱 시간 늦게 돎 (2026-12 실측).
+  # 한 줄에 몰아 적으면 기다리는 동안 온 회차가 빠짐. 하루 한 번짜리 줄은 늦어도 하루 한 번을 지킴
+  schedule:
+    - cron: '17 6 * * *'
+    - cron: '17 14 * * *'
+    - cron: '17 22 * * *'
+  push:
+    branches: [main]
+    paths: ['apps/mirae/**', '!apps/mirae/games/*/records.json', '!apps/mirae/measure/**', '.github/workflows/mirae.yml']
+  workflow_dispatch:
+    inputs:
+      accept:
+        description: '검사에 걸린 새 값을 그대로 받을 게임. 예: ba ak. 비우면 없음'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirae
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35 # 아래 단계들의 제한을 더한 것보다 길게. 여기 걸리면 실패가 아니라 취소라 알림이 안 감
+    permissions: { contents: read, actions: read }
+    defaults: { run: { working-directory: apps/mirae } }
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm test
+      # 정해진 시간의 실행에서도. 올릴 때만 보면 깨진 화면이 다음 실행에서 그대로 나감
+      - name: 화면 시험
+        run: |
+          timeout 300 npx --yes playwright@1.62.1 install --with-deps chromium
+          npm i --no-save playwright@1.62.1
+          timeout 300 npm run test:page
+      - name: 받기, 검사, 만들기
+        env: { ACCEPT: '${{ inputs.accept }}' }
+        run: set -o pipefail; timeout 600 node run.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      # 배포보다 먼저. 보낸 때 (told) 도 같이 배포돼야 다음 실행이 다시 안 보냄.
+      # 배포가 깨져 있으면 그것이 안 남아 실행마다 또 감. 그래서 앞 실행이 실패였으면 건너뛰고, 고쳐진 다음에 보냄
+      - name: 손볼 것을 디스코드로
+        env: { GH_TOKEN: '${{ github.token }}', HOOK: '${{ secrets.YAWNBOT_HEALTH_ALERT_WEBHOOK_URL }}' }
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mirae.yml/runs?branch=main&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion' || true)
+          [ "$last" = failure ] && echo '앞 실행이 실패라 건너뜀' || node tell.mjs
+      - name: 배포
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+        run: timeout 300 npx --yes wrangler@4.164.0 deploy
+      - name: 떠 있는 것이 이번 것인지 확인
+        run: |
+          want=$(node -p "JSON.parse(require('fs').readFileSync('dist/data.json')).at")
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -m 10 -fsS "https://mirae.mascari4615.com/data.json?check=$RANDOM$i" | node -p "JSON.parse(require('fs').readFileSync(0)).at" || true)
+            [ "$got" = "$want" ] && exit 0; sleep 10
+          done
+          echo "떠 있는 것 $got, 이번 것 $want"; exit 1
+      - id: diff
+        run: git diff --quiet -- games && [ -z "$(git ls-files -o --exclude-standard games)" ] || echo changed=1 >> "$GITHUB_OUTPUT"
+      - if: steps.diff.outputs.changed
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: records, path: 'apps/mirae/games/*/records.json', retention-days: 7 }
+  # 커밋 권한은 남의 코드가 돌지 않는 이 작업에만
+  record:
+    needs: site
+    if: needs.site.outputs.changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: main }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: records, path: apps/mirae/games }
+      - run: |
+          git config user.name 'github-actions[bot]'; git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -- 'apps/mirae/games/*/records.json'; git diff --cached --quiet && exit 0
+          git commit -m 'chore(mirae): 일정 새로 받음 (자동)'
+          for i in 1 2 3; do git pull --rebase --autostash origin main && git push && exit 0; sleep 5; done; exit 1
+  # 배포나 커밋이 실패하면 한 번. 앞 실행도 실패였으면 다시 안 보냄. 게임 하나의 고장은 tell.mjs 가 따로 보냄
+  alarm:
+    needs: [site, record]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: read }
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}', HOOK: '${{ secrets.YAWNBOT_HEALTH_ALERT_WEBHOOK_URL }}' }
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mirae.yml/runs?branch=main&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion' || true)
+          [ "$last" = failure ] && exit 0
+          jq -n --arg u "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{username: "미래시", content: "갱신 실패. 화면이 지난 것일 수 있음.\n\($u)"}' |
+            curl -m 10 -fsS -A 'DiscordBot (https://mirae.mascari4615.com, 1)' -H 'content-type: application/json' --data @- "$HOOK"

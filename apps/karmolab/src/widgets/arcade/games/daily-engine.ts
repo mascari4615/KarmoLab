@@ -35,6 +35,13 @@ export interface DailyTopic {
   emoji?: string;
   fields: DailyField[];
   items: DailyItem[];
+  /** 표가 바뀌어 나갈 때 배포가 붙이는 앞 표 (`scripts/daily/hold-today.mjs`). 날짜 오름차순 */
+  held?: HeldTable[];
+}
+/** `until` (KST 날짜, 그날 포함) 까지 쓸 앞 표 */
+export interface HeldTable {
+  until: string;
+  table: DailyTopic;
 }
 export type CellState = 'exact' | 'near' | 'wrong';
 export interface Cell {
@@ -94,8 +101,18 @@ export function dailyIndex(topicId: string, dayNumber: number, count: number, sa
   return order[((dayNumber % count) + count) % count];
 }
 
+/**
+ * 그날 쓸 표. 새 표가 언제 나가든 그날 문제는 앞 표로, 새 표는 다음 날부터
+ * 항목 수만 붙잡아서는 모자람. 이름순 표는 하나만 끼어도 자리가 밀리고, 전부대기와 격자판은 속성에서 나옴
+ */
+export function topicOn(topic: DailyTopic, at: Date = new Date()): DailyTopic {
+  const day = kstDayKey(at);
+  return topic.held?.find((h) => day <= h.until)?.table ?? topic;
+}
+
 export function answerOf(topic: DailyTopic, at: Date = new Date(), mode = ''): DailyItem {
-  return topic.items[dailyIndex(topic.id, kstDayNumber(at), topic.items.length, mode)];
+  const { items } = topicOn(topic, at);
+  return items[dailyIndex(topic.id, kstDayNumber(at), items.length, mode)];
 }
 
 const norm = (v: unknown): string => String(v ?? '').trim().toLowerCase();
@@ -313,7 +330,7 @@ export function hasListMode(topic: DailyTopic): boolean {
 }
 
 /** 오늘의 질문. 정답 하나를 고를 때와 같은 순열. 난수 체계를 새로 안 만듦 */
-export function listQuestionOf(topic: DailyTopic, at: Date = new Date(), questions: ListQuestion[] = listQuestions(topic)): ListQuestion | null {
+export function listQuestionOf(topic: DailyTopic, at: Date = new Date(), questions: ListQuestion[] = listQuestions(topicOn(topic, at))): ListQuestion | null {
   if (questions.length === 0) return null;
   return questions[dailyIndex(topic.id, kstDayNumber(at), questions.length, 'list')];
 }
@@ -362,7 +379,8 @@ export interface GridPuzzle {
  */
 export function gridPuzzleOf(topic: DailyTopic, at: Date = new Date(), opts: { attempts?: number } = {}): GridPuzzle | null {
   const attempts = opts.attempts ?? 400;
-  const conds = conditionsOf(topic);
+  const today = topicOn(topic, at);
+  const conds = conditionsOf(today);
   const byField = new Map<string, Condition[]>();
   for (const c of conds) {
     if (!byField.has(c.key)) byField.set(c.key, []);
@@ -388,7 +406,7 @@ export function gridPuzzleOf(topic: DailyTopic, at: Date = new Date(), opts: { a
     const two = pick(usable, 2);
     const fa = two[0];
     const fbMaybe = two[1];
-    const selfPair = topic.fields.find((f) => f.key === fa[0])?.kind === 'set' && rand() < 0.5;
+    const selfPair = today.fields.find((f) => f.key === fa[0])?.kind === 'set' && rand() < 0.5;
     const fb = selfPair || !fbMaybe ? fa : fbMaybe;
     const rows = pick(widest(fa[1]), GRID_SIZE);
     const colPool = widest(fb[1]).filter((c) => !rows.some((r) => r.id === c.id));

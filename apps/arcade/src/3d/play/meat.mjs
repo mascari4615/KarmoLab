@@ -210,7 +210,7 @@ class Meat {
     const p = this.folk.get(who), { soot, ssam, drool, leaf } = this; p.head.scale.set(1, 1, 1); p.g.scale.setScalar(min(1.25, 2.42 / p.top)); // 키 큰 모자는 조금 작게
     if (this.held !== p) { this.held = p; const h = p.skull.parent; h.add(soot, ssam, drool); p.arms[1].b.add(leaf); soot.geometry = p.skull.geometry; soot.position.copy(p.skull.position); ssam.position.set(0, p.lip[1] - 0.05, p.lip[2] + 0.08); drool.position.set(0.07, p.lip[1], p.lip[2] + 0.005); }
     let last = -1, lt = 9; o.forEach((q, i) => { if (q.say && q.since < lt) { lt = q.since; last = i; } });
-    const word0 = last >= 0 && lt < { 완벽: 1.15, 애매: 1.05, 생고기: 1, 숯: 1.6 }[o[last].say] ? o[last].say : '';
+    const word0 = last >= 0 && lt < { '완벽': 1.15, '애매': 1.05, '생고기': 1, '숯': 1.6 }[o[last].say] ? o[last].say : '';
     // 급한 고기 쪽을 봄. 방금 없어진 고기도 잠깐은 셈
     let sum = 0.02, look = 0; o.forEach((q, i) => { const k = lim(q.p, 0, 1.3) ** 4 + (q.say ? Math.exp(-q.since * 9) : 0); sum += k; look += k * (i - 1); }); look = look / sum;
     const hot = max(...o.map((q) => (q.p < OFF ? q.p : 0))), ripe = o.some((q) => q.p >= ON && q.p < OFF), late = o.some((q) => q.p >= OFF), hit = tap[0] < 0 ? 0 : 1 - lim((tap[1] - 0.05) / 0.17), tx = tap[0] - 1;
@@ -248,7 +248,7 @@ class Meat {
       // 날아가는 고기
       const f = q.fly; f.visible = false;
       if (say && since < 1.1) {
-        f.material.map = this.steps[say === '생고기' ? 1 : seen ?? { 완벽: 8, 애매: 6, 숯: 12 }[say]]; f.scale.setScalar(1); const mine = i === last;
+        f.material.map = this.steps[say === '생고기' ? 1 : seen ?? { '완벽': 8, '애매': 6, '숯': 12 }[say]]; f.scale.setScalar(1); const mine = i === last;
         p.skull.localToWorld(v.set(...p.lip)); const h0 = o[i].bare ? 0 : 0.14, u = lim(h0 + (since / (say === '생고기' ? 0.14 : 0.25)) * (1 - h0)), y0 = q.at.y + 0.14, z0 = q.at.z;
         if (say === '숯') { const a = since / 0.6; f.visible = a < 1; bend(f, { w: 0.36, l: 0.42, h: 0.05, curl: 0.12, wave: 0.07, ph: i }); f.position.set(x + (i - 1) * a * 0.5 + a * 0.1, y0 + 3.4 * a * (0.85 - a), z0 + a * 1.5); f.rotation.set(since * 17, since * 3, since * 5); } else if (say === '생고기') {
           p.skull.localToWorld(v.set(...p.brow)); const g = max(0, since - 0.5), sl = Math.exp(-(since - 0.14) * 16) * cos((since - 0.14) * 44); f.visible = since < 1 && mine; if (u < 1) { bend(f, { flop: -0.3, wave: 0.05, ph: t * 30 }); f.position.set(x + (v.x - x) * u, y0 + (v.y - y0) * u + sin(u * PI) * 0.35, z0 + (v.z - z0) * u); f.rotation.set(u * PI / 2, 0, 0); } else { bend(f, { curl: -0.11, w: 0.5 * (1 + sl * 0.25), l: 0.42 * (1 + sl * 0.2) + g * 0.3, h: 0.06, wave: 0.012 + abs(sl) * 0.05, ph: t * 8 }); f.position.set(v.x, v.y + 0.12 - g * g * 5.5 - g * 0.3, v.z + 0.04 + g * 0.3); f.rotation.set(PI / 2 + p.head.rotation.x + g * 0.8, p.head.rotation.y, 0.16 + g); }
@@ -290,7 +290,7 @@ export const make = () => {
     over(t, s, d, { card, pop, oops, RED, GOLD }) {
       const err = s.stun ? t - s.stun + 0.3 : 9, say = (i) => (s.say[i] === '숯' ? '탔다' : s.say[i]), X = (i) => 200 + (i - 1) * 122;
       let bad = -1;
-      for (let i = 0; i < 3; i += 1) { const x = t - s.sayAt[i]; if (abs(x - err) < 0.01) bad = i; else if (s.say[i] && x < 0.75) card(say(i), X(i), 272, 30, { z: pop(x), col: { 완벽: GOLD, 애매: '#fff' }[s.say[i]] || RED }); }
+      for (let i = 0; i < 3; i += 1) { const x = t - s.sayAt[i]; if (abs(x - err) < 0.01) bad = i; else if (s.say[i] && x < 0.75) card(say(i), X(i), 272, 30, { z: pop(x), col: { '완벽': GOLD, '애매': '#fff' }[s.say[i]] || RED }); }
       if (bad >= 0 && err < 0.75) oops(say(bad), 0, err);
       const x = t - s.keyAt; if (s.key >= 0 && x < 0.4 && abs(s.keyAt - s.sayAt[s.key]) > 0.01) card('아직', X(s.key), 272, 24, { z: pop(x), col: '#fff' }); // 생고기를 벌써 건드림
     },
