@@ -38,10 +38,18 @@ export interface LolLog {
   todo: string[];
   /** 안 세는 판 (다시하기, 없어진 판). 다시 묻지 않게 */
   skip: string[];
+  /** LOL_KEEP 에 걸려 못 받은 앞 판을 거슬러 받는 중 (lol.ts fillOld). since 부터 to (초) 까지. 다 받은 판은 지난 기록 파일에 옮긴 뒤 비움 (history.ts) */
+  old?: { since: string; to: number; start: number; more: boolean; todo: string[]; games: LolGame[] };
+  /** 이날부터 빠진 판이 없음 (거슬러 받기를 마침) */
+  from?: string;
 }
 
 /** 한 사람에 남기는 판 수 */
 export const LOL_KEEP = 300;
+/** 상한에 닿아 그 앞의 판이 비었을 수 있나. 안 세는 판도 상한에 듦 */
+export const cappedLol = (log: LolLog): boolean => log.games.length + log.todo.length + log.skip.length >= LOL_KEEP;
+/** 거슬러 받을 것이 남았나 */
+export const owesOld = (log: LolLog): boolean => !log.from && !log.todo.length && log.games.length > 0 && cappedLol(log) && (!log.old || log.old.more || log.old.todo.length > 0);
 export const emptyLol = (): LolLog => ({ games: [], todo: [], skip: [] });
 /** 판 번호 (KR_7654321) 는 나중 판일수록 큼 */
 const gameNo = (id: string): number => Number(/(\d+)$/.exec(id)?.[1] ?? 0);

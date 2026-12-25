@@ -24,7 +24,7 @@ import { monthSpan, nextMonth, prevMonth, type Lineup, type Span } from '../crew
 import { deepDays, deepPlays, DEEP_ALL, type DeepAsk, type Shelf, seasonNow } from '../deep.ts';
 import { addDays, kstDate } from '../derive/common.ts';
 import { spectatorIds } from '../derive/member-prefs.ts';
-import { LOL_KEEP } from '../games/lol/log.ts';
+import { cappedLol } from '../games/lol/log.ts';
 import { steamCover, steamHero } from '../games/steam.ts';
 import { inSeason, RECENT_KEEP } from '../games/tft/recent.ts';
 import { tftHome } from '../games/tft/together.ts';
@@ -76,7 +76,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
     const end = Date.parse(`${addDays(from, 1)}T00:00:00+09:00`);
     return room.members.filter((m) => !m.hidden).every((m) => {
       const r = rows.get(publicId(m))!, starts = (list: Array<{ at: number }>) => list.some((g) => g.at < end);
-      if (m.lol && (m.lol.todo.length || m.lol.games.length >= LOL_KEEP) && !starts(r.lol)) return false;
+      if (m.lol && (m.lol.todo.length || (cappedLol(m.lol) && !(m.lol.from && m.lol.from <= from))) && !starts(r.lol)) return false;
       return !(m.recent && (m.recent.todo > 0 || Math.max(m.recent.games.length, m.recent.casual?.length ?? 0) >= RECENT_KEEP) && !starts(r.tft));
     });
   }
@@ -86,7 +86,7 @@ export function crewRoute(store: MapleRoomStore, social: SocialStore, options: {
   const pastsOf = (code: string, room: Room): Past[] => kept(code, room).list;
   function kept(code: string, room: Room): { list: Past[]; each: () => Past[] } {
     const shown = room.members.filter((m) => !m.hidden), watch = spectatorIds(room.settings?.prefs), today = kstDate(now());
-    const stamp = JSON.stringify([today, room.people ?? [], [...watch], options.history?.months(code).length ?? 0, shown.map((m) => { const p = m.series.at(-1); return [publicId(m), m.riotId, m.series.length, p?.d, p?.lv, p?.rate, m.lol?.games.length, m.lol?.games[0]?.id, m.lol?.games.filter((g) => g.pg !== undefined).length, m.recent?.games.length, m.recent?.games[0]?.id, m.recent?.casual?.length, m.recent?.casual?.[0]?.id, m.steam?.hidden, m.steam?.days.at(-1)]; })]);
+    const stamp = JSON.stringify([today, room.people ?? [], [...watch], options.history?.months(code).length ?? 0, shown.map((m) => { const p = m.series.at(-1); return [publicId(m), m.riotId, m.series.length, p?.d, p?.lv, p?.rate, m.lol?.games.length, m.lol?.old?.games.length, m.lol?.from, m.lol?.games[0]?.id, m.lol?.games.filter((g) => g.pg !== undefined).length, m.recent?.games.length, m.recent?.games[0]?.id, m.recent?.casual?.length, m.recent?.casual?.[0]?.id, m.steam?.hidden, m.steam?.days.at(-1)]; })]);
     const had = pasts.get(code);
     pasts.delete(code);
     if (had?.stamp === stamp) { pasts.set(code, had); return had; }
