@@ -42,8 +42,9 @@ export class LolClient extends TftClient {
     return this.get<LolLeagueEntry[]>(`${KR}/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`);
   }
 
-  matchIds(puuid: string, start: number, count: number): Promise<string[]> {
-    return this.get<string[]>(`${ASIA}/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${count}`);
+  /** span = 판을 시작한 때 (초) */
+  matchIds(puuid: string, start: number, count: number, span?: { from: number; to: number }): Promise<string[]> {
+    return this.get<string[]>(`${ASIA}/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${count}${span ? `&startTime=${span.from}&endTime=${span.to}` : ''}`);
   }
 
   match(id: string): Promise<LolMatch> {
