@@ -145,7 +145,7 @@ export interface GraphCanvasOptions {
    */
   onEdgeChanged?: (edgeId: string) => void;
   /** 선을 클릭했을 때. 주면 선마다 잡이 선이 깔린다. */
-  onEdgeClick?: (edgeId: string) => void;
+  onEdgeClick?: (edgeId: string, ev: MouseEvent) => void;
   /** 여럿을 한 번에 골랐을 때 (Shift+배경 드래그). 이 콜백을 주면 범위 고르기가 켜진다. */
   onSelectMany?: (nodeIds: string[]) => void;
   /** 묶음을 손으로 고쳤을 때(이름표 자리). 주면 이름표를 끌 수 있게 된다. */
@@ -257,7 +257,7 @@ export class GraphCanvas {
   private onEdgeChanged?: (edgeId: string) => void;
   /** 그릴 때만 선의 얼굴을 갈아 끼우는 렌즈(시점, KL-271 X2). 없으면 원본. */
   edgeFace: ((edge: GraphEdge) => GraphEdge | null) | null = null;
-  private onEdgeClick?: (edgeId: string) => void;
+  private onEdgeClick?: (edgeId: string, ev: MouseEvent) => void;
   private onSelectMany?: (nodeIds: string[]) => void;
   private onGroupChanged?: (groupId: string) => void;
   /** 묶음 이름표를 옮기는 중. */
@@ -821,7 +821,7 @@ export class GraphCanvas {
         const { edgeId, mode, moved } = this.edgeDrag;
         this.edgeDrag = null;
         // 이름표를 눌렀다 뗀 것뿐이면 옮기려던 게 아니라 **그 선을 보려던** 것이다.
-        if (mode === 'label' && !moved) { this.onEdgeClick?.(edgeId); return; }
+        if (mode === 'label' && !moved) { this.onEdgeClick?.(edgeId, e); return; }
         this.onEdgeChanged?.(edgeId);
         return;
       }
@@ -852,7 +852,7 @@ export class GraphCanvas {
             ? nextOverlapping(this.edgeIdsAt(e.clientX, e.clientY), this.lastPickedEdgeId)
             : rel.edgeId;
           this.lastPickedEdgeId = pick;
-          if (pick) this.onEdgeClick?.(pick);
+          if (pick) this.onEdgeClick?.(pick, e);
         }
         else if (rel.kind === 'click-background') this.onBackgroundClick?.();
         this.pressEdgeId = null;
@@ -1871,8 +1871,8 @@ export class GraphCanvas {
     this.applyTransform();
   }
 
-  fitToWorldRect(rect: { x: number; y: number; w: number; h: number }, pad = 0, animate = false): void {
-    const target = cameraForRect(rect, this.svg.clientWidth || 800, this.svg.clientHeight || 600, pad);
+  fitToWorldRect(rect: { x: number; y: number; w: number; h: number }, pad = 0, animate = false, maxScale = 2): void {
+    const target = cameraForRect(rect, this.svg.clientWidth || 800, this.svg.clientHeight || 600, pad, maxScale);
     if (animate) { this.animateTo(target); return; }
     Object.assign(this.state, target); this.applyTransform();
   }
