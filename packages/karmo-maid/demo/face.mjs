@@ -588,7 +588,7 @@ const meaning = surface === 'page'
   ? { find: async () => [], store: async () => {} }
   : new meaningMemory({
     path: join(home, '뜻-색인.json'),
-    measure: measureWithSmallModel({ log: (m) => console.log(`[뜻] ${m}`) }),
+    measure: measureWithSmallModel({ folder: join(home, 'meaning'), log: (m) => console.log(`[뜻] ${m}`) }),
     log: (m) => console.log(`[뜻] ${m}`),
   });
 
@@ -843,6 +843,8 @@ ${tallyReport(tally)}`;
     const conversation = alsoConversation && typeof conversationMemory?.forget === 'function'
       ? conversationMemory.forget(what)
       : 0;
+    // 뜻 색인은 대화의 사본이라 같이 지움. page 화면의 가짜에는 이 메서드가 없음
+    if (alsoConversation) meaning.forget?.(what);
     return { known, conversation };
   },
   // 목소리는 서버에서 만든다. 이 컴퓨터에 깔린 한국어 목소리는 옛날 것 하나뿐이다.

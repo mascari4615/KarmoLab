@@ -90,10 +90,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
     }
     providerSelect.setAttribute('aria-label', 'Provider');
     providerSelect.value = getAdventureProviderIdPref();
-    const Tx = (globalThis as unknown as {
-      Toolbox?: { setPref?: (key: string, value: unknown) => void };
-    }).Toolbox;
-    providerSelect.addEventListener('change', () => Tx?.setPref?.(ADV_PROVIDER_PREF_KEY, providerSelect.value));
+    providerSelect.addEventListener('change', () => Toolbox.setPref?.(ADV_PROVIDER_PREF_KEY, providerSelect.value));
     providerRow.appendChild(providerSelect);
 
     const settingsToggle = el('button', {

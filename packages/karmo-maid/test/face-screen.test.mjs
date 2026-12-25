@@ -107,6 +107,22 @@ test('창 검사. 실패는 빨갛게, 알아챔은 말 방에도, 설정창은 
       await page.close();
     });
 
+    await t.test('큐브로 물러선 것을 창이 서버에 알린다. 밖에서 몸을 아는 길은 이 값뿐', async () => {
+      const send = (body) => fetch(url2 + '/window-state', { method: 'POST', body: JSON.stringify({ body }) });
+      const read = async () => (await (await fetch(url2 + '/state')).json()).body;
+      // 이 자리에는 모델 파일이 없어 큐브로 물러섬. 뒤엣것은 몸을 그리는 파일부터 못 불러온 판
+      for (const broken of [false, true]) {
+        await send('3D');
+        assert.equal(await read(), '3D', '서버가 창이 알린 몸을 안 적는다');
+        const page = await browser.newPage();
+        if (broken) await page.route('**/model.js', (r) => r.abort());
+        await visit(page, '/');
+        const seen = await untilRead(read, (body) => body !== '3D');
+        assert.equal(seen, '큐브', `큐브로 물러섰는데 서버는 몸을 ${seen} 로 안다 (몸 파일 ${broken ? '없음' : '있음'})`);
+        await page.close();
+      }
+    });
+
     await t.test('알아챈 것이 말 방(page)에도 뜬다. 여기서 통째로 빠져 있었다', async () => {
       const page = await openWindow('?surface=page');
       body.noticed('기억에 담았다. 검사');

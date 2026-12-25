@@ -264,6 +264,7 @@ import { loadJournal } from './journal';
       { item: 'discord-channels', title: '디코 채널', count: none },
       { item: 'discovery', title: '행사와 AI 소식', count: none },
       { item: 'automations', title: '자동화', count: none },
+      { item: 'keys', title: '키', count: none },
       { item: 'byeoru', title: '벼루 관리', count: none },
       { item: 'user-presence', title: '내 상태', count: none },
       { item: 'appearance', title: '꾸미기', count: none },

@@ -57,6 +57,14 @@
       ]
     },
     {
+      "name": "test:dash-keys",
+      "watch": [
+        "src/widgets/mydash/keys.ts",
+        "src/widgets/mydash/keys.css",
+        "scripts/dash-keys.test.mjs"
+      ]
+    },
+    {
       "name": "test:dash-journal",
       "watch": [
         "src/dash-journal.ts",
@@ -395,6 +403,15 @@
         "world/wiki/**"
       ]
     },
+    {
+      "name": "test:ai:settings",
+      "watch": [
+        "src/widgets/adventure/**",
+        "src/widgets/chatbot/**",
+        "src/toolbox.ts",
+        "scripts/smoke-ai-settings.mjs"
+      ]
+    },
     "test:tools",
     "test:pulse",
     "test:tool-url",
@@ -556,6 +573,8 @@
         "src/widgets/tools/regionwatch.ts",
         "src/widgets/tools/shared/regionwatch-core.ts",
         "src/widgets/tools/videotool.ts",
+        "src/widgets/tools/tempmail.ts",
+        "src/widgets/cockpit/team-tab.ts",
         "scripts/smoke-regionwatch.mjs",
         "js/vendor/tesseract/**",
         "i18n/*/regionwatch.json"

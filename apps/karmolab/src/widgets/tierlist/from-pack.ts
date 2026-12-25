@@ -4,7 +4,7 @@
  * 왜 있나: 놀이 넷 중 **티어표만** 표를 못 먹었다. 표를 만들거나 길어 와도(KL-089/150/153)
  * 티어표에서는 그림을 한 장씩 다시 올려야 했다 — 백 개짜리 표를 그렇게 넣는 사람은 없다.
  *
- * 어떻게 붙나: 티어표의 그림은 「열쇠 → 그림 주소」로 풀린다(`TL.db`). 그 값은 그냥 `<img src>`
+ * 어떻게 붙나: 티어표의 그림은 「열쇠 → 그림 주소」로 풀린다(`Tierlist.db`). 그 값은 그냥 `<img src>`
  * 에 들어가는 글자라서, **바깥 주소를 그대로 넣어도 된다** — 백 장을 파일로 복사하지 않는다.
  *
  * 건네받는 길: 「표 우물」이 이 브라우저에 쪽지를 남기고(`karmolab_tierlist_pack`),
@@ -40,7 +40,7 @@
   async function absorb(): Promise<void> {
     const handoff = takeHandoff()
     if (!handoff) return
-    const T = (window as unknown as { TL?: { state?: unknown; db?: unknown } }).TL
+    const T = window.Tierlist as { state?: unknown; db?: unknown } | undefined
     const state = T?.state as
       | {
           createList?: (title: string, category: string) => string
@@ -61,14 +61,14 @@
       }
       Toolbox.showToast?.(`「${handoff.title}」을(를) 티어표로 가져왔습니다`, 'success', undefined)
       // 화면을 새로 그려 준다 — 안 그리면 「가져왔다」는 말만 뜨고 화면은 그대로다.
-      const render = (window as unknown as { TL?: { render?: { renderAll?: () => void } } }).TL?.render
+      const render = (window.Tierlist as { render?: { renderAll?: () => void } } | undefined)?.render
       render?.renderAll?.()
     } catch {
       /* 못 가져와도 티어표는 열린다 */
     }
   }
 
-  // 다른 파일들이 다 실린 뒤에 돈다(이 파일이 목록의 마지막이다). 한 박자 늦춰 TL 이 다 서게 둔다.
+  // 다른 파일들이 다 실린 뒤에 돈다(이 파일이 목록의 마지막이다). 한 박자 늦춰 `Tierlist` 가 다 서게 둔다.
   setTimeout(() => {
     void absorb()
   }, 0)

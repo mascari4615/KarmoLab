@@ -64,3 +64,29 @@ jobs:
 
       - name: build + test
         run: cd packages/karmo-maid && npm test
+
+  # 쓰는 PC 와 같은 자리에서 뜻 기억이 켜지나. 구운 묶음을 저장소 밖에 두고 라이브러리와 모델을 진짜로 받음.
+  # 남의 서버에 기대고 350MB 를 받으므로 PR 에서는 안 돎. main 에 밀린 것 (곧 나갈 판) 과 손으로 돌릴 때만
+  meaning-pack:
+    name: 묶음에서 뜻 기억 (Windows)
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '20'
+      - name: 굽기
+        run: |
+          (cd packages/ai && npm ci && npm run build)
+          cd packages/karmo-maid && npm ci && npm run build && node scripts/pack.mjs "$RUNNER_TEMP/pack"
+      - name: 한글 이름 폴더에 처음 받아 켜기
+        run: node packages/karmo-maid/scripts/check-meaning-pack.mjs "$RUNNER_TEMP/pack" "$RUNNER_TEMP/사용자 이름/meaning"
+      - name: 묶음 폴더가 바뀌어도 다시 안 받기
+        run: |
+          mv "$RUNNER_TEMP/pack" "$RUNNER_TEMP/pack-next"
+          node packages/karmo-maid/scripts/check-meaning-pack.mjs "$RUNNER_TEMP/pack-next" "$RUNNER_TEMP/사용자 이름/meaning" --again

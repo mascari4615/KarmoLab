@@ -4,13 +4,8 @@ import { VertexProvider } from './VertexProvider';
 
 export const ADV_PROVIDER_PREF_KEY = 'adv_provider_id';
 
-interface ToolboxLike {
-  getPref?: (key: string) => unknown;
-}
-
 export function getAdventureProviderIdPref(): AdventureProviderId {
-  const T = (globalThis as unknown as { Toolbox?: ToolboxLike }).Toolbox;
-  const v = T?.getPref?.(ADV_PROVIDER_PREF_KEY);
+  const v = Toolbox.getPref?.(ADV_PROVIDER_PREF_KEY, '');
   return v === 'vertex' ? 'vertex' : 'claude';
 }
 
