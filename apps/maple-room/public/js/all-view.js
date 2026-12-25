@@ -1,18 +1,18 @@
 // 전체 기록 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-all.test.ts). 붙이기와 누르기는 home.js, 모양은 css/all.css
-// - 한 쪽에 한 가지씩 네 쪽: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표, 비교 (승패 없이 경험치 차이), 챌섭 (시즌 공략, challengers-view.js)
-// - 나머지 구역 (관리, 응원, 놀이 등) 은 맨 아래 「그 밖의 기록」 (/all/more, 옛 구역 화면)
+// - 한 쪽에 한 가지씩: 주소 /all/<쪽>. 롤토체스 = 최근 20판, 순위표, 같이한 판, 맞대결. 메이플 = 날마다 (아래에 소식), 순위표 (아래에 서버 순위), 비교 (승패 없이 경험치 차이), 장비 (gear-view.js), 챌섭 (시즌 공략, challengers-view.js)
 // - 롤토체스 값은 모두 지금 시즌만 (src/games/tft/together.ts)
-import { esc, visible, lastPoint, state, allHash, gameHash, viewHash, deepHash } from './core.js';
+import { esc, visible, lastPoint, allHash, gameHash, viewHash, deepHash } from './core.js';
 import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
-import { folded, filters, DOWN, RIGHT, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { folded, filters, seasonNote, DOWN, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { gearPage, serverBoard, watchers } from './gear-view.js';
 import { challengersPage } from './challengers-view.js';
 export { dailyGains };
 
 export const PAGES = {
   tft: [['recent', '최근'], ['board', '순위표'], ['games', '같이한 판'], ['versus', '맞대결']],
-  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '비교'], ['guide', '챌섭']],
+  maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '비교'], ['gear', '장비'], ['guide', '챌섭']],
 };
 /** 모르는 이름이면 첫 쪽 */
 export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? view : PAGES[game][0][0]);
@@ -21,7 +21,7 @@ export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? v
 const ENOUGH = 10;
 const FIRST = { recent: 5, days: 7, games: 8, news: 12, pairs: 6, duel: 6 }, STEP = 20;
 
-/** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. 옛 구역 화면 ('more') 은 방 아래 「방 설정과 옛 기록」 으로만 감 */
+/** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. */
 export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', gameHash(game)], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)])]
   .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 const inside = (html) => `<div class="h-in">${html}</div>`;
@@ -31,7 +31,7 @@ const say = (title, text) => inside(`<div class="a-none"><h2>${title}</h2><p cla
 /** 좁은 칸에서는 이름 끝 태그 앞에서 먼저 줄바꿈 */
 const named = (m) => esc(m.name).replace('#', '<wbr>#');
 /** 긴 목록을 조금씩. list 는 글 조각들 */
-function some(list, first, ui, key, end = '') {
+export function some(list, first, ui, key, end = '') {
   const more = ui.n?.[key] ?? 0, from = first + (more - 1) * STEP, to = from + STEP;
   const n = folded(list, to);
   // 새로 보인 줄 앞자리. 「더 보기」 가 사라질 때 초점이 갈 곳 (home.js)
@@ -49,7 +49,7 @@ const sums = (rows) => `<dl class="a-sum">${rows.map(([k, v]) => `<div><dt>${k}<
  * 순위표. cols = [{ k, name, val(m), txt(m), low, out(m) }] (low = 작을수록 위, out = 값은 보이되 순위에서 뺌), who(m) = 친구 칸 글
  * 머리를 누르면 그 값 순서. 폰에서는 머리가 고르는 줄이 되고 고른 값만 보임 (css/all.css)
  */
-export function table(cols, list, sort, who) {
+export function table(cols, list, sort, who, key = 'sort') {
   const c = cols.find((x) => x.k === sort) ?? cols[0];
   const num = (m, x = c) => { const v = x.val(m); return v == null || !Number.isFinite(v) || x.out?.(m) ? null : x.low ? -v : v; };
   const rows = [...list].sort((a, b) => (num(b) ?? -Infinity) - (num(a) ?? -Infinity) || 0);
@@ -60,7 +60,7 @@ export function table(cols, list, sort, who) {
   }));
   const place = (m) => (list.length < 2 ? '' : num(m) == null ? '-' : 1 + rows.filter((r) => (num(r) ?? -Infinity) > num(m)).length);
   return `<div class="a-scroll"><table class="a-tb" role="table" aria-colcount="${cols.length + 2}"><thead role="rowgroup"><tr role="row"><th role="columnheader" aria-colindex="1" class="r"><span class="a-sr">순위</span></th><th role="columnheader" aria-colindex="2" class="w"><span class="a-sr">친구</span></th>`
-    + `${cols.map((x, i) => `<th role="columnheader" aria-colindex="${i + 3}" aria-sort="${x === c ? (x.low ? 'ascending' : 'descending') : 'none'}"><button type="button" data-key="sort:${x.k}">${x.name}</button></th>`).join('')}</tr></thead><tbody role="rowgroup">`
+    + `${cols.map((x, i) => `<th role="columnheader" aria-colindex="${i + 3}" aria-sort="${x === c ? (x.low ? 'ascending' : 'descending') : 'none'}"><button type="button" data-key="${key}:${x.k}">${x.name}</button></th>`).join('')}</tr></thead><tbody role="rowgroup">`
     + `${rows.map((m) => `<tr role="row"><td role="cell" aria-colindex="1" class="r">${place(m)}</td><td role="cell" aria-colindex="2" class="w"><div>${who(m)}</div></td>${cols.map((x, i) => {
       const v = num(m, x);
       return `<td role="cell" aria-colindex="${i + 3}" class="${x === c ? 'on' : ''}${v != null && v === best.get(x) && (x.low || v > 0) ? ' top' : ''}${x.out?.(m) ? ' out' : ''}">${x.val(m) == null ? '-' : x.txt(m)}</td>`;
@@ -195,7 +195,7 @@ function tftBoard(room, list, ui, now) {
   const x = room.tft, today = kstToday(now), sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
   const s = (f) => (m) => (sum.get(m) ? f(sum.get(m), m) : null);
   // 몇 판 안 한 친구가 평균 1위가 되지 않게. 모두 적으면 (시즌 초) 그대로 줄 세움
-  const few = (m) => (sum.get(m)?.list.length ?? 0) < ENOUGH, some10 = list.some((m) => !few(m)), out = some10 ? few : undefined;
+  const few = (m) => (sum.get(m)?.list.length ?? 0) < ENOUGH, some10 = list.some((m) => !m.watch && !few(m)), out = some10 ? few : undefined;
   const cols = [
     { k: 'tier', name: '티어', val: (m) => (tierOf(m).unranked ? null : lastPoint(m).lv), txt: (m) => { const t = tierOf(m); return `${esc(tierName(t))}${t.lp != null ? `<small>${t.lp}LP</small>` : ''}`; } },
     { k: 'avg', name: '평균', low: true, out, val: s((r) => r.avg), txt: s((r) => r.avg.toFixed(1)) },
@@ -204,7 +204,7 @@ function tftBoard(room, list, ui, now) {
     { k: 'last', name: '꼴찌', low: true, out, val: s((r) => r.list.filter((n) => n === 8).length), txt: s((r) => `${r.list.filter((n) => n === 8).length}번`) },
     { k: 'star', name: '3성', val: s((r, m) => x.people[m.id]?.stars ?? 0), txt: (m) => (x.people[m.id]?.stars === null ? '-' : `${x.people[m.id]?.stars ?? 0}번`) },
     { k: 'week', name: `${WEEK_DAYS}일 판`, val: s((r) => r.week), txt: s((r) => `${r.week}${r.weekMore ? '+' : ''}판`) },
-  ];
+  ].map((c) => ({ ...c, out: (m) => Boolean(m.watch || c.out?.(m)) }));
   const who = (m) => { const r = sum.get(m); return `${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${m.note ? `${esc(m.note)}, ` : ''}${gamesNote(room, m, r)}${fails(m)}</small></span>`; };
   return inside(`<div class="a-sec">${head('순위표', `최근 ${RECENT_GAMES}판 기준${some10 && list.some((m) => sum.get(m) && few(m)) ? `, 평균 순위는 ${ENOUGH}판부터` : ''}`, deepHash('tft', list[0].id))}${table(cols, list, ui.sort, who)}</div>`);
 }
@@ -281,16 +281,17 @@ function mapleBoard(list, d, ui) {
   const e = (f) => (m) => { const v = d.exp[m.id]; return v ? f(v) : null; };
   const pace = paces(d);
   const gold = new Map((d.medals?.counts ?? []).map((c) => [c.memberId, c.gold]));
-  const power = (m) => lastPoint(m)?.power ?? null;
+  // 끝난 시즌은 다른 칸처럼 끝날까지의 값
+  const power = (m) => (d.season?.over ? m.series.findLast((p) => p.d <= d.seasonEnd) : lastPoint(m))?.power ?? null;
   const cols = [
     { k: 'exp', name: '레벨', val: e((v) => Number(v.totalExp)), txt: e((v) => `${v.lv}<small>${Number(v.rate ?? 0).toFixed(1)}%</small>`) },
-    { k: 'today', name: '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },
+    { k: 'today', name: d.season?.over ? md(d.seasonEnd) : '오늘', val: e((v) => (d.firstDay || v.todayGain == null ? null : Number(v.todayGain))), txt: e((v) => esc(v.todayGainText ?? '-')) },
     { k: 'pace', name: `${WEEK_DAYS}일 평균`, val: (m) => pace.get(m.id) ?? null, txt: (m) => eok(pace.get(m.id) / 1e8) },
     { k: 'power', name: '전투력', val: power, txt: (m) => big(power(m)) },
     ...(ui.realm || ui.by ? [] : [{ k: 'gold', name: '하루 1등', val: (m) => gold.get(m.id) ?? 0, txt: (m) => `${gold.get(m.id) ?? 0}번` }]),
-  ];
+  ].map(watchers(d));
   const who = (m) => `${face(m)}<span><a href="${esc(`${viewHash()}/m/${m.id}/history`)}">${esc(m.name)}${m.mine ? ME : ''}</a><small>${m.note ? esc(m.note) : jobOf(m)}${fails(m)}</small></span>`;
-  return inside(`<div class="a-sec">${head('순위표', '이름을 누르면 캐릭터 상세', deepHash('maple', list[0].id))}${table(cols, list, ui.sort, who)}</div>`);
+  return inside(`<div class="a-sec">${head('순위표', seasonNote(d) || '이름을 누르면 캐릭터 상세', deepHash('maple', list[0].id))}${table(cols, list, ui.sort, who)}</div>${serverBoard(list, ui.acc, ui, d)}`);
 }
 
 /** 날마다 쪽 아래의 소식 (날짜로 묶음). 꾸준왕은 날마다 같은 줄이 되풀이돼 뺌 */
@@ -345,5 +346,5 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
   const name = PAGES.maple.find(([k]) => k === page)[1];
   if (!d) return top + inside(`<div class="a-sec" aria-busy="true">${head(name, '계산 중')}${people.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</div>`);
   if (d.error) return top + inside(`<div class="a-sec">${head(name)}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></div>`);
-  return top + modes(filters(ui, chips + personSwitch(room, ui))) + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus }[page](mapleOrder(people, d), d, { ...ui, realm: on, by: room.people?.length ? ui.by : '' });
+  return top + modes(filters(ui, chips + personSwitch(room, ui))) + { recent: mapleRecent, board: mapleBoard, versus: mapleVersus, gear: gearPage }[page](mapleOrder(people, d), d, { ...ui, realm: on, by: room.people?.length ? ui.by : '' });
 }

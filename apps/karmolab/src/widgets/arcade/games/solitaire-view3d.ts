@@ -31,7 +31,7 @@ import {
   type SolitaireState
 } from './solitaire';
 /* 안내 문구는 평면과 **같은 글**. 두 화면이 다른 말을 하면 안 된다 */
-import { hintText } from './solitaire-view';
+import { cardName, hintText } from './solitaire-view';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -127,6 +127,24 @@ export const view3d: GameView<SolitaireState, SolitaireAction> = {
       const i = Number(m[2]);
       if (!p || i !== p.cards.length - 1 || i < p.cards.length - p.up) return -1;
       return p.cards[i];
+    };
+
+    /** 자판으로 고를 자리의 이름. 뒤집힌 카드와 카드 밑에 깔린 빈 자리는 고를 일이 없어 뺌 */
+    const keyName = (id: string): string => {
+      const s = last;
+      if (!s) return '';
+      if (id === 'stock') return t('arcade.solitaire.stock');
+      if (id === 'waste') return t('arcade.solitaire.waste') + (s.waste.length ? ' ' + cardName(s.waste[s.waste.length - 1]) : '');
+      if (id.startsWith('f')) {
+        const f = s.foundation[Number(id.slice(1))];
+        return t('arcade.solitaire.found') + ' ' + (f?.length ? cardName(f[f.length - 1]) : String(Number(id.slice(1)) + 1));
+      }
+      const m = /^c(\d+):(-?\d+)$/.exec(id);
+      const p = m && s.tableau[Number(m[1])];
+      if (!m || !p) return '';
+      const i = Number(m[2]);
+      if (i < 0) return p.cards.length ? '' : t('arcade.solitaire.empty') + ' ' + (Number(m[1]) + 1);
+      return i < p.cards.length - p.up ? '' : cardName(p.cards[i]);
     };
 
     /** 누른 이름을 규칙의 수로 푼다 */
@@ -255,6 +273,7 @@ export const view3d: GameView<SolitaireState, SolitaireAction> = {
         focus: { halfW: 3 * COL_X + CARD_HALF_W, ...depthFor(7), pitch: 64 }
       },
       onPick: pick,
+      keyName,
       /* 끌기가 시작되면 들고 있던 것을 물린다. 새로 잡은 카드가 놓기로 읽히면 안 된다 */
       onDrop: () => {
         held = null;

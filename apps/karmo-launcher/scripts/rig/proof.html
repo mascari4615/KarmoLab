@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#96aac8}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { Painter, Figure } from '/ui/scene/figure.js';
+import { readRig } from '/ui/scene/load.js';
+import { folds } from '/ui/scene/rig.js';
+const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('그림 없음 ' + src)); i.src = src; });
+const c = document.getElementById('c');
+const gl = c.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
+const painter = new Painter(gl);
+const strips = [];
+window.rigOf = async (src) => (await readRig(src)).rig;
+/** 자세마다 한 칸씩 그리고 접힌 칸 자리를 돌려줌 */
+window.sheet = async ({ img, rig, frames, cell, box = [0, 0, 1024, 1536], cols }) => {
+  const [im, data] = await Promise.all([load(img), readRig(rig)]);
+  const k = Math.min(cell[0] / box[2], cell[1] / box[3]);
+  c.width = cell[0] * cols;
+  c.height = cell[1] * Math.ceil(frames.length / cols);
+  const fig = new Figure(painter, im, data.rig, data.maps);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.viewport(0, 0, c.width, c.height);
+  const bad = frames.map((f, i) => {
+    const cx = (i % cols) * cell[0];
+    const cy = Math.floor(i / cols) * cell[1];
+    gl.scissor(cx, c.height - cy - cell[1], cell[0], cell[1]);
+    fig.rest();
+    let t = f.at || 0;
+    if (f.wind || f.push) for (let s = 0; s < 200; s++, t += 1 / 60) fig.step(f, t, 1 / 60, f.wind || 0, s > 170 ? f.push || 0 : 0);
+    else fig.step(f, t, 1e-6, 0);
+    fig.draw(f, { x: cx - box[0] * k, y: cy - box[1] * k, scale: k }, f.look || {}, t);
+    return folds(fig.mesh);
+  });
+  fig.drop();
+  const t = document.createElement('canvas');
+  t.width = c.width;
+  t.height = c.height;
+  const x = t.getContext('2d');
+  x.fillStyle = '#96aac8';
+  x.fillRect(0, 0, t.width, t.height);
+  x.drawImage(c, 0, 0);
+  x.font = '16px sans-serif';
+  x.lineWidth = 3;
+  frames.forEach((f, i) => {
+    const at = [(i % cols) * cell[0] + 8, Math.floor(i / cols) * cell[1] + 20];
+    x.strokeText(f.name, ...at);
+    x.fillStyle = '#fff';
+    x.fillText(f.name, ...at);
+  });
+  strips.push(t);
+  return bad;
+};
+window.take = () => {
+  const t = document.createElement('canvas');
+  t.width = Math.max(...strips.map((s) => s.width));
+  t.height = strips.reduce((a, s) => a + s.height, 0);
+  let y = 0;
+  for (const s of strips.splice(0)) {
+    t.getContext('2d').drawImage(s, 0, y);
+    y += s.height;
+  }
+  return t.toDataURL('image/png').split(',')[1];
+};
+window.ready = true;
+</script>

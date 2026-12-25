@@ -20,8 +20,9 @@ import path from 'path';
 import crypto from 'crypto';
 import { PKG_ROOT } from '../paths';
 
-/** 몇 벌까지 남길지. 하루 한 벌씩 바뀌면 2주치다. */
+/** 최근 것 몇 벌, 그보다 앞은 하루에 한 벌씩 며칠. 매시간 바뀌므로 벌 수만 세면 하루도 못 돌아간다 */
 const KEEP = 14;
+const KEEP_DAYS = 14;
 
 /** 얼마나 자주 볼지. 자주 봐도 안 바뀌었으면 아무것도 안 한다. */
 const INTERVAL_MS = 60 * 60 * 1000;
@@ -116,9 +117,11 @@ export function runBackup(now: Date = new Date()): string | null {
         return null;
     }
 
-    // 오래된 것 치우기. 남길 개수를 넘은 만큼 앞에서부터.
+    // 오래된 것 치우기. 날마다 그날의 마지막 한 벌은 남긴다.
     const all = listBackups();
-    for (const old of all.slice(0, Math.max(0, all.length - KEEP))) {
+    const lastOfDay = new Map(all.map((name) => [name.slice(0, 8), name]));
+    const keep = new Set([...all.slice(-KEEP), ...[...lastOfDay.values()].slice(-KEEP_DAYS)]);
+    for (const old of all.filter((name) => !keep.has(name))) {
         try {
             fs.rmSync(path.join(backupRoot(), old), { recursive: true, force: true });
         } catch {

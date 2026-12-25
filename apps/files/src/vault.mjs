@@ -206,19 +206,24 @@ const AAD_TRASH = new TextEncoder().encode('karmvlt:trash');
 /**
  * 휴지통 읽기. 없으면 빈 것. 없는 것은 고장이 아니다.
  * 깨져 있어도 빈 것으로 떨어뜨린다. 휴지통 하나 때문에 화면 전체가 안 열리면 안 된다.
+ *
+ * `strict` 는 **고쳐 쓰거나 지우기 전에** 읽을 때. 못 읽은 것을 빈 것으로 치고 덮으면
+ * 휴지통 목록이 통째로 날아간다 (503 한 번으로 재현, 2026-12-24). 없는 것(404)만 빈 것.
  */
-export async function readTrash(session) {
+export async function readTrash(session, { strict = false } = {}) {
   let packed = null;
   try {
     packed = await session.store.get('trash');
-  } catch {
+  } catch (e) {
+    if (strict) throw e;
     return normalizeTrash(null);
   }
   if (!packed) return normalizeTrash(null);
   try {
     const raw = JSON.parse(new TextDecoder().decode(await open(session.key, packed, AAD_TRASH)));
     return normalizeTrash(raw);
-  } catch {
+  } catch (e) {
+    if (strict) throw e;
     return normalizeTrash(null);
   }
 }
@@ -427,6 +432,7 @@ export async function fileChunkKeys(session) {
 export async function listFiles(session) {
   const index = await loadIndex(session);
   return index.files.map((f) => ({
+    id: f.id,
     path: f.path,
     size: f.size,
     chunks: f.chunks,

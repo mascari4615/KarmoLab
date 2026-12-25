@@ -15,16 +15,22 @@
  *     눌렀는데 아무도 없네가 나쁘다. 방 주인이 계속 살아 있다고 알리면 그만큼 늘어난다.
  *  ③ **아무 글자나 안 받는다.** 방 코드, 놀이 id 모양만, 이름은 길이를 자른다 . 
  *     그대로 남에게 보이는 값이다.
- *  ④ 저장은 **메모리뿐**이다. 10분짜리를 파일에 적으면 배포마다 죽은 방이 되살아난다.
+ *  ④ **연 사람만 고치고 닫는다.** 코드는 목록에 다 보이므로 코드만으로는 주인이 아니다.
+ *     열 때 준 열쇠를 내거나, 연 그 자리(IP)에서 와야 한다. 열쇠를 모르는 옛 화면은 뒤쪽으로 통과한다.
+ *  ⑤ 저장은 **메모리뿐**이다. 10분짜리를 파일에 적으면 배포마다 죽은 방이 되살아난다.
  */
+import crypto from 'node:crypto';
 import express from 'express';
 import type { Application, Request, Response } from 'express';
+import { ipOf } from '../services/karmolab-identity';
 
 /** 이만큼 소식이 없으면 닫힌 방으로 본다. */
 const TTL_MS = 10 * 60 * 1000;
 /** 한 번에 보여 줄 방 수. 넘으면 새 방부터. */
 const MAX = 30;
 const NAME_MAX = 16;
+/** 한 자리에서 동시에 올릴 수 있는 방. 목록이 서른 칸이라 이게 없으면 한 사람이 목록을 덮는다 */
+const MAX_PER_ADDRESS = 8;
 
 export interface OpenRoom {
   code: string;
@@ -38,12 +44,22 @@ export interface OpenRoom {
   at: number;
 }
 
-const rooms = new Map<string, OpenRoom>();
+/** 연 사람. 밖으로 안 나간다 */
+interface Owner {
+  key: string;
+  address: string;
+}
+const rooms = new Map<string, OpenRoom & { owner: Owner }>();
+
+const owns = (owner: Owner, req: Request): boolean => {
+  const key = (req.body as { key?: unknown } | undefined)?.key ?? req.query.key;
+  return key === owner.key || ipOf(req) === owner.address;
+};
 
 /** 죽은 방을 걷는다. 부를 때마다 훑어도 서른 개라 값이 안 든다. */
 function sweep(now = Date.now()): void {
-  for (const [code, r] of rooms) if (now - r.at > TTL_MS) { rooms.delete(code); closed.set(code, now); }
-  for (const [code, at] of closed) if (now - at > TTL_MS) closed.delete(code);
+  for (const [code, r] of rooms) if (now - r.at > TTL_MS) { rooms.delete(code); closed.set(code, { at: now, owner: r.owner }); }
+  for (const [code, c] of closed) if (now - c.at > TTL_MS) closed.delete(code);
 }
 
 const clean = (v: unknown, re: RegExp, max: number): string | null => {
@@ -52,18 +68,19 @@ const clean = (v: unknown, re: RegExp, max: number): string | null => {
 };
 
 /**
- * 이 코드가 **공개로 연 방**인가. 결과를 채널에 옮길지 정하는 자리가 이걸 묻는다 . 
+ * 이 요청이 **공개로 연 방의 주인**에게서 왔나. 결과를 채널에 옮길지 정하는 자리가 이걸 묻는다 . 
  * 비공개 판을 채널에 옮기면 그건 중계가 아니라 감시다.
  *
  * 이미 닫힌 방도 참으로 본다(TTL 안이면): 판이 끝나고 방을 내린 **다음에** 결과가 오기 때문이다.
  */
-export function wasOpen(code: string): boolean {
+export function openedBy(code: string, req: Request): boolean {
   sweep();
-  return rooms.has(code) || closed.has(code);
+  const owner = (rooms.get(code) ?? closed.get(code))?.owner;
+  return owner !== undefined && owns(owner, req);
 }
 
 /** 방금 닫힌 방들. 결과가 뒤늦게 와도 공개였다를 안다. */
-const closed = new Map<string, number>();
+const closed = new Map<string, { at: number; owner: Owner }>();
 
 /** 검사에서 쓰는 뒷문. 판마다 빈 목록에서 시작해야 서로를 안 본다. */
 export function resetRooms(): void {
@@ -97,18 +114,36 @@ export function registerArcadeRooms(
     const playing = body.playing === true;
     sweep();
     const before = rooms.get(code);
+    const known = before ?? closed.get(code);
+    if (known && !owns(known.owner, req)) {
+      res.status(403).json({ error: '남이 연 방이다' });
+      return;
+    }
+    const address = ipOf(req);
+    if (!before && [...rooms.values()].filter((r) => r.owner.address === address).length >= MAX_PER_ADDRESS) {
+      res.status(429).json({ error: '한 자리에서 연 방이 너무 많다' });
+      return;
+    }
+    const owner = known?.owner ?? { key: crypto.randomBytes(12).toString('hex'), address };
     const room: OpenRoom = { code, game, host, seats, playing, at: Date.now() };
-    rooms.set(code, room);
+    rooms.set(code, { ...room, owner });
+    closed.delete(code);
     /* 바뀐 것이 있을 때만 알린다. 알림은 1분마다 오고 대개 그대로다 */
     if (!before || before.seats !== seats || before.playing !== playing) onBeat?.(room);
-    res.json({ ok: true, until: TTL_MS });
+    res.json({ ok: true, until: TTL_MS, key: owner.key });
   });
 
   /** 방을 닫는다. 안 불러도 10분이면 사라지지만, 부르면 그 자리에서 깨끗해진다. */
   app.delete('/kl/arcade/rooms/:code', (req: Request, res: Response) => {
     const code = clean(req.params.code, /^[A-Z0-9]{4,12}$/, 12);
-    if (code && rooms.delete(code)) {
-      closed.set(code, Date.now());
+    const room = code ? rooms.get(code) : undefined;
+    if (room && !owns(room.owner, req)) {
+      res.status(403).json({ error: '남이 연 방이다' });
+      return;
+    }
+    if (code && room) {
+      rooms.delete(code);
+      closed.set(code, { at: Date.now(), owner: room.owner });
       /* 그 코드로 뿌린 초대가 있으면 같이 접음. 죽은 링크를 누르는 사람이 없게 */
       onClose?.(code);
     }

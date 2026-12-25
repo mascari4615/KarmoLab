@@ -1,0 +1,9 @@
+{
+  "name": "bot-watch",
+  "private": true,
+  "type": "module",
+  "description": "디스코드 봇이 살아 있는지 1분마다 보고 멎으면 디스코드로 알리는 Worker. 규칙은 src/watch.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

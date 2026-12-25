@@ -145,9 +145,9 @@ export function askSlot(ask: (prompt: string) => Promise<string | null>) {
     if (titles2.length === 0) return [];
     const list = titles2.map((t, i) => `${i + 1}. ${t.replace(/\s+/g, ' ').slice(0, 80)}`).join('\n');
     const answer2 = await ask(
-      '아래는 컴퓨터에 떠 있는 창 제목들이다. 각각이 **그 사람이 지금 뭘 하는 slot**인지 골라라.\n' +
+      '아래는 컴퓨터에 떠 있는 창 제목들이다. 각각이 **그 사람이 지금 뭘 하는 자리**인지 골라라.\n' +
         `${kinds.join(', ')}, 모름\n\n` +
-        '- 통화 = 사람과 통화, 회의 중(끼어들면 안 되는 slot)\n' +
+        '- 통화 = 사람과 통화, 회의 중(끼어들면 안 되는 자리)\n' +
         '- 보는중 = 영상, 방송을 보는 중, 노는중 = 게임\n' +
         '- 만드는중 = 코드, 그림, 글을 만드는 중, 읽는중 = 문서, 웹을 읽는 중\n' +
         '- 나를보는중 = 그 사람의 AI 동반자 창\n' +

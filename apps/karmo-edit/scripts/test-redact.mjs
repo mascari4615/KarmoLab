@@ -59,9 +59,9 @@ const out = await page.evaluate(async () => {
   dt.items.add(file);
   input.files = dt.files;
   input.dispatchEvent(new Event('change'));
-  await new Promise((r) => setTimeout(r, 300));
-
   const canvas = host.querySelector('#rdCanvas');
+  const opened = () => canvas.width === 200 && !canvas.closest('[data-ke]')?.hidden;
+  for (let i = 0; i < 100 && !opened(); i += 1) await new Promise((r) => setTimeout(r, 100));
   if (canvas.width !== 200) return { ok: false, why: `그림이 안 열렸다 (canvas ${canvas.width}px)` };
 
   // 비밀 자리를 덮도록 드래그한다. 화면 좌표가 아니라 실제 포인터 이벤트로.

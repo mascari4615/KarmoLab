@@ -8,8 +8,8 @@
  * 방향 보완.
  *
  * 안전 envelope:
- *  - **race 회피**. fetch + (local != FETCH_HEAD 면 rebase) + abort-on-conflict.
- *    충돌 시 'skipped:race' 반환 (다음 cadence tick 재시도).
+ *  - **race 회피**. commit 먼저, 그다음 fetch + (local != FETCH_HEAD 면 rebase) + abort-on-conflict.
+ *    충돌 시 'skipped:race' 반환. 커밋은 로컬에 남고 다음 호출이나 memo-sync 가 마저 올린다.
  *  - **pathspec 만**. `git add -- <file>` + `git commit -- <file>` (KAR-025
  *    intra-file foreign session 격리 정합). 다른 dirty 휩쓸기 0.
  *  - **비차단**. 호출부가 try/catch 로 감싸 tick 비차단.
@@ -21,6 +21,7 @@
  */
 
 import { execFile } from 'child_process';
+import { DEFAULT_AUTHOR_EMAIL, rebaseOntoFetched, unpushedCommits, withMemoRepo } from './memo-repo';
 import { describeGitFailure, TRANSFER_TIMEOUT_MS } from './memo-sync';
 
 // canonical owner = lowercase 'mascari4615' (사용자명 케이스 변경됨, 2026-05).
@@ -29,7 +30,6 @@ import { describeGitFailure, TRANSFER_TIMEOUT_MS } from './memo-sync';
 const DEFAULT_REPO_SLUG = 'mascari4615/memo';
 const DEFAULT_BRANCH = 'main';
 const DEFAULT_AUTHOR_NAME = 'karmolab-bot';
-const DEFAULT_AUTHOR_EMAIL = 'noreply@bot.mascari4615.com';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const SHORT_TIMEOUT_MS = 15_000;
 
@@ -70,10 +70,10 @@ export interface MemoPushGitRunner {
   headSha(cfg: MemoPushConfig): Promise<string>;
   /** `git rev-parse FETCH_HEAD`. */
   fetchHeadSha(cfg: MemoPushConfig): Promise<string>;
-  /** `git rebase FETCH_HEAD`. conflict 시 throw. */
+  /** FETCH_HEAD 위로 rebase. conflict 면 abort 까지 하고 throw. */
   rebase(cfg: MemoPushConfig): Promise<void>;
-  /** `git rebase --abort`. conflict 보류. */
-  rebaseAbort(cfg: MemoPushConfig): Promise<void>;
+  /** 이 파일을 담은, 원격에 아직 없는 커밋이 있나 (직전 fetch 기준, 네트워크 0). */
+  hasUnpushed(cfg: MemoPushConfig, relPath: string): Promise<boolean>;
   /** `git push <authUrl> HEAD:<branch>`. */
   push(cfg: MemoPushConfig): Promise<void>;
 }
@@ -180,10 +180,18 @@ export function createMemoPushGitRunner(): MemoPushGitRunner {
       return run(cfg, ['rev-parse', 'FETCH_HEAD'], SHORT_TIMEOUT_MS);
     },
     async rebase(cfg) {
-      await run(cfg, ['rebase', 'FETCH_HEAD'], TRANSFER_TIMEOUT_MS);
+      await rebaseOntoFetched((args) => run(cfg, args, TRANSFER_TIMEOUT_MS));
     },
-    async rebaseAbort(cfg) {
-      await run(cfg, ['rebase', '--abort'], SHORT_TIMEOUT_MS);
+    async hasUnpushed(cfg, relPath) {
+      const go = (args: string[]): Promise<string> => run(cfg, args, SHORT_TIMEOUT_MS);
+      try {
+        for (const sha of await unpushedCommits(go)) {
+          if (await go(['diff-tree', '--no-commit-id', '--name-only', '-r', sha, '--', relPath])) return true;
+        }
+      } catch {
+        /* FETCH_HEAD 가 없는 새 클론. 견줄 것이 없다 */
+      }
+      return false;
     },
     async push(cfg) {
       await run(cfg, ['push', authUrl(cfg), `HEAD:${cfg.branch}`], TRANSFER_TIMEOUT_MS);
@@ -263,12 +271,13 @@ function toRelPath(memoRoot: string, absPath: string): string | null {
  *
  *  1. token / memoRepoPath / file 실재 확인.
  *  2. statusFile → 변경 0 이면 'skipped:no-change'.
- *  3. fetch authUrl branch.
- *  4. local != FETCH_HEAD → rebase FETCH_HEAD. conflict → rebaseAbort + 'skipped:race'.
- *  5. add pathspec.
- *  6. commit pathspec (author/email 주입).
- *  7. dryRun? → 'skipped:dryrun'.
- *  8. push HEAD:branch → 'pushed' (or 'error' on push fail).
+ *     단 앞서 push 에 실패해 로컬에만 남은 커밋이 있으면 5 로 간다. 안 그러면 다시 불러도
+ *     영영 안 올라가고, 부른 쪽은 저장된 줄 안다.
+ *  3. add, commit pathspec (author/email 주입). fetch 보다 먼저. 안 그러면 고친 파일 때문에 rebase 가 안 돈다.
+ *  4. dryRun? → 'skipped:dryrun'.
+ *  5. fetch authUrl branch.
+ *  6. local != FETCH_HEAD → rebase. conflict → 'skipped:race'.
+ *  7. push HEAD:branch → 'pushed' (or 'error' on push fail).
  *
  * 어느 단계 실패도 caller try/catch 비차단. error 메시지는 토큰 mask.
  */
@@ -285,55 +294,49 @@ export async function commitAndPushMemoFile(
   const git = deps.git ?? createMemoPushGitRunner();
   const logger = deps.logger ?? console;
 
-  try {
-    const status = await git.statusFile(cfg, rel);
-    if (!status.trim()) {
-      return { outcome: 'skipped:no-change', detail: 'no diff for pathspec' };
-    }
-    await git.fetch(cfg);
-    const [local, remote] = await Promise.all([
-      git.headSha(cfg),
-      git.fetchHeadSha(cfg),
-    ]);
-    if (local !== remote) {
-      try {
-        await git.rebase(cfg);
-      } catch (rebaseErr) {
-        const rmsg = rebaseErr instanceof Error ? rebaseErr.message : String(rebaseErr);
-        try {
-          await git.rebaseAbort(cfg);
-        } catch {
-          /* abort 실패 = working tree 가 이미 clean 일 수도. 다음 cadence tick 재시도 */
-        }
-        logger.warn(`[memo-push] rebase conflict. skip: ${rmsg.slice(0, 240)}`);
-        return { outcome: 'skipped:race', detail: `rebase conflict: ${rmsg.slice(0, 240)}` };
-      }
-    }
-    await git.add(cfg, rel);
+  return withMemoRepo(cfg.memoRepoPath, async () => {
     try {
-      await git.commit(cfg, rel, message);
-    } catch (commitErr) {
-      const cmsg = commitErr instanceof Error ? commitErr.message : String(commitErr);
-      // KAR-097: 4 worker daemon 이 동일 파일을 동시 statusFile check 통과 후
-      // 첫 worker 가 commit 하면 나머지는 "nothing to commit" 로 fail.
-      // race 결과 = 이미 박힘 → silent skip (error log 아님).
-      if (cmsg.toLowerCase().includes('nothing to commit')) {
-        logger.log(`[memo-push] skipped:no-change (race. another worker already committed ${rel})`);
-        return { outcome: 'skipped:no-change', detail: 'nothing to commit (race with another worker)' };
+      if ((await git.statusFile(cfg, rel)).trim()) {
+        await git.add(cfg, rel);
+        try {
+          await git.commit(cfg, rel, message);
+        } catch (commitErr) {
+          // KAR-097: 다른 프로세스가 같은 파일을 먼저 커밋했으면 실패가 아니다. git 은 그 사유를 stdout 에
+          // 상황마다 다른 말로 적으므로, 문구 대신 파일 상태를 다시 본다.
+          if ((await git.statusFile(cfg, rel)).trim()) throw commitErr;
+          logger.log(`[memo-push] 다른 작업이 먼저 커밋함 (${rel})`);
+        }
+      } else if (await git.hasUnpushed(cfg, rel)) {
+        logger.log(`[memo-push] 앞서 못 올린 커밋을 다시 올림 (${rel})`);
+      } else {
+        return { outcome: 'skipped:no-change', detail: 'no diff for pathspec' };
       }
-      throw commitErr;
-    }
-    if (deps.dryRun) {
+      if (deps.dryRun) {
+        const sha = await git.headSha(cfg);
+        return { outcome: 'skipped:dryrun', detail: 'commit only (dryRun=true)', pushedSha: sha };
+      }
+      await git.fetch(cfg);
+      const [local, remote] = await Promise.all([
+        git.headSha(cfg),
+        git.fetchHeadSha(cfg),
+      ]);
+      if (local !== remote) {
+        try {
+          await git.rebase(cfg);
+        } catch (rebaseErr) {
+          const rmsg = rebaseErr instanceof Error ? rebaseErr.message : String(rebaseErr);
+          logger.warn(`[memo-push] rebase 못 함. skip: ${rmsg.slice(0, 240)}`);
+          return { outcome: 'skipped:race', detail: `rebase: ${rmsg.slice(0, 240)}` };
+        }
+      }
+      await git.push(cfg);
       const sha = await git.headSha(cfg);
-      return { outcome: 'skipped:dryrun', detail: 'commit only (dryRun=true)', pushedSha: sha };
+      logger.log(`[memo-push] pushed ${rel} -> ${sha.slice(0, 7)}`);
+      return { outcome: 'pushed', pushedSha: sha };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.warn(`[memo-push] error: ${msg.slice(0, 240)}`);
+      return { outcome: 'error', detail: msg.slice(0, 240) };
     }
-    await git.push(cfg);
-    const sha = await git.headSha(cfg);
-    logger.log(`[memo-push] pushed ${rel} -> ${sha.slice(0, 7)}`);
-    return { outcome: 'pushed', pushedSha: sha };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    logger.warn(`[memo-push] error: ${msg.slice(0, 240)}`);
-    return { outcome: 'error', detail: msg.slice(0, 240) };
-  }
+  });
 }

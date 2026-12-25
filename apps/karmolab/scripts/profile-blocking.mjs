@@ -42,7 +42,7 @@ await client.send('Profiler.setSamplingInterval', { interval: 100 });
 await client.send('Profiler.start');
 
 await page.goto(URL_, { waitUntil: 'load', timeout: 120000 });
-await page.waitForTimeout(SETTLE);
+await page.waitForTimeout(SETTLE);   // 재움-의도: 이 동안의 긴 작업이 잰 값
 
 const { profile } = await client.send('Profiler.stop');
 const longs = await page.evaluate(() => window.__long ?? []);

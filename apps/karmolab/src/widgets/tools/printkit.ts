@@ -7,7 +7,7 @@
  */
 import { calendar, dots, grid, labels, manuscript, staff, type Sheet } from '../../core/printkit';
 import { escapeHtml as esc } from './shared/text';
-import { loadPdfLib, pdfBlob } from './shared/pdf';
+import { download, loadPdfLib, pdfBlob } from './shared/pdf';
 import { markLive } from './shared/say';
 import { t, loadNamespace } from '../../lib/i18n';
 
@@ -177,12 +177,7 @@ import { t, loadNamespace } from '../../lib/i18n';
           page.drawText(text, { x: label.x * MM_TO_PT, y: flip(label.y), size: label.size * MM_TO_PT });
         }
         const blob = pdfBlob(await doc.save());
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = sheet.what + '.pdf';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        download(blob, sheet.what + '.pdf');
         status.textContent = t('printkit.status.saved');
         Toolbox.offerResult?.({ blob, name: sheet.what + '.pdf', from: 'printkit' });
       } catch (e) {

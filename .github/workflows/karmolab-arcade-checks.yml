@@ -8,7 +8,8 @@ name: "KarmoLab 오락실 검사"
 
 on:
   schedule:
-    # 매주 수 18:50 UTC (한국 목요일 새벽 3시 50분)
+    # 매주 한 번. 한국 목요일 새벽 3시 50분으로 적었지만 보통 그날 낮에 돌고, 금요일 새벽까지 밀린 적도 있다
+    # (GitHub 예약 지연, yawnbot-health.yml 머리말). 아무것도 안 막는 검사라 시각은 상관없다
     - cron: '50 18 * * 3'
   workflow_dispatch:
 

@@ -116,6 +116,7 @@ import {
   Gap,
   gapLine,
   isBusy,
+  kstHour,
   rhythmDue,
   eveningLine,
   loadRhythm,
@@ -123,7 +124,7 @@ import {
   dashDiaryWriter,
   kstDay,
   sharedWindowWatcher,
-  windowsIdleMs,
+  windowsIdleMsSoon,
   repoCopies,
   lineStore,
   touchKind,
@@ -195,6 +196,11 @@ import {
   discordJs,
   whisperEars,
   moveLegacyHome,
+  Book,
+  Conductor,
+  claudePen,
+  magicRoutes,
+  quietClaude,
 } from '../dist/index.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -270,6 +276,18 @@ const hands = [
       karmoMaid.feed({ channel: 'web', kind: 'text', text: `(알림) 아까 알려달라고 한 것: ${what}`, at: Date.now() });
     }, afterMs).unref?.();
   }),
+  /* 걸어 달라는 말은 두뇌까지 안 가고 규칙이 먼저 받음 (conductor.hear). 이 줄은 두뇌가 제가 뭘 할 수 있는지 알고,
+     규칙이 놓친 부탁을 받아 넘길 수 있게 */
+  {
+    name: '마법',
+    undoable: true,
+    what: '이 사람 화면에 마법을 건다 (작은 그림 프로그램을 그 자리에서 지어 바탕화면 위에 띄운다). 걸어 달라고 했을 때만',
+    needs: '무슨 마법인지 한 줄',
+    async run(wish) {
+      const got = conductor.wish(wish);
+      return got.ok ? `마법: 짓기 시작했다 (${wish})` : `마법: 못 걸었다. ${got.why}`;
+    },
+  },
 ];
 
 let liveRoom = parseToolMode(process.env.KARMO_MAID_TOOLS) === 'work' ? 'work' : 'talk';
@@ -287,6 +305,7 @@ const brain = {
   currentModel: () => liveBrain.currentModel ? liveBrain.currentModel() : '',
   useModel: (n) => liveBrain.useModel?.(n),
   setHandsNote: (n) => liveBrain.setHandsNote?.(n),
+  warm: () => liveBrain.warm?.(),
   abort: () => liveBrain.abort?.(),
   ask: (p) => (liveBrain.ask ? liveBrain.ask(p) : Promise.resolve(null)),
   think: (i) => liveBrain.think(i),
@@ -440,7 +459,7 @@ function shouldTossBack() {
   const reason2 = skipReason({ recent: list2, justNow: justNow });
   // **왜 안 하는지 남긴다.** 빔만 보이면 네 kind 중 어디서 빠졌는지 몰라 실험을
   // 다시 돌려야 한다. 오늘 하루 같은 벽에 세 번 부딪혔다.
-  if (reason2 !== null) (console.log(`[공] 안 돌려준다. ${reason2}`), web.noticed(`공은 안 돌려준다. ${reason2}`));
+  if (reason2 !== null) console.log(`[공] 안 돌려준다. ${reason2}`);
   return reason2 === null;
 }
 /** 지금이 받아 줄 자리인가. 재료 쪽과 관문 쪽이 **같은 자리에서** 판단하게. */
@@ -589,16 +608,18 @@ const line3 = new lineStore({
 /** 목소리 상태를 곁눈질하는 화면이 읽어 갈 수 있게 밖에 둔다. */
 let stubBoot = null;
 let voiceList = [];
+/** 기본 목소리가 무거운 것이고 아직 안 떴나 */
+let isVoiceCold = async () => false;
 
 const touchTone = { '쿡': '쿡 찔렸을 때', '흔듦': '붙잡혀 끌려다닐 때', '쓰다듬': '쓰다듬어질 때' };
-const stageTone = ['처음 그랬을 때. 조금 놀란 tone', '몇 번째라 익숙해진 tone', '계속 그래서 시들해진 tone'];
+const stageTone = ['처음 그랬을 때. 조금 놀란 말투', '몇 번째라 익숙해진 말투', '계속 그래서 시들해진 말투'];
 const reflexSituation = {
   '인사': '조수님이 인사를 건넸을 때 받는 인사',
   '작별': '조수님이 자러 가거나 나갈 때 하는 인사',
   '고마움': '조수님이 고맙다고 했을 때 하는 대꾸',
   '호응': '조수님 말에 짧게 맞장구치는 대꾸',
 };
-const energyTone = { droop: '축 처져서 나른한 tone', normal: '평소 tone', vivid: '기운이 도는 tone' };
+const energyTone = { droop: '축 처져서 나른한 말투', normal: '평소 말투', vivid: '기운이 도는 말투' };
 
 /** 미리 채워 둘 자리 전부. 어디에 무슨 말을 지어야 하는지. */
 function slotsToFill() {
@@ -677,7 +698,73 @@ if (todayMemo !== null) {
   }, 60_000);
 }
 
+/* ── 마법 ─────────────────────────────────────────────────
+   말하면 그 자리에서 프로그램을 지어 바탕화면 위에 걺. 순서와 규칙은 src/magic, 그리는 엔진은 assets/spell-runtime.js.
+   지은 것은 ~/.karmo-maid/magic 에 한 장이 파일 하나 */
+let stageCount = 0;
+const book = new Book({ folder: join(home, 'magic'), first: join(root, 'assets', 'spells'), log: (m) => console.log(`[마법] ${m}`) });
+/** 사람이 넣어 준 재주의 수. 마법 자신은 뺌 */
+const given = () => hands.filter((h) => h.name !== '마법').length;
+const magicModel = () => process.env.KARMO_MAID_MAGIC_MODEL?.trim() || 'sonnet';
+const conductor = new Conductor({
+  book,
+  pen: claudePen({
+    live: quietClaude({ model: magicModel, effort: () => 'low', log: (m) => console.log(`[마법] ${m}`) }),
+    model: magicModel,
+    persona: () => (karmoMaid.character ?? character)?.instruction ?? '',
+    guide: () => readFileSync(join(root, 'assets', 'spell-guide.md'), 'utf8'),
+  }),
+  signal: (signal) => {
+    web.emit({ type: 'magic', ...signal });
+    // 스스로 지은 것이 사람이 넣어 준 것보다 많아진 날. 평생 한 번 카드 한 장
+    if (signal.at === 'book' && book.made > given() && book.once('지은 것이 더 많아짐')) web.emit({ type: 'crossed', hands: given(), made: book.made });
+  },
+  // 두뇌를 안 거친 말도 기억에 남아야 다음 말에서 딴소리를 안 함
+  say: (text) => {
+    const at = Date.now();
+    void web.voice.speak({ text, channel: 'web', at });
+    void conversationMemory.remember({ role: 'said', channel: 'web', text, at, via: 'reflex' });
+  },
+  stages: () => stageCount,
+  callName: () => (karmoMaid.character ?? character)?.name,
+  notes: () => {
+    const recent = conversationMemory.recent(30);
+    const said = (Array.isArray(recent) ? recent : []).filter((e) => e.role === 'sensed' && e.channel === 'web').slice(-4);
+    return [
+      `지금은 ${new Date().toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', hour: 'numeric' })}`,
+      said.length === 0 ? '' : `이 사람이 요즘 한 말: ${said.map((e) => `"${e.text.slice(0, 60)}"`).join(' ')}`,
+    ];
+  },
+  log: (m) => console.log(`[마법] ${m}`),
+});
+const magic = magicRoutes({
+  conductor,
+  book,
+  assetsDir: join(root, 'assets'),
+  hands: given,
+  openFolder: () => openHand().run(book.folder),
+});
+
 const web = webBody({
+  magic: magic.handle,
+  onStages: (count) => {
+    const more = count > stageCount;
+    stageCount = count;
+    if (count === 0) conductor.stagesGone();
+    else if (more) {
+      conductor.stagesCame();
+      setTimeout(introduceMagic, 10_000);
+    }
+  },
+  mayPrewarm: async () => settings.on('voiceOut') && !await isVoiceCold(),
+  // 곧 말을 걸거나 소원을 빌 때 미리 깨워 둠. 첫 낱말이 몇 초 빨라짐
+  onReady: (what) => {
+    if (what === 'magic') conductor.warm();
+    else {
+      brain.warm();
+      meaning.warm?.();
+    }
+  },
   // 안 받은 소리도 센다. 창에 띄우기만 하면 창을 안 볼 때 사라진다 (35회차).
   mark: (name, fate, why) => tally.mark(name, fate, why),
   // 마음이 목소리에 닿는 자리. 처지면 느리고 낮게, 들뜨면 빠르고 높게.
@@ -707,7 +794,7 @@ ${tallyReport(tally)}`;
     head: brain.currentModel ? brain.currentModel() : brain.name,
     voices: voiceList,
     stubPrepare: stubBoot === null ? null : stubBoot.isReady,
-    stubAuto: settings.on('애니목소리자동'),
+    stubAuto: settings.on('animeVoiceAuto'),
   }),
   desk: () => ({
     brain: brain.name,
@@ -814,14 +901,15 @@ ${tallyReport(tally)}`;
       isAlive: () => stub.alive(),
       show: () => startStubServer(),
       stop: () => stopStubServer(),
-      stopIfIdleMs: () => Number(settings.get('애니목소리쉬는분')) * 60_000,
-      isAuto: () => settings.on('애니목소리자동'),
+      stopIfIdleMs: () => Number(settings.get('animeVoiceRestMin')) * 60_000,
+      isAuto: () => settings.on('animeVoiceAuto'),
       log: (m) => console.log(`[목소리] ${m}`),
     });
     // 쉬는지 살피는 자리. 값이 0 이면 아무 일도 안 한다.
     setInterval(() => void stubBoot.stopIfIdle().catch(() => {}), 60_000).unref();
 
     if (stubReferenceAudio() !== null || process.env.KARMO_MAID_CLONE_REF) {
+      isVoiceCold = async () => !(await stub.alive());
       engines.unshift({
         label: '흉내',
         // 고른 목소리로만 말한다. 준비될 때까지 기다린다(조수님 결정: 대타 금지).
@@ -944,7 +1032,7 @@ if (process.platform === 'win32' && todayMemo !== null && process.env.KARMO_MAID
       console.log(`[틈] ${kind}. 먼저 말 걸기 꺼짐 또는 조용한 시간이라 참음`);
       return;
     }
-    const idle = windowsIdleMs();
+    const idle = await windowsIdleMsSoon();
     if (idle !== null && idle > 5 * 60_000) {
       console.log(`[틈] ${kind}. 자리에 없음 (${Math.round(idle / 60000)}분째 입력 없음)`);
       return;
@@ -961,6 +1049,54 @@ if (process.platform === 'win32' && todayMemo !== null && process.env.KARMO_MAID
   }, 5000);
 }
 
+/** 카드를 건네도 되는 때인가. 자리에 있고 몰입 중 (게임, 영상, 통화) 이 아님 */
+const isAround = async () => {
+  if (process.platform !== 'win32') return true;
+  const watcher = sharedWindowWatcher();
+  const { alive, at } = watcher.latest();
+  if (alive && at === 0) return false; // 막 켜서 아직 못 봄. 게임 위에 카드를 띄울 수 있음
+  if (isBusy(watcher.foreground())) return false;
+  const idle = await windowsIdleMsSoon();
+  return idle === null || idle <= 5 * 60_000;
+};
+
+/** 마법이 생겼다는 카드. 평생 한 장. 누르면 처음부터 들어 있는 눈이 내림 */
+const cardOf = (page) => ({ id: page.id, name: page.name, at: page.at, picture: page.hasPicture });
+async function introduceMagic() {
+  // 벌써 말로 지어 봤으면 알려 줄 것이 없음
+  if (!book.did('소개') && (conductor.busy || book.list().some((p) => p.from === 'her'))) book.once('소개');
+  if (book.did('소개')) {
+    clearInterval(introducing);
+    return;
+  }
+  if (stageCount === 0 || quiet.hushed || !await isAround()) return;
+  const page = book.find('창 위에 눈이 쌓이는 마법');
+  if (page !== null && book.once('소개')) web.emit({ type: 'magic-hello', page: cardOf(page) });
+}
+const introducing = setInterval(introduceMagic, 60_000);
+
+// 하루 하나 혼자 짓기. 고른 시각부터 자정까지 한 번만 해 보고, 되면 카드 한 장. 걸지는 않음
+// 힘들어 보이거나 조용히 해 달라고 했으면 안 함. 장난감을 내밀 자리가 아님
+const isGiftTime = async () => stageCount > 0 && !quiet.hushed && !readTender(conversationMemory.recent(60)).soft && await isAround();
+/** 지어 놓고 아직 못 건넨 것. 짓는 몇십 초 사이에 게임이나 통화를 시작했을 수 있음 */
+let gift = null;
+setInterval(async () => {
+  if (gift !== null) {
+    if (!await isGiftTime() || gift === null) return;
+    web.emit({ type: 'gift', page: cardOf(gift) });
+    gift = null;
+    return;
+  }
+  const now = new Date();
+  // 값싼 것부터 봄. 자리에 있는지는 프로그램을 하나 띄워야 앎
+  if (!settings.on('magicGift') || book.did('혼자 짓기', kstDay(now)) || kstHour(now) < Number(settings.get('magicGiftHour')) || conductor.busy) return;
+  if (!await isGiftTime() || conductor.busy || !book.onceOn(kstDay(now), '혼자 짓기')) return;
+  const page = await conductor.gift();
+  if (page === null) return;
+  if (await isGiftTime()) web.emit({ type: 'gift', page: cardOf(page) });
+  else gift = page;
+}, 60_000);
+
 // 하루 두 번 먼저 건네는 카드 (2026-11-21). 저녁 브리핑과 자기 전 한 줄. 글자만, 두뇌 없음
 // 몰입 중과 자리 비움에는 기다림. 창이 붙어 있지 않으면 건넨 것으로 치지 않음
 if (todayMemo !== null) {
@@ -975,13 +1111,9 @@ if (todayMemo !== null) {
       eveningHour: Number(settings.get('eveningBriefHour')), diaryHour: Number(settings.get('diaryAskHour')),
     });
     if (kind === null) return;
-    if (process.platform === 'win32') {
-      if (isBusy(sharedWindowWatcher().foreground())) return;
-      const idle = windowsIdleMs();
-      if (idle !== null && idle > 5 * 60_000) return;
-    }
     rhythmBusy = true;
     try {
+      if (!await isAround()) return;
       const attached = await fetch(`http://127.0.0.1:${port}/state`, { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).then((s) => s.windowAttached > 0).catch(() => false);
       if (!attached) return;
       if (kind === 'evening') {
@@ -1150,11 +1282,18 @@ const karmoMaid = new KarmoMaid({
       quiet.resume();
       return '...응, 다시 얘기하자.';
     }
+    // 마법 얘기면 바로 짓기 시작함. page 창은 걸 화면이 없음
+    // 조용히 하라는 말보다 먼저 봄. "조용히 눈 내리는 마법" 은 조용히 하라는 말이 아님
+    const spelled = surface === 'page' || !sensation.text.includes('마법') ? null : conductor.hear(sensation.text);
+    if (spelled !== null) return spelled;
     const request = asksForQuiet(sensation.text);
     if (request !== null) {
       quiet.hushFor(request.ms);
       return request.says;
     }
+    // "더 크게", "다시", "그만" 처럼 방금 건 마법을 두고 하는 짧은 말
+    const further = surface === 'page' ? null : conductor.hear(sensation.text);
+    if (further !== null) return further;
     // 노는 중에는 두뇌를 안 부른다. 3초 뒤에 오는 사과!는 이미 놀이가 아니다.
     const game2 = playing.hear(sensation.text);
     if (game2 !== null) {
@@ -1174,6 +1313,10 @@ const karmoMaid = new KarmoMaid({
     // **손도 센다.** 재료만 세고 손은 안 세면 손을 안 쓴다가 관찰 두 번짜리 인상으로
     // 남는다(41회차가 그랬다). 어느 손이 죽었는지는 세어 봐야 안다.
     for (const h of hands) tally.mark(`손:${h.name}`, writer.includes(h.name) ? 'loaded' : 'off');
+    // 말을 듣자마자 우리가 미리 쓴 손도 정말로 쓴 것. 적어 놓고 "안 적었다" 고 하게 됐음
+    writer = [...writer, ...hands.filter((h) => found2.some((f) => f.startsWith(`${h.name}: `))).map((h) => h.name)];
+    // 규칙이 받아서 건 마법도 정말로 건 것. 손을 안 썼다고 거짓말로 치지 않게
+    if (conductor.note() !== null) writer = [...writer, '마법'];
     return stripMarks(await mouth(stripMarks(text), ctx) ?? '');
   },
   // 답이 늦으면 먼저 뜸을 낸다. 같은 지연도 뜸이 있으면 절반쯤으로 느껴진다.
@@ -1196,7 +1339,8 @@ const karmoMaid = new KarmoMaid({
   },
   // 눈은 매 turn 뜬다. 화면에 뭐 보여?에 창 제목으로 답하던 자리(99회차 라이브).
   // 묵었으면 눈이 알아서 다시 찍는다.
-  seeing: eye === null ? undefined : () => eye.seeing(),
+  // 화면 보기를 껐으면 물어봐도 안 찍는다. 끈 것은 끈 것이다.
+  seeing: eye === null ? undefined : () => (settings.on('screenLook') ? eye.seeing() : null),
   recall: async (sensation, recent) => {
     /* 이 판의 목소리 결을 여기서 잡는다. recall 은 두뇌를 부르기 **전**이라 재료보다 앞선다. */
     lastHeardShape = typeof sensation.meta?.spokenMs === 'number'
@@ -1223,6 +1367,8 @@ const karmoMaid = new KarmoMaid({
       console.error(`[뜻] 찾다 죽었다. ${e?.message ?? e}`);
     }
     if (sensation.channel !== 'web') return old;
+    const spellNote = conductor.note();
+    if (spellNote !== null) old.push(spellNote);
     // **파일로 더한 손의 힌트가 먼저다.** 사람이 이럴 때 쓰라고 적어 둔 것이니
     // 우리가 코드에 박아 둔 것보다 앞선다.
     const prewritten = await autoUse(sensation.text, hands, {
@@ -1282,7 +1428,7 @@ const karmoMaid = new KarmoMaid({
       tossSlot: shouldTossBack(),
       selfTalk: asksAboutSelf(justSaid),
       hasPastEvent: episode.related(justSaid, 2, Date.now()) !== null,
-    }, { largeHead: settings.get('큰머리') ?? 'sonnet' });
+    });
     if (pickedHead.why !== '') {
       headToRestore = attachHead(brain, pickedHead.head, (m) => console.log(`[머리] ${m}`));
       console.log(`[머리] ${pickedHead.head} 로 바꾼다. ${pickedHead.why}`);
@@ -1483,6 +1629,8 @@ const karmoMaid = new KarmoMaid({
     // 처음엔 아무 turn 이나 세었더니 화면 곁눈질이 먼저 돌아 첫 turn 을 써 버렸다 . 
     // 조수님이 말을 걸기도 전에 끊김 알림이 꺼졌다(실측 45회차: 12분 끊고 켰는데 빔).
     if (report.sensation.channel === 'web') isFirstTurn = false;
+    // 말은 이어지기 마련. 다음 한 마디를 위해 미리 깨워 둠 (안 쓰면 90초 뒤 재움)
+    if (report.sensation.channel === 'web' && report.utterance && surface !== 'page') brain.warm();
     if (report.utterance) previousUtterance = { role: 'said', channel: 'web', text: report.utterance.text, at: report.utterance.at };
     // 화면에서 읽은 창 제목을 기억해 둔다. 바뀌었는지 알아야 말 걸 이유가 생긴다.
     const seen = report.sensation.meta?.windowTitle;

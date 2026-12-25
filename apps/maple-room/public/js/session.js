@@ -74,7 +74,7 @@ function faceHtml() {
   const m = mine.find((x) => (x.game ?? 'maple') === currentGame()) ?? mine[0];
   const first = esc([...accountName][0] ?? '');
   // 그림을 못 받을 때의 글자도 계정 이름 첫 글자
-  return m ? faceAvatar(m, null).replace(/data-fb="[^"]*"/, () => `data-fb="${first}"`) : `<span class="av" style="--c:var(--acc)" aria-hidden="true">${first}</span>`;
+  return m ? faceAvatar(m).replace(/data-fb="[^"]*"/, () => `data-fb="${first}"`) : `<span class="av" style="--c:var(--acc)" aria-hidden="true">${first}</span>`;
 }
 
 /** 얼굴 하나를 누르면 내 설정과 로그아웃. 폰의 방 메뉴 안에서는 펼친 채로 (home.css) */

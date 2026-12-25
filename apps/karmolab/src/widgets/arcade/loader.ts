@@ -27,6 +27,12 @@ export const viewById = (id: string): GameView<any, any> | undefined => bag()[id
 const incoming = new Map<string, Promise<boolean>>();
 
 /**
+ * 배포마다 달라지는 표식. 없으면 다시 온 사람에게 서비스 워커가 지난번에 받아 둔 옛 게임 코드를 먼저 내줌
+ * (`sw.ts` 끝의 cache-first). 매일 맞히기는 그 판에서 앞 표를 못 읽어 그날 정답이 달라졌다 (2026-12-24 재현)
+ */
+const VERSION = typeof __KARMOLAB_BUILD__ === 'string' ? '?v=' + encodeURIComponent(__KARMOLAB_BUILD__) : '';
+
+/**
  * 그 게임 조각을 받아 둔다. 이미 있으면 바로 끝난다.
  *
  * **받아졌나를 돌려준다**. 던지지 않는다(한 판 못 받았다고 오락실 전체가 죽으면 안 된다).
@@ -51,7 +57,7 @@ export function ensureGame(id: string): Promise<boolean> {
       resolve(ok);
     };
     const s = document.createElement('script');
-    s.src = `/apps/karmolab/arcade/games/${card.chunk}.js`;
+    s.src = `/apps/karmolab/arcade/games/${card.chunk}.js${VERSION}`;
     s.onload = () => {
       const arrived = !!bag()[id];
       if (!arrived) console.warn(`[arcade-loader] ${card.chunk}.js 는 떴는데 ${id} 가 자루에 없다`);
@@ -96,7 +102,7 @@ export function ensureView3d(id: string): Promise<boolean> {
     /* 입체 조각은 **ESM** 이다. 받아 둔 three 를 주소로 부르므로(`build.mjs` § 입체 화면).
        평범한 `<script>` 로 붙이면 `import` 에서 통째로 죽는다. */
     s.type = 'module';
-    s.src = `/apps/karmolab/arcade/games3d/${card.chunk}.js`;
+    s.src = `/apps/karmolab/arcade/games3d/${card.chunk}.js${VERSION}`;
     s.onload = () => end(!!bag3d()[id]);
     s.onerror = () => end(false);
     document.head.appendChild(s);

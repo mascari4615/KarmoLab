@@ -5,10 +5,10 @@
 import { esc, prog, visible, lastPoint, isStale, state, allHash, colorOf, deepHash } from './core.js';
 import { tftTier, tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
-import { faceAvatar } from './face.js';
+import { faceAvatar, poseOf } from './face.js';
 import { shiftDate } from './dates.js';
-import { ago, big, eok, md, tidy } from './format.js';
-import { addBlocked, ownerAdds } from './games.js';
+import { ago, eok, md, tidy } from './format.js';
+import { addBlocked, ownerAdds, t } from './games.js';
 import { deepButton, deepLink } from './deep-view.js';
 import { funCards } from './fun-cards.js';
 import { tftFun } from './fun-games.js';
@@ -29,14 +29,17 @@ const round = (cls, html) => `<div class="${cls}">${html}</div>`;
 /** to = 누르면 가는 상세 (deepHash). 카드 전체가 눌림 */
 export const head = (title, note = '', to = '') => `<div class="h-hd"><h2>${to ? `<a class="dp-card" href="${esc(to)}" data-key="deep:open">${title}${RIGHT}</a>` : title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 // 얼굴 옆에는 늘 이름 글자가 있어 (폰의 좁은 줄은 화면 읽기용으로만) 그림은 읽지 않음
-export const face = (m) => faceAvatar(m, null);
+export const face = (m) => faceAvatar(m);
 /** 로그인한 내가 고른 나 (서버 src/me.ts). 내 화면에만 */
 export const ME = '<i class="me-tag">나</i>';
 export const longName = (n) => ([...n].length > LONG_NAME ? ' long' : '');
 /** 접었을 때 보일 줄 수. 한 줄만 남으면 단추 대신 그 줄을 보임 */
 export const folded = (list, n) => (list.length === n + 1 ? n + 1 : n);
 export const placeColor = (p) => `--pc:${p < 4 ? `var(--pl${p})` : 'var(--pl4)'}`;
-export const fails = (m) => (isStale(m) ? '<em class="h-stale">갱신 실패</em>' : '');
+/** 갱신을 못 받는 친구. 이름이 다른 사람 것이 되어 멈췄으면 그 까닭 (할 일은 방 편집 창에) */
+export const fails = (m) => (m.warning ? `<em class="h-stale" title="${esc(t('warnIdentity'))}">${esc(t('warnIdentity').split(' (')[0])}</em>` : isStale(m) ? `<em class="h-stale"${m.lastFetchedAt ? ` title="${ago(m.lastFetchedAt)} 받음"` : ''}>갱신 실패</em>` : '');
+/** 끝날을 정한 시즌이면 남은 날이나 끝난 날 (서버 /derived season). 끝난 뒤 순위는 그날에 멈춤 */
+export const seasonNote = (d) => (!d?.seasonEnd || !d.season ? '' : d.season.over ? `시즌 끝, ${md(d.seasonEnd)}까지의 순위` : d.season.left == null ? '' : d.season.left < 2 ? '시즌 마지막 날' : `시즌 ${d.season.left}일 남음`);
 
 /** 혼자인 방은 겨룰 것이 없음: 편집하는 사람에게 친구 추가 단추 */
 export const addAlone = (room, game) => (visible().length === 1 && room.canEdit && !ownerAdds(room, game) ? '<button type="button" class="h-btn" data-key="add">친구 추가</button>' : '');
@@ -61,7 +64,10 @@ export function lpToday(m, today) {
 }
 const lpMove = (n) => (n ? ` <span class="t-lp ${n > 0 ? 'up' : 'down'}" role="img" aria-label="오늘 ${n > 0 ? '+' : '-'}${Math.abs(n)}LP" title="오늘 ${n > 0 ? '+' : '-'}${Math.abs(n)}LP">${n > 0 ? '▲' : '▼'}${Math.abs(n)}</span>` : '');
 /** 점수 순, 배치 전은 뒤로 */
-export const tftOrder = (members) => [...members].sort((a, b) => Number(tierOf(a).unranked) - Number(tierOf(b).unranked) || (lastPoint(b)?.lv ?? 0) - (lastPoint(a)?.lv ?? 0));
+/** 구경만 하는 친구는 맨 아래. 번호 없이 「구경 중」 */
+export const watchLast = (list, of = (x) => x) => [...list.filter((x) => !of(x).watch), ...list.filter((x) => of(x).watch)];
+export const WATCH = '<small class="gm">구경 중</small>';
+export const tftOrder = (members) => watchLast([...members].sort((a, b) => Number(tierOf(a).unranked) - Number(tierOf(b).unranked) || (lastPoint(b)?.lv ?? 0) - (lastPoint(a)?.lv ?? 0)));
 
 /** 같은 판에서 만난 두 사람마다 { n 만난 판, a, b, w a 가 위, l b 가 위 }. w >= l, 많이 만난 순 */
 export function duels(games, members) {
@@ -116,8 +122,6 @@ export function unit([id, star], champs) {
   const up = star > 2 && c?.cost > 3 ? ` up${Math.min(c.cost, 5)}` : '';
   return `<span class="h-un${star > 2 ? ' s3' : ''}${up}" title="${esc(`${name} ${up ? `${c.cost}코스트 ` : ''}${star}성`.trim())}">${c?.icon ? `<img src="${esc(c.icon)}" alt="${esc(`${name} ${star}성`)}" loading="lazy">` : `<b>${esc(name.slice(0, 2))}</b>`}${stars ? `<i aria-hidden="true">${stars}</i>` : ''}</span>`;
 }
-export const lineup = (g, by, champs) => g.r.filter((r) => by.has(r.id)).map((r) => `<div class="h-big" style="${placeColor(r.p)}"><strong>${r.p}<small>등</small></strong><div><b>${esc(by.get(r.id).name)}</b>`
-  + `${r.u.length ? `<div class="h-us">${r.u.map((u) => unit(u, champs)).join('')}</div>` : ''}</div></div>`).join('');
 
 /** 등수 칸 색은 셋: 1등, 4등 안, 그 밖 */
 const place = (p) => `<i class="t-p ${p === 1 ? 'first' : p <= 4 ? 'top' : 'low'}">${p}</i>`;
@@ -191,7 +195,7 @@ export function tftHome(full, ui, now = Date.now()) {
   const by = new Map(list.map((m) => [m.id, m])), raw = new Map(visible().map((m) => [m.id, m]));
   const today = kstToday(now);
   const sum = new Map(list.map((m) => [m, recentOf(m.recent, today, m.recentTodo)]));
-  const alone = list.length === 1, given = alone ? new Map() : titles(list, sum, x.people);
+  const alone = list.length === 1, racers = list.filter((m) => !m.watch), given = racers.length < 2 ? new Map() : titles(racers, sum, x.people);
 
   const me = by.get(ui.me) ?? list[0];
   const art = x.people[me.id]?.art;
@@ -200,8 +204,8 @@ export function tftHome(full, ui, now = Date.now()) {
     const tier = t.unranked ? '배치 전' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
     const strip = (sum.get(m)?.list ?? []).slice(0, STRIP).reverse().map(place).join('');
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${t.unranked ? '-' : i + 1}</i>`}`
-      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${lpMove(lpToday(raw.get(m.id) ?? m, today))}${fails(m)}</small>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${t.unranked || m.watch ? '-' : i + 1}</i>`}`
+      + `${face(m)}<span><b>${esc(m.name)}${m.verified ? VERIFIED : ''}${m.mine ? ME : ''}</b>${m.note ? `<small class="note">${esc(m.note)}</small>` : ''}<small>${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}${lpMove(lpToday(raw.get(m.id) ?? m, today))}${fails(m)}</small>${m.watch ? WATCH : ''}`
       + `${label ? `<em title="${esc(why)}">${label}</em>` : ''}${strip ? `<span class="t-strip">${strip}</span>` : ''}${!strip || m.recentTodo ? `<small class="gm">${gamesNote(room, m, sum.get(m))}</small>` : ''}</span></button>`;
   }).join('');
   const key = list.some((m) => sum.get(m)?.list.length) ? `<p class="t-key"><span>최근 ${STRIP}판, 오른쪽이 최신</span><span><i class="t-p first"></i>1등</span><span><i class="t-p top"></i>4등 안</span></p>` : '';
@@ -243,7 +247,7 @@ export const gamesNote = (room, m, s) => (m.together ? (!s ? (m.doubles ? `더�
 
 /** 받침에 따라 조사. 한글이 아닌 이름은 받침 없음으로 */
 export const josa = (name, withFinal, without) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c < 11172 && c % 28 ? withFinal : without); };
-export const body = (m, cls = '', q = '') => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image + q)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m, null)}</span>`);
+export const body = (m, cls = '', q = poseOf(m)) => (/^\/img\/char\//.test(m.image || '') ? `<span class="h-spr${cls}" data-name="${esc(m.name)}"><img src="${esc(m.image + q)}" alt=""></span>` : `<span class="h-spr none${cls}">${faceAvatar(m)}</span>`);
 
 /** 소식 글 다듬기: 칭호 머리, 덧붙은 괄호를 뺌 */
 export const newsText = (s) => tidy(s.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\(하루[^)]*\)/, '').replace(/도착 \(방 \d+착\)/, '달성'));
@@ -290,6 +294,8 @@ export const moved = (v) => (v > 0 ? '벌어짐' : v < 0 ? '좁혀짐' : '그대
 const PASS_DAYS = 90;
 /** 추월까지 남은 날 (최근 속도). 없거나 너무 멀면 undefined */
 export const passIn = (d, a, b) => {
+  // 끝난 시즌의 순위는 더 안 바뀜
+  if (d.season?.over) return undefined;
   const days = /(\d+)일 뒤/.exec((d.rivals?.[`${a.id}|${b.id}`] ?? d.rivals?.[`${b.id}|${a.id}`])?.forecast ?? '')?.[1];
   return Number(days) <= PASS_DAYS ? days : undefined;
 };
@@ -324,28 +330,35 @@ export function byPerson(room, order, ui) {
     reps.get(key).all.push(m);
     repId.set(m.id, reps.get(key).m.id);
   }
+  // 구경만인 계정의 판은 겨루는 계정이 있으면 안 섞음 (src/crew-stories.ts countedIn 과 같은 규칙)
+  const out = new Set();
+  for (const r of reps.values()) {
+    const racing = r.all.filter((m) => !m.watch);
+    r.used = racing.length ? racing : r.all;
+    for (const m of r.all) if (!r.used.includes(m)) out.add(m.id);
+  }
   // 두 계정이 같은 판에 있으면 (끝난 시각이 같음) 높은 등수 하나
   const merged = (games) => {
     const best = new Map();
     for (const g of games) if (!best.has(g.at) || g.p < best.get(g.at).p) best.set(g.at, g);
     return [...best.values()].sort((a, b) => b.at - a.at);
   };
-  const list = [...reps.values()].map(({ m, p, all }) => (!p ? m : {
+  const list = [...reps.values()].map(({ m, p, all, used }) => (!p ? m : {
     ...m, name: p.name, note: `${m.name}${all.length > 1 ? ` 외 ${all.length - 1}` : ''}`,
-    ...(all.some((x) => x.recent) ? { recent: merged(all.flatMap((x) => x.recent ?? [])), recentTodo: all.some((x) => x.recentTodo) } : {}),
+    ...(used.some((x) => x.recent) ? { recent: merged(used.flatMap((x) => x.recent ?? [])), recentTodo: used.some((x) => x.recentTodo) } : {}),
   }));
   if (!room.tft) return { room, list };
   const x = room.tft;
   const together = (x.together ?? []).map((g) => {
     const best = new Map();
-    for (const r of g.r) { const id = repId.get(r.id) ?? r.id; if (!best.has(id) || r.p < best.get(id).p) best.set(id, { ...r, id }); }
+    for (const r of g.r) { if (out.has(r.id)) continue; const id = repId.get(r.id) ?? r.id; if (!best.has(id) || r.p < best.get(id).p) best.set(id, { ...r, id }); }
     return { ...g, r: [...best.values()] };
   }).filter((g) => g.r.length > 1);
-  const recent = Object.fromEntries([...reps.values()].map(({ m, all }) => [m.id, merged(all.flatMap((q) => x.recent?.[q.id] ?? []))]));
+  const recent = Object.fromEntries([...reps.values()].map(({ m, used }) => [m.id, merged(used.flatMap((q) => x.recent?.[q.id] ?? []))]));
   const crew = { ...x.people };
-  for (const { m, all } of reps.values()) if (crew[m.id] && all.length > 1) crew[m.id] = { ...crew[m.id], stars: tripled(recent[m.id].filter((g) => !g.k)) };
+  for (const { m, used } of reps.values()) if (crew[m.id] && used.length > 1) crew[m.id] = { ...crew[m.id], stars: tripled(recent[m.id].filter((g) => !g.k)) };
   // 계정마다 잰 버릇은 합칠 수 없어, 여러 계정을 묶은 사람은 뺌
-  const single = new Set([...reps.values()].filter((r) => r.all.length === 1).map((r) => r.m.id));
+  const single = new Set([...reps.values()].filter((r) => r.used.length === 1).map((r) => r.m.id));
   const only = (box) => Object.fromEntries(Object.entries(box ?? {}).filter(([id]) => single.has(id)));
   return { room: { ...room, tft: { ...x, together, recent, people: crew, style: only(x.style), quits: only(x.quits), shift: only(x.shift), company: only(x.company) } }, list };
 }
@@ -381,7 +394,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const gains = ok ? new Map([...dailyGains(d.race)].filter(([id]) => by.has(id))) : new Map();
   const rivals = new Map([...gains].filter(([id]) => !watch.has(id)));
   // 말풍선, 등수 칸, 얻은 경험치 목록은 모두 같은 날 (day). 오늘 = 기록의 마지막 날. 늦은 친구와, 전날이 비어 추정인 값은 셈에서 빠짐 (null)
-  const day = settledDay(rivals, dates, now), word = day === end ? '오늘' : '어제';
+  const day = settledDay(rivals, dates, now), over = ok && Boolean(d.season?.over), word = over ? md(day) : day === end ? '오늘' : '어제', season = ok ? seasonNote(d) : '';
   const today = (m) => gains.get(m.id)?.find((g) => g.d === day)?.gain ?? null;
   const todayText = (m) => { const e = d.exp[m.id]; return (day === end && e?.d === end && e.todayGainText) || `${today(m) > 0 ? '+' : ''}${eok(today(m))}`; };
   const me = by.get(ui.me) ?? order[0], alone = racers.length < 2, best = dayPlace(rivals, me.id, day) === 1;
@@ -398,8 +411,8 @@ export function mapleHome(room, d, ui, now = Date.now()) {
       + `<span class="m-lv"><b><em>Lv.</em>${e?.lv ?? p?.lv ?? '-'}${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</b><small>${gap}</small></span></button>`;
   }).join('');
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
-    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best ? '?a=A05&e=E13' : '')}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
-    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${day === end ? '최신' : '어제'}</p>` : ''}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div></div>`;
+    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
+    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${over ? md(day) : day === end ? '최신' : '어제'}</p>` : ''}${season ? `<p class="t-key">${season}</p>` : ''}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div></div>`;
   if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', ...(alone ? [] : ['바로 위와의 격차'])].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 
@@ -412,7 +425,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
     return `<div class="m-got${alone ? ' solo' : ''}">${alone ? '' : dayCell(dayPlace(rivals, m.id, day))}${face(m)}<div><b>${esc(m.name)}</b>${meter(m, most > 0 ? today(m) / most : 0)}</div><strong>${esc(todayText(m))}${note ? `<small${hot ? ' class="hot"' : ''}>${note}</small>` : ''}</strong></div>`;
   }).join('');
   const late = order.filter((m) => today(m) == null);
-  const gotCard = card(`${word} 얻은 경험치`, day ? `${md(day)} 기록` : '', d.firstDay || !run.length ? '<p class="h-say">기록 이틀째부터 나옴</p>'
+  const gotCard = card(`${word} 얻은 경험치`, !day ? '' : over ? '시즌 마지막 기록' : `${md(day)} 기록`, d.firstDay || !run.length ? '<p class="h-say">기록 이틀째부터 나옴</p>'
     : `${got}${late.length ? `<p class="t-alone">${late.map((m) => esc(m.name)).join(', ')}: 하루치를 셀 기록 없음</p>` : ''}${more('recent', '날마다 보기')}`, { t: 'w' });
 
   const pairs = d.firstDay ? [] : racers.slice(1).flatMap((lo, i) => { const g = gapMove(d.race, racers[i], lo); return g ? [{ hi: racers[i], lo, ...g }] : []; });
@@ -424,7 +437,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
 
   const goal = d.reachForecast, goalRows = (goal?.rows ?? []).filter((r) => by.has(r.memberId));
   const wait = (r) => (r.reached ? -1 : r.days ?? Infinity);
-  const goalCard = goalRows.some((r) => !r.reached) ? card(order.length > 1 ? `${goal.target} 먼저 찍기` : `${goal.target}까지`, goalRows.some((r) => !r.reached && r.days != null) ? '최근 속도로 예상' : '', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? order.indexOf(by.get(a.memberId)) - order.indexOf(by.get(b.memberId)) : wait(a) - wait(b))).map((r) => {
+  const goalCard = !over && goalRows.some((r) => !r.reached) ? card(order.length > 1 ? `${goal.target} 먼저 찍기` : `${goal.target}까지`, goalRows.some((r) => !r.reached && r.days != null) ? '최근 속도로 예상' : '', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? order.indexOf(by.get(a.memberId)) - order.indexOf(by.get(b.memberId)) : wait(a) - wait(b))).map((r) => {
     const m = by.get(r.memberId), e = d.exp[m.id], lv = e?.lv ?? lastPoint(m).lv;
     return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? `${goal.target - lv}레벨 남음` : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date, end.slice(0, 4))}</small>` : ''}</strong></div>`;
   }).join('')) : '';

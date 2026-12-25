@@ -236,7 +236,7 @@ export function loadHands(dir: string, options: FromFileOptions = {}): { hands: 
 
     const spec = readSpec(raw);
     if (spec === null) {
-      options.log?.(`${file} 은 손 명세로 안 보인다 (name, 설명, 갈래, 경로가 있어야 한다)`);
+      options.log?.(`${file} 은 손 명세로 안 보인다 (name, what, kind, path 가 있어야 한다. kind 는 read-file, read-dir, web-search, read-web 중 하나. 뒤의 둘은 path 없이도 된다)`);
       continue;
     }
     if (names.has(spec.name)) {

@@ -22,11 +22,11 @@ on:
     #     그대로 skip). 판정은 `karmo-maid.yml` 이 낸다. karmolab 은 이 꾸러미를 import 하지 않는다
     #     (관제 위젯은 HTTP 로만 본다. src 전수 grep 실측).
     #   - apps/handheld, unity/: verify.mjs 어디에도 없다 (grep 실측).
-    #   typos 훑기만 이 판들을 놓치는데, 시계(nightwatch) 판이 매시간 전체를 돌므로 늦어도
-    #   한 시간 안에 잡힌다. 여기 늘릴 때는 verify.mjs 가 그 경로를 읽나부터 grep 으로 재라.
+    #   typos 훑기만 이 판들을 놓치는데, 시계(nightwatch) 판이 하루 세 번 전체를 돌 때 잡힌다.
+    #   여기 늘릴 때는 verify.mjs 가 그 경로를 읽나부터 grep 으로 재라.
     #   - apps/karmo-edit (2026-11-22, 사용자 "KarmoEdit CI 꺼도 됨"): verify.mjs 에 없다 (grep 실측).
     #     예외 하나: KarmoLab test:search:quality, test:tool-search 가 karmo-edit/data/tool-aliases.json 을
-    #     읽는다. 그 파일만 바꾼 판은 매시간 판이 잡는다.
+    #     읽는다. 그 파일만 바꾼 판은 시계 판이 잡는다.
     paths-ignore:
       - 'apps/karmo-edit/**'
       - 'packages/karmo-maid/**'
@@ -51,8 +51,14 @@ on:
   #   그런데 바닥은 그대로 63판/일을 돌아, 세션 여섯이 미는 시간대에는 러너를 서로 뺏어
   #   **모든 판이 다 같이 느려졌다**(실측: 여섯 판이 30분 넘게 대기). 바닥은 아무도 안 밀 때를
   #   위한 것이므로 한 시간이면 충분하다. 미는 동안에는 커밋마다 도는 판이 이미 바닥이다.
+  #   ★ **한 시간마다 → 하루 세 번** (2026-12-24). 매시간으로 적어도 12월에 하루 2.6번만 돌았고 간격은 길면 하루를
+  #   넘었다 (GitHub 예약이 몇 시간씩 늦음. 세 줄로 적는 까닭도 yawnbot-health.yml 머리말에). main push 는 커밋마다
+  #   도므로 이 판에만 기대는 것은 push 판이 건너뛴 경로, 안 건드린 Rust, 대비 훑기, 이웃 글 검사다. 넷 다 하루쯤
+  #   늦어도 되는 것이라 하루 세 번이면 된다.
   schedule:
-    - cron: '41 * * * *'
+    - cron: '41 1 * * *'
+    - cron: '41 9 * * *'
+    - cron: '41 17 * * *'
 
 permissions:
   contents: read
@@ -224,7 +230,7 @@ jobs:
       #   이건 글씨가 안 보이는 자리를 전 화면에서 훑는 검사다. 색은 커밋마다 바뀌지 않고,
       #   빨개져도 사이트는 나간다(배포 길목이 아니다). 그런데 값은 **매 push** 5분이었고,
       #   그 5분이 판정 도착을 늦춰 오늘 오전 내내 아무 판정도 못 봤다.
-      #   시계(nightwatch), PR, 수동에서는 그대로 돈다. 한 시간 안에 반드시 한 번 걸린다.
+      #   시계(nightwatch), PR, 수동에서는 그대로 돈다. 시계 판은 하루 세 번이라 빨강을 하루쯤 늦게 볼 수 있다.
       # ★ js/, css/ 산출물은 git 추적 밖이다 (TASK-KL-333). 생 체크아웃에선 셸이 안 떠서
       #   대비 훑기가 CANNOT-RUN 으로 죽는다 (2026-08-23, 스케줄 3연속 빨강의 원인).
       #   화면을 여는 검사 앞에서는 먼저 굽는다.

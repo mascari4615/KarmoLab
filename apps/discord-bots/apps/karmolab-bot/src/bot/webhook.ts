@@ -10,6 +10,9 @@ import { syncTaskStatusOnPrMerge } from '../services/task-status-sync';
 import { githubWebhookSecret, isValidGithubSignature } from './github-signature';
 import { refreshWmPortalFromWebhook } from '../services/wm-portal-refresh';
 
+/** 자기 상한을 스스로 거는 자리. 여기서 100kb 로 먼저 자르면 그 상한은 영영 안 쓰인다 */
+const OWN_BODY_LIMIT = new Set(['/kl/uploads', '/kl/note', '/kl/mail/in', '/device-log']);
+
 type RawBodyRequest = express.Request & { rawBody?: Buffer };
 
 export function createGithubWebhookApp(client: Client, gameData: GameDataService) {
@@ -30,7 +33,7 @@ export function createGithubWebhookApp(client: Client, gameData: GameDataService
     },
   });
   app.use((req, res, next) => {
-    if (req.path === '/kl/uploads') return next();
+    if (OWN_BODY_LIMIT.has(req.path)) return next();
     if (req.path === '/webhook/github') return githubJson(req, res, next);
     return req.path.startsWith('/kl/room/') ? roomJson(req, res, next) : express.json()(req, res, next);
   });

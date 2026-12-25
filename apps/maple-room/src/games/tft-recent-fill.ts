@@ -8,7 +8,7 @@
  */
 import { TransientError, type CallMeter } from '../collect/nexon.ts';
 import type { GameAdapter } from './adapter.ts';
-import { DEEP_IDS, RECENT_PAGE, addRecent, currentSeason, emptyRecent, knowsGame, mergeIds, type RecentLog } from './tft/recent.ts';
+import { DEEP_IDS, RECENT_PAGE, addRecent, currentSeason, emptyRecent, knowsGame, mergeIds, newestAt, type RecentLog } from './tft/recent.ts';
 
 /** 저장소 멤버에서 채우기가 쓰는 칸 */
 export interface RecentOwner {
@@ -29,6 +29,8 @@ export interface FillPort {
   /** 방이 살아 있고 종료 중이 아님 */
   alive(): boolean;
   save(): void;
+  /** 저장된 것보다 새 판이 들어옴 (방이 살아 있다는 표시) */
+  played?(): void;
 }
 
 /** 멤버 하나의 할 일. ids null = 목록을 아직 안 받음 */
@@ -196,7 +198,7 @@ async function fillOlder(port: FillPort, interrupted: () => boolean): Promise<vo
 }
 
 /** 한 걸음 = 호출 하나까지. 그 멤버가 끝났으면 true */
-async function step(member: RecentOwner, work: Work, { adapter, meter }: FillPort): Promise<boolean> {
+async function step(member: RecentOwner, work: Work, { adapter, meter, played }: FillPort): Promise<boolean> {
   const log = member.recent!;
   const puuid = member.puuid!;
   if (work.ids === null) {
@@ -208,7 +210,9 @@ async function step(member: RecentOwner, work: Work, { adapter, meter }: FillPor
     }
     work.ids = ids.filter((id) => !knowsGame(log, id));
   } else if (work.ids.length) {
+    const before = newestAt(log);
     addRecent(log, await adapter.recentGame!(puuid, work.ids.shift()!, meter));
+    if (before && newestAt(log) > before) played?.();
   }
   // 둘째 쪽은 랭크 판이 화면 줄을 채우면 거기서 멈춤
   const enough = log.games.length + work.failed >= RECENT_PAGE;

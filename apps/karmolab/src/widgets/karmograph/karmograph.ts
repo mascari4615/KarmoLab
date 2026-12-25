@@ -15,6 +15,7 @@
  * 내용은 전적으로 사용자가 쓴다. AI 가 노드를 만들지 않는다 . 
  * KarmoGraph 은 그릇이고 렌즈지, 작가가 아니다.
  */
+import { download, encode, loadImage } from '../tools/shared/image';
 import { t, loadNamespace } from '../../lib/i18n';
 import { intervalWhileVisible } from '../../lib/tick';
 import { GraphCanvas } from '../../lib/karmograph/canvas';
@@ -961,28 +962,20 @@ import {
     let avatarTargetId: string | null = null;
 
     /** 고른 사진을 정사각 96px data URL 로 줄인다. 저장 용량 폭발 방지. */
-    function shrinkToDataUrl(file: File): Promise<string> {
-      return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const im = new Image();
-        im.onload = () => {
-          const side = Math.min(im.naturalWidth, im.naturalHeight);
-          const cv = document.createElement('canvas');
-          cv.width = AVATAR_PX;
-          cv.height = AVATAR_PX;
-          const ctx = cv.getContext('2d');
-          if (!ctx) { URL.revokeObjectURL(url); reject(new Error(t('karmograph.err.161'))); return; }
-          ctx.drawImage(
-            im,
-            (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side,
-            0, 0, AVATAR_PX, AVATAR_PX
-          );
-          URL.revokeObjectURL(url);
-          resolve(cv.toDataURL('image/webp', 0.85));
-        };
-        im.onerror = () => { URL.revokeObjectURL(url); reject(new Error(t('karmograph.err.162'))); };
-        im.src = url;
-      });
+    async function shrinkToDataUrl(file: File): Promise<string> {
+      const im = await loadImage(file).catch(() => { throw new Error(t('karmograph.err.162')); });
+      const side = Math.min(im.naturalWidth, im.naturalHeight);
+      const cv = document.createElement('canvas');
+      cv.width = AVATAR_PX;
+      cv.height = AVATAR_PX;
+      const ctx = cv.getContext('2d');
+      if (!ctx) throw new Error(t('karmograph.err.161'));
+      ctx.drawImage(
+        im,
+        (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side,
+        0, 0, AVATAR_PX, AVATAR_PX
+      );
+      return cv.toDataURL('image/webp', 0.85);
     }
 
     /**
@@ -1684,7 +1677,7 @@ import {
           try { data = JSON.parse(localStorage.getItem(mapKey(m.id)) ?? 'null'); } catch { data = null; }
           return { id: m.id, name: m.name, updatedAt: m.updatedAt, spec: data };
         });
-        downloadBlob(
+        download(
           new Blob([JSON.stringify({ kind: 'karmograph-backup', v: 1, maps: all }, null, 2)], { type: 'application/json' }),
           'karmograph-backup.json'
         );
@@ -3713,14 +3706,6 @@ import {
     // ── 그림으로 내보내기 (격차 G) ──────────────────────────────────────────
     // 레퍼런스들은 UI 를 숨길 테니 직접 캡처하세요에서 멈춘다. 우리 캔버스는 SVG 라
     // 화면 밖까지 포함해 원본 해상도로 뽑을 수 있다. 사람 손을 빌릴 이유가 없다.
-    function downloadBlob(blob: Blob, name: string): void {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
 
     /**
      * 💬 **판을 얼리지 않는 말 상자** (KL-271). 브라우저 alert 을 대신한다.
@@ -3889,7 +3874,7 @@ import {
       });
     }
 
-    function exportImage(scale: number): void {
+    async function exportImage(scale: number): Promise<void> {
       if (spec.nodes.length === 0) {
         Toolbox.showToast?.(t('karmograph.exportImage.msg'), undefined, undefined);
         return;
@@ -3899,25 +3884,19 @@ import {
       // data URI 로 넘긴다. SVG 를 http URL 로 물리면 브라우저가 캔버스를 오염시켜
       // toBlob 이 통째로 막힌다(내보내기가 아무 일도 안 일어남이 된다).
       const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
-      const im = new Image();
-      im.onload = () => {
+      try {
+        const im = await loadImage(src);
         const out = document.createElement('canvas');
         out.width = Math.max(1, Math.round(im.width * scale));
         out.height = Math.max(1, Math.round(im.height * scale));
         const ctx = out.getContext('2d');
         if (!ctx) return;
         ctx.drawImage(im, 0, 0, out.width, out.height);
-        out.toBlob((blob) => {
-          if (!blob) {
-            showNote(t('karmograph.im.msg'));
-            return;
-          }
-          downloadBlob(blob, 'karmograph.png');
-          Toolbox.showToast?.(t('karmograph.savedPng', { w: out.width, h: out.height }), undefined, undefined);
-        }, 'image/png');
-      };
-      im.onerror = () => showNote(t('karmograph.im.msg'));
-      im.src = src;
+        download(await encode(out, 'png'), 'karmograph.png');
+        Toolbox.showToast?.(t('karmograph.savedPng', { w: out.width, h: out.height }), undefined, undefined);
+      } catch {
+        showNote(t('karmograph.im.msg'));
+      }
     }
 
     q<HTMLButtonElement>('time-add').onclick = () => {
@@ -3930,7 +3909,7 @@ import {
       renderTimes();
       Toolbox.showToast?.(t('karmograph.time.added'), undefined, undefined);
     };
-    q<HTMLButtonElement>('png').onclick = () => exportImage(2);
+    q<HTMLButtonElement>('png').onclick = () => { void exportImage(2); };
     /**
      * **종이 한 장으로** (TASK-KL-271 O7). 탁자에 펼쳐 놓고 여럿이 보는 자리가 있다 . 
      * TRPG 세션, 회의, 수업. 브라우저 인쇄를 그냥 쓰면 도구의 손잡이, 패널까지 찍히고 판이 잘린다.
@@ -3952,7 +3931,7 @@ import {
 
     q<HTMLButtonElement>('export').onclick = () => {
       const data = JSON.stringify(canvas?.getSpec() ?? spec, null, 2);
-      downloadBlob(new Blob([data], { type: 'application/json' }), 'karmograph.json');
+      download(new Blob([data], { type: 'application/json' }), 'karmograph.json');
     };
 
     // 남의 도구(Obsidian Canvas, Kinopio...)로 나가는 문. 나갈 길이 있어야 사람이 마음 놓고 쌓는다.
@@ -3965,7 +3944,7 @@ import {
       }
       const svgText = posterSvgString();
       if (!svgText) return;
-      downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'karmograph.svg');
+      download(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'karmograph.svg');
     };
 
     // 문서에 붙일 수 있는 **글**로. 그림 파일은 문서에 넣는 순간 죽는다(고치려면 도구로 돌아가야 하고,
@@ -3979,7 +3958,7 @@ import {
       /* 글로 옮기는 것도 **지금 보고 있는 판**이다 (KL-271 X2). 2부를 보며 뽑았는데 1부가
          나오면 내가 본 것과 다른 것이 문서에 박힌다. */
       const text = toMermaidBlock({ ...live, edges: resolveEdges(live.edges, timeNow()) });
-      downloadBlob(new Blob([text], { type: 'text/markdown;charset=utf-8' }), 'karmograph.mermaid.md');
+      download(new Blob([text], { type: 'text/markdown;charset=utf-8' }), 'karmograph.mermaid.md');
       void navigator.clipboard?.writeText(text).then(
         () => Toolbox.showToast?.(t('karmograph.text.msg'), undefined, undefined),
         () => {},   // 클립보드는 못 쓸 수 있다(권한, 문맥). 파일이 이미 나갔으니 조용히 넘긴다
@@ -4063,11 +4042,8 @@ import {
       const big = svgText.replace(/(<svg[^>]*?)width="(\d+)"\s+height="(\d+)"/,
         (_m, head: string, w: string, h: string) =>
           `${head}width="${Number(w) * SHARP}" height="${Number(h) * SHARP}"`);
-      const img = new Image();
-      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(big)}`;
-      try {
-        await img.decode();
-      } catch {
+      const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(big)}`).catch(() => null);
+      if (!img) {
         Toolbox.showToast?.(t('karmograph.film.cant'), undefined, undefined);
         return;
       }
@@ -4118,7 +4094,7 @@ import {
       rec.stop();
       await done;
       const blob = new Blob(chunks, { type: chunks[0]?.type || 'video/webm' });
-      downloadBlob(blob, filmFileName(activeMapName()));
+      download(blob, filmFileName(activeMapName()));
       Toolbox.showToast?.(t('karmograph.film.done', { sec: String(Math.ceil(plan.totalMs / 1000)) }),
         undefined, undefined);
     };
@@ -4132,7 +4108,7 @@ import {
       }
       const svgText = canvas?.exportSVGString({ background: canvasBackground() });
       if (!svgText) return;
-      downloadBlob(
+      download(
         new Blob([withPresentation(svgText, scenes)], { type: 'image/svg+xml;charset=utf-8' }),
         'karmograph-presentation.svg',
       );
@@ -4156,7 +4132,7 @@ import {
       // JSON Canvas 도 그림을 옮기는 것이라 지금 시점을 따른다(자료 통째 백업은 JSON 내보내기다).
       const data = JSON.stringify(
         toJsonCanvas({ ...src0, edges: resolveEdges(src0.edges, timeNow()) }), null, 2);
-      downloadBlob(new Blob([data], { type: 'application/json' }), 'karmograph.canvas');
+      download(new Blob([data], { type: 'application/json' }), 'karmograph.canvas');
     };
 
     q<HTMLButtonElement>('import').onclick = () => fileEl.click();

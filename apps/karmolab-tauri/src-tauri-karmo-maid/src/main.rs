@@ -16,6 +16,9 @@ struct HitArea(std::sync::Mutex<Vec<(f64, f64, f64, f64)>>);
 /// 몸을 끄는 중인지. 끄는 중 커서가 다른 모니터로 넘어가면 창을 그 모니터로 옮김
 struct Dragging(std::sync::atomic::AtomicBool);
 
+/// 커서 자리를 화면에 알릴지. 커서를 따라다니는 마법이 걸려 있는 동안만 켜짐
+struct WatchCursor(std::sync::atomic::AtomicBool);
+
 /**
  * 화면이 「여기는 눌러야 한다」고 알려주는 자리.
  *
@@ -26,8 +29,9 @@ struct Dragging(std::sync::atomic::AtomicBool);
 #[tauri::command]
 fn set_hit_areas(areas: Vec<(f64, f64, f64, f64)>, state: tauri::State<HitArea>) {
     if let Ok(mut guard) = state.0.lock() {
-        // 개수가 바뀔 때만 알린다 — 「알려주고 있나」를 밖에서 확인할 수 있어야 한다.
-        if guard.len() != areas.len() {
+        // 있다가 없어지거나 처음 생길 때만 알린다. 「알려주고 있나」를 밖에서 확인할 수 있어야 한다.
+        // 개수가 바뀔 때마다 적으면 마법이 걸려 있는 동안 기록 파일이 하루 백 MB 씩 불어난다
+        if guard.is_empty() != areas.is_empty() {
             eprintln!("[창] 누를 자리 {}개: {:?}", areas.len(), areas);
         }
         *guard = areas;
@@ -42,6 +46,12 @@ fn set_hit_areas(areas: Vec<(f64, f64, f64, f64)>, state: tauri::State<HitArea>)
  */
 #[tauri::command]
 fn set_dragging(on: bool, state: tauri::State<Dragging>) {
+    state.0.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// 클릭을 통과시키는 동안 화면은 마우스 움직임을 못 받음. 켜 두면 아래 고리가 커서 자리를 알려 줌
+#[tauri::command]
+fn watch_cursor(on: bool, state: tauri::State<WatchCursor>) {
     state.0.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -201,10 +211,12 @@ fn main() {
     tauri::Builder::default()
         .manage(HitArea(std::sync::Mutex::new(Vec::new())))
         .manage(Dragging(std::sync::atomic::AtomicBool::new(false)))
+        .manage(WatchCursor(std::sync::atomic::AtomicBool::new(false)))
         .manage(Arc::new(voice::VoiceState::new()))
         .invoke_handler(tauri::generate_handler![
             set_hit_areas,
             set_dragging,
+            watch_cursor,
             hop_monitor,
             quit,
             voice::voice_devices,
@@ -309,8 +321,10 @@ fn main() {
             std::thread::spawn(move || {
                 let mut passing_through = false;
                 let mut tick: u32 = 0;
+                let mut told = (i32::MIN, i32::MIN);
                 loop {
-                    std::thread::sleep(std::time::Duration::from_millis(70));
+                    let watching = handle.state::<WatchCursor>().0.load(std::sync::atomic::Ordering::Relaxed);
+                    std::thread::sleep(std::time::Duration::from_millis(if watching { 33 } else { 70 }));
                     tick = tick.wrapping_add(1);
                     let Some(window) = handle.get_webview_window("karmo-maid") else { continue };
                     // 2초마다 모니터 구성 확인. 모니터를 빼거나 해상도, 작업 표시줄이 바뀌면 다시 맞춤
@@ -329,6 +343,12 @@ fn main() {
 
                     let local_x = (cursor.x - origin.x as f64) / scale;
                     let local_y = (cursor.y - origin.y as f64) / scale;
+
+                    let at = (local_x.round() as i32, local_y.round() as i32);
+                    if watching && at != told {
+                        told = at;
+                        let _ = window.emit("karmo-maid://cursor", at);
+                    }
 
                     let inside = handle
                         .state::<HitArea>()

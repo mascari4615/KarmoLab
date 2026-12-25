@@ -16,8 +16,8 @@ export function seasonNow(all: Past[]): { season: number; since: number; on: (x:
   const g = all.flatMap((p) => p.tft), season = g.reduce((a, x) => Math.max(a, x.s ?? 0), 0), since = season ? g.reduce((a, x) => (x.s === season ? Math.min(a, x.at) : a), Infinity) : 0;
   return { season, since, on: (x) => (x.tft?.s === undefined ? x.at >= since : x.tft.s === season) };
 }
-/** from = 메이플의 이번 시즌 첫날 (t 가 s 일 때) */
-export interface DeepAsk { from?: string; t: string; q: string; f: string; c: string; h: number; y: number }
+/** from = 메이플의 이번 시즌 첫날 (t 가 s 일 때). 지난 시즌 (s1, s2) 이면 to 까지 */
+export interface DeepAsk { from?: string; to?: string; t: string; q: string; f: string; c: string; h: number; y: number }
 export const DEEP_ALL: DeepAsk = { t: 'all', q: '', f: '', c: '', h: -1, y: -1 };
 
 /** 화면에 주는 판 수, 표의 줄 수 */
@@ -108,7 +108,7 @@ export function deepPlays(all: Past[], id: string, game: 'lol' | 'tft', ask: Dee
   const met = (p: Past, x: Play) => playsOf(p, game).by.has(x.id), out = ask.q ? 0 : mine.list.filter((x) => odd(x) && fits(x, 'q') && near(x)).length;
   // 상대 편으로 만난 판은 「없을 때」 도 「친구 없이」 도 아님
   const alone = pal ? mine.list.filter((x) => fits(x) && !met(pal, x)) : [];
-  const rivals = pal ? [] : others.filter((p) => p.racing).flatMap((p) => { const l = playsOf(p, game).list.filter((x) => fits(x)); return l.length >= LEAST ? [statOf(l)!] : []; });
+  const rivals = pal ? [] : others.filter((p) => p.racing(game)).flatMap((p) => { const l = playsOf(p, game).list.filter((x) => fits(x)); return l.length >= LEAST ? [statOf(l)!] : []; });
   const average = (stats: Array<Record<string, number>>) => Object.fromEntries(Object.keys(stats[0]!).map((k) => [k, mean(stats.flatMap((s) => (s[k] === undefined ? [] : [s[k]])))]));
   const vs = pal ? (alone.length >= LEAST ? { k: 'without', n: alone.length, stat: statOf(alone)! } : undefined) : rivals.length ? { k: 'friends', n: rivals.length, stat: average(rivals) } : undefined;
 
@@ -181,7 +181,7 @@ export function dayStat(list: Day[]) {
 export function deepDays(all: Past[], id: string, game: 'maple' | 'steam' | 'loa', ask: DeepAsk, today: string, shelf: Shelf = new Map()) {
   const me = all.find((p) => p.id === id);
   if (!me) return null;
-  const span = ask.t === 's' && ask.from ? { from: ask.from, to: today } : spanOf(ask.t, today), has = (p: Past) => (game === 'steam' ? p.steam.size > 0 || shelf.has(p.id) : p.level[game].size > 0);
+  const span = /^s\d*$/.test(ask.t) && ask.from ? { from: ask.from, to: ask.to ?? today } : spanOf(ask.t, today), has = (p: Past) => (game === 'steam' ? p.steam.size > 0 || shelf.has(p.id) : p.level[game].size > 0);
   const app = game === 'steam' ? ask.c : '';
   const start = all.reduce<string | undefined>((a, p) => { const d = p.steam.keys().next().value; return d && (!a || d < a) ? d : a; }, undefined);
   // 지금 레벨은 조건과 상관없이 마지막 기록
@@ -189,8 +189,8 @@ export function deepDays(all: Past[], id: string, game: 'maple' | 'steam' | 'loa
   const whole = new Map(all.filter(has).map((p) => [p.id, dayValues(p, game, today, app, start)]));
   const inSpan = (x: Day) => !span || (x.d >= span.from && x.d <= span.to), fits = (x: Day) => inSpan(x) && (ask.y < 0 || weekday(x.d) === ask.y);
   const cuts = new Map([...whole].map(([k, l]) => [k, l.filter(fits)])), list = cuts.get(id) ?? [];
-  const racers = all.filter((p) => p !== me && p.racing && cuts.has(p.id)), on = new Map(racers.map((p) => [p.id, new Map(cuts.get(p.id)!.map((x) => [x.d, x.v]))]));
-  const racing = me.racing && racers.length > 0;
+  const racers = all.filter((p) => p !== me && p.racing(game) && cuts.has(p.id)), on = new Map(racers.map((p) => [p.id, new Map(cuts.get(p.id)!.map((x) => [x.d, x.v]))]));
+  const racing = me.racing(game) && racers.length > 0;
   // 그날 기록이 있는 친구가 나뿐이면 등수가 없음
   const raced = (d: string) => racing && racers.some((p) => on.get(p.id)!.has(d)), against = list.filter((x) => raced(x.d)).length;
   const days = list.map((x) => ({ ...x, ...(x.v > 0 && raced(x.d) ? { at: 1 + racers.filter((p) => (on.get(p.id)!.get(x.d) ?? 0) > x.v).length } : {}) }));

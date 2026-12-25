@@ -19,8 +19,8 @@ const BEST_MAX = 4, KILLS_LEAST = 10, RIVAL_LEAST = 5, NIGHT_LEAST_MS = 3600e3;
 
 export interface PeriodRow {
   id: string;
-  /** 겨루는 사람 (구경만 하는 멤버뿐이면 아님) */
-  racing: boolean;
+  /** 그 게임을 겨루나 (그 게임 멤버가 모두 구경만이면 아님). 게임을 안 주면 하나라도 겨루나 */
+  racing: (game?: GameId) => boolean;
   games: RecentGame[];
   lol: LolGame[];
   /** 날짜 -> 스팀 게임 번호 -> 분 */
@@ -116,7 +116,7 @@ function only<T>(list: T[], val: (x: T) => number, then: (x: T) => number = () =
 }
 
 function bestOf(rows: PeriodRow[], seats: Seat[], sat: Seat[][], least: number): Best[] {
-  const out: Best[] = [], racing = new Set(rows.filter((r) => r.racing).map((r) => r.id));
+  const out: Best[] = [], racing = new Set(rows.filter((r) => r.racing('tft')).map((r) => r.id));
   const pairs = new Map<string, { ids: string[]; w: number; n: number; a: number; b: number; m: number }>();
   for (const x of seats) x.r.forEach((p, i) => {
     for (const q of x.r.slice(i + 1)) {
@@ -135,20 +135,19 @@ function bestOf(rows: PeriodRow[], seats: Seat[], sat: Seat[][], least: number):
   const span = (l: Seat[]) => l.at(-1)!.at - (l[0]!.at - l[0]!.ms);
   const long = only(sat.filter((l) => l.length > 1 && span(l) >= NIGHT_LEAST_MS), span);
   if (long) out.push({ k: 'long', ids: count(long.flatMap((x) => x.r.map((r): [string, number] => [r.id, 1]))).map(([id]) => id), ms: span(long), d: startOf(long), of: [...new Set(long.map((x) => x.g))] });
-  const racers = rows.filter((r) => r.racing);
-  const kill = only(racers.flatMap((r) => (r.lol.length ? [{ id: r.id, g: r.lol.reduce((a, b) => (b.k > a.k ? b : a)) }] : [])), (x) => x.g.k);
+  const kill = only(rows.flatMap((r) => (r.racing('lol') && r.lol.length ? [{ id: r.id, g: r.lol.reduce((a, b) => (b.k > a.k ? b : a)) }] : [])), (x) => x.g.k);
   if (kill && kill.g.k >= KILLS_LEAST) out.push({ k: 'kills', ids: [kill.id], v: kill.g.k, q: kill.g.q });
-  const solo = (k: 'exp' | 'steam' | 'loa' | 'games', val: (r: PeriodRow) => number, from: number) => { const r = only(racers, val); if (r && val(r) >= from) out.push({ k, ids: [r.id], v: val(r) }); };
-  solo('exp', (r) => sum(r.gains.values()), 1);
-  solo('steam', minutes, 60);
-  solo('games', (r) => r.lol.length + r.games.length, 5);
-  solo('loa', (r) => round2(sum(r.honed.values())), 1);
+  const solo = (k: 'exp' | 'steam' | 'loa' | 'games', val: (r: PeriodRow) => number, from: number) => { const r = only(rows, val); if (r && val(r) >= from) out.push({ k, ids: [r.id], v: val(r) }); };
+  solo('exp', (r) => (r.racing('maple') ? sum(r.gains.values()) : 0), 1);
+  solo('steam', (r) => (r.racing('steam') ? minutes(r) : 0), 60);
+  solo('games', (r) => (r.racing('lol') ? r.lol.length : 0) + (r.racing('tft') ? r.games.length : 0), 5);
+  solo('loa', (r) => (r.racing('loa') ? round2(sum(r.honed.values())) : 0), 1);
   return out.slice(0, BEST_MAX);
 }
 
 function ranksOf(rows: PeriodRow[], least: number): Rank[] {
   const make = (g: GameId, days: (r: PeriodRow) => number, val: (r: PeriodRow) => { v: number; n?: number; sort?: number; ok?: boolean } | null) => {
-    const list = rows.flatMap((r) => { const x = val(r); return x ? [{ id: r.id, ...x, fit: r.racing && x.ok !== false }] : []; });
+    const list = rows.flatMap((r) => { const x = val(r); return x ? [{ id: r.id, ...x, fit: r.racing(g) && x.ok !== false }] : []; });
     const by = (x: (typeof list)[number]) => x.sort ?? x.v, able = list.filter((x) => x.fit).sort((a, b) => by(b) - by(a) || (b.n ?? 0) - (a.n ?? 0));
     const rest = list.filter((x) => !x.fit).sort((a, b) => (b.n ?? b.v) - (a.n ?? a.v));
     return { g, days: sum(rows.map(days)), list: [...able, ...rest].map((x) => ({ id: x.id, v: x.v, ...(x.n === undefined ? {} : { n: x.n }), at: x.fit && able.length > 1 ? 1 + able.filter((y) => by(y) > by(x)).length : null })) };

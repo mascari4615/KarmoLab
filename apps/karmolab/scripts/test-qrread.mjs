@@ -100,7 +100,6 @@ const result = await page.evaluate(async () => {
     if (!input) throw new Error('만들기 입력칸을 못 찾았다');
     input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 600));
     const cv = genHost.querySelector('canvas');
     if (!cv || !cv.width) throw new Error('QR 이 그려지지 않았다');
     return new Promise((r) => cv.toBlob(r, 'image/png'));

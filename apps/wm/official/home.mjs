@@ -1,67 +1,75 @@
-import { homeNews, currentDownload } from './news.mjs';
-import { site, labels, scenes, html, navName } from './presentation.mjs';
+import { readFileSync } from 'node:fs';
+import { site, people, html, icon } from './presentation.mjs';
+import { changes, currentDownload, megabytes, releases } from './news.mjs';
+import { STEPS } from './stage/steps.js';
+import { SHAPES } from './stage/shapes.js';
 
-const root = site.base;
-const asset = root + 'assets/';
+/* The game's title screen. Every screen is a <section> with its words in it, and an answer to a screen lies inside that screen.
+   data/home.json says which screens there are; names, quotes, places and news come from where they are kept.
+   In "cells", "!" marks the first thing to do, "~" the first one on a phone, "@" the doll or the thing in the picture it belongs to; "flags" are planted there. */
+const data = JSON.parse(readFileSync(new URL('./data/home.json', import.meta.url), 'utf8')), W = data.words;
+const cast = new Map(people.map(person => [person.id, person])), places = new Map(site.world.places.map(place => [place.id, place]));
+const here = person => !person || cast.has(person);
+const screens = data.screens.filter(screen => here(screen.needs)), ids = new Set(screens.map(screen => screen.id));
+const fill = text => text.replace('{{stage}}', site.people.stage).replace('{{size}}', currentDownload ? megabytes(currentDownload.asset) : '').replace('{{releases}}', site.links.releases);
+const pieces = list => list.length > 1 ? list.map(text => `<span>${html(text)}</span>`).join(' ') : html(list[0]);
+const art = site.base + 'assets/scenes/', still = (step, shape) => STEPS[step].place === 'film' ? art + step + (shape === 'wide' ? '' : '-tall') + '.webp' : `${art}${STEPS[step].still || step}-${shape}.webp`;
 
-export function icon(name, size = 18) {
-  const shapes = {
-    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
-    play: '<path d="m7 4 12 8-12 8Z"/>',
-    next: '<path d="m9 5 7 7-7 7"/>',
-    open: '<path d="M6 18 18 6M7 6h11v11"/>',
-  };
-  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`;
+const TALL = '(max-aspect-ratio: 899/1000)', film = (shape, media) => [['.av1', 'av01.0.08M.08'], ['', 'avc1.640028']].map(([kind, codec]) => `<source src="${art}fight${shape}${kind}.mp4" type='video/mp4; codecs="${codec}"'${media ? ` media="${media}"` : ''}>`).join('');
+
+function cell(entry) {
+  const [, name, sign, mark] = typeof entry === 'string' ? entry.match(/^(\w+)([!~]?)(?:@(\w+))?$/) : [], c = name ? { ...data.cells[name], first: sign === '!', tall: sign === '~', mark } : entry, page = c.section && section(c.section), to = page ? site.base + page[1] : c.to;
+  if (!here(c.who) || to[0] === '#' && !ids.has(to.slice(1))) return '';
+  const text = c.text || page?.[2] || (c.who ? cast.get(c.who).name : places.get(c.place).title);
+  return `<a class="plate${c.small ? ' two' : ''}${c.first ? ' first' : ''}" href="${html(fill(to))}"${c.do ? ` data-do="${c.do}"` : ''}${c.mark ? ` data-mark="${c.mark}"` : ''}${c.tall ? ' data-tall' : ''}${name === 'wake' ? ' data-wake' : ''}${/^\{\{/.test(to) ? ' rel="noopener"' : ''}>${c.icon ? icon(c.icon) : ''}${html(text)}${c.small ? `<small>${html(fill(c.small))}</small>` : ''}</a>`;
+}
+function about(what) {
+  if (!what || !here(what.who)) return '';
+  const [title, body] = what === 'changes' ? [W.changes, currentDownload ? changes(currentDownload.release).map(line => `<p>${html(line)}</p>`).join('') : '']
+    : what.who ? [cast.get(what.who).name, `<p>${pieces(what.facts ? what.facts.map(n => cast.get(what.who).facts[n]) : cast.get(what.who).facts.slice(0, 2))}</p>`] : [places.get(what.place).title, `<p>${pieces(places.get(what.place).facts)}</p>`];
+  return `<div class="info"><h2>${html(title)}</h2>${body}</div>`;
+}
+const words = line => line.text || cast.get(line.who).line;
+const spoken = line => `<p class="line" data-who="${data.dolls[line.who]}"${line.act ? ` data-act="${html(JSON.stringify(line.act))}"` : ''}><b>${html(cast.get(line.who).name)}</b> <span>${html(words(line))}</span></p>`;
+const escape = (href, text, glyph) => `<a class="esc" href="${href}">${html(text)} <kbd>${html(W.key)}</kbd><i>${icon(glyph)}</i></a>`;
+const section = id => site.sections.find(([key]) => key === id);
+
+function pin(screen) {
+  const title = screen.id === 'title', links = (screen.sections || []).map(id => `<a class="plate" href="${site.base}${section(id)[1]}">${html(section(id)[2])}</a>`).join('');
+  return `<div class="pin">${title ? `<h1><img src="${site.base}assets/${html(site.art.logo)}" alt="" width="760" height="306"><span class="sr">${html(site.name)}</span></h1><p class="kind">${html(data.kind)}</p>` : ''}
+${screen.say ? `<div class="where"><h2>${html(screen.say.title)}</h2><p>${pieces(screen.say.text)}</p></div>` : ''}${screen.note ? `<p class="note">${html(fill(screen.note))}</p>` : ''}${screen.dark ? `<p class="dark"><b>${html(cast.get(screen.dark).name)}</b> ${pieces(cast.get(screen.dark).facts)}</p>` : ''}${(screen.lines || []).filter(line => here(line.who)).map(spoken).join('')}
+${screen.flags ? `<nav class="flags">${screen.flags.map(cell).filter(Boolean).map(link => `<span class="flag">${link}</span>`).join('')}</nav>` : ''}<nav class="cells${title ? ' start' : ''}"${title ? ` data-play="${html(W.play)}" data-status="${html(site.links.status)}" data-game="${html(site.links.game)}"` : ''}>${about(screen.about)}${screen.cells.map(cell).join('')}${links}</nav>${title ? '' : screen.in ? escape('#' + screen.in, W.back, 'back') : escape('#menu', W.menu, 'list')}</div>`;
+}
+// a screen is called what the cell that leads there is called
+function named({ id }) { const c = Object.values(data.cells).find(c => c.to === '#' + id), name = id === 'title' ? site.name : c && here(c.who) && (c.who ? cast.get(c.who).name : c.place ? places.get(c.place).title : c.text); return name ? ` aria-label="${html(name)}"` : ''; }
+const scene = screen => `<section id="${screen.id}" data-step="${screen.step}"${named(screen)}${screen.id === 'title' ? ' class="is"' : ''}>${pin(screen)}${screens.filter(inner => inner.in === screen.id).map(scene).join('\n')}</section>`;
+
+function menu() {
+  const tile = (look, tag) => ([id, glyph, small]) => { const [, path, name] = section(id); return `<a class="plate${look}${tag && id === data.menu.big[0][0] ? ' first' : ''}" href="${site.base}${path}">${icon(glyph)}<b>${html(name)}</b>${small ? `<small>${html(small)}</small>` : ''}</a>`; };
+  return `<section id="menu" data-over><div class="pin"><div class="where"><h2>${html(W.menu)}</h2></div><a class="here" href="#title" tabindex="-1" aria-hidden="true"><i></i></a>
+<nav class="tiles">${data.menu.big.map(tile(' big', true)).join('')}${data.menu.small.map(tile('')).join('')}${data.menu.low.map(name => cell(name).replace('class="plate', 'class="plate low')).join('')}</nav>${escape('#title', W.close, 'close')}</div></section>`;
 }
 
-function stage() {
-  const first = scenes[0];
-  const tabs = scenes.map((scene, index) => `<button type="button" data-scene="${index}" aria-label="${html(scene.name)} ${html(labels.show)}" aria-pressed="${index === 0}">
-    <img src="${asset}${html(scene.id)}-face.webp" alt="" width="64" height="64"><span>${html(scene.name)}</span>
-  </button>`).join('');
-  const dialogue = first ? `<div class="scene-foot">
-        <div class="scene-line" aria-live="polite" aria-atomic="true"><a id="speaker" href="${html(first.href)}">${html(first.name)} ${icon('next',12)}</a><p id="art-caption">${html(first.line)}</p></div>
-        <div class="scene-controls" hidden role="group" data-source="${root}scenes.json" data-play="${html(labels.play)}" data-pause="${html(labels.pause)}" aria-label="${html(labels.choose)}">${tabs}<button type="button" id="scene-play" aria-label="${html(labels.play)}" title="${html(labels.play)}" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path class="play-symbol" d="M5 3l12 7-12 7Z"/><path class="pause-symbol" d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg></button></div>
-        <noscript><a href="${root}wiki/world/">${html(labels.profile)}</a></noscript>
-      </div>` : '';
-  return `<section class="opening" aria-labelledby="game-title">
-    <div class="scene" id="scene">
-      ${first ? `<img id="scene-art" width="1440" height="810" fetchpriority="high" src="${asset}${html(first.file)}-1440.webp" srcset="${asset}${html(first.file)}-800.webp 800w, ${asset}${html(first.file)}-1440.webp 1440w" sizes="100vw" alt="${html(first.alt)}">` : `<img id="scene-art" src="${asset}${html(site.art.news)}" alt="">`}
-
-      <div class="scene-shade" aria-hidden="true"></div>
-    </div>
-    <div class="stage-inner">
-      <div class="game-intro">
-        <h1 id="game-title"><span class="sr-only">${html(site.name)}</span><img src="${asset}${html(site.art.logo)}" width="760" height="321" alt=""></h1>
-        <p class="premise">${html(site.home.premise)}</p>
-        <p class="build-channel">${html(labels.development)}${currentDownload?.isDevelopment ? ' / ' + html(currentDownload.version) : ''}</p>
-        <div class="entry-actions"><a class="primary" href="${root}download/">${icon('download')}${html(currentDownload?.isDevelopment ? labels.devDownload : labels.legacyDownload)}</a><a class="play-link" href="${html(site.links.game)}">${icon('play',15)}${html(labels.game)}</a></div>
-      </div>
-      ${dialogue}
-    </div>
-  </section>`;
+// what a doll says when she is touched. "who" alone is her own line from the character files
+function pokes() {
+  const turns = list => list.filter(turn => turn.every(([who]) => here(who))).map(turn => turn.map(([who, text]) => [data.dolls[who], words({ who, text })]));
+  const own = set => Object.fromEntries(Object.entries(set).filter(([who]) => here(who)).map(([who, list]) => [data.dolls[who], turns(list)]).filter(([, list]) => list.length));
+  return { names: Object.fromEntries(Object.entries(data.dolls).filter(([who]) => here(who)).map(([who, doll]) => [doll, cast.get(who).name])), ...Object.fromEntries(Object.entries(data.pokes).map(([where, set]) => [where, own(set)])), alone: turns([data.alone])[0] || [], away: data.away };
 }
 
-export function home(wikiPages) {
-  const latest = homeNews.find(entry => entry.kind === 'update');
-  const rows = homeNews.filter(entry => entry !== latest).slice(0, 4).map(entry =>
-    `<a class="news-row" href="${html(entry.href)}"><span class="news-kind">${html(entry.category)}</span><strong>${html(entry.title)}</strong><time datetime="${html(entry.date)}">${html(entry.date.replaceAll('-', '.'))}</time>${icon('next', 14)}</a>`).join('');
-  const guides = site.home.guides.map(step => {
-    const page = wikiPages.find(entry => entry.path === step.path);
-    if (!page) throw new Error('Missing homepage guide ' + step.path);
-    return `<a class="play-step" href="${root}${html(page.path)}"><img src="${asset}play-${html(step.art)}.webp" alt="${html(step.alt)}" width="960" height="540" loading="lazy"><h3>${html(page.title.split(' | ')[0])} ${icon('next',15)}</h3><p>${html(page.description)}</p></a>`;
-  }).join('');
-  const feature = latest ? `<a class="latest-feature" href="${html(latest.href)}"><img src="${asset}${html(site.art.news)}" width="1120" height="630" loading="lazy" alt=""><div><small>${html(latest.category)} <time datetime="${html(latest.date)}">${html(latest.date.replaceAll('-', '.'))}</time></small><strong>${html(latest.title)}</strong></div></a>` : '';
-  return {
-    path: '', section: 'home', title: site.name, description: site.home.description,
-    body: stage() + `
-    <section class="home-section" aria-labelledby="latest">
-      <div class="section-head"><h2 id="latest">${html(labels.news)}</h2><a class="text-link" href="${root}news/">${html(navName('news'))} ${icon('next',14)}</a></div>
-      <div class="news-layout">${feature}<div class="news-list">${rows}<a class="more-updates" href="${root}updates/">${html(labels.updates)} ${icon('next',14)}</a></div></div>
-    </section>
-    <section class="home-section guide-section" aria-labelledby="play">
-      <div class="section-head"><h2 id="play">${html(labels.guide)}</h2><a class="text-link" href="${root}wiki/">${html(navName('wiki'))} ${icon('next',14)}</a></div>
-      <div class="play-gallery">${guides}</div><p class="capture-note">${html(labels.captures)}</p>
-    </section>`,
-  };
+// Without scripts every scene is one full picture with its words on it, and an answer lies over its scene
+const backs = shape => screens.map(screen => `#${screen.id}>.pin{background-image:url(${still(screen.step, shape)})}`).join('');
+const plain = () => `<noscript><style>main{position:relative}main section>section{display:none;position:absolute;inset:0}main section>section:target{display:block}.esc kbd{display:none}.first small{color:inherit!important}.pin{background:#14141a center/cover no-repeat}.view,.fade,.here{display:none}#menu>.pin{background:#14141a}.pin:has(>.line)::before{content:"";position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(transparent,rgb(22 19 28/.7) 62%,rgb(22 19 28/.88))}${backs('wide')}@media (max-aspect-ratio:899/1000){${backs('tall-m')}main .pin{display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;padding:0 20px 20px}main .pin>.line,main .pin>.note,main .pin>.flags,main .pin>.cells{position:relative;inset:auto!important}main .pin>.line{margin:0 0 12px!important;font-size:20px!important}main .pin>.note{order:1;margin-bottom:10px}main .pin>.flags{order:2;grid-template-columns:repeat(3,1fr);margin-bottom:6px}main .pin>.cells{order:3}.first:has(+[data-tall]){background:var(--plate)!important;color:#fff!important}[data-tall]{background:var(--amber)!important;color:var(--on-amber)!important}[data-tall] small{color:inherit!important}}</style></noscript>`;
+
+export function home() {
+  const head = `<script>document.documentElement.classList.add('js')</script>${plain()}`;
+  const sources = SHAPES.filter(([, media]) => media).map(([shape, media]) => `<source media="${media}" srcset="${still('title', shape)}">`).join('');
+  return { path: '', section: 'home', title: data.title, description: data.description, head, body: `<body class="home">
+<div class="view" aria-hidden="true"><picture>${sources}<img class="still on" alt="" fetchpriority="high" src="${still('title', 'wide')}"></picture><img class="still" alt=""><canvas></canvas><video muted playsinline preload="none">${film('-tall', TALL)}${film('')}</video><div class="heavy"><i></i><i></i></div><div class="glow"></div><div class="lids"><i></i><i></i></div></div><div class="fade" aria-hidden="true"></div>
+<p class="talk" aria-live="polite"><b></b><span></span></p>
+<main id="main">
+${screens.filter(screen => !screen.in).map(scene).join('\n\n')}
+
+${menu()}</main>
+<script>{const s=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(s&&s.matches('main section')){document.getElementById('title').classList.remove('is');s.classList.add('is')}}</script><script type="application/json" id="pokes">${JSON.stringify(pokes()).replaceAll('<', '\\u003c')}</script><script type="module" src="${site.base}js/page.js" onerror="document.documentElement.classList.remove('js');document.head.insertAdjacentHTML('beforeend',document.querySelector('noscript').textContent)"></script></body>` };
 }

@@ -23,11 +23,13 @@ export interface ActionClaim {
 }
 
 /** 했다는 말과 그때 있어야 할 손. */
-const claims: readonly { pattern: RegExp; did: string; needs: readonly string[] }[] = [
+const claims: readonly { pattern: RegExp; did: string; needs: readonly string[]; except?: RegExp }[] = [
   { pattern: /(적어 ?뒀|적어 ?놨|메모해 ?뒀|메모했|써 ?뒀)/, did: '적어 뒀다', needs: ['적어두기', 'note', '메모'] },
   { pattern: /(찾아 ?봤|찾아 ?뒀|찾았어|검색해 ?봤)/, did: '찾아봤다', needs: ['파일찾기', 'find', '찾기'] },
   { pattern: /(열어 ?뒀|열어 ?놨|열었어)/, did: '열어 뒀다', needs: ['열기', 'open'] },
   { pattern: /(알려 ?줄게|알람|알려 ?뒀)/, did: '알려 주기로 했다', needs: ['알림', 'remind', '알려주기'] },
+  // 마녀라서 옛날얘기로 마법을 쓴 적이 있다고도 함. 지금 여기에 걸었다는 말만
+  { pattern: /마법(?:을|\s|하나)*(?:걸었|걸어 ?(?:뒀|놨|줬))/, did: '마법을 걸었다', needs: ['마법'], except: /(옛날|예전|그때|전에|언젠가|\?)/ },
 ];
 
 /** 앞으로 하겠다는 말. 이건 주장이 아니다. */
@@ -57,8 +59,8 @@ export function findClaim(said: string): ActionClaim | null {
   if (willDoText.test(t)) return null;
   if (didNotText.test(t)) return null;
 
-  for (const { pattern, did, needs } of claims) {
-    if (pattern.test(t)) return { did, needs };
+  for (const { pattern, did, needs, except } of claims) {
+    if (pattern.test(t) && except?.test(t) !== true) return { did, needs };
   }
   return null;
 }

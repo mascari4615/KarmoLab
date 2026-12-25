@@ -10,10 +10,12 @@ import { createStore } from './store/index.ts';
 import { startAuth } from './testing-server.ts';
 import { tempDir } from './testing.ts';
 
-test('되살린 뒤 rotate-epoch: epoch 가 바뀌고 계정은 그대로', () => {
+test('되살린 뒤 rotate-epoch: epoch 가 바뀌고 계정은 그대로, 되살아난 로그인은 끊김', () => {
   const dir = tempDir();
   const db = AuthDb.open(dir, { create: true });
-  createStore(db).accounts.upsertFromDiscord({ discordId: '1', username: 'kar', displayName: '카모', avatarUrl: null });
+  const before = createStore(db);
+  const account = before.accounts.upsertFromDiscord({ discordId: '1', username: 'kar', displayName: '카모', avatarUrl: null });
+  const { token } = before.sessions.create(account.id);
   const backup = db.backup(dir);
   const old = db.epoch();
   db.close();
@@ -26,6 +28,7 @@ test('되살린 뒤 rotate-epoch: epoch 가 바뀌고 계정은 그대로', () =
   const again = AuthDb.open(restored);
   assert.notEqual(again.epoch(), old);
   assert.equal(createStore(again).accounts.count(), 1);
+  assert.equal(createStore(again).sessions.resolve(token), null);
   again.close();
 });
 

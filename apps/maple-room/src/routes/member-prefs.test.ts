@@ -155,6 +155,8 @@ describe('구경만 B15 은 경쟁 판에서 빠짐', () => {
     assert.ok(d.exp[r.ids[0]], '기록 (총 경험치) 은 남음');
     const p = await getJson(`/api/rooms/${r.code}/prefs`);
     assert.equal(p.members.find((m: { id: string }) => m.id === r.ids[0]).spectator, true);
+    // 다른 게임의 첫 화면은 방 응답의 이 표시로 맨 아래에 둠
+    assert.deepEqual((await getJson(`/api/rooms/${r.code}`)).members.map((m: { watch?: boolean }) => m.watch), [true, undefined, undefined, undefined]);
   });
 });
 
@@ -192,6 +194,33 @@ describe('구경만 B15: 결산, 시즌 보관함, MVP 맞히기도 메달판과
     assert.equal(fs0.rank, null);
     assert.deepEqual(fs0.medals, { gold: 0, silver: 0, bronze: 0 });
     assert.ok(!fs0.titles.some((t: string) => ['MVP', '메달 수집가', '잠수왕'].includes(t)));
+  });
+
+  it('끝낸 시즌은 기간 화면과 상세에서 그 기간으로 열리고, 대표 포즈는 방과 기간 응답에 실림', async () => {
+    const r = await room();
+    assert.equal((await post(`/api/rooms/${r.code}/seasons/end`, { end: '2026-12-14' }, r.key)).status, 200);
+    assert.equal((await post(`/api/rooms/${r.code}/prefs/member`, { member: r.ids[0], pose: { a: 'A05', e: 'E09' } }, r.key)).status, 200);
+    const old = await getJson(`/api/rooms/${r.code}/crew?g=maple&p=s1`), now = await getJson(`/api/rooms/${r.code}/crew?g=maple&p=s`);
+    assert.deepEqual([old.from, old.to, old.when.no, old.when.past], ['2026-11-26', '2026-12-14', 1, [1]]);
+    assert.equal(old.last.rows.length, 4);
+    assert.deepEqual([now.from, now.to, now.when.no, now.last], ['2026-12-15', '2026-12-17', undefined, undefined]);
+    assert.deepEqual(old.members[r.ids[0]].pose, { a: 'A05', e: 'E09' });
+    const deep = await getJson(`/api/rooms/${r.code}/crew/deep?g=maple&id=${r.ids[0]}&t=s1`);
+    assert.equal(deep.ask.t, 's1');
+    assert.deepEqual([deep.days[0].d, deep.days.at(-1).d], ['2026-11-26', '2026-12-14']);
+    const view = await getJson(`/api/rooms/${r.code}?game=maple`);
+    assert.deepEqual(view.members.map((m: any) => Boolean(m.pose)), [true, false, false, false]);
+    // 시즌을 어제로 끝낸 날: 이번 시즌이 아직 없으면 마지막 시즌을 보임
+    const b = await room();
+    assert.equal((await post(`/api/rooms/${b.code}/seasons/end`, { end: '2026-12-16' }, b.key)).status, 200);
+    const same = await getJson(`/api/rooms/${b.code}/crew?g=maple&p=s`), week = await getJson(`/api/rooms/${b.code}/crew?g=maple&p=week`);
+    assert.deepEqual([same.when.no, same.when.rest, week.when.seasons], [1, true, true]);
+    // 정해 둔 끝날이 지난 시즌은 끝날까지만
+    const c = await room();
+    assert.equal((await post(`/api/rooms/${c.code}/settings/season`, { start: '2026-11-26', end: '2026-12-10' }, c.key)).status, 200);
+    assert.equal((await getJson(`/api/rooms/${c.code}/crew?g=maple&p=s`)).to, '2026-12-10');
+    // 없는 시즌 번호는 오류 없이 다른 기간으로
+    assert.equal((await getJson(`/api/rooms/${r.code}/crew?g=maple&p=s9`)).when.no, undefined);
   });
 
   it('모의 방 (#demo): 메달판과 시즌 결산 메달이 모든 멤버에서 같고, 구경꾼은 MVP 맞히기 1등이 아님', async () => {

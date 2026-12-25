@@ -20,6 +20,8 @@ let app = 'a';
 let names: Record<string, string> = {};
 let calls: string[] = [];
 let store: MapleRoomStore;
+/** 상태 파일 */
+let file = '';
 /** 일반 게임이면 1090 */
 let queue = 1100;
 let onMatch: () => void = () => {};
@@ -71,7 +73,7 @@ beforeEach(() => {
   onMatch = () => {};
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tft-relink-'));
   const source = new TftClient({ fetch: riot, apiKey: 'fake', limits: [{ max: 10_000, windowMs: 1 }] });
-  store = new MapleRoomStore(new NexonMapleClient('k', async () => ({ status: 400, json: async () => ({}) }), 0), path.join(dir, 's.json'), () => clock, { tft: { source, meter: new RiotMeter(100_000), hasKey: true, now: () => clock, fake: true } });
+  store = new MapleRoomStore(new NexonMapleClient('k', async () => ({ status: 400, json: async () => ({}) }), 0), file = path.join(dir, 's.json'), () => clock, { tft: { source, meter: new RiotMeter(100_000), hasKey: true, now: () => clock, fake: true } });
 });
 
 const room = async (...ids: string[]) => {
@@ -115,6 +117,26 @@ describe('다른 앱의 Riot 키로 바꾼 뒤', () => {
     assert.ok(m.puuid!.startsWith('b-'));
     assert.equal(m.warning, undefined);
     assert.equal(m.series.length, 2);
+  });
+
+  it('자리가 다 찬 방: 못 이은 친구만 다시 이어지고, 딴 사람과 뺀 친구는 못 들어옴. 쓴 시도는 저장', async () => {
+    const r = await room('Friend#KR1', 'Other#KR1');
+    const [m, other] = r.members;
+    m!.warning = 'identity';
+    other!.hidden = true;
+    r.members.push(...Array.from({ length: 11 }, (_, i) => ({ ...other!, hidden: undefined, id: `seat${i}`, pid: `seat${i}`, puuid: `a-seat${i}`, riotId: `자리${i}#KR1`, name: `자리${i}` })));
+    const seen = () => r.members.filter((x) => !x.hidden).length;
+    names = { ...names, 'New#KR1': 'minji', 'Stranger#KR1': 'who' };
+    delete names['Friend#KR1'];
+    for (const id of ['Stranger#KR1', 'Other#KR1']) {
+      assert.deepEqual([(await store.addMember(r.code, id, 'tft') as { error?: string }).error, seen()], ['full', 12], id);
+      const kept = JSON.parse(fs.readFileSync(file, 'utf8')).rooms[r.code];
+      assert.deepEqual(kept.tftAddCalls, r.tftAddCalls, '재시작해도 쓴 만큼 남음');
+    }
+    assert.equal((await store.addMember(r.code, 'New#KR1', 'tft')).ok, true);
+    assert.deepEqual([seen(), m!.riotId, m!.warning], [12, 'New#KR1', undefined]);
+    assert.equal((await store.addMember(r.code, 'Stranger#KR1', 'tft')).ok, false);
+    await settle(r.code);
   });
 
   it('없어진 이름은 그 멤버만 건너뛰고 나머지는 받음', async () => {

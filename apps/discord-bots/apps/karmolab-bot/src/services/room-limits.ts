@@ -84,6 +84,26 @@ export class RoomLimiter {
     }
 }
 
+/** 하루(한국 시각)에 몇 번까지. 날이 바뀌면 통째로 비운다. 어제의 열쇠가 쌓이지 않게 */
+export class DailyCap {
+    private day = '';
+    private counts = new Map<string, number>();
+
+    constructor(private readonly max: number) {}
+
+    take(key: string, now = Date.now()): boolean {
+        const today = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+        if (today !== this.day) {
+            this.day = today;
+            this.counts.clear();
+        }
+        const used = this.counts.get(key) ?? 0;
+        if (used >= this.max) return false;
+        this.counts.set(key, used + 1);
+        return true;
+    }
+}
+
 /** 연산 하나가 실어도 되는 것인가. 크기와 깊이만 본다(뜻은 여전히 안 읽는다). */
 export function opTooBig(op: unknown): 'size' | 'depth' | null {
     let text: string;

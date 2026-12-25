@@ -56,6 +56,7 @@ export function runFlowReminderTick(
     });
     if (went) sent += 1;
   }
+  notes.flush();
   // 0건이어도 한 줄 남긴다. 조용한 자동화는 살아 있는지 죽었는지 구분이 안 된다.
   console.log(`[karmolab-flow-reminder] ${week} ${weekday}요일 ${hour}시, 알림 ${sent}건`);
   return sent;

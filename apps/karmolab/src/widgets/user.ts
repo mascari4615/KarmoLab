@@ -921,6 +921,8 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         'name-changed': t('user.t129'),
         'visibility-changed': t('user.t130'),
         'sessions-revoked': t('user.t131'),
+        'recovery-issued': t('user.t172'),
+        'passkey-removed': t('user.t173'),
     });
 
     async function renderSecurity(slot: HTMLElement | null, auth: string): Promise<void> {

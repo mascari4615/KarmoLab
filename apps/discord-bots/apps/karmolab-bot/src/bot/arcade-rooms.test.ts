@@ -118,3 +118,32 @@ describe('방 상태', () => {
     expect((await list())[0].playing).toBe(false);
   });
 });
+
+describe('방은 연 사람만 고친다', () => {
+  const from = (ip: string, body: unknown): Promise<Response> =>
+    fetch(`${base}/kl/arcade/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
+  const close = (ip: string, key = ''): Promise<Response> =>
+    fetch(`${base}/kl/arcade/rooms/7CCMN?key=${key}`, { method: 'DELETE', headers: { 'cf-connecting-ip': ip } });
+  const room = { code: '7CCMN', game: 'gomoku', host: '조수' };
+
+  it('남은 덮지도 닫지도 못하고, 닫힌 뒤에도 못 가져간다', async () => {
+    await from('1.1.1.1', room);
+    expect((await from('2.2.2.2', { ...room, host: '가짜' })).status).toBe(403);
+    expect((await close('2.2.2.2')).status).toBe(403);
+    expect((await list())[0].host).toBe('조수');
+    expect((await close('1.1.1.1')).status).toBe(200);
+    expect((await from('2.2.2.2', room)).status).toBe(403);
+  });
+
+  it('망을 옮겨도 열쇠가 있으면 내 방이다', async () => {
+    const { key } = (await (await from('1.1.1.1', room)).json()) as { key: string };
+    expect((await from('3.3.3.3', { ...room, key })).status).toBe(200);
+    expect((await close('4.4.4.4', key)).status).toBe(200);
+  });
+
+  it('한 자리에서 목록을 덮을 만큼은 못 연다', async () => {
+    const got = [];
+    for (let i = 0; i < 9; i += 1) got.push((await from('1.1.1.1', { ...room, code: `ROOM${i}` })).status);
+    expect(got).toEqual([...Array(8).fill(200), 429]);
+  });
+});

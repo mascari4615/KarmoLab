@@ -5,5 +5,5 @@
 src/widgets/ref/reference.ts	예외: 재료가 아니라 **문서 모음** 화면이다 — 들일 파일이 없어 파일 줄·할 일 격자가 뜻이 없다 — 2026-08-14 확인
 src/widgets/tools/color.ts	예외: 색 도구 모음 — 재료(파일)가 없다. 껍데기의 「파일 먼저」가 성립 안 함 — 2026-08-14 확인
 src/widgets/tools/draw.ts	예외: 그리기 판 — 빈 판에서 시작한다(들일 재료가 없다) — 2026-08-14 확인
-src/widgets/tools/filetool.ts
+src/widgets/tools/filetool.ts	예외: ZIP, 나누기, 검사값은 저마다 다른 파일을 받는 따로 쓰는 탭 셋이라 한 재료를 이어받을 일이 없다 - 2026-12-24 확인
 src/widgets/tools/qr.ts	예외: QR 만들기·읽기 모음 — 만드는 쪽은 재료가 글이라 파일 줄이 없다 — 2026-08-14 확인

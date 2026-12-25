@@ -30,8 +30,6 @@ body[data-game=maple]{--acc:#ffb05c}
 .room-head .ob-card{margin-top:var(--sp-3)}
 a.icon{display:inline-grid;place-items:center;width:var(--touch);height:var(--touch);flex:none;border-radius:var(--radius);color:var(--fg-2)}
 a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.all-bar{flex:1 0 100%;display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3)}
-.all-bar h1{font-size:var(--fs-xl);font-weight:850;letter-spacing:-.03em;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room-head #refresh.spin svg{animation:h-spin 1.1s linear infinite}
 @keyframes h-spin{to{transform:rotate(1turn)}}
 /* 짧은 알림. 없으면 안 보임 */
@@ -48,9 +46,6 @@ a.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;s
 body.at-home{background:var(--bg)}
 body.at-home main{max-width:none;padding:0}
 #room.at-home:not(.hide){display:block}
-#room.at-home>:not(.room-head,#home,.room-foot,#msg){display:none!important}
-#room.at-home .all-bar,#room.at-home #periodBar{display:none}
-#room:not(.at-home)>#home{display:none}
 #room.at-home .room-head,#room.at-home .room-foot,.h-in{width:min(1120px,100% - 48px);margin-inline:auto}
 /* 오른쪽 단추는 한 묶음 */
 @media (min-width:641px){#room.at-home .head-act{background:#0006;border-radius:12px}}
@@ -59,7 +54,7 @@ body.at-home main{max-width:none;padding:0}
 :where(#home) button:focus-visible{border-radius:6px;outline-offset:3px}
 :where(#home) h2{margin:0;font-size:20px;font-weight:750;letter-spacing:-.01em}
 :where(#home) img{display:block}
-:where(#home) svg,.h-fold svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:where(#home) svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #home{font-size:16px;line-height:1.4;font-variant-numeric:tabular-nums;letter-spacing:0;overflow-x:clip}
 /* ---- 롤토체스 첫 화면 (2026-12-22 새 배치) ---- */
 .t-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start;padding-top:8px}
@@ -105,7 +100,6 @@ body.at-home main{max-width:none;padding:0}
 .t-side.r{flex-direction:row-reverse;text-align:right}
 @media (max-width:480px){.t-duel{grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:4px}.t-duel .t-side>div>span{font-size:14px}}
 .t-alone{margin:8px 0 0;font-size:13px;color:var(--fg-3)}
-.t-grid+.h-more{margin-top:24px}
 
 .h-sec{padding-top:72px}
 .h-duo{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:112px}
@@ -116,19 +110,8 @@ body.at-home main{max-width:none;padding:0}
 .h-stale{font-style:normal;color:var(--warn);margin-left:8px}
 #home .av{width:40px;height:40px}
 .h-less{display:block;margin-top:14px;min-height:44px;color:var(--fg-3);font-weight:600;font-size:15px}
-.h-less:hover,.h-all:hover{color:var(--fg)}
-.h-more{display:flex;align-items:center;gap:40px;margin-top:64px;font-size:17px;font-weight:700}
-.h-fold,.h-all{display:flex;align-items:center;gap:10px;min-height:52px}
-#home .h-fold svg{color:var(--acc)}
-.h-all{color:var(--fg-2);text-decoration:none;font-weight:600}
-#home .h-all svg{width:18px;height:18px}
-.h-fold[aria-expanded=true] svg,.h-ln[aria-expanded=true]>svg{transform:rotate(180deg)}
-.h-det{padding-top:8px}
-.h-tb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:56px;margin-top:28px}
-.h-tb h3{margin:0 0 12px;font-size:15px;color:var(--fg-3);font-weight:600}
-.h-tb p{display:flex;justify-content:space-between;gap:10px;margin:0;padding:7px 0;font-size:15px;white-space:nowrap}
-.h-tb p span:first-child{overflow:hidden;text-overflow:ellipsis}
-.h-tb p.top{font-weight:750;color:var(--acc);font-size:16px}
+.h-less:hover{color:var(--fg)}
+.h-ln[aria-expanded=true]>svg{transform:rotate(180deg)}
 
 /* ---- 롤토체스 ---- */
 .h-hero{position:relative;margin-top:calc(-1*var(--head));min-height:780px;display:flex;overflow:hidden;isolation:isolate}
@@ -231,17 +214,6 @@ body.at-home main{max-width:none;padding:0}
 #home .h-vs .a-wa small{grid-column:1/-1;font-size:12px;text-align:right;white-space:nowrap}
 .a-wa.bad b{color:var(--down)}
 .a-wa.good b{color:var(--up)}
-.h-cap{color:var(--fg-3);font-size:15px;margin:8px 0}
-.h-rc{display:grid;grid-template-columns:200px minmax(0,1fr) 70px;gap:24px;align-items:center;padding:16px 0}
-.h-rc .w{display:flex;gap:12px;align-items:center;font-weight:650}
-.h-rc .w span:last-child{min-width:0;overflow-wrap:anywhere}
-.h-rc small{display:block;color:var(--fg-3);font-size:13px;font-weight:500}
-.h-rc strong{font-size:20px;font-weight:750;text-align:right}
-.h-rc .sq{display:flex;gap:5px;flex-wrap:wrap}
-.h-rc .sq i{font-style:normal;font-weight:700;font-size:13px;width:26px;height:26px;display:grid;place-items:center;border-radius:4px;background:var(--surface-2);color:var(--fg-2)}
-.h-rc .sq .p1{background:var(--pl1);color:#18140a}
-.h-rc .sq .p2{background:var(--pl2);color:#15181d}
-.h-rc .sq .p3{background:var(--pl3);color:#180f08}
 
 /* ---- 메이플 ---- */
 .h-spr{--z:1;--h:80;position:relative;display:block;width:calc(60px*var(--z));height:calc(1px*var(--h)*var(--z));flex:none}
@@ -293,7 +265,6 @@ main:has(#boot:not(.hide))>.logo{display:none}
   .t-grid{grid-template-columns:minmax(0,1fr)}
   .h-duo{grid-template-columns:minmax(0,1fr);gap:72px}
   .h-st{position:static}
-  .h-tb{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
 }
 @media (max-width:640px){
   :root{--head:64px}
@@ -355,12 +326,6 @@ main:has(#boot:not(.hide))>.logo{display:none}
   /* 이름은 화면 읽기에만 */
   .h-ln em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .h-ln>span{position:relative}
-  .h-rc{grid-template-columns:minmax(0,1fr) 70px;gap:12px}
-  .h-rc .sq{grid-column:1/-1;order:9;gap:4px}
-  .h-rc .sq i{width:calc((100% - 36px)/10);height:28px}
-  .h-tb{gap:32px 22px}
-  .h-tb p,.h-tb p.top{font-size:14px}
-  .h-more{gap:28px;font-size:16px}
   .h-stage{height:420px}
   .h-stage .map{object-position:45% 100%}
   .h-spr.hi{--z:1.15}
@@ -473,6 +438,7 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .m-row:first-child>i{color:var(--pl1)}
 #home .m-row>.av{width:44px;height:44px}
 .m-nm{min-width:0}
+.m-nm>.h-stale{display:block;margin-left:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-nm>b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-nm.mine>b{display:inline-block;max-width:calc(100% - 38px);vertical-align:bottom}
 .m-nm.mine>.me-tag{vertical-align:bottom;margin-bottom:2px}
@@ -604,12 +570,23 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .p-box .e-login{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#5865f2;color:#fff}
 .e-login svg{width:20px;height:20px;fill:currentColor}
 .e-act:empty{display:none}
+.e-share{display:grid;gap:10px;overflow:auto}
+.e-share :is(p,pre){margin:0;padding:12px;border-radius:10px;background:var(--surface-2);font:inherit;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.e-share pre{margin-top:10px}
+.e-list .e-set{display:grid;gap:10px;margin:0 0 14px}
+.e-set>div{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.e-set label{display:grid;gap:4px;font-size:14px;color:var(--fg-2)}
+.p-box :is(.e-set,.e-do) :is(input,select){min-height:40px;padding:0 10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--fg);font-size:15px;color-scheme:dark}
+.e-set p{margin:0;font-size:14px;line-height:1.5;color:var(--fg-2)}
+.p-box .e-watch[aria-pressed=true]{background:var(--acc);color:#221a0a}
+@media (max-width:560px){.e-list li:is(.e-pose,:has(.e-mine)){flex-wrap:wrap}.e-pose .e-do{flex:1 0 100%;flex-wrap:wrap}.e-list li:has(.e-mine){padding:6px 0}.e-list li:has(.e-mine) .e-do{margin-left:auto}}
 .e-list{overflow:auto;margin-top:8px}
 .e-list[aria-busy=true]{opacity:.6}
 .e-list h3{margin:12px 0 4px;font-size:14px;color:var(--fg-3)}
 .e-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
 .e-who{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
 .e-do{display:flex;gap:6px;flex:none}
+.e-warn{display:block;font-size:14px;line-height:1.4;color:var(--warn)}
 .p-box .e-mine[aria-pressed=true]{background:var(--acc);color:#221a0a;opacity:1}
 .me-tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:var(--acc);color:#221a0a;font-size:12px;line-height:18px;font-weight:800;font-style:normal;vertical-align:3px;letter-spacing:0;width:auto}
 .p-box .e-who .av{width:34px;height:34px;font-size:14px;flex:none}
@@ -626,3 +603,4 @@ main:has(#start:not(.hide))>.logo{min-height:44px;display:flex;align-items:cente
 .c-task p{margin:0;font-size:16px}
 .c-task small{display:block;margin-top:4px;font-size:13px;color:var(--fg-3)}
 .c-act{display:flex;gap:8px}
+.p-box .e-act{flex:none}

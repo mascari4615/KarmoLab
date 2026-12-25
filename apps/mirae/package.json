@@ -1,0 +1,11 @@
+{
+  "name": "@karmo/mirae",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node run.mjs",
+    "try": "node try.mjs",
+    "test": "node --test test/*.test.mjs games/*/*.test.mjs",
+    "test:page": "node test/page.cjs"
+  }
+}

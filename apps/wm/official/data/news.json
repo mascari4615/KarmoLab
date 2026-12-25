@@ -1,55 +1,192 @@
 {
   "schemaVersion": 1,
   "labels": {
-    "news": "공지사항", "updates": "업데이트", "download": "다운로드", "guide": "안내",
-    "newsDescription": "게임 설치 안내와 배포 소식.",
-    "updatesDescription": "버전별 변경 사항과 이전 빌드.",
-    "downloadDescription": "Windows용 게임 파일과 설치 방법.",
-    "development": "개발 빌드", "legacy": "이전 배포판", "prerelease": "시험 공개판", "release": "공개판",
-    "developmentUnavailable": "Windows 개발 빌드 준비 중",
-    "developmentWarning": "개발 중인 버전을 미리 플레이할 수 있습니다. 다음 빌드에서 게임 내용이 달라질 수 있습니다.",
-    "legacyWarning": "개발 빌드 공개 전까지 이 버전을 받을 수 있습니다.",
-    "noDownload": "검증된 Windows ZIP이 없습니다. 릴리스 원문에서 첨부 파일을 확인해 주세요.",
-    "zip": "Windows ZIP 받기", "fileInfo": "파일 정보", "fileName": "파일 이름", "bytes": "정확한 크기",
-    "digest": "SHA-256", "digestUnknown": "제공된 SHA-256 없음", "published": "배포", "checked": "정보 확인",
-    "source": "릴리스 원문", "allReleases": "GitHub 전체 릴리스", "sourceCommit": "빌드 소스 커밋",
-    "notes": "공개 업데이트 노트", "sourceNotes": "별도 공개용 업데이트 노트가 없는 릴리스입니다. 전체 변경 기록은 원문에서 확인할 수 있습니다.",
-    "withheldNotes": "공개용 노트를 표시할 수 없습니다. 릴리스 원문을 확인해 주세요.",
-    "assets": "첨부 파일", "noAssets": "첨부 파일 없음", "install": "설치하기", "support": "문의",
-    "installHelp": "설치 도움말", "backNews": "공지사항 목록", "backUpdates": "업데이트 목록",
-    "updated": "안내 갱신", "latestDownload": "현재 다운로드", "releaseHistory": "릴리스 기록",
-    "dateNote": "날짜는 한국 시간 기준입니다.",
-    "version": "태그", "platform": "플랫폼", "unknownPlatform": "플랫폼 미표기", "shaCommand": "Windows에서 파일 해시 확인",
-    "downloadArtAlt": "푸른 숲속에 열린 마법의 문"
+    "all": "전체",
+    "updates": "업데이트",
+    "help": "도움말",
+    "newsDescription": "새 버전 소식과 도움말.",
+    "updatesDescription": "버전마다 바뀐 점.",
+    "downloadDescription": "Windows에서 하는 생존 액션 게임. 받는 곳과 실행하는 법.",
+    "development": "개발 버전",
+    "prerelease": "시험 버전",
+    "release": "공개 버전",
+    "language": "한국어",
+    "get": "Windows용 받기",
+    "windowsOnly": "Windows PC에서만 실행됩니다.",
+    "noDownload": "지금 받을 수 있는 파일이 없습니다.",
+    "gameArt": "지금 받는 버전의 화면",
+    "install": "실행하는 법",
+    "start": "처음에는 알리사로 시작합니다. K를 누르면 다른 인형으로 바꿀 수 있습니다.",
+    "version": "버전",
+    "published": "나온 날",
+    "size": "크기",
+    "fileInfo": "파일 정보",
+    "fileName": "파일 이름",
+    "digest": "SHA-256",
+    "digestUnknown": "없음",
+    "source": "GitHub에서 이 버전 보기",
+    "noNotes": "정리된 변경 내용이 없습니다.",
+    "allReleases": "GitHub에서 모든 버전 보기",
+    "issues": "GitHub 문의 게시판"
   },
   "installation": [
-    { "title": "ZIP 받기", "text": "Windows PC에서 첨부 ZIP 파일을 받습니다." },
-    { "title": "모두 압축 풀기", "text": "ZIP 파일을 마우스 오른쪽 버튼으로 누르고 모두 압축 풀기를 선택합니다." },
-    { "title": "게임 실행", "text": "압축을 푼 폴더에서 게임을 실행합니다. 실행 파일과 데이터 폴더, 함께 제공된 파일을 같은 위치에 보관합니다. 릴리스별 주의 사항은 원문을 확인해 주세요." }
+    "받은 ZIP 파일의 압축을 모두 풉니다.",
+    "폴더 안의 WitchMendokusai.exe를 실행합니다."
   ],
   "notices": [
     {
-      "id": "download-guide", "updatedAt": "2026-11-30", "title": "게임 설치 안내",
-      "summary": "다운로드와 압축 해제, 실행 중 문제가 생겼을 때의 도움말.",
+      "id": "download-guide",
+      "updatedAt": "2026-12-25",
+      "title": "게임이 실행되지 않을 때",
+      "summary": "압축 풀기, 실행 파일, 보안 경고.",
       "blocks": [
-        { "type": "downloadLink" }, { "type": "installation" },
-        { "type": "heading", "text": "설치 도움말" },
-        { "type": "details", "title": "압축 파일이 열리지 않아요", "text": "다운로드 완료 여부를 확인하고 다시 받아 주세요. 파일 크기와 제공된 SHA-256을 다운로드 페이지에서 비교할 수 있습니다." },
-        { "type": "details", "title": "어떤 파일을 실행하나요?", "text": "압축을 푼 게임 폴더의 실행 파일을 사용합니다. 충돌 보고 도구는 게임 실행 파일이 아닙니다. 릴리스 원문에 별도 실행 안내가 있으면 그 내용을 따라 주세요." },
-        { "type": "details", "title": "보안 프로그램에서 경고가 떠요", "text": "경고 문구와 사용한 릴리스 태그를 문의 게시판에 알려 주세요. 파일 해시가 제공된 릴리스라면 다운로드 페이지의 값과 비교할 수 있습니다." },
-        { "type": "supportLink" }
+        {
+          "type": "heading",
+          "text": "실행하는 법"
+        },
+        {
+          "type": "installation"
+        },
+        {
+          "type": "go"
+        },
+        {
+          "type": "heading",
+          "text": "압축 파일이 열리지 않아요"
+        },
+        {
+          "type": "paragraph",
+          "text": "받다가 끊긴 파일일 수 있습니다. 다시 받아 주세요."
+        },
+        {
+          "type": "heading",
+          "text": "어떤 파일을 실행하나요"
+        },
+        {
+          "type": "paragraph",
+          "text": "WitchMendokusai.exe입니다. 이름에 CrashHandler가 들어간 파일은 게임이 아닙니다. 실행 파일만 다른 곳으로 옮기면 실행되지 않습니다."
+        },
+        {
+          "type": "heading",
+          "text": "보안 경고가 떠요"
+        },
+        {
+          "type": "paragraph",
+          "text": "실행 파일에 디지털 서명이 없어서 Windows가 경고를 띄울 수 있습니다. 다른 경고라면 문구와 버전을 문의 게시판에 알려 주세요."
+        },
+        {
+          "type": "support"
+        }
       ]
     },
     {
-      "id": "versions-and-support", "updatedAt": "2026-11-30", "title": "버전 확인 및 오류 제보",
-      "summary": "플레이한 버전과 문제 발생 순서를 알려 주세요.",
+      "id": "versions-and-support",
+      "updatedAt": "2026-12-25",
+      "title": "문제를 알리고 싶을 때",
+      "summary": "문의 게시판에 아래 내용을 함께 적어 주세요.",
       "blocks": [
-        { "type": "heading", "text": "버전 확인" }, { "type": "currentDownload" },
-        { "type": "heading", "text": "오류 제보" },
-        { "type": "list", "items": ["플레이한 릴리스 태그와 Windows 버전", "문제가 발생한 상황과 재현 순서", "오류 문구 또는 화면"] },
-        { "type": "paragraph", "text": "저장 파일과 로그에 개인 정보가 포함돼 있다면 공개 글에 첨부하기 전에 지워 주세요. GitHub 문의 게시판은 로그인이 필요합니다." },
-        { "type": "supportLink" }
+        {
+          "type": "list",
+          "items": [
+            "받은 파일의 버전과 Windows 버전",
+            "문제가 생기기 전에 한 일",
+            "화면에 나온 오류 문구"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "저장 파일이나 기록에 개인 정보가 있으면 지우고 올려 주세요. 문의 게시판은 GitHub 로그인이 필요합니다."
+        },
+        {
+          "type": "support"
+        },
+        {
+          "type": "heading",
+          "text": "지금 받을 수 있는 버전"
+        },
+        {
+          "type": "current"
+        }
       ]
     }
-  ]
+  ],
+  "highlights": {
+    "v0.0.10-dev.1": {
+      "title": "알리사의 새 무기",
+      "lines": [
+        "알리사에게 새 무기 반짇고리가 생겼습니다.",
+        "슬라임 숲에 나오는 적의 종류가 두 배로 늘었습니다.",
+        "설정에서 키와 해상도를 바꿀 수 있습니다."
+      ]
+    },
+    "v0.0.9": {
+      "title": "새 인형 다섯",
+      "lines": [
+        "링, 토끼, 저고리를 비롯해 새 인형 다섯을 고를 수 있습니다.",
+        "레벨이 오를 때 나온 카드를 다시 뽑거나 건너뛸 수 있습니다.",
+        "강한 적을 쓰러뜨리면 보상이 든 상자가 나옵니다."
+      ]
+    },
+    "v0.0.8": {
+      "title": "겹치던 화면 정리",
+      "lines": [
+        "핫바가 스킬 칸 위로 올라가 더는 겹치지 않습니다.",
+        "알리사 그림이 멀리서도 뭉개지지 않습니다.",
+        "시작 화면에 있던 시험용 버튼을 뺐습니다."
+      ]
+    },
+    "v0.0.7": {
+      "title": "싱글과 멀티",
+      "lines": [
+        "시작 화면에서 싱글과 멀티 중에 고릅니다.",
+        "싱글은 서버에 연결하지 않고 시작합니다.",
+        "솥 지도에 닫기 버튼이 생겼습니다."
+      ]
+    },
+    "v0.0.6": {
+      "title": "새로워진 검 공격",
+      "lines": [
+        "알리사가 검을 휘두를 때 칼이 보입니다.",
+        "베는 자국이 실제로 맞는 범위에 맞춰 그려집니다."
+      ]
+    },
+    "v0.0.5": {
+      "title": "10분 버티고 보스전",
+      "lines": [
+        "슬라임 숲에서 10분을 버티면 보스가 나옵니다.",
+        "검과 도깨비불에 새 강화가 생겼습니다."
+      ]
+    },
+    "v0.0.4": {
+      "title": "점프와 티메토",
+      "lines": [
+        "스페이스를 누르면 뛰어오릅니다.",
+        "티메토에게서 공격력과 최대 체력을 올릴 수 있습니다."
+      ]
+    },
+    "v0.0.3": {
+      "title": "인형마다 다른 모습",
+      "lines": [
+        "인형을 고르면 캐릭터 모습도 그 인형으로 바뀝니다.",
+        "포탑을 쓰는 티메토 더미를 고를 수 있습니다.",
+        "인형 장비를 바꾸는 창을 고쳤습니다."
+      ]
+    },
+    "v0.0.2": {
+      "title": "용광로와 증류",
+      "lines": [
+        "용광로에서 금광석을 녹여 금괴를 만듭니다.",
+        "솥에서 재료를 증류할 수 있습니다.",
+        "대쉬를 다시 쓰는 시간이 1.5초에서 1초로 줄었습니다."
+      ]
+    },
+    "v0.0.1": {
+      "title": "슬라임 숲과 카드",
+      "lines": [
+        "슬라임 숲에서 몬스터와 싸웁니다.",
+        "레벨이 오르면 카드를 골라 강해집니다.",
+        "모루에서 나무로 갑옷을 만들고 강화할 수 있습니다."
+      ]
+    }
+  }
 }

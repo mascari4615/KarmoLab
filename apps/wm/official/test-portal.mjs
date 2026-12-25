@@ -11,7 +11,7 @@ const app = fileURLToPath(new URL('../', import.meta.url));
 const root = path.join(app, 'dist-official', 'official');
 const origin = process.env.PORTAL_CANONICAL_ORIGIN || 'https://wm.mascari4615.com';
 const base = process.env.PORTAL_BASE_URL;
-const routes = ['', 'news/', 'updates/', 'download/', 'wiki/', 'wiki/guide/',
+const routes = ['', 'characters/', 'world/', 'news/', 'updates/', 'download/', 'wiki/', 'wiki/guide/',
   'wiki/items/', 'wiki/crafts/', 'wiki/buildings/', 'wiki/weapons/', 'wiki/world/'];
 const decode = value => value.replace(/&amp;/g, '&').replace(/&quot;/g, '"')
   .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -133,12 +133,12 @@ test('key destinations are discoverable and download points to an actual release
   const { pages } = inventory();
   const byPath = new Map(pages.map(p => [p.relative, p]));
   const homeLinks = tags(byPath.get('index.html').html, 'a').map(a => a.href);
-  for (const destination of ['/', '/play/', '/atlas/']) {
-    assert.ok(homeLinks.some(href => new URL(href, origin).href === new URL(destination, origin).href), `Home does not expose ${destination}`);
-  }
-  for (const route of ['news/', 'updates/', 'download/', 'wiki/']) {
+  // The web game is offered only while it is open (stage/page.js reads play-status.json), never as a fixed link.
+  for (const page of pages) assert.ok(!tags(page.html, 'a').some(a => /^\/play\//.test(a.href || '')), `${page.relative}: fixed link to the web game`);
+  for (const route of ['news/', 'download/', 'wiki/', 'characters/', 'world/']) {
     assert.ok(homeLinks.includes('/official/' + route), `Home does not expose ${route}`);
   }
+  assert.ok(tags(byPath.get('news/index.html').html, 'a').some(a => a.href === '/official/updates/'), 'News does not expose updates/');
   const download = byPath.get('download/index.html').html;
   const zipLinks = tags(download, 'a').filter(a => /^https:\/\/github\.com\/Mascari4615\/Witch-Mendokusai\/releases\/download\/[^/]+\/[^/?#]+\.zip(?:[?#].*)?$/i.test(a.href || ''));
   assert.ok(zipLinks.length > 0, 'No release asset ZIP download; a release landing URL is insufficient');
@@ -194,28 +194,43 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
       page.on('response', response => {
         if (response.status() >= 400 && new URL(response.url()).origin === new URL(base).origin) errors.push(`${response.status()} ${response.url()}`);
       });
-      for (const route of routes.slice(0, 5)) {
+      for (const route of routes.slice(0, 7)) {
         const response = await page.goto(new URL(routePath(route), base).href);
         assert.equal(response?.status(), 200, `Browser route ${route}`);
-        await page.locator('main h1').waitFor();
+        await page.locator('h1').waitFor();
         assert.ok(await page.locator('main').isVisible(), `${route}: hidden main`);
         if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)) {
           layoutFailures.push(`${route || 'home'}: horizontal viewport overflow at ${viewport.width}`);
         }
       }
+      // Back walks the scenes it came through and then leaves the home
+      await page.goto(new URL('/official/news/', base).href);
       await page.goto(new URL('/', base).href);
-      assert.equal(new URL(page.url()).pathname, '/', 'Home navigation must use canonical root');
-      await page.locator('header a[href="/"]').first().click();
-      assert.equal(new URL(page.url()).pathname, '/', 'Brand navigates away from canonical home');
-      const art = page.locator('#scene-art');
-      const initialArt = await art.getAttribute('src');
-      const sceneButton = page.locator('.scene-controls button').nth(1);
-      await sceneButton.click();
-      await page.waitForFunction(() => document.querySelector('[data-scene="1"]')?.getAttribute('aria-pressed') === 'true');
-      assert.equal(await sceneButton.getAttribute('aria-pressed'), 'true');
-      assert.notEqual(await art.getAttribute('src'), initialArt);
-      await art.evaluate(image => image.decode());
-      await page.locator('main a[href="/official/wiki/"]').first().click();
+      for (const scene of ['wake', 'house']) { await page.keyboard.press('PageDown'); await page.locator(`#${scene}.is`).waitFor(); await page.waitForTimeout(900); }
+      for (const scene of ['wake', 'title']) { await page.evaluate(() => history.back()); await page.locator(`#${scene}.is`).waitFor(); await page.waitForTimeout(900); }
+      await page.evaluate(() => history.back());
+      await page.waitForURL('**/official/news/');
+      await page.goto(new URL('/official/news/', base).href);
+      await page.locator('a[href="/"]').first().click();
+      assert.equal(new URL(page.url()).pathname, '/', 'A window must close to the canonical home');
+      for (const [open, visible] of [[true, true], [false, false]]) {
+        await page.route('**/official/play-status.json', route => route.fulfill({ json: { open } }));
+        const checked = page.waitForResponse('**/official/play-status.json');
+        await page.goto(new URL('/', base).href);
+        await checked;
+        await page.waitForFunction(expected => !!document.querySelector('main a[href="/play/"]') === expected, visible);
+        await page.unroute('**/official/play-status.json');
+      }
+      await page.locator('main a[href="/official/characters/"]').first().click();
+      for (const image of await page.locator('main img').all()) {
+        // only the picked doll is shown; the others wait for their row
+        if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
+        assert.ok(await image.evaluate(node => { node.loading = 'eager'; return node.decode().then(() => node.naturalWidth > 0); }), 'Character art does not load');
+      }
+      await page.goBack();
+      await page.locator('#title.is').waitFor();
+      await page.keyboard.press('Escape'); // on the title itself Escape opens the menu
+      await page.locator('#menu a[href="/official/wiki/"]').click();
       await page.locator('#wiki-query').waitFor();
       const index = await page.request.get(new URL('/official/wiki-search.json', base).href);
       assert.equal(index.status(), 200);
@@ -247,9 +262,9 @@ test('optional browser: navigation, mobile overflow and wiki search survive relo
     const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
     const page = await noJs.newPage();
     await page.goto(new URL('/', base).href);
-    assert.ok(await page.locator('#scene-art').isVisible(), 'No-JS home loses primary artwork');
+    assert.ok(await page.locator('main img').first().isVisible(), 'No-JS home loses primary artwork');
     await page.locator('main a[href="/official/wiki/"]').first().click();
-    await page.locator('main a[href="/official/wiki/items/"]').first().click();
+    await page.locator('.tabs a[href="/official/wiki/items/"]').click();
     const detail = page.locator('main a[href^="/official/wiki/items/"]').filter({ hasText: /.+/ }).first();
     await detail.click();
     assert.ok(await page.locator('main h1').isVisible(), 'No-JS wiki cannot reach a real entry');
@@ -270,13 +285,19 @@ test('optional live routing: root, compatibility redirect, game, atlas and WebSo
   const compatibility = await fetch(new URL('/official/', base), { redirect: 'manual' });
   assert.ok([301, 302, 307, 308].includes(compatibility.status), 'Compatibility home must redirect');
   assert.equal(new URL(compatibility.headers.get('location'), base).pathname, '/', 'Compatibility redirect destination');
-  for (const route of ['/play/', '/atlas/']) {
+  const { open } = await (await fetch(new URL('/official/play-status.json', base))).json();
+  if (!open) {
+    const closed = await fetch(new URL('/play/', base), { redirect: 'manual' });
+    assert.deepEqual([closed.status, new URL(closed.headers.get('location'), base).pathname], [307, '/'], 'A closed web game returns to the home');
+  }
+  for (const route of open ? ['/play/', '/atlas/'] : ['/atlas/']) {
     const response = await fetch(new URL(route, base));
     assert.equal(response.status, 200, `Live application ${route}`);
     const body = await response.text();
     assert.ok(body.length >= 100, `Empty application ${route}`);
     assert.ok(!tags(body, 'link').some(tag => tag.rel === 'canonical' && tag.href === new URL('/', origin).href), `${route} fell back to homepage`);
   }
+  if (!open) return;
   const endpoint = process.env.PORTAL_PLAY_WEBSOCKET_URL;
   if (!endpoint) {
     assert.fail('Live routing mode requires PORTAL_PLAY_WEBSOCKET_URL; handshake is not silently skipped');

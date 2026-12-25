@@ -146,3 +146,13 @@ describe('지우기', () => {
     expect(store.variants('나')).toEqual([]);
   });
 });
+
+it('__proto__ 를 표나 항목 이름으로 보내도 다른 객체가 안 바뀐다', () => {
+  const file = path.join(os.tmpdir(), `taste-proto-${process.pid}.json`);
+  const store = new TasteStore(file);
+  store.record('karmo', '__proto__', [{ win: 'polluted', lose: 'b' }]);
+  store.record('karmo', 'well:x', [{ win: '__proto__', lose: 'constructor' }]);
+  expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  expect(({} as Record<string, unknown>)[0]).toBeUndefined();
+  fs.rmSync(file, { force: true });
+});

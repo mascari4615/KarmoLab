@@ -48,3 +48,23 @@ test('방 목록은 같은 방을 합치고 빈 방을 지운다', async () => {
   await lobby.list();
   assert.equal(asked, 7);
 });
+
+test('방이 아주 많아도 모두의 방은 목록에 있고, 나머지는 돌아가며 물음', async () => {
+  let clock = now;
+  const crowd = Array.from({ length: 100 }, (_, i) => `r${String(i).padStart(3, '0')}#1`);
+  const seen = new Set();
+  const lobby = new Lobby({ now: () => clock, first: [HOME], names: [...crowd, `${HOME}#1`], count: async (name) => (seen.add(name), name.startsWith(HOME) ? 250 : 1) });
+  assert.deepEqual((await lobby.list())[0], { key: HOME, n: 250 });
+  clock += 10000;
+  assert.deepEqual((await lobby.list())[0], { key: HOME, n: 250 });
+  assert.equal(seen.size, 101);
+});
+
+test('한 번 못 센 방은 안 잊음', async () => {
+  let clock = now, down = true;
+  const lobby = new Lobby({ now: () => clock, names: [`${HOME}#1`], count: async () => { if (down) throw new Error('잠깐'); return 3; } });
+  assert.deepEqual(await lobby.list(), []);
+  down = false;
+  clock += 10000;
+  assert.deepEqual(await lobby.list(), [{ key: HOME, n: 3 }]);
+});

@@ -97,7 +97,8 @@ export function retryAt(failure, latest) {
 /**
  * 지금 자동으로 받을 앱과, 받을 판이 있는데 못 받는 이유.
  * 받기 형식 (nsis, zip) 이고 설치돼 있는 앱만. 앱이 떠 있으면 파일을 못 바꾸니 끌 때까지 미룸.
- * 게임 (kind unity) 이 떠 있으면 Steam 의 기본처럼 전부 미룸. 설정으로 허용 가능
+ * 게임 (kind unity) 이 떠 있으면 Steam 의 기본처럼 전부 미룸. 설정으로 허용 가능.
+ * 설치가 끝났는데도 옛 판으로 보이는 앱은 같은 판을 또 받지 않음 (failures 의 done)
  */
 export function autoPlan(apps, status, prefs, date, failures = {}) {
   const ready = [];
@@ -109,15 +110,17 @@ export function autoPlan(apps, status, prefs, date, failures = {}) {
     if (app.soon || app.kind === 'web' || format === 'local') continue;
     if (!hasUpdate(st) || !st.download) continue;
     const mode = modeOf(prefs, app.id);
+    const last = failures[app.id];
     if (isPaused(prefs, app.id, st.latest)) blocked[app.id] = 'paused';
     else if (appPref(prefs, app.id).skip === st.latest) blocked[app.id] = 'skipped';
     else if (mode === 'off') blocked[app.id] = 'off';
     else if (mode === 'launch') blocked[app.id] = 'launch';
     else if (prefs.autoUpdate === false) blocked[app.id] = 'global-off';
+    else if (last && last.done && last.version === st.latest) blocked[app.id] = 'done';
     else if (st.running) blocked[app.id] = 'running';
     else if (gaming && !prefs.duringGame) blocked[app.id] = 'game';
     else if (!inWindow(prefs.window, date)) blocked[app.id] = 'window';
-    else if (date.getTime() < retryAt(failures[app.id], st.latest)) blocked[app.id] = 'retry';
+    else if (date.getTime() < retryAt(last, st.latest)) blocked[app.id] = 'retry';
     else ready.push({ id: app.id, priority: mode === 'priority' });
   }
   ready.sort((a, b) => Number(b.priority) - Number(a.priority));
@@ -133,6 +136,7 @@ export const BLOCK_TEXT = {
   game: '게임을 끈 뒤에 받음',
   window: '허용 시간대에 받음',
   retry: '실패, 잠시 뒤 다시',
+  done: '설치는 끝남, PC 를 다시 켠 뒤 확인',
   paused: '일시정지',
   skipped: '되돌린 판, 다음 새 판까지 안 받음',
 };
@@ -219,6 +223,46 @@ export function nextPose(app, shown = 'idle') {
   const order = ['idle', ...['running', 'busy', 'error'].filter((p) => Array.isArray(poses) && poses.includes(p))];
   const at = order.indexOf(POSE_OF[shown] || shown);
   return order[(at + 1) % order.length];
+}
+
+/** 그림 주소의 움직임 자료. 공개는 `ui/rig/`, 비공개는 그림 옆 `.rig.png` (만드는 법 scripts/rig/README.md) */
+export function rigSource(src) {
+  if (!src) return null;
+  if (src.private) return { private: src.private.replace(/\.webp$/, '.rig.png') };
+  return { url: src.url.replace(/^img\//, 'rig/').replace(/\.webp$/, '.png') };
+}
+
+const NOTE_KIND = { feat: '새 기능', fix: '고침', perf: '빨라짐' };
+/**
+ * 릴리스 글을 [{ kind, text }] 로. 커밋 제목의 `feat(범위):`, 목록 표시, 굵은 글씨를 떼고
+ * 앱 이름과 판 번호만 있는 줄, 전체 변경 링크 줄은 뺌. 새 기능, 고침, 나머지 차례.
+ * 백엔드가 1500자에서 자른 글 (`...` 로 끝남) 은 잘린 마지막 줄도 뺌
+ */
+export function notesOf(text, version = '') {
+  const rows = [];
+  const lines = String(text || '').split('\n');
+  if (lines.length > 1 && text.length >= 1500 && text.endsWith('...')) lines.pop();
+  for (const raw of lines) {
+    const line = raw
+      .replace(/^\s*(?:#+|[-*+]|\d+\.)\s+/, '')
+      .replace(/\*\*|`/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\s+by @\S+ in \S+$/, '')
+      .trim();
+    if (!line || /^full changelog/i.test(line) || /^https?:\S+$/.test(line) || (version && line.length < 60 && line.endsWith(version))) continue;
+    const m = /^([a-z]+)(?:\([^)]*\))?!?:\s*(.+)$/.exec(line);
+    const known = m && /^(feat|fix|perf|refactor|docs|chore|style|test|build|ci|revert)$/.test(m[1]);
+    rows.push(known ? { kind: NOTE_KIND[m[1]] || '그 밖', text: m[2] } : { kind: '', text: line });
+  }
+  const order = ['', '새 기능', '빨라짐', '고침', '그 밖'];
+  return rows.map((r, i) => [r, i]).sort((a, b) => order.indexOf(a[0].kind) - order.indexOf(b[0].kind) || a[1] - b[1]).map(([r]) => r);
+}
+
+/** 설정의 하늘. 옛 `prefs.theme` (light, dark, system) 를 이어받음. 삭제 시점: 설치된 런처가 모두 0.1.37 이상이 되면 `theme` 갈래 */
+export function skyMode(prefs) {
+  const p = prefs || {};
+  if (p.sky) return p.sky;
+  return p.theme === 'light' ? 'day' : p.theme === 'dark' ? 'night' : 'now';
 }
 
 /** 지난 확인 뒤 지난 초. 첫 확인은 0 (켜자마자 시간이 더해지지 않게), 오래 멈췄으면 상한까지만 */

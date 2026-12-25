@@ -54,19 +54,17 @@ describe('글자 표', () => {
   });
   it('빠진 키는 메이플 값으로', () => {
     assert.equal(g.tIn('tft', 'demoTip'), g.tIn('maple', 'demoTip'));
-    assert.equal(g.tIn('tft', 'rest'), '그대로');
-    assert.equal(g.tIn('maple', 'rest'), '쉼');
   });
   it('오류 문구에 겹낫표, 가운뎃점, 긴 줄표 없음 (화면 문구 규칙)', () => {
     for (const game of Object.keys(g.TABLE)) for (const [k, v] of Object.entries(g.errorsOf(game))) assert.doesNotMatch(v as string, /[—–·「」『』‘’“”]/, game + k);
   });
   it('setGame, t: 지금 게임을 따라 바뀌고 모르는 id 는 메이플', () => {
     g.setGame('tft');
-    assert.equal(g.t('rest'), '그대로');
+    assert.equal(g.t('short'), '롤토체스');
     g.setGame('nope');
     assert.equal(g.currentGame(), 'maple');
-    assert.equal(g.t('rest'), '쉼');
-    assert.equal(g.t('rankBadge', 2, 1, 0, 0), '2명 오름, 1명 쉼');
+    assert.equal(g.t('short'), '메이플');
+    assert.equal(g.t('lv', 266, '79.23%'), 'Lv.266 79.23%');
   });
 });
 
@@ -112,68 +110,25 @@ describe('보이는 이름', () => {
   it('메이플은 그대로', () => {
     assert.equal(g.displayNames('maple', ['a#b']).get('a#b'), 'a#b');
   });
-  it('shortName, shortenText: 롤토체스 방에서만', () => {
+  it('shortenText: 롤토체스 방에서만', () => {
     g.setGame('tft');
     g.setRoomNames('tft', [{ name: '가나다#KR1' }, { name: 'Same#KR1' }, { name: 'same#KR2' }]);
-    assert.equal(g.shortName('가나다#KR1'), '가나다');
-    assert.equal(g.shortName('가나다'), '가나다');
-    assert.equal(g.shortName('모르는#TAG'), '모르는');
     assert.equal(g.shortenText('가나다#KR1 님이 1등'), '가나다 님이 1등');
     g.setGame('maple');
-    assert.equal(g.shortName('가나다#KR1'), '가나다#KR1');
     assert.equal(g.shortenText('가나다#KR1 님이 1등'), '가나다#KR1 님이 1등');
-  });
-});
-
-describe('구역 거르기', () => {
-  const dir = path.join(pub, 'js', 'sections');
-  const firstTag = (file: string) => /html:\s*[`']\s*(<section[^>]*>)/.exec(fs.readFileSync(path.join(dir, file), 'utf8'))?.[1];
-  const files = fs.readdirSync(dir).filter((x) => x.endsWith('.js'));
-  it('롤토체스에 보이는 구역은 정해 둔 열둘 (순위 머리 추월 변동 폼 주마감 이맘때 줄무늬 완벽 소식 시상식 그래프 관리)', () => {
-    const shown = files.filter((x) => { const tag = firstTag(x); return tag && g.sectionAllowed('tft', tag); }).map((x) => x.replace('.js', '')).sort();
-    assert.deepEqual(shown, ['charts', 'feed', 'formcard', 'headline', 'manage', 'perfect', 'podium', 'rank', 'rankmove', 'stripes', 'weekrace', 'weekvs']);
-  });
-  it('메이플은 모두 보임', () => {
-    for (const x of files) { const tag = firstTag(x); if (tag) assert.equal(g.sectionAllowed('maple', tag), true, x); }
-  });
-  it('기간 줄 같은 <section> 아닌 조각은 늘 보임', () => {
-    assert.equal(g.sectionAllowed('tft', '<div id="periodBar" class="period hide"></div>'), true);
-  });
-  it('sectionKeys: id 와 data-tab', () => {
-    assert.deepEqual(g.sectionKeys('<section id="rankBox" data-group="home" data-tab="순위">'), { id: 'rankBox', tab: '순위' });
-    assert.equal(g.sectionKeys('<div>'), null);
-  });
-});
-
-describe('오늘 증가 부호', () => {
-  it('+ 오름, - 내림, 그 밖 (0) 쉼', () => {
-    assert.equal(g.gainKind('+12LP'), 'up');
-    assert.equal(g.gainKind('-8LP'), 'down');
-    assert.equal(g.gainKind('−8LP'), 'down');
-    assert.equal(g.gainKind('0'), 'zero');
-    assert.equal(g.gainKind(''), 'zero');
   });
 });
 
 describe('숫자 단위 전환 (format.js)', () => {
   it('메이플: 조, 억 단위와 Lv. 모양 그대로', () => {
-    assert.equal(f.exp('309800000000'), '3,098억');
+    assert.equal(f.eok(3098), '3,098억');
     assert.equal(f.lv(266, 79.234), 'Lv.266 79.23%');
     assert.equal(f.lv(266), 'Lv.266');
   });
-  it('롤토체스: 점수는 LP 한 단위, 음수도 같은 단위, 레벨 글자 없음', () => {
+  it('롤토체스를 보는 중에도 경험치는 억 (「우리」 는 게임을 섞어 보임), 레벨 글자만 없음', () => {
     g.setGame('tft');
-    assert.equal(f.exp('1200'), '1,200LP');
-    assert.equal(f.exp('-8'), '-8LP');
-    assert.deepEqual(f.expUnit(['12', '-30']), ['LP', 1]);
-    assert.equal(f.inUnit('12', f.expUnit(['12'])), '12LP');
-    assert.equal(f.inUnit('0', f.expUnit(['0'])), '0LP');
+    assert.equal(f.eok(3098), '3,098억');
     assert.equal(f.lv(2347), '2347');
-  });
-  it('게임을 되돌리면 메이플 단위', () => {
-    g.setGame('tft');
-    g.setGame('maple');
-    assert.equal(f.exp('309800000000'), '3,098억');
   });
 });
 

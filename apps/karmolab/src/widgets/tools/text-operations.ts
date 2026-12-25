@@ -2,8 +2,8 @@ import { t } from '../../lib/i18n';
 import type { TextOperation, TextOperationResult } from './shared/text-operation';
 import { engToKor, korToEng } from '../../core/hangulkey';
 import { compose, decompose, initials, split } from '../../core/jamo';
-import { countChars, countWords } from './shared/text';
-import { byteLength, manuscriptSheets, sentenceCount } from '../../core/charcount';
+import { encode } from './shared/image';
+import { byteLength, countChars, countWords, manuscriptSheets, sentenceCount } from './shared/text';
 import { STOP, stripParticle } from '../../core/wordfreq';
 import { loadPdfLib, pdfBlob } from './shared/pdf';
 import { countEdits, diffLines } from '../../core/diff';
@@ -175,11 +175,10 @@ function textCanvas(input: string, values: Record<string, string | boolean | num
   return canvas;
 }
 
-function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> { return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('이미지를 만들지 못했습니다.')), 'image/png')); }
 
 async function makePdf(input: string, values: Record<string, string | boolean | number>): Promise<{ blob: Blob; name: string; status: string }> {
   if (!input.trim()) throw new Error('글을 붙여 넣어 주세요.'); const library = await loadPdfLib(); if (!library) throw new Error('PDF 라이브러리를 불러오지 못했습니다.');
-  const canvas = textCanvas(input, { ...values, ratio: 'story', theme: 'light' }); const image = await library.PDFDocument.create(); const png = await image.embedPng(await (await canvasBlob(canvas)).arrayBuffer()); image.addPage([595, 842]).drawImage(png, { x: 0, y: 0, width: 595, height: 842 });
+  const canvas = textCanvas(input, { ...values, ratio: 'story', theme: 'light' }); const image = await library.PDFDocument.create(); const png = await image.embedPng(await (await encode(canvas, 'png')).arrayBuffer()); image.addPage([595, 842]).drawImage(png, { x: 0, y: 0, width: 595, height: 842 });
   return { blob: pdfBlob(await image.save()), name: 'text.pdf', status: t('text.op.text2pdf.status.done', undefined, 'PDF를 만들었습니다.') };
 }
 
@@ -205,7 +204,7 @@ function encFix(input: string, values: Record<string, string | boolean | number>
 
 export const TEXT_OPERATIONS: TextOperation[] = [
   { id: 'text2pdf', title: '글을 PDF로', description: '글을 브라우저 안에서 A4 PDF로 만듭니다.', controls: [{ id: 'size', label: '글자 크기', kind: 'range', initial: 0, min: 0, max: 120 }], run: (input) => ({ output: input, status: input ? 'PDF 만들기를 누르면 내려받습니다.' : '글을 붙여 넣어 주세요.' }), action: { label: 'PDF 만들기', run: makePdf } },
-  { id: 'text2img', title: '글 카드', description: '글을 PNG 이미지 카드로 만듭니다.', controls: [{ id: 'ratio', label: '비율', kind: 'select', initial: 'square', options: [{ value: 'square', label: '정사각형' }, { value: 'wide', label: '가로' }, { value: 'story', label: '세로' }, { value: 'banner', label: '배너' }] }, { id: 'theme', label: '색', kind: 'select', initial: 'dark', options: [{ value: 'dark', label: '어두움' }, { value: 'light', label: '밝음' }] }, { id: 'size', label: '글자 크기', kind: 'range', initial: 0, min: 0, max: 160 }], run: (input) => ({ output: input, status: input ? 'PNG 만들기를 누르면 내려받습니다.' : '글을 붙여 넣어 주세요.' }), action: { label: 'PNG 만들기', run: async (input, values) => ({ blob: await canvasBlob(textCanvas(input, values)), name: 'text-card.png', status: t('text.op.text2img.status.done', undefined, 'PNG를 만들었습니다.') }) } },
+  { id: 'text2img', title: '글 카드', description: '글을 PNG 이미지 카드로 만듭니다.', controls: [{ id: 'ratio', label: '비율', kind: 'select', initial: 'square', options: [{ value: 'square', label: '정사각형' }, { value: 'wide', label: '가로' }, { value: 'story', label: '세로' }, { value: 'banner', label: '배너' }] }, { id: 'theme', label: '색', kind: 'select', initial: 'dark', options: [{ value: 'dark', label: '어두움' }, { value: 'light', label: '밝음' }] }, { id: 'size', label: '글자 크기', kind: 'range', initial: 0, min: 0, max: 160 }], run: (input) => ({ output: input, status: input ? 'PNG 만들기를 누르면 내려받습니다.' : '글을 붙여 넣어 주세요.' }), action: { label: 'PNG 만들기', run: async (input, values) => ({ blob: await encode(textCanvas(input, values), 'png'), name: 'text-card.png', status: t('text.op.text2img.status.done', undefined, 'PNG를 만들었습니다.') }) } },
   { id: 'charcount', title: '글자 수', description: '공백, 문장, 문단, 바이트까지 한 번에 셉니다.', run: (input) => characterStats(input) },
   { id: 'wordfreq', title: '단어 빈도', description: '자주 나온 단어를 빈도순으로 정리합니다.', controls: [{ id: 'particle', label: '한국어 조사 덜어내기', kind: 'checkbox', initial: true }, { id: 'stop', label: '불용어 제외', kind: 'checkbox', initial: true }, { id: 'case', label: '대소문자 구분', kind: 'checkbox', initial: false }], run: frequency },
   { id: 'textredact', title: '글 가리기', description: '문서의 개인 정보와 토큰을 찾아 안전한 표기로 바꿉니다.', controls: [{ id: 'kinds', label: '종류 (비우면 모두)', kind: 'text', initial: '' }, { id: 'style', label: '표기', kind: 'select', initial: 'kind', options: [{ value: 'kind', label: '종류 이름' }, { value: 'mask', label: '별표 마스킹' }, { value: 'drop', label: '삭제' }] }, { id: 'numbered', label: '같은 값에 같은 번호', kind: 'checkbox', initial: true }], run: redact },

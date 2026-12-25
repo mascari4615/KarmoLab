@@ -123,8 +123,11 @@ function tftView(home: TftHome, members: Member[], store: MapleRoomStore) {
 }
 
 /** 롤 화면 재료. 챔피언 번호를 이름과 그림으로 */
-function lolView(members: Member[], store: MapleRoomStore) {
-  const home = lolHome(members.map((m) => ({ id: publicId(m), log: m.lol })));
+function lolView(room: Room, members: Member[], store: MapleRoomStore) {
+  // 물음표 핑을 끈 사람은 모든 계정의 핑을 뺌. 켠 것은 계정마다 적혀 있고 사람은 묶음으로 봄 (routes/crew.ts deep 과 같은 규칙)
+  const hushed = (id: string) => (room.people?.find((p) => p.members.includes(id))?.members ?? [id]).some((x) => room.quiet?.[x]?.includes('ping'));
+  const noPings = (log: Member['lol']) => log && { ...log, games: log.games.map(({ pg: _, ...g }) => g) };
+  const home = lolHome(members.map((m) => ({ id: publicId(m), log: hushed(publicId(m)) ? noPings(m.lol) : m.lol })));
   const champs: Record<string, { name: string; icon: string | null }> = {};
   for (const { c } of [...Object.values(home.recent).flat(), ...Object.values(home.favorites).flat(), ...home.together.flatMap((g) => g.r)]) {
     const hit = champs[c] ? undefined : store.lolChampionOf(c);
@@ -161,8 +164,8 @@ function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean, mine: R
   const ids = new Set(shown.map(publicId));
   const people = (room.people ?? []).map((p) => ({ ...p, members: p.members.filter((id) => ids.has(id)) })).filter((p) => p.members.length > 1);
   const roster = shown.map((m) => {
-    const { id, name, cls, world, image, riotId } = publicMember(m, store, null);
-    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
+    const { id, name, cls, world, image, riotId, warning } = publicMember(m, store, null);
+    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(warning ? { warning } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
   });
   return { ...(people.length ? { people } : {}), ...(canEdit || mine ? { roster } : {}), ...(canEdit ? { removed: room.members.filter((m) => m.hidden).map((m) => ({ id: publicId(m), name: m.name, game: memberGame(m) })) } : {}) };
 }
@@ -200,9 +203,9 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     /** 이 방 기록을 마지막으로 받은 시각 (수동 갱신, 자동 갱신, 매일 수집, 멤버 추가 중 가장 늦은 것). 없으면 null */
     dataAt: dataAt(room),
     ...(home ? { tft: tftView(home, shown, store) } : {}),
-    ...(game === 'lol' ? { lol: lolView(shown, store) } : steam ? { steam } : game === 'loa' ? { loa: loaView(shown) } : {}),
+    ...(game === 'lol' ? { lol: lolView(full, shown, store) } : steam ? { steam } : game === 'loa' ? { loa: loaView(shown) } : {}),
     ...peopleView(full, store, canEdit, mine),
-    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
+    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(room.settings?.prefs?.[publicId(m)]?.pose ? { pose: room.settings.prefs[publicId(m)]!.pose } : {}), ...(room.settings?.prefs?.[publicId(m)]?.spectator ? { watch: true } : {}), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 

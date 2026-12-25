@@ -53,6 +53,9 @@ extend-exclude = [
   # 새해 카운트다운 장면 목록. 유튜브 영상 id 와 외국어 대사 이름이 영어 낱말로 오독됨 (`myuPtf2aSDk` 의 `myu`)
   "apps/newyear/src/scenes.mjs",
 
+  # 일정 달력이 원본을 읽는 자리와 받은 기록. 원본의 로마자 이름과 원본 스스로의 오타가 영어 낱말로 오독됨
+  "apps/mirae/games/**",
+
   # 사이트 조립 산출물 (gitignored 지만 typos 가 untracked 도 봄)
   "_site/**",
   "apps/blog/_site/**",

@@ -1,50 +1,78 @@
-// 런처 화면 (시안 L3). 목록 받기, 왼쪽 목록, 고른 앱의 그림과 제목, 버전, 릴리스, 시작 버튼.
-// 백엔드는 src-tauri/src/lib.rs, 판단은 updates.js. 창은 투명이고 틀이 없어 제목 줄의 끌기, 최소화, 닫기를 여기서
-import { BLOCK_TEXT, MODES, accentOf, appPref, autoPlan, castLine, castState, fmtAgo, fmtDuration, hasUpdate, isPaused, logoSource, mascotSource, mergeSync, modeOf, nextPose, parseArgs, remoteOf, tickSeconds, trayApps, visibleApps } from './updates.js';
+// 런처 화면. 목록 받기, 왼쪽 목록, 고른 앱의 이름과 판, 플레이 바, 창 셋 (설정, 다운로드, 속성).
+// 백엔드는 src-tauri/src/lib.rs, 판단은 updates.js, 하늘과 캐릭터와 배치는 stage.js
+import { SKIES } from './scene/hours.js';
+import { litStars, nextStar } from './scene/stars.js';
+import * as stage from './stage.js';
+import { BLOCK_TEXT, MODES, accentOf, appPref, autoPlan, castLine, castState, fmtAgo, fmtDuration, hasUpdate, isPaused, logoSource, mascotSource, mergeSync, modeOf, nextPose, notesOf, parseArgs, remoteOf, rigSource, skyMode, tickSeconds, trayApps, visibleApps } from './updates.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const appWindow = window.__TAURI__.window.getCurrentWindow();
 
 const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
 const listEl = $('list');
 const headEl = $('head');
+const slabEl = $('slab');
 const relEl = $('rel');
 const actsEl = $('acts');
-const heroEl = $('hero');
 const msgEl = $('msg');
 const dlBtn = $('dlBtn');
+const toastsEl = $('toasts');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** 아이콘. 그림은 index.html 위쪽의 symbol */
+const icon = (name, cls = '') => '<svg class="i' + (cls && ' ' + cls) + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+
+/** 다시 그린 뒤에도 같은 단추를 찾을 이름 */
+function handleOf(el) {
+  if (el.classList.contains('start')) return '.start';
+  /* 서버 끄기는 한 번 더 누르는 줄로 바뀜 */
+  if (/^stop/.test(el.dataset.act)) return '.menu [data-act^="stop"]';
+  const [name, value] = Object.entries(el.dataset)[0] || [];
+  return name ? '[data-' + name + '="' + CSS.escape(value) + '"]' : '';
+}
+/** 달라졌을 때만 바꿈. 1초마다 다시 그려도 누르던 단추와 초점이 그대로 남음 */
+const drawn = new WeakMap();
+function put(el, html) {
+  if (drawn.get(el) === html) return;
+  drawn.set(el, html);
+  const at = el.contains(document.activeElement) ? handleOf(document.activeElement) : '';
+  el.innerHTML = html;
+  if (at) el.querySelector(at)?.focus({ preventScroll: true });
+}
+/* 누르고 있는 Enter 는 한 번만. 다시 그린 단추에 초점이 남아 받기와 일시정지를 오가지 않게 */
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault();
+  },
+  true,
+);
 
 /** 화면 안 알림. 위 작은 글만으로는 실패와 저장 결과를 못 알아챔 (사용자 2026-11-16 "피드백이 없어").
  *  kind: ok, err, info. 오류는 오래 두고, 누르면 닫힘 */
 function toast(text, kind = 'info') {
-  const box = $('toasts');
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
   /* "제목: 이유" 는 두 줄로 */
   const cut = text.indexOf(': ');
-  const tt = document.createElement('div');
-  tt.className = 'tt';
-  tt.textContent = cut > 0 ? text.slice(0, cut) : text;
-  const wrap = document.createElement('div');
-  wrap.append(tt);
-  if (cut > 0) {
-    const tx = document.createElement('div');
-    tx.className = 'tx';
-    tx.textContent = text.slice(cut + 2);
-    wrap.append(tx);
-  }
-  const x = document.createElement('span');
-  x.className = 'x';
-  x.textContent = '\u2715';
-  el.append(wrap, x);
+  el.innerHTML =
+    (kind === 'ok' ? icon('check') : kind === 'err' ? icon('circle-alert') : '') +
+    '<div><b>' + esc(cut > 0 ? text.slice(0, cut) : text) + '</b>' + (cut > 0 ? '<p>' + esc(text.slice(cut + 2)) + '</p>' : '') + '</div><button type="button" class="ib" title="닫기" aria-label="닫기">' + icon('x') + '</button>';
   el.addEventListener('click', () => el.remove());
-  box.append(el);
-  placeToasts();
-  /* 자리가 제목 아래 한 칸뿐이라 하나만. 새 알림이 옛 알림을 바꿈 */
-  while (box.children.length > 1) box.firstElementChild.remove();
-  window.setTimeout(() => el.remove(), kind === 'err' ? 9000 : 4000);
+  /* 자리가 플레이 바 위 한 칸이라 하나만. 새 알림이 옛 알림을 바꿈 */
+  toastsEl.replaceChildren(el);
+  stage.glance(el, 1.6);
+  /* 마우스나 초점이 올라와 있는 동안은 안 사라짐 */
+  let timer = 0;
+  const count = () => {
+    clearTimeout(timer);
+    if (!el.matches(':hover, :focus-within')) timer = window.setTimeout(() => el.remove(), kind === 'err' ? 9000 : 4000);
+  };
+  for (const on of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) el.addEventListener(on, () => window.setTimeout(count));
+  count();
 }
 
 /** 업데이터 플러그인이 주는 영어 오류를 읽히게. 백엔드 받기 오류는 이미 한국어 */
@@ -54,6 +82,7 @@ function friendly(e) {
   return m ? m[1] + ' 에 연결 못 함. 인터넷 연결을 확인하고 잠시 뒤 다시' : t;
 }
 
+/** 로고가 없는 앱의 아이콘 (img/*.png) */
 const ICON = { tauri: 'tool', web: 'dash', unity: 'play', tool: 'tool', bot: 'tool' };
 const CHECK_EVERY_MS = 30 * 60 * 1000;
 let apps = [];
@@ -63,6 +92,7 @@ const fmt = (a) => (a.install && a.install.format) || 'nsis';
 const channelOf = (a, st) => (st && st.dev_available && appPref(prefs, a.id).channel === 'dev' ? 'dev' : 'release');
 const canDownload = (a) => !a.soon && a.kind !== 'web' && fmt(a) !== 'local';
 let current = null;
+const picked = () => apps.find((a) => a.id === current);
 const view = { q: '', filter: 'all', sort: 'list' };
 
 /** 설치, 업데이트, 제거 중인 앱. id -> { got, total, phase, auto, thenLaunch }. 앱마다 따로라 한 앱을 받는 동안 다른 앱을 조작할 수 있음.
@@ -74,8 +104,14 @@ const AUTO_AT_ONCE = 2;
 let selfBusy = false;
 let localStopArmed = null;
 let blocked = {};
+/** 판마다 마지막 시도. id -> { at, count, version, canceled, done }. done 은 설치가 끝난 판 */
 const failures = {};
 let lastCheck = 0;
+/** 방금 켠 앱. 창이 뜰 때까지 단추가 켜는 중으로 남음. id -> 그만 기다릴 시각 */
+const starting = new Map();
+const START_WAIT_MS = 10 * 1000;
+/** 끄는 중인 앱. id -> 다 꺼지면 끝나는 약속 (못 껐으면 그 까닭, 껐으면 빈 글). 그동안 실행 여부를 안 재고, 켜기, 받기, 되돌리기, 제거는 기다림 */
+const stopping = new Map();
 
 /* 설정. 저장은 settings.json 의 prefs 한 칸 */
 let prefs = { autoUpdate: true, closeToTray: true, theme: 'system', apps: {}, log: [] };
@@ -91,308 +127,318 @@ function setAppPref(id, patch) {
   savePrefs();
 }
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pctOf = (job) => (job && job.total ? Math.round((job.got / job.total) * 100) : 0);
-function phaseText(job) {
-  const words = { verify: '파일 확인 중', wait: '설치 차례 기다리는 중', install: '설치 중', done: '마무리 중', uninstall: '제거 중' };
-  return words[job.phase] || '받는 중 ' + pctOf(job) + '%';
-}
+const PHASES = { stop: '끄는 중', verify: '파일 확인 중', wait: '설치 차례 기다리는 중', install: '설치 중', done: '마무리 중', uninstall: '제거 중' };
+const phaseText = (job) => PHASES[job.phase] || '받는 중 ' + pctOf(job) + '%';
+/** 자동 업데이트를 미룬 까닭. 스스로 멈춘 것은 실패라고 안 함 */
+const whyText = (id) => (blocked[id] === 'retry' && failures[id]?.canceled ? '취소함, 나중에 다시' : BLOCK_TEXT[blocked[id]]);
 const isQueued = (id) => queue.some((j) => j.id === id);
 
+/* ---------- 왼쪽 목록 ---------- */
+
+/** 목록 오른쪽 끝의 상태. [이름, 표시] */
+function markOf(app) {
+  const st = status.get(app.id);
+  const job = busy.get(app.id);
+  if (job) return [PHASES[job.phase] || '받는 중', PHASES[job.phase] ? icon('hourglass', 'new') : '<span data-job style="--got:' + pctOf(job) + '%">' + pctOf(job) + '%</span>'];
+  if (app.soon) return ['준비 중', icon('clock')];
+  if (isQueued(app.id)) return ['대기', icon('hourglass')];
+  if (st && (st.running || st.dev_running)) return [st.running ? '실행 중' : '개발판 실행 중', '<i class="run"></i>'];
+  if (hasUpdate(st)) return ['업데이트', icon('download', 'new')];
+  if (app.access === 'private') return ['비공개', icon('lock')];
+  return ['', ''];
+}
+
 function paintList() {
-  const rows = visibleApps(apps, status, prefs, view);
-  listEl.innerHTML = rows.length
-    ? rows
-        .map((a) => {
-          const st = status.get(a.id);
-          const tag =
-            busy.has(a.id) ? '<em class="run" data-job>' + esc(phaseText(busy.get(a.id))) + '</em>'
-            : a.soon ? '<em class="soon">준비 중</em>'
-            : isQueued(a.id) ? '<em class="soon">대기</em>'
-            : st && (st.running || st.dev_running) ? '<em class="run">' + (st.dev_running && !st.running ? '개발판 실행 중' : '실행 중') + '</em>'
-            : hasUpdate(st) ? '<em>업데이트</em>'
-            : a.access === 'private' ? '<em class="soon">비공개</em>'
-            : '';
-          const icon = (a.art && a.art.icon) || ICON[a.kind] || 'tool';
-          const logo = logoUrl(a);
-          const accent = accentOf(a);
-          const star = appPref(prefs, a.id).favorite ? '<b class="star" title="즐겨찾기">&#9733;</b>' : '';
-          return (
-            '<button type="button" class="li' + (accent ? ' brand' : '') + (current === a.id ? ' on' : '') + '" data-id="' + esc(a.id) + '" title="' + esc(a.name + (tag ? ', ' + tag.replace(/<[^>]+>/g, '') : '')) + '"' + (accent ? ' style="--c:' + accent + '"' : '') + '>' +
-            (logo ? '<i class="logo" style="' + esc('-webkit-mask-image:url("' + logo + '");mask-image:url("' + logo + '")') + '"></i>' : '<img class="ic" src="img/' + esc(icon) + '.png" alt="">') + '<span>' + esc(a.name) + '</span>' + star + tag + '</button>'
-          );
-        })
-        .join('')
-    : '<p class="empty">없음</p>';
+  /* 접힌 동안은 검색과 거르기가 안 보이므로 안 씀. 숨은 조건이 앱을 가리지 않게 */
+  const rows = visibleApps(apps, status, prefs, root.dataset.side === 'slim' ? { ...view, q: '', filter: 'all' } : view);
+  put(
+    listEl,
+    rows
+      .map((a) => {
+        const [word, mark] = markOf(a);
+        const star = !!appPref(prefs, a.id).favorite;
+        const logo = logoUrl(a);
+        const accent = accentOf(a);
+        const label = esc([a.name, word, star ? '즐겨찾기' : ''].filter(Boolean).join(', '));
+        return (
+          '<button type="button" class="li' + (current === a.id ? ' on" aria-current="true' : '') + '" data-id="' + esc(a.id) + '" title="' + label + '" aria-label="' + label + '"' + (accent ? ' style="--c:' + accent + '"' : '') + '>' +
+          (logo ? '<i class="logo" style="' + esc('-webkit-mask-image:url("' + logo + '");mask-image:url("' + logo + '")') + '"></i>' : '<img class="ic" src="img/' + esc((a.art && a.art.icon) || ICON[a.kind] || 'tool') + '.png" alt="">') +
+          '<span class="nm">' + esc(a.name) + '</span>' + (star || mark ? '<span class="mk">' + (star ? icon('star') : '') + mark + '</span>' : '') + '</button>'
+        );
+      })
+      .join('') || (apps.length ? '<p class="empty">맞는 앱 없음</p>' : ''),
+  );
   paintDlBtn();
+  stage.seat();
 }
 
 function paintDlBtn() {
   const jobs = [...busy.values()];
   const waiting = queue.length;
   const now = jobs.length === 1 ? phaseText(jobs[0]) : jobs.length ? '작업 ' + jobs.length + '개' : '';
-  dlBtn.textContent = now ? now + (waiting ? ', 대기 ' + waiting : '') : waiting ? '다운로드 대기 ' + waiting : '다운로드';
+  const text = now ? now + (waiting ? ', 대기 ' + waiting : '') : waiting ? '다운로드 대기 ' + waiting : '다운로드';
+  put(dlBtn, icon('download') + '<span></span><i></i>');
+  dlBtn.querySelector('span').textContent = dlBtn.title = text;
+  dlBtn.querySelector('i').style.width = (jobs.length ? jobs.reduce((n, j) => n + pctOf(j), 0) / jobs.length : 0) + '%';
+  dlBtn.setAttribute('aria-label', text);
   dlBtn.classList.toggle('on', !!jobs.length || !!waiting);
-  /* 접힌 목록 (72px) 에는 짧게 */
-  dlBtn.dataset.short = jobs.length === 1 && jobs[0].phase === 'download' ? pctOf(jobs[0]) + '%' : jobs.length ? '작업 ' + jobs.length : waiting ? '대기 ' + waiting : '\u21e9';
-  dlBtn.title = dlBtn.textContent;
 }
 
-/* 마스코트. 고른 앱의 그림으로 바꿈. 그림이 없거나 못 읽으면 아무도 안 섬. 빠르게 넘기면 마지막 앱만 남김 */
-const mascotEl = $('mascot');
-const privateImages = new Map();
-const mascotHitEl = $('mascotHit');
-let mascotKey = '';
-let mascotTurn = 0;
-function setFigure(on) {
-  mascotEl.hidden = !on;
-  mascotHitEl.hidden = !on;
-  document.documentElement.dataset.figure = on ? 'on' : 'none';
-}
-setFigure(false);
-function showMascot(url, turn) {
-  const next = new Image();
-  next.onload = () => {
-    if (turn !== mascotTurn) return;
-    mascotEl.style.opacity = '0';
-    window.setTimeout(() => {
-      if (turn !== mascotTurn) return;
-      mascotEl.src = url;
-      setFigure(true);
-      mascotEl.style.opacity = '1';
-      mascotEl.classList.remove('enter');
-      void mascotEl.offsetWidth;
-      mascotEl.classList.add('enter');
-    }, 120);
-  };
-  next.onerror = () => {
-    if (turn === mascotTurn) setFigure(false);
-  };
-  next.src = url;
-}
-/* MDD. 끄면 캐릭터 없는 일반 런처가 그대로 남음 (rules/mdd.md 계약). 대사와 표정은 목록 데이터에서 옴, 정본 characters/mascot-* */
+/* ---------- 캐릭터 ---------- */
+
+/* 앱마다 그 앱을 맡은 사람이 서 있음. 그림이 없거나 못 읽으면 아무도 안 섬.
+   끄면 캐릭터 없는 일반 런처가 그대로 남음 (rules/mdd.md 계약). 대사와 표정은 목록 데이터에서 옴, 정본 characters/mascot-* */
 const mddOn = () => prefs.mdd !== false;
-const sayEl = $('say');
 const fresh = new Map();
 let sayKey = '';
 let sayTurn = 0;
 const POKE_MS = 6000;
 let poke = null;
 let pokeTimer = 0;
-function applyMdd() {
-  document.documentElement.dataset.mdd = mddOn() ? 'on' : 'off';
+let launcherCast = null;
+const settingsOpen = () => !$('keys').hidden;
+
+/** 비공개 그림 (memo 저장소). 한 번 받은 것은 창을 끌 때까지 둠 */
+const images = new Map();
+function privateImage(path) {
+  if (!images.has(path)) {
+    const got = invoke('private_image', { path });
+    images.set(path, got);
+    got.catch(() => images.delete(path));
+  }
+  return images.get(path);
 }
-/* 대표색은 앱 정체라 캐릭터를 꺼도 유지 */
+/** 움직임 자료는 없어도 됨. 없으면 숨만 쉬고, 10분 뒤에 다시 물음 (물을 때마다 그림이 늦게 나옴) */
+const noRig = new Map();
+const privateRig = (path) =>
+  Date.now() - (noRig.get(path) || 0) < 10 * 60 * 1000
+    ? null
+    : privateImage(path).catch(() => {
+        noRig.set(path, Date.now());
+        return null;
+      });
+
+let figureKey = '';
+let figureWho = '';
+let figureAsk = 0;
+/** 새 사람이 들어오는 쪽. 목록 아래로 가면 1 */
+let side = 1;
+/** 고른 앱의 캐릭터를 세움. 빠르게 넘기면 마지막 앱만 남김 */
+async function paintFigure(app, pose) {
+  const src = mddOn() ? mascotSource(app, pose) : null;
+  const key = src ? src.private || src.url : '';
+  if (key === figureKey) return;
+  figureKey = key;
+  const ask = ++figureAsk;
+  const same = !!app && figureWho === app.id;
+  figureWho = src ? app.id : '';
+  if (!src) return stage.figure(null);
+  const rig = rigSource(src);
+  let from = { image: src.url, rig: rig.url };
+  if (src.private) {
+    if (!same) stage.figure({ who: app.id });
+    try {
+      const [image, data] = await Promise.all([privateImage(src.private), privateRig(rig.private)]);
+      from = { image, rig: data };
+    } catch {
+      if (ask === figureAsk) stage.figure(null);
+      return;
+    }
+    if (ask !== figureAsk) return;
+  }
+  stage.figure({ ...from, key, who: app.id, side });
+}
+
+function applyMdd() {
+  root.dataset.mdd = mddOn() ? 'on' : 'off';
+}
+/* 대표색은 앱 정체라 캐릭터를 꺼도 유지. 설정 화면은 런처 색 */
 function applyAccent(app) {
-  const art = (app && app.art) || {};
   const accent = accentOf(app);
-  const root = document.documentElement.style;
   if (accent) {
-    root.setProperty('--acc', accent);
-    root.setProperty('--acc-ink', art.accent_ink || '#ffffff');
+    root.style.setProperty('--acc', accent);
+    root.style.setProperty('--acc-ink', app.art.accent_ink || '#ffffff');
   } else {
-    root.removeProperty('--acc');
-    root.removeProperty('--acc-ink');
+    root.style.removeProperty('--acc');
+    root.style.removeProperty('--acc-ink');
   }
 }
 function paintSay(app, state, st) {
-  const line = mddOn() ? castLine(app, state, sayTurn, st) : '';
-  sayEl.hidden = !line;
-  if (!line) {
-    sayKey = '';
-    return;
-  }
-  const key = app.id + ':' + state + ':' + sayTurn + ':' + line;
+  const line = app && mddOn() ? castLine(app, state, sayTurn, st) : '';
+  const key = line && app.id + ':' + state + ':' + sayTurn + ':' + line;
   if (key === sayKey) return;
   sayKey = key;
-  sayEl.innerHTML = '<b>' + esc(app.art.cast.name) + '</b><span>' + esc(line) + '</span>';
+  stage.say(line && app.art.cast.name, line);
 }
 /** 로고 주소. 비공개 그림은 받은 뒤 다시 그림 */
-const logoPending = new Set();
+const logos = new Map();
 function logoUrl(app) {
   const src = logoSource(app);
   if (!src) return '';
   if (src.url) return src.url;
-  if (privateImages.has(src.private)) return privateImages.get(src.private);
-  if (!logoPending.has(src.private)) {
-    logoPending.add(src.private);
-    void invoke('private_image', { path: src.private })
-      .then((url) => {
-        privateImages.set(src.private, url);
-        paintList();
-      })
-      .catch(() => {});
+  if (!logos.has(src.private)) {
+    logos.set(src.private, '');
+    privateImage(src.private).then(
+      (url) => {
+        logos.set(src.private, url);
+        paint();
+      },
+      () => {},
+    );
   }
-  return '';
-}
-async function paintMascot(app, state) {
-  const src = mascotSource(app, state);
-  const key = src ? src.private || src.url : '';
-  if (key === mascotKey) return;
-  mascotKey = key;
-  const turn = ++mascotTurn;
-  if (!src) {
-    setFigure(false);
-    return;
-  }
-  let url = src.url;
-  if (src.private) {
-    url = privateImages.get(key);
-    if (!url) {
-      try {
-        url = await invoke('private_image', { path: key });
-        privateImages.set(key, url);
-      } catch {
-        if (turn === mascotTurn) setFigure(false);
-        return;
-      }
-    }
-    if (turn !== mascotTurn) return;
-  }
-  showMascot(url, turn);
+  return logos.get(src.private);
 }
 
+/** 앱 로고 모양의 별자리. 쓴 시간만큼 별이 켜짐. 시간을 안 재는 웹 앱은 다 켜 둠 */
+let emblemAsk = 0;
+function paintEmblem(app) {
+  const ask = ++emblemAsk;
+  const sec = app && app.kind === 'web' ? Infinity : (app && appPref(prefs, app.id).total) || 0;
+  void stage.emblem(app ? logoUrl(app) : '', sec / 3600).then(() => {
+    if (ask !== emblemAsk) return;
+    const text = starText(sec);
+    stage.star(text);
+    const played = actsEl.querySelector('[data-total]');
+    if (played) played.title = text;
+  });
+}
+function starText(sec) {
+  const n = stage.stars();
+  if (!n || sec === Infinity) return '';
+  const next = nextStar(sec, n);
+  return next ? '쓴 시간만큼 켜지는 별 ' + litStars(sec / 3600, n) + ' / ' + n + '. 다음 별까지 ' + fmtDuration(Math.max(60, next)) : '별 ' + n + '개를 다 켬';
+}
+
+/* ---------- 본문 ---------- */
+
 let menuOpen = false;
+const sizeText = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + 'GB' : Math.round(n / 1024 ** 2) + 'MB');
+const fmtLeft = (sec) => (!isFinite(sec) || sec < 0 ? '-' : sec < 60 ? Math.ceil(sec) + '초' : sec < 3600 ? Math.ceil(sec / 60) + '분' : (sec / 3600).toFixed(1) + '시간');
+const FORMAT_TEXT = { nsis: '설치 프로그램', zip: '압축 (런처 폴더)', local: '이 PC 작업 폴더' };
+/** 받는 동안의 기록 칸. [이름, 값] */
+function progressOf(job) {
+  const out = [['받는 중', job.total ? sizeText(job.got || 0) + ' / ' + sizeText(job.total) : pctOf(job) + '%']];
+  if (job.speed > 0) out.push(['속도', sizeText(job.speed) + '/s']);
+  if (job.speed > 0 && job.total) out.push(['남음', fmtLeft((job.total - (job.got || 0)) / job.speed)]);
+  return out;
+}
 /** 받는 중 숫자만 바꿈. 단추는 그대로 둬서 누르는 사이 사라지지 않게 */
 function paintProgress(job) {
   const bar = actsEl.querySelector('.top i');
   if (bar) bar.style.width = pctOf(job) + '%';
   const small = actsEl.querySelector('.start small');
   if (small) small.textContent = small.textContent.replace(/\d+%$/, pctOf(job) + '%');
-  const kv = actsEl.querySelectorAll('.stats .kv b');
-  const vals = [job.total ? sizeText(job.got || 0) + ' / ' + sizeText(job.total) : pctOf(job) + '%'];
-  if (job.speed > 0) vals.push(sizeText(job.speed) + '/s');
-  if (job.speed > 0 && job.total) vals.push(fmtLeft((job.total - (job.got || 0)) / job.speed));
+  const kv = actsEl.querySelectorAll('.kv b');
+  const vals = progressOf(job);
   if (kv.length !== vals.length) return paintMain();
-  kv.forEach((b, i) => (b.textContent = vals[i]));
-}
-const relTab = new Map();
-const fmtLeft = (sec) => (!isFinite(sec) || sec < 0 ? '-' : sec < 60 ? Math.ceil(sec) + '초' : sec < 3600 ? Math.ceil(sec / 60) + '분' : (sec / 3600).toFixed(1) + '시간');
-const FORMAT_TEXT = { nsis: '설치 프로그램', zip: '압축 (런처 폴더)', local: '이 PC 작업 폴더' };
-
-/** 아래 칸. 탭: 릴리스, 정보, 빌드 (노트북 빌드 고르기가 있는 앱만, 속성 창을 엶). 정보는 캐릭터 앞에서 멈추려고 탭 안 (V1) */
-function paintRel(app, st, pref, played, last) {
-  if (app.kind === 'web' || app.soon) {
-    relEl.hidden = true;
-    return;
-  }
-  relEl.hidden = false;
-  const tabs = [];
-  if (st.latest) tabs.push(['notes', '릴리스']);
-  tabs.push(['info', '정보']);
-  let tab = relTab.get(app.id) || tabs[0][0];
-  if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
-  let body = '';
-  if (tab === 'notes') {
-    const day = st.pub_date ? String(st.pub_date).slice(5, 10).replace('-', '.') : '';
-    body = '<div class="row"><span>' + esc(app.name + ' v' + st.latest) + '</span><span>' + esc(day) + '</span></div>' +
-      (st.notes ? '<div class="notes">' + esc(st.notes) + '</div>' : '') +
-      (st.page ? '<button type="button" class="more" data-page="' + esc(st.page) + '">전체 보기</button>' : '');
-  } else {
-    const rows = [];
-    if (fmt(app) !== 'local') {
-      rows.push(['내 버전', st.installed ? st.version || '-' : '설치 안 됨']);
-      rows.push(['최신', st.latest || '-']);
-      rows.push(['빌드', pref.build ? '노트북 빌드 (고정)' : '기본 (최신 릴리스)']);
-      if (st.prev) rows.push(['되돌릴 판', st.prev]);
-      rows.push(['자동 업데이트', MODES[modeOf(prefs, app.id)] || '-']);
-    }
-    rows.push(['형식', FORMAT_TEXT[fmt(app)] || fmt(app)]);
-    if (last) rows.push(['마지막 실행', last]);
-    if (played) rows.push(['실행 시간', played]);
-    body = '<dl>' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>';
-  }
-  /* 빌드 고르기는 탭이 아니라 속성 창을 여는 동작 */
-  const pick = app.builds === 'laptop' && st.installed ? '<button type="button" class="tablink" data-builds>빌드 고르기 &#8599;</button>' : '';
-  relEl.innerHTML = '<div class="tabs" role="tablist">' + tabs.map(([k, label]) => '<button type="button" role="tab" data-tab="' + k + '"' + (k === tab ? ' class="on" aria-selected="true"' : '') + '>' + label + '</button>').join('') + pick + '</div><div class="body">' + body + '</div>';
+  kv.forEach((b, i) => (b.textContent = vals[i][1]));
 }
 
-/** 토스트는 플레이 바 바로 위, 같은 폭. 설정 화면이 덮였으면 오른쪽 위 */
+/** 이름 옆의 판. 새 판이 있으면 지금 판에서 새 판으로 */
+function versionOf(app, st, channel) {
+  if (app.kind === 'web' || app.soon || fmt(app) === 'local') return '';
+  const [tip, html] =
+    channel === 'dev' ? ['개발판', esc(st.dev_version || '작업 폴더')]
+    : !st.installed ? ['최신', esc(st.latest || '')]
+    : st.pinned ? ['노트북 빌드에 고정', esc(st.version || '') + ' 노트북 빌드']
+    : hasUpdate(st) ? ['내 버전 ' + st.version + ', 최신 ' + st.latest, esc(st.version) + icon('arrow-right') + '<b>' + esc(st.latest) + '</b>']
+    : ['내 버전', esc(st.version || '')];
+  return html && '<span class="vers" title="' + esc(tip) + '">' + html + '</span>';
+}
+
+/** 플레이 바 아래 칸. 최신 판의 날짜와 바뀐 점. 고정한 노트북 빌드는 릴리스 글이 없음 */
+function paintRel(app, st) {
+  relEl.hidden = app.kind === 'web' || !!app.soon || !st.latest;
+  if (relEl.hidden) return;
+  const notes = st.pinned ? [] : notesOf(st.notes, st.latest);
+  const kinds = notes.some((n) => n.kind);
+  put(
+    relEl,
+    '<header><b>' + esc(st.latest) + '</b><span>' + esc(st.pub_date && !st.pinned ? String(st.pub_date).slice(0, 10).replaceAll('-', '.') : '') + '</span><span class="gap"></span>' +
+      (app.builds === 'laptop' && st.installed ? '<button type="button" data-builds="1">빌드 고르기</button>' : '') +
+      (st.page && !st.pinned ? '<button type="button" data-page="' + esc(st.page) + '">전체 보기' + icon('external-link') + '</button>' : '') +
+      '</header>' +
+      (notes.length ? '<ul>' + notes.map((n) => '<li>' + (kinds ? '<em>' + esc(n.kind) + '</em>' : '') + '<span>' + esc(n.text) + '</span></li>').join('') + '</ul>' : ''),
+  );
+}
+
+/** 토스트는 플레이 바 바로 위, 같은 폭. 머리글에 오류 글이 있으면 복사 단추를 안 가리게 그 위. 설정 화면이 덮였으면 왼쪽 아래 */
 function placeToasts() {
-  const box = $('toasts');
-  const stage = $('stage');
-  if (stage.classList.contains('settings')) {
-    box.style.left = '';
-    box.style.right = '56px';
-    box.style.width = '440px';
-    box.style.top = '84px';
-    box.style.bottom = 'auto';
-    return;
-  }
   const main = $('main');
-  box.style.right = 'auto';
-  const h1 = headEl.querySelector('h1');
-  /* h1 과 플레이 바의 offsetTop 은 둘 다 .main 기준 */
-  box.style.top = h1 ? main.offsetTop + h1.offsetTop + h1.offsetHeight + 6 + 'px' : 'auto';
-  box.style.left = main.offsetLeft + 'px';
-  box.style.width = main.offsetWidth + 'px';
-  box.style.bottom = stage.offsetHeight - (main.offsetTop + actsEl.offsetTop) + 8 + 'px';
+  const full = settingsOpen();
+  const all = $('stage').offsetHeight;
+  Object.assign(toastsEl.style, {
+    left: (full ? 56 : main.offsetLeft) + 'px',
+    width: (full ? 460 : main.offsetWidth) + 'px',
+    bottom: (full ? 48 : Math.min(all - main.offsetTop - (headEl.querySelector('.err') ? headEl.offsetTop - 6 : slabEl.offsetTop - 8), all - 150)) + 'px',
+  });
 }
-new ResizeObserver(() => placeToasts()).observe($('main'));
+new ResizeObserver(placeToasts).observe($('main'));
+new ResizeObserver(placeToasts).observe(headEl);
+
+/** 큰 단추. act 가 없으면 눌리지 않음 */
+const startButton = (act, pic, word, small = '', cls = '') =>
+  '<button type="button" class="start' + (cls && ' ' + cls) + '"' + (act ? ' data-act="' + act + '"' : ' disabled') + '>' + icon(pic) + '<span>' + esc(word) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span></button>';
+const menuItem = (act, pic, word) => '<button type="button" data-act="' + act + '">' + icon(pic) + esc(word) + '</button>';
+const toolButton = (act, pic, word) => '<button type="button" class="ib" data-act="' + act + '" title="' + word + '" aria-label="' + word + '">' + icon(pic) + '</button>';
 
 function paintMain() {
-  const app = apps.find((a) => a.id === current);
-  const castNow = castState(app, app && status.get(app.id), app && busy.get(app.id), app && fresh.get(app.id));
-  void paintMascot(app, app && poke && poke.id === app.id ? poke.pose : castNow);
-  applyAccent(app);
-  paintSay(app, castNow, app && status.get(app.id));
+  const app = picked();
+  const st = (app && status.get(app.id)) || {};
+  const job = app && busy.get(app.id);
+  /* 설정 화면에는 관리인이 서 있음 */
+  if (!settingsOpen()) {
+    const state = castState(app, app && status.get(app.id), job, app && fresh.get(app.id));
+    applyAccent(app);
+    void paintFigure(app, poke && app && poke.id === app.id ? poke.pose : state);
+    paintSay(app, state, st);
+  }
+  paintEmblem(app);
+  slabEl.hidden = !app;
+  /* 웹 앱은 판을 내용 폭만큼만 */
+  slabEl.classList.toggle('bare', !!app && app.kind === 'web');
   if (!app) {
-    headEl.innerHTML = '';
-    actsEl.innerHTML = '';
-    relEl.hidden = true;
+    put(headEl, lost ? '<h1>목록을 못 받음</h1><p>' + esc(lost) + '</p><button type="button" class="retry" data-retry="1">다시 받기</button>' : '');
     return;
   }
-  const bg = 'url(img/' + encodeURIComponent((app.art && app.art.bg) || 'sky-village') + '.webp)';
-  heroEl.style.backgroundImage = bg;
-  const st = status.get(app.id) || {};
   const pref = appPref(prefs, app.id);
   const played = fmtDuration(pref.total);
   const last = fmtAgo(pref.last, Date.now());
-  const pin = pref.build;
   /* 설치판과 개발판 (작업 폴더의 소스, 2026-12-20). 개발판이 이 PC 에 있을 때만 고름 */
   const channel = channelOf(app, st);
-  /* 제목 아래 한 줄: 버전 (Steam 의 기록 줄 자리는 플레이 바로) */
-  const ver = [];
-  if (app.kind !== 'web' && !app.soon) {
-    if (fmt(app) === 'local') ver.push(['위치', st.installed ? '이 PC' : '이 PC 에 없음']);
-    else if (channel === 'dev') ver.push(['개발판', st.dev_version || '작업 폴더']);
-    else {
-      ver.push(['내 버전', st.installed ? st.version || '-' : '설치 안 됨']);
-      if (!pin) ver.push(['최신', st.latest || (st.error ? '못 읽음' : '-')]);
-      else ver.push(['빌드', '노트북 빌드 고정']);
-    }
-  }
-  headEl.innerHTML =
-    '<h1>' + esc(app.name) + '</h1><p>' + esc(app.summary) + '</p>' +
-    (ver.length ? '<p class="ver">' + ver.map(([k, v]) => '<span>' + esc(k) + '<b>' + esc(v) + '</b></span>').join('') + '</p>' : '') +
-    /* 오류 글은 긁을 수 있고 버튼으로 복사. 전에는 화면 캡처로만 전달 가능 (사용자 2026-11-21) */
-    (st.error
-      ? '<p class="err"><span class="err-text">' + esc(st.error) + '</span> <button type="button" class="err-copy" data-copy="' +
-        esc(app.name + ' ' + (st.version || '-') + ' -> ' + (st.latest || '-') + ' | ' + st.error) + '">복사</button></p>'
-      : '');
-
-  paintRel(app, st, pref, played, last);
+  put(
+    headEl,
+    '<h1>' + esc(app.name) + versionOf(app, st, channel) + '</h1><p>' + esc(app.summary) + '</p>' +
+      /* 오류 글은 긁을 수 있고 버튼으로 복사. 전에는 화면 캡처로만 전달 가능 (사용자 2026-11-21) */
+      (st.error
+        ? '<p class="err"><span title="' + esc(st.error) + '">' + esc(st.error) + '</span><button type="button" class="ib" title="오류 글 복사" aria-label="오류 글 복사" data-copy="' +
+          esc(app.name + ' ' + (st.version || '-') + ' -> ' + (st.latest || '-') + ' | ' + st.error) + '">' + icon('copy') + '</button></p>'
+        : ''),
+  );
+  paintRel(app, st);
 
   const sub = [];
   const tools = [];
   const notes = [];
   let start = '';
-  const job = busy.get(app.id);
   const waiting = isQueued(app.id);
   const mode = modeOf(prefs, app.id);
   if (app.soon) notes.push('아직 받을 수 있는 판이 없습니다.');
-  else if (app.kind === 'web') start = '<button type="button" class="start" data-act="open">브라우저로 열기</button>';
+  else if (app.kind === 'web') start = startButton('open', 'external-link', '브라우저로 열기');
+  else if (!status.has(app.id)) notes.push('상태 확인 중');
+  else if (starting.has(app.id) && !st.running && !st.dev_running) start = startButton('', 'hourglass', '켜는 중');
   else if (fmt(app) === 'local') {
     const remote = remoteOf(app);
     if (st.installed) {
-      start = '<button type="button" class="start' + (st.running ? ' running' : '') + '" data-act="launch">' + (st.running ? '브라우저로 열기<small>실행 중</small>' : '이 PC 에서 실행') + '</button>';
+      start = st.running ? startButton('launch', 'external-link', '브라우저로 열기', '실행 중', 'running') : startButton('launch', 'play', '이 PC 에서 실행');
       if (st.running && app.local && Array.isArray(app.local.stop)) {
         /* 진행 중인 작업이 끊길 수 있어 두 번 누름 */
-        sub.push(localStopArmed === app.id ? '<button type="button" data-act="stop">한 번 더 누르면 서버 끄기</button>' : '<button type="button" data-act="stop-arm">서버 끄기</button>');
+        sub.push(localStopArmed === app.id ? menuItem('stop', 'square', '한 번 더 누르면 서버 끄기') : menuItem('stop-arm', 'square', '서버 끄기'));
       }
-      if (remote) sub.push('<button type="button" data-act="remote">원격으로 열기</button>');
+      if (remote) sub.push(menuItem('remote', 'globe', '원격으로 열기'));
     } else if (remote) {
-      start = '<button type="button" class="start" data-act="remote">원격으로 열기<small>로그인 필요</small></button>';
+      start = startButton('remote', 'globe', '원격으로 열기', '로그인 필요');
     } else {
       notes.push('이 PC 의 작업 폴더에 없습니다. 설정에서 작업 폴더를 바꿀 수 있습니다.');
     }
@@ -400,69 +446,76 @@ function paintMain() {
     const word = job.phase === 'uninstall' ? '제거' : job.auto ? '자동 업데이트' : st.installed ? '업데이트' : '설치';
     /* 받는 동안 큰 버튼은 일시정지, 취소는 오른쪽 작은 단추. 설치 프로그램이 돌기 시작하면 못 멈춤 */
     if (job.phase === 'download') {
-      start = '<button type="button" class="start" data-act="pause">일시정지<small>' + esc(word + ' ' + pctOf(job) + '%') + '</small></button>';
-      tools.push('<button type="button" class="tool" data-act="cancel" title="취소" aria-label="취소">&#10005;</button>');
-    } else start = '<button type="button" class="start" disabled>' + esc(word) + '<small>' + esc(phaseText(job)) + '</small></button>';
+      start = startButton('pause', 'pause', '일시정지', word + ' ' + pctOf(job) + '%');
+      tools.push(toolButton('cancel', 'x', '취소'));
+    } else start = startButton('', 'hourglass', word, phaseText(job));
   } else if (waiting) {
-    start = '<button type="button" class="start" disabled>대기 중</button>';
-    sub.push('<button type="button" data-act="dequeue">빼기</button>');
+    start = startButton('', 'hourglass', '대기 중');
+    tools.push(toolButton('dequeue', 'x', '대기에서 빼기'));
   } else if (channel === 'dev') {
     /* 개발판: 작업 폴더에서 빌드 후 실행. 설치판이 켜져 있으면 런처가 먼저 끔 (포트와 기억 폴더가 같음) */
     start = st.dev_running
-      ? '<button type="button" class="start running" data-act="stop-dev">끄기<small>개발판 실행 중</small></button>'
-      : '<button type="button" class="start" data-act="launch-dev">실행<small>' + (st.running ? '설치판을 끄고 개발판' : '개발판, 빌드 후') + '</small></button>';
+      ? startButton('stop-dev', 'square', '끄기', '개발판 실행 중', 'running')
+      : startButton('launch-dev', 'play', '실행', st.running ? '설치판을 끄고 개발판' : '개발판, 빌드 후');
   } else if (st.running) {
     /* 실행 중이면 Steam 처럼 끄기가 주 버튼. 떠 있는 동안 파일을 못 바꾸니 업데이트, 제거는 막음 */
-    start = '<button type="button" class="start running" data-act="stop">끄기<small>실행 중</small></button>';
+    start = startButton('stop', 'square', '끄기', '실행 중', 'running');
     /* 캐릭터가 대사로 말하면 안내를 또 쓰지 않음 */
-    if (hasUpdate(st) && sayEl.hidden) notes.push('끄면 ' + esc(st.latest) + ' 받음');
+    if (hasUpdate(st) && ($('say').hidden || root.dataset.figure !== 'on')) notes.push('끄면 ' + st.latest + ' 받음');
   } else if (st.download && isPaused(prefs, app.id, st.latest)) {
-    start = '<button type="button" class="start" data-act="install">이어 받기<small>' + esc(pausedText(app.id)) + '</small></button>';
-    sub.push('<button type="button" data-act="discard">받은 것 버리기</button>');
-    if (st.installed) sub.push('<button type="button" data-act="launch">업데이트 없이 실행</button>');
+    start = startButton('install', 'download', '이어 받기', pausedText(app.id));
+    sub.push(menuItem('discard', 'trash-2', '받은 것 버리기'));
+    if (st.installed) sub.push(menuItem('launch', 'play', '업데이트 없이 실행'));
   } else if (!st.installed && st.download) {
-    start = '<button type="button" class="start" data-act="install">설치</button>';
+    start = startButton('install', 'download', '설치');
   } else if (hasUpdate(st) && st.download && mode === 'launch') {
-    start = '<button type="button" class="start" data-act="update-launch">실행<small>먼저 ' + esc(st.latest) + ' 받음</small></button>';
-    sub.push('<button type="button" data-act="launch">업데이트 없이 실행</button>');
+    start = startButton('update-launch', 'play', '실행', '먼저 ' + st.latest + ' 받음');
+    sub.push(menuItem('launch', 'play', '업데이트 없이 실행'));
   } else if (hasUpdate(st) && st.download) {
-    start = '<button type="button" class="start" data-act="install">업데이트<small>' + esc(st.version) + ' → ' + esc(st.latest) + '</small></button>';
-    sub.push('<button type="button" data-act="launch">업데이트 없이 실행</button>');
+    start = startButton('install', 'download', '업데이트');
+    sub.push(menuItem('launch', 'play', '업데이트 없이 실행'));
   } else if (st.installed) {
-    start = '<button type="button" class="start" data-act="launch">실행</button>';
+    start = startButton('launch', 'play', '실행');
   }
   if (channel === 'release' && st.dev_running && !st.running) notes.push('개발판이 켜져 있음. 실행하면 개발판을 끔');
   if (st.dev_available && !job) {
     tools.push(
       '<div class="chan" role="group" aria-label="실행할 판">' +
         [['release', '설치판'], ['dev', '개발판']]
-          .map(([k, label]) => '<button type="button" data-act="ch-' + k + '" aria-pressed="' + (channel === k) + '"' + (channel === k ? ' class="on"' : '') + '>' + label + '</button>')
+          .map(([k, label]) => '<button type="button" data-act="ch-' + k + '" aria-pressed="' + (channel === k) + '">' + label + '</button>')
           .join('') +
         '</div>',
     );
   }
-  if (st.installed && !job && !app.soon && app.kind !== 'web') sub.push('<button type="button" data-act="props">속성</button>');
-  const why = blocked[app.id] && blocked[app.id] !== 'paused' && !job && !waiting ? BLOCK_TEXT[blocked[app.id]] : '';
-  if (why && !st.running) notes.push(esc(why));
-  /* 가운데: 받는 중이면 진행, 아니면 기록 */
-  const kv = (k, v) => '<div class="kv">' + esc(k) + '<b>' + esc(v) + '</b></div>';
-  let stats = '';
-  if (job && job.phase === 'download') {
-    stats += kv('받는 중', job.total ? sizeText(job.got || 0) + ' / ' + sizeText(job.total) : pctOf(job) + '%');
-    if (job.speed > 0) stats += kv('속도', sizeText(job.speed) + '/s');
-    if (job.speed > 0 && job.total) stats += kv('남음', fmtLeft((job.total - (job.got || 0)) / job.speed));
-  } else if (!job) {
-    if (last) stats += kv('마지막 실행', last);
-    if (played) stats += kv('실행 시간', played);
-  }
-  stats += notes.map((n) => '<p class="note">' + n + '</p>').join('');
-  const more = sub.length
-    ? '<span class="morewrap"><button type="button" class="tool" data-menu title="더 보기" aria-label="더 보기" aria-expanded="' + menuOpen + '">&#8943;</button>' + (menuOpen ? '<div class="menu" role="menu">' + sub.join('') + '</div>' : '') + '</span>'
-    : '';
   if (!sub.length) menuOpen = false;
-  const top = job ? '<div class="top"><i style="width:' + pctOf(job) + '%"></i></div>' : '';
-  actsEl.innerHTML = top + start + '<div class="stats">' + stats + '</div>' + tools.join('') + more;
-  placeToasts();
+  else {
+    tools.push(
+      '<div class="more"><button type="button" class="ib" data-menu="1" title="더 보기" aria-label="더 보기" aria-haspopup="true" aria-expanded="' + menuOpen + '">' + icon('ellipsis') + '</button>' +
+        (menuOpen ? '<div class="menu">' + sub.join('') + '</div>' : '') + '</div>',
+    );
+  }
+  if (st.installed && !job) tools.push(toolButton('props', 'settings', '속성'));
+  const why = blocked[app.id] && blocked[app.id] !== 'paused' && !job && !waiting ? whyText(app.id) : '';
+  if (why && !st.running) notes.push(why);
+  /* 가운데: 받는 중이면 진행, 아니면 기록 */
+  const kv = [];
+  if (job && job.phase === 'download') kv.push(...progressOf(job));
+  else if (!job) {
+    if (last) kv.push(['마지막 실행', last]);
+    if (played) kv.push(['실행 시간', played, ' data-total']);
+  }
+  put(
+    actsEl,
+    (job ? '<div class="top"><i style="width:' + pctOf(job) + '%"></i></div>' : '') + start +
+      '<div class="stats">' +
+      kv.map(([k, v, mark = '']) => '<div class="kv"' + mark + '>' + esc(k) + '<b>' + esc(v) + '</b></div>').join('') +
+      notes.map((n) => '<p class="note">' + esc(n) + '</p>').join('') +
+      '</div><div class="tools">' + tools.join('') + '</div>',
+  );
+  /* 아래 자리가 모자라면 메뉴를 위로 */
+  const menu = actsEl.querySelector('.menu');
+  if (menu) menu.classList.toggle('up', menu.getBoundingClientRect().bottom > window.innerHeight - 40);
+  stage.seat();
 }
 
 /** 트레이 실행 목록. 바뀔 때만 메뉴를 다시 만듦 */
@@ -482,24 +535,65 @@ function paint() {
   if (!$('dl').hidden) paintDownloads();
 }
 
+/** 앱을 고름. 하늘이 그 앱 쪽으로 돌고, 이름과 판이 뒤따라 들어옴 */
+function choose(id) {
+  if (id === current) return;
+  const at = (x) => apps.findIndex((a) => a.id === x);
+  side = at(id) >= at(current) ? 1 : -1;
+  current = id;
+  menuOpen = false;
+  poke = null;
+  sayTurn = 0;
+  prefs.current = id;
+  savePrefs();
+  stage.turn(at(id));
+  paint();
+  listEl.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  if (!stage.moves()) return;
+  [headEl, slabEl].forEach((el, i) =>
+    el.animate([{ opacity: 0, transform: 'translateY(' + side * 12 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: i * 45, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' }),
+  );
+}
+
+/* ---------- 목록 받기 ---------- */
+
+/** 노트북 빌드를 고른 동안은 최신 릴리스로 덮지 않음 (Steam 베타 고정). 기본으로 돌리면 풀림 */
+function pinned(app, st) {
+  const pin = appPref(prefs, app.id).build;
+  return pin && st.installed ? { ...st, pinned: pin, latest: st.version } : st;
+}
+
+/** 상태를 물은 차례와, 앱마다 마지막으로 믿은 차례. 새 판이 깔리기 전에 물은 답과 먼저 물었는데 늦게 온 답은 버림 */
+let asks = 0;
+const heard = new Map();
+
 async function refreshStatus(app) {
   if (app.soon || app.kind === 'web') return;
+  const ask = ++asks;
+  const late = () => ask < (heard.get(app.id) || 0);
   try {
-    const st = await invoke('app_status', { app });
-    /* 노트북 빌드를 고른 동안은 최신 릴리스로 덮지 않음 (Steam 베타 고정). 기본으로 돌리면 풀림 */
-    const pin = appPref(prefs, app.id).build;
-    if (pin && st.installed) {
-      st.pinned = pin;
-      st.latest = st.version;
-    }
+    const st = pinned(app, await invoke('app_status', { app }));
+    if (late()) return;
+    heard.set(app.id, ask);
+    /* 끄는 동안에는 단추가 되돌아오지 않게 */
+    const was = stopping.has(app.id) && status.get(app.id);
+    if (was) Object.assign(st, { running: was.running, dev_running: was.dev_running });
     status.set(app.id, st);
   } catch (e) {
-    status.set(app.id, { error: String(e) });
+    if (!late()) status.set(app.id, { error: String(e) });
   }
 }
 
+/** 목록이나 최신 판을 받는 동안 새로고침 아이콘이 돎 */
+let fetching = 0;
+function fetchingNow(step) {
+  fetching += step;
+  $('reload').toggleAttribute('data-busy', fetching > 0);
+}
 async function checkAll() {
+  fetchingNow(1);
   await Promise.all(apps.map(refreshStatus));
+  fetchingNow(-1);
   lastCheck = Date.now();
   planAuto();
   paint();
@@ -522,22 +616,62 @@ function adoptPreviousPrefs(list) {
   if (moved) savePrefs();
 }
 
+/* 마지막으로 받은 목록. 켜자마자 보이고, 인터넷이 없어도 깔린 앱을 켤 수 있음 */
+const KEEP = 'karmo-launcher:list';
+const lastList = {
+  read() {
+    try {
+      const m = JSON.parse(localStorage.getItem(KEEP));
+      return m && Array.isArray(m.apps) ? m : null;
+    } catch {
+      return null;
+    }
+  },
+  write(m) {
+    try {
+      localStorage.setItem(KEEP, JSON.stringify({ apps: m.apps, launcher: m.launcher }));
+    } catch {
+      /* 저장 못 해도 이번 화면은 그대로 */
+    }
+  },
+};
+let lost = '';
+/** 비공개 목록만 못 받은 이유 */
+let half = '';
+function adopt(m) {
+  apps = Array.isArray(m.apps) ? m.apps : [];
+  adoptPreviousPrefs(apps);
+  launcherCast = (m.launcher && m.launcher.cast) || null;
+  if (!picked()) current = (apps.find((a) => a.id === prefs.current) || apps[0] || { id: null }).id;
+  stage.turn(Math.max(0, apps.findIndex((a) => a.id === current)));
+}
 async function load() {
+  const old = lastList.read();
+  if (old && !apps.length) {
+    adopt(old);
+    paint();
+  }
+  lost = half = '';
   msgEl.textContent = '목록 받는 중';
+  fetchingNow(1);
   try {
     const m = await invoke('fetch_manifest');
-    apps = Array.isArray(m.apps) ? m.apps : [];
-    adoptPreviousPrefs(apps);
-    launcherCast = (m.launcher && m.launcher.cast) || null;
-    msgEl.textContent = m.private && m.private.state === 'error' ? '비공개 목록을 못 받음: ' + m.private.error : '';
+    const failed = m.private && m.private.state === 'error';
+    /* 비공개 목록만 못 받았으면 지난 것을 그대로 */
+    if (failed && old) m.apps = [...m.apps, ...old.apps.filter((a) => a.access === 'private')];
+    adopt(m);
+    lastList.write(m);
+    msgEl.textContent = half = failed ? '비공개 목록을 못 받음: ' + m.private.error : '';
   } catch (e) {
-    msgEl.textContent = '목록을 못 받음: ' + e;
-    apps = [];
+    lost = friendly(e);
+    msgEl.textContent = '';
+    if (apps.length) toast('목록을 못 받아 지난 목록을 보임: ' + lost, 'err');
   }
-  if (!current && apps[0]) current = apps[0].id;
+  fetchingNow(-1);
   paint();
   await checkAll();
 }
+headEl.addEventListener('click', (e) => e.target.closest('[data-retry]') && void load());
 
 /* ---------- PC 간 설정 맞추기. 즐겨찾기와 앱별 업데이트 방식만, 기기 현황은 Dash 몫 ---------- */
 
@@ -605,7 +739,6 @@ function notifyUser(title, body, always = false) {
 }
 
 const PAUSED_TEXT = '일시정지함';
-const sizeText = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + 'GB' : Math.round(n / 1024 ** 2) + 'MB');
 function pausedText(id) {
   const p = (prefs.paused && prefs.paused[id]) || {};
   return p.total ? sizeText(p.got || 0) + ' / ' + sizeText(p.total) : '일시정지';
@@ -622,7 +755,7 @@ async function discardPaused(id) {
   if (app) await invoke('discard_partial', { app }).catch((e) => (msgEl.textContent = String(e)));
   /* 버린 판을 바로 다시 받지 않게 실패와 같은 대기를 줌 */
   const st = status.get(id) || {};
-  failures[id] = { at: Date.now(), count: 1, version: st.latest };
+  failures[id] = { at: Date.now(), count: 1, version: st.latest, canceled: true };
   planAuto();
   paint();
 }
@@ -634,25 +767,40 @@ function pump() {
     const next = queue.shift();
     const app = apps.find((a) => a.id === next.id);
     const st = app && status.get(app.id);
-    if (app && st && st.download && !st.running && !busy.has(app.id)) void runInstall(app, { auto: true });
+    if (app && st && st.download && !st.running && !starting.has(app.id) && !busy.has(app.id)) void runInstall(app, { auto: true });
   }
 }
 
 async function runInstall(app, opts = {}) {
   const st = status.get(app.id) || {};
-  busy.set(app.id, { got: 0, total: 0, phase: 'download', ...opts });
+  const off = stopping.get(app.id);
+  /* 대기 줄에 남으면 이번 판이 깔린 뒤 한 번 더 받음 */
+  const at = queue.findIndex((j) => j.id === app.id);
+  if (at >= 0) queue.splice(at, 1);
+  busy.set(app.id, { got: 0, total: 0, phase: off ? 'stop' : 'download', ...opts });
   paint();
+  if (app.id === current && !opts.auto) {
+    stage.react('nod');
+    stage.glance(actsEl, 1.6);
+  }
   let error = null;
   /* opts.pick: 속성의 빌드 목록에서 고른 노트북 빌드 { url, version, sha256 } */
   const pick = opts.pick;
   const version = pick ? pick.version : st.latest;
   try {
+    if (off) {
+      const stuck = await off;
+      if (stuck) throw stuck;
+      busy.set(app.id, { ...busy.get(app.id), phase: 'download' });
+      paint();
+    }
     await invoke('install_app', pick
       ? { app, url: pick.url, version: pick.version, signature: '', sha256: pick.sha256 }
       : { app, url: st.download, version: st.latest || '', signature: st.signature || '', sha256: st.sha256 || '' });
   } catch (e) {
     error = String(e);
   }
+  const canceled = error === '취소함';
   const lastJob = busy.get(app.id) || {};
   busy.delete(app.id);
   if (error === PAUSED_TEXT) {
@@ -668,15 +816,26 @@ async function runInstall(app, opts = {}) {
   if (error) {
     const old = failures[app.id];
     const count = old && old.version === version ? old.count + 1 : 1;
-    failures[app.id] = { at: Date.now(), count, version };
+    failures[app.id] = { at: Date.now(), count, version, canceled };
     /* 재시도마다 울리지 않게 판마다 첫 실패만 */
-    if (count === 1 && error !== '취소함') notifyUser(app.name + ' 업데이트 실패', error);
-    if (error !== '취소함' && (!opts.auto || count === 1)) toast(app.name + ' ' + (st.installed ? '업데이트' : '설치') + ' 실패: ' + error, 'err');
+    if (count === 1 && !canceled) notifyUser(app.name + ' 업데이트 실패', error);
+    if (!canceled && (!opts.auto || count === 1)) {
+      toast(app.name + ' ' + (st.installed ? '업데이트' : '설치') + ' 실패: ' + error, 'err');
+      if (app.id === current) stage.react('shake');
+    }
   } else {
-    delete failures[app.id];
+    /* 상태를 다시 재는 데는 네트워크가 걸림. 그동안 옛 판으로 보고 또 받지 않게 먼저 바꿈 */
+    heard.set(app.id, ++asks);
+    status.set(app.id, pinned(app, { ...status.get(app.id), installed: true, version, error: null }));
+    /* 재 보니 그대로여도 (PC 를 다시 켜야 바뀌는 앱) 같은 판을 자동으로 또 받지 않음. 바뀐 것을 확인하면 아래에서 지움 */
+    failures[app.id] = { at: Date.now(), count: 0, version, done: true };
     notifyUser(app.name + ' ' + version, opts.auto ? '자동 업데이트 끝' : '설치 끝');
     msgEl.textContent = app.name + ' ' + version + (opts.auto ? ' 자동 업데이트' : ' 설치') + ' 끝';
     toast(msgEl.textContent, 'ok');
+    if (app.id === current) {
+      stage.react('start');
+      stage.react('smile', 1.2);
+    }
     fresh.set(app.id, 'done');
     window.setTimeout(() => {
       fresh.delete(app.id);
@@ -684,19 +843,32 @@ async function runInstall(app, opts = {}) {
     }, 6000);
   }
   await refreshStatus(app);
-  if (error) status.set(app.id, { ...status.get(app.id), error });
-  else if (opts.thenLaunch) await launch(app);
+  if (!error && status.get(app.id)?.version === version) delete failures[app.id];
+  if (error && !canceled) status.set(app.id, { ...status.get(app.id), error });
+  else if (!error && opts.thenLaunch) await launch(app);
   planAuto();
   paint();
 }
 
 async function launch(app, channel = 'release') {
-  const st = status.get(app.id) || {};
+  /* 지난 실패 글은 지움 */
+  const st = { ...status.get(app.id), error: null };
+  status.set(app.id, st);
+  /* 누른 것이 바로 보이게. 창이 뜨거나 START_WAIT_MS 가 지나면 풀림 */
+  if (!st.running) starting.set(app.id, Date.now() + START_WAIT_MS);
+  paintMain();
+  if (app.id === current) {
+    stage.react('nod');
+    stage.react('smile', 0.8);
+  }
   try {
+    await stopping.get(app.id);
     await invoke('launch_app', { app, args: fmt(app) === 'local' || channel === 'dev' ? [] : parseArgs(appPref(prefs, app.id).args), channel });
-    if (fmt(app) !== 'web') setAppPref(app.id, { last: Date.now() });
+    setAppPref(app.id, { last: Date.now() });
   } catch (e) {
+    starting.delete(app.id);
     status.set(app.id, { ...st, error: String(e) });
+    if (app.id === current) stage.react('shake');
     paint();
     return;
   }
@@ -712,18 +884,27 @@ function installNow(id, opts = {}) {
     msgEl.textContent = '런처 업데이트 중. 다시 켜진 뒤에 해 주세요';
     return;
   }
-  const at = queue.findIndex((j) => j.id === id);
-  if (at >= 0) queue.splice(at, 1);
   delete failures[id];
   if (appPref(prefs, id).skip) setAppPref(id, { skip: null });
   void runInstall(app, opts);
 }
 
+const openUrl = (url) => invoke('open_url', { url }).catch((e) => toast('브라우저를 못 엶: ' + e, 'err'));
+/** 브라우저에서 쓰는 앱. 마지막으로 연 때를 남겨 최근 실행 순서에 들게 함 */
+function visit(app, url) {
+  setAppPref(app.id, { last: Date.now() });
+  void openUrl(url);
+  paint();
+  if (app.id !== current) return;
+  stage.react('nod');
+  stage.react('smile', 0.8);
+}
+
 async function act(kind) {
-  const app = apps.find((a) => a.id === current);
+  const app = picked();
   if (!app) return;
   const st = status.get(app.id) || {};
-  if (kind === 'open') return void (await invoke('open_url', { url: app.open }));
+  if (kind === 'open') return visit(app, app.open);
   if (kind === 'launch') return void (await launch(app));
   if (kind === 'launch-dev') return void (await launch(app, 'dev'));
   if (kind === 'ch-release' || kind === 'ch-dev') {
@@ -741,7 +922,7 @@ async function act(kind) {
     }, 4000);
     return;
   }
-  if (kind === 'remote') return void (await invoke('open_url', { url: remoteOf(app) }));
+  if (kind === 'remote') return visit(app, remoteOf(app));
   if (kind === 'install') return installNow(app.id);
   if (kind === 'update-launch') return installNow(app.id, { thenLaunch: true });
   if (kind === 'cancel') return void (await invoke('cancel_install', { id: app.id }));
@@ -751,7 +932,7 @@ async function act(kind) {
   if (kind === 'dequeue') {
     queue.splice(queue.findIndex((j) => j.id === app.id), 1);
     /* 빼 둔 판을 바로 다시 넣지 않게 실패와 같은 대기를 줌 */
-    failures[app.id] = { at: Date.now(), count: 1, version: st.latest };
+    failures[app.id] = { at: Date.now(), count: 1, version: st.latest, canceled: true };
     planAuto();
     return paint();
   }
@@ -760,13 +941,21 @@ async function act(kind) {
     const dev = kind === 'stop-dev';
     /* 누르는 즉시 꺼진 것으로 그림. stop_app 은 꺼진 뒤에 돌아오고, 그때 실제 상태로 다시 잼 (사용자 "끄기가 바로바로") */
     status.set(app.id, dev ? { ...st, dev_running: false } : { ...st, running: false });
+    const wait = invoke('stop_app', { app, channel: dev ? 'dev' : 'release' }).then(
+      () => '',
+      (e) => {
+        status.set(app.id, { ...st, error: String(e) });
+        return String(e);
+      },
+    );
+    stopping.set(app.id, wait);
     paint();
-    try {
-      await invoke('stop_app', { app, channel: dev ? 'dev' : 'release' });
-    } catch (e) {
-      status.set(app.id, { ...st, error: String(e) });
-    }
+    await wait;
+    if (stopping.get(app.id) === wait) stopping.delete(app.id);
     await pollRunning(true);
+    /* 끈 뒤로 미룬 업데이트를 바로 */
+    planAuto();
+    paint();
   }
 }
 
@@ -774,7 +963,15 @@ async function act(kind) {
 
 /* 트레이로 숨겨도 document.hidden 은 false (WebView2 실측). 창 상태를 직접 물음 */
 let shown = true;
-window.setInterval(() => void appWindow.isVisible().then((v) => (shown = v)).catch(() => {}), 2000);
+window.setInterval(async () => {
+  try {
+    shown = (await appWindow.isVisible()) && !(await appWindow.isMinimized());
+    stage.awake({ shown });
+  } catch {
+    /* 다음 차례에 다시 */
+  }
+}, 2000);
+window.addEventListener('focus', () => (shown = true));
 let polling = false;
 let lastPoll = 0;
 let lastSave = 0;
@@ -790,13 +987,16 @@ async function pollRunning(force) {
   lastPoll = now;
   let changed = false;
   let stopped = false;
+  for (const [id, until] of starting) if (now > until) changed = starting.delete(id);
   for (const app of apps) {
     const st = status.get(app.id);
-    if (!st || (!st.installed && !st.dev_available)) continue;
+    if (!st || (!st.installed && !st.dev_available) || stopping.has(app.id)) continue;
     try {
       const both = await invoke('running_status', { app });
+      if (stopping.has(app.id)) continue;
       /* 실행 시간은 어느 판이든. 설치판 상태와 개발판 상태는 따로 */
       const running = both.release || both.dev;
+      if (running && starting.delete(app.id)) changed = true;
       const was = st.running || st.dev_running;
       if (both.dev !== !!st.dev_running) {
         st.dev_running = both.dev;
@@ -822,6 +1022,7 @@ async function pollRunning(force) {
   polling = false;
   if (stopped) planAuto();
   if (changed) paint();
+  stage.awake({ gaming: apps.some((a) => a.kind === 'unity' && status.get(a.id)?.running) });
   if (dirty && (stopped || now - lastSave > 60000)) {
     lastSave = now;
     dirty = false;
@@ -830,88 +1031,176 @@ async function pollRunning(force) {
 }
 window.setInterval(() => void pollRunning(false), 1000);
 window.setInterval(() => void checkAll(), CHECK_EVERY_MS);
-/* 허용 시간대가 열리는 때와 실패 대기가 끝나는 때를 놓치지 않게 (네트워크 없음) */
+/* 허용 시간대가 열리는 때와 실패 대기가 끝나는 때를 놓치지 않게 (네트워크 없음). 실행 시간과 별자리도 이때 자람 */
 window.setInterval(() => {
   planAuto();
-  if (shown) paintList();
+  if (shown) paint();
 }, 60 * 1000);
 
 /* 캐릭터를 누르면 다음 대사와 표정, 반응 (벽람항로 비서함의 터치). 표정은 잠깐만, 대사는 실제 상태를 따름 */
-mascotHitEl.addEventListener('click', () => {
+$('mascotHit').addEventListener('click', () => {
+  if (settingsOpen()) return paintSetSay();
+  const app = picked();
+  if (!app) return;
   sayTurn++;
-  const app = apps.find((a) => a.id === current);
-  if (app) {
-    const shown = poke && poke.id === app.id ? poke.pose : castState(app, status.get(app.id), busy.get(app.id), fresh.get(app.id));
-    poke = { id: app.id, pose: nextPose(app, shown) };
-    window.clearTimeout(pokeTimer);
-    pokeTimer = window.setTimeout(() => {
-      poke = null;
-      paintMain();
-    }, POKE_MS);
-  }
+  const pose = poke && poke.id === app.id ? poke.pose : castState(app, status.get(app.id), busy.get(app.id), fresh.get(app.id));
+  poke = { id: app.id, pose: nextPose(app, pose) };
+  window.clearTimeout(pokeTimer);
+  pokeTimer = window.setTimeout(() => {
+    poke = null;
+    paintMain();
+  }, POKE_MS);
   paintMain();
-  mascotEl.classList.remove('hop', 'enter');
-  void mascotEl.offsetWidth;
-  mascotEl.classList.add('hop');
+  stage.react('start');
+  stage.react('smile', 0.6);
 });
 
-/* ---------- 왼쪽 목록 ---------- */
+/* ---------- 누르기와 키보드 ---------- */
 
+/** 큰 단추가 켜거나 받는 일이면 함. 끄기와 일시정지는 눌러야만 */
+function begin() {
+  const b = actsEl.querySelector('.start[data-act]');
+  if (b && /^(launch|launch-dev|open|remote|install|update-launch)$/.test(b.dataset.act)) void act(b.dataset.act);
+}
+let tapped = { id: '', at: 0 };
 listEl.addEventListener('click', (e) => {
   const b = e.target.closest('[data-id]');
   if (!b) return;
-  current = b.dataset.id;
-  menuOpen = false;
-  paint();
-});
-/* 목록 접기 (아이콘만). 사용자 2026-11-16 "L2 처럼 아이콘만 보이는 모드 토글" */
-function applySide() {
-  const slim = prefs.sideSlim === true;
-  document.documentElement.dataset.side = slim ? 'slim' : 'wide';
-  const tg = $('sideTg');
-  tg.innerHTML = slim ? '&#187;' : '&#171;';
-  tg.title = slim ? '목록 펼치기' : '목록 접기';
-  tg.setAttribute('aria-label', tg.title);
-}
-$('sideTg').addEventListener('click', () => {
-  prefs.sideSlim = prefs.sideSlim !== true;
-  /* 접으면 검색과 필터가 안 보이므로 풀어 둠. 안 그러면 숨은 조건이 앱을 계속 가림 */
-  if (prefs.sideSlim && (view.q || view.filter !== 'all')) {
-    view.q = '';
-    $('q').value = '';
-    view.filter = 'all';
-    $('filters').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.filter === 'all'));
-    paintList();
-  }
-  savePrefs();
-  applySide();
-  placeToasts();
+  const { id } = b.dataset;
+  /* 고른 줄에서 Enter, 아니면 두 번 누르기로 바로 실행 (Steam 라이브러리) */
+  const again = id === current && (e.detail === 0 || (tapped.id === id && Date.now() - tapped.at < 450));
+  tapped = { id: again ? '' : id, at: Date.now() };
+  choose(id);
+  if (again) begin();
 });
 listEl.addEventListener('contextmenu', (e) => {
   const b = e.target.closest('[data-id]');
   if (!b) return;
   e.preventDefault();
-  current = b.dataset.id;
-  paint();
-  const app = apps.find((a) => a.id === current);
+  choose(b.dataset.id);
+  const app = picked();
   if (app && !app.soon && app.kind !== 'web') openProps(app);
 });
+listEl.addEventListener('keydown', (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const rows = [...listEl.querySelectorAll('[data-id]')].map((b) => b.dataset.id);
+  const to = rows[Math.min(rows.length - 1, Math.max(0, rows.indexOf(current) + step))];
+  if (to) choose(to);
+  listEl.querySelector('.on')?.focus();
+});
+
+/* 목록 접기 (아이콘만). 사용자 2026-11-16 "L2 처럼 아이콘만 보이는 모드 토글" */
+function applySide() {
+  const slim = prefs.sideSlim === true;
+  const tg = $('sideTg');
+  put(tg, icon(slim ? 'panel-left-open' : 'panel-left-close'));
+  tg.title = slim ? '목록 펼치기' : '목록 접기';
+  tg.setAttribute('aria-label', tg.title);
+  stage.rail(slim);
+}
+function clearView() {
+  view.q = $('q').value = '';
+  view.filter = 'all';
+  $('viewMenu').querySelector('[name="filter"]').checked = true;
+  $('viewBtn').classList.remove('on');
+  paintList();
+}
+$('sideTg').addEventListener('click', () => {
+  prefs.sideSlim = prefs.sideSlim !== true;
+  /* 접으면 검색과 거르기가 안 보이므로 풀어 둠. 안 그러면 숨은 조건이 앱을 계속 가림 */
+  if (prefs.sideSlim) {
+    showView(false);
+    clearView();
+  }
+  savePrefs();
+  applySide();
+});
+$('q').addEventListener('input', (e) => {
+  view.q = e.target.value;
+  paintList();
+});
+$('q').addEventListener('keydown', (e) => {
+  /* 맨 위 결과로 */
+  const first = listEl.querySelector('[data-id]');
+  if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || !first) return;
+  e.preventDefault();
+  choose(first.dataset.id);
+  listEl.querySelector('.on')?.focus();
+});
+function showView(on) {
+  $('viewMenu').hidden = !on;
+  $('viewBtn').setAttribute('aria-expanded', on);
+}
+$('viewBtn').addEventListener('click', () => showView($('viewMenu').hidden));
+$('viewMenu').addEventListener('change', (e) => {
+  view[e.target.name] = e.target.value;
+  /* 거르는 중이면 단추에 색. 앱이 안 보이는 이유를 알 수 있게 */
+  $('viewBtn').classList.toggle('on', view.filter !== 'all');
+  paintList();
+});
+window.addEventListener('resize', paintList);
+$('reload').addEventListener('click', async () => {
+  if (fetching) return;
+  await load();
+  if (lost) return;
+  /* 아직 릴리스가 없는 앱도 오류로 옴. 깔린 앱만 */
+  const failed = apps.filter((a) => status.get(a.id)?.installed && status.get(a.id).error).map((a) => a.name);
+  if (failed.length) return toast('새 판을 확인 못 함: ' + failed.join(', '), 'err');
+  if (half) return toast(half, 'err');
+  const n = apps.filter((a) => hasUpdate(status.get(a.id))).length;
+  toast(n ? '새 판 ' + n + '개' : '모두 최신', 'ok');
+});
+
+/** 다시 그리지 않고 메뉴만 뗌. 메뉴를 닫으며 누른 단추가 바뀌어 클릭이 사라지지 않게 */
+function closeMenu() {
+  if (!menuOpen) return;
+  menuOpen = false;
+  const more = actsEl.querySelector('.more');
+  if (!more) return;
+  const button = more.querySelector('[data-menu]');
+  button.setAttribute('aria-expanded', 'false');
+  if (more.contains(document.activeElement)) button.focus();
+  more.querySelector('.menu')?.remove();
+  /* 다음에 열 때 다시 그리게 */
+  drawn.delete(actsEl);
+}
 actsEl.addEventListener('click', (e) => {
   if (e.target.closest('[data-menu]')) {
     menuOpen = !menuOpen;
-    paintMain();
-    return;
+    return paintMain();
   }
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  menuOpen = false;
+  /* 한 번 더 눌러야 하는 것은 메뉴를 그대로 둠 */
+  if (b.dataset.act !== 'stop-arm') closeMenu();
   void act(b.dataset.act);
 });
+/* 메뉴 밖을 누르거나 초점이 나가면 닫음. 하늘을 누르면 창 끌기가 떼는 순간을 가져가 click 이 안 옴 */
+for (const kind of ['pointerdown', 'focusin']) {
+  document.addEventListener(
+    kind,
+    (e) => {
+      if (!e.target.closest?.('.more')) closeMenu();
+      if (!e.target.closest?.('.find')) showView(false);
+    },
+    true,
+  );
+}
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && menuOpen) {
-    menuOpen = false;
-    paintMain();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !opened() && root.dataset.side === 'wide') {
+    e.preventDefault();
+    $('q').select();
+    $('q').focus();
   }
+  if (e.key !== 'Escape') return;
+  if (opened()) closeModal(opened());
+  else if (menuOpen) closeMenu();
+  else if (!$('viewMenu').hidden) {
+    showView(false);
+    $('viewBtn').focus();
+  } else if (view.q) clearView();
 });
 /* 오류 글 복사. 다시 그려도 살아 있게 문서에서 받음 */
 async function copyText(text) {
@@ -931,103 +1220,107 @@ async function copyText(text) {
     return ok;
   }
 }
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest && e.target.closest('[data-copy]');
-  if (!btn) return;
-  e.stopImmediatePropagation();
-  void copyText(btn.dataset.copy || '').then((ok) => toast(ok ? '오류 글을 복사함' : '복사 실패. 글을 긁어서 복사', ok ? 'ok' : 'err'));
-});
-/* 메뉴 밖을 누르면 닫음 */
-document.addEventListener('click', (e) => {
-  /* 메뉴 단추를 눌러 다시 그린 경우 눌린 요소는 이미 떨어져 나감 */
-  if (menuOpen && e.target.isConnected && !actsEl.contains(e.target)) {
-    menuOpen = false;
-    paintMain();
-  }
+headEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-copy]');
+  if (btn) void copyText(btn.dataset.copy || '').then((ok) => toast(ok ? '오류 글을 복사함' : '복사 실패. 글을 긁어서 복사', ok ? 'ok' : 'err'));
 });
 relEl.addEventListener('click', (e) => {
-  menuOpen = false;
-  const app = apps.find((a) => a.id === current);
-  if (app && e.target.closest('[data-builds]')) {
-    openProps(app);
-    paintMain();
-    return;
-  }
-  const t = e.target.closest('[data-tab]');
-  if (t) {
-    if (!app) return;
-    relTab.set(app.id, t.dataset.tab);
-    paintMain();
-    return;
-  }
+  if (e.target.closest('[data-builds]')) return openProps(picked());
   const b = e.target.closest('[data-page]');
-  if (b) void invoke('open_url', { url: b.dataset.page });
+  if (b) void openUrl(b.dataset.page);
 });
-$('q').addEventListener('input', (e) => {
-  view.q = e.target.value;
-  paintList();
-});
-$('filters').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-filter]');
-  if (!b) return;
-  view.filter = b.dataset.filter;
-  $('filters').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-  paintList();
-});
-$('sort').addEventListener('change', (e) => {
-  view.sort = e.target.value;
-  paintList();
-});
-$('reload').addEventListener('click', () => void load());
 
-/* ---------- 모달 공통 ---------- */
+/* ---------- 창 셋 공통 ---------- */
 
 const modals = [$('keys'), $('dl'), $('props')];
-const closeModal = (el) => (el.hidden = true);
+const opened = () => modals.find((m) => !m.hidden);
+/** 창을 닫으면 초점이 돌아갈 단추 */
+let opener = null;
+function openModal(el) {
+  const was = opened();
+  if (was === el) return;
+  if (was) was.hidden = true;
+  else opener = document.activeElement;
+  el.hidden = false;
+  settle();
+  el.querySelector('[data-close]').focus({ preventScroll: true });
+}
+function closeModal(el) {
+  if (el.hidden) return;
+  el.hidden = true;
+  settle();
+  /* 그 사이 다시 그려졌으면 같은 이름의 단추로 */
+  const back = opener && (opener.isConnected ? opener : document.querySelector(handleOf(opener) || '#keyBtn'));
+  if (back) back.focus({ preventScroll: true });
+  opener = null;
+}
+/** 창이 뜨고 닫힐 때 뒤를 정리. 설정은 하늘만 옅게 남기고 관리인이 서고, 나머지는 어둡게 가라앉힘 */
+function settle() {
+  const open = opened();
+  const full = settingsOpen();
+  stage.shade(open ? (full ? 'calm' : 'dim') : '');
+  $('side').inert = $('main').inert = !!open;
+  $('mascotHit').inert = !!open && !full;
+  $('keyBtn').setAttribute('aria-expanded', full);
+  placeToasts();
+  if (full === keeper) return;
+  keeper = full;
+  if (full) return attend();
+  /* 앱의 캐릭터와 대사가 꼭 다시 나오게 */
+  figureKey = sayKey = '-';
+  figureWho = '';
+  paintMain();
+}
+/** 설정 화면에는 관리인이 서 있음 */
+let keeper = false;
+function attend() {
+  applyAccent(null);
+  figureAsk++;
+  stage.figure(mddOn() ? { key: 'launcher', image: 'img/mascot-launcher.webp', rig: 'rig/mascot-launcher.png', who: 'launcher', side: 1 } : null);
+  paintSetSay();
+}
 modals.forEach((el) => {
   el.addEventListener('mousedown', (e) => {
     /* 설정은 전체 화면이라 바깥이 없음 */
     if (e.target === el && el !== $('keys')) closeModal(el);
   });
   el.querySelector('[data-close]').addEventListener('click', () => closeModal(el));
+  /* 초점이 창 안에서 돎. 제목 줄 단추 (최소화, 닫기) 는 마우스로 */
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const all = [...el.querySelectorAll('button, input, select')].filter((x) => !x.disabled && x.offsetParent);
+    const [first, last] = [all[0], all[all.length - 1]];
+    if (document.activeElement !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  });
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') modals.forEach(closeModal);
-});
-new MutationObserver(() => {
-  const open = modals.some((el) => !el.hidden);
-  const full = !$('keys').hidden;
-  $('dim').hidden = !open;
-  $('dim').classList.toggle('solid', full);
-  $('stage').classList.toggle('dimmed', open && !full);
-  $('stage').classList.toggle('settings', full);
-  placeToasts();
-}).observe($('stage'), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 /* ---------- 다운로드 ---------- */
 
 function paintDownloads() {
-  const row = (app, right, extra = '') => '<div class="drow"><span class="dn">' + esc(app) + '</span><span class="dx">' + extra + '</span>' + right + '</div>';
+  const row = (app, right, extra = '', job = null) =>
+    '<div class="drow' + (job ? ' job' : '') + '"' + (job ? ' data-row="' + esc(job.id) + '"' : '') + '><b>' + esc(app) + '</b><span title="' + extra + '">' + extra + '</span>' + right + (job ? '<i style="width:' + pctOf(job) + '%"></i>' : '') + '</div>';
+  const button = (kind, id, word) => '<button type="button" data-dl="' + kind + ':' + esc(id) + '">' + word + '</button>';
   const name = (id) => (apps.find((a) => a.id === id) || { name: id }).name;
   const parts = [];
   if (busy.size) {
     parts.push(
       '<section><h3>작업 중</h3>' +
         [...busy].map(([id, job]) =>
-          row(name(id), job.phase === 'download' ? '<button type="button" data-dl="pause" data-id="' + esc(id) + '">일시정지</button><button type="button" data-dl="cancel" data-id="' + esc(id) + '">취소</button>' : '', esc(phaseText(job))) +
-          '<div class="bar wide"><i style="width:' + pctOf(job) + '%"></i></div>').join('') +
+          row(name(id), job.phase === 'download' ? button('pause', id, '일시정지') + button('cancel', id, '취소') : '', esc(phaseText(job)), { ...job, id })).join('') +
         '</section>',
     );
   }
   if (queue.length) {
-    parts.push('<section><h3>대기</h3>' + queue.map((j) => row(name(j.id), '<button type="button" data-dl="remove" data-id="' + esc(j.id) + '">빼기</button>')).join('') + '</section>');
+    parts.push('<section><h3>대기</h3>' + queue.map((j) => row(name(j.id), button('remove', j.id, '빼기'))).join('') + '</section>');
   }
   const pausedIds = apps.filter((a) => !busy.has(a.id) && status.get(a.id)?.download && isPaused(prefs, a.id, status.get(a.id).latest)).map((a) => a.id);
   if (pausedIds.length) {
     parts.push(
       '<section><h3>일시정지</h3>' +
         pausedIds.map((id) =>
-          row(name(id), '<button type="button" data-dl="now" data-id="' + esc(id) + '">이어 받기</button><button type="button" data-dl="discard" data-id="' + esc(id) + '">버리기</button>', esc(pausedText(id)))).join('') +
+          row(name(id), button('now', id, '이어 받기') + button('discard', id, '버리기'), esc(pausedText(id)))).join('') +
         '</section>',
     );
   }
@@ -1037,7 +1330,7 @@ function paintDownloads() {
       '<section><h3>새 판 있음</h3>' +
         later.map((id) => {
           const st = status.get(id) || {};
-          return row(name(id) + ' ' + (st.latest || ''), st.running ? '' : '<button type="button" data-dl="now" data-id="' + esc(id) + '">지금 받기</button>', esc(BLOCK_TEXT[blocked[id]]));
+          return row(name(id) + ' ' + (st.latest || ''), st.running ? '' : button('now', id, '지금 받기'), esc(whyText(id)));
         }).join('') +
         '</section>',
     );
@@ -1050,29 +1343,30 @@ function paintDownloads() {
         : '<p class="note">기록 없음</p>') +
       '</section>',
   );
-  $('dlBody').innerHTML = parts.join('');
+  put($('dlBody'), parts.join(''));
   $('dlChecked').textContent = lastCheck ? '마지막 확인 ' + new Date(lastCheck).toTimeString().slice(0, 5) : '';
 }
 dlBtn.addEventListener('click', () => {
-  $('dl').hidden = false;
+  openModal($('dl'));
   paintDownloads();
 });
 $('dlCheck').addEventListener('click', () => {
+  if (fetching) return;
+  $('dlChecked').textContent = '확인 중';
   void checkAll();
   void checkSelf();
 });
 $('dlBody').addEventListener('click', (e) => {
   const b = e.target.closest('[data-dl]');
   if (!b) return;
-  const kind = b.dataset.dl;
-  if (kind === 'cancel') void invoke('cancel_install', { id: b.dataset.id });
-  if (kind === 'pause') void invoke('pause_install', { id: b.dataset.id });
-  if (kind === 'discard') void discardPaused(b.dataset.id);
-  if (kind === 'now') installNow(b.dataset.id);
+  const [kind, id] = b.dataset.dl.split(':');
+  if (kind === 'cancel') void invoke('cancel_install', { id });
+  if (kind === 'pause') void invoke('pause_install', { id });
+  if (kind === 'discard') void discardPaused(id);
+  if (kind === 'now') installNow(id);
   if (kind === 'remove') {
-    queue.splice(queue.findIndex((j) => j.id === b.dataset.id), 1);
-    const st = status.get(b.dataset.id) || {};
-    failures[b.dataset.id] = { at: Date.now(), count: 1, version: st.latest };
+    queue.splice(queue.findIndex((j) => j.id === id), 1);
+    failures[id] = { at: Date.now(), count: 1, version: (status.get(id) || {}).latest, canceled: true };
     planAuto();
     paint();
   }
@@ -1093,19 +1387,20 @@ function openProps(app) {
   $('pMode').innerHTML = Object.entries(MODES).map(([k, v]) => '<option value="' + k + '">' + esc(v) + '</option>').join('');
   $('pMode').value = modeOf(prefs, app.id);
   $('pArgs').value = pref.args || '';
-  $('pWhere').textContent = st.location || '';
+  $('pWhereRow').hidden = !st.location;
+  $('pWhere').textContent = FORMAT_TEXT[fmt(app)] + ', ' + st.location;
   $('pOpen').hidden = !st.installed;
   $('pReinstall').hidden = !dl || !st.installed || !st.download || st.running;
   void paintBuilds(app);
   const rb = $('pRollback');
   rb.hidden = !st.prev || st.running || busy.has(app.id);
-  rb.textContent = st.prev ? 'v' + st.prev + ' 로 되돌리기' : '';
+  rb.textContent = st.prev ? st.prev + ' 로 되돌리기' : '';
   delete rb.dataset.sure;
   const rm = $('pRemove');
   rm.hidden = !dl || !st.installed || st.running;
   rm.textContent = '제거';
   delete rm.dataset.sure;
-  $('props').hidden = false;
+  openModal($('props'));
 }
 $('pFav').addEventListener('change', (e) => {
   setAppPref(propsApp.id, { favorite: e.target.checked, syncAt: Date.now() });
@@ -1157,12 +1452,12 @@ async function paintBuilds(app) {
   $('pBuildNote').textContent = failed
     ? '노트북 빌드 목록을 못 받음: ' + failed
     : '노트북에 남은 최근 빌드. 고르면 그 빌드에 머물고, 기본으로 돌리면 최신 릴리스를 따라감';
-  const items = [{ key: '', name: '기본', tag: '', meta: '최신 릴리스' + (!st.pinned && st.latest ? ' v' + st.latest : ''), side: '', ok: true }];
+  const items = [{ key: '', name: '기본', tag: '', meta: '최신 릴리스' + (!st.pinned && st.latest ? ' ' + st.latest : ''), side: '', ok: true }];
   for (const r of buildRows) {
     const ready = r.state === 'done' && r.artifact && r.artifact.sha256;
     items.push({
       key: r.name,
-      name: 'v' + (r.version || '?') + ' #' + (r.runNumber || '?'),
+      name: (r.version || '?') + ' #' + (r.runNumber || '?'),
       tag: r.buildType || '',
       meta: [r.ref, r.commit, kstShort(r.builtAt)].filter(Boolean).join('  '),
       side: r.state === 'running' || r.state === 'stalling' ? '굽는 중' : !r.artifact ? '산출물 없음' : ready ? sizeText(r.artifact.size) : '확인 중',
@@ -1171,8 +1466,8 @@ async function paintBuilds(app) {
   }
   $('pBuilds').innerHTML = items.map((it) => '<label class="' + (it.ok ? '' : 'off') + (it.key === pin ? ' on' : '') + '">' +
     '<input type="radio" name="pb" value="' + esc(it.key) + '"' + (it.key === pin ? ' checked' : '') + (it.ok ? '' : ' disabled') + '>' +
-    '<span class="bn">' + esc(it.name) + (it.tag ? '<span class="bt' + (it.tag === 'development' ? ' dev' : '') + '">' + esc(it.tag) + '</span>' : '') +
-    (it.key === pin && st.installed ? '<span class="bt">설치됨</span>' : '') + '</span>' +
+    '<b>' + esc(it.name) + (it.tag ? '<em' + (it.tag === 'development' ? ' class="dev"' : '') + '>' + esc(it.tag) + '</em>' : '') +
+    (it.key === pin && st.installed ? '<em>설치됨</em>' : '') + '</b>' +
     '<span class="bs">' + esc(it.side) + '</span><span class="bm">' + esc(it.meta) + '</span></label>').join('');
 }
 $('pBuilds').addEventListener('change', (e) => {
@@ -1349,11 +1644,13 @@ $('pRollback').addEventListener('click', async (e) => {
   const app = propsApp;
   const st = status.get(app.id) || {};
   try {
+    const stuck = await stopping.get(app.id);
+    if (stuck) throw stuck;
     await invoke('rollback_app', { app });
     /* 되돌린 판을 자동 업데이트가 바로 덮지 않게 */
     if (st.latest) setAppPref(app.id, { skip: st.latest });
     closeModal($('props'));
-    msgEl.textContent = app.name + ' v' + st.prev + ' 로 되돌림';
+    msgEl.textContent = app.name + ' ' + st.prev + ' 로 되돌림';
     toast(msgEl.textContent, 'ok');
     await refreshStatus(app);
     planAuto();
@@ -1379,6 +1676,8 @@ $('pRemove').addEventListener('click', async (e) => {
   busy.set(app.id, { got: 0, total: 0, phase: 'uninstall' });
   paint();
   try {
+    const stuck = await stopping.get(app.id);
+    if (stuck) throw stuck;
     await invoke('uninstall_app', { app });
   } catch (err) {
     status.set(app.id, { ...status.get(app.id), error: String(err) });
@@ -1391,18 +1690,9 @@ $('pRemove').addEventListener('click', async (e) => {
 /* ---------- 설정 ---------- */
 
 const ghStateEl = $('ghState');
-function applyTheme() {
-  const t = prefs.theme;
-  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-  else delete document.documentElement.dataset.theme;
-}
+$('sSky').innerHTML = Object.entries(SKIES).map(([k, v]) => '<option value="' + k + '">' + v + '</option>').join('');
 async function paintKeys() {
-  try {
-    const login = await invoke('github_status');
-    ghStateEl.textContent = login ? '로그인: ' + login + '. 비공개 항목이 목록에 나옵니다' : '로그인 안 됨. 공개 항목만 보입니다';
-  } catch (e) {
-    ghStateEl.textContent = '토큰 확인 실패: ' + e;
-  }
+  /* 저장된 값부터. 로그인 확인은 네트워크라 늦고, 그동안 빈 칸을 읽어 저장하면 설정이 다 꺼짐 */
   $('sAuto').checked = prefs.autoUpdate !== false;
   $('sNotify').checked = prefs.notify !== false;
   $('sSync').checked = prefs.sync !== false;
@@ -1412,8 +1702,22 @@ async function paintKeys() {
   $('sWinB').value = (prefs.window && prefs.window.end) || '07:00';
   $('sTray').checked = prefs.closeToTray !== false;
   $('sBoot').checked = autostart;
-  $('sTheme').value = prefs.theme || 'system';
+  $('sSky').value = skyMode(prefs);
+  $('sMotion').checked = prefs.motion !== false;
   $('sMdd').checked = mddOn();
+  /* 할 수 있는 것만 보임. 확인이 안 되면 둘 다 */
+  const offer = (on, off) => {
+    $('ghClear').hidden = !on;
+    $('ghGit').hidden = $('ghForm').hidden = !off;
+  };
+  try {
+    const login = await invoke('github_status');
+    ghStateEl.textContent = login ? login + ' 로 로그인됨. 비공개 항목도 목록에 나옵니다.' : '로그인하면 비공개 항목도 목록에 나옵니다.';
+    offer(!!login, !login);
+  } catch (e) {
+    ghStateEl.textContent = '토큰 확인 실패: ' + e;
+    offer(true, true);
+  }
 }
 async function keyAction(fn) {
   ghStateEl.textContent = '확인 중';
@@ -1427,25 +1731,29 @@ async function keyAction(fn) {
   await paintKeys();
   await load();
 }
-/* 관리인 대사. 설정을 열 때마다 다음 줄. 원본 characters/mascot-launcher/launcher.json, 목록의 launcher.cast */
-let launcherCast = null;
+/* 관리인 대사. 설정을 열거나 관리인을 누를 때마다 다음 줄. 원본 characters/mascot-launcher/launcher.json, 목록의 launcher.cast */
 let setSayTurn = 0;
 function paintSetSay() {
   const lines = (launcherCast && launcherCast.lines && launcherCast.lines.settings) || [];
-  const line = mddOn() && lines.length ? lines[setSayTurn++ % lines.length] : '';
-  $('setSay').textContent = line;
-  $('setSay').hidden = !line;
+  const on = mddOn() && lines.length > 0;
+  stage.say(on ? launcherCast.name : '', on ? lines[setSayTurn++ % lines.length] : '');
+  stage.react('start', 0.6);
 }
 $('keyBtn').addEventListener('click', () => {
-  $('keys').hidden = false;
-  paintSetSay();
+  if (settingsOpen()) return closeModal($('keys'));
+  openModal($('keys'));
   void paintDlPw().then(() => dlPwSaved && dlPwVerdict === null && checkDlPw());
   void paintKeys();
   void invoke('get_settings').then((s) => ($('ws').value = s.workspace || '')).catch(() => {});
 });
 $('ghSave').addEventListener('click', () => void keyAction(() => invoke('github_set_token', { token: $('ghToken').value })));
 $('ghGit').addEventListener('click', () => void keyAction(() => invoke('github_use_git_login')));
-$('ghClear').addEventListener('click', () => void keyAction(() => invoke('github_clear')));
+$('ghClear').addEventListener('click', () => void keyAction(async () => {
+  await invoke('github_clear');
+  /* 로그아웃하면 이 PC 에 남겨 둔 목록에서도 비공개 항목을 지움 */
+  apps = apps.filter((a) => a.access !== 'private');
+  lastList.write({ apps, launcher: { cast: launcherCast } });
+}));
 $('wsSave').addEventListener('click', () => void keyAction(() => invoke('set_workspace', { path: $('ws').value })));
 function onPrefChange() {
   prefs.autoUpdate = $('sAuto').checked;
@@ -1456,16 +1764,19 @@ function onPrefChange() {
   prefs.duringGame = $('sGame').checked;
   prefs.window = $('sWinOn').checked ? { start: $('sWinA').value, end: $('sWinB').value } : null;
   prefs.closeToTray = $('sTray').checked;
-  prefs.theme = $('sTheme').value;
-  prefs.mdd = $('sMdd').checked;
-  applyTheme();
-  applyMdd();
-  $('setSay').hidden = !mddOn() || !$('setSay').textContent;
+  if (prefs.sky !== $('sSky').value) stage.sky((prefs.sky = $('sSky').value));
+  prefs.motion = $('sMotion').checked;
+  stage.motion(prefs.motion);
+  if (mddOn() !== $('sMdd').checked) {
+    prefs.mdd = $('sMdd').checked;
+    applyMdd();
+    attend();
+  }
   savePrefs();
   planAuto();
   paint();
 }
-['sAuto', 'sNotify', 'sSync', 'sGame', 'sWinOn', 'sWinA', 'sWinB', 'sTray', 'sTheme', 'sMdd'].forEach((id) => $(id).addEventListener('change', onPrefChange));
+['sAuto', 'sNotify', 'sSync', 'sGame', 'sWinOn', 'sWinA', 'sWinB', 'sTray', 'sSky', 'sMotion', 'sMdd'].forEach((id) => $(id).addEventListener('change', onPrefChange));
 $('sBoot').addEventListener('change', async (e) => {
   try {
     await invoke('set_autostart', { enabled: e.target.checked });
@@ -1477,54 +1788,21 @@ $('sBoot').addEventListener('change', async (e) => {
 });
 $('min').addEventListener('click', () => void appWindow.minimize());
 /* 닫기는 기본 트레이로 (Steam 처럼). 설정에서 끝내기로 바꿀 수 있음 */
-$('close').addEventListener('click', () => void (prefs.closeToTray === false ? invoke('quit_app') : appWindow.hide()));
+$('close').addEventListener('click', () => {
+  if (prefs.closeToTray === false) return void invoke('quit_app');
+  shown = false;
+  stage.awake({ shown });
+  void appWindow.hide();
+});
 
-/* ---------- 배치와 가장자리 ---------- */
-
-/* 판 안 내용 배율. 1292x772 (기본 창 1340x820 에서 여백 24px 씩 뺀 판) 기준으로 그린 배치를
-   창 크기에 맞춰 통째로 줄이고 키움. 기준에서도 0.88 배 (사용자 2026-11-03 "UI 들이 너무 크다") */
-const stageEl = $('stage');
-const panelEl = $('panel');
-const rimEl = $('rim');
-const MARGIN = 24;
-
-/** 가장자리가 부드럽게 사라지는 마스크. 진짜 흐림 (가우시안) 이라 네 모서리에 사선이 안 생김.
-    예전 방식은 가로 띠와 세로 띠의 교집합이라 모서리에 사선 경계가 보였음 */
-function softMask(w, h, inset, blur) {
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><filter id="f" x="-10%" y="-10%" width="120%" height="120%">' +
-    '<feGaussianBlur stdDeviation="' + blur + '"/></filter><rect x="' + inset + '" y="' + inset + '" width="' + (w - inset * 2) + '" height="' + (h - inset * 2) +
-    '" fill="#fff" filter="url(#f)"/></svg>';
-  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+/* 하늘을 끌면 창이 따라옴. 제목 줄 (data-tauri-drag-region) 과 달리 두 번 눌러도 최대화되지 않게 직접 시작 */
+for (const id of ['panel', 'star']) {
+  $(id).addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    void appWindow.startDragging();
+  });
 }
-
-/* 판 가장자리. 짧게 번지고 끝에 얇은 선과 모서리 괄호 (사용자 2026-11-05 A 선택, 비교판 notes/launcher/edge-2026-11-04) */
-function applyEdge(z) {
-  const w = Math.max(1, window.innerWidth - MARGIN * 2);
-  const h = Math.max(1, window.innerHeight - MARGIN * 2);
-  const s = Math.max(z, 0.5);
-  const inset = Math.round(24 * s);
-  const mask = softMask(w, h, inset, Math.round(11 * s));
-  panelEl.style.webkitMaskImage = mask;
-  panelEl.style.maskImage = mask;
-  rimEl.style.inset = inset + 'px';
-  /* 크기 조절 손잡이는 흐린 띠 전체 (사용자 2026-11-03 "정말 흐리멍텅해지는 곳에서 조절") */
-  document.documentElement.style.setProperty('--band', MARGIN + inset + Math.round(20 * s) + 'px');
-}
-
-let edgeFrame = 0;
-function fitStage() {
-  const w = Math.max(1, window.innerWidth - MARGIN * 2);
-  const h = Math.max(1, window.innerHeight - MARGIN * 2);
-  const z = Math.min(1.2, Math.max(0.45, Math.min(w / 1292, h / 772) * 0.88));
-  stageEl.style.setProperty('--z', z.toFixed(3));
-  /* 마스크 다시 그리기는 끌기 중 프레임마다 한 번만 */
-  window.cancelAnimationFrame(edgeFrame);
-  edgeFrame = window.requestAnimationFrame(() => applyEdge(z));
-}
-window.addEventListener('resize', fitStage);
-fitStage();
-
 /* 크기 조절. 틀 없는 투명 창이라 손잡이에서 OS 크기 조절을 직접 시작 */
 document.querySelectorAll('[data-rz]').forEach((el) => {
   el.addEventListener('mousedown', (e) => {
@@ -1545,13 +1823,13 @@ async function installSelf() {
   selfBusy = true;
   selfEl.hidden = false;
   selfEl.disabled = true;
-  selfEl.textContent = '런처 받는 중';
+  selfEl.textContent = selfEl.title = '런처 받는 중';
   try {
     await invoke('self_update_install');
   } catch (e) {
     selfBusy = false;
     selfEl.disabled = false;
-    selfEl.textContent = '런처 업데이트 실패: ' + friendly(e);
+    selfEl.textContent = selfEl.title = '런처 업데이트 실패: ' + friendly(e);
     toast(selfEl.textContent, 'err');
     return selfEl.textContent;
   }
@@ -1600,10 +1878,10 @@ async function manualSelfCheck() {
     if (!v) {
       text = '최신 판입니다 (' + $('ver').textContent + ')';
     } else if (busy.size) {
-      text = 'v' + v + ' 있음. 앱 작업이 끝난 뒤 설치';
+      text = v + ' 있음. 앱 작업이 끝난 뒤 설치';
       window.setTimeout(() => void checkSelf(), 60 * 1000);
     } else {
-      text = 'v' + v + ' 받는 중';
+      text = v + ' 받는 중';
       selfStateEl.textContent = text;
       const fail = await installSelf();
       if (fail) {
@@ -1630,15 +1908,15 @@ void listen('tray-check', async () => {
 void listen('tray-run', (ev) => {
   const app = apps.find((a) => a.id === ev.payload);
   if (!app) return;
-  if (app.kind === 'web') void invoke('open_url', { url: app.open });
-  else if (remoteOf(app) && !status.get(app.id)?.installed) void invoke('open_url', { url: remoteOf(app) });
+  if (app.kind === 'web') visit(app, app.open);
+  else if (remoteOf(app) && !status.get(app.id)?.installed) visit(app, remoteOf(app));
   else void launch(app);
 });
 void listen('self-update-progress', (ev) => {
   const [got, total] = ev.payload;
   if (total) selfEl.textContent = '런처 받는 중 ' + Math.round((got / total) * 100) + '%';
 });
-void window.__TAURI__.app.getVersion().then((v) => ($('ver').textContent = 'v' + v));
+void window.__TAURI__.app.getVersion().then((v) => ($('ver').textContent = v));
 void listen('install-progress', (ev) => {
   const old = busy.get(ev.payload.id);
   /* 끝난 뒤 늦게 온 이벤트는 무시 */
@@ -1658,13 +1936,20 @@ void listen('install-progress', (ev) => {
   busy.set(job.id, job);
   /* 목록은 글자만 바꿈. 통째로 다시 그리면 누르는 사이 단추가 바뀌어 클릭이 사라짐 */
   const tag = listEl.querySelector('[data-id="' + CSS.escape(job.id) + '"] [data-job]');
-  if (tag) tag.textContent = phaseText(job);
+  if (tag && job.phase === 'download') {
+    tag.textContent = pctOf(job) + '%';
+    tag.style.setProperty('--got', pctOf(job) + '%');
+  } else paintList();
   paintDlBtn();
   if (job.id === current) {
     if (old.phase === job.phase && job.phase === 'download' && actsEl.querySelector('.top')) paintProgress(job);
     else paintMain();
   }
-  if (!$('dl').hidden) paintDownloads();
+  if ($('dl').hidden) return;
+  const line = $('dlBody').querySelector('[data-row="' + CSS.escape(job.id) + '"]');
+  if (!line || old.phase !== job.phase || job.phase !== 'download') return paintDownloads();
+  line.querySelector('span').textContent = line.querySelector('span').title = phaseText(job);
+  line.querySelector('i').style.width = pctOf(job) + '%';
 });
 
 async function boot() {
@@ -1675,10 +1960,10 @@ async function boot() {
   } catch {
     /* 기본값으로 */
   }
-  applyTheme();
+  stage.motion(prefs.motion !== false);
+  stage.sky(skyMode(prefs), true);
   applyMdd();
   applySide();
-  fitStage();
   await load();
   void checkSelf();
   void syncPrefs();

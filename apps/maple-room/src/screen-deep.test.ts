@@ -18,7 +18,7 @@ const { head } = await load('home-view.js');
 core.state.room = { members: [], games: [] };
 
 const T = '2026-12-20', at = (d: string) => Date.parse(`${d}T21:00:00+09:00`);
-const past = (id: string, more: Partial<Past>): Past => ({ id, members: [id], racing: true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
+const past = (id: string, more: Partial<Past>): Past => ({ id, members: [id], racing: () => true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
 const base = (made: object | null, ask = {}) => ({ ...made, ask: { ...DEEP_ALL, ...ask }, today: T, of: { 1: { name: '<i>럭스', icon: null } }, members: { a: { name: '<b>가', game: 'lol' }, b: { name: '나', game: 'lol' } } });
 const none = { id: 'a', t: '', q: '', f: '', c: '', h: '', y: '' };
 

@@ -35,7 +35,7 @@ export function findFileHand(roots?: readonly string[]): Hand {
     /* 이름만 훑는다 */
     undoable: true,
     what: '이 사람 폴더에서 이름에 그 말이 든 파일을 찾는다',
-    needs: '찾을 name 조각',
+    needs: '찾을 이름 조각',
     async run(argument: string): Promise<string> {
       const needle = argument.trim().toLowerCase();
       if (needle === '') throw new Error('무엇을 찾을지 안 알려줬다');

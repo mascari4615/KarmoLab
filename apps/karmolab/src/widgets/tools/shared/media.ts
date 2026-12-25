@@ -295,10 +295,4 @@ export function attachAudio(el: HTMLAudioElement, src: Blob | File): string {
   return url;
 }
 
-export function download(blob: Blob, filename: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-}
+export { download } from './image';

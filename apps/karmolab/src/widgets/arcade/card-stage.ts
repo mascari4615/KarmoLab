@@ -29,6 +29,7 @@ import {
   Vector3
 } from '/packages/3d/vendor/three.module.min.js';
 import { gloop, type GardenLoop } from '../../lib/gloop';
+import { mountStageKeys, type KeySpot } from './stage-keys';
 import { mountStageCore } from './stage-core';
 import { buildRoom, type Room } from './rooms';
 import { handNow } from './hands';
@@ -120,6 +121,12 @@ export interface CardStageOpts {
   };
   /** 카드를 눌렀을 때. `id` 는 부르는 쪽이 스폿에 붙인 이름 */
   onPick?(id: string): void;
+  /**
+   * 자판과 화면낭독기로 고르는 길. 이름을 주면 그 자리 위에 투명 단추를 얹어 껍데기의 화살표와 Enter 를 탐
+   * (`arcade.ts` 키로 논다, 한붓그리기와 같은 길). 빈 글자면 그 자리는 안 만듦.
+   * 같은 일을 하는 버튼이 HUD 에 이미 있는 놀이는 안 줌 (같은 것을 두 번 지나게 됨)
+   */
+  keyName?(id: string): string;
   /** 끌기가 시작될 때. 들고 있던 것을 물리라는 뜻 */
   onDrop?(): void;
   /** 카드도 자리도 아닌 데를 눌렀을 때. 들고 있던 것을 내려놓으라는 뜻 */
@@ -615,8 +622,23 @@ export function mountCardStage(host: HTMLElement, opts: CardStageOpts = {}): Car
   let need = true;
   let loop: GardenLoop | null = null;
 
+  const keys = opts.keyName && opts.onPick ? mountStageKeys(host, camera, { w: CARD_W, d: CARD_H, y: TOP_Y }, (id) => opts.onPick?.(id)) : null;
+  let keySlots: Array<Omit<KeySpot, 'name'>> = [];
+  let keyCards: Array<Omit<KeySpot, 'name'>> = [];
+  /* 자리 (더미, 쌓는 자리) 먼저. 카드가 놓여도 순서가 안 바뀌어 짚은 자리가 그대로 */
+  const layKeys = (): void => {
+    if (!keys) return;
+    const seen = new Set<string>();
+    keys.set([...keySlots, ...keyCards].flatMap((k) => {
+      const name = seen.has(k.id) ? '' : opts.keyName?.(k.id);
+      seen.add(k.id);
+      return name ? [{ ...k, name }] : [];
+    }));
+  };
+
   const render = (): void => {
     renderer.render(scene, camera);
+    keys?.place();
   };
 
   const fit = (snap = true): void => {
@@ -926,6 +948,8 @@ export function mountCardStage(host: HTMLElement, opts: CardStageOpts = {}): Car
       slotGroup.add(m);
       if (sl.id) slotNames.set(m, sl.id);
     }
+    keySlots = slots.flatMap((sl) => (sl.id ? [{ id: sl.id, x: sl.x, z: sl.z }] : []));
+    layKeys();
     need = true;
     render();
   };
@@ -1038,6 +1062,8 @@ export function mountCardStage(host: HTMLElement, opts: CardStageOpts = {}): Car
 
     live.length = 0;
     live.push(...next);
+    keyCards = spots.map((sp) => ({ id: sp.id, x: sp.x, z: sp.z }));
+    layKeys();
     need = true;
     wake();
   };
@@ -1242,6 +1268,7 @@ export function mountCardStage(host: HTMLElement, opts: CardStageOpts = {}): Car
     resize: fit,
     dispose(): void {
       ro.disconnect();
+      keys?.dispose();
       clearLabels();
       labelGeo.dispose();
       loop?.stop();

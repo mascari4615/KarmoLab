@@ -265,6 +265,12 @@ describe('시즌 순위 (KL-182 F2)', () => {
     expect(ring.boards).toBe(2);
   });
 
+  it('표가 갈린 놀이도 그 표의 등수로 센다', () => {
+    const store = new KarmolabPlayStore(statePath);
+    store.record('reaction', 'karmo', 200, undefined, 'hard');
+    expect(store.seasonRanking()).toMatchObject([{ handle: 'karmo', gold: 1, boards: 1 }]);
+  });
+
   it('아무 판에도 없는 사람은 목록에 없다. 0 으로 줄 세우지 않는다', () => {
     const store = new KarmolabPlayStore(statePath);
     expect(store.seasonRanking()).toEqual([]);

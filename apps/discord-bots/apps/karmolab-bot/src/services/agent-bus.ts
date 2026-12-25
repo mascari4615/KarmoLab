@@ -179,7 +179,8 @@ export function subscribeBusEvents(
   let stopped = false;
   let currentFile = busFilePath(root, channelId);
   let offset = existsSync(currentFile) ? statSync(currentFile).size : 0;
-  let buffer = '';
+  /** 줄이 덜 온 꼬리. 바이트로 둔다. 한글 한 글자가 두 번에 걸쳐 올 수 있다 */
+  let buffer: Buffer = Buffer.alloc(0);
 
   const tick = (): void => {
     if (stopped) return;
@@ -188,17 +189,18 @@ export function subscribeBusEvents(
       if (nextFile !== currentFile) {
         currentFile = nextFile;
         offset = 0;
-        buffer = '';
+        buffer = Buffer.alloc(0);
       }
       if (!existsSync(currentFile)) return;
       const st = statSync(currentFile);
       if (st.size <= offset) return;
-      const fd = readFileSync(currentFile, 'utf8');
-      const fresh = fd.slice(offset);
-      offset = st.size;
-      const combined = buffer + fresh;
-      const lines = combined.split(/\r?\n/);
-      buffer = lines.pop() ?? '';
+      /* offset 은 바이트. 글자로 자르면 한글이 든 줄 뒤가 통째로 빠진다 */
+      const all = readFileSync(currentFile);
+      const combined = Buffer.concat([buffer, all.subarray(offset)]);
+      offset = all.length;
+      const end = combined.lastIndexOf(0x0a) + 1;
+      buffer = combined.subarray(end);
+      const lines = combined.subarray(0, end).toString('utf8').split(/\r?\n/);
       for (const line of lines) {
         if (!line.trim()) continue;
         try {
