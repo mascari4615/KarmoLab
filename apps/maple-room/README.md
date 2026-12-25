@@ -472,8 +472,9 @@ npm run typecheck
 - `js/home.js` (붙이기, 누르기), `js/home-view.js` (글 만들기, DOM 없음), `css/home.css` (`h-` 접두, 방 머리 포함) 방 첫 화면. 방 주소를 열면 이 화면. 캐릭터 상세 `/m/` 은 보던 화면 위에 뜨고, 닫으면 그 화면으로 돌아감
 - 「우리」 화면 = 게임을 안 고른 방 주소 (`#코드`, `core.isUs`). 친구가 없는 방과 모의 방은 전처럼 게임 첫 화면. 게임 화면은 `#코드/g/<게임>`
   - `js/us-view.js` (글, 시험 `src/screen-us.test.ts`), `js/us.js` (받기와 쓰기), `css/us.css` (`u-` 접두). 재료 `GET /api/rooms/:code/crew` = `src/crew.ts` (순수, 시험 `src/crew.test.ts`)
-  - 기간은 최근 7일이나 달 (`#코드?p=YYYY-MM`, API `?p=`). 위부터 친구마다 가장 오래 한 게임의 그림 칸, 이야깃거리, 큰 숫자 넷, 게임마다 한 사람끼리의 순위 (`src/crew-period.ts`), 그 아래 상, 소식 (주만), 판 시각. 게임 점수를 하나로 환산하지 않음
+  - 기간은 최근 7일, 달 (`#코드?p=YYYY-MM`, API `?p=`), 해 (`?p=YYYY`). 위부터 친구마다 가장 오래 한 게임의 그림 칸, 이야깃거리, 큰 숫자 넷, 게임마다 한 사람끼리의 순위 (`src/crew-period.ts`), 그 아래 상, 소식 (주만), 판 시각. 게임 점수를 하나로 환산하지 않음
   - 가장 오래 한 게임은 시간으로 고름. 메이플, 롤토체스, 로아는 시간 기록이 없어 어림 (`crew-period.ts`). 메달은 게임마다 그날 가장 잘한 한 명, 오늘은 뺌
+  - 해 (`src/crew-year.ts` 순수, `js/year-view.js` 글, `css/year.css` `yr-` 접두. 시험 `src/crew-year.test.ts`, `src/screen-year.test.ts`): 맨 위에 그해의 가장 큰 일과 열두 달의 장면 (누르면 바뀜), 이야깃거리, 큰 숫자, 친구마다 언제 시작해 언제 가장 많이 했나, 순위와 달 1등 수. 달마다의 셈은 달 화면과 같은 함수라 값이 같고, 기록이 그대로면 셈한 것을 다시 씀. 같은 종류의 장면은 세 달까지, 흑역사는 크게 안 실음. 진행 중인 달은 달 1등에 안 셈
   - 지난 기록 (`src/history.ts`): 방 상태에서 밀려나는 롤, 롤토체스 판과 스팀 날짜를 한 시간마다 달 파일에 합침. 깨진 파일은 덮어쓰지 않음. 진행 중인 달은 7일째부터 지난달 같은 날까지와 견줌. 시험 `src/crew-period.test.ts`
   - 소식 반응 (`POST /crew/react`, `social.ts REACTIONS` 순번) 과 익명 댓글 (`POST /crew/comment`, 60자, 이름을 받지 않음). 저장 키 `코드~crew`. 소식의 것은 7일, 이야깃거리의 것은 방이 있는 동안 (방마다 오래된 것 1000개까지). 지우기는 단 기기 또는 편집 링크
   - 이야깃거리와 명장면: `src/crew-stories.ts` (순수, 시험 `src/crew-stories.test.ts`), `js/story-view.js` (글, 시험 `src/screen-story.test.ts`), `css/story.css` (`s-` 접두). 남긴 기록 전체에서 셈
@@ -481,10 +482,10 @@ npm run typecheck
     - 명장면: 친구 칸을 누르면 `#코드?who=<멤버>` (`&p=week` 나 달, 없으면 전체). `GET /crew/who?id=`
     - 흑역사 끄기 (`POST /crew/quiet`, `Room.quiet`) 는 본인 확인한 계정만. 끄면 본인에게만 보이고 이야깃거리에서도 빠짐
   - 카드 상세: `src/deep.ts` (순수, 시험 `src/deep.test.ts`), `js/deep-view.js` (글, 시험 `src/screen-deep.test.ts`), `js/deep.js` (받기와 이동), `css/deep.css` (`dp-` 접두). `GET /crew/deep`
-    - 주소 `#코드/g/<게임>?deep=<멤버>` 뒤에 조건: `t` 기간 (`w`, `m`, `s` 롤토체스 시즌, `YYYY-MM`), `q` 종류, `f` 같은 편이나 견줄 친구, `c` 챔피언이나 스팀 게임, `h` 시간대, `y` 요일. 링크로 보내면 그 조건 그대로 열림
+    - 주소 `#코드/g/<게임>?deep=<멤버>` 뒤에 조건: `t` 기간 (`w`, `m`, `s` 롤토체스 시즌, `YYYY-MM`, `YYYY`), `q` 종류, `f` 같은 편이나 견줄 친구, `c` 챔피언이나 스팀 게임, `h` 시간대, `y` 요일. 링크로 보내면 그 조건 그대로 열림
     - 카드에서 여는 링크는 `deepHash`, `deepLink` (`dp-card` 는 카드 전체, `dp-row` 는 이름). 카드 안의 단추는 그 위에 있어야 함. 모의 방은 기록이 없어 링크도 없음
     - 롤과 롤토체스는 판, 메이플과 스팀과 로아는 날짜 단위. 친구 평균은 같은 조건으로 다섯 판 넘게 한 친구끼리
-  - 게임 하나의 기간 (`#코드/g/<게임>?p=week|YYYY-MM|s`, API `/crew?g=<게임>&p=`): `src/game-period.ts` (순수, 시험 `src/game-period.test.ts`), `js/when-view.js` (글, 시험 `src/screen-when.test.ts`), `css/when.css` (`w-` 접두). 받기와 댓글은 「우리」 와 같은 `js/us.js`
+  - 게임 하나의 기간 (`#코드/g/<게임>?p=week|YYYY-MM|YYYY|s`, API `/crew?g=<게임>&p=`): `src/game-period.ts` (순수, 시험 `src/game-period.test.ts`), `js/when-view.js` (글, 시험 `src/screen-when.test.ts`), `css/when.css` (`w-` 접두). 받기와 댓글은 「우리」 와 같은 `js/us.js`
     - 게임 홈 오른쪽 위의 「지금, 주, 달」. 메이플 (방 설정의 시즌 첫날) 과 롤토체스 (받은 판의 가장 새 시즌) 는 「시즌」 도. 고른 달은 게임을 옮겨도 그대로
     - 순위는 카드 상세와 같은 셈이라 눌러 들어가도 같은 값. 앞 기간과는 같은 날수끼리, 그 앞부터 기록이 있는 친구만 견줌
   - 덜 쓰는 고르기 (판 종류, 사람별, 서버, 내 계정 확인) 는 단추 하나 뒤 (`home-view.js filters`)
@@ -521,7 +522,7 @@ npm run typecheck
 다크가 기본, PC 폭 (1440) 이 기준이고 폰은 안 깨지게 (사용자 2026-12-24). 값은 `css/tokens.css` 변수만 쓰고 색과 크기를 직접 적지 않는다.
 
 - 롤과 스팀 (`src/games/lol.ts`, `src/games/steam.ts`, 공통 면 `src/games/play.ts`, 화면 `js/lol-view.js`, `js/steam-view.js`, `css/plays.css`). 키가 없으면 탭과 고르기에서 안 보임
-  - 롤: 추가와 갱신은 티어와 판 목록만, 판 상세는 뒤에서 한 사람씩 끝까지 (`store.ts fillPlay`, 한 사람 300판). 상세는 `lol-matches` 에 남겨 같이 한 친구가 다시 안 받음. 추가 권한은 롤토체스와 같음 (개인 키). 증바람 (큐 2400) 은 라이엇이 비공개
+  - 롤: 추가와 갱신은 티어와 판 목록만, 판 상세는 뒤에서 한 사람씩 끝까지 (`store.ts fillPlay`, 한 사람 300판). 300판에 걸린 사람은 그 앞을 지난해 첫날까지 한 번 거슬러 받아 (`games/lol.ts fillOld`, 하루 몫이 4000 넘게 남았을 때만) 지난 기록 파일로 옮김. 상세는 `lol-matches` 에 남겨 같이 한 친구가 다시 안 받음. 추가 권한은 롤토체스와 같음 (개인 키). 증바람 (큐 2400) 은 라이엇이 비공개
     - 남기는 값: 참가자의 숫자 전부와 도전 과제 숫자. 핑은 2026-12-24 부터이고, 그 전 판은 새 판을 다 받은 뒤 한 번만 다시 받음 (`LolGame.pg`)
   - 나다운 숫자와 언제 끊나 (롤, 롤토체스): 판마다 잰 값 (`LolGame.y` 는 `src/games/lol/style.ts`, 롤토체스 `y` 는 `tft.ts checkGame`) 을 `src/derive/style.ts` 가 사람마다 평균과 흩어진 정도로, 화면 `public/js/style-view.js` 가 보이는 친구끼리 견줌. 20판부터, 우연이 아닐 만큼 다른 것만 최대 셋. 승률은 사람의 특징이 아니라 안 씀 (memo `projects/maple-room/mirror-research-20261224.md`)
   - 스팀 (`steam-home.ts steamStyleOf`, 10시간부터) 과 메이플 (`style-view.js mapleStyles`, 최근 28일 중 14일부터, 오늘은 뺌) 도 같은 칸. 롤과 롤토체스는 40판부터 「예전과 달라진 것」 (`style.ts shiftOf`) 과 「누구와 있을 때」 (`companyOf`) 가 붙음

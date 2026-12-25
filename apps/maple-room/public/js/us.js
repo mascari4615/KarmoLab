@@ -1,5 +1,5 @@
 // 「우리」 화면 자료 받기와 반응, 익명 댓글 쓰기. 글은 us-view.js, 붙이기는 home.js
-import { api, code, dataKey, gameWhen, isUs, render, state, usAsk, usMonth } from './core.js';
+import { api, code, dataKey, gameWhen, isUs, render, state, usAsk, usWhen } from './core.js';
 import { currentGame } from './games.js';
 import { storyLink, storyText, whoLink } from './story-view.js';
 import { newsId } from './us-view.js';
@@ -21,11 +21,13 @@ if (typeof addEventListener === 'function') addEventListener('kgg-discord', () =
 
 /** 받는 것의 자리: 「우리」 나 게임 하나의 기간 (when-view.js) */
 const gameNow = () => (isUs() ? '' : currentGame()), place = () => `${code()}|${gameNow()}`;
-/** 보는 기간. 기록 밖의 달이면 서버처럼 최근 7일 */
+/** 보는 기간. 기록 밖의 달이나 해면 서버처럼 최근 7일 */
 function monthNow() {
-  const month = gameNow() ? gameWhen() : usMonth(), when = cur.room === place() ? cur.data?.when : null;
+  const month = gameNow() ? gameWhen() : usWhen(), when = cur.room === place() ? cur.data?.when : null;
   if (month && !/^\d/.test(month)) return month;
-  return when && (month < when.first || month > when.last) ? (gameNow() ? 'week' : '') : month;
+  // 해면 해끼리 견줌
+  const cut = (m) => m.slice(0, month.length);
+  return when && (month < cut(when.first) || month > cut(when.last)) ? (gameNow() ? 'week' : '') : month;
 }
 
 /** 묶음. 처음이면 null, 실패면 { error }. 1분이 지나면 다시 받고 그동안 앞 것을 보임. 달을 옮길 때도 새 것이 올 때까지 앞 것 (제목은 받은 자료의 것) */
@@ -40,11 +42,11 @@ export function crew() {
   return same;
 }
 
-const shownWhen = (w) => w?.month ?? (w?.week ? 'week' : w?.season ? `s${w.no ?? ''}` : '');
+const shownWhen = (w) => w?.month ?? w?.year ?? (w?.week ? 'week' : w?.season ? `s${w.no ?? ''}` : '');
 const query = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
 /** 한 사람의 명장면. 기간을 옮기면 새 것이 올 때까지 앞 것 */
 export function who() {
-  const { who: id, week } = usAsk(), p = usMonth() || (week ? 'week' : ''), of = `${code()}|${id}`, key = [of, p, dataKey(), state.room.members.length, Math.floor(Date.now() / 60e3)].join('|');
+  const { who: id, week } = usAsk(), p = usWhen() || (week ? 'week' : ''), of = `${code()}|${id}`, key = [of, p, dataKey(), state.room.members.length, Math.floor(Date.now() / 60e3)].join('|');
   if (one.key === key) return one.data;
   const old = one.of === of && !one.data?.error ? one.data : null, mine = (one = { key, of, p, data: old });
   const done = (data) => { if (one !== mine) return; mine.data = data; render(); };
@@ -66,11 +68,13 @@ async function post(what, body, ui, id) {
     return false;
   }
 }
-const lineOf = (id) => [...(cur.data?.news ?? []), ...(cur.data?.stories ?? [])].find((n) => n.key.includes(`|crew:${id}|`))?.key;
+/** 이야깃거리와 해 화면의 달마다 장면 */
+const toldIn = (d) => [...(d?.stories ?? []), ...(d?.months ?? []).flatMap((m) => m.story ?? [])];
+const lineOf = (id) => [...(cur.data?.news ?? []), ...toldIn(cur.data)].find((n) => n.key.includes(`|crew:${id}|`))?.key;
 
 /** 이야깃거리나 명장면의 주소를 글 한 줄과 함께 복사 */
 async function copy(id, ui) {
-  const d = id === 'who' ? one.data : cur.data, names = new Map(d.people.map((p) => [p.id, p.name])), x = d.stories?.find((y) => newsId(y) === id);
+  const d = id === 'who' ? one.data : cur.data, names = new Map(d.people.map((p) => [p.id, p.name])), x = toldIn(d).find((y) => newsId(y) === id);
   if (id !== 'who' && !x) return;
   const [big, title] = x ? storyText(x, (i) => names.get(i) ?? '') : ['', `${names.get(d.id)}의 명장면`], text = `${title}${x && !title.includes(big) ? `, ${big}` : ''}\n${x ? storyLink(id, d, x) : whoLink(d)}`;
   try { await navigator.clipboard.writeText(text); ui.sent = id; setTimeout(() => { if (ui.sent === id) { ui.sent = ''; render(); } }, 2500); } catch { prompt('복사해서 보내기', text); }
@@ -83,6 +87,8 @@ export async function usClick([what, id, e], ui) {
   if (what === 'who') { ui.scene = ''; addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
   if (what === 'retry') { cur = { key: '', room: '', month: '', data: null }; one = { key: '', of: '', data: null }; }
   else if (what === 'scene') { ui.scene = id; document.querySelector('.s-best')?.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+  // 해 화면에서 고른 달의 장면
+  else if (what === 'ym') ui.ym = id;
   else if (what === 'send') await copy(id, ui);
   else if (what === 'quiet') {
     const x = one.data?.shames.find((y) => y.s === id);
