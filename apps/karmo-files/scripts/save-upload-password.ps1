@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Files 업로드 비밀번호를 이 Windows 계정에 한 번 저장한다. 이후 npm run upload 가 안 물어본다.
+  KarmoFiles 업로드 비밀번호를 이 Windows 계정에 한 번 저장한다. 이후 npm run upload 가 안 물어본다.
 
 .DESCRIPTION
   비밀번호는 여기서 사용자가 직접 친다(두 번, 일치 확인). 저장은 Windows DPAPI (CurrentUser scope,
@@ -14,8 +14,8 @@
   저장된 비밀번호를 지운다. 이후 npm run upload 는 오늘까지의 동작(FILES_VAULT_PASS 없으면 에러)으로 돌아간다.
 
 .EXAMPLE
-  powershell -File apps/files/scripts/save-upload-password.ps1
-  powershell -File apps/files/scripts/save-upload-password.ps1 -Remove
+  powershell -File apps/karmo-files/scripts/save-upload-password.ps1
+  powershell -File apps/karmo-files/scripts/save-upload-password.ps1 -Remove
 #>
 [CmdletBinding()]
 param(
@@ -119,4 +119,4 @@ $plain1 = $null
 
 Write-Host "저장했다: $secretPath"
 Write-Host '이제 npm run upload -- --only <폴더> 를 비밀번호 없이 돌릴 수 있다.'
-Write-Host '지우려면: powershell -File apps/files/scripts/save-upload-password.ps1 -Remove'
+Write-Host '지우려면: powershell -File apps/karmo-files/scripts/save-upload-password.ps1 -Remove'

@@ -102,7 +102,7 @@ async function statSafe(p) {
 
 /* Jekyll 앞머리(--- ... ---)는 배포에서는 Jekyll 이 떼고 준다. 여기서도 떼야 화면이 같다.
    안 떼면 창 맨 위에 `--- layout: none permalink: /files/ ---` 가 글자로 뜬다
-   (2026-08-27 조수님이 KarmoLab, Files 양쪽에서 봤다). karmolab dev 서버에는 이미
+   (2026-08-27 조수님이 KarmoLab, KarmoFiles 양쪽에서 봤다). karmolab dev 서버에는 이미
    같은 처리가 있는데 이쪽만 빠져 있었다. */
 function stripFrontMatter(text) {
   if (!text.startsWith('---')) return text;

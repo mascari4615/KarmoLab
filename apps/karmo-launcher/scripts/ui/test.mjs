@@ -326,9 +326,9 @@ test('최신 판을 못 읽었으면 최신이라고 하지 않음', 'nogl=1&s=b
   await t.toast('새 판을 확인 못 함');
 });
 
-test('마지막에 고른 앱에서 시작', 'nogl=1&prefs={"current":"files"}', async (t) => {
+test('마지막에 고른 앱에서 시작', 'nogl=1&prefs={"current":"karmo-files"}', async (t) => {
   await t.start('브라우저로 열기');
-  assert.match(await t.text('#head'), /^Files/);
+  assert.match(await t.text('#head'), /^KarmoFiles/);
   await t.click('.start');
   assert.match((await t.calls('open_url'))[0].url, /^https:/);
   assert.match(await t.text('.stats'), /마지막 실행\s*오늘/);
@@ -727,7 +727,7 @@ test('별자리는 늘 고른 앱의 것. 로고를 못 읽으면 없음', 's=qu
   const star = () => t.js(() => document.getElementById('star').textContent);
   await t.until(() => /별 \d+ \/ \d+/.test(document.getElementById('star').textContent));
   const lab = await star();
-  await t.pick('files');
+  await t.pick('karmo-files');
   await t.until(() => !document.getElementById('star').textContent, null, '로고를 못 읽은 앱은 별자리 없음');
   await t.pick('karmo-maid');
   await t.pick('karmolab');

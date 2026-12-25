@@ -249,9 +249,11 @@ apps/blog/assets/img/post/
 
 # Files 전송기 진행 상태 (기계 하나짜리 · 집계 수치뿐)
 # 픽스처 금고 = 배포가 굽는다 (pages-deploy: build-fixture.mjs → apps/blog/files/v)
-apps/files/v/
-apps/files/.upload-progress.json
-apps/files/.upload-*.log
+# 옛 이름 폴더. 쓰던 PC 에 남은 로그
+apps/files/
+apps/karmo-files/v/
+apps/karmo-files/.upload-progress.json
+apps/karmo-files/.upload-*.log
 
 # 개발 서버 로그. 레인마다 생기고 커밋할 것이 아니다
 dev.log

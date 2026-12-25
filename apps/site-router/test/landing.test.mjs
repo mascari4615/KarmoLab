@@ -1,10 +1,10 @@
-// 안내 장 앵커는 공개 주소만. Dash, Files 는 커맨드 일치 뒤.
+// 안내 장 앵커는 공개 주소만. Dash, KarmoFiles 는 커맨드 일치 뒤.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker.mjs';
 import { LINKS, MINE, COMMAND } from '../src/landing.mjs';
 
-test('안내 장 앵커는 공개 주소만. Dash 와 Files 는 커맨드 뒤', async () => {
+test('안내 장 앵커는 공개 주소만. Dash 와 KarmoFiles 는 커맨드 뒤', async () => {
   assert.equal(COMMAND, 'karmo');
   assert.deepEqual(LINKS.map((l) => l.name), ['KarmoLab', 'Blog', 'GitHub']);
   assert.deepEqual(MINE.map((l) => l.name), ['Dash', 'Files']);

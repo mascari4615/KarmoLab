@@ -1,13 +1,13 @@
-//! Files 클라우드 업로드 — 데스크톱이 전송기를 붙든다 (change.encrypted-vault 단계 8).
+//! KarmoFiles 클라우드 업로드 — 데스크톱이 전송기를 붙든다 (change.encrypted-vault 단계 8).
 //!
-//! 왜 있나: 전송기(`apps/files/src/upload.mjs`)를 사람이 터미널에서 띄우면 그 창·세션이
+//! 왜 있나: 전송기(`apps/karmo-files/src/upload.mjs`)를 사람이 터미널에서 띄우면 그 창·세션이
 //! 죽을 때 같이 죽는다. 실제로 2026-08-26 세션에서 몇 시간짜리 업로드가 그렇게 끊겼다.
 //! 앱이 detached 로 띄우고 PID 를 적어 두면 창을 닫아도 살아 있고, 앱을 껐다 켜도 다시 붙는다.
 //!
 //! 경계:
 //! - UI 는 **집계 수치만** 본다. 원본 절대경로·파일 이름·열쇠는 command 반환값에도 로그에도 없다.
 //! - 실행체는 고정이다 — `node src/upload.mjs --only <대상>`. UI 가 실행 파일·인자를 못 정한다.
-//! - 열쇠·원본 뿌리는 `apps/files/.env` (저장소 밖·gitignore). 이 모듈은 그 값을 읽지도 옮기지도 않는다.
+//! - 열쇠·원본 뿌리는 `apps/karmo-files/.env` (저장소 밖·gitignore). 이 모듈은 그 값을 내보내지 않는다.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,9 @@ const STATE_FILE_NAME: &str = "vault-upload-state.json";
 const LOG_FILE_NAME: &str = "vault-upload.log";
 
 /// 전송기가 사는 곳. 저장소 뿌리 기준 고정 — UI 가 못 바꾼다.
-const UPLOADER_DIR: &str = "apps/files";
+const UPLOADER_DIR: &str = "apps/karmo-files";
+/// 2026-12-25 까지의 이름. git 이 안 옮기는 `.env` 를 데려올 때만 본다.
+const OLD_UPLOADER_DIR: &str = "apps/files";
 const UPLOADER_SCRIPT: &str = "src/upload.mjs";
 /// 전송기가 스스로 적는 진행 상태. **누가 띄웠든** 같은 자리다 — 그래야 터미널에서 띄운
 /// 전송기도 화면에 수치가 뜬다 (앱 로그만 보면 「진행 수치는 안 보입니다」가 된다).
@@ -181,7 +183,7 @@ fn validate_target(target: &str) -> Result<String, String> {
 /// 왜 읽나: 올릴 폴더를 사람이 손으로 적게 두면 오타 한 글자에 아무 일도 안 일어나거나
 /// 엉뚱한 걸 올린다 (2026-08-27 「폴더 직접 입력하는거 에반데」). 고를 수 있어야 한다.
 fn env_value(app: &tauri::AppHandle, key: &str) -> Option<String> {
-    let path = repo_root(app).ok()?.join(UPLOADER_DIR).join(".env");
+    let path = uploader_dir(&repo_root(app).ok()?).join(".env");
     let raw = fs::read_to_string(path).ok()?;
     for line in raw.lines() {
         let line = line.trim();
@@ -203,7 +205,7 @@ fn env_value(app: &tauri::AppHandle, key: &str) -> Option<String> {
 pub async fn vault_upload_targets(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = env_value(&app, "FILES_VAULT_ROOT")
-            .ok_or_else(|| "apps/files/.env 에 FILES_VAULT_ROOT 가 없습니다.".to_string())?;
+            .ok_or_else(|| "apps/karmo-files/.env 에 FILES_VAULT_ROOT 가 없습니다.".to_string())?;
         let mut names: Vec<String> = fs::read_dir(&root)
             .map_err(|_| "원본 뿌리를 열 수 없습니다.".to_string())?
             .filter_map(|e| e.ok())
@@ -230,7 +232,7 @@ pub async fn vault_upload_pick_target(app: tauri::AppHandle) -> Result<String, S
     use tauri_plugin_dialog::DialogExt;
 
     let root = env_value(&app, "FILES_VAULT_ROOT")
-        .ok_or_else(|| "apps/files/.env 에 FILES_VAULT_ROOT 가 없습니다.".to_string())?;
+        .ok_or_else(|| "apps/karmo-files/.env 에 FILES_VAULT_ROOT 가 없습니다.".to_string())?;
     let root_path = PathBuf::from(&root);
 
     // blocking_pick_folder 는 UI 스레드를 잡는다 — command 는 async 런타임 위라 그대로 부르면
@@ -269,6 +271,19 @@ fn relative_target(root: &Path, picked: &Path) -> Result<String, String> {
         return Err("뿌리 바로 아래 폴더 하나만 고를 수 있습니다.".into());
     }
     validate_target(&first.as_os_str().to_string_lossy())
+}
+
+/// 전송기 폴더. 옛 폴더에 남은 `.env` 가 있고 새 폴더에 없으면 그 파일을 옮겨 온다.
+/// 삭제 시점: 쓰는 PC 에 `apps/files/.env` 가 없어질 때 (`src/env-file.mjs` 와 같이)
+fn uploader_dir(root: &Path) -> PathBuf {
+    let dir = root.join(UPLOADER_DIR);
+    let (old, new) = (root.join(OLD_UPLOADER_DIR).join(".env"), dir.join(".env"));
+    if dir.is_dir() && old.is_file() && !new.exists() {
+        if let Err(e) = fs::rename(&old, &new) {
+            eprintln!("[karmo-files] 옛 .env 옮기기 실패: {e}");
+        }
+    }
+    dir
 }
 
 fn repo_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -451,12 +466,12 @@ pub async fn vault_upload_start(
         }
 
         let root = repo_root(&app)?;
-        let cwd = root.join(UPLOADER_DIR);
+        let cwd = uploader_dir(&root);
         if !cwd.is_dir() {
             return Err("전송기 폴더를 못 찾았습니다.".to_string());
         }
         if !cwd.join(".env").is_file() {
-            return Err("apps/files/.env 가 없습니다. 열쇠와 원본 뿌리를 먼저 두세요.".to_string());
+            return Err("apps/karmo-files/.env 가 없습니다. 열쇠와 원본 뿌리를 먼저 두세요.".to_string());
         }
 
         let log = log_file(&app)?;
@@ -582,6 +597,26 @@ mod tests {
         assert!(validate_target("a\\b").is_err());
         assert!(validate_target("a;rm -rf").is_err());
         assert!(validate_target("a$(x)").is_err());
+    }
+
+    #[test]
+    fn 옛_폴더의_env_는_한_번만_옮겨_온다() {
+        let root = std::env::temp_dir().join(format!("karmo-files-env-{}", std::process::id()));
+        let (old, new) = (root.join(OLD_UPLOADER_DIR), root.join(UPLOADER_DIR));
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join(".env"), "A=1").unwrap();
+        // 새 폴더가 아직 없으면 (저장소가 옛 판) 그대로 둔다
+        uploader_dir(&root);
+        assert!(old.join(".env").is_file());
+        fs::create_dir_all(&new).unwrap();
+        assert_eq!(uploader_dir(&root), new);
+        assert_eq!(fs::read_to_string(new.join(".env")).unwrap(), "A=1");
+        assert!(!old.join(".env").exists());
+        // 새 자리에 이미 있으면 덮지 않는다
+        fs::write(old.join(".env"), "A=2").unwrap();
+        uploader_dir(&root);
+        assert_eq!(fs::read_to_string(new.join(".env")).unwrap(), "A=1");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

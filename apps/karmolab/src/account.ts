@@ -42,7 +42,7 @@ interface Records {
 /** 사회 데이터를 다루는 봇. 신원과 로그인은 계정 서버 (`lib/karmo-session.ts`) */
 const API_BASE = botBase();
 const AUTH_BASE = authBase();
-/** Files 화면 정본 주소. 앱은 Tauri `files_navigate` 로 창 전환, 웹은 이 링크 */
+/** KarmoFiles 화면 정본 주소. 앱은 Tauri `files_navigate` 로 창 전환, 웹은 이 링크 */
 const FILES_URL = 'https://files.mascari4615.com/';
 const USER_DATA_KEY = 'toolbox_user_data';
 
@@ -640,16 +640,16 @@ function mountHeaderAccount(): void {
     };
     const isDark = (): boolean => document.documentElement.getAttribute('data-theme') !== 'light';
 
-    /** Files 줄. 웹, 폰에서도 표시 (2026-09-03, 사용자 결정)
+    /** KarmoFiles 줄. 웹, 폰에서도 표시 (2026-09-03, 사용자 결정)
      *  - 전에는 앱 전용. 머리띠 버튼이 Tauri 호출(`files_navigate`)에 묶여 앱만 켰고 메뉴가 그 버튼을 대신 클릭
      *  - 웹은 주소 하나로 충분. 문은 Cloudflare Access 몫, 여기서 가릴 이유 없음
      *  - 앱: 머리띠 버튼 클릭. 웹: 같은 탭 이동
-     *  - 돌아오는 길: Files 화면 `← KarmoLab` (앱, 웹 공통) */
+     *  - 돌아오는 길: KarmoFiles 화면 `← KarmoLab` (앱, 웹 공통) */
     const filesMenuItem = (): string => {
         const viaApp = isDesktop() && document.getElementById('filesBtn')?.style.display !== 'none';
         return viaApp
-            ? `<button type="button" role="menuitem" data-files>${ICON.folder}<span>Files</span></button>`
-            : `<a role="menuitem" href="${FILES_URL}" data-files-web>${ICON.folder}<span>Files</span></a>`;
+            ? `<button type="button" role="menuitem" data-files>${ICON.folder}<span>KarmoFiles</span></button>`
+            : `<a role="menuitem" href="${FILES_URL}" data-files-web>${ICON.folder}<span>KarmoFiles</span></a>`;
     };
 
     /** 안 읽은 알림 수. 종 버튼의 점에서 읽는다. 없으면 빈 글 */
@@ -733,7 +733,7 @@ function mountHeaderAccount(): void {
         closeThen('[data-bell]', () => (document.querySelector('#headerBell .kl-bell-btn') as HTMLElement | null)?.click());
         closeThen('[data-chat]', () => document.getElementById('klChatDock')?.click());
         closeThen('[data-files]', () => document.getElementById('filesBtn')?.click());
-        /* 웹 Files 줄은 링크. 기본 이동 유지, 메뉴만 닫음 (Ctrl 클릭, 새 탭 보존) */
+        /* 웹 KarmoFiles 줄은 링크. 기본 이동 유지, 메뉴만 닫음 (Ctrl 클릭, 새 탭 보존) */
         slot.querySelector('[data-files-web]')?.addEventListener('click', (event) => {
             event.stopPropagation();
             menuOpen = false;

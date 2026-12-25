@@ -5,15 +5,15 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
-import { memoryStore, createVault, putFile } from '../../files/src/vault.mjs';
+import { memoryStore, createVault, putFile } from '../../karmo-files/src/vault.mjs';
 
-const entry = fileURLToPath(new URL('../../files/app.mjs', import.meta.url));
-const html = await readFile(new URL('../../files/index.html', import.meta.url), 'utf8');
+const entry = fileURLToPath(new URL('../../karmo-files/app.mjs', import.meta.url));
+const html = await readFile(new URL('../../karmo-files/index.html', import.meta.url), 'utf8');
 const bundle = await build({ entryPoints: [entry], bundle: true, write: false, format: 'iife',
-  define: { 'import.meta.url': JSON.stringify('http://localhost/apps/files/app.mjs') }, logLevel: 'silent' });
+  define: { 'import.meta.url': JSON.stringify('http://localhost/apps/karmo-files/app.mjs') }, logLevel: 'silent' });
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function screen(t, hash = '#laptop/slow', setup = () => {}, url = 'http://localhost/apps/files/index.html') {
+async function screen(t, hash = '#laptop/slow', setup = () => {}, url = 'http://localhost/apps/karmo-files/index.html') {
   const dom = new JSDOM(html, { url: url + hash, runScripts: 'outside-only' });
   t.after(() => dom.window.close());
   const { window } = dom;

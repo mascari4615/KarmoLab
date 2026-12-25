@@ -430,7 +430,7 @@ function mountDesktopNav() {
 
   // 이 화면이 **어느 창**에 떠 있냐에 따라 돌아가는 길이 다르다.
   // 카모랩 창을 갈아탄 것이면 히스토리에 카모랩이 남아 뒤로가기가 먹지만,
-  // 따로 띄운 Files 창은 이 페이지가 첫 장이라 뒤로 갈 곳이 없다. 그때는 창을 닫는다.
+  // 따로 띄운 KarmoFiles 창은 이 페이지가 첫 장이라 뒤로 갈 곳이 없다. 그때는 창을 닫는다.
   const winApi = globalThis.__TAURI__?.window?.getCurrentWindow;
   const win = typeof winApi === 'function' ? winApi() : null;
   const standalone = win?.label === 'files';

@@ -1,4 +1,4 @@
-name: Deploy Files Worker
+name: Deploy KarmoFiles Worker
 
 # `files.mascari4615.com` 을 받는 Cloudflare Worker 를 push 로 내보낸다.
 #
@@ -14,16 +14,16 @@ on:
   push:
     branches: [main]
     paths:
-      - 'apps/files/worker.mjs'
-      - 'apps/files/wrangler.toml'
-      - '.github/workflows/deploy-files-worker.yml'
+      - 'apps/karmo-files/worker.mjs'
+      - 'apps/karmo-files/wrangler.toml'
+      - '.github/workflows/deploy-karmo-files.yml'
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-files-worker
+  group: deploy-karmo-files
   cancel-in-progress: false
 
 jobs:
@@ -38,8 +38,8 @@ jobs:
 
       # 배포 전에 이 Worker 의 시험을 돌린다. 캐시 계약, 빈 키 처리가 여기서 깨지면
       # 사이트가 아니라 **클라우드 전체**가 안 열린다 (열쇠 재료가 그 안에 있다).
-      - name: Test files app
-        working-directory: apps/files
+      - name: Test KarmoFiles
+        working-directory: apps/karmo-files
         run: npm test
 
       - name: Check token
@@ -53,7 +53,7 @@ jobs:
           fi
 
       - name: Deploy worker
-        working-directory: apps/files
+        working-directory: apps/karmo-files
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4 deploy

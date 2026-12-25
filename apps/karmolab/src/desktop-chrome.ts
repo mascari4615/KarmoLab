@@ -216,13 +216,13 @@ import { installContextMenu } from './lib/context-menu';
         if (ver) Toolbox.setAppVersion?.(ver);
     }
 
-    /** Files 진입 단추. 데스크톱 앱 전용.
+    /** KarmoFiles 진입 단추. 데스크톱 앱 전용.
      *  트레이 메뉴에만 있던 길을 머리띠로 올린다. 창을 보는 동안 트레이를 찾아 내려가는 건
-     *  들어가는 길로 너무 멀다. 되돌아오는 길은 Files 화면의 ← KarmoLab이다
+     *  들어가는 길로 너무 멀다. 되돌아오는 길은 KarmoFiles 화면의 ← KarmoLab이다
      *  (뒤로가기가 아니라 `karmolab_navigate` 로 한 번에 돌아온다). */
     function installFilesButton() {
         // `files_navigate`는 새 창을 만들지 않고 현재 main WebView를
-        // `https://files.mascari4615.com/`로 바꾼다. 새 창은 Files 화면의
+        // `https://files.mascari4615.com/`로 바꾼다. 새 창은 KarmoFiles 화면의
         // 별도 손잡이(`files_window_open`)만 쓴다. Pages의
         // Pages 정적 앱 배포 원본: `https://blog.mascari4615.com/files/`, 이 버튼의 목적지 제외
         if (!isDesktopApp()) return;
@@ -234,7 +234,7 @@ import { installContextMenu } from './lib/context-menu';
         // 감추면 초점이 갈 수 있는 단추가 숨은 채 남아 접근성 검사가 빨강이 된다(2026-08-29 실측).
         btn.style.display = 'flex';
         btn.addEventListener('click', () => {
-            void invoke('files_navigate', {}).catch((e) => console.warn('[Files] 이동 실패', e));
+            void invoke('files_navigate', {}).catch((e) => console.warn('[KarmoFiles] 이동 실패', e));
         });
     }
 

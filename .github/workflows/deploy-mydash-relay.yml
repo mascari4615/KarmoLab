@@ -1,7 +1,7 @@
 name: Deploy mydash Relay
 
 # 개인 대시보드(mydash) 의 GitHub 기기 흐름 릴레이 Worker 를 push 로 배포
-# deploy-files-worker.yml 과 같은 모양. 같은 저장소 Secret `CLOUDFLARE_API_TOKEN` 사용
+# deploy-karmo-files.yml 과 같은 모양. 같은 저장소 Secret `CLOUDFLARE_API_TOKEN` 사용
 #
 # GitHub App 기기 흐름은 client secret 미사용. Google 캘린더 갱신은 GOOGLE_CLIENT_SECRET 하나
 # (저장소 Secret 에서 wrangler secret 으로). Client ID 와 허용 origin 은 wrangler.toml 의 [vars] 에 공개 값

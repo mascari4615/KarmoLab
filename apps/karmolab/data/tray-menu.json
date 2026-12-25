@@ -32,7 +32,7 @@
     {
       "id": "files",
       "kind": "files",
-      "label": "파일",
+      "label": "KarmoFiles",
       "order": 50
     }
   ]

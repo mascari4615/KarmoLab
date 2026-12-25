@@ -165,8 +165,9 @@
       }
     },
     {
-      "id": "files",
-      "name": "Files",
+      "id": "karmo-files",
+      "previous_ids": ["files"],
+      "name": "KarmoFiles",
       "kind": "web",
       "summary": "개인 파일 화면. 노트북 파일과 암호화 클라우드",
       "open": "https://files.mascari4615.com/",

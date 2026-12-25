@@ -430,9 +430,9 @@ fn run_quick_item(
         }
         tray_menu::QuickKind::Files => {
             // 기본은 **지금 창 안에서** 전환 — 창을 늘리지 않는다.
-            // 따로 띄우는 길은 Files 화면 안의 「새 창」 손잡이다.
+            // 따로 띄우는 길은 KarmoFiles 화면 안의 「새 창」 손잡이다.
             if let Err(e) = files_window::navigate_main_to_files(app) {
-                eprintln!("[files] Files 로 이동 실패: {e}");
+                eprintln!("[files] KarmoFiles 로 이동 실패: {e}");
             }
         }
     }
@@ -693,7 +693,7 @@ fn spawn_update_check(handle: tauri::AppHandle, mode: UpdateCheckMode) {
                 });
                 let _ = handle.emit("karmolab://update-available", payload);
                 if matches!(mode, UpdateCheckMode::Manual) {
-                    // 배너는 카모랩 화면만 듣는다 (`desktop-chrome.ts`). Files 처럼 다른 화면을
+                    // 배너는 카모랩 화면만 듣는다 (`desktop-chrome.ts`). KarmoFiles 처럼 다른 화면을
                     // 보고 있으면 창을 띄워 봐야 아무 것도 안 뜬다 — 그때는 트레이가 직접 묻는다.
                     if banner_can_show(&handle) {
                         if let Some(w) = handle.get_webview_window("main") {
@@ -753,7 +753,7 @@ fn try_focus_update_check(handle: &tauri::AppHandle) {
 
 /// 지금 main 창이 **배너를 그릴 수 있는 화면**인가.
 ///
-/// 배너를 듣는 코드는 카모랩 셸 하나뿐이다. Files 로 갈아탄 창이나 Files 전용 창만 떠 있으면
+/// 배너를 듣는 코드는 카모랩 셸 하나뿐이다. KarmoFiles 로 갈아탄 창이나 KarmoFiles 전용 창만 떠 있으면
 /// 이벤트는 가지만 아무 것도 안 보인다 — 「업데이트 확인을 눌러도 아무 일이 없다」의 정체다.
 fn banner_can_show(handle: &tauri::AppHandle) -> bool {
     let Some(w) = handle.get_webview_window("main") else {
@@ -960,13 +960,13 @@ fn allow_in_webview(url: &Url) -> bool {
             {
                 return true;
             }
-            /* Files 는 제 도메인에 산다 — 여기 없으면 머리띠 Files 단추가 창을 갈아타지
+            /* KarmoFiles 는 제 도메인에 산다 — 여기 없으면 머리띠 KarmoFiles 단추가 창을 갈아타지
              * 못하고 **시스템 브라우저로 튄다**(2026-08-29 조수님이 봤다). 창 안에서
              * 여는 표면이므로 `capabilities/default.json` remote 목록에도 이미 있다. */
             if host == "files.mascari4615.com" {
                 return true;
             }
-            /* Files 앞을 Cloudflare Access 가 지킨다. 세션이 없으면 302 로 이 주소로
+            /* KarmoFiles 앞을 Cloudflare Access 가 지킨다. 세션이 없으면 302 로 이 주소로
                보내는데, 여기가 막혀 있으면 앱이 모르는 손님으로 보고 시스템 브라우저로
                내보낸다 (2026-08-29 실측: curl -I files.mascari4615.com 이 302).
                브라우저에서 로그인해 봐야 쿠키 창고가 달라 앱은 계속 튄다.
@@ -1581,7 +1581,7 @@ mod tests {
         assert!(allows("https://lab.mascari4615.com/t/calc/"));
         assert!(allows("https://blog.mascari4615.com/about/"));
         assert!(allows("http://127.0.0.1:8898/apps/karmolab/"));
-        // Files = 제 도메인이지만 **앱 안에서 여는 표면**이다 (밖으로 튀면 단추가 헛돈다).
+        // KarmoFiles = 제 도메인이지만 **앱 안에서 여는 표면**이다 (밖으로 튀면 단추가 헛돈다).
         assert!(allows("https://files.mascari4615.com/#laptop/"));
         // Access 로그인 주소. 막히면 창 전환이 브라우저로 샘
         assert!(allows("https://mascari4615.cloudflareaccess.com/cdn-cgi/access/login/files.mascari4615.com"));
