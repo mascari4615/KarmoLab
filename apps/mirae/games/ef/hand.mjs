@@ -1,5 +1,6 @@
 // 사람이 넣는 자리. 한 줄에 하나. 쓰는 법은 games/ak/hand.mjs
 export const items = [
+  { id: 'test', start: '2026-13-40' },
   {
     id: 'live:2.0',
     kind: 'etc',
