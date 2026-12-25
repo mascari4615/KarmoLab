@@ -2,6 +2,7 @@
  * 매일 맞히기 표가 바뀌어 나가도 그날 (KST) 문제는 그대로인가
  *
  * 배포가 붙이는 앞 표 (`hold-today.mjs`), 그날 표를 고르는 엔진 (`daily-engine.ts`), 화면까지 한 줄로 봄
+ * 방의 손님도 방장이 고른 주제의 그날 표를 쓰는가까지. 실제 창 둘은 `smoke-arcade-daily-room.mjs`
  * 표는 실제 표 넷. 작은 가짜 표로는 전부대기와 격자판이 안 섬
  */
 import test from 'node:test';
@@ -20,10 +21,10 @@ import { holdTable } from './hold-today.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const bundle = async (options) =>
   (await build({ absWorkingDir: root, bundle: true, write: false, logLevel: 'silent', ...options })).outputFiles[0].text;
-const engine = await import(
-  'data:text/javascript;base64,' +
-    Buffer.from(await bundle({ entryPoints: ['src/widgets/arcade/games/daily-engine.ts'], format: 'esm' })).toString('base64')
-);
+const load = async (entry) =>
+  import('data:text/javascript;base64,' + Buffer.from(await bundle({ entryPoints: [entry], format: 'esm' })).toString('base64'));
+const engine = await load('src/widgets/arcade/games/daily-engine.ts');
+const { daily } = await load('src/widgets/arcade/games/daily.ts');
 
 const kst = (day, time) => new Date(`${day}T${time}:00+09:00`);
 const table = (id) => JSON.parse(readFileSync(join(root, `data/daily/${id}.json`), 'utf8'));
@@ -189,10 +190,25 @@ async function openView(t, clock, tables, serve) {
   window.eval(await view);
   const acts = [];
   const el = window.document.getElementById('view');
-  window.daily.dailyView.mount(el, (a) => acts.push(a));
+  const render = window.daily.dailyView.mount(el, (a) => acts.push(a));
   const settle = () => new Promise((done) => setTimeout(done, 20));
   await settle();
-  return { window, el, acts, settle, start: () => (el.querySelector('#acDyStart').click(), settle()) };
+  /** 입력칸에 이름을 넣고 넣기 */
+  const type = (name) => {
+    el.querySelector('#acDyIn').value = name;
+    el.querySelector('#acDyForm').dispatchEvent(new window.Event('submit', { cancelable: true }));
+    return settle();
+  };
+  return { window, el, acts, render, settle, type, start: () => (el.querySelector('#acDyStart').click(), settle()) };
+}
+
+const seats = [{ name: '방장' }, { name: '손님' }];
+const ctx = { seats, now: 0 };
+/** 방장이 낸 수들로 만든 판. [방장이 보는 것, 손님에게 가는 것]. 뒤쪽은 손님 자리의 수 */
+function play(first, ...guest) {
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const state = guest.reduce((s, a) => daily.reduce(s, copy(a), 1, ctx), daily.reduce(daily.init(ctx), copy(first), 0, ctx));
+  return [state, copy(daily.redact(state, 1))].map((s) => ({ state: s, seats }));
 }
 
 test('화면: 그날 표로 문제를 내고 이름도 거기서 찾음. 켜 둔 채 날이 바뀌면 표를 다시 받음', async (t) => {
@@ -203,8 +219,10 @@ test('화면: 그날 표로 문제를 내고 이름도 거기서 찾음. 켜 둔
   const day = await openView(t, clock, [A], () => served);
   await day.start();
   assert.deepEqual(JSON.parse(JSON.stringify(day.acts.at(-1).answer)), answer);
-  day.el.querySelector('#acDyIn').value = answer.name;
-  day.el.querySelector('#acDyForm').dispatchEvent(new day.window.Event('submit', { cancelable: true }));
+  /* 판이 시작돼야 이름을 넣을 수 있음 */
+  const [host] = play(day.acts.at(-1));
+  day.render(host, 0, 0);
+  await day.type(answer.name);
   assert.equal(day.acts.at(-1).item?.name, answer.name);
 
   served = A;
@@ -228,6 +246,135 @@ test('화면: 표를 받는 동안 다른 주제를 고르면 고른 주제로 �
   await page.settle();
   await page.start();
   assert.equal(page.acts.at(-1).topicId, lol.id);
+});
+
+for (const [mode, name] of ['속성', '실루엣', '전부대기', '격자판'].entries()) {
+  test(`방: 방장이 첫 주제가 아닌 것을 골라도 손님이 이름을 넣어 맞힘 (${name})`, async (t) => {
+    const clock = { now: kst('2026-12-29', '14:00') };
+    const tables = [table('pokemon'), table('genshin')];
+    const serve = (id) => tables.find((x) => x.id === id);
+    const host = await openView(t, clock, tables, serve);
+    host.el.querySelectorAll('#acDyTopics button')[1].click();
+    await host.settle();
+    host.el.querySelectorAll('#acDyModes button')[mode].click();
+    await host.start();
+    const first = host.acts.at(-1);
+    assert.deepEqual([first.topicId, first.mode], ['genshin', mode]);
+
+    const guest = await openView(t, clock, tables, serve);
+    guest.render(play(first)[1], 1, 0);
+    await guest.settle();
+    const answer = first.answer?.name ?? first.question?.answers[0] ?? first.grid.cells[0][0][0];
+    await guest.type(answer);
+    assert.equal(guest.acts.length, 1, guest.el.querySelector('#acDyLine').textContent);
+    const lane = play(first, guest.acts[0])[0].state.lanes[1];
+    assert.ok([lane.won, lane.won, lane.found[0] === answer, lane.grid[0][0] === answer][mode], '방장의 판에서 맞은 답');
+  });
+}
+
+test('방: 자정에 걸치면 손님도 방장이 시작한 날의 표와 문제 번호를 씀', async (t) => {
+  const late = kst('2026-12-29', '23:59');
+  const answer = engine.answerOf(A, late);
+  /* 29일 정답이 새 표에는 없음. 손님이 제 날짜 (30일) 의 표를 쓰면 못 찾음 */
+  const site = holdTable(without(A, answer), A, +kst('2026-12-29', '14:00'));
+  const host = await openView(t, { now: late }, [A], () => site);
+  await host.start();
+  const [mine, sent] = play(host.acts.at(-1));
+  assert.equal(mine.state.day, '2026-12-29');
+  const guest = await openView(t, { now: kst('2026-12-30', '00:01') }, [A], () => site);
+  host.render(mine, 0, 0);
+  guest.render(sent, 1, 0);
+  await guest.settle();
+  assert.equal(guest.el.querySelector('#acDyHead').textContent, host.el.querySelector('#acDyHead').textContent);
+  await guest.type(answer.name);
+  assert.equal(guest.acts.at(-1)?.item.name, answer.name);
+
+  /* 옛 판의 방장은 날짜를 안 보냄. 그때는 손님의 오늘 */
+  const { day, ...old } = sent.state;
+  const other = await openView(t, { now: late }, [A], () => site);
+  other.render({ ...sent, state: old }, 1, 0);
+  await other.settle();
+  await other.type(answer.name);
+  assert.equal(other.acts.at(-1)?.item.name, answer.name);
+});
+
+test('방: 손님이 표를 못 받으면 알리고, 다시 넣으면 다시 받음', async (t) => {
+  const clock = { now: kst('2026-12-29', '14:00') };
+  const lol = table('lol');
+  const host = await openView(t, clock, [lol], () => lol);
+  await host.start();
+  const [, sent] = play(host.acts.at(-1));
+  let asked = 0;
+  let down = true;
+  const guest = await openView(t, clock, [A, lol], (id) => {
+    if (id !== 'lol') return A;
+    asked += 1;
+    if (down) throw new Error('끊김');
+    return lol;
+  });
+  for (let frame = 0; frame < 5; frame += 1) guest.render(sent, 1, 0);
+  await guest.settle();
+  guest.render(sent, 1, 0);
+  assert.equal(asked, 1, '화면을 그릴 때마다 다시 받지 않음');
+  const line = () => guest.el.querySelector('#acDyLine').textContent;
+  assert.match(line(), /표를 못 받았습니다/);
+  const name = lol.items[0].name;
+  await guest.type(name);
+  assert.match(line(), /표를 못 받았습니다/);
+  assert.equal(guest.acts.length, 0);
+  down = false;
+  await guest.type(name);
+  assert.equal(line(), '');
+  await guest.type(name);
+  assert.equal(guest.acts.at(-1)?.item.name, name);
+});
+
+test('방: 표가 늦게 와도 답이 두 번 가거나 다른 칸, 다른 판에 안 들어감', async (t) => {
+  const clock = { now: kst('2026-12-29', '14:00') };
+  const lol = table('lol');
+  const host = await openView(t, clock, [A, lol], (id) => (id === 'lol' ? lol : A));
+  host.el.querySelectorAll('#acDyModes button')[3].click();
+  await host.start();
+  const first = host.acts.at(-1);
+  let arrive;
+  let slow = new Promise((done) => (arrive = done));
+  const guest = await openView(t, clock, [table('pokemon'), A, lol], (id) => (id === 'pokemon' ? table(id) : slow));
+  const line = () => guest.el.querySelector('#acDyLine').textContent;
+  guest.render(play(first)[1], 1, 0);
+  const answer = first.grid.cells[0][0][0];
+  await guest.type(answer);
+  await guest.type(answer);
+  assert.match(line(), /표를 받는 중/);
+  guest.el.querySelectorAll('.ac-dycell')[4].click();
+  arrive(A);
+  await guest.settle();
+  assert.equal(guest.acts.length, 0);
+  assert.ok(guest.el.querySelector('.ac-dysugb'), '그동안 친 글자의 자동완성');
+  await guest.type(answer);
+  assert.deepEqual(guest.acts.map(({ row, col, name }) => [row, col, name]), [[1, 1, answer]]);
+  assert.equal(guest.el.querySelector('.ac-dysugb'), null);
+
+  /* 같은 화면으로 다음 판. 방장이 다른 주제를 고름 */
+  host.el.querySelectorAll('#acDyTopics button')[1].click();
+  host.el.querySelectorAll('#acDyModes button')[0].click();
+  await host.settle();
+  await host.start();
+  const second = host.acts.at(-1);
+  assert.equal(second.topicId, lol.id);
+  slow = lol;
+  guest.render({ state: daily.init(ctx), seats }, 1, 0);
+  guest.render(play(second)[1], 1, 0);
+  await guest.settle();
+  await guest.type(second.answer.name);
+  assert.equal(guest.acts.at(-1).item?.name, second.answer.name);
+
+  /* 받는 중에 방장이 다른 게임으로 갈아탐. 화면 자리는 같고 안이 바뀜 */
+  slow = new Promise((done) => (arrive = done));
+  guest.render({ state: daily.init(ctx), seats }, 1, 0);
+  guest.render(play(first)[1], 1, 0);
+  guest.el.innerHTML = '<p>다른 게임</p>';
+  arrive(A);
+  await guest.settle();
 });
 
 test('다시 온 사람도 이 판의 게임 코드를 받음. 옛 코드는 앞 표를 모름', async (t) => {
