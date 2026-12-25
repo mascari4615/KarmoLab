@@ -298,14 +298,11 @@ if (chipsAfterUse.length) {
   /* 칩은 목록이 열려 있을 때만 보인다(입력을 눌러야 열린다). 안 누르고 클릭하면
      보이지 않음으로 30초를 기다리다 죽는다. */
   await page.locator('.kp-inline .kp-input').click();
-  await page.waitForTimeout(200);
   /* ⚠ <b>맨 앞 칩은 갈래가 아니다</b> (2026-08-21 실측). 08-19 `871c40bb5`(KL-332, 사용자 결정)로
      전체 도구 목록 → 링크(`.kp-browse-chip--index`, `<a href>`)가 맨 앞에 왔다.
      `.first()` 는 그것을 눌러 <b>딴 장으로 이동</b>했고, 그래서 팔레트가 통째로 사라진 뒤
      창이 안 뜬다, 0줄뿐이다, 부모 밑에 안 붙었다, 돌아갈 길이 없다가 <b>한꺼번에</b> 났다.
      제품이 아니라 <b>누르는 자리가 틀렸다</b>. 이 파일이 08-16 에 겪은 것과 같은 부류다. */
-  /* 늦게 오는 나머지 목록(아이콘, 설명)과 이번 주 통계는 창을 새로 그려 펼친 갈래를 덮음. 둘 다 온 뒤에 누름 */
-  await untilTrue(page, () => (!window.KARMOLAB_META_LITE || !!window.KARMOLAB_META_REST) && !document.querySelector('[data-reserving]:empty'));
   await page.locator('.kp-inline .kp-browse-chip:not(.kp-browse-chip--index)').first().click();
   const readCategory = () => page.evaluate(() => ({
     input: !!document.querySelector('.kp-overlay .kp-input'),
@@ -323,14 +320,64 @@ if (chipsAfterUse.length) {
   if (opened < 1) problems.push(`갈래를 펼쳤는데 ${opened}줄이다. 아무것도 안 나왔다`);
   void children;
 
-  const back = await page.$('.kp-overlay .kp-back');
-  if (!back) problems.push('갈래를 펼친 뒤 되돌아갈 길이 없다. 막다른 골목이다');
+  // 목록이 갱신되면 같은 단추가 새로 그려짐. 누를 때 다시 찾기
+  const back = page.locator('.kp-overlay .kp-back');
+  if (!(await back.count())) problems.push('갈래를 펼친 뒤 되돌아갈 길이 없다. 막다른 골목이다');
   else {
     await back.click();
     if (!(await untilTrue(page, () => !!document.querySelector('.kp-overlay .kp-browse-chip')))) problems.push('되돌아가기를 눌렀는데 안 돌아온다');
   }
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
+}
+
+/* ── ⑩-b 펼친 갈래는 늦게 온 것에 안 덮인다 ──
+ * 이번 주 통계와 도구 목록의 나머지(아이콘, 설명)는 창을 연 뒤에 오기도 함.
+ * 그때 첫 화면으로 되돌아가면 훑던 사람이 자리를 잃음. 진짜 통계는 끊고, 셸이 건네는 문으로 갈래를 연 뒤에 건넴 */
+{
+  const late = await ctx.newPage();
+  await late.route('**/kl/**', (route) => route.abort());
+  await late.goto(`${BASE}/`, { waitUntil: 'load', timeout: 30000 });
+  await untilBooted(late);
+  await late.locator('.kp-inline .kp-input').click();
+  // 고른 줄이 옮겨 가는지 보려면 줄이 여럿인 갈래여야 함
+  const widest = await late.$$eval('.kp-inline .kp-browse-chip:not(.kp-browse-chip--index) .kp-browse-n',
+    (els) => els.map((e) => Number(e.textContent)).reduce((best, n, i, all) => (n > all[best] ? i : best), 0));
+  await late.locator('.kp-inline .kp-browse-chip:not(.kp-browse-chip--index)').nth(widest).click();
+  await late.waitForSelector('.kp-overlay .kp-back', { timeout: WAIT });
+  await late.keyboard.press('ArrowDown');
+  await late.keyboard.press('ArrowDown');
+  await late.$eval('.kp-overlay .kp-list', (list) => {
+    list.style.maxHeight = '90px'; list.style.overflowY = 'auto'; list.scrollTop = 20;
+  });
+  const readPlace = () => late.evaluate(() => {
+    const list = document.querySelector('.kp-overlay .kp-list');
+    return {
+      section: list.querySelector('.kp-section')?.textContent, back: !!list.querySelector('.kp-back'),
+      picked: list.querySelector('.kp-row.is-active .kp-row-title')?.textContent,
+      rows: list.querySelectorAll('.kp-row').length,
+      // 글꼴이 늦게 와 몇 픽셀 움직이는 것은 셈에서 뺌. 덮이면 0
+      scrolled: list.scrollTop > 8,
+    };
+  });
+  const before = await readPlace();
+  if (!before.back || before.rows < 3 || !before.scrolled) problems.push(`늦게 온 것을 견줄 갈래 화면이 안 됐다 (${JSON.stringify(before)})`);
+  await late.evaluate(() => window.KarmoPalette.setPopular(['text']));
+  const afterStats = await readPlace();
+  if (JSON.stringify(afterStats) !== JSON.stringify(before)) {
+    problems.push(`펼친 갈래가 늦게 온 통계에 덮였다. ${JSON.stringify(before)} 에서 ${JSON.stringify(afterStats)}`);
+  }
+  await late.evaluate(() => window.KarmoPalette.refresh());
+  const afterRefresh = await readPlace();
+  if (JSON.stringify(afterRefresh) !== JSON.stringify(before)) {
+    problems.push(`펼친 갈래가 도구 목록 갱신에 덮였다. ${JSON.stringify(before)} 에서 ${JSON.stringify(afterRefresh)}`);
+  }
+  if (afterRefresh.back) {
+    await late.locator('.kp-overlay .kp-back').click();
+    const popular = await untilRead(late, () => late.$$eval('.kp-overlay .kp-section', (els) => els.map((e) => e.textContent)), (list) => list.includes('이번 주에 많이 쓴 도구'));
+    if (!popular.includes('이번 주에 많이 쓴 도구')) problems.push(`뒤로 갔는데 늦게 온 통계가 안 보인다. 나온 칸: ${popular.join(', ')}`);
+  }
+  await late.close();
 }
 
 /* ── ⑪ 머리띠 검색칸은 **하나**이고, 치는 순간 팔레트로 넘긴다 (TASK-KL-332) ──
@@ -419,4 +466,4 @@ if (problems.length) {
   problems.forEach((p) => console.error('  - ' + p));
   process.exit(1);
 }
-console.log('[smoke-palette] 찾기, 초성, Enter, ⌘K, 최근, 숨은도구, 둘러보기, 되돌아가기 + 도구화면 지연로드 12개 항목 OK');
+console.log('[smoke-palette] 찾기, 초성, Enter, ⌘K, 최근, 숨은도구, 둘러보기, 되돌아가기, 늦게 온 통계 + 도구화면 지연로드 13개 항목 OK');

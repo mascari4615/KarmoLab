@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import type { MemoryEntry } from '../types';
+import { matches } from './matches';
 
 /**
  * 그때 그 일. 감정이 실린 순간만 따로 남긴다.
@@ -86,6 +87,8 @@ export class EpisodeStore {
   private list: Episode[] = [];
   /** 낱말 표가 못 잡아서 두뇌에게 물어볼 말들 (text → 그때 시각). */
   private readonly toAsk = new Map<string, number>();
+  /** 두뇌에게 물어 놓고 답을 기다리는 말들. 그 사이에 지운 것이 뒤늦게 담기는 것을 막음 */
+  private readonly asking = new Set<Map<string, number>>();
   private readonly options: Required<Pick<EpisodeStoreOptions, 'keep' | 'threshold'>> & EpisodeStoreOptions;
 
   constructor(options: EpisodeStoreOptions = {}) {
@@ -167,12 +170,16 @@ export class EpisodeStore {
 
     const bundle = [...this.toAsk.entries()].slice(0, atOnce);
     for (const [text] of bundle) this.toAsk.delete(text); // 실패해도 같은 걸 무한히 다시 묻지 않는다
+    const stillWanted = new Map(bundle);
+    this.asking.add(stillWanted);
     let scores: readonly number[] | null = null;
     try {
       scores = await ask2(bundle.map(([text]) => text));
     } catch (err) {
       this.options.log?.(`되새기다 실패. ${(err as Error)?.message ?? err}`);
       return 0;
+    } finally {
+      this.asking.delete(stillWanted);
     }
     if (scores === null || scores.length !== bundle.length) {
       this.options.log?.(`되새김 대답이 안 맞는다. ${bundle.length}개 물었는데 ${scores?.length ?? '없음'}개 왔다`);
@@ -181,6 +188,7 @@ export class EpisodeStore {
 
     let storedCount2 = 0;
     bundle.forEach(([text, at], i) => {
+      if (stillWanted.has(text) === false) return; // 묻는 사이에 지워짐
       const energy2 = Math.round(scores![i]);
       if (Number.isFinite(energy2) === false || energy2 < this.options.threshold || this.has(text)) return;
       this.store({ said: text, at, energy: energy2 });
@@ -208,21 +216,29 @@ export class EpisodeStore {
     return most;
   }
 
-  forget(chunk: string): boolean {
-    const before = this.list.length;
-    this.list = this.list.filter((e) => e.said.includes(chunk) === false);
-    if (this.list.length === before) return false;
-    this.save();
+  /** 그 낱말이 든 일을 지움. 아직 사건인지 안 정해진 말도 같이. 하나라도 지웠으면 true */
+  forget(keyword: string): boolean {
+    const hit = matches(keyword);
+    let removed = false;
+    for (const waiting of [this.toAsk, ...this.asking]) {
+      for (const text of [...waiting.keys()]) if (hit(text)) removed = waiting.delete(text);
+    }
+    const kept = this.list.filter((e) => hit(e.said) === false);
+    if (kept.length === this.list.length) return removed;
+    this.list = kept;
+    if (this.save() === false) console.error('[그때] 지웠지만 파일에는 못 적었다. 껐다 켜면 되살아난다');
     return true;
   }
 
-  private save(): void {
-    if (this.options.path === undefined) return;
+  private save(): boolean {
+    if (this.options.path === undefined) return true;
     try {
       mkdirSync(dirname(this.options.path), { recursive: true });
       writeFileSync(this.options.path, JSON.stringify(this.list, null, 1), 'utf8');
+      return true;
     } catch {
       // 못 남겨도 이번 판에서는 안다.
+      return false;
     }
   }
 }

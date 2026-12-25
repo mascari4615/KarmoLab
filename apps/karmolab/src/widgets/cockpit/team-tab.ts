@@ -332,12 +332,17 @@ export function buildTeamTab(container: HTMLElement): void {
     }).join('');
   }
 
+  /* 5초마다 다시 읽음. 같은 제안을 또 그리면 누르고 떼는 사이에 단추가 바뀌어 클릭이 사라지고, 펼친 본문도 접힘 */
+  let drawnProposals = '';
   function renderProposals(rows: ProposalInfo[]): void {
     cachedProposals = rows;
     let pending = rows.filter((p) => !p.decided);
     const pq = proposalsSearch.value.trim().toLowerCase();
     if (pq) pending = pending.filter((p) => `${p.title ?? ''} ${p.body ?? ''} ${p.domain ?? ''} ${p.id}`.toLowerCase().includes(pq));
     countProposals.textContent = pq ? `${pending.length}/${rows.filter((p) => !p.decided).length}` : String(pending.length);
+    const signature = JSON.stringify([...pending.slice(0, 12), pending.length === 0]);
+    if (signature === drawnProposals) return;
+    drawnProposals = signature;
     if (pending.length === 0) { proposalsList.innerHTML = t('cockpit.t22'); return; }
     proposalsList.innerHTML = pending.slice(0, 12).map((p) => {
       const title = p.title || p.id;
@@ -370,6 +375,7 @@ export function buildTeamTab(container: HTMLElement): void {
         try {
           await tauriInvoke('agent_team_decide_proposal', { repoRoot: cachedRepoRoot, id, decision, note: 'karmoapp-gui' });
           if (msgSpan) msgSpan.textContent = t('cockpit.decisionSaved', { decision });
+          drawnProposals = '';
           void load();
         } catch (e) {
           if (msgSpan) msgSpan.textContent = t('cockpit.failed', { why: String(e) });

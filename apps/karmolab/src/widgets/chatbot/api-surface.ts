@@ -15,9 +15,7 @@ export const ChatbotApiSurfaceUi = {
 export type ChatbotApiSurfaceUiValue = (typeof ChatbotApiSurfaceUi)[keyof typeof ChatbotApiSurfaceUi];
 
 function readToolboxPref(key: string): string | null {
-  const T = (globalThis as unknown as { Toolbox?: { getPref?: (k: string) => unknown } }).Toolbox;
-  if (!T?.getPref) return null;
-  const v = T.getPref(key);
+  const v = Toolbox.getPref?.(key, '');
   if (typeof v === 'string') return v;
   if (v == null) return null;
   return String(v);

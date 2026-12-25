@@ -472,6 +472,8 @@ const KarmoPalette = (() => {
     active: number;
     restoreFocus: Element | null;
     askToken: object | null;
+    /** 펼쳐 둔 갈래 (없으면 null). 뒤늦게 온 것이 첫 화면으로 되돌리지 않게 */
+    category: { id: string; label: string } | null;
   };
 
   let overlay: Instance | null = null;
@@ -713,6 +715,7 @@ const KarmoPalette = (() => {
    */
   function renderCategory(inst: Instance, catId: string, label: string): void {
     resetList(inst);
+    inst.category = { id: catId, label };
 
     // 되돌아갈 길. 이게 없으면 갈래를 한 번 누른 사람이 막다른 골목에 갇힌다
     // (입력을 지워도 안 돌아왔다. 실측으로 확인하고 넣었다).
@@ -759,20 +762,43 @@ const KarmoPalette = (() => {
    * 이름으로 못 찾은 그 자리에서만 뜬다. **누를 때 데려온다**(`src/ask.ts`). 첫 화면 부팅
    * JS 천장(40KB gz)에 이미 닿아 있어서, 눌러 본 사람만 받는 것이 맞다.
    */
+  let watchingServer = false;
+
+  /** 서버 주소를 아는 `account.js` 는 한가해진 뒤에 옴. 그 전에 친 빈 자리에 단추를 뒤늦게 세우기 */
+  function watchServer(): void {
+    if (watchingServer) return;
+    watchingServer = true;
+    const onLoad = (): void => {
+      if (!(window as any).KarmoAccount?.apiBase) return;
+      document.removeEventListener('load', onLoad, true);
+      watchingServer = false;
+      [inline, overlay].forEach((inst) => {
+        const host = inst?.list.querySelector<HTMLElement>('.kp-empty');
+        if (inst && host) askWire(inst, host, inst.input.value.trim());
+      });
+    };
+    // 스크립트의 load 는 위로 안 번짐. 내려가는 길에서 듣기
+    document.addEventListener('load', onLoad, true);
+  }
+
   function askWire(inst: Instance, host: HTMLElement, q: string): void {
-    const button = host.querySelector<HTMLButtonElement>('.kp-ask');
-    if (!button) return;
+    const link = host.querySelector('.kp-empty-link');
     /* 답을 받은 뒤 목록이 다시 그려지면 (늦게 온 큰 색인 등) 새 빈칸에 버튼이 다시 생기고 답 줄이 사라졌음
        라이브 점검 test:ask 빨강 (2026-11-02). 이미 고른 물음이면 버튼 대신 답 줄 */
     const again = (window as any).KarmoAsk?.hitRow?.(q, { close, byId, esc, go: (id: string) => Toolbox.switchPage(id) });
     if (again) {
-      button.replaceWith(again);
+      host.insertBefore(again, link);
       return;
     }
     if (!(window as any).KarmoAccount?.apiBase) {
-      button.remove(); // 서버가 없으면 이 길 자체가 없다. 눌러도 아무 일 없는 단추가 제일 나쁘다
+      watchServer(); // 서버가 없으면 이 길 자체가 없음. 눌러도 아무 일 없는 단추가 제일 나쁨
       return;
     }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'kp-ask';
+    button.textContent = '하려는 일로 찾기 →';
+    host.insertBefore(button, link);
     const run = (): void => {
       const token = {};
       inst.askToken = token;
@@ -816,6 +842,7 @@ const KarmoPalette = (() => {
   function render(inst: Instance): void {
     const q = inst.input.value.trim();
     resetList(inst);
+    inst.category = null;
     /* 말로 찾기가 걸어 둔 Enter 는 **그 빈 자리에서만** 산다. 안 지우면 결과가 나온
        뒤에도 Enter 가 그쪽으로 가서, 첫 줄을 고르는 평소 동작이 조용히 사라진다. */
     inst.input.onkeydown = null;
@@ -845,7 +872,6 @@ const KarmoPalette = (() => {
       empty.className = 'kp-empty';
       empty.innerHTML =
         '<p>' + esc(q) + ' 로 찾은 도구가 없어요.</p>' +
-        '<button type="button" class="kp-ask">하려는 일로 찾기 →</button>' +
         '<a class="kp-empty-link" href="' + toolIndexPath() + '?q=' + encodeURIComponent(q) + '">전체 목록에서 찾아보기 →</a>';
       inst.list.appendChild(empty);
       askWire(inst, empty, q);
@@ -1067,7 +1093,7 @@ const KarmoPalette = (() => {
     box.appendChild(live);
     root.appendChild(box);
 
-    const inst: Instance = { root, input, list, mode, rows: [], active: -1, restoreFocus: null, askToken: null };
+    const inst: Instance = { root, input, list, mode, rows: [], active: -1, restoreFocus: null, askToken: null, category: null };
 
     input.addEventListener('input', () => {
       inst.askToken = null;
@@ -1221,14 +1247,29 @@ const KarmoPalette = (() => {
     popularIds = Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : [];
     if (!entries.length) buildIndex();
     if (inline && !inline.input.value) render(inline);
-    if (overlay && !overlay.input.value) render(overlay);
+    // 펼친 갈래에는 이 통계가 안 나옴. 뒤로 갈 때 새로 그림
+    if (overlay && !overlay.input.value && !overlay.category) render(overlay);
   }
 
   /** 도구가 새로 등록되면(지연 로드) 인덱스를 다시 만든다. */
   function refresh(): void {
     buildIndex();
     if (inline) render(inline);
-    if (overlay) render(overlay);
+    if (overlay) redraw(overlay);
+  }
+
+  /** 보던 화면 그대로 다시 그리기. 펼친 갈래면 고른 줄과 스크롤까지 */
+  function redraw(inst: Instance): void {
+    if (!inst.category) {
+      render(inst);
+      return;
+    }
+    const picked = inst.rows[inst.active]?.entry?.id;
+    const scroll = inst.list.scrollTop;
+    renderCategory(inst, inst.category.id, inst.category.label);
+    const at = inst.rows.findIndex((row) => row.entry?.id === picked);
+    if (at >= 0) setActive(inst, at);
+    inst.list.scrollTop = scroll;
   }
 
   /** 머리띠 많이 쓰는 것이 이 값을 읽는다 (2026-08-19). 세는 곳은 여기 한 곳뿐이다. */

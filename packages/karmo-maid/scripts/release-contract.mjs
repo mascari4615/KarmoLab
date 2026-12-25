@@ -24,6 +24,7 @@ export const INPUTS = [
   'packages/karmo-maid/characters',
   'packages/karmo-maid/assets',
   'packages/karmo-maid/scripts/pack.mjs',
+  'packages/karmo-maid/scripts/meaning-parts.mjs',
   'packages/karmo-maid/scripts/live.mjs',
   'packages/karmo-maid/scripts/get-voice.mjs',
   'packages/karmo-maid/scripts/check-node.mjs',

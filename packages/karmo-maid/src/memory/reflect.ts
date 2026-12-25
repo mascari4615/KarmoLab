@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import type { MemoryEntry } from '../types';
+import { matches } from './matches';
 
 /**
  * 되새김. 오간 말에서 **바로 안 보이는 것**을 스스로 짚는다.
@@ -44,6 +45,8 @@ export interface ReflectOptions {
 export class reflection {
   private list: Insight[] = [];
   private countedText = 0;
+  /** 되새기는 판마다, 그 사이에 지운 낱말. 이미 넘긴 대화에서 지운 말이 돌아오는 것을 막음 */
+  private readonly running = new Set<((x: Insight) => boolean)[]>();
   private readonly options: Required<Pick<ReflectOptions, 'keep' | 'every'>> & ReflectOptions;
 
   constructor(options: ReflectOptions = {}) {
@@ -84,12 +87,16 @@ export class reflection {
     if (exchange3.length === 0) return 0;
     this.countedText = 0;
 
+    const forgotten: ((x: Insight) => boolean)[] = [];
+    this.running.add(forgotten);
     let produced: readonly Insight[] | null = null;
     try {
       produced = await ask2(exchange3, this.list.map((x) => x.what));
     } catch (err) {
       this.options.log?.(`되새기다 실패. ${(err as Error)?.message ?? err}`);
       return 0;
+    } finally {
+      this.running.delete(forgotten);
     }
     if (produced === null) return 0;
 
@@ -103,7 +110,9 @@ export class reflection {
         continue;
       }
       if (this.has(what)) continue;
-      this.list.push({ what: what, evidence: evidence, at: x?.at ?? Date.now() });
+      const insight: Insight = { what, evidence, at: x?.at ?? Date.now() };
+      if (forgotten.some((hit) => hit(insight))) continue;
+      this.list.push(insight);
       storedCount += 1;
     }
     if (storedCount === 0) return 0;
@@ -123,21 +132,28 @@ export class reflection {
     });
   }
 
-  forget(chunk: string): boolean {
-    const before = this.list.length;
-    this.list = this.list.filter((x) => x.what.includes(chunk) === false);
-    if (this.list.length === before) return false;
-    this.save();
+  /** 그 낱말이 든 것을 지움. 근거는 오간 말을 옮겨 적은 것이라 같이 봄 */
+  forget(keyword: string): boolean {
+    const word2 = matches(keyword);
+    // 옛 파일에는 근거 칸이 없는 줄이 있을 수 있음
+    const hit = (x: Insight): boolean => word2(x.what) || (x.evidence ?? []).some((said) => word2(String(said)));
+    for (const forgotten of this.running) forgotten.push(hit);
+    const kept = this.list.filter((x) => hit(x) === false);
+    if (kept.length === this.list.length) return false;
+    this.list = kept;
+    if (this.save() === false) console.error('[되새김] 지웠지만 파일에는 못 적었다. 껐다 켜면 되살아난다');
     return true;
   }
 
-  private save(): void {
-    if (this.options.path === undefined) return;
+  private save(): boolean {
+    if (this.options.path === undefined) return true;
     try {
       mkdirSync(dirname(this.options.path), { recursive: true });
       writeFileSync(this.options.path, JSON.stringify(this.list, null, 1), 'utf8');
+      return true;
     } catch {
       // 못 남겨도 이번 판에서는 안다.
+      return false;
     }
   }
 }
