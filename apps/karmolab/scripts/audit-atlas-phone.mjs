@@ -17,6 +17,8 @@
  *  ③ **클러치**. 잡고 기울이면 움직이고, **놓으면 멈춘다**
  *  ④ 다시 잡으면 **그 자세가 0점** (기운 채로 다시 잡아도 안 튄다)
  *  ⑤ 몇 초 안 쓰면 **저절로 꺼진다**
+ *  ⑥ API 만 있고 센서가 없으면 **꺼지고 화면이 그렇게 적는다** (데스크톱)
+ *  ⑦ 첫 기울기가 조금 늦게 와도 켠 채로 기다린다
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -182,6 +184,44 @@ const stillAt = async (page) => {
   if (st.on) bad.push('한동안 안 써도 안 꺼진다. 켜 둔 걸 잊으면 배터리와 손이 상한다');
   if (st.reason !== 'idle') bad.push(`저절로 꺼진 까닭이 ${st.reason} 이다 (idle 이어야 한다)`);
   if (!/안 움직였/.test(text)) bad.push('저절로 꺼졌는데 화면이 아무 말도 안 한다');
+  await page.close();
+}
+
+// ── ⑥ 센서 없는 기계 ─────────────────────────────────────────────────
+/* API 는 있고 센서는 없는 데스크톱 둘. 크로뮴은 값이 빈 기울기를 한 번 보내고, 아예 안 보내는 브라우저도 있음 */
+for (const [how, sendsEmpty] of [['빈 기울기 한 번', true], ['아무것도 안 옴', false]]) {
+  const page = await open('https://atlas.test/');
+  await page.click('#host [data-phone]');
+  await pressAnswered(page);
+  if (sendsEmpty) await page.evaluate(() => { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation')); });
+  const st = await untilRead(page, () => phoneState(page), (now) => !now.on);
+  const seen = await page.evaluate(() => ({
+    text: document.querySelector('#host')?.textContent || '',
+    grabHidden: document.querySelector('#host [data-grab]')?.hidden,
+    lit: document.querySelector('#host [data-phone]')?.classList.contains('on'),
+  }));
+  console.log(`  ⑥ 센서가 없으면 (${how}). 켜짐 ${st.on}, 까닭 ${st.reason}`);
+  if (st.on || seen.lit || !seen.grabHidden) bad.push(`센서가 없는데 (${how}) 폰 조종이 켜진 채다. 잡아도 아무 일이 없다`);
+  if (st.reason !== 'unsupported') bad.push(`센서가 없는데 (${how}) 까닭이 ${st.reason} 이다 (unsupported 여야 한다)`);
+  if (!/센서가 없어요/.test(seen.text)) bad.push(`센서가 없는데 (${how}) 화면이 그 말을 안 한다`);
+  await page.close();
+}
+
+// ── ⑦ 첫 기울기가 늦는 폰 ─────────────────────────────────────────────
+{
+  const page = await open('https://atlas.test/');
+  await page.click('#host [data-phone]');
+  await pressAnswered(page);
+  // 재움-의도: 늦는 센서 흉내. 그동안 켠 채로 기다려야 함
+  await page.waitForTimeout(1000);
+  await tilt(page, 10, 5);
+  await tiltArrived(page, 10, 5);
+  // 쓰던 중에 빈 기울기가 와도 0 으로 읽어 튀지 않음
+  await page.evaluate(() => { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation')); });
+  const st = await phoneState(page);
+  console.log(`  ⑦ 첫 기울기가 1초 늦으면. 켜짐 ${st.on}, 마지막 기울기 ${JSON.stringify(st.last)}`);
+  if (!st.on) bad.push(`첫 기울기가 1초 늦었다고 꺼졌다 (까닭 ${st.reason}). 진짜 폰을 막는다`);
+  if (JSON.stringify(st.last) !== '[5,10]') bad.push(`빈 기울기를 ${JSON.stringify(st.last)} 로 읽었다`);
   await page.close();
 }
 
