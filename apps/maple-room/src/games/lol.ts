@@ -137,6 +137,7 @@ export function createLolAdapter(o: LolOptions): PlayAdapter {
       old.todo.push(...ids.filter((id) => !known.has(id)));
       old.start += PAGE;
       old.more = ids.length === PAGE && old.start < OLD_MAX;
+      if (ids.length === PAGE && !old.more) old.cut = true;
       return;
     }
     const id = old.todo[0]!, game = read(id, await load(member, id));

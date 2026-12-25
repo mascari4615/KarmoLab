@@ -9,7 +9,7 @@ import { crewOf } from '../crew.ts';
 import { History } from '../history.ts';
 import { MapleRoomStore, isValidMemberInput, type Member } from '../store.ts';
 import { createLolAdapter } from './lol.ts';
-import { lolGameOf, lolHome, emptyLol, queueLol, type LolGame } from './lol/log.ts';
+import { addLol, lolGameOf, lolHome, emptyLol, queueLol, type LolGame } from './lol/log.ts';
 import { RiotMeter } from './riot-meter.ts';
 import { createSteamAdapter, keepFeats, parseSteam } from './steam.ts';
 import { steamHome } from './steam-home.ts';
@@ -90,6 +90,15 @@ describe('롤', () => {
     history.record('abcdefghij', [member], T0);
     assert.deepEqual([log.old, log.from, lol.behind!(member)], [undefined, '2025-01-01', false]);
     assert.equal(history.rows('abcdefghij', history.months('abcdefghij')).get('a')!.lol.length, 419);
+    // 받는 중에 새 판이 와서 밀려난 판은 이미 아는 판이라 목록에 없음. 잃지 않게 같이 옮김
+    const busy = { ...member, pid: 'b', lol: { games: games.slice(), todo: [], skip: ['KR_1'] } } as unknown as Member, last = games.at(-1)!.id;
+    await lol.fillOne!(busy);
+    for (const [i, id] of ['KR_99998', 'KR_99999'].entries()) addLol(busy.lol!, id, { ...games[0]!, id, at: T0 + i });
+    assert.deepEqual([busy.lol!.games.length, busy.lol!.old!.games.map((g) => g.id)], [300, [last]]);
+    // 끝까지 못 갔으면 받은 데부터만 빠짐없다고 함
+    busy.lol!.old = { since: '2025-01-01', to: 0, start: 0, more: false, todo: [], games: [{ ...games[0]!, id: 'KR_2', at: Date.parse('2025-06-10T20:00:00+09:00') }], cut: true };
+    history.record('abcdefghij', [busy], T0);
+    assert.equal(busy.lol!.from, '2025-06-11');
     // 상한을 안 채웠으면 거슬러 받지 않음
     assert.equal(lol.behind!({ ...member, lol: { games: games.slice(1), todo: [], skip: [] } } as never), false);
   });

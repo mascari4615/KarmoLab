@@ -38,8 +38,8 @@ export interface LolLog {
   todo: string[];
   /** 안 세는 판 (다시하기, 없어진 판). 다시 묻지 않게 */
   skip: string[];
-  /** LOL_KEEP 에 걸려 못 받은 앞 판을 거슬러 받는 중 (lol.ts fillOld). since 부터 to (초) 까지. 다 받은 판은 지난 기록 파일에 옮긴 뒤 비움 (history.ts) */
-  old?: { since: string; to: number; start: number; more: boolean; todo: string[]; games: LolGame[] };
+  /** LOL_KEEP 에 걸려 못 받은 앞 판을 거슬러 받는 중 (lol.ts fillOld). since 부터 to (초) 까지. cut = 너무 많아 since 까지 못 감. 다 받은 판은 지난 기록 파일에 옮긴 뒤 비움 (history.ts) */
+  old?: { since: string; to: number; start: number; more: boolean; todo: string[]; games: LolGame[]; cut?: true };
   /** 이날부터 빠진 판이 없음 (거슬러 받기를 마침) */
   from?: string;
 }
@@ -79,7 +79,12 @@ export function lolGameOf(id: string, match: LolMatch, puuid: string): LolGame |
 export function addLol(log: LolLog, id: string, game: LolGame | null): void {
   log.todo = log.todo.filter((x) => x !== id);
   if (!game) log.skip = [id, ...log.skip.filter((x) => x !== id)].slice(0, 100);
-  else if (!log.games.some((g) => g.id === id)) log.games = [...log.games, game].sort((a, b) => b.at - a.at).slice(0, LOL_KEEP);
+  else if (!log.games.some((g) => g.id === id)) {
+    const all = [...log.games, game].sort((a, b) => b.at - a.at);
+    log.games = all.slice(0, LOL_KEEP);
+    // 거슬러 받는 중에 밀려난 판은 이미 아는 판이라 다시 안 받음. 같이 옮기게 넘김
+    log.old?.games.push(...all.slice(LOL_KEEP));
+  }
 }
 
 /** (처치 + 도움) / 죽음. 한 번도 안 죽었으면 1 로 나눔 */

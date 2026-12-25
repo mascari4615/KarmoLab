@@ -69,7 +69,11 @@ function paint() {
   // 쪽을 옮기면 더 펼친 줄은 처음으로, 고른 친구는 그대로
   const view = ask ? 'deep' : when ? 'when' : isAll() ? `all/${allView()}` : us ? usAsk().who : '';
   if (view !== page) { entered = view === 'deep'; page = view; ui.n = {}; ui.deep = {}; ui.ch = ''; }
-  const asked = us ? usAsk() : null, d = ask ? deep() : us ? (asked.who ? who() : crew()) : when ? crew() : game === 'maple' ? derived() : null;
+  const asked = us ? usAsk() : null;
+  // 새로 받은 링크의 이야깃거리는 전에 고른 달보다 먼저
+  if (asked?.s && asked.s !== ui.link) ui.ym = '';
+  ui.link = asked?.s ?? '';
+  const d = ask ? deep() : us ? (asked.who ? who() : crew()) : when ? crew() : game === 'maple' ? derived() : null;
   const marked = (state.room.roster ?? []).filter((m) => m.mine).map((m) => m.id);
   const mineSet = new Set(marked.length ? marked : Object.values(myIds()));
   const known = code() ? knowOf(us ? '' : game) : null;

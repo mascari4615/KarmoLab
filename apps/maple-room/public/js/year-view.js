@@ -8,8 +8,9 @@ import { ME } from './home-view.js';
 import { artOf, isShame, sendButton, storyCard, storyText, whoHash } from './story-view.js';
 
 const monthOf = (m) => `${Number(m.slice(5))}월`;
-/** 카드가 몇 장이든 네 칸 줄이 꽉 차게: 장마다 차지하는 칸 */
+/** 카드가 몇 장이든 네 칸 줄이 꽉 차게: 장마다 차지하는 칸. 여덟 장을 넘으면 네 장씩 앞줄을 더함 */
 const SPANS = [[], [4], [2, 2], [2, 1, 1], [1, 1, 1, 1], [2, 1, 1, 2, 2], [2, 1, 1, 1, 1, 2], [2, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1]];
+const spansOf = (n) => (n < SPANS.length ? SPANS[n] : [1, 1, 1, 1, ...spansOf(n - 4)]);
 
 /** 그달의 장면을 [큰 글자, 제목, 설명] 으로. big = 큰 숫자의 글 (us-view.js) */
 function sceneText(x, kit) {
@@ -47,7 +48,7 @@ function strip({ months, now }, d, kit) {
 }
 
 function talk(d, ui, now, kit, shown) {
-  const list = d.stories.filter((x) => x.key !== shown.story?.key).slice(0, SPANS.length - 1), spans = SPANS[list.length];
+  const list = d.stories.filter((x) => x.key !== shown.story?.key), spans = spansOf(list.length);
   if (!list.length) return '';
   return `<section class="s-all yr-all" aria-label="이야깃거리"><div class="s-hd"><h2>${d.when.year === d.when.last.slice(0, 4) ? '올해' : `${d.when.year}년`}의 이야깃거리</h2><small>반응과 댓글은 익명</small></div><div class="yr-grid">${list.map((x, i) => storyCard(x, d, ui, now, { ...kit, dated: true }, `yr-${spans[i]}`)).join('')}</div></section>`;
 }
