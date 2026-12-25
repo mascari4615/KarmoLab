@@ -846,8 +846,7 @@ ${tallyReport(tally)}`;
     // 대화의 사본들도 같이 지움. 안 그러면 지운 말이 다시 떠오름
     if (alsoConversation) {
       meaning.forget?.(what); // page 화면의 가짜에는 이 메서드가 없음
-      episode.forget(what);
-      reflected.forget(what);
+      for (const copy of [episode, reflected, stated, selfImage, people]) copy.forget(what);
     }
     return { known, conversation };
   },
