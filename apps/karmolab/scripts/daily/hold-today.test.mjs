@@ -17,6 +17,7 @@ import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { holdTable } from './hold-today.mjs';
+import { withOrder } from './lib-table.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const bundle = async (options) =>
@@ -28,10 +29,12 @@ const { daily } = await load('src/widgets/arcade/games/daily.ts');
 
 const kst = (day, time) => new Date(`${day}T${time}:00+09:00`);
 const table = (id) => JSON.parse(readFileSync(join(root, `data/daily/${id}.json`), 'utf8'));
+/** 표를 새로 받아 저장한 때 */
+const fetched = +kst('2026-12-29', '09:00');
 /** 항목 하나가 늘어난 표. 맨 앞에 끼어 뒤가 다 밀림 */
-const grown = (t, name = '새 항목') => ({ ...t, items: [{ ...t.items[0], name }, ...t.items] });
+const grown = (t, name = '새 항목') => withOrder({ ...t, items: [{ ...t.items[0], name }, ...t.items] }, t, fetched);
 /** 항목 하나가 빠진 표 */
-const without = (t, item) => ({ ...t, items: t.items.filter((i) => i !== item) });
+const without = (t, item) => withOrder({ ...t, items: t.items.filter((i) => i !== item) }, t, fetched);
 /** 그 시각에 들어온 사람이 받는 문제. 네 갈래 다 */
 const puzzles = (topic, at) => ({
   attr: engine.answerOf(topic, at),
@@ -48,7 +51,7 @@ for (const id of ['pokemon', 'bluearchive', 'lol', 'genshin']) {
     /* 하나 늘어남, 오늘 정답이 빠짐, 늘면서 속성 칸도 하나 빠짐 */
     for (const next of [grown(live), without(live, answer), { ...grown(live), fields: live.fields.slice(1) }]) {
       const days = Array.from({ length: 10 }, (_, i) => new Date(+deployed + i * 86400_000));
-      assert.ok(days.some((d) => engine.answerOf(next, d).name !== engine.answerOf(live, d).name), '붙잡지 않으면 정답이 달라지는 표여야 잰 것');
+      assert.ok(days.some((d) => JSON.stringify(puzzles(next, d)) !== JSON.stringify(puzzles(live, d))), '붙잡지 않으면 문제가 달라지는 표여야 잰 것');
 
       const site = holdTable(next, live, +deployed);
       for (const time of ['00:00', '14:00', '23:59']) {
@@ -111,6 +114,14 @@ for (const [name, [deploys, first]] of Object.entries(timelines)) {
 test('문제에 영향 없는 변화는 붙잡지 않음', () => {
   const next = { ...A, fetchedAt: '2027-01-01' };
   assert.equal(holdTable(next, A, Date.now()), next);
+});
+
+test('항목이 그대로고 정답 순서만 바뀌어도 그날은 앞 표', () => {
+  const now = kst('2026-12-29', '14:00');
+  const [first, ...rest] = A.order.attr;
+  const site = holdTable({ ...A, order: { ...A.order, attr: [...rest, first] } }, A, +now);
+  assert.deepEqual(puzzles(site, now), puzzles(A, now));
+  assert.notEqual(engine.answerOf(site, kst('2026-12-30', '00:00')).name, engine.answerOf(A, kst('2026-12-30', '00:00')).name);
 });
 
 test('고르는 식은 예전 그대로. 바뀌면 그 배포가 나가는 날 정답이 바뀜', () => {

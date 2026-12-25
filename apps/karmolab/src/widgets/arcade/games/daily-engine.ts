@@ -35,8 +35,18 @@ export interface DailyTopic {
   emoji?: string;
   fields: DailyField[];
   items: DailyItem[];
+  order?: AnswerOrder;
   /** 표가 바뀌어 나갈 때 배포가 붙이는 앞 표 (`scripts/daily/hold-today.mjs`). 날짜 오름차순 */
   held?: HeldTable[];
+}
+/**
+ * 속성과 실루엣의 정답 순서. 항목 이름을 `from` (KST 날짜) 의 정답부터 한 줄로
+ * 표를 저장할 때 이어 적음 (`scripts/daily/lib-table.mjs`). 항목이 늘거나 줄어도 나머지의 차례는 그대로
+ */
+export interface AnswerOrder {
+  from: string;
+  attr: string[];
+  silhouette: string[];
 }
 /** `until` (KST 날짜, 그날 포함) 까지 쓸 앞 표 */
 export interface HeldTable {
@@ -92,6 +102,9 @@ function mulberry32(seed: number): () => number {
  * 매일 해시로 찍으면 한 해 안에 같은 정답이 여러 번 나온다. 주기(항목 수)마다 순서를 새로 섞고
  * 그 줄을 따라가므로 한 주기 안에 중복 0
  *
+ * 수가 바뀌면 순서 전체가 새로 섞임. 그래서 속성과 실루엣은 표에 적힌 순서 (`AnswerOrder`) 를 따르고,
+ * 여기는 전부대기의 질문과 순서가 안 적힌 표만
+ *
  * `salt` 는 모드 이름. 같은 주제라도 모드가 다르면 정답이 달라야 하루에 두 판을 두는 뜻이 있음
  */
 export function dailyIndex(topicId: string, dayNumber: number, count: number, salt = ''): number {
@@ -115,9 +128,15 @@ export function topicOn(topic: DailyTopic, at: Date = new Date()): DailyTopic {
   return topic.held?.find((h) => day <= h.until)?.table ?? topic;
 }
 
-export function answerOf(topic: DailyTopic, at: Date = new Date(), mode = ''): DailyItem {
-  const { items } = topicOn(topic, at);
-  return items[dailyIndex(topic.id, kstDayNumber(at), items.length, mode)];
+export function answerOf(topic: DailyTopic, at: Date = new Date(), mode: '' | 'silhouette' = ''): DailyItem {
+  const { items, order } = topicOn(topic, at);
+  const day = kstDayNumber(at);
+  if (!order) return items[dailyIndex(topic.id, day, items.length, mode)];
+  const byName = new Map(items.map((i) => [i.name, i]));
+  /* 손으로 고친 표에는 순서에만 남은 이름이 있을 수 있음 */
+  const line = order[mode || 'attr'].flatMap((name) => byName.get(name) ?? []);
+  const passed = day - Date.parse(order.from) / DAY_MS;
+  return line[((passed % line.length) + line.length) % line.length];
 }
 
 const norm = (v: unknown): string => String(v ?? '').trim().toLowerCase();

@@ -298,3 +298,7 @@ export const WORD_POOL: readonly PoolWord[] = [
   { word: "흐른시간", tool: "livecount" },
   { word: "흐름도", tool: "mermaidlite" },
 ];
+
+/** `until` (KST) 까지 쓸 앞 뭉치. 날짜순. 배포만 채움, 저장소에서는 늘 빔 */
+export const HELD_POOLS: readonly { until: string; pool: readonly PoolWord[] }[] = [
+];
