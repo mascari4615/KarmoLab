@@ -53,7 +53,7 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
       wire.beat(now)
       if (!n) { next = null; parts = []; want.clear(); return }
       // 방송 화면이 여럿 드나들어도 통째로 보내는 것은 0.5초에 한 번
-      if (hail && now - hailAt >= 500) { hail = false; hailAt = now; next = null; last = 0; c.onmessage?.({ data: { kind: 'hello' } }) }
+      if (hail && now - hailAt >= 500) { hail = false; hailAt = now; next = null; c.onmessage?.({ data: { kind: 'hello' } }) }
       if (wire.full) return
       if (next && now - last >= GAP && wire.send({ ...next, at: now })) { next = null; last = now }
       if (parts.length && now - picAt >= PIC_GAP) { picAt = now; wire.send(parts.shift()) }
