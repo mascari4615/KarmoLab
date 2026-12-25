@@ -11,6 +11,21 @@ it('친구 줄: 로그인하면 이게 나, 편집하면 빼기. 본인 확인�
   assert.deepEqual([count(friend, /aria-pressed="true"/g), count(friend, / disabled/g)], [2, 1]);
 });
 
+it('구경만은 어느 게임 친구든, 편집 권한이 있고 설정을 받은 뒤에만', async () => {
+  const { listHtml } = await import(new URL('../public/js/editroom.js', import.meta.url).href);
+  const roster = [{ id: 'a', name: '가', game: 'maple' }, { id: 'b', name: '나', game: 'steam' }], watch = new Set(['b']);
+  const on = (html: string) => [...html.matchAll(/data-watch="(\w)" aria-pressed="(\w+)"/g)].map((m) => m[1] + m[2]);
+  assert.deepEqual(on(listHtml({ roster, canEdit: true }, watch)), ['afalse', 'btrue']);
+  assert.deepEqual([on(listHtml({ roster, canEdit: true }, null)), on(listHtml({ roster, canEdit: false }, watch))], [[], []]);
+});
+
+it('갱신이 멈춘 친구는 까닭과 할 일이 이름 아래에. 이름은 늘 글자로', async () => {
+  const { listHtml } = await import(new URL('../public/js/editroom.js', import.meta.url).href);
+  const html = listHtml({ roster: [{ id: 'a', name: '<b>가', game: 'tft', warning: 'identity' }, { id: 'b', name: '나', game: 'maple' }], canEdit: true });
+  assert.match(html, /&lt;b&gt;가<small class="e-warn">Riot ID 확인 필요 \(이름이 바뀌었거나[^<]*지금 이름으로 다시 넣으면 이어짐\)<\/small>/);
+  assert.equal(html.match(/e-warn/g)?.length, 1);
+});
+
 it('권한 한 줄: 로그아웃, 연결 전, 연결됨, 자리 없음, 켜 둔 사이 풀린 로그인', async () => {
   const { standing } = await import(new URL('../public/js/editroom.js', import.meta.url).href);
   const say = (room: object, name = '', key = false) => { const s = standing(room, name, key); return [s.ok, s.login, s.text.split('.')[0]]; };

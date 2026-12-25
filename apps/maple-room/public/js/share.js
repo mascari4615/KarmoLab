@@ -2,7 +2,27 @@
 // 링크는 /s/<코드> 라 단톡방에 방 이름과 오늘의 한 줄이 미리보기로 붙음. 편집 키는 안 붙임
 import { API, api, code, esc, state } from './core.js';
 import { viewShareUrl } from './onboard.js';
-import { summaryText } from './sections/sharecard.js';
+import { md, tidy } from './format.js';
+
+/** 단톡방에 붙일 글자. 첫 줄 방 이름과 날짜, 다섯 줄, 끝 줄 링크 */
+export function summaryText(d, url) {
+  const top = d.medals?.today?.[0];
+  const arrivals = (d.milestones || []).flatMap((b) => b.arrivals.filter((a) => a.d === d.today).map((a) => ({ level: b.level, a }))).sort((x, y) => y.level - x.level);
+  const items = (d.news?.[0]?.d === d.today ? d.news[0].items : []).filter((n) => n.kind !== 'milestone').slice(0, 2);
+  // 1등 칸은 1등 이야기만: 첫날은 정해지지 않았다고, 모두 쉰 날은 쉬었다고 (오늘의 한 줄을 끼우지 않음)
+  const first = top ? `1등 ${top.name} ${tidy(top.gainText)}` : d.firstDay ? '1등 없음 (기록 첫날)' : '1등 없음 (모두 쉼)';
+  const lines = [
+    `[${d.name}] ${md(d.today)} 오늘 요약`,
+    first,
+    arrivals.length ? `고지 ${arrivals[0].a.name} ${arrivals[0].level} 도착 (방 ${arrivals[0].a.order}착)` : `고지 ${tidy(d.reachForecast.text)}`,
+    `사건 ${items[0] ? tidy(items[0].text) : '없음'}`,
+    // 두 번째 사건이 없으면 줄째 뺌 (「사건 -」 금지)
+    ...(items[1] ? [`사건 ${tidy(items[1].text)}`] : []),
+    d.relay.text,
+    url,
+  ];
+  return lines.filter(Boolean).join('\n');
+}
 
 let box = null, note = '', sum = { room: '', text: '' };
 async function copy(text, name) {

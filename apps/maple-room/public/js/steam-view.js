@@ -7,7 +7,7 @@ import { kstToday } from './tftrecent.js';
 import { steamFun } from './fun-games.js';
 import { steamStyle } from './style-view.js';
 import { ago, md } from './format.js';
-import { addAlone, DOWN, emptyHome, face, fails, head, longName, ME, ROOMY } from './home-view.js';
+import { addAlone, DOWN, emptyHome, face, fails, head, longName, ME, ROOMY, WATCH, watchLast } from './home-view.js';
 
 const COMMON_SHOWN = 6, FEATS_SHOWN = 6, DAYS = 7, MONTH_MS = 30 * 86400e3;
 /** 분 -> 글. 한 시간 미만은 분으로 */
@@ -28,7 +28,7 @@ function board(x, by, ui, me) {
   if (!list.length) return '';
   const on = list.find((g) => g.id === ui.pick) ?? list[0], most = on.of[0][1];
   const picks = list.length > 1 ? `<div class="s-picks" role="group" aria-label="게임">${list.map((g) => `<button type="button" data-key="pick:${esc(g.id)}" aria-pressed="${g === on}" aria-label="${nameOf(x, g.id)}" title="${nameOf(x, g.id)}"><span>${nameOf(x, g.id)}</span>${cover(x.games[g.id])}</button>`).join('')}</div>` : '';
-  const rows = on.of.map(([id, min, done, all], i) => { const m = by.get(id); return `<li><i>${i + 1}</i>${face(m)}<div><b>${deepLink(esc(m.name), 'steam', m.id, { c: on.id })}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(m)}"></u></span></div><p><b>${hours(min)}</b>${all ? `<small>업적 ${done}/${all}</small>` : ''}</p></li>`; }).join('');
+  const rows = watchLast(on.of, ([id]) => by.get(id)).map(([id, min, done, all], i) => { const m = by.get(id); return `<li><i>${m.watch ? '-' : i + 1}</i>${face(m)}<div><b>${deepLink(esc(m.name), 'steam', m.id, { c: on.id })}</b><span class="s-bar"><u style="width:${Math.max(1, (min / most) * 100).toFixed(1)}%;--c:${colorOf(m)}"></u></span></div><p><b>${hours(min)}</b>${all ? `<small>업적 ${done}/${all}</small>` : ''}</p></li>`; }).join('');
   return `<section class="t-card">${head('게임마다 순위', '플레이 시간', deepHash('steam', on.of.some(([id]) => id === me.id) ? me.id : on.of[0][0], { c: on.id }))}${picks}<h3 class="s-title">${nameOf(x, on.id)}</h3><ol class="s-board">${rows}</ol></section>`;
 }
 
@@ -106,14 +106,14 @@ export function steamHome(room, ui, now = Date.now()) {
   const totalOf = (m) => x.people[m.id]?.total ?? 0, twoOf = (m) => two(x.people[m.id]);
   // 2주 동안 아무도 안 했으면 전체로 시작
   const all = ui.by === 'all' || (ui.by !== 'two' && !people.some(twoOf)), score = all ? totalOf : twoOf;
-  const order = [...people].sort((a, b) => score(b) - score(a) || totalOf(b) - totalOf(a));
+  const order = watchLast([...people].sort((a, b) => score(b) - score(a) || totalOf(b) - totalOf(a)));
   const me = people.find((m) => m.id === ui.me) ?? order[0], art = x.art[me.id];
   // 혼자면 겨룰 것이 없음: 번호, 순위 고르기, 재미 카드를 빼고 편집하는 사람에게 친구 추가만
   const alone = people.length === 1;
   const sayOf = (m) => { const p = x.people[m.id]; return p?.hidden && !p.owned ? PRIVATE : p?.quiet ? QUIET : all ? hours(totalOf(m)) : twoOf(m) ? hours(twoOf(m)) : `쉼, 모두 ${hours(totalOf(m))}`; };
   const row = (m) => {
     const p = x.people[m.id], on = m === me, n = score(m), games = (!all && n ? p.two : p?.top ?? []).filter(([id]) => id).slice(0, on ? 3 : 1);
-    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.art[m.id] ?? '')}" aria-pressed="${on}" style="--tc:#66c0f4">${alone ? '' : `<i>${n ? order.indexOf(m) + 1 : '-'}</i>`}${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${sayOf(m)}${fails(m)}</small>`
+    return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.art[m.id] ?? '')}" aria-pressed="${on}" style="--tc:#66c0f4">${alone ? '' : `<i>${n && !m.watch ? order.indexOf(m) + 1 : '-'}</i>`}${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b><small>${sayOf(m)}${fails(m)}</small>${m.watch ? WATCH : ''}`
       + `${on && p?.owned ? `<small>게임 ${p.owned.toLocaleString('ko-KR')}개</small>` : ''}`
       + `${games.length ? `<span class="s-now">${games.map(([id, min]) => `<span>${cover(x.games[id])}<small>${nameOf(x, id)} ${hours(min)}</small></span>`).join('')}</span>` : ''}</span></button>`;
   };

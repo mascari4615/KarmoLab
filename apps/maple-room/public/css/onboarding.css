@@ -151,9 +151,3 @@
 #nfBox p{margin:0;font-size:var(--fs-sm);line-height:1.5}
 #nfSaved{color:var(--fg-3)}
 .ob-missing-act{grid-column:2;display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
-
-/* 옛 구역 화면을 받는 동안: 빈 탭 줄과 머리 카드 대신 이 칸만 */
-#room.old-wait:not(.at-home)>:not(.room-head,#oldBox,.room-foot,#msg){display:none!important}
-#room.at-home>.old-box{display:none}
-.old-box{grid-column:1/-1;display:grid;justify-items:start;gap:var(--sp-3);min-height:40vh;align-content:start;padding:var(--sp-5) 0}
-.old-box p{margin:0;font-size:var(--fs-md);font-weight:700}

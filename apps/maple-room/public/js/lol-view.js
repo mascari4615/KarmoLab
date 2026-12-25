@@ -8,7 +8,7 @@ import { ago, md } from './format.js';
 import { lolFun } from './fun-games.js';
 import { styleCards } from './style-view.js';
 import { dayCard, gameLines, lineCount } from './know-view.js';
-import { addAlone, folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder } from './home-view.js';
+import { addAlone, folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder, watchLast, WATCH } from './home-view.js';
 
 const COUNTED = 20, LEAST = 5, STRIP = 10, GAMES_SHOWN = 3, PAIRS_SHOWN = 4, PAIR_LEAST = 2, LOG_SHOWN = 6;
 /** 셋이 같이한 판, 피해량을 견준 판, 모인 수마다 최소 판 수. 「잘 안 죽음」 은 죽음 사이가 이만큼 (분) 은 돼야 */
@@ -133,22 +133,22 @@ export function lolHome(room, ui, now = Date.now()) {
   const kinds = Object.keys(LOL_KINDS).filter((k) => all.some((g) => kindOf(g.q) === k));
   const kind = kinds.includes(ui.kind) ? ui.kind : '';
   const fits = (g) => !kind || kindOf(g.q) === kind;
-  const rows = people.map((m) => ({ m, list: (x.recent[m.id] ?? []).filter(fits).slice(0, COUNTED) }));
+  const every = people.map((m) => ({ m, list: (x.recent[m.id] ?? []).filter(fits).slice(0, COUNTED) }));
   const rate = (r) => (r.list.length >= LEAST ? sum(r.list, 'w') / r.list.length : -1);
   const tiers = tftOrder(people);
-  rows.sort(kind === 'rank' ? (a, b) => tiers.indexOf(a.m) - tiers.indexOf(b.m) : (a, b) => rate(b) - rate(a) || kdaOf(b.list) - kdaOf(a.list) || b.list.length - a.list.length);
-  const given = lolTitles(rows), alone = rows.length === 1;
+  const rows = watchLast(every.sort(kind === 'rank' ? (a, b) => tiers.indexOf(a.m) - tiers.indexOf(b.m) : (a, b) => rate(b) - rate(a) || kdaOf(b.list) - kdaOf(a.list) || b.list.length - a.list.length), (r) => r.m);
+  const given = lolTitles(rows.filter((r) => !r.m.watch)), alone = rows.length === 1;
   const me = people.find((m) => m.id === ui.me) ?? rows[0].m;
   const art = x.people[me.id]?.art;
 
   const line = rows.map((r, i) => {
     const { m, list } = r, t = tierOf(m), on = m === me, em = x.people[m.id]?.emblem;
-    const placed = kind === 'rank' ? !t.unranked : rate(r) >= 0;
+    const placed = m.watch ? false : kind === 'rank' ? !t.unranked : rate(r) >= 0;
     const tier = t.unranked ? '' : `${tierName(t)}${t.lp != null ? `, ${t.lp}LP` : ''}`;
     const [label, why] = given.get(m.id) ?? [];
     const say = list.length ? `${sum(list, 'w')}승 ${list.length - sum(list, 'w')}패${list.length >= LEAST ? ` (${pct(sum(list, 'w'), list.length)})` : ''}, KDA ${one(kdaOf(list))}` : x.todo[m.id] && room.filling ? '판 받는 중' : '받은 판 없음';
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${placed ? i + 1 : '-'}</i>`}${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b>`
-      + `<small>${say}${fails(m)}</small>${tier ? `<small class="l-tier">${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}</small>` : ''}${label ? `<em title="${esc(why)}">${label}</em>` : ''}`
+      + `<small>${say}${fails(m)}</small>${m.watch ? WATCH : ''}${tier ? `<small class="l-tier">${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}</small>` : ''}${label ? `<em title="${esc(why)}">${label}</em>` : ''}`
       + `${list.length ? `<span class="t-strip">${list.slice(0, STRIP).reverse().map(wl).join('')}</span>` : ''}</span></button>`;
   }).join('');
   const chips = kinds.length > 1 ? `<div class="h-mode k" role="group" aria-label="판 종류">${[['', '모두'], ...kinds.map((k) => [k, LOL_KINDS[k]])].map(([k, name]) => `<button type="button" data-key="kind:${k}" aria-pressed="${kind === k}">${name}</button>`).join('')}</div>` : '';

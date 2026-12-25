@@ -50,7 +50,7 @@ function lineup(d, deep) {
       + `<div><b>${esc(m.name)}</b><strong>${x.v === undefined ? plays(x.n) : spec.say(x.v)}</strong>${sub && x.v !== undefined ? `<small>${sub}</small>` : x.v === undefined ? '<small>순위와 일반은 안 함</small>' : ''}</div></li>`;
   }).join('')}</ul>`;
 }
-const face = (d, id) => faceAvatar({ series: [], id, ...d.members[id] }, null);
+const face = (d, id) => faceAvatar({ series: [], id, ...d.members[id] });
 const section = (name, note, html) => `<section class="w-sec"><div class="s-hd"><h2>${name}</h2>${note ? `<small>${note}</small>` : ''}</div>${html}</section>`;
 
 /** 부문별 1등. 보이는 값이 둘째와 같으면 뺌 */
@@ -86,7 +86,7 @@ function ended(d, deep) {
   const medal = (m) => [['금', m.gold], ['은', m.silver], ['동', m.bronze]].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ');
   return section('끝났을 때 순위', `레벨과 경험치 순${x.room.bestDay ? `, 하루 최고 ${esc(x.room.bestDay.name)} ${esc(x.room.bestDay.gainText)} (${md(x.room.bestDay.d)})` : ''}`, `<ol class="w-end">${x.rows.map((r) => {
     const here = r.memberId && d.members[r.memberId];
-    return `<li${r.rank === 1 ? ' class="top"' : ''}><i>${r.rank ?? ''}</i>${faceAvatar({ series: [], id: r.memberId, name: r.name, cls: r.cls, ...(here || {}) }, null)}<div>${here ? `<a class="dp-row" href="${esc(deep(r.memberId))}" data-key="deep:open:${r.memberId}:end">${esc(r.name)}</a>` : `<b>${esc(r.name)}</b>`}<small>${esc(r.title || r.cls)}</small></div><small>${medal(r.medals)}</small><span>${esc(r.gainText)}</span><b>${r.lv === null ? '-' : `${r.lv}레벨`}</b></li>`;
+    return `<li${r.rank === 1 ? ' class="top"' : ''}><i>${r.rank ?? ''}</i>${faceAvatar({ series: [], id: r.memberId, name: r.name, cls: r.cls, ...(here || {}) })}<div>${here ? `<a class="dp-row" href="${esc(deep(r.memberId))}" data-key="deep:open:${r.memberId}:end">${esc(r.name)}</a>` : `<b>${esc(r.name)}</b>`}<small>${esc(r.title || r.cls)}</small></div><small>${medal(r.medals)}</small><span>${esc(r.gainText)}</span><b>${r.lv === null ? '-' : `${r.lv}레벨`}</b></li>`;
   }).join('')}</ol>`);
 }
 

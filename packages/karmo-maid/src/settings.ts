@@ -5,12 +5,12 @@ import { dirname } from 'node:path';
  * 손댈 수 있는 설정. 재시작 없이 바꾸는 것들.
  *
  * 레퍼런스 쪽은 먼저 말하기 같은 걸 **설정에서 켜고 끈다.** 우리도 인격, 목소리, 두뇌는
- * 창에서 갈아끼울 수 있게 해 뒀는데, **조용한 시간, 먼저 말 거는 간격, 화면 보기 간격은
+ * 창에서 갈아끼울 수 있게 해 뒀는데, **조용한 시간, 먼저 말 걸기, 화면 보기는
  * 환경변수뿐**이었다. 바꾸려면 껐다 켜야 한다. 곁에 있는 것을 껐다 켜는 건 이상한 일이다.
  *
  * 몇 가지 원칙을 뒀다.
  * - **아는 항목만 받는다.** 모르는 걸 그대로 받아 두면 오타가 조용히 쌓인다.
- * - **값의 범위를 지킨다.** 화면 보기 간격을 0.1초로 두면 컴퓨터가 앓는다.
+ * - **값의 범위를 지킨다.** 시각에 99시를 넣으면 영영 안 온다.
  * - **파일이 정본이다.** 창을 새로 열어도 그대로고, 사람이 손으로 열어 고쳐도 된다.
  * - **끄는 것이 늘 가능해야 한다.** 어떤 항목이든 0/거짓으로 꺼지는 길을 남긴다.
  */
@@ -27,7 +27,6 @@ export interface SettingSpec {
 /** 손댈 수 있는 것들. 여기 없는 건 설정으로 안 받는다. */
 export const toConfigure: Readonly<Record<string, SettingSpec>> = {
   speakFirst: { what: '얘가 먼저 말을 걸어도 되나', value: true },
-  speakFirstIntervalSec: { what: '먼저 말 걸지 살펴보는 간격', value: 300, min: 60, max: 3600 },
   // 기능별 끄기. 사용자 지시 2026-11-01 (듣기는 창의 듣기 방식 끔)
   screenLook: { what: '화면을 곁눈질해도 되나', value: true },
   voiceOut: { what: '말을 소리로 내나 (끄면 말풍선만)', value: true },
@@ -37,7 +36,9 @@ export const toConfigure: Readonly<Record<string, SettingSpec>> = {
   eveningBriefHour: { what: '저녁 브리핑을 건네기 시작하는 시각 (시)', value: 17, min: 0, max: 23 },
   diaryAsk: { what: '자기 전에 오늘 한 줄을 물어보나', value: true },
   diaryAskHour: { what: '오늘 한 줄을 묻기 시작하는 시각 (시)', value: 22, min: 0, max: 23 },
-  screenLookIntervalSec: { what: '화면을 곁눈질하는 간격 (0 = 안 봄)', value: 120, min: 0, max: 1800 },
+  // 하루 하나 혼자 지어서 카드로 건넴. 두뇌를 하루 한 번 씀
+  magicGift: { what: '하루에 하나 혼자 마법을 지어 카드로 건네나', value: true },
+  magicGiftHour: { what: '혼자 짓기 시작하는 시각 (시)', value: 20, min: 0, max: 23 },
   quietHourStart: { what: '이 시각부터 조용 (시)', value: 23, min: 0, max: 23 },
   quietHourEnd: { what: '이 시각까지 조용 (시)', value: 7, min: 0, max: 23 },
   '놀리기': { what: '가끔 놀려도 되나', value: true },
@@ -74,12 +75,6 @@ export class Settings {
   /** 하나 본다. */
   get(name: string): number | boolean | undefined {
     return this.values[name];
-  }
-
-  /** 숫자로 본다. 밀리초가 필요한 자리가 많다. */
-  ms(name: string): number {
-    const v = this.values[name];
-    return typeof v === 'number' ? v * 1000 : 0;
   }
 
   /** 참/거짓으로 본다. */

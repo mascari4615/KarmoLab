@@ -38,7 +38,7 @@ test('화면 스크립트가 파싱된다. 한 글자만 깨져도 화면 전체
 
 test('곁딸린 모듈들도 파싱된다', async () => {
   const dir = dirname(screen);
-  for (const name of ['model.js', 'toon.js', 'face-paint.js']) {
+  for (const name of ['model.js', 'toon.js', 'face-paint.js', 'magic.js', 'magic-circle.js', 'magic-page.js', 'magic-panel.js', 'spell-runtime.js']) {
     // 모듈은 import/export 를 쓰므로 스크립트로는 못 컴파일한다. 문법만 보고 싶으니
     // 실행 없이 확인할 수 있는 최소한. 파일을 감싼 함수로 만들어 본다.
     const code = readFileSync(join(dir, name), 'utf8')

@@ -164,8 +164,8 @@ function peopleView(room: Room, store: MapleRoomStore, canEdit: boolean, mine: R
   const ids = new Set(shown.map(publicId));
   const people = (room.people ?? []).map((p) => ({ ...p, members: p.members.filter((id) => ids.has(id)) })).filter((p) => p.members.length > 1);
   const roster = shown.map((m) => {
-    const { id, name, cls, world, image, riotId } = publicMember(m, store, null);
-    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
+    const { id, name, cls, world, image, riotId, warning } = publicMember(m, store, null);
+    return { id, name, game: memberGame(m), cls, world, ...(image ? { image } : {}), ...(riotId ? { riotId } : {}), ...(warning ? { warning } : {}), ...(mine?.ids.has(id) ? { mine: true } : {}), ...(mine?.sure.has(id) ? { sure: true } : {}) };
   });
   return { ...(people.length ? { people } : {}), ...(canEdit || mine ? { roster } : {}), ...(canEdit ? { removed: room.members.filter((m) => m.hidden).map((m) => ({ id: publicId(m), name: m.name, game: memberGame(m) })) } : {}) };
 }
@@ -205,7 +205,7 @@ function view(full: Room, store: MapleRoomStore, canEdit: boolean, game: GameId,
     ...(home ? { tft: tftView(home, shown, store) } : {}),
     ...(game === 'lol' ? { lol: lolView(full, shown, store) } : steam ? { steam } : game === 'loa' ? { loa: loaView(shown) } : {}),
     ...peopleView(full, store, canEdit, mine),
-    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(room.settings?.prefs?.[publicId(m)]?.pose ? { pose: room.settings.prefs[publicId(m)]!.pose } : {}), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
+    members: (canEdit ? room.members : shown).map((m) => ({ ...publicMember(m, store, home), ...(room.settings?.prefs?.[publicId(m)]?.pose ? { pose: room.settings.prefs[publicId(m)]!.pose } : {}), ...(room.settings?.prefs?.[publicId(m)]?.spectator ? { watch: true } : {}), ...(m.claim ? { verified: true } : {}), ...(mine?.ids.has(publicId(m)) ? { mine: true } : {}), ...freshness(room, m, store.isBusy(room.code)) })),
   };
 }
 

@@ -57,7 +57,7 @@ for (const file of readdirSync(app).filter((f) => f.endsWith('.json'))) {
 }
 
 if (stale) {
-  console.log(`\n${stale}개가 원본과 다르다. 한국 시각 자정 직후에 fetch 를 돌려라.`);
-  console.log('(낮에 갈아끼우면 그날 이미 두던 사람의 정답이 바뀐다. README 참고)');
+  console.log(`\n${stale}개가 원본과 다르다. npm run fetch:daily 로 새로 받아라.`);
+  console.log('(언제 받아도 된다. 새 항목은 배포 다음 날 문제부터 들어간다)');
 }
 process.exit(0); // 바깥 서버 사정으로 빨간불을 켜지 않는다. 이건 눈으로 보는 도구다.

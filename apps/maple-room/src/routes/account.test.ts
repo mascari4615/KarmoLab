@@ -92,6 +92,18 @@ describe('계정 묶음 API', () => {
     assert.equal(body.weekly.cards[0].entry.rd, '2026-12-15');
   });
 
+  it('끝난 시즌: 본캐와 부캐는 끝날 뒤에 오른 레벨까지 봄 (자기 자신의 부캐가 되지 않게)', async () => {
+    const was = room, m = room.members[0]!, last = m.series.at(-1)!, end = m.series.at(-5)!;
+    const series = m.series.map((p) => (p.d <= end.d ? { ...p, lv: 250 } : { ...p, lv: 260 }));
+    const raid = { n: 3, sum: 700, classes: [m.cls], top: { cls: m.cls, lv: 260 } };
+    room = { ...room, settings: { ...room.settings, seasonStart: m.series[0]!.d, seasonEnd: end.d }, members: [{ ...m, series, weekly: { list: [{ w: last.d, d: last.d, world: '루나', raid }] } } as never, ...room.members.slice(1)] };
+    try {
+      const { body } = await get(`/api/rooms/${CODE}/account`);
+      assert.equal(body.today, end.d, '다른 칸은 끝날까지');
+      assert.equal(body.extra.alts.rows.find((r: any) => r.memberId === 'p0').role, 'main');
+    } finally { room = was; }
+  });
+
   it('없는 방 404, 쓰기 405', async () => {
     assert.equal((await get('/api/rooms/zzzzzzzzzz/account')).status, 404);
     assert.equal((await get(`/api/rooms/${CODE}/account`, 'POST')).status, 405);

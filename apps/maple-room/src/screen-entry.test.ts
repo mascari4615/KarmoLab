@@ -1,6 +1,6 @@
 /**
  * 방에 들어가는 길 시험 (public/js/core.js, main.js, index.html 머리).
- * - 롤과 스팀의 빈 화면 주소는 게임 첫 화면으로, 옛 구역은 들어갈 때만, 실패하면 다시 받기
+ * - 롤과 스팀의 빈 화면 주소는 게임 첫 화면으로, 없어진 옛 화면 주소도
  * - 방을 못 받은 글이 엉뚱한 게임사를 탓하지 않음, 보기 링크는 미리보기 주소
  */
 import { beforeEach, describe, it } from 'node:test';
@@ -35,7 +35,6 @@ g.history = { state: null, replaceState: (_s: unknown, _t: string, to: string) =
 const coreUrl = pathToFileURL(path.join(pub, 'js', 'core.js')).href;
 const core = (await import(coreUrl)) as any;
 const { setGame } = (await import(pathToFileURL(path.join(pub, 'js', 'games.js')).href)) as any;
-const tick = () => new Promise((r) => setTimeout(r, 0));
 const CODE = 'abcdefghjkmn', KEY = 'a'.repeat(32);
 let homes = 0;
 core.homeScreen.render = () => { homes += 1; };
@@ -44,7 +43,7 @@ beforeEach(() => { homes = 0; core.state.room = { name: '방', members: [], game
 
 describe('롤과 스팀의 빈 화면', () => {
   for (const game of ['lol', 'steam']) {
-    for (const tail of ['/all/more', '/m/abc', '/m/abc/summary']) {
+    for (const tail of ['/m/abc', '/m/abc/summary']) {
       it(`${game}${tail} -> 게임 첫 화면`, () => {
         setGame(game);
         g.location.hash = `#${CODE}/${KEY}/g/${game}${tail}`;
@@ -56,58 +55,23 @@ describe('롤과 스팀의 빈 화면', () => {
   }
 });
 
-describe('옛 구역은 들어갈 때만', () => {
-  it('첫 화면은 안 받고, 실패하면 새로고침 단추', async () => {
-    setGame('maple');
-    let calls = 0;
-    core.oldScreen.load = async () => { calls += 1; throw new Error('net'); };
-    const quiet = console.error;
-    console.error = () => {};
-    try {
-      g.location.hash = `#${CODE}/g/maple`;
-      core.render();
-      assert.equal(calls, 0);
-      g.location.hash = `#${CODE}/g/maple/all/more`;
-      core.render();
-      assert.equal(el('oldText').textContent, '불러오는 중');
-      await tick();
-      assert.equal(el('oldText').textContent, '화면을 불러오지 못함');
-      assert.equal(el('oldRetry').classList.contains('hide'), false);
-      core.render();
-      assert.equal(calls, 1, '저절로 되풀이하지 않음');
-      // 실패한 모듈은 같은 문서에서 다시 못 받는 브라우저가 있어 새로고침
-      let reloads = 0;
-      g.location.reload = () => { reloads += 1; };
-      el('oldRetry').click();
-      assert.equal(reloads, 1);
-      core.render();
-      assert.equal(calls, 1);
-    } finally { console.error = quiet; }
-  });
-  it('받는 사이 첫 화면으로 가면 그대로 두고, 받은 뒤에는 다시 안 받음', async () => {
-    setGame('maple');
-    const c = (await import(`${coreUrl}?again`)) as any;
-    let calls = 0;
-    c.oldScreen.load = async () => { calls += 1; };
-    c.homeScreen.render = () => { homes += 1; };
-    c.state.room = { name: '방', members: [], games: [] };
-    g.location.hash = `#${CODE}/g/maple/all/more`;
-    c.render();
-    g.location.hash = `#${CODE}/g/maple`;
-    c.render();
-    const before = homes;
-    await tick();
-    assert.equal(homes, before);
-    // 캐릭터 상세는 첫 화면을 그린 채 그 위에 띄움. 옛 구역은 안 받음
+describe('없어진 옛 화면 주소', () => {
+  it('어느 게임이든 그 게임 첫 화면으로, 옛 상세 링크는 그 상세로', () => {
     let details = 0;
-    c.detailScreen.render = () => { details += 1; };
-    g.location.hash = `#${CODE}/g/maple/m/abc/summary`;
-    c.render();
-    assert.deepEqual([homes, details], [before + 1, 1]);
-    g.location.hash = `#${CODE}/g/maple/all/more`;
-    c.render();
-    assert.equal(calls, 1);
-    assert.equal(el('oldBox').classList.contains('hide'), true);
+    core.detailScreen.render = () => { details += 1; };
+    for (const game of ['maple', 'tft', 'lol', 'steam', 'loa']) {
+      setGame(game);
+      const one = ['lol', 'steam', 'loa'].includes(game);
+      for (const [from, to] of [['/all/more', ''], ['/all/more/m/abc', one ? '' : '/m/abc'], ['/all/more/m/abc/history', one ? '' : '/m/abc/history']]) {
+        homes = details = 0;
+        core.state.room = { name: '방', members: [], games: [] };
+        g.location.hash = `#${CODE}/${KEY}/g/${game}${from}`;
+        core.render();
+        assert.equal(g.location.hash, `#${CODE}/${KEY}/g/${game}${to}`);
+        assert.deepEqual([homes, details], [1, 1], '첫 화면을 그린 채 상세는 그 위에');
+      }
+    }
+    core.detailScreen.render = null;
   });
   it('새 주소의 방이 오기 전에는 앞 게임으로 주소를 안 바꿈', () => {
     setGame('lol');
@@ -117,10 +81,6 @@ describe('옛 구역은 들어갈 때만', () => {
     g.location.hash = `#${CODE}/g/maple/all/more`;
     core.render();
     assert.equal(g.location.hash, `#${CODE}/g/maple/all/more`);
-  });
-  it('첫 화면 스크립트에 옛 구역과 셸이 없음', () => {
-    assert.doesNotMatch(read('index.html'), /src="js[/](shell|notes|sections)/);
-    assert.doesNotMatch(read('js/main.js'), /^import .*(shell|notes)[.]js/m);
   });
 });
 

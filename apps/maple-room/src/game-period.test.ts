@@ -8,14 +8,14 @@ import type { LolGame } from './games/lol/log.ts';
 
 const T = '2026-12-20', WEEK = { from: '2026-12-14', to: T }, BEFORE = { from: '2026-12-07', to: '2026-12-13' };
 const ms = (d: string, h = 21) => Date.parse(`${d}T${String(h).padStart(2, '0')}:00:00+09:00`);
-const past = (id: string, more: Partial<Past> = {}): Past => ({ id, members: [id], racing: true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
+const past = (id: string, more: Partial<Past> = {}): Past => ({ id, members: [id], racing: () => true, lol: [], tft: [], steam: new Map(), gains: new Map(), level: { maple: new Map(), loa: new Map() }, by: new Map(), ...more });
 const lol = (id: string, d: string, more: Partial<LolGame> = {}, h = 21): LolGame => ({ id, at: ms(d, h), q: 'aram', w: 1, k: 5, d: 5, a: 5, c: 1, t: 100, s: 1200, dm: 1000, dr: 2, ...more });
 const tft = (id: string, d: string, p: number, more = {}) => ({ id, at: ms(d), p, ...more });
 
 describe('게임 하나의 기간', () => {
   const run = (w: number[], d: string, tag: string, more: Partial<LolGame> = {}) => w.map((x, i) => lol(`${tag}${i}`, d, { w: x as 0 | 1, ...more }, 10 + i));
   it('롤: 승률 순, 판이 적거나 구경만 하면 등수 없이 뒤에. 상세와 같은 값', () => {
-    const all = [past('few', { lol: run([1, 1], '2026-12-15', 'f') }), past('a', { lol: run([1, 0, 0], '2026-12-15', 'x') }), past('b', { lol: run([1, 1, 0], '2026-12-15', 'x', { k: 9 }) }), past('w', { racing: false, lol: run([1, 1, 1, 1], '2026-12-16', 'w') }), past('none')];
+    const all = [past('few', { lol: run([1, 1], '2026-12-15', 'f') }), past('a', { lol: run([1, 0, 0], '2026-12-15', 'x') }), past('b', { lol: run([1, 1, 0], '2026-12-15', 'x', { k: 9 }) }), past('w', { racing: (g?: string) => g !== 'lol', lol: run([1, 1, 1, 1], '2026-12-16', 'w') }), past('none')];
     const r = gamePeriod(all, 'lol', WEEK, null, T);
     assert.deepEqual(r.list.map((x) => [x.id, x.at, x.n]), [['b', 1, 3], ['a', 2, 3], ['w', null, 4], ['few', null, 2]]);
     assert.deepEqual(r.list[0]!.days, [0, 3, 0, 0, 0, 0, 0]);

@@ -103,8 +103,40 @@ describe('롤토체스 첫 화면', () => {
     const html = v.tftHome(tftRoom([tftMember('x', '<img src=x>', 1412, 'Gold II'), b], { together: games.map((x) => ({ ...x, r: x.r.map((r) => (r.id === 'a' ? { ...r, id: 'x' } : r)) })) }), ui({ more: true }), NOW);
     assert.doesNotMatch(html, /<img src=x>/);
   });
+  it('갱신이 멈춘 까닭: 이름이 남의 것이 된 친구는 짧게, 가리키면 할 일까지. 그냥 실패와 구별', () => {
+    g.setGame('tft');
+    assert.match(v.fails({ warning: 'identity', stale: true }), /^<em class="h-stale" title="Riot ID 확인 필요 \([^"]*다시 넣으면 이어짐\)">Riot ID 확인 필요<\/em>$/);
+    assert.match(v.fails({ stale: true }), /<em class="h-stale">갱신 실패</);
+    assert.match(v.fails({ stale: true, lastFetchedAt: '2026-12-19T00:00:00Z' }), /title="[^"]+ 전 받음">갱신 실패</);
+    // 순위 줄에 실제로 붙음
+    const room = tftRoom([{ ...a, warning: 'identity' }, b]);
+    assert.equal(v.tftHome(room, ui(), NOW).match(/h-stale/g)?.length, 1);
+    assert.equal(v.fails({}), '');
+  });
+  it('구경만 하는 친구: 점수가 높아도 맨 아래, 번호와 칭호 없이', () => {
+    const html = v.tftHome(tftRoom([{ ...a, series: [{ d: '2026-12-20', lv: 9999, tierLabel: 'Gold II' }], watch: true }, b]), ui(), NOW);
+    assert.deepEqual([...html.matchAll(/data-key="me:(\w+)"[^>]*><i>([^<]*)</g)].map((m: any) => [m[1], m[2]]), [['b', '1'], ['a', '-']]);
+    assert.equal(html.match(/구경 중/g)?.length, 1);
+    const wins = (n: number) => Array.from({ length: 12 }, (_, i) => ({ at: NOW - (i + 1) * 3600e3, p: i < n ? 1 : 5 })), see = (...list: any[]) => v.tftHome(tftRoom(list), ui(), NOW) as string;
+    const top = { ...a, recent: wins(9), watch: true }, two = { ...b, recent: wins(3) }, three = { ...b, id: 'c', name: '다온', recent: wins(1) };
+    const row = (h: string, id: string) => h.split(`data-key="me:${id}"`)[1]!.split('</button>')[0]!;
+    assert.match(row(see(top, two, three), 'b'), /1등 사냥꾼/);
+    assert.doesNotMatch(row(see(top, two, three), 'a'), /<em title/);
+    assert.doesNotMatch(see(top, two), /1등 사냥꾼/, '겨루는 친구가 혼자면 칭호 없음');
+  });
   it('친구가 없으면 안내', () => {
     assert.match(seen(v.tftHome(tftRoom([]), ui(), NOW)), /아직 친구 없음/);
+  });
+});
+
+describe('메이플 시즌 끝날', () => {
+  it('끝날을 정했을 때만, 남은 날과 끝난 날', () => {
+    const say = (seasonEnd: string | null, season: object | null) => v.seasonNote({ seasonEnd, season });
+    assert.equal(say(null, { day: 4, left: null, over: false }), '');
+    assert.equal(say('2026-12-28', { day: 4, left: 9, over: false }), '시즌 9일 남음');
+    assert.equal(say('2026-12-20', { day: 4, left: 1, over: false }), '시즌 마지막 날');
+    assert.equal(say('2026-12-20', { day: 4, left: null, over: true }), '시즌 끝, 12/20까지의 순위');
+    assert.equal(v.seasonNote(null), '');
   });
 });
 
@@ -118,6 +150,20 @@ describe('메이플 첫 화면', () => {
     rivals: n > 2 ? { 'm0|m1': { higher: 'm0', forecast: '9일 뒤 추월' }, 'm1|m2': { higher: 'm1', forecast: '3일 뒤 추월' } } : {},
   });
 
+  it('끝난 시즌: 끝난 날과 그날의 말, 역전 예상 없음. 갱신이 멈춘 친구는 순위 줄에 까닭', () => {
+    const r = room(3), live = v.mapleHome(r, { ...result(3), seasonEnd: '2026-12-28', season: { left: 9, over: false } }, ui());
+    assert.match(live, /시즌 9일 남음/);
+    assert.match(live, /3일 뒤 역전/);
+    r.members[1] = { ...r.members[1], warning: 'identity' };
+    const goal = { reachForecast: { target: 280, rows: [{ memberId: 'm0', reached: false, days: 9, date: '2026-12-29', lv: 270 }] } };
+    assert.match(v.mapleHome(r, { ...result(3), ...goal, season: { left: 9, over: false } }, ui()), /먼저 찍기/);
+    const html = v.mapleHome(r, { ...result(3), ...goal, seasonEnd: '2026-12-20', season: { left: null, over: true } }, ui());
+    assert.doesNotMatch(html, /먼저 찍기/);
+    assert.match(seen(html), /시즌 끝, 12\/20까지의 순위/);
+    assert.match(html, /12\/20 얻은 경험치/);
+    assert.doesNotMatch(html, /오늘 얻은|일 뒤 역전/);
+    assert.equal(html.match(/h-stale/g)?.length, 1);
+  });
   it('계산 중에는 뼈대, 실패면 다시 받기', () => {
     assert.match(v.mapleHome(room(2), null, ui()), /h-sk/);
     const html = v.mapleHome(room(2), { error: true }, ui());
@@ -225,6 +271,9 @@ describe('메이플 첫 화면', () => {
     const three = [['x', 3]];
     const both = v.byPerson({ people: [{ id: 'p', name: '철수', members: ['a', 'b'] }], tft: { ...tft, recent: { a: [{ at: 9, p: 1, u: three }], b: [{ at: 9, p: 8, u: three }] } } }, [{ id: 'a', name: '가', recent: [{ at: 9, p: 1 }] }, { id: 'b', name: '나', recent: [{ at: 9, p: 8 }] }], { by: 'person' });
     assert.deepEqual([both.list[0].recent, both.room.tft.people.a.stars], [[{ at: 9, p: 1 }], 1], '둘이 같은 판이면 높은 등수 하나');
+    // 구경만인 계정의 판은 안 섞임. 모두 구경만이면 합침
+    const see = (...watch: string[]) => { const x = v.byPerson({ people: [{ id: 'p', name: '철수', members: ['a', 'b'] }], tft: { ...tft, style: { a: 1, b: 2 } } }, order.map((m) => ({ ...m, ...(watch.includes(m.id) ? { watch: true } : {}) })), { by: 'person' }); return [x.list[0].recent.map((g: any) => g.p), x.room.tft.recent.a.map((g: any) => g.p), x.room.tft.together.length, Object.keys(x.room.tft.style)]; };
+    assert.deepEqual([see('b'), see('a', 'b')], [[[1], [1], 1, ['a']], [[5, 1], [5, 1], 2, []]]);
   });
   it('첫날과 혼자인 방', () => {
     const first = { ...result(2), firstDay: true, race: { dates: ['2026-12-20'], lines: [{ memberId: 'm0', values: [0] }, { memberId: 'm1', values: [0] }] }, rivals: {} };

@@ -256,7 +256,7 @@ describe('maple room', () => {
   });
 
   it('화면 모듈은 public/js, css 아래 파일만', async () => {
-    const js = await fetch(`${baseUrl}/js/sections/index.js`);
+    const js = await fetch(`${baseUrl}/js/core.js`);
     assert.equal(js.status, 200);
     assert.match(js.headers.get('content-type') ?? '', /text\/javascript/);
     assert.match(js.headers.get('x-robots-tag') ?? '', /noindex/);
@@ -554,8 +554,34 @@ describe('보안 리뷰 (신원, 자원 고갈, 운영)', () => {
     assert.equal(member.warning, 'identity');
     assert.equal(member.ocid, undefined);
     assert.equal(member.series.length, before);
-    const view = (await (await fetch(`${baseUrl}/api/rooms/${room.code}`)).json()) as { members: Array<{ warning?: string }> };
-    assert.equal(view.members[0].warning, 'identity');
+    const view = (await (await fetch(`${baseUrl}/api/rooms/${room.code}`, { headers: { 'X-Edit-Key': lastKey } })).json()) as { members: Array<{ warning?: string }>; roster: Array<{ warning?: string }> };
+    assert.deepEqual([view.members[0].warning, view.roster[0].warning], ['identity', 'identity'], '순위 줄과 방 편집 창 둘 다');
+    // 바뀐 닉네임으로 다시 넣으면 같은 사람으로 이어짐 (경고 글이 시키는 대로)
+    idOverride['새이름'] = 'ocid-티메토-0000000000';
+    assert.equal((await post(`/api/rooms/${room.code}/members`, { nickname: '새이름' })).status, 200);
+    await store.idle(room.code);
+    assert.deepEqual([store.getRoom(room.code)!.members.length, member.name, member.warning], [1, '새이름', undefined]);
+    // 자리가 다 찬 방에서도 이을 수 있고, 다른 사람은 여전히 못 넣음
+    const full = store.getRoom(room.code)!, seats = full.members;
+    full.members = [member, ...Array.from({ length: 11 }, (_, i) => ({ ...member, id: `자리${i}`, pid: `seat${i}`, name: `자리${i}`, ocid: `ocid-자리${i}` }))];
+    assert.deepEqual(await store.addMember(room.code, '티메토'), { ok: false, error: 'full' });
+    member.warning = 'identity';
+    member.name = '티메토';
+    assert.equal((await store.addMember(room.code, '모르는사람')).ok, false);
+    assert.equal(full.members.length, 12, '다른 사람은 안 들어옴');
+    // 뺀 친구도 자리가 없으면 못 돌아옴
+    const [away] = full.members.splice(1, 1, { ...member, id: '자리x', pid: 'seatx', name: '자리x', ocid: 'ocid-자리x', warning: undefined });
+    idOverride['뺀사람'] = 'ocid-뺀사람-00000000000';
+    full.members.push({ ...away!, id: 'ocid-뺀사람-000', name: '뺀사람', hidden: true });
+    assert.deepEqual(await store.addMember(room.code, '뺀사람'), { ok: false, error: 'full' });
+    full.members.pop();
+    delete idOverride['뺀사람'];
+    assert.equal((await store.addMember(room.code, '새이름')).ok, true);
+    assert.deepEqual([full.members.length, member.name, member.warning], [12, '새이름', undefined]);
+    full.members = seats;
+    member.name = '티메토';
+    delete member.ocid;
+    delete idOverride['새이름'];
     delete idOverride['티메토'];
     await refreshNextDay(room.code, 2);
     assert.equal(member.warning, undefined);

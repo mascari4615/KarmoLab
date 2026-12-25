@@ -1,13 +1,14 @@
 // 브라우저에서 런처 화면을 돌리는 가짜 백엔드. src-tauri/src/lib.rs 의 명령 이름과 돌려주는 모양만 흉내 냄 (serve.mjs 가 앱보다 먼저 끼움).
 // 주소 뒤에 붙이는 것
 //   s=      normal 보통 / quiet 새 판 없음 / fresh 아무것도 안 깔림 / auto 자동 업데이트 켬 / offline 인터넷 없음 / blind 목록은 받고 최신 판은 못 읽음 / fail 받다가 실패 / stuck 앱이 안 꺼짐 / self 런처 새 판
-//   private=1 비공개 항목 둘, login=1 로그인됨, nogl=1 WebGL 없음, tick=<밀리초> 받는 속도, wait=<밀리초> 로그인 확인과 끄기에 걸리는 시간, prefs=<json> 저장된 설정 위에 덮을 값
+//   private=1 비공개 항목 둘, login=1 로그인됨, nogl=1 WebGL 없음, tick=<밀리초> 받는 속도, wait=<밀리초> 로그인 확인과 끄기에 걸리는 시간, slow=<밀리초> 앱 상태 (app_status) 답이 늦는 시간 (돌다가 __fake.slow 로 바꿈), reboot=1 설치가 끝나도 PC 를 다시 켜기 전까지 옛 판, prefs=<json> 저장된 설정 위에 덮을 값
 (() => {
   const q = new URLSearchParams(location.search);
   const scenario = q.get('s') || 'normal';
   const DAY = 86400000;
   const now = Date.now();
-  const later = () => new Promise((done) => setTimeout(done, Number(q.get('wait') || 0)));
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const later = () => sleep(Number(q.get('wait') || 0));
 
   /* 그래픽 장치 없는 서버에서도 무대가 열리게. nogl 이면 반대로 막음 */
   const get = HTMLCanvasElement.prototype.getContext;
@@ -69,7 +70,14 @@
       m.private = { state: login ? 'ok' : 'none' };
       return m;
     },
-    app_status: ({ app: a }) => ({ installed: false, ...STATUS[a.id], running: !!STATUS[a.id]?.running, dev_running: !!STATUS[a.id]?.dev_running, ...(online && scenario !== 'blind' ? {} : { latest: null, download: null, notes: null, page: null, error: 'github.com 에 연결 못 함. 인터넷 연결을 확인하고 잠시 뒤 다시' }) }),
+    /* 실제 백엔드처럼 깔린 판은 물은 때에 읽고, 최신 판을 받느라 답만 늦음.
+       늦는 시간은 물은 때의 slow. 그 뒤에 slow 를 줄이면 기다리던 답도 당겨짐 */
+    async app_status({ app: a }) {
+      const st = { installed: false, ...STATUS[a.id], running: !!STATUS[a.id]?.running, dev_running: !!STATUS[a.id]?.dev_running, ...(online && scenario !== 'blind' ? {} : { latest: null, download: null, notes: null, page: null, error: 'github.com 에 연결 못 함. 인터넷 연결을 확인하고 잠시 뒤 다시' }) };
+      const [asked, slow] = [Date.now(), window.__fake.slow];
+      while (Date.now() - asked < Math.min(slow, window.__fake.slow)) await sleep(20);
+      return st;
+    },
     running_status: ({ app: a }) => ({ release: !!STATUS[a.id]?.running, dev: !!STATUS[a.id]?.dev_running }),
     get_settings: () => ({ workspace: 'C:\\Users\\me\\repos', prefs: PREFS, autostart: false }),
     save_prefs: ({ prefs }) => void (window.__fake.saved = structuredClone(prefs)),
@@ -99,10 +107,10 @@
           if (scenario === 'fail' && job.got > TOTAL * 0.4) return end('서버가 파일을 주지 않음 (503)');
           emit('install-progress', { id: a.id, got: Math.min(job.got, TOTAL), total: TOTAL, phase: job.got < TOTAL ? 'download' : 'install' });
           if (job.got < TOTAL * 1.1) return;
-          STATUS[a.id] = { ...STATUS[a.id], installed: true, version, location: base + a.id };
+          if (!q.has('reboot')) STATUS[a.id] = { ...STATUS[a.id], installed: true, version, location: base + a.id };
           delete kept[a.id];
           end();
-        }, Number(q.get('tick') || 60));
+        }, window.__fake.ticks[a.id] || Number(q.get('tick') || 60));
       }),
     pause_install: ({ id }) => jobs[id]?.stop('일시정지함'),
     cancel_install: ({ id }) => jobs[id]?.stop('취소함'),
@@ -134,7 +142,7 @@
       });
     },
   };
-  window.__fake = { status: STATUS, calls, emit, /* 켜져 있는 앱에 깔거나 지운 일 */ over: [], saved: null, drags: 0, hidden: 0, online: (on) => (online = on) };
+  window.__fake = { status: STATUS, calls, emit, /* 켜져 있는 앱에 깔거나 지운 일 */ over: [], slow: Number(q.get('slow') || 0), /* 앱마다 다른 받는 속도 */ ticks: {}, saved: null, drags: 0, hidden: 0, online: (on) => (online = on) };
   window.__TAURI__ = {
     core: {
       invoke: async (name, args) => {

@@ -1,5 +1,5 @@
 // 게임별 글자 표와 도움 함수 (DOM 없음, import 없음. src/screen-games.test.ts 가 그대로 불러 시험)
-// - 방 JSON 의 game ('maple' 기본, 'tft') 이 화면 글자, 숫자 단위, 닉네임 규칙, 보일 구역을 정함
+// - 방 JSON 의 game ('maple' 기본, 'tft') 이 화면 글자, 숫자 단위, 닉네임 규칙을 정함
 // - 메이플 항목 = 기존 화면 글자 그대로 (값을 바꾸면 메이플 방 화면이 달라짐). 빠진 키는 메이플 값으로 대체
 // - 쓰는 법: setGame(gameOf(room)) 를 방 받을 때 한 번, 그다음 t('키') 또는 t('키', 인자...)
 // - 정적 글자 (index.html) 는 data-t, data-t-html, data-t-ph, data-t-aria, data-t-title 속성 = 키. applyStatic 이 채움
@@ -12,7 +12,7 @@ const MAPLE = {
   // 방 머리 (index.html). 첫 화면 글자는 게임 공통이라 이 표에 없음
   brand: 'KarmoGG',
   demoTip: '고정 예시 (닉네임 추가, 갱신 불가)',
-  // 오류와 경고 (core.js ERR, WARN 에 덮어씀). 여기 없는 키는 core.js 기본
+  // 오류와 경고 (core.js ERR 에 덮어씀). 여기 없는 키는 core.js 기본
   errors: {
     no_key: '넥슨 키 없음',
     not_found: '넥슨에 없는 닉네임 (철자 확인)',
@@ -24,12 +24,10 @@ const MAPLE = {
     duplicate: '이미 있는 캐릭터',
     game_unavailable: '준비 중인 게임',
   },
-  warnIdentity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀)',
+  warnIdentity: '닉네임 확인 필요 (다른 캐릭터가 같은 닉네임을 씀, 지금 닉네임으로 다시 넣으면 이어짐)',
   refreshFailed: (n) => `넥슨 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '넥슨 기록 받는 중',
   // 숫자 (format.js). 단위 표는 [이름, 크기] 큰 것부터, lv = 레벨 한 모양
-  units: [['조', 1e12], ['억', 1e8], ['만', 1e4], ['', 1]],
-  eokUnits: true,
   lv: (level, pct) => `Lv.${level}${pct == null ? '' : ' ' + pct}`,
   rowMissing: '넥슨에 없는 닉네임',
   rowFail: '넥슨 응답 없음',
@@ -38,26 +36,8 @@ const MAPLE = {
   previewLv: (p) => `Lv.${p.lv}`,
   shareTitle: 'KarmoGG',
   shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 메이플 성장 순위`,
-  // 순위 (rank.js, face.js)
-  rest: '쉼',
-  grow: '성장',
-  rankCap: ['누적 순위', '오늘 오른 양 / 누적'],
-  rankBadgeWait: '레벨 순 (계산 중)',
-  rankBadge: (up, rest, moved) => `${up}명 오름${rest ? `, ${rest}명 쉼` : ''}${moved ? `, ${moved}명 자리 바뀜` : ''}`,
-  rankEmpty: '닉네임 추가',
-  noAddDemo: '모의 방',
-  noAddView: '보기 전용',
-  manageEmpty: '멤버 없음',
-  podiumRested: (d) => `${d} 모두 쉼`,
   // 외부 전적 링크 (extlink.js)
   extTitle: '메이플 스카우터에서 열기 (새 탭)',
-  // 그래프 (charts.js)
-  chartMetrics: [['prog', '레벨'], ['daily', '일일 성장'], ['power', '전투력'], ['union', '유니온']],
-  chartUnit: { prog: 'Lv', daily: 'Lv/일', power: '전투력', union: '유니온' },
-  chartBase: { daily: '전날 대비 레벨 증가 (1 = 한 레벨, 빈 날이 있으면 그 사이 하루 평균).', prog: '레벨 + 경험치%/100.' },
-  chartAria: '멤버별 성장 꺾은선 그래프',
-  // 주간 점 이름 (weekrace.js, perfect.js, stripes.js)
-  dotLabels: { up: '오름', rest: '쉼', none: '기록 없음', future: '아직' },
 };
 
 const TFT = {
@@ -79,8 +59,6 @@ const TFT = {
   refreshFailed: (n) => `Riot 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: 'Riot 기록 받는 중',
   // 순위 점수 = 티어, 단계, LP 를 한 숫자로 (1점 = 1LP). 큰 단위 없음
-  units: [['LP', 1]],
-  eokUnits: false,
   lv: (level) => `${level}`,
   rowMissing: 'Riot 에 없는 Riot ID',
   rowFail: 'Riot 응답 없음',
@@ -89,23 +67,7 @@ const TFT = {
   previewLv: () => '',
   shareTitle: 'KarmoGG',
   shareText: (name) => `${name ? `${name}, ` : ''}KarmoGG 롤토체스 랭크 순위`,
-  rest: '그대로',
-  grow: '오름',
-  rankCap: ['누적 순위', '오늘 순위 점수'],
-  rankBadgeWait: '순위 점수 순 (계산 중)',
-  rankBadge: (up, rest, moved, down) => `${up}명 오름${down ? `, ${down}명 내림` : ''}${rest ? `, ${rest}명 그대로` : ''}${moved ? `, ${moved}명 자리 바뀜` : ''}`,
-  rankEmpty: 'Riot ID 추가',
-  noAddDemo: '모의 방',
-  noAddView: '보기 전용',
-  manageEmpty: '멤버 없음',
-  podiumRested: (d) => `${d} 모두 그대로`,
   extTitle: '롤체지지에서 열기 (새 탭)',
-  // 점수 그래프 하나 (전투력과 유니온은 메이플 전용)
-  chartMetrics: [['prog', '순위 점수'], ['daily', '일일 변화']],
-  chartUnit: { prog: 'LP', daily: 'LP/일', power: '', union: '' },
-  chartBase: { daily: '전날 대비 순위 점수 변화 (빈 날이 있으면 그 사이 하루 평균).' },
-  chartAria: '멤버별 순위 점수 꺾은선 그래프',
-  dotLabels: { up: '오름', rest: '그대로', none: '기록 없음', future: '아직' },
 };
 
 const LOL = {
@@ -134,8 +96,6 @@ const STEAM = {
   warnIdentity: '스팀 계정 확인 필요',
   refreshFailed: (n) => `스팀 일시 오류로 못 받은 기록 ${n}건 (다음 갱신에 다시 받음)`,
   fetching: '스팀 기록 받는 중',
-  units: [['분', 1]],
-  eokUnits: false,
   lv: (min) => `${Math.round(min / 60)}시간`,
   rowMissing: '스팀에 없는 계정',
   rowFail: '스팀 응답 없음',
@@ -163,8 +123,6 @@ const LOA = {
   warnIdentity: '캐릭터 확인 필요',
   refreshFailed: (n) => `못 받은 로스트아크 기록 ${n}건 (점검 중이거나 이름이 바뀐 캐릭터)`,
   fetching: '로스트아크 기록 받는 중',
-  units: [['', 1]],
-  eokUnits: false,
   lv: (level) => level.toFixed(2),
   rowMissing: '없거나 전투정보실에 기록이 없음',
   rowFail: '로스트아크 응답 없음',
@@ -218,14 +176,6 @@ export function addBlocked(room, game) {
   return g.needsLogin ? 'Riot ID 추가는 디스코드 로그인 필요' : errorsOf(game).owner_only;
 }
 
-// TFT 방에 보일 구역 (id 나 data-tab). 목록이 없는 게임은 모두 보임
-const ALLOWED = {
-  tft: new Set(['rankBox', 'headlineBox', '변동', '폼 카드', '주 마감', '지난 주 이맘때', '성장 줄무늬', '완벽한 주', 'feedBox', '어제 시상식', 'chartBox', 'manageBox']),
-  lol: new Set(['manageBox']),
-  steam: new Set(['manageBox']),
-  loa: new Set(['manageBox']),
-};
-
 /** 방 JSON -> 게임 id. 모르는 값, 없는 값은 메이플 */
 export const gameOf = (room) => (room && typeof room.game === 'string' && Object.hasOwn(TABLE, room.game) ? room.game : DEFAULT_GAME);
 
@@ -246,23 +196,6 @@ export const t = (key, ...args) => tIn(current, key, ...args);
 
 /** 오류 문구 표. 메이플 값 위에 게임 값을 덮음 */
 export const errorsOf = (game) => ({ ...MAPLE.errors, ...(TABLE[game] ?? MAPLE).errors });
-
-// ---- 구역 거르기 ----
-
-/** 구역 html 의 첫 태그에서 id 와 data-tab. <section> 이 아니면 null (기간 줄 같은 셸 조각) */
-export function sectionKeys(html) {
-  const m = /^\s*<section\b([^>]*)>/.exec(String(html ?? ''));
-  if (!m) return null;
-  return { id: /\bid="([^"]*)"/.exec(m[1])?.[1] ?? '', tab: /\bdata-tab="([^"]*)"/.exec(m[1])?.[1] ?? '' };
-}
-
-/** 이 게임 방에서 구역을 보이고 그릴까 */
-export function sectionAllowed(game, html) {
-  const allow = ALLOWED[game];
-  if (!allow) return true;
-  const k = sectionKeys(html);
-  return !k || allow.has(k.id) || allow.has(k.tab);
-}
 
 // ---- Riot ID (롤토체스) ----
 
@@ -388,27 +321,12 @@ export function applyRoomNames(game, members) {
   for (const m of members ?? []) { m.fullName = fullIdOf(m); m.name = roomNames.get(m.fullName) ?? m.name; }
 }
 
-/** 화면에 적을 이름. 메이플은 그대로, 롤토체스는 이름#태그 에서 이름 (표에 없어도 태그를 뗌) */
-export function shortName(name) {
-  if (!isRiot(current)) return name;
-  const s = String(name ?? '');
-  return roomNames.get(s) ?? (s.lastIndexOf('#') > 0 ? s.slice(0, s.lastIndexOf('#')).trim() : s);
-}
-
 /** 서버 문장 안의 전체 id 를 보이는 이름으로 (롤토체스만) */
 export function shortenText(text) {
   if (!isRiot(current) || !roomNames.size) return text;
   let s = String(text ?? '');
   for (const [full, shown] of roomNames) if (full !== shown && s.includes(full)) s = s.split(full).join(shown);
   return s;
-}
-
-// ---- 오늘 증가 (부호 있는 글자) ----
-
-/** 서버 오늘 증가 글자 (+12LP, -8LP, 0) -> 'up' | 'down' | 'zero' */
-export function gainKind(label) {
-  const s = String(label ?? '').trim();
-  return s.startsWith('+') ? 'up' : s.startsWith('-') || s.startsWith('−') ? 'down' : 'zero';
 }
 
 // ---- 정적 글자 채우기 (브라우저만) ----
