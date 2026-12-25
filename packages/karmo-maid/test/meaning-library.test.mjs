@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-import { readyLibrary, unpackTar } from '../dist/memory/meaning-library.js';
+import { markBroken, readyLibrary, readyModel, unpackTar } from '../dist/memory/meaning-library.js';
 import { partsFrom } from '../scripts/meaning-parts.mjs';
 
 /* 묶음에는 뜻 기억의 라이브러리가 없어 쓰는 PC 가 처음 한 번 받음. 진짜로 받아 보는 것은 `scripts/check-meaning-pack.mjs` */
@@ -62,10 +62,10 @@ test('이 컴퓨터에 맞는 것만 받아 풀고, 두 번째부터는 안 받�
   assert.equal(asked.length, 2);
 });
 
-test('해시가 다르거나 받다 끊기면 안 쓰고, 다음에 처음부터 받는다', async (t) => {
+test('해시가 다르거나 받다 끊기면 안 쓰고, 다음에 나머지만 받는다', async (t) => {
   const into = folder(t);
   const files = { '/one': gzipSync(tar(entry('package/index.js', 'one'))), '/two': gzipSync(tar(entry('package/index.js', 'two'))) };
-  const { part } = await serve(t, files);
+  const { asked, part } = await serve(t, files);
   const parts = [part('/one'), part('/two')];
   const options = { platform: 'win32', arch: 'x64' };
   const whole = files['/two'];
@@ -74,12 +74,63 @@ test('해시가 다르거나 받다 끊기면 안 쓰고, 다음에 처음부터
   await assert.rejects(readyLibrary(parts, into, options), /해시가 다름/);
   delete files['/two'];
   await assert.rejects(readyLibrary(parts, into, options), /404/);
-  assert.ok(readdirSync(into).every((name) => name.endsWith('.new')), '덜 받은 것은 쓰는 자리에 없다');
+  assert.ok(readdirSync(into).every((name) => name.startsWith('download-')), '덜 받은 것은 쓰는 자리에 없다');
 
   files['/two'] = whole;
+  asked.length = 0;
   const place = await readyLibrary(parts, into, options);
+  assert.deepEqual(asked, ['/two'], '이미 받은 꾸러미는 다시 안 받는다');
   assert.equal(readFileSync(join(place, 'node_modules/two/index.js'), 'utf8'), 'two');
   assert.equal(readdirSync(into).length, 1);
+});
+
+test('두 프로세스가 같이 받아도 빠진 것 없이 하나만 남는다', async (t) => {
+  const into = folder(t);
+  const files = Object.fromEntries(['/a', '/b', '/c'].map((name) => [name, gzipSync(tar(entry('package/index.js', name)))]));
+  const { part } = await serve(t, files);
+  const parts = Object.keys(files).map((name) => part(name));
+  const places = await Promise.all([0, 1, 2].map(async (i) => { await new Promise((r) => setTimeout(r, i * 3)); return readyLibrary(parts, into, { platform: 'win32', arch: 'x64' }); }));
+  assert.equal(new Set(places).size, 1);
+  for (const name of Object.keys(files)) assert.equal(readFileSync(join(places[0], 'node_modules', name, 'index.js'), 'utf8'), name);
+  assert.equal(readdirSync(into).filter((name) => name.startsWith('lib-')).length, 1);
+});
+
+test('안 열려서 표시해 둔 라이브러리는 다음에 새로 받는다', async (t) => {
+  const into = folder(t);
+  const { part } = await serve(t, { '/one': gzipSync(tar(entry('package/index.js', 'one'))) });
+  const options = { platform: 'win32', arch: 'x64' };
+  const place = await readyLibrary([part('/one')], into, options);
+  rmSync(join(place, 'node_modules/one/index.js'));
+  markBroken(place);
+  assert.equal(await readyLibrary([part('/one')], into, options), place);
+  assert.equal(readFileSync(join(place, 'node_modules/one/index.js'), 'utf8'), 'one');
+});
+
+test('모델은 적어 둔 커밋과 해시로만 받고, 상한 파일만 다시 받는다', async (t) => {
+  const into = folder(t);
+  const revision = 'a'.repeat(40);
+  const at = (name) => `/그쪽/model/resolve/${revision}/${name}`;
+  const files = { [encodeURI(at('config.json'))]: '{}', [encodeURI(at('onnx/m.onnx'))]: 'weights' };
+  const { asked, part } = await serve(t, files);
+  const host = part('').url;
+  const sha = (text) => createHash('sha256').update(text).digest('hex');
+  const model = { name: '그쪽/model', revision, files: { 'config.json': sha('{}'), 'onnx/m.onnx': sha('weights') } };
+  mkdirSync(join(into, 'model-지난판'));
+
+  await assert.rejects(readyModel({ ...model, files: { ...model.files, 'onnx/m.onnx': sha('딴것') } }, into, { host }), /해시가 다름/);
+  asked.length = 0;
+  const place = await readyModel(model, into, { host });
+  assert.equal(asked.length, 1, '맞게 받은 것은 두고 나머지만');
+  assert.deepEqual(readdirSync(into), [`model-${'a'.repeat(12)}`]);
+
+  writeFileSync(join(place, model.name, 'onnx/m.onnx'), '상함');
+  markBroken(place);
+  asked.length = 0;
+  await readyModel(model, into, { host });
+  assert.equal(asked.length, 1);
+  assert.equal(readFileSync(join(place, model.name, 'onnx/m.onnx'), 'utf8'), 'weights');
+  await readyModel(model, into, { host });
+  assert.equal(asked.length, 1);
 });
 
 test('긴 이름을 풀고, 폴더 밖으로 나가는 이름은 거절한다', (t) => {
