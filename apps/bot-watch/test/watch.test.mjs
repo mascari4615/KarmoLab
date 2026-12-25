@@ -4,7 +4,7 @@ import { embed, judge, report, settle, step } from '../src/watch.mjs';
 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 11, 25);
-const FAIL = { ok: false, why: '봇 프로그램 꺼짐 (HTTP 502)' };
+const FAIL = { ok: false, why: '봇이 답하지 않음 (HTTP 502)' };
 const OK = { ok: true, why: null };
 
 /** 1분에 하나씩 확인. '.' 정상, 'x' 실패. 나간 알림을 [분, 종류] 로 모음. lost 는 디스코드가 안 받는 분 */
@@ -26,7 +26,7 @@ function run(checks, { state, from = 0, lost = () => false } = {}) {
 test('200 과 ok:true 만 정상. 실패는 무엇이 꺼졌는지 구분', () => {
   assert.deepEqual(judge(200, '{"ok":true,"gateway":"connected"}'), { ok: true, why: null });
   assert.equal(judge(503, '{"ok":false,"gateway":"disconnected"}').why, '디스코드 연결 끊김 (HTTP 503)');
-  assert.equal(judge(502, '<html>Bad gateway</html>').why, '봇 프로그램 꺼짐 (HTTP 502)');
+  assert.equal(judge(502, '<html>Bad gateway</html>').why, '봇이 답하지 않음 (HTTP 502)');
   assert.equal(judge(530, 'error code: 1033').why, '노트북 또는 터널 꺼짐 (HTTP 530)');
   for (const [status, text] of [[200, '{"ok":false}'], [200, '<html>'], [200, 'null'], [200, ''], [503, '{"ok":true}'], [302, '']]) {
     assert.equal(judge(status, text).ok, false, `${status} ${text}`);
@@ -97,7 +97,7 @@ test('밖에서 보는 상태: 확인이 멎었거나 알림을 못 보내면 pr
 test('알림 글: 언제부터 얼마나, 무엇이 꺼졌는지. 색은 봇 알림과 같음', () => {
   const since = T0;
   assert.deepEqual(embed({ kind: 'down', since, until: since + 6 * MIN, why: FAIL.why }), {
-    color: 0xe74c3c, description: `**벼루 응답 없음** (prod/Mois2)\n<t:${T0 / 1000}:f>부터 6분째, 봇 프로그램 꺼짐 (HTTP 502)`,
+    color: 0xe74c3c, description: `**벼루 응답 없음** (prod/Mois2)\n<t:${T0 / 1000}:f>부터 6분째, 봇이 답하지 않음 (HTTP 502)`,
   });
   assert.match(embed({ kind: 'still', since, until: since + 50 * 60 * MIN, why: FAIL.why }).description, /계속 응답 없음.*\n.*부터 2일 2시간째/);
   assert.equal(embed({ kind: 'up', since, until: since + 8 * MIN }).color, 0x2ecc71);
