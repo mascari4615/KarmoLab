@@ -11,6 +11,7 @@ export const ROOM_ICONS: Record<string, string> = {
   career: 'me',
   goals: 'star',
   bookmarks: 'book',
+  journal: 'memo',
   'discord-channels': 'talk',
   discovery: 'find',
   machines: 'dash',

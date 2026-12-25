@@ -99,3 +99,21 @@ it('스팀: 게임마다 순위, 업적, 인생 게임, 누구만 없는 게임�
   assert.match(all, /시간이 안 보임/);
   assert.deepEqual([won(9900), won(842_000)], ['9,900원', '84만원']);
 });
+
+it('구경만 하는 친구: 롤과 스팀 순위 맨 아래, 번호와 칭호 없이. 갱신이 멈춘 까닭도 줄에', () => {
+  const nums = (html: string) => [...html.matchAll(/data-key="me:(\w+)"[^>]*><i>([^<]*)</g)].map((m) => [m[1], m[2]]);
+  const members = [{ ...member('a', '가', '골드 2', 1400), watch: true }, { ...member('b', '나', '실버 2', 1000), warning: 'identity' }, member('c', '다', '실버 3', 900)];
+  const recent = { a: Array(6).fill(game(1, { q: 'solo', a: 30 })), b: Array(6).fill(game(0, { q: 'solo' })), c: [...Array(5).fill(game(0, { q: 'solo', dr: 3 })), game(0, { q: 'solo', k: 0 })] };
+  for (const kind of ['', 'rank']) {
+    const html = lolHome(lolRoom(members, { recent }), { kind }, NOW);
+    assert.deepEqual(nums(html), [['b', '1'], ['c', '2'], ['a', '-']], kind);
+    assert.deepEqual([html.match(/구경 중/g)?.length, html.match(/h-stale/g)?.length], [1, 1]);
+    assert.doesNotMatch(html.split('data-key="me:a"')[1]!.split('</button>')[0]!, /<em /, '칭호는 겨루는 친구에게');
+  }
+  games.setGame('steam');
+  const person = (min: number) => ({ owned: 3, total: min, two: [['1', min]], top: [['1', min]], days: [] });
+  core.state.room = { members, games: [{ id: 'steam', count: 3 }], steam: { people: { a: person(900), b: person(300), c: person(60) }, common: [], board: [{ id: '1', of: [['a', 900], ['b', 300], ['c', 60]] }], games: { 1: { name: '하나', image: null } }, art: {} } };
+  const html = steamHome(core.state.room, {}, NOW);
+  assert.deepEqual(nums(html), [['b', '1'], ['c', '2'], ['a', '-']]);
+  assert.deepEqual([...html.split('class="s-board"')[1]!.matchAll(/<li><i>([^<]*)</g)].map((m) => m[1]), ['1', '2', '-']);
+});

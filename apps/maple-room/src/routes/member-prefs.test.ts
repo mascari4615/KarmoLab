@@ -155,6 +155,8 @@ describe('구경만 B15 은 경쟁 판에서 빠짐', () => {
     assert.ok(d.exp[r.ids[0]], '기록 (총 경험치) 은 남음');
     const p = await getJson(`/api/rooms/${r.code}/prefs`);
     assert.equal(p.members.find((m: { id: string }) => m.id === r.ids[0]).spectator, true);
+    // 다른 게임의 첫 화면은 방 응답의 이 표시로 맨 아래에 둠
+    assert.deepEqual((await getJson(`/api/rooms/${r.code}`)).members.map((m: { watch?: boolean }) => m.watch), [true, undefined, undefined, undefined]);
   });
 });
 

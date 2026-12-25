@@ -15,6 +15,7 @@ import { t } from './i18n.js';
 import { toolIndexPath } from './site-base';
 import { dashUrl, labUrl, blogUrl, aboutUrl, hostKind, onSplitHost } from './site-hosts';
 import escMenuCss from './esc-menu.css';
+import { pushLayer, type BackLayer } from './back-layer';
 
 const ICON_BASE = '/apps/karmolab/img/shell/menu/';
 
@@ -51,6 +52,8 @@ type Custom = {
 const KarmoEscMenu = (() => {
     let root: HTMLElement | null = null;
     let lastFocus: HTMLElement | null = null;
+    /* 뒤로 가기로 메뉴만 닫힘. dash 만 (lab 은 셸이 주소를 다룸) */
+    let layer: BackLayer | null = null;
     /* 칸을 먼저 정한 쪽 (대시보드 셸) 이 이 조각보다 먼저 떴으면 전역에 남겨 둔 것을 줍는다 */
     let custom: Custom | null = (window as unknown as { KarmoEscMenuPending?: Custom | null }).KarmoEscMenuPending || null;
 
@@ -93,15 +96,15 @@ const KarmoEscMenu = (() => {
             <img class="esc-yawn" src="/apps/karmolab/img/widgets/mydash/yawn-stand.webp" alt="" aria-hidden="true" data-esc-close="1">
             <div class="esc-panel">
                 <div class="esc-top">
-                    <span class="esc-en">${esc(title)}, ${esc(t('shell.menu.title', undefined, '메뉴').toLowerCase())}</span>
+                    ${custom ? '<span></span>' : `<span class="esc-en">${esc(title)}, ${esc(t('shell.menu.title', undefined, '메뉴').toLowerCase())}</span>`}
                     <button type="button" class="esc-close" data-esc-close="1" aria-label="${esc(t('shell.menu.close', undefined, '닫기'))}">&times;</button>
                 </div>
                 <div class="esc-prof">
                     <span class="esc-av"><img src="/apps/karmolab/img/widgets/mydash/yawn-stand.webp" alt="" aria-hidden="true"></span>
-                    <span class="esc-who"><b class="esc-name">Mascari4615</b><span class="esc-en">Indie, witch and dolls</span></span>
+                    <span class="esc-who"><b class="esc-name">Mascari4615</b>${custom ? '' : '<span class="esc-en">Indie, witch and dolls</span>'}</span>
                 </div>
                 <div class="esc-cells">${cellsHtml()}</div>
-                <div class="esc-foot"><kbd>ESC</kbd>${esc(t('shell.menu.close', undefined, '닫기'))}${foot ? `<span class="esc-tools">${foot}</span>` : ''}</div>
+                <div class="esc-foot">${custom ? '' : `<kbd>ESC</kbd>${esc(t('shell.menu.close', undefined, '닫기'))}`}${foot ? `<span class="esc-tools">${foot}</span>` : ''}</div>
             </div>`;
         el.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
@@ -112,8 +115,9 @@ const KarmoEscMenu = (() => {
         el.addEventListener('click', (e) => {
             const hit = e.target as HTMLElement | null;
             const pick = hit?.closest?.('[data-esc-pick]');
-            if (pick && custom) custom.pick(pick.getAttribute('data-esc-pick') || '');
-            if (hit?.closest?.('[data-esc-foot]') && custom && custom.foot) custom.foot.pick();
+            const set = custom;
+            if (pick && set) { close(() => set.pick(pick.getAttribute('data-esc-pick') || '')); return; }
+            if (hit?.closest?.('[data-esc-foot]') && set?.foot) { const foot = set.foot; close(() => foot.pick()); return; }
             const toolEl = hit?.closest?.('[data-esc-tool]') as HTMLElement | null;
             const tool = toolEl && custom && custom.tools ? custom.tools[Number(toolEl.dataset.escTool)] : null;
             if (toolEl && tool) {
@@ -168,14 +172,18 @@ const KarmoEscMenu = (() => {
         /* 다른 떠 있는 것 (설정 목록 등) 은 닫힌다. 셸이 이 이름을 듣는다 */
         window.dispatchEvent(new CustomEvent('karmolab:popover-open', { detail: 'esc-menu' }));
         (root.querySelector('.esc-cell') as HTMLElement | null)?.focus();
+        if (custom) layer = pushLayer(() => { layer = null; close(); });
     }
 
-    function close(): void {
-        if (!isOpen() || !root) return;
+    /** then 은 쌓아 둔 뒤로 가기 항목이 빠진 다음에. 방 옮기기처럼 주소를 쓰는 일 */
+    function close(then?: () => void): void {
+        if (!isOpen() || !root) { then?.(); return; }
         root.hidden = true;
         document.documentElement.removeAttribute('data-esc-menu');
         if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
         lastFocus = null;
+        const l = layer; layer = null;
+        if (l) l.done(then); else then?.();
     }
 
     function toggle(): void { if (isOpen()) close(); else open(); }
@@ -213,7 +221,7 @@ const KarmoEscMenu = (() => {
         if (root) { root.remove(); root = null; }
     }
 
-    return { open, close, toggle, isOpen, use };
+    return { open, close: () => close(), toggle, isOpen, use };
 })();
 
 (window as unknown as { KarmoEscMenu: typeof KarmoEscMenu }).KarmoEscMenu = KarmoEscMenu;

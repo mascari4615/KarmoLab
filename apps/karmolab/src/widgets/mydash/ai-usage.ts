@@ -366,12 +366,13 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
 
   function listHtml(title: string, rows: Array<[string, number]>, fmt: (n: number) => string): string {
     if (!rows.length) return '';
-    const max = rows[0][1] || 1;
+    /* 달마다 목록은 달 순서라 첫 줄이 가장 크다고 볼 수 없음 */
+    const max = Math.max(...rows.map((r) => r[1])) || 1;
     const body = rows
       .map(
         ([k, v]) =>
           '<div class="au-line"><em>' + esc(k) + '</em><i>' + esc(fmt(v)) + '</i>' +
-          '<div class="au-bar" style="width:' + Math.max(2, Math.round((v / max) * 100)) + '%"></div></div>'
+          '<div class="au-bar" style="width:' + (v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0) + '%"></div></div>'
       )
       .join('');
     return '<div class="au-sec"><h4>' + esc(title) + '</h4>' + body + '</div>';

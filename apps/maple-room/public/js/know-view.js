@@ -2,7 +2,6 @@
 // - 재료 = GET /api/rooms/:code/know (src/routes/know.ts). 정답은 화면의 숫자로 가림 (style-view.js sideOf)
 import { deepHash, esc } from './core.js';
 
-
 /** 답: 낮음, 비슷, 높음 */
 export const SIDES = ['낮음', '비슷', '높음'];
 const ASKED = 3;

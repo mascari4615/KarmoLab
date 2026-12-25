@@ -2,7 +2,6 @@
  * 순위 줄 배경 해금 (B10). 레벨 고지에 도착하면 순위 줄 배경 (CSS 그라데이션, 그림 파일 없음) 이 열림.
  * - 도착 = 기록 안 최고 레벨이 고지 이상 (시즌 전에 이미 넘은 고지도 열림)
  * - 방 설정에서 고른 배경 (chosen, 멤버 id -> 열쇠) 이 열린 것이면 그것, 아니면 연 것 중 가장 높은 배경
- * - 화면 클래스 이름 = `bd-<key>` (public/css/sections/contests.css)
  */
 import { realDays, type DerivedRoom } from './exp.ts';
 

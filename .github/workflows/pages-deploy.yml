@@ -351,6 +351,13 @@ jobs:
         #      \-\-disable-external \
         #      \-\-ignore-urls "/^http:\/\/127.0.0.1/,/^http:\/\/0.0.0.0/,/^http:\/\/localhost/"
 
+      # 매일 맞히기 표가 바뀌었으면 오늘 정답은 앞 표로, 새 표는 다음 날 문제부터.
+      # 앞 표는 지금 나가 있는 사이트에서 읽음. 그래서 표를 합친 뒤, 가르고 올리기 전에 선다.
+      # 주소는 아래에서 올리는 그 프로젝트. 이름을 바꾸면 여기도 같이
+      - name: Keep today's daily tables until midnight KST
+        working-directory: apps/karmolab
+        run: node scripts/daily/hold-today.mjs ../blog/_site/apps/karmolab/data/daily https://karmolab-lab.pages.dev/apps/karmolab/data/daily
+
       # 배포 셋 (memo change.site-split). lab 은 사이트에서 글과 dash 를 뺀 것, blog 와 dash 는
       # 제 장이 부르는 자산만. Cloudflare Pages 프로젝트 셋에 올린다. GitHub Pages 배포는 그대로 (되돌릴 자리)
       - name: Split outputs (lab, blog, dash)

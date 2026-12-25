@@ -37,3 +37,19 @@ test('두뇌가 터지면 그 사연이 밖으로 나온다. 조용히 삼키지
   assert.match(failed[0].error.message, /GEMINI_API_KEY/, '왜 못 했는지가 사연에 남아야 한다');
   assert.equal(failed[0].sensation.channel, 'web', '누구에게 답 못 했는지도 알아야 한다');
 });
+
+test('판을 듣는 쪽이 터져도 동반자는 다음 말에 답한다', async () => {
+  const said = [];
+  const karmoMaid = new KarmoMaid({
+    brain: { name: '멀쩡한 두뇌', async think() { return '응.'; } },
+    memory: bareMemory(),
+    bodies: [{ name: 'web', sense: { async start() {} }, voice: { async speak(u) { said.push(u.text); } } }],
+    attention: { async shouldRespond() { return { respond: true, reason: '검사' }; } },
+    onCycle: () => { throw new Error('듣는 쪽 잘못'); },
+  });
+  await karmoMaid.start();
+  await karmoMaid.feed({ channel: 'web', kind: 'text', text: '하나', at: Date.now(), test: true });
+  await karmoMaid.feed({ channel: 'web', kind: 'text', text: '둘', at: Date.now(), test: true });
+  assert.deepEqual(said, ['응.', '응.']);
+  await karmoMaid.stop();
+});

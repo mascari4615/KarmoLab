@@ -54,3 +54,13 @@ it('입력 나누기와 바깥 주소', () => {
   assert.deepEqual(games.parseEntries('가나, 다라 마바', 'loa').map((x: any) => [x.name, x.game]), [['가나', 'loa'], ['다라', 'loa'], ['마바', 'loa']]);
   assert.equal(games.externalProfile('loa', { name: '가나' }), `https://lostark.game.onstove.com/Profile/Character/${encodeURIComponent('가나')}`);
 });
+
+it('구경만 하는 친구는 레벨이 높아도 맨 아래, 번호 없이', () => {
+  const html = loaHome(room([{ ...member('a', '가', [1700, 1720], 2000), watch: true }, member('b', '나', [1690, 1700], 1500), member('c', '다', [1688, 1690], 1500)], Object.fromEntries([['a', 1720], ['b', 1700], ['c', 1690]].map(([id, lv]) => [id, { exp: 1, roster: mates(String(id), Number(lv), 6) }]))), { me: 'a' }, NOW);
+  assert.deepEqual([...html.matchAll(/data-key="me:(\w+)"[^>]*><i>([^<]*)</g)].map((m) => [m[1], m[2]]), [['b', '1'], ['c', '2'], ['a', '-']]);
+  assert.equal(html.match(/구경 중/g)?.length, 1);
+  assert.doesNotMatch(html, /바로 위와/);
+  // 7일 오름과 원정대도 같은 순서
+  const order = (part: string) => [...html.split(part)[1]!.split('</section>')[0]!.matchAll(/c=(\w)|>(가|나|다)<\/a>/g)].flatMap((m) => m[2] ?? []);
+  assert.deepEqual([order('날마다 오른 레벨'), order('원정대 겨루기')], [['나', '다', '가'], ['나', '다', '가']]);
+});

@@ -24,7 +24,8 @@ export type StoryKind = Shame | 'kills' | 'flip' | 'duo' | 'win' | 'exp' | 'stea
 export interface Past {
   id: string;
   members: string[];
-  racing: boolean;
+  /** 그 게임을 겨루나 (그 게임 멤버가 모두 구경만이면 아님). 게임을 안 주면 하나라도 겨루나 */
+  racing: (game?: GameId) => boolean;
   lol: LolGame[];
   tft: RecentGame[];
   /** 날짜 -> 스팀 게임 번호 -> 분. 비공개로 바꾼 계정은 뺌 */
@@ -101,10 +102,14 @@ const often = (list: string[]): [string, number] | undefined => { const n = new 
 const star = (g?: RecentGame): string | undefined => [...(g?.u ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0];
 const median = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)] ?? 0;
 
+/** 한 게임에 계정이 둘 이상이고 일부만 구경만이면, 그 게임은 겨루는 계정으로만 셈 (부계정의 기록이 메달을 따지 않게) */
+export const countedIn = (mine: CrewMember[]): CrewMember[] => mine.filter((m) => !m.watch || !mine.some((x) => x.game === m.game && !x.watch));
+export const racingIn = (mine: CrewMember[]) => { const on = new Set(mine.filter((m) => !m.watch).map((m) => m.game)); return (game?: GameId): boolean => (game ? on.has(game) : on.size > 0); };
+
 export function pastOf(unit: { id: string; mine: CrewMember[] }, rows: Map<string, HistoryRows>): Past {
   const lol = new Map<string, LolGame>(), tft = new Map<string, RecentGame>(), steam: Past['steam'] = new Map(), gains = new Map<string, number>(), by = new Map<string, string>();
   const level = { maple: new Map<string, number>(), loa: new Map<string, number>() };
-  for (const m of unit.mine) {
+  for (const m of countedIn(unit.mine)) {
     const r = rows.get(m.id);
     for (const g of r?.lol ?? []) if (!lol.has(g.id)) { lol.set(g.id, g); by.set(g.id, m.id); }
     for (const g of r?.tft ?? []) { const had = tft.get(g.id); if (!had || g.p < had.p) { tft.set(g.id, g); by.set(g.id, m.id); } }
@@ -123,7 +128,7 @@ export function pastOf(unit: { id: string; mine: CrewMember[] }, rows: Map<strin
     }
   }
   const old = (a: { at: number }, b: { at: number }) => a.at - b.at;
-  return { id: unit.id, members: unit.mine.map((m) => m.id), racing: unit.mine.some((m) => !m.watch), lol: [...lol.values()].sort(old), tft: [...tft.values()].sort(old), steam: new Map([...steam].sort(([a], [b]) => a.localeCompare(b))), gains, level, by };
+  return { id: unit.id, members: unit.mine.map((m) => m.id), racing: racingIn(unit.mine), lol: [...lol.values()].sort(old), tft: [...tft.values()].sort(old), steam: new Map([...steam].sort(([a], [b]) => a.localeCompare(b))), gains, level, by };
 }
 
 /** 이어진 줄: ok 가 이어지는 동안. 끊은 판 (next) 도 */
@@ -162,7 +167,11 @@ const pairsOf = (ps: Past[]): Array<[Past, Past]> => ps.flatMap((a, i) => ps.sli
 export function storiesOf(all: Past[], span: Span, today: string, options: { quiet?: (id: string, s: Shame) => boolean; keep?: (key: string) => boolean; max?: number; game?: GameId } = {}): Story[] {
   // 기간 뒤의 판은 없던 것으로: 이어진 연승도 그날 보던 그대로
   const end = Date.parse(`${addDays(span.to, 1)}T00:00:00+09:00`), upTo = <T extends { at: number }>(list: T[]): T[] => ((list.at(-1)?.at ?? 0) < end ? list : list.filter((g) => g.at < end));
-  const ps = all.filter((p) => p.racing).map((p) => ({ ...p, lol: upTo(p.lol), tft: upTo(p.tft) })), pairs = pairsOf(ps), out: Array<{ w: number; x: Story }> = [], kept = options.keep ?? (() => false), every = options.max === Infinity;
+  // 구경만 하는 게임의 기록은 이야깃거리에 안 씀
+  const none = new Map<string, never>(), ps = all.filter((p) => p.racing()).map((p): Past => ({
+    ...p, lol: p.racing('lol') ? upTo(p.lol) : [], tft: p.racing('tft') ? upTo(p.tft) : [], steam: p.racing('steam') ? p.steam : none, gains: p.racing('maple') ? p.gains : none,
+    level: { maple: p.racing('maple') ? p.level.maple : none, loa: p.racing('loa') ? p.level.loa : none },
+  })), pairs = pairsOf(ps), out: Array<{ w: number; x: Story }> = [], kept = options.keep ?? (() => false), every = options.max === Infinity;
   // stale = 기간 안에서 다시 깨진 기록. 댓글이 달렸거나 링크로 찾을 때만
   const add = (w: number, kd: string, what: string, x: Omit<Story, 'key' | 'k'>, stale = false) => { const key = lineKey(kd, `${STORY}${x.s}`, what); if (!stale || every || kept(key)) out.push({ w, x: { key, k: 'story', ...x } }); };
   if (ps.length < 2) return [];
@@ -256,20 +265,20 @@ export function portraitOf(all: Past[], id: string, span: Span | null): Portrait
   const cut = all.map((p): Past => ({ ...p, lol: p.lol.filter((g) => inside(kstDate(g.at), span)), tft: p.tft.filter((g) => inside(kstDate(g.at), span)) }));
   const me = cut.find((p) => p.id === id);
   if (!me) return null;
-  const others = cut.filter((p) => p !== me), rivals = others.filter((p) => p.racing), scenes: Scene[] = [], eights = me.tft.filter(eight);
+  const others = cut.filter((p) => p !== me), scenes: Scene[] = [], eights = me.tft.filter(eight);
   const max = <T>(list: T[], val: (x: T) => number): T | undefined => list.reduce<T | undefined>((a, b) => (a === undefined || val(b) > val(a) ? b : a), undefined);
-  const top = (v: number, best: (p: Past) => number) => (rivals.length > 0 && me.racing && rivals.every((p) => best(p) < v) ? { top: true as const } : {});
+  const top = (g: GameId, v: number, best: (p: Past) => number) => { const rivals = others.filter((p) => p.racing(g)); return rivals.length > 0 && me.racing(g) && rivals.every((p) => best(p) < v) ? { top: true as const } : {}; };
   const board = (g: LolGame) => ({ at: g.at, q: g.q, won: g.w, s: g.s, list: [me, ...others].flatMap((p) => { const x = p.lol.find((y) => y.id === g.id); return x ? [{ id: p.id, k: x.k, d: x.d, a: x.a, dr: x.dr, c: String(x.c), t: x.t }] : []; }) });
   const mostOf = (val: (g: LolGame) => number) => (p: Past) => p.lol.reduce((a, g) => Math.max(a, val(g)), 0);
   const kill = max(me.lol, (g) => g.k), hit = max(me.lol, (g) => g.dm);
-  if (kill && kill.k > 0) scenes.push({ k: 'kills', g: 'lol', v: kill.k, d: kstDate(kill.at), app: String(kill.c), game: board(kill), ...top(kill.k, mostOf((g) => g.k)) });
-  if (hit && hit.dm > 0 && hit !== kill) scenes.push({ k: 'damage', g: 'lol', v: hit.dm, n: hit.dr, d: kstDate(hit.at), app: String(hit.c), game: board(hit), ...top(hit.dm, mostOf((g) => g.dm)) });
+  if (kill && kill.k > 0) scenes.push({ k: 'kills', g: 'lol', v: kill.k, d: kstDate(kill.at), app: String(kill.c), game: board(kill), ...top('lol', kill.k, mostOf((g) => g.k)) });
+  if (hit && hit.dm > 0 && hit !== kill) scenes.push({ k: 'damage', g: 'lol', v: hit.dm, n: hit.dr, d: kstDate(hit.at), app: String(hit.c), game: board(hit), ...top('lol', hit.dm, mostOf((g) => g.dm)) });
   const winsOf = (p: Past) => max(runs(p.lol, (g) => g.w === 1), (x) => x.run.length)?.run ?? [];
   const win = winsOf(me);
-  if (win.length >= 3) { const [c, n] = often(win.map((g) => String(g.c)))!; scenes.push({ k: 'win', g: 'lol', v: win.length, d: kstDate(win[0]!.at), to: kstDate(win.at(-1)!.at), app: c, n, ...top(win.length, (p) => winsOf(p).length) }); }
+  if (win.length >= 3) { const [c, n] = often(win.map((g) => String(g.c)))!; scenes.push({ k: 'win', g: 'lol', v: win.length, d: kstDate(win[0]!.at), to: kstDate(win.at(-1)!.at), app: c, n, ...top('lol', win.length, (p) => winsOf(p).length) }); }
   const firstDay = (p: Past) => max([...byDay(p.tft.filter(eight), (g) => g.at)], ([, l]) => l.filter((g) => g.p === 1).length);
   const first = firstDay(me), firsts = first?.[1].filter((g) => g.p === 1) ?? [];
-  if (first && firsts.length) scenes.push({ k: 'firsts', g: 'tft', v: firsts.length, d: first[0], n: first[1].reduce((a, g) => a + g.p, 0) / first[1].length, app: star(firsts.at(-1)), ...top(firsts.length, (p) => firstDay(p)?.[1].filter((g) => g.p === 1).length ?? 0) });
+  if (first && firsts.length) scenes.push({ k: 'firsts', g: 'tft', v: firsts.length, d: first[0], n: first[1].reduce((a, g) => a + g.p, 0) / first[1].length, app: star(firsts.at(-1)), ...top('tft', firsts.length, (p) => firstDay(p)?.[1].filter((g) => g.p === 1).length ?? 0) });
   // 하루 맞대결 완승 (3판부터)
   const sweeps = others.flatMap((p) => [...byDay(duels(me, p), (x) => x.g.at)].flatMap(([d, l]) => (l.length >= 3 && l.every((x) => x.a) ? [{ p, d, l }] : [])));
   const swept = max(sweeps, (x) => x.l.length);
@@ -278,8 +287,8 @@ export function portraitOf(all: Past[], id: string, span: Span | null): Portrait
   const steamDays = (p: Past) => daysOf(new Map([...p.steam].map(([d, m]) => [d, total(m)])));
   const peak = (l: Array<[string, number]>) => max(l, ([, v]) => v);
   const sat = peak(steamDays(me)), gain = peak(daysOf(me.gains));
-  if (sat && sat[1] >= 60) scenes.push({ k: 'steam', g: 'steam', v: sat[1], d: sat[0], app: [...me.steam.get(sat[0])!].sort((a, b) => b[1] - a[1])[0]![0], ...top(sat[1], (p) => peak(steamDays(p))?.[1] ?? 0) });
-  if (gain && gain[1] > 0) scenes.push({ k: 'exp', g: 'maple', v: gain[1], d: gain[0], ...top(gain[1], (p) => peak(daysOf(p.gains))?.[1] ?? 0) });
+  if (sat && sat[1] >= 60) scenes.push({ k: 'steam', g: 'steam', v: sat[1], d: sat[0], app: [...me.steam.get(sat[0])!].sort((a, b) => b[1] - a[1])[0]![0], ...top('steam', sat[1], (p) => peak(steamDays(p))?.[1] ?? 0) });
+  if (gain && gain[1] > 0) scenes.push({ k: 'exp', g: 'maple', v: gain[1], d: gain[0], ...top('maple', gain[1], (p) => peak(daysOf(p.gains))?.[1] ?? 0) });
   const lift = daysOf(me.level.loa).sort(([a], [b]) => a.localeCompare(b));
   const rose = lift.length > 1 ? Math.round((lift.at(-1)![1] - lift[0]![1]) * 100) / 100 : 0;
   if (rose > 0) scenes.push({ k: 'loa', g: 'loa', v: rose, d: lift[0]![0], to: lift.at(-1)![0] });

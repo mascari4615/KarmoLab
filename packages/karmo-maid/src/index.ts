@@ -10,7 +10,7 @@ export { summarizeToday, dashTodaySource, type Today, type TodayItem } from './d
 export { ReadMarks } from './read-marks';
 export { startLogBook, type LogBook, type LogBookOptions } from './log-book';
 export { Gap, isBusy, gapLine, type FrontSample, type GapKind } from './gap';
-export { rhythmDue, eveningLine, loadRhythm, saveRhythm, dashDiaryWriter, kstDay, type RhythmKind, type RhythmState, type RhythmOptions } from './daily-rhythm';
+export { rhythmDue, eveningLine, loadRhythm, saveRhythm, dashDiaryWriter, kstDay, kstHour, type RhythmKind, type RhythmState, type RhythmOptions } from './daily-rhythm';
 export { sharedWindowWatcher } from './body/windows-watch';
 export { parseSurfaceName, SURFACE_NAMES, type SurfaceName } from './surface';
 export { listGrokLanes, roomLane, workLane, talkLane, folderTitle, type Lane, type LaneKind, type LaneVendor } from './desk/lanes';
@@ -81,11 +81,12 @@ export {
 export { onlyKnowledge, notKnowledge } from './memory/known-clean';
 
 export { alwaysRespond, neverRespond, cooldownAttention, type CooldownOptions } from './attention/index';
-export { tactfulAttention, windowsIdleMs, type TactOptions } from './attention/tact';
+export { tactfulAttention, windowsIdleMs, windowsIdleMsSoon, type TactOptions } from './attention/tact';
 
 export { echoBrain, silentBrain } from './brain/echo';
 export { assistantBrain, type AssistantBrainOptions } from './brain/assistant';
-export { claudeCliBrain, type ClaudeCliBrainOptions, type PlainThinker, type SwitchableBrain } from './brain/claude-cli';
+export { claudeCliBrain, quietClaude, type ClaudeCliBrainOptions, type PlainThinker, type SwitchableBrain } from './brain/claude-cli';
+export { LiveClaude, LiveUnsupported, type LiveOptions, type LivePart, type LiveSession } from './brain/claude-live';
 export { grokCliBrain, grokJsonText, grokStreamText, type GrokCliBrainOptions } from './brain/grok-cli';
 export {
   pickBrain,
@@ -165,3 +166,4 @@ export * from './rename-migration';
 export * from './karmo-voice/store';
 export * from './karmo-voice/myinstants';
 export { karmoVoiceRoutes, VOICES as KARMO_VOICES, type KarmoVoiceRoutes } from './karmo-voice/routes';
+export * from './magic';

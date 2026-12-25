@@ -2,7 +2,8 @@
  * 개인 대시보드 홈. 목록의 **오늘** 자리.
  *
  * 무엇인가: R3 배치 (2026-11-11 통과) 에 S5 어두운 로비 결 (2026-11-12 통과, memo notes/mydash/design/redesign-20261111/drafts3/).
- * 어두운 장면 가운데 캐릭터 (꾸미기 기본 랜덤), 오른쪽에 크게 기운 메뉴 판 (시계, 방 칸 격자). 커리어는 2x2 큰 칸에 마감 D-day.
+ * 어두운 장면 가운데 캐릭터 (꾸미기 기본 랜덤), 오른쪽에 크게 기운 메뉴 판 (시계, 방 칸 격자). 커리어는 2x2 큰 칸에 마감 D-day,
+ * 열린 지원이 없는 동안은 그 자리에 그림일지 (지난 해의 오늘 그림 한 장).
  * 흰 판 셋은 주 메뉴, 파랑 판은 수가 있는 방 (오늘, 북마크), 나머지는 어두운 판. 왼쪽 위 오늘 판, 왼쪽 아래 캐릭터 이름표
  *
  * ★ **카드는 데이터를 기다리지 않는다.** 이름과 아이콘은 바로 그리고, 출처마다 따로 읽어
@@ -23,6 +24,7 @@ import { listTasks } from '../planner/local-store';
 import { setClockText, setCountText, setDayHtml, startHomeMotion } from './home-motion';
 import { dayOf, kstDay } from './bookmark-days';
 import { isBotItem } from './bookmark-judge';
+import { loadJournal } from './journal';
 
 (function (): void {
   'use strict';
@@ -40,7 +42,7 @@ import { isBotItem } from './bookmark-judge';
   type Tile = {
     item: string;
     title: string;
-    /** big 은 2x2 커리어 칸, blue 는 파랑 채움 칸. 흰 판은 앞 셋 (CSS nth-child) */
+    /** big 은 2x2 칸, blue 는 파랑 채움 칸. 흰 판은 앞 셋 (CSS nth-child) */
     kind?: 'big' | 'blue';
     /** 목록 오른쪽 작은 수를 읽어 온다. 캘린더는 저장소가 아니라 구글 */
     count: (repo: DashRepoRead) => Promise<string | null>;
@@ -228,16 +230,37 @@ import { isBotItem } from './bookmark-judge';
     return n ? 'D-' + n.left : null;
   }
 
+  /** 2x2 칸에 놓을 방. 열린 지원이 있으면 커리어, 없으면 그림일지. 지난번 값으로 먼저 그려 칸이 안 튐 */
+  type Big = 'career' | 'journal';
+  const BIG_KEY = 'dash.home.big';
+  function lastBig(): Big {
+    try {
+      return localStorage.getItem(BIG_KEY) === 'career' ? 'career' : 'journal';
+    } catch {
+      return 'journal';
+    }
+  }
+  function keepBig(big: Big): void {
+    try {
+      localStorage.setItem(BIG_KEY, big);
+    } catch {
+      /* 못 적으면 다음에도 그림일지부터 */
+    }
+  }
+
   /** 홈 칸 순서. 오늘과 목표 칸은 플래너의 보기로 합쳐져 뺐다 (2026-12-02). 흰 판 셋은 앞 셋, 파랑은 수가 있는 머신과 AI. S5 시안 (memo notes/mydash/design/redesign-20261111/drafts3/body.js, 2026-11-12 통과) */
-  function tiles(): Tile[] {
+  function tiles(big: Big): Tile[] {
     const none = async (): Promise<string | null> => null;
+    const career: Tile = { item: 'career', title: '커리어', count: careerCount };
+    const journal: Tile = { item: 'journal', title: '그림일지', count: none };
     return [
-      { item: 'career', title: '커리어', kind: 'big', count: careerCount },
+      { ...(big === 'career' ? career : journal), kind: 'big' },
       { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: plannerCount },
       /* 방이 열람으로 열려 칸의 수도 오늘 새로 들어온 수 (2026-12-14) */
       { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(await bmTodayCount(r)) },
       { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'blue', count: pcCount },
       { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'blue', count: aiCount },
+      big === 'career' ? journal : career,
       { item: 'discord-channels', title: '디코 채널', count: none },
       { item: 'discovery', title: '행사와 AI 소식', count: none },
       { item: 'automations', title: '자동화', count: none },
@@ -251,9 +274,18 @@ import { isBotItem } from './bookmark-judge';
 
   /** 칸 하나. 흐린 큰 아이콘 (wm) 은 칸 오른쪽 아래에서 잘리는 장식, 작은 아이콘은 왼쪽 위 */
   function tileHtml(c: Tile): string {
+    const icon = ' style="--mydh-icon:url(' + ROOM_ICON_BASE + esc(roomIcon(c.item)) + '.png)"';
+    /* 그림일지 큰 칸은 링크 둘. 그림은 그날로, 아래 줄은 방으로 */
+    if (c.kind === 'big' && c.item === 'journal')
+      return (
+        '<div class="mydh-cell mydh-cell--big mydh-cell--pic" data-item="journal"' + icon + '>' +
+        '<a class="mydh-pic" href="#journal" aria-label="' + esc(c.title) + '"><span class="mydh-ic mydh-ic--wm" aria-hidden="true"></span></a>' +
+        '<a class="mydh-more" href="#journal"><b>' + esc(c.title) + '</b><small class="mydh-sub"></small></a>' +
+        '</div>'
+      );
     return (
       '<button type="button" data-open="' + esc(c.item) + '" class="mydh-cell' + (c.kind ? ' mydh-cell--' + c.kind : '') + '" data-item="' + esc(c.item) + '"' +
-      ' style="--mydh-icon:url(' + ROOM_ICON_BASE + esc(roomIcon(c.item)) + '.png)">' +
+      icon + '>' +
       '<span class="mydh-ic mydh-ic--wm" aria-hidden="true"></span>' +
       '<span class="mydh-ic" aria-hidden="true"></span>' +
       '<em class="mydh-n"></em>' +
@@ -271,7 +303,7 @@ import { isBotItem } from './bookmark-judge';
     return { time: hh + ':' + mm, date: d.getUTCMonth() + 1 + '월 ' + d.getUTCDate() + '일', day: WEEKDAYS[d.getUTCDay()] };
   }
 
-  function frameHtml(): string {
+  function frameHtml(big: Big): string {
     const c = clockText();
     return (
       '<div class="mydh-bg"></div>' +
@@ -281,7 +313,7 @@ import { isBotItem } from './bookmark-judge';
       '<section class="mydh-today" aria-label="오늘 할 일"><h2>오늘</h2><ul class="mydh-tasks"></ul></section>' +
       '<aside class="mydh-side">' +
       '<div class="mydh-hd"><b class="mydh-clock">' + c.time + '</b><span class="mydh-day">' + c.date + '<br>' + c.day + '</span></div>' +
-      '<div class="mydh-cells">' + tiles().map(tileHtml).join('') + '</div>' +
+      '<div class="mydh-cells">' + tiles(big).map(tileHtml).join('') + '</div>' +
       '</aside>'
     );
   }
@@ -313,6 +345,32 @@ import { isBotItem } from './bookmark-judge';
     }
   }
 
+  /** 큰 칸과 그 짝을 서로 바꿔 그림 */
+  function swapBig(root: HTMLElement, big: Big): void {
+    const cells = root.querySelector('.mydh-cells');
+    if (!cells) return;
+    tiles(big).forEach((c, i) => {
+      if (c.item !== 'career' && c.item !== 'journal') return;
+      const box = document.createElement('div');
+      box.innerHTML = tileHtml(c);
+      cells.children[i]?.replaceWith(box.firstElementChild!);
+    });
+  }
+
+  /** 지난 해들의 오늘 가운데 한 장. 홈을 열 때마다 다른 날, 새 판이 와서 다시 그릴 때는 그대로 */
+  let shown: { day: string; at: number } | null = null;
+  async function paintJournal(root: HTMLElement, repo: DashRepoRead, ctx: { isCurrent(): boolean }): Promise<void> {
+    const pic = root.querySelector<HTMLAnchorElement>('.mydh-pic');
+    if (!pic) return;
+    const got = await (await loadJournal()).homeTile(repo, pic, shown && Date.now() - shown.at < 60000 ? shown.day : '');
+    if (!got || !ctx.isCurrent() || !pic.isConnected) return;
+    shown = { day: got.day, at: Date.now() };
+    pic.href = got.href;
+    pic.setAttribute('aria-label', got.label + ' ' + got.line);
+    const sub = root.querySelector('.mydh-more .mydh-sub');
+    if (sub) sub.textContent = got.label;
+  }
+
   async function render(ctx: DashPanelCtx): Promise<void> {
     await loadNamespace('mydash').catch(() => undefined);
     const { root, repo } = ctx;
@@ -320,7 +378,8 @@ import { isBotItem } from './bookmark-judge';
     plannerEvents = null;
 
     root.className += ' mydh';
-    root.innerHTML = frameHtml();
+    let big = lastBig();
+    root.innerHTML = frameHtml(big);
     setLobbyRepo(repo);
     applyLobbyLook();
     startHomeMotion(root, ctx);
@@ -375,17 +434,27 @@ import { isBotItem } from './bookmark-judge';
       window.removeEventListener('planner-remote-change', repaintTasks);
       window.removeEventListener('storage', repaintTasks);
     });
-    /* 커리어 큰 칸 아래 줄은 가장 가까운 마감의 회사 이름 */
+    if (big === 'journal') void paintJournal(root, repo, ctx).catch(() => undefined);
+    /* 큰 칸은 열린 지원이 있을 때만 커리어. 숫자는 마감까지, 아래 줄은 그 회사 이름 */
     void careerNext(repo)
       .then((n) => {
         if (!ctx.isCurrent()) return;
+        const want: Big = n ? 'career' : 'journal';
+        if (want !== big) {
+          big = want;
+          keepBig(big);
+          swapBig(root, big);
+          if (big === 'journal') void paintJournal(root, repo, ctx).catch(() => undefined);
+        }
+        const count = root.querySelector<HTMLElement>('[data-item="career"] .mydh-n');
+        if (n && count) setCountText(count, 'career', 'D-' + n.left);
         const sub = root.querySelector('[data-item="career"] .mydh-sub');
-        if (sub) sub.textContent = n && n.company ? n.company + ' 마감' : '열린 지원 없음';
+        if (n && sub) sub.textContent = (n.company ? n.company + ' ' : '') + '마감';
       })
       .catch(() => undefined);
 
     /* 방마다 따로 읽는다. **하나가 죽어도 나머지는 산다** */
-    const jobs: Array<{ item: string; count: () => Promise<string | null> }> = tiles().map((c) => ({
+    const jobs: Array<{ item: string; count: () => Promise<string | null> }> = tiles(big).map((c) => ({
       item: c.item,
       count: () => c.count(repo),
     }));
@@ -432,7 +501,7 @@ import { isBotItem } from './bookmark-judge';
       return t('mydash.nav.home', undefined, '홈');
     },
     access: 'read',
-    paths: [BOOKMARKS_PATH, CAREER_PATH, AI_DIR + '/<host>/rollups.json', PC_DIR + '/<host>/summary.json'],
+    paths: ['data/journal/', BOOKMARKS_PATH, CAREER_PATH, AI_DIR + '/<host>/rollups.json', PC_DIR + '/<host>/summary.json'],
     render,
   });
 })();

@@ -261,7 +261,7 @@ describe('방 API 와 그림 대리', () => {
 });
 
 describe('화면 아바타', () => {
-  type FaceMod = { faceAvatar: (m: Record<string, unknown>, face: unknown, cls?: string) => string };
+  type FaceMod = { faceAvatar: (m: Record<string, unknown>, cls?: string) => string };
   const load = async () => {
     // colorOf 가 방 멤버 목록을 읽음
     const core = (await import(pathToFileURL(path.join(appRoot, 'public', 'js', 'core.js')).href)) as { state: { room: unknown } };
@@ -275,12 +275,12 @@ describe('화면 아바타', () => {
   it('아이콘 그림이 있으면 그림 (ic 표시, 동작 표정 쿼리 없음), 없으면 글자', async () => {
     const { faceAvatar } = await load();
     const hash = 'a'.repeat(32);
-    const html = faceAvatar({ ...member, image: `/img/icon/${hash}` }, { action: 'A05', emotion: 'E13', label: '오늘 1등', act: 'top' });
+    const html = faceAvatar({ ...member, image: `/img/icon/${hash}`, pose: { a: 'A05', e: 'E13' } });
     assert.match(html, /class="av ic"/);
     assert.ok(html.includes(`<img src="/img/icon/${hash}"`), html);
     assert.ok(!html.includes('?a='));
     assert.match(html, /data-fb="K"/);
-    const plain = faceAvatar(member, null);
+    const plain = faceAvatar(member);
     assert.ok(!plain.includes('<img'));
     assert.ok(plain.includes('>K</span>'));
   });
@@ -288,22 +288,22 @@ describe('화면 아바타', () => {
   it('아이콘 링 색은 티어 색 (마지막 점의 lv), 점이 없거나 미배치면 멤버 순서 색', async () => {
     const { faceAvatar } = await load();
     const hash = 'c'.repeat(32);
-    const gold = faceAvatar({ ...member, image: `/img/icon/${hash}`, series: [{ d: '2026-12-19', lv: 900 }, { d: '2026-12-20', lv: 1300 }] }, null);
+    const gold = faceAvatar({ ...member, image: `/img/icon/${hash}`, series: [{ d: '2026-12-19', lv: 900 }, { d: '2026-12-20', lv: 1300 }] });
     assert.ok(gold.includes('--c:#e8b843'), gold);
-    const unranked = faceAvatar({ ...member, image: `/img/icon/${hash}`, series: [{ d: '2026-12-20', lv: -1 }] }, null);
+    const unranked = faceAvatar({ ...member, image: `/img/icon/${hash}`, series: [{ d: '2026-12-20', lv: -1 }] });
     assert.ok(!unranked.includes('--c:#e8b843'));
-    const noSeries = faceAvatar({ ...member, image: `/img/icon/${hash}` }, null);
+    const noSeries = faceAvatar({ ...member, image: `/img/icon/${hash}` });
     assert.match(noSeries, /--c:/);
   });
 
   it('캐릭터 그림은 그대로 동작과 표정 쿼리, 다른 경로는 그림으로 안 씀', async () => {
     const { faceAvatar } = await load();
     const hash = 'b'.repeat(32);
-    const maple = faceAvatar({ ...member, image: `/img/char/${hash}` }, { action: 'A05', emotion: 'E13', act: 'top', label: '' });
+    const maple = faceAvatar({ ...member, image: `/img/char/${hash}`, pose: { a: 'A05', e: 'E13' } });
     assert.ok(maple.includes(`/img/char/${hash}?a=A05&amp;e=E13`) || maple.includes(`/img/char/${hash}?a=A05&e=E13`), maple);
     assert.ok(!maple.includes('class="av ic"'));
     for (const bad of ['https://ddragon.leagueoflegends.com/x.png', '/img/item/' + hash, '/img/icon/xyz', '//evil.example/x']) {
-      assert.ok(!faceAvatar({ ...member, image: bad }, null).includes('<img'), bad);
+      assert.ok(!faceAvatar({ ...member, image: bad }).includes('<img'), bad);
     }
   });
 });

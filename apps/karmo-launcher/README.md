@@ -21,7 +21,7 @@
 - PC 간 설정: 즐겨찾기와 앱별 업데이트 방식만 memo `data/launcher/sync.json` 에 (GitHub API, 앱별 `syncAt` 이 큰 쪽이 이김). 켤 때, 30분마다, 바꾸고 20초 뒤. 쓰기 권한 있는 토큰 필요. 실행 시간과 머신 현황은 안 올림 (현황은 Dash)
 - 로그: 앱 로그 폴더 `launcher.log` (1MB 넘으면 `launcher.old.log`). 시작, 자체 업데이트, 설치. 설정의 "로그 폴더 열기". 토큰을 남기지 않음
 - 알림: 창을 안 볼 때 앱 업데이트 끝과 판마다 첫 실패. 설정으로 끔. 창 안에는 토스트 (`toast()`): 설치 끝과 실패 (자동은 판마다 첫 실패만), 손으로 한 런처 업데이트 확인 결과, 비밀번호 저장과 확인 결과. 받기 연결 실패 글은 호스트만 남기고 주소는 안 남김 (`net_err`, 서명 링크 보호) 트레이: 열기, 실행, 업데이트 확인, 끝내기
-- 자동 업데이트: 판단은 `ui/updates.js` (시험 `node --test scripts/updates.test.mjs`), 실행은 `ui/app.js` 받기 줄. 30분마다 확인, 자동은 줄을 서서 동시에 둘, 손으로 누른 것은 바로 시작, 앱이 떠 있으면 꺼질 때까지 미룸. 앱별 방식 `auto`, `priority`, `launch`, `off`. 설정은 `settings.json` 의 `prefs`. 실측 memo `notes/launcher/e2e-auto-update-2026-11-05.ps1`
+- 자동 업데이트: 판단은 `ui/updates.js` (시험 `node --test scripts/updates.test.mjs`), 실행은 `ui/app.js` 받기 줄. 30분마다 확인, 자동은 줄을 서서 동시에 둘, 손으로 누른 것은 바로 시작, 앱이 떠 있으면 꺼질 때까지 미룸. 설치가 끝난 판은 상태 답을 기다리지 않고 바로 새 판으로 보고, 그 전에 물은 답은 버림. 다시 재도 옛 판이면 (PC 를 다시 켜야 바뀌는 앱) 런처를 다시 켜기 전까지 같은 판을 자동으로 또 받지 않음. 앱별 방식 `auto`, `priority`, `launch`, `off`. 설정은 `settings.json` 의 `prefs`. 실측 memo `notes/launcher/e2e-auto-update-2026-11-05.ps1`
 - 로컬 서버 항목: `local.open`의 루프백 HTTP 주소에서 상태 확인과 시작·중지 대기에 쓸 포트를 읽음. 이미 열려 있으면 브라우저만 엶. 주소가 없는 기존 항목은 `local.port` 사용. `local.stop`은 끄는 명령 (`{path}` 치환), 두 번 눌러 실행하고 포트가 닫히길 15초까지 기다림. `local.remote`는 HTTPS 원격 주소, 이 PC에 파일이 없으면 주 버튼, 있으면 보조 버튼.
 - 트레이 시작: 인자 `--tray`. Windows 시작 등록은 설정에서 켤 때만 (HKCU Run)
 - 설정: 판 전체 화면. 런처 관리인이 서고 대사는 목록 `launcher.cast.lines.settings` (원본 memo `characters/mascot-launcher/launcher.json`). 하늘 (`prefs.sky`: `now`, `day`, `dusk`, `night`, `system`), 화면 움직임 (`prefs.motion`), 캐릭터 표시 (`prefs.mdd`). 옛 `prefs.theme` 는 `skyMode()` 가 이어받음

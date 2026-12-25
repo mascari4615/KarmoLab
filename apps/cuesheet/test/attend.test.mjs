@@ -1,0 +1,125 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { open } from './room.mjs'
+import { dayNo, dayText, roll, ranking } from '../src/lib/attend.mjs'
+
+const at = (m, d, h = 21, min = 0, y = 2026) => new Date(y, m - 1, d, h, min).getTime()
+/** 그날 출석을 열고 names 가 차례로 침 */
+async function hold(t, ms, names, more) {
+  t.tick(ms)
+  if (t.s.phase !== 'open') assert.equal(t.press(), '출석 받기')
+  for (const x of names) t.say(x, '!출석', { at: ms, ...more })
+}
+const n = (t, x) => t.s.book['demo:' + x]?.n
+const fresh = async () => { const t = await open('attend'); t.room.setTool('attend', { day: 0 }); return t }
+
+test('하루는 오전 6시에 바뀜. 새벽 방송은 전날', () => {
+  assert.equal(dayNo(at(12, 24, 21)), dayNo(at(12, 25, 5, 59)))
+  assert.equal(dayNo(at(12, 25, 6, 0)), dayNo(at(12, 24, 21)) + 1)
+  assert.equal(dayText(dayNo(at(12, 25, 3))), '12월 24일')
+  assert.equal(dayText(dayNo(at(1, 1, 2))), '12월 31일')
+  assert.equal(dayNo(at(3, 1, 12)) - dayNo(at(2, 28, 12)), 1)
+  assert.equal(dayNo(at(3, 1, 12, 0, 2028)) - dayNo(at(2, 28, 12, 0, 2028)), 2)
+})
+test('밤에 온 사람이 새벽에 또 쳐도 한 번, 아침 6시부터는 다음 날', async () => {
+  const t = await fresh()
+  await hold(t, at(12, 24, 23), ['가', '나'])
+  t.say('가', '!출석', { at: at(12, 25, 2) }); t.say('다', '!출석', { at: at(12, 25, 5, 59) })
+  assert.equal(t.s.today.length, 3)
+  assert.equal(n(t, '가'), 1)
+  t.tick(at(12, 25, 6))
+  assert.equal(t.s.today.length, 0)
+  assert.equal(t.s.phase, 'idle')
+  await hold(t, at(12, 25, 21), ['가'])
+  assert.equal(n(t, '가'), 2)
+})
+test('시계가 돌기 전에 아침 채팅이 먼저 와도 날이 바뀜', async () => {
+  const t = await fresh()
+  await hold(t, at(12, 24, 23), ['가'])
+  t.say('나', '!출석', { at: at(12, 25, 7) })
+  assert.equal(t.view.date, '12월 25일')
+  assert.equal(t.s.today.length, 0)
+  assert.equal(n(t, '가'), 1)
+})
+test('연속: 빠지면 1부터, 합계는 계속', async () => {
+  const t = await fresh()
+  for (const d of [1, 2, 3]) await hold(t, at(12, d), ['가', '나'])
+  await hold(t, at(12, 4), ['가'])
+  await hold(t, at(12, 5), ['가', '나'])
+  assert.equal(n(t, '가'), 5)
+  assert.equal(n(t, '나'), 1)
+  assert.equal(t.s.book['demo:나'].sum, 4)
+})
+test('방송을 한 달 넘게 쉬어도 연속이 이어지고, 열어 두기만 한 날은 안 침', async () => {
+  const t = await fresh()
+  for (const d of [1, 2, 3]) await hold(t, at(10, d), ['가', '나'])
+  await hold(t, at(11, 9), [])
+  await hold(t, at(11, 20), ['가'])
+  assert.equal(n(t, '가'), 4)
+  await hold(t, at(11, 21), ['가', '나'])
+  assert.equal(n(t, '가'), 5)
+  assert.equal(n(t, '나'), 1)
+})
+test('90일 안 온 사람은 지움. 방송이 오래 쉰 것은 세지 않음', async () => {
+  const t = await fresh()
+  await hold(t, at(1, 1), ['가', '나'])
+  await hold(t, at(7, 1), ['가'])
+  assert.equal(n(t, '가'), 2)
+  assert.ok(n(t, '나'))
+  t.tick(at(7, 2))
+  assert.equal(t.s.book['demo:나'], undefined)
+  assert.ok(n(t, '가'))
+})
+test('개근: 끊긴 사람은 빼고 연속 순, 같은 일수는 같은 등수', async () => {
+  const t = await fresh()
+  await hold(t, at(12, 1), ['가', '나', '다', '라'])
+  await hold(t, at(12, 2), ['가', '나', '다'])
+  await hold(t, at(12, 3), ['가', '나', '마'])
+  assert.deepEqual(ranking(t.s).map(p => [p.t, p.n, p.at]), [['가', 3, 1], ['나', 3, 1], ['다', 2, 3], ['마', 1, 4]])   // 다는 오늘 안에 오면 이어짐
+  t.tick(at(12, 4))
+  assert.deepEqual(ranking(t.s).map(p => p.t), ['가', '나', '마'])
+  t.bar().right[0].on()
+  assert.deepEqual([t.view.show, t.view.rank.length, t.view.list.length], ['rank', 3, 0])
+  assert.equal(t.press(), '출석 받기')
+  assert.equal(t.view.show, 'wall')
+})
+test('오늘 온 사람으로 추첨', async () => {
+  const t = await open('attend', { people: ['옛사람'] })
+  assert.equal(t.bar().right[1].off, true)
+  t.press()
+  for (const x of ['가', '나', '가']) t.say(x, '!출석')
+  t.bar().right[1].on()
+  assert.deepEqual(t.room.get().people.map(p => p.t), ['가', '나'])
+  assert.deepEqual(t.went, ['draw'])
+})
+test('진짜 사람이 처음 오면 연습 출석은 지워지고 그 뒤로 안 섞임', async () => {
+  const t = await open('attend')
+  t.press()
+  for (const x of ['연습1', '연습2']) t.say(x, '!출석')
+  t.say('진짜', '안녕', { p: 'x' }); assert.equal(t.s.today.length, 2)
+  t.say('진짜', '!출석', { p: 'x' }); t.say('연습3', '!출석')
+  assert.deepEqual(t.view.list.map(p => p.t), ['진짜'])
+  assert.deepEqual(Object.keys(t.s.book), ['x:진짜'])
+})
+test('기록 지우기는 되돌릴 수 있고, 그 사이에 온 사람도 남음', async () => {
+  const t = await open('attend')
+  t.press()
+  t.say('가', '!출석'); t.say('나', '!출석'); t.tick()
+  t.act.clear(); t.tick()
+  assert.equal(t.view.count, 0)
+  t.say('다', '!출석'); t.tick()
+  t.undo(); t.tick()
+  assert.deepEqual(t.view.list.map(p => p.t), ['다', '나', '가'])
+  t.tick(); assert.equal(t.s.today.length, 3)
+})
+test('2,000명이 와도 버티고 방송 화면에는 이름과 일수만', async () => {
+  const t = await open('attend')
+  t.press()
+  for (let i = 0; i < 2000; i++) t.say('시청자' + i, '!출석')
+  assert.equal(t.view.count, 2000)
+  assert.equal(t.view.list.length, 160)
+  assert.equal(t.view.list[0].t, '시청자1999')
+  assert.ok(!('book' in t.view))
+  const old = { ...t.s, today: [], book: Object.fromEntries(Array.from({ length: 9000 }, (_, i) => ['x' + i, { t: 'x', d: t.s.day - (i % 50), n: 1, sum: 1 }])) }
+  assert.equal(Object.keys(roll({ ...old, prev: old.day }, old.day + 1).book).length, 5000)
+})

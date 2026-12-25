@@ -117,3 +117,12 @@ test('잘못 담긴 건 지운다', () => {
   assert.equal(s.all.length, 0);
   assert.equal(s.forget('없던말'), false);
 });
+
+test('옛 칸 이름으로 적힌 사건도 숫자로 읽는다. NaN 이면 다시는 안 떠오르고 먼저 지워진다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'episodes-'));
+  const path = join(dir, '그때-그-일.json');
+  try {
+    writeFileSync(path, JSON.stringify([{ said: '발표 망했어', at: 1, '기운': 6 }, { said: '이사했어', at: 2, energy: 5 }, { said: '빈 것', at: 3 }]));
+    assert.deepEqual(new EpisodeStore({ path }).all.map((e) => e.energy), [6, 5, 3]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

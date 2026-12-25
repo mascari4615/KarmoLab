@@ -47,6 +47,11 @@ export function stripExpression(said: string): { text: string; tagged: Expressio
   return { text, tagged };
 }
 
+/** 흘러나오는 중인 말에서 표를 지움. 덜 온 표도 가림. 다 온 말과 글자 자리가 같아야 어디까지 읽었는지 셀 수 있음 */
+export function stripStreaming(soFar: string): string {
+  return stripExpression(soFar.replace(/\[\[[\s\S]*?(?:\]\]|$)/g, '').replace(/\[[^\]]{0,8}$/, '')).text;
+}
+
 /** 두뇌에 알려 줄 한 줄. 어떤 표를 쓸 수 있는지. */
 export function expressionNote(): string {
   return (

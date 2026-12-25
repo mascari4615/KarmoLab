@@ -27,8 +27,10 @@ test('감싼 흐름의 줄이 메모리와 파일에 남고, 원래 흐름에도
   assert.deepEqual(book.lines(), ['09:05:07 하나', '09:05:07 둘셋', '09:05:07 넷']);
   assert.deepEqual(got, ['하나\n둘', '셋\n', '넷\r\n']);
   book.stop();
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(readFileSync(file, 'utf8'), '09:05:07 하나\n09:05:07 둘셋\n09:05:07 넷\n');
+  // 파일에는 뒤에서 쓰임. 시험이 한꺼번에 돌면 50ms 안에 안 끝날 때가 있음
+  const want = '09:05:07 하나\n09:05:07 둘셋\n09:05:07 넷\n';
+  for (let n = 0; n < 250 && !(existsSync(file) && readFileSync(file, 'utf8') === want); n += 1) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(readFileSync(file, 'utf8'), want);
   // 멈춘 뒤에는 더 안 받는다
   stream.write('다섯\n');
   assert.equal(book.lines().length, 3);

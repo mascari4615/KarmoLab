@@ -1,0 +1,51 @@
+name: Deploy cuesheet (cuesheet.mascari4615.com)
+
+# 큐시트 (apps/cuesheet) 의 Worker karmo-cuesheet 배포. main 에서 바뀌면 자동. 시험을 통과해야 나감
+# 손 실행은 `gh workflow run deploy-cuesheet.yml --ref main`. DNS 는 wrangler.toml 의 custom_domain 이 만듦. memo projects/streamer-tools/README.md
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/cuesheet/**'
+      - '.github/workflows/deploy-cuesheet.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cuesheet
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: apps/cuesheet
+        run: npm test
+      - name: Deploy Worker
+        working-directory: apps/cuesheet
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+        run: npx --yes wrangler@4 deploy
+      # 치지직 로그인용. 저장소 Secret 이 없으면 채팅 판에 준비 중으로 남고 나머지는 그대로 돌아감
+      - name: Chzzk secrets
+        working-directory: apps/cuesheet
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+          CHZZK_CLIENT_ID: ${{ secrets.CHZZK_CLIENT_ID }}
+          CHZZK_CLIENT_SECRET: ${{ secrets.CHZZK_CLIENT_SECRET }}
+        run: |
+          if [ -z "$CHZZK_CLIENT_ID" ] || [ -z "$CHZZK_CLIENT_SECRET" ]; then echo "::notice::CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET 없음. 치지직은 준비 중으로 나감"; exit 0; fi
+          jq -n '{CHZZK_CLIENT_ID: env.CHZZK_CLIENT_ID, CHZZK_CLIENT_SECRET: env.CHZZK_CLIENT_SECRET}' | npx --yes wrangler@4 secret bulk
