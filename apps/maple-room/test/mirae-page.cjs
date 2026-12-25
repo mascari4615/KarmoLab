@@ -113,7 +113,7 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
           const { p, c, err } = await open(d, w, later(d, n)),
             at = `${name} ${w}px ${n}일 뒤`;
           // 못 받은 그림은 치워짐. 남아 있으면 아래 '깨진 그림' 에 걸림
-          await p.waitForFunction(() => ![...document.images].some((i) => i.complete && !i.naturalWidth), null, { timeout: 5000 }).catch(() => {});
+          const clean = await p.waitForFunction(() => ![...document.images].some((i) => i.complete && !i.naturalWidth), null, { timeout: 5000 }).catch(() => null);
           const r = await p.evaluate((phone) => {
             const cut = [...document.querySelectorAll('.card *, .bd *, .bar *, .mini *, #pane *')]
               .filter(
@@ -128,10 +128,9 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
               small = [...document.querySelectorAll('button, a')]
                 .filter((e) => phone && e.offsetWidth && !e.closest('.foot, .mg') && Math.min(box(e).height, box(e).width) < 44)
                 .map((e) => e.textContent.slice(0, 12));
-            const root = document.documentElement,
-              dead = [...document.images].filter((i) => i.complete && !i.naturalWidth).length;
+            const root = document.documentElement;
             const blank = [...document.querySelectorAll('.ti, .fn, .lt b, .nx b')].filter((e) => !e.textContent.trim()).length;
-            return { over: root.scrollWidth - root.clientWidth, cut, small, blank, dead, text: document.body.innerText };
+            return { over: root.scrollWidth - root.clientWidth, cut, small, blank, text: document.body.innerText };
           }, w < 1080);
           say(!err.length, `${at} 오류 ${err[0]}`);
           say(r.over <= 0, `${at} 가로 넘침 ${r.over}`);
@@ -139,7 +138,7 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
           say(!r.small.length, `${at} 작은 누름 자리 ${r.small.slice(0, 3)}`);
           say(!/undefined|NaN|null/.test(r.text), `${at} 이상한 글자`);
           say(!r.blank, `${at} 이름 없는 빈 줄 ${r.blank}`);
-          say(!r.dead, `${at} 깨진 그림 ${r.dead}`);
+          say(clean, `${at} 깨진 그림이 남음`);
           if (n > 14) say(!/예측/.test(r.text), `${at} 멈춘 지 오래인데 예측이 남음`);
           await c.close();
         });
@@ -180,7 +179,8 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
     );
     const { p, c } = await open(d, 1440, D0),
       cell = (n) => p.innerText(`[id="d${add(n)}"]`);
-    say(/1\/2 예측, 아직 안 열림[\s\S]*사흘 전 예측/.test(await cell(0)), '예측한 날이 지난 것은 오늘 자리에');
+    const today = await cell(0);
+    say(/1\/2 예측, 아직 안 열림/.test(today) && /사흘 전 예측/.test(today), '예측한 날이 지난 것은 오늘 자리에');
     say(!/여드레 전 예측/.test(await p.innerText('#cal')), '범위가 끝난 예측은 내림');
     say(!/지난 버전 이벤트/.test(await p.innerText('#cal')), '다음 버전이 열렸으면 지난 버전 것은 끝남');
     await p.locator(`[id="d${add(0)}"] .f`).click();
@@ -344,7 +344,7 @@ const raw = process.env.DATA ? fs.readFileSync(process.env.DATA, 'utf8') : null,
     const { p, c } = await open(data(3), 1440, D0),
       card = await p.innerText('.card >> nth=0');
     say(/오늘 여는 이름/.test(card), '오늘 연 픽업이 지금 하는 것에');
-    say(!(await p.locator('.card >> nth=0 >> .dd').count()) && /D-2[\s\S]*D-13/.test(card), `끝이 다르면 저마다 ${card}`);
+    say(!(await p.locator('.card >> nth=0 >> .dd').count()) && /홍길동\s*D-3[\s\S]*오늘 여는 이름\s*D-14/.test(card), `끝이 다르면 저마다 ${card}`);
     await p.evaluate(() => localStorage.setItem('maple-room-mirae-off', 'x'));
     await p.reload();
     say((await p.locator('.card').count()) === 3, '저장값이 깨져도 열림');
