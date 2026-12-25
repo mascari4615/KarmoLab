@@ -82,6 +82,8 @@ const alone = async () => {
   await p.click('#start');
   await phase(p, 'title', 1, 5000);
   await shot(p, 'again');
+  await p.close();
+  console.log('혼자 하기 통과');
 };
 const friends = async () => {
   const a = await open(base, 1280, 720);
@@ -141,7 +143,9 @@ const friends = async () => {
   }
   console.log(`점수 어긋남 ${last}번`);
 };
-await Promise.all(full ? [friends()] : [alone(), friends()]);
+// 하나씩. 3D 화면이 다섯이면 그래픽카드 없는 곳에서는 멎음
+if (!full) await alone();
+await friends();
 assert.deepEqual(errs, []);
 console.log('화면 시험 통과');
 await b.close();
