@@ -16,7 +16,7 @@ export class AirRoom extends DurableObject {
 
   /** 조용하면 방은 잠들고 연결만 남음. 깨어날 때 있던 자리를 다시 앉힘 */
   air(id) {
-    return (this.room ??= new Air({ id, idOf, seats: this.ctx.getWebSockets().map(ws => [ws, ws.deserializeAttachment()?.role]).filter(x => x[1]) }))
+    return (this.room ??= new Air({ id, idOf, seats: this.ctx.getWebSockets().filter(ws => ws.readyState === 1).map(ws => [ws, ws.deserializeAttachment()?.role]).filter(x => x[1]) }))
   }
 
   async fetch(request) {
@@ -33,7 +33,8 @@ export class AirRoom extends DurableObject {
   }
 
   async webSocketMessage(ws, message) {
-    const { id } = ws.deserializeAttachment()
+    const { id } = ws.deserializeAttachment() ?? {}
+    if (!id) return
     const role = await this.air(id).message(ws, message)
     if (role) ws.serializeAttachment({ id, role })
   }

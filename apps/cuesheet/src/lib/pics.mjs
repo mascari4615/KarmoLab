@@ -38,7 +38,7 @@ const waits = new Map()
 export function farPics(ask) {
   far = ask
   return {
-    async got(id, url) { if (!waits.has(id)) return; await putPics([[id, url]]); for (const ok of waits.get(id) ?? []) ok(picNow(id)); waits.delete(id) },
+    async got(id, url) { if (!waits.has(id)) return; if (url) await putPics([[id, url]]); for (const ok of waits.get(id) ?? []) ok(picNow(id)); waits.delete(id) },
     /** 아직 못 받은 것을 다시 달라고 함 */
     again() { for (const id of waits.keys()) ask(id) },
   }

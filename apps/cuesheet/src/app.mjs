@@ -47,7 +47,7 @@ function farView(id) {
 }
 const host = LIVE ? null : await claim('cue.host', () => channel?.postMessage({ kind: 'save' }))
 const room = createRoom({ defs, storage: LIVE ? null : may(() => localStorage), channel, role: LIVE ? 'view' : 'host' })
-// OBS 로 보내는 길. 주소를 한 번 복사한 뒤부터 이음. 열쇠는 이 브라우저에만 있고 방송 화면 주소에는 볼 수만 있는 번호가 들어감
+// OBS 로 보내는 길. 방송 화면 판을 한 번 연 뒤부터 이음. 열쇠는 이 브라우저에만 있고 방송 화면 주소에는 볼 수만 있는 번호가 들어감
 const feed = { key: null, id: null, n: 0, line: null, subs: new Set() }
 async function feedOn(make) {
   if (feed.line || LIVE || byHash()) return feed.id
@@ -307,13 +307,13 @@ function Cast({ s, id, d }) {
   const [done, setDone] = useState(false)
   const [, up] = useState(0)
   useEffect(() => { const f = () => up(x => x + 1); feed.subs.add(f); return () => feed.subs.delete(f) }, [])
-  useEffect(() => { if (!byHash()) idOf(feed.key ??= may(() => localStorage['cue.air']) ?? newKey()).then(k => { feed.id = k; up(x => x + 1) }) }, [])
+  // 주소가 보이는 순간 이음. 오른쪽 단추로 복사하거나 새 탭으로 열어도 이어져 있게
+  useEffect(() => { feedOn(true).then(() => up(x => x + 1)) }, [])
   const box = at === 'full' ? [1920, 1080] : at === 'mini' ? [960, 540] : [1920, 96]
   const obs = location.origin + url + (url.endsWith('?') ? '' : '&') + 'r=' + feed.id
-  const keep = () => { may(() => { localStorage['cue.air'] = feed.key }); feedOn(true) }
-  const copy = async e => { e.preventDefault(); keep(); setDone(await copyText(obs)); setTimeout(() => setDone(false), 2500) }
+  const copy = async e => { e.preventDefault(); setDone(await copyText(obs)); setTimeout(() => setDone(false), 2500) }
   // OBS 는 끌어다 놓은 주소에서 소스 이름과 크기를 읽음
-  const drag = e => { keep(); const to = `${obs}&layer-name=${encodeURIComponent('큐시트')}&layer-width=${box[0]}&layer-height=${box[1]}`; e.dataTransfer.setData('text/uri-list', to); e.dataTransfer.setData('text/plain', to) }
+  const drag = e => { const to = `${obs}&layer-name=${encodeURIComponent('큐시트')}&layer-width=${box[0]}&layer-height=${box[1]}`; e.dataTransfer.setData('text/uri-list', to); e.dataTransfer.setData('text/plain', to) }
   return html`<div class="pop cast up">
     <div class=${'game' + (cam < 0 ? ' left' : '') + (bg === 'green' ? ' green' : '')}>
       <div class=${'at ' + at}>${d && !s.look.off && html`<${Show} key=${at} d=${d} v=${room.view(id)} s=${s} size=${at} clear=${clear} />`}</div>

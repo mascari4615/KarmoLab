@@ -123,6 +123,29 @@ test('시계가 한 시간 다른 컴퓨터에서도 남은 시간이 같음', a
   h.close(); v.close()
 })
 
+test('끊겼다 이어도 시각은 그대로, 진행 쪽 표시는 꺼짐', async () => {
+  const { WS, all } = wired(); const at = []; const seen = []
+  const h = airHost({ base: 'http://x', id, key, pic: async () => null, seen: n => seen.push(n), WS })
+  const end = Date.now() + 60000
+  h.onmessage = () => h.postMessage({ kind: 'state', views: { a: { at: end } } })
+  await wait()
+  let lag = 0
+  const v = airView({ base: 'http://x', id, WS, later: f => setTimeout(f, 0), now: () => Date.now() + 500 + lag })
+  v.onmessage = ({ data }) => at.push(data.views.a.at)
+  await wait(); lag = 60; all[1].srv.close(1006, ''); await wait(400)
+  assert.equal(at.length, 2); assert.equal(at[0], at[1])
+  all[0].srv.close(1006, ''); await wait(); assert.equal(seen.at(-1), 0)
+  h.close(); v.close()
+})
+
+test('진행에게도 없는 그림은 없다고 답함', async () => {
+  const { WS } = wired(); const got = []
+  const h = airHost({ base: 'http://x', id, key, pic: async () => null, WS })
+  await wait(); const v = airView({ base: 'http://x', id, WS, got: (...a) => got.push(a) }); await wait()
+  v.ask('p0123456789abcdef'); await wait(50); h.pump(Date.now() + 200); await wait(); h.pump(Date.now() + 400); await wait()
+  assert.deepEqual(got, [['p0123456789abcdef', null]]); h.close(); v.close()
+})
+
 test('그림은 나누어 보내고 다시 붙임', async () => {
   const { WS } = wired(); const url = 'data:image/webp;base64,' + 'A'.repeat(900000)
   const h = airHost({ base: 'http://x', id, key, pic: async () => url, WS })

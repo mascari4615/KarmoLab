@@ -12,7 +12,7 @@ const isTime = x => typeof x === 'number' && x > 1.57e12 && x < 4.1e12
 export const shift = (x, by) => (!by ? x : isTime(x) ? x + by : Array.isArray(x) ? x.map(y => shift(y, by)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, shift(v, by)])) : x)
 
 /** 끊기면 다시 잇는 연결 하나 */
-function line(url, { open, message, stop = () => {}, WS = globalThis.WebSocket, later = setTimeout }) {
+function line(url, { open, message, stop = () => {}, down = () => {}, WS = globalThis.WebSocket, later = setTimeout }) {
   let ws, tries = 0, dead = false, heard = 0, asked = 0, t = 0
   const go = () => {
     clearTimeout(t); t = 0
@@ -20,8 +20,8 @@ function line(url, { open, message, stop = () => {}, WS = globalThis.WebSocket, 
     ws = new WS(url)
     const me = ws
     ws.onopen = () => { heard = Date.now(); asked = 0; open(me) }
-    ws.onmessage = ({ data }) => { heard = Date.now(); tries = 0; if (data !== 'pong') { let m; try { m = JSON.parse(data) } catch { return } message(m) } }
-    ws.onclose = e => { if (me !== ws || dead) return; ws = null; if (e.code === 4001 || e.reason === 'not yours') { dead = true; stop(); return } t = later(go, Math.min(20000, 500 * 2 ** tries++) * (.7 + Math.random() * .6)) }
+    ws.onmessage = ({ data }) => { if (me !== ws) return; heard = Date.now(); tries = 0; if (data !== 'pong') { let m; try { m = JSON.parse(data) } catch { return } message(m) } }
+    ws.onclose = e => { if (me !== ws || dead) return; ws = null; down(); if (e.code === 4001 || e.reason === 'not yours') { dead = true; stop(); return } t = later(go, Math.min(20000, 500 * 2 ** tries++) * (.7 + Math.random() * .6)) }
   }
   go()
   return {
@@ -31,7 +31,7 @@ function line(url, { open, message, stop = () => {}, WS = globalThis.WebSocket, 
     /** 가끔 불러 줌. 말이 없으면 ping, 답도 없으면 끊고 다시 */
     beat(now = Date.now()) {
       if (ws?.readyState !== 1) return
-      if (asked && now - asked > 10000 && heard < asked) { const old = ws; ws = null; old.onclose = null; old.close(); go(); return }
+      if (asked && now - asked > 10000 && heard < asked) { const old = ws; ws = null; old.onclose = null; old.close(); down(); go(); return }
       if (now - Math.max(heard, asked) > PING) { asked = now; ws.send('ping') }
     },
     close() { dead = true; clearTimeout(t); ws?.close() },
@@ -67,12 +67,14 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
     const url = await pic(k).catch(() => null)
     busy = false
     want.delete(k)
-    if (url) { const all = Math.ceil(url.length / PART); for (let i = 0; i < all; i++) parts.push({ kind: 'pic', id: k, i, all, part: url.slice(i * PART, (i + 1) * PART) }) }
+    if (!url) parts.push({ kind: 'pic', id: k, none: true })
+    else { const all = Math.ceil(url.length / PART); for (let i = 0; i < all; i++) parts.push({ kind: 'pic', id: k, i, all, part: url.slice(i * PART, (i + 1) * PART) }) }
   }
   const wire = line(at(base, id, 'host'), {
     ...o,
     open: ws => { n = 0; ws.send(JSON.stringify({ t: 'host', key })) },
     stop: () => { n = 0; seen(0) },
+    down: () => { n = 0; seen(0) },
     message(m) {
       if (m.kind === 'views') { n = m.n; seen(n) }
       if (m.kind === 'hello') { next = null; last = 0; c.onmessage?.({ data: m }) }
@@ -84,7 +86,7 @@ export function airHost({ base, id, key, pic, seen = () => {}, ...o }) {
 
 /** 방송 화면 쪽. got(id, data 주소) 는 받은 그림 */
 export function airView({ base, id, got = () => {}, now = Date.now, ...o }) {
-  let off = null, raw = null, t = 0
+  let off = null, raw = null, t = 0, fresh = true
   const want = new Set()
   const parts = new Map()
   const c = {
@@ -98,9 +100,10 @@ export function airView({ base, id, got = () => {}, now = Date.now, ...o }) {
   }
   const wire = line(at(base, id, 'view'), {
     ...o,
-    open: () => { off = null },
+    open: () => { fresh = true },
     message(m) {
-      if (m.kind === 'pic') {
+      if (m.kind === 'pic' && m.none) got(m.id, null)
+      else if (m.kind === 'pic') {
         const p = parts.get(m.id) ?? []
         p[m.i] = m.part
         parts.set(m.id, p)
@@ -108,8 +111,10 @@ export function airView({ base, id, got = () => {}, now = Date.now, ...o }) {
       }
       if (m.kind !== 'state') return
       // 가장 빨리 온 것이 시계 차이에 가까움. 조금 다른 것은 오는 데 걸린 시간이라 그대로 둠
+      // 다시 이었을 때도 그대로. 시각이 조금만 바뀌어도 끝난 연출이 다시 나옴
       const d = now() - m.at
-      const move = off === null || d < off - 200
+      const move = off === null || d < off - 200 || (fresh && Math.abs(d - off) > 1000)
+      fresh = false
       if (move) off = d
       raw = { ...m, views: { ...raw?.views, ...m.views } }
       c.onmessage?.({ data: shift({ ...m, views: move ? raw.views : m.views }, off) })

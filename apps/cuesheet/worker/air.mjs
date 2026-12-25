@@ -46,7 +46,7 @@ export class Air {
     if (fresh) send(h, '{"kind":"hello"}')
   }
 
-  kick(ws, code, why) { this.leave(ws); try { ws.close(code, why) } catch { /* 이미 끊김 */ } }
+  kick(ws, code, why) { this.leave(ws); ws.serializeAttachment?.(null); try { ws.close(code, why) } catch { /* 이미 끊김 */ } }
 
   /** 돌려주는 값: 자리가 바뀌었으면 새 자리 */
   async message(ws, raw) {
