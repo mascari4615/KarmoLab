@@ -54,7 +54,7 @@ test('적중 순위는 여러 판에 걸쳐 쌓이고, 틀리면 연속만 끊�
   round(t, [['가', '1'], ['나', '2']], 0); t.press()
   round(t, [['가', '2'], ['나', '2'], ['다', '2']], 1)
   const sc = Object.fromEntries(Object.values(t.s.sc).map(x => [x.t, [x.n, x.run]]))
-  assert.deepEqual(sc, { 가: [3, 3], 나: [2, 1], 다: [1, 1] })
+  assert.deepEqual(sc, { '가': [3, 3], '나': [2, 1], '다': [1, 1] })
   t.act.table()
   assert.deepEqual(t.view.top.map(x => [x.at, x.t, x.n]), [[1, '가', 3], [2, '나', 2], [3, '다', 1]])
   assert.equal(t.view.games, 3)

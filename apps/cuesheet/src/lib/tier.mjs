@@ -3,7 +3,7 @@ import { norm } from './tally.mjs'
 
 export const NAMES = [...'SABCDEFG']
 /** 자판을 한글로 둔 채 친 글자 */
-const HAN = { ㄴ: 'S', ㅁ: 'A', ㅠ: 'B', ㅊ: 'C', ㅇ: 'D', ㄷ: 'E', ㄹ: 'F', ㅎ: 'G' }
+const HAN = { 'ㄴ': 'S', 'ㅁ': 'A', 'ㅠ': 'B', 'ㅊ': 'C', 'ㅇ': 'D', 'ㄷ': 'E', 'ㄹ': 'F', 'ㅎ': 'G' }
 const key = t => norm(t).replace(/[Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).toUpperCase().replace(/[\s.,!?~'"]+/g, '')
 
 /** 줄을 늘릴 때의 이름. 아직 안 쓴 글자 가운데 첫째 */

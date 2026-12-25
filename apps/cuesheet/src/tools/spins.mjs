@@ -37,7 +37,7 @@ export function spin(p, n) {
   return [...got].map(([k, c]) => [list[k].t.trim(), c, w[k] / all]).sort((a, b) => a[2] - b[2])
 }
 /** "한 번 더", "두 번 더" 칸이 더 돌릴 횟수 */
-export const again = t => { const m = /^(한|두|세|\d+)\s*번\s*더/.exec(t.trim()); return m ? { 한: 1, 두: 2, 세: 3 }[m[1]] ?? +m[1] : 0 }
+export const again = t => { const m = /^(한|두|세|\d+)\s*번\s*더/.exec(t.trim()); return m ? { '한': 1, '두': 2, '세': 3 }[m[1]] ?? +m[1] : 0 }
 
 const strip = (p, last, seed) => {
   const [r, list, out] = [seeded(seed), live(p).map(x => x.t.trim()), []]

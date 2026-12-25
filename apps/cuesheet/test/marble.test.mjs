@@ -97,7 +97,7 @@ test('같은 무게면 누구나 같은 비율로 뽑힘 (300판, 1등과 꼴등
 test('구슬 셋이면 세 배로 뽑힘. 꼴등 뽑기에서도 (300판)', async () => {
   const t = await open('marble')
   t.act.set({ pick: 'last', items: [{ id: 'a', t: '가*3' }, { id: 'b', t: '나' }, { id: 'c', t: '다' }, { id: 'd', t: '라' }] })
-  const [first, last] = [{ 가: 0, 나: 0, 다: 0, 라: 0 }, { 가: 0, 나: 0, 다: 0, 라: 0 }]
+  const [first, last] = [{ '가': 0, '나': 0, '다': 0, '라': 0 }, { '가': 0, '나': 0, '다': 0, '라': 0 }]
   for (let i = 0; i < 300; i++) { t.press(); t.act.skip(); last[t.view.win]++; first[t.s.run.names[t.s.order[0]]]++ }
   for (const c of [first, last]) even(Object.values(c), [.5, 1 / 6, 1 / 6, 1 / 6], 21.2)
 })
