@@ -335,7 +335,7 @@
     "test:corecount": "node scripts/test-core-charcount.mjs",
     "test:cotext": "node scripts/check-cotext.mjs",
     "test:daily-table": "node --test scripts/daily/hold-today.test.mjs scripts/daily/order.test.mjs",
-    "test:word-pool": "node --test scripts/gen-word-pool.test.mjs",
+    "test:daily-pools": "node --test scripts/daily-pools.test.mjs",
     "test:docs-pages": "node scripts/test-docs-pages.mjs",
     "test:drift": "node scripts/test-balance-drift.mjs",
     "test:duel": "node scripts/smoke-duel.mjs",

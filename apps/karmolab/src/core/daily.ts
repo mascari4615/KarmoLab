@@ -126,6 +126,11 @@ export function shuffleWith<T>(rng: () => number, items: readonly T[]): T[] {
   return out;
 }
 
+/** 그날 (KST) 쓸 뭉치. 새 뭉치가 낮에 나가도 그날은 앞 뭉치 (`scripts/lib/daily-pool.mjs`) */
+export function poolOn<T>(date: string, held: readonly { until: string; pool: readonly T[] }[], pool: readonly T[]): readonly T[] {
+  return held.find((h) => date <= h.until)?.pool ?? pool;
+}
+
 /** 며칠째인가 (#1 부터). 공유 글에 붙는 번호. 사람들이 이걸로 같은 판인지 안다. */
 export const DAILY_EPOCH = '2026-08-10';
 

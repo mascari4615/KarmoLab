@@ -123,8 +123,8 @@ jobs:
         # (TASK-KL-321, 예전에는 걷어 낸 React 앱 빌드가 같은 값을 받고 있었다).
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          # 오늘의 초성 낱말이 바뀌었으면 오늘 문제는 앞 뭉치로 (scripts/gen-word-pool.mjs). 주소는 아래에서 올리는 그 프로젝트
-          WORD_POOL_LIVE: https://karmolab-lab.pages.dev/apps/karmolab/src/core/word-pool.generated.ts
+          # 초성 낱말, 타자 문장이 바뀌었으면 오늘 문제는 앞 뭉치로 (scripts/lib/daily-pool.mjs). 주소는 아래에서 올리는 그 프로젝트
+          LIVE_POOLS: https://karmolab-lab.pages.dev/apps/karmolab/src/core
 
       # 앱 셸이 **뿌리**에 앉는다 (change.karmolab-at-root ②).
       # 아래 Generate blog pages 는 글 장을 apps/blog/posts/ 에 쓴다. 여기를 덮지 않는다.

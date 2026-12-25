@@ -11,10 +11,10 @@
  * 셈은 `core/hangultype.ts` 것을 그대로 쓴다. 연습(ghosttype)과 데일리가 다른 수를 내면
  * 둘 중 무엇도 못 믿는다.
  */
-import { dateKST, dayNumber, type Mark, rngFrom, seedFor, shareText, shuffleWith } from './daily';
+import { dateKST, dayNumber, type Mark, poolOn, rngFrom, seedFor, shareText, shuffleWith } from './daily';
 import { score, keystrokes } from './hangultype';
 import type { ToolRunner, ToolSpec } from './types';
-import { TYPE_POOL } from './type-pool.generated';
+import { HELD_POOLS, TYPE_POOL } from './type-pool.generated';
 
 export const spec: ToolSpec = {
   id: 'dailytype',
@@ -49,7 +49,7 @@ export interface Puzzle {
  *
  * 뭉치에서 섞어 앞의 셋을 집는다. 그냥 세 번 뽑으면 **같은 문장이 두 번 나올 수 있다**.
  */
-export function puzzleFor(date: string, pool: readonly string[] = TYPE_POOL): Puzzle {
+export function puzzleFor(date: string, pool: readonly string[] = poolOn(date, HELD_POOLS, TYPE_POOL)): Puzzle {
   if (pool.length < LINES_PER_DAY) throw new Error('문장 뭉치가 너무 작습니다');
   const lines = shuffleWith(rngFrom(seedFor(GAME_ID, date)), pool).slice(0, LINES_PER_DAY);
   return { date, day: dayNumber(date), lines, strokes: lines.reduce((n, s) => n + keystrokes(s), 0) };

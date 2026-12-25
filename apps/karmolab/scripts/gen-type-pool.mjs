@@ -9,10 +9,12 @@
  * 것 자체가 남이 못 베끼는 자리다(Monkeytype 은 영어 무작위 낱말이다).
  *
  * 사용: node scripts/gen-type-pool.mjs   (build 사슬에서 자동)
+ * 배포에서는 앞 뭉치도 오늘까지 같이 실음 (`lib/daily-pool.mjs`)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { typePool } from './lib/daily-pool.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const seo = JSON.parse(fs.readFileSync(path.join(root, 'data/tools-seo.json'), 'utf8')).tools;
@@ -45,14 +47,5 @@ if (pool.length < 100) {
   process.exit(1);
 }
 
-const ts = [
-  '/* 자동 생성. `node scripts/gen-type-pool.mjs`. 손으로 고치지 마라.',
-  ' * 원본은 `data/tools-seo.json` 의 도구 설명이다. 도구 설명을 고치면 여기도 따라 바뀐다. */',
-  'export const TYPE_POOL: readonly string[] = [',
-  ...pool.map((s) => `  ${JSON.stringify(s)},`),
-  '];',
-  ''
-].join('\n');
-
-fs.writeFileSync(path.join(root, 'src/core/type-pool.generated.ts'), ts);
-console.log(`[gen-type-pool] 문장 ${pool.length}개 → src/core/type-pool.generated.ts`);
+const held = await typePool.save(pool);
+console.log(`[gen-type-pool] 문장 ${pool.length}개 → src/core/type-pool.generated.ts${held}`);

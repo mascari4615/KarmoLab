@@ -228,3 +228,7 @@ export const TYPE_POOL: readonly string[] = [
   "화살표, 별, 하트, 도형, 수학기호, 단위, 괄호 등 자판으로 치기 어려운 특수문자를 분류별로 모았습니다.",
   "화질을 첫 쪽으로 미리 보고 고를 수 있으며, 문서는 브라우저 밖으로 나가지 않습니다.",
 ];
+
+/** `until` (KST) 까지 쓸 앞 뭉치. 날짜순. 배포만 채움, 저장소에서는 늘 빔 */
+export const HELD_POOLS: readonly { until: string; pool: readonly string[] }[] = [
+];

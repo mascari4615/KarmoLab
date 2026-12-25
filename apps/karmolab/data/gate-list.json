@@ -180,16 +180,22 @@
       ]
     },
     {
-      "name": "test:word-pool",
+      "name": "test:daily-pools",
       "watch": [
         "src/core/daily.ts",
         "src/core/dailycho.ts",
+        "src/core/dailytype.ts",
+        "src/core/hangultype.ts",
         "src/core/jamo.ts",
+        "src/core/type-pool.generated.ts",
         "src/core/word-pool.generated.ts",
+        "scripts/gen-type-pool.mjs",
         "scripts/gen-word-pool.mjs",
-        "scripts/gen-word-pool.test.mjs",
+        "scripts/lib/daily-pool.mjs",
+        "scripts/daily-pools.test.mjs",
         "scripts/daily/hold-today.mjs",
         "data/tool-aliases.json",
+        "data/tools-seo.json",
         "package.json",
         "../../.github/workflows/pages-deploy.yml"
       ]
