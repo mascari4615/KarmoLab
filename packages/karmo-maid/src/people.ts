@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { matches } from './memory/matches';
 import type { MemoryEntry } from './types';
 
 /**
@@ -137,12 +138,20 @@ export class People {
     return newlyAccepted;
   }
 
-  /** 잘못 주운 사람을 지운다. 사람이 아닌 게 끼면 얘가 헛소리를 한다. */
-  forget(name: string): boolean {
-    const before = this.folks.length;
-    this.folks = this.folks.filter((p) => p.name !== name);
-    if (this.folks.length === before) return false;
-    this.save();
+  /**
+   * 이름에 그 낱말이 든 사람을 지움. 사람이 아닌 게 끼면 얘가 헛소리를 함
+   * 담긴 이름은 띄어쓰기가 없어 (김 대리 -> 김대리) 지울 말에서도 뺌
+   */
+  forget(keyword: string): boolean {
+    const hit = matches(keyword.replace(/\s+/g, ''));
+    const kept = this.folks.filter((p) => hit(p.name) === false);
+    if (kept.length === this.folks.length) return false;
+    this.folks = kept;
+    try {
+      this.save();
+    } catch {
+      console.error('[사람] 지웠지만 파일에는 못 적었다. 껐다 켜면 되살아난다');
+    }
     return true;
   }
 

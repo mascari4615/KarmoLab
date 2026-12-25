@@ -1,4 +1,4 @@
-// 대화 흔적까지 지우면 그 말의 사본도 같이 지워지나. 뜻 색인, 사건 기억, 되새김
+// 대화 흔적까지 지우면 그 말의 사본도 같이 지워지나. 뜻 색인, 사건 기억, 되새김, 직접 들은 것, 자기상, 곁의 사람들
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,9 +8,10 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { EpisodeStore, JsonlFileMemory, reflection } from '../dist/index.js';
+import { EpisodeStore, JsonlFileMemory, People, SelfImage, StatedStore, reflection } from '../dist/index.js';
 
 const said = (text, at = 1) => ({ role: 'sensed', channel: 'web', text, at });
+const answered = (text, at = 1) => ({ role: 'said', channel: 'web', text, at });
 const newFile = (name) => join(mkdtempSync(join(tmpdir(), 'karmo-maid-traces-')), name);
 const saved = (path) => JSON.parse(readFileSync(path, 'utf8'));
 /** 부른 쪽이 답을 줄 때까지 안 끝나는 두뇌 */
@@ -37,6 +38,62 @@ test('사건 기억과 되새김의 지우는 기준이 대화 기억과 같다'
     assert.deepEqual(episodes.all.map((e) => e.said), left, `지울 말: "${keyword}"`);
     assert.equal(reflected.forget(keyword), any, `지울 말: "${keyword}"`);
     assert.deepEqual(reflected.all.map((x) => x.what), left, `지울 말: "${keyword}"`);
+  }
+});
+
+test('직접 들은 것과 자기상의 지우는 기준도 대화 기억과 같다', () => {
+  const texts = ['나는 Ramen 자주 먹어', '나는 라멘보다 우동이 좋아', '나는 우동 RAMEN 둘 다 싫어'];
+  for (const keyword of ['ramen', ' 우동 ', '우동이 좋아', '없는 낱말', '', '   ']) {
+    const conversation = new JsonlFileMemory(newFile('conversation.jsonl'));
+    for (const text of texts) conversation.remember(said(text));
+    const stated = new StatedStore();
+    stated.learn(texts.map((text) => said(text)));
+    const path = newFile('나에-대해-한-말.json');
+    writeFileSync(path, JSON.stringify(texts.map((text, i) => ({ asked: `너 뭐 좋아해 ${i}?`, answered: text, at: 1 }))));
+    const selfImage = new SelfImage({ path });
+    assert.equal(stated.all.length, 3);
+
+    const any = conversation.forget(keyword) > 0;
+    const left = conversation.recent(9).map((e) => e.text);
+    assert.equal(stated.forget(keyword), any, `지울 말: "${keyword}"`);
+    assert.deepEqual(stated.all.map((f) => f.said), left, `지울 말: "${keyword}"`);
+    assert.equal(selfImage.forget(keyword), any, `지울 말: "${keyword}"`);
+    assert.deepEqual(selfImage.all.map((f) => f.answered), left, `지울 말: "${keyword}"`);
+  }
+});
+
+test('자기상은 물은 말에만 들어 있어도 지운다', () => {
+  const selfImage = new SelfImage();
+  selfImage.learn([said('너 Ramen 좋아해?', 1), answered('응 완전 좋아하지', 2)]);
+  assert.equal(selfImage.forget('ramen'), true);
+  assert.equal(selfImage.all.length, 0);
+});
+
+test('답만 지워진 물음에 뒤에 남은 딴 답이 붙지 않는다', () => {
+  const now = Date.now();
+  const conversation = new JsonlFileMemory(newFile('conversation.jsonl'));
+  for (const e of [said('너 뭐 좋아해?', now - 4000), answered('마라탕 좋아하지', now - 3000), said('나도 마라탕 먹을래', now - 2000), answered('같이 가자 그럼', now - 1000)]) conversation.remember(e);
+  const selfImage = new SelfImage();
+  selfImage.learn(conversation.recent(40));
+  assert.equal(selfImage.all[0].answered, '마라탕 좋아하지');
+  conversation.forget('마라탕');
+  selfImage.forget('마라탕');
+  selfImage.learn(conversation.recent(40));
+  assert.deepEqual(selfImage.all, [], '"같이 가자 그럼" 은 그 물음의 답이 아니다');
+
+  conversation.remember(said('너 뭐 좋아해?', now + 60_000));
+  conversation.remember(answered('요즘은 우동이 좋아', now + 61_000));
+  selfImage.learn(conversation.recent(40));
+  assert.deepEqual(selfImage.all.map((f) => f.answered), ['요즘은 우동이 좋아'], '다시 물으면 새로 배운다');
+});
+
+test('곁의 사람은 이름에 그 낱말이 들면 지운다. 띄어 불러도 같은 사람이다', () => {
+  for (const [keyword, left] of [['김 대리', ['박과장']], ['김대리', ['박과장']], [' 김 ', ['박과장']], ['회의', ['김대리', '박과장']], ['', ['김대리', '박과장']], ['   ', ['김대리', '박과장']]]) {
+    const path = newFile('곁의-사람들.json');
+    const people = new People({ path, needTimes: 1 });
+    people.learn([said('김 대리랑 회의했어', 1), said('박 과장이랑 밥 먹었어', 2)]);
+    assert.equal(people.forget(keyword), left.length < 2, `지울 말: "${keyword}"`);
+    assert.deepEqual(saved(path).map((p) => p.name), left, `지울 말: "${keyword}"`);
   }
 });
 
@@ -103,11 +160,17 @@ test('지운 것을 파일에 못 적으면 알린다', (t) => {
   const path2 = newFile('보아-온-것.json');
   writeFileSync(path2, JSON.stringify([{ what: '발표를 무서워한다', evidence: ['망했어'], at: 1 }]));
   const reflected = new reflection({ path: path2 });
+  const [path3, path4, path5] = ['직접-들은-것.json', '나에-대해-한-말.json', '곁의-사람들.json'].map(newFile);
+  const stated = new StatedStore({ path: path3 });
+  stated.learn([said('나는 발표 진짜 싫어해')]);
+  const selfImage = new SelfImage({ path: path4 });
+  selfImage.learn([said('너 발표 좋아해?', 1), answered('아니 떨리던데', 2)]);
+  const people = new People({ path: path5 });
+  people.learn([said('발표 선배랑 얘기했어')]);
   // 읽고 난 뒤 그 자리가 폴더가 되면 못 적음
-  for (const p of [path, path2]) { rmSync(p); mkdirSync(p); }
-  episodes.forget('발표');
-  reflected.forget('발표');
-  assert.equal(complained.mock.callCount(), 2);
+  for (const p of [path, path2, path3, path4, path5]) { rmSync(p); mkdirSync(p); }
+  for (const copy of [episodes, reflected, stated, selfImage, people]) assert.equal(copy.forget('발표'), true);
+  assert.equal(complained.mock.callCount(), 5);
   for (const call of complained.mock.calls) assert.match(call.arguments[0], /파일에는 못 적었다/);
 });
 
@@ -115,6 +178,9 @@ const files = {
   meaning: ['뜻-색인.json', { model: '옛 모델', lines: [{ text: '마라탕은 매워서 못 먹어', at: 1 }, { text: '오늘 날씨 좋다', at: 2 }] }, (raw) => raw.lines.map((l) => l.text)],
   episodes: ['그때-그-일.json', [{ said: '마라탕 먹고 진짜 고생했어', at: 1, energy: 5 }, { said: '드디어 이사했어', at: 2, energy: 5 }], (raw) => raw.map((e) => e.said)],
   reflected: ['보아-온-것.json', [{ what: '마라탕 얘기는 꼭 밤에 한다', evidence: ['매워'], at: 1 }, { what: '일이 막히면 산책을 한다', evidence: ['좀 걷고 올게'], at: 2 }], (raw) => raw.map((x) => x.what)],
+  stated: ['직접-들은-것.json', [{ said: '나는 마라탕 자주 먹어', at: 1 }, { said: '나는 밤에 일해', at: 2 }], (raw) => raw.map((f) => f.said)],
+  selfImage: ['나에-대해-한-말.json', [{ asked: '너 마라탕 좋아해?', answered: '완전 좋아', at: 1 }, { asked: '너 뭐 해?', answered: '창밖 봐', at: 2 }], (raw) => raw.map((f) => f.asked)],
+  people: ['곁의-사람들.json', [{ name: '마라탕선배', times: 2, firstAt: 1, lastAt: 2 }, { name: '김대리', times: 2, firstAt: 1, lastAt: 2 }], (raw) => raw.map((p) => p.name)],
 };
 
 /** 진짜 서버를 띄워 지우기 단추가 부르는 주소를 침. 집은 임시 자리라 쓰던 기억은 안 건드림 */
@@ -163,6 +229,9 @@ test('대화 흔적까지 지우면 사본에서도 다 빠진다', async (t) =>
     meaning: ['오늘 날씨 좋다'],
     episodes: ['드디어 이사했어'],
     reflected: ['일이 막히면 산책을 한다'],
+    stated: ['나는 밤에 일해'],
+    selfImage: ['너 뭐 해?'],
+    people: ['김대리'],
   });
 });
 
