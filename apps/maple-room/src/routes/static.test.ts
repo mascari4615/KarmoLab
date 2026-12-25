@@ -2,6 +2,7 @@
  * 화면 파일 캐시 깨기 시험.
  * - 셸 (index.html) 은 no-store 이고 js, css 참조가 /v/<빌드 id>/ 경로
  * - 지금 빌드 id 경로는 1년 immutable, 옛 id 는 no-cache, 접두 없는 옛 경로도 열림
+ * - 배포로 없어진 모듈을 옛 id 로 찾으면 (열어 둔 탭) 새 화면으로 다시 여는 모듈. 지금 id 나 접두 없는 경로는 404
  * - 모듈의 상대 import 가 같은 접두로 열림, /healthz 의 build 와 셸의 id 가 같음
  * - 파일이 바뀌면 빌드 id 가 바뀜
  */
@@ -65,8 +66,8 @@ describe('화면 파일 캐시 깨기', () => {
       assert.equal(res.status, 200, r);
       assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable', r);
     }
-    // 모듈 안의 상대 import (./sections/index.js) 와 css 의 ../fonts/ 도 같은 접두로
-    assert.equal((await fetch(`${base}/v/${id}/js/sections/index.js`)).status, 200);
+    // 모듈 안의 상대 import (./core.js) 와 css 의 ../fonts/ 도 같은 접두로
+    assert.equal((await fetch(`${base}/v/${id}/js/core.js`)).status, 200);
     const font = await fetch(`${base}/v/${id}/fonts/PretendardVariable.woff2`, { method: 'HEAD' });
     assert.equal(font.status, 200);
     assert.equal(font.headers.get('content-type'), 'font/woff2');
@@ -76,11 +77,42 @@ describe('화면 파일 캐시 깨기', () => {
     const old = await fetch(`${base}/v/000000000000/js/main.js`);
     assert.equal(old.status, 200);
     assert.equal(old.headers.get('cache-control'), 'no-cache');
+    const { build: id } = (await (await fetch(`${base}/healthz`)).json()) as { build: string };
     const plain = await fetch(`${base}/js/main.js`);
     assert.equal(plain.status, 200);
     assert.equal(plain.headers.get('cache-control'), 'no-cache');
-    for (const p of ['/v/xyz/js/main.js', '/v/000000000000/', '/v/000000000000/js/nope.js', '/v/000000000000/js/%2e%2e%2f..%2fsrc%2fapp.ts', '/v/000000000000/index.html', '/v/000000000000/v/000000000000/js/main.js'])
+    for (const p of ['/v/xyz/js/main.js', '/v/000000000000/', '/js/nope.js', `/v/${id}/js/nope.js`, '/v/000000000000/css/nope.css', '/v/000000000000/js/%2e%2e%2f..%2fsrc%2fapp.ts', '/v/000000000000/index.html', '/v/000000000000/v/000000000000/js/main.js'])
       assert.equal((await fetch(base + p)).status, 404, p);
+  });
+
+  it('배포로 없어진 모듈을 찾는 옛 탭은 새 화면으로 한 번 다시 열림', async () => {
+    const url = `${base}/v/000000000000/js/sections/gone.js`, res = await fetch(url);
+    assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [200, 'text/javascript; charset=utf-8', 'no-store']);
+    assert.equal((await fetch(url, { method: 'POST' })).status, 405);
+    // 탭 하나 = sessionStorage, 문서 하나 = globalThis. 시계와 타이머는 시험이 돌림
+    const text = await res.text(), kept = new Map<string, string>();
+    let now = 1e12, reloads = 0;
+    const page = () => {
+      const timers: Array<() => void> = [], own = {};
+      const args = { sessionStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }, location: { reload: () => void reloads++ }, globalThis: own, Date: { now: () => now }, setTimeout: (f: () => void) => void timers.push(f) };
+      const run = new Function(...Object.keys(args), `return (async () => { ${text} })()`);
+      return { open: () => { let end = ''; const p = (run(...Object.values(args)) as Promise<void>).then(() => { end = 'ok'; }, (e: Error) => { end = e.message; }); return { end: () => end, p }; }, ring: () => timers.splice(0).forEach((f) => f()) };
+    };
+    const settle = () => new Promise((r) => setImmediate(r));
+    const old = page(), many = [old.open(), old.open(), old.open()];
+    await settle();
+    assert.deepEqual([reloads, many.map((x) => x.end())], [1, ['', '', '']], '여러 모듈이 와도 한 번만 다시 열고 그동안 실패를 안 알림');
+    old.ring();
+    await settle();
+    assert.deepEqual(many.map((x) => x.end()), Array(3).fill('old build'), '다시 열기가 멈춘 탭은 실패로 끝남');
+    now += 5000;
+    const again = page().open();
+    await settle();
+    assert.deepEqual([reloads, again.end()], [1, 'old build'], '바로 또 옛 셸이면 돌지 않음');
+    now += 60000;
+    const later = page().open();
+    await settle();
+    assert.deepEqual([reloads, later.end()], [2, ''], '나중 배포에서는 다시 열림');
   });
 
   it('파일이 바뀌면 빌드 id 가 바뀌고, 셸 참조 바꾸기는 상대 경로만', () => {

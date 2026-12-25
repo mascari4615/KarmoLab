@@ -95,7 +95,15 @@ function hexa(list, spot) {
 
 export const gearPage = (list, d, ui) => inside(`${news(list, ui)}${hall(list, ui.acc, ui, d)}${compare(list, ui.acc, ui)}${symbols(list, ui.spot, ui.acc)}${hexa(list, ui.spot)}`);
 
-/** 순위표 아래: 서버 순위 표와 직업 1위까지 */
+/** 본캐와 부캐, 패션왕. 둘 다 주 1회 받은 값 (서버 derive/weekly-extra.ts altView, fashionView) */
+function side(extra, by) {
+  const line = (r, small, big, note) => { const m = by.get(r.memberId); return `<li>${face(m)}<div>${link(m, 'summary')}<small>${esc(small)}</small></div><span><b>${esc(big)}</b><small>${esc(note)}</small></span></li>`; };
+  const alts = (extra?.alts?.rows ?? []).filter((r) => by.has(r.memberId) && (r.role === 'alt' || r.growing)), clothes = (extra?.fashion?.rows ?? []).filter((r) => by.has(r.memberId) && r.changes > 0), kings = new Set(extra?.fashion?.kings);
+  return (alts.length ? sec('본캐와 부캐', '공격대에서 가장 높은 캐릭터가 본캐', `<ul class="gr-hx s">${alts.map((r) => line(r, r.role === 'alt' ? `부캐, 본캐는 ${r.main.cls} Lv.${r.main.lv}` : r.role === 'main' ? '본캐' : '', r.growing ? '부캐 키우는 중' : '', r.detail || '')).join('')}</ul>`) : '')
+    + (clothes.length ? sec('패션왕', '최근 8주 동안 옷을 갈아입은 주', `<ul class="gr-hx s">${clothes.map((r) => line(r, r.added.length ? `새 옷 ${r.added.join(', ')}` : '', `${r.changes}번`, [kings.has(r.memberId) ? '패션왕' : '', r.newThisWeek ? '이번 주에 바꿈' : ''].filter(Boolean).join(', '))).join('')}</ul>`) : '');
+}
+
+/** 순위표 아래: 서버 순위 표, 직업 1위까지, 본캐와 부캐, 패션왕 */
 export function serverBoard(list, acc, ui, d) {
   const wait = waiting(acc);
   if (wait) return sec('서버에서 몇 등', '', wait);
@@ -105,17 +113,18 @@ export function serverBoard(list, acc, ui, d) {
   const e = (k) => (m) => card.get(m.id)?.entry[k] ?? null, moved = (n) => (n ? `<small>${n > 0 ? '▲' : '▼'} ${num(Math.abs(n))}</small>` : '');
   const cols = [
     { k: 'world', name: '서버 순위', low: true, val: e('worldRank'), txt: (m) => `${moved(card.get(m.id).delta?.worldRank)} ${num(e('worldRank')(m))}위` },
-    { k: 'job', name: '직업 순위', low: true, val: (m) => job.get(m.id)?.rank ?? null, txt: (m) => `${moved(job.get(m.id).delta)} ${num(job.get(m.id).rank)}위` },
+    { k: 'job', name: '직업 순위', low: true, val: (m) => job.get(m.id)?.rank ?? null, txt: (m) => { const r = job.get(m.id); return `${r.stale ? `<small>${md(r.d)} 기록</small>` : moved(r.delta)} ${num(r.rank)}위`; } },
     { k: 'union', name: '유니온 레벨', val: e('unionLevel'), txt: (m) => num(e('unionLevel')(m)) },
     { k: 'trophy', name: '업적 점수', val: e('trophyScore'), txt: (m) => `${num(e('trophyScore')(m))}<small>${esc(e('trophyGrade')(m) ?? '')}</small>` },
     { k: 'seed', name: '더 시드', val: e('seedFloor'), txt: (m) => `${e('seedFloor')(m)}층` },
     { k: 'hit', name: '연무장 1초 피해', val: (m) => hit.get(m.id)?.dps ?? null, txt: (m) => eok(hit.get(m.id).dps / 1e8) },
   ].filter((c) => got.some((m) => c.val(m) != null)).map(watchers(d));
-  const who = (m) => `${face(m)}<span>${link(m, 'summary')}<small>${esc([e('world')(m) ?? m.world, job.get(m.id)?.job ?? m.cls].filter(Boolean).join(', '))}</small></span>`;
+  const who = (m) => `${face(m)}<span>${link(m, 'summary')}<small>${esc([e('world')(m) ?? m.world, job.get(m.id)?.job ?? m.cls, card.get(m.id)?.thisWeek === false ? `${md(card.get(m.id).entry.rd ?? card.get(m.id).entry.d)} 기록` : ''].filter(Boolean).join(', '))}</small></span>`;
   const lead = (acc.extra?.jobLead?.rows ?? []).filter((r) => !r.none && r.top && got.some((m) => m.id === r.memberId)), by = new Map(got.map((m) => [m.id, m]));
-  const chase = !lead.length ? '' : `<div class="a-sec">${head('직업 1위까지', '같은 서버, 같은 직업')}<ul class="gr-hx j">${lead.map((r) => { const m = by.get(r.memberId), lv = m.series?.at(-1)?.lv ?? 0; return `<li>${face(m)}<div>${link(m, 'summary')}<small>${esc(`${r.world} ${r.job}`)}</small></div><span class="gr-bar"><i style="width:${r.lead ? 100 : Math.min(100, lv / r.top.lv * 100).toFixed(1)}%"></i></span><b>${r.lead ? '1위' : r.gap > 0 ? `${r.gap}레벨` : '같은 레벨'}</b><small>${r.lead ? '' : `1위는 ${r.top.lv}레벨`}</small></li>`; }).join('')}</ul></div>`;
+  const chase = !lead.length ? '' : `<div class="a-sec">${head('직업 1위까지', '같은 서버, 같은 직업')}<ul class="gr-hx j">${lead.map((r) => { const m = by.get(r.memberId), lv = m.series?.at(-1)?.lv ?? 0; return `<li>${face(m)}<div>${link(m, 'summary')}<small>${esc(`${r.world} ${r.job}`)}</small></div><span class="gr-bar"><i style="width:${r.lead ? 100 : Math.min(100, lv / r.top.lv * 100).toFixed(1)}%"></i></span><b>${r.lead ? '1위' : r.gap > 0 ? `${r.gap}레벨` : '같은 레벨'}</b><small>${r.lead ? '' : `1위는 ${r.top.lv}레벨${r.d ? ` (${md(r.d)})` : ''}`}</small></li>`; }).join('')}</ul></div>`;
+  const more = chase + side(acc.extra, new Map(list.map((m) => [m.id, m])));
   // 오늘 만든 방은 받은 순위가 하나도 없을 수 있음
-  return !cols.length ? chase : `<div class="a-sec">${head('서버에서 몇 등', '한 주에 한 번 받음, 화살표는 지난주와')}${table(cols, got, ui.rank, who, 'rank')}</div>${chase}`;
+  return !cols.length ? more : `<div class="a-sec">${head('서버에서 몇 등', '한 주에 한 번 받음, 화살표는 바로 앞 기록과')}${table(cols, got, ui.rank, who, 'rank')}</div>${more}`;
 }
 
 /** 상세의 성장 선. people = 멤버들 (기록이 있는), me 와 견줄 친구 f 만 진하게. from, to = 보는 기간 */

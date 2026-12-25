@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { promptParts } from '../prompt-parts';
 import type { Brain, MemoryEntry, ThinkInput } from '../types';
+import { LiveClaude, LiveUnsupported, type LivePart, type LiveSession } from './claude-live';
 
 /** 대화 밖에서 두뇌를 한 번 쓰고 싶을 때 (예: 기억 졸이기). */
 export interface PlainThinker {
@@ -48,6 +49,8 @@ export interface SwitchableBrain extends Brain, PlainThinker {
   currentModel(): string;
   /** 다른 모델로 갈아탄다. */
   useModel(name: string): void;
+  /** 곧 말을 건다는 귀띔. 미리 깨워 두면 첫 낱말이 몇 초 빨라짐 */
+  warm?(): void;
 }
 
 export function claudeCliBrain(options: ClaudeCliBrainOptions = {}): SwitchableBrain {
@@ -64,24 +67,42 @@ export function claudeCliBrain(options: ClaudeCliBrainOptions = {}): SwitchableB
   // 지금 돌고 있는 생각들. 말이 끊기면 통째로 멈춘다.
   const thinking = new Set<{ kill: () => void }>();
 
-  // 자격을 마지막으로 옮긴 시각. 매번 덮어쓰면 그때마다 인증을 다시 하는 셈이 된다.
-  let copiedAt = 0;
-  let usable = false;
+  const isolated = isolatedConfig(configDir);
+  const live = new LiveClaude({
+    command,
+    cwd: sandbox,
+    env: () => claudeEnv(isolated()),
+    model: () => model,
+    log: (m) => process.stderr.write(`[두뇌] ${m}\n`),
+  });
 
-  /**
-   * 필요할 때만 자격을 새로 옮긴다.
-   *
-   * 처음엔 부를 때마다 덮어썼다. 자격이 갱신돼도 낡은 사본을 쓰지 않게 하려던 것인데,
-   * 파일이 매번 바뀌니 CLI 가 매번 처음부터 다시 준비했다. 자격은 그렇게 자주 바뀌지
-   * 않는다. 가끔만 새로 옮기고, 그 사이엔 그대로 쓴다.
-   */
-  function isolated(): string | undefined {
-    const stale = Date.now() - copiedAt > 10 * 60_000;
-    if (stale) {
-      usable = refreshIsolatedConfig(configDir);
-      copiedAt = Date.now();
+  async function talk(input: ThinkInput, onDelta?: (chunk: string) => void): Promise<string | null> {
+    const system = buildSystem(input, handsNote, options.alwaysNote);
+    const source = pickImage(input);
+    if (live.usable) {
+      const image = source === null ? null : readPicture(source);
+      const prompt = buildPrompt(input, image === null ? null : '이 말 앞에 붙어 있다. 보고', handsNote);
+      try {
+        return await askLive({
+          session: live.open(system), content: image === null ? prompt : [image, { type: 'text', text: prompt }],
+          chars: prompt.length, onDelta, timeoutMs, running: thinking, turn: input.turn,
+        });
+      } catch (e) {
+        if (!(e instanceof LiveUnsupported)) throw e;
+      }
     }
-    return usable ? configDir : undefined;
+    // 옛 길. 그림은 샌드박스 안으로 들여놓고 두뇌가 도구로 읽음
+    let localImage: string | null = null;
+    if (source !== null) {
+      try {
+        localImage = join(sandbox, 'now.png');
+        copyFileSync(source, localImage);
+      } catch {
+        localImage = null;
+      }
+    }
+    const prompt = buildPrompt(input, localImage === null ? null : 'now.png 에 있다. 먼저 읽어서 보고', handsNote);
+    return run(command, prompt, sandbox, timeoutMs, localImage !== null, onDelta, model, isolated(), system, thinking, input.turn);
   }
 
   return {
@@ -89,42 +110,102 @@ export function claudeCliBrain(options: ClaudeCliBrainOptions = {}): SwitchableB
     currentModel: () => model,
     useModel(next) { model = next; },
     setHandsNote(note) { handsNote = note; },
+    warm: () => live.warm(),
     abort() {
       // 하던 생각을 진짜로 멈춘다. 안 멈추면 사람이 말을 걸어도 뒤늦게 옛 답이 튀어나온다.
       for (const running of thinking) running.kill();
       thinking.clear();
     },
     /** 대화 맥락 없이 한 번 묻는다. 기억을 졸일 때처럼. */
-    ask(prompt: string): Promise<string | null> {
+    async ask(prompt: string): Promise<string | null> {
+      if (live.usable) {
+        try {
+          // 사람 말을 위해 깨워 둔 것은 안 건드림
+          return await askLive({ session: live.open(undefined, { fresh: true }), content: prompt, chars: prompt.length, timeoutMs });
+        } catch (e) {
+          if (!(e instanceof LiveUnsupported)) throw e;
+        }
+      }
       return run(command, prompt, sandbox, timeoutMs, false, undefined, model, isolated());
     },
-    think(input: ThinkInput): Promise<string | null> {
-      // 그림이 딸려 왔으면 샌드박스 안으로 들여놓는다. 두뇌가 볼 수 있는 곳은 여기뿐이다.
-      let localImage: string | null = null;
-      const source = pickImage(input);
-      if (source !== null) {
-        try {
-          localImage = join(sandbox, 'now.png');
-          copyFileSync(source, localImage);
-        } catch {
-          localImage = null;
-        }
-      }
-      return run(command, buildPrompt(input, localImage, handsNote), sandbox, timeoutMs, localImage !== null, undefined, model, isolated(), buildSystem(input, handsNote, options.alwaysNote), thinking, input.turn);
-    },
-    thinkStream(input: ThinkInput, onDelta: (chunk: string) => void): Promise<string | null> {
-      let localImage: string | null = null;
-      const source = pickImage(input);
-      if (source !== null) {
-        try {
-          localImage = join(sandbox, 'now.png');
-          copyFileSync(source, localImage);
-        } catch {
-          localImage = null;
-        }
-      }
-      return run(command, buildPrompt(input, localImage, handsNote), sandbox, timeoutMs, localImage !== null, onDelta, model, isolated(), buildSystem(input, handsNote, options.alwaysNote), thinking, input.turn);
-    },
+    think: (input) => talk(input),
+    thinkStream: (input, onDelta) => talk(input, onDelta),
+  };
+}
+
+/** 한 마디 묻고 받음. 어디서 시간이 새는지 늘 한 줄 남김 (느려졌을 때 기록이 없어 못 갈랐던 일, 2026-08-08) */
+async function askLive(o: {
+  session: LiveSession;
+  content: string | LivePart[];
+  chars: number;
+  timeoutMs: number;
+  onDelta?: (chunk: string) => void;
+  running?: Set<{ kill: () => void }>;
+  turn?: string;
+}): Promise<string | null> {
+  const startedAt = Date.now();
+  let firstWordAt: number | null = null;
+  const handle = { kill: () => o.session.close() };
+  o.running?.add(handle);
+  try {
+    const text = await o.session.send(o.content, {
+      timeoutMs: o.timeoutMs,
+      onDelta: (chunk) => {
+        firstWordAt ??= Date.now();
+        o.onDelta?.(chunk);
+      },
+    });
+    process.stderr.write(
+      `${o.turn ? `<${o.turn}> ` : ''}[두뇌] ${o.session.wasWarm ? '깨어 있던 것' : '새로 띄움'}, 첫낱말 ${firstWordAt === null ? '-' : `${firstWordAt - startedAt}ms`}` +
+        `, 끝 ${Date.now() - startedAt}ms, 재료 ${o.chars}자, 답 ${text.length}자\n`,
+    );
+    return text === '' ? null : text;
+  } finally {
+    o.running?.delete(handle);
+    o.session.close();
+  }
+}
+
+function readPicture(path: string): LivePart | null {
+  try {
+    return { type: 'image', source: { type: 'base64', media_type: 'image/png', data: readFileSync(path).toString('base64') } };
+  } catch {
+    return null;
+  }
+}
+
+/** 대화 말고 다른 일을 맡길, 똑같이 떼어놓은 claude 하나 (마법 짓기). 깨워 두는 자리를 대화와 안 나눔 */
+export function quietClaude(o: { model: () => string; effort?: () => string | undefined; idleMs?: number; log?: (message: string) => void }): LiveClaude {
+  const config = isolatedConfig(mkdtempSync(join(tmpdir(), 'karmo-maid-config-')));
+  return new LiveClaude({
+    ...o,
+    command: process.env.CLAUDE_CLI_COMMAND?.trim() || 'claude',
+    cwd: mkdtempSync(join(tmpdir(), 'karmo-maid-quiet-')),
+    env: () => claudeEnv(config()),
+  });
+}
+
+/** 격리된 설정 폴더로 부를 때의 환경. 자격을 못 옮겼으면 원래 자리 그대로 */
+function claudeEnv(configDir: string | undefined): NodeJS.ProcessEnv {
+  return configDir === undefined ? process.env : { ...process.env, CLAUDE_CONFIG_DIR: configDir };
+}
+
+/**
+ * 자격만 옮긴 설정 폴더를 돌려주는 손. 못 옮기면 undefined.
+ *
+ * 처음엔 부를 때마다 덮어썼다. 자격이 갱신돼도 낡은 사본을 쓰지 않게 하려던 것인데,
+ * 파일이 매번 바뀌니 CLI 가 매번 처음부터 다시 준비했다. 자격은 그렇게 자주 바뀌지
+ * 않는다. 가끔만 새로 옮기고, 그 사이엔 그대로 쓴다.
+ */
+function isolatedConfig(configDir: string): () => string | undefined {
+  let copiedAt = 0;
+  let usable = false;
+  return () => {
+    if (Date.now() - copiedAt > 10 * 60_000) {
+      usable = refreshIsolatedConfig(configDir);
+      copiedAt = Date.now();
+    }
+    return usable ? configDir : undefined;
   };
 }
 
@@ -221,7 +302,7 @@ function run(
       cwd,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
-      env: configDir ? { ...process.env, CLAUDE_CONFIG_DIR: configDir } : process.env,
+      env: claudeEnv(configDir),
     });
 
     const handle = { kill: () => { try { child.kill(); } catch { /* 이미 죽었으면 그만 */ } } };
@@ -322,15 +403,16 @@ ${input.longTerm.trim()}`);
   return parts.join('\n\n');
 }
 
-function buildPrompt(input: ThinkInput, imageInSandbox: string | null, handsNote?: string): string {
+/** picture = 그림을 어디서 어떻게 보는지. 없으면 null */
+function buildPrompt(input: ThinkInput, picture: string | null, handsNote?: string): string {
   // 누구인지, 무엇을 할 수 있는지는 시스템 자리로 갔다. 여기엔 지금 오간 말만 담는다.
   const head = '';
   const history = input.recent.slice(0, -1).map(renderEntry).join('\n');
   const past = history === '' ? '' : `지금까지 오간 말:\n${history}\n\n`;
   const look =
-    imageInSandbox === null
+    picture === null
       ? ''
-      : `\n\n지금 이 사람 화면을 찍은 그림이 now.png 에 있다. 먼저 읽어서 보고 말해라. 화면 설명을 늘어놓지 말고, 본 것에 대해 한 마디만.`;
+      : `\n\n지금 이 사람 화면을 찍은 그림이 ${picture} 말해라. 화면 설명을 늘어놓지 말고, 본 것에 대해 한 마디만.`;
   /* 그림은 작은 글자에서 무너진다. 창을 글자로 읽은 것도 나란히 준다(TASK-KAR-235).
      그림과 어긋나면 글자 쪽이 맞다: 그건 창이 스스로 밝힌 것이라 흐릿할 수가 없다. */
   const read = readScreen(input);

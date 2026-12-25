@@ -115,7 +115,6 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-clock i.top{outline:2px solid var(--fg-2)}
 .u-clock p{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 2px}
 .u-clock small{font-size:13px;color:var(--fg-2)}
-.old-link{color:inherit;font-size:inherit}
 .h-filts{flex:1 0 100%}
 .h-filts[hidden]{display:none}
 .u-alone{margin-top:16px;text-align:center;color:var(--fg-2)}

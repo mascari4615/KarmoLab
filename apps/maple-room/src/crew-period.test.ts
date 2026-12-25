@@ -18,7 +18,7 @@ import { listen } from './test-listen.ts';
 
 const at = (d: string, h = 20, m = 0) => Date.parse(`${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+09:00`);
 const game = (id: string, t: number, more: Partial<LolGame> = {}): LolGame => ({ id, at: t, q: 'aram', w: 1, k: 1, d: 1, a: 1, c: 1, t: 100, s: 1800, dm: 1, dr: 1, ...more });
-const row = (id: string, more: Partial<PeriodRow> = {}): PeriodRow => ({ id, racing: true, games: [], lol: [], steam: new Map(), gains: new Map(), honed: new Map(), ...more });
+const row = (id: string, more: Partial<PeriodRow> = {}): PeriodRow => ({ id, racing: () => true, games: [], lol: [], steam: new Map(), gains: new Map(), honed: new Map(), ...more });
 const tft = (id: string, t: number, p: number, more = {}) => ({ id, at: t, p, ...more });
 const D = '2026-12-10';
 
@@ -51,7 +51,7 @@ describe('기간 요약', () => {
 
   it('순위: 안 한 사람은 빠지고, 판이 적거나 구경만이면 등수 없이 뒤에, 혼자면 등수 없음', () => {
     const many = (id: string, n: number, w: 0 | 1) => Array.from({ length: n }, (_, i) => game(`${id}${i}`, at(D, i), { w }));
-    const [lol, steam] = periodOf([row('a', { lol: many('a', 5, 0) }), row('b', { lol: many('b', 4, 1), steam: new Map([[D, new Map([['1', 90]])]]) }), row('c', { lol: many('c', 1, 1) }), row('w', { racing: false, lol: many('w', 9, 1) }), row('z')], 7).ranks;
+    const [lol, steam] = periodOf([row('a', { lol: many('a', 5, 0) }), row('b', { lol: many('b', 4, 1), steam: new Map([[D, new Map([['1', 90]])]]) }), row('c', { lol: many('c', 1, 1) }), row('w', { racing: () => false, lol: many('w', 9, 1) }), row('z')], 7).ranks;
     assert.deepEqual(lol!.list.map((x) => [x.id, x.at]), [['b', 1], ['a', 2], ['w', null], ['c', null]]);
     assert.deepEqual(steam!.list, [{ id: 'b', v: 90, at: null }]);
     assert.deepEqual([1, 7, 16, 31].map(ranksLeast), [3, 3, 4, 8]);
@@ -79,6 +79,9 @@ describe('검토에서 나온 것', () => {
     const steam = (id: string, hidden: boolean) => ({ id, name: id, game: 'steam' as const, series: [], steam: { hidden, games: { 10: ['게임', 300] }, days: [{ d: D, g: { 10: 300 } }] } });
     const p = crewOf([steam('a', true), steam('b', false)] as never, [], at('2026-12-12')).period;
     assert.deepEqual([p.ranks.map((r) => r.list.map((x) => x.id)), p.lineup.map((x) => x.id)], [[['b']], ['b']]);
+    // 겨루는 계정이 비공개면, 구경만인 공개 계정이 있어도 시간을 안 보임
+    const own = (more: object) => crewOf([steam('a', true), { ...steam('b', false), ...more }, steam('c', false)] as never, [{ id: 'g', name: '하나', members: ['a', 'b'] }] as never, at('2026-12-12')).people.find((p) => p.members.includes('a'))!.steam;
+    assert.deepEqual([own({ watch: true }), own({}) !== null], [null, true]);
   });
   it('한 사람이 최다 처치를 두 번 해도 그 사람', () => {
     const p = periodOf([row('a', { lol: [game('1', at(D), { k: 25 }), game('2', at(D, 21), { k: 25 })] }), row('b', { lol: [game('3', at(D), { k: 12 })] })], 7);

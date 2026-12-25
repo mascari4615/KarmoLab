@@ -58,9 +58,6 @@ describe('화면 이름 (games.js applyRoomNames)', () => {
       g.applyRoomNames('tft', members);
       assert.deepEqual(members.map((m: any) => m.name), ['Kim#KR1', 'Kim#KR2', 'Lee']);
       assert.deepEqual(members.map((m: any) => m.fullName), ['Kim#KR1', 'Kim#KR2', 'Lee#KR1']);
-      // 이미 바뀐 이름을 shortName 에 다시 넣어도 그대로
-      assert.equal(g.shortName('Kim#KR1'), 'Kim#KR1');
-      assert.equal(g.shortName('Lee'), 'Lee');
     } finally {
       g.setGame('maple');
     }

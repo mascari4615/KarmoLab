@@ -287,7 +287,14 @@ export class KarmoMaid {
     const turn = (this.turns += 1).toString(36).padStart(3, '0').slice(-4);
     const onCycle = this.options.onCycle === undefined
       ? undefined
-      : (report: CycleReport) => this.options.onCycle?.({ turn, ...report });
+      : (report: CycleReport) => {
+        // 듣는 쪽의 잘못으로 동반자가 통째로 죽으면 안 됨 (되물으면 서버가 끝나던 일, 2026-12-24)
+        try {
+          this.options.onCycle?.({ turn, ...report });
+        } catch (e) {
+          console.error(`<${turn}> [에러] 판을 마무리하다 멈췄다. ${asError(e).stack ?? ''}`);
+        }
+      };
     const recallSize = this.options.recallSize ?? 10;
 
     /* 시험이 만든 감각은 기억에 안 담는다. 사람의 상이 검사 찌꺼기로 만들어지면 안 된다.

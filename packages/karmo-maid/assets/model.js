@@ -70,13 +70,13 @@ const BONE_PAIRS = {
 const FACING_YAW = 1.1;
 
 /** 한 번만 재생하는 동작 이름 */
-const ONCE_MOODS = new Set(['landing', 'sitEnter', 'sitExit', 'poked', 'rolling']);
+const ONCE_MOODS = new Set(['landing', 'sitEnter', 'sitExit', 'poked', 'rolling', 'castEnter', 'castSlip', 'castShoot', 'castExit']);
 
 /** 갈아탈 때 섞는 시간(초). 기본 0.35. 짧은 반응 동작은 빨리 */
-const FADE_IN_SEC = { poked: 0.06, rolling: 0.12, landing: 0.1 };
+const FADE_IN_SEC = { poked: 0.06, rolling: 0.12, landing: 0.1, castEnter: 0.15, castSlip: 0.06, castShoot: 0.08 };
 
 /** 한 번 재생이 끝나면 이어질 기분 */
-const NEXT_MOOD = { landing: 'idle', sitEnter: 'sitting', sitExit: 'idle' };
+const NEXT_MOOD = { landing: 'idle', sitEnter: 'sitting', sitExit: 'idle', castEnter: 'casting', castSlip: 'casting', castShoot: 'castExit', castExit: 'idle' };
 
 /** 엉덩이 하강이 있는 동작. 몸 하강과 다리 배율을 올림 */
 const SIT_MOODS = new Set(['sitEnter', 'sitting', 'sitExit']);
@@ -113,6 +113,12 @@ const MOOD_CLIPS = {
   // 만졌을 때 움찔, 던져져 착지하면 구르기
   poked: 'Hit_Head',
   rolling: 'Roll',
+  // 마법. 손을 들고, 짓는 동안 버티고, 삐끗하면 움찔하고, 쏘고, 손을 내림
+  castEnter: 'Spell_Simple_Enter',
+  casting: 'Spell_Simple_Idle_Loop',
+  castSlip: 'Hit_Head',
+  castShoot: 'Spell_Simple_Shoot',
+  castExit: 'Spell_Simple_Exit',
   // 듣는 중은 일부러 따로 두지 않는다. 남은 동작들은 죄다 뭔가를 **들고 있는**
   // 자세라, 아무것도 안 들고 하면 보이지 않는 물건을 쥔 사람이 된다(실측 . 
   // 횃불 동작을 얹었더니 허공을 잡고 있었다). 듣는 티는 몸을 살짝 기울여서 낸다.
@@ -606,7 +612,9 @@ export async function mountModel(canvas, modelName, onFail) {
   let blinkNext = 1.5 + Math.random() * 2;
   let blinkFrom = -1;
   // 딴생각에 잠기는 때 / 돌아올 때.
-  let lastAt = 0;
+  let lastAt = 0; // 몸의 시각. 빠르기를 바꾸면 진짜 시계와 어긋남
+  let realAt = 0;
+  let tempo = 1;
   let breakNext = 35 + Math.random() * 40;
   let breakBack = 0;
 
@@ -643,8 +651,10 @@ export async function mountModel(canvas, modelName, onFail) {
     // 시간은 한 번만 물어본다. 흐른 시간을 따로 물어보면 **0 이 돌아온다**. 앞서
     // 물어본 그 순간에 시계가 이미 정산돼 버리기 때문이다. 그걸 모르고 쓰면 동작을
     // 갈아타는 중간값이 영원히 안 움직여, 기분이 바뀌어도 자세가 그대로다(실측).
-    const t = clock.getElapsedTime();
-    const dt = t - lastAt;
+    const real = clock.getElapsedTime();
+    const dt = (real - realAt) * tempo;
+    realAt = real;
+    const t = lastAt + dt;
     lastAt = t;
 
     // 빈 시간 연기. 아무 일도 없을 때 계속 같은 동작만 돌면 화면보호기처럼 보인다.
@@ -844,5 +854,7 @@ export async function mountModel(canvas, modelName, onFail) {
      * 소리는 끝났는데 입이 계속 나불거리거나, 그 반대가 된다.
      */
     speakFor(ms) { state.speakUntil = Date.now() + Math.max(0, ms); },
+    /** 움직임의 빠르기. 1 이 보통 */
+    setTempo(k) { tempo = Math.min(3, Math.max(0.2, k)); },
   };
 }
