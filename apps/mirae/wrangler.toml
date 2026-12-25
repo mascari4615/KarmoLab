@@ -2,5 +2,6 @@ name = "karmo-mirae"
 compatibility_date = "2026-12-24"
 routes = [{ pattern = "mirae.mascari4615.com", custom_domain = true }]
 
+# 화면은 KarmoGG 에 있음. 여기는 그 화면이 받아 가는 data.json 과, 옛 주소로 온 사람을 넘기는 규칙 (site/_redirects) 만
 [assets]
 directory = "./dist"

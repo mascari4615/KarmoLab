@@ -12,10 +12,10 @@ import { RULES, snap, usualWeekday, weeks, foresee, cycle } from '../core/foreca
 import { refuse, quiet } from '../core/guard.mjs';
 import { keep, text } from '../core/records.mjs';
 import { byHand, receive, show } from '../core/build.mjs';
-import { page } from '../page.mjs';
 import { due, letter } from '../core/alert.mjs';
 import { tell } from '../tell.mjs';
 import { games, holidays } from '../run.mjs';
+const TOKENS = new URL('../../maple-room/public/css/tokens.css', import.meta.url);
 const NOW = Date.parse('2027-01-10T20:00+09:00'),
   x = (id, start, end = add(start, 14), more = {}) => ({
     id,
@@ -487,9 +487,16 @@ test('편지를 못 보내면 다음 실행이 다시 보낸다: 보낸 때는 �
   assert.equal(told(), now);
   server.close();
 });
-test('화면 한 파일: 자료가 실제로 들어가고 닫는 태그가 새지 않는다', () => {
-  const h = page({ at: '2027-01-05T09:00+09:00', games: {}, todo: [{ text: '</script>' }] });
-  assert.ok(h.includes('"at":"2027-01-05T09:00+09:00"') && !h.includes('"</script>"'));
+test('옛 주소의 첫 장은 KarmoGG 로 넘기고 자료는 그대로 둔다', () => {
+  const rules = fs.readFileSync(new URL('../site/_redirects', import.meta.url), 'utf8').trim().split('\n');
+  assert.deepEqual(
+    rules,
+    ['/', '/index.html'].map((p) => `${p} https://karmogg.mascari4615.com/mirae 302`),
+  );
+});
+test('게임 색은 화면 (KarmoGG) 이 가진 색과 같다', { skip: !fs.existsSync(TOKENS) }, () => {
+  const has = [...fs.readFileSync(TOKENS, 'utf8').matchAll(/^\[data-tone=(\w+)\]/gm)].map((m) => m[1]);
+  assert.deepEqual(has.sort(), [...TONES].sort());
 });
 test('게임 머리: 빠뜨리면 화면이 깨지거나 예측이 말없이 사라지는 것들', async () => {
   const L = (await games()).map(([, g]) => g);
@@ -524,7 +531,10 @@ test('공통 코드에는 게임 이름이 없다', async () => {
     ...['core', 'measure']
       .flatMap((d) => fs.readdirSync(new URL(`${d}/`, root)).map((f) => `${d}/${f}`))
       .filter((f) => f.endsWith('.mjs')),
-    ...['run.mjs', 'try.mjs', 'tell.mjs', 'page.mjs', 'page/index.html', 'test/page.cjs'],
+    ...['run.mjs', 'try.mjs', 'tell.mjs'],
+    ...['src/routes/mirae.ts', 'public/mirae.html', 'public/js/mirae.js', 'public/css/mirae.css', 'test/mirae-page.cjs']
+      .map((f) => `../maple-room/${f}`)
+      .filter((f) => fs.existsSync(new URL(f, root))),
   ]) {
     const s = fs.readFileSync(new URL(f, root), 'utf8');
     for (const n of names) assert.ok(!s.includes(n), `${f} 에 ${n}`);

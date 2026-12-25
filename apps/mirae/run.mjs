@@ -5,9 +5,9 @@ import { receive, show } from './core/build.mjs';
 import { text } from './core/records.mjs';
 import { letter } from './core/alert.mjs';
 import { day, ms } from './core/time.mjs';
-import { page } from './page.mjs';
 const GAMES = new URL('./games/', import.meta.url),
   SITE = 'https://mirae.mascari4615.com',
+  SCREEN = 'https://karmogg.mascari4615.com/mirae', // 화면은 KarmoGG 가 냄 (apps/maple-room/src/routes/mirae.ts)
   read = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : null);
 /** 폴더마다 하나. [이름, game.mjs 의 default] 를 화면에서의 차례로 */
 export async function games(dir = GAMES) {
@@ -108,20 +108,12 @@ if (path.basename(process.argv[1] ?? '') === 'run.mjs') {
     live = await standing(now),
     { data, changed, log } = await run({ get: getter(), live, now, accept });
   data.rest = await holidays(now);
-  const said = letter(data, data.told ? ms(data.told) : 0, now, SITE);
+  const said = letter(data, data.told ? ms(data.told) : 0, now, SCREEN);
   if (!said) data.told = data.at; // 보낼 것이 있으면 tell.mjs 가 보낸 뒤에 적음
   fs.mkdirSync(dist, { recursive: true });
   fs.writeFileSync(new URL('data.json', dist), JSON.stringify(data));
-  fs.writeFileSync(new URL('index.html', dist), page(data));
-  fs.copyFileSync(new URL('./page/_headers', import.meta.url), new URL('_headers', dist));
-  // 글꼴은 이 저장소에 이미 있는 것. 배포 조건에 따라 이용 허락 글도 함께
-  const kl = new URL('../karmolab/', import.meta.url);
-  if (fs.existsSync(new URL('fonts/pretendard/', kl))) {
-    fs.cpSync(new URL('fonts/pretendard/', kl), new URL('font/', dist), { recursive: true });
-    fs.copyFileSync(new URL('fonts/pretendard-OFL.txt', kl), new URL('font/OFL.txt', dist));
-    const css = fs.readFileSync(new URL('css/pretendard.css', kl), 'utf8');
-    fs.writeFileSync(new URL('font.css', dist), css.replaceAll('/apps/karmolab/fonts/pretendard/', '/font/'));
-  }
+  // 옛 주소에서 넘기는 규칙과 머리글
+  for (const f of ['_headers', '_redirects']) fs.copyFileSync(new URL(`./site/${f}`, import.meta.url), new URL(f, dist));
   fs.writeFileSync(
     new URL('../letter.json', dist),
     said ? JSON.stringify({ username: '미래시', content: said, allowed_mentions: { parse: [] } }) : '',
