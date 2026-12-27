@@ -7,15 +7,17 @@ import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
 import { folded, filters, seasonNote, DOWN, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
 import { gearPage, serverBoard, watchers } from './gear-view.js';
-import { challengersPage } from './challengers-view.js';
+import { challengersPage, GUIDE_PAGES } from './challengers-view.js';
 export { dailyGains };
 
 export const PAGES = {
   tft: [['recent', '최근'], ['board', '순위표'], ['games', '같이한 판'], ['versus', '맞대결']],
   maple: [['recent', '날마다'], ['board', '순위표'], ['versus', '비교'], ['gear', '장비'], ['guide', '챌섭']],
 };
+/** 「챌섭」 탭 안쪽 쪽들 */
+const inGuide = (view) => GUIDE_PAGES.some(([k]) => k === view);
 /** 모르는 이름이면 첫 쪽 */
-export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) ? view : PAGES[game][0][0]);
+export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) || (game === 'maple' && inGuide(view)) ? view : PAGES[game][0][0]);
 /** 처음 보이는 줄 수와 「더 보기」 한 번에 늘어나는 줄 수 */
 /** 평균, 4등 안, 꼴찌 순위에 드는 최소 판 수 */
 const ENOUGH = 10;
@@ -23,7 +25,7 @@ const FIRST = { recent: 5, days: 7, games: 8, news: 12, pairs: 6, duel: 6 }, STE
 
 /** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. */
 export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', gameHash(game)], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)])]
-  .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === page ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
+  .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === (inGuide(page) ? 'guide' : page) ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 const inside = (html) => `<div class="h-in">${html}</div>`;
 const modes = (html) => (html ? inside(`<div class="h-modes">${html}</div>`) : '');
 const say = (title, text) => inside(`<div class="a-none"><h2>${title}</h2><p class="h-say">${text}</p></div>`);
@@ -39,7 +41,7 @@ export function some(list, first, ui, key, end = '') {
   return list.slice(0, more ? from : n).join('') + (more ? mark + list.slice(from, n).join('') : '') + end + (list.length > n ? `<button type="button" class="h-less" data-key="n:${key}">${list.length - n}개 더 보기</button>` : '');
 }
 /** 친구 고르기 줄. key = 누르면 바뀌는 값, all 이 있으면 맨 앞에 「모두」 */
-const picks = (list, on, key, all = '') => `<div class="a-pks" role="group" aria-label="친구 고르기">${all ? `<button type="button" class="a-pk all" data-key="${key}:" aria-pressed="${!on}"><span>${all}</span></button>` : ''}`
+export const picks = (list, on, key, all = '') => `<div class="a-pks" role="group" aria-label="친구 고르기">${all ? `<button type="button" class="a-pk all" data-key="${key}:" aria-pressed="${!on}"><span>${all}</span></button>` : ''}`
   + `${list.map((m) => `<button type="button" class="a-pk" data-key="${key}:${esc(m.id)}" aria-pressed="${m.id === on}" title="${esc(m.name)}">${face(m)}<span>${esc(m.name)}</span></button>`).join('')}</div>`;
 /** 챔피언 그림 줄. 챔피언을 저장하기 전에 받은 옛 판은 글로, 오래돼 안 실은 판 (cut) 은 빈 칸 */
 const usedUnits = (u, champs, cut, draw = unit) => `<div class="h-us">${u.map((c) => draw(c, champs)).join('') || (cut ? '' : '<small>챔피언 기록 없음</small>')}</div>`;
@@ -339,7 +341,7 @@ export function allPage(game, view, room, d, ui, now = Date.now()) {
     return top + modes(chips + filters(ui, kinds + by)) + { recent: tftRecent, board: tftBoard }[page]({ ...full, tft: part.x }, part.list, { ...ui, kind: part.kind }, now);
   }
   // 공략이라 친구가 없는 방과 계산 중에도 보임
-  if (page === 'guide') return top + challengersPage(visible(), now);
+  if (inGuide(page)) return top + challengersPage(visible(), now, page, ui);
   const { people: every, on, chips } = byRealm(visible().filter((m) => m.series.length), ui);
   const people = every.length ? byPerson(room, mapleOrder(every, d && !d.error ? d : null), ui).list : every;
   if (!people.length) return top + emptyHome('maple');

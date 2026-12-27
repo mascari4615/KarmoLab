@@ -9,6 +9,7 @@
  * - 캐릭터 그림 동작과 표정: /img/char/<해시>?a=A02&e=E09 (화면이 쓰는 코드 허용 목록만, 넥슨 look 주소의 action, emotion).
  *   허용 목록 = 변형 수 상한 (캐시 밀어내기와 넥슨 요청 증폭 차단). public/js/face.js 와 같은 코드
  *   서버가 등록된 URL 뒤에 붙여 새 URL 을 만들고 그 해시로 따로 캐시. 클라이언트가 주는 것은 해시와 두 코드뿐
+ * - 챌섭 공략 표의 아이템 그림: /img/guide/<아이템 번호>. 번호는 서버의 허용 목록 (guide-icons.ts) 에 있는 것만
  * - 캐시에 없는 변형을 넥슨에서 새로 받는 것은 IP (정규화, HMAC 가명) 마다 분당 IMG_VARIANT_FETCHES_PER_MINUTE 회.
  *   넘으면 기본 그림으로 대신 (넥슨 요청 증폭과 캐시 밀어내기 차단)
  */
@@ -17,6 +18,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { SECURITY_HEADERS, clientIp, normalizeIp, send, type Route } from '../http.ts';
 import { DailyHmac } from '../daily-hmac.ts';
+import { GUIDE_ICONS, nexonIconUrl } from '../guide-icons.ts';
 
 export const IMG_KINDS = ['char', 'item', 'icon', 'art', 'pose', 'posek', 'mirae'] as const;
 export type ImgKind = (typeof IMG_KINDS)[number];
@@ -307,15 +309,16 @@ export function imgRoute(cacheDir: string, options: ImgRouteOptions = {}): Route
       reply(res, bytes, 'webp', method === 'HEAD');
       return true;
     }
-    if (parts.length !== 3 || !(IMG_KINDS as readonly string[]).includes(kind) || !HASH.test(baseHash ?? '')) {
+    const guide = kind === 'guide' && /^\d{7}$/.test(baseHash ?? '') && GUIDE_ICONS.has(Number(baseHash)) ? nexonIconUrl(Number(baseHash)) : null;
+    if (parts.length !== 3 || (!guide && (!(IMG_KINDS as readonly string[]).includes(kind) || !HASH.test(baseHash ?? '')))) {
       send(res, 404, { error: 'not_found' });
       return true;
     }
     // 동작, 표정 (캐릭터 그림만). 붙인 URL 의 해시가 캐시와 받기의 열쇠
     const action = reqUrl.searchParams.get('a');
     const emotion = reqUrl.searchParams.get('e');
-    let hash = baseHash;
-    let url = registry.get(baseHash);
+    let hash = guide ? hashOf(guide) : baseHash;
+    let url = guide ?? registry.get(baseHash);
     if (action || emotion) {
       const okCodes = kind === 'char' && (!action || ACTIONS.has(action)) && (!emotion || EMOTIONS.has(emotion));
       if (!okCodes) {

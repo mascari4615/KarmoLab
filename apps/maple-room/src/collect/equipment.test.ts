@@ -74,10 +74,12 @@ test('받은 응답을 못 읽으면 그날은 다시 부르지 않음', async (
   assert.equal(await collectEquipmentDaily(member, 'o', NOW + 60e3, broken.source), 'already');
 });
 
-test('방 응답용으로 줄인 장비 기록: 소식과 카드만', () => {
+test('방 응답용으로 줄인 장비 기록: 소식, 카드, 그마 세팅과 견준 값만', () => {
   const member: { name: string; equipment?: import('../derive/equipment-news.ts').EquipmentLog } = { name: 'X' };
   return collectEquipmentDaily(member, 'o', NOW, fakeSource(raw).source).then(() => {
-    assert.deepEqual(Object.keys(equipmentView(member.equipment)!).sort(), ['card', 'news']);
+    assert.deepEqual(Object.keys(equipmentView(member.equipment)!).sort(), ['card', 'goal', 'news']);
+    // 저장본은 그대로 (goal 은 응답에만)
+    assert.equal('goal' in member.equipment!, false);
     assert.equal(equipmentView(undefined), undefined);
   });
 });

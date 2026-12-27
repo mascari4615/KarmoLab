@@ -1,5 +1,6 @@
 // 챌린저스 월드 시즌5 값 (화면은 challengers-view.js). 다음 시즌에는 이 파일만 바꿈
 // - 점수, 티어, 기간, 장비 단계 = 넥슨 1.2.422 업데이트 안내 (2026-12-17). 나머지는 유저 공략이라 화면에 「유저 공략」 표시
+// - 표의 값 (장비, 받는 것, 메소) 은 challengers-items.js
 // - 출처마다의 원문과 대조: memo projects/maple-room/challengers-guide-20261224.md
 
 export const SEASON = { name: '챌섭 시즌5', start: '2026-12-17', weeks: 13, marks: [['2027-01-21', '1차 리프'], ['2027-02-18', '2차 리프'], ['2027-03-17', '마감']] };
@@ -28,24 +29,19 @@ export const ROAD = [
   [285, '몬파 + 에픽 던전', '버닝 BEYOND +1'],
 ];
 
-/** 아이템 버닝 PLUS: [레벨, 1인 격파 보스, 방어구 최고 스타포스] */
-export const GEAR = [[225, '노말 스우', 18], [250, '이지 루시드', 18], [260, '노말 메이린', 18], [265, '노말 윌', 19], [265, '노말 듄켈', 19], [270, '하드 데미안', 20], [270, '노말 진 힐라', 20], [275, '카오스 가엔슬', 21], [275, '카오스 더스크', 21], [280, '노말 힐데', 22]];
-/** 메소 쓰는 순서 */
-export const SPEND = [['보조, 엠블렘', '공/마 %'], ['여명 + 보장', '18성 15~21%'], ['제네시스 무기', '해방'], ['하드 힐데', '해방 직후']];
 
-/** 매주 할 일: [그림, 이름, 양, 받는 것] */
-export const WEEKLY = [
-  ['swords', '사냥', '1만 마리', '도전의 문장 500'],
-  ['park', '몬스터파크', '6회', '코인 1,500'],
-  ['box', '서플라이', '1,200만 점', '조각 40, EXP 교환권 7,200'],
-  ['gem', '솔 에르다 광산', '입장권 4장', '솔 에르다, 조각'],
-  ['star', '아티팩트', '공훈 20', '챌섭 전용 능력치'],
-  ['door', '에픽 던전', '1회', '경험치'],
+export const CARE = [
+  ['HEXA 버닝', '지정하면 취소 불가'], ['버닝 BEYOND', '260 찍고 직접 지정'], ['직업 변경권', '에메랄드 3만 점부터'],
+  ['메멘토 큐브', '쓴 장비는 30일 동안 거래 불가'], ['솔 야누스 강화권', '30레벨 지원을 받은 캐릭터는 리프 뒤에 사용'], ['미라클, 샤이닝 스타포스', '시즌5에는 12월 27일까지 없었음'],
 ];
-export const CARE = [['HEXA 버닝', '지정하면 취소 불가'], ['버닝 BEYOND', '260 찍고 직접 지정'], ['직업 변경권', '에메랄드 3만 점부터']];
 
 export const SOURCES = [
+  ['브하: 그마까지 장비 순서', 'https://www.youtube.com/watch?v=S55FSuqwcjk'],
+  ['브하: 코인샵과 할 일', 'https://www.youtube.com/watch?v=WjtyxlNeMBA'],
   ['넥슨 공지', 'https://maplestory.nexon.com/News/Update/819'],
+  ['챌린저스 상점 (공지)', 'https://maplestory.nexon.com/News/Event/1449'],
+  ['겨울 상점 (공지)', 'https://maplestory.nexon.com/News/Event/1433'],
+  ['스타포스 기대값', 'https://maplescanner.com/starforce/'],
   ['에브리메이플', 'https://everymaple.com/guide/challengers-season-5'],
   ['메애기 계산기', 'https://meaegi.com/calc/challengers-world-mission'],
   ['아카 정보글 모음', 'https://arca.live/b/maplestory/192441881'],

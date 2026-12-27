@@ -10,6 +10,7 @@ import type { CallMeter, NexonMapleClient } from './nexon.ts';
 import { CONFIRM_READY_HOUR_KST, kstDate } from './nexon.ts';
 import { parseEquipment } from '../derive/items.ts';
 import { addSnapshot, emptyLog, expandSnap, type EquipmentLog, type StoredSnap } from '../derive/equipment-news.ts';
+import { gearGoal, type GearGoal } from '../derive/gear-goal.ts';
 
 /** 장비 호출을 멈추는 남은 하루 호출 수 */
 export const EQUIP_RESERVE_CALLS = 150;
@@ -90,10 +91,21 @@ export async function collectEquipmentDaily(
 }
 
 /**
- * 방 조회 응답에 싣는 장비 기록. 화면은 소식과 비교 카드만 쓰므로 스냅샷과 요약은 뺌 (멤버당 수십 KB)
+ * 방 조회 응답에 싣는 장비 기록. 스냅샷과 요약은 뺌 (멤버당 수십 KB). goal = 챌섭 그마 세팅과 견준 값 (저장 안 함, 최근 스냅샷에서 계산)
  */
-export function equipmentView(log: EquipmentLog | undefined): Pick<EquipmentLog, 'news' | 'card'> | undefined {
-  return log ? { news: log.news, card: log.card } : undefined;
+export function equipmentView(log: EquipmentLog | undefined): (Pick<EquipmentLog, 'news' | 'card'> & { goal?: GearGoal }) | undefined {
+  if (!log) return undefined;
+  const last = log.full.at(-1);
+  return { news: log.news, card: log.card, ...(last ? { goal: goalOf(last) } : {}) };
+}
+/** 같은 스냅샷은 한 번만 셈 (방 응답마다 부름) */
+const goals = new WeakMap<StoredSnap, GearGoal>();
+function goalOf(snap: StoredSnap): GearGoal {
+  const had = goals.get(snap);
+  if (had) return had;
+  const goal = gearGoal(expandSnap(snap), snap.d);
+  goals.set(snap, goal);
+  return goal;
 }
 
 /**

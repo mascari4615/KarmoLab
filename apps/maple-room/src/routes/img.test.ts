@@ -101,6 +101,16 @@ describe('그림 대리 등록 (SSRF 방지)', () => {
 });
 
 describe('그림 대리 경로', () => {
+  it('공략 표의 아이템 그림: 허용 목록의 번호만, 받은 뒤에는 캐시', async () => {
+    const res = await get('/img/guide/1712001');
+    assert.equal(res.status, 200);
+    assert.deepEqual(fetched, [ICON]);
+    assert.equal((await get('/img/guide/1712001')).status, 200);
+    assert.equal(fetched.length, 1);
+    for (const p of ['1712002', '01712001', '1712001x', '', '1712001/x', '1712001?a=A02']) assert.equal((await get(`/img/guide/${p}`)).status, 404, p);
+    assert.equal(fetched.length, 1);
+  });
+
   it('등록된 그림은 받아서 캐시, 두 번째는 넥슨 안 부름', async () => {
     const p = registerImage(ICON, 'item')!;
     const first = await get(p);
