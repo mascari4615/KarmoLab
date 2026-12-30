@@ -1,5 +1,5 @@
 /**
- * 올해의 막차. 화면 조립과 상태.
+ * 아리베데르치. 화면 조립과 상태.
  * 방은 시간과 영상으로 정해지고 (lib/room.mjs) 주소 ?r= 에 담김. 기본은 새해 방. 사람, 커서, 채팅은 방마다 따로
  * 평소에는 숫자만. 큰 화면 하나에 같은 때에는 모두가 같은 장면을 보고, 자정 장면만 방마다 다름
  * 자정 30분 전부터는 30초마다 다음 장면의 그 순간이 이어지고 자정 장면에서 끝남. 다음 장면은 뒤에서 소리 없이 미리 돎
@@ -37,6 +37,7 @@ const CLOCK_GAP_MS = 60 * 60 * 1000; // 시계를 다시 재는 간격. 잴 때�
 const CLOCK_BACK_MS = 10 * 60 * 1000; // 탭으로 돌아왔을 때는 이만큼 지났을 때만
 const TEST_SECS = [30, 10, 5, 3]; // 테스트를 그 순간 몇 초 앞부터 틀지. 앞부분이 짧은 영상은 처음부터
 const TEST_WAIT_MS = 12000; // 영상이 이만큼 안 나오면 숫자만이라도 셈
+const TEST_FAIL_MS = 6000; // 테스트할 영상을 못 틀었다고 알리는 시간
 
 /** 주소에 적힌 방. 없으면 지난번에 고른 새해 방, 그것도 없으면 기본 방 */
 function firstRoom() {
@@ -62,6 +63,8 @@ const state = {
   testAt: 0,
   /** 테스트 영상이 마지막으로 돌고 있던 때 */
   testSeen: 0,
+  /** 테스트할 영상을 끝내 못 튼 때. 없으면 0 */
+  testFail: 0,
   /** left 남은 시간, clock 지금 시각 */
   face: store.read('newyear.face', 'left') === 'clock' ? 'clock' : 'left',
   /** 지금 있는 방 { key, at, scene }. at 은 그 순간, 새해면 null */
@@ -91,7 +94,7 @@ const realTarget = () => {
 /** 테스트에 쓸 장면. 앞부분이 길면 줄임. 유튜브는 초 단위로만 시작하므로 정수로 */
 const testScene = (scene) => ({ ...scene, from: Math.floor(Math.max(scene.from || 0, scene.hit - state.testSec)) });
 /** 영상이 아직 안 돌면 첫머리에 멈춰 있는 자정 (1ms 는 반올림으로 출발 전이 되지 않게) */
-const testMoment = () => state.testAt || now() + leadSeconds(testScene(pickScene())) * 1000 - 1;
+const testMoment = () => state.testAt || now() + leadSeconds(testScene(state.room.scene)) * 1000 - 1;
 /** 숫자가 세는 자정. 테스트 중이면 테스트의 자정 */
 const shownTarget = () => (state.testing ? { ...realTarget(), at: testMoment() } : realTarget());
 const currentTile = () => tiles.get(current);
@@ -178,7 +181,7 @@ function dropTile(t) {
 /** 지금 보일 것과 뒤에 준비할 것 */
 function wanted() {
   const t = now();
-  if (state.testing) return [['test', testScene(pickScene()), testMoment]];
+  if (state.testing) return [['test', testScene(state.room.scene), testMoment]];
   const { at } = state.room;
   // 시간을 정한 방은 그 영상 하나. 시작하기 전에 미리 준비
   if (at !== null) return onAir(t) || onAir(t + BEAT_MS) ? [['room', pickScene(), () => at]] : [];
@@ -228,10 +231,12 @@ function syncTiles() {
   $('test').hidden = !state.testing && !testable();
   for (const t of [...tiles.values()]) {
     if (!t.player.error) continue;
-    dead.add(t.scene.id);
     dropTile(t);
-    // 대신할 장면으로 처음부터 다시
-    if (state.testing) startTest(true);
+    if (state.testing) {
+      // 고른 영상을 보려는 것이므로 다른 영상으로 바꾸지 않고 알림. 다시 누르면 다시 해 봄
+      state.testFail = performance.now();
+      endTest();
+    } else dead.add(t.scene.id);
   }
   const list = wanted();
   for (const t of [...tiles.values()]) if (!list.some(([key]) => key === t.key)) dropTile(t);
@@ -259,10 +264,12 @@ function tick() {
   const player = currentTile()?.player;
   const blocked = Boolean(player?.forcedMute);
   const down = state.ytDown || Boolean(player?.fatal);
-  if (!down && document.body.classList.contains('yt-down')) say('');
-  document.body.classList.toggle('yt-down', down);
+  const failed = !down && state.testFail > 0 && performance.now() - state.testFail < TEST_FAIL_MS;
+  if (!down && !failed && document.body.classList.contains('yt-down')) say('');
+  document.body.classList.toggle('yt-down', down || failed);
   $('sound').classList.toggle('blocked', blocked);
   if (down) say(`${YT_DOWN}.`);
+  else if (failed) say('이 영상을 지금 틀지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
   else if (blocked) say('브라우저가 소리를 막았습니다. 소리 단추를 한 번 눌러 주세요.');
 }
 
@@ -344,12 +351,12 @@ function steady(fn, ms) {
   }
 }
 
-/** 고른 장면을 바로 틀고 그 순간을 자정으로 침. again 은 못 트는 장면을 바꿔 다시 할 때 */
-function startTest(again = false) {
-  if (!again && (state.testing || !testable())) return;
+/** 고른 장면을 바로 틀고 그 순간을 자정으로 침 */
+function startTest() {
+  if (state.testing || !testable()) return;
   state.testing = performance.now();
   state.testAt = 0;
-  if (again) return;
+  state.testFail = 0;
   if (!state.mutedByHand) setSound(true);
   tick();
 }

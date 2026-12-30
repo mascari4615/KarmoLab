@@ -32,3 +32,23 @@ test('그 순간 직전에는 크게 어긋나지 않으면 건너뛰지 않는�
   assert.deepEqual(tickAt(3, -2), [1.25]);
   assert.deepEqual(tickAt(3, -8), ['seek']);
 });
+
+test('재생 오류는 무엇이든 몇 번 다시 해 본 뒤에 못 트는 것으로 친다', () => {
+  for (const code of [2, 5, 100, 101, 150]) {
+    const p = new ScenePlayer({ replaceChildren() {} }, { hit: 60, videoId: 'x' }, { now: () => 0, target: () => 0, audible: () => false, volume: () => 100 });
+    for (let i = 0; i < 3; i += 1) {
+      p.player = { destroy() {} };
+      p.blockedSince = 1;
+      p.warmed = true;
+      p.onPlayerError(code);
+      assert.equal(p.error, null, String(code));
+      assert.equal(p.blockedSince, 0, '소리가 막힌 것으로 세지 않음');
+      assert.equal(p.warmed, false, '예열을 다시 함');
+      assert.equal(p.player, null);
+      assert.ok(p.retryAt > 0);
+    }
+    p.player = { destroy() {} };
+    p.onPlayerError(code);
+    assert.ok(p.error, String(code));
+  }
+});

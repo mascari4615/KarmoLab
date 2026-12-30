@@ -153,11 +153,11 @@ export class ScenePlayer {
   }
 
   /**
-   * 재생 오류. 5 (재생 중 끊김) 는 영상 탓이 아닐 때가 많아 플레이어를 새로 만들어 몇 번 더 해 봄
-   * 지워짐, 비공개, 다른 사이트 재생 금지는 다시 해도 같으니 바로 알림
+   * 재생 오류. 플레이어를 새로 만들어 몇 번 더 해 보고, 그래도 안 되면 알림
+   * 지워짐 (100) 이나 재생 금지 (101, 150) 도 믿지 않음. 멀쩡한 영상에 유튜브가 잠깐 내기도 함
    */
   onPlayerError(code) {
-    if (code === 5 && this.retries < MAX_RETRIES) {
+    if (this.retries < MAX_RETRIES) {
       this.retries += 1;
       this.retryAt = performance.now() + RETRY_GAP_MS;
       try {
@@ -169,7 +169,10 @@ export class ScenePlayer {
       this.ready = false;
       this.rate = 1;
       this.warming = false;
-      this.warmed = true;
+      // 출발 전이면 예열부터 다시. 못 트는 영상인지 차례가 오기 전에 드러나게
+      this.warmed = false;
+      // 다시 여는 동안을 소리가 막힌 것으로 세지 않음
+      this.blockedSince = 0;
       this.phase = 'buffering';
       return;
     }

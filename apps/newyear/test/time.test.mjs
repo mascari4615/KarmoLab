@@ -76,7 +76,7 @@ test('장면 목록의 모양', () => {
     assert.ok(s.title && s.moment, `${s.id} 글`);
     assert.ok(Number.isFinite(s.hit) && s.hit > 0, `${s.id} hit`);
     assert.ok((s.from || 0) < s.hit, `${s.id} from 은 hit 보다 앞`);
-    assert.ok(['frame', 'audio', 'caption', 'lyric'].includes(s.measured), `${s.id} 잰 방법`);
+    assert.ok(['frame', 'audio', 'caption', 'lyric', 'user'].includes(s.measured), `${s.id} 잰 방법`);
     for (const text of [s.title, s.moment, s.work || '']) assert.doesNotMatch(text, /[\u2014\u00b7\u201c\u201d\u300e\u300f]/, `${s.id} 문장부호`);
   }
 });
@@ -95,8 +95,19 @@ test('한국의 새해 자정에 첫 장면의 순간이 온다', () => {
 test('장면이 돌아가며 다 나오고 이어서 같은 것이 나오지 않는다', () => {
   const seen = new Set();
   const from = slotAt(NEW_YEAR) - 500;
-  for (let i = 0; i < SCENES.length; i += 1) seen.add(sceneIndex(from + i, SCENES.length));
-  assert.equal(seen.size, SCENES.length);
+  for (let i = 0; i < SCENES.length; i += 1) {
+    seen.add(sceneIndex(from + i, SCENES.length));
+    assert.notEqual(sceneIndex(from + i, SCENES.length), sceneIndex(from + i + 1, SCENES.length));
+  }
+  assert.equal(seen.size, SCENES.length - 1);
+});
+
+test('자정 장면은 자정에만 나온다', () => {
+  const last = slotAt(NEW_YEAR);
+  for (const skip of [() => false, (i) => i === 8, (i) => i > 1]) {
+    for (let i = 1; i <= SHOW_MS / BEAT_MS; i += 1) assert.notEqual(sceneIndex(last - i, SCENES.length, skip), 0, String(i));
+    assert.equal(sceneIndex(last, SCENES.length, skip), 0);
+  }
 });
 
 test('못 트는 장면은 다른 장면이 대신한다', () => {

@@ -73,18 +73,19 @@ export const slotMoment = (slot) => slot * BEAT_MS;
 
 /**
  * 그 차례에 나올 장면의 자리. 어디서 보든 같은 장면이도록 한국의 새해 자정을 기준으로 셈
- * 자정이 목록 첫 장면이고, 가까워질수록 목록 앞쪽이 나옴. 못 트는 장면 (skip) 은 목록 반대편에서 대신
+ * 자정이 목록 첫 장면이고 그 장면은 자정에만 나옴. 나머지가 돌아가며, 자정에 가까울수록 목록 앞쪽. 못 트는 장면 (skip) 은 목록 반대편에서 대신
  */
 export function sceneIndex(slot, count, skip = () => false) {
-  return standIn(Math.abs(slot - seoulNewYear(slotMoment(slot)) / BEAT_MS) % count, count, skip);
+  const away = Math.abs(slot - seoulNewYear(slotMoment(slot)) / BEAT_MS);
+  return standIn(away && count > 1 ? 1 + ((away - 1) % (count - 1)) : 0, count, skip);
 }
 
-/** 못 트는 장면이면 목록 반대편에서 대신할 것 */
+/** 못 트는 장면이면 목록 반대편에서 대신할 것. 자정 장면 (0) 은 대신 나오지 않음 */
 export function standIn(first, count, skip) {
   if (!skip(first)) return first;
   for (let i = 0; i < count; i += 1) {
     const other = (first + Math.floor(count / 2) + i) % count;
-    if (!skip(other)) return other;
+    if (other !== 0 && !skip(other)) return other;
   }
   return first;
 }
