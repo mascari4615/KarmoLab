@@ -145,6 +145,8 @@ box.addEventListener('click', (e) => {
   if (!key) return;
   const [k, v] = key.split(':');
   if (k === 'nav' || k === 'when') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => scrollTo({ top: 0, behavior: 'instant' }), { once: true }); return; }
+  // 챌섭 표 고르기: 지나쳐 내려왔으면 새 표의 머리로
+  if (k === 'guide') { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('a')?.hash !== location.hash) addEventListener('hashchange', () => { const lay = box.querySelector('.c-lay'); if (lay?.getBoundingClientRect().top < 0) lay.scrollIntoView({ block: 'start', behavior: 'instant' }); }, { once: true }); return; }
   if (k === 'deep') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; deepClick(key.split(':').slice(1), e); return; }
   if (k === 'us') { if ((e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a')) return; usClick(key.split(':').slice(1), ui); return; }
   if (k === 'kn') { knowClick(key.split(':').slice(1), ui); return; }

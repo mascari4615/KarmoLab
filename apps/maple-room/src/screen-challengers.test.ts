@@ -3,7 +3,7 @@
  * - 점수 셈: 레벨 미션, 계단마다 합이 티어 기준을 넘고 공략 사이트의 합과 같음
  * - 주차: 목요일에 바뀌고 시즌 앞뒤에서 멈춤
  * - 친구 장비: 서버가 준 값으로 남은 것과 다음 순서. 기록이 없는 친구, 챌섭과 본서버가 섞인 방
- * - 표: 안쪽 쪽들이 모두 표로 나오고, 값끼리 맞고 (영상의 합계, 코인 합), 그림은 서버 허용 목록에 있음
+ * - 표: 안쪽 쪽들이 모두 표로 나오고 (칸은 넷까지, 빠진 줄 없음), 값끼리 맞고 (영상의 합계, 코인 합), 그림은 서버 허용 목록에 있음
  * - 친구가 없는 방, 레벨을 모르는 친구에도 글이 깨지지 않음. 이름은 늘 글자로
  */
 import { describe, it } from 'node:test';
@@ -81,28 +81,45 @@ describe('표의 값', () => {
   });
 });
 
-it('안쪽 쪽들: 주소로 열리고 탭은 「챌섭」, 내용은 표', () => {
+it('안쪽 쪽들: 표마다 주소 하나, 탭은 「챌섭」, 내용은 표', () => {
   core.state.room = { code: 'abcdefghij', members: [], canEdit: false };
   const heads: Record<string, string[]> = {
-    guide: ['레벨마다 할 일', '장비 맞추는 순서', '그마 최소 세팅', '이벤트 재화 쓰는 곳', '매일', '매주'],
-    wear: ['부위마다 갈아탈 장비', '여명', '칠흑', '광휘'],
-    loot: ['티어 보상', '키우면서 받는 것', '챌린저스 상점, 일반 코인', '교역 주화 상점', '솔 에르다 조각', '월드 리프'],
-    meso: ['한 주 보스 수입', '메소 버는 길', '메소 드는 값', '보스마다 받는 것'],
+    guide: ['레벨마다 할 일'], step: ['장비 맞추는 순서'], final: ['그마 최소 세팅', '장신구 기준'], spend: ['이벤트 재화 쓰는 곳', '돈 쓰는 원칙'], todo: ['매일', '매주'], date: ['날짜', '조심'],
+    wear: ['부위마다 갈아탈 장비'], acc: ['보스 장신구'], dawn: ['여명, 칠흑, 광휘'], armor: ['무기와 방어구'], etc: ['하트, 반지, 그 밖'],
+    loot: ['티어 보상'], grow: ['키우면서 받는 것'], coin: ['챌린저스 상점, 일반 코인'], adv: ['챌린저스 상점, 상급 코인'], trade: ['교역 주화 상점'], sheriff: ['보안관 뱃지 상점, 브론즈', '보안관 뱃지 상점, 실버', '보안관 뱃지 상점, 골드'],
+    piece: ['솔 에르다 조각'], pass: ['유료 패스'], leap: ['월드 리프'], meso: ['한 주 보스 수입'], earn: ['메소 버는 길'], cost: ['메소 드는 값'], first: ['보스 첫 격파'], weekly: ['보스 매주'],
   };
-  for (const [page] of v.GUIDE_PAGES) {
+  const ids = v.GUIDE_PAGES.map(([k]: string[]) => k);
+  assert.equal(new Set(ids).size, ids.length);
+  // 다른 메이플 쪽과 주소가 안 겹침 (「챌섭」 탭의 주소만 같음)
+  assert.deepEqual(all.PAGES.maple.map(([k]: string[]) => k).filter((k: string) => ids.includes(k)), ['guide']);
+  assert.deepEqual(ids.filter((k: string) => !heads[k]), ['goal', 'mates', 'parts', 'left']);
+  for (const page of ids) {
     location.hash = `#abcdefghij/g/maple/all/${page}`;
     assert.equal(core.allView(), page);
     const html = all.allPage('maple', page, core.state.room, null, { n: {} }, at('2026-12-28T12:00:00'));
     assert.match(html, /aria-current="page">챌섭</);
-    assert.match(html, new RegExp(`data-key="guide:${page}" aria-current="page"`));
-    for (const h of heads[page] ?? []) assert.match(html, new RegExp(`aria-label="${h}"><table`), `${page}: ${h}`);
+    assert.match(html, new RegExp(`class="c-rail".*data-key="guide:${page}" aria-current="page"`));
+    const names = [...html.matchAll(/<table class="c-tb" aria-label="([^"]*)"/g)].map((m) => m[1]);
+    assert.deepEqual(names, heads[page] ?? [], page);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
-    // 줄마다 칸 수가 머리와 같음
     for (const [, body] of html.matchAll(/<table[^>]*>(.*?)<\/table>/gs)) {
       const n = (body!.match(/<th scope="col"/g) ?? []).length;
+      assert.ok(n <= 4, `${page}: 칸 ${n}`);
+      // 줄마다 칸 수가 머리와 같음
       for (const [, tr] of body!.matchAll(/<tr>(.*?)<\/tr>/gs)) assert.equal((tr!.match(/<t[hd][ >]/g) ?? []).length, n);
     }
   }
+});
+
+it('표에 값이 빠짐없이: 보스, 상점, 세트, 레벨', () => {
+  const page = (k: string) => v.GUIDE_PAGES.find((p: any[]) => p[0] === k)[2]([], 0, {}) as string;
+  const rows = (html: string) => (html.match(/<th scope="row"/g) ?? []).length;
+  assert.equal(rows(page('first')), items.BOSS.length);
+  assert.equal(rows(page('weekly')), items.BOSS.length - 1); // 노말 메이린은 매주 받는 것이 없음
+  assert.equal(['coin', 'adv', 'trade', 'sheriff'].reduce((s, k) => s + rows(page(k)), 0), items.SHOPS.reduce((s: number, x: any[]) => s + x[3].length, 0));
+  assert.equal(['acc', 'dawn', 'armor', 'etc'].reduce((s, k) => s + rows(page(k)), 0), items.SETS.reduce((s: number, x: any[]) => s + x[2].length, 0));
+  for (const [, , boss, , gear] of items.LEVELS) assert.ok(page('guide').includes(gear) && page('guide').includes(boss));
 });
 
 describe('친구 장비', () => {
@@ -110,26 +127,31 @@ describe('친구 장비', () => {
   const goal = (step: number, cells: object[], done = 0) => ({ d: '2026-12-27', cells, done, step, armor: [3, 7] });
   const who = (id: string, name: string, world: string, g?: object, power = 9e7) => ({ id, name, world, cls: '아란', series: [{ d: '2026-12-27', lv: 276, rate: 0, power }], ...(g ? { equipment: { news: [], card: null, goal: g } } : {}) });
   it('남은 것 글', () => {
-    assert.equal(friends.left(cell({})), '18성, 윗잠 유니크 15%, 에디 1.5줄');
-    assert.equal(friends.left(cell({ k: '무기', star: [22, 0], pot: ['', true], need: '제네시스 해방' })), '제네시스 해방, 에디 레전드리 공/마 12%');
-    assert.equal(friends.left(cell({ k: '모자', star: [21, 22], pot: null, add: null })), '22성');
-    assert.equal(friends.left(cell({ name: null })), '장비 없음');
+    assert.equal(friends.left(cell({})).join(', '), '18성, 윗잠 유니크 15%, 에디 1.5줄');
+    assert.equal(friends.left(cell({ k: '무기', star: [22, 0], pot: ['', true], need: '제네시스 해방' })).join(', '), '제네시스 해방, 에디 레전드리 공/마 12%');
+    assert.equal(friends.left(cell({ k: '모자', star: [21, 22], pot: null, add: null })).join(', '), '22성');
+    assert.equal(friends.left(cell({ name: null })).join(', '), '장비 없음');
     assert.deepEqual([0, 1.1e8, 1.6e8].map((p) => friends.nextPower(p)?.[1]), ['이지 대적자', '하드 세렌', undefined]);
   });
   it('챌섭 친구만, 기록 없는 친구도 줄은 나옴, 이름은 글자로, 고른 친구의 남은 것', () => {
     const list = [who('a', '<b>가</b>', '챌린저스', goal(6, [cell({})])), who('b', '나', '챌린저스2', goal(0, [cell({ ok: true })], 1), 2e8), who('c', '다', '챌린저스'), who('d', '본섭', '스카니아', goal(1, [cell({})]))];
-    const html = friends.friendTables(list, { me: 'a' });
+    const html = friends.summaryTable(list);
     assert.match(html, /6\. 트왈마, 에스텔라, 분자벨/);
     assert.match(html, /최소 세팅 완성/);
     assert.match(html, /모두 넘음/);
     assert.match(html, /기록 없음/);
-    assert.match(html, /18성, 윗잠 유니크 15%, 에디 1\.5줄/);
-    assert.doesNotMatch(html, /본섭|<b>가<|undefined|null|NaN/);
     assert.ok(html.indexOf('최소 세팅 완성') < html.indexOf('기록 없음'));
+    const parts = friends.partsTable(list), left = friends.leftTable(list, 0, { me: 'a' });
+    assert.match(parts, /<span>18성<\/span><span>윗잠 유니크 15%<\/span><span>에디 1\.5줄<\/span>/);
+    assert.match(parts, /aria-label="맞춤"/);
+    assert.match(left, /18성, 윗잠 유니크 15%, 에디 1\.5줄/);
+    for (const x of [html, parts, left]) assert.doesNotMatch(x, /본섭|<b>가<|undefined|null|NaN/);
   });
   it('모두 기록이 없어도, 챌섭 친구가 없어도', () => {
-    assert.match(friends.friendTables([who('c', '다', '스카니아')], {}), /기록 없음/);
-    assert.match(friends.friendTables([], {}), /친구를 추가하면/);
+    const none = [who('c', '다', '스카니아')];
+    assert.match(friends.summaryTable(none), /기록 없음/);
+    assert.match(friends.partsTable(none) + friends.leftTable(none, 0, {}), /기록이 있는 친구 없음/);
+    assert.match(friends.summaryTable([]), /친구를 추가하면/);
   });
 });
 
