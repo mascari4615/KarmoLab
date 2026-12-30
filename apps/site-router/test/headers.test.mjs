@@ -5,7 +5,7 @@ import { securityHeaders, httpsRedirect } from '../src/headers.mjs';
 import worker from '../worker.mjs';
 
 test('모든 호스트에 HSTS', () => {
-  for (const kind of ['lab', 'dash', 'blog', 'home']) {
+  for (const kind of ['lab', 'dash', 'blog', 'home', 'portfolio']) {
     assert.match(securityHeaders(kind)['strict-transport-security'], /^max-age=\d{8,}/);
   }
 });
@@ -23,6 +23,12 @@ test('lab 은 바깥 스크립트 출처를 잠그고 연결은 열어 둔다', 
   assert.ok(!csp.includes('connect-src'));
   assert.ok(!csp.includes("'unsafe-eval'"));
   assert.equal(securityHeaders('blog')['content-security-policy'], undefined);
+});
+
+test('portfolio 는 제 스크립트만 돌고 남의 장에 안 끼워진다', () => {
+  const csp = securityHeaders('portfolio')['content-security-policy'];
+  assert.match(csp, /script-src 'self';/);
+  assert.match(csp, /frame-ancestors 'none'/);
 });
 
 test('http 는 같은 주소의 https 로', () => {

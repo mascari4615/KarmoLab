@@ -1,0 +1,63 @@
+name: Deploy portfolio (portfolio.mascari4615.com)
+
+# 소개와 포트폴리오 (apps/portfolio) 의 Cloudflare Pages 프로젝트 karmo-portfolio 배포
+# 자료 정본은 비공개 저장소 (data/career/portfolio.json). 자료만 고쳤으면 손 실행: `gh workflow run deploy-portfolio.yml --ref main`
+# 공개 저장소의 로그라 자료 내용은 찍지 않음
+# 이름 연결: site-router 의 portfolio 원본 (src/route.mjs) + wrangler.toml routes 의 portfolio 줄 (DNS 생성)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/portfolio/**'
+      - '.github/workflows/deploy-portfolio.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-portfolio
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: mascari4615/memo
+          ref: main
+          path: canon
+          token: ${{ secrets.MEMO_GITHUB_PAT }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /data/career/portfolio.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: apps/portfolio
+        run: npm test
+      - name: Build
+        working-directory: apps/portfolio
+        env:
+          KARMODDRINE_MEMO_PATH: ${{ github.workspace }}/canon
+        run: npm run build
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ce18bd3c1df233b3cd533ef0623cbafe
+        run: |
+          ACC=ce18bd3c1df233b3cd533ef0623cbafe
+          curl -s -o /dev/null -w "create karmo-portfolio %{http_code}\n" -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' \
+            "https://api.cloudflare.com/client/v4/accounts/$ACC/pages/projects" \
+            --data '{"name":"karmo-portfolio","production_branch":"main"}'
+          npx --yes wrangler@4 pages deploy apps/portfolio/dist --project-name karmo-portfolio --branch main --commit-dirty=true

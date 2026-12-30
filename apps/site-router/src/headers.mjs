@@ -5,6 +5,7 @@
  * 여기: meta 로 못 거는 것만.
  *   HSTS            모든 호스트. includeSubDomains 는 Cloudflare 영역 설정 몫 (HTTPS 없는 하위 주소 차단 위험)
  *   frame-ancestors dash 만 'none'. lab 은 KarmoGraph 삽입 코드로 남의 글에 끼워지는 기능이라 열림
+ *   전체 CSP       portfolio 만. 장 하나라 헤더로 충분
  *   Permissions-Policy dash 만. 카메라, 마이크, 위치 미사용 (2026-11-11 번들 실측)
  */
 export const HSTS = 'max-age=31536000';
@@ -22,11 +23,16 @@ const DASH = {
 export const LAB_CSP = "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://gc.zgo.at https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
   + "worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'";
 
-/** kind = route.mjs kindOf 값 (lab, dash, blog, home) */
+/* 포트폴리오: 스크립트는 제 파일 하나, 글꼴은 jsdelivr, 그림은 CDN 과 영상 썸네일 */
+export const PORTFOLIO_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; "
+  + "img-src 'self' data: https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/** kind = route.mjs kindOf 값 (lab, dash, blog, home, portfolio) */
 export function securityHeaders(kind) {
   const base = { 'strict-transport-security': HSTS };
   if (kind === 'dash') return { ...base, ...DASH };
   if (kind === 'lab') return { ...base, 'content-security-policy': LAB_CSP };
+  if (kind === 'portfolio') return { ...base, 'content-security-policy': PORTFOLIO_CSP };
   return base;
 }
 
