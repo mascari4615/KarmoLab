@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../worker.mjs';
-import { APPS, render, renderApp } from '../scripts/build.mjs';
-import { PAGE_HOSTS, kindOf, launcherSetup } from '../src/route.mjs';
+import { MAGIC, render } from '../scripts/build.mjs';
+import { PAGE_HOSTS, RENAMED_HOSTS, kindOf, launcherSetup } from '../src/route.mjs';
 
 const at = (p) => new URL(p, import.meta.url);
 const read = (p) => fs.readFileSync(at(p), 'utf8');
@@ -25,14 +25,8 @@ test('심사 중인 KarmoGG 와 그 안의 미래시 달력은 넣지 않는다'
   assert.doesNotMatch(html, /karmogg|maple\.mascari|mirae|미래시/i);
 });
 
-test('쓰는 그림과 글꼴이 다 있다', () => {
-  for (const [, p] of html.matchAll(/(?:src=\\?"|url\()(\/(?:img|font)\/[^"\\)]+)/g)) assert.ok(fs.existsSync(at(`../home${p}`)), p);
-});
-
-test('화면 글자는 모두 글꼴에 들어 있다', () => {
-  const have = new Set(read('../page/font-chars.txt'));
-  const lost = [...new Set(services.map((s) => s.name + s.line).join(''))].filter((c) => c.trim() && !have.has(c));
-  assert.deepEqual(lost, [], '글꼴을 다시 만들 것. 방법은 memo systems/sites-page.md');
+test('쓰는 그림이 다 있다', () => {
+  for (const [, p] of html.matchAll(/src=\\?"(\/img\/[^"\\]+)/g)) assert.ok(fs.existsSync(at(`../home${p}`)), p);
 });
 
 test('런처 목록과 이름, 주소가 같다', () => {
@@ -63,15 +57,15 @@ test('apex 는 소개 장, www 는 apex 로, 없는 경로는 404 로 소개 장
   assert.equal(www.headers.get('location'), 'https://mascari4615.com/x');
 });
 
-test('home/at/ 의 앱 장은 목록과 page/ 로 만든 그대로', () => {
-  for (const host of Object.keys(APPS)) assert.equal(read(`../home/at/${host}/index.html`), renderApp(host), '`npm run build` 를 돌릴 것');
+test('메이드 장의 마법은 KarmoMaid 것 그대로', () => {
+  for (const [name, from] of Object.entries(MAGIC)) assert.equal(read(`../home/at/maid/magic/${name}`), fs.readFileSync(new URL(encodeURI(from), new URL('../scripts/', import.meta.url)), 'utf8'), '`npm run build` 를 돌릴 것');
 });
 
-test('앱 장의 글자도 글꼴에 있고 그림이 있다', () => {
-  const have = new Set(read('../page/font-chars.txt'));
-  for (const [host, { note }] of Object.entries(APPS)) {
-    assert.deepEqual([...note].filter((c) => c.trim() && !have.has(c)), []);
-    for (const [, p] of read(`../home/at/${host}/index.html`).matchAll(/src="(\/img\/[^"]+)"/g)) assert.ok(fs.existsSync(at(`../home${p}`)), p);
+test('소개 장은 정본 CSS 를 쓰고 색을 새로 칠하지 않는다', () => {
+  for (const host of PAGE_HOSTS) {
+    const page = read(`../home/at/${host}/index.html`);
+    assert.match(page, /<link rel="stylesheet" href="\/canon\.css">/, host);
+    assert.doesNotMatch(page, /--(bg|ink|sub|line|band):/, host);
   }
 });
 
@@ -98,11 +92,12 @@ test('소개 장 호스트: 제 장, 같이 쓰는 그림, 없는 경로는 404'
     assert.equal(page.status, 200);
     assert.equal(page.headers.get('x-site-router'), host);
     assert.match(await page.text(), new RegExp(`canonical" href="https://${host}\\.mascari4615\\.com/"`));
-    assert.equal((await get('/img/maid.webp')).status, 200);
+    assert.equal((await get('/canon.css')).status, 200);
+    for (const [, p] of read(`../home/at/${host}/index.html`).matchAll(/(?:src|href)="(\/[^"#]+)"/g)) if (p !== '/download') assert.equal((await get(p)).status, 200, `${host} ${p}`);
     assert.equal((await get('/nope')).status, 404);
   }
   assert.equal(kindOf('bot.mascari4615.com'), 'lab');
-  assert.equal((await worker.fetch(new Request('https://mascari4615.com/at/yon/'), disk)).status, 404);
+  assert.equal((await worker.fetch(new Request('https://mascari4615.com/at/byeoru/'), disk)).status, 404);
 });
 
 test('런처 받기: 최신 판 설치 파일로, 못 읽으면 릴리스 목록으로', async (t) => {
@@ -115,4 +110,12 @@ test('런처 받기: 최신 판 설치 파일로, 못 읽으면 릴리스 목록
   globalThis.fetch = async () => { throw new Error('끊김'); };
   assert.match(await go(), /\/releases$/);
   assert.equal(launcherSetup('1.0/../x'), null);
+});
+
+test('이름이 바뀐 호스트는 새 이름으로', async () => {
+  for (const [from, to] of Object.entries(RENAMED_HOSTS)) {
+    const res = await worker.fetch(new Request(`https://${from}.mascari4615.com/x?a=1`), disk);
+    assert.equal(res.status, 301);
+    assert.equal(res.headers.get('location'), `https://${to}.mascari4615.com/x?a=1`);
+  }
 });

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8" />
+<title>마법</title>
+<style>
+  /* 바깥 액자와 색 방식이 다르면 브라우저가 바탕을 칠해 투명이 깨짐 */
+  :root { color-scheme: light; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+</style>
+<canvas></canvas>
+<script>
+  /* 마법 하나가 갇혀 도는 액자. 바깥 페이지와 출처가 다르고 (sandbox), 인터넷과 서버로 나가는 길이 없다 (CSP).
+     그 안에서 다시 워커로 돌린다. 끝없이 도는 코드가 와도 페이지는 안 멎고, 액자를 떼면 워커도 같이 죽는다. */
+  const canvas = document.querySelector('canvas');
+  let worker = null;
+  let offset = 0;
+  /** 오류 자리는 엔진 뒤에 붙인 줄 수만큼 밀려 있음. 마법 코드의 줄 번호로 되돌림 */
+  const place = (text) => String(text ?? '').replace(/blob:[^\s)]*?:(\d+):(\d+)/g, (_, line, col) => (line > offset ? `마법 ${line - offset}줄 ${col}칸` : '엔진'));
+  const tell = (message) => parent.postMessage(message, '*');
+  function open(runtime, code) {
+    worker?.terminate();
+    const head = `${runtime}\n__spell(function () {\n`;
+    offset = head.split('\n').length - 1;
+    const url = URL.createObjectURL(new Blob([head, code, '\n});'], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    worker.onmessage = ({ data }) => tell(data.kind === 'broke' ? { ...data, stack: place(data.stack) } : data);
+    worker.onerror = (e) => tell({ kind: 'broke', where: 'open', message: e.message, stack: e.lineno > offset ? `마법 ${e.lineno - offset}줄 ${e.colno}칸` : '' });
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+  addEventListener('message', ({ data, source }) => {
+    if (source !== parent) return;
+    if (data.kind === 'open') open(data.runtime, data.code);
+    else if (data.kind === 'cast') {
+      const sheet = canvas.transferControlToOffscreen();
+      worker.postMessage({ ...data, canvas: sheet }, [sheet]);
+    } else worker?.postMessage(data);
+  });
+  tell({ kind: 'ready' });
+</script>
+</html>

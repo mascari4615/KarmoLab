@@ -1,68 +1,30 @@
 <!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KarmoLab 확장</title>
-<meta name="description" content="유튜브 쇼츠를 넘길 때 영상 올린 날짜를 영상 옆에 표시하는 브라우저 확장.">
+<meta name="description" content="유튜브, 아카라이브, 디시인사이드를 내 방식으로 보는 브라우저 확장">
 <link rel="canonical" href="https://extension.mascari4615.com/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"KarmoLab 확장","description":"유튜브 쇼츠를 넘길 때 영상 올린 날짜를 영상 옆에 표시하는 브라우저 확장.","url":"https://extension.mascari4615.com/"}</script>
 <link rel="icon" href="/icon-128.png">
+<meta property="og:type" content="website"><meta property="og:title" content="KarmoLab 확장"><meta property="og:description" content="유튜브, 아카라이브, 디시인사이드를 내 방식으로 보는 브라우저 확장"><meta property="og:url" content="https://extension.mascari4615.com/"><meta property="og:image" content="https://mascari4615.com/img/og-extension.jpg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/canon.css">
 <style>
-  :root { --bg: #fff; --fg: #111; --sub: #666; --line: #ddd; --chip-bg: #000; --chip-fg: #fff; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #eee; --sub: #999; --line: #333; --chip-bg: #fff; --chip-fg: #000; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 "Malgun Gothic", system-ui, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 56px 20px 72px; }
-  header { display: flex; align-items: center; gap: 14px; }
-  header img { width: 56px; height: 56px; }
-  h1 { margin: 0; font-size: 28px; }
-  .lead { margin: 20px 0 8px; font-size: 18px; }
-  .chip { display: inline-block; background: var(--chip-bg); color: var(--chip-fg); padding: 3px 6px; font-size: 13px; font-weight: 600; }
-  .install { display: flex; gap: 10px; flex-wrap: wrap; margin: 28px 0 8px; }
-  .install a, .install span { border: 1px solid var(--fg); color: var(--fg); padding: 8px 14px; text-decoration: none; font-size: 15px; }
-  .install span { border-color: var(--line); color: var(--sub); }
-  h2 { font-size: 17px; margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
-  ul { margin: 0; padding-left: 20px; }
-  li + li { margin-top: 4px; }
-  footer { margin-top: 48px; color: var(--sub); font-size: 14px; }
-  a { color: inherit; }
-</style>
-</head>
-<body>
-<main>
-  <header><img src="/icon-128.png" alt=""><h1>KarmoLab 확장</h1></header>
-  <p class="lead">유튜브 쇼츠를 넘길 때 영상 올린 날짜를 영상 옆에 표시합니다.</p>
-  <p><span class="chip">2026. 9. 24. (어제)</span></p>
-
-  <div class="install">
-    <span>Chrome 웹 스토어 (심사 중)</span>
-    <span>Edge 추가 기능 (심사 중)</span>
-  </div>
-
-  <h2>기능</h2>
-  <ul>
-    <li>쇼츠 영상 왼쪽에 올린 날짜와 지난 시간</li>
-    <li>창이 좁으면 짧은 형식 (26. 9. 24.)</li>
-    <li>영상 화면은 가리지 않음</li>
-    <li>확장 아이콘을 눌러 켜고 끄기</li>
-  </ul>
-
-  <h2 id="privacy">개인정보</h2>
-  <ul>
-    <li>운영자 서버로 보내는 사용자 데이터 없음. 설정과 차단 목록은 이 브라우저에 저장 (동기화를 켜면 브라우저 계정 동기화)</li>
-    <li>날짜는 유튜브의 공개 영상 정보에서, 로그인 쿠키 없이 조회</li>
-    <li>전문: <a href="https://help.mascari4615.com/services/extension/">개인정보처리방침과 이용약관 (고객센터)</a></li>
-  </ul>
-
-  <h2>문의</h2>
-  <ul>
-    <li>메일: <a href="mailto:dev@mascari4615.com">dev@mascari4615.com</a></li>
-    <li><a href="https://github.com/Mascari4615/karmolab-extension/issues">GitHub 이슈</a></li>
-    <li>소스: <a href="https://github.com/Mascari4615/karmolab-extension">Mascari4615/karmolab-extension</a></li>
-  </ul>
-
-  <footer><a href="https://lab.mascari4615.com/">KarmoLab</a></footer>
+.name img{border-radius:6px}.pop{background:#0f0f0f}.pop img{max-width:600px;margin:auto}
+</style></head><body>
+<header class="head"><div class="in"><a class="name" href="#top"><img src="/icon-128.png" alt="">KarmoLab 확장</a><nav><a href="#do">기능</a><a href="#privacy">개인정보</a></nav><a class="btn" href="https://chromewebstore.google.com/detail/karmolab/abbgfjcinlenmpbkncidopdbdepijmao" target="_blank" rel="noopener">추가</a></div></header>
+<main id="top">
+<div class="in hero"><div><h1>KarmoLab 확장</h1><p class="lead">유튜브, 아카라이브, 디시인사이드를 내 방식으로</p><a class="btn" href="https://chromewebstore.google.com/detail/karmolab/abbgfjcinlenmpbkncidopdbdepijmao" target="_blank" rel="noopener">Chrome에 추가</a></div><div class="shot pop"><img src="/img/tools.webp" width="1200" height="1080" alt="확장 창의 사이트 도구. 밤 화면의 밝기와 따뜻함 조절"></div></div>
+<section id="do" class="in"><h2>기능</h2><div class="three">
+<div><div class="shot pop"><img src="/img/youtube.webp" width="1200" height="1080" loading="lazy" alt="유튜브 화면 밀도 설정"></div><h3>유튜브</h3><p>쇼츠에 올린 날짜, 촘촘한 댓글, 한 줄 영상 수</p></div>
+<div><div class="shot pop"><img src="/img/keyword.webp" width="1200" height="1080" loading="lazy" alt="공통 키워드 목록"></div><h3>키워드</h3><p>보기 싫은 낱말을 세 사이트에서 한 번에 숨김</p></div>
+<div><div class="shot pop"><img src="/img/dc.webp" width="1200" height="1080" loading="lazy" alt="디시인사이드 갤러리와 작성자 차단"></div><h3>차단</h3><p>채널, 작성자, 갤러리를 가리고 바로 되돌리기</p></div>
+</div></section>
+<section class="in"><h2>사이트 도구</h2><ul class="rows">
+<li><b>다크모드</b><span>켠 사이트만 어둡게</span></li>
+<li><b>밤 화면</b><span>어둡고 따뜻하게, 시간 예약</span></li>
+<li><b>영상 다크모드</b><span>방송 속 흰 화면만 어둡게</span></li>
+<li><b>음량</b><span>사이트마다 기억, 300%까지</span></li>
+</ul></section>
+<section id="privacy" class="in"><h2>개인정보</h2><div class="two"><div><h3>내 브라우저에만</h3><p>설정, 차단 목록, 사용 기록은 브라우저에 저장. 운영자 서버로 보내지 않음</p></div><div><h3>전문과 문의</h3><p><a href="https://help.mascari4615.com/services/extension/"><u>개인정보처리방침과 이용약관</u></a><br><a href="mailto:dev@mascari4615.com"><u>dev@mascari4615.com</u></a></p></div></div></section>
 </main>
-</body>
-</html>
+<footer class="foot"><div class="in"><a href="https://mascari4615.com/">Mascari4615</a><a href="https://help.mascari4615.com/">고객센터</a><a href="https://github.com/mascari4615/karmolab-extension">GitHub</a></div></footer>
+</body></html>

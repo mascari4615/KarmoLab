@@ -36,7 +36,7 @@ const BLOG_OWN = ['posts', 'feed.xml'];
 /** 제 주소로 옮긴 장. 배포 셋 모두 301 */
 const MOVED = Object.entries({
   about: 'https://portfolio.mascari4615.com/',
-  bot: 'https://yon.mascari4615.com/',
+  bot: 'https://byeoru.mascari4615.com/',
   extension: 'https://extension.mascari4615.com/',
 }).flatMap(([from, to]) => [`/${from}/* ${to} 301`, `/${from} ${to} 301`]);
 /** 검색엔진 소유 확인 파일과 공용 머리 파일. blog 가 원래 받던 것 */

@@ -1,0 +1,37 @@
+/* 소개 장 정본. 색은 무채색뿐, 색은 서비스의 그림과 실제 화면에서만 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#111113);--band:light-dark(#f5f5f4,#19191c);--ink:light-dark(#111113,#f3f3f5);--sub:light-dark(#5e5e66,#a5a5ae);--line:light-dark(#e6e6e4,#2b2b30);
+--w:1088px;--gut:24px;--r:12px;--r-s:8px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-decoration:none}img{display:block;max-width:100%}ul,dl{padding:0;list-style:none}dd{margin:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.in{max-width:calc(var(--w) + var(--gut)*2);margin:auto;padding-inline:var(--gut)}
+/* 머리: 이름, 장 안 이동, 버튼 하나 */
+.head{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.head .in{display:flex;align-items:center;gap:28px;height:60px}
+.name{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.02em;margin-right:auto}.name img{width:28px;height:28px;border-radius:50%}
+.head nav{display:flex;gap:24px;font-size:15px;color:var(--sub)}.head nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:var(--r-s);background:var(--ink);color:var(--bg);font-weight:600;font-size:16px;letter-spacing:-.01em;white-space:nowrap}.btn svg{width:20px;height:20px}.btn:hover{opacity:.86}
+.head .btn{height:36px;padding:0 14px;font-size:14px}.head .btn svg{width:16px;height:16px}
+/* 글자 넷: 56 이름, 28 구역, 18 항목, 16 본문 */
+h1{font-size:clamp(40px,5.2vw,56px);line-height:1.12;font-weight:750;letter-spacing:-.04em}
+h2{font-size:28px;line-height:1.3;font-weight:720;letter-spacing:-.03em}
+h3{font-size:18px;line-height:1.45;font-weight:650;letter-spacing:-.02em}
+.lead{font-size:20px;line-height:1.5;color:var(--sub);letter-spacing:-.015em}.sub{color:var(--sub)}
+section{padding-bottom:88px}h2+*{margin-top:28px}
+/* 실제 화면이 놓이는 자리 */
+.shot{background:var(--band);border-radius:var(--r);overflow:hidden}
+.foot{border-top:1px solid var(--line);font-size:14px;color:var(--sub)}.foot .in{display:flex;flex-wrap:wrap;gap:8px 24px;padding-block:28px}.foot a:hover{color:var(--ink)}.foot .in>:first-child{margin-right:auto;font-weight:600;color:var(--ink)}
+@media(max-width:760px){:root{--gut:20px}.head nav{display:none}section{padding-bottom:60px}h2{font-size:24px}h2+*{margin-top:20px}.lead{font-size:18px}}
+/* 첫 구역: 왼쪽 이름, 오른쪽 실제 화면 */
+.hero{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center;padding-block:72px 88px}.hero .lead{margin-top:14px}.hero .btn{margin-top:32px}.need{margin-top:14px;font-size:14px;color:var(--sub)}
+.hero .shot img{width:100%;height:auto}
+/* 이름과 뜻을 나란히 적는 목록 */
+.rows{display:grid;grid-template-columns:1fr 1fr;column-gap:56px;border-top:1px solid var(--line)}.rows li{display:grid;grid-template-columns:148px 1fr;padding:13px 0;border-bottom:1px solid var(--line)}.rows b{font-weight:600}.rows span{color:var(--sub)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:56px}.two h3{padding-bottom:8px}.two p{color:var(--sub)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.three h3{margin-top:18px}.three>div>p{color:var(--sub);margin-top:2px}.three .shot img{width:100%;height:auto}
+@media(max-width:940px){.hero{grid-template-columns:1fr;gap:40px;padding-block:44px 64px}.three{grid-template-columns:1fr;gap:36px}.rows{grid-template-columns:1fr}.two{gap:24px}}
+@media(max-width:520px){.rows li{grid-template-columns:120px 1fr}.two{grid-template-columns:1fr}}

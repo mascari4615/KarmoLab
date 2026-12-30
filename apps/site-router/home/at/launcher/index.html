@@ -1,46 +1,32 @@
 <!doctype html>
-<!-- 이 파일을 고치지 말 것. apps/site-router/page/ 와 data/services.json 에서 `npm run build` 로 만듦 -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Karmo Launcher</title>
 <meta name="description" content="내 프로그램 라이브러리">
-<meta name="theme-color" content="#0b1530">
-<meta property="og:title" content="Karmo Launcher">
-<meta property="og:description" content="내 프로그램 라이브러리">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://launcher.mascari4615.com/">
-<meta property="og:image" content="https://mascari4615.com/img/og.jpg">
 <link rel="canonical" href="https://launcher.mascari4615.com/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23a99bf5'/%3E%3C/svg%3E">
-<link rel="preload" href="/font/pretendard.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/img/icon.webp">
+<meta property="og:type" content="website"><meta property="og:title" content="Karmo Launcher"><meta property="og:description" content="내 프로그램 라이브러리"><meta property="og:url" content="https://launcher.mascari4615.com/"><meta property="og:image" content="https://mascari4615.com/img/og-launcher.jpg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/canon.css">
 <style>
-@font-face{font-family:Pretendard;font-weight:400 700;font-display:swap;src:url(/font/pretendard.woff2) format('woff2')}
-@font-face{font-family:KarmoSerif;font-weight:100 900;font-display:swap;src:url(/font/serif.woff2) format('woff2')}
-*{box-sizing:border-box;margin:0}html{font-size:clamp(10px,min(.84vw,1.49vh),26px)}
-body{--p:5rem;--bar:8.4rem;height:100svh;overflow:hidden;font:400 1rem/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;color:var(--fg);background:var(--bg);transition:background-color .45s,color .3s}
-a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}svg{display:block;width:1.6rem;height:1.6rem}
-header{position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:center;gap:1.8rem;height:5.4rem;padding:0 var(--p)}header button{font-weight:600;margin-right:.6rem;font-size:1.1rem}header a{opacity:.72}header a:hover{opacity:1}
-#w{position:absolute;inset:0 0 var(--bar);overflow:hidden;display:block}.d{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}.d.on{opacity:1;visibility:visible;transition:opacity .4s}
-.d>*{position:absolute;transform:translateX(5vw);transition:transform .9s cubic-bezier(.16,.8,.2,1)}.d.on>*{transform:none}.full{inset:0;width:100%;height:100%;object-fit:cover}.d>.full{transform:scale(1.05)}.d.on>.full{transform:none}
-#t{position:absolute;z-index:2;left:var(--p);top:calc((100% - var(--bar))*.5);transform:translateY(-50%)}h1{font-weight:700;font-size:6rem;line-height:1.08;letter-spacing:-.05em;white-space:nowrap}h1 img{display:block;width:33rem;margin-left:-.6rem}#t p{font-size:1.65rem;line-height:1.4;margin-top:1.1rem;opacity:.8;white-space:nowrap}#go{display:grid;place-items:center;margin-top:2.3rem;width:4rem;height:4rem;border-radius:50%;background:var(--fg);color:var(--on)}#go svg{width:2rem;height:2rem}
-ul{position:absolute;inset:auto 0 0;z-index:2;height:var(--bar);align-content:center;background:var(--bg);transition:background-color .45s;list-style:none;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));padding:0 calc(var(--p) - 1rem)}li a{display:flex;flex-direction:column;align-items:center;gap:.7rem;opacity:.5;outline:0;transition:opacity .15s}li svg{width:2.35rem;height:2.35rem}li em{font-style:normal;font-size:min(1rem,calc(11.4vw/var(--n)));letter-spacing:-.025em;line-height:1.2;white-space:nowrap;font-weight:500}li a:hover,li [aria-current]{opacity:1}li a:focus-visible{outline:.2rem solid #3d7bff;outline-offset:.4rem}
-time{font-weight:700;letter-spacing:-.055em;font-variant-numeric:tabular-nums;line-height:.8;white-space:nowrap}
-@keyframes r{to{transform:rotate(-360deg)}}.spin{width:100%;height:100%;animation:r 140s linear infinite}
-.lab{right:-18svh;top:-20svh;width:126svh;height:126svh}.arcade{right:1.5vw;bottom:-1svh;height:57svh}.cue{height:150svh;width:150svh;right:-62svh;top:-29svh;--w1:#e9e9eb;--w2:#2a2c30;--key:#f2561d}.cue text{font-weight:600;font-size:92px}.cue g:nth-of-type(even) text{fill:#f2f2f3}
-.edit{right:0;bottom:0;width:64vw}.bot{right:8vw;top:10svh;height:96svh}.last{right:3.4vw;top:50%;margin-top:-.4em;font-size:14vw}.maid{right:-4svh;top:-9svh;height:112svh}
-.ext{right:5vw;top:50%;margin-top:-.62em;background:#0f0f0f;color:#fff;font-weight:700;font-size:9.4vw;letter-spacing:-.05em;line-height:1;padding:.13em .2em;white-space:nowrap}.blog{object-position:100% 0}.dash{right:5vw;top:8svh;height:78svh}.files{right:0;top:0;height:100%;display:grid;grid-template:repeat(2,1fr)/repeat(2,1fr);aspect-ratio:1.12;gap:.5rem}.files img{width:100%;height:100%;object-fit:cover}
-#t.t-wm{top:27%}#t.t-wm p{display:table;background:#fff;color:#1d2a16;opacity:1;padding:.35em .8em;font-weight:500;font-size:1.45rem;margin-top:.9rem}#t.t-wm #go{margin-top:1.2rem}
-.last[data-now]{font-size:23vw;right:6vw}@media(max-aspect-ratio:3/2){.lab{right:-34vw}.maid{right:-36vw}.arcade{height:auto;width:62vw}.last{top:66%}.bot{right:4vw;height:auto;width:50vw}.edit{width:60vw}.ext{top:68%}}@media(max-aspect-ratio:1/1){html{font-size:clamp(10px,min(4.1vw,1.9svh),26px)}body{--p:1.4rem;--bar:15.4rem}header{height:3.8rem;gap:1.2rem}header button{font-size:1rem;margin-right:auto}ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem .3rem;padding:0 .8rem}body.own{--bar:19.6rem}li a{gap:.5rem}li svg{width:1.85rem;height:1.85rem}li em{font-size:min(.84rem,3vw);letter-spacing:-.04em}
-#t,#t.t-wm{top:4.6rem;right:var(--p);transform:none;display:grid;grid-template-columns:1fr auto;align-items:center}h1{font-size:2.55rem}h1 img{width:15rem;margin-left:0}#t p,#t.t-wm p{font-size:1.1rem;margin-top:.3rem}#go,#t.t-wm #go{margin:0;width:3.1rem;height:3.1rem}#go svg{width:1.6rem;height:1.6rem}
-.lab{right:-46vw;top:26%;width:150vw;height:150vw}.arcade{right:auto;left:-43vw;width:186vw;height:auto;bottom:-1svh}.cue{width:190vw;height:190vw;right:-75vw;top:34%}.edit{width:150vw;right:-22vw}.bot{left:var(--p);right:auto;top:33%;width:calc(100vw - 2*var(--p));height:auto}.last{right:auto;left:0;width:100%;text-align:center;top:60%;font-size:20.4vw}.last[data-now]{right:auto;font-size:34vw}.maid{right:auto;left:-12vw;top:30%;width:124vw;height:auto}.launcher{object-position:62% 0}.ext{left:var(--p);right:auto;top:58%;font-size:14.6vw}.d>.blog{inset:auto 0 0;height:70%;object-position:92% 0}.dash{left:var(--p);right:auto;top:33%;width:calc(100vw - 2*var(--p));height:auto}.files{left:0;right:0;top:auto;bottom:0;height:auto;width:100%;aspect-ratio:1.18}}
-@media(max-aspect-ratio:1/1) and (min-width:600px){body,body.own{--bar:9.6rem}ul{grid-template-columns:repeat(6,minmax(0,1fr))}li em{font-size:min(.84rem,2vw)}.bot,.dash{width:56vw}}
-@media(max-height:520px) and (min-aspect-ratio:1/1){body{--bar:6.4rem}header{height:3.4rem}h1{font-size:4rem}h1 img{width:22rem}#go{margin-top:1rem;width:3.2rem;height:3.2rem}#t.t-wm{top:42%}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-
-/* 서비스 하나만. 아래 로고 줄이 없음 */
-body,body.own{--bar:0rem}.home{font-weight:600;margin-right:.6rem;font-size:1.1rem;opacity:1}#t small{display:block;font-size:1.05rem;margin-top:1rem;opacity:.6}
-@media(max-aspect-ratio:1/1){body,body.own{--bar:0rem}.home{margin-right:auto;font-size:1rem}#t small{font-size:.9rem;margin-top:.4rem}}
-</style></head><body style="--bg:#0b1530;--fg:#fff;--on:#0b1530">
-<header><a class=home href="https://mascari4615.com/">Mascari4615</a><a href="https://help.mascari4615.com/" aria-label="고객센터" title="고객센터"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20m0 1.67a8.34 8.34 0 0 0 0 16.66 8.34 8.34 0 0 0 0-16.66m0 11.83a1 1 0 1 1 0 2 1 1 0 0 1 0-2m0-8.75a2.75 2.75 0 0 1 2.75 2.75c0 1.01-.3 1.57-1.05 2.36l-.17.17c-.62.62-.78.89-.78 1.47a.75.75 0 0 1-1.5 0c0-1.01.3-1.57 1.05-2.36l.17-.17c.62-.62.78-.89.78-1.47a1.25 1.25 0 0 0-2.5-.13v.13a.75.75 0 0 1-1.5 0A2.75 2.75 0 0 1 12 6.75"/></svg></a><a href="https://github.com/mascari4615" aria-label="GitHub" title="GitHub"><svg aria-hidden="true" fill="currentColor"   viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a></header>
-<main><div id=w><div class="d on"><img src="/img/launcher.webp" alt="" class="full launcher" style=""></div></div>
-<div id=t><div><h1>Karmo Launcher</h1><p>내 프로그램 라이브러리</p><small>Windows</small></div><a id=go href="/download" title="받기" aria-label="Karmo Launcher 받기"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg"   viewBox="0 0 24 24"><path d="M18.25 20.5a.75.75 0 1 1 0 1.5h-13a.75.75 0 1 1 0-1.5zm-6.6-18.49h.1c.38 0 .7.28.74.64l.01.1v13.7l3.72-3.73a.75.75 0 0 1 .98-.07l.08.07c.27.27.3.68.07.98l-.07.08-5 5a.75.75 0 0 1-.97.07l-.09-.07-5-5a.75.75 0 0 1 .98-1.13l.08.07L11 16.43V2.76c0-.38.28-.7.65-.75h.1z"/></svg></a></div></main>
+.name img{border-radius:6px}.hero{grid-template-columns:4fr 8fr}@media(max-width:940px){.hero{grid-template-columns:1fr}}
+</style></head><body>
+<header class="head"><div class="in"><a class="name" href="#top"><img src="/img/icon.webp" alt="">Karmo Launcher</a><nav><a href="#do">기능</a><a href="#apps">앱</a></nav><a class="btn" href="/download">받기</a></div></header>
+<main id="top">
+<div class="in hero"><div><h1>Karmo Launcher</h1><p class="lead">내 프로그램 라이브러리</p><a class="btn" href="/download">Windows용 받기</a></div><div class="shot"><img src="/img/window.webp" width="1600" height="954" alt="Karmo Launcher 화면. 왼쪽 앱 목록, 가운데 고른 앱의 판과 실행 시간"></div></div>
+<section id="do" class="in"><h2>기능</h2><ul class="rows">
+<li><b>받기와 설치</b><span>목록에서 고르면 받아서 바로 설치</span></li>
+<li><b>자동 업데이트</b><span>30분마다 확인, 앱을 끄면 새 판으로</span></li>
+<li><b>이어받기</b><span>끊기거나 멈춘 자리부터 다시</span></li>
+<li><b>되돌리기</b><span>새 판이 이상하면 바로 앞 판으로</span></li>
+<li><b>실행 시간</b><span>앱마다 마지막 실행과 쓴 시간</span></li>
+<li><b>밤하늘</b><span>바탕은 지금 시각의 하늘, 많이 쓴 앱은 별자리로</span></li>
+</ul></section>
+<section id="apps" class="in"><h2>앱</h2><ul class="rows">
+<li><b>KarmoLab</b><span>도구, 오락실, 커뮤니티를 담은 데스크톱 앱</span></li>
+<li><b>KarmoMaid</b><span>화면 곁에 떠 있는 동반자</span></li>
+<li><b>KarmoEdit</b><span>이미지, 영상, 소리를 고치는 편집 도구 모음</span></li>
+<li><b>KarmoDash</b><span>캘린더, 오늘 할 일, 애니 업로드 안내</span></li>
+</ul></section>
+</main>
+<footer class="foot"><div class="in"><a href="https://mascari4615.com/">Mascari4615</a><a href="https://help.mascari4615.com/">고객센터</a><a href="https://github.com/mascari4615/KarmoLab">GitHub</a></div></footer>
 </body></html>

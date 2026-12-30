@@ -1,6 +1,7 @@
 // 포트폴리오 굽기. 진짜 자료는 비공개라 여기서는 지어낸 자료로
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { publicData, render, timelineMarks } from '../scripts/build.mjs';
 
 const work = (id, extra = {}) => ({ id, name: id, tier: 'more', category: '게임', year: '2024', period: '', summary: '', links: [], ...extra });
@@ -70,4 +71,15 @@ test('연대표: 날짜가 없으면 빠지고, 이름표는 같은 줄에서 �
   ], 2026);
   assert.deepEqual(marks.map((m) => m.w.id), ['a', 'b']);
   assert.notEqual(marks[0].row, marks[1].row);
+});
+
+test('색은 소개 장 정본과 같다', () => {
+  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const canon = read('../../site-router/home/canon.css');
+  const mine = read('../src/site.css');
+  const value = (css, name) => new RegExp(`--${name}:(light-dark\\([^)]*\\))`).exec(css)?.[1];
+  for (const [a, b] of [['bg', 'bg'], ['band', 'soft'], ['ink', 'ink'], ['sub', 'muted'], ['line', 'line']]) {
+    assert.ok(value(canon, a));
+    assert.equal(value(mine, b), value(canon, a), b);
+  }
 });

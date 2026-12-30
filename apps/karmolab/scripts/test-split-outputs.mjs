@@ -56,7 +56,7 @@ for (const [app, host] of Object.entries(HOSTS)) {
   hostBad += strangers.length;
 }
 /* 제 주소로 옮긴 장은 배포 셋 모두 새 주소로 */
-const MOVED = { about: 'portfolio', bot: 'yon', extension: 'extension' };
+const MOVED = { about: 'portfolio', bot: 'byeoru', extension: 'extension' };
 for (const app of ['lab', 'blog', 'dash']) {
   const rules = fs.readFileSync(path.join(OUT, app, '_redirects'), 'utf8').split('\n');
   for (const [from, to] of Object.entries(MOVED)) {
