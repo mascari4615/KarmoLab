@@ -7,7 +7,7 @@
     {"id": "cuesheet", "name": "큐시트", "line": "방송하면서 바로 쓰는 투표, 룰렛, 추첨", "url": "https://cuesheet.mascari4615.com/", "folder": "apps/cuesheet"},
     {"id": "karmo-edit", "name": "KarmoEdit", "line": "이미지, 영상, 소리 편집 도구", "url": "https://edit.mascari4615.com/", "folder": "apps/karmo-edit"},
     {"id": "karmolab-bot", "name": "욘", "line": "디스코드 봇. 서버 결산, 음악, 미니게임", "url": "https://yon.mascari4615.com/", "folder": "apps/discord-bots/apps/karmolab-bot"},
-    {"id": "newyear", "name": "아리베데르치", "line": "새해 자정에 맞춰 트는 카운트다운", "url": "https://arrivederci.mascari4615.com/", "folder": "apps/newyear"},
+    {"id": "newyear", "name": "Arrivederci", "line": "새해 자정에 맞춰 트는 카운트다운", "url": "https://arrivederci.mascari4615.com/", "folder": "apps/newyear"},
     {"id": "karmo-maid", "name": "KarmoMaid", "line": "화면 곁에 떠 있는 동반자", "url": "https://maid.mascari4615.com/", "folder": "packages/karmo-maid"},
     {"id": "karmo-launcher", "name": "Karmo Launcher", "line": "내 프로그램 라이브러리", "url": "https://launcher.mascari4615.com/", "folder": "apps/karmo-launcher"},
     {"id": "karmolab-extension", "name": "KarmoLab 확장", "line": "유튜브 쇼츠 옆에 올린 날짜 표시", "url": "https://extension.mascari4615.com/", "folder": "apps/site-router/home/at/extension"},

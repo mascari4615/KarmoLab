@@ -22,7 +22,6 @@ export function targetFor(nowMs, celebrateMs = CELEBRATE_MS) {
 export const BEAT_MS = 30000;
 /** 순간이 지난 뒤 이만큼 여운을 보이고 다음 장면으로. 앞이 더 짧은 장면은 그만큼 늦게 들어오고 앞 장면이 그때까지 이어짐 */
 export const BEAT_AFTER_MS = 15400;
-const SEOUL_MS = 9 * 3600 * 1000;
 
 /** 자정 이만큼 전부터 장면이 쉬지 않고 이어짐. 그 전에는 숫자만 */
 export const SHOW_MS = 30 * 60 * 1000;
@@ -31,10 +30,10 @@ export const FINALE_MS = 10 * 60 * 1000;
 /** 앞 장면의 그 순간이 지나고 적어도 이만큼 뒤에 자정 장면이 시작 */
 const BREATH_MS = 3000;
 
-/** 가장 가까운 한국의 새해 자정 (ms) */
-export function seoulNewYear(nowMs) {
-  const year = new Date(nowMs + SEOUL_MS).getUTCFullYear();
-  const [a, b] = [year, year + 1].map((y) => Date.UTC(y, 0, 1) - SEOUL_MS);
+/** 보는 사람의 시간대에서 가장 가까운 새해 자정 (ms). 같은 시간대면 누구나 같은 장면을 봄 */
+export function nearestNewYear(nowMs) {
+  const year = new Date(nowMs).getFullYear();
+  const [a, b] = [year, year + 1].map((y) => new Date(y, 0, 1).getTime());
   return nowMs - a < b - nowMs ? a : b;
 }
 
@@ -44,7 +43,7 @@ export function seoulNewYear(nowMs) {
  * leadOf 는 그 차례 장면의 lead. 짧으면 영상이 시작할 때까지 앞 장면에 머묾
  */
 export function showSlot(nowMs, lead = (BEAT_MS - BEAT_AFTER_MS) / 1000, leadOf = () => Infinity) {
-  const last = seoulNewYear(nowMs) / BEAT_MS;
+  const last = nearestNewYear(nowMs) / BEAT_MS;
   const midnight = slotMoment(last);
   if (nowMs >= midnight + FINALE_MS) return null;
   const finale = midnight - lead * 1000;
@@ -72,11 +71,11 @@ export const slotAt = (nowMs) => Math.ceil((nowMs - BEAT_AFTER_MS) / BEAT_MS);
 export const slotMoment = (slot) => slot * BEAT_MS;
 
 /**
- * 그 차례에 나올 장면의 자리. 어디서 보든 같은 장면이도록 한국의 새해 자정을 기준으로 셈
+ * 그 차례에 나올 장면의 자리. 보는 사람의 새해 자정을 기준으로 셈
  * 자정이 목록 첫 장면이고 그 장면은 자정에만 나옴. 나머지가 돌아가며, 자정에 가까울수록 목록 앞쪽. 못 트는 장면 (skip) 은 목록 반대편에서 대신
  */
 export function sceneIndex(slot, count, skip = () => false) {
-  const away = Math.abs(slot - seoulNewYear(slotMoment(slot)) / BEAT_MS);
+  const away = Math.abs(slot - nearestNewYear(slotMoment(slot)) / BEAT_MS);
   return standIn(away && count > 1 ? 1 + ((away - 1) % (count - 1)) : 0, count, skip);
 }
 
