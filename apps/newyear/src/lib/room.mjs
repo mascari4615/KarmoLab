@@ -18,7 +18,7 @@ export const roomKey = (at, scene) => `${at === null ? 'ny' : Math.round(at / 60
 export function ownScene(videoId, hit) {
   const tenths = Math.round(hit * 10);
   if (!/^[\w-]{11}$/.test(videoId) || !Number.isFinite(hit) || tenths < 0 || tenths > MAX_HIT_SEC * 10) return null;
-  return { id: `yt~${videoId}~${tenths}`, own: true, title: '직접 넣은 영상', videoId, hit: tenths / 10 };
+  return { id: `yt~${videoId}~${tenths}`, own: true, title: 'YouTube video', videoId, hit: tenths / 10 };
 }
 
 /** 이름을 방으로. at 은 그 순간 (ms), 새해면 null. 없는 영상, 너무 먼 시간, 이미 끝난 방은 null */

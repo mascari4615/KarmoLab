@@ -28,7 +28,6 @@ const READY_TIMEOUT_MS = 20000; // 영상 틀이 이 안에 안 서면 막힌 �
 const HUSH_AGAIN_MS = 1000;
 const BLOCK_WAIT_MS = 3000; // 소리 있는 재생이 이만큼 안 걸리면 소리를 끄고 재생부터 함
 const RELEASE_SEC = 120; // 출발이 이보다 멀어지면 (자정 1시간 뒤 다음 해로 넘어갈 때) 플레이어를 놓음
-export const YT_DOWN = '유튜브를 불러오지 못했습니다. 광고 차단기나 회사 네트워크가 막았을 수 있습니다. 풀리면 저절로 이어집니다';
 
 let apiPromise = null;
 /** 유튜브 IFrame API 를 한 번만 싣는다 */
@@ -47,20 +46,12 @@ export function loadYouTubeApi() {
       // 실패를 붙잡아 두지 않는다. 다음 시도가 다시 실음
       apiPromise = null;
       tag.remove();
-      reject(new Error(YT_DOWN));
+      reject(new Error('youtube'));
     };
     document.head.appendChild(tag);
   });
   return apiPromise;
 }
-
-export const ERROR_TEXT = {
-  2: '영상 주소가 잘못됐습니다',
-  5: '이 브라우저에서 재생할 수 없는 영상입니다',
-  100: '영상이 지워졌거나 비공개입니다',
-  101: '올린 사람이 다른 사이트 재생을 막았습니다',
-  150: '올린 사람이 다른 사이트 재생을 막았습니다',
-};
 
 export class ScenePlayer {
   /**
@@ -83,6 +74,7 @@ export class ScenePlayer {
     this.blockedSince = 0;
     this.hushedAt = 0;
     this.forcedMute = false;
+    /** 끝내 못 틀었으면 유튜브의 오류 번호 */
     this.error = null;
     /** 다른 장면을 골라도 같은 오류 (유튜브 자체가 막힘) */
     this.fatal = false;
@@ -176,7 +168,7 @@ export class ScenePlayer {
       this.phase = 'buffering';
       return;
     }
-    this.error = ERROR_TEXT[code] || `재생 오류 (${code})`;
+    this.error = code || -1;
     this.phase = 'error';
   }
 

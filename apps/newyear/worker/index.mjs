@@ -3,7 +3,7 @@
  *   /api/time  기기 시계 보정 (src/lib/clock.mjs)
  *   /api/room?r=방  같이 보는 방 (WebSocket). 방 하나가 Durable Object 하나, 규칙은 hall.mjs, 방 이름은 src/lib/room.mjs
  *   /api/rooms  지금 사람이 있는 방 목록. 규칙은 lobby.mjs
- *   /api/video?id=  다른 사이트에서 틀 수 있는 유튜브 영상인지
+ *   /api/video?id=  다른 사이트에서 틀 수 있는 유튜브 영상인지와 제목
  */
 import { DurableObject } from 'cloudflare:workers';
 import { Hall, placeOf } from './hall.mjs';
@@ -19,6 +19,8 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.hall = new Hall();
     this.told = 0;
+    /** 직접 넣은 영상의 방을 목록에 보일지. 만든 사람이 골랐고, 비었다 다시 차도 그대로 */
+    this.listed = ctx.storage.kv.get('listed') === 1;
     // 아무 말이 없으면 방은 잠들고 연결만 남음. 깨어날 때 있던 사람을 다시 앉힘
     for (const ws of ctx.getWebSockets()) this.hall.seat(ws, ws.deserializeAttachment());
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -33,13 +35,18 @@ export class Room extends DurableObject {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(who);
     this.hall.join(server, who);
-    this.tellLobby(new URL(request.url).searchParams.get('floor'));
+    const asked = new URL(request.url).searchParams;
+    if (asked.get('list') === '1' && !this.listed) {
+      this.listed = true;
+      this.ctx.storage.kv.put('listed', 1);
+    }
+    this.tellLobby(asked.get('floor'));
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** 목록에 이 방이 있다고 알림. 직접 넣은 영상의 방은 알리지 않고 주소를 아는 사람만 */
+  /** 목록에 이 방이 있다고 알림. 직접 넣은 영상의 방은 만든 사람이 고른 때만 */
   tellLobby(name) {
-    if (name.includes('yt~') || Date.now() - this.told < TELL_MS) return;
+    if ((name.includes('yt~') && !this.listed) || Date.now() - this.told < TELL_MS) return;
     this.told = Date.now();
     this.ctx.waitUntil(this.env.LOBBY.get(this.env.LOBBY.idFromName('all'), { locationHint: 'apac' }).add(name));
   }
@@ -47,6 +54,8 @@ export class Room extends DurableObject {
   /** 목록이 물을 때 */
   people() {
     this.sweep();
+    // 0 이면 목록이 이름을 잊음. 다음 사람이 오면 바로 다시 알리게
+    if (!this.hall.members.size) this.told = 0;
     return this.hall.members.size;
   }
 
@@ -98,20 +107,36 @@ export class Rooms extends DurableObject {
 
 const json = (data, maxAge = 0) => Response.json(data, { headers: { 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
 
+/** 틀 수 있는 영상의 제목. 목록을 볼 때마다 유튜브에 묻지 않게 @type {Map<string, string>} */
+const titles = new Map();
+async function videoInfo(id) {
+  if (titles.has(id)) return { ok: true, title: titles.get(id) };
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=https://youtu.be/${id}`, { signal: AbortSignal.timeout(3000) });
+    const title = res.ok ? String((await res.json()).title || '').slice(0, 120) : '';
+    if (titles.size > 500) titles.clear();
+    if (title) titles.set(id, title);
+    // 없는 영상 400/404, 퍼가기를 막은 영상 401/403
+    return { ok: ![400, 401, 403, 404].includes(res.status), title };
+  } catch {
+    // 유튜브가 잠깐 답을 못 하면 막지 않음
+    return { ok: true, title: '' };
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/time') return json({ now: Date.now() });
     if (url.pathname === '/api/rooms') {
       const rooms = await env.LOBBY.get(env.LOBBY.idFromName('all'), { locationHint: 'apac' }).list();
-      return json(rooms.filter((x) => readRoom(x.key, Date.now())));
+      const shown = rooms.map((x) => ({ ...x, scene: readRoom(x.key, Date.now())?.scene })).filter((x) => x.scene);
+      return json(await Promise.all(shown.map(async ({ key, n, scene }) => (scene.own ? { key, n, title: (await videoInfo(scene.videoId)).title } : { key, n }))));
     }
     if (url.pathname === '/api/video') {
       const id = url.searchParams.get('id') || '';
       if (!/^[\w-]{11}$/.test(id)) return json({ ok: false });
-      const res = await fetch(`https://www.youtube.com/oembed?format=json&url=https://youtu.be/${id}`);
-      // 없는 영상 400/404, 퍼가기를 막은 영상 401/403. 유튜브가 잠깐 답을 못 하면 막지 않음
-      return json({ ok: ![400, 401, 403, 404].includes(res.status) }, 300);
+      return json(await videoInfo(id), 300);
     }
     if (url.pathname === '/api/room') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetFor, leadSeconds, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
-import { SCENES, KIND_LABEL } from '../src/scenes.mjs';
+import { targetFor, leadSeconds, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, nearestNewYear, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
+import { SCENES } from '../src/scenes.mjs';
 
 const at = (...args) => new Date(...args).getTime();
 
@@ -72,18 +72,32 @@ test('장면 목록의 모양', () => {
     assert.ok(!ids.has(s.id), `겹치는 id ${s.id}`);
     ids.add(s.id);
     assert.match(s.videoId, /^[\w-]{11}$/, s.id);
-    assert.ok(KIND_LABEL[s.kind], `${s.id} 갈래`);
+    assert.doesNotMatch(s.title + (s.work || ''), /[가-힣]/, `${s.id} 이름은 영어, 한국어는 ko 에`);
     assert.ok(s.title && s.moment, `${s.id} 글`);
     assert.ok(Number.isFinite(s.hit) && s.hit > 0, `${s.id} hit`);
     assert.ok((s.from || 0) < s.hit, `${s.id} from 은 hit 보다 앞`);
     assert.ok(['frame', 'audio', 'caption', 'lyric', 'user'].includes(s.measured), `${s.id} 잰 방법`);
-    for (const text of [s.title, s.moment, s.work || '']) assert.doesNotMatch(text, /[\u2014\u00b7\u201c\u201d\u300e\u300f]/, `${s.id} 문장부호`);
+    for (const text of [s.title, s.moment, s.work || '', s.ko?.title || '', s.ko?.work || '']) assert.doesNotMatch(text, /[\u2014\u00b7\u201c\u201d\u300e\u300f]/, `${s.id} 문장부호`);
   }
 });
 
-const NEW_YEAR = Date.UTC(2026, 11, 31, 15); // 한국의 2027년 0시
+const NEW_YEAR = at(2027, 0, 1); // 이 기기 시간대의 0시
 
-test('한국의 새해 자정에 첫 장면의 순간이 온다', () => {
+test('어느 시간대든 자기 자정에 첫 장면이 나온다', () => {
+  const before = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  for (const zone of ['Asia/Seoul', 'America/New_York', 'Europe/London', 'Asia/Kolkata', 'Asia/Kathmandu', 'Pacific/Kiritimati']) {
+    process.env.TZ = zone;
+    const midnight = new Date(2027, 0, 1).getTime();
+    assert.equal(nearestNewYear(midnight - 60000), midnight, zone);
+    assert.equal(nearestNewYear(midnight + 60000), midnight, zone);
+    assert.equal(slotMoment(showSlot(midnight)), midnight, zone);
+    assert.equal(sceneIndex(showSlot(midnight), SCENES.length), 0, zone);
+    assert.equal(showSlot(midnight - SHOW_MS - 20000), null, zone);
+  }
+  process.env.TZ = before;
+});
+
+test('새해 자정에 첫 장면의 순간이 온다', () => {
   const slot = slotAt(NEW_YEAR);
   assert.equal(slotMoment(slot), NEW_YEAR);
   assert.equal(sceneIndex(slot, SCENES.length), 0);

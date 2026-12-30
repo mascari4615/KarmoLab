@@ -17,9 +17,10 @@ export const moveGap = (people) => Math.max(MOVE_GAP_MS, people * MOVE_GAP_EACH_
 /** 다시 들어가 보기까지. 처음 몇 번은 바로, 계속 안 되면 드물게. luck 은 0~1, 한꺼번에 몰리지 않게 흩음 */
 export const retryGap = (tries, luck) => Math.min(RETRY_MAX_MS, 1000 * 2 ** tries) * (0.5 + luck / 2);
 
-/** 방 연결. 끊기면 간격을 늘려 가며 다시 */
+/** 방 연결. 끊기면 간격을 늘려 가며 다시. listed 는 직접 넣은 영상의 방을 열린 방 목록에 보일지 */
 export function joinRoom(key, { onHello, onMoves, onChat, onRefuse, onState }) {
   let ws = null;
+  let listed = false;
   let retry = 0;
   let tries = 0;
   let heard = 0;
@@ -29,7 +30,7 @@ export function joinRoom(key, { onHello, onMoves, onChat, onRefuse, onState }) {
   let timer = 0;
 
   function connect() {
-    const mine = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room?r=${encodeURIComponent(key)}`);
+    const mine = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/room?r=${encodeURIComponent(key)}${listed ? '&list=1' : ''}`);
     ws = mine;
     // 방을 옮긴 뒤 늦게 온 앞 방의 말은 버림
     ws.onopen = () => {
@@ -69,9 +70,10 @@ export function joinRoom(key, { onHello, onMoves, onChat, onRefuse, onState }) {
 
   return {
     /** 다른 방으로 */
-    go(next) {
+    go(next, show = false) {
       const old = ws;
       key = next;
+      listed = show;
       ws = null;
       tries = 0;
       sent = '';
