@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { untilSettled, untilTrue } from './lib/settle.mjs';
@@ -275,6 +275,22 @@ test('대화 버튼은 그날 요약과 원문을 한 패널로, 오류 날은 �
   assert.match(runs, /카톡 가져오기 실패/);
   assert.match(runs, /저장 실패/);
   assert.doesNotMatch(runs, /lane-commit|export 실패/);
+});
+
+test('실패 이름은 첫 원인으로. 뒤에 붙은 파일 이름과 못 한 일에 안 걸림', async () => {
+  const out = path.join(temp, 'bookmark-kakao.mjs');
+  await build({ entryPoints: [path.join(root, 'src/widgets/mydash/bookmark-kakao.ts')], bundle: true, outfile: out, format: 'esm', logLevel: 'silent', loader: { '.css': 'text' } });
+  const { failLabel } = await import(pathToFileURL(out).href);
+  /* data/kakao-daily 에 실제로 쌓인 문구 */
+  for (const [error, label] of [
+    ['내보내기 실패, 반영과 삭제 미실행', '카톡 가져오기 실패'],
+    ['lane-commit 실패 2: [lane-commit] 경로가 디스크에도 HEAD 에도 없다: kakao-bookmarks.md', '저장 실패'],
+    ['lane-commit 실패 4', '저장 실패'],
+    ['저장소 반영 확인 실패, 삭제 미실행', '저장 실패'],
+    ['작업 폴더 생성 실패', '준비 실패'],
+    ['디스크 여유 1.3 GB 부족, 내보내기 미실행', '디스크 부족'],
+    ['extract 실패', '실행 실패'],
+  ]) assert.equal(failLabel(error), label, error);
 });
 
 test('읽기 실패한 날은 글자 한 줄과 다시 읽기 버튼 하나', async (t) => {
