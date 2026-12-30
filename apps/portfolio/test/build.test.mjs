@@ -5,7 +5,7 @@ import { publicData, render, timelineMarks } from '../scripts/build.mjs';
 
 const work = (id, extra = {}) => ({ id, name: id, tier: 'more', category: '게임', year: '2024', period: '', summary: '', links: [], ...extra });
 const sample = () => ({
-  glossary: { 줄임: '줄임말 풀이' },
+  glossary: { '줄임': '줄임말 풀이' },
   profile: { name: '이름', nick: '별명', handles: 'One / Two', line: '한 줄 소개', intro: '', field: '분야', tech: '기술', email: 'a@example.com', avatar: 'https://example.com/a.png', links: [['GitHub', 'https://example.com/g']], accounts: [{ name: '계정', url: 'https://example.com/x' }, { name: '이름만', handle: 'id' }] },
   history: [{ name: '회사', kind: 'work', time: '2024 ~', points: [{ text: '공개 줄', sub: [] }, { text: '비밀 줄', sub: ['비밀 아래 줄'], private: true }] }],
   works: [
