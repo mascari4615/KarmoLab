@@ -111,8 +111,6 @@
     "audit:wait":  0,
     "audit:wf-prereq":  0,
     "audit:widget-raf":  0,
-    "audit:works":  0,
-    "smoke:about":  6,
     "smoke:arcadekeys":  36,
     "smoke:arcadeletter":  7,
     "smoke:arcadeteams":  24,
@@ -274,7 +272,6 @@
     "test:when":  0,
     "test:widgets-alive":  26,
     "test:window-opacity":  10,
-    "test:works":  0,
     "test:worldbook:unknown":  4,
     "test:xmlfmt":  0
 }

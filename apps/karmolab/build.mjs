@@ -178,8 +178,6 @@ if (!entryPoints.includes('src/widgets-lazy-meta.ts')) entryPoints.push('src/wid
  *   (`scripts/lib/blog-shell.mjs`) 라서 HTML 훑기에 안 잡힌다. 안 지으면 blog 장의
  *   밝기 버튼과 답글이 404 로 죽는다 (change.site-split). */
 if (!entryPoints.includes('src/blog-app.ts')) entryPoints.push('src/blog-app.ts');
-/* `src/about-page.ts` 도 같은 이유. blog `/about/` 을 그리는 번들 (2026-09-23) */
-if (!entryPoints.includes('src/about-page.ts')) entryPoints.push('src/about-page.ts');
 /* `src/dash-calendar.ts` 도 화면에 안 적혀 있음. 부르는 곳이 dash 번들 안 (`planner/calendar-loader.ts`), 플래너를 열 때만 (2026-10-07) */
 if (!entryPoints.includes('src/dash-calendar.ts')) entryPoints.push('src/dash-calendar.ts');
 /* 카드 본문 편집기도 dash 번들 안 (`mydash/card-body.ts`) 에서만 부름 */

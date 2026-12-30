@@ -4,7 +4,7 @@
  *
  * 셋은 한 폴더 (`apps/karmolab/src/`), 빌드도 하나. 폴더 분리 대신 경계 측정
  *   dash  진입 `dash-app.ts` 에서 import 로 닿는 파일은 dash 자리 또는 공용 `lib/` 만
- *   blog  진입 `blog-app.ts`, `about-page.ts` 에서 닿는 파일은 blog 자리 또는 `lib/` 만
+ *   blog  진입 `blog-app.ts` 에서 닿는 파일은 blog 자리 또는 `lib/` 만
  *   lab   나머지 파일의 dash, blog 자리 import 금지
  * 닿은 파일에 lab 셸 전역 (`Toolbox`, `Mdd`) 이 나오면 그것도 넘은 것
  *
@@ -20,7 +20,7 @@ const SRC = path.join(APP, 'src');
 
 const SITES = {
   dash: { entries: ['dash-app.ts', 'dash-calendar.ts', 'dash-editor.ts', 'dash-journal.ts'], own: ['dash-app.ts', 'dash-calendar.ts', 'dash-editor.ts', 'dash-journal.ts', 'widgets/mydash/', 'widgets/planner/'] },
-  blog: { entries: ['blog-app.ts', 'about-page.ts'], own: ['blog-app.ts', 'blog-comments.ts', 'about-page.ts', 'widgets/about/'] },
+  blog: { entries: ['blog-app.ts'], own: ['blog-app.ts', 'blog-comments.ts'] },
 };
 const SHARED = ['lib/'];
 
