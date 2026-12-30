@@ -76,6 +76,12 @@ describe('다른 경우', () => {
     assert.equal(cellOf(list, '벨트', '제논').ok, true);
     assert.equal(cellOf(list, '벨트', '제논').flame, null);
   });
+  it('별 한계가 목표보다 낮은 장비는 갈아 낄 것부터, 지금 옵션은 안 쳐 줌', () => {
+    const eye = cellOf(without('눈장식', item('눈장식', '아쿠아틱 레터 눈장식', 100, 8, U15, HALF)), '눈장식');
+    assert.deepEqual([eye.need, eye.pot![1], eye.add![1], eye.ok], ['파풀라투스 마크', false, false, false]);
+    assert.equal(cellOf(without('벨트', item('벨트', '골든 클로버 벨트', 140, 15, U15, HALF)), '벨트').need, '');
+    assert.equal(cellOf(without('얼굴장식'), '얼굴장식').need, '트와일라이트 마크');
+  });
   it('빈 장비와 한벌옷', () => {
     const none = gearGoal(gear([]), '');
     assert.deepEqual([none.done, none.step, none.cells.length], [0, 1, 22]);

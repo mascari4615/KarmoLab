@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'css');
 /** 일부러 다른 파일에서 덧칠하는 것. 새로 겹치면 여기 넣지 말고 이름을 바꿀 것 */
-const SHARED = new Set(['room-head', 'room-foot', 'ob-games', 'ob-av', 'c-who', 'h-sec']);
+const SHARED = new Set(['room-head', 'room-foot', 'ob-games', 'ob-av', 'h-sec']);
 
 it('접두 있는 클래스는 한 파일에서만 정함', () => {
   const own = new Map<string, Set<string>>();

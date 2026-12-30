@@ -84,7 +84,7 @@ describe('표의 값', () => {
 it('안쪽 쪽들: 표마다 주소 하나, 탭은 「챌섭」, 내용은 표', () => {
   core.state.room = { code: 'abcdefghij', members: [], canEdit: false };
   const heads: Record<string, string[]> = {
-    guide: ['레벨마다 할 일'], step: ['장비 맞추는 순서'], final: ['그마 최소 세팅', '장신구 기준'], spend: ['이벤트 재화 쓰는 곳', '돈 쓰는 원칙'], todo: ['매일', '매주'], date: ['날짜', '조심'],
+    guide: ['레벨 구간마다 사냥터', '레벨마다 받는 장비'], step: ['장비 맞추는 순서', '장신구 기준'], goal: ['목표 티어', '주차별 점수'], final: ['그마 최소 세팅', '장신구 기준'], spend: ['이벤트 재화 쓰는 곳', '돈 쓰는 원칙'], todo: ['매일', '매주'], date: ['날짜', '조심'],
     wear: ['부위마다 갈아탈 장비'], acc: ['보스 장신구'], dawn: ['여명, 칠흑, 광휘'], armor: ['무기와 방어구'], etc: ['하트, 반지, 그 밖'],
     loot: ['티어 보상'], grow: ['키우면서 받는 것'], coin: ['챌린저스 상점, 일반 코인'], adv: ['챌린저스 상점, 상급 코인'], trade: ['교역 주화 상점'], sheriff: ['보안관 뱃지 상점, 브론즈', '보안관 뱃지 상점, 실버', '보안관 뱃지 상점, 골드'],
     piece: ['솔 에르다 조각'], pass: ['유료 패스'], leap: ['월드 리프'], meso: ['한 주 보스 수입'], earn: ['메소 버는 길'], cost: ['메소 드는 값'], first: ['보스 첫 격파'], weekly: ['보스 매주'],
@@ -93,7 +93,7 @@ it('안쪽 쪽들: 표마다 주소 하나, 탭은 「챌섭」, 내용은 표',
   assert.equal(new Set(ids).size, ids.length);
   // 다른 메이플 쪽과 주소가 안 겹침 (「챌섭」 탭의 주소만 같음)
   assert.deepEqual(all.PAGES.maple.map(([k]: string[]) => k).filter((k: string) => ids.includes(k)), ['guide']);
-  assert.deepEqual(ids.filter((k: string) => !heads[k]), ['goal', 'mates', 'parts', 'left']);
+  assert.deepEqual(ids.filter((k: string) => !heads[k]), ['mates', 'parts', 'left']);
   for (const page of ids) {
     location.hash = `#abcdefghij/g/maple/all/${page}`;
     assert.equal(core.allView(), page);
@@ -107,7 +107,10 @@ it('안쪽 쪽들: 표마다 주소 하나, 탭은 「챌섭」, 내용은 표',
       const n = (body!.match(/<th scope="col"/g) ?? []).length;
       assert.ok(n <= 4, `${page}: 칸 ${n}`);
       // 줄마다 칸 수가 머리와 같음
-      for (const [, tr] of body!.matchAll(/<tr>(.*?)<\/tr>/gs)) assert.equal((tr!.match(/<t[hd][ >]/g) ?? []).length, n);
+      for (const [, tr] of body!.matchAll(/<tr>(.*?)<\/tr>/gs)) {
+        const span = [...tr!.matchAll(/colspan="(\d)"/g)].reduce((s, x) => s + Number(x[1]) - 1, 0);
+        assert.equal((tr!.match(/<t[hd][ >]/g) ?? []).length + span, n, page);
+      }
     }
   }
 });
@@ -117,9 +120,10 @@ it('표에 값이 빠짐없이: 보스, 상점, 세트, 레벨', () => {
   const rows = (html: string) => (html.match(/<th scope="row"/g) ?? []).length;
   assert.equal(rows(page('first')), items.BOSS.length);
   assert.equal(rows(page('weekly')), items.BOSS.length - 1); // 노말 메이린은 매주 받는 것이 없음
+  for (const v of Object.values(items.POUCH)) assert.ok(page('weekly').includes(`<b>${v}억</b><small>주머니`) && page('earn').includes(`${v}억`));
   assert.equal(['coin', 'adv', 'trade', 'sheriff'].reduce((s, k) => s + rows(page(k)), 0), items.SHOPS.reduce((s: number, x: any[]) => s + x[3].length, 0));
   assert.equal(['acc', 'dawn', 'armor', 'etc'].reduce((s, k) => s + rows(page(k)), 0), items.SETS.reduce((s: number, x: any[]) => s + x[2].length, 0));
-  for (const [, , boss, , gear] of items.LEVELS) assert.ok(page('guide').includes(gear) && page('guide').includes(boss));
+  for (const [, boss, , gear] of items.LEVELS) assert.ok(page('guide').includes(gear) && page('guide').includes(boss));
 });
 
 describe('친구 장비', () => {
@@ -130,6 +134,7 @@ describe('친구 장비', () => {
     assert.equal(friends.left(cell({})).join(', '), '18성, 윗잠 유니크 15%, 에디 1.5줄');
     assert.equal(friends.left(cell({ k: '무기', star: [22, 0], pot: ['', true], need: '제네시스 해방' })).join(', '), '제네시스 해방, 에디 레전드리 공/마 12%');
     assert.equal(friends.left(cell({ k: '모자', star: [21, 22], pot: null, add: null })).join(', '), '22성');
+    assert.equal(friends.left(cell({ name: null, need: '데이브레이크 펜던트' })).join(', '), '데이브레이크 펜던트');
     assert.equal(friends.left(cell({ name: null })).join(', '), '장비 없음');
     assert.deepEqual([0, 1.1e8, 1.6e8].map((p) => friends.nextPower(p)?.[1]), ['이지 대적자', '하드 세렌', undefined]);
   });
@@ -144,6 +149,8 @@ describe('친구 장비', () => {
     const parts = friends.partsTable(list), left = friends.leftTable(list, 0, { me: 'a' });
     assert.match(parts, /<span>18성<\/span><span>윗잠 유니크 15%<\/span><span>에디 1\.5줄<\/span>/);
     assert.match(parts, /aria-label="맞춤"/);
+    // 남은 것 표에서 빈 칸이 「없음」 으로 읽히면 다 맞춘 것처럼 보임
+    assert.match(friends.partsTable([who('e', '마', '챌린저스', goal(1, [cell({ name: null, need: '파풀라투스 마크' })]))]), /파풀라투스 마크/);
     assert.match(left, /18성, 윗잠 유니크 15%, 에디 1\.5줄/);
     for (const x of [html, parts, left]) assert.doesNotMatch(x, /본섭|<b>가<|undefined|null|NaN/);
   });

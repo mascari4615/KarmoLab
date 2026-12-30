@@ -19,7 +19,7 @@ export interface GoalCell {
   add: [string, boolean] | null;
   /** 추가옵션 급 (영상 계산: 주스탯 1, 올스탯 1% 10, 공 1 3). 모르면 null */
   flame: number | null;
-  /** 이름 때문에 안 되는 까닭 (해방 전 무기, 다른 하트) */
+  /** 바꿔 껴야 할 것 (해방 전 무기, 다른 하트, 별 한계가 목표보다 낮은 장비, 빈 칸) */
   need: string;
   ok: boolean;
 }
@@ -63,8 +63,11 @@ const HEART = /^(플라즈마 하트|컴플리트 언더컨트롤|블랙 하트)
 const FREED = /^(제네시스|데스티니) /;
 const ARMOR = ['모자', '상의', '하의', '신발', '장갑', '망토', '어깨장식'];
 
+/** 착용 레벨마다 스타포스 한계 */
+const starCap = (lv: number) => (lv < 95 ? 5 : lv < 108 ? 8 : lv < 118 ? 10 : lv < 128 ? 15 : lv < 138 ? 20 : 30);
+
 type Check = (s: Sums, it: NormItem) => boolean;
-interface Want { star?: number; grade?: Grade; pot?: Check; addGrade?: Grade; add?: Check; name?: [RegExp, string]; weapon?: boolean }
+interface Want { star?: number; grade?: Grade; pot?: Check; addGrade?: Grade; add?: Check; name?: [RegExp, string]; weapon?: boolean; get?: string }
 
 export function gearGoal(e: NormEquipment, d: string): GearGoal {
   const items = Object.values(e.current), at = new Map(items.map((it) => [it.slot, it])), job = inferJob(e.cls, items), one = single(job);
@@ -73,15 +76,17 @@ export function gearGoal(e: NormEquipment, d: string): GearGoal {
     return (it.flame[job.main[0]!.toLowerCase()] ?? 0) + (it.flame.all_stat ?? 0) * 10 + (it.flame[job.atk === 'MATT' ? 'magic_power' : 'attack_power'] ?? 0) * 3;
   };
   const cell = (k: string, it: NormItem | undefined, w: Want): GoalCell => {
-    if (!it) return { k, name: null, star: [0, w.star ?? 0], grade: null, pot: null, addGrade: null, add: null, flame: null, need: '', ok: false };
+    if (!it) return { k, name: null, star: [0, w.star ?? 0], grade: null, pot: null, addGrade: null, add: null, flame: null, need: w.get ?? w.name?.[1] ?? '', ok: false };
     const p = sums(it.pot, job), a = sums(it.add, job), weapon = Boolean(w.weapon);
     // 주스탯이 하나가 아닌 직업은 % 를 못 견주므로 등급과 유효 두 줄
     const potOk = !w.pot || (atLeast(it.potGrade, w.grade ?? '레어') && (one || weapon ? w.pot(p, it) : p.good >= 2));
     const addOk = !w.add || (atLeast(it.addGrade, w.addGrade ?? '레어') && (one || weapon ? w.add(a, it) : a.good >= 2));
-    const need = w.name && !w.name[0].test(it.name) ? w.name[1] : '', starOk = it.star >= (w.star ?? 0);
+    // 별 한계가 목표보다 낮으면 갈아야 하고, 지금 옵션은 새 장비로 안 옮겨 감
+    const low = Boolean(w.get && starCap(it.level) < (w.star ?? 0));
+    const need = low ? w.get! : w.name && !w.name[0].test(it.name) ? w.name[1] : '', starOk = it.star >= (w.star ?? 0);
     return {
       k, name: it.name, star: [it.star, w.star ?? 0],
-      grade: it.potGrade, pot: w.pot ? [text(p, job, weapon), potOk] : null, addGrade: it.addGrade, add: w.add ? [text(a, job, weapon), addOk] : null,
+      grade: it.potGrade, pot: w.pot ? [text(p, job, weapon), potOk && !low] : null, addGrade: it.addGrade, add: w.add ? [text(a, job, weapon), addOk && !low] : null,
       flame: weapon ? null : flameOf(it), need, ok: starOk && potOk && addOk && !need,
     };
   };
@@ -98,14 +103,14 @@ export function gearGoal(e: NormEquipment, d: string): GearGoal {
   const armor = ARMOR.filter((k) => k !== '하의' || at.has(k) || at.get('상의')?.part !== '한벌옷');
 
   const weapon = cell('무기', at.get('무기'), { weapon: true, name: [FREED, '제네시스 해방'], grade: '레전드리', pot: (s) => s.good >= 2, addGrade: '레전드리', add: (s) => s.atkPct >= 12 });
-  const sub = cell('보조무기', at.get('보조무기'), { weapon: true, grade: '유니크', pot: (s) => s.good >= 3, addGrade: '에픽', add: (s) => s.atkPct >= 6 });
-  const emblem = cell('엠블렘', at.get('엠블렘'), { weapon: true, grade: '유니크', pot: (s) => s.atkPct >= 15, addGrade: '에픽', add: (s) => s.atkPct >= 9 });
-  const wear = armor.map((k) => cell(k, at.get(k), { star: 22 }));
-  const face = cell('얼굴장식', at.get('얼굴장식'), acc), eye = cell('눈장식', at.get('눈장식'), acc), ear = cell('귀고리', at.get('귀고리'), acc), belt = cell('벨트', at.get('벨트'), acc);
-  const domi = cell('펜던트 1', pendants[0], acc), daybreak = cell('펜던트 2', pendants[1], acc), band = cell('반지', plain[0], acc);
-  const eventCells = [0, 1].map((i) => cell(`이벤트 링 ${i + 1}`, events[i], ring));
+  const sub = cell('보조무기', at.get('보조무기'), { get: '교환 가능한 보조무기', weapon: true, grade: '유니크', pot: (s) => s.good >= 3, addGrade: '에픽', add: (s) => s.atkPct >= 6 });
+  const emblem = cell('엠블렘', at.get('엠블렘'), { get: '직업 골드 엠블렘', weapon: true, grade: '유니크', pot: (s) => s.atkPct >= 15, addGrade: '에픽', add: (s) => s.atkPct >= 9 });
+  const wear = armor.map((k) => cell(k, at.get(k), { star: 22, get: `도전자의 ${k}` }));
+  const face = cell('얼굴장식', at.get('얼굴장식'), { ...acc, get: '트와일라이트 마크' }), eye = cell('눈장식', at.get('눈장식'), { ...acc, get: '파풀라투스 마크' }), ear = cell('귀고리', at.get('귀고리'), { ...acc, get: '에스텔라 이어링' }), belt = cell('벨트', at.get('벨트'), { ...acc, get: '분노한 자쿰의 벨트' });
+  const domi = cell('펜던트 1', pendants[0], { ...acc, get: '도미네이터 펜던트' }), daybreak = cell('펜던트 2', pendants[1], { ...acc, get: '데이브레이크 펜던트' }), band = cell('반지', plain[0], { ...acc, get: '여명의 가디언 엔젤 링' });
+  const eventCells = [0, 1].map((i) => cell(`이벤트 링 ${i + 1}`, events[i], { ...ring, get: '이벤트 링' }));
   const heart = cell('하트', at.get('기계 심장'), { ...acc, grade: '레전드리', pot: (s) => s.main >= 18, name: [HEART, '플라즈마 하트'] });
-  const special = cell('특수 반지', skill, {}), pocket = cell('포켓', at.get('포켓 아이템'), {});
+  const special = cell('특수 반지', skill, { get: '챌린저스 리스트레인트 링' }), pocket = cell('포켓', at.get('포켓 아이템'), { get: '핑크빛 성배' });
   const cells = [weapon, sub, emblem, ...wear, face, eye, ear, belt, domi, daybreak, band, ...eventCells, heart, { ...special, ok: Boolean(special.name) }, { ...pocket, ok: (at.get('포켓 아이템')?.level ?? 0) >= 140 }];
 
   // 영상 순서. 처음 맞출 때의 낮은 기준은 단계마다 따로
