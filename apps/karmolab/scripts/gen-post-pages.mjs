@@ -19,8 +19,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMarked, loadMarkdownLib } from './lib/markdown-node.mjs';
 import { postBody, postHead, notFoundBody, feedXml, applyCdn } from './lib/post-page.mjs';
-import { parseWorksYml, buildWorks } from './lib/works-list.mjs';
-import { parseMinorWorks } from './lib/works-minor.mjs';
 import { loadShell, shellCommon, asStaticPage, esc as shellEsc } from './lib/shell-page.mjs';
 import { blogPage } from './lib/blog-shell.mjs';
 
@@ -54,19 +52,6 @@ function parsePost(file) {
                   .filter(Boolean)
             : [];
     const unquote = (raw) => (raw ?? '').replace(/^"(.*)"$/s, (_w, inner) => JSON.parse(`"${inner}"`)).trim();
-    /* `work:` 한 단 아래는 **작업물 메타**다 (change.blog-surfaces-as-widgets ②).
-       예전에는 이 값들이 `_data/works.yml` 에만 있어, 글을 고칠 때 따로 있는 그 파일을 같이
-       고쳐야 했다. 그래서 제목, 날짜가 두 곳에서 어긋났다. 이제 글이 제 메타를 든다. */
-    const work = (() => {
-        const block = /^work:\n((?:[ ]{2}.*\n?)+)/m.exec(m[1] + '\n');
-        if (!block) return null;
-        const out = {};
-        for (const line of block[1].split('\n')) {
-            const kv = /^\s{2}([a-z]+):\s*(.*)$/.exec(line);
-            if (kv) out[kv[1]] = kv[2].trim();
-        }
-        return out;
-    })();
     const slugMatch = /^\d{4}-\d{2}-\d{2}-(.+)\.md$/.exec(path.basename(file));
     if (!slugMatch) return null; // 규약 밖 파일명은 converter 리포트가 이미 안다
     return {
@@ -82,13 +67,6 @@ function parsePost(file) {
         hidden: head.hidden === 'true',
         /* 어느 게시판에 설 글인가 (change.post-boards). `info` 아니면 `me` */
         board: unquote(head.board) === 'info' ? 'info' : 'me',
-        work: work && {
-            field: unquote(work.field) || null,
-            org: unquote(work.org) || null,
-            roles: list(work.role),
-            platform: unquote(work.platform) || null,
-            period: unquote(work.period) || null,
-        },
         body: text.slice(m[0].length),
     };
 }
@@ -357,149 +335,6 @@ fs.writeFileSync(path.join(OUT, 'feed.xml'), feedXml(index));
     fs.mkdirSync(path.dirname(graphDest), { recursive: true });
     fs.writeFileSync(graphDest, JSON.stringify(graph));
     console.log(`[gen-post-pages] 글 그래프. 마디 ${graph.nodes.length}, 간선 ${links.length}`);
-}
-
-/** 소개 장의 색인용 작업물 목록 */
-let worksSeo = '';
-let worksLastmod = null;
-
-// 작업물. 전시 목록 정본 = apps/blog/_data/works.yml (큐레이션 순서 그대로, change.blog-finish ③).
-// 읽는 규칙, 흘린 이력 = scripts/lib/works-list.mjs. hidden 글도 목록에 있으면 의도된 전시다.
-// 그리는 쪽: `src/widgets/about/projects.ts`, 소개 장(/about/) 안의 한 절 (2026-09-08 사용자 결정.
-// 옛 `/works/` 장 삭제, 리다이렉트 없음). 여기서는 그 보기가 읽을 원료(data/works.json)만 생성
-{
-    const worksSrc = path.join(APP_ROOT, '..', 'blog', '_data', 'works.yml');
-    if (fs.existsSync(worksSrc)) {
-        const bySlug = new Map(posts.map((p) => [p.slug, p]));
-        const entries = parseWorksYml(fs.readFileSync(worksSrc, 'utf8'));
-        const { works, skipped } = buildWorks(entries, bySlug);
-        worksLastmod = works.length ? posts.filter((p) => works.some((w) => w.slug === p.slug)).map((p) => p.lastmod ?? p.date).sort().at(-1) : null;
-
-        /* 항목 하나를 **카드감**으로 다듬는다.
-         *
-         * ① 사진 주소에 CDN 을 입히는 것은 여기까지다. 위젯은 받은 주소를 그대로 건다.
-         * ② 때는 **글의 date** 를 정본으로 쓴다. 옛 `works.yml` 의 `date:` 는 `2411~` , 
-         *    `2311, 2411.`, `Last Update : 250511.` 처럼 사람이 적은 대로라 정렬도 묶음도
-         *    안 됐다(실측: 46건 중 형식이 다섯 가지). 기간은 글의 `work.period` 가 든다.
-         * ③ 제목의 `VRChat - ` 접두는 뗀다. 플랫폼은 배지가 말한다. 제목 자체(색인)는 안 건드린다.
-         * ④ 소속, 역할, 플랫폼 = 글 frontmatter 의 `work:` (없으면 빈 값으로 두고 검사가 센다).
-         */
-        const rows = works.map((w) => {
-            const post = w.slug ? bySlug.get(w.slug) : null;
-            /* 글이 있으면 글의 `work:` 가 정본, 없으면(바깥 링크) `works.yml` 항목 자신이 정본. */
-            const meta = post?.work ?? { field: w.field, org: w.org, roles: w.role ?? [], platform: w.platform, period: w.period };
-            const period = meta.period || null;
-            const at = period ? period.split('~')[0].trim() : (post?.date ?? w.date ?? '').slice(0, 7);
-            return {
-                ...w,
-                title: w.title.replace(/^VRChat\s*-\s*/, ''),
-                image: w.image ? (w.image.startsWith('/') ? `${CDN}${w.image}` : w.image) : '',
-                at, // YYYY-MM. 정렬, 연도 묶음은 이 값 하나로 한다
-                period,
-                ongoing: period ? period.trim().endsWith('~') : false,
-                field: meta.field || '',
-                org: meta.org || '',
-                roles: meta.roles ?? [],
-                platform: meta.platform || ''
-            };
-        });
-        /* 소품. 따로 글을 안 쓴 참여작. 정본은 그 목록 글 하나이고, 여기서 자료로 읽는다.
-           카드 한 장 뒤에 27건이 숨어 있던 것을 작업물 장이 직접 펴게 하는 자리다. */
-        const minorPost = posts.find((p) => p.slug === 'works');
-        const minor = minorPost ? parseMinorWorks(minorPost.body) : [];
-        fs.writeFileSync(
-            path.join(APP_ROOT, 'data', 'works.json'),
-            JSON.stringify({ works: rows, minor }, null, 1)
-        );
-
-        /* 색인용 텍스트. 작업물 절은 스크립트가 그리므로, 카드에 적힌 말이 첫 HTML 에 하나도
-           없으면 검색엔진에는 빈 절이 된다. 제목, 연도, 설명만 소개 장의 SEO 자리에 같이 남긴다. */
-        worksSeo =
-            `<section class="tool-seo"><h2>작업물 ${rows.length}건</h2><ul>` +
-            rows
-                .map(
-                    (w) =>
-                        `<li><a href="${shellEsc(w.url)}">${shellEsc(w.title)}</a>` +
-                        `${w.at ? ` <span>${shellEsc(w.period ?? w.at)}</span>` : ''}` +
-                        `${w.field ? `, ${shellEsc(w.field)}` : ''}` +
-                        `${w.org ? ` (${shellEsc(w.org)})` : ''}` +
-                        `${w.roles.length ? `, ${shellEsc(w.roles.join(', '))}` : ''}` +
-                        `${w.description ? `. ${shellEsc(w.description)}` : ''}</li>`
-                )
-                .join('') +
-            '</ul>' +
-            (minor.length
-                ? `<h2>그 외 참여 ${minor.length}건</h2><ul>` +
-                  minor
-                      .map(
-                          (m) =>
-                              `<li>${shellEsc(m.title)}` +
-                              `${m.when ? ` <span>${shellEsc(m.when)}</span>` : ''}` +
-                              `${m.client ? `, ${shellEsc(m.client)}` : ''}` +
-                              `${m.role ? `, ${shellEsc(m.role)}` : ''}</li>`
-                      )
-                      .join('') +
-                  '</ul>'
-                : '') +
-            '</section>';
-
-        console.log(
-            `[gen-post-pages] 작업물 ${works.length}건 / 정본 ${entries.length}건, 소품 ${minor.length}건` +
-                `${skipped.length ? ` (카드 못 만든 것 ${skipped.length}: ${skipped.join(' ')})` : ''}`
-        );
-    }
-}
-
-
-// 소개. 원문 = content/about.md (Chirpy _tabs/about.md 승계본, git 추적).
-// 그리는 쪽은 src/widgets/about/about.ts. 소개 절과 부팅 장 생성
-const aboutSrc = path.join(APP_ROOT, 'content', 'about.md');
-if (fs.existsSync(aboutSrc)) {
-    const raw = fs.readFileSync(aboutSrc, 'utf8');
-    const m = /^---\n([\s\S]*?)\n---\n?/.exec(raw);
-    const lastmod = m ? (/last_modified_at:\s*(\S+)/.exec(m[1])?.[1] ?? null) : null;
-    // 소개 원문은 h2 단위의 절. 첫 절은 링크, 나머지는 경력과 활동
-    const md = m ? raw.slice(m[0].length) : raw;
-    const chunks = md.split(/^## /m);
-    const intro = applyCdn(renderMarkdown(chunks.shift(), { trust: 'self', marked }));
-    const sections = chunks.map((chunk) => {
-        const newline = chunk.indexOf('\n');
-        return {
-            title: chunk.slice(0, newline).trim(),
-            html: applyCdn(renderMarkdown(chunk.slice(newline + 1), { trust: 'self', marked }))
-        };
-    });
-    const body = applyCdn(renderMarkdown(md, { trust: 'self', marked }));
-    /* 조각은 **JSON 으로** 싣는다. `data/*.html` 을 두면 화면 검사(csp-meta 등)가 이것을
-       한 장의 화면으로 오해한다. 머리말이 없는 본문 조각이라 그 검사가 맞을 수 없다. */
-    fs.writeFileSync(path.join(APP_ROOT, 'data', 'about.json'), JSON.stringify({ intro, sections }));
-    fs.mkdirSync(path.join(OUT, 'about'), { recursive: true });
-    /* 소개는 blog 소속 (2026-09-23 사용자 결정). KarmoLab 셸 없이 blog 바탕
-       - 본문 렌더본 먼저, `about-page.js` 가 그림과 대표작 화면으로 교체
-       - 스크립트 없는 브라우저와 검색엔진용 글 보존 */
-    const aboutDesc = '카모뜨린 KarmoDDrine. 유니티 게임 개발, VRChat 콘텐츠 제작';
-    const aboutLd = {
-        '@context': 'https://schema.org',
-        '@type': 'AboutPage',
-        name: '소개',
-        description: aboutDesc,
-        url: `${SITE}/about/`,
-        inLanguage: 'ko-KR',
-        isPartOf: { '@type': 'WebSite', name: 'Blog', url: `${SITE}/` },
-    };
-    fs.writeFileSync(
-        path.join(OUT, 'about', 'index.html'),
-        blogPage({
-            title: '소개 | Blog',
-            description: aboutDesc,
-            permalink: '/about/',
-            lastModified: [lastmod, worksLastmod].filter(Boolean).sort().at(-1) ?? new Date().toISOString(),
-            bodyClass: 'b-about',
-            /* 큰제목은 한 장에 하나여야 하므로 본문 h1 은 낮춰 싣는다 (KL-089) */
-            bodyHtml: `<div id="about-root"><h1>소개</h1><section class="tool-seo">${body.replace(/<(\/?)h1(\s|>)/g, '<$1h2$2')}</section>${worksSeo}</div>`,
-            head: `<link rel="canonical" href="${SITE}/about/">\n<script type="application/ld+json">${JSON.stringify(aboutLd).replace(/</g, '\\u003c')}</script>\n<script src="/apps/karmolab/js/about-page.js" defer></script>`,
-        })
-    );
 }
 
 /* 무게 계약이 바뀌었다 (change.board-unify ②). 경량 셸(≤2)에서 앱 셸로 옮겼으므로

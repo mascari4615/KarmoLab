@@ -246,22 +246,6 @@
       ]
     },
     {
-      "name": "smoke:about",
-      "watch": [
-        "src/widgets/about/**",
-        "content/about.md",
-        "data/about-presentation.json",
-        "data/works.json",
-        "assets/about/**",
-        "scripts/gen-post-pages.mjs",
-        "scripts/smoke-about.mjs",
-        "src/widgets-lazy-meta.ts",
-        "i18n/*/about.json",
-        "i18n/*/works.json",
-        "index.html"
-      ]
-    },
-    {
       "name": "test:markdown",
       "watch": [
         "src/lib/markdown/**",
@@ -778,24 +762,6 @@
         "src/lib/site-base.ts",
         "src/toolbox.ts",
         "build.mjs"
-      ]
-    },
-    {
-      "name": "test:works",
-      "watch": [
-        "scripts/test-works-list.mjs",
-        "scripts/lib/works-list.mjs",
-        "scripts/gen-post-pages.mjs",
-        "../../apps/blog/_data/works.yml"
-      ]
-    },
-    {
-      "name": "audit:works",
-      "watch": [
-        "scripts/audit-works.mjs",
-        "scripts/lib/works-minor.mjs",
-        "scripts/gen-post-pages.mjs",
-        "../../apps/blog/_data/works.yml"
       ]
     },
     {

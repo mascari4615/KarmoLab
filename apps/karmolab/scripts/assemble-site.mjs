@@ -34,7 +34,7 @@ const OUT = argOf('--out', path.join(SITE_SRC, '_site'));
 const BASE_URL = 'https://blog.mascari4615.com';
 const FOCUS_MIN_SEO_CHARS = 700;
 
-/** 조립에 안 실리는 것. 소스 관리 파일. (Jekyll exclude 의 후계. _data = works.yml 등 원료) */
+/** 조립에 안 실리는 것. 소스 관리 파일. (Jekyll exclude 의 후계) */
 const SKIP = /^(_site|\.git|\.jekyll-cache|node_modules|_data|_plugins|_config\.yml|Gemfile|README|LICENSE)|\.gemspec$/;
 
 // ---------------------------------------------------------------- ① + ③ 걷고 놓기

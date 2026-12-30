@@ -45,7 +45,7 @@ export function blogUrl(): string {
     return onSplitHost() ? HOSTS.blog + '/posts/' : '/posts/';
 }
 
-/** 소개 주소. 소개는 blog 소속 (2026-09-23 사용자 결정 "About 페이지 블로그로") */
+/** 소개 주소. 소개와 포트폴리오는 한 장 (`apps/portfolio`), 옛 `/about/` 은 그리로 301 */
 export function aboutUrl(): string {
-    return onSplitHost() && hostKind() !== 'blog' ? HOSTS.blog + '/about/' : '/about/';
+    return `https://portfolio.${DOMAIN}/`;
 }

@@ -4,7 +4,7 @@
  * 왜: Pages 한 채는 뿌리가 하나. 주소마다 첫 화면이 다르려면 배포도 그만큼
  *
  * 무엇을 하나
- *   dist/lab   사이트 전부에서 글 (`posts/`, `about/`, `feed.xml`) 과 `dash/` 를 뺀 것. 뿌리는 KarmoLab 셸
+ *   dist/lab   사이트 전부에서 글 (`posts/`, `feed.xml`) 과 `dash/` 를 뺀 것. 뿌리는 KarmoLab 셸
  *   dist/blog  글 장과 그 장들이 부르는 자산만. 뿌리는 글 목록
  *   dist/dash  대시보드 장과 그 장이 부르는 자산만. 뿌리는 대시보드 front
  * 자산 고르기는 `lib/site-closure.mjs`. 남의 주소는 `_redirects` 로 주인에게 301
@@ -31,13 +31,13 @@ const HOST = {
   dash: 'https://dash.mascari4615.com',
 };
 
-/** blog 가 제 것으로 갖는 자리 (뿌리 기준). 소개는 blog 소속 (2026-09-23) */
-const BLOG_OWN = ['posts', 'about', 'feed.xml'];
+/** blog 가 제 것으로 갖는 자리 (뿌리 기준) */
+const BLOG_OWN = ['posts', 'feed.xml'];
+/** 옛 소개 주소. 셋 다 포트폴리오로 (`apps/portfolio`) */
+const ABOUT_MOVED = ['/about/*', '/about'].map((from) => `${from} https://portfolio.mascari4615.com/ 301`);
 /** 검색엔진 소유 확인 파일과 공용 머리 파일. blog 가 원래 받던 것 */
 const BLOG_MISC = ['favicon.ico', 'robots.txt', 'sitemap.xml', 'sitemap-root.xml', 'BingSiteAuth.xml',
   'google60bc79db990fe5c1.html', 'naver168462012081b99da50f415e1c397edd.html', 'c5e898af83d2834954623defca543f69.txt'];
-/** 소개 화면이 이름을 조립해 읽는 자료 (`widgets/about/`). 글자로 안 드러나 따라가기가 못 찾는다 */
-const ABOUT_DATA = ['about', 'works', 'about-presentation'].map((n) => `apps/karmolab/data/${n}.json`);
 /** 파일 여럿이 같이 쓰는 자산 자리. 사이트마다 부르는 파일만 담고, 넘김 규칙은 안 건다 */
 const SHARED = new Set(['apps', 'assets']);
 
@@ -48,14 +48,14 @@ const SHARED = new Set(['apps', 'assets']);
  */
 const APPS = [
   { id: 'lab', root: 'index.html', drop: [...BLOG_OWN, 'dash'] },
-  { id: 'blog', root: path.join('posts', 'index.html'), seeds: [...BLOG_OWN, ...BLOG_MISC, ...ABOUT_DATA, 'build.json'] },
+  { id: 'blog', root: path.join('posts', 'index.html'), seeds: [...BLOG_OWN, ...BLOG_MISC, 'build.json'] },
   { id: 'dash', root: path.join('dash', 'index.html'), seeds: ['dash', 'favicon.ico', 'build.json'] },
 ];
 
 /** 주인이 다른 자리로 가는 넘김 줄. `/x/*` 와 `/x` 둘 다 */
 function movesFor(app, top) {
   const owner = (name) => (BLOG_OWN.includes(name) ? 'blog' : name === 'dash' ? 'dash' : 'lab');
-  const lines = [];
+  const lines = [...ABOUT_MOVED];
   for (const name of top) {
     if (SHARED.has(name)) continue;
     const who = owner(name);
@@ -79,7 +79,7 @@ function movesFor(app, top) {
  * 빌드는 모든 절대 주소를 blog 호스트로 굽는다 (대표 주소, og:url, hreflang, 사이트맵, robots).
  * 배포마다 주소의 주인 호스트로 고친다. lab 장을 blog 주소로 가리키면 그 주소가 다시 lab 으로 301 이라
  * 검색엔진이 받는 신호가 서로 엇갈린다 (2026-09-24 실측: lab 도구 장의 canonical 이 blog)
- *   blog 자리 (`posts/`, `about/`, `feed.xml`) 는 blog, `dash/` 는 dash, lab 자리는 lab
+ *   blog 자리 (`posts/`, `feed.xml`) 는 blog, `dash/` 는 dash, lab 자리는 lab
  *   공용 자산 (`apps/`, `assets/`) 과 뿌리 파일 (사이트맵, robots) 은 지금 배포의 호스트
  */
 const BLOG_ORIGIN_RE = /https:\/\/blog\.mascari4615\.com\/([^"'\s<>)\]]*)/g;
@@ -155,7 +155,7 @@ for (const app of APPS) {
   }
   fs.copyFileSync(rootFile, path.join(dest, 'index.html'));
   const moves = movesFor(app, top);
-  if (moves.length) fs.writeFileSync(path.join(dest, '_redirects'), moves.join('\n') + '\n');
+  fs.writeFileSync(path.join(dest, '_redirects'), moves.join('\n') + '\n');
   const rehosted = app.id === 'dash' ? 0 : rehost(app, dest);
   let count = 0;
   let bytes = 0;

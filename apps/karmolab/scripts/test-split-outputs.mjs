@@ -55,6 +55,13 @@ for (const [app, host] of Object.entries(HOSTS)) {
   console.log(`  ${strangers.length ? 'FAIL' : 'ok  '} ${app} 사이트맵 ${locs.length}줄` + (strangers.length ? `, 남의 호스트 ${strangers.length}: ${strangers.slice(0, 3).join(', ')}` : ''));
   hostBad += strangers.length;
 }
+/* 옛 소개 주소는 배포 셋 모두 포트폴리오로 */
+for (const app of ['lab', 'blog', 'dash']) {
+  const rules = fs.readFileSync(path.join(OUT, app, '_redirects'), 'utf8').split('\n');
+  const ok = ['/about', '/about/*'].every((from) => rules.includes(`${from} https://portfolio.mascari4615.com/ 301`));
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${app} /about/ 넘김`);
+  if (!ok) hostBad += 1;
+}
 const labProbe = ['index.html', 't/index.html'].map((f) => path.join(OUT, 'lab', f)).filter((f) => fs.existsSync(f));
 for (const f of labProbe) {
   const canon = (fs.readFileSync(f, 'utf8').match(/<link rel="canonical" href="([^"]+)"/) || [])[1] || '';
@@ -65,7 +72,7 @@ for (const f of labProbe) {
 
 const firstPost =fs.readdirSync(path.join(OUT, 'blog', 'posts'), { withFileTypes: true }).find((e) => e.isDirectory());
 const PLAN = {
-  blog: ['/', '/posts/', firstPost ? `/posts/${firstPost.name}/` : null, '/about/'].filter(Boolean),
+  blog: ['/', '/posts/', firstPost ? `/posts/${firstPost.name}/` : null].filter(Boolean),
   dash: ['/'],
 };
 

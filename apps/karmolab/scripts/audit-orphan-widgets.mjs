@@ -51,7 +51,7 @@ if (ENTRY_SET.size === 0) {
   process.exit(2);
 }
 
-/* `src/` 바로 아래 진입 파일. build.mjs 가 이름으로 따로 묶는 것 (`about-page.ts`) 포함 */
+/* `src/` 바로 아래 진입 파일. build.mjs 가 이름으로 따로 묶는 것 (`blog-app.ts`) 포함 */
 const ROOT_ENTRIES = readdirSync(join(app, 'src')).filter((f) => f.endsWith('.ts')).map((f) => `src/${f}`);
 
 const orphans = [];
