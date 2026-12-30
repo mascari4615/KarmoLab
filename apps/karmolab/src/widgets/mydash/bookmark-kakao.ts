@@ -99,10 +99,12 @@ export function lastRunFailed(day: Day | null): boolean {
 
 /** 사람이 읽는 실패 이름 (개발 문구는 화면에 안 나옴) */
 export function failLabel(error: string): string {
-  if (/export|내보내|카카오톡|kakao/i.test(error)) return '카톡 가져오기 실패';
-  if (/lane-commit|commit|push|저장소|반영/i.test(error)) return '저장 실패';
-  if (/작업 폴더|workdir|worktree|mkdir/i.test(error)) return '준비 실패';
-  if (/disk|디스크|space|용량/i.test(error)) return '디스크 부족';
+  /* 원인은 첫 쉼표나 쌍점 앞. 뒤에는 파일 이름과 못 한 일이 붙어 다른 이름으로 잘못 걸림 (2026-12-31, kakao-bookmarks.md) */
+  const cause = error.split(/[:,]/)[0];
+  if (/disk|디스크|용량/i.test(cause)) return '디스크 부족';
+  if (/작업 폴더|workdir|worktree|mkdir/i.test(cause)) return '준비 실패';
+  if (/commit|push|rebase|fetch|저장소|반영|문서 검사/i.test(cause)) return '저장 실패';
+  if (/export|내보내|카카오톡|kakao/i.test(cause)) return '카톡 가져오기 실패';
   return '실행 실패';
 }
 
