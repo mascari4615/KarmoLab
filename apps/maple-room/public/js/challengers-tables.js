@@ -3,7 +3,7 @@
 // - 칸마다 볼 것 하나는 굵게, 덧붙임은 그 아래 작은 글로
 import { head } from './home-view.js';
 import { CARE } from './challengers.js';
-import { I, LEVELS, STEPS, STEP_SUM, BASE, RULES, FINAL, USE, PATH, SETS, TIER, GROW, SHOPS, PIECES, PASS, DAILY, WEEK, DATES, LEAP, INCOME, EARN, COST, BOSS } from './challengers-items.js';
+import { I, LEVELS, STEPS, STEP_SUM, BASE, RULES, FINAL, USE, PATH, SETS, TIER, GROW, SHOPS, PIECES, PASS, DAILY, WEEK, DATES, LEAP, INCOME, EARN, COST, BOSS, POUCH } from './challengers-items.js';
 
 const VIDEO = '브하 영상', OFFICIAL = '넥슨 공지', USER = '유저 자료';
 const n = (v) => v.toLocaleString('ko-KR');
@@ -13,9 +13,9 @@ export const pic = (k) => (I[k] ? `<i class="c-pic"><img src="/img/guide/${I[k]}
 export const duo = (main, note = '') => `<b>${main}</b>${note ? `<small>${note}</small>` : ''}`;
 const item = (k, name, note = '') => `<span class="c-it">${pic(k)}<span>${duo(name, note)}</span></span>`;
 
-/** cols = [이름, 칸 모양], rows = 칸 글의 줄들. 줄이 { mark } 면 표를 가로지르는 한 줄. foot = 합계 줄. wide = 옆으로 미는 표 */
+/** cols = [이름, 칸 모양], rows = 칸 글의 줄들. 줄이 { mark } 면 표를 가로지르는 한 줄. 칸이 { span, html } 면 여러 칸을 합침. 빈 칸은 줄표. foot = 합계 줄. wide = 옆으로 미는 표 */
 export function table(label, cols, rows, foot, wide = false) {
-  const cells = (r) => r.map((html, i) => (i ? `<td class="${cols[i][1] ?? ''}">${html}</td>` : `<th scope="row" class="${cols[0][1] ?? ''}">${html}</th>`)).join('');
+  const cells = (r) => r.map((html, i) => (html?.span ? `<td colspan="${html.span}">${html.html}</td>` : i ? `<td class="${cols[i][1] ?? ''}">${html || '<span class="c-none">-</span>'}</td>` : `<th scope="row" class="${cols[0][1] ?? ''}">${html}</th>`)).join('');
   return `<div class="c-box${wide ? ' wide" tabindex="0" role="region' : ''}"${wide ? ` aria-label="${label}"` : ''}><table class="c-tb" aria-label="${label}"><thead><tr>${cols.map(([name, c = '']) => `<th scope="col" class="${c}">${name}</th>`).join('')}</tr></thead>`
     + `<tbody>${rows.map((r) => (r.mark ? `<tr class="mark"><td colspan="${cols.length}">${r.mark}</td></tr>` : `<tr>${cells(r)}</tr>`)).join('')}</tbody>${foot ? `<tfoot><tr>${cells(foot)}</tr></tfoot>` : ''}</table></div>`;
 }
@@ -25,46 +25,36 @@ export const bar = (part, text) => `<span class="c-bar"><b>${text}</b><i><u styl
 
 // ---- 성장 순서 ----
 
-/** 같은 레벨은 한 줄로. 1인 격파와 받는 장비는 줄끼리 짝 */
-function levels() {
-  const by = new Map();
-  for (const [lv, how, boss, mark, gear, get] of LEVELS) {
-    const x = by.get(lv) ?? by.set(lv, { how: '', get: '', got: [] }).get(lv);
-    x.how ||= how; x.get ||= get; x.got.push([boss, mark, gear]);
-  }
-  return table('레벨마다 할 일', [['레벨', 'lv'], ['할 일'], ['1인 격파와 받는 장비']], [...by].map(([lv, x]) => [lv, duo(x.how, x.get),
-    `<span class="c-got">${x.got.map(([boss, mark, gear]) => `<span>${duo(boss || '도전자의 장비', `${gear}${mark ? `, 문장 ${n(mark)}` : ''}`)}</span>`).join('')}</span>`]));
-}
-function steps() {
-  const most = Math.max(...STEPS.map((s) => s[3] ?? 0));
-  return table('장비 맞추는 순서', [['순서', 'step'], ['맞출 것'], ['드는 메소', 'cost']], STEPS.flatMap(([name, pics, goal, cost, up, note, reach], i) => [
-    [`<span class="c-step"><i>${i + 1}</i><span><b>${name}</b><span class="c-pics">${pics.map(pic).join('')}</span></span></span>`, duo(goal, note), `${cost ? bar(cost / most, `${cost}억`) : '<b>이벤트 재화</b>'}${up ? `<small class="c-up">최종 데미지 +${up}%</small>` : ''}`],
-    ...(reach ? [{ mark: `<b>여기까지</b> ${reach}` }] : [])]), ['합계', STEP_SUM[0], `<b>${STEP_SUM[1]}</b>`]);
-}
-const final = () => table('그마 최소 세팅', [['부위', 'what'], ['윗잠', 'nw'], ['에디', 'nw'], ['별, 그 밖']], FINAL.map(([slot, k, name, top, add, star]) => [item(k, slot, name), top && `<b>${top}</b>`, add && `<b>${add}</b>`, star && `<b>${star}</b>`]));
+const levels = () => table('레벨마다 받는 장비', [['레벨', 'lv'], ['1인 격파'], ['도전자의 장비'], ['챙길 것']],
+  LEVELS.map(([lv, boss, mark, gear, get]) => [lv, boss && `<b>${boss}</b>`, duo(gear, mark ? `문장\u00a0${n(mark)}개 필요` : ''), get]));
+const steps = () => table('장비 맞추는 순서', [['순서', 'step'], ['맞출 것'], ['메소와 데미지', 'cost']], STEPS.flatMap(([name, pics, goal, cost, up, note, reach], i) => [
+  [`<span class="c-step"><i>${i + 1}</i><span><b>${name}</b><span class="c-pics">${pics.map(pic).join('')}</span></span></span>`, duo(goal, note), `<b class="c-big">${cost ? `${cost}억` : '이벤트 재화'}</b>${up ? `<small class="c-up">최종 데미지 +${up}%</small>` : ''}`],
+  ...(reach ? [{ mark: `<b>여기까지</b> ${reach}` }] : [])]), ['합계', STEP_SUM[0], `<b>${STEP_SUM[1]}</b>`]);
+const final = () => table('그마 최소 세팅', [['부위', 'what'], ['윗잠', 'nw'], ['에디', 'nw'], ['별, 그 밖']], FINAL.map(([slot, k, name, top, add, star]) => [item(k, slot, name), ...(top || add ? [top, add, star].map((x) => x && `<b>${x}</b>`) : [{ span: 3, html: `<b>${star}</b>` }])]));
 const use = () => table('이벤트 재화 쓰는 곳', [['재화', 'what'], ['쓰는 곳'], ['수량과 얻는 곳']], USE.map(([k, name, much, to, from]) => [item(k, name), `<b>${to}</b>`, duo(much, from)]));
 const todo = (label, list) => table(label, [['할 일', 'what'], ['양', 'nw'], ['받는 것']], list.map(([k, name, much, get]) => [item(k, name), `<b>${much}</b>`, get]));
 
-export const levelTable = () => sec('레벨마다 할 일', `${OFFICIAL}, 할 일은 유저 공략`, levels());
-export const stepTable = () => sec('장비 맞추는 순서', `${VIDEO}, 하이퍼 버닝 직후부터 그마까지`, steps());
-export const finalTable = () => sec('그마 최소 세팅', `${VIDEO}, 하드 힐데를 잡는 최소컷`, final()) + sec('장신구 기준', VIDEO, two('장신구 기준', '기준', '값', BASE));
+const base = (note) => sec('장신구 기준', note, two('장신구 기준', '기준', '값', BASE));
+export const levelTable = () => sec('레벨마다 받는 장비', `${OFFICIAL}. 문장은 도전의 문장, 그만큼 갖고 있어야 받음`, levels());
+export const stepTable = () => sec('장비 맞추는 순서', `${VIDEO}, 하이퍼 버닝 직후부터 그마까지`, steps()) + base(`${VIDEO}, 4번과 6번과 10번에 해당`);
+export const finalTable = () => sec('그마 최소 세팅', `${VIDEO}, 하드 힐데를 잡는 최소컷`, final()) + base(VIDEO);
 export const spendTable = () => sec('이벤트 재화 쓰는 곳', `${VIDEO}, 수량은 ${OFFICIAL}`, use()) + sec('돈 쓰는 원칙', VIDEO, two('돈 쓰는 원칙', '원칙', '까닭', RULES));
 export const todoTable = () => sec('매일', '', todo('매일', DAILY)) + sec('매주', '목요일 0시 초기화', todo('매주', WEEK));
-export const dateTable = () => sec('날짜', '', two('날짜', '날', '무엇', DATES)) + sec('조심', '', two('조심', '무엇', '왜', CARE));
+export const dateTable = () => sec('날짜', '', two('날짜', '날', '무엇', DATES)) + sec('조심', '', two('조심', '항목', '조심할 점', CARE));
 
 // ---- 장비표 ----
 
-export const pathTable = () => sec('부위마다 갈아탈 장비', '그마 칸은 브하 영상, 나머지는 유저 자료', table('부위마다 갈아탈 장비', [['부위', 'key'], ['시작'], ['그마', 'on'], ['챌린저와 그 뒤']], PATH.map(([slot, ...three]) => [`<b>${slot}</b>`, ...three.map(([k, name]) => `<span class="c-it up">${pic(k)}<span>${name}</span></span>`)])));
+export const pathTable = () => sec('부위마다 갈아탈 장비', '그마 칸은 브하 영상, 나머지는 유저 자료', table('부위마다 갈아탈 장비', [['부위', 'key'], ['시작'], ['그마', 'on'], ['챌린저부터']], PATH.map(([slot, ...three]) => [`<b>${slot}</b>`, ...three.map(([k, name]) => `<span class="c-it up">${pic(k)}<span>${name}</span></span>`)])));
 /** 세트 여럿을 한 표에. 세트가 바뀌면 이름과 효과 줄 */
 export const setTable = (title, note, ...at) => () => sec(title, note, table(title, [['장비', 'what'], ['착용 레벨', 'r'], ['얻는 곳']], at.flatMap((i) => {
   const [name, effect, list] = SETS[i];
-  return [...(at.length > 1 || effect ? [{ mark: `<b>${name}</b> ${effect}` }] : []), ...list.map(([k, one, slot, lv, from]) => [item(k, one, slot), lv ? `<b>${lv}</b>` : '', from])];
+  return [...(at.length > 1 || effect ? [{ mark: `<b>${name}</b> ${effect}` }] : []), ...list.map(([k, one, slot, lv, from]) => [item(k, one, slot), lv ? `<b>${lv}</b>` : '없음', from])];
 })));
 
 // ---- 받는 것 ----
 
 const chips = (list) => `<span class="c-chips">${list.map(([k, name, much]) => `<span>${pic(k)}<span>${name}${much > 1 ? ` <b>${n(much)}</b>` : ''}</span></span>`).join('')}</span>`;
-const PICK = [[1, '먼저 살 것'], [2, '남으면'], [0, '나머지']];
+const PICK = [[1, '먼저 살 것 (브하 영상)'], [2, '남으면 (브하 영상)'], [0, '나머지']];
 const shop = ([name, note, unit, list]) => sec(name, note, table(name, [['아이템', 'what'], [unit, 'r'], ['한도', 'r'], ['전부 사면', 'r']], PICK.flatMap(([want, label]) => {
   const rows = list.filter((x) => x[4] === want);
   return rows.length ? [{ mark: `<b>${label}</b>` }, ...rows.map(([k, title, price, limit, , bag]) => {
@@ -84,8 +74,11 @@ export const leapTable = () => sec('월드 리프', OFFICIAL, two('월드 리프
 const eokShort = (v) => (v >= 1e8 ? `${Number((v / 1e8).toFixed(2))}억` : `${n(Math.round(v / 1e4))}만`);
 export const incomeTable = () => sec('한 주 보스 수입', '비싼 결정 12개와 힐데 주머니, 환산은 유저 자료', table('한 주 보스 수입', [['환산', 'key'], ['한 주', 'cost'], ['잡는 보스']], INCOME.map(([spec, eok, boss]) => [`<b>${spec}</b>`, bar(eok / INCOME.at(-1)[1], `${eok}억`), boss])));
 export const earnTable = () => sec('버는 길', '', table('메소 버는 길', [['얻는 길', 'what'], ['얼마'], ['덧붙임']], EARN.map(([k, a, b, c, d]) => [item(k, a), `<b>${b}</b>`, `${c}<small>${d}</small>`])));
-export const costTable = () => sec('드는 값', '스타포스와 추옵은 평균 기대값', table('메소 드는 값', [['강화', 'what'], ['평소', 'r'], ['샤이닝', 'r'], ['덧붙임']], COST.map(([k, a, b, c, d, e]) => [item(k, a), `<b>${b}</b>`, c, `${d}<small>${e}</small>`])));
+export const costTable = () => sec('드는 값', '스타포스와 추옵은 평균 기대값. 샤이닝 스타포스는 12월 27일까지 공지 없음', table('메소 드는 값', [['강화', 'what'], ['평균 값', 'r'], ['덧붙임']], COST.map(([k, a, b, c, d, e]) => [item(k, a), `<b>${b}</b>`, `${d}${c ? `. 샤이닝 때 ${c}` : ''}<small>${e}</small>`])));
 const boss = (name, mode) => duo(name, mode);
 export const firstTable = () => sec('보스 첫 격파', `${OFFICIAL}. 시즌에 한 번`, table('보스 첫 격파', [['보스', 'key'], ['포인트', 'r'], ['코인', 'r'], ['상급 코인', 'r']], BOSS.map(([name, mode, p, c, up]) => [boss(name, mode), `<b>${n(p)}</b>`, n(c), up ? `${up}` : ''])));
-export const weekTable = () => sec('보스 매주', `${OFFICIAL}. 뱃지는 브론즈, 실버, 골드 순서. 그 주 가장 좋은 보스 하나만`, table('보스 매주', [['보스', 'key'], ['결정 메소', 'r'], ['서플라이', 'r'], ['보안관 뱃지', 'r']],
-  BOSS.filter((x) => x[5] || x[6] || x[7]).map(([name, mode, , , , meso, sup, br, si, go]) => [boss(name, mode), meso ? `<b>${eokShort(meso)}</b>` : '', sup ? eokShort(sup) : '', br ? `<span class="c-bdg"><i>${n(br)}</i>${si ? `<i class="s">${n(si)}</i>` : ''}${go ? `<i class="g">${go}</i>` : ''}</span>` : ''])));
+/** 서플라이는 만 단위 아래 한 자리까지 (7.2만) */
+const man = (v) => `${Number((v / 1e4).toFixed(1))}만`;
+export const weekTable = () => sec('보스 매주', `${OFFICIAL}, 힐데 주머니는 유저 자료. 뱃지는 그 주 가장 좋은 보스 하나만 (위부터 브론즈, 실버, 골드)`, table('보스 매주', [['보스', 'key'], ['메소', 'r'], ['서플라이', 'r'], ['보안관 뱃지', 'r']],
+  BOSS.filter((x) => x[5] || x[6] || x[7]).map(([name, mode, , , , meso, sup, br, si, go]) => [boss(name, mode), meso ? `<b>${eokShort(meso)}</b>` : name === '힐데' ? duo(`${POUCH[mode]}억`, '주머니') : '', sup ? man(sup) : '',
+    br ? `<span class="c-bdg"><i>${n(br)}</i>${si ? `<i class="s">${n(si)}</i>` : ''}${go ? `<i class="g">${go}</i>` : ''}</span>` : ''])));
