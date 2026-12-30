@@ -6,6 +6,7 @@
  *   dash.*  뿌리를 전용 front (`/dash/`) 로. KarmoLab 셸을 안 싣는 제 장
  *   mascari4615.com (apex, www) 는 서비스 소개 한 장 (`home/`). 원본으로 안 감
  *   blog.*  뿌리를 글 목록 (`/posts/`) 으로
+ *   portfolio.*  소개와 포트폴리오 한 장 (`apps/portfolio`). blog, lab, dash 의 `/about/` 도 여기로
  * 그 외 경로는 그대로. 되돌리기는 DNS 삭제
  */
 export const ROOT_BY_HOST = {
@@ -14,6 +15,7 @@ export const ROOT_BY_HOST = {
   blog: '/',
   edit: '/',
   help: '/',
+  portfolio: '/',
 };
 
 /* 호스트마다 **제 배포**로 (Cloudflare Pages 프로젝트 셋, 2026-09-23).
@@ -26,6 +28,8 @@ export const ORIGIN_BY_HOST = {
   edit: 'https://karmo-edit.pages.dev',
   // 고객센터 (apps/help)
   help: 'https://karmo-help.pages.dev',
+  // 소개와 포트폴리오 (apps/portfolio)
+  portfolio: 'https://karmo-portfolio.pages.dev',
 };
 
 export function originFor(host, fallback) {
