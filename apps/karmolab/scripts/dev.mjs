@@ -103,7 +103,7 @@ function stripFrontMatter(text) {
  * 실제 사이트의 주소 → 저장소의 파일 (TASK-KL-129)
  *
  * 이 서버는 파일 경로 그대로만 줬다. 그런데 앱 안의 링크는 **배포된 주소**로 적혀 있다
- * (`/t/`, `/bot/`, `/daily/`). 배포에서는 Jekyll 이 앞머리의 permalink 로
+ * (`/t/`, `/daily/`). 배포에서는 Jekyll 이 앞머리의 permalink 로
  * 그 주소를 만들어 주지만 여기서는 아무도 안 만들어 줘서, 첫 화면의 도구 목록 카드를
  * 누르면 없다가 떴다. 화면을 고치는 중에 목록, 상세는 아예 못 열어 봤다는 뜻이다.
  * 규칙을 한 벌 적어 두는 대신 **있을 만한 자리를 차례로 찾는다**: 새 앱이 늘어도 그대로 맞는다.
@@ -119,7 +119,7 @@ function resolveFile(rel) {
     /* **원본이 먼저다** (TASK-KL-129). 배포는 셸을 `apps/blog/` 로 복사해 두는데,
      * 그 사본은 파일 이름에 지문이 박힌 옛 판본을 부른다. 그쪽을 먼저 찾으면 방금 고친 것이
      * 화면에 하나도 안 나온다. 고쳤는데 왜 그대로지의 가장 지독한 형태다(실제로 겪었다). */
-    path.join(here, noLab),                  // 셸과 그 곁의 페이지 (/, /bot/)
+    path.join(here, noLab),                  // 셸과 그 곁의 페이지 (/, /u/)
     path.join(REPO, 'apps/blog', rel),       // 블로그가 내보내는 것. 도구 목록, 상세가 여기 찍힌다
     path.join(REPO, 'apps', noLab),          // 딴 앱 (/higher/ → apps/higher/)
     path.join(REPO, 'apps', rel),            // 딴 앱을 제 이름으로 (/daily/ → apps/daily/)

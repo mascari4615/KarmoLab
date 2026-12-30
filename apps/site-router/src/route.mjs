@@ -6,6 +6,7 @@
  *   dash.*  뿌리를 전용 front (`/dash/`) 로. KarmoLab 셸을 안 싣는 제 장
  *   mascari4615.com (apex, www) 는 서비스 소개 한 장 (`home/`). 원본으로 안 감
  *   blog.*  뿌리를 글 목록 (`/posts/`) 으로
+ *   yon.*, extension.*, launcher.*, maid.*  소개 한 장씩 (`home/at/`). 원본으로 안 감
  *   portfolio.*  소개와 포트폴리오 한 장 (`apps/portfolio`). blog, lab, dash 의 `/about/` 도 여기로
  * 그 외 경로는 그대로. 되돌리기는 DNS 삭제
  */
@@ -37,11 +38,22 @@ export function originFor(host, fallback) {
   return ORIGIN_BY_HOST[kind] || fallback;
 }
 
+/** 이 저장소의 파일 (`home/at/<이름>/`) 로 답하는 소개 장. bot.* 은 봇 서버 API 라 욘은 yon.* */
+export const PAGE_HOSTS = ['yon', 'extension', 'launcher', 'maid'];
+
+/** 런처 설치 파일. 최신 판 번호는 런처가 스스로 업데이트할 때 읽는 파일에서 */
+export const LAUNCHER_LATEST = 'https://github.com/mascari4615/KarmoLab/releases/download/launcher-updater/latest.json';
+export function launcherSetup(version) {
+  if (!/^\d+\.\d+\.\d+$/.test(String(version))) return null;
+  return `https://github.com/mascari4615/KarmoLab/releases/download/launcher-v${version}/Karmo-Launcher-Setup.exe`;
+}
+
 /** 호스트의 첫 조각 (`lab.mascari4615.com` -> `lab`). 모르는 호스트는 lab 취급 */
 export function kindOf(host) {
   const h = String(host || '').toLowerCase();
   if (h === 'mascari4615.com' || h === 'www.mascari4615.com') return 'home';
   const first = h.split('.')[0];
+  if (h === `${first}.mascari4615.com` && PAGE_HOSTS.includes(first)) return first;
   return Object.prototype.hasOwnProperty.call(ROOT_BY_HOST, first) ? first : 'lab';
 }
 

@@ -38,11 +38,13 @@ export function appUrl(rest = '') {
  * 남의 자리였다. 뿌리로 올라오면 **모든 주소가 앱 범위 안**이 되므로, 앱이 아닌 자리를
  * 이름으로 적어 두어야 한다. 이게 없으면 서비스 워커가 글 장까지 앱 껍데기로 덮는다.
  *
- * 여기 없는 뿌리 밑 주소는 전부 앱 것이다 (`t/` `u/` `c/` `bot/` `wm/` `play/` `share/`).
+ * 여기 없는 뿌리 밑 주소는 전부 앱 것이다 (`t/` `u/` `c/` `wm/` `play/` `share/`).
  */
 export const NON_APP_PREFIXES = [
     '/posts/',
     '/about/',
+    '/bot/',
+    '/extension/',
     '/daily/',
     '/files/',
     '/higher/',

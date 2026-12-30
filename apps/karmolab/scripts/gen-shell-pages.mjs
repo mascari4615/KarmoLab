@@ -1,7 +1,7 @@
 /**
  * 셸 밖에 있던 한 장짜리 페이지들을 앱 안으로 들인다 (TASK-KL-129)
  *
- * 왜: 봇 소개(`/bot/`)와 프로필(`/u/`)은 손으로 짠 문서였다. 도구를 쓰다
+ * 왜: 프로필(`/u/`)은 손으로 짠 문서였다. 도구를 쓰다
  * 그리로 가면 머리띠도 옆줄도 테마 단추도 ⌘K 도 없는 **다른 집**으로 떨어졌고, 돌아오는 길은
  * 작은 링크 하나뿐이었다. 도구 목록을 셸 안으로 들이면서 쓴 바탕(`lib/shell-page.mjs`)을
  * 그대로 쓴다. 새 정적 페이지는 이제 본문만 쓰면 셸이 따라온다.
@@ -38,8 +38,7 @@ const OUT = path.resolve(root, outArg >= 0 ? process.argv[outArg + 1] : '../blog
 
 /**
  * 이 장이 무엇인지 (2026-08-29)
- *   - 왜: `/wm/` 과 `/bot/` 에 구조화 데이터가 하나도 없었음. 검색 결과에서 파란 줄 하나
- *   - 종류가 다름. `/wm/` 은 게임, `/bot/` 은 소개 장. 같은 틀로 뭉뚱그리지 않음
+ *   - 왜: `/wm/` 에 구조화 데이터가 하나도 없었음. 검색 결과에서 파란 줄 하나
  *   - 지어내지 않음. 이름, 설명, 주소, 언어, 어느 사이트 것인지만
  *   - `noindex` 장(`/u/`)은 안 붙임. 색인 안 할 장에 설명을 달 이유가 없음
  */
@@ -64,15 +63,6 @@ function jsonLdBlock(page, title, description) {
 
 /** 들일 페이지들. `src` 가 내용의 주인, `permalink` 가 사람이 보는 주소. */
 const PAGES = [
-  {
-    kind: 'bot',
-    src: 'bot/index.html',
-    permalink: '/bot/',
-    out: 'bot',
-    // 저 혼자 살 때 달았던 제 머리띠(← KarmoLab + 부르기)는 뺀다. 셸 머리띠 바로 아래에
-    // 또 하나가 붙어 두 겹이 된다. 같은 자리의 서버에 부르기는 본문 첫 화면에 그대로 있다.
-    strip: [/<div class="top">[\s\S]*?<\/div><\/div>\n?/],
-  },
   { kind: 'profile', src: 'u/index.html', permalink: '/u/', out: 'u' },
   // TASK-KL-162: WM 소개 한 장. 원본(`wm/index.html`)은 손으로 쓰지 않는다 . 
   // `scripts/gen-wm-landing.mjs` 가 memo 정본에서 찍는다(설정이 바뀌면 페이지도 바뀐다).

@@ -6,7 +6,7 @@
  * 캐시: 원본 응답의 cache-control 을 그대로 넘긴다. 여기서 더 잡아 두지 않는다 (배포 직후 옛 판이 남지 않게).
  * 호스트 헤더: 원본에는 origin 호스트로 간다. 응답의 절대 주소 (og:url, canonical) 는 손대지 않는다 (2단계).
  */
-import { originPath, kindOf, originFor, movedToolUrl } from './src/route.mjs';
+import { originPath, kindOf, originFor, movedToolUrl, PAGE_HOSTS, LAUNCHER_LATEST, launcherSetup } from './src/route.mjs';
 import { privacyHtml } from './src/privacy.mjs';
 import { securityHeaders, httpsRedirect } from './src/headers.mjs';
 
@@ -27,7 +27,8 @@ export default {
         return new Response(privacyHtml(), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-site-router': 'privacy', ...sec } });
       }
       // 없는 경로도 소개 장을 보여 줌
-      let page = await env.ASSETS.fetch(request);
+      // home/at/ 은 다른 호스트의 장이라 여기서는 없는 경로
+      let page = url.pathname.startsWith('/at/') ? new Response(null, { status: 404 }) : await env.ASSETS.fetch(request);
       const lost = page.status === 404;
       if (lost) page = await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers }));
       const own = new Headers(page.headers);
@@ -36,6 +37,7 @@ export default {
       for (const [k, v] of Object.entries(sec)) own.set(k, v);
       return new Response(page.body, { status: lost ? 404 : page.status, headers: own });
     }
+    if (PAGE_HOSTS.includes(kindOf(url.host))) return appPage(request, env, url, sec);
     const moved = movedToolUrl(url.host, url.pathname);
     if (moved) return Response.redirect(moved, 301);
     const fallback = String(env.ORIGIN || 'https://karmolab-lab.pages.dev').replace(/\/$/, '');
@@ -53,3 +55,23 @@ export default {
     return new Response(res.body, { status: res.status, headers: out });
   },
 };
+
+/** 소개 한 장짜리 호스트. 제 폴더 (`home/at/<이름>/`) 를 먼저, 그림과 글꼴은 첫 화면과 같이 씀 */
+async function appPage(request, env, url, sec) {
+  const kind = kindOf(url.host);
+  if (kind === 'launcher' && url.pathname === '/download') {
+    const latest = await fetch(LAUNCHER_LATEST, { cf: { cacheTtl: 300, cacheEverything: true } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    return new Response(null, { status: 302, headers: { location: launcherSetup(latest?.version) || 'https://github.com/mascari4615/KarmoLab/releases', 'cache-control': 'no-store', ...sec } });
+  }
+  if (url.pathname === '/index.html') return Response.redirect(url.origin + '/', 301);
+  const asset = (path) => env.ASSETS.fetch(new Request(new URL(path, url), { headers: request.headers }));
+  const shared = /^\/(img|font)\//.test(url.pathname);
+  let page = await asset(shared ? url.pathname : `/at/${kind}${url.pathname}`);
+  const lost = page.status === 404;
+  if (lost && !shared) page = await asset(`/at/${kind}/`);
+  const headers = new Headers(page.headers);
+  if (shared && !lost) headers.set('cache-control', 'public, max-age=86400');
+  headers.set('x-site-router', kind);
+  for (const [k, v] of Object.entries(sec)) headers.set(k, v);
+  return new Response(page.body, { status: lost ? 404 : page.status, headers });
+}

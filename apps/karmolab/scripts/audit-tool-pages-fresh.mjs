@@ -61,14 +61,13 @@ try {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 } catch (e) {
-  console.error('[audit-tool-pages] 지금 셸로는 봇 소개, 프로필을 못 찍는다. 이대로 밀어넣으면 배포가 멈춘다.\n');
+  console.error('[audit-tool-pages] 지금 셸로는 프로필을 못 찍는다. 이대로 밀어넣으면 배포가 멈춘다.\n');
   console.error(String(e.stderr || e.stdout || e.message).trim().split('\n').slice(0, 12).join('\n'));
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exit(1);
 }
-const shellPages = ['bot', 'u'].filter((n) => fs.existsSync(path.join(shellOut, n, 'index.html')));
-if (shellPages.length < 2) {
-  console.error(`[audit-tool-pages] 셸 페이지가 반만 찍혔다. ${shellPages.join(', ') || '한 장도 없음'}`);
+if (!fs.existsSync(path.join(shellOut, 'u', 'index.html'))) {
+  console.error('[audit-tool-pages] 프로필 장이 안 찍혔다');
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exit(1);
 }
@@ -99,7 +98,7 @@ if (shellPages.length < 2) {
     }
   };
   check(path.join(out, 'index.html'));                       // 도구 목록
-  for (const n of ['bot', 'u']) check(path.join(shellOut, n, 'index.html'));
+  check(path.join(shellOut, 'u', 'index.html'));
   for (const n of fs.readdirSync(out).slice(0, 5)) {          // 도구 상세 몇 장 표본
     const f = path.join(out, n, 'index.html');
     if (fs.existsSync(f)) check(f);
@@ -124,4 +123,4 @@ if (!hub || pages < 50) {
   console.error(stdout.trim().split('\n').slice(-5).join('\n'));
   process.exit(1);
 }
-console.log(`[audit-tool-pages] 지금 셸로 도구 ${pages}장 + 목록 + 셸 페이지 ${shellPages.length}장을 찍을 수 있다`);
+console.log(`[audit-tool-pages] 지금 셸로 도구 ${pages}장 + 목록 + 프로필 장을 찍을 수 있다`);

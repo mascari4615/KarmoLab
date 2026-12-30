@@ -47,7 +47,7 @@ const load=i=>W[i].querySelectorAll('img[data-src]').forEach(e=>{e.src=e.dataset
 const on=i=>{if(i==cur)return;cur=i;load(i);const s=S[i];[...W].forEach((e,j)=>e.classList.toggle('on',j==i));A.forEach((e,j)=>j==i?e.setAttribute('aria-current','true'):e.removeAttribute('aria-current'));
 B.style.setProperty('--bg',s.bg);B.style.setProperty('--fg',s.fg);B.style.setProperty('--on',s.bg);q('meta[name=theme-color]').content=s.bg;
 const h=q('h1');h.innerHTML=s.title||s.name;h.style.cssText=s.titleStyle||'';q('#t').className='t-'+s.id;q('#t p').textContent=s.line;
-const g=q('#go');g.innerHTML=I[s.get?'get':'open'];g.title=s.get?'받기':'열기';g.setAttribute('aria-label',s.name+' '+g.title);g.href=q('#w').href=s.url};
+const g=q('#go');g.innerHTML=I.open;g.title='열기';g.setAttribute('aria-label',s.name+' '+g.title);g.href=q('#w').href=s.url};
 const draw=()=>{S=own?D:D.slice(0,N);const keep=S[cur]?cur:0;cur=-1;B.classList.toggle('own',own);q('ul').style.setProperty('--n',S.length);
 q('#w').innerHTML=S.map(s=>`<div class=d>${s.art.replaceAll('<img src=','<img data-src=')}</div>`).join('');q('ul').innerHTML=S.map(s=>`<li><a href="${s.url}">${s.mark}<em>${s.name}</em></a></li>`).join('');
 A=[...document.querySelectorAll('li a')];W=q('#w').children;

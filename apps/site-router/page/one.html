@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- 이 파일을 고치지 말 것. apps/site-router/page/ 와 data/services.json 에서 `npm run build` 로 만듦 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}}</title>
+<meta name="description" content="{{line}}">
+<meta name="theme-color" content="{{bg}}">
+<meta property="og:title" content="{{name}}">
+<meta property="og:description" content="{{line}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="https://mascari4615.com/img/og.jpg">
+<link rel="canonical" href="{{url}}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23a99bf5'/%3E%3C/svg%3E">
+<link rel="preload" href="/font/pretendard.woff2" as="font" type="font/woff2" crossorigin>
+<style>{{css}}
+/* 서비스 하나만. 아래 로고 줄이 없음 */
+body,body.own{--bar:0rem}.home{font-weight:600;margin-right:.6rem;font-size:1.1rem;opacity:1}#t small{display:block;font-size:1.05rem;margin-top:1rem;opacity:.6}
+@media(max-aspect-ratio:1/1){body,body.own{--bar:0rem}.home{margin-right:auto;font-size:1rem}#t small{font-size:.9rem;margin-top:.4rem}}
+</style></head><body style="--bg:{{bg}};--fg:{{fg}};--on:{{bg}}">
+<header><a class=home href="https://mascari4615.com/">Mascari4615</a><a href="https://help.mascari4615.com/" aria-label="고객센터" title="고객센터">{{icon.help}}</a><a href="https://github.com/mascari4615" aria-label="GitHub" title="GitHub">{{icon.gh}}</a></header>
+<main><div id=w><div class="d on">{{art}}</div></div>
+<div id=t><div><h1>{{title}}</h1><p>{{line}}</p><small>{{note}}</small></div><a id=go href="{{go}}" title="받기" aria-label="{{name}} 받기">{{icon.get}}</a></div></main>
+</body></html>

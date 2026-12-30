@@ -52,6 +52,8 @@ export function profilePath(handle: string): string {
 export const NON_APP_PREFIXES = [
     '/posts/',
     '/about/',
+    '/bot/',
+    '/extension/',
     '/daily/',
     '/files/',
     '/higher/',

@@ -33,8 +33,12 @@ const HOST = {
 
 /** blog 가 제 것으로 갖는 자리 (뿌리 기준) */
 const BLOG_OWN = ['posts', 'feed.xml'];
-/** 옛 소개 주소. 셋 다 포트폴리오로 (`apps/portfolio`) */
-const ABOUT_MOVED = ['/about/*', '/about'].map((from) => `${from} https://portfolio.mascari4615.com/ 301`);
+/** 제 주소로 옮긴 장. 배포 셋 모두 301 */
+const MOVED = Object.entries({
+  about: 'https://portfolio.mascari4615.com/',
+  bot: 'https://yon.mascari4615.com/',
+  extension: 'https://extension.mascari4615.com/',
+}).flatMap(([from, to]) => [`/${from}/* ${to} 301`, `/${from} ${to} 301`]);
 /** 검색엔진 소유 확인 파일과 공용 머리 파일. blog 가 원래 받던 것 */
 const BLOG_MISC = ['favicon.ico', 'robots.txt', 'sitemap.xml', 'sitemap-root.xml', 'BingSiteAuth.xml',
   'google60bc79db990fe5c1.html', 'naver168462012081b99da50f415e1c397edd.html', 'c5e898af83d2834954623defca543f69.txt'];
@@ -55,7 +59,7 @@ const APPS = [
 /** 주인이 다른 자리로 가는 넘김 줄. `/x/*` 와 `/x` 둘 다 */
 function movesFor(app, top) {
   const owner = (name) => (BLOG_OWN.includes(name) ? 'blog' : name === 'dash' ? 'dash' : 'lab');
-  const lines = [...ABOUT_MOVED];
+  const lines = [...MOVED];
   for (const name of top) {
     if (SHARED.has(name)) continue;
     const who = owner(name);

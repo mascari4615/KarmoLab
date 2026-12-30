@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../worker.mjs';
-import { render } from '../scripts/build.mjs';
+import { APPS, render, renderApp } from '../scripts/build.mjs';
+import { PAGE_HOSTS, kindOf, launcherSetup } from '../src/route.mjs';
 
 const at = (p) => new URL(p, import.meta.url);
 const read = (p) => fs.readFileSync(at(p), 'utf8');
@@ -60,4 +61,58 @@ test('apex 는 소개 장, www 는 apex 로, 없는 경로는 404 로 소개 장
   assert.match(await lost.text(), /KarmoLab/);
   const www = await worker.fetch(new Request('https://www.mascari4615.com/x'), env);
   assert.equal(www.headers.get('location'), 'https://mascari4615.com/x');
+});
+
+test('home/at/ 의 앱 장은 목록과 page/ 로 만든 그대로', () => {
+  for (const host of Object.keys(APPS)) assert.equal(read(`../home/at/${host}/index.html`), renderApp(host), '`npm run build` 를 돌릴 것');
+});
+
+test('앱 장의 글자도 글꼴에 있고 그림이 있다', () => {
+  const have = new Set(read('../page/font-chars.txt'));
+  for (const [host, { note }] of Object.entries(APPS)) {
+    assert.deepEqual([...note].filter((c) => c.trim() && !have.has(c)), []);
+    for (const [, p] of read(`../home/at/${host}/index.html`).matchAll(/src="(\/img\/[^"]+)"/g)) assert.ok(fs.existsSync(at(`../home${p}`)), p);
+  }
+});
+
+test('목록의 서비스는 모두 제 주소의 뿌리다', () => {
+  for (const s of services) assert.match(s.url, /^https:\/\/[a-z]+\.mascari4615\.com\/$/, s.name);
+  for (const host of PAGE_HOSTS) assert.ok(services.some((s) => s.url === `https://${host}.mascari4615.com/`), host);
+});
+
+/** home/ 폴더를 그대로 읽는 가짜 ASSETS */
+const disk = {
+  ASSETS: {
+    fetch: async (r) => {
+      const p = new URL(r.url).pathname;
+      const f = at(`../home${p.endsWith('/') ? `${p}index.html` : p}`);
+      return fs.existsSync(f) && fs.statSync(f).isFile() ? new Response(fs.readFileSync(f)) : new Response('', { status: 404 });
+    },
+  },
+};
+
+test('소개 장 호스트: 제 장, 같이 쓰는 그림, 없는 경로는 404', async () => {
+  for (const host of PAGE_HOSTS) {
+    const get = (p) => worker.fetch(new Request(`https://${host}.mascari4615.com${p}`), disk);
+    const page = await get('/');
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get('x-site-router'), host);
+    assert.match(await page.text(), new RegExp(`canonical" href="https://${host}\\.mascari4615\\.com/"`));
+    assert.equal((await get('/img/maid.webp')).status, 200);
+    assert.equal((await get('/nope')).status, 404);
+  }
+  assert.equal(kindOf('bot.mascari4615.com'), 'lab');
+  assert.equal((await worker.fetch(new Request('https://mascari4615.com/at/yon/'), disk)).status, 404);
+});
+
+test('런처 받기: 최신 판 설치 파일로, 못 읽으면 릴리스 목록으로', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const go = async () => (await worker.fetch(new Request('https://launcher.mascari4615.com/download'), disk)).headers.get('location');
+  globalThis.fetch = async () => Response.json({ version: '1.2.3' });
+  assert.equal(await go(), launcherSetup('1.2.3'));
+  assert.match(await go(), /launcher-v1\.2\.3\/Karmo-Launcher-Setup\.exe$/);
+  globalThis.fetch = async () => { throw new Error('끊김'); };
+  assert.match(await go(), /\/releases$/);
+  assert.equal(launcherSetup('1.0/../x'), null);
 });
