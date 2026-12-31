@@ -2,6 +2,7 @@
 const { title: SITE_TITLE, works, glossary, icons } = JSON.parse(document.querySelector('#site-data').textContent);
 const project = document.querySelector('#project');
 const reader = document.querySelector('#reader');
+const scene = document.querySelector('.scene');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const explain = (s) => Object.entries(glossary).reduce((h, [k, v]) => h.split(k).join(`<abbr title="${esc(v)}">${k}</abbr>`), esc(s));
@@ -17,7 +18,7 @@ function workHtml(w) {
   const facts = [['기간', w.period, 'calendar'], ['담당', w.roleText || (w.roles || []).join(', '), 'users'], ['도구', w.tech, 'code'], ['플랫폼', w.platform, 'box']]
     .filter(([, value]) => value)
     .map(([label, value, ic]) => `<div><dt>${icons[ic]}${label}</dt><dd>${esc(value)}</dd></div>`).join('');
-  const links = (w.links || []).map(([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener"><span>${esc(label)}</span>${icons['arrow-up-right']}</a>`).join('');
+  const links = (w.links || []).map(([label, url]) => `<a class="k-pill k-quiet" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}<span>${icons['arrow-up-right']}</span></a>`).join('');
   const shot = w.image
     ? `<figure class="screen"><img class="${w.imageKind === '로고' ? 'fit' : ''}" src="${esc(w.image)}" alt="${esc(`${w.name} ${w.imageKind || '작업 화면'}`)}">${w.caption ? `<figcaption>${esc(w.caption)}</figcaption>` : ''}</figure>`
     : '';
@@ -61,11 +62,14 @@ function route() {
     pageHash = hash;
     if (project.open) project.close();
     reader.replaceChildren();
+    scene.replaceChildren();
     document.title = SITE_TITLE;
     return;
   }
   reader.innerHTML = workHtml(work);
-  reader.querySelectorAll('img').forEach(guard);
+  // 창의 바탕은 그 작업의 그림. 로고는 제 색이 한 가지라 깔지 않음
+  scene.innerHTML = work.image && work.imageKind !== '로고' ? `<div><img src="${esc(work.image)}" alt=""></div>` : '';
+  for (const img of [...reader.querySelectorAll('img'), ...scene.querySelectorAll('img')]) guard(img);
   if (!project.open) project.showModal();
   project.scrollTop = 0;
   reader.querySelector('#work-title').focus({ preventScroll: true });

@@ -114,7 +114,7 @@ export function render(data, { thisYear = new Date().getFullYear() } = {}) {
   const title = `${profile.name} 포트폴리오`;
   const mail = `mailto:${esc(profile.email)}`;
   const avatar = `<img class="avatar" src="${esc(profile.avatar)}" alt="">`;
-  const chips = `<a class="chip" href="${mail}">${icon('mail')}${esc(profile.email)}</a>${profile.links.map(([label, url]) => `<a class="chip" ${out(url)}>${icon(LINK_ICON[label] || 'arrow-up-right')}${esc(label)}</a>`).join('')}`;
+  const chips = `<a class="k-pill" href="${mail}">${esc(profile.email)}<span>${icon('mail')}</span></a>${profile.links.map(([label, url]) => `<a class="k-pill k-quiet" ${out(url)}>${esc(label)}<span>${icon(LINK_ICON[label] || 'arrow-up-right')}</span></a>`).join('')}`;
   const person = {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
@@ -132,18 +132,19 @@ export function render(data, { thisYear = new Date().getFullYear() } = {}) {
   };
 
   const html = `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ko" class="k"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(profile.line)}">
 <link rel="canonical" href="${ORIGIN}/">
 <meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(profile.line)}"><meta property="og:url" content="${ORIGIN}/"><meta property="og:image" content="${esc(profile.avatar)}">
 <link rel="icon" href="${esc(profile.avatar)}">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/karmo.css">
 <link rel="stylesheet" href="/site.css">
 <script type="application/ld+json">${json(person)}</script>
 <script src="/site.js" defer></script></head>
 <body>
-<header class="top"><div class="top-inner"><a class="who" href="#main">${avatar}<b>${name}</b></a><nav aria-label="페이지 내 이동"><a class="tab" href="#work">작업</a><a class="tab" href="#about">소개와 이력</a></nav></div></header>
+<header class="top"><div class="top-inner"><a class="who" href="#main">${avatar}<b>${name}</b></a><nav aria-label="페이지 내 이동"><a class="k-sub" href="#work">작업</a><a class="k-sub" href="#about">소개와 이력</a></nav></div></header>
 <main id="main">
 <div class="hello">${avatar}<div class="hello-text"><h1>${name}<span class="nickname">${esc(profile.nick)}</span></h1><p>${esc(profile.line)}</p><div class="chips">${chips}</div></div><dl class="hello-facts"><div><dt>${icon('briefcase')}분야</dt><dd>${esc(profile.field)}</dd></div><div><dt>${icon('code')}기술</dt><dd>${esc(profile.tech)}</dd></div></dl></div>
 ${section('work', 'sparkles', '대표 작업', featured, card, 'cards')}
@@ -153,7 +154,7 @@ ${section('more', 'monitor-play', '그 외 참여한 콘텐츠', rest, line, 'li
 <h2 class="sec" id="about">${icon('user')}소개와 이력</h2>
 ${profile.intro ? `<p class="intro">${esc(profile.intro)}</p>` : ''}<div class="history">${historyHtml}</div>${accountsHtml}
 <footer><span>${name}</span><a href="${mail}">${esc(profile.email)}</a></footer></main>
-<dialog id="project" aria-labelledby="work-title"><div class="dialog-bar"><button id="close-project" type="button" aria-label="프로젝트 닫기">닫기 <span aria-hidden="true">×</span></button></div><article id="reader"></article></dialog>
+<dialog id="project" aria-labelledby="work-title"><div class="scene" aria-hidden="true"></div><div class="dialog-bar"><button id="close-project" class="k-pill k-quiet" type="button" aria-label="프로젝트 닫기">닫기<span>${icon('x')}</span></button></div><article id="reader"></article></dialog>
 <script type="application/json" id="site-data">${json({ title, works, glossary, icons: Object.fromEntries(['calendar', 'users', 'code', 'box', 'play', 'arrow-up-right'].map((n) => [n, icon(n)])) })}</script>
 </body></html>
 `;
@@ -178,7 +179,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'index.html'), html);
-  for (const f of ['site.css', 'site.js']) fs.copyFileSync(src(f), path.join(out, f));
+  for (const f of ['karmo.css', 'site.css', 'site.js']) fs.copyFileSync(src(f), path.join(out, f));
   fs.writeFileSync(path.join(out, 'robots.txt'), `User-agent: *\nAllow: /\n`);
   console.log(`[portfolio] 대표 ${counts.featured}, 상세 ${counts.detailed}, 목록 ${counts.rest}, 뺀 비공개 줄 ${counts.hidden} -> ${out}`);
 }
