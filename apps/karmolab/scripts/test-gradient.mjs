@@ -45,21 +45,23 @@ const result = await page.evaluate(async () => {
 
   // 파랑 ↔ 노랑. 그냥 섞으면 가운데가 회색으로 죽는 대표적인 조합
   set('#0000ff', '#ffff00');
-  const msg = host.querySelector('#grStatus').textContent;
 
-  // 안내에 적힌 두 가운데 색을 꺼내 밝기를 잰다
-  const hexes = msg.match(/#[0-9a-f]{6}/gi) || [];
-  if (hexes.length < 2) return { ok: false, why: '가운데 색을 안내에서 찾지 못했다: ' + msg };
-  const lum = (hex) => {
-    const n = parseInt(hex.slice(1), 16);
-    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+  // 비교 줄 둘에 실제로 칠해진 아홉 색 가운데 한가운데를 꺼내 밝기를 잰다
+  const middle = (sel) => {
+    const stops = getComputedStyle(host.querySelector(sel)).backgroundImage.match(/rgb\([^)]+\)/g) || [];
+    return stops.length === 9 ? stops[4].match(/\d+/g).map(Number) : null;
+  };
+  const mids = [middle('#grPlain'), middle('#grPerceptual')];
+  if (!mids[0] || !mids[1]) return { ok: false, why: '비교 줄에 아홉 색이 안 칠해졌다' };
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.map((v) => {
       const s = v / 255;
       return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const plain = lum(hexes[0]);
-  const perceptual = lum(hexes[1]);
+  const plain = lum(mids[0]);
+  const perceptual = lum(mids[1]);
 
   // CSS 가 실제로 만들어지는지
   const css = host.querySelector('#grCss').value;
