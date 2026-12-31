@@ -32,26 +32,47 @@ body.resting .top { position: fixed; inset: 0; padding: 0; place-content: center
 body.resting .count { font-size: min(18vw, 46vh); }
 body.resting .screen { display: none; }
 
-/* ---------- 단추는 소리와 메뉴 둘. 영상이 나올 때 마우스를 멈추면 물러남 ---------- */
+/* ---------- 단추와 채팅 칸. 유튜브처럼 움직이면 나오고 멈추면 숨음 ---------- */
 .tools { position: fixed; right: var(--pad); top: 24px; display: flex; align-items: center; gap: 8px; }
+.tools > *, .chat { transition: opacity 0.25s; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.tools button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgb(38 38 38 / 0.82); transition: opacity 0.3s, background 0.15s; }
-.tools button:hover { background: #444; }
-.tools svg { width: 26px; height: 26px; stroke-width: 2; }
+.tools > * { height: 48px; border-radius: 24px; background: rgb(38 38 38 / 0.82); }
+.tools svg { flex: none; width: 26px; height: 26px; stroke-width: 2; }
+.round, #sound { min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 24px; }
+.round:hover { background: #444; }
+#end-test { padding: 0 18px 0 10px; white-space: nowrap; }
+.sound { display: flex; align-items: center; }
+.lang { display: flex; align-items: center; gap: 2px; padding: 0 5px 0 12px; }
+.lang svg { width: 22px; height: 22px; margin-right: 6px; }
+.lang button { height: 38px; padding: 0 12px; border-radius: 19px; color: #c4c4c4; white-space: nowrap; }
+.lang button:hover { color: #fff; }
+.lang [aria-pressed='true'], .lang [aria-pressed='true']:hover { background: #fff; color: #000; }
 svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .when-on, .on > .when-off { display: none; }
 .on > .when-on { display: block; }
-/* 손가락 기기에서는 숨기지 않음. 안 보이는 단추를 누르게 됨 */
+body.idle :is(.tools > *, .chat) { opacity: 0; pointer-events: none; }
+body.idle .stage { cursor: none; }
+/* 쓰던 글이 있으면 그대로. 영상이 나오는데 소리가 없으면 소리 단추도 */
+body.idle .chat:has(input:not(:placeholder-shown)), body.idle:not(.resting) .sound:has(#sound:not(.on)), body.idle .tools:has(:focus-visible) > * { opacity: 1; pointer-events: auto; }
 @media (hover: hover) {
-  body.idle:not(.resting) .tools:not(:focus-within) button:not(#sound:not(.on), #end-test) { opacity: 0; }
+  body.idle :is(.tools:hover > *, .chat:hover) { opacity: 1; pointer-events: auto; }
+}
+/* 폰에서 자판이 떠 있는 동안 */
+@media (hover: none) {
+  body.idle .chat:focus-within { opacity: 1; pointer-events: auto; }
 }
 /* 손가락으로도 잡히게 높이는 단추만큼, 보이는 줄은 4px */
-#volume { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; max-width: 280px; height: 44px; margin: 0; background: none; cursor: pointer; }
-#volume::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.35) var(--fill, 0%)); }
-#volume::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.35) var(--fill, 0%)); }
-#volume::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; }
-#volume::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
-/* 소리가 꺼져 있거나 막혔으면 소리 단추만은 남음 */
+.volume { -webkit-appearance: none; appearance: none; width: min(280px, 100%); height: 44px; margin: 0; background: none; cursor: pointer; }
+.volume::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.35) var(--fill, 0%)); }
+.volume::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.35) var(--fill, 0%)); }
+.volume::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; }
+.volume::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+/* 소리 단추에 마우스를 올리면 왼쪽으로 막대가 나옴 */
+#volume-hud { width: 0; opacity: 0; pointer-events: none; transition: width 0.2s, margin 0.2s, opacity 0.2s; }
+#volume-hud:focus-visible { width: 130px; margin-left: 18px; opacity: 1; pointer-events: auto; }
+@media (hover: hover) {
+  .sound:is(:hover, :active) #volume-hud { width: 130px; margin-left: 18px; opacity: 1; pointer-events: auto; }
+}
 #sound.blocked { animation: blink 0.7s ease-in-out infinite alternate; }
 @keyframes blink { to { opacity: 0.25; } }
 .nope { animation: shake 0.3s linear 2; }
@@ -80,7 +101,7 @@ body.no-cursors .cursors, body.no-messages .flow, body.no-chatBox .chat { displa
 .chat button { flex: none; min-width: 48px; height: 100%; display: flex; align-items: center; justify-content: center; }
 .chat button:focus-visible { outline: 2px solid #000; outline-offset: -5px; border-radius: 24px; }
 /* 끊긴 동안에도 쓰던 글과 초점은 그대로. 흐리게만 */
-body.offline .chat { opacity: 0.45; }
+body.offline:not(.idle) .chat { opacity: 0.45; }
 
 /* 영상의 검은 띠를 잘라 칸을 꽉 채움. 키우면 원래 화면비로 */
 .tile-player { position: absolute; inset: 0; visibility: hidden; transform: scale(var(--crop, 1)); transform-origin: var(--at, 50% 50%); pointer-events: none; }
@@ -94,7 +115,7 @@ dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 0 16px; border-bottom: 1px solid #2a2a2a; }
 .tabs { display: flex; gap: 8px; }
-.tabs button { width: 60px; height: 52px; display: grid; place-items: center; border-bottom: 3px solid transparent; color: #a8a8a8; }
+.tabs button { height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 3px solid transparent; font-size: 17px; color: #a8a8a8; white-space: nowrap; }
 .tabs button:hover { color: #fff; }
 .tabs [aria-selected='true'] { border-color: #fff; color: #fff; }
 .tabs button:focus-visible { outline-offset: -4px; }
@@ -102,14 +123,15 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .pane { padding: 22px 24px 24px; }
 dialog .close { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 dialog .close:hover { background: #2a2a2a; }
-/* 고르는 줄. 앞의 흐린 그림이 무엇을 고르는지, 뒤가 고를 것 */
-fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-legend { float: left; width: 40px; padding: 0 0 0 4px; color: #a8a8a8; }
-#face > * { margin: 0 0 22px; }
+/* 왼쪽에 이름, 오른쪽에 고를 것 */
+fieldset { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; min-width: 0; margin: 0; padding: 14px 0; border: 0; }
+#face fieldset:not([hidden]) ~ fieldset { border-top: 1px solid #242424; }
+legend { float: left; padding: 0; color: #cfcfcf; }
+fieldset .pill { justify-self: start; }
 dialog input:is([type=radio], [type=checkbox]) { position: absolute; opacity: 0; pointer-events: none; }
 dialog label { position: relative; cursor: pointer; }
-.faces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; }
-.faces label > span, .pill { display: grid; place-items: center; min-width: 60px; height: 48px; padding: 0 16px; border-radius: 24px; background: #2a2a2a; color: #fff; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; }
+.faces label > span, .pill { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 18px; border-radius: 24px; background: #2a2a2a; color: #fff; }
 .faces label:hover > span, .pill:hover { background: #3a3a3a; }
 .faces input:checked + span { background: #fff; color: #000; }
 dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px; }
@@ -126,7 +148,7 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 .room svg { width: 18px; height: 18px; }
 :is(#copy, #make-mark, #make .go), :is(#copy, #make-mark, #make .go):hover { background: #fff; color: #000; }
 #copy { max-width: 100%; overflow-wrap: anywhere; }
-#make fieldset { margin-bottom: 16px; }
+#make fieldset { padding: 0 0 14px; }
 #scene-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.35; }
 #scene-table td { padding: 7px 12px 7px 0; border-top: 1px solid #2a2a2a; color: #a8a8a8; cursor: pointer; }
 #scene-table td:first-child { width: 92px; padding-left: 8px; }
@@ -144,10 +166,8 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 #own .player { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
 #own .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #own .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#own .faces { margin: 0; }
-/* 설명은 영상이 뜨고 아직 안 찍었을 때만 */
-#make-video[hidden] + p, #own:has(#make-hit:not(:placeholder-shown)) p { display: none; }
-#make-check { font-variant-numeric: tabular-nums; }
+#own fieldset { padding: 6px 0 0; }
+#make-check { min-width: 11em; font-variant-numeric: tabular-nums; }
 #make .go { position: sticky; bottom: 16px; width: 100%; margin-top: 24px; box-shadow: 0 0 0 6px #141414; }
 #make input:is([type=text], [type=datetime-local]) { height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: #2a2a2a; color: #fff; font: inherit; font-size: 16px; color-scheme: dark; }
 #make .when:not(:has([value=own]:checked)) input[type=datetime-local] { display: none; }
@@ -157,6 +177,10 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 /* 유튜브 자체가 막힌 경우만 예외로 글을 보임. 말하지 않으면 자정에 아무것도 안 나옴 */
 body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: auto; height: auto; clip-path: none; white-space: normal; padding: 14px; text-align: center; line-height: 1.5; background: #fff; color: #000; z-index: 3; }
 
+/* 미리 보기 중에는 음량 막대와 끝내기 단추에 자리를 줌 */
+@media (max-width: 1400px) {
+  .tools:has(#end-test:not([hidden])) .lang { display: none; }
+}
 /* 가운데 숫자와 오른쪽 단추가 부딪히는 폭부터 숫자를 왼쪽으로 */
 @media (max-width: 1200px) {
   body:not(.resting) .top { justify-items: start; }
@@ -167,8 +191,11 @@ body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: 
   body:not(.resting) .top { justify-items: center; padding: 60px var(--pad) 2px; }
   body:not(.resting) .count { font-size: min(15vw, 64px); }
   .tools { top: 10px; right: 10px; left: 10px; flex-wrap: wrap; justify-content: flex-end; pointer-events: none; }
-  .tools button { width: 44px; height: 44px; }
-  .head { padding: 8px 8px 0 10px; }
+  .head { padding: 8px 6px 0 6px; }
+  .tabs { gap: 0; }
+  .tabs button { padding: 0 9px; gap: 6px; font-size: 15px; }
+  .tabs svg { width: 20px; height: 20px; }
+  fieldset { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   #make-mark, #make-check { flex: 1 0 100%; }
   #make #make-hit { flex: 1; min-width: 0; }
   /* 좁은 화면에서는 작품을 제목 아래로 */
@@ -180,11 +207,14 @@ body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: 
   #scene-table tbody td:nth-child(2) { align-self: end; }
   #scene-table tbody td:nth-child(3) { grid-row: 2; grid-column: 2; font-size: 13px; }
   #scene-table tbody td:last-child { grid-row: 1 / 3; grid-column: 3; align-self: center; }
-  #fullscreen { display: none; }
+  #fullscreen-row { display: none; }
   .chat input { font-size: 16px; }
   .pane { padding: 18px; }
-  .faces label > span { min-width: 52px; padding: 0 12px; }
+  .faces label > span { padding: 6px 14px; }
   .flow { top: 132px; }
+}
+@media (max-width: 410px) {
+  .tabs svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
