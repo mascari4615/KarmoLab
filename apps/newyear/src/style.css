@@ -124,11 +124,12 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 dialog .close { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 dialog .close:hover { background: #2a2a2a; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-#face fieldset + fieldset { margin-top: 14px; }
+legend { margin-bottom: 8px; padding: 0; font-size: 14px; color: #a8a8a8; }
+#face fieldset + fieldset { margin-top: 20px; }
 .faces b { font-weight: 500; }
 /* 끈 것은 줄을 그어, 이름 없이도 켜고 끄는 단추로 읽히게 */
 .faces [type=checkbox]:not(:checked) + span { color: #a8a8a8; text-decoration: line-through; }
-.clocks { font-variant-numeric: tabular-nums; }
+.clocks i { font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.6; }
 dialog input:is([type=radio], [type=checkbox]) { position: absolute; opacity: 0; pointer-events: none; }
 dialog label { position: relative; cursor: pointer; }
 .faces { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -153,7 +154,7 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 #open-make { scroll-margin-top: 16px; }
 #open-make[aria-expanded='true'] { background: #fff; color: #000; }
 #make { margin-top: 20px; padding-top: 20px; border-top: 1px solid #2a2a2a; }
-#make fieldset { margin-bottom: 12px; }
+#make fieldset { margin-bottom: 18px; }
 #scene-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.35; }
 #scene-table td { padding: 7px 12px 7px 0; border-top: 1px solid #2a2a2a; color: #a8a8a8; cursor: pointer; }
 #scene-table td:first-child { width: 92px; padding-left: 8px; }

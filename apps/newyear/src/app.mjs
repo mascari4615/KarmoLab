@@ -455,7 +455,7 @@ function fillSettings() {
   for (const name of Object.keys(state.show)) $('face').elements.namedItem(name).checked = state.show[name];
 }
 
-/** 숫자 고르는 칸에는 이름 대신 지금 그 모습 */
+/** 숫자 고르는 칸에는 이름 옆에 지금 그 모습 */
 function showClocks() {
   if (!$('menu').open || $('face').hidden) return;
   $('face-left').textContent = faceText('left', now(), shownTarget());

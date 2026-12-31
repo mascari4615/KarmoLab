@@ -94,7 +94,7 @@
       </div>
     <form id="make" data-l="makeRoom" novalidate hidden>
       <fieldset>
-        <legend class="sr" data-t="when"></legend>
+        <legend data-t="when"></legend>
         <div class="faces when">
           <label><input type="radio" name="when" value="ny"><span data-t="newYear"></span></label>
           <label><input type="radio" name="when" value="own"><span data-t="pickTime"></span></label>
@@ -102,7 +102,7 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend class="sr" data-t="video"></legend>
+        <legend data-t="video"></legend>
         <div class="faces">
           <label><input type="radio" name="from" value="list"><span data-t="fromList"></span></label>
           <label><input type="radio" name="from" value="own"><span data-t="ownVideo"></span></label>
@@ -126,7 +126,7 @@
           <button type="button" class="pill" id="make-check"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay"/></svg><span id="make-check-text" data-t="check"></span></button>
         </div>
         <fieldset>
-          <legend class="sr" data-t="shareWith"></legend>
+          <legend data-t="shareWith"></legend>
           <div class="faces">
             <label><input type="radio" name="listed" value="yes" checked><span data-t="listed"></span></label>
             <label><input type="radio" name="listed" value="no"><span data-t="unlisted"></span></label>
@@ -138,7 +138,7 @@
     </div>
     <form id="face" class="pane" role="tabpanel" aria-labelledby="tab-face" hidden>
       <fieldset>
-        <legend class="sr" data-t="show"></legend>
+        <legend data-t="show"></legend>
         <div class="faces">
           <label><input type="checkbox" name="chatBox"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keys"/></svg><b data-t="chatBox"></b></span></label>
           <label><input type="checkbox" name="messages"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bubble"/></svg><b data-t="messages"></b></span></label>
@@ -146,10 +146,10 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend class="sr" data-t="clock"></legend>
+        <legend data-t="clock"></legend>
         <div class="faces clocks">
-          <label><input type="radio" name="face" value="left" data-l="timeLeft"><span id="face-left"></span></label>
-          <label><input type="radio" name="face" value="clock" data-l="timeNow"><span id="face-clock"></span></label>
+          <label><input type="radio" name="face" value="left"><span><b data-t="timeLeft"></b><i id="face-left"></i></span></label>
+          <label><input type="radio" name="face" value="clock"><span><b data-t="timeNow"></b><i id="face-clock"></i></span></label>
         </div>
       </fieldset>
     </form>
