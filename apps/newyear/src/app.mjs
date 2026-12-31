@@ -56,6 +56,8 @@ const state = {
   volume: Math.min(100, Math.max(1, Number(store.read('newyear.volume', 100)) || 100)),
   /** 손으로 소리를 끈 사람에게는 테스트 때 켜지 않음 */
   mutedByHand: false,
+  people: 1,
+  blocked: false,
   /** 화면에 보일 것. 채팅 입력창, 흐르는 채팅, 남의 커서 */
   show: { chatBox: true, messages: true, cursors: true, ...store.read('newyear.show', {}) },
   lang: pickLang(store.read('newyear.lang', ''), navigator.language),
@@ -239,9 +241,8 @@ function syncTiles() {
   const stuck = now() > state.testAt + BEAT_AFTER_MS && performance.now() - state.testSeen > TEST_WAIT_MS;
   // 긴 영상을 보는 중에 진짜로 이어 틀 때가 오면 비켜 줌
   if (state.testing && ((state.testAt && (test?.phase === 'ended' || stuck)) || !testable())) endTest();
-  $('test').classList.toggle('running', Boolean(state.testing));
-  label($('test'), state.testing ? txt('previewStop') : txt('preview'));
-  $('test').hidden = !state.testing && !testable();
+  $('end-test').hidden = !state.testing;
+  $('test').hidden = Boolean(state.testing) || !testable();
   for (const t of [...tiles.values()]) {
     if (!t.player.error) continue;
     dropTile(t);
@@ -280,7 +281,10 @@ function tick() {
   const failed = !down && state.testFail > 0 && performance.now() - state.testFail < TEST_FAIL_MS;
   if (!down && !failed && document.body.classList.contains('yt-down')) say('');
   document.body.classList.toggle('yt-down', down || failed);
-  $('sound').classList.toggle('blocked', blocked);
+  if (state.blocked !== blocked) {
+    state.blocked = blocked;
+    showSound();
+  }
   if (down) say(txt('ytDown'));
   else if (failed) say(txt('previewFail'));
   else if (blocked) say(txt('soundBlocked'));
@@ -324,10 +328,21 @@ function canSetVolume() {
   return probe.volume === 0.5;
 }
 
+/** 소리 단추. 브라우저가 막아 안 들리면 켜기로 보임 */
+function showSound() {
+  const on = state.soundOn && !state.blocked;
+  $('sound').classList.toggle('on', on);
+  $('sound').classList.toggle('blocked', state.blocked);
+  $('sound-text').textContent = on ? txt('soundOff') : txt('soundOn');
+}
+
+function showFullscreen() {
+  $('fullscreen').textContent = document.fullscreenElement ? txt('fullscreenOff') : txt('fullscreen');
+}
+
 function setSound(on) {
   state.soundOn = on;
-  $('sound').setAttribute('aria-pressed', String(on));
-  label($('sound'), on ? txt('soundOff') : txt('soundOn'));
+  showSound();
   showVolume();
   for (const t of tiles.values()) on && t.key === current ? t.player.retrySound() : t.player.hush();
 }
@@ -374,14 +389,52 @@ function startTest() {
   tick();
 }
 
+/* ---------- 메뉴. 창 하나에 방, 방 만들기, 설정 탭 ---------- */
+
+const TABS = ['rooms', 'make', 'face'];
+
+/** 마우스로 연 메뉴는 닫을 때 단추에 초점을 남기지 않음. 다음 Enter 가 채팅으로 가게 */
+let menuByMouse = false;
+
+function openMenu(e) {
+  menuByMouse = e.detail > 0;
+  fillSettings();
+  fillMake();
+  $('menu').showModal();
+  showTab(TABS.find((id) => !$(id).hidden));
+}
+
+function showTab(id, focus = false) {
+  for (const x of TABS) {
+    $(x).hidden = x !== id;
+    $(`tab-${x}`).setAttribute('aria-selected', String(x === id));
+    $(`tab-${x}`).tabIndex = x === id ? 0 : -1;
+  }
+  $('panes').scrollTop = 0;
+  if (focus) $(`tab-${id}`).focus();
+  if (id === 'make') showFrom();
+  else maker.stop();
+  clearInterval(roomsTimer);
+  // 방을 만드는 사이에 메뉴를 닫았으면 목록을 받지 않음
+  if (id !== 'rooms' || !$('menu').open) return null;
+  roomsTimer = setInterval(() => document.visibilityState === 'visible' && loadRooms(), ROOMS_MS);
+  return loadRooms();
+}
+
+function onTabKey(e) {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step) return;
+  const at = TABS.findIndex((id) => !$(id).hidden);
+  showTab(TABS[(at + step + TABS.length) % TABS.length], true);
+}
+
 /* ---------- 설정 ---------- */
 
-function openSettings() {
+function fillSettings() {
   $('face').elements.namedItem('face').value = state.face;
   $('face').elements.namedItem('test').value = String(state.testSec);
   $('face').elements.namedItem('lang').value = state.lang;
   for (const name of Object.keys(state.show)) $('face').elements.namedItem(name).checked = state.show[name];
-  $('settings').showModal();
 }
 
 function onSetting(e) {
@@ -409,7 +462,8 @@ function translate() {
     else el.setAttribute('aria-label', txt(el.dataset.l));
   }
   for (const el of document.querySelectorAll('[data-p]')) el.placeholder = txt(el.dataset.p);
-  label($('sound'), state.soundOn ? txt('soundOff') : txt('soundOn'));
+  showSound();
+  showFullscreen();
   state.arrived = null;
   buildScenes();
 }
@@ -464,7 +518,7 @@ async function loadRooms() {
   for (const { key, title } of list) if (title) ownTitles.set(readRoom(key, now())?.scene.videoId, title);
   const people = new Map(list.map(({ key, n }) => [key, n]));
   const here = state.room.key;
-  people.set(here, Math.max(people.get(here) || 0, Number($('people').textContent)));
+  people.set(here, Math.max(people.get(here) || 0, state.people));
   const keys = [...new Set([here, HOME, ...people.keys()])];
   $('room-list').replaceChildren(...keys.map((key) => [key, readRoom(key, now())]).filter(([, r]) => r).map(([key, r]) => {
     const row = document.createElement('button');
@@ -483,7 +537,7 @@ async function loadRooms() {
     row.append(img, when, title, n);
     row.addEventListener('click', () => {
       moveTo(r);
-      $('rooms').close();
+      $('menu').close();
     });
     return row;
   }));
@@ -525,23 +579,16 @@ function buildScenes() {
 const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 let roomsTimer = 0;
-/** own 이면 내 영상을 넣는 칸을 바로 보임 */
-function openRooms(own) {
+/** 방 만들기 칸을 지금 방의 값으로 */
+function fillMake() {
   const box = $('make').elements;
   const { at, scene } = state.room;
   box.namedItem('when').value = at === null ? 'ny' : 'own';
   $('make-at').value = localInput(at ?? Math.ceil(now() / 3600000) * 3600000);
   $('make-at').min = localInput(now());
   box.namedItem('scene').value = scene.own ? SCENES[0].id : scene.id;
-  box.namedItem('from').value = own || scene.own ? 'own' : 'list';
+  box.namedItem('from').value = scene.own ? 'own' : 'list';
   maker.fill(scene.own ? scene : null);
-  showFrom();
-  loadRooms();
-  clearInterval(roomsTimer);
-  roomsTimer = setInterval(() => ($('rooms').open ? document.visibilityState === 'visible' && loadRooms() : clearInterval(roomsTimer)), ROOMS_MS);
-  $('rooms').showModal();
-  $('rooms').scrollTop = own ? $('make').offsetTop - 20 : 0;
-  if (own) $('make-url').focus({ preventScroll: true });
 }
 
 /** 목록과 내 영상 중 고른 쪽만 보임 */
@@ -550,7 +597,8 @@ function showFrom() {
   $('scene-table').hidden = own;
   $('own').hidden = !own;
   $('make-go').textContent = own ? txt('create') : txt('go');
-  if (!own) maker.stop();
+  if (own) maker.show();
+  else maker.stop();
 }
 
 /** 칸 옆에 까닭을 띄움 */
@@ -580,12 +628,10 @@ async function makeRoom(e) {
   const next = readRoom(roomKey(at, scene), now());
   if (!next) return wrong($('make-at'), txt('farTime'));
   moveTo(next, own && $('make-listed').checked);
-  if (!own) return $('rooms').close();
-  // 만든 방은 남을 부르라고 만든 것. 창을 닫지 않고 주소 복사 단추를 보임
-  maker.stop();
-  await loadRooms();
-  $('rooms').scrollTo({ top: 0, behavior: 'smooth' });
-  $('copy').focus({ preventScroll: true });
+  if (!own) return $('menu').close();
+  // 만든 방은 남을 부르라고 만든 것. 창을 닫지 않고 방 탭의 주소 복사 단추를 보임
+  await showTab('rooms');
+  $('copy').focus();
 }
 
 async function copyRoom() {
@@ -610,9 +656,9 @@ function setShow(name, on) {
   document.body.classList.toggle(`no-${name}`, !on);
 }
 
+/** 지금 방에 있는 사람 수. 방 목록에 보임 */
 function showPeople(n) {
-  $('people').textContent = String(n);
-  $('open-rooms').setAttribute('aria-description', txt('here', n));
+  state.people = n;
 }
 
 function startRoom() {
@@ -693,21 +739,33 @@ function start() {
   // 화면을 누르면 소리만 켜짐. 끄는 것은 단추로만 (실수로 자정에 끄지 않게)
   stage.addEventListener('click', () => (!state.soundOn || currentTile()?.player.forcedMute) && setSound(true));
   $('test').addEventListener('click', () => {
-    if (!state.testing) return startTest();
+    $('menu').close();
+    startTest();
+  });
+  $('end-test').addEventListener('click', () => {
     endTest();
     tick();
   });
-  $('open-settings').addEventListener('click', openSettings);
-  $('settings').addEventListener('change', onSetting);
-  $('open-rooms').addEventListener('click', () => openRooms(false));
-  $('add').addEventListener('click', () => openRooms(true));
-  $('rooms').addEventListener('close', () => maker.stop());
+  $('open-menu').addEventListener('click', openMenu);
+  $('close-menu').addEventListener('click', () => $('menu').close());
+  for (const id of TABS) $(`tab-${id}`).addEventListener('click', () => showTab(id));
+  $('tabs').addEventListener('keydown', onTabKey);
+  $('menu').addEventListener('close', () => {
+    clearInterval(roomsTimer);
+    maker.stop();
+    if (menuByMouse) $('open-menu').blur();
+  });
+  $('face').addEventListener('change', onSetting);
+  $('face').addEventListener('submit', (e) => e.preventDefault());
   $('make').addEventListener('change', (e) => e.target.name === 'from' && showFrom());
   $('make').addEventListener('submit', makeRoom);
   $('make').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
   $('copy').addEventListener('click', copyRoom);
   // 바깥을 눌러도 닫힘
-  for (const box of document.querySelectorAll('dialog')) box.addEventListener('click', (e) => e.target === box && box.close());
+  // 안에서 글을 끌어 고르다 밖에서 놓은 것은 닫지 않음
+  let pressed = null;
+  $('menu').addEventListener('pointerdown', (e) => (pressed = e.target));
+  $('menu').addEventListener('click', (e) => e.target === $('menu') && pressed === $('menu') && $('menu').close());
   window.addEventListener('popstate', () => enterRoom(readRoom(new URLSearchParams(location.search).get('r') || HOME, now()) || readRoom(HOME, now())));
   $('chat').addEventListener('submit', sendChat);
   // 마우스로 누른 단추에 초점이 남으면 다음 Enter 가 채팅이 아니라 그 단추를 다시 누름
@@ -718,14 +776,17 @@ function start() {
     state.mutedByHand = !on;
     setSound(on);
   });
-  $('volume').hidden = !canSetVolume();
+  $('volume-row').hidden = !canSetVolume();
   $('volume').addEventListener('input', onVolume);
   showVolume();
-  $('fullscreen').hidden = !document.documentElement.requestFullscreen;
+  $('fullscreen-row').hidden = !document.documentElement.requestFullscreen;
   $('fullscreen').addEventListener('click', () => {
+    // 열린 창 뒤로 전체 화면이 올라와 가리지 않게
+    $('menu').close();
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen().catch(() => {});
   });
+  document.addEventListener('fullscreenchange', showFullscreen);
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

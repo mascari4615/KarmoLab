@@ -28,16 +28,13 @@
   <div class="count" id="count" role="timer" aria-labelledby="headline"></div>
 
   <div class="tools" id="tools">
-    <button type="button" id="test"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M4 6.5l7 5.5-7 5.5zM12.5 6.5l7 5.5-7 5.5z"/><path class="end" d="M7 7h10v10H7z"/></svg></button>
-    <button type="button" id="open-rooms" data-l="rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg><b id="people">1</b></button>
-    <button type="button" id="add" data-l="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button type="button" id="open-settings" data-l="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
-    <button type="button" id="fullscreen" data-l="fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M19 9V5h-4M5 15v4h4M19 15v4h-4"/></svg></button>
-    <button type="button" id="sound" aria-pressed="false">
+    <button type="button" id="sound">
       <svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/></svg>
       <svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+      <span id="sound-text"></span>
     </button>
-    <input type="range" id="volume" min="0" max="100" step="1" value="0" data-l="volume">
+    <button type="button" id="open-menu" aria-haspopup="dialog" data-t="menu"></button>
+    <button type="button" id="end-test" data-t="previewStop" hidden></button>
   </div>
 </header>
 
@@ -54,43 +51,24 @@
   <button type="submit" data-l="send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </form>
 
-<dialog id="settings" data-l="settings">
-  <form method="dialog" id="face">
-    <button type="submit" class="close" data-l="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <h2 data-t="show"></h2>
-    <div class="faces">
-      <label><input type="checkbox" name="chatBox"><span data-t="chatBox"></span></label>
-      <label><input type="checkbox" name="messages"><span data-t="messages"></span></label>
-      <label><input type="checkbox" name="cursors"><span data-t="cursors"></span></label>
+<dialog id="menu" data-l="menu">
+  <div class="head">
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" role="tab" id="tab-rooms" aria-controls="rooms" data-t="rooms"></button>
+      <button type="button" role="tab" id="tab-make" aria-controls="make" data-t="makeRoom"></button>
+      <button type="button" role="tab" id="tab-face" aria-controls="face" data-t="settings"></button>
     </div>
-    <h2 data-t="clock"></h2>
-    <div class="faces">
-      <label><input type="radio" name="face" value="left"><span data-t="timeLeft"></span></label>
-      <label><input type="radio" name="face" value="clock"><span data-t="timeNow"></span></label>
+    <button type="button" class="close" id="close-menu" data-l="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="panes" id="panes">
+    <div id="rooms" class="pane" role="tabpanel" aria-labelledby="tab-rooms">
+      <div id="room-list"></div>
+      <div class="faces">
+        <button type="button" class="pill" id="copy" data-t="copy"></button>
+        <button type="button" class="pill" id="test" data-t="preview"></button>
+      </div>
     </div>
-    <h2 data-t="previewFrom"></h2>
-    <div class="faces">
-      <label><input type="radio" name="test" value="30"><span data-t="secondsBefore" data-n="30"></span></label>
-      <label><input type="radio" name="test" value="10"><span data-t="secondsBefore" data-n="10"></span></label>
-      <label><input type="radio" name="test" value="5"><span data-t="secondsBefore" data-n="5"></span></label>
-      <label><input type="radio" name="test" value="3"><span data-t="secondsBefore" data-n="3"></span></label>
-    </div>
-    <h2 data-t="language"></h2>
-    <div class="faces">
-      <label><input type="radio" name="lang" value="en"><span>English</span></label>
-      <label><input type="radio" name="lang" value="ko"><span>한국어</span></label>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="rooms" data-l="rooms">
-  <div class="body">
-    <form method="dialog"><button type="submit" class="close" data-l="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
-    <h2 data-t="openRooms"></h2>
-    <div id="room-list"></div>
-    <button type="button" class="pill" id="copy" data-t="copy"></button>
-    <form id="make" novalidate>
-      <h2 data-t="makeRoom"></h2>
+    <form id="make" class="pane" role="tabpanel" aria-labelledby="tab-make" novalidate hidden>
       <h3 data-t="when"></h3>
       <div class="faces when">
         <label><input type="radio" name="when" value="ny"><span data-t="newYear"></span></label>
@@ -122,6 +100,47 @@
         <div class="line"><label><input type="checkbox" id="make-listed" checked><i></i><span data-t="listed"></span></label></div>
       </div>
       <button type="submit" class="pill go" id="make-go"></button>
+    </form>
+    <form id="face" class="pane" role="tabpanel" aria-labelledby="tab-face" hidden>
+      <fieldset id="volume-row">
+        <legend data-t="volume"></legend>
+        <input type="range" id="volume" min="0" max="100" step="1" value="0" data-l="volume">
+      </fieldset>
+      <fieldset>
+        <legend data-t="show"></legend>
+        <div class="faces">
+          <label><input type="checkbox" name="chatBox"><span data-t="chatBox"></span></label>
+          <label><input type="checkbox" name="messages"><span data-t="messages"></span></label>
+          <label><input type="checkbox" name="cursors"><span data-t="cursors"></span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend data-t="clock"></legend>
+        <div class="faces">
+          <label><input type="radio" name="face" value="left"><span data-t="timeLeft"></span></label>
+          <label><input type="radio" name="face" value="clock"><span data-t="timeNow"></span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend data-t="previewFrom"></legend>
+        <div class="faces">
+          <label><input type="radio" name="test" value="30"><span data-t="secondsBefore" data-n="30"></span></label>
+          <label><input type="radio" name="test" value="10"><span data-t="secondsBefore" data-n="10"></span></label>
+          <label><input type="radio" name="test" value="5"><span data-t="secondsBefore" data-n="5"></span></label>
+          <label><input type="radio" name="test" value="3"><span data-t="secondsBefore" data-n="3"></span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend data-t="language"></legend>
+        <div class="faces">
+          <label><input type="radio" name="lang" value="en"><span>English</span></label>
+          <label><input type="radio" name="lang" value="ko"><span>한국어</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="fullscreen-row">
+        <legend data-t="screen"></legend>
+        <button type="button" class="pill" id="fullscreen" data-t="fullscreen"></button>
+      </fieldset>
     </form>
   </div>
 </dialog>
