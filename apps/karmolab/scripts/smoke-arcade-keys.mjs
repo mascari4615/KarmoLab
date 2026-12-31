@@ -425,18 +425,18 @@ if (!cantRun) {
       await reopenIfOver();
       /* 판을 화면 안으로 끌어온 **뒤** 자리를 잰다. 안 그러면 화면 밖 좌표에 마우스를 두고
          마우스가 안 먹는다로 읽는다(실측: elementFromPoint 가 none 이었다). */
-      await p.locator('canvas').first().scrollIntoViewIfNeeded();
+      await p.locator('#acView canvas').first().scrollIntoViewIfNeeded();
       /* 재움-의도: 스크롤 직후 포인터 좌표를 읽기 전에 canvas 배치가 0.12초 동안 안정적인지 확보한다. */
       await p.waitForTimeout(120);
-      const box = await p.locator('canvas').first().boundingBox();
+      const box = await p.locator('#acView canvas').first().boundingBox();
       if (!box) return null;
       const before = await p.evaluate(read);
-      await p.locator('canvas').first().dispatchEvent('pointermove', {
+      await p.locator('#acView canvas').first().dispatchEvent('pointermove', {
         clientX: box.x + box.width * 0.2,
         clientY: box.y + box.height * 0.8,
       });
       await p.waitForTimeout(120);
-      await p.locator('canvas').first().dispatchEvent('pointermove', {
+      await p.locator('#acView canvas').first().dispatchEvent('pointermove', {
         clientX: box.x + box.width * 0.8,
         clientY: box.y + box.height * 0.8,
       });
