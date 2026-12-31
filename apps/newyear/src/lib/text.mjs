@@ -1,6 +1,6 @@
 /**
  * 화면 글. 영어가 기본이고 한국어 브라우저에는 한국어 (설정에서 바꿈). 사이트 이름은 언제나 Arrivederci
- * index.html 의 data-t (글), data-l (단추 이름), data-p (칸의 흐린 글) 가 여기 열쇠
+ * index.html 의 data-t (글), data-l (그림 단추와 칸의 이름) 가 여기 열쇠. 화면은 그림이 기본이고 이름은 마우스를 올렸을 때와 화면 낭독기용
  */
 export const TEXT = {
   en: {
@@ -11,7 +11,6 @@ export const TEXT = {
     menu: 'Menu',
     rooms: 'Rooms',
     settings: 'Settings',
-    screen: 'Screen',
     fullscreen: 'Full screen',
     fullscreenOff: 'Exit full screen',
     soundOn: 'Unmute',
@@ -44,13 +43,13 @@ export const TEXT = {
     work: 'From',
     moment: 'Moment',
     link: 'YouTube link',
-    markHelp: 'Play the video and press the button at the moment you want to land on time.',
+    markHelp: 'Play the video and press the flag at the moment you want to land on time.',
     mark: 'This is the moment',
     earlier: '0.1s earlier',
     later: '0.1s later',
     check: 'Play it back',
-    checkNow: 'Now',
-    listed: 'Show in open rooms',
+    listed: 'Anyone: show in open rooms',
+    unlisted: 'Only people with the link',
     go: 'Go to this room',
     create: 'Create room',
     here: (n) => `${n} here`,
@@ -61,7 +60,7 @@ export const TEXT = {
     noEmbed: 'This video cannot be played on other sites',
     ytDown: 'YouTube could not be loaded. An ad blocker or your network may be blocking it. It will resume by itself.',
     previewFail: 'This video could not be played right now. Try again in a moment.',
-    soundBlocked: 'Your browser blocked the sound. Press Unmute once.',
+    soundBlocked: 'Your browser blocked the sound. Press the sound button once.',
     chatFail: 'Not sent. You are sending too fast, or the message has a link.',
   },
   ko: {
@@ -72,7 +71,6 @@ export const TEXT = {
     menu: '메뉴',
     rooms: '방',
     settings: '설정',
-    screen: '화면',
     fullscreen: '전체 화면으로',
     fullscreenOff: '전체 화면 끝내기',
     soundOn: '소리 켜기',
@@ -105,13 +103,13 @@ export const TEXT = {
     work: '작품',
     moment: '순간',
     link: '유튜브 주소',
-    markHelp: '영상을 틀고, 정각에 맞추고 싶은 순간에 단추를 누르세요.',
+    markHelp: '영상을 틀고, 정각에 맞추고 싶은 순간에 깃발을 누르세요.',
     mark: '지금 이 순간',
     earlier: '0.1초 앞으로',
     later: '0.1초 뒤로',
     check: '다시 들어 보기',
-    checkNow: '지금',
-    listed: '열린 방 목록에 보이기',
+    listed: '누구나: 열린 방 목록에 보이기',
+    unlisted: '주소를 아는 사람만',
     go: '이 방으로 가기',
     create: '방 만들기',
     here: (n) => `${n}명`,

@@ -30,7 +30,7 @@ export function startOf(text) {
   return m ? Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0) : 0;
 }
 
-export function createMaker({ $, askVideo, wrong, txt }) {
+export function createMaker({ $, askVideo, wrong, txt, icon }) {
   let player = null;
   let ready = false;
   /** 지금 떠 있는 영상 */
@@ -55,7 +55,7 @@ export function createMaker({ $, askVideo, wrong, txt }) {
   function endCheck() {
     clearInterval(checking);
     checking = 0;
-    $('make-check').textContent = txt('check');
+    $('make-check').replaceChildren(icon('replay'));
   }
 
   function stop() {
@@ -122,7 +122,7 @@ export function createMaker({ $, askVideo, wrong, txt }) {
       const left = (hit() ?? at) - player.getCurrentTime();
       // 자리를 옮기는 동안의 옛 자리는 세지 않음
       if (left > CHECK_SEC + 1 || (left < -1 && performance.now() - from < 1500)) return;
-      $('make-check').textContent = left > 0 ? String(Math.ceil(left)) : txt('checkNow');
+      $('make-check').replaceChildren(String(Math.max(0, Math.ceil(left))));
       if (left < -1) endCheck();
     }, 50);
   }

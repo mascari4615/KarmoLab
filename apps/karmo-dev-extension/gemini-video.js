@@ -107,10 +107,37 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
       if (op === 'ready' || op === 'download') {
         const matches = [...document.querySelectorAll('button')].filter(e => /동영상 다운로드|Download video/i.test((e.getAttribute('aria-label') || '') + ' ' + (e.innerText || '')));
         if (matches.length > 1) return { error: '영상 결과가 여러 개' };
-        const el = matches[0]; if (!el || el.disabled) return { pending: true };
-        if (op === 'ready') {
-          const media = [...document.querySelectorAll('audio,video')].map(e => e.currentSrc || e.getAttribute('src') || '').filter(Boolean);
-          return { ok: true, mediaUrl: media.length === 1 ? media[0] : '' };
+        const el = matches[0];
+        if (el && !el.disabled) {
+          if (op === 'ready') {
+            const media = [...document.querySelectorAll('audio,video')].map(e => e.currentSrc || e.getAttribute('src') || '').filter(Boolean);
+            return { ok: true, mediaUrl: media.length === 1 ? media[0] : '' };
+          }
+        } else if (op === 'ready') {
+          const isVisible = (node) => !!node && (node.offsetWidth > 0 || node.offsetHeight > 0 || node.getClientRects().length > 0);
+          const stopBtn = button('응답 중지') || button('Stop response') || button('Stop generating');
+          const hasVideoEl = [...document.querySelectorAll('video')].some(isVisible);
+          const hasProgress = [...document.querySelectorAll('mat-progress-bar, [role="progressbar"], [aria-busy="true"]')].some(isVisible);
+          const responses = [...document.querySelectorAll('model-response, message-content, .model-response-text, .response-content')].filter(isVisible);
+          const lastResp = responses[responses.length - 1];
+          const respText = (lastResp?.innerText || '').replace(/\s+/g, ' ').trim();
+          const alerts = [...document.querySelectorAll('[role="alert"], .mat-mdc-snack-bar-label, snack-bar-container')].filter(isVisible).map(e => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+          const combined = (respText + ' ' + alerts.join(' ')).trim();
+          const generatingText = /동영상을 생성하는 중|동영상 생성 중|동영상을 만들고|Generating (your )?video|Creating (your )?video/i.test(combined);
+          const generating = isVisible(stopBtn) || hasProgress || generatingText;
+          if (!generating && !hasVideoEl) {
+            const refusalRe = /성적인|성인|선정적|노출|정책|가이드라인|안전|생성할 수 없|만들 수 없|표시할 수 없|처리할 수 없|지원하지 않|제한에 도달|한도에 도달|can't generate|cannot generate|unable to (create|generate)|violates|policy|safety|guidelines|inappropriate|sexually|not able to (create|generate)|daily limit|quota/i;
+            if (combined && refusalRe.test(combined)) {
+              return { pending: true, refusal: combined.slice(0, 180) };
+            }
+            const turnDone = !!(button('복사') || button('Copy') || button('좋아요') || button('Good response') || button('다시 생성') || button('Regenerate'));
+            if (turnDone && respText.length >= 10) {
+              return { pending: true, textOnly: respText.slice(0, 180) };
+            }
+          }
+          return { pending: true };
+        } else {
+          return { pending: true };
         }
         return new Promise((resolve) => {
           const proto = HTMLAnchorElement.prototype, descriptor = Object.getOwnPropertyDescriptor(proto, 'click'), original = proto.click;
@@ -141,11 +168,26 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
   let focusCheck = async () => {};
   const wait = async (action, value, ms) => {
     const end = Date.now() + ms;
+    let refusalHits = 0, textOnlyHits = 0;
     while (Date.now() < end) {
       await focusCheck();
       const result = await run(action, value);
       if (result.error) throw new Error(result.error);
       if (result.ok) return result;
+      if (action === 'ready') {
+        if (result.refusal) {
+          refusalHits++;
+          if (refusalHits >= 2) throw new Error('Gemini 영상 생성 거절: ' + result.refusal);
+        } else {
+          refusalHits = 0;
+        }
+        if (result.textOnly) {
+          textOnlyHits++;
+          if (textOnlyHits >= 6) throw new Error('Gemini 영상 대신 텍스트 응답으로 종료됨: ' + result.textOnly);
+        } else {
+          textOnlyHits = 0;
+        }
+      }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
     throw new Error('Gemini 영상 ' + action + ' 대기 시간 초과');
@@ -170,12 +212,16 @@ async function geminiVideo(tabId, prompt, { resume = false, expectedUrl = '', on
   await focusCheck();
   let conversation;
   const navigationStart = Date.now(), navigationEnd = navigationStart + 45000;
-  let retriedSend = false;
+  let resendCount = 0;
+  const resendAt = [6000, 14000, 24000];
   while (Date.now() < navigationEnd) {
     await focusCheck();
     conversation = new URL((await chrome.tabs.get(tabId)).url || 'https://invalid.invalid/');
     if (conversation.origin === 'https://gemini.google.com' && /^\/app\/[^/]+$/.test(conversation.pathname)) break;
-    if (!resume && !retriedSend && Date.now() - navigationStart >= 15000) { retriedSend = true; await run('resend', prompt); }
+    if (!resume && resendCount < resendAt.length && Date.now() - navigationStart >= resendAt[resendCount]) {
+      resendCount++;
+      await run('resend', prompt);
+    }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (conversation.origin !== 'https://gemini.google.com' || !/^\/app\/[^/]+$/.test(conversation.pathname)) {

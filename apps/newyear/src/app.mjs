@@ -120,6 +120,15 @@ const label = (el, text) => {
   el.setAttribute('aria-label', text);
   el.title = text;
 };
+/** index.html 에 그려 둔 그림 (`#i-이름`) */
+const icon = (name) => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(document.createElementNS(svg.namespaceURI, 'use'));
+  svg.firstChild.setAttribute('href', `#i-${name}`);
+  return svg;
+};
 const shake = (el) => {
   el.classList.add('nope');
   setTimeout(() => el.classList.remove('nope'), 700);
@@ -333,11 +342,13 @@ function showSound() {
   const on = state.soundOn && !state.blocked;
   $('sound').classList.toggle('on', on);
   $('sound').classList.toggle('blocked', state.blocked);
-  $('sound-text').textContent = on ? txt('soundOff') : txt('soundOn');
+  label($('sound'), on ? txt('soundOff') : txt('soundOn'));
 }
 
 function showFullscreen() {
-  $('fullscreen').textContent = document.fullscreenElement ? txt('fullscreenOff') : txt('fullscreen');
+  const on = Boolean(document.fullscreenElement);
+  $('fullscreen').replaceChildren(icon(on ? 'shrink' : 'expand'));
+  label($('fullscreen'), on ? txt('fullscreenOff') : txt('fullscreen'));
 }
 
 function setSound(on) {
@@ -455,13 +466,17 @@ function onSetting(e) {
 /** 화면에 박힌 글을 고른 언어로. 바뀌는 글은 다음 박자에 저절로 */
 function translate() {
   document.documentElement.lang = state.lang;
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = txt(el.dataset.t, el.dataset.n);
-  // 마우스를 올리면 뜨는 말은 단추에만. 창 전체에 뜨지 않게
-  for (const el of document.querySelectorAll('[data-l]')) {
-    if (el.localName === 'button') label(el, txt(el.dataset.l));
-    else el.setAttribute('aria-label', txt(el.dataset.l));
+  for (const el of document.querySelectorAll('[data-t]')) {
+    el.textContent = txt(el.dataset.t);
+    if (el.parentElement.localName === 'legend') el.parentElement.title = el.textContent;
   }
-  for (const el of document.querySelectorAll('[data-p]')) el.placeholder = txt(el.dataset.p);
+  // 그림만 보이는 것은 마우스를 올리면 이름이 뜸. 창 전체에는 뜨지 않게
+  for (const el of document.querySelectorAll('[data-l]')) {
+    const text = txt(el.dataset.l, el.dataset.n);
+    el.setAttribute('aria-label', text);
+    const tip = el.localName === 'button' ? el : el.closest('label');
+    if (tip) tip.title = text;
+  }
   showSound();
   showFullscreen();
   state.arrived = null;
@@ -533,7 +548,9 @@ async function loadRooms() {
     const title = document.createElement('span');
     title.textContent = nameOf(r.scene);
     const n = document.createElement('i');
-    n.textContent = txt('here', people.get(key) || 0);
+    const count = people.get(key) || 0;
+    n.append(icon('person'), String(count));
+    row.setAttribute('aria-label', [when.textContent, title.textContent, txt('here', count)].join(', '));
     row.append(img, when, title, n);
     row.addEventListener('click', () => {
       moveTo(r);
@@ -596,7 +613,7 @@ function showFrom() {
   const own = $('make').elements.namedItem('from').value === 'own';
   $('scene-table').hidden = own;
   $('own').hidden = !own;
-  $('make-go').textContent = own ? txt('create') : txt('go');
+  label($('make-go'), own ? txt('create') : txt('go'));
   if (own) maker.show();
   else maker.stop();
 }
@@ -607,7 +624,7 @@ function wrong(input, text) {
   input.reportValidity();
 }
 
-const maker = createMaker({ $, askVideo, wrong, txt });
+const maker = createMaker({ $, askVideo, wrong, txt, icon });
 
 async function makeRoom(e) {
   e.preventDefault();
@@ -627,21 +644,29 @@ async function makeRoom(e) {
   }
   const next = readRoom(roomKey(at, scene), now());
   if (!next) return wrong($('make-at'), txt('farTime'));
-  moveTo(next, own && $('make-listed').checked);
+  moveTo(next, own && box.namedItem('listed').value === 'yes');
   if (!own) return $('menu').close();
   // 만든 방은 남을 부르라고 만든 것. 창을 닫지 않고 방 탭의 주소 복사 단추를 보임
   await showTab('rooms');
   $('copy').focus();
 }
 
+let copyTimer = 0;
 async function copyRoom() {
   try {
     await navigator.clipboard.writeText(location.href);
-    $('copy').textContent = txt('copied');
+    $('copy').replaceChildren(icon('check'));
+    label($('copy'), txt('copied'));
   } catch {
+    // 복사가 막힌 브라우저에는 주소를 그대로 보임
     $('copy').textContent = location.href;
+    label($('copy'), location.href);
   }
-  setTimeout(() => ($('copy').textContent = txt('copy')), 3000);
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    $('copy').replaceChildren(icon('link'));
+    label($('copy'), txt('copy'));
+  }, 3000);
 }
 
 function wake() {
@@ -779,7 +804,7 @@ function start() {
   $('volume-row').hidden = !canSetVolume();
   $('volume').addEventListener('input', onVolume);
   showVolume();
-  $('fullscreen-row').hidden = !document.documentElement.requestFullscreen;
+  $('fullscreen').hidden = !document.documentElement.requestFullscreen;
   $('fullscreen').addEventListener('click', () => {
     // 열린 창 뒤로 전체 화면이 올라와 가리지 않게
     $('menu').close();
