@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Hall, cleanText, placeOf, MAX_MEMBERS, MAX_PER_IP, MAX_TEXT } from '../worker/hall.mjs';
+import { Hall, cleanText, placeOf, MAX_MEMBERS, MAX_PER_IP, MAX_TEXT, CHAT_BURST } from '../worker/hall.mjs';
 
 function setup() {
   let clock = 0;
@@ -32,6 +32,19 @@ test('커서는 모아서 한 번에 가고, 뒤에 온 사람도 먼저 온 커
   assert.deepEqual(c.got[0], { t: 'hi', id: c.id, n: 3, p: [[a.id, 10, 20]] });
 });
 
+test('글 쓰는 중과 메뉴를 연 것이 커서에 붙어 가고, 모르는 값은 버린다', () => {
+  const { hall, enter, flush } = setup();
+  const a = enter();
+  const b = enter();
+  for (const [s, tail] of [[1, [1]], [2, [2]], [0, []], [9, []], ['<b>', []]]) {
+    say(hall, a, { t: 'm', x: 1, y: 2, s });
+    flush();
+    assert.deepEqual(b.got.at(-1).p, [[a.id, 1, 2, ...tail]]);
+  }
+  say(hall, a, { t: 'm', x: 1, y: 2, s: 2 });
+  assert.deepEqual(enter().got[0].p, [[a.id, 1, 2, 2]]);
+});
+
 test('나간 사람은 지워진다', () => {
   const { hall, enter, flush } = setup();
   const a = enter();
@@ -46,13 +59,18 @@ test('채팅은 모두에게 가고, 너무 잦으면 쓴 사람에게만 거절
   const { hall, enter, wait } = setup();
   const a = enter();
   const b = enter();
-  for (let i = 0; i < 6; i += 1) say(hall, a, { t: 'c', text: `새해 ${i}` });
-  assert.equal(b.got.filter((d) => d.t === 'c').length, 4);
+  for (let i = 0; i < CHAT_BURST + 2; i += 1) say(hall, a, { t: 'c', text: `새해 ${i}` });
+  assert.equal(b.got.filter((d) => d.t === 'c').length, CHAT_BURST);
   assert.equal(b.got.filter((d) => d.t === 'no').length, 0);
   assert.equal(a.got.filter((d) => d.t === 'no').length, 2);
-  wait(2000);
+  const { why, ms } = a.got.at(-1);
+  assert.equal(why, 'fast');
+  // 알려 준 만큼 기다리면 꼭 받아 줌
+  wait(ms);
   say(hall, a, { t: 'c', text: '다시' });
   assert.equal(b.got.at(-1).text, '다시');
+  say(hall, a, { t: 'c', text: 'spam.com' });
+  assert.deepEqual(a.got.at(-1), { t: 'no', why: 'link' });
 });
 
 test('글을 다듬고 링크와 빈 글은 받지 않는다', () => {

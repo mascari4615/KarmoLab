@@ -59,5 +59,7 @@ export const TEXT = {
   ytDown: 'YouTube could not be loaded. An ad blocker or your network may be blocking it. It will resume by itself.',
   previewFail: 'This video could not be played right now. Try again in a moment.',
   soundBlocked: 'Your browser blocked the sound. Press the sound button once.',
-  chatFail: 'Not sent. You are sending too fast, or the message has a link.',
+  tooFast: (sec) => `Too fast. Wait ${sec}s`,
+  noLinks: 'Links cannot be sent',
+  notConnected: 'Not sent. Reconnecting',
 };

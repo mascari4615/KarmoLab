@@ -1,9 +1,9 @@
 /**
  * 같이 보는 방. 커서와 채팅을 나눠 주는 규칙만 담음 (Cloudflare 를 모름. 시험은 test/hall.test.mjs)
  *
- * 받는 것   {t:'m', x, y} 커서 (화면 좌표)   {t:'c', text} 채팅
+ * 받는 것   {t:'m', x, y, s} 커서 (화면 좌표. s 는 하는 일, 1 글 쓰는 중, 2 메뉴)   {t:'c', text} 채팅
  * 보내는 것 {t:'hi', id, n, p} 들어온 사람에게   {t:'m', p, out, n} 모아서 한 번에
- *           {t:'c', id, text} 채팅   {t:'no'} 채팅을 받지 않음 (너무 잦음, 링크, 빈 글)
+ *           {t:'c', id, text} 채팅   {t:'no', why, ms} 채팅을 받지 않음 (why 는 link 또는 fast, ms 는 다시 받을 때까지)
  * 이름, 주소, 지난 채팅은 어디에도 저장하지 않음
  */
 export const MAX_MEMBERS = 300;
@@ -11,8 +11,9 @@ export const MAX_PER_IP = 40; // 회사, 학교, 통신사는 여럿이 주소 �
 export const MAX_TEXT = 60;
 const MAX_RAW = 1000;
 const LIMIT = 50000; // 좌표 한계
-const CHAT_BURST = 4;
-const CHAT_PER_SEC = 0.7;
+/* 손으로 치는 사람은 안 걸리고 기계로 쏟아붓는 것만 막음 */
+export const CHAT_BURST = 20;
+const CHAT_PER_SEC = 3;
 const MOVE_BURST = 20;
 const MOVE_PER_SEC = 20;
 const RAW_BURST = 60; // 무엇이든 이보다 잦으면 끊음
@@ -44,6 +45,9 @@ export function placeOf(ip) {
   return full.slice(0, 4).map((part) => part.replace(/^0+(?=.)/, '')).join(':');
 }
 
+/** 남에게 보일 커서 하나. 하는 일이 있을 때만 끝에 붙임 */
+const cursorOf = (m) => (m.doing ? [m.id, m.x, m.y, m.doing] : [m.id, m.x, m.y]);
+
 function take(bucket, now, burst, perSec) {
   bucket.left = Math.min(burst, bucket.left + ((now - bucket.at) / 1000) * perSec);
   bucket.at = now;
@@ -57,7 +61,7 @@ export class Hall {
     this.now = now;
     this.later = later;
     this.random = random;
-    /** @type {Map<object, { id: number, ip: string, x: number|null, y: number|null, chat: object, move: object, raw: object }>} */
+    /** @type {Map<object, { id: number, ip: string, x: number|null, y: number|null, doing: number, chat: object, move: object, raw: object }>} */
     this.members = new Map();
     this.moved = new Set();
     this.gone = [];
@@ -83,12 +87,12 @@ export class Hall {
   /** 자고 일어난 방에 이미 있던 연결을 다시 앉힐 때도 씀 */
   seat(ws, { id, ip }) {
     const at = this.now();
-    this.members.set(ws, { id, ip, x: null, y: null, chat: { left: CHAT_BURST, at }, move: { left: MOVE_BURST, at }, raw: { left: RAW_BURST, at } });
+    this.members.set(ws, { id, ip, x: null, y: null, doing: 0, chat: { left: CHAT_BURST, at }, move: { left: MOVE_BURST, at }, raw: { left: RAW_BURST, at } });
   }
 
   join(ws, who) {
     this.seat(ws, who);
-    const p = [...this.members.values()].filter((m) => m.x !== null && m.id !== who.id).map((m) => [m.id, m.x, m.y]);
+    const p = [...this.members.values()].filter((m) => m.x !== null && m.id !== who.id).map(cursorOf);
     this.send(ws, { t: 'hi', id: who.id, n: this.members.size, p });
     this.schedule();
   }
@@ -121,11 +125,13 @@ export class Hall {
       if (!Number.isFinite(data.x) || !Number.isFinite(data.y) || !take(m.move, this.now(), MOVE_BURST, MOVE_PER_SEC)) return;
       m.x = Math.round(Math.max(-LIMIT, Math.min(LIMIT, data.x)));
       m.y = Math.round(Math.max(-LIMIT, Math.min(LIMIT, data.y)));
+      m.doing = data.s === 1 || data.s === 2 ? data.s : 0;
       this.moved.add(m);
       this.schedule();
     } else if (data?.t === 'c') {
       const text = cleanText(data.text);
-      if (!text || !take(m.chat, this.now(), CHAT_BURST, CHAT_PER_SEC)) return this.send(ws, { t: 'no' });
+      if (!text) return this.send(ws, { t: 'no', why: 'link' });
+      if (!take(m.chat, this.now(), CHAT_BURST, CHAT_PER_SEC)) return this.send(ws, { t: 'no', why: 'fast', ms: Math.ceil(((1 - m.chat.left) / CHAT_PER_SEC) * 1000) });
       this.broadcast({ t: 'c', id: m.id, text });
     }
   }
@@ -143,7 +149,7 @@ export class Hall {
     for (const m of now) this.moved.delete(m);
     const out = this.gone;
     this.gone = [];
-    this.broadcast({ t: 'm', p: now.map((m) => [m.id, m.x, m.y]), out, n: this.members.size });
+    this.broadcast({ t: 'm', p: now.map(cursorOf), out, n: this.members.size });
     if (this.moved.size) this.schedule();
   }
 

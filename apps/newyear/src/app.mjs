@@ -414,6 +414,7 @@ function openMenu(e) {
   openMake(false);
   showRooms();
   $('menu').showModal();
+  sendPoint();
   showTab(TABS.find((id) => !$(id).hidden));
 }
 
@@ -759,12 +760,34 @@ function showPeople(n) {
   showHere();
 }
 
+/** 내 커서와 하는 일을 방에. 한 번도 안 움직였으면 보낼 자리가 없음 */
+let point = null;
+let typedAt = -Infinity;
+let typingTimer = 0;
+const TYPING_MS = 5000;
+function sendPoint() {
+  if (!point) return;
+  const typing = $('chat-text').value.trim() !== '' && performance.now() - typedAt < TYPING_MS;
+  const doing = $('menu').open ? 2 : Number(typing);
+  // 커서를 끈 사람은 자리가 더 안 바뀜. 끄기 전에 보인 그림이 남들 화면에 남지 않게 0 은 보냄
+  room.move({ ...point, doing: state.show.cursors ? doing : 0 });
+}
+/** 글을 고칠 때마다. 쓰다 멈추면 표시도 사라짐 */
+function onTyping() {
+  if (performance.now() >= heldUntil) chatNote('');
+  typedAt = performance.now();
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(sendPoint, TYPING_MS + 50);
+  sendPoint();
+}
+
 function startRoom() {
   room = joinRoom(state.room.key, {
     onHello(d) {
       cursors.hello(d);
       showPeople(d.n);
       state.myId = d.id;
+      sendPoint();
     },
     onMoves(d) {
       cursors.moves(d);
@@ -776,9 +799,14 @@ function startRoom() {
       if (state.show.messages) flow(d.text, spot, mine);
       if (mine) chatDone(true);
     },
-    onRefuse: () => chatDone(false),
+    onRefuse(d) {
+      chatDone(false);
+      if (d.why === 'link') chatNote(txt('noLinks'));
+      else holdChat(d.ms);
+    },
     onState(on) {
       document.body.classList.toggle('offline', !on);
+      if (on) chatNote('');
       if (!on) cursors.hello({ id: 0, p: [] });
     },
   });
@@ -789,11 +817,28 @@ let sending = null;
 function chatDone(ok) {
   const input = $('chat-text');
   if (ok && sending && input.value === sending.text) input.value = '';
-  if (!ok) {
-    shake($('chat'));
-    say(txt('chatFail'));
-  }
+  if (!ok) shake($('chat'));
   sending = null;
+  sendPoint();
+}
+
+/** 글이 안 간 까닭. 채팅 칸 바로 위에 */
+const chatNote = (text) => ($('chat-note').textContent = text);
+
+/** 너무 잦아서 막힌 동안 몇 초 남았는지 셈 */
+let heldUntil = 0;
+let holdTimer = 0;
+function holdChat(ms) {
+  // 1초보다 짧으면 읽기 전에 사라짐
+  heldUntil = performance.now() + Math.max(1000, ms || 0);
+  const show = () => {
+    const left = heldUntil - performance.now();
+    if (left <= 0) clearInterval(holdTimer);
+    chatNote(left > 0 ? txt('tooFast', Math.ceil(left / 1000)) : '');
+  };
+  clearInterval(holdTimer);
+  holdTimer = setInterval(show, 100);
+  show();
 }
 
 function sendChat(e) {
@@ -801,8 +846,12 @@ function sendChat(e) {
   const input = $('chat-text');
   input.focus();
   if (!input.value.trim() || (sending && performance.now() - sending.at < 2000)) return;
+  if (performance.now() < heldUntil) return shake($('chat'));
   if (!state.show.messages) setShow('messages', true);
-  if (!room.chat(input.value)) return shake($('chat'));
+  if (!room.chat(input.value)) {
+    chatNote(txt('notConnected'));
+    return shake($('chat'));
+  }
   sending = { text: input.value, at: performance.now() };
 }
 
@@ -832,7 +881,8 @@ function start() {
       if (!state.show.cursors) return;
       // 영상 칸은 숫자만 보일 때 숨으므로, 크기가 같은 커서 칸에서 잼
       const box = $('cursors').getBoundingClientRect();
-      room.move({ x: ((e.clientX - box.left) / box.width) * STAGE_W, y: ((e.clientY - box.top) / box.height) * STAGE_H });
+      point = { x: ((e.clientX - box.left) / box.width) * STAGE_W, y: ((e.clientY - box.top) / box.height) * STAGE_H };
+      sendPoint();
     });
   }
   // 화면을 누르면 소리만 켜짐. 끄는 것은 단추로만 (실수로 자정에 끄지 않게). 손으로 끈 소리는 단추를 꺼내려고 눌러도 그대로
@@ -859,6 +909,7 @@ function start() {
   for (const id of TABS) $(`tab-${id}`).addEventListener('click', () => $(id).hidden && showTab(id));
   $('tabs').addEventListener('keydown', onTabKey);
   $('menu').addEventListener('close', () => {
+    sendPoint();
     clearInterval(roomsTimer);
     maker.stop();
     if (menuByMouse) $('open-menu').blur();
@@ -885,6 +936,7 @@ function start() {
   $('menu').addEventListener('click', (e) => e.target === $('menu') && pressed === $('menu') && $('menu').close());
   window.addEventListener('popstate', () => enterRoom(openRoom(new URLSearchParams(location.search).get('r') || HOME, now()) || readRoom(HOME, now())));
   $('chat').addEventListener('submit', sendChat);
+  $('chat-text').addEventListener('input', onTyping);
   // 마우스로 누른 단추에 초점이 남으면 다음 Enter 가 채팅이 아니라 그 단추를 다시 누름
   $('tools').addEventListener('click', (e) => e.detail > 0 && $('tools').contains(document.activeElement) && document.activeElement.blur());
   // 브라우저가 막아 둔 소리면 끄지 않고 다시 켬

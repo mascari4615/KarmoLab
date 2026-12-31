@@ -2,6 +2,9 @@
 :root {
   --ink: #fff;
   --pad: 28px;
+  /* 영상 위의 단추와 칸. 비쳐 보이되 밝은 영상에서도 흰 글이 읽히는 만큼만 어둡게 */
+  --glass: rgb(0 0 0 / 0.45);
+  --edge: inset 0 0 0 1px rgb(255 255 255 / 0.2);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -36,10 +39,11 @@ body.resting .screen { display: none; }
 .tools { position: fixed; right: var(--pad); top: 24px; display: flex; align-items: center; gap: 8px; }
 .tools > *, .chat { transition: opacity 0.25s; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.tools > * { height: 48px; border-radius: 24px; background: rgb(38 38 38 / 0.82); }
+.tools > * { height: 48px; border-radius: 24px; background: var(--glass); box-shadow: var(--edge); }
 .tools svg { flex: none; width: 26px; height: 26px; stroke-width: 2; }
+.tools svg, .chat svg { filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.6)); }
 .round, #sound { min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 24px; }
-.round:hover { background: #444; }
+.round:hover { background: rgb(255 255 255 / 0.18); }
 #end-test { padding: 0 18px 0 10px; white-space: nowrap; }
 .sound { display: flex; align-items: center; }
 svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -83,19 +87,29 @@ body.idle .chat:has(input:not(:placeholder-shown)), body.idle:not(.resting) .sou
 /* ---------- 같이 보는 사람들 ---------- */
 .cursors, .flow { z-index: 2; pointer-events: none; }
 .cursor { position: absolute; left: -4px; top: -3px; transition: opacity 0.6s; }
-.cursor svg { width: 26px; height: 26px; fill: currentColor; stroke: #000; stroke-width: 1.5; }
-.cursor.still { opacity: 0.45; }
+.cursor > svg { width: 26px; height: 26px; fill: currentColor; stroke: #000; stroke-width: 1.5; opacity: 0.65; }
+.cursor.still { opacity: 0.55; }
+/* 글 쓰는 중, 메뉴를 연 중 */
+.cursor span { position: absolute; left: 16px; top: 14px; display: none; color: #fff; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.cursor span svg { display: none; width: 12px; height: 12px; stroke-width: 2.5; }
+.cursor:is([data-doing='1'], [data-doing='2']) span, .cursor[data-doing='1'] svg:first-child, .cursor[data-doing='2'] svg:last-child { display: block; }
 .flow { position: absolute; inset: calc(3.2vh + clamp(44px, 9vh, 104px)) 0 80px; font-size: clamp(22px, 3.6vh, 36px); font-weight: 700; }
 .flow span { position: absolute; left: 0; white-space: pre; line-height: 1.45; color: #fff; text-shadow: 0 0 3px #000, 1px 1px 2px #000, -1px -1px 2px #000, 1px -1px 2px #000, -1px 1px 2px #000; }
 body.no-cursors .cursors, body.no-messages .flow, body.no-chatBox .chat { display: none; }
 
-.chat { flex: none; position: relative; z-index: 1; margin: auto auto 18px; display: flex; align-items: center; width: min(460px, calc(100vw - 24px)); height: 48px; border-radius: 24px; background: #fff; color: #000; box-shadow: 0 0 0 1px #000; }
-.chat:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
-.chat input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 4px 0 22px; background: none; color: inherit; font: inherit; outline: none; }
+.chat { flex: none; position: relative; z-index: 1; margin: auto auto 18px; display: flex; align-items: center; width: min(380px, calc(100vw - 24px)); height: 48px; border-radius: 24px; background: var(--glass); box-shadow: var(--edge); }
+.chat:focus-within { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.8); }
+.chat input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 4px 0 22px; background: none; color: inherit; font: inherit; outline: none; text-shadow: 0 0 3px rgb(0 0 0 / 0.8); }
+.chat input::placeholder { color: rgb(255 255 255 / 0.9); opacity: 1; }
 .chat button { flex: none; min-width: 48px; height: 100%; display: flex; align-items: center; justify-content: center; }
-.chat button:focus-visible { outline: 2px solid #000; outline-offset: -5px; border-radius: 24px; }
+/* 쓴 글이 있을 때만 또렷하게 */
+.chat:has(input:placeholder-shown) button { opacity: 0.5; }
+/* 글이 안 간 까닭과 남은 시간 */
+#chat-note { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50%; margin: 0; padding: 9px 14px; border-radius: 17px; background: rgb(0 0 0 / 0.75); font-size: 15px; white-space: nowrap; }
+#chat-note:empty { display: none; }
+.chat button:focus-visible { outline: 2px solid var(--ink); outline-offset: -5px; border-radius: 24px; }
 /* 끊긴 동안에도 쓰던 글과 초점은 그대로. 흐리게만 */
-body.offline:not(.idle) .chat { opacity: 0.45; }
+body.offline:not(.idle) .chat { opacity: 0.6; }
 
 /* 영상의 검은 띠를 잘라 칸을 꽉 채움. 키우면 원래 화면비로 */
 .tile-player { position: absolute; inset: 0; visibility: hidden; transform: scale(var(--crop, 1)); transform-origin: var(--at, 50% 50%); pointer-events: none; }

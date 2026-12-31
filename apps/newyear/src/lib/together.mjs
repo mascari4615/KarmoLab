@@ -51,7 +51,7 @@ export function joinRoom(key, { onHello, onMoves, onChat, onRefuse, onState }) {
         onHello(d);
       } else if (d.t === 'm') onMoves(d);
       else if (d.t === 'c') onChat(d);
-      else if (d.t === 'no') onRefuse();
+      else if (d.t === 'no') onRefuse(d);
     };
     ws.onclose = () => {
       if (ws !== mine) return;
@@ -90,7 +90,7 @@ export function joinRoom(key, { onHello, onMoves, onChat, onRefuse, onState }) {
       if (timer) return;
       timer = setTimeout(() => {
         timer = 0;
-        const next = JSON.stringify({ t: 'm', x: Math.round(pending.x), y: Math.round(pending.y) });
+        const next = JSON.stringify({ t: 'm', x: Math.round(pending.x), y: Math.round(pending.y), s: pending.doing });
         if (!open() || next === sent) return;
         sent = next;
         ws.send(next);
@@ -113,18 +113,20 @@ export function createCursors(layer) {
   const people = new Map();
   let me = 0;
 
-  function put([id, x, y]) {
+  function put([id, x, y, doing = 0]) {
     if (id === me) return;
     let c = people.get(id);
     if (!c) {
       const el = document.createElement('div');
       el.className = 'cursor';
       el.style.color = `hsl(${hueOf(id)} 95% 62%)`;
-      el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 2.5l15.5 9-6.8 1.9-3.6 6.2z"/></svg>';
+      el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 2.5l15.5 9-6.8 1.9-3.6 6.2z"/></svg><span><svg viewBox="0 0 24 24"><use href="#i-typing"/></svg><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg></span>';
       layer.append(el);
       c = { el, x, y, tx: x, ty: y, at: 0 };
       people.set(id, c);
     }
+    // 1 글 쓰는 중, 2 메뉴를 연 중. 커서 옆 작은 그림
+    c.el.dataset.doing = doing;
     c.tx = x;
     c.ty = y;
     c.at = performance.now();
