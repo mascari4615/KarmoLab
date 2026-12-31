@@ -61,7 +61,7 @@ const browserErrors = [];
 page.on('pageerror', (e) => browserErrors.push(e.message));
 page.on('console', (m) => { if (m.text().includes('sw register fail')) browserErrors.push(m.text()); });
 
-await page.goto(`${origin}/`, { waitUntil: 'networkidle', timeout: 30000 });
+await page.goto(`${origin}/`, { waitUntil: 'load', timeout: 30000 });
 // 워커가 껍데기를 담을 때까지 기다린다. 담기 전에 끊으면 이 검사는 워커가 아니라 운을 잰다.
 await page
   .waitForFunction(async () => {
