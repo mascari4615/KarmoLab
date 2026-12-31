@@ -297,7 +297,7 @@ export function renderDashboardPage(data: DashboardData): string {
 <footer>
   메시지 내용은 저장하지 않습니다. 길이, 시각, 이모지만 셉니다.<br>
   <a href="${escapeHtml(basePath.replace(/\/board$/, ''))}">← 결산 카드로</a> , 
-  KarmoLab 봇, <a href="https://lab.mascari4615.com/">KarmoLab</a>
+  벼루, <a href="https://byeoru.mascari4615.com/">byeoru.mascari4615.com</a>
 </footer>
 </div></body></html>`;
 }

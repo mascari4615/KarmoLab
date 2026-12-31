@@ -18,7 +18,7 @@ _site_test/
 _sass/vendors/
 
 # ── Node / env ───────────────────────────────────────────────────────────────
-node_modules/
+node_modules
 .env
 .env.*
 !.env.example

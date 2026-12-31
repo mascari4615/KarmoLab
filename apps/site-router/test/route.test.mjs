@@ -1,7 +1,7 @@
 // 호스트별 경로 변환 표. 여기서 깨지면 뿌리가 엉뚱한 장을 냄
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { originPath, kindOf, movedToolUrl } from '../src/route.mjs';
+import { originPath, kindOf, isMovedPath, emptyLab } from '../src/route.mjs';
 
 test('lab 은 뿌리 그대로', () => {
   assert.equal(originPath('lab.mascari4615.com', '/'), '/');
@@ -34,13 +34,20 @@ test('호스트마다 제 배포에서 가져온다', async () => {
   assert.equal(originFor('mascari4615.com', 'x'), 'x');
 });
 
-test('옮긴 도구 옛 주소는 KarmoEdit 으로', () => {
-  assert.equal(movedToolUrl('lab.mascari4615.com', '/t/imgresize/'), 'https://edit.mascari4615.com/#imgresize');
-  assert.equal(movedToolUrl('lab.mascari4615.com', '/t/meok/'), 'https://edit.mascari4615.com/#meok');
-  assert.equal(movedToolUrl('lab.mascari4615.com', '/t/videotrim.md'), 'https://edit.mascari4615.com/#videotrim');
-  assert.equal(movedToolUrl('lab.mascari4615.com', '/meok/'), 'https://edit.mascari4615.com/#meok');
-  assert.equal(movedToolUrl('lab.mascari4615.com', '/t/calc/'), null);
-  assert.equal(movedToolUrl('blog.mascari4615.com', '/t/meok/'), null);
+test('저장분을 건네는 장은 옛 주소 둘에서만', () => {
+  for (const h of ['lab', 'edit']) assert.ok(isMovedPath(`${h}.mascari4615.com`, '/moved/') && isMovedPath(`${h}.mascari4615.com`, '/moved/send.js'), h);
+  for (const h of ['toys', 'dash', 'blog']) assert.ok(!isMovedPath(`${h}.mascari4615.com`, '/moved/'), h);
+  assert.ok(!isMovedPath('lab.mascari4615.com', '/moved/x'));
+});
+test('빈 KarmoLab: 제 것은 뿌리와 서비스 워커, 나머지는 새 자리로', () => {
+  const at = (p) => emptyLab(new URL('https://lab.mascari4615.com' + p));
+  assert.deepEqual(at('/'), { file: '/at/lab/' });
+  assert.deepEqual(at('/sw.js'), { file: '/at/lab/sw.js' });
+  assert.deepEqual(at('/t/calc/?a=1'), { to: 'https://toys.mascari4615.com/t/calc/?a=1' });
+  assert.deepEqual(at('/en/t/imgresize/'), { to: 'https://toys.mascari4615.com/en/t/imgresize/' });
+  assert.deepEqual(at('/meok/'), { to: 'https://toys.mascari4615.com/t/meok/' });
+  assert.deepEqual(at('/t/arcade/'), { to: 'https://arcade.mascari4615.com/' });
+  assert.deepEqual(at('/extension/'), { to: 'https://help.mascari4615.com/services/extension/' });
 });
 test('help 는 고객센터 배포에서, 뿌리 그대로', async () => {
   const { originFor } = await import('../src/route.mjs');

@@ -15,7 +15,6 @@ export const ROOT_BY_HOST = {
   lab: '/',
   dash: '/',
   blog: '/',
-  edit: '/',
   help: '/',
   about: '/',
 };
@@ -29,7 +28,6 @@ export const ORIGIN_BY_HOST = {
   lab: 'https://karmolab-lab.pages.dev',
   blog: 'https://karmolab-blog.pages.dev',
   dash: 'https://karmolab-dash.pages.dev',
-  edit: 'https://karmo-edit.pages.dev',
   // 고객센터 (apps/help)
   help: 'https://karmo-help.pages.dev',
   // 소개와 포트폴리오 (apps/portfolio)
@@ -44,6 +42,9 @@ export function originFor(host, fallback) {
 /** 이 저장소의 파일 (`home/at/<이름>/`) 로 답하는 소개 장. bot.* 은 봇 서버 API 라 벼루는 byeoru.* */
 export const PAGE_HOSTS = ['byeoru', 'launcher', 'maid'];
 
+/** KarmoEdit 은 KarmoToys 로 합쳐짐. `#도구` 는 브라우저가 들고 감. 저장분을 다 옮기면 호스트째 제거 */
+export const EDIT_MOVED = 'https://toys.mascari4615.com/';
+
 /** 저장분을 새 주소로 건네는 장 (`home/at/lab/moved/`). 옛 주소 둘에서만 열림 */
 export const isMovedPath = (host, pathname) => ['lab', 'edit'].includes(kindOf(host)) && /^\/moved\/(send\.js)?$/.test(pathname);
 
@@ -57,6 +58,7 @@ export function emptyLab(url) {
   if (p === '/lot.js' || p === '/sw.js') return { file: '/at/lab' + p };
   if (/^\/(karmo|canon)\.css$/.test(p)) return { file: p };
   // 스토어 두 곳에 개인정보처리방침 주소로 등록돼 있음
+  if (/^\/meok(\/|$)/.test(p)) return { to: 'https://toys.mascari4615.com/t/meok/' };
   if (/^\/extension(\/|$)/.test(p)) return { to: 'https://help.mascari4615.com/services/extension/' };
   if (/^(\/(en|ja))?\/t\/arcade(\/|\.md$|$)/.test(p)) return { to: 'https://arcade.mascari4615.com/' + url.search };
   return { to: 'https://toys.mascari4615.com' + p + url.search };
@@ -75,6 +77,7 @@ export function kindOf(host) {
   if (h === 'mascari4615.com' || h === 'www.mascari4615.com') return 'home';
   const first = h.split('.')[0];
   if (h === `${first}.mascari4615.com` && PAGE_HOSTS.includes(first)) return first;
+  if (first === 'edit') return 'edit';
   return Object.prototype.hasOwnProperty.call(ROOT_BY_HOST, first) ? first : 'lab';
 }
 
@@ -84,16 +87,4 @@ export function originPath(host, pathname) {
   if (kind === 'home') return null;
   if (pathname === '/' || pathname === '/index.html') return ROOT_BY_HOST[kind];
   return pathname;
-}
-
-/* KarmoEdit 으로 옮긴 도구의 옛 주소 (memo change.karmo-tbd-split, 2026-11-06). 쌓인 검색 평가를 넘기려고 301 */
-export const EDIT_ORIGIN = 'https://edit.mascari4615.com';
-export const EDIT_TOOLS = new Set(["asciiart","audiocut","audiofade","audiojoin","audiolevel","audiospeed","bgremove","cleanup","docscan","exifclean","favicon","heung","idphoto","image","imageedit","imgbatch","imgmerge","imgresize","meok","redact","sound","subtitle","video2audio","video2gif","video2img","videobg","videocompress","videorotate","videotool","videotrim"]);
-
-/** lab 호스트의 옛 도구 주소면 새 주소, 아니면 null */
-export function movedToolUrl(host, pathname) {
-  if (kindOf(host) !== 'lab') return null;
-  if (pathname === '/meok' || pathname === '/meok/' || pathname === '/meok/index.html') return EDIT_ORIGIN + '/#meok';
-  const m = /^(?:\/(?:en|ja))?\/t\/([a-z0-9-]+)(?:\/(?:index\.html)?|\.md)?$/.exec(pathname);
-  return m && EDIT_TOOLS.has(m[1]) ? EDIT_ORIGIN + '/#' + m[1] : null;
 }

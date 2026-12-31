@@ -69,7 +69,7 @@ test('끄고, 받고, 멈췄다 이어 받고, 켬', 'nogl=1', async (t) => {
   assert.equal(await t.focused(), 'dlBtn');
   await t.start('이어 받기');
   await t.click('.start');
-  await t.toast('KarmoLab 0.1.142 설치 끝');
+  await t.toast('KarmoToys 0.1.142 설치 끝');
   await t.start('실행');
   await t.click('.start');
   await t.start('켜는 중');
@@ -119,7 +119,7 @@ test('자동 업데이트. 켜져 있는 앱은 끈 뒤에', 'nogl=1&s=auto&tick
   await t.start('끄기');
   await t.p.waitForTimeout(500);
   await t.click('.start');
-  await t.toast('KarmoLab 0.1.142 자동 업데이트 끝');
+  await t.toast('KarmoToys 0.1.142 자동 업데이트 끝');
 });
 
 /** 새로고침이 끝날 때까지. 새 상태로 자동 계획까지 돎 */
@@ -152,7 +152,7 @@ test('설치 직후 상태 답이 늦어도 새 판으로 보임', 'nogl=1&s=fre
   await t.start('설치');
   await fake(t, { slow: HOLD });
   await t.click('.start');
-  await t.toast('KarmoLab 0.1.142 설치 끝');
+  await t.toast('KarmoToys 0.1.142 설치 끝');
   await t.pick('dash');
   await t.pick('karmolab');
   assert.match(await t.text('.start'), /^실행/);
@@ -257,7 +257,7 @@ test('처음 까는 PC', 'nogl=1&s=fresh', async (t) => {
   await t.start('설치');
   assert.equal(await t.p.locator('.kv').count(), 0);
   await t.click('.start');
-  await t.toast('KarmoLab 0.1.142 설치 끝');
+  await t.toast('KarmoToys 0.1.142 설치 끝');
   await t.start('실행');
 });
 
@@ -269,7 +269,7 @@ test('키보드만으로 고르고 켬', 'nogl=1&s=quiet', async (t) => {
   await t.key('ArrowDown');
   assert.equal(await t.focused(), 'row:dash');
   await t.key('End');
-  assert.equal(await t.focused(), 'row:karmo-edit');
+  assert.equal(await t.focused(), 'row:plain');
   await t.key('Home');
   await t.key('ArrowDown');
   await t.key('Enter');
@@ -567,7 +567,7 @@ test('끄는 동안 누른 업데이트와 제거는 다 꺼진 뒤에', 'nogl=1
   await t.click('[data-act="cancel"]');
   await t.start('업데이트');
   await t.click('.start');
-  await t.toast('KarmoLab 0.1.142 설치 끝');
+  await t.toast('KarmoToys 0.1.142 설치 끝');
   await t.click('.start');
   await t.start('끄기');
   await t.click('.start');
@@ -710,7 +710,7 @@ test('무대가 열리고 앱마다 사람이 바뀜', 's=quiet', async (t) => {
   await t.until(() => /mascot-dash\.webp/.test(document.getElementById('mascot').src));
   await t.click('#mascotHit');
   await t.until(() => /mascot-dash-running/.test(document.getElementById('mascot').src));
-  await t.pick('karmo-edit');
+  await t.pick('plain');
   await t.until(() => document.documentElement.dataset.figure === 'none');
 });
 

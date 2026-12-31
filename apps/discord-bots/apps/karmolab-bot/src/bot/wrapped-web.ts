@@ -423,7 +423,7 @@ ${body}
 ${detailSection(data)}
 <footer>
   메시지 내용은 저장하지 않습니다. 길이, 시각, 이모지만 셉니다.<br>
-  KarmoLab 봇이 만든 결산, <a href="https://lab.mascari4615.com/">KarmoLab</a>
+  벼루, <a href="https://byeoru.mascari4615.com/">byeoru.mascari4615.com</a>
 </footer>
 ${imageScript(data)}
 </body></html>`;
