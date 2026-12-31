@@ -154,10 +154,10 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
     el.id = STYLE_ID;
     el.textContent = [
       '.au{display:flex;flex-direction:column;gap:14px}',
-      /* 탭 (사용량, 구독, 환경). 플래너 세로줄 단추와 같은 결: 켜진 것만 먹색 */
+      /* 탭 (사용량, 구독, 환경). 플래너 세로줄 단추와 같은 결: 켜진 것만 진한 빨강에 크림 선 */
       '.au-tabs{display:flex;gap:4px;margin-bottom:14px;overflow-x:auto}',
-      '.au-tab{min-height:36px;padding:0 16px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-secondary);font-weight:700;cursor:pointer}',
-      '.au-tab[aria-selected="true"]{background:var(--text-primary);color:var(--bg-secondary);border-color:var(--text-primary)}',
+      '.au-tab{min-height:36px;padding:0 16px;border:0;background:var(--dash-glass);backdrop-filter:var(--dash-blur);color:var(--text-secondary);font-weight:700;cursor:pointer}',
+      '.au-tab[aria-selected="true"]{background:var(--dash-on);box-shadow:var(--dash-mark);color:var(--dash-on-ink)}',
       /* 폰이 기본. 두 칸이면 큰 숫자가 안 줄어든다. 넓어지면 넷. */
       '.au-nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}',
       '@media(min-width:560px){.au-nums{grid-template-columns:repeat(4,1fr)}}',
@@ -167,19 +167,20 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       '.au-chips{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch}',
       /* 손가락 최소 44px. 높이는 min-height 로 벌리고 세로 padding 은 줄여 글자 위치 유지. */
       '.au-chips button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;',
-      'min-height:44px;min-width:44px;padding:0 11px;font:inherit;font-size:var(--font-size-2xs);cursor:pointer;',
-      'background:transparent;color:var(--text-secondary);border:1px solid currentColor;border-radius:var(--radius-pill)}',
-      '.au-chips button.on{color:var(--text-primary);background:var(--bg-hover)}',
-      '.au-chart{width:100%;height:150px;display:block;border-radius:var(--radius-lg);background:var(--bg-secondary);touch-action:pan-y}',
+      'min-height:44px;min-width:44px;padding:0 16px;font:inherit;font-size:var(--font-size-2xs);cursor:pointer;',
+      'background:var(--dash-glass);backdrop-filter:var(--dash-blur);color:var(--text-secondary);border:0;border-radius:var(--radius-pill)}',
+      '.au-chips button:hover{background:var(--dash-glass-strong);color:var(--text-primary)}',
+      '.au-chips button.on{color:var(--dash-on-ink);background:var(--dash-on);font-weight:700}',
+      '.au-chart{width:100%;height:150px;display:block;border-radius:var(--radius-lg);background:var(--dash-glass);touch-action:pan-y}',
       '@media(min-width:560px){.au-chart{height:200px}}',
-      '.au-sec{display:flex;flex-direction:column;gap:6px}',
+      '.au-sec{display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:var(--dash-glass);backdrop-filter:var(--dash-blur);box-shadow:var(--dash-shadow)}',
       '.au-sec h4{margin:0;font-size:var(--font-size-2xs);color:var(--text-tertiary);font-weight:600}',
       /* 가로 넘침 방지. 2026-09-13 실측에서 .au-bar 가 29,375px 로 자라 가로 스크롤 24배 */
       '.au-sec{min-width:0;max-width:100%;overflow-x:hidden}',
       '.au-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:var(--font-size-2xs);min-width:0;max-width:100%}',
       '.au-line em{font-style:normal;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
       '.au-line i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--text-primary)}',
-      '.au-bar{grid-column:1/-1;height:3px;max-width:100%;border-radius:var(--radius-pill);background:var(--accent);opacity:.45}',
+      '.au-bar{grid-column:1/-1;height:4px;max-width:100%;background:var(--accent);opacity:.8}',
       '.au-foot{font-size:var(--font-size-3xs);color:var(--text-tertiary);line-height:1.7}',
       '.au-env-scroll{overflow-x:auto}',
       '.au-env{width:100%;border-collapse:collapse;font-size:var(--font-size-2xs)}',
@@ -187,10 +188,10 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
       '.au-env thead th{color:var(--text-tertiary);font-weight:600}',
       '.au-env tbody th{width:28%}',
       '.au-env small{display:block;margin-top:3px;color:var(--text-tertiary)}',
-      '.au-env-state{display:inline-block;border:1px solid var(--border);border-radius:var(--radius-pill);padding:1px 7px}',
-      '.au-env-state--applied{color:var(--success);border-color:var(--success)}',
-      '.au-env-state--partial{color:var(--warning);border-color:var(--warning)}',
-      '.au-env-state--missing{color:var(--error);border-color:var(--error)}',
+      '.au-env-state{display:inline-block;background:var(--dash-fill);border-radius:var(--radius-pill);padding:1px 9px}',
+      '.au-env-state--applied{color:var(--success)}',
+      '.au-env-state--partial{color:var(--warning)}',
+      '.au-env-state--missing{color:var(--error)}',
     ].join('');
     document.head.appendChild(el);
   }
@@ -249,8 +250,8 @@ import { hashParts, writeHash, type UrlWrite } from './nav-url';
     const bw = Math.max(1, Math.min(step - 1, step * 0.8));
 
     const css = getComputedStyle(document.documentElement);
-    const accent = css.getPropertyValue('--accent').trim() || '#6ea8fe';
-    const dim = css.getPropertyValue('--text-tertiary').trim() || '#888';
+    const accent = css.getPropertyValue('--accent').trim() || '#f8f5ec';
+    const dim = css.getPropertyValue('--text-tertiary').trim() || '#97a0a6';
 
     /* 가운데 눈금 하나만. 폰에서 눈금 넷은 그림보다 눈금이 커진다. */
     ctx.strokeStyle = dim;

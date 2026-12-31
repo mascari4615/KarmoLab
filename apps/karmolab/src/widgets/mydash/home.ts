@@ -4,7 +4,7 @@
  * 무엇인가: R3 배치 (2026-11-11 통과) 에 S5 어두운 로비 결 (2026-11-12 통과, memo notes/mydash/design/redesign-20261111/drafts3/).
  * 어두운 장면 가운데 캐릭터 (꾸미기 기본 랜덤), 오른쪽에 크게 기운 메뉴 판 (시계, 방 칸 격자). 커리어는 2x2 큰 칸에 마감 D-day,
  * 열린 지원이 없는 동안은 그 자리에 그림일지 (지난 해의 오늘 그림 한 장).
- * 흰 판 셋은 주 메뉴, 파랑 판은 수가 있는 방 (오늘, 북마크), 나머지는 어두운 판. 왼쪽 위 오늘 판, 왼쪽 아래 캐릭터 이름표
+ * 크림 판 셋은 주 메뉴, 나머지는 장면이 비치는 검정 판 (수가 있는 방은 숫자를 크게). 왼쪽 위 오늘 판, 왼쪽 아래 캐릭터 이름표
  *
  * ★ **카드는 데이터를 기다리지 않는다.** 이름과 아이콘은 바로 그리고, 출처마다 따로 읽어
  * 칸 오른쪽 위 작은 수와 왼쪽 목록의 수를 채운다 (`ctx.setCount`). 읽기에 실패하면 **그 카드만** 못 읽음 한 줄.
@@ -42,8 +42,8 @@ import { loadJournal } from './journal';
   type Tile = {
     item: string;
     title: string;
-    /** big 은 2x2 칸, blue 는 파랑 채움 칸. 흰 판은 앞 셋 (CSS nth-child) */
-    kind?: 'big' | 'blue';
+    /** big 은 2x2 칸, num 은 숫자가 큰 칸. 크림 판은 앞 셋 (CSS nth-child) */
+    kind?: 'big' | 'num';
     /** 목록 오른쪽 작은 수를 읽어 온다. 캘린더는 저장소가 아니라 구글 */
     count: (repo: DashRepoRead) => Promise<string | null>;
   };
@@ -248,7 +248,7 @@ import { loadJournal } from './journal';
     }
   }
 
-  /** 홈 칸 순서. 오늘과 목표 칸은 플래너의 보기로 합쳐져 뺐다 (2026-12-02). 흰 판 셋은 앞 셋, 파랑은 수가 있는 머신과 AI. S5 시안 (memo notes/mydash/design/redesign-20261111/drafts3/body.js, 2026-11-12 통과) */
+  /** 홈 칸 순서. 오늘과 목표 칸은 플래너의 보기로 합쳐져 뺐다 (2026-12-02). 크림 판은 앞 셋, 큰 숫자는 머신과 AI. S5 시안 (memo notes/mydash/design/redesign-20261111/drafts3/body.js, 2026-11-12 통과) */
   function tiles(big: Big): Tile[] {
     const none = async (): Promise<string | null> => null;
     const career: Tile = { item: 'career', title: '커리어', count: careerCount };
@@ -258,8 +258,8 @@ import { loadJournal } from './journal';
       { item: 'planner', title: t('widgets.planner.title', undefined, '플래너'), count: plannerCount },
       /* 방이 열람으로 열려 칸의 수도 오늘 새로 들어온 수 (2026-12-14) */
       { item: 'bookmarks', title: t('mydash.nav.bookmarks', undefined, '북마크'), count: async (r) => short(await bmTodayCount(r)) },
-      { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'blue', count: pcCount },
-      { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'blue', count: aiCount },
+      { item: 'machines', title: t('mydash.nav.machines', undefined, '머신'), kind: 'num', count: pcCount },
+      { item: 'ai', title: t('mydash.nav.ai', undefined, 'AI 사용'), kind: 'num', count: aiCount },
       big === 'career' ? journal : career,
       { item: 'discord-channels', title: '디코 채널', count: none },
       { item: 'discovery', title: '행사와 AI 소식', count: none },
@@ -308,7 +308,6 @@ import { loadJournal } from './journal';
     const c = clockText();
     return (
       '<div class="mydh-bg"></div>' +
-      '<div class="mydh-deco"></div>' +
       '<img class="mydh-yawn" alt="" aria-hidden="true">' +
       '<div class="mydh-plate" hidden><b></b><span></span></div>' +
       '<section class="mydh-today" aria-label="오늘 할 일"><h2>오늘</h2><ul class="mydh-tasks"></ul></section>' +
@@ -485,7 +484,7 @@ import { loadJournal } from './journal';
           const n = root.querySelector('[data-item="' + j.item + '"] .mydh-n');
           if (n) {
             setCountText(n as HTMLElement, j.item, value);
-            /* 파랑 판의 큰 수는 짧은 수 (대기 452, 72%) 용. 긴 글자 (Mois3 8일, $412.55) 는 작은 크기로 칸 안에 */
+            /* 큰 수는 짧은 수 (대기 452, 72%) 용. 긴 글자 (Mois3 8일, $412.55) 는 작은 크기로 칸 안에 */
             n.classList.toggle('mydh-n--long', value.length > 5);
           }
         }

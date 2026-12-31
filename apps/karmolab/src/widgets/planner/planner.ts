@@ -50,9 +50,9 @@ import plannerCss from './planner.css';
         .pl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 10px; }
         .pl-top .pl-bar { margin-left: auto; padding: 0 4px; }
         .pl-views { display: flex; gap: 4px; }
-        .pl-view-btn { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; }
-        .pl-view-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
-        .pl-view-btn[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-secondary); border-color: var(--text-primary); }
+        .pl-view-btn { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: var(--dash-glass); backdrop-filter: var(--dash-blur); color: var(--text-secondary); cursor: pointer; }
+        .pl-view-btn:hover { background: var(--dash-glass-strong); color: var(--text-primary); }
+        .pl-view-btn[aria-pressed="true"] { background: var(--dash-on); box-shadow: var(--dash-mark); color: var(--dash-on-ink); }
         .pl-view-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .pl-view-ic { width: 26px; height: 26px; background: currentColor; -webkit-mask: var(--pl-ic) center / contain no-repeat; mask: var(--pl-ic) center / contain no-repeat; }
         .pl-view-host { min-height: 100%; }
@@ -64,9 +64,9 @@ import plannerCss from './planner.css';
         .pl-bar-right { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-xs); color: var(--text-tertiary); }
         .pl-body { flex: 1; min-height: 0; display: flex; }
         .pl-pane { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: auto; }
-        .pl-drawer { width: 340px; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); }
+        .pl-drawer { width: 340px; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; background: var(--dash-well); }
         .pl-drawer[hidden] { display: none; }
-        .pl-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+        .pl-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
         .pl-drawer-title { font-size: var(--font-size-sm); font-weight: 700; color: var(--text-primary); }
         .pl-drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
         .pl-drawer .pl-kanban-board { grid-template-columns: 1fr; }
@@ -91,17 +91,17 @@ import plannerCss from './planner.css';
         .pl-anime-edit input { width: 100%; min-width: 0; min-height: 44px; font: inherit; }
         .pl-anime-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .pl-anime input:focus-visible, .pl-anime a:focus-visible, .pl-anime button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .pl-rail { width: 64px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 12px 6px; border-left: 1px solid var(--border); }
+        .pl-rail { width: 64px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 12px 6px; background: var(--dash-well); }
         .pl-rail-btn { min-height: 44px; border: none; background: none; color: var(--text-secondary); font-size: var(--font-size-2xs); font-weight: 700; cursor: pointer; }
         .pl-rail-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
-        .pl-rail-btn[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-secondary); }
+        .pl-rail-btn[aria-pressed="true"] { background: var(--dash-on); box-shadow: var(--dash-mark-side); color: var(--dash-on-ink); }
 
         .pl-gate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; text-align: center; padding: 40px 16px; }
         .pl-gate-icon { font-size: 40px; }
         .pl-gate-title { margin: 0; font-size: var(--font-size-lg); color: var(--text-primary); }
         .pl-gate-desc { margin: 0; font-size: var(--font-size-sm); color: var(--text-tertiary); max-width: 420px; line-height: 1.6; }
 
-        .pl-input { padding: 6px 10px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-primary); font-size: var(--font-size-sm); }
+        .pl-input { padding: 6px 12px; border: 0; background: var(--dash-field); color: var(--text-primary); font-size: var(--font-size-sm); }
         .pl-field { display: flex; flex-direction: column; gap: 4px; }
         .pl-label { font-size: var(--font-size-xs); color: var(--text-secondary); font-weight: 600; }
         .pl-event-colors{border:0;padding:0;margin:0}.pl-color-options{display:flex;flex-wrap:wrap;gap:4px}.pl-color-option{position:relative;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}.pl-color-option input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}.pl-color-option span:first-of-type{width:26px;height:26px;border-radius:50%;background:var(--pl-color);border:1px solid var(--border)}.pl-color-option:has(:checked) span:first-of-type{outline:2px solid var(--text-primary);outline-offset:3px}.pl-color-option:has(:focus-visible){outline:2px solid var(--accent)}.pl-color-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -116,7 +116,7 @@ import plannerCss from './planner.css';
             --fc-neutral-bg-color: var(--bg-secondary);
             --fc-neutral-text-color: var(--text-tertiary);
             --fc-today-bg-color: color-mix(in srgb, var(--accent) 10%, transparent);
-            --fc-now-indicator-color: #ef4444;
+            --fc-now-indicator-color: var(--accent);
             --fc-button-bg-color: var(--bg-secondary);
             --fc-button-border-color: var(--border);
             --fc-button-text-color: var(--text-secondary);
@@ -139,8 +139,8 @@ import plannerCss from './planner.css';
         .pl-cal-main .fc .fc-daygrid-day-number { color: var(--text-secondary); text-decoration: none; }
         .pl-cal-main .fc .fc-event { cursor: pointer; }
         /* 주말과 공휴일 (사용자 2026-09-23 "주말, 공휴일 등이 구분이 안 됨"). 토 파랑, 일과 공휴일 빨강 */
-        .pl-cal-main { --pl-sat: #2f6fd6; --pl-sun: #d9553f; }
-        [data-theme="dark"] .pl-cal-main { --pl-sat: #6fa3f0; --pl-sun: #f07a66; }
+        .pl-cal-main { --pl-sat: color-mix(in srgb, var(--k-blue1) 60%, var(--k-blue0)); --pl-sun: color-mix(in srgb, var(--k-red1) 60%, var(--k-red0)); }
+        [data-theme="dark"] .pl-cal-main { --pl-sat: var(--k-blue2); --pl-sun: color-mix(in srgb, var(--k-red1) 60%, var(--k-red2)); }
         .pl-cal-main .fc .fc-day-sat .fc-daygrid-day-number,
         .pl-cal-main .fc .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion { color: var(--pl-sat); }
         .pl-cal-main .fc .fc-day-sun .fc-daygrid-day-number,
@@ -149,8 +149,8 @@ import plannerCss from './planner.css';
         .pl-cal-main .fc .fc-col-header-cell.pl-holiday .fc-col-header-cell-cushion { color: var(--pl-sun); }
         .pl-cal-main .fc .fc-daygrid-day.pl-holiday { background: color-mix(in srgb, var(--pl-sun) 6%, transparent); }
         /* 알림 한 줄 (toast.ts). lab 셸의 알림이 없는 dash 장용 */
-        .pl-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3000; padding: 10px 16px; background: var(--text-primary); color: var(--bg-secondary); font-size: var(--font-size-sm); }
-        .pl-toast--error { background: var(--error); color: var(--accent-fg); }
+        .pl-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3000; padding: 12px 20px; border-radius: var(--radius-pill); background: var(--k-n0); box-shadow: var(--dash-shadow); color: var(--k-n5); font-size: var(--font-size-sm); font-weight: 600; }
+        .pl-toast--error { background: var(--k-core-hi); }
         .pl-cal-main .fc .fc-event:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
         .pl-cal-layout { display: flex; gap: 16px; height: 100%; min-height: 0; }
@@ -172,25 +172,25 @@ import plannerCss from './planner.css';
         .pl-mini-day--busy::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 3px; height: 3px; border-radius: 50%; background: currentColor; transform: translateX(-50%); }
 
         .pl-cal-modes { display: flex; gap: 4px; margin: 10px 0 8px; }
-        .pl-cal-mode { flex: 1; padding: 4px 0; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: var(--font-size-xs); border-radius: var(--radius-sm); cursor: pointer; }
-        .pl-cal-mode[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-secondary); border-color: var(--text-primary); }
+        .pl-cal-mode { flex: 1; padding: 6px 0; border: 0; background: var(--dash-fill); color: var(--text-secondary); font-size: var(--font-size-xs); border-radius: var(--radius-sm); cursor: pointer; }
+        .pl-cal-mode[aria-pressed="true"] { background: var(--dash-on); box-shadow: var(--dash-mark); color: var(--dash-on-ink); }
         .pl-cal-hint { margin-top: 8px; font-size: var(--font-size-2xs); color: var(--text-tertiary); line-height: 1.5; }
         .pl-cal-list-title { font-size: var(--font-size-xs); color: var(--text-tertiary); font-weight: 600; margin-bottom: 6px; }
         .pl-cal-item { display: flex; align-items: center; gap: 6px; font-size: var(--font-size-xs); color: var(--text-secondary); padding: 3px 0; cursor: pointer; }
-        .pl-cal-all { min-height: 44px; font-weight: 600; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+        .pl-cal-all { min-height: 44px; font-weight: 600; }
         .pl-cal-dot { width: 10px; height: 10px; border-radius: var(--radius-sm); flex: 0 0 auto; }
         .pl-cal-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
         /* 창 */
-        .pl-modal-overlay { position: fixed; inset: 0; margin: auto; padding: 0; width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow: hidden; color: var(--text-primary); background: var(--dash-paper, var(--bg-secondary)); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
-        .pl-modal-overlay::backdrop { background: rgba(0,0,0,.45); }
+        .pl-modal-overlay { position: fixed; inset: 0; margin: auto; padding: 0; width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow: hidden; color: var(--text-primary); background: var(--dash-paper, var(--bg-secondary)); border: 0; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+        .pl-modal-overlay::backdrop { background: var(--modal-scrim, rgba(0,0,0,.6)); }
         .pl-modal { width: 100%; max-height: calc(100dvh - 34px); display: flex; flex-direction: column; background: inherit; }
-        .pl-modal-head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+        .pl-modal-head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; }
         .pl-modal-title { margin: 0; font-size: var(--font-size-md); color: var(--text-primary); }
         .pl-modal-x { border: none; background: none; color: var(--text-secondary); cursor: pointer; font-size: var(--font-size-xs); min-width: 44px; min-height: 44px; }
         .pl-modal-body { min-height: 0; display: flex; flex-direction: column; }
         .pl-modal-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 16px; scroll-padding-block: 16px; }
-        .pl-modal-footer { flex: 0 0 auto; display: grid; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+        .pl-modal-footer { flex: 0 0 auto; display: grid; gap: 8px; padding: 12px 16px; }
         .pl-modal-name { font-size: var(--font-size-md); }
         .pl-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
         .pl-modal .pl-field, .pl-modal .pl-input { min-width: 0; max-width: 100%; }
@@ -198,14 +198,14 @@ import plannerCss from './planner.css';
         .pl-repeat-days { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; border: 0; }
         .pl-repeat-days legend { margin-bottom: 6px; }
         .pl-repeat-options { display: grid; gap: 12px; }
-        .pl-repeat-day { position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+        .pl-repeat-day { position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px; background: var(--dash-fill); cursor: pointer; }
         .pl-repeat-day input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-        .pl-repeat-day:has(:checked) { background: var(--text-primary); color: var(--dash-paper, var(--bg-secondary)); }
+        .pl-repeat-day:has(:checked) { background: var(--dash-on); box-shadow: var(--dash-mark); color: var(--dash-on-ink); }
         .pl-repeat-day:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
         .pl-repeat-day:has(:disabled) { cursor: default; opacity: .6; }
         .pl-repeat-note { margin: 0; font-size: var(--font-size-xs); color: var(--text-secondary); }
         .pl-repeat-config, .pl-linked-settings[open] { display: grid; gap: 12px; }
-        .pl-linked-settings { border-top: 1px solid var(--border); padding-top: 8px; }
+        .pl-linked-settings { padding-top: 8px; }
         .pl-linked-settings summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
         .pl-link-row { min-width: 0; border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
         .pl-link-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -230,7 +230,7 @@ import plannerCss from './planner.css';
         }
 
         /* 일정 풍선 */
-        .pl-pop { position: absolute; z-index: 45; width: 260px; padding: 12px 14px; background: var(--dash-paper, var(--bg-secondary)); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+        .pl-pop { position: absolute; z-index: 45; width: 260px; padding: 12px 14px; background: var(--dash-pop, var(--bg-secondary)); box-shadow: 0 8px 28px rgba(0,0,0,.5); }
         .pl-pop-head { display: flex; align-items: center; justify-content: space-between; }
         .pl-pop-dot { width: 10px; height: 10px; border-radius: 50%; }
         .pl-pop-title { font-weight: 700; color: var(--text-primary); margin: 4px 0; word-break: break-word; }
@@ -243,9 +243,10 @@ import plannerCss from './planner.css';
         .pl-diary-search { width: 100%; }
         .pl-diary-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
         .pl-diary-empty { font-size: var(--font-size-xs); color: var(--text-tertiary); margin: 4px 2px; }
-        .pl-diary-item { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-md); background: none; cursor: pointer; }
+        .pl-diary-item { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 12px; border: 0; background: none; cursor: pointer; }
         .pl-diary-item:hover { background: var(--bg-tertiary); }
-        .pl-diary-item--on { border-color: var(--accent); background: var(--bg-secondary); }
+        .pl-diary-item--on, .pl-diary-item--on:hover { background: var(--dash-on); box-shadow: var(--dash-mark-side); }
+        .pl-diary-item--on > * { color: var(--dash-on-ink) !important; }
         .pl-diary-item-date { font-size: var(--font-size-xs); font-weight: 700; color: var(--text-secondary); }
         .pl-diary-item-preview { font-size: var(--font-size-xs); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .pl-diary-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
@@ -253,7 +254,7 @@ import plannerCss from './planner.css';
         .pl-diary-date { margin: 0; font-size: var(--font-size-md); color: var(--text-primary); }
         .pl-diary-head-right { display: flex; align-items: center; gap: 8px; }
         .pl-diary-count { font-size: var(--font-size-xs); color: var(--text-tertiary); }
-        .pl-diary-text { flex: 1; min-height: 240px; resize: none; padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-primary); font-size: var(--font-size-sm); line-height: 1.8; font-family: inherit; }
+        .pl-diary-text { flex: 1; min-height: 240px; resize: none; padding: 14px 16px; border: 0; background: var(--dash-field); color: var(--text-primary); font-size: var(--font-size-sm); line-height: 1.8; font-family: inherit; }
         .pl-diary-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
         .pl-diary-saved { margin: 0; min-height: 1.2em; font-size: var(--font-size-xs); color: var(--text-tertiary); }
 
@@ -270,34 +271,36 @@ import plannerCss from './planner.css';
         /* 칸반 */
         .pl-kanban { display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 0; }
         .pl-kanban-add { display: flex; gap: 8px; }
-        .pl-kanban-add .pl-input { flex: 1; }
+        .pl-kanban-add .pl-input { flex: 1; min-width: 0; }
+        .pl-kanban-add .btn { flex: none; }
         .pl-kanban-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; min-height: 0; }
-        .pl-col { display: flex; flex-direction: column; min-height: 0; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
-        .pl-col--over { border-color: var(--accent); }
-        .pl-col-head { padding: 10px 12px; font-size: var(--font-size-sm); font-weight: 700; color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+        .pl-col { display: flex; flex-direction: column; min-height: 0; background: var(--dash-well); }
+        .pl-col--over { box-shadow: inset 0 0 0 2px var(--accent); }
+        .pl-col-head { padding: 10px 12px; font-size: var(--font-size-sm); font-weight: 700; color: var(--text-secondary); }
         .pl-col-count { color: var(--text-tertiary); font-weight: 500; }
         .pl-col-body { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
         .pl-col-empty { font-size: var(--font-size-xs); color: var(--text-tertiary); margin: 0; }
-        .pl-card { display: block; padding: 10px 12px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: grab; }
+        .pl-card { display: block; padding: 12px 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 9%, var(--dash-paper)), color-mix(in srgb, var(--text-primary) 4%, var(--dash-paper))); box-shadow: 0 4px 12px rgba(0, 0, 0, .24); cursor: grab; }
         .pl-card--dragging { opacity: .5; }
         .pl-card--done .pl-card-title { text-decoration: line-through; color: var(--text-tertiary); }
         .pl-card-title { font-size: var(--font-size-sm); color: var(--text-primary); word-break: break-word; }
         .pl-card-notes { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 4px; white-space: pre-wrap; }
         .pl-card-moves { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
-        .pl-card-move { font-size: var(--font-size-4xs); padding: 2px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: none; color: var(--text-tertiary); cursor: pointer; }
-        .pl-card-move:hover { color: var(--text-primary); border-color: var(--accent, var(--border)); }
+        .pl-card-move { font-size: var(--font-size-3xs); padding: 3px 10px; border-radius: var(--radius-pill); border: 0; background: var(--dash-fill); color: var(--text-secondary); cursor: pointer; }
+        .pl-card-move:hover { background: var(--dash-fill-hi); color: var(--text-primary); }
 
         /* 연속일 */
         .pl-streaks { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
-        .pl-level { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); }
-        .pl-level-badge { width: 52px; height: 52px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: #fff; font-size: var(--font-size-lg); font-weight: 800; }
+        .pl-level { display: flex; align-items: center; gap: 16px; padding: 16px; background: var(--dash-well); }
+        .pl-level-badge { width: 52px; height: 52px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--dash-on); color: var(--dash-on-ink); font-size: var(--font-size-lg); font-weight: 800; }
         .pl-level-info { flex: 1; min-width: 0; }
         .pl-level-title { font-weight: 700; color: var(--text-primary); }
         .pl-level-exp { font-size: var(--font-size-xs); color: var(--text-tertiary); margin: 4px 0 8px; }
         .pl-level-bar { height: 6px; border-radius: var(--radius-sm); background: var(--bg-tertiary); overflow: hidden; }
         .pl-level-fill { height: 100%; background: var(--accent); }
         .pl-track-row { display: flex; flex-direction: column; gap: 8px; }
-        .pl-track { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+        .pl-track { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; background: var(--dash-well); }
+        .pl-track .btn { background: var(--dash-fill); box-shadow: none; color: var(--text-primary); white-space: nowrap; }
         .pl-track--done { opacity: .7; }
         .pl-track-label { font-weight: 600; color: var(--text-secondary); }
         .pl-track-stat { font-size: var(--font-size-xs); color: var(--text-tertiary); margin-top: 4px; }
@@ -313,9 +316,9 @@ import plannerCss from './planner.css';
             .pl-kanban-add .btn { min-height: 44px; min-width: 44px; }
             .pl-card-move { min-height: 44px; min-width: 44px; padding: 8px 10px; font-size: var(--font-size-sm); }
             .pl-body { flex-direction: column; }
-            .pl-rail { order: -2; width: auto; flex-direction: row; border-left: 0; border-bottom: 1px solid var(--border); padding: 6px; }
+            .pl-rail { order: -2; width: auto; flex-direction: row; padding: 6px; }
             .pl-rail-btn { flex: 1; }
-            .pl-drawer { order: -1; width: auto; border-left: 0; border-bottom: 1px solid var(--border); max-height: 60vh; }
+            .pl-drawer { order: -1; width: auto; max-height: 60vh; }
             /* 390 폭에서 버튼 글자가 한 글자씩 세로로 갈라지던 것 (2026-10-07 실측). 줄은 버튼 단위로만 넘김 */
             .pl-cal-mode, .pl-cal-main .fc .fc-button { white-space: nowrap; }
             .pl-cal-main .fc .fc-header-toolbar { flex-wrap: wrap; gap: 8px; }

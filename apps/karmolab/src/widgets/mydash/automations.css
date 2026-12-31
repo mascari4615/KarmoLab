@@ -7,17 +7,17 @@
 .au-filters label:first-child { flex: 1; min-width: 220px; }
 .au-filters small { margin-left: auto; }
 .au-columns, .au-line { display: grid; grid-template-columns: var(--au-columns); align-items: center; gap: 16px; }
-.au-columns { color: var(--text-secondary); font-size: var(--font-size-2xs); padding: 8px 0; border-block: 1px solid var(--border); }
+.au-columns { color: var(--text-secondary); font-size: var(--font-size-2xs); padding: 8px 0; }
 .au-row { border-bottom: 1px solid var(--border); }
 .au-line { min-height: 60px; padding-block: 4px; }
 .au-name { overflow-wrap: anywhere; min-width: 0; font-size: var(--font-size-sm); }
 .au-trigger { color: var(--text-secondary); font-size: var(--font-size-2xs); overflow-wrap: anywhere; }
 .au-state { font-size: var(--font-size-xs); }
-.au-state[data-running="true"] { color: var(--accent-ink); }
+.au-state[data-running="true"] { color: var(--success); font-weight: 700; }
 .au-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px; }
-.au :is(.au-actions button, .au-detail button) { padding-inline: 8px; background: transparent; font-size: var(--font-size-2xs); }
-.au-actions button { border-color: transparent; }
-.au-detail { padding: 12px; background: var(--bg-hover); font-size: var(--font-size-xs); }
+.au :is(.au-actions button, .au-detail button) { min-height: 36px; padding: 4px 14px; font-size: var(--font-size-2xs); }
+.au .au-actions button[aria-expanded="true"] { background: var(--dash-on); color: var(--dash-on-ink); }
+.au-detail { margin-bottom: 12px; padding: 12px 16px; background: var(--dash-well); font-size: var(--font-size-xs); }
 .au-detail dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
 .au-detail dt { color: var(--text-secondary); }
 .au-detail dd { margin: 0; }
@@ -25,6 +25,7 @@
 .au .au-note { margin-top: 20px; font-size: var(--font-size-2xs); color: var(--text-secondary); }
 .au .au-error { font-size: var(--font-size-xs); font-weight: bold; }
 @media (max-width: 800px) {
+  .au :is(.au-actions button, .au-detail button) { min-height: 44px; }
   .au header { align-items: start; }
   .au-filters { gap: 8px; }
   .au-filters label:first-child { flex-basis: 100%; }

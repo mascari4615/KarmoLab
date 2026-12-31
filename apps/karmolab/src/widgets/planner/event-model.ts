@@ -4,7 +4,7 @@ import type { LinkedEvent } from './event-group';
 
 export const LOCAL_PREFIX = 'local__';
 export const LOCAL_CALENDAR_ID = 'local';
-export const LOCAL_COLOR = '#8b5cf6';
+export const LOCAL_COLOR = '#8378cd';
 
 export interface LocalEventInput {
     title: string;

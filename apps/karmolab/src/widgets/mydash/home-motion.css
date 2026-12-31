@@ -24,7 +24,7 @@
   --mydh-lt-moon-mid: rgba(170, 195, 255, 0.2);
   --mydh-lt-moon-edge: rgba(140, 170, 255, 0.07);
   --mydh-lt-clear: transparent;
-  --mydh-hv-glow: rgba(245, 166, 35, 0.42);
+  --mydh-hv-glow: color-mix(in srgb, var(--mydh-acc) 34%, transparent);
   --mydh-aura-core: rgba(255, 226, 190, 0.7);
   --mydh-aura-edge: rgba(255, 190, 150, 0.22);
 }

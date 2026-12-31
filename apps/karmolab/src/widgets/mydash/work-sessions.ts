@@ -46,23 +46,27 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     .ws [hidden] { display: none !important; }
     .ws button, .ws select, .ws input, .ws textarea, .ws summary, .ws-actions a { font: inherit; }
     .ws button, .ws select, .ws input, .ws textarea, .ws-actions a {
-      color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-md);
-      background: var(--bg-secondary); min-height: 44px; padding: 8px 12px;
+      color: var(--text-primary); border: 0; border-radius: var(--radius-md);
+      background: var(--dash-field); min-height: 44px; padding: 8px 12px;
     }
+    .ws button, .ws-actions a { padding-inline: 18px; border-radius: var(--radius-pill); background: var(--dash-glass); }
+    .ws-chat button { background: var(--dash-fill); }
+    .ws :is(button:not(:disabled), .ws-actions a):hover { background: var(--dash-fill-hi); }
     .ws button, .ws summary, .ws-actions a { cursor: pointer; }
     .ws button:disabled { opacity: .55; cursor: default; }
     .ws-actions, .ws-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .ws-actions { margin-bottom: 8px; }
     .ws-actions a { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; margin-left: auto; }
-    .ws-actions button[aria-expanded="true"], .ws-list button[aria-pressed="true"] { border-color: var(--accent, var(--text-primary)); background: var(--bg-hover); }
+    .ws-actions button[aria-expanded="true"], .ws-list button[aria-pressed="true"] { background: var(--dash-on); color: var(--dash-on-ink); }
     .ws-meta, .ws small, .ws summary, .ws-message strong { color: var(--text-secondary); font-size: .84rem; }
     .ws h3, .ws h4, .ws p { margin: 0; }
     .ws [data-list-error]:not(:empty), .ws [data-error]:not(:empty), .ws [data-pending]:not([hidden]) { margin: 8px 0; }
     .ws [data-history] { padding: 4px 0 12px; }
     .ws-list { max-height: min(32dvh, 16rem); overflow-y: auto; display: grid; gap: 4px; }
-    .ws-list button { min-width: 0; text-align: left; overflow-wrap: anywhere; }
+    .ws-list button { min-width: 0; padding-inline: 14px; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
     .ws-list small { display: block; }
-    .ws-chat { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px; }
+    .ws-list button[aria-pressed="true"] small { color: inherit; }
+    .ws-chat { background: var(--dash-glass-strong); backdrop-filter: var(--dash-blur); box-shadow: var(--dash-shadow); padding: 16px; }
     .ws-chat-head { display: flex; align-items: start; gap: 8px; }
     .ws-chat-head > div { min-width: 0; flex: 1; }
     .ws-chat-head h3 { font-size: 1.02rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -71,9 +75,8 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     .ws [data-state]:is([data-kind="running"],[data-kind="starting"],[data-kind="sending"],[data-kind="approval"]) { color: var(--text-primary); font-weight: 600; }
     .ws [data-state]:is([data-kind="running"],[data-kind="starting"],[data-kind="sending"],[data-kind="approval"]):not(:empty)::before { content: '● '; color: var(--accent, var(--text-primary)); }
     .ws-output { max-height: min(50dvh, max(6rem, calc(100dvh - 27rem))); overflow: auto; overflow-wrap: anywhere; overscroll-behavior: contain; scrollbar-gutter: stable; }
-    .ws-output:not(:empty) { margin: 8px 0; border-block: 1px solid var(--border); }
+    .ws-output:not(:empty) { margin: 8px 0; }
     .ws-message { white-space: pre-wrap; line-height: 1.55; padding: 9px 4px; }
-    .ws-message + .ws-message { border-top: 1px solid var(--border); }
     .ws-message strong { display: block; margin-bottom: 2px; }
     .ws-message[data-role="user"] { padding-left: 12px; background: var(--bg-tertiary); }
     .ws-rich, .ws-message-tools, .ws-attachment { min-width: 0; white-space: normal; }
@@ -105,24 +108,25 @@ export function buildWorkSessions(ctx: DashPanelCtx): void {
     .ws .ws-attachment img { display: block; max-width: 100%; max-height: min(38dvh, 20rem); object-fit: contain; }
     .ws button[data-image-preview] { display: block; max-width: 100%; padding: 0; overflow: hidden; }
     .ws [data-image-status] { font-size: var(--font-size-xs); color: var(--text-secondary); }
-    dialog[data-image-viewer] { width: min(96vw, 60rem); max-height: 94dvh; overflow: auto; padding: 12px; color: var(--text-primary); background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-    dialog[data-image-viewer]::backdrop { background: var(--bg-primary); opacity: .86; }
+    dialog[data-image-viewer] { width: min(96vw, 60rem); max-height: 94dvh; overflow: auto; padding: 12px; color: var(--text-primary); background: var(--dash-paper); border: 0; box-shadow: var(--dash-shadow); }
+    dialog[data-image-viewer]::backdrop { background: var(--modal-scrim); }
     [data-image-viewer] img { display: block; max-width: 100%; max-height: 74dvh; margin: auto; object-fit: contain; }
     [data-image-viewer] :is(button,a) { display: inline-flex; align-items: center; min-height: 44px; font: inherit; }
-    .ws [data-approval]:not([hidden]) { margin: 8px 0; padding: 10px; border: 1px solid var(--accent, var(--border)); }
+    .ws [data-approval]:not([hidden]) { margin: 8px 0; padding: 10px 12px; background: var(--accent-subtle); }
     .ws [data-approval] .ws-message { max-height: 18dvh; overflow-y: auto; overflow-wrap: anywhere; }
     .ws [data-form] { margin-top: 10px; }
     .ws [data-project-label] { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
     .ws-compose { display: flex; gap: 6px; align-items: end; }
-    .ws textarea { flex: 1; min-width: 0; font-size: max(1rem, var(--font-size-sm, 1rem)); resize: vertical; field-sizing: content; min-height: 46px; max-height: 7rem; line-height: 1.4; padding: 10px; background: var(--bg-primary); }
-    .ws .ws-primary { background: var(--text-primary); color: var(--bg-secondary); }
+    .ws textarea { flex: 1; min-width: 0; font-size: max(1rem, var(--font-size-sm, 1rem)); resize: vertical; field-sizing: content; min-height: 46px; max-height: 7rem; line-height: 1.4; padding: 10px; }
+    .ws .ws-primary { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+    .ws .ws-primary:not(:disabled):hover { background: var(--accent); filter: brightness(1.06); }
     .ws-error { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
     .ws-settings summary { min-height: 44px; padding: 12px 0; }
     .ws-settings p { margin: 6px 0; }
     .ws-settings input { min-width: 0; flex: 1; font-size: max(1rem, var(--font-size-sm, 1rem)); }
     .ws-settings a { color: var(--text-primary); display: inline-flex; align-items: center; min-height: 44px; }
     .ws .ws-connection { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
-    .ws .ws-connection button { border-color: transparent; background: transparent; color: var(--text-secondary); font-size: .84rem; }
+    .ws .ws-connection button { background: transparent; color: var(--text-secondary); font-size: .84rem; }
     @media (max-width: 400px) { .ws-actions { gap: 4px; } .ws-actions button,.ws-actions a { padding-inline: 8px; font-size: .9rem; } }
   </style><div class="ws">
     <div class="ws-actions" aria-label="작업 세션">
