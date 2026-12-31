@@ -1,13 +1,14 @@
 /* 색과 재질은 디자인 정본의 값 (packages/design/dist/karmo.css). 이 창은 따로 묶이는 작은 앱이라 쓰는 값만 옮겨 적음 */
+/* 밝은 기기에서는 크림 유리에 검정 글자, 단추도 검정 알약 */
 :root {
-  color-scheme: dark;
-  --pane: rgba(13, 14, 17, 0.6);
-  --ink: #f8f5ec;
-  --ink2: #efede4;
-  --on-line: #0d0e11;
+  color-scheme: light dark;
+  --pane: light-dark(rgb(248 245 236/.78), rgb(13 14 17/.6));
+  --ink: light-dark(#0d0e11, #f8f5ec);
+  --ink2: light-dark(#2b2e34, #efede4);
+  --on-line: light-dark(#f8f5ec, #0d0e11);
   --core-hi: #8b4046;
-  --faint: rgba(248, 245, 236, 0.1);
-  --faint-hi: rgba(248, 245, 236, 0.2);
+  --faint: light-dark(rgb(13 14 17/.07), rgb(248 245 236/.1));
+  --faint-hi: light-dark(rgb(13 14 17/.14), rgb(248 245 236/.2));
   --ko: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -35,7 +36,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .wb { position: absolute; top: 4px; right: 6px; display: flex; gap: 2px; }
 .wb button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ink2); font-size: 14px; }
 .wb button:hover { background: var(--faint-hi); color: var(--ink); }
-.wb #close:hover { background: var(--core-hi); }
+.wb #close:hover { background: var(--core-hi); color: #f8f5ec; }
 .only { display: none; }
 body[data-step="start"] .only.start,
 body[data-step="run"] .only.run,

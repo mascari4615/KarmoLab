@@ -27,11 +27,11 @@
 - 설정: 판 전체 화면. 런처 관리인이 서고 대사는 목록 `launcher.cast.lines.settings` (원본 memo `characters/mascot-launcher/launcher.json`). 하늘 (`prefs.sky`: `now`, `day`, `dusk`, `night`, `system`), 화면 움직임 (`prefs.motion`), 캐릭터 표시 (`prefs.mdd`). 옛 `prefs.theme` 는 `skyMode()` 가 이어받음
 - 마스코트: `art.mascot` 은 `ui/img/mascot-<이름>.webp` (공개), `art.mascot_private` 는 memo `data/launcher/mascots/` 경로 (비공개, 토큰으로 받아 하루 캐시). 없거나 못 읽으면 그림 없음 (기본 캐릭터 없음). 그림 규격 1024x1536 투명. `art.poses` 에 적은 표정은 파일 이름 뒤 `-running`, `-busy`, `-error` 로 찾고, 적지 않은 표정은 평소 그림. 캐릭터를 누르면 있는 표정을 차례로 6초 보여 주고 실제 상태로 복귀, 대사는 실제 상태를 따름
 - 움직임: 그림은 그대로 두고 화소만 옮겨 눈 깜박임, 시선, 고개, 숨, 말하는 입, 머리카락을 움직임. 그림마다 자료 하나 `ui/rig/mascot-<이름>.png` (비공개는 그림 옆 `.rig.png`), 만드는 법 [scripts/rig](scripts/rig/README.md). 자료가 없는 그림은 숨만 쉼
-- 로고와 대표색: 마스코트와 별개. `art.logo` 는 `ui/img/logo-<이름>.webp`, `art.logo_private` 는 memo `data/launcher/mascots/` 경로. 128x128 단색 마스크, 색은 화면에서 입힘. 로고 윤곽은 별자리가 됨. `art.accent` 는 6자리 색, 정본은 이 목록 자체. 목록 로고에만 씀 (고른 줄, 시작 버튼은 디자인 정본의 색). 캐릭터를 꺼도 유지. 로고 없는 앱은 `art.icon`
+- 로고와 대표색: 마스코트와 별개. `art.logo` 는 `ui/img/logo-<이름>.webp`, `art.logo_private` 는 memo `data/launcher/mascots/` 경로. 128x128 단색 마스크, 색은 화면에서 입힘. 로고 윤곽은 별자리가 됨. `art.accent` 는 6자리 색, 정본은 이 목록 자체. 목록 로고, 고른 줄 왼쪽 끝의 띠, 진행 막대에 씀 (고른 줄 바탕과 시작 버튼은 디자인 정본의 색). 캐릭터를 꺼도 유지. 로고 없는 앱은 `art.icon`
 - 런처 자체 로고: 제목 줄 `ui/img/logo-launcher.webp` (마스크, 색 `#d9701a` 고정), 작업 표시줄과 트레이와 설치 화면은 `src-tauri/icons`. 다시 만들기는 memo `notes/launcher/logos/apply-launcher-logo.mjs` (`npx tauri icon` 뒤 ico 의 16, 24px 만 윤곽 보강)
 - 하늘: 창 전체가 지금 시각의 하늘. 해 높이로 낮, 노을, 밤 그림을 섞고 달은 실제 위상과 뜨고 지는 때를 따름 (`ui/scene/hours.js`, 위치를 묻지 않고 서울 위도). 12월에서 2월 사이 며칠과 성탄 전날, 성탄에는 눈. 고른 앱의 로고가 별자리로 뜨고 쓴 시간만큼 별이 켜짐 (120시간이면 다, `ui/scene/stars.js`)
 - 무대: 하늘과 캐릭터는 WebGL2 화면 하나 (`ui/scene/`), 배치와 색은 `ui/stage.js`. 보고 있으면 화면 속도, 20초 가만두면 느리게, 창을 숨기면 멈춤. WebGL 이 없으면 같은 그림을 정지로. 화면 움직임을 끄거나 Windows 가 동작 줄이기면 멈춘 한 장
-- 색과 재질: 디자인 정본 (`packages/design`). `ui/karmo.css` 는 거기서 만든 사본, `body.k` 의 값을 `ui/style.css` 가 씀. 하늘 위 글자만 하늘을 따라 어둡거나 밝고, 판은 낮에도 검정 유리. 설치 화면은 쓰는 값만 옮겨 적음
+- 색과 재질: 디자인 정본 (`packages/design`). `ui/karmo.css` 는 거기서 만든 사본, `body.k` 의 값을 `ui/style.css` 가 씀. 판은 밤과 노을에 검정 유리, 낮에 크림 유리 (가장 중요한 단추는 검정 알약). 설치 화면은 쓰는 값만 옮겨 적음
 - 화면 배치: 왼쪽 위에 목록 (맨 위 버튼으로 아이콘만, `prefs.sideSlim`, 접으면 검색과 필터를 풂), 위쪽은 빈 하늘, 아래쪽 본문 단 `.main` 에 제목과 판 번호, 유리판 하나 (`.slab`). 유리판은 플레이 바 (`.acts`: 큰 버튼, 기록이나 진행, 작은 버튼, 더 보기 메뉴) 와 릴리스 글. 본문은 캐릭터 앞에서 멈춤. 받는 중엔 큰 버튼이 일시정지, 윗변이 진행 바. 진행 이벤트는 숫자만 바꿈 (`paintProgress`)
 - 창이 좁아지면 차례로: 목록이 아이콘만, 캐릭터가 작아지다 쉼, 안내 글과 릴리스 글을 접음 (`fit()`)
 - 창 크기 조절: 틀 없는 투명 창이라 판 가장자리 손잡이 (`.rz`) 가 `startResizeDragging` 을 부름
