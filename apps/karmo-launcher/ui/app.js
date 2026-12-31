@@ -181,6 +181,10 @@ function paintDlBtn() {
   put(dlBtn, icon('download') + '<span></span><i></i>');
   dlBtn.querySelector('span').textContent = dlBtn.title = text;
   dlBtn.querySelector('i').style.width = (jobs.length ? jobs.reduce((n, j) => n + pctOf(j), 0) / jobs.length : 0) + '%';
+  /* 한 앱만 받으면 그 앱의 색, 여럿이면 글자색 */
+  const only = busy.size === 1 && accentOf(apps.find((a) => busy.has(a.id)));
+  if (only) dlBtn.style.setProperty('--c', only);
+  else dlBtn.style.removeProperty('--c');
   dlBtn.setAttribute('aria-label', text);
   dlBtn.classList.toggle('on', !!jobs.length || !!waiting);
 }
@@ -253,16 +257,11 @@ async function paintFigure(app, pose) {
 function applyMdd() {
   root.dataset.mdd = mddOn() ? 'on' : 'off';
 }
-/* 대표색은 앱 정체라 캐릭터를 꺼도 유지. 설정 화면은 런처 색 */
+/* 대표색은 앱 정체라 캐릭터를 꺼도 유지. 진행 막대에 씀 (고른 줄은 목록의 --c) */
 function applyAccent(app) {
   const accent = accentOf(app);
-  if (accent) {
-    root.style.setProperty('--acc', accent);
-    root.style.setProperty('--acc-ink', app.art.accent_ink || '#ffffff');
-  } else {
-    root.style.removeProperty('--acc');
-    root.style.removeProperty('--acc-ink');
-  }
+  if (accent) root.style.setProperty('--acc', accent);
+  else root.style.removeProperty('--acc');
 }
 function paintSay(app, state, st) {
   const line = app && mddOn() ? castLine(app, state, sayTurn, st) : '';
@@ -1274,7 +1273,6 @@ function settle() {
 /** 설정 화면에는 관리인이 서 있음 */
 let keeper = false;
 function attend() {
-  applyAccent(null);
   figureAsk++;
   stage.figure(mddOn() ? { key: 'launcher', image: 'img/mascot-launcher.webp', rig: 'rig/mascot-launcher.png', who: 'launcher', side: 1 } : null);
   paintSetSay();
@@ -1300,7 +1298,7 @@ modals.forEach((el) => {
 
 function paintDownloads() {
   const row = (app, right, extra = '', job = null) =>
-    '<div class="drow' + (job ? ' job' : '') + '"' + (job ? ' data-row="' + esc(job.id) + '"' : '') + '><b>' + esc(app) + '</b><span title="' + extra + '">' + extra + '</span>' + right + (job ? '<i style="width:' + pctOf(job) + '%"></i>' : '') + '</div>';
+    '<div class="drow' + (job ? ' job' : '') + '"' + (job ? ' data-row="' + esc(job.id) + '" style="--c:' + (accentOf(apps.find((a) => a.id === job.id)) || 'currentColor') + '"' : '') + '><b>' + esc(app) + '</b><span title="' + extra + '">' + extra + '</span>' + right + (job ? '<i style="width:' + pctOf(job) + '%"></i>' : '') + '</div>';
   const button = (kind, id, word) => '<button type="button" data-dl="' + kind + ':' + esc(id) + '">' + word + '</button>';
   const name = (id) => (apps.find((a) => a.id === id) || { name: id }).name;
   const parts = [];

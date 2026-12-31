@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -15,7 +15,7 @@ test('화면이 부르는 조각을 하나도 안 흘린다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'collect-web-'));
     try {
         execFileSync(process.execPath, [join(APP, 'scripts', 'collect-web.mjs'), dir], { encoding: 'utf8' });
-        for (const rel of ['index.html', 'app.mjs', 'src/vault.mjs', 'src/vault-base.mjs', 'src/gallery.mjs', 'src/html.mjs']) {
+        for (const rel of ['index.html', 'app.mjs', 'src/vault.mjs', 'src/vault-base.mjs', 'src/gallery.mjs', 'src/html.mjs', 'src/karmo.css']) {
             assert.ok(existsSync(join(dir, rel)), `${rel} 이 안 옮겨졌다`);
         }
         /* 서버 전용 조각은 화면이 안 부르므로 따라오지 않는다. 나가는 것이 적을수록 좋다. */
@@ -26,4 +26,12 @@ test('화면이 부르는 조각을 하나도 안 흘린다', async () => {
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
+});
+
+test('밝은 화면의 값은 소개 장들과 같은 줄', async () => {
+    const light = (s) => /\/\* 밝은 화면: [\s\S]*?\/\* 밝은 화면 끝 \*\//.exec(s)?.[0];
+    const ours = light(await readFile(join(APP, 'index.html'), 'utf8'));
+    const canon = light(await readFile(join(APP, '../site-router/home/canon.css'), 'utf8'));
+    assert.ok(ours);
+    assert.equal(ours, canon);
 });

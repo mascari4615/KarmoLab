@@ -648,7 +648,12 @@ test('앱마다 제 색, 접힌 목록은 숫자 대신 막대', 'nogl=1', async
   const first = await colors();
   assert.equal(new Set(first).size, first.length, first.join(' / '));
   await t.pick('karmo-maid');
-  assert.deepEqual(await colors(), first);
+  /* 고른 줄은 빨강 바탕이라 낮에는 로고를 밝게. 고르지 않은 줄은 그대로 */
+  const others = await t.js(() => [...document.querySelectorAll('#list .li')].map((e, i) => (/^(karmolab|karmo-maid)$/.test(e.dataset.id) ? -1 : i)).filter((i) => i >= 0));
+  const next = await colors();
+  assert.ok(others.length >= 3);
+  assert.deepEqual(others.map((i) => next[i]), others.map((i) => first[i]));
+  assert.equal(new Set(next).size, next.length, next.join(' / '));
   await t.click('#sideTg');
   await t.start('업데이트');
   await t.click('.start');
