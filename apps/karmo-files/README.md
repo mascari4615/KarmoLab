@@ -9,6 +9,8 @@
 - 클라우드 규격: `src/vault.mjs` (WebCrypto AES-GCM). 시험: `npm test`
 - 클라우드 탭: `/blob/hdr` 가 있으면 그 암호문, 없으면 픽스처 `v/` (열쇠 `fixture`)
 
+- 모양: 디자인 정본 (`packages/design`). `src/karmo.css` 는 거기서 만든 사본, 이 화면의 자리는 `index.html` 의 style. 배포는 `scripts/collect-web.mjs` 가 import 와 `./` 로 시작하는 스타일 링크를 따라가 싣고, `files.` 는 Worker 가 그 Pages 폴더를 그대로 내줌 (노트북은 화면을 안 줌)
+
 ## 클라우드 v1
 
 - 헤더 `hdr` 만 평문 (매직, KDF, salt). 목록은 `idx` 암호문

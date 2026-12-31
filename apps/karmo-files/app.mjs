@@ -109,8 +109,7 @@ const ICONS = {
   video: '<path d="M4 6h11v12H4V6Zm13 3.4 4-2.4v10l-4-2.4V9.4Z"/>',
 };
 function icon(kind) {
-  const cls = kind === 'folder' ? 'icon folder' : 'icon';
-  return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+  return '<svg class="icon ' + kind + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
     (ICONS[kind] || ICONS.file) + '</svg>';
 }
 function iconFor(name) {
@@ -194,6 +193,13 @@ function setTabs() {
   tabLaptop.classList.toggle('on', on === 'laptop');
   tabVault.classList.toggle('on', on === 'vault');
   tabBuilds.classList.toggle('on', on === 'builds');
+}
+/** 보는 그림을 흐리게 바탕에 깖. 빈 값이면 검정 바탕 */
+function paintGround(url) {
+  const ground = document.getElementById('ground');
+  ground.hidden = !url;
+  ground.style.setProperty('--pic', url ? 'url("' + url + '")' : 'none');
+  document.body.toggleAttribute('data-pic', !!url);
 }
 function revokeBlob() {
   if (lastBlob) URL.revokeObjectURL(lastBlob);
@@ -1437,9 +1443,11 @@ async function renderVaultFile(path, isCurrent) {
       note.className = 'none';
       note.setAttribute('role', 'status');
       note.textContent = '이미지를 표시할 수 없습니다. 위의 받기로 원본을 저장하세요.';
+      paintGround('');
       img.replaceWith(note);
     }, { once: true });
     img.src = lastBlob;
+    paintGround(lastBlob);
     put(img);
     return;
   }
@@ -1537,6 +1545,7 @@ function load() {
     unwatchScroll = null;
   }
   setTabs();
+  paintGround('');
   revokeBlob();
   stopBuildPolling();
   if (extFromHash() === 'vault') {
