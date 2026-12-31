@@ -252,6 +252,12 @@ const LOTTO_CSS_TOOLS = (() => {
   return set;
 })();
 
+/* 편집 도구의 모양 (`css/edit.css`) 을 쓰는 장. 도구가 스스로 받으면 미리 그린 화면이 그 전까지 맨 모양 */
+const EDIT_CSS_TOOLS = new Set(widgets.filter((w) => (w.lazyScriptPaths || []).some((p) => {
+  const file = path.join(root, 'src/widgets', `${p}.ts`);
+  return fs.existsSync(file) && /\bdefineTool\(\{|\beditCss\(\)/.test(fs.readFileSync(file, 'utf8'));
+})).map((w) => w.id));
+
 /* 셸에 손으로 박아 둔 도구 링크가 아직 살아 있는가 (TASK-KL-089).
  * 첫 화면에는 스크립트를 안 돌리는 크롤러만 보는 자리가 있고, 거기에 대표 도구 일곱 개가
  * **손으로** 적혀 있다. 도구 하나가 이름을 바꾸면 그 링크는 죽는데. 사람 화면에는 안 보이는
@@ -748,6 +754,9 @@ function buildToolPage(id) {
   // 앱 첫 화면은 어느 도구로든 갈 수 있어 미리 받아 두지만, 상세 페이지는 갈 곳이 정해져 있다.
   if (SHELL_HAS_CRYPTO_TAG && !CRYPTO_TOOLS.has(id)) {
     html = html.replace(CRYPTO_TAG_RE, '');
+  }
+  if (EDIT_CSS_TOOLS.has(id)) {
+    html = html.replace('</head>', `    <link rel="stylesheet" href="/apps/karmolab/css/edit.min.css">${String.fromCharCode(10)}</head>`);
   }
   if (LOTTO_CSS_TOOLS.has(id)) {
     html = html.replace('</head>', `    <link rel="stylesheet" href="/apps/karmolab/css/lotto.css">${String.fromCharCode(10)}</head>`);

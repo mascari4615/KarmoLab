@@ -6,6 +6,11 @@ let ready: Promise<void> | null = null;
 /** 모양을 받은 뒤. 못 받아도 도구는 엶 */
 export function editCss(): Promise<void> {
   ready ??= new Promise<void>((done) => {
+    /* 도구 장은 문서에 이미 걸려 있음 (gen-tool-pages) */
+    if (document.querySelector<HTMLLinkElement>(`link[rel=stylesheet][href="${HREF}"]`)?.sheet) {
+      done();
+      return;
+    }
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = HREF;

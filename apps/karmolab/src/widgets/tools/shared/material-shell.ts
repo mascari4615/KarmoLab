@@ -479,6 +479,7 @@ function injectStyles(): void {
   if (styled) return;
   styled = true;
   const el = document.createElement('style');
+  el.id = 'pf-style';
   el.textContent = `
 /* 넓은 화면은 두 칸 (2026-08-30). 왼쪽 재료(붙여넣기, 파일), 오른쪽 할 일 목록
    한 칸일 때는 1330px 입력칸 아래 같은 크기 상자 19개가 깔려 위계가 없었다
