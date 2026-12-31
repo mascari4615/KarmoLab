@@ -2,11 +2,15 @@
 import { $, API, state, code, say, api, act, render, route, detailScreen, detailTarget } from './core.js';
 // 로그인 왕복에서 돌아온 주소를 route() 전에 되돌려야 해서 정적 import
 import './session.js';
+import { initTitleTap } from './title-tap.js';
 // 첫 화면 그리기가 붙은 뒤에 route()
 import './home.js';
 import { viewShareUrl } from './onboard.js';
 import { openShare } from './share.js';
 import { openEdit } from './editroom.js';
+
+// 폰에서는 올려 보는 설명을 톡 눌러 봄
+if (matchMedia('(any-pointer: coarse)').matches) initTitleTap();
 
 // 캐릭터 상세는 처음 열 때 받고, 그 뒤로는 닫힌 것도 여기서 치움
 let detail = null;

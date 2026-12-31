@@ -69,3 +69,7 @@
 }
 /* 구분선이 아니라 그래프의 축과 빈 칸인 것 */
 #home :is(.y-line,.s-day>*,.m-bar,.dp-bar,.dp-bars,.gr-bar,.gr-line,.w-bars,.u-clock,.bar,.s-bar){--line:rgba(248,245,236,.17)}
+/* 폰에서 톡 누르면 뜨는 title (js/title-tap.js) */
+.title-tap{position:fixed;z-index:200;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;pointer-events:none;font-size:13px;font-weight:600;line-height:1.5;background:var(--k-solid);color:var(--k-n5);box-shadow:var(--k-lift,0 8px 24px rgba(0,0,0,.5))}
+/* 폰은 메뉴가 그림 한가운데를 지나가 글이 묻힘. 머리 줄의 판을 메뉴까지 이음 */
+@media (max-width:900px){#home>.a-nav{width:auto;max-width:none;margin:0;padding:0 20px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}}

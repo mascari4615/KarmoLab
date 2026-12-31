@@ -488,4 +488,5 @@ html[data-site="dash"] :is(.myd-card, .ky-src, .dc, .au-num, .pv-num, .up-curren
 :where(html[data-site="dash"]) :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); }
 /* 펼친 목록은 브라우저가 그림. 바탕을 안 주면 어두운 판에서 흰 목록 */
 :where(html[data-site="dash"]) select option { background: var(--dash-paper); color: var(--text-primary); }
-
+/* 폰에서 톡 누르면 뜨는 title (src/lib/title-tap.ts) */
+.title-tap { position: fixed; z-index: 10001; max-width: min(320px, calc(100vw - 16px)); padding: 8px 12px; pointer-events: none; font-size: var(--font-size-sm); font-weight: 600; line-height: 1.5; background: var(--bg-tertiary); color: var(--text-primary); box-shadow: var(--dash-shadow); }
