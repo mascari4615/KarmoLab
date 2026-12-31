@@ -5,10 +5,10 @@
  * 시각 정본: memo changes/dash-feedback-20261202/bookmarks-visual-round-3/mock/index.html
  */
 import { esc } from './kit';
-import { JUDGES } from './bookmark-judge';
-import type { Judge } from './bookmark-judge';
+import { JUDGES, MARKS } from './bookmark-judge';
+import type { Press } from './bookmark-judge';
 
-export const JUDGE_NAME: Record<Judge, string> = { now: '지금', soon: '곧', someday: '언젠가', drop: '버림' };
+export const JUDGE_NAME: Record<Press, string> = { now: '지금', soon: '곧', someday: '언젠가', drop: '버림', ok: 'OK', no: '아님', up: '개추', down: '비추' };
 export const SRC_NAME: Record<string, string> = { x: 'X', edge: '브라우저', kakao: '내 채팅', 'kakao-group': '단체방', youtube: '유튜브', memo: '메모', task: '작업' };
 
 export type CardPic = { url: string; more: number; w?: number; h?: number; video: boolean };
@@ -21,7 +21,12 @@ export type CardData = {
   text?: string;
   who: string;
   time: string;
-  judge: Judge | null;
+  /** 켜진 판단 (지금부터 버림, OK 와 아님, 개추와 비추) */
+  pressed: Press[];
+  /** 사실 카드. 카드에서 바로 누름 */
+  fact: boolean;
+  /** 뒤집힌 카드 */
+  old: boolean;
   /** 판정 대기 */
   pending: boolean;
   /** 형태 값 (그림이 없을 때 그 자리의 아이콘) */
@@ -52,7 +57,7 @@ const BOT_MARK = '<span class="bm-botmk" aria-hidden="true">' + mark('talk') + m
 /** 형태 버튼의 차례. 여기 없는 값은 글자 칩으로 */
 export const FORMS: readonly string[] = ['thread', 'video', 'note', 'article', 'image', 'tool', 'repo', 'doc'];
 const formMark = (form: string): string => mark(form === 'note' ? 'memo' : FORMS.includes(form) ? form : 'article');
-export const STATUS_MARK: Record<string, string> = { pending: 'inbox', now: 'now', soon: 'soon', someday: 'someday', drop: 'drop' };
+export const STATUS_MARK: Record<string, string> = { pending: 'inbox', now: 'now', soon: 'soon', someday: 'someday', drop: 'drop', ok: 'ok', no: 'no', up: 'up', down: 'down' };
 
 function srcInner(src: string, bot: boolean): string {
   let inner: string;
@@ -70,10 +75,19 @@ export function srcIcon(src: string, size: 's24' | 's32', bot = false): string {
   return '<span class="bm-pl ' + size + (bot ? ' dot' : '') + '" title="' + esc(SRC_NAME[src] || src) + '">' + srcInner(src, bot) + '</span>';
 }
 
-/** 상세의 판정 버튼 (이름은 항상 글자, 숫자 키 1~4). 카드에는 버튼 없이 정해진 판정 이름만 */
-export function judgeBig(judge: Judge | null): string {
-  return '<div class="bm-jbig" role="group" aria-label="판정">' + JUDGES.map((k, i) =>
-    '<button type="button" class="bm-jb2' + (judge === k ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + (judge === k) + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + mark(STATUS_MARK[k]) + '<span>' + JUDGE_NAME[k] + '</span></button>').join('') + '</div>';
+/** 상세의 큰 판정 버튼 (이름은 항상 글자, 숫자 키 1~4). 사실 카드는 OK 부터 비추, 나머지는 지금부터 버림이고 OK 부터 비추는 아래에 작게 */
+export function judgeBig(pressed: Press[], fact: boolean): string {
+  const keys: readonly Press[] = fact ? MARKS : JUDGES;
+  return '<div class="bm-jbig" role="group" aria-label="판정">' + keys.map((k, i) => {
+    const on = pressed.includes(k);
+    return '<button type="button" class="bm-jb2' + (on ? ' on' : '') + '" data-j="' + k + '" aria-pressed="' + on + '" title="' + JUDGE_NAME[k] + ' (' + (i + 1) + ')"><i>' + (i + 1) + '</i>' + mark(STATUS_MARK[k]) + '<span>' + JUDGE_NAME[k] + '</span></button>';
+  }).join('') + '</div>' + (fact ? '' : marksHtml(pressed));
+}
+
+/** OK, 아님, 개추, 비추를 아이콘만으로. 사실 카드의 아랫줄과 다른 카드의 상세 */
+function marksHtml(pressed: Press[], tab = '0'): string {
+  return '<div class="bm-acts" role="group" aria-label="OK 와 개추">' + MARKS.map((k) =>
+    '<button type="button" class="bm-act" data-j="' + k + '" aria-pressed="' + pressed.includes(k) + '" tabindex="' + tab + '" aria-label="' + JUDGE_NAME[k] + '" title="' + JUDGE_NAME[k] + '">' + mark(STATUS_MARK[k]) + '</button>').join('') + '</div>';
 }
 
 /** 본문 첫머리: 머리표, 표, 링크 주소 같은 표기를 빼고 글자만 */
@@ -86,16 +100,17 @@ export function snippetOf(raw: string): string {
 /** 그림이 있으면 왼쪽 그림, 오른쪽 정보. 없으면 제목 아래에 본문 첫머리 (그것도 없으면 형태 아이콘) */
 export function cardHtml(c: CardData): string {
   const tab = c.selected ? '0' : '-1';
-  let h = '<article class="bm-card' + (c.selected ? ' is-sel' : '') + (c.picked ? ' is-picked' : '') + (c.bot ? ' is-bot' : '') + (!c.pic && c.text ? ' is-text' : '') + '" data-id="' + esc(c.id) + '">';
+  let h = '<article class="bm-card' + (c.selected ? ' is-sel' : '') + (c.picked ? ' is-picked' : '') + (c.bot ? ' is-bot' : '') + (!c.pic && (c.text || c.fact) ? ' is-text' : '') + (c.fact ? ' is-fact' + (c.pending ? ' is-guess' : '') + (c.old ? ' is-old' : '') : '') + '" data-id="' + esc(c.id) + '">';
   h += '<button type="button" class="bm-pic" data-open="' + esc(c.id) + '" tabindex="' + tab + '" aria-label="' + esc(c.title) + ' 열기">';
   if (c.pic) {
     h += '<img src="' + esc(c.pic.url) + '" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">' +
       (c.pic.video ? '<span class="bm-play" aria-hidden="true">▶</span>' : '') + (c.pic.more > 0 ? '<span class="bm-cnt">+' + c.pic.more + '</span>' : '');
-  } else h += c.text ? '<span class="bm-snip">' + esc(c.text) + '</span>' : formMark(c.form);
+  } else if (c.text || !c.fact) h += c.text ? '<span class="bm-snip">' + esc(c.text) + '</span>' : formMark(c.form);
   h += '</button><div class="bm-cap"><b class="bm-ttl">' + esc(c.title) + '</b><span class="bm-who">' + (c.time ? '<time>' + esc(c.time) + '</time> ' : '') + esc(c.who) + '</span>';
   h += '<div class="bm-meta"><span class="bm-src" role="img" aria-label="' + esc(SRC_NAME[c.src] || c.src) + (c.bot ? ' 봇' : '') + '" title="' + esc(SRC_NAME[c.src] || c.src) + (c.bot ? ' 봇' : '') + '">' + (c.bot ? BOT_MARK : srcMark(c.src)) + '</span>';
   h += '<span class="bm-ctags">' + c.tags.map((x) => '<button type="button" class="bm-ctag" data-ft="' + esc(x.key) + '" tabindex="' + tab + '" title="' + esc(x.label) + ' 태그로 거르기">' + esc(x.label) + '</button>').join('') + '</span>';
-  if (c.judge) h += '<span class="bm-jt" title="' + JUDGE_NAME[c.judge] + '">' + mark(STATUS_MARK[c.judge]) + '<span class="bm-sr">' + JUDGE_NAME[c.judge] + '</span></span>';
+  if (c.fact) h += marksHtml(c.pressed, tab);
+  else if (c.pressed.length) h += c.pressed.map((k) => '<span class="bm-jt" title="' + JUDGE_NAME[k] + '">' + mark(STATUS_MARK[k]) + '<span class="bm-sr">' + JUDGE_NAME[k] + '</span></span>').join('');
   else if (c.pending) h += '<span class="bm-wait" role="img" aria-label="대기" title="대기">' + mark('inbox') + '</span>';
   return h + '</div></div></article>';
 }

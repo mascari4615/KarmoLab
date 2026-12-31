@@ -5,8 +5,8 @@
  * 분류는 더하기: 의도와 주제는 기존 값에 합치고, 영역은 고른 값으로 바꿈
  */
 import { esc } from './kit';
-import { JUDGES } from './bookmark-judge';
-import type { Judge } from './bookmark-judge';
+import { JUDGES, MARKS } from './bookmark-judge';
+import type { Press } from './bookmark-judge';
 import { JUDGE_NAME } from './bookmark-view';
 import type { RoomItem, RoomModel, Tagging } from './bookmark-room-types';
 
@@ -23,13 +23,16 @@ export type PickOptions = {
   /** 도구 줄을 다시 그림 */
   paint: () => void;
   warn: (text: string) => void;
-  judge: (ids: string[], kind: Judge) => Promise<boolean>;
+  judge: (ids: string[], kind: Press) => Promise<boolean>;
   tag: (ids: string[], add: Tagging) => Promise<boolean>;
 };
 const emptyDraft = (): Tagging => ({ intent: [], topic: [], deck: [], domain: null });
 
 export function createPicker(o: PickOptions) {
   const ids = new Set<string>();
+  const facts = new Set(o.m.items.filter((it) => it.fact).map((it) => it.id));
+  /** 고른 것이 모두 사실 카드면 OK 부터 비추 */
+  const kinds = (): readonly Press[] => (ids.size && [...ids].every((id) => facts.has(id)) ? MARKS : JUDGES);
   let on = false, menu = false, busy = false, anchor = '';
   let draft = emptyDraft();
 
@@ -81,7 +84,7 @@ export function createPicker(o: PickOptions) {
       return '<div class="bm-pbar" role="toolbar" aria-label="여러 개 고르기"><b>' + (busy ? '저장 중' : ids.size + '건 선택') + '</b>' +
         '<button type="button" class="bm-btn" data-pa="all"' + (busy ? ' disabled' : '') + '>' + (o.fresh().length > PICK_MAX ? '앞 ' + PICK_MAX + '건' : '전체') + ' 선택</button>' +
         '<button type="button" class="bm-btn" data-pa="menu" aria-expanded="' + menu + '"' + off + '>분류</button>' +
-        JUDGES.map((k) => '<button type="button" class="bm-btn" data-pj="' + k + '"' + off + '>' + JUDGE_NAME[k] + '</button>').join('') +
+        kinds().map((k) => '<button type="button" class="bm-btn" data-pj="' + k + '"' + off + '>' + JUDGE_NAME[k] + '</button>').join('') +
         '<button type="button" class="bm-btn" data-pa="stop" title="선택 끝내기 (Esc)">끝내기</button>' + (menu && ids.size ? menuHtml() : '') + '</div>';
     },
     /** Esc: 분류 판부터 닫고, 다음에 선택을 끝냄 */
@@ -112,7 +115,7 @@ export function createPicker(o: PickOptions) {
       else if (act === 'all') { add(o.fresh().slice(0, PICK_MAX).map((it) => it.id)); sync(); }
       else if (act === 'menu') { menu = !menu; o.paint(); }
       else if (act === 'apply') { const d = draft; void run((picked) => o.tag(picked, d)); }
-      else if (t.dataset.pj) { const kind = t.dataset.pj as Judge; void run((picked) => o.judge(picked, kind)); }
+      else if (t.dataset.pj) { const kind = t.dataset.pj as Press; void run((picked) => o.judge(picked, kind)); }
       else if (t.dataset.pt) {
         const v = t.dataset.value || '';
         if (t.dataset.pt === 'domain') draft.domain = draft.domain === v ? null : v;

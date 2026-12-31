@@ -61,6 +61,9 @@ async function open(t, { hash = '', width = 1440 } = {}) {
       if (api.pathname.endsWith('/contents/data/bookmarks/summary.json')) return json(200, summary);
       if (api.pathname.endsWith('/contents/data/bookmarks/axes.json')) return json(200, axes);
       if (api.pathname.endsWith('/contents/data/cards/index.json')) return json(200, cardIndex);
+      if (api.pathname.endsWith('/contents/cards')) return json(200, [{ name: 'decks', path: 'cards/decks', type: 'dir' }]);
+      if (api.pathname.endsWith('/contents/cards/decks')) return json(200, [{ name: 'a.md', path: 'cards/decks/a.md', type: 'file' }]);
+      if (api.pathname.endsWith('/contents/cards/decks/a.md')) return route.fulfill({ status: 200, contentType: 'text/plain', headers: cors, body: '---\ntitle: 덱\n---\n## ' + today + '\n- 한 줄이 한 장 ^aaaa1\n  AI 해석\n' });
       if (api.pathname.endsWith('/contents/projects/a/plan.md')) return route.fulfill({ status: 200, contentType: 'text/plain', headers: cors, body: '# 문서 카드\n\n원본에만 있는 문장.\n' });
       return json(404, { message: 'Not Found' });
     }
@@ -119,4 +122,15 @@ test('문서 카드 주소로 들어오면 목록이 아니라 그 카드의 본
     await body.waitFor({ timeout: 8000 });
     assert.deepEqual(errors, []);
   }
+});
+
+test('덱 파일의 카드가 진짜 셸에서 뜨고, 카드에서 누른 OK 가 이벤트로 나감', async (t) => {
+  const { page, errors } = await open(t, { hash: '#bookmarks' });
+  const card = page.locator('.bm-card[data-id="card:aaaa1"]');
+  await card.waitFor();
+  const [put] = await Promise.all([page.waitForRequest((r) => r.method() === 'PUT'), card.locator('[data-j="ok"]').click()]);
+  assert.match(put.url(), /\/contents\/bookmarks\/events\/\d{4}-\d{2}\/\d+-[0-9a-f]{6}-[0-9a-f]{4}\.json$/);
+  const ev = JSON.parse(Buffer.from(put.postDataJSON().content, 'base64').toString('utf8'));
+  assert.deepEqual([ev.type, ev.target, ev.verdict, ev.seen], ['verdict', 'card:aaaa1', 'ok', '한 줄이 한 장']);
+  assert.deepEqual(errors, []);
 });

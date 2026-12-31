@@ -10,8 +10,8 @@
  * - 칩 필터, 검색, 정렬, 판정은 주소가 없어 안 쌓음 (되돌리기는 Z)
  */
 import { hashParts, writeHashParts } from './nav-url';
-import { isBotItem, judgeOf, nowBlocked, planJudge, planRestore } from './bookmark-judge';
-import type { Judge, JudgeEvent } from './bookmark-judge';
+import { isBotItem, JUDGES, MARKS, nowBlocked, planJudge, planRestore, pressedOf } from './bookmark-judge';
+import type { Judged, JudgeEvent, Mark, Press } from './bookmark-judge';
 import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, kstDay } from './bookmark-days';
 import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
 import type { Day, Seen } from './bookmark-kakao';
@@ -36,7 +36,8 @@ const ROOM = 'bookmarks';
 const FIRST_LIMIT = 40;
 const MORE_LIMIT = 24;
 
-type Before = { id: string; before: { priority: string | null; status: string }; tag?: Tagging };
+type Before = { id: string; before: Judged; tag?: Tagging };
+const judgedOf = (s: Judged): Judged => ({ priority: s.priority, status: s.status, verdict: s.verdict, vote: s.vote });
 
 /** 마지막에 고른 목록 (기기마다) */
 function savedScope(): Scope {
@@ -159,13 +160,15 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const pic = m.pic(it);
     const seen = seenFor(it);
     const title = m.title(it);
-    const body = pic ? '' : snippetOf(m.stateOf(it).note || String((it as { text?: unknown }).text || ''));
+    /* 사실 카드는 첫 문단 (사용자 말이나 AI 해석) 만. 출처는 열어서 봄 */
+    const note = it.fact ? m.stateOf(it).note.split('\n\n')[0] : m.stateOf(it).note;
+    const body = pic ? '' : snippetOf(note || String((it as { text?: unknown }).text || ''));
     return { id: it.id, src: it.src || '', bot: isBotItem(it), title, text: body.startsWith(title) ? body.slice(title.length).trim() : body, pic, who: m.who(it), time: seen?.time || '',
-      judge: judgeOf(m.stateOf(it)), pending: m.isPending(it), form: m.tagsOf(it, 'form')[0] || '', selected: S.cur === it.id, picked: picker.has(it.id), tags: cardTags(it) };
+      pressed: pressedOf(m.stateOf(it)), fact: !!it.fact, old: !!it.old, pending: m.isPending(it), form: m.tagsOf(it, 'form')[0] || '', selected: S.cur === it.id, picked: picker.has(it.id), tags: cardTags(it) };
   }
-  /** 카드에는 덱과 태그만, 셋까지 (같은 이름은 한 번) */
+  /** 카드에는 덱과 태그만, 셋까지 (같은 이름은 한 번). 사실 카드는 지금 고른 덱의 이름을 줄마다 되풀이하지 않음 */
   function cardTags(it: RoomItem): Array<{ key: string; label: string }> {
-    return (['deck', 'topic'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
+    return (['deck', 'topic'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).filter((v) => !it.fact || !S.tags[axis].includes(v)).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
       .filter((x, i, all) => all.findIndex((y) => y.label === x.label) === i).slice(0, 3);
   }
   function seenFor(it: RoomItem): Seen | undefined {
@@ -199,7 +202,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     const tmp = document.createElement('div');
     tmp.innerHTML = cardHtml(cardData(it));
     const fresh = tmp.firstElementChild as Element;
+    /* 카드에서 누른 단추에 초점이 있었으면 새로 그린 같은 단추로 */
+    const held = old.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.j : '';
     old.replaceWith(fresh);
+    if (held) fresh.querySelector<HTMLElement>('[data-j="' + held + '"]')?.focus({ preventScroll: true });
     grid.watch(fresh);
   }
   function paintCur(scroll: boolean): void {
@@ -293,7 +299,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
         const v = known(d);
         convo = convoFor(d, v ? focusFor(v, seen, it.url || '') : null, false);
       }
-      const parts = detailParts({ id: it.id, title: m.title(it), src: it.src || '', bot: isBotItem(it), date: d, time: seen?.time || '', who: m.who(it), judge: judgeOf(s), 
+      const parts = detailParts({ id: it.id, title: m.title(it), src: it.src || '', bot: isBotItem(it), date: d, time: seen?.time || '', who: m.who(it), pressed: pressedOf(s), fact: !!it.fact, old: !!it.old,
         ...m.detail(it), tags: m.tagGroups(it), convo }, S.wide);
       if (drawn.id !== it.id) { detailEl.innerHTML = detailShell(); drawn = { id: it.id, parts: {} }; }
       for (const p of DETAIL_PARTS) {
@@ -417,8 +423,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => { toast = null; paintFbar(); }, 4800);
   }
-  function countOf(j: Judge | 'pending'): number {
-    return m.items.filter((it) => (j === 'pending' ? m.isPending(it) : judgeOf(m.stateOf(it)) === j)).length;
+  function countOf(j: Press | 'pending'): number {
+    return m.items.filter((it) => (j === 'pending' ? m.isPending(it) : pressedOf(m.stateOf(it)).includes(j))).length;
   }
   /** 판정 뒤 넘어갈 카드. 대기 목록에서만 넘어감: 열람 중에 넘어가면 같은 키를 다시 눌러 다음 카드의 판정이 지워짐 */
   function nextAfter(id: string): string {
@@ -429,26 +435,28 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     }
     return '';
   }
-  async function judge(kind: Judge, id: string): Promise<void> {
+  async function judge(kind: Press, id: string): Promise<void> {
     const it = byId.get(id);
     if (!it) return;
     const s = m.stateOf(it);
     if (nowBlocked(s, kind, nowCount(), m.nowCap())) { showToast('지금 ' + m.nowCap() + '/' + m.nowCap() + ' 가득 참', true); return; }
     const events = planJudge(s, kind);
     if (!events.length) return;
-    const before = { priority: s.priority, status: s.status };
+    const before = judgedOf(s);
     const next = nextAfter(id);
     const repaint = (cur: string): void => { replaceCard(id); if (cur !== id) replaceCard(cur); paintCur(true); paintChrome(); followCur(cur); };
     /* 화면 값은 보내기 시작할 때 이미 바뀜 */
     const sending = m.sendJudge(id, events);
     const step: (typeof S.undo)[number] = { id, before };
     S.undo.push(step);
-    const now = judgeOf(m.stateOf(it));
-    if (now) S.keep.add(id); else S.keep.delete(id);
-    S.cur = next || id;
+    const pressed = pressedOf(m.stateOf(it));
+    if (pressed.length) S.keep.add(id); else S.keep.delete(id);
+    /* 개추만 준 카드는 아직 대기라 그 자리에 남음 */
+    S.cur = m.isPending(it) ? id : next || id;
     repaint(S.cur);
-    const name = now ? JUDGE_NAME[now] : '대기';
-    showToast(name + ' ' + (now === 'now' ? countOf('now') + '/' + m.nowCap() : countOf(now || 'pending')));
+    const on = pressed.includes(kind);
+    if (!on && MARKS.includes(kind as Mark)) showToast(JUDGE_NAME[kind] + ' 취소');
+    else showToast((on ? JUDGE_NAME[kind] : '대기') + ' ' + (on && kind === 'now' ? countOf('now') + '/' + m.nowCap() : countOf(on ? kind : 'pending')));
     const result = await sending;
     if (result !== 'sent' && result !== 'queued') {
       /* 늦게 온 실패가 보고 있는 카드를 옮기지 않음 */
@@ -463,7 +471,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   function settle(id: string): void {
     const it = byId.get(id);
     if (!it) return;
-    if (judgeOf(m.stateOf(it))) S.keep.add(id); else S.keep.delete(id);
+    if (pressedOf(m.stateOf(it)).length) S.keep.add(id); else S.keep.delete(id);
     replaceCard(id);
     paintCur(false);
     paintChrome();
@@ -482,7 +490,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       return;
     }
     const sending = events.length ? m.sendJudge(last.id, events) : null;
-    if (judgeOf(m.stateOf(it))) S.keep.add(last.id); else S.keep.delete(last.id);
+    if (pressedOf(m.stateOf(it)).length) S.keep.add(last.id); else S.keep.delete(last.id);
     S.cur = last.id;
     toast = null;
     replaceCard(last.id);
@@ -515,10 +523,10 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     return true;
   }
   const stateById = (id: string): ReturnType<RoomModel['stateOf']> => m.stateOf(byId.get(id) as RoomItem);
-  async function judgeMany(all: string[], kind: Judge): Promise<boolean> {
-    const ids = all.filter((id) => judgeOf(stateById(id)) !== kind);
+  async function judgeMany(all: string[], kind: Press): Promise<boolean> {
+    const ids = all.filter((id) => !pressedOf(stateById(id)).includes(kind));
     if (kind === 'now' && nowCount() + ids.length > m.nowCap()) { showToast('지금은 ' + m.nowCap() + '건까지, 이미 ' + nowCount() + '건', true); return false; }
-    const before: Before[] = ids.map((id) => ({ id, before: { priority: stateById(id).priority, status: stateById(id).status } }));
+    const before: Before[] = ids.map((id) => ({ id, before: judgedOf(stateById(id)) }));
     const ok = await finishMany(ids, m.sendMany(ids.map((id) => ({ id, events: planJudge(stateById(id), kind) }))), JUDGE_NAME[kind] + ' ' + ids.length + '건', ids.length > 0);
     if (ok && ids.length) S.undo.push({ ...before[0], many: before });
     return ok;
@@ -530,7 +538,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (!ok) S.undo.push({ ...before[0], many: before });
   }
   async function tagMany(ids: string[], add: Tagging): Promise<boolean> {
-    const before: Before[] = ids.map((id) => { const s = stateById(id); return { id, before: { priority: s.priority, status: s.status }, tag: { intent: s.intent.slice(), topic: s.topic.slice(), deck: s.deck.slice(), domain: s.domain } }; });
+    const before: Before[] = ids.map((id) => { const s = stateById(id); return { id, before: judgedOf(s), tag: { intent: s.intent.slice(), topic: s.topic.slice(), deck: s.deck.slice(), domain: s.domain } }; });
     const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])];
     const jobs = ids.map((id) => { const s = stateById(id); return { id, tag: { intent: union(s.intent, add.intent), topic: union(s.topic, add.topic), deck: union(s.deck, add.deck), domain: add.domain || s.domain } }; });
     const ok = await finishMany(ids, m.sendMany(jobs), ids.length + '건에 분류 추가', true);
@@ -673,8 +681,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     }
     if (t.dataset.topic) { const k = t.dataset.topic; if (S.topicOpen.has(k)) S.topicOpen.delete(k); else S.topicOpen.add(k); return paintDetail(); }
     if (t.dataset.tag) return void tagToggle(t.dataset.tag as 'deck' | 'topic', t.dataset.value || '');
-    /* 판정 버튼은 상세에만 있음 */
-    if (t.dataset.j) return void judge(t.dataset.j as Judge, S.open);
+    /* 사실 카드는 카드에서 바로, 나머지는 상세에서 */
+    if (t.dataset.j) return void judge(t.dataset.j as Press, card?.dataset.id || S.open);
     if (t.dataset.open) { S.cur = t.dataset.open; return openDetail(t.dataset.open); }
     if (act === 'menu') return ctx.openMenu?.();
     const days2 = days();
@@ -763,10 +771,9 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (picker.on && /^[1-4zZ]$/.test(k)) return;
     if (/^[1-4]$/.test(k)) {
       e.preventDefault();
-      const j = (['now', 'soon', 'someday', 'drop'] as Judge[])[parseInt(k, 10) - 1];
       /* 상세가 열려 있으면 보이는 그 항목. 위 칩으로 목록이 바뀌어도 다른 것을 판정하지 않음 */
       const target = S.open && S.open !== 'convo' ? S.open : S.cur;
-      if (target) void judge(j, target);
+      if (target) void judge((byId.get(target)?.fact ? MARKS : JUDGES)[parseInt(k, 10) - 1], target);
       return;
     }
     if ((k === 'f' || k === 'F') && S.open && !isPhone()) { setWide(!S.wide); return; }
