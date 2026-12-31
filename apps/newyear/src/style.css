@@ -79,6 +79,8 @@ body.idle .chat:has(input:not(:placeholder-shown)), body.idle:not(.resting) .sou
 @media (hover: hover) {
   .sound:is(:hover, :active) #volume-hud { width: 130px; margin-left: 18px; opacity: 1; pointer-events: auto; }
 }
+#sound.ask { padding: 0 18px 0 12px; white-space: nowrap; }
+#sound:not(.ask) .ask-text { display: none; }
 #sound.blocked { animation: blink 0.7s ease-in-out infinite alternate; }
 @keyframes blink { to { opacity: 0.25; } }
 .nope { animation: shake 0.3s linear 2; }

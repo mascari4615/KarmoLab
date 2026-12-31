@@ -13,6 +13,7 @@ export const TEXT = {
   about: 'About',
   soundOn: 'Unmute',
   soundOff: 'Mute',
+  tapForSound: 'Tap for sound',
   volume: 'Volume',
   chat: 'Chat',
   send: 'Send',
