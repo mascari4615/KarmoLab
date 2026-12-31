@@ -167,14 +167,14 @@ function paintDataAge() {
 // Node 시험 (screen-*.test.ts) 이 이 모듈을 불러도 끝나게 unref (브라우저에서는 수라서 없음)
 setInterval(paintDataAge, 60000).unref?.();
 
-// 일시 오류로 못 받은 수, 오늘 남은 조회 몫 (방, 전체). 기준 시각은 머리 #dataAge
+// 일시 오류로 못 받은 수. 오늘 남은 조회 몫 (방, 전체) 은 기준 시각에 올렸을 때
+const quotaLeft = (r) => (r.canEdit && r.quotaLeft != null ? `오늘 남은 조회: 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회` : '');
 function refreshSummary(r) {
   const parts = [];
   // 한도 안내는 그날만 (자정에 풀림). 키가 막힌 것은 풀릴 때까지
   if (r.lastRun?.stop === 'no_key') parts.push(t('keyStopped'));
   else if (r.lastRun?.stop) { if (kstToday(r.lastRun.at) === kstToday()) parts.push(ERR[r.lastRun.stop]); }
   else if (r.lastRun?.failed) parts.push(t('refreshFailed', r.lastRun.failed));
-  if (r.canEdit && r.quotaLeft != null) parts.push(`오늘 남은 조회: 방 ${r.quotaLeft}회, 전체 ${r.budgetLeft}회`);
   return parts.join('. ');
 }
 
@@ -240,7 +240,7 @@ export async function load(quiet) {
   const busyNow = Boolean(state.room.busy);
   if (busyNow) { poll = setTimeout(() => load(true), 3000); $('quota').textContent = t('fetching'); }
   // 받는 중이 끝나면 안내 문구도 마지막 갱신 시각으로 교체
-  else $('quota').textContent = refreshSummary(state.room);
+  else { $('quota').textContent = refreshSummary(state.room); $('dataAge').title = quotaLeft(state.room); }
   $('refresh').classList.toggle('spin', busyNow);
   // 롤토체스 최근 판을 뒤에서 채우는 중: 방은 쓸 수 있으니 글자 없이 다시 읽기만 (빈 칸이 차오름)
   // 글을 쓰는 중에는 다시 그리지 않고 미룸 (초점과 한글 조합이 끊기지 않게)

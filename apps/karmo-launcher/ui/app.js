@@ -408,7 +408,8 @@ function paintMain() {
   const channel = channelOf(app, st);
   put(
     headEl,
-    '<h1>' + esc(app.name) + versionOf(app, st, channel) + '</h1><p>' + esc(app.summary) + '</p>' +
+    /* 소개는 아직 안 깔린 앱에만. 깔린 앱은 이름에 올리면 나옴 */
+    '<h1 title="' + esc(app.summary) + '">' + esc(app.name) + versionOf(app, st, channel) + '</h1>' + (status.has(app.id) && !st.installed && app.kind !== 'web' ? '<p>' + esc(app.summary) + '</p>' : '') +
       /* 오류 글은 긁을 수 있고 버튼으로 복사. 전에는 화면 캡처로만 전달 가능 (사용자 2026-11-21) */
       (st.error
         ? '<p class="err"><span title="' + esc(st.error) + '">' + esc(st.error) + '</span><button type="button" class="ib" title="오류 글 복사" aria-label="오류 글 복사" data-copy="' +
@@ -439,7 +440,7 @@ function paintMain() {
     } else if (remote) {
       start = startButton('remote', 'globe', '원격으로 열기', '로그인 필요');
     } else {
-      notes.push('이 PC 의 작업 폴더에 없습니다. 설정에서 작업 폴더를 바꿀 수 있습니다.');
+      notes.push('이 PC 의 작업 폴더에 없습니다.');
     }
   } else if (job) {
     const word = job.phase === 'uninstall' ? '제거' : job.auto ? '자동 업데이트' : st.installed ? '업데이트' : '설치';
@@ -454,8 +455,8 @@ function paintMain() {
   } else if (channel === 'dev') {
     /* 개발판: 작업 폴더에서 빌드 후 실행. 설치판이 켜져 있으면 런처가 먼저 끔 (포트와 기억 폴더가 같음) */
     start = st.dev_running
-      ? startButton('stop-dev', 'square', '끄기', '개발판 실행 중', 'running')
-      : startButton('launch-dev', 'play', '실행', st.running ? '설치판을 끄고 개발판' : '개발판, 빌드 후');
+      ? startButton('stop-dev', 'square', '끄기', '실행 중', 'running')
+      : startButton('launch-dev', 'play', '실행', st.running ? '설치판을 끄고' : '');
   } else if (st.running) {
     /* 실행 중이면 Steam 처럼 끄기가 주 버튼. 떠 있는 동안 파일을 못 바꾸니 업데이트, 제거는 막음 */
     start = startButton('stop', 'square', '끄기', '실행 중', 'running');
@@ -494,7 +495,8 @@ function paintMain() {
     );
   }
   if (st.installed && !job) tools.push(toolButton('props', 'settings', '속성'));
-  const why = blocked[app.id] && blocked[app.id] !== 'paused' && !job && !waiting ? whyText(app.id) : '';
+  /* 자동 업데이트를 스스로 끈 것은 업데이트 버튼이 보이니 안 적음 */
+  const why = blocked[app.id] && !['paused', 'off', 'global-off'].includes(blocked[app.id]) && !job && !waiting ? whyText(app.id) : '';
   if (why && !st.running) notes.push(why);
   /* 가운데: 받는 중이면 진행, 아니면 기록 */
   const kv = [];
@@ -1449,7 +1451,7 @@ async function paintBuilds(app) {
   const pin = appPref(prefs, app.id).build || '';
   $('pBuildNote').textContent = failed
     ? '노트북 빌드 목록을 못 받음: ' + failed
-    : '노트북에 남은 최근 빌드. 고르면 그 빌드에 머물고, 기본으로 돌리면 최신 릴리스를 따라감';
+    : '';
   const items = [{ key: '', name: '기본', tag: '', meta: '최신 릴리스' + (!st.pinned && st.latest ? ' ' + st.latest : ''), side: '', ok: true }];
   for (const r of buildRows) {
     const ready = r.state === 'done' && r.artifact && r.artifact.sha256;
@@ -1558,7 +1560,7 @@ async function paintDlPw() {
   }
   const st = $('dlPwState');
   st.className = 'state';
-  if (!dlPwSaved) st.textContent = '저장된 비밀번호 없음';
+  if (!dlPwSaved) st.textContent = '';
   else if (dlPwVerdict === true) st.textContent = '저장됨, 노트북에서 확인됨';
   else if (dlPwVerdict === false) {
     st.textContent = '저장됨, 그런데 노트북이 거절함 (틀림)';
@@ -1572,11 +1574,10 @@ async function paintDlPw() {
   $('dlPwClear').hidden = !dlPwSaved;
   if (!$('props').hidden) paintPropsPw();
 }
-/** 속성의 빌드 칸. 저장돼 있고 틀리지 않았으면 입력칸 대신 한 줄 */
+/** 속성의 빌드 칸. 저장돼 있고 틀리지 않았으면 입력칸을 안 보임 */
 function paintPropsPw(force = false) {
   const need = force || !dlPwSaved || dlPwVerdict === false;
   $('pDlRow').hidden = !need;
-  $('pDlSaved').hidden = need;
 }
 $('dlPwSave').addEventListener('click', async () => {
   const v = $('dlPw').value;
@@ -1710,7 +1711,7 @@ async function paintKeys() {
   };
   try {
     const login = await invoke('github_status');
-    ghStateEl.textContent = login ? login + ' 로 로그인됨. 비공개 항목도 목록에 나옵니다.' : '로그인하면 비공개 항목도 목록에 나옵니다.';
+    ghStateEl.textContent = login ? login + ' 로 로그인됨' : '';
     offer(!!login, !login);
   } catch (e) {
     ghStateEl.textContent = '토큰 확인 실패: ' + e;

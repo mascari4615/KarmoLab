@@ -61,10 +61,10 @@ const out = await page.evaluate(async () => {
   dt.items.add(new File([clip], '시험.webm', { type: 'video/webm' }));
   input.files = dt.files;
   input.dispatchEvent(new Event('change'));
-  for (let i = 0; i < 100 && !/맞으면 담으세요/.test(host.querySelector('#vrStatus').textContent); i++) {
+  for (let i = 0; i < 100 && !/\d×\d/.test(host.querySelector('#vrStats').textContent); i++) {
     await new Promise((r) => setTimeout(r, 100));
   }
-  if (!/맞으면 담으세요/.test(host.querySelector('#vrStatus').textContent)) {
+  if (!/\d×\d/.test(host.querySelector('#vrStats').textContent)) {
     return { ok: false, why: '영상을 못 읽었다: ' + host.querySelector('#vrStatus').textContent };
   }
 

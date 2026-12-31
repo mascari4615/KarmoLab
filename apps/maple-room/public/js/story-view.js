@@ -70,7 +70,7 @@ export function stories(d, ui, now, kit) {
     const id = kit.id(x), t = d.talk[x.key], [big, title, sub] = storyText(x, kit.name).map(esc), send = sendButton(`us:send:${id}`, ui.sent === id), when = `<time>${ago(Math.min(x.at, now), now)}</time>`;
     return `<article class="s-lead"><div class="p${x.vsArt ? ' two' : ''}">${artOf(x, x.ids, kit)}<div><strong>${big}</strong><h3>${title}</h3><p>${sub}</p></div></div><div class="s-talk">${t.comments.length ? '' : '<p class="s-none">아직 댓글 없음</p>'}${kit.box(id, t)}<div class="s-act">${kit.bar(id, t, true)}${send}${when}</div>${kit.tail(id, t)}</div></article>`;
   };
-  return `<section class="s-all" aria-label="이야깃거리"><div class="s-hd"><h2>이야깃거리</h2><small>반응과 댓글은 익명</small></div>${lead ? card(lead) : ''}${rest.length ? `<div class="s-grid">${rest.map(card).join('')}</div>` : ''}</section>`;
+  return `<section class="s-all" aria-label="이야깃거리"><div class="s-hd"><h2>이야깃거리</h2></div>${lead ? card(lead) : ''}${rest.length ? `<div class="s-grid">${rest.map(card).join('')}</div>` : ''}</section>`;
 }
 
 /** [큰 글자, 제목, 설명] */
@@ -111,7 +111,7 @@ export function whoPage(d, ui, mine, kit) {
     return `<div class="s-best" tabindex="-1">${artOf(pick, [d.id], kit)}<div class="h-in"><strong>${big}</strong><b>${title}${pick.top ? top : ''}</b><p>${g ? esc(says(`${day(pick.d)} ${clock(g.at)}`, QUEUE[g.q], pick.of, `${own1.k}킬 ${own1.d}데스 ${own1.a}어시`, `${Math.round(g.s / 60)}분`, g.won ? '이김' : '짐')) : sub}</p></div></div>`;
   })();
   const games = Object.keys(TABLE).flatMap((g) => { const m = me.members.find((id) => d.members[id]?.game === g), to = m && deepHash(g, m, { t: whenOf(d) || (week ? 'w' : '') }); return to ? [`<a class="h-btn" href="${esc(to)}" data-key="deep:open"><img src="img/scene/icon-${g}" alt="">${TABLE[g].short} 통계</a>`] : []; });
-  const film = rest.length ? `<div class="s-hd"><h2>명장면</h2><small>누르면 위에 크게</small></div><ul class="s-film" style="--n:${Math.max(4, rest.length > 6 ? Math.ceil(rest.length / 2) : rest.length)}">${rest.map((x) => { const [big, title, sub] = say(x); return `<li><button type="button" data-key="us:scene:${x.k}">${artOf(x.tall ? { ...x, art: x.tall } : x, [d.id], kit)}<span><strong>${big}</strong><b>${title}${x.top ? top : ''}</b><small>${sub}</small></span></button></li>`; }).join('')}</ul>` : '';
+  const film = rest.length ? `<div class="s-hd"><h2>명장면</h2></div><ul class="s-film" style="--n:${Math.max(4, rest.length > 6 ? Math.ceil(rest.length / 2) : rest.length)}">${rest.map((x) => { const [big, title, sub] = say(x); return `<li><button type="button" data-key="us:scene:${x.k}">${artOf(x.tall ? { ...x, art: x.tall } : x, [d.id], kit)}<span><strong>${big}</strong><b>${title}${x.top ? top : ''}</b><small>${sub}</small></span></button></li>`; }).join('')}</ul>` : '';
   const score = (a, b) => (a === b ? '' : a > b ? '앞섬' : '밀림');
   const friends = d.friends.length ? `<section><div class="s-hd"><h2>친구와 ${own ? '나' : '사이'}</h2></div><table class="s-pals"><thead><tr><th scope="col"><span class="a-sr">친구</span></th><th scope="col">롤, 같은 편일 때 승률</th><th scope="col">롤토체스 맞대결</th></tr></thead><tbody>${d.friends.map((f) => {
     const p = d.people.find((y) => y.id === f.id);

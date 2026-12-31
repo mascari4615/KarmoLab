@@ -2,6 +2,7 @@
 // - 재료 = GET /api/rooms/:code/crew?g=<게임>&p=<기간> (src/game-period.ts). 주소 #방/g/<게임>?p=, 게임을 옮겨도 고른 달은 그대로
 // - 순서: 그 게임을 한 친구마다 한 칸, 이야깃거리, 부문별 1등, 순위와 날마다, 둘 사이. 이름을 누르면 같은 기간의 상세
 import { deepHash, esc, gameHash, state } from './core.js';
+import { tip } from './home-view.js';
 import { townOf } from './towns.js';
 import { monthIn, snapButton } from './story-view.js';
 import { faceAvatar, poseOf } from './face.js';
@@ -53,13 +54,13 @@ function lineup(d, deep) {
   }).join('')}</ul>`;
 }
 const face = (d, id) => faceAvatar({ series: [], id, ...d.members[id] });
-const section = (name, note, html) => `<section class="w-sec"><div class="s-hd"><h2>${name}</h2>${note ? `<small>${note}</small>` : ''}</div>${html}</section>`;
+const section = (name, note, html) => `<section class="w-sec"><div class="s-hd"${tip(note)}><h2>${name}</h2></div>${html}</section>`;
 
 /** 부문별 1등. 보이는 값이 둘째와 같으면 뺌 */
 function tops(d, deep) {
   const list = d.tops.map((t) => ({ ...t, ...Object.fromEntries(['label', 'say'].map((k, i) => [k, topOf(d.game, t.k)[i]])) })).filter((t) => t.say(t.v) !== t.say(t.next.v));
   if (list.length < 2) return '';
-  return section('부문별 1등', '', `<ul class="w-tops" style="--n:${list.length}">${list.map((t) => `<li><small>${t.label}</small><strong>${t.say(t.v)}</strong><a href="${esc(deep(t.id))}" data-key="deep:open:${t.id}:${t.k}">${face(d, t.id)}<b>${esc(d.members[t.id].name)}</b></a><small>다음은 ${esc(d.members[t.next.id].name)} ${t.say(t.next.v)}</small></li>`).join('')}</ul>`);
+  return section('부문별 1등', '', `<ul class="w-tops" style="--n:${list.length}">${list.map((t) => `<li${tip(`다음은 ${esc(d.members[t.next.id].name)} ${t.say(t.next.v)}`)}><small>${t.label}</small><strong>${t.say(t.v)}</strong><a href="${esc(deep(t.id))}" data-key="deep:open:${t.id}:${t.k}">${face(d, t.id)}<b>${esc(d.members[t.id].name)}</b></a></li>`).join('')}</ul>`);
 }
 
 /** 순위와 날마다의 막대, 앞 기간에서 바뀐 것 */

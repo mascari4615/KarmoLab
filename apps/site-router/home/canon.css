@@ -35,13 +35,15 @@ section{padding-bottom:80px}h2+*{margin-top:18px}
 .foot{font-size:14px;color:var(--k-sub)}.foot .in{display:flex;flex-wrap:wrap;gap:8px 24px;padding-block:28px}.foot a:hover{color:var(--k-ink)}.foot .in>:first-child{margin-right:auto;font-weight:700;color:var(--k-ink)}
 @media(max-width:760px){:root{--gut:20px}.head nav{display:none}section{padding-bottom:56px}h1{font-size:var(--k-title)}h2{font-size:20px}h2+*{margin-top:14px}}
 /* 첫 구역: 왼쪽 이름, 오른쪽 실제 화면 */
-.hero{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center;padding-block:72px 88px}.hero .lead{margin-top:10px}.hero .lead+.k-pill{margin-top:26px}
+.hero{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center;padding-block:72px 88px}.hero .lead{margin-top:10px}.hero :is(.lead,h1)+.k-pill{margin-top:26px}
 .hero .shot img{width:100%;height:auto}
 /* 이름과 뜻을 나란히 적는 목록. 판 하나 위에 줄 없이 */
 .rows,.two{background:var(--sheet);box-shadow:var(--drop);padding:18px 26px}
 .rows{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}.rows li{display:grid;grid-template-columns:148px 1fr;padding:9px 0}.rows b{font-weight:700}.rows span{color:var(--k-sub)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:56px;padding-block:24px 26px}.two h3{padding-bottom:4px}.two p{color:var(--k-sub)}
-/* 그림이 위, 이름과 한 줄이 아래인 판 */
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.three>div{background:var(--sheet);box-shadow:var(--drop)}.three h3{margin-top:14px;padding-inline:18px}.three>div>p{color:var(--k-sub);padding:2px 18px 18px}.three .shot img{width:100%;height:auto}
+/* 이름만 있는 목록. 뜻은 올리면 나옴 (title) */
+.rows.names{grid-template-columns:repeat(auto-fill,minmax(min(164px,42%),1fr));column-gap:16px}.rows.names li{display:block}
+/* 그림이 위, 이름이 아래인 판 */
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.three>div{background:var(--sheet);box-shadow:var(--drop)}.three h3{padding:14px 18px 16px}.three .shot img{width:100%;height:auto}
 @media(max-width:940px){.hero{grid-template-columns:1fr;gap:40px;padding-block:44px 64px}.three{grid-template-columns:1fr;gap:20px}.rows{grid-template-columns:1fr}.two{gap:24px}}
 @media(max-width:520px){.rows,.two{padding-inline:18px}.rows li{grid-template-columns:112px 1fr}.two{grid-template-columns:1fr}}

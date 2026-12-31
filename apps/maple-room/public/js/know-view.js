@@ -1,11 +1,11 @@
 // 숫자 맞히기, 판에 남기는 한 줄, 「몇 달 전 오늘」 글 만들기 (순수 함수, DOM 없음. 시험 src/screen-know.test.ts). 받기와 보내기는 know.js, 모양은 css/plays.css 의 k-
 // - 재료 = GET /api/rooms/:code/know (src/routes/know.ts). 정답은 화면의 숫자로 가림 (style-view.js sideOf)
 import { deepHash, esc } from './core.js';
+import { head } from './home-view.js';
 
 /** 답: 낮음, 비슷, 높음 */
 export const SIDES = ['낮음', '비슷', '높음'];
 const ASKED = 3;
-const head = (title, note = '') => `<div class="h-hd"><h2>${title}</h2>${note ? `<span>${note}</span>` : ''}</div>`;
 const alertOf = (err, id) => (err?.id === id ? `<p class="u-err" role="alert">${esc(err.text)}</p>` : '');
 
 /** ask = [{ i, name, say, real 0~2, v, avg }]. 답하기 전에는 숫자를 안 보임 */
@@ -21,7 +21,7 @@ export function guessCard({ game, side, me, ask, know, err }) {
   }).join('');
   const id = next ? `${game}:${side}:${me.id}:${next.i}` : '';
   const quiz = next ? `<div class="k-ask"><p><b>${next.name}</b>, 친구 평균과 견주면?</p><div role="group" aria-label="${next.name}">${SIDES.map((s, p) => `<button type="button" data-key="kn:guess:${esc(id)}:${next.real}:${p}">${s}</button>`).join('')}</div>${alertOf(err, id)}</div>` : '';
-  return `<section class="t-card y-card k-card">${head(know.self === me.id ? '내가 아는 나' : `${esc(me.name)}, 얼마나 아나`, next ? `${done.length + 1}/${list.length}` : `${done.length}개 중 ${done.filter((a) => of(a).mine === of(a).was).length}개 맞힘`, next ? '' : deepHash(game, me.id, { q: side }))}${quiz}${rows ? `<ul>${rows}</ul>` : ''}</section>`;
+  return `<section class="t-card y-card k-card">${head(know.self === me.id ? '내가 아는 나' : `${esc(me.name)}, 얼마나 아나`, '', next ? '' : deepHash(game, me.id, { q: side }), next ? `${done.length + 1}/${list.length}` : `${done.length}개 중 ${done.filter((a) => of(a).mine === of(a).was).length}개 맞힘`)}${quiz}${rows ? `<ul>${rows}</ul>` : ''}</section>`;
 }
 
 const TALK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>';
@@ -34,7 +34,7 @@ export function gameLines(game, at, ui) {
   const know = ui.know, id = `${game}:${at}`;
   if (!know?.lines) return '';
   const rows = linesOf(know, game, at).map((l) => `<p><span>${esc(l.text)}</span>${l.mine || know.canEdit ? `<button type="button" data-key="kn:del:${l.id}:${id}">지우기</button>` : ''}</p>`).join('');
-  return `<div class="u-talk k-line">${rows}<form data-line="${id}"><input data-key="kn:text:${id}" maxlength="${know.lineMax}" placeholder="이 판에 한 줄" aria-label="이 판에 한 줄" autocomplete="off" value="${esc(ui.draft?.[id] ?? '')}"><button type="submit">남기기</button></form><small>이름 없이 남고, 매달 이 날짜에 다시 보임</small>${alertOf(ui.err, id)}</div>`;
+  return `<div class="u-talk k-line">${rows}<form data-line="${id}"><input data-key="kn:text:${id}" maxlength="${know.lineMax}" placeholder="이 판에 한 줄" title="이름 없이 남고, 매달 이 날짜에 다시 보임" aria-label="이 판에 한 줄" autocomplete="off" value="${esc(ui.draft?.[id] ?? '')}"><button type="submit">남기기</button></form>${alertOf(ui.err, id)}</div>`;
 }
 
 const when = (n) => (n % 12 ? (n === 1 ? '한 달 전 오늘' : `${n}달 전 오늘`) : `${n / 12}년 전 오늘`);

@@ -9,6 +9,7 @@
  *  ② **키우기(정규화)**. 그 뒤에 전체를 목표 크기까지 올린다
  * 순서가 반대면 찌그러진다. 처리 전후를 **숫자와 파형으로 나란히** 보여 주고, 귀로도 비교하게 한다.
  */
+import { nameOf, tipOf } from '../../frame/words';
 import { attachAudio, audioCtx, encodeAudio, fileSize as size, loadAudio, mmss } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -141,7 +142,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
         statCell(t('audiolevel.stat.length'), mmss(source.duration), true) +
         statCell(t('audiolevel.stat.peak'), `${db(peakOf(ch0))} dB`) +
         statCell(t('audiolevel.stat.loudness'), `${db(rms(ch0))} dB`);
-      say(t('audiolevel.say.ready'), 'ok');
+      say('');
       return true;
     },
     async run() {
@@ -167,7 +168,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
           statCell(t('audiolevel.stat.peak'), `${db(peakOf(before))} → ${db(peakOf(after))} dB`) +
           statCell(t('audiolevel.stat.span'), `${spanBefore.toFixed(1)} → ${spanAfter.toFixed(1)} dB`) +
           statCell(t('audiolevel.stat.size'), size(blob.size));
-        say(t('audiolevel.say.done', { before: spanBefore.toFixed(1), after: spanAfter.toFixed(1) }), 'ok');
+        say('');
         Toolbox.trackUse?.('level');
         return {
           blob,
@@ -210,14 +211,13 @@ defineTool({
       </div>
       <div class="tool-chips">
         <select id="alFormat" aria-label="저장 형식">
-          <option value="mp3">${esc(t('audiolevel.format.mp3'))}</option>
-          <option value="wav">${esc(t('audiolevel.format.wav'))}</option>
+          <option value="mp3"${tipOf(t('audiolevel.format.mp3'))}>${esc(nameOf(t('audiolevel.format.mp3')))}</option>
+          <option value="wav"${tipOf(t('audiolevel.format.wav'))}>${esc(nameOf(t('audiolevel.format.wav')))}</option>
         </select>
       </div>
     </div>
     <div class="cc-stats" id="alStats"></div>`,
   result: () => `
-    <div class="tool-sublabel">${esc(t('audiolevel.label.preview'))}</div>
     <audio class="full" id="alPreview" controls></audio>`,
   setup,
 });

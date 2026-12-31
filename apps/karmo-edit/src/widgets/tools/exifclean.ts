@@ -115,7 +115,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
 
     const info = readExif(raw);
     const rows: Array<[string, string]> = [];
-    if (info.gps) rows.push([t('exifclean.row.gps'), t('exifclean.row.gpsNote', { v: info.gps })]);
+    if (info.gps) rows.push([t('exifclean.row.gps'), info.gps]);
     if (info.date) rows.push([t('exifclean.row.date'), info.date]);
     if (info.camera) rows.push([t('exifclean.row.camera'), info.camera]);
     if (info.lens) rows.push([t('exifclean.row.lens'), info.lens]);
@@ -138,9 +138,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
       statCell(t('exifclean.stat.after'), size(cleaned.length)) +
       statCell(t('exifclean.stat.gps'), t(info.gps ? 'exifclean.value.has' : 'exifclean.value.none'));
 
-    if (info.gps) say(t('exifclean.say.gps'), 'error');
-    else if (rows.length) say(t('exifclean.say.someInfo'), 'ok');
-    else say(t('exifclean.say.clean'), 'ok');
+    say('');
     return true;
   }
 

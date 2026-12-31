@@ -7,6 +7,7 @@
  * 신경 쓴 곳: 폭이 다른 캡처를 그냥 붙이면 **들쭉날쭉한 계단**이 된다. 그래서 기준 폭을 정해
  * 나머지를 맞추고, 남는 자리는 배경색으로 채운다. 순서는 넣은 순서대로 두되 끌어서 바꿀 수 있다.
  */
+import { nameOf, tipOf } from '../../frame/words';
 import { fileSize as size } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -70,9 +71,8 @@ function setup({ $, say, reset }: ToolContext): ToolHandlers {
     const { w, h } = plan();
     stats.innerHTML =
       statCell(t('imgmerge.stat.size'), `${w}×${h}`, true) +
-      statCell(t('imgmerge.stat.count'), t('imgmerge.value.shots', { n: shots.length })) +
       // 브라우저가 감당 못 하는 크기가 있다. 미리 알림
-      statCell(t('imgmerge.stat.state'), w * h> 60_000_000 ? t('imgmerge.verdict.tooBig') : t('imgmerge.verdict.ok'));
+      (w * h > 60_000_000 ? statCell(t('imgmerge.stat.state'), t('imgmerge.verdict.tooBig')) : '');
   }
 
   function draw(): HTMLCanvasElement | null {
@@ -122,7 +122,7 @@ function setup({ $, say, reset }: ToolContext): ToolHandlers {
       }
     }
     render();
-    if (shots.length) say(t('imgmerge.say.picked', { n: shots.length }), 'ok');
+    if (shots.length) say('');
     return shots.length > 0;
   }
 
@@ -182,8 +182,8 @@ defineTool({
       <div>
         <div class="tool-sublabel">${esc(t('imgmerge.label.dir'))}</div>
         <select id="imDir" aria-label="${esc(t('imgmerge.aria.dir'))}">
-          <option value="v">${esc(t('imgmerge.opt.v'))}</option>
-          <option value="h">${esc(t('imgmerge.opt.h'))}</option>
+          <option value="v"${tipOf(t('imgmerge.opt.v'))}>${esc(nameOf(t('imgmerge.opt.v')))}</option>
+          <option value="h"${tipOf(t('imgmerge.opt.h'))}>${esc(nameOf(t('imgmerge.opt.h')))}</option>
         </select>
       </div>
       <div>
@@ -195,9 +195,9 @@ defineTool({
       <div>
         <div class="tool-sublabel">${esc(t('imgmerge.label.fit'))}</div>
         <select id="imFit" aria-label="${esc(t('imgmerge.label.fit'))}">
-          <option value="max">${esc(t('imgmerge.opt.max'))}</option>
-          <option value="min">${esc(t('imgmerge.opt.min'))}</option>
-          <option value="none">${esc(t('imgmerge.opt.none'))}</option>
+          <option value="max"${tipOf(t('imgmerge.opt.max'))}>${esc(nameOf(t('imgmerge.opt.max')))}</option>
+          <option value="min"${tipOf(t('imgmerge.opt.min'))}>${esc(nameOf(t('imgmerge.opt.min')))}</option>
+          <option value="none"${tipOf(t('imgmerge.opt.none'))}>${esc(nameOf(t('imgmerge.opt.none')))}</option>
         </select>
       </div>
       <div>
@@ -208,7 +208,6 @@ defineTool({
     </div>
     <div class="cc-stats" id="imStats"></div>`,
   result: () => `
-  <div class="tool-sublabel">${esc(t('imgmerge.label.preview'))}</div>
   <img id="imPreview" alt="${esc(t('imgmerge.alt.preview'))}" style="max-width:100%; border-radius:var(--radius-lg); background:#fff;">`,
   setup,
 });

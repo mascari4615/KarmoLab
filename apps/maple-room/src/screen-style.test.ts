@@ -23,8 +23,9 @@ const quits = (won: number[], lost: number[], games = 60) => ({ sits: 20, games,
 it('친구와 가장 다른 것부터, 핑은 하나만, 이름은 글자로', () => {
   const x = { style: { aram: { a: of(20, 40, 60), b: of(21, 8, 20), c: of(22, 10, 24) }, rift: {} }, quits: {} };
   const html = styleCards('lol', x, people, people[0]), text = seen(html);
-  assert.match(text, /가다운 숫자 칼바람 40판/);
-  assert.match(text, /팀에서 한 아군 회복 40% .*가장 높음, 다음은 다 10%. 친구 평균 9%/);
+  assert.match(html, /title="칼바람 40판, 친구들과 가장 다른 것"/);
+  assert.match(text, /가다운 숫자 팀에서 한 아군 회복 40%/);
+  assert.match(html, /title="가장 높음, 다음은 다 10%. 친구 평균 9%"/);
   assert.equal(text.match(/찍은/g)?.length, 1);
   assert.doesNotMatch(text, /넣은 피해/, '2% 차이는 말하지 않음');
   assert.doesNotMatch(html, /<b>나|NaN|undefined/);

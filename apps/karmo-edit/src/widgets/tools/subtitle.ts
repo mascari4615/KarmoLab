@@ -11,6 +11,7 @@
  *    영상을 틀어 보는 것뿐이라, 숫자로라도 맞는지 보여야 한다.
  *  - SRT 와 VTT 를 오간다. 웹 플레이어는 VTT 만 받고, 대부분의 자막은 SRT 로 돌아다닌다.
  */
+import { named } from '../../frame/words';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
 import { statusLine } from '@lab/widgets/tools/shared/say';
@@ -57,7 +58,7 @@ function setup({ root: container, $, say, publish, open }: ToolContext): ToolHan
       compare.innerHTML = '';
       publish(null);
       say(
-        t(input.value.trim() ? 'subtitle.err.noCues' : 'subtitle.say.paste'),
+        input.value.trim() ? t('subtitle.err.noCues') : '',
         input.value.trim() ? 'error' : ''
       );
       return;
@@ -70,12 +71,7 @@ function setup({ root: container, $, say, publish, open }: ToolContext): ToolHan
     open();
     const clipped = moved.filter((c) => c.start < 0).length;
     stats.innerHTML =
-      statCell(t('subtitle.stat.lines'), t('subtitle.value.lines', { n: cues.length }), true) +
-      statCell(
-        t('subtitle.stat.shift'),
-        (shift>= 0 ? '+' : '') + t('subtitle.value.sec', { n: shift.toFixed(1) })
-      ) +
-      statCell(t('subtitle.stat.format'), outFmt.toUpperCase());
+      statCell(t('subtitle.stat.lines'), t('subtitle.value.lines', { n: cues.length }), true);
 
     // 자막은 영상을 틀어 봐야 확인되는데, 숫자로라도 맞는지 표시
     const row = (k: string, a: number, b: number): string =>
@@ -85,7 +81,7 @@ function setup({ root: container, $, say, publish, open }: ToolContext): ToolHan
       row(t('subtitle.row.last'), cues[cues.length - 1].start, moved[moved.length - 1].start);
 
     if (clipped) say(t('subtitle.say.clipped', { n: clipped }), 'error');
-    else say(t('subtitle.say.done', { n: cues.length }), 'ok');
+    else say('');
     Toolbox.trackUse?.('subtitle');
     const name = `${baseName}.${outFmt}`;
     publish({
@@ -160,9 +156,9 @@ function drawSum(container: HTMLElement): void {
       <button class="btn btn-ghost" id="svCopy">${esc(t('subtitle.sum.copy'))}</button>
       <button class="btn btn-ghost" id="svText">${esc(t('subtitle.sum.text'))}</button>
     </div>
-    <div class="tool-display" id="svMeta">. </div>
+    <div class="tool-display" id="svMeta"></div>
     <div class="tool-list" id="svOut"></div>
-    <div class="tool-status" id="svStatus">${esc(t('subtitle.sum.idle'))}</div>
+    <div class="tool-status" id="svStatus"></div>
   `;
 
   const $ = <T extends HTMLElement>(sel: string): T => container.querySelector(sel) as T;
@@ -177,9 +173,9 @@ function drawSum(container: HTMLElement): void {
     const cues = parse(input.value);
     if (cues.length === 0) {
       out.innerHTML = '';
-      meta.textContent = '. ';
+      meta.textContent = '';
       lines = [];
-      say(input.value.trim() ? t('subtitle.err.noCues') : t('subtitle.sum.idle'), input.value.trim() ? 'error' : '');
+      say(input.value.trim() ? t('subtitle.err.noCues') : '', input.value.trim() ? 'error' : '');
       return;
     }
     const o = outline(cues, parseInt(every.value, 10));
@@ -261,7 +257,7 @@ defineTool({
     </div>
     <div class="tool-chips">
       <button type="button" class="tool-chip active" data-out="srt">${esc(t('subtitle.out.srt'))}</button>
-      <button type="button" class="tool-chip" data-out="vtt">${esc(t('subtitle.out.vtt'))}</button>
+      <button type="button" class="tool-chip" data-out="vtt">${named(t('subtitle.out.vtt'))}</button>
     </div>
     </div>
     <div class="cc-stats" id="sbStats"></div>

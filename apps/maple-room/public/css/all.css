@@ -293,3 +293,5 @@ html:has(body.at-home){scroll-padding-top:calc(var(--stick) + 12px)}
 .lit #home :is(.t-card,.f-card){background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .lit #home button.f-card:hover{background:rgba(30,32,36,.8)}
 .lit #home .a-stage{-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}
+.a-sum{margin-top:20px}
+#home .a-score{padding:12px 24px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--fg);border-radius:0}

@@ -3,7 +3,7 @@
   "videotrim.aria.start": "구간 시작",
   "videotrim.aria.end": "구간 끝",
   "videotrim.drop": "영상을 끌어다 놓거나 눌러서 고르세요",
-  "videotrim.label.range": "구간 . ",
+  "videotrim.label.range": "구간",
   "videotrim.value.range": "0:00.0 ~ 0:00.0 (0.0초)",
   "videotrim.btn.here": "지금 위치를 시작점으로",
   "videotrim.btn.hereEnd": "지금 위치를 끝점으로",
@@ -12,8 +12,7 @@
   "videotrim.btn.run": "이 구간만 잘라 내기",
   "videotrim.btn.stop": "중단",
   "videotrim.btn.save": "내려받기",
-  "videotrim.label.result": "잘라 낸 결과. 확인하고 받으세요",
-  "videotrim.status.idle": "영상은 브라우저 안에서만 열립니다. 어디에도 올리지 않습니다.",
+  "videotrim.status.idle": "영상은 브라우저 안에서만 열립니다",
   "videotrim.tab": "자르기",
   "videotrim.stat.cut": "자를 길이",
   "videotrim.stat.total": "원본 길이",
@@ -28,8 +27,8 @@
   "videotrim.value.rangeOf": "{from} ~ {to} ({sec}초)",
   "videotrim.value.sec": "{n}초",
   "videotrim.value.about": "약 {n}초",
-  "videotrim.say.loaded": "{name}, {len}. 구간을 고르고 잘라 내기를 누르세요.",
-  "videotrim.say.recording": "담는 중... {left}초 남음 (구간을 실제로 재생하며 담습니다)",
+  "videotrim.say.loaded": "{name}, {len}",
+  "videotrim.say.recording": "담는 중... {left}초 남음",
   "videotrim.say.cancelled": "중단했어요. 다시 시작할 수 있어요.",
-  "videotrim.say.done": "{sec}초, {size} 로 잘라 냈어요. 확인하고 받으세요."
+  "videotrim.say.done": "{sec}초, {size} 로 잘라 냈어요"
 }

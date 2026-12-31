@@ -13,6 +13,7 @@
  * 100×40 이면 4천 개다. 그걸 매 프레임 새로 만들면 브라우저가 못 따라온다. 캔버스는 같은
  * 색이 이어지는 동안 붓을 안 바꾸므로 실제로 색이 몇 개 안 되는 아스키 그림에 잘 맞는다.
  */
+import { named, nameOf, tipOf } from '../../frame/words';
 import { AsciiSurface, decode, encode, Player, sampleVideo, type AsciiFrame } from 'badapple';
 import { download, downloadUrl, loadImage } from '@lab/widgets/tools/shared/image';
 import { attachMedia } from '@lab/widgets/tools/shared/media';
@@ -480,8 +481,8 @@ function setup({ root: container, $, say, publish, open }: ToolContext): ToolHan
           h: element.videoHeight,
           sec: seconds.toFixed(1),
         });
-        out.textContent = t('asciiart.out.bakeFirst');
-        say(t('asciiart.status.videoIdle'));
+        out.textContent = '';
+        say('');
         resolve(true);
       });
       element.addEventListener('error', () => {
@@ -694,8 +695,8 @@ defineTool({
           <div class="tool-sublabel">${esc(t('asciiart.label.effect'))}</div>
           <select id="aaEffect" aria-label="${esc(t('asciiart.label.effect'))}">
             <option value="none">${esc(t('asciiart.effect.none'))}</option>
-            <option value="neon">${esc(t('asciiart.effect.neon'))}</option>
-            <option value="crt">${esc(t('asciiart.effect.crt'))}</option>
+            <option value="neon"${tipOf(t('asciiart.effect.neon'))}>${esc(nameOf(t('asciiart.effect.neon')))}</option>
+            <option value="crt"${tipOf(t('asciiart.effect.crt'))}>${esc(nameOf(t('asciiart.effect.crt')))}</option>
             <option value="bloom">${esc(t('asciiart.effect.bloom'))}</option>
             <option value="ink">${esc(t('asciiart.effect.ink'))}</option>
           </select>
@@ -723,10 +724,10 @@ defineTool({
       </div>
       <div style="display:flex; gap:14px; flex-wrap:wrap;">
         <label class="tool-checkline">
-          <input type="checkbox" id="aaInvert"> ${esc(t('asciiart.opt.invert'))}
+          <input type="checkbox" id="aaInvert"> ${named(t('asciiart.opt.invert'))}
         </label>
         <label class="tool-checkline">
-          <input type="checkbox" id="aaColor"> ${esc(t('asciiart.opt.color'))}
+          <input type="checkbox" id="aaColor"> ${named(t('asciiart.opt.color'))}
         </label>
       </div>
     </div>
@@ -748,7 +749,7 @@ defineTool({
         <input type="range" id="aaSeek" aria-label="${esc(t('asciiart.label.seek'))}" min="0" max="0" value="0" style="flex:1; min-width:140px;" disabled>
       </div>
     </div>
-    <pre id="aaOut" class="aa-out">${esc(t('asciiart.out.empty'))}</pre>
+    <pre id="aaOut" class="aa-out"></pre>
     <canvas id="aaCanvas" class="aa-canvas" hidden></canvas>`,
   result: () => '',
   resultActions: () => `

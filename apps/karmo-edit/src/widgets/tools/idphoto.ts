@@ -132,7 +132,7 @@ function setup({ root: container, $, say, publish }: ToolContext): ToolHandlers 
         offset = { x: 0, y: 0 };
         $<HTMLInputElement>('#ipZoom').value = '100';
         render();
-        say(t('idphoto.status.ready'), 'ok');
+        say('');
         resolve(true);
       };
       image.onerror = (): void => {
@@ -228,8 +228,8 @@ defineTool({
   ids: { drop: 'ipDrop', file: 'ipFile', status: 'ipStatus', save: 'ipSave' },
   accept: 'image/*',
   live: true,
-  dropLabel: () => t('idphoto.label.file'),
-  dropHint: () => t('idphoto.status.idle'),
+  dropLabel: () => t('idphoto.status.idle'),
+  dropHint: () => t('idphoto.label.file'),
   saveLabel: () => t('idphoto.btn.save'),
   resultActions: () => `<button class="btn btn-ghost" id="ipSheet">${esc(t('idphoto.btn.sheet'))}</button>`,
   body: () => `
@@ -266,8 +266,7 @@ defineTool({
       <div style="flex:1; min-width:220px;">
         <div id="ipGuide" class="tool-list"></div>
       </div>
-    </div>
-    <p class="tool-hint">${esc(t('idphoto.note.rules'))}</p>`,
+    </div>`,
   result: () => '',
   setup,
 });

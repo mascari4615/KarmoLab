@@ -7,6 +7,7 @@
  *
  * 파일은 브라우저 밖으로 나가지 않는다. GIF 압축까지 여기서 직접 한다(`gifenc`).
  */
+import { named } from '../../frame/words';
 import { seekTo, attachVideo } from '@lab/widgets/tools/shared/video';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -198,7 +199,7 @@ defineTool({
     <video id="vgVideo" playsinline muted style="max-width:100%; max-height:46vh;"></video>
 
     <div class="tool-section field-group">
-      <div class="tool-sublabel">${esc(t('video2gif.label.range'))}. <span id="vgRangeLabel" class="range-value">${esc(
+      <div class="tool-sublabel">${esc(t('video2gif.label.range'))} <span id="vgRangeLabel" class="range-value">${esc(
         t('video2gif.range.value', { from: '0:00.0', to: '0:00.0', sec: '0.0' })
       )}</span></div>
       <input type="range" id="vgStart" aria-label="구간 시작" min="0" max="1000" value="0" step="1">
@@ -227,14 +228,13 @@ defineTool({
           <input type="range" id="vgColors" aria-label="색 수" min="16" max="255" step="1" value="128">
         </div>
         <div class="tool-chips" style="align-content:end;">
-          <label class="tool-chip"><input type="checkbox" id="vgDither" checked> ${esc(t('video2gif.opt.dither'))}</label>
+          <label class="tool-chip"><input type="checkbox" id="vgDither" checked> ${named(t('video2gif.opt.dither'))}</label>
         </div>
       </div>
     </div>
 
     <div class="cc-stats" id="vgStats"></div>`,
   result: () => `
-  <div class="tool-sublabel">${esc(t('video2gif.label.preview'))}</div>
   <img id="vgPreview" alt="만들어진 GIF" style="max-width:100%; border-radius:var(--radius-lg); background:#111;">`,
   setup,
 });

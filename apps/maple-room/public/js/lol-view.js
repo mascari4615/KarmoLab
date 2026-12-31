@@ -8,7 +8,7 @@ import { ago, md } from './format.js';
 import { lolFun } from './fun-games.js';
 import { styleCards } from './style-view.js';
 import { dayCard, gameLines, lineCount } from './know-view.js';
-import { addAlone, folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tierOf, tftOrder, watchLast, WATCH } from './home-view.js';
+import { addAlone, folded, DOWN, ROOMY, emptyHome, face, fails, filters, head, longName, ME, tip, tierOf, tftOrder, watchLast, WATCH } from './home-view.js';
 
 const COUNTED = 20, LEAST = 5, STRIP = 10, GAMES_SHOWN = 3, PAIRS_SHOWN = 4, PAIR_LEAST = 2, LOG_SHOWN = 6;
 /** 셋이 같이한 판, 피해량을 견준 판, 모인 수마다 최소 판 수. 「잘 안 죽음」 은 죽음 사이가 이만큼 (분) 은 돼야 */
@@ -149,12 +149,11 @@ export function lolHome(room, ui, now = Date.now()) {
     const say = list.length ? `${sum(list, 'w')}승 ${list.length - sum(list, 'w')}패${list.length >= LEAST ? ` (${pct(sum(list, 'w'), list.length)})` : ''}, KDA ${one(kdaOf(list))}` : x.todo[m.id] && room.filling ? '판 받는 중' : '받은 판 없음';
     return `<button type="button" class="h-fr${on ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" data-art="${esc(x.people[m.id]?.art ?? '')}" aria-pressed="${on}" style="--tc:${t.color}">${alone ? '' : `<i>${placed ? i + 1 : '-'}</i>`}${face(m)}<span><b>${esc(m.name)}${m.mine ? ME : ''}</b>`
       + `<small>${say}${fails(m)}</small>${m.watch ? WATCH : ''}${tier ? `<small class="l-tier">${em ? `<img class="t-em" src="${esc(em)}" alt="">` : ''}${esc(tier)}</small>` : ''}${label ? `<em title="${esc(why)}">${label}</em>` : ''}`
-      + `${list.length ? `<span class="t-strip">${list.slice(0, STRIP).reverse().map(wl).join('')}</span>` : ''}</span></button>`;
+      + `${list.length ? `<span class="t-strip" title="최근 ${STRIP}판, 오른쪽이 최신">${list.slice(0, STRIP).reverse().map(wl).join('')}</span>` : ''}</span></button>`;
   }).join('');
   const chips = kinds.length > 1 ? `<div class="h-mode k" role="group" aria-label="판 종류">${[['', '모두'], ...kinds.map((k) => [k, LOL_KINDS[k]])].map(([k, name]) => `<button type="button" data-key="kind:${k}" aria-pressed="${kind === k}">${name}</button>`).join('')}</div>` : '';
   const how = kind === 'rank' ? '솔로 랭크 티어 순' : `최근 ${COUNTED}판 승률 순, ${LEAST}판부터`;
-  const key = `${alone ? '' : `<span>${how}</span>`}${rows.some((r) => r.list.length) ? `<span>띠는 최근 ${STRIP}판, 오른쪽이 최신</span>` : ''}`;
-  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${rows.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips)}</div>${line}${key ? `<p class="t-key">${key}</p>` : ''}${deepButton('lol', me, { q: kind })}${addAlone(room, 'lol')}</div></div></div>`;
+  const hero = `<div class="h-hero${art ? '' : ' noart'}" style="--tc:${tierOf(me).color}">${art ? `<img class="h-art" src="${esc(art)}" alt="">` : ''}<div class="h-in"><div class="h-rank${rows.length > ROOMY ? ' many' : ''}"${tip(`${alone ? '' : `${how}. `}증바람은 라이엇이 기록을 공개하지 않아 안 나옴`)}><div class="h-modes">${filters(ui, chips)}</div>${line}${deepButton('lol', me, { q: kind })}${addAlone(room, 'lol')}</div></div></div>`;
 
   const by = new Map(people.map((m) => [m.id, m]));
   const games = x.together.filter(fits);
@@ -163,13 +162,13 @@ export function lolHome(room, ui, now = Date.now()) {
   let last = '', pairs = '';
   if (games.length) {
     const g = games[0], rest = games.slice(1, ui.all ? undefined : 1 + GAMES_SHOWN);
-    last = `<section class="t-card t-last">${head('마지막으로 같이한 판', `${ago(g.at, now)}, ${NAME[g.q]}${wait}`, deepHash('lol', me.id, { q: kind }))}<p class="t-lead ${g.r[0].w ? 'l-win' : ''}">${result(g)}</p>${seats(g, by, x)}${gameLines('lol', g.at, ui)}`
+    last = `<section class="t-card t-last">${head('마지막으로 같이한 판', NAME[g.q], deepHash('lol', me.id, { q: kind }), `${ago(g.at, now)}${wait}`)}<p class="t-lead ${g.r[0].w ? 'l-win' : ''}">${result(g)}</p>${seats(g, by, x)}${gameLines('lol', g.at, ui)}`
       + rest.map((r) => { const open = ui.op === r.at; return `<button type="button" class="h-ln l-ln" data-key="op:${r.at}" aria-expanded="${open}"><time>${ago(r.at, now)}</time><b>${result(r)}</b><small>${NAME[r.q]}</small><span class="l-who">${r.r.map((p) => face(by.get(p.id))).join('')}</span>${lineCount('lol', r.at, ui)}${DOWN}</button>${open ? `<div class="h-op">${seats(r, by, x)}${gameLines('lol', r.at, ui)}</div>` : ''}`; }).join('')
       + `${games.length > 1 + GAMES_SHOWN ? `<button type="button" class="h-less" data-key="all">${ui.all ? '접기' : `같이한 ${games.length}판 다 보기`}</button>` : ''}</section>`;
     pairs = alliesCard(games, people, ui, me, kind);
-  } else if (people.length > 1) last = `<section class="t-card">${head('같이한 판', `아직 없음${wait}`)}</section>`;
+  } else if (people.length > 1) last = `<section class="t-card">${head('같이한 판', '', '', `아직 없음${wait}`)}</section>`;
   const loved = people.filter((m) => x.favorites[m.id]?.length).map((m) => `<li>${face(m)}<b>${deepLink(esc(m.name), 'lol', m.id)}</b><span class="l-champs">${x.favorites[m.id].map((c) => `<span>${champ(x, c.c)}<small>${c.n}판<br>${c.w}승</small></span>`).join('')}</span></li>`).join('');
   const since = Math.min(...all.map((g) => g.at));
   const fav = loved ? `<section class="t-card l-fav">${head('많이 한 챔피언', all.length ? `${md(new Date(since + 9 * 3600e3).toISOString().slice(0, 10))}부터 받은 판` : '', deepHash('lol', me.id))}<ul>${loved}</ul></section>` : '';
-  return hero + `<div class="h-in">${dayCard(ui.know, ui.err)}${logCard(rows.find((r) => r.m === me), x, ui, now, kind)}${styleCards('lol', x, people, me, kind, ui.know, ui.err)}${lolFun(people, x, fits, room.people, ui.fun, now)}<div class="t-grid${pairs || fav ? '' : ' solo'}">${last}<div class="l-side">${pairs}${fav}</div></div><p class="u-how">증바람 (증강 칼바람) 은 라이엇이 기록을 공개하지 않아 안 나옴</p></div>`;
+  return hero + `<div class="h-in">${dayCard(ui.know, ui.err)}${logCard(rows.find((r) => r.m === me), x, ui, now, kind)}${styleCards('lol', x, people, me, kind, ui.know, ui.err)}${lolFun(people, x, fits, room.people, ui.fun, now)}<div class="t-grid${pairs || fav ? '' : ' solo'}">${last}<div class="l-side">${pairs}${fav}</div></div></div>`;
 }

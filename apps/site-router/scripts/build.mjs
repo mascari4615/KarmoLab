@@ -22,7 +22,7 @@ const row = (s) => {
   const pic = s.id in CLOCKS
     ? `<div class="shot clock" aria-hidden="true">${s.id === 'newyear' ? SCENE : ''}<time${CLOCKS[s.id]}></time></div>`
     : `<img class="shot" src="/img/s-${s.id === 'karmolab-bot' ? 'bot' : s.id}.webp" alt="" width="800" height="500">`;
-  return `<li${s.front ? '' : ' data-dev'}><a href="${esc(s.url)}"${s.edge ? ` data-edge="${esc(s.edge)}"` : ''}>${pic}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></a>${s.edge ? `<div class="stores">${stores(s)}</div>` : ''}</li>`;
+  return `<li${s.front ? '' : ' data-dev'}><a href="${esc(s.url)}" title="${esc(s.line)}"${s.edge ? ` data-edge="${esc(s.edge)}"` : ''}>${pic}<h2>${esc(s.name)}</h2></a>${s.edge ? `<div class="stores">${stores(s)}</div>` : ''}</li>`;
 };
 
 export function render() {

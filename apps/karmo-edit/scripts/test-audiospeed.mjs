@@ -61,10 +61,10 @@ const out = await page.evaluate(async () => {
   dt.items.add(new File([wav], '시험음.wav', { type: 'audio/wav' }));
   input.files = dt.files;
   input.dispatchEvent(new Event('change'));
-  for (let i = 0; i < 100 && !/읽었어요/.test(host.querySelector('#asStatus').textContent); i++) {
+  for (let i = 0; i < 100 && !/\d:\d\d/.test(host.querySelector('#asStats').textContent); i++) {
     await new Promise((r) => setTimeout(r, 100));
   }
-  if (!/읽었어요/.test(host.querySelector('#asStatus').textContent)) {
+  if (!/\d:\d\d/.test(host.querySelector('#asStats').textContent)) {
     return { ok: false, why: '소리를 못 읽었다: ' + host.querySelector('#asStatus').textContent };
   }
 

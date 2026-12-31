@@ -175,3 +175,5 @@ body.at-home[data-game=us] #refresh{display:none}
 .d-state{padding:10px 12px;border-radius:0;background:var(--surface-2)}
 .d-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .d-all{padding-top:8px}
+#home .u-ranks{gap:16px;margin:0 0 16px;align-items:stretch}
+.u-hd{padding-block:18px}

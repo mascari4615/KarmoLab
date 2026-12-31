@@ -56,7 +56,7 @@ const out = await page.evaluate(async () => {
     return new File([b], '캡처.png', { type: 'image/png' });
   })();
 
-  const ready = () => /맞추기를 누르세요/.test(host.querySelector('#irStatus')?.textContent || '');
+  const ready = () => /×/.test(host.querySelector('#irStats')?.textContent || '');
   const wait = async () => {
     for (let i = 0; i < 60; i += 1) {
       if (ready()) return true;
@@ -75,7 +75,7 @@ const out = await page.evaluate(async () => {
   const dropped = await wait();
 
   /* ② 붙여넣기. 이 도구엔 전에 없던 것 */
-  host.querySelector('#irStatus').textContent = '';
+  host.querySelector('#irStats').textContent = '';
   const cd = new DataTransfer();
   // 틀은 같은 파일을 두 번 해독하지 않음. 다른 파일로 붙여넣기를 잼
   cd.items.add(new File([shot, 'x'], '캡처2.png', { type: 'image/png' }));
@@ -83,7 +83,7 @@ const out = await page.evaluate(async () => {
   const pasted = await wait();
 
   /* ③ 아무거나는 안 받는다 (이 도구의 칸은 image/* 만 받는다) */
-  host.querySelector('#irStatus').textContent = '';
+  host.querySelector('#irStats').textContent = '';
   const bad = new DataTransfer();
   bad.items.add(new File(['hello'], 'a.txt', { type: 'text/plain' }));
   host.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData: bad }));

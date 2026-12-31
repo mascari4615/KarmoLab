@@ -15,7 +15,7 @@ const midiFile = read('src/widgets/heung/midi-file.ts');
 const failures = [];
 const expect = (condition, message) => { if (!condition) failures.push(message); };
 
-expect(shell.includes('샘플은 연습용'), '첫 화면이 샘플의 정체를 설명하지 않는다');
+expect(!shell.includes('data-role="guide"'), '첫 화면에 사용법 띠가 다시 붙었다');
 expect(shell.includes('프로젝트 받기') && shell.includes('WAV로 완성하기'), '저장과 완성의 이름이 다시 모호해졌다');
 expect(!/[①②③]/.test(shell), '기기에서 깨지는 원문자 번호가 돌아왔다');
 expect(piano.includes('data-key-pitch="${pitch}"'), '피아노 건반 pitch 계약이 없다');

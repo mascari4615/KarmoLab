@@ -58,15 +58,11 @@ function setup({ $, say }: ToolContext): ToolHandlers {
     foundEl.innerHTML = rows
       .map(
         ([label, v, bad]) =>
-          `<div class="tool-list-row"><span class="tool-list-key">${esc(label)}</span><span class="tool-list-val">${pct(v)} ${esc(
-            t(bad ? 'audiofade.edge.bad' : 'audiofade.edge.good')
-          )}</span></div>`
+          `<div class="tool-list-row"><span class="tool-list-key">${esc(label)}</span><span class="tool-list-val"${bad ? ' style="color:var(--error)"' : ''}>${pct(v)}</span></div>`
       )
       .join('');
     stats.innerHTML =
-      statCell(t('audiofade.stat.length'), mmss(buf.duration), true) +
-      statCell(t('audiofade.stat.headLevel'), pct(head)) +
-      statCell(t('audiofade.stat.tailLevel'), pct(tail));
+      statCell(t('audiofade.stat.length'), mmss(buf.duration), true);
     const bad = head > 0.02 || tail > 0.02;
     say(t(bad ? 'audiofade.say.bad' : 'audiofade.say.good'), bad ? 'error' : 'ok');
   }
@@ -89,7 +85,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
     outRange.value = String(Math.round(autoSeconds(tail) * 10));
     showValue(inRange, '#afInVal');
     showValue(outRange, '#afOutVal');
-    say(t('audiofade.say.auto'), 'ok');
+    say('');
   };
 
   return {
@@ -128,7 +124,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
           statCell(t('audiofade.stat.headLevel'), pct(edges.head), true) +
           statCell(t('audiofade.stat.tailLevel'), pct(edges.tail)) +
           statCell(t('audiofade.stat.size'), size(blob.size));
-        say(t('audiofade.say.done'), 'ok');
+        say('');
         Toolbox.trackUse?.('fade');
         return {
           blob,

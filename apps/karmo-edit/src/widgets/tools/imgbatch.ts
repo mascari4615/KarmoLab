@@ -5,6 +5,7 @@
  * 그래서 여러 장을 한 번에 받아 같은 규칙으로 처리하고, ZIP 하나로 내려준다.
  * 원본보다 커지는 경우가 있어(작은 PNG 를 JPG 로 바꿀 때) 전후 용량을 나란히 보여준다.
  */
+import { named, nameOf, tipOf } from '../../frame/words';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { runBatch, retryBar, type BatchFail } from '@lab/widgets/tools/shared/batch';
 import { download, encode, loadImage, toCanvas } from '@lab/widgets/tools/shared/image';
@@ -118,11 +119,6 @@ function setup({ $, say, reset, publish }: ToolContext): ToolHandlers {
             ? t('imgbatch.verdict.biggerBy', { pct: s.pct })
             : t('imgbatch.verdict.same'),
       guess: guess === null || files.length < 2 ? '' : t('imgbatch.preview.guess', { n: files.length, total: size(guess) })
-    });
-    $<HTMLElement>('#ibAfterCap').textContent = t('imgbatch.preview.afterMeta', {
-      q: qualityEl.value,
-      w: result.w,
-      h: result.h
     });
   }
 
@@ -307,7 +303,7 @@ defineTool({
         <select id="ibFormat" aria-label="${esc(t('imgbatch.label.format'))}">
           <option value="image/jpeg">JPG</option>
           <option value="image/png">PNG</option>
-          <option value="image/webp">${esc(t('imgbatch.format.webp'))}</option>
+          <option value="image/webp"${tipOf(t('imgbatch.format.webp'))}>${esc(nameOf(t('imgbatch.format.webp')))}</option>
         </select>
       </div>
       <div>
@@ -321,18 +317,17 @@ defineTool({
     </div>
     </div>
   <div class="tool-section-end" id="ibPreview" hidden>
-    <div class="tool-sublabel">${esc(t('imgbatch.preview.title'))} <span id="ibPreviewMeta" class="range-value"></span></div>
+    <div class="tool-sublabel"><span id="ibPreviewMeta" class="range-value"></span></div>
     <div class="tool-grid-2">
       <figure style="margin:0;">
         <canvas id="ibBefore" style="width:100%; height:auto; display:block; border-radius:var(--radius-lg);"></canvas>
-        <figcaption class="tool-list-dim">${esc(t('imgbatch.preview.before'))}</figcaption>
+        <figcaption class="tool-list-dim">${named(t('imgbatch.preview.before'))}</figcaption>
       </figure>
       <figure style="margin:0;">
         <canvas id="ibAfter" style="width:100%; height:auto; display:block; border-radius:var(--radius-lg);"></canvas>
-        <figcaption class="tool-list-dim" id="ibAfterCap">${esc(t('imgbatch.preview.after'))}</figcaption>
+        <figcaption class="tool-list-dim" id="ibAfterCap">${named(t('imgbatch.preview.after'))}</figcaption>
       </figure>
     </div>
-    <p class="tool-list-dim" style="margin-top:6px;">${esc(t('imgbatch.preview.how'))}</p>
   </div>
     <div class="kl-batch" id="ibFails" hidden></div>
     <div class="tool-list" id="ibList"></div>`,

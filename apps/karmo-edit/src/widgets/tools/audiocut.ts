@@ -5,6 +5,7 @@
  * 브라우저는 이미 오디오를 해독할 수 있으므로(Web Audio) 잘라 내는 일은 밖으로 나갈 필요가 없다.
  * 내보내기는 MP3(작아서 보내기 좋음)와 WAV(손실 없음) 중 고른다. MP3 압축기는 그때만 받아 온다.
  */
+import { named, nameOf, tipOf } from '../../frame/words';
 import { attachAudio, audioCtx, encodeAudio, fileSize as size, loadAudioInfo, mmss } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -88,7 +89,7 @@ function setup({ $, say }: ToolContext): ToolHandlers {
     attachAudio(player, file);
     startEl.value = '0';
     endEl.value = '100';
-    say(t('audiocut.say.loaded', { len: mmss(buffer.duration) }), 'ok');
+    say('');
     Toolbox.trackUse?.('open');
     return true;
   }
@@ -184,8 +185,8 @@ defineTool({
         </div>
       </div>
       <div class="tool-chips">
-        <label class="tool-chip"><input type="checkbox" id="acFade" checked> ${esc(t('audiocut.opt.fade'))}</label>
-        <select id="acFormat" aria-label="${esc(t('audiocut.label.format'))}"><option value="mp3">${esc(t('audiocut.format.mp3'))}</option><option value="wav">${esc(t('audiocut.format.wav'))}</option></select>
+        <label class="tool-chip"><input type="checkbox" id="acFade" checked> ${named(t('audiocut.opt.fade'))}</label>
+        <select id="acFormat" aria-label="${esc(t('audiocut.label.format'))}"><option value="mp3"${tipOf(t('audiocut.format.mp3'))}>${esc(nameOf(t('audiocut.format.mp3')))}</option><option value="wav"${tipOf(t('audiocut.format.wav'))}>${esc(nameOf(t('audiocut.format.wav')))}</option></select>
       </div>
     </div>
     <div class="cc-stats" id="acStats"></div>`,
