@@ -913,6 +913,9 @@ html[data-view="home"] .home-decor-stage { transform: scale(1); }
 }
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
+
+    .header-logo-text, .landing-title { padding-bottom: 0.24em; margin-bottom: -0.24em; }
+    .landing-title { margin-bottom: calc(var(--space-md) - 0.24em); }
     .header-logo-text {
         background: var(--chrome-grad);
         -webkit-background-clip: text;

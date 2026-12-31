@@ -1110,6 +1110,9 @@ html[data-view="home"] .home-decor-stage { transform: scale(1); }
    @supports 로 감싼 이유: 글자에 배경을 오려 넣는 방식이라, 안 되는 브라우저에서 색을
    투명으로 두면 **제목이 통째로 사라진다**. 되는 곳에서만 투명으로 바꾼다. */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
+    /* 칠이 글상자까지만 닿아 y 의 꼬리가 잘림. 칸만 아래로 늘리고 자리는 그대로 */
+    .header-logo-text, .landing-title { padding-bottom: 0.24em; margin-bottom: -0.24em; }
+    .landing-title { margin-bottom: calc(var(--space-md) - 0.24em); }
     .header-logo-text {
         background: var(--chrome-grad);
         -webkit-background-clip: text;
