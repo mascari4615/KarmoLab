@@ -27,11 +27,11 @@ export const LAB_CSP = "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blo
 export const PORTFOLIO_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; "
   + "img-src 'self' data: https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-/** kind = route.mjs kindOf 값 (lab, dash, blog, home, portfolio) */
+/** kind = route.mjs kindOf 값 (toys, lab, dash, blog, home, about) */
 export function securityHeaders(kind) {
   const base = { 'strict-transport-security': HSTS };
   if (kind === 'dash') return { ...base, ...DASH };
-  if (kind === 'lab') return { ...base, 'content-security-policy': LAB_CSP };
+  if (kind === 'lab' || kind === 'toys') return { ...base, 'content-security-policy': LAB_CSP };
   if (kind === 'about') return { ...base, 'content-security-policy': PORTFOLIO_CSP };
   return base;
 }

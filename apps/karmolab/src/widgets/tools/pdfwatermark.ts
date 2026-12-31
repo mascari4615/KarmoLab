@@ -96,7 +96,7 @@ import { encode } from './shared/image';
             <div class="tool-actions tight">
               <button class="btn btn-primary" id="pwRun">${esc(t('pdfwatermark.btn.run'))}</button>
             </div>
-            <div class="tool-status" id="pwStatus">${esc(t('pdfwatermark.status.idle'))}</div>
+            <div class="tool-status" id="pwStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

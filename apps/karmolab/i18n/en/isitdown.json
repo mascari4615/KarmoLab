@@ -2,7 +2,6 @@
   "isitdown.tab": "Check",
   "isitdown.label.url": "The address that is not working",
   "isitdown.btn.run": "Check now",
-  "isitdown.status.idle": "It measures your site and three always-up sites at the same time",
   "isitdown.status.badUrl": "That does not look like an address. e.g. example.com",
   "isitdown.status.working": "Measuring {host} and the controls...",
   "isitdown.verdict.up": "{host} answers right now. It is up",

@@ -43,7 +43,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
               </div>
             </div>
             <div class="field-group">
-              <label class="field-label" id="vaLabel">${esc(t('vat.label.supply'))}</label>
+              <label class="field-label" id="vaLabel" title="${esc(t('vat.status.idle'))}">${esc(t('vat.label.supply'))}</label>
               <input type="number" id="vaAmount" aria-label="${esc(t('vat.label.supply'))}" value="1000000" step="1000" min="0">
             </div>
             <div class="field-group">
@@ -63,7 +63,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
                 <button type="button" class="tool-chip" data-round="round">${esc(t('vat.round.half'))}</button>
               </div>
             </div>
-            <div class="tool-status" id="vaStatus">${esc(t('vat.status.idle'))}</div>
+            <div class="tool-status" id="vaStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

@@ -256,7 +256,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         stats.innerHTML =
           statCell(t('codeshot.stat.lines', undefined, '줄'), String(lines.length), true) +
           statCell(t('codeshot.stat.size', undefined, '그림 크기'), `${L.width}×${L.height}`);
-        say(t('codeshot.status.ready', undefined, '다 그렸습니다'), 'ok');
+        say('');
       } finally {
         busy = false;
         if (again) {

@@ -12,6 +12,5 @@
   "life.t11": "음성 녹음",
   "life.t12": "Whisper-large-v3 (~3.1 GB RAM). 활성 시 백그라운드 모델 로드.",
   "life.t13": "[life] voice toggle 실패",
-  "life.t14": "Tauri 앱에서만 동작합니다. 설정은 세션 간 유지됩니다.",
   "life.t17": "기능 설정"
 }

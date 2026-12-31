@@ -1036,7 +1036,6 @@ const Gemini = (() => {
                 <div id="${idPrefix}ApiProfileList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
                 <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
                     <button type="button" class="btn btn-ghost" id="${idPrefix}ApiAdd" style="font-size:var(--font-size-xs);padding:4px 10px;">${esc(t('gemini.btn.idPrefixApiAdd'))}</button>
-                    <span style="font-size:var(--font-size-2xs);color:var(--text-tertiary);">${esc(t('gemini.t03'))}</span>
                 </div>
                 <div style="font-size:var(--font-size-2xs);margin-top:4px;color:var(--text-tertiary);">
                     ${esc(t('gemini.t04'))} <a href="${DOC_URL_AI_STUDIO_API_KEY}" target="_blank" rel="noopener" style="color:var(--accent-ink);">${esc(t('gemini.t05'))}</a>
@@ -1046,10 +1045,7 @@ const Gemini = (() => {
                 </div>
             </div>
             <div class="field-group">
-                <label class="field-label">${esc(t('gemini.t07'))}</label>
-                <p style="font-size:var(--font-size-2xs);color:var(--text-tertiary);margin:0 0 8px 0;">
-                    ${esc(t('gemini.t08'))} <strong>${esc(t('gemini.t09'))}</strong>${esc(t('gemini.t10'))} <code>AIza</code>${esc(t('gemini.t11'))}
-                </p>
+                <label class="field-label" title="${esc(t('gemini.t14'))}">${esc(t('gemini.t07'))}</label>
                 <div id="${idPrefix}VertexKeyRow" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:8px;">
                     <span id="${idPrefix}VertexKeyStatus" style="font-size:var(--font-size-2xs);flex:1;min-width:120px;"></span>
                     <button type="button" class="btn btn-ghost" id="${idPrefix}VertexKeyEdit" style="font-size:var(--font-size-2xs);padding:3px 10px;">${esc(t('gemini.btn.idPrefixVertexKeyEdit'))}</button>
@@ -1068,9 +1064,6 @@ const Gemini = (() => {
                         <input type="text" id="${idPrefix}VertexLocation" class="settings-control" style="width:100%;box-sizing:border-box;" placeholder="${DEFAULT_VERTEX_LOCATION}" autocomplete="off">
                     </div>
                 </div>
-                <p style="font-size:var(--font-size-2xs);color:var(--text-tertiary);margin:8px 0 0 0;line-height:1.4;">
-                    ${esc(t('gemini.t14'))}
-                </p>
             </div>`;
         return {
             html,

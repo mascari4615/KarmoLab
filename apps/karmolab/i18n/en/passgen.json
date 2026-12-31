@@ -33,7 +33,6 @@
   "passgen.stat.charKinds": "Character types used",
   "passgen.stat.charKindsValue": "{n}",
   "passgen.status.madeWords": "Built from pronounceable chunks. Easy to remember and still strong. Nothing is sent anywhere.",
-  "passgen.status.made": "Done. Click to copy. This value is never sent anywhere.",
   "passgen.time.eons": "{n} hundred million years",
   "passgen.check.tab": "Check one",
   "passgen.check.label": "Password to check",

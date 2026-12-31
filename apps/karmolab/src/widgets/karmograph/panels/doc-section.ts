@@ -98,8 +98,7 @@ export function docFieldHtml(ctx: PanelCtx, node: DocHolder, skin: DocFieldSkin 
         ? `<button class="btn btn-ghost" data-km="${skin.key}-unlink">${esc(t('karmograph.embedded.msg'))}</button>`
         : `<button class="btn btn-ghost" data-km="${skin.key}-share">${esc(t('karmograph.embedded.msg2'))}</button>`}
       ${embedded.length === 0 ? '' : `<div class="km-field">
-        <label>${esc(t('karmograph.embedded.msg3'))}</label>
-        <div class="km-hint">${t('karmograph.docShared', { em: `<b>${esc(t('karmograph.embedded.msg4'))}</b>` })}</div>
+        <label title="${ctx.esc(t('karmograph.docShared', { em: t('karmograph.embedded.msg4') }))}">${esc(t('karmograph.embedded.msg3'))}</label>
         ${embedded.map((n) => `<div>
           <div class="km-link-row"><span class="km-link-name">${esc(n.title || t('karmograph.noteLabel'))}</span>
             <span class="km-group-count">${t('karmograph.count.places', { n: String(noteUsers(spec, n.id)) })}</span></div>

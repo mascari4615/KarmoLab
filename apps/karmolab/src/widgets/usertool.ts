@@ -188,7 +188,6 @@ import { onAccountSettled } from '../lib/account-ready';
 
         container.innerHTML = `
             <div class="ut-wrap">
-                <p class="ut-lead">${esc(t('usertool.t10'))} <b>${esc(t('usertool.t11'))}</b>${esc(t('usertool.t12'))}</p>
                 <p class="ut-warn">${esc(t('usertool.t13'))} <b>${esc(t('usertool.t14'))}</b> ${esc(t('usertool.t15'))} <b>${esc(t('usertool.t16'))}</b>${esc(t('usertool.t17'))}</p>
 
                 <div class="user-section">
@@ -205,8 +204,7 @@ import { onAccountSettled } from '../lib/account-ready';
                            <div class="ut-make">
                                <input type="text" data-title placeholder="${esc(t('usertool.t01'))}" maxlength="32">
                                <textarea data-source placeholder="${esc(t('usertool.t02'))}"></textarea>
-                               <div><button type="button" class="ut-btn ut-btn-go" data-save>${esc(t('usertool.t18'))}</button>
-                                   <span class="ut-meta">${esc(t('usertool.t19'))}</span></div>
+                               <div><button type="button" class="ut-btn ut-btn-go" data-save title="${esc(t('usertool.t19'))}">${esc(t('usertool.t18'))}</button></div>
                            </div>`
                         : t('usertool.t33')}
                 </div>

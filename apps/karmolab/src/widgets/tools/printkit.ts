@@ -45,7 +45,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
         <div>
-          <label class="field-label" for="prKind">${esc(t('printkit.label.kind'))}</label>
+          <label class="field-label" for="prKind" title="${esc(t('printkit.note.margin'))}">${esc(t('printkit.label.kind'))}</label>
           <select id="prKind" name="kind" aria-label="${esc(t('printkit.label.kind'))}">
             <option value="grid">${esc(t('printkit.kind.grid'))}</option>
             <option value="dots">${esc(t('printkit.kind.dots'))}</option>
@@ -85,7 +85,6 @@ import { t, loadNamespace } from '../../lib/i18n';
       </div>
       <div id="prPreview" style="overflow:auto; background:var(--bg-tertiary); border-radius:var(--radius-xl); padding:10px;"></div>
       <div class="tool-status" id="prStatus">${esc(t('printkit.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('printkit.note.margin'))}</p>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -137,7 +136,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       }
       parts.push('</svg>');
       $<HTMLElement>('#prPreview').innerHTML = parts.join('');
-      status.textContent = t('printkit.status.ok', { w: Math.round(sheet.widthMm), h: Math.round(sheet.heightMm) });
+      status.textContent = '';
     }
 
     container.querySelectorAll('select, input').forEach((el) => el.addEventListener('input', render));

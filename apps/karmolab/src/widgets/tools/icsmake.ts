@@ -241,9 +241,9 @@ import { download } from './shared/image';
                 `<div class="tool-list-row"><span class="tool-list-key">${esc(
                   t('icsmake.row.inFile')
                 )}</span><span class="tool-list-val">${esc(
-                  t('icsmake.row.inFileNote', { stamp: toUtcStamp(start) })
+                  toUtcStamp(start)
                 )}</span></div>`;
-            say(t('icsmake.status.ready'), 'ok');
+            say('');
             Toolbox.trackUse?.('ics');
           }
 

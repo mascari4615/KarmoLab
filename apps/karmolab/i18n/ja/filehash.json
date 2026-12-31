@@ -1,7 +1,6 @@
 {
   "filehash.drop": "ファイルをドラッグするか、押して選んでください",
-  "filehash.label.expect": "配布元が書いていた値。貼り付けると自動で照合します",
-  "filehash.status.idle": "ファイルはブラウザの中だけで読みます。",
+  "filehash.label.expect": "配布元が書いていた値",
   "filehash.stat.digest": "検査値",
   "filehash.copy.done": "検査値をコピーしました",
   "filehash.say.done": "計算完了",

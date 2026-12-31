@@ -21,7 +21,6 @@
   "printkit.weekday.fri": "금",
   "printkit.weekday.sat": "토",
   "printkit.status.idle": "무슨 종이가 필요한지 고르세요",
-  "printkit.status.ok": "{w}×{h} mm 로 그렸습니다",
   "printkit.status.making": "PDF 만드는 중...",
   "printkit.status.saved": "PDF 로 저장했습니다",
   "printkit.err.pdfLib": "PDF 도구를 못 불러왔습니다",

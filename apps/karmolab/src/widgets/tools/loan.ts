@@ -89,7 +89,7 @@ import { download } from './shared/image';
               </div>
             </div>
             <div class="tool-list" id="loTable"></div>
-            <div class="tool-status" role="status" aria-live="polite" id="loStatus">${esc(t('loan.status.idle'))}</div>
+            <div class="tool-status" role="status" aria-live="polite" id="loStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -177,8 +177,7 @@ import { download } from './shared/image';
                     months: monthsSaved,
                     saved: money(savedInterest)
                   })
-                : '') +
-              t('loan.status.note');
+                : '');
             renderedInput = inputKey;
             Toolbox.trackUse?.(type);
           }

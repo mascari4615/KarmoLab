@@ -35,7 +35,6 @@
   "lotto.warn.parity": "奇偶の条件に合う組み合わせが見つからず、一部は条件なしで引きました。",
   "lotto.copy.done": "番号をコピーしました",
   "lotto.value.game": "{n}ゲーム",
-  "lotto.say.done": "{n}ゲーム抽選しました, 落ちている間にどこかを押すと演出を飛ばせます。",
   "lotto.rank.1": "1等",
   "lotto.rank.2": "2等",
   "lotto.rank.3": "3等",

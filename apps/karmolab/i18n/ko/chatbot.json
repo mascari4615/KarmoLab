@@ -23,8 +23,6 @@
   "chatbot.t07": "모델",
   "chatbot.opt.studio": "Google AI Studio (프로필 API 키)",
   "chatbot.opt.vertex": "Vertex AI (Cloud 키 + GCP 프로젝트)",
-  "chatbot.t08": "Vertex는 사용자 설정의 Vertex 키, 프로젝트 ID, 리전(",
-  "chatbot.t09": ")을 씁니다. 웹 검색은 Studio 전용입니다.",
   "chatbot.t10": "대화 옵션",
   "chatbot.t11": "웹 검색",
   "chatbot.t12": "메모리",

@@ -119,8 +119,12 @@ for (const [code, page] of PAGES) {
    * 같은 단이 있어 빨개졌지만, 여기는 <b>0이 곧 합격</b>이라 영영 안 들킨다.
    * 그래서 잰 것이 있는지부터 본다. 없으면 초록, 빨강 어느 쪽으로도 적지 않는다. */
   const bodyLen = await tab.evaluate(() => (document.body?.innerText || '').trim().length);
-  if (!res || res.status() !== 200 || bodyLen < 200 || !booted) {
-    console.error(`[shell-i18n] CANNOT-RUN: ${page} 를 못 열었다 (http ${res && res.status()}, 글 ${bodyLen}자, 셸 ${booted ? '켜짐' : '안 켜짐'}).`);
+  /* 글자 수만으로는 못 가름. 화면의 글을 줄이면 멀쩡한 첫 화면도 200자 아래 (2026-12-31).
+     404 와 빈 화면에 없는 것, 글이 있는 단추와 링크의 수를 같이 봄 */
+  const controls = await tab.evaluate(() => [...document.querySelectorAll('button, a')]
+    .filter((e) => e.getClientRects().length && e.innerText.trim()).length);
+  if (!res || res.status() !== 200 || bodyLen < 100 || controls < 8 || !booted) {
+    console.error(`[shell-i18n] CANNOT-RUN: ${page} 를 못 열었다 (http ${res && res.status()}, 글 ${bodyLen}자, 누를 것 ${controls}개, 셸 ${booted ? '켜짐' : '안 켜짐'}).`);
     console.error('  이건 한글이 안 샌다가 아니라 **아무것도 안 봤다**는 뜻이다. 통과로 안 센다.');
     process.exit(2);
   }

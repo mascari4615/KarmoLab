@@ -192,7 +192,7 @@ const esc = (v: unknown): string =>
                 <div class="il-lib-empty" id="ilEmpty" style="display:none">
                     <div class="il-lib-empty-icon">🖼️</div>
                     <div class="il-lib-empty-text">${esc(t('imagelib.t01'))}</div>
-                    <div class="il-lib-empty-sub">${esc(t('imagelib.t02'))}</div>
+                    <div class="il-lib-empty-sub"></div>
                 </div>
             </div>
             <div id="ilDetailView" style="display:none">

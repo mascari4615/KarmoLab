@@ -76,7 +76,7 @@ import { spec as imagePdfCoreSpec } from '../../core/img2pdf';
               <button class="btn btn-primary" id="i2Run">${esc(t('img2pdf.btn.run'))}</button>
               <button class="btn btn-ghost" id="i2Clear">${esc(t('img2pdf.btn.clear'))}</button>
             </div>
-            <div class="tool-status" id="i2Status">${esc(t('img2pdf.status.idle'))}</div>
+            <div class="tool-status" id="i2Status"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

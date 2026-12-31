@@ -20,7 +20,6 @@
   "workdays.error.endBeforeStart": "終了日が開始日より前です。",
   "workdays.out.business": "営業日 {n}日",
   "workdays.list.none": "外した日はありません。",
-  "workdays.status.listed": "休みの日は下にすべて書き出しました。確かめてください。",
   "workdays.week.0": "日",
   "workdays.week.1": "月",
   "workdays.week.2": "火",

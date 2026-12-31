@@ -21,7 +21,6 @@
   "pick.value.nth": "#{n}",
   "pick.value.no": "{n}",
   "pick.value.teamOf": "Team {n} ({size})",
-  "pick.say.picked": "Picked {n} out of {total}.",
   "pick.say.teamed": "Split {total} people into {n} teams (sizes differ by at most 1).",
   "pick.say.ordered": "Put {total} people in order."
 }

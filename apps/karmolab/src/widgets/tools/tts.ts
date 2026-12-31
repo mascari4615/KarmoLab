@@ -44,7 +44,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     Mdd.linePreset('tool_run', { msg: t('tts.mdd') });
     container.innerHTML = `
       <div class="field-group">
-        <label class="field-label" for="ttText">${esc(t('tts.label.text'))}</label>
+        <label class="field-label" for="ttText" title="${esc(t('tts.note.noSave'))}">${esc(t('tts.label.text'))}</label>
         <textarea id="ttText" name="text" aria-label="${esc(t('tts.label.text'))}" class="mono-input" style="min-height:160px;"></textarea>
       </div>
       <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
@@ -68,7 +68,6 @@ import { t, loadNamespace } from '../../lib/i18n';
       </div>
       <div id="ttLines" class="tool-list" style="max-height:260px; overflow:auto;"></div>
       <div class="tool-status" id="ttStatus">${esc(t('tts.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('tts.note.noSave'))}</p>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

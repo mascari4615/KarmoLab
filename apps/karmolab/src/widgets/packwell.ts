@@ -100,9 +100,6 @@ interface WellPack {
 
             root.innerHTML =
               `<div style="max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px;">` +
-              `<p style="margin:0;color:var(--text-secondary);font-size:var(--font-size-sm);line-height:1.7;">` +
-              t('packwell.intro', { mine: `<b>${esc(t('packwell.t01'))}</b>`, same: `<b>${esc(t('packwell.t02'))}</b>` }) +
-              `</p>` +
               `<div id="pwList" style="display:grid;gap:12px;"></div>` +
               `<div id="pwView"></div></div>`;
 
@@ -260,9 +257,6 @@ interface WellPack {
                 `<div id="pwMovers" hidden></div>` +
                 `<div id="pwAct" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">` +
                 `<button class="btn btn-primary" id="pwTake">${already ? t('packwell.t31') : t('packwell.btn.pwLibTake')}</button>` +
-                (already
-                  ? `<span style="font-size:var(--font-size-xs);color:var(--text-tertiary);">${esc(t('packwell.t12'))}</span>`
-                  : '') +
                 `</div></div>`;
 
               (view.querySelector('#pwTake') as HTMLButtonElement).addEventListener('click', () => take(pack, already ?? null));
@@ -362,8 +356,7 @@ interface WellPack {
                 `<a class="btn btn-ghost" href="${appHash('packs')}">${esc(t('packwell.t17'))}</a>`,
               ].filter(Boolean);
               act.innerHTML =
-                links.join('') +
-                `<span style="width:100%;font-size:var(--font-size-xs);color:var(--text-tertiary);">${esc(t('packwell.t18'))}</span>`;
+                links.join('');
             }
         });
         },
@@ -440,8 +433,6 @@ interface WellPack {
             root.innerHTML =
               `<div style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px;">` +
               `<p style="margin:0;color:var(--text-secondary);font-size:var(--font-size-sm);line-height:1.7;">` +
-              t('packwell.libIntro') +
-              `<br>` +
               t('packwell.libNeedPublic', { public: `<b>${esc(t('packwell.t21'))}</b>` }) +
               `</p>` +
               `<div style="display:flex;gap:8px;flex-wrap:wrap;">` +

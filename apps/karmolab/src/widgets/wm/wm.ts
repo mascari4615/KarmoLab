@@ -233,7 +233,6 @@ interface WorldBook {
       .join('');
 
     return `
-      <p class="wb-lead">${esc(t('wm.t02'))}</p>
       <div class="wm-places">${cards}</div>
       ${rooms
         ? `<section class="wm-in-block">
@@ -330,7 +329,6 @@ interface WorldBook {
     const left = st.slots - st.used.length;
 
     return `
-      <p class="wb-lead">${esc(t('wm.t06'))}</p>
       <section class="wm-day">
         <header class="wm-day-head">
           <span class="wm-day-n">${st.day}일째</span>
@@ -413,7 +411,6 @@ interface WorldBook {
       : '';
     const write = `${tabs}<p class="wm-talk-write">
         <a class="btn btn-primary" href="${appHash('community')}">${esc(t('wm.t15'))}</a>
-        <span class="wb-source">${esc(t('wm.t16'))}</span>
       </p>`;
     if (posts.length === 0) {
       return `${write}<p class="wb-empty">${esc(t('wm.t17'))}</p>`;
@@ -530,8 +527,7 @@ interface WorldBook {
             </button>`
           )
           .join('')}</div>
-      </section>
-      <p class="wb-source">문서 ${loaded.counts.docs}건, 개발 노트(<code>memo/wm/design</code>${esc(t('wm.t29'))}</p>`;
+      </section>`;
   }
 
   /* ── 이 페이지 자체 ───────────────────────────────────────────────────────────────────

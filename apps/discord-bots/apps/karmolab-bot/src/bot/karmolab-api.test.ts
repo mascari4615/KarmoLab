@@ -104,6 +104,8 @@ describe('계정 API. HTTP', () => {
   it.each([
     'https://blog.mascari4615.com',
     'https://lab.mascari4615.com',
+    'https://toys.mascari4615.com',
+    'https://arcade.mascari4615.com',
     'http://127.0.0.1:8813',
     'http://localhost:8820',
   ])('아는 출처의 계정과 표 목록 쿠키 허용 (%s)', async (origin) => {

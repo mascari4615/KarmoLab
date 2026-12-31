@@ -1,7 +1,6 @@
 {
   "bizno.tab": "Check",
-  "bizno.label.number": "Number. Hyphens optional",
-  "bizno.status.idle": "A valid checksum does not mean the number is registered. That needs a lookup at Korea's National Tax Service.",
+  "bizno.label.number": "Number",
   "bizno.status.bizOk": "The format checks out. Whether it is actually registered needs a National Tax Service lookup.",
   "bizno.status.bizBad": "The last digit does not match the checksum. Most likely a typo.",
   "bizno.status.corpOk": "The format checks out.",

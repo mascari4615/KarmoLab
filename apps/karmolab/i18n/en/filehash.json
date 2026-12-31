@@ -1,7 +1,6 @@
 {
   "filehash.drop": "Drop a file here or click to choose one",
-  "filehash.label.expect": "The value the publisher listed. Paste it and it gets checked automatically",
-  "filehash.status.idle": "The file is only read inside your browser.",
+  "filehash.label.expect": "The value the publisher listed",
   "filehash.stat.digest": "Checksum",
   "filehash.copy.done": "Checksum copied",
   "filehash.say.done": "Done",

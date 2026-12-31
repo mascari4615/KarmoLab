@@ -47,11 +47,10 @@ import { chooseOpt } from './arcade/setups';
 
           if (typeof Mdd !== 'undefined') Mdd.linePreset?.('tool_run', { msg: t('packs.t17') });
           container.innerHTML = `
-            <p class="pk-lead">${esc(t('packs.t01'))}</p>
             <section class="pk-card">
               <div class="tool-grid-2">
                 <div class="field-group">
-                  <label class="field-label" for="pkTitle">${esc(t('packs.label.pkTitle'))}</label>
+                  <label class="field-label" for="pkTitle" title="${esc(t('packs.t01'))}">${esc(t('packs.label.pkTitle'))}</label>
                   <input type="text" id="pkTitle" placeholder="${esc(t('packs.ph.pkTitle'))}">
                 </div>
                 <div class="field-group">

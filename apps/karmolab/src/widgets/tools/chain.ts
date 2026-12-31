@@ -116,12 +116,8 @@ import { t, loadNamespace } from '../../lib/i18n';
 
           container.innerHTML = `
             <div class="tool-block">
-              <label class="tool-label" for="chSteps">${esc(t('chain.label.chSteps'))}</label>
+              <label class="tool-label" for="chSteps" title="&quot;$1&quot; ${esc(t('chain.t01'))} &quot;a{{1}}b&quot; = 글 안에 끼우기, 최대 ${MAX_STEPS}단계">${esc(t('chain.label.chSteps'))}</label>
               <textarea id="chSteps" class="tool-input" rows="10" spellcheck="false"></textarea>
-              <p class="tool-hint">
-                <code>"$1"</code> ${esc(t('chain.t01'))} <code>"a{{1}}b"</code> = 글 안에 끼우기 , 
-                최대 ${MAX_STEPS}단계
-              </p>
               <div class="tool-actions">
                 <button id="chRun" class="btn btn-primary" type="button">${esc(t('chain.btn.chRun'))}</button>
                 <button id="chExample" class="btn" type="button">${esc(t('chain.btn.chExample'))}</button>
@@ -187,7 +183,7 @@ import { t, loadNamespace } from '../../lib/i18n';
           const call = readInvocation(chainSpec);
           if (call === null) {
             steps.value = example();
-            say(t('chain.say.08'));
+            say('');
             return;
           }
           if (call.error !== undefined) {

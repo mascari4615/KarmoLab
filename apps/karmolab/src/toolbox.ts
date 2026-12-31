@@ -1603,7 +1603,7 @@ const Toolbox = (() => {
                     btn.className = 'sidebar-tab' + (on ? ' active' : '');
                     btn.setAttribute('role', 'tab');
                     btn.setAttribute('aria-selected', String(on));
-                    btn.title = t.label;
+                    btn.title = t.tools.length ? t.label : (t.empty || t.label);   /* 비었을 때의 안내는 올렸을 때만 */
                     btn.innerHTML = '<svg class="sidebar-tab-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" '
                         + 'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t.icon + '</svg>'
                         + '<span class="sidebar-tab-label">' + t.label + '</span>';
@@ -1644,10 +1644,6 @@ const Toolbox = (() => {
                 const nowTool = (currentPageId !== 'home' && !cur.tools.some(t => t.id === currentPageId))
                     ? tools.find(t => t.id === currentPageId) : null;
                 if (nowTool) {
-                    const nowHead = document.createElement('div');
-                    nowHead.className = 'sidebar-list-head sidebar-now-head';
-                    nowHead.innerHTML = '<span class="sidebar-list-label">// ' + text2('shell.nav.now', '지금') + '</span>';
-                    sidebarNavEl.appendChild(nowHead);
                     const nowList = document.createElement('div');
                     nowList.className = 'sidebar-list sidebar-now';
                     addNavItem(nowList, nowTool);
@@ -1655,27 +1651,13 @@ const Toolbox = (() => {
                     appendSubItems(nowList, nowTool.id);
                     sidebarNavEl.appendChild(nowList);
                 }
-                const head = document.createElement('div');
-                head.className = 'sidebar-list-head';
-                head.innerHTML = '<span class="sidebar-list-label">// ' + cur.label + '</span><span class="sidebar-list-count">/ ' + cur.tools.length + '</span>';
-                sidebarNavEl.appendChild(head);
                 const list = document.createElement('div');
                 list.className = 'sidebar-list';
                 if (cur.tools.length) {
-                    cur.tools.forEach((tool, i) => {
+                    cur.tools.forEach((tool) => {
                         addNavItem(list, tool);
-                        /* 오른쪽 번호. 시안 Z1 의 21, 22, ... 자리. 갈래 안 순번 */
-                        const num = document.createElement('span');
-                        num.className = 'nav-item-num';
-                        num.textContent = String(i + 1).padStart(2, '0');
-                        list.lastElementChild.appendChild(num);
                         if (tool.id === currentPageId) appendSubItems(list, tool.id);
                     });
-                } else {
-                    const note = document.createElement('p');
-                    note.className = 'header-nav-section-empty';
-                    note.textContent = cur.empty;
-                    list.appendChild(note);
                 }
                 sidebarNavEl.appendChild(list);
                 const active = list.querySelector('.nav-item[data-page="' + currentPageId + '"]');
@@ -2422,6 +2404,11 @@ const Toolbox = (() => {
             const where = verdict?.where || p.default;
             const label = p.labels?.[where];
             if (!label) return;
+            const name = document.querySelector('.tool-page.active .tool-page-hero-title') as HTMLElement | null;
+            if (name && !name.dataset.privacy) {
+                name.dataset.privacy = where;
+                name.title = [name.title, label + '. ' + (verdict?.sends || p.notes?.[where] || '')].filter(Boolean).join('\n');
+            }
             /* 셸이 다른 도구로 넘어간 뒤에 답이 오면 엉뚱한 자리에 붙는다. 지금 화면인지 다시 본다. */
             const nowHost = document.getElementById('breadcrumb');
             if (!nowHost || nowHost !== host) return;
@@ -2552,22 +2539,14 @@ const Toolbox = (() => {
                사람 눈에 undefined지금까지 44번 열렸어요로 떴다. 바로 아랫줄 `desc` 는
                이미 없으면 빼는데 제목만 안 그랬다. 짝이 안 맞았다.
                (그 장이 왜 제목을 잃었는지는 KL-342 가 따로 본다. 여기서는 <b>사람 눈에 안 보이게</b> 한다.) */
-            /* 제목 블록 짜임 (시안 Z1, change.karmolab-shell-redesign): 큰 번호 | 라벨 줄 + 제목 + 설명 | 별
-               번호는 갈래 안 순번(옆줄 번호와 같은 수). 라벨은 `// 갈래 / 번호`. 클래식 스킨은 번호와 라벨을 CSS 로 숨김 */
-            const cat = CATEGORIES.find(c => c.id === tool.category);
-            const peers = tools.filter(t => t.category === tool.category && !t.hidden)
-                .sort((a, b) => String(a.title || a.id).localeCompare(String(b.title || b.id), 'ko'));
-            const no = Math.max(0, peers.findIndex(t => t.id === tool.id)) + 1;
+            /* 제목 블록 짜임 (시안 Z1, change.karmolab-shell-redesign): 제목 | 별
+               이름만. 설명과 내 것이 어디로 가는지 (markPrivacy) 는 이름에 올렸을 때 (사용자 2026-12-31: 부제 금지) */
             hero.innerHTML =
-                `<div class="tool-page-hero-no" aria-hidden="true">${String(no).padStart(2, '0')}</div>` +
                 `<div class="tool-page-hero-main">` +
-                `<p class="tool-page-hero-label" aria-hidden="true">// ${cat ? escapeHtml(cat.label) : ''} / ${String(no).padStart(2, '0')}</p>` +
-                (tool.title ? `<h1 class="tool-page-hero-title">${tool.title}</h1>` : '') +
-                (tool.desc ? `<p class="tool-page-hero-desc">${tool.desc}</p>` : '') +
+                (tool.title ? `<h1 class="tool-page-hero-title" title="${escapeHtml(String(tool.desc || '').replace(/<[^>]+>/g, ''))}">${tool.title}</h1>` : '') +
                 `<p class="tool-page-hero-count" data-count-for="${escapeHtml(tool.id)}"></p>` +
                 `</div>` +
-                `<div class="tool-page-hero-actions"></div>` +
-                `<div class="tool-page-hero-rule" aria-hidden="true"></div>`;
+                `<div class="tool-page-hero-actions"></div>`;
             div.appendChild(hero);
             fillToolCount(hero.querySelector('[data-count-for]'), tool.id);
             mountPinStar(hero.querySelector('.tool-page-hero-actions') || hero, tool.id);

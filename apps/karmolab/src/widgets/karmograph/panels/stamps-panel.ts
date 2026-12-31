@@ -15,8 +15,7 @@ export function renderStampsPanel(ctx: PanelCtx): void {
   const list = loadStamps().sort((a, b) => b.at - a.at);
 
   side.innerHTML = `
-    <h4>${esc(t('karmograph.list.msg12'))}</h4>
-    <div class="km-hint">${t('karmograph.stampsWhat', { em: `<b>${esc(t('karmograph.list.msg13'))}</b>` })}</div>
+    <h4 title="${esc(t('karmograph.stampsWhat', { em: t('karmograph.list.msg13') }))}">${esc(t('karmograph.list.msg12'))}</h4>
     ${list.length === 0
       ? t('karmograph.list.msg14')
       : list.map((st) => `<div class="km-link-row">

@@ -61,7 +61,7 @@ import { download } from './shared/image';
         </div>
       </div>
 
-      <div class="tool-status" id="pmStatus">${esc(t('papermap.status.idle', undefined, '논문을 찾아 보세요'))}</div>
+      <div class="tool-status" id="pmStatus"></div>
     `;
 
     injectStyles();

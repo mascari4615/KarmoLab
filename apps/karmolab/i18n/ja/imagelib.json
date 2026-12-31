@@ -4,7 +4,6 @@
   "imagelib.btn.ilLightboxClose": "閉じる",
   "imagelib.btn.ilClearBtn": "🗑️ すべて削除",
   "imagelib.t01": "まだ生成された画像がありません",
-  "imagelib.t02": "画像生成で作ってみてください",
   "imagelib.btn.ilBackBtn": "← 戻る",
   "imagelib.t03": "📝 プロンプト",
   "imagelib.t04": "ダウンロード開始",

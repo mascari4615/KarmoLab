@@ -122,7 +122,7 @@ import { encode } from './shared/image';
               <button class="btn btn-primary" id="pnRun" disabled>${esc(t('pdfpagenum.btn.run'))}</button>
             </div>
 
-            <div class="tool-status" id="pnStatus">${esc(t('pdfpagenum.status.idle'))}</div>
+            <div class="tool-status" id="pnStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

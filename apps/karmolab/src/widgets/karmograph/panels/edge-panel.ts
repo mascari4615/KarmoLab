@@ -35,8 +35,7 @@ export function renderEdgePanel(ctx: PanelCtx): void {
     </div>
     ${docFieldHtml(ctx, edge, edgeDocSkin())}
     <div class="km-field">
-      <label>${esc(t('karmograph.nameOf.msg4'))}</label>
-      <div class="km-hint">${t('karmograph.edgeBothViews', { em: `<b>${esc(t('karmograph.nameOf.msg5'))}</b>` })}</div>
+      <label title="${esc(t('karmograph.edgeBothViews', { em: t('karmograph.nameOf.msg5') }))}">${esc(t('karmograph.nameOf.msg4'))}</label>
       <input type="text" data-km="ed-view-from" value="${esc(edge.viewFrom ?? '')}"
         placeholder="${esc(t('karmograph.edgeView.ph', { a: nameOf(edge.from), b: nameOf(edge.to) }))}" />
       <input type="text" data-km="ed-view-to" value="${esc(edge.viewTo ?? '')}"
@@ -51,8 +50,7 @@ export function renderEdgePanel(ctx: PanelCtx): void {
       const nowName = times.find((x) => x.id === nowId)?.name ?? '';
       const face = edge.at?.[nowId] ?? {};
       return `<div class="km-field">
-        <label>${esc(t('karmograph.face.head', { name: nowName }))}</label>
-        <div class="km-hint">${esc(t('karmograph.face.hint'))}</div>
+        <label title="${esc(t('karmograph.face.hint'))}">${esc(t('karmograph.face.head', { name: nowName }))}</label>
         <input type="text" data-km="ed-face-label" value="${esc(face.label ?? '')}"
           placeholder="${esc(edge.label ?? '')}" />
         <select data-km="ed-face-kind">

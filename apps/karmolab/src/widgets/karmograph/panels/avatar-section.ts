@@ -12,7 +12,7 @@ export function avatarFieldHtml(ctx: PanelCtx, node: GraphNode): string {
   const esc = ctx.esc;
   return `
     <div class="km-field">
-      <label>${esc(t('karmograph.esc.msg'))}</label>
+      <label title="${esc(t('karmograph.esc.msg2'))}">${esc(t('karmograph.esc.msg'))}</label>
       <div class="km-avatar-row">
         <input type="text" data-km="edit-emoji" maxlength="4" placeholder="😀"
           value="${esc(node.avatar?.kind === 'emoji' ? node.avatar.value : '')}" />
@@ -21,7 +21,6 @@ export function avatarFieldHtml(ctx: PanelCtx, node: GraphNode): string {
         <button class="btn btn-ghost" data-km="edit-img" title="${esc(t('karmograph.editImg.title'))}">🖼</button>
         <button class="btn btn-ghost" data-km="edit-noface" title="${esc(t('karmograph.editNoface.title'))}">✕</button>
       </div>
-      <div class="km-hint">${esc(t('karmograph.esc.msg2'))}</div>
     </div>`;
 }
 

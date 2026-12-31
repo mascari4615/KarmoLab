@@ -12,7 +12,6 @@
   "pdfwatermark.angle.flat": "横",
   "pdfwatermark.angle.upright": "縦",
   "pdfwatermark.btn.run": "透かしを入れてダウンロード",
-  "pdfwatermark.status.idle": "ファイルはブラウザの中だけで扱われます。文書は送りません。",
   "pdfwatermark.err.canvas": "canvas がありません",
   "pdfwatermark.err.draw": "描画に失敗しました",
   "pdfwatermark.say.loadingLib": "PDF の処理系を読み込んでいます...",

@@ -3,7 +3,6 @@
   "askpapers.label.q": "論文に聞きたいこと",
   "askpapers.placeholder": "注意機構は翻訳の質を上げるか?",
   "askpapers.btn.run": "聞いてみる",
-  "askpapers.status.idle": "八本に聞いて、答えた分だけ見せます",
   "askpapers.say.needQ": "何を聞くか書いてください",
   "askpapers.say.asking": "{q}で論文を探しています...",
   "askpapers.say.none": "この問いでは論文が見つかりません。言葉を変えてみてください",

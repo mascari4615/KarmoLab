@@ -15,7 +15,6 @@
   "dutchpay.mustPay": "{n} 支払い",
   "dutchpay.even": "ちょうど",
   "dutchpay.nothingToDo": "やり取りは不要です",
-  "dutchpay.status.idle": "参加者と支払いを書いてください",
   "dutchpay.status.ok": "合計 {total}, 送金 {n} 回で完了",
   "dutchpay.status.badLink": "そのリンクを読めませんでした"
 }

@@ -236,7 +236,7 @@ import { HASH_H, HASH_W, dhash, hamming, luma, similarity, verdict } from '../..
             }).catch(() => say(t('comparepic.say.07'), 'error'));
           };
 
-          say(t('comparepic.say.09'));
+          say('');
                   });
         }
       }

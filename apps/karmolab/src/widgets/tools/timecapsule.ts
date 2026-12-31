@@ -88,7 +88,7 @@ import { toolPage } from '../../lib/site-base';
           container.innerHTML = `
             <div class="tc-make" id="tcMake" style="${loaded ? 'display:none;' : ''}">
               <div class="field-group">
-                <label class="field-label" for="tcText">${esc(t('timecapsule.label.letter', { max: MAX_LETTER }))}</label>
+                <label class="field-label" for="tcText" title="${esc(t('timecapsule.note'))}">${esc(t('timecapsule.label.letter', { max: MAX_LETTER }))}</label>
                 <textarea id="tcText" rows="7" maxlength="${MAX_LETTER}"
                   placeholder="${esc(t('timecapsule.ph.letter'))}"></textarea>
               </div>
@@ -120,12 +120,9 @@ import { toolPage } from '../../lib/site-base';
             <div class="tool-status" id="tcStatus">${
               loaded
                 ? esc(t('timecapsule.status.opening'))
-                : esc(t('timecapsule.status.idle'))
+                : ''
             }</div>
 
-            <div class="tc-note">
-              ${t('timecapsule.note')}
-            </div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

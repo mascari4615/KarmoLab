@@ -10,7 +10,6 @@
   "img2pdf.orient.landscape": "가로",
   "img2pdf.btn.run": "PDF 로 묶기",
   "img2pdf.btn.clear": "비우기",
-  "img2pdf.status.idle": "비율을 지킨 채 가운데 맞춰 넣습니다. 찌그러지지 않습니다.",
   "img2pdf.tab": "이미지 → PDF",
   "img2pdf.say.loadingLib": "PDF 처리기를 불러오는 중...",
   "img2pdf.err.lib": "PDF 처리기를 불러오지 못했습니다",

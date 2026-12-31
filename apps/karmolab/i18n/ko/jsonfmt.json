@@ -17,7 +17,6 @@
   "jsonfmt.mode.minify": "압축",
   "jsonfmt.mode.sort": "키 정렬",
   "jsonfmt.mode.escape": "문자열 이스케이프",
-  "jsonfmt.status.idle": "JSON 을 붙여넣으면 바로 정리됩니다.",
   "jsonfmt.status.empty": "입력이 비어 있어요.",
   "jsonfmt.status.valid": "유효한 JSON, {shape}, {note}, {n}자",
   "jsonfmt.status.syntax": "문법 오류. {msg}",

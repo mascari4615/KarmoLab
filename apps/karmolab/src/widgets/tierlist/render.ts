@@ -150,9 +150,6 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
                     <button class="btn btn-outline btn-accent" id="tl-fork-catalog">${esc(t('tierlist.btn.tlforkcatalog'))}</button>
                     <button class="btn btn-outline" id="tl-btn-export-json">JSON</button>
                 </div>
-                <p style="font-size:var(--font-size-2xs);color:var(--text-tertiary);margin:0 0 12px;line-height:1.45;">
-                    ${esc(t('tierlist.t04'))} <strong>${esc(t('tierlist.t05'))}</strong> ${esc(t('tierlist.t06'))} <strong>${esc(t('tierlist.btn.tlforkcatalog'))}</strong>${esc(t('tierlist.t07'))}
-                </p>
                 <div class="tl-pool" style="min-height:120px;">${grid}</div>
             </div>`;
 
@@ -445,10 +442,6 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
         </div>
         <div class="tl-list-section">
             <h3 class="tl-list-section-title">${esc(t('tierlist.t12'))}</h3>
-            <p class="tl-list-section-desc">
-                <strong>${esc(t('tierlist.t13'))}</strong>${esc(t('tierlist.t14'))} <strong>${esc(t('tierlist.t15'))}</strong>${esc(t('tierlist.t16'))} <code>apps/karmolab/data/tierlists/index.json</code>${esc(t('tierlist.t17'))}
-                <strong>${esc(t('tierlist.t18'))}</strong> ${esc(t('tierlist.t19'))} <strong>${esc(t('tierlist.t20'))}</strong>${esc(t('tierlist.t21'))}
-            </p>
             <div class="tl-embed-grids">
                 <h4 class="tl-list-subsection-title">${esc(t('tierlist.t13'))}</h4>
                 <div id="tl-grid-embed-catalog" class="tl-list-grid">${esc(t('tierlist.label.tlgridembedcatalog'))}</div>
@@ -460,7 +453,6 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
         </div>
         <div class="tl-list-section" style="margin-top:28px;">
             <h3 class="tl-list-section-title">${esc(t('tierlist.t22'))}</h3>
-            <p class="tl-list-section-desc">${esc(t('tierlist.t23'))}</p>
             <div id="tl-grid-instances" class="tl-list-grid">${esc(t('tierlist.label.tlgridembedcatalog'))}</div>
         </div>`;
 

@@ -327,7 +327,6 @@ import { intervalWhileVisible } from '../lib/tick';
 
         container.innerHTML = `
             <div class="flow-wrap">
-                <p class="flow-lead">${esc(t('flow.t08'))} <b>${esc(t('flow.t09'))}</b>${esc(t('flow.t10'))} <b>${esc(t('flow.t11'))}</b>${esc(t('flow.t12'))}</p>
 
                 <div class="user-section">
                     <h3>${esc(t('flow.t13'))}</h3>
@@ -345,8 +344,7 @@ import { intervalWhileVisible } from '../lib/tick';
                                </div>
                                <div class="flow-draft" data-draft><span class="flow-empty">${esc(t('flow.t16'))}</span></div>
                                <div class="flow-make-row">
-                                   <button type="button" class="flow-btn flow-btn-go" data-save>${esc(t('flow.t17'))}</button>
-                                   <span class="flow-empty">${esc(t('flow.t18'))}</span>
+                                   <button type="button" class="flow-btn flow-btn-go" data-save title="${esc(t('flow.t18'))}">${esc(t('flow.t17'))}</button>
                                </div>
                            </div>`
                         : t('flow.t29')}

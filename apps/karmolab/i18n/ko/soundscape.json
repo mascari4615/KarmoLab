@@ -5,7 +5,6 @@
   "soundscape.btn.on": "틀기",
   "soundscape.btn.off": "멈추기",
   "soundscape.btn.clear": "전부 0으로",
-  "soundscape.status.idle": "겹을 올리고 틀기를 누르세요",
   "soundscape.status.playing": "{n}겹이 울리고 있습니다",
   "soundscape.status.silent": "켜져 있지만 모든 겹이 0입니다",
   "soundscape.layer.drone": "낮은 울림",

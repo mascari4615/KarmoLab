@@ -20,7 +20,6 @@
   "my-ai.connection.gemini_consumers": "チャット・テキスト・画像機能で共有",
   "my-ai.connection.vertex_consumers": "Vertex のテキスト・画像機能で共有",
   "my-ai.connection.manage": "設定で API を管理",
-  "my-ai.t01": "サブスクごとの残量。可能ならライブで照会し、塞がれていれば最後に使ったときの値を出す。",
   "my-ai.t02": "再読み込み",
   "my-ai.t04": "読み込んだ直後",
   "my-ai.t10": "数値なし",

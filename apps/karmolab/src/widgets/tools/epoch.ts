@@ -40,7 +40,7 @@ import { t, loadNamespace, fmtDate, fmtRelative } from '../../lib/i18n';
   function draw(container: HTMLElement): void {
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label">${esc(t('epoch.label.stamp'))}</label>
+              <label class="field-label" title="${esc(t('epoch.label.stampTitle'))}">${esc(t('epoch.label.stamp'))}</label>
               <input type="text" id="epNum" spellcheck="false" placeholder="1750000000">
             </div>
             <div class="field-group">
@@ -103,7 +103,7 @@ import { t, loadNamespace, fmtDate, fmtRelative } from '../../lib/i18n';
             ms = Date.now();
             num.value = String(Math.floor(ms / 1000));
             date.value = toLocalInput(new Date(ms));
-            render(t('epoch.say.now'));
+            render('');
             Toolbox.trackUse?.('now');
           };
           $<HTMLButtonElement>('#epCopySec').onclick = () => {
@@ -130,7 +130,7 @@ import { t, loadNamespace, fmtDate, fmtRelative } from '../../lib/i18n';
           } else {
             num.value = String(Math.floor(ms / 1000));
             date.value = toLocalInput(new Date(ms));
-            render(t('epoch.say.now'));
+            render('');
           }
           if (call?.error !== undefined) {
             status.textContent = call.error;

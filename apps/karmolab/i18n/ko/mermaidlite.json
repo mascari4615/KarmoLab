@@ -8,7 +8,6 @@
   "mermaidlite.btn.copy": "SVG 복사",
   "mermaidlite.status.idle": "첫 줄에 flowchart TD, graph LR, erDiagram 중 하나를 적으세요",
   "mermaidlite.status.unknown": "첫 줄이 flowchart TD, graph LR, erDiagram 중 하나여야 합니다",
-  "mermaidlite.status.ok": "마디 {nodes}개, 이어짐 {edges}개를 그렸습니다",
   "mermaidlite.status.savedSvg": "SVG 로 내려받았습니다",
   "mermaidlite.status.savedPng": "PNG 로 내려받았습니다",
   "mermaidlite.status.pngFail": "PNG 로 못 바꿨습니다. SVG 로 받아 주세요",

@@ -1,7 +1,6 @@
 {
   "explainshell.tab": "Explain",
   "explainshell.label.line": "Command line",
-  "explainshell.status.local": "What you paste never leaves this browser",
   "explainshell.unknown": "Not in the dictionary",
   "explainshell.danger.head": "Careful",
   "explainshell.seg": "Command {n}",

@@ -18,6 +18,5 @@
   "uuidgen.opt.symbols": "Include symbols in passwords",
   "uuidgen.btn.gen": "Generate",
   "uuidgen.btn.copy": "Copy them all",
-  "uuidgen.status.idle": "All of it comes from the browser's cryptographic randomness (crypto.getRandomValues) and is never sent to a server.",
   "uuidgen.copy.done": "Copied {n}"
 }

@@ -17,7 +17,6 @@
   "pdfpagenum.size.large": "크게",
   "pdfpagenum.opt.restart": "건너뛴 장은 세지 않기 (본문이 1쪽)",
   "pdfpagenum.btn.run": "번호 넣기",
-  "pdfpagenum.status.idle": "파일은 브라우저 안에서만 다뤄집니다. 어디에도 올리지 않습니다.",
   "pdfpagenum.stat.numbered": "번호 붙는 장",
   "pdfpagenum.stat.total": "전체",
   "pdfpagenum.stat.first": "첫 번호",

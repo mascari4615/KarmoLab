@@ -125,7 +125,6 @@ interface ToolMeta {
 
                     injectStyles();
                     container.innerHTML = `
-                      <p class="cl-lead">${esc(t('collection.t01'))}</p>
                       <div class="cl-head" id="clHead"></div>
                       <div class="cl-grid" id="clGrid"></div>
                       <section class="cl-secrets" id="clSecrets"></section>
@@ -150,7 +149,7 @@ interface ToolMeta {
                             '</div>' +
                             (found.size === SECRETS.length
                                 ? t('collection.t05')
-                                : t('collection.t06'));
+                                : '');
                     };
 
                     const paint = (stamped: Set<string>, signedIn: boolean): void => {

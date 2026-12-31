@@ -125,8 +125,7 @@ import { appPath } from '../lib/site-base';
         if (!health) {
             slot.innerHTML = `
                 <div class="st-fail">
-                    <strong>${esc(t('status.t01'))}</strong><br>
-                    ${esc(t('status.t02'))} <b>${esc(t('status.t03'))}</b>${esc(t('status.t04'))}
+                    <strong>${esc(t('status.t01'))}</strong>
                 </div>`;
             return;
         }
@@ -201,20 +200,15 @@ import { appPath } from '../lib/site-base';
     async function build(container: HTMLElement): Promise<void> {
         container.innerHTML = `
             <div class="st-wrap">
-                <p class="st-lead">${esc(t('status.t12'))}</p>
                 <div id="stLive"></div>
                 <div>
                     <div class="st-sec-head">
                         <h2 class="st-sec-title">${esc(t('status.t13'))}</h2>
-                        <span class="st-sec-note">${esc(t('status.t14'))}
+                        <span class="st-sec-note">
                             <a class="st-feed" href="${appPath('changes.xml')}">${esc(t('status.t15'))}</a></span>
                     </div>
                     <div id="stChanges"></div>
                 </div>
-                <p class="st-note">
-                    ${esc(t('status.t16'))}<br>
-                    ${esc(t('status.t17'))}
-                </p>
             </div>`;
 
         const liveSlot = container.querySelector('#stLive');

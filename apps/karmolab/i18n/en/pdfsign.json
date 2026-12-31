@@ -8,7 +8,6 @@
   "pdfsign.label.size": "Signature size",
   "pdfsign.label.preview": "Preview. Click where the signature should go",
   "pdfsign.btn.run": "Sign and download",
-  "pdfsign.status.idle": "The document stays in your browser. Nothing is uploaded anywhere.",
   "pdfsign.say.drawn": "Signature drawn. Now click where it should go in the preview.",
   "pdfsign.say.loadingLib": "Loading the PDF engine...",
   "pdfsign.err.lib": "Could not load the PDF engine",

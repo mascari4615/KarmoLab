@@ -25,7 +25,6 @@
   "regextest.value.none": "(없음)",
   "regextest.hint.text": "<span style=\"color:var(--text-tertiary);\">테스트 문자열을 입력하세요</span>",
   "regextest.err.replace": "치환 오류: ",
-  "regextest.hint.replace": "<span style=\"color:var(--text-tertiary);\">치환 문자열을 입력하면 결과가 나옵니다</span>",
   "regextest.label.replace": "치환 (선택). $1, $<name> 사용 가능",
   "regextest.value.matches": "{n}개 매치",
   "regextest.value.noMatch": "매치 없음",

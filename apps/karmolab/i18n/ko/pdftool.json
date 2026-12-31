@@ -13,7 +13,6 @@
   "pdftool.angle.270": "왼쪽 90°",
   "pdftool.btn.run": "실행하고 내려받기",
   "pdftool.btn.clear": "비우기",
-  "pdftool.status.idle": "파일은 브라우저 안에서만 다뤄지고 어디로도 올라가지 않습니다.",
   "pdftool.say.loadingLib": "PDF 처리기를 불러오는 중...",
   "pdftool.err.lib": "PDF 처리기를 불러오지 못했습니다",
   "pdftool.list.nth": "{n}번째",

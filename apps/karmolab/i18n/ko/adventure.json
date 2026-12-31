@@ -1,13 +1,11 @@
 {
   "adventure.t01": "무한 텍스트 어드벤처",
-  "adventure.t02": "티메토 GM 의 KarmoWorld 모험. α/β/γ/δ/ε 박힘. ζ (Tauri save) / θ (정수 추출) / κ (sample) 다음.",
   "adventure.t03": "⚙ 설정",
   "adventure.t04": "⚙ 설정 닫기",
   "adventure.t05": "미완 모험 이어가기",
   "adventure.t06": "이어가기",
   "adventure.t07": "버리기",
   "adventure.t08": "새 모험. cast 선택",
-  "adventure.t09": "모험 시작 시 자세한 컨텍스트로 박을 NPC 를 선택하세요 (선택은 0~3명, 모험 도중 자동으로 새 NPC cast 흡수됨)",
   "adventure.t10": "모험 시작",
   "adventure.t11": "(모험을 시작하세요. 도입 narrative + 첫 선택지를 박아주세요.)",
   "adventure.t12": "(GM 의 narrative 가 박힙니다)",

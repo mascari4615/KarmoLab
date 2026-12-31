@@ -45,7 +45,7 @@ import { download } from './shared/image';
     container.innerHTML = `
       <div id="bnWrite">
         <div class="field-group">
-          <label class="field-label" for="bnText">${esc(t('burnnote.label.text', undefined, '건넬 것'))}</label>
+          <label class="field-label" for="bnText" title="${esc(t('burnnote.how', undefined, '어떻게 우리도 못 보나: 글은 이 브라우저에서 잠기고, 여는 열쇠는 링크의 # 뒤에 담깁니다. 브라우저는 # 뒤를 서버로 보내지 않습니다.'))}">${esc(t('burnnote.label.text', undefined, '건넬 것'))}</label>
           <textarea class="full" id="bnText" rows="6" spellcheck="false"
                     placeholder="${esc(t('burnnote.ph.text', undefined, '비밀번호, 주소, 한 번만 보일 말...'))}"></textarea>
         </div>
@@ -77,7 +77,6 @@ import { download } from './shared/image';
         </div>
       </div>
 
-      <p class="bn-how">${esc(t('burnnote.how', undefined, '어떻게 우리도 못 보나: 글은 이 브라우저에서 잠기고, 여는 열쇠는 링크의 # 뒤에 담깁니다. 브라우저는 # 뒤를 서버로 보내지 않습니다.'))}</p>
       <div class="tool-status" id="bnStatus"></div>
     `;
 

@@ -12,7 +12,6 @@
   "pdfwatermark.angle.flat": "Horizontal",
   "pdfwatermark.angle.upright": "Vertical",
   "pdfwatermark.btn.run": "Stamp it and download",
-  "pdfwatermark.status.idle": "The file stays in your browser. The document is never uploaded.",
   "pdfwatermark.err.canvas": "no canvas",
   "pdfwatermark.err.draw": "drawing failed",
   "pdfwatermark.say.loadingLib": "Loading the PDF engine...",

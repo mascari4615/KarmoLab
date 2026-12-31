@@ -77,7 +77,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       <div id="lgSpan" style="font-size:var(--font-size-xs); color:var(--text-secondary); margin-bottom:10px;"></div>
       <div id="lgCommon" class="tool-list" style="margin-bottom:10px;"></div>
       <pre id="lgOut" class="mono-input" style="min-height:240px; overflow:auto; white-space:pre-wrap; padding:10px; margin:0;"></pre>
-      <div class="tool-status" id="lgStatus">${esc(t('logview.status.idle'))}</div>
+      <div class="tool-status" id="lgStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -119,7 +119,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         $<HTMLElement>('#lgOut').textContent = '';
         $<HTMLElement>('#lgTimeline').innerHTML = '';
         $<HTMLElement>('#lgCommon').innerHTML = '';
-        status.textContent = t('logview.status.idle');
+        status.textContent = '';
         return;
       }
       const shown = filter(rows, {

@@ -47,7 +47,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div class="tool-grid-2">
         <div>
-          <div class="tool-sublabel">${esc(t('mermaidlite.label.in'))}</div>
+          <div class="tool-sublabel" title="${esc(t('mermaidlite.note.subset'))}">${esc(t('mermaidlite.label.in'))}</div>
           <textarea id="mlIn" name="text" aria-label="${esc(t('mermaidlite.label.in'))}" class="mono-input" style="min-height:280px;"></textarea>
           <pre id="mlCheck" class="mono-input" style="white-space:pre-wrap; padding:10px; margin-top:8px; font-size:var(--font-size-2xs);"></pre>
         </div>
@@ -62,7 +62,6 @@ import { t, loadNamespace } from '../../lib/i18n';
         <button class="btn btn-ghost" id="mlCopy">${esc(t('mermaidlite.btn.copy'))}</button>
       </div>
       <div class="tool-status" id="mlStatus">${esc(t('mermaidlite.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('mermaidlite.note.subset'))}</p>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -86,7 +85,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       }
       svg = toSvg(diagram, { dark: matchMedia('(prefers-color-scheme: dark)').matches });
       pic.innerHTML = svg;
-      status.textContent = t('mermaidlite.status.ok', { nodes: diagram.nodes.length, edges: diagram.edges.length });
+      status.textContent = '';
     }
 
     input.addEventListener('input', render);

@@ -39,9 +39,8 @@ export function renderLinkSections(ctx: PanelCtx, node: GraphNode): string {
         : row(o.name, 'make-link', o.name, t('karmograph.row.msg2')))).join('')}</div>`}
     ${back.length === 0 ? '' : `<div class="km-field"><label>${ctx.esc(t('karmograph.links.back', { n: String(back.length) }))}</label>
       ${back.map((b) => row(b.label, 'go-link', b.id, t('karmograph.row.msg'))).join('')}</div>`}
-    ${loose.length === 0 ? '' : `<div class="km-field"><label>${ctx.esc(t('karmograph.links.loose', { n: String(loose.length) }))}</label>
-      ${loose.map((m) => row(m.label, 'link-mention', m.id, t('karmograph.row.msg3'))).join('')}
-      <div class="km-hint">${esc(t('karmograph.row.msg4'))}</div></div>`}`;
+    ${loose.length === 0 ? '' : `<div class="km-field"><label title="${ctx.esc(t('karmograph.row.msg4'))}">${ctx.esc(t('karmograph.links.loose', { n: String(loose.length) }))}</label>
+      ${loose.map((m) => row(m.label, 'link-mention', m.id, t('karmograph.row.msg3'))).join('')}</div>`}`;
 }
 
 /** 링크 목록의 버튼들. renderSide 가 다시 그릴 때마다 새로 매단다. */

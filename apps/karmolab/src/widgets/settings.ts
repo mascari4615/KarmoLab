@@ -141,15 +141,12 @@ import { currentWorkFolder, guessWorkFolder, pickWorkFolder, savedWorkFolder, se
                 <div class="settings-section">
                     <h2>${esc(t('settings.t02'))}</h2>
                     <div class="settings-row">
-                        <label for="setCopresence">${esc(t('settings.label.setCopresence'))}</label>
+                        <label for="setCopresence" title="${esc(t('settings.t03'))}">${esc(t('settings.label.setCopresence'))}</label>
                         <select id="setCopresence" class="settings-control">
                             <option value="on">${esc(t('settings.opt.on'))}</option>
                             <option value="off">${esc(t('settings.opt.off'))}</option>
                         </select>
                     </div>
-                    <p style="font-size:var(--font-size-xs); color:var(--text-tertiary); margin:0 0 8px;">
-                        ${esc(t('settings.t03'))}
-                    </p>
                 </div>
                 <div class="settings-section">
                     <h2>API</h2>
@@ -298,16 +295,13 @@ import { currentWorkFolder, guessWorkFolder, pickWorkFolder, savedWorkFolder, se
                     </div>
                     <div class="storage-card">
                         <div class="storage-card-value">${formatBytes(ls.totalBytes)}</div>
-                        <div class="storage-card-label">${esc(t('settings.t05'))}</div>
+                        <div class="storage-card-label" title="${esc(t('settings.t07'))}">${esc(t('settings.t05'))}</div>
                     </div>
                     <div class="storage-card">
                         <div class="storage-card-value">${formatBytes(ss.totalBytes)}</div>
                         <div class="storage-card-label">${esc(t('settings.t06'))}</div>
                     </div>
                 </div>
-                <p style="font-size:var(--font-size-xs); color:var(--text-tertiary); margin-bottom:16px;">
-                    ${esc(t('settings.t07'))}
-                </p>
                 <div class="settings-section">
                     <h2>localStorage (${ls.items.length}개)</h2>
                     <div style="overflow-x:auto;">

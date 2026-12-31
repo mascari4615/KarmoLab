@@ -168,7 +168,7 @@ import { markLive } from './shared/say';
                 return;
               }
               spread(v, el);
-              status.textContent = t('radix.say.done');
+              status.textContent = '';
               status.className = 'tool-status ok';
               Toolbox.trackUse?.('convert');
             });

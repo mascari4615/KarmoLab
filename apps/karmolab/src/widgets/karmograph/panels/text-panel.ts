@@ -16,8 +16,7 @@ export function renderTextPanel(ctx: PanelCtx): void {
   side.classList.remove('hidden');
   ctx.canvas()?.setSelectedNode(null);
   side.innerHTML = `
-    <h4>${t('karmograph.textPanel.title')}</h4>
-    <div class="km-hint">${t('karmograph.textPanel.hint')}</div>
+    <h4 title="${ctx.esc(t('karmograph.textPanel.hint'))}">${t('karmograph.textPanel.title')}</h4>
     <textarea data-km="text-src" class="km-textarea" rows="13"
       aria-label="${ctx.esc(t('karmograph.textPanel.title'))}"
       placeholder="${ctx.esc(t('karmograph.textPanel.ph'))}"></textarea>

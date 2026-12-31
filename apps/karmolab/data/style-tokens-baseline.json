@@ -1,11 +1,11 @@
 {
- "total": 119,
+ "total": 113,
  "files": {
-  "css/community.css": 15,
+  "css/community.css": 14,
   "css/lotto.css": 1,
   "css/randomgen.css": 3,
-  "css/toolbox.css": 5,
-  "css/tools.css": 17,
+  "css/toolbox.css": 3,
+  "css/tools.css": 14,
   "src/widgets/alarm.ts": 1,
   "src/widgets/arcade/arcade.css": 59,
   "src/widgets/cockpit/task-tab.ts": 1,

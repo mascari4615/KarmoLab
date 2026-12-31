@@ -47,7 +47,7 @@ import { t, loadNamespace } from '../../lib/i18n';
   function draw(container: HTMLElement): void {
     container.innerHTML = `
       <div class="field-group">
-        <label class="field-label" for="apQ">${esc(t('askpapers.label.q'))}</label>
+        <label class="field-label" for="apQ" title="${esc(t('askpapers.note.limits'))}">${esc(t('askpapers.label.q'))}</label>
         <input type="text" id="apQ" name="q" spellcheck="false" placeholder="${esc(t('askpapers.placeholder'))}">
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 var(--space-lg);">
@@ -55,8 +55,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       </div>
       <div class="tool-display" id="apTally">. </div>
       <div id="apList"></div>
-      <div class="tool-status" id="apStatus">${esc(t('askpapers.status.idle'))}</div>
-      <p class="tool-hint tool-note">${esc(t('askpapers.note.limits'))}</p>
+      <div class="tool-status" id="apStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

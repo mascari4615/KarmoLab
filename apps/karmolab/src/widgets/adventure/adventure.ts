@@ -63,11 +63,6 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
     });
     wrap.appendChild(heading);
 
-    const phase = el('p', {
-      textContent: t('adventure.t02'),
-      style: { margin: '0', fontSize: '13px', color: 'var(--text-tertiary)' },
-    });
-    wrap.appendChild(phase);
 
     /* ===== provider 토글 + 설정 ===== */
     const providerRow = el('div', {
@@ -289,10 +284,6 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
       }
 
       stage.appendChild(el('strong', { textContent: t('adventure.t08') }));
-      stage.appendChild(el('p', {
-        textContent: t('adventure.t09'),
-        style: { margin: '0', fontSize: '13px', color: 'var(--text-tertiary)' },
-      }));
 
       const checkboxList = el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } });
       const slugs = listAllCharacterSlugs();

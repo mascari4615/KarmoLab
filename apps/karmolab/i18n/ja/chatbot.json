@@ -23,8 +23,6 @@
   "chatbot.t07": "モデル",
   "chatbot.opt.studio": "Google AI Studio (プロファイルの API キー)",
   "chatbot.opt.vertex": "Vertex AI (Cloud キー + GCP プロジェクト)",
-  "chatbot.t08": "Vertex はユーザー設定の Vertex キー・プロジェクト ID・リージョン(",
-  "chatbot.t09": ")を使います。Web 検索は Studio 専用です。",
   "chatbot.t10": "会話のオプション",
   "chatbot.t11": "Web 検索",
   "chatbot.t12": "メモリ",

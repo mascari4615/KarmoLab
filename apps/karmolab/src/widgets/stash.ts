@@ -94,10 +94,6 @@ import { t, loadNamespace } from '../lib/i18n';
           root.className = 'stash-root';
           container.appendChild(root);
 
-          const intro = document.createElement('div');
-          intro.className = 'stash-intro';
-          intro.textContent = t('stash.t02');
-          root.appendChild(intro);
 
           const grid = document.createElement('div');
           grid.className = 'stash-grid';
@@ -115,12 +111,7 @@ import { t, loadNamespace } from '../lib/i18n';
             titleEl.className = 'stash-item-title';
             titleEl.textContent = meta.title || id;
             label.appendChild(titleEl);
-            if (meta.desc) {
-              const descEl = document.createElement('span');
-              descEl.className = 'stash-item-desc';
-              descEl.textContent = meta.desc;
-              label.appendChild(descEl);
-            }
+            if (meta.desc) titleEl.title = meta.desc;
             item.appendChild(label);
 
             const slot = document.createElement('div');

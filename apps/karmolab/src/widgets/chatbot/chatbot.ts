@@ -252,7 +252,6 @@ import {
                             <option value="studio">${esc(t('chatbot.opt.studio'))}</option>
                             <option value="vertex">${esc(t('chatbot.opt.vertex'))}</option>
                         </select>
-                        <p class="cb-mini" style="font-size:var(--font-size-2xs);color:var(--text-tertiary);margin:6px 0 0;line-height:1.45;">${esc(t('chatbot.t08'))}<code style="font-size:1em;">ig_vertex_*</code>${esc(t('chatbot.t09'))}</p>
                     </div>
 
                     <div class="cb-options">

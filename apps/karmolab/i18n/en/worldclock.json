@@ -7,8 +7,6 @@
   "worldclock.same": "same time",
   "worldclock.diff": "{sign}{h}h{m}",
   "worldclock.diffMinutes": " {m}m",
-  "worldclock.now": "now",
-  "worldclock.at": "the time you set",
   "worldclock.city.seoul": "Seoul",
   "worldclock.city.tokyo": "Tokyo",
   "worldclock.city.shanghai": "Beijing, Shanghai",
@@ -59,6 +57,5 @@
   "worldclock.region.ca-west": "Canada (West)",
   "worldclock.region.au-west": "Australia (West)",
   "worldclock.region.utc": "Coordinated Universal Time",
-  "worldclock.status": "Relative to {city}, {when}, daylight saving is applied automatically.",
   "worldclock.baseTimeHint": "Reference time. Leave empty for now"
 }

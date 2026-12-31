@@ -63,7 +63,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         <button class="btn" id="ssSilence">${esc(t('soundscape.btn.clear', undefined, '전부 0으로'))}</button>
       </div>
 
-      <div class="tool-status" id="ssStatus">${esc(t('soundscape.status.idle', undefined, '겹을 올리고 틀기를 누르세요'))}</div>
+      <div class="tool-status" id="ssStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -135,7 +135,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     function report(): void {
       const on = scape.active();
       if (!scape.running) {
-        say(t('soundscape.status.idle', undefined, '겹을 올리고 틀기를 누르세요'));
+        say('');
         return;
       }
       say(

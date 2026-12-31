@@ -5,7 +5,6 @@
   "soundscape.btn.on": "Play",
   "soundscape.btn.off": "Stop",
   "soundscape.btn.clear": "All to zero",
-  "soundscape.status.idle": "Raise a layer and press Play",
   "soundscape.status.playing": "{n} layers playing",
   "soundscape.status.silent": "Running, but every layer is at zero",
   "soundscape.layer.drone": "Low hum",

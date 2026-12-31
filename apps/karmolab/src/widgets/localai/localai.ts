@@ -89,8 +89,7 @@ import { t, loadNamespace } from '../../lib/i18n';
   function unsupported(what: string): string {
     return `<div class="lai-note">
         <strong>이 브라우저에서는 ${esc(what)}을 아직 못 씁니다.</strong><br>
-        ${esc(t('localai.t01'))}<br>
-        <span class="lai-dim">${esc(t('localai.t02'))}</span>
+        ${esc(t('localai.t01'))}
       </div>`;
   }
 
@@ -158,9 +157,6 @@ import { t, loadNamespace } from '../../lib/i18n';
     }
     container.innerHTML = `
       <div class="lai-wrap">
-        <div class="lai-note">
-          ${esc(t('localai.t03'))} <b>${esc(t('localai.t04'))}</b> ${esc(t('localai.t05'))}
-        </div>
         <div class="lai-row">
           <label class="lai-state" for="laiFrom">${esc(t('localai.label.laiFrom'))}</label>
           <select id="laiFrom">
@@ -265,10 +261,6 @@ import { t, loadNamespace } from '../../lib/i18n';
     }
     container.innerHTML = `
       <div class="lai-wrap">
-        <div class="lai-note">
-          ${esc(t('localai.t06'))} <b>${esc(t('localai.t04'))}</b> ${esc(t('localai.t07'))}
-          <span class="lai-dim">${esc(t('localai.t08'))}</span>
-        </div>
         <div class="lai-row">
           <select id="laiLen">
             <option value="short">${esc(t('localai.opt.short'))}</option>
@@ -347,10 +339,6 @@ import { t, loadNamespace } from '../../lib/i18n';
     }
     container.innerHTML = `
       <div class="lai-wrap">
-        <div class="lai-note">
-          ${esc(t('localai.t09'))} <b>${esc(t('localai.t04'))}</b> ${esc(t('localai.t10'))}
-          <span class="lai-dim">${esc(t('localai.t11'))}</span>
-        </div>
         <textarea id="laiPIn" class="lai-ta" placeholder="${esc(t('localai.ph.laiPIn'))}"></textarea>
         <div class="lai-row"><button type="button" class="btn" id="laiPRun">${esc(t('localai.btn.laiPRun'))}</button></div>
         <div class="lai-bar"><span></span></div>

@@ -32,8 +32,7 @@ export function renderFilterPanel(ctx: PanelCtx): void {
 
   const deg = ctx.focusDegree();
   side.innerHTML = `
-    <h4>${esc(t('karmograph.fieldNames.msg'))}</h4>
-    <div class="km-hint">${t('karmograph.filterHide', { em: `<b>${esc(t('karmograph.fieldNames.msg2'))}</b>` })}</div>
+    <h4 title="${esc(t('karmograph.filterHide', { em: t('karmograph.fieldNames.msg2') }))}">${esc(t('karmograph.fieldNames.msg'))}</h4>
     <div class="km-secname">${esc(t('karmograph.hideSec.head'))}</div>
     <!-- ★ 이웃까지만 보기는 툴바에 따로 있던 고르개다 (TASK-KL-271 P4).
          찾는 건 툴바에서, **덜 보는 건 전부 여기서**. 세 자리로 흩어져 있던 것을 한 자리로. -->
@@ -43,8 +42,7 @@ export function renderFilterPanel(ctx: PanelCtx): void {
          1부 시점 적대 관계만. 볼 때마다 거르기를 다시 맞추는 건 매번 같은 일을 손으로
          하는 것이고, 그러다 보면 결국 아무도 안 거른다. 지금 걸러 둔 것을 이름 붙여 재운다. -->
     <div class="km-field">
-      <label>${esc(t('karmograph.views.head'))}</label>
-      <div class="km-hint">${esc(t('karmograph.views.hint'))}</div>
+      <label title="${esc(t('karmograph.views.hint'))}">${esc(t('karmograph.views.head'))}</label>
       ${(spec.views ?? []).map((v) => `<div class="km-link-row">
         <button class="btn btn-ghost km-link-name" data-km="view-go" data-key="${esc(v.id)}">${esc(v.name)}</button>
         <button class="btn btn-ghost" data-km="view-del" data-key="${esc(v.id)}"
@@ -56,14 +54,13 @@ export function renderFilterPanel(ctx: PanelCtx): void {
       </div>
     </div>
     <div class="km-field">
-      <label for="km-f-degree">${esc(t('karmograph.focus.label'))}</label>
+      <label for="km-f-degree" title="${esc(t('karmograph.focus.hint'))}">${esc(t('karmograph.focus.label'))}</label>
       <select id="km-f-degree" data-km="degree">
         <option value=""${deg === '' ? ' selected' : ''}>${esc(t('karmograph.parts.msg'))}</option>
         <option value="0"${deg === '0' ? ' selected' : ''}>${esc(t('karmograph.opt.0'))}</option>
         <option value="1"${deg === '1' ? ' selected' : ''}>${esc(t('karmograph.opt.1'))}</option>
         <option value="2"${deg === '2' ? ' selected' : ''}>${esc(t('karmograph.opt.2'))}</option>
       </select>
-      <div class="km-hint">${esc(t('karmograph.focus.hint'))}</div>
     </div>
     <div class="km-field">
       <label>${esc(t('karmograph.fieldNames.msg3'))}</label>
@@ -84,7 +81,7 @@ export function renderFilterPanel(ctx: PanelCtx): void {
       } /> ${esc(tg)} <span class="km-group-count">${spec.nodes.filter((n) => (n.tags ?? []).includes(tg)).length}</span></label>`).join('')}
     </div>`}
     ${fieldNames.length === 0 ? '' : `<div class="km-field">
-      <label>${esc(t('karmograph.fieldNames.msg6'))}</label>
+      <label title="${esc(t('karmograph.hint04', { em: t('karmograph.fieldNames.msg9') }))}">${esc(t('karmograph.fieldNames.msg6'))}</label>
       <select data-km="f-field">
         <option value="">${esc(t('karmograph.fieldNames.msg7'))}</option>
         ${fieldNames.map((f) => `<option value="${esc(f)}"${st.fieldName === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}
@@ -94,29 +91,25 @@ export function renderFilterPanel(ctx: PanelCtx): void {
         ${[...new Set(spec.nodes.map((n) => (n.fields ?? {})[st.fieldName]).filter(Boolean))].sort()
           .map((v) => `<option value="${esc(String(v))}"${st.fieldValue === v ? ' selected' : ''}>${esc(String(v))}</option>`).join('')}
       </select>`}
-      <div class="km-hint">${t('karmograph.hint04', { em: `<b>${esc(t('karmograph.fieldNames.msg9'))}</b>` })}</div>
     </div>`}
     <div class="km-field">
       <label class="km-check"><input type="checkbox" data-km="f-orphan"${st.hideOrphans ? ' checked' : ''} /> ${esc(t('karmograph.fOrphan.label'))}</label>
-      <label>${esc(t('karmograph.fieldNames.msg12'))} <b data-km="f-mindeg-val">${st.minDegree}</b>${esc(t('karmograph.fieldNames.msg13'))}</label>
+      <label title="${esc(t('karmograph.fieldNames.msg14'))}">${esc(t('karmograph.fieldNames.msg12'))} <b data-km="f-mindeg-val">${st.minDegree}</b>${esc(t('karmograph.fieldNames.msg13'))}</label>
       <input type="range" data-km="f-mindeg" min="0" max="6" step="1" value="${st.minDegree}" />
-      <div class="km-hint">${esc(t('karmograph.fieldNames.msg14'))}</div>
     </div>
     <!-- ★ 여기서부터는 **거르기가 아니라 꾸미기**다 (TASK-KL-271 P5).
          색, 크기, 규칙이 거르기 사이에 섞여 있어서 거르기라는 이름과 내용이 안 맞았다 . 
          이름과 안 맞는 칸은 두 번 다시 안 열린다(S4). 줄을 긋고 이름을 붙여 갈라 놓는다. -->
     <hr class="km-split" />
-    <h4>${esc(t('karmograph.decorate.head'))}</h4>
-    <div class="km-hint">${esc(t('karmograph.decorate.hint'))}</div>
+    <h4 title="${esc(t('karmograph.decorate.hint'))}">${esc(t('karmograph.decorate.head'))}</h4>
     <div class="km-field">
       <label class="km-check"><input type="checkbox" data-km="f-degree"${st.sizeByDegree ? ' checked' : ''} /> ${esc(t('karmograph.fDegree.label'))}</label>
       <label class="km-check"><input type="checkbox" data-km="f-colortag"${st.colorByTag ? ' checked' : ''} /> ${esc(t('karmograph.fColortag.label'))}</label>
-      ${fieldNames.length === 0 ? '' : `<label>${esc(t('karmograph.fieldNames.msg10'))}</label>
+      ${fieldNames.length === 0 ? '' : `<label title="${esc(t('karmograph.fieldNames.msg11'))}">${esc(t('karmograph.fieldNames.msg10'))}</label>
       <select data-km="f-colorfield">
         <option value="">${esc(t('karmograph.fieldNames.msg7'))}</option>
         ${fieldNames.map((f) => `<option value="${esc(f)}"${st.colorByField === f ? ' selected' : ''}>${esc(t('karmograph.byField', { field: f }))}</option>`).join('')}
       </select>`}
-      <div class="km-hint">${esc(t('karmograph.fieldNames.msg11'))}</div>
     </div>
     <div class="km-field">
       <label>${esc(t('karmograph.fieldNames.msg15'))} <span class="km-hint">${esc(t('karmograph.fieldNames.msg16'))}</span></label>

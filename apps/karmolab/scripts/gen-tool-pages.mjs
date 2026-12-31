@@ -171,17 +171,12 @@ function heroNo(id) {
 
 /** 앱 안과 같은 히어로 markup. 클래스 이름까지 같아야 스킨과 검사가 한 벌로 돈다 */
 function heroBlock(id) {
-  const no = heroNo(id);
-  const cat = CATEGORY_LABEL[widgetById[id] && widgetById[id].category] || '';
   return `<header class="tool-head tool-page-hero">
-            <div class="tool-page-hero-no" aria-hidden="true">${no}</div>
             <div class="tool-page-hero-main">
-              <p class="tool-page-hero-label" aria-hidden="true">// ${esc(cat)} / ${no}</p>
               <h1 class="tool-page-hero-title">${esc(heading(id))}</h1>
               <p class="tool-page-hero-desc">${esc(seo[id].lead)}</p>
             </div>
             <div class="tool-page-hero-actions"></div>
-            <div class="tool-page-hero-rule" aria-hidden="true"></div>
           </header>`;
 }
 

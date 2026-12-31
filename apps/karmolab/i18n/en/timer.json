@@ -20,7 +20,6 @@
   "timer.btn.full": "Full screen",
   "timer.btn.lap": "Lap",
   "timer.btn.copyLaps": "Copy the laps",
-  "timer.status.idle": "Enter a time and hit Start. It keeps counting even if you switch tabs.",
   "timer.status.runningKept": "Running... (it keeps going even if you close the window)",
   "timer.status.running": "Running...",
   "timer.status.done": "Time is up!",

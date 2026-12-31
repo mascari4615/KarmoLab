@@ -31,12 +31,12 @@ import { t, loadNamespace } from '../../lib/i18n';
             <div class="cc-stats" id="kcStats"></div>
             <div class="field-group">
               <div class="field-row" style="margin-bottom:8px;">
-                <label class="field-label" style="margin:0;">${esc(t('keycode.t01'))}</label>
+                <label class="field-label" style="margin:0;" title="${esc(t('keycode.t02'))}">${esc(t('keycode.t01'))}</label>
                 <button class="btn btn-ghost" id="kcClear">${esc(t('keycode.btn.kcClear'))}</button>
               </div>
               <div id="kcLog" class="tool-list"></div>
             </div>
-            <div class="tool-status">${esc(t('keycode.t02'))}</div>
+            <div class="tool-status"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

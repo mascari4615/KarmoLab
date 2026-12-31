@@ -33,7 +33,6 @@
   "passgen.stat.charKinds": "쓰는 글자 종류",
   "passgen.stat.charKindsValue": "{n}가지",
   "passgen.status.madeWords": "소리 나는 조각을 이어 만들었어요. 외우기 쉬우면서도 셉니다. 어디에도 보내지지 않습니다.",
-  "passgen.status.made": "만들었어요. 눌러서 복사하세요. 이 값은 어디에도 보내지지 않습니다.",
   "passgen.time.eons": "{n}억년",
   "passgen.check.tab": "확인하기",
   "passgen.check.label": "확인할 비밀번호",

@@ -7,8 +7,6 @@
   "worldclock.same": "同じ時刻",
   "worldclock.diff": "{sign}{h}時間{m}",
   "worldclock.diffMinutes": " {m}分",
-  "worldclock.now": "いま",
-  "worldclock.at": "指定した時刻",
   "worldclock.city.seoul": "ソウル",
   "worldclock.city.tokyo": "東京",
   "worldclock.city.shanghai": "北京, 上海",
@@ -59,6 +57,5 @@
   "worldclock.region.ca-west": "カナダ西部",
   "worldclock.region.au-west": "オーストラリア西部",
   "worldclock.region.utc": "協定世界時",
-  "worldclock.status": "{city} 基準, {when}, サマータイムは自動で反映されます。",
   "worldclock.baseTimeHint": "基準の時刻。空ならいま"
 }

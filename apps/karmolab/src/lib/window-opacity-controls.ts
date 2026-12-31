@@ -18,7 +18,7 @@ export function buildWindowOpacity(container: HTMLElement, compact = false): () 
       <label class="field-label">연결할 창 <select data-window aria-label="연결할 창"></select></label>
     </div>
     <div class="tool-actions tight">
-      <button class="btn btn-primary" data-connect>연결</button>
+      <button class="btn btn-primary" data-connect title="연결할 때 Windows 관리자 승인이 필요합니다.">연결</button>
       <button class="btn btn-ghost" data-refresh>새로고침</button>
       ${compact ? '' : '<button class="btn btn-ghost" data-panel>작은 조절창</button>'}
     </div>
@@ -26,11 +26,9 @@ export function buildWindowOpacity(container: HTMLElement, compact = false): () 
       <label class="field-label">불투명도 <output data-value>100%</output>
         <input data-opacity type="range" min="20" max="100" step="1" value="100" aria-label="불투명도" aria-valuetext="100%, 불투명">
       </label>
-      <span class="tool-hint">20% 많이 비침 / 100% 안 비침</span>
     </div>
     <div class="tool-actions tight"><button class="btn btn-outline" data-restore>원상복구</button></div>
-    <p class="tool-status" data-status role="status" aria-live="polite"></p>
-    ${compact ? '' : '<p class="tool-hint">게임을 창 모드로 놓고 영상 창을 뒤에 배치하세요. 연결할 때 Windows 관리자 승인이 필요합니다.</p>'}`;
+    <p class="tool-status" data-status role="status" aria-live="polite"></p>`;
   container.replaceChildren(root);
   const select = root.querySelector<HTMLSelectElement>('[data-window]')!;
   const slider = root.querySelector<HTMLInputElement>('[data-opacity]')!;

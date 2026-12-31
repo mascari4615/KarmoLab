@@ -99,7 +99,7 @@ import { markLive } from './shared/say';
 
             if (mode === 'one') {
               result.innerHTML = shuffled.slice(0, n).map((name, i) => row(t('pick.value.nth', { n: i + 1 }), name)).join('');
-              status.textContent = t('pick.say.picked', { total: list.length, n });
+              status.textContent = '';
             } else if (mode === 'team') {
               // 나머지를 앞 팀부터 한 명씩 얹어 인원 차이를 1 이하로 유지한다.
               const teams: string[][] = Array.from({ length: n }, () => []);

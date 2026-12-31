@@ -41,7 +41,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     Mdd.linePreset('tool_run', { msg: t('sshkey.mdd') });
     container.innerHTML = `
       <div class="field-group">
-        <label class="field-label" for="skIn">${esc(t('sshkey.label.in'))}</label>
+        <label class="field-label" for="skIn" title="${esc(t('sshkey.note.local'))}">${esc(t('sshkey.label.in'))}</label>
         <textarea id="skIn" name="text" aria-label="${esc(t('sshkey.label.in'))}" class="mono-input" style="min-height:140px;" placeholder="ssh-ed25519 AAAAC3Nza... yon@laptop"></textarea>
       </div>
       <div id="skRows" class="tool-list"></div>
@@ -58,8 +58,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         <button class="btn btn-ghost" id="skCopy">${esc(t('sshkey.btn.copy'))}</button>
       </div>
       <textarea id="skOut" name="out" aria-label="${esc(t('sshkey.aria.out'))}" class="mono-input" readonly style="min-height:80px;"></textarea>
-      <div class="tool-status" id="skStatus">${esc(t('sshkey.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('sshkey.note.local'))}</p>
+      <div class="tool-status" id="skStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -91,7 +90,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       const entries = parseAuthorized(input.value);
       if (entries.length === 0) {
         $<HTMLElement>('#skRows').innerHTML = '';
-        status.textContent = t('sshkey.status.idle');
+        status.textContent = '';
         return;
       }
       /* 지문은 하나씩 비동기라, 다 모아서 한 번에 그린다 (그리다 말면 줄이 튄다). */

@@ -15,7 +15,6 @@
   "dutchpay.mustPay": "{n} 내세요",
   "dutchpay.even": "딱 맞습니다",
   "dutchpay.nothingToDo": "주고받을 것이 없습니다",
-  "dutchpay.status.idle": "사람과 쓴 돈을 적으세요",
   "dutchpay.status.ok": "모두 {total}, 송금 {n}번이면 끝납니다",
   "dutchpay.status.badLink": "받은 주소를 못 읽었습니다"
 }

@@ -42,9 +42,9 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
           container.innerHTML = `
             <div class="field-group">
               <div class="tool-chips" id="itMode">
-                <button type="button" class="tool-chip active" data-mode="saving">${esc(t('interest.mode.savings'))}</button>
-                <button type="button" class="tool-chip" data-mode="deposit">${esc(t('interest.mode.deposit'))}</button>
-                <button type="button" class="tool-chip" data-mode="loan">${esc(t('interest.mode.loan'))}</button>
+                <button type="button" class="tool-chip active" data-mode="saving" title="${esc(t('interest.note.savings'))}">${esc(t('interest.mode.savings'))}</button>
+                <button type="button" class="tool-chip" data-mode="deposit" title="${esc(t('interest.note.deposit'))}">${esc(t('interest.mode.deposit'))}</button>
+                <button type="button" class="tool-chip" data-mode="loan" title="${esc(t('interest.note.loan'))}">${esc(t('interest.mode.loan'))}</button>
               </div>
             </div>
 
@@ -111,7 +111,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
                 row(t('interest.row.method'), t('interest.method.equal')) +
                 row(t('interest.row.firstInterest'), money((a * r) / 100 / 12)) +
                 row(t('interest.row.interestShare'), `${((total - a) / a * 100).toFixed(1)}%`);
-              status.textContent = t('interest.note.loan');
+              status.textContent = '';
               status.className = 'tool-status';
             } else {
               const principal = mode === 'saving' ? a * m : a;
@@ -131,10 +131,7 @@ import { t, loadNamespace, locale } from '../../lib/i18n';
                 (mode === 'saving'
                   ? row(t('interest.row.whyLess'), t('interest.why.answer'))
                   : row(t('interest.row.basis'), t('interest.basis.simple')));
-              status.textContent =
-                mode === 'saving'
-                  ? t('interest.note.savings')
-                  : t('interest.note.deposit');
+              status.textContent = '';
               status.className = 'tool-status';
             }
             Toolbox.trackUse?.(mode);

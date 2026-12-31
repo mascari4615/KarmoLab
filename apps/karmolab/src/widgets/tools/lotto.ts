@@ -113,13 +113,11 @@ import {
 
           container.innerHTML = `
             <div class="lt-modes" role="group" aria-label="${esc(t('lotto.label.mode'))}">
-              <button type="button" class="lt-mode is-on" data-mode="645" aria-pressed="true">
+              <button type="button" class="lt-mode is-on" data-mode="645" aria-pressed="true" title="${esc(t('lotto.mode.645sub'))}">
                 <span class="lt-mode-name">${esc(t('lotto.mode.645'))}</span>
-                <span class="lt-mode-sub">${esc(t('lotto.mode.645sub'))}</span>
               </button>
-              <button type="button" class="lt-mode" data-mode="pension" aria-pressed="false">
+              <button type="button" class="lt-mode" data-mode="pension" aria-pressed="false" title="${esc(t('lotto.mode.pensionSub'))}">
                 <span class="lt-mode-name">${esc(t('lotto.mode.pension'))}</span>
-                <span class="lt-mode-sub">${esc(t('lotto.mode.pensionSub'))}</span>
               </button>
             </div>
 
@@ -459,7 +457,7 @@ import {
             }
 
             paintGames();
-            status.textContent = relaxed ? t('lotto.warn.parity') : t('lotto.say.done', { n: count });
+            status.textContent = relaxed ? t('lotto.warn.parity') : '';
             status.className = 'tool-status' + (relaxed ? '' : ' ok');
             Toolbox.incrementProgress?.('lotto_draws', count);
             Toolbox.trackUse?.('draw');

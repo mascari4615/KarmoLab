@@ -221,7 +221,7 @@ import { t, loadNamespace } from '../../lib/i18n';
               <button class="btn btn-primary" id="duCopy">${esc(t('duel.btn.copy'))}</button>
             </div>
 
-            <div class="tool-status" id="duStatus">${esc(t('duel.status.idle'))}</div>
+            <div class="tool-status" id="duStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

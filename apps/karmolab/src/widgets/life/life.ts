@@ -222,10 +222,6 @@ import { intervalWhileVisible } from '../../lib/tick';
     });
     voiceUpdater = voiceCtrl.updateState;
 
-    const hint = document.createElement('p');
-    hint.className = 'life-hint';
-    hint.textContent = t('life.t14');
-    wrap.appendChild(hint);
 
     container.appendChild(wrap);
 
