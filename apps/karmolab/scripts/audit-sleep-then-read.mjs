@@ -160,6 +160,20 @@ if (whereAt >= 0) {
   process.exit(0);
 }
 
+/* 비동기 조건은 안 기다림: Playwright 가 약속을 참으로 보고 바로 지나감. 기다린 줄 알고 옛 값을 읽게 됨
+   (2026-12-31 오프라인 검사가 처음부터 안 기다리고 있었음). 기준선 없이 하나라도 빨강 */
+const HOLLOW_WAIT = /(?:waitForFunction[(]|untilTrue[(]\s*\w+\s*,)\s*async\b/g;
+const hollow = files.flatMap((file) => {
+  const code = withoutComments(fs.readFileSync(file, 'utf8'));
+  return [...code.matchAll(HOLLOW_WAIT)].map((m) => `${path.relative(repo, file).split(path.sep).join('/')}:${code.slice(0, m.index).split('\n').length}`);
+});
+if (hollow.length) {
+  console.error(`[sleep-then-read] 비동기 조건으로 기다리는 자리 ${hollow.length}개. 안 기다리고 지나간다`);
+  console.error('  `untilRead(page, () => page.evaluate(async () => ...), Boolean)` 로 바꿀 것 (scripts/lib/settle.mjs)');
+  for (const one of hollow) console.error(`    ${one}`);
+  process.exit(1);
+}
+
 if (files.length === 0) {
   console.error('[sleep-then-read] 못 쟀다. 볼 파일이 없다. 통과가 아니다.');
   process.exit(2);

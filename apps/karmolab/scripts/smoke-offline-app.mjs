@@ -18,6 +18,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { chromium } from 'playwright';
 import { WAIT } from './lib/waits.mjs';
+import { untilRead } from './lib/settle.mjs';
 import { stripFrontMatter } from './lib/serve-html.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,13 +64,12 @@ page.on('console', (m) => { if (m.text().includes('sw register fail')) browserEr
 
 await page.goto(`${origin}/`, { waitUntil: 'load', timeout: 30000 });
 // 워커가 껍데기를 담을 때까지 기다린다. 담기 전에 끊으면 이 검사는 워커가 아니라 운을 잰다.
-await page
-  .waitForFunction(async () => {
-    if (!navigator.serviceWorker?.controller) return false;
-    const cache = await caches.open((await caches.keys()).find((k) => k.startsWith('karmolab-')) ?? 'x');
-    return Boolean(await cache.match('/'));
-  }, undefined, { timeout: 30000 })
-  .catch((e) => problems.push(`서비스 워커 캐시 대기 실패: ${e.message}`));
+// waitForFunction 은 비동기 조건의 답을 안 기다리고 약속만 보고 지나감 (2026-12-31). 그래서 밖에서 다시 읽음
+const ready = await untilRead(page, () => page.evaluate(async () => {
+  const [reg] = await navigator.serviceWorker?.getRegistrations?.() ?? [];
+  const key = (await caches.keys()).find((k) => k.startsWith('karmolab-'));
+  return !!reg?.active && !!navigator.serviceWorker.controller && !!key && !!(await (await caches.open(key)).match('/'));
+}).catch(() => false), Boolean, { max: 30000 });
 
 /* 끊기 **전에** 워커 상태를 찍어 둔다. 끊긴 뒤 죽은 창에서는 못 읽는다 (2026-09-04 CI 에서
    실패 줄이 못 읽음만 남았다). 파일이 있나까지 같이 본다. 못 구운 것과 못 받은 것은 다르다 */
@@ -92,6 +92,8 @@ if (/등록 0|제어 false/.test(before)) {
   server.close();
   process.exit(2);
 }
+
+if (!ready) problems.push(`서비스 워커가 30초 안에 껍데기를 못 담음 (${before})`);
 
 if (!problems.length) {
   await context.setOffline(true);
