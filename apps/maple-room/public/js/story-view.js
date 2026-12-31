@@ -52,7 +52,7 @@ export function artOf(x, ids, kit) {
   if (x.vsArt && x.art) return `<img src="${esc(x.art)}" alt=""><img class="vs" src="${esc(x.vsArt)}" alt="">`;
   if (x.art) return `<img src="${esc(x.art)}" alt="">`;
   const image = x.g === 'maple' ? kit.char(ids[0]) : '';
-  return `${x.g === 'maple' ? '<img class="field" src="img/scene/maple" alt="">' : ''}${image ? `<img class="ch" src="${esc(image)}" alt="">` : `<span class="fc">${ids.slice(0, 3).map(kit.face).join('')}</span>`}`;
+  return `${x.g === 'maple' ? '<img class="field" src="img/scene/town-hene" alt="">' : ''}${image ? `<img class="ch" src="${esc(image)}" alt="">` : `<span class="fc">${ids.slice(0, 3).map(kit.face).join('')}</span>`}`;
 }
 
 /** 이야깃거리 한 장. kit.dated = 며칠 전 대신 날짜 */

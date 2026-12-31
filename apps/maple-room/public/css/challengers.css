@@ -12,7 +12,7 @@
 .c-time{position:relative;flex:1 1 420px;height:8px;margin:0 0 22px 24px;border-radius:var(--pill);background:var(--surface-3)}
 .c-time>i{position:absolute;inset:0 auto 0 0;min-width:8px;border-radius:inherit;background:var(--acc)}
 .c-time span{position:absolute;top:-3px;padding-top:20px;transform:translateX(-50%);color:var(--fg-2);font-size:var(--fs-sm);text-align:center;white-space:nowrap}
-.c-time span::before{content:"";position:absolute;top:0;left:50%;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--fg)}
+.c-time span::before{content:"";position:absolute;top:0;left:50%;width:4px;height:14px;margin-left:-2px;border-radius:0;background:var(--fg)}
 .c-time span b{margin-right:5px;color:var(--fg)}
 .c-time span:last-child{transform:translateX(-100%)}
 .c-time span:last-child::before{left:auto;right:0}
@@ -38,8 +38,8 @@
 .c-next a::after{content:"";width:8px;height:8px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}
 
 /* 아이템 그림 */
-.c-pic{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--surface-3)}
-.c-pic:empty::before{content:"";width:14px;height:14px;border:2px solid var(--line-strong);border-radius:4px}
+.c-pic{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:0;background:var(--surface-3)}
+.c-pic:empty::before{content:"";width:14px;height:14px;border:2px solid var(--line-strong);border-radius:50%}
 .up>.c-pic:empty{display:none}
 .c-pic img{max-width:36px;max-height:36px;image-rendering:pixelated}
 .c-it{display:flex;align-items:center;gap:14px}
@@ -68,14 +68,14 @@
 .c-big{font-size:18px}
 .c-bar{display:block}
 .c-bar b{font-size:18px}
-.c-bar i{display:block;height:6px;margin-top:4px;border-radius:3px;overflow:hidden;background:var(--surface-3)}
+.c-bar i{display:block;height:6px;margin-top:4px;border-radius:0;overflow:hidden;background:var(--surface-3)}
 .c-bar u{display:block;height:100%;border-radius:inherit;background:var(--acc)}
 .c-tb .c-up{color:var(--up);font-weight:700}
 .c-step{display:flex;align-items:flex-start;gap:14px}
 .c-step>i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-style:normal;font-weight:800}
 .c-step b{display:block;line-height:30px}
 .c-pics{display:flex;flex-wrap:wrap;gap:5px;width:122px;margin-top:4px}
-.c-pics .c-pic{width:37px;height:37px;border-radius:8px}
+.c-pics .c-pic{width:37px;height:37px;border-radius:0}
 .c-pics img{max-width:31px;max-height:31px}
 .c-sums{display:grid;gap:4px;min-width:min(330px,42vw)}
 .c-sums>span{display:flex;justify-content:space-between;gap:16px}
@@ -88,7 +88,7 @@
 .c-chips{display:flex;flex-wrap:wrap;gap:8px 22px}
 .c-chips>span{display:flex;align-items:center;gap:10px}
 .c-bdg{display:inline-flex;gap:6px}
-.c-bdg i{min-width:50px;padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--bronze) 24%,transparent);color:var(--bronze);font-style:normal;font-size:14px;font-weight:700;text-align:center}
+.c-bdg i{min-width:50px;padding:2px 8px;border-radius:0;background:color-mix(in srgb,var(--bronze) 24%,transparent);color:var(--bronze);font-style:normal;font-size:14px;font-weight:700;text-align:center}
 .c-bdg .s{background:color-mix(in srgb,var(--silver) 20%,transparent);color:var(--silver)}
 .c-bdg .g{min-width:34px;background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--gold)}
 
@@ -97,7 +97,7 @@
   .c-lay{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:14px}
   .c-rail{position:static;display:flex;flex-wrap:wrap;gap:6px}
   .c-rail a{padding:0 13px;background:var(--surface-2)}
-  .c-rail a[aria-current]{background:var(--acc);color:var(--acc-ink)}
+  .c-rail a[aria-current]{background:var(--core-hi);color:var(--fg)}
 }
 @media (max-width:700px){
   .c-sec{padding-top:44px}
@@ -120,7 +120,7 @@
   .c-tb .cost{min-width:88px;width:26%}
   .c-tb .nw{white-space:normal}
   .c-tb .lv{font-size:19px}
-  .c-pic{width:34px;height:34px;border-radius:8px}
+  .c-pic{width:34px;height:34px;border-radius:0}
   .c-pic img{max-width:29px;max-height:29px}
   .c-it{gap:8px}
   .c-it.up{flex-direction:column;align-items:flex-start;gap:5px}

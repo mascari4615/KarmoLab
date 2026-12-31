@@ -9,7 +9,7 @@ import { t, gameOf, setGame, currentGame, errorsOf, applyRoomNames, applyStatic,
 export const API = 'api/rooms';
 // 멤버 색. 정본 = tokens.css --p1..--p12 (의미 색 주황, 초록, 빨강, 노랑과 안 겹치게 고른 팔레트, 개편 5).
 // 캔버스와 SVG 속성에도 쓰므로 변수 이름이 아니라 실제 값으로 읽어 둠. 문서가 없는 곳 (node 시험) 은 아래 기본값
-const COLOR_FALLBACK = ['#5ea8ff', '#b892ff', '#38c9d6', '#ef7ad4', '#bcd64a', '#8a9cff', '#a9d4ff', '#d9c2ff', '#3b93b0', '#b65cc8', '#8fa34a', '#9aa3b5'];
+const COLOR_FALLBACK = ['#0398a1', '#458ace', '#c66561', '#dac6fb', '#b4deb2', '#e8ce99', '#a2d9fc', '#e29a5e', '#329c69', '#8378cd', '#fdc1ae', '#97e1da'];
 export const COLORS = (() => {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return COLOR_FALLBACK;
   const cs = getComputedStyle(document.documentElement);
@@ -278,9 +278,9 @@ export function paintSwitch(room, game) {
   const adds = room.canEdit && !room.demo ? list.filter((g) => g.count === 0 && g.id !== game && g.available) : [];
   el.classList.toggle('hide', !shown.length && !adds.length);
   const on = (g) => !us && g.id === game;
-  const first = !isDemo() && list.some((g) => g.count > 0) ? `<button type="button" data-game="" class="us${us ? ' on' : ''}" aria-pressed="${us}" aria-label="우리" title="우리">${US}<span>우리</span></button>` : '';
-  const html = first + shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${on(g)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}"${on(g) ? ' class="on"' : ''}>${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
-    + adds.map((g) => `<button type="button" class="game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
+  const first = !isDemo() && list.some((g) => g.count > 0) ? `<button type="button" data-game="" class="k-tab us${us ? ' on' : ''}" aria-pressed="${us}" aria-label="우리" title="우리">${US}<span>우리</span></button>` : '';
+  const html = first + shown.map((g) => `<button type="button" data-game="${esc(g.id)}" aria-pressed="${on(g)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}" class="k-tab${on(g) ? ' on' : ''}">${GAME_ICON[g.id] ?? ''}<span>${esc(gameName(g))}</span></button>`).join('')
+    + adds.map((g) => `<button type="button" class="k-tab game-add" data-game="${esc(g.id)}" aria-label="${esc(gameName(g))}" title="${esc(gameName(g))}">${PLUS}<span>${esc(gameName(g))}</span></button>`).join('');
   // 같으면 그대로 (초점 유지)
   if (el.painted !== html) { el.innerHTML = html; el.painted = html; }
   if (typeof dispatchEvent === 'function') dispatchEvent(new Event('kgg-room'));

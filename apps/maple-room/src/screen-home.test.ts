@@ -170,12 +170,13 @@ describe('메이플 첫 화면', () => {
     assert.match(html, /data-key="retry"/);
     assert.doesNotMatch(html, /data-key="more"/);
   });
-  it('순위 줄은 전부, 고른 친구가 마을에. 오늘 1등일 때만 말풍선', () => {
+  it('순위 줄은 전부, 고른 친구가 제 레벨의 마을에. 오늘 1등일 때만 표시', () => {
     const html = v.mapleHome(room(9), result(9), ui());
-    assert.equal((html.match(/class="m-row[ "]/g) ?? []).length, 9);
-    assert.match(html, /class="tag">친구0</);
-    assert.doesNotMatch(html, /h-bub/);
-    assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /h-bub[\s\S]*\+9억[\s\S]*class="tag">친구8</);
+    assert.equal((html.match(/class="k-row m-row[ "]/g) ?? []).length, 9);
+    assert.match(html, /class="map" src="\/img\/scene\/town-arcs"/);
+    assert.match(html, /m-me" title="친구0/);
+    assert.doesNotMatch(html, /오늘 1등/);
+    assert.match(v.mapleHome(room(9), result(9), ui({ me: 'm8' })), /m-me" title="친구8[\s\S]*\+9억[\s\S]*title="오늘 1등"/);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
   });
   it('바로 위와의 격차: 며칠 새 벌어졌나 좁혀졌나, 역전 예상. 승패는 안 셈', () => {
@@ -194,7 +195,7 @@ describe('메이플 첫 화면', () => {
     const one = (canEdit: boolean) => { const r = room(1); r.canEdit = canEdit; return v.mapleHome(r, result(1), ui()); };
     assert.match(one(true), /data-key="add"/);
     assert.doesNotMatch(one(false), /data-key="add"/);
-    assert.doesNotMatch(one(true), /1등|하루 등수|t-strip|m-got"><i/);
+    assert.doesNotMatch(one(true), /1등|하루 등수|m-days|m-run/);
     assert.doesNotMatch(v.mapleHome(room(2), result(2), ui()), /data-key="add"/);
     assert.doesNotMatch(v.mapleHome(room(1), null, ui()), /바로 위와의 격차/);
     assert.match(v.mapleHome(room(2), null, ui()), /바로 위와의 격차/);
@@ -202,46 +203,49 @@ describe('메이플 첫 화면', () => {
   it('목표 레벨: 먼저 닿을 순서, 예상 없음은 뒤로, 모두 닿으면 칸째 없음', () => {
     const goal = (rows: object[]) => ({ ...result(3), reachForecast: { target: 280, rows } });
     const some = goal([{ memberId: 'm0', days: null, date: null, reached: false }, { memberId: 'm1', days: 9, date: '2026-12-29', reached: false }, { memberId: 'm2', days: 0, date: null, reached: true }]);
-    assert.match(seen(v.mapleHome(room(3), some, ui())), /280 먼저 찍기 최근 속도로 예상 .*친구2 Lv.270 도착 .*친구1 Lv.270 9일 뒤 12\/29 .*친구0 Lv.270 10레벨 남음 /);
+    // 달리기 판의 자리는 가까운 순서. 고른 친구만 값이 보이고 나머지는 올리면 (title)
+    const html = v.mapleHome(room(3), some, ui({ run: 'go' }));
+    const at = (name: string) => Number(new RegExp(`--p:([\\d.]+)%[^>]*title="${name} `).exec(html)?.[1]);
+    assert.ok(at('친구2') > at('친구1') && at('친구1') > at('친구0'));
+    assert.match(html, /title="친구2 도착"/);
+    assert.match(html, /title="친구1 9일, 12\/29"/);
+    assert.match(seen(html), /280까지 10레벨 남음/);
     assert.doesNotMatch(v.mapleHome(room(1), goal([{ memberId: 'm0', reached: true }]), ui()), /먼저 찍기/);
   });
   it('기록이 빈 날과 늦은 친구: 등수 칸은 -, 오늘에는 안 셈, 그래프는 있는 값만', () => {
     const d = result(3) as any;
     d.race.lines[0].values = [8, null]; d.race.lines[2].values = [null, null];
     d.exp.m0.d = '2026-12-19'; d.exp.m1.d = '2026-12-20'; delete d.exp.m2;
-    const html = v.mapleHome(room(3), d, ui());
+    const html = v.mapleHome(room(3), d, ui({ run: 'day' }));
     assert.match(seen(html), /친구0, 친구2: 하루치를 셀 기록 없음/);
     assert.equal((html.match(/<polyline/g) ?? []).length, 2);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity/);
   });
   it('구경만 하는 친구는 맨 아래, 번호와 오늘 1등과 격차에서 빠짐', () => {
     const d = { ...result(3), spectators: ['m2'] };
-    const html = v.mapleHome(room(3), d, ui({ me: 'm2' })), s = seen(html);
-    assert.doesNotMatch(html, /h-bub/);
-    assert.match(s, /- 비 친구2 .*?구경 중/);
+    const html = v.mapleHome(room(3), d, ui({ me: 'm2' }));
+    assert.doesNotMatch(html, /오늘 1등/);
+    assert.match(html, /m-row out on"[^>]*data-key="me:m2"[^>]*><i title="구경 중"/);
     assert.equal((html.match(/class="m-duel"/g) ?? []).length, 1);
-    assert.match(v.mapleHome(room(3), d, ui({ me: 'm1' })), /h-bub/);
+    assert.match(v.mapleHome(room(3), d, ui({ me: 'm1' })), /오늘 1등/);
   });
-  it('전날이 추정값이면 오늘 1등이 아님. 레벨은 그날과 전날 기록이 둘 다 있을 때만', () => {
+  it('전날이 추정값이면 오늘 1등이 아님', () => {
     const d = result(2) as any;
     d.race.lines[1].filled = ['2026-12-19'];
-    const html = v.mapleHome(room(2), d, ui());
-    assert.match(html, /h-bub[\s\S]*class="tag">친구0</);
+    const html = v.mapleHome(room(2), d, ui({ run: 'day' }));
+    assert.match(html, /m-me" title="친구0[\s\S]*오늘 1등/);
     assert.match(seen(html), /친구1: 하루치를 셀 기록 없음/);
-    const late = room(1);
-    late.members[0].series = [{ d: '2026-12-20', lv: 270, rate: 1 }, { d: '2026-12-22', lv: 275, rate: 1 }];
-    assert.doesNotMatch(v.mapleHome(late, result(1), ui()), /Lv \+/);
   });
   it('챌린저스와 본서버: 둘 다 있을 때만 단추, 고른 서버끼리 순위', () => {
     const r = room(3);
     r.members.forEach((m: any, i: number) => { m.world = i === 1 ? '스카니아' : '챌린저스2'; });
     const all = v.mapleHome(r, result(3), ui());
     assert.match(seen(all), /전체 챌린저스 본서버/);
-    assert.match(seen(all), /친구0 비숍, 챌린저스2/);
+    assert.match(all, /title="친구0, 비숍, 챌린저스2"/);
     const season = v.mapleHome(r, result(3), ui({ realm: 'season' }));
-    assert.equal((season.match(/class="m-row[ "]/g) ?? []).length, 2);
+    assert.equal((season.match(/class="k-row m-row[ "]/g) ?? []).length, 2);
     assert.doesNotMatch(season, /친구1/);
-    assert.match(seen(season), /2 비 친구2 .*?1위와/);
+    assert.match(season, /data-key="me:m2"[\s\S]*?title="1위와의 격차/);
     assert.doesNotMatch(v.mapleHome(room(3), result(3), ui({ realm: 'main' })), /realm:/);
   });
   it('사람별: 묶은 캐릭터는 가장 높은 하나로, 이름은 묶음 이름', () => {
@@ -249,7 +253,7 @@ describe('메이플 첫 화면', () => {
     r.people = [{ id: 'p', name: '철수', members: ['m2', 'm0'] }];
     assert.match(v.mapleHome(r, result(3), ui()), /data-key="by:person"/);
     const html = v.mapleHome(r, result(3), ui({ by: 'person' }));
-    assert.equal((html.match(/class="m-row[ "]/g) ?? []).length, 2);
+    assert.equal((html.match(/class="k-row m-row[ "]/g) ?? []).length, 2);
     assert.match(seen(html), /1 비 철수 친구0 외 1 /);
     r.people = undefined;
     assert.doesNotMatch(v.mapleHome(r, result(3), ui({ by: 'person' })), /by:person|철수/);
@@ -285,4 +289,10 @@ describe('메이플 첫 화면', () => {
     assert.equal(v.josa('티메토', '을', '를'), '티메토를');
     assert.equal(v.josa('Abc', '이', '가'), 'Abc가');
   });
+});
+
+it('마을 그림은 모두 서버의 허용 목록에 있음', async () => {
+  const { TOWNS, townOf } = await import('../public/js/towns.js' as string), { IMG_SCENES } = await import('./routes/img.ts');
+  for (const [lv] of TOWNS) assert.ok(IMG_SCENES.includes(townOf(lv).split('/').at(-1)), String(lv));
+  assert.deepEqual([townOf(undefined), townOf(259), townOf(260), townOf(300)].map((x) => x.split('-')[1]), ['hene', 'limen', 'cern', 'arcs']);
 });

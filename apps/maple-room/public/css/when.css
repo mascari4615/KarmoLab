@@ -40,7 +40,7 @@
 .w-bars i.no{visibility:hidden}
 .w-bars i.top{background:var(--acc);opacity:1}
 .w-pairs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.w-pairs li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:20px 12px;border-radius:14px;background:var(--surface-2);text-align:center}
+.w-pairs li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:20px 12px;border-radius:0;background:var(--surface-2);text-align:center}
 .w-pairs li:hover{background:var(--surface-3)}
 .w-pairs a{position:absolute;inset:0;border-radius:inherit}
 .w-pairs span{min-width:0;display:grid;justify-items:center;gap:8px}

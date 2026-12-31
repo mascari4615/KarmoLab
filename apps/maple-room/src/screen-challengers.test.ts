@@ -98,7 +98,7 @@ it('안쪽 쪽들: 표마다 주소 하나, 탭은 「챌섭」, 내용은 표',
     location.hash = `#abcdefghij/g/maple/all/${page}`;
     assert.equal(core.allView(), page);
     const html = all.allPage('maple', page, core.state.room, null, { n: {} }, at('2026-12-28T12:00:00'));
-    assert.match(html, /aria-current="page">챌섭</);
+    assert.match(html, /aria-current="page"><svg[\s\S]*?<\/svg>챌섭</);
     assert.match(html, new RegExp(`class="c-rail".*data-key="guide:${page}" aria-current="page"`));
     const names = [...html.matchAll(/<table class="c-tb" aria-label="([^"]*)"/g)].map((m) => m[1]);
     assert.deepEqual(names, heads[page] ?? [], page);
@@ -169,7 +169,7 @@ it('쪽: 빈 방, 계산 중에도 보이고 이름은 글자로', () => {
   for (const members of [[], [member('a', '<img src=x>', 271), member('b', '새친구')]]) {
     core.state.room = { code: 'abcdefghij', members, canEdit: false };
     const html = all.allPage('maple', core.allView(), core.state.room, null, { n: {} }, at('2026-12-24T12:00:00'));
-    assert.match(html, /aria-current="page">챌섭</);
+    assert.match(html, /aria-current="page"><svg[\s\S]*?<\/svg>챌섭</);
     assert.match(html, /<strong>2주차<\/strong>/);
     assert.doesNotMatch(html, /undefined|null|NaN|Infinity|<img src=x>/);
   }

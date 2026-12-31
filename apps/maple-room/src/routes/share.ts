@@ -27,7 +27,7 @@ import { clipRoom, periodJson, periodKey, periodOf } from '../period.ts';
 import { PeriodCache } from '../period-cache.ts';
 
 /** 화면 색 (public/css/tokens.css --p1..--p12 어두운 판, core.js COLORS 기본값과 같은 값, 같은 순서). 보이는 멤버 순서로 */
-const COLORS = ['#5ea8ff', '#b892ff', '#38c9d6', '#ef7ad4', '#bcd64a', '#8a9cff', '#a9d4ff', '#d9c2ff', '#3b93b0', '#b65cc8', '#8fa34a', '#9aa3b5'];
+const COLORS = ['#0398a1', '#458ace', '#c66561', '#dac6fb', '#b4deb2', '#e8ce99', '#a2d9fc', '#e29a5e', '#329c69', '#8378cd', '#fdc1ae', '#97e1da'];
 const CACHE_MAX = 32;
 
 /** og:image 는 절대 주소가 필요. MAPLE_ROOM_ORIGIN (https 출처만) 이 없으면 운영 주소 */

@@ -141,6 +141,39 @@ jobs:
           & npm ci --omit=dev --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "npm ci failed (exit $LASTEXITCODE)" }
 
+      # 마을 그림 (남의 게임 그림이라 이 공개 저장소에 없음) 을 비공개 memo 의 projects/maple-room/scene 에서 데이터 폴더로.
+      # 못 받아도 배포는 계속. 앱은 그림이 없으면 하늘과 땅 색으로 그림. 토큰은 출력하지 않음.
+      - name: Copy town pictures into the data folder
+        shell: 'powershell -ExecutionPolicy Bypass -File {0}'
+        continue-on-error: true
+        env:
+          MEMO_PAT: ${{ secrets.MEMO_GITHUB_PAT }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          if ([string]::IsNullOrEmpty($env:MEMO_PAT)) { Write-Output '::warning title=town-pictures::secret MEMO_GITHUB_PAT is empty. Kept the pictures already on disk.'; exit 0 }
+          $scene = Join-Path $env:MAPLE_ROOT 'data\scene'
+          New-Item -ItemType Directory -Force -Path $scene | Out-Null
+          $api = 'https://api.github.com/repos/mascari4615/memo/contents/projects/maple-room/scene'
+          $auth = @{ Authorization = "Bearer $($env:MEMO_PAT)"; 'User-Agent' = 'karmogg-deploy' }
+          try {
+            $list = Invoke-RestMethod -Uri $api -Headers $auth -TimeoutSec 30
+            $done = 0
+            foreach ($f in @($list | Where-Object { $_.name -match '^town-[a-z]+\.webp$' })) {
+              $to = Join-Path $scene $f.name
+              if ((Test-Path -LiteralPath $to) -and ((Get-Item -LiteralPath $to).Length -eq $f.size)) { continue }
+              $tmp = "$to.part"
+              Invoke-WebRequest -Uri "$api/$($f.name)" -Headers ($auth + @{ Accept = 'application/vnd.github.raw' }) -OutFile $tmp -TimeoutSec 60 -UseBasicParsing
+              if ((Get-Item -LiteralPath $tmp).Length -ne $f.size) { throw "size mismatch: $($f.name)" }
+              Move-Item -LiteralPath $tmp -Destination $to -Force
+              $done++
+            }
+            Write-Host "town pictures: $(@($list).Count) listed, $done copied"
+          } catch {
+            Write-Output "::warning title=town-pictures::copy failed: $($_.Exception.Message). Kept the pictures already on disk."
+          }
+
       - name: Configure service and restart
         shell: 'powershell -ExecutionPolicy Bypass -File {0}'
         env:

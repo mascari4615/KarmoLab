@@ -6,6 +6,8 @@ import { tierName } from './tier.js';
 import { recentOf, kstToday, RECENT_GAMES, WEEK_DAYS } from './tftrecent.js';
 import { ago, big, eok, md } from './format.js';
 import { folded, filters, seasonNote, DOWN, ROOMY, emptyHome, face, fails, gamesNote, head, josa, longName, ME, newsText, placeColor, body, tierOf, tftOrder, mapleOrder, unit, versus, scoped, modeSwitch, kindTag, kindSwitch, averaged, dailyGains, gapMove, moved, passIn, byRealm, jobOf, byPerson, personSwitch } from './home-view.js';
+import { DAYS, FRIENDS, HOUSE, PENNANT, RANKS, SCALES, SWORD } from './icons.js';
+import { townOf } from './towns.js';
 import { gearPage, serverBoard, watchers } from './gear-view.js';
 import { challengersPage, GUIDE_PAGES } from './challengers-view.js';
 export { dailyGains };
@@ -23,9 +25,10 @@ export const pageOf = (game, view) => (PAGES[game].some(([k]) => k === view) || 
 const ENOUGH = 10;
 const FIRST = { recent: 5, days: 7, games: 8, news: 12, pairs: 6, duel: 6 }, STEP = 20;
 
+const NAV_ICON = { home: HOUSE, recent: DAYS, board: RANKS, games: FRIENDS, versus: SCALES, gear: SWORD, guide: PENNANT };
 /** 방의 모든 화면에 붙는 탭 한 줄. page = 'home' | 쪽 이름. */
 export const nav = (game, page) => `<nav class="h-in a-nav" aria-label="화면">${[['home', '홈', gameHash(game)], ...PAGES[game].map(([k, name]) => [k, name, allHash(k)])]
-  .map(([k, name, href]) => `<a href="${esc(href)}" data-key="nav:${k}"${k === (inGuide(page) ? 'guide' : page) ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
+  .map(([k, name, href]) => `<a class="k-sub" href="${esc(href)}" data-key="nav:${k}"${k === (inGuide(page) ? 'guide' : page) ? ' aria-current="page"' : ''}>${NAV_ICON[k] ?? ''}${name}</a>`).join('')}</nav>`;
 const inside = (html) => `<div class="h-in">${html}</div>`;
 const modes = (html) => (html ? inside(`<div class="h-modes">${html}</div>`) : '');
 const say = (title, text) => inside(`<div class="a-none"><h2>${title}</h2><p class="h-say">${text}</p></div>`);
@@ -256,7 +259,8 @@ function tftVersus(room, list, ui, now) {
 // ---- 메이플 ----
 
 const gainText = (v) => `${v > 0 ? '+' : ''}${eok(v)}`;
-const scene = (html, cls = '') => `<div class="h-stage a-stage${cls}"><img class="map" src="img/scene/maple" alt="">${html}</div>`;
+/** m = 그 레벨의 마을에 설 친구 */
+const scene = (html, m, cls = '') => `<div class="h-stage a-stage${cls}"><img class="map" src="${townOf(lastPoint(m)?.lv)}" alt="">${html}</div>`;
 const paces = (d) => new Map((d.hexagon?.members ?? []).map((h) => [h.memberId, h.raw?.pace]));
 const lvOf = (m, d) => d.exp[m.id]?.lv ?? lastPoint(m)?.lv ?? '-';
 
@@ -264,7 +268,7 @@ function mapleRecent(list, d, ui) {
   const me = list.find((m) => m.id === ui.me) ?? list[0], all = dailyGains(d.race), mine = all.get(me.id) ?? [];
   const few = list.length <= 4;
   const cast = few ? list : [me];
-  const stage = scene(`<div class="h-cast n${cast.length}">${cast.map((m) => `<button type="button" class="h-ch a-ch" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">${body(m, ' hi')}<span class="tag">${esc(m.name)}</span></button>`).join('')}</div>`);
+  const stage = scene(`<div class="h-cast n${cast.length}">${cast.map((m) => `<button type="button" class="h-ch a-ch" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">${body(m, ' hi')}<span class="tag">${esc(m.name)}</span></button>`).join('')}</div>`, me);
   const e = d.exp[me.id], pace = paces(d).get(me.id), line = d.race.lines.find((l) => l.memberId === me.id), best = mine.reduce((a, g) => (!a || g.gain > a.gain ? g : a), null);
   const top = `${few ? '' : picks(list, me.id, 'me')}<div class="a-who${longName(me.name)}"><div><h1>${named(me)}</h1><p>${jobOf(me)}${fails(me)}</p></div></div>`
     + sums([['레벨', `${lvOf(me, d)}${e?.rate != null ? `<small>${Number(e.rate).toFixed(1)}%</small>` : ''}`], ['이번 시즌', d.firstDay ? '-' : esc(line?.totalText ?? '-')], [`${WEEK_DAYS}일 평균`, pace == null ? '-' : eok(pace / 1e8)], ['가장 많이 얻은 날', best && best.gain > 0 ? `${eok(best.gain)}<small>${md(best.d)}</small>` : '-']]);
@@ -313,7 +317,7 @@ function mapleVersus(list, d, ui) {
   const duos = list.flatMap((a, i) => list.slice(i + 1).map((b, k) => [a, b, total(a) == null || total(b) == null ? null : total(a) - total(b), k])).sort((x, y) => x[3] - y[3]);
   const [a, b, gap] = duos.find(([a, b]) => pairKey(a, b) === ui.pair) ?? duos[0], cur = [a, b];
   const games = (all.get(a.id) ?? []).flatMap((g) => { const o = (all.get(b.id) ?? []).find((q) => q.d === g.d); return o ? [{ d: g.d, a: g.gain, b: o.gain }] : []; });
-  const stage = scene(`<div class="h-cast a-two"><div class="h-ch flip">${body(a, ' hi')}<span class="tag">${esc(a.name)}</span></div><div class="h-ch">${gap == null ? '' : `<div class="h-bub a-score m-gap"><b>${eok(Math.abs(gap))}</b><small>총 경험치 차이</small></div>`}</div><div class="h-ch">${body(b, ' hi')}<span class="tag">${esc(b.name)}</span></div></div>`);
+  const stage = scene(`<div class="h-cast a-two"><div class="h-ch flip">${body(a, ' hi')}<span class="tag">${esc(a.name)}</span></div><div class="h-ch">${gap == null ? '' : `<div class="h-bub a-score m-gap"><b>${eok(Math.abs(gap))}</b><small>총 경험치 차이</small></div>`}</div><div class="h-ch">${body(b, ' hi')}<span class="tag">${esc(b.name)}</span></div></div>`, a);
   const [hi, lo] = gap < 0 ? [b, a] : [a, b], g = gapMove(d.race, hi, lo), when = passIn(d, a, b);
   const lead = gap ? `<p class="a-gap">${esc(josa(hi.name, '이', '가'))} 앞섬${g ? `, 최근 ${g.days}일 동안 ${g.move ? `<b>${eok(Math.abs(g.move))}</b> ` : ''}${moved(g.move)}` : ''}</p>` : '';
   const chase = when ? `<p class="h-say">최근 ${WEEK_DAYS}일 평균이면 ${when}일 뒤 역전</p>` : '';

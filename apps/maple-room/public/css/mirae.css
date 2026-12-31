@@ -19,7 +19,7 @@ img { display: block; }
 .logo { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 25px; font-weight: 850; letter-spacing: -.03em; white-space: nowrap; text-decoration: none; }
 .logo i { font-style: normal; color: var(--acc); }
 .logo .mark { width: 25px; height: 25px; stroke: none; }
-.logo .mark rect { fill: var(--acc); }
+.logo .mark rect { fill: var(--core-hi); }
 .logo .mark path { fill: #fff; }
 .bar h1 { flex: none; margin: 0 8px 0 8px; padding-left: 16px; border-left: 1px solid var(--line-strong); font-size: 20px; font-weight: 800; line-height: 1.2; }
 .games { display: flex; justify-content: safe flex-end; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }

@@ -6,6 +6,9 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+/** 이 폴더를 못 읽는 앱에 두는 사본. KarmoGG 는 제 폴더만 받아 배포함 */
+export const COPIES = ['../../apps/maple-room/public/css/karmo.css'];
+
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 export const tokens = JSON.parse(read('tokens.json'));
 const HEAD = '/* 생성물. 고칠 곳은 packages/design 의 tokens.json 과 src/, 그다음 `npm run build` */\n';
@@ -49,4 +52,5 @@ export function uss() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   fs.writeFileSync(new URL('dist/karmo.css', import.meta.url), css());
   fs.writeFileSync(new URL('dist/karmo.uss', import.meta.url), uss());
+  for (const to of COPIES) fs.writeFileSync(new URL(to, import.meta.url), css());
 }

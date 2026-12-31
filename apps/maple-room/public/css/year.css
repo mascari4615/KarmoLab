@@ -14,7 +14,7 @@
 .yr-mon{list-style:none;padding:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;position:relative;z-index:1}
 .yr-mon li{min-width:0}
 #home .yr-mon button{display:block;width:100%;padding:0;border:0;background:none;text-align:left;color:inherit;font:inherit}
-.yr-mon li div{position:relative;height:104px;border-radius:10px;overflow:hidden;background:var(--surface-2)}
+.yr-mon li div{position:relative;height:104px;border-radius:0;overflow:hidden;background:var(--surface-2)}
 #home .yr-mon img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
 .yr-mon .fc{position:absolute;inset:0;display:grid;place-items:center}
 #home .yr-mon .fc .av{width:48px;height:48px;font-size:18px}
@@ -34,8 +34,8 @@
 /* 친구마다 한 해 */
 #home .yr-sec{margin:0 0 20px;padding:0;border:0;background:none;box-shadow:none}
 .yr-fr{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.yr-fr li{position:relative;border-radius:16px;overflow:hidden;background:var(--surface)}
-.yr-fr li>a{position:absolute;inset:0;z-index:2;border-radius:16px}
+.yr-fr li{position:relative;border-radius:0;overflow:hidden;background:var(--surface)}
+.yr-fr li>a{position:absolute;inset:0;z-index:2;border-radius:0}
 .yr-fr li>a:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
 .yr-fr li:hover .bg{filter:brightness(1.12)}
 .yr-fr .p{position:relative;height:150px;overflow:hidden;background:var(--surface-2)}

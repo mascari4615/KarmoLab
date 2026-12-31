@@ -14,6 +14,8 @@ import { funCards } from './fun-cards.js';
 import { tftFun } from './fun-games.js';
 import { mapleStyle, styleCards } from './style-view.js';
 import { dayCard, gameLines, lineCount } from './know-view.js';
+import { townOf } from './towns.js';
+import { BOLT, CROWN, EYE, FLAG, FLAME, GAP, MEDAL, TREND } from './icons.js';
 
 // Lucide chevron-down, arrow-right, user-plus (ISC)
 export const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -277,9 +279,7 @@ export function settledDay(gains, dates, now) {
   const grew = (day) => [...gains.values()].filter((list) => list.some((g) => g.d === day && g.gain > 0)).length;
   return grew(end) < 2 && grew(before) ? before : end;
 }
-const dayCell = (p) => `<i class="t-p${p ? (p === 1 ? ' top' : p <= 4 ? ' mid' : '') : ''}">${p ?? '-'}</i>`;
 const more = (view, text) => `<a class="h-less" href="${esc(allHash(view))}" data-key="nav:${view}">${text}</a>`;
-const meter = (m, share) => `<span class="m-bar"><u style="width:${Math.min(100, Math.max(0, share * 100)).toFixed(1)}%;--c:${colorOf(m)}"></u></span>`;
 
 /** 두 친구의 경험치 격차가 최근 며칠 (최대 7일) 새 바뀐 양 (억). 양수 = 벌어짐. RPG 는 판이 없어 승패로 안 셈 */
 export function gapMove(race, hi, lo) {
@@ -393,41 +393,61 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   const dates = ok ? d.race.dates : [], end = dates.at(-1);
   const gains = ok ? new Map([...dailyGains(d.race)].filter(([id]) => by.has(id))) : new Map();
   const rivals = new Map([...gains].filter(([id]) => !watch.has(id)));
-  // 말풍선, 등수 칸, 얻은 경험치 목록은 모두 같은 날 (day). 오늘 = 기록의 마지막 날. 늦은 친구와, 전날이 비어 추정인 값은 셈에서 빠짐 (null)
+  // 등수 막대, 얻은 경험치, 달리기는 모두 같은 날 (day). 오늘 = 기록의 마지막 날. 늦은 친구와, 전날이 비어 추정인 값은 셈에서 빠짐 (null)
   const day = settledDay(rivals, dates, now), over = ok && Boolean(d.season?.over), word = over ? md(day) : day === end ? '오늘' : '어제', season = ok ? seasonNote(d) : '';
   const today = (m) => gains.get(m.id)?.find((g) => g.d === day)?.gain ?? null;
   const todayText = (m) => { const e = d.exp[m.id]; return (day === end && e?.d === end && e.todayGainText) || `${today(m) > 0 ? '+' : ''}${eok(today(m))}`; };
-  const me = by.get(ui.me) ?? order[0], alone = racers.length < 2, best = dayPlace(rivals, me.id, day) === 1;
+  const me = by.get(ui.me) ?? order[0], alone = racers.length < 2;
 
   // 혼자면 하루 등수는 늘 1등이라 뺌
   const days = alone ? [] : dates.slice(1, dates.indexOf(day) + 1).slice(-DAYS_SHOWN);
+  const total = (q) => (ok && d.exp[q?.id]?.totalExp != null ? Number(d.exp[q.id].totalExp) / 1e8 : null);
   const rows = order.map((m, i) => {
-    const e = ok ? d.exp[m.id] : null, p = lastPoint(m), out = watch.has(m.id), up = racers[i - 1], down = racers[i + 1];
-    const total = (q) => (ok && d.exp[q?.id]?.totalExp != null ? Number(d.exp[q.id].totalExp) / 1e8 : null);
-    const gap = out ? '구경 중' : total(m) == null ? '' : up ? (total(up) == null ? '' : `${i}위와 ${total(up) > total(m) ? eok(total(up) - total(m)) : '같음'}`) : total(down) == null ? '' : total(m) > total(down) ? `${eok(total(m) - total(down))} 앞섬` : '2위와 같음';
-    const rate = e?.rate ?? p?.rate;
-    return `<button type="button" class="m-row${order.length === 1 ? ' solo' : ''}${m === me ? ' on' : ''}${longName(m.name)}" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">${order.length === 1 ? '' : `<i>${out ? '-' : i + 1}</i>`}${face(m)}`
-      + `<span class="m-nm${m.mine ? ' mine' : ''}"><b>${esc(m.name)}</b>${m.mine ? ME : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}${days.length ? `<span class="t-strip">${days.map((x) => dayCell(dayPlace(rivals, m.id, x))).join('')}</span>` : ''}</span>`
-      + `<span class="m-lv"><b><em>Lv.</em>${e?.lv ?? p?.lv ?? '-'}${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</b><small>${gap}</small></span></button>`;
+    const e = ok ? d.exp[m.id] : null, p = lastPoint(m), out = watch.has(m.id), up = racers[i - 1], lv = e?.lv ?? p?.lv, rate = e?.rate ?? p?.rate;
+    const apart = out || !up || total(m) == null || total(up) == null ? null : Math.max(0, total(up) - total(m)), pass = apart == null || !d.rivals ? undefined : passIn(d, up, m);
+    const far = apart == null ? '' : apart ? eok(apart) : '같음';
+    const place = days.map((x) => dayPlace(rivals, m.id, x)), told = `최근 ${days.length}일 하루 등수: ${place.map((x) => x ?? '-').join(', ')}`;
+    return `<button type="button" class="k-row m-row${order.length === 1 ? ' solo' : ''}${out ? ' out' : ''}${m === me ? ' on' : ''}${longName(m.name)}" style="--c:${colorOf(m)};--pic:url(${townOf(lv)})" data-key="me:${esc(m.id)}" aria-pressed="${m === me}">`
+      + `${order.length === 1 ? '' : out ? `<i title="구경 중" role="img" aria-label="구경 중">${EYE}</i>` : `<i>${i + 1}</i>`}${face(m)}`
+      + `<span class="m-nm${m.mine ? ' mine' : ''}"><b>${esc(m.name)}</b>${m.mine ? ME : ''}${m.note ? `<small>${esc(m.note)}</small>` : ''}${fails(m)}${days.length && !out ? `<span class="m-days" role="img" title="${told}" aria-label="${told}">${place.map((x) => `<u${x === 1 ? ' class="top"' : ''} style="--h:${x ? Math.max(1, 6 - x) : 0}"></u>`).join('')}</span>` : ''}</span>`
+      + `<span class="m-lv"><b><em>Lv.</em>${lv ?? '-'}</b>${rate == null ? '' : `<small>${Math.floor(rate)}%</small>`}</span><span class="k-meter" style="--v:${Math.min(100, Math.max(0, rate ?? 0)).toFixed(1)}%"><i></i></span>`
+      + `${far ? `<span class="k-badge m-far${pass ? ' k-hot' : ''}" title="${i}위와의 격차 ${far}">${pass ? `${BOLT}${pass}일 뒤 역전` : `${GAP}${far}`}</span>` : ''}</button>`;
   }).join('');
-  const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="img/scene/maple" alt=""></div><div class="h-in">`
-    + `<div class="m-me">${best ? `<div class="h-bub"><b>${esc(todayText(me))}</b><small>${word}${alone ? '' : ' 1등'}</small></div>` : ''}${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}<span class="tag">${esc(me.name)}<small>${jobOf(me)}</small></span></div>`
-    + `<div class="m-board${order.length > ROOMY ? ' many' : ''}"><div class="h-modes">${filters(ui, chips + personSwitch(room, ui))}</div>${rows}${days.length ? `<p class="t-key">작은 칸은 최근 ${days.length}일의 하루 등수, 오른쪽이 ${over ? md(day) : day === end ? '최신' : '어제'}</p>` : ''}${season ? `<p class="t-key">${season}</p>` : ''}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div></div>`;
-  if (!d) return hero + round('h-in', `<div class="t-grid m-grid" aria-busy="true">${['오늘 얻은 경험치', ...(alone ? [] : ['바로 위와의 격차'])].map((name) => `<section class="t-card">${head(name, '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section>`).join('')}</div>`);
-  if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('오늘 얻은 경험치')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
+
+  const goal = ok ? d.reachForecast : null, goals = new Map((goal?.rows ?? []).filter((r) => by.has(r.memberId)).map((r) => [r.memberId, r]));
+  const lines = ok ? d.race.lines.filter((l) => by.has(l.memberId)) : [], earned = new Map(lines.map((l) => [l.memberId, { v: l.values.findLast((n) => n != null) ?? null, text: l.totalText }]));
+  const earnedText = (m) => { const l = earned.get(m.id); return l?.v == null ? '' : l.text ?? eok(l.v); };
+  const goalText = (m, r) => (r.reached ? '도착' : r.days == null ? `${goal.target - (d.exp[m.id]?.lv ?? lastPoint(m).lv)}레벨 남음` : `${r.days}일`);
+  const record = ok && day === end && (d.personalBest ?? []).some((p) => p.newToday && p.memberId === me.id && (gains.get(me.id)?.length ?? 0) > 2);
+  const best = dayPlace(rivals, me.id, day) === 1 && !alone, badge = (icon, name) => `<span class="m-new" role="img" title="${name}" aria-label="${name}">${icon}</span>`;
+  // 고른 친구의 기록 셋. 덧붙는 표시는 배지, 올리면 뜻
+  const stats = !ok ? '' : [
+    today(me) == null ? null : [TREND, `${word} 얻은 경험치`, esc(todayText(me)) + (best ? badge(CROWN, `${word} 1등`) : '') + (record ? badge(MEDAL, '하루 신기록') : '')],
+    earnedText(me) ? [FLAME, '시즌에 얻은 경험치', esc(earnedText(me))] : null,
+    !over && goals.has(me.id) ? [FLAG, `${goal.target}까지`, goalText(me, goals.get(me.id))] : null,
+  ].filter(Boolean).map(([icon, name, v]) => `<div class="k-plate m-stat">${icon}<div><small>${name}</small><strong>${v}</strong></div></div>`).join('');
+
+  // 달리기: 같은 자리에서 오늘, 시즌, 목표 레벨을 바꿔 봄. 달리는 친구를 누르면 그 친구로
+  const most = Math.max(0, ...order.map((m) => today(m) ?? 0)), top = Math.max(0, ...[...earned.values()].map((x) => x.v ?? 0)), long = Math.max(1, ...[...goals.values()].map((r) => r.days ?? 0));
+  const RUNS = alone || !ok ? [] : [
+    ['day', `${word}`, TREND, most > 0, (m) => (today(m) == null ? null : [today(m) / most, todayText(m)])],
+    ['sea', '시즌 달리기', FLAME, top > 0, (m) => (earned.get(m.id)?.v == null ? null : [earned.get(m.id).v / top, earnedText(m)])],
+    ['go', goal ? `${goal.target} 먼저 찍기` : '', FLAG, !over && [...goals.values()].some((r) => !r.reached), (m) => { const r = goals.get(m.id); return r ? [r.reached ? 1 : r.days == null ? 0 : 1 - r.days / (long * 1.06), goalText(m, r) + (!r.reached && r.date ? `, ${md(r.date, end.slice(0, 4))}` : '')] : null; }],
+  ].filter(([, , , on]) => on);
+  const run = RUNS.find(([k]) => k === (ui.run || 'sea')) ?? RUNS[0];
+  // 오늘은 하루치를 셀 수 없는 친구도 알림
+  const late = run?.[0] === 'day' ? order.filter((m) => today(m) == null) : [];
+  const race = !run ? (ok && !alone ? '<section class="k-plate m-race"><p class="m-say">기록 이틀째부터 나옴</p></section>' : '') : `<section class="k-plate m-race"><div class="m-tabs" role="group" aria-label="달리기">${RUNS.map(([k, name, icon]) => `<button type="button" class="k-sub" data-key="run:${k}" aria-pressed="${k === run[0]}">${icon}${name}</button>`).join('')}</div><div class="m-track"><i class="m-fin"></i>`
+    + `${order.map((m) => [m, run[4](m)]).filter(([, x]) => x).sort((a, b) => (a[0] === me) - (b[0] === me) || a[1][0] - b[1][0]).map(([m, [share, text]]) => `<button type="button" class="m-run${m === me ? ' on' : ''}" style="--p:${(Math.min(1, Math.max(0, share)) * 100).toFixed(1)}%;--c:${colorOf(m)}" data-key="me:${esc(m.id)}" title="${esc(m.name)} ${esc(text)}" aria-label="${esc(m.name)} ${esc(text)}">${m === me ? `<u>${esc(text.split(', ')[0])}</u>` : ''}${body(m)}</button>`).join('')}${late.length ? `<small class="m-late">${late.map((m) => esc(m.name)).join(', ')}: 하루치를 셀 기록 없음</small>` : ''}</div></section>`;
+
+  const lvMe = (ok ? d.exp[me.id]?.lv : null) ?? lastPoint(me)?.lv;
+  const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="${townOf(lvMe)}" alt=""></div><div class="h-in">`
+    + `<div class="m-board${order.length > ROOMY + 3 ? ' many' : ''}">${rows}<div class="m-under">${season ? `<span class="t-key">${season}</span>` : ''}${filters(ui, chips + personSwitch(room, ui))}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div>`
+    + `<div class="m-me" title="${esc([me.name, me.cls, me.world].filter(Boolean).join(', '))}">${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}</div>${stats ? `<div class="m-side">${stats}</div>` : ''}${race}</div></div>`;
+  if (!d) return hero + (alone ? '' : round('h-in', `<div class="t-grid m-grid" aria-busy="true"><section class="t-card">${head('바로 위와의 격차', '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section></div>`));
+  if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('경험치 기록')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);
 
   const card = (title, note, html, ask = {}) => `<section class="t-card">${head(title, note, deepHash('maple', me.id, ask))}${html}</section>`;
-  const record = new Set((d.personalBest ?? []).filter((p) => day === end && p.newToday && (gains.get(p.memberId)?.length ?? 0) > 2).map((p) => p.memberId));
-  const run = order.filter((m) => today(m) != null).sort((a, b) => today(b) - today(a)), most = Math.max(0, ...run.map(today));
-  const got = run.map((m) => {
-    const lvOn = (day) => m.series.find((p) => p.d === day)?.lv, lv = lvOn(day) - lvOn(dates[dates.indexOf(day) - 1]), hot = record.has(m.id);
-    const note = [lv > 0 ? `Lv +${lv}` : '', hot ? '하루 신기록' : ''].filter(Boolean).join(', ');
-    return `<div class="m-got${alone ? ' solo' : ''}">${alone ? '' : dayCell(dayPlace(rivals, m.id, day))}${face(m)}<div><b>${esc(m.name)}</b>${meter(m, most > 0 ? today(m) / most : 0)}</div><strong>${esc(todayText(m))}${note ? `<small${hot ? ' class="hot"' : ''}>${note}</small>` : ''}</strong></div>`;
-  }).join('');
-  const late = order.filter((m) => today(m) == null);
-  const gotCard = card(`${word} 얻은 경험치`, !day ? '' : over ? '시즌 마지막 기록' : `${md(day)} 기록`, d.firstDay || !run.length ? '<p class="h-say">기록 이틀째부터 나옴</p>'
-    : `${got}${late.length ? `<p class="t-alone">${late.map((m) => esc(m.name)).join(', ')}: 하루치를 셀 기록 없음</p>` : ''}${more('recent', '날마다 보기')}`, { t: 'w' });
-
   const pairs = d.firstDay ? [] : racers.slice(1).flatMap((lo, i) => { const g = gapMove(d.race, racers[i], lo); return g ? [{ hi: racers[i], lo, ...g }] : []; });
   const gapRows = (ui.duos ? pairs : pairs.slice(0, folded(pairs, DUELS_SHOWN))).map(({ hi, lo, days, move }) => {
     const side = (m, cls) => `<div class="t-side${cls}">${face(m)}<div><span>${esc(m.name)}</span></div></div>`, when = passIn(d, hi, lo);
@@ -435,12 +455,6 @@ export function mapleHome(room, d, ui, now = Date.now()) {
   }).join('');
   const gapCard = pairs.length ? card('바로 위와의 격차', '', `${gapRows}${pairs.length > folded(pairs, DUELS_SHOWN) ? `<button type="button" class="h-less" data-key="duos">${ui.duos ? '접기' : `${pairs.length}쌍 다 보기`}</button>` : ''}${more('versus', '둘 골라 비교')}`) : '';
 
-  const goal = d.reachForecast, goalRows = (goal?.rows ?? []).filter((r) => by.has(r.memberId));
-  const wait = (r) => (r.reached ? -1 : r.days ?? Infinity);
-  const goalCard = !over && goalRows.some((r) => !r.reached) ? card(order.length > 1 ? `${goal.target} 먼저 찍기` : `${goal.target}까지`, goalRows.some((r) => !r.reached && r.days != null) ? '최근 속도로 예상' : '', [...goalRows].sort((a, b) => (wait(a) === wait(b) ? order.indexOf(by.get(a.memberId)) - order.indexOf(by.get(b.memberId)) : wait(a) - wait(b))).map((r) => {
-    const m = by.get(r.memberId), e = d.exp[m.id], lv = e?.lv ?? lastPoint(m).lv;
-    return `<div class="m-goal">${face(m)}<div><b>${esc(m.name)}</b><small>Lv.${lv}</small>${meter(m, r.reached ? 1 : (lv + (e?.rate ?? 0) / 100 - goal.target + 10) / 10)}</div><strong>${r.reached ? '도착' : r.days == null ? `${goal.target - lv}레벨 남음` : `${r.days}일 뒤`}${!r.reached && r.date ? `<small>${md(r.date, end.slice(0, 4))}</small>` : ''}</strong></div>`;
-  }).join('')) : '';
-  const runCard = card('시즌 달리기', `${md(d.seasonStart ?? dates[0])}부터 얻은 경험치`, runChart(order, d));
-  return hero + round('h-in', `${d.race && !watch.has(me.id) ? mapleStyle(d, racers, me, ui.know, ui.err) : ''}${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gotCard}${gapCard}${goalCard}${runCard}</div>`);
+  const runCard = card('시즌 흐름', `${md(d.seasonStart ?? dates[0])}부터 얻은 경험치`, runChart(order, d));
+  return hero + round('h-in', `${d.race && !watch.has(me.id) ? mapleStyle(d, racers, me, ui.know, ui.err) : ''}${funCards(d, by, room.people, ui.fun)}<div class="t-grid m-grid">${gapCard}${runCard}</div>`);
 }

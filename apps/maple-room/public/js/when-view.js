@@ -43,9 +43,9 @@ function title(d, now) {
 /** 그 게임을 한 친구마다 한 칸, 순위대로. 혼자 1등이면 넓게 */
 function lineup(d, deep) {
   const { list } = d, spec = SPEC[d.game], lead = list[0]?.at === 1 && list[1]?.at !== 1, rows = list.length > 7 ? 2 : 1, maple = d.game === 'maple';
-  return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}${maple && rows < 2 ? ' w-field' : ''}" style="--n:${Math.ceil(list.length / rows)}${maple && rows < 2 ? ';background-image:url(img/scene/maple)' : ''}" aria-label="${TABLE[d.game].short} 한 친구">${list.map((x) => {
+  return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}${maple && rows < 2 ? ' w-field' : ''}" style="--n:${Math.ceil(list.length / rows)}${maple && rows < 2 ? ';background-image:url(img/scene/town-hene)' : ''}" aria-label="${TABLE[d.game].short} 한 친구">${list.map((x) => {
     const m = d.members[x.id], sub = [x.n === undefined ? '' : `${x.n}판`, x.of ? `${esc(x.of)} ${d.game === 'steam' ? hours(x.ofN) : plays(x.ofN)}` : ''].filter(Boolean).join(', ');
-    return `<li class="g-${d.game}"><a href="${esc(deep(x.id))}" data-key="deep:open:${x.id}" aria-label="${esc(m.name)} 상세 보기"></a>${maple && rows > 1 ? '<img class="bg" src="img/scene/maple" alt="">' : x.art && !maple ? `<img class="bg${d.game === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : ''}`
+    return `<li class="g-${d.game}"><a href="${esc(deep(x.id))}" data-key="deep:open:${x.id}" aria-label="${esc(m.name)} 상세 보기"></a>${maple && rows > 1 ? '<img class="bg" src="img/scene/town-hene" alt="">' : x.art && !maple ? `<img class="bg${d.game === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : ''}`
       + `${maple && m.image ? `<img class="ch" src="${esc(m.image + poseOf(m))}" alt="">` : maple || !x.art ? `<span class="fc">${face(d, x.id)}</span>` : ''}`
       + `<div><b>${esc(m.name)}</b><strong>${x.v === undefined ? plays(x.n) : spec.say(x.v)}</strong>${sub && x.v !== undefined ? `<small>${sub}</small>` : x.v === undefined ? '<small>순위와 일반은 안 함</small>' : ''}</div></li>`;
   }).join('')}</ul>`;

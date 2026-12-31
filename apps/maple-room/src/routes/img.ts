@@ -51,7 +51,7 @@ export function allowMiraeFolders(folders: unknown[]): void {
   }
 }
 /** 방 배경 (남의 게임 그림이라 저장소에 없음). 운영자가 <데이터 폴더>/scene/<이름>.webp 로 두면 /img/scene/<이름> 으로 서빙, 없으면 404 */
-export const IMG_SCENES = ['maple', 'icon-maple', 'icon-tft', 'icon-lol', 'icon-steam', 'icon-loa'];
+export const IMG_SCENES = ['town-hene', 'town-leafre', 'town-yeoro', 'town-chuchu', 'town-lache', 'town-arcana', 'town-morass', 'town-limen', 'town-cern', 'town-arcs', 'icon-maple', 'icon-tft', 'icon-lol', 'icon-steam', 'icon-loa'];
 export const IMG_MAX_BYTES = 512 * 1024;
 export const IMG_TIMEOUT_MS = 5000;
 export const IMG_CACHE_TTL_MS = 7 * 86400e3;

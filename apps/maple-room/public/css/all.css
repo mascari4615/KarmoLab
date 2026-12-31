@@ -1,11 +1,11 @@
 /* 전체 기록 네 쪽 (js/all-view.js 짝, 접두 a-). 첫 화면과 같은 여백과 글자 크기, 공용 모양은 home.css */
 :where(#home) h1{margin:0}
 .a-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.a-nav{display:flex;align-items:center;gap:36px;min-height:72px;overflow-x:auto;scrollbar-width:none}
+.a-nav{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.a-nav>:first-child{margin-left:-12px}
 .a-nav::-webkit-scrollbar{display:none}
-.a-nav a{flex:none;display:flex;align-items:center;min-height:48px;color:var(--fg-3);font-size:19px;font-weight:650;text-decoration:none;letter-spacing:-.01em}
-.a-nav a:hover,.a-nav a[aria-current]{color:var(--fg)}
-.a-nav a[aria-current]{font-weight:800}
+.a-nav a{flex:none;height:42px;font-size:15px;text-decoration:none}
+.a-nav a[aria-current]{box-shadow:inset 0 -3px 0 var(--fg)}
 .a-sec{padding-top:48px}
 .a-none{padding:72px 0 120px}
 .a-none h2{margin-bottom:16px}
@@ -43,7 +43,7 @@
 
 /* ---- 최근 20판 ---- */
 .a-strip{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:8px;align-items:end;height:190px}
-.a-strip i{display:block;height:calc((9 - var(--p))*12.5% + 0px);min-height:34px;border-radius:5px;background:var(--surface-2);font-style:normal;text-align:center}
+.a-strip i{display:block;height:calc((9 - var(--p))*12.5% + 0px);min-height:34px;border-radius:0;background:var(--surface-2);font-style:normal;text-align:center}
 .a-strip b{display:block;padding-top:6px;font-size:16px;font-weight:800;color:var(--fg-2)}
 .a-strip i:is([style*="--pl1"],[style*="--pl2"],[style*="--pl3"]){background:var(--pc)}
 .a-strip i:is([style*="--pl1"],[style*="--pl2"],[style*="--pl3"]) b{color:#17140d}
@@ -136,21 +136,17 @@
 #home .a-stage::before{height:calc(var(--head) + var(--nav) + 32px);background:linear-gradient(color-mix(in srgb,var(--bg) 92%,transparent),color-mix(in srgb,var(--bg) 62%,transparent) 68%,transparent)}
 /* 고르는 줄이 사이에 끼면 마을이 머리 아래에 있어 머리는 어두운 바탕 그대로 */
 #home .h-in:not(.a-nav)+.a-stage::before{display:none}
-#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .room-head{text-shadow:none}
-#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .logo i{color:var(--acc)}
-#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .game-switch button:not(.on){color:var(--fg-2)}
-#room.at-home:has(.h-in:not(.a-nav)+.a-stage) .game-switch button.on::after{background:var(--acc);box-shadow:none}
 #home .a-ch{color:inherit;cursor:pointer}
 .a-ch[aria-pressed=false] .h-spr{filter:brightness(.72) saturate(.8)}
 .a-ch:is([aria-pressed=false]:hover) .h-spr{filter:none}
-.a-ch[aria-pressed=true] .tag{background:var(--fg);color:var(--bg)}
+.a-ch[aria-pressed=true] .tag{background:var(--core-hi);color:var(--fg)}
 .a-top{padding-top:44px}
 .a-top .a-who{min-height:0}
 .a-dy{display:grid;grid-template-columns:56px minmax(0,1fr) 92px 44px 64px;gap:22px;align-items:center;min-height:66px}
 .a-dy b,.a-bt b{font-size:19px;font-weight:750;text-align:right;white-space:nowrap}
 .a-dy span{color:var(--pc);font-weight:750;font-size:17px}
 .a-dy small{color:var(--fg-3);font-size:14px;text-align:right}
-.bar i{display:block;height:12px;border-radius:6px;background:var(--acc)}
+.bar i{display:block;height:12px;border-radius:0;background:var(--acc)}
 .a-two{grid-auto-columns:minmax(0,1fr) minmax(0,.8fr)}
 .a-two .flip .h-spr{transform:scaleX(-1)}
 .a-two .h-ch:nth-child(2){justify-content:center;padding:0}
@@ -203,7 +199,7 @@
   .a-sum{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:26px}
   .a-sum dd{font-size:27px}
   .a-strip{gap:3px;height:140px}
-  .a-strip i{min-height:26px;border-radius:3px}
+  .a-strip i{min-height:26px;border-radius:0}
   .a-strip b{font-size:13px;padding-top:4px}
   .a-gm{grid-template-columns:50px minmax(0,1fr) auto;gap:10px 10px;padding:18px 0}
   .a-gm strong{font-size:32px}
@@ -255,7 +251,7 @@
 }
 
 /* ---- 탭 한 줄 (모든 화면) ---- */
-:root{--nav:72px}
+:root{--nav:60px}
 .a-nav{min-height:var(--nav)}
 #home>.a-nav{position:relative;z-index:3}
 #home>.a-nav+.h-hero,#home>.a-nav+.h-stage{margin-top:calc(-1*(var(--head) + var(--nav)))}
@@ -263,12 +259,10 @@
 @media (max-width:640px){#home>.a-nav+.h-hero:not(.noart,.none)>.h-in{padding-top:366px}}
 @media (max-width:640px){#home>.a-nav+.h-hero:not(.noart,.none)>.h-in{padding-top:366px}}
 .room-head:has(.ob-card:not(.hide):not(.pop))~#home>.a-nav+:is(.h-hero,.h-stage){margin-top:24px}
-#home>.a-nav:has(+.h-stage) a{color:#fff;text-shadow:0 1px 3px #123a}
-#home>.a-nav:has(+.h-stage) a:not([aria-current]){opacity:.85}
 /* 전체 전적 / 같이 한 판 */
 .h-mode{display:flex;gap:4px;margin:0 0 12px}
 .h-mode button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--fg-2);font-size:14px;font-weight:650}
-.h-mode button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.h-mode button[aria-pressed=true]{background:var(--core-hi);color:var(--fg);border-color:transparent}
 @media (max-width:900px){
   :root{--nav:60px}
   .a-nav{gap:14px}

@@ -1,7 +1,4 @@
 /* 롤, 스팀, 로스트아크 첫 화면. js/lol-view.js, js/steam-view.js, js/loa-view.js 짝, 접두 l-, s-, o-. 나머지 틀은 css/home.css */
-body[data-game=lol]{--acc:#c8aa6e}
-body[data-game=steam]{--acc:#66c0f4}
-body[data-game=loa]{--acc:#d9b26a}
 .t-p.lose{background:#8a3f4a;color:#ffe9ec}
 #home .t-strip .t-p{flex-shrink:1;width:20px;min-width:0}
 .h-fr .l-tier{display:block;flex-basis:100%}
@@ -43,10 +40,10 @@ body[data-game=loa]{--acc:#d9b26a}
 .s-hero .h-art{object-position:50% 40%}
 .s-now{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .s-now>span{display:flex;align-items:center;gap:8px}
-.s-now img{width:66px;height:31px;object-fit:cover;border-radius:4px;flex:none}
+.s-now img{width:66px;height:31px;object-fit:cover;border-radius:0;flex:none}
 #home .h-fr .s-now small{font-size:13px;color:var(--fg-2);white-space:normal}
 .s-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.s-game{min-width:0;border-radius:10px;overflow:hidden;background:var(--bg)}
+.s-game{min-width:0;border-radius:0;overflow:hidden;background:var(--bg)}
 .s-game>img{display:block;width:100%;aspect-ratio:460/215;object-fit:cover}
 .s-game>div{padding:10px 12px 12px}
 .s-game b{display:block;font-size:15px;overflow-wrap:anywhere}
@@ -61,7 +58,7 @@ body[data-game=loa]{--acc:#d9b26a}
 @media (pointer:coarse){#home :is(.s-hero,.t-card:has(.s-feats)) .h-mode button{min-height:44px}}
 /* 게임마다 순위 */
 .s-picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-#home .s-picks button{position:relative;display:block;width:100%;height:44px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--bg);opacity:.62}
+#home .s-picks button{position:relative;display:block;width:100%;height:44px;padding:0;border:2px solid transparent;border-radius:0;overflow:hidden;background:var(--bg);opacity:.62}
 #home .s-picks button:is(:hover,:focus-visible){opacity:1}
 #home .s-picks button[aria-pressed=true]{opacity:1;border-color:var(--acc)}
 .s-picks img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -73,14 +70,14 @@ body[data-game=loa]{--acc:#d9b26a}
 .s-board i{font-style:normal;font-weight:750;color:var(--fg-3);text-align:center}
 .s-board li:first-child i{color:var(--gold)}
 .s-board b,.s-life b,.s-feats b{font-size:14px;overflow-wrap:anywhere}
-.s-bar{display:block;height:6px;margin-top:5px;border-radius:3px;background:var(--line);overflow:hidden}
-.s-bar u{display:block;height:100%;border-radius:3px;background:var(--c)}
+.s-bar{display:block;height:6px;margin-top:5px;border-radius:0;background:var(--line);overflow:hidden}
+.s-bar u{display:block;height:100%;border-radius:0;background:var(--c)}
 #home :is(.s-board,.s-feats) p{margin:0;text-align:right;white-space:nowrap}
 #home :is(.s-board,.s-feats) p :is(b,small){display:block;font-variant-numeric:tabular-nums}
 #home :is(.s-board,.s-feats,.s-life) small{color:var(--fg-2);font-size:12px}
 /* 업적 */
 .s-feats li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px 0;border-top:1px solid var(--line)}
-.s-icon{width:44px;height:44px;border-radius:7px;overflow:hidden;background:var(--bg)}
+.s-icon{width:44px;height:44px;border-radius:0;overflow:hidden;background:var(--bg)}
 .s-icon img{display:block;width:100%;height:100%}
 .s-feats div>small{display:block;margin-top:2px;overflow-wrap:anywhere}
 .s-feats em{font-style:normal;color:var(--fg-3)}
@@ -92,7 +89,7 @@ body[data-game=loa]{--acc:#d9b26a}
 .s-facts,.s-tags{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:14px;color:var(--fg-2)}
 :is(.s-facts,.s-shelf) b{color:var(--fg)}
 .s-life li{display:grid;grid-template-columns:84px minmax(0,1fr) 58px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.s-cover{width:84px;height:39px;border-radius:5px;overflow:hidden;background:var(--bg)}
+.s-cover{width:84px;height:39px;border-radius:0;overflow:hidden;background:var(--bg)}
 .s-cover img{display:block;width:100%;height:100%;object-fit:cover}
 .s-life small{text-align:right}
 .s-tags{gap:6px;margin:10px 0 0}
@@ -101,8 +98,8 @@ body[data-game=loa]{--acc:#d9b26a}
 .s-day{display:grid;grid-template-columns:auto minmax(0,1fr) 126px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .s-day b{font-size:14px;overflow-wrap:anywhere}
 .s-bars{display:flex;align-items:flex-end;gap:4px;height:44px}
-.s-bars i{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:3px;background:var(--line)}
-.s-bars u{display:block;width:100%;border-radius:3px;background:var(--c)}
+.s-bars i{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:0;background:var(--line)}
+.s-bars u{display:block;width:100%;border-radius:0;background:var(--c)}
 @media (max-width:640px){
   .s-games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .s-picks{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -145,7 +142,7 @@ body[data-game=loa]{--acc:#d9b26a}
 .y-card .h-hd h2{overflow-wrap:anywhere}
 .y-line{display:block;height:28px;padding:0 13px;margin:4px 0}
 .y-line>span{position:relative;display:block;height:100%}
-.y-line>span::before{content:"";position:absolute;left:-13px;right:-13px;top:13px;height:2px;border-radius:2px;background:var(--line)}
+.y-line>span::before{content:"";position:absolute;left:-13px;right:-13px;top:13px;height:2px;border-radius:0;background:var(--line)}
 .y-line i{position:absolute;top:9px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--c)}
 .y-line u{position:absolute;top:1px;margin-left:-13px;text-decoration:none}
 #home .y-line .av{width:26px;height:26px;font-size:11px;margin:0;box-shadow:0 0 0 2px var(--surface-2)}
@@ -171,7 +168,7 @@ body[data-game=loa]{--acc:#d9b26a}
 .y-with p{margin:0;text-align:right;white-space:nowrap}
 .k-ask p{margin:0 0 12px;font-size:16px}
 .k-ask>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#home .k-ask button{min-height:44px;padding:0;text-align:center;justify-content:center;border-radius:10px;background:var(--bg);color:var(--fg);font-size:15px;font-weight:700}
+#home .k-ask button{min-height:44px;padding:0;text-align:center;justify-content:center;border-radius:0;background:var(--bg);color:var(--fg);font-size:15px;font-weight:700}
 #home .k-ask button:hover{background:var(--fg);color:var(--bg)}
 .k-ask+ul{margin-top:14px!important}
 #home .k-card li small{display:block;margin-top:2px}

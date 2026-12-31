@@ -59,7 +59,7 @@ npm run typecheck
   - 롤, 롤토체스, 스팀, 로스트아크가 키 거절 (401, 403) 로 멈추면 `lastRun.stop = 'no_key'` 로 남고 화면 아래에 까닭이 나옴. 키가 바뀌면 (15초 안) 와 서버를 켤 때 멈춘 방만 바로 다시 받음 (`store.resumeStopped`). 키가 그대로여도 방을 열면 30분마다 다시 봄. 롤토체스는 일시 오류로 못 받은 때도 6시간이 아니라 30분
   - 개발 키 재발급은 사람이 라이엇에 로그인해야 해서 자동으로 못 함. 만료 예고는 벼루 (`notifiers/key-expiry.ts`)
 - 되돌리기: 새 판이 30초 안에 `/healthz` 200 을 못 내면 직전 커밋으로 자동 되돌림. 손으로는 main 에서 revert 커밋 push. 서비스를 내리려면 MOIS2 에서 `nssm stop karmo-maple-room` 과 변수 `MAPLE_ROOM_DEPLOY_ENABLED` 를 `false` 로
-- 메이플 첫 화면 배경: 데이터 폴더의 `scene\maple.webp` 를 손으로 한 번 넣음 (남의 게임 그림이라 저장소에 없음). 없으면 하늘과 땅 색으로 그림
+- 메이플 배경: 레벨마다 마을 한 장 (`js/towns.js`, `/img/scene/town-<이름>`). 남의 게임 그림이라 저장소에 없고, 배포가 비공개 memo 의 `projects/maple-room/scene/` 에서 데이터 폴더의 `scene\` 로 복사. 없으면 하늘과 땅 색으로 그림. 마을을 더하면 `src/routes/img.ts` 의 `IMG_SCENES` 에도 (시험이 확인)
 - 게임 아이콘: 같은 폴더의 `icon-maple.webp`, `icon-tft.webp`, `icon-lol.webp`, `icon-steam.webp`, `icon-loa.webp` (각 공식 사이트의 아이콘을 손으로 넣음, 저장소에 없음). 없으면 선 아이콘
 
 ## 방 정책 (사용자 결정 2026-12-18)
@@ -508,7 +508,7 @@ npm run typecheck
   - 라이엇 계정은 하나: 롤토체스나 롤 한쪽에 넣으면 다른 쪽도 뒤에서 찾아 넣음 (`store.ts` `linkRiot`, 기록이 없으면 일주일 뒤 다시). 「우리」 는 라이엇 ID 가 같으면 한 사람으로 셈
   - 스팀 친구 추천: 친구 추가에서 스팀을 고르면 방 멤버의 공개 친구 목록 (`steam-friends`, 여럿과 친구인 사람 먼저)
   - 롤토체스, 롤, 스팀 재미 카드 (`js/fun-games.js`, 틀은 `fun-cards.js` 의 `cardRow`): 방 응답에 이미 있는 판과 시간만 씀. 한 사람 = 순방 행진, 연승, 한 우물, 수집가 등. 두 사람 = 라이벌, 승리 콤비, 적으로 만난 사이, 요즘 같은 게임 등. 문턱은 파일 안. 시험 `src/screen-fun-games.test.ts`
-  - 메이플: 마을에 선 고른 친구 (처음은 1위, 오늘 1등이면 증가량 말풍선) 옆에 순위 (줄마다 최근 5일 하루 등수, 위와의 격차), 아래 카드 넷 = 오늘 얻은 경험치, 바로 위와의 격차 (최근 7일 새 벌어짐, 좁혀짐. RPG 라 승패로 안 셈, 사용자 2026-12-23), 목표 레벨 먼저 찍기, 시즌 달리기. 파생 묶음이 오기 전에는 뼈대, 실패면 다시 받기
+  - 메이플: 레벨에 맞는 마을에 선 고른 친구 (처음은 1위) 옆에 순위 (줄마다 최근 5일 하루 등수 막대, 줄 사이에 위와의 격차나 역전 예상), 오른쪽에 기록 셋 (얻은 경험치, 시즌, 목표 레벨. 1등과 신기록은 배지), 그 아래 달리기 (오늘, 시즌, 목표 레벨을 바꿔 봄. 고르지 않은 친구의 값과 날짜는 올리면 나옴). 아래 카드는 바로 위와의 격차 변화와 시즌 흐름
   - 첫 로딩과 실패는 `core.js boot`, 친구 없는 방은 `onboard.js` 칸 (보기 링크는 흐린 순위 자리)
 - `index.html` 셸. 방 머리 (이름, 게임 탭, 추가, 갱신, 링크 아이콘), 아래쪽 기준 시각과 남은 조회, 새 방 만들기
 - 미래시 (`/mirae`): 게임마다 앞으로 열릴 픽업, 이벤트, 전투. 방과 무관하고 로그인 없이 봄. 첫 화면의 칸과 방 머리의 달력 아이콘에서 감
@@ -558,9 +558,9 @@ npm run typecheck
   - 키 하나에 1분 100번이라 몰아서 30번, 그 뒤는 1초에 하나. 점검 중 (503) 과 한도 (429) 는 잠깐 실패
   - 그림은 `cdn-lostark.game.onstove.com` 의 전신 그림 한 장 (612x708, 대리 종류 `pose`, 작은 체형 직업은 `posek`). 얼굴 원은 `css/app.css` 가 머리 자리만 자름. 오래 안 쓴 캐릭터는 그림이 없어 첫 글자
   - 실제 응답 (2026-12-24, V11): 없는 이름은 profiles 200 `null`, siblings 200 `[]`. 있는 캐릭터도 기록이 없으면 profiles 가 `null` 이라 못 넣음. 원정대 레벨은 400 이 끝
-- 토큰: 바탕 `--bg` < 카드 `--surface` < 띄운 칸 `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 강조는 게임마다 하나 `--acc` (메이플 주황, 롤토체스 금색, `home.css`), 보조 `--sky`. 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 글자 `--fs-2xs` (11, 캐릭터 요약의 작은 표지만) `--fs-xs`..`--fs-2xl`, 간격 `--sp-1`..`--sp-6` (4 단위), 모서리 `--radius-sm`, `--radius`, `--radius-lg`, `--pill`, 손가락 최소 높이 `--touch` (44px). 밝은 판은 `<html data-theme="light">`
+- 디자인 정본 3판: `css/karmo.css` 는 `packages/design` 에서 만든 사본 (고치지 않음, 거기서 `npm run build`). `css/tokens.css` 가 그 24색을 이 앱의 이름으로 옮김. 바탕 `--bg` < `--surface` < `--surface-2`, `--surface-3`. 글자 `--fg`, `--fg-2`, `--fg-3`. 고른 것 = 진한 빨강 `--core-hi`, `--core`, 지금 자리와 가장 중요한 단추 = 크림 `--acc`. 그림 위의 판 `--glass`, `--blur`. 게임마다 다른 강조색은 없음 (배경 그림이 게임을 말함). 증감 `--up`, `--down`. 메달 `--gold`, `--silver`, `--bronze`. 모서리는 각지게 (`--radius` 0), 단추와 칩만 `--pill`. 간격 `--sp-1`..`--sp-6`, 손가락 최소 높이 `--touch` (44px)
 - 카드: `<section>` 은 클래스 없이도 카드 모양 (첫 화면 만들기 칸)
-- 색 체계 (개편 5): 멤버 색 12 = `tokens.css --p1..--p12` (어두운 판, 밝은 판 따로). 단풍 주황 (강조), 초록 (상승), 빨강 (하락), 노랑 (경고, 금메달) 근처 색상을 비우고 파랑, 보라, 청록, 자주, 연두와 밝기 변형만. `core.js COLORS` 가 토큰에서 실제 값을 읽음 (캔버스, SVG 속성), 서버 og 그림 (`routes/share.ts`) 도 같은 값. 의미 색을 사람 색으로, 사람 색을 뜻으로 쓰지 않음
+- 멤버 색 12 = `tokens.css --p1..--p12`, 24색의 기본과 밝은 것. `core.js COLORS` 가 토큰에서 실제 값을 읽고 (캔버스, SVG 속성), 서버 og 그림 (`routes/share.ts`) 도 같은 값
 - 기록 신선도 (점검 5차 상2): 방 맨 아래 `#dataAge` 에 「n분 전 기준」 (title 에 KST 시각, 1분마다 다시 씀, `format.js asOf`). 모의 방은 고정 기록이라 「모의 기록 12/17 21:00 기준」 처럼 그 시각 그대로 (점검 6차 하6). 기준 시각은 서버 `dataAt`, 없으면 `max(refreshedAt, lastRun.at)` (`core.js dataAt`). 멤버 `stale` 이면 순위 줄 이름 옆에 「갱신 실패」 (경고색, title 에 `lastFetchedAt` 몇 분 전), 이름이 남의 것이 된 친구는 「닉네임 확인 필요」 와 할 일 (`home-view.js fails`, 방 편집 창에도). 맨 아래 줄에도 「n명 갱신 실패」
 - 꺾은선 (`chart.js drawLine`): 캐릭터 상세 히스토리의 한 사람 한 줄. 범례 없이 선 끝에 이름 (넓으면 마지막 값까지). 좌표는 svg 의 실제 폭과 높이라 좁아도 글자가 안 찌그러짐. 값이 없는 날에서 끊음. 눈금 숫자와 이름은 카드 색 테두리 (`paint-order="stroke"`) 로 선 위에서도 읽힘. 가리키거나 탭하면 그 날 세로선과 값 풍선. 값이 바뀐 그리기만 선이 왼쪽에서 그려짐 (움직임 줄이기면 없음). 여러 사람을 견주는 선은 화면마다 자기 svg (`home-view.js`, `gear-view.js`)
 - 칩: `<span class="chip static">이름</span>`, 사람이면 앞에 `<i style="background:색"></i>`. 작은 표지는 `.badge` (`.warn`)
@@ -574,7 +574,7 @@ npm run typecheck
 - 손가락 목표 44px: 탭, 고르는 단추, `.seg` 버튼, 아이콘 버튼 (`button.icon` + `aria-label` + `title`)
 - 숫자 형식: 화면에서 직접 `toLocaleString`, `toFixed` 로 레벨%나 날짜를 만들지 않고 `format.js` 를 씀. 경험치는 `eok` (조, 억, 만), 전투력은 `big`. 서버 문장은 `tidy` 를 거쳐 보임
 - 모의 방 변형: `#demo-day1` (실제 방 첫날), `#demo-day2` (둘째 날), `#demo-empty` (멤버 없음). 서버 `routes/demo.ts demoSource`
-- 메이플 느낌은 색과 메달, 칩으로만. 게임 로고, 게임 그림, 남의 아이콘은 쓰지 않음 (공개 저장소)
+- 게임 로고, 게임 그림은 저장소에 넣지 않음 (공개 저장소). 화면에는 데이터 폴더의 `scene\` 에서
 - 글꼴: Pretendard Variable (공식 릴리스 v1.3.9, OFL, `public/fonts/Pretendard-LICENSE.txt`) 을 서버가 `font/woff2` 1년 캐시로 서빙. `tokens.css` 의 `@font-face` 가 기기 글꼴 먼저, 없으면 이 파일. 변수 글꼴은 한국어 부분 집합이 릴리스에 없어 전체본 (2MB, 한 번 받으면 캐시)
 
 - 코드 식별자는 영문. 게임 값 (등급, 직업, 지역, 탭 이름) 을 열쇠로 쓰는 객체는 `{ '레어': 1 }` 처럼 따옴표로 적는다. 맨 이름 `{ 레어: 1 }` 은 verify 의 식별자 래칫 (`scripts/audit-identifier-lang.mjs`) 에 걸려 main 이 빨개진다 (2026-12-18)

@@ -117,7 +117,7 @@ describe('게임 전환 버튼', () => {
       const name = ['메이플', '롤토체스'][i];
       assert.ok(b.includes(`aria-label="${name}" title="${name}"`), b);
       assert.ok(b.includes(`aria-pressed="${i === 1}"`), b);
-      assert.equal(b.includes('class="on"'), i === 1);
+      assert.equal(b.includes('class="k-tab on"'), i === 1);
     });
     assert.notEqual(buttons[0].match(/<svg[\s\S]*<\/svg>/)![0], buttons[1].match(/<svg[\s\S]*<\/svg>/)![0]);
   });

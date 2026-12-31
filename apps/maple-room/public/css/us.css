@@ -1,5 +1,4 @@
 /* 「우리」 화면. js/us-view.js 짝, 접두 u- */
-body[data-game=us]{--acc:#f0b13c}
 body.at-home[data-game=us] #refresh{display:none}
 .u-wait{padding:80px 0;color:var(--fg-3)}
 /* 제목 줄 */
@@ -16,7 +15,7 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-hd nav a{min-width:44px;height:44px;display:grid;place-items:center;font-size:17px;font-weight:600;color:var(--fg-3);text-decoration:none}
 .u-hd nav a[aria-current]{color:var(--fg);box-shadow:inset 0 -3px var(--acc)}
 .u-hd nav a:hover{color:var(--fg)}
-#home .u-group{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--fg-2)}
+#home .u-group{width:44px;height:44px;display:grid;place-items:center;border-radius:0;color:var(--fg-2)}
 #home .u-group:hover{color:var(--fg);background:var(--surface-2)}
 #home .u-group svg{width:20px;height:20px}
 /* 친구마다 가장 많이 한 것. 칸 하나 = 세로 그림, 아래 글 */
@@ -56,7 +55,7 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-ranks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:32px 32px;margin:36px 0 44px;align-items:start}
 #home .u-ranks section{background:none;border:0;padding:0;margin:0;box-shadow:none}
 #home .u-ranks h2{display:flex;align-items:center;gap:9px;margin:0;font-size:19px;font-weight:800;padding-bottom:12px;border-bottom:2px solid var(--line-strong)}
-.u-ranks h2 img{width:24px;height:24px;border-radius:5px}
+.u-ranks h2 img{width:24px;height:24px;border-radius:0}
 .u-ranks h2 small{margin-left:auto;font-size:13px;font-weight:500;color:var(--fg-2)}
 .u-ranks ol{list-style:none;margin:0;padding:0}
 .u-ranks li{display:flex;align-items:baseline;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
@@ -93,14 +92,14 @@ body.at-home[data-game=us] #refresh{display:none}
 #home .u-rx.add{color:var(--fg-3)}
 #home .u-rx svg{width:17px;height:17px}
 #home .u-pick .u-rx{min-width:44px;min-height:44px;font-size:20px}
-.u-talk{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.u-talk{margin-top:10px;padding:10px 12px;border-radius:0;background:var(--bg)}
 .u-talk p{display:flex;gap:10px;align-items:baseline;padding:4px 0}
 .u-talk p span{flex:1;min-width:0;overflow-wrap:anywhere}
 .u-talk time,#home .u-talk p button{flex:none;font-size:12px;color:var(--fg-3)}
 #home .u-talk p button{text-decoration:underline;min-height:28px}
 .u-talk form{display:flex;gap:8px;margin-top:6px}
 .u-talk input{flex:1;min-width:0;min-height:40px;font-size:16px}
-#home .u-talk form button{flex:none;padding:0 14px;border-radius:8px;background:var(--fg);color:var(--bg);font-weight:700;font-size:14px}
+#home .u-talk form button{flex:none;padding:0 14px;border-radius:0;background:var(--fg);color:var(--bg);font-weight:700;font-size:14px}
 #home .u-err{color:var(--warn);font-size:13px;margin-top:6px}
 
 .u-aw li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -112,7 +111,7 @@ body.at-home[data-game=us] #refresh{display:none}
 
 .u-clock{font-size:12px;color:var(--fg-3)}
 .u-clock [role=img]{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px}
-.u-clock i{height:16px;border-radius:2px;background:color-mix(in srgb,var(--acc) calc(var(--v)*80%),var(--line))}
+.u-clock i{height:16px;border-radius:0;background:color-mix(in srgb,var(--acc) calc(var(--v)*80%),var(--line))}
 .u-clock i.top{outline:2px solid var(--fg-2)}
 .u-clock p{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 2px}
 .u-clock small{font-size:13px;color:var(--fg-2)}
@@ -159,7 +158,7 @@ body.at-home[data-game=us] #refresh{display:none}
 .u-dc>ul>li>div{flex:1;min-width:0}
 #home .u-dc small{display:block;color:var(--fg-2);font-size:13px}
 .d-games{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-.d-games li{display:flex;justify-content:space-between;gap:12px;padding:4px 8px;border-radius:6px;font-size:14px;background:linear-gradient(90deg,color-mix(in srgb,#5865f2 32%,transparent) calc(var(--v)*100%),var(--surface-2) 0)}
+.d-games li{display:flex;justify-content:space-between;gap:12px;padding:4px 8px;border-radius:0;font-size:14px;background:linear-gradient(90deg,color-mix(in srgb,#5865f2 32%,transparent) calc(var(--v)*100%),var(--surface-2) 0)}
 .d-games span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .d-games b{flex:none;font-variant-numeric:tabular-nums}
 .d-body{overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:2px}
@@ -168,11 +167,11 @@ body.at-home[data-game=us] #refresh{display:none}
 .d-body small,.d-what,.d-state,.d-all{font-size:13px;line-height:1.5;color:var(--fg-2)}
 .d-modes{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0;border:0;min-width:0}
 .d-modes legend{padding:0 0 8px;font-weight:700}
-.d-modes label{display:flex;gap:12px;align-items:center;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.d-modes label{display:flex;gap:12px;align-items:center;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:0;cursor:pointer}
 .d-modes label:has(:checked){border-color:var(--acc);background:var(--surface-2)}
 .d-modes label:has(:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 .d-modes input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--acc)}
 .d-modes small{display:block}
-.d-state{padding:10px 12px;border-radius:10px;background:var(--surface-2)}
+.d-state{padding:10px 12px;border-radius:0;background:var(--surface-2)}
 .d-sum{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .d-all{padding-top:8px}

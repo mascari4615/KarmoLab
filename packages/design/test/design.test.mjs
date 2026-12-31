@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { css, uss, tokens, colors } from '../build.mjs';
+import { COPIES, css, uss, tokens, colors } from '../build.mjs';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const rgb = (c, under) => {
@@ -15,6 +15,7 @@ const ratio = (a, b, under) => { const [x, y] = [light(a, under), light(b, under
 test('dist 는 tokens.json 과 src/ 로 만든 그대로', () => {
   assert.equal(read('../dist/karmo.css'), css(), '`npm run build` 를 돌릴 것');
   assert.equal(read('../dist/karmo.uss'), uss(), '`npm run build` 를 돌릴 것');
+  for (const to of COPIES) assert.equal(read(`../${to}`), css(), `${to}: \`npm run build\` 를 돌릴 것`);
 });
 
 test('팔레트는 24색, 코어는 진한 빨강, 바탕은 검정', () => {

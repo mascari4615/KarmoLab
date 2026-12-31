@@ -34,22 +34,20 @@ const maple = (gains: number[][], more = {}) => {
   };
   return (me: string, now = NOW) => v.mapleHome(core.state.room, d, { me }, now);
 };
-const strips = (html: string) => [...html.matchAll(/<span class="t-strip">([\s\S]*?)<\/span>/g)].map((x) => seen(x[1]));
+const strips = (html: string) => [...html.matchAll(/class="m-days"[^>]*title="[^:]*: ([^"]*)"/g)].map((x) => x[1]);
 
-it('오늘 얻은 사람이 하나뿐이면 말풍선, 목록, 등수 칸이 모두 어제', () => {
+it('오늘 얻은 사람이 하나뿐이면 1등 표시, 얻은 경험치, 등수 막대가 모두 어제', () => {
   const html = maple([[2, 3], [5, 0]]);
-  assert.doesNotMatch(html('m0'), /h-bub/);
-  assert.match(html('m1'), /<div class="h-bub"><b>\+5억<\/b><small>어제 1등<\/small>/);
-  assert.match(seen(html('m1')), /어제 얻은 경험치 12\/19 기록 1 비 친구1 \+5억 Lv \+1 2 비 친구0 \+2억 Lv \+1/);
+  assert.doesNotMatch(html('m0'), /1등"/);
+  assert.match(html('m1'), /어제 얻은 경험치<\/small><strong>\+5억<span[^>]*title="어제 1등"/);
+  assert.match(seen(html('m0')), /어제 얻은 경험치 \+2억/);
   assert.doesNotMatch(html('m1'), /오늘 (1등|얻은)|하루 신기록/);
   assert.deepEqual(strips(html('m1')), ['2', '1']);
-  assert.match(seen(html('m1')), /오른쪽이 어제/);
 });
 
 it('둘부터 오늘. 구경만 하는 친구는 안 세고, 어제도 비었으면 오늘 그대로', () => {
   const two = maple([[2, 3], [5, 1]]);
-  assert.match(two('m0'), /<b>\+3억<\/b><small>오늘 1등<\/small>/);
-  assert.match(seen(two('m0')), /오늘 얻은 경험치 12\/20 기록 1 비 친구0 \+3억/);
+  assert.match(two('m0'), /오늘 얻은 경험치<\/small><strong>\+3억<span[^>]*title="오늘 1등"/);
   assert.match(maple([[2, 3], [5, 0], [9, 9]], { spectators: ['m2'] })('m1'), /어제 1등/);
   assert.match(maple([[0, 3], [0, 0]])('m0'), /오늘 1등/);
 });
@@ -58,10 +56,9 @@ it('어제로 돌리는 것은 둘 이상인 방의 정오 전만', () => {
   const html = maple([[2, 3], [5, 0]]), at = (t: string) => Date.parse(`2026-12-20T${t}+09:00`);
   assert.match(html('m1', at('11:59:59')), /어제 1등/);
   assert.match(html('m0', at('12:00:00')), /오늘 1등/);
-  assert.match(seen(html('m0', at('23:00:00'))), /오늘 얻은 경험치 12\/20 기록/);
+  assert.match(seen(html('m0', at('23:00:00'))), /오늘 얻은 경험치 \+3억/);
   // 혼자인 방은 아침에도 오늘, 겨룰 사람이 없어 1등은 안 붙음
-  assert.match(maple([[2, 3]])('m0'), /<b>\+3억<\/b><small>오늘<\/small>/);
-  assert.match(maple([[2, 3], [5, 9]], { spectators: ['m1'] })('m0'), /<small>오늘<\/small>/);
+  for (const one of [maple([[2, 3]])('m0'), maple([[2, 3], [5, 9]], { spectators: ['m1'] })('m0')]) { assert.match(seen(one), /오늘 얻은 경험치 \+3억/); assert.doesNotMatch(one, /오늘 1등/); }
 });
 
 it('오늘 바뀐 점수: 티어를 넘어도 이어 셈, 어제 기록이 없거나 배치 전이면 없음', () => {

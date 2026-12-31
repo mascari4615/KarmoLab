@@ -60,7 +60,7 @@ function friends(d, kit, mine) {
   return `<section class="yr-sec"><div class="s-hd"><h2>친구마다 한 해</h2><small>누르면 그 친구의 ${d.when.year === d.when.last.slice(0, 4) ? '올해' : `${d.when.year}년`}</small></div><ul class="yr-fr">${list.map((x) => {
     const p = kit.person(x.id), [v, say] = kit.amount(x), { from, peak, peakV } = d.lines[x.id] ?? {}, char = x.g === 'maple' ? kit.char(x.id) : '';
     const when = [from ? `${monthOf(from)}부터` : '', peak ? (peak === from ? '그달에 가장 많이' : `${monthOf(peak)}에 가장 많이`) + ` ${kit.amount({ ...x, v: peakV })[0]}` : ''].filter(Boolean).join(', ');
-    return `<li class="g-${x.g}"><a href="${whoHash(p.members[0], d.when.year)}" data-key="us:who:${p.members[0]}" aria-label="${esc(p.name)}의 ${d.when.year}년 보기"></a><div class="p">${x.g === 'maple' ? '<img class="bg" src="img/scene/maple" alt="">' : x.art ? `<img class="bg" src="${esc(x.art)}" alt="" loading="lazy">` : `<span class="fc">${kit.face(x.id)}</span>`}${char ? `<img class="ch" src="${esc(char)}" alt="">` : ''}`
+    return `<li class="g-${x.g}"><a href="${whoHash(p.members[0], d.when.year)}" data-key="us:who:${p.members[0]}" aria-label="${esc(p.name)}의 ${d.when.year}년 보기"></a><div class="p">${x.g === 'maple' ? '<img class="bg" src="img/scene/town-hene" alt="">' : x.art ? `<img class="bg" src="${esc(x.art)}" alt="" loading="lazy">` : `<span class="fc">${kit.face(x.id)}</span>`}${char ? `<img class="ch" src="${esc(char)}" alt="">` : ''}`
       + `<div><b>${esc(p.name)}${p.members.some((id) => mine.has(id)) ? ME : ''}</b><strong>${v}</strong></div></div><div class="x"><small>${say}</small>${when ? `<small>${when}</small>` : ''}</div></li>`;
   }).join('')}</ul></section>`;
 }

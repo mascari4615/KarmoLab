@@ -14,7 +14,7 @@ a{color:var(--sky)}
 main:has(#room:not(.hide)) > .logo{display:none}
 
 /* 카드 = 기본 section */
-section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--card-pad);margin-bottom:var(--card-gap)}
+section{background:var(--surface);border:0;border-radius:var(--radius-lg);padding:var(--card-pad);margin-bottom:var(--card-gap)}
 h2{font-size:var(--fs-lg);font-weight:900;margin:0 0 var(--sp-3);letter-spacing:-.03em;line-height:1.25}
 .sec-note{font-size:var(--fs-xs);color:var(--fg-3);margin:var(--sp-3) 0 0;line-height:1.45}
 .sub{color:var(--fg-3);font-size:var(--fs-sm)}
@@ -24,8 +24,8 @@ button,input,select{font:inherit;color:var(--fg);border-radius:var(--radius-sm)}
 button{min-height:var(--touch);padding:0 var(--sp-4);border:1px solid var(--line-strong);background:var(--surface-2);font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
 button:hover{border-color:var(--fg-3)}
 button:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-button.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button.on{background:var(--core-hi);color:var(--fg);border-color:transparent}
+button.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);border-radius:var(--pill);font-weight:700}
 button:disabled{opacity:.4;cursor:default}
 /* 아이콘 버튼 (링크 복사, 공유). 이름은 aria-label 과 title */
 button.icon{width:var(--touch);height:var(--touch);padding:0;display:inline-grid;place-items:center;border-radius:var(--radius)}
@@ -40,7 +40,7 @@ input::placeholder{color:var(--fg-3)}
 .chip small{color:var(--fg-3);font-weight:500}
 .chip.static{cursor:default;min-height:32px}
 /* 작은 표지 (모의 데이터, 첫날 등) */
-.badge{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:6px;font-size:var(--fs-xs);font-weight:700;background:var(--surface-3);color:var(--fg-2);white-space:nowrap}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:0;font-size:var(--fs-xs);font-weight:700;background:var(--surface-3);color:var(--fg-2);white-space:nowrap}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
 
 /* 묶음 버튼 (기간, 지표). 가로로 넘치면 옆으로 밂 */
@@ -81,7 +81,7 @@ input::placeholder{color:var(--fg-3)}
 :is(.av,.ob-av) img[src^="/img/posek/"]{transform:translate(-50%,-35.5%)}
 .ob-av:has(img){position:relative;overflow:hidden}
 /* 외부 전적 링크 (extlink.js): 이름 옆 작은 아이콘. 눈에 보이는 크기는 16px, 누를 자리는 ::after 로 넓힘 */
-a.ext{position:relative;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-left:var(--sp-1);color:var(--fg-3);vertical-align:middle;border-radius:4px}
+a.ext{position:relative;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-left:var(--sp-1);color:var(--fg-3);vertical-align:middle;border-radius:0}
 a.ext svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 a.ext::after{content:"";position:absolute;inset:-9px}
 a.ext:hover,a.ext:focus-visible{color:var(--acc)}
@@ -128,8 +128,6 @@ tr:last-child td{border-bottom:0}
 .game-switch button{min-height:32px;min-width:32px;padding:0 var(--sp-2);font-size:var(--fs-sm);font-weight:700}
 .game-switch button{position:relative;display:inline-flex;align-items:center;justify-content:center}
 .game-switch button:not(.game-add){padding:0 var(--sp-3)}
-.game-switch button.on{color:var(--acc)}
-.game-switch button.on::after{content:"";position:absolute;left:25%;right:25%;bottom:3px;height:2px;border-radius:var(--pill);background:var(--acc)}
 .game-switch .game-add{padding:0}
 .game-switch button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .game-switch .game-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

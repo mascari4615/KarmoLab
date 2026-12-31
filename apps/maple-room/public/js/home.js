@@ -23,7 +23,7 @@ import { openPeople } from './people.js';
 import { openClaim } from './claim.js';
 
 const box = $('home');
-const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', sort: '', rank: '', gear: '', ga: '', gb: '', same: false, pick: '', gm: null, pair: '', party: '', ch: '', log: false, tap: false, filt: false, help: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
+const fresh = () => ({ me: '', op: 0, all: false, duos: false, more: false, mode: '', kind: '', realm: '', by: '', run: '', sort: '', rank: '', gear: '', ga: '', gb: '', same: false, pick: '', gm: null, pair: '', party: '', ch: '', log: false, tap: false, filt: false, help: false, news: false, talk: '', react: '', draft: {}, err: null, n: {} });
 let ui = fresh(), where = '', last = '', page = '', entered = false;
 const device = safeStore(() => localStorage), tab = safeStore(() => sessionStorage);
 const PICKED = 'maple-room-picked', SCROLLS = 'maple-room-scroll';
@@ -161,7 +161,7 @@ box.addEventListener('click', (e) => {
   else if (k === 'op') ui.op = ui.op === Number(v) ? 0 : Number(v);
   else if (k === 'gm') ui.gm = e.target.closest('[data-key]').getAttribute('aria-expanded') === 'true' ? 0 : Number(v);
   else if (k === 'pick') { ui.pick = v; ui.gm = null; ui.n = {}; }
-  else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm' || k === 'by' || k === 'party' || k === 'rank' || k === 'gear') { ui[k] = v; delete ui.n.duel; }
+  else if (k === 'sort' || k === 'pair' || k === 'mode' || k === 'kind' || k === 'realm' || k === 'by' || k === 'party' || k === 'rank' || k === 'gear' || k === 'run') { ui[k] = v; delete ui.n.duel; }
   else if (k === 'fun') ui.fun = { ...ui.fun, [v]: (ui.fun?.[v] ?? 0) + 1 };
   else if (k === 'n') ui.n = { ...ui.n, [v]: (ui.n[v] ?? 0) + 1 };
   else if (k === 'ga' || k === 'gb') return;
