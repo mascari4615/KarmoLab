@@ -79,7 +79,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
   await page.route('https://pics.test/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg('#85b3db') }));
   await page.route('https://**', (route) => route.abort());
   await page.goto(origin + '/' + hash);
-  await page.evaluate(async ({ summary, axes, files: fs2, denyWrites, theme }) => {
+  await page.evaluate(({ summary, axes, files: fs2, denyWrites, theme }) => {
     summary = { ...summary, data: { items: summary.data.items.slice() } };
     document.documentElement.setAttribute('data-theme', theme);
     window.bookmarkWrites = [];
@@ -95,9 +95,14 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
       enqueueJson: (_p, value) => { (window.queued ||= []).push(value); },
       putNewJsonMany: async (list) => { if (denyWrites || window.denyNow) { const e = new Error('권한'); e.kind = 'perm'; throw e; } if (window.failNow) throw new Error('네트워크'); window.batches = (window.batches || 0) + 1; for (const v of list) window.bookmarkWrites.push(v.value); } };
     window.menuOpened = 0;
-    // 창에 붙들어 둠. 안 붙들면 바쁜 기계에서 브라우저가 기다리던 약속을 치워 버려 까닭 없이 실패함 (2026-12-31)
-    await (window.rendering = window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onFresh(fn) { window.fresh = fn; }, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' }));
+    /* 약속을 창 밖에서 기다리지 않음. CI 에서만 'Resulting promise was garbage collected' 로 세 번 실패 (2026-12-31)
+       여기서 재현은 못 함. 끝과 오류를 창에 적고 아래에서 읽음 */
+    window.rendered = 'going';
+    window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onFresh(fn) { window.fresh = fn; }, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' }).then(() => { window.rendered = 'done'; }, (e) => { window.rendered = String(e?.stack || e); });
   }, { summary: { ...summary, data: { items: [...items, ...more] } }, axes, files: { ...files, ...extra }, denyWrites, theme });
+  /* 창이 도중에 갈리면 적어 둔 값이 사라져 'gone' */
+  const end = await page.waitForFunction(() => (window.rendered === 'going' ? '' : window.rendered || 'gone')).then((h) => h.jsonValue());
+  assert.equal(end, 'done', '북마크 그리기');
   await page.waitForSelector(cards ? '.bm-card' : '.bm-strip');
   return { page, errors, context };
 }
