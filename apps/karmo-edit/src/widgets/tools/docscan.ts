@@ -226,8 +226,7 @@ defineTool({
   ids: { drop: 'dsDrop', file: 'dsFile', status: 'dsStatus', save: 'dsPng' },
   accept: 'image/*',
   live: true,
-  dropLabel: () => t('docscan.label.file'),
-  dropHint: () => t('docscan.status.idle'),
+  dropLabel: () => t('docscan.status.idle'),
   saveLabel: () => t('docscan.btn.png'),
   resultActions: () => `<button class="btn btn-ghost" id="dsPdf">${esc(t('docscan.btn.pdf'))}</button>`,
   body: () => `
@@ -244,15 +243,12 @@ defineTool({
     </div>
     <div style="display:flex; gap:16px; flex-wrap:wrap;">
       <div>
-        <div class="tool-sublabel">${esc(t('docscan.label.pick'))}</div>
-        <canvas id="dsPick" style="border-radius:var(--radius-lg); border:1px solid var(--border); touch-action:none; cursor:crosshair; max-width:100%;"></canvas>
+        <canvas id="dsPick" title="${esc(t('docscan.label.pick'))}" style="border-radius:var(--radius-lg); border:1px solid var(--border); touch-action:none; cursor:crosshair; max-width:100%;"></canvas>
       </div>
       <div>
-        <div class="tool-sublabel">${esc(t('docscan.label.result'))}</div>
-        <canvas id="dsOut" style="border-radius:var(--radius-lg); border:1px solid var(--border); max-width:100%;"></canvas>
+        <canvas id="dsOut" title="${esc(t('docscan.label.result'))}" style="border-radius:var(--radius-lg); border:1px solid var(--border); max-width:100%;"></canvas>
       </div>
-    </div>
-    <p class="tool-hint">${esc(t('docscan.note.manual'))}</p>`,
+    </div>`,
   result: () => '',
   setup,
 });

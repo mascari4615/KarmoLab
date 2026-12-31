@@ -12,6 +12,7 @@
  * ★ 철칙은 그대로다. **모양 겹이 없어도 도구는 그대로 열린다.** WebGPU 가 없으면 더 무거운
  * 판(q8)으로 내려가고, 아무 것도 못 하면 그 자리를 **아예 안 보여 준다**(오류 X).
  */
+import { named } from '../../frame/words';
 import { apply, guessBackground, maskOf, removedRatio } from '@lab/core/bgremove';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { AiGate } from '@lab/lib/ai-gate';
@@ -136,11 +137,11 @@ function setup({ root: container, $, say, publish }: ToolContext): ToolHandlers 
     $<HTMLButtonElement>('#brAiAnything').textContent = t('bgremove.ai.anything', {
       mb: sizeMbFor(anything, webgpu)
     });
-    aiSay(t('bgremove.ai.hint'));
+    aiSay('');
     /* 라이선스를 화면에 그대로 적는다. 숨기면 나중에 곤란해지는 건 우림 */
     $<HTMLElement>('#brAiLicense').textContent = `${t('bgremove.ai.license', {
       person: `${person.repo}, ${person.license}`,
-      anything: `${anything.repo}, ${anything.license}`
+      anything: `${anything.repo}, ${anything.license.replace(/ \([^)]*\)$/, '')}`
     })} ${t('bgremove.ai.noncommercial')}`;
   }
 
@@ -269,8 +270,8 @@ defineTool({
   ids: { drop: 'brDrop', file: 'brFile', status: 'brStatus', save: 'brSave' },
   accept: 'image/*',
   live: true,
-  dropLabel: () => t('bgremove.label.file'),
-  dropHint: () => t('bgremove.status.idle'),
+  dropLabel: () => t('bgremove.status.idle'),
+  dropHint: () => t('bgremove.label.file'),
   saveLabel: () => t('bgremove.btn.save'),
   body: () => `
     <div class="tool-grid-2">
@@ -295,7 +296,7 @@ defineTool({
       </label>
     </div>
     <div id="brAiPanel" style="display:none; background:var(--k-glass); padding:16px 20px; margin:10px 0;">
-      <div class="tool-sublabel">${esc(t('bgremove.ai.title'))}</div>
+      <div class="tool-sublabel">${named(t('bgremove.ai.title'))}</div>
       <div style="display:flex; gap:8px; margin:8px 0; flex-wrap:wrap;">
         <button class="btn btn-ghost" id="brAiPerson">${esc(t('bgremove.ai.person'))}</button>
         <button class="btn btn-ghost" id="brAiAnything">${esc(t('bgremove.ai.anything'))}</button>
@@ -305,8 +306,7 @@ defineTool({
     </div>
     <div style="background:repeating-conic-gradient(#2b2e34 0 25%,#1c1e22 0 50%) 0 0/16px 16px; border-radius:var(--radius-xl); padding:8px; overflow:auto;">
       <canvas id="brCanvas" style="max-width:100%; display:block; margin:0 auto;"></canvas>
-    </div>
-    <p class="tool-hint">${esc(t('bgremove.note.limits'))}</p>`,
+    </div>`,
   result: () => '',
   setup,
 });

@@ -10,6 +10,7 @@
  *  - 담는 동안 다른 탭으로 가면 브라우저가 화면 그리기를 멈춰 그 구간이 정지 화면이 된다.
  *    막을 방법이 없으므로 **일어났으면 알려 준다.** 모르고 받아 가는 게 제일 나쁘다.
  */
+import { named } from '../../frame/words';
 import { pickRecordType } from '@lab/widgets/tools/shared/video';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -76,7 +77,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
           video.onseeked = () => paint();
           paint();
           showStats();
-          say(t('videorotate.say.ready'), 'ok');
+          say('');
           resolve(true);
         };
         video.currentTime = 0;
@@ -147,7 +148,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
       statCell(t('videorotate.stat.out'), `${w}×${h}`, true) +
       statCell(t('videorotate.stat.src'), `${video.videoWidth}×${video.videoHeight}`) +
       statCell(t('videorotate.stat.size'), size(made.size));
-    say(leftTab ? t('videorotate.say.doneHidden') : t('videorotate.say.done'), leftTab ? 'error' : 'ok');
+    say(leftTab ? t('videorotate.say.doneHidden') : '', 'error');
     Toolbox.trackUse?.('rotate');
     return {
       blob: made,
@@ -191,14 +192,13 @@ defineTool({
       <button type="button" class="tool-chip" data-turn="270">${esc(t('videorotate.turn.270'))}</button>
     </div>
     <div class="tool-chips">
-      <label class="tool-chip"><input type="checkbox" id="vrFlipH"> ${esc(t('videorotate.opt.flipH'))}</label>
+      <label class="tool-chip"><input type="checkbox" id="vrFlipH"> ${named(t('videorotate.opt.flipH'))}</label>
       <label class="tool-chip"><input type="checkbox" id="vrFlipV"> ${esc(t('videorotate.opt.flipV'))}</label>
       <label class="tool-chip"><input type="checkbox" id="vrAudio" checked> ${esc(t('videorotate.opt.audio'))}</label>
     </div>
     </div>
     <video id="vrVideo" playsinline muted style="display:none;"></video>
     <div id="vrStage">
-    <div class="tool-sublabel">${esc(t('videorotate.label.preview'))}</div>
     <canvas id="vrCanvas" style="max-width:100%; border-radius:var(--radius-xl); display:block; border:1px solid var(--border);"></canvas>
     </div>
     <div class="cc-stats" id="vrStats"></div>`,

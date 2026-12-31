@@ -10,6 +10,7 @@ import { statusLine, type SayKind } from '@lab/widgets/tools/shared/say';
 import { wireDrop } from '@lab/widgets/tools/shared/drop-well';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { loadNamespace } from '@lab/lib/i18n';
+import { named } from './words';
 
 export type Say = (msg: string, kind?: SayKind) => void;
 
@@ -64,7 +65,8 @@ export interface ToolDefinition {
   /** 실행 버튼 없이 설정을 바꿀 때마다 결과가 나오는 도구 */
   live?: boolean;
   dropLabel: () => string;
-  dropHint: () => string;
+  /** 처음 화면의 한 줄. 파일이 밖으로 안 나간다는 것처럼 꼭 알려야 하는 것만 */
+  dropHint?: () => string;
   runLabel?: () => string;
   saveLabel: () => string;
   stopLabel?: () => string;
@@ -137,11 +139,11 @@ function mount(def: ToolDefinition, container: HTMLElement): void {
           ${def.actions ? def.actions() : ''}
         </div>`;
   container.innerHTML = `
-    <div class="ke-frame" data-for="${def.id}">
+    <div class="ke-frame" data-for="${def.id}"${def.multiple ? ' data-many' : ''}>
       <div class="tool-drop" id="${ids.drop}">
         <input type="file" id="${ids.file}" accept="${esc(def.accept)}"${def.multiple ? ' multiple' : ''} hidden>
-        <span>${esc(def.dropLabel())}</span>
-        <small class="ke-drop-hint">${esc(def.dropHint())}</small>
+        ${named(def.dropLabel())}
+        ${def.dropHint && !container.closest('#pfHost') ? `<small class="ke-drop-hint">${esc(def.dropHint())}</small>` : ''}
       </div>
       ${def.receive ? def.receive() : ''}
       <div class="tool-status" id="${ids.status}"></div>

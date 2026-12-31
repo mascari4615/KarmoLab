@@ -5,7 +5,7 @@
   "video2audio.format.mp3": "MP3. 小さくて送りやすい",
   "video2audio.format.wav": "WAV. 劣化なし、容量が大きい",
   "video2audio.btn.run": "音声を抽出",
-  "video2audio.status.idle": "動画はブラウザの中だけで開きます. どこにも送りません。",
+  "video2audio.status.idle": "動画はブラウザの中だけで開きます",
   "video2audio.err.decode": "この動画の音はブラウザで解読できませんでした。mp4・webm・mov ならたいてい大丈夫です。",
   "video2audio.stat.length": "長さ",
   "video2audio.stat.rate": "サンプリング周波数",
@@ -17,7 +17,6 @@
   "video2audio.say.making": "音源を作っています...",
   "video2audio.err.run": "作成中に問題が起きました: ",
   "video2audio.say.looking": "{name}, {size} から音を探しています...",
-  "video2audio.say.found": "音が見つかりました. 取り出すを押すと音源で受け取れます。",
   "video2audio.say.done": "{len}、{size} で抽出しました。",
   "video2audio.btn.save": "ダウンロード"
 }

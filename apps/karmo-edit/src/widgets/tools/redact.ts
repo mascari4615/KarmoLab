@@ -10,6 +10,7 @@
  *  - 모자이크는 되돌릴 수 있다는 것이 알려져 있다. 그래서 기본은 **검은칠**이고, 모자이크를
  *    고르면 그 사실을 말해 준다. 가린 줄 알았는데 아니었다가 이 도구에서 가장 나쁜 결과다.
  */
+import { named } from '../../frame/words';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
 import { attachImage, encode, loadImage } from '@lab/widgets/tools/shared/image';
@@ -154,7 +155,7 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
     canvas.height = im.naturalHeight;
     sourceName = (file.name || t('redact.file.fallback')).replace(/\.[^.]+$/, '');
     redraw();
-    say(t('redact.say.loaded'), 'ok');
+    say('');
     return true;
   }
 
@@ -187,7 +188,7 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
     }
     boxes.push(b);
     redraw();
-    say(t('redact.say.added', { n: boxes.length }), 'ok');
+    say('');
   });
 
   /* 자판 길. 끌기와 **같은 일**을 자판으로 한다 (2026-08-14, `audit:mouse-only` 가 잡은 자리).
@@ -225,14 +226,14 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
         caret = null;
         e.preventDefault();
         redraw();
-        say(t('redact.say.added', { n: boxes.length }), 'ok');
+        say('');
         return;
       }
       case 'Backspace': {
         if (boxes.length> 0) boxes.pop();
         e.preventDefault();
         redraw();
-        say(boxes.length ? t('redact.say.left', { n: boxes.length }) : t('redact.say.empty'), 'ok');
+        say('');
         return;
       }
       case 'Escape': {
@@ -259,7 +260,7 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
     // 가린 줄 알았는데 아니었다가 이 도구에서 가장 나쁜 결과다. 미리 말함
     if (next === 'pixel') {
       say(t('redact.say.pixel'), 'error');
-    } else say(t('redact.say.fill'), 'ok');
+    } else say('');
   };
   $<HTMLElement>('#rdModeFill').onclick = () => setMode('fill');
   $<HTMLElement>('#rdModePixel').onclick = () => setMode('pixel');
@@ -271,7 +272,7 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
   undoBtn.onclick = () => {
     boxes.pop();
     redraw();
-    say(boxes.length ? t('redact.say.left', { n: boxes.length }) : t('redact.say.empty'), 'ok');
+    say('');
   };
   resetBtn.onclick = () => {
     boxes = [];
@@ -327,7 +328,7 @@ defineTool({
   </div>
     </div>
     <div id="rdStage">
-  <div class="tool-sublabel">${esc(t('redact.label.stage'))}</div>
+  <div class="tool-sublabel">${named(t('redact.label.stage'))}</div>
   <canvas id="rdCanvas" style="max-width:100%; border-radius:var(--radius-xl); display:block; cursor:crosshair; border:1px solid var(--border); touch-action:none;"></canvas>
     </div>
     <div class="cc-stats" id="rdStats"></div>`,

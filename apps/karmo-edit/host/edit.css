@@ -126,6 +126,8 @@ body { font-size: 14px; font-variant-numeric: tabular-nums; word-break: keep-all
 #ktMain .ke-frame:not(.ke-received) > .tool-drop::before { margin-bottom: 10px; background: var(--k-sub); }
 #ktMain .ke-frame:not(.ke-received):has(> .field-group) > .tool-drop { min-height: 220px; }
 #ktMain .ke-drop-hint { font-size: 13px; font-weight: 500; color: var(--k-off); }
+/* 재료 화면 안에서는 왼쪽의 바꾸기가 같은 일. 여럿 받는 도구만 남김 */
+#pfHost .ke-received:not([data-many]) > .tool-drop { display: none; }
 #ktMain .tool-status { font: 500 14px/1.55 var(--font-sans); letter-spacing: 0; color: var(--k-sub); }
 #ktMain .tool-status.ok { color: var(--k-sub); }
 #ktMain .tool-status.error { color: var(--k-danger); }
@@ -164,7 +166,7 @@ body { font-size: 14px; font-variant-numeric: tabular-nums; word-break: keep-all
 /* 여럿 가운데 고르기 */
 #ktMain .tool-chips { align-items: center; gap: 8px; }
 #ktMain .tool-chips:has(select) { align-items: end; gap: 14px; }
-#ktMain .tool-chip { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; border: 0; background: var(--k-faint); color: var(--k-sub); font: 600 14px/1.2 var(--font-sans); }
+#ktMain .tool-chip { border-radius: 0; display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; border: 0; background: var(--k-faint); color: var(--k-sub); font: 600 14px/1.2 var(--font-sans); }
 #ktMain .tool-chip:hover { color: var(--k-ink); background: var(--k-faint-hi); }
 #ktMain .tool-chip.active, #ktMain .tool-tabs > .active { color: var(--k-ink); background: var(--ke-on); box-shadow: var(--ke-on-line); }
 #ktMain .tool-tabs { display: flex; gap: 4px; margin-bottom: 16px; }

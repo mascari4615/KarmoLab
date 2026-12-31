@@ -203,7 +203,6 @@ export function meokMarkup(): string {
         '<details class="meok-panel meok-emote" data-panel="emote"><summary>' + esc(T('emote', '이모트')) + '</summary>' +
           '<div class="meok-emote-picks" data-emote-picks></div>' +
           '<div class="meok-emote-shots" data-emote-shots></div>' +
-          '<p class="meok-emote-note" data-emote-note></p>' +
           '<div class="meok-fix-row">' +
             '<button data-act="emote-save">' + esc(T('emoteSave', '한 벌 뽑기')) + '</button>' +
           '</div>' +

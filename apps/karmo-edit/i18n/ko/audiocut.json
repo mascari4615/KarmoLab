@@ -23,7 +23,6 @@
   "audiocut.say.encoding": "MP3 로 만드는 중...",
   "audiocut.say.saving": "내려받는 중...",
   "audiocut.err.run": "만드는 중 문제가 생겼어요: ",
-  "audiocut.say.loaded": "{len} 음원을 열었어요. 구간을 정하고 자르기를 누르세요.",
   "audiocut.file.suffix": "-자름",
   "audiocut.say.done": "{len} 구간을 {size} 로 잘랐어요.",
   "audiocut.btn.run": "자르기"

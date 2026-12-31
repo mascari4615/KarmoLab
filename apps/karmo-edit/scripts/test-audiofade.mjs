@@ -57,7 +57,7 @@ const out = await page.evaluate(async () => {
   for (let i = 0; i < 100 && host.querySelector('#afRun').disabled; i++) {
     await new Promise((r) => setTimeout(r, 100));
   }
-  const warned = /툭/.test(host.querySelector('#afFound').textContent);
+  const warned = /끊기는 자리/.test(host.querySelector('#afStatus.error')?.textContent || '');
 
   host.querySelector('#afAuto').click();
   host.querySelector('#afRun').click();

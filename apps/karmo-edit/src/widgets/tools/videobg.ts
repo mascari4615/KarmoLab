@@ -18,6 +18,7 @@
  * ★ 소리는 안 담긴다. 재생을 지나가는 게 아니라 장면을 하나씩 찍는 방식이라 소리가 지나갈
  * 자리가 없다. 화면에 그렇게 적음
  */
+import { named } from '../../frame/words';
 import { attachVideo, metaOf, pickRecordType, seekTo } from '@lab/widgets/tools/shared/video';
 import { encode } from '@lab/widgets/tools/shared/image';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
@@ -172,7 +173,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
     void withEngine(async (engine) => {
       const blob = await cutFrame(engine, startSec());
       await paint(blob, $<HTMLInputElement>('#vbKeep').checked);
-      say(t('videobg.status.tried'));
+      say('');
     })
       .catch((err: Error) => say(err.message, 'error'))
       .finally(() => {
@@ -291,8 +292,8 @@ defineTool({
   tabLabel: () => t('videobg.tab', undefined, '배경'),
   ids: { drop: 'vbDrop', file: 'vbFile', status: 'vbStatus', run: 'vbRun', save: 'vbSave', stop: 'vbStop' },
   accept: 'video/*',
-  dropLabel: () => t('videobg.label.file'),
-  dropHint: () => t('videobg.status.idle'),
+  dropLabel: () => t('videobg.status.idle'),
+  dropHint: () => t('videobg.label.file'),
   runLabel: () => t('videobg.btn.run'),
   saveLabel: () => t('videobg.btn.save'),
   stopLabel: () => t('videobg.btn.stop'),
@@ -319,15 +320,14 @@ defineTool({
         <div style="display:flex; gap:8px; align-items:center;">
           <input type="color" id="vbColor" name="background" value="#12b886" aria-label="${esc(t('videobg.label.bg'))}"
                  style="width:56px; height:38px; padding:2px; background:var(--bg-secondary); border:1px solid var(--border);">
-          <label class="tool-checkline"><input type="checkbox" id="vbKeep" name="keepAlpha"> ${esc(t('videobg.opt.keepAlpha'))}</label>
+          <label class="tool-checkline"><input type="checkbox" id="vbKeep" name="keepAlpha"> ${named(t('videobg.opt.keepAlpha'))}</label>
         </div>
       </div>
     </div>
     <div style="background:repeating-conic-gradient(#2b2e34 0 25%,#1c1e22 0 50%) 0 0/16px 16px; border-radius:var(--radius-xl); padding:8px; overflow:auto;">
       <canvas id="vbCanvas" style="max-width:100%; display:block; margin:0 auto;"></canvas>
     </div>
-    <p class="tool-hint" id="vbCost"></p>
-    <p class="tool-hint tool-note">${esc(t('videobg.note.limits'))}</p>`,
+    <p class="tool-hint" id="vbCost"></p>`,
   result: () => '',
   setup,
 });

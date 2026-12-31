@@ -136,7 +136,6 @@ export function injectStyles(): void {
     '.meok-emote-shot{display:flex;flex-direction:column;align-items:center;gap:2px}',
     '.meok-emote-shot canvas{background:#fff;border-radius:var(--radius-sm);image-rendering:auto}',
     '.meok-emote-shot small{font-size:var(--font-size-4xs);color:var(--text-tertiary)}',
-    '.meok-emote-note{margin:6px 0 0;font-size:var(--font-size-4xs);color:var(--text-tertiary);line-height:1.4}',
     '.meok-filters button{padding:0 6px}',
     '.meok-layer{display:flex;align-items:center;gap:8px;padding:6px 8px;color:var(--k-sub);cursor:pointer}',
     '.meok-layer:hover{background:var(--k-faint)}',

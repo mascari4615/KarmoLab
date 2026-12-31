@@ -23,7 +23,6 @@
   "audiocut.say.encoding": "MP3 を作っています...",
   "audiocut.say.saving": "ダウンロード中...",
   "audiocut.err.run": "作成中に問題が起きました: ",
-  "audiocut.say.loaded": "{len} の音源を開きました。区間を決めてカットを押してください。",
   "audiocut.file.suffix": "-切り取り",
   "audiocut.say.done": "{len} の区間を {size} で切り出しました。",
   "audiocut.btn.run": "カット"

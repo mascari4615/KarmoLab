@@ -252,7 +252,6 @@ defineTool({
 
     <div class="cc-stats" id="vcStats"></div>`,
   result: () => `
-  <div class="tool-sublabel">${esc(t('videocompress.label.result'))}</div>
   <video id="vcPreview" controls playsinline style="max-width:100%; max-height:40vh;"></video>`,
   setup,
 });

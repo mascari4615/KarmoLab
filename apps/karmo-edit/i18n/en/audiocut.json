@@ -23,7 +23,6 @@
   "audiocut.say.encoding": "Making the MP3...",
   "audiocut.say.saving": "Downloading...",
   "audiocut.err.run": "Something went wrong: ",
-  "audiocut.say.loaded": "Opened {len} of audio. Set the section and press Cut.",
   "audiocut.file.suffix": "-cut",
   "audiocut.say.done": "Cut a {len} section, {size}.",
   "audiocut.btn.run": "Cut"

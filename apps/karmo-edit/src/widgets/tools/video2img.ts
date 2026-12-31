@@ -9,6 +9,7 @@
  *  - **일정 간격**. 몇 초마다 한 장씩 여러 장 (요약, 정리, 연속 동작 확인)
  * 뽑은 장은 눌러 하나씩 받거나 ZIP 으로 한 번에 받는다.
  */
+import { nameOf, tipOf } from '../../frame/words';
 import { fileSize as size, mmss } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -194,9 +195,9 @@ defineTool({
         <div>
           <div class="tool-sublabel">${esc(t('video2img.label.format'))}</div>
           <select id="viFormat" aria-label="${esc(t('video2img.aria.format'))}">
-            <option value="image/png">${esc(t('video2img.format.png'))}</option>
-            <option value="image/jpeg">${esc(t('video2img.format.jpg'))}</option>
-            <option value="image/webp">${esc(t('video2img.format.webp'))}</option>
+            <option value="image/png"${tipOf(t('video2img.format.png'))}>${esc(nameOf(t('video2img.format.png')))}</option>
+            <option value="image/jpeg"${tipOf(t('video2img.format.jpg'))}>${esc(nameOf(t('video2img.format.jpg')))}</option>
+            <option value="image/webp"${tipOf(t('video2img.format.webp'))}>${esc(nameOf(t('video2img.format.webp')))}</option>
           </select>
         </div>
         <div>

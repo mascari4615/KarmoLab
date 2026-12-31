@@ -5,6 +5,7 @@
  * 그대로 이어 붙일 수 없다. 44.1kHz 와 48kHz 를 섞으면 뒤쪽이 빨라지거나 느려진다.
  * 가장 높은 표본율에 맞추고 채널도 통일한 뒤 잇는다. 사이에 무음을 넣는 선택지도 둔다.
  */
+import { named, nameOf, tipOf } from '../../frame/words';
 import { encodeAudio, fileSize as size, mmss, audioCtx, loadAudioInfo, attachAudio } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -33,7 +34,6 @@ function setup({ $, say, reset }: ToolContext): ToolHandlers {
     const rates = [...new Set(items.map((i) => i.rate))];
     stats.innerHTML =
       statCell(t('audiojoin.stat.length'), mmss(total), true) +
-      statCell(t('audiojoin.stat.count'), t('audiojoin.value.count', { n: items.length })) +
       statCell(
         t('audiojoin.stat.rate'),
         rates.length> 1
@@ -57,7 +57,7 @@ function setup({ $, say, reset }: ToolContext): ToolHandlers {
       }
     }
     render();
-    if (items.length) say(t('audiojoin.say.picked', { n: items.length }), 'ok');
+    if (items.length) say('');
     Toolbox.trackUse?.('add');
     return items.length > 0;
   }
@@ -168,7 +168,6 @@ defineTool({
   multiple: true,
   accumulate: true,
   dropLabel: () => t('audiojoin.drop'),
-  dropHint: () => t('audiojoin.status.idle'),
   runLabel: () => t('audiojoin.btn.run'),
   saveLabel: () => t('audiojoin.btn.save'),
   actions: () => `<button class="btn btn-ghost" id="ajClear">${esc(t('audiojoin.btn.clear'))}</button>`,
@@ -178,8 +177,8 @@ defineTool({
       <div class="tool-sublabel">${esc(t('audiojoin.label.gap'))} <span id="ajGapVal" class="range-value">${esc(t('audiojoin.value.gap'))}</span></div>
       <input type="range" id="ajGap" aria-label="${esc(t('audiojoin.label.gap'))}" min="0" max="30" value="0">
       <div class="tool-chips">
-        <label class="tool-chip"><input type="checkbox" id="ajFade" checked> ${esc(t('audiojoin.opt.fade'))}</label>
-        <select id="ajFormat" aria-label="${esc(t('audiojoin.label.format'))}"><option value="mp3">${esc(t('audiojoin.format.mp3'))}</option><option value="wav">${esc(t('audiojoin.format.wav'))}</option></select>
+        <label class="tool-chip"><input type="checkbox" id="ajFade" checked> ${named(t('audiojoin.opt.fade'))}</label>
+        <select id="ajFormat" aria-label="${esc(t('audiojoin.label.format'))}"><option value="mp3"${tipOf(t('audiojoin.format.mp3'))}>${esc(nameOf(t('audiojoin.format.mp3')))}</option><option value="wav"${tipOf(t('audiojoin.format.wav'))}>${esc(nameOf(t('audiojoin.format.wav')))}</option></select>
       </div>
     </div>
     <div class="cc-stats" id="ajStats"></div>`,

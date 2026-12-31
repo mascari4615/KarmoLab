@@ -10,6 +10,7 @@
  *  - 크게 줄일 때는 **여러 번 나눠 줄인다.** 한 번에 확 줄이면 글자와 선이 부서진다.
  *  - 원본보다 커지는 일이 없게 한다. 줄이려고 눌렀는데 커졌다는 배신이다.
  */
+import { nameOf, tipOf } from '../../frame/words';
 import { fileSize as size } from '@lab/widgets/tools/shared/media';
 import { escapeHtml as esc } from '@lab/widgets/tools/shared/text';
 import { statCell } from '@lab/widgets/tools/shared/stats';
@@ -84,7 +85,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
     stats.innerHTML =
       statCell(t('imgresize.stat.srcSize'), `${im.naturalWidth}×${im.naturalHeight}`, true) +
       statCell(t('imgresize.stat.srcBytes'), size(file.size));
-    say(t('imgresize.say.ready'), 'ok');
+    say('');
     return true;
   }
 
@@ -164,7 +165,7 @@ function setup({ root: container, $, say }: ToolContext): ToolHandlers {
       say(
         mode === 'bytes' && blob.size> limit
           ? t('imgresize.say.overLimit')
-          : t('imgresize.say.done', { from: size(originalSize), to: size(blob.size), verdict }),
+          : '',
         mode === 'bytes' && blob.size> limit ? 'error' : 'ok'
       );
       Toolbox.trackUse?.('resize');
@@ -254,16 +255,15 @@ defineTool({
   <div id="irBytesWrap" style="display:none;">
     <div class="tool-sublabel">${esc(t('imgresize.label.bytes'))} <span id="irBytesVal" class="range-value">1MB</span></div>
     <input type="range" id="irBytes" aria-label="목표 용량" min="1" max="20" value="4">
-    <div class="tool-status" style="margin-top:var(--space-sm);">${esc(t('imgresize.hint.bytes'))}</div>
   </div>
 
   <div class="tool-grid-2">
     <div>
       <div class="tool-sublabel">${esc(t('imgresize.label.format'))}</div>
       <select id="irType" aria-label="저장 형식">
-        <option value="image/jpeg">${esc(t('imgresize.format.jpeg'))}</option>
-        <option value="image/webp">${esc(t('imgresize.format.webp'))}</option>
-        <option value="image/png">${esc(t('imgresize.format.png'))}</option>
+        <option value="image/jpeg"${tipOf(t('imgresize.format.jpeg'))}>${esc(nameOf(t('imgresize.format.jpeg')))}</option>
+        <option value="image/webp"${tipOf(t('imgresize.format.webp'))}>${esc(nameOf(t('imgresize.format.webp')))}</option>
+        <option value="image/png"${tipOf(t('imgresize.format.png'))}>${esc(nameOf(t('imgresize.format.png')))}</option>
       </select>
     </div>
     <div class="tool-chips" style="align-content:end;">
