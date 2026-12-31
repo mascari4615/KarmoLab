@@ -132,3 +132,15 @@ test('빈 KarmoLab: 뿌리, 서비스 워커, 저장분을 건네는 장만 있�
   assert.equal((await at('/moved/', 'edit')).status, 200);
   assert.equal((await at('/', 'edit')).headers.get('location'), 'https://toys.mascari4615.com/');
 });
+
+test('Arrivederci 칸: 막판에는 시계, 첫날은 연도, 평소에는 날수', () => {
+  const src = /const left=[^\n]+/.exec(html)[0];
+  const left = new Function(`const K=9*36e5,two=n=>String(Math.floor(n)%60).padStart(2,'0');${src}return left`)();
+  const at = (s) => left(Date.parse(s + '+09:00'));
+  assert.equal(at('2026-12-31T23:59:59'), '0:00:01');
+  assert.equal(at('2027-01-01T00:00:00'), '2027');
+  assert.equal(at('2027-01-01T23:59:59'), '2027');
+  assert.equal(at('2027-01-02T00:00:00'), 'D-364');
+  assert.equal(at('2027-12-27T19:00:00'), 'D-5');
+  assert.equal(at('2027-12-29T00:00:00'), '72:00:00');
+});

@@ -24,7 +24,9 @@
 <script>{
 // 새해까지 남은 시간과 지금 시각. 한국 시각 기준
 const two=n=>String(Math.floor(n)%60).padStart(2,'0'),K=9*36e5;
-const tick=()=>{const left=Math.floor((Date.UTC(new Date(Date.now()+K).getUTCFullYear()+1,0,1)-K-Date.now())/1e3),now=new Date();document.querySelectorAll('.clock time').forEach(t=>t.textContent=t.dataset.now==null?Math.floor(left/3600)+':'+two(left/60)+':'+two(left):now.getHours()+':'+two(now.getMinutes()))};
+// 새해까지 남은 시간 (한국 시각). 첫날은 연도, 백 시간 넘게 남으면 날수
+const left=t=>{const k=new Date(t+K),y=k.getUTCFullYear(),s=Math.floor((Date.UTC(y+1,0,1)-K-t)/1e3);return k.getUTCMonth()+k.getUTCDate()===1?String(y):s>=36e4?'D-'+Math.ceil(s/86400):Math.floor(s/3600)+':'+two(s/60)+':'+two(s)};
+const tick=()=>{const now=new Date();document.querySelectorAll('.clock time').forEach(t=>t.textContent=t.dataset.now==null?left(+now):now.getHours()+':'+two(now.getMinutes()))};
 tick();setInterval(tick,1000);
 // Edge 로 보고 있으면 확장 그림도 Edge 스토어로
 if(/ Edg\//.test(navigator.userAgent))document.querySelectorAll('[data-edge]').forEach(a=>a.href=a.dataset.edge);
