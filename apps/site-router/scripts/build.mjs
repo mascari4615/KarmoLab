@@ -16,16 +16,16 @@ const row = (s) => {
   const pic = s.id in CLOCKS
     ? `<div class="shot clock" aria-hidden="true"><time${CLOCKS[s.id]}></time></div>`
     : `<img class="shot" src="/img/s-${s.id === 'karmolab-bot' ? 'bot' : s.id}.webp" alt="" width="800" height="500">`;
-  return `<li${s.mine ? ' data-mine' : ''}><a href="${esc(s.url)}">${pic}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></a></li>`;
+  return `<li${s.front ? '' : ' data-dev'}><a href="${esc(s.url)}">${pic}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></a></li>`;
 };
 
 export function render() {
   const { services } = JSON.parse(read('../../../data/services.json'));
-  const shown = services.filter((s) => !s.mine);
+  const shown = services.filter((s) => s.front);
   const fill = {
     description: esc(shown.map((s) => s.name).join(', ')),
     rows: shown.map(row).join('\n'),
-    mine: JSON.stringify(services.filter((s) => s.mine).map(row).join('')).replaceAll('</', '<\\/'),
+    dev: JSON.stringify(services.filter((s) => !s.front).map(row).join('')).replaceAll('</', '<\\/'),
   };
   return read('../page/home.html').replace(/\{\{(\w+)\}\}/g, (_, k) => {
     if (!(k in fill)) throw new Error(`빈칸 ${k}`);

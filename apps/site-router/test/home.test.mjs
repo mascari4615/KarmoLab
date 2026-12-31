@@ -15,10 +15,12 @@ test('home/index.html 은 목록과 page/ 로 만든 그대로', () => {
   assert.equal(html, render(), '`npm run build` 를 돌릴 것');
 });
 
-test('본인만 쓰는 서비스는 링크로 나가지 않는다', () => {
+test('첫 화면에는 front 둘만, 나머지는 4615 를 쳐야 나온다', () => {
   const still = html.replace(/<script>[\s\S]*<\/script>/, '');
-  for (const s of services) assert.equal(still.includes(`<a href="${s.url}"`), !s.mine, s.name);
-  assert.ok(!html.match(/name="description" content="[^"]*(KarmoDash|KarmoFiles)/));
+  for (const s of services) assert.equal(still.includes(`<a href="${s.url}"`), !!s.front, s.name);
+  assert.deepEqual(services.filter((s) => s.front).map((s) => s.name), ['Arrivederci', 'KarmoLab 확장']);
+  assert.match(html, /CODE='4615'/);
+  assert.ok(!html.match(/name="description" content="[^"]*(KarmoDash|KarmoFiles|오락실)/));
 });
 
 test('심사 중인 KarmoGG 와 그 안의 미래시 달력은 넣지 않는다', () => {
@@ -49,7 +51,7 @@ test('apex 는 소개 장, www 는 apex 로, 없는 경로는 404 로 소개 장
   assert.equal(home.status, 200);
   assert.equal(home.headers.get('x-site-router'), 'home');
   assert.ok(home.headers.get('strict-transport-security'));
-  assert.match(await home.text(), /마녀: 귀찮아!/);
+  assert.match(await home.text(), /Arrivederci/);
   const lost = await worker.fetch(new Request('https://mascari4615.com/nope'), env);
   assert.equal(lost.status, 404);
   assert.match(await lost.text(), /KarmoLab/);
