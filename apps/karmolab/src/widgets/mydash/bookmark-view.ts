@@ -9,7 +9,7 @@ import { JUDGES, MARKS } from './bookmark-judge';
 import type { Press } from './bookmark-judge';
 
 export const JUDGE_NAME: Record<Press, string> = { now: '지금', soon: '곧', someday: '언젠가', drop: '버림', ok: 'OK', no: '아님', up: '개추', down: '비추' };
-export const SRC_NAME: Record<string, string> = { x: 'X', edge: '브라우저', kakao: '내 채팅', 'kakao-group': '단체방', youtube: '유튜브', memo: '메모', task: '작업' };
+export const SRC_NAME: Record<string, string> = { x: 'X', edge: '브라우저', kakao: '내 채팅', 'kakao-group': '단체방', youtube: '유튜브', memo: '메모', task: '작업', doc: '문서' };
 
 export type CardPic = { url: string; more: number; w?: number; h?: number; video: boolean };
 export type CardData = {
@@ -46,7 +46,7 @@ export function ic(name: string): string {
 function mark(name: string): string {
   return '<i class="bm-mk bm-mk-' + name + '" aria-hidden="true"></i>';
 }
-const SRC_MARK: Record<string, string> = { task: 'doc', edge: 'globe', memo: 'memo', kakao: 'me', 'kakao-group': 'talk' };
+const SRC_MARK: Record<string, string> = { task: 'doc', doc: 'article', edge: 'globe', memo: 'memo', kakao: 'me', 'kakao-group': 'talk' };
 function srcMark(src: string): string {
   if (src === 'x') return '<span class="bm-gl" aria-hidden="true">X</span>';
   if (src === 'youtube') return '<i class="bm-gl-yt" aria-hidden="true"></i>';
@@ -65,7 +65,7 @@ function srcInner(src: string, bot: boolean): string {
   else if (src === 'edge') inner = '<span class="bm-sg" aria-hidden="true">e</span>';
   else if (src === 'youtube') inner = '<i class="bm-sg-yt" aria-hidden="true"></i>';
   else if (src === 'memo') inner = ic('memo');
-  else if (src === 'task') inner = mark('doc');
+  else if (src === 'task' || src === 'doc') inner = mark(SRC_MARK[src]);
   else if (src === 'kakao') inner = ic('talk') + '<span class="bm-badge">' + ic('me') + '</span>';
   else inner = ic('talk');
   return bot ? inner + '<span class="bm-badge">' + ic('set') + '</span>' : inner;
@@ -175,7 +175,7 @@ export type RailData = {
   sort: string;
   sorts: Array<{ key: string; label: string }>;
   scopes: Array<{ key: string; label: string; n: number; on: boolean }>;
-  tags: Array<{ axis: string; label: string; chips: Array<{ key: string; label: string; n: number; on: boolean }> }>;
+  tags: Array<{ axis: string; label: string; chips: Array<{ key: string; label: string; n: number; on: boolean; /** 사실 카드가 든 덱 */ cards?: boolean; pic?: string }> }>;
   status: Array<{ key: string; label: string; n: string; zero: boolean; on: boolean }>;
   srcs: Array<{ key: string; label: string; n: number; on: boolean }>;
   bot: { n: number; on: boolean };
@@ -202,7 +202,8 @@ function row(label: string, body: string, cls = ''): string {
 export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> = new Set()): string {
   const item = (attr: string, label: string, n: number, on: boolean, sub = false): string =>
     '<button type="button" class="bm-nav' + (sub ? ' sub' : '') + '" ' + attr + ' aria-pressed="' + on + '"><span>' + esc(label) + '</span><span class="bm-n">' + n + '</span></button>';
-  const chips = (r.tags.find((g) => g.axis === 'deck')?.chips || []).filter((c) => c.key);
+  const all = (r.tags.find((g) => g.axis === 'deck')?.chips || []).filter((c) => c.key);
+  const chips = all.filter((c) => !c.cards);
   const head = (k: string): string => k.split(' ')[0];
   const size = new Map<string, number>();
   for (const c of chips) size.set(head(c.key), (size.get(head(c.key)) || 0) + 1);
@@ -211,9 +212,11 @@ export function sideHtml(r: RailData, warn = false, opened: ReadonlySet<string> 
   const fold = (key: string, label: string, n: number, inner: string, hasOn: boolean): string =>
     '<details class="bm-fgroup" data-g="' + esc(key) + '"' + (hasOn || opened.has(key) ? ' open' : '') + '><summary><span>' + esc(label) + '</span>' + (n ? '<span class="bm-n">' + n + '</span>' : '') + '</summary>' + inner + '</details>';
   /* 가져오기 실패는 조건 목록에 숨기지 않음 */
+  /* 카드 덱은 접지 않고 먼저. 그림이 있는 덱은 그 그림으로 */
+  const hand = (c: (typeof all)[number]): string => '<button type="button" class="bm-nav is-hand" data-nav="' + esc(c.key) + '" aria-pressed="' + c.on + '"><span>' + (c.pic ? '<img src="' + esc(c.pic) + '" alt="">' : '') + esc(c.label) + '</span><span class="bm-n">' + c.n + '</span></button>';
   let h = warn ? '<button type="button" class="bm-nav bm-navwarn" data-act="convo"><span><span class="bm-wm" aria-hidden="true">!</span> 가져오기 실패</span></button>' : '';
-  h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !chips.some((c) => c.on))).join('');
-  h += '<p class="bm-navh">덱</p>';
+  h += r.scopes.map((s) => item('data-scope="' + s.key + '"', s.label, s.n, s.on && !all.some((c) => c.on))).join('');
+  h += '<p class="bm-navh">덱</p>' + all.filter((c) => c.cards).map(hand).join('');
   for (const [k, list] of groups) {
     if (!k) continue;
     /* 묶음 안에서도 둘째 낱말이 같은 덱이 셋 이상이면 한 번 더 묶음. 그 낱말만인 덱은 "기타" */
@@ -264,6 +267,11 @@ export function emptyHtml(kind: 'query' | 'failday' | 'filter' | 'scope', date: 
 /** 켜진 조건 줄. 누르면 그 조건만 꺼짐 */
 export function activeHtml(list: Array<{ key: string; label: string }>): string {
   return list.map((c) => '<button type="button" class="bm-on" data-un="' + esc(c.key) + '" aria-label="' + esc(c.label) + ' 조건 끄기">' + esc(c.label) + '<span aria-hidden="true">×</span></button>').join('');
+}
+
+/** 덱 안의 갈래 */
+export function partHead(name: string): string {
+  return name ? '<div class="bm-gh2"><b>' + esc(name) + '</b></div>' : '';
 }
 
 export function groupHead(date: string, n: number, daysAgo: number): string {

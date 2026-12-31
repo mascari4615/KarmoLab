@@ -33,6 +33,8 @@ export const NONE = '';
 export type RoomFilter = {
   scope: Scope; tags: TagFilter;
   status: Status[]; src: string[]; bot: boolean; botOnly: boolean; range: [string, string] | null; cyc: number;
+  /** 카드 덱 하나를 고름. `on` 이면 덱 파일에 적힌 차례, `off` 면 다른 정렬을 고른 것 */
+  deckView: '' | 'on' | 'off';
   q: string; qRaw: string; sort: (typeof SORTS)[number]; keep: Set<string>; date: string;
 };
 type Dim = 'bot' | 'scope' | 'src' | 'range' | 'q' | 'status' | TagAxis;
@@ -52,7 +54,8 @@ function failing(m: RoomModel, f: RoomFilter, it: RoomItem): Dim | '' | null {
   const miss = (d: Dim): boolean => { if (bad) return true; bad = d; return false; };
   if (!kept && (f.botOnly ? !bot : bot && !f.bot) && miss('bot')) return null;
   if (!inScope(f.scope, it.src) && miss('scope')) return null;
-  if (f.src.length && !f.src.includes(it.src || '') && miss('src')) return null;
+  /* 원본 문서는 카드가 아니라서 "문서" 를 켜거나 찾을 때만 */
+  if ((f.src.length ? !f.src.includes(it.src || '') : !!it.doc && !f.q) && miss('src')) return null;
   if (f.range) { const d = dayOf(it); if ((d < f.range[0] || d > f.range[1]) && miss('range')) return null; }
   for (const axis of TAG_AXES) {
     const want = f.tags[axis];
@@ -71,6 +74,11 @@ export function matchItem(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
 
 const RANK: Record<string, number> = { now: 0, soon: 1, someday: 2, drop: 4 };
 export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomItem): number {
+  if (!a.doc !== !b.doc) return a.doc ? 1 : -1;
+  if (f.deckView === 'on') {
+    if (!a.fact !== !b.fact) return a.fact ? -1 : 1;
+    if (a.fact) return (a.order || '') < (b.order || '') ? -1 : 1;
+  }
   if (f.sort === 'title') return m.title(a).localeCompare(m.title(b), undefined, { numeric: true }) || a.id.localeCompare(b.id);
   if (f.sort === 'priority') {
     const rank = (it: RoomItem): number => RANK[judgeOf(m.stateOf(it)) || ''] ?? 3;
@@ -83,6 +91,12 @@ export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomIt
   /* 같은 날이면 덱 파일의 카드가 적힌 순서로 먼저 */
   if (a.order !== b.order) return !b.order || (a.order && a.order < b.order) ? -1 : 1;
   return a.id.localeCompare(b.id);
+}
+
+/** 카드 덱 하나만 골랐나 */
+export function oneDeck(m: RoomModel, f: Pick<RoomFilter, 'tags'>): boolean {
+  const [deck] = f.tags.deck;
+  return f.tags.deck.length === 1 && deck !== NONE && m.items.some((it) => it.fact && m.tagsOf(it, 'deck').includes(deck));
 }
 
 /** 켜진 조건들 (목록 선택은 보기 설정이라 조건으로 안 셈). key 는 끌 때 쓰는 이름 */
@@ -98,16 +112,22 @@ export function activeFilters(m: RoomModel, f: RoomFilter): Array<{ key: string;
   return out;
 }
 
-/** 필터 판의 버튼과 숫자. 숫자는 다른 조건을 지킨 채 그 칩을 눌렀을 때의 건수 */
-export function railData(m: RoomModel, f: RoomFilter): RailData {
+/** 필터 판의 버튼과 숫자. 숫자는 다른 조건을 지킨 채 그 칩을 눌렀을 때의 건수. pics 는 덱의 그림을 받을지 (덱 목록이 보일 때만) */
+export function railData(m: RoomModel, f: RoomFilter, pics = false): RailData {
   const status: Record<string, number> = Object.fromEntries(STATUS_ROWS.map(([k]) => [k, 0]));
   const scope: Record<string, number> = { personal: 0, collected: 0, all: 0 };
   const bySrc: Record<string, number> = {};
   const byTag = new Map<TagAxis, Map<string, number>>(TAG_AXES.map((a) => [a, new Map<string, number>()]));
   /** 하나라도 있는 형태. 조건 때문에 0 건이 되어도 아이콘 자리를 지킴 */
   const forms = new Set<string>();
+  /** 문서만 든 덱은 "문서" 를 켰을 때만. 사실 카드가 든 덱은 그 덱의 첫 그림도 */
+  const own = new Set<string>(), hands = new Map<string, RoomItem | null>();
   let bots = 0, nowAll = 0;
   for (const it of m.items) {
+    if (!it.doc) for (const v of m.tagsOf(it, 'deck')) {
+      own.add(v);
+      if (it.fact && !hands.get(v)) hands.set(v, it.images?.length && !it.old ? it : null);
+    }
     const pressed = pressedOf(m.stateOf(it));
     if (pressed.includes('now')) nowAll++;
     for (const v of m.tagsOf(it, 'form')) forms.add(v);
@@ -128,13 +148,14 @@ export function railData(m: RoomModel, f: RoomFilter): RailData {
     const counts = byTag.get(axis) as Map<string, number>;
     const keys = new Set([...counts.keys(), ...f.tags[axis], ...(axis === 'form' ? forms : [])]);
     keys.delete(NONE);
-    const chips = [...keys].map((v) => ({ key: v, label: m.tagLabel(axis, v), n: counts.get(v) || 0, on: f.tags[axis].includes(v) }))
-      .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+    const chips: RailData['tags'][number]['chips'] = [...keys].filter((v) => axis !== 'deck' || own.has(v) || f.src.includes('doc') || f.tags.deck.includes(v))
+      .map((v) => { const it = axis === 'deck' && pics ? hands.get(v) : null; return { key: v, label: m.tagLabel(axis, v), n: counts.get(v) || 0, on: f.tags[axis].includes(v), cards: axis === 'deck' && hands.has(v), pic: it ? m.pic(it)?.url : '' }; })
+      .sort((a, b) => Number(!!b.cards) - Number(!!a.cards) || (a.cards ? 0 : b.n - a.n) || a.label.localeCompare(b.label));
     const none = { key: NONE, label: '없음', n: counts.get(NONE) || 0, on: f.tags[axis].includes(NONE) };
     if (none.on || (chips.length && none.n)) chips.push(none);
     return { axis, label: m.axisLabel(axis), chips };
   }).filter((g) => g.chips.length);
-  return { sort: f.sort, sorts: SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] })),
+  return { sort: f.deckView === 'on' ? 'deck' : f.sort, sorts: [...(f.deckView ? [{ key: 'deck', label: '덱 순서' }] : []), ...SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] }))],
     scopes: SCOPES.map(([key, label]) => ({ key, label, n: scope[key], on: f.scope === key })), tags,
     /* OK 부터 비추는 그렇게 정한 카드가 있을 때만 */
     status: STATUS_ROWS.filter(([key]) => !MARKS.includes(key as Mark) || status[key] || f.status.includes(key)).map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),

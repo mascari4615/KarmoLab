@@ -1060,9 +1060,9 @@ test('본문: 저장이 거절돼도 친 글은 다시 열면 남아 있음', as
 test('직접 쓰는 카드의 memo 그림이 표지와 상세에 뜨고 크게 보기가 됨', async (t) => {
   const card = `---\nid: hud\ntitle: 전투 화면\ntype: memo\ndecks: [WM HUD]\nimages: [wm/design/a.png, wm/design/b.png]\nadded: ${T}\n---\n\n정한 것.\n`;
   const { page, errors } = await open(t, { files: { 'cards/hud.md': card } });
-  await page.locator('.bm-card[data-id="card:hud"] img[src^="data:image"]').waitFor();
+  await page.locator('.bm-card[data-id="card:hud"] img[src^="blob:"]').waitFor();
   await page.locator('.bm-card[data-id="card:hud"] [data-open]').click();
-  await page.locator('.bm-detail [data-part="media"] img[src^="data:image"]').nth(1).waitFor();
+  await page.locator('.bm-detail [data-part="media"] img[src^="blob:"]').nth(1).waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -1070,6 +1070,7 @@ test('문서가 곧 카드: 목록에서 뜨고 베껴 묶은 카드는 빠지�
   const index = { cards: [{ p: 'wm/plan.md', t: '놀이 기획', d: ['WM 기획'], a: T.slice(0, 10), s: '첫머리만' }] };
   const copy = `---\nid: copy\ntitle: 베낀 묶음\ntype: canon\ndecks: [WM 기획]\ndocs: [wm/plan.md]\nadded: ${T}\n---\n\n베낀 글.\n`;
   const { page, errors } = await open(t, { files: { 'data/cards/index.json': index, 'cards/copy.md': copy, 'wm/plan.md': '# 놀이 기획\n\n원본에만 있는 문장.\n' } });
+  await tap(page, 'r:doc');
   await page.locator('.bm-card[data-id="card:wm/plan.md"]').waitFor();
   assert.equal(await page.locator('.bm-card[data-id="card:copy"]').count(), 0);
   await page.locator('.bm-card[data-id="card:wm/plan.md"] [data-open]').click();
@@ -1088,6 +1089,7 @@ test('문서 카드 주소: 경로에 / 가 있어도 바로 열리고, 뒤로 �
     assert.deepEqual(errors, []);
   }
   const { page, errors } = await open(t, { files });
+  await tap(page, 'r:doc');
   await page.locator('.bm-card[data-id="card:wm/plan.md"] [data-open]').click();
   await doc(page);
   await page.goBack();
@@ -1222,5 +1224,53 @@ test('새 자료를 끼울 때 보내는 중인 판정과 거름, 펼친 덱이 
   assert.ok((await ids(page)).length >= n);
   await page.evaluate(() => window.letGo());
   await page.waitForFunction(() => window.bookmarkWrites.length > 0);
+  assert.deepEqual(errors, []);
+});
+
+/* 카드와 원본 문서 가르기, 카드 덱 (사용자 2026-12-31 "카드는 게임이나 TCG 같은 그런 카드") */
+const HAND = `---\ntitle: 새 집\n---\n\n## ${T}\n\n### 창\n- 창문은 크게 낸다 ^hhhh1\n  사용자 "크게"\n- 커튼은 하얗다 ^hhhh2\n  AI 해석\n\n  ![](../../pics/curtain.png)\n### 바닥\n- 바닥은 나무다 ^hhhh3\n  사용자 "나무"\n### 물음\n- 마당에 나무를 심는다 ^hhhh4\n  사용자 "심을까"\n`;
+const HOUSE = { 'cards/decks/house.md': HAND, 'wm/plan.md': '# 창문 기획\n', 'data/cards/index.json': { cards: [{ p: 'wm/plan.md', t: '창문 기획', d: ['문서 폴더'], a: T, s: '창문' }] } };
+const deckNavs = (page) => page.locator('.bm-side [data-nav]').evaluateAll((l) => l.map((b) => b.dataset.nav));
+
+test('원본 문서는 문서를 켜거나 찾을 때만, 찾으면 카드 아래에', async (t) => {
+  const { page, errors } = await open(t, { files: HOUSE });
+  const doc = page.locator('.bm-card[data-id="card:wm/plan.md"]');
+  assert.equal(await doc.count(), 0);
+  assert.equal((await deckNavs(page)).includes('문서 폴더'), false);
+  await page.locator('#bm-q').fill('창문');
+  await doc.waitFor();
+  const found = await ids(page);
+  assert.ok(found.indexOf('card:hhhh1') < found.indexOf('card:wm/plan.md'), found.join());
+  assert.equal(found.at(-1), 'card:wm/plan.md');
+  await page.locator('#bm-q').fill('');
+  await page.waitForFunction(() => !document.querySelector('.bm-card[data-id="card:wm/plan.md"]'));
+  await tap(page, 'r:doc');
+  assert.deepEqual(await ids(page), ['card:wm/plan.md']);
+  assert.equal((await deckNavs(page)).includes('문서 폴더'), true);
+  assert.deepEqual(errors, []);
+});
+
+test('카드 덱이 먼저 서고 장 수와 그림이 있으며, 고르면 갈래 차례로 넘기며 판정', async (t) => {
+  const { page, errors } = await open(t, { files: HOUSE });
+  const nav = page.locator('.bm-side [data-nav="새 집"]');
+  assert.equal((await deckNavs(page))[0], '새 집');
+  assert.equal(await nav.locator('.bm-n').textContent(), '4');
+  await page.waitForFunction(() => document.querySelector('.bm-side .is-hand img')?.naturalWidth > 0);
+  await nav.click();
+  assert.deepEqual(await page.locator('.bm-gh2').allTextContents(), ['창', '바닥', '물음']);
+  assert.deepEqual(await ids(page), ['card:hhhh1', 'card:hhhh2', 'card:hhhh3', 'card:hhhh4']);
+  assert.equal(await page.locator('.bm-sort').inputValue(), 'deck');
+  await page.waitForFunction(() => document.querySelector('.bm-card[data-id="card:hhhh2"] img')?.naturalWidth > 0);
+  assert.deepEqual(await page.locator('.bm-card.is-guess').evaluateAll((l) => l.map((c) => c.dataset.id)), ['card:hhhh2', 'card:hhhh4'], 'AI 해석과 물음이 판정을 기다림');
+  await page.locator('.bm-card[data-id="card:hhhh1"] [data-open]').click();
+  await page.locator('.bm-jbig [data-j="ok"]').click();
+  await page.locator('.bm-detail button', { hasText: '다음' }).click();
+  await page.waitForFunction(() => document.querySelector('.bm-detail img')?.naturalWidth > 0);
+  await page.locator('.bm-jbig [data-j="no"]').click();
+  await page.waitForFunction(() => window.bookmarkWrites.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.target, w.verdict])), [['card:hhhh1', 'ok'], ['card:hhhh2', 'no']]);
+  await page.keyboard.press('Escape');
+  await page.locator('.bm-sort').selectOption('title');
+  assert.deepEqual(await ids(page), ['card:hhhh4', 'card:hhhh3', 'card:hhhh1', 'card:hhhh2'], '다른 정렬을 고르면 그 차례');
   assert.deepEqual(errors, []);
 });

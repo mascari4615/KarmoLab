@@ -190,7 +190,7 @@ import type { TagGroup } from './bookmark-detail';
   /** 일괄 적용에서 쓰기 요청 사이 간격 ms. 한 건씩 순차라 왕복 시간이 여기 더해진다 */
   const BULK_GAP_MS = 150;
   /** 출처 칸 차례. 나머지는 뒤에 이름순으로 붙는다 */
-  const SRC_ORDER = ['task', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo'];
+  const SRC_ORDER = ['task', 'x', 'edge', 'kakao', 'kakao-group', 'youtube', 'memo', 'doc'];
   const KST_OFFSET_MS = 9 * 3600000;
   /** 새로 들어옴 필터의 기간 (일) */
   const FRESH_DAYS = 7;
@@ -905,10 +905,14 @@ import type { TagGroup } from './bookmark-detail';
       };
     }
     /** 지금 쓰이는 덱 이름 전부. 덱은 따로 정의하지 않고 카드에 달린 이름이 곧 덱 */
-    function deckNames(): string[] {
-      const names = new Set<string>();
-      for (const it of items) for (const d of stateOf(it).deck) names.add(d);
-      return [...names].sort((a, b) => a.localeCompare(b));
+    function deckNames(docs = false): string[] {
+      /* 카드 덱이 먼저. 문서만 든 덱은 문서에서만 */
+      const names = new Map<string, boolean>();
+      for (const it of items) {
+        const card = it as unknown as CardItem;
+        if (!card.doc || docs) for (const d of stateOf(it).deck) names.set(d, !!names.get(d) || !!card.fact);
+      }
+      return [...names].sort((a, b) => Number(b[1]) - Number(a[1]) || a[0].localeCompare(b[0])).map(([d]) => d);
     }
     /** 바뀐 갈래만 보냄. 덱만 바꿨는데 분류 이벤트가 같이 가면 자동 주제가 사람 판정이 되어 대기에서 빠짐 */
     function tagEvents(id: string, tag: { intent: string[]; topic: string[]; deck: string[]; domain: string | null }): Outgoing[] {
@@ -928,7 +932,7 @@ import type { TagGroup } from './bookmark-detail';
     function tagGroupsOf(it: Item): TagGroup[] {
       const s = stateOf(it);
       const make = (axis: 'topic', on: (v: string) => boolean): TagGroup => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ key: p.key, label: p.label, on: on(p.key) })) });
-      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('topic', (v) => s.topic.indexOf(v) >= 0)];
+      return [{ axis: 'deck', label: axisLabel('deck'), chips: deckNames((it as unknown as CardItem).doc).map((d) => ({ key: d, label: d, on: s.deck.indexOf(d) >= 0 })) }, make('topic', (v) => s.topic.indexOf(v) >= 0)];
     }
     /** 보내기가 안 끝난 갈래 중 더 나쁜 쪽 */
     function worse(a: SendResult, b: SendResult): SendResult {
