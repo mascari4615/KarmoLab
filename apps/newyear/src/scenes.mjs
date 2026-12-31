@@ -29,16 +29,6 @@ export const SCENES = [
     still: 3,
   },
   {
-    id: 'guren-no-yumiya',
-    title: 'Guren no Yumiya',
-    work: 'Attack on Titan opening, Linked Horizon',
-    moment: '초대형 거인의 얼굴이 조사병단 날개 문장으로 바뀌는 순간',
-    videoId: 'AW5_k_Cf4wM',
-    hit: 67,
-    measured: 'user',
-    still: 1,
-  },
-  {
     id: 'kick-back',
     title: 'KICK BACK',
     work: 'Chainsaw Man opening, Kenshi Yonezu',
