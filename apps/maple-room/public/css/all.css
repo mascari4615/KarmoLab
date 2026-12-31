@@ -29,7 +29,7 @@
 .a-pick .a-pks{margin-bottom:0}
 .a-hero{position:relative;isolation:isolate;overflow:hidden;min-height:440px;display:flex;align-items:center}
 .a-hero .h-art{width:66%;object-position:50% 18%}
-.a-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(var(--bg),transparent 14%,transparent 66%,var(--bg))}
+.a-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(color-mix(in srgb,var(--bg) 70%,transparent),transparent 14%)}
 .a-hero.noart{background:radial-gradient(640px 420px at 78% 45%,color-mix(in srgb,var(--tc) 24%,transparent),transparent)}
 .a-who{display:flex;align-items:center;gap:22px;min-height:96px}
 .a-who img{width:92px;height:92px;object-fit:contain;transform:scale(1.35)}
@@ -271,3 +271,25 @@
 /* 밝은 큰 그림 위에서도 탭이 읽히게 */
 #home>.a-nav:has(+.h-hero:not(.none)) a{color:#fff;text-shadow:0 1px 4px #000,0 0 12px #000}
 #home>.a-nav:has(+.h-hero:not(.none)) a:not([aria-current]){opacity:.82}
+
+/* ---- 내렸을 때: 머리와 메뉴가 위에 붙음. 폰은 머리만 ---- */
+:root{--stick:calc(var(--head) + var(--nav))}
+html:has(body.at-home){scroll-padding-top:calc(var(--stick) + 12px)}
+#room.at-home .room-head:not(:has(.ob-card:not(.hide))){position:sticky;top:0;z-index:20}
+#home>.a-nav,#home>.w-now:has(+.a-nav){position:sticky;top:var(--head);z-index:12}
+/* 줄 높이가 0 이라 뒤의 메뉴에 덮이면 안 눌림 */
+#home>.w-now:has(+.a-nav){z-index:13}
+.down .room-head{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+.down #home>.a-nav{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+@media (max-width:900px){
+  :root{--stick:var(--head)}
+  #home>.a-nav,#home>.w-now:has(+.a-nav){position:relative;top:0}
+  .down #home>.a-nav{background:none;box-shadow:none;clip-path:none}
+}
+
+/* ---- 화면에 걸린 그림이 온 화면 뒤에 흐리게 (js/home.js light) ---- */
+#back{display:none;position:fixed;z-index:-1;inset:-40px;background:linear-gradient(rgba(13,14,17,.68),rgba(13,14,17,.74)),var(--pic) 50% 100%/cover;filter:blur(26px)}
+.at-home.lit #back{display:block}
+.lit #home :is(.t-card,.f-card){background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.lit #home button.f-card:hover{background:rgba(30,32,36,.8)}
+.lit #home .a-stage{-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent)}

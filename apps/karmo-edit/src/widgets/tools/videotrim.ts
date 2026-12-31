@@ -201,7 +201,7 @@ defineTool({
   saveLabel: () => t('videotrim.btn.save'),
   stopLabel: () => t('videotrim.btn.stop'),
   body: () => `
-    <video id="vtVideo" playsinline controls style="width:100%; max-height:340px; background:#000; border-radius:var(--radius-lg);"></video>
+    <video id="vtVideo" playsinline controls style="max-width:100%; max-height:46vh;"></video>
 
     <div class="tool-section field-group">
       <div class="tool-sublabel">${esc(t('videotrim.label.range'))} <span id="vtRangeLabel" class="range-value">${esc(t('videotrim.value.range'))}</span></div>
@@ -221,7 +221,7 @@ defineTool({
     <div class="cc-stats" id="vtStats"></div>`,
   result: () => `
   <div class="tool-sublabel">${esc(t('videotrim.label.result'))}</div>
-  <video id="vtPreview" controls playsinline style="width:100%; max-height:280px; background:#000; border-radius:var(--radius-lg);"></video>`,
+  <video id="vtPreview" controls playsinline style="max-width:100%; max-height:40vh;"></video>`,
   setup,
 });
 

@@ -268,25 +268,23 @@ import { t, loadNamespace } from '@lab/lib/i18n';
     styled = true;
     const el = document.createElement('style');
     el.textContent = `
-.im-shot{appearance:none;padding:6px;width:100%;cursor:zoom-in;line-height:0;
-  border:1px solid var(--border);border-radius:var(--radius-xl);background:
-  repeating-conic-gradient(var(--border) 0% 25%, transparent 0% 50%) 50%/16px 16px;}
-.im-shot:hover{border-color:rgba(128,160,255,.7);}
-.im-shot-img{width:100%;height:auto;max-height:56vh;object-fit:contain;}
-.im-cmp{position:relative;width:100%;overflow:hidden;border-radius:var(--radius-xl);cursor:ew-resize;
-  border:1px solid var(--border);line-height:0;background:#111;}
-.im-cmp img{width:100%;height:auto;max-height:56vh;object-fit:contain;display:block;}
+/* 그림을 크게 두되 할 일이 화면 밖으로 밀리지 않게 */
+.im-shot{appearance:none;padding:0;border:0;max-width:100%;cursor:zoom-in;line-height:0;
+  background:repeating-conic-gradient(#97a0a6 0 25%,#d4d5cb 0 50%) 50%/16px 16px;box-shadow:0 20px 44px rgba(0,0,0,.45);}
+.im-shot-img{width:auto;height:auto;max-width:100%;max-height:max(300px,calc(100vh - 460px));object-fit:contain;}
+.im-cmp{position:relative;width:100%;overflow:hidden;cursor:ew-resize;line-height:0;}
+.im-cmp img{width:100%;height:auto;max-height:max(300px,calc(100vh - 460px));object-fit:contain;display:block;}
 .im-cmp-clip{position:absolute;inset:0;width:50%;overflow:hidden;}
 /* 잘리는 쪽 그림은 **바깥 칸의 너비**를 그대로 써야 두 장이 겹친다 . 
    50% 칸에 넣고 width:100% 를 주면 그림이 반으로 줄어 전/후가 아니라 크고 작고가 된다. */
 .im-cmp-clip img{width:var(--cw,100%);max-width:none;}
 .im-cmp-b{position:absolute;left:0;top:0;}
-.im-cmp-bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.6);}
-.im-cmp-tag{position:absolute;bottom:6px;font-size:var(--font-size-3xs);line-height:1;padding:3px 6px;border-radius:var(--radius-md);
-  background:rgba(0,0,0,.66);color:#fff;pointer-events:none;}
-.im-cmp-tag-a{right:6px;}
-.im-cmp-tag-b{left:6px;}
-.im-zoom{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.8);cursor:zoom-out;
+.im-cmp-bar{position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--k-line);box-shadow:0 0 10px rgba(0,0,0,.5);}
+.im-cmp-tag{position:absolute;bottom:12px;font-size:13px;font-weight:650;line-height:1;padding:7px 11px;
+  background:rgba(13,14,17,.66);color:var(--k-n5);pointer-events:none;}
+.im-cmp-tag-a{right:12px;}
+.im-cmp-tag-b{left:12px;}
+.im-zoom{position:fixed;inset:0;z-index:9999;background:rgba(13,14,17,.8);backdrop-filter:blur(18px);cursor:zoom-out;
   display:flex;align-items:center;justify-content:center;padding:16px;}
 .im-zoom-inner{position:relative;max-width:100%;}
 .im-zoom-inner img{max-width:100%;max-height:84vh;height:auto;}

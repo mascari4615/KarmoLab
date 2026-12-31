@@ -442,7 +442,7 @@ export function mapleHome(room, d, ui, now = Date.now()) {
 
   const lvMe = (ok ? d.exp[me.id]?.lv : null) ?? lastPoint(me)?.lv;
   const hero = `<div class="h-stage m-hero"><div class="m-sky"><img class="map" src="${townOf(lvMe)}" alt=""></div><div class="h-in">`
-    + `<div class="m-board${order.length > ROOMY + 3 ? ' many' : ''}">${rows}<div class="m-under">${season ? `<span class="t-key">${season}</span>` : ''}${filters(ui, chips + personSwitch(room, ui))}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div>`
+    + `<div class="m-board${order.length > ROOMY + 3 ? ' many' : order.length <= ROOMY ? ' few' : ''}">${rows}<div class="m-under">${season ? `<span class="t-key">${season}</span>` : ''}${filters(ui, chips + personSwitch(room, ui))}${deepButton('maple', me)}${addAlone(room, 'maple')}</div></div>`
     + `<div class="m-me" title="${esc([me.name, me.cls, me.world].filter(Boolean).join(', '))}">${body(me, ' hi', best && !me.pose ? '?a=A05&e=E13' : undefined)}</div>${stats ? `<div class="m-side">${stats}</div>` : ''}${race}</div></div>`;
   if (!d) return hero + (alone ? '' : round('h-in', `<div class="t-grid m-grid" aria-busy="true"><section class="t-card">${head('바로 위와의 격차', '계산 중')}${order.slice(0, ROOMY).map(() => '<div class="h-sk"></div>').join('')}</section></div>`));
   if (!ok) return hero + round('h-in', `<div class="t-grid solo"><section class="t-card">${head('경험치 기록')}<p class="h-say">계산 결과 받기 실패</p><button type="button" class="h-btn" data-key="retry">다시 받기</button></section></div>`);

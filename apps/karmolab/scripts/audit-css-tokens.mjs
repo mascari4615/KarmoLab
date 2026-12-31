@@ -61,6 +61,8 @@ function stripComments(src) {
 
 const missing = new Map();
 const scan = (p) => {
+  /* packages/design 의 생성물. --v, --g 는 부품을 쓰는 쪽이 넣는 값이고 정의는 위에서 셈 */
+  if (path.basename(p) === 'karmo.css') return;
   const s = stripComments(fs.readFileSync(p, 'utf8'));
   for (const m of s.matchAll(/var\((--[a-zA-Z0-9-]+)/g)) {
     if (defined.has(m[1])) continue;

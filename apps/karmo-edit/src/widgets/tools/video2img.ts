@@ -187,7 +187,7 @@ defineTool({
   saveLabel: () => t('video2img.btn.zip'),
   actions: () => `<button class="btn btn-ghost" id="viEvery2">${esc(t('video2img.btn.every'))}</button>`,
   body: () => `
-    <video id="viVideo" controls playsinline style="width:100%; max-height:340px; background:#000; border-radius:var(--radius-lg);"></video>
+    <video id="viVideo" controls playsinline style="max-width:100%; max-height:46vh;"></video>
 
     <div class="tool-section field-group">
       <div class="tool-grid-2">

@@ -1,7 +1,8 @@
 // 게임 하나의 기간 화면 글: 최근 7일, 한 달, 한 해, 이번 시즌 (순수 함수, DOM 없음. 시험 src/screen-when.test.ts). 받기와 누르기는 us.js, 모양은 css/when.css
 // - 재료 = GET /api/rooms/:code/crew?g=<게임>&p=<기간> (src/game-period.ts). 주소 #방/g/<게임>?p=, 게임을 옮겨도 고른 달은 그대로
 // - 순서: 그 게임을 한 친구마다 한 칸, 이야깃거리, 부문별 1등, 순위와 날마다, 둘 사이. 이름을 누르면 같은 기간의 상세
-import { deepHash, esc, gameHash } from './core.js';
+import { deepHash, esc, gameHash, state } from './core.js';
+import { townOf } from './towns.js';
 import { monthIn, snapButton } from './story-view.js';
 import { faceAvatar, poseOf } from './face.js';
 import { eok, md, num } from './format.js';
@@ -43,9 +44,10 @@ function title(d, now) {
 /** 그 게임을 한 친구마다 한 칸, 순위대로. 혼자 1등이면 넓게 */
 function lineup(d, deep) {
   const { list } = d, spec = SPEC[d.game], lead = list[0]?.at === 1 && list[1]?.at !== 1, rows = list.length > 7 ? 2 : 1, maple = d.game === 'maple';
-  return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}${maple && rows < 2 ? ' w-field' : ''}" style="--n:${Math.ceil(list.length / rows)}${maple && rows < 2 ? ';background-image:url(img/scene/town-hene)' : ''}" aria-label="${TABLE[d.game].short} 한 친구">${list.map((x) => {
+  const town = (id) => townOf(state.room?.members.find((m) => m.id === id)?.series?.at(-1)?.lv);
+  return `<ul class="u-line${lead ? ' lead' : ''}${rows > 1 ? ' two' : ''}${maple && rows < 2 ? ' w-field' : ''}" style="--n:${Math.ceil(list.length / rows)}${maple && rows < 2 ? `;--pic:url(${town(list[0]?.id)})" data-pic="${town(list[0]?.id)}` : ''}" aria-label="${TABLE[d.game].short} 한 친구">${list.map((x) => {
     const m = d.members[x.id], sub = [x.n === undefined ? '' : `${x.n}판`, x.of ? `${esc(x.of)} ${d.game === 'steam' ? hours(x.ofN) : plays(x.ofN)}` : ''].filter(Boolean).join(', ');
-    return `<li class="g-${d.game}"><a href="${esc(deep(x.id))}" data-key="deep:open:${x.id}" aria-label="${esc(m.name)} 상세 보기"></a>${maple && rows > 1 ? '<img class="bg" src="img/scene/town-hene" alt="">' : x.art && !maple ? `<img class="bg${d.game === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : ''}`
+    return `<li class="g-${d.game}"><a href="${esc(deep(x.id))}" data-key="deep:open:${x.id}" aria-label="${esc(m.name)} 상세 보기"></a>${maple && rows > 1 ? `<img class="bg" src="${town(x.id)}" alt="">` : x.art && !maple ? `<img class="bg${d.game === 'steam' && list.length > 3 ? ' tall' : ''}" src="${esc(x.art)}" alt="">` : ''}`
       + `${maple && m.image ? `<img class="ch" src="${esc(m.image + poseOf(m))}" alt="">` : maple || !x.art ? `<span class="fc">${face(d, x.id)}</span>` : ''}`
       + `<div><b>${esc(m.name)}</b><strong>${x.v === undefined ? plays(x.n) : spec.say(x.v)}</strong>${sub && x.v !== undefined ? `<small>${sub}</small>` : x.v === undefined ? '<small>순위와 일반은 안 함</small>' : ''}</div></li>`;
   }).join('')}</ul>`;

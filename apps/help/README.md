@@ -4,6 +4,7 @@
 
 - 본문: `src/pages/*.html` 조각. 첫 줄 `<!-- doc: id -->` (정책 문서, 판과 시행일 줄) 또는 `<!-- page: 제목 -->`
 - 판, 제목, 빈칸 값: `src/site.json`. 빈칸은 `{{blank:key}}`, 값은 `values` 에 채움
+- 모양: `src/karmo.css` (디자인 정본, `packages/design` 의 사본) 과 `src/help.css`. 긴 글은 글 전체를 판 하나 위에, 고르는 장은 칸만
 - 굽기 `npm run build` (dist/), 시험 `npm test` (링크, 판과 시행일, 플랫폼 고지문)
 - 배포는 손으로만: `gh workflow run deploy-help.yml --ref main`. 빈칸이 남으면 `build:release` 가 멈춤
 - 이름 연결: site-router `src/route.mjs` 의 help 원본과 `wrangler.toml` routes 의 help 줄

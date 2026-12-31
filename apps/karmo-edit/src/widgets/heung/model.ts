@@ -244,7 +244,7 @@ export function clampTrackHeight(value: unknown): number {
   return Math.max(TRACK_HEIGHT.min, Math.min(TRACK_HEIGHT.max, Math.round(number)));
 }
 
-const COLORS = ['#8b7cf6', '#42b9a8', '#ed8b55', '#e15d8a', '#5d9cec', '#c5a34e'];
+const COLORS = ['#458ace', '#0398a1', '#e29a5e', '#c66561', '#8378cd', '#329c69'];
 
 /** 클립에 골라 줄 수 있는 색. 트랙 색과 같은 묶음이라 화면이 안 튄다. */
 export const CLIP_COLORS = COLORS;

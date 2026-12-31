@@ -67,7 +67,7 @@ async function appPage(request, env, url, sec) {
   }
   if (url.pathname === '/index.html') return Response.redirect(url.origin + '/', 301);
   const asset = (path) => env.ASSETS.fetch(new Request(new URL(path, url), { headers: request.headers }));
-  let page = await asset(url.pathname === '/canon.css' ? url.pathname : `/at/${kind}${url.pathname}`);
+  let page = await asset(/^\/(canon|karmo)\.css$/.test(url.pathname) ? url.pathname : `/at/${kind}${url.pathname}`);
   const lost = page.status === 404;
   if (lost) page = await asset(`/at/${kind}/`);
   const headers = new Headers(page.headers);

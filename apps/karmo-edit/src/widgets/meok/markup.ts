@@ -181,11 +181,11 @@ export function meokMarkup(): string {
             '<button data-act="resize">' + esc(T('resizeDoc', '크기...')) + '</button>' +
           '</div>' +
           '<div class="meok-fix-row">' +
-            '<button data-act="rot-left" title="' + esc(T('rotLeft', '왼쪽으로 90도')) + '">↺</button>' +
-            '<button data-act="rot-right" title="' + esc(T('rotRight', '오른쪽으로 90도')) + '">↻</button>' +
-            '<button data-act="flip-x" title="' + esc(T('flipX', '좌우 뒤집기')) + '">⇋</button>' +
-            '<button data-act="flip-y" title="' + esc(T('flipY', '상하 뒤집기')) + '">⇅</button>' +
-            '<button data-act="rotate-free" title="' + esc(T('rotateFreeHelp', '원하는 각도로 기울여 돌린다')) + '">∠</button>' +
+            '<button data-act="rot-left" title="' + esc(T('rotLeft', '왼쪽으로 90도')) + '"></button>' +
+            '<button data-act="rot-right" title="' + esc(T('rotRight', '오른쪽으로 90도')) + '"></button>' +
+            '<button data-act="flip-x" title="' + esc(T('flipX', '좌우 뒤집기')) + '"></button>' +
+            '<button data-act="flip-y" title="' + esc(T('flipY', '상하 뒤집기')) + '"></button>' +
+            '<button data-act="rotate-free" title="' + esc(T('rotateFreeHelp', '원하는 각도로 기울여 돌린다')) + '"></button>' +
           '</div>' +
           '<label>' + esc(T('brightness', '밝기')) + '<input data-adjust="brightness" type="range" min="-1" max="1" step="0.01" value="0"></label>' +
           '<label>' + esc(T('contrast', '대비')) + '<input data-adjust="contrast" type="range" min="-0.9" max="0.9" step="0.01" value="0"></label>' +
@@ -214,19 +214,19 @@ export function meokMarkup(): string {
         '<div class="meok-tl-layers">' +
           '<div class="meok-layer-head">' +
             '<b>' + esc(T('layers', '레이어')) + '</b>' +
-            '<button data-act="add-layer" title="' + esc(T('addLayerHelp', '위에 새 레이어')) + '">＋</button>' +
-            '<button data-act="merge-layer" title="' + esc(T('mergeHelp', '아래 레이어에 눌러 붙인다')) + '">⇩</button>' +
-            '<button data-act="del-layer">🗑</button>' +
+            '<button data-act="add-layer" title="' + esc(T('addLayerHelp', '위에 새 레이어')) + '"></button>' +
+            '<button data-act="merge-layer" title="' + esc(T('mergeHelp', '아래 레이어에 눌러 붙인다')) + '"></button>' +
+            '<button data-act="del-layer" title="' + esc(T('menuDelLayer', '레이어 지우기')) + '"></button>' +
           '</div>' +
           '<div class="meok-layer-list" data-layers></div>' +
         '</div>' +
         '<div class="meok-tl-frames">' +
           '<div class="meok-tl-bar">' +
-            '<button data-act="play">▶</button>' +
+            '<button data-act="play" title="' + esc(T('menuPlay', '애니메이션 재생')) + '"></button>' +
             '<label>' + esc(T('fps', '초당')) + '<input data-fps type="number" min="1" max="60" value="12"></label>' +
             '<label class="meok-onion"><input data-onion type="checkbox"> ' + esc(T('onion', '어니언스킨')) + '</label>' +
-            '<button data-act="add-frame" title="' + esc(T('addFrameHelp', '지금 프레임을 복사해 뒤에 끼운다')) + '">＋</button>' +
-            '<button data-act="del-frame">－</button>' +
+            '<button data-act="add-frame" title="' + esc(T('addFrameHelp', '지금 프레임을 복사해 뒤에 끼운다')) + '"></button>' +
+            '<button data-act="del-frame" title="' + esc(T('delFrame', '지금 프레임 지우기')) + '"></button>' +
           '</div>' +
           '<div class="meok-frames" data-frames></div>' +
         '</div>' +

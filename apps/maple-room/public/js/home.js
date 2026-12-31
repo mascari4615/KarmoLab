@@ -1,7 +1,8 @@
 // 방 첫 화면과 전체 기록 네 쪽 붙이기와 누르기. 글은 home-view.js 와 all-view.js, 모양은 css/home.css 와 css/all.css
 // - 같은 글이면 다시 안 그림 (최근 판을 채우는 동안 3초마다 다시 읽어도 초점과 펼친 자리가 유지됨)
 // - 펼침은 방이나 게임이 바뀌면 처음으로. 고른 친구와 뒤로 갔을 때의 스크롤은 이 탭이, 「나」 는 이 기기가 기억 (remember.js)
-import { $, esc, say, state, homeScreen, code, render, isAll, allView, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usWhen } from './core.js';
+import { $, esc, say, state, homeScreen, code, render, isAll, allView, isUs, visible, roomHash, usAsk, deepAsk, gameWhen, usWhen, lastPoint } from './core.js';
+import { townOf } from './towns.js';
 import { safeStore, readMap, writeMap, meKey, serverMe, startRow, meControl } from './remember.js';
 import { TABLE, currentGame } from './games.js';
 import { derived, retryDerived } from './derived.js';
@@ -31,6 +32,14 @@ const PICKED = 'maple-room-picked', SCROLLS = 'maple-room-scroll';
 const myIds = () => (code() ? readMap(device, meKey(code())) : {});
 /** 이 화면에서 「나」 로 둔 친구. 본인 확인이 기기에서 고른 것보다 먼저 */
 const selfOf = () => serverMe(state.room.members) || myIds()[currentGame()];
+/** 화면에 걸린 그림 (마을, 게임 그림) 을 온 화면 뒤에 흐리게. 내려도 아래 카드가 그 그림 위에 있게 */
+const back = document.createElement('div');
+back.id = 'back';
+if (box) document.body.prepend?.(back);
+function light(src) {
+  document.body.classList.toggle('lit', Boolean(src));
+  if (src) back.style.setProperty('--pic', `url("${src}")`);
+}
 /** 그리는 동안만 그 친구를 나로 (방 자료를 그대로 둬 방 편집과 계정 확인이 섞이지 않게) */
 function drawAs(id, draw) {
   const m = serverMe(state.room.members) ? null : state.room.members.find((x) => x.id === id);
@@ -96,8 +105,9 @@ function paint() {
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : '';
   const art = box.querySelector('.h-art')?.getAttribute('src');
   box.innerHTML = body;
-  // 고른 줄 바로 아래 한 번만. 순위 줄이 단추라 그 안에는 못 넣음
-  if (control) box.querySelector(`:is(.h-fr,.m-row)[data-key="${CSS.escape(`me:${ui.me}`)}"]`)?.insertAdjacentHTML('afterend', control);
+  light(box.querySelector('.map,.h-art,.dp-art>.bg')?.getAttribute('src') ?? box.querySelector('[data-pic]')?.dataset.pic ?? (code() && !us && game === 'maple' && visible().length ? townOf(Math.max(...visible().map((m) => lastPoint(m)?.lv ?? 0))) : ''));
+  // 고른 친구의 단추 (통계 자세히) 옆에. 줄 사이에 끼면 순위가 벌어짐
+  if (control) (box.querySelector('.dp-go') ?? box.querySelector(`:is(.h-fr,.m-row)[data-key="${CSS.escape(`me:${ui.me}`)}"]`))?.insertAdjacentHTML('afterend', control);
   last = html;
   const now = box.querySelector('.h-art');
   if (now && now.getAttribute('src') !== art) now.classList.add('in');
@@ -130,6 +140,9 @@ function settle() {
 if (box && typeof ResizeObserver !== 'undefined') new ResizeObserver(settle).observe(box);
 addEventListener('popstate', (e) => { if (location.hash === here) return; here = location.hash; want = null; if (e.state?.seen) goBack(); });
 addEventListener('hashchange', () => { here = location.hash; seen(); });
+// 내리면 머리와 메뉴가 위에 붙음. 그때만 메뉴에 바탕 (css .down)
+const down = () => document.body.classList.toggle('down', scrollY > 8);
+addEventListener('scroll', down, { passive: true });
 addEventListener('scroll', () => { if (!want && location.hash === here) scrolls[here] = Math.round(scrollY); }, { passive: true });
 for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(type, () => { want = null; }, { passive: true });
 addEventListener('pagehide', () => writeMap(tab, SCROLLS, scrolls));
@@ -212,7 +225,7 @@ box.addEventListener('focusin', preload);
 box.addEventListener('error', (e) => {
   const img = e.target;
   if (img.tagName !== 'IMG') return;
-  if (img.classList.contains('h-art')) img.parentElement.classList.add('noart');
+  if (img.classList.contains('h-art')) { img.parentElement.classList.add('noart'); light(''); }
   // 아이템 그림은 한 번 더 받아 봄. 다 안 되면 빈 칸 그림 (css 의 .c-pic:empty)
   if (img.parentElement?.classList.contains('c-pic')) { if (img.dataset.again) img.remove(); else { img.dataset.again = '1'; const { src } = img; setTimeout(() => { img.src = src; }, 1500); } return; }
   if (!img.isConnected || img.closest('.av')) return; // 얼굴은 face.js 가 글자로 바꿈

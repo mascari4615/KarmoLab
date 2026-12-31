@@ -33,6 +33,7 @@
   "meok.fps": "FPS",
   "meok.onion": "オニオンスキン",
   "meok.addFrameHelp": "このコマを複製して後ろに挿入",
+  "meok.delFrame": "今のフレームを消す",
   "meok.layers": "レイヤー",
   "meok.addLayerHelp": "上に新しいレイヤー",
   "meok.mergeHelp": "下のレイヤーに統合",

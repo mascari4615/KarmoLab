@@ -91,12 +91,11 @@ function injectStyle(): void {
   el.textContent = `
 .ke-frame{display:flex;flex-direction:column;gap:var(--space-lg)}
 .ke-frame [hidden]{display:none!important}
-.ke-drop-hint{display:block;margin-top:var(--space-xs);font-size:var(--font-size-3xs);color:var(--text-tertiary)}
+.ke-drop-hint{display:block;font-size:var(--font-size-3xs);color:var(--text-tertiary)}
 .ke-frame .tool-status:empty{display:none}
 .ke-section{display:flex;flex-direction:column;gap:var(--space-md)}
-.ke-received>.tool-drop{padding:var(--space-sm) var(--space-md);font-size:var(--font-size-xs)}
 .ke-received>.tool-drop .ke-drop-hint{display:none}
-.ke-section>.tool-actions{position:sticky;bottom:0;z-index:2;padding:var(--space-sm) 0;background:var(--bg-primary)}
+.ke-section>.tool-actions{position:sticky;bottom:-16px;z-index:2}
 `;
   document.head.appendChild(el);
 }
@@ -138,7 +137,7 @@ function mount(def: ToolDefinition, container: HTMLElement): void {
           ${def.actions ? def.actions() : ''}
         </div>`;
   container.innerHTML = `
-    <div class="ke-frame">
+    <div class="ke-frame" data-for="${def.id}">
       <div class="tool-drop" id="${ids.drop}">
         <input type="file" id="${ids.file}" accept="${esc(def.accept)}"${def.multiple ? ' multiple' : ''} hidden>
         <span>${esc(def.dropLabel())}</span>

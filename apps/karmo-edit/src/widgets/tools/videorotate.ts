@@ -202,7 +202,7 @@ defineTool({
     <canvas id="vrCanvas" style="max-width:100%; border-radius:var(--radius-xl); display:block; border:1px solid var(--border);"></canvas>
     </div>
     <div class="cc-stats" id="vrStats"></div>`,
-  result: () => `<video id="vrResult" controls playsinline style="width:100%; max-height:280px; background:#000; border-radius:var(--radius-lg);"></video>`,
+  result: () => `<video id="vrResult" controls playsinline style="max-width:100%; max-height:40vh;"></video>`,
   setup,
 });
 

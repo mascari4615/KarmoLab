@@ -2,6 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { publicData, render, timelineMarks } from '../scripts/build.mjs';
 
 const work = (id, extra = {}) => ({ id, name: id, tier: 'more', category: '게임', year: '2024', period: '', summary: '', links: [], ...extra });
@@ -51,6 +55,14 @@ test('id 가 겹치거나 단계가 틀리면 멈춘다', () => {
   assert.throws(() => render(wrong), /tier/);
 });
 
+test('어두운 화면에서 뒤집는 것은 흑백 로고뿐', () => {
+  const data = sample();
+  data.works.push(work('woodon', { tier: 'main', image: 'a.png', imageKind: '로고' }), work('color', { tier: 'main', image: 'b.png', imageKind: '로고' }));
+  const { html } = render(data);
+  assert.match(html, /<img class="fit mono" src="a\.png"/);
+  assert.match(html, /<img class="fit" src="b\.png"/);
+});
+
 test('자료의 글이 태그로 새지 않는다', () => {
   const { html } = render(sample());
   assert.doesNotMatch(html, /<\/script><b>x/);
@@ -73,13 +85,26 @@ test('연대표: 날짜가 없으면 빠지고, 이름표는 같은 줄에서 �
   assert.notEqual(marks[0].row, marks[1].row);
 });
 
-test('색은 소개 장 정본과 같다', () => {
-  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
-  const canon = read('../../site-router/home/canon.css');
-  const mine = read('../src/site.css');
-  const value = (css, name) => new RegExp(`--${name}:(light-dark\\([^)]*\\))`).exec(css)?.[1];
-  for (const [a, b] of [['bg', 'bg'], ['band', 'soft'], ['ink', 'ink'], ['sub', 'muted'], ['line', 'line']]) {
-    assert.ok(value(canon, a));
-    assert.equal(value(mine, b), value(canon, a), b);
+test('구운 폴더의 어느 파일에도 비공개 줄이 없다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portfolio-'));
+  try {
+    const file = path.join(dir, 'data.json');
+    const out = path.join(dir, 'dist');
+    fs.writeFileSync(file, JSON.stringify(sample()));
+    execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/build.mjs', import.meta.url)), '--data', file, '--out', out]);
+    const names = fs.readdirSync(out);
+    for (const must of ['index.html', 'karmo.css', 'site.css', 'site.js']) assert.ok(names.includes(must), must);
+    for (const name of names) assert.doesNotMatch(fs.readFileSync(path.join(out, name), 'utf8'), /비밀|"private"/, name);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('밝은 화면의 색은 소개 장 정본과 같고, 색은 정본의 것만 쓴다', () => {
+  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const light = (css) => /\/\* 밝은 화면: [\s\S]*?\/\* 밝은 화면 끝 \*\//.exec(css)?.[0];
+  const mine = read('../src/site.css');
+  assert.ok(light(mine));
+  assert.equal(light(mine), light(read('../../site-router/home/canon.css')));
+  assert.doesNotMatch(mine, /#[0-9a-f]{3,8}\b(?=[^{}]*[;}])/i);
 });

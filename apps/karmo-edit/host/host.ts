@@ -1,6 +1,6 @@
 /**
  * 셸 없는 도구 받침. 편집 도구가 쓰는 `Toolbox` API 만 같은 이름으로 제공
- * 화면 틀은 임시 (시안 판정 전)
+ * 겉모양은 edit.css
  */
 import { saveInDesktop } from '../../karmolab/src/lib/desktop-save';
 
@@ -48,6 +48,53 @@ function showToast(msg: string, type = 'success'): void {
   el.classList.add('show');
   window.setTimeout(() => el.classList.remove('show'), 2600);
 }
+
+/** 바탕 = 지금 다루는 그림. 작게 줄여 두면 css 가 흐리게 번짐 */
+const back = document.getElementById('ktBack') as HTMLCanvasElement;
+let backTurn = 0;
+function paintBack(source: CanvasImageSource, w: number, h: number): void {
+  if (!w || !h) return;
+  back.width = 96;
+  back.height = Math.max(1, Math.round((96 * h) / w));
+  back.getContext('2d')?.drawImage(source, 0, 0, back.width, back.height);
+  back.hidden = false;
+}
+function backFrom(file: Blob | null | undefined): void {
+  const turn = ++backTurn;
+  if (!file) {
+    back.hidden = true;
+    return;
+  }
+  const kind = file.type.split('/')[0];
+  if (kind !== 'image' && kind !== 'video') return;
+  const url = URL.createObjectURL(file);
+  const el = document.createElement(kind === 'image' ? 'img' : 'video');
+  const finish = (): void => {
+    URL.revokeObjectURL(url);
+    if (el instanceof HTMLVideoElement) el.removeAttribute('src');
+  };
+  const draw = (): void => {
+    if (turn === backTurn) {
+      if (el instanceof HTMLVideoElement) paintBack(el, el.videoWidth, el.videoHeight);
+      else paintBack(el, el.naturalWidth, el.naturalHeight);
+    }
+    finish();
+  };
+  el.onerror = finish;
+  if (el instanceof HTMLVideoElement) {
+    el.muted = true;
+    el.preload = 'auto';
+    el.onloadeddata = draw;
+  } else el.onload = draw;
+  el.src = url;
+}
+// 도구마다 받는 길이 달라 (고르기, 놓기, 붙여넣기) 문서 한 곳에서 봄
+document.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.type === 'file' && t.files?.length) backFrom(t.files[0]);
+}, true);
+document.addEventListener('drop', (e) => e.dataTransfer?.files.length && backFrom(e.dataTransfer.files[0]), true);
+document.addEventListener('paste', (e) => e.clipboardData?.files.length && backFrom(e.clipboardData.files[0]), true);
 
 function failure(container: HTMLElement, message: string): void {
   const el = document.createElement('div');
@@ -182,6 +229,7 @@ const Toolbox = {
     const h = held;
     if (!h || !list.some((k) => kindMatches(k, h.blob.type))) return;
     held = null;
+    backFrom(h.blob);
     cb(new File([h.blob], h.name || 'result', { type: h.blob.type }));
   },
   offerNext(anchor: HTMLElement, item: Item) {
@@ -198,6 +246,7 @@ const Toolbox = {
     next.forEach((id) => {
       const b = document.createElement('button');
       b.className = 'tool-next-btn';
+      b.dataset.id = id;
       b.textContent = metaOf(id)?.title || id;
       b.onclick = () => open(id);
       row.appendChild(b);
@@ -252,6 +301,7 @@ function open(id: string): void {
   disposers = [];
   const main = document.getElementById('ktMain') as HTMLElement;
   main.innerHTML = '';
+  backFrom(null);
   const layout = metaOf(id)?.layout || 'form';
   main.dataset.layout = layout;
   // 도구 CSS 계약: .tool-page.layout-* > .tab-panel

@@ -41,6 +41,11 @@ for (const must of ['Data based on NEXON Open API', "isn't endorsed by Riot Game
 const ext = fs.readFileSync(path.join(dist, 'services', 'extension', 'index.html'), 'utf8');
 if (!ext.includes('Limited Use')) fails.push('확장 부록에 Chrome 제한적 사용 문장 없음');
 
+// 색은 디자인 정본 (karmo.css) 과 소개 장이 쓰는 밝은 화면 줄 그대로
+const css = fs.readFileSync(path.join(dist, 'help.css'), 'utf8');
+const light = (s) => /\/\* 밝은 화면: [\s\S]*?\/\* 밝은 화면 끝 \*\//.exec(s)?.[0];
+if (!light(css) || light(css) !== light(fs.readFileSync(path.join(root, '../site-router/home/canon.css'), 'utf8'))) fails.push('help.css 의 밝은 화면 줄이 site-router/home/canon.css 와 다름');
+
 console.log(`[help] 장 ${urls.length}, 남은 빈칸 ${missing.length} (${missing.join(', ') || '없음'})`);
 if (fails.length) { for (const f of fails) console.error(`  X ${f}`); process.exit(1); }
 console.log('[help] 시험 통과');

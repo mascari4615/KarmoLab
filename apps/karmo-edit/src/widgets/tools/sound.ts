@@ -120,7 +120,7 @@ import { t, loadNamespace } from '@lab/lib/i18n';
 
     const { buffer, rate } = await loadAudioInfo(file);
     if (!alive()) return '';
-    drawWave(canvas, peaks(buffer, 240));
+    drawWave(canvas, peaks(buffer, 240), '#97a0a6');
 
     canvas.setAttribute('aria-valuemin', '0');
     canvas.setAttribute('aria-valuemax', String(buffer.duration));
@@ -185,10 +185,9 @@ import { t, loadNamespace } from '@lab/lib/i18n';
     const el = document.createElement('style');
     el.textContent = `
 .sd-player{width:100%;display:block;margin-bottom:10px;}
-.sd-wave-wrap{position:relative;border:1px solid var(--border);border-radius:var(--radius-xl);
-  background:var(--bg-tertiary);overflow:hidden;}
+.sd-wave-wrap{position:relative;background:rgba(0,0,0,.44);overflow:hidden;}
 .sd-wave{display:block;width:100%;height:120px;cursor:pointer;}
-.sd-cursor{position:absolute;top:0;bottom:0;left:0;width:2px;background:rgba(255,120,120,.9);
+.sd-cursor{position:absolute;top:0;bottom:0;left:0;width:3px;background:var(--k-line);
   pointer-events:none;transition:left .1s linear;}
 `;
     document.head.appendChild(el);
