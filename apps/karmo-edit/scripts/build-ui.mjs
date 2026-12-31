@@ -90,4 +90,25 @@ for (const f of ['fonts.css', 'shell-critical.css', 'toolbox.css', 'tools.css'])
 writeFileSync(join(dist, 'js/tools.js'), `window.__KARMO_EDIT__=${JSON.stringify({ table, paths })};`);
 writeFileSync(join(dist, 'js/boot.js'), 'window.__karmoEditBoot();');
 cpSync(join(app, 'host/index.html'), join(dist, 'index.html'));
+
+// 아이콘. 어느 자리에 무엇을 놓는지는 host/icons.json, 그림은 host/ic
+const icons = JSON.parse(readFileSync(join(app, 'host/icons.json'), 'utf8'));
+const places = [
+  ...Object.entries(icons.tool).map(([id, ic]) => [ic, [`#ktNav [data-id=${id}]`, `.pf-job[data-job=${id}]`, `.pf-recent-job[data-job=${id}]`, `.tool-next-btn[data-id=${id}]`, `.ke-frame[data-for=${id}] .btn-primary`]]),
+  ...Object.entries(icons.on),
+  ...Object.entries(icons.only),
+];
+const picture = (ic) => `url("data:image/svg+xml,${encodeURIComponent(readFileSync(join(app, 'host/ic', ic + '.svg'), 'utf8').trim())}")`;
+const everywhere = places.flatMap(([, where]) => where).join(',');
+const bare = Object.values(icons.only).flat().join(',');
+writeFileSync(
+  join(dist, 'ic.css'),
+  [
+    `:where(${everywhere}):where(:not([hidden])){display:inline-flex;align-items:center;gap:8px}`,
+    `:where(${everywhere})::before{content:"";flex:none;width:var(--ic,18px);height:var(--ic,18px);background:currentColor;-webkit-mask:var(--i) 50%/contain no-repeat;mask:var(--i) 50%/contain no-repeat}`,
+    `:where(${bare}){justify-content:center;font-size:0!important}`,
+    ...places.map(([ic, where]) => `${where.join(',')}{--i:${picture(ic)}}`),
+  ].join('\n'),
+);
+cpSync(join(app, 'host/edit.css'), join(dist, 'edit.css'));
 console.log(`[karmo-edit] 도구 ${ids.length}개, 스크립트 ${scripts.length}개, 말 묶음 ${namespaces.size}개`);

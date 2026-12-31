@@ -34,18 +34,22 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
     const ctx = pick.getContext('2d');
     if (ctx === null) return;
     ctx.drawImage(photo, 0, 0, pick.width, pick.height);
-    ctx.strokeStyle = 'rgba(70,140,255,.95)';
+    ctx.save();
+    ctx.shadowColor = 'rgba(13,14,17,.8)';
+    ctx.shadowBlur = 5;
+    ctx.strokeStyle = '#f8f5ec';
     ctx.lineWidth = 2;
     ctx.beginPath();
     corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
     ctx.closePath();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(70,140,255,.95)';
+    ctx.fillStyle = '#f8f5ec';
     for (const c of corners) {
       ctx.beginPath();
       ctx.arc(c.x, c.y, 7, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
   }
 
   function render(): void {

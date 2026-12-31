@@ -232,7 +232,7 @@ defineTool({
   saveLabel: () => t('videocompress.btn.save'),
   stopLabel: () => t('videocompress.btn.stop'),
   body: () => `
-    <video id="vcVideo" playsinline muted style="width:100%; max-height:300px; background:#000; border-radius:var(--radius-lg);"></video>
+    <video id="vcVideo" playsinline muted style="max-width:100%; max-height:40vh;"></video>
 
     <div class="tool-section field-group">
       <div class="tool-grid-2">
@@ -253,7 +253,7 @@ defineTool({
     <div class="cc-stats" id="vcStats"></div>`,
   result: () => `
   <div class="tool-sublabel">${esc(t('videocompress.label.result'))}</div>
-  <video id="vcPreview" controls playsinline style="width:100%; max-height:280px; background:#000; border-radius:var(--radius-lg);"></video>`,
+  <video id="vcPreview" controls playsinline style="max-width:100%; max-height:40vh;"></video>`,
   setup,
 });
 

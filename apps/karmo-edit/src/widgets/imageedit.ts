@@ -9,84 +9,71 @@ const esc = (v: unknown): string =>
     Mdd.injectCSS('imageedit', `
         .ie-layout { display:flex; flex-direction:column; height:100%; gap:0; }
 
-        /* Toolbar */
+        /* 위 띠 */
         .ie-toolbar {
-            display:flex; align-items:center; gap:6px; padding:10px 14px;
-            border-bottom:1px solid var(--border); flex-wrap:wrap;
+            display:flex; align-items:center; gap:10px; min-height:60px; padding:0 16px;
+            background:var(--k-glass); flex-wrap:wrap;
         }
-        .ie-toolbar-group { display:flex; gap:4px; align-items:center; }
-        .ie-toolbar-sep { width:1px; height:22px; background:var(--border); margin:0 4px; }
+        .ie-toolbar-group { display:flex; gap:8px; align-items:center; }
+        .ie-toolbar-sep { width:0; }
         .ie-tb-btn {
-            padding:5px 10px; font-size:var(--font-size-xs); font-weight:500; border:1px solid var(--border);
-            border-radius:var(--radius-sm); background:var(--bg-tertiary); color:var(--text-secondary);
-            cursor:pointer; transition:all var(--transition); font-family:inherit; white-space:nowrap;
+            display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:0 16px;
+            border:0; border-radius:20px; background:var(--k-faint); color:var(--text-primary);
+            font:600 14px/1.2 var(--font-sans); cursor:pointer; white-space:nowrap; transition:background var(--k-quick);
         }
-        .ie-tb-btn:hover { color:var(--text-primary); border-color:var(--accent); }
-        .ie-tb-btn:disabled { opacity:0.35; cursor:not-allowed; }
-        .ie-tb-btn.accent { background:var(--fill-strong); color:var(--fill-strong-ink); border-color:var(--fill-strong); }
-        .ie-tb-btn.accent:hover { background:var(--fill-strong-hover); border-color:var(--fill-strong-hover); }
+        .ie-tb-btn:hover { background:var(--k-faint-hi); }
+        .ie-tb-btn:disabled { opacity:0.36; cursor:not-allowed; }
+        .ie-tb-btn.accent { background:var(--k-line); color:var(--k-on-line); font-weight:700; }
+        .ie-tb-btn.accent:hover { background:#fff; }
+        #ieUndoBtn, #ieRedoBtn { width:38px; min-height:38px; padding:0; background:none; }
+        #ieUndoBtn:hover, #ieRedoBtn:hover { background:var(--k-faint); }
+        #ieExportBtn { position:relative; padding:0 46px 0 18px; box-shadow:0 5px 12px rgba(0,0,0,0.36); }
+        #ieExportBtn::after { content:''; position:absolute; right:5px; top:5px; width:30px; height:30px; border-radius:50%; background:var(--k-n0); }
+        #ieExportBtn::before { position:absolute; z-index:1; right:12px; top:12px; width:16px; height:16px; background:var(--k-n5); }
         .ie-toolbar .ie-spacer { flex:1; }
         .ie-size-label {
-            font-size:var(--font-size-2xs); color:var(--text-tertiary); font-family:monospace;
+            font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-secondary);
             max-width:min(46vw, 560px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
         }
 
         /* Import dropdown */
         .ie-dropdown { position:relative; }
         .ie-dropdown-menu {
-            display:none; position:absolute; top:100%; right:0; margin-top:4px; z-index:100;
-            min-width:180px; background:var(--bg-secondary); border:1px solid var(--border);
-            border-radius:var(--radius-md); box-shadow:0 8px 32px rgba(0,0,0,0.5); overflow:hidden;
+            display:none; position:absolute; top:100%; right:0; margin-top:8px; z-index:100;
+            min-width:260px; padding:6px 0; background:var(--ke-pop); white-space:nowrap;
+            -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3);
+            box-shadow:0 16px 40px rgba(0,0,0,0.55);
         }
         .ie-dropdown-menu.open { display:block; }
         .ie-dropdown-item {
-            display:block; width:100%; padding:9px 14px; font-size:var(--font-size-xs);
-            border:none; background:none; color:var(--text-secondary);
-            cursor:pointer; text-align:left; font-family:inherit; transition:all var(--transition);
+            display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:0 16px;
+            border:none; background:none; color:var(--text-primary);
+            font:600 14px/1.2 var(--font-sans); cursor:pointer; text-align:left;
         }
-        .ie-dropdown-item:hover { background:var(--bg-hover); color:var(--text-primary); }
+        .ie-dropdown-item::before { background:var(--text-secondary); }
+        .ie-dropdown-item:hover { background:var(--k-faint); }
 
         /* Body (tool sidebar + canvas) */
         .ie-body { display:flex; flex:1; overflow:hidden; }
 
-        /* Tool sidebar. 기본 접힘, 호버, 포커스 시 라벨 펼침 (메인 앱 헤더 메뉴와 비슷한 접힘 UX) */
+        /* 도구 열. 아이콘과 이름이 늘 보임 */
         .ie-tools {
-            width:var(--sidebar-collapsed-width, 56px); flex-shrink:0; display:flex; flex-direction:column; gap:2px;
-            padding:8px 6px; border-right:1px solid var(--border); background:var(--bg-secondary);
-            overflow:hidden; transition:width var(--transition-slow, 350ms ease);
-        }
-        .ie-tools:hover,
-        .ie-tools:focus-within {
-            width:var(--sidebar-width, 224px);
+            width:96px; flex-shrink:0; display:flex; flex-direction:column;
+            padding:8px 0; background:var(--k-glass); overflow:hidden auto;
         }
         .ie-tool-btn {
-            width:100%; min-height:40px; height:auto; box-sizing:border-box;
-            display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:8px;
-            padding:0 6px 0 0; border:1px solid transparent; border-radius:var(--radius-sm); background:none;
-            color:var(--text-tertiary); cursor:pointer; transition:color var(--transition), background var(--transition), border-color var(--transition), justify-content var(--transition-slow, 350ms ease);
-            font-size:var(--font-size-sm); font-family:inherit; text-align:left;
+            width:100%; min-height:62px; box-sizing:border-box; flex-shrink:0;
+            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+            padding:0 4px; border:0; background:none; color:var(--k-sub); cursor:pointer;
+            font:600 13px/1.2 var(--font-sans); text-align:center;
         }
-        .ie-tools:not(:hover):not(:focus-within) .ie-tool-btn {
-            justify-content:center; padding-left:0; padding-right:0;
+        .ie-tool-icon { --ic:22px; }
+        .ie-tool-label { white-space:nowrap; }
+        .ie-tool-btn:hover { color:var(--text-primary); background:var(--k-faint); }
+        .ie-tool-btn.active {
+            color:var(--text-primary); background:linear-gradient(90deg, transparent -40%, var(--k-core-hi));
+            box-shadow:inset calc(var(--k-mark) * -1) 0 0 var(--k-line);
         }
-        .ie-tool-icon {
-            flex-shrink:0; width:40px; height:40px; display:flex; align-items:center; justify-content:center;
-        }
-        .ie-tool-icon svg { width:18px; height:18px; }
-        .ie-tool-label {
-            font-size:var(--font-size-2xs); font-weight:500; color:inherit;
-            white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;
-            transition:opacity var(--transition-slow, 350ms ease), max-width var(--transition-slow, 350ms ease), width var(--transition-slow, 350ms ease);
-        }
-        .ie-tools:not(:hover):not(:focus-within) .ie-tool-label {
-            width:0; max-width:0; opacity:0; pointer-events:none;
-        }
-        .ie-tools:hover .ie-tool-label,
-        .ie-tools:focus-within .ie-tool-label {
-            width:auto; max-width:none; opacity:1; pointer-events:auto;
-        }
-        .ie-tool-btn:hover { color:var(--text-primary); background:var(--bg-hover); }
-        .ie-tool-btn.active { color:var(--accent-ink); border-color:var(--accent); background:var(--accent-subtle); }
 
         /* Canvas + options (options = 우측 사이드바) */
         .ie-canvas-area {
@@ -94,13 +81,6 @@ const esc = (v: unknown): string =>
         }
         .ie-canvas-wrap {
             flex:1; min-width:0; min-height:0; position:relative; overflow:hidden;
-            background:var(--bg-primary);
-            background-image: linear-gradient(45deg, var(--bg-tertiary) 25%, transparent 25%),
-                              linear-gradient(-45deg, var(--bg-tertiary) 25%, transparent 25%),
-                              linear-gradient(45deg, transparent 75%, var(--bg-tertiary) 75%),
-                              linear-gradient(-45deg, transparent 75%, var(--bg-tertiary) 75%);
-            background-size: 20px 20px;
-            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
         }
         .ie-canvas-wrap.ie-view-grab { cursor:grab; }
         .ie-canvas-wrap.ie-view-grabbing { cursor:grabbing; }
@@ -115,7 +95,11 @@ const esc = (v: unknown): string =>
         .ie-pan-inner #ieCanvas {
             display:block; max-width:min(92vw, 1600px); max-height:min(88vh, 1100px);
             width:auto; height:auto; object-fit:contain;
-            border-radius:var(--radius-sm); box-shadow:0 2px 16px rgba(0,0,0,0.4);
+            box-shadow:0 24px 56px rgba(0,0,0,0.5);
+        }
+        /* 비치는 자리는 그림 안에서만 무채색 무늬 */
+        .ie-pan-inner #ieCanvas:not([width="0"]) {
+            background:repeating-conic-gradient(#97a0a6 0 25%, #d4d5cb 0 50%) 0 0/16px 16px;
         }
         .ie-pan-inner .ie-brush-overlay,
         .ie-pan-inner .ie-caption-overlay,
@@ -125,13 +109,12 @@ const esc = (v: unknown): string =>
         }
         /* EXIF: 편집 영역(체크 무늬 래퍼) 좌상단 고정. 이미지 줌/팬과 무관 */
         .ie-canvas-wrap > .ie-exif-overlay {
-            position:absolute; left:8px; top:8px; z-index:6;
+            position:absolute; left:16px; top:16px; z-index:6;
             max-width:min(300px, 42vw); max-height:min(220px, 38vh);
-            overflow:auto; padding:8px 10px; margin:0;
+            overflow:auto; padding:12px 14px; margin:0;
             font-size:var(--font-size-3xs); line-height:1.45; font-family:var(--font-mono, ui-monospace, monospace);
-            color:#f2f2f2; text-align:left; white-space:pre-wrap; word-break:break-word;
-            background:rgba(12,12,14,0.92); border:1px solid rgba(255,255,255,0.22);
-            border-radius:var(--radius-sm); box-shadow:0 4px 18px rgba(0,0,0,0.45);
+            color:var(--k-n4); text-align:left; white-space:pre-wrap; word-break:break-word;
+            background:var(--ke-pop); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); box-shadow:0 8px 20px rgba(0,0,0,0.3);
             pointer-events:auto;
         }
         .ie-exif-locate-hint {
@@ -167,9 +150,7 @@ const esc = (v: unknown): string =>
             z-index:2; pointer-events:auto; cursor:default;
             display:flex; flex-direction:column; align-items:flex-start; gap:8px;
             margin:14px 16px; padding:8px 10px;
-            border-radius:var(--radius-sm);
-            background:rgba(0,0,0,0.55); border:1px solid rgba(255,255,255,0.12);
-            backdrop-filter:blur(8px);
+            background:rgba(13,14,17,0.6); backdrop-filter:blur(18px);
             max-width:min(92vw, 480px);
         }
         .ie-cv-lb-btn-row { display:flex; flex-wrap:wrap; gap:6px; }
@@ -178,31 +159,32 @@ const esc = (v: unknown): string =>
             color:rgba(255,255,255,0.78); line-height:1.4; white-space:normal; word-break:break-all;
         }
         .ie-cv-lb-btn {
-            margin:0; padding:6px 12px; font-size:var(--font-size-2xs); font-family:inherit;
-            border:1px solid rgba(255,255,255,0.2); border-radius:var(--radius-sm);
-            background:rgba(255,255,255,0.08); color:rgba(255,255,255,0.85);
-            cursor:pointer; line-height:1.2;
+            margin:0; min-height:36px; padding:0 16px; border:0; background:var(--k-faint); color:var(--k-sub);
+            font:600 14px/1.2 var(--font-sans); cursor:pointer;
         }
-        .ie-cv-lb-btn:hover { background:rgba(255,255,255,0.14); }
+        .ie-cv-lb-btn:hover { background:var(--k-faint-hi); }
         .ie-cv-lb-btn.ie-cv-lb-active {
-            border-color:var(--accent); color:var(--text-primary); background:var(--accent-subtle);
+            color:var(--text-primary); background:var(--ke-on); box-shadow:var(--ke-on-line);
         }
         .ie-cv-fmt {
-            display:inline-flex; align-items:center; gap:5px; font-size:var(--font-size-2xs);
-            padding:5px 10px; border:1px solid var(--border); border-radius:var(--radius-sm);
-            cursor:pointer; color:var(--text-secondary); background:var(--bg-tertiary);
+            display:inline-flex; align-items:center; justify-content:center; flex:1; min-height:42px;
+            background:var(--k-faint); color:var(--k-sub); font:600 14px/1.2 var(--font-sans); cursor:pointer;
         }
+        .ie-cv-fmt input { position:absolute; opacity:0; pointer-events:none; }
+        .ie-cv-fmt:hover { color:var(--text-primary); background:var(--k-faint-hi); }
+        .ie-cv-fmt:has(input:focus-visible) { outline:2px solid var(--k-line); outline-offset:2px; }
         .ie-cv-fmt.ie-cv-off { opacity:0.4; pointer-events:none; }
-        .ie-cv-fmt:has(input:checked) { border-color:var(--accent); color:var(--text-primary); background:var(--accent-subtle); }
+        .ie-cv-fmt:has(input:checked) { color:var(--text-primary); background:var(--ke-on); box-shadow:var(--ke-on-line); }
         .ie-placeholder {
             display:flex; flex-direction:column; align-items:center; justify-content:center;
-            gap:12px; color:var(--text-tertiary); text-align:center;
-            position:absolute; inset:0; z-index:5; cursor:pointer; transition:background 0.2s;
+            gap:8px; color:var(--k-off); text-align:center;
+            position:absolute; inset:16px; z-index:5; cursor:pointer;
+            background:var(--k-solid); box-shadow:inset 0 14px 26px -12px rgba(0,0,0,0.7);
         }
-        .ie-placeholder:hover { background:var(--accent-subtle); }
-        .ie-placeholder-icon { font-size:48px; opacity:0.25; }
-        .ie-placeholder-text { font-size:var(--font-size-sm); }
-        .ie-placeholder-sub { font-size:var(--font-size-xs); opacity:0.6; }
+        .ie-placeholder:hover { background:#1d2025; }
+        .ie-placeholder-icon { --ic:38px; margin-bottom:6px; color:var(--k-sub); }
+        .ie-placeholder-text { font-size:17px; font-weight:650; color:var(--text-primary); }
+        .ie-placeholder-sub { font-size:13px; line-height:1.7; }
 
         /* Crop overlay */
         .ie-crop-overlay {
@@ -210,68 +192,82 @@ const esc = (v: unknown): string =>
         }
         .ie-crop-overlay.active { display:block; pointer-events:auto; }
         .ie-crop-region {
-            position:absolute; border:2px dashed var(--accent);
-            box-shadow:0 0 0 9999px rgba(0,0,0,0.55); cursor:move;
+            position:absolute; box-shadow:0 0 0 2px var(--k-line), 0 0 0 9999px rgba(13,14,17,0.56); cursor:move;
         }
-        .ie-crop-handle {
-            position:absolute; width:10px; height:10px; background:var(--accent);
-            border:1px solid #fff; border-radius:var(--radius-sm);
-        }
-        .ie-crop-handle.nw { top:-5px; left:-5px; cursor:nw-resize; }
-        .ie-crop-handle.ne { top:-5px; right:-5px; cursor:ne-resize; }
-        .ie-crop-handle.sw { bottom:-5px; left:-5px; cursor:sw-resize; }
-        .ie-crop-handle.se { bottom:-5px; right:-5px; cursor:se-resize; }
+        .ie-crop-handle { position:absolute; width:24px; height:24px; border:0 solid var(--k-line); }
+        .ie-crop-handle.nw { top:-6px; left:-6px; border-width:6px 0 0 6px; cursor:nw-resize; }
+        .ie-crop-handle.ne { top:-6px; right:-6px; border-width:6px 6px 0 0; cursor:ne-resize; }
+        .ie-crop-handle.sw { bottom:-6px; left:-6px; border-width:0 0 6px 6px; cursor:sw-resize; }
+        .ie-crop-handle.se { bottom:-6px; right:-6px; border-width:0 6px 6px 0; cursor:se-resize; }
 
         /* Options. 우측 사이드바 (좁은 폭에서 줄바꿈) */
         .ie-options {
             box-sizing:border-box;
             width:min(300px, 36vw); min-width:240px; max-width:100%;
             flex-shrink:0; align-self:stretch; min-height:0;
-            padding:12px 14px; border-left:1px solid var(--border); border-top:none;
+            padding:20px;
             display:flex; flex-direction:row; flex-wrap:wrap;
-            align-items:center; align-content:flex-start; gap:10px 12px;
+            align-items:center; align-content:flex-start; gap:10px;
             overflow-x:hidden; overflow-y:auto;
             -webkit-overflow-scrolling:touch;
-            background:var(--bg-secondary);
+            background:var(--k-glass);
         }
         .ie-options > .field-label { white-space:normal; max-width:100%; line-height:1.4; }
         .ie-options .ie-opt-row,
         .ie-options-stack {
             flex:1 1 100%; width:100%; min-width:0; box-sizing:border-box;
         }
+        .ie-options .ie-opt-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+        .ie-options .field-label.is-inline:is(:has(+ .ie-opt-btn), :has(+ .ie-cv-fmt), :has(+ .ie-filter-grid)) { flex:1 1 100%; }
+        .ie-options .field-label.is-inline:has(> strong) { display:block; }
         .ie-options > .ie-filter-grid { flex:1 1 100%; width:100%; }
-        .ie-opt-input {
-            width:72px; padding:4px 8px; font-size:var(--font-size-xs); font-family:monospace;
-            border:1px solid var(--border); border-radius:var(--radius-sm);
-            background:var(--bg-tertiary); color:var(--text-primary);
-        }
-        .ie-opt-range { width:120px; accent-color:var(--accent); }
-        .ie-opt-range-val { font-size:var(--font-size-2xs); color:var(--text-tertiary); font-family:monospace; min-width:36px; }
-        .ie-opt-check { accent-color:var(--accent); }
+        .ie-opt-input { width:78px; }
+        textarea.ie-opt-input { width:100%; }
+        .ie-options .ie-opt-range { flex:1 1 120px; min-width:0; }
+        /* 이름 한 줄, 그 아래 막대와 값 */
+        .ie-options .field-label.is-inline:has(+ .ie-opt-range) { flex:1 1 100%; margin-top:6px; }
+        .ie-opt-range-val { min-width:44px; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; color:var(--text-primary); }
+        #ieAdj_brightness { --g:linear-gradient(90deg, #0d0e11, #f8f5ec); }
+        #ieAdj_contrast { --g:linear-gradient(90deg, #97a0a6 20%, #0d0e11 50%, #f8f5ec 50.5%); }
+        #ieAdj_saturate { --g:linear-gradient(90deg, #97a0a6, #e29a5e, #c66561); }
+        #ieAdj_hue { --g:linear-gradient(90deg, #0398a1, #458ace, #8378cd, #c66561, #e29a5e, #329c69, #0398a1); }
+        #ieAdj_sharpen { --g:linear-gradient(90deg, #2b2e34, #d4d5cb); }
+        .ie-options > .ie-toolbar-sep { flex:1 1 100%; height:4px; }
         .ie-opt-btn {
-            padding:4px 12px; font-size:var(--font-size-xs); border:1px solid var(--border);
-            border-radius:var(--radius-sm); background:var(--bg-tertiary); color:var(--text-secondary);
-            cursor:pointer; font-family:inherit; transition:all var(--transition);
+            min-height:42px; padding:0 14px; border:0; background:var(--k-faint); color:var(--k-sub);
+            font:600 14px/1.2 var(--font-sans); cursor:pointer;
         }
-        .ie-opt-btn:hover { border-color:var(--accent); color:var(--text-primary); }
-        .ie-opt-btn.active { background:var(--band); color:var(--band-ink); border-color:var(--band); }
-        /* 모양은 킷(.btn-accent, .btn-outline). 여기는 자리만 잡는다 */
-        .ie-apply-btn { margin-left:0; flex:1 1 100%; width:100%; box-sizing:border-box; text-align:center; }
+        .ie-options > .ie-opt-btn { flex:1 1 72px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+        #ieAdjReset { flex:1 1 100%; }
+        .ie-opt-btn:hover { color:var(--text-primary); background:var(--k-faint-hi); }
+        .ie-opt-btn:disabled { opacity:0.42; pointer-events:none; }
+        .ie-opt-btn.active { color:var(--text-primary); background:var(--ke-on); box-shadow:var(--ke-on-line); }
+        /* 캡션 모양 견본 */
+        .ie-cap { display:grid; place-items:center; width:38px; height:26px; font-size:19px; font-weight:800; line-height:1; }
+        .ie-cap[data-cap=impact] { color:#000; -webkit-text-stroke:3px #fff; paint-order:stroke fill; }
+        .ie-cap[data-cap=subtitle] { color:#ff0; -webkit-text-stroke:3px #000; paint-order:stroke fill; }
+        .ie-cap[data-cap=bubble] { color:#000; font-size:15px; background:#fff; border-radius:9px; }
+        .ie-cap[data-cap=bar] { color:#fff; font-size:15px; background:rgba(0,0,0,0.7); }
+        /* 칠하는 색이 곧 단추의 표시. 빨강은 지움, 초록은 남김 */
+        #ieBrushBg::before, #ieBrushFg::before { content:''; display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:50%; background:var(--k-red1); }
+        #ieBrushFg::before { background:var(--k-green1); }
+        /* 이 도구의 결과를 그림에 굳히는 단추. 크림 알약은 내보내기 하나 */
+        #ktMain .ie-apply-btn {
+            display:inline-flex; align-items:center; justify-content:center; gap:8px; flex:1 1 100%; width:100%; min-height:40px; margin-top:6px;
+            border:0; border-radius:20px; background:var(--k-faint-hi); color:var(--text-primary); font:700 14px/1.2 var(--font-sans); cursor:pointer;
+        }
+        #ktMain .ie-apply-btn:hover { background:rgba(248,245,236,0.3); }
 
         /* Filter grid */
-        .ie-filter-grid { display:flex; gap:6px; flex-wrap:wrap; }
+        .ie-filter-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
         .ie-filter-card {
-            width:68px; display:flex; flex-direction:column; align-items:center; gap:4px;
-            padding:6px 4px; border-radius:var(--radius-sm); border:1px solid var(--border);
-            background:var(--bg-tertiary); cursor:pointer; transition:all var(--transition);
+            display:flex; flex-direction:column; align-items:center; gap:7px;
+            padding:0 0 9px; background:var(--k-faint); color:var(--k-sub); cursor:pointer;
         }
-        .ie-filter-card:hover { border-color:var(--accent); }
-        .ie-filter-card.active { border-color:var(--accent); background:var(--accent-subtle); }
-        .ie-filter-thumb {
-            width:48px; height:48px; border-radius:var(--radius-sm); object-fit:cover;
-            background:var(--bg-primary);
-        }
-        .ie-filter-name { font-size:var(--font-size-2xs); color:var(--text-secondary); text-align:center; }
+        .ie-filter-card:hover { color:var(--text-primary); background:var(--k-faint-hi); }
+        .ie-filter-card.active { color:var(--text-primary); background:var(--ke-on); box-shadow:var(--ke-on-line); }
+        .ie-filter-thumb { width:100%; aspect-ratio:4/3; object-fit:cover; background:rgba(0,0,0,0.4); }
+        .ie-filter-name { font-size:13px; font-weight:600; text-align:center; }
 
         /* Mask preview overlay */
         .ie-mask-preview-overlay {
@@ -298,14 +294,13 @@ const esc = (v: unknown): string =>
             position:absolute; top:0; left:0; display:block; pointer-events:none;
         }
         .ie-mask-preview-divider {
-            position:absolute; top:0; bottom:0; width:4px; background:var(--accent);
-            cursor:ew-resize; z-index:10; box-shadow:0 0 8px rgba(0,0,0,0.5);
+            position:absolute; top:0; bottom:0; width:4px; background:var(--k-line);
+            cursor:ew-resize; z-index:10; box-shadow:0 0 10px rgba(0,0,0,0.5);
             transform:translateX(-50%);
         }
         .ie-mask-preview-divider::before {
             content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-            width:24px; height:24px; background:var(--accent); border-radius:50%;
-            border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,0.3);
+            width:32px; height:32px; background:var(--k-line); border-radius:50%; box-shadow:0 3px 8px rgba(0,0,0,0.36);
         }
         .ie-mask-preview-sliderrow {
             display:flex; align-items:center; gap:10px; padding:10px 12px;
@@ -314,51 +309,46 @@ const esc = (v: unknown): string =>
         .ie-mask-preview-sliderrow span { font-size:var(--font-size-3xs); color:var(--text-secondary); white-space:nowrap; }
         .ie-mask-preview-sliderrow input[type="range"] { flex:1; min-width:80px; accent-color:var(--accent); }
         .ie-mask-preview-close {
-            padding:4px 12px; border:none; border-radius:var(--radius-sm);
-            background:var(--accent); color:#fff; cursor:pointer; font-size:var(--font-size-2xs);
+            min-height:32px; padding:0 14px; border:none; border-radius:16px;
+            background:var(--k-faint-hi); color:var(--text-primary); cursor:pointer; font-size:var(--font-size-2xs);
         }
 
         /* URL dialog */
         .ie-url-dialog {
             display:none; position:fixed; inset:0; z-index:200;
-            background:rgba(0,0,0,0.7); backdrop-filter:blur(3px);
+            background:rgba(13,14,17,0.6); backdrop-filter:blur(6px);
             align-items:center; justify-content:center;
         }
         .ie-url-dialog.open { display:flex; }
         .ie-url-dialog-box {
-            background:var(--bg-secondary); border:1px solid var(--border);
-            border-radius:var(--radius-lg); padding:24px; width:400px; max-width:90vw;
+            background:var(--k-solid); box-shadow:0 24px 60px rgba(0,0,0,0.6); padding:24px; width:400px; max-width:90vw;
         }
-        .ie-url-dialog-title { font-size:var(--font-size-xs); font-weight:600; margin-bottom:12px; }
+        .ie-url-dialog-title { font-size:17px; font-weight:700; margin-bottom:12px; }
         .ie-url-dialog-input {
-            width:100%; padding:8px 12px; font-size:var(--font-size-xs); border:1px solid var(--border);
-            border-radius:var(--radius-sm); background:var(--bg-tertiary); color:var(--text-primary);
-            font-family:inherit;
+            width:100%;
         }
         .ie-url-dialog-actions { display:flex; gap:8px; margin-top:14px; justify-content:flex-end; }
 
         /* Library picker dialog */
         .ie-lib-dialog {
             display:none; position:fixed; inset:0; z-index:200;
-            background:rgba(0,0,0,0.7); backdrop-filter:blur(3px);
+            background:rgba(13,14,17,0.6); backdrop-filter:blur(6px);
             align-items:center; justify-content:center;
         }
         .ie-lib-dialog.open { display:flex; }
         .ie-lib-dialog-box {
-            background:var(--bg-secondary); border:1px solid var(--border);
-            border-radius:var(--radius-lg); padding:24px; width:560px; max-width:92vw; max-height:80vh;
+            background:var(--k-solid); box-shadow:0 24px 60px rgba(0,0,0,0.6); padding:24px; width:560px; max-width:92vw; max-height:80vh;
             display:flex; flex-direction:column;
         }
-        .ie-lib-dialog-title { font-size:var(--font-size-xs); font-weight:600; margin-bottom:12px; }
+        .ie-lib-dialog-title { font-size:17px; font-weight:700; margin-bottom:12px; }
         .ie-lib-grid {
             display:grid; grid-template-columns:repeat(auto-fill, minmax(100px,1fr));
             gap:8px; overflow-y:auto; flex:1; padding:2px;
         }
         .ie-lib-thumb-card {
-            aspect-ratio:1; border-radius:var(--radius-sm); overflow:hidden;
-            border:2px solid var(--border); cursor:pointer; transition:all var(--transition);
+            aspect-ratio:1; overflow:hidden; cursor:pointer;
         }
-        .ie-lib-thumb-card:hover { border-color:var(--accent); transform:translateY(-2px); }
+        .ie-lib-thumb-card:hover { box-shadow:0 0 0 3px var(--k-line); }
         .ie-lib-thumb-card img { width:100%; height:100%; object-fit:cover; display:block; }
         .ie-lib-empty { text-align:center; color:var(--text-tertiary); padding:40px 20px; font-size:var(--font-size-sm); }
 
@@ -366,23 +356,21 @@ const esc = (v: unknown): string =>
         .ie-canvas-wrap.dragover::after {
             content:'이미지를 여기에 놓으세요'; position:absolute; inset:0;
             display:flex; align-items:center; justify-content:center;
-            background:rgba(139,124,246,0.15); border:2px dashed var(--accent);
-            border-radius:var(--radius-md); font-size:var(--font-size-xs); color:var(--accent-ink);
-            font-weight:600; z-index:50; pointer-events:none;
+            background:rgba(13,14,17,0.6); box-shadow:inset 0 0 0 3px var(--k-line); font-size:17px; color:var(--text-primary);
+            font-weight:650; z-index:50; pointer-events:none;
         }
 
         /* Size warning dialog */
         .ie-warn-dialog {
             display:none; position:fixed; inset:0; z-index:200;
-            background:rgba(0,0,0,0.7); backdrop-filter:blur(3px);
+            background:rgba(13,14,17,0.6); backdrop-filter:blur(6px);
             align-items:center; justify-content:center;
         }
         .ie-warn-dialog.open { display:flex; }
         .ie-warn-dialog-box {
-            background:var(--bg-secondary); border:1px solid var(--border);
-            border-radius:var(--radius-lg); padding:24px; width:400px; max-width:90vw;
+            background:var(--k-solid); box-shadow:0 24px 60px rgba(0,0,0,0.6); padding:24px; width:400px; max-width:90vw;
         }
-        .ie-warn-dialog-title { font-size:var(--font-size-xs); font-weight:600; margin-bottom:8px; }
+        .ie-warn-dialog-title { font-size:17px; font-weight:700; margin-bottom:8px; }
         .ie-warn-dialog-text { font-size:var(--font-size-xs); color:var(--text-secondary); margin-bottom:14px; line-height:1.6; }
         .ie-warn-dialog-actions { display:flex; gap:8px; justify-content:flex-end; }
 
@@ -393,8 +381,8 @@ const esc = (v: unknown): string =>
             background:rgba(0,0,0,0.6); backdrop-filter:blur(3px); gap:14px;
         }
         .ie-rembg-spinner {
-            width:40px; height:40px; border:3px solid rgba(255,255,255,0.15);
-            border-top-color:var(--accent); border-radius:50%;
+            width:40px; height:40px; border:3px solid rgba(248,245,236,0.16);
+            border-top-color:var(--k-line); border-radius:50%;
             animation:ie-spin 0.8s linear infinite;
         }
         @keyframes ie-spin { to { transform:rotate(360deg); } }
@@ -415,15 +403,13 @@ const esc = (v: unknown): string =>
         .ie-rembg-note { font-size:var(--font-size-2xs)!important; color:var(--text-tertiary)!important; font-weight:400!important; }
 
         /* Rembg mode tabs */
-        .ie-rembg-tabs { display:flex; flex-wrap:wrap; gap:2px; width:100%; overflow-x:auto; }
+        .ie-rembg-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; }
         .ie-rembg-tab {
-            flex:0 1 auto; min-width:52px; padding:5px 6px; font-size:var(--font-size-xs); font-weight:500; text-align:center; white-space:nowrap;
-            border:1px solid var(--border); border-radius:var(--radius-sm);
-            background:var(--bg-tertiary); color:var(--text-secondary);
-            cursor:pointer; transition:all var(--transition); font-family:inherit;
+            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:64px; padding:0 4px;
+            border:0; background:var(--k-faint); color:var(--k-sub); font:600 13px/1.2 var(--font-sans); white-space:nowrap; cursor:pointer;
         }
-        .ie-rembg-tab:hover { color:var(--text-primary); border-color:var(--accent); }
-        .ie-rembg-tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+        .ie-rembg-tab:hover { color:var(--text-primary); background:var(--k-faint-hi); }
+        .ie-rembg-tab.active { color:var(--text-primary); background:var(--ke-on); box-shadow:var(--ke-on-line); }
 
         /* Brush overlay */
         .ie-brush-overlay {
@@ -440,35 +426,17 @@ const esc = (v: unknown): string =>
 
         /* Chromakey */
         .ie-chroma-swatch {
-            width:24px; height:24px; border-radius:var(--radius-sm); border:2px solid var(--border);
+            width:32px; height:32px;
             display:inline-block; vertical-align:middle; background:#888;
         }
 
         @media (max-width:768px) {
             .ie-body { flex-direction:column; }
-            .ie-tools {
-                width:100%; flex-direction:row; overflow-x:auto; border-right:none; border-bottom:1px solid var(--border);
-                padding:6px 8px; gap:4px; transition:none;
-            }
-            .ie-tools:hover,
-            .ie-tools:focus-within { width:100%; }
-            .ie-tool-btn {
-                width:auto; min-width:52px; max-width:76px; min-height:auto; flex-shrink:0;
-                flex-direction:column; gap:2px; padding:4px 2px; justify-content:flex-start;
-            }
-            .ie-tools:not(:hover):not(:focus-within) .ie-tool-btn { justify-content:flex-start; padding:4px 2px; }
-            .ie-tool-icon { width:32px; height:32px; }
-            .ie-tool-icon svg { width:16px; height:16px; }
-            .ie-tool-label {
-                width:auto; max-width:100%; opacity:1; pointer-events:none;
-                font-size:var(--font-size-4xs); line-height:1.15; text-align:center; white-space:normal;
-                display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
-            }
+            .ie-tools { width:100%; flex-direction:row; overflow:auto hidden; padding:0; }
+            .ie-tool-btn { width:auto; min-width:68px; min-height:58px; }
+            .ie-tool-btn.active { background:var(--ke-on); box-shadow:var(--ke-on-line); }
             .ie-canvas-area { flex-direction:column; }
-            .ie-options {
-                width:100%; min-width:0; border-left:none; border-top:1px solid var(--border);
-                max-height:min(42vh, 300px); flex-shrink:0;
-            }
+            .ie-options { width:100%; min-width:0; max-height:min(42vh, 300px); }
         }
     `);
 
@@ -1320,14 +1288,14 @@ const esc = (v: unknown): string =>
     function buildRotateOptions(container: any) {
         freeRotateDeg = 0;
         container.innerHTML = `
-            <button class="ie-opt-btn" id="ieRot90cw">↻ 90°</button>
-            <button class="ie-opt-btn" id="ieRot90ccw">↺ -90°</button>
-            <button class="ie-opt-btn" id="ieRot180">⟳ 180°</button>
+            <button class="ie-opt-btn" id="ieRot90cw">90°</button>
+            <button class="ie-opt-btn" id="ieRot90ccw">-90°</button>
+            <button class="ie-opt-btn" id="ieRot180">180°</button>
             <button class="ie-opt-btn" id="ieFlipH">${esc(t('imageedit.btn.ieFlipH'))}</button>
             <button class="ie-opt-btn" id="ieFlipV">${esc(t('imageedit.btn.ieFlipV'))}</button>
             <span class="ie-toolbar-sep"></span>
             <span class="field-label is-inline">${esc(t('imageedit.t15'))}</span>
-            <input type="range" class="ie-opt-range" id="ieRotRange" min="-180" max="180" value="0" style="width:140px;">
+            <input type="range" class="ie-opt-range" id="ieRotRange" min="-180" max="180" value="0">
             <input type="number" class="ie-opt-input" id="ieRotDeg" value="0" min="-360" max="360" style="width:56px;">
             <span class="field-label is-inline">°</span>
             <button class="btn btn-accent ie-apply-btn" id="ieRotApply">${esc(t('imageedit.btn.ieResizeApply'))}</button>`;
@@ -1726,8 +1694,8 @@ const esc = (v: unknown): string =>
         const modes = [
             { id: 'chroma', label: t('imageedit.t119') },
             { id: 'brush',  label: t('imageedit.t120') },
-            { id: 'ai',     label: '🤖 AI (ONNX)' },
-            { id: 'gemini', label: '✨ Gemini' },
+            { id: 'ai',     label: 'AI (ONNX)' },
+            { id: 'gemini', label: 'Gemini' },
             { id: 'bgg',    label: t('imageedit.t29') },
             { id: 'upscale', label: t('imageedit.t121') }
         ];
@@ -1770,14 +1738,14 @@ const esc = (v: unknown): string =>
         body.innerHTML = `
             <span class="field-label is-inline">${esc(t('imageedit.t16'))}</span>
             <span class="ie-chroma-swatch" id="ieChromaSwatch"></span>
-            <span class="field-label is-inline" id="ieChromaHex" style="font-family:monospace;min-width:60px;">${esc(t('imageedit.label.ieChromaHex'))}</span>
+            <span class="field-label is-inline" id="ieChromaHex" style="font-variant-numeric:tabular-nums;min-width:60px;">${esc(t('imageedit.label.ieChromaHex'))}</span>
             <span class="ie-toolbar-sep"></span>
             <span class="field-label is-inline">${esc(t('imageedit.t17'))}</span>
-            <input type="range" class="ie-opt-range" id="ieChromaTol" min="1" max="120" value="${chromaTolerance}" style="width:100px;">
+            <input type="range" class="ie-opt-range" id="ieChromaTol" min="1" max="120" value="${chromaTolerance}">
             <span class="ie-opt-range-val" id="ieChromaTolVal">${chromaTolerance}</span>
             <span class="ie-toolbar-sep"></span>
             <span class="field-label is-inline">${esc(t('imageedit.t18'))}</span>
-            <input type="range" class="ie-opt-range" id="ieChromaFeather" min="0" max="30" value="${chromaFeather}" style="width:80px;">
+            <input type="range" class="ie-opt-range" id="ieChromaFeather" min="0" max="30" value="${chromaFeather}">
             <span class="ie-opt-range-val" id="ieChromaFeatherVal">${chromaFeather}</span>
             <button class="btn btn-accent ie-apply-btn" id="ieChromaApply">${esc(t('imageedit.btn.ieResizeApply'))}</button>`;
         requestAnimationFrame(() => {
@@ -1841,7 +1809,7 @@ const esc = (v: unknown): string =>
             <button class="ie-opt-btn${brushMode === 'fg' ? ' active' : ''}" id="ieBrushFg">${esc(t('imageedit.btn.ieBrushFg'))}</button>
             <span class="ie-toolbar-sep"></span>
             <span class="field-label is-inline">${esc(t('imageedit.t20'))}</span>
-            <input type="range" class="ie-opt-range" id="ieBrushSize" min="4" max="80" value="${brushSize}" style="width:100px;">
+            <input type="range" class="ie-opt-range" id="ieBrushSize" min="4" max="80" value="${brushSize}">
             <span class="ie-opt-range-val" id="ieBrushSizeVal">${brushSize}px</span>
             <button class="ie-opt-btn" id="ieBrushClear">${esc(t('imageedit.btn.ieBrushClear'))}</button>
             <button class="btn btn-accent ie-apply-btn" id="ieBrushApply">${esc(t('imageedit.btn.ieResizeApply'))}</button>`;
@@ -2403,7 +2371,7 @@ const esc = (v: unknown): string =>
         const hasKey = !!Gemini!.getApiKey();
         body.innerHTML = `
             <span class="field-label is-inline">${esc(t('imageedit.t29'))}</span>
-            <input type="color" id="ieBggColor" value="#ffffff" style="width:40px;height:28px;padding:2px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;">
+            <input type="color" id="ieBggColor" value="#ffffff" style="cursor:pointer;">
             <input type="text" id="ieBggColorText" placeholder="${esc(t('imageedit.ph.ieBggColorText'))}" style="width:120px;padding:4px 8px;font-size:var(--font-size-xs);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);" title="${esc(t('imageedit.title.ieBggColorText'))}">
             <span class="ie-toolbar-sep"></span>
             <span class="field-label is-inline">${esc(t('imageedit.t21'))}</span>
@@ -2481,10 +2449,10 @@ const esc = (v: unknown): string =>
     /* ===== Caption Tool ===== */
     /* 위와 같은 이유로 함수. */
     const captionPresets = () => [
-        { id: 'impact', label: t('imageedit.t164'), icon: '⬛', font: 'Impact, "KarmoSans", Arial Black, sans-serif', fontSize: 0.07, fillStyle: '#000000', strokeStyle: '#FFFFFF', lineWidth: 4, position: 'bottom', uppercase: true, maxLines: 3 },
-        { id: 'subtitle', label: t('imageedit.t165'), icon: '🟡', font: '"KarmoSans", sans-serif', fontWeight: 'bold', fontSize: 0.055, fillStyle: '#FFFF00', strokeStyle: '#000000', lineWidth: 3, position: 'bottom', bgBar: 'rgba(0,0,0,0.5)', maxLines: 3 },
-        { id: 'bubble', label: t('imageedit.t166'), icon: '💬', font: t('imageedit.t167'), fontSize: 0.06, fillStyle: '#000000', bubbleStyle: { fill: '#FFFFFF', stroke: '#000000', strokeWidth: 2, padding: 16 }, position: 'center', maxLines: 4 },
-        { id: 'bar', label: t('imageedit.t168'), icon: '▬', font: '"KarmoSans", sans-serif', fontSize: 0.05, fillStyle: '#FFFFFF', barBg: 'rgba(0,0,0,0.7)', padding: 20, position: 'bottom', maxLines: 2 }
+        { id: 'impact', label: t('imageedit.t164'), font: 'Impact, "KarmoSans", Arial Black, sans-serif', fontSize: 0.07, fillStyle: '#000000', strokeStyle: '#FFFFFF', lineWidth: 4, position: 'bottom', uppercase: true, maxLines: 3 },
+        { id: 'subtitle', label: t('imageedit.t165'), font: '"KarmoSans", sans-serif', fontWeight: 'bold', fontSize: 0.055, fillStyle: '#FFFF00', strokeStyle: '#000000', lineWidth: 3, position: 'bottom', bgBar: 'rgba(0,0,0,0.5)', maxLines: 3 },
+        { id: 'bubble', label: t('imageedit.t166'), font: t('imageedit.t167'), fontSize: 0.06, fillStyle: '#000000', bubbleStyle: { fill: '#FFFFFF', stroke: '#000000', strokeWidth: 2, padding: 16 }, position: 'center', maxLines: 4 },
+        { id: 'bar', label: t('imageedit.t168'), font: '"KarmoSans", sans-serif', fontSize: 0.05, fillStyle: '#FFFFFF', barBg: 'rgba(0,0,0,0.7)', padding: 20, position: 'bottom', maxLines: 2 }
     ];
     (function ensureCaptionFonts() {
         if (document.getElementById('ie-caption-fonts')) return;
@@ -2687,7 +2655,7 @@ const esc = (v: unknown): string =>
         optPanel.innerHTML = `
             <div class="ie-opt-row" style="flex-wrap:wrap;gap:8px;">
                 <span class="field-label is-inline">${esc(t('imageedit.t30'))}</span>
-                <div class="ie-filter-grid" id="ieCaptionPresets" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;"></div>
+                <div class="ie-filter-grid" id="ieCaptionPresets" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%;"></div>
             </div>
             <div class="ie-opt-row" style="flex-direction:column;align-items:stretch;">
                 <span class="field-label is-inline">${esc(t('imageedit.t31'))} <span style="color:var(--text-tertiary);font-weight:400;">${esc(t('imageedit.t32'))}</span></span>
@@ -2701,8 +2669,8 @@ const esc = (v: unknown): string =>
             const btn = document.createElement('button');
             btn.className = 'ie-opt-btn' + (i === 0 ? ' active' : '');
             btn.dataset.preset = p.id;
-            btn.innerHTML = `<span style="font-size:1.2em;">${p.icon}</span><span class="field-label is-inline" style="font-size:var(--font-size-2xs);">${p.label}</span>`;
-            btn.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;';
+            btn.innerHTML = `<b class="ie-cap" data-cap="${p.id}" aria-hidden="true">${esc(t('imageedit.t09')).slice(0, 1)}</b>${p.label}`;
+            btn.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px;';
             presetWrap!.appendChild(btn);
         });
         presetWrap!.addEventListener('click', (e) => {
@@ -2819,11 +2787,11 @@ const esc = (v: unknown): string =>
         optPanel.innerHTML = `
             <div class="ie-opt-row" style="flex-wrap:wrap;gap:8px;">
                 <span class="field-label is-inline">${esc(t('imageedit.t10'))} <span style="color:var(--text-tertiary);font-weight:400;">${esc(t('imageedit.t32'))}</span></span>
-                <div class="ie-filter-grid" id="ieStickerGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;max-height:120px;overflow-y:auto;"></div>
+                <div class="ie-filter-grid" id="ieStickerGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;width:100%;max-height:240px;overflow-y:auto;"></div>
             </div>
             <div class="ie-opt-row" style="align-items:center;gap:8px;">
                 <span class="field-label is-inline">${esc(t('imageedit.t20'))}</span>
-                <input type="range" class="ie-opt-range" id="ieStickerScale" min="5" max="50" value="20" style="width:100px;">
+                <input type="range" class="ie-opt-range" id="ieStickerScale" min="5" max="50" value="20">
                 <span id="ieStickerScaleVal" class="ie-opt-range-val">20%</span>
             </div>
             <div class="ie-opt-row">
@@ -2902,7 +2870,7 @@ const esc = (v: unknown): string =>
     function buildMaskOptions(optPanel: any) {
         optPanel.innerHTML = `
             <div class="ie-options-stack" style="display:flex;flex-direction:column;gap:10px;width:100%;">
-                <div style="padding-bottom:8px;border-bottom:1px solid var(--border);">
+                <div style="padding-bottom:20px;">
                     <span class="field-label is-inline" style="font-weight:600;margin-bottom:4px;">${esc(t('imageedit.t33'))}</span>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px;">
                         <button class="btn btn-outline ie-apply-btn" id="ieMaskLoadFile" >${esc(t('imageedit.btn.ieMaskLoadFile'))}</button>
@@ -2932,10 +2900,10 @@ const esc = (v: unknown): string =>
                             <option value="light">${esc(t('imageedit.opt.light'))}</option>
                         </select>
                         <span class="field-label is-inline">${esc(t('imageedit.t17'))}</span>
-                        <input type="range" class="ie-opt-range" id="ieSelfMaskTol" min="1" max="128" value="30" style="width:80px;">
+                        <input type="range" class="ie-opt-range" id="ieSelfMaskTol" min="1" max="128" value="30">
                         <span id="ieSelfMaskTolVal" class="field-label is-inline" style="min-width:28px;">30</span>
                         <span class="field-label is-inline">${esc(t('imageedit.t18'))}</span>
-                        <input type="range" class="ie-opt-range" id="ieSelfMaskFeather" min="0" max="64" value="10" style="width:60px;">
+                        <input type="range" class="ie-opt-range" id="ieSelfMaskFeather" min="0" max="64" value="10">
                         <span id="ieSelfMaskFeatherVal" class="field-label is-inline" style="min-width:28px;">10</span>
                         <button class="btn btn-accent ie-apply-btn" id="ieSelfMaskApply">${esc(t('imageedit.btn.ieSelfMaskApply'))}</button>
                     </div>
@@ -3850,7 +3818,7 @@ const esc = (v: unknown): string =>
             </div>
             <div class="ie-opt-row" id="ieCvQlRow" style="flex-wrap:wrap;align-items:center;gap:8px;">
                 <span class="field-label is-inline" id="ieCvQlLabel">${esc(t('imageedit.label.ieCvQlLabel'))}</span>
-                <input type="range" class="ie-opt-range" id="ieCvQuality" min="5" max="100" value="${st.quality}" style="width:120px;">
+                <input type="range" class="ie-opt-range" id="ieCvQuality" min="5" max="100" value="${st.quality}">
                 <span class="ie-opt-range-val" id="ieCvQualityVal">${st.quality}%</span>
             </div>
             <div class="ie-opt-row" style="flex-wrap:wrap;align-items:center;gap:8px;">
@@ -3868,7 +3836,7 @@ const esc = (v: unknown): string =>
             </div>
             <div class="ie-opt-row" style="flex-wrap:wrap;align-items:center;gap:8px;">
                 <span class="field-label is-inline">${esc(t('imageedit.t40'))}</span>
-                <input type="color" id="ieCvBg" value="${st.bg}" style="width:44px;height:28px;padding:2px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;vertical-align:middle;">
+                <input type="color" id="ieCvBg" value="${st.bg}" style="cursor:pointer;vertical-align:middle;">
                 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--font-size-2xs);color:var(--text-secondary);white-space:nowrap;">
                     <input type="checkbox" class="ie-opt-check" id="ieCvFillAlpha" ${st.fillAlpha ? 'checked' : ''}> ${esc(t('imageedit.label.ieCvFillAlpha'))}
                 </label>
@@ -3882,7 +3850,7 @@ const esc = (v: unknown): string =>
             </div>
             ${
                 Batch
-                    ? `<div class="ie-opt-row ie-cv-batch" style="flex-direction:column;align-items:stretch;gap:10px;padding-top:12px;border-top:1px solid var(--border);width:100%;">
+                    ? `<div class="ie-opt-row ie-cv-batch" style="flex-direction:column;align-items:stretch;gap:10px;padding-top:20px;width:100%;">
                 <span class="field-label is-inline" style="font-weight:600;">${esc(t('imageedit.t41'))}</span>
                 <span class="field-label is-inline" style="white-space:normal;font-weight:400;line-height:1.45;">${esc(t('imageedit.t42'))} <strong>${esc(t('imageedit.t43'))}</strong>${esc(t('imageedit.t44'))}</span>
                 <input type="file" id="ieCvBatchInput" accept="image/*" multiple style="display:none">
@@ -4253,10 +4221,10 @@ const esc = (v: unknown): string =>
                             <div class="ie-dropdown-menu" id="ieExportMenu">
                                 <button class="ie-dropdown-item" id="ieExDlPng">${esc(t('imageedit.btn.ieExDlPng'))}</button>
                                 <button class="ie-dropdown-item" id="ieExDlJpg">${esc(t('imageedit.btn.ieExDlJpg'))}</button>
-                                <div style="padding:6px 14px;display:flex;align-items:center;gap:6px;">
+                                <div style="padding:4px 16px 8px 46px;display:flex;align-items:center;gap:10px;">
                                     <span style="font-size:var(--font-size-2xs);color:var(--text-tertiary);">${esc(t('imageedit.t45'))}</span>
                                     <input type="range" id="ieJpegQuality" min="10" max="100" value="92" style="width:80px;accent-color:var(--accent);">
-                                    <span id="ieJpegQualityVal" style="font-size:var(--font-size-2xs);color:var(--text-tertiary);font-family:monospace;min-width:28px;">92%</span>
+                                    <span id="ieJpegQualityVal" style="font-size:var(--font-size-2xs);color:var(--text-tertiary);font-variant-numeric:tabular-nums;min-width:28px;">92%</span>
                                 </div>
                                 <button class="ie-dropdown-item" id="ieExClip">${esc(t('imageedit.btn.ieExClip'))}</button>
                                 <button class="ie-dropdown-item" id="ieExLib">${esc(t('imageedit.btn.ieExLib'))}</button>
@@ -4269,50 +4237,50 @@ const esc = (v: unknown): string =>
                 <div class="ie-body">
                     <div class="ie-tools" role="toolbar" aria-label="${esc(t('imageedit.t01'))}" aria-orientation="vertical">
                         <button type="button" class="ie-tool-btn active" data-tool="crop" title="${esc(t('imageedit.t02'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t02'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="resize" title="${esc(t('imageedit.t03'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t03'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="rotate" title="${esc(t('imageedit.t04'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t46'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="adjust" title="${esc(t('imageedit.t05'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t47'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="filter" title="${esc(t('imageedit.t06'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t06'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="rembg" title="${esc(t('imageedit.t07'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l9.5-9.5"/><path d="M15 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="M19 10l.7 1.3 1.3.7-1.3.7-.7 1.3-.7-1.3-1.3-.7 1.3-.7z"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t48'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="mask" title="${esc(t('imageedit.t08'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="5"/><path d="M12 7v0M12 17v0M7 12h0M17 12h0"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t49'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="caption" title="${esc(t('imageedit.t09'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h10M4 17h12"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t09'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="sticker" title="${esc(t('imageedit.t10'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8M12 8v8"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t10'))}</span>
                         </button>
                         <button type="button" class="ie-tool-btn" data-tool="convert" title="${esc(t('imageedit.t11'))}">
-                            <span class="ie-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/><path d="M21 15l-5-5L5 21"/></svg></span>
+                            <span class="ie-tool-icon" aria-hidden="true"></span>
                             <span class="ie-tool-label">${esc(t('imageedit.t50'))}</span>
                         </button>
                     </div>
                     <div class="ie-canvas-area">
                         <div class="ie-canvas-wrap" id="ieCanvasWrap">
                             <div class="ie-placeholder" id="iePlaceholder">
-                                <div class="ie-placeholder-icon">🖼️</div>
+                                <div class="ie-placeholder-icon"></div>
                                 <div class="ie-placeholder-text">${esc(t('imageedit.t51'))}</div>
                                 <div class="ie-placeholder-sub">${esc(t('imageedit.t52'))}<br><span style="opacity:0.75">${esc(t('imageedit.t53'))}</span></div>
                             </div>

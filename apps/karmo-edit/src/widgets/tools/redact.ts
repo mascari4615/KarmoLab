@@ -88,7 +88,7 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
     // 끄는 중이면 가려질 자리를 테두리로만 표시. 아직 안 지움
     if (dragStart && dragNow) {
       ctx.save();
-      ctx.strokeStyle = '#ff5a5a';
+      ctx.strokeStyle = '#f8f5ec';
       ctx.lineWidth = Math.max(2, canvas.width / 400);
       ctx.setLineDash([canvas.width / 80, canvas.width / 80]);
       ctx.strokeRect(
@@ -103,7 +103,7 @@ function setup({ $, say, publish }: ToolContext): ToolHandlers {
     // 자판으로 고르는 중이면 그 네모도 테두리로 표시. 끌기와 같은 모양
     if (caret) {
       ctx.save();
-      ctx.strokeStyle = '#5ab0ff';
+      ctx.strokeStyle = '#f8f5ec';
       ctx.lineWidth = Math.max(2, canvas.width / 400);
       ctx.setLineDash([canvas.width / 60, canvas.width / 120]);
       ctx.strokeRect(caret.x, caret.y, caret.w, caret.h);

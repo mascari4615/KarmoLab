@@ -33,6 +33,7 @@
   "meok.fps": "초당",
   "meok.onion": "어니언스킨",
   "meok.addFrameHelp": "지금 프레임을 복사해 뒤에 끼운다",
+  "meok.delFrame": "지금 프레임 지우기",
   "meok.layers": "레이어",
   "meok.addLayerHelp": "위에 새 레이어",
   "meok.mergeHelp": "아래 레이어에 눌러 붙인다",

@@ -33,6 +33,7 @@
   "meok.fps": "FPS",
   "meok.onion": "Onion skin",
   "meok.addFrameHelp": "Copy this frame and insert it after",
+  "meok.delFrame": "Delete this frame",
   "meok.layers": "Layers",
   "meok.addLayerHelp": "New layer above",
   "meok.mergeHelp": "Merge down into the layer below",

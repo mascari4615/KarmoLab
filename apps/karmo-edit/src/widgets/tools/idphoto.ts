@@ -72,7 +72,7 @@ function setup({ root: container, $, say, publish }: ToolContext): ToolHandlers 
 
     if (!forExport) {
       /* 규격이 요구하는 자리. 눈 띠와 머리 높이 */
-      ctx.strokeStyle = 'rgba(70,140,255,.9)';
+      ctx.strokeStyle = 'rgba(69,138,206,.95)';
       ctx.lineWidth = Math.max(1, p.heightPx / 300);
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
@@ -81,7 +81,7 @@ function setup({ root: container, $, say, publish }: ToolContext): ToolHandlers 
       ctx.moveTo(0, p.eyeBottomPx);
       ctx.lineTo(target.width, p.eyeBottomPx);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(70,140,255,.10)';
+      ctx.fillStyle = 'rgba(69,138,206,.16)';
       ctx.fillRect(0, p.eyeTopPx, target.width, p.eyeBottomPx - p.eyeTopPx);
       ctx.setLineDash([]);
     }

@@ -327,11 +327,11 @@ function buildMeok(container: HTMLElement): void {
       const row = document.createElement('div');
       row.className = 'meok-layer' + (layer.id === doc.activeLayer ? ' active' : '');
       row.innerHTML =
-        '<button class="meok-eye" title="' + esc(T('toggleVisible', '보이기/숨기기')) + '">' + (layer.visible ? '●' : '○') + '</button>' +
+        '<button class="meok-eye' + (layer.visible ? ' is-on' : '') + '" title="' + esc(T('toggleVisible', '보이기/숨기기')) + '"></button>' +
         '<canvas class="meok-thumb" width="40" height="40"></canvas>' +
         '<span class="meok-layer-name" title="' + esc(T('renameHelp', '두 번 누르면 이름 고치기')) + '">' + esc(layer.name)
          + (layer.mask ? ' <b class="meok-maskmark" title="' + esc(T('hasMask', '가림막이 걸려 있다')) + '">◐</b>' : '') + '</span>' +
-        '<button class="meok-lock" title="' + esc(T('toggleLock', '잠그기')) + '">' + (layer.locked ? '🔒' : '○') + '</button>';
+        '<button class="meok-lock' + (layer.locked ? ' is-on' : '') + '" title="' + esc(T('toggleLock', '잠그기')) + '"></button>';
       const thumb = row.querySelector('canvas') as HTMLCanvasElement;
       const cel = celAt(layer, doc.activeFrame);
       if (cel) {
@@ -904,9 +904,9 @@ function buildMeok(container: HTMLElement): void {
       else say(T('lastFrame', '마지막 한 장은 못 지운다'));
     },
     'play': () => {
-      if (stopPlaying) { stopPlaying(); stopPlaying = null; pick<HTMLElement>('[data-act="play"]').textContent = '▶'; return; }
+      if (stopPlaying) { stopPlaying(); stopPlaying = null; pick<HTMLElement>('[data-act="play"]').classList.remove('is-playing'); return; }
       if (doc.frames < 2) { say(T('needFrames', '프레임이 두 장 이상이어야 논다')); return; }
-      pick<HTMLElement>('[data-act="play"]').textContent = '■';
+      pick<HTMLElement>('[data-act="play"]').classList.add('is-playing');
       stopPlaying = intervalWhileVisible(() => {
         doc.activeFrame = (doc.activeFrame + 1) % doc.frames;
         renderFrames();

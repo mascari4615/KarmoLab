@@ -1,0 +1,265 @@
+{
+ "tool": {
+  "image": "image-square",
+  "videotool": "film-strip",
+  "sound": "waveform",
+  "subtitle": "subtitles",
+  "meok": "paint-brush",
+  "heung": "music-notes",
+  "imgresize": "resize",
+  "idphoto": "identification-card",
+  "docscan": "scan",
+  "imgmerge": "rows",
+  "favicon": "app-window",
+  "imageedit": "sliders-horizontal",
+  "asciiart": "text-aa",
+  "bgremove": "magic-wand",
+  "cleanup": "eraser",
+  "redact": "rectangle",
+  "exifclean": "map-pin",
+  "imgbatch": "images",
+  "videotrim": "scissors",
+  "videocompress": "arrows-in",
+  "videorotate": "arrow-clockwise",
+  "video2gif": "gif",
+  "video2img": "camera",
+  "video2audio": "speaker-high",
+  "videobg": "user-focus",
+  "audiocut": "scissors",
+  "audiofade": "trend-up",
+  "audiolevel": "speaker-high",
+  "audiospeed": "gauge",
+  "audiojoin": "link"
+ },
+ "on": {
+  "crop": [
+   ".ie-tool-btn[data-tool=crop] .ie-tool-icon"
+  ],
+  "resize": [
+   ".ie-tool-btn[data-tool=resize] .ie-tool-icon"
+  ],
+  "arrow-clockwise": [
+   ".ie-tool-btn[data-tool=rotate] .ie-tool-icon",
+   "#ieRot90cw",
+   "#ieRot180"
+  ],
+  "sliders-horizontal": [
+   ".ie-tool-btn[data-tool=adjust] .ie-tool-icon"
+  ],
+  "image-square": [
+   ".ie-tool-btn[data-tool=filter] .ie-tool-icon",
+   "#ieImportLib",
+   "#ieExLib"
+  ],
+  "magic-wand": [
+   ".ie-tool-btn[data-tool=rembg] .ie-tool-icon",
+   "#ieRembgApply",
+   ".ie-rembg-tab[data-rm=chroma]"
+  ],
+  "selection": [
+   ".ie-tool-btn[data-tool=mask] .ie-tool-icon"
+  ],
+  "text-t": [
+   ".ie-tool-btn[data-tool=caption] .ie-tool-icon"
+  ],
+  "sticker": [
+   ".ie-tool-btn[data-tool=sticker] .ie-tool-icon"
+  ],
+  "file-image": [
+   ".ie-tool-btn[data-tool=convert] .ie-tool-icon",
+   "#ieExDlPng",
+   "#ieExDlJpg",
+   "#aaPng"
+  ],
+  "arrow-counter-clockwise": [
+   "#ieRot90ccw",
+   "#ieResetBtn"
+  ],
+  "flip-horizontal": [
+   "#ieFlipH"
+  ],
+  "flip-vertical": [
+   "#ieFlipV"
+  ],
+  "upload-simple": [
+   "#ieImportBtn",
+   ".ke-frame:not(.ke-received)>.tool-drop",
+   ".pf-drop",
+   ".ie-placeholder-icon"
+  ],
+  "folder-open": [
+   "#ieImportFile",
+   "#ieMaskLoadFile",
+   "#ieCvBatchPick",
+   ".hu-toolbar [data-act=open]"
+  ],
+  "link": [
+   "#ieImportUrl"
+  ],
+  "copy": [
+   "#ieExClip",
+   "#aaCopy",
+   "#aaAnsi",
+   ".hu-toolbar [data-act=copy]"
+  ],
+  "clipboard-text": [
+   "#ieMaskPaste",
+   ".hu-toolbar [data-act=paste]"
+  ],
+  "eye": [
+   "#ieMaskPreviewBtn",
+   "#ieCvPreview"
+  ],
+  "download-simple": [
+   "#ieExportBtn",
+   "[data-ke=result] .btn-secondary:not(#aaCopy,#aaAnsi,#aaPng,#aaGif)",
+   "#ieCvDownload",
+   "#ieGeminiDownloadMask",
+   ".hu-toolbar [data-act=save]",
+   ".hu-toolbar [data-act=export-wav]"
+  ],
+  "paint-brush": [
+   ".ie-rembg-tab[data-rm=brush]"
+  ],
+  "robot": [
+   ".ie-rembg-tab[data-rm=ai]"
+  ],
+  "sparkle": [
+   ".ie-rembg-tab[data-rm=gemini]",
+   "#ieGeminiApply",
+   "#ieUpscaleApply"
+  ],
+  "palette": [
+   ".ie-rembg-tab[data-rm=bgg]",
+   "#ieBggApply",
+   "[data-act=pick-palette]"
+  ],
+  "arrows-out": [
+   ".ie-rembg-tab[data-rm=upscale]",
+   "#ieUpscaleLocal"
+  ],
+  "arrows-clockwise": [
+   "#pfChange"
+  ],
+  "file-plus": [
+   ".hu-toolbar [data-act=new]"
+  ],
+  "record": [
+   ".hu-toolbar [data-act=record]"
+  ],
+  "metronome": [
+   ".hu-toolbar [data-act=metronome]",
+   ".hu-toolbar [data-act=count-in]"
+  ],
+  "pencil-simple": [
+   ".hu-toolbar [data-tool=draw]"
+  ],
+  "cursor": [
+   ".hu-toolbar [data-tool=select]"
+  ],
+  "scissors": [
+   ".hu-toolbar [data-tool=slice]",
+   ".hu-toolbar [data-act=cut]"
+  ],
+  "repeat": [
+   ".hu-toolbar [data-act=loop]",
+   ".hu-toolbar [data-act=play-selection]"
+  ],
+  "waveform": [
+   ".hu-toolbar [data-act=audio]",
+   ".hu-toolbar [data-act=import-audio]"
+  ],
+  "piano-keys": [
+   ".hu-toolbar [data-act=midi]",
+   "[data-note-act=midi]"
+  ],
+  "keyboard": [
+   "[data-note-act=step]"
+  ],
+  "file-audio": [
+   ".hu-toolbar [data-act=import-midi]",
+   ".hu-toolbar [data-act=export-midi]"
+  ],
+  "corners-out": [
+   "[data-act=toggle-editor]",
+   "[data-act=fit]"
+  ],
+  "gif": [
+   "#aaGif"
+  ]
+ },
+ "only": {
+  "arrow-arc-left": [
+   "#ieUndoBtn",
+   ".hu-toolbar [data-act=undo]"
+  ],
+  "arrow-arc-right": [
+   "#ieRedoBtn",
+   ".hu-toolbar [data-act=redo]"
+  ],
+  "arrow-counter-clockwise": [
+   ".meok-fix-row [data-act=rot-left]"
+  ],
+  "arrow-clockwise": [
+   ".meok-fix-row [data-act=rot-right]"
+  ],
+  "flip-horizontal": [
+   ".meok-fix-row [data-act=flip-x]"
+  ],
+  "flip-vertical": [
+   ".meok-fix-row [data-act=flip-y]"
+  ],
+  "angle": [
+   ".meok-fix-row [data-act=rotate-free]"
+  ],
+  "plus": [
+   ".meok-timeline [data-act=add-layer]",
+   ".meok-timeline [data-act=add-frame]"
+  ],
+  "minus": [
+   ".meok-timeline [data-act=del-frame]"
+  ],
+  "arrow-fat-down": [
+   ".meok-timeline [data-act=merge-layer]"
+  ],
+  "trash": [
+   ".meok-timeline [data-act=del-layer]",
+   ".hu-mini[data-track-act=delete]"
+  ],
+  "play": [
+   ".meok-timeline [data-act=play]",
+   ".hu-toolbar [data-act=play]",
+   "[data-editor-act=play]"
+  ],
+  "stop": [
+   ".meok-timeline [data-act=play].is-playing",
+   ".hu-toolbar [data-act=stop]",
+   "[data-editor-act=stop]"
+  ],
+  "pause": [
+   "[data-editor-act=play].is-on"
+  ],
+  "skip-back": [
+   ".hu-toolbar [data-act=back]",
+   "[data-editor-act=back]"
+  ],
+  "eye": [
+   ".meok-eye.is-on"
+  ],
+  "eye-slash": [
+   ".meok-eye"
+  ],
+  "lock-simple": [
+   ".meok-lock.is-on"
+  ],
+  "lock-simple-open": [
+   ".meok-lock"
+  ],
+  "magnifying-glass-minus": [
+   ".hu-toolbar [data-act=zoom-out]"
+  ],
+  "magnifying-glass-plus": [
+   ".hu-toolbar [data-act=zoom-in]"
+  ]
+ }
+}
