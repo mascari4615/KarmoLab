@@ -7,6 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { APP_BASE } from './lib/site-base.mjs';
+import { untilSettled } from './lib/settle.mjs';
 
 /* 북마크 방을 진짜 셸 안에서 (Edge): 셸 윗줄 숨김과 메뉴 아이콘 하나, 방에서 판정한 수가 홈 칸에 이어짐, 없는 날짜 주소
    로그인은 가짜 토큰, GitHub 은 summary 와 axes 만 주고 쓰기는 201 (dash-history.test.mjs 와 같은 틀) */
@@ -155,9 +156,8 @@ test('새 자료가 오면 묻지 않고 카드가 늘고, 보던 자리와 고�
   const { page, errors, go } = await late(t, '#bookmarks', grown());
   await page.locator('.bm-card [data-open]').nth(20).click();
   await page.locator('.bm-jbig [data-j="soon"]').click();
-  await page.waitForTimeout(300);
   const cur = await page.locator('.bm-card.is-sel').getAttribute('data-id');
-  const before = await spot(page, cur);
+  const before = await untilSettled(page, () => spot(page, cur));
   const top = await page.locator('.bm-scroll').evaluate((el) => el.scrollTop);
   assert.ok(top > 0);
   go();
@@ -177,6 +177,7 @@ test('메모를 쓰는 중에는 새 자료를 안 끼우고, 글이 남은 채 
   await memo.click();
   await page.keyboard.type('쓰는 중인 메모');
   go();
+  // 재움-의도: 기다려도 안 바뀌는 것을 봄. 새 자료는 이미 왔고 쓰는 중 유예 1.5초보다 길게
   await page.waitForTimeout(2600);
   assert.match(await page.locator('.bm-pos').textContent(), / 62건/, '아직 안 끼움');
   await page.keyboard.type(' 이어서');

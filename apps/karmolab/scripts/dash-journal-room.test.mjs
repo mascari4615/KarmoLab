@@ -389,6 +389,7 @@ test('새 자료가 오면 보던 자리와 스크롤 그대로 다시 그리고
   await page.waitForFunction(() => document.querySelector('.jr-scroll')?.scrollTop === 420);
   await page.goto(base + '#journal/2029-05-10'); await turn(); await page.waitForSelector('.jr-hero canvas');
   await edit(page); await page.waitForSelector('.jr-ed textarea'); await page.evaluate(() => { window.was = document.querySelector('.jr'); });
+  // 재움-의도: 고치는 중에는 기다려도 안 바뀌는 것을 봄. 새 자료가 오는 3초보다 길게
   await page.waitForTimeout(4500); assert.equal(await page.evaluate(() => document.querySelector('.jr') === window.was), true, '고치는 중에는 그대로');
   await page.click('[data-a="edit"]'); await page.waitForFunction(() => document.querySelector('.jr') && document.querySelector('.jr') !== window.was);
   assert.equal(await at(page), '#journal/2029-05-10'); assert.deepEqual(errors, []);
