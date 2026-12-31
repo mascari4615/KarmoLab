@@ -5,7 +5,7 @@ export const ANIME_CALENDAR_ID = 'karmo-anime';
 export const ANIME_CHANGED = 'planner-anime-change';
 const shared = globalThis as typeof globalThis & { KarmoPlannerAnime?: AnimeItem[] };
 export function updateAnimeCalendar(next: AnimeItem[]): void { shared.KarmoPlannerAnime = next; window.dispatchEvent(new Event(ANIME_CHANGED)); }
-export const animeCalendar = (): GoogleCalendar => ({ id: ANIME_CALENDAR_ID, summary: '애니 업로드', backgroundColor: '#c05b20' });
+export const animeCalendar = (): GoogleCalendar => ({ id: ANIME_CALENDAR_ID, summary: '애니 업로드', backgroundColor: '#e29a5e' });
 const kstKey = (at: number): string => new Date(at + 9 * 3600000).toISOString().slice(0, 10);
 
 export function animeEvents(from: Date, to: Date, source = shared.KarmoPlannerAnime || [], now = Date.now()): FcEvent[] {
@@ -13,7 +13,7 @@ export function animeEvents(from: Date, to: Date, source = shared.KarmoPlannerAn
     const event = (a: AnimeItem, date: string, actual: boolean): FcEvent => ({
         id: `anime:${a.id}:${date}`, title: `${actual ? '업로드' : '편성 예정'}: ${a.title}`,
         start: date, end: kstKey(Date.parse(date + 'T00:00:00+09:00') + 86400000), allDay: true,
-        backgroundColor: '#c05b20', borderColor: '#c05b20', startEditable: false, durationEditable: false,
+        backgroundColor: '#e29a5e', borderColor: '#e29a5e', startEditable: false, durationEditable: false,
         extendedProps: { calendarId: ANIME_CALENDAR_ID, calendarName: actual ? '실제 업로드' : '요일 편성, 시각 미정', googleId: String(a.id), htmlLink: `https://laftel.net/item/${a.id}` },
     });
     for (const a of source) {
@@ -24,7 +24,7 @@ export function animeEvents(from: Date, to: Date, source = shared.KarmoPlannerAn
                 result.push({
                     id: `anime:${a.id}:${release}`, title: `넷플릭스 공개 예정: ${a.title}`,
                     start: release, end: new Date(at + 60000).toISOString(), allDay: false,
-                    backgroundColor: '#c05b20', borderColor: '#c05b20', startEditable: false, durationEditable: false,
+                    backgroundColor: '#e29a5e', borderColor: '#e29a5e', startEditable: false, durationEditable: false,
                     extendedProps: { calendarId: ANIME_CALENDAR_ID, calendarName: '넷플릭스 공식 공개 일정, 실제 업로드 미확인', googleId: String(a.id), htmlLink: `https://www.netflix.com/title/${encodeURIComponent(String(a.id).replace(/^netflix:/, ''))}` },
                 });
             }

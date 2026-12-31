@@ -49,8 +49,8 @@ const files = {
 };
 const bundle = path.join(temp, 'bookmarks.js');
 await build({ stdin: { contents: `import './src/widgets/mydash/bookmarks.ts'; import './src/dash-editor.ts';`, resolveDir: root }, bundle: true, outfile: bundle, format: 'iife', logLevel: 'silent', loader: { '.css': 'text' } });
-const html = `<!doctype html><html lang="ko" data-site="dash"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>북마크 방 시험</title>
-<link rel="stylesheet" href="/src/widgets/mydash/mydash.css"><link rel="stylesheet" href="/src/widgets/mydash/dash.css">
+const html = `<!doctype html><html lang="ko" class="k" data-size="program" data-site="dash"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>북마크 방 시험</title>
+<link rel="stylesheet" href="/css/karmo.css"><link rel="stylesheet" href="/src/widgets/mydash/mydash.css"><link rel="stylesheet" href="/src/widgets/mydash/dash.css">
 <style>html,body{height:100%;margin:0;background:#c9d6e4}#root{height:100%}</style><div id="root" class="myd-main"></div><script src="/bookmarks.js"></script></html>`;
 const server = http.createServer(async (req, res) => {
   try {

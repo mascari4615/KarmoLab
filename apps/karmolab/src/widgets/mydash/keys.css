@@ -14,7 +14,7 @@
 .ky-row.is-set .ky-state { color: var(--text-primary); }
 .ky-row .ky-state.err { color: var(--error); }
 .ky-form { display: flex; gap: 8px; padding-bottom: 14px; }
-.ky-form input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--border-hover); background: var(--dash-paper, var(--bg-secondary)); color: var(--text-primary); font: inherit; font-size: var(--font-size-xs); }
+.ky-form input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 0; background: var(--dash-field); color: var(--text-primary); font: inherit; font-size: var(--font-size-xs); }
 @media (max-width: 600px) {
   .ky-src { padding-inline: 14px; }
   .ky-src header { flex-wrap: wrap; gap: 2px 10px; }

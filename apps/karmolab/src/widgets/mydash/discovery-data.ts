@@ -2,7 +2,7 @@ import type { FcEvent, GoogleCalendar } from '../planner/gcal';
 
 export const DISCOVERY_PATH = 'data/discovery/feed.generated.json';
 export const DISCOVERY_CALENDAR_ID = 'karmo-discovery';
-const COLOR = '#247b74';
+const COLOR = '#0398a1';
 export interface DiscoveryItem {
   id: string; sourceId: string; sourceName: string; category: string; kind: 'event' | 'news'; title: string; url: string;
   checkedAt: string; publishedAt?: string; start?: string; end?: string; location?: string;

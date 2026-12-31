@@ -8,7 +8,7 @@
 .bn .bn-notice-visible { position: static; width: auto; height: auto; clip-path: none; margin: 0 0 12px; font-size: var(--font-size-xs); }
 .bn-notice[role="alert"], .bn .bn-warning { color: var(--text-primary); font-weight: bold; }
 .bn-columns, .bn-line { display: grid; grid-template-columns: var(--bn-columns); gap: 16px; align-items: center; }
-.bn-columns { border-block: 1px solid var(--border); padding-block: 8px; font-size: var(--font-size-2xs); color: var(--text-secondary); }
+.bn-columns { padding-block: 8px; font-size: var(--font-size-2xs); color: var(--text-secondary); }
 .bn .bn-group h3 { margin: 16px 0 0; padding: 0 0 4px; font-size: var(--font-size-2xs); font-weight: normal; color: var(--text-secondary); }
 .bn-row { border-bottom: 1px solid var(--border); }
 .bn-line { padding-block: 8px; min-height: 44px; }
@@ -17,19 +17,18 @@
 .bn .bn-source p { margin: 2px 0 0; color: var(--text-secondary); font-size: var(--font-size-2xs); line-height: 1.5; overflow-wrap: anywhere; }
 .bn-runtime { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bn-state { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-2xs); white-space: nowrap; }
-.bn-state::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-secondary); }
-.bn-state[data-state="on"]::before { background: var(--accent-ink); }
+.bn-state::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--dash-off); }
+.bn-state[data-state="on"]::before { background: var(--dash-ok); }
 .bn-state[data-state="attention"] { font-weight: bold; }
-.bn :is(.bn-run, .bn-inspect) { border-color: transparent; background: transparent; padding-inline: 8px; font-size: var(--font-size-2xs); }
-.bn .bn-inspect { color: var(--text-secondary); }
-.bn .bn-inspect[aria-expanded="true"] { color: var(--text-primary); background: var(--bg-hover); }
-.bn [role="switch"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 4px; width: 100%; border-color: transparent; background: transparent; font-size: var(--font-size-2xs); }
-.bn-switch-track { display: inline-flex; align-items: center; width: 30px; height: 18px; padding: 2px; box-sizing: border-box; border-radius: var(--radius-pill); background: var(--border); }
-.bn-switch-track::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--text-primary); }
-.bn [aria-checked="true"] .bn-switch-track { justify-content: flex-end; background: var(--accent-ink); }
-.bn [aria-checked="true"] .bn-switch-track::after { background: var(--dash-glass-strong); }
+.bn :is(.bn-run, .bn-inspect) { min-height: 36px; padding: 4px 12px; font-size: var(--font-size-2xs); white-space: nowrap; }
+.bn .bn-inspect[aria-expanded="true"] { background: var(--dash-on); color: var(--dash-on-ink); }
+.bn [role="switch"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 4px; width: 100%; background: transparent; font-size: var(--font-size-2xs); }
+.bn-switch-track { display: inline-flex; align-items: center; width: 36px; height: 20px; background: var(--dash-fill-hi); }
+.bn-switch-track::after { content: ''; width: 6px; height: 100%; background: var(--k-n3); }
+.bn [aria-checked="true"] .bn-switch-track { justify-content: flex-end; background: var(--dash-on); }
+.bn [aria-checked="true"] .bn-switch-track::after { background: var(--k-n5); }
 .bn-external-label { font-size: var(--font-size-2xs); color: var(--text-secondary); }
-.bn-selected { background: var(--bg-hover); }
+.bn-selected { margin-inline: -12px; padding-inline: 12px; background: var(--dash-well); }
 .bn-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 1fr); gap: 24px; padding: 8px 12px 16px; font-size: var(--font-size-xs); }
 .bn .bn-detail p { margin: 0 0 4px; font-size: var(--font-size-2xs); color: var(--text-secondary); }
 .bn-detail form { display: flex; flex-direction: column; gap: 12px; }
@@ -47,6 +46,7 @@
 .bn .bn-external summary small { display: inline; margin-left: 12px; }
 .bn .bn-note { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; color: var(--text-secondary); font-size: var(--font-size-2xs); }
 @media (max-width: 700px) {
+  .bn :is(.bn-run, .bn-inspect) { min-height: 44px; }
   .bn { --bn-columns: minmax(0, 1fr) 96px 44px; }
   .bn .bn-head { align-items: start; gap: 8px; flex-direction: column; }
   .bn-head nav { gap: 12px; }

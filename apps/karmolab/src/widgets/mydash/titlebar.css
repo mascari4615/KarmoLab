@@ -18,9 +18,8 @@ html[data-kdbar] {
   grid-template-columns: 1fr auto 1fr;
   align-items: stretch;
   background: var(--dash-glass-strong);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
+  -webkit-backdrop-filter: var(--dash-blur);
+  backdrop-filter: var(--dash-blur);
   color: var(--text-primary);
   user-select: none;
   -webkit-user-select: none;
@@ -64,11 +63,10 @@ html[data-kdbar] {
   top: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--dash-paper);
-  border: 1px solid var(--border);
+  background: var(--dash-pop);
   box-shadow: var(--dash-shadow);
 }
 .kdbar-pop[hidden] { display: none; }
 .kdbar-pop button { width: 40px; height: 36px; font-size: var(--font-size-sm); }
-.kdbar-pop button + button[data-act='quit'] { border-top: 1px solid var(--border); }
+.kdbar-pop button + button[data-act='quit'] { margin-top: 4px; }
 .kdbar-pop button[data-armed] { background: var(--error); color: var(--accent-fg); }

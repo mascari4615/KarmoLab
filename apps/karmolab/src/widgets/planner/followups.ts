@@ -14,7 +14,7 @@ export const FOLLOWUPS_PATH = 'data/followups/followups.json';
 export const AI_CALENDAR_ID = 'karmo-ai';
 /** 구글 쪽 복사본 캘린더 이름. 사용자가 구글에서 한 번 만든다 (권한이 일정 쓰기뿐이라 앱이 못 만듦) */
 export const AI_GOOGLE_NAME = 'AI';
-export const AI_COLOR = '#7c5cff';
+export const AI_COLOR = '#8378cd';
 
 const CAL_API = 'https://www.googleapis.com/calendar/v3';
 const TAG = 'karmoFollowup';

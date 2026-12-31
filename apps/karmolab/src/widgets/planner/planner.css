@@ -39,7 +39,7 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-more-link {
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-daygrid-more-link:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 16%, transparent); }
 /* 더보기 풍선. 라이브러리 기본이 바탕 투명이라 뒤 일정이 비쳤다 */
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-popover {
-  background: var(--dash-paper); border: 1px solid var(--border); box-shadow: var(--dash-shadow);
+  background: var(--dash-pop); border: 0; box-shadow: var(--dash-shadow);
 }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-popover-header { background: var(--bg-tertiary); color: var(--text-primary); font-weight: 700; }
 
@@ -85,16 +85,15 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-timegrid-event-short .fc-ev
 }
 
 /* ── 오늘 구분 (피드백 2) ─────────────────────────────────────
- * 표식 세 겹: 색 (주황 accent), 굵기, 라벨 "오늘". 한 겹이 묻혀도 둘이 남음
+ * 표식 세 겹: 색 (크림 선, 정본의 지금 자리), 굵기, 라벨 "오늘". 한 겹이 묻혀도 둘이 남음
  * 칸 바탕 틴트 + 윗줄 3px, 날짜 숫자 동그라미, 요일 머리 강조, "오늘" 알약, 지난 날은 한 단계 낮춤 */
 html[data-site="dash"] .pl-root .pl-cal-main {
   --pl-today: var(--accent);
-  --pl-today-ink: #1a1208;
-  --pl-today-text: #f8c27d;
-  --fc-today-bg-color: color-mix(in srgb, var(--pl-today) 12%, transparent);
+  --pl-today-ink: var(--accent-fg);
+  --pl-today-text: var(--accent);
+  --fc-today-bg-color: color-mix(in srgb, var(--pl-today) 8%, transparent);
   --fc-now-indicator-color: var(--pl-today);
 }
-html[data-site="dash"][data-theme="light"] .pl-root .pl-cal-main { --pl-today-text: #8a4308; --fc-today-bg-color: color-mix(in srgb, var(--pl-today) 14%, transparent); }
 
 /* 월 칸. 옛 먹색 네모를 걷고 동그라미로 교체 */
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-dayGridMonth-view .fc-day-today .fc-daygrid-day-number,
@@ -111,7 +110,7 @@ html[data-site="dash"] .pl-root .pl-cal-main .fc .pl-today-tag {
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-dayGridMonth-view .fc-day-today .fc-daygrid-day-frame::before {
   content: ''; display: block; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--pl-today); z-index: 1;
 }
-/* 머리 (월, 주, 일 공통): 오늘 열 요일은 주황 굵게 + 윗줄 */
+/* 머리 (월, 주, 일 공통): 오늘 열 요일은 굵게 + 윗줄 */
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-col-header-cell.fc-day-today { box-shadow: inset 0 3px 0 var(--pl-today); }
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion,
 html[data-site="dash"] .pl-root .pl-cal-main .fc .fc-col-header-cell.fc-day-today .pl-dh-dow { color: var(--pl-today-text); font-weight: 800; }
@@ -148,7 +147,7 @@ html[data-site="dash"] .pl-root .pl-today-item {
 }
 html[data-site="dash"][data-theme="dark"] .pl-root .pl-cal-main .fc .fc-event,
 html[data-site="dash"][data-theme="dark"] .pl-root .pl-today-item {
-  --pl-tone: color-mix(in srgb, var(--pl-ev, var(--accent)) 66%, #8e96a6);
+  --pl-tone: color-mix(in srgb, var(--pl-ev, var(--accent)) 66%, var(--k-n3));
 }
 @supports (color: oklch(from red l c h)) {
   html[data-site="dash"][data-theme="dark"] .pl-root .pl-cal-main .fc .fc-event,
@@ -184,7 +183,7 @@ html[data-site="dash"] .pl-root .pl-today-dot { background: var(--pl-tone); }
 /* 오늘 보기: 종이 한 장 위에 칸이 또 종이와 선을 두르지 않게 */
 html[data-site="dash"] .pl-root[data-view="today"] .mydd-agenda,
 html[data-site="dash"] .pl-root[data-view="today"] .mydd-notifications { background: transparent; border: 0; }
-html[data-site="dash"] .pl-root[data-view="today"] .mydd-notifications { margin-top: 0; padding: 0; border-top: 1px solid var(--border); }
+html[data-site="dash"] .pl-root[data-view="today"] .mydd-notifications { margin-top: 0; padding: 0; }
 /* 목표 보기: 종이 없이 하늘 위에 캐릭터와 로비 (옛 목표 방과 같은 모습) */
 html[data-site="dash"] .pl-root[data-view="goals"] .pl-body { background: transparent; border: 0; box-shadow: none; }
 @media (max-width: 899px) {

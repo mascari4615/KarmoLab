@@ -3,34 +3,51 @@
  *
  * 왜: dash 장은 KarmoLab 셸 CSS 를 안 싣는다 (change.site-split). 패널들이 쓰는 스킨 토큰과
  * 공용 부품 (btn, tool-chip, tool-list 등) 이 비어 방 여덟이 스타일 없이 뜨던 것.
- * D2b 홈과 같은 결. 하늘 배경, 흰 유리 판, 둥글기 0, 주황은 하나
+ * 모양은 디자인 정본 3판. 하늘 배경 위에 비치는 판, 각진 모서리, 알약은 단추와 칩만
  *
  * 값은 전부 토큰 정의. 밝은 판이 기본, 어두운 판은 토큰만
  */
 html[data-site="dash"] {
-  --text-primary: #182238;
-  --text-secondary: #56607a;
-  --text-tertiary: #7d879d;
+  /* 디자인 정본 3판 (packages/design). --k-* 는 css/karmo.css 가 <html class="k"> 에 줌. 여기서는 그 24색을 Dash 이름으로 옮기기만.
+     고른 것 = 진한 빨강 (--dash-on) 에 크림 선 (--dash-mark), 지금 자리와 찬 만큼 = --accent, 판 = 그림이 비치는 검정 */
+  --dash-on: linear-gradient(100deg, var(--k-core-hi), var(--k-core) 78%);
+  --dash-on-ink: var(--k-n5);
+  --dash-mark: inset 0 -3px 0 var(--k-n5);
+  --dash-mark-side: inset 3px 0 0 var(--k-n5);
+  --dash-blur: blur(18px) saturate(1.5);
+  /* 그림자. 알약, 동그라미 단추, 떠 있는 것, 이웃한 판 사이 */
+  --dash-shade: rgba(0, 0, 0, 0.24);
+  --dash-shadow-pill: 0 5px 12px rgba(0, 0, 0, 0.36);
+  --dash-shadow-dot: 0 3px 8px rgba(0, 0, 0, 0.36);
+  --dash-shadow-float: 0 8px 20px rgba(0, 0, 0, 0.36);
+  --dash-fill: color-mix(in srgb, var(--k-n0) 8%, transparent);
+  --dash-fill-hi: color-mix(in srgb, var(--k-n0) 15%, transparent);
+  --dash-well: color-mix(in srgb, var(--k-n0) 7%, transparent);
+  /* 입력 칸. 비치는 판 위에서 파인 색은 안 보여 옅게 채움 */
+  --dash-field: color-mix(in srgb, var(--k-n0) 7%, transparent);
+  --text-primary: var(--k-n0);
+  --text-secondary: color-mix(in srgb, var(--k-n2) 80%, var(--k-n1));
+  --text-tertiary: var(--k-n2);
   --bg-primary: transparent;
-  --bg-secondary: rgba(255, 255, 255, 0.78);
-  --bg-tertiary: rgba(24, 34, 56, 0.06);
-  --bg-hover: rgba(24, 34, 56, 0.08);
-  --border: rgba(24, 34, 56, 0.14);
-  --border-hover: rgba(24, 34, 56, 0.28);
-  --accent: #e8862e;
-  --accent-ink: #b8611a;
-  --accent-fg: #fff;
-  --accent-subtle: rgba(232, 134, 46, 0.1);
-  --success: #2a9d6f;
-  --error: #d9553f;
-  --warning: #d98a1f;
-  --modal-scrim: rgba(15, 20, 28, 0.45);
-  --dash-glass: rgba(255, 255, 255, 0.78);
-  --dash-glass-strong: rgba(255, 255, 255, 0.9);
-  --dash-edge: rgba(255, 255, 255, 0.95);
-  --dash-veil: rgba(255, 255, 255, 0.42);
-  --dash-shadow: 0 20px 50px -30px rgba(24, 34, 56, 0.5);
-  --dash-page: #c9d6e4;
+  --bg-secondary: color-mix(in srgb, var(--k-n5) 80%, transparent);
+  --bg-tertiary: var(--dash-fill);
+  --bg-hover: var(--dash-fill);
+  --border: color-mix(in srgb, var(--k-n0) 12%, transparent);
+  --border-hover: color-mix(in srgb, var(--k-n0) 26%, transparent);
+  --accent: var(--k-core);
+  --accent-ink: var(--k-core);
+  --accent-fg: var(--k-n5);
+  --accent-subtle: color-mix(in srgb, var(--k-red1) 20%, transparent);
+  --success: var(--k-green0);
+  --error: color-mix(in srgb, var(--k-red1) 50%, var(--k-red0));
+  --warning: var(--k-orange0);
+  --modal-scrim: color-mix(in srgb, var(--k-n0) 50%, transparent);
+  --dash-glass: color-mix(in srgb, var(--k-n5) 80%, transparent);
+  --dash-glass-strong: color-mix(in srgb, var(--k-n5) 90%, transparent);
+  --dash-edge: transparent;
+  --dash-veil: color-mix(in srgb, var(--k-n5) 42%, transparent);
+  --dash-shadow: 0 8px 20px color-mix(in srgb, var(--k-n0) 22%, transparent);
+  --dash-page: var(--k-n4);
   --dash-photo: url('/apps/karmolab/img/home/sky-village.webp');
   /* 화면 여백. 56, 110 에서 줄임 (사용자 2026-09-25 "화면 전체 상하좌우 여백이 너무 많은") */
   --dash-pad: 24px;
@@ -57,7 +74,7 @@ html[data-site="dash"] {
   --radius-md: 0;
   --radius-lg: 0;
   --radius-xl: 0;
-  --radius-pill: 0;
+  --radius-pill: 999px;
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
@@ -68,29 +85,31 @@ html[data-site="dash"] {
   /* 머리 줄 높이 */
   --header-h: 72px;
 }
+html[data-site="dash"][data-theme="light"] { color-scheme: light; }
 html[data-site="dash"][data-theme="dark"] {
-  --text-primary: #f2f4f7;
-  --text-secondary: #aab2c0;
-  --text-tertiary: #7f8a9c;
-  --bg-secondary: rgba(20, 26, 36, 0.72);
-  --bg-tertiary: rgba(255, 255, 255, 0.06);
-  --bg-hover: rgba(255, 255, 255, 0.08);
-  --border: rgba(255, 255, 255, 0.14);
-  --border-hover: rgba(255, 255, 255, 0.3);
-  --accent: #f0a04b;
-  --accent-ink: #f0a04b;
-  --accent-fg: #101418;
-  --accent-subtle: rgba(240, 160, 75, 0.12);
-  --success: #4cc794;
-  --error: #f07a66;
-  --warning: #f0a04b;
-  --modal-scrim: rgba(0, 0, 0, 0.55);
-  --dash-glass: rgba(20, 26, 36, 0.72);
-  --dash-glass-strong: rgba(20, 26, 36, 0.88);
-  --dash-edge: rgba(255, 255, 255, 0.18);
-  --dash-veil: rgba(10, 14, 20, 0.55);
-  --dash-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.8);
-  --dash-page: #0f141c;
+  --dash-fill: var(--k-faint);
+  --dash-fill-hi: var(--k-faint-hi);
+  --dash-well: var(--k-well);
+  --dash-field: color-mix(in srgb, var(--k-n5) 8%, transparent);
+  --text-primary: var(--k-ink);
+  --text-secondary: var(--k-sub);
+  --text-tertiary: var(--k-off);
+  --bg-secondary: var(--dash-glass);
+  --border: color-mix(in srgb, var(--k-n5) 9%, transparent);
+  --border-hover: color-mix(in srgb, var(--k-n5) 24%, transparent);
+  --accent: var(--k-line);
+  --accent-ink: var(--k-line);
+  --accent-fg: var(--k-on-line);
+  --accent-subtle: color-mix(in srgb, var(--k-red1) 30%, transparent);
+  --success: var(--k-ok);
+  --error: var(--k-danger);
+  --warning: var(--k-orange2);
+  --modal-scrim: color-mix(in srgb, var(--k-n0) 60%, transparent);
+  --dash-glass: color-mix(in srgb, var(--k-n0) 66%, transparent);
+  --dash-glass-strong: color-mix(in srgb, var(--k-n0) 78%, transparent);
+  --dash-veil: color-mix(in srgb, var(--k-n0) 52%, transparent);
+  --dash-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+  --dash-page: var(--k-ground);
   --dash-photo: url('/apps/karmolab/img/home/sky-dusk.webp');
 }
 html[data-site="dash"][data-home-bg="village"] { --dash-photo: url('/apps/karmolab/img/home/sky-village.webp'); }
@@ -140,7 +159,9 @@ html[data-site="dash"] .myd::after { background: var(--dash-veil); }
     left: var(--dash-pad);
     top: var(--dash-head-top);
   }
-  html[data-site="dash"]:not([data-sidebar="rail"]) .myd-main:has(.discovery) {
+  /* 내려도 머리 줄과 메뉴 단추 밑으로 내용이 안 지나가게, 굴리는 칸을 머리 줄 아래에서 시작.
+     제 안에서 굴리거나 머리 줄이 없는 방 (홈, 북마크, 그림일지, 커리어, 플래너, 머신) 은 뺌 */
+  html[data-site="dash"]:not([data-sidebar="rail"]) .myd:not(.myd--gate) .myd-main:not(:has(.mydh, .bm, .jr, .cr, .pl-root, .mc)) {
     margin-top: var(--dash-top);
     padding-top: 0;
   }
@@ -151,8 +172,8 @@ html[data-site="dash"] .myd-title {
 }
 html[data-site="dash"] .myd-strip {
   background: var(--dash-glass-strong);
-  border-color: var(--border);
-  backdrop-filter: blur(14px);
+  border: 0;
+  backdrop-filter: var(--dash-blur);
 }
 
 /* ── 판. 흰 유리, 둥글기 0 ── */
@@ -170,30 +191,42 @@ html[data-site="dash"] .myd-strip {
 /* 버튼과 입력 칸은 브라우저 기본이 부모 글꼴을 안 물려받는다. 배포 실측 2026-09-25: 플래너 미니 달력 날짜가
    Arial 69자, 버튼 글자 MS PGothic 43자. 우선순위 0 이라 글꼴을 따로 적은 규칙은 그대로 */
 :where(html[data-site="dash"]) :where(button, input, select, textarea) { font-family: inherit; }
+/* 브라우저 기본 링크색 (파랑, 보라) 은 24색 밖 */
+:where(html[data-site="dash"]) a { color: var(--text-primary); text-underline-offset: 3px; }
 /* ESC 메뉴는 lab 과 같이 쓰는 조각. dash 에서만 dash 글꼴 (Pretendard) */
-html[data-site="dash"] .esc-menu { --esc-font-ko: var(--font-sans); --esc-font-en: var(--font-display); }
-html[data-site="dash"] { --dash-paper: #fff; --pl-line2: #eef1f5; }
-html[data-site="dash"][data-theme="dark"] { --dash-paper: #161b24; --pl-line2: #1f2631; }
-/* 머신 방 (machines.ts). 켜짐 파랑, 꺼짐 회색, 로그 칸. 값은 Z1, Zb 시안 그대로 (2026-09-25) */
-html[data-site="dash"] {
-  --dash-ok: #3d6fd8;
-  --dash-off: #b3bac7;
-  --dash-term: #10141b;
-  --dash-term-ink: #d7dde8;
-  --dash-term-dim: #6d7788;
+html[data-site="dash"] .esc-menu {
+  --esc-font-ko: var(--font-sans); --esc-font-en: var(--font-display);
+  --esc-paper: var(--dash-glass); --esc-paper2: var(--dash-fill); --esc-edge: var(--border); --esc-line: transparent;
+  --esc-ink: var(--text-primary); --esc-ink2: var(--text-secondary); --esc-ink3: var(--text-tertiary); --esc-bg: var(--accent-fg);
+  --esc-dim: var(--modal-scrim); --esc-shadow: var(--dash-shadow);
 }
-html[data-site="dash"][data-theme="dark"] { --dash-ok: #7da2f0; --dash-off: #4a5363; --dash-term: #0b0e13; }
-/* 목표 방 (goals.ts). 게임 로비 L4 시안 값 (2026-09-26). 가지 색 다섯, 명판과 임무 창 머리의 남색에서 파랑 */
+html[data-site="dash"] .esc-menu .esc-panel { border-right: 0; backdrop-filter: var(--dash-blur); }
+html[data-site="dash"] .esc-menu .esc-close { border-radius: 50%; background: var(--accent); color: var(--accent-fg); }
+html[data-site="dash"] .esc-menu .esc-cell:is(:hover, :focus-visible) { background: var(--dash-on); color: var(--dash-on-ink); box-shadow: var(--dash-mark); }
+html[data-site="dash"] .esc-menu .esc-out { padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--dash-fill); }
+html[data-site="dash"] .esc-menu .esc-out:is(:hover, :focus-visible) { background: var(--dash-fill-hi); color: var(--text-primary); }
+html[data-site="dash"] .esc-menu .esc-out:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 그림이 안 비치는 단단한 판 (플래너, 북마크, 창). 읽는 것이 많은 자리. pop 은 그 판 위에 또 뜨는 것이라 한 단 밝게 */
+html[data-site="dash"] { --dash-paper: var(--k-n5); --dash-pop: var(--k-n5); --pl-line2: color-mix(in srgb, var(--k-n0) 10%, var(--k-n5)); }
+html[data-site="dash"][data-theme="dark"] { --dash-paper: var(--k-solid); --dash-pop: color-mix(in srgb, var(--k-n1) 62%, var(--k-solid)); --pl-line2: color-mix(in srgb, var(--k-n1) 70%, var(--k-solid)); }
+/* 머신 방 (machines.ts). 켜짐 초록, 꺼짐 회색, 로그 칸 */
 html[data-site="dash"] {
-  --gl-c-o: #e8862e; --gl-c-b: #3d6fd8; --gl-c-p: #8a6ad8; --gl-c-g: #3f9e6e; --gl-c-r: #d9553f;
-  --gl-navy: #1d2a48; --gl-blue: #2f63cf; --gl-acc2: #f4a14f; --gl-ink: #1f2430; --gl-on: #fff;
-  --radius-gl-badge: 10px; --gl-bad: #e5484d; --gl-cell: rgba(23, 32, 51, 0.12); --gl-shade: rgba(23, 32, 51, 0.3); --gl-veil: rgba(255, 255, 255, 0.6);
-  --gl-on-veil: rgba(255, 255, 255, 0.12); --gl-on-veil2: rgba(255, 255, 255, 0.35); --gl-on-veil3: rgba(255, 255, 255, 0.9);
+  --dash-ok: var(--k-green1);
+  --dash-off: var(--k-n3);
+  --dash-term: var(--k-n0);
+  --dash-term-ink: var(--k-n4);
+  --dash-term-dim: var(--k-n3);
+}
+html[data-site="dash"][data-theme="dark"] { --dash-ok: var(--k-green2); --dash-off: var(--k-n2); }
+/* 목표 방 (goals.ts). 게임 로비 L4 배치 (2026-09-26). 가지 색 다섯은 24색의 기본, 어두운 판은 그림이 비치는 검정 */
+html[data-site="dash"] {
+  --gl-c-o: var(--k-orange1); --gl-c-b: var(--k-blue1); --gl-c-p: var(--k-violet1); --gl-c-g: var(--k-green1); --gl-c-r: var(--k-red1);
+  --gl-navy: color-mix(in srgb, var(--k-n0) 86%, transparent); --gl-blue: color-mix(in srgb, var(--k-n0) 62%, transparent); --gl-ink: var(--k-n1); --gl-on: var(--k-n5);
+  --radius-gl-badge: 0; --gl-bad: var(--error); --gl-cell: var(--dash-fill-hi); --gl-shade: color-mix(in srgb, var(--k-n0) 34%, transparent); --gl-veil: var(--dash-fill);
+  --gl-on-veil: color-mix(in srgb, var(--k-n5) 12%, transparent); --gl-on-veil2: color-mix(in srgb, var(--k-n5) 30%, transparent); --gl-on-veil3: color-mix(in srgb, var(--k-n5) 90%, transparent);
 }
 html[data-site="dash"][data-theme="dark"] {
-  --gl-c-o: #f0a04b; --gl-c-b: #6f98f0; --gl-c-p: #b49cf0; --gl-c-g: #6cc596; --gl-c-r: #f07b7b;
-  --gl-navy: #0b1224; --gl-blue: #4f86ea; --gl-acc2: #f6b86e; --gl-ink: #e9edf4;
-  --gl-cell: rgba(233, 237, 244, 0.12); --gl-shade: rgba(0, 0, 0, 0.55); --gl-veil: rgba(14, 19, 30, 0.6);
+  --gl-ink: var(--k-n5); --gl-shade: color-mix(in srgb, var(--k-n0) 55%, transparent);
 }
 /* 로비 층 (fixed, z 1) 위에 메뉴와 방 이름이 오게 */
 @media (min-width: 900px) {
@@ -201,7 +234,6 @@ html[data-site="dash"][data-theme="dark"] {
 }
 html[data-site="dash"] .pl-body {
   background: var(--dash-paper);
-  border: 1px solid var(--border);
   box-shadow: var(--dash-shadow);
 }
 html[data-site="dash"] .pl-bar-right { color: var(--text-primary); }
@@ -209,20 +241,21 @@ html[data-site="dash"] .pl-cal-layout { gap: 0; }
 html[data-site="dash"] .pl-cal-settings > summary { display: none; }
 html[data-site="dash"] .pl-cal-settings-body { display: flex; flex-direction: column; gap: 14px; }
 /* 왼쪽 판은 짙은 판 (시안 Q2, 2026-09-25, refcal 005 032). 판 안에서만 글자와 선 토큰을 뒤집음 */
-html[data-site="dash"] { --pl-side: #172033; --pl-side2: #26314a; --pl-side-ink: #e9edf4; --pl-side-ink2: #8e98ab; --pl-fill: 30%; --pl-on: #fff; --radius-pl-ev: 4px; }
-html[data-site="dash"][data-theme="dark"] { --pl-side: #0a0d13; --pl-side2: #1a212d; --pl-side-ink: #e9edf4; --pl-side-ink2: #7c869a; --pl-fill: 34%; }
+html[data-site="dash"] { --pl-side: var(--k-n0); --pl-side2: color-mix(in srgb, var(--k-n5) 10%, transparent); --pl-side-ink: var(--k-n5); --pl-side-ink2: var(--k-n3); --pl-fill: 30%; --radius-pl-ev: 0; }
+html[data-site="dash"][data-theme="dark"] { --pl-fill: 34%; }
 html[data-site="dash"] .pl-cal-side {
   width: 260px; padding: 18px 20px; gap: 18px;
   background: var(--pl-side); color: var(--pl-side-ink);
   --text-primary: var(--pl-side-ink); --text-secondary: var(--pl-side-ink2); --text-tertiary: var(--pl-side-ink2);
-  --border: var(--pl-side2); --dash-paper: var(--pl-side); --bg-tertiary: var(--pl-side2); --bg-hover: var(--pl-side2);
+  --border: var(--pl-side2); --dash-paper: var(--pl-side); --bg-tertiary: var(--pl-side2); --bg-hover: var(--pl-side2); --dash-field: var(--k-faint); --dash-fill: var(--k-faint); --dash-fill-hi: var(--k-faint-hi);
+  --accent: var(--k-n5); --accent-fg: var(--k-n0);
 }
-html[data-site="dash"] .pl-cal-side .pl-cal-create { background: var(--accent); border-color: var(--accent); color: var(--pl-on); }
-html[data-site="dash"] .pl-cal-side .pl-cal-mode[aria-pressed="true"] { background: var(--pl-side-ink); color: var(--pl-side); border-color: var(--pl-side-ink); }
+html[data-site="dash"] .pl-cal-side .pl-cal-create { background: var(--accent); color: var(--accent-fg); box-shadow: var(--dash-shadow-pill); }
+html[data-site="dash"] .pl-cal-side .pl-cal-mode[aria-pressed="true"] { background: var(--dash-on); color: var(--dash-on-ink); box-shadow: var(--dash-mark); }
 html[data-site="dash"] .pl-today .pl-cal-list-title { margin-bottom: 4px; }
 html[data-site="dash"] .pl-today-item {
   display: grid; grid-template-columns: 10px 44px 1fr; align-items: center; gap: 8px; width: 100%;
-  padding: 7px 0; border: 0; border-top: 1px solid var(--pl-side2); background: none; color: var(--pl-side-ink);
+  padding: 7px 0; border: 0; background: none; color: var(--pl-side-ink);
   font-size: var(--font-size-xs); text-align: left; cursor: pointer;
 }
 html[data-site="dash"] .pl-today-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pl-ev); }
@@ -231,7 +264,7 @@ html[data-site="dash"] .pl-today-name { font-weight: 700; overflow: hidden; whit
 html[data-site="dash"] .pl-cal-create { align-self: stretch; justify-content: center; min-height: 40px; }
 html[data-site="dash"] .pl-cal-main { padding: 14px 16px 0; }
 html[data-site="dash"] .pl-mini-day--today,
-html[data-site="dash"] .pl-mini-day--today:hover { background: var(--accent); color: var(--pl-on); }
+html[data-site="dash"] .pl-mini-day--today:hover { background: var(--accent); color: var(--accent-fg); }
 html[data-site="dash"] .pl-cal-dot { width: 12px; height: 12px; border-radius: var(--radius-pl-ev); }
 html[data-site="dash"] .pl-cal-item { font-size: var(--font-size-2xs); color: var(--text-primary); }
 
@@ -240,16 +273,17 @@ html[data-site="dash"] .pl-cal-main {
   --fc-border-color: var(--pl-line2);
   --fc-today-bg-color: transparent;
   --fc-now-indicator-color: var(--accent);
-  --fc-button-bg-color: var(--dash-paper);
-  --fc-button-border-color: var(--border);
+  --fc-button-bg-color: var(--dash-fill);
+  --fc-button-border-color: transparent;
   --fc-button-text-color: var(--text-primary);
-  --fc-button-hover-bg-color: var(--bg-tertiary);
-  --fc-button-active-bg-color: var(--text-primary);
-  --fc-button-active-border-color: var(--text-primary);
+  --fc-button-hover-bg-color: var(--dash-fill-hi);
+  --fc-button-hover-border-color: transparent;
+  --fc-button-active-bg-color: var(--k-core);
+  --fc-button-active-border-color: transparent;
 }
 html[data-site="dash"] .pl-cal-main .fc .fc-button-primary:not(:disabled).fc-button-active,
-html[data-site="dash"] .pl-cal-main .fc .fc-button-primary:not(:disabled):active { color: var(--dash-paper); }
-html[data-site="dash"] .pl-cal-main .fc .fc-button { font-weight: 700; }
+html[data-site="dash"] .pl-cal-main .fc .fc-button-primary:not(:disabled):active { color: var(--dash-on-ink); background: var(--dash-on); box-shadow: var(--dash-mark); }
+html[data-site="dash"] .pl-cal-main .fc .fc-button { font-weight: 700; border-radius: 0; border: 0; }
 html[data-site="dash"] .pl-cal-main .fc .fc-toolbar-title { font: 700 22px/1.3 var(--font-display); letter-spacing: 0; }
 html[data-site="dash"] .pl-cal-main .fc .fc-daygrid-day-number { font: 500 17px var(--font-display); font-variant-numeric: tabular-nums; padding: 6px 8px; }
 html[data-site="dash"] .pl-cal-main .fc .fc-day:not(.fc-day-sat):not(.fc-day-sun):not(.pl-holiday) .fc-daygrid-day-number,
@@ -295,7 +329,7 @@ html[data-site="dash"] .pl-cal-main .fc .fc-daygrid-block-event {
   box-shadow: none;
 }
 html[data-site="dash"] .pl-cal-main .fc .fc-daygrid-block-event .fc-event-main,
-html[data-site="dash"] .pl-cal-main .fc .fc-daygrid-block-event .fc-event-title { color: var(--pl-on); font-weight: 400; }
+html[data-site="dash"] .pl-cal-main .fc .fc-daygrid-block-event .fc-event-title { color: var(--dash-on-ink); font-weight: 400; }
 html[data-site="dash"] .pl-cal-main .fc .fc-daygrid-more-link { font-size: var(--font-size-2xs); font-weight: 700; color: var(--text-secondary); padding: 0 4px; }
 /* 스크롤바. 달력 안 긴 막대 대신 가는 줄 */
 html[data-site="dash"] .pl-cal-main .fc .fc-scroller { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-primary) 22%, transparent) transparent; }
@@ -349,10 +383,11 @@ html[data-site="dash"] .pl-cal-main .fc .fc-v-event .fc-event-title { font-size:
   html[data-site="dash"] .pl-root[data-side="anime"] .pl-drawer { order: -1; border-bottom: 1px solid var(--border); }
 }
 
-html[data-site="dash"] .myd-card {
+/* 그림 위의 판. 검정이 비치고 뒤가 흐림. 나누는 것은 테두리가 아니라 그림자와 틈 */
+html[data-site="dash"] :is(.myd-card, .ky-src, .dc, .au-num, .pv-num, .up-current, .up-automation) {
+  border: 0;
   background: var(--dash-glass);
-  border: 1px solid var(--dash-edge);
-  backdrop-filter: blur(14px);
+  backdrop-filter: var(--dash-blur);
   box-shadow: var(--dash-shadow);
 }
 
@@ -364,10 +399,10 @@ html[data-site="dash"] .myd-card {
   justify-content: center;
   gap: 6px;
   min-height: 32px;
-  padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--dash-glass-strong);
+  padding: 6px 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--dash-fill);
   color: var(--text-primary);
   font: inherit;
   font-size: var(--font-size-xs);
@@ -375,43 +410,41 @@ html[data-site="dash"] .myd-card {
   cursor: pointer;
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
-:where(html[data-site="dash"]) .btn:hover:not(:disabled) { border-color: var(--text-primary); }
+:where(html[data-site="dash"]) .btn:hover:not(:disabled) { background: var(--dash-fill-hi); }
 :where(html[data-site="dash"]) .btn:disabled,
 :where(html[data-site="dash"]) .btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
 :where(html[data-site="dash"]) .btn-ghost {
   min-height: 28px;
-  padding: 4px 10px;
-  border-color: transparent;
+  padding: 4px 12px;
   background: transparent;
   color: var(--text-secondary);
 }
-:where(html[data-site="dash"]) .btn-ghost:hover:not(:disabled) { border-color: transparent; background: var(--bg-hover); color: var(--text-primary); }
-:where(html[data-site="dash"]) .btn-primary {
-  border-color: transparent;
+:where(html[data-site="dash"]) .btn-ghost:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+:where(html[data-site="dash"]) :is(.btn-primary, .btn-accent) {
   background: var(--accent);
   color: var(--accent-fg);
+  box-shadow: var(--dash-shadow-pill);
 }
-:where(html[data-site="dash"]) .btn-primary:hover:not(:disabled) { border-color: transparent; filter: brightness(1.05); }
+:where(html[data-site="dash"]) :is(.btn-primary, .btn-accent):hover:not(:disabled) { background: var(--accent); filter: brightness(1.06); }
 :where(html[data-site="dash"]) .tool-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 :where(html[data-site="dash"]) .tool-chip {
   display: inline-flex;
   align-items: center;
   min-height: 30px;
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--dash-fill);
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--font-size-xs);
   cursor: pointer;
 }
-:where(html[data-site="dash"]) .tool-chip:hover { border-color: var(--text-primary); color: var(--text-primary); }
+:where(html[data-site="dash"]) .tool-chip:hover { background: var(--dash-fill-hi); color: var(--text-primary); }
 :where(html[data-site="dash"]) .tool-chip.active,
 :where(html[data-site="dash"]) .tool-chip[aria-pressed="true"] {
-  border-color: var(--text-primary);
-  background: var(--text-primary);
-  color: var(--dash-page);
+  background: var(--dash-on);
+  color: var(--dash-on-ink);
 }
 :where(html[data-site="dash"]) .tool-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-md) 0; }
 :where(html[data-site="dash"]) .tool-status { min-height: 1em; font-size: var(--font-size-2xs); color: var(--text-tertiary); }
@@ -426,9 +459,9 @@ html[data-site="dash"] .myd-card {
 :where(html[data-site="dash"]) .tool-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--dash-edge);
   background: var(--dash-glass);
-  backdrop-filter: blur(14px);
+  backdrop-filter: var(--dash-blur);
+  box-shadow: var(--dash-shadow);
 }
 :where(html[data-site="dash"]) .tool-list-row {
   display: flex;
@@ -445,11 +478,14 @@ html[data-site="dash"] .myd-card {
 :where(html[data-site="dash"]) textarea {
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 0;
-  background: var(--dash-glass-strong);
+  background: var(--dash-field);
   color: var(--text-primary);
   font: inherit;
   font-size: var(--font-size-xs);
 }
+:where(html[data-site="dash"]) :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); }
+/* 펼친 목록은 브라우저가 그림. 바탕을 안 주면 어두운 판에서 흰 목록 */
+:where(html[data-site="dash"]) select option { background: var(--dash-paper); color: var(--text-primary); }
 
