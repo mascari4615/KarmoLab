@@ -45,7 +45,9 @@ for (const rel of scripts) {
   await esbuild.build({ ...common, entryPoints: [join(app, 'src/widgets', rel + '.ts')], outfile: join(dist, 'js/widgets', rel + '.js') });
 }
 await esbuild.build({ ...common, entryPoints: [metaPath], outfile: join(dist, 'js/meta.js') });
-await esbuild.build({ ...common, entryPoints: [join(lab, 'src/gemini.ts')], outfile: join(dist, 'js/gemini.js') });
+// 랩은 묶지 않고 실어 두 이름이 전역이 됨. 여기서는 묶으므로 밖으로 꺼내야 편집기가 씀
+const gemini = join(lab, 'src/gemini.ts');
+await esbuild.build({ ...common, stdin: { contents: `${readFileSync(gemini, 'utf8')}\nObject.assign(window, { Gemini, ImageDB });`, resolveDir: dirname(gemini), sourcefile: gemini, loader: 'ts' }, outfile: join(dist, 'js/gemini.js') });
 
 // 도구가 ensureScript 로 부르는 외부 라이브러리
 for (const f of ['jszip.min.js', 'lame.min.js', 'wasm-media-encoder.min.js', 'ogg-vorbis.wasm', 'pdf-lib.min.js', 'pdfjs.min.js', 'pdfjs.worker.min.js']) {
