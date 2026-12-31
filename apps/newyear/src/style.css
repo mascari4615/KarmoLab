@@ -42,11 +42,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .round:hover { background: #444; }
 #end-test { padding: 0 18px 0 10px; white-space: nowrap; }
 .sound { display: flex; align-items: center; }
-.lang { display: flex; align-items: center; gap: 2px; padding: 0 5px 0 12px; }
-.lang svg { width: 22px; height: 22px; margin-right: 6px; }
-.lang button { height: 38px; padding: 0 12px; border-radius: 19px; color: #c4c4c4; white-space: nowrap; }
-.lang button:hover { color: #fff; }
-.lang [aria-pressed='true'], .lang [aria-pressed='true']:hover { background: #fff; color: #000; }
 svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .when-on, .on > .when-off { display: none; }
 .on > .when-on { display: block; }
@@ -183,10 +178,6 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 /* 유튜브 자체가 막힌 경우만 예외로 글을 보임. 말하지 않으면 자정에 아무것도 안 나옴 */
 body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: auto; height: auto; clip-path: none; white-space: normal; padding: 14px; text-align: center; line-height: 1.5; background: #fff; color: #000; z-index: 3; }
 
-/* 미리 보기 중에는 음량 막대와 끝내기 단추에 자리를 줌 */
-@media (max-width: 1400px) {
-  .tools:has(#end-test:not([hidden])) .lang { display: none; }
-}
 /* 가운데 숫자와 오른쪽 단추가 부딪히는 폭부터 숫자를 왼쪽으로 */
 @media (max-width: 1200px) {
   body:not(.resting) .top { justify-items: start; }

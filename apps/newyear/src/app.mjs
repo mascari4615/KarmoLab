@@ -8,7 +8,7 @@
  * 시각 계산과 차례 lib/time.mjs, 재생 맞추기 lib/player.mjs, 커서와 채팅 lib/together.mjs (방은 worker/), 시계 보정 lib/clock.mjs
  */
 import { SCENES } from './scenes.mjs';
-import { TEXT, pickLang } from './lib/text.mjs';
+import { TEXT } from './lib/text.mjs';
 import { targetFor, faceText, showSlot, slotMoment, sceneIndex, standIn, leadSeconds, nearestNewYear, BEAT_MS, BEAT_AFTER_MS } from './lib/time.mjs';
 import { joinRoom, createCursors, createFlow, STAGE_W, STAGE_H } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi } from './lib/player.mjs';
@@ -60,7 +60,6 @@ const state = {
   blocked: false,
   /** 화면에 보일 것. 채팅 입력창, 흐르는 채팅, 남의 커서 */
   show: { chatBox: true, messages: true, cursors: true, ...store.read('newyear.show', {}) },
-  lang: pickLang(store.read('newyear.lang', ''), navigator.language),
   /** 테스트를 누른 때 (performance.now). 테스트가 아니면 0 */
   testing: 0,
   /** 테스트의 자정. 영상이 돌기 시작해야 정해지고 그 전에는 0 */
@@ -104,13 +103,12 @@ const shownTarget = () => (state.testing ? { ...realTarget(), at: testMoment() }
 const currentTile = () => tiles.get(current);
 /** 화면 글 */
 const txt = (key, ...args) => {
-  const text = TEXT[state.lang][key];
+  const text = TEXT[key];
   return typeof text === 'function' ? text(...args) : text;
 };
 /** 직접 넣은 영상의 제목. 유튜브에서 받아 둠 @type {Map<string, string>} */
 const ownTitles = new Map();
-const nameOf = (scene) => (scene.own ? ownTitles.get(scene.videoId) || txt('untitled') : (state.lang === 'ko' && scene.ko?.title) || scene.title);
-const workOf = (scene) => (state.lang === 'ko' && scene.ko?.work) || scene.work || '';
+const nameOf = (scene) => (scene.own ? ownTitles.get(scene.videoId) || txt('untitled') : scene.title);
 const say = (text) => {
   if ($('status').textContent !== text) $('status').textContent = text;
 };
@@ -137,7 +135,7 @@ const shake = (el) => {
 /** 시각을 짧게. 오늘이면 시각만 */
 function timeText(ms) {
   const d = new Date(ms);
-  return d.toLocaleString(state.lang, { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', ...(d.toDateString() === new Date().toDateString() ? {} : { month: 'long', day: 'numeric' }) });
+  return d.toLocaleString('en', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', ...(d.toDateString() === new Date().toDateString() ? {} : { month: 'long', day: 'numeric' }) });
 }
 
 function headlineText({ year, done }, arrived) {
@@ -268,7 +266,7 @@ function syncTiles() {
   // 영상이 다 끝나면 검은 화면 대신 숫자를 크게
   document.body.classList.toggle('resting', !shown || shown.player.phase === 'ended');
   for (const x of tiles.values()) x.el.classList.toggle('on', x === shown);
-  const name = shown ? [nameOf(shown.scene), workOf(shown.scene)].filter(Boolean).join(', ') : txt('video');
+  const name = shown ? [nameOf(shown.scene), shown.scene.work].filter(Boolean).join(', ') : txt('video');
   if ($('stage').getAttribute('aria-label') !== name) $('stage').setAttribute('aria-label', name);
 }
 
@@ -471,15 +469,8 @@ function onSetting(e) {
   } else if (e.target.name in state.show) setShow(e.target.name, e.target.checked);
 }
 
-function setLang(lang) {
-  state.lang = lang;
-  store.write('newyear.lang', lang);
-  translate();
-}
-
-/** 화면에 박힌 글을 고른 언어로. 바뀌는 글은 다음 박자에 저절로 */
-function translate() {
-  document.documentElement.lang = state.lang;
+/** index.html 에 글을 채움. 열 때 한 번 */
+function fillText() {
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = txt(el.dataset.t);
   // 마우스를 올리면 뜨는 말은 단추에만. 창 전체에 뜨지 않게
   for (const el of document.querySelectorAll('[data-l]')) {
@@ -487,7 +478,6 @@ function translate() {
     else el.setAttribute('aria-label', txt(el.dataset.l));
   }
   for (const el of document.querySelectorAll('[data-p]')) el.placeholder = txt(el.dataset.p);
-  for (const el of $('lang').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.value === state.lang));
   showSound();
   $('room-list').replaceChildren();
   state.arrived = null;
@@ -596,7 +586,7 @@ function buildScenes() {
     title.textContent = nameOf(scene);
     pick.append(radio, title);
     cell(pick);
-    cell(workOf(scene));
+    cell(scene.work || '');
     cell(clockOf(scene.hit));
     row.addEventListener('click', () => (radio.checked = true));
     return row;
@@ -756,7 +746,7 @@ function start() {
   // 예전 판에서 커서와 채팅을 함께 꺼 둔 사람은 그대로 꺼 둠
   if (store.read('newyear.others', true) === false && !store.read('newyear.show', null)) Object.assign(state.show, { messages: false, cursors: false });
   for (const [name, on] of Object.entries(state.show)) setShow(name, on);
-  translate();
+  fillText();
   showRoomUrl(true);
   startRoom();
   if (state.room.scene.own) askVideo(state.room.scene.videoId);
@@ -813,7 +803,6 @@ function start() {
   $('volume-hud').hidden = !canSetVolume();
   $('volume-hud').addEventListener('input', onVolume);
   $('volume-hud').addEventListener('change', keepVolume);
-  $('lang').addEventListener('click', (e) => e.target.value && setLang(e.target.value));
   showVolume();
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
