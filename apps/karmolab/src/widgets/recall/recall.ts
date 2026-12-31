@@ -355,7 +355,6 @@ function run(container: HTMLElement, pool: Pool): void {
         <h2 class="rc-title">${esc(first
           ? t('recall.tracks.head.first', undefined, '지금 붙잡을 갈래를 고른다.')
           : t('recall.tracks.head', undefined, '갈래 바꾸기'))}</h2>
-        <p class="rc-lede">${esc(t('recall.tracks.sub', undefined, '고른 갈래에서만 낸다. 안 고른 것은 사라지지 않고, 켜면 밀린 것부터 그대로 나온다.'))}</p>
         <div class="rc-tracks">${chips}</div>
         <div class="rc-row">
           <button type="button" class="rc-go" data-rc="tracks-save" ${draft.size ? '' : 'disabled'}>${esc(t('recall.tracks.save', undefined, '이걸로'))}</button>

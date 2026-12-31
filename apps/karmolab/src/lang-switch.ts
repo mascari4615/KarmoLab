@@ -180,14 +180,6 @@ function openMenu(btn: HTMLElement): void {
     box.appendChild(item);
   }
 
-  const note = document.createElement('div');
-  note.className = 'lang-menu-note';
-  note.textContent = t(
-    'shell.region.note',
-    undefined,
-    '단위, 공휴일, 서류 규격, 도구 순서가 이 나라 기준으로 바뀝니다.'
-  );
-  box.appendChild(note);
 
   document.body.appendChild(box);
   const r = btn.getBoundingClientRect();

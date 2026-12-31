@@ -6,7 +6,6 @@
   "papermap.legend": "큰 것 = 많이 인용된 것(이 분야의 바닥), 왼쪽 = 옛 논문",
   "papermap.cited": "인용 {n}",
   "papermap.map.title": "{n}편 위에 서 있습니다",
-  "papermap.status.idle": "논문을 찾아 보세요",
   "papermap.status.searching": "찾는 중...",
   "papermap.status.hits": "{n}편 찾았습니다. 하나를 고르세요",
   "papermap.status.none": "못 찾았습니다",

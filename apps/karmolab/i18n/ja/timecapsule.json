@@ -15,7 +15,6 @@
   "timecapsule.btn.seal": "鍵をかける",
   "timecapsule.btn.copy": "リンクをコピー",
   "timecapsule.status.opening": "鍵のかかった手紙を開いています...",
-  "timecapsule.status.idle": "手紙を書いて開く日時を選ぶと、その前は誰も開けないリンクができます。",
   "timecapsule.note": "鍵は<b>公開ランダムネス・ビーコン</b>がその日に出す値だけで合います。書いた人も、受け取った人も、このサイトもそれより前には開けません。パソコンの時計を変えても開きません。その代わり、その公開ビーコンが動き続けている必要があります。",
   "timecapsule.err.empty": "手紙を書いてください。",
   "timecapsule.err.tooSoon": "開く時刻は今より1分以上あとにしてください。",

@@ -405,7 +405,6 @@ import { t } from '../../lib/i18n';
             title: t('widgets.tierlist.title', undefined, "카드 라벨, 뱃지 (이름, 색)"),
             wide: true,
             bodyHtml: `
-                <p class="tl-tier-hint">${t('tierlist.labelHint', { path: `<strong>${esc(t('tierlist.t93'))}</strong>` })}</p>
                 <div id="tl-ul-manager-body" class="tl-ul-manager-body"></div>
                 <button type="button" class="btn btn-outline" id="tl-ul-add">${esc(t('tierlist.btn.tluladd'))}</button>
                 <div class="tl-dialog-actions">

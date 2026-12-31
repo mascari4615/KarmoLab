@@ -83,7 +83,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         <button class="btn btn-ghost" id="cspCopy" style="margin-top:var(--space-sm);">${esc(t('csp.btn.copy'))}</button>
       </div>
 
-      <div class="tool-status" id="cspStatus">${esc(t('csp.status.idle'))}</div>
+      <div class="tool-status" id="cspStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -105,7 +105,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       if (text.trim() === '') {
         $<HTMLElement>('#cspDirs').innerHTML = '';
         $<HTMLElement>('#cspFindings').innerHTML = '';
-        status.textContent = t('csp.status.idle');
+        status.textContent = '';
         return;
       }
       /* 헤더 뭉치로 왔나, CSP 한 줄만 왔나. 둘 다 받는다(사람은 아무거나 붙여넣는다). */

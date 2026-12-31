@@ -1,7 +1,7 @@
 {
   "photomap.mdd": "Let me show where and when these were taken.",
   "photomap.tab": "Places",
-  "photomap.label.files": "Several photos (they never leave your browser)",
+  "photomap.label.files": "Several photos",
   "photomap.label.near": "How close counts as one place",
   "photomap.label.places": "Places",
   "photomap.label.days": "Days",
@@ -9,7 +9,6 @@
   "photomap.shots": "{n} photos",
   "photomap.undated": "{n} photos without a date",
   "photomap.span": "about {km} km across",
-  "photomap.status.idle": "Pick several photos",
   "photomap.status.reading": "Reading {n} photos...",
   "photomap.status.ok": "{n} photos, {places} places, {without} without a position",
   "photomap.status.noneWithGps": "None of the {n} photos carry a position (location was off in the camera, or it was already stripped)",

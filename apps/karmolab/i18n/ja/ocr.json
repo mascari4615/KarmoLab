@@ -12,7 +12,6 @@
   "ocr.route.pdfHasText": "文字入りの PDF なら、専用の道具のほうが正確です。",
   "ocr.route.goPdf2text": "PDF 文字取り出しへ",
   "ocr.route.unsupported": "この形式は扱えません。写真か PDF をください",
-  "ocr.status.idle": "写真を選んでください",
   "ocr.status.ready": "整えました。AI で読むを押してください",
   "ocr.status.pdf": "PDF は上の案内どおり専用の道具へ (スキャン PDF はページを画像で保存してください)",
   "ocr.status.badImage": "画像として読めませんでした",

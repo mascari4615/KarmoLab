@@ -21,7 +21,6 @@
   "printkit.weekday.fri": "金",
   "printkit.weekday.sat": "土",
   "printkit.status.idle": "どの紙が要るか選んでください",
-  "printkit.status.ok": "{w}×{h} mm で描きました",
   "printkit.status.making": "PDF を作成中...",
   "printkit.status.saved": "PDF で保存しました",
   "printkit.err.pdfLib": "PDF ライブラリを読み込めませんでした",

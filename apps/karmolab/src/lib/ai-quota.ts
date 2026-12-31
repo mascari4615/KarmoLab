@@ -503,7 +503,6 @@ export function buildQuota(
     `
     .myai-wrap { display: flex; flex-direction: column; gap: 14px; }
     .myai-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .myai-lede { margin: 0; color: var(--text-secondary); font-size: var(--font-size-sm); flex: 1 1 240px; }
     .myai-actions { display: flex; align-items: center; gap: 8px; }
     /* 남음 ⟷ 사용 = 같은 수치의 다른 표현. 새로고침 옆에 붙여 보기 묶음으로 읽히게. */
     .myai-modes { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-pill); overflow: hidden; }
@@ -613,9 +612,6 @@ export function buildQuota(
 
   const top = document.createElement('div');
   top.className = 'myai-top';
-  const lede = document.createElement('p');
-  lede.className = 'myai-lede';
-  lede.textContent = t('my-ai.t01', undefined, '구독별 남은 양. 실시간으로 물어보고, 막히면 마지막으로 그 도구를 썼을 때의 값을 보인다.');
 
   const actions = document.createElement('div');
   actions.className = 'myai-actions';
@@ -670,7 +666,7 @@ export function buildQuota(
     top.append(updated, actions);
     wrap.append(top, cards);
   } else {
-    top.append(lede, actions);
+  top.append(actions);
     wrap.append(top, cards, updated);
   }
 

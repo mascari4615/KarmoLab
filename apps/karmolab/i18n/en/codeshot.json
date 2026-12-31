@@ -10,7 +10,6 @@
   "codeshot.btn.save": "Save PNG",
   "codeshot.btn.copy": "Copy to clipboard",
   "codeshot.status.idle": "Paste code and it draws right away",
-  "codeshot.status.ready": "Done",
   "codeshot.status.saved": "Saved",
   "codeshot.status.copied": "Copied to clipboard",
   "codeshot.status.noclip": "This browser blocks image copy. Use Save",

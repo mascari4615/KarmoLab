@@ -282,7 +282,7 @@ import { checkPassword, verdict } from '../../lib/pwned';
             stats.innerHTML =
               statCell(t('passgen.stat.strength'), s.label, true) + statCell(t('passgen.stat.holdsFor'), s.time) + statCell(t('passgen.stat.charKinds'), t('passgen.stat.charKindsValue', { n: pool.length }));
             $<HTMLElement>('#pgLenVal').textContent = t('passgen.label.lengthValue', { n: len });
-            say(t('passgen.status.made'), 'ok');
+            say('');
             Toolbox.trackUse?.('make');
           }
 

@@ -122,6 +122,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         .user-acct-label { flex:0 0 110px; font-size:var(--font-size-xs); color:var(--text-secondary); font-weight:600; }
         .user-acct-value { font-size:var(--font-size-xs); color:var(--text-primary); }
         .user-acct-row input { flex:1 1 160px; min-width:0; }
+        .user-acct-hint:empty { display:none; }
         .user-acct-hint { flex:1 1 100%; font-size:var(--font-size-3xs); color:var(--text-tertiary); line-height:1.55; }
         .user-acct-codes { flex:1 1 100%; margin-top:8px; }
         .user-acct-codelist { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));
@@ -427,8 +428,7 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
                 slot.innerHTML = `
                     <div class="user-account-card">
                         <div class="user-account-text">
-                            <strong>${esc(t('user.t06'))}</strong>
-                            <span>${esc(t('user.t07'))}</span>
+                            <strong title="${esc(t('user.t07'))}">${esc(t('user.t06'))}</strong>
                         </div>
                         <button type="button" class="user-account-btn" id="userSignInBtn">${esc(t('user.btn.userSignInBtn'))}</button>
                     </div>`;
@@ -474,11 +474,10 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
         box.className = 'user-acct';
         box.innerHTML = `
             <form class="user-acct-row" data-name-form>
-                <label class="user-acct-label" for="userDisplayName">${esc(t('user.aria.userDisplayName'))}</label>
+                <label class="user-acct-label" for="userDisplayName" title="${esc(t('user.t10'))}">${esc(t('user.aria.userDisplayName'))}</label>
                 <input id="userDisplayName" type="text" maxlength="24" value="${escapeHtml(displayName)}"
                     data-name-input aria-label="${esc(t('user.aria.userDisplayName'))}">
                 <button type="submit" class="user-account-btn user-account-btn-quiet">${esc(t('user.t09'))}</button>
-                <span class="user-acct-hint">${esc(t('user.t10'))}</span>
             </form>
             <div class="user-acct-row">
                 <span class="user-acct-label">${esc(t('user.t11'))}</span>
@@ -486,65 +485,54 @@ import { appPath, appQuery, appUrl, profilePath } from '../lib/site-base';
                 <button type="button" class="user-account-btn user-account-btn-quiet" data-revoke>${esc(t('user.t13'))}</button>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t14'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t16'))}">${esc(t('user.t14'))}</span>
                 <div class="fp-events" data-events>${esc(t('user.t15'))}</div>
-                <span class="user-acct-hint">${esc(t('user.t16'))}</span>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t17'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t19'))}">${esc(t('user.t17'))}</span>
                 <a class="user-account-btn user-account-btn-quiet" href="${base}/kl/me/export" download>${esc(t('user.t18'))}</a>
-                <span class="user-acct-hint">${esc(t('user.t19'))}</span>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t20'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t22'))} ${esc(t('user.t23'))} ${esc(t('user.t24'))}">${esc(t('user.t20'))}</span>
                 <span class="user-acct-value" data-recovery-left>${esc(t('user.t12'))}</span>
                 <button type="button" class="user-account-btn user-account-btn-quiet" data-recovery-new>${esc(t('user.t21'))}</button>
-                <span class="user-acct-hint">${esc(t('user.t22'))}
-                    <b>${esc(t('user.t23'))}</b> ${esc(t('user.t24'))}</span>
                 <div class="user-acct-codes" data-recovery-out hidden></div>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t25'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t27'))}">${esc(t('user.t25'))}</span>
                 <span class="user-acct-value" data-link-out>. </span>
                 <button type="button" class="user-account-btn user-account-btn-quiet" data-link-new>${esc(t('user.t26'))}</button>
-                <span class="user-acct-hint">${esc(t('user.t27'))}</span>
             </div>
             <form class="user-acct-row" data-card-form>
-                <label class="user-acct-label" for="userBio">${esc(t('user.aria.userBio'))}</label>
+                <label class="user-acct-label" for="userBio" title="${esc(t('user.t29'))}">${esc(t('user.aria.userBio'))}</label>
                 <input id="userBio" type="text" maxlength="80" data-bio aria-label="${esc(t('user.aria.userBio'))}" placeholder="${esc(t('user.ph.userBio'))}">
                 <button type="submit" class="user-account-btn user-account-btn-quiet">${esc(t('user.t28'))}</button>
-                <span class="user-acct-hint">${esc(t('user.t29'))}</span>
             </form>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t30'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t32'))}">${esc(t('user.t30'))}</span>
                 <div class="fp-pins" data-pins>${esc(t('user.t31'))}</div>
-                <span class="user-acct-hint">${esc(t('user.t32'))}</span>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t33'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t34'))}">${esc(t('user.t33'))}</span>
                 <div class="fp-vis" data-notify>${esc(t('user.t31'))}</div>
-                <span class="user-acct-hint">${esc(t('user.t34'))}</span>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t35'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t37'))}">${esc(t('user.t35'))}</span>
                 <div class="fp-sessions" data-passkeys>${esc(t('user.t15'))}</div>
                 <button type="button" class="user-account-btn user-account-btn-quiet" data-passkey-add>${esc(t('user.t36'))}</button>
-                <span class="user-acct-hint">${esc(t('user.t37'))}</span>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t38'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t40'))}">${esc(t('user.t38'))}</span>
                 <label class="fp-vis-item"><input type="checkbox" data-weekly> ${esc(t('user.t39'))}</label>
-                <span class="user-acct-hint" data-weekly-hint>${esc(t('user.t40'))}</span>
+                <span class="user-acct-hint" data-weekly-hint></span>
             </div>
             <div class="user-acct-row">
-                <span class="user-acct-label">${esc(t('user.t41'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t42'))}">${esc(t('user.t41'))}</span>
                 <div class="fp-blocked" data-blocked>${esc(t('user.t15'))}</div>
-                <span class="user-acct-hint">${esc(t('user.t42'))}</span>
             </div>
             <div class="user-acct-row" data-visibility-row>
-                <span class="user-acct-label">${esc(t('user.t43'))}</span>
+                <span class="user-acct-label" title="${esc(t('user.t44'))}">${esc(t('user.t43'))}</span>
                 <div class="fp-vis" data-visibility>${esc(t('user.t31'))}</div>
-                <span class="user-acct-hint">${esc(t('user.t44'))}</span>
             </div>
             <div class="user-acct-row user-acct-danger">
                 <span class="user-acct-label">${esc(t('user.t45'))}</span>

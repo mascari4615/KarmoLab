@@ -9,7 +9,6 @@
   "pdfredact.label.drag": "隠す場所をドラッグしてください。ページを移動しながらでも大丈夫です",
   "pdfredact.btn.save": "隠した PDF をダウンロード",
   "pdfredact.btn.undo": "直前を取り消す",
-  "pdfredact.status.idle": "ファイルはブラウザの中だけで扱われます。どこにも送りません。",
   "pdfredact.stat.total": "隠した箇所",
   "pdfredact.stat.onPage": "このページ",
   "pdfredact.stat.pages": "ページ数",

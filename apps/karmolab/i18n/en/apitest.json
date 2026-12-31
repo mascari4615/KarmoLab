@@ -11,7 +11,6 @@
   "apitest.btn.mock": "Build mock responses",
   "apitest.copy.curl": "curl command copied",
   "apitest.copy.mock": "Mock response table copied",
-  "apitest.status.idle": "Paste an OpenAPI document",
   "apitest.status.ok": "{title}, {n} operations",
   "apitest.status.bad": "Could not read it. {msg}",
   "apitest.status.sending": "Sending...",

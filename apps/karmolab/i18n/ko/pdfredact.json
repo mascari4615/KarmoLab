@@ -9,7 +9,6 @@
   "pdfredact.label.drag": "가릴 곳을 드래그하세요. 페이지를 넘겨 가며 해도 됩니다",
   "pdfredact.btn.save": "가린 PDF 받기",
   "pdfredact.btn.undo": "방금 것 취소",
-  "pdfredact.status.idle": "파일은 브라우저 안에서만 다뤄집니다. 어디에도 올리지 않습니다.",
   "pdfredact.stat.total": "가린 곳",
   "pdfredact.stat.onPage": "이 페이지",
   "pdfredact.stat.pages": "쪽수",

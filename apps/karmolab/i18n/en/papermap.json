@@ -6,7 +6,6 @@
   "papermap.legend": "Bigger = more cited (the ground of the field), Left = older",
   "papermap.cited": "{n} citations",
   "papermap.map.title": "Standing on {n} papers",
-  "papermap.status.idle": "Search for a paper",
   "papermap.status.searching": "Searching...",
   "papermap.status.hits": "Found {n}. Pick one",
   "papermap.status.none": "Nothing found",

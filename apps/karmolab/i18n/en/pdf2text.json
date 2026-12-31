@@ -8,7 +8,6 @@
   "pdf2text.btn.copy": "Copy",
   "pdf2text.btn.save": "Save as txt",
   "pdf2text.ph.out": "The extracted text shows up here",
-  "pdf2text.status.idle": "The file stays in your browser. The document is never uploaded.",
   "pdf2text.say.loadingLib": "Loading the PDF engine...",
   "pdf2text.err.lib": "Could not load the PDF engine",
   "pdf2text.say.opening": "Opening {name}...",

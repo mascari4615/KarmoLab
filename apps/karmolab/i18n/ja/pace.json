@@ -17,6 +17,5 @@
   "pace.unit.km": "km",
   "pace.unit.mile": "マイル",
   "pace.time.hms": "{h}時間{m}分{s}秒",
-  "pace.time.ms": "{m}分{s}秒",
-  "pace.status.note": "ペースは60進法、速度は10進法なので手で換算すると間違えやすいです。"
+  "pace.time.ms": "{m}分{s}秒"
 }

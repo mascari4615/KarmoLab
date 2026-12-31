@@ -61,7 +61,7 @@ import { markLive } from './shared/say';
   function draw(container: HTMLElement): void {
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label" for="jwIn">${esc(t('jwt.label.input'))}</label>
+              <label class="field-label" for="jwIn" title="${esc(t('jwt.status.plain'))}">${esc(t('jwt.label.input'))}</label>
               <textarea id="jwIn" rows="4" spellcheck="false" placeholder="${esc(t('jwt.ph.input'))}"></textarea>
             </div>
 
@@ -80,7 +80,7 @@ import { markLive } from './shared/say';
               <textarea id="jwRaw" aria-label="${esc(t('jwt.aria.raw'))}" rows="8" spellcheck="false" readonly></textarea>
             </div>
 
-            <div class="tool-status" id="jwStatus">${esc(t('jwt.status.plain'))}</div>
+            <div class="tool-status" id="jwStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -130,7 +130,7 @@ import { markLive } from './shared/say';
             const wraps = ['#jwHeadWrap', '#jwBodyWrap', '#jwRawWrap'];
             if (!raw) {
               wraps.forEach((s) => ($<HTMLElement>(s).style.display = 'none'));
-              status.textContent = t('jwt.status.plain');
+              status.textContent = '';
               status.className = 'tool-status';
               return;
             }

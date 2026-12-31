@@ -34,7 +34,5 @@
   "icsmake.row.dateAllDay": "{date}（終日）",
   "icsmake.row.localTime": "{tz} 基準",
   "icsmake.row.inFile": "ファイルに書かれる値",
-  "icsmake.row.inFileNote": "{stamp}。世界標準時なので、どの国で開いても同じ時刻です",
-  "icsmake.status.ready": "ダウンロードしてカレンダーに入れるか、お知らせに添付してください。",
   "icsmake.status.saved": "ダウンロードしました。開いて予定に入れるか、そのまま添付してください。"
 }

@@ -45,7 +45,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
         <div>
-          <label class="field-label" for="psBasis">${esc(t('payslip.label.basis'))}</label>
+          <label class="field-label" for="psBasis" title="${esc(t('payslip.note.estimate', { year: YEAR }))}">${esc(t('payslip.label.basis'))}</label>
           <select id="psBasis" name="basis" aria-label="${esc(t('payslip.label.basis'))}">
             <option value="yearly">${esc(t('payslip.basis.yearly'))}</option>
             <option value="monthly">${esc(t('payslip.basis.monthly'))}</option>
@@ -80,7 +80,6 @@ import { t, loadNamespace } from '../../lib/i18n';
         </div>
       </div>
       <div class="tool-status" id="psStatus">${esc(t('payslip.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('payslip.note.estimate', { year: YEAR }))}</p>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -131,7 +130,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         row('grossYear', slip.gross * 12),
         row('rateKept', Math.round((slip.net / slip.gross) * 1000) / 10)
       ].join('');
-      status.textContent = t('payslip.status.ok', { year: slip.year });
+      status.textContent = '';
     }
 
     container.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', render));

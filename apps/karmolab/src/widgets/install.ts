@@ -135,14 +135,6 @@ import { currentWorkFolder, guessWorkFolder, pickWorkFolder, savedWorkFolder, se
     const root = document.createElement('div');
     root.className = 'install-root';
 
-    const intro = document.createElement('p');
-    intro.className = 'install-intro';
-    intro.textContent = t(
-      'install.intro',
-      undefined,
-      'KarmoLab 에 붙는 부품. 굽는 것은 이 컴퓨터에서 도는 일이라 데스크톱 앱에서만 보인다.'
-    );
-    root.appendChild(intro);
 
     const list = document.createElement('div');
     list.className = 'install-list';

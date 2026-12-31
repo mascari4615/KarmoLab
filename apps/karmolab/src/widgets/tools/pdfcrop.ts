@@ -103,7 +103,7 @@ import { spec as pdfCropCoreSpec } from '../../core/pdfcrop';
               <button class="btn btn-primary" id="pcRun" disabled>${esc(t('pdfcrop.btn.run'))}</button>
             </div>
 
-            <div class="tool-status" id="pcStatus">${esc(t('pdfcrop.status.idle'))}</div>
+            <div class="tool-status" id="pcStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

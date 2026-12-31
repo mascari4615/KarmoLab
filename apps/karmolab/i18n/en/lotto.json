@@ -35,7 +35,6 @@
   "lotto.warn.parity": "No combination met the odd/even rule, so some games were drawn without it.",
   "lotto.copy.done": "Numbers copied",
   "lotto.value.game": "game {n}",
-  "lotto.say.done": "{n} games drawn, click anywhere while they land to skip the animation.",
   "lotto.rank.1": "1st",
   "lotto.rank.2": "2nd",
   "lotto.rank.3": "3rd",

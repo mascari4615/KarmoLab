@@ -45,11 +45,11 @@ import { inRegion } from '../../lib/region';
 
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label">${esc(t('birth.label.date'))}</label>
+              <label class="field-label" title="${esc(t('birth.status.idle'))}">${esc(t('birth.label.date'))}</label>
               <input type="date" id="biDate" aria-label="${esc(t('birth.label.date'))}">
             </div>
             <div class="tool-list" id="biOut"></div>
-            <div class="tool-status" id="biStatus">${esc(t('birth.status.idle'))}</div>
+            <div class="tool-status" id="biStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

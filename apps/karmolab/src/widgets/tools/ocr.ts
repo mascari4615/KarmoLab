@@ -52,7 +52,7 @@ import { toolPage } from '../../lib/site-base';
     container.innerHTML = `
       <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px;">
         <div>
-          <label class="field-label" for="ocFile">${esc(t('ocr.label.file'))}</label>
+          <label class="field-label" for="ocFile" title="${esc(t('ocr.note.limits'))}">${esc(t('ocr.label.file'))}</label>
           <input type="file" id="ocFile" name="file" accept="image/*,application/pdf" aria-label="${esc(t('ocr.label.file'))}">
         </div>
         <div>
@@ -83,8 +83,7 @@ import { toolPage } from '../../lib/site-base';
           <button class="btn btn-ghost" id="ocCopy" style="margin-top:var(--space-sm);">${esc(t('ocr.btn.copy'))}</button>
         </div>
       </div>
-      <div class="tool-status" id="ocStatus">${esc(t('ocr.status.idle'))}</div>
-      <p class="tool-hint">${esc(t('ocr.note.limits'))}</p>
+      <div class="tool-status" id="ocStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

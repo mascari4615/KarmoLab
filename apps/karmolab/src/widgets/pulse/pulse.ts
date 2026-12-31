@@ -126,8 +126,7 @@ import { t, loadNamespace } from '../../lib/i18n';
           container.innerHTML = `
             <div class="pl-wrap">
               <div class="pl-head">
-                <h2>${esc(t('pulse.t01'))}</h2>
-                <div class="pl-tag">${esc(t('pulse.t02'))}</div>
+                <h2 title="${esc(t('pulse.t02'))}">${esc(t('pulse.t01'))}</h2>
                 <button class="pl-chip" id="plSound" type="button">${esc(t('pulse.btn.plSound'))}</button>
                 <div class="pl-now" id="plNow"></div>
               </div>

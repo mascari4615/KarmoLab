@@ -6,7 +6,6 @@
   "papermap.legend": "大きい = よく引用された（分野の土台）,  左 = 古い論文",
   "papermap.cited": "引用 {n}",
   "papermap.map.title": "{n}編の上に立っています",
-  "papermap.status.idle": "論文を探してみてください",
   "papermap.status.searching": "探しています...",
   "papermap.status.hits": "{n}編見つかりました。一つ選んでください",
   "papermap.status.none": "見つかりませんでした",

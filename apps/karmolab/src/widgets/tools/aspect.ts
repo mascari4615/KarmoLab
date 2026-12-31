@@ -75,7 +75,7 @@ import { markLive } from './shared/say';
               <div class="tool-chips" id="asPresets"></div>
             </div>
 
-            <div class="tool-status" id="asStatus">${esc(t('aspect.status.idle'))}</div>
+            <div class="tool-status" id="asStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -135,7 +135,7 @@ import { markLive } from './shared/say';
               );
             }
             out.innerHTML = rows.join('');
-            status.textContent = outW> 0 && outH> 0 ? t('aspect.say.kept') : t('aspect.status.idle');
+            status.textContent = outW> 0 && outH> 0 ? t('aspect.say.kept') : '';
             status.className = 'tool-status' + (outW> 0 && outH> 0 ? ' ok' : '');
           }
 

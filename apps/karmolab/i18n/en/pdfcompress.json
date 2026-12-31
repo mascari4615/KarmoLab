@@ -7,7 +7,6 @@
   "pdfcompress.btn.save": "Download",
   "pdfcompress.shot.caption": "First-page preview. The whole file is built at this quality",
   "pdfcompress.shot.alt": "First-page preview",
-  "pdfcompress.status.idle": "Files are handled inside your browser only. The document is never uploaded.",
   "pdfcompress.scale.low": "Low (for screens)",
   "pdfcompress.scale.mid": "Medium",
   "pdfcompress.scale.high": "High (for print)",

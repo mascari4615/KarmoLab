@@ -61,7 +61,7 @@ import { t, loadNamespace } from '../../lib/i18n';
               <button class="btn btn-ghost btn-sm" id="tcCopy" style="margin-top:var(--space-sm);">${esc(t('tableconv.btn.copy'))}</button>
             </div>
 
-            <div class="tool-status" id="tcStatus">${esc(t('tableconv.status.idle'))}</div>
+            <div class="tool-status" id="tcStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -79,7 +79,7 @@ import { t, loadNamespace } from '../../lib/i18n';
             if (!rows.length) {
               out.value = '';
               stats.innerHTML = '';
-              say(t('tableconv.status.idle'));
+              say('');
               return;
             }
             const to = $<HTMLSelectElement>('#tcTo').value;

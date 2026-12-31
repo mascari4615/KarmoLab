@@ -18,6 +18,5 @@
   "uuidgen.opt.symbols": "パスワードに記号を入れる",
   "uuidgen.btn.gen": "生成",
   "uuidgen.btn.copy": "全部コピー",
-  "uuidgen.status.idle": "すべてブラウザの暗号学的乱数（crypto.getRandomValues）で作られ、サーバーには送りません。",
   "uuidgen.copy.done": "{n}個をコピーしました"
 }

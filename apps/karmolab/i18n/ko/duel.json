@@ -24,7 +24,6 @@
   "duel.btn.ghost": "유령과",
   "duel.btn.again": "한 판 더",
   "duel.btn.copy": "링크 복사",
-  "duel.status.idle": "링크를 만들어 상대에게 보내세요. 상대가 열면 바로 시작합니다.",
   "duel.status.waiting": "상대를 기다리는 중... 링크를 보내세요.",
   "duel.status.joining": "방에 붙는 중...",
   "duel.status.metGuest": "붙었다! 곧 시작합니다.",

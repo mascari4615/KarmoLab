@@ -195,7 +195,7 @@ import { markLive } from './shared/say';
                   </div>
                   <div id="jfTree" class="jt-tree" aria-label="JSON 트리"></div>
                 </div>
-                <div id="jfStatus" class="tool-status">${esc(t('jsonfmt.status.idle'))}</div>
+                <div id="jfStatus" class="tool-status"></div>
                 <div id="jfRepair" class="jf-repair" style="display:none;"></div>
               </div>
             </div>

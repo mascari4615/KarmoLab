@@ -13,7 +13,6 @@
   "sshkey.problem.typeMismatch": "⚠ 行に書かれた種類と中身が違います (行が混ざっています)",
   "sshkey.problem.noKey": "⚠ 鍵がありません",
   "sshkey.problem.noType": "⚠ 種類が見つかりません",
-  "sshkey.status.idle": "authorized_keys を貼ってください",
   "sshkey.status.ok": "{n} 行, 指紋まで出しました",
   "sshkey.status.some": "{n} 行のうち {bad} 行がおかしいです",
   "sshkey.status.converted": "OpenSSH 行に変換しました",

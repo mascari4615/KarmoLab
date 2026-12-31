@@ -11,7 +11,6 @@
   "apitest.btn.mock": "モック応答を作る",
   "apitest.copy.curl": "curl コマンドをコピーしました",
   "apitest.copy.mock": "モック応答の表をコピーしました",
-  "apitest.status.idle": "OpenAPI ドキュメントを貼ってください",
   "apitest.status.ok": "{title}, 操作 {n} 件",
   "apitest.status.bad": "読めませんでした。{msg}",
   "apitest.status.sending": "送信中...",

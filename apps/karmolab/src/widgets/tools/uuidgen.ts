@@ -64,7 +64,7 @@ import { t, loadNamespace } from '../../lib/i18n';
               <button class="btn btn-ghost" id="uuCopy">${esc(t('uuidgen.btn.copy'))}</button>
             </div>
             <textarea id="uuOut" aria-label="${esc(t('uuidgen.aria.out'))}" class="mono-input" readonly style="min-height:240px;"></textarea>
-            <div class="tool-status">${esc(t('uuidgen.status.idle'))}</div>
+            <div class="tool-status"></div>
           `;
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
           const kind = $<HTMLSelectElement>('#uuKind');

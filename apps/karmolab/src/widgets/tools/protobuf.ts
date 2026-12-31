@@ -56,7 +56,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       <div id="pbOut" class="tool-list"></div>
       <div class="tool-sublabel">${esc(t('protobuf.label.json'))}</div>
       <textarea id="pbJson" name="json" aria-label="${esc(t('protobuf.label.json'))}" class="mono-input" style="min-height:120px;"></textarea>
-      <div class="tool-status" id="pbStatus">${esc(t('protobuf.status.idle'))}</div>
+      <div class="tool-status" id="pbStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -102,7 +102,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       syncMessages();
       if (data.value.trim() === '') {
         $<HTMLElement>('#pbOut').innerHTML = '';
-        status.textContent = t('protobuf.status.idle');
+        status.textContent = '';
         return;
       }
       try {

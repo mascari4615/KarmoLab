@@ -843,15 +843,9 @@ const esc = (v: unknown): string =>
                             <option value="aiStudio">${esc(t('imagegen.opt.aiStudio'))}</option>
                             <option value="vertex">Vertex AI</option>
                         </select>
-                        <div style="font-size:var(--font-size-2xs);color:var(--text-tertiary);margin-top:6px;line-height:1.4;">
-                            ${esc(t('imagegen.t17'))} <code>generateContent</code>${esc(t('imagegen.t18'))} <code>predict</code>${esc(t('imagegen.t19'))}
-                        </div>
                     </div>
                     <div class="field-group" id="igVertexImagenGroup" style="display:none">
                         <label class="field-label" for="igAspectRatio">☁️ Vertex Imagen (GCP)</label>
-                        <p style="font-size:var(--font-size-2xs);color:var(--text-tertiary);margin:0 0 8px 0;line-height:1.4;">
-                            <code>projects/.../locations/.../publishers/google/models/...:predict</code> ${esc(t('imagegen.t20'))} <code>PROJECT_ID</code>, <code>LOCATION</code>)
-                        </p>
                         <div style="display:flex;flex-direction:column;gap:8px;">
                             <div>
                                 <label class="field-label" for="igVertexProjectId" style="font-size:var(--font-size-xs);">${esc(t('imagegen.label.igVertexProjectId'))}</label>

@@ -9,7 +9,6 @@
   "pdfcrop.opt.same": "모든 장 같은 크기로 (권장)",
   "pdfcrop.label.preview": "첫 장 미리보기. 빨간 선 안쪽만 남습니다",
   "pdfcrop.btn.run": "잘라서 받기",
-  "pdfcrop.status.idle": "파일은 브라우저 안에서만 다뤄집니다. 어디에도 올리지 않습니다.",
   "pdfcrop.say.scanning": "여백을 살펴보는 중... {i} / {n}",
   "pdfcrop.stat.saved": "줄어드는 넓이",
   "pdfcrop.stat.pages": "쪽수",

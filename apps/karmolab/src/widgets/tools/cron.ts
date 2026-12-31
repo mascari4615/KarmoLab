@@ -105,7 +105,7 @@ import { markLive } from './shared/say';
 
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label">${esc(t('cron.label.expr'))}</label>
+              <label class="field-label" title="${esc(t('cron.status.idle'))}">${esc(t('cron.label.expr'))}</label>
               <input type="text" id="crIn" spellcheck="false" value="0 9 * * 1-5" placeholder="0 9 * * 1-5">
             </div>
 
@@ -122,7 +122,7 @@ import { markLive } from './shared/say';
 
             <div class="tool-display" id="crText">. </div>
             <div class="tool-list" id="crNext"></div>
-            <div class="tool-status" id="crStatus">${esc(t('cron.status.idle'))}</div>
+            <div class="tool-status" id="crStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -210,7 +210,7 @@ import { markLive } from './shared/say';
                   .join('')
               : t('cron.list.never');
 
-            status.textContent = t('cron.status.idle');
+            status.textContent = '';
             status.className = 'tool-status ok';
             Toolbox.trackUse?.('parse');
           }

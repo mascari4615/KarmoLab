@@ -1,5 +1,5 @@
 {
-  "tableconv.label.in": "Paste a table. Copying straight from a spreadsheet works",
+  "tableconv.label.in": "Paste a table",
   "tableconv.ph.in": "Copy a table from your spreadsheet and paste it here. CSV and Markdown tables work too.",
   "tableconv.label.to": "Convert to",
   "tableconv.opt.md": "Markdown table. GitHub, Notion",
@@ -9,7 +9,6 @@
   "tableconv.opt.align": "Line the columns up",
   "tableconv.label.out": "Result",
   "tableconv.btn.copy": "Copy",
-  "tableconv.status.idle": "Copy a table from your spreadsheet and paste it in as it is.",
   "tableconv.stat.kind": "Detected format",
   "tableconv.stat.rows": "Rows",
   "tableconv.stat.cols": "Columns",

@@ -13,8 +13,7 @@ export function renderGroupsPanel(ctx: PanelCtx): void {
   side.classList.remove('hidden');
   ctx.canvas()?.setSelectedNode(null);
   side.innerHTML = `
-    <h4>${esc(t('karmograph.groups.title'))}</h4>
-    <div class="km-hint">${esc(t('karmograph.groups.hint'))}</div>
+    <h4 title="${esc(t('karmograph.groups.hint'))}">${esc(t('karmograph.groups.title'))}</h4>
     <div class="km-field">
       ${
         ctx.spec().groups.length === 0

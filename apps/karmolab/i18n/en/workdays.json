@@ -20,7 +20,6 @@
   "workdays.error.endBeforeStart": "The end date comes before the start date.",
   "workdays.out.business": "{n} business days",
   "workdays.list.none": "No days were removed.",
-  "workdays.status.listed": "Every day off is listed below. Check it yourself.",
   "workdays.week.0": "Sun",
   "workdays.week.1": "Mon",
   "workdays.week.2": "Tue",

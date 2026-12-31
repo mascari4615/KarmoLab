@@ -146,7 +146,7 @@ import { statusLine } from './shared/say';
             say(
               mid === midP
                 ? t('gradient.say.same')
-                : t('gradient.say.diff', { mid, midP }),
+                : '',
               'ok'
             );
           }

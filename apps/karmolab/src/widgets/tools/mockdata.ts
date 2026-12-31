@@ -43,9 +43,8 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div class="tool-grid-2">
         <div>
-          <div class="tool-sublabel">${esc(t('mockdata.label.schema'))}</div>
+          <div class="tool-sublabel" title="${esc(t('mockdata.hint.types'))}">${esc(t('mockdata.label.schema'))}</div>
           <textarea id="mkSchema" name="schema" aria-label="${esc(t('mockdata.label.schema'))}" class="mono-input" style="min-height:220px;"></textarea>
-          <p style="font-size:var(--font-size-xs); color:var(--text-secondary); margin-top:6px;">${esc(t('mockdata.hint.types'))}</p>
         </div>
         <div>
           <div class="tool-sublabel">${esc(t('mockdata.label.out'))}</div>

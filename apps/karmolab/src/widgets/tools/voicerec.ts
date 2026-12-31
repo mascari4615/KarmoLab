@@ -75,7 +75,7 @@ import { intervalWhileVisible } from '../../lib/tick';
               <audio class="full" id="vrPreview" controls></audio>
             </div>
 
-            <div class="tool-status" id="vrStatus">${esc(t('voicerec.status.idle'))}</div>
+            <div class="tool-status" id="vrStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

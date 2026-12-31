@@ -67,8 +67,7 @@ export function renderSnaPanel(ctx: PanelCtx): void {
      눈으로는 그 경계가 안 보인다. Gephi, Kumu 가 파는 자리. */
   const clusters = findClusters(live.nodes.map((n) => n.id), live.edges);
   const cluHtml = !clustersWorthTelling(clusters) ? '' : `<div class="km-field">
-      <label>${esc(t('karmograph.clusters.head'))}</label>
-      <div class="km-hint">${esc(t('karmograph.clusters.hint'))}</div>
+      <label title="${esc(t('karmograph.clusters.hint'))}">${esc(t('karmograph.clusters.head'))}</label>
       <div class="km-clu-line">${esc(t('karmograph.clusters.line', {
         n: String(clusters.length),
         size: String(clusters[0].members.length),
@@ -78,8 +77,7 @@ export function renderSnaPanel(ctx: PanelCtx): void {
 
   const holes = fieldGaps(live.nodes);
   const holesHtml = holes.length === 0 ? '' : `<div class="km-field">
-      <label>${esc(t('karmograph.gapField.head'))}</label>
-      <div class="km-hint">${esc(t('karmograph.gapField.hint'))}</div>
+      <label title="${esc(t('karmograph.gapField.hint'))}">${esc(t('karmograph.gapField.head'))}</label>
       ${holes.map((h) => `<div class="km-gap-line">${esc(t(
         h.none ? 'karmograph.gapField.none' : 'karmograph.gapField.some',
         { field: h.field, kind: ctx.kindLabel(h.kind), total: String(h.total), missing: String(h.missing) },
@@ -98,8 +96,7 @@ export function renderSnaPanel(ctx: PanelCtx): void {
     ${list(t('karmograph.list.msg6'), t('karmograph.list.msg7'), topBy(sna.betweenness, 5), 1)}
     ${list(t('karmograph.list.msg8'), t('karmograph.list.msg9'), topBy(sna.closeness, 5), 3)}
     ${gaps.length === 0 ? '' : `<div class="km-field">
-      <label>${esc(t('karmograph.list.msg10'))}</label>
-      <div class="km-hint">${esc(t('karmograph.list.msg11'))}</div>
+      <label title="${esc(t('karmograph.list.msg11'))}">${esc(t('karmograph.list.msg10'))}</label>
       ${gaps.slice(0, 5).map((g0) => `<div class="km-link-row">
         <span class="km-link-name">${esc(nameOf(g0.a))} ↔ ${esc(nameOf(g0.b))}</span>
         <span class="km-group-count">${esc(t('karmograph.gap.shared', { n: String(g0.shared) }))}</span>

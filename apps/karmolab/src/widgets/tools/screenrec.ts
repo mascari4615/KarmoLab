@@ -61,7 +61,7 @@ import { startDisplayCapture, displayCaptureSupported, type CaptureHandle } from
               <video id="srPreview" controls playsinline style="width:100%; max-height:340px; background:#000; border-radius:var(--radius-lg);"></video>
             </div>
 
-            <div class="tool-status" id="srStatus">${esc(t('screenrec.status.idle'))}</div>
+            <div class="tool-status" id="srStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

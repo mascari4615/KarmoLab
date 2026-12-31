@@ -90,7 +90,7 @@ import { attachImage, encode } from './shared/image';
               </div>
             </div>
 
-            <div class="tool-status" id="pcStatus">${esc(t('pdfcompress.status.idle'))}</div>
+            <div class="tool-status" id="pcStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

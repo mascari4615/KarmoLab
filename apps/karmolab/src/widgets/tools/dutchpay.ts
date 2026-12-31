@@ -42,7 +42,7 @@ import { t, loadNamespace } from '../../lib/i18n';
     container.innerHTML = `
       <div class="tool-grid-2">
         <div>
-          <label class="field-label" for="dpPeople">${esc(t('dutchpay.label.people'))}</label>
+          <label class="field-label" for="dpPeople" title="${esc(t('dutchpay.hint.format'))}">${esc(t('dutchpay.label.people'))}</label>
           <input type="text" id="dpPeople" name="people" aria-label="${esc(t('dutchpay.label.people'))}" class="mono-input" value="윤, 링, 알리사">
         </div>
         <div>
@@ -52,7 +52,6 @@ import { t, loadNamespace } from '../../lib/i18n';
 알리사:9000:윤,링:택시</textarea>
         </div>
       </div>
-      <p class="tool-hint">${esc(t('dutchpay.hint.format'))}</p>
       <div class="tool-grid-2" style="margin-top:var(--space-sm);">
         <div>
           <div class="tool-sublabel">${esc(t('dutchpay.label.shares'))}</div>
@@ -67,7 +66,7 @@ import { t, loadNamespace } from '../../lib/i18n';
         <button class="btn btn-ghost" id="dpShare">${esc(t('dutchpay.btn.share'))}</button>
         <button class="btn btn-ghost" id="dpCopy">${esc(t('dutchpay.btn.copy'))}</button>
       </div>
-      <div class="tool-status" id="dpStatus">${esc(t('dutchpay.status.idle'))}</div>
+      <div class="tool-status" id="dpStatus"></div>
     `;
 
     const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -89,7 +88,7 @@ import { t, loadNamespace } from '../../lib/i18n';
       if (people.length === 0 || expenses.length === 0) {
         $<HTMLElement>('#dpShares').innerHTML = '';
         $<HTMLElement>('#dpTransfers').innerHTML = '';
-        status.textContent = t('dutchpay.status.idle');
+        status.textContent = '';
         return;
       }
       const shares = balances(people, expenses);

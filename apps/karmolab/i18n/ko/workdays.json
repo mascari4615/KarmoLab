@@ -20,7 +20,6 @@
   "workdays.error.endBeforeStart": "끝나는 날이 시작일보다 빠릅니다.",
   "workdays.out.business": "영업일 {n}일",
   "workdays.list.none": "뺀 날이 없습니다.",
-  "workdays.status.listed": "쉬는 날을 아래에 모두 적었습니다. 확인해 보세요.",
   "workdays.week.0": "일",
   "workdays.week.1": "월",
   "workdays.week.2": "화",

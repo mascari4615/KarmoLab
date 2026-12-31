@@ -232,8 +232,7 @@ import { profilePath, toolPage } from '../lib/site-base';
             .join('');
         return `
             <section class="plaza-section">
-                <h3>${esc(t('plaza.t06'))}</h3>
-                <p class="plaza-section-note">${esc(t('plaza.t07'))}</p>
+                <h3 title="${esc(t('plaza.t07'))}">${esc(t('plaza.t06'))}</h3>
                 <table class="plaza-leaders">
                     <thead><tr><th></th><th>${esc(t('plaza.t03'))}</th><th>${esc(t('plaza.t08'))}</th><th>${esc(t('plaza.t09'))}</th><th>${esc(t('plaza.t10'))}</th></tr></thead>
                     <tbody>${body}</tbody>
@@ -264,14 +263,14 @@ import { profilePath, toolPage } from '../lib/site-base';
     function renderVisits(visits: Visits | null): string {
         if (!visits || visits.total === 0) return '';
         const items = [
-            { value: visits.total, label: t('plaza.t44'), note: 'Total' },
-            { value: visits.today, label: t('plaza.t45'), note: 'Today' },
+            { value: visits.total, label: t('plaza.t44'), note: '' },
+            { value: visits.today, label: t('plaza.t45'), note: '' },
             { value: visits.peopleToday, label: t('plaza.t46'), note: t('plaza.t47') },
         ].filter((item) => item.value > 0);
         return `<div class="plaza-big">${items
             .map(
                 (i) =>
-                    `<div class="plaza-big-item"><strong>${num(i.value)}</strong><span>${escapeHtml(i.label)}</span><em>${escapeHtml(i.note)}</em></div>`,
+                    `<div class="plaza-big-item"><strong>${num(i.value)}</strong><span>${escapeHtml(i.label)}</span></div>`,
             )
             .join('')}</div>`;
     }
@@ -343,8 +342,7 @@ import { profilePath, toolPage } from '../lib/site-base';
         const sum = rows.reduce((total, row) => total + row.total, 0);
         return `
             <section class="plaza-section">
-                <h3>${esc(t('plaza.t13'))}</h3>
-                <p class="plaza-section-note">${esc(t('plaza.t14'))}</p>
+                <h3 title="${esc(t('plaza.t14'))}">${esc(t('plaza.t13'))}</h3>
                 <div class="plaza-rows">
                     ${rows
                         .map(
@@ -427,14 +425,14 @@ import { profilePath, toolPage } from '../lib/site-base';
     function renderToolSummary(pulse: Pulse): string {
         if (pulse.opensTotal === 0) return '';
         const items = [
-            { value: pulse.opensTotal, label: t('plaza.t52'), note: 'Total' },
-            { value: pulse.opensToday, label: t('plaza.t53'), note: 'Today' },
-            { value: pulse.toolsUsed, label: t('plaza.t54'), note: t('plaza.t55') },
+            { value: pulse.opensTotal, label: t('plaza.t52'), note: '' },
+            { value: pulse.opensToday, label: t('plaza.t53'), note: '' },
+            { value: pulse.toolsUsed, label: t('plaza.t54'), note: '' },
         ].filter((item) => item.value > 0);
         return `<div class="plaza-big">${items
             .map(
                 (i) =>
-                    `<div class="plaza-big-item"><strong>${num(i.value)}</strong><span>${escapeHtml(i.label)}</span><em>${escapeHtml(i.note)}</em></div>`,
+                    `<div class="plaza-big-item"><strong>${num(i.value)}</strong><span>${escapeHtml(i.label)}</span></div>`,
             )
             .join('')}</div>`;
     }
@@ -509,10 +507,9 @@ import { profilePath, toolPage } from '../lib/site-base';
                 <div class="plaza-open">
                     <h4>${esc(t('plaza.t23'))} <em>${esc(t('plaza.t24'))}</em> ${esc(t('plaza.t25'))}</h4>
                     <ul>
-                        <li><b>${esc(t('plaza.t26'))}</b> ${esc(t('plaza.t27'))}</li>
-                        <li><b>${esc(t('plaza.t28'))}</b> ${esc(t('plaza.t29'))}</li>
-                        <li><b>${esc(t('plaza.t30'))}</b> ${esc(t('plaza.t31'))}</li>
-                        <li>${esc(t('plaza.t32'))}</li>
+                        <li title="${esc(t('plaza.t27'))}"><b>${esc(t('plaza.t26'))}</b></li>
+                        <li title="${esc(t('plaza.t29'))}"><b>${esc(t('plaza.t28'))}</b></li>
+                        <li title="${esc(t('plaza.t31'))}"><b>${esc(t('plaza.t30'))}</b></li>
                     </ul>
                 </div>
             </section>`;
@@ -583,8 +580,7 @@ import { profilePath, toolPage } from '../lib/site-base';
 
         return `
         <section class="plaza-section">
-            <h3>${esc(t('plaza.t33'))}</h3>
-            <p class="plaza-section-note">${esc(t('plaza.t34'))}</p>
+            <h3 title="${esc(t('plaza.t34'))}">${esc(t('plaza.t33'))}</h3>
             ${playRows ? `<ul class="plaza-feed">${playRows}</ul>` : ''}
             ${packRows ? `<h4 class="plaza-sub">${esc(t('plaza.t35'))}</h4><ul class="plaza-feed">${packRows}</ul>` : ''}
         </section>`;
@@ -621,14 +617,14 @@ import { profilePath, toolPage } from '../lib/site-base';
             `<p class="plaza-lead">${esc(t('plaza.t36'))}</p>`,
             renderOnline(visits),
             renderFeed(feed),
-            visits ? `<section class="plaza-section"><h3>${esc(t('plaza.t37'))}</h3><p class="plaza-section-note">${esc(t('plaza.t38'))}</p>${renderVisits(visits)}</section>` : '',
+            visits ? `<section class="plaza-section"><h3 title="${esc(t('plaza.t38'))}">${esc(t('plaza.t37'))}</h3>${renderVisits(visits)}</section>` : '',
             renderSpark(visits),
             renderLeaders(leaders),
             renderSeason(season),
             renderRecap(recap),
             renderKinds(visits),
             stats.pulse.opensTotal > 0
-                ? `<section class="plaza-section"><h3>${esc(t('plaza.t39'))}</h3><p class="plaza-section-note">${esc(t('plaza.t40'))}</p>${renderToolSummary(stats.pulse)}</section>`
+                ? `<section class="plaza-section"><h3 title="${esc(t('plaza.t40'))}">${esc(t('plaza.t39'))}</h3>${renderToolSummary(stats.pulse)}</section>`
                 : '',
             hasTools
                 ? `<section class="plaza-section"><h3>${esc(t('plaza.t41'))}</h3><p class="plaza-section-note">${esc(t('plaza.t42'))}</p><div id="plazaTools"></div></section>`

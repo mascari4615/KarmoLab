@@ -79,7 +79,7 @@ import { openForRead, renderPage } from './shared/pdf';
             </div>
 
             <div class="p2-grid" id="p2Out"></div>
-            <div class="tool-status" id="p2Status">${esc(t('pdf2img.status.idle'))}</div>
+            <div class="tool-status" id="p2Status"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

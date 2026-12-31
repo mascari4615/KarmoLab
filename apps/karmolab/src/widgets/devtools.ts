@@ -331,11 +331,6 @@ import { t, loadNamespace } from '../lib/i18n';
     const root = document.createElement('div');
     root.className = 'devtools-root';
 
-    const intro = document.createElement('p');
-    intro.className = 'devtools-intro';
-    intro.textContent = t('devtools.t26');
-
-    root.appendChild(intro);
     buildReleaseSection(root);
     buildNotifySection(root);
     container.appendChild(root);

@@ -53,11 +53,9 @@ import { encode } from './shared/image';
   /** 그리기는 **말 묶음이 온 뒤**에. */
   function draw(container: HTMLElement): void {
           container.innerHTML = `
-            <div class="tool-section-end tool-status" id="prWarn">
-              ${esc(t('pdfredact.warn'))}
-            </div>
+            <div class="tool-section-end tool-status" id="prWarn"></div>
 
-            <div class="tool-drop" id="prDrop">
+            <div class="tool-drop" id="prDrop" title="${esc(t('pdfredact.warn'))}">
               <input type="file" id="prFile" accept="application/pdf,.pdf" hidden>
               <span>${esc(t('pdfredact.drop'))}</span>
             </div>
@@ -89,7 +87,7 @@ import { encode } from './shared/image';
               <button class="btn btn-ghost" id="prUndo" disabled>${esc(t('pdfredact.btn.undo'))}</button>
             </div>
 
-            <div class="tool-status" id="prStatus">${esc(t('pdfredact.status.idle'))}</div>
+            <div class="tool-status" id="prStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

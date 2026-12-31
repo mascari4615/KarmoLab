@@ -25,7 +25,6 @@
   "regextest.value.none": "(none)",
   "regextest.hint.text": "<span style=\"color:var(--text-tertiary);\">Type a test string</span>",
   "regextest.err.replace": "Replacement error: ",
-  "regextest.hint.replace": "<span style=\"color:var(--text-tertiary);\">Type a replacement and the result appears</span>",
   "regextest.label.replace": "Replacement (optional). $1 and $<name> work",
   "regextest.value.matches": "{n} matches",
   "regextest.value.noMatch": "No matches",

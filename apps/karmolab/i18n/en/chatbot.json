@@ -23,8 +23,6 @@
   "chatbot.t07": "Model",
   "chatbot.opt.studio": "Google AI Studio (profile API key)",
   "chatbot.opt.vertex": "Vertex AI (Cloud key + GCP project)",
-  "chatbot.t08": "Vertex uses the Vertex key, project ID and region from your settings (",
-  "chatbot.t09": "). Web search is Studio only.",
   "chatbot.t10": "Conversation options",
   "chatbot.t11": "Web search",
   "chatbot.t12": "Memory",

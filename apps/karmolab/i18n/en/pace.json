@@ -17,6 +17,5 @@
   "pace.unit.km": "km",
   "pace.unit.mile": "mile",
   "pace.time.hms": "{h}h {m}m {s}s",
-  "pace.time.ms": "{m}m {s}s",
-  "pace.status.note": "Pace is base-60 and speed is base-10, so converting by hand goes wrong easily."
+  "pace.time.ms": "{m}m {s}s"
 }

@@ -135,7 +135,7 @@ import { markLive } from './shared/say';
             ladder = makeLadder(names.length);
             revealed = [];
             draw();
-            status.textContent = t('ladder.say.ready', { n: names.length });
+            status.textContent = '';
             status.className = 'tool-status ok';
             Toolbox.trackUse?.('new');
           }

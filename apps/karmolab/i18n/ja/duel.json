@@ -24,7 +24,6 @@
   "duel.btn.ghost": "幽霊と",
   "duel.btn.again": "もう一回",
   "duel.btn.copy": "リンクをコピー",
-  "duel.status.idle": "リンクを作って相手に送ってください。相手が開いたらすぐ始まります。",
   "duel.status.waiting": "相手を待っています... リンクを送ってください。",
   "duel.status.joining": "部屋に入っています...",
   "duel.status.metGuest": "つながった！ もうすぐ始まります。",

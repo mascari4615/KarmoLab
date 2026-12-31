@@ -79,7 +79,7 @@ import { download } from './shared/image';
               <button class="btn btn-ghost" id="fsClear">${esc(t('filesplit.btn.clear'))}</button>
             </div>
 
-            <div class="tool-status" id="fsStatus">${esc(t('filesplit.status.idle'))}</div>
+            <div class="tool-status" id="fsStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
@@ -113,11 +113,7 @@ import { download } from './shared/image';
               next === 'split'
                 ? t('filesplit.drop.split')
                 : t('filesplit.drop.join');
-            say(
-              next === 'split'
-                ? t('filesplit.say.splitReady')
-                : t('filesplit.say.joinReady')
-            );
+            say('');
           }
 
           /**

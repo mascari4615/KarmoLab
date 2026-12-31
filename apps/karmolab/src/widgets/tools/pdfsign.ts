@@ -86,7 +86,7 @@ import { createPdf, download, loadPdfJs, loadPdfLib, openForEdit, openForRead, p
               </div>
             </div>
 
-            <div class="tool-status" id="psStatus">${esc(t('pdfsign.status.idle'))}</div>
+            <div class="tool-status" id="psStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

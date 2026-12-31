@@ -31,7 +31,7 @@ import { markLive } from './shared/say';
             <div class="field-group">
               <div class="tool-grid-2">
                 <div>
-                  <div class="tool-sublabel">${esc(t('cssunit.label.root'))}</div>
+                  <div class="tool-sublabel" title="${esc(t('cssunit.status.idle'))}">${esc(t('cssunit.label.root'))}</div>
                   <input type="number" id="cuRoot" aria-label="${esc(t('cssunit.aria.root'))}" value="16" step="1" min="1">
                 </div>
                 <div>
@@ -64,7 +64,7 @@ import { markLive } from './shared/say';
 
             <div class="tool-sublabel" style="margin:16px 0 6px;">${esc(t('cssunit.label.common'))}</div>
             <div class="tool-list" id="cuScale"></div>
-            <div class="tool-status" id="cuStatus">${esc(t('cssunit.status.idle'))}</div>
+            <div class="tool-status" id="cuStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

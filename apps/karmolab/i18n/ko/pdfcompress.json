@@ -7,7 +7,6 @@
   "pdfcompress.btn.save": "내려받기",
   "pdfcompress.shot.caption": "첫 쪽 미리보기. 이 화질로 전체가 만들어집니다",
   "pdfcompress.shot.alt": "첫 쪽 미리보기",
-  "pdfcompress.status.idle": "파일은 브라우저 안에서만 다뤄집니다. 문서를 올리지 않습니다.",
   "pdfcompress.scale.low": "낮음 (화면용)",
   "pdfcompress.scale.mid": "보통",
   "pdfcompress.scale.high": "높음 (인쇄용)",

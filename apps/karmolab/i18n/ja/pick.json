@@ -21,7 +21,6 @@
   "pick.value.nth": "{n}番目",
   "pick.value.no": "{n}番",
   "pick.value.teamOf": "{n}チーム（{size}人）",
-  "pick.say.picked": "{total}人のうち {n}人を選びました。",
   "pick.say.teamed": "{total}人を {n}チームに分けました（人数の差は最大1人）。",
   "pick.say.ordered": "{total}人の順番を決めました。"
 }

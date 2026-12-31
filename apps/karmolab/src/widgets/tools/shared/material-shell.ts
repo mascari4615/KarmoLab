@@ -96,13 +96,11 @@ export function materialShell(container: HTMLElement, o: MaterialShellOpts): voi
     <div class="pf-head" id="pfHead">
       ${
         o.intake === 'text'
-          ? `<div class="pf-paste" id="pfDrop">
+          ? `<div class="pf-paste" id="pfDrop" title="${esc(o.drop.hint)}">
                <textarea id="pfText" rows="${o.live ? 12 : 6}" spellcheck="false" placeholder="${esc(o.drop.title)}"></textarea>
-               <span class="pf-paste-hint">${esc(o.drop.hint)}</span>
              </div>`
-          : `<div class="pf-drop" id="pfDrop">
+          : `<div class="pf-drop" id="pfDrop" title="${esc(o.drop.hint)}">
                <strong>${esc(o.drop.title)}</strong>
-               <span>${esc(o.drop.hint)}</span>
        <input type="file" id="pfFile" accept="${esc(o.accept)}"${o.multiple ? ' multiple' : ''} hidden>
              </div>`
       }
@@ -499,7 +497,6 @@ function injectStyles(): void {
 .pf-paste{display:flex;flex-direction:column;gap:6px;}
 .pf-paste textarea{width:100%;min-height:110px;resize:vertical;font-family:inherit;
   padding:12px 14px;border-radius:var(--radius-xl);border:1px solid var(--border);background:transparent;}
-.pf-paste-hint{font-size:var(--font-size-2xs);opacity:.6;}
 .pf-drop span{font-size:var(--font-size-2xs);opacity:.6;}
 .pf-file[hidden]{display:none;}
 .pf-file{display:flex;align-items:center;gap:10px;flex-wrap:wrap;

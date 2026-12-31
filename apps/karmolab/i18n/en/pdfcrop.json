@@ -9,7 +9,6 @@
   "pdfcrop.opt.same": "Same size for every page (recommended)",
   "pdfcrop.label.preview": "First page preview. Only what is inside the red line stays",
   "pdfcrop.btn.run": "Crop and download",
-  "pdfcrop.status.idle": "The file stays in your browser. Nothing is uploaded anywhere.",
   "pdfcrop.say.scanning": "Measuring the margins... {i} / {n}",
   "pdfcrop.stat.saved": "Area removed",
   "pdfcrop.stat.pages": "Pages",

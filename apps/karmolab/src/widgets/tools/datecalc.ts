@@ -75,7 +75,7 @@ import { between, dday, midnight, parseDate, shift, toInput } from '../../core/d
           Mdd.linePreset('tool_run', { msg: t('datecalc.mdd') });
           container.innerHTML = `
             <div class="field-group">
-              <label class="field-label">${esc(t('datecalc.label.baseToday'))}</label>
+              <label class="field-label" title="${esc(t('datecalc.note.dday'))}">${esc(t('datecalc.label.baseToday'))}</label>
               <input type="date" id="ddBase" aria-label="${esc(t('datecalc.label.base'))}">
             </div>
             <div class="field-group">
@@ -95,7 +95,7 @@ import { between, dday, midnight, parseDate, shift, toInput } from '../../core/d
               <label class="field-label">${esc(t('datecalc.label.anniversaries'))}</label>
               <div class="tool-list" id="ddMarks"></div>
             </div>
-            <div class="tool-status" id="ddNote">${t('datecalc.note.dday')}</div>
+            <div class="tool-status" id="ddNote"></div>
           `;
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;
           const base = $<HTMLInputElement>('#ddBase');

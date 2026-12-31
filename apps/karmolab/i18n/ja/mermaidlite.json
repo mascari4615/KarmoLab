@@ -8,7 +8,6 @@
   "mermaidlite.btn.copy": "SVG をコピー",
   "mermaidlite.status.idle": "1行目に flowchart TD・graph LR・erDiagram のどれかを書いてください",
   "mermaidlite.status.unknown": "1行目は flowchart TD・graph LR・erDiagram のどれかです",
-  "mermaidlite.status.ok": "ノード {nodes} 個・つながり {edges} 個を描きました",
   "mermaidlite.status.savedSvg": "SVG で保存しました",
   "mermaidlite.status.savedPng": "PNG で保存しました",
   "mermaidlite.status.pngFail": "PNG にできませんでした。SVG で保存してください",

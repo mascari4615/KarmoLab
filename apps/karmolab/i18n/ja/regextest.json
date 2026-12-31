@@ -25,7 +25,6 @@
   "regextest.value.none": "（なし）",
   "regextest.hint.text": "<span style=\"color:var(--text-tertiary);\">テスト文字列を入れてください</span>",
   "regextest.err.replace": "置換の誤り: ",
-  "regextest.hint.replace": "<span style=\"color:var(--text-tertiary);\">置換文字列を入れると結果が出ます</span>",
   "regextest.label.replace": "置換（任意）。 $1、$<name> が使えます",
   "regextest.value.matches": "{n}件の一致",
   "regextest.value.noMatch": "一致なし",

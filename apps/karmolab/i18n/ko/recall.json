@@ -60,7 +60,6 @@
   "recall.tracks.tag": "갈래",
   "recall.tracks.head.first": "지금 붙잡을 갈래를 고른다.",
   "recall.tracks.head": "갈래 바꾸기",
-  "recall.tracks.sub": "고른 갈래에서만 낸다. 안 고른 것은 사라지지 않고, 켜면 밀린 것부터 그대로 나온다.",
   "recall.tracks.save": "이걸로",
   "recall.tracks.all": "전부",
   "recall.tracks.none": "비우기",

@@ -731,7 +731,7 @@ import { onAccountSettled } from '../lib/account-ready';
                 : `<p class="c-feed-empty">${esc(empty)}</p>`;
 
         host.innerHTML = `<div class="c-wrap">
-            <div class="c-head"><h2>${esc(t('community.t38'))}</h2><span>${esc(t('community.t39'))}</span></div>
+            <div class="c-head"><h2>${esc(t('community.t38'))}</h2></div>
             <form class="c-search c-search-all" data-search-all>
                 <input type="text" name="cSearchAll" data-q-all placeholder="${esc(t('community.t10'))}"
                     aria-label="${esc(t('community.t11'))}" value="${esc(param('q') ?? '')}">
@@ -986,19 +986,13 @@ import { onAccountSettled } from '../lib/account-ready';
                 placeholder="${isRequest ? t('community.t132') : t('community.t133')}" required>${esc(draft.text)}</textarea>
             <div class="c-preview md" data-preview hidden></div>
             <div class="c-imgbar">
-                <button type="button" class="c-fmt" data-img-pick>${esc(t('community.t47'))}</button>
-                <span class="c-write-hint">${esc(t('community.t48'))}</span>
+                <button type="button" class="c-fmt" data-img-pick title="${esc(t('community.t48'))}">${esc(t('community.t47'))}</button>
                 <input type="file" accept="image/*" data-img-input hidden>
             </div>
             <div class="c-write-foot">
                 <span class="c-write-hint">
                     <span data-count>0</span>/${data.maxLength}
                     ${nameLine(data)}
-                   , Ctrl+Enter 로 올리기
-                    <!-- 어디에 쓰는 것이 얼마나 남는지 (TASK-KL-161).
-                         채팅은 하루 뒤 사라지고 글은 남는다. 그 경계를 아무 데서도 안 알려 줘서,
-                         남기고 싶은 말을 채팅에 쓰고 잃는 일이 생긴다. -->
-                   , <b>${esc(t('community.t49'))}</b> ${esc(t('community.t50'))}
                 </span>
                 <span>
                     <button type="button" class="c-act" data-cancel>${esc(t('community.t31'))}</button>
@@ -1020,7 +1014,7 @@ import { onAccountSettled } from '../lib/account-ready';
             : t('community.t134');
         if (!data.myHandle) return t('community.anonNotice', { name: anonLabel });
         return `,  <label class="c-anonpick"><input type="checkbox" data-anon> ${esc(t('community.t52'))}</label>
-                <span data-asname data-mine="@${esc(data.myHandle)}">@${esc(data.myHandle)}</span> ${esc(t('community.t53'))}
+                <span data-asname data-mine="@${esc(data.myHandle)}">@${esc(data.myHandle)}</span>
                 <template data-anonname>${anonLabel}</template>`;
     }
 
@@ -1195,7 +1189,6 @@ import { onAccountSettled } from '../lib/account-ready';
             : t('community.t147');
         return `<div class="c-invite">
                     <p class="c-invite-head">${head}</p>
-                    <p class="c-invite-sub">${esc(t('community.t54'))}</p>
                     <ul class="c-invite-list">${examples.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
                     ${data.canWrite ? t('community.t148') : ''}
                 </div>`;
@@ -1347,10 +1340,8 @@ import { onAccountSettled } from '../lib/account-ready';
         host.innerHTML = `<div class="c-wrap">
             <div class="c-gal-head">
                 <button type="button" class="c-linkbtn" data-board-home>${esc(t('community.t57'))}</button>
-                <h2>${esc(gallery.label)}</h2>
-                <p>${esc(gallery.desc)}${
-                    gallery.createdByHandle ? `, ${t('community.gallery.madeBy', { handle: esc(gallery.createdByHandle) })}` : ''
-                }, 글 ${gallery.count ?? data.posts.length}</p>
+                <h2 title="${esc(gallery.desc)}">${esc(gallery.label)}</h2>
+                ${gallery.createdByHandle ? `<p>${t('community.gallery.madeBy', { handle: esc(gallery.createdByHandle) })}</p>` : ''}
             </div>
             ${renderBoards(data.board)}
             ${
@@ -1378,10 +1369,10 @@ import { onAccountSettled } from '../lib/account-ready';
                 tagEditOpen
                     ? `<form class="c-write" data-tag-form>
                            <input type="text" name="galTags" data-tag-input maxlength="120"
-                               placeholder="${esc(t('community.t15'))}" aria-label="${esc(t('community.t16'))}"
+                               placeholder="${esc(t('community.t15'))}" aria-label="${esc(t('community.t16'))}" title="${esc(t('community.t59'))}"
                                value="${esc(data.gallery.tags.join(', '))}">
                            <div class="c-write-foot">
-                               <span class="c-write-hint">${esc(t('community.t59'))}</span>
+                               <span></span>
                                <span>
                                    <button type="button" class="c-act" data-tag-cancel>${esc(t('community.t31'))}</button>
                                    <button type="submit" class="btn btn-primary">${esc(t('community.t60'))}</button>
@@ -1412,12 +1403,11 @@ import { onAccountSettled } from '../lib/account-ready';
                 // 요청판처럼 원래 이슈로 사는 갤러리는 끌 수 없다. 그 갤러리의 뜻 자체가 그것이다.
                 canEditTags && !data.gallery.voteStyle
                     ? `<div class="c-picker">
-                           <span class="c-picker-label">${esc(t('community.t61'))}</span>
+                           <span class="c-picker-label" title="${esc(t('community.t62'))}">${esc(t('community.t61'))}</span>
                            <div class="c-tags">
                                <button type="button" class="c-tagchip" data-issue="${isIssue ? '0' : '1'}">
                                    ${isIssue ? t('community.t159') : t('community.t160')}
                                </button>
-                               <span class="c-write-hint">${esc(t('community.t62'))}</span>
                            </div>
                        </div>`
                     : ''
@@ -1635,8 +1625,7 @@ import { onAccountSettled } from '../lib/account-ready';
         host.innerHTML = `<div class="c-wrap">
             <div class="c-gal-head">
                 <button type="button" class="c-linkbtn" data-board-home>${esc(t('community.t57'))}</button>
-                <h2>${esc(blogLabel(boardId))}</h2>
-                <p>${esc(blogDesc(boardId))}, 글 ${mine.length}</p>
+                <h2 title="${esc(blogDesc(boardId))}">${esc(blogLabel(boardId))}</h2>
             </div>
             ${renderBoards(boardId)}
             <div data-blog-body></div>
@@ -1675,8 +1664,7 @@ import { onAccountSettled } from '../lib/account-ready';
         host.innerHTML = `<div class="c-wrap">
             <div class="c-gal-head">
                 <button type="button" class="c-linkbtn" data-board-home>${esc(t('community.t57'))}</button>
-                <h2>${esc(entry ? entry.label : docsBoardLabel())}</h2>
-                <p>${esc(entry ? entry.desc : docsBoardDesc())}${entry ? '' : `, ${docsEntries.length}`}</p>
+                <h2 title="${esc(entry ? entry.desc : docsBoardDesc())}">${esc(entry ? entry.label : docsBoardLabel())}</h2>
             </div>
             ${renderBoards(DOCS_BOARD_ID)}
             ${entry ? `<button type="button" class="c-linkbtn" data-docs-list>${esc(t('community.docs.back', undefined, '문서 목록'))}</button>` : ''}

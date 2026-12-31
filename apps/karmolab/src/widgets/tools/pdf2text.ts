@@ -124,7 +124,7 @@ import { rebuildTextItems as rebuild } from '../../core/pdf2text';
               <textarea class="full" id="ptOut" rows="16" spellcheck="false" placeholder="${esc(t('pdf2text.ph.out'))}"></textarea>
             </div>
 
-            <div class="tool-status" id="ptStatus">${esc(t('pdf2text.status.idle'))}</div>
+            <div class="tool-status" id="ptStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

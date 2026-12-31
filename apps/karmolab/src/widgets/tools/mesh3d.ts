@@ -119,12 +119,11 @@ function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLSha
                 <button id="m3Reset" class="btn" type="button" disabled>${esc(t('mesh3d.btn.m3Reset'))}</button>
                 <button id="m3Png" class="btn" type="button" disabled>${esc(t('mesh3d.btn.m3Png'))}</button>
               </div>
-              <div id="m3Stage" style="position:relative; border-radius:var(--radius-lg); overflow:hidden;
+              <div id="m3Stage" title="${esc(t('mesh3d.t01'))}" style="position:relative; border-radius:var(--radius-lg); overflow:hidden;
                 background:var(--bg-secondary); touch-action:none;">
                 <canvas id="m3Canvas" style="display:block; width:100%; height:min(60vh, 520px);"></canvas>
               </div>
               <div id="m3Info" class="tool-note" role="status"></div>
-              <p class="tool-hint">${esc(t('mesh3d.t01'))}</p>
             </div>`;
 
           const $ = <T extends HTMLElement>(sel: string): T => container.querySelector(sel) as T;
@@ -352,7 +351,7 @@ function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLSha
             window.removeEventListener('resize', onResize);
           });
 
-          say(t('mesh3d.say.12'));
+          say('');
           invalidate();
                   });
         }

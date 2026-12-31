@@ -8,7 +8,6 @@
   "pdfsign.label.size": "署名の大きさ",
   "pdfsign.label.preview": "プレビュー。署名を置く場所を押してください",
   "pdfsign.btn.run": "署名を入れてダウンロード",
-  "pdfsign.status.idle": "文書はブラウザの中だけで扱われます。どこにも送りません。",
   "pdfsign.say.drawn": "署名を書きました。プレビューで置く場所を押してください。",
   "pdfsign.say.loadingLib": "PDF の処理系を読み込んでいます...",
   "pdfsign.err.lib": "PDF の処理系を読み込めませんでした",

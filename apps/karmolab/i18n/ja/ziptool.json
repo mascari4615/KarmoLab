@@ -19,8 +19,6 @@
   "ziptool.say.zipping": "圧縮しています...",
   "ziptool.file.name": "まとめ.zip",
   "ziptool.verdict.same": "大きさは変わりません",
-  "ziptool.say.makeHint": "入れたファイルを1つの ZIP にまとめます。",
-  "ziptool.say.openHint": "展開する前に、中に何があるかを先に見せます。",
   "ziptool.say.opened": "{n}個のファイルが入っています。行を押すとそのファイルだけダウンロードします。",
   "ziptool.verdict.smaller": "{pct}% 小さくなりました",
   "ziptool.verdict.bigger": "{pct}% 大きくなりました。すでに圧縮されたファイルだからです",

@@ -1,5 +1,5 @@
 {
-  "tableconv.label.in": "表を貼り付け。表計算からコピーしたものもそのまま",
+  "tableconv.label.in": "表を貼り付け",
   "tableconv.ph.in": "表計算ソフトから表をコピーしてここに貼り付けてください。CSV やマークダウンの表も受け付けます。",
   "tableconv.label.to": "変換先の形式",
   "tableconv.opt.md": "マークダウン表。GitHub・Notion",
@@ -9,7 +9,6 @@
   "tableconv.opt.align": "縦線をそろえる",
   "tableconv.label.out": "変換した結果",
   "tableconv.btn.copy": "コピー",
-  "tableconv.status.idle": "表計算から表をコピーして、そのまま貼り付けてみてください。",
   "tableconv.stat.kind": "判別した形式",
   "tableconv.stat.rows": "行",
   "tableconv.stat.cols": "列",

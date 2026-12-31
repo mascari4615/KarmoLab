@@ -33,7 +33,6 @@
   "passgen.stat.charKinds": "使う文字の種類",
   "passgen.stat.charKindsValue": "{n}種",
   "passgen.status.madeWords": "発音できる断片をつないで作りました。覚えやすく、しかも強いです。どこにも送信されません。",
-  "passgen.status.made": "作りました。押してコピーしてください。この値はどこにも送信されません。",
   "passgen.time.eons": "{n}億年",
   "passgen.check.tab": "確かめる",
   "passgen.check.label": "確かめるパスワード",

@@ -44,7 +44,6 @@ import { toolIndexPath } from './lib/site-base';
         /* 제목 위 한 줄 라벨. 필드 스킨에서만 표시 (CSS). 날짜는 사람별 값 아님, 미리 그려도 무방.
            도구 수(`TOOLS 243`)는 뺐다 (change.karmolab-axis). 수가 크다는 것이 자랑이 아니라 유틸 사이트로 읽히는 첫 신호였다. */
         hero.innerHTML = `
-            <p class="landing-label" aria-hidden="true">// ${new Date().toISOString().slice(0, 10)}</p>
             <h1 class="landing-title">KarmoLab</h1>
             <p class="landing-tagline">${t('site.tagline', undefined, '삶을 섞고 술을 바꿀 시간')}</p>
         `;

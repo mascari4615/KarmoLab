@@ -4,7 +4,7 @@
   "account.t02": "The profile others see",
   "account.t03": "Settings",
   "account.t04": "The server is out of reach, so these are the last numbers we received. The tools still work.",
-  "account.t05": "The server is out of reach. The tools still work. Only sign-in, the plaza and saving are resting.",
+  "account.t05": "The server is out of reach.",
   "account.t06": "[account] error while refreshing the screen:",
   "account.t07": "My account",
   "account.t08": "<button type=\"button\" role=\"menuitem\" class=\"header-account-menu-out\" data-signout>Sign out</button>",

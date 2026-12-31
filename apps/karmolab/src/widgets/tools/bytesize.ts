@@ -34,7 +34,7 @@ import { escapeHtml as esc } from './shared/text';
             <div class="field-group">
               <div class="tool-grid-2">
                 <div>
-                  <div class="tool-sublabel">${esc(t('bytesize.label.value'))}</div>
+                  <div class="tool-sublabel" title="${esc(t('bytesize.status.idle'))}">${esc(t('bytesize.label.value'))}</div>
                   <input type="number" id="bsValue" aria-label="${esc(t('bytesize.label.value'))}" value="1" step="any" min="0">
                 </div>
                 <div>
@@ -49,7 +49,7 @@ import { escapeHtml as esc } from './shared/text';
             <div class="tool-list" id="bsBin"></div>
 
             <div class="tool-list" id="bsNote" style="margin-top:14px;"></div>
-            <div class="tool-status" role="status" aria-live="polite" id="bsStatus">${esc(t('bytesize.status.idle'))}</div>
+            <div class="tool-status" role="status" aria-live="polite" id="bsStatus"></div>
           `;
 
           const $ = <T extends HTMLElement>(s: string): T => container.querySelector(s) as T;

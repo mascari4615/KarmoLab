@@ -13,7 +13,6 @@
   "pdftool.angle.270": "左に 90°",
   "pdftool.btn.run": "実行してダウンロード",
   "pdftool.btn.clear": "空にする",
-  "pdftool.status.idle": "ファイルはブラウザの中だけで扱われ、どこにも上がりません。",
   "pdftool.say.loadingLib": "PDF の処理系を読み込んでいます...",
   "pdftool.err.lib": "PDF の処理系を読み込めませんでした",
   "pdftool.list.nth": "{n}番目",
