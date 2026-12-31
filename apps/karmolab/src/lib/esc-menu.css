@@ -25,6 +25,7 @@
     --esc-font-en: 'KarmoSans', system-ui, sans-serif;
     --esc-sel: linear-gradient(100deg, #8b4046, #602633 70%) border-box;   /* 고른 칸. 정본의 진한 빨강과 크림 선 */
     --esc-cream: #f8f5ec;
+    --esc-round: 999px;
     --esc-fs-foot: 14px;
     --esc-t: 180ms ease;
     position: fixed;
@@ -142,7 +143,7 @@
     min-height: 32px;
     padding: 0 12px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--esc-round);
     background: var(--esc-line);
     color: var(--esc-ink2);
     font: inherit;
