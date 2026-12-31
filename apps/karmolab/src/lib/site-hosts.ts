@@ -1,16 +1,16 @@
 /**
- * 주소 셋 (memo change.site-split, 2026-09-22). 코드는 하나, 호스트가 셋.
- *   lab.mascari4615.com  KarmoLab (첫 화면 로비, 도구, 오락실, 커뮤니티)
+ * 주소 셋 (memo change.site-split, change.karmotoys). 코드는 하나, 호스트가 셋.
+ *   toys.mascari4615.com KarmoToys (첫 화면 로비, 도구, 커뮤니티). 코드 안 이름은 옛 이름 lab 그대로
  *   blog.mascari4615.com 글
  *   dash.mascari4615.com 대시보드
  * 셸은 지금 어느 호스트인지 알고, 서로 가는 링크는 절대 주소로
- * 로컬 (127.0.0.1, localhost) 과 mascari4615.github.io 는 lab 취급, 링크는 같은 origin 의 해시.
+ * 로컬 (127.0.0.1, localhost) 과 mascari4615.github.io 는 lab 취급. 옛 lab 주소도 같은 앱, 링크는 같은 origin 의 해시.
  */
 export type HostKind = 'lab' | 'blog' | 'dash';
 
 const DOMAIN = 'mascari4615.com';
 const HOSTS: Record<HostKind, string> = {
-    lab: `https://lab.${DOMAIN}`,
+    lab: `https://toys.${DOMAIN}`,
     blog: `https://blog.${DOMAIN}`,
     dash: `https://dash.${DOMAIN}`,
 };
@@ -33,7 +33,7 @@ export function dashUrl(): string {
     return hostKind() === 'dash' ? '/' : HOSTS.dash + '/';
 }
 
-/** KarmoLab 첫 화면으로 가는 주소 */
+/** KarmoToys 첫 화면으로 가는 주소 */
 export function labUrl(page: string = 'home'): string {
     const hash = page === 'home' ? '' : '#' + page;
     if (!onSplitHost()) return hash || '#home';

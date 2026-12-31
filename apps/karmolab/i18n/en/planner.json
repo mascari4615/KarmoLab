@@ -1,7 +1,7 @@
 {
   "planner.t01": "Google client ID required",
   "planner.t02": "Set the GOOGLE_CLIENT_ID environment variable at build time to enable calendar and task sync.",
-  "planner.t03": "KarmoLab Planner",
+  "planner.t03": "KarmoToys Planner",
   "planner.t04": "Connect a Google account to view and edit your calendar and tasks right here.",
   "planner.t05": "Continue with Google",
   "planner.t06": "Google sign-in failed",

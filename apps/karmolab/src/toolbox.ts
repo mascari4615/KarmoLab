@@ -143,7 +143,7 @@ const Toolbox = (() => {
      * 저장하는 자리는 하나뿐이라 어디서 꽂든 같은 것을 가리킨다. */
     const PINNED_KEY = 'toolbox_pinned_tools';
     const HEADER_QUICK_LIMIT = 8;
-    const HEADER_QUICK_IDS = ['calc', 'charcount', 'unitconv', 'jsonfmt', 'pdftool', 'qrgen', 'passgen'];
+    const HEADER_QUICK_IDS = ['calc', 'charcount', 'unitconv', 'jsonfmt', 'pdftool', 'imageedit', 'qrgen', 'passgen'];
 
     /* ★ **이 여덟 중 여섯이 화면에 안 나오고 있었다** (2026-08-19 실측).
      * charcount, unitconv, jsonfmt, pdftool, imageedit, qrgen 은 그 뒤 묶음 도구로 흡수되면서
@@ -274,7 +274,12 @@ const Toolbox = (() => {
 
     function handoffSave(item) {
         return handoffStore('readwrite')
-            .then((s) => s.put(item, HANDOFF_KEY))
+            .then((s) => new Promise((resolve, reject) => {
+                /* 다 적힌 뒤에 끝. 바로 다른 주소로 가도 안 잃음 */
+                s.transaction.oncomplete = resolve;
+                s.transaction.onabort = s.transaction.onerror = reject;
+                s.put(item, HANDOFF_KEY);
+            }))
             .catch(() => { /* 저장소가 막혀 있어도 같은 화면 안에서는 그대로 돈다 */ });
     }
 
@@ -294,11 +299,11 @@ const Toolbox = (() => {
             .catch(() => {});
     }
 
-    /** 방금 만든 것을 놓아둔다. `{ blob, name, from }` */
+    /** 방금 만든 것을 놓아둔다. `{ blob, name, from }`. 돌려주는 것은 다 적힌 때 */
     function offerResult(item) {
         if (!item || !item.blob) return;
         handoffItem = { blob: item.blob, name: item.name || '결과', from: item.from || null, at: Date.now() };
-        void handoffSave(handoffItem);
+        return handoffSave(handoffItem);
     }
 
     /** 놓인 것을 집어 간다. 한 번만. 없으면 null. (같은 화면 안에서 쓰는 빠른 길) */
@@ -465,6 +470,7 @@ const Toolbox = (() => {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'tool-next-btn';
+            b.dataset.id = t.id;
             b.textContent = t.title || t.id;
             b.onclick = () => switchPage(t.id);
             row.appendChild(b);
@@ -1173,6 +1179,11 @@ const Toolbox = (() => {
     /** 지연 위젯용. lazy-meta에 정의된 공개 필드만 (lazyScriptPaths 제외). 위젯 register 시 스프레드 */
     function getLazyWidgetPublicMeta(id) {
         const m = typeof window !== 'undefined' && window.KARMOLAB_LAZY_META_BY_ID && window.KARMOLAB_LAZY_META_BY_ID[id];
+        /* 도구 장 (`/t/<id>/`) 은 명부를 안 싣고, 제 것 한 줄만 문서에 박혀 옴 (gen-tool-pages) */
+        const own = typeof window !== 'undefined' && window.KARMOLAB_ENTRY_TOOL === id && window.KARMOLAB_ENTRY_META;
+        if (!m && own) {
+            return { ...own, id, title: text2('widgets.' + id + '.title', own.title), desc: text2('widgets-desc.' + id + '.desc', own.desc) };
+        }
         if (!m) {
             console.warn('[KarmoLab] getLazyWidgetPublicMeta: 정의 없음 . ', id);
             return { id };
@@ -1427,7 +1438,7 @@ const Toolbox = (() => {
         if (!title) return;
         let body = typeof detailText === 'string' ? detailText.trim() : '';
         if (body.length > 240) body = body.slice(0, 237) + '...';
-        const payload = { title: title.slice(0, 120), body: body || 'KarmoLab' };
+        const payload = { title: title.slice(0, 120), body: body || 'KarmoToys' };
         if (type === 'error') payload.sound = 'Mail';
         setNotifyInvokeDebugPayload(payload);
         invokeFn('desktop_notify', payload).catch(function () {});
@@ -1563,8 +1574,8 @@ const Toolbox = (() => {
             const SIDEBAR_TAB_KEY = 'toolbox_sidebar_tab';
             const STAR_ICON = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>';
             /* 만든 것 탭이 첫 자리, 기본 (change.karmolab-axis, 사용자 결정 2026-09-08).
-               첫 화면 카드와 같은 차례. 유틸 갈래는 그 뒤 */
-            const MADE_IDS = ['karmograph', 'arcade', 'wm'];
+               첫 화면 카드 다섯과 같은 차례. 유틸 갈래는 그 뒤 */
+            const MADE_IDS = ['meok', 'heung', 'karmograph', 'arcade', 'wm'];
             const MADE_ICON = '<path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M13 7l3 3"/>';
             let sidebarTab = localStorage.getItem(SIDEBAR_TAB_KEY) || 'mine';
             function catToolsOf(catId) {
@@ -2318,7 +2329,7 @@ const Toolbox = (() => {
             if (landing) landing.classList.add('active');
             if (headerHomeBtn) headerHomeBtn.classList.add('active');
             document.querySelectorAll('[data-page="home"]').forEach(n => n.classList.add('active'));
-            document.getElementById('pageTitle').textContent = 'KarmoLab';
+            document.getElementById('pageTitle').textContent = 'KarmoToys';
             if (breadcrumb) breadcrumb.innerHTML = '';
             try { localStorage.setItem(LAST_PAGE_KEY, 'home'); } catch (_) {}
             // TASK-KL-099. 첫 화면이 실제로 보이게 된 다음에 포커스를 준다. 그리기 전에
@@ -2361,12 +2372,12 @@ const Toolbox = (() => {
             if (breadcrumb && tool.category) {
                 const cat = CATEGORIES.find(c => c.id === tool.category);
                 breadcrumb.innerHTML = `
-                    <button class="breadcrumb-link" data-goto="home">KarmoLab</button>
+                    <button class="breadcrumb-link" data-goto="home">KarmoToys</button>
                     <span class="breadcrumb-sep">/</span>
                     <span class="breadcrumb-current">${cat ? cat.label : ''}</span>
                 `;
             } else if (breadcrumb) {
-                breadcrumb.innerHTML = `<button class="breadcrumb-link" data-goto="home">KarmoLab</button>`;
+                breadcrumb.innerHTML = `<button class="breadcrumb-link" data-goto="home">KarmoToys</button>`;
             }
             markPrivacy(pageId, breadcrumb);
         }
@@ -2679,7 +2690,7 @@ const Toolbox = (() => {
     /** 에러 토스트용 자동 리포트. 호출부가 detail 을 안 줘도 붙일 컨텍스트를 만든다. */
     function buildErrorReport(msg, detailText) {
         const lines = [
-            '[KarmoLab 오류 리포트]',
+            '[KarmoToys 오류 리포트]',
             '메시지: ' + msg,
             '시각: ' + new Date().toISOString(),
             '도구: ' + (currentPageId || 'home'),

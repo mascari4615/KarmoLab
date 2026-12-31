@@ -20,7 +20,7 @@ function header() {
     '<a class="b-home" href="/posts/">Blog</a>' +
     '<nav class="b-nav">' +
     '<a href="https://about.mascari4615.com/">소개</a>' +
-    '<a href="https://lab.mascari4615.com/">KarmoLab</a>' +
+    '<a href="https://toys.mascari4615.com/">KarmoToys</a>' +
     '<a href="/feed.xml">RSS</a>' +
     '</nav>' +
     '<button type="button" class="b-theme" aria-label="밝기">◐</button>' +

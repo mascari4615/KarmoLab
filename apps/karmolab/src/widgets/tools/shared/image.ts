@@ -17,8 +17,8 @@
 
 import { saveInDesktop } from '../../../lib/desktop-save';
 
-/** 파일, blob 을 그림으로 읽는다. objectURL 은 **여기서 거둔다**. 각자 거두다 잊으면 샌다. */
-export async function loadImage(src: File | Blob | string): Promise<HTMLImageElement> {
+/** 파일, blob 을 그림으로 읽는다. objectURL 은 **여기서 거둔다**. 각자 거두다 잊으면 샌다. `crossOrigin` 은 밖의 주소를 캔버스에 쓸 때 */
+export async function loadImage(src: File | Blob | string, crossOrigin?: 'anonymous'): Promise<HTMLImageElement> {
   const url = typeof src === 'string' ? src : URL.createObjectURL(src);
   try {
     return await new Promise<HTMLImageElement>((res, rej) => {
@@ -26,6 +26,7 @@ export async function loadImage(src: File | Blob | string): Promise<HTMLImageEle
       img.onload = (): void => res(img);
       img.onerror = (): void => rej(new Error('이 그림은 못 읽습니다'));
       img.decoding = 'async';
+      if (crossOrigin) img.crossOrigin = crossOrigin;
       img.src = url;
     });
   } finally {

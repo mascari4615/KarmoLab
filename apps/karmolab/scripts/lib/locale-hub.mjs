@@ -51,7 +51,7 @@ export function toLocaleHub(source, code, { site, codes, count, href }) {
   html = html.replace(
     /<nav class="tool-crumb"[\s\S]*?<\/nav>/,
     `<nav class="tool-crumb" aria-label="${esc(L('toolpage.crumb.aria'))}">` +
-      `<a href="${href('/', code)}">KarmoLab</a><i aria-hidden="true">›</i>` +
+      `<a href="${href('/', code)}">KarmoToys</a><i aria-hidden="true">›</i>` +
       `<span aria-current="page">${esc(L('toolpage.crumb.tools'))}</span></nav>`
   );
 

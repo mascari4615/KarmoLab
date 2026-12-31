@@ -9,7 +9,7 @@
   "quest-log.t08": "최근 7일 활동",
   "quest-log.t09": "막힌 것",
   "quest-log.t10": "메모 트리 로딩 실패. 다음 폴링 대기",
-  "quest-log.t11": "Quest Log 는 KarmoLab 데스크톱 앱 (Tauri) 에서만 동작합니다.",
+  "quest-log.t11": "Quest Log 는 KarmoToys 데스크톱 앱 (Tauri) 에서만 동작합니다.",
   "quest-log.t12": "memo TASK 파일을 런타임에 읽어 트리로 표시합니다.",
   "quest-log.t13": "데이터 로딩 실패. F12 콘솔에 get_quest_tree 에러 확인.",
   "quest-log.t14": "상태",

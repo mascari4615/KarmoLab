@@ -14,11 +14,11 @@
  *   - 그것이 제 주소인가
  *   - 두 개 이상 달려 있지 않은가. 둘이면 어느 쪽이 믿길지 우리가 못 정함
  *
- * 사용: `node scripts/audit-canonical.mjs` (blog, lab 둘 다) 또는 `BASE=https://lab.mascari4615.com ...`
+ * 사용: `node scripts/audit-canonical.mjs` (blog, lab 둘 다) 또는 `BASE=https://toys.mascari4615.com ...`
  *   - `LIMIT=30` 으로 앞쪽 몇 장만 (손으로 빨리 볼 때)
  */
 /* 호스트마다 제 사이트맵 (change.site-split, 2026-09-24). BASE 를 주면 그 하나만 */
-const BASES = process.env.BASE ? [process.env.BASE] : ['https://blog.mascari4615.com', 'https://lab.mascari4615.com'];
+const BASES = process.env.BASE ? [process.env.BASE] : ['https://blog.mascari4615.com', 'https://toys.mascari4615.com'];
 const LIMIT = Number(process.env.LIMIT || 0);
 const CONCURRENCY = 8;
 let BASE = BASES[0];

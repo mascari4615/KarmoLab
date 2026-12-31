@@ -21,9 +21,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-/* 도구 장은 lab 호스트 (change.site-split). 로컬 빌드는 배포 가르기 전이라 대표 주소가 아직 blog 호스트 */
-const BASE = process.env.BASE || 'https://lab.mascari4615.com';
-const CANON = process.env.CANON_ORIGIN || (BASE.startsWith('https://') ? 'https://lab.mascari4615.com' : 'https://blog.mascari4615.com');
+/* 도구 장은 toys 호스트 (change.karmotoys). 로컬 빌드는 배포 가르기 전이라 대표 주소가 아직 blog 호스트 */
+const BASE = process.env.BASE || 'https://toys.mascari4615.com';
+const CANON = process.env.CANON_ORIGIN || (BASE.startsWith('https://') ? 'https://toys.mascari4615.com' : 'https://blog.mascari4615.com');
 const HUB = `${BASE}/t/`;
 
 const aliasPath = path.join(root, 'data/tool-aliases.json');
@@ -231,7 +231,7 @@ if (BASE.startsWith('https://')) {
        생성기(`assemble-site.mjs`)는 tools-seo.json 항목 700자 미만의 얇은 도구를 일부러 빼고, 묶음으로 접힌
        옛 도구(retired)는 부모 하나로 싣는다. 2026-09-05 결정(사용자): 얇은 도구는 당분간 사이트맵 밖.
        색인 3/448 인 상태라 장 수가 레버가 아니다. 정확한 수는 생성기 몫이고 여기서는 **둘만** 본다.
-       ① 도구 장이 거의 안 실린 사고 (30장 아래. 편집 도구 30개가 11-16 KarmoEdit 으로 옮겨 37장이 정상), ② 허브에 없는 주소가 실린 사고 */
+       ① 도구 장이 거의 안 실린 사고 (30장 아래), ② 허브에 없는 주소가 실린 사고 */
     const inSitemap = blocks.map((b) => (b.match(/\/t\/([a-z0-9-]+)\//) || [])[1]).filter(Boolean);
     const known = new Set(ids);
     const strangers = inSitemap.filter((id) => !known.has(id));

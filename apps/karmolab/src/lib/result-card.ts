@@ -113,7 +113,7 @@ export async function drawResultCard(card: ResultCard): Promise<HTMLCanvasElemen
 
   ctx.fillStyle = accent;
   ctx.font = '700 20px system-ui, -apple-system, "Segoe UI", sans-serif';
-  ctx.fillText(`KarmoLab, ${appHost().replace(/\/$/, '')}`, textLeft, HEIGHT - 76);
+  ctx.fillText(`KarmoToys, ${appHost().replace(/\/$/, '')}`, textLeft, HEIGHT - 76);
 
   return canvas;
 }

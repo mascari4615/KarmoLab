@@ -16,7 +16,7 @@
   "regextest.sample.html": "<div class=\"x\">本文</div>",
   "regextest.preset.hangul": "ハングルだけ",
   "regextest.pattern.hangul": "[가-힣]+",
-  "regextest.sample.hangul": "KarmoLab 은 도구 상자입니다",
+  "regextest.sample.hangul": "KarmoToys 는 도구 상자입니다",
   "regextest.preset.date": "日付 YYYY-MM-DD",
   "regextest.sample.date": "リリース 2026-08-05、終了 2027-01-01",
   "regextest.preset.spaces": "重なった空白",

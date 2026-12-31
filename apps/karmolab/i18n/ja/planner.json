@@ -1,7 +1,7 @@
 {
   "planner.t01": "Google クライアント ID が必要です",
   "planner.t02": "カレンダー・ToDo 連携を使うには、ビルド時に GOOGLE_CLIENT_ID 環境変数を設定してください。",
-  "planner.t03": "KarmoLab プランナー",
+  "planner.t03": "KarmoToys プランナー",
   "planner.t04": "Google アカウントを連携すると、カレンダーと ToDo をここで確認・編集できます。",
   "planner.t05": "Google アカウントで始める",
   "planner.t06": "Google 連携に失敗しました",

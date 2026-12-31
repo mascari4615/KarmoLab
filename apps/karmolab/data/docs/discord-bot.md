@@ -1,6 +1,6 @@
 # Discord 봇 (욘 / karmolab-bot)
 
-KarmoLab **문서** 위젯 **Discord, KarmoLab 봇** 탭. 음성, DAVE 참고, 구현 요약, **TODO**, (짧은) **향후 검토**, **아이디어 구상**을 둡니다.
+KarmoToys **문서** 위젯 **Discord, KarmoLab 봇** 탭. 음성, DAVE 참고, 구현 요약, **TODO**, (짧은) **향후 검토**, **아이디어 구상**을 둡니다.
 
 | 무엇 | 어디 |
 |------|------|

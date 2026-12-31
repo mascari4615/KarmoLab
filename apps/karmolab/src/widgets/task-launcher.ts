@@ -39,7 +39,7 @@ const esc = (v: unknown): string =>
   /* 이름은 **쓸 때 정한다**. 이 배열이 모듈 뜨는 순간에 굳으면 한국어로 굳는다. */
   const domains = (): Array<{ value: string; label: string; prefix: string }> => [
     { value: 'wm', label: 'WitchMendokusai (WM)', prefix: 'WM' },
-    { value: 'karmolab', label: 'KarmoLab (KL)', prefix: 'KL' },
+    { value: 'karmolab', label: 'KarmoToys (KL)', prefix: 'KL' },
     { value: 'karmolab-bot', label: 'KarmoLab 봇 (YB)', prefix: 'YB' },
     { value: 'life', label: t('task-launcher.t14'), prefix: 'LIFE' },
     { value: 'hobby', label: t('task-launcher.t15'), prefix: 'HOBBY' },

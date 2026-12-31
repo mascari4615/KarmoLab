@@ -1,8 +1,8 @@
 # 서버 모니터, Deploy / npm 로그 스트림
 
-**상태:** Rust 쪽 구현됨. KarmoLab 서버 모니터 위젯은 삭제됨. 로컬 서버 카드는 Dash 머신 방 (https://dash.mascari4615.com/#machines/Mois).
+**상태:** Rust 쪽 구현됨. KarmoToys 서버 모니터 위젯은 삭제됨. 로컬 서버 카드는 Dash 머신 방 (https://dash.mascari4615.com/#machines/Mois).
 
-**범위:** KarmoLab 데스크톱(Tauri) 에서 프로필의 **deploy**, **npm i** 실행 시 **표준 출력, 에러를 실시간으로** 이벤트로 내보냅니다. 아래 UX 절은 옛 서버 모니터 위젯 기준.
+**범위:** KarmoToys 데스크톱(Tauri) 에서 프로필의 **deploy**, **npm i** 실행 시 **표준 출력, 에러를 실시간으로** 이벤트로 내보냅니다. 아래 UX 절은 옛 서버 모니터 위젯 기준.
 
 ---
 

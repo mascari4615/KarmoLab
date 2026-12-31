@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repo = path.dirname(path.dirname(root));
 /** 화면을 띄워 보는 검사가 사는 곳 */
-const gateDirs = ['apps/karmolab/scripts', 'apps/karmo-edit/scripts', 'packages/karmo-maid/test', 'tools'].map((dir) => path.join(repo, dir));
+const gateDirs = ['apps/karmolab/scripts', 'packages/karmo-maid/test', 'tools'].map((dir) => path.join(repo, dir));
 const baselineFile = path.join(root, 'data/sleep-then-read-baseline.json');
 
 /**

@@ -141,11 +141,53 @@
       ]
     },
     {
+      "name": "test:video-first-frame",
+      "watch": [
+        "src/widgets/tools/videorotate.ts",
+        "scripts/video-first-frame.test.mjs"
+      ]
+    },
+    {
+      "name": "test:video-load-state",
+      "watch": [
+        "src/widgets/tools/videotrim.ts",
+        "src/widgets/tools/videocompress.ts",
+        "scripts/video-load-state.test.mjs"
+      ]
+    },
+    {
+      "name": "test:video-stop",
+      "watch": [
+        "src/widgets/tools/videotrim.ts",
+        "src/widgets/tools/videocompress.ts",
+        "scripts/video-stop.test.mjs"
+      ]
+    },
+    {
+      "name": "test:attach-video",
+      "watch": [
+        "src/widgets/tools/shared/video.ts",
+        "src/widgets/tools/videocompress.ts",
+        "src/widgets/tools/videotrim.ts",
+        "src/widgets/tools/video2img.ts",
+        "src/widgets/tools/video2gif.ts",
+        "src/widgets/tools/videobg.ts",
+        "scripts/attach-video.test.mjs"
+      ]
+    },
+    {
       "name": "test:material-preview",
       "watch": [
         "src/widgets/tools/shared/material-shell.ts",
         "src/widgets/tools/shared/media.ts",
         "scripts/material-preview.test.mjs"
+      ]
+    },
+    {
+      "name": "test:sound-seek",
+      "watch": [
+        "src/widgets/tools/sound.ts",
+        "scripts/sound-seek.test.mjs"
       ]
     },
     {
@@ -330,6 +372,22 @@
       ]
     },
     {
+      "name": "test:meok",
+      "watch": [
+        "src/widgets/meok/**",
+        "scripts/test-meok-*.mjs",
+        "src/toolbox.ts",
+        "src/widgets-lazy-meta.ts",
+        "src/lib/**",
+        "scripts/lib/**",
+        "index.html",
+        "build.mjs",
+        "package.json",
+        "data/gate-list.json"
+      ]
+    },
+    "test:meok:screen",
+    {
       "name": "test:karmograph",
       "watch": [
         "src/widgets/karmograph/**",
@@ -483,6 +541,21 @@
     "test:names",
     "audit:cache",
     {
+      "name": "test:asciiart:video",
+      "watch": [
+        "src/widgets/tools/asciiart.ts",
+        "scripts/smoke-asciiart-video.mjs",
+        "src/toolbox.ts",
+        "src/widgets-lazy-meta.ts",
+        "src/lib/**",
+        "scripts/lib/**",
+        "index.html",
+        "build.mjs",
+        "package.json",
+        "data/gate-list.json"
+      ]
+    },
+    {
       "name": "test:badapple:handoff",
       "watch": [
         "src/badapple/**",
@@ -514,6 +587,9 @@
     "test:textcount",
     "test:corecount",
     "test:claims",
+    "test:ibatch",
+    "test:paste",
+    "test:vdur",
     "audit:hidden",
     "test:a11y",
     "test:a11y:ready",
@@ -531,12 +607,29 @@
       ]
     },
     "test:jsontree",
+    "test:dropwell",
+    "test:saylive",
     "audit:saylive",
     "audit:iconbtn",
     "test:copyable",
     "test:chainrec",
     "audit:wait",
     "audit:orphans",
+    "smoke:batchretry",
+    {
+      "name": "smoke:edit-flow",
+      "watch": [
+        "src/widgets/tools/**",
+        "src/widgets/imageedit.ts",
+        "src/widgets/meok/**",
+        "src/lib/**",
+        "src/toolbox.ts",
+        "src/widgets-lazy-meta.ts",
+        "scripts/smoke-edit-flow.mjs",
+        "package.json",
+        "data/gate-list.json"
+      ]
+    },
     "audit:prerender-home",
     "test:spectate",
     "test:replay",
@@ -549,6 +642,7 @@
     "test:pwned",
     "test:fhlookup",
     "test:phash",
+    "test:cutout",
     "test:air",
     "test:xmlfmt",
     "test:reach",
@@ -565,10 +659,12 @@
     "test:calc",
     "test:when",
     "smoke:pdfshell",
+    "smoke:imgshell",
     "smoke:txtshell",
     "smoke:datashell",
     "smoke:calcshell",
     "smoke:timeshell",
+    "smoke:vidshell",
     {
       "name": "test:regionwatch",
       "watch": [
@@ -589,6 +685,7 @@
         "i18n/*/regionwatch.json"
       ]
     },
+    "smoke:newtools",
     "smoke:shell-layout",
     {
       "name": "smoke:tool-page-nav",
@@ -649,6 +746,7 @@
         "data/gate-list.json"
       ]
     },
+    "smoke:sndshell",
     "audit:loose",
     "test:audiorate",
     {
@@ -697,7 +795,9 @@
     "audit:tool-state",
     "audit:unwired",
     "test:tool-search",
+    "test:heung:ux",
     "audit:shared-builds",
+    "test:heung:midi-file",
     "test:shard",
     "test:shell-nav",
     "test:widgets-alive",
@@ -713,6 +813,7 @@
     "audit:i18n-stub",
     "test:new-tool",
     "test:tempmail",
+    "test:vidsum",
     {
       "name": "audit:atlas-fresh",
       "watch": [
@@ -1556,7 +1657,6 @@
         "../karmo-dev-extension/manifest.json",
         "scripts/smoke-ext-tabs.mjs"
       ]
-    },
-    "test:saylive"
+    }
   ]
 }

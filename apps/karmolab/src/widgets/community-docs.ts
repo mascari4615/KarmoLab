@@ -44,7 +44,7 @@ function repoRawBase(): string {
 
 /** KarmoLab 문서. 말은 옛 docs 묶음을 그대로 쓴다(세 나라 말이 이미 들어 있다). */
 function karmolabDocs(): DocEntry[] {
-    const group = t('community.docs.group-karmolab', undefined, 'KarmoLab');
+    const group = t('community.docs.group-karmolab', undefined, 'KarmoToys');
     const entry = (id: string, label: string, desc: string, source: DocSource): DocEntry => ({ id, label, desc, group, source });
     return [
         entry('docs-intro', t('community.docs.t16'), t('community.docs.t17'), { kind: 'local', path: 'intro.md' }),

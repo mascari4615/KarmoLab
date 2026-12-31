@@ -12,7 +12,7 @@
   "notes": {
     "local": "넣은 내용은 브라우저 안에서만 처리되며 어디에도 저장, 전송되지 않습니다.",
     "assets": "넣은 내용은 브라우저 안에서만 처리됩니다. 처음 열 때 계산에 쓸 자료, 모형만 내려받습니다.",
-    "ours": "일부 기능이 KarmoLab 서버와 주고받습니다. 아래에 무엇이 가는지 적어 두었습니다.",
+    "ours": "일부 기능이 KarmoToys 서버와 주고받습니다. 아래에 무엇이 가는지 적어 두었습니다.",
     "third-party": "일부 기능이 바깥 서비스로 나갑니다. 아래에 어디로 무엇이 가는지 적어 두었습니다.",
     "ai": "AI 기능을 쓰면 넣은 내용이 AI 제공자에게 전송됩니다. 아래를 확인하세요.",
     "yours": "당신이 적은 주소로 요청이 실제로 나갑니다. 그 주소의 주인에게 내용이 전달됩니다."
@@ -34,7 +34,7 @@
     },
     "arcade": {
       "where": "ours",
-      "sends": "점수, 기록이 KarmoLab 서버에 남습니다 (순위표용).",
+      "sends": "점수, 기록이 KarmoToys 서버에 남습니다 (순위표용).",
       "to": [
         "bot.mascari4615.com"
       ]
@@ -45,6 +45,13 @@
       "to": [
         "api.openalex.org",
         "설정에서 고른 AI 제공자"
+      ]
+    },
+    "bgremove": {
+      "where": "assets",
+      "sends": "배경 지우기는 이 기기에서 돕니다. 켤 때 모형 파일을 한 번 내려받습니다. 그림은 안 나갑니다.",
+      "to": [
+        "cdn.jsdelivr.net (모형 파일)"
       ]
     },
     "bluemarble": {
@@ -59,7 +66,7 @@
     },
     "burnnote": {
       "where": "ours",
-      "sends": "적은 쪽지가 KarmoLab 서버에 저장됐다가 한 번 읽히면 지워집니다. 서버로 보내지는 것이 이 도구의 목적입니다.",
+      "sends": "적은 쪽지가 KarmoToys 서버에 저장됐다가 한 번 읽히면 지워집니다. 서버로 보내지는 것이 이 도구의 목적입니다.",
       "to": [
         "bot.mascari4615.com"
       ]
@@ -77,14 +84,14 @@
     },
     "collection": {
       "where": "ours",
-      "sends": "모은 것 목록을 KarmoLab 서버에서 받아 옵니다 (로그인한 사람만).",
+      "sends": "모은 것 목록을 KarmoToys 서버에서 받아 옵니다 (로그인한 사람만).",
       "to": [
         "bot.mascari4615.com"
       ]
     },
     "community": {
       "where": "ours",
-      "sends": "적은 글, 댓글이 KarmoLab 서버에 저장되어 남에게 보입니다.",
+      "sends": "적은 글, 댓글이 KarmoToys 서버에 저장되어 남에게 보입니다.",
       "to": [
         "bot.mascari4615.com"
       ]
@@ -116,9 +123,29 @@
     },
     "flow": {
       "where": "ours",
-      "sends": "만든 흐름과 실행 기록이 KarmoLab 서버에 저장됩니다.",
+      "sends": "만든 흐름과 실행 기록이 KarmoToys 서버에 저장됩니다.",
       "to": [
         "bot.mascari4615.com"
+      ]
+    },
+    "heung": {
+      "where": "local",
+      "whyLocal": "`fetch` 가 보이지만 받는 곳이 `data:` 주소다. 브라우저가 자기 메모리에서 읽는다. 밖으로 나가는 것이 아니다.",
+      "sends": "고른 파일은 브라우저 안에서만 다뤄집니다."
+    },
+    "image": {
+      "where": "ai",
+      "sends": "AI 갈래(생성, 편집)를 쓸 때만 그림, 글이 밖으로 나갑니다. 그 밖의 편집은 브라우저 안에서 끝납니다.",
+      "to": [
+        "generativelanguage.googleapis.com (Google)",
+        "laptop.mascari4615.com (내 컴퓨터. Foundry)"
+      ]
+    },
+    "imageedit": {
+      "where": "ai",
+      "sends": "AI 갈래를 쓸 때만 그림이 Google Gemini 로 전송됩니다. 자르기, 크기, 필터 등 나머지 편집은 전부 브라우저 안에서 끝납니다.",
+      "to": [
+        "generativelanguage.googleapis.com (Google)"
       ]
     },
     "imagegen": {
@@ -154,6 +181,13 @@
       "sends": "아무것도 안 보낸다.",
       "to": []
     },
+    "meok": {
+      "where": "ours",
+      "sends": "고른 것이 내 컴퓨터의 Foundry 로 전달됩니다.",
+      "to": [
+        "laptop.mascari4615.com"
+      ]
+    },
     "my-ai": {
       "where": "ai",
       "sends": "여기서 시험 삼아 보낸 글이 고른 AI 제공자로 전송됩니다. 열쇠(API key)는 이 기기에만 저장됩니다.",
@@ -170,7 +204,7 @@
     },
     "packs": {
       "where": "ours",
-      "sends": "만든 묶음을 올리면 KarmoLab 서버에 저장되어 남도 볼 수 있습니다.",
+      "sends": "만든 묶음을 올리면 KarmoToys 서버에 저장되어 남도 볼 수 있습니다.",
       "to": [
         "bot.mascari4615.com"
       ]
@@ -198,7 +232,7 @@
     },
     "plaza": {
       "where": "ours",
-      "sends": "광장에 남기는 것이 KarmoLab 서버에 저장되어 남에게 보입니다.",
+      "sends": "광장에 남기는 것이 KarmoToys 서버에 저장되어 남에게 보입니다.",
       "to": [
         "bot.mascari4615.com"
       ]
@@ -216,6 +250,13 @@
         "설정에서 고른 AI 제공자"
       ]
     },
+    "sound": {
+      "where": "assets",
+      "sends": "소리 처리는 이 기기에서 돕니다. 켤 때 모형 파일을 한 번 내려받습니다.",
+      "to": [
+        "cdn.jsdelivr.net (모형 파일)"
+      ]
+    },
     "status": {
       "where": "ours",
       "sends": "서버가 살아 있는지 물어볼 뿐, 넣는 내용이 없습니다.",
@@ -225,7 +266,7 @@
     },
     "tempmail": {
       "where": "ours",
-      "sends": "임시 편지함과 받은 메일이 KarmoLab 중계 서버를 거칩니다.",
+      "sends": "임시 편지함과 받은 메일이 KarmoToys 중계 서버를 거칩니다.",
       "to": [
         "bot.mascari4615.com"
       ]
@@ -239,16 +280,23 @@
     },
     "user": {
       "where": "ours",
-      "sends": "계정, 활동 기록을 KarmoLab 서버와 주고받습니다.",
+      "sends": "계정, 활동 기록을 KarmoToys 서버와 주고받습니다.",
       "to": [
         "blog.mascari4615.com"
       ]
     },
     "usertool": {
       "where": "ours",
-      "sends": "남이 올린 도구 목록, 실행 횟수, 신고가 KarmoLab 서버를 거칩니다. 도구 자체는 모래상자 안에서 돕니다.",
+      "sends": "남이 올린 도구 목록, 실행 횟수, 신고가 KarmoToys 서버를 거칩니다. 도구 자체는 모래상자 안에서 돕니다.",
       "to": [
         "bot.mascari4615.com"
+      ]
+    },
+    "videobg": {
+      "where": "assets",
+      "sends": "영상 처리는 이 기기에서 돕니다. 켤 때 모형 파일을 한 번 내려받습니다. 영상은 안 나갑니다.",
+      "to": [
+        "cdn.jsdelivr.net (모형 파일)"
       ]
     },
     "voicerec": {
@@ -260,7 +308,7 @@
     },
     "wm": {
       "where": "ours",
-      "sends": "게임 소식, 기록을 KarmoLab 서버와 GitHub 공개 자료에서 받아 옵니다.",
+      "sends": "게임 소식, 기록을 KarmoToys 서버와 GitHub 공개 자료에서 받아 옵니다.",
       "to": [
         "bot.mascari4615.com",
         "github.com"

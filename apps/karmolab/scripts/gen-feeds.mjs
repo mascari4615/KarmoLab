@@ -70,10 +70,10 @@ const items = entries
 const body = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>KarmoLab. 변경 기록</title>
+    <title>KarmoToys. 변경 기록</title>
     <link>${SITE}/</link>
     <atom:link href="${SITE}/changes.xml" rel="self" type="application/rss+xml"/>
-    <description>KarmoLab 에서 새로 생기고 고쳐지고 빨라진 것들</description>
+    <description>KarmoToys 에서 새로 생기고 고쳐지고 빨라진 것들</description>
     <language>ko</language>
     <lastBuildDate>${rfc822(entries[0].date)}</lastBuildDate>
 ${items}
