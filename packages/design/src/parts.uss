@@ -1,0 +1,63 @@
+/* 부품. 채운 것 (--k-fill) 은 고른 하나와 주된 행동 하나에만 */
+.k-name { font-size: var(--k-name); -unity-font-style: bold; }
+.k-title { font-size: var(--k-title); -unity-font-style: bold; }
+.k-item { font-size: var(--k-item); -unity-font-style: bold; }
+.k-small { font-size: var(--k-small); }
+.k-caption { font-size: var(--k-caption); }
+.k-sub { color: var(--k-sub); }
+
+/* 오른쪽 아래가 잘린 판. 흰 그림 한 장을 색으로 물들임 */
+.k-panel,
+.k-btn,
+.k-row,
+.k-slot {
+    background-color: rgba(0, 0, 0, 0);
+    background-image: url("karmo-cut.png");
+    -unity-slice-left: 4;
+    -unity-slice-top: 4;
+    -unity-slice-right: 24;
+    -unity-slice-bottom: 24;
+    -unity-background-image-tint-color: var(--k-panel);
+    border-width: 0;
+    border-radius: 0;
+    margin: 0;
+}
+.k-panel { padding: var(--k-s5) var(--k-s6); }
+
+.k-btn {
+    height: var(--k-control);
+    padding: 0 var(--k-s5);
+    align-items: center;
+    justify-content: center;
+    font-size: var(--k-item);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: var(--k-ink);
+    transition-property: -unity-background-image-tint-color;
+    transition-duration: var(--k-quick);
+}
+.k-btn:hover { -unity-background-image-tint-color: var(--k-panel2); }
+.k-btn--main,
+.k-btn--main:hover { -unity-background-image-tint-color: var(--k-fill); color: var(--k-on-fill); }
+.k-btn:disabled { opacity: 1; -unity-background-image-tint-color: var(--k-panel2); color: var(--k-off); }
+
+.k-row { flex-direction: row; align-items: center; height: var(--k-row); padding: 0 var(--k-s4); font-size: var(--k-body); color: var(--k-ink); }
+.k-row:hover { -unity-background-image-tint-color: var(--k-panel2); }
+.k-row--on,
+.k-row--on:hover { -unity-background-image-tint-color: var(--k-fill); color: var(--k-on-fill); }
+
+.k-slot { align-items: center; justify-content: center; color: var(--k-ink); }
+.k-slot:hover { -unity-background-image-tint-color: var(--k-panel2); }
+.k-slot--on,
+.k-slot--on:hover { -unity-background-image-tint-color: var(--k-fill); color: var(--k-on-fill); }
+
+.k-tab { background-color: rgba(0, 0, 0, 0); border-width: 0; border-left-width: 4px; border-left-color: rgba(0, 0, 0, 0); font-size: var(--k-caption); color: var(--k-off); }
+.k-tab:hover { color: var(--k-ink); }
+.k-tab--on { color: var(--k-ink); border-left-color: var(--k-ink); }
+
+.k-meter { height: var(--k-s1); background-color: var(--k-line); }
+.k-meter__fill { height: var(--k-s1); background-color: var(--k-ink); }
+
+.k-btn:focus,
+.k-row:focus,
+.k-slot:focus { border-width: var(--k-focus); border-color: var(--k-ink); }

@@ -1,0 +1,88 @@
+/* 부품. 채운 것 (--k-fill) 은 고른 하나와 주된 행동 하나에만. 켜짐, 진행, 초점은 글자색 */
+.k { background: var(--k-bg); color: var(--k-ink); font: 400 var(--k-body)/1.6 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -.01em; word-break: keep-all; -webkit-font-smoothing: antialiased; }
+.k :where(*) { box-sizing: border-box; min-width: 0; }
+.k :where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
+.k :where(:focus-visible) { outline: var(--k-focus) solid var(--k-ink); outline-offset: 2px; }
+
+/* 글자 */
+.k-name { font-size: var(--k-name); font-weight: 750; line-height: 1.12; letter-spacing: -.04em; margin: 0; }
+.k-title { font-size: var(--k-title); font-weight: 720; line-height: 1.3; letter-spacing: -.03em; margin: 0; }
+.k-item { font-size: var(--k-item); font-weight: 650; line-height: 1.45; letter-spacing: -.02em; margin: 0; }
+.k-small { font-size: var(--k-small); line-height: 1.5; }
+.k-caption { font-size: var(--k-caption); line-height: 1.45; }
+.k-sub { color: var(--k-sub); }
+.k-num { font-variant-numeric: tabular-nums; }
+
+/* 판. 나누는 것은 간격과 선. 판 안에 판을 넣지 않음 */
+.k-panel { background: var(--k-panel); border-radius: var(--k-r-large); padding: var(--k-s5); }
+
+/* 버튼 */
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--k-s2); min-height: var(--k-control); padding: 0 var(--k-s5); border: 0; border-radius: var(--k-r-small); background: var(--k-panel2); color: var(--k-ink); font-size: var(--k-item); font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--k-quick), color var(--k-quick); }
+.k-btn:hover { background: color-mix(in srgb, var(--k-panel2) 86%, var(--k-ink)); }
+.k-btn.main { background: var(--k-fill); color: var(--k-on-fill); }
+.k-btn.main:hover { background: color-mix(in srgb, var(--k-fill) 86%, var(--k-ink)); }
+.k-btn.quiet { background: none; color: var(--k-sub); }
+.k-btn.quiet:hover { color: var(--k-ink); }
+.k-btn.danger { background: none; color: var(--k-danger); }
+.k-btn.icon { width: var(--k-control); padding: 0; }
+.k-btn:disabled { background: var(--k-panel2); color: var(--k-off); cursor: default; }
+.k-btn :where(svg, img), .k-row :where(svg, .icon), .k-tab :where(svg, img) { width: var(--k-icon); height: var(--k-icon); flex: none; }
+
+/* 목록 줄. 고른 것 하나만 채움 */
+.k-row { display: flex; align-items: center; gap: var(--k-s3); width: 100%; min-height: var(--k-row); padding: 0 var(--k-s4); border: 0; border-radius: var(--k-r-small); background: none; color: var(--k-ink); font-size: var(--k-body); font-weight: 500; text-align: start; text-decoration: none; cursor: pointer; transition: background-color var(--k-quick); }
+.k-row:hover { background: var(--k-panel2); }
+.k-row > .end { margin-inline-start: auto; color: var(--k-sub); }
+.k-row.on { background: var(--k-fill); color: var(--k-on-fill); font-weight: 650; }
+.k-row.on > .end { color: inherit; }
+
+/* 칸. 그림과 숫자 하나 */
+.k-slot { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--k-r-small); background: var(--k-panel); color: var(--k-ink); cursor: pointer; }
+.k-slot:hover { background: var(--k-panel2); }
+.k-slot > .num { position: absolute; right: var(--k-s2); bottom: var(--k-s1); font-size: var(--k-caption); font-weight: 650; }
+.k-slot.on { background: var(--k-fill); color: var(--k-on-fill); }
+
+/* 탭. 고른 표시는 글자색과 선 */
+.k-tabs { display: flex; gap: var(--k-s5); border-bottom: 1px solid var(--k-line); }
+.k-tab { display: inline-flex; align-items: center; gap: var(--k-s2); min-height: var(--k-control); padding: 0; border: 0; background: none; color: var(--k-sub); font-size: var(--k-item); font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: none; }
+.k-tab:hover { color: var(--k-ink); }
+.k-tab.on { color: var(--k-ink); box-shadow: inset 0 calc(var(--k-focus) * -1) var(--k-ink); }
+.k-tabs.side { flex-direction: column; gap: var(--k-s2); border: 0; }
+.k-tabs.side .k-tab { flex-direction: column; justify-content: center; gap: var(--k-s1); min-height: calc(var(--k-control) * 1.2); padding-inline: var(--k-s4); font-size: var(--k-caption); }
+.k-tabs.side .k-tab.on { box-shadow: inset var(--k-focus) 0 var(--k-ink); }
+
+/* 입력 */
+.k-field { width: 100%; min-height: var(--k-control); padding: 0 var(--k-s4); border: 1px solid var(--k-line); border-radius: var(--k-r-small); background: var(--k-bg); font-size: max(16px, var(--k-body)); }
+.k-field::placeholder { color: var(--k-off); opacity: 1; }
+.k-field[aria-invalid=true] { border-color: var(--k-danger); }
+
+/* 하나 고르기 */
+.k-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--k-r-small); background: var(--k-panel2); }
+.k-seg > button { min-height: calc(var(--k-control) - 6px); padding: 0 var(--k-s4); border: 0; border-radius: calc(var(--k-r-small) - 2px); background: none; color: var(--k-sub); font-size: var(--k-small); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.k-seg > button.on { background: var(--k-bg); color: var(--k-ink); }
+
+/* 켜고 끄기, 막대. 켜짐과 찬 만큼은 글자색 */
+.k-switch { appearance: none; position: relative; flex: none; width: calc(var(--k-row) * 1.05); height: calc(var(--k-row) * .6); border-radius: 99px; background: var(--k-off); cursor: pointer; transition: background-color var(--k-quick); }
+.k-switch::before { content: ""; position: absolute; inset: 3px auto 3px 3px; aspect-ratio: 1; border-radius: 50%; background: var(--k-bg); transition: translate var(--k-quick); }
+.k-switch:checked { background: var(--k-ink); }
+.k-switch:checked::before { translate: calc(var(--k-row) * .45) 0; }
+.k-range { appearance: none; width: 100%; height: 24px; background: linear-gradient(var(--k-ink), var(--k-ink)) 0 50% / var(--v, 50%) 3px no-repeat, linear-gradient(var(--k-line), var(--k-line)) 0 50% / 100% 3px no-repeat; cursor: pointer; }
+.k-range::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--k-ink); }
+.k-range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--k-ink); }
+.k-meter { height: var(--k-s1); background: var(--k-line); }
+.k-meter > i { display: block; height: 100%; width: var(--v, 0%); background: var(--k-ink); }
+
+/* 확인창, 알림, 키 */
+.k-dialog { width: min(100%, calc(var(--k-body) * 28)); padding: var(--k-s6) var(--k-s5) var(--k-s5); border: 0; border-radius: var(--k-r-large); background: var(--k-bg); color: var(--k-ink); }
+.k-dialog .acts { display: flex; justify-content: flex-end; gap: var(--k-s2); margin-top: var(--k-s5); }
+.k-toast { display: inline-flex; align-items: center; gap: var(--k-s4); min-height: var(--k-control); padding: 0 var(--k-s4); border-radius: var(--k-r-small); background: var(--k-ink); color: var(--k-bg); font-size: var(--k-small); font-weight: 600; }
+.k-key { display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 .5em; border: 1px solid var(--k-line); border-radius: 4px; font-size: var(--k-caption); font-weight: 600; color: var(--k-sub); }
+
+/* 잘린 모서리. 오른쪽 아래 하나 */
+[data-corner=cut] :is(.k-panel, .k-btn, .k-row, .k-slot, .k-dialog, .k-toast) { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%); }
+[data-corner=cut] :is(.k-field, .k-seg, .k-seg > button, .k-key) { border-radius: 0; }
+[data-corner=cut] :is(.k-btn, .k-row, .k-slot):focus-visible { outline-offset: calc(var(--k-focus) * -1); }
+/* 장면 위에서는 줄도 비치는 판 */
+[data-surface=scene] :is(.k-row, .k-btn):not(.on, .main, .quiet, .danger, :disabled, :hover) { background: var(--k-panel); }
+[data-surface=scene] .k-dialog { background: var(--k-panel2); }
+
+@media (prefers-reduced-motion: reduce) { .k, .k * { transition-duration: 0s !important; animation: none !important; } }

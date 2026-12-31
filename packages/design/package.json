@@ -1,0 +1,9 @@
+{
+  "name": "@karmo/design",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "디자인 정본의 값과 부품. 웹과 프로그램은 karmo.css, 유니티는 karmo.uss",
+  "exports": { "./karmo.css": "./dist/karmo.css", "./tokens.json": "./tokens.json" },
+  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.mjs" }
+}

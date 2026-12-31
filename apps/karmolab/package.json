@@ -422,6 +422,7 @@
     "test:platform": "node scripts/smoke-platform-pages.mjs",
     "test:pnum": "node scripts/test-pdfpagenum.mjs",
     "test:pose": "node scripts/run-node-tests.mjs ../../packages/pose/test",
+    "test:design": "node scripts/run-node-tests.mjs ../../packages/design/test",
     "test:post-model": "node scripts/test-post-model.mjs",
     "test:post-seo": "node scripts/test-post-seo.mjs",
     "test:psign": "node scripts/test-pdfsign.mjs",
