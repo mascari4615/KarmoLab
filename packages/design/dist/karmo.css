@@ -105,21 +105,21 @@
 .k-plate { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
 .k-solid { background: var(--k-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* 그림이나 아이콘으로 고르는 것. 고르면 빨강이 차오르고 크림 선. side 는 세로로 늘어선 것, in 은 선을 안쪽에 */
+/* 그림이나 아이콘으로 고르는 것. 고르면 빨강이 차오르고 크림 선. k-side 는 세로로 늘어선 것, k-in 은 선을 안쪽에 */
 .k-tab { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; line-height: 1.25; color: var(--k-sub); }
 .k-top > .k-tab { height: 100%; padding: 0 var(--k-pad); }
 .k-tab:hover { color: var(--k-ink); }
 .k-tab:is(.on, [aria-pressed=true], [aria-selected=true]) { color: var(--k-ink); background: linear-gradient(transparent -40%, var(--k-core-hi)); }
 .k-tab:is(.on, [aria-pressed=true], [aria-selected=true])::after { content: ""; position: absolute; z-index: 1; inset: auto 0 calc(var(--k-mark) * -1) 0; height: var(--k-mark); background: var(--k-line); }
-.k-tab.side:is(.on, [aria-pressed=true], [aria-selected=true]) { background: linear-gradient(90deg, transparent -40%, var(--k-core-hi)); }
-.k-tab.side:is(.on, [aria-pressed=true], [aria-selected=true])::after { inset: 0 calc(var(--k-mark) * -1) 0 auto; width: var(--k-mark); height: auto; }
-.k-tab.in:is(.on, [aria-pressed=true], [aria-selected=true])::after { bottom: 0; }
+.k-tab.k-side:is(.on, [aria-pressed=true], [aria-selected=true]) { background: linear-gradient(90deg, transparent -40%, var(--k-core-hi)); }
+.k-tab.k-side:is(.on, [aria-pressed=true], [aria-selected=true])::after { inset: 0 calc(var(--k-mark) * -1) 0 auto; width: var(--k-mark); height: auto; }
+.k-tab.k-in:is(.on, [aria-pressed=true], [aria-selected=true])::after { bottom: 0; }
 /* 글로 된 차림표는 선만 */
 .k-sub { display: inline-flex; align-items: center; gap: 8px; height: var(--k-control); padding: 0 12px; font-weight: 600; color: var(--k-sub); }
 .k-sub:hover { color: var(--k-ink); }
 .k-sub:is(.on, [aria-pressed=true], [aria-selected=true]) { color: var(--k-ink); box-shadow: inset 0 calc(var(--k-mark) * -0.75) 0 var(--k-line); }
 
-/* 단추. 크림 알약은 한 자리에 하나, 그다음은 quiet. 아이콘은 뒤의 span 에 */
+/* 단추. 크림 알약은 한 자리에 하나, 그다음은 k-quiet. 아이콘은 뒤의 span 에 */
 .k-pill { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--k-control); padding: 0 6px 0 var(--k-pad); border-radius: calc(var(--k-control) / 2); font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; color: var(--k-on-line); background: var(--k-line); box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36); transition: filter var(--k-quick), translate var(--k-quick); }
 .k .k-pill { padding: 0 6px 0 var(--k-pad); border-radius: calc(var(--k-control) / 2); color: var(--k-on-line); background: var(--k-line); font-weight: 700; }
 .k .k-pill:not(:has(> span)) { justify-content: center; padding: 0 var(--k-pad); }
@@ -128,14 +128,14 @@
 .k-pill > span, .k-dot { display: grid; place-items: center; flex: none; border-radius: 50%; }
 .k-pill > span { width: calc(var(--k-control) - 12px); aspect-ratio: 1; color: var(--k-line); background: var(--k-on-line); }
 .k-pill > span .k-i { width: 56%; height: 56%; }
-.k .k-pill.quiet { flex-direction: row-reverse; padding: 0 var(--k-pad); color: var(--k-ink); background: var(--k-faint); box-shadow: none; }
-.k .k-pill.quiet:hover { background: var(--k-faint-hi); }
-.k-pill.quiet > span { width: auto; aspect-ratio: auto; color: inherit; background: none; }
-.k-pill.quiet > span .k-i { width: calc(var(--k-icon) * 0.9); height: calc(var(--k-icon) * 0.9); }
-/* 아이콘뿐인 단추. 덜 중요하면 ghost. 이름은 title 과 aria-label 로 */
+.k .k-pill.k-quiet { flex-direction: row-reverse; padding: 0 var(--k-pad); color: var(--k-ink); background: var(--k-faint); box-shadow: none; }
+.k .k-pill.k-quiet:hover { background: var(--k-faint-hi); }
+.k-pill.k-quiet > span { width: auto; aspect-ratio: auto; color: inherit; background: none; }
+.k-pill.k-quiet > span .k-i { width: calc(var(--k-icon) * 0.9); height: calc(var(--k-icon) * 0.9); }
+/* 아이콘뿐인 단추. 덜 중요하면 k-ghost. 이름은 title 과 aria-label 로 */
 .k .k-dot { width: var(--k-dot); height: var(--k-dot); border-radius: 50%; color: var(--k-on-line); background: var(--k-line); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36); }
-.k .k-dot.ghost { color: var(--k-sub); background: none; box-shadow: none; }
-.k .k-dot.ghost:hover { color: var(--k-ink); background: var(--k-faint); }
+.k .k-dot.k-ghost { color: var(--k-sub); background: none; box-shadow: none; }
+.k .k-dot.k-ghost:hover { color: var(--k-ink); background: var(--k-faint); }
 .k :is(.k-pill, .k-dot, .k-tab, .k-sub):disabled { opacity: 0.42; pointer-events: none; }
 
 /* 목록의 줄. 단단한 판이고 --pic 은 오른쪽 끝에서만 은은하게, 고르면 또렷하게. --c 는 그 줄의 색 */
@@ -149,8 +149,8 @@
 .k .k-slot { position: relative; display: grid; place-items: center; filter: drop-shadow(0 8px 9px rgba(0, 0, 0, 0.36)); }
 .k-slot::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%); background: linear-gradient(var(--c, var(--k-line)), var(--c, var(--k-line))) 0 100%/100% var(--k-mark) no-repeat, linear-gradient(160deg, var(--k-n2), var(--k-n1) 78%); }
 .k-slot > * { position: relative; }
-.k .k-slot.empty { color: var(--k-off); filter: none; }
-.k-slot.empty::before { background: var(--k-well); box-shadow: inset 0 9px 12px -4px rgba(0, 0, 0, 0.55); }
+.k .k-slot.k-empty { color: var(--k-off); filter: none; }
+.k-slot.k-empty::before { background: var(--k-well); box-shadow: inset 0 9px 12px -4px rgba(0, 0, 0, 0.55); }
 
 /* 찬 만큼과 밀어서 고르는 것. 손잡이도 크림 선. 막대의 바탕은 --g (밀었을 때의 결과) */
 .k-meter { height: var(--k-mark); background: var(--k-well); }
@@ -165,7 +165,7 @@
 .k .k-switch:checked { background-color: var(--k-core-hi); background-position: 100% 0; }
 /* 덧붙는 표시. 글을 늘리지 않고 title 로 */
 .k-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 7px; border-radius: 12px; font-size: var(--k-small); font-weight: 650; color: var(--k-ink); background: var(--k-ground); box-shadow: 0 3px 7px rgba(0, 0, 0, 0.35); }
-.k-badge.hot { background: var(--k-core-hi); }
+.k-badge.k-hot { background: var(--k-core-hi); }
 .k-badge .k-i { width: 14px; height: 14px; }
 
 .k-small { font-size: var(--k-small); color: var(--k-sub); }

@@ -12,11 +12,11 @@
 | 부품 | 쓰는 곳 |
 | --- | --- |
 | `k-top`, `k-plate` | 위 띠, 그림 위의 판. 뒤에 그림이 없으면 `k-solid` |
-| `k-tab` (`side`, `in`) | 그림이나 아이콘으로 고르는 것. `on` 이나 `aria-pressed` |
+| `k-tab` (`k-side`, `k-in`) | 그림이나 아이콘으로 고르는 것. `on` 이나 `aria-pressed` |
 | `k-sub` | 글로 된 차림표 |
-| `k-pill` (`quiet`), `k-dot` (`ghost`) | 단추. 크림 알약은 한 자리에 하나 |
+| `k-pill` (`k-quiet`), `k-dot` (`k-ghost`) | 단추. 크림 알약은 한 자리에 하나 |
 | `k-row` | 목록의 줄. `--pic` 오른쪽 끝의 그림, `--c` 그 줄의 색 |
-| `k-slot` (`empty`) | 끼우는 칸. 장비처럼 끼우는 것에만 |
+| `k-slot` (`k-empty`) | 끼우는 칸. 장비처럼 끼우는 것에만 |
 | `k-meter`, `k-range`, `k-field`, `k-switch`, `k-badge` | 양, 막대, 입력, 켜고 끄기, 덧붙는 표시 |
 
 쓰는 제품은 아직 없음.

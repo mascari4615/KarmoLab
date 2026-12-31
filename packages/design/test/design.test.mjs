@@ -49,3 +49,8 @@ test('부품은 색과 글자 크기를 직접 적지 않는다', () => {
 test('USS 에는 유니티가 모르는 문법이 없다', () => {
   assert.doesNotMatch(uss(), /color-mix|gradient|backdrop|clip-path|light-dark|calc\(|:is\(|:not\(|::|\d(rem|em)\b|@media|[\s;]gap:|[\s;]mask/);
 });
+
+test('부품의 이름은 모두 k- 로 시작한다. 제품의 이름과 부딪히지 않게', () => {
+  const names = [...read('../src/parts.css').replace(/\/\*[\s\S]*?\*\/|"[^"]*"|url\([^)]*\)/g, '').matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(names)].filter((n) => !/^k(-|$)/.test(n) && n !== 'on'), []);
+});
