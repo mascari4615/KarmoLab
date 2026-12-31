@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Karmo Launcher</title>
 <link rel="preload" href="font/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="karmo.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="k" data-size="program">
 <!-- 아이콘. Lucide 1.96.0 (ISC, icon/LICENSE.txt). 더할 때는 lucide-static 의 svg 안쪽을 그대로 옮김 -->
 <svg class="sprite" aria-hidden="true">
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -45,7 +46,7 @@
     <div class="hero" id="hero"></div>
     <canvas id="scene"></canvas>
   </div>
-  <div class="rim" id="rim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="rim" id="rim" aria-hidden="true"></div>
   <!-- 판 안 내용. 1292x772 기준으로 그린 것을 창 크기에 맞춰 통째로 줄이고 키움 (stage.js fit) -->
   <div class="stage" id="stage">
     <header class="bar" id="bar" data-tauri-drag-region>
@@ -104,20 +105,20 @@
         <section>
           <h3>화면</h3>
           <label class="row"><span>하늘</span><select id="sSky"></select></label>
-          <label class="ck"><input type="checkbox" id="sMotion"> <span>화면 움직임</span></label>
-          <label class="ck"><input type="checkbox" id="sMdd"> <span>캐릭터 표시 (끄면 그림과 대사 없는 일반 화면)</span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sMotion"> <span>화면 움직임</span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sMdd"> <span>캐릭터 표시 (끄면 그림과 대사 없는 일반 화면)</span></label>
         </section>
         <section>
           <h3>자동 업데이트</h3>
-          <label class="ck"><input type="checkbox" id="sAuto"> <span>설치한 앱을 자동으로 최신으로 유지</span></label>
-          <div class="ck"><input type="checkbox" id="sWinOn"> <div class="when"><label for="sWinOn">이 시간에만 받기</label> <span><input type="time" id="sWinA" aria-label="시작 시각"> ~ <input type="time" id="sWinB" aria-label="끝 시각"></span></div></div>
-          <label class="ck"><input type="checkbox" id="sGame"> <span>게임을 하는 중에도 받기</span></label>
-          <label class="ck"><input type="checkbox" id="sNotify"> <span>끝나거나 실패하면 알림</span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sAuto"> <span>설치한 앱을 자동으로 최신으로 유지</span></label>
+          <div class="ck"><input type="checkbox" class="k-switch" id="sWinOn"> <div class="when"><label for="sWinOn">이 시간에만 받기</label> <span><input type="time" id="sWinA" aria-label="시작 시각"> ~ <input type="time" id="sWinB" aria-label="끝 시각"></span></div></div>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sGame"> <span>게임을 하는 중에도 받기</span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sNotify"> <span>끝나거나 실패하면 알림</span></label>
         </section>
         <section>
           <h3>시작과 닫기</h3>
-          <label class="ck"><input type="checkbox" id="sBoot"> <span>Windows 시작할 때 트레이로 켜기</span></label>
-          <label class="ck"><input type="checkbox" id="sTray"> <span>닫기 버튼은 트레이로 (끄면 런처를 끝냄)</span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sBoot"> <span>Windows 시작할 때 트레이로 켜기</span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sTray"> <span>닫기 버튼은 트레이로 (끄면 런처를 끝냄)</span></label>
         </section>
         <section>
           <h3>런처 업데이트</h3>
@@ -129,14 +130,14 @@
           <p class="state" id="ghState" role="status">확인 중</p>
           <div class="btns"><button type="button" class="primary" id="ghGit" hidden>이 PC 의 git 로그인 쓰기</button><button type="button" id="ghClear" hidden>로그아웃</button></div>
           <div class="btns" id="ghForm" hidden><input type="password" id="ghToken" placeholder="또는 토큰 붙여 넣기 (읽기 권한)" aria-label="GitHub 토큰" autocomplete="off"><button type="button" id="ghSave">저장</button></div>
-          <label class="ck"><input type="checkbox" id="sSync"> <span>즐겨찾기와 앱별 업데이트 방식을 다른 PC 와 맞추기 <span class="note" id="syncState"></span></span></label>
+          <label class="ck"><input type="checkbox" class="k-switch" id="sSync"> <span>즐겨찾기와 앱별 업데이트 방식을 다른 PC 와 맞추기 <span class="note" id="syncState"></span></span></label>
         </section>
         <section>
           <h3>노트북 빌드 받기</h3>
           <p class="note">속성의 빌드 목록에서 빌드를 받을 때 쓰는 다운로드 비밀번호.</p>
           <p class="state" id="dlPwState" role="status">확인 중</p>
           <div class="btns"><button type="button" id="dlPwEdit" hidden>바꾸기</button><button type="button" id="dlPwCheck" hidden>다시 확인</button><button type="button" id="dlPwClear" hidden>지우기</button></div>
-          <div class="btns" id="dlPwForm" hidden><input type="password" id="dlPw" placeholder="다운로드 비밀번호" aria-label="다운로드 비밀번호" autocomplete="off"><button type="button" class="primary" id="dlPwSave">저장</button></div>
+          <div class="btns" id="dlPwForm" hidden><input type="password" id="dlPw" placeholder="다운로드 비밀번호" aria-label="다운로드 비밀번호" autocomplete="off"><button type="button" id="dlPwSave">저장</button></div>
         </section>
         <section>
           <h3>작업 폴더</h3>
@@ -160,7 +161,7 @@
     <div class="modal" id="props" role="dialog" aria-modal="true" aria-labelledby="propsTitle" hidden>
       <div class="box">
         <header><h2 id="propsTitle"></h2><button type="button" class="ib" data-close title="닫기" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></header>
-        <label class="ck"><input type="checkbox" id="pFav"> <span>즐겨찾기 (목록 맨 위)</span></label>
+        <label class="ck"><input type="checkbox" class="k-switch" id="pFav"> <span>즐겨찾기 (목록 맨 위)</span></label>
         <section id="pUpdateRow">
           <h3>자동 업데이트</h3>
           <select id="pMode" aria-label="자동 업데이트"></select>

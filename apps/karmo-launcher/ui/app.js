@@ -253,17 +253,6 @@ async function paintFigure(app, pose) {
 function applyMdd() {
   root.dataset.mdd = mddOn() ? 'on' : 'off';
 }
-/* 대표색은 앱 정체라 캐릭터를 꺼도 유지. 설정 화면은 런처 색 */
-function applyAccent(app) {
-  const accent = accentOf(app);
-  if (accent) {
-    root.style.setProperty('--acc', accent);
-    root.style.setProperty('--acc-ink', app.art.accent_ink || '#ffffff');
-  } else {
-    root.style.removeProperty('--acc');
-    root.style.removeProperty('--acc-ink');
-  }
-}
 function paintSay(app, state, st) {
   const line = app && mddOn() ? castLine(app, state, sayTurn, st) : '';
   const key = line && app.id + ':' + state + ':' + sayTurn + ':' + line;
@@ -390,7 +379,6 @@ function paintMain() {
   /* 설정 화면에는 관리인이 서 있음 */
   if (!settingsOpen()) {
     const state = castState(app, app && status.get(app.id), job, app && fresh.get(app.id));
-    applyAccent(app);
     void paintFigure(app, poke && app && poke.id === app.id ? poke.pose : state);
     paintSay(app, state, st);
   }
@@ -1274,7 +1262,6 @@ function settle() {
 /** 설정 화면에는 관리인이 서 있음 */
 let keeper = false;
 function attend() {
-  applyAccent(null);
   figureAsk++;
   stage.figure(mddOn() ? { key: 'launcher', image: 'img/mascot-launcher.webp', rig: 'rig/mascot-launcher.png', who: 'launcher', side: 1 } : null);
   paintSetSay();
