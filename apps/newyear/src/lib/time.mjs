@@ -65,6 +65,13 @@ export function faceText(mode, nowMs, { done, at }) {
   return countText(left);
 }
 
+/** UTC 와 몇 시간 차이인지. offsetMin 은 Date 의 getTimezoneOffset (서울이면 -540) */
+export function utcText(offsetMin) {
+  const min = Math.abs(offsetMin);
+  const rest = min % 60 ? `:${String(min % 60).padStart(2, '0')}` : '';
+  return `UTC${offsetMin > 0 ? '-' : '+'}${Math.floor(min / 60)}${rest}`;
+}
+
 /** 지금 보일 차례의 번호. 1970년부터 센 30초 박자라 모두에게 같음 */
 export const slotAt = (nowMs) => Math.ceil((nowMs - BEAT_AFTER_MS) / BEAT_MS);
 /** 그 차례의 순간이 오는 시각 (ms) */

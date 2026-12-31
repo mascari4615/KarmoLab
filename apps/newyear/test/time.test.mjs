@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetFor, leadSeconds, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, nearestNewYear, SHOW_MS, FINALE_MS } from '../src/lib/time.mjs';
+import { targetFor, leadSeconds, departAt, expectedPos, parts, clockOffset, bestOffset, byDeparture, spanText, countText, CELEBRATE_MS, slotAt, slotMoment, sceneIndex, BEAT_MS, BEAT_AFTER_MS, showSlot, faceText, nearestNewYear, SHOW_MS, FINALE_MS, utcText } from '../src/lib/time.mjs';
 import { SCENES } from '../src/scenes.mjs';
 
 const at = (...args) => new Date(...args).getTime();
@@ -181,4 +181,8 @@ test('숫자는 고른 대로, 마지막 1분은 초를 센다', () => {
     assert.equal(faceText(mode, target.at, target), '2027');
   }
   assert.equal(faceText('clock', target.at + 61000, target), '00:01:01');
+});
+
+test('시간대를 UTC 와의 차이로 적는다', () => {
+  for (const [offset, text] of [[-540, 'UTC+9'], [300, 'UTC-5'], [0, 'UTC+0'], [-330, 'UTC+5:30'], [210, 'UTC-3:30']]) assert.equal(utcText(offset), text);
 });

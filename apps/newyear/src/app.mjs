@@ -9,7 +9,7 @@
  */
 import { SCENES } from './scenes.mjs';
 import { TEXT } from './lib/text.mjs';
-import { targetFor, faceText, showSlot, slotMoment, sceneIndex, standIn, leadSeconds, nearestNewYear, BEAT_MS, BEAT_AFTER_MS } from './lib/time.mjs';
+import { targetFor, faceText, showSlot, slotMoment, sceneIndex, standIn, leadSeconds, nearestNewYear, utcText, BEAT_MS, BEAT_AFTER_MS } from './lib/time.mjs';
 import { joinRoom, createCursors, createFlow, STAGE_W, STAGE_H } from './lib/together.mjs';
 import { ScenePlayer, loadYouTubeApi } from './lib/player.mjs';
 import { measureClock } from './lib/clock.mjs';
@@ -131,6 +131,9 @@ const shake = (el) => {
 };
 
 /* ---------- 숫자 ---------- */
+
+/** 그때 이 컴퓨터의 시간대. 서머타임이 있는 곳은 날짜마다 다름 */
+const zoneAt = (ms) => utcText(new Date(ms).getTimezoneOffset());
 
 /** 시각을 짧게. 오늘이면 시각만 */
 function timeText(ms) {
@@ -606,7 +609,7 @@ function showHere() {
   bigStill($('here-still'), scene);
   $('here-title').textContent = nameOf(scene);
   $('here-work').textContent = scene.work || '';
-  $('here-info').textContent = `${txt('localTime', at === null ? txt('newYear') : timeText(at))}, ${txt('here', state.people)}`;
+  $('here-info').textContent = `${txt('localTime', at === null ? txt('newYear') : timeText(at), zoneAt(realTarget().at))}, ${txt('here', state.people)}`;
 }
 
 /** 새 방에서 고를 영상 표. 한 줄이 영상 하나 */
@@ -653,6 +656,12 @@ function showPicked() {
 /** datetime-local 칸에 넣을 글 (기기 시간대) */
 const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+/** 새 방의 시간 칸 제목. 고른 날의 시간대를 적음 */
+function showZone() {
+  const picked = $('make').elements.namedItem('when').value === 'own' && new Date($('make-at').value).getTime();
+  $('make-zone').textContent = txt('when', zoneAt(picked || targetFor(now()).at));
+}
+
 let roomsTimer = 0;
 /** 방 만들기 칸을 지금 방의 값으로 */
 function fillMake() {
@@ -663,6 +672,7 @@ function fillMake() {
   box.namedItem('when').value = at === null ? 'ny' : 'own';
   $('make-at').value = localInput(at ?? Math.ceil(now() / 3600000) * 3600000);
   $('make-at').min = localInput(now());
+  showZone();
   box.namedItem('scene').value = scene.own ? SCENES[0].id : scene.id;
   maker.fill(scene.own ? scene : null);
 }
@@ -861,7 +871,10 @@ function start() {
     $('make-url').focus();
   });
   $('make').addEventListener('submit', makeRoom);
-  $('make').addEventListener('input', (e) => e.target.setCustomValidity?.(''));
+  $('make').addEventListener('input', (e) => {
+    e.target.setCustomValidity?.('');
+    showZone();
+  });
   $('copy').addEventListener('click', copyRoom);
   // 바깥을 눌러도 닫힘
   // 안에서 글을 끌어 고르다 밖에서 놓은 것은 닫지 않음
