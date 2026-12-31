@@ -37,11 +37,9 @@ describe('오락실 방 문패', () => {
     expect(res.status).toBe(200);
     expect(res.text).toContain('7CCMN');
     expect(res.text).toContain('og:image');
-    /* 그림은 **앱 폴더 쪽** 주소다. 화면 주소(`/...`)로 적으면 404 라 카드가 빈 그림이
-       된다. 문패 자체는 200 이라 화면상 표가 안 나므로 여기서 못 박는다(실주소로 확인함). */
-    expect(res.text).toContain('/apps/karmolab/img/og/');
+    expect(res.text).toContain('https://arcade.mascari4615.com/card.jpg');
     /* 들어가는 문이 있어야 한다. 그림만 뜨면 자랑이 유입이 안 된다. */
-    expect(res.text).toContain('/t/arcade/?r=7CCMN');
+    expect(res.text).toContain('https://arcade.mascari4615.com/?r=7CCMN');
   });
 
   it('작은 글자는 큰 글자로 봐 준다', async () => {
@@ -60,7 +58,7 @@ describe('오락실 방 문패', () => {
   it('모르는 놀이 id 는 그림을 안 바꾼다. 남이 준 글자로 주소를 짓지 않는다', async () => {
     const res = await get('/kl/r/7CCMN?g=' + encodeURIComponent('../../evil'));
     expect(res.status).toBe(200);
-    expect(res.text).toContain('/apps/karmolab/img/og/arcade.jpg');
+    expect(res.text).toContain('https://arcade.mascari4615.com/card.jpg');
     expect(res.text).not.toContain('evil');
   });
 
@@ -68,6 +66,6 @@ describe('오락실 방 문패', () => {
     const res = await get('/kl/r/7CCMN?g=gomoku');
     expect(res.status).toBe(200);
     /* 말 묶음을 못 읽는 곳(파일 없는 환경)에서는 이름 없이 코드만. 그래도 카드는 선다. */
-    expect(res.text).toMatch(/arcade-gomoku\.jpg|arcade\.jpg/);
+    expect(res.text).toMatch(/arcade-gomoku\.jpg|card\.jpg/);
   });
 });
