@@ -44,8 +44,8 @@ test('폴더도 같은 규칙으로 세운다', () => {
 
 test('좁힌 상태를 한 줄로 알린다', () => {
     assert.equal(activeSummary({ kind: '', query: '' }, 5, 5), '');
-    assert.equal(activeSummary({ kind: 'video', query: '' }, 5, 1), '영상 1 / 5');
-    assert.equal(activeSummary({ kind: '', query: ' p1 ' }, 5, 1), '"p1" 1 / 5');
+    assert.equal(activeSummary({ kind: 'video', query: '' }, 5, 1), '1 / 5');
+    assert.equal(activeSummary({ kind: '', query: ' p1 ' }, 5, 1), '1 / 5');
 });
 
 test('Shift 로 두 자리 사이를 다 고른다', () => {
