@@ -1,68 +1,82 @@
-/* 부품은 판 하나 (.k-tile). 크기 셋 (보통, wide, big), 칠 셋 (보통, strong, fill), 아이콘은 --i 하나 */
-.k { background: var(--k-ground) var(--k-sky, none) 50% 0 / cover; color: var(--k-on-ground); font: 500 var(--k-body)/1.5 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -.015em; word-break: keep-all; -webkit-font-smoothing: antialiased; }
-.k :where(*) { box-sizing: border-box; min-width: 0; }
-.k :where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; border: 0; border-radius: 0; }
-.k :where(:focus-visible) { outline: var(--k-focus) solid currentColor; outline-offset: calc(var(--k-focus) * -2); }
+/* 바탕은 그 화면이 다루는 그림. 그 위는 검정 반투명, 고른 것은 진한 빨강, 지금 자리는 크림 선 */
+.k { font: 500 var(--k-body)/1.45 "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif; letter-spacing: -0.012em; word-break: keep-all; font-variant-numeric: tabular-nums; color: var(--k-ink); background-color: var(--k-ground); color-scheme: dark; }
+.k, .k * { box-sizing: border-box; }
+.k :where(button, input) { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; }
+.k :where(button) { cursor: pointer; }
+.k :focus-visible { outline: 2px solid var(--k-line); outline-offset: 2px; }
+/* 아이콘. --i 에 그림 */
+.k-i { display: block; flex: none; width: var(--k-icon); height: var(--k-icon); background: currentColor; -webkit-mask: var(--i) 50%/contain no-repeat; mask: var(--i) 50%/contain no-repeat; }
 
-/* 글자. 하늘 위에 바로 놓는 것은 이 둘뿐 */
-.k-huge { font-size: var(--k-huge); font-weight: 800; line-height: 1.08; letter-spacing: -.045em; margin: 0; }
-.k-title { font-size: var(--k-title); font-weight: 800; line-height: 1.2; letter-spacing: -.035em; margin: 0; }
+/* 위 띠와 판. 뒤에 그림이 있으면 비치고, 없으면 solid */
+.k-top, .k-plate { --k-sub: var(--k-sub-glass); background: var(--k-glass); -webkit-backdrop-filter: blur(var(--k-blur)) saturate(1.5); backdrop-filter: blur(var(--k-blur)) saturate(1.5); }
+.k-top { display: flex; align-items: center; gap: var(--k-gap); height: var(--k-top); padding: 0 var(--k-pad); }
+.k-plate { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+.k-solid { background: var(--k-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* 판을 놓는 자리. 틈은 하나뿐 */
-.k-board { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: minmax(var(--k-cell), auto); gap: var(--k-gap); }
+/* 그림이나 아이콘으로 고르는 것. 고르면 빨강이 차오르고 크림 선. side 는 세로로 늘어선 것, in 은 선을 안쪽에 */
+.k-tab { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; line-height: 1.25; color: var(--k-sub); }
+.k-top > .k-tab { height: 100%; padding: 0 var(--k-pad); }
+.k-tab:hover { color: var(--k-ink); }
+.k-tab:is(.on, [aria-pressed=true], [aria-selected=true]) { color: var(--k-ink); background: linear-gradient(transparent -40%, var(--k-core-hi)); }
+.k-tab:is(.on, [aria-pressed=true], [aria-selected=true])::after { content: ""; position: absolute; z-index: 1; inset: auto 0 calc(var(--k-mark) * -1) 0; height: var(--k-mark); background: var(--k-line); }
+.k-tab.side:is(.on, [aria-pressed=true], [aria-selected=true]) { background: linear-gradient(90deg, transparent -40%, var(--k-core-hi)); }
+.k-tab.side:is(.on, [aria-pressed=true], [aria-selected=true])::after { inset: 0 calc(var(--k-mark) * -1) 0 auto; width: var(--k-mark); height: auto; }
+.k-tab.in:is(.on, [aria-pressed=true], [aria-selected=true])::after { bottom: 0; }
+/* 글로 된 차림표는 선만 */
+.k-sub { display: inline-flex; align-items: center; gap: 8px; height: var(--k-control); padding: 0 12px; font-weight: 600; color: var(--k-sub); }
+.k-sub:hover { color: var(--k-ink); }
+.k-sub:is(.on, [aria-pressed=true], [aria-selected=true]) { color: var(--k-ink); box-shadow: inset 0 calc(var(--k-mark) * -0.75) 0 var(--k-line); }
 
-/* 판 */
-.k-tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: calc(var(--k-pad) * .8) var(--k-pad); overflow: hidden; border: 0; background: var(--k-tile); color: var(--k-ink); text-align: start; text-decoration: none; isolation: isolate; }
-.k-tile > b { font-size: var(--k-item); font-weight: 700; line-height: 1.25; letter-spacing: -.03em; }
-.k-tile > span { font-size: var(--k-small); color: var(--k-sub); }
-.k-tile > strong { font-size: var(--k-title); font-weight: 800; line-height: 1.1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.k-tile.wide { grid-column: span 2; }
-.k-tile.big { grid-column: span 2; grid-row: span 2; }
-.k-tile.big > b { font-size: var(--k-title); font-weight: 800; }
-.k-tile.big > strong { font-size: var(--k-huge); }
-.k-tile.strong { background: var(--k-strong); color: var(--k-on-strong); }
-.k-tile.fill, .k-tile.on, .k-tile[aria-pressed=true], .k-tile[aria-selected=true], .k-tile[aria-current] { background: var(--k-fill); color: var(--k-on-fill); }
-.k-tile:is(.strong, .fill, .on, [aria-pressed=true], [aria-selected=true], [aria-current]) > span { color: inherit; opacity: .82; }
-/* 오른쪽 아래가 잘린 모서리는 색 판에만 */
-.k-tile:is(.fill, .on, [aria-pressed=true], [aria-selected=true], [aria-current]), .k-btn.main { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%); }
-/* 아이콘 하나로 둘: 왼쪽 위 작은 것, 오른쪽 아래 잘린 큰 것 */
-.k-tile[style*="--i"]::before { content: ""; width: var(--k-icon); height: var(--k-icon); margin-bottom: auto; background: currentColor; mask: var(--i) center / contain no-repeat; }
-.k-tile[style*="--i"]::after { content: ""; position: absolute; z-index: -1; right: -12%; bottom: -26%; height: 118%; aspect-ratio: 1; background: currentColor; opacity: .07; mask: var(--i) center / contain no-repeat; }
-.k-tile.row { flex-direction: row; align-items: center; justify-content: flex-start; gap: calc(var(--k-pad) * .7); min-height: var(--k-control); padding-block: 0; }
-.k-tile.row::before { margin: 0; flex: none; }
-.k-tile.row::after { content: none !important; }
-.k-tile.row > b { font-size: var(--k-body); font-weight: 650; }
-.k-tile.row > :last-child:not(b) { margin-inline-start: auto; }
-:is(a, button).k-tile { cursor: pointer; transition: filter var(--k-quick), background-color var(--k-quick); }
-:is(a, button).k-tile:hover { filter: brightness(1.14); }
-.k-tile:disabled { color: var(--k-off); background: var(--k-tile2); filter: none; cursor: default; }
+/* 단추. 크림 알약은 한 자리에 하나, 그다음은 quiet. 아이콘은 뒤의 span 에 */
+.k-pill { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--k-control); padding: 0 6px 0 var(--k-pad); border-radius: calc(var(--k-control) / 2); font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; color: var(--k-on-line); background: var(--k-line); box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36); transition: filter var(--k-quick), translate var(--k-quick); }
+.k .k-pill { padding: 0 6px 0 var(--k-pad); border-radius: calc(var(--k-control) / 2); color: var(--k-on-line); background: var(--k-line); font-weight: 700; }
+.k .k-pill:not(:has(> span)) { justify-content: center; padding: 0 var(--k-pad); }
+.k-pill:hover { filter: brightness(1.06); }
+.k-pill:active { translate: 0 1px; }
+.k-pill > span, .k-dot { display: grid; place-items: center; flex: none; border-radius: 50%; }
+.k-pill > span { width: calc(var(--k-control) - 12px); aspect-ratio: 1; color: var(--k-line); background: var(--k-on-line); }
+.k-pill > span .k-i { width: 56%; height: 56%; }
+.k .k-pill.quiet { flex-direction: row-reverse; padding: 0 var(--k-pad); color: var(--k-ink); background: var(--k-faint); box-shadow: none; }
+.k .k-pill.quiet:hover { background: var(--k-faint-hi); }
+.k-pill.quiet > span { width: auto; aspect-ratio: auto; color: inherit; background: none; }
+.k-pill.quiet > span .k-i { width: calc(var(--k-icon) * 0.9); height: calc(var(--k-icon) * 0.9); }
+/* 아이콘뿐인 단추. 덜 중요하면 ghost. 이름은 title 과 aria-label 로 */
+.k .k-dot { width: var(--k-dot); height: var(--k-dot); border-radius: 50%; color: var(--k-on-line); background: var(--k-line); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36); }
+.k .k-dot.ghost { color: var(--k-sub); background: none; box-shadow: none; }
+.k .k-dot.ghost:hover { color: var(--k-ink); background: var(--k-faint); }
+.k :is(.k-pill, .k-dot, .k-tab, .k-sub):disabled { opacity: 0.42; pointer-events: none; }
 
-/* 여러 가지를 담는 판 */
-.k-sheet { padding: var(--k-pad); background: var(--k-tile); color: var(--k-ink); }
-.k-line { display: flex; align-items: center; justify-content: space-between; gap: var(--k-pad); min-height: var(--k-control); border-top: 1px solid var(--k-line); }
-.k-line > :last-child { font-weight: 700; }
+/* 목록의 줄. 단단한 판이고 --pic 은 오른쪽 끝에서만 은은하게, 고르면 또렷하게. --c 는 그 줄의 색 */
+.k .k-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--k-gap); min-height: calc(var(--k-control) * 1.6); padding: 0 var(--k-pad); text-align: start; background: linear-gradient(100deg, color-mix(in srgb, var(--c, transparent) 26%, var(--k-solid)), var(--k-solid) 36%); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36); }
+.k-row::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: 45%; background: var(--pic, none) 74% 50%/cover; opacity: 0.34; -webkit-mask: linear-gradient(90deg, transparent, currentColor); mask: linear-gradient(90deg, transparent, currentColor); }
+.k .k-row:is(.on, [aria-pressed=true], [aria-selected=true]) { background: linear-gradient(100deg, var(--k-core-hi), var(--k-core) 70%); }
+.k-row:is(.on, [aria-pressed=true], [aria-selected=true])::before { width: 62%; opacity: 1; }
+.k-row > .k-meter { position: absolute; inset: auto 0 0; }
 
-/* 버튼, 입력, 하나 고르기, 켜고 끄기, 막대 */
-.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--k-control); padding: 0 calc(var(--k-pad) * 1.2); background: var(--k-tile2); color: var(--k-ink); font-size: var(--k-body); font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer; transition: filter var(--k-quick); }
-.k-btn:hover { filter: brightness(1.12); }
-.k-btn.main { background: var(--k-fill); color: var(--k-on-fill); }
-.k-btn.danger { background: none; color: var(--k-danger); }
-.k-btn:disabled { color: var(--k-off); filter: none; cursor: default; }
-.k-field { width: 100%; min-height: var(--k-control); padding: 0 var(--k-pad); background: var(--k-tile); color: var(--k-ink); font-size: max(16px, var(--k-body)); }
-.k-field::placeholder { color: var(--k-off); opacity: 1; }
-.k-pick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
-.k-pick > button { min-height: var(--k-control); padding: 0 8px; background: var(--k-tile2); color: var(--k-ink); font-size: var(--k-small); font-weight: 650; cursor: pointer; }
-.k-pick > button.on { background: var(--k-ink); color: var(--k-ground); }
-.k-switch { appearance: none; position: relative; flex: none; width: calc(var(--k-control) * 1.1); height: calc(var(--k-control) * .6); background: var(--k-off); cursor: pointer; transition: background-color var(--k-quick); }
-.k-switch::before { content: ""; position: absolute; inset: 3px auto 3px 3px; aspect-ratio: 1; background: #fff; transition: left var(--k-quick); }
-.k-switch:checked { background: var(--k-fill); }
-.k-switch:checked::before { left: calc(var(--k-control) * .5 + 3px); background: var(--k-on-fill); }
-.k-range { appearance: none; width: 100%; height: 28px; background: linear-gradient(var(--k-ink), var(--k-ink)) 0 50% / var(--v, 50%) 4px no-repeat, linear-gradient(var(--k-line), var(--k-line)) 0 50% / 100% 4px no-repeat; cursor: pointer; }
-.k-range::-webkit-slider-thumb { appearance: none; width: 10px; height: 24px; background: var(--k-ink); }
-.k-range::-moz-range-thumb { width: 10px; height: 24px; border: 0; border-radius: 0; background: var(--k-ink); }
-.k-meter { height: 5px; background: var(--k-line); }
-.k-meter > i { display: block; height: 100%; width: var(--v, 0%); background: currentColor; }
-.k-toast { display: inline-flex; align-items: center; min-height: var(--k-control); padding: 0 var(--k-pad); background: var(--k-strong); color: var(--k-on-strong); font-weight: 650; }
+/* 끼우는 칸. 한 모서리가 깎이고 빈 칸은 파임. 든 것의 그림은 칸을 넘어 나옴. --c 는 등급 */
+.k .k-slot { position: relative; display: grid; place-items: center; filter: drop-shadow(0 8px 9px rgba(0, 0, 0, 0.36)); }
+.k-slot::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%); background: linear-gradient(var(--c, var(--k-line)), var(--c, var(--k-line))) 0 100%/100% var(--k-mark) no-repeat, linear-gradient(160deg, var(--k-n2), var(--k-n1) 78%); }
+.k-slot > * { position: relative; }
+.k .k-slot.empty { color: var(--k-off); filter: none; }
+.k-slot.empty::before { background: var(--k-well); box-shadow: inset 0 9px 12px -4px rgba(0, 0, 0, 0.55); }
 
-@media (max-width: 640px) { .k[data-size=web], .k:not([data-size]) { --k-huge: 48px; --k-title: 26px; } .k-board { --cols: 2 !important; } }
-@media (prefers-reduced-motion: reduce) { .k, .k * { transition-duration: 0s !important; animation: none !important; } }
+/* 찬 만큼과 밀어서 고르는 것. 손잡이도 크림 선. 막대의 바탕은 --g (밀었을 때의 결과) */
+.k-meter { height: var(--k-mark); background: var(--k-well); }
+.k-meter > i { display: block; width: var(--v, 0%); height: 100%; background: var(--c, var(--k-line)); }
+.k .k-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; background: var(--g, var(--k-faint-hi)) 0 50%/100% 8px no-repeat; cursor: pointer; }
+.k-range::-webkit-slider-runnable-track { height: 24px; }
+.k-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 24px; border-radius: 0; background: var(--k-line); box-shadow: 0 0 0 3px var(--k-ground); }
+.k-range::-moz-range-thumb { width: 6px; height: 24px; border: 0; border-radius: 0; background: var(--k-line); box-shadow: 0 0 0 3px var(--k-ground); }
+
+.k .k-field { width: 100%; height: var(--k-control); padding: 0 12px; color: var(--k-ink); background: var(--k-well); }
+.k .k-switch { -webkit-appearance: none; appearance: none; flex: none; width: 44px; height: 24px; background: linear-gradient(var(--k-line), var(--k-line)) 0 0/6px 100% no-repeat var(--k-faint-hi); cursor: pointer; transition: background-position var(--k-quick); }
+.k .k-switch:checked { background-color: var(--k-core-hi); background-position: 100% 0; }
+/* 덧붙는 표시. 글을 늘리지 않고 title 로 */
+.k-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 7px; border-radius: 12px; font-size: var(--k-small); font-weight: 650; color: var(--k-ink); background: var(--k-ground); box-shadow: 0 3px 7px rgba(0, 0, 0, 0.35); }
+.k-badge.hot { background: var(--k-core-hi); }
+.k-badge .k-i { width: 14px; height: 14px; }
+
+.k-small { font-size: var(--k-small); color: var(--k-sub); }
+.k-item { font-size: var(--k-item); font-weight: 700; letter-spacing: -0.03em; }
+.k-title { font-size: var(--k-title); font-weight: 700; line-height: 1.2; letter-spacing: -0.045em; }
+@media (prefers-reduced-motion: reduce) { .k * { transition: none !important; } }

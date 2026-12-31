@@ -1,47 +1,34 @@
-/* 부품은 판 하나 (.k-tile). 칠은 k-tile--fill. 안에 k-tile__icon, k-tile__ghost (잘린 큰 아이콘), k-tile__name, k-tile__value */
-.k-huge { font-size: var(--k-huge); -unity-font-style: bold; }
+/* 위 띠와 판은 검정 반투명, 고른 것은 진한 빨강, 지금 자리는 크림 선 (k-mark 요소) */
+.k-small { font-size: var(--k-small); color: var(--k-sub); }
+.k-body { font-size: var(--k-body); }
+.k-item { font-size: var(--k-item); -unity-font-style: bold; }
 .k-title { font-size: var(--k-title); -unity-font-style: bold; }
+.k-icon { width: var(--k-icon); height: var(--k-icon); -unity-background-image-tint-color: var(--k-ink); }
 
-.k-tile {
-    justify-content: flex-end;
-    overflow: hidden;
-    margin: 0 var(--k-gap) var(--k-gap) 0;
-    padding: 22px var(--k-pad);
-    border-width: 0;
-    border-top-width: 1px;
-    border-top-color: var(--k-line);
-    border-radius: 0;
-    background-color: var(--k-tile);
-    color: var(--k-ink);
-    transition-property: background-color;
-    transition-duration: var(--k-quick);
-}
-.k-tile:hover { background-color: var(--k-tile2); }
-/* 고른 것. 오른쪽 아래가 잘린 그림을 색으로 물들임 */
-.k-tile--fill,
-.k-tile--fill:hover {
-    border-top-width: 0;
-    background-color: rgba(0, 0, 0, 0);
-    background-image: url("karmo-cut.png");
-    -unity-slice-left: 4;
-    -unity-slice-top: 4;
-    -unity-slice-right: 24;
-    -unity-slice-bottom: 24;
-    -unity-background-image-tint-color: var(--k-fill);
-    color: var(--k-on-fill);
-}
-.k-tile--row { flex-direction: row; align-items: center; justify-content: flex-start; height: var(--k-control); padding: 0 var(--k-pad); }
-.k-tile:disabled { opacity: 1; background-color: var(--k-tile2); color: var(--k-off); }
-.k-tile:focus { border-width: var(--k-focus); border-color: var(--k-ink); }
+.k-top { flex-direction: row; align-items: center; height: var(--k-top); padding: 0 var(--k-pad); background-color: var(--k-glass); }
+.k-plate { padding: var(--k-pad); background-color: var(--k-glass); }
+.k-top, .k-plate { --k-sub: var(--k-sub-glass); }
 
-.k-tile__icon { width: var(--k-icon); height: var(--k-icon); margin-bottom: auto; -unity-background-image-tint-color: var(--k-ink); }
-.k-tile__ghost { position: absolute; right: -28px; bottom: -44px; width: 190px; height: 190px; opacity: 0.07; -unity-background-image-tint-color: var(--k-ink); }
-.k-tile--fill .k-tile__icon,
-.k-tile--fill .k-tile__ghost { -unity-background-image-tint-color: var(--k-on-fill); }
-.k-tile__name { margin: 0; padding: 0; font-size: var(--k-item); -unity-font-style: bold; }
-.k-tile__note { margin: 0; padding: 0; font-size: var(--k-small); color: var(--k-sub); }
-.k-tile--fill .k-tile__note { color: var(--k-on-fill); }
-.k-tile__value { margin: 0; padding: 0; font-size: var(--k-title); -unity-font-style: bold; }
+/* 고르는 것. 안에 k-mark 를 하나 두면 고를 때만 보임 */
+.k-tab { align-items: center; justify-content: center; margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); color: var(--k-sub); transition-property: background-color; transition-duration: var(--k-quick); }
+.k-tab:hover { color: var(--k-ink); }
+.k-tab--on, .k-tab--on:hover { background-color: var(--k-core-hi); color: var(--k-ink); }
+.k-mark { position: absolute; left: 0; right: 0; bottom: 0; height: var(--k-mark); background-color: var(--k-line); display: none; }
+.k-tab--on > .k-mark { display: flex; }
 
-.k-meter { height: 5px; background-color: var(--k-line); }
-.k-meter__fill { height: 5px; background-color: var(--k-ink); }
+/* 단추. 크림 알약은 한 자리에 하나, 그다음은 quiet */
+.k-pill { flex-direction: row; align-items: center; justify-content: space-between; height: var(--k-control); margin: 0; padding: 0 var(--k-pad); border-width: 0; border-radius: 28px; font-size: var(--k-body); -unity-font-style: bold; color: var(--k-on-line); background-color: var(--k-line); }
+.k-pill > .k-icon { -unity-background-image-tint-color: var(--k-on-line); }
+.k-pill--quiet { color: var(--k-ink); background-color: var(--k-faint); }
+.k-pill--quiet:hover { background-color: var(--k-faint-hi); }
+.k-pill--quiet > .k-icon { -unity-background-image-tint-color: var(--k-ink); }
+.k-dot { align-items: center; justify-content: center; width: var(--k-dot); height: var(--k-dot); margin: 0; padding: 0; border-width: 0; border-radius: 24px; background-color: var(--k-line); }
+.k-dot > .k-icon { -unity-background-image-tint-color: var(--k-on-line); }
+.k-pill:disabled, .k-dot:disabled { opacity: 0.42; }
+
+/* 끼우는 칸. 오른쪽 아래가 깎인 그림을 물들임. 등급 색은 안의 k-mark 에 */
+.k-slot { align-items: center; justify-content: center; margin: 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); background-image: url("karmo-cut.png"); -unity-slice-left: 4; -unity-slice-top: 4; -unity-slice-right: 24; -unity-slice-bottom: 24; -unity-background-image-tint-color: var(--k-n1); }
+.k-slot--empty { -unity-background-image-tint-color: var(--k-well); }
+
+.k-meter { height: var(--k-mark); background-color: var(--k-well); }
+.k-meter__fill { height: 100%; background-color: var(--k-line); }

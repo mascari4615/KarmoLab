@@ -1,11 +1,22 @@
 # @karmo/design
 
-디자인 정본의 값과 부품. 규칙과 제품표는 memo `design/canon/README.md` (Dash 북마크의 디자인 정본 덱).
+디자인 정본의 값과 부품. 웹, 프로그램, 게임이 같이 씀. 규칙과 판정은 memo `design/canon/README.md` (Dash 북마크의 디자인 정본 덱).
 
-- 고칠 곳: `tokens.json` (값), `src/parts.css`, `src/parts.uss` (부품). 그다음 `npm run build`, `npm test`
-- 웹과 프로그램: `dist/karmo.css`. 뿌리에 `class="k"`, `data-size` (web, program, game), `data-surface` (day, night, scene, 없으면 기기 설정), 하늘은 `--k-sky`, 색은 `--k-fill`, `--k-on-fill`. 부품은 판 하나 (`k-tile`)
-- 유니티 UI Toolkit: `dist/karmo.uss` 와 `dist/karmo-cut.png` 를 같은 폴더에. 뿌리에 `k` 클래스. 크기는 세로 1080 기준. 에디터에서 연 적은 아직 없음
-- 시험: 생성물이 최신인지, 글자 대비 4.5:1, 가장 작은 글자, 부품이 색과 글자 크기를 직접 적지 않는지
-- 쓰는 곳: 아직 없음
+바탕은 그 화면이 다루는 그림, 그 위는 검정 반투명, 고른 것은 진한 빨강, 지금 자리는 크림 선.
 
-> 2026-12-31 지금: `packages/design` 의 값은 거절된 2판. memo `design/canon/README.md` 의 판정이 통과로 바뀌기 전에는 쓰지 말 것.
+- 고칠 곳: `tokens.json` (24색과 거기서 나오는 값), `src/parts.css`, `src/parts.uss` (부품). 그다음 `npm run build`, `npm test`
+- 웹과 프로그램: `dist/karmo.css`. 뿌리에 `class="k"` 와 `data-size` (web, program, game)
+- 유니티 UI Toolkit: `dist/karmo.uss` 와 `dist/karmo-cut.png` 를 같은 폴더에. 뿌리에 `k` 클래스. 크기는 1920x1080 기준. 흐림은 유니티에 없어 반투명까지만. 에디터에서 연 적은 아직 없음
+- 눌러 보는 견본: `demo.html`
+
+| 부품 | 쓰는 곳 |
+| --- | --- |
+| `k-top`, `k-plate` | 위 띠, 그림 위의 판. 뒤에 그림이 없으면 `k-solid` |
+| `k-tab` (`side`, `in`) | 그림이나 아이콘으로 고르는 것. `on` 이나 `aria-pressed` |
+| `k-sub` | 글로 된 차림표 |
+| `k-pill` (`quiet`), `k-dot` (`ghost`) | 단추. 크림 알약은 한 자리에 하나 |
+| `k-row` | 목록의 줄. `--pic` 오른쪽 끝의 그림, `--c` 그 줄의 색 |
+| `k-slot` (`empty`) | 끼우는 칸. 장비처럼 끼우는 것에만 |
+| `k-meter`, `k-range`, `k-field`, `k-switch`, `k-badge` | 양, 막대, 입력, 켜고 끄기, 덧붙는 표시 |
+
+쓰는 제품은 아직 없음.

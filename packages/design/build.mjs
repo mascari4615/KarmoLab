@@ -1,7 +1,7 @@
 /**
  * `npm run build`: tokens.json 과 src/ 의 부품으로 dist/ 를 만듦
- * - karmo.css: 웹과 프로그램. 뿌리에 class="k" 와 data-size, data-surface, 하늘은 --k-sky
- * - karmo.uss: 유니티 UI Toolkit. 뿌리에 class="k". 크기는 세로 1080 기준
+ * - karmo.css: 웹과 프로그램. 뿌리에 class="k" 와 data-size
+ * - karmo.uss: 유니티 UI Toolkit. 뿌리에 class="k". 크기는 1920x1080 기준. 흐림은 유니티에 없어 반투명까지만
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -9,37 +9,38 @@ import { pathToFileURL } from 'node:url';
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 export const tokens = JSON.parse(read('tokens.json'));
 const HEAD = '/* 생성물. 고칠 곳은 packages/design 의 tokens.json 과 src/, 그다음 `npm run build` */\n';
-const vars = (o, unit = '') => Object.entries(o).map(([k, v]) => `--k-${k}: ${v}${unit};`).join(' ');
+
+/** `red0` 을 24색 안의 값으로 */
+export const at = (key) => {
+  const [, row, i] = key.match(/^([a-z]+)(\d)$/);
+  return tokens.palette[row][i];
+};
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mix = ([a, b, t]) => `#${rgb(at(a)).map((v, i) => Math.round(v + (rgb(at(b))[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
+const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+
+/** 부품이 쓰는 색. 모두 24색에서 나옴 */
+export const colors = {
+  ...each(tokens.role, at),
+  ...each(tokens.mix, mix),
+  ...each(tokens.glass, ([key, a]) => `rgba(${rgb(at(key)).join(', ')}, ${a})`),
+};
+const palette = Object.fromEntries(Object.entries(tokens.palette).flatMap(([row, c]) => c.map((v, i) => [row + i, v])));
+const lines = (o, unit = '') => Object.entries(o).map(([k, v]) => `  --k-${k}: ${v}${unit};`).join('\n');
 
 export function css() {
-  const { surface, size, cut, motion } = tokens;
-  const face = (k) => `--k-fill: var(--k-strong); --k-on-fill: var(--k-on-strong); color-scheme: ${k === 'day' ? 'light' : 'dark'}; ${vars(surface[k])}`;
   return [
-    HEAD,
-    `.k { ${face('day')} }`,
-    `@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .k:not([data-surface]) { ${face('night')} } }`,
-    `:root[data-theme=dark] .k:not([data-surface]) { ${face('night')} }`,
-    ...Object.keys(surface).map((k) => `.k[data-surface=${k}] { ${face(k)} }`),
-    ...Object.entries(size).map(([k, v]) => `${k === 'web' ? '.k, ' : ''}.k[data-size=${k}] { ${vars(v, 'px')} --k-cut: ${cut[k]}px; }`),
-    `.k { ${Object.entries(motion).map(([k, v]) => `--k-${k}: ${v}ms;`).join(' ')} }`,
+    `${HEAD}.k {\n${lines({ ...palette, ...colors })}\n${lines(tokens.motion, 'ms')}\n}`,
+    ...Object.entries(tokens.size).map(([k, v]) => `${k === 'web' ? '.k, ' : ''}.k[data-size=${k}] {\n${lines(v, 'px')}\n}`),
     '',
     read('src/parts.css'),
   ].join('\n');
 }
 
 export function uss() {
-  const { surface, size, motion } = tokens;
-  const [fill, on] = tokens.products['Witch-Mendokusai'].fill;
-  const lines = (o, unit = '') => Object.entries(o).map(([k, v]) => `    --k-${k}: ${v}${unit};`);
+  const { blur, ...size } = tokens.size.game;
   return [
-    HEAD + '.k {',
-    ...lines(surface.scene),
-    `    --k-fill: ${fill};`,
-    `    --k-on-fill: ${on};`,
-    ...lines(size.game, 'px'),
-    ...Object.entries(motion).map(([k, v]) => `    --k-${k}: ${v / 1000}s;`),
-    '    color: var(--k-ink);',
-    '}',
+    `${HEAD}.k {\n${lines({ ...palette, ...colors })}\n${lines(size, 'px')}\n${lines(each(tokens.motion, (v) => v / 1000), 's')}\n  color: var(--k-ink);\n}`,
     '',
     read('src/parts.uss'),
   ].join('\n');
