@@ -10,7 +10,7 @@
     {"id": "newyear", "name": "Arrivederci", "line": "새해 자정에 맞춰 트는 카운트다운", "url": "https://arrivederci.mascari4615.com/", "folder": "apps/newyear", "front": true},
     {"id": "karmo-maid", "name": "KarmoMaid", "line": "화면 곁에 떠 있는 동반자", "url": "https://maid.mascari4615.com/", "folder": "packages/karmo-maid"},
     {"id": "karmo-launcher", "name": "Karmo Launcher", "line": "내 프로그램 라이브러리", "url": "https://launcher.mascari4615.com/", "folder": "apps/karmo-launcher"},
-    {"id": "karmolab-extension", "name": "KarmoLab 확장", "line": "유튜브 쇼츠 옆에 올린 날짜 표시", "url": "https://extension.mascari4615.com/", "folder": "apps/site-router/home/at/extension", "front": true},
+    {"id": "karmolab-extension", "name": "KarmoLab 확장", "line": "유튜브 쇼츠 옆에 올린 날짜 표시", "url": "https://chromewebstore.google.com/detail/karmolab/abbgfjcinlenmpbkncidopdbdepijmao", "edge": "https://microsoftedge.microsoft.com/addons/detail/karmolab/jdcednpgpangenogcnolmpgmdddclllo", "front": true},
     {"id": "blog", "name": "Blog", "line": "카모뜨린의 글 330편", "url": "https://blog.mascari4615.com/", "folder": "apps/blog"},
     {"id": "karmo-dash", "name": "KarmoDash", "line": "캘린더, 할 일, 애니 업로드 안내", "url": "https://dash.mascari4615.com/", "folder": "apps/karmo-dash"},
     {"id": "karmo-files", "name": "KarmoFiles", "line": "노트북 파일과 암호화 클라우드", "url": "https://files.mascari4615.com/", "folder": "apps/karmo-files"}

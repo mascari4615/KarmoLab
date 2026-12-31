@@ -14,6 +14,7 @@ on:
       - 'apps/site-router/page/**'
       - 'apps/site-router/scripts/**'
       - 'data/services.json'
+      - 'apps/newyear/src/scenes.mjs'
       - '.github/workflows/deploy-site-router.yml'
   workflow_dispatch: {}
 

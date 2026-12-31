@@ -37,7 +37,8 @@ const BLOG_OWN = ['posts', 'feed.xml'];
 const MOVED = Object.entries({
   about: 'https://portfolio.mascari4615.com/',
   bot: 'https://byeoru.mascari4615.com/',
-  extension: 'https://extension.mascari4615.com/',
+  // 스토어 두 곳에 개인정보처리방침 주소로 등록돼 있음. 그 내용이 있는 고객센터로
+  extension: 'https://help.mascari4615.com/services/extension/',
 }).flatMap(([from, to]) => [`/${from}/* ${to} 301`, `/${from} ${to} 301`]);
 /** 검색엔진 소유 확인 파일과 공용 머리 파일. blog 가 원래 받던 것 */
 const BLOG_MISC = ['favicon.ico', 'robots.txt', 'sitemap.xml', 'sitemap-root.xml', 'BingSiteAuth.xml',

@@ -11,7 +11,8 @@
 <style>
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:root{--w:1200px}main{padding-block:32px 40px}.name{font:inherit;font-weight:700;font-size:17px;letter-spacing:-.02em;color:inherit;cursor:default;position:relative}.name input{position:absolute;inset:0;width:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:default}
 .all{display:grid;grid-template-columns:1fr 1fr;gap:24px}.all.dev{grid-template-columns:repeat(4,1fr)}.all .shot{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}.all h2{margin-top:12px;font-size:17px;line-height:1.4;font-weight:650;letter-spacing:-.02em}.all p{font-size:14px;line-height:1.45;color:var(--sub);margin-top:2px}.all a:hover h2{text-decoration:underline;text-underline-offset:3px}
-.clock{display:grid;place-items:center;background:#000;color:#fff;container-type:inline-size}.clock time{font-size:23cqw;font-weight:700;letter-spacing:-.05em;font-variant-numeric:tabular-nums;line-height:1}
+.clock{position:relative;overflow:hidden;display:grid;place-items:center;background:#000;color:#fff;container-type:inline-size}.clock .scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;scale:1.25;filter:blur(14px) brightness(.5)}.clock time{position:relative;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.all li{position:relative}.stores{position:absolute;right:0;bottom:2px;display:flex;gap:6px}.stores a{display:flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 10px;border-radius:18px;font-size:14px;font-weight:600;border:1px solid var(--line)}.stores a:hover{background:var(--band)}.dev .stores a{width:36px;padding:0;justify-content:center;font-size:0;gap:0}@media(max-width:700px){.stores a{width:40px;height:40px;padding:0;justify-content:center;font-size:0;gap:0}.all li:has(.stores) p{padding-right:92px}}.dev li:has(.stores) p{padding-right:84px}.clock time{font-size:23cqw;font-weight:700;letter-spacing:-.05em;font-variant-numeric:tabular-nums;line-height:1}
 @media(max-width:1000px){.all.dev{grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){.head nav{display:flex;gap:16px;font-size:14px}}@media(max-width:700px){main{padding-block:24px 40px}.all{grid-template-columns:1fr;gap:28px}.all.dev{grid-template-columns:1fr 1fr;gap:24px 14px}.all h2{font-size:16px;margin-top:9px}.all p{font-size:13px}}
 </style></head><body>
 <header class="head"><div class="in"><label class="name">Mascari4615<input type="text" inputmode="numeric" autocomplete="off" tabindex="-1" aria-hidden="true"></label><nav><a href="https://portfolio.mascari4615.com/">소개</a><a href="https://help.mascari4615.com/">고객센터</a><a href="https://github.com/mascari4615">GitHub</a></nav></div></header>
@@ -23,6 +24,8 @@
 const two=n=>String(Math.floor(n)%60).padStart(2,'0'),K=9*36e5;
 const tick=()=>{const left=Math.floor((Date.UTC(new Date(Date.now()+K).getUTCFullYear()+1,0,1)-K-Date.now())/1e3),now=new Date();document.querySelectorAll('.clock time').forEach(t=>t.textContent=t.dataset.now==null?Math.floor(left/3600)+':'+two(left/60)+':'+two(left):now.getHours()+':'+two(now.getMinutes()))};
 tick();setInterval(tick,1000);
+// Edge 로 보고 있으면 확장 그림도 Edge 스토어로
+if(/ Edg\//.test(navigator.userAgent))document.querySelectorAll('[data-edge]').forEach(a=>a.href=a.dataset.edge);
 // 개발자 모드: 4615 를 치면 나머지 서비스가 나오고 다시 치면 숨음. 숨기는 것이지 잠그는 것이 아님.
 // 폰은 왼쪽 위 이름을 누르면 숫자판이 뜸
 const DEV={{dev}},CODE='4615',KEY='mascari4615.dev',list=document.querySelector('.all'),pad=document.querySelector('.name input');let on=false,typed='';

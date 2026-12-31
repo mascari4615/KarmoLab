@@ -6,7 +6,7 @@
  *   dash.*  뿌리를 전용 front (`/dash/`) 로. KarmoLab 셸을 안 싣는 제 장
  *   mascari4615.com (apex, www) 는 서비스 소개 한 장 (`home/`). 원본으로 안 감
  *   blog.*  뿌리를 글 목록 (`/posts/`) 으로
- *   byeoru.* (옛 yon.*), extension.*, launcher.*, maid.*  소개 한 장씩 (`home/at/`). 원본으로 안 감
+ *   byeoru.* (옛 yon.*), launcher.*, maid.*  소개 한 장씩 (`home/at/`). 원본으로 안 감
  *   portfolio.*  소개와 포트폴리오 한 장 (`apps/portfolio`). blog, lab, dash 의 `/about/` 도 여기로
  * 그 외 경로는 그대로. 되돌리기는 DNS 삭제
  */
@@ -39,7 +39,7 @@ export function originFor(host, fallback) {
 }
 
 /** 이 저장소의 파일 (`home/at/<이름>/`) 로 답하는 소개 장. bot.* 은 봇 서버 API 라 벼루는 byeoru.* */
-export const PAGE_HOSTS = ['byeoru', 'extension', 'launcher', 'maid'];
+export const PAGE_HOSTS = ['byeoru', 'launcher', 'maid'];
 
 /** 이름이 바뀐 호스트. 디스코드의 봇 이름은 벼루 (2026-12-31 하루 yon.* 이었음) */
 export const RENAMED_HOSTS = { yon: 'byeoru' };

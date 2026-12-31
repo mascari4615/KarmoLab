@@ -27,6 +27,11 @@ test('심사 중인 KarmoGG 와 그 안의 미래시 달력은 넣지 않는다'
   assert.doesNotMatch(html, /karmogg|maple\.mascari|mirae|미래시/i);
 });
 
+test('확장은 두 스토어 가운데 고른다', () => {
+  assert.match(html, /class="stores"><a href="https:\/\/chromewebstore\.google\.com\/detail\/karmolab\/[a-p]{32}"/);
+  assert.match(html, /href="https:\/\/microsoftedge\.microsoft\.com\/addons\/detail\/karmolab\/[a-p]{32}"/);
+});
+
 test('쓰는 그림이 다 있다', () => {
   for (const [, p] of html.matchAll(/src=\\?"(\/img\/[^"\\]+)/g)) assert.ok(fs.existsSync(at(`../home${p}`)), p);
 });
@@ -72,7 +77,7 @@ test('소개 장은 정본 CSS 를 쓰고 색을 새로 칠하지 않는다', ()
 });
 
 test('목록의 서비스는 모두 제 주소의 뿌리다', () => {
-  for (const s of services) assert.match(s.url, /^https:\/\/[a-z]+\.mascari4615\.com\/$/, s.name);
+  for (const s of services) if (!s.edge) assert.match(s.url, /^https:\/\/[a-z]+\.mascari4615\.com\/$/, s.name);
   for (const host of PAGE_HOSTS) assert.ok(services.some((s) => s.url === `https://${host}.mascari4615.com/`), host);
 });
 
