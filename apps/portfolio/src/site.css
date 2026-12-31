@@ -61,12 +61,13 @@ dt .i{width:15px;height:15px}
 .card:has(img.fit),.thumb:has(img.fit),.screen img.fit{background:var(--k-n5)}
 .card .shot img.fit{object-fit:contain;padding:8% 24% 20%}
 .card:has(img.fit) .on{background:none;color:var(--k-n0)}.card:has(img.fit) small{color:var(--k-n2)}
-/* 어두운 화면의 로고는 어두운 판 위에 밝게 뒤집음. 상세 창은 바탕도 그림에 있어 같이 뒤집힘 */
+/* 어두운 화면의 로고는 어두운 판 위에. 흑백 로고 (mono) 만 밝게 뒤집고, 상세 창은 바탕도 그림에 있어 같이 뒤집힘 */
 @media(prefers-color-scheme:dark){
-.card:has(img.fit),.thumb:has(img.fit){background:var(--k-solid)}
-.card .shot img.fit,.thumb img.fit,.screen img.fit{filter:invert(1) grayscale(1)}
+.card:has(img.fit),.thumb:has(img.fit),.screen img.fit{background:var(--k-n0)}
+.card:has(img.fit){background:var(--k-solid)}
+img.mono{filter:invert(1) grayscale(1)}
 .card:has(img.fit) .on{color:var(--k-n5)}.card:has(img.fit) small{color:var(--k-n4)}
-#reader .screen img.fit{background:color-mix(in srgb,var(--k-n5),var(--k-n4) 30%);box-shadow:none}
+#reader .screen img.mono{background:color-mix(in srgb,var(--k-n5),var(--k-n4) 30%);box-shadow:none}
 }
 .missing b{display:none}
 
@@ -96,12 +97,12 @@ html:has(#project[open]){overflow:hidden;scrollbar-gutter:auto}
 .scene div{height:calc(100dvh - 48px);overflow:hidden}
 .scene img{scale:1.2;filter:blur(26px) saturate(1.25)}
 .scene div::after{content:"";position:absolute;inset:0;height:calc(100dvh - 48px);background:light-dark(rgb(248 245 236/.66),rgb(13 14 17/.64))}
-.dialog-bar{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;height:0}
-.k #close-project{height:40px;margin:12px 14px 0 0;padding:0 14px 0 16px;font-size:var(--k-small);line-height:1;flex-direction:row;background:var(--k-glass);-webkit-backdrop-filter:blur(var(--k-blur));backdrop-filter:blur(var(--k-blur))}
-.k #close-project:hover{background:var(--k-faint-hi)}
+/* 닫기 띠는 제 높이를 차지함. 내린 글은 단추에 덮이지 않고 띠 밑에서 흐려짐 */
+.dialog-bar{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;align-items:center;height:56px;padding:0 14px;background:var(--k-glass);-webkit-backdrop-filter:blur(var(--k-blur)) saturate(1.5);backdrop-filter:blur(var(--k-blur)) saturate(1.5)}
+.k #close-project{height:40px;padding:0 14px 0 16px;font-size:var(--k-small);line-height:1;flex-direction:row}
 #close-project .i{width:18px;height:18px}
-#reader{position:relative;z-index:1;padding:30px 32px 32px}
-.whead{padding:0 96px 22px 0}
+#reader{position:relative;z-index:1;padding:20px 32px 32px}
+.whead{padding:0 0 22px}
 .eyebrow{font-size:var(--k-small);font-weight:600;color:var(--k-sub-glass)}
 .whead h2{font-size:var(--k-title);line-height:1.25;letter-spacing:-.045em;margin-top:2px;overflow-wrap:anywhere}
 .subtitle{font-size:16px;color:var(--k-sub-glass);margin-top:4px}
@@ -181,7 +182,7 @@ main{padding:16px 20px 0}
 .hello-facts{grid-template-columns:1fr;gap:12px}
 #project{width:100%;height:100dvh;max-height:none;margin:0}
 .scene div,.scene div::after{height:100dvh}
-#reader{padding:22px 16px 28px}
+#reader{padding:16px 16px 28px}
 .whead h2{font-size:26px}
 .cards{grid-template-columns:1fr;gap:12px}
 .card .on{padding:44px 16px 12px}

@@ -55,6 +55,14 @@ test('id 가 겹치거나 단계가 틀리면 멈춘다', () => {
   assert.throws(() => render(wrong), /tier/);
 });
 
+test('어두운 화면에서 뒤집는 것은 흑백 로고뿐', () => {
+  const data = sample();
+  data.works.push(work('woodon', { tier: 'main', image: 'a.png', imageKind: '로고' }), work('color', { tier: 'main', image: 'b.png', imageKind: '로고' }));
+  const { html } = render(data);
+  assert.match(html, /<img class="fit mono" src="a\.png"/);
+  assert.match(html, /<img class="fit" src="b\.png"/);
+});
+
 test('자료의 글이 태그로 새지 않는다', () => {
   const { html } = render(sample());
   assert.doesNotMatch(html, /<\/script><b>x/);

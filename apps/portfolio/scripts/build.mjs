@@ -21,6 +21,9 @@ const icon = (name) => {
 const HISTORY_ICON = { work: 'briefcase', content: 'monitor-play', school: 'graduation-cap', award: 'trophy' };
 const LINK_ICON = { GitHub: 'github', '블로그': 'pen-line', LinkedIn: 'linkedin' };
 
+/** 흑백 로고. 어두운 화면에서 밝게 뒤집음. 색이 있는 로고는 제 색 그대로 */
+const MONO_LOGOS = new Set(['woodon']);
+
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** script 태그 안에 넣는 JSON */
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
@@ -44,7 +47,7 @@ export function publicData(data) {
     ids.add(w.id);
     if (!['main', 'pick', 'more'].includes(w.tier)) throw new Error(`${w.id}: tier`);
     // 이름을 되풀이하는 요약은 뺌
-    return { ...w, period: dots(w.period), summary: w.summary === w.name ? '' : w.summary };
+    return { ...w, ...(MONO_LOGOS.has(w.id) && { mono: true }), period: dots(w.period), summary: w.summary === w.name ? '' : w.summary };
   });
   return { profile: data.profile, glossary: data.glossary || {}, history, works, secrets };
 }
@@ -86,7 +89,7 @@ export function render(data, { thisYear = new Date().getFullYear() } = {}) {
   const role = (w) => w.roleText || (w.roles || []).join(', ');
   const out = (url) => `href="${esc(url)}" target="_blank" rel="noopener"`;
   // 로고는 전체가 보이게, 배너와 화면은 칸을 채움
-  const pic = (w) => (w.image ? `<img class="${w.imageKind === '로고' ? 'fit' : ''}" src="${esc(w.image)}" alt="" loading="lazy">` : `<span class="missing"><b>${esc(w.name)}</b></span>`);
+  const pic = (w) => (w.image ? `<img class="${w.imageKind === '로고' ? 'fit' : ''}${w.mono ? ' mono' : ''}" src="${esc(w.image)}" alt="" loading="lazy">` : `<span class="missing"><b>${esc(w.name)}</b></span>`);
 
   const card = (w) => `<a class="card" href="#w/${w.id}" aria-label="${esc([w.name, meta(w)].join(', '))}"><span class="shot">${pic(w)}</span><span class="on"><b>${explain(w.name)}</b><small>${esc(meta(w))}</small></span></a>`;
   const row = (w) => `<a class="detail-row" href="#w/${w.id}"><span class="thumb">${pic(w)}</span><span class="detail-copy"><b>${explain(w.name)}</b>${w.summary ? `<span>${explain(w.summary)}</span>` : ''}<small>${esc([meta(w), role(w)].filter(Boolean).join(' / '))}</small></span></a>`;

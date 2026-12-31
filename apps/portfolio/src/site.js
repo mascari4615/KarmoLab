@@ -20,7 +20,7 @@ function workHtml(w) {
     .map(([label, value, ic]) => `<div><dt>${icons[ic]}${label}</dt><dd>${esc(value)}</dd></div>`).join('');
   const links = (w.links || []).map(([label, url]) => `<a class="k-pill k-quiet" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}<span>${icons['arrow-up-right']}</span></a>`).join('');
   const shot = w.image
-    ? `<figure class="screen"><img class="${w.imageKind === '로고' ? 'fit' : ''}" src="${esc(w.image)}" alt="${esc(`${w.name} ${w.imageKind || '작업 화면'}`)}">${w.caption ? `<figcaption>${esc(w.caption)}</figcaption>` : ''}</figure>`
+    ? `<figure class="screen"><img class="${w.imageKind === '로고' ? 'fit' : ''}${w.mono ? ' mono' : ''}" src="${esc(w.image)}" alt="${esc(`${w.name} ${w.imageKind || '작업 화면'}`)}">${w.caption ? `<figcaption>${esc(w.caption)}</figcaption>` : ''}</figure>`
     : '';
   const extras = (w.extras || []).map((x) => `<section class="block"><h3>${esc(x.title)}</h3><figure class="extra"><img src="${esc(x.image)}" alt="${esc(`${w.name} ${x.title}`)}" loading="lazy"><figcaption>${esc(x.caption)}</figcaption></figure></section>`).join('');
   const blocks = (w.video ? `<section class="block"><h3>영상</h3><p><a class="video" href="${esc(w.video)}" target="_blank" rel="noopener">${icons.play}플레이 영상 보기</a></p></section>` : '')
