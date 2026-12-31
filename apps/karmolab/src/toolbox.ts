@@ -1828,9 +1828,10 @@ const Toolbox = (() => {
             return;
         }
 
-        const initialPage = (entryTool && isValidPage(entryTool))
+        /* 다른 주소로 나간 도구 (MOVED_OUT) 는 주소로 부를 때만. 마지막 도구로 남아 있던 것까지 받으면 `/` 를 못 엶 */
+        const initialPage = (entryTool && (MOVED_OUT[entryTool] || isValidPage(entryTool)))
             ? entryTool
-            : (hashPage && isValidPage(hashPage))
+            : (hashPage && (MOVED_OUT[hashPage] || isValidPage(hashPage)))
                 ? hashPage
                 : (lastPage && isValidPage(lastPage) && !hasToolPage(lastPage) ? lastPage : 'home');
         /* 마지막 도구 복원은 제 주소가 없는 도구만. 제 주소가 있는 도구로 `/` 에서 자동 이동하면

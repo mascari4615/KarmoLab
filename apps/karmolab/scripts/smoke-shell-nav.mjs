@@ -128,6 +128,13 @@ try {
       + ' [' + [...e.attributes].filter((a) => /^on[a-z]+$/.test(a.name)).map((a) => a.name).join(',') + ']'));
   const remaining = remainingList.length;
   if (process.env.SHELL_INLINE_LIST) console.log('[shell-nav] 남은 자리:', JSON.stringify(remainingList));
+
+  /* 다른 주소로 나간 도구의 옛 링크. `#` 뒤는 서버로 안 가 셸이 넘겨야 함 (toolbox MOVED_OUT) */
+  await page.route('https://arcade.mascari4615.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'ok' }));
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/apps/karmolab/?r=CRL99#arcade`, { waitUntil: 'commit' });
+  const gone = await page.waitForURL('https://arcade.mascari4615.com/?r=CRL99', { timeout: 15000 }).then(() => true).catch(() => false);
+  if (!gone) problems.push(`옛 오락실 링크가 새 주소로 안 넘어간다. 주소 ${page.url()}`);
   console.log(`[shell-nav] 표시 ${mark.length}개, 남은 인라인 손잡이 ${remaining}개 (한계 ${inlineLimit})`);
   /* ★ **손잡이만 세면 반만 본 것이다** (2026-08-17). `script-src` 를 걸려면 인라인 손잡이(on...)
      뿐 아니라 **인라인 <script> 도 0** 이어야 한다. 지문으로 허락하는 길은 막혀 있다(지문을
