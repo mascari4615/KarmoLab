@@ -42,4 +42,4 @@ tbody tr:nth-child(odd){background:color-mix(in srgb,var(--k-faint) 50%,transpar
 .blank{background:var(--k-orange0);color:var(--k-orange2);padding:0 .25rem}
 footer{padding:24px 0 40px;color:var(--k-sub);font-size:var(--k-small)}
 @media(max-width:860px){header,main:has(>.cards),footer{margin-inline:20px}main{margin-inline:0}}
-@media(max-width:640px){.bar{position:static}header{padding:12px 0 0}header nav{margin:0 -12px}header .k-sub{height:42px;font-size:var(--k-small);padding-inline:10px}header .k-sub:first-child{padding-left:12px}main{padding:28px 20px 32px;margin-top:16px}h1{font-size:26px}}
+@media(max-width:640px){/* 내리면 이름은 올라가고 차림표 42px 만 따라옴 */html{scroll-padding-top:56px}.bar{top:-42px}header{padding:12px 0 0}header nav{margin:0 -12px}header .k-sub{height:42px;font-size:var(--k-small);padding-inline:10px}header .k-sub:first-child{padding-left:12px}main{padding:28px 20px 32px;margin-top:16px}h1{font-size:26px}}
