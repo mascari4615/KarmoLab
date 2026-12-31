@@ -11,9 +11,33 @@
     "narrow": 8254,
     "wide": 972
   },
+  "asciiart": {
+    "narrow": 689,
+    "wide": 656
+  },
   "aspect": {
     "narrow": 1053,
     "wide": 821
+  },
+  "audiocut": {
+    "narrow": 519,
+    "wide": 597
+  },
+  "audiofade": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "audiojoin": {
+    "narrow": 519,
+    "wide": 597
+  },
+  "audiolevel": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "audiospeed": {
+    "narrow": 623,
+    "wide": 597
   },
   "barcode": {
     "narrow": 993,
@@ -22,6 +46,10 @@
   "base64": {
     "narrow": 709,
     "wide": 769
+  },
+  "bgremove": {
+    "narrow": 623,
+    "wide": 597
   },
   "birth": {
     "narrow": 739,
@@ -70,6 +98,10 @@
   "checklist": {
     "narrow": 1073,
     "wide": 984
+  },
+  "cleanup": {
+    "narrow": 623,
+    "wide": 597
   },
   "codegraph": {
     "narrow": 349,
@@ -135,6 +167,10 @@
     "narrow": 1068,
     "wide": 913
   },
+  "docscan": {
+    "narrow": 623,
+    "wide": 597
+  },
   "draw": {
     "narrow": 1637,
     "wide": 1333
@@ -162,6 +198,14 @@
   "erd": {
     "narrow": 1034,
     "wide": 820
+  },
+  "exifclean": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "favicon": {
+    "narrow": 623,
+    "wide": 597
   },
   "filehash": {
     "narrow": 440,
@@ -199,6 +243,10 @@
     "narrow": 1758,
     "wide": 972
   },
+  "heung": {
+    "narrow": 892,
+    "wide": 617
+  },
   "htmlentity": {
     "narrow": 3133,
     "wide": 972
@@ -211,9 +259,33 @@
     "narrow": 1587,
     "wide": 1437
   },
+  "idphoto": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "image": {
+    "narrow": 1039,
+    "wide": 759
+  },
+  "imageedit": {
+    "narrow": 824,
+    "wide": 655
+  },
   "img2pdf": {
     "narrow": 638,
     "wide": 630
+  },
+  "imgbatch": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "imgmerge": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "imgresize": {
+    "narrow": 623,
+    "wide": 597
   },
   "interest": {
     "narrow": 1054,
@@ -282,6 +354,10 @@
   "memo-atlas": {
     "narrow": 760,
     "wide": 1043
+  },
+  "meok": {
+    "narrow": 978,
+    "wide": 689
   },
   "mermaidlite": {
     "narrow": 1220,
@@ -419,6 +495,10 @@
     "narrow": 249,
     "wide": 340
   },
+  "redact": {
+    "narrow": 623,
+    "wide": 597
+  },
   "reference": {
     "narrow": 4401,
     "wide": 1037
@@ -451,6 +531,10 @@
     "narrow": 776,
     "wide": 771
   },
+  "sound": {
+    "narrow": 703,
+    "wide": 627
+  },
   "specialchar": {
     "narrow": 6597,
     "wide": 972
@@ -458,6 +542,10 @@
   "sshkey": {
     "narrow": 867,
     "wide": 924
+  },
+  "subtitle": {
+    "narrow": 690,
+    "wide": 657
   },
   "tableconv": {
     "narrow": 1031,
@@ -526,6 +614,38 @@
   "vat": {
     "narrow": 1152,
     "wide": 1016
+  },
+  "video2audio": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "video2gif": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "video2img": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "videobg": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "videocompress": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "videorotate": {
+    "narrow": 623,
+    "wide": 597
+  },
+  "videotool": {
+    "narrow": 651,
+    "wide": 627
+  },
+  "videotrim": {
+    "narrow": 623,
+    "wide": 597
   },
   "voicerec": {
     "narrow": 581,

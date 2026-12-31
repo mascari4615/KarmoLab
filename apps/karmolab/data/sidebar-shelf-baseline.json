@@ -1,5 +1,5 @@
 {
- "count": 22,
+ "count": 29,
  "ids": [
   "alarm",
   "arcade",
@@ -8,9 +8,13 @@
   "devtool",
   "draw",
   "favorites",
+  "heung",
+  "image",
+  "imageedit",
   "imagegen",
   "imagelib",
   "memo",
+  "meok",
   "meong",
   "ocr",
   "packs",
@@ -19,9 +23,12 @@
   "reference",
   "regionwatch",
   "screenrec",
+  "sound",
+  "subtitle",
   "territory",
   "text",
   "tierlist",
+  "videotool",
   "voicerec"
  ]
 }

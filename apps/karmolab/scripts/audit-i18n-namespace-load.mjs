@@ -68,6 +68,8 @@ for (const file of files) {
   const g = groupOf(file);
   if (!loadedBy.has(g)) loadedBy.set(g, new Set());
   for (const m of src.matchAll(LOADS)) loadedBy.get(g).add(m[1]);
+  /* 도구 틀은 `namespace` 로 적은 묶음을 받은 뒤에 그림 (shared/define-tool) */
+  for (const m of src.matchAll(/\bdefineTool\(\{\s*id: '[^']+',\s*namespace: '([a-z0-9-]+)'/g)) loadedBy.get(g).add(m[1]);
 
   // ① 없는 묶음을 부르나. 되받을 글이 있든 없든 본다
   const seen2 = new Set();

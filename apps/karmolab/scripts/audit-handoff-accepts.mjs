@@ -33,6 +33,8 @@ for (const block of meta.split(/\n\s*\{\s*\n/)) {
 
 /** 코드에서 `onHandoff('<id>'` 를 찾는다. */
 const handlers = new Set();
+/** 도구 틀 (`defineTool`) 은 명부의 accepts 로 스스로 받음 */
+const framed = new Set();
 const walk = (dir) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -43,6 +45,7 @@ const walk = (dir) => {
     if (!entry.name.endsWith('.ts')) continue;
     const body = fs.readFileSync(full, 'utf8');
     for (const m of body.matchAll(/onHandoff\??\.?\(\s*'([^']+)'/g)) handlers.add(m[1]);
+    for (const m of body.matchAll(/\bdefineTool\(\{\s*id: '([^']+)'/g)) framed.add(m[1]);
   }
 };
 walk(path.join(root, 'src/widgets'));
@@ -54,7 +57,7 @@ const SHELL_TAKES = new Set(
 
 const missing = [];
 for (const [id, kinds] of declared) {
-  if (handlers.has(id)) continue;
+  if (handlers.has(id) || framed.has(id)) continue;
   if (SHELL_TAKES.has(id)) continue; // 묶음 안 도구는 껍데기가 받아 준다
   missing.push(`${id}. accepts: ${kinds.join(', ')} 라고 적었는데 onHandoff 가 없다 (넘기면 빈 화면)`);
 }

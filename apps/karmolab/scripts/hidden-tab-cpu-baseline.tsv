@@ -6,3 +6,6 @@ src/widgets/arcade/open-rooms.ts	예외: 「나 여기 있다」를 알리는 �
 src/widgets/chat.ts	예외: SSE 가 끊겼을 때의 폴백 폴링이다. 숨었다고 멈추면 덮어 둔 사이 온 말을 못 받는다 - 2026-08-14 확인
 src/widgets/font.ts	예외: 가챠 굴리는 애니메이션이라 15번 돌고 스스로 끝난다(오래 안 남는다) - 2026-08-14 확인
 src/widgets/tools/shared/screen-capture.ts	예외: 화면 지켜보기의 프레임 시계다. 다른 창을 보는 동안 도는 것이 이 도구의 쓰임이라 탭이 숨어도 돌아야 한다. 그래서 일부러 Worker 안 setInterval 이다(주 스레드 시계는 숨은 탭에서 1초로 늦춰진다) - 2026-09-03 확인
+src/widgets/heung/audio-engine.ts	예외: 다음 박자의 소리를 미리 거는 시계. 재생하는 동안만 돌고, 숨었다고 멈추면 듣던 곡이 끊김 - 2026-12-31 확인
+src/widgets/heung/heung.ts	예외: 녹음 앞 한 마디 세기. 박자 수만큼 돌고 스스로 끝남 - 2026-12-31 확인
+src/widgets/tools/videotrim.ts	예외: 이 시계가 녹화를 끝내는 판정을 함. 숨었다고 멈추면 녹화가 안 끝남 - 2026-08-14 확인

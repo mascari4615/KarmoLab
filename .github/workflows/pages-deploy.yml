@@ -387,9 +387,6 @@ jobs:
             npx --yes wrangler@4 pages deploy "apps/blog/dist/$app" --project-name "karmolab-$app" --branch main --commit-dirty=true
           done
 
-      # KarmoEdit 웹 배포는 karmo-edit-deploy.yml 로 옮겨 손으로 부를 때만 돈다 (2026-11-22).
-      # 여기 있을 때는 이 단계가 실패하면 KarmoLab 배포까지 섰다.
-
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:

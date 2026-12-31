@@ -225,7 +225,12 @@ if (!titles.some((t) => t.includes('텍스트 도구'))) {
   problems.push(`초성 ㅌㅅㅌㄷㄱ 로 텍스트 도구 가 안 나온다. 나온 것: ${titles.slice(0, 3).join(', ') || '없음'}`);
 }
 
-/* ③-b (이미지 압축, 영문 자판 dlalwl) 는 뗐다. 이미지 도구가 2026-11-16 KarmoEdit 으로 옮겨 가 이 팔레트에 없다 (2026-11-22 라이브 실측). */
+/* ── ③-b 도구 이름을 몰라도 하려는 일로 찾기 ─────────────── */
+for (const [query, want] of [['이미지 압축', '이미지'], ['dlalwl dkqcnr', '이미지'], ['자르기', '영상 도구'], ['gif', '영상 도구']]) {
+  await type(query);
+  titles = await untilRead(page, rowTitles, (list) => list.some((t) => t.includes(want)));
+  if (!titles.some((t) => t.includes(want))) problems.push(`${query} 로 ${want} 가 안 나온다. 나온 것: ${titles.slice(0, 3).join(', ') || '없음'}`);
+}
 
 /* ③-c 와 강의 검색은 지웠다. 스터디 맵 위젯이 2026-09-04 에 사라졌다 (되묻기 하나가 남음). 검사가 없는 장을 찾고 있었다 (2026-09-05 라이브 실측) */
 

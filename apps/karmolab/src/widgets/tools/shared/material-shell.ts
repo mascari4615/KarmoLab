@@ -52,6 +52,8 @@ export interface MaterialShellOpts {
   groups: () => MaterialGroup[];
   /** 파일을 안 들고 와도 되는 할 일(다른 것에서 이 재료를 **만드는** 쪽) */
   noInputNeeded?: Set<string>;
+  /** 이 칸에 안 그리고 제 화면으로 가는 할 일. 손에 든 파일은 이어받기로 넘김 */
+  ownPage?: Set<string>;
   /** 이어받을 결과의 형식. 이 재료로 못 받는 결과는 무시한다 */
   accepts: RegExp;
   drop: { title: string; hint: string };
@@ -374,6 +376,11 @@ export function materialShell(container: HTMLElement, o: MaterialShellOpts): voi
 
   function openJobById(id: string): void {
     noteRecent(id);
+    if (o.ownPage?.has(id)) {
+      const held = file && !asText ? Toolbox.offerResult?.({ blob: file, name: file.name, from: o.id }) : null;
+      void Promise.resolve(held).then(() => Toolbox.switchPage(id));
+      return;
+    }
     openJob = id;
     /* 재료가 필요 없는 할 일(화면 녹화, 지켜보기)은 재료 칸이 죽은 자리. 한 칸으로 넓게 (2026-09-19 사용자 지적) */
     container.classList.toggle('is-solo', !!o.noInputNeeded?.has(id));
@@ -493,6 +500,7 @@ function injectStyles(): void {
 .pf-head.pf-over .pf-drop,.pf-head.pf-over .pf-file{outline:2px dashed var(--accent);outline-offset:3px;}
 .pf-drop{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;
   padding:26px 16px;border:1px dashed var(--border-strong);border-radius:var(--radius-xl);cursor:pointer;text-align:center;}
+.pf-drop[hidden]{display:none;}
 .pf-drop:hover{background:var(--bg-hover);}
 .pf-paste{display:flex;flex-direction:column;gap:6px;}
 .pf-paste textarea{width:100%;min-height:110px;resize:vertical;font-family:inherit;
