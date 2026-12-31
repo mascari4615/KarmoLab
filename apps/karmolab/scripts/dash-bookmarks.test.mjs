@@ -95,7 +95,8 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
       enqueueJson: (_p, value) => { (window.queued ||= []).push(value); },
       putNewJsonMany: async (list) => { if (denyWrites || window.denyNow) { const e = new Error('권한'); e.kind = 'perm'; throw e; } if (window.failNow) throw new Error('네트워크'); window.batches = (window.batches || 0) + 1; for (const v of list) window.bookmarkWrites.push(v.value); } };
     window.menuOpened = 0;
-    await window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onFresh(fn) { window.fresh = fn; }, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' });
+    // 창에 붙들어 둠. 안 붙들면 바쁜 기계에서 브라우저가 기다리던 약속을 치워 버려 까닭 없이 실패함 (2026-12-31)
+    await (window.rendering = window.KarmoDash.panels.find((p) => p.id === 'bookmarks').render({ root: document.querySelector('#root'), repo, status() {}, onFresh(fn) { window.fresh = fn; }, onDispose() {}, isCurrent: () => true, setCount() {}, openItem() {}, openMenu() { window.menuOpened++; }, repoInfo: {}, mode: 'judge' }));
   }, { summary: { ...summary, data: { items: [...items, ...more] } }, axes, files: { ...files, ...extra }, denyWrites, theme });
   await page.waitForSelector(cards ? '.bm-card' : '.bm-strip');
   return { page, errors, context };
