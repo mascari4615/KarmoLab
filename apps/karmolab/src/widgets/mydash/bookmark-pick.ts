@@ -16,6 +16,7 @@ export type PickOptions = {
   m: RoomModel;
   /** 카드가 놓인 자리 */
   host: HTMLElement;
+  isFact: (id: string) => boolean;
   /** 보이는 차례의 목록 */
   list: () => RoomItem[];
   /** 전체 선택이 고를 것. 판정하고 제자리에 남은 카드는 뺌 (다시 판정해 덮는 것 방지) */
@@ -30,9 +31,8 @@ const emptyDraft = (): Tagging => ({ intent: [], topic: [], deck: [], domain: nu
 
 export function createPicker(o: PickOptions) {
   const ids = new Set<string>();
-  const facts = new Set(o.m.items.filter((it) => it.fact).map((it) => it.id));
   /** 고른 것이 모두 사실 카드면 OK 부터 비추 */
-  const kinds = (): readonly Press[] => (ids.size && [...ids].every((id) => facts.has(id)) ? MARKS : JUDGES);
+  const kinds = (): readonly Press[] => (ids.size && [...ids].every(o.isFact) ? MARKS : JUDGES);
   let on = false, menu = false, busy = false, anchor = '';
   let draft = emptyDraft();
 

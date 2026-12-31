@@ -44,4 +44,8 @@ export type RoomModel = {
   retryPreview(id: string): Promise<void>;
   onChange: (() => void) | null;
   onPictures?: (() => void) | null;
+  /** 항목이 새 자료로 바뀜 (`items` 는 같은 배열) */
+  onItems?: (() => void) | null;
+  /** 글을 쓰는 중이라 자료를 바꾸면 안 되나 */
+  busy?: () => boolean;
 };

@@ -286,6 +286,12 @@ button.bm-dpic { cursor: zoom-in; }
 .bm-tgl { flex: 1 0 100%; font-size: var(--f1); font-weight: 700; color: var(--bm-text2); }
 .bm-tag { min-height: 40px; padding: 0 14px; border-radius: var(--bm-pill); background: var(--bm-fill); color: var(--bm-text); font-size: var(--f1); font-weight: 600; }
 .bm-tag:hover { background: var(--bm-soft); }
+.bm-deckadd::before { content: '+'; margin-right: 6px; }
+.bm-deckadd[aria-expanded="true"] { background: var(--bm-soft); }
+.bm-deckbox { flex: 1 0 100%; display: grid; gap: 8px; padding: 8px; background: var(--dash-pop); box-shadow: var(--dash-shadow); }
+.bm .bm-deckbox input { width: 100%; min-height: 40px; padding: 0 12px; border: 0; background: var(--bm-field); }
+.bm-decklist { display: flex; flex-wrap: wrap; gap: 8px; max-height: 240px; overflow-y: auto; scrollbar-width: thin; }
+.bm-decklist .bm-tag { min-height: 36px; }
 /* 넓으면 왼쪽 내용, 오른쪽 판정과 메모와 분류 */
 @container (min-width: 700px) {
   .bm-dscroll:not(.is-convo) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 34cqw, 340px); overflow: hidden; }
@@ -362,7 +368,7 @@ button.bm-dpic { cursor: zoom-in; }
   .bm-pmenu { position: fixed; z-index: 20; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: calc(100% - 16px); grid-template-rows: minmax(0, 1fr) auto; }
   .bm-ctags { height: 36px; }
   .bm-ctag { height: 36px; padding-right: 12px; }
-  .bm-tag { min-height: 48px; }
+  .bm-tag, .bm-decklist .bm-tag { min-height: 48px; }
   .bm-fbar { padding: 0 0 8px; }
   .bm.is-picking .bm-fbar { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px; background: var(--bm-card); box-shadow: 0 -6px 18px var(--dash-shade); }
   .bm.is-picking .bm-scroll { padding-bottom: 200px; }

@@ -92,6 +92,8 @@ interface Draft {
 
 export interface CalendarViewHandle {
     destroy: () => void;
+    /** 뒤에서 온 새 AI 일정을 끼움. 보던 달과 고르던 것은 그대로. 풍선이 떠 있으면 거짓 (잠시 뒤 다시) */
+    renew: () => boolean;
 }
 
 /**
@@ -1128,6 +1130,15 @@ export function buildCalendarView(
     };
     window.addEventListener('planner-remote-change', remoteChanged);
     return {
+        renew: () => {
+            if (container.querySelector('.pl-pop')) return false;
+            if (loadFollowups) void loadFollowups().then(async (next) => {
+                if (destroyed || !lastRange) return;
+                followups = next;
+                await reload(lastRange.start, lastRange.end);
+            });
+            return true;
+        },
         destroy: () => {
             destroyed = true;
             window.removeEventListener(ANIME_CHANGED, animeChanged);

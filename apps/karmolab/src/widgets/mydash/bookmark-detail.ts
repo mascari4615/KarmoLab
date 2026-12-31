@@ -37,6 +37,10 @@ export type DetailData = {
   /** X 미리보기 못 받은 항목의 안내와 다시 받기 */
   preview: { message: string; busy: boolean } | null;
   tags: TagGroup[];
+  /** 늘 보일 덱. 이 카드가 든 것과, 카드를 연 뒤 뺀 것 (누른 단추가 바로 사라지지 않게) */
+  decks: ReadonlySet<string>;
+  /** 덱 추가 판이 열려 있나 */
+  deckAdd: boolean;
   /** 카톡 링크 상세에 붙는 대화 HTML, 없으면 빈 글자 */
   convo: string;
 };
@@ -60,9 +64,15 @@ function mediaHtml(d: DetailData): string {
   return (d.video && d.playable ? '' : dpic(d)) + (d.video ? dvideo(d.video) : '');
 }
 
-function tagsHtml(groups: TagGroup[]): string {
-  return groups.filter((g) => g.axis === 'deck' || g.chips.length).map((g) => '<div class="bm-tg" role="group" aria-label="' + esc(g.label) + '"><span class="bm-tgl">' + esc(g.label) + '</span>' + g.chips.map((c) =>
-    '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('') + (g.axis === 'deck' ? '<input type="text" class="bm-tag" data-newdeck aria-label="새 덱" placeholder="새 덱" size="8">' : '') + '</div>').join('');
+function tagsHtml(groups: TagGroup[], decks: ReadonlySet<string>, adding: boolean): string {
+  const chips = (g: TagGroup, list: TagChip[]): string => list.map((c) =>
+    '<button type="button" class="bm-tag" data-tag="' + g.axis + '" data-value="' + esc(c.key) + '" aria-pressed="' + c.on + '">' + esc(c.label) + '</button>').join('');
+  /* 덱은 수십 개라 이 카드의 것만. 나머지는 덱 추가를 눌러 찾음 */
+  return groups.filter((g) => g.axis === 'deck' || g.chips.length).map((g) => '<div class="bm-tg" role="group" aria-label="' + esc(g.label) + '"><span class="bm-tgl">' + esc(g.label) + '</span>' +
+    (g.axis !== 'deck' ? chips(g, g.chips) : chips(g, g.chips.filter((c) => c.on || decks.has(c.key))) +
+      '<button type="button" class="bm-tag bm-deckadd" data-act="deckadd" aria-expanded="' + adding + '">덱 추가</button>' +
+      (adding ? '<div class="bm-deckbox"><input type="text" data-newdeck aria-label="덱 찾기" placeholder="덱 찾기" autocomplete="off"><div class="bm-decklist">' + chips(g, g.chips.filter((c) => !c.on && !decks.has(c.key))) +
+        '<button type="button" class="bm-tag" data-act="decknew" hidden></button></div></div>' : '')) + '</div>').join('');
 }
 
 function topHtml(wide: boolean, link: string | null): string {
@@ -88,7 +98,7 @@ export function detailParts(d: DetailData, wide: boolean): Record<DetailPart, st
     info += '<p class="bm-hint" role="status">' + esc(d.preview.message) + '</p><button type="button" class="bm-btn" data-act="x-preview"' + (d.preview.busy ? ' disabled' : '') + '>미리보기 다시 가져오기</button>';
   }
   return {
-    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.pressed, d.fact), info, convo: d.convo, tags: tagsHtml(d.tags),
+    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.pressed, d.fact), info, convo: d.convo, tags: tagsHtml(d.tags, d.decks, d.deckAdd),
     /* 편집기가 들어갈 자리. 글자가 같아야 다시 안 그려 편집 중인 내용이 남음 */
     body: '<div class="bm-doc" data-body="' + esc(d.id) + '" aria-label="본문"></div>',
   };

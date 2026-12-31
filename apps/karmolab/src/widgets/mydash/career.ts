@@ -15,6 +15,7 @@
  */
 import { dashRegistry, esc, safeLinkUrl, type DashPanelCtx, type DashRepoWrite } from './kit';
 import { hashParts, writeHashParts, type UrlWrite } from './nav-url';
+import { scrollMarks, typingIn, whenIdle } from './fresh';
 import { EMPTY_FILTER, listHtml, normalizePostings, postingsHtml, type PostingFilter, type PostingsDoc } from './career-postings';
 
 interface Question {
@@ -654,6 +655,32 @@ async function renderCareer(ctx: DashPanelCtx<DashRepoWrite>): Promise<void> {
     intelGroup = -1;
     show = '';
     void paint('push');
+  });
+  /* 뒤에서 온 새 자료. 보던 지원서, 탭, 문항, 거르개, 스크롤을 지킴 */
+  let renewing = false;
+  async function renew(): Promise<void> {
+    renewing = true;
+    try {
+      const [nextApps, nextCases] = await Promise.all([repo.readJson<{ applications: Application[] }>(APPS), repo.readJson<{ cases: CaseItem[] }>(CASES).catch(() => casesDoc)]);
+      const mine = pickEvents.slice();
+      await loadPickEvents();
+      for (const ev of mine) if (!pickEvents.some((x) => x.at === ev.at && x.app === ev.app && x.q === ev.q)) pickEvents.push(ev);
+      if (!nextApps.applications?.length || !await whenIdle(ctx.isCurrent, () => typingIn(ctx.root))) return;
+      apps.splice(0, apps.length, ...nextApps.applications);
+      casesDoc.cases = nextCases.cases;
+      const same = apps.find((a) => a.id === app.id);
+      app = same || apps[0];
+      if (!same || qid >= app.questions.length) qid = 0;
+      variantsCache.clear(); intel = null; postings = null;
+      const back = scrollMarks(ctx.root);
+      await paint();
+      back();
+    } catch { /* 못 받았으면 보던 것 그대로 */ } finally { renewing = false; }
+  }
+  ctx.onFresh?.(() => {
+    if (renewing || typingIn(ctx.root)) return false;
+    void renew();
+    return true;
   });
   await loadPickEvents();
   show = picksOf(app)[String(app.questions[0]?.id)] || '';
