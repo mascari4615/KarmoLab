@@ -83,7 +83,7 @@ async function open(t, { width = 1440, height = 900, hash = '#bookmarks', files:
     summary = { ...summary, data: { items: summary.data.items.slice() } };
     document.documentElement.setAttribute('data-theme', theme);
     window.bookmarkWrites = [];
-    const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', readBlob: async () => (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')).blob(), list: async (d) => Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => ({ name: p.slice(d.length + 1), path: p, type: 'file' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
+    const repo = { eventsBranch: 'events', deviceId: 'abcdef', nonce: 'abcd', readBlob: async () => (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')).blob(), list: async (d) => [...new Set(Object.keys(fs2).filter((p) => p.startsWith(d + '/')).map((p) => p.slice(d.length + 1).split('/')[0]))].map((name) => ({ name, path: d + '/' + name, type: d + '/' + name in fs2 ? 'file' : 'dir' })), readText: async (p) => fs2[p], tree: async () => [], flushOutbox: async () => ({ sent: 0 }),
       readJson: async (p) => {
         if (p.endsWith('/summary.json')) return summary;
         if (p.endsWith('/axes.json')) return axes;
@@ -1085,4 +1085,93 @@ test('보기: 격자와 벽돌로 바꾸면 카드가 여러 열로 서고, 다�
   assert.equal(await page.locator('.bm-group').count(), 1);
   assert.equal(await page.evaluate(() => localStorage.getItem('karmolab.mydash.bm.look')), 'wall');
   assert.deepEqual(errors, []);
+});
+
+const DECK = `---\ntitle: 새 집\n---\n\n## ${T}\n\n### 방\n\n- 창문은 크게 ^aaaa1\n  사용자 "크게"\n\n  design/a.md\n- 책장은 벽마다 ^aaaa2\n  AI 해석\n- 의자는 넷 ^aaaa3\n  AI 해석\n- ~~마루는 돌~~ ^aaaa4\n  사용자 "돌로". 뒤에 "차가움"\n- 표식 없는 줄\n`;
+const deckRoom = async (t, over = {}) => {
+  const got = await open(t, { ...over, files: { 'cards/decks/screen.md': DECK, ...over.files } });
+  await got.page.evaluate(() => document.querySelectorAll('.bm-side details').forEach((d) => { d.open = true; }));
+  if ((over.width || 1440) >= 900) await got.page.locator('.bm-nav[data-nav="새 집"]').click();
+  return got;
+};
+const fact = (page, n) => page.locator(`.bm-card[data-id="card:aaaa${n}"]`);
+
+test('덱 파일은 한 줄이 카드 한 장. 적힌 순서로 뜨고 AI 해석만 대기, 뒤집힌 카드는 줄이 그어짐', async (t) => {
+  const { page, errors } = await deckRoom(t);
+  assert.deepEqual(await ids(page), [1, 2, 3, 4].map((n) => 'card:aaaa' + n));
+  assert.match(await fact(page, 1).locator('.bm-snip').textContent(), /^사용자 "크게"$/, '출처는 카드에 안 보임');
+  assert.deepEqual(await page.locator('.bm-card.is-guess').evaluateAll((l) => l.map((c) => c.dataset.id)), ['card:aaaa2', 'card:aaaa3']);
+  assert.match(await fact(page, 4).locator('.bm-ttl').evaluate((el) => getComputedStyle(el).textDecorationLine), /line-through/);
+  await pendingView(page);
+  assert.deepEqual(await ids(page), ['card:aaaa2', 'card:aaaa3']);
+  assert.deepEqual(errors, []);
+});
+
+test('카드에서 바로 OK 와 개추를 누르고 다시 누르면 풀림. 본 글을 같이 보내고 Z 로 되돌림', async (t) => {
+  const { page, errors } = await deckRoom(t);
+  const sent = () => page.evaluate(() => window.bookmarkWrites.map((w) => [w.type, w.target, w.verdict ?? w.vote ?? null, w.seen]));
+  const on = (n) => fact(page, n).locator('.bm-act[aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.j));
+  await fact(page, 1).locator('[data-j="ok"]').click();
+  await fact(page, 1).locator('[data-j="up"]').click();
+  assert.deepEqual(await on(1), ['ok', 'up'], 'OK 와 개추는 따로');
+  await fact(page, 1).locator('[data-j="no"]').click();
+  assert.deepEqual(await on(1), ['no', 'up']);
+  await fact(page, 1).locator('[data-j="up"]').click();
+  assert.deepEqual(await on(1), ['no']);
+  assert.equal(await page.locator('.bm-detail').isVisible(), false, '단추를 눌러도 상세가 안 열림');
+  assert.deepEqual(await sent(), [['verdict', 'card:aaaa1', 'ok', '창문은 크게'], ['vote', 'card:aaaa1', 'up', '창문은 크게'], ['verdict', 'card:aaaa1', 'no', '창문은 크게'], ['vote', 'card:aaaa1', null, '창문은 크게']]);
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.j), 'up', '다시 그려도 초점이 그 단추에');
+  await page.keyboard.press('z');
+  await page.keyboard.press('z');
+  assert.deepEqual(await on(1), ['ok', 'up']);
+  assert.deepEqual(errors, []);
+});
+
+test('사실 카드의 대기 목록: 개추는 그 자리에 남고 숫자 키 1 은 OK, 다음 카드로 넘어감', async (t) => {
+  const { page } = await deckRoom(t);
+  await pendingView(page);
+  await page.keyboard.press('3');
+  assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), 'card:aaaa2');
+  await page.keyboard.press('1');
+  assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), 'card:aaaa3');
+  assert.equal(await page.locator('.bm-card.is-guess').count(), 1, '정한 카드는 점선이 없어짐');
+  await tap(page, 's:pending');
+  await tap(page, 's:ok');
+  assert.deepEqual(await ids(page), ['card:aaaa2']);
+});
+
+test('보관된 판정은 다시 열어도 보이고, 그 뒤 글이 바뀐 카드의 것은 안 씀', async (t) => {
+  const ev = (n, seen) => ({ v: 1, at: `${T}T01:00:0${n}.000Z`, device: 'abcdef', type: 'verdict', target: 'card:aaaa' + n, verdict: 'ok', seen });
+  const { page } = await deckRoom(t, { files: { 'data/bookmarks/card-events.json': { events: [ev(2, '책장은 벽마다'), ev(3, '의자는 둘')] } } });
+  assert.equal(await fact(page, 2).locator('[data-j="ok"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await fact(page, 3).locator('[data-j="ok"]').getAttribute('aria-pressed'), 'false');
+});
+
+test('사실 카드 여러 장을 골라 한꺼번에 OK', async (t) => {
+  const { page } = await deckRoom(t);
+  await page.locator('[data-pa="start"]').click();
+  await fact(page, 1).locator('.bm-pic').click();
+  await fact(page, 2).locator('.bm-pic').click();
+  await page.locator('[data-pj="ok"]').click();
+  await page.waitForFunction(() => window.bookmarkWrites.length === 2);
+  assert.deepEqual(await page.evaluate(() => [window.batches, ...window.bookmarkWrites.map((w) => w.verdict)]), [1, 'ok', 'ok']);
+});
+
+test('링크 카드에도 상세에서 OK 와 개추를 주고, 접힌 값은 카드에 아이콘으로 뜸', async (t) => {
+  const { page } = await open(t, { extra: [link('liked', 'edge', { verdict: 'ok', vote: 'up' })] });
+  assert.deepEqual(await page.locator('.bm-card[data-id="liked"] .bm-jt').allTextContents(), ['OK', '개추']);
+  await page.locator('.bm-card[data-id="kgh1"] [data-open]').click();
+  await page.locator('.bm-detail .bm-act[data-j="down"]').click();
+  assert.deepEqual(await page.evaluate(() => window.bookmarkWrites.map((w) => [w.type, w.target, w.vote, 'seen' in w])), [['vote', 'kgh1', 'down', false]]);
+});
+
+test('폰: 사실 카드의 단추는 48px, 가로 넘침 없음 (목록, 격자)', async (t) => {
+  const { page } = await open(t, { width: 390, height: 844, files: { 'cards/decks/screen.md': DECK } });
+  const size = () => fact(page, 1).locator('.bm-act').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).map((r) => [r.width, r.height]));
+  assert.ok((await size()).every(([w, h]) => w >= 48 && h >= 48));
+  await page.locator('.bm-look[aria-pressed="true"]').click();
+  assert.ok((await size()).every(([w, h]) => w >= 24 && h >= 44), JSON.stringify(await size()));
+  const over = await page.locator('.bm-card.is-fact').evaluateAll((l) => l.some((c) => c.scrollWidth > c.clientWidth + 1));
+  assert.equal(over, false);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
 });

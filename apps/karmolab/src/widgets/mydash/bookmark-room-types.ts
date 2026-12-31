@@ -2,7 +2,7 @@
  * 북마크 방 화면과 모델의 경계 타입 (화면 bookmark-room.ts, 모델 bookmarks.ts)
  */
 import type { DashPanelCtx, DashRepoWrite } from './kit';
-import type { JudgeEvent } from './bookmark-judge';
+import type { JudgeEvent, Verdict, Vote } from './bookmark-judge';
 import type { CardPic } from './bookmark-view';
 import type { DetailData, TagGroup } from './bookmark-detail';
 
@@ -10,8 +10,9 @@ import type { DetailData, TagGroup } from './bookmark-detail';
 export type TagAxis = 'deck' | 'topic' | 'form';
 export const TAG_AXES: readonly TagAxis[] = ['form', 'topic', 'deck'];
 export type Tagging = { intent: string[]; topic: string[]; deck: string[]; domain: string | null };
-export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean };
-export type RoomState = { intent: string[]; topic: string[]; deck: string[]; domain: string | null; priority: string | null; status: string; note: string; tagged: boolean; topicByUser: boolean };
+export type RoomItem = { id: string; src?: string; url?: string | null; addedAt?: string | null; recordedAt?: string | null; author?: string | null; subhead?: string | null; pending?: string | null; bot?: boolean;
+  fact?: boolean; said?: boolean; old?: boolean; /** 같은 날 들어온 것끼리의 차례 (덱 파일에 적힌 순서) */ order?: string };
+export type RoomState = { intent: string[]; topic: string[]; deck: string[]; domain: string | null; priority: string | null; status: string; verdict: Verdict | null; vote: Vote | null; note: string; tagged: boolean; topicByUser: boolean };
 export type SendResult = 'sent' | 'queued' | 'denied' | 'collided';
 export type RoomModel = {
   ctx: DashPanelCtx<DashRepoWrite>;

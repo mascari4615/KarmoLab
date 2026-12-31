@@ -4,16 +4,17 @@
  * bookmark-room.ts 가 쥔 상태 `S` 중 거르기에 쓰는 칸만 `RoomFilter` 로 받음
  * 조건은 칸 (목록, 주제, 출처, 상태 등) 끼리는 모두 맞아야 하고, 한 칸 안에서 고른 것끼리는 하나만 맞으면 됨
  */
-import { isBotItem, judgeOf } from './bookmark-judge';
+import { isBotItem, judgeOf, MARKS, pressedOf } from './bookmark-judge';
 import { ARRIVALS, CYCLE_DAYS, cycleLabel, dayOf } from './bookmark-days';
 import { TAG_AXES } from './bookmark-room-types';
 import type { RoomItem, RoomModel, TagAxis } from './bookmark-room-types';
-import { SRC_NAME } from './bookmark-view';
+import type { Mark } from './bookmark-judge';
+import { JUDGE_NAME, SRC_NAME } from './bookmark-view';
 import type { RailData, StripData } from './bookmark-view';
 
 /** 고른 상태가 없으면 전체 (새로 들어온 순 열람이 기본, 판정 대기는 눌러서 고름) */
-export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop';
-export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림']];
+export type Status = 'pending' | 'now' | 'soon' | 'someday' | 'drop' | Mark;
+export const STATUS_ROWS: Array<[Status, string]> = [['pending', '대기'], ['now', '지금'], ['soon', '곧'], ['someday', '언젠가'], ['drop', '버림'], ...MARKS.map((k): [Status, string] => [k, JUDGE_NAME[k]])];
 export const SORTS = ['new', 'old', 'title', 'priority'] as const;
 export const SORT_LABEL = { new: '최신순', old: '오래된순', title: '이름순', priority: '우선순위순' };
 
@@ -38,8 +39,8 @@ type Dim = 'bot' | 'scope' | 'src' | 'range' | 'q' | 'status' | TagAxis;
 
 function statusOk(m: RoomModel, f: RoomFilter, it: RoomItem): boolean {
   if (!f.status.length) return true;
-  const judge = judgeOf(m.stateOf(it));
-  return f.status.some((s) => (s === 'pending' ? m.isPending(it) : judge === s));
+  const pressed = pressedOf(m.stateOf(it));
+  return f.status.some((s) => (s === 'pending' ? m.isPending(it) : pressed.includes(s)));
 }
 
 /** 안 맞는 칸 이름 (맞으면 빈 글자). 둘 이상이면 null: 칩 숫자는 그 칸 하나만 안 맞는 항목까지 셈 */
@@ -79,6 +80,8 @@ export function compareItems(m: RoomModel, f: RoomFilter, a: RoomItem, b: RoomIt
   if (!dayOf(a) !== !dayOf(b)) return dayOf(a) ? -1 : 1;
   const x = dayOf(a) + (a.recordedAt || ''), y = dayOf(b) + (b.recordedAt || '');
   if (x !== y) return (x < y ? 1 : -1) * (f.sort === 'old' ? -1 : 1);
+  /* 같은 날이면 덱 파일의 카드가 적힌 순서로 먼저 */
+  if (a.order !== b.order) return !b.order || (a.order && a.order < b.order) ? -1 : 1;
   return a.id.localeCompare(b.id);
 }
 
@@ -97,7 +100,7 @@ export function activeFilters(m: RoomModel, f: RoomFilter): Array<{ key: string;
 
 /** 필터 판의 버튼과 숫자. 숫자는 다른 조건을 지킨 채 그 칩을 눌렀을 때의 건수 */
 export function railData(m: RoomModel, f: RoomFilter): RailData {
-  const status: Record<string, number> = { pending: 0, now: 0, soon: 0, someday: 0, drop: 0 };
+  const status: Record<string, number> = Object.fromEntries(STATUS_ROWS.map(([k]) => [k, 0]));
   const scope: Record<string, number> = { personal: 0, collected: 0, all: 0 };
   const bySrc: Record<string, number> = {};
   const byTag = new Map<TagAxis, Map<string, number>>(TAG_AXES.map((a) => [a, new Map<string, number>()]));
@@ -105,15 +108,15 @@ export function railData(m: RoomModel, f: RoomFilter): RailData {
   const forms = new Set<string>();
   let bots = 0, nowAll = 0;
   for (const it of m.items) {
-    const judge = judgeOf(m.stateOf(it));
-    if (judge === 'now') nowAll++;
+    const pressed = pressedOf(m.stateOf(it));
+    if (pressed.includes('now')) nowAll++;
     for (const v of m.tagsOf(it, 'form')) forms.add(v);
     const bad = failing(m, f, it);
     if (bad === null) continue;
     if (isBotItem(it) && (!bad || bad === 'bot')) bots++;
     if (!bad || bad === 'scope') { scope.all++; scope[it.src === 'kakao-group' ? 'collected' : 'personal']++; }
     if (!bad || bad === 'src') bySrc[it.src || ''] = (bySrc[it.src || ''] || 0) + 1;
-    if (!bad || bad === 'status') { if (m.isPending(it)) status.pending++; if (judge) status[judge]++; }
+    if (!bad || bad === 'status') { if (m.isPending(it)) status.pending++; for (const k of pressed) status[k]++; }
     for (const axis of TAG_AXES) {
       if (bad && bad !== axis) continue;
       const counts = byTag.get(axis) as Map<string, number>;
@@ -133,7 +136,8 @@ export function railData(m: RoomModel, f: RoomFilter): RailData {
   }).filter((g) => g.chips.length);
   return { sort: f.sort, sorts: SORTS.map((k) => ({ key: k, label: SORT_LABEL[k] })),
     scopes: SCOPES.map(([key, label]) => ({ key, label, n: scope[key], on: f.scope === key })), tags,
-    status: STATUS_ROWS.map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),
+    /* OK 부터 비추는 그렇게 정한 카드가 있을 때만 */
+    status: STATUS_ROWS.filter(([key]) => !MARKS.includes(key as Mark) || status[key] || f.status.includes(key)).map(([key, label]) => ({ key, label, n: key === 'now' ? nowAll + '/' + m.nowCap() : String(status[key]), zero: !status[key], on: f.status.includes(key) })),
     srcs: Object.keys(SRC_NAME).filter((k) => inScope(f.scope, k) || f.src.includes(k)).map((k) => ({ key: k, label: SRC_NAME[k], n: bySrc[k] || 0, on: !f.botOnly && f.src.includes(k) })),
     bot: { n: bots, on: f.bot },
     periods: CYCLE_DAYS.map((_, i) => ({ key: String(i), label: cycleLabel(i), on: i ? !!f.range && f.cyc === i : !f.range })) };

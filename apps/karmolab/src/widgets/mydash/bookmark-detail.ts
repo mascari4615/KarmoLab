@@ -6,7 +6,7 @@
  */
 import { esc } from './kit';
 import { ic, judgeBig, md, srcIcon } from './bookmark-view';
-import type { Judge } from './bookmark-judge';
+import type { Press } from './bookmark-judge';
 
 export type TagChip = { key: string; label: string; on: boolean };
 export type TagGroup = { axis: 'deck' | 'intent' | 'topic' | 'domain'; label: string; chips: TagChip[] };
@@ -19,7 +19,9 @@ export type DetailData = {
   date: string;
   time: string;
   who: string;
-  judge: Judge | null;
+  pressed: Press[];
+  fact: boolean;
+  old: boolean;
   /** 큰 그림 주소, 없으면 빈 글자 */
   image: string;
   /** 둘째 사진부터 */
@@ -79,14 +81,14 @@ export function detailShell(): string {
 }
 
 export function detailParts(d: DetailData, wide: boolean): Record<DetailPart, string> {
-  let info = '<b class="bm-dttl">' + esc(d.title) + '</b><div class="bm-dmeta">' + srcIcon(d.src, 's24', d.bot) + '<time>' + esc(d.time || md(d.date)) + '</time><span>' + esc(d.who) + '</span></div>';
+  let info = '<b class="bm-dttl">' + (d.old ? '<s>' + esc(d.title) + '</s>' : esc(d.title)) + '</b><div class="bm-dmeta">' + srcIcon(d.src, 's24', d.bot) + '<time>' + esc(d.time || md(d.date)) + '</time><span>' + esc(d.who) + '</span></div>';
   /* 본문이 제목과 같은 한 줄이면 한 번만 */
   if (d.blurb && d.blurb !== d.title) info += '<div class="bm-dbody">' + esc(d.blurb) + '</div>';
   if (d.preview) {
     info += '<p class="bm-hint" role="status">' + esc(d.preview.message) + '</p><button type="button" class="bm-btn" data-act="x-preview"' + (d.preview.busy ? ' disabled' : '') + '>미리보기 다시 가져오기</button>';
   }
   return {
-    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.judge), info, convo: d.convo, tags: tagsHtml(d.tags),
+    top: topHtml(wide, d.link), media: mediaHtml(d), judge: judgeBig(d.pressed, d.fact), info, convo: d.convo, tags: tagsHtml(d.tags),
     /* 편집기가 들어갈 자리. 글자가 같아야 다시 안 그려 편집 중인 내용이 남음 */
     body: '<div class="bm-doc" data-body="' + esc(d.id) + '" aria-label="본문"></div>',
   };

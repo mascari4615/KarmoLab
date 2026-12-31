@@ -64,6 +64,11 @@ html[data-site="dash"]:not([data-sidebar="rail"]) .myd:has(.bm) > .myd-menu { di
 .bm-mk-talk { --mk: url(/apps/karmolab/img/shell/menu/talk.png); }
 .bm-mk-me { --mk: url(/apps/karmolab/img/shell/menu/me.png); }
 .bm-mk-find { --mk: url(/apps/karmolab/img/shell/menu/find.png); }
+/* Lucide (ISC, https://lucide.dev, 2026-12-31) check, x, thumbs-up, thumbs-down */
+.bm-mk-ok { --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+.bm-mk-no { --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E"); }
+.bm-mk-up { --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10v12'/%3E%3Cpath d='M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z'/%3E%3C/svg%3E"); }
+.bm-mk-down { --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 14V2'/%3E%3Cpath d='M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z'/%3E%3C/svg%3E"); }
 .bm-gl { display: grid; place-items: center; width: 28px; height: 28px; flex: none; font-size: var(--f3); font-weight: 800; line-height: 1; }
 .bm-gl-yt { position: relative; display: block; flex: none; width: 28px; height: 20px; background: currentColor; clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 38% 22%, 38% 78%, 72% 50%, 38% 22%); }
 .bm-botmk { position: relative; display: block; flex: none; width: 28px; height: 28px; }
@@ -495,4 +500,30 @@ html[data-site="dash"][data-theme="dark"] .bm-card { border-color: var(--bm-line
   [data-look="grid"] .bm-cards, [data-look="wall"] .bm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   [data-look="wall"] .bm-cards { row-gap: 0; }
   [data-look="grid"] .bm-card { height: 220px; }
+}
+
+/* OK, 아님, 개추, 비추. 사실 카드는 글을 다 읽어야 정할 수 있어 줄이지 않고 카드가 늘어남 */
+.bm-acts { display: flex; flex: none; }
+.bm-act { display: grid; place-items: center; width: 36px; height: 32px; color: var(--bm-text2); }
+.bm-act:nth-child(3) { margin-left: 8px; }
+.bm-act .bm-mk { width: 20px; height: 20px; }
+.bm-act:hover { background: var(--bm-soft); color: var(--bm-text); }
+.bm .bm-act[aria-pressed="true"] { background: var(--bm-accent); color: var(--bm-on-ink); }
+[data-part="judge"] .bm-acts { padding: 0 16px 16px; }
+[data-part="judge"] .bm-act { width: 48px; height: 40px; }
+.bm .bm-card.is-fact { height: auto; min-height: 124px; }
+.bm .bm-card.is-fact .bm-ttl { -webkit-line-clamp: none; }
+.bm [data-look="wall"] .bm-card.is-fact { min-height: 0; }
+[data-look="grid"] .bm-act, [data-look="wall"] .bm-act { width: 32px; }
+.bm .bm-card.is-fact.is-text .bm-pic { display: flex; align-items: flex-start; }
+/* AI 해석은 확정이 아니라 점선, 뒤집힌 것은 줄을 긋고 흐리게 */
+.bm .bm-card.is-guess { border: 2px dashed var(--bm-text2); }
+.bm .bm-card.is-old .bm-ttl { text-decoration: line-through; }
+.bm .bm-card.is-old .bm-ttl, .bm .bm-card.is-old .bm-snip { opacity: 0.6; }
+@media (max-width: 640px) {
+  .bm-act, [data-part="judge"] .bm-act { width: 48px; height: 48px; }
+  .bm .bm-card.is-fact .bm-meta { height: 48px; }
+  [data-look="grid"] .is-fact .bm-src, [data-look="grid"] .is-fact .bm-ctags, [data-look="wall"] .is-fact .bm-src, [data-look="wall"] .is-fact .bm-ctags { display: none; }
+  [data-look="grid"] .is-fact .bm-acts, [data-look="wall"] .is-fact .bm-acts { flex: 1; }
+  [data-look="grid"] .is-fact .bm-act, [data-look="wall"] .is-fact .bm-act { flex: 1; width: auto; margin: 0; }
 }

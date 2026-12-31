@@ -37,6 +37,7 @@ import { createMediaViewer, nextItem, type MediaItem } from '../../../../../pack
 import { cardPicture, documentBody, loadCardItems, type CardItem } from './bookmark-cards';
 import gridCss from './bookmark-grid.css';
 import { isPending as judgePending } from './bookmark-judge';
+import type { JudgeEvent, Verdict, Vote } from './bookmark-judge';
 import { mountRoom } from './bookmark-room';
 import type { RoomModel } from './bookmark-room-types';
 import type { CardPic } from './bookmark-view';
@@ -74,6 +75,10 @@ import type { TagGroup } from './bookmark-detail';
     bundle?: string | null;
     bundleKey?: string | null;
     axes?: Record<string, unknown>;
+    /** 생성기가 접은 OK 와 아님, 개추와 비추 */
+    verdict?: Verdict | null;
+    vote?: Vote | null;
+    fact?: boolean;
     /**
      * 같은 주소가 다른 출처에서 또 나온 기록. 생성기가 배열로 낸다 (`shares` 라는 이름의
      * 숫자 필드는 스키마에 없음). 재발굴 점수에서 이 배열 길이를 나눗수로 사용.
@@ -112,7 +117,7 @@ import type { TagGroup } from './bookmark-detail';
   };
 
   /** 이벤트가 건드리는 축 갈래. 갈래 하나가 파일 하나 */
-  type EvType = 'tag' | 'deck' | 'status' | 'priority' | 'note' | 'preview';
+  type EvType = 'tag' | 'deck' | 'status' | 'priority' | 'verdict' | 'vote' | 'note' | 'preview';
   type DashEvent = {
     v: number;
     at: string;
@@ -127,6 +132,10 @@ import type { TagGroup } from './bookmark-detail';
     domain?: string | null;
     priority?: string | null;
     status?: string;
+    verdict?: Verdict | null;
+    vote?: Vote | null;
+    /** 사실 카드를 누를 때 본 글. 글이 바뀌면 그 판단을 안 씀 (고친 글에 옛 OK 가 붙어 가는 것 방지) */
+    seen?: string;
     note?: string;
     preview?: Media & { id: string };
   };
@@ -139,6 +148,8 @@ import type { TagGroup } from './bookmark-detail';
     domain: string | null;
     priority: string | null;
     status: string;
+    verdict: Verdict | null;
+    vote: Vote | null;
     note: string;
     /** tag 이벤트가 한 번이라도 걸렸나. 판정 대기 해제 판정에 씀 */
     tagged: boolean;
@@ -356,7 +367,7 @@ import type { TagGroup } from './bookmark-detail';
      달이 통째로 접힌 것이 확실할 때만 건너뛰므로 (그 달의 마지막 ms 까지 접혔을 때),
      생성기가 접다 만 달은 다시 읽힌다. 받은 뒤 `at` 으로 한 번 더 잰다. */
 
-  const EV_TYPES: EvType[] = ['tag', 'deck', 'priority', 'status', 'note', 'preview'];
+  const EV_TYPES: EvType[] = ['tag', 'deck', 'priority', 'status', 'verdict', 'vote', 'note', 'preview'];
 
   function evAt(ev: DashEvent): number {
     const n = Date.parse(text(ev.at));
@@ -600,6 +611,8 @@ import type { TagGroup } from './bookmark-detail';
         domain: domain || null,
         priority: axisValues(it, 'priority')[0] || null,
         status: axisValues(it, 'status')[0] || 'unsorted',
+        verdict: it.verdict || null,
+        vote: it.vote || null,
         note: text(it.note),
         tagged: (axisValues(it, 'status')[0] || 'unsorted') !== 'unsorted',
         topicByUser: false,
@@ -624,6 +637,10 @@ import type { TagGroup } from './bookmark-detail';
         s.priority = typeof ev.priority === 'string' ? ev.priority : null;
       } else if (ev.type === 'status') {
         if (typeof ev.status === 'string' && ev.status) s.status = ev.status;
+      } else if (ev.type === 'verdict') {
+        s.verdict = ev.verdict === 'ok' || ev.verdict === 'no' ? ev.verdict : null;
+      } else if (ev.type === 'vote') {
+        s.vote = ev.vote === 'up' || ev.vote === 'down' ? ev.vote : null;
       } else if (ev.type === 'note') {
         s.note = typeof ev.note === 'string' ? ev.note : '';
       }
@@ -639,7 +656,7 @@ import type { TagGroup } from './bookmark-detail';
         const b = theirs ? theirs.get(type) : undefined;
         /* 같은 갈래에 둘 다 있으면 늦은 쪽. 시각이 같으면 개별이 이긴다 */
         const win = !a ? b : !b ? a : evAt(a) >= evAt(b) ? a : b;
-        if (win) applyEvent(s, win);
+        if (win && (win.seen === undefined || !it.fact || win.seen === it.label)) applyEvent(s, win);
       }
       /* 영역과 왜 담았나는 덱으로 보임. 원래 값은 그대로 두고, 덱을 한 번이라도 고치면 그 목록이 정본 */
       if (!mine?.get('deck') && !theirs?.get('deck')) {
@@ -755,12 +772,12 @@ import type { TagGroup } from './bookmark-detail';
       },
       axisLabel, tagLabel: valueLabel,
       tagChoices: () => [{ axis: 'deck' as const, label: axisLabel('deck'), chips: deckNames().map((d) => ({ key: d, label: d, on: false })) }, ...(['topic'] as const).map((axis) => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ ...p, on: false })) }))].filter((g) => g.chips.length),
-      sendJudge: (id, events) => sendBatch(id, events.map((e) => e.type === 'priority' ? makeEvent('priority', id, { priority: e.priority }) : makeEvent('status', id, { status: e.status }))),
+      sendJudge: (id, events) => sendBatch(id, events.map((e) => judgeOut(id, e))),
       sendNote: (id, note) => sendBatch(id, [makeEvent('note', id, { note })]),
       sendTag: (id, tag) => sendBatch(id, tagEvents(id, tag)),
       sendMany: (jobs) => sendMany(jobs.map((j) => ({ target: j.id, outs: [
         ...(j.tag ? tagEvents(j.id, j.tag) : []),
-        ...(j.events || []).map((e) => e.type === 'priority' ? makeEvent('priority', j.id, { priority: e.priority }) : makeEvent('status', j.id, { status: e.status })),
+        ...(j.events || []).map((e) => judgeOut(j.id, e)),
       ] }))),
       sendWord, retryPreview,
       openMedia: (it, trigger) => { const list = mediaItems(it as Item); if (list.length) mediaViewer.open(list, list[0].id, trigger); },
@@ -873,6 +890,11 @@ import type { TagGroup } from './bookmark-detail';
       if (!s || !same(s.deck, tag.deck)) outs.push(makeEvent('deck', id, { deck: tag.deck }));
       return outs;
     }
+    function judgeOut(id: string, e: JudgeEvent): Outgoing {
+      const { type, ...fields } = e;
+      const it = itemById.get(id);
+      return makeEvent(type, id, it?.fact && (type === 'verdict' || type === 'vote') ? { ...fields, seen: text(it.label) } : fields);
+    }
     function tagGroupsOf(it: Item): TagGroup[] {
       const s = stateOf(it);
       const make = (axis: 'topic', on: (v: string) => boolean): TagGroup => ({ axis, label: axisLabel(axis), chips: axisPicks(axis).map((p) => ({ key: p.key, label: p.label, on: on(p.key) })) });
@@ -970,6 +992,9 @@ import type { TagGroup } from './bookmark-detail';
       if (fields.domain !== undefined) ev.domain = fields.domain;
       if (fields.priority !== undefined) ev.priority = fields.priority;
       if (fields.status !== undefined) ev.status = fields.status;
+      if (fields.verdict !== undefined) ev.verdict = fields.verdict;
+      if (fields.vote !== undefined) ev.vote = fields.vote;
+      if (fields.seen !== undefined) ev.seen = fields.seen;
       if (fields.note !== undefined) ev.note = fields.note;
       if (fields.preview) ev.preview = fields.preview;
       return { ev, path: eventPath(ms) };

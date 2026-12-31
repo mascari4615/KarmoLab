@@ -14,7 +14,7 @@ const dir = await mkdtemp(join(tmpdir(), 'bm-judge-'));
 await writeFile(join(dir, 'judge.mjs'), out.outputFiles[0].text);
 const J = await import(pathToFileURL(join(dir, 'judge.mjs')).href);
 
-const state = (over = {}) => ({ intent: [], priority: null, status: 'unsorted', tagged: false, topicByUser: false, ...over });
+const state = (over = {}) => ({ intent: [], priority: null, status: 'unsorted', verdict: null, vote: null, tagged: false, topicByUser: false, ...over });
 const link = (over = {}) => ({ src: 'kakao-group', addedAt: '2026-12-03', subhead: '사람이 공유', ...over });
 
 test('X 판정 대기는 우선순위만 정해도 풀린다', () => {
@@ -80,10 +80,10 @@ test('판정 이름은 버림이 우선순위보다 앞선다', () => {
 });
 
 test('되돌리기는 달라진 칸만 이전 값으로 돌리는 이벤트를 낸다', () => {
-  const before = { priority: null, status: 'unsorted' };
+  const before = state();
   assert.deepEqual(J.planRestore(state({ priority: 'now' }), before), [{ type: 'priority', priority: null }]);
   assert.deepEqual(J.planRestore(state({ status: 'dropped' }), before), [{ type: 'status', status: 'unsorted' }]);
-  assert.deepEqual(J.planRestore(state({ priority: 'soon', status: 'dropped' }), { priority: 'now', status: 'tagged' }),
+  assert.deepEqual(J.planRestore(state({ priority: 'soon', status: 'dropped' }), state({ priority: 'now', status: 'tagged' })),
     [{ type: 'priority', priority: 'now' }, { type: 'status', status: 'tagged' }]);
   assert.deepEqual(J.planRestore(state(), before), []);
 });
@@ -103,7 +103,7 @@ test('생성기가 접은 항목: status 가 tagged 면 사람이 분류한 것�
   const fresh = J.judgeStateOf({ intent: ['learn'], status: 'unsorted' });
   assert.equal(fresh.tagged, false);
   assert.equal(J.isPending(link2({ intent: ['learn'], status: 'unsorted' }), fresh), true);
-  assert.deepEqual(J.judgeStateOf(undefined), { intent: [], priority: null, status: 'unsorted', tagged: false, topicByUser: false });
+  assert.deepEqual(J.judgeStateOf(undefined), { intent: [], priority: null, status: 'unsorted', verdict: null, vote: null, tagged: false, topicByUser: false });
   assert.equal(J.judgeStateOf({ status: ['dropped'], priority: ['soon'] }).priority, 'soon');
 });
 
@@ -112,4 +112,22 @@ test('날짜 검사는 13월 같은 없는 날짜를 던지지 않고 거절한�
   assert.equal(J.validDay('2026-13-45'), false);
   assert.equal(J.validDay('2026-02-30'), false);
   assert.equal(J.validDay('abc'), false);
+});
+
+test('OK 와 아님은 서로 바뀌고, 개추와 비추는 따로. 같은 것을 다시 누르면 풀림', () => {
+  assert.deepEqual(J.planJudge(state(), 'ok'), [{ type: 'verdict', verdict: 'ok' }]);
+  assert.deepEqual(J.planJudge(state({ verdict: 'ok', vote: 'down' }), 'no'), [{ type: 'verdict', verdict: 'no' }]);
+  assert.deepEqual(J.planJudge(state({ verdict: 'ok' }), 'ok'), [{ type: 'verdict', verdict: null }]);
+  assert.deepEqual(J.planJudge(state({ vote: 'up' }), 'up'), [{ type: 'vote', vote: null }]);
+  assert.deepEqual(J.pressedOf(state({ priority: 'now', verdict: 'no', vote: 'up' })), ['now', 'no', 'up']);
+  assert.deepEqual(J.planRestore(state({ verdict: 'no', vote: 'up' }), state({ verdict: 'ok' })), [{ type: 'verdict', verdict: 'ok' }, { type: 'vote', vote: null }]);
+});
+
+test('사실 카드에서 대기는 AI 해석뿐. 개추로는 안 풀리고 OK 나 아님으로 풀림', () => {
+  assert.equal(J.isPending({ fact: true }, state()), true);
+  assert.equal(J.isPending({ fact: true }, state({ vote: 'up' })), true);
+  assert.equal(J.isPending({ fact: true }, state({ verdict: 'no' })), false);
+  assert.equal(J.isPending({ fact: true, said: true, src: 'memo', addedAt: '2026-12-31' }, state()), false);
+  assert.equal(J.isPending({ fact: true, old: true }, state()), false);
+  assert.equal(J.isPending(link(), state({ verdict: 'ok' })), false, '링크도 OK 를 정하면 대기가 풀림');
 });

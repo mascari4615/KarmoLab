@@ -1,6 +1,7 @@
 /* 북마크 방의 항목은 하나하나가 카드. 여기는 그중 직접 쓰는 것 (작업, 메모).
    원본은 private memo 의 `cards/<이름>.md`. 생성 파일을 거치지 않고 바로 읽어, 작업 상태를 고치면 다음 열기에 반영.
    memo 의 나머지 문서도 그 자체가 카드. 목록 (`data/cards/index.json`) 만 받고 본문은 열 때 원본에서 읽음.
+   사실 카드는 `cards/decks/<이름>.md` 의 한 줄이 한 장 (읽는 규칙은 memo `scripts/cards/deck.mjs` 와 같음).
    `cards/links/` 의 링크 줄은 summary.json 에 이미 있어 여기서는 안 읽음. */
 import type { DashRepoWrite } from './kit';
 
@@ -22,6 +23,13 @@ export type CardItem = {
   media?: { kind: 'memo'; photos: Array<{ url: string }> };
   /** 덱은 카드 묶음 (한 카드가 여러 덱), 태그는 북마크의 주제 축과 같은 것 */
   axes: { intent: string[]; deck: string[]; topic: string[]; status: string };
+  /** 덱 파일의 한 줄 */
+  fact?: boolean;
+  /** 본문에 사용자가 한 말이 있음. 없으면 AI 해석이라 OK 나 아님을 기다림 */
+  said?: boolean;
+  /** 뒤집힌 카드 */
+  old?: boolean;
+  order?: string;
 };
 
 const DIR = 'cards';
@@ -51,6 +59,54 @@ export function parseCardItem(path: string, raw: string): CardItem | null {
     images: list(meta.images),
     axes: { intent: [], deck: list(meta.decks), topic: list(meta.tags), status: 'tagged' },
   };
+}
+
+const FACT = /^- (~~)?(.*?)(?:~~)?(?: \^([a-z0-9]{5}))?$/;
+const SAID = /^사용자.*"[^"]+"/m;
+
+/**
+ * 덱 파일. 맨 앞 칸의 `- ` 한 줄이 카드, 들여 쓴 줄은 본문, `## 날짜` 는 들어온 날, `### 갈래` 는 태그, `~~글~~` 은 뒤집힌 카드
+ * 표식 (`^k3f9x`) 없는 줄은 판정을 붙일 데가 없어 missed 로 셈
+ */
+export function parseDeck(path: string, raw: string): { cards: CardItem[]; missed: number } {
+  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  const meta: Record<string, string> = {};
+  let at = 0;
+  if (lines[0] === '---') {
+    for (at = 1; at < lines.length && lines[at] !== '---'; at++) {
+      const pair = lines[at].match(/^(\w+):\s*(.*)$/);
+      if (pair) meta[pair[1]] = pair[2].trim();
+    }
+    at++;
+  }
+  const named = list(meta.decks);
+  const deck = named.length ? named : [meta.title].filter(Boolean);
+  const cards: CardItem[] = [];
+  let card: CardItem | null = null, day = meta.added || '', topic: string[] = [], missed = 0;
+  for (; at < lines.length; at++) {
+    const line = lines[at];
+    const start = line.match(FACT);
+    if (start) {
+      card = { id: 'card:' + start[3], src: 'memo', url: BLOB + path + '?plain=1#L' + (at + 1), label: start[2].trim(), subhead: '', addedAt: day, recordedAt: day, note: '', images: [],
+        axes: { intent: [], deck, topic, status: 'tagged' }, fact: true, old: !!start[1], order: path + ':' + String(at).padStart(5, '0') };
+      if (start[3] && card.label) cards.push(card); else missed++;
+    } else if (card && (!line.trim() || /^\s{2}/.test(line))) card.note += line.replace(/^\s{2}/, '') + '\n';
+    else {
+      card = null;
+      day = line.match(/^## (\d{4}-\d{2}-\d{2})/)?.[1] || day;
+      if (line.startsWith('#')) topic = [line.match(/^### (.+)/)?.[1].trim() || ''].filter(Boolean);
+    }
+  }
+  for (const c of cards) {
+    /* memo 안 그림은 카드의 그림 칸으로 */
+    c.note = documentBody(path, c.note.replace(/!\[[^\]]*\]\(([^)\s]+)\)\n?/g, (all, target: string) => {
+      if (/^[a-z]+:/i.test(target)) return all;
+      c.images.push(decodeURIComponent(new URL(target, 'https://memo/' + path).pathname.slice(1)));
+      return '';
+    }));
+    c.said = SAID.test(c.note);
+  }
+  return { cards, missed };
 }
 
 /* 비공개 저장소의 그림은 주소로 못 걸어 받아서 data 주소로 바꿈. 거둘 것이 없음 */
@@ -130,9 +186,16 @@ export async function loadCardItems(repo: DashRepoWrite): Promise<{ items: CardI
   }
   try {
     const documents = await loadIndex(repo);
-    const files = (await repo.list(DIR)).filter((e) => e.type === 'file' && e.name.endsWith('.md') && e.name !== 'README.md');
+    const md = (entries: Awaited<ReturnType<DashRepoWrite['list']>>) => entries.filter((e) => e.type === 'file' && e.name.endsWith('.md') && e.name !== 'README.md');
+    const here = await repo.list(DIR);
+    const files = md(here);
     const items: CardItem[] = documents ?? [];
     let missed = 0;
+    const decks = here.some((e) => e.type === 'dir' && e.name === 'decks') ? md(await repo.list(DIR + '/decks')) : [];
+    for (let i = 0; i < decks.length; i += LIMIT) {
+      const read = await Promise.all(decks.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => parseDeck(e.path, raw)).catch(() => ({ cards: [], missed: 1 }))));
+      for (const got of read) { items.push(...got.cards); missed += got.missed; }
+    }
     for (let i = 0; i < files.length; i += LIMIT) {
       const read = await Promise.all(files.slice(i, i + LIMIT).map((e) => repo.readText(e.path).then((raw) => ({ raw, card: parseCardItem(e.path, raw) })).catch(() => null)));
       for (const got of read) {
