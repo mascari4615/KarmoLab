@@ -12,10 +12,10 @@
 import { hashParts, writeHashParts } from './nav-url';
 import { isBotItem, JUDGES, MARKS, nowBlocked, planJudge, planRestore, pressedOf } from './bookmark-judge';
 import type { Judged, JudgeEvent, Mark, Press } from './bookmark-judge';
-import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, kstDay } from './bookmark-days';
+import { ARRIVALS, arrivalTable, cycleRange, dayList, dayOf, daysBetween, kstDay } from './bookmark-days';
 import { convoHtml, createDayStore, focusFor, lastRunFailed, validDate } from './bookmark-kakao';
 import type { Day, Seen } from './bookmark-kakao';
-import { activeHtml, cardHtml, snippetOf, emptyHtml, JUDGE_NAME, railHtml, sideHtml, lookHtml, roomShell, stripHtml, toastHtml, toolsHtml, type Look } from './bookmark-view';
+import { activeHtml, cardHtml, snippetOf, emptyHtml, groupHead, partHead, JUDGE_NAME, railHtml, sideHtml, lookHtml, roomShell, stripHtml, toastHtml, toolsHtml, type Look } from './bookmark-view';
 import { convoShell, DETAIL_PARTS, detailParts, detailShell } from './bookmark-detail';
 import { createCardBody } from './card-body';
 import type { DetailPart } from './bookmark-detail';
@@ -25,7 +25,7 @@ import { TAG_AXES } from './bookmark-room-types';
 import type { RoomItem, RoomModel, TagAxis, Tagging } from './bookmark-room-types';
 import { createPicker } from './bookmark-pick';
 import { createGrid } from './bookmark-room-grid';
-import { activeFilters, compareItems, DEFAULT_SCOPE, inScope, isScope, matchItem, noTags, railData, SORTS, stripChips } from './bookmark-room-data';
+import { activeFilters, compareItems, DEFAULT_SCOPE, inScope, isScope, matchItem, noTags, oneDeck, railData, SORTS, stripChips } from './bookmark-room-data';
 import type { Scope, Status } from './bookmark-room-data';
 
 const SORT_KEY = 'karmolab.mydash.bm.sort';
@@ -61,6 +61,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     scope: homeScope, tags: noTags(),
     status: [] as Status[], src: [] as string[], bot: false, botOnly: false, range: null as [string, string] | null, cyc: 0, q: '', qRaw: '',
     sort: 'new' as (typeof SORTS)[number], date: today, dateSet: false, cur: '', open: '', pushed: false, /** 상세를 열기 전 주소의 날짜 */ backTo: '', limit: FIRST_LIMIT,
+    /** 덱 하나를 적힌 차례대로 볼지. 다른 정렬을 고르면 꺼짐 */ byDeck: true, deckView: '' as '' | 'on' | 'off',
     pick: false, keep: new Set<string>(), undo: [] as Array<Before & { dead?: boolean; many?: Before[] }>,
     topicOpen: new Set<string>(),
     wide: flag(WIDE_KEY),
@@ -135,7 +136,8 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   /* ── 필터 판 ── */
   function paintRail(): void {
-    const data = railData(m, S);
+    S.deckView = oneDeck(m, S) ? (S.byDeck ? 'on' : 'off') : '';
+    const data = railData(m, S, sideEl.offsetWidth > 0);
     const key = focusKey();
     const top = condsEl.scrollTop, sideTop = sideEl.scrollTop;
     /* 닫혀 있어도 그려 둠. 열 때 바로 보이고 숫자가 늘 최신 */
@@ -169,13 +171,20 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   /** 카드에는 덱과 태그만, 셋까지 (같은 이름은 한 번). 사실 카드는 지금 고른 덱의 이름을 줄마다 되풀이하지 않음 */
   function cardTags(it: RoomItem): Array<{ key: string; label: string }> {
-    return (['deck', 'topic'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).filter((v) => !it.fact || !S.tags[axis].includes(v)).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
+    return (['deck', 'topic'] as TagAxis[]).flatMap((axis) => m.tagsOf(it, axis).filter((v) => !it.fact || !(S.tags[axis].includes(v) || (S.deckView === 'on' && axis === 'topic' && v === it.part))).map((v) => ({ key: axis + ':' + v, label: m.tagLabel(axis, v) })))
       .filter((x, i, all) => all.findIndex((y) => y.label === x.label) === i).slice(0, 3);
   }
   function seenFor(it: RoomItem): Seen | undefined {
     return it.url ? store.seen(dayOf(it), it.url) : undefined;
   }
-  const grid = createGrid(groupsEl, { today, html: (it) => cardHtml(cardData(it)), flat: () => look !== 'list' || S.sort === 'title' || S.sort === 'priority' });
+  /** 찾기에 함께 걸린 문서. 카드 아래에 따로 모음 */
+  const foundDoc = (it: RoomItem): boolean => !!it.doc && !S.src.includes('doc');
+  const grid = createGrid(groupsEl, {
+    html: (it) => cardHtml(cardData(it)),
+    /* 덱 하나를 볼 때는 갈래로, 아니면 날짜로. 이름순이나 그림으로 보기는 한 덩어리 */
+    group: (it) => (S.deckView === 'on' && it.fact ? '#' + (it.part || '') : look !== 'list' || (S.deckView !== 'on' && (S.sort === 'title' || S.sort === 'priority')) ? '' : foundDoc(it) ? '문서' : 'd' + dayOf(it)),
+    head: (it, n) => (S.deckView === 'on' && it.fact ? partHead(it.part || '') : foundDoc(it) ? partHead('문서') : groupHead(dayOf(it), n, daysBetween(dayOf(it), today))),
+  });
   /** reach 는 그려져 있어야 하는 카드 (새 카드가 앞에 끼어 밀렸을 때) */
   function paintFeed(reach = ''): void {
     list = m.items.filter((it) => matches(it)).sort(compare);
@@ -352,7 +361,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
     if (look === 'wall') requestAnimationFrame(() => { settleEye(); requestAnimationFrame(settleEye); });
   };
   /* 카드 표지는 방을 그린 뒤에 도착 */
-  m.onPictures = () => { paintFeed(); paintCur(false); if (S.open) paintDetail(); };
+  m.onPictures = () => { paintRail(); paintFeed(); paintCur(false); if (S.open) paintDetail(); };
 
   /* ── 주소 ── */
   function urlParts(): string[] {
@@ -381,6 +390,7 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
       const wasOpen = !!S.open;
       if (date && !sameView && (date !== S.date || !S.dateSet)) applyDay(date);
       else if (!date && S.dateSet) { S.scope = homeScope; S.date = today; S.dateSet = false; S.range = null; S.cyc = 0; S.status = []; S.keep.clear(); S.cur = ''; picker.clear(); }
+      if (initial && byId.get(open)?.doc) S.src = ['doc'];
       S.open = open;
       S.pushed = !initial && !!open;
       S.backTo = dateKey();
@@ -794,11 +804,11 @@ export async function mountRoom(m: RoomModel, wrap: HTMLElement): Promise<void> 
   }
   wrap.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
-    const sort = t.classList.contains('bm-sort') && SORTS.find((k) => k === t.value);
-    if (sort) {
-      S.sort = sort; S.limit = FIRST_LIMIT;
-      try { localStorage.setItem(SORT_KEY, sort); } catch { /* 저장 막힘 */ }
-      paintFeed(); paintCur(false); scrollEl.scrollTop = 0;
+    if (t.classList.contains('bm-sort')) {
+      const sort = SORTS.find((k) => k === t.value);
+      S.byDeck = !sort; S.limit = FIRST_LIMIT;
+      if (sort) { S.sort = sort; try { localStorage.setItem(SORT_KEY, sort); } catch { /* 저장 막힘 */ } }
+      paintRail(); paintFeed(); paintCur(false); scrollEl.scrollTop = 0;
       return;
     }
   });

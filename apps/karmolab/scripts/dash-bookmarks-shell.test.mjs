@@ -161,7 +161,7 @@ test('새 자료가 오면 묻지 않고 카드가 늘고, 보던 자리와 고�
   const top = await page.locator('.bm-scroll').evaluate((el) => el.scrollTop);
   assert.ok(top > 0);
   go();
-  await page.waitForFunction(() => / 63건/.test(document.querySelector('.bm-pos')?.textContent || ''));
+  await page.waitForFunction(() => / 62건/.test(document.querySelector('.bm-pos')?.textContent || ''));
   assert.equal(await page.locator('.bm-card.is-sel').getAttribute('data-id'), cur);
   assert.ok(Math.abs((await spot(page, cur)) - before) <= 2, '보던 카드가 화면의 같은 자리');
   assert.equal(await page.locator('.bm-detail').isVisible(), true);
@@ -179,12 +179,12 @@ test('메모를 쓰는 중에는 새 자료를 안 끼우고, 글이 남은 채 
   go();
   // 재움-의도: 기다려도 안 바뀌는 것을 봄. 새 자료는 이미 왔고 쓰는 중 유예 1.5초보다 길게
   await page.waitForTimeout(2600);
-  assert.match(await page.locator('.bm-pos').textContent(), / 62건/, '아직 안 끼움');
+  assert.match(await page.locator('.bm-pos').textContent(), / 61건/, '아직 안 끼움');
   await page.keyboard.type(' 이어서');
   assert.match(await memo.textContent(), /쓰는 중인 메모 이어서/);
   await page.locator('.bm-dttl').click();
   await page.evaluate(() => document.activeElement?.blur());
-  await page.waitForFunction(() => / 63건/.test(document.querySelector('.bm-pos')?.textContent || ''));
+  await page.waitForFunction(() => / 62건/.test(document.querySelector('.bm-pos')?.textContent || ''));
   assert.match(await memo.textContent(), /쓰는 중인 메모 이어서/);
   assert.deepEqual(errors, []);
 });

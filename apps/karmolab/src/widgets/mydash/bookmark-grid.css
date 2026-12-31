@@ -444,6 +444,11 @@ html[data-site="dash"][data-theme="dark"] .bm-fbar { --bm-fill: color-mix(in srg
 .bm .bm-nav[data-scope="personal"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z'/%3E%3C/svg%3E"); }
 .bm .bm-nav[data-scope="collected"] { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
 .bm .bm-navwarn > span:first-child::before { display: none; }
+/* 카드 덱. 그림 자리는 그림이 없어도 같은 폭 */
+.bm .bm-nav.is-hand { min-height: 40px; padding-left: 8px; }
+.bm .bm-nav.is-hand > span:first-child::before { margin: 0 8px; }
+.bm .bm-nav.is-hand > span:has(img)::before { display: none; }
+.bm-nav.is-hand img { flex: none; width: 32px; height: 32px; object-fit: cover; }
 .bm .bm-nav .bm-n, .bm-fgroup summary .bm-n { margin-left: auto; font-size: var(--f1); font-weight: 500; color: var(--bm-text2); }
 .bm .bm-nav:hover, .bm-fgroup summary:hover { background: var(--bm-soft); }
 .bm .bm-nav[aria-pressed="true"] { background: var(--bm-on); box-shadow: var(--dash-mark-side); color: var(--bm-on-ink); font-weight: 700; }
@@ -528,8 +533,7 @@ html[data-site="dash"][data-theme="dark"] .bm-fbar { --bm-fill: color-mix(in srg
 .bm [data-look="wall"] .bm-card.is-fact { min-height: 0; }
 [data-look="grid"] .bm-act, [data-look="wall"] .bm-act { width: 34px; height: 34px; }
 .bm .bm-card.is-fact.is-text .bm-pic { display: flex; align-items: flex-start; }
-/* AI 해석은 확정이 아니라 점선, 뒤집힌 것은 줄을 긋고 흐리게 */
-.bm .bm-card.is-guess { padding: 10px 12px 6px; border: 2px dashed var(--bm-text2); }
+/* 뒤집힌 것은 줄을 긋고 흐리게 */
 .bm .bm-card.is-old .bm-ttl { text-decoration: line-through; }
 .bm .bm-card.is-old .bm-ttl, .bm .bm-card.is-old .bm-snip { opacity: 0.6; }
 @media (max-width: 640px) {
