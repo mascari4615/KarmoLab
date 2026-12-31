@@ -15,7 +15,7 @@ import { LobbyRun } from './widgets/arcade/lobby';
 import { listRooms, type OpenRoom } from './widgets/arcade/open-rooms';
 import { boardCode, type ArcadeBoard, type ArcadeHost, type ArcadeScreen } from './widgets/arcade/host';
 import type { MountBoard } from './arcade-app';
-import css from './arcade-lobby.css';
+import css from '../../arcade/src/lobby.css';
 
 type ArcadeWindow = Window & {
   __ARCADE_BOARD?: MountBoard;
@@ -114,9 +114,9 @@ const sheet = (path: string): Promise<void> =>
   });
 let incoming: Promise<ArcadeBoard> | null = null;
 function loadBoard(): Promise<ArcadeBoard> {
-  incoming ??= Promise.all([script('js/arcade-app.js'), sheet('css/arcade-host.css'), loadNamespace('arcade')]).then(() => {
+  incoming ??= Promise.all([script('js/arcade-app.js'), sheet('arcade/host.css')]).then(async () => {
     if (!w.__ARCADE_BOARD) throw new Error('arcade-app');
-    board = w.__ARCADE_BOARD(boardEl, host, note);
+    board = await w.__ARCADE_BOARD(boardEl, host, note);
     /* 로그인 상태와 기록 맞추기. 판을 고르는 데는 필요 없어 나중에 */
     void script('js/account.js').catch(() => {});
     return board;
@@ -136,13 +136,12 @@ async function withBoard(go: (b: ArcadeBoard) => void): Promise<void> {
 }
 const open = (id: string): Promise<void> => withBoard((b) => b.open(id));
 
-/* ── 첫 화면의 고를 것. 파티게임, 세워 둔 게임, 최근에 한 게임 둘, 모든 게임 ── */
-const RECENT = 2;
+/* ── 첫 화면의 고를 것. 파티게임, 세워 둔 게임, 최근에 한 게임 (좁으면 하나), 열린 방, 모든 게임 ── */
 function paintPicks(): void {
   const el = $('picks');
   $('party').textContent = t('arcade.lobby.party');
   $('all').textContent = t('arcade.lobby.all');
-  const mine = SHOW_ALL ? [] : run.recent().filter((id) => !CARDS.some((c) => c.id === id)).slice(0, RECENT);
+  const mine = SHOW_ALL ? [] : run.recent().filter((id) => !CARDS.some((c) => c.id === id)).slice(0, innerWidth > 560 ? 2 : 1);
   const ids = [...(SHOW_ALL ? [] : CARDS.map((c) => c.id)), ...mine];
   el.querySelectorAll('[data-obj]').forEach((b) => { if (!ids.includes((b as HTMLElement).dataset.obj as string)) b.remove(); });
   for (const id of ids) {
@@ -152,7 +151,7 @@ function paintPicks(): void {
       b.type = 'button';
       b.className = 'b';
       b.dataset.obj = id;
-      $('all').before(b);
+      $('open').before(b);
     }
     b.textContent = nameOf(id);
   }
@@ -161,19 +160,14 @@ function paintPicks(): void {
 /* ── 지금 열린 방. 못 물어보면 안 그림 ── */
 let openRooms: OpenRoom[] = [];
 async function paintOpen(): Promise<void> {
-  openRooms = await listRooms();
-  $('open').innerHTML = openRooms
-    .filter((r) => cardById(r.game))
-    .slice(0, 3)
-    .map((r) =>
-      `<button type="button" class="b" data-join="${esc(r.code)}">` +
-      esc(t(r.playing ? 'arcade.open.watch' : 'arcade.open.card', { game: nameOf(r.game), host: r.host })) +
-      '</button>')
-    .join('');
+  openRooms = (await listRooms()).filter((r) => cardById(r.game));
+  $('open').hidden = !openRooms.length;
+  $('open').textContent = `${t('arcade.lobby.rooms')} ${openRooms.length}`;
+  if (!panel.hidden && kind === 'rooms') paintGrid();
 }
 
-/* ── 모든 게임. 찾기, 갈래, 쪽 ── */
-let kind: Kind | '' = '';
+/* ── 모든 게임과 열린 방. 찾기, 갈래, 쪽 ── */
+let kind: Kind | 'rooms' | '' = '';
 let page = 0;
 function found(): typeof ALL_CARDS {
   const word = ($<HTMLInputElement>('find')?.value ?? '').trim().toLowerCase();
@@ -181,7 +175,8 @@ function found(): typeof ALL_CARDS {
     (!kind || c.kind === kind) &&
     (!word || (nameOf(c.id) + ' ' + t('arcade.game.' + c.id + '.desc') + ' ' + c.id).toLowerCase().includes(word)));
 }
-function openPanel(): void {
+function openPanel(from: typeof kind = ''): void {
+  kind = from;
   if (!panel.firstElementChild) {
     panel.innerHTML =
       '<div class="gp-head"><input type="search" id="find" autocomplete="off" placeholder="' + esc(t('arcade.lobby.find')) +
@@ -189,6 +184,7 @@ function openPanel(): void {
       '<button type="button" class="b" id="gpClose">' + esc(t('arcade.lobby.close')) + '</button></div>' +
       '<div class="gp-kinds">' +
       ['', ...KINDS].map((k) => `<button type="button" data-kind="${k}">${esc(k ? t('arcade.kind.' + k) : t('arcade.lobby.every'))}</button>`).join('') +
+      '<button type="button" data-kind="rooms">' + esc(t('arcade.lobby.rooms')) + '</button>' +
       '</div><div class="gp-grid" id="gpGrid"></div>' +
       '<div class="gp-foot"><button type="button" class="b" id="gpPrev" aria-label="' + esc(t('arcade.lobby.prev')) + '">‹</button><span id="gpNo"></span>' +
       '<button type="button" class="b" id="gpNext" aria-label="' + esc(t('arcade.lobby.next')) + '">›</button></div>';
@@ -199,7 +195,7 @@ function openPanel(): void {
     panel.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-kind]');
       if (!b) return;
-      kind = b.dataset.kind as Kind | '';
+      kind = b.dataset.kind as typeof kind;
       page = 0;
       paintGrid();
     });
@@ -216,10 +212,12 @@ function closePanel(): void {
 /** 스크롤 없이 쪽으로. 칸에 몇 개가 들어가는지는 놓아 보고 잼 */
 function paintGrid(): void {
   const grid = $('gpGrid');
-  const all = found();
-  const tile = (c: (typeof ALL_CARDS)[number]): string =>
-    `<button type="button" data-obj="${c.id}"><i aria-hidden="true">${iconOf(c.id)}</i><b>${esc(nameOf(c.id))}</b></button>`;
-  grid.innerHTML = all.length ? all.map(tile).join('') : `<p>${esc(t('arcade.lobby.none'))}</p>`;
+  const tile = (id: string, attr: string, name: string): string =>
+    `<button type="button" ${attr}><i aria-hidden="true">${iconOf(id)}</i><b>${esc(name)}</b></button>`;
+  const all = kind === 'rooms'
+    ? openRooms.map((r) => tile(r.game, `data-join="${esc(r.code)}"`, t(r.playing ? 'arcade.open.watch' : 'arcade.open.card', { game: nameOf(r.game), host: r.host })))
+    : found().map((c) => tile(c.id, `data-obj="${c.id}"`, nameOf(c.id)));
+  grid.innerHTML = all.length ? all.join('') : `<p>${esc(t('arcade.lobby.none'))}</p>`;
   const tiles = [...grid.children] as HTMLElement[];
   const cols = tiles.filter((b) => b.offsetTop === tiles[0].offsetTop).length || 1;
   const rowH = (tiles[cols]?.offsetTop ?? tiles[0].offsetTop + tiles[0].offsetHeight + 1) - tiles[0].offsetTop;
@@ -232,18 +230,22 @@ function paintGrid(): void {
   $<HTMLButtonElement>('gpPrev').disabled = page === 0;
   $<HTMLButtonElement>('gpNext').disabled = page === pages - 1;
   panel.querySelector<HTMLElement>('.gp-foot')!.style.visibility = pages > 1 ? '' : 'hidden';
-  panel.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+  panel.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+    if (b.dataset.kind === 'rooms') b.hidden = !openRooms.length && kind !== 'rooms';
+  });
 }
 window.addEventListener('resize', () => { if (!panel.hidden) paintGrid(); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) closePanel(); });
 
 /* ── 누름 ── */
 document.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('#picks [data-obj],#games [data-obj],[data-join],#all,#make,#solo,#mute');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('#picks [data-obj],#games [data-obj],[data-join],#all,#open,#make,#solo,#mute');
   if (!b) return;
   if (b.dataset.obj) { closePanel(); void open(b.dataset.obj); }
-  else if (b.dataset.join) void withBoard((x) => x.join(b.dataset.join as string));
+  else if (b.dataset.join) { closePanel(); void withBoard((x) => x.join(b.dataset.join as string)); }
   else if (b.id === 'all') openPanel();
+  else if (b.id === 'open') openPanel('rooms');
   /* 소리 끄기는 하나. 판의 소리 단추와 같은 값 */
   else if (b.id === 'mute') setSoundOn(localStorage.getItem('arcade.mute') !== '1');
   /* 파티게임으로 가면 들고 있던 판의 방은 닫음 */

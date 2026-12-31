@@ -5,7 +5,7 @@
  * 게임 화면들이 부르는 `Toolbox` 는 여기 몇 줄이 전부. 기록의 열쇠와 꼴은 KarmoLab 과 같음 (`toolbox_user_data`)
  */
 import { t } from './lib/i18n';
-import { mountArcade } from './widgets/arcade/arcade';
+import { openArcade } from './widgets/arcade/arcade';
 import type { ArcadeBoard, ArcadeHost } from './widgets/arcade/host';
 
 const USER_DATA_KEY = 'toolbox_user_data';
@@ -64,11 +64,11 @@ function install(note: (text: string) => void): void {
   };
 }
 
-export type MountBoard = (container: HTMLElement, host: ArcadeHost, note: (text: string) => void) => ArcadeBoard;
+export type MountBoard = (container: HTMLElement, host: ArcadeHost, note: (text: string) => void) => Promise<ArcadeBoard>;
 
 const mount: MountBoard = (container, host, note) => {
   install(note);
-  return mountArcade(container, {
+  return openArcade(container, {
     ...host,
     show(screen) {
       if (screen === 'lobby') tidy();

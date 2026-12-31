@@ -71,7 +71,7 @@ for (const g of table) {
     { external: [THREE], format: 'esm' }));
 }
 await Promise.all(jobs);
-writeFileSync(join(root, 'css/arcade-host.css'), arcadeCss([read('css/toolbox.css'), read('css/tools.css')]) + read('css/fonts.css'), 'utf8');
+writeFileSync(join(root, 'arcade/host.css'), arcadeCss([read('css/toolbox.css'), read('css/tools.css')]) + read('css/fonts.css'), 'utf8');
 /* 말 묶음 `js/i18n/<언어>/<묶음>.js` */
 execFileSync(process.execPath, [join(root, 'scripts/build-i18n.mjs'), '--emit-only'], { cwd: root, stdio: 'inherit' });
 console.log(`[arcade-site] 게임 ${table.length}개, 입체 ${table.filter((g) => g.d3).length}개`);
@@ -82,6 +82,7 @@ const src = join(repo, 'apps/arcade/src');
 const dist = join(repo, 'apps/arcade/dist');
 rmSync(dist, { recursive: true, force: true });
 cpSync(src, dist, { recursive: true });
+rmSync(join(dist, 'lobby.css')); // 첫 화면 묶음에 들어감 (arcade-lobby.ts)
 /** 저장소 자리 그대로. 부르는 주소가 글자로 드러난 것만 */
 const put = (path) => {
   const from = join(repo, path);
@@ -92,7 +93,7 @@ const put = (path) => {
 const app = (path) => put(`apps/karmolab/${path}`);
 /* 판들이 부르는 말 묶음. 늘면 여기도 (arcade-site.test.mjs 가 봄) */
 export const NAMESPACES = ['arcade', 'account', 'packs', 'resultcard', 'sharedpacks'];
-['js/arcade-lobby.js', 'js/arcade-app.js', 'js/account.js', 'css/arcade-host.css', 'arcade', 'fonts', 'data/daily',
+['js/arcade-lobby.js', 'js/arcade-app.js', 'js/account.js', 'arcade', 'fonts', 'data/daily',
   /* 다음 배포가 오늘 문제를 지키려고 읽음 (lib/daily-pool.mjs) */
   'src/core/word-pool.generated.ts', 'src/core/type-pool.generated.ts'].forEach(app);
 for (const code of readdirSync(join(root, 'js/i18n'))) {

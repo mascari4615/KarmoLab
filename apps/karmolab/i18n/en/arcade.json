@@ -528,7 +528,6 @@
   "arcade.past.min": "{n} min ago",
   "arcade.past.hour": "{n} h ago",
   "arcade.past.day": "{n} d ago",
-  "arcade.open.title": "rooms open now",
   "arcade.open.card": "{game}, {host}",
   "arcade.open.watch": "{game}, watch {host} play",
   "arcade.mine.kb": "Minefield. Arrows to move, Home and End for row edges, Enter or Space to open, F or Shift+Enter to flag",
@@ -916,5 +915,6 @@
   "arcade.lobby.prev": "Previous",
   "arcade.lobby.next": "Next",
   "arcade.lobby.fail": "Couldn't load the game. Try again",
-  "arcade.lobby.close": "Close"
+  "arcade.lobby.close": "Close",
+  "arcade.lobby.rooms": "Open rooms"
 }

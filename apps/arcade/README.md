@@ -4,7 +4,7 @@
 
 | 자리 | 담는 것 |
 |---|---|
-| 여기 `src/` | 첫 화면 (`index.html`) 과 파티게임. 묶지 않고 그대로 나감 |
+| 여기 `src/` | 첫 화면 (`index.html`, `lobby.css`) 과 파티게임. 묶지 않고 그대로 나감 |
 | 여기 `worker/` | 파티게임의 방 서버 |
 | `apps/karmolab/src/arcade-lobby.ts` | 첫 화면의 고르기 (세운 게임, 최근에 한 게임, 모든 게임, 열린 방) 와 링크 나누기 |
 | `apps/karmolab/src/widgets/arcade/` | 보드, 카드, 기록 게임 58개와 그 상세, 방, 등급전, 복기. 묶음의 시작은 `src/arcade-app.ts`. 게임을 고른 다음에 받음 |

@@ -115,8 +115,13 @@ function injectStyles(): void {
   document.head.appendChild(el);
 }
 
-/** 판을 세움. 말 묶음 `arcade` 를 먼저 받아 둘 것 */
-export function mountArcade(container: HTMLElement, host: ArcadeHost): ArcadeBoard {
+/** 판을 세움 */
+export async function openArcade(container: HTMLElement, host: ArcadeHost): Promise<ArcadeBoard> {
+  await loadNamespace('arcade');
+  return mountArcade(container, host);
+}
+
+function mountArcade(container: HTMLElement, host: ArcadeHost): ArcadeBoard {
   injectStyles();
   const lobbyRun = new LobbyRun();
   /* 판 세대. 나가기와 새 판 시작이 올림. 늦게 오는 타이머와 조각 로딩은 제 세대가 아니면 손 뗌.

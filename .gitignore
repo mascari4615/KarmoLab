@@ -65,7 +65,7 @@ apps/karmolab/arcade/net.js
 
 # 오락실이 나가는 폴더와 판이 쓰는 공용 모양. `apps/karmolab/scripts/build-arcade-site.mjs` 가 지음
 apps/arcade/dist/
-apps/karmolab/css/arcade-host.css
+apps/karmolab/arcade/host.css
 apps/karmolab/sw.js
 
 # 손 인식 연장 (change.motion-3d-cores) — wasm 12MB + 손 모델 7MB. `npm run fetch:hand` 로 받는다.

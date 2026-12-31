@@ -1,5 +1,5 @@
 /**
- * 오락실 판이 쓰는 공용 모양 (`css/arcade-host.css`)
+ * 오락실 판이 쓰는 공용 모양 (`arcade/host.css`)
  *
  * 오락실 장은 KarmoLab 셸 CSS 를 안 실음. 판의 화면들이 쓰는 토큰과 공용 부품 (btn, 입력 칸, tool-status) 만
  * 정본 `css/toolbox.css`, `css/tools.css` 에서 뽑아 `#board` 안에만 걸리게 냄. 손으로 옮긴 사본을 두지 않으려는 것

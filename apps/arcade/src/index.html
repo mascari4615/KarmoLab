@@ -30,7 +30,7 @@ if (!document.documentElement.dataset.game && !/[?&]((g|m|play)=|r=[a-z0-9]{4,5}
 </script>
 <script defer src="/apps/karmolab/js/arcade-lobby.js"></script>
 <style>
-:root{color-scheme:light;--ink:#2b2036}
+:root{color-scheme:light;--ink:#2b2036;--paper:#fdfcf7;--sand:#ebe9dd;--sun:#ffe69a;--night:#0d0906}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:#7cc8f6;color:#fff;font:700 17px/1.4 'Gothic A1',sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;word-break:keep-all}
@@ -39,13 +39,13 @@ body{background:#7cc8f6;color:#fff;font:700 17px/1.4 'Gothic A1',sans-serif;user
 :where(body>:not(#board)) :is(button,input){font:inherit;color:inherit;border:0;border-radius:0;min-height:46px}button{cursor:pointer;touch-action:manipulation}
 :where(body>:not(#board)) :is(button,input):focus-visible{outline:3px solid #ffd84a;outline-offset:4px}
 #home h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#home{position:fixed;z-index:1;left:50%;bottom:max(3.2vh,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(640px,calc(100vw - 36px));display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home{position:fixed;z-index:1;left:50%;bottom:max(3.2vh,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 36px));display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #home p{grid-column:1/-1;margin:0;text-align:center;font-weight:900;font-size:18px;line-height:1.2;paint-order:stroke;-webkit-text-stroke:5px var(--ink)}
 /* 게임 고르기. 고른 것은 눌려 있고 그 시작 단추가 아래에 */
-#picks,#open{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px}#open:empty{display:none}
-#picks .b,#open .b{flex:1 1 0;min-width:max-content}#picks .b{--c:#7a68c9}#picks .on{--c:#ffb23e;transform:translateY(4px);box-shadow:inset 0 5px 0 rgba(43,32,54,.22),0 0 0 var(--ink)}#open .b{--c:#35ac70}
+#picks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+#picks .b{--c:#7a68c9;flex:1 1 0;min-width:max-content}#picks #open{--c:#35ac70}#picks .on{--c:#ffb23e;transform:translateY(4px);box-shadow:inset 0 5px 0 rgba(43,32,54,.22),0 0 0 var(--ink)}
 #room{grid-column:1/-1;display:flex;align-items:center;gap:12px;background:#fff;color:var(--ink);border:3px solid var(--ink);padding:6px 6px 6px 14px;font-weight:900}#room span{flex:1}#room .b{min-height:46px;padding:4px 14px 8px}
-.called :is(#picks,#open){display:none}
+.called #picks{display:none}
 /* 옛 게임기 버튼. 어두운 선 안에 밝은 윗변과 어두운 아랫변 */
 .b,.pad{border:3px solid var(--ink);background:var(--c);color:#fff;font-weight:900;box-shadow:inset 0 4px 0 rgba(255,255,255,.42),inset 0 -7px 0 rgba(43,32,54,.26),0 4px 0 var(--ink);paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
 .b{--c:#4aa0e0;padding:10px 14px 13px;font-size:19px;white-space:nowrap;min-height:58px}.b.hot{--c:#ff5a5f}
@@ -60,7 +60,7 @@ body{background:#7cc8f6;color:#fff;font:700 17px/1.4 'Gothic A1',sans-serif;user
 #top{position:fixed;z-index:1;right:max(8px,env(safe-area-inset-right));top:7px;display:flex;gap:2px}
 #top button{background:none;padding:0 10px;font-size:17px;font-weight:900;min-height:42px;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
 #note{position:fixed;z-index:40;left:0;right:0;top:44%;text-align:center;pointer-events:none}#note span{background:#fff;color:var(--ink);border:3px solid var(--ink);font-weight:900;padding:11px 20px}
-@media (max-width:560px){#picks,#open{gap:8px}#picks .b,#open .b{font-size:17px;padding:10px 8px 13px}#open .b:nth-child(n+3){display:none}}
+@media (max-width:560px){#picks{gap:8px}#picks .b{font-size:17px;padding:10px 8px 13px}}
 @media (max-height:479px){#home p{display:none}.b{min-height:50px;padding:6px 14px 10px}}
 @media (max-aspect-ratio:1/1){#home{bottom:max(22px,env(safe-area-inset-bottom))}.pad{flex-direction:column;gap:8px;font-size:16px}.pad svg{height:34px}}
 </style>
@@ -68,8 +68,8 @@ body{background:#7cc8f6;color:#fff;font:700 17px/1.4 'Gothic A1',sans-serif;user
 <body>
 <canvas id="cv" aria-label="게임 화면"></canvas>
 <main id="home"><h1>오락실</h1><p id="lead" hidden>친구가 불렀다. 버튼 셋이면 된다.</p>
-<div id="room" hidden></div><div id="open"></div>
-<div id="picks"><button class="b on" type="button" id="party" aria-pressed="true">파티게임</button><button class="b" type="button" data-obj="gomoku">오목</button><button class="b" type="button" id="all">모든 게임</button></div>
+<div id="room" hidden></div>
+<div id="picks"><button class="b on" type="button" id="party" aria-pressed="true">파티게임</button><button class="b" type="button" data-obj="gomoku">오목</button><button class="b" type="button" id="open" hidden></button><button class="b" type="button" id="all">모든 게임</button></div>
 <input id="name" maxlength="10" placeholder="이름" autocomplete="off" aria-label="이름">
 <button class="b hot" id="make">방 만들기</button><button class="b" id="solo">봇이랑 하기</button></main>
 <div id="bar" hidden><button class="b hot" id="start">시작</button><button class="b" id="copy">링크 복사</button></div>

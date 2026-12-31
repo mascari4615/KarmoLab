@@ -528,7 +528,6 @@
   "arcade.past.min": "{n}분 전",
   "arcade.past.hour": "{n}시간 전",
   "arcade.past.day": "{n}일 전",
-  "arcade.open.title": "지금 열린 방",
   "arcade.open.card": "{game}, {host}",
   "arcade.open.watch": "{game}, {host} 두는 중 구경",
   "arcade.mine.kb": "지뢰판. 화살표로 이동, Home과 End로 행의 처음과 끝, Enter나 스페이스로 열기, F나 Shift+Enter로 깃발",
@@ -916,5 +915,6 @@
   "arcade.lobby.prev": "앞쪽",
   "arcade.lobby.next": "뒤쪽",
   "arcade.lobby.fail": "게임을 못 받았다. 다시 눌러 봐",
-  "arcade.lobby.close": "닫기"
+  "arcade.lobby.close": "닫기",
+  "arcade.lobby.rooms": "열린 방"
 }

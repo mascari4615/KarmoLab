@@ -528,7 +528,6 @@
   "arcade.past.min": "{n}分前",
   "arcade.past.hour": "{n}時間前",
   "arcade.past.day": "{n}日前",
-  "arcade.open.title": "いま開いてる部屋",
   "arcade.open.card": "{game}, {host}",
   "arcade.open.watch": "{game}, {host} の対局を観る",
   "arcade.mine.kb": "地雷盤。矢印で移動、HomeとEndで行の端、Enterかスペースで開く、FかShift+Enterで旗",
@@ -916,5 +915,6 @@
   "arcade.lobby.prev": "前へ",
   "arcade.lobby.next": "次へ",
   "arcade.lobby.fail": "ゲームを読み込めませんでした。もう一度押してください",
-  "arcade.lobby.close": "閉じる"
+  "arcade.lobby.close": "閉じる",
+  "arcade.lobby.rooms": "開いている部屋"
 }

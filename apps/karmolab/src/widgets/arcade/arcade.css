@@ -1083,6 +1083,7 @@
 .ac-code{font-size:clamp(28px,8vw,48px);font-weight:800;letter-spacing:.18em;text-align:center;margin:var(--space-lg) 0}
 .ac-share{display:flex;gap:6px;margin:var(--space-lg) 0}
 .ac-share input{flex:1;min-width:0}
+.ac-share .btn{width:auto;flex:none}
 
 /* 2D 공용 상 (2026-09-02 감사 C1, 사용자 결정 B 상 둘레 배치). 자리 카드는 방과 같은 생김새.
    상대는 위 줄에 고르게 (칸 수는 paintSeats 가 --ac-rows 로 알림), 나는 좌하단. 뒷면 부채는 화면(table2d)이 자리 카드 아래에 */
