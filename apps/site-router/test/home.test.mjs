@@ -23,8 +23,9 @@ test('첫 화면에는 front 둘만, 나머지는 4615 를 쳐야 나온다', ()
   assert.ok(!html.match(/name="description" content="[^"]*(KarmoDash|KarmoFiles|오락실)/));
 });
 
-test('심사 중인 KarmoGG 와 그 안의 미래시 달력은 넣지 않는다', () => {
-  assert.doesNotMatch(html, /karmogg|maple\.mascari|mirae|미래시/i);
+test('KarmoGG 는 키 심사 중이라 4615 뒤에만, 미래시 달력과 옛 주소는 따로 안 넣는다', () => {
+  assert.equal(!!services.find((s) => s.id === 'karmogg').front, false);
+  assert.doesNotMatch(html, /maple\.mascari|mirae|미래시/i);
 });
 
 test('확장은 두 스토어 가운데 고른다', () => {
