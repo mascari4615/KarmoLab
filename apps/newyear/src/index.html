@@ -4,19 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Arrivederci</title>
-<meta name="description" content="A New Year countdown that lands famous moments from anime, films and songs exactly on midnight. Watch together, or add your own video.">
+<title>Arrivederci: New Year countdown to watch together</title>
+<meta name="description" content="A New Year countdown that plays a famous anime, film or music moment exactly at midnight, your time. Watch it together, chat, or add your own YouTube video.">
 <meta property="og:title" content="Arrivederci">
-<meta property="og:description" content="The moment hits exactly at midnight. Watch it together.">
+<meta property="og:description" content="A New Year countdown where the moment hits exactly at midnight. Watch it together.">
+<meta property="og:site_name" content="Arrivederci">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://arrivederci.mascari4615.com/">
-<meta property="og:image" content="https://arrivederci.mascari4615.com/og.png?v=3">
+<meta property="og:image" content="https://arrivederci.mascari4615.com/og.png?v=4">
+<meta property="og:image:alt" content="A big countdown at 0:00:01, with cursors and chat from people watching together">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://arrivederci.mascari4615.com/">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7'/%3E%3Cpath d='M16 8v8l5 3' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Arrivederci", "url": "https://arrivederci.mascari4615.com/", "description": "A New Year countdown that plays a famous anime, film or music moment exactly at midnight, your time. Watch it together, chat, or add your own YouTube video.", "image": "https://arrivederci.mascari4615.com/og.png?v=4", "applicationCategory": "EntertainmentApplication", "operatingSystem": "Any", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@500&display=swap" rel="stylesheet">
@@ -50,6 +56,7 @@
 <header class="top">
   <h1 class="sr" id="headline">Arrivederci</h1>
   <div class="count" id="count" role="timer" aria-labelledby="headline"></div>
+  <button type="button" class="peek" id="peek" data-l="preview"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span id="peek-name"></span></button>
 
   <div class="tools" id="tools">
     <div class="sound">
@@ -63,6 +70,7 @@
 
 <main>
   <div class="stage" id="stage" role="group">
+    <div class="back" id="back" aria-hidden="true"></div>
     <div class="screen" id="screen"></div>
     <div class="cursors" id="cursors" aria-hidden="true"></div>
     <div class="flow" id="flow" role="log" data-l="chat"></div>
@@ -161,6 +169,7 @@
       </fieldset>
     </form>
     <div id="about" class="pane" role="tabpanel" aria-labelledby="tab-about" hidden>
+      <p>Each room has one video, timed so its big moment hits exactly at midnight, your time. Everyone in the room sees the same second.</p>
       <a href="https://www.youtube.com/watch?v=DXxZkvnDZ-c" target="_blank" rel="noopener">
         <span class="still"><img src="https://i.ytimg.com/vi/DXxZkvnDZ-c/hqdefault.jpg" alt="" loading="lazy"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg></span>
         <span><i data-t="inspiredBy"></i><b>How JoJo Fans Say Goodbye to 2019</b><i>John Y</i></span>
@@ -170,6 +179,7 @@
 </dialog>
 
 <p class="sr" id="status" role="status"></p>
+<noscript>Arrivederci needs JavaScript to count down and play the videos.</noscript>
 <script type="module" src="./app.mjs"></script>
 </body>
 </html>

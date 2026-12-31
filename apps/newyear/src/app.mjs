@@ -243,6 +243,46 @@ function fixTest(t) {
   else if (performance.now() - state.testing > TEST_WAIT_MS) state.testAt = testMoment();
 }
 
+/** 흐리고 어두운 그림을 한 번만 그려 둠. 몇 시간 켜 두는 화면이라 CSS 흐림을 움직이며 계속 셈하지 않게. 아주 작게 줄였다 두 배씩 키우면 흐려짐 */
+function blurred(img, crop) {
+  const sheet = (w) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = (w * 9) / 16;
+    return [c, c.getContext('2d')];
+  };
+  // 유튜브 그림은 4:3 이고 위아래가 검은 띠
+  const w = img.naturalWidth / crop;
+  const h = (w * 9) / 16;
+  let [small, pen] = sheet(48);
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, 0, 0, small.width, small.height);
+  pen.fillStyle = 'rgb(0 0 0 / 0.55)';
+  pen.fillRect(0, 0, small.width, small.height);
+  for (let size = 96; size <= 768; size *= 2) {
+    const [big, next] = sheet(size);
+    next.imageSmoothingQuality = 'high';
+    next.drawImage(small, 0, 0, big.width, big.height);
+    small = big;
+  }
+  return small;
+}
+
+/** 기다리는 화면. 이 방의 장면을 흐리게 깔고, 숫자 아래에 그 이름을 단 미리 보기 단추 */
+function showFront() {
+  const { scene } = state.room;
+  $('peek').hidden = !testable();
+  if ($('peek-name').textContent !== nameOf(scene)) $('peek-name').textContent = nameOf(scene);
+  const back = $('back');
+  if (back.dataset.id === scene.id) return;
+  back.dataset.id = scene.id;
+  const img = new Image();
+  const put = (...inside) => back.dataset.id === scene.id && back.replaceChildren(...inside);
+  img.addEventListener('load', () => put(blurred(img, scene.crop || 1)));
+  img.addEventListener('error', () => put());
+  img.src = stillUrl(scene, 'hq');
+}
+
 function syncTiles() {
   // 테스트는 영상이 끝나면 끝남. 영상이 안 도는 채로 그 순간이 지났으면 숫자만 보이고 끝남
   const test = tiles.get('test')?.player;
@@ -251,6 +291,7 @@ function syncTiles() {
   // 긴 영상을 보는 중에 진짜로 이어 틀 때가 오면 비켜 줌
   if (state.testing && ((state.testAt && (test?.phase === 'ended' || stuck)) || !testable())) endTest();
   $('end-test').hidden = !state.testing;
+  showFront();
   $('test').hidden = Boolean(state.testing) || !testable();
   for (const t of [...tiles.values()]) {
     if (!t.player.error) continue;
@@ -890,6 +931,10 @@ function start() {
   stage.addEventListener('click', () => ((!state.soundOn && !state.mutedByHand) || currentTile()?.player.forcedMute) && setSound(true));
   $('test').addEventListener('click', () => {
     $('menu').close();
+    startTest();
+  });
+  $('peek').addEventListener('click', (e) => {
+    if (e.detail > 0) $('peek').blur();
     startTest();
   });
   $('end-test').addEventListener('click', () => {
