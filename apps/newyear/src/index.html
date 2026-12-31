@@ -39,6 +39,7 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4.5h11.5l-2.5 4 2.5 4H6"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 4.5v4.3h4.3"/></symbol>
@@ -101,7 +102,7 @@
         </div>
         <div class="side">
           <img id="here-still" alt="">
-          <div><h2 id="here-title"></h2><p id="here-work"></p></div>
+          <div><h2 id="here-title"></h2><p id="here-work"></p><a class="source" id="here-source" target="_blank" rel="noopener"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"/></svg></a></div>
           <div class="facts"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><span id="here-when"></span></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-person"/></svg><span id="here-count"></span></span></div>
           <button type="button" class="pill" id="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg><span id="copy-text" data-t="copy"></span></button>
           <button type="button" class="pill" id="test"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-t="preview"></span></button>
@@ -131,7 +132,7 @@
           </div>
         </div>
         <div class="side">
-          <div id="picked"><img id="picked-still" alt=""><h2 id="picked-title"></h2><p id="picked-work"></p></div>
+          <div id="picked"><img id="picked-still" alt=""><h2 id="picked-title"></h2><p id="picked-work"></p><a class="source" id="picked-source" target="_blank" rel="noopener"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"/></svg></a></div>
           <fieldset id="make-when">
             <legend id="make-zone"></legend>
             <div class="faces when">
@@ -170,7 +171,8 @@
     </form>
     <div id="about" class="pane" role="tabpanel" aria-labelledby="tab-about" hidden>
       <p>Each room has one video, timed so its big moment hits exactly at midnight, your time. Everyone in the room sees the same second.</p>
-      <a href="https://www.youtube.com/watch?v=DXxZkvnDZ-c" target="_blank" rel="noopener">
+      <p>Videos stream from YouTube in its own player. Nothing is uploaded or hosted here, and all videos belong to their owners. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> apply.</p>
+      <a class="origin" href="https://www.youtube.com/watch?v=DXxZkvnDZ-c" target="_blank" rel="noopener">
         <span class="still"><img src="https://i.ytimg.com/vi/DXxZkvnDZ-c/hqdefault.jpg" alt="" loading="lazy"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg></span>
         <span><i data-t="inspiredBy"></i><b>How JoJo Fans Say Goodbye to 2019</b><i>John Y</i></span>
       </a>
