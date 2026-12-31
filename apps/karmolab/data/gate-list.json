@@ -794,7 +794,6 @@
         "../../packages/design/dist/karmo.css",
         "../../packages/design/dist/karmo.uss",
         "../../packages/design/test/design.test.mjs",
-        "../../apps/site-router/home/canon.css",
         "package.json",
         "data/gate-list.json"
       ]
