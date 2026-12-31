@@ -100,11 +100,7 @@ export function between(list, a, b) {
     return i <= j ? list.slice(i, j + 1) : list.slice(j, i + 1);
 }
 
-/** 지금 무엇으로 좁혔는지 한 줄. 아무것도 안 걸렸으면 빈 문자열 */
+/** 좁힌 뒤 몇 개 남았는지. 무엇으로 좁혔는지는 고른 칩과 찾기 칸이 말함. 아무것도 안 걸렸으면 빈 문자열 */
 export function activeSummary({ kind, query }, total, shown) {
-    const bits = [];
-    if (kind) bits.push(KINDS.find((k) => k.id === kind)?.label ?? kind);
-    if (query.trim()) bits.push(`"${query.trim()}"`);
-    if (!bits.length) return '';
-    return `${bits.join(', ')} ${shown} / ${total}`;
+    return kind || query.trim() ? `${shown} / ${total}` : '';
 }

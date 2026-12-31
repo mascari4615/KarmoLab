@@ -335,7 +335,7 @@ async function loadBuilds() {
       ? '<button class="fb-btn" type="button" data-build-start="android">Android 빌드</button>' +
         '<button class="fb-btn" type="button" data-build-start="windows">PC 빌드</button>'
       : '';
-    const note = data.live ? '빌드 진행 중, 10초마다 갱신' : (data.queued ? '대기 ' + data.queued + '건' : '대기 중인 빌드 없음');
+    const note = data.queued ? '대기 ' + data.queued + '건' : '';
     const rows = (data.rows || []).map((item) => {
       const meta = [item.platform, item.version, item.builtAt ? fmtTime(item.builtAt) : '', item.durationMs ? fmtDuration(item.durationMs) : '',
         item.warnings ? '경고 ' + item.warnings : '', item.errors ? '오류 ' + item.errors : '', item.artifact ? fmtSize(item.artifact.size || 0) : '']
@@ -444,7 +444,6 @@ function mountDesktopNav() {
   const back = document.getElementById('nav-back');
   if (standalone) {
     back.textContent = '닫기';
-    back.title = '따로 띄운 창입니다. 닫으면 KarmoLab 이 그대로 있습니다';
   }
   back.addEventListener('click', () => {
     if (standalone) {
@@ -593,8 +592,8 @@ function mountUploader() {
   if (!el) return;
   el.hidden = false;
   if (!isDesktop()) {
-    // 웹, PWA 에서는 설명만. 전송기와 열쇠는 PC 안에서만 산다.
-    el.innerHTML = '<div class="up-note">올리기는 PC 앱에서만 됩니다. 여기서는 보기만 가능합니다.</div>';
+    // 전송기와 열쇠는 PC 안에서만 산다. 웹, PWA 에는 판을 안 보임
+    el.hidden = true;
     return;
   }
   pollUpload();
@@ -629,8 +628,7 @@ function loadLaptop() {
     }
     if (r.status === 404) {
       crumb.innerHTML = link('#laptop/', '내 PC');
-      box.innerHTML = '<p class="err">내 PC의 공유 폴더를 찾을 수 없습니다.</p>' +
-        '<p class="none">노트북에서 공유 폴더 설정을 확인해 주세요.</p>';
+      box.innerHTML = '<p class="err">내 PC의 공유 폴더를 찾을 수 없습니다.</p>';
       return null;
     }
     if (!r.ok) throw new Error('list ' + r.status);
@@ -685,8 +683,8 @@ function loadLaptop() {
 function laptopUploadHtml() {
   return '<form class="pc-up" id="pc-up">' +
     '<input type="file" id="pc-up-file" multiple>' +
-    '<button type="submit">이 폴더에 올리기</button>' +
-    '<p class="none" id="pc-up-msg">같은 이름이면 덮지 않고 번호를 붙입니다. 실행 파일은 거부합니다.</p>' +
+    '<button type="submit" title="같은 이름이면 덮지 않고 번호를 붙임. 실행 파일은 거부함">이 폴더에 올리기</button>' +
+    '<p class="none" id="pc-up-msg"></p>' +
     '</form>';
 }
 function wireLaptopUpload(dir) {
@@ -1251,7 +1249,7 @@ function setInfoOpen(on) {
  * 정보 패널 그리기. 가로세로와 길이는 화면이 이미 그린 것에서 읽으므로
  * 미디어가 실린 뒤 한 번 더 부른다.
  */
-function paintInfo(panel, path, entry, kind, el) {
+function paintInfo(panel, entry, el) {
   if (!panel.isConnected) return;
   const media = el
     ? {
@@ -1260,7 +1258,7 @@ function paintInfo(panel, path, entry, kind, el) {
         duration: el.duration || 0,
       }
     : {};
-  const rows = infoRows(path, entry, { kind, fmtSize, fmtTime, media });
+  const rows = infoRows(entry, { fmtSize, fmtTime, media });
   panel.innerHTML = rows
     .map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>')
     .join('');
@@ -1287,7 +1285,7 @@ function fileBar(path, blobUrl) {
       : '') +
     (isDesktop() ? '<button type="button" class="fb-btn" data-go="external">재생기로 열기</button>' : '') +
     '<button type="button" class="fb-btn' + (infoOpen() ? ' on' : '') + '" data-go="info">정보</button>' +
-    '<button type="button" class="fb-btn" data-go="close">닫기 (Esc)</button>' +
+    '<button type="button" class="fb-btn" data-go="close" title="Esc">닫기</button>' +
     '</div>';
 }
 
@@ -1370,9 +1368,8 @@ async function renderVaultFile(path, isCurrent) {
   if (entry && !mirrorable(path, entry.size)) {
     box.innerHTML =
       '<p class="err">여기서는 못 여는 파일입니다.</p>' +
-      '<p class="none">화면에서 여는 것은 그림과 글, 그리고 ' + fmtSize(VIDEO_MAX_BYTES) +
-      ' 이하 영상입니다. 이 파일은 ' + fmtSize(entry.size) +
-      '. 원본은 클라우드에 그대로 있고 PC 에서 받을 수 있습니다.</p>';
+      '<p class="none" title="화면에서 여는 것은 그림과 글, 그리고 ' + fmtSize(VIDEO_MAX_BYTES) +
+      ' 이하 영상">원본은 클라우드에 그대로 있고 PC 에서 받을 수 있습니다.</p>';
     return;
   }
   /* 청크마다 알린다. 100MB 면 열세 번 온다. 그 사이 아무 말이 없으면 멈춘 것처럼 보인다.
@@ -1388,7 +1385,7 @@ async function renderVaultFile(path, isCurrent) {
   if (!got) {
     box.innerHTML =
       '<p class="err">이 항목을 열 수 없습니다.</p>' +
-      '<p class="none">열람 저장에 아직 안 올라왔을 수 있습니다. 올린 뒤 <code>mirror-backfill</code> 로 채웁니다.</p>';
+      '<p class="none">열람 저장에 아직 안 올라왔을 수 있습니다.</p>';
     return;
   }
   const kind = previewKind(path);
@@ -1404,9 +1401,9 @@ async function renderVaultFile(path, isCurrent) {
     panel.className = 'fileinfo';
     panel.hidden = !infoOpen();
     box.appendChild(panel);
-    paintInfo(panel, path, entry, kind, el);
+    paintInfo(panel, entry, el);
     /* 가로세로와 길이는 실린 뒤에 온다. 그때 한 번 더 그린다 */
-    const again = () => paintInfo(panel, path, entry, kind, el);
+    const again = () => paintInfo(panel, entry, el);
     el.addEventListener('load', again, { once: true });
     el.addEventListener('loadedmetadata', again, { once: true });
     for (const b of box.querySelectorAll('.filebar [data-go]')) {
@@ -1419,7 +1416,7 @@ async function renderVaultFile(path, isCurrent) {
           panel.hidden = !on;
           setInfoOpen(on);
           b.classList.toggle('on', on);
-          if (on) paintInfo(panel, path, entry, kind, el);
+          if (on) paintInfo(panel, entry, el);
         } else if (go === 'prev' || go === 'next') {
           goSibling(path, go);
         }
@@ -1442,7 +1439,7 @@ async function renderVaultFile(path, isCurrent) {
       const note = document.createElement('p');
       note.className = 'none';
       note.setAttribute('role', 'status');
-      note.textContent = '이미지를 표시할 수 없습니다. 위의 받기로 원본을 저장하세요.';
+      note.textContent = '이미지를 표시할 수 없습니다.';
       paintGround('');
       img.replaceWith(note);
     }, { once: true });
@@ -1477,8 +1474,7 @@ async function renderVaultFile(path, isCurrent) {
       const note = document.createElement('p');
       note.className = 'none';
       note.textContent =
-        '소리는 나오는데 화면이 없습니다. 브라우저가 이 영상의 코덱(HEVC 등)을 못 풉니다. ' +
-        '위의 받기로 저장한 뒤 재생기로 보세요.';
+        '소리는 나오는데 화면이 없습니다. 브라우저가 이 영상의 코덱(HEVC 등)을 못 풉니다.';
       video.after(note);
     };
     video.addEventListener('loadeddata', warnIfNoPicture, { once: true });
@@ -1491,7 +1487,7 @@ async function renderVaultFile(path, isCurrent) {
   /* 화면으로 못 보여 주는 갈래. 받기는 위 줄에 */
   const info = document.createElement('p');
   info.className = 'none';
-  info.textContent = '이 갈래는 화면에서 미리 못 봅니다. 위의 받기로 저장하세요.';
+  info.textContent = '이 갈래는 화면에서 미리 못 봅니다.';
   put(info);
 }
 

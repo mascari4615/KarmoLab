@@ -106,7 +106,7 @@
           <h3>화면</h3>
           <label class="row"><span>하늘</span><select id="sSky"></select></label>
           <label class="ck"><input type="checkbox" class="k-switch" id="sMotion"> <span>화면 움직임</span></label>
-          <label class="ck"><input type="checkbox" class="k-switch" id="sMdd"> <span>캐릭터 표시 (끄면 그림과 대사 없는 일반 화면)</span></label>
+          <label class="ck" title="끄면 그림과 대사 없는 일반 화면"><input type="checkbox" class="k-switch" id="sMdd"> <span>캐릭터 표시</span></label>
         </section>
         <section>
           <h3>자동 업데이트</h3>
@@ -118,7 +118,7 @@
         <section>
           <h3>시작과 닫기</h3>
           <label class="ck"><input type="checkbox" class="k-switch" id="sBoot"> <span>Windows 시작할 때 트레이로 켜기</span></label>
-          <label class="ck"><input type="checkbox" class="k-switch" id="sTray"> <span>닫기 버튼은 트레이로 (끄면 런처를 끝냄)</span></label>
+          <label class="ck" title="끄면 런처를 끝냄"><input type="checkbox" class="k-switch" id="sTray"> <span>닫기 버튼은 트레이로</span></label>
         </section>
         <section>
           <h3>런처 업데이트</h3>
@@ -126,22 +126,20 @@
           <p class="note" id="selfState" role="status"></p>
         </section>
         <section>
-          <h3>GitHub 로그인</h3>
+          <h3 title="로그인하면 비공개 항목도 목록에 나옴">GitHub 로그인</h3>
           <p class="state" id="ghState" role="status">확인 중</p>
           <div class="btns"><button type="button" class="primary" id="ghGit" hidden>이 PC 의 git 로그인 쓰기</button><button type="button" id="ghClear" hidden>로그아웃</button></div>
-          <div class="btns" id="ghForm" hidden><input type="password" id="ghToken" placeholder="또는 토큰 붙여 넣기 (읽기 권한)" aria-label="GitHub 토큰" autocomplete="off"><button type="button" id="ghSave">저장</button></div>
+          <div class="btns" id="ghForm" hidden><input type="password" id="ghToken" placeholder="토큰" title="읽기 권한이 있는 토큰" aria-label="GitHub 토큰" autocomplete="off"><button type="button" id="ghSave">저장</button></div>
           <label class="ck"><input type="checkbox" class="k-switch" id="sSync"> <span>즐겨찾기와 앱별 업데이트 방식을 다른 PC 와 맞추기 <span class="note" id="syncState"></span></span></label>
         </section>
         <section>
-          <h3>노트북 빌드 받기</h3>
-          <p class="note">속성의 빌드 목록에서 빌드를 받을 때 쓰는 다운로드 비밀번호.</p>
+          <h3 title="속성의 빌드 목록에서 빌드를 받을 때 쓰는 다운로드 비밀번호">노트북 빌드 받기</h3>
           <p class="state" id="dlPwState" role="status">확인 중</p>
           <div class="btns"><button type="button" id="dlPwEdit" hidden>바꾸기</button><button type="button" id="dlPwCheck" hidden>다시 확인</button><button type="button" id="dlPwClear" hidden>지우기</button></div>
           <div class="btns" id="dlPwForm" hidden><input type="password" id="dlPw" placeholder="다운로드 비밀번호" aria-label="다운로드 비밀번호" autocomplete="off"><button type="button" id="dlPwSave">저장</button></div>
         </section>
         <section>
-          <h3>작업 폴더</h3>
-          <p class="note">로컬 항목을 이 폴더 아래에서 찾습니다.</p>
+          <h3 title="로컬 항목을 이 폴더 아래에서 찾음">작업 폴더</h3>
           <div class="btns"><input type="text" id="ws" spellcheck="false" aria-label="작업 폴더"><button type="button" id="wsSave">저장</button></div>
         </section>
       </div>
@@ -161,23 +159,22 @@
     <div class="modal" id="props" role="dialog" aria-modal="true" aria-labelledby="propsTitle" hidden>
       <div class="box">
         <header><h2 id="propsTitle"></h2><button type="button" class="ib" data-close title="닫기" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></header>
-        <label class="ck"><input type="checkbox" class="k-switch" id="pFav"> <span>즐겨찾기 (목록 맨 위)</span></label>
+        <label class="ck" title="목록 맨 위에"><input type="checkbox" class="k-switch" id="pFav"> <span>즐겨찾기</span></label>
         <section id="pUpdateRow">
           <h3>자동 업데이트</h3>
           <select id="pMode" aria-label="자동 업데이트"></select>
         </section>
         <!-- Steam 속성의 베타 탭 자리. 비공개 목록에서 builds: "laptop" 인 항목만 (노트북에 남은 빌드) -->
         <section id="pBuildRow" hidden>
-          <h3>빌드</h3>
+          <h3 title="고르면 그 빌드에 머물고, 기본으로 돌리면 최신 릴리스를 따라감">빌드</h3>
           <p class="note" id="pBuildNote"></p>
           <div class="blist" id="pBuilds" role="radiogroup" aria-label="빌드"></div>
-          <p class="note" id="pDlSaved" hidden>다운로드 비밀번호 저장됨. 바꾸기는 설정에서</p>
           <div class="btns" id="pDlRow" hidden><input type="password" id="pDlPw" placeholder="다운로드 비밀번호" aria-label="다운로드 비밀번호" autocomplete="off"></div>
           <div class="btns"><button type="button" class="primary" id="pBuildGet" disabled>이 빌드 받기</button></div>
         </section>
         <section id="pArgsRow">
           <h3>실행 옵션</h3>
-          <input type="text" id="pArgs" spellcheck="false" placeholder="실행할 때 넘길 인자" aria-label="실행 옵션">
+          <input type="text" id="pArgs" spellcheck="false" aria-label="실행 옵션">
         </section>
         <section id="pWhereRow">
           <h3>설치 위치</h3>

@@ -1,11 +1,11 @@
 /**
  * 열어 둔 파일이 무엇인지 한 판에 보여 주기.
  *
- * 왜: 화면에 그림만 뜨고 그것이 몇 바이트인지, 어느 폴더인지, 몇 조각으로 잘렸는지 알 길이 없었다.
+ * 왜: 화면에 그림만 뜨고 그것이 몇 바이트인지, 몇 조각으로 잘렸는지 알 길이 없었다.
  * 탐색기의 속성 창, Drive 의 세부정보 패널이 하는 일이다.
  *
  * 어디서 오나:
- * - 이름, 폴더, 크기, 조각 수, sha256 은 색인(`idx`)에 이미 있다. 공짜다
+ * - 크기, 조각 수, sha256 은 색인(`idx`)에 이미 있다. 공짜다
  * - 가로세로와 길이는 **화면이 이미 그린 것에서 읽는다**. 그림은 naturalWidth,
  *   영상은 videoWidth 와 duration. 따로 굽는 것이 없다
  * - 수정한 날과 찍은 날은 올릴 때 색인에 같이 담는다 (`exif.mjs`, `walk.mjs`)
@@ -35,22 +35,15 @@ export function shortHash(hex) {
     return hex.slice(0, 10) + '...' + hex.slice(-6);
 }
 
-const KIND_LABEL = { image: '그림', video: '영상', text: '글', file: '기타' };
-
 /**
- * 보여 줄 줄들.
- * @param {string} path 클라우드 안 경로
+ * 보여 줄 줄들. 이름과 폴더는 위의 경로에, 갈래는 열린 그림에 이미 있어 안 넣음.
  * @param {{size:number, chunks:number, sha256:string}|null} entry 색인 항목
- * @param {{kind?:string, fmtSize?:(n:number)=>string, media?:{width?:number, height?:number, duration?:number}}} opt
+ * @param {{fmtSize?:(n:number)=>string, media?:{width?:number, height?:number, duration?:number}}} opt
  * @returns {Array<[string, string]>} 이름과 값
  */
-export function infoRows(path, entry, opt = {}) {
+export function infoRows(entry, opt = {}) {
     const fmtSize = opt.fmtSize ?? ((n) => `${n} B`);
-    const parts = String(path).split('/');
-    const name = parts.pop();
-    const rows = [['이름', name]];
-    rows.push(['폴더', parts.length ? parts.join('/') : '뿌리']);
-    if (opt.kind) rows.push(['갈래', KIND_LABEL[opt.kind] ?? opt.kind]);
+    const rows = [];
 
     const m = opt.media ?? {};
     if (m.width > 0 && m.height > 0) rows.push(['가로세로', `${m.width} x ${m.height}`]);

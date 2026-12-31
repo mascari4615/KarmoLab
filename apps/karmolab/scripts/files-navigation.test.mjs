@@ -78,7 +78,7 @@ test('late build list cannot replace the cloud form', async t => {
   ui.pending[0].resolve(json({ ok: true, canStart: false, live: true, rows: [] }));
   await tick();
   assert.match(ui.box(), /비밀번호를 입력하세요/);
-  assert.doesNotMatch(ui.box(), /빌드 진행 중/);
+  assert.doesNotMatch(ui.box(), /완료된 빌드가 없습니다/);
 });
 
 test('late build log cannot replace the selected newer log', async t => {
@@ -291,7 +291,7 @@ test('late image metadata cannot overwrite the next file information panel', asy
   await until(() => ui.box().includes('CLOUD-FILE-A'));
   const panel = ui.window.document.querySelector('.fileinfo');
   const currentInfo = panel.textContent;
-  assert.match(currentInfo, /a\.txt/);
+  assert.match(currentInfo, /12 B/);
   oldImage.dispatchEvent(new ui.window.Event('load'));
   assert.equal(panel.textContent, currentInfo);
 });
