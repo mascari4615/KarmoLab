@@ -37,7 +37,7 @@ const store = {
 const IDLE_MS = 2500;
 const CLOCK_GAP_MS = 60 * 60 * 1000; // 시계를 다시 재는 간격. 잴 때마다 요청 5번이고 하루 무료 요청은 계정 전체가 10만 번
 const CLOCK_BACK_MS = 10 * 60 * 1000; // 탭으로 돌아왔을 때는 이만큼 지났을 때만
-const TEST_SECS = [30, 10, 5, 3]; // 테스트를 그 순간 몇 초 앞부터 틀지. 앞부분이 짧은 영상은 처음부터
+const TEST_SEC = 15; // 미리 보기를 그 순간 몇 초 앞부터 틀지. 앞부분이 짧은 영상은 처음부터
 const TEST_WAIT_MS = 12000; // 영상이 이만큼 안 나오면 숫자만이라도 셈
 const TEST_FAIL_MS = 6000; // 테스트할 영상을 못 틀었다고 알리는 시간
 
@@ -53,7 +53,7 @@ const state = {
   clockAt: 0,
   soundOn: false,
   /** 1~100. 소리를 꺼도 남아 다시 켜면 이 크기로 */
-  volume: Math.min(100, Math.max(1, Number(store.read('newyear.volume', 100)) || 100)),
+  volume: canSetVolume() ? Math.min(100, Math.max(1, Number(store.read('newyear.volume', 100)) || 100)) : 100,
   /** 손으로 소리를 끈 사람에게는 테스트 때 켜지 않음 */
   mutedByHand: false,
   people: 1,
@@ -63,8 +63,6 @@ const state = {
   lang: pickLang(store.read('newyear.lang', ''), navigator.language),
   /** 테스트를 누른 때 (performance.now). 테스트가 아니면 0 */
   testing: 0,
-  /** 테스트를 몇 초 앞부터 틀지 */
-  testSec: TEST_SECS.find((x) => x === store.read('newyear.test', 0)) || TEST_SECS[0],
   /** 테스트의 자정. 영상이 돌기 시작해야 정해지고 그 전에는 0 */
   testAt: 0,
   /** 테스트 영상이 마지막으로 돌고 있던 때 */
@@ -98,7 +96,7 @@ const realTarget = () => {
   return { ...t, done: String(t.year) };
 };
 /** 테스트에 쓸 장면. 앞부분이 길면 줄임. 유튜브는 초 단위로만 시작하므로 정수로 */
-const testScene = (scene) => ({ ...scene, from: Math.floor(Math.max(scene.from || 0, scene.hit - state.testSec)) });
+const testScene = (scene) => ({ ...scene, from: Math.floor(Math.max(scene.from || 0, scene.hit - TEST_SEC)) });
 /** 영상이 아직 안 돌면 첫머리에 멈춰 있는 자정 (1ms 는 반올림으로 출발 전이 되지 않게) */
 const testMoment = () => state.testAt || now() + leadSeconds(testScene(state.room.scene)) * 1000 - 1;
 /** 숫자가 세는 자정. 테스트 중이면 테스트의 자정 */
@@ -111,7 +109,7 @@ const txt = (key, ...args) => {
 };
 /** 직접 넣은 영상의 제목. 유튜브에서 받아 둠 @type {Map<string, string>} */
 const ownTitles = new Map();
-const nameOf = (scene) => (scene.own ? ownTitles.get(scene.videoId) || txt('ownVideo') : (state.lang === 'ko' && scene.ko?.title) || scene.title);
+const nameOf = (scene) => (scene.own ? ownTitles.get(scene.videoId) || txt('untitled') : (state.lang === 'ko' && scene.ko?.title) || scene.title);
 const workOf = (scene) => (state.lang === 'ko' && scene.ko?.work) || scene.work || '';
 const say = (text) => {
   if ($('status').textContent !== text) $('status').textContent = text;
@@ -277,6 +275,7 @@ function syncTiles() {
 function tick() {
   // 화면 갱신이 멈춘 브라우저에서도 숫자와 자정 전환은 이 박자로 넘어감
   renderCount();
+  showClocks();
   syncTiles();
   for (const t of tiles.values()) {
     fixTest(t);
@@ -315,10 +314,8 @@ async function keepAwake() {
 /** 꺼져 있으면 막대는 0. 채운 만큼은 CSS 가 그림 */
 function showVolume() {
   const value = state.soundOn ? state.volume : 0;
-  for (const el of document.querySelectorAll('.volume')) {
-    el.value = String(value);
-    el.style.setProperty('--fill', `${value}%`);
-  }
+  $('volume-hud').value = String(value);
+  $('volume-hud').style.setProperty('--fill', `${value}%`);
 }
 
 /** 막대를 0 으로 내리면 소리 끄기, 올리면 켜기 */
@@ -335,8 +332,9 @@ function keepVolume() {
   else state.volume = Number(store.read('newyear.volume', 100)) || 100;
 }
 
-/** 아이폰은 웹에서 음량을 못 바꿈. 움직여도 그대로인 막대는 두지 않음 */
+/** 막대는 마우스를 올려야 나옴. 폰은 기기의 음량 단추로 조절하므로 언제나 100. 아이폰은 웹에서 음량을 바꾸지도 못함 */
 function canSetVolume() {
+  if (matchMedia('(hover: none)').matches) return false;
   const probe = document.createElement('audio');
   probe.volume = 0.5;
   return probe.volume === 0.5;
@@ -348,10 +346,6 @@ function showSound() {
   $('sound').classList.toggle('on', on);
   $('sound').classList.toggle('blocked', state.blocked);
   label($('sound'), on ? txt('soundOff') : txt('soundOn'));
-}
-
-function showFullscreen() {
-  $('fullscreen').textContent = document.fullscreenElement ? txt('fullscreenOff') : txt('fullscreen');
 }
 
 function setSound(on) {
@@ -403,9 +397,9 @@ function startTest() {
   tick();
 }
 
-/* ---------- 메뉴. 창 하나에 방, 방 만들기, 설정 탭 ---------- */
+/* ---------- 메뉴. 창 하나에 방과 설정 탭. 방 만들기는 방 탭 안에서 펼침 ---------- */
 
-const TABS = ['rooms', 'make', 'face'];
+const TABS = ['rooms', 'face'];
 
 /** 마우스로 연 메뉴는 닫을 때 단추에 초점을 남기지 않음. 다음 Enter 가 채팅으로 가게 */
 let menuByMouse = false;
@@ -414,6 +408,7 @@ function openMenu(e) {
   menuByMouse = e.detail > 0;
   fillSettings();
   fillMake();
+  openMake(false);
   $('menu').showModal();
   showTab(TABS.find((id) => !$(id).hidden));
 }
@@ -425,14 +420,25 @@ function showTab(id, focus = false) {
     $(`tab-${x}`).tabIndex = x === id ? 0 : -1;
   }
   $('panes').scrollTop = 0;
+  showClocks();
   if (focus) $(`tab-${id}`).focus();
-  if (id === 'make') showFrom();
-  else maker.stop();
+  maker.stop();
   clearInterval(roomsTimer);
   // 방을 만드는 사이에 메뉴를 닫았으면 목록을 받지 않음
   if (id !== 'rooms' || !$('menu').open) return null;
-  roomsTimer = setInterval(() => document.visibilityState === 'visible' && loadRooms(), ROOMS_MS);
+  if (!$('make').hidden) showFrom();
+  // 새 방을 만드는 동안에는 목록이 늘어 아래 칸이 밀리지 않게 쉼
+  roomsTimer = setInterval(() => document.visibilityState === 'visible' && $('make').hidden && loadRooms(), ROOMS_MS);
   return loadRooms();
+}
+
+/** 방 만들기 칸을 펴고 접음 */
+function openMake(on) {
+  $('make').hidden = !on;
+  $('open-make').setAttribute('aria-expanded', String(on));
+  if (!on) return maker.stop();
+  showFrom();
+  $('open-make').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function onTabKey(e) {
@@ -446,8 +452,15 @@ function onTabKey(e) {
 
 function fillSettings() {
   $('face').elements.namedItem('face').value = state.face;
-  $('face').elements.namedItem('test').value = String(state.testSec);
   for (const name of Object.keys(state.show)) $('face').elements.namedItem(name).checked = state.show[name];
+}
+
+/** 숫자 고르는 칸에는 이름 대신 지금 그 모습 */
+function showClocks() {
+  if (!$('menu').open || $('face').hidden) return;
+  $('face-left').textContent = faceText('left', now(), shownTarget());
+  // 마지막 1분에도 두 칸이 같아 보이지 않게 늘 시각
+  $('face-clock').textContent = faceText('clock', now(), { done: '', at: Infinity });
 }
 
 function onSetting(e) {
@@ -455,9 +468,6 @@ function onSetting(e) {
     state.face = e.target.value;
     store.write('newyear.face', state.face);
     renderCount();
-  } else if (e.target.name === 'test') {
-    state.testSec = Number(e.target.value);
-    store.write('newyear.test', state.testSec);
   } else if (e.target.name in state.show) setShow(e.target.name, e.target.checked);
 }
 
@@ -470,7 +480,7 @@ function setLang(lang) {
 /** 화면에 박힌 글을 고른 언어로. 바뀌는 글은 다음 박자에 저절로 */
 function translate() {
   document.documentElement.lang = state.lang;
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = txt(el.dataset.t, el.dataset.n);
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = txt(el.dataset.t);
   // 마우스를 올리면 뜨는 말은 단추에만. 창 전체에 뜨지 않게
   for (const el of document.querySelectorAll('[data-l]')) {
     if (el.localName === 'button') label(el, txt(el.dataset.l));
@@ -479,7 +489,6 @@ function translate() {
   for (const el of document.querySelectorAll('[data-p]')) el.placeholder = txt(el.dataset.p);
   for (const el of $('lang').querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.value === state.lang));
   showSound();
-  showFullscreen();
   $('room-list').replaceChildren();
   state.arrived = null;
   buildScenes();
@@ -545,15 +554,15 @@ async function loadRooms() {
     const img = document.createElement('img');
     img.alt = '';
     img.src = stillUrl(r.scene);
-    const when = document.createElement('b');
-    when.textContent = r.at === null ? txt('newYear') : timeText(r.at);
-    const title = document.createElement('span');
+    const title = document.createElement('b');
     title.textContent = nameOf(r.scene);
+    const when = document.createElement('span');
+    when.textContent = r.at === null ? '' : timeText(r.at);
     const n = document.createElement('i');
     const count = people.get(key) || 0;
     n.append(icon('person'), String(count));
-    row.setAttribute('aria-label', [when.textContent, title.textContent, txt('here', count)].join(', '));
-    row.append(img, when, title, n);
+    row.setAttribute('aria-label', [title.textContent, when.textContent || txt('newYear'), txt('here', count)].join(', '));
+    row.append(img, title, ...(when.textContent ? [when] : []), n);
     row.addEventListener('click', () => {
       moveTo(r);
       $('menu').close();
@@ -648,7 +657,8 @@ async function makeRoom(e) {
   if (!next) return wrong($('make-at'), txt('farTime'));
   moveTo(next, own && box.namedItem('listed').value === 'yes');
   if (!own) return $('menu').close();
-  // 만든 방은 남을 부르라고 만든 것. 창을 닫지 않고 방 탭의 주소 복사 단추를 보임
+  // 만든 방은 남을 부르라고 만든 것. 창을 닫지 않고 주소 복사 단추를 보임
+  openMake(false);
   await showTab('rooms');
   $('copy').focus();
 }
@@ -770,8 +780,9 @@ function start() {
     tick();
   });
   $('open-menu').addEventListener('click', openMenu);
+  $('open-make').addEventListener('click', () => openMake($('make').hidden));
   $('close-menu').addEventListener('click', () => $('menu').close());
-  for (const id of TABS) $(`tab-${id}`).addEventListener('click', () => showTab(id));
+  for (const id of TABS) $(`tab-${id}`).addEventListener('click', () => $(id).hidden && showTab(id));
   $('tabs').addEventListener('keydown', onTabKey);
   $('menu').addEventListener('close', () => {
     clearInterval(roomsTimer);
@@ -799,21 +810,11 @@ function start() {
     state.mutedByHand = !on;
     setSound(on);
   });
-  $('volume-row').hidden = $('volume-hud').hidden = !canSetVolume();
-  for (const id of ['volume', 'volume-hud']) {
-    $(id).addEventListener('input', onVolume);
-    $(id).addEventListener('change', keepVolume);
-  }
+  $('volume-hud').hidden = !canSetVolume();
+  $('volume-hud').addEventListener('input', onVolume);
+  $('volume-hud').addEventListener('change', keepVolume);
   $('lang').addEventListener('click', (e) => e.target.value && setLang(e.target.value));
   showVolume();
-  $('fullscreen-row').hidden = !document.documentElement.requestFullscreen;
-  $('fullscreen').addEventListener('click', () => {
-    // 열린 창 뒤로 전체 화면이 올라와 가리지 않게
-    $('menu').close();
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen().catch(() => {});
-  });
-  document.addEventListener('fullscreenchange', showFullscreen);
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

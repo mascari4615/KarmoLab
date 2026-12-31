@@ -109,8 +109,8 @@ body.offline:not(.idle) .chat { opacity: 0.45; }
 .tile.live .tile-player { visibility: visible; }
 
 /* ---------- 메뉴 ---------- */
-dialog { border: 0; padding: 0; width: min(760px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 48px)); max-height: none; border-radius: 16px; background: #141414; color: #fff; overflow: hidden; }
-/* 탭과 닫기 단추는 제자리에, 아래만 움직임 */
+dialog { border: 0; padding: 0; width: min(640px, calc(100vw - 24px)); --top: max(24px, 9dvh); margin: var(--top) auto auto; max-height: calc(100dvh - var(--top) - 24px); border-radius: 16px; background: #141414; color: #fff; overflow: hidden; }
+/* 위쪽 자리를 고정해 길이가 달라도 탭과 닫기 단추는 제자리에. 길면 아래만 움직임 */
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 0 16px; border-bottom: 1px solid #2a2a2a; }
@@ -119,15 +119,16 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .tabs button:hover { color: #fff; }
 .tabs [aria-selected='true'] { border-color: #fff; color: #fff; }
 .tabs button:focus-visible { outline-offset: -4px; }
-.panes { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.panes { position: relative; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .pane { padding: 22px 24px 24px; }
 dialog .close { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 dialog .close:hover { background: #2a2a2a; }
-/* 왼쪽에 이름, 오른쪽에 고를 것 */
-fieldset { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; min-width: 0; margin: 0; padding: 14px 0; border: 0; }
-#face fieldset:not([hidden]) ~ fieldset { border-top: 1px solid #242424; }
-legend { float: left; padding: 0; color: #cfcfcf; }
-fieldset .pill { justify-self: start; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#face fieldset + fieldset { margin-top: 14px; }
+.faces b { font-weight: 500; }
+/* 끈 것은 줄을 그어, 이름 없이도 켜고 끄는 단추로 읽히게 */
+.faces [type=checkbox]:not(:checked) + span { color: #a8a8a8; text-decoration: line-through; }
+.clocks { font-variant-numeric: tabular-nums; }
 dialog input:is([type=radio], [type=checkbox]) { position: absolute; opacity: 0; pointer-events: none; }
 dialog label { position: relative; cursor: pointer; }
 .faces { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -142,13 +143,17 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 .room:hover { background: #222; }
 .room[aria-current] { background: #2a2a2a; }
 .room img { grid-row: 1 / 3; width: 80px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #2a2a2a; }
-.room b { align-self: end; font-size: 15px; font-weight: 500; }
-.room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: start; grid-column: 2; font-size: 14px; color: #a8a8a8; }
+.room b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; grid-row: 1 / 3; grid-column: 2; font-weight: 500; line-height: 1.3; }
+.room b:has(+ span) { grid-row: 1; align-self: end; }
+.room span { align-self: start; grid-row: 2; grid-column: 2; line-height: 1.3; font-size: 14px; color: #a8a8a8; }
 .room i { grid-row: 1 / 3; grid-column: 3; display: flex; align-items: center; gap: 6px; font-style: normal; font-variant-numeric: tabular-nums; }
 .room svg { width: 18px; height: 18px; }
 :is(#copy, #make-mark, #make .go), :is(#copy, #make-mark, #make .go):hover { background: #fff; color: #000; }
 #copy { max-width: 100%; overflow-wrap: anywhere; }
-#make fieldset { padding: 0 0 14px; }
+#open-make { scroll-margin-top: 16px; }
+#open-make[aria-expanded='true'] { background: #fff; color: #000; }
+#make { margin-top: 20px; padding-top: 20px; border-top: 1px solid #2a2a2a; }
+#make fieldset { margin-bottom: 12px; }
 #scene-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.35; }
 #scene-table td { padding: 7px 12px 7px 0; border-top: 1px solid #2a2a2a; color: #a8a8a8; cursor: pointer; }
 #scene-table td:first-child { width: 92px; padding-left: 8px; }
@@ -166,8 +171,8 @@ dialog input:focus-visible ~ span { outline: 2px solid #fff; outline-offset: 3px
 #own .player { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
 #own .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #own .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#own fieldset { padding: 6px 0 0; }
-#make-check { min-width: 11em; font-variant-numeric: tabular-nums; }
+#own fieldset { margin: 0; }
+#make-check { min-width: 9em; font-variant-numeric: tabular-nums; }
 #make .go { position: sticky; bottom: 16px; width: 100%; margin-top: 24px; box-shadow: 0 0 0 6px #141414; }
 #make input:is([type=text], [type=datetime-local]) { height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: #2a2a2a; color: #fff; font: inherit; font-size: 16px; color-scheme: dark; }
 #make .when:not(:has([value=own]:checked)) input[type=datetime-local] { display: none; }
@@ -192,10 +197,6 @@ body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: 
   body:not(.resting) .count { font-size: min(15vw, 64px); }
   .tools { top: 10px; right: 10px; left: 10px; flex-wrap: wrap; justify-content: flex-end; pointer-events: none; }
   .head { padding: 8px 6px 0 6px; }
-  .tabs { gap: 0; }
-  .tabs button { padding: 0 9px; gap: 6px; font-size: 15px; }
-  .tabs svg { width: 20px; height: 20px; }
-  fieldset { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   #make-mark, #make-check { flex: 1 0 100%; }
   #make #make-hit { flex: 1; min-width: 0; }
   /* 좁은 화면에서는 작품을 제목 아래로 */
@@ -207,14 +208,10 @@ body.yt-down #status { position: fixed; left: 0; right: 0; bottom: 80px; width: 
   #scene-table tbody td:nth-child(2) { align-self: end; }
   #scene-table tbody td:nth-child(3) { grid-row: 2; grid-column: 2; font-size: 13px; }
   #scene-table tbody td:last-child { grid-row: 1 / 3; grid-column: 3; align-self: center; }
-  #fullscreen-row { display: none; }
   .chat input { font-size: 16px; }
   .pane { padding: 18px; }
   .faces label > span { padding: 6px 14px; }
   .flow { top: 132px; }
-}
-@media (max-width: 410px) {
-  .tabs svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
