@@ -30,7 +30,7 @@ type CardInfo = { ts: string; source: string; session?: string; kind?: string; t
 
 const DOMAINS: Array<{ value: string; label: string }> = [
   { value: 'wm', label: 'WitchMendokusai' },
-  { value: 'karmolab', label: 'KarmoLab' },
+  { value: 'karmolab', label: 'KarmoToys' },
   { value: 'karmolab-bot', label: 'KarmoLab 봇' },
   { value: 'life', label: t('cockpit.t37', undefined, '인생') },
   { value: 'hobby', label: t('cockpit.t38', undefined, '취미') },
@@ -409,7 +409,7 @@ function closeDrawer(drawerEl: HTMLElement, backdropEl: HTMLElement): void {
 
 const DOMAINS_FULL: Array<{ value: string; label: string }> = [
   { value: 'wm', label: 'WitchMendokusai (WM)' },
-  { value: 'karmolab', label: 'KarmoLab (KL)' },
+  { value: 'karmolab', label: 'KarmoToys (KL)' },
   { value: 'karmolab-bot', label: 'KarmoLab 봇 (YB)' },
   { value: 'life', label: t('cockpit.t49', undefined, '인생 (LIFE)') },
   { value: 'hobby', label: t('cockpit.t50', undefined, '취미 (HOBBY)') },

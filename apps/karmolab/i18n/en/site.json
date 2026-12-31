@@ -1,7 +1,7 @@
 {
-  "site.name": "KarmoLab",
+  "site.name": "KarmoToys",
   "site.tagline": "Time to stir your life and switch your drink",
-  "site.title": "KarmoLab. Time to stir your life and switch your drink",
+  "site.title": "KarmoToys. Time to stir your life and switch your drink",
   "site.description": "Time to stir your life and switch your drink. A workshop of tools that fit in your hands.",
   "site.about": "A place to work with writing, image, math and dev tools right inside your browser",
   "site.tools.all": "All tools",
@@ -15,7 +15,7 @@
   "site.nav.menu": "Menu",
   "site.greeting": "Welcome back, {name}",
   "site.pulse.viewAll": "View all",
-  "site.feed.changes": "KarmoLab. Changelog",
+  "site.feed.changes": "KarmoToys. Changelog",
   "site.nav.home": "Home",
   "site.nav.tools": "Tools",
   "site.nav.search": "Search",

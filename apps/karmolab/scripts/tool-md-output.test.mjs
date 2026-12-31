@@ -52,8 +52,8 @@ test('generated Markdown survives assembly and host split as literal text', () =
     const markdown = fs.readFileSync(path.join(split, 'lab/t/memo-atlas.md'), 'utf8');
     assert.ok(markdown.startsWith('# 기록 지도\n'));
     assert.ok(markdown.includes(literal));
-    assert.ok(markdown.includes('열기: https://lab.mascari4615.com/t/memo-atlas/'));
-    assert.ok(markdown.includes('https://lab.mascari4615.com/t/memo-atlas/?op='));
+    assert.ok(markdown.includes('열기: https://toys.mascari4615.com/t/memo-atlas/'));
+    assert.ok(markdown.includes('https://toys.mascari4615.com/t/memo-atlas/?op='));
     assert.ok(markdown.includes(blogLink));
     assert.ok(!markdown.includes('https://blog.mascari4615.com/t/'));
     assert.ok(!markdown.includes('{% raw %}') && !markdown.includes('{% endraw %}'));

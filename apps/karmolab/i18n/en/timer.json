@@ -27,7 +27,7 @@
   "timer.status.paused": "Paused. Hit Start to carry on.",
   "timer.status.reset": "Reset.",
   "timer.toast.done": "Timer finished!",
-  "timer.notify.title": "KarmoLab timer",
+  "timer.notify.title": "KarmoToys timer",
   "timer.notify.body": "The time you set is up.",
   "timer.title.suffix": ". timer",
   "timer.lap": "Lap {n}",

@@ -4,7 +4,7 @@
  * 왜: Pages 한 채는 뿌리가 하나. 주소마다 첫 화면이 다르려면 배포도 그만큼
  *
  * 무엇을 하나
- *   dist/lab   사이트 전부에서 글 (`posts/`, `feed.xml`) 과 `dash/` 를 뺀 것. 뿌리는 KarmoLab 셸
+ *   dist/lab   사이트 전부에서 글 (`posts/`, `feed.xml`) 과 `dash/` 를 뺀 것. 뿌리는 KarmoToys 셸 (toys.mascari4615.com)
  *   dist/blog  글 장과 그 장들이 부르는 자산만. 뿌리는 글 목록
  *   dist/dash  대시보드 장과 그 장이 부르는 자산만. 뿌리는 대시보드 front
  * 자산 고르기는 `lib/site-closure.mjs`. 남의 주소는 `_redirects` 로 주인에게 301
@@ -26,7 +26,7 @@ const OUT = argOf('--out', path.join(APP_ROOT, '..', 'blog', 'dist'));
 
 /** 주소 셋. 남의 장으로 가는 넘김은 절대 주소 */
 const HOST = {
-  lab: 'https://lab.mascari4615.com',
+  lab: 'https://toys.mascari4615.com',
   blog: 'https://blog.mascari4615.com',
   dash: 'https://dash.mascari4615.com',
 };

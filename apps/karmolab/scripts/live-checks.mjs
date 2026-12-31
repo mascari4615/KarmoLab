@@ -134,8 +134,7 @@ const RAW_CHECKS = [
   { name: '안 쓰는데 첫 화면을 막는 스타일', cmd: ['npm', 'run', 'audit:blocking-css'] },
   { name: '후원 자리가 규칙대로 뜨는지', cmd: ['npm', 'run', 'audit:sponsor'] },
   { name: '공유 카드가 지금 문구와 맞는지', cmd: ['npm', 'run', 'audit:cards:fresh'] },
-  /* 흥 검사(`test:heung`)는 2026-11-16 에 KarmoEdit(`apps/karmo-edit`)로 옮겨 갔다. 그쪽은 따로 npm ci 가
-     필요해 이 러너의 채비로는 못 돈다. 부르는 이름이 없어 4조각이 매 판 죽었으므로 호출을 뗐다. */
+  { name: '흥 화면이 도는지', cmd: ['npm', 'run', 'test:heung'] },
   { name: '타임캡슐이 도는지', cmd: ['npm', 'run', 'test:timecapsule'] },
   { name: '자기 성능 재기가 도는지', cmd: ['npm', 'run', 'test:perf:self'] },
   /* 예산 검사의 자기시험. 예산을 반으로 조여 **빨간불이 실제로 나는지** 본다.

@@ -956,7 +956,7 @@ const Mdd = (() => {
 
     /* ===== 티메토 감정별 대사 프리셋 (로드맵 기준) ===== */
     const LINE_PRESETS = {
-        first_visit:   { mood: 'pointing', msg: '어서 오세요, 조수님! KarmoLab에 오신 걸 환영해요.' },
+        first_visit:   { mood: 'pointing', msg: '어서 오세요, 조수님! KarmoToys에 오신 걸 환영해요.' },
         daily_start:   { mood: 'happy',    msg: '조수님, 오늘의 실험 준비됐어요! 한 번 확인해볼래요?' },
         tool_run:      { mood: 'think',    msg: '측정 개시... 잠깐만요!' },
         success:       { mood: 'cheer',    msg: '샘플 확보! 연구 노트에 기록했어요.' },

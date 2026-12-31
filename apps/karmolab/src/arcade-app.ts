@@ -1,8 +1,8 @@
 /**
  * arcade.mascari4615.com 의 판 묶음 (memo change.karmotoys)
  *
- * KarmoLab 셸 (`toolbox.js`) 을 안 실음. 첫 화면 (`arcade-lobby.ts`) 에서 게임을 고르거나 링크로 들어왔을 때만 받음
- * 게임 화면들이 부르는 `Toolbox` 는 여기 몇 줄이 전부. 기록의 열쇠와 꼴은 KarmoLab 과 같음 (`toolbox_user_data`)
+ * KarmoToys 셸 (`toolbox.js`) 을 안 실음. 첫 화면 (`arcade-lobby.ts`) 에서 게임을 고르거나 링크로 들어왔을 때만 받음
+ * 게임 화면들이 부르는 `Toolbox` 는 여기 몇 줄이 전부. 기록의 열쇠와 꼴은 KarmoToys 와 같음 (`toolbox_user_data`)
  */
 import { t } from './lib/i18n';
 import { openArcade } from './widgets/arcade/arcade';

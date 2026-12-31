@@ -165,7 +165,7 @@ function grassHtml(profile: PublicProfile): string {
 }
 
 function renderProfile(root: HTMLElement, profile: PublicProfile): void {
-    document.title = `${profile.displayName}. KarmoLab`;
+    document.title = `${profile.displayName}. KarmoToys`;
 
     const streakEntries = Object.entries(profile.streaks).sort((a, b) => b[1].longest - a[1].longest);
     const avatar = profile.avatarPath ? `${API_BASE}${profile.avatarPath}` : null;

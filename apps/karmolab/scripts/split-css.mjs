@@ -77,7 +77,27 @@ const head = (what) =>
    부르는 자리는 `index.html` 과 `lib/shell-page.mjs` 의 `tools.min.css` */
 const TOOLS_SRC = path.join(root, 'css/tools.css');
 const TOOLS_MIN = 'css/tools.min.css';
+/* 편집 도구의 모양. 정본 `css/edit.css`, 단추 아이콘은 `data/edit-icons.json` 의 자리표와 `img/edit-icons` 의 그림 */
+function editIconCss() {
+  const icons = JSON.parse(fs.readFileSync(path.join(root, 'data/edit-icons.json'), 'utf8'));
+  const places = [
+    ...Object.entries(icons.tool).map(([id, ic]) => [ic, [`.pf-job[data-job=${id}]`, `.pf-recent-job[data-job=${id}]`, `.tool-next-btn[data-id=${id}]`, `.ke-frame[data-for=${id}] .btn-primary`]]),
+    ...Object.entries(icons.on),
+    ...Object.entries(icons.only),
+  ].map(([ic, where]) => [ic, where.map((w) => `.ke-look ${w}`)]);
+  const picture = (ic) => `url("data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(root, 'img/edit-icons', ic + '.svg'), 'utf8').trim())}")`;
+  const everywhere = places.flatMap(([, where]) => where).join(',');
+  const bare = Object.values(icons.only).flat().map((w) => `.ke-look ${w}`).join(',');
+  return [
+    `:where(${everywhere}):where(:not([hidden])){display:inline-flex;align-items:center;gap:8px}`,
+    `:where(${everywhere})::before{content:"";flex:none;width:var(--ic,18px);height:var(--ic,18px);background:currentColor;-webkit-mask:var(--i) 50%/contain no-repeat;mask:var(--i) 50%/contain no-repeat}`,
+    `:where(${bare}){justify-content:center;font-size:0!important}`,
+    ...places.map(([ic, where]) => `${where.join(',')}{--i:${picture(ic)}}`),
+  ].join('\n');
+}
 const outputs = {
+  'css/edit.min.css':
+    head('편집 도구의 모양. 정본은 `css/edit.css`') + fs.readFileSync(path.join(root, 'css/edit.css'), 'utf8') + editIconCss() + '\n',
   'css/tools-detail.min.css':
     head('도구 상세 장의 스타일. 정본은 `css/tools.css`') + toolDetailCss(fs.readFileSync(TOOLS_SRC, 'utf8')) + '\n',
   [TOOLS_MIN]:

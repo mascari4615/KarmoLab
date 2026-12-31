@@ -451,13 +451,15 @@ const KarmoPalette = (() => {
 
   function search(q: string): Hit[] {
     const nq = compactSearchText(q);
+    /* 도구 찾기라 도구가 먼저. 다른 이름이나 설명에 그 말이 통째로 있는 도구 (480 위) 는 강의, 글의 제목에 든 것보다 앞
+       "자르기" 에 강의 일곱 줄이 먼저 서고 영상, 소리 도구가 잘리던 것 (2026-12-31 실측) */
     return searchIndex.search(q).map((result) => ({
       entry: result.value,
-      score: result.score,
+      score: result.score + (!result.value.source && result.score >= 480 ? 400 : 0),
       range: result.reason === 'title' && result.titleNormStart != null
         ? titleRange(result.value.title, nq, result.titleNormStart)
         : null,
-    }));
+    })).sort((a, b) => b.score - a.score);
   }
 
   /* ── 화면 ─────────────────────────────────────────────────── */

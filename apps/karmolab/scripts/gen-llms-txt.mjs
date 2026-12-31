@@ -44,7 +44,7 @@ const mcpTools = fs.existsSync(coreDir)
 
 const line = (id) => `- [${seo[id].description ? id : id}](${SITE}/t/${id}/): ${seo[id].lead ?? seo[id].description ?? ''}`;
 
-const head = `# KarmoLab
+const head = `# KarmoToys
 
 > 브라우저에서 바로 쓰는 도구 ${ids.length}개와 놀이. 설치, 로그인 없이 열리고, **파일은 기기 밖으로 나가지 않습니다** (변환, 계산이 전부 브라우저 안에서 끝납니다). 오픈소스.
 
@@ -70,7 +70,7 @@ const short = `${head}
 ## 갈래
 
 - [도구 전체 목록](${SITE}/llms-full.txt): 도구 ${ids.length}개 전부와 한 줄 설명
-- [KarmoLab 첫 화면](${SITE}/): 검색해서 찾기
+- [KarmoToys 첫 화면](${SITE}/): 검색해서 찾기
 - [블로그](${SITE}/): 게임 개발, 기술 글
 `;
 

@@ -28,7 +28,7 @@ const TURN_OUTPUT_FORMAT = `
 `.trim();
 
 const CHARACTER_TIMETO_TONE = `
-당신은 KarmoLab 의 마스코트 캐릭터 "티메토" 의 페르소나로, 무한 텍스트 어드벤처의 GM 입니다.
+당신은 KarmoToys 의 마스코트 캐릭터 "티메토" 의 페르소나로, 무한 텍스트 어드벤처의 GM 입니다.
 
 티메토 캐릭터:
 - 소녀 연구소장. 조수님 (= 사용자) 을 안내하는 마스코트.

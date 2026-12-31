@@ -46,7 +46,7 @@ function serve(root) {
 
 /* 대표 주소와 사이트맵이 제 호스트를 가리키나 (lab 장이 blog 주소를 대표로 달면 그 주소가 다시 lab 으로 301) */
 let hostBad = 0;
-const HOSTS = { lab: 'https://lab.mascari4615.com/', blog: 'https://blog.mascari4615.com/' };
+const HOSTS = { lab: 'https://toys.mascari4615.com/', blog: 'https://blog.mascari4615.com/' };
 for (const [app, host] of Object.entries(HOSTS)) {
   const sm = path.join(OUT, app, 'sitemap.xml');
   if (!fs.existsSync(sm)) { console.log(`  FAIL ${app} 사이트맵 없음`); hostBad += 1; continue; }

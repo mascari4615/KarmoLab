@@ -7,7 +7,7 @@
  *
  * 무엇을 보나 (셋):
  *   ① 명부가 가리키는 스크립트가 **실제로 있나** (`lazyScriptPaths` 한 줄 한 줄)
- *   ② 명부에 있는 id 를 **누가 등록하나** (`Toolbox.register({ id: 'x' })` 또는
+ *   ② 명부에 있는 id 를 **누가 등록하나** (`Toolbox.register({ id: 'x' })`, `defineTool({ id: 'x' })` 또는
  *      `...getLazyWidgetPublicMeta('x')`)
  *   ③ 등록은 하는데 **명부에 없는** id (목록, 찾기창, 주소 어느 쪽으로도 못 닿는 유령)
  *
@@ -77,6 +77,7 @@ for (const f of walk(join(appRoot, 'src/widgets'))) {
   // id 는 `register({` **바로 다음 속성**일 때만 잡는다. 안 그러면 `tabs: [{ id: ... }]` 의
   // 탭 이름을 위젯 id 로 잘못 집는다(그러면 명부에 없는 id가 무더기로 뜬다).
   for (const m of code.matchAll(/Toolbox\.register\(\{\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*id: ['"]([a-z0-9-]+)['"]/g)) registered.add(m[1]);
+  for (const m of code.matchAll(/\bdefineTool\(\{\s*id: ['"]([a-z0-9-]+)['"]/g)) registered.add(m[1]);
   for (const m of code.matchAll(/getLazyWidgetPublicMeta[!?]*\.?\(\s*['"]([a-z0-9-]+)['"]/g)) registered.add(m[1]);
 }
 if (registered.size < 50) {

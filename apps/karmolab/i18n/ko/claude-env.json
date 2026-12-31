@@ -13,7 +13,7 @@
   "claude-env.t12": "Stop hook (응답 끝)",
   "claude-env.t13": "Notification hook (권한 요청 / idle)",
   "claude-env.t14": "저장 + sync 실행",
-  "claude-env.t15": "웹 브라우저에서는 사용할 수 없습니다. KarmoLab Tauri 앱으로 열어 주세요.",
+  "claude-env.t15": "웹 브라우저에서는 사용할 수 없습니다. KarmoToys Tauri 앱으로 열어 주세요.",
   "claude-env.t16": "AI 에이전트 환경. .wav/.mp3 파일만 가능",
   "claude-env.t17": "읽는 중...",
   "claude-env.t18": "정본 위치: ",

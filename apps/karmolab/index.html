@@ -29,7 +29,7 @@ permalink: /
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="KarmoLab">
+    <meta name="apple-mobile-web-app-title" content="KarmoToys">
     <!-- KAR-115 PWA + KL-088 갱신 안내. 등록, 업데이트 배너는 js/pwa-update.js 가 담당.
          첫 그림에는 안 쓰인다(SW 등록과 새 버전 있어요 배너뿐). 아래 `pullRest` 가 한가할 때 받는다.
          부팅 예산 40KB 를 지키려고 뺐다: 여기 두면 2.0KB(gz) 가 첫 그림을 막는다. -->
@@ -43,7 +43,7 @@ permalink: /
          모르고, `script-src` 자물쇠를 걸 때는 **지문도 세 개**가 된다(인라인 14 → 12).
          하는 일은 그대로다: 화면이 다 뜬 뒤 한가해지면 받는다. -->
     <!-- 늦게 받는 것 셋은 boot-late.js 로 옮겼다 (2026-08-17) -->
-    <title>KarmoLab. 삶을 섞고 술을 바꿀 시간</title>
+    <title>KarmoToys. 삶을 섞고 술을 바꿀 시간</title>
     <!-- TASK-KL-064: 알람 발화 모드. Rust 스케줄러가 띄우는 label "alarm"
          WebviewWindow 가 #alarm-fire 로 이 페이지를 연다. 대시보드 부트 대신
          경량 풀스크린 알람만 로드 (widgets-loader.js 가 같은 hash 로 early-return). -->
@@ -66,13 +66,13 @@ permalink: /
          그 둘 다 검색 결과에서 제 크기로 안 쓰인다. 색인하지 마라와는 반대 방향의 표시다. -->
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="KarmoLab. 삶을 섞고 술을 바꿀 시간">
+    <meta property="og:title" content="KarmoToys. 삶을 섞고 술을 바꿀 시간">
     <meta property="og:description" content="삶을 섞고 술을 바꿀 시간. 손에 잡히는 도구들이 있는 작업실.">
     <meta property="og:url" content="https://blog.mascari4615.com/">
     <meta property="og:image" content="https://blog.mascari4615.com/apps/karmolab/img/og/default.jpg">
     <meta property="og:locale" content="ko_KR">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="KarmoLab. 삶을 섞고 술을 바꿀 시간">
+    <meta name="twitter:title" content="KarmoToys. 삶을 섞고 술을 바꿀 시간">
     <meta name="twitter:description" content="삶을 섞고 술을 바꿀 시간. 손에 잡히는 도구들이 있는 작업실.">
     <!-- KARMOLAB_ROOT_LD. 검색엔진이 읽는 구조 설명 (TASK-KL-089).
          이 페이지는 블로그의 모든 글에서 링크되는데 여기에만 구조 설명이 없었다. 도구 상세와
@@ -81,21 +81,21 @@ permalink: /
          목록 페이지가 그 값을 읽어 그 상태에서 시작한다(없는 주소를 적으면 무시당한다). -->
     <script type="application/ld+json">
     {"@context":"https://schema.org","@graph":[
-      {"@type":"WebSite","@id":"https://blog.mascari4615.com/#site","name":"KarmoLab",
+      {"@type":"WebSite","@id":"https://blog.mascari4615.com/#site","name":"KarmoToys",
        "url":"https://blog.mascari4615.com/","inLanguage":"ko-KR",
        "potentialAction":{"@type":"SearchAction",
          "target":{"@type":"EntryPoint","urlTemplate":"https://blog.mascari4615.com/t/?q={search_term_string}"},
          "query-input":"required name=search_term_string"}},
       {"@type":"CollectionPage","@id":"https://blog.mascari4615.com/#page",
        "url":"https://blog.mascari4615.com/","isPartOf":{"@id":"https://blog.mascari4615.com/#site"},
-       "name":"KarmoLab","inLanguage":"ko-KR",
+       "name":"KarmoToys","inLanguage":"ko-KR",
        "about":"글, 이미지, 계산, 개발에 쓰는 도구를 브라우저 안에서 다루는 곳",
        "hasPart":{"@type":"CollectionPage","name":"도구 전체","url":"https://blog.mascari4615.com/t/"}}
     ]}
     </script>
     <!-- 변경 기록 구독 (TASK-KL-098). 구독기, 브라우저가 이 줄을 보고 구독할 수 있는 곳임을 안다 . 
          주소를 아는 사람만 닿게 두면 있으나 마나다. -->
-    <link rel="alternate" type="application/rss+xml" title="KarmoLab. 변경 기록" href="/changes.xml">
+    <link rel="alternate" type="application/rss+xml" title="KarmoToys. 변경 기록" href="/changes.xml">
     <!-- 다음에 갈 곳을 **미리 받아 둔다** (TASK-KL-128, Speculation Rules).
          도구가 백 가지가 넘어 사람은 목록에서 하나를 고른다. 그 순간 화면 하나를 통째로 새로
          받아야 했다. 마우스를 올리거나 누르기 시작하면(=고를 낌새) 브라우저가 그 화면을 미리
@@ -253,7 +253,7 @@ permalink: /
          대표 도구로 가는 길을 준다. 도구 상세, 목록 페이지에는 이미 제 설명이 있으므로 생성기가 뺀다. -->
     <noscript>
       <section class="root-intro">
-        <h2>KarmoLab</h2>
+        <h2>KarmoToys</h2>
         <p data-i18n="site.noscript.intro">
           글, 이미지, 계산, 개발에 쓰는 도구를 브라우저 안에서 다룹니다. 넣은 내용은 이 브라우저를
           벗어나지 않고, 도구마다 자기 주소가 있어 바로 열 수 있습니다.
@@ -263,6 +263,7 @@ permalink: /
           <li><a href="/posts/">글 전체 목록</a></li>
           <li><a href="/t/text/">글 작업대. 정리, 비교, 변환, 글 카드</a></li>
           <li><a href="/t/pdftool/">PDF 편집. 합치기, 페이지 빼내기, 돌리기</a></li>
+          <li><a href="/t/imageedit/">이미지 편집. 자르기, 크기, 형식 변환</a></li>
           <li><a href="/t/jsonfmt/">JSON 포맷터. 정렬, 압축, 문법 검사</a></li>
           <li><a href="/t/unitconv/">단위 변환. 길이, 무게, 평, 온도</a></li>
           <li><a href="/t/timer/">타이머, 스톱워치. 카운트다운, 랩 기록</a></li>
@@ -283,7 +284,7 @@ permalink: /
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
                 </button>
                 <div class="header-crumb">
-                <button type="button" class="header-logo" id="headerHomeBtn" data-page="home" data-goto="home" title="홈으로" data-i18n-title="shell.home.title"><span class="header-logo-text">KarmoLab</span></button>
+                <button type="button" class="header-logo" id="headerHomeBtn" data-page="home" data-goto="home" title="홈으로" data-i18n-title="shell.home.title"><span class="header-logo-text">KarmoToys</span></button>
                 <span class="header-crumb-sep" aria-hidden="true">/</span>
                 <span class="header-now" id="headerNow" aria-live="polite"></span>
                 </div>
@@ -380,7 +381,7 @@ permalink: /
                      그 사이에 첫 화면이 먼저 보였다가 인트로가 덮는 순서가 돼서 어색했다.
                      이제 켤지 말지는 <head> 의 부트 스크립트가 첫 그림 전에 정한다(data-intro). -->
                 <div class="intro-overlay" id="introOverlay" aria-hidden="true">
-                    <h1 class="intro-title" id="introTitle">KarmoLab</h1>
+                    <h1 class="intro-title" id="introTitle">KarmoToys</h1>
                 </div>
                 <script>
                 (function () {

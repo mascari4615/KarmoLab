@@ -49,8 +49,8 @@ if (block === null) {
   if (spec.edges.length !== 3) problems.push(`화살이 3개여야 하는데 ${spec.edges.length}개다`);
   // subgraph 두 개(브라우저 KarmoLab, Node). 이게 빠지면 누가 어느 쪽인가가 통째로 사라진다.
   if (spec.groups.length !== 2) problems.push(`묶음이 2개여야 하는데 ${spec.groups.length}개다`);
-  if (spec.groups.find((g) => g.label === '브라우저 KarmoLab') === undefined) {
-    problems.push('묶음 이름 브라우저 KarmoLab 을 못 읽었다');
+  if (spec.groups.find((g) => g.label === '브라우저 KarmoToys') === undefined) {
+    problems.push('묶음 이름 브라우저 KarmoToys 를 못 읽었다');
   }
   if (at('GT') && at('GT').group !== 'kl') problems.push('GT 가 kl 묶음에 안 들어갔다');
 

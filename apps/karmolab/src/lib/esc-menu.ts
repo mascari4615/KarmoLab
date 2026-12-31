@@ -85,7 +85,7 @@ const KarmoEscMenu = (() => {
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-modal', 'true');
         el.setAttribute('aria-label', t('shell.menu.title', undefined, '메뉴'));
-        const title = custom ? custom.title : 'KarmoLab';
+        const title = custom ? custom.title : 'KarmoToys';
         const tools = (custom && custom.tools) || [];
         const foot = tools.map((x, i) => `<button type="button" class="esc-out" data-esc-tool="${i}">${esc(x.label())}</button>`).join('') +
             (custom && custom.foot

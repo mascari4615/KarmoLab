@@ -10,7 +10,7 @@
  * 규약: `URL` 이 있으면 그 장을 그대로 본다(한 장만 콕 집을 때). 없으면 `BASE` + 길.
  * 실서비스 주소는 **여기 한 곳**에만 적는다.
  */
-export const defaultSite = 'https://lab.mascari4615.com';
+export const defaultSite = 'https://toys.mascari4615.com';
 
 /** 오락실은 제 주소 (memo change.karmotoys). 미리보기를 볼 때만 `ARCADE_SITE` */
 export const liveArcade = (path = '/') => process.env.URL || (process.env.ARCADE_SITE || 'https://arcade.mascari4615.com').replace(/\/+$/, '') + path;

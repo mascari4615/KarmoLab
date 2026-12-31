@@ -129,8 +129,9 @@ function fingerprint(id) {
   return crypto
     .createHash('sha1')
     /* `v` 는 **그림이 달라지는 변경**마다 올린다. 문구가 그대로여도 화풍을 바꾸면 옛 그림이
-       그대로 나간다. v3 = 화풍 둘로 갈림 (TASK-KL-195). */
-    .update(JSON.stringify({ v: 3, style: styleOf(id), title: tidy(w.title), icon: w.icon, emoji: w.emoji, lead: tidy(lead) }))
+       그대로 나간다. v3 = 화풍 둘로 갈림 (TASK-KL-195).
+       v4 = 이름과 주소가 KarmoToys, 게임 카드는 오락실 (change.karmotoys) */
+    .update(JSON.stringify({ v: 4, style: styleOf(id), title: tidy(w.title), icon: w.icon, emoji: w.emoji, lead: tidy(lead) }))
     .digest('hex')
     .slice(0, 12);
 }
@@ -143,19 +144,22 @@ const DEFAULT_CARD = {
 };
 
 /** 앱이 쓰는 글꼴 그대로. 카드만 다른 글꼴을 쓰면 링크를 눌러 들어온 사람이 다른 곳에 온 줄 안다. */
+/* 빈 문서에서는 file:// 글꼴이 막혀 컴퓨터 글꼴로 그려짐. 글자로 박음 */
+const fontUrl = (rel) => `data:font/woff2;base64,${fs.readFileSync(path.join(root, rel)).toString('base64')}`;
 const FACES = `
-  @font-face { font-family: 'KarmoSerif'; src: url('${new URL(`file:///${path.join(root, 'fonts/serif-ko.woff2')}`).href}') format('woff2'); font-weight: 900; }
-  @font-face { font-family: 'KarmoSerifLatin'; src: url('${new URL(`file:///${path.join(root, 'fonts/serif-latin.woff2')}`).href}') format('woff2'); font-weight: 900; }
-  @font-face { font-family: 'KarmoSans'; src: url('${new URL(`file:///${path.join(root, 'fonts/sans-ko.woff2')}`).href}') format('woff2'); }
+  @font-face { font-family: 'KarmoSerif'; src: url('${fontUrl('fonts/serif-ko.woff2')}') format('woff2'); font-weight: 900; }
+  @font-face { font-family: 'KarmoSerifLatin'; src: url('${fontUrl('fonts/serif-latin.woff2')}') format('woff2'); font-weight: 900; }
+  @font-face { font-family: 'KarmoSans'; src: url('${fontUrl('fonts/sans-ko.woff2')}') format('woff2'); unicode-range: U+1100-11FF, U+3130-318F, U+4E00-9FFF, U+AC00-D7A3; }
+  @font-face { font-family: 'KarmoSans'; src: url('${fontUrl('fonts/sans-latin.woff2')}') format('woff2'); unicode-range: U+0000-2BFF; }
 `;
 
 /** 브랜드 글자. 앱 머리띠와 같은 세리프. 두 화풍이 공유한다. */
-const LOGO = `Karmo<b>Lab</b>`;
+const LOGO = `Karmo<b>Toys</b>`;
 
 /** ① 실험실 격자. 도구 카드. 계측 격자 + 왼쪽 띠. */
 function labHtml(title, lead, icon) {
   return `<style>${FACES}
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; word-break: keep-all; }
   html, body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; }
   body { background: #0e0d14; color: #f2f2ee; font-family: 'KarmoSans', 'Malgun Gothic', sans-serif; position: relative; }
   .grid { position: absolute; inset: 0;
@@ -183,17 +187,19 @@ function labHtml(title, lead, icon) {
     <div class="row"><div class="icon"><svg viewBox="0 0 24 24" fill="none">${icon}</svg></div><h1>${title}</h1></div>
     <p>${lead}</p>
   </div>
-  <footer><span class="logo">${LOGO}</span><span class="dom">blog.mascari4615.com</span></footer>
+  <footer><span class="logo">${LOGO}</span><span class="dom">toys.mascari4615.com</span></footer>
 </div>`;
 }
 
+const STAR = '<svg width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1c1.2 6.6 4.4 9.8 11 11-6.6 1.2-9.8 4.4-11 11-1.2-6.6-4.4-9.8-11-11 6.6-1.2 9.8-4.4 11-11z"/></svg>';
+
 /** ② 오로라. 놀이, 첫 화면 카드. 첫 화면의 번짐과 별을 그대로. */
-function auroraHtml(title, lead, icon, emoji, kicker) {
+function auroraHtml(title, lead, icon, emoji, kicker, logo) {
   const mark = emoji
     ? `<div class="emoji">${esc(emoji)}</div>`
     : `<div class="icon"><svg viewBox="0 0 24 24" fill="none">${icon}</svg></div>`;
   return `<style>${FACES}
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; word-break: keep-all; }
   html, body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; }
   body { background: #16151f; color: #f2f2ee; font-family: 'KarmoSans', 'Malgun Gothic', sans-serif; position: relative; }
   .glow { position: absolute; border-radius: 50%; filter: blur(90px); }
@@ -218,7 +224,7 @@ function auroraHtml(title, lead, icon, emoji, kicker) {
   footer b { color: #a99bf5; }
 </style>
 <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
-<div class="star s1">✦</div><div class="star s2">✦</div><div class="star s3">✦</div>
+<div class="star s1">${STAR}</div><div class="star s2">${STAR}</div><div class="star s3">${STAR}</div>
 <div class="wrap">
   <div>
     <div class="kicker">${esc(kicker)}</div>
@@ -226,7 +232,7 @@ function auroraHtml(title, lead, icon, emoji, kicker) {
     <h1>${title}</h1>
     <p>${lead}</p>
   </div>
-  <footer>${LOGO}</footer>
+  <footer>${logo}</footer>
 </div>`;
 }
 
@@ -237,7 +243,7 @@ function cardHtml(id) {
   const body = esc(tidy(lead));
   const inner =
     styleOf(id) === 'aurora'
-      ? auroraHtml(title, body, w.icon, w.emoji, id === 'default' ? 'KARMOLAB' : id === 'today' ? 'TODAY' : 'PLAY')
+      ? auroraHtml(title, body, w.icon, w.emoji, id === 'default' ? 'KARMOTOYS' : id === 'today' ? 'TODAY' : 'PLAY', arcadeIds.includes(id) ? '오락실' : LOGO)
       : labHtml(title, body, w.icon);
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"></head><body>${inner}</body></html>`;
 }

@@ -9,7 +9,7 @@
   "quest-log.t08": "Activity in the last 7 days",
   "quest-log.t09": "What is stuck",
   "quest-log.t10": "The memo tree failed to load. Waiting for the next poll",
-  "quest-log.t11": "Quest Log only works in the KarmoLab desktop app (Tauri).",
+  "quest-log.t11": "Quest Log only works in the KarmoToys desktop app (Tauri).",
   "quest-log.t12": "It reads the memo TASK files at runtime and shows them as a tree.",
   "quest-log.t13": "Data failed to load. Check the get_quest_tree error in the F12 console.",
   "quest-log.t14": "Status",

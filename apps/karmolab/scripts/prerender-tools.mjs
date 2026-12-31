@@ -120,7 +120,10 @@ async function drawOne(id) {
       /* 뜨기 전에 **사람 손이 닿아야 아는 것**은 지운다: 스크립트가 없으면 어차피 안 도는데,
          미리 그린 값이 옛 값으로 남아 오해를 준다. */
       copy.querySelectorAll('[data-count-for]').forEach((el) => { el.textContent = ''; });
-      return copy.outerHTML;
+      /* 도구가 넣은 규칙도 같이. 이름은 뗌 (남으면 앱이 이미 넣은 줄 알고 안 넣음) */
+      const rules = [...document.querySelectorAll('style:is(#ke-frame-style, [id^="ke-style-"], #meok-style, #pf-style)')]
+        .map((el) => el.outerHTML.replace(/ id="[^"]*"/, '')).join('');
+      return rules + copy.outerHTML;
     });
   } catch (err) {
     failed.push(`${id}: ${String(err?.message || err).split('\n')[0]}`);

@@ -7,25 +7,25 @@
 
 ## 왜 패키지로 나눴나
 
-KarmoLab 브라우저 앱과 karmolab-bot, `kakao-export.mjs` 등 Node 쪽은 **같은 모델 ID, 프로바이더 규칙**을 쓰지만, 호출 코드를 **한 파일**로 합치기는 어렵습니다.
+KarmoToys 브라우저 앱과 karmolab-bot, `kakao-export.mjs` 등 Node 쪽은 **같은 모델 ID, 프로바이더 규칙**을 쓰지만, 호출 코드를 **한 파일**로 합치기는 어렵습니다.
 
 - **브라우저:** CORS, `fetch`, localStorage, UI와 결합된 **`apps/karmolab/src/gemini.ts`**가 실제 REST 호출을 담당합니다.
 - **Node:** `.env`와 `@google/generative-ai` 같은 SDK가 자연스럽습니다.
 
-그래서 **DOM, 네트워크, 키 저장 없이** 모델 카탈로그, 기본 ID, AI Studio/Vertex URL 조립만 **`packages/ai`**에 두고, KarmoLab과 봇이 같은 패키지를 의존합니다. (`apps/discord-bots/packages/discord-bot-common`에는 AI 코드가 없습니다.)
+그래서 **DOM, 네트워크, 키 저장 없이** 모델 카탈로그, 기본 ID, AI Studio/Vertex URL 조립만 **`packages/ai`**에 두고, KarmoToys와 봇이 같은 패키지를 의존합니다. (`apps/discord-bots/packages/discord-bot-common`에는 AI 코드가 없습니다.)
 
 ### 소비자 (요약)
 
 | 구역 | 역할 |
 |------|------|
-| KarmoLab | `gemini.ts`가 `@karmo/ai`를 import해 URL, 모델을 맞추고, `fetch`, UI, 키는 여기서 |
+| KarmoToys | `gemini.ts`가 `@karmo/ai`를 import해 URL, 모델을 맞추고, `fetch`, UI, 키는 여기서 |
 | karmolab-bot `/ai` 등 | `tryCreateGenerativeTextFromEnv()` → `generateFromPrompt` (surface는 `.env`의 `KARMO_AI_SURFACE` 등) |
 | 카카오 PC보내기 | `kakao-export.mjs`도 동일 클라이언트로 요약 (AI Studio 또는 Vertex) |
 
 ```mermaid
 flowchart TB
   PKG["packages/ai"]
-  subgraph kl["브라우저 KarmoLab"]
+  subgraph kl["브라우저 KarmoToys"]
     GT["gemini.ts"]
   end
   subgraph node["Node"]
@@ -39,8 +39,8 @@ flowchart TB
 
 ### 구현, 유지보수 체크리스트
 
-- [ ] `MODEL_CATALOG` / 기본 모델을 바꾼 뒤 패키지, KarmoLab, 봇을 각각 빌드했는지
-- [ ] (선택) Node에서 Vertex를 쓸 때 KarmoLab과 동일 REST를 맞출지, `@google-cloud/vertexai`, ADC를 쓸지 결정을 문서에 남겼는지
+- [ ] `MODEL_CATALOG` / 기본 모델을 바꾼 뒤 패키지, KarmoToys, 봇을 각각 빌드했는지
+- [ ] (선택) Node에서 Vertex를 쓸 때 KarmoToys와 동일 REST를 맞출지, `@google-cloud/vertexai`, ADC를 쓸지 결정을 문서에 남겼는지
 - [ ] 챗봇 `cb_model` / `cb_api_surface`, `api-surface.ts`, 캐릭터 이미지 Vertex 분기를 바꾼 뒤 이 절과 맞는지 확인
 
 ---
@@ -64,7 +64,7 @@ flowchart TB
 
 ---
 
-## KarmoLab(브라우저)에서
+## KarmoToys(브라우저)에서
 
 - **`apps/karmolab/src/gemini.ts`** 가 `@karmo/ai`를 import합니다.
 - 빌드(`apps/karmolab`에서 `npm run build`) 시 **esbuild**가 의존성을 묶어 `js/gemini.js`로 보냅니다.
@@ -108,7 +108,7 @@ flowchart TB
 
 ### 레포에서 타입체크(기여 시)
 
-- KarmoLab 위젯 소스(`apps/karmolab/src/widgets/*.ts`)는 전역 `Gemini`, `Toolbox` 등을 `apps/karmolab/types/global.d.ts`에 선언해 두고, CI에서 `npm run typecheck`로 검사합니다.
+- KarmoToys 위젯 소스(`apps/karmolab/src/widgets/*.ts`)는 전역 `Gemini`, `Toolbox` 등을 `apps/karmolab/types/global.d.ts`에 선언해 두고, CI에서 `npm run typecheck`로 검사합니다.
 
 ---
 
@@ -120,7 +120,7 @@ npm install
 npm run build
 ```
 
-KarmoLab 전체 JS:
+KarmoToys 전체 JS:
 
 ```bash
 cd apps/karmolab
@@ -134,7 +134,7 @@ npm run build
 
 1. **`packages/ai/src/index.ts`** 의 `MODEL_CATALOG` / `isDefault` 만 수정
 2. `packages/ai`에서 `npm run build`
-3. KarmoLab, KarmoLab 봇 쪽을 각각 다시 빌드
+3. KarmoToys, KarmoLab 봇 쪽을 각각 다시 빌드
 
 브라우저와 봇이 같은 ID 문자열을 쓰게 유지할 수 있습니다.
 

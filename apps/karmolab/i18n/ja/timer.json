@@ -27,7 +27,7 @@
   "timer.status.paused": "一時停止。開始を押すと続きから進みます。",
   "timer.status.reset": "リセットしました。",
   "timer.toast.done": "タイマー終了！",
-  "timer.notify.title": "KarmoLab タイマー",
+  "timer.notify.title": "KarmoToys タイマー",
   "timer.notify.body": "設定した時間が終わりました。",
   "timer.title.suffix": ". タイマー",
   "timer.lap": "ラップ {n}",

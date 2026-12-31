@@ -180,7 +180,7 @@
   "perf.stamp": "build {tag}, {commit}, open for {sec}s",
   "perf.unknownValue": "unknown",
   "perf.noProbe": "{file} must load before the shell ({shell}). Try building again ({cmd}) or refreshing. We will not invent numbers to show you.",
-  "perf.lead": "KarmoLab's own performance. It is measured in one place, the shell ({where}); this screen only reads. The numbers are {measured}, and what could not be measured is left as {dash}.",
+  "perf.lead": "KarmoToys's own performance. It is measured in one place, the shell ({where}); this screen only reads. The numbers are {measured}, and what could not be measured is left as {dash}.",
   "perf.noWidgets": "No widget has been opened yet. Open a few tools and press {again} to fill this table.",
   "perf.floorNote": "The display floor of this environment is {floor} (the median of a click that does nothing). The painting column is coloured by {over}. The floor itself is time spent by the machine and the browser, not by our code.",
   "perf.forcedLayout": "A row marked {what} is code that read and wrote in turns, making the browser compute twice.",

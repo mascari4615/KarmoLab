@@ -201,7 +201,7 @@ function numberish(v: string): { value: number; unit: string } | null {
 /**
  * 주소의 `#` 뒤 `pack=...` 에 실려 온 표를 이 브라우저로 들임
  *
- * 오락실이 다른 주소로 나가 KarmoLab 의 저장분을 못 읽음. 표를 만든 쪽이 링크에 표를 통째로 실어 보냄 (`arcadeUrl`)
+ * 오락실이 다른 주소로 나가 KarmoToys 의 저장분을 못 읽음. 표를 만든 쪽이 링크에 표를 통째로 실어 보냄 (`arcadeUrl`)
  * `#` 뒤라 서버로 안 가고 길이 제한도 없음. 이미 받은 표면 같은 자리에 새 내용으로
  */
 export function absorbFromUrl(): Pack | null {

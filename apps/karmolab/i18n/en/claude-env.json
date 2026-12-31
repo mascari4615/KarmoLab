@@ -13,7 +13,7 @@
   "claude-env.t12": "Stop hook (end of a reply)",
   "claude-env.t13": "Notification hook (permission request / idle)",
   "claude-env.t14": "Save + run sync",
-  "claude-env.t15": "Not available in a web browser. Please open it in the KarmoLab Tauri app.",
+  "claude-env.t15": "Not available in a web browser. Please open it in the KarmoToys Tauri app.",
   "claude-env.t16": "AI agent environment. Only .wav/.mp3 files",
   "claude-env.t17": "Reading...",
   "claude-env.t18": "Canonical location: ",

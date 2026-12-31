@@ -15,7 +15,7 @@
 주소
 
 - `/?r=` 여섯 글자는 파티게임의 방, 다섯 글자는 판의 방 (방 서버 없이 브라우저끼리). `widgets/arcade/host.ts` 의 `boardCode`
-- `/?g=` 복기, `/?m=` 편지로 두는 판, `/<게임>/` 그 게임의 상세, `#pack=` KarmoLab 의 내 표에서 들고 온 표
+- `/?g=` 복기, `/?m=` 편지로 두는 판, `/<게임>/` 그 게임의 상세, `#pack=` KarmoToys 의 내 표에서 들고 온 표
 - `/en/`, `/ja/` 판이 그 말로. 파티게임은 한국어뿐
 
 고치며 볼 때는 `npm --prefix ../karmolab run build:arcade -- --bundles` 뒤 저장소 뿌리를 내주는 서버 (`apps/karmolab/scripts/serve-static.mjs`) 로 `/apps/arcade/src/index.html`. 방 서버까지면 `npm run serve`.

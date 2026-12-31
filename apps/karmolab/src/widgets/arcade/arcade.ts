@@ -2096,7 +2096,7 @@ function mountArcade(container: HTMLElement, host: ArcadeHost): ArcadeBoard {
     }
     const game = document.documentElement.dataset.game || new URLSearchParams(location.search).get('play') || '';
     if (!cardById(game)) return false;
-    /* 내 표를 들고 온 사람 (KarmoLab 의 내 표, 표 우물). 그 게임이 다음에 고를 표로 */
+    /* 내 표를 들고 온 사람 (KarmoToys 의 내 표, 표 우물). 그 게임이 다음에 고를 표로 */
     const pack = absorbFromUrl();
     if (pack) putPick(pack.id);
     const mode = new URLSearchParams(location.search).get('mode');

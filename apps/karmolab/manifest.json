@@ -1,6 +1,6 @@
 {
-  "name": "KarmoLab",
-  "short_name": "KarmoLab",
+  "name": "KarmoToys",
+  "short_name": "KarmoToys",
   "description": "손에 잡히는 도구들이 있는 작업실. 글, 이미지, 계산, 개발 도구를 브라우저 안에서 다룹니다.",
   "start_url": "/",
   "display": "standalone",
@@ -56,6 +56,18 @@
       "name": "QR 코드 생성",
       "short_name": "QR",
       "url": "/t/qrgen/",
+      "icons": [
+        {
+          "src": "/apps/karmolab/img/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "이미지 편집",
+      "short_name": "이미지",
+      "url": "/t/imageedit/",
       "icons": [
         {
           "src": "/apps/karmolab/img/icon-192.png",

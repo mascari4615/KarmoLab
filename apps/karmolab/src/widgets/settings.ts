@@ -278,7 +278,7 @@ import { currentWorkFolder, guessWorkFolder, pickWorkFolder, savedWorkFolder, se
         function getDesc(key: string): string {
             if (storageDesc()[key]) return storageDesc()[key] ?? '';
             if (key.startsWith('toolbox_chatbot_session')) return t('settings.t47');
-            if (key.startsWith('toolbox_')) return 'KarmoLab';
+            if (key.startsWith('toolbox_')) return 'KarmoToys';
             if (key.startsWith('mdd_')) return t('settings.t48');
             return '';
         }

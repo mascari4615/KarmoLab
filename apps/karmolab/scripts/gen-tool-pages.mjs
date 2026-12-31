@@ -204,7 +204,7 @@ const WIDE = /[ᄀ-ᇿ　-〿가-힣一-鿿＀-￯]/;
 const titleWidth = (s) => [...s].reduce((n, ch) => n + (WIDE.test(ch) ? 18 : 10.25), 0);
 function pageTitle(id) {
   const name = heading(id);
-  const suffix = ' | KarmoLab';
+  const suffix = ' | KarmoToys';
   const lead = (seo[id].lead || '').trim();
   // lead 는 A, B, C 꼴이라, 앞의 한두 조각만 써도 무엇을 하는지 드러난다.
   //
@@ -251,6 +251,12 @@ const LOTTO_CSS_TOOLS = (() => {
   }
   return set;
 })();
+
+/* 편집 도구의 모양 (`css/edit.css`) 을 쓰는 장. 도구가 스스로 받으면 미리 그린 화면이 그 전까지 맨 모양 */
+const EDIT_CSS_TOOLS = new Set(widgets.filter((w) => (w.lazyScriptPaths || []).some((p) => {
+  const file = path.join(root, 'src/widgets', `${p}.ts`);
+  return fs.existsSync(file) && /\bdefineTool\(\{|\beditCss\(\)/.test(fs.readFileSync(file, 'utf8'));
+})).map((w) => w.id));
 
 /* 셸에 손으로 박아 둔 도구 링크가 아직 살아 있는가 (TASK-KL-089).
  * 첫 화면에는 스크립트를 안 돌리는 크롤러만 보는 자리가 있고, 거기에 대표 도구 일곱 개가
@@ -587,7 +593,7 @@ function seoBlock(id) {
              axe 가 landmark-unique 로 잡았다. 화면낭독기 landmark 목록에 같은 이름이 두 개라
              어느 쪽으로 갈지 못 고른다. 도구 장 129장 전부에 있던 일이다. -->
         <nav class="tool-seo-crumb" aria-label="이 글의 위치">
-          <a href="/">KarmoLab</a> / <a href="${BASE_PATH}/">도구</a> / ${esc(heading(id))}
+          <a href="/">KarmoToys</a> / <a href="${BASE_PATH}/">도구</a> / ${esc(heading(id))}
         </nav>
         <p>${esc(t.description)}</p>${aliasLine(id, [heading(id), t.lead, t.description, t.howto.join(' '), t.faq.map((f) => f.q + f.a).join(' ')].join(' '))}
 
@@ -619,7 +625,7 @@ function seoBlock(id) {
 ${kinBlock(id)}${sponsorBlock(id)}
 ${privacyNote(id)}
         <p class="tool-seo-note">
-          <a href="${BASE_PATH}/">도구 전체 목록</a>, <a href="/">KarmoLab</a>, <a href="https://github.com/Mascari4615" rel="me">만든 사람</a>
+          <a href="${BASE_PATH}/">도구 전체 목록</a>, <a href="/">KarmoToys</a>, <a href="https://github.com/Mascari4615" rel="me">만든 사람</a>
          , AI 와 함께 만들었습니다. <a href="https://github.com/Mascari4615/KarmoLab">소스 보기</a>
         </p>
       </section>`;
@@ -637,7 +643,7 @@ function jsonLd(id) {
       operatingSystem: 'Web',
       description: t.description,
       inLanguage: 'ko-KR',
-      isPartOf: { '@type': 'WebSite', name: 'KarmoLab', url: `${SITE}/` },
+      isPartOf: { '@type': 'WebSite', name: 'KarmoToys', url: `${SITE}/` },
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
       /* 아래 넷은 지어내지 않고 이미 가진 사실만 옮긴다 (TASK-KL-089).
        * 그림은 도구마다 찍어 둔 공유 카드, 바뀐 날은 사이트맵에 쓰는 값과 같은 것,
@@ -649,8 +655,8 @@ function jsonLd(id) {
         .split(', ')
         .map((s) => s.trim())
         .filter(Boolean),
-      author: { '@type': 'Organization', name: 'KarmoLab', url: `${SITE}/` },
-      publisher: { '@type': 'Organization', name: 'KarmoLab', url: `${SITE}/` }
+      author: { '@type': 'Organization', name: 'KarmoToys', url: `${SITE}/` },
+      publisher: { '@type': 'Organization', name: 'KarmoToys', url: `${SITE}/` }
     },
     {
       '@context': 'https://schema.org',
@@ -665,7 +671,7 @@ function jsonLd(id) {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'KarmoLab', item: `${SITE}/` },
+        { '@type': 'ListItem', position: 1, name: 'KarmoToys', item: `${SITE}/` },
         { '@type': 'ListItem', position: 2, name: '도구', item: `${SITE}${BASE_PATH}/` },
         // 분류가 있으면 그 자리도 넣는다. 화면에 보이는 이동 경로와 같아야 한다.
         ...(GROUP_OF[id]
@@ -748,6 +754,9 @@ function buildToolPage(id) {
   if (SHELL_HAS_CRYPTO_TAG && !CRYPTO_TOOLS.has(id)) {
     html = html.replace(CRYPTO_TAG_RE, '');
   }
+  if (EDIT_CSS_TOOLS.has(id)) {
+    html = html.replace('</head>', `    <link rel="stylesheet" href="/apps/karmolab/css/edit.min.css">${String.fromCharCode(10)}</head>`);
+  }
   if (LOTTO_CSS_TOOLS.has(id)) {
     html = html.replace('</head>', `    <link rel="stylesheet" href="/apps/karmolab/css/lotto.css">${String.fromCharCode(10)}</head>`);
   }
@@ -781,10 +790,10 @@ function buildToolPage(id) {
       return snippetWidth(next) <= SNIPPET_PX ? next : acc;
     }, t.description);
   html = replaceMeta(html, 'name', 'description', searchDescription);
-  html = replaceMeta(html, 'property', 'og:title', `${heading(id)} | KarmoLab`);
+  html = replaceMeta(html, 'property', 'og:title', `${heading(id)} | KarmoToys`);
   html = replaceMeta(html, 'property', 'og:description', t.description);
   html = replaceMeta(html, 'property', 'og:url', toolPageUrl(id));
-  html = replaceMeta(html, 'name', 'twitter:title', `${heading(id)} | KarmoLab`);
+  html = replaceMeta(html, 'name', 'twitter:title', `${heading(id)} | KarmoToys`);
   html = replaceMeta(html, 'name', 'twitter:description', t.description);
   // 도구별 공유 카드 (TASK-KL-089, `scripts/gen-og-images.mjs` 산출물).
   // 셸의 기본값은 파비콘(.ico)이라 메신저, SNS 가 그림 없는 카드를 띄운다. 도구마다 갈아끼운다.
@@ -797,11 +806,11 @@ function buildToolPage(id) {
   // 그림이 늦게 뜨거나 아예 안 뜬다. 대체 글은 그림을 못 보는 사람을 위한 것이다.
   const cardMeta = [
     // 카드 위에 뜨는 사이트 이름. 없으면 그 자리에 주소가 그대로 나와 브랜드가 안 보인다.
-    `<meta property="og:site_name" content="KarmoLab">`,
+    `<meta property="og:site_name" content="KarmoToys">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
     `<meta property="og:image:type" content="image/jpeg">`,
-    `<meta property="og:image:alt" content="${esc(`${heading(id)}. KarmoLab`)}">`
+    `<meta property="og:image:alt" content="${esc(`${heading(id)}. KarmoToys`)}">`
   ].join('\n    ');
   html = html.replace(
     /(<meta property="og:image" content="[^"]*">)/,
@@ -815,7 +824,8 @@ function buildToolPage(id) {
    * 누르면 아무 일도 안 난다. 그림에는 손이 안 달려 있기 때문이다. 여기서 눌린 단추를 적어
    * 두면 갈아 끼운 뒤 `toolbox` 가 그 한 번을 대신 눌러 준다(Qwik 이 쓰는 방식).
    * 이 조각이 죽으면 화면이 통째로 안 그려지므로 반드시 try 로 감싼다. */
-  const entry = `<script>window.KARMOLAB_ENTRY_TOOL=${JSON.stringify(id)};window.KARMOLAB_TOOL_PAGES=${JSON.stringify(ids)};window.KARMOLAB_BUILD_PRINT=${JSON.stringify(BUILD_PRINT)};window.KARMOLAB_PENDING_CLICK=null;try{addEventListener('click',function(e){try{var t=e.target&&e.target.closest&&e.target.closest('#tool-pages button');if(t&&t.id&&typeof t.onclick!=='function')window.KARMOLAB_PENDING_CLICK={id:t.id,at:Date.now()};}catch(_){}},true);}catch(_){}</script>`;
+  const { lazyScriptPaths: _paths, id: _id, bundle: _bundle, hidden: _hidden, ...own } = widgetById[id] || {};
+  const entry = `<script>window.KARMOLAB_ENTRY_TOOL=${JSON.stringify(id)};window.KARMOLAB_ENTRY_META=${JSON.stringify(own).replace(/</g, '\\u003c')};window.KARMOLAB_TOOL_PAGES=${JSON.stringify(ids)};window.KARMOLAB_BUILD_PRINT=${JSON.stringify(BUILD_PRINT)};window.KARMOLAB_PENDING_CLICK=null;try{addEventListener('click',function(e){try{var t=e.target&&e.target.closest&&e.target.closest('#tool-pages button');if(t&&t.id&&typeof t.onclick!=='function')window.KARMOLAB_PENDING_CLICK={id:t.id,at:Date.now()};}catch(_){}},true);}catch(_){}</script>`;
   html = html.replace('</head>', `    ${entry}\n    ${jsonLd(id)}\n${reserveSpace(id)}</head>`);
 
   /* 첫 화면을 도구가 통째로 차지하는데 그 도구는 스크립트로만 그려진다. 그래서 느린 기기에서는
@@ -884,6 +894,13 @@ function groupIds() {
     claimed.add(bundleId);
   }
 
+  /* 묶음 밖에 홀로 선 도구도 갈래가 같으면 그 묶음에 (이미지 편집, 먹) */
+  for (const g of bundles) {
+    const kin = ids.filter((id) => !claimed.has(id) && widgetById[id]?.category === g.bundleId);
+    g.parts.push(...kin);
+    kin.forEach((id) => claimed.add(id));
+  }
+
   const rest = ids.filter((id) => !claimed.has(id));
   bundles.sort((a, b) => b.parts.length - a.parts.length);
   if (rest.length) bundles.push({ title: '그 밖에', parts: rest, bundleId: null });
@@ -925,7 +942,7 @@ const GROUP_OF = (() => {
 function crumbLine(id) {
   const g = GROUP_OF[id];
   const parts = [
-    `<a href="/">KarmoLab</a>`,
+    `<a href="/">KarmoToys</a>`,
     `<a href="${BASE_PATH}/">도구</a>`,
     ...(g ? [`<a href="${BASE_PATH}/#${g.anchor}">${esc(g.title)}</a>`] : []),
     `<span aria-current="page">${esc(heading(id))}</span>`
@@ -994,14 +1011,14 @@ function buildHub() {
   const crumb = {
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'KarmoLab', item: `${SITE}/` },
+      { '@type': 'ListItem', position: 1, name: 'KarmoToys', item: `${SITE}/` },
       { '@type': 'ListItem', position: 2, name: '도구', item: `${SITE}${BASE_PATH}/` }
     ]
   };
 
   const collection = {
     '@type': 'CollectionPage',
-    name: 'KarmoLab 도구',
+    name: 'KarmoToys 도구',
     url: `${SITE}${BASE_PATH}/`,
     inLanguage: 'ko-KR',
     hasPart: ids.map((id) => ({
@@ -1015,8 +1032,8 @@ function buildHub() {
 
   const ld = { '@context': 'https://schema.org', '@graph': [collection, crumb] };
 
-  const HUB_TITLE = '도구 전체. 텍스트, 이미지, 계산, 개발 | KarmoLab';
-  const HUB_DESC = `KarmoLab 의 도구 ${ids.length}가지. 각 도구는 독립된 페이지에서 바로 쓸 수 있고, 입력한 내용은 브라우저를 벗어나지 않습니다.`;
+  const HUB_TITLE = '도구 전체. 텍스트, 이미지, 계산, 개발 | KarmoToys';
+  const HUB_DESC = `KarmoToys 의 도구 ${ids.length}가지. 각 도구는 독립된 페이지에서 바로 쓸 수 있고, 입력한 내용은 브라우저를 벗어나지 않습니다.`;
 
   /* 목록도 **앱 안의 한 화면**이다 (TASK-KL-129).
    *
@@ -1048,11 +1065,11 @@ function buildHub() {
   html = html.replace(
     /(<meta property="og:image" content="[^"]*">)/,
     `$1
-    <meta property="og:site_name" content="KarmoLab">
+    <meta property="og:site_name" content="KarmoToys">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:type" content="image/jpeg">
-    <meta property="og:image:alt" content="KarmoLab 도구 목록">`
+    <meta property="og:image:alt" content="KarmoToys 도구 목록">`
   );
 
   /* 이 페이지의 본문은 **이미 여기 적혀 있다**. 앱더러 무엇을 그리라고 시키지 않는다.
@@ -1071,6 +1088,8 @@ function buildHub() {
      유틸은 아래 접힌 목록으로 내리고 이름만 남긴다. 주소, 사이트맵, 찾기는 그대로다.
      이름과 한 줄은 위젯 메타와 i18n 에서 읽는다. 여기 손으로 적으면 갈라진다. */
   const AXIS = [
+    { id: 'meok', href: `${BASE_PATH}/meok/` },
+    { id: 'heung', href: `/#heung` },
     { id: 'karmograph', href: `/#karmograph` },
     { href: 'https://arcade.mascari4615.com/', title: '오락실', desc: '파티게임, 보드, 카드' },
     { id: 'wm', href: `/#wm` }
@@ -1082,10 +1101,10 @@ function buildHub() {
   }).join(String.fromCharCode(10));
 
   const hubBody = `<section class="tool-seo tool-hub">
-      <nav class="tool-crumb" aria-label="위치"><a href="/">KarmoLab</a><i aria-hidden="true">›</i><span aria-current="page">도구</span></nav>
+      <nav class="tool-crumb" aria-label="위치"><a href="/">KarmoToys</a><i aria-hidden="true">›</i><span aria-current="page">도구</span></nav>
       <!-- 큰제목은 검색엔진이 이 문서가 무엇인가로 읽는 자리다. 도구 한 단어로는
            목록인지 도구 하나인지도 흐리다. 수는 접힌 목록의 제목이 든다(만들 때 세어 넣는다). -->
-      <h1>KarmoLab 도구</h1>
+      <h1>KarmoToys 도구</h1>
       <p class="tool-seo-lead">삶을 섞고 술을 바꿀 시간.</p>
       <section class="tool-hub-axis" aria-label="만든 것">
         <h2 class="tool-hub-group">만든 것</h2>
@@ -1121,7 +1140,7 @@ ${cards}
       </details>
       <p class="tool-seo-note">
         각 도구의 계산은 브라우저 안에서만 이뤄지며 입력한 내용은 저장, 전송되지 않습니다.
-        <a href="/">KarmoLab 전체 보기</a>, <a href="https://github.com/Mascari4615" rel="me">만든 사람</a>
+        <a href="/">KarmoToys 전체 보기</a>, <a href="https://github.com/Mascari4615" rel="me">만든 사람</a>
       </p>
     <script data-hub-desktop>
     (function () {
@@ -1422,7 +1441,7 @@ permalink: ${BASE_PATH}/${id}/
 ` +
       `<!doctype html><html lang="ko"><head><meta charset="utf-8">` +
       `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-      `<title>${name}. ${into} 안으로 옮겼습니다, KarmoLab</title>` +
+      `<title>${name}. ${into} 안으로 옮겼습니다, KarmoToys</title>` +
       `<link rel="canonical" href="${SITE}${BASE_PATH}/${to.tool}/">` +
       `<meta name="robots" content="noindex,follow">` +
       `<meta http-equiv="refresh" content="0; url=${target}">` +

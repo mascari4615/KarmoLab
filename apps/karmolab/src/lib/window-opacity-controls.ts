@@ -164,7 +164,7 @@ export function buildWindowOpacity(container: HTMLElement, compact = false): () 
   });
   if (!isDesktop()) {
     for (const input of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) input.disabled = true;
-    message('Windows용 KarmoLab 앱에서 사용할 수 있습니다.');
+    message('Windows용 KarmoToys 앱에서 사용할 수 있습니다.');
     return () => { disposed = true; };
   }
   slider.disabled = true; restore.disabled = true; connect.disabled = true;

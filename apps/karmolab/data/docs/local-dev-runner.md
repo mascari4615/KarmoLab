@@ -1,6 +1,6 @@
 # 로컬 데브 러너 (Tauri 전용)
 
-KarmoLab **데스크톱 앱**(Tauri) 이 켜져 있어야 도는 기능이에요. 로컬 서버 카드는 KarmoLab 서버 모니터 위젯에서 **Dash 머신 방** (https://dash.mascari4615.com/#machines/Mois) 으로 옮겼습니다. 카드는 아래 **localhost HTTP** 로 데스크톱 앱을 부릅니다.
+KarmoToys **데스크톱 앱**(Tauri) 이 켜져 있어야 도는 기능이에요. 로컬 서버 카드는 KarmoToys 서버 모니터 위젯에서 **Dash 머신 방** (https://dash.mascari4615.com/#machines/Mois) 으로 옮겼습니다. 카드는 아래 **localhost HTTP** 로 데스크톱 앱을 부릅니다.
 
 > **원본 파일:** `apps/karmolab/js/widgets/docs/local-dev-runner.md` (GitHub에서 직접 열어도 동일)
 
@@ -27,7 +27,7 @@ npm run dev
 
 1. 데스크톱 앱을 켭니다. 트레이 메뉴 **머신 열기** 또는 https://dash.mascari4615.com/#machines/Mois 로 Dash 머신 방을 엽니다.
 2. 카드 한 장에 같은 **`id`** 의 `localMonitors` URL 응답과 `devProfiles` 프로세스가 묶임. 카드에서 **시작**, **종료** 등을 씁니다.
-3. 작업 폴더(저장소 루트)는 KarmoLab **설정 → 이 컴퓨터 → 작업 폴더** 에서 정합니다. (예: Windows `C:\Users\...\Mascari4615.github.io`) `.env` 편집, repofile 경로에 필요합니다.
+3. 작업 폴더(저장소 루트)는 KarmoToys **설정 → 이 컴퓨터 → 작업 폴더** 에서 정합니다. (예: Windows `C:\Users\...\Mascari4615.github.io`) `.env` 편집, repofile 경로에 필요합니다.
 
 ---
 
