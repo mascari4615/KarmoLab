@@ -137,13 +137,19 @@ async function withBoard(go: (b: ArcadeBoard) => void): Promise<void> {
 }
 const open = (id: string): Promise<void> => withBoard((b) => b.open(id));
 
-/* ── 첫 화면의 고를 것. 파티게임, 세워 둔 게임, 최근에 한 게임 (좁으면 하나), 열린 방, 모든 게임 ── */
+/* ── 첫 화면의 고를 것. 파티게임, 세워 둔 게임, 최근에 한 게임 (좁으면 하나), 열린 방, 모든 게임 ──
+   통과한 게임만 세움 (사용자 결정 2026-09-08). 감춘 게임은 링크와 최근에 한 게임으로만 */
+const LISTED = SHOW_ALL ? ALL_CARDS : CARDS;
+const SHELF = 4;
 function paintPicks(): void {
   const el = $('picks');
   $('party').textContent = t('arcade.lobby.party');
   $('all').textContent = t('arcade.lobby.all');
-  const mine = SHOW_ALL ? [] : run.recent().filter((id) => !CARDS.some((c) => c.id === id)).slice(0, innerWidth > 560 ? 2 : 1);
-  const ids = [...(SHOW_ALL ? [] : CARDS.map((c) => c.id)), ...mine];
+  const shelf = SHOW_ALL ? [] : CARDS.slice(0, SHELF).map((c) => c.id);
+  const mine = SHOW_ALL ? [] : run.recent().filter((id) => !shelf.includes(id)).slice(0, innerWidth > 560 ? 2 : 1);
+  const ids = [...shelf, ...mine];
+  // 다 서 있으면 펼 것이 없음
+  $('all').hidden = LISTED.length <= (SHOW_ALL ? 0 : SHELF);
   el.querySelectorAll('[data-obj]').forEach((b) => { if (!ids.includes((b as HTMLElement).dataset.obj as string)) b.remove(); });
   for (const id of ids) {
     let b = el.querySelector<HTMLButtonElement>(`[data-obj="${id}"]`);
@@ -172,7 +178,7 @@ let kind: Kind | 'rooms' | '' = '';
 let page = 0;
 function found(): typeof ALL_CARDS {
   const word = ($<HTMLInputElement>('find')?.value ?? '').trim().toLowerCase();
-  return ALL_CARDS.filter((c) =>
+  return LISTED.filter((c) =>
     (!kind || c.kind === kind) &&
     (!word || (nameOf(c.id) + ' ' + t('arcade.game.' + c.id + '.desc') + ' ' + c.id).toLowerCase().includes(word)));
 }

@@ -48,9 +48,15 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 /** 창 하나. 바깥은 막음. 받은 파일의 이름을 모음. 뒤에 선 그림은 `party` 일 때만 (소프트웨어 그리기가 CPU 를 다 먹음) */
-async function open(path, { viewport = { width: 1440, height: 900 }, party = false } = {}) {
+async function open(path, { viewport = { width: 1440, height: 900 }, party = false, passed = false } = {}) {
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', locale: 'ko-KR' });
   await ctx.route((u) => !u.href.startsWith(base), (r) => r.abort());
+  /* 지금은 통과한 게임이 하나라 쪽을 못 봄. 다 통과한 것처럼 표만 바꿔 줌 */
+  if (passed) await ctx.route((u) => /\/arcade-lobby[^/]*\.js$/.test(u.pathname), async (r) => {
+    const res = await r.fetch();
+    const body = (await res.text()).replace(/,hidden:!0|, ?hidden: true/g, '');
+    await r.fulfill({ response: res, body });
+  });
   /* 판은 평면으로. 입체는 다른 검사 (`test:arcade:ui`) 가 봄 */
   await ctx.addInitScript(() => localStorage.setItem('karmolab.arcade.dim', '2d'));
   const page = await ctx.newPage();
@@ -65,11 +71,17 @@ async function open(path, { viewport = { width: 1440, height: 900 }, party = fal
 const seen = (page, selector) => page.locator(selector).isVisible();
 const meta = [...readFileSync(new URL('../src/widgets/arcade/catalog-meta.generated.ts', import.meta.url), 'utf8').matchAll(/\{ id: '([a-z0-9-]+)',/g)].map((m) => m[1]);
 
+const listed = [...readFileSync(new URL('../src/widgets/arcade/catalog-meta.generated.ts', import.meta.url), 'utf8').matchAll(/\{ id: '([a-z0-9-]+)',[^}]*\}/g)].filter((m) => !/hidden: true/.test(m[0])).map((m) => m[1]);
+
 try {
   console.log('[arcade-lobby] 첫 화면');
   for (const [name, viewport] of [['PC', { width: 1440, height: 900 }], ['폰', { width: 390, height: 844 }]]) {
-    const page = await open('/', { viewport });
-    check(`${name}: 파티게임, 세운 게임, 모든 게임을 한 화면에서 고름`, (await seen(page, '#party')) && (await seen(page, '#picks [data-obj="gomoku"]')) && (await seen(page, '#all')) && (await seen(page, '#solo')));
+    const now = await open('/', { viewport });
+    const shown = await now.locator('#picks [data-obj]').evaluateAll((all) => all.map((b) => b.dataset.obj));
+    check(`${name}: 통과한 게임만 서 있고, 더 펼 것이 없으면 모든 게임 단추도 없음`, shown.join() === listed.join() && !(await seen(now, '#all')), shown.join());
+    await now.context().close();
+    const page = await open('/', { viewport, passed: true });
+    check(`${name}: 파티게임, 세운 게임, 모든 게임을 한 화면에서 고름`, (await seen(page, '#party')) && (await page.locator('#picks [data-obj]:visible').count()) === 4 && (await seen(page, '#all')) && (await seen(page, '#solo')));
     check(`${name}: 판의 묶음은 아직 안 받음`, !page.got.some((p) => p.endsWith('/arcade-app.js')));
     await page.click('#all');
     const found = new Set();
